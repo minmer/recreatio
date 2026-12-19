@@ -248,3 +248,33 @@ data unchanged, no new `mapHints` key. Each decision with the alternative it rep
     stations are the "helpers to be freed" (unchanged model, ready for the planned one).
 18. **Touch:** a lifted finger fires `pointerleave`; the line is cleared on leave only for a mouse (found with the touch harness —
     on a phone the line vanished at once and the second tap never acted).
+
+## Feedback 2026-12-19 (evening) — colour roles, families, plain terrain, water, staircase
+
+1. **Two new colour roles** (`wmColors.ts` ROLE_HEX): `mine` #FF6A2B (orange-red: frontier line, band, light wash of own land) and
+   `losing` #D42A4A (contested towers: red blinking edge; with reduced motion a red hatch; lost = dim with a red outline). Amber stays
+   for hints only, gold for the way. #D42A4A instead of #E5484D: ΔE 0.156 to `mine` (0.10 needed), deutan ≥ 0.148. Start is always
+   mine. Candidate F of the ownership study (round5/ownership-study); A–E (cyan wash/hatch/sheen) rejected — the cyan read as
+   "knowledge", not "territory", and the hatch looked like an error state.
+2. **Frontier casing:** a dark line (0.28 × the band colour, 1.4 px) under the orange band — the band alone had ΔL ≈ 0 to the ground
+   (invisible in greyscale / deutan).
+3. **Family colours** (`colourOf(parent, i, n, level)` in m3FromRegions): a sub-region is its top region's colour nudged in OKLCh by at
+   most FAM_HUE 6° and FAM_L 0.016, halved per level — siblings stay one family. At rest chroma × REST_C 0.68 and mixed TINT_REST 0.62
+   into the land; hover multiplies the chroma by 1 + HOVER_LIFT (≈ 0.47, back to full) and lightens 5 %, fading in 120 ms (the
+   outline's fade); selection changes fade 700 ms. The chosen region keeps its family colour (between rest and hover); its
+   sub-regions are NOT spread — the hovered one shows its own shade and outline. Rejected: a hue per sub-region (rainbow patchwork,
+   owner screenshot); spreading the children at once on selection (the parent stopped reading as one place).
+4. **Plain terrain outside the selection:** every region outside the chosen one is drawn as the land colour with a calm, world-space
+   texture: three rotated value-noise octaves (150 / 45 / 11 units), luminance swing at most ± TERRAIN_VAR 5 %, + 2 % with the relief,
+   and a slow green–brown drift over 260 units. No tiling (noise on world coordinates). The station keeps its hex lattice.
+   Rejected: flat land grey (looked unfinished, the relief lost its read); a tiled photo texture (repeats visibly, fights the tints).
+5. **Water picking is exact:** the ray is intersected with the rendered terrain; if the first hit lies below the sea plane
+   (SEA_Y = 0) or the sea plane is hit first, the pointer is over water — no tooltip, no outline, a click goes one level up. No
+   tolerance across the coast: a cliff wall or beach is land. (`waterUnder` in m3Pick.ts.)
+6. **Staircase relief** (m3Relief.ts): height = STEP_K 0.12 × spacing × (depthUnits(chain) + BELOW_K 0.35 × share of transitive
+   prerequisites); depthUnits is linear to DEPTH_SOFT 8, then 8 + 2(√(c − 7) − 1). Depth-0 fields and Start sit just above the
+   water; a field is never lower than its prerequisites; static (no progress term). Measured: synthetic 86 towers step 19.5 units,
+   depth-0 mean 27, depth 13 mean 239; 600 towers step 18.4, depth-0 mean 62, max 392. Rejected: the old region massif (lifted whole
+   regions regardless of order).
+7. **Tour once per world per device:** the mark is kept in memory, localStorage and a cookie (tourSeen.ts); before, a throwing
+   localStorage write was swallowed and the tour showed every time.

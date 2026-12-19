@@ -229,7 +229,9 @@ void main() {
     vec2 q = mod(g, 4096.0);
     float m = 0.55 * vnoise(q / 150.0) + 0.3 * vnoise(mat2(0.8, -0.6, 0.6, 0.8) * q / 45.0 + 17.0) + 0.15 * vnoise(mat2(0.28, 0.96, -0.96, 0.28) * q / 11.0 + 41.0);
     float drift = vnoise(q / 260.0 + 7.0) - 0.5;
-    vec3 tex = tint * (1.0 + TERRAIN_VAR * 2.0 * (m - 0.5) + 0.02 * (vRel - 0.5)) + vec3(-0.010, 0.012, -0.006) * drift * 2.0;
+    /* vRel is in world units: the "lighter on higher ground" term reads it in amplitudes (0 … ~1.6 on the staircase), capped. */
+    float hi = clamp(vRel / max(uAmp, 1.0) - 0.5, -0.5, 1.0);
+    vec3 tex = tint * (1.0 + TERRAIN_VAR * 2.0 * (m - 0.5) + 0.02 * hi) + vec3(-0.010, 0.012, -0.006) * drift * 2.0;
     tint = mix(tint, tex, plainW);
   }
   float rd = distance(g, uRevealC.xy) / uRevealC.z;

@@ -846,3 +846,56 @@ no flooding).
 
 ### Not finished
 - Keyboard focus shows the tooltip but does not step from tower to tower; arrows still pan the map.
+
+## Feedback 2026-12-19 (evening)
+
+Owner feedback (points 1–10b) plus four later corrections (family colours, exact water, subdued rest, revised colour scheme, relief
+from prerequisites). Decisions with numbers and rejected alternatives: `documentation/world-map/map-decisions.md`, last section.
+
+### What changed
+- **1 Regions** carry their family colour (top region's hue, sub-regions nudged ≤ 6° / 0.016 L, halved per level; `colourOf` in
+  m3FromRegions). Overview at rest chroma × 0.68; hover lifts back to full (+5 % light, 120 ms) with the outline. A chosen region keeps
+  its colour (between rest and hover), its sub-regions are not spread — hover reveals the one under the pointer. Everything outside the
+  choice is plain terrain (land colour, world-space value noise 150/45/11 units, ± 5 % luminance, no tiling); the station keeps its
+  hex lattice. Changes fade 700 ms.
+- **2/7 Relief = staircase of prerequisites** (m3Relief): STEP_K 0.12 × spacing per prerequisite depth + 0.35 step × share of all
+  prerequisites below, √-compressed beyond depth 8; depth 0 and Start lie just above the water. Static — progress never changes it.
+  Measured (synthetic 86): step 19.5, mean by depth 27 → 239, monotone; 600 towers: step 18.4, max 392. Triangle budget, clamp, tilt
+  and cliff checks unchanged and passing.
+- **3 Towers** low and equal (LOW_H 4) at island and region levels; work heights only in the focused leaf.
+- **4 Hubs** always shown, emphasis 0/1/2 (rgView, hub.ts).
+- **5** At a leaf every tower is pickable; a click on another region's tower switches region and tower in one step.
+- **6** Hub clearings are discs per region (grid step added, deeper first) — always inside their own region.
+- **8 Tour once per world per device.** Cause: a full localStorage threw on `setItem`, the error was swallowed and nothing was kept, so
+  the tour came every time. Now `regions/tourSeen.ts` keeps the mark in memory, localStorage and a 5-year cookie.
+- **9 Water** = one level up, never picks. 3D: the ray is cut with the rendered terrain; below the sea plane → water (no tooltip, no
+  outline; click goes up). No tolerance across the coast. 2D: `groundMeaning` returns `up` for the sea.
+- **10 Ownership (look F)**: roles `mine` #FF6A2B (frontier line with a dark casing, band, light wash) and `losing` #D42A4A (red
+  blinking; reduced motion: red hatch); lost = dim with a red outline; Start always mine. Legend rows in en/de/pl.
+- **10b** The losing tooltip names time left and what to do ("upada dziś · Powtórz 1 pytanie, aby ją utrzymać"; regions: count,
+  nearest, questions to repeat) — `loseItems`/`loseText` in rgTip.ts, keys `cogitaRegions.hint.lose.*`.
+
+### Ownership study (documentation/world-map/round5/ownership-study/)
+Looks A–E (cyan knowledge colour as wash / darker rest / hatch / glow / sheen) against F (one player colour). `metrics.md`: neighbour
+ΔE, mine vs not-mine, band vs ground, band ΔL in greyscale, protan/deutan, a sweep of F (hue 35–50°, wash 0.12–0.2, glow 0.55–0.85);
+`contact-sheet.png`. F chosen (owner). Its weakness — band ΔL ≈ 0 and deutan player vs amber 0.069 — is why the band has a dark casing
+and amber is kept for hints only. The metrics were taken before the family colours; the ownership numbers are unaffected.
+
+### Checks
+- New `scripts/app-wm-feedback-check.mjs` (46): tower heights, picking across regions, terrain identical new vs all, hub clearings,
+  sea points and coast rays (4 px offshore = water, inland = land, near/far, tilted), staircase, frontier round Start, family ΔE,
+  chosen-region rules, hover lift, band salience, losing tooltip, tour store with a throwing storage.
+- tsc clean; 3d 215/215; map 200; layers 58; spacing 33; station 79; tip 17; hubshape 25; overlay 767 (one earlier run had a timing
+  flake on "station has a screen position"); `check.mjs wm regions world map tour`: only app-wm-guide and app-good-world fail
+  (pre-existing). i18n: 1 hard-coded text (pre-existing).
+- Re-taken: `app-wm-station-base.json` (tower instance counts move between the low and tall meshes after the per-level heights) and
+  the map-check pins (heights per level, hubs with emphasis).
+
+### Screenshots (`documentation/world-map/round5/evening/`, synthetic harness only)
+`{chemia,gospels}-1-overview-rest`, `-2-overview-hover`, `-3-staircase-tilted`, `-4-region-rest`, `-5-region-subhover`,
+`-6-leaf`, `-7-terrain-closeup`; `chemia-8-losing` (the losing tooltip at its leaf).
+
+### Not finished
+- Deep fields that touch the sea end in cliffs; towers right at such a coast stand on column-like pads. A wider shoulder (tried:
+  × 1 + 0.5…1.5 × height) lowers those fields below their prerequisites and breaks the staircase, so it was not kept.
+- The 2D map has family colours and dims outside the focus but no plain-terrain texture.

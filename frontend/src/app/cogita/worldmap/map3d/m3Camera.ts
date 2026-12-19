@@ -224,16 +224,28 @@ export function reaim(c: Cam3, aim: (x: number, y: number) => number): Cam3 {
   const ct = Math.cos(c.tilt), st = Math.sin(c.tilt);
   const fx = Math.sin(c.yaw) * ct, fy = Math.cos(c.yaw) * ct;
   let out = c;
-  /* A fixed point along the line of sight; damped after three rounds (a steep aim under a low eye would swing). Evening 2026-12-19:
-     24 rounds (were 10) — the staircase of prerequisites is steeper, the damped steps need longer to settle. */
-  for (let round = 0; round < 24; round += 1) {
+  /* A fixed point along the line of sight; damped after three rounds (a steep aim under a low eye would swing). */
+  const at = (t: number): Cam3 => ({ ...c, x: E[0] + fx * t, y: E[1] + fy * t, h: E[2] - t * st, dist: t });
+  for (let round = 0; round < 10; round += 1) {
     const h = aim(out.x, out.y);
     const t0 = (E[2] - h) / Math.max(1e-6, st);
     const t = round < 3 ? t0 : out.dist + (t0 - out.dist) * 0.5;
     if (!(t > 1)) return out;
-    const next: Cam3 = { ...out, x: E[0] + fx * t, y: E[1] + fy * t, h: E[2] - t * st, dist: t };
+    const next = at(t);
     if (Math.abs(next.dist - out.dist) < 0.01 && Math.abs(aimOf(next) - aimOf(out)) < 0.01) return next;
     out = next;
+  }
+  /* Evening 2026-12-19 (the staircase of prerequisites is steeper): not settled — the first crossing of the line of sight with the aim
+     surface, marched and bisected (the same eye and direction: the picture does not move). */
+  if (Math.abs(aimOf(out) - aim(out.x, out.y)) > 0.1) {
+    const f = (t: number): number => E[2] - t * st - aim(E[0] + fx * t, E[1] + fy * t);
+    const dt = Math.max(2, c.dist * 0.02);
+    let lo = 1, hi = -1;
+    for (let t = 1; t < c.dist * 6 + 2000; t += dt) { if (f(t) <= 0) { hi = t; break; } lo = t; }
+    if (hi > 0 && f(lo) > 0) {
+      for (let k = 0; k < 40; k += 1) { const mid = (lo + hi) / 2; if (f(mid) > 0) lo = mid; else hi = mid; }
+      return at((lo + hi) / 2);
+    }
   }
   return out;
 }
