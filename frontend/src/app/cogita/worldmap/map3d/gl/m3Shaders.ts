@@ -165,6 +165,10 @@ void main() {
   bool inFine = uvf.x > 0.002 && uvf.y > 0.002 && uvf.x < 0.998 && uvf.y < 0.998;
   vec4 pe = inFine ? tintAt(uIdsF, uvf, uRasterNF) : tintAt(uIds, uv, uRasterN);
   vec3 tint = pe.rgb;
+  /* 2026-12-19 (the natural island): the tints fade out towards every edge of their region (the raster's A: the distance to it), so
+     where the land runs on past the rings, or two regions meet, no hard outline is left — the border lines draw the edge. */
+  float fa = inFine ? texture(uBordersF, uvf).a : texture(uBorders, uv).a;
+  tint = mix(uLand, tint, mix(0.15, 1.0, smoothstep(0.0, 1.0, fa)));
   /* r9: a newly focused region is projected: a scan sweeps out from its centre; behind it its parts stand in their own colours with
      their borders, ahead of it they are still the quiet ground they were. inF: this leaf lies inside the focused region. */
   float inF = step(0.5, pe.a);

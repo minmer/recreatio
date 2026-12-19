@@ -781,7 +781,7 @@ for (const n of [12, 40]) {
   const i2 = IS.islandOf(w, ln, inputOf(w), []);
   const finite = [...i2.pos.values()].every(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
   const outside = [...i2.map.towers.values()].filter((t) => !inRings(...i2.pos.get(t.id), i2.areas.get(t.leaf).rings)).length;
-  check(`no hints, ${n} towers: every tower placed inside its region, Start with roads, land around`, [finite, i2.pos.size, outside, i2.roads.length + [...ln.sections.values()].filter((s) => s.from === HOME).length > 0, i2.ground.land.length > 0], [true, n, 0, true, true]);
+  check(`no hints, ${n} towers: every tower placed inside its region, Start with roads, land around`, [finite, i2.pos.size, outside, i2.roads.length + [...ln.sections.values()].filter((s) => s.from === HOME).length > 0, (i2.ground.territory?.length ?? 0) > 0], [true, n, 0, true, true]);
 }
 
 /* Stability: three added towers move few others (seeded by stable hashes, the order of regions kept). */

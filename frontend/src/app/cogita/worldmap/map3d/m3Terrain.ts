@@ -40,12 +40,14 @@ export function baseHeight(d: number, beach: number): number {
  * low and the massif rises behind them.
  */
 export const reliefMask = (d: number, reach = 40): number => smooth(4, Math.max(20, reach), d);
+/** 2026-12-19 (the natural island) — how far inland (tower spacings) the relief reaches full height: the land depth is the smooth field of the territories now (no dome per tower), so the massif rises gently behind the coast instead of a wall right at it (was 0.4). */
+export const RELIEF_REACH = 0.45;
 /**
  * The coast's thickness, in relief units (× the amplitude, so it grows with the island's exaggeration): a low bank right behind the
  * beach — the island is a landmass, not a sticker.
  */
 export const BANK = 0.09;
-export const bankOf = (d: number): number => BANK * smooth(3, 15, d);
+export const bankOf = (d: number): number => BANK * smooth(4, 40, d);
 
 /* -- Discs in buckets ---------------------------------------------------------------------------------------------------------- */
 
@@ -168,7 +170,7 @@ const nowMs = (): number => (typeof performance === 'undefined' ? Date.now() : p
  * Signed distance (world units, > 0 inside) to the outline of a 0/1 mask on a grid of `step`, by a two-pass chamfer transform
  * (1, √2 per step; within ~8 % of the true distance — the field is blurred afterwards), clamped to ±cap.
  */
-export function signedDistance(mask: Uint8Array, nx: number, ny: number, step: number, cap: number): Float32Array {
+export function signedDistance(mask: Uint8Array, nx: number, ny: number, step: number, cap: number, inside = false): Float32Array {
   const n = nx * ny;
   const D2 = Math.SQRT2;
   const pass = (want: number): Float32Array => {
@@ -194,7 +196,8 @@ export function signedDistance(mask: Uint8Array, nx: number, ny: number, step: n
     }
     return d;
   };
-  const din = pass(1), dout = pass(0);
+  /* `inside`: only the distance inside the mask is wanted (0 outside) — half the work. */
+  const din = pass(1), dout = inside ? new Float32Array(n).fill(0.5) : pass(0);
   const out = new Float32Array(n);
   /* The outline lies half a step between an inside and an outside cell. */
   for (let k = 0; k < n; k += 1) out[k] = clamp(mask[k] === 1 ? (din[k]! - 0.5) * step : -(dout[k]! - 0.5) * step, -cap, cap);
@@ -203,13 +206,15 @@ export function signedDistance(mask: Uint8Array, nx: number, ny: number, step: n
 
 /** How strongly the territories are blurred (σ in cell spacings), how far the shape field moves their coast (cell spacings). */
 export const TERRITORY_BLUR = 0.4;
-const SHAPE_K = 0.6;
+const SHAPE_K = 1.3;
 /** Islets: at most this many, radius in cell spacings. */
 const ISLETS = 2;
 const ISLET_R = [0.17, 0.27] as const;
 
 /** Under the warp the discs still hold this much land (world units less than their radius): a road (72) keeps ≥ 12 either side, a tower (radius + 105) ≥ 73. */
 const DISC_FLOOR = 60;
+/** Land broken off by the shape, smaller than this (cell spacings²) and with nothing on it, becomes a shoal. */
+const SPECK_AREA = 1.2;
 
 /**
  * 2026-12-19 (the natural island) — the territories as a SOFT land field: the signed distance to the union of their hex cells, blurred
@@ -223,10 +228,15 @@ function territoryInto(depth: Float32Array, rawDiscs: Float32Array, g: { readonl
   const { x0, y0, step, nx, ny } = g;
   const n = nx * ny, CS = w.spacing;
   const bx: Box = [x0, y0, x0 + (nx - 1) * step, y0 + (ny - 1) * step];
+  /*
+    Inside the union of the cells — and of every cell moved and resized by its own jitter (only adding: no holes, no lakes), so the
+    outline loses its straight hex rows before the blur — or not; then the signed distance to its outline (a chamfer transform: deep
+    inside is deep land).
+  */
   const b = bucketsOf(cells, bx, 160, 0);
-  /* Inside the union of the cells or not; then the signed distance to its outline (a chamfer transform: deep inside is deep land). */
+  const bj = bucketsOf(cells.map((c) => { const j = w.cell(c[0], c[1]); return [c[0] + j[0], c[1] + j[1], c[2] * j[2]] as const; }), bx, 160, 0);
   const inside = new Uint8Array(n);
-  for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) inside[j * nx + i] = depthIn(b, x0 + i * step, y0 + j * step) > 0 ? 1 : 0;
+  for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) { const x = x0 + i * step, y = y0 + j * step; inside[j * nx + i] = depthIn(b, x, y) > 0 || depthIn(bj, x, y) > 0 ? 1 : 0; }
   const raw = signedDistance(inside, nx, ny, step, 2 * CS);
   const soft = blur(raw, nx, ny, Math.max(1, Math.round((TERRITORY_BLUR * CS) / step / 0.8)));
   let cx = 0, cy = 0;
@@ -238,6 +248,37 @@ function territoryInto(depth: Float32Array, rawDiscs: Float32Array, g: { readonl
     const k = j * nx + i;
     const v = Math.max(bilinear(g, soft, x - d[0], y - d[1]) + w.shape(x, y) * SHAPE_K * CS, rawDiscs[k]! - DISC_FLOOR);
     depth[k] = clamp(v, -DEPTH_RANGE, DEPTH_RANGE);
+  }
+  /*
+    Specks: a piece of land the shape broke off (no tower, road or building on it, smaller than SPECK_AREA cell spacings²) sinks to a
+    shoal just under the beach — the sea keeps only the seeded islets below.
+  */
+  const comp = new Int32Array(n).fill(-1);
+  const stack: number[] = [];
+  for (let s = 0; s < n; s += 1) {
+    if (comp[s] !== -1 || !(depth[s]! > 0)) continue;
+    const members: number[] = [];
+    let held = false;
+    comp[s] = s; stack.push(s);
+    while (stack.length > 0) {
+      const k = stack.pop()!;
+      members.push(k);
+      if (rawDiscs[k]! > 0) held = true;
+      const i = k % nx, j = (k - i) / nx;
+      for (const o of [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, j > 0 ? k - nx : -1, j < ny - 1 ? k + nx : -1]) if (o >= 0 && comp[o] === -1 && depth[o]! > 0) { comp[o] = s; stack.push(o); }
+    }
+    if (held || members.length * step * step >= SPECK_AREA * CS * CS) continue;
+    /* The speck and its beach around it (two steps; never a kept piece of land). */
+    const shoal = -beach - 26;
+    for (const k of members) {
+      const i = k % nx, j = (k - i) / nx;
+      for (let dj = -2; dj <= 2; dj += 1) for (let di = -2; di <= 2; di += 1) {
+        const ii = i + di, jj = j + dj;
+        if (ii < 0 || jj < 0 || ii >= nx || jj >= ny) continue;
+        const o = jj * nx + ii;
+        if ((comp[o] === -1 || comp[o] === s) && depth[o]! > shoal) depth[o] = shoal;
+      }
+    }
   }
   /* Islets: along a seeded direction from the middle, beyond the outermost land, where the open sea has room. */
   const rnd = (k: number) => { const s = w.shape(cx + 977 * k, cy - 613 * k); return (s + 1) / 2; };
@@ -294,8 +335,8 @@ export function landGridOf(o: {
 }): LandGrid {
   const t0 = nowMs();
   const soft = o.territory !== undefined && o.territory.length > 0 && o.warp !== undefined && (o.smooth ?? 0) > 0;
-  /* With territories: room for an islet or two beyond the coast. */
-  const pad = o.beach + 60 + (soft ? 0.5 * o.warp!.spacing : 0);
+  /* The same grid as before the natural island (the fine patch's tiles and every check depend on it); islets fit where the sea has room. */
+  const pad = o.beach + 60;
   const bx: Box = [o.box[0] - pad, o.box[1] - pad, o.box[2] + pad, o.box[3] + pad];
   const W = bx[2] - bx[0], H = bx[3] - bx[1];
   const step = Math.max(3, Math.sqrt((W * H) / Math.max(1000, o.target)));
@@ -345,7 +386,7 @@ export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: r
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
     const k = j * nx + i;
     const d = depth[k]!;
-    const x = g.x0 + i * step, y = g.y0 + j * step, mask = reliefMask(d, S * 0.4);
+    const x = g.x0 + i * step, y = g.y0 + j * step, mask = reliefMask(d, S * RELIEF_REACH);
     relief[k] = reliefSample(reliefGrid, x, y, 'h') * mask;
     massif[k] = reliefGrid === null ? 0 : reliefSample(reliefGrid, x, y, 'm') * mask + bankOf(d);
   }
@@ -527,7 +568,10 @@ export interface RegionRaster {
   readonly x0: number; readonly y0: number; readonly texel: number; readonly w: number; readonly h: number;
   /** RGBA: R + 256·G the deepest region's index (0: none), B its top region's index (mod 256). */
   readonly ids: Uint8Array;
-  /** RGBA: R distance to the nearest top-level border, G to the nearest deeper border (0–255 = 0–`reach` world units). */
+  /**
+   * RGBA: R distance to the nearest top-level border, G to the nearest deeper border (0–255 = 0–`reach` world units); A (2026-12-19)
+   * to the nearest edge of the texel's deepest region, of any kind (0–255 = 0–TINT_FADE): the tints fade out towards it.
+   */
   readonly borders: Uint8Array;
   readonly reach: number;
   /** Index → region key (1-based; 0 none) and the leaf's index. */
@@ -537,6 +581,9 @@ export interface RegionRaster {
   readonly segments: { readonly top: number; readonly sub: number };
   readonly ms: number;
 }
+
+/** 2026-12-19 — over how many world units a region's tint fades out towards its edge (the raster's A channel). */
+export const TINT_FADE = 56;
 
 /** The top region of a key. */
 function topOf(byKey: ReadonlyMap<string, M3Region>, key: string): string {
@@ -571,18 +618,24 @@ export function regionRaster(regions: readonly M3Region[], box: Box, size: numbe
     let y0 = Infinity, y1 = -Infinity;
     for (const ring of r.rings) for (let i = 1; i < ring.length; i += 2) { y0 = Math.min(y0, ring[i]!); y1 = Math.max(y1, ring[i]!); }
     const j0 = clamp(Math.floor((y0 - box[1]) / texel), 0, h - 1), j1 = clamp(Math.ceil((y1 - box[1]) / texel), 0, h - 1);
-    const xs: number[] = [];
-    for (let j = j0; j <= j1; j += 1) {
-      const yc = box[1] + (j + 0.5) * texel;
-      xs.length = 0;
-      for (const ring of r.rings) {
-        const m = ring.length / 2;
-        for (let e = 0; e < m; e += 1) {
-          const ax = ring[e * 2]!, ay = ring[e * 2 + 1]!, bx = ring[((e + 1) % m) * 2]!, by = ring[((e + 1) % m) * 2 + 1]!;
+    /* 2026-12-19: crossings per row from each segment's own rows (the warped rings have many short segments). */
+    const rows: number[][] = Array.from({ length: j1 - j0 + 1 }, () => []);
+    for (const ring of r.rings) {
+      const m = ring.length / 2;
+      for (let e = 0; e < m; e += 1) {
+        const ax = ring[e * 2]!, ay = ring[e * 2 + 1]!, bx = ring[((e + 1) % m) * 2]!, by = ring[((e + 1) % m) * 2 + 1]!;
+        if (ay === by) continue;
+        const lo = Math.min(ay, by), hi = Math.max(ay, by);
+        const ja = Math.max(j0, Math.ceil((lo - box[1]) / texel - 0.5)), jb = Math.min(j1, Math.floor((hi - box[1]) / texel - 0.5));
+        for (let j = ja; j <= jb; j += 1) {
+          const yc = box[1] + (j + 0.5) * texel;
           if ((ay <= yc) === (by <= yc)) continue;
-          xs.push(ax + ((yc - ay) / (by - ay)) * (bx - ax));
+          rows[j - j0]!.push(ax + ((yc - ay) / (by - ay)) * (bx - ax));
         }
       }
+    }
+    for (let j = j0; j <= j1; j += 1) {
+      const xs = rows[j - j0]!;
       xs.sort((a, b) => a - b);
       for (let q = 0; q + 1 < xs.length; q += 2) {
         const i0 = clamp(Math.ceil((xs[q]! - box[0]) / texel - 0.5), 0, w), i1 = clamp(Math.ceil((xs[q + 1]! - box[0]) / texel - 0.5), 0, w);
@@ -642,6 +695,19 @@ export function regionRaster(regions: readonly M3Region[], box: Box, size: numbe
       }
     }
   }
+  /*
+    2026-12-19 (the natural island) — A: the distance to the nearest edge of a deepest region (to another region, or to no region:
+    the rings' outer edge), 0–255 = 0–TINT_FADE world units: the terrain shader fades the tints out towards it, so a tint never ends
+    in a hard line where the land runs on past its region (the coast is the land's, not the rings').
+  */
+  const edge = new Uint8Array(w * h).fill(1);
+  for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) {
+    const o = j * w + i, k = idAt[o]!;
+    if (k === 0) continue;
+    if ((i > 0 && idAt[o - 1] !== k) || (i < w - 1 && idAt[o + 1] !== k) || (j > 0 && idAt[o - w] !== k) || (j < h - 1 && idAt[o + w] !== k)) edge[o] = 0;
+  }
+  const fade = signedDistance(edge, w, h, texel, TINT_FADE, true);
+  for (let o = 0; o < w * h; o += 1) borders[o * 4 + 3] = clamp(Math.round((Math.max(0, fade[o]! + texel * 0.5) / TINT_FADE) * 255), 0, 255);
   const t1 = typeof performance === 'undefined' ? Date.now() : performance.now();
   return { x0: box[0], y0: box[1], texel, w, h, ids, borders, reach, leaves, index, segments: { top: nTop, sub: nSub }, ms: t1 - t0 };
 }

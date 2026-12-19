@@ -543,29 +543,74 @@ for (const NP of [86, 600]) {
     check(`coast ${NP}: a bank behind the beach (lowest ground 20 inland ${bank.toFixed(1)}, sea 0)`, bank > 0.05 * T.ampRef);
     check(`relief ${NP}: built fast (${T.reliefMs.toFixed(0)} ms incl. pads, light and aim)`, T.reliefMs < 400);
   }
-  /* r8 Part 3 fix — a natural coast: the outline (outermost land along 720 rays from the island's middle) is much smoother than the
-   * union of discs it comes from, every footprint keeps beach and margin, and it is the same every time (seeded). */
+  /* 2026-12-19 (the natural island) — the coast of the land grid (marching squares → polylines resampled at 0.75 grid steps, the
+   * tangent from ±3 samples): its direction histogram mod 60° (12 bins of 5°, length-weighted; bin 0 = multiples of 60°, where the
+   * hex rows ran) has no peak (peak / mean < 1.5), and the longest straight run (tangent within a 15° window) is reported. Against
+   * the round-3 land (every territory cell a land disc) on the same towers, for comparison. Footprints on land, seeded. */
   {
-    const raw = Terrain.landGridOf({ box: m.input.box, land: m.input.land, beach: m.input.beach, target: Lod.terrainTarget('desktop') });
-    /* Roughness: the 90th percentile of the coastline's curvature |div(∇d / |∇d|)| × the spacing, over the grid vertices within a
-     * step of the coast (cusps between discs are sharp corners; a smooth coast bends gently). */
-    const rough = (g) => {
-      const at = (i, j) => g.depth[Math.max(0, Math.min(g.ny - 1, j)) * g.nx + Math.max(0, Math.min(g.nx - 1, i))];
-      const nrm = (i, j) => { const gx = at(i + 1, j) - at(i - 1, j), gy = at(i, j + 1) - at(i, j - 1), l = Math.hypot(gx, gy) || 1; return [gx / l, gy / l]; };
-      const ks = [];
-      for (let j = 2; j < g.ny - 2; j += 1) for (let i = 2; i < g.nx - 2; i += 1) {
-        if (Math.abs(at(i, j)) > g.step) continue;
-        const k = (nrm(i + 1, j)[0] - nrm(i - 1, j)[0] + nrm(i, j + 1)[1] - nrm(i, j - 1)[1]) / (2 * g.step);
-        ks.push(Math.abs(k) * m.input.relief.spacing);
+    const coastStats = (g) => {
+      const { nx, ny, step, x0, y0, depth } = g;
+      const at = (i, j) => depth[j * nx + i];
+      const P = (i, j, i2, j2) => { const a = at(i, j), b = at(i2, j2), t = a / (a - b); return [x0 + (i + (i2 - i) * t) * step, y0 + (j + (j2 - j) * t) * step]; };
+      const segs = [];
+      for (let j = 0; j < ny - 1; j += 1) for (let i = 0; i < nx - 1; i += 1) {
+        const a = at(i, j) > 0, b = at(i + 1, j) > 0, c = at(i + 1, j + 1) > 0, d = at(i, j + 1) > 0, e = [];
+        if (a !== b) e.push(P(i, j, i + 1, j)); if (b !== c) e.push(P(i + 1, j, i + 1, j + 1)); if (c !== d) e.push(P(i, j + 1, i + 1, j + 1)); if (d !== a) e.push(P(i, j, i, j + 1));
+        if (e.length >= 2) segs.push([e[0], e[1]]); if (e.length === 4) segs.push([e[2], e[3]]);
       }
-      ks.sort((p, q) => p - q);
-      return ks[Math.floor(ks.length * 0.9)] ?? 0;
+      const key = (p) => `${Math.round(p[0] * 1000)},${Math.round(p[1] * 1000)}`;
+      const ends = new Map();
+      segs.forEach((s, k) => { for (const p of s) { const kk = key(p); const l = ends.get(kk) ?? []; l.push(k); ends.set(kk, l); } });
+      const used = new Uint8Array(segs.length), bins = new Float64Array(12), ds = Math.max(4, step * 0.75), W = 3, tol = (15 * Math.PI) / 180;
+      let longest = 0;
+      for (let k = 0; k < segs.length; k += 1) {
+        if (used[k]) continue;
+        used[k] = 1;
+        const line = [segs[k][0], segs[k][1]];
+        for (const dir of [1, 0]) for (;;) {
+          const tip = dir === 1 ? line[line.length - 1] : line[0];
+          const nb = (ends.get(key(tip)) ?? []).find((q) => !used[q]);
+          if (nb === undefined) break;
+          used[nb] = 1;
+          const nxt = key(segs[nb][0]) === key(tip) ? segs[nb][1] : segs[nb][0];
+          if (dir === 1) line.push(nxt); else line.unshift(nxt);
+        }
+        const pts = [line[0]];
+        let carry = 0;
+        for (let i = 1; i < line.length; i += 1) {
+          const a = line[i - 1], b = line[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          let t = ds - carry;
+          while (t <= L) { pts.push([a[0] + ((b[0] - a[0]) * t) / L, a[1] + ((b[1] - a[1]) * t) / L]); t += ds; }
+          carry = L - (t - ds);
+        }
+        if (pts.length < 2 * W + 3) continue;
+        const th = [];
+        for (let i = W; i < pts.length - W; i += 1) th.push(Math.atan2(pts[i + W][1] - pts[i - W][1], pts[i + W][0] - pts[i - W][0]));
+        for (let i = 1; i < th.length; i += 1) { while (th[i] - th[i - 1] > Math.PI) th[i] -= 2 * Math.PI; while (th[i] - th[i - 1] < -Math.PI) th[i] += 2 * Math.PI; }
+        for (const t of th) { const deg = (((t * 180) / Math.PI) % 60 + 60) % 60; bins[Math.floor(((deg + 2.5) % 60) / 5)] += ds; }
+        const mx = [], mn = [];
+        let s = 0;
+        for (let e = 0; e < th.length; e += 1) {
+          while (mx.length && th[mx[mx.length - 1]] <= th[e]) mx.pop(); mx.push(e);
+          while (mn.length && th[mn[mn.length - 1]] >= th[e]) mn.pop(); mn.push(e);
+          while (th[mx[0]] - th[mn[0]] > tol) { s += 1; if (mx[0] < s) mx.shift(); if (mn[0] < s) mn.shift(); }
+          longest = Math.max(longest, (e - s) * ds);
+        }
+      }
+      const mean = bins.reduce((a, b) => a + b, 0) / 12 || 1;
+      return { peak: bins[0] / mean, at30: bins[6] / mean, max: Math.max(...bins) / mean, longest };
     };
-    const before = rough(raw), after = rough(m.grid);
-    check(`coast ${NP}: a smooth outline — curvature P90 ${after.toFixed(2)} against ${before.toFixed(2)} for the union of discs (≤ 0.6 ×)`, after <= before * 0.6);
+    const sp = m.input.relief.spacing;
+    const tb = performance.now();
+    const now = coastStats(m.grid);
+    const hexLand = [...m.input.land, ...(m.input.territory ?? []).map((d) => [d[0], d[1], d[2] * 1.08])];
+    const old = coastStats(Terrain.landGridOf({ box: m.input.box, land: hexLand, beach: m.input.beach, target: Lod.terrainTarget('desktop'), smooth: 0.4 * sp, seed: Relief.seedOf(m.input.hash), keep: [] }));
+    check(`coast ${NP}: no hex directions — tangent histogram peak / mean at multiples of 60° ${now.peak.toFixed(2)} (< 1.5; 30°: ${now.at30.toFixed(2)}, highest bin ${now.max.toFixed(2)}); the round-3 land of territory cells: ${old.peak.toFixed(2)} (30°: ${old.at30.toFixed(2)})`, m.input.territory !== undefined && now.peak < 1.5 && now.max < 1.5);
+    console.log(`info coast ${NP}: longest straight run (tangent within 15°) ${now.longest.toFixed(0)} = ${(now.longest / sp).toFixed(2)} tower spacings (round-3 land ${(old.longest / sp).toFixed(2)}); measured in ${(performance.now() - tb).toFixed(0)} ms`);
+    check(`coast ${NP}: no straight coast run longer than 2 tower spacings (${(now.longest / sp).toFixed(2)})`, now.longest <= 2 * sp);
     const kept = Model.padsOf(m.input, T.step).every((p) => Terrain.landDepth(m.grid, p[0], p[1]) >= p[4] + m.input.beach * 0.9);
     check(`coast ${NP}: every tower, fortress and building keeps its footprint and the beach on land`, kept);
-    const opts = { box: m.input.box, land: m.input.land, beach: m.input.beach, target: Lod.terrainTarget('desktop'), smooth: 0.4 * m.input.relief.spacing, seed: Relief.seedOf(m.input.hash), keep: [] };
+    const opts = { box: m.input.box, land: m.input.land, beach: m.input.beach, target: Lod.terrainTarget('desktop'), smooth: 0.4 * m.input.relief.spacing, seed: Relief.seedOf(m.input.hash), keep: [], ...Model.softOf(m.input) };
     const g1 = Terrain.landGridOf(opts), g2 = Terrain.landGridOf(opts);
     check(`coast ${NP}: the same island gives the same coast (seeded by its hash)`, g1.depth.length === g2.depth.length && g1.depth.every((v, k) => v === g2.depth[k]));
   }

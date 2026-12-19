@@ -132,6 +132,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     group varying in lightness only (`RegionArea.hue` from the view: `wmColors.groupTint`), at most GROUP_TINT_MAX into the land —
     a little more inside the focus and with conquest, never another hue. (r9 spread OKLCh hues per sub-region: replaced.)
   */
+  const station = o.island.look === 'station';
   const kids = new Map<string | null, string[]>();
   for (const a of layer.areas) { const l = kids.get(a.parent) ?? []; l.push(a.key); kids.set(a.parent, l); }
   const own = new Map<string, Rgb>();
@@ -140,7 +141,14 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     if (had !== undefined) return had;
     const up = a.parent === null ? undefined : layer.areas.find((x) => x.key === a.parent);
     let c: Rgb = a.hue;
-    if (up !== undefined) {
+    if (up !== undefined && !station) {
+      /* Round 2 (every look but station): siblings spread round the parent hue in OKLCh, alternating a little in lightness. */
+      const sib = kids.get(a.parent) ?? [a.key];
+      const i = sib.indexOf(a.key), n = sib.length;
+      const [L, C, h] = toOklch(hueOfArea(up));
+      const spread = Math.min(26, 80 / Math.max(1, n - 1)) / Math.max(1, a.level);
+      c = oklch(Math.max(0.35, Math.min(0.82, L + (i % 2 === 0 ? 0.045 : -0.045))), Math.max(0.08, C), h + (i - (n - 1) / 2) * spread);
+    } else if (up !== undefined) {
       /* Siblings: the parent's colour, each a step lighter or darker (hue and saturation kept), the run kept inside 6–94 % lightness. */
       const sib = kids.get(a.parent) ?? [a.key];
       const i = sib.indexOf(a.key), n = sib.length;
@@ -156,8 +164,10 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   const tintIn = (a: (typeof layer.areas)[number], inFocus: boolean): Rgb => {
     const hue = hueOfArea(a);
     if (a.dim) return tintOf({ ...a, hue }, pal);
-    /* strength ≤ GROUP_TINT_MAX (rgView); the focus adds a third, still capped. */
-    return mix(pal.land, hue, Math.min(GROUP_TINT_MAX, inFocus ? a.strength * 1.35 : a.strength));
+    /* station: strength ≤ GROUP_TINT_MAX (rgView); the focus adds a third, still capped. */
+    if (station) return mix(pal.land, hue, Math.min(GROUP_TINT_MAX, inFocus ? a.strength * 1.35 : a.strength));
+    /* Round 2: strength = 0.12 + 0.28 × conquered share (rgView), stronger inside the focus. */
+    return mix(pal.land, hue, Math.min(0.75, inFocus ? 0.36 + (a.strength - 0.12) * 1.1 : a.strength + 0.06));
   };
   const regions: M3Region[] = layer.areas.map((a) => ({
     key: a.key, parent: a.parent, depth: a.level, leaf: a.leaf, rings: a.rings, at: a.at, radius: a.radius,

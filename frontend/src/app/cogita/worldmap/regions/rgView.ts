@@ -237,6 +237,8 @@ export interface LayerInput {
   readonly conquered: (tower: string) => boolean;
   readonly topIndex: ReadonlyMap<string, number>;
   readonly hue: (key: string) => Rgb;
+  /** 2026-12-19: the "station" look — quiet group tints (≤ GROUP_TINT_MAX); otherwise the colourful region tints of round 2. */
+  readonly station?: boolean;
   readonly progress: (key: string) => { readonly done: number; readonly total: number };
   readonly regionName: (key: string) => readonly string[];
   /** The region's rank in a few words ("2 · Zwiadowca"), the line under its name where it carries a badge; absent: none. */
@@ -311,7 +313,7 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
     const force = a.parent === namedParent && !(level === 2 && a.key === at);
     const badge = force ? badgeOf(o, a.key) : null;
     return {
-      ...a, hue: o.hue(a.key), strength: Math.min(GROUP_TINT_MAX, 0.05 + 0.09 * share),
+      ...a, hue: o.hue(a.key), strength: o.station === true ? Math.min(GROUP_TINT_MAX, 0.05 + 0.09 * share) : 0.12 + 0.28 * share,
       dim: (at !== null && !under(a.key) && !path.includes(a.key)) || !lensHas(n.towers),
       name: o.regionName(a.key), sub: badge !== null ? o.rankLabel?.(a.key) ?? '' : o.sub({ key: a.key, pct: Math.round(share * 100), inStage, total: n.towers.length }),
       on: path.includes(a.key), force, badge

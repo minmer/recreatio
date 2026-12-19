@@ -338,7 +338,9 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const topIndex = useMemo(() => topIndexOf(map), [map]);
   /* 2026-12-19 (§4): a region's ground tint is its group's (four desaturated tints by top region); its parts vary in lightness only. */
   const tintStep = useMemo(() => { const m = new Map<string, number>(); for (const n of map.nodes.values()) { const sib = n.parent === null ? [] : map.nodes.get(n.parent)?.children ?? []; const i = sib.indexOf(n.key); m.set(n.key, i < 0 ? 0 : (i % 3) - 1); } return m; }, [map]);
-  const hueOf = (key: string): Rgb => groupTint(topIndex.get(key) ?? 0, tintStep.get(key) ?? 0, 'dark');
+  /* 2026-12-19 (owner: "the colours of the region are completely gone") — the quiet group tints belong to the "station" look only. */
+  const stationLook = island.look === 'station';
+  const hueOf = (key: string): Rgb => (stationLook ? groupTint(topIndex.get(key) ?? 0, tintStep.get(key) ?? 0, 'dark') : RG_COLOURS[(topIndex.get(key) ?? 0) % RG_COLOURS.length]!);
   /* Tower fill follows state in the knowledge colour (the scene washes it by what is known), never the region. */
   const towerColour = (): Rgb => KNOWLEDGE;
   const itemName = (id: string): string => data.names.get(id)?.name ?? id;
@@ -428,7 +430,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const itemKey = item === null ? '' : `${item.kind}:${item.id}`;
   const extraLanes = useMemo(() => (route === null ? null : new Set(route)), [route?.join(' ')]); // eslint-disable-line react-hooks/exhaustive-deps
   const layer = useMemo(() => regionLayerOf({
-    island, lines, at, tower, lens, activeLine: flow, isFlow: flow !== null, stageSet, layers, item, conquered, topIndex, hue: hueOf, order,
+    island, lines, at, tower, lens, activeLine: flow, isFlow: flow !== null, stageSet, layers, item, conquered, topIndex, hue: hueOf, station: stationLook, order,
     lessonIds, extraLanes, goal: p.goal, today, towerLabel: short, onPoint: (tg, box, how) => pointAt.current(tg, box, how),
     needsOf, buildsOf, begun: begunOf, wayOnGround: tower !== null && !conquered(tower) && (leadFocus?.remaining.size ?? 0) === 0,
     progress: (key) => progressOf(map.nodes.get(key)!),

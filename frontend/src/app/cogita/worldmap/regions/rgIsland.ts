@@ -16,9 +16,7 @@
  *              with the island's warp (`rgWarp.ts`): bays, capes, islets, no hex coast. The trees are seeded by position, never
  *              under a tower, a building or a road, whatever is selected
  *   borders    every edge between two deepest regions (or a region and the sea) as one smoothed piece; its depth says which level
- *              of the hierarchy it separates. Fills (rings per deepest region) are made of the same pieces, so fill and line meet.
- *              2026-12-19: after the towers have their places, every piece is cut into short steps and bent by the same warp as
- *              the land (held back near towers, hubs, buildings and Start, so nothing changes its region)
+ *              of the hierarchy it separates. Fills (rings per deepest region) are made of the same pieces, so fill and line meet
  *   names      one anchor per region: the cell deepest inside it, at least NAME_CLEAR from every tower
  *   anchors    `LayerAnchor` → a fixed `AnchorSpot`: labs and lessons as buildings on a free inner cell near `at` (or the centre of
  *              their towers), SPOT_CLEAR from every tower, never on a name anchor or another building; stories and question paths as
@@ -36,7 +34,6 @@ import { CELL, DIRS, EDGE, cellAt, cellCorners, cellId, cellXY, radiusOf, region
 import { hubsWanted, type MapLook } from './rgHints';
 import { hubPlanOf, WORLD_HUB, type HubKind } from './rgHubs';
 import { PLACE_R, placeTowers, type PlaceLeaf } from './rgPlace';
-import { warpLine, warpOf, warpSeed } from './rgWarp';
 
 /**
  * World units per hex unit: neighbouring cells stand CELL·√3·SCALE ≈ 194 apart. r8: was 2.5 (towers on cells, 121 apart); towers now look
@@ -229,8 +226,6 @@ const START_CELL = cellId(0, 0);
 /** r8 — a region's name stands at least this far from every tower (world units); a building or gate at least this far. */
 export const NAME_CLEAR = 2.5 * TOWER_R;
 export const SPOT_CLEAR = TOWER_R + BUILDING_R + 1.2 * TOWER_R;
-/** 2026-12-19 — the step (world units) the borders are cut into before the warp bends them. */
-export const WARP_STEP = 14;
 
 /** Distances to the nearest tower (world units), over a grid. */
 function clearanceOf(pos: ReadonlyMap<string, readonly [number, number]>): (x: number, y: number) => number {
@@ -380,30 +375,6 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
     roads.push({ key: `harbour:${a.id}`, from: a.id, to: a.tower, points: [a.x, a.y, r1(p[0] - ((p[0] - a.x) / d) * TOWER_R), r1(p[1] - ((p[1] - a.y) / d) * TOWER_R)] });
   }
 
-  /*
-    -- 2026-12-19 (the natural island): the borders bent by the island's warp — the same field that bends the land (`rgWarp.ts`).
-    Every piece is cut into steps of WARP_STEP and each point moved by the warp, but never nearer than 1.06 tower radii to a tower
-    (the placement keeps ≥ 1.1 inside), nor into a hub's ring, a building or Start: no tower, hub or building changes its region.
-  */
-  const warp = warpOf(warpSeed(hash), CELL * Math.sqrt(3) * S);
-  const keepOut: (readonly [number, number, number])[] = [
-    ...[...hubs.values()].map((h) => [h.x, h.y, h.ring + HUB_SAT + 4] as const),
-    ...[...spots.values()].map((a) => [a.x, a.y, BUILDING_R + 8] as const),
-    [home[0], home[1], (geometry.radii[HOME_ID] ?? TOWER_R) + 8]
-  ];
-  const hold = (x: number, y: number, len: number): number => {
-    let cap = clear(x, y) - 1.06 * TOWER_R;
-    for (const k of keepOut) cap = Math.min(cap, Math.hypot(x - k[0], y - k[1]) - k[2]);
-    return cap <= 0 ? 0 : Math.min(1, cap / len);
-  };
-  const bentEdges: IslandEdge[] = edges.map((e) => ({ ...e, points: warpLine(e.points, warp, WARP_STEP, hold) }));
-  const bentRings = new Map<string, number[][]>();
-  for (const [leaf, list] of rings) bentRings.set(leaf, list.map((ring) => {
-    const n = ring.length;
-    const shut = n >= 4 && ring[0] === ring[n - 2] && ring[1] === ring[n - 1];
-    return warpLine(shut ? ring.slice(0, n - 2) : ring, warp, WARP_STEP, hold, true);
-  }));
-
   /* -- Ground: the classic island around towers, roads and buildings; the territory cells go to the terrain as a soft field -------- */
   const territory: { x: number; y: number; r: number }[] = [];
   for (const c of map.cells) { const [x, y] = xy(c.q, c.r); territory.push({ x, y, r: CELL * S }); }
@@ -445,14 +416,14 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
     const at = hub !== undefined ? undefined : nameAt.get(n.key);
     const kids = n.children.map((k) => nodeCells.get(k)?.length ?? 0);
     areas.set(n.key, {
-      key: n.key, parent: n.parent, level: n.level, leaf: n.children.length === 0, rings: n.children.length === 0 ? bentRings.get(n.key) ?? [] : [],
+      key: n.key, parent: n.parent, level: n.level, leaf: n.children.length === 0, rings: n.children.length === 0 ? rings.get(n.key) ?? [] : [],
       at: hub !== undefined ? [hub.x, r1(hub.y - hub.ring - HUB_SAT - 16)] : at === undefined ? [n.centre[0] * S, n.centre[1] * S] : xy(at[0], at[1]),
       radius: radiusOf(cells.length) * S, kidRadius: kids.length === 0 ? 0 : radiusOf(Math.max(...kids)) * S, cells: cells.length
     });
   }
 
   /* -- Connectors: per level, per pair of neighbours ---------------------------------------------------------------------------- */
-  const connectors = connectorsOf(map, bentEdges);
+  const connectors = connectorsOf(map, edges);
 
   const xs: number[] = [], ys: number[] = [];
   for (const c of map.cells) { const [x, y] = xy(c.q, c.r); xs.push(x); ys.push(y); }
@@ -460,7 +431,7 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
   const box: [number, number, number, number] = xs.length === 0 ? [-200, -200, 200, 200] : [Math.min(0, ...xs) - pad, Math.min(0, ...ys) - pad, Math.max(0, ...xs) + pad, Math.max(0, ...ys) + pad];
   const t4 = now();
   return {
-    hash, map, scale: S, pos, home, geometry, ground, anchors: spots, hubs, ...(input.hints.look === undefined ? {} : { look: input.hints.look }), areas, edges: bentEdges, connectors, roads, box,
+    hash, map, scale: S, pos, home, geometry, ground, anchors: spots, hubs, ...(input.hints.look === undefined ? {} : { look: input.hints.look }), areas, edges, connectors, roads, box,
     placement: { sites: placed.sites, fallback: placed.fallback, closePairs: placed.closePairs, outside: placed.outside, inClearings: placed.inClearings },
     ms: { regions: map.ms.regions, layout: map.ms.layout + (t2 - t1) - (tPlaced - tp), place: placed.ms, geometry: t3 - t2, total: t4 - t0 }
   };
