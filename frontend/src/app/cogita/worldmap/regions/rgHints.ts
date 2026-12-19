@@ -109,13 +109,6 @@ export interface MapHints {
   readonly look?: MapLook;
 }
 
-/** The world asks for hubs (a `hub` in any region, or the look "station"): only then clearings and hubs are made — a world without them renders as before. */
-export function hubsWanted(h: MapHints): boolean {
-  if (h.look !== undefined) return true;
-  const any = (list: readonly RegionHint[]): boolean => list.some((r) => r.hub !== undefined || any(r.regions));
-  return any(h.regions);
-}
-
 export const NO_HINTS: MapHints = { regions: [], short: new Map(), at: new Map(), stories: new Map(), labs: new Map() };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);

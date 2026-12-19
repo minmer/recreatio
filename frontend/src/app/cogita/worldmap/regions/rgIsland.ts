@@ -21,7 +21,7 @@
  *   anchors    `LayerAnchor` → a fixed `AnchorSpot`: labs and lessons as buildings on a free inner cell near `at` (or the centre of
  *              their towers), SPOT_CLEAR from every tower, never on a name anchor or another building; stories and question paths as
  *              a gate — a harbour on the coast when their first tower is near it, else on a free cell nearest the first tower
- *   hubs       2026-12-19 (only with a `hub` or `look` in the hints, `rgHubs.ts`): every region's hub in a clearing in the middle of
+ *   hubs       2026-12-19 (every world with regions, `rgHubs.ts`): every region's hub in a clearing in the middle of
  *              its territory (towers keep out), a group's where its parts meet, the world's at Start; the things of a hub stand on its
  *              ring (no free-standing anchor), the region's name on a plate below it
  * </code>
@@ -32,7 +32,7 @@ import type { IslandInput } from '../wmIsland';
 import type { Lines, World } from '../wmTypes';
 import { CELL, DIRS, EDGE, cellAt, cellCorners, cellId, cellXY, pathTo, radiusOf, regionMapOf, type RgInput, type RgMap } from './rgBuild';
 import { fieldsOf, ringsOf, SEA, START, type IslandFields } from './rgFields';
-import { hubsWanted, type MapLook } from './rgHints';
+import type { MapLook } from './rgHints';
 import { hubPlanOf, WORLD_HUB, type HubKind } from './rgHubs';
 import { PLACE_R, placeTowers, type PlaceLeaf } from './rgPlace';
 import { warpOf, warpSeed } from './rgWarp';
@@ -164,7 +164,7 @@ export interface Island {
   readonly geometry: Geometry;
   readonly ground: IslandInput;
   readonly anchors: ReadonlyMap<string, AnchorSpot>;
-  /** 2026-12-19 — every region's hub and the world's (empty unless the hints name a hub or a look: `hubsWanted`). */
+  /** 2026-12-19 — every region's hub and the world's (every world with regions; owner 2026-12-19). */
   readonly hubs: ReadonlyMap<string, IslandHub>;
   /** 2026-12-19 — the look the hints ask for (absent: the landscape). */
   readonly look?: MapLook;
@@ -310,9 +310,9 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
   /* Round 4: these hex rings are logical only (where a tower may stand); the drawn borders are the fields' arcs below. */
   const { rings } = bordersOf(map, cellPath, leafOfCell, S);
 
-  /* -- 2026-12-19: hubs (only when the hints ask for them) — places and clearings before the towers look for theirs ------------ */
+  /* -- 2026-12-19: hubs in EVERY world with regions (owner, reversing "only when asked") — places and clearings before the towers -- */
   const hubs = new Map<string, IslandHub>();
-  const plan = hubsWanted(input.hints) ? hubPlanOf({ nodes: map.nodes, leafOf: map.leafOf, hints: input.hints, anchors }) : null;
+  const plan = map.nodes.size > 0 ? hubPlanOf({ nodes: map.nodes, leafOf: map.leafOf, hints: input.hints, anchors }) : null;
   if (plan !== null) hubsOf(map, plan, nodeCells, (k) => deepest(k, () => 0), xy, home, hubs);
   const clearings = [...hubs.values()].map((h) => ({ x: h.x, y: h.y, r: h.clear }));
 

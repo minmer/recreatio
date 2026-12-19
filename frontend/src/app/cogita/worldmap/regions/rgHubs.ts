@@ -2,8 +2,8 @@
  * 2026-12-19 (map round 3) — THE HUB OF EVERY REGION: which hub each lab, story, question path and lesson belongs to. Pure.
  *
  * A hub is a PLACE, not a tower (no prerequisites, never conquered, gates nothing). Every region of every level has one; the world's
- * hub is Start. Hubs exist only when the world asks for them (`hubsWanted`: a `hub` in any region of `mapHints`, or `look`) — a world
- * without them is drawn exactly as before.
+ * hub is Start. Every world with regions has them (owner 2026-12-19, reversing
+ * "only when the hints ask"); `regions[].hub` only chooses what stands where.
  * <code>
  *   explicit   `regions[].hub.things` (any depth, list order): the first hub listing a thing wins (`rgChecks` hubTwice reports the rest)
  *   pinned     `at` in the hints wins over every hub: the thing stands at its tower as before

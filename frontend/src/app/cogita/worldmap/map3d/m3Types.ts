@@ -287,7 +287,7 @@ export interface Map3DInput {
    * 2026-12-19 (map round 3) — NEW, drawn by the 3D side later:
    *   look   'station' (the abstract research-station look of §3: dark blue-grey ground with a faint hex lattice and contours, hex glass
    *          towers with an emissive top ring, circuit-style traces, no trees / campfire / figures) or undefined (today's landscape)
-   *   hubs   the hubs shown at this level (empty unless the world's hints name a hub or a look); their satellites are `labs` /
+   *   hubs   the hubs shown at this level (every world with regions); their satellites are `labs` /
    *          `buildings` with `hub` set
    *   roles  the colour roles for this light (one hue = one meaning)
    */

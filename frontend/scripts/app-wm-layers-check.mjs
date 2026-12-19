@@ -188,7 +188,6 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
       JSON.stringify(H.readMapHints({ regions: [{ name: 'A', towers: ['a'], hub: { things: ['@x', '@x'], intro: '@f' } }] }).regions[0].hub),
       H.mapHintsProblems({ look: 'castle', regions: [{ name: 'A', hub: { things: [], extra: 1 } }] }).map((p) => `${p.kind}:${p.key}`)
     ], ['station', '{"intro":"@f","things":["@x"]}', ['unknownKey:extra', 'badValue:look']]);
-    check('hubsWanted: only a hub or a look', [H.hubsWanted(H.readMapHints({ regions: [{ name: 'A', towers: ['a'] }] })), H.hubsWanted(H.readMapHints({ look: 'station' })), H.hubsWanted(H.readMapHints({ regions: [{ name: 'A', regions: [{ name: 'B', towers: ['a'], hub: { things: [] } }] }] }))], [false, true, true]);
   }
 }
 
