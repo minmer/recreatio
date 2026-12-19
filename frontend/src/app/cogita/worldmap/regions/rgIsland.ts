@@ -407,6 +407,8 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
   /* -- Ground: the classic island around towers, roads and buildings; the territory cells go to the terrain as a soft field -------- */
   const territory: { x: number; y: number; r: number }[] = [];
   for (const c of map.cells) { const [x, y] = xy(c.q, c.r); territory.push({ x, y, r: CELL * S }); }
+  /* Start's own cell is land of the territories too (no lake around Start). */
+  territory.push({ x: home[0], y: home[1], r: CELL * S });
   /*
     r8: one landmass. Towers stand ≥ a radius inside their border now, so their shore no longer bridges the narrow sea between
     regions: a sea cell with land on at least 3 of its 6 sides becomes land too (twice — gaps up to two cells close; bays stay).

@@ -203,20 +203,20 @@ export function signedDistance(mask: Uint8Array, nx: number, ny: number, step: n
 
 /** How strongly the territories are blurred (σ in cell spacings), how far the shape field moves their coast (cell spacings). */
 export const TERRITORY_BLUR = 0.4;
-const SHAPE_K = 0.5;
+const SHAPE_K = 0.6;
 /** Islets: at most this many, radius in cell spacings. */
 const ISLETS = 2;
 const ISLET_R = [0.17, 0.27] as const;
 
-/** Under the warp the discs still hold this much land (world units less than their radius): a road (72) keeps ≥ 18 either side. */
-const DISC_FLOOR = 54;
+/** Under the warp the discs still hold this much land (world units less than their radius): a road (72) keeps ≥ 12 either side, a tower (radius + 105) ≥ 73. */
+const DISC_FLOOR = 60;
 
 /**
  * 2026-12-19 (the natural island) — the territories as a SOFT land field: the signed distance to the union of their hex cells, blurred
- * strongly (σ ≈ TERRITORY_BLUR cell spacings: no hex scallops, no corners), joined (max) with the smoothed discs (`depth`); the whole
- * is then sampled at p − warp(p) (the island's warp, the same that bends the region borders: the long straight runs of the hex outline
- * and of rows of towers along it become bays and capes) and shifted by the shape field — never below the raw discs less DISC_FLOOR
- * (towers, buildings and roads stay on land; the footprints are kept afterwards). Then one or two islets out in open water (seeded,
+ * strongly (σ ≈ TERRITORY_BLUR cell spacings: no hex scallops, no corners), sampled at p − warp(p) (the island's warp, the same that
+ * bends the region borders: the long straight runs of the hex outline become bays and capes) and shifted by the shape field; it REPLACES
+ * the smoothed discs in `depth` (their blurred union drew a straight coast along every row of towers near a territory's edge) — the raw
+ * discs less DISC_FLOOR stay as a floor (towers, buildings and roads stay on land; the footprints are kept afterwards). Then one or two islets out in open water (seeded,
  * never touching the coast). Deterministic: integer-seeded noise only.
  */
 function territoryInto(depth: Float32Array, rawDiscs: Float32Array, g: { readonly x0: number; readonly y0: number; readonly step: number; readonly nx: number; readonly ny: number }, cells: readonly Disc[], w: IslandWarp, beach: number): void {
@@ -227,9 +227,8 @@ function territoryInto(depth: Float32Array, rawDiscs: Float32Array, g: { readonl
   /* Inside the union of the cells or not; then the signed distance to its outline (a chamfer transform: deep inside is deep land). */
   const inside = new Uint8Array(n);
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) inside[j * nx + i] = depthIn(b, x0 + i * step, y0 + j * step) > 0 ? 1 : 0;
-  const raw = signedDistance(inside, nx, ny, step, DEPTH_RANGE);
+  const raw = signedDistance(inside, nx, ny, step, 2 * CS);
   const soft = blur(raw, nx, ny, Math.max(1, Math.round((TERRITORY_BLUR * CS) / step / 0.8)));
-  for (let k = 0; k < n; k += 1) if (depth[k]! > soft[k]!) soft[k] = depth[k]!;
   let cx = 0, cy = 0;
   for (const c of cells) { cx += c[0]; cy += c[1]; }
   cx /= cells.length; cy /= cells.length;
