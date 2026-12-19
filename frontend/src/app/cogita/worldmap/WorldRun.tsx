@@ -161,7 +161,8 @@ export function WorldRun({ lib, learner, place, name, cards, onClose }: {
   return (
     <div className="cg-world-run" data-world-run="ask" data-world-run-card={card.key} data-world-run-again={session.retrying ? '1' : '0'}
       data-world-run-first={Object.values(session.first).filter((c) => c >= 0.999).length}>
-      <p className="cg-muted">{t('cogitaWorld.run.title', { name })} · {session.retrying ? t('cogitaWorld.run.again') : t('cogitaWorld.run.of', { n: Math.min(n, session.order.length), all: session.order.length })}</p>
+      {/* 2026-12-19 (owner: "there is a lack of a back button") — leave the run at any card; the answers given so far are already recorded. */}
+      <p className="cg-muted"><button type="button" className="wk-link-btn" onClick={() => onClose(null)} data-world-run-back="">← {t('cogitaWorld.run.close')}</button>{' · '}{t('cogitaWorld.run.title', { name })} · {session.retrying ? t('cogitaWorld.run.again') : t('cogitaWorld.run.of', { n: Math.min(n, session.order.length), all: session.order.length })}</p>
       {/* 2026-11-14 (Eigentümer: „ein Fortschrittsbalken zeigt, wo wir gerade stehen") — wie viele Karten des Durchgangs schon gefragt sind. */}
       <span className="cg-wm-runbar" role="progressbar" aria-valuemin={0} aria-valuemax={session.order.length} aria-valuenow={session.order.length - session.queue.length}
         aria-label={t('cogitaWorld.run.of', { n: Math.min(n, session.order.length), all: session.order.length })} data-world-run-progress={session.order.length - session.queue.length}>
