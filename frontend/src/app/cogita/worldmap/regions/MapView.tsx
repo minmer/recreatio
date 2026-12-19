@@ -933,6 +933,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const el = document.activeElement as HTMLElement | null, stage = stageRef.current;
     if (kbdTip.current && el !== null && stage !== null && el.tagName === 'CANVAS' && stage.contains(el)) showKbdTip(stage, el);
   }, [at, tower]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Point 9: a walker's card closes when the view changes. */
+  useEffect(() => { setWalkerCard(null); }, [at, tower]);
   /** What a click (or a second tap) does: the panel of the thing — the same functions as before. */
   const act = (tg: RgTarget | null) => {
     if (tg === null) return;
