@@ -2,7 +2,7 @@
  * 2026-12-11 — DER HALTEPUNKT EINES ODCINEK (documentation/cogita-layers/SPEC.md §3.2, DESIGN.md §4.2): das Angebot „Sprawdź, co
  * zostało" / „Słuchaj dalej" (nie erzwungen), dann die Gruppen der Reihe nach — je eine Fassung (`asksFor`), die Antwort zählt für
  * die Gruppe (`ContextQuestion`), nach einem Fehler die Hilfe der Basis und „Posłuchaj jeszcze raz od 14:20". Dieselbe Bahn für
- * die Powtórka am Ende (2026-12-13, S16: Fragen der Basis, ohne „Posłuchaj jeszcze raz") und für eine Frage an einem Zeitpunkt.
+ * die Prüfung am Ende (2026-12-20: eigene Fragen des Odcinek zuerst, mit „Zobacz slajd"), die Powtórka (S16: nur Fragen der Basis) und für eine Frage an einem Zeitpunkt.
  */
 
 import { useState, type ReactNode } from 'react';
@@ -14,10 +14,10 @@ import type { Ask } from './episodeLib';
 
 export interface CheckpointOfferProps {
   /**
-   * `checkpoint`: unterwegs; `now`: der Lernende will jetzt prüfen; `revision` (2026-12-13, S16): am Ende die Powtórka — jede getroffene
-   * Gruppe mit einer Frage der Basis (sie ersetzt die frühere Schlussprüfung `closing`).
+   * `checkpoint`: unterwegs; `now`: der Lernende will jetzt prüfen; `end` (2026-12-20): das EINE Angebot am Ende — „ile zapamiętałeś
+   * z tego odcinka?" (die Powtórka steht seither nur als Knopf auf der Schlusskarte und in der Liste).
    */
-  readonly kind: 'checkpoint' | 'revision' | 'now';
+  readonly kind: 'checkpoint' | 'end' | 'now';
   readonly name?: string;
   /** Mitgenommene Gruppen (von früheren Haltepunkten) und neue. */
   readonly carried: number;
@@ -29,20 +29,20 @@ export interface CheckpointOfferProps {
 /** Das Angebot: wie viel offen ist, und die zwei Wege. */
 export function CheckpointOffer({ kind, name, carried, fresh, onCheck, onLater }: CheckpointOfferProps) {
   const t = useT();
-  const title = kind === 'revision' ? t('cogitaEpisode.sheet.revisionTitle') : kind === 'now' ? t('cogitaEpisode.sheet.nowTitle')
+  const title = kind === 'end' ? t('cogitaEpisode.sheet.endTitle') : kind === 'now' ? t('cogitaEpisode.sheet.nowTitle')
     : name === undefined ? t('cogitaEpisode.sheet.checkpointTitle') : t('cogitaEpisode.sheet.checkpointNamed', { name });
   return (
     <section className="cg-card cg-ep-sheet" data-ep-offer={kind} aria-label={title}>
       <strong>{title}</strong>
-      <p>{kind === 'revision' ? t('cogitaEpisode.sheet.revisionSays', { count: carried + fresh }) : t('cogitaEpisode.sheet.says', { count: carried + fresh })}</p>
-      {kind !== 'revision' && carried > 0 && fresh > 0 && <p className="cg-muted" data-ep-carried={carried}>{t('cogitaEpisode.sheet.carried', { count: carried })}</p>}
+      <p>{kind === 'end' ? t('cogitaEpisode.sheet.endSays', { count: carried + fresh }) : t('cogitaEpisode.sheet.says', { count: carried + fresh })}</p>
+      {kind !== 'end' && carried > 0 && fresh > 0 && <p className="cg-muted" data-ep-carried={carried}>{t('cogitaEpisode.sheet.carried', { count: carried })}</p>}
       <div className="wk-actions cg-ep-sheet-acts">
-        <button type="button" className="wk-btn" onClick={onCheck} data-ep-check={kind}>{kind === 'revision' ? t('cogitaEpisode.sheet.revisionStart') : t('cogitaEpisode.sheet.check')}</button>
+        <button type="button" className="wk-btn" onClick={onCheck} data-ep-check={kind}>{kind === 'end' ? t('cogitaEpisode.sheet.endCheck') : t('cogitaEpisode.sheet.check')}</button>
         <button type="button" className="wk-btn wk-btn-line" onClick={onLater} data-ep-later="">
           {kind === 'checkpoint' ? t('cogitaEpisode.sheet.keepListening') : t('cogitaEpisode.sheet.later')}
         </button>
       </div>
-      <p className="cg-muted">{kind === 'revision' ? t('cogitaEpisode.sheet.revisionCounts') : t('cogitaEpisode.sheet.noCredit')}</p>
+      <p className="cg-muted">{kind === 'end' ? t('cogitaEpisode.sheet.endCounts') : t('cogitaEpisode.sheet.noCredit')}</p>
     </section>
   );
 }
@@ -64,10 +64,12 @@ export interface AskRunProps {
   /** Aufhören: der Rest bleibt offen (wie „Słuchaj dalej"). */
   readonly onStop: () => void;
   readonly title?: ReactNode;
+  /** 2026-12-20 — was unter der Frage steht, vor und nach der Antwort („Zobacz slajd"). */
+  readonly below?: (ask: Ask) => ReactNode;
 }
 
 /** Die Fragen der Reihe nach; der Rest bleibt offen, wenn der Lernende aufhört oder noch einmal hören geht. */
-export function AskRun({ lib, learner, asks, via, record, onAsked, listenAgain, onFinish, onStop, title }: AskRunProps) {
+export function AskRun({ lib, learner, asks, via, record, onAsked, listenAgain, onFinish, onStop, title, below }: AskRunProps) {
   const t = useT();
   const [at, setAt] = useState(0);
   const [answers, setAnswers] = useState<ContextAnswer[]>([]);
@@ -88,6 +90,7 @@ export function AskRun({ lib, learner, asks, via, record, onAsked, listenAgain, 
           return again === null ? null : <button type="button" className="wk-btn wk-btn-line" onClick={again.go} data-ep-listen-again="">{again.label}</button>;
         }}
         onDone={(a) => { if (last) onFinish([...answers.filter((x) => x.card.key !== a.card.key), a]); else setAt(at + 1); }} />
+      {below !== undefined && <div key={`below:${at}`}>{below(ask)}</div>}
     </section>
   );
 }

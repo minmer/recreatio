@@ -291,6 +291,7 @@ for (const NP of [86, 600]) {
         }
       }
     }
+    check('9 · the story man is grey, blinks to orange only when the mouse is near, and stands orange without motion', JSON.stringify([Walkers.walkerColour(0, 380, 'full'), Walkers.walkerColour(1, 0, 'full'), Walkers.walkerColour(1, Walkers.WALKER_BLINK_MS / 2, 'full'), Walkers.walkerColour(1, 0, 'off')]) === JSON.stringify([Walkers.WALKER_GREY, Walkers.WALKER_GREY, Walkers.WALKER_ORANGE, Walkers.WALKER_ORANGE]));
     const a = Walkers.walkerAt({ key: 'k', id: 'k', colour: [0, 0, 0], points: [0, 0, 100, 0] }, 1000, 'full'), b = Walkers.walkerAt({ key: 'k', id: 'k', colour: [0, 0, 0], points: [0, 0, 100, 0] }, 2000, 'full');
     const speed = Math.abs(b.x - a.x);
     check(`9 · ${NP}: story walkers in ${views} views (${shown} in all), each on its story's way through its own towers, never more than ${Walkers.WALKER_MAX.desktop} (phone ${Walkers.WALKER_MAX.phone}), standing at the first tower with reduced motion; slow (${speed.toFixed(1)} units/s)`,

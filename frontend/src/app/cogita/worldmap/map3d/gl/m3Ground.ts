@@ -6,10 +6,11 @@
  * raster (leaf ids + border distances) around the camera's target; the border and shore textures with mipmaps + anisotropy.
  */
 
+import { GRASS_DARK, GRASS_DAY, GRASS_PX, grassTile } from '../m3Grass';
 import { LOSING, OWN_CHOSEN, ownUniforms, type OwnLook } from '../m3Own';
 import {
   BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, LinearFilter,
-  LinearMipmapLinearFilter, Matrix4, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, FloatType, ShaderMaterial, UnsignedByteType, Box3, Vector3, Sphere, InstancedMesh,
+  LinearMipmapLinearFilter, RepeatWrapping, Matrix4, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, FloatType, ShaderMaterial, UnsignedByteType, Box3, Vector3, Sphere, InstancedMesh,
   type Object3D
 } from 'three';
 import type { M3Palette, M3Ribbon, Rgb } from '../m3Types';
@@ -112,8 +113,15 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     /* Round 3 part B: the station look — on, the lattice's circumradius and colour. */
     uStation: { value: 0 }, uLatR: { value: 112 }, uLatCol: { value: [0.07, 0.1, 0.16] },
     /* Feedback 2026-12-19 (point 10): the coastal margin's width (land depth below it: plain shore). */
-    uMargin: { value: 0 }
+    uMargin: { value: 0 },
+    /* 2026-12-20: the grass (`m3Grass`) — its blades and the plain ground's green. */
+    uGrass: { value: null as DataTexture | null }, uGrassC: { value: [0.44, 0.6, 0.29] }
   };
+  {
+    const gt = tex(grassTile(), GRASS_PX, GRASS_PX, true, Math.max(1, aniso));
+    gt.wrapS = RepeatWrapping; gt.wrapT = RepeatWrapping;
+    tU.uGrass.value = gt;
+  }
   const terrainMat = new ShaderMaterial({ vertexShader: TERRAIN_VS, fragmentShader: TERRAIN_FS, uniforms: { ...U, ...tU } });
   let tiles: { mesh: Mesh; i0: number; j0: number; i1: number; j1: number }[] = [];
   let tileKey: object | null = null;
@@ -268,7 +276,8 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     update(m: M3Model, pal: M3Palette, ink: Rgb): void {
       setTiles(m); setFine(m); setRaster(m); setShore(m);
       tU.uLand.value = rgb01(pal.land); tU.uSand.value = rgb01(pal.sand);
-      tU.uRock.value = rgb01(mixRgb(mixRgb(pal.land, pal.floor, 0.5), pal.trunk, 0.35)); tU.uHill.value = pal.dark ? 0.75 : 0.95;
+      tU.uRock.value = rgb01(mixRgb(mixRgb(pal.land, pal.floor, 0.5), pal.trunk, 0.35)); tU.uHill.value = pal.dark ? 0.5 : 0.6;
+      tU.uGrassC.value = rgb01(mixRgb(pal.land, pal.dark ? GRASS_DARK : GRASS_DAY, 0.86));
       tU.uBorderTop.value = rgb01(mixRgb(pal.land, ink, 0.75)); tU.uBorderSub.value = rgb01(mixRgb(pal.land, ink, 0.55));
       tU.uBeach.value = m.input.beach;
       tU.uMargin.value = m.terrain.margin ?? 0;

@@ -342,3 +342,9 @@ Owner: images and audio must be addable to the slides of a story by hand, not on
 - Story cover: an episode has `image` + `alt` (a medium or graphic). It is set in the episode editor and shown on the episode list card and on its card in „Wybór nauki".
 - Lab cover: a workspace has the existing `brief.image`, now also shown on its „Wybór nauki" card.
 - `PictureField`, used by every workspace picture, can now upload an image directly.
+
+- **End check (owner, 2026-12-20; replaces the automatic offer of S16).** The end of an episode makes ONE offer: "Czy chcesz zobaczyć,
+  ile zapamiętałeś z tego odcinka?". One word for every kind ("odcinek" / "episode" / "Episode") instead of a noun per kind. It asks one
+  question per met group, the episode's own first (`endAsks`; a prediction only when the group has no other), with "Zobacz slajd"
+  (`endSlides`). A checkpoint standing at the end is part of it and makes no offer of its own. The Powtórka (base only) stays as a
+  button. Check: `app-story-end-check.mjs`.

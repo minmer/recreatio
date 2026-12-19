@@ -3,7 +3,8 @@
  * Imports), die Medien der Baza, und welche Fassung je Gruppe gefragt wird (`variantFor`, D12).
  */
 
-import type { Card } from '../cardBasics';
+import { lines, type Card } from '../cardBasics';
+import { baseMembers } from '../layers/baseHelp';
 import type { MarksOf } from '../layers/contextAsk';
 import { groupKey, variantFor } from '../layers/contextAsk';
 import { renamer } from '../learn';
@@ -11,8 +12,9 @@ import { ownLast, pickVariant } from '../variants';
 import { NO_LINKS, readEpisode, readMediaDoc, type Episode, type Links, type MediaDoc } from '../layers/layers';
 import type { CogitaLibrary } from '../store';
 import { readFlow, type Flow } from '../flow';
-import { episodeBindingsOf, flowStepLinks, lookupOfLib } from '../story/storyCore';
-import { bareGroup, walkModel, type WalkModel } from './episodeModel';
+import { longFileOf, stepSound } from '../story/listenModel';
+import { episodeBindingsOf, flowStepLinks, lookupOfLib, mediaDocOf, shownSlideOf } from '../story/storyCore';
+import { bareGroup, walkModel, type Timeline, type WalkModel } from './episodeModel';
 
 /** Ein Eintrag: seine Kennung, sonst der bleibende Name eines Imports (`@…`), sonst wie gegeben. */
 export function entityRef(lib: CogitaLibrary, r: string): string {
@@ -93,6 +95,17 @@ export function walkModelOf(lib: CogitaLibrary, e: Episode, flow: Pick<Flow, 'id
 /** Eine Frage nur für den Unterricht (`"use": "lesson"` — Abstimmung, Vorhersage der Klasse)? Sie gehört nie in eine Powtórka. */
 const lessonOnly = (lib: CogitaLibrary, c: Card): boolean => c.entity !== undefined && lib.entity(c.entity)?.data.use === 'lesson';
 
+/** Eine Fassung wie überall (`pickVariant`), schon gezeigte zuletzt — ohne Lernenden: die erste nicht gezeigte. `null`: es gibt keine. */
+function pickFrom(lib: CogitaLibrary, pool: readonly Card[], learner: MarksOf | null | undefined, shown: ReadonlySet<string>): Card | null {
+  if (pool.length === 0) return null;
+  const seen = new Set(pool.filter((c) => shown.has(c.key) || (c.entity !== undefined && shown.has(c.entity))).map((c) => c.key));
+  if (learner == null) return pool.find((c) => !seen.has(c.key)) ?? pool[0]!;
+  const rename = renamer(lib.merges());
+  const byKey = new Map(pool.map((c) => [c.key, c] as const));
+  const picked = pickVariant(pool.map((c) => c.key), (k) => ownLast(learner.marks(k, byKey.get(k)?.fingerprint, rename)), () => Math.random(), seen);
+  return (picked === null ? undefined : byKey.get(picked)) ?? pool[0]!;
+}
+
 /**
  * WAS DIE POWTÓRKA FRAGT, je Gruppe in dieser Reihenfolge (S16): EINE Fassung der BASIS — nie eine gebundene (Geschichte, Arkusz,
  * Zajęcia; sie stehen ohnehin nicht in `lib.cards()`, `scope` prüft es noch einmal) und nie eine nur für den Unterricht; so braucht die
@@ -101,19 +114,90 @@ const lessonOnly = (lib: CogitaLibrary, c: Card): boolean => c.entity !== undefi
  * gezeigte. Eine Gruppe ohne Basisfrage fällt weg (der Import meldet sie: `layer.boundNoBase`).
  */
 export function revisionAsks(lib: CogitaLibrary, cards: readonly Card[], groups: readonly string[], learner?: MarksOf | null, shown: ReadonlySet<string> = new Set()): Ask[] {
-  const rename = learner == null ? undefined : renamer(lib.merges());
   return [...new Set(groups.map(bareGroup))].filter((g) => g !== '').flatMap((group) => {
     const key = groupKey(group);
     const pool = cards.filter((c) => c.group === key && c.scope === undefined && c.owner === undefined && !lessonOnly(lib, c));
-    if (pool.length === 0) return [];
-    const seen = new Set(pool.filter((c) => shown.has(c.key) || (c.entity !== undefined && shown.has(c.entity))).map((c) => c.key));
-    let card: Card | undefined;
-    if (learner == null) card = pool.find((c) => !seen.has(c.key));
-    else {
-      const byKey = new Map(pool.map((c) => [c.key, c] as const));
-      const picked = pickVariant(pool.map((c) => c.key), (k) => ownLast(learner.marks(k, byKey.get(k)?.fingerprint, rename)), () => Math.random(), seen);
-      card = picked === null ? undefined : byKey.get(picked);
-    }
-    return [{ group, card: card ?? pool[0]! }];
+    const card = pickFrom(lib, pool, learner, shown);
+    return card === null ? [] : [{ group, card }];
   });
+}
+
+/* == 2026-12-20 — DIE PRÜFUNG AM ENDE („Ile zapamiętałeś z tego odcinka?") ========================================================== */
+
+/**
+ * WAS DIE PRÜFUNG AM ENDE FRAGT: je getroffene Gruppe eine Frage, in der Reihenfolge der ersten Begegnung — eine EIGENE des Odcinek
+ * (`scope: "narrative"`, `owner` = dieses Odcinek), sonst eine der Basis wie in der Powtórka (`revisionAsks`). Nie eine nur für den
+ * Unterricht. `predicted`: Fragen, die die Geschichte als Vorhersage stellt — sie kommen nur, wenn die Gruppe sonst keine eigene hat.
+ */
+export function endAsks(lib: CogitaLibrary, cards: readonly Card[], bound: readonly Card[], groups: readonly string[], owner: string, learner?: MarksOf | null, shown: ReadonlySet<string> = new Set(), predicted: ReadonlySet<string> = new Set()): Ask[] {
+  return [...new Set(groups.map(bareGroup))].filter((g) => g !== '').flatMap((group) => {
+    const own = bound.filter((c) => c.group === groupKey(group) && c.scope === 'narrative' && c.owner === owner && !lessonOnly(lib, c));
+    const told = own.filter((c) => c.entity === undefined || !predicted.has(c.entity));
+    const card = pickFrom(lib, told.length > 0 ? told : own, learner, shown);
+    return card === null ? revisionAsks(lib, cards, [group], learner, shown) : [{ group, card }];
+  });
+}
+
+/** Wo eine Folie in der Geschichte steht: was ihr Schritt (oder Segment) dazu zeigt und spielt. */
+export interface SlidePlace {
+  /** `step:<id>` oder `seg:<id>`. */
+  readonly place?: string;
+  /** Der Text des Segments (bei einem Schritt ist sein Text die Folie selbst). */
+  readonly text?: string;
+  readonly image?: { readonly media: MediaDoc; readonly alt: string };
+  /** Der Ton dieser Stelle (Sekunden der Datei; `to: null` — bis zum Ende). */
+  readonly clip?: { readonly media: MediaDoc; readonly from: number; readonly to: number | null };
+}
+export interface EndSlide extends SlidePlace { readonly id: string }
+
+/** Die Folien der Schritte eines Ablaufs (gegangene Schritte zuerst: zeigen zwei dieselbe Folie, gilt der gegangene). */
+export function flowSlidePlaces(lib: CogitaLibrary, e: Episode, flow: Pick<Flow, 'graph'>, walked: readonly string[]): Map<string, SlidePlace> {
+  const nodes = flow.graph.nodes;
+  const long = longFileOf(e, nodes, mediaDocOf(lib, e.media)?.duration ?? null);
+  const playable = (ref: string) => mediaDocOf(lib, ref)?.file !== undefined;
+  const on = new Set(walked);
+  const out = new Map<string, SlidePlace>();
+  for (const n of [...nodes.filter((x) => on.has(x.id)), ...nodes.filter((x) => !on.has(x.id))]) {
+    const ref = shownSlideOf(n);
+    const slide = ref === null ? undefined : lib.entity(entityRef(lib, ref));
+    if (slide === undefined || out.has(slide.id)) continue;
+    const sound = stepSound(n, slide.data, long, playable);
+    const image = mediaDocOf(lib, sound.media.image);
+    const heard = sound.clip === null ? null : mediaDocOf(lib, sound.clip.media);
+    out.set(slide.id, {
+      place: `step:${n.id}`,
+      ...(image?.file === undefined ? {} : { image: { media: image, alt: sound.media.alt ?? '' } }),
+      ...(heard === null || sound.clip === null ? {} : { clip: { media: heard, from: sound.clip.from, to: sound.clip.to } })
+    });
+  }
+  return out;
+}
+
+/** Dasselbe für ein Odcinek aus Segmenten: Text und Ton des Segments, das die Folie zeigt. */
+export function segmentSlidePlaces(lib: CogitaLibrary, tl: Timeline): Map<string, SlidePlace> {
+  const media = mediaOf(lib);
+  const out = new Map<string, SlidePlace>();
+  for (const s of tl.spans) {
+    const doc = s.media === undefined ? undefined : media.get(s.media);
+    for (const id of s.segment.slides) {
+      if (out.has(id)) continue;
+      out.set(id, {
+        place: `seg:${s.segment.id}`,
+        ...(s.segment.text === undefined ? {} : { text: s.segment.text }),
+        ...(doc?.file === undefined ? {} : { clip: { media: doc, from: s.offset, to: tl.mode === 'single' && s.length !== null ? s.offset + s.length : null } })
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * DIE FOLIEN, DIE EINE FRAGE ERKLÄREN („Zobacz slajd"): ihre eigenen ("explain"), bei einer Frage der Geschichte dazu die der
+ * Basisfragen ihrer Gruppe. Hat sie gar keine: `fallback` — die Folien der Stelle, an der die Gruppe in der Geschichte vorkam.
+ */
+export function endSlides(lib: CogitaLibrary, ask: Ask, places: ReadonlyMap<string, SlidePlace>, fallback: readonly string[] = []): EndSlide[] {
+  const base = ask.card.scope === 'narrative' && ask.group !== '' ? baseMembers(lib, ask.group, ask.card.entity).flatMap((m) => lines(m.data.explain)) : [];
+  const known = (refs: readonly string[]) => [...new Set(refs.map((r) => entityRef(lib, r)))].filter((id) => lib.entity(id) !== undefined);
+  const named = known([...ask.card.explain, ...base]);
+  return (named.length > 0 ? named : known(fallback)).map((id) => ({ ...places.get(id), id }));
 }

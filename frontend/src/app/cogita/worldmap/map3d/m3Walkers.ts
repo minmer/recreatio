@@ -45,6 +45,14 @@ export function walkerPxDistance(foot: { readonly x: number; readonly y: number 
 }
 /** How strongly the arrow shows (0 … 1) at this distance of the pointer (null: no mouse on the map). */
 export const arrowAt = (d: number | null, touch: boolean): number => (touch ? 1 : d === null ? 0 : Math.max(0, Math.min(1, (ARROW_NEAR - d) / 40)));
+/** 2026-12-20 (owner): the story man is grey; with the mouse near (`near` 0 … 1, as the arrow) he blinks orange — without motion he is orange. */
+export const WALKER_GREY = [132, 136, 142] as const;
+export const WALKER_ORANGE = [255, 128, 22] as const;
+export const WALKER_BLINK_MS = 760;
+export function walkerColour(near: number, now: number, motion: M3Motion): Rgb {
+  const k = near * (motion === 'full' ? 0.5 - 0.5 * Math.cos((now / WALKER_BLINK_MS) * 2 * Math.PI) : 1);
+  return [0, 1, 2].map((i) => Math.round(WALKER_GREY[i]! + (WALKER_ORANGE[i]! - WALKER_GREY[i]!) * k)) as unknown as Rgb;
+}
 /** One step of the feet (world units walked per step cycle). */
 export const WALKER_STRIDE = 14;
 export const WALKER_MAX: Readonly<Record<M3Tier, number>> = { phone: 5, desktop: 8 };

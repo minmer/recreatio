@@ -986,3 +986,11 @@ variants; placement and scene fingerprints re-taken.
 
 The same JSON imported again with files now saves them (`layersImport.withAttached`): an unchanged medium used to drop out of the plan
 together with its attached file. Check: `app-layers-checks-check.mjs`.
+
+### Grass, matt ground, orange paths (2026-12-20)
+
+- **Grass** (`map3d/m3Grass.ts`): blades drawn in code into a repeating texture, no image files. Plain ground is green grass; regions
+  keep their colour with the blades showing through quietly. The station look is unchanged.
+- **Matt**: the land never had a mirror light; bright ridges and strong sun on smooth slopes looked like gloss. Both are held back.
+- **Brown patches** on slopes were the dark edge of the frontier line growing without limit at grazing angles; its width is capped.
+- **Story man** grey, blinks orange with the mouse near; **paths** orange (`PATH_ORANGE`), more golden than the frontier.

@@ -52,6 +52,8 @@ export function colourOf(parent: Rgb, i: number, n: number, level: number): Rgb 
   variant with the largest smallest difference. Deeper parts take their child's variant. The hover still lifts one (shader), the
   palette's fade carries the change. Revises "discover the parts by hovering" (owner, phone feedback).
 */
+/** 2026-12-20 (owner): the orange of the paths — a little more golden than the frontier's, so the two stay apart. */
+export const PATH_ORANGE: Rgb = [242, 140, 30];
 /** Variant offsets: [ΔL, chroma ×, Δhue °]; the first is the family colour itself. */
 export const VARIANTS: readonly (readonly [number, number, number])[] = [
   [0, 1, 0], [0.06, 0.85, 7], [-0.06, 1.15, -7], [0.03, 1.25, -12], [-0.035, 0.75, 12], [0.075, 1.1, -4], [-0.075, 0.9, 4]
@@ -398,8 +400,10 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   const QUIET = station ? 0.18 : 0.25, BACK = 0.04;
   const calm = chosenSome ? BACK : QUIET;
   const ribbons: M3Ribbon[] = [];
-  /* §4: roads and lanes neutral (structure), the way to the chosen tower one gold line. */
-  const faintInk = mix(pal.land, roles.structure, 0.85);
+  /* §4: roads and lanes quiet, the way to the chosen tower one clear line. 2026-12-20 (owner: "the paths more orange"): every path leans to
+     one orange — quiet ones earthy, a chosen way strong, a story's way fully; the station keeps its role colours. */
+  const orange = (c: Rgb, k: number): Rgb => (station ? c : mix(c, PATH_ORANGE, k));
+  const faintInk = orange(mix(pal.land, roles.structure, 0.85), 0.65);
   for (const r of layer.roads) ribbons.push({ key: `road:${r.key}`, kind: 'road', points: r.points, colour: faintInk, width: 3.2, style: 'solid', strength: calm, casing: false, rank: 0, target: null });
   if (layer.level > 0) {
     for (const l of scene.lanes) {
@@ -407,7 +411,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
       if (!strong && !layer.faintLanes) continue;
       if (layer.dimLanes !== null && l.sections.every((s) => layer.dimLanes!.has(s)) && !strong) continue;
       ribbons.push({
-        key: `lane:${l.section}`, kind: 'lane', points: l.points, colour: strong ? roles.choice : mix(pal.land, roles.structure, 0.85), width: strong ? 5 : 2.6,
+        key: `lane:${l.section}`, kind: 'lane', points: l.points, colour: strong ? orange(roles.choice, 0.7) : faintInk, width: strong ? 5 : 2.6,
         style: !strong && l.style === 'new' ? 'dash' : 'solid', strength: strong ? 1 : calm, casing: strong, rank: strong ? 5 : 1,
         target: layer.pickRoads ? { kind: 'lane', id: l.section } : null
       });
@@ -416,7 +420,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   for (const rt of layer.routes) {
     if (rt.points.length < 4) continue;
     ribbons.push({
-      key: `route:${rt.id}`, kind: 'route', points: offsetLine(rt.points, rt.offsets, rt.strong ? 7 : 4.5), colour: rt.strong ? onLight(rt.colour, rt.role) : mix(pal.land, onLight(rt.colour, rt.role), 0.85),
+      key: `route:${rt.id}`, kind: 'route', points: offsetLine(rt.points, rt.offsets, rt.strong ? 7 : 4.5), colour: rt.strong ? orange(onLight(rt.colour, rt.role), rt.kind === 'story' ? 1 : 0.7) : orange(mix(pal.land, onLight(rt.colour, rt.role), 0.85), 0.65),
       width: rt.strong ? 6.5 : 3, style: rt.dotted ? 'dot' : 'solid', strength: rt.strong ? 1 : calm, casing: rt.strong, rank: rt.strong ? 6 : 2, target: layer.pickRoads ? { kind: 'route', id: rt.id } : null
     });
   }
@@ -425,7 +429,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
       const pts = [l.a[0], l.a[1], l.b[0], l.b[1]];
       if (l.up) ribbons.push({ key: `chain:${i}`, kind: 'chain', points: pts, colour: roles.chain, width: 2.4, style: 'dash', strength: 0.45, casing: false, rank: 3, target: null });
       else ribbons.push({ key: `chain:${i}`, kind: 'chain', points: pts, colour: l.near ? mix(roles.chain, ink, 0.25) : roles.chain, width: l.near ? 4 : 3, style: 'solid', strength: l.near ? 1 : 0.85, casing: true, rank: l.near ? 4 : 3, target: null });
-      if (chain.wayOnGround && l.way) ribbons.push({ key: `way:${i}`, kind: 'way', points: pts, colour: roles.choice, width: 6, style: 'solid', strength: 1, casing: true, rank: 7, target: null });
+      if (chain.wayOnGround && l.way) ribbons.push({ key: `way:${i}`, kind: 'way', points: pts, colour: orange(roles.choice, 0.7), width: 6, style: 'solid', strength: 1, casing: true, rank: 7, target: null });
     });
   }
   /*
@@ -475,7 +479,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     land: g.land, ...(g.territory.length === 0 ? {} : { territory: g.territory }), beach: BEACH, relief, reliefAmp: relief === null ? 0 : relief.ampRef,
     regions, towers, labs, buildings, ribbons: traces,
     connectors: layer.connectors.map((c) => ({ key: c.key, x: c.x, y: c.y, angle: c.angle, weight: c.weight, dir: c.dir })),
-    figures, ...(walkers.length === 0 ? {} : { walkers }), gather: chain?.tower ?? null, stops: layer.stops, trees: station ? [] : g.trees, start: layer.start, nameBudget: layer.nameBudget,
+    figures, ...(walkers.length === 0 ? {} : { walkers }), gather: chain?.tower ?? null, stops: station ? layer.stops : layer.stops.map((s) => ({ ...s, colour: mix(s.colour, PATH_ORANGE, 0.85) })), trees: station ? [] : g.trees, start: layer.start, nameBudget: layer.nameBudget,
     chosen: o.chosen, goal: o.goal,
     ...(o.island.look === undefined ? {} : { look: o.island.look }), ...(station ? { lattice: (o.island.scale ?? SCALE) * CELL } : {}), hubs, roles,
     ...(o.shields === undefined || o.shields.length === 0 ? {} : { shields: o.shields }),

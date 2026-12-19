@@ -280,9 +280,14 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     const ratio = L === null ? 1 : c.dist / L.islandDist;
     const d0 = detailOf(ratio, m.input.level);
     const detail = P.current.figures === false && d0.figures ? { ...d0, figures: false } : d0;
+    const mouse = mouseAt.current, near = new Map<string, number>();
+    if (mouse !== null) for (const sw of walkersShown(m.input.walkers, tierRef.current)) {
+      const { foot, head } = walkerOnScreen(sw, now, M);
+      if (head.w > 0 && foot.w > 0) near.set(sw.key, arrowAt(walkerPxDistance(foot, head, mouse.x, mouse.y), false));
+    }
     try {
       const t0 = performance.now();
-      r.frame({ model: m, anim: anim.current, now, cam: M, yaw: c.yaw, vp: v, detail, motion: motionRef.current, ripple: motionRef.current === 'full', highlight: P.current.highlight ?? null, sharp: sharp || first, focus: { x: c.x, y: c.y, dist: c.dist },
+      r.frame({ model: m, anim: anim.current, now, cam: M, yaw: c.yaw, vp: v, detail, motion: motionRef.current, ripple: motionRef.current === 'full', highlight: P.current.highlight ?? null, sharp: sharp || first, focus: { x: c.x, y: c.y, dist: c.dist }, near,
         outline: { now: olNow.current.ol, nowA: outlineAlpha(now - olNow.current.t0, motionRef.current !== 'off'), was: olWas.current.ol, wasA: 1 - outlineAlpha(now - olWas.current.t0, motionRef.current !== 'off') } });
       frameMs.current = sharp || first ? { ...frameMs.current, sharp: performance.now() - t0 } : { ...frameMs.current, moving: performance.now() - t0 };
       lastDpr.current = v.dpr;

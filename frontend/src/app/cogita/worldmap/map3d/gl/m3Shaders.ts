@@ -15,6 +15,7 @@
  * </code>
  */
 
+import { GRASS_MEAN, GRASS_TILE } from '../m3Grass';
 import { GROUND_GLSL, OWN_GLSL } from '../m3Own';
 
 export const LIGHT = /* glsl */ `
@@ -175,6 +176,10 @@ uniform float uStation;
 uniform float uLatR;
 uniform vec3 uLatCol;
 uniform float uMargin;
+uniform sampler2D uGrass;
+const float GRASS_TILE = ${GRASS_TILE.toFixed(1)};
+const float GRASS_MEAN = ${GRASS_MEAN.toFixed(3)};
+uniform vec3 uGrassC;
 varying vec3 vW;
 varying vec3 vN;
 varying float vRel;
@@ -196,6 +201,17 @@ vec3 plainTex(vec3 c, vec2 g) {
   float hi = clamp(vRel / max(uAmp, 1.0) / 1.4, 0.0, 1.0);
   vec3 lit = c * (1.0 + TERRAIN_HYPSO * hi) + vec3(0.006, 0.003, -0.004) * hi;
   return clamp(lit * (1.0 + TERRAIN_VAR * 2.0 * (m - 0.5)), 0.0, 1.0);
+}
+/*
+  2026-12-20 (owner) — GRASS: drawn blades (m3Grass, x: light, y: warmth) at two scales, the second turned and larger, so the tile never
+  shows as a grid; x is 1 on average. Far away the mipmaps melt the blades into one calm tone.
+*/
+vec2 grassAt(vec2 g) {
+  vec2 a = texture(uGrass, g / GRASS_TILE).rg;
+  vec2 b = texture(uGrass, mat2(0.819, -0.574, 0.574, 0.819) * g / (GRASS_TILE * 1.73) + 0.37).rg;
+  float w = smoothstep(0.35, 0.65, vnoise(mod(g, 4096.0) / 70.0));
+  vec2 m = mix(a, b, w);
+  return vec2(m.x / GRASS_MEAN, m.y);
 }
 /* 2026-12-19 (map round 4): row0 > 0 reads the fields' ownership rows (owned, plot, contested, lost); no field: owned, whole plot. */
 vec4 palOf(sampler2D ids, ivec2 t, vec2 n, int row0) {
@@ -221,12 +237,16 @@ void main() {
   bool inFine = uvf.x > 0.002 && uvf.y > 0.002 && uvf.x < 0.998 && uvf.y < 0.998;
   vec4 pe = inFine ? tintAt(uIdsF, uvf, uRasterNF, 0) : tintAt(uIds, uv, uRasterN, 0);
   vec3 tint = pe.rgb;
+  /* 2026-12-20: what lies under and beside the region colours is grass (the station keeps its own ground). */
+  vec3 landC = uStation > 0.5 ? uLand : uGrassC;
+  float plainW = (1.0 - uStation) * (1.0 - smoothstep(0.012, 0.05, distance(pe.rgb, uLand)));
+  tint = mix(tint, landC, plainW);
   /* 2026-12-19 (the natural island): the tints fade out towards every edge of their region (the raster's A: the distance to it), so
      where the land runs on past the rings, or two regions meet, no hard outline is left — the border lines draw the edge. */
   float fa = inFine ? texture(uBordersF, uvf).a : texture(uBorders, uv).a;
   /* Owner 2026-12-20 ("no plain terrain around the towers"): the colour reaches every edge of its region — no pale rings round hubs,
      no pale channels between regions (only a hint lighter there). */
-  tint = mix(uLand, tint, mix(0.86, 1.0, smoothstep(0.0, 1.0, fa)));
+  tint = mix(landC, tint, mix(0.86, 1.0, smoothstep(0.0, 1.0, fa)));
   /* r9: a newly focused region is projected: a scan sweeps out from its centre; behind it its parts stand in their own colours with
      their borders, ahead of it they are still the quiet ground they were. inF: this leaf lies inside the focused region. */
   float inF = step(0.5, pe.a);
@@ -243,7 +263,6 @@ void main() {
     (its hex lattice is its ground). Rejected: a flat grey (owner: reads as "a grey colour", not as ground); a tiled photo texture
     (repeats, fights the tints and the palettes of day/night).
   */
-  float plainW = (1.0 - uStation) * (1.0 - smoothstep(0.012, 0.05, distance(pe.rgb, uLand)));
   if (plainW > 0.001) tint = mix(tint, plainTex(tint, g), plainW);
   /* Feedback 2026-12-19 (point 10): no ownership, border or frontier spreads onto the towerless coastal margin. Owner 2026-12-20: its
      ground carries the neighbouring region's colour on (the raster's fill past the fields), quieter towards the water. */
@@ -252,14 +271,14 @@ void main() {
   float front = uRevealK * 1.3;
   float behind = uRevealK >= 1.0 ? 1.0 : 1.0 - smoothstep(front - 0.25, front, rd);
   /* 2026-12-19: the colours ahead of the scan quieten gradually (over the first third), never at once. */
-  tint = mix(tint, mix(uLand, tint, 0.45), inF * (1.0 - behind) * smoothstep(0.0, 0.35, uRevealK));
+  tint = mix(tint, mix(landC, tint, 0.45), inF * (1.0 - behind) * smoothstep(0.0, 0.35, uRevealK));
   /*
     2026-12-19 (map round 4, §5) — OWNERSHIP ON THE GROUND (the palette's second half per field, faded like the tints): held — the
     full tint; contested — amber over it, a slow pulse; lost — dim (its amber outline below); not won yet — desaturated, a little
     foggy, with its plot around the seat in full colour as far as the share of mastered questions reaches (the texture's G: 0 at the
     seat … 1 at the field's edge).
   */
-  vec3 shoreTint = mix(tint, uLand, 0.25);
+  vec3 shoreTint = mix(tint, landC, 0.25);
   vec4 meta = vec4(1.0, 1.0, 0.0, 0.0);
   if (uOwnOn > 0.5) {
     meta = inFine ? tintAt(uIdsF, uvf, uRasterNF, uMetaRow) : tintAt(uIds, uv, uRasterN, uMetaRow);
@@ -278,7 +297,7 @@ void main() {
     notWon *= 1.0 - uOwnNot.z * hatchLine * (1.0 - hov);
     vec3 mineC = shiftO(tint, uOwnMine.x, uOwnMine.y);
     /* F (owner): one player colour — a light wash of it over what is mine (the region's hue still reads through). */
-    if (uPlayer.w >= 0.0) mineC = mix(mineC, uPlayer.rgb, uPlayer.w);
+    if (uPlayer.w >= 0.0) mineC = mix(mineC, uPlayer.rgb, uPlayer.w * (1.0 - 0.7 * plainW));
     mineC = clamp(mineC * (1.0 + uOwnMine.z), 0.0, 1.0);
     vec3 lostC = shiftO(tint, 0.25, -0.12);
     vec3 base = mix(mix(notWon, lostC, meta.a), mineC, mine);
@@ -300,6 +319,13 @@ void main() {
   vec3 n = normalize(mix(sn, fn, smoothstep(0.990, 0.997, fn.y)));
   /* r8 Part 3: steep ground (the coast's bank, the flanks of high hills) shows earth and rock. */
   float steep = smoothstep(0.32, 0.62, 1.0 - n.y) * smoothstep(1.0, 6.0, vDepth);
+  /* 2026-12-20: the blades — full on plain ground, quieter under a region's colour (its hue stays), none on rock. */
+  if (uStation < 0.5) {
+    vec2 gr = grassAt(g);
+    float k = mix(0.34, 0.62, plainW) * (1.0 - steep * 0.7);
+    tint *= mix(1.0, gr.x, k);
+    tint *= mix(vec3(1.0), mix(vec3(0.94, 1.0, 1.02), vec3(1.07, 1.03, 0.9), gr.y), 0.7 * plainW);
+  }
   vec3 col = mix(tint, uRock, steep * 0.25);
   /* Sand: the beach and a strip inland. */
   float sand = 1.0 - smoothstep(-2.0, 7.0, vDepth);
@@ -310,8 +336,9 @@ void main() {
   vec2 hz = normalize(uSun.xz + vec2(1e-5));
   vec3 L = vec3(hz.x * 0.866, 0.5, hz.y * 0.866);
   col *= clamp(1.0 + uHill * (dot(n, L) - L.y), 0.6, 1.14);
-  /* Baked light: valleys darker (AO), ridges and summits lighter. */
-  col *= 1.0 + max(vAo - 1.0, 0.0) * 1.3;
+  /* Baked light: valleys darker (AO), ridges a little lighter. 2026-12-20 (owner: "too glossy"): the land has no mirror light at all —
+     what looked like gloss were bright ridges and strong sun on smooth slopes; both are held back, so the ground reads matt. */
+  col *= 1.0 + max(vAo - 1.0, 0.0) * 0.35;
   float px = max(fwidth(g.x), fwidth(g.y));
   if (vDepth > 1.0) {
     vec4 b = texture(uBorders, uv);
@@ -354,7 +381,7 @@ void main() {
       col = mix(col, frontC, meta.r * (1.0 - smoothstep(0.0, gw, dR)) * uOwnMine.w * landF);
       /* Evening (study): a thin dark casing on the outer side of the player's line — told apart in greyscale and with colour blindness
          (deutan: orange-red vs an orange region or the amber hint) by lightness and shape, not by hue alone. */
-      if (uPlayer.w >= 0.0) { float wC = wR + px * 1.4 * uDpr; col = mix(col, frontC * 0.28, (1.0 - meta.r) * (1.0 - smoothstep(wC, wC + px, dR)) * 0.8 * landF); }
+      if (uPlayer.w >= 0.0) { /* 2026-12-20: capped below the stamped reach like the line itself — on slopes seen at a grazing angle it flooded whole fields dark brown. */ float wC = min(wR + px * 1.4 * uDpr, uOwnReach * 0.7); col = mix(col, frontC * 0.28, (1.0 - meta.r) * (1.0 - smoothstep(wC, min(wC + px, uOwnReach * 0.9), dR)) * 0.8 * landF); }
       col = mix(col, frontC, (1.0 - smoothstep(wR, wR + px, dR)) * 0.95 * landF);
     }
   }
@@ -383,7 +410,7 @@ void main() {
     vec3 latC = uLatCol + (tint - uLand) * 3.2;
     col = mix(col, latC, la * 0.85);
   }
-  vec3 c = uStation > 0.5 ? col * (0.86 + 0.14 * max(dot(n, uSun), 0.0)) : shade(col, n, min(vAo, 1.0));
+  vec3 c = uStation > 0.5 ? col * (0.86 + 0.14 * max(dot(n, uSun), 0.0)) : shade(col, normalize(n + vec3(0.0, 0.7, 0.0)), min(vAo, 1.0));
   /* r9: the scan line of the reveal (a light front over the focused region, fading as it reaches the edge); unlit, like a projection. */
   if (uRevealK < 1.0) {
     float ring = 1.0 - smoothstep(0.0, 0.022, abs(rd - front));

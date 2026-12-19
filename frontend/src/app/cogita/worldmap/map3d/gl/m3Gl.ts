@@ -20,7 +20,7 @@ import type { CamMatrices } from '../m3Camera';
 import { FOV } from '../m3Camera';
 import type { Detail } from '../m3Lod';
 import { HUB_GEM, TOWER_CAP, buildingSize, groundAt, labSize, type M3Model } from '../m3Model';
-import { walkerAt, walkerHeight, walkersShown } from '../m3Walkers';
+import { walkerAt, walkerColour, walkerHeight, walkersShown } from '../m3Walkers';
 import { fieldRaster, regionRaster, type RegionRaster } from '../m3Terrain';
 import { alongPath, footSlot, smoothPath, type M3Anim } from '../m3Anim';
 import type { M3Motion, M3Palette, M3Ribbon, M3Tier, Rgb } from '../m3Types';
@@ -53,6 +53,8 @@ export interface FrameIn {
   /** r8 Part 4: the frame at rest (device DPR): close up, the finer border field around `focus` (the camera's target and distance). */
   readonly sharp?: boolean;
   readonly focus?: { readonly x: number; readonly y: number; readonly dist: number };
+  /** 2026-12-20: how near the mouse is to each story walker (by key, 0 … 1): near, he blinks orange. */
+  readonly near?: ReadonlyMap<string, number>;
   /** 2026-12-19 (owner): the hovered unit's border lit (`rgOutline.ts`) and the previous one fading out, with their opacities. */
   readonly outline?: { readonly now: MapOutline | null; readonly nowA: number; readonly was: MapOutline | null; readonly wasA: number };
 }
@@ -327,7 +329,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       const wScale = walkerHeight(pxK * Math.max(1, f.focus?.dist ?? 1), tier) / FIGURE_H;
       for (const sw of walkersShown(inp.walkers, tier)) {
         const p = walkerAt(sw, now, f.motion);
-        figs.push({ x: p.x, y: p.y, foot: groundAt(model, p.x, p.y, amp), yaw: p.yaw, state: 'full', here: 1, defender: false, step: p.step, scale: wScale, colour: sw.colour });
+        figs.push({ x: p.x, y: p.y, foot: groundAt(model, p.x, p.y, amp), yaw: p.yaw, state: 'full', here: 1, defender: false, step: p.step, scale: wScale, colour: walkerColour(f.near?.get(sw.key) ?? 0, now, f.motion) });
       }
     }
     figures.update(figs, pal);

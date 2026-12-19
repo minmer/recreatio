@@ -44,3 +44,6 @@
 /* 2026-12-14 — das Bild der Geschichte über ihrer Karte. */
 .cg-ep-cover { margin: 0 0 var(--wk-space-2); max-height: 12rem; overflow: hidden; border-radius: var(--wk-radius-sm); }
 .cg-ep-cover img, .cg-ep-cover svg { display: block; width: 100%; max-height: 12rem; object-fit: cover; }
+
+/* 2026-12-20 — „Zobacz slajd" in der Prüfung am Ende. */
+.cg-ep-end-slides { display: grid; gap: var(--wk-space-2); }
