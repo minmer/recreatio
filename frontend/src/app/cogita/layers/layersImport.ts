@@ -85,6 +85,30 @@ export function mediaNeeds<F>(docs: readonly { readonly id: string; readonly kin
   });
 }
 
+type PlanDoc = { readonly id: string; readonly kind: DocKind; readonly isNew: boolean; readonly data: Record<string, unknown> };
+
+/**
+ * 2026-12-19 — DATEIEN ZU SCHON GESPEICHERTEN MEDIEN: ein Medium ohne eigene Änderung fällt aus dem entschiedenen Plan — und mit ihm die
+ * angehängte Datei („Nichts zu speichern“, obwohl 11 Dateien bereitlagen). Hier kommt es zurück, in seiner GESPEICHERTEN Gestalt (nicht
+ * angenommene Änderungen bleiben aus); ein abgewähltes neues Medium bleibt draussen.
+ * `needs`: was mit gewählter Datei wirklich hochgeht.
+ */
+export function withAttached<D extends PlanDoc, P extends { readonly docs: readonly D[] }, F>(
+  decided: P, proposed: readonly D[], stored: (id: string) => Readonly<Record<string, unknown>> | undefined, find: (path: string, id: string) => F | undefined
+): { plan: P; needs: (MediaNeed<F> & { readonly file: F })[] } {
+  const ready = mediaNeeds(proposed, find).filter((n): n is MediaNeed<F> & { readonly file: F } => n.file !== null);
+  const inPlan = new Set(decided.docs.map((d) => d.id));
+  const byId = new Map(proposed.map((d) => [d.id, d]));
+  const back = ready.flatMap((n) => {
+    const d = byId.get(n.id)!;
+    const had = d.isNew || inPlan.has(n.id) ? undefined : stored(n.id);
+    return had === undefined ? [] : [{ ...d, data: { ...had } }];
+  });
+  const plan = back.length === 0 ? decided : { ...decided, docs: [...decided.docs, ...back] };
+  const saved = new Set(plan.docs.map((d) => d.id));
+  return { plan, needs: ready.filter((n) => saved.has(n.id)) };
+}
+
 /** Die hochgeladenen Dateien in den Plan: das Medium bekommt "file", Art, Grösse und Dauer, wie sie beim Hochladen gemessen wurden. */
 export function withUploaded<P extends { readonly docs: readonly { readonly id: string; readonly kind: DocKind; readonly data: Record<string, unknown> }[] }>(
   plan: P, uploaded: ReadonlyMap<string, { readonly file?: unknown; readonly mime: string; readonly size: number | null; readonly duration: number | null }>

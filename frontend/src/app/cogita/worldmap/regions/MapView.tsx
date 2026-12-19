@@ -448,7 +448,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const itemKey = item === null ? '' : `${item.kind}:${item.id}`;
   const extraLanes = useMemo(() => (route === null ? null : new Set(route)), [route?.join(' ')]); // eslint-disable-line react-hooks/exhaustive-deps
   const layer = useMemo(() => regionLayerOf({
-    island, lines, at, tower, lens, activeLine: flow, isFlow: flow !== null, stageSet, layers, item, conquered, topIndex, hue: hueOf, station: stationLook, order,
+    island, lines, at, tower, lens, activeLine: flow, isFlow: flow !== null, stageSet, layers, item, told: walkerCard?.id ?? null, conquered, topIndex, hue: hueOf, station: stationLook, order,
     lessonIds, extraLanes, goal: p.goal, today, towerLabel: short, onPoint: (tg, box, how) => pointAt.current(tg, box, how), onPin: (x, y, on) => pinAt.current(x, y, on),
     needsOf, buildsOf, begun: begunOf, wayOnGround: tower !== null && !conquered(tower) && (leadFocus?.remaining.size ?? 0) === 0,
     progress: (key) => progressOf(map.nodes.get(key)!),
@@ -459,7 +459,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     onGround: (x, y) => groundTap.current(x, y), onBuilding: (id) => buildingTap.current(id),
     /* 2026-12-19 (map round 4, §5): whose each field is, in the model's words (held · contested = fading · lost = held once, no longer). */
     ...(mst === null || mdl === null ? {} : { owner: (id: string) => { const mt = mst.towers.get(id); if (mt === undefined) return 'new' as const; if (mt.conquered) return isFading(mt, mdl.now) ? 'contested' as const : 'held' as const; return mt.levels > 0 && mt.peak >= mt.levels ? 'lost' as const : 'new' as const; } })
-  }), [island, map, at, looks, mdl, lens, flow, stageSet, tower, lines, state, mst, order, topIndex, layers, itemKey, data.names, t, lessonIds, extraLanes, p.goal, today, leadFocus]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [island, map, at, looks, mdl, lens, flow, stageSet, tower, lines, state, mst, order, topIndex, layers, itemKey, data.names, t, lessonIds, extraLanes, p.goal, today, leadFocus, walkerCard?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { p.onLayer?.(layer, scene); }, [layer, scene]); // eslint-disable-line react-hooks/exhaustive-deps
   /* A lab's seals for the 3D fortress: the towers it needs, and how many of them are conquered. */
   const labInfo = useMemo(() => {

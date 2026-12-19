@@ -20,7 +20,7 @@ import type { CamMatrices } from '../m3Camera';
 import { FOV } from '../m3Camera';
 import type { Detail } from '../m3Lod';
 import { HUB_GEM, TOWER_CAP, buildingSize, groundAt, labSize, type M3Model } from '../m3Model';
-import { WALKER_SCALE, walkerAt, walkersShown } from '../m3Walkers';
+import { walkerAt, walkerHeight, walkersShown } from '../m3Walkers';
 import { fieldRaster, regionRaster, type RegionRaster } from '../m3Terrain';
 import { alongPath, footSlot, smoothPath, type M3Anim } from '../m3Anim';
 import type { M3Motion, M3Palette, M3Ribbon, M3Tier, Rgb } from '../m3Types';
@@ -32,7 +32,7 @@ import { createBlobs, createGround, createRibbons, type BlobDraw } from './m3Gro
 import { createTowers, type TowerDraw } from './models/tower';
 import { createFortresses, type FortressDraw } from './models/fortress';
 import { createTrees, type TreeDraw } from './models/tree';
-import { createFigures, type FigureDraw } from './models/figure';
+import { createFigures, FIGURE_H, type FigureDraw } from './models/figure';
 import { createBuildings } from './models/building';
 import { createHubs } from './models/hub';
 import { createStation, type OrbDraw, type PulseDraw, type ShieldDraw } from './models/station';
@@ -319,12 +319,16 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
         const walking = f.motion === 'full' && w.u > 0.001 && w.u < 0.999;
         figs.push({ x, y, foot: groundAt(model, x, y, amp), yaw, state: w.fig.state, here: w.here, defender: false, step: walking ? (now / 520) % 1 : -1 });
       }
-      /* Point 9: the story walkers (taller, in the story's colour). */
+      if (smoothCache.size > 400) smoothCache.clear();
+    }
+    /* Point 9: the story walkers (taller, in the story's colour) — at EVERY zoom: the small figures' detail level is off in the
+       overview, and there only his arrow was left (2026-12-19). */
+    if (!station) {
+      const wScale = walkerHeight(pxK * Math.max(1, f.focus?.dist ?? 1), tier) / FIGURE_H;
       for (const sw of walkersShown(inp.walkers, tier)) {
         const p = walkerAt(sw, now, f.motion);
-        figs.push({ x: p.x, y: p.y, foot: groundAt(model, p.x, p.y, amp), yaw: p.yaw, state: 'full', here: 1, defender: false, step: p.step, scale: WALKER_SCALE, colour: sw.colour });
+        figs.push({ x: p.x, y: p.y, foot: groundAt(model, p.x, p.y, amp), yaw: p.yaw, state: 'full', here: 1, defender: false, step: p.step, scale: wScale, colour: sw.colour });
       }
-      if (smoothCache.size > 400) smoothCache.clear();
     }
     figures.update(figs, pal);
     blobs.update(blobList);

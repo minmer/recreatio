@@ -806,13 +806,16 @@ export function regionRaster(regions: readonly M3Region[], box: Box, size: numbe
   return { x0: box[0], y0: box[1], texel, w, h, ids, borders, reach, leaves, index, segments: { top: nTop, sub: nSub }, ms: t1 - t0 };
 }
 
+/** The ids' alpha of a texel past the fields that only carries a colour on (the coastal margin): nobody's ground for picking. */
+const SHORE_FILL = 128;
+
 /** The deepest region at a ground point (its key; null: none). */
 export function regionAt(r: RegionRaster, x: number, y: number): string | null {
   const i = Math.floor((x - r.x0) / r.texel), j = Math.floor((y - r.y0) / r.texel);
   if (i < 0 || j < 0 || i >= r.w || j >= r.h) return null;
   const o = (j * r.w + i) * 4;
   const k = r.ids[o]! + 256 * r.ids[o + 1]!;
-  if (k === 0) return null;
+  if (k === 0 || r.ids[o + 3] === SHORE_FILL) return null;
   return r.fields !== undefined ? r.fields.region[k] ?? null : r.leaves[k] ?? null;
 }
 
@@ -823,7 +826,7 @@ export function fieldAtRaster(r: RegionRaster, x: number, y: number): string | n
   if (i < 0 || j < 0 || i >= r.w || j >= r.h) return null;
   const o = (j * r.w + i) * 4;
   const k = r.ids[o]! + 256 * r.ids[o + 1]!;
-  return k === 0 ? null : r.leaves[k] ?? null;
+  return k === 0 || r.ids[o + 3] === SHORE_FILL ? null : r.leaves[k] ?? null;
 }
 
 /* -- 2026-12-19 (map round 4): fields, one stamp per arc, ownership ---------------------------------------------------------------- */
@@ -943,6 +946,32 @@ export function fieldRaster(regions: readonly M3Region[], F: M3Fields, box: Box,
     const ds = Math.hypot(box[0] + (i + 0.5) * texel - s[0], box[1] + (j + 0.5) * texel - s[1]);
     const de = Math.max(0, toEdge[o]! + texel * 0.5);
     plot[o] = clamp(Math.round((ds / Math.max(1e-6, ds + de)) * 255), 0, 255);
+  }
+  /* Owner 2026-12-20: the colours run on over the coastal margin — every texel past the fields takes its nearest field (never Start's
+     clearing: it is enclosed by the arcs of kind 'start' and stays plain), as a colour only (SHORE_FILL). */
+  {
+    const isStart = (o: number): boolean => { const G = F.grid, x = box[0] + ((o % w) + 0.5) * texel, y = box[1] + (Math.floor(o / w) + 0.5) * texel, i = Math.round((x - G.x0) / G.step), j = Math.round((y - G.y0) / G.step); return i >= 0 && j >= 0 && i < G.nx && j < G.ny && G.label[j * G.nx + i] === -2; };
+    let front: number[] = [];
+    for (let o = 0; o < w * h; o += 1) if (idAt[o] !== 0) { const i = o % w; if ((i > 0 && idAt[o - 1] === 0) || (i < w - 1 && idAt[o + 1] === 0) || (o >= w && idAt[o - w] === 0) || (o + w < w * h && idAt[o + w] === 0)) front.push(o); }
+    const rounds = Math.ceil((2.6 * F.spacing) / texel);
+    for (let r = 0; r < rounds && front.length > 0; r += 1) {
+      const next: number[] = [];
+      for (const o of front) {
+        const i = o % w, j = (o - i) / w;
+        /* Four and eight neighbours in turn: round, not diamond-shaped, fronts. */
+        for (let dj = -1; dj <= 1; dj += 1) for (let di = -1; di <= 1; di += 1) {
+          if ((di === 0 && dj === 0) || (r % 2 === 0 && di !== 0 && dj !== 0)) continue;
+          const a = i + di, b = j + dj;
+          if (a < 0 || b < 0 || a >= w || b >= h) continue;
+          const q = b * w + a;
+          if (idAt[q] !== 0 || isStart(q)) continue;
+          idAt[q] = idAt[o]!;
+          ids[q * 4] = ids[o * 4]!; ids[q * 4 + 1] = ids[o * 4 + 1]!; ids[q * 4 + 2] = ids[o * 4 + 2]!; ids[q * 4 + 3] = SHORE_FILL;
+          next.push(q);
+        }
+      }
+      front = next;
+    }
   }
   const t1 = typeof performance === 'undefined' ? Date.now() : performance.now();
   return { x0: box[0], y0: box[1], texel, w, h, ids, borders, reach, leaves, index, segments: { top: nTop, sub: nSub, field: nField }, ms: t1 - t0, fields: { region, plot } };

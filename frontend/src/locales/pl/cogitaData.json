@@ -987,6 +987,7 @@
     "mediaNoPath": "„{name}” nie wskazuje pliku („package”) — wgraj go w odcinku po imporcie.",
     "mediaPick": "Dołącz kilka plików (dopasowanie po nazwie)…",
     "mediaAttach": "Dołącz plik…",
+    "mediaWillSave": "Dołączone pliki do wgrania i zapisania: {count}",
     "mediaOptional": "Pliki są opcjonalne: dołączono {ready} z {count}. JSON zaimportuje się bez nich; dołączone pliki są wgrywane (zaszyfrowane) dopiero przy zapisie.",
     "mediaChosen": "„{name}”: {file}",
     "vttChosen": "Czasy {path}: {file}",

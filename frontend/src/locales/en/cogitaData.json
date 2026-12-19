@@ -941,6 +941,7 @@
     "mediaNoPath": "„{name}” names no file (“package”) — upload it in its episode after the import.",
     "mediaPick": "Attach several files (matched by name)…",
     "mediaAttach": "Attach file…",
+    "mediaWillSave": "Attached files to upload and save: {count}",
     "mediaOptional": "Files are optional: {ready} of {count} attached. The JSON imports without them; attached files are uploaded (encrypted) only when you save.",
     "mediaChosen": "„{name}”: {file}",
     "vttChosen": "Timing {path}: {file}",

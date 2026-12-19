@@ -33,7 +33,7 @@ import { occluded, polyDist, rayGround, raycast, SEA_Y, targetKey, waterUnder, t
 import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from '../regions/rgOutline';
 
 import { mouseOrbit, twoFinger, twoModeOf, type Finger, type TwoMode } from './m3Gesture';
-import { WALKER_H, walkerAt, walkersShown } from './m3Walkers';
+import { arrowAt, WALKER_REACH, walkerAt, walkerHeight, walkerPxDistance, walkersShown, type M3Walker } from './m3Walkers';
 import type {
   Box, M3Badge, M3Button, M3FailReason, M3Level, M3Motion, M3Ready, M3Stats, M3Target, M3Tier, M3Tower, Map3DHandle, Map3DInput, Rgb, ScreenBox
 } from './m3Types';
@@ -162,6 +162,8 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   const lastError = useRef('');
   const hoverKey = useRef('');
   const hovered = useRef<M3Target | null>(null);
+  /** The mouse on the map (stage px; null: away, or touch): the story walkers' arrows appear near it. */
+  const mouseAt = useRef<{ readonly x: number; readonly y: number } | null>(null);
   /** The ground point of the last tap (map units) — where a region chosen by it starts its reveal. */
   const tapAt = useRef<{ x: number; y: number; t: number } | null>(null);
   const placed = useRef<{ readonly label: PlacedLabel; readonly target: M3Target | null }[]>([]);
@@ -513,6 +515,24 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
       }
     }
 
+    /* Owner 2026-12-20: an arrow over a story walker when the mouse comes near (touch: always) — here is something to click. */
+    const touchOnly = typeof window !== 'undefined' && (window.matchMedia?.('(hover: none)').matches ?? false);
+    for (const sw of walkersShown(inp.walkers, tierRef.current)) {
+      const { foot, head } = walkerOnScreen(sw, now, M);
+      if (head.w <= 0 || foot.w <= 0) continue;
+      const at = mouseAt.current, a = arrowAt(at === null ? null : walkerPxDistance(foot, head, at.x, at.y), touchOnly);
+      if (a <= 0) continue;
+      const bob = motionRef.current === 'full' ? Math.sin(now / 260) * 3 : 0, x = head.x, y = head.y - 7 + bob;
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.moveTo(x, y); ctx.lineTo(x - 11, y - 12); ctx.lineTo(x - 4.5, y - 12); ctx.lineTo(x - 4.5, y - 24); ctx.lineTo(x + 4.5, y - 24); ctx.lineTo(x + 4.5, y - 12); ctx.lineTo(x + 11, y - 12);
+      ctx.closePath();
+      ctx.lineJoin = 'round'; ctx.strokeStyle = css(halo); ctx.lineWidth = 4; ctx.stroke();
+      ctx.fillStyle = css(pal.star); ctx.fill();
+      ctx.strokeStyle = css(ink); ctx.lineWidth = 1.2; ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
     /* Labels. */
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     const kept: { label: PlacedLabel; target: M3Target | null }[] = [];
@@ -569,6 +589,13 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     el.style.top = `${y.toFixed(1)}px`;
   }
 
+  /** A story walker on the screen: its feet and the top of its head. */
+  function walkerOnScreen(sw: M3Walker, now: number, M: CamMatrices) {
+    const m = model.current!, v = vp.current, q = walkerAt(sw, now, motionRef.current), g = groundAt(m, q.x, q.y, ampNow(now));
+    const perPx = ((2 * Math.tan((FOV * Math.PI) / 360)) / Math.max(1, v.h)) * Math.max(1, cam.current?.dist ?? 1);
+    return { foot: projectGround(M, v, q.x, q.y, g), head: projectGround(M, v, q.x, q.y, g + walkerHeight(perPx, tierRef.current)) };
+  }
+
   /* -- Picking ----------------------------------------------------------------------------------------------------------------------- */
 
   /** The thing at a stage point (the map's order), with its box. */
@@ -582,6 +609,19 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
       if (k.target?.kind !== 'region') continue;
       const b = k.label.box;
       if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) return { target: k.target, box: b };
+    }
+    /* A story walker goes before everything on the ground (it moves and stands in front; owner 2026-12-20: easier to click): the
+       nearest whose body — feet to head and its arrow — lies within reach. */
+    {
+      let best: { readonly id: string; readonly d: number; readonly box: ScreenBox } | null = null;
+      for (const sw of walkersShown(m.input.walkers, tierRef.current)) {
+        const { foot, head } = walkerOnScreen(sw, now, M);
+        if (foot.w <= 0 || head.w <= 0) continue;
+        const top = { x: head.x, y: head.y - 28 };
+        const d = walkerPxDistance(foot, top, x, y);
+        if (d <= (touch ? WALKER_REACH.touch : WALKER_REACH.mouse) && (best === null || d < best.d)) best = { id: sw.id, d, box: [head.x - 14, top.y, head.x + 14, foot.y] };
+      }
+      if (best !== null) return { target: { kind: 'walker', id: best.id }, box: best.box };
     }
     /* 2 Things standing on the ground (raycast). */
     const pk = pickIndexNow(now);
@@ -606,12 +646,6 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
         if (d <= 22 && (best === null || d < best.d)) best = { d, k };
       });
       if (best !== null) { const q = pk.index.items[(best as { k: number }).k]!; return { target: q.target, box: boxOfProxy(q, M) }; }
-    }
-    /* Point 9: a story walker (its body, within a finger's or a cursor's reach of its middle). */
-    for (const sw of walkersShown(m.input.walkers, tierRef.current)) {
-      const q = walkerAt(sw, now, motionRef.current);
-      const p = projectGround(M, v, q.x, q.y, groundAt(m, q.x, q.y, amp) + WALKER_H * 0.5);
-      if (p.w > 0 && Math.hypot(p.x - x, p.y - y) <= (touch ? 20 : 11)) return { target: { kind: 'walker', id: sw.id }, box: [p.x - 10, p.y - 14, p.x + 10, p.y + 14] };
     }
     /* 3 Connectors. */
     for (const cn of m.input.connectors) {
@@ -936,6 +970,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
 
   const onPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const [x, y] = local(e);
+    if (e.pointerType === 'mouse') { mouseAt.current = { x, y }; if (motionRef.current !== 'full' && walkersShown(model.current?.input.walkers, tierRef.current).length > 0) kick(); }
     const p = pointers.current.get(e.pointerId);
     const g = gesture.current, m = model.current, L = limits.current;
     if (p === undefined || g === null) {
@@ -991,6 +1026,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   };
 
   const onPointerLeave = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'mouse') mouseAt.current = null;
     if (e.pointerType === 'mouse' && gesture.current === null) announce(null, null, 'hover');
   };
 

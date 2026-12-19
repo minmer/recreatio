@@ -41,7 +41,10 @@ export const hubRise = (h: Pick<M3Hub, 'rank'>): number => 0.7 + 1.6 * (hubShape
  * core, turning slowly (SPIN rad/s; still with reduced motion). Its top is the hub's pick proxy's top (the same radius: no bigger hit).
  */
 export const HUB_GEM = { gap: 1.2, h: 8, spin: 0.55 } as const;
-export const hubGemBase = (h: Pick<M3Hub, 'rank' | 'level' | 'group'>): number => hubRise(h) - 0.2 + hubCoreH(h) + HUB_GEM.gap;
+/** Owner 2026-12-20: the selected region's gem and those of the regions above it are larger and float higher (factor, extra gap). */
+export const GEM_LIFT: readonly (readonly [number, number])[] = [[1, 0], [3.4, 14], [4.8, 22]];
+export const hubGemH = (h: Pick<M3Hub, 'lift'>): number => HUB_GEM.h * GEM_LIFT[h.lift ?? 0]![0];
+export const hubGemBase = (h: Pick<M3Hub, 'rank' | 'level' | 'group' | 'lift'>): number => hubRise(h) - 0.2 + hubCoreH(h) + HUB_GEM.gap + GEM_LIFT[h.lift ?? 0]![1];
 /** The plaza reaches a little past the ring the satellites stand on. */
 export const hubPlaza = (h: Pick<M3Hub, 'ring'>): number => h.ring + 4;
 
@@ -233,7 +236,7 @@ export function proxiesOf(m: M3Model, heightOf: (t: M3Tower) => number, amp: num
   /* Round 3 part B: a hub (its plaza and core) is tapped where its region is a unit. */
   for (const h of m.input.hubs) {
     const foot = groundAt(m, h.x, h.y, amp);
-    const top = Math.max(hubCoreH(h) + 2, hubGemBase(h) + HUB_GEM.h);
+    const top = Math.max(hubCoreH(h) + 2, hubGemBase(h) + hubGemH(h));
     hMax = Math.max(hMax, foot + top);
     if (!h.pick) continue;
     items.push({ kind: 'cyl', target: h.target, x: h.x, y: h.y, r: h.r, h0: foot - 2, h1: foot + top });

@@ -224,7 +224,9 @@ void main() {
   /* 2026-12-19 (the natural island): the tints fade out towards every edge of their region (the raster's A: the distance to it), so
      where the land runs on past the rings, or two regions meet, no hard outline is left — the border lines draw the edge. */
   float fa = inFine ? texture(uBordersF, uvf).a : texture(uBorders, uv).a;
-  tint = mix(uLand, tint, mix(0.15, 1.0, smoothstep(0.0, 1.0, fa)));
+  /* Owner 2026-12-20 ("no plain terrain around the towers"): the colour reaches every edge of its region — no pale rings round hubs,
+     no pale channels between regions (only a hint lighter there). */
+  tint = mix(uLand, tint, mix(0.86, 1.0, smoothstep(0.0, 1.0, fa)));
   /* r9: a newly focused region is projected: a scan sweeps out from its centre; behind it its parts stand in their own colours with
      their borders, ahead of it they are still the quiet ground they were. inF: this leaf lies inside the focused region. */
   float inF = step(0.5, pe.a);
@@ -243,8 +245,8 @@ void main() {
   */
   float plainW = (1.0 - uStation) * (1.0 - smoothstep(0.012, 0.05, distance(pe.rgb, uLand)));
   if (plainW > 0.001) tint = mix(tint, plainTex(tint, g), plainW);
-  /* Feedback 2026-12-19 (point 10): the towerless coastal margin (the depth from the island's own coast below 0) is plain terrain — no region colour, no
-     ownership, no border or frontier spreads onto it. */
+  /* Feedback 2026-12-19 (point 10): no ownership, border or frontier spreads onto the towerless coastal margin. Owner 2026-12-20: its
+     ground carries the neighbouring region's colour on (the raster's fill past the fields), quieter towards the water. */
   float inLand = uMargin > 0.0 ? smoothstep(-6.0, 4.0, vInner) : 1.0;
   float rd = distance(g, uRevealC.xy) / uRevealC.z;
   float front = uRevealK * 1.3;
@@ -257,6 +259,7 @@ void main() {
     foggy, with its plot around the seat in full colour as far as the share of mastered questions reaches (the texture's G: 0 at the
     seat … 1 at the field's edge).
   */
+  vec3 shoreTint = mix(tint, uLand, 0.25);
   vec4 meta = vec4(1.0, 1.0, 0.0, 0.0);
   if (uOwnOn > 0.5) {
     meta = inFine ? tintAt(uIdsF, uvf, uRasterNF, uMetaRow) : tintAt(uIds, uv, uRasterN, uMetaRow);
@@ -284,7 +287,7 @@ void main() {
     tint = mix(base, uLose, meta.b * (uPulse > 0.5 ? mix(0.28, 0.62, pulse) : 0.34));
     if (uPulse < 0.5) tint = mix(tint, uLose * 0.7, meta.b * hatchLine * 0.6);
   }
-  tint = mix(plainTex(uLand, g), tint, inLand);
+  tint = mix(uStation > 0.5 ? uLand : shoreTint, tint, inLand);
   /*
     Feedback 2026-12-19 (phone, point 2) — the light comes from EXACTLY the drawn surface: a triangle that is flat as rasterised (its
     own normal from the screen derivatives of the world position) is lit flat, whatever its vertex normals say — a vertex normal leaning
@@ -297,7 +300,7 @@ void main() {
   vec3 n = normalize(mix(sn, fn, smoothstep(0.990, 0.997, fn.y)));
   /* r8 Part 3: steep ground (the coast's bank, the flanks of high hills) shows earth and rock. */
   float steep = smoothstep(0.32, 0.62, 1.0 - n.y) * smoothstep(1.0, 6.0, vDepth);
-  vec3 col = mix(tint, uRock, steep * 0.55);
+  vec3 col = mix(tint, uRock, steep * 0.25);
   /* Sand: the beach and a strip inland. */
   float sand = 1.0 - smoothstep(-2.0, 7.0, vDepth);
   col = mix(col, uSand, sand);
@@ -306,7 +309,7 @@ void main() {
   /* Hillshade from a low sun (same azimuth as the sun, 30° high): flat ground keeps its colour, slopes towards it lighter, away darker. */
   vec2 hz = normalize(uSun.xz + vec2(1e-5));
   vec3 L = vec3(hz.x * 0.866, 0.5, hz.y * 0.866);
-  col *= clamp(1.0 + uHill * (dot(n, L) - L.y), 0.5, 1.4);
+  col *= clamp(1.0 + uHill * (dot(n, L) - L.y), 0.6, 1.14);
   /* Baked light: valleys darker (AO), ridges and summits lighter. */
   col *= 1.0 + max(vAo - 1.0, 0.0) * 1.3;
   float px = max(fwidth(g.x), fwidth(g.y));

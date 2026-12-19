@@ -974,3 +974,15 @@ Check: `scripts/app-wm-feedback2-check.mjs`. Pictures: `documentation/world-map/
 Rules of older checks changed with this: the staircase (deeper half ≥ one step higher, instead of a full step per depth), coast
 (straight runs ≤ 3 spacings, was 2), cover (the margin is not counted), sibling colours (outside the chosen region only), chroma of
 variants; placement and scene fingerprints re-taken.
+
+### Second round (2026-12-20)
+
+- **Story walkers** are drawn at every zoom (at least 38 px, phone 44), with an arrow when the mouse is near (always on touch).
+  A click shows the story's way and numbers its towers; required towers it does not visit stay unnumbered.
+- **Colour reaches the edges**: no pale rings round hubs, towers and borders; the coastal margin takes its region's colour.
+- **Gems** of the selected area and of the areas above it: larger, higher, in the region's full colour.
+
+### Files attached later (import)
+
+The same JSON imported again with files now saves them (`layersImport.withAttached`): an unchanged medium used to drop out of the plan
+together with its attached file. Check: `app-layers-checks-check.mjs`.

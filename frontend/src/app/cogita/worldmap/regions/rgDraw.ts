@@ -102,6 +102,8 @@ export interface RegionLayer {
   readonly roads: readonly { readonly key: string; readonly points: readonly number[] }[];
   /** Routes of the layers (stories, question paths, lessons): quiet, or strong when chosen. Each from a real thing to real towers. */
   readonly routes: readonly RouteMark[];
+  /** Every story's way at every level, drawn or not: the 3D map's story walkers go along them. */
+  readonly wanderers?: readonly RouteMark[];
   /** Badges beside towers of the chosen layer item: its numbered stops or the role of each tower (required, taught, …). */
   readonly stops: readonly StopMark[];
   /** Round 4 — the focus level (0 island, 1 a region of regions, 2 a region of towers). */

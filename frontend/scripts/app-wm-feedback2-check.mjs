@@ -104,10 +104,10 @@ export function synthetic(NP, know, fresh = false) {
   const order = new Map(world.order.map((id, i) => [id, i]));
   const palette = mapPalette('light', 12);
   const needsOf = (id) => world.places.get(id)?.needs ?? [];
-  const input3 = (at, tower = null) => {
+  const input3 = (at, tower = null, told = null) => {
     const scene = viewScene(base, island, extent, lines, tower);
     const layer = regionLayerOf({
-      island, lines, at, tower, lens: 'map', activeLine: null, isFlow: false, stageSet: null, layers, item: null, conquered, topIndex, hue, order,
+      island, lines, at, tower, lens: 'map', activeLine: null, isFlow: false, stageSet: null, layers, item: null, told, conquered, topIndex, hue, order,
       progress: (key) => regionProgress(map.nodes.get(key).towers, look, conquered), regionName: (key) => [map.nodes.get(key).name ?? key],
       sub: (x) => x.pct + '%', anchorName: (id) => id, look, ready: (id) => readyNow(state, id), towerLabel: (id) => id,
       needsOf, buildsOf: (id) => world.places.get(id)?.builds ?? [], begun: (id) => look(id) !== 'new'
@@ -235,8 +235,12 @@ for (const NP of [86, 600]) {
     for (const h of inp.hubs.filter((x) => x.pick)) {
       const q = ix.items.find((it) => it.target.kind === h.target.kind && (it.target.key ?? '') === (h.target.key ?? ''));
       const foot = Model.groundAt(m, h.x, h.y, amp);
-      if (q === undefined || q.r !== h.r || q.h1 < foot + Model.hubGemBase(h) + Model.HUB_GEM.h - 1e-6) bad += 1;
+      if (q === undefined || q.r !== h.r || q.h1 < foot + Model.hubGemBase(h) + Model.hubGemH(h) - 1e-6) bad += 1;
     }
+    const leafKey = [...map.nodes.values()].find((x) => x.children.length === 0 && x.parent !== null).key, li = S.input3(leafKey).inp, way = [];
+    for (let k = leafKey; k !== null; k = map.nodes.get(k).parent) way.push(k);
+    const lifted = new Map(li.hubs.filter((h) => h.lift).map((h) => [h.key, h]));
+    check(`7 · ${NP}: the selected region's gem and those above it (${way.length} + Start) are larger, higher and in full colour, no other`, lifted.size === way.length + 1 && lifted.get(leafKey)?.lift === 2 && way.slice(1).every((k) => lifted.get(k)?.lift === 1) && lifted.get('~start')?.lift === 1 && way.every((k) => lifted.get(k).gem !== undefined) && Model.hubGemH({ lift: 2 }) > 2 * Model.hubGemH({}));
     const g = new X.Group();
     const kit = X.createHubs(g, { uSun: { value: [0, 1, 0] } }, 'desktop');
     const R = inp.roles;
@@ -249,12 +253,18 @@ for (const NP of [86, 600]) {
 
   /* -- 9: story walkers ------------------------------------------------------------------------------------------------------- */
   {
-    let shown = 0, bad = 0, views = 0;
+    let shown = 0, bad = 0, views = 0, nearest = Infinity;
     const why = [];
-    for (const n of [...map.nodes.values()].filter((x) => x.parent !== null)) {
+    for (const n of [{ key: null }, ...[...map.nodes.values()].filter((x) => x.parent !== null)]) {
       const { inp, layer } = S.input3(n.key);
       const ws = inp.walkers ?? [];
-      if (ws.length === 0) continue;
+      if (ws.length === 0) { bad += 1; why.push(`no walker in ${n.key}`); continue; }
+      if (n.key === null) {
+        const w0 = ws[0], st0 = S.layers.stories.find((x) => x.id === w0.id), hit = S.input3(null, null, w0.id);
+        const want = new Set([...st0.required, ...st0.stations.map((x) => x.tower)].filter((t) => island.pos.has(t))).size;
+        const quiet = layer.routes.length === 0 && layer.stops.length === 0;
+        check(`9 · ${NP}: at the island no way is drawn; a click on a walker shows its story's whole way and its ${want} towers numbered`, quiet && hit.layer.routes.length === 1 && hit.layer.routes[0].strong && hit.layer.stops.length === want && hit.layer.stops.filter((x) => x.mark !== undefined).map((x) => x.mark).join() === [...new Set(st0.stations.map((x) => x.tower))].map((_, k) => k + 1).join());
+      }
       views += 1; shown += ws.length;
       if (ws.length > Walkers.WALKER_MAX.desktop || Walkers.walkersShown(ws, 'phone').length > Walkers.WALKER_MAX.phone) { bad += 1; why.push('too many'); }
       for (const w of ws) {
@@ -266,11 +276,9 @@ for (const NP of [86, 600]) {
         for (let i = 0; i + 1 < w.points.length; i += 2) {
           if (!isOwn(w.points[i], w.points[i + 1]) && !isHub(w.points[i], w.points[i + 1])) { bad += 1; why.push(`${w.id} point ${i / 2} neither its tower nor a hub`); break; }
         }
-        const route = layer.routes.find((r) => r.id === w.id);
-        if (route === undefined) { bad += 1; why.push(`${w.id} has no route in this view`); }
         const still = Walkers.walkerAt(w, 12345, 'reduced');
-        if (still.x !== w.points[0] || still.y !== w.points[1] || still.step !== -1) { bad += 1; why.push('reduced motion: not standing at its first tower'); }
-        for (const t of [0, 4000, 17000, 61000]) {
+        if (Math.abs(Math.hypot(still.x - w.points[0], still.y - w.points[1]) - Walkers.WALKER_SIDE) > 1e-6 || still.step !== -1) { bad += 1; why.push('reduced motion: not standing at its first tower'); }
+        for (let t = 0; t < 120000; t += 1500) {
           const p = Walkers.walkerAt(w, t, 'full');
           let dmin = Infinity;
           for (let i = 2; i + 1 < w.points.length; i += 2) {
@@ -278,7 +286,8 @@ for (const NP of [86, 600]) {
             const L2 = (bx - ax) ** 2 + (by - ay) ** 2, u = L2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / L2));
             dmin = Math.min(dmin, Math.hypot(p.x - (ax + u * (bx - ax)), p.y - (ay + u * (by - ay))));
           }
-          if (dmin > 1e-6) { bad += 1; why.push(`${w.id} off its way by ${dmin.toFixed(2)}`); break; }
+          for (const id of towers) { const q = island.pos.get(id); if (q !== undefined) nearest = Math.min(nearest, Math.hypot(p.x - q[0], p.y - q[1])); }
+          if (dmin > 2 * Walkers.WALKER_SIDE) { bad += 1; why.push(`${w.id} off its way by ${dmin.toFixed(2)}`); break; }
         }
       }
     }
@@ -286,6 +295,7 @@ for (const NP of [86, 600]) {
     const speed = Math.abs(b.x - a.x);
     check(`9 · ${NP}: story walkers in ${views} views (${shown} in all), each on its story's way through its own towers, never more than ${Walkers.WALKER_MAX.desktop} (phone ${Walkers.WALKER_MAX.phone}), standing at the first tower with reduced motion; slow (${speed.toFixed(1)} units/s)`,
       views > 0 && bad === 0 && speed <= 10, why.slice(0, 5).join('; '));
+    check(`9 · ${NP}: walkers pass beside their towers, never through one (nearest ${nearest.toFixed(1)} > radius 28)`, nearest > 28);
   }
 
   /* -- 10 + 11: margin, slopes ------------------------------------------------------------------------------------------------ */
@@ -399,6 +409,13 @@ for (const NP of [86, 600]) {
 /* -- 8: the person's feet step -------------------------------------------------------------------------------------------------- */
 {
   const s0 = X.personSpheres(0.25), s1 = X.personSpheres(0.75), st = X.personSpheres(-1);
+  {
+    const W = Walkers, px = (u, tier) => W.walkerHeight(u, tier) / u;
+    check(`9 · size: close up ${W.walkerHeight(0.1, 'desktop')} units (tower walkers 7), from afar at least ${px(1, 'desktop')} px (phone ${px(1, 'phone')} px), capped at ${W.walkerHeight(9, 'phone')} units`, W.walkerHeight(0.1, 'desktop') >= 21 && px(1, 'desktop') >= 36 && px(1, 'phone') >= 44 && W.walkerHeight(9, 'phone') === W.WALKER_H_MAX);
+    const foot = { x: 100, y: 100 }, head = { x: 100, y: 60 };
+    check('9 · click: the whole body counts (feet, middle, head: 0 px away; 10 px beside: 10)', [100, 80, 60].every((y) => W.walkerPxDistance(foot, head, 100, y) === 0) && W.walkerPxDistance(foot, head, 110, 80) === 10);
+    check('9 · arrow: none far away or without a mouse, full when near, always on touch', W.arrowAt(200, false) === 0 && W.arrowAt(null, false) === 0 && W.arrowAt(60, false) === 1 && W.arrowAt(null, true) === 1);
+  }
   check(`8 · the walker is four spheres (${s0.length}); walking, its feet swing in turn (left foot forward ${s0[0][5].toFixed(2)} → ${s1[0][5].toFixed(2)}), standing they rest side by side (${st[0][5]}, ${st[1][5]})`,
     s0.length === 4 && s0[0][5] > 0 && s1[0][5] < 0 && s0[1][5] < 0 && st[0][5] === 0 && st[1][5] === 0);
 }

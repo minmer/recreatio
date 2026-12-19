@@ -18,7 +18,7 @@
 
 import { BoxGeometry, BufferGeometry as Geo, CylinderGeometry, Float32BufferAttribute, Group, Matrix4, OctahedronGeometry, RingGeometry, ShaderMaterial, TorusGeometry, type BufferGeometry, type Object3D } from 'three';
 import type { M3Building, M3Hub, M3Lab, M3Palette, M3Roles, M3Tier, Rgb } from '../../m3Types';
-import { HUB_GEM, LAB, SATELLITE, hubCoreH, hubGemBase, hubPlaza } from '../../m3Model';
+import { GEM_LIFT, LAB, SATELLITE, hubCoreH, hubGemBase, hubGemH, hubPlaza } from '../../m3Model';
 import { Inst, at, kitMaterial, merged, mixRgb, place, rgb01, type LightUniforms } from '../m3Kit';
 import { HUB_RING_FS, RING_VS } from '../m3Shaders';
 import { hubInner, hubOutline, hubShape, hubTiers, type HubShape } from '../../../regions/hubShape';
@@ -155,9 +155,9 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         core.setMatrix(nc, place(m, h.x, h.y, top - 0.2, cr, ch, cr));
         core.set('aCol', nc, ...rgb01(hf(mixRgb(mixRgb(pal.land, R.structure, 0.9), R.knowledge, 0.15 + 0.85 * k))), (sel ? 0.35 : 0.15) + 0.7 * k); nc += 1;
         /* Point 7: the gem — the choice colour on the chosen hub, else the core's (brighter with conquest); dim with the hub. */
-        const gr = Math.max(2.4, cr * 1.2);
-        gem.setMatrix(ne, place(m, h.x, h.y, f + hubGemBase(h), gr, HUB_GEM.h, gr, spin + hi * 0.7));
-        gem.set('aCol', ne, ...rgb01(hf(sel ? R.choice : mixRgb(R.structure, R.knowledge, 0.35 + 0.65 * k))), sel ? 0.6 : 0.35 + 0.4 * k); ne += 1;
+        const up = h.lift ?? 0, gr = Math.max(2.4, cr * 1.2) * (1 + (GEM_LIFT[up]![0] - 1) * 0.7);
+        gem.setMatrix(ne, place(m, h.x, h.y, f + hubGemBase(h), gr, hubGemH(h), gr, spin + hi * 0.7));
+        gem.set('aCol', ne, ...rgb01(up > 0 ? h.gem ?? R.choice : hf(sel ? R.choice : mixRgb(R.structure, R.knowledge, 0.35 + 0.65 * k))), up > 0 || sel ? 0.6 : 0.35 + 0.4 * k); ne += 1;
         if (h.intro !== null) {
           introRing.setMatrix(ni, place(m, h.intro.x, h.intro.y, foot(h.intro.x, h.intro.y) + 0.85, 4.2, 1, 4.2));
           introRing.set('aCol', ni, ...rgb01(hf(R.knowledge)), 0.7); ni += 1;

@@ -29,7 +29,7 @@ export { CogitaLibrary } from '${app}cogita/store';
 export { worldChecks } from '${app}cogita/worldChecks';
 export { exportCourse, exportSetup, planImport, importProblems, nameIn } from '${app}cogita/json';
 export { layerProblems, layerFindings, authoredStamp, hasCorrectAnswer } from '${app}cogita/layers/layerChecks';
-export { mediaPackagePath, mediaNeeds, withUploaded } from '${app}cogita/layers/layersImport';
+export { mediaPackagePath, mediaNeeds, withAttached, withUploaded } from '${app}cogita/layers/layersImport';
 export { LAYERS_EXAMPLE } from '${app}cogita/layers/layersFormat';
 export { checkKnowledge } from '${app}importCheck/knowledge';
 export { feedbackForAi } from '${app}cogita/feedback';
@@ -148,6 +148,13 @@ try {
     check('import picker: a chosen file is not missing; the other is a note and does not block (S15)', [M.layerProblems(other, fresh, asked).length, M.importProblems(other, fresh, asked).blocked.length], [1, 0]);
     const up = M.withUploaded(fresh, new Map([[needs[0].id, { file: { file: 'f-9', type: 'audio', pieced: true, piece: 4194304, pieces: 1 }, mime: 'audio/mpeg', size: 1000, duration: 84 }]]));
     check('import picker: after the upload the plan carries the file', [M.mediaNeeds(up.docs, () => undefined).length, M.layerProblems(other, up).length], [1, 1]);
+    /* 2026-12-19 — the JSON was saved without files; the same JSON comes again, now with files: only they are new. */
+    const bare = fresh.docs.filter((d) => d.kind === 'media').map((d) => ({ ...d, isNew: false }));
+    const kept = new Map(bare.map((d) => [d.id, { ...d.data, name: 'stored name' }]));
+    const late = M.withAttached({ docs: [] }, bare, (id) => kept.get(id), (path) => chosen.get(path));
+    check('files attached later: the unchanged media comes back into the plan, as stored, only where a file is chosen', [late.plan.docs.map((d) => [d.id, d.data.name]), late.needs.map((n) => n.file)], [[[needs[0].id, 'stored name']], ['plik-a']]);
+    const declined = M.withAttached({ docs: [] }, fresh.docs, () => undefined, (path) => chosen.get(path));
+    check('files attached to a declined new media: nothing is uploaded', [declined.plan.docs.length, declined.needs.length], [0, 0]);
     check('import in the same base needs no file (kept from the stored media)', M.mediaNeeds(again.docs, () => undefined).length, 0);
   }
 

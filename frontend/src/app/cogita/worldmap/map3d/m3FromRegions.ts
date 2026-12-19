@@ -440,7 +440,12 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
      never broken by the relief) mark it; the strip floated and broke into pieces on the terraces. */
 
   /* -- 2026-12-19: hubs (fields only; the 3D side draws them) ----------------------------------------------------------------- */
+  const areaAt = new Map(layer.areas.map((a) => [a.key, a] as const));
+  const above = new Set<string>(o.focus === null ? [] : ['~start']);
+  for (let k = o.focus, g = 0; k != null && g < 16; k = parent.get(k) ?? null, g += 1) above.add(k);
+  const vivid = (c: Rgb): Rgb => { const [h, s, l] = rgbToHsl(c); return hslToRgb(h, Math.max(s, 0.75), Math.max(0.45, Math.min(0.6, l))); };
   const hubs: M3Hub[] = (layer.hubs ?? []).map((h) => ({
+    ...(!above.has(h.key) ? {} : { lift: h.key === o.focus ? 2 as const : 1 as const, ...(areaAt.has(h.key) ? { gem: vivid(hueShown(areaAt.get(h.key)!)) } : {}) }),
     key: h.key, x: h.x, y: h.y, r: h.r, ring: h.ring, level: h.level, rank: h.rank, group: h.group, name: h.name,
     shares: [h.shares[2], h.shares[1], h.shares[0]], done: h.done, total: h.total, intro: h.intro ?? null, dim: h.dim, pick: h.pick,
     focused: h.focused, emph: h.emph ?? (h.dim ? 0 : 1), spokes: h.spokes, target: h.key === '~start' ? { kind: 'start' } : { kind: 'hub', key: h.key }
@@ -464,7 +469,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
      shows (at most the desktop's number; the phone draws fewer). */
   const seen: Box | null = focusBox === null ? null : (() => { const e = 0.5 * Math.max(focusBox[2] - focusBox[0], focusBox[3] - focusBox[1]); return [focusBox[0] - e, focusBox[1] - e, focusBox[2] + e, focusBox[3] + e]; })();
   const towerAt = new Set(scene.places.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`));
-  const walkers = station ? [] : walkersOf(layer.routes, (x, y) => towerAt.has(`${Math.round(x)},${Math.round(y)}`), seen, 'desktop');
+  const walkers = station ? [] : walkersOf(layer.wanderers ?? layer.routes, (x, y) => towerAt.has(`${Math.round(x)},${Math.round(y)}`), seen, 'desktop');
   return {
     hash: o.island.hash, ...(o.island.shape === undefined ? {} : { shape: o.island.shape }), box, level, focus: o.focus, focusBox, palette: pal,
     land: g.land, ...(g.territory.length === 0 ? {} : { territory: g.territory }), beach: BEACH, relief, reliefAmp: relief === null ? 0 : relief.ampRef,

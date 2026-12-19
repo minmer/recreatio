@@ -941,6 +941,7 @@
     "mediaNoPath": "„{name}“ nennt keine Datei („package“) — lade sie nach dem Import in ihrer Episode hoch.",
     "mediaPick": "Mehrere Dateien anhängen (nach dem Namen zugeordnet)…",
     "mediaAttach": "Datei anhängen…",
+    "mediaWillSave": "Angehängte Dateien, die hochgeladen und gespeichert werden: {count}",
     "mediaOptional": "Dateien sind freiwillig: {ready} von {count} angehängt. Das JSON lässt sich ohne sie importieren; Angehängtes wird erst beim Speichern (verschlüsselt) hochgeladen.",
     "mediaChosen": "„{name}“: {file}",
     "vttChosen": "Zeiten {path}: {file}",

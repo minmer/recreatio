@@ -15,7 +15,7 @@ import { scriptoriaOf, worksFollowing, type LinkedScriptorium } from '../scripto
 import { feedbackExport, feedbackOf } from './feedback';
 import { useImportReview } from './ImportReviewPanel';
 import { packageFile, packageText as packageFileText } from './media/mediaPackage';
-import { mediaNeeds, packageText, syncFilesOf, syncProblemText, withSyncFiles, withUploaded, type MediaNeed } from './layers/layersImport';
+import { mediaNeeds, packageText, syncFilesOf, syncProblemText, withAttached, withSyncFiles, withUploaded, type MediaNeed } from './layers/layersImport';
 import type { LayerMedia } from './layers/layerChecks';
 import { useCtx } from './ui';
 
@@ -157,9 +157,15 @@ export function CogitaJson() {
     };
   }, [vttTexts]);
   const docOf = (doc: unknown): unknown => synced(doc).course;
+  const fileOf = (path: string, id: string): File | undefined => (path === '' ? undefined : packageFile(files, path)) ?? files.get(id);
   const needsOf = (doc: unknown): MediaNeed<File>[] => {
     const plan = review.plan(docOf(doc));
-    return 'error' in plan ? [] : mediaNeeds(plan.docs, (path, id) => (path === '' ? undefined : packageFile(files, path)) ?? files.get(id));
+    return 'error' in plan ? [] : mediaNeeds(plan.docs, fileOf);
+  };
+  /* 2026-12-19 — das Angenommene samt den Medien, die schon gespeichert sind und jetzt nur ihre Datei bekommen. */
+  const attachedTo = (decided: ImportPlan, doc: unknown) => {
+    const proposed = review.plan(doc);
+    return withAttached(decided, 'error' in proposed ? decided.docs : proposed.docs, (id) => lib.entry(id)?.data, fileOf);
   };
   const vttsOf = (doc: unknown) => syncFilesOf(doc).map((path) => ({ path, file: packageFile(files, path) ?? null }));
   const [packing, setPacking] = useState<string | null>(null);
@@ -189,7 +195,11 @@ export function CogitaJson() {
         preview={(doc) => {
           const withSync = synced(doc);
           const read = review.preview(withSync.course);
-          const shown = 'error' in read || withSync.problems.length === 0 ? read : { ...read, warnings: [...withSync.problems.map(syncProblemText), ...read.warnings] };
+          /* 2026-12-19 — angehängte Dateien sind auch etwas zu speichern: sonst stand hier „Nichts Neues“. */
+          const filesReady = 'error' in read ? 0 : needsOf(doc).filter((n) => n.file !== null).length;
+          const told = 'error' in read || filesReady === 0 ? read
+            : { ...read, lines: [...read.lines.filter((l) => l !== t('cogitaData.review.nothingAtAll')), t('cogitaData.json.mediaWillSave', { count: filesReady })] };
+          const shown = 'error' in told || withSync.problems.length === 0 ? told : { ...told, warnings: [...withSync.problems.map(syncProblemText), ...told.warnings] };
           if ('error' in shown || works === null) return shown;
           let plan: ImportPlan;
           try { plan = review.decide(withSync.course); } catch { return shown; }
@@ -215,9 +225,8 @@ export function CogitaJson() {
         importLabel={t('cogitaData.json.saveAccepted')}
         onImport={async (doc, stage) => {
           if (!writes) throw new WorkspaceError(t('cogitaData.json.readOnly'));
-          const decided = review.decide(docOf(doc));
+          const { plan: decided, needs: todo } = attachedTo(review.decide(docOf(doc)), docOf(doc));
           /* Erst nach der Durchsicht hochladen: was blockiert, lädt nichts hoch. Hochgeladen wird nur, was der Plan speichert. */
-          const todo = mediaNeeds(decided.docs, (path, id) => (path === '' ? undefined : packageFile(files, path)) ?? files.get(id)).filter((n): n is MediaNeed<File> & { file: File } => n.file !== null);
           const uploaded = new Map<string, Awaited<ReturnType<typeof import('./media/mediaStore')['uploadMedia']>>>();
           if (todo.length > 0) {
             const { uploadMedia } = await import('./media/mediaStore');

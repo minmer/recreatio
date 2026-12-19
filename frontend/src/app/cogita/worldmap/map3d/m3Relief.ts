@@ -309,6 +309,7 @@ export function reliefFromFields(f: ReliefFields, box: Box, hs: number, seed = 0
     const gi = Math.round((x - g.x0) / g.step), gj = Math.round((y - g.y0) / g.step);
     lab[j * nx + i] = gi < 0 || gj < 0 || gi >= g.nx || gj >= g.ny ? -1 : g.label[gj * g.nx + gi]!;
   }
+  const past = new Float32Array(nx * ny);
   {
     let front: number[] = [];
     for (let k = 0; k < lab.length; k += 1) if (lab[k]! >= 0) front.push(k);
@@ -317,11 +318,12 @@ export function reliefFromFields(f: ReliefFields, box: Box, hs: number, seed = 0
       const next: number[] = [];
       for (const k of front) {
         const i = k % nx, j = (k - i) / nx;
-        for (const o of [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, j > 0 ? k - nx : -1, j < ny - 1 ? k + nx : -1]) if (o >= 0 && lab[o] === -1) { lab[o] = lab[k]! + 0; next.push(o); }
+        for (const o of [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, j > 0 ? k - nx : -1, j < ny - 1 ? k + nx : -1]) if (o >= 0 && lab[o] === -1) { lab[o] = lab[k]! + 0; past[o] = r + 1; next.push(o); }
       }
       front = next;
     }
   }
+  /* How far past the fields a cell lies (cells of the fill), for the soft shore below. */
   const fieldH = (l: number): number => (stair ? STEP_K * (depthUnits(f.chain![l] ?? 0) + BELOW_K * (f.below![l] ?? 0) / belowMax) : (f.elevation[l] ?? 0) * W_HILL);
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
     const l = lab[j * nx + i]!;
@@ -330,6 +332,12 @@ export function reliefFromFields(f: ReliefFields, box: Box, hs: number, seed = 0
     m[j * nx + i] = f.chain !== undefined ? 0 : (f.regionElevation.get(f.leaf[l] ?? '') ?? 0);
   }
   const hb = stair ? slopeStrips(h, lab, nx, ny, cell, SLOPE_MAX / ampRefOf(S, hs), f.keep ?? [], box, f.seat) : boxBlur(h, nx, ny, Math.max(1, Math.round((FIELD_BLUR * S) / cell / 0.8)));
+  /* Owner 2026-12-20 (screenshot: cut flat tops with jagged rims on the coast): past the fields the continued terraces melt into one
+     rounded shore — blurred over half a spacing, fully from a third of a spacing past the last field. */
+  if (stair) {
+    const soft = boxBlur(hb, nx, ny, Math.max(1, Math.round((0.5 * S) / cell)));
+    for (let k = 0; k < hb.length; k += 1) if (past[k]! > 0) { const u = Math.min(1, (past[k]! * cell) / (0.35 * S)); hb[k] = hb[k]! + (soft[k]! - hb[k]!) * u; }
+  }
   const mb = boxBlur(m, nx, ny, Math.max(1, Math.round((MASSIF_BLUR * S) / cell / 0.8)));
   const noise = noiseOf(seed, 4 * S);
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {

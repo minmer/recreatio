@@ -200,6 +200,10 @@ export interface M3Hub {
   readonly focused: boolean;
   /** 2026-12-19 (owner, evening): every hub shows — 2 the selected region's, 1 its sub-regions' and those above it, 0 the rest (quiet). */
   readonly emph: 0 | 1 | 2;
+  /** Owner 2026-12-20: 2 the selected region, 1 a region above it (Start too), else 0/absent — how large and high its gem floats. */
+  readonly lift?: 0 | 1 | 2;
+  /** The region's own full colour for a lifted gem (absent: the choice colour). */
+  readonly gem?: Rgb;
   readonly spokes: readonly (readonly [number, number])[];
   readonly target: M3Target;
 }
