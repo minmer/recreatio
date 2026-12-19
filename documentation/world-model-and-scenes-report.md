@@ -994,3 +994,7 @@ together with its attached file. Check: `app-layers-checks-check.mjs`.
 - **Matt**: the land never had a mirror light; bright ridges and strong sun on smooth slopes looked like gloss. Both are held back.
 - **Brown patches** on slopes were the dark edge of the frontier line growing without limit at grazing angles; its width is capped.
 - **Story man** grey, blinks orange with the mouse near; **paths** orange (`PATH_ORANGE`), more golden than the frontier.
+- **Fade to grass**: the ground table itself holds the grass colour, so a region fades straight into grass (before: cream first, then a jump).
+  The grass is 23 % less saturated (`GRASS_SAT`).
+- **Story card**: `Map3D.placeWalkerCard` keeps it over the walking man in every frame; it stays open while the map moves or a region opens
+  and closes by its button, when its story opens, or when a tower, a story or a building is chosen.
