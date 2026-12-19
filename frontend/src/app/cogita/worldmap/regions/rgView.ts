@@ -5,14 +5,15 @@
  * only changes what is strong and what is faded.
  */
 
-import type { Rgb } from '../wmColors';
+import { GROUP_TINT_MAX, roleColour, storyPalette, type Rgb } from '../wmColors';
 import type { Scene } from '../wmScene';
 import type { Lines } from '../wmTypes';
 import { pathTo, type RgInput, type RgMap } from './rgBuild';
-import { FLAT, FULL, MEDIUM, sharesOf, type ChainMark, type RegionBadge, type RegionBuilding, type RegionLayer, type RouteMark, type StopMark } from './rgDraw';
+import { FLAT, FULL, MEDIUM, sharesOf, type ChainMark, type HubMark, type RegionBadge, type RegionBuilding, type RegionLayer, type RouteMark, type StopMark } from './rgDraw';
 import { chainOf, helperFigures, helperOf, walkOf, wayOf, type HelperState } from './rgEffort';
 import type { Island, LayerAnchor } from './rgIsland';
 import type { MapLayers } from './rgLayers';
+import { WORLD_HUB } from './rgHubs';
 import type { LensLine, TowerLook } from './rgLenses';
 
 /** Tower names per screen at most: a region of regions (level 1, only the important ones) and a region of towers (level 2). */
@@ -24,10 +25,11 @@ const NO_BLOCKS: Scene['blocks'] = [];
 /** A chosen item of a layer. */
 export interface LayerItem { readonly kind: 'story' | 'lab' | 'path' | 'lesson'; readonly id: string }
 
-/** Route colours when a story names none (opaque, apart from the region tints). */
-export const ROUTE_COLOURS: readonly Rgb[] = [[193, 39, 45], [0, 119, 182], [106, 76, 156], [214, 124, 0], [0, 140, 110], [180, 60, 140]];
-const PATH_COLOUR: Rgb = [176, 120, 0];
-const LESSON_COLOUR: Rgb = [47, 127, 208];
+/** Route colours when a story names none — 2026-12-19 (§4): the story palette (magenta, then lime; dark values, the renderer takes the light variant on light land). */
+export const ROUTE_COLOURS: readonly Rgb[] = storyPalette('dark');
+/** Question paths pale ice (dotted), lessons the class violet (dark values). */
+const PATH_COLOUR: Rgb = roleColour('path', 'dark');
+const LESSON_COLOUR: Rgb = roleColour('klass', 'dark');
 
 /** "#rgb" / "#rrggbb" → colour, else null. */
 export function hexRgb(h: string | undefined): Rgb | null {
@@ -108,10 +110,10 @@ export function routesOf(island: Island, layers: MapLayers | null, item: LayerIt
       if (a === null || b === null) { const q = (a ?? b)!; return [{ x: q[0], y: q[1] }]; }
       return [{ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }];
     });
-    raw.push({ id: s.id, kind: 'story', colour: storyColour(layers, s.id), points, strong: item?.kind === 'story' && item.id === s.id, dotted: false, checkpoints });
+    raw.push({ id: s.id, kind: 'story', colour: storyColour(layers, s.id), role: hexRgb(s.colour) === null, points, strong: item?.kind === 'story' && item.id === s.id, dotted: false, checkpoints });
   }
-  for (const p of layers.paths) if (item?.kind === 'path' && item.id === p.id) raw.push({ id: p.id, kind: 'path', colour: PATH_COLOUR, points: [...spot(p.id), ...through(p.steps)], strong: true, dotted: true, checkpoints: [] });
-  for (const l of layers.lessons) if (item?.kind === 'lesson' && item.id === l.id) raw.push({ id: l.id, kind: 'lesson', colour: LESSON_COLOUR, points: [...spot(l.id), ...through([...new Set(l.items.flatMap((it) => it.towers))])], strong: true, dotted: false, checkpoints: [] });
+  for (const p of layers.paths) if (item?.kind === 'path' && item.id === p.id) raw.push({ id: p.id, kind: 'path', colour: PATH_COLOUR, role: true, points: [...spot(p.id), ...through(p.steps)], strong: true, dotted: true, checkpoints: [] });
+  for (const l of layers.lessons) if (item?.kind === 'lesson' && item.id === l.id) raw.push({ id: l.id, kind: 'lesson', colour: LESSON_COLOUR, role: true, points: [...spot(l.id), ...through([...new Set(l.items.flatMap((it) => it.towers))])], strong: true, dotted: false, checkpoints: [] });
   const segKey = (pts: readonly number[], j: number): string => {
     const a = `${Math.round(pts[j]!)},${Math.round(pts[j + 1]!)}`, b = `${Math.round(pts[j + 2]!)},${Math.round(pts[j + 3]!)}`;
     return a < b ? `${a}|${b}` : `${b}|${a}`;
@@ -309,7 +311,7 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
     const force = a.parent === namedParent && !(level === 2 && a.key === at);
     const badge = force ? badgeOf(o, a.key) : null;
     return {
-      ...a, hue: o.hue(a.key), strength: 0.12 + 0.28 * share,
+      ...a, hue: o.hue(a.key), strength: Math.min(GROUP_TINT_MAX, 0.05 + 0.09 * share),
       dim: (at !== null && !under(a.key) && !path.includes(a.key)) || !lensHas(n.towers),
       name: o.regionName(a.key), sub: badge !== null ? o.rankLabel?.(a.key) ?? '' : o.sub({ key: a.key, pct: Math.round(share * 100), inStage, total: n.towers.length }),
       on: path.includes(a.key), force, badge
@@ -324,21 +326,49 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
   const siblings = level === 2 && node?.parent != null ? node.parent : null;
   const underKey = (leaf: string | null, key: string | null) => key !== null && leaf !== null && !leaf.startsWith('~') && pathTo(map, leaf).includes(key);
   const begun = o.begun ?? ((id: string) => o.look(id) !== 'new');
-  const buildings: RegionBuilding[] = level === 0 ? [] : [...island.anchors.values()].flatMap((s) => {
-    const mine = underKey(s.leaf, at);
-    if (!mine && !underKey(s.leaf, siblings)) return [];
+  /*
+    2026-12-19 (map round 3) — HUBS (only when the island has them): the world's (Start) always; the hubs of the regions named at this
+    level (as the names: the top regions at the island, the parts of a focused region) and the focused region's own. Things standing
+    at a shown hub are drawn as its satellites at every level.
+  */
+  const hubKeys = new Set<string>();
+  if (island.hubs.size > 0) {
+    hubKeys.add(WORLD_HUB);
+    for (const n of map.nodes.values()) if (n.parent === namedParent) hubKeys.add(n.key);
+    if (at !== null) hubKeys.add(at);
+  }
+  const hubs: HubMark[] = [...hubKeys].sort().flatMap((key) => {
+    const hb = island.hubs.get(key);
+    if (hb === undefined) return [];
+    const towers = key === WORLD_HUB ? allTowers : map.nodes.get(key)?.towers ?? [];
+    const counts: [number, number, number] = [0, 0, 0];
+    for (const id of towers) { if (o.conquered(id)) counts[2] += 1; else if (o.look(id) === 'new') counts[0] += 1; else counts[1] += 1; }
+    const focused = key === at && level === 2;
+    const intro = hb.slots.find((x) => x.kind === 'intro');
+    return [{
+      key, x: hb.x, y: hb.y, r: hb.r, ring: hb.ring, level: hb.level, group: hb.group, name: key === WORLD_HUB ? '' : o.regionName(key).join(' '),
+      shares: sharesOf(counts), done: counts[2], total: towers.length, ...(intro === undefined ? {} : { intro: { id: intro.id, x: intro.x, y: intro.y } }),
+      dim: key !== WORLD_HUB && at !== null && !under(key) && !path.includes(key), pick: true, focused,
+      spokes: focused ? towers.flatMap((t) => { const p = island.pos.get(t); return p === undefined ? [] : [p]; }) : []
+    }];
+  });
+  const buildings: RegionBuilding[] = [...island.anchors.values()].flatMap((s) => {
+    const onHub = s.hub !== undefined;
+    if (onHub ? !hubKeys.has(s.hub!) : level === 0) return [];
+    const mine = onHub ? s.hub === WORLD_HUB || under(s.hub!) || path.includes(s.hub!) : underKey(s.leaf, at);
+    if (!onHub && !mine && !underKey(s.leaf, siblings)) return [];
     const kind = s.kind === 'story' && lessonIds.has(s.id) ? 'lesson' as const : s.kind;
     const dim = !mine || (item !== null ? item.id !== s.id : (lensKind !== null && kind !== lensKind && !(lensKind === 'story' && kind === 'lesson')) || lens === 'stage');
-    const low3d = level === 2 && mine && s.kind === 'lab';
+    const low3d = !onHub && level === 2 && mine && s.kind === 'lab';
     /* Round 5: a lab's state and defenders (one per tested tower not conquered), a route start in its route's colour. */
     const lab = s.kind === 'lab' ? layers?.labs.find((l) => l.id === s.id) : undefined;
     const extra: { state?: RegionBuilding['state']; defenders?: RegionBuilding['defenders']; colour?: RegionBuilding['colour'] } = {};
     if (lab !== undefined) {
       extra.state = !lab.open ? 'closed' : lab.uses.length > 0 && lab.uses.every((t) => o.conquered(t)) ? 'mastered' : 'open';
-      if (low3d) extra.defenders = lab.uses.filter((t) => !o.conquered(t)).map((t): HelperState => helperOf(false, begun(t)));
+      if (low3d || onHub) extra.defenders = lab.uses.filter((t) => !o.conquered(t)).map((t): HelperState => helperOf(false, begun(t)));
     }
     if (s.kind === 'story' && layers !== null && layers.stories.some((x) => x.id === s.id)) extra.colour = storyColour(layers, s.id);
-    return [{ ...s, kind, name: o.anchorName(s.id), dim, pick: mine, low3d, ...extra }];
+    return [{ ...s, kind, name: o.anchorName(s.id), dim, pick: mine || onHub, low3d, ...extra }];
   });
   /* Routes: none at the island; through the focused region one thin line per story and lesson; the chosen one strong. */
   const allRoutes = level === 0 ? [] : routesOf(island, layers, item);
@@ -385,10 +415,21 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
     areas, edges: island.edges, focusEdges, connectors, buildings, roads, routes, stops, dimmed,
     level, start: island.home, heights: heightsOf(island, at), pickTowers, pickRoads: level === 2, lanesShown, junctionsShown, nameable,
     dimLanes: null, namePrio, nameBudget: level === 1 ? NAME_BUDGET_L1 : NAME_BUDGET_L2,
-    attackable, faintLanes: level > 0, chain, relief: o.relief !== false,
+    attackable, faintLanes: level > 0, chain, relief: o.relief !== false, hubs, docks: docksOf(island, layers, item),
     ...(o.onGround === undefined ? {} : { onGround: o.onGround }), ...(o.onBuilding === undefined ? {} : { onBuilding: o.onBuilding }),
     ...(o.onPoint === undefined ? {} : { onPoint: o.onPoint }), ...(o.towerLabel === undefined ? {} : { towerLabel: o.towerLabel })
   };
+}
+
+/** 2026-12-19 — the chosen lab's docking lines: from its spot to each tower it needs (solid) and uses (dashed); none unless a lab is chosen. */
+export function docksOf(island: Island, layers: MapLayers | null, item: LayerItem | null): NonNullable<RegionLayer['docks']> {
+  if (layers === null || item?.kind !== 'lab') return [];
+  const lab = layers.labs.find((l) => l.id === item.id);
+  const spot = island.anchors.get(item.id);
+  if (lab === undefined || spot === undefined) return [];
+  const a: [number, number] = [spot.x, spot.y];
+  const to = (ids: readonly string[], need: boolean) => ids.flatMap((t) => { const b = island.pos.get(t); return b === undefined ? [] : [{ a, b, need }]; });
+  return [...to(lab.needs, true), ...to(lab.uses, false)];
 }
 
 /** Round 4 — the top region holding most of an item's towers (where the view moves the focus when the item is opened). */

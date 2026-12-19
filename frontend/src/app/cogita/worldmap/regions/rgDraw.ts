@@ -19,7 +19,7 @@
 
 import type { View } from '../wmCamera';
 import { toScr } from '../wmCamera';
-import { mix, rgbCss, type Rgb } from '../wmColors';
+import { invertLightness, mix, rgbCss, roleColour, type Rgb, type Role } from '../wmColors';
 import type { MapPalette } from '../wmDaylight';
 import type { HelperState, ReliefGrid } from './rgEffort';
 import { contoursOf, shadeAt } from './rgEffort';
@@ -142,6 +142,39 @@ export interface RegionLayer {
    * hints, the second acts; the view decides). `box`: where it stands, in CSS px of the stage; null target: nothing / left.
    */
   readonly onPoint?: (target: RgTarget | null, box: ScreenBox | null, how: 'hover' | 'click' | 'touch') => void;
+  /** 2026-12-19 (map round 3) — the hubs shown at this level (empty unless the world names a hub or a look). */
+  readonly hubs?: readonly HubMark[];
+  /** 2026-12-19 — the chosen lab's docking lines (world points: its spot → each tower it needs or uses); only while it is chosen. */
+  readonly docks?: readonly { readonly a: readonly [number, number]; readonly b: readonly [number, number]; readonly need: boolean }[];
+}
+
+/**
+ * 2026-12-19 (map round 3) — A HUB ON THE MAP: concentric rings on a plaza; the inner ring is the progress ring (shares never touched ·
+ * met · conquered, the badge's order), the core brightens with conquest. Its satellites are the buildings standing on its ring
+ * (`RegionBuilding.hub`) and its intro (`intro`). Spokes to the region's towers only while it is focused.
+ */
+export interface HubMark {
+  /** The region key, or WORLD_HUB (Start). */
+  readonly key: string;
+  readonly x: number;
+  readonly y: number;
+  readonly r: number;
+  readonly ring: number;
+  /** -1 the world's hub; else the region's level. A group hub is drawn larger. */
+  readonly level: number;
+  readonly group: boolean;
+  readonly name: string;
+  readonly shares: readonly [number, number, number];
+  /** Conquered towers and all towers of the region (the hover line). */
+  readonly done: number;
+  readonly total: number;
+  /** The intro's slot (world point) and id, if any. */
+  readonly intro?: { readonly id: string; readonly x: number; readonly y: number };
+  readonly dim: boolean;
+  readonly pick: boolean;
+  readonly focused: boolean;
+  /** World points of the region's towers (spokes; only while focused). */
+  readonly spokes: readonly (readonly [number, number])[];
 }
 
 /** Round 5 — a thing on the map the pointer can be over. */
@@ -153,6 +186,7 @@ export type RgTarget =
   | { readonly kind: 'connector'; readonly key: string }
   | { readonly kind: 'lane'; readonly id: string }
   | { readonly kind: 'start' }
+  | { readonly kind: 'hub'; readonly key: string }
   | { readonly kind: 'ground'; readonly x: number; readonly y: number };
 
 /** The same thing (a hint stays while the pointer stays on it). */
@@ -162,6 +196,7 @@ export const sameTarget = (a: RgTarget | null, b: RgTarget | null): boolean => {
   switch (a.kind) {
     case 'region': return a.key === (b as typeof a).key;
     case 'connector': return a.key === (b as typeof a).key;
+    case 'hub': return a.key === (b as typeof a).key;
     case 'start': return true;
     case 'ground': return false;
     default: return a.id === (b as { readonly id: string }).id;
@@ -213,6 +248,8 @@ export interface RouteMark {
   readonly id: string;
   readonly kind: 'story' | 'path' | 'lesson';
   readonly colour: Rgb;
+  /** 2026-12-19: the colour is a role's (dark value) — the renderer takes its light variant on light land; absent: the story's own colour. */
+  readonly role?: boolean;
   /** World points: from where it starts (a harbour, gate, signpost or building) through its towers in order. */
   readonly points: readonly number[];
   /** Per segment its slot among the routes sharing it (0, ±1, …) — drawn side by side like metro lines. */
@@ -478,8 +515,10 @@ export function drawNames(ctx: CanvasRenderingContext2D, names: readonly Planned
     ctx.strokeStyle = halo; ctx.lineWidth = 3; ctx.strokeRect(x0, top, BADGE_BAR_W, BADGE_BAR);
     const w0 = (BADGE_BAR_W * s[2]) / 100, w1 = (BADGE_BAR_W * s[1]) / 100;
     ctx.fillStyle = rgbCss(mix(pal.land, inkOn(pal), 0.18)); ctx.fillRect(x0, top, BADGE_BAR_W, BADGE_BAR);
-    ctx.fillStyle = rgbCss(mix(pal.surface, n.hue, 0.45)); ctx.fillRect(x0 + w0, top, w1, BADGE_BAR);
-    ctx.fillStyle = rgbCss(n.hue); ctx.fillRect(x0, top, w0, BADGE_BAR);
+    /* 2026-12-19 (§4): knowledge is one hue — conquered in the knowledge colour, met dimmer (never the region's colour). */
+    const know = roleOn('knowledge', pal);
+    ctx.fillStyle = rgbCss(mix(pal.land, know, 0.45)); ctx.fillRect(x0 + w0, top, w1, BADGE_BAR);
+    ctx.fillStyle = rgbCss(know); ctx.fillRect(x0, top, w0, BADGE_BAR);
     ctx.font = BADGE_FONT;
     const items = badgeItems(b, s, pct, n.compact);
     const rowW = items.reduce((sum, it) => sum + itemW(ctx, it), 0) - 5;
@@ -489,7 +528,7 @@ export function drawNames(ctx: CanvasRenderingContext2D, names: readonly Planned
     let cx = n.x - rowW / 2 + 4;
     for (const it of items) {
       ctx.lineWidth = 3; ctx.strokeStyle = halo; ctx.beginPath(); ctx.arc(cx, ry, 5, 0, Math.PI * 2); ctx.stroke();
-      badgeSymbol(ctx, it.kind, cx, ry, it.kind === 'done' ? rgbCss(n.hue) : col, it.warn);
+      badgeSymbol(ctx, it.kind, cx, ry, it.kind === 'done' ? rgbCss(know) : col, it.warn);
       ctx.lineWidth = 3; ctx.strokeStyle = halo; ctx.strokeText(it.text, cx + 7, ry + 0.5);
       ctx.fillStyle = col; ctx.fillText(it.text, cx + 7, ry + 0.5);
       cx += itemW(ctx, it);
@@ -576,7 +615,8 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, v: View, layer: Region
   const signs: { id: string; box: ScreenBox }[] = [];
   const lines: { id: string; segs: [number, number, number, number][] }[] = [];
   const order = [...layer.routes].sort((a, b) => Number(a.strong) - Number(b.strong));
-  for (const rt of order) {
+  for (const rt0 of order) {
+    const rt = rt0.role === true ? { ...rt0, colour: darkOn(rt0.colour, pal) } : rt0;
     if (rt.points.length < 4) continue;
     const gap = rt.strong ? 5 : 3;
     const segs: [number, number, number, number][] = [];
@@ -657,6 +697,8 @@ export function drawMarks(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
   for (const b of layer.buildings) {
     const [x, y] = toScr(v, b.x, b.y, 0);
     if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
+    /* 2026-12-19: a thing standing at a hub is a satellite on its ring (its shape says its kind). */
+    if (b.hub !== undefined) { out.push({ id: b.id, box: drawSatellite(ctx, b, x, y, pal), pick: b.pick }); continue; }
     const ink = rgbCss(b.dim ? mix(pal.land, inkOn(pal), 0.45) : inkOn(pal));
     const fill = rgbCss(b.dim ? mix(pal.land, pal.surface, 0.4) : pal.surface);
     ctx.lineWidth = 1.4; ctx.strokeStyle = ink; ctx.fillStyle = fill;
@@ -913,4 +955,118 @@ export function paintRelief(g: CanvasRenderingContext2D, grid: ReliefGrid, pal: 
     g.stroke();
   });
   g.restore();
+}
+
+/* -- 2026-12-19 (map round 3): hubs, satellites, docking lines, the colour roles on this light -------------------------------- */
+
+/** Is this light a light one (land bright)? The roles then take their light variant (lightness inverted, hue kept). */
+export const lightLand = (pal: Pick<MapPalette, 'land'>): boolean => lumOf(pal.land) >= 0.4;
+/** A role's colour on this light. */
+export const roleOn = (role: Role, pal: Pick<MapPalette, 'land'>): Rgb => roleColour(role, lightLand(pal) ? 'light' : 'dark');
+/** A colour given in the dark variant (a role's), shown on this light. */
+export const darkOn = (c: Rgb, pal: Pick<MapPalette, 'land'>): Rgb => (lightLand(pal) ? invertLightness(c) : c);
+
+/** A regular polygon path (screen px), the first corner at the top. */
+function polygon(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, n: number, rot = -Math.PI / 2, squash = 1): void {
+  ctx.beginPath();
+  for (let k = 0; k < n; k += 1) { const a = rot + (2 * Math.PI * k) / n; const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r * squash; if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+  ctx.closePath();
+}
+
+/**
+ * The hubs: plaza, outer ring, progress ring (conquered knowledge-bright, met dim, never touched structure), core brightening with
+ * conquest, the intro as a small ring, spokes to the region's towers while focused. Returns where each tappable hub stands on screen.
+ */
+export function drawHubs(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, pal: MapPalette, w: number, h: number): { readonly key: string; readonly box: ScreenBox }[] {
+  const out: { key: string; box: ScreenBox }[] = [];
+  const know = roleOn('knowledge', pal), struct = roleOn('structure', pal), chain = roleOn('chain', pal);
+  ctx.setLineDash([]); ctx.lineCap = 'round';
+  for (const hb of layer.hubs ?? []) {
+    const [x, y] = toScr(v, hb.x, hb.y, 0);
+    const R = Math.max(hb.group ? 9 : 7, hb.r * v.s), Rr = Math.max(R + 4, hb.ring * v.s);
+    if (x < -Rr - 20 || y < -Rr - 20 || x > w + Rr + 20 || y > h + Rr + 20) continue;
+    const sq = Math.max(0.55, v.fore);
+    const fade = (c: Rgb) => (hb.dim ? mix(c, pal.land, 0.6) : c);
+    if (hb.focused) {
+      ctx.strokeStyle = rgbCss(fade(mix(pal.land, chain, 0.7))); ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      for (const p of hb.spokes) { const [tx, ty] = toScr(v, p[0], p[1], 0); ctx.moveTo(x, y); ctx.lineTo(tx, ty); }
+      ctx.stroke();
+    }
+    /* Plaza and the outer ring (structure). */
+    ctx.beginPath(); ctx.ellipse(x, y, Rr, Rr * sq, 0, 0, Math.PI * 2);
+    ctx.fillStyle = rgbCss(fade(mix(pal.land, struct, 0.25))); ctx.fill();
+    ctx.strokeStyle = rgbCss(fade(struct)); ctx.lineWidth = hb.group ? 1.8 : 1.3; ctx.stroke();
+    /* The progress ring: never touched · met · conquered (shares sum to 100), conquered first from the top, clockwise. */
+    const ri = R * 0.82;
+    const parts: [number, Rgb][] = [[hb.shares[2], know], [hb.shares[1], mix(pal.land, know, 0.45)], [hb.shares[0], mix(pal.land, struct, 0.8)]];
+    let a0 = -Math.PI / 2;
+    ctx.lineWidth = hb.group ? 4 : 3; ctx.lineCap = 'butt';
+    for (const [pct, col] of parts) {
+      if (pct <= 0) continue;
+      const a1 = a0 + (2 * Math.PI * pct) / 100;
+      ctx.beginPath(); ctx.ellipse(x, y, ri, ri * sq, 0, a0, a1); ctx.strokeStyle = rgbCss(fade(col)); ctx.stroke();
+      a0 = a1;
+    }
+    if (hb.total === 0) { ctx.beginPath(); ctx.ellipse(x, y, ri, ri * sq, 0, 0, Math.PI * 2); ctx.strokeStyle = rgbCss(fade(mix(pal.land, struct, 0.8))); ctx.stroke(); }
+    ctx.lineCap = 'round';
+    /* The core: brighter with conquest. */
+    const k = hb.total === 0 ? 0 : hb.done / hb.total;
+    ctx.beginPath(); ctx.ellipse(x, y, R * 0.42, R * 0.42 * sq, 0, 0, Math.PI * 2);
+    ctx.fillStyle = rgbCss(fade(mix(mix(pal.land, struct, 0.9), know, 0.15 + 0.85 * k))); ctx.fill();
+    if (hb.intro !== undefined) {
+      const [ix, iy] = toScr(v, hb.intro.x, hb.intro.y, 0);
+      ctx.beginPath(); ctx.ellipse(ix, iy, 4, 4 * sq, 0, 0, Math.PI * 2);
+      ctx.fillStyle = rgbCss(fade(pal.surface)); ctx.fill(); ctx.strokeStyle = rgbCss(fade(know)); ctx.lineWidth = 1.4; ctx.stroke();
+    }
+    if (hb.pick) out.push({ key: hb.key, box: [x - R, y - R * sq, x + R, y + R * sq] });
+  }
+  return out;
+}
+
+/** A satellite on a hub's ring: lab = hexagon, story = gate, path = diamond, lesson = square board; closed labs carry sentinels. */
+export function drawSatellite(ctx: CanvasRenderingContext2D, b: RegionBuilding, x: number, y: number, pal: MapPalette): ScreenBox {
+  const s = 6.5;
+  const fade = (c: Rgb) => (b.dim ? mix(c, pal.land, 0.55) : c);
+  const ink = rgbCss(fade(inkOn(pal)));
+  ctx.setLineDash([]); ctx.lineWidth = 1.4; ctx.strokeStyle = ink;
+  if (b.kind === 'lab') {
+    polygon(ctx, x, y, s, 6, 0);
+    const fill = b.state === 'closed' ? roleOn('obstacle', pal) : b.state === 'mastered' ? roleOn('knowledge', pal) : pal.surface;
+    ctx.fillStyle = rgbCss(fade(fill)); ctx.fill(); ctx.stroke();
+    if (b.state === 'open') { polygon(ctx, x, y, s * 0.45, 6, 0); ctx.strokeStyle = rgbCss(fade(roleOn('knowledge', pal))); ctx.stroke(); }
+    /* Sentinels: one small red hexagon per tested tower not conquered, on the ring beside the lab. */
+    const n = Math.min(6, b.defenders?.length ?? 0);
+    for (let i = 0; i < n; i += 1) {
+      const a = Math.PI / 2 + (i - (n - 1) / 2) * 0.55;
+      polygon(ctx, x + Math.cos(a) * (s + 5), y + Math.sin(a) * (s + 5), 2.6, 6, 0);
+      ctx.fillStyle = rgbCss(fade(roleOn('obstacle', pal))); ctx.fill();
+    }
+  } else if (b.kind === 'story') {
+    const c = b.colour ?? roleOn('story', pal);
+    ctx.beginPath(); ctx.moveTo(x - s, y + s * 0.8); ctx.lineTo(x - s, y - s * 0.2); ctx.arc(x, y - s * 0.2, s, Math.PI, 0); ctx.lineTo(x + s, y + s * 0.8);
+    ctx.lineWidth = 3; ctx.strokeStyle = rgbCss(fade(c)); ctx.stroke();
+    ctx.lineWidth = 1; ctx.strokeStyle = ink; ctx.stroke();
+  } else if (b.kind === 'path') {
+    polygon(ctx, x, y, s, 4);
+    ctx.fillStyle = rgbCss(fade(roleOn('path', pal))); ctx.fill(); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.rect(x - s * 0.8, y - s * 0.8, s * 1.6, s * 1.6);
+    ctx.fillStyle = rgbCss(fade(roleOn('klass', pal))); ctx.fill(); ctx.stroke();
+  }
+  return [x - s - 3, y - s - 3, x + s + 3, y + s + 3];
+}
+
+/** The chosen lab's docking lines (to what it needs: solid; to what it uses: dashed) — never while nothing is chosen. */
+export function drawDocks(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, pal: MapPalette): number {
+  const docks = layer.docks ?? [];
+  if (docks.length === 0) return 0;
+  const need = new Path2D(), use = new Path2D();
+  for (const d of docks) { const [ax, ay] = toScr(v, d.a[0], d.a[1], 0), [bx, by] = toScr(v, d.b[0], d.b[1], 0); const p = d.need ? need : use; p.moveTo(ax, ay); p.lineTo(bx, by); }
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = rgbCss(roleOn('chain', pal)); ctx.lineWidth = 1.6;
+  ctx.setLineDash([]); ctx.stroke(need);
+  ctx.setLineDash([4, 4]); ctx.stroke(use);
+  ctx.setLineDash([]);
+  return docks.length;
 }

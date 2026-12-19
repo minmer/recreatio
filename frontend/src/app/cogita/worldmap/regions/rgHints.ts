@@ -28,10 +28,20 @@
  *   labs     2026-12-18 — a worksheet as a building: the towers it needs (default: the towers of its "review" phases) versus the towers
  *            it uses (default: all other towers it links), the method or skill it trains (default: the names of its "methods"), and
  *            the rule when it is open: "all" (default) | "any" | "always" | a number n (at least n of the needed towers conquered).
+ *   regions[].hub  2026-12-19 (map round 3) — the region's hub, a PLACE in the middle of its territory (no prerequisites, never
+ *            conquered): { "intro": "@flow", "things": ["@lab", "@path", "@episode", "@lesson"] } — "at" in bulk with the hub as the
+ *            place; a thing listed in two hubs stands in the first. Without it every thing goes to a hub by default (`rgHubs.ts`)
+ *   look     2026-12-19 — "station" (the abstract research-station look) or absent (today's landscape). Hubs and their clearings
+ *            exist only when the world names a hub or a look: a world without either renders exactly as before.
  */
 
-export const HINT_KEYS = ['regions', 'short', 'at', 'stories', 'labs'] as const;
-const REGION_KEYS = ['name', 'towers', 'areas', 'regions'];
+export const HINT_KEYS = ['regions', 'short', 'at', 'stories', 'labs', 'look'] as const;
+const REGION_KEYS = ['name', 'towers', 'areas', 'regions', 'hub'];
+/** 2026-12-19 (map round 3) — the keys of a region's hub. */
+const HUB_KEYS = ['intro', 'things'];
+/** The looks a world may ask for (absent: today's landscape). */
+export const LOOKS = ['station'] as const;
+export type MapLook = (typeof LOOKS)[number];
 /** How deep hints may nest (deeper lists are ignored). */
 export const HINT_DEPTH = 4;
 const SHORT_KEYS = ['of', 'name'];
@@ -49,6 +59,14 @@ export interface RegionHint {
   readonly areas: readonly string[];
   /** Regions inside this one (deepest listing wins). */
   readonly regions: readonly RegionHint[];
+  /** 2026-12-19 — the region's hub: what applies to the whole region (labs, question paths, episodes, class sessions) and its intro flow. */
+  readonly hub?: HubHint;
+}
+
+/** A region's hub (`regions[].hub`): `at` in bulk with the hub as the place. */
+export interface HubHint {
+  readonly intro?: string;
+  readonly things: readonly string[];
 }
 
 /** When a lab is open: all needed towers conquered, any one, always, or at least n of them. */
@@ -87,6 +105,15 @@ export interface MapHints {
   readonly stories: ReadonlyMap<string, StoryHint>;
   /** Per worksheet id (first listing wins). */
   readonly labs: ReadonlyMap<string, LabHint>;
+  /** 2026-12-19 — the look of the map (`undefined`: today's landscape). */
+  readonly look?: MapLook;
+}
+
+/** The world asks for hubs (a `hub` in any region, or the look "station"): only then clearings and hubs are made — a world without them renders as before. */
+export function hubsWanted(h: MapHints): boolean {
+  if (h.look !== undefined) return true;
+  const any = (list: readonly RegionHint[]): boolean => list.some((r) => r.hub !== undefined || any(r.regions));
+  return any(h.regions);
 }
 
 export const NO_HINTS: MapHints = { regions: [], short: new Map(), at: new Map(), stories: new Map(), labs: new Map() };
@@ -116,7 +143,8 @@ export function readMapHints(raw: unknown): MapHints {
   let budget = 200;
   const read = (v: unknown, depth: number): RegionHint[] => (depth > HINT_DEPTH ? [] : list(v).slice(0, 60).map((o, i): RegionHint => {
     budget -= 1;
-    return { name: str(o.name).slice(0, 60) || `#${i + 1}`, towers: strs(o.towers), areas: strs(o.areas), regions: budget > 0 ? read(o.regions, depth + 1) : [] };
+    const hub = isObject(o.hub) ? { ...(str(o.hub.intro) === '' ? {} : { intro: str(o.hub.intro) }), things: uniq(strs(o.hub.things)).slice(0, 40) } : undefined;
+    return { name: str(o.name).slice(0, 60) || `#${i + 1}`, towers: strs(o.towers), areas: strs(o.areas), regions: budget > 0 ? read(o.regions, depth + 1) : [], ...(hub === undefined ? {} : { hub }) };
   }).filter((r) => r.towers.length > 0 || r.areas.length > 0 || r.regions.length > 0));
   const regions = read(raw.regions, 1);
   const short = new Map<string, string>();
@@ -146,7 +174,8 @@ export function readMapHints(raw: unknown): MapHints {
       ...(method === '' ? {} : { method }), open: readOpenRule(o.open) ?? 'all'
     });
   }
-  return { regions, short, at, stories, labs };
+  const look = (LOOKS as readonly string[]).includes(str(raw.look).toLowerCase()) ? str(raw.look).toLowerCase() as MapLook : undefined;
+  return { regions, short, at, stories, labs, ...(look === undefined ? {} : { look }) };
 }
 
 /** What the import says about `mapHints` (unknown keys, values it cannot read) — the caller translates (`cogitaData.import.mapHints.*`). */
@@ -163,6 +192,8 @@ export function mapHintsProblems(raw: unknown): HintProblem[] {
   const each = (name: string, keys: readonly string[]) => list(raw[name]).forEach((o, i) => { for (const k of Object.keys(o)) if (!keys.includes(k)) out.push({ kind: 'unknownKey', key: k, where: `mapHints.${name}[${i}]` }); });
   const nested = (v: unknown, where: string, depth: number): void => list(v).forEach((o, i) => {
     for (const k of Object.keys(o)) if (!REGION_KEYS.includes(k)) out.push({ kind: 'unknownKey', key: k, where: `${where}[${i}]` });
+    if (o.hub !== undefined && !isObject(o.hub)) out.push({ kind: 'badValue', key: 'hub', where: `${where}[${i}]`, value: JSON.stringify(o.hub).slice(0, 40) });
+    if (isObject(o.hub)) for (const k of Object.keys(o.hub)) if (!HUB_KEYS.includes(k)) out.push({ kind: 'unknownKey', key: k, where: `${where}[${i}].hub` });
     if (depth < HINT_DEPTH) nested(o.regions, `${where}[${i}].regions`, depth + 1);
   });
   nested(raw.regions, 'mapHints.regions', 1);
@@ -174,12 +205,13 @@ export function mapHintsProblems(raw: unknown): HintProblem[] {
   list(raw.stories).forEach((o, i) => {
     for (const key of ['colour', 'color']) if (o[key] !== undefined && readColour(o[key]) === undefined) out.push({ kind: 'badValue', key, where: `mapHints.stories[${i}]`, value: shown(o[key]) });
   });
+  if (raw.look !== undefined && !(LOOKS as readonly string[]).includes(str(raw.look).toLowerCase())) out.push({ kind: 'badValue', key: 'look', where: 'mapHints', value: shown(raw.look) });
   list(raw.labs).forEach((o, i) => { if (readOpenRule(o.open) === null) out.push({ kind: 'badValue', key: 'open', where: `mapHints.labs[${i}]`, value: shown(o.open) }); });
   return out;
 }
 
 /** What a reference in `mapHints` must name. */
-export type HintWant = 'tower' | 'area' | 'towerOrArea' | 'episode' | 'route' | 'worksheet' | 'placed';
+export type HintWant = 'tower' | 'area' | 'towerOrArea' | 'episode' | 'route' | 'worksheet' | 'placed' | 'flow';
 
 /** One reference in `mapHints`, with its path (`mapHints.regions[0].regions[2].towers[1]`) and what it must name. */
 export interface HintRef {
@@ -204,6 +236,7 @@ export function hintRefs(raw: unknown): HintRef[] {
   const nested = (v: unknown, where: string, depth: number): void => list(v).forEach((o, i) => {
     many(o.towers, `${where}[${i}].towers`, 'tower');
     many(o.areas, `${where}[${i}].areas`, 'area');
+    if (isObject(o.hub)) { many(o.hub.things, `${where}[${i}].hub.things`, 'placed'); one(o.hub.intro, `${where}[${i}].hub.intro`, 'flow'); }
     if (depth < HINT_DEPTH) nested(o.regions, `${where}[${i}].regions`, depth + 1);
   });
   nested(raw.regions, 'mapHints.regions', 1);

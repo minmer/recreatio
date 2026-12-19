@@ -117,6 +117,8 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
   group.add(sea);
   let rasterKey: object | null = null, shoreKey: object | null = null;
   let palData = new Uint8Array(4);
+  /* 2026-12-19: the tint fade — from (on screen when the input changed), to (this input), shown (this frame) and its k. */
+  let palFrom: Uint8Array | null = null, palTo: Uint8Array | null = null, palShown: Uint8Array | null = null, palK = -1;
 
   const setTiles = (m: M3Model) => {
     if (tileKey === m.terrain) return;
@@ -162,6 +164,7 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
 
   const setRaster = (m: M3Model) => {
     const R = m.raster;
+    const newRaster = rasterKey !== R;
     if (rasterKey !== R) {
       rasterKey = R;
       tU.uIds.value?.dispose(); tU.uBorders.value?.dispose();
@@ -182,9 +185,22 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
       /* r9: alpha flags a leaf inside the focused region (its sub-borders stronger, the reveal runs over it). */
       palData.set([Math.round(c[0]), Math.round(c[1]), Math.round(c[2]), r?.inFocus === true ? 255 : 0], k * 4);
     }
+    /* The fade starts from what is on screen now (also mid-way through an earlier one); a new raster starts at once. */
+    palFrom = palShown !== null && palShown.length === palData.length && !newRaster ? palShown.slice() : palData.slice();
+    palTo = palData.slice();
+    palK = -1;
+    showPal(1);
+  };
+  /** The tints between the previous input (k = 0) and this one (k = 1); the focus flag (alpha) follows the new input at once. */
+  const showPal = (k: number) => {
+    if (palTo === null || palFrom === null || (k === palK && palShown !== null)) return;
+    palK = k;
+    if (palShown === null || palShown.length !== palTo.length) palShown = new Uint8Array(palTo.length);
+    for (let i = 0; i < palTo.length; i += 1) palShown[i] = (i & 3) === 3 ? palTo[i]! : Math.round(palFrom[i]! + (palTo[i]! - palFrom[i]!) * k);
+    const rows = palTo.length / 1024;
     const old = tU.uPal.value;
-    if (old !== null && old.image.width === 256 && old.image.height === rows) { (old.image.data as Uint8Array).set(palData); old.needsUpdate = true; }
-    else { old?.dispose(); tU.uPal.value = tex(palData.slice(), 256, rows, false); }
+    if (old !== null && old.image.width === 256 && old.image.height === rows) { (old.image.data as Uint8Array).set(palShown); old.needsUpdate = true; }
+    else { old?.dispose(); tU.uPal.value = tex(palShown.slice(), 256, rows, false); }
   };
 
   const setShore = (m: M3Model) => {
@@ -218,6 +234,8 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
       tU.uAoK.value = ampRef > 0 ? Math.min(1, Math.max(0.25, amp / ampRef)) : 1;
     },
     /** r9: the reveal of a newly focused region (centre, reach, progress 0 … 1) and the colour of its scan line. */
+    /** 2026-12-19: the region tints this frame (0 … 1 from the previous focus to the current one). */
+    tint(k: number): void { showPal(k); },
     reveal(r: { readonly x: number; readonly y: number; readonly r: number; readonly k: number }, scan: Rgb): void {
       tU.uRevealC.value = [r.x, r.y, Math.max(1, r.r)]; tU.uRevealK.value = r.k; tU.uScan.value = rgb01(scan);
     },

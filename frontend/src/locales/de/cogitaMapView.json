@@ -15,7 +15,8 @@
     "episode": "keine Folge",
     "worksheet": "kein Arbeitsblatt (Labor)",
     "placed": "weder Arbeitsblatt noch Folge, Fragenweg oder Stunde",
-    "route": "keine Route (Episode oder Unterrichtsstunde)"
+    "route": "keine Route (Episode oder Unterrichtsstunde)",
+    "flow": "weder Ablauf noch Folien"
   },
   "role": {
     "required": "vorausgesetzt",
@@ -41,6 +42,7 @@
     "storySideNeeded": "Karte: in der Geschichte „{name}“ braucht {tower} den Nebenturm {side} — Nebenwissen ist nie Voraussetzung; mach ihn vorausgesetzt oder aufgefrischt.",
     "labNoPlace": "Karte: das Labor „{name}“ verlinkt keinen Turm und hat kein „at“ — es hat keinen Platz auf der Karte.",
     "pathNoTowers": "Karte: der Fragenweg „{name}“ hat keinen Turm als Schritt oder Anker — er hat keinen Wegweiser auf der Karte.",
-    "lessonNoTowers": "Karte: die Stunde „{name}“ verlinkt keinen Turm — sie erscheint nicht als Route."
+    "lessonNoTowers": "Karte: die Stunde „{name}“ verlinkt keinen Turm — sie erscheint nicht als Route.",
+    "hubTwice": "Karte: {thing} steht unter {path} in einem weiteren Zentrum — das erste ({first}) behält es."
   }
 }

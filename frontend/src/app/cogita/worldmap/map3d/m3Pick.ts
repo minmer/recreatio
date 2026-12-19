@@ -169,7 +169,7 @@ export const sameTarget = (a: M3Target | null, b: M3Target | null): boolean => {
   if (a === null || b === null) return a === b;
   if (a.kind !== b.kind) return false;
   switch (a.kind) {
-    case 'region': case 'connector': return a.key === (b as typeof a).key;
+    case 'region': case 'connector': case 'hub': return a.key === (b as typeof a).key;
     case 'start': return true;
     case 'ground': return false;
     default: return a.id === (b as { readonly id: string }).id;
@@ -178,7 +178,7 @@ export const sameTarget = (a: M3Target | null, b: M3Target | null): boolean => {
 
 /** A key per target (hover is announced once per thing). */
 export const targetKey = (tg: M3Target | null): string => (tg === null ? '' : tg.kind === 'ground' ? `g:${Math.round(tg.x / 12)},${Math.round(tg.y / 12)}`
-  : tg.kind === 'region' || tg.kind === 'connector' ? `${tg.kind}:${tg.key}` : tg.kind === 'start' ? 'start' : `${tg.kind}:${tg.id}`);
+  : tg.kind === 'region' || tg.kind === 'connector' || tg.kind === 'hub' ? `${tg.kind}:${tg.key}` : tg.kind === 'start' ? 'start' : `${tg.kind}:${tg.id}`);
 
 /** Distance from a point to a screen polyline (px). */
 export function polyDist(pts: readonly (readonly [number, number])[], x: number, y: number): number {

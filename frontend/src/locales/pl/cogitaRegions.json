@@ -35,7 +35,15 @@
     "routesNone": "Przez ten region nie biegnie żadna lekcja ani odcinek.",
     "today": "dzisiejsza lekcja",
     "todayOn": "Dziś",
-    "todayOff": "Nie dziś"
+    "todayOff": "Nie dziś",
+    "hub": "W centrum",
+    "hubIntro": "Wprowadzenie: {name}",
+    "hubKind": {
+      "lab": "Laboratorium: {name}",
+      "story": "Odcinek: {name}",
+      "path": "Ścieżka pytań: {name}",
+      "lesson": "Lekcja: {name}"
+    }
   },
   "station": {
     "title": "Tu się zatrzymują",
@@ -89,27 +97,25 @@
   },
   "legend": {
     "title": "Legenda",
-    "chosen": "wybrana wieża — złoty pierścień",
     "goal": "cel — niebieska flaga",
-    "share": "mocniejszy kolor — więcej zdobyte",
     "connector": "szeroki pas przez granicę — wymagania między regionami (szerszy = więcej, strzałki: skąd dokąd)",
     "start": "Start — tu zaczyna się świat",
-    "border": "linie — granice regionów (głębsze pojawiają się z bliska)",
     "heightDiscs": "wysokość = praca przed tobą: najpierw krążki (wieże, których jeszcze brakuje), na nich własne karty",
-    "road": "blada linia — droga samodzielnej nauki (tło)",
-    "lead": "jasna linia — cała droga do wybranej wieży, od tego, co umiesz (albo od Startu)",
-    "route": "kolorowa linia z chorągiewką — odcinek albo lekcja od swojego początku",
-    "signpost": "drogowskaz — ścieżka pytań; dotknij, by zobaczyć jej kroki jako kropkowany szlak",
-    "roles": "znaki wybranego odcinka — wymagana (pierścień), uczona (pełny), przypominana (połowa), wiedza poboczna (mały pierścień); czerwony: jeszcze brakuje",
     "badge": "odznaka — opanowane (pełne), odkryte (połowa), nieodkryte (pierścień): trzy części, razem 100%; dalej blaknące, laboratoria, trasy, ścieżki",
-    "board": "tablica — tu zaczyna się lekcja (chorągiewka: odcinek)",
-    "towerStates": "wieża — blady kolor: nieodkryta, pełny kolor: odkryta, pierścień na szczycie: zdobyta",
     "relief": "wzgórza — tu czeka dużo pracy; płaski, jasny teren — mało brakuje",
     "ready": "jasna kropka — gotowa do ataku (wszystko pod spodem zdobyte)",
     "helpers": "figury u stóp wybranej wieży — pomoc z wież pod spodem: pełna — zdobyta, połowa — zaczęta, pusta — nietknięta",
-    "chain": "linie od wybranej wieży — na czym stoi, aż do samego dołu; przerywane — co na niej buduje",
-    "labStates": "laboratorium — czerwone: zamknięte (pieczęcie), obrys: otwarte, jasne: opanowane",
-    "defenders": "czerwone figury przed laboratorium — obrońcy z wież, które sprawdza (zdobyte nie wysyłają nikogo)"
+    "roleStructure": "szaroniebieski — teren, regiony, wymagania, drogi samodzielnej nauki (cicho)",
+    "roleChain": "jaśniejszy szaroniebieski — na czym stoi wybrana wieża (ciągła), co na niej buduje (przerywana)",
+    "roleKnowledge": "cyjan — wiedza: zdobyte jasno, odkryte przygaszone; pierścienie postępu",
+    "roleChoice": "złoty — twój wybór: wybrana wieża, jedna droga do niej, twój znacznik",
+    "roleAttention": "bursztynowy — uwaga: blednie, podpowiedź, brakująca wymagana wieża",
+    "roleObstacle": "czerwony — przeszkoda: pieczęcie laboratorium, strażnicy, zła odpowiedź",
+    "roleClass": "fioletowy — klasa: lekcje i zajęcia (kwadratowe tablice)",
+    "roleStory": "magenta, potem limonka — trasa opowieści od jej bramy",
+    "rolePath": "blady lodowy, kropkowany — ścieżka pytań (drogowskaz-romb)",
+    "roleRegion": "delikatny odcień terenu — grupa regionu (nigdy na liniach ani wieżach)",
+    "hub": "centrum — środek regionu: pierścień postępu, wokół jego laboratoria (sześciokąty), bramy opowieści, drogowskazy i tablice"
   },
   "building": {
     "lab": "Laboratorium: {name}",
@@ -254,7 +260,8 @@
     "time": {
       "min": "{count} min",
       "hours": "{count} godz."
-    }
+    },
+    "hub": "Centrum: {name} — zdobyte {done} z {total}"
   },
   "battle": {
     "size": {

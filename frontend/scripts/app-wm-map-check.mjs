@@ -18,7 +18,11 @@
  *  10. import: nested mapHints pass the check, "@name" resolved at every depth;
  *  11. time: ~250 and ~600 generated towers;
  *  12. round 5: growth disc by disc, battle size, one-line hints (static render), legend rows, chain + the one way + helpers,
- *      relief per tower, ready towers, faint roads, route start signs.
+ *      relief per tower, ready towers, faint roads, route start signs;
+ *  14. round 3 (2026-12-19): worlds without hub / look placed exactly as before (fingerprints), the default hub rule, a synthetic
+ *      Chemia-like world (spec §6: 4 groups, 14 regions, 8 labs, a shared worksheet at Start, „Sowa z rysą" at its region's hub,
+ *      a lab and a story spanning two parts at their group hub, clearings kept), hubs per level, docking lines, the colour roles
+ *      (contrast to the ground and between neighbouring roles — measured and reported).
  *
  *   node scripts/app-wm-map-check.mjs
  */
@@ -36,7 +40,8 @@ const entries = {
   short: `${W}regions/rgShort.ts`, hints: `${W}regions/rgHints.ts`, rg: `${W}regions/rgBuild.ts`, lens: `${W}regions/rgLenses.ts`, scene: `${W}regions/rgScene.ts`,
   graph: `${W}wmGraph.ts`, lines: `${W}wmLines.ts`, state: `${W}wmState.ts`, fx: `${W}wmFixtures.ts`,
   island: `${W}regions/rgIsland.ts`, view: `${W}regions/rgView.ts`, draw: `${W}regions/rgDraw.ts`, sceneOf: `${W}wmScene.ts`, geom: `${W}wmGeometry.ts`, wisl: `${W}wmIsland.ts`, cam: `${W}wmCamera.ts`,
-  layers: `${W}regions/rgLayers.ts`, checks: `${W}regions/rgChecks.ts`, effort: `${W}regions/rgEffort.ts`
+  layers: `${W}regions/rgLayers.ts`, checks: `${W}regions/rgChecks.ts`, effort: `${W}regions/rgEffort.ts`,
+  hubs: `${W}regions/rgHubs.ts`, colors: `${W}wmColors.ts`
 };
 await build({
   entryPoints: entries, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' },
@@ -44,7 +49,7 @@ await build({
 });
 globalThis.BroadcastChannel = undefined;
 const load = (n) => import(pathToFileURL(join(workspace, `${n}.js`)).href);
-const [SH, H, RG, LN, SC, G, L, S, F, IS, V, RD, SN, GE, WI, CAM, LY, CK, EF] = await Promise.all(Object.keys(entries).map(load));
+const [SH, H, RG, LN, SC, G, L, S, F, IS, V, RD, SN, GE, WI, CAM, LY, CK, EF, HB, CO] = await Promise.all(Object.keys(entries).map(load));
 
 let failed = 0;
 let passed = 0;
@@ -1031,6 +1036,133 @@ for (const n of [250, 600]) {
   truth(`levels (${n}): 3–8 parts on every level, the top level too`, lv.every(([, k]) => k >= 3 && k <= RG.PARTS_MAX), lv.map(([, k]) => k).join(','));
   truth(`levels (${n}): deepest regions hold at most 20 towers`, leaves(last).every((x) => x.towers.length <= RG.LEAF_SOFT), '');
   truth(`time: ${n} towers under ${n <= 250 ? 150 : 600} ms on this machine`, med < (n <= 250 ? 150 : 600), `${med.toFixed(1)} ms`);
+}
+
+/* -- 14. round 3 of the map (2026-12-19): hubs, labs and stories around them, one colour system — SYNTHETIC worlds only ---------- */
+{
+  /* Measured 2026-12-19 on the spec values (reported to the owner, not changed): */
+  const DARK_LOW = ['structure', 'chain'], LIGHT_LOW = ['structure', 'chain', 'knowledge', 'attention', 'story2'];
+  const DARK_CLOSE = ['knowledge/choice', 'choice/attention', 'obstacle/klass', 'story/obstacle'], LIGHT_CLOSE = ['choice/attention', 'structure/chain', 'story/obstacle'];
+  const { createHash } = await import('node:crypto');
+  /* (a) Additive: a world without "hub" or "look" is placed exactly as before round 3 (fingerprints taken before the change). */
+  const fp = (i) => createHash('sha1').update(JSON.stringify([[...i.pos], [...i.anchors], [...i.areas].map(([k, a]) => [k, a.at]), i.roads, i.edges.length])).digest('hex').slice(0, 16);
+  const before = { '250/7/nohints': '27b248909e1bd01b', '250/7/hints': '8c370eb61834693b', '120/11/nohints': '14b5d9fa1761b708', '120/11/hints': '1e2f4c3ded6409f9' };
+  const got = {};
+  for (const [n, seed] of [[250, 7], [120, 11]]) {
+    const raw = F.generatedWorld({ places: n, stories: Math.max(4, Math.round(n / 25)), seed });
+    const w = G.readWorld(raw);
+    const ln = L.linesOf(w, raw.flows);
+    const ids = [...w.places.keys()];
+    const third = Math.floor(ids.length / 3);
+    const hints = H.readMapHints({ regions: [{ name: 'A', towers: ids.slice(0, third), regions: [{ name: 'A1', towers: ids.slice(0, 15) }, { name: 'A2', towers: ids.slice(15, 30) }] }, { name: 'B', towers: ids.slice(third, 2 * third) }, { name: 'C', towers: ids.slice(2 * third) }], labs: [{ of: 'ws1', needs: [ids[3], ids[20]] }] });
+    const lin = { hints, isTower: (id) => w.places.has(id), needs: (id) => w.places.get(id)?.needs ?? [], episodes: [{ id: 'ep1', name: 'E', parts: [{ id: 's1', name: 'a', towers: [ids[5], ids[6]] }], checkpoints: [], towers: [] }], labs: [{ id: 'ws1', name: 'L', towers: [ids[3], ids[20], ids[40]], review: [], methods: [] }], paths: [], lessons: [] };
+    const anchors = V.islandAnchors(LY.layersOf(lin));
+    for (const h of [H.NO_HINTS, hints]) {
+      const i = IS.islandFresh(w, ln, RG.rgInputOf(w, () => undefined, h), anchors);
+      got[`${n}/${seed}/${h === H.NO_HINTS ? 'nohints' : 'hints'}`] = fp(i);
+      if (h === hints) truth(`additive (${n}): no hub, no look → no hubs, no clearings`, i.hubs.size === 0 && i.placement.inClearings === 0 && [...i.anchors.values()].every((a) => a.hub === undefined), '');
+    }
+  }
+  check('additive: worlds without "hub" / "look" render exactly as before round 3 (places, anchors, names, roads)', got, before);
+
+  /* (b) The default hub of a thing (rgHubs.defaultHub): majority leaf, else the lowest common region, else the world (Start). */
+  {
+    const nodes = new Map([['A', { parent: null }], ['A1', { parent: 'A' }], ['A2', { parent: 'A' }], ['B', { parent: null }]]);
+    const leafOf = new Map([['a', 'A1'], ['b', 'A1'], ['c', 'A2'], ['d', 'B']]);
+    const dh = (a) => HB.defaultHub({ nodes, leafOf }, { id: 'x', kind: 'lab', ...a });
+    check('default hub: most in one leaf → that leaf; one each in two parts → the group; across groups → Start; a story\'s start tower and "edge" decide', [
+      dh({ towers: ['a', 'b', 'c'] }), dh({ towers: ['a', 'c'] }), dh({ towers: ['a', 'd'] }), dh({ towers: [] }), dh({ towers: ['a', 'b', 'c'], core: ['c'] }),
+      HB.defaultHub({ nodes, leafOf }, { id: 'e', kind: 'story', towers: ['a', 'b'], start: 'd' }), HB.defaultHub({ nodes, leafOf }, { id: 'e', kind: 'story', towers: ['a', 'b'], edge: true })
+    ], ['A1', 'A', HB.WORLD_HUB, HB.WORLD_HUB, 'A2', 'B', HB.WORLD_HUB]);
+  }
+
+  /* (c) A Chemia-like world (spec §6, SYNTHETIC): 86 towers in 14 regions of 4 groups, 8 labs + a shared worksheet, the story „Sowa z rysą". */
+  const raw = F.generatedWorld({ places: 86, stories: 4, seed: 19 });
+  const w = G.readWorld(raw);
+  const ln = L.linesOf(w, raw.flows);
+  const ids = [...w.places.keys()];
+  const groups = [
+    ['Budowa i przemiany materii', ['Budowa materii', 'Substancje i mieszaniny', 'Reakcje chemiczne', 'Utlenianie i redukcja']],
+    ['Powietrze, woda i skały', ['Tlen, wodór, powietrze', 'Woda i roztwory', 'Węgiel i skały']],
+    ['Kwasy, zasady i sole', ['Wodorotlenki, kwasy, odczyn', 'Sole', 'Tlenki i amfoteryczność', 'Metale']],
+    ['Chemia organiczna', ['Węglowodory', 'Pochodne węglowodorów', 'Związki w organizmach']]
+  ];
+  const leafNames = groups.flatMap(([, l]) => l);
+  const per = Math.floor(ids.length / leafNames.length);
+  const towersOf = new Map(leafNames.map((n, i) => [n, ids.slice(i * per, i === leafNames.length - 1 ? ids.length : (i + 1) * per)]));
+  const keyOf = new Map();
+  groups.forEach(([, l], g) => l.forEach((n, j) => keyOf.set(n, `h:${g}/h:${j}`)));
+  const labAt = [['lab-spektro', 'Budowa materii'], ['lab-bilans', 'Substancje i mieszaniny'], ['lab-obieg', 'Tlen, wodór, powietrze'], ['lab-woda', 'Woda i roztwory'],
+    ['lab-odczyn', 'Wodorotlenki, kwasy, odczyn'], ['lab-metale', 'Utlenianie i redukcja'], ['lab-amfo', 'Tlenki i amfoteryczność'], ['lab-mineraly', 'Węgiel i skały']];
+  const T = (n, k) => towersOf.get(n)[k];
+  const labs = [
+    ...labAt.map(([id, n], i) => ({ id, name: id, towers: [T(n, 0), T(n, 1), T(leafNames[(i + 5) % 14], 2)], review: [T(n, 0), T(n, 1)], methods: [] })),
+    { id: 'ark-wspolny', name: 'Arkusz wspólny', towers: [T('Budowa materii', 2), T('Sole', 2), T('Węglowodory', 2)], review: [T('Budowa materii', 2), T('Sole', 2), T('Węglowodory', 2)], methods: [] },
+    { id: 'lab-span', name: 'Lab across two parts', towers: [T('Budowa materii', 3), T('Reakcje chemiczne', 3)], review: [T('Budowa materii', 3), T('Reakcje chemiczne', 3)], methods: [] }
+  ];
+  const sowa = towersOf.get('Węgiel i skały').slice(0, 5);
+  const episodes = [
+    { id: 'ep-sowa', name: 'Sowa z rysą', parts: [{ id: 's1', name: '1', towers: sowa.slice(0, 3) }, { id: 's2', name: '2', towers: sowa.slice(3) }], checkpoints: [], towers: [] },
+    { id: 'ep-span', name: 'A story across two parts', parts: [{ id: 's1', name: '1', towers: [T('Sole', 4), T('Metale', 4)] }], checkpoints: [], towers: [] }
+  ];
+  const rawHints = {
+    look: 'station',
+    regions: groups.map(([name, l], g) => ({ name, regions: l.map((n) => ({ name: n, towers: towersOf.get(n), ...(n === 'Woda i roztwory' ? { hub: { things: ['lab-woda'], intro: 'flow-woda' } } : {}) })) }))
+  };
+  const hints = H.readMapHints(rawHints);
+  const lin = { hints, isTower: (id) => w.places.has(id), needs: (id) => w.places.get(id)?.needs ?? [], episodes, labs, paths: [{ id: 'q-kras', name: 'Kras', promise: '', steps: sowa.slice(1, 3), anchors: [], check: null }], lessons: [] };
+  const lay = LY.layersOf(lin);
+  const isl = IS.islandFresh(w, ln, RG.rgInputOf(w, () => undefined, hints), V.islandAnchors(lay));
+  const map = isl.map;
+  check('chemia: 4 groups, 14 regions; a hub for every region and one for the world (Start)', [map.regions.length, [...map.nodes.values()].filter((n) => n.children.length === 0).length, isl.hubs.size, isl.hubs.get(HB.WORLD_HUB)?.x, isl.hubs.get(HB.WORLD_HUB)?.y, isl.look], [4, 14, 19, isl.home[0], isl.home[1], 'station']);
+  check('chemia: every lab stands on the hub of its region (as listed in spec §6)', labAt.map(([id]) => isl.anchors.get(id)?.hub), labAt.map(([, n]) => keyOf.get(n)));
+  check('chemia: the shared worksheet at the world hub (Start); a lab spanning two parts at their group hub', [isl.anchors.get('ark-wspolny')?.hub, isl.anchors.get('lab-span')?.hub], [HB.WORLD_HUB, 'h:0']);
+  check('chemia: „Sowa z rysą" (all five towers in Węgiel i skały) has its gate on that hub; a story across two parts on its group hub; the path with it', [isl.anchors.get('ep-sowa')?.hub, isl.anchors.get('ep-span')?.hub, isl.anchors.get('q-kras')?.hub], [keyOf.get('Węgiel i skały'), 'h:2', keyOf.get('Węgiel i skały')]);
+  const hubOfW = isl.hubs.get(keyOf.get('Woda i roztwory'));
+  check('chemia: an explicit hub lists its thing and its intro (last slot), fixed order', hubOfW.slots.map((x) => `${x.kind}:${x.id}`), ['lab:lab-woda', 'intro:flow-woda']);
+  let inClear = 0, minGap = Infinity;
+  for (const h of isl.hubs.values()) for (const p of isl.pos.values()) { const d = Math.hypot(p[0] - h.x, p[1] - h.y); if (d < h.clear - 1) inClear += 1; minGap = Math.min(minGap, d - h.clear); }
+  check('chemia: towers keep out of every hub clearing; placement clean (no close pairs, none outside)', [inClear, isl.placement.inClearings, isl.placement.closePairs, isl.placement.outside], [0, 0, 0, 0]);
+  console.log(`info chemia: fallback ${isl.placement.fallback}, nearest tower to a clearing edge ${minGap.toFixed(1)} world units, island ${isl.ms.total.toFixed(0)} ms`);
+  let tooNear = 0;
+  for (const n of map.nodes.values()) for (const c of n.children) { const a = isl.hubs.get(n.key), b = isl.hubs.get(c); if (Math.hypot(a.x - b.x, a.y - b.y) < (a.clear + b.clear) * 0.7 - 1) tooNear += 1; }
+  check('chemia: a group hub stands clear of its parts\' hubs (never on one of them)', tooNear, 0);
+  check('chemia: every region\'s name stands on a plate below its hub', [...isl.areas.values()].every((a) => { const h = isl.hubs.get(a.key); return h !== undefined && a.at[0] === h.x && a.at[1] < h.y; }), true);
+  /* The route of the story starts at its gate on the hub ring and runs through its towers in order. */
+  const conqC = () => false;
+  const layC = LY.layersOf({ ...lin, conquered: conqC });
+  const routes = V.routesOf(isl, layC, null);
+  const rs = routes.find((r) => r.id === 'ep-sowa');
+  const gate = isl.anchors.get('ep-sowa');
+  check('chemia: the story route starts at its gate and runs through its five towers; story palette (magenta, then lime)', [rs.points[0] === gate.x && rs.points[1] === gate.y, rs.points.length / 2, rs.colour, routes.find((r) => r.id === 'ep-span').colour, rs.role], [true, 6, CO.roleColour('story', 'dark'), CO.roleColour('story2', 'dark'), true]);
+  /* The layer: hubs shown by level, satellites drawn at their hub, docking lines only for a chosen lab. */
+  const L0 = (at, item = null) => V.regionLayerOf({ island: isl, lines: ln, at, tower: null, lens: 'map', activeLine: null, isFlow: false, stageSet: null, layers: layC, item, conquered: conqC, topIndex: V.topIndexOf(map), hue: () => [27, 42, 68], order: new Map(), progress: () => ({ done: 0, total: 1 }), regionName: (k) => [`R ${k}`], sub: () => '', anchorName: (id) => id, look: () => 'new', ready: () => false });
+  const l0 = L0(null), l1 = L0('h:1'), l2 = L0(keyOf.get('Węgiel i skały'));
+  check('layer: hubs shown — the island: Start + 4 group hubs; a group: Start, the group, its 3 parts; a region of towers: Start and its group\'s parts, itself among them (focused, spokes to its towers)', [
+    l0.hubs.length, l1.hubs.map((h) => h.key).sort(), l2.hubs.length, l2.hubs.filter((h) => h.focused).map((h) => [h.key, h.spokes.length])
+  ], [5, [HB.WORLD_HUB, 'h:1', 'h:1/h:0', 'h:1/h:1', 'h:1/h:2'].sort(), 4, [[keyOf.get('Węgiel i skały'), towersOf.get('Węgiel i skały').length]]]);
+  check('layer: things at a shown hub are satellites at every level (the island: Start\'s and the group hubs\' things)', [l0.buildings.filter((b) => b.hub !== undefined).map((b) => b.id).sort(), l1.buildings.some((b) => b.id === 'lab-woda' && b.hub !== undefined && b.low3d === false)], [['ark-wspolny', 'ep-span', 'lab-span'], true]);
+  check('layer: docking lines only for the chosen lab (needs solid, uses dashed)', [l2.docks.length, L0(keyOf.get('Węgiel i skały'), { kind: 'lab', id: 'lab-mineraly' }).docks.map((d) => d.need)], [0, [true, true, false]]);
+  check('layer: region tints at most 14 % (GROUP_TINT_MAX), whatever the conquest', l0.areas.every((a) => a.strength <= CO.GROUP_TINT_MAX + 1e-9), true);
+
+  /* (d) Colours: the role table — every line / ring role against the ground ≥ 3 : 1; neighbouring roles ≥ 25 % apart in luminance. */
+  for (const theme of ['dark', 'light']) {
+    const g = CO.roleColour('ground', theme);
+    const lineRoles = ['structure', 'chain', 'knowledge', 'choice', 'attention', 'obstacle', 'klass', 'story', 'story2', 'path'];
+    const ratio = Object.fromEntries(lineRoles.map((r) => [r, Math.round(CO.contrast(CO.roleColour(r, theme), g) * 100) / 100]));
+    const low = lineRoles.filter((r) => ratio[r] < 3);
+    console.log(`info colours ${theme}: contrast to the ground ${JSON.stringify(ratio)}`);
+    /* Reported, not changed (spec): the quiet structure and chain greys are below 3 : 1 by design of their values. */
+    check(`colours ${theme}: roles below 3 : 1 against the ground (reported, the spec values kept)`, low, theme === 'dark' ? DARK_LOW : LIGHT_LOW);
+    const lum = (r) => CO.luminance(CO.roleColour(r, theme));
+    const pairs = [['knowledge', 'choice'], ['choice', 'attention'], ['attention', 'obstacle'], ['knowledge', 'path'], ['story', 'story2'], ['obstacle', 'klass'], ['knowledge', 'klass'], ['structure', 'chain'], ['story', 'obstacle']];
+    const diff = (a, b) => { const x = lum(a), y = lum(b); return Math.abs(x - y) / Math.max(x, y); };
+    const close = pairs.filter(([a, b]) => diff(a, b) < 0.25).map(([a, b]) => `${a}/${b}`);
+    console.log(`info colours ${theme}: luminance difference of neighbouring roles ${JSON.stringify(Object.fromEntries(pairs.map(([a, b]) => [`${a}/${b}`, Math.round(diff(a, b) * 100)])))} %`);
+    check(`colours ${theme}: neighbouring role pairs under 25 % luminance difference (reported; told apart by shape: ring vs line vs hexagon)`, close, theme === 'dark' ? DARK_CLOSE : LIGHT_CLOSE);
+  }
+  check('colours: the light variant inverts lightness and keeps the hue', (() => { const d = CO.rgbToHsl(CO.roleColour('knowledge', 'dark')), l = CO.rgbToHsl(CO.roleColour('knowledge', 'light')); return [Math.abs(d[0] - l[0]) < 2, Math.abs(d[2] + l[2] - 1) < 0.01]; })(), [true, true]);
+  check('colours: four group tints, desaturated (HSL saturation ≤ 0.5), parts of a group vary in lightness only', [CO.GROUP_TINT_HEX.length, CO.GROUP_TINT_HEX.every((h, i) => CO.rgbToHsl(CO.groupTint(i, 0, 'dark'))[1] <= 0.5), Math.abs(CO.rgbToHsl(CO.groupTint(2, -1, 'dark'))[0] - CO.rgbToHsl(CO.groupTint(2, 1, 'dark'))[0]) < 3], [4, true, true]);
 }
 
 /* -- 13. the map tour on the real map: four steps, each with text in all three languages; started by itself once per world --------------- */

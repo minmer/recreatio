@@ -12,7 +12,7 @@
  */
 
 import { scoreHue } from '../../scoreColour';
-import { mix, oklch } from '../wmColors';
+import { GROUP_TINT_MAX, hslToRgb, invertLightness as ROLE_LIGHT, mix, rgbToHsl, oklch, roleColour, ROLE_HEX, type Role } from '../wmColors';
 import type { MapPalette } from '../wmDaylight';
 import { islandOf as groundOf } from '../wmIsland';
 import { dueLevel, type Scene } from '../wmScene';
@@ -22,7 +22,7 @@ import { spacingOf } from '../regions/rgEffort';
 import { ampOf, reliefField, seedOf } from './m3Relief';
 import type { Island } from '../regions/rgIsland';
 import { BEACH } from '../wmIsland';
-import type { Box, M3Building, M3Figure, M3Lab, M3Level, M3Region, M3Relief, M3Ribbon, M3Tower, Map3DInput, Rgb } from './m3Types';
+import type { Box, M3Building, M3Figure, M3Hub, M3Lab, M3Level, M3Region, M3Relief, M3Ribbon, M3Roles, M3Tower, Map3DInput, Rgb } from './m3Types';
 
 /** The classic numbers (WorldPillars): one disc's height, at most 40 discs, a flat stub. */
 export const DISC_H = 7;
@@ -32,7 +32,7 @@ const FLAT_H = 2.6;
 const PLINTH = 2;
 
 export interface FromRegions {
-  readonly island: Pick<Island, 'hash' | 'box' | 'home'>;
+  readonly island: Pick<Island, 'hash' | 'box' | 'home'> & { readonly look?: Island['look'] };
   readonly layer: RegionLayer;
   readonly scene: Scene;
   readonly palette: MapPalette;
@@ -107,6 +107,11 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   const { layer, scene, palette: pal, heightScale: hs } = o;
   const level: M3Level = o.chosen !== null ? 3 : layer.level;
   const ink = inkOn(pal);
+  /* 2026-12-19 (map round 3, §4) — the colour roles for this light: one hue = one meaning. */
+  const theme = pal.dark ? 'dark' : 'light';
+  const roles = Object.fromEntries((Object.keys(ROLE_HEX) as Role[]).map((k) => [k, roleColour(k, theme)])) as unknown as M3Roles;
+  /** A role colour given in its dark value (routes of the story palette, paths, lessons) on this light. */
+  const onLight = (c: Rgb, role: boolean | undefined): Rgb => (role === true && !pal.dark ? ROLE_LIGHT(c) : c);
 
   /* -- Regions ------------------------------------------------------------------------------------------------------------------ */
   const parent = new Map(layer.areas.map((a) => [a.key, a.parent] as const));
@@ -123,9 +128,9 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     }
   }
   /*
-    r9 — every part its own colour: siblings spread round their parent's hue (and alternate a little in lightness), level by level,
-    so a region's parts are told apart when it is opened. Inside the focused region the colours stand stronger (still more with
-    conquest: the meaning of the tint stays), outside it they stay quiet.
+    2026-12-19 (map round 3, §4) — region colour touches the ground only: four desaturated group tints (by top region), the parts of a
+    group varying in lightness only (`RegionArea.hue` from the view: `wmColors.groupTint`), at most GROUP_TINT_MAX into the land —
+    a little more inside the focus and with conquest, never another hue. (r9 spread OKLCh hues per sub-region: replaced.)
   */
   const kids = new Map<string | null, string[]>();
   for (const a of layer.areas) { const l = kids.get(a.parent) ?? []; l.push(a.key); kids.set(a.parent, l); }
@@ -136,11 +141,14 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     const up = a.parent === null ? undefined : layer.areas.find((x) => x.key === a.parent);
     let c: Rgb = a.hue;
     if (up !== undefined) {
+      /* Siblings: the parent's colour, each a step lighter or darker (hue and saturation kept), the run kept inside 6–94 % lightness. */
       const sib = kids.get(a.parent) ?? [a.key];
       const i = sib.indexOf(a.key), n = sib.length;
-      const [L, C, h] = toOklch(hueOfArea(up));
-      const spread = Math.min(26, 80 / Math.max(1, n - 1)) / Math.max(1, a.level);
-      c = oklch(Math.max(0.35, Math.min(0.82, L + (i % 2 === 0 ? 0.045 : -0.045))), Math.max(0.08, C), h + (i - (n - 1) / 2) * spread);
+      const [h, sat, L] = rgbToHsl(hueOfArea(up));
+      const step = n <= 1 ? 0 : Math.min(0.07, 0.6 / (n - 1));
+      let lo = L - (step * (n - 1)) / 2;
+      if (lo < 0.06) lo = 0.06; else if (lo + step * (n - 1) > 0.94) lo = 0.94 - step * (n - 1);
+      c = hslToRgb(h, sat, lo + step * i);
     }
     own.set(a.key, c);
     return c;
@@ -148,9 +156,8 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   const tintIn = (a: (typeof layer.areas)[number], inFocus: boolean): Rgb => {
     const hue = hueOfArea(a);
     if (a.dim) return tintOf({ ...a, hue }, pal);
-    /* strength = 0.12 + 0.28 × conquered share (rgView). */
-    const s = inFocus ? 0.36 + (a.strength - 0.12) * 1.1 : a.strength + 0.06;
-    return mix(pal.land, hue, Math.min(0.75, s));
+    /* strength ≤ GROUP_TINT_MAX (rgView); the focus adds a third, still capped. */
+    return mix(pal.land, hue, Math.min(GROUP_TINT_MAX, inFocus ? a.strength * 1.35 : a.strength));
   };
   const regions: M3Region[] = layer.areas.map((a) => ({
     key: a.key, parent: a.parent, depth: a.level, leaf: a.leaf, rings: a.rings, at: a.at, radius: a.radius,
@@ -194,16 +201,17 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
       const info = o.labInfo?.(b.id);
       const total = info?.total ?? (b.defenders?.length ?? 0);
       const broken = info?.broken ?? (b.state === 'closed' ? 0 : total);
-      labs.push({ id: b.id, x: b.x, y: b.y, name: b.name, state: b.state ?? 'closed', seals: Math.max(total, 1), broken: Math.min(broken, Math.max(total, 1)), defenders: b.defenders ?? [], dim: b.dim, pick: b.pick, big: b.low3d });
+      labs.push({ id: b.id, x: b.x, y: b.y, name: b.name, state: b.state ?? 'closed', seals: Math.max(total, 1), broken: Math.min(broken, Math.max(total, 1)), defenders: b.defenders ?? [], dim: b.dim, pick: b.pick, big: b.low3d, ...(b.hub === undefined ? {} : { hub: b.hub }) });
       continue;
     }
     const kind = b.kind === 'lesson' ? 'lesson' : b.kind === 'path' ? 'path' : 'story';
-    buildings.push({ id: b.id, kind, x: b.x, y: b.y, colour: b.colour ?? pal.lit, dim: b.dim, pick: b.pick, name: b.name, target: { kind: 'building', id: b.id } });
+    const colour = kind === 'path' ? roles.path : kind === 'lesson' ? roles.klass : b.colour ?? roles.story;
+    buildings.push({ id: b.id, kind, x: b.x, y: b.y, colour, dim: b.dim, pick: b.pick, name: b.name, target: { kind: 'building', id: b.id }, ...(b.hub === undefined ? {} : { hub: b.hub }) });
   }
   /* r7 phase 2 — a route whose start has no symbol at this level gets its gate there (the 2D map's start flag): never a line without a sign. */
   for (const rt of layer.routes) {
     if (rt.sign !== true || rt.points.length < 2) continue;
-    buildings.push({ id: `~sign:${rt.id}`, kind: 'story', x: rt.points[0]!, y: rt.points[1]!, colour: rt.colour, dim: false, pick: true, name: '', target: { kind: 'route', id: rt.id } });
+    buildings.push({ id: `~sign:${rt.id}`, kind: 'story', x: rt.points[0]!, y: rt.points[1]!, colour: onLight(rt.colour, rt.role), dim: false, pick: true, name: '', target: { kind: 'route', id: rt.id } });
   }
   if (layer.start !== null) buildings.push({ id: '~start', kind: 'start', x: layer.start[0], y: layer.start[1], colour: pal.surface, dim: false, pick: true, name: '', target: { kind: 'start' } });
   const chain = layer.chain;
@@ -225,7 +233,8 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   const QUIET = 0.25, BACK = 0.04;
   const calm = chosenSome ? BACK : QUIET;
   const ribbons: M3Ribbon[] = [];
-  const faintInk = mix(pal.land, ink, 0.55);
+  /* §4: roads and lanes neutral (structure), the way to the chosen tower one gold line. */
+  const faintInk = mix(pal.land, roles.structure, 0.85);
   for (const r of layer.roads) ribbons.push({ key: `road:${r.key}`, kind: 'road', points: r.points, colour: faintInk, width: 3.2, style: 'solid', strength: calm, casing: false, rank: 0, target: null });
   if (layer.level > 0) {
     for (const l of scene.lanes) {
@@ -233,7 +242,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
       if (!strong && !layer.faintLanes) continue;
       if (layer.dimLanes !== null && l.sections.every((s) => layer.dimLanes!.has(s)) && !strong) continue;
       ribbons.push({
-        key: `lane:${l.section}`, kind: 'lane', points: l.points, colour: strong ? l.color : mix(pal.land, l.color, 0.8), width: strong ? 5 : 2.6,
+        key: `lane:${l.section}`, kind: 'lane', points: l.points, colour: strong ? roles.choice : mix(pal.land, roles.structure, 0.85), width: strong ? 5 : 2.6,
         style: !strong && l.style === 'new' ? 'dash' : 'solid', strength: strong ? 1 : calm, casing: strong, rank: strong ? 5 : 1,
         target: layer.pickRoads ? { kind: 'lane', id: l.section } : null
       });
@@ -242,20 +251,27 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   for (const rt of layer.routes) {
     if (rt.points.length < 4) continue;
     ribbons.push({
-      key: `route:${rt.id}`, kind: 'route', points: offsetLine(rt.points, rt.offsets, rt.strong ? 7 : 4.5), colour: rt.strong ? rt.colour : mix(pal.land, rt.colour, 0.85),
+      key: `route:${rt.id}`, kind: 'route', points: offsetLine(rt.points, rt.offsets, rt.strong ? 7 : 4.5), colour: rt.strong ? onLight(rt.colour, rt.role) : mix(pal.land, onLight(rt.colour, rt.role), 0.85),
       width: rt.strong ? 6.5 : 3, style: rt.dotted ? 'dot' : 'solid', strength: rt.strong ? 1 : calm, casing: rt.strong, rank: rt.strong ? 6 : 2, target: { kind: 'route', id: rt.id }
     });
   }
   if (chain !== null) {
     chain.links.forEach((l, i) => {
       const pts = [l.a[0], l.a[1], l.b[0], l.b[1]];
-      if (l.up) ribbons.push({ key: `chain:${i}`, kind: 'chain', points: pts, colour: mix(pal.land, ink, 0.6), width: 2.4, style: 'dash', strength: 0.45, casing: false, rank: 3, target: null });
-      else ribbons.push({ key: `chain:${i}`, kind: 'chain', points: pts, colour: mix(pal.land, ink, l.near ? 0.92 : 0.8), width: l.near ? 4 : 3, style: 'solid', strength: l.near ? 1 : 0.85, casing: true, rank: l.near ? 4 : 3, target: null });
-      if (chain.wayOnGround && l.way) ribbons.push({ key: `way:${i}`, kind: 'way', points: pts, colour: pal.lit, width: 6, style: 'solid', strength: 1, casing: true, rank: 7, target: null });
+      if (l.up) ribbons.push({ key: `chain:${i}`, kind: 'chain', points: pts, colour: roles.chain, width: 2.4, style: 'dash', strength: 0.45, casing: false, rank: 3, target: null });
+      else ribbons.push({ key: `chain:${i}`, kind: 'chain', points: pts, colour: l.near ? mix(roles.chain, ink, 0.25) : roles.chain, width: l.near ? 4 : 3, style: 'solid', strength: l.near ? 1 : 0.85, casing: true, rank: l.near ? 4 : 3, target: null });
+      if (chain.wayOnGround && l.way) ribbons.push({ key: `way:${i}`, kind: 'way', points: pts, colour: roles.choice, width: 6, style: 'solid', strength: 1, casing: true, rank: 7, target: null });
     });
   }
   /* r9: no outline strip round the focused region — its parts' own colours and the ground's border lines (drawn in the terrain itself,
      never broken by the relief) mark it; the strip floated and broke into pieces on the terraces. */
+
+  /* -- 2026-12-19: hubs (fields only; the 3D side draws them) ----------------------------------------------------------------- */
+  const hubs: M3Hub[] = (layer.hubs ?? []).map((h) => ({
+    key: h.key, x: h.x, y: h.y, r: h.r, ring: h.ring, level: h.level, group: h.group, name: h.name,
+    shares: [h.shares[2], h.shares[1], h.shares[0]], done: h.done, total: h.total, intro: h.intro ?? null, dim: h.dim, pick: h.pick,
+    focused: h.focused, spokes: h.spokes, target: h.key === '~start' ? { kind: 'start' } : { kind: 'hub', key: h.key }
+  }));
 
   /* -- Figures, ground, relief -------------------------------------------------------------------------------------------------- */
   const figures: M3Figure[] = chain === null ? [] : chain.helpers.map((h, i) => ({ key: `${chain.tower}:${h.id}:${i}`, state: h.state, path: h.path, delay: Math.min(700, i * 28) }));
@@ -266,10 +282,11 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   const focusBox = o.focus === null ? null : boxes.get(o.focus) ?? null;
   return {
     hash: o.island.hash, box, level, focus: o.focus, focusBox, palette: pal,
-    land: g.land, beach: BEACH, relief, reliefAmp: relief === null ? 0 : ampOf(relief.ampRef, level),
+    land: g.land, ...(g.territory.length === 0 ? {} : { territory: g.territory }), beach: BEACH, relief, reliefAmp: relief === null ? 0 : ampOf(relief.ampRef, level),
     regions, towers, labs, buildings, ribbons,
     connectors: layer.connectors.map((c) => ({ key: c.key, x: c.x, y: c.y, angle: c.angle, weight: c.weight, dir: c.dir })),
     figures, gather: chain?.tower ?? null, stops: layer.stops, trees: g.trees, start: layer.start, nameBudget: layer.nameBudget,
-    chosen: o.chosen, goal: o.goal
+    chosen: o.chosen, goal: o.goal,
+    ...(o.island.look === undefined ? {} : { look: o.island.look }), hubs, roles
   };
 }

@@ -30,6 +30,7 @@ export type M3Target =
   | { readonly kind: 'connector'; readonly key: string }
   | { readonly kind: 'lane'; readonly id: string }
   | { readonly kind: 'start' }
+  | { readonly kind: 'hub'; readonly key: string }
   | { readonly kind: 'ground'; readonly x: number; readonly y: number };
 
 /** The colours of the light (a subset of `wmDaylight.MapPalette`, which fits as it is). */
@@ -125,6 +126,8 @@ export interface M3Lab {
   readonly pick: boolean;
   /** The full kit (level 2, its own region); otherwise a small low marker. */
   readonly big: boolean;
+  /** 2026-12-19 — the hub it stands at (a module on that hub's ring); absent: free-standing. */
+  readonly hub?: string;
 }
 
 /** Small buildings: Start, the gate or harbour of a route, a lesson's board, a question path's signpost, stations, a campfire. */
@@ -139,6 +142,45 @@ export interface M3Building {
   readonly name: string;
   /** What a tap on it is (a route's start: the building; Start: `start`). */
   readonly target: M3Target | null;
+  /** 2026-12-19 — the hub it stands at (a gate / signpost / board on that hub's ring); absent: free-standing. */
+  readonly hub?: string;
+}
+
+/**
+ * 2026-12-19 (map round 3) — A HUB: the centre of a region (a place, never a tower) — concentric rings on a plaza, the inner ring the
+ * progress ring, the core brightening with conquest. Its satellites are the labs and buildings with `hub` = its key (their x, y on its
+ * ring) and its intro. Three sizes: the world's (Start, level -1) and a group's (`group`) larger than a region of towers'.
+ */
+export interface M3Hub {
+  /** The region key, or '~start' (the world's hub at Start). */
+  readonly key: string;
+  readonly x: number;
+  readonly y: number;
+  /** Plaza radius and the radius of the ring the satellites stand on (world units). */
+  readonly r: number;
+  readonly ring: number;
+  /** -1 the world's hub; else the region's level (0 top). */
+  readonly level: number;
+  readonly group: boolean;
+  readonly name: string;
+  /** Progress ring: conquered · met · never touched (whole %, sum 100) and the counts behind it. */
+  readonly shares: readonly [number, number, number];
+  readonly done: number;
+  readonly total: number;
+  /** The intro's slot on the ring (a flow or slides), if any. */
+  readonly intro: { readonly id: string; readonly x: number; readonly y: number } | null;
+  readonly dim: boolean;
+  readonly pick: boolean;
+  /** Focused (a region of towers in focus): thin spokes to `spokes` (its towers, ground points). */
+  readonly focused: boolean;
+  readonly spokes: readonly (readonly [number, number])[];
+  readonly target: M3Target;
+}
+
+/** 2026-12-19 — the colour roles of the map (§4 of round 3), already resolved for this light (dark values, or lightness inverted). */
+export interface M3Roles {
+  readonly ground: Rgb; readonly lattice: Rgb; readonly structure: Rgb; readonly chain: Rgb; readonly knowledge: Rgb; readonly choice: Rgb;
+  readonly attention: Rgb; readonly obstacle: Rgb; readonly klass: Rgb; readonly story: Rgb; readonly story2: Rgb; readonly path: Rgb;
 }
 
 /** A draped ribbon: roads, lanes, routes, story trails, the chosen tower's foundation and its whole way. */
@@ -195,6 +237,11 @@ export interface Map3DInput {
   readonly palette: M3Palette;
   /** The island's land as discs (x, y, r); the beach lies `beach` wide outside them. */
   readonly land: readonly (readonly [number, number, number])[];
+  /**
+   * 2026-12-19 (the natural island) — the territories as hex-cell discs (x, y, circumradius): a soft, strongly blurred land field bent
+   * by the island's warp (`m3Terrain.landGridOf`). Absent: the land is the discs alone.
+   */
+  readonly territory?: readonly (readonly [number, number, number])[];
   readonly beach: number;
   readonly relief: M3Relief | null;
   /** How high the relief's hills stand (world units) — eased towards; the massif's height follows from it (`m3Relief.massifAmp`). */
@@ -216,6 +263,17 @@ export interface Map3DInput {
   readonly nameBudget: number;
   readonly chosen: string | null;
   readonly goal: string | null;
+  /**
+   * 2026-12-19 (map round 3) — NEW, drawn by the 3D side later:
+   *   look   'station' (the abstract research-station look of §3: dark blue-grey ground with a faint hex lattice and contours, hex glass
+   *          towers with an emissive top ring, circuit-style traces, no trees / campfire / figures) or undefined (today's landscape)
+   *   hubs   the hubs shown at this level (empty unless the world's hints name a hub or a look); their satellites are `labs` /
+   *          `buildings` with `hub` set
+   *   roles  the colour roles for this light (one hue = one meaning)
+   */
+  readonly look?: 'station';
+  readonly hubs: readonly M3Hub[];
+  readonly roles: M3Roles;
 }
 
 /** What the host gets when the first GPU frame is verified, or why the 3D map gave up. */

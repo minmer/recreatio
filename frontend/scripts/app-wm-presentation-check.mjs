@@ -48,22 +48,18 @@ const lines = L.linesOf(world, bx.input.flows);
 const state = S.stateOf(world, lines, F.fakeLearner({ progress: { 'f/L1': { visited: [...lines.sections.get('f/L1:0').steps, ...lines.sections.get('f/L1:1').steps] } } }), { levels: 3, knownShare: 1 });
 const geometry = GEO.geometryOf(GEO.geometryInputOf(world, lines));
 
-/* -- Die Farben der Linien (Entscheidung 5) --------------------------------------------------------------------------------- */
+/* -- Die Farben der Linien — 2026-12-19 (map round 3, §4): every lane the neutral structure colour; the former hues are lineHues -- */
 for (const theme of ['light', 'dark']) {
   const lc = C.lineColours(lines, theme);
-  const big = [...lines.lines.values()].filter((l) => !l.deepening).map((l) => lc.get(l.id));
-  const deep = [...lines.lines.values()].filter((l) => l.deepening);
-  check(`${theme}: every big line has its own hue`, new Set(big.map((c) => Math.round(c.hue))).size, big.length);
-  check(`${theme}: a deepening takes the hue of the line that calls it most often`, deep.map((l) => lc.get(l.id).hue === lc.get([...l.calledBy.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0][0]).hue), deep.map(() => true));
-  const lum = (c) => C.luminance(c);
-  check(`${theme}: deepenings are a lighter shade`, deep.every((l) => (theme === 'light' ? lum(lc.get(l.id).color) > lum(lc.get([...l.calledBy.keys()][0]).color) : lum(lc.get(l.id).color) >= lum(lc.get([...l.calledBy.keys()][0]).color))), true);
-  /* Lesbar auf dem Boden: Kontrast ≥ 3 : 1 für jede grosse Linie; auch 30 erzeugte Linien. */
-  const many = C.lineColours({ lines: new Map(Array.from({ length: 30 }, (_, i) => [`l${i}`, { id: `l${i}`, deepening: false, sections: [], calledBy: new Map() }])) }, theme);
-  const worst = Math.min(...[...many.values()].map((c) => C.contrast(c.color, FLOOR[theme])));
-  check(`${theme}: lines readable on the ground (contrast ≥ 3, worst ${worst.toFixed(2)})`, worst >= 3, true);
-  /* Dunkler und gesättigter als die Säulen (hell: dunkler; dunkel: heller als der Boden, aber kräftig). */
-  const pillarLum = Math.min(...PILLARS[theme].map(lum));
-  check(`${theme}: lines stand apart from the pillar palette`, theme === 'light' ? [...many.values()].every((c) => lum(c.color) < Math.max(...PILLARS.light.map(lum))) : [...many.values()].every((c) => lum(c.color) > pillarLum), true);
+  const all = [...lines.lines.values()].map((l) => lc.get(l.id));
+  const structure = C.roleColour('structure', theme);
+  check(`${theme}: every lane (big lines and deepenings) the neutral structure colour, no hue per line`, [new Set(all.map((c) => c.color.join(','))).size, all[0].color], [1, structure]);
+  check(`${theme}: deepenings still marked (lane order)`, [...lines.lines.values()].filter((l) => l.deepening).every((l) => lc.get(l.id).deep), true);
+  /* The former golden-angle hues stay available (lineHues) and still differ per big line. */
+  const lh = C.lineHues(lines, theme);
+  const big = [...lines.lines.values()].filter((l) => !l.deepening).map((l) => lh.get(l.id));
+  check(`${theme}: lineHues — every big line its own hue (kept for comparisons)`, new Set(big.map((c) => Math.round(c.hue))).size, big.length);
+  console.log(`info ${theme}: structure lanes on the classic floor — contrast ${C.contrast(structure, FLOOR[theme]).toFixed(2)} (quiet by design, §4.2)`);
 }
 
 /* -- Die Spuren: parallel, fest geordnet, in der Richtung des Abschnitts --------------------------------------------------- */

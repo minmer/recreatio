@@ -11,14 +11,21 @@
  *              prerequisite), ≥ 1.1 radii inside the border, no rows, clearings where nobody stands
  *   geometry   the classic `Geometry` (`wmGeometry.ts`) with every tower and Start FIXED at these places: the roads (flows) are
  *              routed by the classic track router; Start gets roads to the nearest entry towers (towers without prerequisites)
- *   ground     the classic island (`wmIsland.ts`) around towers, roads and buildings, plus every territory cell as land —
- *              the trees are seeded by position, never under a tower, a building or a road, whatever is selected
+ *   ground     the classic island (`wmIsland.ts`) around towers, roads and buildings; 2026-12-19 (the natural island): the territory
+ *              cells no longer are land discs — they go as `territory` to the 3D terrain, which blurs them strongly and bends them
+ *              with the island's warp (`rgWarp.ts`): bays, capes, islets, no hex coast. The trees are seeded by position, never
+ *              under a tower, a building or a road, whatever is selected
  *   borders    every edge between two deepest regions (or a region and the sea) as one smoothed piece; its depth says which level
- *              of the hierarchy it separates. Fills (rings per deepest region) are made of the same pieces, so fill and line meet
+ *              of the hierarchy it separates. Fills (rings per deepest region) are made of the same pieces, so fill and line meet.
+ *              2026-12-19: after the towers have their places, every piece is cut into short steps and bent by the same warp as
+ *              the land (held back near towers, hubs, buildings and Start, so nothing changes its region)
  *   names      one anchor per region: the cell deepest inside it, at least NAME_CLEAR from every tower
  *   anchors    `LayerAnchor` → a fixed `AnchorSpot`: labs and lessons as buildings on a free inner cell near `at` (or the centre of
  *              their towers), SPOT_CLEAR from every tower, never on a name anchor or another building; stories and question paths as
  *              a gate — a harbour on the coast when their first tower is near it, else on a free cell nearest the first tower
+ *   hubs       2026-12-19 (only with a `hub` or `look` in the hints, `rgHubs.ts`): every region's hub in a clearing in the middle of
+ *              its territory (towers keep out), a group's where its parts meet, the world's at Start; the things of a hub stand on its
+ *              ring (no free-standing anchor), the region's name on a plate below it
  * </code>
  */
 
@@ -26,7 +33,10 @@ import { geometryInputOf, geometryOf, HOME_ID, type Geometry } from '../wmGeomet
 import type { IslandInput } from '../wmIsland';
 import type { Lines, World } from '../wmTypes';
 import { CELL, DIRS, EDGE, cellAt, cellCorners, cellId, cellXY, radiusOf, regionMapOf, type RgInput, type RgMap } from './rgBuild';
+import { hubsWanted, type MapLook } from './rgHints';
+import { hubPlanOf, WORLD_HUB, type HubKind } from './rgHubs';
 import { PLACE_R, placeTowers, type PlaceLeaf } from './rgPlace';
+import { warpLine, warpOf, warpSeed } from './rgWarp';
 
 /**
  * World units per hex unit: neighbouring cells stand CELL·√3·SCALE ≈ 194 apart. r8: was 2.5 (towers on cells, 121 apart); towers now look
@@ -49,6 +59,10 @@ export interface LayerAnchor {
   readonly at?: string;
   /** A story that comes in from the edge of the map: its harbour on the coast nearest its first tower, however far. */
   readonly edge?: boolean;
+  /** 2026-12-19 (round 3 of the map) — the towers deciding its home hub, `at` from the hints (no hub), a story's own start tower (`rgHubs.ts`). */
+  readonly core?: readonly string[];
+  readonly pinned?: boolean;
+  readonly start?: string;
 }
 
 export interface AnchorSpot {
@@ -62,6 +76,32 @@ export interface AnchorSpot {
   readonly tower: string | null;
   /** The deepest region it stands in. */
   readonly leaf: string | null;
+  /** 2026-12-19 — the hub it stands at (a satellite on the hub's ring): a region key or WORLD_HUB; absent: free-standing. */
+  readonly hub?: string;
+}
+
+/** 2026-12-19 (map round 3) — what stands on a hub's ring: a thing of a layer or the hub's intro. */
+export type HubSlotKind = HubKind | 'intro';
+
+/**
+ * 2026-12-19 — A REGION'S HUB: a place (never a tower) in a clearing in the middle of its territory; the world's hub is Start. Its
+ * satellites stand on its ring in a fixed order (labs, stories, paths, lessons, intro).
+ */
+export interface IslandHub {
+  /** The region key, or WORLD_HUB. */
+  readonly key: string;
+  /** -1 for the world's hub, else the region's level (0 top). */
+  readonly level: number;
+  /** The region has parts (a group hub); the world hub counts as a group. */
+  readonly group: boolean;
+  readonly x: number;
+  readonly y: number;
+  /** The plaza, the ring the satellites stand on, and the clearing no tower centre enters (world units). */
+  readonly r: number;
+  readonly ring: number;
+  readonly clear: number;
+  readonly slots: readonly { readonly id: string; readonly kind: HubSlotKind; readonly x: number; readonly y: number }[];
+  readonly intro?: string;
 }
 
 /* -- Output --------------------------------------------------------------------------------------------------------------------- */
@@ -120,6 +160,10 @@ export interface Island {
   readonly geometry: Geometry;
   readonly ground: IslandInput;
   readonly anchors: ReadonlyMap<string, AnchorSpot>;
+  /** 2026-12-19 — every region's hub and the world's (empty unless the hints name a hub or a look: `hubsWanted`). */
+  readonly hubs: ReadonlyMap<string, IslandHub>;
+  /** 2026-12-19 — the look the hints ask for (absent: the landscape). */
+  readonly look?: MapLook;
   readonly areas: ReadonlyMap<string, IslandArea>;
   readonly edges: readonly IslandEdge[];
   readonly connectors: readonly IslandConnector[];
@@ -127,7 +171,7 @@ export interface Island {
   readonly roads: readonly { readonly key: string; readonly from: string; readonly to: string; readonly points: readonly number[] }[];
   readonly box: readonly [number, number, number, number];
   /** r8 — what the placement could not satisfy (0 and 0 on every tested world): pairs too close, towers outside / too near a border. */
-  readonly placement: { readonly sites: number; readonly fallback: number; readonly closePairs: number; readonly outside: number };
+  readonly placement: { readonly sites: number; readonly fallback: number; readonly closePairs: number; readonly outside: number; readonly inClearings: number };
   readonly ms: { readonly regions: number; readonly layout: number; readonly place: number; readonly geometry: number; readonly total: number };
 }
 
@@ -146,8 +190,9 @@ export function islandHash(input: RgInput, lines: Lines, anchors: readonly Layer
   for (const t of input.towers) { parts.push(`${t.id}|${t.needs.join(',')}|${t.part ?? ''}|${t.areas.join(',')}`); for (const a of t.areas) areas.add(a); }
   for (const a of [...areas].sort()) parts.push(`a:${a}=${input.areaLabel(a)}`);
   parts.push(`h:${JSON.stringify(input.hints.regions)}`);
+  if (input.hints.look !== undefined) parts.push(`look:${input.hints.look}`);
   for (const s of [...lines.sections.values()].filter((x) => x.from !== x.to).map((x) => `${x.from}>${x.to}`).sort()) parts.push(s);
-  for (const a of anchors) parts.push(`@${a.id}|${a.kind}|${a.towers.join(',')}|${a.at ?? ''}${a.edge === true ? '|edge' : ''}`);
+  for (const a of anchors) parts.push(`@${a.id}|${a.kind}|${a.towers.join(',')}|${a.at ?? ''}${a.edge === true ? '|edge' : ''}${a.core === undefined ? '' : `|c:${a.core.join(',')}`}${a.pinned === true ? '|pin' : ''}${a.start === undefined ? '' : `|s:${a.start}`}`);
   return hashText(parts.join('\n'));
 }
 
@@ -184,6 +229,8 @@ const START_CELL = cellId(0, 0);
 /** r8 — a region's name stands at least this far from every tower (world units); a building or gate at least this far. */
 export const NAME_CLEAR = 2.5 * TOWER_R;
 export const SPOT_CLEAR = TOWER_R + BUILDING_R + 1.2 * TOWER_R;
+/** 2026-12-19 — the step (world units) the borders are cut into before the warp bends them. */
+export const WARP_STEP = 14;
 
 /** Distances to the nearest tower (world units), over a grid. */
 function clearanceOf(pos: ReadonlyMap<string, readonly [number, number]>): (x: number, y: number) => number {
@@ -252,6 +299,12 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
   /* -- Borders: smoothed pieces shared by fills and lines (from the cells only — the placement keeps towers inside them) -------- */
   const { edges, rings } = bordersOf(map, cellPath, leafOfCell, S);
 
+  /* -- 2026-12-19: hubs (only when the hints ask for them) — places and clearings before the towers look for theirs ------------ */
+  const hubs = new Map<string, IslandHub>();
+  const plan = hubsWanted(input.hints) ? hubPlanOf({ nodes: map.nodes, leafOf: map.leafOf, hints: input.hints, anchors }) : null;
+  if (plan !== null) hubsOf(map, plan, nodeCells, (k) => deepest(k, () => 0), xy, home, hubs);
+  const clearings = [...hubs.values()].map((h) => ({ x: h.x, y: h.y, r: h.clear }));
+
   /* -- r8: every tower looks for its place inside its territory (`rgPlace.ts`) ------------------------------------------------ */
   const tp = now();
   const leaves = new Map<string, PlaceLeaf>();
@@ -263,7 +316,7 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
   const depthOf = new Map(input.towers.map((t) => [t.id, t.depth] as const));
   const placed = placeTowers({
     towers: [...map.towers.values()].map((t) => ({ id: t.id, leaf: t.leaf, depth: depthOf.get(t.id) ?? 0 })),
-    edges: map.edges, leaves, cellR: CELL * S * 0.95, ...(previous === undefined ? {} : { previous })
+    edges: map.edges, leaves, cellR: CELL * S * 0.95, ...(previous === undefined ? {} : { previous }), ...(clearings.length === 0 ? {} : { clearings })
   });
   const pos: Map<string, readonly [number, number]> = placed.pos;
   const clear = clearanceOf(pos);
@@ -279,10 +332,17 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
     if (best !== null) { nameAt.set(key, best); for (const dq of [-1, 0, 1]) reserved.add(cellId(best[0] + dq, best[1])); }
   }
 
-  /* -- Anchors -------------------------------------------------------------------------------------------------------------------- */
-  const anchorOut = placeAnchors(map, anchors, (id) => { const [q, r] = id.split(',').map(Number) as [number, number]; const [x, y] = xy(q, r); return clear(x, y) < SPOT_CLEAR; }, reserved, cellPath, towerAt, (x, y) => clear(x * S, y * S));
+  /* -- Anchors (2026-12-19: things with a hub stand on its ring; the rest as before) --------------------------------------------- */
+  for (const h of hubs.values()) { const c = cellAt(h.x / S, h.y / S); const [q, r] = c.split(',').map(Number) as [number, number]; reserved.add(c); for (const [dq, dr] of DIRS) reserved.add(cellId(q + dq, r + dr)); }
+  const anchorOut = placeAnchors(map, anchors.filter((a) => plan?.of.has(a.id) !== true), (id) => { const [q, r] = id.split(',').map(Number) as [number, number]; const [x, y] = xy(q, r); return clear(x, y) < SPOT_CLEAR; }, reserved, cellPath, towerAt, (x, y) => clear(x * S, y * S));
   const spots = new Map<string, AnchorSpot>();
   for (const [id, a] of anchorOut) spots.set(id, { ...a, x: r1(a.x * S), y: r1(a.y * S) });
+  for (const h of hubs.values()) for (const sl of h.slots) {
+    if (sl.kind === 'intro') continue;
+    const a = anchors.find((x) => x.id === sl.id)!;
+    const first = a.towers.find((t) => map.towers.has(t)) ?? null;
+    spots.set(sl.id, { id: sl.id, kind: a.kind, form: a.kind === 'lab' || a.kind === 'lesson' ? 'building' : 'gate', x: sl.x, y: sl.y, tower: first, leaf: h.key === WORLD_HUB ? null : h.key, hub: h.key });
+  }
 
   /* -- Start roads: to the nearest entry towers that no flow reaches from Start ----------------------------------------------- */
   const fromHome = new Set<string>();
@@ -320,9 +380,33 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
     roads.push({ key: `harbour:${a.id}`, from: a.id, to: a.tower, points: [a.x, a.y, r1(p[0] - ((p[0] - a.x) / d) * TOWER_R), r1(p[1] - ((p[1] - a.y) / d) * TOWER_R)] });
   }
 
-  /* -- Ground: the classic island, every territory cell as land; towers, buildings and roads kept clear of trees ---------------- */
-  const land: { x: number; y: number; r: number }[] = [];
-  for (const c of map.cells) { const [x, y] = xy(c.q, c.r); land.push({ x, y, r: CELL * S * 1.08 }); }
+  /*
+    -- 2026-12-19 (the natural island): the borders bent by the island's warp — the same field that bends the land (`rgWarp.ts`).
+    Every piece is cut into steps of WARP_STEP and each point moved by the warp, but never nearer than 1.06 tower radii to a tower
+    (the placement keeps ≥ 1.1 inside), nor into a hub's ring, a building or Start: no tower, hub or building changes its region.
+  */
+  const warp = warpOf(warpSeed(hash), CELL * Math.sqrt(3) * S);
+  const keepOut: (readonly [number, number, number])[] = [
+    ...[...hubs.values()].map((h) => [h.x, h.y, h.ring + HUB_SAT + 4] as const),
+    ...[...spots.values()].map((a) => [a.x, a.y, BUILDING_R + 8] as const),
+    [home[0], home[1], (geometry.radii[HOME_ID] ?? TOWER_R) + 8]
+  ];
+  const hold = (x: number, y: number, len: number): number => {
+    let cap = clear(x, y) - 1.06 * TOWER_R;
+    for (const k of keepOut) cap = Math.min(cap, Math.hypot(x - k[0], y - k[1]) - k[2]);
+    return cap <= 0 ? 0 : Math.min(1, cap / len);
+  };
+  const bentEdges: IslandEdge[] = edges.map((e) => ({ ...e, points: warpLine(e.points, warp, WARP_STEP, hold) }));
+  const bentRings = new Map<string, number[][]>();
+  for (const [leaf, list] of rings) bentRings.set(leaf, list.map((ring) => {
+    const n = ring.length;
+    const shut = n >= 4 && ring[0] === ring[n - 2] && ring[1] === ring[n - 1];
+    return warpLine(shut ? ring.slice(0, n - 2) : ring, warp, WARP_STEP, hold, true);
+  }));
+
+  /* -- Ground: the classic island around towers, roads and buildings; the territory cells go to the terrain as a soft field -------- */
+  const territory: { x: number; y: number; r: number }[] = [];
+  for (const c of map.cells) { const [x, y] = xy(c.q, c.r); territory.push({ x, y, r: CELL * S }); }
   /*
     r8: one landmass. Towers stand ≥ a radius inside their border now, so their shore no longer bridges the narrow sea between
     regions: a sea cell with land on at least 3 of its 6 sides becomes land too (twice — gaps up to two cells close; bays stay).
@@ -341,30 +425,32 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
         if (DIRS.filter(([eq, er]) => solid.has(cellId(nq + eq, nr + er))).length >= 3) add.push(n);
       }
     }
-    for (const id of add) { solid.add(id); const [q, r] = id.split(',').map(Number) as [number, number]; const [x, y] = xy(q, r); land.push({ x, y, r: CELL * S * 1.08 }); }
+    for (const id of add) { solid.add(id); const [q, r] = id.split(',').map(Number) as [number, number]; const [x, y] = xy(q, r); territory.push({ x, y, r: CELL * S }); }
   }
   const ground: IslandInput = {
-    places: [...[...pos.values()].map(([x, y]) => ({ x, y, r: TOWER_R })), ...[...spots.values()].map((a) => ({ x: a.x, y: a.y, r: BUILDING_R }))],
+    places: [...[...pos.values()].map(([x, y]) => ({ x, y, r: TOWER_R })), ...[...spots.values()].map((a) => ({ x: a.x, y: a.y, r: BUILDING_R })), ...[...hubs.values()].map((h) => ({ x: h.x, y: h.y, r: h.ring }))],
     home: { x: home[0], y: home[1], r: geometry.radii[HOME_ID] ?? TOWER_R * 0.85 },
     tracks: [...geometry.tracks.map((t) => ({ points: t.points })), ...roads.filter((r) => r.key.startsWith('harbour:')).map((r) => ({ points: r.points }))],
-    land
+    territory
   };
 
   /* -- Regions: name anchors, sizes, rings ---------------------------------------------------------------------------------------- */
   const areas = new Map<string, IslandArea>();
   for (const n of map.nodes.values()) {
     const cells = nodeCells.get(n.key) ?? [];
-    const at = nameAt.get(n.key);
+    const hub = hubs.get(n.key);
+    /* 2026-12-19: with hubs the name (and its badge) stands on a plate next to the hub, below it. */
+    const at = hub !== undefined ? undefined : nameAt.get(n.key);
     const kids = n.children.map((k) => nodeCells.get(k)?.length ?? 0);
     areas.set(n.key, {
-      key: n.key, parent: n.parent, level: n.level, leaf: n.children.length === 0, rings: n.children.length === 0 ? rings.get(n.key) ?? [] : [],
-      at: at === undefined ? [n.centre[0] * S, n.centre[1] * S] : xy(at[0], at[1]),
+      key: n.key, parent: n.parent, level: n.level, leaf: n.children.length === 0, rings: n.children.length === 0 ? bentRings.get(n.key) ?? [] : [],
+      at: hub !== undefined ? [hub.x, r1(hub.y - hub.ring - HUB_SAT - 16)] : at === undefined ? [n.centre[0] * S, n.centre[1] * S] : xy(at[0], at[1]),
       radius: radiusOf(cells.length) * S, kidRadius: kids.length === 0 ? 0 : radiusOf(Math.max(...kids)) * S, cells: cells.length
     });
   }
 
   /* -- Connectors: per level, per pair of neighbours ---------------------------------------------------------------------------- */
-  const connectors = connectorsOf(map, edges);
+  const connectors = connectorsOf(map, bentEdges);
 
   const xs: number[] = [], ys: number[] = [];
   for (const c of map.cells) { const [x, y] = xy(c.q, c.r); xs.push(x); ys.push(y); }
@@ -372,10 +458,76 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
   const box: [number, number, number, number] = xs.length === 0 ? [-200, -200, 200, 200] : [Math.min(0, ...xs) - pad, Math.min(0, ...ys) - pad, Math.max(0, ...xs) + pad, Math.max(0, ...ys) + pad];
   const t4 = now();
   return {
-    hash, map, scale: S, pos, home, geometry, ground, anchors: spots, areas, edges, connectors, roads, box,
-    placement: { sites: placed.sites, fallback: placed.fallback, closePairs: placed.closePairs, outside: placed.outside },
+    hash, map, scale: S, pos, home, geometry, ground, anchors: spots, hubs, ...(input.hints.look === undefined ? {} : { look: input.hints.look }), areas, edges: bentEdges, connectors, roads, box,
+    placement: { sites: placed.sites, fallback: placed.fallback, closePairs: placed.closePairs, outside: placed.outside, inClearings: placed.inClearings },
     ms: { regions: map.ms.regions, layout: map.ms.layout + (t2 - t1) - (tPlaced - tp), place: placed.ms, geometry: t3 - t2, total: t4 - t0 }
   };
+}
+
+/* -- Hubs (2026-12-19) --------------------------------------------------------------------------------------------------------------- */
+
+/** A hub's plaza: 1.5 tower radii for a region of towers, larger for a group and the world. */
+export const HUB_R = 1.5 * TOWER_R;
+const HUB_GROUP = 1.35;
+/** A satellite's radius on the ring (world units). */
+export const HUB_SAT = 9;
+
+/**
+ * Every region's hub: a region of towers at its cell deepest inside (then nearest its centre); a group where its parts meet (the
+ * centroid of its parts' hubs — kept on its own land, and pushed clear of its parts' hubs); the world at Start. Satellites on the
+ * ring in the plan's fixed order, the intro last, the first at the top, clockwise.
+ */
+function hubsOf(map: RgMap, plan: ReturnType<typeof hubPlanOf>, nodeCells: ReadonlyMap<string, [number, number][]>, deepestCell: (key: string) => [number, number] | null,
+  xy: (q: number, r: number) => [number, number], home: readonly [number, number], out: Map<string, IslandHub>): void {
+  const at = new Map<string, [number, number]>();
+  const byDepth = [...map.nodes.values()].sort((a, b) => b.level - a.level || byCode(a.key, b.key));
+  for (const n of byDepth) {
+    if (n.children.length === 0) { const d = deepestCell(n.key); at.set(n.key, d === null ? [n.centre[0] * SCALE, n.centre[1] * SCALE] : xy(d[0], d[1])); continue; }
+    const kids = n.children.map((k) => at.get(k)).filter((p): p is [number, number] => p !== undefined);
+    let x = kids.reduce((s2, p) => s2 + p[0], 0) / Math.max(1, kids.length), y = kids.reduce((s2, p) => s2 + p[1], 0) / Math.max(1, kids.length);
+    const cells = nodeCells.get(n.key) ?? [];
+    const mine = new Set(cells.map(([q, r]) => cellId(q, r)));
+    if (!mine.has(cellAt(x / SCALE, y / SCALE)) && cells.length > 0) {
+      const best = cells.map((c) => xy(c[0], c[1])).sort((p, q) => Math.hypot(p[0] - x, p[1] - y) - Math.hypot(q[0] - x, q[1] - y) || p[0] - q[0] || p[1] - q[1])[0]!;
+      x = best[0]; y = best[1];
+    }
+    at.set(n.key, [x, y]);
+  }
+  const size = (key: string): { r: number; ring: number; clear: number; group: boolean; level: number } => {
+    const n = map.nodes.get(key);
+    const group = n === undefined || n.children.length > 0;
+    const r = HUB_R * (group ? HUB_GROUP : 1);
+    const ring = r + 6;
+    return { r, ring, clear: ring + HUB_SAT + TOWER_R + 6, group, level: n?.level ?? -1 };
+  };
+  /* A group's hub stays clear of its parts' hubs (a few pushes away from the nearest; parts never move). */
+  for (const n of [...map.nodes.values()].filter((x) => x.children.length > 0).sort((a, b) => b.level - a.level || byCode(a.key, b.key))) {
+    const p = at.get(n.key)!;
+    const mine = size(n.key);
+    for (let k = 0; k < 6; k += 1) {
+      let worst: [number, number, number] | null = null;
+      for (const c of n.children) {
+        const q = at.get(c); if (q === undefined) continue;
+        const need = (mine.clear + size(c).clear) * 0.7, d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+        if (d < need && (worst === null || need - d > worst[2])) worst = [q[0], q[1], need - d];
+      }
+      if (worst === null) break;
+      const dx = p[0] - worst[0], dy = p[1] - worst[1], d = Math.hypot(dx, dy) || 1;
+      p[0] += (dx / d) * worst[2]; p[1] += (dy / d) * worst[2];
+    }
+  }
+  at.set(WORLD_HUB, [home[0], home[1]]);
+  for (const [key, p] of [...at].sort((a, b) => byCode(a[0], b[0]))) {
+    const sz = size(key);
+    const list: { id: string; kind: HubSlotKind }[] = [...(plan.things.get(key) ?? [])];
+    const intro = plan.intro.get(key);
+    if (intro !== undefined) list.push({ id: intro, kind: 'intro' });
+    const slots = list.map((th, k) => {
+      const a = Math.PI / 2 - (2 * Math.PI * k) / Math.max(1, list.length);
+      return { id: th.id, kind: th.kind, x: r1(p[0] + Math.cos(a) * sz.ring), y: r1(p[1] + Math.sin(a) * sz.ring) };
+    });
+    out.set(key, { key, level: key === WORLD_HUB ? -1 : sz.level, group: sz.group, x: r1(p[0]), y: r1(p[1]), r: sz.r, ring: sz.ring, clear: sz.clear, slots, ...(intro === undefined ? {} : { intro }) });
+  }
 }
 
 /* -- Anchors ----------------------------------------------------------------------------------------------------------------------- */

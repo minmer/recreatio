@@ -33,7 +33,15 @@
     "routesNone": "No lesson or episode passes through here.",
     "today": "today’s lesson",
     "todayOn": "Today",
-    "todayOff": "Not today"
+    "todayOff": "Not today",
+    "hub": "At the hub",
+    "hubIntro": "Introduction: {name}",
+    "hubKind": {
+      "lab": "Lab: {name}",
+      "story": "Episode: {name}",
+      "path": "Question path: {name}",
+      "lesson": "Lesson: {name}"
+    }
   },
   "station": {
     "title": "Stopping here",
@@ -87,27 +95,25 @@
   },
   "legend": {
     "title": "Legend",
-    "chosen": "chosen tower — golden ring",
     "goal": "goal — blue flag",
-    "share": "stronger colour — more conquered",
     "connector": "wide band across a border — prerequisites between regions (wider = more, chevrons: which way)",
     "start": "Start — where the world begins",
-    "border": "lines — region borders (deeper ones appear as you come closer)",
     "heightDiscs": "height = work ahead: first the discs (towers still missing below it), on them its own cards",
-    "road": "pale line — a self-study road (background)",
-    "lead": "bright line — the whole way to the chosen tower, from what you know (or from Start)",
-    "route": "coloured line with a flag — an episode or a lesson from its start",
-    "signpost": "signpost — a question path; tap it to see its steps as a dotted trail",
-    "roles": "marks of a chosen episode — required (ring), taught (full), refreshed (half), side knowledge (small ring); red: still missing",
     "badge": "badge — conquered (full), begun (half), not discovered (ring): three shares summing to 100%; then fading, labs, routes, paths",
-    "board": "board — a lesson starts here (a flag: an episode)",
-    "towerStates": "tower — pale colour: not discovered, full colour: discovered, ring on top: conquered",
     "relief": "hills — much work waits here; flat, light land — little is missing",
     "ready": "bright dot — ready to attack (everything below it conquered)",
     "helpers": "figures at the foot of the chosen tower — help from the towers below: full — conquered, half — begun, hollow — untouched",
-    "chain": "lines from the chosen tower — what it rests on, all the way down; dashed — what builds on it",
-    "labStates": "lab — red: closed (seals), outline: open, bright: mastered",
-    "defenders": "red figures before a lab — defenders from the towers it tests (conquered ones send none)"
+    "roleStructure": "grey-blue — ground, regions, prerequisites, self-study roads (quiet)",
+    "roleChain": "lighter grey-blue — what the chosen tower rests on (solid), what builds on it (dashed)",
+    "roleKnowledge": "cyan — knowledge: conquered bright, discovered dim; progress rings",
+    "roleChoice": "gold — your choice: the chosen tower, the one way to it, your marker",
+    "roleAttention": "amber — attention: fading, a hint, a missing required tower",
+    "roleObstacle": "red — obstacle: lab seals, sentinels, a wrong answer",
+    "roleClass": "violet — class: lessons and sessions (square boards)",
+    "roleStory": "magenta, then lime — a story's route from its gate",
+    "rolePath": "pale ice, dotted — a question path (diamond signpost)",
+    "roleRegion": "faint ground tint — the group a region belongs to (never on lines or towers)",
+    "hub": "hub — the centre of a region: progress ring, its labs (hexagons), story gates, signposts and boards around it"
   },
   "building": {
     "lab": "Lab: {name}",
@@ -232,7 +238,8 @@
     "time": {
       "min": "{count} min",
       "hours": "{count} h"
-    }
+    },
+    "hub": "Hub of {name}: {done} of {total} conquered"
   },
   "battle": {
     "size": {

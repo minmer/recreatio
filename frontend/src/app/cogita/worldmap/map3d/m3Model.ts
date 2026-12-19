@@ -12,6 +12,7 @@
 
 import type { Box, M3Building, M3Lab, M3Target, M3Tier, M3Tower, Map3DInput } from './m3Types';
 import { seedOf } from './m3Relief';
+import { warpOf, warpSeed, type IslandWarp } from '../regions/rgWarp';
 import { aimAt, finePatchOf, heightAt, landDepth, landGridOf, setFine, tileQuads, regionRaster, shoreRaster, terrainOf, type Disc, type LandGrid, type Pad, type RegionRaster, type Terrain } from './m3Terrain';
 import { pickIndex, type PickIndex, type Proxy } from './m3Pick';
 import { massifAmp } from './m3Relief';
@@ -126,10 +127,17 @@ export function typicalBoxes(regions: Map3DInput['regions']): { readonly tops: B
   return { tops, leaves };
 }
 
+/** 2026-12-19 (the natural island) — the territories and the island's warp for the land grid (none without territories). */
+export function softOf(input: Map3DInput): { territory?: Map3DInput['land']; warp?: IslandWarp } {
+  const cells = input.territory;
+  if (cells === undefined || cells.length === 0) return {};
+  return { territory: cells, warp: warpOf(warpSeed(input.hash), cells[0]![2] * Math.sqrt(3)) };
+}
+
 /** The model of an input (reusing `prev`'s grid, raster and terrain when the layout and relief are the same). */
 export function modelOf(input: Map3DInput, tier: M3Tier, prev: M3Model | null): M3Model {
   const sameLayout = prev !== null && prev.tier === tier && prev.input.hash === input.hash && prev.input.land === input.land && prev.input.regions.length === input.regions.length;
-  const grid = sameLayout ? prev.grid : landGridOf({ box: input.box, land: input.land, beach: input.beach, target: terrainTarget(tier), smooth: 0.4 * (input.relief?.spacing ?? 120), seed: seedOf(input.hash), keep: feetOf(input) });
+  const grid = sameLayout ? prev.grid : landGridOf({ box: input.box, land: input.land, beach: input.beach, target: terrainTarget(tier), smooth: 0.4 * (input.relief?.spacing ?? 120), seed: seedOf(input.hash), keep: feetOf(input), ...softOf(input) });
   const raster = sameLayout && prev.input.regions.every((r, k) => r.rings === input.regions[k]!.rings)
     ? prev.raster : regionRaster(input.regions, [grid.x0, grid.y0, grid.x0 + (grid.nx - 1) * grid.step, grid.y0 + (grid.ny - 1) * grid.step], rasterSize(tier));
   const pk = padKey(input);

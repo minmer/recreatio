@@ -70,6 +70,8 @@ export interface PlaceInput {
   readonly cellR: number;
   /** Earlier places (world units): kept where possible. Absent in the app (the picture depends only on the hash). */
   readonly previous?: ReadonlyMap<string, readonly [number, number]>;
+  /** 2026-12-19 (map round 3) — hub clearings (world units): no tower centre within `r` of (x, y). Absent: none (as before). */
+  readonly clearings?: readonly { readonly x: number; readonly y: number; readonly r: number }[];
 }
 
 export interface PlaceResult {
@@ -81,6 +83,8 @@ export interface PlaceResult {
   /** What the hard pass could not fix (0 and 0 on every tested world): pairs too close, towers outside or within MARGIN of the border. */
   readonly closePairs: number;
   readonly outside: number;
+  /** 2026-12-19 — towers left inside a hub clearing (0 on every tested world). */
+  readonly inClearings: number;
   readonly ms: number;
 }
 
@@ -188,6 +192,17 @@ export function placeTowers(input: PlaceInput): PlaceResult {
   const terr = new Map<string, Territory>();
   for (const k of leafKeys) terr.set(k, new Territory(input.leaves.get(k)!.rings));
 
+  const clearings = input.clearings ?? [];
+  const inClearing = (x: number, y: number): boolean => clearings.some((c) => (x - c.x) ** 2 + (y - c.y) ** 2 < c.r * c.r);
+  /** Pushes a tower out of every clearing it stands in (along the line from the clearing's centre). */
+  const leaveClearings = (i: number): void => {
+    for (const c of clearings) {
+      const dx = xs[i]! - c.x, dy = ys[i]! - c.y, d = Math.hypot(dx, dy);
+      if (d >= c.r) continue;
+      const a = d < 1e-6 ? hash01(`rg-clear|${list[i]!.id}`) * Math.PI * 2 : Math.atan2(dy, dx);
+      xs[i] = c.x + Math.cos(a) * (c.r + 0.5); ys[i] = c.y + Math.sin(a) * (c.r + 0.5);
+    }
+  };
   /* -- 1. Sites: candidates in hash order, kept when inside a deepest region and SITE_D from every site kept ---------------------- */
   const cand: { x: number; y: number; leaf: string; h: number }[] = [];
   for (const k of leafKeys) {
@@ -206,7 +221,7 @@ export function placeTowers(input: PlaceInput): PlaceResult {
   for (const c of cand) {
     let ok = true;
     for (const j of siteGrid.near(c.x, c.y, buf)) if ((sx[j]! - c.x) ** 2 + (sy[j]! - c.y) ** 2 < SITE_D * SITE_D) { ok = false; break; }
-    if (!ok || !terr.get(c.leaf)!.holds(c.x, c.y, SITE_MARGIN)) continue;
+    if (!ok || inClearing(c.x, c.y) || !terr.get(c.leaf)!.holds(c.x, c.y, SITE_MARGIN)) continue;
     const i = sx.length;
     sx.push(c.x); sy.push(c.y); sleaf.push(c.leaf);
     siteGrid.add(i, c.x, c.y);
@@ -308,7 +323,7 @@ export function placeTowers(input: PlaceInput): PlaceResult {
       for (const c of candOf.get(leaf) ?? []) {
         let dmin = FAR_D * 2;
         for (const j of placedGrid.near(c.x, c.y, buf)) dmin = Math.min(dmin, Math.hypot(xs[j]! - c.x, ys[j]! - c.y));
-        if (dmin > fd + 1e-9 && terr.get(leaf)!.holds(c.x, c.y, MARGIN)) { fd = dmin; fx = c.x; fy = c.y; }
+        if (dmin > fd + 1e-9 && !inClearing(c.x, c.y) && terr.get(leaf)!.holds(c.x, c.y, MARGIN)) { fd = dmin; fx = c.x; fy = c.y; }
       }
       put(i, fx, fy);
       fallback += 1;
@@ -376,6 +391,7 @@ export function placeTowers(input: PlaceInput): PlaceResult {
     for (let i = 0; i < n; i += 1) {
       xs[i] += (hx[i]! - xs[i]!) * K_TETHER; ys[i] += (hy[i]! - ys[i]!) * K_TETHER;
       confine(i, MARGIN + 1);
+      if (clearings.length > 0) leaveClearings(i);
     }
     separate(1);
   }
@@ -406,7 +422,7 @@ export function placeTowers(input: PlaceInput): PlaceResult {
         const ox = xs[c]!, oy = ys[c]!;
         xs[c] = ox - Math.sin(dir) * dab * 0.2 * s; ys[c] = oy + Math.cos(dir) * dab * 0.2 * s;
         const T = terr.get(leafOf[c]!);
-        let ok = T === undefined || T.empty || T.holds(xs[c]!, ys[c]!, MARGIN + 1);
+        let ok = (T === undefined || T.empty || T.holds(xs[c]!, ys[c]!, MARGIN + 1)) && !inClearing(xs[c]!, ys[c]!);
         if (ok) for (const j of grid.near(xs[c]!, ys[c]!, near)) if (j !== c && Math.hypot(xs[j]! - xs[c]!, ys[j]! - ys[c]!) < minOf(c, j)) { ok = false; break; }
         if (ok) { fixed += 1; break; }
         xs[c] = ox; ys[c] = oy;
@@ -418,7 +434,10 @@ export function placeTowers(input: PlaceInput): PlaceResult {
   for (let round = 0; round < FINAL_ROUNDS; round += 1) {
     closePairs = separate(1);
     let moved = 0;
-    for (let i = 0; i < n; i += 1) if (!confine(i, MARGIN + 0.5)) moved += 1;
+    for (let i = 0; i < n; i += 1) {
+      if (!confine(i, MARGIN + 0.5)) moved += 1;
+      if (clearings.length > 0 && inClearing(xs[i]!, ys[i]!)) { leaveClearings(i); moved += 1; }
+    }
     if (closePairs === 0 && moved === 0) break;
   }
   const pos = new Map<string, [number, number]>();
@@ -434,5 +453,7 @@ export function placeTowers(input: PlaceInput): PlaceResult {
     if (T !== undefined && !T.empty && !T.holds(xs[i]!, ys[i]!, PLACE_R)) outside += 1;
     for (const j of rg.near(xs[i]!, ys[i]!, near)) if (j > i && (xs[j]! - xs[i]!) ** 2 + (ys[j]! - ys[i]!) ** 2 < (minOf(i, j) - 0.5) ** 2) closePairs += 1;
   }
-  return { pos, sites: sx.length, fallback, closePairs, outside, ms: now() - t0 };
+  let inClearings = 0;
+  for (let i = 0; i < n; i += 1) if (inClearing(xs[i]!, ys[i]!)) inClearings += 1;
+  return { pos, sites: sx.length, fallback, closePairs, outside, inClearings, ms: now() - t0 };
 }

@@ -32,7 +32,9 @@ import type { PanelActions } from '../WorldPanels';
 import type { PlayEvent, TowerButton } from '../WorldPillars';
 import { MapStage, type StageHandle } from '../map3d/MapStage';
 import type { SharedCam } from '../../follow/followModel';
-import { oklch, type LineColour, type Rgb } from '../wmColors';
+import { groupTint, oklch, rgbCss, roleColour, type LineColour, type Rgb, type Role } from '../wmColors';
+/** 2026-12-19 (§4) — the knowledge colour (dark value): tower fill by state. */
+const KNOWLEDGE: Rgb = roleColour('knowledge', 'dark');
 import { nodeFocus, routeFocus, type RouteFocus } from '../wmFocus';
 import { plan as planRoute } from '../wmPlan';
 import { sceneOf, type Scene } from '../wmScene';
@@ -334,7 +336,11 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const progressOf = (r: RgRegion) => regionProgress(r.towers, lookOf, conquered);
   /* Per tower and per region: the top region (its colour). */
   const topIndex = useMemo(() => topIndexOf(map), [map]);
-  const hueOf = (key: string): Rgb => RG_COLOURS[(topIndex.get(key) ?? 0) % RG_COLOURS.length]!;
+  /* 2026-12-19 (§4): a region's ground tint is its group's (four desaturated tints by top region); its parts vary in lightness only. */
+  const tintStep = useMemo(() => { const m = new Map<string, number>(); for (const n of map.nodes.values()) { const sib = n.parent === null ? [] : map.nodes.get(n.parent)?.children ?? []; const i = sib.indexOf(n.key); m.set(n.key, i < 0 ? 0 : (i % 3) - 1); } return m; }, [map]);
+  const hueOf = (key: string): Rgb => groupTint(topIndex.get(key) ?? 0, tintStep.get(key) ?? 0, 'dark');
+  /* Tower fill follows state in the knowledge colour (the scene washes it by what is known), never the region. */
+  const towerColour = (): Rgb => KNOWLEDGE;
   const itemName = (id: string): string => data.names.get(id)?.name ?? id;
 
   /* -- The layers with the learner's state (what is conquered, where in each story) — never moves anything ------------------ */
@@ -348,7 +354,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
 
   /* -- The scene: on the island's geometry (same heights, discs, roads as the world's own scene computes) ---------- */
   const extent = useMemo(() => islandExtent(island), [island]);
-  const baseScene = useMemo(() => sceneOf(world, lines, state, island.geometry, { placeColour: hueOf, lineColour: p.lineColour, fallback: FALLBACK }), [world, lines, state, island, p.lineColour, topIndex]); // eslint-disable-line react-hooks/exhaustive-deps
+  const baseScene = useMemo(() => sceneOf(world, lines, state, island.geometry, { placeColour: towerColour, lineColour: p.lineColour, fallback: FALLBACK }), [world, lines, state, island, p.lineColour, topIndex]); // eslint-disable-line react-hooks/exhaustive-deps
   const scene = useMemo(() => viewScene(baseScene, island, extent, lines, tower), [baseScene, tower, island, extent, lines]);
 
   /* -- Lenses: episodes (and the self-study flows), question paths, lessons, stages -------------------------------------------- */
@@ -741,6 +747,12 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         return ready > 0 ? fitLine((n) => t('cogitaRegions.hint.regionReady', { name: n, done: pr.done, total: pr.total, count: ready }), regionName(r))
           : fitLine((n) => t('cogitaRegions.hint.region', { name: n, done: pr.done, total: pr.total }), regionName(r));
       }
+      case 'hub': {
+        const r = map.nodes.get(tg.key);
+        if (r === undefined) return null;
+        const pr = progressOf(r);
+        return fitLine((n) => t('cogitaRegions.hint.hub', { name: n, done: pr.done, total: pr.total }), regionName(r));
+      }
       case 'tower': {
         if (conquered(tg.id)) return fitLine((n) => t('cogitaRegions.hint.towerDone', { name: n }), short(tg.id));
         const bt = battle(tg.id);
@@ -807,6 +819,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     if (tg === null) return;
     switch (tg.kind) {
       case 'region': goTo(tg.key, true); return;
+      /* 2026-12-19: a hub opens its region's panel (with the hub's things). */
+      case 'hub': if (map.nodes.has(tg.key)) goTo(tg.key, true); return;
       case 'tower': pickTower(tg.id); return;
       case 'building': buildingTap.current(tg.id); return;
       case 'route': {
@@ -903,25 +917,25 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   /* The legend: every mark of the map (one map, so one list). */
   const icon = (d: ReactNode) => <svg viewBox="0 0 24 24" aria-hidden="true">{d}</svg>;
   /* Round 5: every mark and line in use, one row each (rows of layers this world has not are left out). */
-  const hasLabs = layers.labs.length > 0, hasRoutes = layers.stories.length > 0 || layers.lessons.length > 0, hasPaths = layers.paths.length > 0;
+  const hasRoutes = layers.stories.length > 0 || layers.lessons.length > 0, hasPaths = layers.paths.length > 0;
+  /* 2026-12-19 (map round 3, §4) — the legend is the role table: one line per role (its colour and line style), then the shapes. */
+  const swatch = (role: Role, dash?: string) => icon(<path d="M3 12h18" style={{ stroke: rgbCss(roleColour(role, 'dark')), strokeWidth: 4, strokeDasharray: dash, fill: 'none', strokeLinecap: dash === undefined ? 'butt' : 'round' }} />);
   const legendRows: { key: string; icon: ReactNode; use?: boolean }[] = [
-    { key: 'towerStates', icon: icon(<><path d="M2 20V9h5v11" className="rg-lg-weak" /><path d="M9.5 20V6h5v14" className="rg-lg-strong" /><path d="M17 20v-2h5v2" className="rg-lg-line" /><path d="M19.5 17V12h3l-1 1.5 1 1.5h-3" className="rg-lg-goal" /></>) },
+    { key: 'roleStructure', icon: swatch('structure') },
+    { key: 'roleChain', icon: swatch('chain') },
+    { key: 'roleKnowledge', icon: swatch('knowledge') },
+    { key: 'roleChoice', icon: swatch('choice') },
+    { key: 'roleAttention', icon: swatch('attention') },
+    { key: 'roleObstacle', icon: swatch('obstacle') },
+    { key: 'roleClass', icon: swatch('klass'), use: lessonIds.size > 0 || layers.lessons.length > 0 },
+    { key: 'roleStory', icon: icon(<><path d="M3 9h18" style={{ stroke: rgbCss(roleColour('story', 'dark')), strokeWidth: 4 }} /><path d="M3 16h18" style={{ stroke: rgbCss(roleColour('story2', 'dark')), strokeWidth: 4 }} /></>), use: hasRoutes },
+    { key: 'rolePath', icon: swatch('path', '0.1 5'), use: hasPaths },
+    { key: 'roleRegion', icon: icon(<><path d="M2 6h10v12H2z" style={{ fill: rgbCss(groupTint(0, 0, 'dark')) }} /><path d="M12 6h10v12H12z" style={{ fill: rgbCss(groupTint(1, 0, 'dark')) }} /></>) },
+    { key: 'hub', icon: icon(<><circle cx="12" cy="12" r="8" className="rg-lg-line" /><circle cx="12" cy="12" r="3" style={{ fill: rgbCss(roleColour('knowledge', 'dark')) }} /></>), use: island.hubs.size > 0 },
     { key: 'heightDiscs', icon: icon(<><path d="M7 21V6h10v15" className="rg-lg-line" /><path d="M7 17h10M7 13h10" className="rg-lg-line" /></>) },
     { key: 'relief', icon: icon(<><path d="M2 20l6-9 4 5 3-4 7 8z" className="rg-lg-hill" /><path d="M5 18q3-5 7-2" className="rg-lg-line" /></>) },
     { key: 'ready', icon: icon(<><ellipse cx="12" cy="12" rx="8" ry="4" className="rg-lg-weak" /><circle cx="12" cy="12" r="3" className="rg-lg-ready" /></>) },
     { key: 'helpers', use: shown.figures, icon: icon(<><circle cx="5" cy="9" r="2.2" className="rg-lg-full" /><path d="M2 17q3-6 6 0z" className="rg-lg-full" /><circle cx="12" cy="9" r="2.2" className="rg-lg-half" /><path d="M9 17q3-6 6 0z" className="rg-lg-half" /><circle cx="19" cy="9" r="2.2" className="rg-lg-line" /><path d="M16 17q3-6 6 0z" className="rg-lg-line" /></>) },
-    { key: 'chain', icon: icon(<><path d="M4 19L12 8l8 11" className="rg-lg-line" /><circle cx="12" cy="7" r="3" className="rg-lg-strong" /></>) },
-    { key: 'chosen', icon: icon(<ellipse cx="12" cy="14" rx="8" ry="4" className="rg-lg-chosen" />) },
-    { key: 'road', icon: icon(<path d="M3 18C8 6 16 18 21 6" className="rg-lg-faint" />) },
-    { key: 'lead', icon: icon(<path d="M3 18C8 6 16 18 21 6" className="rg-lg-lead" />) },
-    { key: 'route', icon: icon(<><path d="M6 20L12 10l9 4" className="rg-lg-route" /><path d="M6 20V8" className="rg-lg-line" /><path d="M6 8l6 2-6 2z" className="rg-lg-flagfill" /></>), use: hasRoutes },
-    { key: 'board', icon: icon(<><path d="M4 5h16v10H4z" className="rg-lg-house" /><path d="M8 15l-2 5M16 15l2 5" className="rg-lg-line" /></>), use: lessonIds.size > 0 || layers.lessons.length > 0 },
-    { key: 'labStates', icon: icon(<><path d="M2 20v-7l4-4 4 4v7z" className="rg-lg-warnfill" /><path d="M8 20v-7l4-4 4 4v7z" className="rg-lg-house" /><path d="M14 20v-7l4-4 4 4v7z" className="rg-lg-readyhouse" /></>), use: hasLabs },
-    { key: 'defenders', icon: icon(<><circle cx="8" cy="9" r="2.2" className="rg-lg-warnhalf" /><path d="M5 17q3-6 6 0z" className="rg-lg-warnhalf" /><circle cx="16" cy="9" r="2.2" className="rg-lg-line" /><path d="M13 17q3-6 6 0z" className="rg-lg-line" /></>), use: hasLabs && shown.figures },
-    { key: 'signpost', icon: icon(<><path d="M8 22V3" className="rg-lg-line" /><path d="M8 5h10l3 3-3 3H8z" className="rg-lg-house" /></>), use: hasPaths },
-    { key: 'roles', icon: icon(<><circle cx="6" cy="12" r="4" className="rg-lg-line" /><circle cx="18" cy="12" r="4" className="rg-lg-warnfill" /></>), use: hasRoutes || hasLabs },
-    { key: 'border', icon: icon(<path d="M4 4q8 8 0 16M14 4q8 8 0 16" className="rg-lg-line" />) },
-    { key: 'share', icon: icon(<><path d="M2 6h9v12H2z" className="rg-lg-weak" /><path d="M13 6h9v12h-9z" className="rg-lg-strong" /></>) },
     { key: 'badge', icon: icon(<><path d="M2 9h9v6H2z" className="rg-lg-strong" /><path d="M11 9h6v6h-6z" className="rg-lg-weak" /><path d="M17 9h5v6h-5z" className="rg-lg-line" /></>) },
     { key: 'goal', icon: icon(<path d="M8 21V4h9l-3 3.5 3 3.5H8" className="rg-lg-goal" />) },
     { key: 'start', icon: icon(<path d="M5 20V12l7-6 7 6v8z" className="rg-lg-inkfill" />) }
@@ -1190,6 +1204,22 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
               ))}
             </ul>
           )}
+          {(() => {
+            /* 2026-12-19 (map round 3): what stands at the region's hub — labs, stories, question paths, lessons, its intro. */
+            const hb = island.hubs.get(r.key);
+            if (hb === undefined || hb.slots.length === 0) return null;
+            return <>
+              <h4>{t('cogitaRegions.region.hub')}</h4>
+              <ul className="rg-rows" data-rg-hub-things={hb.slots.length}>
+                {hb.slots.map((sl) => (
+                  <li key={sl.id}>
+                    {sl.kind === 'intro' ? <span className="rg-note">{t('cogitaRegions.region.hubIntro', { name: itemName(sl.id) })}</span>
+                      : <button type="button" className="rg-row" onClick={() => buildingTap.current(sl.id)} data-rg-hub-thing={sl.id}>{t(`cogitaRegions.region.hubKind.${lessonIds.has(sl.id) ? 'lesson' : sl.kind}`, { name: itemName(sl.id) })}</button>}
+                  </li>
+                ))}
+              </ul>
+            </>;
+          })()}
           {items.length > 0 && <>
             <h4>{t('cogitaRegions.region.through')}</h4>
             {rowsOf(items, 'data-rg-region-item')}

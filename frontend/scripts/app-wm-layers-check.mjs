@@ -176,7 +176,20 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
   check('labNoPlace: silent with "at"', codes({ hints: H.readMapHints({ at: [{ of: 'LAB', tower: 'a' }] }), labs: [{ ...lab, towers: [], review: [] }] }), []);
   check('pathNoTowers / lessonNoTowers', codes({ paths: [{ id: 'P', name: 'P', promise: '', steps: ['zz'], anchors: [], check: null }], lessons: [{ id: 'S', name: 'S', items: [{ id: 'i', label: '', towers: [] }] }] }), ['pathNoTowers', 'lessonNoTowers']);
   check('pathNoTowers: silent when it has steps the map places elsewhere (flows, episodes)', codes({ paths: [{ id: 'P', name: 'P', promise: '', steps: [], anchors: [], otherSteps: 1, check: null }] }), []);
-  check('every check code has a text in en, de and pl', C.VIEW_CHECKS.length, 10);
+  check('every check code has a text in en, de and pl', C.VIEW_CHECKS.length, 11);
+  /* 2026-12-19 (map round 3) — a thing in the hubs of two regions: reported once, at the second listing, the first wins. */
+  {
+    const two = region([{ name: 'A', towers: ['a', 'b'], hub: { things: ['LAB'] } }, { name: 'B', towers: ['c'], hub: { things: ['LAB'], intro: 'zz' } }], { labs: [lab] });
+    const hw = byCode(two, 'hubTwice');
+    check('hubTwice: a lab in two hubs → one warning at the second hub, naming the first', [hw.length, hw[0]?.path, /mapHints\.regions\[0\]\.hub\.things\[0\]/.test(hw[0]?.message ?? '')], [1, 'mapHints.regions[1].hub.things[0]', true]);
+    check('hub refs: hub.things must name a placed thing (unknownRef with its path), the intro is not checked without isIntro', byCode(region([{ name: 'A', towers: ['a'], hub: { things: ['nothing'], intro: 'x' } }]), 'unknownRef').map((w) => w.path), ['mapHints.regions[0].hub.things[0]']);
+    check('mapHints: hub and look read; unknown hub key and a bad look reported', [
+      H.readMapHints({ look: 'Station', regions: [{ name: 'A', towers: ['a'], hub: { things: ['@x', '@x'], intro: '@f' } }] }).look,
+      JSON.stringify(H.readMapHints({ regions: [{ name: 'A', towers: ['a'], hub: { things: ['@x', '@x'], intro: '@f' } }] }).regions[0].hub),
+      H.mapHintsProblems({ look: 'castle', regions: [{ name: 'A', hub: { things: [], extra: 1 } }] }).map((p) => `${p.kind}:${p.key}`)
+    ], ['station', '{"intro":"@f","things":["@x"]}', ['unknownKey:extra', 'badValue:look']]);
+    check('hubsWanted: only a hub or a look', [H.hubsWanted(H.readMapHints({ regions: [{ name: 'A', towers: ['a'] }] })), H.hubsWanted(H.readMapHints({ look: 'station' })), H.hubsWanted(H.readMapHints({ regions: [{ name: 'A', regions: [{ name: 'B', towers: ['a'], hub: { things: [] } }] }] }))], [false, true, true]);
+  }
 }
 
 /* -- 6. Import: the example world, and a broken copy ---------------------------------------------------------------------------- */
@@ -204,6 +217,19 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
 
   const hintsOf = (h) => ({ ...example, settings: [{ mapHints: h }] });
   const base = example.settings[0].mapHints;
+  /* 2026-12-19 (map round 3) — "hub" (things, intro) and "look": no warning, "@name" in hub.things stored as ids (round trip). */
+  {
+    const withHub = hintsOf({ ...base, look: 'station', regions: [{ ...base.regions[0], hub: { things: ['@rx/ark/nasycony', '@rx/ep/czajnik'] } }, ...base.regions.slice(1)] });
+    const hc = await M.checkKnowledge(withHub);
+    check('import check: a hub with things and look "station" — no error, no warning', [hc.errors ?? [], hc.warnings ?? []], [[], []]);
+    const mh = await M.memoryBase(withHub);
+    if ('error' in mh) throw new Error(mh.error);
+    const sh = H.readMapHints(mh.lib.settingsEntry()?.data.mapHints);
+    const idh = (r, k) => mh.lib.byImportRef(r, k)?.id;
+    check('import: hub things stored as ids, look kept', [sh.look, JSON.stringify(sh.regions[0].hub?.things), sh.regions[0].hub?.things.length], ['station', JSON.stringify([idh('rx/ark/nasycony', 'worksheet'), idh('rx/ep/czajnik', 'episode')]), 2]);
+    const badHub = await M.checkKnowledge(hintsOf({ ...base, regions: [{ ...base.regions[0], hub: { things: ['@rx/nie-ma'] } }, ...base.regions.slice(1)] }));
+    check('import check: an unknown "@name" in a hub — named with its path', (badHub.warnings ?? []).some((w) => w.includes('mapHints.regions[0].hub.things[0]')), true);
+  }
   const broken = hintsOf({
     ...base,
     regions: [base.regions[0], { ...base.regions[1], regions: [base.regions[1].regions[0], { ...base.regions[1].regions[1], towers: [...base.regions[1].regions[1].towers, '@rx/nie-ma'] }] }],

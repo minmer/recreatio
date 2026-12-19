@@ -33,7 +33,15 @@
     "routesNone": "Keine Stunde und keine Episode führt hier durch.",
     "today": "heutige Stunde",
     "todayOn": "Heute",
-    "todayOff": "Nicht heute"
+    "todayOff": "Nicht heute",
+    "hub": "Im Zentrum",
+    "hubIntro": "Einführung: {name}",
+    "hubKind": {
+      "lab": "Labor: {name}",
+      "story": "Episode: {name}",
+      "path": "Fragenpfad: {name}",
+      "lesson": "Unterricht: {name}"
+    }
   },
   "station": {
     "title": "Hier halten",
@@ -87,27 +95,25 @@
   },
   "legend": {
     "title": "Legende",
-    "chosen": "gewählter Turm — goldener Ring",
     "goal": "Ziel — blaue Fahne",
-    "share": "kräftigere Farbe — mehr erobert",
     "connector": "breites Band über die Grenze — Voraussetzungen zwischen Regionen (breiter = mehr, Winkel: woher wohin)",
     "start": "Start — wo die Welt beginnt",
-    "border": "Linien — Grenzen der Regionen (tiefere erscheinen beim Näherkommen)",
     "heightDiscs": "Höhe = Arbeit vor dir: zuerst die Scheiben (Türme, die darunter noch fehlen), darauf die eigenen Karten",
-    "road": "blasse Linie — ein Selbstlernweg (Hintergrund)",
-    "lead": "helle Linie — der ganze Weg zum gewählten Turm, von dem, was du kannst (oder vom Start)",
-    "route": "farbige Linie mit Fähnchen — eine Episode oder ein Unterricht ab seinem Anfang",
-    "signpost": "Wegweiser — ein Fragenpfad; antippen zeigt seine Schritte als gepunktete Spur",
-    "roles": "Zeichen einer gewählten Folge — nötig (Ring), gelehrt (voll), aufgefrischt (halb), Nebenwissen (kleiner Ring); rot: fehlt noch",
     "badge": "Abzeichen — erobert (voll), begonnen (halb), nicht entdeckt (Ring): drei Anteile, zusammen 100 %; dann Verblassendes, Labore, Routen, Pfade",
-    "board": "Tafel — hier beginnt eine Stunde (eine Fahne: eine Episode)",
-    "towerStates": "Turm — blasse Farbe: unentdeckt, volle Farbe: entdeckt, Ring oben: erobert",
     "relief": "Hügel — hier wartet viel Arbeit; flaches, helles Land — wenig fehlt",
     "ready": "heller Punkt — angreifbar (alles darunter erobert)",
     "helpers": "Figuren am Fuß des gewählten Turms — Hilfe aus den Türmen darunter: voll — erobert, halb — begonnen, leer — unberührt",
-    "chain": "Linien vom gewählten Turm — worauf er steht, bis ganz unten; gestrichelt — was auf ihm aufbaut",
-    "labStates": "Labor — rot: geschlossen (Siegel), Umriss: offen, hell: gemeistert",
-    "defenders": "rote Figuren vor einem Labor — Verteidiger aus den Türmen, die es prüft (eroberte schicken keine)"
+    "roleStructure": "Graublau — Boden, Regionen, Voraussetzungen, Selbstlernwege (leise)",
+    "roleChain": "helleres Graublau — worauf der gewählte Turm steht (durchgezogen), was auf ihm aufbaut (gestrichelt)",
+    "roleKnowledge": "Cyan — Wissen: erobert hell, entdeckt matt; Fortschrittsringe",
+    "roleChoice": "Gold — deine Wahl: der gewählte Turm, der eine Weg dorthin, deine Marke",
+    "roleAttention": "Bernstein — Achtung: verblassend, ein Hinweis, ein fehlender nötiger Turm",
+    "roleObstacle": "Rot — Hindernis: Siegel eines Labors, Wächter, eine falsche Antwort",
+    "roleClass": "Violett — Klasse: Stunden und Sitzungen (quadratische Tafeln)",
+    "roleStory": "Magenta, dann Limette — die Route einer Geschichte ab ihrem Tor",
+    "rolePath": "Eisblau, gepunktet — ein Fragenpfad (Rauten-Wegweiser)",
+    "roleRegion": "schwache Bodentönung — die Gruppe einer Region (nie auf Linien oder Türmen)",
+    "hub": "Zentrum — die Mitte einer Region: Fortschrittsring, ringsum ihre Labore (Sechsecke), Tore der Geschichten, Wegweiser und Tafeln"
   },
   "building": {
     "lab": "Labor: {name}",
@@ -232,7 +238,8 @@
     "time": {
       "min": "{count} Min.",
       "hours": "{count} Std."
-    }
+    },
+    "hub": "Zentrum von {name}: {done} von {total} erobert"
   },
   "battle": {
     "size": {

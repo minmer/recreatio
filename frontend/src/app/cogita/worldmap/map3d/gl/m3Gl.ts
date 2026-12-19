@@ -154,6 +154,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     const fineChanged = model.terrain.fineV !== lastFineV;
     lastFineV = model.terrain.fineV;
     ground.frame(f.detail.subBorders, f.detail.contours, amp, f.ripple ? 1 : 0, model.terrain.ampRef);
+    ground.tint(anim.tintAt(now));
     ground.reveal(anim.revealAt(now), mixRgb(pal.lit, [255, 255, 255], 0.45));
     const pxK = (2 * Math.tan((FOV * Math.PI) / 360)) / Math.max(1, vp.h);
     ribbons.frame(pxK);

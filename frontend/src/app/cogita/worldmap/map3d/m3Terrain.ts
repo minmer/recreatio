@@ -17,6 +17,7 @@
 
 import type { Box, M3Region, M3Relief } from './m3Types';
 import { massifAmp, noiseOf } from './m3Relief';
+import type { IslandWarp } from '../regions/rgWarp';
 
 /** The plateau of the land, the beach, the sea floor (world units). */
 export const PLATEAU = 6;
@@ -164,15 +165,138 @@ function bilinear(t: { readonly x0: number; readonly y0: number; readonly step: 
 const nowMs = (): number => (typeof performance === 'undefined' ? Date.now() : performance.now());
 
 /**
+ * Signed distance (world units, > 0 inside) to the outline of a 0/1 mask on a grid of `step`, by a two-pass chamfer transform
+ * (1, √2 per step; within ~8 % of the true distance — the field is blurred afterwards), clamped to ±cap.
+ */
+export function signedDistance(mask: Uint8Array, nx: number, ny: number, step: number, cap: number): Float32Array {
+  const n = nx * ny;
+  const D2 = Math.SQRT2;
+  const pass = (want: number): Float32Array => {
+    /* Distance (in steps) from each cell with mask === want to the nearest cell without. */
+    const d = new Float32Array(n);
+    const big = cap / step + 2;
+    for (let k = 0; k < n; k += 1) d[k] = mask[k] === want ? big : 0;
+    for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
+      const k = j * nx + i;
+      if (d[k] === 0) continue;
+      let v = d[k]!;
+      if (i > 0) v = Math.min(v, d[k - 1]! + 1);
+      if (j > 0) { v = Math.min(v, d[k - nx]! + 1); if (i > 0) v = Math.min(v, d[k - nx - 1]! + D2); if (i < nx - 1) v = Math.min(v, d[k - nx + 1]! + D2); }
+      d[k] = v;
+    }
+    for (let j = ny - 1; j >= 0; j -= 1) for (let i = nx - 1; i >= 0; i -= 1) {
+      const k = j * nx + i;
+      if (d[k] === 0) continue;
+      let v = d[k]!;
+      if (i < nx - 1) v = Math.min(v, d[k + 1]! + 1);
+      if (j < ny - 1) { v = Math.min(v, d[k + nx]! + 1); if (i < nx - 1) v = Math.min(v, d[k + nx + 1]! + D2); if (i > 0) v = Math.min(v, d[k + nx - 1]! + D2); }
+      d[k] = v;
+    }
+    return d;
+  };
+  const din = pass(1), dout = pass(0);
+  const out = new Float32Array(n);
+  /* The outline lies half a step between an inside and an outside cell. */
+  for (let k = 0; k < n; k += 1) out[k] = clamp(mask[k] === 1 ? (din[k]! - 0.5) * step : -(dout[k]! - 0.5) * step, -cap, cap);
+  return out;
+}
+
+/** How strongly the territories are blurred (σ in cell spacings), how far the shape field moves their coast (cell spacings). */
+export const TERRITORY_BLUR = 0.4;
+const SHAPE_K = 0.5;
+/** Islets: at most this many, radius in cell spacings. */
+const ISLETS = 2;
+const ISLET_R = [0.17, 0.27] as const;
+
+/** Under the warp the discs still hold this much land (world units less than their radius): a road (72) keeps ≥ 18 either side. */
+const DISC_FLOOR = 54;
+
+/**
+ * 2026-12-19 (the natural island) — the territories as a SOFT land field: the signed distance to the union of their hex cells, blurred
+ * strongly (σ ≈ TERRITORY_BLUR cell spacings: no hex scallops, no corners), joined (max) with the smoothed discs (`depth`); the whole
+ * is then sampled at p − warp(p) (the island's warp, the same that bends the region borders: the long straight runs of the hex outline
+ * and of rows of towers along it become bays and capes) and shifted by the shape field — never below the raw discs less DISC_FLOOR
+ * (towers, buildings and roads stay on land; the footprints are kept afterwards). Then one or two islets out in open water (seeded,
+ * never touching the coast). Deterministic: integer-seeded noise only.
+ */
+function territoryInto(depth: Float32Array, rawDiscs: Float32Array, g: { readonly x0: number; readonly y0: number; readonly step: number; readonly nx: number; readonly ny: number }, cells: readonly Disc[], w: IslandWarp, beach: number): void {
+  const { x0, y0, step, nx, ny } = g;
+  const n = nx * ny, CS = w.spacing;
+  const bx: Box = [x0, y0, x0 + (nx - 1) * step, y0 + (ny - 1) * step];
+  const b = bucketsOf(cells, bx, 160, 0);
+  /* Inside the union of the cells or not; then the signed distance to its outline (a chamfer transform: deep inside is deep land). */
+  const inside = new Uint8Array(n);
+  for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) inside[j * nx + i] = depthIn(b, x0 + i * step, y0 + j * step) > 0 ? 1 : 0;
+  const raw = signedDistance(inside, nx, ny, step, DEPTH_RANGE);
+  const soft = blur(raw, nx, ny, Math.max(1, Math.round((TERRITORY_BLUR * CS) / step / 0.8)));
+  for (let k = 0; k < n; k += 1) if (depth[k]! > soft[k]!) soft[k] = depth[k]!;
+  let cx = 0, cy = 0;
+  for (const c of cells) { cx += c[0]; cy += c[1]; }
+  cx /= cells.length; cy /= cells.length;
+  for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
+    const x = x0 + i * step, y = y0 + j * step;
+    const d = w.at(x, y);
+    const k = j * nx + i;
+    const v = Math.max(bilinear(g, soft, x - d[0], y - d[1]) + w.shape(x, y) * SHAPE_K * CS, rawDiscs[k]! - DISC_FLOOR);
+    depth[k] = clamp(v, -DEPTH_RANGE, DEPTH_RANGE);
+  }
+  /* Islets: along a seeded direction from the middle, beyond the outermost land, where the open sea has room. */
+  const rnd = (k: number) => { const s = w.shape(cx + 977 * k, cy - 613 * k); return (s + 1) / 2; };
+  const placed: [number, number, number][] = [];
+  for (let q = 0; q < ISLETS * 3 && placed.length < ISLETS; q += 1) {
+    const a = rnd(q + 1) * 12.566 + q * 2.39996, dx = Math.cos(a), dy = Math.sin(a);
+    let last = -1;
+    for (let s = 0; ; s += step) {
+      const x = cx + dx * s, y = cy + dy * s;
+      if (x < bx[0] || y < bx[1] || x > bx[2] || y > bx[3]) break;
+      if (bilinear(g, depth, x, y) > 0) last = s;
+    }
+    if (last < 0) continue;
+    const r = CS * (ISLET_R[0] + (ISLET_R[1] - ISLET_R[0]) * rnd(q + 11));
+    for (let s = last + r + beach + 0.25 * CS; ; s += step) {
+      const x = cx + dx * s, y = cy + dy * s;
+      if (x - r - beach < bx[0] || y - r - beach < bx[1] || x + r + beach > bx[2] || y + r + beach > bx[3]) break;
+      /* Open water all round (well beyond the beach) and away from the other islets. */
+      let open = placed.every((p) => Math.hypot(p[0] - x, p[1] - y) > p[2] + r + 0.5 * CS);
+      for (let t = 0; t < 16 && open; t += 1) {
+        const an = (t / 16) * Math.PI * 2;
+        for (const rr of [0, r * 0.6, r + beach + 0.2 * CS]) if (bilinear(g, depth, x + Math.cos(an) * rr, y + Math.sin(an) * rr) > -beach - 8) { open = false; break; }
+      }
+      if (!open) continue;
+      placed.push([x, y, r]);
+      break;
+    }
+  }
+  for (const [ix, iy, r] of placed) {
+    const R = r * 1.5 + step;
+    const i0 = clamp(Math.floor((ix - R - x0) / step), 0, nx - 1), i1 = clamp(Math.ceil((ix + R - x0) / step), 0, nx - 1);
+    const j0 = clamp(Math.floor((iy - R - y0) / step), 0, ny - 1), j1 = clamp(Math.ceil((iy + R - y0) / step), 0, ny - 1);
+    for (let j = j0; j <= j1; j += 1) for (let i = i0; i <= i1; i += 1) {
+      const x = x0 + i * step, y = y0 + j * step, d = w.at(x, y);
+      /* The islet's own shape: the warp's detail at a third, so it is no disc. */
+      const v = r - Math.hypot(x + d[0] * 0.35 - ix, y + d[1] * 0.35 - iy) + w.shape(x * 3, y * 3) * r * 0.2;
+      const k = j * nx + i;
+      if (v > depth[k]!) depth[k] = v;
+    }
+  }
+}
+
+/**
  * The grid over `box` (plus a margin of sea) with about `target` vertices: land depth and base height per vertex.
  * r8 Part 3 fix — a natural coast: the land is a union of discs (a chain of round lumps), so its depth is blurred over `smooth`
  * world units and shaped by a low-frequency noise seeded by the island (`seed`: gentle bays and capes); the coast never retreats
  * more than 0.6 × smooth from the discs, and everything in `keep` (towers, fortresses, buildings: x, y, r) keeps its footprint plus
  * the beach and a margin on land. Without `smooth`: the discs as they are.
  */
-export function landGridOf(o: { readonly box: Box; readonly land: readonly Disc[]; readonly beach: number; readonly target: number; readonly smooth?: number; readonly seed?: number; readonly keep?: readonly Disc[] }): LandGrid {
+export function landGridOf(o: {
+  readonly box: Box; readonly land: readonly Disc[]; readonly beach: number; readonly target: number; readonly smooth?: number; readonly seed?: number; readonly keep?: readonly Disc[];
+  /** 2026-12-19 (the natural island) — the territories (hex-cell discs) and the island's warp: a soft field joined to the discs. */
+  readonly territory?: readonly Disc[]; readonly warp?: IslandWarp;
+}): LandGrid {
   const t0 = nowMs();
-  const pad = o.beach + 60;
+  const soft = o.territory !== undefined && o.territory.length > 0 && o.warp !== undefined && (o.smooth ?? 0) > 0;
+  /* With territories: room for an islet or two beyond the coast. */
+  const pad = o.beach + 60 + (soft ? 0.5 * o.warp!.spacing : 0);
   const bx: Box = [o.box[0] - pad, o.box[1] - pad, o.box[2] + pad, o.box[3] + pad];
   const W = bx[2] - bx[0], H = bx[3] - bx[1];
   const step = Math.max(3, Math.sqrt((W * H) / Math.max(1000, o.target)));
@@ -191,6 +315,7 @@ export function landGridOf(o: { readonly box: Box; readonly land: readonly Disc[
       const k = j * nx + i;
       depth[k] = clamp(Math.max(depth[k]! + noise(bx[0] + i * step, bx[1] + j * step) * sm * 0.45, raw[k]! - sm * 0.6), -DEPTH_RANGE, DEPTH_RANGE);
     }
+    if (soft) territoryInto(depth, raw, { x0: bx[0], y0: bx[1], step, nx, ny }, o.territory!, o.warp!, o.beach);
     for (const f of o.keep ?? []) {
       const R = f[2] + o.beach + 24;
       const i0 = clamp(Math.floor((f[0] - R - bx[0]) / step), 0, nx - 1), i1 = clamp(Math.ceil((f[0] + R - bx[0]) / step), 0, nx - 1);

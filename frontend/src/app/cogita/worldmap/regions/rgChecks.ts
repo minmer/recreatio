@@ -16,6 +16,7 @@
  *   labNoPlace      a lab (worksheet) with no tower and no "at" (no building)
  *   pathNoTowers    a question path with no tower step and no tower anchor (no signpost)
  *   lessonNoTowers  a class session whose items link no tower (no route)
+ *   hubTwice        2026-12-19 — a thing (lab, path, episode, lesson) listed in the hubs of two regions (the first listing wins)
  * </code>
  */
 
@@ -23,7 +24,7 @@ import { t } from '../../../core/i18n';
 import { hintRefs, HINT_DEPTH, NO_HINTS, ROLE_KEYS, type HintWant, type MapHints, type RegionHint } from './rgHints';
 import { storyOf, type LayersInput } from './rgLayers';
 
-export const VIEW_CHECKS = ['unknownRef', 'regionEmpty', 'towerTwice', 'regionLoose', 'storyNoTowers', 'storyRoleTwice', 'storySideNeeded', 'labNoPlace', 'pathNoTowers', 'lessonNoTowers'] as const;
+export const VIEW_CHECKS = ['unknownRef', 'regionEmpty', 'towerTwice', 'regionLoose', 'storyNoTowers', 'storyRoleTwice', 'storySideNeeded', 'labNoPlace', 'pathNoTowers', 'lessonNoTowers', 'hubTwice'] as const;
 export type ViewCheckCode = (typeof VIEW_CHECKS)[number];
 
 export interface ViewWarning {
@@ -43,6 +44,8 @@ export interface ViewCheckInput extends LayersInput {
   readonly areaTowers?: (area: string) => readonly string[] | undefined;
   /** How a tower or document is named in a message (the lasting name "@…" or its label). */
   readonly label?: (id: string) => string;
+  /** 2026-12-19 — what a hub's intro may name (a flow or slides); `undefined`: not checked. */
+  readonly isIntro?: (id: string) => boolean;
 }
 
 /** A region is loose when fewer than this many prerequisites per tower stay inside it (and it holds at least LOOSE_MIN_TOWERS towers). */
@@ -76,7 +79,7 @@ function deepestOf(nodes: readonly Node[]): Map<string, number> {
 
 const WANT_KEY: Readonly<Record<HintWant, string>> = {
   tower: 'cogitaMapView.want.tower', area: 'cogitaMapView.want.area', towerOrArea: 'cogitaMapView.want.towerOrArea',
-  episode: 'cogitaMapView.want.episode', route: 'cogitaMapView.want.route', worksheet: 'cogitaMapView.want.worksheet', placed: 'cogitaMapView.want.placed'
+  episode: 'cogitaMapView.want.episode', route: 'cogitaMapView.want.route', worksheet: 'cogitaMapView.want.worksheet', placed: 'cogitaMapView.want.placed', flow: 'cogitaMapView.want.flow'
 };
 
 export function viewChecks(input: ViewCheckInput): ViewWarning[] {
@@ -94,7 +97,7 @@ export function viewChecks(input: ViewCheckInput): ViewWarning[] {
   const isArea = (id: string) => input.areaTowers?.(id) !== undefined;
   const fits: Readonly<Record<HintWant, (id: string) => boolean>> = {
     tower: input.isTower, area: isArea, towerOrArea: (id) => input.isTower(id) || isArea(id),
-    episode: (id) => episodes.has(id), route: (id) => episodes.has(id) || lessons.has(id), worksheet: (id) => labs.has(id), placed: (id) => placed.has(id)
+    episode: (id) => episodes.has(id), route: (id) => episodes.has(id) || lessons.has(id), worksheet: (id) => labs.has(id), placed: (id) => placed.has(id), flow: input.isIntro ?? (() => true)
   };
   for (const r of hintRefs(input.rawHints)) {
     if (!fits[r.want](r.ref)) add('unknownRef', { ref: name(r.ref), want: t(WANT_KEY[r.want]) }, [r.ref], r.path);
@@ -116,6 +119,16 @@ export function viewChecks(input: ViewCheckInput): ViewWarning[] {
       const had = direct.get(key);
       if (had === undefined) direct.set(key, { depth: n.depth, path: `${n.path}.towers[${j}]` });
       else add('towerTwice', { tower: name(tw), first: had.path }, [tw], `${n.path}.towers[${j}]`);
+    });
+  }
+  /* 2026-12-19 — the same thing in the hubs of two regions (the first listing wins, `rgHubs.ts`). */
+  const hubFirst = new Map<string, string>();
+  for (const n of nodes) {
+    (n.hint.hub?.things ?? []).forEach((th, j) => {
+      const where = `${n.path}.hub.things[${j}]`;
+      const had = hubFirst.get(th);
+      if (had === undefined) hubFirst.set(th, where);
+      else add('hubTwice', { thing: name(th), first: had }, [th], where);
     });
   }
   /* A region whose towers hardly need each other: under LOOSE_PER_TOWER prerequisites inside per tower (from LOOSE_MIN_TOWERS towers). */

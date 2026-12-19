@@ -28,6 +28,8 @@ export const WAIT_MAX = 700;
 export const LEAVE_MS = 700;
 /** r9: how long the scan of a newly focused region runs. */
 export const REVEAL_MS = 1100;
+/** 2026-12-19 (owner: "not radically but in a fluent transition") — region tints move from the old focus to the new one over this time. */
+export const TINT_MS = 700;
 
 /** The height at progress u (eased) from → to: disc by disc through the discs, smoothly above them (`rgEffort.stackHeight`). */
 export function stackHeight(u: number, from: number, to: number, disc: number, discs: number): number {
@@ -58,6 +60,7 @@ export class M3Anim {
   private gatherKey = '';
   private revealKey: string | null = null;
   private revealAnim = { x: 0, y: 0, r: 1, t0: 0 };
+  private tintT0 = 0;
   until = 0;
 
   /** New tower targets (in stagger order); returns how many started to move. */
@@ -166,6 +169,8 @@ export class M3Anim {
     if (focus === this.revealKey) return;
     const first = this.first;
     this.revealKey = focus;
+    this.tintT0 = first || motion !== 'full' ? 0 : now;
+    if (this.tintT0 > 0) this.until = Math.max(this.until, now + TINT_MS);
     if (focus === null || box === null) return;
     /* From the tapped point when it lies in the region's box (a click), else from the middle (keyboard, list, back). */
     const inBox = origin !== null && origin.x >= box[0] && origin.x <= box[2] && origin.y >= box[1] && origin.y <= box[3];
@@ -173,6 +178,12 @@ export class M3Anim {
     const r = Math.max(Math.hypot(box[0] - x, box[1] - y), Math.hypot(box[2] - x, box[1] - y), Math.hypot(box[0] - x, box[3] - y), Math.hypot(box[2] - x, box[3] - y));
     this.revealAnim = { x, y, r, t0: first || motion !== 'full' ? 0 : now };
     if (this.revealAnim.t0 > 0) this.until = Math.max(this.until, now + REVEAL_MS);
+  }
+  /** How far the region tints are from the previous focus to this one (0 … 1, eased; 1 = done or nothing moving). */
+  tintAt(now: number): number {
+    if (this.tintT0 === 0) return 1;
+    const k = clamp01((now - this.tintT0) / TINT_MS);
+    return k * k * (3 - 2 * k);
   }
   /** The reveal now: centre, reach and progress (0 … 1; 1 done). */
   revealAt(now: number): { readonly x: number; readonly y: number; readonly r: number; readonly k: number } {

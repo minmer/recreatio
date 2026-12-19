@@ -42,7 +42,7 @@ import { scoreColour, scoreHue } from '../scoreColour';
 import { MAP_LIGHTS, type MapLight, type MapPalette } from './wmDaylight';
 import { clamp01, DOT_OF, easeInOut, FLASH_MS, PTS_MS, scheduleOf, type PlaySchedule, type WorldPlayback } from './wmViews';
 import { zoomFor, type SharedCam } from '../follow/followModel';
-import { COUNT_MS, drawBorders, drawChain, drawMarks, drawNames, drawPulse, drawRoads, drawRoutes, drawStops, ease, FLAT, haloOn, inkOn, paintRelief, paintTints, planNames, PULSE_MS, READY, stopBoxes, tintKey, towerNameSet, type PlannedName, type RegionLayer, type RgTarget, type RouteHits, type ScreenBox } from './regions/rgDraw';
+import { COUNT_MS, drawBorders, drawChain, drawDocks, drawHubs, drawMarks, drawNames, drawPulse, drawRoads, drawRoutes, drawStops, ease, FLAT, haloOn, inkOn, paintRelief, paintTints, planNames, PULSE_MS, READY, stopBoxes, tintKey, towerNameSet, type PlannedName, type RegionLayer, type RgTarget, type RouteHits, type ScreenBox } from './regions/rgDraw';
 import { growMs, reliefOf, stackHeight, staggerMs, type ReliefGrid } from './regions/rgEffort';
 import { HeightAnimator, PickedPillars } from './wmRenderer';
 
@@ -552,6 +552,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   const drawnRef = useRef<DrawnPillar[]>([]);
   /* 2026-12-18 — the map: where its buildings stand on the screen (for taps). */
   const buildingsRef = useRef<{ readonly id: string; readonly box: ScreenBox; readonly pick: boolean }[]>([]);
+  /** 2026-12-19 (map round 3) — where the hubs stand on the screen (hover and taps). */
+  const hubsRef = useRef<{ readonly key: string; readonly box: ScreenBox }[]>([]);
   /*
     2026-12-18 (round 4) — the map: per tower its animated height factor (from → to, starting at t0, staggered), the
     badges' shown shares counting up after a change, the regions whose conquered share just rose (a short pulse), and where the
@@ -1032,6 +1034,10 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       const shownArea = new Map(regions.areas.map((a) => [a.key, a.force ? 1 : 0] as const));
       /* Round 5: the chosen tower's foundation on the ground (under the routes and the pillars). */
       canvas.dataset.wmRgChain = regions.chain === null ? '' : String(drawChain(ctx, v, regions.chain, pal));
+      /* 2026-12-19: the hubs (plaza, rings, spokes while focused) under the routes; the chosen lab's docking lines. */
+      hubsRef.current = drawHubs(ctx, v, regions, pal, size.w, size.h);
+      canvas.dataset.wmRgHubs = String(hubsRef.current.length);
+      canvas.dataset.wmRgDocks = String(drawDocks(ctx, v, regions, pal));
       const rh = drawRoutes(ctx, v, regions, pal);
       canvas.dataset.wmRgRoutes = String(rh.count);
       canvas.dataset.wmRgRouteSigns = rh.signs.map((x) => x.id).join(' ');
@@ -1884,6 +1890,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     if (sg !== undefined) return { target: { kind: 'route', id: sg.id }, box: sg.box };
     const bd = buildingsRef.current.find((b) => inBox(b.box, m + 2));
     if (bd !== undefined) return { target: { kind: 'building', id: bd.id }, box: bd.box };
+    const hb = hubsRef.current.find((b) => inBox(b.box, m + 2));
+    if (hb !== undefined) return { target: hb.key === '~start' ? { kind: 'start' } : { kind: 'hub', key: hb.key }, box: hb.box };
     if (regions.level > 0) {
       let id = hit(x, y);
       const g = gridRef.current;
@@ -1910,7 +1918,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   };
   /** The probe's box in CSS px of the stage (the canvas may be drawn smaller on a phone). */
   const rgCss = (b: ScreenBox): ScreenBox => { const k = (canvasRef.current?.clientWidth ?? size.w) / Math.max(1, size.w); return [b[0] * k, b[1] * k, b[2] * k, b[3] * k]; };
-  const rgKey = (tg: RgTarget | null): string => (tg === null ? '' : tg.kind === 'ground' ? `g:${Math.round(tg.x / 12)},${Math.round(tg.y / 12)}` : tg.kind === 'region' || tg.kind === 'connector' ? `${tg.kind}:${tg.key}` : tg.kind === 'start' ? 'start' : `${tg.kind}:${tg.id}`);
+  const rgKey = (tg: RgTarget | null): string => (tg === null ? '' : tg.kind === 'ground' ? `g:${Math.round(tg.x / 12)},${Math.round(tg.y / 12)}` : tg.kind === 'region' || tg.kind === 'connector' || tg.kind === 'hub' ? `${tg.kind}:${tg.key}` : tg.kind === 'start' ? 'start' : `${tg.kind}:${tg.id}`);
   /** 2026-11-10 — eine Gabelung oder ein Tor unter dem Zeiger. */
   const hitJunction = (x: number, y: number): string | null => {
     const c = camRef.current;

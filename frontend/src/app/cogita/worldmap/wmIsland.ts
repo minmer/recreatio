@@ -20,12 +20,19 @@ export interface IslandInput {
   readonly tracks: readonly { readonly points: readonly number[] }[];
   /** 2026-12-18 (the map) — more land as given discs (no clearing around them). Absent without them. */
   readonly land?: readonly { readonly x: number; readonly y: number; readonly r: number }[];
+  /**
+   * 2026-12-19 (the natural island) — the territories as discs (a hex cell each: centre and circumradius). Not land here: the 3D
+   * terrain blurs them strongly and bends them with the island's warp (`m3Terrain.landGridOf`). Absent without territories.
+   */
+  readonly territory?: readonly { readonly x: number; readonly y: number; readonly r: number }[];
 }
 
 interface Island {
   /** Das Land (der Strand: dieselben Scheiben, um BEACH grösser, darunter gemalt). */
   readonly land: readonly Disc[];
   readonly trees: readonly Tree[];
+  /** 2026-12-19 — the territory discs as given (empty without them). */
+  readonly territory: readonly Disc[];
 }
 
 /** Wie weit das Land über eine Säule hinausreicht, wie breit der Strand ist (Einheiten). */
@@ -63,7 +70,8 @@ export function islandOf(input: IslandInput): Island {
       for (let j = 0; j <= n; j += 1) land.push([p[i - 2] + ((p[i] - p[i - 2]) * j) / n, p[i - 1] + ((p[i + 1] - p[i - 1]) * j) / n, 72]);
     }
   }
-  if (land.length === 0) return { land, trees: [] };
+  const territory: Disc[] = (input.territory ?? []).map((d) => [d.x, d.y, d.r] as const);
+  if (land.length === 0) return { land, trees: [], territory };
 
   /* Ein Raster für die Prüfungen (Land, Säulen, Gleise). */
   const cell = 120;
@@ -111,9 +119,9 @@ export function islandOf(input: IslandInput): Island {
       all.push({ t: [x, y, 9 + hash(gx, gy, 4) * 6], k: hash(gx, gy, 5) });
     }
   }
-  if (all.length <= MAX_TREES) return { land, trees: all.map((a) => a.t) };
+  if (all.length <= MAX_TREES) return { land, trees: all.map((a) => a.t), territory };
   const cut = all.map((a) => a.k).sort((a, b) => a - b)[MAX_TREES - 1];
   const trees: Tree[] = [];
   for (const a of all) if (a.k <= cut && trees.length < MAX_TREES) trees.push(a.t);
-  return { land, trees };
+  return { land, trees, territory };
 }

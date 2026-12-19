@@ -48,6 +48,63 @@ export function contrast(a: Rgb, b: Rgb): number {
 export const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export const rgbCss = (c: Rgb): string => `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
 
+/* -- 2026-12-19 (map round 3, §4) — ONE COLOUR SYSTEM ------------------------------------------------------------------------- */
+/*
+  One hue = one meaning; brightness = state; line style = kind; width = importance. Quiet by default: ground, regions,
+  prerequisites, self-study lanes and roads are neutral grey-blue — colour is earned. At most two coloured line kinds at once (the way
+  to the chosen tower and the one chosen route). The dark values are the spec's; the light variant inverts the lightness (HSL) and
+  keeps hue and saturation. Region colour touches the ground only, never lines, towers or routes.
+*/
+
+/** The roles and their dark values. */
+export const ROLE_HEX = {
+  ground: '#0B0F17', lattice: '#131B28', structure: '#2A3547', chain: '#3A4A60',
+  knowledge: '#2FD6EA', choice: '#FFC24A', attention: '#F2A33A', obstacle: '#E5484D', klass: '#8E7CFF',
+  story: '#FF3DA6', story2: '#B6FF3D', path: '#CFE8FF'
+} as const;
+export type Role = keyof typeof ROLE_HEX;
+/** The four group tints of the region ground (desaturated) and their most opacity. Regions inside a group vary in lightness only. */
+export const GROUP_TINT_HEX = ['#1B2A44', '#17323A', '#2B3322', '#33233A'] as const;
+export const GROUP_TINT_MAX = 0.14;
+
+const hexToRgb = (h: string): Rgb => { const s = h.replace('#', ''); return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)]; };
+
+/** sRGB ↔ HSL (h 0–360, s and l 0–1). */
+export function rgbToHsl(c: Rgb): [number, number, number] {
+  const r = c[0] / 255, g = c[1] / 255, b = c[2] / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (d === 0) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+export function hslToRgb(h: number, s: number, l: number): Rgb {
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+}
+/** The light variant of a dark colour: lightness inverted, hue and saturation kept. */
+export const invertLightness = (c: Rgb): Rgb => { const [h, s, l] = rgbToHsl(c); return hslToRgb(h, s, 1 - l); };
+
+/** A role's colour in the dark or the light variant. */
+export function roleColour(role: Role, theme: 'light' | 'dark'): Rgb {
+  const c = hexToRgb(ROLE_HEX[role]);
+  return theme === 'dark' ? c : invertLightness(c);
+}
+
+/** The colours of story routes when a story names none (its own `colour` still wins): magenta, then lime. */
+export const storyPalette = (theme: 'light' | 'dark'): readonly Rgb[] => [roleColour('story', theme), roleColour('story2', theme)];
+
+/**
+ * A region's ground tint: its group's tint (by the top region's index), lighter or darker by its place among its siblings (never
+ * another hue). `step`: −1 … 1. Mixed into the ground at most GROUP_TINT_MAX by the caller.
+ */
+export function groupTint(group: number, step: number, theme: 'light' | 'dark'): Rgb {
+  const base = hexToRgb(GROUP_TINT_HEX[((group % 4) + 4) % 4]!);
+  const [h, s, l] = rgbToHsl(theme === 'dark' ? base : invertLightness(base));
+  return hslToRgb(h, s, Math.max(0.04, Math.min(0.96, l + Math.max(-1, Math.min(1, step)) * 0.06)));
+}
+
 /** Hell und dunkel: die Helligkeit und Sättigung der Linien — und ihrer Vertiefungen. */
 const TONE = {
   light: { L: 0.46, C: 0.19, deepL: 0.62, deepC: 0.14 },
@@ -61,10 +118,23 @@ export interface LineColour {
 }
 
 /**
- * DIE FARBE JEDER LINIE: grosse Linien in fester Reihenfolge (die längsten zuerst, dann nach Kennung) je ein Farbton im
- * goldenen Winkel; eine Vertiefung den Farbton der Linie, die sie am häufigsten ruft, heller.
+ * DIE FARBE JEDER LINIE — 2026-12-19 (map round 3, §4): every self-study lane is the neutral structure colour (no hue per line:
+ * the way to a chosen tower is drawn gold by the renderer, a story route takes the story palette). `hue` stays the structure hue;
+ * `deep` still marks deepenings (their lanes are ordered after the big lines). The golden-angle hues of 2026-11-09 are `lineHues`.
  */
 export function lineColours(lines: Lines, theme: 'light' | 'dark'): Map<string, LineColour> {
+  const color = roleColour('structure', theme);
+  const hue = rgbToHsl(color)[0];
+  const out = new Map<string, LineColour>();
+  for (const l of [...lines.lines.values()].sort((a, b) => (a.id < b.id ? -1 : 1))) out.set(l.id, { hue, color, deep: l.deepening });
+  return out;
+}
+
+/**
+ * The former per-line hues (2026-11-09: big lines in a fixed order, each its own golden-angle hue; a deepening the hue of the line
+ * that calls it most, lighter) — kept for comparisons; the map no longer draws them.
+ */
+export function lineHues(lines: Lines, theme: 'light' | 'dark'): Map<string, LineColour> {
   const tone = TONE[theme];
   const big = [...lines.lines.values()].filter((l) => !l.deepening)
     .sort((a, b) => b.sections.length - a.sections.length || (a.id < b.id ? -1 : 1));

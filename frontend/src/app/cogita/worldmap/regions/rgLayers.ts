@@ -165,6 +165,12 @@ export interface LayerAnchor {
   readonly kind: 'lab' | 'story' | 'path' | 'lesson';
   readonly towers: readonly string[];
   readonly at?: string;
+  /** 2026-12-19 — the towers that decide its home hub (a lab: what it needs; a story: its taught towers; default: `towers`). */
+  readonly core?: readonly string[];
+  /** 2026-12-19 — `at` comes from the hints (it stands at that tower, never in a hub). */
+  readonly pinned?: boolean;
+  /** 2026-12-19 — a story's start tower named in its hint (it decides the home hub). */
+  readonly start?: string;
 }
 
 export interface MapLayers {
@@ -296,12 +302,19 @@ export function layersOf(input: LayersInput): MapLayers {
   const paths = (input.paths ?? []).map((p) => pathOf(input, p)).filter((x): x is PathLayer => x !== null);
   const lessons = (input.lessons ?? []).map((s) => lessonOf(input, s)).filter((x): x is LessonLayer => x !== null);
   const anchors: LayerAnchor[] = [
-    ...labs.map((l): LayerAnchor => ({ id: l.id, kind: 'lab', towers: uniq([...l.needs, ...l.uses]), ...(l.anchor.kind === 'at' ? { at: l.anchor.tower } : {}) })),
-    ...stories.map((s): LayerAnchor => ({ id: s.id, kind: 'story', towers: s.stations.map((x) => x.tower), ...(s.at === undefined ? {} : { at: s.at }) })),
+    ...labs.map((l): LayerAnchor => ({ id: l.id, kind: 'lab', towers: uniq([...l.needs, ...l.uses]), ...(l.needs.length > 0 ? { core: l.needs } : {}), ...(l.anchor.kind === 'at' ? { at: l.anchor.tower } : {}) })),
+    ...stories.map((s): LayerAnchor => ({ id: s.id, kind: 'story', towers: s.stations.map((x) => x.tower), ...(() => { const c = s.stations.filter((x) => x.role === 'taught').map((x) => x.tower); return c.length > 0 && c.length < s.stations.length ? { core: c } : {}; })(), ...(s.at === undefined ? {} : { at: s.at }) })),
     ...paths.map((p): LayerAnchor => ({ id: p.id, kind: 'path', towers: p.steps, ...(p.anchor === undefined ? {} : { at: p.anchor }) })),
     ...lessons.map((l): LayerAnchor => ({ id: l.id, kind: 'lesson', towers: l.towers, ...(l.at === undefined ? {} : { at: l.at }) }))
   ];
-  return { stories, labs, paths, lessons, anchors };
+  /* 2026-12-19 — `at` given in the hints pins a thing to its tower (no hub); a story's own start tower decides its home hub. */
+  const hints = input.hints ?? NO_HINTS;
+  const pinned = anchors.map((a): LayerAnchor => {
+    const at = hints.at.get(a.id);
+    const start = a.kind === 'story' ? hints.stories.get(a.id)?.start : undefined;
+    return { ...a, ...(at !== undefined && input.isTower(at) ? { pinned: true } : {}), ...(start !== undefined && start !== EDGE && input.isTower(start) ? { start } : {}) };
+  });
+  return { stories, labs, paths, lessons, anchors: pinned };
 }
 
 /* -- Adapters from the stored documents (phase 2 wires them in `useMapData.ts`; the import uses them too) ---------------- */

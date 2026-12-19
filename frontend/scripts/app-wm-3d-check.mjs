@@ -190,6 +190,16 @@ for (const NP of [86, 600]) {
   check(`builder ${NP}: a conquered tower is a low plinth with its band, washed towers keep 0–1`, leaf.towers.every((t) => !t.conquered || t.height <= 2.6 + 1e-6) && leaf.towers.every((t) => t.wash >= 0 && t.wash <= 1 && t.band.length === 3));
   check(`builder ${NP}: deepest regions have rings, every region a tint`, isl.regions.filter((r) => r.leaf).every((r) => r.rings.length > 0 && r.rings.every((g) => g.length >= 6 && g.length % 2 === 0)) && isl.regions.every((r) => r.tint.length === 3));
   check(`builder ${NP}: ribbons are polylines with a width; lanes only below the island level`, [isl, leaf, levels.tower].every((i) => i.ribbons.every((r) => r.points.length >= 4 && r.points.length % 2 === 0 && r.width > 0)) && !isl.ribbons.some((r) => r.kind === 'lane'));
+  /* 2026-12-19 (map round 3, §4): one colour system — lanes neutral (structure), the way to the chosen tower one gold line, the roles handed over; no hubs and no look without the hints. */
+  {
+    const ins = [isl, levels.top, leaf, levels.tower];
+    const lanes = ins.flatMap((i) => i.ribbons.filter((r) => r.kind === 'lane'));
+    const gold = (i) => i.roles.choice.join(',');
+    const strongLanes = lanes.filter((r) => r.strength >= 1);
+    check(`builder ${NP}: roles handed over; lanes one neutral colour, strong lanes and the way gold (the choice role)`, ins.every((i) => i.roles !== undefined && Array.isArray(i.hubs) && i.hubs.length === 0 && i.look === undefined)
+      && new Set(lanes.filter((r) => r.strength < 1).map((r) => r.colour.map(Math.round).join(','))).size <= 1
+      && strongLanes.every((r) => r.colour.join(',') === gold(isl)) && ins.flatMap((i) => i.ribbons.filter((r) => r.kind === 'way')).every((r) => r.colour.join(',') === gold(isl)), `${lanes.length} lanes, ${strongLanes.length} strong`);
+  }
   const allLabs = [isl, levels.top, leaf, levels.tower].flatMap((i) => i.labs);
   check(`builder ${NP}: labs from the layer (seals ≥ 1, broken ≤ seals)`, allLabs.length > 0 && allLabs.every((l) => l.seals >= 1 && l.broken <= l.seals), `${allLabs.length}`);
   /* r8 Part 3: at the island the massif rises (the island's shape) while the single hills calm down; among towers both at the reference. */
