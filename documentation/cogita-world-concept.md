@@ -16,7 +16,7 @@ Five rules:
 |---|---|---|---|---|---|
 | Knowledge (frame) | Tower | What do I know? | One concept, person, event or law, with question groups and prerequisites | The only measuring point | Pillar; height = effort; discs = missing prerequisites |
 | Learning | Explanation path | How do I learn it? | Leads to exactly one tower: slide, question, help after a mistake; each group once; no final block | Answers on a tower's own path only start the review clock | Faint path between towers |
-| Meaning | Helper (story or lesson) | What is it for, how does it connect? | A route through many towers, also across regions; introduces, tells, connects | Bound questions count for their groups | Figure with a lantern, a trail of light, a campfire at a tower's foot |
+| Meaning | Helper (story or lesson) | What is it for, how does it connect? | A route through many towers, also across regions; introduces, tells, connects | Bound questions count for their groups | A small person walking between its towers, a trail of light |
 | Application | Challenge (lab, workshop) | Can I use it? | Real material, one question, evidence, interpretation, decision | Every solved task is evidence for its groups | Fortress on a hill, seals, defenders |
 
 **Orientation** is not a role of knowledge. It is the decision aid on top: the map with regions and badges, the lenses, the tower as a station ("Tu się zatrzymują"), the signposts (question paths: one real question through 3–8 towers) and the **situations** (two or three things the learner can react to now).

@@ -327,7 +327,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       }
       if (smoothCache.size > 400) smoothCache.clear();
     }
-    figures.update(figs, pal, vp.h / (2 * Math.tan((FOV * Math.PI) / 360)));
+    figures.update(figs, pal);
     blobs.update(blobList);
 
     /* Trees: rebuilt when the model, the relief or the share changes; r8 Part 4: never more than 1 300 (phone 900) — the budget. */
