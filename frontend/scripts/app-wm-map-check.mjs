@@ -1045,8 +1045,10 @@ for (const n of [250, 600]) {
   const DARK_CLOSE = ['knowledge/choice', 'choice/attention', 'obstacle/klass', 'story/obstacle'], LIGHT_CLOSE = ['choice/attention', 'structure/chain', 'story/obstacle'];
   const { createHash } = await import('node:crypto');
   /* (a) Additive: a world without "hub" or "look" is placed exactly as before round 3 (fingerprints taken before the change). */
-  const fp = (i) => createHash('sha1').update(JSON.stringify([[...i.pos], [...i.anchors], [...i.areas].map(([k, a]) => [k, a.at]), i.roads, i.edges.length])).digest('hex').slice(0, 16);
-  const before = { '250/7/nohints': '27b248909e1bd01b', '250/7/hints': '8c370eb61834693b', '120/11/nohints': '14b5d9fa1761b708', '120/11/hints': '1e2f4c3ded6409f9' };
+  const fp = (i) => createHash('sha1').update(JSON.stringify([[...i.pos], [...i.anchors], [...i.areas].map(([k, a]) => [k, a.at]), i.roads])).digest('hex').slice(0, 16);
+  /* Round 4 (2026-12-19): the border edges now come from the field arcs (their count changed by design), so the fingerprint leaves
+   * them out; places, anchors, names and roads were re-taken on the round-3 HEAD and are identical after round 4. */
+  const before = { '250/7/nohints': 'f5c7edfa80b875e9', '250/7/hints': 'eaa8340e07152ab5', '120/11/nohints': 'b5ba49e1fa6998dd', '120/11/hints': 'cf26334abc023bc8' };
   const got = {};
   for (const [n, seed] of [[250, 7], [120, 11]]) {
     const raw = F.generatedWorld({ places: n, stories: Math.max(4, Math.round(n / 25)), seed });

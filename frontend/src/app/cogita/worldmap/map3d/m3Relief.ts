@@ -141,3 +141,80 @@ export function reliefField(pts: readonly EffortPoint[], box: Box, spacing: numb
   const ampRef = ampRefOf(S, hs);
   return { x0: box[0], y0: box[1], cell, nx, ny, h, m, spacing: S, ampRef, ampMax: ampRef * MASSIF_ISLAND, key: `p3b:${seed}:${nx}x${ny}:${sum.toString(36)}:${S.toFixed(1)}:${hs.toFixed(2)}` };
 }
+
+/* -- 2026-12-19 (map round 4, §4) — HEIGHT = PREREQUISITES ------------------------------------------------------------------------ */
+
+/** Separable box blur (radius r cells), twice: about a Gaussian of σ ≈ 0.8 r. */
+function boxBlur(src: Float32Array, nx: number, ny: number, r: number): Float32Array {
+  if (r < 1) return src.slice();
+  const a = src.slice(), b = new Float32Array(src.length);
+  const pass = (from: Float32Array, to: Float32Array, horiz: boolean) => {
+    const n = horiz ? nx : ny, m = horiz ? ny : nx;
+    const at = (line: number, i: number) => from[horiz ? line * nx + Math.max(0, Math.min(n - 1, i)) : Math.max(0, Math.min(n - 1, i)) * nx + line]!;
+    for (let line = 0; line < m; line += 1) {
+      let s = 0;
+      for (let i = -r; i <= r; i += 1) s += at(line, i);
+      for (let i = 0; i < n; i += 1) { to[horiz ? line * nx + i : i * nx + line] = s / (2 * r + 1); s += at(line, i + r + 1) - at(line, i - r); }
+    }
+  };
+  for (let k = 0; k < 2; k += 1) { pass(a, b, true); pass(b, a, false); }
+  return a;
+}
+
+/** The fields the relief is made of (`m3Types.M3Fields` fits). */
+export interface ReliefFields {
+  readonly leaf: readonly string[];
+  readonly elevation: readonly number[];
+  readonly regionElevation: ReadonlyMap<string, number>;
+  readonly grid: { readonly x0: number; readonly y0: number; readonly step: number; readonly nx: number; readonly ny: number; readonly label: Int32Array };
+  readonly spacing: number;
+}
+
+/** How steep a jump between two fields is: the hills' blur (× the tower spacing) — small, so a big jump is a ridge on purpose. */
+export const FIELD_BLUR = 0.16;
+/** The massif's blur (× the tower spacing): a region reads as one plateau. */
+export const MASSIF_BLUR = 0.6;
+const RELIEFS_BY_FIELDS = new WeakMap<object, Map<string, M3Relief>>();
+
+/**
+ * 2026-12-19 (map round 4, §4) — THE RELIEF FROM PREREQUISITES: static, the same for every learner. Hills = each field's own
+ * elevation (`rgFields`: longest chain below + all transitive prerequisites, normalised) — flat inside a field, a slope where two
+ * fields meet (blur FIELD_BLUR spacings: a big jump between neighbours is a steep ridge); massif = the mean elevation of its
+ * deepest region (blur MASSIF_BLUR spacings): the far view shows the regions as massifs. Foundations are lowland near Start,
+ * advanced topics highland. The same weights and amplitudes as the relief of effort (`reliefField`), which stays as a lens.
+ */
+export function reliefFromFields(f: ReliefFields, box: Box, hs: number, seed = 0): M3Relief {
+  const key = `${box.map((v) => Math.round(v)).join(',')}:${hs.toFixed(3)}:${seed}`;
+  let per = RELIEFS_BY_FIELDS.get(f);
+  const had = per?.get(key);
+  if (had !== undefined) return had;
+  const MAX = 380;
+  const S = Math.max(20, f.spacing);
+  const sH = 0.7 * S;
+  const W = Math.max(1, box[2] - box[0]), H = Math.max(1, box[3] - box[1]);
+  const cell = Math.max(sH / 3, W / MAX, H / MAX);
+  const nx = Math.max(2, Math.ceil(W / cell) + 1), ny = Math.max(2, Math.ceil(H / cell) + 1);
+  const g = f.grid;
+  const h = new Float32Array(nx * ny), m = new Float32Array(nx * ny);
+  for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
+    const x = box[0] + i * cell, y = box[1] + j * cell;
+    const gi = Math.round((x - g.x0) / g.step), gj = Math.round((y - g.y0) / g.step);
+    const l = gi < 0 || gj < 0 || gi >= g.nx || gj >= g.ny ? -1 : g.label[gj * g.nx + gi]!;
+    if (l < 0) continue;
+    h[j * nx + i] = f.elevation[l] ?? 0;
+    m[j * nx + i] = f.regionElevation.get(f.leaf[l] ?? '') ?? 0;
+  }
+  const hb = boxBlur(h, nx, ny, Math.max(1, Math.round((FIELD_BLUR * S) / cell / 0.8)));
+  const mb = boxBlur(m, nx, ny, Math.max(1, Math.round((MASSIF_BLUR * S) / cell / 0.8)));
+  const noise = noiseOf(seed, 4 * S);
+  for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
+    const k = j * nx + i;
+    hb[k] = W_HILL * (hb[k]! + NOISE_K * 0.5 * noise(box[0] + i * cell, box[1] + j * cell));
+    mb[k] = W_MASSIF * mb[k]!;
+  }
+  const ampRef = ampRefOf(S, hs);
+  const r: M3Relief = { x0: box[0], y0: box[1], cell, nx, ny, h: hb, m: mb, spacing: S, ampRef, ampMax: ampRef * MASSIF_ISLAND, key: `pre:${seed}:${nx}x${ny}:${S.toFixed(1)}:${hs.toFixed(2)}` };
+  if (per === undefined) { per = new Map(); RELIEFS_BY_FIELDS.set(f, per); }
+  per.set(key, r);
+  return r;
+}

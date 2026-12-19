@@ -102,7 +102,7 @@
     "start": "Start — tu zaczyna się świat",
     "heightDiscs": "wysokość = praca przed tobą: najpierw krążki (wieże, których jeszcze brakuje), na nich własne karty",
     "badge": "odznaka — opanowane (pełne), odkryte (połowa), nieodkryte (pierścień): trzy części, razem 100%; dalej blaknące, laboratoria, trasy, ścieżki",
-    "relief": "wzgórza — tu czeka dużo pracy; płaski, jasny teren — mało brakuje",
+    "relief": "wysokość — to, co leży pod tematem: niziny przy Starcie = podstawy, wyżyny = tematy z wieloma wymaganiami (dla wszystkich tak samo); region widać jako masyw",
     "ready": "jasna kropka — gotowa do ataku (wszystko pod spodem zdobyte)",
     "helpers": "figury u stóp wybranej wieży — pomoc z wież pod spodem: pełna — zdobyta, połowa — zaczęta, pusta — nietknięta",
     "roleStructure": "szaroniebieski — teren, regiony, wymagania, drogi samodzielnej nauki (cicho)",
@@ -115,7 +115,15 @@
     "roleStory": "magenta, potem limonka — trasa opowieści od jej bramy",
     "rolePath": "blady lodowy, kropkowany — ścieżka pytań (drogowskaz-romb)",
     "roleRegion": "delikatny odcień terenu — grupa regionu (nigdy na liniach ani wieżach)",
-    "hub": "centrum — środek regionu: pierścień postępu, wokół jego laboratoria (sześciokąty), bramy opowieści, drogowskazy i tablice"
+    "hub": "centrum — środek regionu: pierścień postępu, wokół jego laboratoria (sześciokąty), bramy opowieści, drogowskazy i tablice",
+    "ownHeld": "twoje pole — kolor regionu, wyraźny: zdobyte i utrzymane",
+    "ownContested": "bursztyn na polu, powoli pulsuje — wciąż twoje, ale trzeba powtórzyć",
+    "ownLost": "przygaszone z bursztynowym obrysem — było twoje, już nie jest: odbij je",
+    "ownNew": "blade i lekko zamglone — jeszcze niezdobyte; plama koloru wokół wieży rośnie z opanowanymi pytaniami",
+    "frontier": "cienka turkusowa linia — granica twojego terytorium; gotowe pola przy niej mają jasną kropkę",
+    "borderGroup": "mocna linia — granica między grupami",
+    "borderRegion": "cieńsza linia — granica między regionami i ich częściami",
+    "borderField": "delikatna linia z bliska — granica między polami dwóch wież"
   },
   "building": {
     "lab": "Laboratorium: {name}",

@@ -20,7 +20,7 @@ import type { CamMatrices } from '../m3Camera';
 import { FOV } from '../m3Camera';
 import type { Detail } from '../m3Lod';
 import { groundAt, labSize, BUILDING, type M3Model } from '../m3Model';
-import { regionRaster, type RegionRaster } from '../m3Terrain';
+import { fieldRaster, regionRaster, type RegionRaster } from '../m3Terrain';
 import { alongPath, footSlot, smoothPath, type M3Anim } from '../m3Anim';
 import type { M3Motion, M3Palette, M3Tier, Rgb } from '../m3Types';
 import { lightUniforms, mixRgb, setLight } from './m3Kit';
@@ -154,6 +154,8 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     const fineChanged = model.terrain.fineV !== lastFineV;
     lastFineV = model.terrain.fineV;
     ground.frame(f.detail.subBorders, f.detail.contours, amp, f.ripple ? 1 : 0, model.terrain.ampRef);
+    /* Round 4: field borders among the towers (a region of towers, a chosen tower), faint one level up, none at the island. */
+    ground.owners(inp.level >= 2 ? 1 : inp.level === 1 ? 0.3 : 0, f.motion === 'full', inp.roles.attention, inp.roles.knowledge);
     ground.tint(anim.tintAt(now));
     ground.reveal(anim.revealAt(now), mixRgb(pal.lit, [255, 255, 255], 0.45));
     const pxK = (2 * Math.tan((FOV * Math.PI) / 360)) / Math.max(1, vp.h);
@@ -168,7 +170,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
         const texel = (2 * half) / size;
         const ok = have !== null && F.x - half * 0.8 >= have.x0 && F.x + half * 0.8 <= have.x0 + have.w * have.texel && F.y - half * 0.8 >= have.y0 && F.y + half * 0.8 <= have.y0 + have.h * have.texel
           && have.texel < texel * 1.5;
-        if (!ok) { fineFrom = R; ground.fineBorders(regionRaster(model.input.regions, [F.x - half, F.y - half, F.x + half, F.y + half], size)); }
+        if (!ok) { fineFrom = R; const wb = [F.x - half, F.y - half, F.x + half, F.y + half] as const; ground.fineBorders(model.input.fields !== undefined ? fieldRaster(model.input.regions, model.input.fields, wb, size, false) : regionRaster(model.input.regions, wb, size)); }
       } else if (ground.fineBorderField() !== null) ground.fineBorders(null);
     }
     if (modelChanged && fineFrom !== model.raster && ground.fineBorderField() !== null) { ground.fineBorders(null); fineFrom = null; }

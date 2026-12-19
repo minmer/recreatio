@@ -15,7 +15,7 @@
  * </code>
  */
 
-import type { Box, M3Region, M3Relief } from './m3Types';
+import type { Box, M3Fields, M3Own, M3OwnState, M3Region, M3Relief } from './m3Types';
 import { massifAmp, noiseOf } from './m3Relief';
 import type { IslandWarp } from '../regions/rgWarp';
 
@@ -577,9 +577,15 @@ export interface RegionRaster {
   /** Index → region key (1-based; 0 none) and the leaf's index. */
   readonly leaves: readonly string[];
   readonly index: ReadonlyMap<string, number>;
-  /** Border segments found (top, deeper) — for checks. */
-  readonly segments: { readonly top: number; readonly sub: number };
+  /** Border segments found (top, deeper; round 4: field borders) — for checks. */
+  readonly segments: { readonly top: number; readonly sub: number; readonly field?: number };
   readonly ms: number;
+  /**
+   * 2026-12-19 (map round 4) — a raster of FIELDS (`fieldRaster`): `leaves` are the fields (tower ids, 1-based), `region` the deepest
+   * region of each (same index), `plot` per texel the way from its seat to its field's edge (0 at the seat … 255 at the edge: the plot
+   * before conquest grows over it). Borders: R top-level, G deeper region borders, B field borders (each arc stamped once).
+   */
+  readonly fields?: { readonly region: readonly string[]; readonly plot: Uint8Array };
 }
 
 /** 2026-12-19 — over how many world units a region's tint fades out towards its edge (the raster's A channel). */
@@ -718,8 +724,179 @@ export function regionAt(r: RegionRaster, x: number, y: number): string | null {
   if (i < 0 || j < 0 || i >= r.w || j >= r.h) return null;
   const o = (j * r.w + i) * 4;
   const k = r.ids[o]! + 256 * r.ids[o + 1]!;
+  if (k === 0) return null;
+  return r.fields !== undefined ? r.fields.region[k] ?? null : r.leaves[k] ?? null;
+}
+
+/** 2026-12-19 (map round 4) — the field (tower id) at a ground point on a field raster; null: none (or a region raster). */
+export function fieldAtRaster(r: RegionRaster, x: number, y: number): string | null {
+  if (r.fields === undefined) return null;
+  const i = Math.floor((x - r.x0) / r.texel), j = Math.floor((y - r.y0) / r.texel);
+  if (i < 0 || j < 0 || i >= r.w || j >= r.h) return null;
+  const o = (j * r.w + i) * 4;
+  const k = r.ids[o]! + 256 * r.ids[o + 1]!;
   return k === 0 ? null : r.leaves[k] ?? null;
 }
+
+/* -- 2026-12-19 (map round 4): fields, one stamp per arc, ownership ---------------------------------------------------------------- */
+
+/** Stamps the distance to a polyline into one channel of an RGBA raster (the smaller value wins; 0–255 = 0–reach). */
+function stampLine(out: Uint8Array, ch: number, pts: readonly number[], g: { readonly x0: number; readonly y0: number; readonly texel: number; readonly w: number; readonly h: number }, reach: number): number {
+  let n = 0;
+  for (let e = 0; e + 3 < pts.length; e += 2) {
+    const ax = pts[e]!, ay = pts[e + 1]!, bx = pts[e + 2]!, by = pts[e + 3]!;
+    const i0 = clamp(Math.floor((Math.min(ax, bx) - reach - g.x0) / g.texel), 0, g.w - 1), i1 = clamp(Math.ceil((Math.max(ax, bx) + reach - g.x0) / g.texel), 0, g.w - 1);
+    const j0 = clamp(Math.floor((Math.min(ay, by) - reach - g.y0) / g.texel), 0, g.h - 1), j1 = clamp(Math.ceil((Math.max(ay, by) + reach - g.y0) / g.texel), 0, g.h - 1);
+    const L2 = (bx - ax) ** 2 + (by - ay) ** 2;
+    n += 1;
+    for (let j = j0; j <= j1; j += 1) {
+      const py = g.y0 + (j + 0.5) * g.texel;
+      for (let i = i0; i <= i1; i += 1) {
+        const px = g.x0 + (i + 0.5) * g.texel;
+        const u = L2 === 0 ? 0 : clamp(((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / L2, 0, 1);
+        const d = Math.hypot(px - (ax + (bx - ax) * u), py - (ay + (by - ay) * u));
+        if (d >= reach) continue;
+        const o = (j * g.w + i) * 4 + ch;
+        const v = Math.round((d / reach) * 255);
+        if (v < out[o]!) out[o] = v;
+      }
+    }
+  }
+  return n;
+}
+
+/**
+ * 2026-12-19 (map round 4) — THE RASTER OF FIELDS over `box` (at most `size` texels a side): ids = the field (scanline fill of its
+ * rings, built from the arcs), borders stamped ONCE PER ARC by the level it separates (R the top regions, G deeper regions, B two
+ * fields of one region; the coast and Start not drawn), A the distance to the edge of the texel's deepest region (the tints fade
+ * there, as before), and per texel the plot coordinate: distance to the seat / (that + distance to the field's edge).
+ */
+export function fieldRaster(regions: readonly M3Region[], F: M3Fields, box: Box, size: number, withPlot = true): RegionRaster {
+  const t0 = typeof performance === 'undefined' ? Date.now() : performance.now();
+  const W = box[2] - box[0], H = box[3] - box[1];
+  const texel = Math.max(W, H) / size;
+  const w = Math.max(1, Math.ceil(W / texel)), h = Math.max(1, Math.ceil(H / texel));
+  const ids = new Uint8Array(w * h * 4);
+  const leaves: string[] = ['', ...F.towers];
+  const region: string[] = ['', ...F.leaf];
+  const index = new Map<string, number>(F.towers.map((id, i) => [id, i + 1] as const));
+  const byKey = new Map(regions.map((r) => [r.key, r] as const));
+  const tops = new Map<string, number>();
+  let topN = 0;
+  for (const r of regions) if (r.parent === null) { topN += 1; tops.set(r.key, topN); }
+  const idAt = new Uint16Array(w * h);
+  F.rings.forEach((rings, f) => {
+    const k = f + 1;
+    const top = tops.get(topOf(byKey, F.leaf[f]!)) ?? 0;
+    let y0 = Infinity, y1 = -Infinity;
+    for (const ring of rings) for (let i = 1; i < ring.length; i += 2) { y0 = Math.min(y0, ring[i]!); y1 = Math.max(y1, ring[i]!); }
+    if (!Number.isFinite(y0)) return;
+    const j0 = clamp(Math.floor((y0 - box[1]) / texel), 0, h - 1), j1 = clamp(Math.ceil((y1 - box[1]) / texel), 0, h - 1);
+    const rows: number[][] = Array.from({ length: j1 - j0 + 1 }, () => []);
+    for (const ring of rings) {
+      const m = ring.length / 2;
+      for (let e = 0; e < m; e += 1) {
+        const ax = ring[e * 2]!, ay = ring[e * 2 + 1]!, bx = ring[((e + 1) % m) * 2]!, by = ring[((e + 1) % m) * 2 + 1]!;
+        if (ay === by) continue;
+        const lo = Math.min(ay, by), hi = Math.max(ay, by);
+        const ja = Math.max(j0, Math.ceil((lo - box[1]) / texel - 0.5)), jb = Math.min(j1, Math.floor((hi - box[1]) / texel - 0.5));
+        for (let j = ja; j <= jb; j += 1) {
+          const yc = box[1] + (j + 0.5) * texel;
+          if ((ay <= yc) === (by <= yc)) continue;
+          rows[j - j0]!.push(ax + ((yc - ay) / (by - ay)) * (bx - ax));
+        }
+      }
+    }
+    for (let j = j0; j <= j1; j += 1) {
+      const xs = rows[j - j0]!;
+      xs.sort((a, b) => a - b);
+      for (let q = 0; q + 1 < xs.length; q += 2) {
+        const i0 = clamp(Math.ceil((xs[q]! - box[0]) / texel - 0.5), 0, w), i1 = clamp(Math.ceil((xs[q + 1]! - box[0]) / texel - 0.5), 0, w);
+        for (let i = i0; i < i1; i += 1) {
+          const o = j * w + i;
+          idAt[o] = k;
+          ids[o * 4] = k & 255; ids[o * 4 + 1] = k >> 8; ids[o * 4 + 2] = top & 255; ids[o * 4 + 3] = 255;
+        }
+      }
+    }
+  });
+  const reach = Math.max(texel * 6, 18);
+  const borders = new Uint8Array(w * h * 4).fill(255);
+  const g = { x0: box[0], y0: box[1], texel, w, h };
+  let nTop = 0, nSub = 0, nField = 0;
+  for (const a of F.arcs) {
+    if (a.kind === 'coast' || a.kind === 'start') continue;
+    if (a.kind === 'field') nField += stampLine(borders, 2, a.points, g, reach);
+    else if (a.depth === 0) nTop += stampLine(borders, 0, a.points, g, reach);
+    else nSub += stampLine(borders, 1, a.points, g, reach);
+  }
+  /* A: the distance to the edge of the texel's deepest region (field edges inside one region do not count). */
+  const regIdx = new Map<string, number>();
+  const regOf = new Uint16Array(w * h);
+  for (let o = 0; o < w * h; o += 1) { const k = idAt[o]!; if (k === 0) continue; const rk = region[k]!; let ri = regIdx.get(rk); if (ri === undefined) { ri = regIdx.size + 1; regIdx.set(rk, ri); } regOf[o] = ri; }
+  const edge = new Uint8Array(w * h).fill(1), fedge = new Uint8Array(w * h).fill(1);
+  for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) {
+    const o = j * w + i;
+    if (idAt[o] === 0) { fedge[o] = 0; continue; }
+    const k = regOf[o]!, f = idAt[o]!;
+    const nb = [i > 0 ? o - 1 : -1, i < w - 1 ? o + 1 : -1, j > 0 ? o - w : -1, j < h - 1 ? o + w : -1];
+    if (nb.some((q) => q >= 0 && regOf[q] !== k)) edge[o] = 0;
+    if (nb.some((q) => q >= 0 && idAt[q] !== f)) fedge[o] = 0;
+  }
+  const fade = signedDistance(edge, w, h, texel, TINT_FADE, true);
+  for (let o = 0; o < w * h; o += 1) borders[o * 4 + 3] = clamp(Math.round((Math.max(0, fade[o]! + texel * 0.5) / TINT_FADE) * 255), 0, 255);
+  /* The plot coordinate: 0 at the seat, 1 at the field's edge (both sides of a border read 1: smooth under linear filtering). */
+  const toEdge = withPlot ? signedDistance(fedge, w, h, texel, 4 * F.spacing, true) : new Float32Array(0);
+  const plot = new Uint8Array(withPlot ? w * h : 0);
+  if (withPlot) for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) {
+    const o = j * w + i, k = idAt[o]!;
+    if (k === 0) { plot[o] = 255; continue; }
+    const s = F.seat[k - 1]!;
+    const ds = Math.hypot(box[0] + (i + 0.5) * texel - s[0], box[1] + (j + 0.5) * texel - s[1]);
+    const de = Math.max(0, toEdge[o]! + texel * 0.5);
+    plot[o] = clamp(Math.round((ds / Math.max(1e-6, ds + de)) * 255), 0, 255);
+  }
+  const t1 = typeof performance === 'undefined' ? Date.now() : performance.now();
+  return { x0: box[0], y0: box[1], texel, w, h, ids, borders, reach, leaves, index, segments: { top: nTop, sub: nSub, field: nField }, ms: t1 - t0, fields: { region, plot } };
+}
+
+/** The ownership texture: R the distance to the frontier (0–255 = 0–reach), G the plot coordinate (static), A 255. */
+export interface OwnRaster { readonly data: Uint8Array; readonly w: number; readonly h: number; readonly reach: number; readonly key: string; readonly frontier: number; readonly ms: number }
+
+let ownBuilds = 0;
+/** How many ownership textures were built — the check proves they are built only when the ownership changes. */
+export const ownRasterBuilds = (): number => ownBuilds;
+
+/** Mine = held or contested (contested still is; lost is no longer). */
+export const isMine = (s: M3OwnState | undefined): boolean => s === 'held' || s === 'contested';
+
+/**
+ * The frontier: every arc with exactly one side mine (the sea and Start are never mine) — closed curves round my territory (the
+ * coast parts included; the shader draws it on land only).
+ */
+export function frontierArcs(F: M3Fields, own: M3Own): number[] {
+  const mine = (l: number) => l >= 0 && isMine(own.state[l]);
+  const out: number[] = [];
+  F.arcs.forEach((a, i) => { if (mine(a.left) !== mine(a.right)) out.push(i); });
+  return out;
+}
+
+/** The ownership texture of a field raster (`key`: which fields are mine — the frontier depends on nothing else). */
+export function ownRaster(R: RegionRaster, F: M3Fields, own: M3Own): OwnRaster {
+  const t0 = typeof performance === 'undefined' ? Date.now() : performance.now();
+  ownBuilds += 1;
+  const data = new Uint8Array(R.w * R.h * 4);
+  const plot = R.fields?.plot;
+  for (let o = 0; o < R.w * R.h; o += 1) { data[o * 4] = 255; data[o * 4 + 1] = plot?.[o] ?? 255; data[o * 4 + 3] = 255; }
+  const arcs = frontierArcs(F, own);
+  const reach = R.reach;
+  for (const i of arcs) stampLine(data, 0, F.arcs[i]!.points, R, reach);
+  const t1 = typeof performance === 'undefined' ? Date.now() : performance.now();
+  return { data, w: R.w, h: R.h, reach, key: mineKey(own), frontier: arcs.length, ms: t1 - t0 };
+}
+
+/** Which fields are mine, as a short text (the ownership texture's key). */
+export const mineKey = (own: M3Own): string => own.state.map((s) => (isMine(s) ? '1' : '0')).join('');
 
 /** The land depth on a small raster (R8: 0 = −128 units … 255 = +127) for the sea shader. */
 export function shoreRaster(t: LandGrid, box: Box, size: number): { readonly data: Uint8Array; readonly w: number; readonly h: number; readonly box: Box } {

@@ -264,6 +264,8 @@ export interface LayerInput {
   /** Round 5: draw the terrain of effort (default: yes). */
   readonly relief?: boolean;
   readonly onPoint?: RegionLayer['onPoint'];
+  /** 2026-12-19 (map round 4, §5) — ownership of a tower's field (the world model's word); absent: the classic state. */
+  readonly owner?: RegionLayer['owner'];
 }
 
 /** A region's badge: its towers never touched / met / conquered (fading counts as met unless conquered), and what passes through. */
@@ -419,7 +421,8 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
     dimLanes: null, namePrio, nameBudget: level === 1 ? NAME_BUDGET_L1 : NAME_BUDGET_L2,
     attackable, faintLanes: level > 0, chain, relief: o.relief !== false, hubs, docks: docksOf(island, layers, item),
     ...(o.onGround === undefined ? {} : { onGround: o.onGround }), ...(o.onBuilding === undefined ? {} : { onBuilding: o.onBuilding }),
-    ...(o.onPoint === undefined ? {} : { onPoint: o.onPoint }), ...(o.towerLabel === undefined ? {} : { towerLabel: o.towerLabel })
+    ...(o.onPoint === undefined ? {} : { onPoint: o.onPoint }), ...(o.towerLabel === undefined ? {} : { towerLabel: o.towerLabel }),
+    ...(o.owner === undefined ? {} : { owner: o.owner })
   };
 }
 

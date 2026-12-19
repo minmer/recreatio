@@ -132,6 +132,8 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   const whyRef = useRef<TierWhy>(props.tier !== undefined ? 'forced' : device.current.why);
   /* r8 Part 4: the frame at rest is drawn at the device DPR once the camera has rested a moment (`sharpTimer`); frame times of both. */
   const sharpTimer = useRef(0);
+  /* 2026-12-19 (map round 4): at rest, contested fields pulse slowly — a sharp frame about six times a second (full motion only). */
+  const pulseTimer = useRef(0);
   const lastDpr = useRef(0);
   const frameMs = useRef({ moving: 0, sharp: 0 });
   const R = useRef<M3Renderer | null>(null);
@@ -314,8 +316,23 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
         const m = model.current, c = cam.current;
         if (m !== null && c !== null && applyFine(m, fineWant(m, c.x, c.y, c.dist, vp.current.h, FOV))) proxies.current = null;
         drawFrame(now, false, true);
+        schedulePulse();
       });
     }, 180);
+  }
+
+  /** Round 4 — the slow pulse of contested fields at rest (stops with any movement, reduced motion, or no contested field). */
+  function schedulePulse(): void {
+    if (typeof window === 'undefined') return;
+    if (pulseTimer.current !== 0) window.clearTimeout(pulseTimer.current);
+    pulseTimer.current = 0;
+    if (motionRef.current !== 'full' || model.current?.input.own?.state.includes('contested') !== true) return;
+    pulseTimer.current = window.setTimeout(() => {
+      pulseTimer.current = 0;
+      if (raf.current !== 0 || gesture.current !== null || flight.current !== null || status.current !== 'ready' || sharpTimer.current !== 0) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      raf.current = requestAnimationFrame((now) => { raf.current = 0; drawFrame(now, false, true); schedulePulse(); });
+    }, 160);
   }
 
   /** The settled camera as a cut, once per change (leading); never while following. */
@@ -666,6 +683,8 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     /* r9: before the heights (the first input shows its focus at once). */
     const tp = tapAt.current;
     a.setReveal(input.focus, input.focusBox, now, motionRef.current, tp !== null && performance.now() - tp.t < 3000 ? tp : null);
+    /* Round 4: a change of ownership fades the ground like a change of focus (never an instant switch). */
+    a.setOwn(input.own?.key ?? '', now, motionRef.current);
     a.setHeights(order.map((tw) => ({ id: tw.id, to: tw.height, disc: tw.discH, discs: tw.discs, conquered: tw.conquered })), now, motionRef.current, 120);
     a.setLabs(input.labs, now, motionRef.current);
     a.setAmp(input.reliefAmp, now, motionRef.current);
@@ -730,6 +749,8 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
       raf.current = 0;
       if (sharpTimer.current !== 0) window.clearTimeout(sharpTimer.current);
       sharpTimer.current = 0;
+      if (pulseTimer.current !== 0) window.clearTimeout(pulseTimer.current);
+      pulseTimer.current = 0;
       R.current?.dispose();
       R.current = null;
     };

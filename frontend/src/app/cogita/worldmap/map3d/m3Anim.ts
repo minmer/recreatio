@@ -61,6 +61,7 @@ export class M3Anim {
   private revealKey: string | null = null;
   private revealAnim = { x: 0, y: 0, r: 1, t0: 0 };
   private tintT0 = 0;
+  private ownKey: string | null = null;
   until = 0;
 
   /** New tower targets (in stagger order); returns how many started to move. */
@@ -178,6 +179,18 @@ export class M3Anim {
     const r = Math.max(Math.hypot(box[0] - x, box[1] - y), Math.hypot(box[2] - x, box[1] - y), Math.hypot(box[0] - x, box[3] - y), Math.hypot(box[2] - x, box[3] - y));
     this.revealAnim = { x, y, r, t0: first || motion !== 'full' ? 0 : now };
     if (this.revealAnim.t0 > 0) this.until = Math.max(this.until, now + REVEAL_MS);
+  }
+  /**
+   * 2026-12-19 (map round 4) — the learner's ownership changed (`Map3DInput.own.key`): the ground fades to it over TINT_MS like a
+   * change of focus (the same palette fade). The first input, or reduced motion: at once.
+   */
+  setOwn(key: string, now: number, motion: M3Motion): void {
+    if (key === this.ownKey) return;
+    const had = this.ownKey;
+    this.ownKey = key;
+    if (had === null || this.first || motion !== 'full') return;
+    this.tintT0 = now;
+    this.until = Math.max(this.until, now + TINT_MS);
   }
   /** How far the region tints are from the previous focus to this one (0 … 1, eased; 1 = done or nothing moving). */
   tintAt(now: number): number {

@@ -46,6 +46,8 @@ export interface RgTowerIn {
   readonly part?: string;
   /** The areas above the tower, innermost first (the last is the top-level area). */
   readonly areas: readonly string[];
+  /** 2026-12-19 (map round 4): how many questions it has — weighs its field (absent: 1). */
+  readonly questions?: number;
 }
 
 export interface RgInput {
@@ -83,7 +85,7 @@ export function rgInputOf(world: World, partOf: (id: string) => string | undefin
   const towers = world.order.map((id): RgTowerIn => {
     const p = world.places.get(id)!;
     const part = partOf(id);
-    return { id, label: p.label, needs: p.needs, depth: p.depth, ...(part === undefined || part === '' ? {} : { part }), areas: chain(id) };
+    return { id, label: p.label, needs: p.needs, depth: p.depth, ...(part === undefined || part === '' ? {} : { part }), areas: chain(id), questions: p.cards.length };
   });
   return { towers, areaLabel: (id) => world.entries.get(id)?.label ?? id, hints };
 }

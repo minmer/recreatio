@@ -550,3 +550,56 @@ export function chemiaShaped(o: { readonly hints: boolean; readonly seed?: numbe
 export function chemiaShapedAsync(o: { readonly hints: boolean; readonly seed?: number }, ms = 300): Promise<ChemiaWorld> {
   return new Promise((resolve) => setTimeout(() => resolve(chemiaShaped(o)), ms));
 }
+
+/* -- 2026-12-19 (map round 4) — A GOSPELS-LIKE WORLD (synthetic, invented pericope names; no real course) ------------------------- */
+
+/** Four groups (one per gospel), each in narrative parts; sizes vary, so do the questions per tower (1 … 8). */
+const GOSPEL_TOPS: readonly { readonly id: string; readonly name: string; readonly subs: readonly { readonly id: string; readonly name: string; readonly size: number }[] }[] = [
+  { id: 'ew/mk', name: 'Marek', subs: [{ id: 'ew/mk0', name: 'Początek', size: 6 }, { id: 'ew/mk1', name: 'Galilea (Mk)', size: 9 }, { id: 'ew/mk2', name: 'Droga (Mk)', size: 7 }, { id: 'ew/mk3', name: 'Jerozolima (Mk)', size: 8 }] },
+  { id: 'ew/mt', name: 'Mateusz', subs: [{ id: 'ew/mt0', name: 'Dzieciństwo (Mt)', size: 5 }, { id: 'ew/mt1', name: 'Kazanie', size: 10 }, { id: 'ew/mt2', name: 'Przypowieści (Mt)', size: 8 }, { id: 'ew/mt3', name: 'Męka (Mt)', size: 7 }] },
+  { id: 'ew/lk', name: 'Łukasz', subs: [{ id: 'ew/lk0', name: 'Dzieciństwo (Łk)', size: 7 }, { id: 'ew/lk1', name: 'Galilea (Łk)', size: 8 }, { id: 'ew/lk2', name: 'Podróż', size: 12 }, { id: 'ew/lk3', name: 'Męka (Łk)', size: 6 }] },
+  { id: 'ew/j', name: 'Jan', subs: [{ id: 'ew/j0', name: 'Znaki', size: 9 }, { id: 'ew/j1', name: 'Mowy', size: 8 }, { id: 'ew/j2', name: 'Godzina', size: 7 }] }
+];
+
+/**
+ * A world shaped like a course on the four gospels: 117 towers in 15 parts of 4 groups, long narrative chains (each pericope needs
+ * the one before it), parallels across the gospels (a Mark pericope before its Matthew and Luke parallels), 1 … 8 questions per
+ * tower; invented names. SYNTHETIC — never a real course.
+ */
+export function gospelsShaped(seed = 7): ChemiaWorld {
+  const r = rng(seed);
+  const subs = GOSPEL_TOPS.flatMap((t) => t.subs.map((s) => ({ ...s, top: t.id })));
+  const bySub = new Map<string, string[]>(subs.map((s) => [s.id, []] as const));
+  const entries: WmEntry[] = [];
+  const cards: WmCardInput[] = [];
+  const areas: WmEntry[] = GOSPEL_TOPS.map((t) => ({ id: t.id, kinds: ['dziedzina'], label: t.name, refs: [] }));
+  let g = 0;
+  const mark = new Map<string, string[]>();
+  subs.forEach((s, si) => {
+    areas.push({ id: s.id, kinds: ['dziedzina'], label: s.name, refs: [ref('nad', s.top, { structure: 'up' })] });
+    const mine = bySub.get(s.id)!;
+    /* The previous part of the same gospel: its last pericope comes first. */
+    const before = si > 0 && subs[si - 1]!.top === s.top ? bySub.get(subs[si - 1]!.id) ?? [] : [];
+    for (let k = 0; k < s.size; k += 1) {
+      const id = `e${g}`;
+      g += 1;
+      const needs: string[] = [];
+      const add = (p: string | undefined) => { if (p !== undefined && p !== id && !needs.includes(p)) needs.push(p); };
+      if (k > 0) add(mine[k - 1]); else add(before[before.length - 1]);
+      if (k > 3 && r() < 0.25) add(mine[Math.floor(r() * (k - 2))]);
+      /* Parallels: the same position of Mark's part with the same place in the story. */
+      if (s.top !== 'ew/mk' && s.top !== 'ew/j' && r() < 0.35) { const mk = mark.get(`p${s.id.slice(-1)}`) ?? []; add(mk[Math.min(mk.length - 1, k)]); }
+      mine.push(id);
+      if (s.top === 'ew/mk') mark.set(`p${s.id.slice(-1)}`, mine);
+      entries.push({ id, kinds: ['topic'], label: `${s.name} ${k + 1}`, refs: [...needs.map(wymaga), ref('dziedzina', s.id, { structure: 'up' })] });
+      const nq = 1 + Math.floor(r() * 8);
+      for (let q = 0; q < nq; q += 1) {
+        const qid = `q/${id}/${q}`;
+        entries.push({ id: qid, kinds: ['question'], label: qid, refs: [ref('about', id)] });
+        cards.push({ key: qid, question: qid, about: [id] });
+      }
+    }
+  });
+  const mapHints = { regions: GOSPEL_TOPS.map((t) => ({ name: t.name, regions: t.subs.map((s) => ({ name: s.name, areas: [s.id] })) })) };
+  return { world: { entries: [...entries, ...areas], cards, flows: [] }, areas, mapHints };
+}

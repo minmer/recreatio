@@ -30,10 +30,12 @@
 import { geometryInputOf, geometryOf, HOME_ID, type Geometry } from '../wmGeometry';
 import type { IslandInput } from '../wmIsland';
 import type { Lines, World } from '../wmTypes';
-import { CELL, DIRS, EDGE, cellAt, cellCorners, cellId, cellXY, radiusOf, regionMapOf, type RgInput, type RgMap } from './rgBuild';
+import { CELL, DIRS, EDGE, cellAt, cellCorners, cellId, cellXY, pathTo, radiusOf, regionMapOf, type RgInput, type RgMap } from './rgBuild';
+import { fieldsOf, ringsOf, SEA, START, type IslandFields } from './rgFields';
 import { hubsWanted, type MapLook } from './rgHints';
 import { hubPlanOf, WORLD_HUB, type HubKind } from './rgHubs';
 import { PLACE_R, placeTowers, type PlaceLeaf } from './rgPlace';
+import { warpOf, warpSeed } from './rgWarp';
 
 /**
  * World units per hex unit: neighbouring cells stand CELL·√3·SCALE ≈ 194 apart. r8: was 2.5 (towers on cells, 121 apart); towers now look
@@ -123,6 +125,8 @@ export interface IslandArea {
   readonly leaf: boolean;
   /** Closed rings (x, y, …) of a deepest region — built from the same pieces as the borders. Empty for regions with parts. */
   readonly rings: readonly (readonly number[])[];
+  /** Round 4: the logical rings of the cells (where its towers were placed); the drawn ones above follow the fields. */
+  readonly placeRings: readonly (readonly number[])[];
   /** Where its name stands (a free cell deep inside). */
   readonly at: readonly [number, number];
   /** About how large it is (world units) and its largest part — the drawing chooses which level's names to show. */
@@ -148,6 +152,9 @@ export interface IslandConnector {
 
 export interface Island {
   readonly hash: string;
+  /** Round 4: the hash of the shape alone (without the question counts) — seeds the coast, the warp and the relief noise, so a new
+   *  question reshapes fields but never the coastline. It equals the round-3 hash: the coast stays as it was. */
+  readonly shape: string;
   readonly map: RgMap;
   readonly scale: number;
   /** Every tower's fixed place (world units). */
@@ -162,14 +169,20 @@ export interface Island {
   /** 2026-12-19 — the look the hints ask for (absent: the landscape). */
   readonly look?: MapLook;
   readonly areas: ReadonlyMap<string, IslandArea>;
+  /** Round 4: the borders between deepest regions and the coast — the region and coast arcs of `fields` (each once). */
   readonly edges: readonly IslandEdge[];
+  /**
+   * 2026-12-19 (map round 4) — THE TERRITORY: every tower's field, the one graph of border arcs (fields, regions, coast; each arc
+   * once) and the height of every field from its prerequisites (`rgFields.ts`). The deepest regions' rings are their fields' union.
+   */
+  readonly fields: IslandFields;
   readonly connectors: readonly IslandConnector[];
   /** Roads that are not flows: Start → entry towers, harbours → their first tower. */
   readonly roads: readonly { readonly key: string; readonly from: string; readonly to: string; readonly points: readonly number[] }[];
   readonly box: readonly [number, number, number, number];
   /** r8 — what the placement could not satisfy (0 and 0 on every tested world): pairs too close, towers outside / too near a border. */
   readonly placement: { readonly sites: number; readonly fallback: number; readonly closePairs: number; readonly outside: number; readonly inClearings: number };
-  readonly ms: { readonly regions: number; readonly layout: number; readonly place: number; readonly geometry: number; readonly total: number };
+  readonly ms: { readonly regions: number; readonly layout: number; readonly place: number; readonly geometry: number; readonly fields: number; readonly total: number };
 }
 
 /* -- Hash and cache --------------------------------------------------------------------------------------------------------------- */
@@ -181,10 +194,11 @@ function hashText(text: string): string {
 }
 
 /** What can move anything on the island — the same text, the same island. */
-export function islandHash(input: RgInput, lines: Lines, anchors: readonly LayerAnchor[]): string {
-  const parts: string[] = ['rg-island-4', String(SCALE)];
+export function islandHash(input: RgInput, lines: Lines, anchors: readonly LayerAnchor[], weights = true): string {
+  /* Round 4: the number of questions weighs a tower's field (`w`); without them (`weights` false) the shape hash of round 3. */
+  const parts: string[] = [weights ? 'rg-island-5' : 'rg-island-4', String(SCALE)];
   const areas = new Set<string>();
-  for (const t of input.towers) { parts.push(`${t.id}|${t.needs.join(',')}|${t.part ?? ''}|${t.areas.join(',')}`); for (const a of t.areas) areas.add(a); }
+  for (const t of input.towers) { parts.push(`${t.id}|${t.needs.join(',')}|${t.part ?? ''}|${t.areas.join(',')}${weights ? `|w${t.questions ?? 1}` : ''}`); for (const a of t.areas) areas.add(a); }
   for (const a of [...areas].sort()) parts.push(`a:${a}=${input.areaLabel(a)}`);
   parts.push(`h:${JSON.stringify(input.hints.regions)}`);
   if (input.hints.look !== undefined) parts.push(`look:${input.hints.look}`);
@@ -243,6 +257,7 @@ function clearanceOf(pos: ReadonlyMap<string, readonly [number, number]>): (x: n
 
 function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, anchors: readonly LayerAnchor[], previous?: ReadonlyMap<string, readonly [number, number]>): Island {
   const t0 = now();
+  const shape = islandHash(input, lines, anchors, false);
   const map = regionMapOf(input);
   const t1 = now();
   const S = SCALE;
@@ -292,7 +307,8 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
   };
 
   /* -- Borders: smoothed pieces shared by fills and lines (from the cells only — the placement keeps towers inside them) -------- */
-  const { edges, rings } = bordersOf(map, cellPath, leafOfCell, S);
+  /* Round 4: these hex rings are logical only (where a tower may stand); the drawn borders are the fields' arcs below. */
+  const { rings } = bordersOf(map, cellPath, leafOfCell, S);
 
   /* -- 2026-12-19: hubs (only when the hints ask for them) — places and clearings before the towers look for theirs ------------ */
   const hubs = new Map<string, IslandHub>();
@@ -407,6 +423,36 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
     territory
   };
 
+  /* -- Round 4: the territory — fields, one graph of border arcs, heights from prerequisites (`rgFields.ts`) ----------------------- */
+  const tf = now();
+  const coastWarp = warpOf(warpSeed(shape), CELL * S * Math.sqrt(3));
+  const qOf = new Map(input.towers.map((t) => [t.id, t.questions ?? 1] as const));
+  const paths = new Map<string, string[]>();
+  const pathOf = (leaf: string): string[] => { let p = paths.get(leaf); if (p === undefined) { p = pathTo(map, leaf); paths.set(leaf, p); } return p; };
+  const fields = fieldsOf({
+    towers: input.towers.filter((t) => map.towers.has(t.id) && pos.has(t.id)).map((t) => ({ id: t.id, leaf: map.towers.get(t.id)!.leaf, x: pos.get(t.id)![0], y: pos.get(t.id)![1], weight: qOf.get(t.id) ?? 1, needs: t.needs })),
+    home, land: territory.map((c) => [c.x, c.y, c.r * 1.25] as const), pathOf, seed: warpSeed(shape), towerR: TOWER_R,
+    /* The 3D coast's own warp (m3Model.softOf: the same seed, the cell spacing): the fields reach the land it draws. */
+    coast: { at: coastWarp.at, reach: 1.4 * coastWarp.spacing, pad: 0.6 * coastWarp.spacing }
+  });
+  const sideKey = (l: number): string => (l === SEA ? '~sea' : l === START ? '~start' : fields.leaf[l]!);
+  const edges: IslandEdge[] = [];
+  for (const a of fields.arcs) {
+    if (a.kind === 'field') continue;
+    const ka = sideKey(a.left), kb = sideKey(a.right);
+    const parent = a.kind === 'region' && a.depth > 0 ? pathOf(ka)[a.depth - 1] ?? null : null;
+    edges.push({ points: a.points, depth: a.kind === 'region' ? a.depth : 0, coast: a.kind === 'coast', a: ka, b: kb, parent });
+  }
+  const leafRings = new Map<string, number[][]>();
+  {
+    const byLeaf = new Map<string, Set<number>>();
+    fields.leaf.forEach((lf, i) => { const s = byLeaf.get(lf) ?? new Set<number>(); s.add(i); byLeaf.set(lf, s); });
+    const arcIds = new Map<string, number[]>();
+    fields.arcs.forEach((a, i) => { for (const l of [a.left, a.right]) if (l >= 0) { const k = fields.leaf[l]!; const L = arcIds.get(k) ?? []; L.push(i); arcIds.set(k, L); } });
+    for (const [lf, set] of byLeaf) leafRings.set(lf, ringsOf(fields.arcs, arcIds.get(lf) ?? [], (l) => set.has(l)));
+  }
+  const tFields = now() - tf;
+
   /* -- Regions: name anchors, sizes, rings ---------------------------------------------------------------------------------------- */
   const areas = new Map<string, IslandArea>();
   for (const n of map.nodes.values()) {
@@ -416,7 +462,8 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
     const at = hub !== undefined ? undefined : nameAt.get(n.key);
     const kids = n.children.map((k) => nodeCells.get(k)?.length ?? 0);
     areas.set(n.key, {
-      key: n.key, parent: n.parent, level: n.level, leaf: n.children.length === 0, rings: n.children.length === 0 ? rings.get(n.key) ?? [] : [],
+      key: n.key, parent: n.parent, level: n.level, leaf: n.children.length === 0, rings: n.children.length === 0 ? leafRings.get(n.key) ?? [] : [],
+      placeRings: n.children.length === 0 ? rings.get(n.key) ?? [] : [],
       at: hub !== undefined ? [hub.x, r1(hub.y - hub.ring - HUB_SAT - 16)] : at === undefined ? [n.centre[0] * S, n.centre[1] * S] : xy(at[0], at[1]),
       radius: radiusOf(cells.length) * S, kidRadius: kids.length === 0 ? 0 : radiusOf(Math.max(...kids)) * S, cells: cells.length
     });
@@ -431,9 +478,9 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
   const box: [number, number, number, number] = xs.length === 0 ? [-200, -200, 200, 200] : [Math.min(0, ...xs) - pad, Math.min(0, ...ys) - pad, Math.max(0, ...xs) + pad, Math.max(0, ...ys) + pad];
   const t4 = now();
   return {
-    hash, map, scale: S, pos, home, geometry, ground, anchors: spots, hubs, ...(input.hints.look === undefined ? {} : { look: input.hints.look }), areas, edges, connectors, roads, box,
+    hash, shape, map, scale: S, pos, home, geometry, ground, anchors: spots, hubs, ...(input.hints.look === undefined ? {} : { look: input.hints.look }), areas, edges, fields, connectors, roads, box,
     placement: { sites: placed.sites, fallback: placed.fallback, closePairs: placed.closePairs, outside: placed.outside, inClearings: placed.inClearings },
-    ms: { regions: map.ms.regions, layout: map.ms.layout + (t2 - t1) - (tPlaced - tp), place: placed.ms, geometry: t3 - t2, total: t4 - t0 }
+    ms: { regions: map.ms.regions, layout: map.ms.layout + (t2 - t1) - (tPlaced - tp), place: placed.ms, geometry: t3 - t2, fields: tFields, total: t4 - t0 }
   };
 }
 

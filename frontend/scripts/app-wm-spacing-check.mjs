@@ -7,7 +7,7 @@
  *   3. no rows: the directions to the two nearest neighbours (mod 60°) do not pile up at multiples of 60° — the share within ±5°
  *      stays under twice the uniform share (1/6); no run of ≥ 4 towers in a line at equal spacing (±6°, ±6 %). The hex slots
  *      (the old places) are measured too, as the "before";
- *   4. determinism: two fresh builds give the same places; the hash is 'rg-island-4';
+ *   4. determinism: two fresh builds give the same places; the hash is 'rg-island-5' (round 4);
  *   5. stability: five towers added → the old towers move little (median and maximum reported; with and without `previous`);
  *   6. time: the placement for 86 and 600 towers (well under 100 ms for 600).
  *
@@ -201,7 +201,7 @@ check('determinism: two fresh builds → the same places (86 and 600)', [pack(IS
   const S = IS.SCALE;
   const leafList = [...iH.map.nodes.values()].filter((nd) => nd.children.length === 0);
   const leafOf = (list) => new Map(list.map((nd) => [nd.key, {
-    key: nd.key, rings: iH.areas.get(nd.key).rings, entry: [nd.entry[0] * S, nd.entry[1] * S], deep: iH.areas.get(nd.key).at,
+    key: nd.key, rings: iH.areas.get(nd.key).placeRings, entry: [nd.entry[0] * S, nd.entry[1] * S], deep: iH.areas.get(nd.key).at,
     cells: iH.map.cells.filter((c) => c.path[c.path.length - 1] === nd.key).map((c) => { const [x, y] = RG.cellXY(c.q, c.r); return [x * S, y * S]; })
   }]));
   const depth = new Map(cH.rin.towers.map((t) => [t.id, t.depth]));
@@ -212,7 +212,7 @@ check('determinism: two fresh builds → the same places (86 and 600)', [pack(IS
   const packP = (r) => JSON.stringify([...r.pos].sort((x, y) => (x[0] < y[0] ? -1 : 1)));
   check('determinism: the placement does not depend on the order of its input (and equals the island\'s)', [packP(a) === packP(b), packP(a) === pack(iH)], [true, true]);
 }
-check('hash: bumped to rg-island-4 (old caches never return hex places)', [IS.islandHash(cH.rin, cH.lines, []) === iH.hash, (() => { const h = IS.islandHash(cH.rin, cH.lines, []); return typeof h === 'string' && h.length === 16; })()], [true, true]);
+check('hash: bumped (rg-island-5 since round 4: fields; old caches never return hex places or fieldless islands)', [IS.islandHash(cH.rin, cH.lines, []) === iH.hash, (() => { const h = IS.islandHash(cH.rin, cH.lines, []); return typeof h === 'string' && h.length === 16; })()], [true, true]);
 
 /* -- 5. Stability: five towers added ------------------------------------------------------------------------------------------------- */
 {

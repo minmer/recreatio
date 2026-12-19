@@ -101,7 +101,10 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     uBeach: { value: 14 }, uRock: { value: [0.45, 0.4, 0.35] }, uHill: { value: 0.9 }, uAoK: { value: 1 },
     uBordersF: { value: null as DataTexture | null }, uIdsF: { value: null as DataTexture | null }, uRasterF: { value: [0, 0, 0, 0] }, uRasterNF: { value: [1, 1] }, uReachF: { value: 4 },
     /* r9: the focused region's reveal — its centre and reach (x, y, R), progress 0 … 1 (1: done), the scan's colour. */
-    uRevealC: { value: [0, 0, 1] }, uRevealK: { value: 1 }, uScan: { value: [1, 1, 1] }
+    uRevealC: { value: [0, 0, 1] }, uRevealK: { value: 1 }, uScan: { value: [1, 1, 1] },
+    /* 2026-12-19 (map round 4): ownership — the frontier/plot texture, where the palette's ownership rows start, the role colours. */
+    uOwn: { value: null as DataTexture | null }, uOwnOn: { value: 0 }, uOwnReach: { value: 18 }, uMetaRow: { value: 0 }, uAttn: { value: [0.95, 0.64, 0.23] },
+    uKnow: { value: [0.18, 0.84, 0.92] }, uFieldK: { value: 0 }, uPulse: { value: 1 }
   };
   const terrainMat = new ShaderMaterial({ vertexShader: TERRAIN_VS, fragmentShader: TERRAIN_FS, uniforms: { ...U, ...tU } });
   let tiles: { mesh: Mesh; i0: number; j0: number; i1: number; j1: number }[] = [];
@@ -115,10 +118,10 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
   sea.frustumCulled = false;
   sea.matrixAutoUpdate = false;
   group.add(sea);
-  let rasterKey: object | null = null, shoreKey: object | null = null;
+  let rasterKey: object | null = null, shoreKey: object | null = null, ownKey: object | null = null;
   let palData = new Uint8Array(4);
   /* 2026-12-19: the tint fade — from (on screen when the input changed), to (this input), shown (this frame) and its k. */
-  let palFrom: Uint8Array | null = null, palTo: Uint8Array | null = null, palShown: Uint8Array | null = null, palK = -1;
+  let palFrom: Uint8Array | null = null, palTo: Uint8Array | null = null, palShown: Uint8Array | null = null, palK = -1, palTintBytes = 0;
 
   const setTiles = (m: M3Model) => {
     if (tileKey === m.terrain) return;
@@ -174,17 +177,34 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
       tU.uRasterN.value = [R.w, R.h];
       tU.uReach.value = R.reach;
     }
-    /* The tints per input (dim, focus, conquest). */
+    /* 2026-12-19 (map round 4): the ownership texture (rebuilt by the model only when which fields are mine changes). */
+    if (ownKey !== m.own) {
+      ownKey = m.own;
+      tU.uOwn.value?.dispose(); tU.uOwn.value = null;
+      if (m.own !== null) { tU.uOwn.value = tex(m.own.data, m.own.w, m.own.h, true, aniso); tU.uOwnReach.value = m.own.reach; }
+    }
+    /* The tints per input (dim, focus, conquest); round 4: one entry per field (its region's tint), then the ownership rows. */
     const n = R.leaves.length;
     const rows = Math.max(1, Math.ceil(n / 256));
-    if (palData.length !== 256 * rows * 4) palData = new Uint8Array(256 * rows * 4);
+    const own = m.own !== null && R.fields !== undefined ? m.input.own : undefined;
+    const total = own === undefined ? rows : rows * 2;
+    if (palData.length !== 256 * total * 4) palData = new Uint8Array(256 * total * 4);
     const byKey = new Map(m.input.regions.map((r) => [r.key, r] as const));
     for (let k = 1; k < n; k += 1) {
-      const r = byKey.get(R.leaves[k]!);
+      const r = byKey.get(R.fields !== undefined ? R.fields.region[k]! : R.leaves[k]!);
       const c = r?.tint ?? m.input.palette.land;
       /* r9: alpha flags a leaf inside the focused region (its sub-borders stronger, the reveal runs over it). */
       palData.set([Math.round(c[0]), Math.round(c[1]), Math.round(c[2]), r?.inFocus === true ? 255 : 0], k * 4);
+      if (own !== undefined) {
+        /* Owned · plot (√share: the plot's area grows with the share) · contested · lost. */
+        const st = own.state[k - 1], sh = own.share[k - 1] ?? 0;
+        const mine = st === 'held' || st === 'contested';
+        palData.set([mine ? 255 : 0, mine ? 255 : Math.round(Math.sqrt(Math.max(0, Math.min(1, sh))) * 255), st === 'contested' ? 255 : 0, st === 'lost' ? 255 : 0], (rows * 256 + k) * 4);
+      }
     }
+    tU.uOwnOn.value = own === undefined ? 0 : 1;
+    tU.uMetaRow.value = rows;
+    palTintBytes = rows * 256 * 4;
     /* The fade starts from what is on screen now (also mid-way through an earlier one); a new raster starts at once. */
     palFrom = palShown !== null && palShown.length === palData.length && !newRaster ? palShown.slice() : palData.slice();
     palTo = palData.slice();
@@ -196,7 +216,8 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     if (palTo === null || palFrom === null || (k === palK && palShown !== null)) return;
     palK = k;
     if (palShown === null || palShown.length !== palTo.length) palShown = new Uint8Array(palTo.length);
-    for (let i = 0; i < palTo.length; i += 1) palShown[i] = (i & 3) === 3 ? palTo[i]! : Math.round(palFrom[i]! + (palTo[i]! - palFrom[i]!) * k);
+    /* The focus flag (a tint entry's alpha) follows at once; the ownership rows fade with the tints (no instant switch). */
+    for (let i = 0; i < palTo.length; i += 1) palShown[i] = (i & 3) === 3 && i < palTintBytes ? palTo[i]! : Math.round(palFrom[i]! + (palTo[i]! - palFrom[i]!) * k);
     const rows = palTo.length / 1024;
     const old = tU.uPal.value;
     if (old !== null && old.image.width === 256 && old.image.height === rows) { (old.image.data as Uint8Array).set(palShown); old.needsUpdate = true; }
@@ -227,6 +248,8 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
       sU.uWater.value = rgb01(pal.water);
     },
     /** Per frame: deeper borders and contour lines by zoom, the contour step (from the reference amplitude), ripples on/off. */
+    /** 2026-12-19 (map round 4): field borders (0 far … 1 among the towers) and whether contested fields pulse (reduced motion: no). */
+    owners(fieldK: number, pulse: boolean, attention: Rgb, knowledge: Rgb): void { tU.uFieldK.value = fieldK; tU.uPulse.value = pulse ? 1 : 0; tU.uAttn.value = rgb01(attention); tU.uKnow.value = rgb01(knowledge); },
     frame(subK: number, contourK: number, amp: number, ripple: number, ampRef = amp): void {
       /* A fixed height interval (the region levels' amplitude / 7): the lines bunch on slopes and spread on plateaus at every level. */
       tU.uSubK.value = subK; tU.uContourK.value = contourK; tU.uContourStep.value = Math.max(1.5, (ampRef > 0 ? ampRef : amp) / 7); sU.uRipple.value = ripple;
@@ -260,7 +283,7 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
       for (const t of tiles) t.mesh.geometry.dispose();
       fineMesh?.geometry.dispose(); hU.uHeightF.value?.dispose(); tU.uBordersF.value?.dispose(); tU.uIdsF.value?.dispose();
       terrainMat.dispose(); seaMat.dispose(); sea.geometry.dispose();
-      tU.uIds.value?.dispose(); tU.uBorders.value?.dispose(); tU.uPal.value?.dispose(); sU.uShore.value?.dispose(); hU.uHeight.value?.dispose();
+      tU.uIds.value?.dispose(); tU.uBorders.value?.dispose(); tU.uPal.value?.dispose(); tU.uOwn.value?.dispose(); sU.uShore.value?.dispose(); hU.uHeight.value?.dispose();
       parent.remove(group);
     }
   };

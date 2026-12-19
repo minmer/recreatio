@@ -19,10 +19,10 @@ import { dueLevel, type Scene } from '../wmScene';
 import { pillarHeight } from '../wmState';
 import { FLAT, MEDIUM, inkOn, tintOf, type RegionLayer } from '../regions/rgDraw';
 import { spacingOf } from '../regions/rgEffort';
-import { ampOf, reliefField, seedOf } from './m3Relief';
+import { ampOf, reliefField, reliefFromFields, seedOf } from './m3Relief';
 import type { Island } from '../regions/rgIsland';
 import { BEACH } from '../wmIsland';
-import type { Box, M3Building, M3Figure, M3Hub, M3Lab, M3Level, M3Region, M3Relief, M3Ribbon, M3Roles, M3Tower, Map3DInput, Rgb } from './m3Types';
+import type { Box, M3Building, M3Fields, M3Figure, M3Hub, M3Lab, M3Level, M3Own, M3OwnState, M3Region, M3Relief, M3Ribbon, M3Roles, M3Tower, Map3DInput, Rgb } from './m3Types';
 
 /** The classic numbers (WorldPillars): one disc's height, at most 40 discs, a flat stub. */
 export const DISC_H = 7;
@@ -32,7 +32,9 @@ const FLAT_H = 2.6;
 const PLINTH = 2;
 
 export interface FromRegions {
-  readonly island: Pick<Island, 'hash' | 'box' | 'home'> & { readonly look?: Island['look'] };
+  readonly island: Pick<Island, 'hash' | 'box' | 'home'> & { readonly look?: Island['look']; readonly fields?: M3Fields; readonly shape?: string };
+  /** 2026-12-19 (map round 4, §4): the ground's relief — prerequisites (default, static) or the learner's effort (a lens). */
+  readonly reliefBy?: 'prerequisites' | 'effort';
   readonly layer: RegionLayer;
   readonly scene: Scene;
   readonly palette: MapPalette;
@@ -287,16 +289,48 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   const figures: M3Figure[] = chain === null ? [] : chain.helpers.map((h, i) => ({ key: `${chain.tower}:${h.id}:${i}`, state: h.state, path: h.path, delay: Math.min(700, i * 28) }));
   let g = GROUNDS.get(scene.ground);
   if (g === undefined) { g = groundOf(scene.ground); GROUNDS.set(scene.ground, g); }
-  const relief = layer.relief ? reliefOfScene(scene, hs, seedOf(o.island.hash)) : null;
+  /* Round 4 (§4): the relief is the prerequisites' (static, every learner the same); the effort only as a lens. */
+  const F = o.island.fields;
+  const relief = !layer.relief ? null : F !== undefined && o.reliefBy !== 'effort' ? reliefFromFields(F, reliefBoxOf(scene, F.spacing), hs, seedOf(o.island.shape ?? o.island.hash)) : reliefOfScene(scene, hs, seedOf(o.island.shape ?? o.island.hash));
+  const ownership = F === undefined ? undefined : ownOf(F, scene, layer.owner);
   const box: Box = o.island.box;
   const focusBox = o.focus === null ? null : boxes.get(o.focus) ?? null;
   return {
-    hash: o.island.hash, box, level, focus: o.focus, focusBox, palette: pal,
+    hash: o.island.hash, ...(o.island.shape === undefined ? {} : { shape: o.island.shape }), box, level, focus: o.focus, focusBox, palette: pal,
     land: g.land, ...(g.territory.length === 0 ? {} : { territory: g.territory }), beach: BEACH, relief, reliefAmp: relief === null ? 0 : ampOf(relief.ampRef, level),
     regions, towers, labs, buildings, ribbons,
     connectors: layer.connectors.map((c) => ({ key: c.key, x: c.x, y: c.y, angle: c.angle, weight: c.weight, dir: c.dir })),
     figures, gather: chain?.tower ?? null, stops: layer.stops, trees: g.trees, start: layer.start, nameBudget: layer.nameBudget,
     chosen: o.chosen, goal: o.goal,
-    ...(o.island.look === undefined ? {} : { look: o.island.look }), hubs, roles
+    ...(o.island.look === undefined ? {} : { look: o.island.look }), hubs, roles,
+    ...(F === undefined ? {} : { fields: F }), ...(ownership === undefined ? {} : { own: ownership })
   };
+}
+
+/** The box the relief grid covers: the scene's extent plus a margin (as the relief of effort). */
+function reliefBoxOf(scene: Scene, spacing: number): Box {
+  const e = scene.extent, pad = 40 + 2 * spacing;
+  return [e.cx - e.radius - pad, e.cy - e.radius - pad, e.cx + e.radius + pad, e.cy + e.radius + pad];
+}
+
+/**
+ * 2026-12-19 (map round 4, §5) — THE LEARNER'S OWNERSHIP of every field: the view's word (`RegionLayer.owner`, from the world model:
+ * held / contested = needs revision / lost = was mine / new), else the classic state (conquered → held, with cards due → contested).
+ * The plot before conquest = the share of the tower's own questions mastered (in twentieths, so a tiny change rebuilds nothing).
+ */
+export function ownOf(F: M3Fields, scene: Scene, owner: ((id: string) => M3OwnState) | undefined): M3Own {
+  const state: M3OwnState[] = F.towers.map((id) => {
+    const w = owner?.(id);
+    if (w !== undefined) return w;
+    const p = scene.byId.get(id);
+    return p === undefined ? 'new' : p.conquered ? (p.due ? 'contested' : 'held') : 'new';
+  });
+  const share = F.towers.map((id, i) => {
+    if (state[i] === 'held' || state[i] === 'contested') return 1;
+    const p = scene.byId.get(id);
+    if (p === undefined) return 0;
+    const k = p.knowledge, all = k.known + k.learning + k.faded;
+    return all > 0 ? Math.round((k.known / all) * 20) / 20 : 0;
+  });
+  return { key: `${state.map((s) => s[0]).join('')}|${share.map((v) => Math.round(v * 20).toString(36)).join('')}`, state, share };
 }

@@ -13,7 +13,7 @@
 import type { Box, M3Building, M3Lab, M3Target, M3Tier, M3Tower, Map3DInput } from './m3Types';
 import { seedOf } from './m3Relief';
 import { warpOf, warpSeed, type IslandWarp } from '../regions/rgWarp';
-import { aimAt, finePatchOf, heightAt, landDepth, landGridOf, setFine, tileQuads, regionRaster, shoreRaster, terrainOf, type Disc, type LandGrid, type Pad, type RegionRaster, type Terrain } from './m3Terrain';
+import { aimAt, fieldRaster, finePatchOf, heightAt, landDepth, landGridOf, mineKey, ownRaster, setFine, tileQuads, regionRaster, shoreRaster, terrainOf, type Disc, type LandGrid, type OwnRaster, type Pad, type RegionRaster, type Terrain } from './m3Terrain';
 import { pickIndex, type PickIndex, type Proxy } from './m3Pick';
 import { massifAmp } from './m3Relief';
 import { rasterSize, terrainTarget } from './m3Lod';
@@ -35,6 +35,8 @@ export interface M3Model {
   readonly grid: LandGrid;
   readonly terrain: Terrain;
   readonly raster: RegionRaster;
+  /** 2026-12-19 (map round 4) — the ownership texture (frontier + plot); rebuilt only when which fields are mine changes. */
+  readonly own: OwnRaster | null;
   readonly shore: M3Shore;
   /** The island's largest side (far plane, limits). */
   readonly span: number;
@@ -48,7 +50,7 @@ export interface M3Model {
   /** Ground boxes of the top regions with parts and of the deepest regions (padded as the map pads them) — the level steps. */
   readonly typical: { readonly tops: readonly Box[]; readonly leaves: readonly Box[] };
   /** Build times (ms) for the measurements. */
-  readonly ms: { readonly grid: number; readonly terrain: number; readonly raster: number };
+  readonly ms: { readonly grid: number; readonly terrain: number; readonly raster: number; readonly own: number };
 }
 
 const keyOfRelief = (i: Map3DInput): string => (i.relief === null ? '' : i.relief.key);
@@ -131,15 +133,19 @@ export function typicalBoxes(regions: Map3DInput['regions']): { readonly tops: B
 export function softOf(input: Map3DInput): { territory?: Map3DInput['land']; warp?: IslandWarp } {
   const cells = input.territory;
   if (cells === undefined || cells.length === 0) return {};
-  return { territory: cells, warp: warpOf(warpSeed(input.hash), cells[0]![2] * Math.sqrt(3)) };
+  return { territory: cells, warp: warpOf(warpSeed(input.shape ?? input.hash), cells[0]![2] * Math.sqrt(3)) };
 }
 
 /** The model of an input (reusing `prev`'s grid, raster and terrain when the layout and relief are the same). */
 export function modelOf(input: Map3DInput, tier: M3Tier, prev: M3Model | null): M3Model {
   const sameLayout = prev !== null && prev.tier === tier && prev.input.hash === input.hash && prev.input.land === input.land && prev.input.regions.length === input.regions.length;
-  const grid = sameLayout ? prev.grid : landGridOf({ box: input.box, land: input.land, beach: input.beach, target: terrainTarget(tier), smooth: 0.4 * (input.relief?.spacing ?? 120), seed: seedOf(input.hash), keep: feetOf(input), ...softOf(input) });
-  const raster = sameLayout && prev.input.regions.every((r, k) => r.rings === input.regions[k]!.rings)
-    ? prev.raster : regionRaster(input.regions, [grid.x0, grid.y0, grid.x0 + (grid.nx - 1) * grid.step, grid.y0 + (grid.ny - 1) * grid.step], rasterSize(tier));
+  const grid = sameLayout ? prev.grid : landGridOf({ box: input.box, land: input.land, beach: input.beach, target: terrainTarget(tier), smooth: 0.4 * (input.relief?.spacing ?? 120), seed: seedOf(input.shape ?? input.hash), keep: feetOf(input), ...softOf(input) });
+  const rBox: Box = [grid.x0, grid.y0, grid.x0 + (grid.nx - 1) * grid.step, grid.y0 + (grid.ny - 1) * grid.step];
+  /* Round 4: the raster of the fields (same object for the same island) — else the regions' rings as before. */
+  const raster = sameLayout && prev.input.fields === input.fields && prev.input.regions.every((r, k) => r.rings === input.regions[k]!.rings)
+    ? prev.raster : input.fields !== undefined ? fieldRaster(input.regions, input.fields, rBox, rasterSize(tier)) : regionRaster(input.regions, rBox, rasterSize(tier));
+  const own = input.fields === undefined || input.own === undefined ? null
+    : prev !== null && prev.own !== null && prev.raster === raster && prev.own.key === mineKey(input.own) ? prev.own : ownRaster(raster, input.fields, input.own);
   const pk = padKey(input);
   const sameRelief = sameLayout && keyOfRelief(prev.input) === keyOfRelief(input) && prev.padKey === pk;
   const terrain = sameRelief ? prev.terrain : terrainOf(grid, input.relief, feetOf(input), padsOf(input, grid.step));
@@ -147,9 +153,9 @@ export function modelOf(input: Map3DInput, tier: M3Tier, prev: M3Model | null): 
   const reliefMax = terrain.reliefMax;
   const span = Math.max(input.box[2] - input.box[0], input.box[3] - input.box[1], 1);
   return {
-    input, tier, grid, terrain, raster, shore, span, padKey: pk, towers: new Map(input.towers.map((t) => [t.id, t] as const)),
+    input, tier, grid, terrain, raster, own, shore, span, padKey: pk, towers: new Map(input.towers.map((t) => [t.id, t] as const)),
     trees: prev !== null && prev.input.trees === input.trees && prev.input.towers.length === input.towers.length && sameLayout ? prev.trees : treesOf(input, grid),
-    reliefMax, typical: sameLayout ? prev.typical : typicalBoxes(input.regions), ms: { grid: sameLayout ? 0 : grid.ms, terrain: sameRelief ? 0 : terrain.reliefMs, raster: raster === prev?.raster ? 0 : raster.ms }
+    reliefMax, typical: sameLayout ? prev.typical : typicalBoxes(input.regions), ms: { grid: sameLayout ? 0 : grid.ms, terrain: sameRelief ? 0 : terrain.reliefMs, raster: raster === prev?.raster ? 0 : raster.ms, own: own === null || own === prev?.own ? 0 : own.ms }
   };
 }
 

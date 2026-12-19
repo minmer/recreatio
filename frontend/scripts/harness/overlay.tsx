@@ -4,7 +4,7 @@
  * the embedded, the full page and the full screen is the real one. Bundled by esbuild into a temp folder by the check; never shipped.
  * Synthetic worlds only (`wmFixtures.ts`: chemiaShaped or a generated 600-tower world) — no real data, no network.
  *
- * Query: n=86|600, mode=embedded|page|screen, fs=0 (no Fullscreen API: "screen" must fall back to "page"), seed=<share known>.
+ * Query: n=86|600 (w=gospels: the Gospels-shaped world, 117 towers), mode=embedded|page|screen, fs=0 (no Fullscreen API: "screen" must fall back to "page"), seed=<share known>.
  * `window.__h` is the check's hand: the map's handle, the learner, and `ready()`.
  */
 import { createRoot } from 'react-dom/client';
@@ -26,7 +26,7 @@ import { layersOf, routesInput } from '../../src/app/cogita/worldmap/regions/rgL
 import { lineColours } from '../../src/app/cogita/worldmap/wmColors';
 import { readMapHints } from '../../src/app/cogita/worldmap/regions/rgHints';
 import { storyLines } from '../../src/app/cogita/worldmap/regions/rgLenses';
-import { chemiaShaped, fakeLearner, generatedWorld, type ChemiaWorld } from '../../src/app/cogita/worldmap/wmFixtures';
+import { chemiaShaped, fakeLearner, generatedWorld, gospelsShaped, type ChemiaWorld } from '../../src/app/cogita/worldmap/wmFixtures';
 import { readWorld } from '../../src/app/cogita/worldmap/wmGraph';
 import { linesOf } from '../../src/app/cogita/worldmap/wmLines';
 import { stateOf } from '../../src/app/cogita/worldmap/wmState';
@@ -166,7 +166,7 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
 }
 
 function App() {
-  const [d] = useState(() => dataOf(NP === 86 ? chemiaShaped({ hints: q.get('hints') !== '0' }) : generated(NP)));
+  const [d] = useState(() => dataOf(q.get('w') === 'gospels' ? gospelsShaped() : NP === 86 ? chemiaShaped({ hints: q.get('hints') !== '0' }) : generated(NP)));
   useEffect(() => { document.documentElement.dataset.mode = q.get('dark') === '1' ? 'dark' : 'light'; }, []);
   return createElement(Host, { d });
 }

@@ -138,22 +138,33 @@ uniform float uHill;
 uniform vec3 uRevealC;
 uniform float uRevealK;
 uniform vec3 uScan;
+uniform sampler2D uOwn;
+uniform float uOwnOn;
+uniform float uOwnReach;
+uniform int uMetaRow;
+uniform vec3 uAttn;
+uniform vec3 uKnow;
+uniform float uFieldK;
+uniform float uPulse;
+uniform float uTime;
 varying vec3 vW;
 varying vec3 vN;
 varying float vRel;
 varying float vAo;
 varying float vDepth;
-vec4 palOf(sampler2D ids, ivec2 t, vec2 n) {
+/* 2026-12-19 (map round 4): row0 > 0 reads the fields' ownership rows (owned, plot, contested, lost); no field: owned, whole plot. */
+vec4 palOf(sampler2D ids, ivec2 t, vec2 n, int row0) {
   vec4 id = texelFetch(ids, clamp(t, ivec2(0), ivec2(n) - 1), 0);
   int leaf = int(id.r * 255.0 + 0.5) + 256 * int(id.g * 255.0 + 0.5);
-  return leaf == 0 ? vec4(uLand, 0.0) : texelFetch(uPal, ivec2(leaf % 256, leaf / 256), 0);
+  if (leaf == 0) return row0 == 0 ? vec4(uLand, 0.0) : vec4(1.0, 1.0, 0.0, 0.0);
+  return texelFetch(uPal, ivec2(leaf % 256, row0 + leaf / 256), 0);
 }
-vec4 tintAt(sampler2D ids, vec2 uv, vec2 n) {
+vec4 tintAt(sampler2D ids, vec2 uv, vec2 n, int row0) {
   vec2 tp = uv * n - 0.5;
   ivec2 t = ivec2(floor(tp));
   vec2 f = tp - floor(tp);
-  vec4 a = mix(palOf(ids, t, n), palOf(ids, t + ivec2(1, 0), n), f.x);
-  vec4 b = mix(palOf(ids, t + ivec2(0, 1), n), palOf(ids, t + ivec2(1, 1), n), f.x);
+  vec4 a = mix(palOf(ids, t, n, row0), palOf(ids, t + ivec2(1, 0), n, row0), f.x);
+  vec4 b = mix(palOf(ids, t + ivec2(0, 1), n, row0), palOf(ids, t + ivec2(1, 1), n, row0), f.x);
   return mix(a, b, f.y);
 }
 void main() {
@@ -163,7 +174,7 @@ void main() {
      carry clearly different colours: no stairs along their edges). */
   vec2 uvf = (g - uRasterF.xy) / max(uRasterF.zw, vec2(1e-3));
   bool inFine = uvf.x > 0.002 && uvf.y > 0.002 && uvf.x < 0.998 && uvf.y < 0.998;
-  vec4 pe = inFine ? tintAt(uIdsF, uvf, uRasterNF) : tintAt(uIds, uv, uRasterN);
+  vec4 pe = inFine ? tintAt(uIdsF, uvf, uRasterNF, 0) : tintAt(uIds, uv, uRasterN, 0);
   vec3 tint = pe.rgb;
   /* 2026-12-19 (the natural island): the tints fade out towards every edge of their region (the raster's A: the distance to it), so
      where the land runs on past the rings, or two regions meet, no hard outline is left — the border lines draw the edge. */
@@ -177,6 +188,26 @@ void main() {
   float behind = uRevealK >= 1.0 ? 1.0 : 1.0 - smoothstep(front - 0.25, front, rd);
   /* 2026-12-19: the colours ahead of the scan quieten gradually (over the first third), never at once. */
   tint = mix(tint, mix(uLand, tint, 0.45), inF * (1.0 - behind) * smoothstep(0.0, 0.35, uRevealK));
+  /*
+    2026-12-19 (map round 4, §5) — OWNERSHIP ON THE GROUND (the palette's second half per field, faded like the tints): held — the
+    full tint; contested — amber over it, a slow pulse; lost — dim (its amber outline below); not won yet — desaturated, a little
+    foggy, with its plot around the seat in full colour as far as the share of mastered questions reaches (the texture's G: 0 at the
+    seat … 1 at the field's edge).
+  */
+  vec4 meta = vec4(1.0, 1.0, 0.0, 0.0);
+  if (uOwnOn > 0.5) {
+    meta = inFine ? tintAt(uIdsF, uvf, uRasterNF, uMetaRow) : tintAt(uIds, uv, uRasterN, uMetaRow);
+    float tP = texture(uOwn, uv).g;
+    float plotIn = meta.g < 0.01 ? 0.0 : 1.0 - smoothstep(meta.g - 0.04, meta.g + 0.004, tP);
+    float mine = max(meta.r, plotIn);
+    float lum = dot(tint, vec3(0.299, 0.587, 0.114));
+    vec3 grey = mix(vec3(lum), tint, 0.3);
+    vec3 notWon = mix(mix(grey, uLand, 0.4), uFogCol, 0.16);
+    vec3 lostC = mix(grey, uLand, 0.45) * 0.8;
+    vec3 base = mix(mix(notWon, lostC, meta.a), tint, mine);
+    float pulse = 0.5 + 0.5 * sin(uTime * 2.6);
+    tint = mix(base, uAttn, meta.b * mix(0.22, 0.36, pulse * uPulse));
+  }
   vec3 n = normalize(vN);
   /* r8 Part 3: steep ground (the coast's bank, the flanks of high hills) shows earth and rock. */
   float steep = smoothstep(0.32, 0.62, 1.0 - n.y) * smoothstep(1.0, 6.0, vDepth);
@@ -212,6 +243,19 @@ void main() {
     float aSub = (1.0 - smoothstep(wSub, wSub + px, dSub)) * max(uSubK, inF * behind);
     col = mix(col, uBorderSub, aSub * mix(0.42, 0.62, inF) * land);
     col = mix(col, uBorderTop, aTop * 0.7 * land);
+    if (uOwnOn > 0.5) {
+      /* Round 4: field borders (thin, close up), the amber outline of a lost field, the frontier of my territory at every zoom. */
+      float dF = b.b * uReach;
+      if (inFine) { vec4 bf = texture(uBordersF, uvf); dF = bf.b < 0.996 ? bf.b * uReachF : max(dF, uReachF); }
+      float wF = px * 0.8 * uDpr * 0.5;
+      float aF = (1.0 - smoothstep(wF, wF + px, dF)) * uFieldK;
+      col = mix(col, uBorderSub, aF * 0.32 * land);
+      float wL = px * 2.2 * uDpr * 0.5;
+      col = mix(col, uAttn, meta.a * (1.0 - smoothstep(wL, wL + px, dF)) * 0.85 * land);
+      float dR = texture(uOwn, uv).r * uOwnReach;
+      float wR = px * 1.5 * uDpr * 0.5;
+      col = mix(col, uKnow, (1.0 - smoothstep(wR, wR + px, dR)) * 0.9 * land);
+    }
   }
   /* Contour lines of the terrain of effort: a fixed height interval (they bunch on slopes and spread on plateaus); every 4th an index line. */
   if (uContourK > 0.0 && vRel > 0.3 && uAmp > 0.5) {

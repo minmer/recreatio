@@ -32,7 +32,7 @@ import type { PanelActions } from '../WorldPanels';
 import type { PlayEvent, TowerButton } from '../WorldPillars';
 import { MapStage, type StageHandle } from '../map3d/MapStage';
 import type { SharedCam } from '../../follow/followModel';
-import { groupTint, oklch, rgbCss, roleColour, type LineColour, type Rgb, type Role } from '../wmColors';
+import { groupTint, mix as mixRgb, oklch, rgbCss, roleColour, type LineColour, type Rgb, type Role } from '../wmColors';
 /** 2026-12-19 (§4) — the knowledge colour (dark value): tower fill by state. */
 const KNOWLEDGE: Rgb = roleColour('knowledge', 'dark');
 import { nodeFocus, routeFocus, type RouteFocus } from '../wmFocus';
@@ -50,6 +50,7 @@ import type { Card } from '../../cardBasics';
 import type { Lang } from '../../lang';
 import type { WorldPlayback } from '../wmViews';
 import { cellAt, leaky, pathTo, type RgRegion } from './rgBuild';
+import { fieldAt } from './rgFields';
 import { viewChecks, type ViewWarning } from './rgChecks';
 import { sameTarget, type RegionLayer, type RgTarget, type ScreenBox } from './rgDraw';
 import { battleOf, fitLine, HINT_MAX, wayOf, type Battle } from './rgEffort';
@@ -438,7 +439,9 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     sub: (x) => (x.inStage !== null ? t('cogitaRegions.region.stageShare', { count: x.inStage, total: x.total }) : t('cogitaRegions.region.pct', { pct: x.pct })),
     anchorName: itemName, look: lookOf, ready: (id) => readyOf(id),
     rankLabel: (key) => { const r = mdl?.reading(key); return r == null ? '' : `${r.rank} · ${r.rankName ?? t(rankNameKey(r.rank))}`; },
-    onGround: (x, y) => groundTap.current(x, y), onBuilding: (id) => buildingTap.current(id)
+    onGround: (x, y) => groundTap.current(x, y), onBuilding: (id) => buildingTap.current(id),
+    /* 2026-12-19 (map round 4, §5): whose each field is, in the model's words (held · contested = fading · lost = held once, no longer). */
+    ...(mst === null || mdl === null ? {} : { owner: (id: string) => { const mt = mst.towers.get(id); if (mt === undefined) return 'new' as const; if (mt.conquered) return isFading(mt, mdl.now) ? 'contested' as const : 'held' as const; return mt.levels > 0 && mt.peak >= mt.levels ? 'lost' as const : 'new' as const; } })
   }), [island, map, at, looks, mdl, lens, flow, stageSet, tower, lines, state, mst, order, topIndex, layers, itemKey, data.names, t, lessonIds, extraLanes, p.goal, today, leadFocus]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { p.onLayer?.(layer, scene); }, [layer, scene]); // eslint-disable-line react-hooks/exhaustive-deps
   /* A lab's seals for the 3D fortress: the towers it needs, and how many of them are conquered. */
@@ -525,9 +528,18 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     setTower(null); setLead(false); setPanel(null); setStartPanel(false); setLane(null); setLens(pk.lens);
     if (pk.id !== null) setChoice((c) => ({ ...c, [pk.lens]: pk.id! }));
   };
+  /** 2026-12-19 (map round 4) — the field at a ground point: its tower, deepest region and the region path; null: the sea or Start. */
+  const groundField = (x: number, y: number): { readonly tower: string; readonly leaf: string; readonly path: readonly string[] } | null => {
+    const id = fieldAt(island.fields, x, y);
+    const leaf = id === null ? undefined : map.leafOf.get(id);
+    return id === null || leaf === undefined ? null : { tower: id, leaf, path: pathTo(map, leaf) };
+  };
   groundTap.current = (x, y) => {
     if (tower !== null || panel !== null || startPanel || lane !== null) { setTower(null); setLead(false); setPanel(null); setStartPanel(false); setLane(null); return; }
-    const c = cellByKey.get(cellAt(x / S, y / S));
+    /* Round 4: the ground is fields — a tap on a field among the towers in focus is a tap on its tower. */
+    const fd = groundField(x, y);
+    if (fd !== null && fd.leaf === at) { pickTower(fd.tower); return; }
+    const c = fd !== null ? { path: fd.path } : cellByKey.get(cellAt(x / S, y / S));
     /* The sea: one level out. */
     if (c === undefined) { if (node !== null) goTo(node.parent); else setRegionPanel(false); return; }
     const i = at === null ? -1 : c.path.indexOf(at);
@@ -725,7 +737,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   };
   /** The region a point on the ground stands for at this level (what a tap there would open); null: the sea, or towers here. */
   const groundRegion = (x: number, y: number): string | null => {
-    const c = cellByKey.get(cellAt(x / S, y / S));
+    const fd = groundField(x, y);
+    const c = fd !== null ? { path: fd.path } : cellByKey.get(cellAt(x / S, y / S));
     if (c === undefined) return null;
     const i = at === null ? -1 : c.path.indexOf(at);
     if (at === null) return c.path[0] ?? null;
@@ -736,6 +749,9 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   };
   const resolve = (tg: RgTarget): RgTarget | null => {
     if (tg.kind !== 'ground') return tg;
+    /* Round 4: a field among the towers in focus stands for its tower (hover and tap as on the tower). */
+    const fd = groundField(tg.x, tg.y);
+    if (fd !== null && fd.leaf === at) return { kind: 'tower', id: fd.tower };
     const k = groundRegion(tg.x, tg.y);
     return k === null ? null : { kind: 'region', key: k };
   };
@@ -934,6 +950,15 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     { key: 'rolePath', icon: swatch('path', '0.1 5'), use: hasPaths },
     { key: 'roleRegion', icon: icon(<><path d="M2 6h10v12H2z" style={{ fill: rgbCss(groupTint(0, 0, 'dark')) }} /><path d="M12 6h10v12H12z" style={{ fill: rgbCss(groupTint(1, 0, 'dark')) }} /></>) },
     { key: 'hub', icon: icon(<><circle cx="12" cy="12" r="8" className="rg-lg-line" /><circle cx="12" cy="12" r="3" style={{ fill: rgbCss(roleColour('knowledge', 'dark')) }} /></>), use: island.hubs.size > 0 },
+    /* 2026-12-19 (map round 4): the ground is territory — four states of a field, the frontier, three levels of border. */
+    { key: 'ownHeld', icon: icon(<path d="M3 6h18v12H3z" style={{ fill: rgbCss(hueOf(map.regions[0]?.key ?? '')) }} />) },
+    { key: 'ownContested', icon: icon(<path d="M3 6h18v12H3z" style={{ fill: rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), roleColour('attention', 'dark'), 0.45)) }} />) },
+    { key: 'ownLost', icon: icon(<path d="M4 7h16v10H4z" style={{ fill: rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), [128, 128, 128], 0.7)), stroke: rgbCss(roleColour('attention', 'dark')), strokeWidth: 2 }} />) },
+    { key: 'ownNew', icon: icon(<><path d="M3 6h18v12H3z" style={{ fill: rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), [190, 190, 190], 0.75)) }} /><circle cx="12" cy="12" r="4" style={{ fill: rgbCss(hueOf(map.regions[0]?.key ?? '')) }} /></>) },
+    { key: 'frontier', icon: icon(<path d="M2 16q5-9 10-4t10-6" style={{ stroke: rgbCss(roleColour('knowledge', 'dark')), strokeWidth: 2, fill: 'none' }} />) },
+    { key: 'borderGroup', icon: icon(<path d="M3 12h18" className="rg-lg-line" style={{ strokeWidth: 3 }} />) },
+    { key: 'borderRegion', icon: icon(<path d="M3 12h18" className="rg-lg-line" style={{ strokeWidth: 1.8 }} />) },
+    { key: 'borderField', icon: icon(<path d="M3 12h18" className="rg-lg-line" style={{ strokeWidth: 0.9, opacity: 0.6 }} />) },
     { key: 'heightDiscs', icon: icon(<><path d="M7 21V6h10v15" className="rg-lg-line" /><path d="M7 17h10M7 13h10" className="rg-lg-line" /></>) },
     { key: 'relief', icon: icon(<><path d="M2 20l6-9 4 5 3-4 7 8z" className="rg-lg-hill" /><path d="M5 18q3-5 7-2" className="rg-lg-line" /></>) },
     { key: 'ready', icon: icon(<><ellipse cx="12" cy="12" rx="8" ry="4" className="rg-lg-weak" /><circle cx="12" cy="12" r="3" className="rg-lg-ready" /></>) },

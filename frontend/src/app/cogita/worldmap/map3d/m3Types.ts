@@ -229,6 +229,8 @@ export interface M3Relief {
 export interface Map3DInput {
   /** The layout hash: the same hash, the same geometry (cached). */
   readonly hash: string;
+  /** Round 4: the island's shape hash (no question counts) — seeds the coast; absent: `hash`. */
+  readonly shape?: string;
   readonly box: Box;
   readonly level: M3Level;
   /** The focused region and its ground box (null: the island). */
@@ -274,6 +276,50 @@ export interface Map3DInput {
   readonly look?: 'station';
   readonly hubs: readonly M3Hub[];
   readonly roles: M3Roles;
+  /**
+   * 2026-12-19 (map round 4) — THE TERRITORY: every tower's field and the one graph of border arcs (the island's, the same object
+   * for the same hash — the raster is rebuilt only when it changes) and the learner's ownership of every field (`own`: rebuilt only
+   * when `own.key` changes, never per frame). Absent: the region rings as before.
+   */
+  readonly fields?: M3Fields;
+  readonly own?: M3Own;
+}
+
+/** 2026-12-19 (map round 4) — one border arc between two labels (field index; -1 the sea; -2 Start). */
+export interface M3Arc {
+  readonly points: readonly number[];
+  readonly left: number;
+  readonly right: number;
+  /** coast · start · region (between deepest regions; `depth` 0 = the top regions) · field (two towers of one deepest region). */
+  readonly kind: 'coast' | 'start' | 'region' | 'field';
+  readonly depth: number;
+}
+
+/** 2026-12-19 (map round 4) — the fields of an island (`rgFields.IslandFields` fits as it is). */
+export interface M3Fields {
+  /** Field index → tower id, its deepest region (a key of `regions`), its seat. */
+  readonly towers: readonly string[];
+  readonly leaf: readonly string[];
+  readonly seat: readonly (readonly [number, number])[];
+  readonly rings: readonly (readonly (readonly number[])[])[];
+  readonly arcs: readonly M3Arc[];
+  /** Per field 0 … 1: static, the same for every learner (prerequisites below it). */
+  readonly elevation: readonly number[];
+  readonly regionElevation: ReadonlyMap<string, number>;
+  readonly grid: { readonly x0: number; readonly y0: number; readonly step: number; readonly nx: number; readonly ny: number; readonly label: Int32Array };
+  readonly spacing: number;
+}
+
+/** Ownership of a field: held · contested (needs revision) · lost (was mine) · not won yet. */
+export type M3OwnState = 'held' | 'contested' | 'lost' | 'new';
+
+/** 2026-12-19 (map round 4) — the learner's ownership per field (same order as `M3Fields.towers`). */
+export interface M3Own {
+  /** Changes exactly when a state or a plot changes (the ownership texture is rebuilt then, and only then). */
+  readonly key: string;
+  readonly state: readonly M3OwnState[];
+  /** The plot around the seat before conquest: the share of mastered questions (0 … 1); 1 once held. */
+  readonly share: readonly number[];
 }
 
 /** What the host gets when the first GPU frame is verified, or why the 3D map gave up. */

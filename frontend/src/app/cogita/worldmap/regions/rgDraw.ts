@@ -146,6 +146,8 @@ export interface RegionLayer {
   readonly hubs?: readonly HubMark[];
   /** 2026-12-19 — the chosen lab's docking lines (world points: its spot → each tower it needs or uses); only while it is chosen. */
   readonly docks?: readonly { readonly a: readonly [number, number]; readonly b: readonly [number, number]; readonly need: boolean }[];
+  /** 2026-12-19 (map round 4, §5) — whose a tower's field is: held · contested (needs revision) · lost (was mine) · new; absent: the classic state. */
+  readonly owner?: (id: string) => 'held' | 'contested' | 'lost' | 'new';
 }
 
 /**

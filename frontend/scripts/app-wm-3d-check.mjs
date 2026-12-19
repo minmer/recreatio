@@ -18,6 +18,7 @@
 globalThis.BroadcastChannel = undefined;
 import { build } from 'esbuild';
 import { mkdtemp, readdir, readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -34,10 +35,13 @@ export * as Anim from './map3d/m3Anim';
 export * as Model from './map3d/m3Model';
 export * as Gesture from './map3d/m3Gesture';
 export * as Relief from './map3d/m3Relief';
-export { map3DInputOf } from './map3d/m3FromRegions';
+export { map3DInputOf, ownOf } from './map3d/m3FromRegions';
+export * as Fields from './regions/rgFields';
+export { pathTo } from './regions/rgBuild';
 export * as Tower from './map3d/gl/models/tower';
 export { PerspectiveCamera, Vector3 } from 'three';
-import { generatedWorld, fakeLearner } from './wmFixtures';
+import { generatedWorld, fakeLearner, chemiaShaped, gospelsShaped } from './wmFixtures';
+import { islandFresh } from './regions/rgIsland';
 import { readWorld } from './wmGraph';
 import { linesOf } from './wmLines';
 import { stateOf } from './wmState';
@@ -53,6 +57,14 @@ import { layersOf, routesInput } from './regions/rgLayers';
 import { readMapHints } from './regions/rgHints';
 import { regionProgress, towerLook } from './regions/rgLenses';
 import { RG_COLOURS } from './regions/MapView';
+
+/** Round 4: the island of a shaped fixture (Chemia-like 86 or Gospels-like 117 towers), built fresh. */
+export function shapedIsland(kind) {
+  const c = kind === 'chemia' ? chemiaShaped({ hints: true }) : gospelsShaped();
+  const world = readWorld(c.world);
+  const lines = linesOf(world, c.world.flows);
+  return { island: islandFresh(world, lines, rgInputOf(world, () => undefined, readMapHints(c.mapHints)), []), world };
+}
 
 /** The regions view's world of the r6/r7 harness: generated towers in a "structure: up" area tree, labs, episodes. */
 export function synthetic(NP) {
@@ -509,18 +521,32 @@ for (const NP of [86, 600]) {
     land.sort((a, b) => a - b);
     const lo = land[Math.floor(land.length * 0.05)], hi = land[Math.floor(land.length * 0.95)];
     check(`relief ${NP}: hills are real at the region level — 5–95 % of the land spans ${(hi - lo).toFixed(0)} = ${((hi - lo) / S).toFixed(2)} × the tower spacing (0.3–1.2)`, (hi - lo) / S >= 0.3 && (hi - lo) / S <= 1.2);
-    /* Relief = effort: towers with more missing stand higher (rank correlation of full height and the ground under them). */
-    const full = new Map(s.view(null, null).scene.places.map((p) => [p.id, p.discs.length * 7 + p.own]));
-    const pairs = m.input.towers.map((t) => [full.get(t.id) ?? 0, Model.groundAt(m, t.x, t.y, amp)]);
+    /* Round 4 (§4, 2026-12-19): RELIEF = PREREQUISITES. Replaces round 8's "relief = effort" (Spearman ρ ≥ 0.9 of the ground under
+     * towers against their full height): the ground is static now, the same for every learner, and the effort is only a lens
+     * (`reliefBy: 'effort'`). The ground under a tower rises with its field's elevation (ρ ≥ 0.8), and along every prerequisite the
+     * later tower's ground is seldom lower (the blur may dip it a little: at most 0.15 × A, on at most 10 % of the prerequisites). */
     const rank = (a) => { const o = a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]); const r = new Array(a.length); o.forEach(([, i], k) => { r[i] = k; }); return r; };
-    const ra = rank(pairs.map((p) => p[0])), rb = rank(pairs.map((p) => p[1]));
-    const n = pairs.length, mean = (n - 1) / 2;
-    let sab = 0, saa = 0, sbb = 0;
-    for (let i = 0; i < n; i += 1) { sab += (ra[i] - mean) * (rb[i] - mean); saa += (ra[i] - mean) ** 2; sbb += (rb[i] - mean) ** 2; }
-    const rho = sab / Math.sqrt(saa * sbb || 1);
-    const spread = new Set(pairs.map((p) => p[0])).size;
-    /* r8 Part 3 fix: one continuous landscape (wide normalised kernels) and still effort — ≥ 0.9 on the Chemia-shaped world, reported on 600. */
-    check(`relief ${NP}: relief = effort — the ground under towers rises with their full height (Spearman ρ = ${rho.toFixed(2)}${NP === 86 ? ', ≥ 0.9' : ', reported'})`, spread < 5 || rho >= (NP === 86 ? 0.9 : 0.3));
+    const spearman = (pairs) => {
+      const ra = rank(pairs.map((p) => p[0])), rb = rank(pairs.map((p) => p[1]));
+      const n = pairs.length, mean = (n - 1) / 2;
+      let sab = 0, saa = 0, sbb = 0;
+      for (let i = 0; i < n; i += 1) { sab += (ra[i] - mean) * (rb[i] - mean); saa += (ra[i] - mean) ** 2; sbb += (rb[i] - mean) ** 2; }
+      return sab / Math.sqrt(saa * sbb || 1);
+    };
+    const FF = m.input.fields;
+    const elev = new Map(FF.towers.map((id, i) => [id, FF.elevation[i]]));
+    const ground = new Map(m.input.towers.map((t) => [t.id, Model.groundAt(m, t.x, t.y, amp)]));
+    const rho = spearman(m.input.towers.map((t) => [elev.get(t.id) ?? 0, ground.get(t.id)]));
+    check(`relief ${NP}: relief = prerequisites — the ground under towers rises with their field's elevation (Spearman ρ = ${rho.toFixed(2)}, ≥ 0.8; replaces round 8's relief = effort)`, rho >= 0.8);
+    let pre = 0, dips = 0, worstDip = 0;
+    for (const t of m.input.towers) for (const p of s.world.places.get(t.id)?.needs ?? []) {
+      if (!ground.has(p)) continue;
+      pre += 1;
+      const d = ground.get(p) - ground.get(t.id);
+      if (d > 0.15 * T.ampRef) dips += 1;
+      worstDip = Math.max(worstDip, d);
+    }
+    check(`relief ${NP}: along the prerequisites the ground does not fall — ${dips} of ${pre} prerequisites stand more than 0.15 × A above the tower that needs them (≤ 10 %; worst ${(worstDip / T.ampRef).toFixed(2)} × A)`, dips <= pre * 0.1);
     /* No dome per tower: the ground under a tower is seldom the top of its neighbourhood (towers on slopes and shoulders too). */
     let summits = 0;
     for (const t of m.input.towers) {
@@ -654,7 +680,8 @@ for (const NP of [86, 600]) {
     /* The finer region raster close up: the same leaves (index for index) as the island's raster. */
     const box = [t0.x - 400, t0.y - 400, t0.x + 400, t0.y + 400];
     const tf = performance.now();
-    const FR = Terrain.regionRaster(m.input.regions, box, 1024);
+    /* Round 4: the island's raster is a field raster (ids = fields); the finer one close up is built the same way. */
+    const FR = m.input.fields ? Terrain.fieldRaster(m.input.regions, m.input.fields, box, 1024, false) : Terrain.regionRaster(m.input.regions, box, 1024);
     const fms = performance.now() - tf;
     let same = 0, n = 0;
     for (let k = 0; k < 400; k += 1) {
@@ -665,6 +692,162 @@ for (const NP of [86, 600]) {
     }
     check(`fine ${NP}: the finer region raster names the same regions (${same}/${n}) with the same leaf order, built in ${fms.toFixed(0)} ms`, FR.leaves.join('|') === m.raster.leaves.join('|') && same >= n * 0.97 && fms < 400);
   }
+}
+
+/* -- 8b. Map round 4 (2026-12-19): fields, ONE graph of border arcs, height from prerequisites, ownership — SYNTHETIC worlds only --
+ * On the two worlds above (86 and 600 generated towers) and on the Chemia-shaped (86) and Gospels-shaped (117) fixtures:
+ *   fields    one ring per field, its seat inside it, the field under the seat is its tower, a larger weight (more questions) gives
+ *             a larger field (rank correlation reported)
+ *   arcs      every arc exists once (no segment in two arcs), every pair of labels that touch on the grid has an arc, and arcs =
+ *             touching pairs + the coast (an extra arc only where two fields touch twice)
+ *   shared    fills and lines share their vertices: every ring point is a point of an arc, every arc's points are on its sides' rings
+ *   height    no field lower than any of its prerequisites (cycles cut, counted); a region's height = the mean of its fields
+ *   same      the same world gives the same arcs (deterministic)
+ *   time      the build of the fields per world (ms)
+ * On the 3D model: the fields cover the land, names/buildings/hubs stand in their own region, the ownership fixtures (all new, half,
+ * all contested, all lost) give closed frontiers, and the ownership texture is built only when what is mine changes. */
+{
+  const ringHas = (ring, x, y) => { let inside = false; for (let i = 0, j = ring.length / 2 - 1; i < ring.length / 2; j = i, i += 1) { const xi = ring[i * 2], yi = ring[i * 2 + 1], xj = ring[j * 2], yj = ring[j * 2 + 1]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside; } return inside; };
+  const ptKey = (x, y) => `${Math.round(x * 10)},${Math.round(y * 10)}`;
+  const shaped = [['chemia', X.shapedIsland('chemia')], ['gospels', X.shapedIsland('gospels')]];
+  const r4 = [['86', worlds[86].s.island, worlds[86].s.world], ['600', worlds[600].s.island, worlds[600].s.world], ...shaped.map(([k, o]) => [k, o.island, o.world])];
+  const times = [];
+  for (const [name, island, world] of r4) {
+    const F = island.fields;
+    const n = F.towers.length;
+    times.push(`${name} (${n} towers): ${F.ms.toFixed(0)} ms`);
+    /* Fields. */
+    const oneRing = F.rings.filter((r) => r.length === 1).length;
+    const seatIn = F.seat.filter((s, i) => F.rings[i].some((r) => ringHas(r, s[0], s[1])) && X.Fields.fieldAt(F, s[0], s[1]) === F.towers[i]).length;
+    check(`fields ${name}: one ring per field (${oneRing}/${n}), every seat inside its own field (${seatIn}/${n}), a field per tower`, oneRing === n && seatIn === n && n === island.pos.size);
+    const inner = new Set(F.towers.map((_, i) => i));
+    for (const a of F.arcs) if (a.kind === 'coast' || a.kind === 'start') { inner.delete(a.left); inner.delete(a.right); }
+    const areaRank = (() => { const pairs = [...inner].map((i) => [F.weight[i], F.rings[i].reduce((a, r) => a + Math.abs(X.Fields.ringArea(r)), 0)]); const n = pairs.length; const rk = (a) => { const o = a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]); const r = new Array(a.length); o.forEach(([, i], k) => { r[i] = k; }); return r; }; const ra = rk(pairs.map((p) => p[0])), rb = rk(pairs.map((p) => p[1])), mn = (n - 1) / 2; let ab = 0, aa = 0, bb = 0; for (let i = 0; i < n; i += 1) { ab += (ra[i] - mn) * (rb[i] - mn); aa += (ra[i] - mn) ** 2; bb += (rb[i] - mn) ** 2; } return ab / Math.sqrt(aa * bb || 1); })();
+    const spread = new Set(F.weight).size;
+    check(`fields ${name}: more questions, a larger field (Spearman ρ of questions and area over ${inner.size} inland fields ${areaRank.toFixed(2)}${spread < 2 ? ', all weights equal' : ''})`, spread < 2 || areaRank > 0.2);
+    /* Arcs: each once. */
+    const segs = new Map();
+    let dupSeg = 0, selfArc = 0;
+    for (const a of F.arcs) {
+      if (a.left === a.right) selfArc += 1;
+      for (let k = 0; k + 3 < a.points.length; k += 2) {
+        const p = ptKey(a.points[k], a.points[k + 1]), q = ptKey(a.points[k + 2], a.points[k + 3]);
+        if (p === q) continue;
+        const key = p < q ? `${p}|${q}` : `${q}|${p}`;
+        if (segs.has(key)) dupSeg += 1; else segs.set(key, 1);
+      }
+    }
+    const pairKey = (a, b) => (a < b ? `${a}:${b}` : `${b}:${a}`);
+    const gridPairs = new Set();
+    const G = F.grid;
+    for (let j = 0; j < G.ny; j += 1) for (let i = 0; i < G.nx; i += 1) {
+      const l = G.label[j * G.nx + i];
+      if (i + 1 < G.nx && G.label[j * G.nx + i + 1] !== l) gridPairs.add(pairKey(l, G.label[j * G.nx + i + 1]));
+      if (j + 1 < G.ny && G.label[(j + 1) * G.nx + i] !== l) gridPairs.add(pairKey(l, G.label[(j + 1) * G.nx + i]));
+    }
+    const arcPairs = new Set(F.arcs.map((a) => pairKey(a.left, a.right)));
+    const missing = [...gridPairs].filter((p) => !arcPairs.has(p)).length, stray = [...arcPairs].filter((p) => !gridPairs.has(p)).length;
+    const coast = F.arcs.filter((a) => a.kind === 'coast').length;
+    check(`arcs ${name}: every arc exists once (${F.arcs.length} arcs, ${dupSeg} segments twice, ${selfArc} with one label on both sides)`, dupSeg === 0 && selfArc === 0);
+    check(`arcs ${name}: arcs = touching pairs + coast — ${gridPairs.size} pairs touch on the grid, ${arcPairs.size} have arcs (${missing} missing, ${stray} without contact), ${coast} coast arcs, ${F.arcs.length - arcPairs.size} extra where two touch twice`, missing === 0 && stray === 0 && F.arcs.length >= arcPairs.size);
+    /* Fills and lines share their vertices. */
+    const arcPts = new Set();
+    for (const a of F.arcs) for (let k = 0; k + 1 < a.points.length; k += 2) arcPts.add(ptKey(a.points[k], a.points[k + 1]));
+    let ringPts = 0, ringOff = 0;
+    const ringSets = F.rings.map((rs) => { const s = new Set(); for (const r of rs) for (let k = 0; k + 1 < r.length; k += 2) { const key = ptKey(r[k], r[k + 1]); s.add(key); ringPts += 1; if (!arcPts.has(key)) ringOff += 1; } return s; });
+    let arcOff = 0;
+    for (const a of F.arcs) for (const side of [a.left, a.right]) { if (side < 0) continue; for (let k = 0; k + 1 < a.points.length; k += 2) if (!ringSets[side].has(ptKey(a.points[k], a.points[k + 1]))) arcOff += 1; }
+    check(`shared ${name}: fills and lines share their vertices (${ringPts} ring points, ${ringOff} not on an arc; ${arcOff} arc points not on their fields' rings)`, ringOff === 0 && arcOff === 0);
+    /* Height from prerequisites. */
+    const idx = new Map(F.towers.map((id, i) => [id, i]));
+    let edges = 0, lower = 0;
+    F.towers.forEach((id, i) => { for (const p of world.places.get(id)?.needs ?? []) { const j = idx.get(p); if (j === undefined || j === i) continue; edges += 1; if (F.elevation[i] < F.elevation[j]) lower += 1; } });
+    check(`height ${name}: no field lower than its prerequisites (${lower} of ${edges} prerequisites higher than the field that needs them; ${F.stats.cycles} cut in cycles)`, lower <= F.stats.cycles);
+    let regBad = 0;
+    for (const [key, h] of F.regionElevation) { const own = F.towers.map((_, i) => i).filter((i) => island.map.nodes.get(F.leaf[i]) !== undefined && (F.leaf[i] === key || X.pathTo(island.map, F.leaf[i]).includes(key))); const mean = own.reduce((a, i) => a + F.elevation[i], 0) / (own.length || 1); if (own.length > 0 && Math.abs(mean - h) > 1e-9) regBad += 1; }
+    check(`height ${name}: a region's height is the mean of its fields (${F.regionElevation.size} regions, ${regBad} off)`, regBad === 0 && F.regionElevation.size > 0);
+  }
+  /* Deterministic: the same world, the same arcs. */
+  const again = X.shapedIsland('gospels').island.fields;
+  check('fields: the same world gives the same arcs (Gospels-shaped, built twice)', JSON.stringify(again.arcs) === JSON.stringify(shaped[1][1].island.fields.arcs) && JSON.stringify(again.elevation) === JSON.stringify(shaped[1][1].island.fields.elevation));
+  console.log(`info fields: built in ${times.join(', ')}`);
+  check('fields: built fast (< 150 ms up to 120 towers, < 600 ms for 600)', r4.every(([name, island]) => island.fields.ms < (name === '600' ? 600 : 150)), times.join(', '));
+
+  for (const NP of [86, 600]) {
+    const { model: m, s, levels } = worlds[NP];
+    const F = m.input.fields, R = m.raster;
+    /* The fields cover the land (the terrain's coast is the visible one; inside it every point is some field). */
+    let land = 0, covered = 0;
+    const g = m.grid;
+    for (let k = 0; k < 3000; k += 1) {
+      const x = g.x0 + rnd() * (g.nx - 1) * g.step, y = g.y0 + rnd() * (g.ny - 1) * g.step;
+      if (Terrain.landDepth(g, x, y) <= m.input.beach) continue;
+      land += 1;
+      const G = F.grid, gl = G.label[Math.round((y - G.y0) / G.step) * G.nx + Math.round((x - G.x0) / G.step)];
+      if (Terrain.fieldAtRaster(R, x, y) !== null || gl === X.Fields.START) covered += 1;
+    }
+    check(`cover ${NP}: the fields cover the land the terrain draws (${covered}/${land} land points inside some field or Start, ≥ 98 %)`, covered >= land * 0.98);
+    /* Names, buildings and hubs stand in their own region's fields. */
+    const isl = s.island;
+    const inRegion = (x, y, key) => { const id = X.Fields.fieldAt(isl.fields, x, y); if (id === null) return false; const leaf = isl.map.leafOf.get(id); return leaf === key || X.pathTo(isl.map, leaf).includes(key); };
+    const spots = [...isl.anchors.values()].filter((a) => a.leaf !== null);
+    const spotsIn = spots.filter((a) => inRegion(a.x, a.y, a.leaf)).length;
+    const names = [...isl.areas.values()].filter((a) => a.leaf);
+    const namesIn = names.filter((a) => inRegion(a.at[0], a.at[1], a.key)).length;
+    const hubs = [...isl.hubs.values()].filter((h) => isl.map.nodes.has(h.key));
+    const hubsIn = hubs.filter((h) => inRegion(h.x, h.y, h.key)).length;
+    console.log(`info fields ${NP}: buildings and gates in their deepest region ${spotsIn}/${spots.length}, names of deepest regions inside them ${namesIn}/${names.length}, hubs ${hubsIn}/${hubs.length}`);
+    check(`fields ${NP}: buildings and gates stand in their own region's fields (${spotsIn}/${spots.length}, ≥ 90 %)`, spotsIn >= spots.length * 0.9);
+    /* Ownership fixtures: the frontier = arcs with one side mine; always closed curves (every vertex of an even degree). */
+    const fixtures = {
+      'all new': F.towers.map(() => 'new'),
+      half: F.towers.map((_, i) => (i < F.towers.length / 2 ? 'held' : 'new')),
+      contested: F.towers.map(() => 'contested'),
+      lost: F.towers.map((_, i) => (i % 3 === 0 ? 'lost' : i % 3 === 1 ? 'held' : 'new')),
+      'all lost': F.towers.map(() => 'lost')
+    };
+    const res = {};
+    for (const [fx, state] of Object.entries(fixtures)) {
+      const own = { key: fx, state, share: state.map(() => 0) };
+      const arcs = Terrain.frontierArcs(F, own);
+      const deg = new Map();
+      for (const i of arcs) { const a = F.arcs[i]; deg.set(a.v0, (deg.get(a.v0) ?? 0) + 1); deg.set(a.v1, (deg.get(a.v1) ?? 0) + 1); }
+      const odd = [...deg.values()].filter((d) => d % 2 === 1).length;
+      const raster = Terrain.ownRaster(R, F, own);
+      let marked = 0;
+      for (let o = 0; o < raster.w * raster.h; o += 1) if (raster.data[o * 4] < 255) marked += 1;
+      res[fx] = { arcs: arcs.length, odd, marked };
+    }
+    const sum = Object.entries(res).map(([k, v]) => `${k}: ${v.arcs} arcs, ${v.odd} odd`).join('; ');
+    check(`own ${NP}: the frontier is closed curves in every fixture (${sum})`, Object.values(res).every((v) => v.odd === 0));
+    check(`own ${NP}: all new and all lost — no frontier; half and mixed — one; all contested — round the whole land (still mine)`, res['all new'].arcs === 0 && res['all new'].marked === 0 && res['all lost'].arcs === 0 && res.half.arcs > 0 && res.half.marked > 0 && res.lost.arcs > 0 && res.contested.arcs > 0 && F.arcs.filter((a, i) => Terrain.frontierArcs(F, { key: '', state: fixtures.contested, share: [] }).includes(i)).every((a) => a.left < 0 || a.right < 0));
+    /* The view's word: RegionLayer.owner decides each field's state (from the world model), else the classic state. */
+    const v = s.view(worlds[NP].leafKey, null);
+    const own4 = ['held', 'contested', 'lost', 'new'];
+    const fromLayer = X.map3DInputOf({ island: s.island, layer: { ...v.layer, owner: (id) => own4[(F.towers.indexOf(id)) % 4] }, scene: v.scene, palette: s.palette, heightScale: 1, pillarWidth: 1, focus: worlds[NP].leafKey, chosen: null, goal: null });
+    check(`own ${NP}: the four states come from the view (held / contested / lost / new), one per field, a key for the texture`, fromLayer.own !== undefined && fromLayer.own.state.every((st, i) => st === own4[i % 4]) && fromLayer.own.state.length === F.towers.length && typeof fromLayer.own.key === 'string');
+    check(`own ${NP}: without the view's word — conquered held, else new; the plot of a new field = the share of its questions mastered (0–1)`, levels.leaf.own !== undefined && levels.leaf.own.share.every((x, i) => x >= 0 && x <= 1 && (levels.leaf.own.state[i] === 'new' || levels.leaf.own.state[i] === 'lost' || x === 1)));
+    /* The texture: built only when what is mine changes — never per frame, never for the same ownership. */
+    const b0 = Terrain.ownRasterBuilds();
+    const mA = Model.modelOf(fromLayer, 'desktop', m);
+    const b1 = Terrain.ownRasterBuilds();
+    const mB = Model.modelOf({ ...fromLayer, towers: fromLayer.towers.map((t) => ({ ...t, height: t.height + 1 })) }, 'desktop', mA);
+    for (let k = 0; k < 30; k += 1) Model.modelOf(fromLayer, 'desktop', mB);
+    const b2 = Terrain.ownRasterBuilds();
+    const shareOnly = { ...fromLayer, own: { ...fromLayer.own, key: fromLayer.own.key + '~', share: fromLayer.own.share.map((x) => Math.min(1, x + 0.05)) } };
+    Model.modelOf(shareOnly, 'desktop', mB);
+    const b3 = Terrain.ownRasterBuilds();
+    const flipped = { ...fromLayer, own: { ...fromLayer.own, key: 'flip', state: fromLayer.own.state.map((st) => (st === 'new' ? 'held' : st)) } };
+    const mC = Model.modelOf(flipped, 'desktop', mB);
+    const b4 = Terrain.ownRasterBuilds();
+    check(`own ${NP}: the ownership texture is built only when what is mine changes (first ${b1 - b0}, 31 more models of the same ${b2 - b1}, only plots changed ${b3 - b2}, a field won ${b4 - b3})`, b1 - b0 <= 1 && b2 - b1 === 0 && b3 - b2 === 0 && b4 - b3 === 1 && mC.own !== mB.own && mB.own === mA.own);
+    console.log(`info own ${NP}: the ownership texture ${mA.own.w} × ${mA.own.h} built in ${mA.own.ms.toFixed(1)} ms (${mA.own.frontier} frontier arcs); the field raster in ${m.raster.ms.toFixed(0)} ms`);
+  }
+  /* The legend explains ownership and the three border levels, in all three languages. */
+  const legendKeys = ['ownHeld', 'ownContested', 'ownLost', 'ownNew', 'frontier', 'borderGroup', 'borderRegion', 'borderField', 'relief'];
+  const langs = ['en', 'de', 'pl'].map((l) => [l, JSON.parse(readFileSync(resolve(`src/locales/${l}/cogitaRegions.json`), 'utf8')).legend ?? {}]);
+  const missingLegend = langs.flatMap(([l, lg]) => legendKeys.filter((k) => typeof lg[k] !== 'string' || lg[k].trim() === '').map((k) => `${l}:${k}`));
+  check(`legend: ownership, frontier and border levels explained in en / de / pl (${legendKeys.length} lines each)`, missingLegend.length === 0, missingLegend.join(', '));
 }
 
 /* -- Animation (towers, labs, relief, figures) --------------------------------------------------------------------------------- */

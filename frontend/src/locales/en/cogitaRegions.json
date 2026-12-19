@@ -100,7 +100,7 @@
     "start": "Start — where the world begins",
     "heightDiscs": "height = work ahead: first the discs (towers still missing below it), on them its own cards",
     "badge": "badge — conquered (full), begun (half), not discovered (ring): three shares summing to 100%; then fading, labs, routes, paths",
-    "relief": "hills — much work waits here; flat, light land — little is missing",
+    "relief": "height — what lies below a topic: lowland near Start = foundations, highland = topics with many prerequisites (the same for everyone); a region reads as a massif",
     "ready": "bright dot — ready to attack (everything below it conquered)",
     "helpers": "figures at the foot of the chosen tower — help from the towers below: full — conquered, half — begun, hollow — untouched",
     "roleStructure": "grey-blue — ground, regions, prerequisites, self-study roads (quiet)",
@@ -113,7 +113,15 @@
     "roleStory": "magenta, then lime — a story's route from its gate",
     "rolePath": "pale ice, dotted — a question path (diamond signpost)",
     "roleRegion": "faint ground tint — the group a region belongs to (never on lines or towers)",
-    "hub": "hub — the centre of a region: progress ring, its labs (hexagons), story gates, signposts and boards around it"
+    "hub": "hub — the centre of a region: progress ring, its labs (hexagons), story gates, signposts and boards around it",
+    "ownHeld": "your field — the region's colour, clear: conquered and holding",
+    "ownContested": "amber over a field, pulsing slowly — still yours, but it needs revision",
+    "ownLost": "dim with an amber outline — was yours, no longer: win it back",
+    "ownNew": "pale and a little foggy — not won yet; the patch of colour round the tower grows with the questions you master",
+    "frontier": "thin cyan line — the frontier of your territory; ready fields on it carry the bright dot",
+    "borderGroup": "strong line — the border between groups",
+    "borderRegion": "thinner line — the border between regions and their parts",
+    "borderField": "faint line, close up — the border between two towers' fields"
   },
   "building": {
     "lab": "Lab: {name}",
