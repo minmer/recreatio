@@ -532,6 +532,13 @@ const choices = [
   let bad = [];
   const spots = [...isl.anchors.values()];
   for (const s of spots) {
+    /* Owner 2026-12-19: hubs in every world — a thing on a hub stands on one of its hub's slots (the ring), not free. */
+    if (s.hub !== undefined) {
+      const hb = isl.hubs.get(s.hub);
+      if (hb === undefined || !hb.slots.some((x) => x.id === s.id && Math.hypot(x.x - s.x, x.y - s.y) < 0.5)) bad.push(`${s.id}:slot`);
+      if ([...isl.pos.values()].some((p) => Math.hypot(p[0] - s.x, p[1] - s.y) < IS.TOWER_R + IS.BUILDING_R)) bad.push(`${s.id}:tower`);
+      continue;
+    }
     if ([...isl.pos.values()].some((p) => Math.hypot(p[0] - s.x, p[1] - s.y) < IS.TOWER_R + IS.BUILDING_R)) bad.push(`${s.id}:tower`);
     if (spots.some((o) => o !== s && Math.hypot(o.x - s.x, o.y - s.y) < 2 * IS.BUILDING_R)) bad.push(`${s.id}:building`);
     if (s.form === 'building' && names.some((n) => Math.hypot(n[0] - s.x, n[1] - s.y) < S3 * 0.9)) bad.push(`${s.id}:name`);
@@ -539,7 +546,7 @@ const choices = [
     if (s.form !== 'building' && s.tower !== null && !edgeIds.has(s.id)) { const p = isl.pos.get(s.tower); if (Math.hypot(p[0] - s.x, p[1] - s.y) > S3 * 3.5) bad.push(`${s.id}:far`); }
   }
   check(`anchors: every layer anchor placed (${anchors250.length} of ${anchors250.length}, from the layer model)`, spots.length, anchors250.length);
-  check('anchors: buildings inside their region, off towers, names and each other; gates/harbours next to their first tower', bad, []);
+  check('anchors: things on a hub stand on its slots, off towers; free buildings inside their region, off towers, names and each other; gates/harbours next to their first tower', bad, []);
   check('anchors: "at" decides the building\'s tower; labs/lessons are buildings, stories/paths gates or harbours', [isl.anchors.get('ws2').tower, spots.every((s) => (s.kind === 'lab' || s.kind === 'lesson') === (s.form === 'building'))], ['p90', true]);
   console.log(`info anchors: ${spots.map((s) => `${s.id}=${s.form}@${s.tower}`).join(' ')}`);
 }
@@ -580,7 +587,8 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
 
 /* -- 8b. Layers as places and routes (round 3, phase 2) ---------------------------------------------------------------------- */
 {
-  const real = (x, y) => [...isl.pos.values()].some((p) => Math.hypot(p[0] - x, p[1] - y) < 0.5) || [...isl.anchors.values()].some((s) => Math.hypot(s.x - x, s.y - y) < 0.5);
+  /* A route point is a tower, an anchor, or (owner 2026-12-19: hubs everywhere; a story crossing regions runs hub to hub) a hub. */
+  const real = (x, y) => [...isl.pos.values()].some((p) => Math.hypot(p[0] - x, p[1] - y) < 0.5) || [...isl.anchors.values()].some((s) => Math.hypot(s.x - x, s.y - y) < 0.5) || [...isl.hubs.values()].some((h) => Math.hypot(h.x - x, h.y - y) < 0.5);
   const all = [null, { kind: 'story', id: 'ep1' }, { kind: 'lab', id: 'ws1' }, { kind: 'path', id: 'q1' }, { kind: 'lesson', id: 'les1' }];
   let routes = 0, badEnds = [];
   for (const item of all) for (const rt of layerFor({ item, at: item === null ? homeOf({ kind: 'story', id: 'ep1' }) : homeOf(item) }).routes) {
@@ -591,7 +599,7 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
     const spot = isl.anchors.get(rt.id);
     if (spot === undefined || spot.x !== rt.points[0] || spot.y !== rt.points[1]) badEnds.push(`${rt.id}:start`);
   }
-  check(`routes: every route (stories, the chosen path and lesson — ${routes} drawn over 5 choices) starts at its harbour/gate/signpost/building and every point is a real tower`, badEnds, []);
+  check(`routes: every route (stories, the chosen path and lesson — ${routes} drawn over 5 choices) starts at its harbour/gate/signpost/building and every point is a real tower or hub`, badEnds, []);
   const hEp = homeOf({ kind: 'story', id: 'ep1' });
   const quiet = layerFor({ at: hEp });
   const through = (id) => V.itemTowers(layers250, { kind: 'story', id }).some((t) => isl.map.nodes.get(hEp).towers.includes(t));
@@ -614,7 +622,8 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
   const allRoutes = V.routesOf(isl, layers250, null);
   const e1 = allRoutes.find((r) => r.id === 'ep1'), e2 = allRoutes.find((r) => r.id === 'ep2');
   check('routes: two episodes over the same stretch run side by side (metro lines: opposite slots)', [e1.offsets[1], e2.offsets[1]], [-0.5, 0.5]);
-  check('routes: the episode from the edge starts at a harbour (on the coast), the other at a gate', [isl.anchors.get('ep1').form, isl.anchors.get('ep2').form === 'harbour' || isl.anchors.get('ep2').form === 'gate'], ['harbour', true]);
+  /* Owner 2026-12-19 (hubs everywhere): the edge episode is a gate on the world hub (Start), the other a gate on its region's hub (was: harbour / gate). */
+  check('routes: the episode from the edge stands on the world hub (Start), the other on its default hub (its towers span groups here: Start too), both as gates', [isl.anchors.get('ep1').hub, isl.anchors.get('ep2').hub !== undefined, isl.anchors.get('ep1').form, isl.anchors.get('ep2').form], ['~start', true, 'gate', 'gate']);
   const ep1L = layers250.stories.find((s) => s.id === 'ep1');
   check('routes: the checkpoint after part 1 stands between its last station and the next', layerFor({ at: hEp, item: { kind: 'story', id: 'ep1' } }).routes.find((r) => r.id === 'ep1').checkpoints.length, ep1L.checkpoints.length);
 
@@ -637,9 +646,11 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
   const L0 = layerFor({});
   const vals = (l, ids) => [...new Set(ids.map((id) => l.heights.get(id)))];
   const tops = isl.map.regions.filter((r) => r.parent === null).map((r) => r.key);
-  check('level 0 (island): towers flat, no roads / junctions / symbols / routes / Start roads, nothing but regions tappable, no tower names', [
-    L0.level, vals(L0, ids250), L0.lanesShown.size, L0.junctionsShown.size, L0.buildings.length, L0.routes.length, L0.roads.length, L0.pickTowers, L0.pickRoads, L0.nameable.size
-  ], [0, [RD.FLAT], 0, 0, 0, 0, 0, null, false, 0]);
+  /* Owner 2026-12-19: hubs in every world — the only symbols at the island are the satellites of the shown hubs (Start's, the top regions'). */
+  /* Owner 2026-12-19: heights are constant — every tower full at every level (was: flat at the island, medium/full by focus). */
+  check('level 0 (island): towers full (heights constant), no roads / junctions / free symbols (only hub satellites) / routes / Start roads, nothing but regions and hubs tappable, no tower names', [
+    L0.level, vals(L0, ids250), L0.lanesShown.size, L0.junctionsShown.size, L0.buildings.filter((b) => b.hub === undefined).length, L0.routes.length, L0.roads.length, L0.pickTowers, L0.pickRoads, L0.nameable.size
+  ], [0, [RD.FULL], 0, 0, 0, 0, 0, null, false, 0]);
   /* r9: no connectors drawn (the arrows between regions did nothing); the island still computes them. */
   check('level 0: every top region named with a badge, no connector arrows drawn (the island still knows its connectors)', [L0.areas.filter((a) => a.force).map((a) => a.key).sort(), L0.areas.filter((a) => a.force).every((a) => a.badge !== null), L0.connectors.length, isl.connectors.filter((x) => x.parent === null).length > 0], [[...tops].sort(), true, 0, true]);
   const fitS = Math.min(390, 520) / (2 * ext.radius);
@@ -678,18 +689,18 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
   const rParent = isl.map.regions.find((r) => r.children.length > 0);
   const L1 = layerFor({ at: rParent.key });
   const inR = new Set(rParent.towers);
-  check(`level 1 (${rParent.key}, a region of regions): its towers medium, the rest flat; its sub-regions named with badges; symbols flat and tappable; towers and roads not`, [
+  check(`level 1 (${rParent.key}, a region of regions): every tower full (heights constant); its sub-regions named with badges; symbols flat and tappable; towers and roads not`, [
     L1.level, vals(L1, rParent.towers), vals(L1, ids250.filter((id) => !inR.has(id))), L1.areas.filter((a) => a.force).map((a) => a.key).sort(), L1.areas.filter((a) => a.force).every((a) => a.badge !== null),
     L1.buildings.every((b) => b.pick && !b.low3d), L1.pickTowers, L1.pickRoads, L1.lanesShown.size, L1.nameable.size <= 5
-  ], [1, [RD.MEDIUM], [RD.FLAT], [...rParent.children].sort(), true, true, null, false, 0, true]);
+  ], [1, [RD.FULL], [RD.FULL], [...rParent.children].sort(), true, true, null, false, 0, true]);
   const L2 = layerFor({ at: bigLeaf.key });
   const sib = new Set(bigLeaf.parent === null ? [] : isl.map.nodes.get(bigLeaf.parent).towers);
   const inLeaf = new Set(bigLeaf.towers);
   const laneTouches = [...L2.lanesShown].every((sid) => { const s = lines250.sections.get(sid); return inLeaf.has(V.endTower(lines250, s.from)) || inLeaf.has(V.endTower(lines250, s.to)); });
-  check(`level 2 (${bigLeaf.key}, a region of ${bigLeaf.towers.length} towers): its towers full, siblings medium, the rest flat; every road drawn faintly (none strong) and tappable; only its towers tappable; labs low buildings`, [
+  check(`level 2 (${bigLeaf.key}, a region of ${bigLeaf.towers.length} towers): every tower full (heights constant); every road drawn faintly (none strong) and tappable; only its towers tappable; free labs low buildings (labs on hubs are satellites)`, [
     L2.level, vals(L2, bigLeaf.towers), vals(L2, [...sib].filter((id) => !inLeaf.has(id))), vals(L2, ids250.filter((id) => !sib.has(id) && !inLeaf.has(id))),
-    L2.faintLanes && L2.lanesShown.size === 0, laneTouches, L2.pickRoads, [...L2.pickTowers].sort(), L2.buildings.filter((b) => b.pick).every((b) => b.low3d === (b.kind === 'lab'))
-  ], [2, [RD.FULL], sib.size > inLeaf.size ? [RD.MEDIUM] : [], [RD.FLAT], true, true, true, [...bigLeaf.towers].sort(), true]);
+    L2.faintLanes && L2.lanesShown.size === 0, laneTouches, L2.pickRoads, [...L2.pickTowers].sort(), L2.buildings.filter((b) => b.pick && b.hub === undefined).every((b) => b.low3d === (b.kind === 'lab'))
+  ], [2, [RD.FULL], sib.size > inLeaf.size ? [RD.FULL] : [], [RD.FULL], true, true, true, [...bigLeaf.towers].sort(), true]);
   check('level 2: a junction shown only on the region\'s own roads; help loops only for the chosen tower', [[...L2.junctionsShown].every((j) => inLeaf.has(V.endTower(lines250, lines250.junctions.get(j).from))), V.viewScene(baseScene, isl, ext, lines250, null).loops.length], [true, 0]);
   check('levels: the stagger order runs outward from the focus (nearest first)', (() => { const ks = [...L2.heights.keys()]; const c = isl.areas.get(bigLeaf.key).at; const d = (id) => Math.hypot(isl.pos.get(id)[0] - c[0], isl.pos.get(id)[1] - c[1]); return d(ks[0]) <= d(ks[ks.length - 1]); })(), true);
   check('levels: a top region without sub-regions is level 2 at once; deeper nesting keeps the rule (children regions → 1, towers → 2)', [...isl.map.nodes.values()].every((n) => V.focusLevel(isl.map, n.key) === (n.children.length > 0 ? 1 : 2)), true);
@@ -1044,11 +1055,13 @@ for (const n of [250, 600]) {
   const DARK_LOW = ['structure', 'chain'], LIGHT_LOW = ['structure', 'chain', 'knowledge', 'attention', 'story2'];
   const DARK_CLOSE = ['knowledge/choice', 'choice/attention', 'obstacle/klass', 'story/obstacle'], LIGHT_CLOSE = ['choice/attention', 'structure/chain', 'story/obstacle'];
   const { createHash } = await import('node:crypto');
-  /* (a) Additive: a world without "hub" or "look" is placed exactly as before round 3 (fingerprints taken before the change). */
+  /* (a) Was "additive" (a world without "hub"/"look" placed exactly as before round 3). Owner 2026-12-19 reversed it: EVERY world
+   * with regions has its hubs and clearings, so towers moved in every world (accepted). Now: hubs everywhere, and the placement is
+   * deterministic — two fresh builds give the same fingerprint, and the fingerprints are pinned (re-taken 2026-12-19 after the change). */
   const fp = (i) => createHash('sha1').update(JSON.stringify([[...i.pos], [...i.anchors], [...i.areas].map(([k, a]) => [k, a.at]), i.roads])).digest('hex').slice(0, 16);
   /* Round 4 (2026-12-19): the border edges now come from the field arcs (their count changed by design), so the fingerprint leaves
    * them out; places, anchors, names and roads were re-taken on the round-3 HEAD and are identical after round 4. */
-  const before = { '250/7/nohints': 'f5c7edfa80b875e9', '250/7/hints': 'eaa8340e07152ab5', '120/11/nohints': 'b5ba49e1fa6998dd', '120/11/hints': 'cf26334abc023bc8' };
+  const before = { '250/7/nohints': '96e5d94cb5d56b4e', '250/7/hints': 'f988be45930ddfc3', '120/11/nohints': '1cb575b291ec83bc', '120/11/hints': '185f666c8ee3cb93' };
   const got = {};
   for (const [n, seed] of [[250, 7], [120, 11]]) {
     const raw = F.generatedWorld({ places: n, stories: Math.max(4, Math.round(n / 25)), seed });
@@ -1062,10 +1075,12 @@ for (const n of [250, 600]) {
     for (const h of [H.NO_HINTS, hints]) {
       const i = IS.islandFresh(w, ln, RG.rgInputOf(w, () => undefined, h), anchors);
       got[`${n}/${seed}/${h === H.NO_HINTS ? 'nohints' : 'hints'}`] = fp(i);
-      if (h === hints) truth(`additive (${n}): no hub, no look → no hubs, no clearings`, i.hubs.size === 0 && i.placement.inClearings === 0 && [...i.anchors.values()].every((a) => a.hub === undefined), '');
+      const again = fp(IS.islandFresh(w, ln, RG.rgInputOf(w, () => undefined, h), anchors));
+      const want = i.map.nodes.size + 1;
+      truth(`hubs everywhere (${n}, ${h === H.NO_HINTS ? 'no hints' : 'hints without hub/look'}): a hub per region + Start, every anchor on a hub, deterministic`, i.hubs.size === want && i.hubs.has('~start') && [...i.anchors.values()].every((a) => a.hub !== undefined) && again === fp(i), `${i.hubs.size}/${want} hubs, ${[...i.anchors.values()].filter((a) => a.hub === undefined).length} free anchors`);
     }
   }
-  check('additive: worlds without "hub" / "look" render exactly as before round 3 (places, anchors, names, roads)', got, before);
+  check('placement fingerprints (places, anchors, names, roads) as pinned after "hubs everywhere" (2026-12-19)', got, before);
 
   /* (b) The default hub of a thing (rgHubs.defaultHub): majority leaf, else the lowest common region, else the world (Start). */
   {

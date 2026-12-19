@@ -1,0 +1,27 @@
+{
+  "title": "To read",
+  "lede": "These slides explain what went wrong or needed a hint in this run. Reading them changes no score.",
+  "readAll": "Read one after another",
+  "open": "Read",
+  "why": {
+    "wrong": "answered wrongly",
+    "hint": "only with a hint"
+  },
+  "questions": {
+    "one": "{count} question",
+    "other": "{count} questions"
+  },
+  "again": {
+    "one": "Answer this question again",
+    "other": "Answer these {count} questions again"
+  },
+  "againOf": "Again: {n} of {all}",
+  "of": "{n} of {all}",
+  "prev": "Back",
+  "next": "Next",
+  "toList": "Back to the list",
+  "stop": "Stop",
+  "noSlide": "No slide explains this question — here it is with its right answer.",
+  "rightAnswer": "Right answer: {answer}",
+  "allRight": "Everything answered right now — nothing left to read."
+}

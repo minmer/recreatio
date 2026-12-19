@@ -212,8 +212,11 @@ export class M3Anim {
     const key = list.map((x) => x.key).join('|');
     if (key === this.shieldKey) return;
     this.shieldKey = key;
+    /* An attack under way: the answers already shown stay shown (the clock starts where the newest answer plays). */
+    const prev = new Map(this.shields.map((x) => [x.tower, x.events.length] as const));
+    const seen = list.length === 0 ? 0 : Math.min(...list.map((x) => Math.min(prev.get(x.tower) ?? 0, x.events.length)));
     this.shields = list;
-    this.shieldT0 = motion === 'full' ? now : 0;
+    this.shieldT0 = motion === 'full' ? now - seen * SHIELD_STEP : 0;
     if (this.shieldT0 > 0) this.until = Math.max(this.until, now + shieldMs(list));
   }
   /** The shields now: per tower its segments (standing, flicker colour and strength), fresh breaks (the shard bursts) and whether its top ring is solid. */

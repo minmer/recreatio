@@ -26,30 +26,12 @@ import {
 } from './m3Camera';
 import { M3Anim } from './m3Anim';
 import { NO_INSET, fitCamIn, type InsetRef } from './m3Inset';
-import { PRIO, layoutLabels, type LabelCand, type PlacedLabel } from './m3Labels';
+import { PRIO, type LabelCand, type PlacedLabel } from './m3Labels';
 import { detailOf, dprMoving, dprOf, tierWhy, type TierWhy } from './m3Lod';
 import { TOWER_CAP, aimHeight, applyFine, fineWant, groundAt, groundTop, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
 import { occluded, polyDist, rayGround, raycast, targetKey, type PickIndex } from './m3Pick';
-import { regionAt } from './m3Terrain';
+import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from '../regions/rgOutline';
 
-/** Owner 2026-12-19 — a label fades in and out over this many ms (labels show only for what is hovered or touched). */
-export const LABEL_FADE_MS = 150;
-
-/**
- * Owner 2026-12-19 — WHICH LABEL SHOWS: only the one of what the pointer is over (or the last touch): a tower its name, a hub or a region
- * name its region, the ground the named region under it (the deepest one whose name this view offers), a lab its name. Pure.
- */
-export function labelKeyOf(target: M3Target | null, offered: ReadonlySet<string>, parentOf: (key: string) => string | null, regionUnder: (x: number, y: number) => string | null): string | null {
-  if (target === null) return null;
-  const regionUp = (key: string | null): string | null => { for (let k = key, g = 0; k !== null && g < 16; k = parentOf(k), g += 1) if (offered.has(`r:${k}`)) return `r:${k}`; return null; };
-  switch (target.kind) {
-    case 'tower': return offered.has(`t:${target.id}`) ? `t:${target.id}` : null;
-    case 'building': return offered.has(`l:${target.id}`) ? `l:${target.id}` : null;
-    case 'hub': case 'region': return regionUp(target.key);
-    case 'ground': return regionUp(regionUnder(target.x, target.y));
-    default: return null;
-  }
-}
 import { mouseOrbit, twoFinger, twoModeOf, type Finger, type TwoMode } from './m3Gesture';
 import type {
   Box, M3Badge, M3Button, M3FailReason, M3Level, M3Motion, M3Ready, M3Stats, M3Target, M3Tier, M3Tower, Map3DHandle, Map3DInput, Rgb, ScreenBox
@@ -91,6 +73,8 @@ export interface Map3DProps {
   readonly startCut?: CutCam | null;
   /** r8 Part 1 — how far the host's controls cover the stage's edges (CSS px): flights fit the free part, the tower's buttons stay clear. */
   readonly insetRef?: InsetRef;
+  /** 2026-12-19 (owner): the hovered unit's border, lit with a fade (MapView's tooltip switch decides it). */
+  readonly outline?: MapOutline | null;
   /** Exposes `globalThis.__m3` (camera, picking, projection, stats) for checks. */
   readonly debug?: boolean;
   readonly className?: string;
@@ -188,9 +172,14 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   const sinceReady = useRef(0);
   const lastTick = useRef<number | null>(null);
   const sentCut = useRef('');
-  /** Owner 2026-12-19: the label shown now and the one fading out (key and since when). */
-  const labelNow = useRef<{ key: string | null; t0: number }>({ key: null, t0: 0 });
-  const labelWas = useRef<{ key: string | null; t0: number }>({ key: null, t0: 0 });
+  /** Owner 2026-12-19: no labels on the 3D map (the one label is MapView's tooltip); the hover outline shown and the one fading out. */
+  const olNow = useRef<{ ol: MapOutline | null; t0: number }>({ ol: null, t0: -1e9 });
+  const olWas = useRef<{ ol: MapOutline | null; t0: number }>({ ol: null, t0: -1e9 });
+  if ((olNow.current.ol?.key ?? '') !== (props.outline?.key ?? '')) {
+    const tn = typeof performance === 'undefined' ? 0 : performance.now();
+    olWas.current = { ol: olNow.current.ol, t0: tn };
+    olNow.current = { ol: props.outline ?? null, t0: tn };
+  }
 
   const measureVp = (): void => {
     const el = stage.current;
@@ -287,7 +276,8 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     const detail = P.current.figures === false && d0.figures ? { ...d0, figures: false } : d0;
     try {
       const t0 = performance.now();
-      r.frame({ model: m, anim: anim.current, now, cam: M, yaw: c.yaw, vp: v, detail, motion: motionRef.current, ripple: motionRef.current === 'full', highlight: P.current.highlight ?? null, sharp: sharp || first, focus: { x: c.x, y: c.y, dist: c.dist } });
+      r.frame({ model: m, anim: anim.current, now, cam: M, yaw: c.yaw, vp: v, detail, motion: motionRef.current, ripple: motionRef.current === 'full', highlight: P.current.highlight ?? null, sharp: sharp || first, focus: { x: c.x, y: c.y, dist: c.dist },
+        outline: { now: olNow.current.ol, nowA: outlineAlpha(now - olNow.current.t0, motionRef.current !== 'off'), was: olWas.current.ol, wasA: 1 - outlineAlpha(now - olWas.current.t0, motionRef.current !== 'off') } });
       frameMs.current = sharp || first ? { ...frameMs.current, sharp: performance.now() - t0 } : { ...frameMs.current, moving: performance.now() - t0 };
       lastDpr.current = v.dpr;
     } catch (e) {
@@ -312,7 +302,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     drawFrame(now);
     /* Loading: no frames (the first one comes with the read-back); failed: none at all. */
     if (status.current !== 'ready') return;
-    const busy = flight.current !== null || anim.current.busy(now) || now - labelNow.current.t0 < LABEL_FADE_MS + 20 || (P.current.highlight != null && motionRef.current === 'full') || gesture.current !== null;
+    const busy = flight.current !== null || anim.current.busy(now) || now - Math.max(olNow.current.t0, olWas.current.t0) < OUTLINE_FADE_MS + 20 || (P.current.highlight != null && motionRef.current === 'full') || gesture.current !== null;
     if (status.current === 'ready') {
       sinceReady.current += 1;
       /* Only chained frames count (one frame after a pause says nothing), and never the first frames after the hand-over. */
@@ -464,21 +454,10 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     const obstacles: ScreenBox[] = [];
     const cb = compassBtn.current?.getBoundingClientRect(), sb = stage.current?.getBoundingClientRect();
     if (cb !== undefined && sb !== undefined && cb.width > 0) obstacles.push([cb.left - sb.left - 4, cb.top - sb.top - 4, cb.right - sb.left + 4, cb.bottom - sb.top + 4]);
-    /*
-      Owner 2026-12-19 — NO PERMANENT LABELS: of everything this view could name, only what the pointer is over (or the last touch)
-      shows, fading in over LABEL_FADE_MS while the previous one fades out; each laid out alone at its own anchor (no jumps).
-    */
-    const offered = new Set(cands.map((c) => c.key));
-    const parents = new Map(inp.regions.map((r) => [r.key, r.parent] as const));
-    const want = labelKeyOf(hov, offered, (k) => parents.get(k) ?? null, (x, y) => regionAt(m.raster, x, y));
-    if (want !== labelNow.current.key) { labelWas.current = { key: labelNow.current.key, t0: now }; labelNow.current = { key: want, t0: now }; }
-    const fadeOf = (key: string): number => {
-      const k = Math.min(1, Math.max(0, (now - labelNow.current.t0) / LABEL_FADE_MS));
-      if (key === labelNow.current.key) return motionRef.current === 'full' ? k : 1;
-      if (key === labelWas.current.key) return motionRef.current === 'full' ? 1 - Math.min(1, Math.max(0, (now - labelWas.current.t0) / LABEL_FADE_MS)) : 0;
-      return 0;
-    };
-    const out = cands.filter((c) => fadeOf(c.key) > 0.001).flatMap((c) => layoutLabels([{ ...c, hidden: false, budgeted: false }], v.w, v.h, 1, obstacles));
+    /* Owner 2026-12-19 (refined): NO LABELS ON THE MAP — the one label is MapView's tooltip next to the pointer. */
+    const out: PlacedLabel[] = [];
+    void cands; void obstacles; void hov;
+    const fadeOf = (_key: string): number => 0;
 
     /* Connectors (a chevron across the border) and stops (small badges at towers). */
     const ink = pal.ink, halo = pal.surface;
@@ -801,6 +780,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
 
   /* The chosen tower's buttons move with it; a highlight or the figures switch need a frame. */
   useEffect(() => { kick(); }, [towerActions, props.highlight, props.figures, kick]);
+  useEffect(() => { kick(); }, [props.outline?.key, kick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* A followed camera: there (a flight; a cut with reduced motion). */
   useEffect(() => {

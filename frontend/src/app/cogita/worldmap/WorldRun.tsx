@@ -181,7 +181,7 @@ export function WorldRun({ lib, learner, place, name, cards, onClose }: {
           */
           lastFacts.current = [...answerFacts(card, given, o)].filter(([, x]) => x.correctness >= 0.999).map(([f]) => f);
           const via = `run:${session.id}`;
-          const main = learner.record(card, o.correctness, { via, ms, given: storedGiven(card, given) });
+          const main = learner.record(card, o.correctness, { via, ms, given: storedGiven(card, given), ...(o.hints === undefined ? {} : { hints: o.hints }) });
           /* Eine Fassung derselben Gruppe bekommt keine Abschrift: die Gruppe hat die Antwort schon (`variants.ts`). */
           for (const p of answerEvidence(card, given, o, cards).slice(1).filter((x) => card.group === undefined || x.card.group !== card.group))
             learner.record(p.card, p.correctness, { via, ...(p.given === '' ? {} : { given: p.given }), ...(main === undefined ? {} : { lead: main.answer.id }) });

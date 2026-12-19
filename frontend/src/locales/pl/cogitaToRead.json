@@ -1,0 +1,31 @@
+{
+  "title": "Do przeczytania",
+  "lede": "Te slajdy wyjaśniają, co w tym przebiegu było źle albo wymagało podpowiedzi. Czytanie nie zmienia żadnej oceny.",
+  "readAll": "Czytaj po kolei",
+  "open": "Czytaj",
+  "why": {
+    "wrong": "odpowiedź błędna",
+    "hint": "tylko z podpowiedzią"
+  },
+  "questions": {
+    "one": "{count} pytanie",
+    "few": "{count} pytania",
+    "many": "{count} pytań",
+    "other": "{count} pytania"
+  },
+  "again": {
+    "one": "Odpowiedz jeszcze raz na to pytanie",
+    "few": "Odpowiedz jeszcze raz na te {count} pytania",
+    "many": "Odpowiedz jeszcze raz na tych {count} pytań",
+    "other": "Odpowiedz jeszcze raz na te {count} pytania"
+  },
+  "againOf": "Jeszcze raz: {n} z {all}",
+  "of": "{n} z {all}",
+  "prev": "Wstecz",
+  "next": "Dalej",
+  "toList": "Wróć do listy",
+  "stop": "Zakończ",
+  "noSlide": "Żaden slajd nie wyjaśnia tego pytania — oto ono z poprawną odpowiedzią.",
+  "rightAnswer": "Poprawna odpowiedź: {answer}",
+  "allRight": "Teraz wszystko jest dobrze — nie ma już nic do przeczytania."
+}

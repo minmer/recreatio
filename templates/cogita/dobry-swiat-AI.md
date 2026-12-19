@@ -136,7 +136,8 @@ Build at least these dimensions over one set of towers:
 
 **Options.**
 - Wrong options are credible: same field and register, often a real fact from elsewhere, never silly; a separate claim, not the correct one with an error pasted in.
-- The correct option is the longest in at most 3 of 10 choice questions and not the shortest more often than chance (`tower.longestCorrect`). Its position does not matter: the app shuffles the options of every choice question.
+- The correct option is the longest in at most 3 of 10 choice questions and not the shortest more often than chance (`tower.longestCorrect`). For learners its position does not matter: the app shuffles the options of every choice question.
+- Three more rules per tower, also in `get_world_checks`: the correct option is the only shortest in at most 3 of 10 choice questions (`tower.shortestCorrect`); the options of a question stay within 40 % of their mean length, except in at most 3 of 10 questions (`tower.lengthSpread`); and from 8 choice questions on, no stored place holds the correct option in more than 45 % (`tower.positionSkew` — learners see the options shuffled, but the stored order shows the author's habit and is what exports and other tools read).
 - Every wrong option that stands for a typical thinking error gets a tag (`tags`). Tags are short, lower-case and hyphenated, and they name the error, not the option (`myli-narratora-z-autorem`).
 - Do not offer choices where the answer becomes obvious.
 

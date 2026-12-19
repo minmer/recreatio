@@ -24,6 +24,7 @@ import type { MapPalette } from '../wmDaylight';
 import type { HelperState, ReliefGrid } from './rgEffort';
 import { contoursOf, shadeAt } from './rgEffort';
 import type { AnchorSpot, IslandEdge } from './rgIsland';
+import { hubInner, hubOutline, hubShape, hubTiers, type HubRank } from './hubShape';
 
 export interface RegionArea {
   readonly key: string;
@@ -164,6 +165,8 @@ export interface HubMark {
   readonly ring: number;
   /** -1 the world's hub; else the region's level. A group hub is drawn larger. */
   readonly level: number;
+  /** 2026-12-19 — the rank from the bottom (region of towers 0, the world 'world'): the plinth's outline and tiers (`hubShape.ts`). */
+  readonly rank: HubRank;
   readonly group: boolean;
   readonly name: string;
   readonly shares: readonly [number, number, number];
@@ -976,7 +979,7 @@ function polygon(ctx: CanvasRenderingContext2D, x: number, y: number, r: number,
 }
 
 /**
- * The hubs: plaza, outer ring, progress ring (conquered knowledge-bright, met dim, never touched structure), core brightening with
+ * The hubs: the satellites' ring, the plinth in its rank's shape (outline + concentric tiers, `hubShape.ts`), progress ring (conquered knowledge-bright, met dim, never touched structure), core brightening with
  * conquest, the intro as a small ring, spokes to the region's towers while focused. Returns where each tappable hub stands on screen.
  */
 export function drawHubs(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, pal: MapPalette, w: number, h: number): { readonly key: string; readonly box: ScreenBox }[] {
@@ -995,12 +998,21 @@ export function drawHubs(ctx: CanvasRenderingContext2D, v: View, layer: RegionLa
       for (const p of hb.spokes) { const [tx, ty] = toScr(v, p[0], p[1], 0); ctx.moveTo(x, y); ctx.lineTo(tx, ty); }
       ctx.stroke();
     }
-    /* Plaza and the outer ring (structure). */
+    /* 2026-12-19 — the satellites' ring (round, outermost), then the plinth by the hub's rank (`hubShape.ts`): its outline in
+       `rings` concentric tiers, each inner one brighter. */
+    const shape = hubShape(hb.rank), outline = hubOutline(shape), inner = hubInner(shape);
+    const P = Math.max(R + 6, (hb.ring + 4) * v.s) * shape.sizeK;
     ctx.beginPath(); ctx.ellipse(x, y, Rr, Rr * sq, 0, 0, Math.PI * 2);
-    ctx.fillStyle = rgbCss(fade(mix(pal.land, struct, 0.25))); ctx.fill();
-    ctx.strokeStyle = rgbCss(fade(struct)); ctx.lineWidth = hb.group ? 1.8 : 1.3; ctx.stroke();
+    ctx.strokeStyle = rgbCss(fade(mix(pal.land, struct, 0.7))); ctx.lineWidth = 1; ctx.stroke();
+    hubTiers(shape).forEach((tk, i) => {
+      ctx.beginPath();
+      for (let j = 0; j < outline.length; j += 2) { const px = x + outline[j]! * P * tk, py = y + outline[j + 1]! * P * tk * sq; if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+      ctx.closePath();
+      ctx.fillStyle = rgbCss(fade(mix(pal.land, struct, 0.22 + 0.09 * i))); ctx.fill();
+      ctx.strokeStyle = rgbCss(fade(struct)); ctx.lineWidth = i === 0 ? (hb.group ? 1.8 : 1.3) : 1; ctx.lineJoin = 'round'; ctx.stroke();
+    });
     /* The progress ring: never touched · met · conquered (shares sum to 100), conquered first from the top, clockwise. */
-    const ri = R * 0.82;
+    const ri = Math.max(3, P * inner.progress - (hb.group ? 2 : 1.5));
     const parts: [number, Rgb][] = [[hb.shares[2], know], [hb.shares[1], mix(pal.land, know, 0.45)], [hb.shares[0], mix(pal.land, struct, 0.8)]];
     let a0 = -Math.PI / 2;
     ctx.lineWidth = hb.group ? 4 : 3; ctx.lineCap = 'butt';
@@ -1014,7 +1026,8 @@ export function drawHubs(ctx: CanvasRenderingContext2D, v: View, layer: RegionLa
     ctx.lineCap = 'round';
     /* The core: brighter with conquest. */
     const k = hb.total === 0 ? 0 : hb.done / hb.total;
-    ctx.beginPath(); ctx.ellipse(x, y, R * 0.42, R * 0.42 * sq, 0, 0, Math.PI * 2);
+    const rc = Math.max(2, P * inner.core);
+    ctx.beginPath(); ctx.ellipse(x, y, rc, rc * sq, 0, 0, Math.PI * 2);
     ctx.fillStyle = rgbCss(fade(mix(mix(pal.land, struct, 0.9), know, 0.15 + 0.85 * k))); ctx.fill();
     if (hb.intro !== undefined) {
       const [ix, iy] = toScr(v, hb.intro.x, hb.intro.y, 0);
@@ -1103,3 +1116,16 @@ export function labelAlpha(f: LabelFade, key: string, t: number, fade = true): n
 
 /** Whether a label is still fading at `t` (one more frame). */
 export const labelFading = (f: LabelFade, t: number): boolean => t - Math.max(f.t0, f.t1) < LABEL_FADE_MS;
+
+/** 2026-12-19 (owner): the hovered unit's border, lit — the same arcs as the borders, brighter and wider, faded by `alpha`. */
+export function drawOutline(ctx: CanvasRenderingContext2D, v: View, lines: readonly (readonly number[])[], alpha: number, pal: MapPalette): void {
+  if (alpha <= 0.01 || lines.length === 0) return;
+  const path = new Path2D();
+  for (const pts of lines) screenPath(path, v, pts);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
+  ctx.strokeStyle = rgbCss(haloOn(pal)); ctx.lineWidth = 5.2; ctx.stroke(path);
+  ctx.strokeStyle = rgbCss(mix(inkOn(pal), roleOn('knowledge', pal), 0.35)); ctx.lineWidth = 3; ctx.stroke(path);
+  ctx.restore();
+}

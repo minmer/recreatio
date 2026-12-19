@@ -84,6 +84,12 @@ export function padsOf(i: Map3DInput, step: number): Pad[] {
   const out: Pad[] = [];
   const pad = (x: number, y: number, foot: number, extra: number) => { const flat = Math.max(foot + extra, foot + step * 1.42 + 1); out.push([x, y, flat, flat + Math.max(foot + 8, step * 1.5) * 1.7, foot]); };
   for (const t of i.towers) pad(t.x, t.y, t.r * 1.12, 4);
+  /* Owner 2026-12-19: the island's own pads (every hub and thing, at every focus) — the ground is the same at every level. */
+  if (i.padsAt !== undefined) {
+    const bigHouse = Math.max(...Object.values(BUILDING).map((b) => b.half));
+    for (const p of i.padsAt) pad(p.x, p.y, p.kind === 'hub' ? (p.r ?? 0) + 4 : p.kind === 'sat' ? Math.max(SATELLITE.half, LAB.hub.half) * 1.45 : p.kind === 'lab' ? LAB.big.half * 1.45 : bigHouse * 1.45, p.kind === 'hub' || p.kind === 'lab' ? 3 : 2);
+    return out;
+  }
   for (const l of i.labs) { const s = labSize(l); pad(l.x, l.y, s.half * 1.45, 3); }
   for (const b of i.buildings) { if (b.kind === 'campfire') continue; pad(b.x, b.y, buildingSize(b).half * 1.45, 2); }
   /* Round 3 part B: a hub's plaza is flat. */
@@ -99,6 +105,7 @@ function padKey(i: Map3DInput): string {
   for (const l of i.labs) add(l.x, l.y, l.big ? 2 : 1);
   for (const b of i.buildings) if (b.kind !== 'campfire') add(b.x, b.y, buildingSize(b).half);
   for (const hb of i.hubs) add(hb.x, hb.y, hubPlaza(hb));
+  for (const p of i.padsAt ?? []) add(p.x, p.y, p.kind.length + (p.r ?? 0));
   return h.toString(36);
 }
 

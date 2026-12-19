@@ -114,6 +114,8 @@
     "rolePath": "Eisblau, gepunktet — ein Fragenpfad (Rauten-Wegweiser)",
     "roleRegion": "schwache Bodentönung — die Gruppe einer Region (nie auf Linien oder Türmen)",
     "hub": "Zentrum — die Mitte einer Region: Fortschrittsring, ringsum ihre Labore (Sechsecke), Tore der Geschichten, Wegweiser und Tafeln",
+    "hubRank": "Zentrum einer Region, Ebene {n} (von den kleinsten an gezählt)",
+    "hubWorld": "Start — Zentrum der Welt",
     "ownHeld": "dein Feld — die Farbe der Region, klar: erobert und gehalten",
     "ownContested": "Bernstein über einem Feld, langsam pulsierend — noch deins, braucht aber eine Wiederholung",
     "ownLost": "matt mit bernsteinfarbenem Rand — war deins, jetzt nicht mehr: hol es zurück",

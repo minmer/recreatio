@@ -2,9 +2,11 @@
  * 2026-12-19 (map round 3, part B) — THE HUB model and its SATELLITES (lazy chunk). Interface:
  * <code>
  *   createHubs(parent, U, tier) → { update(hubs, labs, buildings, foot, pal, roles, station), dispose() }
- *   hub         a plaza (round; hexagonal in the station), the outer ring the satellites stand on (structure), the progress ring
- *               (conquered knowledge-bright · met dim · never touched structure, from the top clockwise), a core that brightens with
- *               conquest; three sizes: the world's (Start) and a group's larger and taller than a region of towers'
+ *   hub         a plinth in its rank's shape (2026-12-19, `regions/hubShape.ts`: triangle for a region of towers, then square,
+ *               pentagon … octagon, then a circle with more tiers; the world's an eight-point star) — the outline in `rings` stacked
+ *               tiers, each smaller and higher; the satellites' ring (round; hexagonal in the station) outermost, the progress ring
+ *               (conquered knowledge-bright · met dim · never touched structure, from the top clockwise) and a core that brightens
+ *               with conquest on the innermost tier; core taller for groups and the world
  *   satellites  what stands on a hub's ring (labs and buildings with `hub`; in the station every lab and gate): lab = hexagon module
  *               (closed: obstacle red · open: surface with a knowledge rim · mastered: knowledge), its sentinels (one small red
  *               hexagon per tested tower not conquered, outside the ring), story = a portal in the story's colour, question path = a
@@ -14,11 +16,12 @@
  * 12–120 (desktop; the phone uses fewer sides for round parts).
  */
 
-import { BoxGeometry, CylinderGeometry, Float32BufferAttribute, Group, Matrix4, OctahedronGeometry, RingGeometry, ShaderMaterial, TorusGeometry, type BufferGeometry, type Object3D } from 'three';
+import { BoxGeometry, BufferGeometry as Geo, CylinderGeometry, Float32BufferAttribute, Group, Matrix4, OctahedronGeometry, RingGeometry, ShaderMaterial, TorusGeometry, type BufferGeometry, type Object3D } from 'three';
 import type { M3Building, M3Hub, M3Lab, M3Palette, M3Roles, M3Tier, Rgb } from '../../m3Types';
 import { LAB, SATELLITE, hubCoreH, hubPlaza } from '../../m3Model';
 import { Inst, at, kitMaterial, merged, mixRgb, place, rgb01, type LightUniforms } from '../m3Kit';
 import { HUB_RING_FS, RING_VS } from '../m3Shaders';
+import { hubInner, hubOutline, hubShape, hubTiers, type HubShape } from '../../../regions/hubShape';
 
 export interface HubDraw { readonly h: M3Hub; readonly foot: number }
 export interface SatLabDraw { readonly l: M3Lab; readonly foot: number }
@@ -36,6 +39,31 @@ function kitGeo(g: BufferGeometry): BufferGeometry {
   return g;
 }
 
+/**
+ * 2026-12-19 — one tier of a hub's plinth: the shape's outline (outer radius 1) as a prism from 0 to 1 (top and walls; world y → −z),
+ * and its outline as a thin flat band (the structure line on the tier's top edge).
+ */
+function tierGeo(s: HubShape, round: number): BufferGeometry {
+  const p = hubOutline(s, round), n = p.length / 2, pos: number[] = [];
+  const v = (i: number, y: number): number[] => [p[(2 * i) % p.length]!, y, -p[(2 * i + 1) % p.length]!];
+  for (let i = 0; i < n; i += 1) {
+    pos.push(0, 1, 0, ...v(i, 1), ...v(i + 1, 1));
+    pos.push(...v(i, 0), ...v(i + 1, 0), ...v(i + 1, 1), ...v(i, 0), ...v(i + 1, 1), ...v(i, 1));
+  }
+  const g = new Geo(); g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  return merged([{ geo: g, part: 0 }]);
+}
+function bandGeo(s: HubShape, round: number, inner: number): BufferGeometry {
+  const p = hubOutline(s, round), n = p.length / 2, pos: number[] = [], nor: number[] = [];
+  const v = (i: number, k: number): number[] => [p[(2 * i) % p.length]! * k, 0, -p[(2 * i + 1) % p.length]! * k];
+  for (let i = 0; i < n; i += 1) pos.push(...v(i, inner), ...v(i + 1, inner), ...v(i + 1, 1), ...v(i, inner), ...v(i + 1, 1), ...v(i, 1));
+  for (let i = 0; i < pos.length / 3; i += 1) nor.push(0, 1, 0);
+  const g = new Geo(); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new Float32BufferAttribute(nor, 3));
+  return kitGeo(g);
+}
+/** The total rise of a plinth's top above the ground (a region of towers: 0.7, as the plaza before ranks). */
+export const plinthTop = (s: HubShape): number => 0.7 + 1.6 * (s.plinthK - 1);
+
 /** The satellite kinds in the fixed slot order of a hub's ring (labs, stories, paths, lessons; the intro last). */
 export const SAT_ORDER = ['lab', 'story', 'path', 'lesson', 'intro'] as const;
 
@@ -45,8 +73,13 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
   parent.add(group);
   const round = tier === 'phone' ? 20 : 32;
   const kit = () => kitMaterial(U);
-  const plazaR = new Inst(group, merged([{ geo: new CylinderGeometry(1, 1.03, 1, round, 1), at: T(0, 0.5, 0), part: 0 }]), kit(), { aCol: 4 }, 8);
-  const plazaH = new Inst(group, merged([{ geo: new CylinderGeometry(1, 1.03, 1, 6, 1), at: T(0, 0.5, 0), part: 0 }]), kit(), { aCol: 4 }, 8);
+  /* 2026-12-19: the plinth's tiers and their outline bands, one instanced mesh per outline (made when first needed). */
+  const tiers = new Map<string, { readonly tier: Inst; readonly band: Inst }>();
+  const tiersOf = (s: HubShape) => {
+    let t = tiers.get(s.key);
+    if (t === undefined) { t = { tier: new Inst(group, tierGeo(s, round), kit(), { aCol: 4 }, 8), band: new Inst(group, bandGeo(s, round, 0.94), kit(), { aCol: 4 }, 8) }; tiers.set(s.key, t); }
+    return t;
+  };
   const outer = new Inst(group, kitGeo(flatRing(0.9, round * 2)), kit(), { aCol: 4 }, 8);
   const outerH = new Inst(group, kitGeo(flatRing(0.92, 6, Math.PI / 6)), kit(), { aCol: 4 }, 8);
   const ringU = { uKnow: { value: [0.18, 0.84, 0.92] }, uStruct: { value: [0.16, 0.21, 0.28] }, uGround: { value: [0.04, 0.06, 0.09] } };
@@ -72,7 +105,7 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
     { geo: new BoxGeometry(1.6, 1.05, 0.14), at: T(0, 0.98, 0), part: 0 }
   ]), kit(), { aCol: 4 }, 16);
   const introRing = new Inst(group, kitGeo(flatRing(0.62, 24)), kit(), { aCol: 4 }, 8);
-  const all = [plazaR, plazaH, outer, outerH, prog, coreR, coreH, labMod, sentinel, gate, diamond, board, introRing];
+  const all = [outer, outerH, prog, coreR, coreH, labMod, sentinel, gate, diamond, board, introRing];
   const m = new Matrix4();
 
   return {
@@ -84,28 +117,44 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
     update(hubs: readonly HubDraw[], labs: readonly SatLabDraw[], sats: readonly SatDraw[], foot: (x: number, y: number) => number, pal: M3Palette, R: M3Roles, station: boolean): void {
       ringU.uKnow.value = rgb01(R.knowledge); ringU.uStruct.value = rgb01(R.structure); ringU.uGround.value = rgb01(R.ground);
       const fade = (c: Rgb, dim: boolean): Rgb => (dim ? mixRgb(c, pal.floor, 0.6) : c);
-      const plaza = station ? plazaH : plazaR, ring = station ? outerH : outer, core = station ? coreH : coreR;
+      const ring = station ? outerH : outer, core = station ? coreH : coreR;
       for (const p of all) p.ensure(Math.max(1, hubs.length + labs.length * 7 + sats.length));
-      let np = 0, nr = 0, ng = 0, nc = 0, nl = 0, ns = 0, nt = 0, nd = 0, nb = 0, ni = 0;
-      for (const { h, foot: f } of hubs) {
-        const P = hubPlaza(h), top = f + 0.7;
-        plaza.setMatrix(np, place(m, h.x, h.y, f - 0.4, P, 1.1, P));
-        plaza.set('aCol', np, ...rgb01(fade(mixRgb(pal.land, R.structure, station ? 0.32 : 0.28), h.dim)), 0); np += 1;
-        ring.setMatrix(nr, place(m, h.x, h.y, top + 0.05, h.ring, 1, h.ring));
+      const shapes = hubs.map(({ h }) => hubShape(h.rank));
+      const used = new Map<string, number>();
+      for (const s of shapes) used.set(s.key, (used.get(s.key) ?? 0) + s.rings);
+      for (const [key, n] of used) { const t = tiersOf(shapes.find((s) => s.key === key)!); t.tier.ensure(n); t.band.ensure(n); }
+      const filled = new Map<string, number>();
+      let nr = 0, ng = 0, nc = 0, nl = 0, ns = 0, nt = 0, nd = 0, nb = 0, ni = 0;
+      hubs.forEach(({ h, foot: f }, hi) => {
+        const s = shapes[hi]!, P = hubPlaza(h) * s.sizeK, inner = hubInner(s), tk = hubTiers(s), rise = plinthTop(s);
+        const t = tiersOf(s);
+        let n = filled.get(s.key) ?? 0;
+        tk.forEach((k, i) => {
+          const tTop = f + 0.7 + (tk.length === 1 ? 0 : ((rise - 0.7) * i) / (tk.length - 1));
+          t.tier.setMatrix(n, place(m, h.x, h.y, f - 0.4, P * k, tTop - f + 0.4, P * k));
+          t.tier.set('aCol', n, ...rgb01(fade(mixRgb(pal.land, R.structure, (station ? 0.32 : 0.28) + 0.08 * i), h.dim)), 0);
+          t.band.setMatrix(n, place(m, h.x, h.y, tTop + 0.03, P * k, 1, P * k));
+          t.band.set('aCol', n, ...rgb01(fade(R.structure, h.dim)), station ? 0.5 : 0.25);
+          n += 1;
+        });
+        filled.set(s.key, n);
+        const top = f + rise;
+        ring.setMatrix(nr, place(m, h.x, h.y, f + 0.75, h.ring, 1, h.ring));
         ring.set('aCol', nr, ...rgb01(fade(R.structure, h.dim)), station ? 0.5 : 0.2); nr += 1;
-        prog.setMatrix(ng, place(m, h.x, h.y, top + 0.08, h.r * 0.95, 1, h.r * 0.95));
+        prog.setMatrix(ng, place(m, h.x, h.y, top + 0.08, P * inner.progress, 1, P * inner.progress));
         const c1 = h.total === 0 ? 0 : h.shares[0] / 100, c2 = h.total === 0 ? 0 : (h.shares[0] + h.shares[1]) / 100;
         prog.set('aRing', ng, c1, c2, h.dim ? 1 : 0, 0); prog.set('aBand', ng, 0, 0, 0); ng += 1;
         /* The core: brighter with conquest (structure → knowledge, its glow rising). */
         const k = h.total === 0 ? 0 : h.done / h.total;
-        const cr = h.r * 0.42, ch = hubCoreH(h);
+        const cr = P * inner.core, ch = hubCoreH(h);
         core.setMatrix(nc, place(m, h.x, h.y, top - 0.2, cr, ch, cr));
         core.set('aCol', nc, ...rgb01(fade(mixRgb(mixRgb(pal.land, R.structure, 0.9), R.knowledge, 0.15 + 0.85 * k), h.dim)), 0.15 + 0.7 * k); nc += 1;
         if (h.intro !== null) {
           introRing.setMatrix(ni, place(m, h.intro.x, h.intro.y, foot(h.intro.x, h.intro.y) + 0.85, 4.2, 1, 4.2));
           introRing.set('aCol', ni, ...rgb01(fade(R.knowledge, h.dim)), 0.7); ni += 1;
         }
-      }
+      });
+      for (const [key, t] of tiers) { const n = filled.get(key) ?? 0; t.tier.commit(n); t.band.commit(n); }
       for (const { l, foot: f } of labs) {
         const s = LAB.hub;
         const col: Rgb = l.state === 'closed' ? R.obstacle : l.state === 'mastered' ? R.knowledge : mixRgb(pal.surface, R.knowledge, 0.25);
@@ -132,10 +181,10 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         else if (b.kind === 'lesson') { board.setMatrix(nb, place(m, b.x, b.y, f, s.half * 0.9, s.h * 0.7, s.half * 0.9, yaw)); board.set('aCol', nb, ...rgb01(c), 0.3); nb += 1; }
         else { gate.setMatrix(nt, place(m, b.x, b.y, f, s.half, s.h * 1.05, s.half, yaw)); gate.set('aCol', nt, ...rgb01(c), 0.6); nt += 1; }
       }
-      for (const [p, n] of [[plazaR, station ? 0 : np], [plazaH, station ? np : 0], [outer, station ? 0 : nr], [outerH, station ? nr : 0], [prog, ng], [coreR, station ? 0 : nc], [coreH, station ? nc : 0],
+      for (const [p, n] of [[outer, station ? 0 : nr], [outerH, station ? nr : 0], [prog, ng], [coreR, station ? 0 : nc], [coreH, station ? nc : 0],
         [labMod, nl], [sentinel, ns], [gate, nt], [diamond, nd], [board, nb], [introRing, ni]] as const) p.commit(n);
     },
-    dispose(): void { for (const p of all) p.dispose(); parent.remove(group); }
+    dispose(): void { for (const p of all) p.dispose(); for (const t of tiers.values()) { t.tier.dispose(); t.band.dispose(); } parent.remove(group); }
   };
 }
 

@@ -1,0 +1,27 @@
+{
+  "title": "Zum Lesen",
+  "lede": "Diese Folien erklären, was in diesem Durchgang falsch war oder einen Hinweis brauchte. Lesen ändert keine Wertung.",
+  "readAll": "Nacheinander lesen",
+  "open": "Lesen",
+  "why": {
+    "wrong": "falsch beantwortet",
+    "hint": "nur mit Hinweis"
+  },
+  "questions": {
+    "one": "{count} Frage",
+    "other": "{count} Fragen"
+  },
+  "again": {
+    "one": "Diese Frage noch einmal beantworten",
+    "other": "Diese {count} Fragen noch einmal beantworten"
+  },
+  "againOf": "Noch einmal: {n} von {all}",
+  "of": "{n} von {all}",
+  "prev": "Zurück",
+  "next": "Weiter",
+  "toList": "Zurück zur Liste",
+  "stop": "Beenden",
+  "noSlide": "Keine Folie erklärt diese Frage — hier ist sie mit ihrer richtigen Antwort.",
+  "rightAnswer": "Richtige Antwort: {answer}",
+  "allRight": "Jetzt ist alles richtig beantwortet — nichts mehr zu lesen."
+}

@@ -2,7 +2,8 @@
  * 2026-12-19 (map round 3, part B) — THE 3D MAP'S HUBS AND THE "STATION" LOOK, without a browser: the lazy GPU part (`map3d/gl/m3Gl`)
  * runs against a recording stand-in for three's WebGLRenderer (every mesh, instance count and triangle of the scene a frame would
  * draw — never pixels), fed by the real builder (`m3FromRegions`) and the real CPU model (`m3Model`). SYNTHETIC worlds only.
- *   1. additive: worlds without hub / look compose exactly the scene they composed before part B (fingerprints taken before the change);
+ *   1. landscape worlds (no look): hubs everywhere (owner 2026-12-19), no station meshes, deterministic, fingerprints pinned (re-taken
+ *      after the owner reversed "hubs only when asked" and made heights constant — both change every world by design);
  *   2. hubs: per level the hubs the layer shows, each with its plaza, rings and core; satellites in the fixed slot order (labs, stories,
  *      paths, lessons, intro last) on the ring, labs on a hub as hexagon modules (no fortress); hubs are picked where their region is a unit;
  *   3. station: no tree, figure, campfire, flag or fortress mesh at any level; hexagonal towers; sentinels and orbs instead of figures;
@@ -46,6 +47,7 @@ export * as Model from './map3d/m3Model';
 export * as Cam from './map3d/m3Camera';
 export * as Lod from './map3d/m3Lod';
 export { M3Anim } from './map3d/m3Anim';
+export * as Anim from './map3d/m3Anim';
 export * as Hubs from './regions/rgHubs';
 export * as Colors from './wmColors';
 export { routesOf } from './regions/rgView';
@@ -146,6 +148,7 @@ const same = (name, got, want) => check(name, JSON.stringify(got) === JSON.strin
 /* -- The recording frame --------------------------------------------------------------------------------------------------------- */
 
 const VP = { w: 1280, h: 800, dpr: 1 };
+const KITS = new Set(['blobs', 'towers', 'fortresses', 'buildings', 'trees', 'figures', 'hubs', 'station']);
 /** One frame of an input (motion off: every animation at its end), the camera fitted to the focus; the scene's meshes. */
 function compose(input, tier = 'desktop', o = {}) {
   const m = Model.modelOf(input, tier, null);
@@ -173,7 +176,8 @@ function compose(input, tier = 'desktop', o = {}) {
     const tris = g.index !== null ? g.index.count / 3 : (g.getAttribute('position')?.count ?? 0) / 3;
     const count = ob.isInstancedMesh ? ob.count : 1;
     if (count === 0) return;
-    meshes.push({ name: ob.name ?? '', tris: Math.round(tris), count, total: Math.round(tris) * count, attrs: Object.keys(g.attributes).sort().join(',') });
+    let kit = ''; for (let q = ob.parent; q !== null && q !== undefined; q = q.parent) if (KITS.has(q.name)) { kit = q.name; break; }
+    meshes.push({ kit, name: ob.name ?? '', tris: Math.round(tris), count, total: Math.round(tris) * count, attrs: Object.keys(g.attributes).sort().join(',') });
   });
   r.dispose();
   return { m, meshes, triangles: meshes.reduce((s, x) => s + x.total, 0), calls: meshes.length };
@@ -186,24 +190,140 @@ const levelsOf = (w) => {
   return { island: at(w, null), top: at(w, top), leaf: at(w, leaf), tower: at(w, leaf, w.map.nodes.get(leaf).towers[1] ?? w.map.nodes.get(leaf).towers[0]) };
 };
 
-/* -- 1. Additive: worlds without hub / look compose the same scene as before part B -------------------------------------------- */
+/* -- 1. Landscape worlds (no look): no station meshes; their composition deterministic and pinned --------------------------------
+   Was "additive" (a world without hub / look composes exactly the scene before part B). Owner 2026-12-19 reversed two things in
+   every world: hubs everywhere and constant heights (every tower full at every level, one relief amplitude) — the composition of
+   every landscape world changed by design. Now: hubs present, no station meshes, two builds identical, fingerprints pinned
+   (re-taken 2026-12-19 after those changes; UPDATE_BASE=1 re-takes them). */
+const kitTotal = (c, kit) => c.meshes.filter((x) => x.kit === kit).reduce((s, x) => s + x.count, 0);
 const plain = { s86: X.synthetic(86), s600: X.synthetic(600), chemia: X.shaped('chemia'), gospels: X.shaped('gospels') };
 const prints = {};
 for (const [name, w] of Object.entries(plain)) for (const [lv, inp] of Object.entries(levelsOf(w))) {
-  check(`additive ${name}/${lv}: no hubs, no look, no shields`, inp.hubs.length === 0 && inp.look === undefined && (inp.shields ?? []).length === 0);
-  prints[`${name}/${lv}`] = fingerprint(compose(inp));
+  const c = compose(inp);
+  check(`landscape ${name}/${lv}: hubs shown (${inp.hubs.length}), no look, no shields, no station meshes`, inp.hubs.length > 0 && inp.look === undefined && (inp.shields ?? []).length === 0 && kitTotal(c, 'station') === 0);
+  prints[`${name}/${lv}`] = fingerprint(c);
+  if (lv === 'island') same(`landscape ${name}/${lv}: deterministic (two builds, the same composition)`, fingerprint(compose(levelsOf(w).island)), prints[`${name}/${lv}`]);
 }
 const BASE = JSON.parse(process.env.UPDATE_BASE === '1' ? '{}' : (await import('node:fs')).readFileSync(new URL('./app-wm-station-base.json', import.meta.url), 'utf8'));
 if (process.env.UPDATE_BASE === '1') {
   (await import('node:fs')).writeFileSync(new URL('./app-wm-station-base.json', import.meta.url), JSON.stringify(prints, null, 1) + '\n');
   console.log('fingerprints written');
-} else for (const k of Object.keys(BASE)) same(`additive ${k}: the scene's composition (meshes, instances, triangles) is the one before part B`, prints[k], BASE[k]);
+} else for (const k of Object.keys(BASE)) same(`landscape ${k}: the scene's composition (meshes, instances, triangles) as pinned`, prints[k], BASE[k]);
 
-if (process.env.BASE_ONLY === '1') { console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed > 0 ? 1 : 0); }
+/* -- 2. Hubs: per level, satellites in the fixed slot order, labs on hubs as modules, hubs pickable --------------------------------- */
+const hubW = X.hubbed(null);
+{
+  const fx = hubW.fixture;
+  const ids = new Set(hubW.world.places.keys());
+  const named = [...fx.labs.flatMap((l) => l.towers), ...fx.episodes.flatMap((e) => e.parts.flatMap((p) => p.towers)), ...fx.paths.flatMap((p) => p.steps)];
+  check(`fixture: every tower the hub world's labs, episodes and paths name exists in the read world (${named.length})`, named.every((id) => ids.has(id)), named.filter((id) => !ids.has(id)).join(' '));
+  const ORDER = [...X.Hubs.HUB_KINDS, 'intro'];
+  const bad = [];
+  for (const h of hubW.island.hubs.values()) {
+    const ks = h.slots.map((s) => ORDER.indexOf(s.kind));
+    if (ks.some((k, i) => k < 0 || (i > 0 && k < ks[i - 1]))) bad.push(h.key);
+  }
+  check(`hubs: every hub's satellites in the fixed slot order (labs, stories, paths, lessons, intro last) — ${hubW.island.hubs.size} hubs`, bad.length === 0, bad.join(' '));
+  const lv = levelsOf(hubW);
+  for (const [name, inp] of Object.entries(lv)) {
+    const c = compose(inp);
+    const m = Model.modelOf(inp, 'desktop', null);
+    const px = Model.proxiesOf(m, (t) => t.height, inp.reliefAmp).index.items.filter((p) => p.target.kind === 'hub').map((p) => p.target.key).sort();
+    const want = inp.hubs.filter((h) => h.pick).map((h) => h.key).sort();
+    check(`hubs ${name}: ${inp.hubs.length} shown, drawn (${kitTotal(c, 'hubs')} instances), every shown hub pickable (${px.length})`, inp.hubs.length > 0 && kitTotal(c, 'hubs') > 0 && JSON.stringify(px) === JSON.stringify(want));
+    const onHub = inp.labs.filter((l) => l.hub !== undefined).length, free = inp.labs.length - onHub;
+    check(`hubs ${name}: labs on a hub are modules on its ring, no fortress for them (${onHub} on hubs, ${free} free, ${kitTotal(c, 'fortresses')} fortress instances)`, free > 0 || kitTotal(c, 'fortresses') === 0);
+  }
+}
 
-/* The rest arrives with part B (hubs, station, shields): see below. */
-const B = await import(pathToFileURL(resolve('scripts/app-wm-station-b.mjs')).href).catch(() => null);
-if (B !== null) await B.run({ X, check, same, compose, fingerprint, at, levelsOf, plain });
+/* -- 3. Station: no trees, figures, campfires, fortresses; hexagonal glass towers; circuit traces; the light variant -------------- */
+const stW = X.hubbed('station');
+const stAt = (focus, tower = null, dark = true) => { const v = stW.view(focus, tower, null); return X.map3DInputOf({ island: stW.island, layer: v.layer, scene: v.scene, palette: X.mapPalette('light', 12), heightScale: 1, pillarWidth: 1, focus, chosen: tower, goal: null, stationDark: dark }); };
+const stLv = (() => {
+  const w = stW;
+  const leaf = [...w.map.nodes.values()].find((n) => n.children.length === 0 && n.parent !== null).key;
+  const top = [...w.map.nodes.values()].find((n) => n.parent === null && n.children.length > 0).key;
+  return { island: stAt(null), top: stAt(top), leaf: stAt(leaf), tower: stAt(leaf, w.map.nodes.get(leaf).towers[0]) };
+})();
+for (const [name, inp] of Object.entries(stLv)) {
+  const c = compose(inp);
+  check(`station ${name}: no tree, figure or fortress mesh drawn, no trees or campfire in the input`, inp.look === 'station' && kitTotal(c, 'trees') === 0 && kitTotal(c, 'figures') === 0 && kitTotal(c, 'fortresses') === 0 && inp.trees.length === 0 && inp.buildings.every((b) => b.kind !== 'campfire'),
+    `trees ${kitTotal(c, 'trees')} figures ${kitTotal(c, 'figures')} forts ${kitTotal(c, 'fortresses')} input trees ${inp.trees.length}`);
+  check(`station ${name}: every tower carries its light state (unexplored · discovered · conquered · fading)`, inp.towers.every((t) => ['unexplored', 'discovered', 'conquered', 'fading'].includes(t.light)));
+  let off = 0, segs = 0;
+  for (const r of inp.ribbons) {
+    if (r.key.startsWith('spoke:')) continue;
+    for (let i = 0; i + 3 < r.points.length; i += 2) {
+      const dx = r.points[i + 2] - r.points[i], dy = r.points[i + 3] - r.points[i + 1];
+      if (Math.hypot(dx, dy) < 1e-6) continue;
+      segs += 1;
+      const a = Math.atan2(dy, dx) / (Math.PI / 4);
+      if (Math.abs(a - Math.round(a)) > 0.01) off += 1;
+    }
+  }
+  check(`station ${name}: traces only at 0 / 45 / 90° (${segs} segments, ${off} off)`, off === 0);
+}
+{
+  const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const d = stAt(null, null, true), l = stAt(null, null, false);
+  check(`station light variant (lab mode): the ground's lightness inverted (dark land ${lum(d.palette.land).toFixed(0)}, light land ${lum(l.palette.land).toFixed(0)}), the same towers`, lum(d.palette.land) < 90 && lum(l.palette.land) > 160 && d.towers.length === l.towers.length);
+}
+
+/* -- 4. The triangle budget with hubs (desktop 300 000 at 600 towers; phone too) -------------------------------------------------- */
+{
+  const rows = [];
+  for (const [name, w] of [['s600', plain.s600], ['station', stW]]) for (const [lv, inp] of Object.entries(name === 'station' ? stLv : levelsOf(w))) for (const tier of ['desktop', 'phone']) {
+    const c = compose(inp, tier);
+    rows.push(`${name}/${lv}/${tier} ${c.triangles}`);
+    check(`budget ${name}/${lv}/${tier}: ${c.triangles} triangles in ${c.calls} meshes (≤ 300 000), hubs ${kitTotal(c, 'hubs')} instances`, c.triangles <= 300000);
+  }
+  console.log(`info triangles: ${rows.join(' · ')}`);
+  if (process.env.BUDGET_DETAIL === '1') { const c = compose(levelsOf(plain.s600).leaf); const by = {}; for (const x of c.meshes) by[x.kit + ' ' + x.tris + 'x' + x.count] = x.total; console.log(Object.entries(by).sort((p, q) => q[1] - p[1]).slice(0, 12)); }
+}
+
+/* -- 5. The shield of an attack ------------------------------------------------------------------------------------------------ */
+{
+  const A = X.Anim;
+  const sh = { key: 'k', tower: 't', segments: 3, events: ['right', 'wrong', 'hint', 'right', 'right'], won: true };
+  const tAfter = (i) => A.SHIELD_LEAD + i * A.SHIELD_STEP + 10;
+  const up = (s) => s.seg.filter((x) => x.up).length;
+  const s0 = A.shieldState(sh, 0), s1 = A.shieldState(sh, tAfter(0)), s2 = A.shieldState(sh, tAfter(1)), s3 = A.shieldState(sh, tAfter(2)), sEnd = A.shieldState(sh, Infinity);
+  same('shield: 3 segments stand; a right answer breaks one (a shard burst); a wrong one flickers red, a hint amber (none breaks); the last right makes the ring solid',
+    [up(s0), up(s1), s1.bursts.length > 0, up(s2), s2.seg.some((x) => x.flick === 'wrong'), up(s3), s3.seg.some((x) => x.flick === 'hint'), up(sEnd), sEnd.solid],
+    [3, 2, true, 2, true, 2, true, 0, true]);
+  const lost = A.shieldState({ ...sh, events: ['right', 'wrong'], won: false }, Infinity);
+  check('shield: an attack not won keeps the last segment (no solid ring)', up(lost) >= 1 && !lost.solid);
+  const inp = { ...stLv.leaf, shields: [{ ...sh, tower: stLv.leaf.towers[0].id }] };
+  const c = compose(inp, 'desktop', { motion: 'full', at: 1000 + tAfter(0) });
+  check(`shield: drawn on the station map during an attack (${kitTotal(c, 'station')} marker instances)`, kitTotal(c, 'station') > 0);
+}
+
+/* -- 6. A story crossing regions routes hub to hub ------------------------------------------------------------------------------ */
+{
+  const isl = hubW.island;
+  const routes = X.routesOf(isl, hubW.layers, null);
+  const hubAt = (x, y) => [...isl.hubs.values()].find((h) => Math.hypot(h.x - x, h.y - y) < 0.5)?.key ?? null;
+  const towerAt = (x, y) => [...isl.pos].find(([, p]) => Math.hypot(p[0] - x, p[1] - y) < 0.5)?.[0] ?? null;
+  let crossings = 0, viaHub = 0;
+  const bad = [];
+  for (const rt of routes.filter((r) => r.kind === 'story')) {
+    let lastLeaf = null, hubsSince = new Set();
+    for (let k = 0; k < rt.points.length / 2; k += 1) {
+      const x = rt.points[2 * k], y = rt.points[2 * k + 1];
+      const hk = hubAt(x, y);
+      if (hk !== null) { hubsSince.add(hk); continue; }
+      const id = towerAt(x, y);
+      if (id === null) continue;
+      const leaf = isl.map.leafOf.get(id);
+      if (lastLeaf !== null && leaf !== lastLeaf) {
+        crossings += 1;
+        if (hubsSince.has(lastLeaf) && hubsSince.has(leaf)) viaHub += 1; else bad.push(`${rt.id}:${lastLeaf}→${leaf}`);
+      }
+      lastLeaf = leaf; hubsSince = new Set();
+    }
+  }
+  check(`routes: a story crossing regions runs hub to hub (${viaHub} of ${crossings} crossings through the leaving and the entering region's hub)`, crossings > 0 && viaHub === crossings, bad.slice(0, 6).join(' '));
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);

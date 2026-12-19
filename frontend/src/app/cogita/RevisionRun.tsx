@@ -49,6 +49,8 @@ import { celebrateKnown } from './rewardBus';
 import { SessionSummary } from './SessionSummary';
 import { SelfCheckSummary } from './SelfCheckSummary';
 import { selfCheckWords } from './selfCheckWords';
+import { ReadingList } from './ReadingList';
+import type { ReadAnswer } from './toReadList';
 
 /* 2026-10-31 — die Statystyki am Ende einer Powtórka: erst geladen, wenn man sie aufklappt. */
 const RunStats = later(() => import('./KnowCharts').then((m) => m.KnowledgeStats));
@@ -168,6 +170,8 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
   const [onward, setOnward] = useState(false);
   const [handing, setHanding] = useState(false);
   const askedKeys = useRef(new Set<string>());
+  /* 2026-12-19 — this run's own answers (key, time, correctness, hints): the list "Do przeczytania" at the end is built from them. */
+  const runAnswers = useRef<ReadAnswer[]>([]);
   const W = words(t.lang);
   const SC = selfCheckWords(t.lang);
   /* 2026-10-31 — die Antwort auf die Karte, die gerade dasteht (für „Zgłoś problem”), und das offene Zgłoszenie. */
@@ -296,6 +300,7 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
     setStopped(false);
     setLog(EMPTY_LOG);
     setPractice(null);
+    runAnswers.current = [];
     void (async () => {
       try {
         let plan = source.plan ?? null;
@@ -481,6 +486,8 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
         {kept === 'no-key' && <p className="wk-note" data-offline-kept="no-key">{t('cogitaLearnRun.run.keptNoKey')}</p>}
         {kept === 'failed' && <p className="wk-note" data-offline-kept="failed">{t('cogitaLearnRun.run.keepFailed')}</p>}
         {learner === null && <p className="wk-hint">{t('cogitaLearnRun.run.noAccount')}</p>}
+        {/* 2026-12-19 — „Do przeczytania”: the slides that explain what went wrong or needed a hint (the self-check above keeps its own summary). */}
+        {session.plan.mode !== 'once' && lib !== null && <ReadingList lib={lib} cards={state.all} answers={runAnswers.current} learner={learner} />}
         <MissedCards lib={lib} missed={missed}
           onPractice={() => setPractice({ plan: practicePlan(missed.map((m) => m.card)), title: t('cogitaLearnRun.run.practiceTitle', { name: source.title ?? t('cogitaLearnRun.run.revision') }) })} />
         {/* 2026-11-01 — die Powtórka nennt die nächste (`next`): dorthin, in der Nauka, auf der Seite, über den Link. */}
@@ -603,6 +610,7 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
           for (const p of others) learner?.record(p.card, p.correctness, { ...(p.given === '' ? {} : { given: p.given }), via: from, ...(main === undefined ? {} : { lead: main.answer.id }) });
           /* 2026-11-03 — „Do poćwiczenia” am Ende zeigt die Fassung, nach der gefragt wurde (nicht die des Plans). */
           askedLast.current.set(card.key, asked);
+          runAnswers.current = [...runAnswers.current, { key: card.key, at: Date.now(), correctness: q, ...(outcome.hints === undefined ? {} : { hints: outcome.hints }) }];
           const had = tally.current.get(card.key) ?? { asked: 0, wrong: 0 };
           tally.current.set(card.key, { asked: had.asked + 1, wrong: had.wrong + (outcome.correct ? 0 : 1) });
           onAnswer?.(card, outcome.correctness, given);

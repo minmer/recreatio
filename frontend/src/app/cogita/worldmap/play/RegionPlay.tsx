@@ -35,13 +35,15 @@ export interface RegionPlayProps {
   readonly peek?: boolean;
   /** r8 Part 1: what is showing — the panel, the self-rating, the questions (the whole stage), the result (a docked sheet). */
   readonly onMode?: (mode: PlayMode) => void;
+  /** Round 3 part B: every answer of an attack or battle (the map's shield). */
+  readonly onAnswer?: (tower: string, right: boolean) => void;
 }
 
 export type PlayMode = 'panel' | 'self' | 'run' | 'result';
 
 type View = { readonly kind: 'panel' } | { readonly kind: 'self' } | { readonly kind: 'attack'; readonly self: Rating | null } | { readonly kind: 'battle'; readonly tower: string };
 
-export function RegionPlay({ model, region, nameOf, learner, cardsByGroup, lib, lang, clock, onTrain, start, hideName, onClose, peek, onMode }: RegionPlayProps) {
+export function RegionPlay({ model, region, nameOf, learner, cardsByGroup, lib, lang, clock, onTrain, start, hideName, onClose, peek, onMode, onAnswer }: RegionPlayProps) {
   const reading = model.reading(region);
   const [view, setView] = useState<View>(() => (start === 'attack' && reading !== null ? (reading.asksSelf ? { kind: 'self' } : { kind: 'attack', self: reading.self }) : { kind: 'panel' }));
   const [phase, setPhase] = useState<RunPhase>('predict');
@@ -61,7 +63,7 @@ export function RegionPlay({ model, region, nameOf, learner, cardsByGroup, lib, 
     return (
       <AttackRun key={view.kind === 'attack' ? `a:${region}` : `b:${view.tower}`} target={target} model={run} learner={learner} cardsByGroup={cardsByGroup} nameOf={nameOf}
         {...(lib === undefined ? {} : { lib })} {...(lang === undefined ? {} : { lang })} {...(clock === undefined ? {} : { clock })}
-        onTrain={onTrain} onBattle={(tower) => { setPhase('size'); setView({ kind: 'battle', tower }); }} onPhase={setPhase}
+        onTrain={onTrain} {...(onAnswer === undefined ? {} : { onAnswer })} onBattle={(tower) => { setPhase('size'); setView({ kind: 'battle', tower }); }} onPhase={setPhase}
         onClose={(res) => { setView({ kind: 'panel' }); onClose?.(res); }} />
     );
   }

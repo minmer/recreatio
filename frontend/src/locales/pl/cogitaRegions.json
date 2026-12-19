@@ -116,6 +116,8 @@
     "rolePath": "blady lodowy, kropkowany — ścieżka pytań (drogowskaz-romb)",
     "roleRegion": "delikatny odcień terenu — grupa regionu (nigdy na liniach ani wieżach)",
     "hub": "centrum — środek regionu: pierścień postępu, wokół jego laboratoria (sześciokąty), bramy opowieści, drogowskazy i tablice",
+    "hubRank": "Środek regionu, poziom {n} (licząc od najmniejszych)",
+    "hubWorld": "Start — środek świata",
     "ownHeld": "twoje pole — kolor regionu, wyraźny: zdobyte i utrzymane",
     "ownContested": "bursztyn na polu, powoli pulsuje — wciąż twoje, ale trzeba powtórzyć",
     "ownLost": "przygaszone z bursztynowym obrysem — było twoje, już nie jest: odbij je",

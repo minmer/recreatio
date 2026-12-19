@@ -193,8 +193,10 @@ for (const NP of [86, 600]) {
   const isl = levels.island, leaf = levels.leaf;
   check(`builder ${NP}: one tower per place, inside the island box`, isl.towers.length === s.island.pos.size && isl.towers.every((t) => t.x >= isl.box[0] && t.x <= isl.box[2] && t.y >= isl.box[1] && t.y <= isl.box[3]), `${isl.towers.length} vs ${s.island.pos.size}`);
   check(`builder ${NP}: levels 0 / 1 / 2 / 3 by focus and choice`, isl.level === 0 && levels.top.level === 1 && leaf.level === 2 && levels.tower.level === 3, `${isl.level} ${levels.top.level} ${leaf.level} ${levels.tower.level}`);
+  /* Owner 2026-12-19: the world's heights are constant — every tower at its full height at every level (was: only attackable ones
+     stood at the island). */
   const standing = isl.towers.filter((t) => !t.conquered && t.height > 2.6 + 1e-6);
-  check(`builder ${NP}: at the island only attackable towers stand`, standing.every((t) => t.attackable), standing.filter((t) => !t.attackable).map((t) => t.id).slice(0, 5).join(' '));
+  check(`builder ${NP}: at the island every tower not conquered stands (heights do not depend on the focus)`, standing.length === isl.towers.filter((t) => !t.conquered).length, `${standing.length}`);
   /* Owner 2026-12-19: towers are tappable only inside the focused deepest region (not its siblings, not at a region of regions). */
   check(`builder ${NP}: nothing is tappable at the island or a region of regions; in a deepest region exactly its own towers`, isl.towers.every((t) => !t.pick) && levels.top.towers.every((t) => !t.pick) && leaf.towers.every((t) => t.pick === s.map.nodes.get(worlds[NP].leafKey).towers.includes(t.id)) && leaf.towers.some((t) => t.pick));
   const focusTowers = new Set(s.map.nodes.get(worlds[NP].leafKey).towers);
@@ -203,21 +205,39 @@ for (const NP of [86, 600]) {
   check(`builder ${NP}: a conquered tower is a low plinth with its band, washed towers keep 0–1`, leaf.towers.every((t) => !t.conquered || t.height <= 2.6 + 1e-6) && leaf.towers.every((t) => t.wash >= 0 && t.wash <= 1 && t.band.length === 3));
   check(`builder ${NP}: deepest regions have rings, every region a tint`, isl.regions.filter((r) => r.leaf).every((r) => r.rings.length > 0 && r.rings.every((g) => g.length >= 6 && g.length % 2 === 0)) && isl.regions.every((r) => r.tint.length === 3));
   check(`builder ${NP}: ribbons are polylines with a width; lanes only below the island level`, [isl, leaf, levels.tower].every((i) => i.ribbons.every((r) => r.points.length >= 4 && r.points.length % 2 === 0 && r.width > 0)) && !isl.ribbons.some((r) => r.kind === 'lane'));
-  /* 2026-12-19 (map round 3, §4): one colour system — lanes neutral (structure), the way to the chosen tower one gold line, the roles handed over; no hubs and no look without the hints. */
+  /* 2026-12-19 (map round 3, §4): one colour system — lanes neutral (structure), the way to the chosen tower one gold line, the roles handed over; hubs in every world (owner 2026-12-19), no look without the hints. */
   {
     const ins = [isl, levels.top, leaf, levels.tower];
     const lanes = ins.flatMap((i) => i.ribbons.filter((r) => r.kind === 'lane'));
     const gold = (i) => i.roles.choice.join(',');
     const strongLanes = lanes.filter((r) => r.strength >= 1);
-    check(`builder ${NP}: roles handed over; lanes one neutral colour, strong lanes and the way gold (the choice role)`, ins.every((i) => i.roles !== undefined && Array.isArray(i.hubs) && i.hubs.length === 0 && i.look === undefined)
+    check(`builder ${NP}: roles handed over; lanes one neutral colour, strong lanes and the way gold (the choice role)`, ins.every((i) => i.roles !== undefined && Array.isArray(i.hubs) && i.hubs.length > 0 && i.look === undefined)
       && new Set(lanes.filter((r) => r.strength < 1).map((r) => r.colour.map(Math.round).join(','))).size <= 1
       && strongLanes.every((r) => r.colour.join(',') === gold(isl)) && ins.flatMap((i) => i.ribbons.filter((r) => r.kind === 'way')).every((r) => r.colour.join(',') === gold(isl)), `${lanes.length} lanes, ${strongLanes.length} strong`);
   }
   const allLabs = [isl, levels.top, leaf, levels.tower].flatMap((i) => i.labs);
   check(`builder ${NP}: labs from the layer (seals ≥ 1, broken ≤ seals)`, allLabs.length > 0 && allLabs.every((l) => l.seals >= 1 && l.broken <= l.seals), `${allLabs.length}`);
-  /* r8 Part 3: at the island the massif rises (the island's shape) while the single hills calm down; among towers both at the reference. */
+  /* Owner 2026-12-19: ONE amplitude per world (was r8 Part 3: a higher massif and calmer hills at the island) — hills and massif at the
+     reference A for every focus. */
   const am = (i) => Relief.massifAmp(i.reliefAmp, i.relief.ampRef);
-  check(`builder ${NP}: the relief — island: massif ${(am(isl) / isl.relief.ampRef).toFixed(2)} × A, hills ${(isl.reliefAmp / isl.relief.ampRef).toFixed(2)} × A; close up both 1 × A (A = ${isl.relief.ampRef.toFixed(0)} = 0.75 × spacing ${isl.relief.spacing.toFixed(0)})`, isl.relief !== null && am(isl) > am(levels.tower) * 1.5 && isl.reliefAmp < levels.tower.reliefAmp && Math.abs(levels.tower.reliefAmp - isl.relief.ampRef) < 1e-6 && Math.abs(am(levels.tower) - isl.relief.ampRef) < 1e-6 && Math.abs(isl.relief.ampRef - 0.75 * isl.relief.spacing) < 1e-6);
+  check(`builder ${NP}: the relief — one amplitude for every focus: hills and massif 1 × A (A = ${isl.relief.ampRef.toFixed(0)} = 0.75 × spacing ${isl.relief.spacing.toFixed(0)})`, isl.relief !== null && [isl, levels.top, leaf, levels.tower].every((i) => Math.abs(i.reliefAmp - isl.relief.ampRef) < 1e-6 && Math.abs(am(i) - isl.relief.ampRef) < 1e-6) && Math.abs(isl.relief.ampRef - 0.75 * isl.relief.spacing) < 1e-6);
+  /* Owner 2026-12-19: the height at fixed world points and of every tower is identical for focus = null, a group, a region, a leaf. */
+  {
+    const focusInputs = [['island', isl], ['group', levels.top], ['leaf', leaf]];
+    const reg = s.map.regions.find((r) => r.parent !== null && r.children.length > 0) ?? s.map.regions.find((r) => r.parent !== null);
+    if (reg !== undefined) { const v = s.view(reg.key, null); focusInputs.push(['region', X.map3DInputOf({ island: s.island, layer: v.layer, scene: v.scene, palette: s.palette, heightScale: 1, pillarWidth: 1, focus: reg.key, chosen: null, goal: null })]); }
+    const b = isl.box, pts = [];
+    for (let i = 1; i < 6; i += 1) for (let j = 1; j < 6; j += 1) pts.push([b[0] + ((b[2] - b[0]) * i) / 6, b[1] + ((b[3] - b[1]) * j) / 6]);
+    const sig = (inp) => { const mm = Model.modelOf({ ...inp, hubs: isl.hubs, labs: isl.labs, buildings: isl.buildings }, 'desktop', null); return { g: pts.map(([x, y]) => Model.groundAt(mm, x, y, inp.reliefAmp)), h: new Map(inp.towers.map((t) => [t.id, t.height])) }; };
+    const sigs = focusInputs.map(([k, inp]) => [k, sig(inp)]);
+    const [, s0] = sigs[0];
+    let worstG = 0, towerDiff = 0;
+    for (const [, si] of sigs.slice(1)) {
+      si.g.forEach((g, k) => { worstG = Math.max(worstG, Math.abs(g - s0.g[k])); });
+      for (const [id, h] of si.h) if (Math.abs(h - (s0.h.get(id) ?? -1)) > 1e-6) towerDiff += 1;
+    }
+    check(`heights ${NP}: constant for focus ${sigs.map(([k]) => k).join(' / ')} — ground at ${pts.length} fixed points (worst Δ ${worstG.toFixed(3)}) and every tower's height (${towerDiff} differ)`, worstG < 1e-3 && towerDiff === 0);
+  }
   check(`builder ${NP}: the focused region's box contains its towers`, leaf.focusBox !== null && [...focusTowers].every((id) => { const t = leaf.towers.find((q) => q.id === id); return t.x >= leaf.focusBox[0] - 1 && t.x <= leaf.focusBox[2] + 1 && t.y >= leaf.focusBox[1] - 1 && t.y <= leaf.focusBox[3] + 1; }));
   check(`builder ${NP}: fast enough (${ms.toFixed(1)} ms per input)`, ms < 400);
   const m = Model.modelOf(leaf, 'desktop', null);

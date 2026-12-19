@@ -19,11 +19,11 @@ import { dueLevel, type Scene } from '../wmScene';
 import { pillarHeight } from '../wmState';
 import { FLAT, MEDIUM, inkOn, tintOf, type RegionLayer } from '../regions/rgDraw';
 import { spacingOf } from '../regions/rgEffort';
-import { ampOf, reliefField, reliefFromFields, seedOf } from './m3Relief';
+import { reliefField, reliefFromFields, seedOf } from './m3Relief';
 import { SCALE, type Island } from '../regions/rgIsland';
 import { CELL } from '../regions/rgBuild';
 import { BEACH } from '../wmIsland';
-import type { Box, M3Building, M3Fields, M3Figure, M3Hub, M3Lab, M3Level, M3Own, M3OwnState, M3Region, M3Relief, M3Ribbon, M3Roles, M3Shield, M3Tower, M3TowerLight, Map3DInput, Rgb } from './m3Types';
+import type { Box, M3Building, M3Fields, M3Figure, M3Hub, M3Lab, M3Level, M3Own, M3OwnState, M3PadAt, M3Region, M3Relief, M3Ribbon, M3Roles, M3Shield, M3Tower, M3TowerLight, Map3DInput, Rgb } from './m3Types';
 
 /** The classic numbers (WorldPillars): one disc's height, at most 40 discs, a flat stub. */
 export const DISC_H = 7;
@@ -35,7 +35,7 @@ const PLINTH = 2;
 export const STATION_RELIEF = 0.35;
 
 export interface FromRegions {
-  readonly island: Pick<Island, 'hash' | 'box' | 'home'> & { readonly look?: Island['look']; readonly fields?: M3Fields; readonly shape?: string; readonly scale?: number };
+  readonly island: Pick<Island, 'hash' | 'box' | 'home'> & { readonly look?: Island['look']; readonly fields?: M3Fields; readonly shape?: string; readonly scale?: number; readonly hubs?: Island['hubs']; readonly anchors?: Island['anchors'] };
   /** Round 3 part B: the "station" look is dark unless the map's light is chosen light (`MapLight` 'light': the lab mode). */
   readonly stationDark?: boolean;
   /** Round 3 part B: the shields of the last attack (station and landscape alike). */
@@ -358,7 +358,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
 
   /* -- 2026-12-19: hubs (fields only; the 3D side draws them) ----------------------------------------------------------------- */
   const hubs: M3Hub[] = (layer.hubs ?? []).map((h) => ({
-    key: h.key, x: h.x, y: h.y, r: h.r, ring: h.ring, level: h.level, group: h.group, name: h.name,
+    key: h.key, x: h.x, y: h.y, r: h.r, ring: h.ring, level: h.level, rank: h.rank, group: h.group, name: h.name,
     shares: [h.shares[2], h.shares[1], h.shares[0]], done: h.done, total: h.total, intro: h.intro ?? null, dim: h.dim, pick: h.pick,
     focused: h.focused, spokes: h.spokes, target: h.key === '~start' ? { kind: 'start' } : { kind: 'hub', key: h.key }
   }));
@@ -369,19 +369,27 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   if (g === undefined) { g = groundOf(scene.ground); GROUNDS.set(scene.ground, g); }
   /* Round 4 (§4): the relief is the prerequisites' (static, every learner the same); the effort only as a lens. */
   const F = o.island.fields;
-  const relief = !layer.relief ? null : F !== undefined && o.reliefBy !== 'effort' ? reliefFromFields(F, reliefBoxOf(scene, F.spacing), hs, seedOf(o.island.shape ?? o.island.hash)) : reliefOfScene(scene, hs, seedOf(o.island.shape ?? o.island.hash));
+  const relief0 = !layer.relief ? null : F !== undefined && o.reliefBy !== 'effort' ? reliefFromFields(F, reliefBoxOf(scene, F.spacing), hs, seedOf(o.island.shape ?? o.island.hash)) : reliefOfScene(scene, hs, seedOf(o.island.shape ?? o.island.hash));
+  /* Owner 2026-12-19: ONE amplitude per world, the same for every focus and zoom (was ampOf(ampRef, level): calmer hills and a higher
+     massif at the island). Station: the whole relief scaled down (reference and amplitude together: low, quiet). */
+  const relief = relief0 === null || !station ? relief0 : { ...relief0, ampRef: relief0.ampRef * STATION_RELIEF };
   const ownership = F === undefined ? undefined : ownOf(F, scene, layer.owner);
   const box: Box = o.island.box;
   const focusBox = o.focus === null ? null : boxes.get(o.focus) ?? null;
   return {
     hash: o.island.hash, ...(o.island.shape === undefined ? {} : { shape: o.island.shape }), box, level, focus: o.focus, focusBox, palette: pal,
-    land: g.land, ...(g.territory.length === 0 ? {} : { territory: g.territory }), beach: BEACH, relief, reliefAmp: relief === null ? 0 : ampOf(relief.ampRef, level) * (station ? STATION_RELIEF : 1),
+    land: g.land, ...(g.territory.length === 0 ? {} : { territory: g.territory }), beach: BEACH, relief, reliefAmp: relief === null ? 0 : relief.ampRef,
     regions, towers, labs, buildings, ribbons: traces,
     connectors: layer.connectors.map((c) => ({ key: c.key, x: c.x, y: c.y, angle: c.angle, weight: c.weight, dir: c.dir })),
     figures, gather: chain?.tower ?? null, stops: layer.stops, trees: station ? [] : g.trees, start: layer.start, nameBudget: layer.nameBudget,
     chosen: o.chosen, goal: o.goal,
     ...(o.island.look === undefined ? {} : { look: o.island.look }), ...(station ? { lattice: (o.island.scale ?? SCALE) * CELL } : {}), hubs, roles,
     ...(o.shields === undefined || o.shields.length === 0 ? {} : { shields: o.shields }),
+    /* Owner 2026-12-19: the ground is flat under every hub and thing of the island at every focus (one ground for every level). */
+    ...(o.island.hubs === undefined || o.island.anchors === undefined ? {} : { padsAt: [
+      ...[...o.island.hubs.values()].map((h): M3PadAt => ({ x: h.x, y: h.y, kind: 'hub', r: h.ring })),
+      ...[...o.island.anchors.values()].map((a): M3PadAt => ({ x: a.x, y: a.y, kind: a.hub !== undefined ? 'sat' : a.kind === 'lab' ? 'lab' : 'building' }))
+    ] }),
     ...(F === undefined ? {} : { fields: F }), ...(ownership === undefined ? {} : { own: ownership })
   };
 }

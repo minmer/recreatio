@@ -114,6 +114,8 @@
     "rolePath": "pale ice, dotted — a question path (diamond signpost)",
     "roleRegion": "faint ground tint — the group a region belongs to (never on lines or towers)",
     "hub": "hub — the centre of a region: progress ring, its labs (hexagons), story gates, signposts and boards around it",
+    "hubRank": "Centre of a region, level {n} (counted from the smallest)",
+    "hubWorld": "Start — centre of the world",
     "ownHeld": "your field — the region's colour, clear: conquered and holding",
     "ownContested": "amber over a field, pulsing slowly — still yours, but it needs revision",
     "ownLost": "dim with an amber outline — was yours, no longer: win it back",

@@ -11,6 +11,8 @@
  * Events are the map's (`RegionLayer.onPoint`): one target under the pointer, its box in CSS px of the stage, and how.
  */
 
+import type { HubRank } from '../regions/hubShape';
+
 export type Rgb = readonly [number, number, number];
 /** Ground box [x0, y0, x1, y1] (world units). */
 export type Box = readonly [number, number, number, number];
@@ -179,6 +181,8 @@ export interface M3Hub {
   readonly ring: number;
   /** -1 the world's hub; else the region's level (0 top). */
   readonly level: number;
+  /** 2026-12-19 — the hub's rank from the bottom (`regions/hubShape.ts`): its plinth's outline and tiers. */
+  readonly rank: HubRank;
   readonly group: boolean;
   readonly name: string;
   /** Progress ring: conquered · met · never touched (whole %, sum 100) and the counts behind it. */
@@ -305,7 +309,15 @@ export interface Map3DInput {
    */
   readonly fields?: M3Fields;
   readonly own?: M3Own;
+  /**
+   * Owner 2026-12-19 — the flat pads of EVERYTHING that may stand on the island at any focus (every hub, every lab, building and
+   * satellite), the same for every level: the ground never changes when the focus does. Absent: the pads of what is shown.
+   */
+  readonly padsAt?: readonly M3PadAt[];
 }
+
+/** A footprint the ground is flat under (`Map3DInput.padsAt`); `r`: a hub's ring. */
+export interface M3PadAt { readonly x: number; readonly y: number; readonly kind: 'hub' | 'lab' | 'sat' | 'building'; readonly r?: number }
 
 /** 2026-12-19 (map round 4) — one border arc between two labels (field index; -1 the sea; -2 Start). */
 export interface M3Arc {

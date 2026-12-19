@@ -405,6 +405,7 @@ void main() {
 
 export const RIBBON_FS = /* glsl */ `
 ${LIGHT}
+uniform float uFade;
 varying float vAlong;
 varying float vSide;
 varying vec4 vStyle;
@@ -427,7 +428,7 @@ void main() {
     if (a <= 0.01) discard;
   }
   vec3 c = vCol.rgb * (uSkyCol + uSunCol * 0.7);
-  gl_FragColor = vec4(fogged(c, vW), a * vStyle.z);
+  gl_FragColor = vec4(fogged(c, vW), a * vStyle.z * uFade);
 }
 `;
 

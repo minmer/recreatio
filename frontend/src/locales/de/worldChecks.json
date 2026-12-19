@@ -48,6 +48,18 @@
       "message": "Turm {name}: die richtige Möglichkeit ist die längste in {count} von {total} Auswahlfragen ({share} %).",
       "fix": "Mach die falschen Möglichkeiten so lang und glaubwürdig wie die richtige — die richtige darf höchstens in 3 von 10 Fragen die längste sein."
     },
+    "shortestCorrect": {
+      "message": "Turm {name}: die richtige Möglichkeit ist die einzige kürzeste in {count} von {total} Auswahlfragen ({share} %).",
+      "fix": "Mach die richtige Möglichkeit so vollständig wie die falschen (oder die falschen so kurz) — die richtige darf höchstens in 3 von 10 Fragen die einzige kürzeste sein."
+    },
+    "lengthSpread": {
+      "message": "Turm {name}: in {count} von {total} Auswahlfragen ({share} %) weichen die Möglichkeiten in der Länge um mehr als 40 % von ihrem Mittel ab.",
+      "fix": "Gib den Möglichkeiten einer Frage etwa dieselbe Länge (höchstens 40 % vom Mittel entfernt) — eine sehr lange oder sehr kurze Möglichkeit verrät die Antwort. Höchstens 3 von 10 Fragen dürfen stärker abweichen."
+    },
+    "positionSkew": {
+      "message": "Turm {name}: in der gespeicherten Reihenfolge steht die richtige Möglichkeit an Stelle {position} in {count} von {total} Auswahlfragen ({share} %).",
+      "fix": "Die App mischt die Möglichkeiten beim Zeigen (Lernende sehen diese Reihenfolge nicht), aber die gespeicherte Reihenfolge zeigt eine Gewohnheit des Autors und ist das, was Exporte, Ausdrucke und andere Werkzeuge lesen. Schreib die richtige Möglichkeit an wechselnde Stellen — keine Stelle mehr als 45 %."
+    },
     "longConquest": {
       "message": "Turm {name}: ein Durchgang fragt {count} Fragen ({cards} Karten) — mehr als etwa {max} entmutigt die Lernenden.",
       "fix": "Die Fassungen eines Schritts (die zweite Frage nach einem Fehler, die Reservefragen) in eine \"group\" stellen: ein Durchgang fragt eine Frage je Gruppe. Höchstens etwa {max} Gruppen je Turm."

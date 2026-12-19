@@ -27,7 +27,7 @@ import { glSupportOnce, reportFrame, useFiguresWanted, useGraphics, type GlFailu
 import type { RgTarget } from '../regions/rgDraw';
 import type { Island } from '../regions/rgIsland';
 import { map3DInputOf } from './m3FromRegions';
-import type { Box, M3FailReason, M3Stats, Map3DHandle, Map3DInput } from './m3Types';
+import type { Box, M3FailReason, M3Shield, M3Stats, Map3DHandle, Map3DInput } from './m3Types';
 import { Map3D } from './Map3D';
 import { NO_INSET, type Inset, type InsetRef } from './m3Inset';
 
@@ -50,6 +50,8 @@ export type StageProps = Omit<PillarsProps, 'palette' | 'light' | 'onLight' | 'p
   readonly labInfo?: (id: string) => { readonly total: number; readonly broken: number } | undefined;
   /** What the picture shows now (the legend hides the figure rows when no figures are drawn). */
   readonly onShown?: (s: { readonly renderer: 'gpu' | 'canvas'; readonly figures: boolean }) => void;
+  /** Round 3 part B: the shields of the attack running now (the station look draws them). */
+  readonly shields?: readonly M3Shield[];
 };
 
 /** `?wmdebug=1` anywhere in the address (search or the hash's query) — read, never stored. */
@@ -59,7 +61,7 @@ const wmDebug = (): boolean => typeof location !== 'undefined' && /[?&]wmdebug=1
 const EMPTY_MS = 2000;
 
 export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p, ref) {
-  const { t, island, focusRegion, labInfo, onShown, ...pillarProps } = p;
+  const { t, island, focusRegion, labInfo, onShown, shields, ...pillarProps } = p;
   const motion = useMotion();
 
   /* -- The light: one palette for both maps (the day's phase by the clock, repainted only when its key changes) ---------------- */
@@ -149,8 +151,9 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
   const routeKey = (p.route ?? []).join(' ');
   const fresh = useMemo((): Map3DInput | null => (!full ? null : map3DInputOf({
     island, layer: p.regions, scene: p.scene, palette, heightScale: p.heightScale, pillarWidth: p.pillarWidth, focus: focusRegion,
-    chosen: p.chosen ?? null, goal: p.goal ?? null, route: p.route ?? null, lit: p.lit ?? null, ...(labInfo === undefined ? {} : { labInfo })
-  })), [full, island, p.regions, p.scene, palette, p.heightScale, p.pillarWidth, focusRegion, p.chosen, p.goal, routeKey, p.lit, labInfo]); // eslint-disable-line react-hooks/exhaustive-deps
+    chosen: p.chosen ?? null, goal: p.goal ?? null, route: p.route ?? null, lit: p.lit ?? null, ...(labInfo === undefined ? {} : { labInfo }),
+    stationDark: light !== 'light', ...(shields === undefined ? {} : { shields })
+  })), [full, island, p.regions, p.scene, palette, p.heightScale, p.pillarWidth, focusRegion, p.chosen, p.goal, routeKey, p.lit, labInfo, light, shields]); // eslint-disable-line react-hooks/exhaustive-deps
   const held = useRef<Map3DInput | null>(null);
   const holding = p.hold === true && playbackNow !== null && held.current !== null;
   if (!holding) held.current = fresh;
@@ -230,7 +233,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
           onReady={onReady} onFail={onFail} onFrameTime={onFrameTime}
           figures={figures} highlight={highlight} startBox={lastBox.current} startCut={startCut}
           follow={p.follow ?? null} following={p.following === true} onCamera={on3dCamera}
-          towerActions={towerNode} insetRef={insetRef} />
+          towerActions={towerNode} insetRef={insetRef} outline={p.outline ?? null} />
       )}
       {graphics.ask && p.following !== true && <GraphicsQuestion t={t} onAnswer={graphics.answer} />}
       {graphics.notice !== null && graphics.choice !== 'simple' && <p className="cg-wm-gfxnote" role="status" data-world-graphics-notice={graphics.notice}>{t(`cogitaMap3d.notice.${graphics.notice}`)}</p>}

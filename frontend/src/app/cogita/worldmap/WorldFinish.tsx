@@ -11,7 +11,7 @@
  * Bewegung nach der Wahl „Animacje": ograniczone/wyłączone zeigen gleich den Endstand (CSS unter `data-motion`).
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { T } from '../../core/i18n';
 import { useMotion } from '../../ui/motion';
@@ -92,7 +92,7 @@ function Follow({ c, i, t, nameOf, sectionName, onShow }: {
   );
 }
 
-export function FinishShow({ stats, title, t, nameOf, sectionName, next, onNext, onWay, onClose, onShow, auto = true, paused = false, tower = null }: {
+export function FinishShow({ stats, title, t, nameOf, sectionName, next, onNext, onWay, onClose, onShow, auto = true, paused = false, tower = null, reading = null }: {
   stats: FinishStats;
   /** Was eben zu Ende ging (der Name des Teils). */
   title: string;
@@ -116,6 +116,8 @@ export function FinishShow({ stats, title, t, nameOf, sectionName, next, onNext,
   paused?: boolean;
   /** 2026-11-10 — der nächste Teil ist ein Turm: gleich erobern (`onNext`) oder erst wiederholen (`prepare` Karten). */
   tower?: { readonly prepare: number; readonly onPrepare: () => void; readonly unseen: number; readonly cards: number } | null;
+  /** 2026-12-19 — „Do przeczytania” (`ReadingList`), under the consequences; with it the page does not go on by itself. */
+  reading?: ReactNode;
 }) {
   const s = stats;
   const kind = s.kind;
@@ -192,6 +194,7 @@ export function FinishShow({ stats, title, t, nameOf, sectionName, next, onNext,
             {moreFollows > 0 && <p className="cg-fin-fmore">{t('cogitaWorld.finish.more', { count: moreFollows })}</p>}
           </section>
         )}
+        {reading}
         {next !== null && (
           <div className="cg-fin-next" data-world-finish-next="">
             <span className="cg-fin-nextlabel"><PartIcon kind={tower !== null ? 'run' : 'target'} /> {t('cogitaWorld.way.nextAfter')}</span>

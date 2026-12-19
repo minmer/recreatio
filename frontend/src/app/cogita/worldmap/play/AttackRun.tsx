@@ -17,6 +17,8 @@ import { CardFace, storedGiven } from '../../CardFace';
 import type { Learner } from '../../learn';
 import type { CogitaLibrary } from '../../store';
 import { ownLast, pickVariant } from '../../variants';
+import { ReadingList } from '../../ReadingList';
+import type { ReadAnswer } from '../../toReadList';
 import type { Lang } from '../../../core/i18n';
 import {
   answer, attackableIn, attackBudget, battleSize, nextQuestion, predict, result, startAttack, startBattle,
@@ -58,6 +60,8 @@ export interface AttackRunProps {
   readonly onClose: (result: AttackResult | null) => void;
   /** r8 Part 1: which part is showing (the host gives the questions the whole stage and the result a docked sheet). */
   readonly onPhase?: (phase: RunPhase) => void;
+  /** Round 3 part B: every answer as it is given (the map's shield over the tower breaks a segment or flickers). */
+  readonly onAnswer?: (tower: string, right: boolean) => void;
 }
 
 export type RunPhase = 'size' | 'predict' | 'ask' | 'result';
@@ -93,7 +97,7 @@ function QuestionClock({ seconds, stopped }: { readonly seconds: number; readonl
   );
 }
 
-export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, lang, clock, onTrain, onBattle, onClose, onPhase }: AttackRunProps) {
+export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, lang, clock, onTrain, onBattle, onClose, onPhase, onAnswer }: AttackRunProps) {
   const t = useT();
   const { world, state } = model;
   const isBattle = target.kind === 'battle';
@@ -109,6 +113,9 @@ export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, l
   const shown = useRef<{ readonly id: string; readonly keys: Set<string> }>({ id: '', keys: new Set() });
   const picked = useRef<{ readonly index: number; readonly card: Card | null } | null>(null);
   const wrote = useRef(false);
+  /* 2026-12-19 — this run's own answers: „Do przeczytania” under the result is built from them. */
+  const answersGiven = useRef<ReadAnswer[]>([]);
+  const allCards = useMemo(() => [...cardsByGroup.values()].flat(), [cardsByGroup]);
   const onPhaseRef = useRef(onPhase);
   onPhaseRef.current = onPhase;
   useEffect(() => { onPhaseRef.current?.(phase); }, [phase]);
@@ -185,7 +192,7 @@ export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, l
         <QuestionClock key={q.index} seconds={q.seconds} stopped={answered} />
         {card === null ? (
           <div className="wk-note"><p>{t('cogitaPlay.run.noCard')}</p>
-            <button type="button" className="wk-btn wk-btn-line" data-play="skip" onClick={() => { const next = answer(run, { correct: false, ms: q.seconds * 1000 + 1 }); setRun(next); if (nextQuestion(next) === null) setPhase('result'); }}>{t('cogitaPlay.run.skip')}</button></div>
+            <button type="button" className="wk-btn wk-btn-line" data-play="skip" onClick={() => { onAnswer?.(q.tower, false); const next = answer(run, { correct: false, ms: q.seconds * 1000 + 1 }); setRun(next); if (nextQuestion(next) === null) setPhase('result'); }}>{t('cogitaPlay.run.skip')}</button></div>
         ) : (
           <CardFace key={`${id}:${q.index}:${card.key}`} card={card} {...(lib === undefined ? {} : { lib })} {...(lang === undefined ? {} : { lang })}
             stats={{ marks: () => learner.marks(card.key, card.fingerprint), spacing: learner.spacing }}
@@ -193,7 +200,9 @@ export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, l
               if (pending !== null) return;
               const late = ms > q.seconds * 1000;
               const correctness = late ? 0 : o.correctness;
-              learner.record(card, correctness, { via: q.via, ms, given: storedGiven(card, given) });
+              learner.record(card, correctness, { via: q.via, ms, given: storedGiven(card, given), ...(o.hints === undefined ? {} : { hints: o.hints }) });
+              answersGiven.current = [...answersGiven.current, { key: card.key, at: Date.now(), correctness, ...(o.hints === undefined ? {} : { hints: o.hints }) }];
+              onAnswer?.(q.tower, correctness >= 0.5);
               const next = answer(run, { correct: correctness, ms });
               const rec = next.log[next.log.length - 1];
               setPending({ next, late, speed: rec?.speed ?? 0 });
@@ -230,6 +239,7 @@ export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, l
       )}
       {res.fast > 0 && <p className="cg-play-note" data-play-fast={res.fast}>{t('cogitaPlay.result.fast', { count: res.fast })}</p>}
       {res.late > 0 && <p className="cg-play-note">{t('cogitaPlay.result.late', { count: res.late })}</p>}
+      {lib !== undefined && <ReadingList lib={lib} cards={allCards} answers={answersGiven.current} learner={learner} />}
       <div className="cg-play-buttons">
         {toLearn.length > 0 && <button type="button" className={res.tooEarly ? 'wk-btn' : 'wk-btn wk-btn-line'} data-play="train-result" onClick={() => onTrain(toLearn)}>{t('cogitaPlay.result.train')}</button>}
         {nextTower !== undefined && !res.tooEarly && <button type="button" className="wk-btn" data-play="battle-next" onClick={() => onBattle(nextTower)}>{t('cogitaPlay.result.battle', { name: nameOf(nextTower) })}</button>}

@@ -43,6 +43,8 @@ import { holdStore } from '../worldPlay';
 import { crossRefsIn, resolveCross } from '../worlds';
 import { PillarSlider, FullConquerSheet } from './WorldLevels';
 import { FinishShow } from './WorldFinish';
+import { ReadingList } from '../ReadingList';
+import { missedUnits, type ReadAnswer } from '../toReadList';
 import { PathActions } from './WorldPaths';
 import { PathLayerSteps } from '../worksheet/LayerLinks';
 import { anchorKey, flowSections, isPathTarget, PATH_DONE, PATH_TARGET, pathOfTarget, pathPlan, pathCards, pathStatus, readPath, stepsDone, type PathCtx, type QPath } from './wmPaths';
@@ -824,8 +826,26 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       startOf: (id) => lines.sections.get(id)?.from
     });
   }, [finished, state, levels, tt, progress, events, learner, rewards, eff.levels, lines]);
+  /*
+    2026-12-19 — „DO PRZECZYTANIA” ON THE RESULT: conquest (the answers via `run:<id>`), training (`learn:`) and revision (`review:`) —
+    rebuilt from the stored answers of the part (its time window); the self-check (`check:`, `qcheck:`) keeps its own summary.
+  */
+  const finReading = useMemo((): ReadAnswer[] => {
+    if (finished === null || progress === undefined) return [];
+    const { snap, end } = finished;
+    const kind = snap.kind === 'run' ? 'run' : snap.kind === 'cards' && /^(learn|review):/.test(snap.key) ? 'cards' : null;
+    if (kind === null) return [];
+    const out: ReadAnswer[] = [];
+    for (const a of progress.answers.values()) {
+      if (a.at < snap.at || a.at > end + 1000 || a.lead !== undefined || !snap.bands.has(a.key)) continue;
+      if (kind === 'run' && !(a.via ?? '').startsWith('run:')) continue;
+      out.push(a);
+    }
+    return out;
+  }, [finished, progress]);
+  const finHasReading = useMemo(() => finReading.length > 0 && missedUnits(finReading, cards).length > 0, [finReading, cards]);
   /* Hat sich nichts getan, gibt es keine Seite — mit einem Weg steht dann gleich er da. */
-  useEffect(() => { if (finStats !== null && !finStats.worth) { setFinished(null); if (tt !== null) setAskNext(true); } }, [finStats]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (finStats !== null && !finStats.worth && !finHasReading) { setFinished(null); if (tt !== null) setAskNext(true); } }, [finStats]); // eslint-disable-line react-hooks/exhaustive-deps
   const orderIndex = useMemo(() => new Map(world.order.map((id, i) => [id, i] as const)), [world]);
   const playSeq = useRef(0);
   const playback = useMemo((): WorldPlayback | null => {
@@ -939,11 +959,12 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     setFinished(null); setFullTab('map'); if (tt !== null) setAskNext(true);
     if (list.length > 0) setFlights({ id: Date.now(), list });
   };
-  const finSlide: ReactNode = finished !== null && finStats !== null && finStats.worth ? (
+  const finSlide: ReactNode = finished !== null && finStats !== null && (finStats.worth || finHasReading) ? (
     <FinishShow stats={finStats} title={finished.snap.title} t={t} nameOf={nameOf} sectionName={(id) => { const s = lines.sections.get(id); if (s === undefined) return id; const line = lines.lines.get(s.line)?.name ?? ''; return line === '' ? nameOf(s.to) : `${line} → ${nameOf(s.to)}`; }}
       next={null} onNext={null} onWay={null} onClose={toMapAfter}
       onShow={(kind, id) => { toMapAfter(); act.show(kind, id); }}
-      paused={tt !== null && finStats.just.length === 0 && (finStats.kind === 'story' || finStats.kind === 'cards')} tower={null} />
+      paused={tt !== null && finStats.just.length === 0 && (finStats.kind === 'story' || finStats.kind === 'cards')} tower={null}
+      auto={!finHasReading} reading={finHasReading ? <ReadingList lib={lib} cards={cards} answers={finReading} learner={learner} /> : null} />
   ) : null;
   const inviteOn = invite && full === null && running === null && rgData !== null;
   /*

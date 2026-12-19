@@ -139,7 +139,7 @@ try {
   const name = (ref) => lib.label(lib.entity(lib.byImportRef(ref, 'entity').id));
 
   /* -- 1. Jede Prüfung ------------------------------------------------------------------------------------------------- */
-  const expected = ['question.flash', 'question.noTower', 'question.untaught', 'question.noFeedback', 'question.classInTower', 'tower.noCore', 'tower.longestCorrect',
+  const expected = ['question.flash', 'question.noTower', 'question.untaught', 'question.noFeedback', 'question.classInTower', 'tower.noCore', 'tower.longestCorrect', 'tower.lengthSpread',
     'slide.long', 'question.noExplanation', 'question.noExplainSlide', 'path.wrongSameAsRight', 'path.helpRepeatsMain', 'path.noOpening', 'path.severalTowers', 'path.slidesInRow', 'path.questionsInRow', 'path.longClosing', 'line.ticket', 'fork.labelLong',
     'fork.hintLong', 'mistakeTag.noHelp', 'mistakeTag.nearDuplicate', 'mistakeTag.usedOnce', 'tag.usedOnce', 'tag.nearDuplicate', 'levels.standard',
     'feedback.open', 'flow.preview', 'preview.slides', 'map.cycle', 'helper.noTowers', 'fortress.noCheck', 'question.noPath'];
@@ -283,10 +283,58 @@ try {
   assert.ok(quoting.length > 0 && quoting.every((w) => w.includes('NOWE pytanie o ruch?') && !w.includes('Główne 1 ruch?')), quoting.join(' | '));
   assert.ok(!fzMade.warnings.some((w) => w.includes('question “one”')), 'a new question is named by its prompt, not by its form');
   ok('import warnings quote the prompt from the document (new text), not the stored one; a new question is named by its prompt');
+
+  /* -- 5. Die Möglichkeiten eines Turms (2026-12-19): die einzige kürzeste, ungleiche Längen, die gespeicherte Stelle ---------- */
+  const op = optionsWorld();
+  const opMade = await m.memoryBase(op, { libraryId: 'op-swiat', areaId: 'op-obszar' });
+  assert.ok(!('error' in opMade), opMade.error);
+  const opReport = m.worldChecks(opMade.writer, { cards: (await opMade.writer.cards()).cards });
+  const opTowers = (code) => opReport.findings.filter((f) => f.code === code).map((f) => f.tower?.label).sort();
+  assert.deepEqual(opTowers('tower.shortestCorrect'), ['Krótka'], 'the correct option the only shortest in 3 of 4; ties for the shortest do not count');
+  assert.deepEqual(opTowers('tower.lengthSpread'), ['Rozrzut'], 'options more than 40 % from their mean; "5" beside "12" is below the 3-character floor');
+  assert.deepEqual(opTowers('tower.positionSkew'), ['Miejsce'], 'place 1 in 4 of 8 (50 % > 45 %); 7 questions all at place 3 are not judged; 3 of 8 (37.5 %) is fine');
+  assert.deepEqual(opTowers('tower.longestCorrect'), [], 'none of these towers has the correct option longest');
+  const skew = opReport.findings.find((f) => f.code === 'tower.positionSkew');
+  assert.ok(skew.weight === 'should' && skew.message.includes('place 1') && skew.message.includes('4 of 8') && /shuffles/.test(skew.fix), skew.message);
+  assert.ok(opReport.findings.filter((f) => f.code.startsWith('tower.') && ['shortestCorrect', 'lengthSpread', 'positionSkew'].some((c) => f.code.endsWith(c))).every((f) => f.weight === 'should'));
+  ok('towers: the correct option the only shortest too often, options of uneven length, the stored place of the correct option skewed (from 8 questions; shown shuffled anyway)');
 } finally {
   await rm(workspace, { recursive: true, force: true });
 }
 console.log(`\n${passed} passed, 0 failed`);
+
+/**
+ * 2026-12-19 — Türme nur mit Fragen "one", je eine Regel der Möglichkeiten:
+ *   Krótka  — die richtige ist in 3 von 4 Fragen die einzige kürzeste (Längen nah beieinander), in der vierten Gleichstand;
+ *   Rozrzut — eine Möglichkeit „X" weit unter dem Mittel in 4 von 4, die längsten gleich lang (kein longestCorrect);
+ *   Liczby  — „5", „12", „7", „30": Gleichstände, Abstände unter 3 Zeichen — nichts;
+ *   Miejsce — 8 Fragen, gleich lange Möglichkeiten, Stelle 1 in 4 von 8 (50 %);
+ *   Mało    — 7 Fragen, alle an Stelle 3: unter 8, nicht beurteilt;
+ *   Rowno   — 8 Fragen, Stelle 1 in 3 von 8 (37,5 %): in Ordnung.
+ */
+function optionsWorld() {
+  const entities = [];
+  const tower = (key, name, questions) => {
+    entities.push({ ref: `@op/${key}`, kinds: ['@op/temat'], data: { nazwa: name } });
+    questions.forEach(([options, correct], i) => entities.push({ ref: `@op/${key}/q${i}`, kinds: ['question'], data: { form: 'one', about: [`@op/${key}`], prompt: `${name} ${i}?`, options, correct: [correct], feedback: options.map(() => 'f') } }));
+  };
+  const even = ['Opcja A', 'Opcja B', 'Opcja C', 'Opcja D'];
+  tower('krotka', 'Krótka', [
+    [['Abcdefgh', 'Abcdefghij', 'Abcdefghijk', 'Abcdefghijkl'], 0], [['Abcdefghij', 'Abcdefgh', 'Abcdefghijk', 'Abcdefghijkl'], 1],
+    [['Abcdefghij', 'Abcdefghijk', 'Abcdefgh', 'Abcdefghijkl'], 2], [['Abcdefgh', 'Abcdefgh', 'Abcdefghijk', 'Abcdefghijkl'], 0]
+  ]);
+  tower('rozrzut', 'Rozrzut', [0, 1, 2, 3].map((i) => [['Średnia odpowiedź a', 'X', 'Średnia odpowiedź c', 'Średnia odp d'], [0, 2, 0, 3][i]]));
+  tower('liczby', 'Liczby', [0, 1, 2, 3].map((i) => [['5', '12', '7', '30'], i]));
+  tower('miejsce', 'Miejsce', [0, 0, 0, 0, 1, 2, 3, 1].map((c) => [even, c]));
+  tower('malo', 'Mało', [2, 2, 2, 2, 2, 2, 2].map((c) => [even, c]));
+  tower('rowno', 'Rowno', [0, 0, 0, 1, 1, 2, 3, 3].map((c) => [even, c]));
+  return {
+    format: 'recreatio.cogita.course', version: 1, name: 'Możliwości',
+    kinds: [{ ref: '@op/temat', name: 'Temat', label: '{nazwa}', fields: [{ key: 'nazwa', label: 'Nazwa', type: 'line' }] }],
+    entities,
+    views: [{ ref: '@op/mapa', name: 'Mapa', mode: 'landscape', steps: [{ type: 'source.kind', config: { kind: '@op/temat' } }], landscape: { style: 'world' } }]
+  };
+}
 
 /**
  * 2026-12-10 — DIE GESTALT VON „FIZYKA" im Kleinen (3 Türme): Eröffnung `wstep` (choice mit "of" und "hold"), o0 „Spróbuję bez

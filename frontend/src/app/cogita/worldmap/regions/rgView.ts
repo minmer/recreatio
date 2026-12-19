@@ -9,7 +9,7 @@ import { GROUP_TINT_MAX, roleColour, storyPalette, type Rgb } from '../wmColors'
 import type { Scene } from '../wmScene';
 import type { Lines } from '../wmTypes';
 import { pathTo, type RgInput, type RgMap } from './rgBuild';
-import { FLAT, FULL, MEDIUM, sharesOf, type ChainMark, type HubMark, type RegionBadge, type RegionBuilding, type RegionLayer, type RouteMark, type StopMark } from './rgDraw';
+import { FULL, sharesOf, type ChainMark, type HubMark, type RegionBadge, type RegionBuilding, type RegionLayer, type RouteMark, type StopMark } from './rgDraw';
 import { chainOf, helperFigures, helperOf, walkOf, wayOf, type HelperState } from './rgEffort';
 import type { Island, LayerAnchor } from './rgIsland';
 import type { MapLayers } from './rgLayers';
@@ -210,16 +210,15 @@ export function focusLevel(map: RgMap, at: string | null): 0 | 1 | 2 {
 }
 
 /**
- * Per tower its target height at this focus: level 0 all flat; level 1 the focused region medium, the rest flat; level 2 the
- * region's towers full, its sibling regions' medium, the rest flat. The map's order is the stagger order (nearest the focus first).
+ * Per tower its height: owner 2026-12-19 — the world's heights are CONSTANT, the same for every focus and zoom (round 4: elevation is
+ * static and the same for every learner; now also for every level). Every tower stands at its full height (was: level 0 all flat,
+ * level 1 the focused region medium, level 2 the region full and its siblings medium). The map's order is still the stagger order
+ * (nearest the focus first) for a tower whose own height changes (a conquest).
  */
 export function heightsOf(island: Island, at: string | null): Map<string, number> {
   const map = island.map;
-  const level = focusLevel(map, at);
   const n = at === null ? null : map.nodes.get(at) ?? null;
   const own = new Set(n?.towers ?? []);
-  const parent = n === null || n.parent === null ? null : map.nodes.get(n.parent) ?? null;
-  const near = new Set(level === 2 ? parent?.towers ?? [] : []);
   let cx = island.home[0], cy = island.home[1];
   if (own.size > 0) {
     cx = 0; cy = 0;
@@ -230,7 +229,7 @@ export function heightsOf(island: Island, at: string | null): Map<string, number
   const dist = new Map(ids.map((id) => { const p = island.pos.get(id)!; return [id, Math.hypot(p[0] - cx, p[1] - cy)] as const; }));
   ids.sort((a, b) => dist.get(a)! - dist.get(b)! || (a < b ? -1 : 1));
   const out = new Map<string, number>();
-  for (const id of ids) out.set(id, level === 0 ? FLAT : own.has(id) ? (level === 1 ? MEDIUM : FULL) : near.has(id) ? MEDIUM : FLAT);
+  for (const id of ids) out.set(id, FULL);
   return out;
 }
 
@@ -369,7 +368,7 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
     const focused = key === at && level === 2;
     const intro = hb.slots.find((x) => x.kind === 'intro');
     return [{
-      key, x: hb.x, y: hb.y, r: hb.r, ring: hb.ring, level: hb.level, group: hb.group, name: key === WORLD_HUB ? '' : o.regionName(key).join(' '),
+      key, x: hb.x, y: hb.y, r: hb.r, ring: hb.ring, level: hb.level, rank: hb.rank, group: hb.group, name: key === WORLD_HUB ? '' : o.regionName(key).join(' '),
       shares: sharesOf(counts), done: counts[2], total: towers.length, ...(intro === undefined ? {} : { intro: { id: intro.id, x: intro.x, y: intro.y } }),
       dim: key !== WORLD_HUB && at !== null && !under(key) && !path.includes(key), pick: true, focused,
       spokes: focused ? towers.flatMap((t) => { const p = island.pos.get(t); return p === undefined ? [] : [p]; }) : []

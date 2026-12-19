@@ -100,6 +100,17 @@ const CLOSING_MAX = 4;
 /** Die richtige Möglichkeit ist die längste in höchstens 3 von 10 Wahlfragen (1.4); erst ab so vielen Fragen beurteilt. */
 const LONGEST_SHARE = 0.3;
 const JUDGE_FROM = 4;
+/** 2026-12-19 — ebenso nicht die einzige kürzeste in mehr als 3 von 10 (dieselbe Grenze, `tower.shortestCorrect`). */
+const SHORTEST_SHARE = 0.3;
+/** 2026-12-19 — die Längen der Möglichkeiten einer Frage weichen um mehr als 40 % von ihrem Mittel ab (mindestens so viele Zeichen,
+ *  damit „5" neben „12" nicht zählt) — in höchstens 3 von 10 Fragen eines Turms (`tower.lengthSpread`). */
+const SPREAD_RATIO = 0.4;
+const SPREAD_MIN_CHARS = 3;
+const SPREAD_SHARE = 0.3;
+/** 2026-12-19 — die GESPEICHERTE Stelle der richtigen Möglichkeit: ab 8 Fragen eines Turms höchstens 45 % an einer Stelle
+ *  (`tower.positionSkew`). Die App mischt beim Zeigen (`shownOrder`); die Prüfung zeigt die Gewohnheit des Autors. */
+const POSITION_FROM = 8;
+const POSITION_SHARE = 0.45;
 /** Name einer Möglichkeit an einer Gabelung, ihr Hinweis (1.6) — dieselben Grenzen wie die Vorschau des Imports. */
 const FORK_LABEL_MAX = OPTION_LABEL_MAX;
 const FORK_HINT_MAX = HINT_MAX;
@@ -314,7 +325,7 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     const asks = new Set(place.cards.map((k) => unitByKey.get(k) ?? k)).size;
     if (asks > CONQUEST_MAX) add({ code: 'tower.longConquest', weight: 'should', message: t('worldChecks.tower.longConquest.message', { name: quoted(tower.label), count: asks, cards: place.cards.length, max: CONQUEST_MAX }), fix: t('worldChecks.tower.longConquest.fix', { max: CONQUEST_MAX }), ...at });
     if (!core) add({ code: 'tower.noCore', weight: 'should', message: t('worldChecks.tower.noCore.message', { name: quoted(tower.label) }), fix: t('worldChecks.tower.noCore.fix'), ...at });
-    const ones: { correct: number; longest: number; options: number }[] = [];
+    const ones: { correct: number; longest: number; shortest: number; spread: boolean; options: number }[] = [];
     for (const id of qs) {
       const d = byId.get(id)!.data;
       if (str(d.form) !== 'one') continue;
@@ -323,15 +334,37 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
       const right = c.correct[0]!;
       const lengths = c.options.map((o) => o.length);
       const max = Math.max(...lengths);
+      const min = Math.min(...lengths);
+      /* Gleichstand: keine einzige längste / kürzeste (-1) — zählt nicht. */
       const longest = lengths.filter((n) => n === max).length === 1 ? lengths.indexOf(max) : -1;
-      ones.push({ correct: right, longest, options: c.options.length });
+      const shortest = lengths.filter((n) => n === min).length === 1 ? lengths.indexOf(min) : -1;
+      const mean = lengths.reduce((a, b) => a + b, 0) / lengths.length;
+      const spread = mean > 0 && lengths.some((n) => Math.abs(n - mean) > SPREAD_RATIO * mean && Math.abs(n - mean) >= SPREAD_MIN_CHARS);
+      ones.push({ correct: right, longest, shortest, spread, options: c.options.length });
     }
     if (ones.length >= JUDGE_FROM) {
+      const share = (n: number): number => Math.round((n / ones.length) * 100);
       const longest = ones.filter((o) => o.longest === o.correct).length;
       if (longest / ones.length > LONGEST_SHARE) {
-        add({ code: 'tower.longestCorrect', weight: 'should', message: t('worldChecks.tower.longestCorrect.message', { name: quoted(tower.label), count: longest, total: ones.length, share: Math.round((longest / ones.length) * 100) }), fix: t('worldChecks.tower.longestCorrect.fix'), ...at });
+        add({ code: 'tower.longestCorrect', weight: 'should', message: t('worldChecks.tower.longestCorrect.message', { name: quoted(tower.label), count: longest, total: ones.length, share: share(longest) }), fix: t('worldChecks.tower.longestCorrect.fix'), ...at });
       }
-      /* 2026-12-06 — die Stelle der richtigen Möglichkeit prüft niemand mehr: die App mischt die Möglichkeiten jeder Frage (`shownOrder`). */
+      const shortest = ones.filter((o) => o.shortest === o.correct).length;
+      if (shortest / ones.length > SHORTEST_SHARE) {
+        add({ code: 'tower.shortestCorrect', weight: 'should', message: t('worldChecks.tower.shortestCorrect.message', { name: quoted(tower.label), count: shortest, total: ones.length, share: share(shortest) }), fix: t('worldChecks.tower.shortestCorrect.fix'), ...at });
+      }
+      const spread = ones.filter((o) => o.spread).length;
+      if (spread / ones.length > SPREAD_SHARE) {
+        add({ code: 'tower.lengthSpread', weight: 'should', message: t('worldChecks.tower.lengthSpread.message', { name: quoted(tower.label), count: spread, total: ones.length, share: share(spread) }), fix: t('worldChecks.tower.lengthSpread.fix'), ...at });
+      }
+    }
+    /* 2026-12-19 — die GESPEICHERTE Stelle der richtigen Möglichkeit (gezeigt wird gemischt, `shownOrder`): ab POSITION_FROM Fragen. */
+    if (ones.length >= POSITION_FROM) {
+      const byPosition = new Map<number, number>();
+      for (const o of ones) byPosition.set(o.correct, (byPosition.get(o.correct) ?? 0) + 1);
+      const [position, count] = [...byPosition.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]!;
+      if (count / ones.length > POSITION_SHARE) {
+        add({ code: 'tower.positionSkew', weight: 'should', message: t('worldChecks.tower.positionSkew.message', { name: quoted(tower.label), position: position + 1, count, total: ones.length, share: Math.round((count / ones.length) * 100) }), fix: t('worldChecks.tower.positionSkew.fix'), ...at });
+      }
     }
   }
 

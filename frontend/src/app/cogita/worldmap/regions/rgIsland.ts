@@ -34,6 +34,7 @@ import { CELL, DIRS, EDGE, cellAt, cellCorners, cellId, cellXY, pathTo, radiusOf
 import { fieldsOf, ringsOf, SEA, START, type IslandFields } from './rgFields';
 import type { MapLook } from './rgHints';
 import { hubPlanOf, WORLD_HUB, type HubKind } from './rgHubs';
+import { hubRanks, type HubRank } from './hubShape';
 import { PLACE_R, placeTowers, type PlaceLeaf } from './rgPlace';
 import { warpOf, warpSeed } from './rgWarp';
 
@@ -91,6 +92,8 @@ export interface IslandHub {
   readonly key: string;
   /** -1 for the world's hub, else the region's level (0 top). */
   readonly level: number;
+  /** 2026-12-19 — counted from the bottom: the height of the region's subtree (a region of towers 0); the world's hub 'world' (`hubShape.ts`). */
+  readonly rank: HubRank;
   /** The region has parts (a group hub); the world hub counts as a group. */
   readonly group: boolean;
   readonly x: number;
@@ -345,7 +348,15 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
 
   /* -- Anchors (2026-12-19: things with a hub stand on its ring; the rest as before) --------------------------------------------- */
   for (const h of hubs.values()) { const c = cellAt(h.x / S, h.y / S); const [q, r] = c.split(',').map(Number) as [number, number]; reserved.add(c); for (const [dq, dr] of DIRS) reserved.add(cellId(q + dq, r + dr)); }
-  const anchorOut = placeAnchors(map, anchors.filter((a) => plan?.of.has(a.id) !== true), (id) => { const [q, r] = id.split(',').map(Number) as [number, number]; const [x, y] = xy(q, r); return clear(x, y) < SPOT_CLEAR; }, reserved, cellPath, towerAt, (x, y) => clear(x * S, y * S));
+  /* The second try for a pinned building in its tower's own region (a small region is all hub): off towers, hub rings and names by a margin. */
+  const relaxedOK = (x: number, y: number): boolean => {
+    const X = x * S, Y = y * S;
+    if (clear(X, Y) < TOWER_R + BUILDING_R + 6) return false;
+    for (const h of hubs.values()) if (Math.hypot(h.x - X, h.y - Y) < h.ring + HUB_SAT + BUILDING_R + 4 || Math.hypot(h.x - X, h.y - h.ring - HUB_SAT - 16 - Y) < CELL * S) return false;
+    for (const [k, c] of nameAt) { if (hubs.has(k)) continue; const [nx, ny] = xy(c[0], c[1]); if (Math.hypot(nx - X, ny - Y) < CELL * S) return false; }
+    return true;
+  };
+  const anchorOut = placeAnchors(map, anchors.filter((a) => plan?.of.has(a.id) !== true), (id) => { const [q, r] = id.split(',').map(Number) as [number, number]; const [x, y] = xy(q, r); return clear(x, y) < SPOT_CLEAR; }, reserved, cellPath, towerAt, (x, y) => clear(x * S, y * S), relaxedOK);
   const spots = new Map<string, AnchorSpot>();
   for (const [id, a] of anchorOut) spots.set(id, { ...a, x: r1(a.x * S), y: r1(a.y * S) });
   for (const h of hubs.values()) for (const sl of h.slots) {
@@ -537,6 +548,7 @@ function hubsOf(map: RgMap, plan: ReturnType<typeof hubPlanOf>, nodeCells: Reado
     }
   }
   at.set(WORLD_HUB, [home[0], home[1]]);
+  const ranks = hubRanks(map.nodes.keys(), (k) => map.nodes.get(k)?.children ?? []);
   for (const [key, p] of [...at].sort((a, b) => byCode(a[0], b[0]))) {
     const sz = size(key);
     const list: { id: string; kind: HubSlotKind }[] = [...(plan.things.get(key) ?? [])];
@@ -546,7 +558,7 @@ function hubsOf(map: RgMap, plan: ReturnType<typeof hubPlanOf>, nodeCells: Reado
       const a = Math.PI / 2 - (2 * Math.PI * k) / Math.max(1, list.length);
       return { id: th.id, kind: th.kind, x: r1(p[0] + Math.cos(a) * sz.ring), y: r1(p[1] + Math.sin(a) * sz.ring) };
     });
-    out.set(key, { key, level: key === WORLD_HUB ? -1 : sz.level, group: sz.group, x: r1(p[0]), y: r1(p[1]), r: sz.r, ring: sz.ring, clear: sz.clear, slots, ...(intro === undefined ? {} : { intro }) });
+    out.set(key, { key, level: key === WORLD_HUB ? -1 : sz.level, rank: key === WORLD_HUB ? 'world' : ranks.get(key) ?? 0, group: sz.group, x: r1(p[0]), y: r1(p[1]), r: sz.r, ring: sz.ring, clear: sz.clear, slots, ...(intro === undefined ? {} : { intro }) });
   }
 }
 
@@ -562,7 +574,7 @@ function hubsOf(map: RgMap, plan: ReturnType<typeof hubPlanOf>, nodeCells: Reado
  * `clearOf` (world distance to the nearest tower from a point in hex units) replace the tower cells.
  */
 export function placeAnchors(map: RgMap, anchors: readonly LayerAnchor[], blocked: (cell: string) => boolean, reserved: ReadonlySet<string>, cellPath: ReadonlyMap<string, readonly string[]>,
-  towerAt: (id: string) => readonly [number, number], clearOf: (x: number, y: number) => number): Map<string, AnchorSpot> {
+  towerAt: (id: string) => readonly [number, number], clearOf: (x: number, y: number) => number, relaxedOK: (x: number, y: number) => boolean = (x, y) => clearOf(x, y) >= TOWER_R + BUILDING_R + 6): Map<string, AnchorSpot> {
   const used = new Set<string>();
   const out = new Map<string, AnchorSpot>();
   const leafOf = (id: string): string | null => { const p = cellPath.get(id); return p === undefined ? null : p[p.length - 1]!; };
@@ -602,13 +614,16 @@ export function placeAnchors(map: RgMap, anchors: readonly LayerAnchor[], blocke
       const chain: string[] = [];
       for (let k: string | null = tw.leaf; k !== null; k = map.nodes.get(k)?.parent ?? null) chain.push(k);
       let spot: { id: string; x: number; y: number } | null = null;
-      for (const region of chain) {
+      /* 2026-12-19: hubs everywhere take the middle of a region — the tower's own region first with the full clearance, then with
+         the least one (off towers by a margin), only then a region higher up (where a building may fall outside its tower's field). */
+      const tries = [...chain.slice(0, 1).flatMap((r) => [[r, false], [r, true]] as const), ...chain.slice(1).map((r) => [r, false] as const)];
+      for (const [region, relaxed] of tries) {
         const cand: { id: string; x: number; y: number; d: number }[] = [];
         for (const c of map.cells) {
           if (!c.path.includes(region)) continue;
           const id = cellId(c.q, c.r);
-          if (!takenOK(id)) continue;
           const [x, y] = cellXY(c.q, c.r);
+          if (relaxed ? !(isLand(id) && id !== START_CELL && !used.has(id) && relaxedOK(x, y)) : !takenOK(id)) continue;
           const rim = nbOf(id).some((n) => leafOf(n) !== leafOf(id));
           cand.push({ id, x, y, d: Math.hypot(x - tw.x, y - tw.y) + (rim ? CELL * 6 : 0) });
         }

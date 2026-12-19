@@ -48,6 +48,18 @@
       "message": "Tower {name}: the correct option is the longest in {count} of {total} choice questions ({share} %).",
       "fix": "Make the wrong options as long and credible as the right one — the right one may be the longest in at most 3 of 10 questions."
     },
+    "shortestCorrect": {
+      "message": "Tower {name}: the correct option is the only shortest one in {count} of {total} choice questions ({share} %).",
+      "fix": "Make the right option as full as the wrong ones (or the wrong ones as short) — the right one may be the only shortest in at most 3 of 10 questions."
+    },
+    "lengthSpread": {
+      "message": "Tower {name}: in {count} of {total} choice questions ({share} %) the options differ in length by more than 40 % from their mean.",
+      "fix": "Give the options of a question about the same length (within 40 % of their mean) — a very long or very short option gives the answer away. At most 3 of 10 questions may differ more."
+    },
+    "positionSkew": {
+      "message": "Tower {name}: in the stored order the correct option stands at place {position} in {count} of {total} choice questions ({share} %).",
+      "fix": "The app shuffles the options when it shows them (learners do not see this order), but the stored order shows a habit of the author and is what exports, prints and other tools read. Vary where you write the correct option — no place more than 45 %."
+    },
     "longConquest": {
       "message": "Tower {name}: one conquest run asks {count} questions ({cards} cards) — more than about {max} discourages learners.",
       "fix": "Put the variants of one step (the second question after a mistake, the spare questions) into one \"group\": a run asks one question per group. Aim at {max} groups or fewer per tower."

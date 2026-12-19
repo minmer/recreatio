@@ -50,6 +50,18 @@
       "message": "Wieża {name}: poprawna odpowiedź jest najdłuższa w {count} z {total} pytań wyboru ({share} %).",
       "fix": "Niech złe odpowiedzi będą tak długie i wiarygodne jak dobra — dobra może być najdłuższa najwyżej w 3 na 10 pytań."
     },
+    "shortestCorrect": {
+      "message": "Wieża {name}: poprawna odpowiedź jest jedyną najkrótszą w {count} z {total} pytań wyboru ({share} %).",
+      "fix": "Niech dobra odpowiedź będzie tak pełna jak złe (albo złe tak krótkie) — dobra może być jedyną najkrótszą najwyżej w 3 na 10 pytań."
+    },
+    "lengthSpread": {
+      "message": "Wieża {name}: w {count} z {total} pytań wyboru ({share} %) odpowiedzi różnią się długością o więcej niż 40 % od swojej średniej.",
+      "fix": "Niech odpowiedzi jednego pytania mają podobną długość (najwyżej 40 % od średniej) — bardzo długa albo bardzo krótka odpowiedź zdradza rozwiązanie. Bardziej mogą się różnić najwyżej 3 na 10 pytań."
+    },
+    "positionSkew": {
+      "message": "Wieża {name}: w zapisanej kolejności poprawna odpowiedź stoi na miejscu {position} w {count} z {total} pytań wyboru ({share} %).",
+      "fix": "Aplikacja tasuje odpowiedzi przy pokazywaniu (uczący się nie widzą tej kolejności), ale zapisana kolejność zdradza nawyk autora i to ją czytają eksporty, wydruki i inne narzędzia. Zapisuj poprawną odpowiedź na różnych miejscach — żadne miejsce ponad 45 %."
+    },
     "longConquest": {
       "message": "Wieża {name}: jedno podejście zadaje {count} pytań ({cards} kart) — więcej niż około {max} zniechęca uczących się.",
       "fix": "Warianty jednego kroku (drugie pytanie po błędzie, pytania zapasowe) umieść w jednej \"group\": podejście zadaje jedno pytanie z każdej grupy. Celuj w najwyżej około {max} grup na wieżę."

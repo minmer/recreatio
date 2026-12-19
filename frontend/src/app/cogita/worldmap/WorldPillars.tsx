@@ -42,7 +42,8 @@ import { scoreColour, scoreHue } from '../scoreColour';
 import { MAP_LIGHTS, type MapLight, type MapPalette } from './wmDaylight';
 import { clamp01, DOT_OF, easeInOut, FLASH_MS, PTS_MS, scheduleOf, type PlaySchedule, type WorldPlayback } from './wmViews';
 import { zoomFor, type SharedCam } from '../follow/followModel';
-import { COUNT_MS, drawBorders, drawChain, drawDocks, drawHubs, drawMarks, drawNames, drawPulse, drawRoads, drawRoutes, drawStops, ease, FLAT, haloOn, inkOn, paintRelief, paintTints, planNames, PULSE_MS, READY, tintKey, labelAlpha, labelFading, labelMove, labelOfTarget, NO_LABEL, type LabelFade, type PlannedName, type RegionLayer, type RgTarget, type RouteHits, type ScreenBox } from './regions/rgDraw';
+import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from './regions/rgOutline';
+import { COUNT_MS, drawBorders, drawChain, drawDocks, drawHubs, drawMarks, drawNames, drawPulse, drawRoads, drawRoutes, drawStops, ease, FLAT, haloOn, inkOn, paintRelief, paintTints, PULSE_MS, READY, tintKey, drawOutline, type PlannedName, type RegionLayer, type RgTarget, type RouteHits, type ScreenBox } from './regions/rgDraw';
 import { growMs, reliefOf, stackHeight, staggerMs, type ReliefGrid } from './regions/rgEffort';
 import { HeightAnimator, PickedPillars } from './wmRenderer';
 
@@ -274,6 +275,8 @@ export interface PillarsProps {
   readonly following?: boolean;
   /** The regions layer (`regions/rgDraw.ts`): territories, borders, names by level of detail, connectors, buildings, routes. */
   readonly regions: RegionLayer;
+  /** 2026-12-19 (owner): the hovered unit's border (from the tooltip's switch; `rgOutline.ts`), lit with a fade. */
+  readonly outline?: MapOutline | null;
   /** 2026-12-18 (r7) — the light of the map, chosen by the host (shared with the 3D map): the palette, the choice, a new choice. */
   readonly palette: MapPalette;
   readonly light: MapLight;
@@ -502,7 +505,7 @@ const NO_INS = { top: 0, right: 0, bottom: 0, left: 0 } as const;
 export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function WorldPillars(props, ref) {
   const { scene, pillarWidth, heightScale, route = null, faint = null, chosen = null, t, onPick, onPickLane, towerActions = null, compact = false, full = false,
     lit = null, portals = null, goal = null, tasks = null, playback = null, onPlayback, focus = null, hold = false, playAfter = 0, hiddenLanes = null, onCamera, follow = null, following = false, regions,
-    palette, light, onLight, paused = false, over = null, onFit, insetRef } = props;
+    palette, light, onLight, paused = false, over = null, onFit, insetRef, outline = null } = props;
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   /* B10 — figures (helpers, defenders) are off in the simple map: the layer as drawn here carries no defenders. */
@@ -566,8 +569,12 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   /* Round 5: where the region view's things stand on the screen (hover and taps), the last hovered one, the helpers' start. */
   const rgHits = useRef<{ routes: RouteHits | null; conns: { key: string; x: number; y: number; r: number }[] }>({ routes: null, conns: [] });
   const rgHover = useRef<string>('');
-  /* 2026-12-19 (owner): the one label shown (hover, first tap, keyboard focus) and the one fading out. */
-  const labelRef = useRef<LabelFade>(NO_LABEL);
+  /* 2026-12-19 (owner): no names on the map (the one label is MapView's tooltip); the hovered unit's outline and the one fading out. */
+  const olRef = useRef<{ now: MapOutline | null; t0: number; was: MapOutline | null; t1: number }>({ now: null, t0: -1e9, was: null, t1: -1e9 });
+  if ((olRef.current.now?.key ?? '') !== (outline?.key ?? '')) {
+    const tn = typeof performance === 'undefined' ? 0 : performance.now();
+    olRef.current = { now: outline, t0: tn, was: olRef.current.now, t1: tn };
+  }
   const rgCount = useRef(new Map<string, { from: readonly [number, number, number]; to: readonly [number, number, number]; t0: number }>());
   const rgPulse = useRef(new Map<string, number>());
   const badgesRef = useRef<{ readonly key: string; readonly box: ScreenBox }[]>([]);
@@ -880,6 +887,11 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       const gv = groundView(v, size.w, size.h, 24);
       canvas.dataset.wmRgBorders = String(drawBorders(ctx, v, regions, rgEdge.parentR, rgEdge.boxes, [gv.x0, gv.y0, gv.x1, gv.y1], pal));
       drawRoads(ctx, v, regions, pal);
+      /* 2026-12-19 (owner): the hovered unit's border lit (fading in, the previous one fading out). */
+      const ol = olRef.current, tn = performance.now(), fd = motion !== 'off';
+      if (ol.was !== null) drawOutline(ctx, v, ol.was.lines, 1 - outlineAlpha(tn - ol.t1, fd), pal);
+      if (ol.now !== null) drawOutline(ctx, v, ol.now.lines, outlineAlpha(tn - ol.t0, fd), pal);
+      canvas.dataset.wmRgOutline = ol.now === null ? '' : `${ol.now.key}:${ol.now.lines.length}`;
     }
 
     /*
@@ -1030,10 +1042,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
 
     /* 2026-12-18 — the map: connectors and buildings on the ground (under the pillars); the region names of this zoom. */
     let rgNames: PlannedName[] = [];
-    /* 2026-12-19 (owner): one label at a time — the hovered (or first-tapped) region's or tower's, fading in and out. */
-    const lf = labelRef.current;
-    const lfNow = performance.now();
-    const lfa = (key: string): number => labelAlpha(lf, key, lfNow, motion !== 'off');
     const rgPct = (n: number): string => t('cogitaRegions.badge.pct', { pct: n });
     let rgBuildings: { readonly id: string; readonly box: ScreenBox; readonly pick: boolean }[] = [];
     {
@@ -1050,11 +1058,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       const conns: { key: string; x: number; y: number; r: number }[] = [];
       rgBuildings = drawMarks(ctx, v, drawLayer, shownArea, pal, size.w, size.h, conns);
       rgHits.current = { routes: rh, conns };
-      /* Only the label being shown or fading out, each planned alone (forced: with its badge) — nothing else moves when it comes. */
-      rgNames = [lf.now, lf.was].filter((k, i, all) => k.startsWith('r:') && all.indexOf(k) === i && lfa(k) > 0.001).flatMap((k) => {
-        const a = regions.areas.find((x) => x.key === k.slice(2));
-        return a === undefined ? [] : planNames(ctx, v, { ...regions, areas: [{ ...a, force: true }] }, size.w, size.h, rgPct);
-      });
+      /* 2026-12-19 (owner): no region names on the map — the one label is the tooltip next to the pointer (MapView). */
+      rgNames = [];
     }
     buildingsRef.current = rgBuildings;
     /* Säulen von hinten nach vorn (welche im Bild stehen: unten, nach `look`). */
@@ -1137,7 +1142,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     const nowMs = performance.now();
     let rgBusy = false;
     /* 2026-12-19 (owner): one label at a time — the hovered (or first-tapped) region's or tower's, fading in and out. */
-    if (labelFading(lf, nowMs)) rgBusy = true;
+    if (nowMs - Math.max(olRef.current.t0, olRef.current.t1) < OUTLINE_FADE_MS) rgBusy = true;
     /*
       2026-12-18 (round 5) — the map: REAL GROWTH. Each tower's target height is the classic one (own part + discs, exactly
       as below) times its focus factor (a flat stub at most RG_FLAT_H); whenever a target changes — focus, unfocus, a conquest, a new
@@ -1267,8 +1272,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         rgAbove.set(q.p.id, box);
         cands.push({ id: q.p.id, box });
       });
-      /* Owner 2026-12-19: only the hovered tower's name (and the one fading out), no budget. */
-      rgTowerNames = new Set(cands.filter((c) => lfa(`t:${c.id}`) > 0.001).map((c) => c.id));
+      /* Owner 2026-12-19: no tower names on the map (the tooltip names the hovered one). */
+      rgTowerNames = new Set<string>(); void cands;
     }
     const lods = { dot: 0, plain: 0, full: 0 };
     let namesHidden = 0;
@@ -1453,7 +1458,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         */
         const fsz = Math.max(9, Math.min(15, rx * 0.3));
         ctx.save();
-        ctx.globalAlpha *= lfa(`t:${p.id}`);
         ctx.translate(X, Yt);
         ctx.scale(1, v.fore);
         ctx.font = `600 ${fsz.toFixed(1)}px system-ui, sans-serif`;
@@ -1734,11 +1738,9 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       for (const [id, b] of rgAbove) {
         if (rgTowerNames === null || !rgTowerNames.has(id)) continue;
         const label = regions.towerLabel?.(id) ?? scene.byId.get(id)?.label ?? '';
-        ctx.globalAlpha = lfa(`t:${id}`);
         ctx.lineWidth = 3; ctx.strokeStyle = rgbCss(haloOn(pal)); ctx.strokeText(label, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
         ctx.fillStyle = rgbCss(inkOn(pal)); ctx.fillText(label, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
       }
-      ctx.globalAlpha = 1;
       /* Round 4: the badges count up to a new share; a region whose conquered share rose pulses once. */
       const cnt = rgCount.current;
       /* Every forced region counts and pulses (its label shows only on hover). */
@@ -1755,8 +1757,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       for (const [k, t1] of rgPulse.current) { if (nowMs - t1 > PULSE_MS || motion !== 'full') rgPulse.current.delete(k); else rgBusy = true; }
       if (rgPulse.current.size > 0) drawPulse(ctx, v, regions, rgPulse.current, nowMs, pal);
       for (const e of cnt.values()) if (e.t0 > 0 && nowMs - e.t0 < COUNT_MS) rgBusy = true;
-      for (const n of rgNames) { ctx.globalAlpha = lfa(`r:${n.key}`); drawNames(ctx, [n], pal, (k, b) => { const e = cnt.get(k); return e === undefined ? b.shares : rgSharesAt(e, nowMs); }, rgPct); }
-      ctx.globalAlpha = 1;
+      drawNames(ctx, rgNames, pal, (k, b) => { const e = cnt.get(k); return e === undefined ? b.shares : rgSharesAt(e, nowMs); }, rgPct);
       /* Round 5: a region's name with its badge is one target (hover: one line; click: its panel). */
       badgesRef.current = rgNames.map((n) => ({ key: n.key, box: n.box }));
       canvas.dataset.wmRgNames = rgNames.map((n) => n.key).join(' ');
@@ -1823,6 +1824,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
 
   const request = useCallback(() => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(draw); }, [draw]);
   useEffect(() => { request(); }, [request, cam]);
+  /* 2026-12-19: a new hover outline fades in (the draw reads it from olRef). */
+  useEffect(() => { request(); }, [request, outline?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* -- Abspielen: was sich seit dem letzten Zeigen änderte (einmal je id; jede Eingabe überspringt den Rest) ---------- */
   const drawRef = useRef(draw);
@@ -1898,13 +1901,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
    * start flag, a building, a tower (levels 1–2), a connector, a route's line, a road (level 2), Start, else the ground. Its box in
    * the canvas's px.
    */
-  /* The label follows the thing under the pointer (or the first tap); a new label redraws the map at once. */
-  const showLabel = (tg: RgTarget | null): void => {
-    const k = labelOfTarget(tg);
-    if (k === labelRef.current.now) return;
-    labelRef.current = labelMove(labelRef.current, k, performance.now());
-    cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(() => drawRef.current());
-  };
   const rgProbe = (x: number, y: number, touch: boolean): { readonly target: RgTarget; readonly box: ScreenBox } | null => {
     const m = touch ? 6 : 2;
     const inBox = (b: ScreenBox, mm: number) => x >= b[0] - mm && x <= b[2] + mm && y >= b[1] - mm && y <= b[3] + mm;
@@ -2035,11 +2031,10 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         const id0 = mark === null ? hit(p.x, p.y) : null;
         const id = id0 !== null && regions.pickTowers?.has(id0) !== true ? null : id0;
         /* 2026-12-18 (round 5) — the map: whatever is under the mouse explains itself in one line (once per thing). */
-        {
+        if (regions.onPoint !== undefined) {
           const pr = rgProbe(p.x, p.y, false);
-          showLabel(pr?.target ?? null);
           const k = rgKey(pr?.target ?? null);
-          if (regions.onPoint !== undefined && k !== rgHover.current) { rgHover.current = k; regions.onPoint(pr?.target ?? null, pr === null ? null : rgCss(pr.box), 'hover'); }
+          if (k !== rgHover.current) { rgHover.current = k; regions.onPoint(pr?.target ?? null, pr === null ? null : rgCss(pr.box), 'hover'); }
         }
         const lane = id === null && mark === null ? hitLane(p.x, p.y) : null;
         if (lane !== hoverLane) setHoverLane(lane);
@@ -2072,7 +2067,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     if (regions.onPoint !== undefined) {
       const pr = rgProbe(p.x, p.y, e.pointerType !== 'mouse');
       rgHover.current = rgKey(pr?.target ?? null);
-      showLabel(pr?.target ?? null);
       regions.onPoint(pr?.target ?? null, pr === null ? null : rgCss(pr.box), e.pointerType === 'mouse' ? 'click' : 'touch');
       return;
     }
@@ -2250,7 +2244,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       <div ref={boxRef} className="cg-wm-stage" style={stageH === null ? undefined : { height: stageH, minHeight: 0 }} data-world-stage-h={stageH ?? ''}>
         <canvas ref={canvasRef} className={`cg-wm-canvas${paused ? ' is-hidden' : ''}`} tabIndex={0} aria-label={t('cogitaWorld.map.label', { count: scene.places.length })}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}
-          onPointerLeave={(e) => { if (e.pointerType === 'mouse') showLabel(null); if (regions.onPoint !== undefined && rgHover.current !== '' && e.pointerType === 'mouse') { /* a finger leaves on every lift: its line stays until the next tap */ rgHover.current = ''; regions.onPoint(null, null, 'hover'); } setHoverLane(null); setHoverMark(null); setHoverPlace(null); }} onContextMenu={(e) => e.preventDefault()} data-world-canvas="" data-world-paused={paused ? '1' : ''} />
+          onPointerLeave={(e) => { if (regions.onPoint !== undefined && rgHover.current !== '' && e.pointerType === 'mouse') { /* a finger leaves on every lift: its line stays until the next tap */ rgHover.current = ''; regions.onPoint(null, null, 'hover'); } setHoverLane(null); setHoverMark(null); setHoverPlace(null); }} onContextMenu={(e) => e.preventDefault()} data-world-canvas="" data-world-paused={paused ? '1' : ''} />
         {over}
         {/* 2026-11-11 (Eigentümer: „die Leiste unter der Karte ist nicht nötig") — nur „ganze Welt" als kleines Zeichen auf der Karte (auch: Doppelklick auf freien Boden). */}
         {/* 2026-11-24 — geführt: nichts lässt sich bewegen oder anklicken (ein Schild über dem Bild). */}

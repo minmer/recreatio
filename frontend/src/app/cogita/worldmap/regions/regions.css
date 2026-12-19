@@ -89,7 +89,15 @@
 .rg-lg-warnfill { fill: #c43e30; }
 
 /* Round 5 — the one-line hint beside a thing (never over it; no button, no ×), the legend over the map, the region in words. */
-.rg-hint { position: absolute; z-index: 4; pointer-events: none; max-width: min(24rem, calc(100% - 8px)); padding: 0.2rem 0.5rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop); font-size: var(--wk-text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rg-hint { position: absolute; left: 0; top: 0; z-index: 4; will-change: transform; animation: rg-hint-in 150ms ease-out; pointer-events: none; max-width: min(24rem, calc(100% - 8px)); padding: 0.2rem 0.5rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop); font-size: var(--wk-text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 2026-12-19 (owner): the one label is a tooltip next to the pointer — fades in, a share bar for regions and hubs (never reflows while moving). */
+@keyframes rg-hint-in { from { opacity: 0; } to { opacity: 1; } }
+:root[data-motion='off'] .rg-hint, :root[data-motion='reduced'] .rg-hint { animation: none; }
+.rg-hint > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.rg-hint-bar { display: flex; width: 72px; height: 4px; margin: 0.15rem 0 0.05rem; background: var(--wk-line); border-radius: 2px; overflow: hidden; }
+.rg-hint-bar > i { display: block; height: 100%; }
+.rg-hint-bar > .is-done { background: var(--wk-accent, currentColor); }
+.rg-hint-bar > .is-met { background: var(--wk-accent, currentColor); opacity: 0.45; }
 .rg-legendbtn { position: static; flex: none; width: 2.5rem; height: 2.5rem; border: 1px solid var(--wk-line); border-radius: 50%; background: var(--wk-surface); color: var(--wk-ink); font: inherit; font-weight: 700; cursor: pointer; box-shadow: var(--wk-shadow-pop); }
 .rg-legendbtn.is-on { background: var(--wk-ink); color: var(--wk-surface); }
 .rg-legend { position: absolute; z-index: 7; top: calc(var(--rg-inset-t, 3rem) + var(--wk-space-1)); right: var(--wk-space-2); left: var(--wk-space-2); margin-inline-start: auto; max-width: 26rem; max-height: calc(100% - var(--rg-inset-t, 3rem) - var(--rg-inset-b, 0px) - var(--wk-space-3)); overflow: auto; display: flex; flex-direction: column; gap: var(--wk-space-1); padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); font-size: var(--wk-text-xs); }

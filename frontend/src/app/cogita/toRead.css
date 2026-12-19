@@ -1,0 +1,15 @@
+/*
+ * 2026-12-19 — "Do przeczytania" under the result of a run (ReadingList.tsx): the list, the reader (one slide at a time), the
+ * re-answers. Nothing only by colour: each entry says why it is there in words.
+ */
+.cg-toread { display: grid; gap: var(--wk-space-2); text-align: start; margin: var(--wk-space-3) 0; padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); }
+.cg-toread-title { margin: 0; font-size: var(--wk-text-md); }
+.cg-toread-head { margin: 0; }
+.cg-toread-list { margin: 0; padding-inline-start: 1.4rem; display: grid; gap: var(--wk-space-1); }
+.cg-toread-list li { padding: 0.15rem 0; }
+.cg-toread-open { text-align: start; overflow-wrap: anywhere; }
+.cg-toread-meta { display: block; font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
+.cg-toread-sheet { display: grid; gap: var(--wk-space-2); }
+.cg-toread-name { margin: 0; font-size: var(--wk-text-md); }
+/* Inside the result sheet over the map: the list scrolls, the sheet keeps its buttons. */
+.cg-fin-card .cg-toread { max-height: 50vh; overflow: auto; }

@@ -307,8 +307,9 @@ const STYLE = { solid: 0, dash: 1, dot: 2 } as const;
 /** Minimum width in px of a ribbon (strong ones stay readable from afar). */
 const minPx = (r: M3Ribbon): number => (r.kind === 'focus' ? 1.6 : r.strength >= 0.9 ? 2.6 : 1.3);
 
-export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUniforms) {
-  const rU = { uPxK: { value: 0.001 }, ...hU };
+export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUniforms, fade: { value: number } = { value: 1 }) {
+  /* 2026-12-19: `fade` — the whole set's opacity (the hover outline fades in and out without a rebuild). */
+  const rU = { uPxK: { value: 0.001 }, uFade: fade, ...hU };
   const mat = new ShaderMaterial({
     vertexShader: RIBBON_VS, fragmentShader: RIBBON_FS, uniforms: { ...U, ...rU }, transparent: true, depthWrite: false,
     /* r9: both faces — a strip's winding follows the direction it was drawn in; with back faces culled half the ways (Start's roads,

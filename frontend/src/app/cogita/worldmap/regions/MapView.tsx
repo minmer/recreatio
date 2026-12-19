@@ -23,7 +23,7 @@
  * canvas; the light, the graphics choice, the guards and the hand-over live there. This view only says what to show.
  */
 
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { forwardRef, Fragment, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { T } from '../../../core/i18n';
 import { useBackStep } from '../../../chat/backStep';
@@ -31,6 +31,7 @@ import { TowerLayers } from '../../worksheet/LayerLinks';
 import type { PanelActions } from '../WorldPanels';
 import type { PlayEvent, TowerButton } from '../WorldPillars';
 import { MapStage, type StageHandle } from '../map3d/MapStage';
+import type { M3Shield } from '../map3d/m3Types';
 import type { SharedCam } from '../../follow/followModel';
 import { groupTint, mix as mixRgb, oklch, rgbCss, roleColour, type LineColour, type Rgb, type Role } from '../wmColors';
 /** 2026-12-19 (§4) — the knowledge colour (dark value): tower fill by state. */
@@ -52,7 +53,10 @@ import type { WorldPlayback } from '../wmViews';
 import { cellAt, leaky, pathTo, type RgRegion } from './rgBuild';
 import { fieldAt } from './rgFields';
 import { viewChecks, type ViewWarning } from './rgChecks';
-import { sameTarget, type RegionLayer, type RgTarget, type ScreenBox } from './rgDraw';
+import { sameTarget, sharesOf, type RegionLayer, type RgTarget, type ScreenBox } from './rgDraw';
+import { tipKey, tipPlace, TipSwitch } from './rgTip';
+import { outlineOf, type MapOutline } from './rgOutline';
+import { HubLegendRows, hubDepth } from './HubLegend';
 import { battleOf, fitLine, HINT_MAX, wayOf, type Battle } from './rgEffort';
 import { layersOf, storyPositionOf, type MapLayers } from './rgLayers';
 import { LENSES, regionProgress, towerLook, type Lens, type LensLine, type TowerLook } from './rgLenses';
@@ -207,7 +211,7 @@ interface SheetSpec {
 }
 
 /** Round 5 — the one-line hint: what it is about, where that stands (CSS px in the stage) and its text. */
-type Hint = { readonly target: RgTarget; readonly box: ScreenBox; readonly text: string };
+type Hint = { readonly target: RgTarget; readonly box: ScreenBox; readonly text: string; readonly share?: readonly [number, number, number] };
 
 /** The legend opens by itself once per page load (kept in memory only — the view writes nothing anywhere). */
 let legendShownOnce = false;
@@ -242,6 +246,13 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const [hint, setHint] = useState<Hint | null>(null);
   const hintRef = useRef<Hint | null>(null);
   hintRef.current = hint;
+  /* 2026-12-19 (owner): the one label is a tooltip next to the pointer — where the pointer is (stage px), the element, the switch. */
+  const ptr = useRef<{ x: number; y: number; touch: boolean } | null>(null);
+  const tipEl = useRef<HTMLDivElement | null>(null);
+  const tip = useRef(new TipSwitch());
+  const tipWait = useRef(0);
+  /* Round 3 part B: the answers of the attack running now, per tower (the station look draws them as a shield on the map). */
+  const [shieldLog, setShieldLog] = useState<ReadonlyMap<string, readonly ('right' | 'wrong')[]>>(() => new Map());
   const [legendOpen, setLegendOpen] = useState<'auto' | 'open' | null>(() => {
     if (p.initial?.legend !== undefined) return p.initial.legend ? 'open' : null;
     if (legendShownOnce) return null;
@@ -825,17 +836,52 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       default: return null;
     }
   };
-  const showHint = (tg: RgTarget | null, box: ScreenBox | null) => {
+  /** A region's (or hub's) shares for the tooltip's bar: never touched · met · conquered. */
+  const shareOf = (r: RgTarget): readonly [number, number, number] | undefined => {
+    if (r.kind !== 'region' && r.kind !== 'hub') return undefined;
+    const n = map.nodes.get(r.key);
+    if (n === undefined) return undefined;
+    const c: [number, number, number] = [0, 0, 0];
+    for (const id of n.towers) { if (conquered(id)) c[2] += 1; else if (lookOf(id) === 'new') c[0] += 1; else c[1] += 1; }
+    return sharesOf(c);
+  };
+  /* The tooltip follows what is under the pointer through the switch (hysteresis TIP_HOLD_MS; a tap switches at once). */
+  const showHint = (tg: RgTarget | null, box: ScreenBox | null, now = false) => {
     const r = tg === null ? null : resolve(tg);
     const text = r === null ? null : hintText(r);
-    if (r === null || text === null || box === null) { if (hintRef.current !== null) setHint(null); return; }
+    const key = r === null || text === null || box === null ? '' : tipKey(r);
+    window.clearTimeout(tipWait.current);
+    const o = now ? { shown: tip.current.force(key), wait: 0 } : tip.current.offer(key, performance.now());
+    if (o.wait > 0) { tipWait.current = window.setTimeout(() => showHint(tg, box), o.wait + 1); return; }
+    if (o.shown === '' || r === null || text === null || box === null) { if (hintRef.current !== null) setHint(null); return; }
     const was = hintRef.current;
-    if (was !== null && sameTarget(was.target, r)) {
-      /* The same region under a moving pointer: the line follows when the pointer has gone a little way (it never sits on it). */
-      if (tg?.kind === 'ground' && Math.hypot((was.box[0] + was.box[2]) / 2 - (box[0] + box[2]) / 2, (was.box[1] + was.box[3]) / 2 - (box[1] + box[3]) / 2) > 40) setHint({ ...was, box });
-      return;
+    if (was !== null && sameTarget(was.target, r)) return;
+    setHint({ target: r, box, text, ...(shareOf(r) === undefined ? {} : { share: shareOf(r)! }) });
+  };
+  /** Places the tooltip next to the pointer (transform only: no reflow, no jump); without a pointer (checks) beside the thing. */
+  const placeTip = (el: HTMLDivElement | null, h0: Hint | null) => {
+    if (el === null || h0 === null) return;
+    const stage = el.parentElement;
+    const W = stage?.clientWidth ?? 400, H = stage?.clientHeight ?? 400;
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const pt = ptr.current;
+    let left: number, top: number;
+    if (pt !== null) [left, top] = tipPlace(pt.x, pt.y, w, h, W, H, pt.touch);
+    else {
+      const [x0, y0, x1, y1] = h0.box;
+      left = x1 + 10; top = (y0 + y1) / 2 - h / 2;
+      if (left + w > W - 4) left = x0 - 10 - w;
+      left = Math.max(4, Math.min(W - w - 4, left)); top = Math.max(4, Math.min(H - h - 4, top));
     }
-    setHint({ target: r, box, text });
+    el.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+    el.dataset.rgHintX = String(Math.round(left)); el.dataset.rgHintY = String(Math.round(top));
+    el.dataset.rgHintPx = pt === null ? '' : `${Math.round(pt.x)},${Math.round(pt.y)}`;
+  };
+  /** The pointer over the stage (any map: 2D or 3D): remembered, and the tooltip follows it. */
+  const onStagePointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rc = e.currentTarget.getBoundingClientRect();
+    ptr.current = { x: e.clientX - rc.left, y: e.clientY - rc.top, touch: e.pointerType !== 'mouse' };
+    placeTip(tipEl.current, hintRef.current);
   };
   /** What a click (or a second tap) does: the panel of the thing — the same functions as before. */
   const act = (tg: RgTarget | null) => {
@@ -860,35 +906,35 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   };
   pointAt.current = (tg, box, how) => {
     if (how === 'hover') { if (p.intercept == null) showHint(tg, box); return; }
+    window.clearTimeout(tipWait.current);
     /* An open sheet folds first (a tap on the map is the way to put it away); the next tap acts. */
     if (sheetOpenRef.current && p.intercept == null) { collapseSheet(); return; }
     const r = tg === null ? null : resolve(tg);
     /* Selecting for a class or a contest: only towers and roads are tappable, and they go straight out. */
     if (p.intercept != null) { if (r !== null && r.kind === 'tower') pickTower(r.id); else if (r !== null && r.kind === 'lane') pickLane(r.id); else if (r !== null && (r.kind === 'building' || r.kind === 'route') && layers.paths.some((x) => x.id === r.id)) p.intercept.sign?.(r.id); return; }
     /* A finger: the first tap on a thing shows its line, the second (on the same thing) acts. Connectors and Start only explain. */
-    if (how === 'touch' && r !== null && hintText(r) !== null && (hintRef.current === null || !sameTarget(hintRef.current.target, r))) { showHint(tg, box); return; }
-    if (r !== null && r.kind === 'connector') { showHint(tg, box); return; }
+    if (how === 'touch' && r !== null && hintText(r) !== null && (hintRef.current === null || !sameTarget(hintRef.current.target, r))) { showHint(tg, box, true); return; }
+    if (r !== null && r.kind === 'connector') { showHint(tg, box, true); return; }
+    tip.current.force('');
     setHint(null);
     act(r ?? tg);
   };
   /* A static hint (checks): placed at the top left. */
   const shownHint: Hint | null = hint ?? (p.initial?.hint === undefined ? null : (() => { const r = resolve(p.initial.hint); const text = r === null ? null : hintText(r); return r === null || text === null ? null : { target: r, box: [40, 40, 60, 60] as ScreenBox, text }; })());
+  /* Round 3 part B: a shield per attacked tower — as many segments as the battle has questions (at least 2); won once conquered. */
+  const shields = useMemo((): M3Shield[] => [...shieldLog].map(([tw, ev]) => ({ key: `${tw}:${ev.length}`, tower: tw, segments: Math.max(2, battle(tw).questions), events: ev, won: conquered(tw) })), [shieldLog]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* 2026-12-19 (owner): the thing the tooltip names has its border lit (same switch, so they never disagree). */
+  const olKey = hint === null ? '' : tipKey(hint.target);
+  const outline = useMemo((): MapOutline | null => (olKey === '' ? null : { key: olKey, lines: outlineOf(island.fields, olKey, (leaf) => pathTo(map, leaf)) }), [olKey, island, map]);
   const hintEl = shownHint === null ? null : (
-    <div className="rg-hint" role="status" data-rg-hint={shownHint.target.kind} data-rg-hint-len={shownHint.text.length}
-      ref={(el) => {
-        if (el === null) return;
-        const stage = el.parentElement;
-        const W = stage?.clientWidth ?? 400, H = stage?.clientHeight ?? 400;
-        const w = el.offsetWidth, h = el.offsetHeight;
-        const [x0, y0, x1, y1] = shownHint.box;
-        /* Beside the thing, never over it: right, else left, else under (or above) it. */
-        let left = x1 + 10, top = (y0 + y1) / 2 - h / 2;
-        if (left + w > W - 4) left = x0 - 10 - w;
-        if (left < 4) { left = Math.max(4, Math.min(W - w - 4, (x0 + x1) / 2 - w / 2)); top = y1 + h + 14 < H ? y1 + 8 : y0 - h - 8; }
-        el.style.left = `${Math.round(left)}px`;
-        el.style.top = `${Math.round(Math.max(4, Math.min(H - h - 4, top)))}px`;
-      }}>
-      {shownHint.text}
+    <div className="rg-hint" role="status" data-rg-hint={shownHint.target.kind} data-rg-hint-key={tipKey(shownHint.target)} data-rg-hint-len={shownHint.text.length}
+      ref={(el) => { tipEl.current = el; placeTip(el, shownHint); }}>
+      <span>{shownHint.text}</span>
+      {shownHint.share !== undefined && (
+        <span className="rg-hint-bar" aria-hidden="true">
+          <i className="is-done" style={{ width: `${shownHint.share[2]}%` }} /><i className="is-met" style={{ width: `${shownHint.share[1]}%` }} />
+        </span>
+      )}
     </div>
   );
 
@@ -979,7 +1025,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         <h3>{t('cogitaRegions.legend.title')}</h3>
         <button type="button" className="rg-close" aria-label={t('common.close')} onClick={(e) => { e.stopPropagation(); setLegendOpen(null); }}>×</button>
       </header>
-      <ul>{legendRows.filter((r) => r.use !== false).map((r) => <li key={r.key} data-rg-legend-row={r.key}>{r.icon}<span>{t(`cogitaRegions.legend.${r.key}`)}</span></li>)}</ul>
+      <ul>{legendRows.filter((r) => r.use !== false).map((r) => <Fragment key={r.key}><li data-rg-legend-row={r.key}>{r.icon}<span>{t(`cogitaRegions.legend.${r.key}`)}</span></li>{r.key === 'hub' && <HubLegendRows depth={hubDepth(island)} />}</Fragment>)}</ul>
     </section>
   );
 
@@ -1020,7 +1066,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const playFor = (key: string, peek: boolean): ReactNode => (mdl === null || p.play == null ? null : (
     <RegionPlay key={`${key}:${autoAttack === key ? 'a' : 'p'}`} model={mdl} region={key} nameOf={playName} hideName peek={peek} onMode={onPlayMode} learner={p.play.learner} cardsByGroup={p.play.cardsByGroup}
       {...(p.play.lang === undefined ? {} : { lang: p.play.lang })} {...(autoAttack === key ? { start: 'attack' as const } : {})}
-      onTrain={p.play.onTrain} onClose={() => setAutoAttack(null)} />
+      onTrain={p.play.onTrain} onClose={() => { setAutoAttack(null); setShieldLog(new Map()); }}
+      onAnswer={(tw, right) => setShieldLog((m) => new Map(m).set(tw, [...(m.get(tw) ?? []), right ? 'right' : 'wrong'])) } />
   ));
   const stories = useMemo((): StoryOffer[] => layers.stories.map((x) => ({ story: x.id, ...(x.progress?.at === undefined ? {} : { part: x.progress.at }), needs: x.required, done: x.progress?.done === true })), [layers]);
   const sitBar = mdl === null || p.play == null || !p.canLearn ? null : (
@@ -1290,10 +1337,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
 
   return (
     <div className="rg-map" data-rg-map="" data-rg-regions={map.regions.length} data-rg-sources={map.sources.join(' ')} data-rg-hash={island.hash}>
-      <div ref={stageRef} className={`rg-stage${narrow ? ' is-narrow' : ' is-wide'}${p.compact === true ? ' is-compact' : ''}`} data-rg-focus={at ?? ''} data-rg-item={itemKey} data-rg-focus-level={level} data-rg-layout={narrow ? 'narrow' : 'wide'}>
+      <div ref={stageRef} onPointerMove={onStagePointer} onPointerDown={onStagePointer} className={`rg-stage${narrow ? ' is-narrow' : ' is-wide'}${p.compact === true ? ' is-compact' : ''}`} data-rg-focus={at ?? ''} data-rg-item={itemKey} data-rg-focus-level={level} data-rg-layout={narrow ? 'narrow' : 'wide'}>
         <div className="rg-pillars" data-rg-pillars="" data-rg-towers={map.towers.size}>
           <MapStage ref={pillars} scene={scene} pillarWidth={p.pillarWidth} heightScale={p.heightScale} t={t} island={island} focusRegion={at} labInfo={labInfo} onShown={setShown}
-            regions={layer} chosen={tower} goal={p.goal} focus={focus} route={route} faint={faint} lit={stageSet ?? p.modeLit ?? null}
+            regions={layer} outline={outline} shields={shields} chosen={tower} goal={p.goal} focus={focus} route={route} faint={faint} lit={stageSet ?? p.modeLit ?? null}
             compact={p.compact === true} full following={p.following === true} follow={p.follow ?? null} {...(p.onCamera === undefined ? {} : { onCamera: p.onCamera })}
             playback={p.playback ?? null} {...(p.onPlayback === undefined ? {} : { onPlayback: p.onPlayback })} hold={p.hold === true} playAfter={p.playAfter ?? 0}
             tasks={p.tasks ?? null} portals={p.portals ?? null} hiddenLanes={p.hiddenLanes ?? null}

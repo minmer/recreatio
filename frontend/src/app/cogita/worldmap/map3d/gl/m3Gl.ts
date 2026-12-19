@@ -15,14 +15,15 @@
  * </code>
  */
 
-import { NoToneMapping, PerspectiveCamera, Scene, SRGBColorSpace, Color, WebGLRenderer } from 'three';
+import { Group, NoToneMapping, PerspectiveCamera, Scene, SRGBColorSpace, Color, WebGLRenderer } from 'three';
 import type { CamMatrices } from '../m3Camera';
 import { FOV } from '../m3Camera';
 import type { Detail } from '../m3Lod';
 import { TOWER_CAP, buildingSize, groundAt, labSize, type M3Model } from '../m3Model';
 import { fieldRaster, regionRaster, type RegionRaster } from '../m3Terrain';
 import { alongPath, footSlot, smoothPath, type M3Anim } from '../m3Anim';
-import type { M3Motion, M3Palette, M3Tier, Rgb } from '../m3Types';
+import type { M3Motion, M3Palette, M3Ribbon, M3Tier, Rgb } from '../m3Types';
+import type { MapOutline } from '../../regions/rgOutline';
 import { lightUniforms, mixRgb, setLight } from './m3Kit';
 import { massifAmp } from '../m3Relief';
 import { createBlobs, createGround, createRibbons, type BlobDraw } from './m3Ground';
@@ -50,6 +51,8 @@ export interface FrameIn {
   /** r8 Part 4: the frame at rest (device DPR): close up, the finer border field around `focus` (the camera's target and distance). */
   readonly sharp?: boolean;
   readonly focus?: { readonly x: number; readonly y: number; readonly dist: number };
+  /** 2026-12-19 (owner): the hovered unit's border lit (`rgOutline.ts`) and the previous one fading out, with their opacities. */
+  readonly outline?: { readonly now: MapOutline | null; readonly nowA: number; readonly was: MapOutline | null; readonly wasA: number };
 }
 
 export interface M3Renderer {
@@ -96,15 +99,22 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
   const U = lightUniforms();
   const ground = createGround(scene, U, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
   const ribbons = createRibbons(scene, U, ground.hU);
-  const blobs = createBlobs(scene, U, ground.hU);
-  const towers = createTowers(scene, U, tier);
-  const forts = createFortresses(scene, U, tier);
-  const buildings = createBuildings(scene, U);
-  const trees = createTrees(scene, U, tier);
-  const figures = createFigures(scene, U);
+  /* 2026-12-19: two outline sets (the shown one and the one fading out), rebuilt only when their unit or the terrain changes. */
+  const olFade: [{ value: number }, { value: number }] = [{ value: 0 }, { value: 0 }];
+  const olSets = [createRibbons(scene, U, ground.hU, olFade[0]), createRibbons(scene, U, ground.hU, olFade[1])] as const;
+  const olKeys: [string, string] = ['', ''];
+  let olTerrain: unknown = null;
+  /* Each kit in its own named group (identity transform): the checks tell trees, figures, fortresses … apart in the scene. */
+  const kit = (name: string): Group => { const g = new Group(); g.name = name; g.matrixAutoUpdate = false; scene.add(g); return g; };
+  const blobs = createBlobs(kit('blobs'), U, ground.hU);
+  const towers = createTowers(kit('towers'), U, tier);
+  const forts = createFortresses(kit('fortresses'), U, tier);
+  const buildings = createBuildings(kit('buildings'), U);
+  const trees = createTrees(kit('trees'), U, tier);
+  const figures = createFigures(kit('figures'), U);
   /* Round 3 part B: hubs and their satellites (every world with hubs), the station's abstract markers. */
-  const hubKit = createHubs(scene, U, tier);
-  const stationKit = createStation(scene, U);
+  const hubKit = createHubs(kit('hubs'), U, tier);
+  const stationKit = createStation(kit('station'), U);
 
   let palKey = '';
   let bgRgb: number[] = [0, 0, 0];
@@ -165,6 +175,23 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     ground.reveal(anim.revealAt(now), mixRgb(pal.lit, [255, 255, 255], 0.45));
     const pxK = (2 * Math.tan((FOV * Math.PI) / 360)) / Math.max(1, vp.h);
     ribbons.frame(pxK);
+    {
+      const o = f.outline;
+      const terrainNew = olTerrain !== model.terrain;
+      olTerrain = model.terrain;
+      const col: Rgb = pal.dark ? mixRgb(pal.ink, [255, 255, 255], 0.35) : mixRgb(pal.ink, [0, 0, 0], 0.2);
+      const want: [MapOutline | null, number][] = [[o?.now ?? null, o?.nowA ?? 0], [o?.was ?? null, o?.wasA ?? 0]];
+      want.forEach(([ol, a], i) => {
+        const key = ol === null || a <= 0.01 ? '' : ol.key;
+        if (key !== olKeys[i] || terrainNew) {
+          olKeys[i] = key;
+          const rib: M3Ribbon[] = key === '' || ol === null ? [] : ol.lines.map((pts, j) => ({ key: `ol:${j}`, kind: 'focus', points: pts, colour: col, width: 1.2, style: 'solid', strength: 1, casing: true, rank: 30, target: null }));
+          olSets[i].update({ ...model, input: { ...inp, ribbons: rib } }, pal);
+        }
+        olFade[i].value = a;
+        olSets[i].frame(pxK);
+      });
+    }
     /* r8 Part 4: at rest and close (a raster texel wider than ~2.5 px at the target), the regions' raster again over the window
      * around the target, finer: tints and borders stay smooth and sharp close up. */
     if (f.sharp === true && f.focus !== undefined) {
@@ -331,7 +358,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       if (disposed) return;
       disposed = true;
       canvas.removeEventListener('webglcontextlost', lost);
-      ground.dispose(); ribbons.dispose(); blobs.dispose(); towers.dispose(); forts.dispose(); buildings.dispose(); trees.dispose(); figures.dispose(); hubKit.dispose(); stationKit.dispose();
+      ground.dispose(); ribbons.dispose(); olSets[0].dispose(); olSets[1].dispose(); blobs.dispose(); towers.dispose(); forts.dispose(); buildings.dispose(); trees.dispose(); figures.dispose(); hubKit.dispose(); stationKit.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     }
