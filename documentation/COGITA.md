@@ -653,6 +653,8 @@ asked differently. Nothing new is stored; without the key everything is as befor
   **Ostatnia odpowiedź**. Since 2026-10-30 also item by item („Moje wpisy”): the item's knowness from its cards and
   with what builds on it. Scope: the whole base or one
   revision. One's own under „Moje pytania”; the learners' table of a course opens by itself.
+- **A whole world without the network** (2026-12-20, [OFFLINE.md](OFFLINE.md)). „Keep on this device" in a base keeps its entries,
+  sources, progress, pictures and sounds here; later only the news is fetched. Every opened base opens from its copy first.
 - **Offline revision** [E9, F21]. A revision runs without the network. Its answers and knowness are saved later.
   - The browser keeps a cache of some questions by itself.
   - The Android app keeps a larger amount when the learner chooses one.

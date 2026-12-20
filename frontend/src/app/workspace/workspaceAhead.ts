@@ -7,10 +7,15 @@
 
 import { useEffect } from 'react';
 
+import { loadAgenda } from '../calendar/agenda';
 import { loadCalendars } from '../calendar/calendar';
+import { loadBookings } from '../calendar/calendarBookings';
+import { openingRange } from '../calendar/calendarModel';
+import { loadTasks } from '../calendar/tasks';
 import { useWorldsAhead } from '../cogita/worldsAhead';
 import { ahead, type AheadTask } from '../core/ahead';
 import { copiesOf } from '../core/copies';
+import { remembered } from '../core/prefs';
 import { keysFor } from '../core/ringOf';
 import type { Who } from '../core/session';
 import { areasNow, chatsNow, modulesNow } from './viewData';
@@ -43,7 +48,15 @@ export function useWorkspaceAhead(who: Who): void {
           },
           { key: 'structure:areas', kind: 'data', when: 'idle', run: () => areasNow() },
           { key: 'structure:modules', kind: 'data', when: 'idle', run: () => modulesNow() },
-          { key: 'structure:calendars', kind: 'data', when: 'idle', run: () => loadCalendars() }
+          { key: 'structure:calendars', kind: 'data', when: 'idle', run: () => loadCalendars() },
+          {
+            /* The days the calendar opens with, as it asks for them. */
+            key: 'structure:agenda', kind: 'data', when: 'idle',
+            run: async () => {
+              const { from, to } = openingRange(await remembered('calendar.view', ''), window.matchMedia?.('(max-width: 40rem)').matches === true);
+              await Promise.all([loadAgenda(from, to), loadTasks(from, to), loadBookings(from, to)]);
+            }
+          }
         ]));
       }, () => undefined);
     }, BREATH_MS);

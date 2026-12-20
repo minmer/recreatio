@@ -57,7 +57,7 @@ const key = (kind, k, refId = null, refText = null) => ({ kind, key: k, refId, r
 /* -- 3. Die kleine Werkstatt ------------------------------------------------------------------------------------------ */
 {
   check('learning, its bases and the class are allowed', [M.learnShellAllows('learn', []), M.learnShellAllows('learn', [LIB, 'postepy']), M.learnShellAllows('klasa', [A, LIB])], [true, true, true]);
-  check('language, appearance and security of the account are allowed', ['jezyk', 'wyglad', 'bezpieczenstwo'].map((s) => M.learnShellAllows('account', [s])), [true, true, true]);
+  check('language, appearance, security and what this device keeps are allowed', ['jezyk', 'wyglad', 'bezpieczenstwo', 'urzadzenie'].map((s) => M.learnShellAllows('account', [s])), [true, true, true, true]);
   check('everything else of the workspace is not (areas, pages, forms, transfer of data, AI access)', [M.learnShellAllows('areas', []), M.learnShellAllows('pages', []), M.learnShellAllows('forms', []), M.learnShellAllows('account', ['przeniesienie']), M.learnShellAllows('account', ['dostep-ai'])], [false, false, false, false, false]);
   check('the choice of the shell: only "learn" is the small one', [M.readShell('learn'), M.readShell('full'), M.readShell(null), M.readShell('x')], ['learn', 'full', 'full', 'full']);
 }

@@ -178,7 +178,7 @@ export function AccessLinks({ ring, self, areas, focusAreaId, busy, onAct }: {
       />
 
       <h3 className="wk-h2">{t('links.list.active')}</h3>
-      {links === null ? <Loading />
+      {links === null ? (failed === null ? <Loading /> : null)
         : open.length === 0 ? <p className="wk-empty">{t('links.list.noActive')}</p>
         : (
           <ul className="wk-link-list">

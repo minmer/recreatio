@@ -39,12 +39,12 @@
     "opening": "Nachrichten werden geöffnet: {done} / {total}"
   },
   "modules": {
-    "title": "Die Bausteine werden geladen",
+    "title": "Die Module werden geladen",
     "areas": "Bereiche",
     "areasNow": "Deine Bereiche werden geholt",
     "areasDone": "Bereiche: {count}",
-    "list": "Bausteine",
-    "listNow": "Die Bausteine werden geholt und ihre Namen geöffnet",
+    "list": "Module",
+    "listNow": "Die Module werden geholt und ihre Namen geöffnet",
     "forms": "Formulare",
     "formsNow": "Die Formulare werden geholt und ihre Namen geöffnet",
     "formsTitle": "Die Formulare werden geladen"

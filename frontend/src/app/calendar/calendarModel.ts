@@ -131,6 +131,10 @@ export function viewRange(view: CalView, anchor: Date): { from: Date; to: Date }
   }
 }
 
+/** 2026-12-20 — die Tage, mit denen der Kalender aufgeht (für das Holen im Voraus, `workspace/workspaceAhead.ts`). */
+export const openingRange = (view: string, narrow: boolean, now = new Date()): { from: Date; to: Date } =>
+  viewRange((['day', 'week', 'month', 'list'] as const).includes(view as CalView) ? view as CalView : narrow ? 'list' : 'week', now);
+
 /**
  * 2026-10-17 — DER MONAT, AUFGEDECKT: `before` Monate davor und `after`
  * danach dazu — ganze Wochen, mindestens die sechs des Monatsblatts.
