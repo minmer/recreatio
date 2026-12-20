@@ -83,8 +83,9 @@ export interface Lookup {
  * Tabellen, in deren Zellen echte Verweise stehen (`comment.ts`).
  * `fields` (2026-10-23): die Felder eines Rodzaj tekstu — Felder wie die
  * eines Rodzaj in Nauka (`cogita/schema.ts`, `FieldDef`), mit demselben Editor.
+ * `tags` (2026-12-20): eine Liste von Worten; `options` schlägt die bekannten vor, eigene gelten ebenso.
  */
-export type LibFieldType = 'line' | 'text' | 'markup' | 'number' | 'date' | 'select' | 'url' | 'ref' | 'refs' | 'outline' | 'items' | 'blocks' | 'fields' | 'media';
+export type LibFieldType = 'line' | 'text' | 'markup' | 'number' | 'date' | 'select' | 'url' | 'ref' | 'refs' | 'outline' | 'items' | 'blocks' | 'fields' | 'media' | 'tags';
 
 export interface LibField {
   readonly key: string;
@@ -147,6 +148,22 @@ export const num = (data: EntryData, key: string): number | null => {
   const parsed = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : Number.NaN;
   return Number.isFinite(parsed) ? parsed : null;
 };
+
+/** 2026-12-20 — die Worte eines `tags`-Feldes: jedes einmal (ohne Rücksicht auf Gross und Klein), ohne leere. */
+export function tagsOf(data: EntryData, key: string): string[] {
+  const value = data[key];
+  const list = Array.isArray(value) ? value : typeof value === 'string' ? value.split(/[,;]/) : [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const one of list) {
+    if (typeof one !== 'string' && typeof one !== 'number') continue;
+    const word = String(one).replace(/\s+/g, ' ').trim();
+    if (word === '' || seen.has(word.toLowerCase())) continue;
+    seen.add(word.toLowerCase());
+    out.push(word);
+  }
+  return out;
+}
 
 /** Die Einträge eines `items`-Feldes — duldsam: was kein Objekt ist, fällt weg. */
 export function itemsOf(data: EntryData, key: string): Record<string, unknown>[] {
@@ -559,6 +576,123 @@ const ADDED_ITEM: readonly LibField[] = [
   { key: 'after', label: 'libraryKinds.addedItem.after.label', type: 'line', says: 'libraryKinds.addedItem.after.says' }
 ];
 
+/*
+ * 2026-12-20 — EIN KAZANIE ist ein Text mit einem Wygłoszenie (`scriptorium/sermons/`): der Text trägt, was für es gilt (Tags,
+ * Tag des Kirchenjahrs, Konspekt, Materialien, Parallelen), das Wygłoszenie, was an diesem einen Mal hängt (Nagranie, Zapis,
+ * Berichtigungen). Wer nur ein Nagranie hat, braucht keinen Text davor: Plan und Treść dürfen leer bleiben.
+ */
+export const SERMON_KINDS = [
+  { value: 'sunday', label: 'libraryKinds.sermonKinds.sunday' },
+  { value: 'weekday', label: 'libraryKinds.sermonKinds.weekday' },
+  { value: 'feast', label: 'libraryKinds.sermonKinds.feast' },
+  { value: 'retreat', label: 'libraryKinds.sermonKinds.retreat' },
+  { value: 'roraty', label: 'libraryKinds.sermonKinds.roraty' },
+  { value: 'lent', label: 'libraryKinds.sermonKinds.lent' },
+  { value: 'funeral', label: 'libraryKinds.sermonKinds.funeral' },
+  { value: 'wedding', label: 'libraryKinds.sermonKinds.wedding' },
+  { value: 'baptism', label: 'libraryKinds.sermonKinds.baptism' },
+  { value: 'jubilee', label: 'libraryKinds.sermonKinds.jubilee' },
+  { value: 'conference', label: 'libraryKinds.sermonKinds.conference' },
+  { value: 'other', label: 'libraryKinds.sermonKinds.other' }
+] as const;
+
+export const AUDIENCES = [
+  { value: 'children', label: 'libraryKinds.audiences.children' },
+  { value: 'youth', label: 'libraryKinds.audiences.youth' },
+  { value: 'adults', label: 'libraryKinds.audiences.adults' },
+  { value: 'elderly', label: 'libraryKinds.audiences.elderly' },
+  { value: 'men', label: 'libraryKinds.audiences.men' },
+  { value: 'women', label: 'libraryKinds.audiences.women' }
+] as const;
+
+export const LIT_CYCLES = [
+  { value: 'A', label: 'libraryKinds.litCycles.A' },
+  { value: 'B', label: 'libraryKinds.litCycles.B' },
+  { value: 'C', label: 'libraryKinds.litCycles.C' },
+  { value: 'I', label: 'libraryKinds.litCycles.I' },
+  { value: 'II', label: 'libraryKinds.litCycles.II' }
+] as const;
+
+export const MATERIAL_KINDS = [
+  { value: 'link', label: 'libraryKinds.materialKinds.link' },
+  { value: 'file', label: 'libraryKinds.materialKinds.file' },
+  { value: 'source', label: 'libraryKinds.materialKinds.source' },
+  { value: 'text', label: 'libraryKinds.materialKinds.text' },
+  { value: 'picture', label: 'libraryKinds.materialKinds.picture' },
+  { value: 'handout', label: 'libraryKinds.materialKinds.handout' }
+] as const;
+
+export const PARALLEL_KINDS = [
+  { value: 'audience', label: 'libraryKinds.parallelKinds.audience' },
+  { value: 'same-day', label: 'libraryKinds.parallelKinds.same-day' },
+  { value: 'reading', label: 'libraryKinds.parallelKinds.reading' },
+  { value: 'earlier', label: 'libraryKinds.parallelKinds.earlier' },
+  { value: 'later', label: 'libraryKinds.parallelKinds.later' },
+  { value: 'related', label: 'libraryKinds.parallelKinds.related' }
+] as const;
+
+export const CORRECTION_KINDS = [
+  { value: 'error', label: 'libraryKinds.correctionKinds.error' },
+  { value: 'imprecise', label: 'libraryKinds.correctionKinds.imprecise' },
+  { value: 'slip', label: 'libraryKinds.correctionKinds.slip' },
+  { value: 'update', label: 'libraryKinds.correctionKinds.update' }
+] as const;
+
+export const TERM_KINDS = [
+  { value: 'term', label: 'libraryKinds.termKinds.term' },
+  { value: 'character', label: 'libraryKinds.termKinds.character' },
+  { value: 'symbol', label: 'libraryKinds.termKinds.symbol' },
+  { value: 'story', label: 'libraryKinds.termKinds.story' }
+] as const;
+
+const YES_NO = [
+  { value: 'yes', label: 'libraryKinds.yesNo.yes' },
+  { value: 'no', label: 'libraryKinds.yesNo.no' }
+] as const;
+
+const PROPOSED = { key: 'proposed', label: 'libraryKinds.sermonItem.proposed.label', type: 'select', options: YES_NO, says: 'libraryKinds.sermonItem.proposed.says' } as const satisfies LibField;
+
+const MATERIAL_ITEM: readonly LibField[] = [
+  { key: 'id', label: 'libraryKinds.sermonItem.id.label', type: 'line', says: 'libraryKinds.sermonItem.id.says' },
+  { key: 'kind', label: 'libraryKinds.materialItem.kind.label', type: 'select', options: MATERIAL_KINDS, says: 'libraryKinds.materialItem.kind.says' },
+  { key: 'label', label: 'libraryKinds.materialItem.label.label', type: 'line', says: 'libraryKinds.materialItem.label.says' },
+  { key: 'url', label: 'libraryKinds.materialItem.url.label', type: 'url', says: 'libraryKinds.materialItem.url.says' },
+  { key: 'ref', label: 'libraryKinds.materialItem.ref.label', type: 'ref', says: 'libraryKinds.materialItem.ref.says' },
+  { key: 'file', label: 'libraryKinds.materialItem.file.label', type: 'media', says: 'libraryKinds.materialItem.file.says' },
+  { key: 'note', label: 'libraryKinds.materialItem.note.label', type: 'markup', says: 'libraryKinds.materialItem.note.says' },
+  PROPOSED
+];
+
+const PARALLEL_ITEM: readonly LibField[] = [
+  { key: 'id', label: 'libraryKinds.sermonItem.id.label', type: 'line', says: 'libraryKinds.sermonItem.id.says' },
+  { key: 'ref', label: 'libraryKinds.parallelItem.ref.label', type: 'ref', to: ['text'], says: 'libraryKinds.parallelItem.ref.says' },
+  { key: 'relation', label: 'libraryKinds.parallelItem.relation.label', type: 'select', options: PARALLEL_KINDS, says: 'libraryKinds.parallelItem.relation.says' },
+  { key: 'note', label: 'libraryKinds.parallelItem.note.label', type: 'line', says: 'libraryKinds.parallelItem.note.says' },
+  PROPOSED
+];
+
+const TERM_ITEM: readonly LibField[] = [
+  { key: 'term', label: 'libraryKinds.termItem.term.label', type: 'line', says: 'libraryKinds.termItem.term.says' },
+  { key: 'kind', label: 'libraryKinds.termItem.kind.label', type: 'select', options: TERM_KINDS, says: 'libraryKinds.termItem.kind.says' },
+  { key: 'says', label: 'libraryKinds.termItem.says.label', type: 'markup', says: 'libraryKinds.termItem.says.says' }
+];
+
+const RECORDING_ITEM: readonly LibField[] = [
+  { key: 'id', label: 'libraryKinds.sermonItem.id.label', type: 'line', says: 'libraryKinds.sermonItem.id.says' },
+  { key: 'label', label: 'libraryKinds.recordingItem.label.label', type: 'line', says: 'libraryKinds.recordingItem.label.says' },
+  { key: 'file', label: 'libraryKinds.recordingItem.file.label', type: 'media', says: 'libraryKinds.recordingItem.file.says' }
+];
+
+const CORRECTION_ITEM: readonly LibField[] = [
+  { key: 'id', label: 'libraryKinds.sermonItem.id.label', type: 'line', says: 'libraryKinds.sermonItem.id.says' },
+  { key: 'at', label: 'libraryKinds.correctionItem.at.label', type: 'line', says: 'libraryKinds.correctionItem.at.says' },
+  { key: 'quote', label: 'libraryKinds.correctionItem.quote.label', type: 'line', says: 'libraryKinds.correctionItem.quote.says' },
+  { key: 'was', label: 'libraryKinds.correctionItem.was.label', type: 'line', says: 'libraryKinds.correctionItem.was.says' },
+  { key: 'right', label: 'libraryKinds.correctionItem.right.label', type: 'markup', says: 'libraryKinds.correctionItem.right.says' },
+  { key: 'kind', label: 'libraryKinds.correctionItem.kind.label', type: 'select', options: CORRECTION_KINDS, says: 'libraryKinds.correctionItem.kind.says' },
+  PROPOSED
+];
+
 const TEXT: LibKind = {
   kind: 'text',
   label: 'libraryKinds.text.label',
@@ -585,7 +719,17 @@ const TEXT: LibKind = {
     { key: 'further', label: 'libraryKinds.text.fields.further.label', type: 'markup', says: 'libraryKinds.text.fields.further.says' },
     { key: 'audio', label: 'libraryKinds.text.fields.audio.label', type: 'url', says: 'libraryKinds.text.fields.audio.says' },
     { key: 'video', label: 'libraryKinds.text.fields.video.label', type: 'url', says: 'libraryKinds.text.fields.video.says' },
-    { key: 'targetWords', label: 'libraryKinds.text.fields.targetWords.label', type: 'number', says: 'libraryKinds.text.fields.targetWords.says' }
+    { key: 'targetWords', label: 'libraryKinds.text.fields.targetWords.label', type: 'number', says: 'libraryKinds.text.fields.targetWords.says' },
+    /* 2026-12-20 — ein Kazanie: Tags, Tag des Kirchenjahrs, und was danach beschrieben wird. */
+    { key: 'kinds', label: 'libraryKinds.text.fields.kinds.label', type: 'tags', options: SERMON_KINDS, says: 'libraryKinds.text.fields.kinds.says' },
+    { key: 'audience', label: 'libraryKinds.text.fields.audience.label', type: 'tags', options: AUDIENCES, says: 'libraryKinds.text.fields.audience.says' },
+    { key: 'topics', label: 'libraryKinds.text.fields.topics.label', type: 'tags', says: 'libraryKinds.text.fields.topics.says' },
+    { key: 'about', label: 'libraryKinds.text.fields.about.label', type: 'refs', to: [], says: 'libraryKinds.text.fields.about.says' },
+    { key: 'litDay', label: 'libraryKinds.text.fields.litDay.label', type: 'line', says: 'libraryKinds.text.fields.litDay.says' },
+    { key: 'litCycle', label: 'libraryKinds.text.fields.litCycle.label', type: 'select', options: LIT_CYCLES, says: 'libraryKinds.text.fields.litCycle.says' },
+    { key: 'konspekt', label: 'libraryKinds.text.fields.konspekt.label', type: 'markup', says: 'libraryKinds.text.fields.konspekt.says' },
+    { key: 'materials', label: 'libraryKinds.text.fields.materials.label', type: 'items', item: MATERIAL_ITEM, says: 'libraryKinds.text.fields.materials.says' },
+    { key: 'parallels', label: 'libraryKinds.text.fields.parallels.label', type: 'items', item: PARALLEL_ITEM, says: 'libraryKinds.text.fields.parallels.says' }
   ],
   title: (data) => str(data, 'title').trim() || t('libraryKinds.untitled'),
   sort: (entry) => (str(entry.data, 'date') || '0000-00-00') + ' ' + str(entry.data, 'title').toLowerCase().slice(0, 50),
@@ -603,7 +747,10 @@ const TEXT: LibKind = {
         { id: 'p5', text: 'Gdzie w tym tygodniu będę szukać chleba?', depth: 0, kind: 'question' } // i18n-ignore
       ],
       body: '## Głód\nJezus mówi, że jest chlebem życia — a prośba o chleb sięga dalej niż pokarm [@ratzinger2007, s. 183].\n\n![@ratzinger2007-1]\n\nModlitwa to nie technika^[Por. też Katechizm, nr 2559.].', // i18n-ignore
-      further: 'Do czytania: [@ratzinger2007].', project: '@niedziele-2026'
+      further: 'Do czytania: [@ratzinger2007].', project: '@niedziele-2026',
+      kinds: ['sunday'], audience: ['adults'], topics: ['Eucharystia'], litDay: 'ordinary-18-7', litCycle: 'B', // i18n-ignore
+      konspekt: '1. Głód. 2. Chleb, który zostaje. 3. Pytanie na tydzień.', // i18n-ignore
+      materials: [{ kind: 'source', label: 'O modlitwie o chleb', ref: '@ratzinger2007' }] // i18n-ignore
     }
   }
 };
@@ -639,6 +786,9 @@ const DELIVERY: LibKind = {
       says: 'libraryKinds.delivery.fields.added.says'
     },
     { key: 'transcript', label: 'libraryKinds.delivery.fields.transcript.label', type: 'markup', says: 'libraryKinds.delivery.fields.transcript.says' },
+    /* 2026-12-20 — das Nagranie als Datei, und was daran falsch war, an seiner Stelle. */
+    { key: 'recordings', label: 'libraryKinds.delivery.fields.recordings.label', type: 'items', item: RECORDING_ITEM, says: 'libraryKinds.delivery.fields.recordings.says' },
+    { key: 'corrections', label: 'libraryKinds.delivery.fields.corrections.label', type: 'items', item: CORRECTION_ITEM, says: 'libraryKinds.delivery.fields.corrections.says' },
     /* 0134 — eine Lekcja in einer Klasse. */
     { key: 'classArea', label: 'libraryKinds.delivery.fields.classArea.label', type: 'line', says: 'libraryKinds.delivery.fields.classArea.says' },
     { key: 'state', label: 'libraryKinds.delivery.fields.state.label', type: 'select', options: LESSON_STATES, get says() { return t('libraryKinds.delivery.fields.state.says', { list: LESSON_STATES.map((s) => `"${s.value}" (${s.label})`).join(', ') }); } },
@@ -660,7 +810,8 @@ const DELIVERY: LibKind = {
         { point: 'p4', state: 'skipped' },
         { point: 'p5', state: 'said', at: '11:20' }
       ],
-      added: [{ text: 'Zaproszenie na czwartkową adorację.', at: '13:05', after: 'p5' }] // i18n-ignore
+      added: [{ text: 'Zaproszenie na czwartkową adorację.', at: '13:05', after: 'p5' }], // i18n-ignore
+      corrections: [{ at: '6:12', quote: 'jak pisze Marek', was: 'Cytat przypisany Markowi.', right: 'To zdanie stoi u Jana: J 6,35.', kind: 'error' }] // i18n-ignore
     }
   }
 };
@@ -672,6 +823,9 @@ const PROJECT_TYPES = [
   { value: 'article', label: 'libraryKinds.projectTypes.article' },
   /* 0134 — das Programm einer Schule: seine Lekcje in der Gliederung, die Klassen, die es verwirklichen. */
   { value: 'program', label: 'libraryKinds.projectTypes.program' },
+  /* 2026-12-20 — Strukturen von Kazania. */
+  { value: 'retreat', label: 'libraryKinds.projectTypes.retreat' },
+  { value: 'roraty', label: 'libraryKinds.projectTypes.roraty' },
   { value: 'other', label: 'libraryKinds.projectTypes.other' }
 ] as const;
 
@@ -768,11 +922,6 @@ export const RULE_CHECKS = [
   { value: 'needsDefinition', label: 'libraryKinds.ruleChecks.needsDefinition' },
   { value: 'needsExample', label: 'libraryKinds.ruleChecks.needsExample' },
   { value: 'oneNew', label: 'libraryKinds.ruleChecks.oneNew' }
-] as const;
-
-const YES_NO = [
-  { value: 'yes', label: 'libraryKinds.yesNo.yes' },
-  { value: 'no', label: 'libraryKinds.yesNo.no' }
 ] as const;
 
 const LEVEL_ITEM: readonly LibField[] = [
@@ -1026,7 +1175,14 @@ const NODE: LibKind = {
     /* 2026-12-06 — die Abschnitte (Plan und Text) mit Art, Verweisen und Urteilen; gelesen vom Autor. */
     { key: 'passages', label: 'libraryKinds.node.fields.passages.label', type: 'items', item: PASSAGE_ITEM, says: 'libraryKinds.node.fields.passages.says' },
     { key: 'readAt', label: 'libraryKinds.node.fields.readAt.label', type: 'line', says: 'libraryKinds.node.fields.readAt.says' },
-    { key: 'readSig', label: 'libraryKinds.node.fields.readSig.label', type: 'line', says: 'libraryKinds.node.fields.readSig.says' }
+    { key: 'readSig', label: 'libraryKinds.node.fields.readSig.label', type: 'line', says: 'libraryKinds.node.fields.readSig.says' },
+    /* 2026-12-20 — GEMEINSAMES, EINMAL GESAGT: gilt für jedes Kazanie unter dieser Stelle und steht auch öffentlich dort. */
+    { key: 'intro', label: 'libraryKinds.shared.intro.label', type: 'markup', says: 'libraryKinds.shared.intro.says' },
+    { key: 'konspekt', label: 'libraryKinds.shared.konspekt.label', type: 'markup', says: 'libraryKinds.shared.konspekt.says' },
+    { key: 'readings', label: 'libraryKinds.shared.readings.label', type: 'line', says: 'libraryKinds.shared.readings.says' },
+    { key: 'terms', label: 'libraryKinds.shared.terms.label', type: 'items', item: TERM_ITEM, says: 'libraryKinds.shared.terms.says' },
+    { key: 'materials', label: 'libraryKinds.shared.materials.label', type: 'items', item: MATERIAL_ITEM, says: 'libraryKinds.shared.materials.says' },
+    { key: 'tags', label: 'libraryKinds.shared.tags.label', type: 'tags', options: AUDIENCES, says: 'libraryKinds.shared.tags.says' }
   ],
   title: (data) => str(data, 'title').trim() || t('libraryKinds.untitled'),
   sort: (entry) => `${String(Math.round((num(entry.data, 'order') ?? 0) * 1000)).padStart(12, '0')} ${str(entry.data, 'title').toLowerCase().slice(0, 40)}`,
@@ -1203,7 +1359,15 @@ const PROJECT: LibKind = {
     { key: 'defaultKind', label: 'libraryKinds.project.fields.defaultKind.label', type: 'line', says: 'libraryKinds.project.fields.defaultKind.says' },
     { key: 'sources', label: 'libraryKinds.project.fields.sources.label', type: 'items', item: SOURCE_ITEM, says: 'libraryKinds.project.fields.sources.says' },
     { key: 'workTemplate', label: 'libraryKinds.project.fields.workTemplate.label', type: 'line', says: 'libraryKinds.project.fields.workTemplate.says' },
-    { key: 'knowledgeProblem', label: 'libraryKinds.project.fields.knowledgeProblem.label', type: 'text', says: 'libraryKinds.project.fields.knowledgeProblem.says' }
+    { key: 'knowledgeProblem', label: 'libraryKinds.project.fields.knowledgeProblem.label', type: 'text', says: 'libraryKinds.project.fields.knowledgeProblem.says' },
+    /* 2026-12-20 — GEMEINSAMES, EINMAL GESAGT: gilt für jedes Kazanie unter dieser Stelle und steht auch öffentlich dort. */
+    { key: 'intro', label: 'libraryKinds.shared.intro.label', type: 'markup', says: 'libraryKinds.shared.intro.says' },
+    { key: 'konspekt', label: 'libraryKinds.shared.konspekt.label', type: 'markup', says: 'libraryKinds.shared.konspekt.says' },
+    { key: 'readings', label: 'libraryKinds.shared.readings.label', type: 'line', says: 'libraryKinds.shared.readings.says' },
+    { key: 'terms', label: 'libraryKinds.shared.terms.label', type: 'items', item: TERM_ITEM, says: 'libraryKinds.shared.terms.says' },
+    { key: 'materials', label: 'libraryKinds.shared.materials.label', type: 'items', item: MATERIAL_ITEM, says: 'libraryKinds.shared.materials.says' },
+    { key: 'kinds', label: 'libraryKinds.shared.kinds.label', type: 'tags', options: SERMON_KINDS, says: 'libraryKinds.shared.kinds.says' },
+    { key: 'topics', label: 'libraryKinds.shared.topics.label', type: 'tags', says: 'libraryKinds.shared.topics.says' }
   ],
   title: (data) => str(data, 'title').trim() || t('libraryKinds.project.label'),
   sort: (entry) => str(entry.data, 'title').toLowerCase(),
@@ -1259,6 +1423,33 @@ const TEXT_TYPE: LibKind = {
   }
 };
 
+/**
+ * 2026-12-20 — EINE VERÖFFENTLICHUNG (`scriptorium/sermons/publish.ts`): die öffentliche Fassung eines Kazanie oder einer
+ * Struktur, im Browser aus einer Liste erlaubter Felder gebaut und im Skryptorium eines öffentlichen Bereichs gespeichert.
+ * Das Original bleibt, wo es ist; `content` ist die Fassung als Ganzes — sie wird nie von Hand, nie von einem Import geschrieben.
+ */
+const PUBLICATION: LibKind = {
+  kind: 'publication',
+  label: 'libraryKinds.publication.label',
+  plural: 'libraryKinds.publication.plural',
+  says: 'libraryKinds.publication.says',
+  keyed: false,
+  fields: [
+    { key: 'of', label: 'libraryKinds.publication.fields.of.label', type: 'line', says: 'libraryKinds.publication.fields.of.says' },
+    { key: 'title', label: 'libraryKinds.publication.fields.title.label', type: 'line', says: 'libraryKinds.publication.fields.title.says' },
+    { key: 'date', label: 'libraryKinds.publication.fields.date.label', type: 'date', says: 'libraryKinds.publication.fields.date.says' },
+    { key: 'publishedAt', label: 'libraryKinds.publication.fields.publishedAt.label', type: 'line', says: 'libraryKinds.publication.fields.publishedAt.says' },
+    { key: 'source', label: 'libraryKinds.publication.fields.source.label', type: 'line', says: 'libraryKinds.publication.fields.source.says' },
+    { key: 'files', label: 'libraryKinds.publication.fields.files.label', type: 'items', item: [
+      { key: 'from', label: 'libraryKinds.publicationFile.from.label', type: 'line', says: 'libraryKinds.publicationFile.from.says' },
+      { key: 'file', label: 'libraryKinds.publicationFile.file.label', type: 'media', says: 'libraryKinds.publicationFile.file.says' }
+    ], says: 'libraryKinds.publication.fields.files.says' }
+  ],
+  title: (data) => str(data, 'title').trim() || t('libraryKinds.publication.label'),
+  sort: (entry) => `${str(entry.data, 'date') || '0000-00-00'} ${str(entry.data, 'title').toLowerCase().slice(0, 50)}`,
+  example: { data: { of: 'text', title: 'Chleb, który daje życie', date: '2026-08-02' } } // i18n-ignore
+};
+
 /*
  * 2026-11-05 — DIE TEXTE DER ARTEN stehen in `locales/<lang>/libraryKinds.json`: oben steht je ein Schlüssel
  * ('libraryKinds.…'), hier wird daraus ein Getter, der beim Lesen übersetzt — `kind.label`, `field.says`,
@@ -1278,7 +1469,8 @@ function localize(node: unknown, seen = new Set<object>()): void {
 }
 localize([PERSON, WORK, QUOTE, TEXT, DELIVERY, PROJECT, TEXT_TYPE, NODE, RULE, UNIT_TEMPLATE, WORK_TYPES, TRACK_ROLES, BINDINGS, TEXT_STATUS, POINT_KINDS, COVERAGE_STATES, LESSON_STATES, PROJECT_TYPES, PROJECT_STATUS,
   WORK_LANGS, LATEX_LEVELS, LATEX_CLASSES, CITATION_STYLES, NODE_ROLES, ROLE_BRINGS, NODE_STATUS, MARK_ROLES, RULE_WEIGHTS, RULE_CHECKS, YES_NO, REVIEW_STATES, NOTE_AUTHORS, MARK_HOW, CHANGE_KINDS, IMPORT_LOG,
-  WORK_TEMPLATE, REF_NEEDS, REF_TOS, PASSAGE_VERDICTS, PASSAGE_COLOR_OPTIONS]);
+  WORK_TEMPLATE, REF_NEEDS, REF_TOS, PASSAGE_VERDICTS, PASSAGE_COLOR_OPTIONS,
+  PUBLICATION, SERMON_KINDS, AUDIENCES, LIT_CYCLES, MATERIAL_KINDS, PARALLEL_KINDS, CORRECTION_KINDS, TERM_KINDS]);
 
 /** Die Bibliothek (2026-10-23): nur Quellen — in dieser Reihenfolge stehen ihre Reiter. */
 export const LIBRARY_KINDS: readonly LibKind[] = [WORK, QUOTE, PERSON];
@@ -1289,8 +1481,15 @@ export const LIBRARY_KINDS: readonly LibKind[] = [WORK, QUOTE, PERSON];
  */
 export const WRITING_KINDS: readonly LibKind[] = [TEXT, DELIVERY, PROJECT, TEXT_TYPE, NODE, RULE, UNIT_TEMPLATE, IMPORT_LOG, WORK_TEMPLATE];
 
+/** 2026-12-20 — eine Angabe ohne Eintrag: in einer Veröffentlichung steht, WORAUS zitiert wird, nie der Eintrag selbst. */
+export const WITHHELD = 'withheld';
+export const isWithheld = (entry: LibEntry): boolean => entry.data[WITHHELD] === 'yes';
+
+/** 2026-12-20 — abgeleitet, nicht geschrieben: kein Import, kein Export, keine Abschrift für AI, keine Liste der Texte. */
+export const PUBLICATION_KIND = 'publication';
+
 /** Alle Arten, die diese Fassung kennt — gelesen, zitiert und gezeigt wird über die Teile hinweg. */
-export const KINDS: readonly LibKind[] = [...WRITING_KINDS, ...LIBRARY_KINDS, ...LITURGY_KINDS];
+export const KINDS: readonly LibKind[] = [...WRITING_KINDS, PUBLICATION, ...LIBRARY_KINDS, ...LITURGY_KINDS];
 
 export const isLibraryKind = (kind: string): boolean => LIBRARY_KINDS.some((k) => k.kind === kind);
 export const isWritingKind = (kind: string): boolean => WRITING_KINDS.some((k) => k.kind === kind);

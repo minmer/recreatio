@@ -1,0 +1,446 @@
+{
+  "tab": "Predigten",
+  "count": {
+    "one": "{count} Predigt",
+    "other": "{count} Predigten"
+  },
+  "saveFailed": "Das ließ sich nicht speichern.",
+  "uploadFailed": "Die Datei ließ sich nicht hochladen.",
+  "uploading": "Wird hochgeladen…",
+  "modes": {
+    "label": "Was du gerade tust",
+    "capture": "Erfassen",
+    "write": "Schreiben",
+    "describe": "Beschreiben",
+    "organize": "Ordnen",
+    "publish": "Veröffentlichen",
+    "unchecked": "Predigten mit Vorschlägen zu prüfen",
+    "changed": "seit der Veröffentlichung geändert"
+  },
+  "modeSays": {
+    "capture": "Aufnahmen und Transkripte hinzufügen — viele auf einmal. Der Rest kann warten.",
+    "write": "Plan und Text vor der Predigt.",
+    "describe": "Eine Predigt nach dem Halten: worum es ging, was zu berichtigen ist, was dazugehört.",
+    "organize": "Exerzitien, Reihen und Schlagwörter — für viele Predigten auf einmal.",
+    "publish": "Was öffentlich ist, was sich geändert hat und was noch fehlt."
+  },
+  "write": {
+    "new": "Neue Predigt"
+  },
+  "list": {
+    "label": "Predigten",
+    "search": "Predigten suchen",
+    "filter": "Anzeigen",
+    "only": {
+      "all": "Alle",
+      "unchecked": "Mit Vorschlägen zu prüfen",
+      "undescribed": "Ohne Konspekt"
+    },
+    "empty": "Noch keine Predigten. Beginne mit „Erfassen“: eine Aufnahme genügt.",
+    "none": "Nichts passt.",
+    "choose": "Wähle eine Predigt aus der Liste.",
+    "back": "‹ Alle Predigten"
+  },
+  "fields": {
+    "kinds": "Art und Anlass",
+    "audience": "Zuhörer",
+    "topics": "Themen",
+    "about": "Handelt von (aus dem Wissen)",
+    "day": "Liturgischer Tag",
+    "cycle": "Lesejahr",
+    "readings": "Lesungen",
+    "place": "Ort",
+    "occasion": "Anlass"
+  },
+  "readings": {
+    "placeholder": "z. B. Jes 49,8-15; Joh 6,24-35"
+  },
+  "day": {
+    "none": "— kein Tag —",
+    "fromDate": "nach dem Datum: {day}",
+    "saturday": "Samstagabend? Dann gehört sie zu:"
+  },
+  "proposal": {
+    "mark": "Vorschlag — nicht geprüft",
+    "check": "Geprüft",
+    "checkAll": "Alles geprüft",
+    "count": {
+      "one": "{count} Vorschlag zu prüfen",
+      "other": "{count} Vorschläge zu prüfen"
+    },
+    "says": "Das kam mit einem Import. Bis du es prüfst, wird es nicht veröffentlicht."
+  },
+  "capture": {
+    "drop": "Aufnahmen und Transkripte hierher ziehen",
+    "choose": "Dateien wählen",
+    "blank": "Ohne Datei",
+    "hint": "Dateien mit gleichem Namen gehören zusammen (Aufnahme und Transkript). Das Datum wird aus dem Namen gelesen. Bis 50 MB pro Datei — eine längere Aufnahme anderswo ablegen und die Adresse einfügen.",
+    "noFiles": "keine Datei",
+    "fileDate": "Datum der Datei — bitte prüfen.",
+    "slot": "Platz in Exerzitien oder Reihe",
+    "noSlot": "— keiner —",
+    "paste": "Transkript oder Adresse einer Aufnahme",
+    "transcriptReady": {
+      "one": "Transkript: {count} Wort",
+      "other": "Transkript: {count} Wörter"
+    },
+    "url": "Adresse der Aufnahme",
+    "tooBig": "Größer als 50 MB: {names}. Anderswo ablegen und die Adresse einfügen.",
+    "skipped": {
+      "one": "{count} Datei ist weder Aufnahme noch Transkript — übergangen.",
+      "other": "{count} Dateien sind weder Aufnahmen noch Transkripte — übergangen."
+    },
+    "uploading": "Lade {n} von {total} hoch…",
+    "save": {
+      "one": "{count} Predigt speichern",
+      "other": "{count} Predigten speichern"
+    },
+    "done": {
+      "one": "{count} Predigt gespeichert",
+      "other": "{count} Predigten gespeichert"
+    },
+    "next": "Gespeichert. Als Nächstes: beschreiben — eine KI kann aus dem Transkript Konspekt, Berichtigungen und Schlagwörter vorbereiten."
+  },
+  "transcript": {
+    "placeholder": "Transkript einfügen (auch mit Zeiten oder als Untertitel SRT/VTT)",
+    "read": "Als Text zeigen"
+  },
+  "recording": {
+    "label": "Name (z. B. Teil 1)",
+    "add": "Aufnahme hinzufügen",
+    "audio": "Ton aus dem Internet",
+    "video": "Film aus dem Internet"
+  },
+  "describe": {
+    "recording": "Aufnahme",
+    "noDelivery": "Noch nicht gehalten oder nicht aufgenommen.",
+    "addDelivery": "Aufnahme oder Transkript hinzufügen",
+    "another": "Noch einmal gehalten",
+    "files": "Datum, Ort, Dateien",
+    "coverage": "Plan und Gesagtes",
+    "konspektHint": "Worum es ging und wie sie gebaut war — kurz.",
+    "konspektPlaceholder": "1. Womit wir beginnen…\n2. …",
+    "tags": "Schlagwörter",
+    "parallelsHint": "Dasselbe Thema für andere, ein Vortrag dazu, ein verwandter Text. Predigten zur selben Lesung erscheinen von selbst.",
+    "shared": "In einer Struktur",
+    "sharedHint": "Gemeinsames steht einmal, am Ganzen oder am Tag; Besucher sehen es auch hier. Ändern unter „Ordnen“."
+  },
+  "material": {
+    "kind": "Art des Materials",
+    "label": "Name",
+    "url": "Adresse",
+    "note": "Warum es hier steht",
+    "addLink": "Link",
+    "addSource": "Quelle",
+    "addText": "Eigener Text",
+    "addFile": "Datei oder Bild"
+  },
+  "parallel": {
+    "relation": "Wie es dazugehört",
+    "note": "Anmerkung",
+    "add": "Hinzufügen"
+  },
+  "correction": {
+    "kind": "Art der Berichtigung",
+    "quote": "Die Worte im Transkript",
+    "was": "Was falsch oder ungenau war",
+    "right": "Was richtig ist",
+    "add": "Berichtigung an dieser Stelle",
+    "hint": "Übernimmt die Zeit des Players und die im Transkript markierten Worte. Besucher sehen Berichtigungen."
+  },
+  "term": {
+    "term": "Name",
+    "kind": "Was es ist",
+    "says": "In ein, zwei Sätzen",
+    "add": "Person, Symbol oder Begriff hinzufügen"
+  },
+  "shared": {
+    "intro": "Einführung",
+    "introPlaceholder": "Was allen Teilen gemeinsam ist",
+    "konspekt": "Konspekt",
+    "konspektPlaceholder": "Das Thema und wie es sich entfaltet",
+    "readings": "Gemeinsame Lesungen",
+    "terms": "Personen, Symbole, Schlüsselbegriffe",
+    "materials": "Gemeinsame Materialien",
+    "tags": "Schlagwörter des Ganzen",
+    "only": "Nur für",
+    "onlyHint": "Für eine zusätzliche Predigt außerhalb der Tage (z. B. nur für Männer)."
+  },
+  "ai": {
+    "summary": "Mit einer KI vorbereiten",
+    "lead": "Kopiere den Auftrag in deinen eigenen KI-Chat (hänge die Aufnahme an, wenn es noch kein Transkript gibt) und füge die Antwort hier ein. Alles Vorgeschlagene wartet auf deine Prüfung.",
+    "import": "Als Vorschläge übernehmen",
+    "checkNow": "Vorschläge sind markiert — prüfe sie einzeln."
+  },
+  "missing": {
+    "recording": "keine Aufnahme",
+    "konspekt": "kein Konspekt",
+    "kinds": "keine Schlagwörter",
+    "audience": "keine Zuhörer",
+    "day": "kein liturgischer Tag",
+    "readings": "Lesungen nicht verknüpft",
+    "unchecked": "Vorschläge zu prüfen"
+  },
+  "organize": {
+    "structures": "Exerzitien und Reihen",
+    "list": "Alle Predigten",
+    "new": "Neue Exerzitien oder Reihe",
+    "type": "Was es ist",
+    "parts": "Wie viele Tage oder Teile",
+    "day": "Tag",
+    "audiences": "Eigene Predigten für",
+    "audiencesHint": "Jeder Tag bekommt einen Platz für jede Gruppe; leer lassen für eine Predigt am Tag. Später lässt sich ergänzen.",
+    "make": "Anlegen",
+    "made": "Angelegt",
+    "sermonHere": "Predigt an diesem Platz",
+    "gap": "— noch keine Predigt —",
+    "open": "beschreiben",
+    "onlyFor": "nur: {audience}",
+    "sharedWhole": "Gemeinsames des Ganzen",
+    "sharedHas": "Gemeinsames",
+    "sharedAdd": "Gemeinsames ergänzen",
+    "asWork": "Als Werk öffnen",
+    "publish": "Veröffentlichen",
+    "addStep": "Hinzufügen: {level}",
+    "addExtra": "Zusätzliche Predigt",
+    "addAudience": "Zuhörer ergänzen…",
+    "extraFor": "Für wen",
+    "extraTitle": "Nur für: {audience}",
+    "removeTitle": "„{title}“ aus der Struktur nehmen?",
+    "removeBody": "Nur der leere Platz und sein Gemeinsames verschwinden. Predigten bleiben.",
+    "gaps": "Was fehlt",
+    "unplaced": "in keiner Reihe",
+    "pickAll": "Alle wählen",
+    "pickNone": "Keine wählen",
+    "picked": {
+      "one": "{count} gewählt",
+      "other": "{count} gewählt"
+    },
+    "field": "Welche Schlagwörter",
+    "addTags": "Allen gewählten geben",
+    "dropTags": "Wegnehmen",
+    "tagged": {
+      "one": "{count} Predigt geändert",
+      "other": "{count} Predigten geändert"
+    },
+    "checked": {
+      "one": "{count} Predigt geprüft",
+      "other": "{count} Predigten geprüft"
+    }
+  },
+  "publish": {
+    "target": "Wo Besucher lesen",
+    "chooseTarget": "— wählen —",
+    "targetHint": "Dort entsteht eine öffentliche Ausgabe der Predigt; das Original mit deinen Notizen bleibt hier.",
+    "noTarget": "Zum Veröffentlichen brauchst du ein Skriptorium in einem öffentlichen Bereich (den Besucher der Seite lesen dürfen), in dem du schreiben kannst.",
+    "makeTarget": "Skriptorien öffnen",
+    "waiting": "Dieses Skriptorium zeigt Besuchern noch nichts: seine älteren Einträge warten auf deine Entscheidung. Die Freigabe gilt für alles darin.",
+    "settle": "Besuchern dieses Skriptorium zeigen",
+    "counting": "Vergleiche mit dem Veröffentlichten…",
+    "working": "Veröffentliche…",
+    "copying": "Kopiere Dateien: {n} von {total}…",
+    "failed": "Das Veröffentlichen hat nicht geklappt. Nichts wurde geändert.",
+    "fileClosed": "Die Datei „{name}“ ließ sich nicht öffnen.",
+    "done": {
+      "one": "{count} Predigt ist öffentlich",
+      "other": "{count} Predigten sind öffentlich"
+    },
+    "withdrawn": {
+      "one": "{count} Predigt zurückgezogen",
+      "other": "{count} Predigten zurückgezogen"
+    },
+    "publish": "Veröffentlichen",
+    "refresh": "Änderungen veröffentlichen",
+    "withdraw": "Zurückziehen",
+    "withdrawTitle": {
+      "one": "{count} Predigt aus der Öffentlichkeit zurückziehen?",
+      "other": "{count} Predigten aus der Öffentlichkeit zurückziehen?"
+    },
+    "withdrawBody": "Besucher sehen sie nicht mehr, Links darauf gehen ins Leere. Das Original bleibt unberührt.",
+    "publishPicked": {
+      "one": "{count} veröffentlichen",
+      "other": "{count} veröffentlichen"
+    },
+    "whole": {
+      "one": "Das Ganze veröffentlichen ({count})",
+      "other": "Das Ganze veröffentlichen ({count})"
+    },
+    "ofAll": "öffentlich: {open} von {all}",
+    "state": {
+      "private": "privat",
+      "public": "öffentlich",
+      "changed": "öffentlich, seither geändert"
+    },
+    "show": {
+      "all": "Alle",
+      "private": "Noch nicht öffentlich",
+      "changed": "Seit der Veröffentlichung geändert",
+      "public": "Öffentlich und aktuell"
+    },
+    "previewSays": "Das sieht ein Besucher:",
+    "previewOnly": "In der Vorschau öffnet sich die Liste nicht.",
+    "leftUnchecked": {
+      "one": "{count} ungeprüfter Vorschlag bleibt draußen",
+      "other": "{count} ungeprüfte Vorschläge bleiben draußen"
+    },
+    "leftRefs": "Nicht öffentlich, daher nicht verlinkt: {titles}",
+    "derived": "Das ist die öffentliche Ausgabe einer Predigt; sie entsteht aus dem Original und wird hier nicht bearbeitet."
+  },
+  "box": {
+    "title": "Predigt",
+    "make": "Das ist eine Predigt: Schlagwörter und Konspekt ergänzen"
+  },
+  "player": {
+    "listen": "Anhören",
+    "watch": "Ansehen",
+    "loading": "Aufnahme wird geladen…",
+    "failed": "Die Aufnahme ließ sich nicht öffnen.",
+    "external": "Aufnahme öffnen"
+  },
+  "page": {
+    "said": "Aufnahme",
+    "which": "Wann",
+    "transcript": "Transkript",
+    "konspekt": "Konspekt",
+    "summary": "Kurz gesagt",
+    "correction": "Berichtigung",
+    "corrections": "Berichtigungen",
+    "materials": "Materialien",
+    "parallels": "Gehört dazu",
+    "prepared": "Vorbereiteter Text",
+    "sharedWhole": "Gemeinsam für das Ganze",
+    "sharedPart": "Gemeinsam für diesen Teil",
+    "sameReadingEarlier": "früher, zur selben Lesung",
+    "sameReadingLater": "später, zur selben Lesung",
+    "inStructure": "In diesen Exerzitien oder dieser Reihe",
+    "whole": "Das Ganze: {title}",
+    "previous": "Vorige",
+    "next": "Nächste",
+    "otherAudience": "Derselbe Tag für:",
+    "part": "Teil",
+    "position": "{level} {index} von {count}",
+    "positionShort": "{level} {index}",
+    "cycle": "Lesejahr {cycle}",
+    "tags": "Schlagwörter — Ähnliches zeigen",
+    "copyLink": "Link kopieren",
+    "copyMoment": "Link zu {time} kopieren",
+    "linkCopied": "Link kopiert",
+    "momentCopied": "Link zu {time} kopiert",
+    "fileFailed": "Die Datei ließ sich nicht öffnen."
+  },
+  "room": {
+    "notPublic": "Diese Predigten sind noch nicht öffentlich.",
+    "empty": "Noch keine Predigten veröffentlicht.",
+    "gone": "Diese Predigt ist nicht (mehr) öffentlich.",
+    "none": "Keine Predigt passt.",
+    "back": "‹ Alle Predigten",
+    "search": "Titel und Worte durchsuchen",
+    "bible": "Bibelstelle, z. B. Joh 6",
+    "filters": "Filter",
+    "any": "alle",
+    "clear": "Filter löschen",
+    "copyList": "Link zu dieser Liste kopieren",
+    "more": "Mehr zeigen",
+    "recorded": "Aufnahme",
+    "filter": {
+      "day": "Liturgischer Tag",
+      "cycle": "Lesejahr",
+      "kind": "Art",
+      "audience": "Für wen",
+      "topic": "Thema",
+      "series": "Exerzitien oder Reihe"
+    },
+    "views": {
+      "new": "Neueste",
+      "year": "Kirchenjahr",
+      "readings": "Bibel",
+      "series": "Exerzitien und Reihen",
+      "topics": "Themen"
+    },
+    "without": {
+      "new": "Weitere",
+      "year": "Außerhalb des Kirchenjahrs",
+      "readings": "Ohne Lesungen",
+      "series": "Einzelne Predigten",
+      "topics": "Ohne Thema"
+    }
+  },
+  "seasons": {
+    "advent": "Advent",
+    "christmas": "Weihnachten",
+    "ordinary": "Jahreskreis",
+    "lent": "Fastenzeit",
+    "holy_week": "Karwoche",
+    "triduum": "Triduum",
+    "easter": "Osterzeit",
+    "feast": "Feste und Heilige"
+  },
+  "days": {
+    "adventSunday": "{no} Adventssonntag",
+    "adventWeekday": "{weekday} der {no} Adventswoche",
+    "christmasSunday": "{no} Sonntag nach Weihnachten",
+    "christmasWeekday": "{weekday} in der Weihnachtszeit",
+    "ordinarySunday": "{no} Sonntag im Jahreskreis",
+    "ordinaryWeekday": "{weekday} der {no} Woche im Jahreskreis",
+    "ash": "Aschermittwoch",
+    "afterAsh": "{weekday} nach Aschermittwoch",
+    "lentSunday": "{no} Fastensonntag",
+    "lentWeekday": "{weekday} der {no} Fastenwoche",
+    "palm": "Palmsonntag",
+    "holyWeek": "{weekday} der Karwoche",
+    "triduum4": "Gründonnerstag",
+    "triduum5": "Karfreitag",
+    "triduum6": "Osternacht",
+    "easterDay": "Ostersonntag",
+    "mercy": "Sonntag der Barmherzigkeit",
+    "easterOctave": "{weekday} der Osteroktav",
+    "easterSunday": "{no} Sonntag der Osterzeit",
+    "easterWeekday": "{weekday} der {no} Osterwoche"
+  },
+  "feasts": {
+    "roman_immaculate-conception": "Mariä Empfängnis",
+    "roman_christmas": "Weihnachten",
+    "roman_holy-family": "Heilige Familie",
+    "roman_mary-mother": "Hochfest der Gottesmutter Maria",
+    "roman_epiphany": "Erscheinung des Herrn",
+    "roman_baptism": "Taufe des Herrn",
+    "roman_joseph": "Heiliger Josef",
+    "roman_annunciation": "Verkündigung des Herrn",
+    "roman_ascension": "Christi Himmelfahrt",
+    "PL_queen-mary": "Maria, Königin Polens",
+    "roman_pentecost": "Pfingsten",
+    "roman_trinity": "Dreifaltigkeitssonntag",
+    "roman_corpus-christi": "Fronleichnam",
+    "roman_sacred-heart": "Herz-Jesu-Fest",
+    "roman_assumption": "Mariä Himmelfahrt",
+    "roman_all-saints": "Allerheiligen",
+    "roman_all-souls": "Allerseelen",
+    "roman_christ-king": "Christkönig"
+  },
+  "prompt": {
+    "intro": "Du hilfst einem Prediger, eine schon gehaltene Predigt zu beschreiben. Die Predigt: {about}.\nArbeite nur mit der Aufnahme oder dem Transkript unten; erfinde nichts, was nicht gesagt wurde. Schreib in der Sprache der Predigt. Deine Antwort ist EIN JSON-Dokument — der Autor importiert es und prüft jeden Vorschlag, bevor er öffentlich wird.",
+    "tasks": "Was vorzubereiten ist:\n1. \"konspekt\" — worum es ging und wie die Predigt gebaut war: eine kurze nummerierte Liste mit dem Hauptgedanken jedes Schritts.\n2. \"corrections\" — falsche oder ungenaue Stellen (Tatsachen, Zitate, Stellenangaben, Versprecher). Für jede: \"at\" (Zeit, z. B. \"6:12\"), \"quote\" (die genauen Worte aus dem Transkript), \"was\" (was falsch ist), \"right\" (was richtig ist), \"kind\": {corrections}. Berichtige nur, was du begründen kannst; keine Berichtigung ist auch eine gute Antwort.\n3. Schlagwörter: \"kinds\" — {kinds}; \"audience\" — {audiences}; \"topics\" — höchstens 5 kurze Wörter. \"readings\" — Bibelstellen, von denen die Predigt spricht.\n4. \"materials\" — in der Predigt genannte Werke, Links und Dokumente; erfinde nie eine Adresse.\n5. \"parallels\" — Predigten aus der Liste unten, die dazugehören, \"relation\": {relations}.\n6. \"summary\" — 2–3 Sätze für Besucher.",
+    "noPlan": "Vorher wurde nichts aufgeschrieben. Bereite auch \"plan\" vor: die Punkte, wie sie gepredigt wurden (text, depth 0 für einen Hauptpunkt, 1 für Untergeordnetes).",
+    "hasPlan": "Der vorher geschriebene Plan (lass ihn, wie er ist; sag in \"coverage\", welcher Punkt gesagt, verändert oder weggelassen wurde, und in \"added\", was dazukam):",
+    "topics": "Schon verwendete Themen — nimm diese Wörter, wo sie passen: {topics}.",
+    "structures": "Exerzitien und Reihen mit ihren Plätzen. Wenn diese Predigt eindeutig an einen freien Platz gehört, füge einen Eintrag der Art \"node\" mit der Kennung dieses Knotens und \"text\": Kennung der Predigt hinzu. Wenn du unsicher bist, lass es weg.",
+    "free": "FREI",
+    "taken": "belegt: {title}",
+    "near": "Andere Predigten zur selben Lesung:",
+    "shape": "Die Form der Antwort (Kennungen genau übernehmen; weglassen, wozu du nichts hast):",
+    "fields": "Felder:",
+    "transcript": "Das Transkript:",
+    "noTranscript": "Es gibt noch kein Transkript. Die Aufnahme ist angehängt: schreib sie zuerst wörtlich in \"transcript\", etwa jede Minute ein neuer Absatz, der mit seiner Zeit beginnt, z. B. \"[2:35]\".",
+    "example": {
+      "konspekt": "1. … 2. … 3. …",
+      "topic": "Hoffnung",
+      "material": "Name des Materials",
+      "point": "Der erste Hauptpunkt",
+      "summary": "Zwei, drei Sätze.",
+      "transcript": "[0:00] Wort für Wort…\n\n[1:04] …",
+      "quote": "genaue Worte aus dem Transkript",
+      "was": "was falsch ist",
+      "right": "was richtig ist"
+    }
+  }
+}

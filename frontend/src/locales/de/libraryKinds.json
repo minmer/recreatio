@@ -520,6 +520,42 @@
       "targetWords": {
         "label": "Ziel-Wortzahl",
         "says": "Wie viele Wörter er haben soll"
+      },
+      "kinds": {
+        "label": "Art und Anlass",
+        "says": "Eine Predigt: \"sunday\", \"weekday\", \"feast\", \"retreat\", \"roraty\", \"lent\", \"funeral\", \"wedding\", \"baptism\", \"jubilee\", \"conference\", \"other\" — mehrere sind möglich, eigene Worte erlaubt"
+      },
+      "audience": {
+        "label": "Hörer",
+        "says": "Für wen: \"children\", \"youth\", \"adults\", \"elderly\", \"men\", \"women\" oder der Name einer Gemeinschaft. Ein Teil einer Struktur bekommt es von seiner Stelle (der Variante)."
+      },
+      "topics": {
+        "label": "Themen",
+        "says": "Freie Tags. Zuerst die schon benutzten Worte, dann neue."
+      },
+      "about": {
+        "label": "Wissenseinträge",
+        "says": "Worum es geht, als Einträge der Wissensbasen: \"@name\" oder Kennungen"
+      },
+      "litDay": {
+        "label": "Liturgischer Tag",
+        "says": "Nur, wenn er vom Tag des Datums abweicht: \"Zeit-Woche-Wochentag\" (Zeiten advent, christmas, ordinary, lent, holy_week, triduum, easter, easter_octave; Wochentag 1–7, Sonntag ist 7), z. B. \"advent-3-7\", ein fester Tag \"12-17\" oder ein Fest wie \"roman.christmas\", \"roman.ascension\", \"roman.assumption\". Fehlt er, rechnet ihn die App aus dem Datum."
+      },
+      "litCycle": {
+        "label": "Lesejahr",
+        "says": "\"A\", \"B\", \"C\" (Sonntage) oder \"I\", \"II\" (Wochentage); fehlt es, aus dem Datum gerechnet"
+      },
+      "konspekt": {
+        "label": "Konspekt",
+        "says": "Nach dem Predigen geschrieben: worum es ging und wie es gebaut war, kurz — für Besucher sichtbar"
+      },
+      "materials": {
+        "label": "Weitere Materialien",
+        "says": "Links, Dateien, Quellen, eigene Texte, Bilder, ein Handzettel. Was ein Import weglässt, bleibt."
+      },
+      "parallels": {
+        "label": "Paralleles",
+        "says": "Andere Predigten und Texte, die neben diese gehören. Was ein Import weglässt, bleibt."
       }
     }
   },
@@ -595,6 +631,14 @@
       "homework": {
         "label": "Aufgabe für die Klasse",
         "says": "Nur eine Stunde in einer Klasse: Hausaufgabe oder was die Klasse vorbereiten soll"
+      },
+      "recordings": {
+        "label": "Aufnahmen (Dateien)",
+        "says": "Hochgeladene Aufnahmen; eine Aufnahme anderswo steht in \"audio\" oder \"video\""
+      },
+      "corrections": {
+        "label": "Fehler und Berichtigungen",
+        "says": "Was am Gesagten falsch oder ungenau war und was stimmt — öffentlich, an seiner Stelle gezeigt. Was ein Import weglässt, bleibt."
       }
     }
   },
@@ -604,7 +648,9 @@
     "collection": "Sammlung",
     "article": "Artikel",
     "program": "Lehrplan",
-    "other": "Andere"
+    "other": "Andere",
+    "retreat": "Exerzitien",
+    "roraty": "Rorate"
   },
   "projectStatus": {
     "planned": "Geplant",
@@ -1542,6 +1588,234 @@
         "label": "Vorlage (JSON)",
         "says": "Die Vorlage als Dokument recreatio/work-template"
       }
+    }
+  },
+  "sermonKinds": {
+    "sunday": "Sonntag",
+    "weekday": "Wochentag",
+    "feast": "Fest",
+    "retreat": "Exerzitien",
+    "roraty": "Rorate",
+    "lent": "Fastenpredigt",
+    "funeral": "Beerdigung",
+    "wedding": "Trauung",
+    "baptism": "Taufe",
+    "jubilee": "Jubiläum",
+    "conference": "Vortrag",
+    "other": "Andere"
+  },
+  "audiences": {
+    "children": "Kinder",
+    "youth": "Jugendliche",
+    "adults": "Erwachsene",
+    "elderly": "Senioren",
+    "men": "Männer",
+    "women": "Frauen"
+  },
+  "litCycles": {
+    "A": "Lesejahr A",
+    "B": "Lesejahr B",
+    "C": "Lesejahr C",
+    "I": "Wochentage I",
+    "II": "Wochentage II"
+  },
+  "materialKinds": {
+    "link": "Link",
+    "file": "Datei",
+    "source": "Quelle",
+    "text": "Eigener Text",
+    "picture": "Bild",
+    "handout": "Handzettel"
+  },
+  "parallelKinds": {
+    "audience": "Gleiches Thema, andere Hörer",
+    "same-day": "Gehörte dazu",
+    "reading": "Gleiche Lesung",
+    "earlier": "Früher",
+    "later": "Später",
+    "related": "Verwandt"
+  },
+  "correctionKinds": {
+    "error": "Fehler",
+    "imprecise": "Ungenau",
+    "slip": "Versprecher",
+    "update": "Aktualisierung"
+  },
+  "termKinds": {
+    "term": "Begriff",
+    "character": "Figur",
+    "symbol": "Symbol",
+    "story": "Geschichte"
+  },
+  "sermonItem": {
+    "id": {
+      "label": "Kennung",
+      "says": "Eine kurze Kennung, fest innerhalb der Liste; fehlt sie, vergibt die App eine. Ein Eintrag mit bekannter Kennung ersetzt den alten."
+    },
+    "proposed": {
+      "label": "Vorgeschlagen",
+      "says": "Setzt die App: \"yes\" — von einem Import vorgeschlagen und vom Autor nicht geprüft; so etwas wird nie veröffentlicht. Weglassen."
+    }
+  },
+  "materialItem": {
+    "kind": {
+      "label": "Was es ist",
+      "says": "\"link\", \"file\", \"source\" (Eintrag der Bibliothek), \"text\" (eigener Text), \"picture\" oder \"handout\""
+    },
+    "label": {
+      "label": "Name",
+      "says": "So sieht es der Besucher"
+    },
+    "url": {
+      "label": "Adresse",
+      "says": "Die Adresse eines Links"
+    },
+    "ref": {
+      "label": "Eintrag",
+      "says": "Eine Quelle, ein Zitat, ein eigener Text oder ein Wissenseintrag: \"@schlüssel\" oder Kennung"
+    },
+    "file": {
+      "label": "Datei",
+      "says": "Eine hochgeladene Datei (Upload in der App; im Import weglassen)"
+    },
+    "note": {
+      "label": "Notiz",
+      "says": "Wozu es gut ist, in einem Satz"
+    }
+  },
+  "parallelItem": {
+    "ref": {
+      "label": "Predigt oder Text",
+      "says": "Der andere Text: \"@schlüssel\" oder Kennung"
+    },
+    "relation": {
+      "label": "Beziehung",
+      "says": "\"audience\" (gleiches Thema, andere Hörer), \"same-day\" (gehörte dazu), \"reading\" (gleiche Lesung), \"earlier\", \"later\" oder \"related\". Varianten desselben Tages und Predigten zur gleichen Lesung findet die App selbst; nenne nur, was sie nicht wissen kann."
+    },
+    "note": {
+      "label": "Notiz",
+      "says": "Warum es hierher gehört"
+    }
+  },
+  "termItem": {
+    "term": {
+      "label": "Wort",
+      "says": "Der Begriff, die Figur oder das Symbol"
+    },
+    "kind": {
+      "label": "Art",
+      "says": "\"term\", \"character\", \"symbol\" oder \"story\""
+    },
+    "says": {
+      "label": "Bedeutung",
+      "says": "Was es in dieser Reihe bedeutet — einmal gesagt, gültig für jeden Teil"
+    }
+  },
+  "recordingItem": {
+    "label": {
+      "label": "Name",
+      "says": "z. B. „Audio“, „Video“, „Zweite Messe“"
+    },
+    "file": {
+      "label": "Datei",
+      "says": "Die hochgeladene Aufnahme (Upload in der App; im Import weglassen)"
+    }
+  },
+  "correctionItem": {
+    "at": {
+      "label": "Zeit",
+      "says": "Die Stelle in der Aufnahme (mm:ss)"
+    },
+    "quote": {
+      "label": "Wortlaut",
+      "says": "Ein paar Worte aus der Mitschrift, genau wie dort — dort steht die Berichtigung"
+    },
+    "was": {
+      "label": "Was falsch war",
+      "says": "Was falsch oder ungenau war, in einem Satz"
+    },
+    "right": {
+      "label": "Richtig ist",
+      "says": "Die richtige Aussage, mit Quelle, wenn es eine gibt"
+    },
+    "kind": {
+      "label": "Art",
+      "says": "\"error\", \"imprecise\", \"slip\" (Versprecher) oder \"update\""
+    }
+  },
+  "shared": {
+    "intro": {
+      "label": "Einführung",
+      "says": "Struktur von Predigten: die Einführung für jede Predigt unter dieser Stelle — einmal geschrieben, öffentlich"
+    },
+    "konspekt": {
+      "label": "Gemeinsamer Konspekt",
+      "says": "Der Konspekt des Ganzen oder der gemeinsame Kern dieses Tages — einmal geschrieben, öffentlich"
+    },
+    "readings": {
+      "label": "Gemeinsame Lesungen",
+      "says": "Bibelstellen für jede Predigt unter dieser Stelle, z. B. \"Lk 15,11-32\""
+    },
+    "terms": {
+      "label": "Begriffe, Figuren, Symbole",
+      "says": "Was jeder Teil benutzt — einmal gesagt, öffentlich"
+    },
+    "materials": {
+      "label": "Gemeinsame Materialien",
+      "says": "Materialien für jede Predigt unter dieser Stelle. Was ein Import weglässt, bleibt."
+    },
+    "tags": {
+      "label": "Hörer dieser Stelle",
+      "says": "Für einen Teil ausserhalb der Aufteilung (eine zusätzliche Predigt): \"men\", \"women\", eine Gemeinschaft …; eine Variante sagt ihre Hörer schon"
+    },
+    "kinds": {
+      "label": "Art der Predigten",
+      "says": "Arten, die jede Predigt dieser Struktur hat (\"retreat\", \"roraty\" …) — einmal gesagt, geerbt"
+    },
+    "topics": {
+      "label": "Themen des Ganzen",
+      "says": "Tags, die jede Predigt dieser Struktur hat — geerbt"
+    }
+  },
+  "publication": {
+    "label": "Veröffentlichung",
+    "plural": "Veröffentlichungen",
+    "says": "Die öffentliche Fassung einer Predigt oder einer Struktur, von der App gebaut. Nie von Hand oder durch einen Import geschrieben.",
+    "fields": {
+      "of": {
+        "label": "Entstanden aus",
+        "says": "\"text\" oder \"project\""
+      },
+      "title": {
+        "label": "Titel",
+        "says": "Der Titel"
+      },
+      "date": {
+        "label": "Datum",
+        "says": "Wann gepredigt wurde"
+      },
+      "publishedAt": {
+        "label": "Veröffentlicht",
+        "says": "Wann veröffentlicht"
+      },
+      "files": {
+        "label": "Dateien",
+        "says": "Die öffentlichen Kopien der Dateien"
+      },
+      "source": {
+        "label": "Original",
+        "says": "Die Kennung des Eintrags, aus dem sie entstand"
+      }
+    }
+  },
+  "publicationFile": {
+    "from": {
+      "label": "Kopie von",
+      "says": "Die Datei, aus der kopiert wurde"
+    },
+    "file": {
+      "label": "Datei",
+      "says": "Die öffentliche Datei"
     }
   }
 }

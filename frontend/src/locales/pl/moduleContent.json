@@ -951,5 +951,26 @@
       "symbolShapes": "Elementy części (jak w \"elements\")",
       "elements": "Elementy rysunku, od tyłu do przodu — każdy z położeniem, wyglądem, ruchem (\"motion\") i — do poruszania — wyrażeniami, \"drag\", \"tap\", \"show\", \"repeat\""
     }
+  },
+  "sermons": {
+    "label": "Lektorium — kazania",
+    "use": "Opublikowane kazania do słuchania i czytania: według roku liturgicznego, Pisma Świętego, rekolekcji lub cyklu, słuchaczy i tematu, z wyszukiwaniem. Każde otwiera się z nagraniem, transkrypcją, konspektem, sprostowaniami i materiałami. Co się tu pojawia, wybierasz w Skryptorium, w zakładce „Kazania” → „Publikacja”.",
+    "title": "Nagłówek",
+    "titleHint": "np. Lektorium",
+    "scriptorium": "Publiczne Skryptorium",
+    "view": "Na początek",
+    "viewHint": "nowe, rok, czytania, cykle albo tematy — odwiedzający może przełączyć",
+    "kind": "Tylko ten rodzaj",
+    "kindHint": "klucz rodzaju, np. sunday, retreat, roraty, funeral",
+    "audience": "Tylko dla tych słuchaczy",
+    "audienceHint": "np. children, youth, adults, men",
+    "topic": "Tylko ten temat",
+    "topicHint": "słowo z tematów",
+    "series": "Tylko te rekolekcje albo cykl",
+    "seriesHint": "identyfikator — z adresu otwartego cyklu",
+    "missing": "Wybierz publiczne Skryptorium.",
+    "showsStrip": "Najnowsze kazanie.",
+    "showsTall": "Cała sala: wyszukiwanie, filtry, widoki według roku, Pisma, cyklu i tematu; kazanie otwiera się na miejscu.",
+    "showsBlock": "Najnowsze kazania z krótkim opisem."
   }
 }

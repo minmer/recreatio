@@ -1,0 +1,446 @@
+{
+  "tab": "Sermons",
+  "count": {
+    "one": "{count} sermon",
+    "other": "{count} sermons"
+  },
+  "saveFailed": "That could not be saved.",
+  "uploadFailed": "The file could not be uploaded.",
+  "uploading": "Uploading…",
+  "modes": {
+    "label": "What you are doing",
+    "capture": "Record",
+    "write": "Write",
+    "describe": "Describe",
+    "organize": "Organize",
+    "publish": "Publish",
+    "unchecked": "sermons with proposals to check",
+    "changed": "changed since publishing"
+  },
+  "modeSays": {
+    "capture": "Add recordings and transcripts — many at once. The rest can wait.",
+    "write": "The plan and the text before preaching.",
+    "describe": "One sermon after preaching: what it was about, what to correct, what belongs with it.",
+    "organize": "Retreats, series and tags — for many sermons at once.",
+    "publish": "What is public, what has changed, and what is still missing."
+  },
+  "write": {
+    "new": "New sermon"
+  },
+  "list": {
+    "label": "Sermons",
+    "search": "Search sermons",
+    "filter": "Show",
+    "only": {
+      "all": "All",
+      "unchecked": "With proposals to check",
+      "undescribed": "Without an outline"
+    },
+    "empty": "No sermons yet. Start with “Record”: a recording is enough.",
+    "none": "Nothing matches.",
+    "choose": "Choose a sermon from the list.",
+    "back": "‹ All sermons"
+  },
+  "fields": {
+    "kinds": "Kind and occasion",
+    "audience": "Audience",
+    "topics": "Topics",
+    "about": "About (from Knowledge)",
+    "day": "Liturgical day",
+    "cycle": "Year",
+    "readings": "Readings",
+    "place": "Place",
+    "occasion": "Occasion"
+  },
+  "readings": {
+    "placeholder": "e.g. Is 49:8-15; John 6:24-35"
+  },
+  "day": {
+    "none": "— no day —",
+    "fromDate": "from the date: {day}",
+    "saturday": "Saturday evening? Then it belongs to:"
+  },
+  "proposal": {
+    "mark": "Proposal — not checked",
+    "check": "Checked",
+    "checkAll": "Everything checked",
+    "count": {
+      "one": "{count} proposal to check",
+      "other": "{count} proposals to check"
+    },
+    "says": "An import brought this. Until you check it, it is not published."
+  },
+  "capture": {
+    "drop": "Drop recordings and transcripts here",
+    "choose": "Choose files",
+    "blank": "Without a file",
+    "hint": "Files with the same name belong together (a recording and its transcript). The date is read from the name. Up to 50 MB for each file — put a longer recording elsewhere and paste its address.",
+    "noFiles": "no file",
+    "fileDate": "Date of the file — check it.",
+    "slot": "Place in a retreat or series",
+    "noSlot": "— none —",
+    "paste": "Transcript or the address of a recording",
+    "transcriptReady": {
+      "one": "Transcript: {count} word",
+      "other": "Transcript: {count} words"
+    },
+    "url": "Address of the recording",
+    "tooBig": "Larger than 50 MB: {names}. Put it elsewhere and paste its address.",
+    "skipped": {
+      "one": "{count} file is neither a recording nor a transcript — skipped.",
+      "other": "{count} files are neither recordings nor transcripts — skipped."
+    },
+    "uploading": "Uploading {n} of {total}…",
+    "save": {
+      "one": "Save {count} sermon",
+      "other": "Save {count} sermons"
+    },
+    "done": {
+      "one": "{count} sermon saved",
+      "other": "{count} sermons saved"
+    },
+    "next": "Saved. Next: describe them — an AI can prepare the outline, corrections and tags from the transcript."
+  },
+  "transcript": {
+    "placeholder": "Paste the transcript (also with times, or SRT/VTT subtitles)",
+    "read": "Show as text"
+  },
+  "recording": {
+    "label": "Name (e.g. part 1)",
+    "add": "Add a recording",
+    "audio": "Sound from the internet",
+    "video": "Film from the internet"
+  },
+  "describe": {
+    "recording": "Recording",
+    "noDelivery": "Not preached yet, or nothing recorded.",
+    "addDelivery": "Add recording or transcript",
+    "another": "Preached again",
+    "files": "Date, place, files",
+    "coverage": "Plan and what was said",
+    "konspektHint": "What it was about and how it was built — short.",
+    "konspektPlaceholder": "1. Where we begin…\n2. …",
+    "tags": "Tags",
+    "parallelsHint": "The same theme for others, a conference that went with it, a related text. Sermons on the same reading appear by themselves.",
+    "shared": "In a structure",
+    "sharedHint": "What is shared is written once, at the whole or at the day; visitors see it here too. Change it in “Organize”."
+  },
+  "material": {
+    "kind": "Kind of material",
+    "label": "Name",
+    "url": "Address",
+    "note": "Why it is here",
+    "addLink": "Link",
+    "addSource": "Source",
+    "addText": "Own text",
+    "addFile": "File or picture"
+  },
+  "parallel": {
+    "relation": "How it belongs",
+    "note": "Note",
+    "add": "Add"
+  },
+  "correction": {
+    "kind": "Kind of correction",
+    "quote": "The words in the transcript",
+    "was": "What was wrong or imprecise",
+    "right": "What is right",
+    "add": "Correction at this moment",
+    "hint": "Takes the time of the player and the words you marked in the transcript. Visitors see corrections."
+  },
+  "term": {
+    "term": "Name",
+    "kind": "What it is",
+    "says": "In one or two sentences",
+    "add": "Add character, symbol or term"
+  },
+  "shared": {
+    "intro": "Introduction",
+    "introPlaceholder": "What all parts have in common",
+    "konspekt": "Outline",
+    "konspektPlaceholder": "The theme and how it unfolds",
+    "readings": "Shared readings",
+    "terms": "Characters, symbols, key terms",
+    "materials": "Shared materials",
+    "tags": "Tags of the whole",
+    "only": "Only for",
+    "onlyHint": "For an extra sermon outside the days (e.g. only for men)."
+  },
+  "ai": {
+    "summary": "Prepare with an AI",
+    "lead": "Copy the request into your own chat with an AI (attach the recording if there is no transcript yet) and paste its answer here. Everything it proposes waits for your check.",
+    "import": "Import as proposals",
+    "checkNow": "Proposals are marked — check them one by one."
+  },
+  "missing": {
+    "recording": "no recording",
+    "konspekt": "no outline",
+    "kinds": "no tags",
+    "audience": "no audience",
+    "day": "no liturgical day",
+    "readings": "readings not linked",
+    "unchecked": "proposals to check"
+  },
+  "organize": {
+    "structures": "Retreats and series",
+    "list": "All sermons",
+    "new": "New retreat or series",
+    "type": "What it is",
+    "parts": "How many days or parts",
+    "day": "Day",
+    "audiences": "Separate sermons for",
+    "audiencesHint": "Each day gets a place for every audience; leave it empty for one sermon a day. More can be added later.",
+    "make": "Create",
+    "made": "Created",
+    "sermonHere": "Sermon in this place",
+    "gap": "— no sermon yet —",
+    "open": "describe",
+    "onlyFor": "only: {audience}",
+    "sharedWhole": "Shared by the whole",
+    "sharedHas": "Shared parts",
+    "sharedAdd": "Add shared parts",
+    "asWork": "Open as a work",
+    "publish": "Publish",
+    "addStep": "Add: {level}",
+    "addExtra": "Add an extra sermon",
+    "addAudience": "Add an audience…",
+    "extraFor": "For whom",
+    "extraTitle": "Only for: {audience}",
+    "removeTitle": "Remove “{title}” from the structure?",
+    "removeBody": "Only the empty place and its shared parts disappear. Sermons stay.",
+    "gaps": "What is missing",
+    "unplaced": "in no retreat or series",
+    "pickAll": "Choose all",
+    "pickNone": "Choose none",
+    "picked": {
+      "one": "{count} chosen",
+      "other": "{count} chosen"
+    },
+    "field": "Which tags",
+    "addTags": "Add to all chosen",
+    "dropTags": "Take away",
+    "tagged": {
+      "one": "{count} sermon changed",
+      "other": "{count} sermons changed"
+    },
+    "checked": {
+      "one": "{count} sermon checked",
+      "other": "{count} sermons checked"
+    }
+  },
+  "publish": {
+    "target": "Where visitors read",
+    "chooseTarget": "— choose —",
+    "targetHint": "A public edition of the sermon is made there; the original with your notes stays here.",
+    "noTarget": "To publish, you need a Scriptorium in a public area (one that the page’s visitors may read) where you can write.",
+    "makeTarget": "Open the Scriptoria",
+    "waiting": "This Scriptorium does not show anything to visitors yet: its older entries wait for your decision. Letting them be seen applies to everything in it.",
+    "settle": "Let visitors see this Scriptorium",
+    "counting": "Comparing with what is public…",
+    "working": "Publishing…",
+    "copying": "Copying files: {n} of {total}…",
+    "failed": "Publishing did not work. Nothing was changed.",
+    "fileClosed": "The file “{name}” could not be opened.",
+    "done": {
+      "one": "{count} sermon is public",
+      "other": "{count} sermons are public"
+    },
+    "withdrawn": {
+      "one": "{count} sermon withdrawn",
+      "other": "{count} sermons withdrawn"
+    },
+    "publish": "Publish",
+    "refresh": "Publish the changes",
+    "withdraw": "Withdraw",
+    "withdrawTitle": {
+      "one": "Withdraw {count} sermon from the public?",
+      "other": "Withdraw {count} sermons from the public?"
+    },
+    "withdrawBody": "Visitors no longer see it and links to it stop working. The original stays untouched.",
+    "publishPicked": {
+      "one": "Publish {count}",
+      "other": "Publish {count}"
+    },
+    "whole": {
+      "one": "Publish the whole ({count})",
+      "other": "Publish the whole ({count})"
+    },
+    "ofAll": "public: {open} of {all}",
+    "state": {
+      "private": "private",
+      "public": "public",
+      "changed": "public, changed since"
+    },
+    "show": {
+      "all": "All",
+      "private": "Not public yet",
+      "changed": "Changed since publishing",
+      "public": "Public and current"
+    },
+    "previewSays": "This is what a visitor will see:",
+    "previewOnly": "In the preview the list does not open.",
+    "leftUnchecked": {
+      "one": "{count} unchecked proposal stays out",
+      "other": "{count} unchecked proposals stay out"
+    },
+    "leftRefs": "Not public, so not linked: {titles}",
+    "derived": "This is a public edition of a sermon; it is made from the original and is not edited here."
+  },
+  "box": {
+    "title": "Sermon",
+    "make": "This is a sermon: add tags and an outline"
+  },
+  "player": {
+    "listen": "Listen",
+    "watch": "Watch",
+    "loading": "Loading the recording…",
+    "failed": "The recording could not be opened.",
+    "external": "Open the recording"
+  },
+  "page": {
+    "said": "Recording",
+    "which": "When",
+    "transcript": "Transcript",
+    "konspekt": "Outline",
+    "summary": "In short",
+    "correction": "Correction",
+    "corrections": "Corrections",
+    "materials": "Materials",
+    "parallels": "Belongs with it",
+    "prepared": "Prepared text",
+    "sharedWhole": "Shared by the whole",
+    "sharedPart": "Shared by this part",
+    "sameReadingEarlier": "earlier, on the same reading",
+    "sameReadingLater": "later, on the same reading",
+    "inStructure": "In this retreat or series",
+    "whole": "The whole: {title}",
+    "previous": "Previous",
+    "next": "Next",
+    "otherAudience": "The same day for:",
+    "part": "Part",
+    "position": "{level} {index} of {count}",
+    "positionShort": "{level} {index}",
+    "cycle": "Year {cycle}",
+    "tags": "Tags — show more like this",
+    "copyLink": "Copy link",
+    "copyMoment": "Copy link to {time}",
+    "linkCopied": "Link copied",
+    "momentCopied": "Link to {time} copied",
+    "fileFailed": "The file could not be opened."
+  },
+  "room": {
+    "notPublic": "These sermons are not public yet.",
+    "empty": "No sermons have been published yet.",
+    "gone": "This sermon is not public (any more).",
+    "none": "No sermon matches.",
+    "back": "‹ All sermons",
+    "search": "Search title and words",
+    "bible": "Passage, e.g. John 6",
+    "filters": "Filters",
+    "any": "any",
+    "clear": "clear filters",
+    "copyList": "copy link to this list",
+    "more": "Show more",
+    "recorded": "recording",
+    "filter": {
+      "day": "Liturgical day",
+      "cycle": "Year",
+      "kind": "Kind",
+      "audience": "For whom",
+      "topic": "Topic",
+      "series": "Retreat or series"
+    },
+    "views": {
+      "new": "Newest",
+      "year": "Liturgical year",
+      "readings": "Scripture",
+      "series": "Retreats and series",
+      "topics": "Topics"
+    },
+    "without": {
+      "new": "Other",
+      "year": "Outside the liturgical year",
+      "readings": "Without readings",
+      "series": "Single sermons",
+      "topics": "Without a topic"
+    }
+  },
+  "seasons": {
+    "advent": "Advent",
+    "christmas": "Christmas",
+    "ordinary": "Ordinary Time",
+    "lent": "Lent",
+    "holy_week": "Holy Week",
+    "triduum": "Easter Triduum",
+    "easter": "Easter",
+    "feast": "Feasts and saints"
+  },
+  "days": {
+    "adventSunday": "{no} Sunday of Advent",
+    "adventWeekday": "{weekday}, {no} week of Advent",
+    "christmasSunday": "{no} Sunday after Christmas",
+    "christmasWeekday": "{weekday} in the Christmas season",
+    "ordinarySunday": "{no} Sunday in Ordinary Time",
+    "ordinaryWeekday": "{weekday}, {no} week in Ordinary Time",
+    "ash": "Ash Wednesday",
+    "afterAsh": "{weekday} after Ash Wednesday",
+    "lentSunday": "{no} Sunday of Lent",
+    "lentWeekday": "{weekday}, {no} week of Lent",
+    "palm": "Palm Sunday",
+    "holyWeek": "{weekday} of Holy Week",
+    "triduum4": "Holy Thursday",
+    "triduum5": "Good Friday",
+    "triduum6": "Easter Vigil",
+    "easterDay": "Easter Sunday",
+    "mercy": "Divine Mercy Sunday",
+    "easterOctave": "{weekday} in the Octave of Easter",
+    "easterSunday": "{no} Sunday of Easter",
+    "easterWeekday": "{weekday}, {no} week of Easter"
+  },
+  "feasts": {
+    "roman_immaculate-conception": "Immaculate Conception",
+    "roman_christmas": "Christmas",
+    "roman_holy-family": "Holy Family",
+    "roman_mary-mother": "Mary, Mother of God",
+    "roman_epiphany": "Epiphany",
+    "roman_baptism": "Baptism of the Lord",
+    "roman_joseph": "Saint Joseph",
+    "roman_annunciation": "Annunciation of the Lord",
+    "roman_ascension": "Ascension of the Lord",
+    "PL_queen-mary": "Mary, Queen of Poland",
+    "roman_pentecost": "Pentecost",
+    "roman_trinity": "Most Holy Trinity",
+    "roman_corpus-christi": "Corpus Christi",
+    "roman_sacred-heart": "Sacred Heart of Jesus",
+    "roman_assumption": "Assumption of Mary",
+    "roman_all-saints": "All Saints",
+    "roman_all-souls": "All Souls",
+    "roman_christ-king": "Christ the King"
+  },
+  "prompt": {
+    "intro": "You help a preacher describe a sermon that has already been preached. The sermon: {about}.\nWork only from the recording or the transcript below; do not invent anything that was not said. Write in the language of the sermon. Your answer is ONE JSON document — the author imports it and checks every proposal before it becomes public.",
+    "tasks": "What to prepare:\n1. \"konspekt\" — what the sermon was about and how it was built: a short numbered list with the main thought of each step.\n2. \"corrections\" — places that were wrong or imprecise (facts, quotations, references, slips of the tongue). For each: \"at\" (time, e.g. \"6:12\"), \"quote\" (the exact words from the transcript), \"was\" (what is wrong), \"right\" (what is correct), \"kind\": {corrections}. Correct only what you can justify; no corrections is a good answer.\n3. Tags: \"kinds\" — {kinds}; \"audience\" — {audiences}; \"topics\" — at most 5 short words. \"readings\" — passages the sermon speaks about.\n4. \"materials\" — works, links and documents mentioned in the sermon; never invent an address.\n5. \"parallels\" — sermons from the list below that belong with it, \"relation\": {relations}.\n6. \"summary\" — 2–3 sentences for a visitor.",
+    "noPlan": "Nothing was written down before. Also prepare \"plan\": the points as they were preached (text, depth 0 for a main point, 1 for what stands under it).",
+    "hasPlan": "The plan prepared before preaching (leave it as it is; say in \"coverage\" which point was said, changed or left out, and in \"added\" what came in addition):",
+    "topics": "Topics already in use — take these words where they fit: {topics}.",
+    "structures": "Retreats and series with their places. If this sermon clearly belongs in a free place, add an entry of kind \"node\" with the id of that node and \"text\": the id of the sermon. If you are not sure, leave it out.",
+    "free": "FREE",
+    "taken": "taken: {title}",
+    "near": "Other sermons on the same reading:",
+    "shape": "The shape of the answer (keep the ids exactly; leave out what you have nothing for):",
+    "fields": "Fields:",
+    "transcript": "The transcript:",
+    "noTranscript": "There is no transcript yet. The recording is attached: first write it down word for word in \"transcript\", a new paragraph about every minute, each beginning with its time, e.g. \"[2:35]\".",
+    "example": {
+      "konspekt": "1. … 2. … 3. …",
+      "topic": "hope",
+      "material": "name of the material",
+      "point": "The first main point",
+      "summary": "Two or three sentences.",
+      "transcript": "[0:00] Word for word…\n\n[1:04] …",
+      "quote": "exact words from the transcript",
+      "was": "what is wrong",
+      "right": "what is right"
+    }
+  }
+}

@@ -211,9 +211,10 @@ export interface SeatRow {
 /**
  * Die Plätze eines Bereichs — mit geöffneten Namen (0097): die Kopie unter dem
  * Schlüssel des Bereichs, sonst (in einem jawny Bereich) die eigene des Platzes,
- * an die die Kanzlei über ihre Annahme kommt.
+ * an die die Kanzlei über ihre Annahme kommt. `only`: nur diese Plätze (Kennungen klein
+ * geschrieben) — ein Name ohne Kopie für die Kanzlei kostet je Platz eine RSA-Operation.
  */
-export async function loadSeats(areaId: string): Promise<{ seats: readonly SeatRow[] }> {
+export async function loadSeats(areaId: string, only?: ReadonlySet<string>): Promise<{ seats: readonly SeatRow[] }> {
   const got = await call<{ seats: readonly SeatRow[] }>(`/workspace/area/${encodeURIComponent(areaId)}/seats`);
   let intake: Promise<Uint8Array | null> | null = null;
   const intakeKey = () => (intake ??= (async () => {
@@ -222,7 +223,7 @@ export async function loadSeats(areaId: string): Promise<{ seats: readonly SeatR
   })().catch(() => null));
 
   return {
-    seats: await Promise.all(got.seats.map(async (row) => {
+    seats: await Promise.all(got.seats.filter((row) => only === undefined || only.has(row.seatId.toLowerCase())).map(async (row) => {
       let name = await openSeatName({ ...row, areaId });
       if (name === null && row.ownNameSealed != null) {
         const areaKey = row.origin === 'self' ? undefined : await nameKey(areaId, row.epoch).catch(() => undefined);

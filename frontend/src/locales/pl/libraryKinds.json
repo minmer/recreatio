@@ -520,6 +520,42 @@
       "targetWords": {
         "label": "Docelowa liczba słów",
         "says": "Ile słów ma mieć"
+      },
+      "kinds": {
+        "label": "Rodzaj i okazja",
+        "says": "Kazanie: \"sunday\", \"weekday\", \"feast\", \"retreat\", \"roraty\", \"lent\", \"funeral\", \"wedding\", \"baptism\", \"jubilee\", \"conference\", \"other\" — może być kilka; własne słowa dozwolone"
+      },
+      "audience": {
+        "label": "Słuchacze",
+        "says": "Dla kogo: \"children\", \"youth\", \"adults\", \"elderly\", \"men\", \"women\" albo nazwa wspólnoty. Część struktury bierze to ze swojego miejsca (wariantu)."
+      },
+      "topics": {
+        "label": "Tematy",
+        "says": "Wolne tagi. Najpierw słowa już używane, dopiero potem nowe."
+      },
+      "about": {
+        "label": "Wpisy wiedzy",
+        "says": "O czym jest kazanie — wpisy baz wiedzy: \"@nazwa\" albo identyfikatory"
+      },
+      "litDay": {
+        "label": "Dzień liturgiczny",
+        "says": "Tylko gdy różni się od dnia z daty: \"okres-tydzień-dzień\" (okresy advent, christmas, ordinary, lent, holy_week, triduum, easter, easter_octave; dzień 1–7, niedziela to 7), np. \"advent-3-7\", stały dzień \"12-17\" albo święto, np. \"roman.christmas\", \"roman.ascension\", \"roman.assumption\". Pominięty — aplikacja wylicza go z daty."
+      },
+      "litCycle": {
+        "label": "Rok czytań",
+        "says": "\"A\", \"B\", \"C\" (niedziele) albo \"I\", \"II\" (dni powszednie); pominięty — wyliczany z daty"
+      },
+      "konspekt": {
+        "label": "Konspekt",
+        "says": "Pisany po wygłoszeniu: o czym było kazanie i jak było zbudowane, krótko — widzą go odwiedzający"
+      },
+      "materials": {
+        "label": "Materiały dodatkowe",
+        "says": "Odnośniki, pliki, źródła, własne teksty, obrazy, kartka do rozdania. Czego import nie podaje, to zostaje."
+      },
+      "parallels": {
+        "label": "Równoległe",
+        "says": "Inne kazania i teksty, które należą obok tego. Czego import nie podaje, to zostaje."
       }
     }
   },
@@ -595,6 +631,14 @@
       "homework": {
         "label": "Zadanie dla klasy",
         "says": "Tylko lekcja w klasie: zadanie domowe albo to, co klasa ma przygotować"
+      },
+      "recordings": {
+        "label": "Nagrania (pliki)",
+        "says": "Wgrane nagrania; nagranie gdzie indziej wpisz w \"audio\" albo \"video\""
+      },
+      "corrections": {
+        "label": "Błędy i poprawki",
+        "says": "Co w wypowiedzi było błędne albo nieprecyzyjne i jak jest poprawnie — publiczne, pokazywane w swoim miejscu. Czego import nie podaje, to zostaje."
       }
     }
   },
@@ -604,7 +648,9 @@
     "collection": "Zbiór",
     "article": "Artykuł",
     "program": "Program nauczania",
-    "other": "Inny"
+    "other": "Inny",
+    "retreat": "Rekolekcje",
+    "roraty": "Roraty"
   },
   "projectStatus": {
     "planned": "Planowany",
@@ -1542,6 +1588,234 @@
         "label": "Szablon (JSON)",
         "says": "Szablon jako dokument recreatio/work-template"
       }
+    }
+  },
+  "sermonKinds": {
+    "sunday": "Niedziela",
+    "weekday": "Dzień powszedni",
+    "feast": "Święto, uroczystość",
+    "retreat": "Rekolekcje",
+    "roraty": "Roraty",
+    "lent": "Kazanie pasyjne",
+    "funeral": "Pogrzeb",
+    "wedding": "Ślub",
+    "baptism": "Chrzest",
+    "jubilee": "Jubileusz",
+    "conference": "Konferencja",
+    "other": "Inne"
+  },
+  "audiences": {
+    "children": "Dzieci",
+    "youth": "Młodzież",
+    "adults": "Dorośli",
+    "elderly": "Seniorzy",
+    "men": "Mężczyźni",
+    "women": "Kobiety"
+  },
+  "litCycles": {
+    "A": "Rok A",
+    "B": "Rok B",
+    "C": "Rok C",
+    "I": "Rok I (dni powszednie)",
+    "II": "Rok II (dni powszednie)"
+  },
+  "materialKinds": {
+    "link": "Odnośnik",
+    "file": "Plik",
+    "source": "Źródło",
+    "text": "Własny tekst",
+    "picture": "Obraz",
+    "handout": "Kartka do rozdania"
+  },
+  "parallelKinds": {
+    "audience": "Ten sam temat, inni słuchacze",
+    "same-day": "Towarzyszące",
+    "reading": "To samo czytanie",
+    "earlier": "Wcześniejsze",
+    "later": "Późniejsze",
+    "related": "Pokrewne"
+  },
+  "correctionKinds": {
+    "error": "Błąd",
+    "imprecise": "Nieprecyzyjnie",
+    "slip": "Przejęzyczenie",
+    "update": "Aktualizacja"
+  },
+  "termKinds": {
+    "term": "Pojęcie",
+    "character": "Postać",
+    "symbol": "Symbol",
+    "story": "Historia"
+  },
+  "sermonItem": {
+    "id": {
+      "label": "Identyfikator",
+      "says": "Krótki identyfikator, stały na liście; pominięty — nada go aplikacja. Pozycja o znanym identyfikatorze zastępuje starą."
+    },
+    "proposed": {
+      "label": "Propozycja",
+      "says": "Ustawia aplikacja: \"yes\" — zaproponowane przez import i niesprawdzone przez autora; takiej pozycji nigdy się nie publikuje. Pomiń."
+    }
+  },
+  "materialItem": {
+    "kind": {
+      "label": "Co to jest",
+      "says": "\"link\", \"file\", \"source\" (wpis Biblioteki), \"text\" (własny tekst), \"picture\" albo \"handout\""
+    },
+    "label": {
+      "label": "Nazwa",
+      "says": "Tak widzi to odwiedzający"
+    },
+    "url": {
+      "label": "Adres",
+      "says": "Adres odnośnika"
+    },
+    "ref": {
+      "label": "Wpis",
+      "says": "Źródło, cytat, własny tekst albo wpis z bazy wiedzy: \"@klucz\" albo identyfikator"
+    },
+    "file": {
+      "label": "Plik",
+      "says": "Wgrany plik (wgrywa się go w aplikacji; w imporcie pomiń)"
+    },
+    "note": {
+      "label": "Notatka",
+      "says": "Do czego się przyda, jednym zdaniem"
+    }
+  },
+  "parallelItem": {
+    "ref": {
+      "label": "Kazanie albo tekst",
+      "says": "Drugi tekst: \"@klucz\" albo identyfikator"
+    },
+    "relation": {
+      "label": "Relacja",
+      "says": "\"audience\" (ten sam temat dla innych), \"same-day\" (towarzyszące), \"reading\" (to samo czytanie), \"earlier\", \"later\" albo \"related\". Warianty tego samego dnia i kazania do tego samego czytania aplikacja znajduje sama; podaj tylko to, czego nie może wiedzieć."
+    },
+    "note": {
+      "label": "Notatka",
+      "says": "Dlaczego tu należy"
+    }
+  },
+  "termItem": {
+    "term": {
+      "label": "Słowo",
+      "says": "Pojęcie, postać albo symbol"
+    },
+    "kind": {
+      "label": "Rodzaj",
+      "says": "\"term\", \"character\", \"symbol\" albo \"story\""
+    },
+    "says": {
+      "label": "Znaczenie",
+      "says": "Co znaczy w tej serii — powiedziane raz, ważne w każdej części"
+    }
+  },
+  "recordingItem": {
+    "label": {
+      "label": "Nazwa",
+      "says": "np. „Audio”, „Wideo”, „Druga Msza”"
+    },
+    "file": {
+      "label": "Plik",
+      "says": "Wgrane nagranie (wgrywa się je w aplikacji; w imporcie pomiń)"
+    }
+  },
+  "correctionItem": {
+    "at": {
+      "label": "Czas",
+      "says": "Miejsce w nagraniu (mm:ss)"
+    },
+    "quote": {
+      "label": "Słowa",
+      "says": "Kilka słów z zapisu, dokładnie tak jak tam stoją — przy nich pokaże się poprawka"
+    },
+    "was": {
+      "label": "Co było nie tak",
+      "says": "Co było błędne albo nieprecyzyjne, jednym zdaniem"
+    },
+    "right": {
+      "label": "Jak jest poprawnie",
+      "says": "Poprawne stwierdzenie, ze źródłem, jeśli jest"
+    },
+    "kind": {
+      "label": "Rodzaj",
+      "says": "\"error\", \"imprecise\", \"slip\" (przejęzyczenie) albo \"update\""
+    }
+  },
+  "shared": {
+    "intro": {
+      "label": "Wprowadzenie",
+      "says": "Struktura kazań: wprowadzenie dla każdego kazania pod tym miejscem — napisane raz, publiczne"
+    },
+    "konspekt": {
+      "label": "Wspólny konspekt",
+      "says": "Konspekt całości albo wspólny rdzeń tego dnia — napisany raz, publiczny"
+    },
+    "readings": {
+      "label": "Wspólne czytania",
+      "says": "Sigla dla każdego kazania pod tym miejscem, np. \"Łk 15,11-32\""
+    },
+    "terms": {
+      "label": "Pojęcia, postacie, symbole",
+      "says": "To, z czego korzysta każda część — powiedziane raz, publiczne"
+    },
+    "materials": {
+      "label": "Wspólne materiały",
+      "says": "Materiały dla każdego kazania pod tym miejscem. Czego import nie podaje, to zostaje."
+    },
+    "tags": {
+      "label": "Słuchacze tego miejsca",
+      "says": "Dla części poza podziałem (kazanie dodatkowe): \"men\", \"women\", wspólnota …; wariant sam mówi, dla kogo jest"
+    },
+    "kinds": {
+      "label": "Rodzaj kazań",
+      "says": "Rodzaje, które ma każde kazanie tej struktury (\"retreat\", \"roraty\" …) — powiedziane raz, dziedziczone"
+    },
+    "topics": {
+      "label": "Tematy całości",
+      "says": "Tagi, które ma każde kazanie tej struktury — dziedziczone"
+    }
+  },
+  "publication": {
+    "label": "Publikacja",
+    "plural": "Publikacje",
+    "says": "Publiczna wersja kazania albo struktury, zbudowana przez aplikację. Nigdy nie pisana ręcznie ani przez import.",
+    "fields": {
+      "of": {
+        "label": "Powstała z",
+        "says": "\"text\" albo \"project\""
+      },
+      "title": {
+        "label": "Tytuł",
+        "says": "Tytuł"
+      },
+      "date": {
+        "label": "Data",
+        "says": "Kiedy wygłoszono"
+      },
+      "publishedAt": {
+        "label": "Opublikowano",
+        "says": "Kiedy opublikowano"
+      },
+      "files": {
+        "label": "Pliki",
+        "says": "Publiczne kopie plików"
+      },
+      "source": {
+        "label": "Oryginał",
+        "says": "Identyfikator wpisu, z którego powstała"
+      }
+    }
+  },
+  "publicationFile": {
+    "from": {
+      "label": "Kopia",
+      "says": "Plik, z którego powstała kopia"
+    },
+    "file": {
+      "label": "Plik",
+      "says": "Publiczny plik"
     }
   }
 }

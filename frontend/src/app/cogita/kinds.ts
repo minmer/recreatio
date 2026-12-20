@@ -115,7 +115,9 @@ const TYPE_OF: Record<LibFieldType, FieldType> = {
   /* 2026-10-22 — Bausteine (`blocks`): seit 2026-10-23 ein Feldtyp von Nauka wie jeder andere. */
   blocks: 'blocks',
   /* 2026-10-26 — eine Datei der Bibliothek (in der Bibliothek nur in Listen: die Dateien der Nuty, die Spuren eines Nagrania). */
-  media: 'media'
+  media: 'media',
+  /* 2026-12-20 — Worte (Tags eines Kazanie): mehrere Zeilen. */
+  tags: 'line'
 };
 
 function fromLibrary(f: LibField): FieldDef {
@@ -125,7 +127,7 @@ function fromLibrary(f: LibField): FieldDef {
     key: f.key,
     get label() { return f.label; },
     type,
-    multi: f.type === 'refs',
+    multi: f.type === 'refs' || f.type === 'tags',
     uncertain: false,
     options: type === 'choice' ? (f.options ?? []).map((o) => ({ value: o.value, get label() { return o.label; } })) : undefined,
     to: type === 'ref' ? [...(f.to ?? [])] : undefined,

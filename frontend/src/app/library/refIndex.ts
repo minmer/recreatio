@@ -53,8 +53,9 @@ interface Ref {
 }
 
 /** Was nie als Verweis zählt: Buchhaltung der Cogita (Zusammenführungen, Einstellungen mit den Kennungen der Quellen). */
+/* 2026-12-20 — und eine Veröffentlichung: sie ist die Fassung eines Kazanie, das selbst schon zählt. */
 /* 2026-10-24 — und das Verzeichnis eines Quellentexts (`sourceText.ts`): es gehört zum Werk, es verweist nicht darauf. */
-const SKIP_KINDS: ReadonlySet<string> = new Set(['merge', 'settings', 'sourcetext', 'sourcepart']);
+const SKIP_KINDS: ReadonlySet<string> = new Set(['merge', 'settings', 'sourcetext', 'sourcepart', 'publication']);
 
 const MARKUP = /\[@|\|@/;
 

@@ -15,7 +15,7 @@
  * Gespeichert wird von selbst, wie jeder Eintrag (`LibraryEditor.tsx`).
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 
 import { rich, useT } from '../core/i18n';
 import { keysFor } from '../core/ringOf';
@@ -39,6 +39,9 @@ import {
   deliveriesOf, mediaFile, orphanCoverage, planOf, pointLine, pointNumbers, timeText,
   type AddedItem, type CoverageItem, type CoverageState
 } from './sermon';
+import { RecordingsEditor } from './sermons/SermonEditors';
+import { recordingsOf } from './sermons/sermonModel';
+import { SermonPlayer, usePlayer, type OpenFile } from './sermons/SermonPlayer';
 import { WritingArea } from './WritingTools';
 /* 0134 — die Lekcja in einer Klasse hat ihre Gestalt dort, wo auch die Schule sie zeigt. */
 import '../areas/school.css';
@@ -325,20 +328,33 @@ function LessonSection({ store, library, data, set, readOnly }: {
 
 /* -- Das ganze Formular ------------------------------------------------------------------------- */
 
-export function DeliveryForm({ store, library, entry, data, set, readOnly }: {
+/** Dateien des Skryptorium im Formular — derselbe Player wie in „Opis“. */
+function HostedRecordings({ store, data, media }: { store: LibraryStore; data: EntryData; media?: MutableRefObject<HTMLMediaElement | null> }) {
+  const only = useMemo(() => ({ recordings: data.recordings }), [data.recordings]);
+  const player = usePlayer(only);
+  const openFile = useCallback<OpenFile>((ref) => store.openFile(ref), [store]);
+  const handle = useMemo(() => (media === undefined ? player : { ...player, media }), [player, media]);
+  return <SermonPlayer data={only} player={handle} openFile={openFile} />;
+}
+
+export function DeliveryForm({ store, library, entry, data, set, commit, readOnly }: {
   store: LibraryStore;
   library: OpenLibrary;
   /** Das Wygłoszenie, wie es gerade im Editor steht. */
   entry: LibEntry;
   data: EntryData;
   set: (patch: EntryData) => void;
+  /** 2026-12-20 — sofort speichern (eine Datei liegt schon beim Dienst). */
+  commit?: (patch: EntryData) => void;
   readOnly: boolean;
 }) {
   const t = useT();
   const media = useRef<HTMLMediaElement | null>(null);
   const audio = str(data, 'audio');
   const video = str(data, 'video');
-  const file = mediaFile(audio) !== null || mediaFile(video) !== null;
+  /* 2026-12-20 — ein Nagranie als Datei dieses Skryptorium geht vor: seine Zeit zählt. */
+  const hosted = recordingsOf(data).length > 0;
+  const file = hosted || mediaFile(audio) !== null || mediaFile(video) !== null;
   const now = file ? () => (media.current === null ? null : media.current.currentTime) : null;
 
   return (
@@ -348,11 +364,13 @@ export function DeliveryForm({ store, library, entry, data, set, readOnly }: {
 
       <section className="lib-cover" aria-label={t('scriptorium.delivery.recording')}>
         <h2 className="wk-h2">{t('scriptorium.delivery.recording')}</h2>
-        <FieldList store={store} kind="delivery" data={data} set={set} readOnly={readOnly} only={['audio', 'video', 'duration']} />
+        <FieldList store={store} kind="delivery" data={data} set={set} readOnly={readOnly} only={['duration']} />
+        <RecordingsEditor store={store} data={data} set={set} commit={commit ?? set} readOnly={readOnly} />
+        <HostedRecordings store={store} data={data} media={hosted ? media : undefined} />
         {(audio !== '' || video !== '') && (
           <div className="lib-recordings">
-            {audio !== '' && <MediaPlayer url={audio} kind="audio" media={mediaFile(audio) !== null ? media : undefined} />}
-            {video !== '' && <MediaPlayer url={video} kind="video" media={mediaFile(audio) === null && mediaFile(video) !== null ? media : undefined} />}
+            {audio !== '' && <MediaPlayer url={audio} kind="audio" media={!hosted && mediaFile(audio) !== null ? media : undefined} />}
+            {video !== '' && <MediaPlayer url={video} kind="video" media={!hosted && mediaFile(audio) === null && mediaFile(video) !== null ? media : undefined} />}
           </div>
         )}
         {file && <p className="lib-cover-lead">{t('scriptorium.delivery.listenHint')}</p>}

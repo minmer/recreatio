@@ -13,7 +13,7 @@ import { createPortal } from 'react-dom';
 import { blocksKeyOf, blocksOf, THESIS_LIMIT } from './blocks';
 import { aboutLine, isAnswered, statementOf, statementRole } from './statement';
 import { citeSegs, newCiteState, originOf, refLabel, workBehind, type CiteState, type Seg } from './libraryCite';
-import { isSource, ownTitle, refTarget, str, type LibEntry, type Lookup } from './libraryKinds';
+import { isSource, isWithheld, ownTitle, refTarget, str, type LibEntry, type Lookup } from './libraryKinds';
 import { isTextColor, markdownNotesAcross, parseInline, parseMarkup, unreadable, walkBlocks, walkInline, type Block, type Inline } from './libraryMarkup';
 import { later } from '../ui/later';
 import { Glue, glue, Tex } from '../ui/tex/Tex';
@@ -73,6 +73,8 @@ function NoteActs({ children }: { children: ReactNode }) {
 function CitationSource({ entry, look }: { entry: LibEntry; look: Lookup }) {
   const t = useT();
   const to = useContext(MarkupLinks);
+  /* 2026-12-20 — nur die Angabe ist öffentlich (`scriptorium/sermons/publish.ts`): kein Weg zu einem Eintrag, den es hier nicht gibt. */
+  if (isWithheld(entry)) return null;
   const owner = (entry as LibEntry & { libraryId?: string }).libraryId;
   const workspace = typeof window !== 'undefined' && window.location.hash.startsWith('#/workspace');
   const href = to.hrefOf?.(entry) ?? (workspace && owner !== undefined ? viewPath('library', owner, entry.id) : undefined);
@@ -489,6 +491,8 @@ export function Blocks({ blocks, look, notes, prefix, path = new Set() }: { bloc
             if (quote.kind !== 'quote') return <p key={i} className="lib-missing">{t('library.markup.notQuote', { key: b.key })}</p>;
             const origin = originOf(quote, look);
             const where = b.locator;
+            /* 2026-12-20 — ein Zitat, dessen Wortlaut nicht öffentlich ist: woher es stammt, steht trotzdem da. */
+            if (isWithheld(quote)) return <p key={i} className="lib-embed is-withheld">{t('library.markup.withheld', { origin: [origin, where].filter(Boolean).join(', ') })}</p>;
             return (
               <figure key={i} className="lib-embed">
                 <blockquote><QuoteBody text={str(quote.data, 'text')} /></blockquote>

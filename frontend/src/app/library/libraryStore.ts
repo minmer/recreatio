@@ -25,7 +25,7 @@ import {
 import { originOf } from './libraryCite';
 import { MERGED, mergeEntryData, mergedOf, NOT_SAME, swapId } from './libraryDuplicates';
 import {
-  ALIASES, aliasesOf, entryTitle, fieldRefs, itemsOf, kindOf, mapMarkups, markupsOf, nextAliases, refTarget, storedMarkup, suggestKey, uniqueKey,
+  ALIASES, aliasesOf, entryTitle, fieldRefs, itemsOf, kindOf, mapMarkups, markupsOf, nextAliases, PUBLICATION_KIND, refTarget, storedMarkup, suggestKey, tagsOf, uniqueKey,
   type EntryData, type LibEntry, type Lookup
 } from './libraryKinds';
 import { citedKeys, mapRefTokens } from './libraryMarkup';
@@ -474,8 +474,12 @@ export class LibraryStore implements Lookup {
       const index = new Map<string, string>();
       for (const entry of this.entries.values()) {
         /* 2026-10-24 — ein Verzeichnis eines Textes ist kein Fund; im Text sucht der Czytnik. */
-        if (entry.kind === TEXT_KIND) continue;
+        if (entry.kind === TEXT_KIND || entry.kind === PUBLICATION_KIND) continue;
         const parts = [this.title(entry), entry.key ?? ''];
+        /* 2026-12-20 — Tags: das Wort und, bei einem bekannten, wie es in der Sprache der App heisst. */
+        for (const field of kindOf(entry.kind)?.fields ?? []) {
+          if (field.type === 'tags') for (const word of tagsOf(entry.data, field.key)) parts.push(word, field.options?.find((o) => o.value === word)?.label ?? '');
+        }
         for (const value of Object.values(entry.data)) {
           if (typeof value === 'string') parts.push(value);
           /* 2026-10-21 — die Punkte eines Plans, die Zeilen eines Wygłoszenia. */

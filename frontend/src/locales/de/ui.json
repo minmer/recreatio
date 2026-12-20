@@ -106,5 +106,10 @@
     "screenSays": "Den ganzen Bildschirm nutzen, ohne die Leisten des Browsers",
     "window": "Fenster",
     "windowSays": "Zurück ins Fenster des Browsers (seine Leisten bleiben sichtbar)"
+  },
+  "tags": {
+    "add": "Hinzufügen",
+    "addTo": "Hinzufügen zu: {label}",
+    "remove": "„{word}“ entfernen"
   }
 }

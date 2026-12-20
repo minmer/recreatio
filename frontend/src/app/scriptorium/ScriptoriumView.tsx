@@ -9,6 +9,7 @@
  *   #/workspace/scriptorium/&lt;id&gt;                   eines, mit seinen Reitern
  *   #/workspace/scriptorium/&lt;id&gt;/wyglaszenia       ein Reiter
  *   #/workspace/scriptorium/&lt;id&gt;/&lt;eintrag&gt;         ein Eintrag, ganz
+ *   #/workspace/scriptorium/&lt;id&gt;/kazania[/&lt;ansicht&gt;]   die Kazania: aufnehmen, schreiben, beschreiben, ordnen, veröffentlichen (2026-12-20)
  *   #/workspace/scriptorium/&lt;id&gt;/nowy/&lt;art&gt;[/&lt;vorgabe&gt;]   ein neuer
  *   #/workspace/scriptorium/&lt;id&gt;/nowe-dzielo[/&lt;vorlage&gt;]   ein neues Werk, geführt (2026-12-06)
  * </code>
@@ -39,7 +40,7 @@ import {
 } from '../library/library';
 import { audienceWords } from '../library/LibraryAreaBox';
 import { PickBar, PickBox, usePicked } from '../library/EntryPick';
-import { ids, isWritingKind, kindOf, num, presetFrom, str, TEXT_STATUS, textTypeName, wordCount, WRITING_KINDS, type LibEntry } from '../library/libraryKinds';
+import { ids, isWritingKind, kindOf, num, presetFrom, PUBLICATION_KIND, str, TEXT_STATUS, textTypeName, wordCount, WRITING_KINDS, type LibEntry } from '../library/libraryKinds';
 import { storeOf, useLibraryStore, type Entry, type LibraryStore } from '../library/libraryStore';
 import { OldEntries, oldEntriesOf } from '../library/OldEntries';
 import { SettleBox } from '../library/LibraryView';
@@ -48,11 +49,17 @@ import { runScriptoriumImport } from './work/workImport';
 import type { ScriptoriumImportPlan } from './scriptoriumJson';
 import { useLens } from './lens';
 import { deliveriesOf } from './sermon';
+import { SERMON_TAB } from './sermons/modes';
+import { SermonsView } from './sermons/SermonsView';
+import { sermonsIn } from './sermons/sermonModel';
 import { WritingEditor } from './WritingEditor';
 import { stepText } from './work/GuideBar';
 import { NewWork } from './work/NewWork';
 import { BalanceBar } from './work/OverviewView';
 import { looseTexts, stepTrail, workSummary, type WorkSummary } from './work/workStand';
+
+/** 2026-12-20 — was hier liegen darf, ohne „alt" zu sein: die Arten des Skryptorium und die Veröffentlichungen (abgeleitet). */
+const knownKind = (kind: string): boolean => isWritingKind(kind) || kind === PUBLICATION_KIND;
 
 /** Die Reiter — Wort in der Adresse, Art. */
 /* 2026-12-06 — die Werke zuerst (projekty), dann die losen Texte; alles Weitere steht unter „Werkzeuge". Die Adressen bleiben. */
@@ -232,8 +239,9 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
   /* 2026-12-06 — ein neues Werk, geführt (Vorlage, Name, Sprache → das Werk und seine Baza wiedzy). */
   if (first === 'nowe-dzielo') return <NewWork me={me} store={store} library={library} preset={trail[1] ?? null} />;
 
-  const tab = first === 'ustawienia' || first === 'json' || first === 'stare' ? first : (TABS.find((one) => one.slug === first)?.slug ?? 'projekty');
-  const old = oldEntriesOf(store, isWritingKind).length;
+  const sermons = first === SERMON_TAB;
+  const tab = sermons ? SERMON_TAB : first === 'ustawienia' || first === 'json' || first === 'stare' ? first : (TABS.find((one) => one.slug === first)?.slug ?? 'projekty');
+  const old = oldEntriesOf(store, knownKind).length;
   const here = (...rest: string[]) => viewPath('scriptorium', library.libraryId, ...rest);
   const tabLink = (one: (typeof TABS)[number]) => (
     <a key={one.slug} className={one.slug === tab ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here(one.slug)}>
@@ -248,6 +256,7 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
       {store.unreadable > 0 && <p className="wk-note">{t('scriptorium.view.unreadable', { entries: t('scriptorium.count.entries', { count: store.unreadable }) })}</p>}
       <nav className="wk-tabs lib-tabs work-tabs" aria-label={t('scriptorium.view.tabs')}>
         {MAIN_TABS.map((one) => tabLink(TABS.find((x) => x.slug === one.slug)!))}
+        <a className={sermons ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here(SERMON_TAB)}>{t('sermons.tab')} <span className="lib-count">{sermonsIn(store).length}</span></a>
         <span className="work-tabs-tools" role="group" aria-label={t('workOverview.tabs.tools')}>
           <span className="work-tabs-tools-label">{t('workOverview.tabs.tools')}</span>
           {TABS.filter((one) => !MAIN_TABS.some((m) => m.slug === one.slug)).map(tabLink)}
@@ -257,9 +266,10 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
         </span>
       </nav>
       <div className="wk-panel">
-        {tab === 'ustawienia' ? <Settings me={me} store={store} library={library} areas={areas} onChanged={onChanged} />
+        {sermons ? <SermonsView me={me} who={who} store={store} library={library} trail={trail.slice(1)} />
+          : tab === 'ustawienia' ? <Settings me={me} store={store} library={library} areas={areas} onChanged={onChanged} />
           : tab === 'json' ? <ScriptoriumJson me={me} store={store} library={library} />
-          : tab === 'stare' ? <OldEntries store={store} known={isWritingKind} writes={library.writes} where={t('scriptorium.view.oldWhere')} />
+          : tab === 'stare' ? <OldEntries store={store} known={knownKind} writes={library.writes} where={t('scriptorium.view.oldWhere')} />
           : tab === 'projekty' ? <WorksList store={store} library={library} />
           : <KindList store={store} library={library} kind={TABS.find((one) => one.slug === tab)!.kind} />}
       </div>

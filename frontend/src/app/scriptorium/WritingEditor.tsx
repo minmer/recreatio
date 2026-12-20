@@ -20,7 +20,7 @@ import { AreaBox } from '../library/LibraryAreaBox';
 import { DeleteBox, EntryJson, KeyBox } from '../library/LibraryEntryBoxes';
 import { Relations } from '../library/LibraryRelations';
 import { useEntryDraft } from '../library/entryDraft';
-import { ids, isWritingKind, kindOf, outline, type EntryData } from '../library/libraryKinds';
+import { ids, isWritingKind, kindOf, outline, PUBLICATION_KIND, str, type EntryData } from '../library/libraryKinds';
 import type { Entry, LibraryStore } from '../library/libraryStore';
 import type { Me } from '../core/me';
 import type { Who } from '../core/session';
@@ -30,6 +30,7 @@ import { DeliveriesBox, DeliveryForm } from './DeliveryForm';
 import { scriptoriumFormat, SCRIPTORIUM_TAB } from './format';
 import { useLens } from './lens';
 import { OutlineEditor, TextForm } from './TextForm';
+import { SermonBox } from './sermons/SermonBox';
 import { TextTypeEditor } from './TextTypeEditor';
 import { TypeFields } from './TypeFields';
 import { LatexBox, LearnBox } from './WritingBoxes';
@@ -72,6 +73,10 @@ export function WritingEditor({ me, who, store, library, entryId, kind, preset =
     return <p className="wk-empty">{t('scriptorium.editor.missing')} <a href={viewPath('scriptorium', library.libraryId)}>{t('scriptorium.editor.back')}</a></p>;
   }
   const shownKind = existing?.kind ?? kind ?? '';
+  /* 2026-12-20 — eine Veröffentlichung schreibt niemand von Hand: sie entsteht aus ihrem Kazanie. */
+  if (shownKind === PUBLICATION_KIND) {
+    return <p className="wk-note">{t('sermons.publish.derived')} <a href={viewPath('scriptorium', library.libraryId)}>{t('scriptorium.editor.back')}</a></p>;
+  }
   if (!isWritingKind(shownKind)) {
     return <p className="wk-note">{t('scriptorium.editor.foreignKind')} <a href={viewPath('scriptorium', library.libraryId, 'stare')}>{t('scriptorium.view.tabOld')}</a></p>;
   }
@@ -123,6 +128,7 @@ function Editor({ me, who, store, library, existing, kind, preset, trail }: {
         }} />
       )}
       {saved !== undefined && <AreaBox store={store} library={library} entry={saved} readOnly={readOnly} />}
+      {saved !== undefined && (kind === 'text' || (kind === 'delivery' && str(saved.data, 'classArea') === '')) && <SermonBox store={store} library={library} entry={saved} />}
       {saved !== undefined && kind === 'text' && <TextWorkBox me={me} store={store} library={library} textId={saved.id} />}
       {saved !== undefined && kind === 'text' && <DeliveriesBox store={store} library={library} text={saved} readOnly={readOnly} />}
       {saved !== undefined && <Relations store={store} library={library} entry={saved} />}
@@ -178,7 +184,7 @@ function Editor({ me, who, store, library, existing, kind, preset, trail }: {
             <TextForm store={store} entry={live} data={data} set={set} readOnly={readOnly}
               typeFields={type === undefined ? undefined : lens === null ? <Loading lines={2} /> : <TypeFields lens={lens} me={me} who={who} type={type} data={data} set={set} readOnly={readOnly} />} />
           ) : kind === 'delivery' ? (
-            <DeliveryForm store={store} library={library} entry={live} data={data} set={set} readOnly={readOnly} />
+            <DeliveryForm store={store} library={library} entry={live} data={data} set={set} commit={state === 'new' ? undefined : (patch) => { void draft.commit(patch); }} readOnly={readOnly} />
           ) : (
             <FieldList store={store} kind={kind} data={data} set={set} readOnly={readOnly} skip={kind === 'rule' ? ['entity'] : []} />
           )}

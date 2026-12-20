@@ -83,7 +83,13 @@ const check = (name, got, want) => {
   else { failed += 1; console.error(`FAIL ${name}\n  got  ${JSON.stringify(got)}\n  want ${JSON.stringify(want)}`); }
 };
 /** Until everything that was set off has settled. */
-const rest = async () => { for (let i = 0; i < 30; i += 1) await new Promise((r) => setImmediate(r)); };
+/* Until everything set going is done: sealing and opening run beside this thread, so their end is counted, not guessed. */
+let sealing = 0;
+for (const name of ['encrypt', 'decrypt', 'importKey', 'exportKey', 'deriveBits', 'deriveKey', 'digest', 'sign', 'verify', 'generateKey']) {
+  const real = crypto.subtle[name].bind(crypto.subtle);
+  Object.defineProperty(crypto.subtle, name, { configurable: true, value: async (...all) => { sealing += 1; try { return await real(...all); } finally { sealing -= 1; } } });
+}
+const rest = async () => { for (let quiet = 0; quiet < 30;) { await new Promise((r) => setImmediate(r)); quiet = sealing === 0 ? quiet + 1 : 0; } };
 
 /* -- The service ---------------------------------------------------------------------------------------------------------------- */
 const service = {
@@ -461,6 +467,16 @@ try {
     check('2 signing out: nothing of this account stays, answers or files', ['copies', 'copyIndex', 'files'].map((s) => mine(s).length), [0, 0, 0]);
     await M.call('/workspace/chats'); await rest();
     check('2 … and nothing is written any more', mine('copies').length, 0);
+    let left = 0;
+    for (let ticks = 0; ticks < 12; ticks += 1) {
+      const Q = await newTab();
+      await Q.signInWithKey('user1', anna.key); await Q.openCopies(anna.who);
+      await Q.call('/workspace/chats');
+      for (let i = 0; i < ticks; i += 1) await Promise.resolve();
+      await Q.forgetCopies(anna.who.accountId); await rest();
+      left += mine('copies').length + mine('copyIndex').length;
+    }
+    check('2 … nor when the sign-out falls into the writing of an answer: no copy, no note', left, 0);
 
     const S = await newTab();
     await S.signInWithKey('user1', anna.key); await S.openCopies(anna.who); await S.call('/workspace/chats'); await rest();

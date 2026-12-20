@@ -54,7 +54,8 @@
     "items": "lista obiektów o polach:",
     "blocks": "lista bloków (niżej: „Komentarz”)",
     "fields": "lista pól — jak pola rodzaju w Wiedzy",
-    "media": "plik wgrany w aplikacji: { \"file\": identyfikator pliku, \"type\": \"audio\" | \"image\" | \"video\" | \"document\", \"name\", \"mime\" } — taki, jaki daje eksport; nowych plików JSON nie wgrywa"
+    "media": "plik wgrany w aplikacji: { \"file\": identyfikator pliku, \"type\": \"audio\" | \"image\" | \"video\" | \"document\", \"name\", \"mime\" } — taki, jaki daje eksport; nowych plików JSON nie wgrywa",
+    "tags": "lista słów (tagów)"
   },
   "kindsDoc": {
     "example": "Przykład:",

@@ -17,12 +17,14 @@ import type { Entry, LibraryStore } from '../library/libraryStore';
 import { BasePicker } from '../library/BasePicker';
 
 /** Das Schreibfeld — mit Knöpfen, die an der Schreibmarke einfügen. */
-export function WritingArea({ store, value, readOnly, placeholder, onChange }: {
+export function WritingArea({ store, value, readOnly, placeholder, onChange, min = 320 }: {
   store: LibraryStore;
   value: string;
   readOnly: boolean;
   placeholder: string;
   onChange: (next: string) => void;
+  /** 2026-12-20 — wie hoch ein leeres Feld ist (ein Konspekt braucht weniger als eine Treść). */
+  min?: number;
 }) {
   const t = useT();
   const area = useRef<HTMLTextAreaElement | null>(null);
@@ -33,8 +35,8 @@ export function WritingArea({ store, value, readOnly, placeholder, onChange }: {
     const el = area.current;
     if (el === null) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.max(320, el.scrollHeight + 4)}px`;
-  }, [value]);
+    el.style.height = `${Math.max(min, el.scrollHeight + 4)}px`;
+  }, [value, min]);
 
   const edit = (make: (before: string, chosen: string, after: string) => { text: string; caret: [number, number] }) => {
     const el = area.current;

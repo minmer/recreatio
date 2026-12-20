@@ -112,5 +112,10 @@
     "screenSays": "Użyj całego ekranu, bez pasków przeglądarki",
     "window": "Okno",
     "windowSays": "Wróć do okna przeglądarki (jej paski zostają widoczne)"
+  },
+  "tags": {
+    "add": "Dodaj",
+    "addTo": "Dodaj do: {label}",
+    "remove": "Usuń „{word}”"
   }
 }

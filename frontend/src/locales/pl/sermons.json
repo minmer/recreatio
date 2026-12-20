@@ -1,0 +1,476 @@
+{
+  "tab": "Kazania",
+  "count": {
+    "one": "{count} kazanie",
+    "few": "{count} kazania",
+    "many": "{count} kazań",
+    "other": "{count} kazania"
+  },
+  "saveFailed": "Nie udało się zapisać.",
+  "uploadFailed": "Nie udało się wysłać pliku.",
+  "uploading": "Wysyłam…",
+  "modes": {
+    "label": "Co teraz robisz",
+    "capture": "Zapis",
+    "write": "Pisanie",
+    "describe": "Opis",
+    "organize": "Porządek",
+    "publish": "Publikacja",
+    "unchecked": "kazania z propozycjami do sprawdzenia",
+    "changed": "zmienione od publikacji"
+  },
+  "modeSays": {
+    "capture": "Dodaj nagrania i transkrypcje — wiele naraz. Reszta może poczekać.",
+    "write": "Plan i tekst przed wygłoszeniem.",
+    "describe": "Jedno kazanie po wygłoszeniu: o czym było, co sprostować, co do niego należy.",
+    "organize": "Rekolekcje, cykle i tagi — dla wielu kazań naraz.",
+    "publish": "Co jest publiczne, co się zmieniło i czego jeszcze brakuje."
+  },
+  "write": {
+    "new": "Nowe kazanie"
+  },
+  "list": {
+    "label": "Kazania",
+    "search": "Szukaj kazań",
+    "filter": "Pokaż",
+    "only": {
+      "all": "Wszystkie",
+      "unchecked": "Z propozycjami do sprawdzenia",
+      "undescribed": "Bez konspektu"
+    },
+    "empty": "Nie ma jeszcze kazań. Zacznij od „Zapis”: wystarczy nagranie.",
+    "none": "Nic nie pasuje.",
+    "choose": "Wybierz kazanie z listy.",
+    "back": "‹ Wszystkie kazania"
+  },
+  "fields": {
+    "kinds": "Rodzaj i okazja",
+    "audience": "Słuchacze",
+    "topics": "Tematy",
+    "about": "O czym (z Wiedzy)",
+    "day": "Dzień liturgiczny",
+    "cycle": "Rok czytań",
+    "readings": "Czytania",
+    "place": "Miejsce",
+    "occasion": "Okazja"
+  },
+  "readings": {
+    "placeholder": "np. Iz 49, 8-15; J 6, 24-35"
+  },
+  "day": {
+    "none": "— bez dnia —",
+    "fromDate": "z daty: {day}",
+    "saturday": "Sobota wieczór? Wtedy należy do:"
+  },
+  "proposal": {
+    "mark": "Propozycja — niesprawdzona",
+    "check": "Sprawdzone",
+    "checkAll": "Wszystko sprawdzone",
+    "count": {
+      "one": "{count} propozycja do sprawdzenia",
+      "few": "{count} propozycje do sprawdzenia",
+      "many": "{count} propozycji do sprawdzenia",
+      "other": "{count} propozycji do sprawdzenia"
+    },
+    "says": "Przyszło z importu. Dopóki tego nie sprawdzisz, nie będzie opublikowane."
+  },
+  "capture": {
+    "drop": "Upuść tu nagrania i transkrypcje",
+    "choose": "Wybierz pliki",
+    "blank": "Bez pliku",
+    "hint": "Pliki o tej samej nazwie należą do siebie (nagranie i transkrypcja). Data jest odczytywana z nazwy. Do 50 MB na plik — dłuższe nagranie umieść gdzie indziej i wklej adres.",
+    "noFiles": "bez pliku",
+    "fileDate": "Data pliku — sprawdź.",
+    "slot": "Miejsce w rekolekcjach lub cyklu",
+    "noSlot": "— żadne —",
+    "paste": "Transkrypcja albo adres nagrania",
+    "transcriptReady": {
+      "one": "Transkrypcja: {count} słowo",
+      "few": "Transkrypcja: {count} słowa",
+      "many": "Transkrypcja: {count} słów",
+      "other": "Transkrypcja: {count} słowa"
+    },
+    "url": "Adres nagrania",
+    "tooBig": "Większe niż 50 MB: {names}. Umieść gdzie indziej i wklej adres.",
+    "skipped": {
+      "one": "{count} plik nie jest nagraniem ani transkrypcją — pominięty.",
+      "few": "{count} pliki nie są nagraniami ani transkrypcjami — pominięte.",
+      "many": "{count} plików nie jest nagraniami ani transkrypcjami — pominięte.",
+      "other": "{count} pliku nie jest nagraniem ani transkrypcją — pominięte."
+    },
+    "uploading": "Wysyłam {n} z {total}…",
+    "save": {
+      "one": "Zapisz {count} kazanie",
+      "few": "Zapisz {count} kazania",
+      "many": "Zapisz {count} kazań",
+      "other": "Zapisz {count} kazania"
+    },
+    "done": {
+      "one": "Zapisano {count} kazanie",
+      "few": "Zapisano {count} kazania",
+      "many": "Zapisano {count} kazań",
+      "other": "Zapisano {count} kazania"
+    },
+    "next": "Zapisane. Teraz opis — AI może z transkrypcji przygotować konspekt, sprostowania i tagi."
+  },
+  "transcript": {
+    "placeholder": "Wklej transkrypcję (także z czasami albo napisy SRT/VTT)",
+    "read": "Pokaż jako tekst"
+  },
+  "recording": {
+    "label": "Nazwa (np. część 1)",
+    "add": "Dodaj nagranie",
+    "audio": "Dźwięk z internetu",
+    "video": "Film z internetu"
+  },
+  "describe": {
+    "recording": "Nagranie",
+    "noDelivery": "Jeszcze niewygłoszone albo bez nagrania.",
+    "addDelivery": "Dodaj nagranie albo transkrypcję",
+    "another": "Wygłoszone jeszcze raz",
+    "files": "Data, miejsce, pliki",
+    "coverage": "Plan a to, co powiedziano",
+    "konspektHint": "O czym było i jak było zbudowane — krótko.",
+    "konspektPlaceholder": "1. Od czego zaczynamy…\n2. …",
+    "tags": "Tagi",
+    "parallelsHint": "Ten sam temat dla innych, konferencja, która szła razem, pokrewny tekst. Kazania do tego samego czytania pojawiają się same.",
+    "shared": "W strukturze",
+    "sharedHint": "To, co wspólne, jest zapisane raz — przy całości albo przy dniu; odwiedzający widzą to także tutaj. Zmienisz to w „Porządku”."
+  },
+  "material": {
+    "kind": "Rodzaj materiału",
+    "label": "Nazwa",
+    "url": "Adres",
+    "note": "Po co tu jest",
+    "addLink": "Odnośnik",
+    "addSource": "Źródło",
+    "addText": "Własny tekst",
+    "addFile": "Plik albo obraz"
+  },
+  "parallel": {
+    "relation": "Jak się łączy",
+    "note": "Uwaga",
+    "add": "Dodaj"
+  },
+  "correction": {
+    "kind": "Rodzaj sprostowania",
+    "quote": "Słowa z transkrypcji",
+    "was": "Co było błędne albo nieprecyzyjne",
+    "right": "Jak jest naprawdę",
+    "add": "Sprostowanie w tym miejscu",
+    "hint": "Bierze czas z odtwarzacza i słowa zaznaczone w transkrypcji. Sprostowania widzą odwiedzający."
+  },
+  "term": {
+    "term": "Nazwa",
+    "kind": "Co to jest",
+    "says": "W jednym, dwóch zdaniach",
+    "add": "Dodaj postać, symbol albo pojęcie"
+  },
+  "shared": {
+    "intro": "Wprowadzenie",
+    "introPlaceholder": "Co jest wspólne dla wszystkich części",
+    "konspekt": "Konspekt",
+    "konspektPlaceholder": "Temat i jego rozwinięcie",
+    "readings": "Wspólne czytania",
+    "terms": "Postacie, symbole, pojęcia",
+    "materials": "Wspólne materiały",
+    "tags": "Tagi całości",
+    "only": "Tylko dla",
+    "onlyHint": "Dla dodatkowego kazania poza dniami (np. tylko dla mężczyzn)."
+  },
+  "ai": {
+    "summary": "Przygotuj z AI",
+    "lead": "Skopiuj polecenie do własnego czatu z AI (dołącz nagranie, jeśli nie ma jeszcze transkrypcji) i wklej tutaj odpowiedź. Wszystko, co zaproponuje, czeka na Twoje sprawdzenie.",
+    "import": "Zaimportuj jako propozycje",
+    "checkNow": "Propozycje są oznaczone — sprawdź je po kolei."
+  },
+  "missing": {
+    "recording": "bez nagrania",
+    "konspekt": "bez konspektu",
+    "kinds": "bez tagów",
+    "audience": "bez słuchaczy",
+    "day": "bez dnia liturgicznego",
+    "readings": "czytania niepołączone",
+    "unchecked": "propozycje do sprawdzenia"
+  },
+  "organize": {
+    "structures": "Rekolekcje i cykle",
+    "list": "Wszystkie kazania",
+    "new": "Nowe rekolekcje albo cykl",
+    "type": "Co to jest",
+    "parts": "Ile dni albo części",
+    "day": "Dzień",
+    "audiences": "Osobne kazania dla",
+    "audiencesHint": "Każdy dzień dostaje miejsce dla każdej grupy; zostaw puste, jeśli jest jedno kazanie dziennie. Później można dodać kolejne.",
+    "make": "Utwórz",
+    "made": "Utworzono",
+    "sermonHere": "Kazanie w tym miejscu",
+    "gap": "— jeszcze bez kazania —",
+    "open": "opis",
+    "onlyFor": "tylko: {audience}",
+    "sharedWhole": "Wspólne dla całości",
+    "sharedHas": "Wspólne",
+    "sharedAdd": "Dodaj wspólne",
+    "asWork": "Otwórz jako dzieło",
+    "publish": "Publikacja",
+    "addStep": "Dodaj: {level}",
+    "addExtra": "Dodaj kazanie dodatkowe",
+    "addAudience": "Dodaj grupę słuchaczy…",
+    "extraFor": "Dla kogo",
+    "extraTitle": "Tylko dla: {audience}",
+    "removeTitle": "Usunąć „{title}” ze struktury?",
+    "removeBody": "Zniknie tylko puste miejsce i to, co w nim wspólne. Kazania zostają.",
+    "gaps": "Czego brakuje",
+    "unplaced": "poza rekolekcjami i cyklami",
+    "pickAll": "Zaznacz wszystkie",
+    "pickNone": "Odznacz",
+    "picked": {
+      "one": "Zaznaczone: {count}",
+      "few": "Zaznaczone: {count}",
+      "many": "Zaznaczone: {count}",
+      "other": "Zaznaczone: {count}"
+    },
+    "field": "Które tagi",
+    "addTags": "Dodaj zaznaczonym",
+    "dropTags": "Zdejmij",
+    "tagged": {
+      "one": "Zmieniono {count} kazanie",
+      "few": "Zmieniono {count} kazania",
+      "many": "Zmieniono {count} kazań",
+      "other": "Zmieniono {count} kazania"
+    },
+    "checked": {
+      "one": "Sprawdzono {count} kazanie",
+      "few": "Sprawdzono {count} kazania",
+      "many": "Sprawdzono {count} kazań",
+      "other": "Sprawdzono {count} kazania"
+    }
+  },
+  "publish": {
+    "target": "Gdzie czytają odwiedzający",
+    "chooseTarget": "— wybierz —",
+    "targetHint": "Powstaje tam publiczne wydanie kazania; oryginał z Twoimi notatkami zostaje tutaj.",
+    "noTarget": "Żeby publikować, potrzebujesz Skryptorium w publicznym obszarze (który mogą czytać odwiedzający stronę), gdzie możesz pisać.",
+    "makeTarget": "Otwórz skryptoria",
+    "waiting": "To Skryptorium jeszcze nic nie pokazuje odwiedzającym: starsze wpisy czekają na Twoją decyzję. Zgoda obejmuje wszystko, co w nim jest.",
+    "settle": "Pokaż to Skryptorium odwiedzającym",
+    "counting": "Porównuję z tym, co publiczne…",
+    "working": "Publikuję…",
+    "copying": "Kopiuję pliki: {n} z {total}…",
+    "failed": "Publikacja się nie udała. Nic nie zostało zmienione.",
+    "fileClosed": "Nie udało się otworzyć pliku „{name}”.",
+    "done": {
+      "one": "{count} kazanie jest publiczne",
+      "few": "{count} kazania są publiczne",
+      "many": "{count} kazań jest publicznych",
+      "other": "{count} kazania jest publiczne"
+    },
+    "withdrawn": {
+      "one": "Wycofano {count} kazanie",
+      "few": "Wycofano {count} kazania",
+      "many": "Wycofano {count} kazań",
+      "other": "Wycofano {count} kazania"
+    },
+    "publish": "Opublikuj",
+    "refresh": "Opublikuj zmiany",
+    "withdraw": "Wycofaj",
+    "withdrawTitle": {
+      "one": "Wycofać {count} kazanie z publikacji?",
+      "few": "Wycofać {count} kazania z publikacji?",
+      "many": "Wycofać {count} kazań z publikacji?",
+      "other": "Wycofać {count} kazania z publikacji?"
+    },
+    "withdrawBody": "Odwiedzający przestaną je widzieć, a odnośniki do niego przestaną działać. Oryginał pozostaje bez zmian.",
+    "publishPicked": {
+      "one": "Opublikuj {count}",
+      "few": "Opublikuj {count}",
+      "many": "Opublikuj {count}",
+      "other": "Opublikuj {count}"
+    },
+    "whole": {
+      "one": "Opublikuj całość ({count})",
+      "few": "Opublikuj całość ({count})",
+      "many": "Opublikuj całość ({count})",
+      "other": "Opublikuj całość ({count})"
+    },
+    "ofAll": "publiczne: {open} z {all}",
+    "state": {
+      "private": "prywatne",
+      "public": "publiczne",
+      "changed": "publiczne, zmienione od tego czasu"
+    },
+    "show": {
+      "all": "Wszystkie",
+      "private": "Jeszcze niepubliczne",
+      "changed": "Zmienione od publikacji",
+      "public": "Publiczne i aktualne"
+    },
+    "previewSays": "Tak zobaczy to odwiedzający:",
+    "previewOnly": "W podglądzie lista się nie otwiera.",
+    "leftUnchecked": {
+      "one": "{count} niesprawdzona propozycja zostaje poza publikacją",
+      "few": "{count} niesprawdzone propozycje zostają poza publikacją",
+      "many": "{count} niesprawdzonych propozycji zostaje poza publikacją",
+      "other": "{count} niesprawdzonej propozycji zostaje poza publikacją"
+    },
+    "leftRefs": "Niepubliczne, więc bez odnośnika: {titles}",
+    "derived": "To publiczne wydanie kazania; powstaje z oryginału i nie edytuje się go tutaj."
+  },
+  "box": {
+    "title": "Kazanie",
+    "make": "To kazanie: dodaj tagi i konspekt"
+  },
+  "player": {
+    "listen": "Posłuchaj",
+    "watch": "Obejrzyj",
+    "loading": "Wczytuję nagranie…",
+    "failed": "Nie udało się otworzyć nagrania.",
+    "external": "Otwórz nagranie"
+  },
+  "page": {
+    "said": "Nagranie",
+    "which": "Kiedy",
+    "transcript": "Transkrypcja",
+    "konspekt": "Konspekt",
+    "summary": "W skrócie",
+    "correction": "Sprostowanie",
+    "corrections": "Sprostowania",
+    "materials": "Materiały",
+    "parallels": "Zobacz też",
+    "prepared": "Tekst przygotowany",
+    "sharedWhole": "Wspólne dla całości",
+    "sharedPart": "Wspólne dla tej części",
+    "sameReadingEarlier": "wcześniej, do tego samego czytania",
+    "sameReadingLater": "później, do tego samego czytania",
+    "inStructure": "W tych rekolekcjach lub cyklu",
+    "whole": "Całość: {title}",
+    "previous": "Poprzednie",
+    "next": "Następne",
+    "otherAudience": "Ten sam dzień dla:",
+    "part": "Część",
+    "position": "{level} {index} z {count}",
+    "positionShort": "{level} {index}",
+    "cycle": "Rok {cycle}",
+    "tags": "Tagi — pokaż podobne",
+    "copyLink": "Kopiuj odnośnik",
+    "copyMoment": "Kopiuj odnośnik do {time}",
+    "linkCopied": "Skopiowano odnośnik",
+    "momentCopied": "Skopiowano odnośnik do {time}",
+    "fileFailed": "Nie udało się otworzyć pliku."
+  },
+  "room": {
+    "notPublic": "Te kazania nie są jeszcze publiczne.",
+    "empty": "Nie opublikowano jeszcze kazań.",
+    "gone": "To kazanie nie jest (już) publiczne.",
+    "none": "Żadne kazanie nie pasuje.",
+    "back": "‹ Wszystkie kazania",
+    "search": "Szukaj w tytułach i słowach",
+    "bible": "Fragment, np. J 6",
+    "filters": "Filtry",
+    "any": "dowolne",
+    "clear": "wyczyść filtry",
+    "copyList": "kopiuj odnośnik do tej listy",
+    "more": "Pokaż więcej",
+    "recorded": "nagranie",
+    "filter": {
+      "day": "Dzień liturgiczny",
+      "cycle": "Rok czytań",
+      "kind": "Rodzaj",
+      "audience": "Dla kogo",
+      "topic": "Temat",
+      "series": "Rekolekcje lub cykl"
+    },
+    "views": {
+      "new": "Najnowsze",
+      "year": "Rok liturgiczny",
+      "readings": "Pismo Święte",
+      "series": "Rekolekcje i cykle",
+      "topics": "Tematy"
+    },
+    "without": {
+      "new": "Pozostałe",
+      "year": "Poza rokiem liturgicznym",
+      "readings": "Bez czytań",
+      "series": "Pojedyncze kazania",
+      "topics": "Bez tematu"
+    }
+  },
+  "seasons": {
+    "advent": "Adwent",
+    "christmas": "Boże Narodzenie",
+    "ordinary": "Okres zwykły",
+    "lent": "Wielki Post",
+    "holy_week": "Wielki Tydzień",
+    "triduum": "Triduum Paschalne",
+    "easter": "Okres wielkanocny",
+    "feast": "Święta i święci"
+  },
+  "days": {
+    "adventSunday": "{no} Niedziela Adwentu",
+    "adventWeekday": "{weekday}, {no} tydzień Adwentu",
+    "christmasSunday": "{no} Niedziela po Narodzeniu Pańskim",
+    "christmasWeekday": "{weekday} w okresie Bożego Narodzenia",
+    "ordinarySunday": "{no} Niedziela zwykła",
+    "ordinaryWeekday": "{weekday}, {no} tydzień zwykły",
+    "ash": "Środa Popielcowa",
+    "afterAsh": "{weekday} po Popielcu",
+    "lentSunday": "{no} Niedziela Wielkiego Postu",
+    "lentWeekday": "{weekday}, {no} tydzień Wielkiego Postu",
+    "palm": "Niedziela Palmowa",
+    "holyWeek": "{weekday} Wielkiego Tygodnia",
+    "triduum4": "Wielki Czwartek",
+    "triduum5": "Wielki Piątek",
+    "triduum6": "Wigilia Paschalna",
+    "easterDay": "Niedziela Zmartwychwstania",
+    "mercy": "Niedziela Miłosierdzia Bożego",
+    "easterOctave": "{weekday} w Oktawie Wielkanocy",
+    "easterSunday": "{no} Niedziela Wielkanocna",
+    "easterWeekday": "{weekday}, {no} tydzień wielkanocny"
+  },
+  "feasts": {
+    "roman_immaculate-conception": "Niepokalane Poczęcie NMP",
+    "roman_christmas": "Narodzenie Pańskie",
+    "roman_holy-family": "Świętej Rodziny",
+    "roman_mary-mother": "Świętej Bożej Rodzicielki Maryi",
+    "roman_epiphany": "Objawienie Pańskie",
+    "roman_baptism": "Chrzest Pański",
+    "roman_joseph": "Świętego Józefa",
+    "roman_annunciation": "Zwiastowanie Pańskie",
+    "roman_ascension": "Wniebowstąpienie Pańskie",
+    "PL_queen-mary": "NMP Królowej Polski",
+    "roman_pentecost": "Zesłanie Ducha Świętego",
+    "roman_trinity": "Najświętszej Trójcy",
+    "roman_corpus-christi": "Boże Ciało",
+    "roman_sacred-heart": "Najświętszego Serca Pana Jezusa",
+    "roman_assumption": "Wniebowzięcie NMP",
+    "roman_all-saints": "Wszystkich Świętych",
+    "roman_all-souls": "Wspomnienie Wszystkich Wiernych Zmarłych",
+    "roman_christ-king": "Chrystusa Króla"
+  },
+  "prompt": {
+    "intro": "Pomagasz kaznodziei opisać kazanie, które już zostało wygłoszone. Kazanie: {about}.\nOpieraj się tylko na nagraniu albo transkrypcji poniżej; nie wymyślaj niczego, co nie padło. Pisz w języku kazania. Twoja odpowiedź to JEDEN dokument JSON — autor go zaimportuje i sprawdzi każdą propozycję, zanim stanie się publiczna.",
+    "tasks": "Co przygotować:\n1. \"konspekt\" — o czym było kazanie i jak było zbudowane: krótka lista numerowana z główną myślą każdego kroku.\n2. \"corrections\" — miejsca błędne albo nieprecyzyjne (fakty, cytaty, odniesienia, przejęzyczenia). Dla każdego: \"at\" (czas, np. \"6:12\"), \"quote\" (dokładne słowa z transkrypcji), \"was\" (co jest błędne), \"right\" (jak jest poprawnie), \"kind\": {corrections}. Prostuj tylko to, co umiesz uzasadnić; brak sprostowań to też dobra odpowiedź.\n3. Tagi: \"kinds\" — {kinds}; \"audience\" — {audiences}; \"topics\" — najwyżej 5 krótkich słów. \"readings\" — fragmenty Pisma, o których mówi kazanie.\n4. \"materials\" — dzieła, odnośniki i dokumenty wspomniane w kazaniu; nigdy nie wymyślaj adresu.\n5. \"parallels\" — kazania z listy poniżej, które się z nim łączą, \"relation\": {relations}.\n6. \"summary\" — 2–3 zdania dla odwiedzającego.",
+    "noPlan": "Wcześniej nic nie było zapisane. Przygotuj też \"plan\": punkty tak, jak zostały wygłoszone (text, depth 0 dla punktu głównego, 1 dla tego, co pod nim).",
+    "hasPlan": "Plan przygotowany przed wygłoszeniem (zostaw go bez zmian; w \"coverage\" podaj, który punkt padł, zmienił się albo wypadł, a w \"added\", co doszło):",
+    "topics": "Tematy już używane — bierz te słowa, gdy pasują: {topics}.",
+    "structures": "Rekolekcje i cykle z ich miejscami. Jeśli to kazanie wyraźnie należy do wolnego miejsca, dodaj wpis rodzaju \"node\" z identyfikatorem tego węzła i \"text\": identyfikator kazania. Jeśli nie masz pewności, pomiń.",
+    "free": "WOLNE",
+    "taken": "zajęte: {title}",
+    "near": "Inne kazania do tego samego czytania:",
+    "shape": "Kształt odpowiedzi (identyfikatory przepisz dokładnie; pomiń to, do czego nic nie masz):",
+    "fields": "Pola:",
+    "transcript": "Transkrypcja:",
+    "noTranscript": "Nie ma jeszcze transkrypcji. Nagranie jest w załączniku: najpierw zapisz je słowo w słowo w \"transcript\", mniej więcej co minutę nowy akapit zaczynający się od czasu, np. \"[2:35]\".",
+    "example": {
+      "konspekt": "1. … 2. … 3. …",
+      "topic": "nadzieja",
+      "material": "nazwa materiału",
+      "point": "Pierwszy punkt główny",
+      "summary": "Dwa, trzy zdania.",
+      "transcript": "[0:00] Słowo w słowo…\n\n[1:04] …",
+      "quote": "dokładne słowa z transkrypcji",
+      "was": "co jest błędne",
+      "right": "jak jest poprawnie"
+    }
+  }
+}

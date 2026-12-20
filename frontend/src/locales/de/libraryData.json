@@ -54,7 +54,8 @@
     "items": "Liste von Objekten mit den Feldern:",
     "blocks": "Liste von Blöcken (unten: „Kommentar“)",
     "fields": "Liste von Feldern — wie die Felder einer Art im Wissen",
-    "media": "eine in der App hochgeladene Datei: { \"file\": Kennung der Datei, \"type\": \"audio\" | \"image\" | \"video\" | \"document\", \"name\", \"mime\" } — wie der Export sie gibt; neue Dateien lädt JSON nicht hoch"
+    "media": "eine in der App hochgeladene Datei: { \"file\": Kennung der Datei, \"type\": \"audio\" | \"image\" | \"video\" | \"document\", \"name\", \"mime\" } — wie der Export sie gibt; neue Dateien lädt JSON nicht hoch",
+    "tags": "eine Liste von Worten (Tags)"
   },
   "kindsDoc": {
     "example": "Beispiel:",

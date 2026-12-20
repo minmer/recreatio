@@ -520,6 +520,42 @@
       "targetWords": {
         "label": "Target word count",
         "says": "How many words it should have"
+      },
+      "kinds": {
+        "label": "Kind and occasion",
+        "says": "A sermon: \"sunday\", \"weekday\", \"feast\", \"retreat\", \"roraty\", \"lent\", \"funeral\", \"wedding\", \"baptism\", \"jubilee\", \"conference\", \"other\" — several may apply; own words are allowed"
+      },
+      "audience": {
+        "label": "Audience",
+        "says": "For whom: \"children\", \"youth\", \"adults\", \"elderly\", \"men\", \"women\", or the name of a community. A part of a structure takes it from its place (the variant)."
+      },
+      "topics": {
+        "label": "Topics",
+        "says": "Free tags. Use the words already in use before inventing new ones."
+      },
+      "about": {
+        "label": "Knowledge entries",
+        "says": "What the sermon is about, as entries of the knowledge bases: \"@name\" or IDs"
+      },
+      "litDay": {
+        "label": "Liturgical day",
+        "says": "Only when it differs from the day of the date: \"season-week-weekday\" (seasons advent, christmas, ordinary, lent, holy_week, triduum, easter, easter_octave; weekday 1–7, Sunday is 7), e.g. \"advent-3-7\", a fixed day \"12-17\", or a feast such as \"roman.christmas\", \"roman.ascension\", \"roman.assumption\". Left out, the app works it out from the date."
+      },
+      "litCycle": {
+        "label": "Lectionary year",
+        "says": "\"A\", \"B\", \"C\" (Sundays) or \"I\", \"II\" (weekdays); left out, worked out from the date"
+      },
+      "konspekt": {
+        "label": "Outline of what was said",
+        "says": "Written after preaching: what the sermon was about and how it was built, short — shown to visitors"
+      },
+      "materials": {
+        "label": "Additional materials",
+        "says": "Links, files, sources, own texts, pictures, a handout. Items left out of an import stay."
+      },
+      "parallels": {
+        "label": "Parallel things",
+        "says": "Other sermons and texts that belong beside this one. Items left out of an import stay."
       }
     }
   },
@@ -595,6 +631,14 @@
       "homework": {
         "label": "Task for the class",
         "says": "Only a lesson in a class: homework or what the class should prepare"
+      },
+      "recordings": {
+        "label": "Recordings (files)",
+        "says": "Uploaded recordings; a recording elsewhere goes into \"audio\" or \"video\""
+      },
+      "corrections": {
+        "label": "Errors and corrections",
+        "says": "What was wrong or imprecise in what was said and what is correct — public, shown at its place. Items left out of an import stay."
       }
     }
   },
@@ -604,7 +648,9 @@
     "collection": "Collection",
     "article": "Article",
     "program": "Curriculum",
-    "other": "Other"
+    "other": "Other",
+    "retreat": "Retreat",
+    "roraty": "Rorate"
   },
   "projectStatus": {
     "planned": "Planned",
@@ -1542,6 +1588,234 @@
         "label": "Template (JSON)",
         "says": "The template as a recreatio/work-template document"
       }
+    }
+  },
+  "sermonKinds": {
+    "sunday": "Sunday",
+    "weekday": "Weekday",
+    "feast": "Feast",
+    "retreat": "Retreat",
+    "roraty": "Rorate",
+    "lent": "Lenten sermon",
+    "funeral": "Funeral",
+    "wedding": "Wedding",
+    "baptism": "Baptism",
+    "jubilee": "Jubilee",
+    "conference": "Conference",
+    "other": "Other"
+  },
+  "audiences": {
+    "children": "Children",
+    "youth": "Youth",
+    "adults": "Adults",
+    "elderly": "Elderly",
+    "men": "Men",
+    "women": "Women"
+  },
+  "litCycles": {
+    "A": "Year A",
+    "B": "Year B",
+    "C": "Year C",
+    "I": "Weekday year I",
+    "II": "Weekday year II"
+  },
+  "materialKinds": {
+    "link": "Link",
+    "file": "File",
+    "source": "Source",
+    "text": "Own text",
+    "picture": "Picture",
+    "handout": "Handout"
+  },
+  "parallelKinds": {
+    "audience": "Same theme, another audience",
+    "same-day": "Went with it",
+    "reading": "Same reading",
+    "earlier": "Earlier",
+    "later": "Later",
+    "related": "Related"
+  },
+  "correctionKinds": {
+    "error": "Error",
+    "imprecise": "Imprecise",
+    "slip": "Slip of the tongue",
+    "update": "Update"
+  },
+  "termKinds": {
+    "term": "Term",
+    "character": "Character",
+    "symbol": "Symbol",
+    "story": "Story"
+  },
+  "sermonItem": {
+    "id": {
+      "label": "ID",
+      "says": "A short id, stable inside the list; left out, the app makes one. An item with a known id replaces the old one."
+    },
+    "proposed": {
+      "label": "Proposed",
+      "says": "Set by the app: \"yes\" — proposed by an import and not checked by the author; such an item is never published. Leave it out."
+    }
+  },
+  "materialItem": {
+    "kind": {
+      "label": "What it is",
+      "says": "\"link\", \"file\", \"source\" (a Library entry), \"text\" (an own text), \"picture\" or \"handout\""
+    },
+    "label": {
+      "label": "Name",
+      "says": "How the visitor sees it"
+    },
+    "url": {
+      "label": "Address",
+      "says": "The address of a link"
+    },
+    "ref": {
+      "label": "Entry",
+      "says": "A source, a quotation, an own text or a knowledge entry: \"@key\" or an ID"
+    },
+    "file": {
+      "label": "File",
+      "says": "An uploaded file (uploaded in the app; leave it out in an import)"
+    },
+    "note": {
+      "label": "Note",
+      "says": "What it is good for, in one sentence"
+    }
+  },
+  "parallelItem": {
+    "ref": {
+      "label": "Sermon or text",
+      "says": "The other text: \"@key\" or an ID"
+    },
+    "relation": {
+      "label": "Relation",
+      "says": "\"audience\" (same theme for another audience), \"same-day\" (went with it), \"reading\" (same reading), \"earlier\", \"later\" or \"related\". Audience variants of the same day and sermons on the same reading are found by the app; name only what it cannot know."
+    },
+    "note": {
+      "label": "Note",
+      "says": "Why it belongs here"
+    }
+  },
+  "termItem": {
+    "term": {
+      "label": "Word",
+      "says": "The term, the character or the symbol"
+    },
+    "kind": {
+      "label": "Kind",
+      "says": "\"term\", \"character\", \"symbol\" or \"story\""
+    },
+    "says": {
+      "label": "Meaning",
+      "says": "What it means in this series — said once, valid for every part"
+    }
+  },
+  "recordingItem": {
+    "label": {
+      "label": "Name",
+      "says": "e.g. \"Audio\", \"Video\", \"Second Mass\""
+    },
+    "file": {
+      "label": "File",
+      "says": "The uploaded recording (uploaded in the app; leave it out in an import)"
+    }
+  },
+  "correctionItem": {
+    "at": {
+      "label": "Time",
+      "says": "The place in the recording (mm:ss)"
+    },
+    "quote": {
+      "label": "Words",
+      "says": "A few words from the transcript, exactly as they stand there — the correction is shown at them"
+    },
+    "was": {
+      "label": "What was wrong",
+      "says": "What was wrong or imprecise, in one sentence"
+    },
+    "right": {
+      "label": "What is correct",
+      "says": "The correct statement, with its source if there is one"
+    },
+    "kind": {
+      "label": "Kind",
+      "says": "\"error\", \"imprecise\", \"slip\" (of the tongue) or \"update\""
+    }
+  },
+  "shared": {
+    "intro": {
+      "label": "Introduction",
+      "says": "A structure of sermons: the introduction for every sermon under this place — written once, public"
+    },
+    "konspekt": {
+      "label": "Shared outline",
+      "says": "The outline of the whole or the shared core of this day — written once, public"
+    },
+    "readings": {
+      "label": "Shared readings",
+      "says": "Scripture references for every sermon under this place, e.g. \"Lk 15:11-32\""
+    },
+    "terms": {
+      "label": "Key terms, characters, symbols",
+      "says": "What every part uses — said once, public"
+    },
+    "materials": {
+      "label": "Shared materials",
+      "says": "Materials for every sermon under this place. Items left out of an import stay."
+    },
+    "tags": {
+      "label": "Audience of this place",
+      "says": "For a part outside the split (an extra sermon): \"men\", \"women\", a community …; a variant already says its audience"
+    },
+    "kinds": {
+      "label": "Kind of the sermons",
+      "says": "Kinds every sermon of this structure has (\"retreat\", \"roraty\" …) — said once, inherited"
+    },
+    "topics": {
+      "label": "Topics of the whole",
+      "says": "Tags every sermon of this structure has — inherited"
+    }
+  },
+  "publication": {
+    "label": "Publication",
+    "plural": "Publications",
+    "says": "The public edition of a sermon or a structure, built by the app. Never written by hand or by an import.",
+    "fields": {
+      "of": {
+        "label": "Made from",
+        "says": "\"text\" or \"project\""
+      },
+      "title": {
+        "label": "Title",
+        "says": "The title"
+      },
+      "date": {
+        "label": "Date",
+        "says": "When it was preached"
+      },
+      "publishedAt": {
+        "label": "Published",
+        "says": "When it was published"
+      },
+      "files": {
+        "label": "Files",
+        "says": "The public copies of the files"
+      },
+      "source": {
+        "label": "Original",
+        "says": "The ID of the entry it was made from"
+      }
+    }
+  },
+  "publicationFile": {
+    "from": {
+      "label": "Copy of",
+      "says": "The file it was copied from"
+    },
+    "file": {
+      "label": "File",
+      "says": "The public file"
     }
   }
 }

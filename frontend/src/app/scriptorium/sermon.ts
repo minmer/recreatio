@@ -383,7 +383,7 @@ export function planLines(points: readonly PlanPoint[], look: Lookup): string {
   return points.map((p) => `[${p.id}] ${'   '.repeat(p.depth)}${numbers.get(p.id)} ${p.kind === 'thought' ? '' : `(${pointKindLabel(p.kind).toLowerCase()}) `}${pointLine(p.text, look, 600)}`).join('\n');
 }
 
-const fieldLines = (kind: string, keys: readonly string[]): string => {
+export const fieldLines = (kind: string, keys: readonly string[]): string => {
   const def = kindOf(kind);
   const lines: string[] = [];
   for (const key of keys) {

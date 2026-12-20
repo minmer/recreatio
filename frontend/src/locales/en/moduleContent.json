@@ -933,5 +933,26 @@
       "symbolShapes": "Elements of the part (as in \"elements\")",
       "elements": "Elements of the drawing, from back to front — each with position, look, motion (\"motion\") and — for moving — expressions, \"drag\", \"tap\", \"show\", \"repeat\""
     }
+  },
+  "sermons": {
+    "label": "Lectorium — sermons",
+    "use": "Published sermons to listen to and read: by liturgical year, Scripture, retreat or series, audience and topic, with search. Each opens with its recording, transcript, outline, corrections and materials. What appears here you choose in the Scriptorium, tab “Sermons” → “Publish”.",
+    "title": "Heading",
+    "titleHint": "e.g. Lectorium",
+    "scriptorium": "Public Scriptorium",
+    "view": "To start with",
+    "viewHint": "nowe (newest), rok (liturgical year), czytania (Scripture), cykle (series), tematy (topics) — visitors can switch",
+    "kind": "Only this kind",
+    "kindHint": "the key of a kind, e.g. sunday, retreat, roraty, funeral",
+    "audience": "Only for this audience",
+    "audienceHint": "e.g. children, youth, adults, men",
+    "topic": "Only this topic",
+    "topicHint": "a word from the topics",
+    "series": "Only this retreat or series",
+    "seriesHint": "its id — from the address of the opened series",
+    "missing": "Choose a public Scriptorium.",
+    "showsStrip": "The newest sermon.",
+    "showsTall": "The whole room: search, filters, views by year, Scripture, series and topic; a sermon opens in place.",
+    "showsBlock": "The newest sermons with a short description."
   }
 }

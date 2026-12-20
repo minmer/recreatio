@@ -7,7 +7,8 @@
 
 import type { ReactNode } from 'react';
 
-import { type EntryData, type LibField, ids, kindOf, num, str } from './libraryKinds';
+import { type EntryData, type LibField, ids, kindOf, num, str, tagsOf } from './libraryKinds';
+import { TagsInput } from '../ui/TagsInput';
 import { RefPicker } from './LibraryPick';
 import { hasKey, t } from '../core/i18n';
 import type { LibraryStore } from './libraryStore';
@@ -29,14 +30,22 @@ export function FieldList({ store, kind, data, set, readOnly, skip = [], only, e
     <div className="lib-fields">
       {def.fields.filter((f) => !skip.includes(f.key) && (only === undefined || only.includes(f.key))
         && f.type !== 'outline' && f.type !== 'markup' && f.type !== 'items' && (f.when === undefined || f.when(data))).map((field) => (
-        <FieldInput key={field.key} store={store} field={field} data={data} set={set} readOnly={readOnly} extra={extras[field.key]} />
+        <FieldInput key={field.key} store={store} kind={kind} field={field} data={data} set={set} readOnly={readOnly} extra={extras[field.key]} />
       ))}
     </div>
   );
 }
 
-function FieldInput({ store, field, data, set, readOnly, extra }: {
+/** Die Worte, die in diesem Feld schon irgendwo stehen — die häufigsten zuerst. */
+export function usedTags(store: LibraryStore, kind: string, key: string): string[] {
+  const seen = new Map<string, { word: string; n: number }>();
+  for (const entry of store.ofKind(kind)) for (const word of tagsOf(entry.data, key)) { const at = word.toLowerCase(); const was = seen.get(at); seen.set(at, { word: was?.word ?? word, n: (was?.n ?? 0) + 1 }); }
+  return [...seen.values()].sort((a, b) => b.n - a.n || a.word.localeCompare(b.word)).map((x) => x.word);
+}
+
+function FieldInput({ store, kind, field, data, set, readOnly, extra }: {
   store: LibraryStore;
+  kind: string;
   field: LibField;
   data: EntryData;
   set: (patch: EntryData) => void;
@@ -54,6 +63,16 @@ function FieldInput({ store, field, data, set, readOnly, extra }: {
         <RefPicker store={store} kinds={field.to ?? []} value={ids(data, field.key)} multiple={field.type === 'refs'} busy={readOnly}
           only={field.pick?.only} makeWith={field.pick?.makeWith}
           onChange={(next) => set({ [field.key]: field.type === 'ref' ? (next[0] ?? '') : next })} />
+      </div>
+    );
+  }
+
+  /* 2026-12-20 — Worte (Tags): die bekannten als Schalter, die schon gebrauchten als Vorschlag. */
+  if (field.type === 'tags') {
+    return (
+      <div className="wk-field lib-field is-wide">
+        {label}
+        <TagsInput label={field.label} value={tagsOf(data, field.key)} options={field.options} suggestions={usedTags(store, kind, field.key)} disabled={readOnly} onChange={(next) => set({ [field.key]: next })} />
       </div>
     );
   }

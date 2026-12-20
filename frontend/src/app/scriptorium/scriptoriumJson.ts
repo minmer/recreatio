@@ -29,6 +29,7 @@ import { isUuid } from '../library/library';
 import { ids, itemsOf, slug, str, WRITING_KINDS, type LibEntry, type Lookup } from '../library/libraryKinds';
 import { CORE_KEYS, TEXT_TYPE_FIELD_TYPES, typeFieldsOf, type TypeField } from './textTypes';
 import { isObject } from '../core/jsonKit';
+import { markProposals, mergeProposals } from './sermons/proposals';
 import { anchorPassage, plainUnitsOfBody } from './work/workPassages';
 
 export { SCRIPTORIUM_FORMAT };
@@ -363,7 +364,7 @@ function detachedWarnings(drafts: readonly LibraryImportPlan['drafts'][number][]
 /** Nur der Autor setzt sie (in der App), nie ein Import: Urteil, Wörter, gelesen, und die Marke „von der KI, nicht geprüft". */
 const AUTHOR_ONLY = ['review', 'acceptedSig', 'wordForms', 'readAt', 'readSig', 'aiUnchecked', 'aiFields'] as const;
 /** Was nie als Verbesserung der KI zählt: Gespräch, Text, Stand, Abschnitte, was nur der Autor setzt, die Zugehörigkeit. */
-const NOT_AI_CONTENT: ReadonlySet<string> = new Set(['thread', 'text', 'status', 'passages', 'project', ...AUTHOR_ONLY]);
+const NOT_AI_CONTENT: ReadonlySet<string> = new Set(['thread', 'text', 'status', 'passages', 'project', /* 2026-12-20 — ihre Punkte tragen die Marke selbst (`sermons/proposals.ts`) */ 'materials', ...AUTHOR_ONLY]);
 
 /** 2026-12-13 — die Felder einer Beschreibung, die ein Import ändert (für die Marke „von der KI verbessert, nicht geprüft"). */
 export function aiImproved(before: Readonly<Record<string, unknown>>, after: Readonly<Record<string, unknown>>): string[] {
@@ -429,6 +430,8 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
     if (merged.length > 0) (draft.data as Record<string, unknown>).thread = merged;
   }
   const passageWarnings = mergePassages(planned, base, removedPassages);
+  /* 2026-12-20 — Materialien, Paralleles, Berichtigungen eines Kazanie: was schon dasteht, bleibt; Neues ist ein Vorschlag. */
+  mergeProposals(planned.drafts, base);
   /*
    * 2026-12-06 — ANGENOMMENES IST GESCHÜTZT. Was der Autor angenommen hat (ein Knoten oder das Ganze mit „review":
    * "accepted"), ändert kein Import mehr: seine Beschreibung bleibt, wie sie angenommen wurde. Offen bleiben nur das
@@ -441,7 +444,10 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
   const protectWarnings: string[] = [];
   const keep: typeof planned.drafts[number][] = [];
   for (const draft of planned.drafts) {
-    if (draft.kind !== 'node' && draft.kind !== 'project') { keep.push(draft); continue; }
+    if (draft.kind !== 'node' && draft.kind !== 'project') {
+      if (!draft.existing || JSON.stringify(base.get(draft.id)?.data ?? {}) !== JSON.stringify(draft.data)) keep.push(draft);
+      continue;
+    }
     const before: Record<string, unknown> = draft.existing ? { ...(base.get(draft.id)?.data ?? {}) } : {};
     const data = draft.data as Record<string, unknown>;
     /* Nur der Autor: das Urteil, die Wörter, und ob er gelesen hat (`readAt`/`readSig`, 2026-12-06). */
@@ -464,6 +470,8 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
     if (draft.existing && JSON.stringify(before) === JSON.stringify(data)) continue;
     keep.push(draft);
   }
+  /* 2026-12-20 — was an einem Kazanie neu ist, prüft der Autor, bevor es öffentlich wird. */
+  markProposals(keep, base as ImportBase & { backlinks?: (id: string) => readonly LibEntry[] });
   const dropped = planned.drafts.length - keep.length;
   planned = { ...planned, drafts: keep, updated: planned.updated - dropped, unchanged: planned.unchanged + dropped, warnings: [...planned.warnings, ...protectWarnings, ...passageWarnings, ...detachedWarnings(keep, base)] };
   /* 2026-12-06 — was sich ändert, Feld für Feld: für das Protokoll und für die Ansicht der Stufen. */

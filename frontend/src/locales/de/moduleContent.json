@@ -933,5 +933,26 @@
       "symbolShapes": "Elemente des Teils (wie in \"elements\")",
       "elements": "Elemente der Zeichnung, von hinten nach vorn — jedes mit Lage, Aussehen, Bewegung (\"motion\") und — zum Bewegen — Ausdrücken, \"drag\", \"tap\", \"show\", \"repeat\""
     }
+  },
+  "sermons": {
+    "label": "Lektorium — Predigten",
+    "use": "Veröffentlichte Predigten zum Hören und Lesen: nach Kirchenjahr, Bibel, Exerzitien oder Reihe, Zuhörern und Thema, mit Suche. Jede öffnet sich mit Aufnahme, Transkript, Konspekt, Berichtigungen und Materialien. Was hier erscheint, wählst du im Skriptorium, Reiter „Predigten“ → „Veröffentlichen“.",
+    "title": "Überschrift",
+    "titleHint": "z. B. Lektorium",
+    "scriptorium": "Öffentliches Skriptorium",
+    "view": "Zu Beginn",
+    "viewHint": "nowe (neueste), rok (Kirchenjahr), czytania (Bibel), cykle (Reihen), tematy (Themen) — Besucher können umschalten",
+    "kind": "Nur diese Art",
+    "kindHint": "Schlüssel einer Art, z. B. sunday, retreat, roraty, funeral",
+    "audience": "Nur für diese Zuhörer",
+    "audienceHint": "z. B. children, youth, adults, men",
+    "topic": "Nur dieses Thema",
+    "topicHint": "ein Wort aus den Themen",
+    "series": "Nur diese Exerzitien oder Reihe",
+    "seriesHint": "die Kennung — aus der Adresse der geöffneten Reihe",
+    "missing": "Wähle ein öffentliches Skriptorium.",
+    "showsStrip": "Die neueste Predigt.",
+    "showsTall": "Der ganze Raum: Suche, Filter, Ansichten nach Jahr, Bibel, Reihe und Thema; eine Predigt öffnet sich an Ort und Stelle.",
+    "showsBlock": "Die neuesten Predigten mit kurzer Beschreibung."
   }
 }

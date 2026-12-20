@@ -22,6 +22,7 @@ import type { Entry, LibraryStore } from '../library/libraryStore';
 import { TextArticle } from './TextArticle';
 import { Segs } from '../library/markupView';
 import { PlanEditor } from './PlanEditor';
+import { SERMON_TEXT_FIELDS } from './sermons/sermonModel';
 import { planOf } from './sermon';
 import { WritingArea } from './WritingTools';
 
@@ -87,7 +88,7 @@ export function TextForm({ store, entry, data, set, readOnly, typeFields }: {
 
       <details className="wk-fold lib-meta-fold" open={(str(data, 'date') === '' && str(data, 'body') === '') || typeFields !== undefined}>
         <summary>{typeFields !== undefined ? t('scriptorium.text.dataWithType') : t('scriptorium.text.data')}</summary>
-        <FieldList store={store} kind="text" data={data} set={set} readOnly={readOnly} skip={['title']} />
+        <FieldList store={store} kind="text" data={data} set={set} readOnly={readOnly} skip={['title', ...SERMON_TEXT_FIELDS]} />
         {typeFields}
       </details>
 

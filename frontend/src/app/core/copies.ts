@@ -191,6 +191,8 @@ async function store(path: string, text: string, at: number): Promise<void> {
     if (opened !== by) return;
     const slot = slotOf(by.accountId, path);
     if (!await idbPut('copies', slot, { sealed, at } satisfies Row)) return;
+    /* Signed out while it was being written: nothing of it stays, no note either. */
+    if (opened !== by) { await idbDelete('copies', slot); return; }
     prints.set(path, print);
     checkedAt.set(path, at);
     usedNow.add(path);

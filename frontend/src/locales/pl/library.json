@@ -144,7 +144,8 @@
     "selfEmbed": "[wypowiedź osadza samą siebie]",
     "notes": "Przypisy",
     "back": "Wróć do tekstu",
-    "notQuote": "„{key}” to nie cytat, wypowiedź (treść w blokach) ani widok."
+    "notQuote": "„{key}” to nie cytat, wypowiedź (treść w blokach) ani widok.",
+    "withheld": "Cytat z: {origin}"
   },
   "doc": {
     "template": "Szablon karty",

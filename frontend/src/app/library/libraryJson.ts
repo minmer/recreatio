@@ -29,7 +29,7 @@ import { t, texts } from '../core/i18n';
 import { blockData, blockOf, type CommentBlock, type Run } from './blocks';
 import { isUuid } from './library';
 import { mapRefTokens } from './libraryMarkup';
-import { kindOf, LIBRARY_KINDS, outline, slug, type EntryData, type LibEntry, type LibField, type LibKind, ALIASES, aliasesOf, mapMarkups, shownMarkup, type Lookup } from './libraryKinds';
+import { kindOf, LIBRARY_KINDS, outline, slug, type EntryData, type LibEntry, type LibField, type LibKind, ALIASES, aliasesOf, mapMarkups, shownMarkup, tagsOf, type Lookup } from './libraryKinds';
 import { record } from '../core/jsonKit';
 
 export const LIBRARY_FORMAT = 'recreatio/library';
@@ -284,6 +284,11 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
           }
         }
         return out;
+      }
+      /* 2026-12-20 — Worte (Tags): eine Liste oder eine Zeile mit Kommas; die Bezeichnung eines bekannten Werts meint den Wert. */
+      case 'tags': {
+        const words = tagsOf({ v: value }, 'v').map((word) => (field.options?.some((o) => o.value === word) === true ? word : field.options?.find((o) => slug(o.label) === slug(word) || o.value === slug(word))?.value ?? word));
+        return tagsOf({ v: words }, 'v');
       }
       case 'blocks': {
         const out: Record<string, unknown>[] = [];

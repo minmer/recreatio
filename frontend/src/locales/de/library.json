@@ -130,7 +130,8 @@
     "selfEmbed": "[die Aussage bettet sich selbst ein]",
     "notes": "Fußnoten",
     "back": "Zurück zum Text",
-    "notQuote": "„{key}“ ist kein Zitat, keine Aussage (Text in Blöcken) und keine Ansicht."
+    "notQuote": "„{key}“ ist kein Zitat, keine Aussage (Text in Blöcken) und keine Ansicht.",
+    "withheld": "Zitat aus: {origin}"
   },
   "doc": {
     "template": "Kartenvorlage",

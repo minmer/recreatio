@@ -621,6 +621,10 @@ asked differently. Nothing new is stored; without the key everything is as befor
   each place's teacher sees its own learners [E10].
   - The service takes answers into an area the learner reads, or into one INSIDE it that has an intake (the leaders'
     area of a course); refused (`verdict: "area"`), the browser moves them to the fallback instead of waiting forever.
+  - **Their names** (2026-12-20, `learnerNames.ts`): in an area of the person a learner is a seat without a name, so the
+    statistics ask the form behind the virtual area (`forms/formSeatNames.ts`) — the name at the seat, which stands in the
+    area the question for the NAME writes to (not always the form's own), else the name from the person's own answers;
+    elsewhere the area, the ones above it and the base's. Check: `app-learner-names-check`.
   - **A form's „Obszary osób”** (0120) named as the place: each person of the form sends into HER own area of it,
     sealed under that area's key (0136, `area_epoch`) — whoever reads it by the rule (the leaders) opens the answers;
     no intake needed.

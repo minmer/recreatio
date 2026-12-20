@@ -106,5 +106,10 @@
     "screenSays": "Use the whole screen, without the browser’s bars",
     "window": "Window",
     "windowSays": "Back to the browser window (its bars stay visible)"
+  },
+  "tags": {
+    "add": "Add",
+    "addTo": "Add to: {label}",
+    "remove": "Remove “{word}”"
   }
 }

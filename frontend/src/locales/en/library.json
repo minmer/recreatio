@@ -130,7 +130,8 @@
     "selfEmbed": "[the statement embeds itself]",
     "notes": "Footnotes",
     "back": "Back to the text",
-    "notQuote": "“{key}” is not a quote, a statement (text in blocks) or a view."
+    "notQuote": "“{key}” is not a quote, a statement (text in blocks) or a view.",
+    "withheld": "Quotation from: {origin}"
   },
   "doc": {
     "template": "Card template",
