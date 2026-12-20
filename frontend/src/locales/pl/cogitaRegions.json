@@ -104,7 +104,7 @@
     "badge": "odznaka — opanowane (pełne), odkryte (połowa), nieodkryte (pierścień): trzy części, razem 100%; dalej blaknące, laboratoria, trasy, ścieżki",
     "relief": "wysokość — to, co leży pod tematem: niziny przy Starcie = podstawy, wyżyny = tematy z wieloma wymaganiami (dla wszystkich tak samo); region widać jako masyw",
     "ready": "jasna kropka — gotowa do ataku (wszystko pod spodem zdobyte)",
-    "helpers": "figury u stóp wybranej wieży — pomoc z wież pod spodem: pełna — zdobyta, połowa — zaczęta, pusta — nietknięta",
+    "helpers": "mur wokół wybranej wieży: każdy człowiek przychodzi z wieży pod spodem, której jeszcze nie masz, i buduje swoją część — niska: zaczęta, przerwa: zdobyta, drugi mur: pod spodem jest jeszcze więcej. Zdobądź jego wieżę, a jego część zniknie",
     "roleStructure": "szaroniebieski — teren, regiony, wymagania, drogi samodzielnej nauki (cicho)",
     "roleChain": "jaśniejszy szaroniebieski — na czym stoi wybrana wieża (ciągła), co na niej buduje (przerywana)",
     "roleKnowledge": "cyjan — wiedza: zdobyte jasno, odkryte przygaszone; pierścienie postępu",

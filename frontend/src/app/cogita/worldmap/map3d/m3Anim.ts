@@ -8,7 +8,7 @@
  *   labs      a seal that breaks lights up and fades (1200 ms); all broken: the walls tilt and fall (900 ms); mastered: the flag rises
  *   relief    the terrain of effort eases to its new height (500 ms)
  *   figures   helpers walk their ways to the chosen tower's foot from tower to tower along the dependencies, at one pace
- *             (WALK_SPEED; the longest way at most WALK_MAX), stand in rings round it; when another is chosen they go on there or walk home (m3Helpers.ts)
+ *             (WALK_SPEED; the longest way at most WALK_MAX), build their part of a wall round it (m3Wall.ts); when another is chosen they go on there or walk home (m3Helpers.ts)
  *   reveal    r9: a newly focused region is projected — a scan sweeps from its centre over it (1100 ms)
  * </code>
  */
@@ -65,8 +65,6 @@ export class M3Anim {
   private readonly labs = new Map<string, LabAnim>();
   private amp = { from: 0, to: 0, t0: 0 };
   private walkers: HelperWalk[] = [];
-  private footR = 28;
-  private yaw = 0;
   private gatherKey = '';
   private revealKey: string | null = null;
   private revealAnim = { x: 0, y: 0, r: 1, t0: 0 };
@@ -148,13 +146,12 @@ export class M3Anim {
   }
   ampAt(now: number): number { const a = this.amp; return a.t0 === 0 ? a.to : a.from + (a.to - a.from) * ease((now - a.t0) / AMP_MS); }
 
-  /** The men gathering at `gather` (radius `r`): the same men go on to it or walk home; without motion they stand there at once. */
-  setFigures(gather: string | null, figs: readonly M3Figure[], now: number, motion: M3Motion, r = this.footR): void {
-    const key = gather === null ? '' : `${gather}|${figs.map((f) => f.key).join(',')}`;
+  /** The men gathering at `gather` : the same men go on to it or walk home; without motion they stand there at once, the wall built. */
+  setFigures(gather: string | null, figs: readonly M3Figure[], now: number, motion: M3Motion): void {
+    const key = gather === null ? '' : `${gather}|${figs.map((f) => `${f.key}:${f.state}`).join(',')}`;
     if (key === this.gatherKey) return;
     this.gatherKey = key;
-    this.walkers = helpersFor(this.walkers, figs, now, this.footR, this.yaw, motion !== 'full');
-    this.footR = r;
+    this.walkers = helpersFor(this.walkers, figs, now, motion !== 'full');
     /* The walk itself runs on the calm frames at rest (`walking`): the map stays sharp and a phone cool on a long way. */
     if (motion === 'full') this.until = Math.max(this.until, now + 200);
   }
@@ -162,11 +159,10 @@ export class M3Anim {
   hold(until: number): void { this.until = Math.max(this.until, until); }
   /** A helper is still on his way. */
   walking(now: number): boolean { return this.walkers.some((w) => helperMoving(w, now)); }
-  /** The men now (place, facing, how much they are there); who has come home is gone. `yaw`: the camera's (their places face it). */
-  figuresAt(now: number, yaw = this.yaw): HelperNow[] {
-    this.yaw = yaw;
+  /** The men now (place, facing, how much they are there, their walls); who has come home is gone. */
+  figuresAt(now: number): HelperNow[] {
     this.walkers = this.walkers.filter((w) => !w.home || helperMoving(w, now));
-    return this.walkers.map((w) => helperAt(w, now, this.footR, yaw));
+    return this.walkers.map((w) => helperAt(w, now));
   }
 
   /**
@@ -301,22 +297,6 @@ export function shieldState(sh: M3Shield, t: number): ShieldNow {
 }
 
 /* -- Ways on the ground -------------------------------------------------------------------------------------------------------- */
-
-/** Where figure `i` stands at the foot of a tower of radius r (rings, the front first; world units; a man as high as a tree is ~13 wide). */
-export function footSlot(i: number, x: number, y: number, r: number, yaw = 0): readonly [number, number] {
-  let first = 0, R = r + 11;
-  for (let ring = 0; ring < 7; ring += 1) {
-    const cap = Math.max(6, Math.floor((2 * Math.PI * R) / 14));
-    if (i < first + cap) {
-      const k = i - first;
-      /* The front (towards the camera: south at yaw 0) first, alternating sides. */
-      const a = -Math.PI / 2 - yaw + (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * ((2 * Math.PI) / cap);
-      return [x + Math.cos(a) * R, y + Math.sin(a) * R];
-    }
-    first += cap; R += 14;
-  }
-  return [x, y];
-}
 
 /** A figure's fill by its state (helpers bright, defenders in the warning colour): full, half (mixed), hollow (pale). */
 export const figureShade = (s: HelperState): number => (s === 'full' ? 1 : s === 'half' ? 0.55 : 0.15);

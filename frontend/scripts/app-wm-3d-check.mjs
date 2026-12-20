@@ -32,6 +32,7 @@ export * as Labels from './map3d/m3Labels';
 export * as Lod from './map3d/m3Lod';
 export * as Terrain from './map3d/m3Terrain';
 export * as Anim from './map3d/m3Anim';
+export * as Wall from './map3d/m3Wall';
 export * as Model from './map3d/m3Model';
 export * as Gesture from './map3d/m3Gesture';
 export * as Relief from './map3d/m3Relief';
@@ -127,7 +128,7 @@ await build({
   define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }
 });
 const X = await import(pathToFileURL(join(workspace, 'm3.js')).href);
-const { Cam, Pick, Labels, Lod, Terrain, Anim, Model, Gesture, Relief } = X;
+const { Cam, Pick, Labels, Lod, Terrain, Anim, Wall, Model, Gesture, Relief } = X;
 
 let failed = 0;
 let passed = 0;
@@ -923,27 +924,40 @@ for (const NP of [86, 600]) {
   {
     /* The same men: home h → a → b → c (chosen c), then d beyond a (needed there), then nothing chosen. */
     const w = new Anim.M3Anim(), P = { h: [0, 0], a: [800, 0], b: [800, 800], c: [1600, 800], d: [800, -800], z: [0, 400] };
-    const fg = (home, ...ids) => ({ key: ids.at(-1) + home, home, state: 'full', path: [home, ...ids].flatMap((k) => P[k]), delay: 0 });
+    const fg = (home, ...ids) => ({ key: ids.at(-1) + home, home, state: 'full', path: [home, ...ids].flatMap((k) => P[k]), delay: 0, post: Wall.wallOf({ x: P[ids.at(-1)][0], y: P[ids.at(-1)][1], r: 28 }, [{ x: P[home][0], y: P[home][1], near: ids.length === 1, state: 'hollow' }], [])[0] });
     const run = (t0, t1) => { let top = 0, p = w.figuresAt(t0).find((x) => x.fig.home === 'h'); for (let t = t0 + 10; t <= t1; t += 10) { const q = w.figuresAt(t).find((x) => x.fig.home === 'h'); if (q === undefined) break; top = Math.max(top, Math.hypot(q.x - p.x, q.y - p.y)); p = q; } return { top, p }; };
-    w.figuresAt(0, 0);
-    w.setFigures('c', [fg('h', 'a', 'b', 'c'), fg('z', 'c')], 0, 'full', 20);
+    w.figuresAt(0);
+    w.setFigures('c', [fg('h', 'a', 'b', 'c'), fg('z', 'c')], 0, 'full');
     const go = run(0, 12000);
     const before = w.figuresAt(12000).find((x) => x.fig.home === 'h');
-    w.setFigures('d', [fg('h', 'a', 'd')], 12000, 'full', 20);
+    w.setFigures('d', [fg('h', 'a', 'd')], 12000, 'full');
     const after = w.figuresAt(12000).find((x) => x.fig.home === 'h'), zed = w.figuresAt(12000).find((x) => x.fig.home === 'z');
     const turn = run(12000, 60000), atD = turn.p;
     const zGone = !w.figuresAt(60000).some((x) => x.fig.home === 'z');
     w.setFigures(null, [], 60000, 'full');
     const mid = w.figuresAt(60000 + 10000)[0], home = run(60000, 60000 + 19000), end = w.figuresAt(90000).length;
     check('figures: the same man goes on to the next chosen tower from where he is, without a jump (a step of 10 ms: ' + [go.top, turn.top, home.top].map((x) => x.toFixed(1)).join(', ') + ' units); who is not needed walks home',
-      Math.hypot(before.x - after.x, before.y - after.y) < 1e-6 && zed.home && zGone && Math.max(go.top, turn.top, home.top) < 16 && Math.hypot(atD.x - 800, atD.y + 800) < 40 && !atD.moving && mid.home && mid.moving && Math.hypot(home.p.x, home.p.y) < 90 && end === 0);
+      Math.hypot(before.x - after.x, before.y - after.y) < 1e-6 && zed.home && zGone && Math.max(go.top, turn.top, home.top) < 16 && Math.hypot(atD.x - 800, atD.y + 800) < 80 && !atD.moving && mid.home && mid.moving && Math.hypot(home.p.x, home.p.y) < 90 && end === 0);
     check('figures: neighbours in about 1.5 s, the longest way in at most a minute; the walk does not hold the map busy', Anim.walkMs(120) === 1500 && Anim.walkMs(1e5) === 60000 && !w.busy(60300));
     const q = new Anim.M3Anim(); q.setFigures('c', [fg('h', 'a', 'b', 'c')], 0, 'off'); q.setFigures('d', [fg('h', 'a', 'd')], 10, 'off');
     const r = q.figuresAt(10);
-    check('figures: without motion they stand at the chosen tower at once', r.length === 1 && Math.hypot(r[0].x - 800, r[0].y + 800) < 40 && r[0].here === 1 && !q.walking(10));
+    check('figures: without motion they stand at the chosen tower at once', r.length === 1 && Math.hypot(r[0].x - 800, r[0].y + 800) < 80 && r[0].here === 1 && !q.walking(10));
   }
-  const slots = Array.from({ length: 30 }, (_, i) => Anim.footSlot(i, 0, 0, 20));
-  check('figures: they stand in rings round the tower, never on it, never on each other', slots.every((p) => Math.hypot(p[0], p[1]) >= 28) && slots.every((p, i) => slots.every((q, j) => j <= i || Math.hypot(p[0] - q[0], p[1] - q[1]) > 12)));
+  {
+    const T = { x: 0, y: 0, r: 28 }, M = (a, d, state = 'hollow') => ({ x: Math.cos(a) * d, y: Math.sin(a) * d, near: d < 200, state });
+    const men = [...Array(7).fill(0).map((_, i) => M(i * 0.8, 130, i % 2 ? 'half' : 'hollow')), ...Array(29).fill(0).map((_, i) => M(i * 0.2, 400))];
+    const all = Wall.wallOf(T, men, [{ x: 0, y: -130, near: true }, { x: 300, y: 300, near: false }]);
+    const apart = all.every((p, i) => all.every((q, j) => j <= i || Math.hypot(p.x - q.x, p.y - q.y) > 12)), inner = all.slice(0, 7), sum = inner.reduce((s, p) => s + p.wall.a1 - p.wall.a0, 0);
+    check('wall: a place and a section for each man, never on each other; needed directly inside, the rest outside; a conquered tower is a gap; begun one course, not begun two', all.length === 36 && all.every((p) => Math.hypot(p.x, p.y) > 28 + 12) && apart && inner.every((p) => p.wall.ring === 0) && all.slice(7).every((p) => p.wall.ring === 1) && Math.abs(sum - (2 * Math.PI * 7) / 8) < 1e-9 && inner.every((p, i) => p.wall.courses === (i % 2 ? 1 : 2)));
+    const one = Wall.wallOf(T, [M(2, 130)], [])[0], thick = Wall.wallOf(T, [M(2, 130)], [], 3)[0];
+    check('wall: one man stands exactly towards his home; his bricks go up one after another; one man for several towers: a thicker wall', Math.abs(Math.atan2(one.y, one.x) - 2) < 1e-9 && Wall.bricksOf(one.wall, 0).length === 0 && Wall.bricksOf(one.wall, 0.3).length < Wall.bricksOf(one.wall, 1).length && Wall.bricksOf(one.wall, 1).every((b) => b.up === 1) && thick.wall.thick > one.wall.thick);
+    const w = new Anim.M3Anim(), f = { key: 'k', home: 'h', state: 'hollow', path: [400, 0, 0, 0], delay: 0, post: Wall.wallOf(T, [M(0, 400)], [])[0] };
+    w.setFigures('t', [f], 0, 'full');
+    const go = w.figuresAt(1000)[0], there = w.figuresAt(20000)[0];
+    w.setFigures(null, [], 20000, 'full');
+    const falls = w.figuresAt(20300)[0], walks = w.figuresAt(22000)[0];
+    check('wall: built when he has come, it comes down before he goes home', go.walls.length === 0 && there.walls[0].built === 1 && !there.moving && falls.walls[0].height > 0.3 && falls.walls[0].height < 0.7 && Math.hypot(falls.x - there.x, falls.y - there.y) < 1e-6 && walks.walls.length === 0 && walks.moving);
+  }
 }
 
 /* -- 10. three.js only in the lazy chunk -------------------------------------------------------------------------------------- */
@@ -960,7 +974,7 @@ for (const NP of [86, 600]) {
   for (const f of files) if (f !== 'map3d.js' && (await readFile(join(out, f), 'utf8')).includes('WebGLRenderer')) lazy += 1;
   check('three.js is not in the Map3D bundle, only in a lazy chunk', !main.includes('WebGLRenderer') && lazy === 1, `${files.join(' ')}`);
   const src = await readFile('src/app/cogita/worldmap/map3d/Map3D.tsx', 'utf8');
-  const pure = ['m3Types', 'm3Camera', 'm3Pick', 'm3Labels', 'm3Lod', 'm3Terrain', 'm3Anim', 'm3Model', 'm3FromRegions'];
+  const pure = ['m3Types', 'm3Camera', 'm3Pick', 'm3Labels', 'm3Lod', 'm3Terrain', 'm3Anim', 'm3Helpers', 'm3Wall', 'm3Glide', 'm3Walkers', 'm3Model', 'm3FromRegions'];
   let three = 0;
   for (const p of pure) if (/from 'three'/.test(await readFile(`src/app/cogita/worldmap/map3d/${p}.ts`, 'utf8'))) three += 1;
   check('the pure files never import three; Map3D imports the GL part only as a type or with import()', three === 0 && !/import \{[^}]*\} from '\.\/gl\//.test(src) && /import\('\.\/gl\/m3Gl'\)/.test(src));

@@ -240,6 +240,8 @@ export interface ChainMark {
   readonly wayOnGround: boolean;
   /** The figures walking to it: their state and their way (world points, from their tower to the chosen one). */
   readonly helpers: readonly { readonly id: string; readonly state: HelperState; readonly path: readonly number[] }[];
+  /** The conquered towers below it: where they stand, and whether it needs them directly (the gaps in the helpers' wall). */
+  readonly done: readonly { readonly x: number; readonly y: number; readonly near: boolean }[];
   /** How many towers one figure stands for (1 unless the foundation is very large). */
   readonly per: number;
   /** Counts per state (all towers below). */

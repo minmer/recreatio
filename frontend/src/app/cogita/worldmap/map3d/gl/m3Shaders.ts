@@ -240,7 +240,7 @@ void main() {
   /* 2026-12-20: what lies under and beside the region colours is grass (the station keeps its own ground). */
   vec3 landC = uStation > 0.5 ? uLand : uGrassC;
   /* How much this is plain ground: the palette carries the grass colour there, so this grows softly while a region fades into it. */
-  float plainW = (1.0 - uStation) * (1.0 - smoothstep(0.02, 0.2, distance(pe.rgb, uGrassC)));
+  float plainW = (1.0 - uStation) * (1.0 - smoothstep(0.02, 0.1, distance(pe.rgb, uGrassC)));
   /* 2026-12-19 (the natural island): the tints fade out towards every edge of their region (the raster's A: the distance to it), so
      where the land runs on past the rings, or two regions meet, no hard outline is left — the border lines draw the edge. */
   float fa = inFine ? texture(uBordersF, uvf).a : texture(uBorders, uv).a;

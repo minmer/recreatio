@@ -14,6 +14,8 @@
 import type { HubRank } from '../regions/hubShape';
 import type { M3Walker } from './m3Walkers';
 
+import type { WallPost } from './m3Wall';
+
 export type Rgb = readonly [number, number, number];
 /** Ground box [x0, y0, x1, y1] (world units). */
 export type Box = readonly [number, number, number, number];
@@ -239,7 +241,9 @@ export interface M3Ribbon {
 export interface M3Connector { readonly key: string; readonly x: number; readonly y: number; readonly angle: number; readonly weight: number; readonly dir: 1 | -1 | 0 }
 
 /** A helper walking to the chosen tower (along `path`, ground points from his home tower `home`, after `delay` ms). */
-export interface M3Figure { readonly key: string; readonly home: string; readonly state: HelperState; readonly path: readonly number[]; readonly delay: number }
+export interface M3Figure { readonly key: string; readonly home: string; readonly state: HelperState; readonly path: readonly number[]; readonly delay: number;
+  /** His place at the chosen tower and his section of the wall (`m3Wall.ts`). */
+  readonly post: WallPost }
 
 /** A badge beside a tower of the chosen layer item (number or role) — overlay. */
 export interface M3Stop {

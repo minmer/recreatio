@@ -810,7 +810,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     a.setHeights(order.map((tw) => ({ id: tw.id, to: tw.height, disc: tw.discH, discs: tw.discs, conquered: tw.conquered })), now, motionRef.current, 120);
     a.setLabs(input.labs, now, motionRef.current);
     a.setAmp(input.reliefAmp, now, motionRef.current);
-    a.setFigures(input.gather, input.figures, now, motionRef.current, input.gather === null ? undefined : model.current?.towers.get(input.gather)?.r);
+    a.setFigures(input.gather, input.figures, now, motionRef.current);
     /* Owner 2026-12-20: what is selected glides (gems, colours, lines). */
     if (motionRef.current === 'full') a.hold(now + GLIDE_MS + 120);
     a.setShields(input.look === 'station' ? input.shields ?? [] : [], now, motionRef.current);

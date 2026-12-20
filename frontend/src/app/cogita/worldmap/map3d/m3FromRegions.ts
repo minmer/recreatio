@@ -21,6 +21,7 @@ import { FLAT, inkOn, tintOf, type RegionLayer } from '../regions/rgDraw';
 import { REST_C } from './m3Own';
 import { reliefFromFields, seedOf, type ReliefFields } from './m3Relief';
 import { walkersOf } from './m3Walkers';
+import { wallOf } from './m3Wall';
 import { SCALE, TOWER_R, type Island } from '../regions/rgIsland';
 import { CELL } from '../regions/rgBuild';
 import { BEACH } from '../wmIsland';
@@ -116,6 +117,22 @@ export function childNeighbours(F: Pick<M3Fields, 'grid' | 'leaf'>, childOfLeaf:
 const NEAR = new WeakMap<object, Map<string, Map<string, Set<string>>>>();
 /** A colour greyed to its rest chroma. */
 export const restOf = (c: Rgb): Rgb => { const [L, C, h] = toOklch(c); return oklch(L, C * REST_C, h); };
+/**
+ * Owner 2026-12-20 ("the green regions blend with the grass") — how much a colour is of the grass's own hue (1 within 30° of it, 0 from
+ * 55° on: every other family is untouched). Such a region lies on the ground far more opaque, hardly greyed, and by day deeper than the
+ * grass; its hue stays. Smooth in the hue, so the variants of a green family keep their steps.
+ */
+export const GRASS_HUE = 135;
+export const greenness = (c: Rgb): number => {
+  const [, C, h] = toOklch(c), d = Math.abs(((h - GRASS_HUE + 540) % 360) - 180), k = Math.max(0, Math.min(1, (55 - d) / 25));
+  return k * k * (3 - 2 * k) * Math.max(0, Math.min(1, C / 0.05));
+};
+/** A region's ground colour: its family colour, greyed to rest, laid on the land (`strength`: the area's); greens see above. */
+export function groundTint(hue: Rgb, land: Rgb, dark: boolean, strength: number): Rgb {
+  const w = greenness(hue), [L, C, h] = toOklch(hue), share = Math.min(0.85, TINT_REST + (strength - 0.12) * 0.4);
+  const c = oklch(L - (dark ? 0 : 0.1 + 0.6 * Math.max(0, L - 0.66)) * w, C * (REST_C + (dark ? 0.05 : 0.14) * w), h);
+  return mix(land, w === 0 ? restOf(hue) : c, share + ((dark ? 0.72 : 0.95) - share) * w);
+}
 /** A conquered tower: a low plinth this high (world units). */
 const PLINTH = 2;
 /** Round 3 part B: the station's relief is a low, quiet height cue (this share of the landscape's). */
@@ -304,7 +321,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   /* Point 3: the chosen region's direct children in variants of the family colour (deeper parts: their child's variant). */
   const focusKids = o.focus === null || station ? [] : (kids.get(o.focus) ?? []);
   const childOf = (key: string): string | null => { let k: string | null | undefined = key; for (let g = 0; g < 16 && k != null; g += 1) { const up = parent.get(k); if (up === o.focus) return k; k = up; } return null; };
-  const restTint = (hue: Rgb, strength: number): Rgb => mix(pal.land, restOf(hue), Math.min(0.85, TINT_REST + (strength - 0.12) * 0.4));
+  const restTint = (hue: Rgb, strength: number): Rgb => groundTint(hue, pal.land, pal.dark, strength);
   const variant = new Map<string, Rgb>();
   const FF = o.island.fields;
   if (focusKids.length > 1 && FF !== undefined) {
@@ -456,13 +473,15 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   }));
 
   /* -- Figures, ground, relief -------------------------------------------------------------------------------------------------- */
-  const figures: M3Figure[] = chain === null ? [] : chain.helpers.map((h, i) => ({ key: `${chain.tower}:${h.id}:${i}`, home: h.id, state: h.state, path: h.path, delay: Math.min(700, i * 28) }));
+  const at = chain === null ? undefined : towers.find((x) => x.id === chain.tower);
+  const posts = chain === null ? [] : wallOf({ x: chain.at[0], y: chain.at[1], r: at?.r ?? TOWER_R }, chain.helpers.map((h) => ({ x: h.path[0]!, y: h.path[1]!, near: h.path.length === 4, state: h.state })), chain.done, chain.per);
+  const figures: M3Figure[] = chain === null ? [] : chain.helpers.map((h, i) => ({ post: posts[i]!, key: `${chain.tower}:${h.id}:${i}`, home: h.id, state: h.state, path: h.path, delay: Math.min(700, i * 28) }));
   let g = GROUNDS.get(scene.ground);
   if (g === undefined) { g = groundOf(scene.ground); GROUNDS.set(scene.ground, g); }
   /* Round 4 (§4): the relief is the prerequisites' (static, every learner the same). 2026-12-19 (owner, evening): nothing of the
      learner's progress reaches the terrain — the effort lens (the relief of tower heights) was removed; no fields: no relief. */
   const F = o.island.fields;
-  const relief0 = !layer.relief || F === undefined ? null : reliefFromFields(keptFields(F, o.island), reliefBoxOf(scene, F.spacing), hs, seedOf(o.island.shape ?? o.island.hash));
+  const relief0 = !layer.relief || F === undefined ? null : reliefFromFields(keptFields(F, o.island), reliefBoxOf(scene, F.spacing), hs, seedOf(o.island.shape ?? o.island.hash), !station);
   /* Owner 2026-12-19: ONE amplitude per world, the same for every focus and zoom (was ampOf(ampRef, level): calmer hills and a higher
      massif at the island). Station: the whole relief scaled down (reference and amplitude together: low, quiet). */
   const relief = relief0 === null || !station ? relief0 : { ...relief0, ampRef: relief0.ampRef * STATION_RELIEF };

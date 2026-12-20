@@ -102,7 +102,7 @@
     "badge": "Abzeichen — erobert (voll), begonnen (halb), nicht entdeckt (Ring): drei Anteile, zusammen 100 %; dann Verblassendes, Labore, Routen, Pfade",
     "relief": "Höhe — was unter einem Thema liegt: Tiefland nahe dem Start = Grundlagen, Hochland = Themen mit vielen Voraussetzungen (für alle gleich); eine Region erscheint als Massiv",
     "ready": "heller Punkt — angreifbar (alles darunter erobert)",
-    "helpers": "Figuren am Fuß des gewählten Turms — Hilfe aus den Türmen darunter: voll — erobert, halb — begonnen, leer — unberührt",
+    "helpers": "die Mauer um den gewählten Turm: Jeder Mann kommt aus einem Turm darunter, den du noch nicht erobert hast, und baut sein Stück — niedrig: begonnen, Lücke: erobert, zweite Mauer: darunter liegt noch mehr. Eroberst du seinen Turm, ist sein Stück weg",
     "roleStructure": "Graublau — Boden, Regionen, Voraussetzungen, Selbstlernwege (leise)",
     "roleChain": "helleres Graublau — worauf der gewählte Turm steht (durchgezogen), was auf ihm aufbaut (gestrichelt)",
     "roleKnowledge": "Cyan — Wissen: erobert hell, entdeckt matt; Fortschrittsringe",

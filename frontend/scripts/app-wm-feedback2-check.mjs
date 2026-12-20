@@ -34,6 +34,8 @@ export * as Terrain from './map3d/m3Terrain';
 export * as Walkers from './map3d/m3Walkers';
 export * as AnimM from './map3d/m3Anim';
 export * as GlideM from './map3d/m3Glide';
+export { grassColour } from './map3d/m3Grass';
+export { mapPalette, RG_COLOURS };
 export * as Tip from './regions/rgTip';
 export * as Effort from './regions/rgEffort';
 export * as From from './map3d/m3FromRegions';
@@ -432,6 +434,21 @@ for (const NP of [86, 600]) {
     check(`11 · ${name}: the spacing rule holds as before (prerequisite pairs ≥ NEAR_D ${X.Place.NEAR_D.toFixed(1)}: ${b.minRel.toFixed(1)}, other pairs ≥ FAR_D ${X.Place.FAR_D.toFixed(1)}: ${b.minFar.toFixed(1)}; mean neighbour distance within 2 %: ${b.mean.toFixed(1)} vs ${a.mean.toFixed(1)}) and the island not much larger (${(100 * (A1 / A0 - 1)).toFixed(1)} % ≤ 25 %)`,
       b.minRel >= X.Place.NEAR_D - 0.5 && b.minFar >= X.Place.FAR_D - 0.5 && b.mean >= 0.98 * a.mean && A1 / A0 <= 1.25);
   }
+}
+
+/* -- Green regions stand apart from the grass ---------------------------------------------------------------------------------------- */
+{
+  let least = Infinity, rgb = Infinity, worst = '';
+  for (const [light, hour] of [['light', 12], ['dark', 12], ['day', 7], ['day', 12], ['day', 19], ['day', 23]]) {
+    const p = X.mapPalette(light, hour), grass = X.grassColour(p.land, p.dark);
+    for (const c of X.RG_COLOURS) for (const v of From.VARIANTS) {
+      const hue = From.variantOf(c, v), t = From.groundTint(hue, p.land, p.dark, 0.16), d = From.deltaE(t, grass);
+      if (d < least) { least = d; worst = `${c} ${light} ${hour}`; }
+      rgb = Math.min(rgb, Math.hypot(...t.map((x, i) => x - grass[i])) / 255);
+    }
+  }
+  const greens = X.RG_COLOURS.filter((c) => From.greenness(c) > 0.5).length;
+  check(`green: every region colour and variant stands apart from the grass, by day and night (least ΔE ${least.toFixed(3)} at ${worst}; rgb ${rgb.toFixed(2)} > 0.1, the shader's plain ground); ${greens} of ${X.RG_COLOURS.length} families treated as green`, least >= 0.06 && rgb > 0.1 && greens === 2);
 }
 
 /* -- What a selection changes glides --------------------------------------------------------------------------------------------- */

@@ -34,6 +34,7 @@ import { createFortresses, type FortressDraw } from './models/fortress';
 import { createTrees, type TreeDraw } from './models/tree';
 import { createFigures, FIGURE_H, type FigureDraw } from './models/figure';
 import { createBuildings } from './models/building';
+import { createWall } from './models/wall';
 import { createHubs, hubLook, type HubDraw, type SatDraw, type SatLabDraw } from './models/hub';
 import { Glide, glideK, splitRibbons } from '../m3Glide';
 import { createStation, type OrbDraw, type PulseDraw, type ShieldDraw } from './models/station';
@@ -125,6 +126,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
   const buildings = createBuildings(kit('buildings'), U);
   const trees = createTrees(kit('trees'), U, tier);
   const figures = createFigures(kit('figures'), U);
+  const wallKit = createWall(kit('wall'), U);
   /* Round 3 part B: hubs and their satellites (every world with hubs), the station's abstract markers. */
   const hubKit = createHubs(kit('hubs'), U, tier);
   const stationKit = createStation(kit('station'), U);
@@ -340,8 +342,10 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       const shields: ShieldDraw[] = shieldsNow.flatMap((sh) => { const tw = model.towers.get(sh.tower); return tw === undefined ? [] : [{ s: sh, x: tw.x, y: tw.y, r: tw.r, foot: groundAt(model, tw.x, tw.y, amp), h: anim.heightAt(tw.id, now) }]; });
       stationKit.update({ chosen, pulses, orbit, orbs, shields, R: inp.roles, t: now / 1000, moving });
     } else stationKit.update({ chosen: null, pulses: [], orbit: null, orbs: [], shields: [], R: inp.roles, t: 0, moving: false });
+    const men = station ? [] : anim.figuresAt(now);
+    wallKit.update(f.detail.figures ? men.flatMap((w) => w.walls) : [], (x, y) => groundAt(model, x, y, amp), pal);
     if (f.detail.figures && !station) {
-      for (const w of anim.figuresAt(now, f.yaw)) {
+      for (const w of men) {
         /* Point 8: the feet step while he walks (standing while he waits and at the foot). */
         figs.push({ x: w.x, y: w.y, foot: groundAt(model, w.x, w.y, amp), yaw: w.yaw, state: w.fig.state, here: w.here, defender: false, scale: WALKER_H / FIGURE_H, step: f.motion === 'full' && w.moving ? (now / 360) % 1 : -1 });
       }
@@ -402,7 +406,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       if (disposed) return;
       disposed = true;
       canvas.removeEventListener('webglcontextlost', lost);
-      ground.dispose(); ribbons.dispose(); comeSet.dispose(); goneSet.dispose(); olSets[0].dispose(); olSets[1].dispose(); blobs.dispose(); towers.dispose(); forts.dispose(); buildings.dispose(); trees.dispose(); figures.dispose(); hubKit.dispose(); stationKit.dispose();
+      ground.dispose(); ribbons.dispose(); comeSet.dispose(); goneSet.dispose(); olSets[0].dispose(); olSets[1].dispose(); blobs.dispose(); towers.dispose(); forts.dispose(); buildings.dispose(); trees.dispose(); figures.dispose(); wallKit.dispose(); hubKit.dispose(); stationKit.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     }

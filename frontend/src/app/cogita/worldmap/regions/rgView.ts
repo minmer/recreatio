@@ -557,5 +557,7 @@ export function chainMarkOf(island: Island, tower: string, needsOf: (id: string)
     return { id, state: st, path: walkOf(ch, id).flatMap((t) => { const q = P(t); return q === undefined ? [] : [q[0], q[1]]; }) };
   });
   const counts = { full: all.filter((x) => x === 'full').length, half: all.filter((x) => x === 'half').length, hollow: all.filter((x) => x === 'hollow').length };
-  return { tower, at, links, helpers, per, counts, wayOnGround };
+  const direct = new Set(needsOf(tower));
+  const done = below.filter((id) => conquered(id)).map((id) => { const q = P(id)!; return { x: q[0], y: q[1], near: direct.has(id) }; });
+  return { tower, at, links, helpers, done, per, counts, wayOnGround };
 }

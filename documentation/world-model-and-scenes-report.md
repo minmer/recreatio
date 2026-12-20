@@ -1004,3 +1004,10 @@ together with its attached file. Check: `app-layers-checks-check.mjs`.
   neighbours); the longest way takes at most a minute. They walk on the calm frames at rest (`M3Anim.walking`), so the map stays sharp. They are the same men all the time (`m3Helpers.ts`): another tower
   chosen, who is needed there goes on from where he is (back to where the ways part, then up); who is not walks home.
 - Those helpers are as high as the trees too (`WALKER_H`), and stand further apart round the tower.
+- **A selection glides** (`m3Glide.ts`, 700 ms like the region tints): gems (size, height, colour), hub lines and cores, satellites, tower
+  colours and rings, the halo; lines on the ground that changed fade out and in, those that stay are untouched. Without motion: at once.
+- **Green regions** (`m3FromRegions.groundTint`, `greenness`): colours of the grass's own hue lie far more opaque on the ground and by day
+  deeper than the grass; other families are unchanged. The shader also took a green region for plain grass: its threshold is narrower now.
+- **The helpers' wall** (`m3Wall.ts`): each man has a fixed post round the chosen tower, towards his home, and builds his section there.
+  A section = one tower below not conquered yet; a gap = conquered; inner ring = needed directly, outer ring = what lies deeper; one course =
+  begun, two = not begun; thicker = one man for several towers. Another choice: the wall comes down first, then they go on or home.
