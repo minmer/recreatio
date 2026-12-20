@@ -304,8 +304,6 @@
   },
   "walker": {
     "label": "Geschichte: {name}",
-    "open": "Geschichte öffnen",
-    "openLesson": "Lektion öffnen",
-    "close": "Schließen"
+    "start": "Starten"
   }
 }

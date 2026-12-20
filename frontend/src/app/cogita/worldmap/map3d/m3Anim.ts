@@ -7,12 +7,13 @@
  *   flags     a newly conquered tower's flag rises (700 ms)
  *   labs      a seal that breaks lights up and fades (1200 ms); all broken: the walls tilt and fall (900 ms); mastered: the flag rises
  *   relief    the terrain of effort eases to its new height (500 ms)
- *   figures   helpers walk their ways to the chosen tower's foot (1100 ms each, 28 ms apart, at most 700 ms of waiting), stand in
- *             rings round it; when the tower is left they walk back and vanish (700 ms)
+ *   figures   helpers walk their ways to the chosen tower's foot from tower to tower along the dependencies, at one slow pace
+ *             (WALK_SPEED: the longer the way, the longer it takes), stand in rings round it; when the tower is left they fade (700 ms)
  *   reveal    r9: a newly focused region is projected — a scan sweeps from its centre over it (1100 ms)
  * </code>
  */
 
+import { lengthOf as wayLength } from './m3Walkers';
 import type { HelperState, M3Figure, M3Lab, M3Motion, M3Shield } from './m3Types';
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -24,6 +25,14 @@ export const WALL_MS = 900;
 export const AMP_MS = 500;
 /** Feedback 2026-12-19 (phone, point 8): slower — a walk, not a dash (was 1 100). */
 export const WALK_MS = 3200;
+/** Owner 2026-12-20: a long way is walked slowly, too — world units per second (a tower spacing of ~120 in about 4.5 s; the feet's pace). */
+export const WALK_SPEED = 27;
+/** How long a helper walks its way of `L` units, and its share of the way after `t` ms (an even pace, soft at both ends). */
+export const walkMs = (L: number): number => Math.max(WALK_MS, (L / WALK_SPEED) * 1000);
+export function walkShare(t: number, ms: number): number {
+  const u = clamp01(t / ms), r = Math.min(0.5, 800 / ms), v = 1 / (1 - r);
+  return u < r ? (v * u * u) / (2 * r) : u > 1 - r ? 1 - (v * (1 - u) * (1 - u)) / (2 * r) : v * (u - r / 2);
+}
 export const WALK_STEP = 28;
 export const WAIT_MAX = 700;
 export const LEAVE_MS = 700;
@@ -48,7 +57,7 @@ export const staggerMs = (n: number): number => (n <= 1 ? 0 : Math.max(2, Math.m
 
 interface Grow { readonly from: number; readonly to: number; readonly t0: number; readonly ms: number; readonly disc: number; readonly discs: number }
 interface LabAnim { broken: number; seals: number[]; state: M3Lab['state']; wallT0: number; flagT0: number }
-interface Walker { readonly fig: M3Figure; readonly t0: number; readonly leaving: number }
+interface Walker { readonly fig: M3Figure; readonly t0: number; readonly leaving: number; readonly ms: number; readonly index: number }
 
 export class M3Anim {
   private first = true;
@@ -146,19 +155,19 @@ export class M3Anim {
     this.gatherKey = key;
     const leaving = motion === 'full' ? this.walkers.filter((w) => w.leaving === 0).map((w) => ({ ...w, leaving: now })) : [];
     const t0 = motion === 'full' ? now : -1e9;
-    this.walkers = [...leaving, ...figs.map((f) => ({ fig: f, t0, leaving: 0 }))];
-    if (motion === 'full') this.until = Math.max(this.until, now + WAIT_MAX + WALK_MS, now + LEAVE_MS);
+    this.walkers = [...leaving, ...figs.map((f, index) => ({ fig: f, t0, leaving: 0, ms: walkMs(wayLength(f.path)), index }))];
+    /* The walk itself runs on the calm frames at rest (`walking`): the map stays sharp and a phone cool on a long way. */
+    if (motion === 'full') this.until = Math.max(this.until, now + LEAVE_MS);
   }
-  /** The figures now: each with its progress on its way (0 start … 1 at the foot) and how much it is still there (1 … 0 leaving). */
-  figuresAt(now: number): { readonly fig: M3Figure; readonly u: number; readonly here: number; readonly index: number }[] {
+  /** A helper is still on its way. */
+  walking(now: number): boolean { return this.walkers.some((w) => w.leaving === 0 && now - w.t0 - Math.min(WAIT_MAX, w.fig.delay) < w.ms); }
+  /** The figures now: each with its progress on its way (0 start … 1 at the foot), how much it is still there (1 … 0 leaving: it fades
+      where it is), its place in the ring and how far it has appeared (`on`, the station's orbs). */
+  figuresAt(now: number): { readonly fig: M3Figure; readonly u: number; readonly here: number; readonly index: number; readonly leaving: boolean; readonly on: number }[] {
     this.walkers = this.walkers.filter((w) => w.leaving === 0 || now - w.leaving < LEAVE_MS);
-    let i = 0;
     return this.walkers.map((w) => {
-      if (w.leaving > 0) { const k = clamp01((now - w.leaving) / LEAVE_MS); return { fig: w.fig, u: 1 - ease(k), here: 1 - k, index: -1 }; }
-      const u = ease(clamp01((now - w.t0 - Math.min(WAIT_MAX, w.fig.delay)) / WALK_MS));
-      const out = { fig: w.fig, u, here: 1, index: i };
-      i += 1;
-      return out;
+      const t = (w.leaving > 0 ? w.leaving : now) - w.t0 - Math.min(WAIT_MAX, w.fig.delay);
+      return { fig: w.fig, u: walkShare(t, w.ms), here: w.leaving > 0 ? 1 - clamp01((now - w.leaving) / LEAVE_MS) : 1, index: w.index, leaving: w.leaving > 0, on: ease(clamp01(t / WALK_MS)) };
     });
   }
 
@@ -294,35 +303,6 @@ export function shieldState(sh: M3Shield, t: number): ShieldNow {
 }
 
 /* -- Ways on the ground -------------------------------------------------------------------------------------------------------- */
-
-/** A polyline smoothed (Chaikin, twice) — the spline the figures walk. */
-export function smoothPath(pts: readonly number[]): number[] {
-  let p = [...pts];
-  for (let round = 0; round < 2 && p.length >= 6; round += 1) {
-    const q: number[] = [p[0]!, p[1]!];
-    for (let i = 0; i + 3 < p.length; i += 2) {
-      const ax = p[i]!, ay = p[i + 1]!, bx = p[i + 2]!, by = p[i + 3]!;
-      q.push(ax * 0.75 + bx * 0.25, ay * 0.75 + by * 0.25, ax * 0.25 + bx * 0.75, ay * 0.25 + by * 0.75);
-    }
-    q.push(p[p.length - 2]!, p[p.length - 1]!);
-    p = q;
-  }
-  return p;
-}
-
-/** The point at share u (0–1) of a polyline's length. */
-export function alongPath(pts: readonly number[], u: number): readonly [number, number] {
-  if (pts.length < 4) return [pts[0] ?? 0, pts[1] ?? 0];
-  let L = 0;
-  for (let i = 2; i < pts.length; i += 2) L += Math.hypot(pts[i]! - pts[i - 2]!, pts[i + 1]! - pts[i - 1]!);
-  let go = clamp01(u) * L;
-  for (let i = 2; i < pts.length; i += 2) {
-    const d = Math.hypot(pts[i]! - pts[i - 2]!, pts[i + 1]! - pts[i - 1]!);
-    if (go <= d) { const k = d === 0 ? 1 : go / d; return [pts[i - 2]! + (pts[i]! - pts[i - 2]!) * k, pts[i - 1]! + (pts[i + 1]! - pts[i - 1]!) * k]; }
-    go -= d;
-  }
-  return [pts[pts.length - 2]!, pts[pts.length - 1]!];
-}
 
 /** Where figure `i` stands at the foot of a tower of radius r (rings, the front first; world units). */
 export function footSlot(i: number, x: number, y: number, r: number, yaw = 0): readonly [number, number] {

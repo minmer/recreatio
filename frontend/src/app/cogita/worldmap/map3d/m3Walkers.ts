@@ -25,17 +25,17 @@ export interface M3Walker {
 /** World units per second (a tower spacing of ~120 in about 17 s). */
 export const WALKER_SPEED = 7;
 /*
-  Owner 2026-12-20 ("clearly bigger, an arrow when one is near, easier to click"): a story walker is at least WALKER_H high in the
-  world and never smaller than WALKER_PX on the screen (from afar it grows in the world, at most WALKER_H_MAX: no giants over the
-  island). It goes BESIDE its way (WALKER_SIDE > a tower's radius), so it passes the towers instead of walking through them.
+  Owner 2026-12-20 (second word on the size): a story walker is as high as the trees (drawn 17 … 30 high); zooming out he grows to keep
+  WALKER_PX on the screen, at most to twice the trees' height (WALKER_H_MAX). What makes him easy to hit is the reach, not his size. It goes BESIDE its way (WALKER_SIDE > a tower's radius), so it passes the towers instead of walking through them.
 */
-export const WALKER_H = 26, WALKER_H_MAX = 140;
-export const WALKER_PX: Readonly<Record<M3Tier, number>> = { phone: 44, desktop: 38 };
+export const WALKER_H = 24, WALKER_H_MAX = 48;
+export const WALKER_PX: Readonly<Record<M3Tier, number>> = { phone: 24, desktop: 20 };
 /** A walker's height (world units) where one screen pixel is `unitsPerPx` world units. */
 export const walkerHeight = (unitsPerPx: number, tier: M3Tier): number => Math.max(WALKER_H, Math.min(WALKER_H_MAX, WALKER_PX[tier] * unitsPerPx));
 export const WALKER_SIDE = 44;
-/** The pointer's reach round the walker's body (px), and how near it must come for the arrow (touch has no hover: always shown). */
-export const WALKER_REACH = { touch: 24, mouse: 12 } as const;
+/** The pointer's reach round the walker's body and arrow (px) — beyond WALKER_CLOSE a tower right under the pointer wins — and how near it must come for the arrow (touch has no hover: always shown). */
+export const WALKER_REACH = { touch: 44, mouse: 36 } as const;
+export const WALKER_CLOSE = { touch: 20, mouse: 12 } as const;
 export const ARROW_NEAR = 130;
 /** The distance (px) of a screen point from a walker's body, the line from its feet to its head. */
 export function walkerPxDistance(foot: { readonly x: number; readonly y: number }, head: { readonly x: number; readonly y: number }, x: number, y: number): number {
@@ -45,12 +45,15 @@ export function walkerPxDistance(foot: { readonly x: number; readonly y: number 
 }
 /** How strongly the arrow shows (0 … 1) at this distance of the pointer (null: no mouse on the map). */
 export const arrowAt = (d: number | null, touch: boolean): number => (touch ? 1 : d === null ? 0 : Math.max(0, Math.min(1, (ARROW_NEAR - d) / 40)));
-/** 2026-12-20 (owner): the story man is grey; with the mouse near (`near` 0 … 1, as the arrow) he blinks orange — without motion he is orange. */
+/** 2026-12-20 (owner): the story man is grey; when the mouse comes near he blinks orange shortly (WALKER_BLINKS times, then grey again);
+    with the mouse over him (what a click would open) he is orange all the time. Without motion he does not blink. */
 export const WALKER_GREY = [132, 136, 142] as const;
 export const WALKER_ORANGE = [255, 128, 22] as const;
-export const WALKER_BLINK_MS = 760;
-export function walkerColour(near: number, now: number, motion: M3Motion): Rgb {
-  const k = near * (motion === 'full' ? 0.5 - 0.5 * Math.cos((now / WALKER_BLINK_MS) * 2 * Math.PI) : 1);
+export const WALKER_BLINK_MS = 450, WALKER_BLINKS = 2;
+/** `nearMs`: how long the mouse has been near (null: it is not). */
+export function walkerColour(over: boolean, nearMs: number | null, motion: M3Motion): Rgb {
+  const blink = nearMs !== null && motion === 'full' && nearMs < WALKER_BLINK_MS * WALKER_BLINKS;
+  const k = over ? 1 : blink ? 0.5 - 0.5 * Math.cos((nearMs / WALKER_BLINK_MS) * 2 * Math.PI) : 0;
   return [0, 1, 2].map((i) => Math.round(WALKER_GREY[i]! + (WALKER_ORANGE[i]! - WALKER_GREY[i]!) * k)) as unknown as Rgb;
 }
 /** One step of the feet (world units walked per step cycle). */
@@ -122,6 +125,12 @@ function clearOf(p: readonly number[], x: number, y: number): readonly [number, 
   return [x, y];
 }
 
+/** The ground point `d` units along a way of towers: beside it, round every tower (story walkers and the helpers of a chosen tower). */
+export function wayPoint(points: readonly number[], d: number, L: number): readonly [number, number] {
+  const a = along(points, d), b = beside(points, d, L);
+  return clearOf(points, a.x + b[0], a.y + b[1]);
+}
+
 /** Where a walker is now: ground point, facing (yaw, clockwise from north), the feet's step phase (−1: standing). */
 export function walkerAt(w: M3Walker, now: number, motion: M3Motion): { readonly x: number; readonly y: number; readonly yaw: number; readonly step: number } {
   const L = lengthOf(w.points);
@@ -130,8 +139,7 @@ export function walkerAt(w: M3Walker, now: number, motion: M3Motion): { readonly
   const back = s > L, d = back ? 2 * L - s : s;
   const a = along(w.points, d);
   const dx = back ? -a.dx : a.dx, dy = back ? -a.dy : a.dy;
-  const b = beside(w.points, d, L);
-  const [x, y] = clearOf(w.points, a.x + b[0], a.y + b[1]);
+  const [x, y] = wayPoint(w.points, d, L);
   return { x, y, yaw: Math.atan2(dx, dy), step: (s / WALKER_STRIDE) % 1 };
 }
 

@@ -32,6 +32,7 @@ export * as Gesture from './map3d/m3Gesture';
 export * as Relief from './map3d/m3Relief';
 export * as Terrain from './map3d/m3Terrain';
 export * as Walkers from './map3d/m3Walkers';
+export * as AnimM from './map3d/m3Anim';
 export * as Tip from './regions/rgTip';
 export * as Effort from './regions/rgEffort';
 export * as From from './map3d/m3FromRegions';
@@ -124,7 +125,7 @@ await build({
   define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }
 });
 const X = await import(pathToFileURL(join(workspace, 'fb2.js')).href);
-const { Model, Gesture, Terrain, Walkers, Tip, Effort, From } = X;
+const { AnimM, Model, Gesture, Terrain, Walkers, Tip, Effort, From } = X;
 
 let failed = 0, passed = 0;
 const check = (name, ok, detail = '') => { if (ok) passed += 1; else failed += 1; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? ` — ${detail}` : ''}`); };
@@ -225,6 +226,31 @@ for (const NP of [86, 600]) {
     check(`8 · ${NP}: tower walkers start only at towers not conquered (${figs} walkers to ${towers} chosen towers, ${withConqueredBelow} of them with conquered towers below; ${bad} from a conquered one)`, figs > 0 && bad === 0);
   }
 
+  /* -- 8: the helpers' way: link by link along the dependencies, round the towers, at one slow pace ------------------------------ */
+  {
+    let long = null, bad = 0, n = 0;
+    const at = new Map([...map.towers.keys()].map((id) => [S.island.pos.get(id)?.join(), id]));
+    for (const id of [...map.towers.keys()].filter((t) => !conquered(t))) {
+      const { inp } = S.input3(map.leafOf.get(id), id);
+      for (const fg of inp.figures) {
+        n += 1;
+        const ids = []; for (let i = 0; i + 1 < fg.path.length; i += 2) ids.push(at.get([fg.path[i], fg.path[i + 1]].join()));
+        if (ids.at(-1) !== id || ids.some((x, i) => i > 0 && !needsOf(x).includes(ids[i - 1]))) bad += 1;
+        if (long === null || Walkers.lengthOf(fg.path) > Walkers.lengthOf(long.path)) long = fg;
+      }
+      if (n > 400) break;
+    }
+    const L = Walkers.lengthOf(long.path), ms = AnimM.walkMs(L);
+    let top = 0, near = Infinity;
+    for (let t = 0; t < ms; t += 100) {
+      top = Math.max(top, ((AnimM.walkShare(t + 100, ms) - AnimM.walkShare(t, ms)) * L) / 0.1);
+      const d = AnimM.walkShare(t, ms) * L, p = Walkers.wayPoint(long.path, d, L);
+      for (let i = 0; i + 1 < long.path.length; i += 2) near = Math.min(near, Math.hypot(p[0] - long.path[i], p[1] - long.path[i + 1]));
+    }
+    check(`8 · ${NP}: every helper goes link by link along the dependencies to the chosen tower (${n} ways, ${bad} not); the longest (${Math.round(L)} units) takes ${Math.round(ms / 1000)} s, never faster than ${top.toFixed(0)} units/s, round the towers (${near.toFixed(0)} from their middle)`,
+      n > 0 && bad === 0 && top <= 32 && near > 28 && AnimM.walkShare(0, ms) === 0 && Math.abs(AnimM.walkShare(ms, ms) - 1) < 1e-9);
+  }
+
   /* -- 7: a gem per hub ------------------------------------------------------------------------------------------------------- */
   {
     const { inp } = S.input3(null);
@@ -291,7 +317,7 @@ for (const NP of [86, 600]) {
         }
       }
     }
-    check('9 · the story man is grey, blinks to orange only when the mouse is near, and stands orange without motion', JSON.stringify([Walkers.walkerColour(0, 380, 'full'), Walkers.walkerColour(1, 0, 'full'), Walkers.walkerColour(1, Walkers.WALKER_BLINK_MS / 2, 'full'), Walkers.walkerColour(1, 0, 'off')]) === JSON.stringify([Walkers.WALKER_GREY, Walkers.WALKER_GREY, Walkers.WALKER_ORANGE, Walkers.WALKER_ORANGE]));
+    check('9 · the story man is grey; the mouse coming near makes him blink orange shortly, then grey again; with the mouse over him he is orange all the time; no blinking without motion', JSON.stringify([[false, null, 'full'], [false, Walkers.WALKER_BLINK_MS / 2, 'full'], [false, Walkers.WALKER_BLINK_MS * 2.5, 'full'], [false, Walkers.WALKER_BLINK_MS / 2, 'off'], [true, 0, 'full'], [true, 5000, 'full'], [true, 0, 'off']].map((a) => Walkers.walkerColour(...a))) === JSON.stringify([0, 1, 0, 0, 1, 1, 1].map((k) => (k === 1 ? Walkers.WALKER_ORANGE : Walkers.WALKER_GREY))) && Walkers.WALKER_BLINK_MS * Walkers.WALKER_BLINKS <= 1000);
     const a = Walkers.walkerAt({ key: 'k', id: 'k', colour: [0, 0, 0], points: [0, 0, 100, 0] }, 1000, 'full'), b = Walkers.walkerAt({ key: 'k', id: 'k', colour: [0, 0, 0], points: [0, 0, 100, 0] }, 2000, 'full');
     const speed = Math.abs(b.x - a.x);
     check(`9 · ${NP}: story walkers in ${views} views (${shown} in all), each on its story's way through its own towers, never more than ${Walkers.WALKER_MAX.desktop} (phone ${Walkers.WALKER_MAX.phone}), standing at the first tower with reduced motion; slow (${speed.toFixed(1)} units/s)`,
@@ -411,8 +437,8 @@ for (const NP of [86, 600]) {
 {
   const s0 = X.personSpheres(0.25), s1 = X.personSpheres(0.75), st = X.personSpheres(-1);
   {
-    const W = Walkers, px = (u, tier) => W.walkerHeight(u, tier) / u;
-    check(`9 · size: close up ${W.walkerHeight(0.1, 'desktop')} units (tower walkers 7), from afar at least ${px(1, 'desktop')} px (phone ${px(1, 'phone')} px), capped at ${W.walkerHeight(9, 'phone')} units`, W.walkerHeight(0.1, 'desktop') >= 21 && px(1, 'desktop') >= 36 && px(1, 'phone') >= 44 && W.walkerHeight(9, 'phone') === W.WALKER_H_MAX);
+    const W = Walkers;
+    check(`9 · size: close up as high as the trees (${W.walkerHeight(0.1, 'desktop')}, trees 17 to 30), from afar at most twice that (${W.walkerHeight(9, 'desktop')}, phone ${W.walkerHeight(9, 'phone')}); the reach stays wide (${W.WALKER_REACH.mouse} px, touch ${W.WALKER_REACH.touch} px)`, W.walkerHeight(0.1, 'desktop') >= 17 && W.walkerHeight(0.1, 'phone') <= 30 && W.walkerHeight(9, 'desktop') <= 48 && W.walkerHeight(9, 'phone') <= 48 && W.WALKER_REACH.mouse >= 30 && W.WALKER_REACH.touch >= 40);
     const foot = { x: 100, y: 100 }, head = { x: 100, y: 60 };
     const v = { w: 800, h: 600 }, no = { left: 0, right: 0, top: 0, bottom: 0 }, cw = 200, ch = 90;
     const card = (x, y) => W.cardOverWalker({ x, y: y + 40 }, { x, y }, cw, ch, v, no);

@@ -935,9 +935,22 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const el = document.activeElement as HTMLElement | null, stage = stageRef.current;
     if (kbdTip.current && el !== null && stage !== null && el.tagName === 'CANVAS' && stage.contains(el)) showKbdTip(stage, el);
   }, [at, tower]); // eslint-disable-line react-hooks/exhaustive-deps
-  /* Owner 2026-12-20: a walker's card stays over him while the map moves and regions are opened; it closes by its button, when its story
-     opens, or when another thing (a tower, a story, a building) takes over. */
-  useEffect(() => { if (tower !== null || item !== null) setWalkerCard(null); }, [tower, itemKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Owner 2026-12-20: a walker's card stays over him while the map moves; a click anywhere else closes it (on the map: `pointAt`, so
+     that turning or moving the map does not), and so does Escape or another view. */
+  useEffect(() => { setWalkerCard(null); }, [at, tower, itemKey]);
+  const walkerOpen = walkerCard !== null;
+  useEffect(() => {
+    if (!walkerOpen) return undefined;
+    const away = (e: PointerEvent) => {
+      const el = e.target as Element | null;
+      if (el === null || walkerCardEl.current?.contains(el) === true || (el.closest('.rg-pillars') !== null && el.tagName === 'CANVAS')) return;
+      setWalkerCard(null);
+    };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setWalkerCard(null); } };
+    document.addEventListener('pointerdown', away, true);
+    window.addEventListener('keydown', key, true);
+    return () => { document.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', key, true); };
+  }, [walkerOpen]);
   /** What a click (or a second tap) does: the panel of the thing — the same functions as before. */
   const act = (tg: RgTarget | null) => {
     if (tg === null) return;
@@ -970,6 +983,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     if (p.intercept != null) { if (r !== null && r.kind === 'tower') pickTower(r.id); else if (r !== null && r.kind === 'lane') pickLane(r.id); else if (r !== null && (r.kind === 'building' || r.kind === 'route') && layers.paths.some((x) => x.id === r.id)) p.intercept.sign?.(r.id); return; }
     /* Point 9: a story walker opens its card at once (a tap or a click). */
     if (r !== null && r.kind === 'walker') { tip.current.force(''); setHint(null); act(r); return; }
+    setWalkerCard(null);
     /* A finger: the first tap on a thing shows its line, the second (on the same thing) acts. Connectors and Start only explain. */
     if (how === 'touch' && r !== null && hintText(r) !== null && (hintRef.current === null || !sameTarget(hintRef.current.target, r))) { showHint(tg, box, true); return; }
     if (r !== null && r.kind === 'connector') { showHint(tg, box, true); return; }
@@ -998,7 +1012,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     </div>
   );
 
-  /* Point 9: the walker's card — the story's title and summary, one button to open it (the same way as its route), close. Map3D places it
+  /* Point 9: the walker's card — the story's title and summary, one large button to start it (the same way as its route). Map3D places it
      over the walking man in every frame. */
   const walkerStory = walkerCard === null ? undefined : layers.stories.find((x) => x.id === walkerCard.id);
   const walkerEl = walkerCard === null || walkerStory === undefined ? null : (
@@ -1006,10 +1020,9 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       <strong>{walkerStory.name}</strong>
       {walkerStory.question !== undefined && walkerStory.question !== walkerStory.name && <span>{walkerStory.question}</span>}
       <span className="rg-actions">
-        <button type="button" className="wk-btn is-small" data-rg-walker-open="" onClick={() => { setWalkerCard(null); openItem({ kind: 'story', id: walkerStory.id }); }}>
-          {t(lessonIds.has(walkerStory.id) ? 'cogitaRegions.walker.openLesson' : 'cogitaRegions.walker.open')}
+        <button type="button" className="wk-btn" data-rg-walker-open="" onClick={() => { setWalkerCard(null); openItem({ kind: 'story', id: walkerStory.id }); }}>
+          {t('cogitaRegions.walker.start')}
         </button>
-        <button type="button" className="wk-btn wk-btn-line is-small" data-rg-walker-close="" onClick={() => setWalkerCard(null)}>{t('cogitaRegions.walker.close')}</button>
       </span>
     </div>
   );

@@ -996,5 +996,9 @@ together with its attached file. Check: `app-layers-checks-check.mjs`.
 - **Story man** grey, blinks orange with the mouse near; **paths** orange (`PATH_ORANGE`), more golden than the frontier.
 - **Fade to grass**: the ground table itself holds the grass colour, so a region fades straight into grass (before: cream first, then a jump).
   The grass is 23 % less saturated (`GRASS_SAT`).
-- **Story card**: `Map3D.placeWalkerCard` keeps it over the walking man in every frame; it stays open while the map moves or a region opens
-  and closes by its button, when its story opens, or when a tower, a story or a building is chosen.
+- **Story card**: `Map3D.placeWalkerCard` keeps it over the walking man in every frame; it has one large start button;
+  a click anywhere else (or Escape) closes it, turning and moving the map does not.
+- **Story man, second round**: as high as the trees, zoomed out at most twice that (`WALKER_H`, `WALKER_H_MAX`); wide reach (36 px, touch 44;
+  a tower right under the pointer still wins); two short orange blinks when the mouse comes near, orange all the time with the mouse over him.
+- **Helpers of a chosen tower** walk link by link along the dependencies, round each tower, at one slow pace (`WALK_SPEED` 27 units/s, feet in
+  step); a long way takes minutes. They walk on the calm frames at rest (`M3Anim.walking`), so the map stays sharp. Leaving: they fade in place.

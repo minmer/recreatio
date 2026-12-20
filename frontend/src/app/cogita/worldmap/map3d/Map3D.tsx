@@ -33,7 +33,7 @@ import { occluded, polyDist, rayGround, raycast, SEA_Y, targetKey, waterUnder, t
 import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from '../regions/rgOutline';
 
 import { mouseOrbit, twoFinger, twoModeOf, type Finger, type TwoMode } from './m3Gesture';
-import { arrowAt, cardOverWalker, WALKER_REACH, walkerAt, walkerHeight, walkerPxDistance, walkersShown, type M3Walker, type WalkerCardAt } from './m3Walkers';
+import { ARROW_NEAR, arrowAt, cardOverWalker, WALKER_CLOSE, WALKER_REACH, walkerAt, walkerHeight, walkerPxDistance, walkersShown, type M3Walker, type WalkerCardAt } from './m3Walkers';
 import type {
   Box, M3Badge, M3Button, M3FailReason, M3Level, M3Motion, M3Ready, M3Stats, M3Target, M3Tier, M3Tower, Map3DHandle, Map3DInput, Rgb, ScreenBox
 } from './m3Types';
@@ -165,6 +165,8 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   const hoverKey = useRef('');
   const hovered = useRef<M3Target | null>(null);
   /** The mouse on the map (stage px; null: away, or touch): the story walkers' arrows appear near it. */
+  /** Since when the mouse is near a story walker (by key): he blinks shortly when it comes. */
+  const nearSince = useRef(new Map<string, number>());
   const mouseAt = useRef<{ readonly x: number; readonly y: number } | null>(null);
   /** The ground point of the last tap (map units) — where a region chosen by it starts its reveal. */
   const tapAt = useRef<{ x: number; y: number; t: number } | null>(null);
@@ -282,10 +284,16 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     const ratio = L === null ? 1 : c.dist / L.islandDist;
     const d0 = detailOf(ratio, m.input.level);
     const detail = P.current.figures === false && d0.figures ? { ...d0, figures: false } : d0;
-    const mouse = mouseAt.current, near = new Map<string, number>();
-    if (mouse !== null) for (const sw of walkersShown(m.input.walkers, tierRef.current)) {
+    const mouse = mouseAt.current, near = new Map<string, { ms: number; over: boolean }>();
+    if (mouse === null) nearSince.current.clear();
+    else for (const sw of walkersShown(m.input.walkers, tierRef.current)) {
       const { foot, head } = walkerOnScreen(sw, now, M);
-      if (head.w > 0 && foot.w > 0) near.set(sw.key, arrowAt(walkerPxDistance(foot, head, mouse.x, mouse.y), false));
+      const d = head.w > 0 && foot.w > 0 ? walkerPxDistance(foot, { x: head.x, y: head.y - 28 }, mouse.x, mouse.y) : Infinity;
+      if (d > ARROW_NEAR) { nearSince.current.delete(sw.key); continue; }
+      const since = nearSince.current.get(sw.key) ?? now;
+      nearSince.current.set(sw.key, since);
+      const tg = d <= WALKER_REACH.mouse ? pickAt(mouse.x, mouse.y, false).target : null;
+      near.set(sw.key, { ms: now - since, over: tg?.kind === 'walker' && tg.id === sw.id });
     }
     try {
       const t0 = performance.now();
@@ -374,13 +382,13 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     const walkers = inp !== undefined && walkersShown(inp.walkers, tierRef.current).length > 0;
     const gems = inp !== undefined && inp.look !== 'station' && inp.hubs.length > 0;
     const breathe = inp?.own?.state.includes('contested') === true || (inp?.look === 'station' && inp.towers.some((x) => x.light === 'fading'));
-    if (motionRef.current !== 'full' || (!travel && !breathe && !walkers && !gems)) return;
+    if (motionRef.current !== 'full' || (!travel && !breathe && !walkers && !gems && !anim.current.walking(performance.now()))) return;
     pulseTimer.current = window.setTimeout(() => {
       pulseTimer.current = 0;
       if (raf.current !== 0 || gesture.current !== null || flight.current !== null || status.current !== 'ready' || sharpTimer.current !== 0) return;
       if (typeof document !== 'undefined' && document.hidden) return;
       raf.current = requestAnimationFrame((now) => { raf.current = 0; drawFrame(now, false, true); schedulePulse(); });
-    }, travel ? 33 : walkers ? (tierRef.current === 'phone' ? 66 : 40) : gems ? (tierRef.current === 'phone' ? 100 : 66) : 160);
+    }, travel ? 33 : walkers || anim.current.walking(performance.now()) ? (tierRef.current === 'phone' ? 66 : 40) : gems ? (tierRef.current === 'phone' ? 100 : 66) : 160);
   }
 
   /** The settled camera as a cut, once per change (leading); never while following. */
@@ -632,8 +640,9 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
       if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) return { target: k.target, box: b };
     }
     /* A story walker goes before everything on the ground (it moves and stands in front; owner 2026-12-20: easier to click): the
-       nearest whose body — feet to head and its arrow — lies within reach. */
-    {
+       nearest whose body — feet to head and its arrow — lies within reach. In the outer part of the reach a tower right under the
+       pointer still wins. */
+    const walker = ((): { readonly id: string; readonly d: number; readonly box: ScreenBox } | null => {
       let best: { readonly id: string; readonly d: number; readonly box: ScreenBox } | null = null;
       for (const sw of walkersShown(m.input.walkers, tierRef.current)) {
         const { foot, head } = walkerOnScreen(sw, now, M);
@@ -642,13 +651,16 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
         const d = walkerPxDistance(foot, top, x, y);
         if (d <= (touch ? WALKER_REACH.touch : WALKER_REACH.mouse) && (best === null || d < best.d)) best = { id: sw.id, d, box: [head.x - 14, top.y, head.x + 14, foot.y] };
       }
-      if (best !== null) return { target: { kind: 'walker', id: best.id }, box: best.box };
-    }
+      return best;
+    })();
+    const walkerHit = walker === null ? null : { target: { kind: 'walker', id: walker.id } as M3Target, box: walker.box };
+    if (walker !== null && walker.d <= (touch ? WALKER_CLOSE.touch : WALKER_CLOSE.mouse)) return walkerHit!;
     /* 2 Things standing on the ground (raycast). */
     const pk = pickIndexNow(now);
     const ray = rayAt(M, v, x, y);
     const amp = ampNow(now);
     const hit = pk === null ? null : raycast(pk.index, m.terrain, amp, pk.hMax, ray.o, ray.d, M.far);
+    if (walkerHit !== null && hit?.kind !== 'proxy') return walkerHit;
     /* 2026-12-19 (owner, evening, point 9): the ray meets the sea before any land (`waterUnder`: the rendered ground's height against
        the water plane) → water: nothing is picked, no tolerance reaches across the coast; the map takes it as one level up. */
     if (pk !== null && waterUnder(hit, ray.o, ray.d)) {

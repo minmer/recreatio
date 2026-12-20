@@ -20,9 +20,10 @@ import type { CamMatrices } from '../m3Camera';
 import { FOV } from '../m3Camera';
 import type { Detail } from '../m3Lod';
 import { HUB_GEM, TOWER_CAP, buildingSize, groundAt, labSize, type M3Model } from '../m3Model';
-import { walkerAt, walkerColour, walkerHeight, walkersShown } from '../m3Walkers';
+import { lengthOf, walkerAt, walkerColour, walkerHeight, walkersShown, wayPoint } from '../m3Walkers';
 import { fieldRaster, regionRaster, type RegionRaster } from '../m3Terrain';
-import { alongPath, footSlot, smoothPath, type M3Anim } from '../m3Anim';
+import { TOWER_R } from '../../regions/rgIsland';
+import { footSlot, type M3Anim } from '../m3Anim';
 import type { M3Motion, M3Palette, M3Ribbon, M3Tier, Rgb } from '../m3Types';
 import { outlineUnit, type MapOutline } from '../../regions/rgOutline';
 import { OWN_CHOSEN, type OwnLook } from '../m3Own';
@@ -53,8 +54,8 @@ export interface FrameIn {
   /** r8 Part 4: the frame at rest (device DPR): close up, the finer border field around `focus` (the camera's target and distance). */
   readonly sharp?: boolean;
   readonly focus?: { readonly x: number; readonly y: number; readonly dist: number };
-  /** 2026-12-20: how near the mouse is to each story walker (by key, 0 … 1): near, he blinks orange. */
-  readonly near?: ReadonlyMap<string, number>;
+  /** 2026-12-20: the story walkers the mouse is near (by key): since when (ms), and whether it is over him. */
+  readonly near?: ReadonlyMap<string, { readonly ms: number; readonly over: boolean }>;
   /** 2026-12-19 (owner): the hovered unit's border lit (`rgOutline.ts`) and the previous one fading out, with their opacities. */
   readonly outline?: { readonly now: MapOutline | null; readonly nowA: number; readonly was: MapOutline | null; readonly wasA: number };
 }
@@ -128,7 +129,6 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
   let lastFineV = -1;
   let fineFrom: RegionRaster | null = null;
   let lastMs = 0;
-  const smoothCache = new Map<string, number[]>();
   const t0 = performance.now();
   const ready = renderer.compileAsync(scene, camera).then(() => performance.now() - t0, () => performance.now() - t0);
   let size = { w: 0, h: 0, dpr: 0 };
@@ -297,11 +297,11 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       const orbs: OrbDraw[] = [];
       let orbit: { x: number; y: number; foot: number; r: number } | null = null;
       if (g !== undefined) {
-        const list = anim.figuresAt(now).filter((w) => w.index >= 0);
+        const list = anim.figuresAt(now).filter((w) => !w.leaving);
         const R = g.r * 1.9, n = Math.max(1, list.length), turn = moving ? now / 1000 * 0.35 : 0;
         const gf = groundAt(model, g.x, g.y, amp);
         orbit = { x: g.x, y: g.y, foot: gf, r: R };
-        list.forEach((w, i) => { const a = turn + (i * 2 * Math.PI) / n; orbs.push({ x: g.x + Math.cos(a) * R, y: g.y + Math.sin(a) * R, foot: gf, state: w.fig.state, here: Math.min(1, w.here * Math.max(0.2, w.u)) }); });
+        list.forEach((w, i) => { const a = turn + (i * 2 * Math.PI) / n; orbs.push({ x: g.x + Math.cos(a) * R, y: g.y + Math.sin(a) * R, foot: gf, state: w.fig.state, here: Math.min(1, w.here * Math.max(0.2, w.on)) }); });
       }
       const shields: ShieldDraw[] = shieldsNow.flatMap((sh) => { const tw = model.towers.get(sh.tower); return tw === undefined ? [] : [{ s: sh, x: tw.x, y: tw.y, r: tw.r, foot: groundAt(model, tw.x, tw.y, amp), h: anim.heightAt(tw.id, now) }]; });
       stationKit.update({ chosen, pulses, orbit, orbs, shields, R: inp.roles, t: now / 1000, moving });
@@ -309,19 +309,20 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     if (f.detail.figures && !station) {
       const g = inp.gather === null ? undefined : model.towers.get(inp.gather);
       for (const w of anim.figuresAt(now)) {
-        let pts = smoothCache.get(w.fig.key);
-        if (pts === undefined) { pts = smoothPath(w.fig.path); smoothCache.set(w.fig.key, pts); }
-        const slot = g !== undefined && w.index >= 0 ? footSlot(w.index, g.x, g.y, g.r, f.yaw) : null;
-        let [x, y] = alongPath(pts, w.u);
-        if (slot !== null && w.u >= 0.999) { x = slot[0]; y = slot[1]; }
-        else if (slot !== null && w.u > 0.85) { const k = (w.u - 0.85) / 0.15; x += (slot[0] - x) * k; y += (slot[1] - y) * k; }
-        const [ax, ay] = alongPath(pts, Math.min(1, w.u + 0.02));
-        const yaw = w.u >= 0.999 && g !== undefined ? Math.atan2(g.x - x, g.y - y) : Math.atan2(ax - x, ay - y);
+        /* Owner 2026-12-20: from tower to tower along the dependencies, round each of them; the last 70 units turn to its place. */
+        const pts = w.fig.path, gx = pts[pts.length - 2]!, gy = pts[pts.length - 1]!, L = lengthOf(pts);
+        const slot = footSlot(w.index, gx, gy, g?.r ?? TOWER_R, f.yaw);
+        const at = (d: number): readonly [number, number] => {
+          const [px, py] = wayPoint(pts, d, L), k = Math.max(0, Math.min(1, 1 - (L - d) / Math.min(70, L * 0.5)));
+          return [px + (slot[0] - px) * k, py + (slot[1] - py) * k];
+        };
+        const [x, y] = L < 1 ? slot : at(w.u * L);
+        const [ax, ay] = L < 1 ? slot : at(Math.min(L, w.u * L + 6));
+        const yaw = w.u >= 0.999 ? Math.atan2(gx - x, gy - y) : Math.atan2(ax - x, ay - y);
         /* Point 8: the feet step while it walks (standing while it waits and at the foot). */
-        const walking = f.motion === 'full' && w.u > 0.001 && w.u < 0.999;
+        const walking = f.motion === 'full' && !w.leaving && w.u > 0.001 && w.u < 0.999;
         figs.push({ x, y, foot: groundAt(model, x, y, amp), yaw, state: w.fig.state, here: w.here, defender: false, step: walking ? (now / 520) % 1 : -1 });
       }
-      if (smoothCache.size > 400) smoothCache.clear();
     }
     /* Point 9: the story walkers (taller, in the story's colour) — at EVERY zoom: the small figures' detail level is off in the
        overview, and there only his arrow was left (2026-12-19). */
@@ -329,7 +330,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       const wScale = walkerHeight(pxK * Math.max(1, f.focus?.dist ?? 1), tier) / FIGURE_H;
       for (const sw of walkersShown(inp.walkers, tier)) {
         const p = walkerAt(sw, now, f.motion);
-        figs.push({ x: p.x, y: p.y, foot: groundAt(model, p.x, p.y, amp), yaw: p.yaw, state: 'full', here: 1, defender: false, step: p.step, scale: wScale, colour: walkerColour(f.near?.get(sw.key) ?? 0, now, f.motion) });
+        figs.push({ x: p.x, y: p.y, foot: groundAt(model, p.x, p.y, amp), yaw: p.yaw, state: 'full', here: 1, defender: false, step: p.step, scale: wScale, colour: walkerColour(f.near?.get(sw.key)?.over === true, f.near?.get(sw.key)?.ms ?? null, f.motion) });
       }
     }
     figures.update(figs, pal);

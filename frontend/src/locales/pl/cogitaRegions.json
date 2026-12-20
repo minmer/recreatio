@@ -344,8 +344,6 @@
   },
   "walker": {
     "label": "Opowieść: {name}",
-    "open": "Otwórz opowieść",
-    "openLesson": "Otwórz lekcję",
-    "close": "Zamknij"
+    "start": "Rozpocznij"
   }
 }
