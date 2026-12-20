@@ -194,7 +194,7 @@ Build at least these dimensions over one set of towers:
 - **Start with the thing itself.** A path may begin with one introductory slide (a `show` step, without any choice): one or two sentences on where the learner stands — only what the prerequisite chain gave him — and what this path explains. It speaks about the path ("Na tej drodze: …"), never "W tej wieży". Leave it out where the first slide is clear by itself.
 - **No fork at the start by default,** no "I know it / explain it to me", no first task before the explanation. Who already knows goes to the tower and conquers it; placement and `skipWhen` (below) shorten the way for him without asking.
 - **Two, rarely three ways** only when the material itself has them (two methods of the same calculation, the same scene told by two witnesses): a `choice` with `of` and `hold`, whose branches rejoin. `get_world_checks` notes every fork on a self-study path (`path.roads`, info; `should` above three options): keep it only where you can say why.
-- **What the learner already knows is skipped** without a question: `"skipWhen": {"type": "know", …}` on a main slide; every condition works, `value` included.
+- **What the learner already knows is skipped** without a question: `"skipWhen": {"type": "knowness", "of": "@topic", "band": "learned"}` on a main slide; every condition works, `value` included.
 
 **The end.** A path ends with the question of its last portion, or with the slide after it when the thought needs one. **No closing block, no summary quiz, no `review` step, no question asked again** — neither itself nor another variant of its group. The tower tests what the path explained. `get_world_checks`: `path.repeatsAtEnd`.
 
