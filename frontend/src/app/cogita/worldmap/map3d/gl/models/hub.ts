@@ -18,14 +18,19 @@
 
 import { BoxGeometry, BufferGeometry as Geo, CylinderGeometry, Float32BufferAttribute, Group, Matrix4, OctahedronGeometry, RingGeometry, ShaderMaterial, TorusGeometry, type BufferGeometry, type Object3D } from 'three';
 import type { M3Building, M3Hub, M3Lab, M3Palette, M3Roles, M3Tier, Rgb } from '../../m3Types';
-import { GEM_LIFT, LAB, SATELLITE, hubCoreH, hubGemBase, hubGemH, hubPlaza } from '../../m3Model';
+import { GEM_LIFT, LAB, SATELLITE, HUB_GEM, hubCoreH, hubGemBase, hubPlaza } from '../../m3Model';
 import { Inst, at, kitMaterial, merged, mixRgb, place, rgb01, type LightUniforms } from '../m3Kit';
 import { HUB_RING_FS, RING_VS } from '../m3Shaders';
 import { hubInner, hubOutline, hubShape, hubTiers, type HubShape } from '../../../regions/hubShape';
 
-export interface HubDraw { readonly h: M3Hub; readonly foot: number }
-export interface SatLabDraw { readonly l: M3Lab; readonly foot: number }
-export interface SatDraw { readonly b: M3Building; readonly foot: number }
+/** How a hub looks between two selections (0 … 1 each): quiet, selected, its gem lifted; the gem's size factor, its extra height, its colour. */
+export interface HubLook { readonly quiet: number; readonly sel: number; readonly up: number; readonly size: number; readonly rise: number; readonly gem: Rgb }
+export interface HubDraw { readonly h: M3Hub; readonly foot: number; readonly look?: HubLook }
+/** `dimK`: how much it is faded now (absent: by `dim`). */
+export interface SatLabDraw { readonly l: M3Lab; readonly foot: number; readonly dimK?: number }
+export interface SatDraw { readonly b: M3Building; readonly foot: number; readonly dimK?: number }
+/** A hub's settled look (what a selection glides to). */
+export const hubLook = (h: M3Hub, choice: Rgb): HubLook => ({ quiet: h.emph === 0 ? 1 : 0, sel: h.emph === 2 ? 1 : 0, up: (h.lift ?? 0) > 0 ? 1 : 0, size: GEM_LIFT[h.lift ?? 0]![0], rise: GEM_LIFT[h.lift ?? 0]![1], gem: h.gem ?? choice });
 
 const T = (x: number, y: number, z: number): Matrix4 => at().makeTranslation(x, y, z);
 /** A flat ring geometry lying on the ground (unit outer radius). */
@@ -118,7 +123,7 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
      */
     update(hubs: readonly HubDraw[], labs: readonly SatLabDraw[], sats: readonly SatDraw[], foot: (x: number, y: number) => number, pal: M3Palette, R: M3Roles, station: boolean, spin = 0): void {
       ringU.uKnow.value = rgb01(R.knowledge); ringU.uStruct.value = rgb01(R.structure); ringU.uGround.value = rgb01(R.ground);
-      const fade = (c: Rgb, dim: boolean): Rgb => (dim ? mixRgb(c, pal.floor, 0.6) : c);
+      const fade = (c: Rgb, dim: number): Rgb => (dim > 0 ? mixRgb(c, pal.floor, 0.6 * dim) : c);
       const ring = station ? outerH : outer, core = station ? coreH : coreR;
       for (const p of all) p.ensure(Math.max(1, hubs.length + labs.length * 7 + sats.length));
       const shapes = hubs.map(({ h }) => hubShape(h.rank));
@@ -127,48 +132,49 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
       for (const [key, n] of used) { const t = tiersOf(shapes.find((s) => s.key === key)!); t.tier.ensure(n); t.band.ensure(n); }
       const filled = new Map<string, number>();
       let nr = 0, ng = 0, nc = 0, nl = 0, ns = 0, nt = 0, nd = 0, nb = 0, ni = 0, ne = 0;
-      hubs.forEach(({ h, foot: f }, hi) => {
+      hubs.forEach(({ h, foot: f, look }, hi) => {
         const s = shapes[hi]!, P = hubPlaza(h) * s.sizeK, inner = hubInner(s), tk = hubTiers(s), rise = plinthTop(s);
         const t = tiersOf(s);
         /* 2026-12-19 (owner, evening): every hub is drawn; the selected region's in the choice colour, the others by emphasis. */
-        const hf = (c: Rgb): Rgb => (h.emph === 0 ? mixRgb(c, pal.floor, 0.5) : c);
-        const sel = h.emph === 2;
+        const lk = look ?? hubLook(h, R.choice), sel = lk.sel;
+        const hf = (c: Rgb): Rgb => (lk.quiet > 0 ? mixRgb(c, pal.floor, 0.5 * lk.quiet) : c);
+        const line = mixRgb(R.structure, R.choice, sel), lit = (a: number, b: number): number => a + (b - a) * sel;
         let n = filled.get(s.key) ?? 0;
         tk.forEach((k, i) => {
           const tTop = f + 0.7 + (tk.length === 1 ? 0 : ((rise - 0.7) * i) / (tk.length - 1));
           t.tier.setMatrix(n, place(m, h.x, h.y, f - 0.4, P * k, tTop - f + 0.4, P * k));
-          t.tier.set('aCol', n, ...rgb01(hf(mixRgb(pal.land, sel ? R.choice : R.structure, (station ? 0.32 : 0.28) + 0.08 * i))), 0);
+          t.tier.set('aCol', n, ...rgb01(hf(mixRgb(pal.land, line, (station ? 0.32 : 0.28) + 0.08 * i))), 0);
           t.band.setMatrix(n, place(m, h.x, h.y, tTop + 0.03, P * k, 1, P * k));
-          t.band.set('aCol', n, ...rgb01(hf(sel ? R.choice : R.structure)), sel ? 0.7 : station ? 0.5 : 0.25);
+          t.band.set('aCol', n, ...rgb01(hf(line)), lit(station ? 0.5 : 0.25, 0.7));
           n += 1;
         });
         filled.set(s.key, n);
         const top = f + rise;
         ring.setMatrix(nr, place(m, h.x, h.y, f + 0.75, h.ring, 1, h.ring));
-        ring.set('aCol', nr, ...rgb01(hf(sel ? R.choice : R.structure)), sel ? 0.8 : station ? 0.5 : 0.2); nr += 1;
+        ring.set('aCol', nr, ...rgb01(hf(line)), lit(station ? 0.5 : 0.2, 0.8)); nr += 1;
         prog.setMatrix(ng, place(m, h.x, h.y, top + 0.08, P * inner.progress, 1, P * inner.progress));
         const c1 = h.total === 0 ? 0 : h.shares[0] / 100, c2 = h.total === 0 ? 0 : (h.shares[0] + h.shares[1]) / 100;
-        prog.set('aRing', ng, c1, c2, h.emph === 0 ? 1 : 0, 0); prog.set('aBand', ng, 0, 0, 0); ng += 1;
+        prog.set('aRing', ng, c1, c2, lk.quiet, 0); prog.set('aBand', ng, 0, 0, 0); ng += 1;
         /* The core: brighter with conquest (structure → knowledge, its glow rising). */
         const k = h.total === 0 ? 0 : h.done / h.total;
         const cr = P * inner.core, ch = hubCoreH(h);
         core.setMatrix(nc, place(m, h.x, h.y, top - 0.2, cr, ch, cr));
-        core.set('aCol', nc, ...rgb01(hf(mixRgb(mixRgb(pal.land, R.structure, 0.9), R.knowledge, 0.15 + 0.85 * k))), (sel ? 0.35 : 0.15) + 0.7 * k); nc += 1;
+        core.set('aCol', nc, ...rgb01(hf(mixRgb(mixRgb(pal.land, R.structure, 0.9), R.knowledge, 0.15 + 0.85 * k))), lit(0.15, 0.35) + 0.7 * k); nc += 1;
         /* Point 7: the gem — the choice colour on the chosen hub, else the core's (brighter with conquest); dim with the hub. */
-        const up = h.lift ?? 0, gr = Math.max(2.4, cr * 1.2) * (1 + (GEM_LIFT[up]![0] - 1) * 0.7);
-        gem.setMatrix(ne, place(m, h.x, h.y, f + hubGemBase(h), gr, hubGemH(h), gr, spin + hi * 0.7));
-        gem.set('aCol', ne, ...rgb01(up > 0 ? h.gem ?? R.choice : hf(sel ? R.choice : mixRgb(R.structure, R.knowledge, 0.35 + 0.65 * k))), up > 0 || sel ? 0.6 : 0.35 + 0.4 * k); ne += 1;
+        const gr = Math.max(2.4, cr * 1.2) * (1 + (lk.size - 1) * 0.7);
+        gem.setMatrix(ne, place(m, h.x, h.y, f + hubGemBase({ ...h, lift: 0 }) + lk.rise, gr, HUB_GEM.h * lk.size, gr, spin + hi * 0.7));
+        gem.set('aCol', ne, ...rgb01(mixRgb(hf(mixRgb(mixRgb(R.structure, R.knowledge, 0.35 + 0.65 * k), R.choice, sel)), lk.gem, lk.up)), (0.35 + 0.4 * k) * (1 - Math.max(sel, lk.up)) + 0.6 * Math.max(sel, lk.up)); ne += 1;
         if (h.intro !== null) {
           introRing.setMatrix(ni, place(m, h.intro.x, h.intro.y, foot(h.intro.x, h.intro.y) + 0.85, 4.2, 1, 4.2));
           introRing.set('aCol', ni, ...rgb01(hf(R.knowledge)), 0.7); ni += 1;
         }
       });
       for (const [key, t] of tiers) { const n = filled.get(key) ?? 0; t.tier.commit(n); t.band.commit(n); }
-      for (const { l, foot: f } of labs) {
+      for (const { l, foot: f, dimK = l.dim ? 1 : 0 } of labs) {
         const s = LAB.hub;
         const col: Rgb = l.state === 'closed' ? R.obstacle : l.state === 'mastered' ? R.knowledge : mixRgb(pal.surface, R.knowledge, 0.25);
         labMod.setMatrix(nl, place(m, l.x, l.y, f, s.half, s.wall, s.half));
-        labMod.set('aCol', nl, ...rgb01(fade(col, l.dim)), l.state === 'closed' ? 0.3 : l.state === 'mastered' ? 0.55 : 0.2); nl += 1;
+        labMod.set('aCol', nl, ...rgb01(fade(col, dimK)), l.state === 'closed' ? 0.3 : l.state === 'mastered' ? 0.55 : 0.2); nl += 1;
         /* Sentinels: outside the lab (away from its hub, else south), side by side. */
         const n = l.state === 'mastered' ? 0 : Math.min(6, l.defenders.length);
         if (n === 0) continue;
@@ -178,14 +184,14 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         for (let i = 0; i < n; i += 1) {
           const along = (i - (n - 1) / 2) * 4.4, sx = l.x + ox * (s.half + 5) - oy * along, sy = l.y + oy * (s.half + 5) + ox * along;
           sentinel.setMatrix(ns, place(m, sx, sy, foot(sx, sy), 1.7, 3.4, 1.7));
-          sentinel.set('aCol', ns, ...rgb01(fade(R.obstacle, l.dim)), 0.65); ns += 1;
+          sentinel.set('aCol', ns, ...rgb01(fade(R.obstacle, dimK)), 0.65); ns += 1;
         }
       }
-      for (const { b, foot: f } of sats) {
+      for (const { b, foot: f, dimK = b.dim ? 1 : 0 } of sats) {
         const hub = b.hub === undefined ? undefined : hubs.find((x) => x.h.key === b.hub)?.h;
         const yaw = hub === undefined ? 0 : Math.atan2(b.x - hub.x, b.y - hub.y) + Math.PI;
         const s = SATELLITE;
-        const c = fade(b.kind === 'path' ? R.path : b.kind === 'lesson' ? R.klass : b.colour, b.dim);
+        const c = fade(b.kind === 'path' ? R.path : b.kind === 'lesson' ? R.klass : b.colour, dimK);
         if (b.kind === 'path') { diamond.setMatrix(nd, place(m, b.x, b.y, f, s.half * 0.75, s.h * 0.9, s.half * 0.75, yaw)); diamond.set('aCol', nd, ...rgb01(c), 0.45); nd += 1; }
         else if (b.kind === 'lesson') { board.setMatrix(nb, place(m, b.x, b.y, f, s.half * 0.9, s.h * 0.7, s.half * 0.9, yaw)); board.set('aCol', nb, ...rgb01(c), 0.3); nb += 1; }
         else { gate.setMatrix(nt, place(m, b.x, b.y, f, s.half, s.h * 1.05, s.half, yaw)); gate.set('aCol', nt, ...rgb01(c), 0.6); nt += 1; }

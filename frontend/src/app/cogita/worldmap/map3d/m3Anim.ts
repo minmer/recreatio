@@ -8,12 +8,12 @@
  *   labs      a seal that breaks lights up and fades (1200 ms); all broken: the walls tilt and fall (900 ms); mastered: the flag rises
  *   relief    the terrain of effort eases to its new height (500 ms)
  *   figures   helpers walk their ways to the chosen tower's foot from tower to tower along the dependencies, at one pace
- *             (WALK_SPEED; the longest way at most WALK_MAX), stand in rings round it; when the tower is left they fade (700 ms)
+ *             (WALK_SPEED; the longest way at most WALK_MAX), stand in rings round it; when another is chosen they go on there or walk home (m3Helpers.ts)
  *   reveal    r9: a newly focused region is projected — a scan sweeps from its centre over it (1100 ms)
  * </code>
  */
 
-import { lengthOf as wayLength } from './m3Walkers';
+import { helperAt, helperMoving, helpersFor, type HelperNow, type HelperWalk } from './m3Helpers';
 import type { HelperState, M3Figure, M3Lab, M3Motion, M3Shield } from './m3Types';
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -35,7 +35,6 @@ export function walkShare(t: number, ms: number): number {
 }
 export const WALK_STEP = 28;
 export const WAIT_MAX = 700;
-export const LEAVE_MS = 700;
 /** r9: how long the scan of a newly focused region runs. */
 export const REVEAL_MS = 1100;
 /** 2026-12-19 (owner: "not radically but in a fluent transition") — region tints move from the old focus to the new one over this time. */
@@ -57,7 +56,6 @@ export const staggerMs = (n: number): number => (n <= 1 ? 0 : Math.max(2, Math.m
 
 interface Grow { readonly from: number; readonly to: number; readonly t0: number; readonly ms: number; readonly disc: number; readonly discs: number }
 interface LabAnim { broken: number; seals: number[]; state: M3Lab['state']; wallT0: number; flagT0: number }
-interface Walker { readonly fig: M3Figure; readonly t0: number; readonly leaving: number; readonly ms: number; readonly index: number }
 
 export class M3Anim {
   private first = true;
@@ -66,7 +64,9 @@ export class M3Anim {
   private readonly conquered = new Map<string, boolean>();
   private readonly labs = new Map<string, LabAnim>();
   private amp = { from: 0, to: 0, t0: 0 };
-  private walkers: Walker[] = [];
+  private walkers: HelperWalk[] = [];
+  private footR = 28;
+  private yaw = 0;
   private gatherKey = '';
   private revealKey: string | null = null;
   private revealAnim = { x: 0, y: 0, r: 1, t0: 0 };
@@ -148,27 +148,25 @@ export class M3Anim {
   }
   ampAt(now: number): number { const a = this.amp; return a.t0 === 0 ? a.to : a.from + (a.to - a.from) * ease((now - a.t0) / AMP_MS); }
 
-  /** The figures gathering at `gather` (a new tower: they walk; reduced motion: they stand there at once). */
-  setFigures(gather: string | null, figs: readonly M3Figure[], now: number, motion: M3Motion): void {
+  /** The men gathering at `gather` (radius `r`): the same men go on to it or walk home; without motion they stand there at once. */
+  setFigures(gather: string | null, figs: readonly M3Figure[], now: number, motion: M3Motion, r = this.footR): void {
     const key = gather === null ? '' : `${gather}|${figs.map((f) => f.key).join(',')}`;
     if (key === this.gatherKey) return;
     this.gatherKey = key;
-    const leaving = motion === 'full' ? this.walkers.filter((w) => w.leaving === 0).map((w) => ({ ...w, leaving: now })) : [];
-    const t0 = motion === 'full' ? now : -1e9;
-    this.walkers = [...leaving, ...figs.map((f, index) => ({ fig: f, t0, leaving: 0, ms: walkMs(wayLength(f.path)), index }))];
+    this.walkers = helpersFor(this.walkers, figs, now, this.footR, this.yaw, motion !== 'full');
+    this.footR = r;
     /* The walk itself runs on the calm frames at rest (`walking`): the map stays sharp and a phone cool on a long way. */
-    if (motion === 'full') this.until = Math.max(this.until, now + LEAVE_MS);
+    if (motion === 'full') this.until = Math.max(this.until, now + 200);
   }
-  /** A helper is still on its way. */
-  walking(now: number): boolean { return this.walkers.some((w) => w.leaving === 0 && now - w.t0 - Math.min(WAIT_MAX, w.fig.delay) < w.ms); }
-  /** The figures now: each with its progress on its way (0 start … 1 at the foot), how much it is still there (1 … 0 leaving: it fades
-      where it is), its place in the ring and how far it has appeared (`on`, the station's orbs). */
-  figuresAt(now: number): { readonly fig: M3Figure; readonly u: number; readonly here: number; readonly index: number; readonly leaving: boolean; readonly on: number }[] {
-    this.walkers = this.walkers.filter((w) => w.leaving === 0 || now - w.leaving < LEAVE_MS);
-    return this.walkers.map((w) => {
-      const t = (w.leaving > 0 ? w.leaving : now) - w.t0 - Math.min(WAIT_MAX, w.fig.delay);
-      return { fig: w.fig, u: walkShare(t, w.ms), here: w.leaving > 0 ? 1 - clamp01((now - w.leaving) / LEAVE_MS) : 1, index: w.index, leaving: w.leaving > 0, on: ease(clamp01(t / WALK_MS)) };
-    });
+  /** Something glides (`m3Glide.ts`): frames until then. */
+  hold(until: number): void { this.until = Math.max(this.until, until); }
+  /** A helper is still on his way. */
+  walking(now: number): boolean { return this.walkers.some((w) => helperMoving(w, now)); }
+  /** The men now (place, facing, how much they are there); who has come home is gone. `yaw`: the camera's (their places face it). */
+  figuresAt(now: number, yaw = this.yaw): HelperNow[] {
+    this.yaw = yaw;
+    this.walkers = this.walkers.filter((w) => !w.home || helperMoving(w, now));
+    return this.walkers.map((w) => helperAt(w, now, this.footR, yaw));
   }
 
   /**
@@ -304,18 +302,18 @@ export function shieldState(sh: M3Shield, t: number): ShieldNow {
 
 /* -- Ways on the ground -------------------------------------------------------------------------------------------------------- */
 
-/** Where figure `i` stands at the foot of a tower of radius r (rings, the front first; world units). */
+/** Where figure `i` stands at the foot of a tower of radius r (rings, the front first; world units; a man as high as a tree is ~13 wide). */
 export function footSlot(i: number, x: number, y: number, r: number, yaw = 0): readonly [number, number] {
-  let first = 0, R = r + 9;
+  let first = 0, R = r + 11;
   for (let ring = 0; ring < 7; ring += 1) {
-    const cap = Math.max(6, Math.floor((2 * Math.PI * R) / 10));
+    const cap = Math.max(6, Math.floor((2 * Math.PI * R) / 14));
     if (i < first + cap) {
       const k = i - first;
       /* The front (towards the camera: south at yaw 0) first, alternating sides. */
       const a = -Math.PI / 2 - yaw + (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * ((2 * Math.PI) / cap);
       return [x + Math.cos(a) * R, y + Math.sin(a) * R];
     }
-    first += cap; R += 9;
+    first += cap; R += 14;
   }
   return [x, y];
 }

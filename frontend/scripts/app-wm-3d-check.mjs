@@ -920,14 +920,30 @@ for (const NP of [86, 600]) {
   c.setLabs([{ id: 'l', x: 0, y: 0, name: '', state: 'closed', seals: 3, broken: 0, defenders: [], dim: false, pick: true, big: true }], 0, 'full');
   c.setLabs([{ id: 'l', x: 0, y: 0, name: '', state: 'open', seals: 3, broken: 3, defenders: [], dim: false, pick: true, big: true }], 100, 'full');
   check('anim: a broken seal lights up and fades; the walls fall when all are broken', c.sealGlow('l', 0, 100) === 1 && c.sealGlow('l', 0, 2000) === 0 && c.wallsAt('l', 100) === 0 && c.wallsAt('l', 2000) === 1);
-  const w = new Anim.M3Anim(), fg = { key: 'a', state: 'full', path: [0, 0, 1600, 0, 1600, 1600], delay: 0 };
-  w.setFigures('t', [fg], 0, 'full');
-  const ms = Anim.walkMs(3200), half = w.figuresAt(ms / 2)[0];
-  w.setFigures(null, [], ms / 2, 'full');
-  const left = w.figuresAt(ms / 2 + 350)[0];
-  check('figures: a long way takes its time (80 units/s, at most a minute), the map is not held busy by it; a tower left: they fade where they are', ms === 40000 && Anim.walkMs(1e5) === 60000 && Math.abs(half.u - 0.5) < 1e-9 && !new Anim.M3Anim().walking(0) && Math.abs(left.u - 0.5) < 1e-9 && Math.abs(left.here - 0.5) < 1e-9 && !w.busy(ms / 2 + Anim.LEAVE_MS + 1) && w.figuresAt(ms / 2 + Anim.LEAVE_MS + 1).length === 0);
+  {
+    /* The same men: home h → a → b → c (chosen c), then d beyond a (needed there), then nothing chosen. */
+    const w = new Anim.M3Anim(), P = { h: [0, 0], a: [800, 0], b: [800, 800], c: [1600, 800], d: [800, -800], z: [0, 400] };
+    const fg = (home, ...ids) => ({ key: ids.at(-1) + home, home, state: 'full', path: [home, ...ids].flatMap((k) => P[k]), delay: 0 });
+    const run = (t0, t1) => { let top = 0, p = w.figuresAt(t0).find((x) => x.fig.home === 'h'); for (let t = t0 + 10; t <= t1; t += 10) { const q = w.figuresAt(t).find((x) => x.fig.home === 'h'); if (q === undefined) break; top = Math.max(top, Math.hypot(q.x - p.x, q.y - p.y)); p = q; } return { top, p }; };
+    w.figuresAt(0, 0);
+    w.setFigures('c', [fg('h', 'a', 'b', 'c'), fg('z', 'c')], 0, 'full', 20);
+    const go = run(0, 12000);
+    const before = w.figuresAt(12000).find((x) => x.fig.home === 'h');
+    w.setFigures('d', [fg('h', 'a', 'd')], 12000, 'full', 20);
+    const after = w.figuresAt(12000).find((x) => x.fig.home === 'h'), zed = w.figuresAt(12000).find((x) => x.fig.home === 'z');
+    const turn = run(12000, 60000), atD = turn.p;
+    const zGone = !w.figuresAt(60000).some((x) => x.fig.home === 'z');
+    w.setFigures(null, [], 60000, 'full');
+    const mid = w.figuresAt(60000 + 10000)[0], home = run(60000, 60000 + 19000), end = w.figuresAt(90000).length;
+    check('figures: the same man goes on to the next chosen tower from where he is, without a jump (a step of 10 ms: ' + [go.top, turn.top, home.top].map((x) => x.toFixed(1)).join(', ') + ' units); who is not needed walks home',
+      Math.hypot(before.x - after.x, before.y - after.y) < 1e-6 && zed.home && zGone && Math.max(go.top, turn.top, home.top) < 16 && Math.hypot(atD.x - 800, atD.y + 800) < 40 && !atD.moving && mid.home && mid.moving && Math.hypot(home.p.x, home.p.y) < 90 && end === 0);
+    check('figures: neighbours in about 1.5 s, the longest way in at most a minute; the walk does not hold the map busy', Anim.walkMs(120) === 1500 && Anim.walkMs(1e5) === 60000 && !w.busy(60300));
+    const q = new Anim.M3Anim(); q.setFigures('c', [fg('h', 'a', 'b', 'c')], 0, 'off'); q.setFigures('d', [fg('h', 'a', 'd')], 10, 'off');
+    const r = q.figuresAt(10);
+    check('figures: without motion they stand at the chosen tower at once', r.length === 1 && Math.hypot(r[0].x - 800, r[0].y + 800) < 40 && r[0].here === 1 && !q.walking(10));
+  }
   const slots = Array.from({ length: 30 }, (_, i) => Anim.footSlot(i, 0, 0, 20));
-  check('figures: they stand in rings round the tower, never on it, never on each other', slots.every((p) => Math.hypot(p[0], p[1]) >= 28) && slots.every((p, i) => slots.every((q, j) => j <= i || Math.hypot(p[0] - q[0], p[1] - q[1]) > 3)));
+  check('figures: they stand in rings round the tower, never on it, never on each other', slots.every((p) => Math.hypot(p[0], p[1]) >= 28) && slots.every((p, i) => slots.every((q, j) => j <= i || Math.hypot(p[0] - q[0], p[1] - q[1]) > 12)));
 }
 
 /* -- 10. three.js only in the lazy chunk -------------------------------------------------------------------------------------- */

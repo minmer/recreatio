@@ -17,7 +17,7 @@ import type { M3Lab, M3Palette, M3Tier } from '../../m3Types';
 import { LAB } from '../../m3Model';
 import { Inst, ROLE, at, kitMaterial, merged, mixRgb, place, recolour, rgb01, rolesOf, type LightUniforms } from '../m3Kit';
 
-export interface FortressDraw { readonly l: M3Lab; readonly foot: number; readonly walls: number; readonly flag: number; readonly glow: (i: number) => number }
+export interface FortressDraw { readonly l: M3Lab; readonly foot: number; readonly dimK?: number; readonly walls: number; readonly flag: number; readonly glow: (i: number) => number }
 
 export function createFortresses(parent: Object3D, U: LightUniforms, tier: M3Tier) {
   const group = new Group();
@@ -69,7 +69,7 @@ export function createFortresses(parent: Object3D, U: LightUniforms, tier: M3Tie
       let nh = 0, nw = 0, nc = 0, ng = 0, nf = 0, ns = 0;
       for (const d of list) {
         const l = d.l, s = l.big ? LAB.big : LAB.small;
-        const dimK = l.dim ? 0.55 : 0;
+        const dimK = 0.55 * (d.dimK ?? (l.dim ? 1 : 0));
         const tint = mixRgb(earth, pal.floor, dimK);
         hill.setMatrix(nh, place(m, l.x, l.y, d.foot - 0.5, s.half * 1.02, s.hill + 0.5, s.half * 1.02));
         hill.set('aCol', nh, ...rgb01(tint), 0); nh += 1;

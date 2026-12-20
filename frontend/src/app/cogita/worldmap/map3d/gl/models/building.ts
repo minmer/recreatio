@@ -15,7 +15,7 @@ import type { M3Building, M3Palette } from '../../m3Types';
 import { BUILDING } from '../../m3Model';
 import { Inst, ROLE, at, kitMaterial, merged, mixRgb, place, recolour, rgb01, rolesOf, type LightUniforms, type Piece } from '../m3Kit';
 
-export interface BuildingDraw { readonly b: M3Building; readonly foot: number }
+export interface BuildingDraw { readonly b: M3Building; readonly foot: number; readonly dimK?: number }
 
 const T = (x: number, y: number, z: number) => at().makeTranslation(x, y, z);
 
@@ -83,7 +83,7 @@ export function createBuildings(parent: Object3D, U: LightUniforms) {
         inst.setMatrix(i, place(m, b.x, b.y, d.foot - 0.2, s.half, s.h, s.half * (b.kind === 'path' || b.kind === 'lesson' ? 0.6 : 1)));
         /* The start's banner is the gold of the light (the contract's colour is the surface: white on a light map). */
         const own = b.kind === 'start' ? pal.lit : b.colour;
-        const c = b.dim ? mixRgb(own, pal.floor, 0.6) : own;
+        const c = mixRgb(own, pal.floor, 0.6 * (d.dimK ?? (b.dim ? 1 : 0)));
         inst.set('aCol', i, ...rgb01(c), 0);
         n.set(b.kind, i + 1);
       }

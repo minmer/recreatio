@@ -238,8 +238,8 @@ export interface M3Ribbon {
 /** One connector per pair of neighbouring regions named at this level: a soft band across the border with a chevron. */
 export interface M3Connector { readonly key: string; readonly x: number; readonly y: number; readonly angle: number; readonly weight: number; readonly dir: 1 | -1 | 0 }
 
-/** A helper walking to the chosen tower (along `path`, ground points, after `delay` ms). */
-export interface M3Figure { readonly key: string; readonly state: HelperState; readonly path: readonly number[]; readonly delay: number }
+/** A helper walking to the chosen tower (along `path`, ground points from his home tower `home`, after `delay` ms). */
+export interface M3Figure { readonly key: string; readonly home: string; readonly state: HelperState; readonly path: readonly number[]; readonly delay: number }
 
 /** A badge beside a tower of the chosen layer item (number or role) — overlay. */
 export interface M3Stop {

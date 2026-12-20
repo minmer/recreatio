@@ -33,6 +33,7 @@ import { occluded, polyDist, rayGround, raycast, SEA_Y, targetKey, waterUnder, t
 import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from '../regions/rgOutline';
 
 import { mouseOrbit, twoFinger, twoModeOf, type Finger, type TwoMode } from './m3Gesture';
+import { GLIDE_MS } from './m3Glide';
 import { ARROW_NEAR, arrowAt, cardOverWalker, WALKER_CLOSE, WALKER_REACH, walkerAt, walkerHeight, walkerPxDistance, walkersShown, type M3Walker, type WalkerCardAt } from './m3Walkers';
 import type {
   Box, M3Badge, M3Button, M3FailReason, M3Level, M3Motion, M3Ready, M3Stats, M3Target, M3Tier, M3Tower, Map3DHandle, Map3DInput, Rgb, ScreenBox
@@ -809,7 +810,9 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     a.setHeights(order.map((tw) => ({ id: tw.id, to: tw.height, disc: tw.discH, discs: tw.discs, conquered: tw.conquered })), now, motionRef.current, 120);
     a.setLabs(input.labs, now, motionRef.current);
     a.setAmp(input.reliefAmp, now, motionRef.current);
-    a.setFigures(input.gather, input.figures, now, motionRef.current);
+    a.setFigures(input.gather, input.figures, now, motionRef.current, input.gather === null ? undefined : model.current?.towers.get(input.gather)?.r);
+    /* Owner 2026-12-20: what is selected glides (gems, colours, lines). */
+    if (motionRef.current === 'full') a.hold(now + GLIDE_MS + 120);
     a.setShields(input.look === 'station' ? input.shields ?? [] : [], now, motionRef.current);
     const L = limitsOf(input.box, vp.current, m.typical);
     limits.current = L;

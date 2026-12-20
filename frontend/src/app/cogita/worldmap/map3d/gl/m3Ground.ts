@@ -359,7 +359,7 @@ const STYLE = { solid: 0, dash: 1, dot: 2 } as const;
 /** Minimum width in px of a ribbon (strong ones stay readable from afar). */
 const minPx = (r: M3Ribbon): number => (r.kind === 'focus' ? 1.6 : r.strength >= 0.9 ? 2.6 : 1.3);
 
-export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUniforms, fade: { value: number } = { value: 1 }) {
+export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUniforms, fade: { value: number } = { value: 1 }, order = 2) {
   /* 2026-12-19: `fade` — the whole set's opacity (the hover outline fades in and out without a rebuild). */
   const rU = { uPxK: { value: 0.001 }, uFade: fade, ...hU };
   const mat = new ShaderMaterial({
@@ -373,7 +373,7 @@ export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUnif
   const mesh = new Mesh(geo, mat);
   mesh.frustumCulled = false;
   mesh.matrixAutoUpdate = false;
-  mesh.renderOrder = 2;
+  mesh.renderOrder = order;
   parent.add(mesh);
   let key: unknown = null;
 

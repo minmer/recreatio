@@ -1001,4 +1001,6 @@ together with its attached file. Check: `app-layers-checks-check.mjs`.
 - **Story man, second round**: as high as the trees, zoomed out at most twice that (`WALKER_H`, `WALKER_H_MAX`); wide reach (36 px, touch 44;
   a tower right under the pointer still wins); two short orange blinks when the mouse comes near, orange all the time with the mouse over him.
 - **Helpers of a chosen tower** walk link by link along the dependencies, round each tower, at one pace (`WALK_SPEED`: about 1.5 s between
-  neighbours); the longest way takes at most a minute. They walk on the calm frames at rest (`M3Anim.walking`), so the map stays sharp. Leaving: they fade in place.
+  neighbours); the longest way takes at most a minute. They walk on the calm frames at rest (`M3Anim.walking`), so the map stays sharp. They are the same men all the time (`m3Helpers.ts`): another tower
+  chosen, who is needed there goes on from where he is (back to where the ways part, then up); who is not walks home.
+- Those helpers are as high as the trees too (`WALKER_H`), and stand further apart round the tower.

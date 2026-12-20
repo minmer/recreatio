@@ -20,10 +20,9 @@ import type { CamMatrices } from '../m3Camera';
 import { FOV } from '../m3Camera';
 import type { Detail } from '../m3Lod';
 import { HUB_GEM, TOWER_CAP, buildingSize, groundAt, labSize, type M3Model } from '../m3Model';
-import { lengthOf, walkerAt, walkerColour, walkerHeight, walkersShown, wayPoint } from '../m3Walkers';
+import { WALKER_H, walkerAt, walkerColour, walkerHeight, walkersShown } from '../m3Walkers';
 import { fieldRaster, regionRaster, type RegionRaster } from '../m3Terrain';
-import { TOWER_R } from '../../regions/rgIsland';
-import { footSlot, type M3Anim } from '../m3Anim';
+import { ease, WALK_MS, type M3Anim } from '../m3Anim';
 import type { M3Motion, M3Palette, M3Ribbon, M3Tier, Rgb } from '../m3Types';
 import { outlineUnit, type MapOutline } from '../../regions/rgOutline';
 import { OWN_CHOSEN, type OwnLook } from '../m3Own';
@@ -35,7 +34,8 @@ import { createFortresses, type FortressDraw } from './models/fortress';
 import { createTrees, type TreeDraw } from './models/tree';
 import { createFigures, FIGURE_H, type FigureDraw } from './models/figure';
 import { createBuildings } from './models/building';
-import { createHubs } from './models/hub';
+import { createHubs, hubLook, type HubDraw, type SatDraw, type SatLabDraw } from './models/hub';
+import { Glide, glideK, splitRibbons } from '../m3Glide';
 import { createStation, type OrbDraw, type PulseDraw, type ShieldDraw } from './models/station';
 
 export interface FrameIn {
@@ -104,6 +104,14 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
   const U = lightUniforms();
   const ground = createGround(scene, U, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
   const ribbons = createRibbons(scene, U, ground.hU);
+  /* Owner 2026-12-20: what a selection changes glides. Lines: `ribbons` those that stay, `comeSet` the new ones fading in, `goneSet`
+     the old ones fading out; when they have settled all are one set again (their stack order). */
+  const glide = new Glide();
+  const comeFade = { value: 0 }, goneFade = { value: 0 };
+  const goneSet = createRibbons(scene, U, ground.hU, goneFade, 2.1), comeSet = createRibbons(scene, U, ground.hU, comeFade, 2.2);
+  const NO_LINES: readonly M3Ribbon[] = [];
+  let lines: { shown: readonly M3Ribbon[] | null; split: ReturnType<typeof splitRibbons> | null; t0: number } = { shown: null, split: null, t0: 0 };
+  const gems = new Map<string, Rgb>();
   /* 2026-12-19: two outline sets (the shown one and the one fading out), rebuilt only when their unit or the terrain changes. */
   const olFade: [{ value: number }, { value: number }] = [{ value: 0 }, { value: 0 }];
   const olSets = [createRibbons(scene, U, ground.hU, olFade[0]), createRibbons(scene, U, ground.hU, olFade[1])] as const;
@@ -168,7 +176,23 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     U.uDpr.value = vp.dpr;
     U.uSway.value = f.motion === 'full' ? 1 : 0;
     const modelChanged = model !== lastModel;
-    if (modelChanged) { ground.update(model, pal, inkOf(pal)); ribbons.update(model, pal); }
+    const gliding = f.motion === 'full';
+    const g1 = (key: string, v: number): number => glide.to(key, [v], now, gliding)[0]!;
+    if (modelChanged) {
+      ground.update(model, pal, inkOf(pal));
+      if (inp.ribbons !== lines.shown) {
+        const split = lines.shown === null || !gliding ? null : splitRibbons(lines.shown, inp.ribbons);
+        lines = { shown: inp.ribbons, split: split !== null && split.come.length + split.gone.length > 0 ? split : null, t0: now };
+      }
+    }
+    {
+      const k = lines.split === null ? 1 : glideK(now - lines.t0);
+      if (k >= 1) lines.split = null;
+      const set = (kit: typeof ribbons, list: readonly M3Ribbon[]) => kit.update(list === inp.ribbons ? model : { ...model, input: { ...inp, ribbons: list } }, pal);
+      set(ribbons, lines.split?.kept ?? inp.ribbons); set(comeSet, lines.split?.come ?? NO_LINES); set(goneSet, lines.split?.gone ?? NO_LINES);
+      comeFade.value = k; goneFade.value = 1 - k;
+      comeSet.mesh.visible = goneSet.mesh.visible = lines.split !== null;
+    }
     ground.syncFine(model);
     const fineChanged = model.terrain.fineV !== lastFineV;
     lastFineV = model.terrain.fineV;
@@ -184,7 +208,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     }
     ground.reveal(anim.revealAt(now), mixRgb(pal.lit, [255, 255, 255], 0.45));
     const pxK = (2 * Math.tan((FOV * Math.PI) / 360)) / Math.max(1, vp.h);
-    ribbons.frame(pxK);
+    ribbons.frame(pxK); comeSet.frame(pxK); goneSet.frame(pxK);
     {
       const o = f.outline;
       const terrainNew = olTerrain !== model.terrain;
@@ -220,18 +244,22 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     /* Towers (heights from the animation, feet on the terrain now). */
     const tds: TowerDraw[] = [];
     const blobList: BlobDraw[] = [];
+    const stationLook = inp.look === 'station';
     const shadow: Rgb = mixRgb(pal.ink, [0, 0, 0], 0.5);
     for (const t of inp.towers) {
       const foot = groundAt(model, t.x, t.y, amp);
       const h = anim.heightAt(t.id, now);
-      tds.push({ t, foot, h, flag: anim.flagAt(t.id, now) });
+      const c = glide.to(`t:${t.id}`, [t.colour[0], t.colour[1], t.colour[2], t.wash, t.dim ? 1 : 0, (inp.level > 0 || t.attackable || t.conquered) && (stationLook || !t.dim) ? 1 : 0], now, gliding);
+      const still = c[0] === t.colour[0] && c[1] === t.colour[1] && c[2] === t.colour[2] && c[3] === t.wash;
+      tds.push({ t: still ? t : { ...t, colour: [c[0]!, c[1]!, c[2]!], wash: c[3]! }, foot, h, flag: anim.flagAt(t.id, now), dimK: c[4], ringK: c[5] });
       if (h > 1.5) blobList.push({ x: t.x, y: t.y, foot, r: t.r * 1.6, colour: shadow, a: 0.26, halo: false });
-      if (t.id === inp.chosen) blobList.push({ x: t.x, y: t.y, foot, r: t.r * 2, colour: pal.lit, a: 0.95, halo: true });
-      else if (t.id === inp.goal) blobList.push({ x: t.x, y: t.y, foot, r: t.r * 2, colour: pal.star, a: 0.85, halo: true });
+      const ha = g1(`c:${t.id}`, t.id === inp.chosen ? 1 : 0), ga = t.id === inp.goal ? 1 - ha : 0;
+      if (ha > 0.01) blobList.push({ x: t.x, y: t.y, foot, r: t.r * (1.5 + 0.5 * ha), colour: pal.lit, a: 0.95 * ha, halo: true });
+      if (ga > 0.01) blobList.push({ x: t.x, y: t.y, foot, r: t.r * 2, colour: pal.star, a: 0.85 * ga, halo: true });
       if (f.highlight?.has(t.id) === true) blobList.push({ x: t.x, y: t.y, foot, r: t.r * 2.4, colour: pal.lit, a: f.motion === 'full' ? 0.55 + 0.4 * Math.abs(Math.sin(now / 260)) : 0.85, halo: true });
     }
     /* Round 3 part B: the station draws its own towers (glass prisms, state by light); a won shield makes the top ring solid. */
-    const station = inp.look === 'station';
+    const station = stationLook;
     const shieldsNow = station ? anim.shieldAt(now) : [];
     const solid = new Map<string, number>();
     for (const sh of shieldsNow) if (sh.solid) solid.set(sh.tower, sh.flash);
@@ -242,15 +270,15 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     const fds: FortressDraw[] = [];
     const figs: FigureDraw[] = [];
     /* A lab on a hub's ring (and every lab in the station) is a hexagon module of the hub kit; the rest are fortresses. */
-    const satLabs: { l: (typeof inp.labs)[number]; foot: number }[] = [];
+    const satLabs: SatLabDraw[] = [];
     for (const l of inp.labs) {
       const foot = groundAt(model, l.x, l.y, amp);
       if (l.hub !== undefined || station) {
-        satLabs.push({ l, foot });
+        satLabs.push({ l, foot, dimK: g1(`l:${l.id}`, l.dim ? 1 : 0) });
         blobList.push({ x: l.x, y: l.y, foot, r: labSize(l).half * 1.6, colour: shadow, a: 0.16, halo: false });
         continue;
       }
-      fds.push({ l, foot, walls: anim.wallsAt(l.id, now), flag: anim.labFlagAt(l.id, now), glow: (i) => anim.sealGlow(l.id, i, now) });
+      fds.push({ l, foot, dimK: g1(`l:${l.id}`, l.dim ? 1 : 0), walls: anim.wallsAt(l.id, now), flag: anim.labFlagAt(l.id, now), glow: (i) => anim.sealGlow(l.id, i, now) });
       const s = labSize(l);
       blobList.push({ x: l.x, y: l.y, foot, r: s.half * 1.7, colour: shadow, a: 0.2, halo: false });
       if (l.big && f.detail.figures && l.state !== 'mastered') {
@@ -263,15 +291,21 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     }
     forts.update(fds, pal);
     /* Buildings on a hub's ring (and the station's gates and signs) are satellites; Start, huts and the rest as before. */
-    const sats: { b: (typeof inp.buildings)[number]; foot: number }[] = [];
+    const sats: SatDraw[] = [];
     buildings.update(inp.buildings.flatMap((b) => {
-      const foot = groundAt(model, b.x, b.y, amp);
+      const foot = groundAt(model, b.x, b.y, amp), dimK = g1(`b:${b.kind}:${b.id}`, b.dim ? 1 : 0);
       blobList.push({ x: b.x, y: b.y, foot, r: buildingSize(b).half * 1.5, colour: shadow, a: 0.2, halo: false });
-      if (b.hub !== undefined || (station && (b.kind === 'story' || b.kind === 'path' || b.kind === 'lesson'))) { sats.push({ b, foot }); return []; }
-      return [{ b, foot }];
+      if (b.hub !== undefined || (station && (b.kind === 'story' || b.kind === 'path' || b.kind === 'lesson'))) { sats.push({ b, foot, dimK }); return []; }
+      return [{ b, foot, dimK }];
     }), pal);
     /* Point 7: the gems turn slowly (still with reduced motion). */
-    hubKit.update(inp.hubs.map((h) => ({ h, foot: groundAt(model, h.x, h.y, amp) })), satLabs, sats, (x, y) => groundAt(model, x, y, amp), pal, inp.roles, station, f.motion === 'full' ? (now / 1000) * HUB_GEM.spin : 0);
+    const looks = inp.hubs.map((h): HubDraw => {
+      /* The gem going down keeps the colour it had: it is mixed back into the quiet one. */
+      if (h.gem !== undefined) gems.set(h.key, h.gem);
+      const w = hubLook(h, gems.get(h.key) ?? inp.roles.choice), v = glide.to(`h:${h.key}`, [w.quiet, w.sel, w.up, w.size, w.rise, ...w.gem], now, gliding);
+      return { h, foot: groundAt(model, h.x, h.y, amp), look: { quiet: v[0]!, sel: v[1]!, up: v[2]!, size: v[3]!, rise: v[4]!, gem: [v[5]!, v[6]!, v[7]!] } };
+    });
+    hubKit.update(looks, satLabs, sats, (x, y) => groundAt(model, x, y, amp), pal, inp.roles, station, f.motion === 'full' ? (now / 1000) * HUB_GEM.spin : 0);
 
     /* Helpers walking to the chosen tower. */
     /* Round 3 part B: the station's learner, helpers and shields (no figures there). */
@@ -297,31 +331,19 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       const orbs: OrbDraw[] = [];
       let orbit: { x: number; y: number; foot: number; r: number } | null = null;
       if (g !== undefined) {
-        const list = anim.figuresAt(now).filter((w) => !w.leaving);
+        const list = anim.figuresAt(now).filter((w) => !w.home);
         const R = g.r * 1.9, n = Math.max(1, list.length), turn = moving ? now / 1000 * 0.35 : 0;
         const gf = groundAt(model, g.x, g.y, amp);
         orbit = { x: g.x, y: g.y, foot: gf, r: R };
-        list.forEach((w, i) => { const a = turn + (i * 2 * Math.PI) / n; orbs.push({ x: g.x + Math.cos(a) * R, y: g.y + Math.sin(a) * R, foot: gf, state: w.fig.state, here: Math.min(1, w.here * Math.max(0.2, w.on)) }); });
+        list.forEach((w, i) => { const a = turn + (i * 2 * Math.PI) / n; orbs.push({ x: g.x + Math.cos(a) * R, y: g.y + Math.sin(a) * R, foot: gf, state: w.fig.state, here: Math.min(1, Math.max(0.2, ease((now - w.born) / WALK_MS))) }); });
       }
       const shields: ShieldDraw[] = shieldsNow.flatMap((sh) => { const tw = model.towers.get(sh.tower); return tw === undefined ? [] : [{ s: sh, x: tw.x, y: tw.y, r: tw.r, foot: groundAt(model, tw.x, tw.y, amp), h: anim.heightAt(tw.id, now) }]; });
       stationKit.update({ chosen, pulses, orbit, orbs, shields, R: inp.roles, t: now / 1000, moving });
     } else stationKit.update({ chosen: null, pulses: [], orbit: null, orbs: [], shields: [], R: inp.roles, t: 0, moving: false });
     if (f.detail.figures && !station) {
-      const g = inp.gather === null ? undefined : model.towers.get(inp.gather);
-      for (const w of anim.figuresAt(now)) {
-        /* Owner 2026-12-20: from tower to tower along the dependencies, round each of them; the last 70 units turn to its place. */
-        const pts = w.fig.path, gx = pts[pts.length - 2]!, gy = pts[pts.length - 1]!, L = lengthOf(pts);
-        const slot = footSlot(w.index, gx, gy, g?.r ?? TOWER_R, f.yaw);
-        const at = (d: number): readonly [number, number] => {
-          const [px, py] = wayPoint(pts, d, L), k = Math.max(0, Math.min(1, 1 - (L - d) / Math.min(70, L * 0.5)));
-          return [px + (slot[0] - px) * k, py + (slot[1] - py) * k];
-        };
-        const [x, y] = L < 1 ? slot : at(w.u * L);
-        const [ax, ay] = L < 1 ? slot : at(Math.min(L, w.u * L + 6));
-        const yaw = w.u >= 0.999 ? Math.atan2(gx - x, gy - y) : Math.atan2(ax - x, ay - y);
-        /* Point 8: the feet step while it walks (standing while it waits and at the foot). */
-        const walking = f.motion === 'full' && !w.leaving && w.u > 0.001 && w.u < 0.999;
-        figs.push({ x, y, foot: groundAt(model, x, y, amp), yaw, state: w.fig.state, here: w.here, defender: false, step: walking ? (now / 360) % 1 : -1 });
+      for (const w of anim.figuresAt(now, f.yaw)) {
+        /* Point 8: the feet step while he walks (standing while he waits and at the foot). */
+        figs.push({ x: w.x, y: w.y, foot: groundAt(model, w.x, w.y, amp), yaw: w.yaw, state: w.fig.state, here: w.here, defender: false, scale: WALKER_H / FIGURE_H, step: f.motion === 'full' && w.moving ? (now / 360) % 1 : -1 });
       }
     }
     /* Point 9: the story walkers (taller, in the story's colour) — at EVERY zoom: the small figures' detail level is off in the
@@ -380,7 +402,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       if (disposed) return;
       disposed = true;
       canvas.removeEventListener('webglcontextlost', lost);
-      ground.dispose(); ribbons.dispose(); olSets[0].dispose(); olSets[1].dispose(); blobs.dispose(); towers.dispose(); forts.dispose(); buildings.dispose(); trees.dispose(); figures.dispose(); hubKit.dispose(); stationKit.dispose();
+      ground.dispose(); ribbons.dispose(); comeSet.dispose(); goneSet.dispose(); olSets[0].dispose(); olSets[1].dispose(); blobs.dispose(); towers.dispose(); forts.dispose(); buildings.dispose(); trees.dispose(); figures.dispose(); hubKit.dispose(); stationKit.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     }

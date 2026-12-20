@@ -30,7 +30,9 @@ export interface StationTowers { readonly roles: M3Roles; readonly solid: Readon
 /** The station's state codes (the shaders' `aState.x` / `aRing.w`). */
 export const LIGHT_CODE: Readonly<Record<M3TowerLight, number>> = { unexplored: 0, discovered: 1, conquered: 2, fading: 3 };
 
-export interface TowerDraw { readonly t: M3Tower; readonly foot: number; readonly h: number; readonly flag: number }
+export interface TowerDraw { readonly t: M3Tower; readonly foot: number; readonly h: number; readonly flag: number;
+  /** How much it is dimmed and how much of its ring shows now (0 … 1; absent: settled). */
+  readonly dimK?: number; readonly ringK?: number }
 
 const DUE: Readonly<Record<'few' | 'some' | 'many', Rgb>> = { few: [47, 158, 87], some: [226, 112, 27], many: [211, 58, 44] };
 
@@ -193,7 +195,7 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
       const flash = st.solid.get(t.id);
       const code = flash !== undefined ? LIGHT_CODE.conquered : LIGHT_CODE[t.light ?? (t.conquered ? 'conquered' : 'discovered')];
       const stub = !t.conquered && !t.attackable && t.discs === 0 && h <= STUB_DISCS * t.discH;
-      const Rr = stub ? t.r * STUB_R : t.r * 0.92, dim = t.dim ? 1 : 0;
+      const Rr = stub ? t.r * STUB_R : t.r * 0.92, dim = d.dimK ?? (t.dim ? 1 : 0);
       const ph = Math.min(h, t.discs * t.discH);
       if (ph > 0.05) {
         sPlate.setMatrix(np, place(m, t.x, t.y, d.foot - 0.2, Rr, ph + 0.2, Rr));
@@ -204,8 +206,9 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
       sBody.setMatrix(nb, place(m, t.x, t.y, d.foot + ph, Rr, bh, Rr));
       sBody.set('aBody', nb, bh, 0, t.discH, dim); sBody.set('aState', nb, code, 0, 0, 0);
       nb += 1;
-      if (!stub && (level > 0 || t.attackable || t.conquered)) {
-        sRing.setMatrix(nr, place(m, t.x, t.y, d.foot + h + 0.08, Rr, 1, Rr));
+      const showS = d.ringK ?? (level > 0 || t.attackable || t.conquered ? 1 : 0);
+      if (!stub && showS > 0.01) {
+        sRing.setMatrix(nr, place(m, t.x, t.y, d.foot + h + 0.08, Rr * showS, 1, Rr * showS));
         sRing.set('aRing', nr, t.levels, t.level, t.conquered ? t.share : 0, code);
         sRing.set('aBand', nr, flash ?? 0, dim, 0);
         nr += 1;
@@ -301,9 +304,9 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         }
         const top = d.foot + h + SHOULDER * t.r, apex = d.foot + h + APEX * t.r;
         /* The ring on the shoulder: on standing towers (and at the island only on attackable or conquered ones). */
-        const ringOn = !stub && t.levels > 0 && (level > 0 || t.attackable || t.conquered) && !t.dim;
-        if (ringOn) {
-          ring.setMatrix(nr, place(m, t.x, t.y, top + 0.06, t.r, 1, t.r));
+        const show = d.ringK ?? ((level > 0 || t.attackable || t.conquered) && !t.dim ? 1 : 0);
+        if (!stub && t.levels > 0 && show > 0.01) {
+          ring.setMatrix(nr, place(m, t.x, t.y, top + 0.06, t.r * show, 1, t.r * show));
           ring.set('aRing', nr, t.levels, t.level, t.conquered ? t.share : 0, t.conquered ? 1 : 0);
           ring.set('aBand', nr, ...rgb01(t.perfect ? pal.star : t.band));
           nr += 1;

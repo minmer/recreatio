@@ -107,10 +107,13 @@ function along(p: readonly number[], d: number): { x: number; y: number; dx: num
   return { x: p[0]!, y: p[1]!, dx: 0, dy: 1 };
 }
 
+/** How far before a corner he begins to turn (world units). */
+const CORNER = 45;
+
 /** Beside the way: to its right (seen from start to end), the direction averaged a little so it rounds the corners. */
 function beside(p: readonly number[], d: number, L: number): readonly [number, number] {
-  let nx = 0, ny = 0;
-  for (const o of [-24, -12, 0, 12, 24]) { const a = along(p, Math.max(0, Math.min(L, d + o))), l = Math.hypot(a.dx, a.dy) || 1; nx += a.dy / l; ny -= a.dx / l; }
+  /* The chord over the next and the last steps: it turns evenly at a corner (no jump from one side to the other). */
+  const u = along(p, Math.max(0, d - CORNER)), v = along(p, Math.min(L, d + CORNER)), nx = v.y - u.y, ny = -(v.x - u.x);
   const l = Math.hypot(nx, ny);
   if (l < 1e-6) { const a = along(p, d), k = Math.hypot(a.dx, a.dy) || 1; return [(a.dy / k) * WALKER_SIDE, (-a.dx / k) * WALKER_SIDE]; }
   return [(nx / l) * WALKER_SIDE, (ny / l) * WALKER_SIDE];

@@ -33,6 +33,7 @@ export * as Relief from './map3d/m3Relief';
 export * as Terrain from './map3d/m3Terrain';
 export * as Walkers from './map3d/m3Walkers';
 export * as AnimM from './map3d/m3Anim';
+export * as GlideM from './map3d/m3Glide';
 export * as Tip from './regions/rgTip';
 export * as Effort from './regions/rgEffort';
 export * as From from './map3d/m3FromRegions';
@@ -125,7 +126,7 @@ await build({
   define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }
 });
 const X = await import(pathToFileURL(join(workspace, 'fb2.js')).href);
-const { AnimM, Model, Gesture, Terrain, Walkers, Tip, Effort, From } = X;
+const { AnimM, GlideM, Model, Gesture, Terrain, Walkers, Tip, Effort, From } = X;
 
 let failed = 0, passed = 0;
 const check = (name, ok, detail = '') => { if (ok) passed += 1; else failed += 1; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? ` — ${detail}` : ''}`); };
@@ -431,6 +432,15 @@ for (const NP of [86, 600]) {
     check(`11 · ${name}: the spacing rule holds as before (prerequisite pairs ≥ NEAR_D ${X.Place.NEAR_D.toFixed(1)}: ${b.minRel.toFixed(1)}, other pairs ≥ FAR_D ${X.Place.FAR_D.toFixed(1)}: ${b.minFar.toFixed(1)}; mean neighbour distance within 2 %: ${b.mean.toFixed(1)} vs ${a.mean.toFixed(1)}) and the island not much larger (${(100 * (A1 / A0 - 1)).toFixed(1)} % ≤ 25 %)`,
       b.minRel >= X.Place.NEAR_D - 0.5 && b.minFar >= X.Place.FAR_D - 0.5 && b.mean >= 0.98 * a.mean && A1 / A0 <= 1.25);
   }
+}
+
+/* -- What a selection changes glides --------------------------------------------------------------------------------------------- */
+{
+  const g = new GlideM.Glide(), at = (v, t, on = true) => g.to('k', [v], t, on)[0];
+  const first = at(0, 0), start = at(10, 100), mid = at(10, 100 + GlideM.GLIDE_MS / 2), back = at(0, 100 + GlideM.GLIDE_MS / 2), end = at(0, 5000);
+  const L = (key, strength) => ({ key, kind: 'chain', points: [0, 0, 9, 9], colour: [1, 2, 3], width: 2, style: 'solid', strength, casing: false, rank: 1, target: null });
+  const sp = GlideM.splitRibbons([L('a', 1), L('b', 1), L('c', 1)], [L('a', 1), L('b', 0.5), L('d', 1)]), ks = (l) => l.map((r) => r.key).join('');
+  check('selection: values move evenly, turn round from where they are, stand at once without motion; only lines that changed fade', first === 0 && start === 0 && Math.abs(mid - 5) < 1e-9 && Math.abs(back - 5) < 1e-9 && end === 0 && at(7, 5001, false) === 7 && ks(sp.kept) === 'a' && ks(sp.come) === 'bd' && ks(sp.gone) === 'bc');
 }
 
 /* -- 8: the person's feet step -------------------------------------------------------------------------------------------------- */

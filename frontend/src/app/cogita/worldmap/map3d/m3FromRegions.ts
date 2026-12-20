@@ -456,7 +456,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   }));
 
   /* -- Figures, ground, relief -------------------------------------------------------------------------------------------------- */
-  const figures: M3Figure[] = chain === null ? [] : chain.helpers.map((h, i) => ({ key: `${chain.tower}:${h.id}:${i}`, state: h.state, path: h.path, delay: Math.min(700, i * 28) }));
+  const figures: M3Figure[] = chain === null ? [] : chain.helpers.map((h, i) => ({ key: `${chain.tower}:${h.id}:${i}`, home: h.id, state: h.state, path: h.path, delay: Math.min(700, i * 28) }));
   let g = GROUNDS.get(scene.ground);
   if (g === undefined) { g = groundOf(scene.ground); GROUNDS.set(scene.ground, g); }
   /* Round 4 (§4): the relief is the prerequisites' (static, every learner the same). 2026-12-19 (owner, evening): nothing of the
