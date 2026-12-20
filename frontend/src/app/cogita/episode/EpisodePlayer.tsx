@@ -6,8 +6,9 @@
  *   Haltepunkt        „Sprawdź, co zostało" / „Słuchaj dalej" — nie erzwungen; was nicht gefragt wird, geht mit (offen)
  *   Frage am Zeitpunkt  hält an, fragt, spielt weiter; übersprungen bleibt ihre Gruppe offen (D13)
  *   falsch            die Hilfe der Basis (`ContextQuestion`) und „Posłuchaj jeszcze raz od 14:20" (D14)
- *   Ende              2026-12-20 EIN Angebot „ile zapamiętałeś z tego odcinka?": je getroffene Gruppe eine Frage (eigene zuerst, `endAsks`),
- *                     mit „Zobacz slajd"; ein Haltepunkt am Ende geht darin auf. Die Powtórka (S16, nur Basis): Knopf der Schlusskarte
+ *   Ende              2026-12-20 immer eine Wahl („ile zapamiętałeś z tego odcinka?", `EndOffer`): alle Fragen, nur falsche und nicht
+ *                     gestellte, keine — je Gruppe eine (`endAsks`), mit „Zobacz slajd"; ein Haltepunkt am Ende geht darin auf. Der Knopf
+ *                     „Powtórka" (Schlusskarte, Liste) öffnet dieselbe Wahl noch einmal
  * </code>
  * Die Stelle, das Gehörte und das Gefragte bleiben als Stelle des Lernenden (`flow: "episode:<id>"`, `keepPosition`) — über
  * Schliessen und Geräte hinweg. Hören gibt keine Kenntnis (D24); `present` (Zajęcia) merkt nichts.
@@ -24,16 +25,18 @@ import { MediaPlayer, type MediaControls } from '../media/MediaPlayer';
 import { keepOffline, keepStoryOffline, mediaSource, offlineWanted } from '../media/mediaStore';
 import { SlideBody } from '../SlideView';
 import { Markup, useAsync, useCtx } from '../ui';
-import { AskRun, CheckpointOffer } from './CheckpointSheet';
+import type { ContextAnswer } from '../layers/ContextQuestion';
+import { AskRun, CheckpointOffer, EndOffer } from './CheckpointSheet';
 import { EndSlides } from './EndSlides';
+import { EpisodeFactsView } from './EpisodeFactsView';
 import {
-  asksFor, durationIn, endAsks, endSlides, entityRef, episodeFlowOf, flowSlidePlaces, mediaOf, questionCard, resolveEpisode, revisionAsks, segmentSlidePlaces, walkModelOf, type Ask
+  asksFor, durationIn, endAsks, endSlides, entityRef, episodeFacts, episodeFlowOf, flowSlidePlaces, introducedGroups, mediaOf, questionCard, resolveEpisode, segmentSlidePlaces, walkModelOf, type Ask
 } from './episodeLib';
 import {
   absAt, bareGroup, bounds, checkpointsDue, crossed, cursorAtMedia, freshState, freshWalk, groupLookup, heardShare, leftSteps, listenAgainFor,
-  markAsked, mediaTimeAt, offerAt, pass, pending, positionOf, positionRef, readState, readWalk, resumeSecond, timelineMet, timelineOf, timelineQuestions, walkAsked,
-  walkListenAgain, walkMet, walkOffer, walkPass, walkPending, walkPositionOf, walkQuestions, walkSecond, walkShare, walkTo, type Cursor, type EpisodeState, type TimelineEvent,
-  type WalkModel, type WalkState
+  markAsked, mediaTimeAt, offerAt, pass, pending, positionOf, positionRef, readState, readWalk, restGroups, resumeSecond, timelineMet, timelineNamed, timelineOf,
+  timelineQuestions, walkAsked, walkListenAgain, walkMet, walkNamed, walkOffer, walkPass, walkPending, walkPositionOf, walkQuestions, walkSecond, walkShare, walkTo, withResult,
+  type Cursor, type EpisodeState, type GroupResults, type TimelineEvent, type WalkModel, type WalkState
 } from './episodeModel';
 import { contentOfLibrary, FlowPlayer } from '../FlowPlayer';
 import type { Flow } from '../flow';
@@ -54,13 +57,14 @@ export interface EpisodePlayerProps {
   readonly onClose?: () => void;
   /** Wohin „‹ …" oben links zurückführt. */
   readonly backLabel?: string;
-  /** 2026-12-13 (S16) — ein beendetes Odcinek öffnet gleich seine Powtórka (aus der Liste). */
+  /** Ein beendetes Odcinek öffnet gleich die Wahl der Fragen (der Knopf „Powtórka" der Liste). */
   readonly revision?: boolean;
 }
 
 type Sheet =
-  | { readonly kind: 'offer'; readonly offer: 'checkpoint' | 'end' | 'now'; readonly name?: string; readonly carried: readonly string[]; readonly fresh: readonly string[] }
-  | { readonly kind: 'ask'; readonly asks: readonly Ask[]; readonly then: 'resume' | 'finish' | 'stay'; readonly run?: 'end' | 'revision' }
+  | { readonly kind: 'offer'; readonly offer: 'checkpoint' | 'now'; readonly name?: string; readonly carried: readonly string[]; readonly fresh: readonly string[] }
+  | { readonly kind: 'ask'; readonly asks: readonly Ask[]; readonly then: 'resume' | 'finish' | 'stay' }
+  | { readonly kind: 'end' }
   | { readonly kind: 'question'; readonly ev: TimelineEvent; readonly card: Card }
   | { readonly kind: 'finished' };
 
@@ -90,10 +94,13 @@ export function EpisodePlayer(props: EpisodePlayerProps) {
     Haltepunkt    nach dem Schritt "after": der Spieler hält an (`paused`), das Blatt bietet an, was offen ist (mitgenommen zuerst)
     Antwort       eine Frage im Ablauf (keine Vorhersage) gilt als gefragt — ihre Gruppe ist nicht mehr offen
     falsch        am Haltepunkt: „Posłuchaj jeszcze raz" springt (`jumpTo`) zum letzten gegangenen Schritt, der die Gruppe verlinkte
-    Ende          2026-12-20 die Prüfung am Ende (`endAsks`, „Zobacz slajd"): jede getroffene Gruppe, auch gefragte, auch offene
-    Stelle        `episode:<id>`: "<schritt>@<sekunde>" (die Sekunde höchstens alle 15 s, Schritte und Antworten sofort), der Weg, p:cp / asked
+    Ende          2026-12-20 die Wahl am Ende (`EndOffer`, `endAsks`, „Zobacz slajd"): alle getroffenen Gruppen, oder nur falsche und nicht gefragte
+    Stelle        `episode:<id>`: "<schritt>@<sekunde>" (die Sekunde höchstens alle 15 s, Schritte und Antworten sofort), der Weg, p:cp / asked / res
   </code>
 */
+
+/** „Tylko błędne i niezadane": von dem, was am Ende gefragt werden kann, was in der Geschichte nicht richtig beantwortet ist. */
+const restOf = (asks: readonly Ask[], results: GroupResults): Ask[] => { const rest = new Set(restGroups(asks.map((a) => a.group), results)); return asks.filter((a) => rest.has(a.group)); };
 
 /** Lesen oder Hören je Odcinek auf diesem Gerät (sonst: Erzählung lesen, Ton und Film hören). */
 const MODE_KEY = 'cg-ep-mode:';
@@ -120,8 +127,9 @@ function FlowEpisodePlayer(props: EpisodePlayerProps) {
 }
 
 type FlowSheet =
-  | { readonly kind: 'offer'; readonly offer: 'checkpoint' | 'end' | 'now'; readonly name?: string; readonly carried: readonly string[]; readonly fresh: readonly string[] }
-  | { readonly kind: 'ask'; readonly asks: readonly Ask[]; readonly then: 'resume' | 'finish' | 'stay'; readonly run?: 'end' | 'revision' }
+  | { readonly kind: 'offer'; readonly offer: 'checkpoint' | 'now'; readonly name?: string; readonly carried: readonly string[]; readonly fresh: readonly string[] }
+  | { readonly kind: 'ask'; readonly asks: readonly Ask[]; readonly then: 'resume' | 'finish' | 'stay' }
+  | { readonly kind: 'end' }
   | { readonly kind: 'finished' };
 
 function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, backLabel, revision = false }: EpisodePlayerProps & { readonly ep: Episode; readonly flow: Flow }) {
@@ -198,21 +206,16 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
   const asksOf = useCallback((groups: readonly string[]) => asksFor(lib, cards, bound, groups, ep.id, recording ? learner : null), [lib, cards, bound, ep.id, recording, learner]);
   const askable = useCallback((groups: readonly string[]) => { const ok = new Set(asksOf(groups).map((a) => a.group)); return groups.filter((g) => ok.has(g)); }, [asksOf]);
   /*
-    2026-12-13 (S16) — DIE POWTÓRKA: jede Gruppe, der der Lernende begegnet ist (`walkMet`), mit einer Frage der Basis (`revisionAsks`);
-    was die Geschichte schon fragte (gegangene Frage-Schritte, Antworten an Haltepunkten), kommt als Fassung zuletzt.
+    2026-12-20 — WAS AM ENDE GEFRAGT WIRD: jede Gruppe, der der Lernende begegnet ist (`walkMet`), dazu die der eingeführten Türme, die die
+    Geschichte nicht selbst nennt — nicht bei einem Ausschnitt (Zajęcia). Was sie schon fragte, kommt als Fassung zuletzt.
   */
   const shownHere = useRef(new Set<string>());
-  const revisionOf = useCallback((): Ask[] => {
-    const s = stateRef.current;
-    const shown = new Set([...shownHere.current, ...walkQuestions(flow.graph.nodes, s.walked).map((q) => entityRef(lib, q))]);
-    return revisionAsks(lib, cards, walkMet(model, s), recording ? learner : null, shown);
-  }, [lib, cards, model, flow, recording, learner]);
-  /* 2026-12-20 — DIE PRÜFUNG AM ENDE: dieselben Gruppen, aber die eigene Frage des Odcinek zuerst (`endAsks`). */
   const endOf = (): Ask[] => {
     const s = stateRef.current;
     const told = walkQuestions(flow.graph.nodes, s.walked).map((q) => entityRef(lib, q));
     const predicted = new Set(walkQuestions(flow.graph.nodes.filter((n) => isPredict(n)), model.steps).map((q) => entityRef(lib, q)));
-    return endAsks(lib, cards, bound, walkMet(model, s), ep.id, recording ? learner : null, new Set([...shownHere.current, ...told]), predicted);
+    const groups = [...walkMet(model, s), ...(from === undefined && to === undefined ? introducedGroups(cards, ep, walkNamed(model)) : [])];
+    return endAsks(lib, cards, bound, groups, ep.id, recording ? learner : null, new Set([...shownHere.current, ...told]), predicted);
   };
   const slidesOf = (a: Ask) => {
     const s = stateRef.current;
@@ -221,22 +224,20 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
     const shown = node === undefined ? null : shownSlideOf(node);
     return endSlides(lib, a, flowSlidePlaces(lib, ep, flow, s.walked), shown === null ? [] : [shown]);
   };
-  /* Aus der Liste („Powtórka" an einem beendeten Odcinek): gleich fragen, sobald Karten und Stelle da sind. */
-  const autoRevision = useRef(revision);
+  /* Aus der Liste („Powtórka" an einem beendeten Odcinek): gleich die Wahl, sobald Karten und Stelle da sind. */
+  const autoEnd = useRef(revision);
   useEffect(() => {
-    if (!autoRevision.current || set === undefined || !state.done) return;
-    autoRevision.current = false;
-    const asks = revisionOf();
-    if (asks.length > 0) setSheet({ kind: 'ask', asks, then: 'finish', run: 'revision' });
-  }, [set, state.done, revisionOf, setSheet]);
+    if (!autoEnd.current || set === undefined || !state.done) return;
+    autoEnd.current = false;
+    if (endOf().length > 0) setSheet({ kind: 'end' });
+  }, [set, state.done, setSheet]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* -- Weitergehen ---------------------------------------------------------------------------------------------------------- */
   const finish = () => {
     const s: WalkState = { ...stateRef.current, done: true };
     setState(s);
     keep(true);
-    const groups = endOf().map((a) => a.group);
-    setSheet(groups.length > 0 ? { kind: 'offer', offer: 'end', carried: groups, fresh: [] } : { kind: 'finished' });
+    setSheet({ kind: endOf().length > 0 ? 'end' : 'finished' });
   };
 
   /** Jeder neue Schritt des Ablauf-Spielers: der Weg wächst; ein verlassener Schritt mit Haltepunkt hält an; das Ende prüft. */
@@ -270,16 +271,15 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
   /** Nach dem Blatt: weiter im Ablauf (er wartete, `paused`). */
   const resume = () => setSheet(null);
 
-  /* Eine Antwort im Ablauf (keine Vorhersage): die Gruppe der Frage ist gefragt. */
-  const onAnswer = (step: string, card: Card) => {
+  /* Eine Antwort im Ablauf (keine Vorhersage): die Gruppe der Frage ist gefragt, und richtig oder falsch. */
+  const onAnswer = (step: string, card: Card, correctness: number) => {
     touched.current = true;
     shownHere.current.add(card.key);
     const node = nodes.get(step);
     if (node !== undefined && isPredict(node)) return;
     const g = card.group !== undefined ? bareGroup(card.group) : card.entity === undefined ? null : groupOf(card.entity);
-    if (g !== null) setState(walkAsked(model, stateRef.current, g));
+    if (g !== null) setState(withResult(walkAsked(model, stateRef.current, g), g, correctness));
   };
-  const asked = (group: string) => { touched.current = true; if (group !== '') setState(walkAsked(model, stateRef.current, group)); };
 
   const stepName = (step: string): string | null => {
     const node = nodes.get(step);
@@ -321,7 +321,12 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
 
   const open = walkPending(model, state);
   const share = Math.round(walkShare(model, state) * 100);
-  const onAsked = (a: Ask) => { shownHere.current.add(a.card.key); asked(a.group); };
+  const onAsked = (a: Ask, answer: ContextAnswer) => {
+    touched.current = true;
+    shownHere.current.add(a.card.key);
+    setState(withResult(walkAsked(model, stateRef.current, a.group), a.group, answer.outcome.correctness, stateRef.current.done));
+  };
+  const offered = sheet?.kind === 'end' ? endOf() : [];
   const afterAsk = (then: 'resume' | 'finish' | 'stay') => { if (then === 'finish') setSheet({ kind: 'finished' }); else if (then === 'stay') setSheet(null); else resume(); };
 
   return (
@@ -331,15 +336,22 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
         <span className="cg-muted" data-ep-heard={share}>{t('cogitaEpisode.flow.walked', { percent: share })}</span>
       </div>
       {mode === 'learn' && learner === null && <p className="cg-muted">{t('cogitaEpisode.notKept')}</p>}
+      {mode === 'learn' && sheet === null && state.walked.length <= 1 && <EpisodeFactsView facts={episodeFacts(lib, ep, flow)} needsOnly />}
 
       {sheet?.kind === 'offer' && (
         <CheckpointOffer kind={sheet.offer} {...(sheet.name === undefined ? {} : { name: sheet.name })} carried={sheet.carried.length} fresh={sheet.fresh.length}
-          onCheck={() => setSheet(sheet.offer === 'end' ? { kind: 'ask', asks: endOf(), then: 'finish', run: 'end' } : { kind: 'ask', asks: asksOf([...sheet.carried, ...sheet.fresh]), then: sheet.offer === 'now' ? 'stay' : 'resume' })}
-          onLater={() => { if (sheet.offer === 'end') setSheet({ kind: 'finished' }); else if (sheet.offer === 'now') setSheet(null); else resume(); }} />
+          onCheck={() => setSheet({ kind: 'ask', asks: asksOf([...sheet.carried, ...sheet.fresh]), then: sheet.offer === 'now' ? 'stay' : 'resume' })}
+          onLater={() => { if (sheet.offer === 'now') setSheet(null); else resume(); }} />
+      )}
+      {sheet?.kind === 'end' && (
+        <EndOffer all={offered.length} rest={restOf(offered, state.results).length}
+          onAll={() => setSheet({ kind: 'ask', asks: endOf(), then: 'finish' })}
+          onRest={() => setSheet({ kind: 'ask', asks: restOf(endOf(), stateRef.current.results), then: 'finish' })}
+          onNone={() => setSheet({ kind: 'finished' })} />
       )}
       {sheet?.kind === 'ask' && (
-        <AskRun key={sheet.run ?? 'check'} lib={lib} learner={learner} asks={sheet.asks} via={via} record={recording}
-          onAsked={onAsked} {...(sheet.run === undefined ? { listenAgain: (a: Ask) => listenAgain(a) } : {})} {...(sheet.run === 'end' ? { below: (a: Ask) => <EndSlides lib={lib} slides={slidesOf(a)} /> } : {})} onFinish={() => afterAsk(sheet.then)} onStop={() => afterAsk(sheet.then)} />
+        <AskRun key={sheet.then} lib={lib} learner={learner} asks={sheet.asks} via={via} record={recording}
+          onAsked={onAsked} {...(sheet.then === 'finish' ? { below: (a: Ask) => <EndSlides lib={lib} slides={slidesOf(a)} /> } : { listenAgain: (a: Ask) => listenAgain(a) })} onFinish={() => afterAsk(sheet.then)} onStop={() => afterAsk(sheet.then)} />
       )}
       {sheet?.kind === 'finished' && (
         <section className="cg-card cg-ep-sheet" data-ep-finished="">
@@ -347,8 +359,8 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
           <strong>{t('cogitaEpisode.finished')}</strong>
           {open.length > 0 && <p className="cg-muted">{t('cogitaEpisode.stillOpen', { count: open.length })}</p>}
           <div className="wk-actions">
-            {revisionOf().length > 0 && (
-              <button type="button" className="wk-btn" title={t('cogitaEpisode.revisionHint')} onClick={() => setSheet({ kind: 'ask', asks: revisionOf(), then: 'finish', run: 'revision' })} data-ep-revision="">{t('cogitaEpisode.revision')}</button>
+            {endOf().length > 0 && (
+              <button type="button" className="wk-btn" title={t('cogitaEpisode.revisionHint')} onClick={() => setSheet({ kind: 'end' })} data-ep-revision="">{t('cogitaEpisode.revision')}</button>
             )}
             <button type="button" className="wk-btn wk-btn-line" onClick={restart} data-ep-restart="">{t('cogitaEpisode.restart')}</button>
             {onClose !== undefined && <button type="button" className="wk-btn wk-btn-line" onClick={onClose}>{t('cogitaEpisode.toList')}</button>}
@@ -359,7 +371,7 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
       {/* Der Ablauf bleibt eingehängt (sein Lauf bleibt), solange ein Blatt über ihm liegt: verborgen und angehalten. */}
       <section className="cg-ep-stage cg-ep-flow" data-ep-stage="" hidden={sheet !== null}>
         <FlowPlayer key={`${flow.id}:${run}`} flow={flow} content={content} learner={recording ? learner : null} gate={false} fresh={fresh}
-          {...(onClose === undefined ? {} : { onClose })} {...(backLabel === undefined ? {} : { backLabel })} jumpTo={jump} onAnswer={(step, card) => onAnswer(step, card)}
+          {...(onClose === undefined ? {} : { onClose })} {...(backLabel === undefined ? {} : { backLabel })} jumpTo={jump} onAnswer={onAnswer}
           story={{
             episode: ep.id, paused: sheet !== null, mode: startMode, second,
             onStep: (e) => onStep(e),
@@ -451,25 +463,20 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
   /* -- Was gefragt werden kann ---------------------------------------------------------------------------------------------- */
   const asksOf = useCallback((groups: readonly string[]) => asksFor(lib, cards, bound, groups, ep.id, recording ? learner : null), [lib, cards, bound, ep.id, recording, learner]);
   const askable = useCallback((groups: readonly string[]) => { const ok = new Set(asksOf(groups).map((a) => a.group)); return groups.filter((g) => ok.has(g)); }, [asksOf]);
-  /* 2026-12-13 (S16) — DIE POWTÓRKA: dieselbe Regel wie auf einem Ablauf (`timelineMet`, Fassungen der Basis, Gezeigtes zuletzt). */
+  /* 2026-12-20 — WAS AM ENDE GEFRAGT WIRD, wie auf einem Ablauf. */
   const shownHere = useRef(new Set<string>());
-  const revisionOf = useCallback((): Ask[] => {
-    const s = stateRef.current;
-    return revisionAsks(lib, cards, timelineMet(tl, s, groupOf), recording ? learner : null, new Set([...shownHere.current, ...timelineQuestions(tl, s)]));
-  }, [lib, cards, tl, groupOf, recording, learner]);
-  /* 2026-12-20 — DIE PRÜFUNG AM ENDE, wie auf einem Ablauf. */
   const endOf = (): Ask[] => {
     const s = stateRef.current;
-    return endAsks(lib, cards, bound, timelineMet(tl, s, groupOf), ep.id, recording ? learner : null, new Set([...shownHere.current, ...timelineQuestions(tl, s)]));
+    const groups = [...timelineMet(tl, s, groupOf), ...(from === undefined && to === undefined ? introducedGroups(cards, ep, timelineNamed(tl, groupOf)) : [])];
+    return endAsks(lib, cards, bound, groups, ep.id, recording ? learner : null, new Set([...shownHere.current, ...timelineQuestions(tl, s)]));
   };
   const slidesOf = (a: Ask) => endSlides(lib, a, segmentSlidePlaces(lib, tl), tl.spans.filter((s) => s.segment.links.groups.map(bareGroup).includes(a.group)).flatMap((s) => [...s.segment.slides, ...s.segment.links.slides]));
-  const autoRevision = useRef(revision);
+  const autoEnd = useRef(revision);
   useEffect(() => {
-    if (!autoRevision.current || set === undefined || !state.done) return;
-    autoRevision.current = false;
-    const asks = revisionOf();
-    if (asks.length > 0) setSheet({ kind: 'ask', asks, then: 'finish', run: 'revision' });
-  }, [set, state.done, revisionOf, setSheet]);
+    if (!autoEnd.current || set === undefined || !state.done) return;
+    autoEnd.current = false;
+    if (endOf().length > 0) setSheet({ kind: 'end' });
+  }, [set, state.done, setSheet]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* -- Weitergehen ---------------------------------------------------------------------------------------------------------- */
   const pause = () => controls.current?.pause();
@@ -507,8 +514,7 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
     const s: EpisodeState = { ...pass(stateRef.current, [], { seg: hi, local: Infinity }), done: true };
     setState(s);
     keep(true);
-    const groups = endOf().map((a) => a.group);
-    setSheet(groups.length > 0 ? { kind: 'offer', offer: 'end', carried: groups, fresh: [] } : { kind: 'finished' });
+    setSheet({ kind: endOf().length > 0 ? 'end' : 'finished' });
   };
 
   /** Ein Segment ist zu Ende: was „nach" ihm kommt, dann das nächste (oder das Ende). */
@@ -590,8 +596,10 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
   }, [lib, ep, media]);
 
   /* -- Antworten ------------------------------------------------------------------------------------------------------------ */
-  const asked = (group: string) => { if (group !== '') setState(markAsked(tl, stateRef.current, group, groupOf)); };
-  const askedCard = (a: Ask) => { shownHere.current.add(a.card.key); asked(a.group); };
+  const askedCard = (a: Ask, answer: ContextAnswer) => {
+    shownHere.current.add(a.card.key);
+    if (a.group !== '') setState(withResult(markAsked(tl, stateRef.current, a.group, groupOf), a.group, answer.outcome.correctness, stateRef.current.done));
+  };
   const listenAgain = (ask: Ask) => {
     const target = listenAgainFor(tl, stateRef.current.cursor, ask.group === '' ? null : ask.group, ask.card.about ?? []);
     const at = target.at;
@@ -631,6 +639,7 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
   const heard = heardShare(tl, state);
   const now = absAt(tl, state.cursor);
   const segs = tl.spans.filter((s) => s.index >= lo && s.index <= hi);
+  const offered = sheet?.kind === 'end' ? endOf() : [];
 
   return (
     <div className="cg cg-ep" data-episode-player={ep.id} data-ep-mode={tl.mode} data-ep-seg={span.segment.id} data-ep-pending={open.length}>
@@ -641,17 +650,24 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
       <header className="cg-ep-head">
         <h2>{ep.name}</h2>
         {ep.description !== '' && <Markup text={ep.description} lib={lib} />}
+        {mode === 'learn' && sheet === null && seg === lo && state.passed.size <= 1 && <EpisodeFactsView facts={episodeFacts(lib, ep, null)} needsOnly />}
         {mode === 'learn' && learner === null && <p className="cg-muted">{t('cogitaEpisode.notKept')}</p>}
       </header>
 
       {sheet?.kind === 'offer' && (
         <CheckpointOffer kind={sheet.offer} {...(sheet.name === undefined ? {} : { name: sheet.name })} carried={sheet.carried.length} fresh={sheet.fresh.length}
-          onCheck={() => setSheet(sheet.offer === 'end' ? { kind: 'ask', asks: endOf(), then: 'finish', run: 'end' } : { kind: 'ask', asks: asksOf([...sheet.carried, ...sheet.fresh]), then: sheet.offer === 'now' ? 'stay' : 'resume' })}
-          onLater={() => { if (sheet.offer === 'end') setSheet({ kind: 'finished' }); else if (sheet.offer === 'now') setSheet(null); else resume(); }} />
+          onCheck={() => setSheet({ kind: 'ask', asks: asksOf([...sheet.carried, ...sheet.fresh]), then: sheet.offer === 'now' ? 'stay' : 'resume' })}
+          onLater={() => { if (sheet.offer === 'now') setSheet(null); else resume(); }} />
+      )}
+      {sheet?.kind === 'end' && (
+        <EndOffer all={offered.length} rest={restOf(offered, state.results).length}
+          onAll={() => setSheet({ kind: 'ask', asks: endOf(), then: 'finish' })}
+          onRest={() => setSheet({ kind: 'ask', asks: restOf(endOf(), stateRef.current.results), then: 'finish' })}
+          onNone={() => setSheet({ kind: 'finished' })} />
       )}
       {sheet?.kind === 'ask' && (
-        <AskRun key={sheet.run ?? 'check'} lib={lib} learner={learner} asks={sheet.asks} via={via} record={recording}
-          onAsked={askedCard} {...(sheet.run === undefined ? { listenAgain: (a: Ask) => listenAgain(a) } : {})} {...(sheet.run === 'end' ? { below: (a: Ask) => <EndSlides lib={lib} slides={slidesOf(a)} /> } : {})}
+        <AskRun key={sheet.then} lib={lib} learner={learner} asks={sheet.asks} via={via} record={recording}
+          onAsked={askedCard} {...(sheet.then === 'finish' ? { below: (a: Ask) => <EndSlides lib={lib} slides={slidesOf(a)} /> } : { listenAgain: (a: Ask) => listenAgain(a) })}
           onFinish={() => { if (sheet.then === 'finish') setSheet({ kind: 'finished' }); else if (sheet.then === 'stay') setSheet(null); else resume(); }}
           onStop={() => { if (sheet.then === 'finish') setSheet({ kind: 'finished' }); else if (sheet.then === 'stay') setSheet(null); else resume(); }} />
       )}
@@ -665,8 +681,8 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
           <strong>{t('cogitaEpisode.finished')}</strong>
           {open.length > 0 && <p className="cg-muted">{t('cogitaEpisode.stillOpen', { count: open.length })}</p>}
           <div className="wk-actions">
-            {revisionOf().length > 0 && (
-              <button type="button" className="wk-btn" title={t('cogitaEpisode.revisionHint')} onClick={() => setSheet({ kind: 'ask', asks: revisionOf(), then: 'finish', run: 'revision' })} data-ep-revision="">{t('cogitaEpisode.revision')}</button>
+            {endOf().length > 0 && (
+              <button type="button" className="wk-btn" title={t('cogitaEpisode.revisionHint')} onClick={() => setSheet({ kind: 'end' })} data-ep-revision="">{t('cogitaEpisode.revision')}</button>
             )}
             <button type="button" className="wk-btn wk-btn-line" onClick={restart} data-ep-restart="">{t('cogitaEpisode.restart')}</button>
             {onClose !== undefined && <button type="button" className="wk-btn wk-btn-line" onClick={onClose}>{t('cogitaEpisode.toList')}</button>}

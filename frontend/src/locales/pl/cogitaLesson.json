@@ -220,7 +220,6 @@
     "addPaths": "Ścieżki",
     "addDeeper": "Pogłębienia",
     "addTowers": "Wieże (ich pytania wspólnie)",
-    "addQuestionPaths": "Drogi do pytania",
     "defaultTitle": "Lekcja: {name}",
     "partsSays": {
       "one": "Lekcja ma {count} część.",
@@ -245,7 +244,13 @@
     "deleteAsk": "Usunąć plan „{title}”?",
     "deleteSays": "Lekcje przeprowadzone według niego zostają.",
     "cardButton": "Zaplanuj lekcję",
-    "fromMap": "Zaplanuj dłuższą lekcję do tego miejsca"
+    "fromMap": "Zaplanuj dłuższą lekcję do tego miejsca",
+    "checkCount": {
+      "one": "{count} pytanie",
+      "few": "{count} pytania",
+      "many": "{count} pytań",
+      "other": "{count} pytania"
+    }
   },
   "points": {
     "title": "Punkty lekcji",

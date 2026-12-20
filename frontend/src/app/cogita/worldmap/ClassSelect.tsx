@@ -7,13 +7,13 @@
  * einen Wegweiser; „Cała opowieść" die ganze Erzählung des zuletzt gewählten Pfades. Was die Klasse sieht, ist dieselbe Rechnung wie
  * auf der Klassenseite (`classWorldInput`) — die Lehrerin sieht genau das. Ein Turm, dessen Voraussetzungen fehlen, holt sie mit (mit
  * einem Satz); ein Pfad zu einem ausgeblendeten Turm ist von selbst grau. Speichern schreibt den Widok der Klasse (`setClassView`,
- * `landscape.only` mit `hidePlaces`, `hideFlows`, `hideSections`, `hideSigns`); die Liste unter „Świat klasy" bearbeitet dasselbe.
+ * `landscape.only` mit `hidePlaces`, `hideFlows`, `hideSections`); die Liste unter „Świat klasy" bearbeitet dasselbe.
  *
  * Wege hinein: das Menü der Karte (☰ → „Widoczne dla klasy…", nur wer die Baza schreibt und Klassen leitet) und „Wybierz na mapie"
  * im Editor der Teilwelt (über `sessionStorage`: die Karte der Baza öffnet sich gleich im Wahl-Modus).
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { T } from '../../core/i18n';
 import type { Me } from '../../core/me';
@@ -45,10 +45,8 @@ export interface ClassSelect {
   readonly bar: ReactNode;
   readonly lit: ReadonlySet<string> | null;
   readonly hiddenLanes: ReadonlySet<string> | null;
-  readonly signOff: (paths: readonly string[]) => boolean;
   readonly pickPlace: (id: string) => void;
   readonly pickLane: (section: string) => void;
-  readonly pickSign: (paths: readonly string[]) => void;
 }
 
 export function useClassSelect({ lib, me, writes, input, world, viewKey, t, selectFor }: {
@@ -80,12 +78,10 @@ export function useClassSelect({ lib, me, writes, input, world, viewKey, t, sele
     return () => { alive = false; };
   }, [me, writes, lib.libraryId]);
 
-  /* Die Wegweiser der Baza (Wege zu einer Frage) — „nur das Gewählte" nennt die sichtbaren. */
-  const signIds = useMemo(() => lib.docs('qpath').map((d) => d.id), [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   const start = (klass: Target) => {
     setTarget(klass);
     /* 2026-11-25 — ohne Wahl: nichts sichtbar (die Lehrerin wählt, was es für die Klasse gibt); eine alte Wahl (Ausnahmen) bleibt, wie sie war. */
-    setDraft(hideFormOf(classOnly(lib, klass.areaId), world, linesOf(world, input.flows), signIds));
+    setDraft(hideFormOf(classOnly(lib, klass.areaId), world, linesOf(world, input.flows)));
     setUndo([]);
     setLastLine(null);
     setNote(null);
@@ -203,13 +199,6 @@ export function useClassSelect({ lib, me, writes, input, world, viewKey, t, sele
     change(next);
   };
 
-  const signOff = useCallback((paths: readonly string[]) => paths.length > 0 && paths.every((p) => (draft.hideSigns ?? []).includes(p)), [draft]);
-  const signOffShown = useCallback((paths: readonly string[]) => active && signOff(paths), [active, signOff]);
-  const pickSign = (paths: readonly string[]) => {
-    if (paths.length === 0) return;
-    change(signOff(paths) ? { ...draft, hideSigns: without(draft.hideSigns, (x) => paths.includes(x)) } : { ...draft, hideSigns: [...without(draft.hideSigns, (x) => paths.includes(x)), ...paths] });
-  };
-
   const wholeStory = (line: string) => {
     const hidden = (draft.hideFlows ?? []).includes(line);
     change(hidden ? { ...draft, hideFlows: without(draft.hideFlows, (x) => x === line), hideSections: without(draft.hideSections, (h) => h.flow === line) } : { ...draft, hideFlows: [...(draft.hideFlows ?? []), line] });
@@ -219,7 +208,7 @@ export function useClassSelect({ lib, me, writes, input, world, viewKey, t, sele
   const inTab = selectFor != null && target !== null && selectFor.areaId === target.areaId;
   const presets = useMemo(() => (inTab ? worldPresets(lib) : []), [inTab, lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   const [naming, setNaming] = useState<string | null>(null);
-  const chosenNow = (): LandscapeOnly => (seen === null || fullLines === null ? draft : optInOf(seen.places, seen.keys, fullLines, signIds, draft.hideSigns ?? []));
+  const chosenNow = (): LandscapeOnly => (seen === null || fullLines === null ? draft : optInOf(seen.places, seen.keys, fullLines));
   const keepPreset = async () => {
     const name = (naming ?? '').trim();
     if (name === '' || busy) return;
@@ -239,7 +228,7 @@ export function useClassSelect({ lib, me, writes, input, world, viewKey, t, sele
     try {
       await setClassView(lib, target, p.only, t('cogitaSubWorld.viewName', { name: target.name }), viewKey);
       setUndo([]);
-      setDraft(hideFormOf(p.only, world, fullLines ?? linesOf(world, input.flows), signIds));
+      setDraft(hideFormOf(p.only, world, fullLines ?? linesOf(world, input.flows)));
       setNote(t('cogitaClassMap.presetGiven', { name: p.name, klass: target.name }));
     } catch (e) {
       setNote(e instanceof Error ? e.message : t('cogitaClassMap.saveFailed'));
@@ -256,7 +245,7 @@ export function useClassSelect({ lib, me, writes, input, world, viewKey, t, sele
     setBusy(true);
     try {
       /* Gespeichert wird „nur das Gewählte": was später in die Welt kommt, sieht die Klasse erst, wenn es gewählt ist. */
-      const saved = seen === null || fullLines === null ? draft : optInOf(seen.places, seen.keys, fullLines, signIds, draft.hideSigns ?? []);
+      const saved = seen === null || fullLines === null ? draft : optInOf(seen.places, seen.keys, fullLines);
       await setClassView(lib, target, saved, t('cogitaSubWorld.viewName', { name: target.name }), viewKey);
       /* Im Reiter „Świat klasy" bleibt die Wahl offen (dort gibt es nichts anderes); aus dem Menü endet sie. */
       if (selectFor != null && selectFor.areaId === target.areaId) { setUndo([]); setNote(t('cogitaClassMap.saved')); }
@@ -295,7 +284,7 @@ export function useClassSelect({ lib, me, writes, input, world, viewKey, t, sele
         <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => (selectFor != null && target !== null && selectFor.areaId === target.areaId ? start(target) : setTarget(null))} data-class-select-cancel="">{t('cogitaClassMap.cancel')}</button>
         <button type="button" className="wk-link-btn" disabled={undo.length === 0} onClick={() => { const last = undo[undo.length - 1]; if (last !== undefined) { setDraft(last); setUndo((u) => u.slice(0, -1)); setNote(null); } }} data-class-select-undo="">↶ {t('cogitaClassMap.undo')}</button>
         <button type="button" className="wk-link-btn" onClick={() => change(EMPTY)} data-class-select-all="">{t('cogitaClassMap.all')}</button>
-        <button type="button" className="wk-link-btn" onClick={() => change(hideFormOf(null, world, fullLines ?? linesOf(world, input.flows), signIds))} data-class-select-none="">{t('cogitaClassMap.none')}</button>
+        <button type="button" className="wk-link-btn" onClick={() => change(hideFormOf(null, world, fullLines ?? linesOf(world, input.flows)))} data-class-select-none="">{t('cogitaClassMap.none')}</button>
       </div>
       {inTab && (
         <div className="cg-wm-presets" data-class-presets="">
@@ -331,9 +320,7 @@ export function useClassSelect({ lib, me, writes, input, world, viewKey, t, sele
     bar,
     lit: active && seen !== null ? seen.places : null,
     hiddenLanes,
-    signOff: signOffShown,
     pickPlace,
-    pickLane,
-    pickSign
+    pickLane
   };
 }

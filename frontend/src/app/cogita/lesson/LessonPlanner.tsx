@@ -24,7 +24,7 @@ import { readFlow } from '../flow';
 import { useAsync, useCtx } from '../ui';
 import { createLesson, deletePlan, loadPlans, savePlan, type SavedPlan } from './lessonApi';
 import {
-  addItems, classState, knownFrom, lessonPartsOf, moveItem, planJson, planWarnings, questionPathItems, readPlanDoc, removeItem, routeItems, runActive,
+  addItems, classState, knownFrom, lessonPartsOf, moveItem, planJson, planWarnings, readPlanDoc, removeItem, routeItems, runActive,
   setAsk, setSkip, TOWER_QUESTIONS_MAX, pathItem, towerItem, type LessonPlanDoc, type PlanItem, type PlanPoint, type PlanStart
 } from './lessonPlan';
 import { PlanRunView, PointsEditor } from './PlanPoints';
@@ -155,7 +155,7 @@ function PlanEditor({ pw, areaId, areaName, saved, target: given, back, onSaved 
 }) {
   const t = useT();
   const { lib, me, href } = useCtx();
-  const { world, lines, settings, paths } = pw;
+  const { world, lines, settings } = pw;
   const savedDoc = useMemo(() => readPlanDoc(saved?.config.plan), [saved]);
   const [start, setStart] = useState<PlanStart>(savedDoc?.start ?? { kind: 'home' });
   const [target, setTarget] = useState<string>(() => {
@@ -197,14 +197,13 @@ function PlanEditor({ pw, areaId, areaName, saved, target: given, back, onSaved 
     return out;
   }, [world]);
 
-  /* Was sich hinzufügen lässt: Pfade, Vertiefungen (von Pfaden des Plans gerufen), Türme (mit Fragen), Wege zu einer Frage. */
-  const inPlan = new Set(items.map((x) => (x.kind === 'path' ? `path:${x.flow}` : x.kind === 'tower' ? `tower:${x.place}` : `qpath:${x.path}`)));
+  /* Was sich hinzufügen lässt: Pfade, Vertiefungen (von Pfaden des Plans gerufen), Türme (mit Fragen). */
+  const inPlan = new Set(items.map((x) => (x.kind === 'path' ? `path:${x.flow}` : x.kind === 'tower' ? `tower:${x.place}` : x.key)));
   const flowsInPlan = new Set(items.flatMap((x) => (x.kind === 'path' ? [x.flow] : [])));
   const allLines = [...lines.lines.values()].filter((l) => l.sections.length > 0);
   const deepenings = allLines.filter((l) => l.deepening && [...l.calledBy.keys()].some((c) => flowsInPlan.has(c)) && !inPlan.has(`path:${l.id}`));
   const pathsToAdd = allLines.filter((l) => !l.deepening && !inPlan.has(`path:${l.id}`));
   const towersToAdd = world.order.filter((id) => world.places.has(id) && !inPlan.has(`tower:${id}`));
-  const qpathsToAdd = paths.filter((p) => !inPlan.has(`qpath:${p.id}`));
   const add = (value: string) => {
     const [kind, ...rest] = value.split(':');
     const id = rest.join(':');
@@ -213,12 +212,6 @@ function PlanEditor({ pw, areaId, areaName, saved, target: given, back, onSaved 
       const lastSec = line === undefined ? undefined : lines.sections.get(line.sections[line.sections.length - 1] ?? '');
       setItems((had) => addItems(had, [pathItem(id, undefined, lastSec?.to ?? null, true)]));
     } else if (kind === 'tower') setItems((had) => addItems(had, [towerItem(id, true, true)]));
-    else if (kind === 'qpath') {
-      const qp = paths.find((p) => p.id === id);
-      if (qp === undefined) return;
-      const check = qp.check?.kind === 'questions' ? qp.check.questions.flatMap((q) => world.questionCards.get(q) ?? []) : [];
-      setItems((had) => addItems(had, questionPathItems(state, lines, qp, had, check)));
-    }
   };
 
   /* Ein Anfang mitten in einem Pfad: der Pfad und sein Schritt. */
@@ -288,7 +281,7 @@ function PlanEditor({ pw, areaId, areaName, saved, target: given, back, onSaved 
                       {it.kind === 'path' ? (
                         <>{lineName(it.flow)}{it.to !== null && <span className="cg-muted"> → {placeLabel(it.to)}</span>}{it.start !== undefined && <span className="cg-muted"> · {t('cogitaLesson.plan.fromStep', { step: it.start.step })}</span>}</>
                       ) : it.kind === 'tower' ? placeLabel(it.place)
-                        : (paths.find((p) => p.id === it.path)?.title ?? it.path)}
+                        : t('cogitaLesson.plan.checkCount', { count: it.cards.length })}
                       {it.added && <span className="cg-muted"> · {t('cogitaLesson.plan.added')}</span>}
                     </span>
                   </label>
@@ -317,7 +310,6 @@ function PlanEditor({ pw, areaId, areaName, saved, target: given, back, onSaved 
               {pathsToAdd.length > 0 && <optgroup label={t('cogitaLesson.plan.addPaths')}>{pathsToAdd.map((l) => <option key={l.id} value={`path:${l.id}`}>{l.name}</option>)}</optgroup>}
               {deepenings.length > 0 && <optgroup label={t('cogitaLesson.plan.addDeeper')}>{deepenings.map((l) => <option key={l.id} value={`path:${l.id}`}>{l.name}</option>)}</optgroup>}
               {towersToAdd.length > 0 && <optgroup label={t('cogitaLesson.plan.addTowers')}>{towersToAdd.map((id) => <option key={id} value={`tower:${id}`}>{placeLabel(id)}</option>)}</optgroup>}
-              {qpathsToAdd.length > 0 && <optgroup label={t('cogitaLesson.plan.addQuestionPaths')}>{qpathsToAdd.map((p) => <option key={p.id} value={`qpath:${p.id}`}>{p.title}</option>)}</optgroup>}
             </select>
           </label>
         </>

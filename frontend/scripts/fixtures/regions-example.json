@@ -46,17 +46,9 @@
     { "ref": "@rx/q/zasady", "kind": "question", "data": { "form": "one", "prompt": "Który jon odpowiada za odczyn zasadowy?", "options": ["OH⁻", "H⁺"], "correct": [0], "about": ["@rx/zasady"] } },
     { "ref": "@rx/q/zobojetnianie", "kind": "question", "data": { "form": "one", "prompt": "Co powstaje w reakcji kwasu z zasadą?", "options": ["sól i woda", "tylko gaz"], "correct": [0], "about": ["@rx/zobojetnianie"] } }
   ],
-  "paths": [
-    { "ref": "@rx/p/stezenie", "name": "Jak przygotować roztwór o danym stężeniu?", "promise": "Potem policzysz, ile substancji odważyć i ile wody dolać.",
-      "steps": [
-        { "place": "@rx/rozpuszczalnosc", "why": "Najpierw: ile w ogóle się rozpuści." },
-        { "place": "@rx/stezenie", "why": "Potem: jak to policzyć." }
-      ],
-      "anchors": ["@rx/stezenie"],
-      "check": { "questions": ["@rx/q/stezenie"] } }
-  ],
   "episodes": [
     { "ref": "@rx/ep/czajnik", "name": "Kamień w czajniku", "kind": "story", "description": "Skąd biały osad na dnie czajnika?",
+      "needs": ["@rx/czastka", "@rx/rozpuszczalnosc"], "introduces": ["@rx/stezenie", "@rx/roztwor-nasycony"],
       "segments": [
         { "id": "s1", "name": "W kuchni", "text": "Woda się gotuje i paruje — a na dnie zostaje biały nalot.", "links": { "towers": ["@rx/stan-skupienia"] } },
         { "id": "s2", "name": "Ile się rozpuści?", "text": "Woda z kranu niesie rozpuszczone sole; im mniej wody, tym większe stężenie.", "links": { "towers": ["@rx/rozpuszczalnosc", "@rx/stezenie"], "groups": ["rx/rozpuszczalnosc", "rx/stezenie"] } },
@@ -103,7 +95,6 @@
       ],
       "at": [
         { "of": "@rx/ark/nasycony", "tower": "@rx/roztwor-nasycony" },
-        { "of": "@rx/p/stezenie", "tower": "@rx/stezenie" },
         { "of": "@rx/zaj/roztwory", "tower": "@rx/rozpuszczalnosc" }
       ],
       "stories": [

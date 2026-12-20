@@ -2,7 +2,7 @@
  * 2026-12-11 — DER HALTEPUNKT EINES ODCINEK (documentation/cogita-layers/SPEC.md §3.2, DESIGN.md §4.2): das Angebot „Sprawdź, co
  * zostało" / „Słuchaj dalej" (nie erzwungen), dann die Gruppen der Reihe nach — je eine Fassung (`asksFor`), die Antwort zählt für
  * die Gruppe (`ContextQuestion`), nach einem Fehler die Hilfe der Basis und „Posłuchaj jeszcze raz od 14:20". Dieselbe Bahn für
- * die Prüfung am Ende (2026-12-20: eigene Fragen des Odcinek zuerst, mit „Zobacz slajd"), die Powtórka (S16: nur Fragen der Basis) und für eine Frage an einem Zeitpunkt.
+ * die Prüfung am Ende (2026-12-20: `EndOffer` — alle Fragen, nur falsche und nicht gestellte, keine; mit „Zobacz slajd") und für eine Frage an einem Zeitpunkt.
  */
 
 import { useState, type ReactNode } from 'react';
@@ -13,11 +13,8 @@ import type { CogitaLibrary } from '../store';
 import type { Ask } from './episodeLib';
 
 export interface CheckpointOfferProps {
-  /**
-   * `checkpoint`: unterwegs; `now`: der Lernende will jetzt prüfen; `end` (2026-12-20): das EINE Angebot am Ende — „ile zapamiętałeś
-   * z tego odcinka?" (die Powtórka steht seither nur als Knopf auf der Schlusskarte und in der Liste).
-   */
-  readonly kind: 'checkpoint' | 'end' | 'now';
+  /** `checkpoint`: unterwegs; `now`: der Lernende will jetzt prüfen. */
+  readonly kind: 'checkpoint' | 'now';
   readonly name?: string;
   /** Mitgenommene Gruppen (von früheren Haltepunkten) und neue. */
   readonly carried: number;
@@ -29,20 +26,48 @@ export interface CheckpointOfferProps {
 /** Das Angebot: wie viel offen ist, und die zwei Wege. */
 export function CheckpointOffer({ kind, name, carried, fresh, onCheck, onLater }: CheckpointOfferProps) {
   const t = useT();
-  const title = kind === 'end' ? t('cogitaEpisode.sheet.endTitle') : kind === 'now' ? t('cogitaEpisode.sheet.nowTitle')
+  const title = kind === 'now' ? t('cogitaEpisode.sheet.nowTitle')
     : name === undefined ? t('cogitaEpisode.sheet.checkpointTitle') : t('cogitaEpisode.sheet.checkpointNamed', { name });
   return (
     <section className="cg-card cg-ep-sheet" data-ep-offer={kind} aria-label={title}>
       <strong>{title}</strong>
-      <p>{kind === 'end' ? t('cogitaEpisode.sheet.endSays', { count: carried + fresh }) : t('cogitaEpisode.sheet.says', { count: carried + fresh })}</p>
-      {kind !== 'end' && carried > 0 && fresh > 0 && <p className="cg-muted" data-ep-carried={carried}>{t('cogitaEpisode.sheet.carried', { count: carried })}</p>}
+      <p>{t('cogitaEpisode.sheet.says', { count: carried + fresh })}</p>
+      {carried > 0 && fresh > 0 && <p className="cg-muted" data-ep-carried={carried}>{t('cogitaEpisode.sheet.carried', { count: carried })}</p>}
       <div className="wk-actions cg-ep-sheet-acts">
-        <button type="button" className="wk-btn" onClick={onCheck} data-ep-check={kind}>{kind === 'end' ? t('cogitaEpisode.sheet.endCheck') : t('cogitaEpisode.sheet.check')}</button>
+        <button type="button" className="wk-btn" onClick={onCheck} data-ep-check={kind}>{t('cogitaEpisode.sheet.check')}</button>
         <button type="button" className="wk-btn wk-btn-line" onClick={onLater} data-ep-later="">
           {kind === 'checkpoint' ? t('cogitaEpisode.sheet.keepListening') : t('cogitaEpisode.sheet.later')}
         </button>
       </div>
-      <p className="cg-muted">{kind === 'end' ? t('cogitaEpisode.sheet.endCounts') : t('cogitaEpisode.sheet.noCredit')}</p>
+      <p className="cg-muted">{t('cogitaEpisode.sheet.noCredit')}</p>
+    </section>
+  );
+}
+
+export interface EndOfferProps {
+  /** So viele Fragen hat die Geschichte (je Gruppe eine). */
+  readonly all: number;
+  /** So viele davon sind falsch beantwortet oder gar nicht gefragt. */
+  readonly rest: number;
+  readonly onAll: () => void;
+  readonly onRest: () => void;
+  readonly onNone: () => void;
+}
+
+/** 2026-12-20 (Eigentümer) — NACH DER GESCHICHTE, immer dieselben drei Wege: alles fragen, nur Falsches und nicht Gefragtes, nichts. */
+export function EndOffer({ all, rest, onAll, onRest, onNone }: EndOfferProps) {
+  const t = useT();
+  const title = t('cogitaEpisode.sheet.endTitle');
+  return (
+    <section className="cg-card cg-ep-sheet" data-ep-offer="end" aria-label={title}>
+      <strong>{title}</strong>
+      <p>{rest === 0 ? t('cogitaEpisode.sheet.endAllRight') : t('cogitaEpisode.sheet.endSays', { count: all })}</p>
+      <div className="wk-actions cg-ep-sheet-acts">
+        <button type="button" className="wk-btn" onClick={onAll} data-ep-check="all">{t('cogitaEpisode.sheet.endAll', { n: all })}</button>
+        <button type="button" className="wk-btn" onClick={onRest} disabled={rest === 0} data-ep-check="rest">{t('cogitaEpisode.sheet.endRest', { n: rest })}</button>
+        <button type="button" className="wk-btn wk-btn-line" onClick={onNone} data-ep-later="">{t('cogitaEpisode.sheet.endNone')}</button>
+      </div>
+      <p className="cg-muted">{t('cogitaEpisode.sheet.endCounts')}</p>
     </section>
   );
 }

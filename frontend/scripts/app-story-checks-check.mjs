@@ -27,7 +27,7 @@ const entry = join(workspace, 'entry.ts');
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(entry, `
 export { layerFindings, layerProblems } from '${app}cogita/layers/layerChecks';
-export { storyIssues, LONG_LISTENING } from '${app}cogita/layers/storyChecks';
+export { storyIssues } from '${app}cogita/layers/storyChecks';
 export { withSyncFiles, syncFilesOf, packageText, syncProblemText, mediaPackagePath } from '${app}cogita/layers/layersImport';
 export { planImport, applyImport, importProblems, flowIssues } from '${app}cogita/json';
 export { worldChecks } from '${app}cogita/worldChecks';
@@ -95,8 +95,8 @@ const storyCodes = (list) => uniq(list.map((x) => x.code).filter((c) => c.starts
 const broken = JSON.parse(await readFile(join(process.cwd(), 'scripts/fixtures/story-broken.json'), 'utf8'));
 const brokenMedia = new Map([['media/a1.mp3', 'ok'], ['media/img.png', 'ok'], ['media/muzyka.mp3', 'unreadable'], ['media/dlugi.mp3', 'ok'], ['media/calosc.mp3', 'ok']]);
 const MUST = ['story.checkpointStep', 'story.choiceNoWayOn', 'story.flowMissing', 'story.mediaMissing', 'story.mediaUnreadable', 'story.otherOwner', 'story.pastEnd', 'story.syncOrder', 'story.unreachable'];
-const SHOULD = ['story.choiceWayOnTaken', 'story.imageNoAlt', 'story.longListening', 'story.mediaKind', 'story.questionRepeated', 'story.syncUnmatched', 'story.wrongNowhere'];
-const INFO = ['story.branchNoRejoin', 'story.musicNeverStops', 'story.noAudio', 'story.vtt'];
+const SHOULD = ['story.choiceWayOnTaken', 'story.imageNoAlt', 'story.mediaKind', 'story.needsBoth', 'story.noNeeds', 'story.questionRepeated', 'story.syncUnmatched', 'story.wrongNowhere'];
+const INFO = ['story.branchNoRejoin', 'story.musicNeverStops', 'story.needsGap', 'story.noAudio', 'story.vtt'];
 {
   const lib = new M.CogitaLibrary(new M.MemoryStore('story-broken', 'area'), true);
   const plan = M.planImport(lib, broken);
@@ -120,7 +120,11 @@ const INFO = ['story.branchNoRejoin', 'story.musicNeverStops', 'story.noAudio', 
   check('vtt: a syncFile that was not read (the step; the episode has its spans inline)', [msgs('story.vtt').length, /“s3”.*media\/s3\.vtt/.test(msgs('story.vtt')[0])], [1, true]);
   check('mediaKind: an image under "video"', msgs('story.mediaKind').some((m) => /“video”/.test(m)), true);
   check('imageNoAlt: in the episode flow and on a plain path (media are checked on every flow)', [msgs('story.imageNoAlt').some((m) => /Zła opowieść/.test(m)), msgs('story.imageNoAlt').some((m) => /Zwykła ścieżka/.test(m))], [true, true]);
-  check('longListening: 400 s without a question', msgs('story.longListening').some((m) => /Zły odcinek/.test(m)), true);
+  /* 2026-12-20 — a story says what it needs and what it introduces; how it asks (or whether) is the author's free choice. */
+  check('noNeeds: the episodes that say neither "needs" nor "introduces" (an empty list is an answer)', msgs('story.noNeeds').map((m) => [/Zły odcinek|Bez ścieżki/.test(m), /"needs", "introduces"/.test(m)]), [[true, true], [true, true]]);
+  check('needsBoth: a tower in both lists', msgs('story.needsBoth').map((m) => /Jedno nagranie/.test(m) && /Wapień/.test(m)), [true]);
+  check('needsGap: what stands directly before an introduced tower is in neither list', msgs('story.needsGap').map((m) => /Jedno nagranie/.test(m) && /Skały/.test(m)), [true]);
+  check('400 s of listening without a question: no finding', found.some((x) => /400|6:40|longListening/.test(x.code + x.message)), false);
   check('wrongNowhere: q1 has no "wrong" exit', msgs('story.wrongNowhere').some((m) => /“q1”/.test(m)), true);
   check('branchNoRejoin: q2 right goes on, wrong ends — they never meet', msgs('story.branchNoRejoin').some((m) => /“q2”/.test(m)), true);
   /* 2026-12-13 (S18/S19) — eine Frage nie zweimal gleich; eine Wahl "once", deren Weg weiter zu ihr zurückführt. */
@@ -218,7 +222,7 @@ const good = {
     graph: { nodes: [node('a', 'show', { of: '@g/s-jaskinia' }), node('b', 'question', { of: '@g/q-base' }), node('c', 'question', { of: '@g/q-base2' }), node('z', 'end')],
       edges: [edge('a', 'next', 'b'), edge('b', 'right', 'c'), edge('b', 'wrong', 'a'), edge('c', 'right', 'z'), edge('c', 'wrong', 'a')] }
   }],
-  episodes: [{ ref: '@g/ep', name: 'Sowa', kind: 'audio', towers: ['@g/t1'], flow: '@g/f', checkpoints: [{ id: 'c1', after: 'j', name: 'Po furgonetce' }] }]
+  episodes: [{ ref: '@g/ep', name: 'Sowa', kind: 'audio', towers: ['@g/t1'], needs: [], introduces: ['@g/t1'], flow: '@g/f', checkpoints: [{ id: 'c1', after: 'j', name: 'Po furgonetce' }] }]
 };
 const goodMedia = new Map([['media/a1.mp3', 'ok'], ['media/muzyka.mp3', 'ok'], ['media/img.webp', 'ok'], ['media/jan.png', 'ok']]);
 {
@@ -256,7 +260,7 @@ const goodMedia = new Map([['media/a1.mp3', 'ok'], ['media/muzyka.mp3', 'ok'], [
 {
   const loops = JSON.parse(JSON.stringify(good));
   loops.name = 'Pętle';
-  loops.episodes = [{ ref: '@g/ep', name: 'Sowa', kind: 'story', towers: ['@g/t1'], flow: '@g/f' }];
+  loops.episodes = [{ ref: '@g/ep', name: 'Sowa', kind: 'story', towers: ['@g/t1'], needs: [], introduces: ['@g/t1'], flow: '@g/f' }];
   loops.flows[0] = {
     ref: '@g/f', name: 'Pętle', use: 'episode', start: 's0',
     graph: {

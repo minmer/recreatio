@@ -15,7 +15,7 @@
  */
 
 import type { Card } from '../cardBasics';
-import { durationIn, episodeFlowOf, episodesOf, mediaOf, walkModelOf } from '../episode/episodeLib';
+import { durationIn, episodeFacts, episodeFlowOf, episodesOf, mediaOf, walkModelOf, type EpisodeFacts } from '../episode/episodeLib';
 import { bareGroup, groupLookup, heardShare, pending, positionRef, readState, readWalk, timelineOf, walkPending, walkShare } from '../episode/episodeModel';
 import { levelOf, type Mark, type Spacing } from '../knowness';
 import { EPISODE_POSITION } from '../layers/layers';
@@ -71,6 +71,8 @@ export interface WayFact {
   readonly open?: number;
   /** Odcinek: auf einem Ablauf (sonst eine Zeitleiste). */
   readonly flow?: boolean;
+  /** Odcinek: was es voraussetzt, was es einführt, ob es unterwegs fragt. */
+  readonly story?: EpisodeFacts;
   /** Arkusz: gelöste Aufgaben. */
   readonly tasksDone?: number;
 }
@@ -200,7 +202,7 @@ export function factsOf(lib: CogitaLibrary, ways: readonly Way[], cardSet: Pick<
       if (e === undefined) return { way, topics: NONE, progress: { started: false, done: false, share: 0, at: 0, know: null }, stars: 0, size: { towers: 0, questions: 0 } };
       const towers = new Set<string>();
       const groups = new Set<string>();
-      for (const t of e.towers) { const id = entityId(lib, t); if (id !== '') towers.add(id); }
+      for (const t of [...e.towers, ...(e.introduces ?? [])]) { const id = entityId(lib, t); if (id !== '') towers.add(id); }
       for (const s of e.segments) addLinks(lib, towers, groups, s.links);
       for (const m of e.markers) addLinks(lib, towers, groups, m.links);
       for (const cp of e.checkpoints) for (const g of cp.groups ?? []) { const b = bareGroup(g).trim(); if (b !== '') groups.add(groupKey(b)); }
@@ -230,7 +232,7 @@ export function factsOf(lib: CogitaLibrary, ways: readonly Way[], cardSet: Pick<
       const cards = index.cardsOf(topics, 'groups');
       const progress: WayProgress = { started: pos !== undefined, done, share: done ? 1 : share, at: pos?.at ?? 0, know: index.share(cards) };
       return {
-        way, topics, progress, stars: starsOf('episode', progress), open, flow: model !== null,
+        way, topics, progress, stars: starsOf('episode', progress), open, flow: model !== null, story: episodeFacts(lib, e, flow),
         size: {
           towers: towers.size, questions: oneEach(cards).length,
           ...(model !== null && flow !== null ? { steps: flow.graph.nodes.length, asks: model.asking.size } : { segments: e.segments.length, asks: e.questions.length }),

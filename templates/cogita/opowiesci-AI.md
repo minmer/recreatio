@@ -2,7 +2,9 @@
 
 Ten przewodnik mówi, jak zbudować kurs w formie opowieści tak, żeby każda odpowiedź liczyła się w bazie wiedzy: w krajobrazie, na ścieżce, w powtórkach i w postępach. Kompletny przykład do zaimportowania: **example-story-unit** (baza wiedzy) i **example-story-page** (strona). Opowieść-odcinek przez kilka wież (słuchowisko, audiobook, interaktywna historia ze slajdami i pytaniami w imieniu postaci) i jak ją dobrze napisać: **część 12**, krótki przykład zapisu **example-story**. Formaty: **knowledge-base** (sekcja "flows") i **page** (prezentacja, "story", moduły "question" i "path").
 
-> **Najpierw przeczytaj „guide-good-world”** (`get_import_format guide-good-world`) — co to jest dobry świat: jedna opowieść prowadzi do jednej wieży, krótka główna droga z pomocą po błędach, pytania oceniane tylko przez komputer, samodzielna nauka i lekcja z tej samej treści. Ten przewodnik mówi, jak to zapisać.
+> **Najpierw przeczytaj „guide-good-world”** (`get_import_format guide-good-world`) — co to jest dobry świat: wieże, w których sprawdza się i powtarza wiedzę, ścieżki, które spokojnie wyjaśniają, i opowieści ponad nimi. Ten przewodnik mówi, jak to zapisać.
+>
+> **Trzy poziomy (właściciel, 20 grudnia 2026).** Części 1–11 mówią o **ścieżce** — wyjaśnieniu prowadzącym do jednej wieży (w aplikacji i w formacie nazywa się ono też „opowieścią z jednostką”): małe porcje, jedna droga, bez powtórki na końcu (§7). Część 12 mówi o **opowieści** w pełnym sensie — odcinku przez kilka wież, który jak wieża czegoś wymaga i coś wprowadza, w dowolnej formie, z pytaniami w środku albo bez nich; po nim aplikacja zawsze daje te same trzy możliwości sprawdzenia. Dróg do pytania (`paths`) już nie ma.
 
 ## 1. Jedna opowieść = jedna jednostka + jeden przebieg (+ ewentualnie strona)
 
@@ -52,11 +54,13 @@ Slajd, na którym nie ma już nic do rozstrzygnięcia, się pomija — warunkiem
 - Warunek `{"type": "flow", "flow": "@kurs/opowiesc", "state": "done"}` ("started", "goal" z "goal": "id") działa w widokach ("filter.when"), powtórkach i krokach widoku krajobrazu.
 - Postęp uczącego się jest prywatny: nie ma go w eksporcie ani w MCP.
 
-## 7. Przegląd na końcu (nieobowiązkowy) — zdany zalicza opowieść
+## 7. Koniec ścieżki — bez powtórki
 
-**Zalecane zakończenie** (guide-good-world §1.6): 2–4 pytania, które łączą kroki, i podsumowanie; po podsumowaniu nic — powtórki prowadzi wieża. Krok "review" jest **nieobowiązkowy**: użyj go, gdy opowieść ma się zaliczać przeglądem (np. jednostka w krajobrazie). Wtedy opowieść kończy się krótkim przeglądem tego, czego uczyła — W TYM SAMYM przebiegu, z TYMI SAMYMI pytaniami co w opowieści (ta sama historia kart). Przebieg z celami opuszcza jednostkę do doliny dopiero, gdy jest ukończony **i** każdy cel osiągnięty; bez celów — gdy ukończony.
+**Ścieżka do wieży kończy się pytaniem swojej ostatniej porcji** (guide-good-world §1.6): żadnego bloku pytań na końcu, żadnego kroku "review", żadnego pytania, które na tej ścieżce już padło (ani innego wariantu jego grupy). Sprawdza i powtarza wieża. Przebieg bez "goals" jest zaliczony, gdy uczący się doszedł do końca. Kontrola świata: `path.repeatsAtEnd`.
 
-**Najprościej (od 2026-11-05): jeden krok "review".** Zamiast kilku kroków na każde pytanie wstaw na końcu jeden krok:
+**Krok "review" nadal istnieje** — dla starszych światów i dla stron-prezentacji, które stoją same (bez wież, które by sprawdzały). Nie używaj go w nowych ścieżkach. Przebieg z celami opuszcza jednostkę do doliny dopiero, gdy jest ukończony **i** każdy cel osiągnięty; bez celów — gdy ukończony. Jak działa:
+
+**Jeden krok "review"** (od 2026-11-05) zamiast kilku kroków na każde pytanie:
 
 `{"id": "przeglad", "type": "review", "config": {"of": "story", "threshold": 0.9}}` → wyjścia "passed" (zdany) i "notyet" (jeszcze nie).
 
@@ -171,9 +175,9 @@ W dużym świecie uczący się nie musi przechodzić przez wieże, które już u
 - **Zachęta** ("push"): przy wyborze możliwość, której droga ma niezrobione sprawdzanie z otwartymi wieżami (krok "explore" przed następnym wyborem albo "detour"/"subflow" do opowieści, która się nim zaczyna), stoi pierwsza z „Zalecane: najpierw sprawdź, ile już umiesz”.
 - Ścieżka i mapa świata pokazują krok jako jeden krok.
 
-## 8f. Opowieść jako krok drogi do pytania (2026-11-12)
+## 8f. Drogi do pytania — usunięte (2026-12-20)
 
-Opowieść (albo jej część od kroku "from") może być krokiem **drogi do pytania** ("paths", guide-world-map §10): `{"flow": "@opowieść", "from": "<id kroku>", "why": "…"}`. Krok jest zrobiony, gdy odcinki opowieści na mapie są przejechane. Kotwica `{"flow": "@opowieść", "step": "<id>"}` stawia drogowskaz przy rozwidleniu (krok "choice") albo przy kroku na torze. Opowieść niczego tu nie zmienia — droga tylko ją proponuje; dlatego trwałe identyfikatory kroków ("id") są ważne: "from" i "step" wskazują na nie.
+Dróg do pytania ("paths", drogowskaz „?”) nie ma już w aplikacji: import je pomija z jedną uwagą, a import całego świata usuwa stare. Pytanie, które prowadzi przez kilka wież, to tytuł **opowieści** (§12).
 
 ## 8g. Przebieg adaptacyjny: odpowiedź decyduje, co dalej (2026-11-20)
 
@@ -181,7 +185,7 @@ Pytanie ma dziś nie tylko „dobrze” i „źle”. Każde nowe wyjście bez k
 
 - **Znaczniki błędów w pytaniu** (`"tags"`): jeden na możliwość (one, many), parę (match), lukę (gap) albo pozycję (order, build), w tej samej kolejności; pusty = bez znacznika. Przykład: `"options": ["Autor", "Chłopiec, który mówi „ja”", "Matka"], "correct": [1], "tags": ["myli-narratora-z-autorem", "", "myli-narratora-z-postacia"]`. Nazwy krótkie, małymi literami, z łącznikami — opisują BŁĄD MYŚLENIA, nie możliwość.
 - **Wyjścia kroku "question"**: `"right"`, `"wrong"`, `"wrong:<znacznik>"` (zła odpowiedź z tym znacznikiem), `"partial"` (wynik ≥ `"partialAt"`, np. `{"partialAt": 0.5}` — ma sens przy many, match, gap, order, build), `"rightOnRetry"` (dobrze w drugiej próbie), `"pick:<i>"` (wybrano możliwość i — pytania diagnostyczne i o opinię). Podpowiedzi już obniżają wynik.
-- **Jeszcze raz**: `{"retry": {"after": ["@slajd"], "max": 1}}` — po złej odpowiedzi slajdy, potem to samo pytanie (bez przerywnika). Obie próby trafiają do historii karty. `"max"` 1, najwyżej 2. Używaj tylko na wyraźne życzenie właściciela: to samo pytanie drugi raz od razu nuży; pytanie sprawdzające i powtórki wieży robią to lepiej. **W opowieści-odcinku (§12) nigdy** — tam druga próba zadaje INNE pytanie tej samej grupy (§12.6), a pętla do tego samego pytania to `story.questionRepeated`.
+- **Jeszcze raz**: `{"retry": {"after": ["@slajd"], "max": 1}}` — po złej odpowiedzi slajdy, potem to samo pytanie (bez przerywnika). Obie próby trafiają do historii karty. `"max"` 1, najwyżej 2. Używaj tylko na wyraźne życzenie właściciela: to samo pytanie drugi raz od razu nuży; łatwiejsze pytanie tej samej grupy i powtórki wieży robią to lepiej. **W opowieści-odcinku (§12) nigdy** — tam druga próba zadaje INNE pytanie tej samej grupy (§12.6), a pętla do tego samego pytania to `story.questionRepeated`.
 - **Skrót pomocy** — zwykle wystarczy:
 
 ```json
@@ -292,7 +296,7 @@ Dobry wzór: najpierw slajd z gołą grafiką, potem kolejne slajdy, z których 
 ## 9. Kolejność importu
 
 1. Utwórz stronę (sam adres), jeśli opowieść jest prezentacją — przebieg musi znać jej adres.
-2. Zaimportuj bazę wiedzy (knowledge-base): tematy, jednostkę z „Wymaga”, pytania ("about" — tematy), przebieg z "unit", "review" i "goals" (i "presentation").
+2. Zaimportuj bazę wiedzy (knowledge-base): tematy, jednostkę z „Wymaga”, pytania ("about" — tematy), przebieg z "unit" (i "presentation").
 3. Zaimportuj stronę (page): w "show.story.base" id bazy, w module "path" — "library" i "flow" (id przebiegu).
 4. Sprawdź stronę narzędziami podglądu (check_page, preview_page), a bazę — get_knowledge_setup: przebiegi stoją tam w całości, a "landscapes" pokazuje stałą mapę każdego krajobrazu (komórki, obszary, regiony — bez wysokości). Odpis bazy powstaje w przeglądarce kogoś, kto w niej pisze — 45 s po ostatniej zmianie, póki karta jest otwarta, i od razu po imporcie; "SnapshotCurrent": false mówi, że baza zmieniła się później.
 
@@ -342,7 +346,8 @@ Słowa na slajdzie można pokolorować: `[te słowa]{.red}` (kolory `red`, `oran
 - Przegląd bez kroku "review" (gdy opowieść ma się nim zaliczać) — „Powtórz przegląd” zaczyna całą opowieść od początku.
 - Trzy kopie drogi (dla dzieci, dla szkoły, dla dorosłych) wybierane przed jakąkolwiek trudnością — zamiast nich formy wyjaśnienia po błędzie (§8g).
 - Pytanie `"flash"` (samoocena) — w świecie wiedzy każdą odpowiedź ocenia komputer.
-- Blok 10+ pytań na końcu albo linia przez kilka wież — zamknięcie to 2–4 pytania łączące kroki, a jedna opowieść prowadzi do jednej wieży.
+- Blok pytań albo przegląd na końcu ścieżki (`path.repeatsAtEnd`) — ścieżka kończy się pytaniem ostatniej porcji, sprawdza wieża. Ścieżka przez kilka wież — jedna ścieżka prowadzi do jednej wieży; przez kilka wież idzie opowieść (§12).
+- Wybór drogi na początku „z zasady” — ścieżka ma jedną drogę; kilka tylko wtedy, gdy ma je sama treść (`path.roads`).
 - Strona bez "story.base" — odpowiedzi zostają w przeglądarce, Nauka ich nie widzi.
 - "unit" wskazuje temat zamiast jednostki.
 - Bramka z "band": "known" zaraz po jednej odpowiedzi — "known" wymaga powtórek; do „przeszedł drogę” użyj "learned".
@@ -388,8 +393,12 @@ Kiedy odcinek, a kiedy jednostka (1–11):
 | Właściciel chce … | Buduj |
 |---|---|
 | nauczyć jednej wieży krok po kroku, z pomocą po każdym błędzie | ścieżkę wieży (części 1–11, `guide-good-world`) — zawsze najpierw |
-| opowieść, słuchowisko albo audiobook, które przechodzą przez kilka wież i których się słucha „w drodze” | **odcinek na przebiegu** (ta część) |
-| to samo bez interakcji, z jednym nagraniem i znacznikami | odcinek z segmentami (`guide-layers` §4) |
+| opowieść, w której uczący się działa: odpowiada jako postać, wybiera, przewiduje | **odcinek na przebiegu** (ta część) |
+| opowieść, podcast albo film, którego się słucha albo ogląda — bez pytań w środku | odcinek z segmentami albo z jednym nagraniem i znacznikami (`guide-layers` §4) |
+
+**Obie formy są pełnowartościowe.** Pytania w opowieści są nieobowiązkowe i żadna kontrola ich nie żąda; formę wybierasz z właścicielem — do tego, co opowieść ma zrobić.
+
+**Opowieść jak wieża czegoś wymaga i coś wprowadza (2026-12-20).** Każdy odcinek mówi: `"needs": ["@wieża", …]` — co słuchacz musi już wiedzieć; `"introduces": ["@wieża", …]` — jaką wiedzę opowieść wnosi. `"needs": []` znaczy „otwarta dla wszystkich” — pierwsza opowieść świata zwykle taka jest. To, co w świecie stoi bezpośrednio przed wprowadzaną wieżą, należy do "needs" albo opowieść wprowadza to także (`story.needsGap`); ta sama wieża nigdy nie stoi w obu listach. Aplikacja pokazuje „Najpierw: …”, gdy czegoś brakuje (wskazówka, nigdy blokada), znak „dla wszystkich”, a opowieść stoi na mapie i w panelach swoich wież. Opowieści mogą się nakładać: kilka może iść przez te same wieże.
 
 Odcinek **nie jest ścieżką wieży**: nie jest linią na mapie, nie zalicza wieży, nie wchodzi do „Sprawdź, ile już umiesz” ani do lekcji, a kontrole ścieżek (`path.*`, `line.ticket`, `fork.*`, `mistakeTag.*`) go nie dotyczą. Liczy się przez **grupy pytań**: każda dobra albo zła odpowiedź w odcinku liczy się dla grupy pytania dokładnie tak jak w bazie, a wiedza wraca później w powtórkach bazy z innymi danymi. Dlatego pod odcinkiem musi stać dobra baza (wieże, grupy z pytaniem "base", pomoc po błędach) — `guide-layers` §1–§2.
 
@@ -438,7 +447,7 @@ Opowieść, w której każda próba się udaje, jest wykładem. Zaplanuj porażk
 - **Sprawdź naukę**, zanim napiszesz scenę: wapienia nie da się odlać, gipsu tak; wapień ma gęstość ok. 2,6–2,7 g/cm³, gips ok. 2,3, odlew gipsowy ok. 1,0–1,3; kwas octowy z kuchni jest słaby, ale z wapieniem musuje; szkliwo zatrzymuje reakcję; CO₂ wykrywa woda wapienna. Liczby, które padają w historii, muszą pasować do odpowiedzi pytań.
 - Prowadź **tabelę momentów wiedzy**: scena → powód w fabule → grupy pytań → co z tego wraca później. Każdy wiersz bez powodu w fabule to scena do przepisania.
 
-### 12.6 Interakcje: uczący się działa jako postać
+### 12.6 Interakcje (gdy opowieść je ma): uczący się działa jako postać
 
 - **Uczący się jest jedną z postaci** („jako Jan”, „jako Piotrek”, „jako szepczący pomocnik Piotrka”) i odpowiada na to, co ta postać właśnie musi wiedzieć. Pytanie mówi głosem sceny: „Jan, co wydrążyło tę jaskinię?” — nie „Wybierz poprawną odpowiedź”.
 - **Wolę krótkie dialogi kilku pytań niż pojedyncze pytania**: przewodnik pyta, Jan odpowiada, przewodnik dopytuje (beat 1: co to za skała i skąd → jak deszcz z CO₂ ją rozpuszcza → jak rosną nacieki). Każde pytanie ma wyjścia `"right"` i `"wrong"` do krótkich slajdów-reakcji wypowiadanych przez postać.
@@ -448,7 +457,7 @@ Opowieść, w której każda próba się udaje, jest wykładem. Zaplanuj porażk
 - **Przewidywania** (`{"type": "question", "config": {"of": "@…", "predict": true}}`) przed rozstrzygnięciem: „co się stanie, gdy Lisek poleje octem sowę Zenona?” (beat 6). Nigdy się nie liczą — służą napięciu. Rozwiązanie pokazuje następna scena.
 - **Każde pytanie jest oceniane przez komputer** i należy do grupy z pytaniem "base" (to samo zjawisko z innymi danymi): pytanie opowieści `"scope": "narrative"`, `"owner": "@sowa/ep"`, ta sama `"group"` i to samo `"about"` co pytanie bazy (`guide-layers` §2, §8.3). Każda możliwość ma `"feedback"`.
 - **Odpowiedzi z klocków** (`"form": "build"`, `"order"`) dobrze robią argumentację (beat 10: argument dla policjanta) i kolejność czynności (beat 9: odlewanie gipsu). Przy złej kolejności reakcja postaci pyta o brakujące ogniwo („a dlaczego u starszego pana też nie musowało?”) i daje drugą próbę.
-- Interakcja co kilka minut słuchania: w odcinku `"audio"` ponad ok. 6 minut bez pytania, wyboru ani przewidywania to `story.longListening`.
+- **Interakcja nie jest obowiązkiem.** Opowieść grana (jak „Sowa z rysą”) żyje z tego, że uczący się działa; podcast opowiada i na tym poprzestaje. Pytaj tam, gdzie pytanie należy do sceny — nie po to, żeby co kilka minut coś padło.
 
 ### 12.7 Rytm klasycznego słuchowiska kryminalnego
 
@@ -476,7 +485,7 @@ Kolejność w jednym dokumencie `recreatio.cogita.course` (import sam układa ko
 3. **Slajdy** — tekst dokładnie taki, jaki przeczyta lektor (12.8); „O czym” linkuje wieże, więc kroki slajdów same linkują ich grupy.
 4. **Pytania opowieści**: `"scope": "narrative"`, `"owner"` = odcinek, `"group"` i `"about"` jak pytanie bazy, `"feedback"` dla każdej możliwości.
 5. **Przebieg odcinka**: `"use": "episode"`, bez `"unit"`; kroki z **stałymi `"id"`** (np. `"jaskinia-1"`, `"tablica-3"` — postęp uczących się i punkty kontrolne wiszą na nich, ponowny import ich nie zmienia). W `"config"` kroków: `"audio"`, `"music"` / `"music": null`, `"image"` + `"alt"`, `"video"`, `"speaker"`, `"sync"` / `"syncFile"`, ewentualnie `"links"`. Pytania z `"audio"` (pytanie przeczytane), reakcje jako zwykłe kroki `"show"`.
-6. **Odcinek**: `{"ref": "@sowa/ep", "name": "Sowa z rysą", "kind": "story", "towers": [...], "flow": "@sowa/f/opowiesc", "pause": 1.2, "checkpoints": [{"id": "c1", "after": "jaskinia-koniec", "name": "Po jaskini"}]}`. `"kind": "story"`, dopóki nie ma nagrań (czytanie najpierw); `"audio"`, gdy audiobook jest gotowy. Punkt kontrolny po każdej większej scenie; bez `"groups"` proponuje grupy przebytych kroków. **Na końcu odcinka** nie ma osobnego sprawdzenia zamykającego: aplikacja proponuje **Powtórkę** — każdą grupę, którą uczący się spotkał w odcinku (zadaną lub nie, dobrze lub źle), raz, zawsze **pytaniem bazy**, nigdy pytaniem opowieści, najchętniej wariantem, którego opowieść nie pokazała; odpowiedzi liczą się jak w każdej powtórce, a ukończony odcinek proponuje ją ponownie. Dlatego pytania bazy piszesz tak, by nie potrzebowały niczego z fabuły (bez imion postaci, bez „ta sowa”), a grupa bez pytania bazy w Powtórce odpada (`layer.boundNoBase`).
+6. **Odcinek**: `{"ref": "@sowa/ep", "name": "Sowa z rysą", "kind": "story", "needs": [], "introduces": ["@skaly/wapien", "@skaly/kras"], "towers": [...], "flow": "@sowa/f/opowiesc", "pause": 1.2, "checkpoints": [{"id": "c1", "after": "jaskinia-koniec", "name": "Po jaskini"}]}`. `"kind": "story"`, dopóki nie ma nagrań (czytanie najpierw); `"audio"`, gdy audiobook jest gotowy. Punkty kontrolne są nieobowiązkowe; bez `"groups"` punkt proponuje grupy przebytych kroków. **Po odcinku aplikacja zawsze sama daje trzy możliwości** — nic do tego nie piszesz: (1) wszystkie grupy pytań powiązane z opowieścią, a do tego grupy wież z `"introduces"`, których opowieść nigdzie nie wymienia; (2) tylko te, na które w opowieści odpowiedziano źle albo których nie zadano; (3) nic. Grupa, na którą w opowieści odpowiedziano dobrze, w drugiej możliwości nie wraca; raz zła zostaje, nawet jeśli łatwiejsze pytanie poszło potem dobrze. Każda grupa pada raz i nigdy tym samym pytaniem, dopóki jest inne: najpierw nowe pytanie odcinka, potem nowe pytanie bazy. Odpowiedzi liczą się jak w każdej powtórce, a „Powtórka” ukończonego odcinka otwiera ten sam wybór. Dlatego pytania bazy piszesz tak, by nie potrzebowały niczego z fabuły (bez imion postaci, bez „ta sowa”); grupa bez pytania odpada (`layer.boundNoBase`).
 7. **Media jako deklaracje**: obrazy (`image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`), nagrania, muzyka, filmy — każde z `"name"`, `"mime"` i `"package"` (nazwa pliku). Deklaruj tylko to, co właściciel naprawdę dołączy; kroki bez nagrań po prostu ich nie mają (w odcinku `"story"` to nie jest uwaga).
 8. **Pliki później i nieobowiązkowo**: właściciel dołącza je w imporcie JSON (dopasowanie po `"package"` albo nazwie pliku) albo w ZIP-ie (`course.json` + pliki + VTT z `"syncFile"`). `check_import` sprawdza sam JSON; z ZIP-em przez `start_upload` także pliki.
 
@@ -509,7 +518,9 @@ Kontrole (podgląd importu, `check_import`, `get_world_checks` — jedna impleme
 | `story.pastEnd` | must | `"at"` albo fragment `"sync"` po końcu medium (tylko gdy plik i jego długość są znane) | popraw czasy albo plik |
 | `story.syncOrder` | must | fragmenty `"sync"` nie rosną | uporządkuj czasy |
 | `story.imageNoAlt` | should | obraz bez `"alt"` | opisz, co pokazuje |
-| `story.longListening` | should | ponad ok. 6 min nagrania bez interakcji (odcinek `"audio"`) | dodaj pytanie, przewidywanie albo wybór |
+| `story.noNeeds` | should | odcinek nie mówi, czego wymaga (`"needs"`) albo co wprowadza (`"introduces"`) | wpisz obie listy; `"needs": []` = dla wszystkich |
+| `story.needsBoth` | should | ta sama wieża stoi w `"needs"` i w `"introduces"` | zostaw ją w jednej liście |
+| `story.needsGap` | info | to, co stoi bezpośrednio przed wprowadzaną wieżą, nie jest ani w `"needs"`, ani w `"introduces"` | dopisz do jednej z list albo zostaw świadomie |
 | `story.wrongNowhere` | should | wyjście `"wrong"` pytania prowadzi donikąd | reakcja postaci i droga dalej |
 | `story.syncUnmatched` | should | fragment nagrania nie pasuje do tekstu slajdu | wyrównaj tekst slajdu z nagraniem |
 | `story.mediaKind` | should | obraz pod `"audio"`, nagranie pod `"image"` … | wskaż medium właściwego rodzaju |
@@ -533,7 +544,8 @@ Lista kontrolna:
 - [ ] Wskazówki otwarcie w dialogu, podsumowanie przed decydującym momentem, rozwiązanie wyjaśnia każdą wskazówkę.
 - [ ] Tekst dla ucha: czynności i dźwięki, krótkie zdania, rozróżnialne głosy, tekst slajdu = to, co słychać.
 - [ ] Każde pytanie opowieści: `"scope": "narrative"`, `"owner"`, grupa z pytaniem "base", to samo `"about"`, `"feedback"`.
-- [ ] Każda grupa spotkana w odcinku ma pytanie bazy, na które da się odpowiedzieć bez fabuły — o nie pyta Powtórka na końcu odcinka.
-- [ ] Przebieg `"use": "episode"`, stałe `"id"` kroków; odcinek z `"flow"` i punktami kontrolnymi `"after"`.
+- [ ] Odcinek mówi `"needs"` (`[]` = dla wszystkich) i `"introduces"`; forma (z pytaniami czy bez) wybrana z właścicielem.
+- [ ] Każda grupa powiązana z odcinkiem ma pytanie bazy, na które da się odpowiedzieć bez fabuły — o nie pyta wybór po odcinku.
+- [ ] Przebieg `"use": "episode"`, stałe `"id"` kroków; odcinek z `"flow"`; punkty kontrolne (jeśli są) z `"after"`.
 - [ ] Każdy obraz z `"alt"`; muzyka wyłączona `"music": null`, gdzie ma ucichnąć; każde wskazane medium zadeklarowane w `"media"` z nazwą pliku w `"package"`; właściciel wie, jakie pliki może dołączyć (nieobowiązkowo).
 - [ ] `check_import` (sam JSON; z plikami — ZIP przez `start_upload`): zero błędów; uwagi `story.*` wyjaśnione właścicielowi.

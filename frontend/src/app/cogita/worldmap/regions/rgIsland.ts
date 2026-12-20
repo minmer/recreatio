@@ -19,7 +19,7 @@
  *              of the hierarchy it separates. Fills (rings per deepest region) are made of the same pieces, so fill and line meet
  *   names      one anchor per region: the cell deepest inside it, at least NAME_CLEAR from every tower
  *   anchors    `LayerAnchor` → a fixed `AnchorSpot`: labs and lessons as buildings on a free inner cell near `at` (or the centre of
- *              their towers), SPOT_CLEAR from every tower, never on a name anchor or another building; stories and question paths as
+ *              their towers), SPOT_CLEAR from every tower, never on a name anchor or another building; stories as
  *              a gate — a harbour on the coast when their first tower is near it, else on a free cell nearest the first tower
  *   hubs       2026-12-19 (every world with regions, `rgHubs.ts`): every region's hub in a clearing in the middle of
  *              its territory (towers keep out), a group's where its parts meet, the world's at Start; the things of a hub stand on its
@@ -50,12 +50,12 @@ export const BUILDING_R = 12;
 
 /* -- Anchors (phase 2 plugs the layer model in here) ------------------------------------------------------------------------- */
 
-/** Anything of a layer that stands on the map: a lab, a story (episode), a question path, a lesson. */
+/** Anything of a layer that stands on the map: a lab, a story (episode), a lesson. */
 export interface LayerAnchor {
   readonly id: string;
-  readonly kind: 'lab' | 'story' | 'path' | 'lesson';
+  readonly kind: 'lab' | 'story' | 'lesson';
   readonly towers: readonly string[];
-  /** Where it stands (a tower id); default: labs/lessons at the centre of their towers, stories/paths at their first tower. */
+  /** Where it stands (a tower id); default: labs/lessons at the centre of their towers, stories at their first tower. */
   readonly at?: string;
   /** A story that comes in from the edge of the map: its harbour on the coast nearest its first tower, however far. */
   readonly edge?: boolean;
@@ -85,7 +85,7 @@ export type HubSlotKind = HubKind | 'intro';
 
 /**
  * 2026-12-19 — A REGION'S HUB: a place (never a tower) in a clearing in the middle of its territory; the world's hub is Start. Its
- * satellites stand on its ring in a fixed order (labs, stories, paths, lessons, intro).
+ * satellites stand on its ring in a fixed order (labs, stories, lessons, intro).
  */
 export interface IslandHub {
   /** The region key, or WORLD_HUB. */
@@ -578,7 +578,7 @@ function hubsOf(map: RgMap, plan: ReturnType<typeof hubPlanOf>, nodeCells: Reado
  * Fixed places for layer anchors (hex units, not scaled). Labs and lessons: a building on a free cell of the deepest region of their
  * base tower (`at`, else the tower nearest the centre of their towers) — inner cells first, never a tower cell, a name anchor or
  * another anchor; else the nearest such cell of its parent regions; else half-way between the tower and its region's centre.
- * Stories and question paths: where the route starts — a harbour on the coast when the first tower is at most two cells from the
+ * Stories: where the route starts — a harbour on the coast when the first tower is at most two cells from the
  * sea, else a free cell next to the first tower, else beside it.
  * r8: towers stand anywhere in their territory — `blocked` (a cell too near a tower), `towerAt` (a tower's place, hex units) and
  * `clearOf` (world distance to the nearest tower from a point in hex units) replace the tower cells.

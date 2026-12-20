@@ -41,6 +41,7 @@ import { useMotion } from '../../ui/motion';
 import { isTall, partSize, type PartContext } from '../part';
 import type { ChooseConfig } from './choose';
 import { goWord, Stars, stateLine, wayLabel, wayTitle, WayRing } from '../../cogita/choose/WayBits';
+import { EpisodeFactsView } from '../../cogita/episode/EpisodeFactsView';
 import '../../cogita/choose/choose.css';
 
 export { goWord, Stars, stateLine, wayLabel, wayTitle, WayRing };
@@ -95,6 +96,7 @@ export function WayInfoBody({ facts, i, next = null }: { facts: readonly WayFact
       <h3 className="cg-way-info-h">{t('cogitaChoose.info.doH')}</h3>
       <p>{t(`cogitaChoose.info.do.${kind}`)}</p>
       {size.length > 0 && <ul className="cg-way-info-size" data-way-info-size="">{size.map((s) => <li key={s}>{s}</li>)}</ul>}
+      {f.story !== undefined && <EpisodeFactsView facts={f.story} />}
       {facts.length > 1 && (
         <>
           <h3 className="cg-way-info-h">{t('cogitaChoose.info.relH')}</h3>

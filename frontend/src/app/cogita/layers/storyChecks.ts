@@ -13,7 +13,9 @@
  *   story.pastEnd          must    "at" oder eine Spanne von "sync" hinter dem Ende des Mediums (nur mit Datei und bekannter Dauer, S15)
  *   story.syncOrder        must    Spannen rückwärts oder vor der vorigen
  *   story.imageNoAlt       should  ein Bild ohne "alt"
- *   story.longListening    should  Odcinek "audio"/"video": mehr als 6 Minuten Hören ohne Frage, Wahl oder Vorhersage
+ *   story.noNeeds          should  ein Odcinek sagt nicht, was es voraussetzt ("needs", [] = für jeden offen) oder was es einführt ("introduces") — 2026-12-20
+ *   story.needsBoth        should  ein Turm steht in "needs" UND in "introduces"
+ *   story.needsGap         info    was direkt vor einem eingeführten Turm kommt, steht weder in "needs" noch in "introduces"
  *   story.wrongNowhere     should  ein bewerteter Frageschritt ohne Weg für die falsche Antwort
  *   story.syncUnmatched    should  eine Spanne, deren Text nicht im Text der Folie steht (je Spanne)
  *   story.mediaKind        should  ein Medium der falschen Art unter einem Schlüssel (ein Bild unter "audio" …)
@@ -26,7 +28,7 @@
  *   story.branchNoRejoin   info    ein Zweig, der nie zu den anderen Wegen zurückfindet
  * </code>
  * Medien und "sync" prüft die Regel an JEDEM eigenen Ablauf, dessen Schritte sie tragen (ein Ablauf mit Ton lässt sich auch hören, S8);
- * den Bau der Geschichte (Erreichbarkeit, Wahl, Zweige, falsche Antworten, Besitzer, Hörlänge) nur an Abläufen eines Odcinek (bei ihnen
+ * den Bau der Geschichte (Erreichbarkeit, Wahl, Zweige, falsche Antworten, Besitzer) nur an Abläufen eines Odcinek (bei ihnen
  * gelten die Pfad-Prüfungen der Türme nicht — `worldmap/wmInput.ts` `flowsOf` lässt sie weg).
  */
 
@@ -37,7 +39,7 @@ import { adaptiveOf } from '../adaptive';
 import type { GraphNode } from '../graph';
 import { isPredict } from '../modes';
 import {
-  askedOf, episodeBindings, episodesOfFlow, isEpisodeFlow, isEpisodeUse, isInteractionStep, KIND_OF_KEY, longFileSpans, mediaKindOf, readStepMedia,
+  askedOf, episodeBindings, episodesOfFlow, isEpisodeFlow, isEpisodeUse, KIND_OF_KEY, longFileSpans, mediaKindOf, readStepMedia,
   shownSlideOf, STEP_MEDIA_KEYS, type EpisodeBindings, type StepMedia
 } from '../story/storyCore';
 import { matchSync, spansWithin, syncIssues, type SyncSpan } from '../story/sync';
@@ -60,12 +62,11 @@ export interface StoryState {
   readonly docRef: (kind: 'flow' | 'episode' | 'media', id: string) => Ref;
   readonly label: (id: string) => string;
   readonly mediaState: (m: MediaDoc) => StoryMediaState;
+  /** Die nächsten Türme vor einem Turm. */
+  readonly needs: (tower: string) => readonly string[];
 }
 
 export type StoryAdd = (code: string, weight: StoryWeight, message: string, ids: readonly string[], entity?: Ref, fixParams?: Record<string, string | number>) => void;
-
-/** Mehr Hören ohne Frage, Wahl oder Vorhersage (Sekunden) — SPEC §6 „~6 Minuten". */
-export const LONG_LISTENING = 360;
 
 const short = (s: string, n = 70): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const quoted = (s: string): string => t('worldChecks.quoted', { name: short(s) });
@@ -185,10 +186,32 @@ export function storyIssues(s: StoryState, add: StoryAdd, bindings: EpisodeBindi
     }
   };
 
+  /*
+    2026-12-20 (Eigentümer) — EINE GESCHICHTE HAT VORAUSSETZUNGEN UND FÜHRT NEUES EIN, wie ein Turm. Ob sie unterwegs fragt, ist ihre Form
+    (gespielte Geschichte oder Podcast) — dazu sagt keine Prüfung etwas.
+  */
+  const statedIssues = (ep: Episode) => {
+    const me = s.docRef('episode', ep.id);
+    const doc = t('worldChecks.story.where.episode', { name: quoted(me.label) });
+    const named = (xs: readonly string[]) => listOf(xs.map((x) => quoted(s.label(x))));
+    if (ep.needs === undefined || ep.introduces === undefined) {
+      const lacks = [...(ep.needs === undefined ? ['"needs"'] : []), ...(ep.introduces === undefined ? ['"introduces"'] : [])];
+      add('story.noNeeds', 'should', t('worldChecks.story.noNeeds.message', { doc, list: lacks.join(', ') }), [ep.id], me);
+    }
+    const needs = new Set(ep.needs ?? []);
+    const introduces = new Set(ep.introduces ?? []);
+    const both = [...introduces].filter((x) => needs.has(x));
+    if (both.length > 0) add('story.needsBoth', 'should', t('worldChecks.story.needsBoth.message', { doc, list: named(both) }), [ep.id, ...both], me);
+    if (ep.needs === undefined) return;
+    const gap = [...new Set([...introduces].filter((x) => s.entity(x) !== undefined).flatMap((x) => s.needs(x)))].filter((x) => !needs.has(x) && !introduces.has(x));
+    if (gap.length > 0) add('story.needsGap', 'info', t('worldChecks.story.needsGap.message', { doc, list: named(gap) }), [ep.id, ...gap], me);
+  };
+
   /* -- Die Odcinki, die einen Ablauf spielen ------------------------------------------------------------------------------------ */
   const episodes = new Map<string, Episode>();
   for (const d of s.docs('episode')) {
     const ep = readEpisode(d.id, d.data);
+    if (s.own(d.id)) statedIssues(ep);
     if (ep.flow === undefined) continue;
     episodes.set(d.id, ep);
     if (!s.own(d.id)) continue;
@@ -217,39 +240,12 @@ export function storyIssues(s: StoryState, add: StoryAdd, bindings: EpisodeBindi
     }
     const spans = longFileSpans(flow.graph.nodes.map((n) => ({ id: n.id, ...(readStepMedia(n.config).at === undefined ? {} : { at: readStepMedia(n.config).at }) })), longDuration);
 
-    /* Wie lange ein Schritt spricht (Sekunden; unbekannt: 0) — für die Hörlänge. */
     const mediaOfStep = (n: GraphNode): StepMedia => { const sl = shownSlideOf(n); return readStepMedia(n.config, slideMedia(sl === null ? undefined : s.entity(sl)?.data)); };
-    const listenOf = (n: GraphNode): number => {
-      if (ep.media !== undefined) { const sp = spans.get(n.id); return sp === undefined || sp.to === null ? 0 : Math.max(0, sp.to - sp.from); }
-      const a = mediaOfStep(n).audio;
-      return a === undefined ? 0 : known(mediaOf(a)) ?? 0;
-    };
 
     if (ep.kind !== 'story') {
       /* Ohne Ton: Schritte, die etwas zeigen oder fragen. */
       const bare = flow.graph.nodes.filter((n) => SPOKEN.has(n.type) && (ep.media === undefined ? mediaOfStep(n).audio === undefined : !spans.has(n.id))).map((n) => n.id);
       if (bare.length > 0) add('story.noAudio', 'info', t('worldChecks.story.noAudio.message', { doc, path, list: listOf(bare.map(quoted), 8) }), [d.id, flowId], me);
-
-      /* Die längste Strecke Hören ohne Frage, Wahl oder Vorhersage (ein Kreis wird einmal gegangen). */
-      const ways = waysOf(flow);
-      const nodes = new Map(flow.graph.nodes.map((n) => [n.id, n] as const));
-      const memo = new Map<string, number>();
-      const busy = new Set<string>();
-      const longest = (id: string): number => {
-        const n = nodes.get(id);
-        if (n === undefined || isInteractionStep(n) || busy.has(id)) return 0;
-        const had = memo.get(id);
-        if (had !== undefined) return had;
-        busy.add(id);
-        const v = listenOf(n) + Math.max(0, ...ways(id).map((w) => longest(w.to)));
-        busy.delete(id);
-        memo.set(id, v);
-        return v;
-      };
-      let best = 0;
-      let from = '';
-      for (const n of flow.graph.nodes) { const v = longest(n.id); if (v > best) { best = v; from = n.id; } }
-      if (best > LONG_LISTENING) add('story.longListening', 'should', t('worldChecks.story.longListening.message', { doc, minutes: Math.round(best / 6) / 10, step: quoted(from), path }), [d.id, flowId], me);
     }
   }
 

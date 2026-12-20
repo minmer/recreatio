@@ -81,12 +81,8 @@
       "fix": "Höchstens {max} Folien hintereinander: nach einer oder zwei Folien eine Frage genau zu ihnen."
     },
     "questionsInRow": {
-      "message": "Pfad {name}: {count} Fragen hintereinander bei {step} (höchstens {max} ausserhalb des Abschlusses).",
-      "fix": "Höchstens {max} Fragen hintereinander: die Folie, die eine Frage vorbereitet, direkt davor — oder verschiebe sie in den Abschluss."
-    },
-    "longClosing": {
-      "message": "Pfad {name}: der Abschluss hat {count} Fragen (2–{max}).",
-      "fix": "Behalte 2–{max} Fragen, die die Schritte verbinden; den Rest fragt der Turm in seinem Lauf und in Wiederholungen."
+      "message": "Pfad {name}: {count} Fragen hintereinander bei {step} (höchstens {max}).",
+      "fix": "Eine Portion ist eine oder zwei erklärende Folien und dann eine Frage, manchmal zwei. Stell die Folie, die eine Frage vorbereitet, direkt davor; den Rest fragt der Turm bei der Eroberung."
     },
     "noQuestions": {
       "message": "Pfad {name} zeigt Folien, fragt aber nichts.",
@@ -100,9 +96,19 @@
       "message": "{name} in {path}: die Hilfe nach einem Fehler zeigt eine Folie des Hauptweges ({list}) — der Lernende liest denselben Text noch einmal.",
       "fix": "Für diesen Fehler eine Hilfsfolie schreiben: ein anderer Zugang (Schritte vorgerechnet, ein Bild, ein Gegenbeispiel), nicht noch einmal die Folie des Hauptweges."
     },
-    "noOpening": {
-      "message": "Pfad {path}: er beginnt nicht mit dem Eröffnungsbildschirm (wo der Lernende steht, was dieser Pfad bringt) und der Wahl des Weges.",
-      "fix": "Den ersten Schritt zu einem \"choice\" machen mit \"of\" = der Eröffnungsfolie (ohne Aufgabe) und \"hold\": true; seine Möglichkeiten sind die Wege (z. B. „Ich versuche es ohne Hilfe“ / „Erklär es Schritt für Schritt“)."
+    "roads": {
+      "message": "Pfad {name}: er verzweigt sich ({forks}×, bis zu {count} Möglichkeiten bei {step}).",
+      "fix": "Ein Pfad führt normalerweise einen einzigen Weg. Behalte eine Gabelung nur, wo der Lernende wirklich zwei oder drei Wege braucht (höchstens {max}); sonst führe sie zu einem zusammen."
+    },
+    "repeatsAtEnd": {
+      "message": "Pfad {name} endet mit einer Wiederholung: {list}.",
+      "block": {
+        "one": "ein Block aus {count} Frage",
+        "other": "ein Block aus {count} Fragen"
+      },
+      "again": "auf dem Weg schon gefragt: {list}",
+      "review": "ein Schritt \"review\"",
+      "fix": "Beende den Pfad mit der normalen Frage (höchstens {max}) seiner letzten Portion und lass den Rest weg: wiederholt wird beim Erobern des Turms und in den Wiederholungen."
     }
   },
   "line": {
@@ -180,9 +186,6 @@
     }
   },
   "preview": {
-    "paths": {
-      "fix": "Behebe den Weg zu einer Frage (guide-world-map, „paths“)."
-    },
     "slides": {
       "fix": "Behebe den Text der Folie (guide-stories, Folien und Text)."
     },
@@ -222,18 +225,18 @@
   "world": {
     "linear": {
       "message": "Die Welt liest sich wie ein Text: {count} von {total} Türmen stehen in einer Linie, jeder mit höchstens einem Turm direkt davor und einem danach.",
-      "fix": "Behalte die Ordnung der Quelle als eine Dimension, aber baue weitere über dieselben Türme: einen Überblick mit Szenen und Einzelheiten darunter, Fäden, die einer Hauptfigur oder einem Thema über die Szenen folgen (Wege zu einer Frage, Tags), Türme, die mehrere Szenen verbinden. Siehe guide-good-world 1.2a."
+      "fix": "Behalte die Ordnung der Quelle als eine Dimension, aber baue weitere über dieselben Türme: einen Überblick mit Szenen und Einzelheiten darunter, Fäden, die einer Hauptfigur oder einem Thema über die Szenen folgen (Geschichten, Tags), Türme, die mehrere Szenen verbinden. Siehe guide-good-world 1.2a."
     },
     "oneLevel": {
       "message": "Alle {total} Türme stehen auf einer Ebene der Ausführlichkeit: kein Überblick mit Teilen darunter, keine Blöcke, keine vertiefenden Pfade.",
       "fix": "Baue Ebenen: einen Überblicksturm (mehrere Türme bauen auf ihm auf), Blöcke (\"part\": \"up\") für einen grossen Teil und tiefere Pfade über detour (optional: true) — eine, zwei, drei oder mehr Ebenen."
     },
     "noThreads": {
-      "message": "Die {total} Türme lassen sich nur in der Ordnung der Quelle kennenlernen: kein Weg zu einer Frage durch mehrere Türme, kein Tag, der Türme aus verschiedenen Teilen sammelt, kein Turm, der mehrere Szenen verbindet.",
-      "fix": "Füge Ordnungen quer zur Quelle hinzu: einen Weg zu einer Frage, der einer Hauptfigur folgt, einen Tag für ein Thema oder eine Person, einen Turm, der die erste und die letzte Szene vergleicht. Die Türme bleiben dieselben, nur der Weg durch sie ist neu."
+      "message": "Die {total} Türme lassen sich nur in der Ordnung der Quelle kennenlernen: keine Geschichte durch mehrere Türme, kein Tag, der Türme aus verschiedenen Teilen sammelt, kein Turm, der mehrere Szenen verbindet.",
+      "fix": "Füge Ordnungen quer zur Quelle hinzu: eine Geschichte, die einer Hauptfigur folgt, einen Tag für ein Thema oder eine Person, einen Turm, der die erste und die letzte Szene vergleicht. Die Türme bleiben dieselben, nur der Weg durch sie ist neu."
     },
     "dimensions": {
-      "message": "Dimensionen der Welt ({total} Türme, {chain} in einer Kette): Ebenen der Ausführlichkeit {levels} (Blöcke {blocks}, vertiefte Türme {deepenings}, Überblicke {overviews}); Fäden quer zur Ordnung: Wege zu einer Frage {paths}, Tags über Teile {tags}, verbindende Türme {joins}.",
+      "message": "Dimensionen der Welt ({total} Türme, {chain} in einer Kette): Ebenen der Ausführlichkeit {levels} (Blöcke {blocks}, vertiefte Türme {deepenings}, Überblicke {overviews}); Fäden quer zur Ordnung: Geschichten {stories}, Tags über Teile {tags}, verbindende Türme {joins}.",
       "fix": "Eine gute Welt nutzt mehrere Dimensionen über dieselben Türme: die Ordnung der Quelle, Ebenen der Ausführlichkeit und Fäden (eine Figur, ein Thema) — guide-good-world 1.2a."
     }
   },
@@ -381,10 +384,6 @@
       "message": "{where}: das Bild {media} hat kein „alt“ — wer das Bild nicht sieht (oder hört), erfährt nichts davon.",
       "fix": "„alt“ am Schritt ergänzen: ein Satz, was das Bild zeigt."
     },
-    "longListening": {
-      "message": "{doc}: etwa {minutes} Min. Hören ab dem Schritt {step} ohne Frage, Wahl oder Vorhersage ({path}).",
-      "fix": "Eine kurze Frage, eine Wahl oder eine Vorhersage in die Strecke setzen — etwa alle 3–6 Minuten."
-    },
     "wrongNowhere": {
       "message": "{path}, Schritt {step}: eine falsche Antwort hat keinen Weg weiter — die Geschichte hält dort an.",
       "fix": "Dem Ausgang „wrong“ eine Reaktionsfolie geben (eine Gestalt hilft), die zur Frage zurück oder weiter führt."
@@ -425,6 +424,18 @@
     "mediaNoFile": {
       "message": "{where}: das Medium {media} ist erklärt, seine Datei aber noch nicht angehängt ({path}) — Lesen geht; die Datei später mit demselben JSON importieren.",
       "fix": "Die Datei beim Import anhängen (je Medium, mehrere nach dem Namen zugeordnet, oder ein ZIP) — dasselbe JSON noch einmal füllt das Medium an derselben Stelle."
+    },
+    "noNeeds": {
+      "message": "{doc} sagt nicht, was sie voraussetzt oder einführt: es fehlt {list}.",
+      "fix": "Ergänze \"needs\": die Türme, die man vorher kennen muss ([] = für alle offen), und \"introduces\": die Türme, die sie erklärt."
+    },
+    "needsBoth": {
+      "message": "{doc} setzt {list} voraus und führt es zugleich ein.",
+      "fix": "Lass jeden Turm nur in einer der beiden Listen."
+    },
+    "needsGap": {
+      "message": "{doc}: die eingeführten Türme bauen auf {list} auf, was sie weder voraussetzt noch einführt.",
+      "fix": "Nimm sie in \"needs\" auf — oder lass es, wenn die Geschichte sie nebenbei erklärt."
     }
   },
   "workspace": {
@@ -608,6 +619,15 @@
       "message": "Festung {name}: {count} von {total} Aufgaben kann der Computer nicht prüfen ({list}) — daraus kann kein Siegel und kein Verteidiger kommen.",
       "messageNone": "Festung {name} hat keine Aufgaben — daraus kann kein Siegel und kein Verteidiger kommen.",
       "fix": "Binde jede Aufgabe an eine Frage mit richtiger Antwort (scope „worksheet“: Schritte, final oder Formel) und gib ihr eine Gruppe — die Gruppe ist der Verteidiger, ihr Turm das Siegel."
+    }
+  },
+  "paths": {
+    "retired": {
+      "message": {
+        "one": "Die Basis enthält noch {count} Weg zu einer Frage. Sie werden nicht mehr benutzt — die App zeigt sie nirgends.",
+        "other": "Die Basis enthält noch {count} Wege zu einer Frage. Sie werden nicht mehr benutzt — die App zeigt sie nirgends."
+      },
+      "fix": "Es ist nichts zu tun: der nächste Import der ganzen Welt (\"wholeWorld\") löscht sie; {\"ref\": \"@…\", \"remove\": true} in \"paths\" löscht einen einzelnen."
     }
   }
 }

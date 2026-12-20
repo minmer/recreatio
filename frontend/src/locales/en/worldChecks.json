@@ -81,12 +81,8 @@
       "fix": "At most {max} slides in a row: after one or two slides, a question about exactly them."
     },
     "questionsInRow": {
-      "message": "Path {name}: {count} questions in a row at {step} (at most {max} outside the closing block).",
-      "fix": "At most {max} questions in a row: put the slide that prepares a question right before it, or move them to the closing block."
-    },
-    "longClosing": {
-      "message": "Path {name}: the closing block has {count} questions (2–{max}).",
-      "fix": "Keep 2–{max} questions that connect the steps; the tower asks the rest in its run and in reviews."
+      "message": "Path {name}: {count} questions in a row at {step} (at most {max}).",
+      "fix": "One portion is one or two explanation slides and then one question, sometimes two. Put the slide that prepares a question right before it; the tower asks the rest when it is conquered."
     },
     "noQuestions": {
       "message": "Path {name} shows slides but asks nothing.",
@@ -100,9 +96,19 @@
       "message": "{name} in {path}: the help after a mistake shows a slide of the main path ({list}) — the learner reads the same text again.",
       "fix": "Write a help slide for this error: another approach (worked steps, a picture, a counter-example), not the main slide again."
     },
-    "noOpening": {
-      "message": "Path {path}: it does not open with the introductory screen (where the learner stands, what this path brings) and the choice of road.",
-      "fix": "Make the first step a \"choice\" with \"of\" = the introductory slide (no task on it) and \"hold\": true; its options are the roads (e.g. “I'll try without help” / “Explain it step by step”)."
+    "roads": {
+      "message": "Path {name}: it forks ({forks}×, up to {count} options at {step}).",
+      "fix": "A path normally leads one way. Keep a fork only where the learner really needs two or three ways (at most {max}); otherwise join them into one."
+    },
+    "repeatsAtEnd": {
+      "message": "Path {name} ends with a repetition: {list}.",
+      "block": {
+        "one": "a block of {count} question",
+        "other": "a block of {count} questions"
+      },
+      "again": "asked already on the way: {list}",
+      "review": "a \"review\" step",
+      "fix": "End the path with the normal question (at most {max}) of its last portion and leave the rest out: repetition happens when the tower is conquered and in reviews."
     }
   },
   "line": {
@@ -180,9 +186,6 @@
     }
   },
   "preview": {
-    "paths": {
-      "fix": "Fix the question path (guide-world-map, “paths”)."
-    },
     "slides": {
       "fix": "Fix the text of the slide (guide-stories, slides and text)."
     },
@@ -222,18 +225,18 @@
   "world": {
     "linear": {
       "message": "The world reads like a text: {count} of {total} towers stand in one line, each with at most one tower directly before and one after it.",
-      "fix": "Keep the order of the source as one dimension, but add others over the same towers: an overview with scenes and details under it, threads that follow a main character or a topic across scenes (question paths, tags), towers that join several scenes. See guide-good-world 1.2a."
+      "fix": "Keep the order of the source as one dimension, but add others over the same towers: an overview with scenes and details under it, threads that follow a main character or a topic across scenes (stories, tags), towers that join several scenes. See guide-good-world 1.2a."
     },
     "oneLevel": {
       "message": "All {total} towers stand on one level of detail: no overview with parts under it, no blocks, no deepening paths.",
       "fix": "Build levels: an overview tower (several towers build on it), blocks (\"part\": \"up\") for a large part, and deeper paths through detour (optional: true) — one, two, three or more levels."
     },
     "noThreads": {
-      "message": "The {total} towers can only be met in the order of the source: no question path through several towers, no tag that gathers towers from different parts, no tower that joins several scenes.",
-      "fix": "Add orders across the source: a question path that follows a main character, a tag for a topic or a person, a tower that compares the first and the last scene. The towers stay the same; only the way through them is new."
+      "message": "The {total} towers can only be met in the order of the source: no story through several towers, no tag that gathers towers from different parts, no tower that joins several scenes.",
+      "fix": "Add orders across the source: a story that follows a main character, a tag for a topic or a person, a tower that compares the first and the last scene. The towers stay the same; only the way through them is new."
     },
     "dimensions": {
-      "message": "Dimensions of the world ({total} towers, {chain} in a chain): levels of detail {levels} (blocks {blocks}, deepened towers {deepenings}, overviews {overviews}); threads across the order: question paths {paths}, tags across parts {tags}, joining towers {joins}.",
+      "message": "Dimensions of the world ({total} towers, {chain} in a chain): levels of detail {levels} (blocks {blocks}, deepened towers {deepenings}, overviews {overviews}); threads across the order: stories {stories}, tags across parts {tags}, joining towers {joins}.",
       "fix": "A good world uses several dimensions over the same towers: the order of the source, levels of detail, and threads (a character, a topic) — guide-good-world 1.2a."
     }
   },
@@ -381,10 +384,6 @@
       "message": "{where}: the image {media} has no “alt” — a learner without the picture (or listening) learns nothing from it.",
       "fix": "Add “alt” to the step: one sentence of what the image shows."
     },
-    "longListening": {
-      "message": "{doc}: about {minutes} min of listening from the step {step} without a question, choice or prediction ({path}).",
-      "fix": "Put a short question, a choice or a prediction into the stretch — about every 3–6 minutes."
-    },
     "wrongNowhere": {
       "message": "{path}, step {step}: a wrong answer has no way on — the story stops there.",
       "fix": "Give the “wrong” exit a reaction slide (a character helps) that leads back to the question or on."
@@ -425,6 +424,18 @@
     "mediaNoFile": {
       "message": "{where}: the medium {media} is declared, but its file is not attached yet ({path}) — read mode works; attach the file later by importing the same JSON with it.",
       "fix": "Attach the file in the import (per medium, or several files matched by name, or a ZIP) — the same JSON again fills the medium in place."
+    },
+    "noNeeds": {
+      "message": "{doc} does not say what it needs or what it introduces: {list} missing.",
+      "fix": "Add \"needs\": the towers a learner must know first ([] = open to everyone), and \"introduces\": the towers it explains."
+    },
+    "needsBoth": {
+      "message": "{doc} both needs and introduces {list}.",
+      "fix": "Keep each tower in one of the two lists only."
+    },
+    "needsGap": {
+      "message": "{doc}: the towers it introduces build on {list}, which it neither needs nor introduces.",
+      "fix": "Add them to \"needs\" — or leave it if the story explains them in passing."
     }
   },
   "workspace": {
@@ -608,6 +619,15 @@
       "message": "Fortress {name}: {count} of {total} tasks cannot be checked by the computer ({list}) — no seal or defender can come from them.",
       "messageNone": "Fortress {name} has no tasks — no seal or defender can come from it.",
       "fix": "Bind every task to a question with a correct answer (scope \"worksheet\": steps, final or formula) and give it a group — the group is the defender, its tower the seal."
+    }
+  },
+  "paths": {
+    "retired": {
+      "message": {
+        "one": "The base still holds {count} question path. They are no longer used — the app shows them nowhere.",
+        "other": "The base still holds {count} question paths. They are no longer used — the app shows them nowhere."
+      },
+      "fix": "Nothing has to be done: the next import of the whole world (\"wholeWorld\") deletes them; {\"ref\": \"@…\", \"remove\": true} in \"paths\" deletes a single one."
     }
   }
 }

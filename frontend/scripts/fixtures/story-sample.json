@@ -110,7 +110,7 @@
   "episodes": [
     {
       "ref": "@ss/ep", "name": "Bazylia na parapecie", "kind": "story", "flow": "@ss/f/bazylia", "pause": 1,
-      "towers": ["@ss/t/swiatlo", "@ss/t/woda"],
+      "towers": ["@ss/t/swiatlo", "@ss/t/woda"], "needs": [], "introduces": ["@ss/t/swiatlo", "@ss/t/woda"],
       "checkpoints": [{ "id": "c1", "after": "po-rozmowie", "name": "Po rozmowie" }]
     }
   ]

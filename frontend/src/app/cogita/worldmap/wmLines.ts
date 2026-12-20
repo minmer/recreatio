@@ -1107,6 +1107,16 @@ export function linesOf(world: World, given: readonly Flow[], opts: { readonly m
 /** Wo der Spieler einen Schritt der Linie öffnet: ein eingebetteter (`<subflow>>…`) am Unterablauf-Schritt der Linie selbst. */
 export const outerStep = (step: string): string => { const at = step.indexOf(SEP); return at < 0 ? step : step.slice(0, at); };
 
+/** Die Abschnitte einer Erzählung auf der Karte, in ihrer Reihenfolge — mit `from` ab dem Abschnitt, der diesen Schritt enthält. */
+export function flowSections(lines: Lines, flow: string, from?: string): string[] {
+  const line = lines.lines.get(flow);
+  const all = line === undefined ? [...lines.sections.values()].filter((s) => s.line === flow).map((s) => s.id) : [...line.sections];
+  if (from === undefined) return all;
+  const has = (id: string) => (lines.sections.get(id)?.steps ?? []).some((x) => x === from || x.endsWith(`>${from}`)) || lines.sections.get(id)?.start?.step === from;
+  const at = all.findIndex(has);
+  return at < 0 ? all : all.slice(at);
+}
+
 /** Der Ablauf eines Schrittes in einem Abschnitt (ein eingebetteter gehört dem gerufenen Ablauf) und seine eigene Kennung. */
 export function stepOwner(lines: Lines, line: string, step: string): { flow: string; step: string } {
   const flow = lines.stepFlow.get(step) ?? line;

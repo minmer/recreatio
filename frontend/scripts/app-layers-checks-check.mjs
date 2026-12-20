@@ -70,8 +70,6 @@ try {
     const owner = (p, ref) => p.entities.find((e) => e.data.prompt !== undefined && e.marks?._ref === ref.replace(/^@/, '').toLowerCase())?.data.owner;
     const epId = plan.docs.find((d) => d.kind === 'episode').id;
     check('import: "owner" @name → the id of the episode in the same document', owner(plan, '@ls/q/iss-rakieta'), epId);
-    const qp = plan.docs.find((d) => d.kind === 'qpath');
-    check('import: a question path names its episode and worksheet by id', qp.data.steps.slice(1, 3), [{ episode: epId }, { worksheet: plan.docs.find((d) => d.kind === 'worksheet').id }]);
     check('import: an episode gets its authoring stamp (member count per linked group)', plan.docs.find((d) => d.kind === 'episode').data._authored.groups, { 'ls/sila': 3, 'ls/przyspieszenie': 2, 'ls/orbita': 3 });
     check('helpers: a vote without a correct answer is not graded; numbers with answers are', [M.hasCorrectAnswer({ form: 'one', options: ['a', 'b'] }), M.hasCorrectAnswer({ form: 'one', options: ['a', 'b'], correct: [0] }), M.hasCorrectAnswer({ form: 'number', answers: ['3'] }), M.hasCorrectAnswer({ form: 'flash' })], [false, true, true, false]);
     check('helpers: package path from the lasting name and the type', M.mediaPackagePath('x1', { _ref: 'kurs/m/start', mime: 'audio/mpeg' }), 'media/kurs-m-start.mp3');
@@ -122,7 +120,7 @@ try {
     check('export: the owner of a bound question as @name', [q('ls/q/iss-rakieta').data.owner, q('ls/q/ark-sila').data.owner, q('ls/q/lekcja').data.owner], ['@ls/ep/iss', '@ls/ark/iss', '@ls/zaj/iss']);
     check('export: media carry "package", never the file of this base', out.media.map((m) => [m.ref, m.package, m.file === undefined]), [['@ls/m/iss-1', 'media/iss-1.mp3', true], ['@ls/m/iss-2', 'media/iss-2.mp3', true]]);
     check('export: an episode names its media and towers by @name; no stamp', [out.episodes[0].segments[0].media, out.episodes[0].towers, out.episodes[0]._authored], ['@ls/m/iss-1', ['@ls/t/newton', '@ls/t/orbita'], undefined]);
-    check('export: a question path names its episode and worksheet by @name', out.paths[0].steps.slice(1, 3), [{ episode: '@ls/ep/iss' }, { worksheet: '@ls/ark/iss' }]);
+    check('export: an episode says what it needs and introduces by @name; no "paths" any more', [out.episodes[0].needs, out.episodes[0].introduces, 'paths' in out], [[], ['@ls/t/newton', '@ls/t/orbita'], false]);
     check('export: a base question gains no keys', Object.keys(q('ls/q/winda').data).includes('scope') || Object.keys(q('ls/q/winda').data).includes('owner'), false);
     const setup = await M.exportSetup(lib, 'Warstwy');
     check('AI snapshot: media keep their file, owner documents carry their id', [setup.course.media.every((m) => m.file !== undefined), setup.course.episodes[0].id === lib.docs('episode')[0].id], [true, true]);
@@ -166,15 +164,14 @@ try {
     const filmId = plan.docs.find((d) => d.kind === 'media').id;
     const found = M.layerProblems(blib, plan, new Map([[filmId, 'unreadable']]));
     const want = ['layer.boundInBaseFlow', 'layer.boundNoBase', 'layer.boundNoGroup', 'layer.boundNoOwner', 'layer.checkpointEmpty', 'layer.checkpointUnlinked',
-      'layer.linkGone', 'layer.mediaMissing', 'layer.mediaUnreadable', 'layer.otherOwner', 'layer.ownerMismatch', 'layer.unlinked'];
+      'layer.linkGone', 'layer.mediaMissing', 'layer.mediaUnreadable', 'layer.otherOwner', 'layer.ownerMismatch', 'layer.unlinked', 'story.noNeeds'];
     check('broken: every new rule fires', codes(found), want);
     const weight = (c) => [...new Set(found.filter((i) => i.code === c).map((i) => i.weight))];
-    check('broken: weights (must / should / info)', want.map((c) => [c, weight(c)]), want.map((c) => [c, [['layer.checkpointEmpty', 'layer.checkpointUnlinked', 'layer.boundInBaseFlow'].includes(c) ? 'should' : c === 'layer.unlinked' ? 'info' : 'must']]));
+    check('broken: weights (must / should / info)', want.map((c) => [c, weight(c)]), want.map((c) => [c, [['layer.checkpointEmpty', 'layer.checkpointUnlinked', 'layer.boundInBaseFlow', 'story.noNeeds'].includes(c) ? 'should' : c === 'layer.unlinked' ? 'info' : 'must']]));
     const msg = (c) => found.filter((i) => i.code === c).map((i) => i.message).join(' | ');
     check('broken: no owner, and an owner that does not exist', [found.filter((i) => i.code === 'layer.boundNoOwner').length, /Bez właściciela/.test(msg('layer.boundNoOwner')), /@lb\/ep\/nie-ma/.test(msg('layer.boundNoOwner'))], [2, true, true]);
-    check('broken: a question path to an episode that does not exist — the import skips that step with a warning (as for every doc)', plan.warnings.some((w) => w.includes('@lb/ep/zaginiony')), true);
-    check('broken: what links to nothing is named (tower, segment, question, step, phase, episode, slide, group)',
-      ['@lb/t/nie-ma', 's9', '@lb/q/nie-ma', 'zly-krok', 'p7', '@lb/ep/nie-ma', '@lb/s/nie-ma', 'lb/nie-ma-grupy'].map((x) => msg('layer.linkGone').includes(x)), new Array(8).fill(true));
+    check('broken: what links to nothing is named (tower, segment, question, step, phase, episode, slide, group, a tower in "needs")',
+      ['@lb/t/nie-ma', 's9', '@lb/q/nie-ma', 'zly-krok', 'p7', '@lb/ep/nie-ma', '@lb/s/nie-ma', 'lb/nie-ma-grupy', '@lb/t/brak-wymagan'].map((x) => msg('layer.linkGone').includes(x)), new Array(9).fill(true));
     check('broken: media — none at all, a segment media that does not exist, a media without file', [/has no media/.test(msg('layer.mediaMissing')), /@lb\/m\/nie-ma/.test(msg('layer.mediaMissing')), M.layerProblems(blib, plan).some((i) => i.code === 'layer.mediaNoFile' && i.weight === 'info' && i.message.includes('media/film.mp4'))], [true, true, true]);
     /* 2026-12-13 (S15) — times are checked only against a medium whose file is there. */
     const withFile = M.layerProblems(blib, plan, new Map([[filmId, 'ok']])).filter((i) => i.code === 'layer.markerPastEnd').map((i) => i.message).join(' | ');
@@ -193,16 +190,16 @@ try {
     const stamp = ep.data._authored;
     await lib.saveDoc('episode', { ...ep.data, _authored: { ...stamp, groups: { ...stamp.groups, 'ls/sila': 9 }, towers: { ...stamp.towers, [id('ls/t/orbita')]: 'zzzzzzz' } } }, ep.id);
     const m1 = lib.docs('media').find((d) => d.data._ref === 'ls/m/iss-1');
-    const badPath = await lib.saveDoc('qpath', { name: 'Zła droga', steps: [{ place: id('ls/t/newton') }, { worksheet: 'brak-arkusza' }] });
+    const badPart = await lib.saveDoc('worksheet', { name: 'Zły arkusz', phases: [{ id: 'p1', name: 'Faza', tasks: [{ id: 't1', title: 'Zadanie', towers: ['brak-wiezy'] }] }] });
     await lib.saveBatch([{ sort: 'entity', id: 'luzna-0000-7000-8000-000000000001', kinds: ['question'], data: { form: 'number', prompt: 'Luźna?', answers: ['1'], group: 'ls/sila', scope: 'narrative' } }]);
     const r = M.worldChecks(lib, { cards: (await lib.cards()).cards, media: new Map([[m1.id, 'unreadable']]) });
     const lay = r.findings.filter((f) => f.code.startsWith('layer.'));
-    check('world: base changed after authoring, an unreadable media, a bound question without owner, a path step to a missing worksheet', codes(lay), ['layer.baseChanged', 'layer.boundNoOwner', 'layer.linkGone', 'layer.mediaUnreadable']);
+    check('world: base changed after authoring, an unreadable media, a bound question without owner, a worksheet that links a missing tower', codes(lay), ['layer.baseChanged', 'layer.boundNoOwner', 'layer.linkGone', 'layer.mediaUnreadable']);
     const bc = of(r, 'layer.baseChanged')[0];
     check('world: base changed names the group that lost members and the tower that changed', [/ls\/sila/.test(bc.message) && /9/.test(bc.message), /Ruch po orbicie/.test(bc.message), bc.entity.name], [true, true, '@ls/ep/iss']);
     check('world: the loose bound question is not "no tower"', r.findings.some((f) => f.code === 'question.noTower' && f.entity?.id === 'luzna-0000-7000-8000-000000000001'), false);
     await lib.saveDoc('episode', ep.data, ep.id);
-    await lib.saveBatch([], undefined, [badPath.id]);
+    await lib.saveBatch([], undefined, [badPart.id]);
     await lib.saveBatch([{ sort: 'entity', id: 'luzna-0000-7000-8000-000000000001', kinds: ['question'], data: { form: 'number', prompt: 'Luźna?', answers: ['1'], group: 'ls/sila', scope: 'narrative', owner: ep.id } }]);
   }
 

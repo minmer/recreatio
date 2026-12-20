@@ -18,7 +18,7 @@ import type { Card } from '../cardBasics';
 import type { FlowPosition } from '../learn';
 import type { Phase, Purpose, SharedValue, Worksheet, WorksheetTask } from '../layers/layers';
 
-/** Die Stelle eines Arkusz beim Lernenden (`FlowPosition.flow`) — wie `layerPosition('worksheet', id)` in `wmPaths.ts`. */
+/** Die Stelle eines Arkusz beim Lernenden (`FlowPosition.flow`). */
 export const WORKSHEET_POSITION = (id: string): string => `worksheet:${id}`;
 
 /* -- Auflösen ------------------------------------------------------------------------------------------------------------ */

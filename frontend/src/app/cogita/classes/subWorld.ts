@@ -185,53 +185,49 @@ export function classWorldInput(input: WorldInput, world: World, net: TagNetwork
 
 /**
  * 2026-11-25 — NUR DAS GEWÄHLTE, FÜR DIE WAHL AUF DER KARTE: die Wahl als Ausnahmen (die Karte schaltet in dieser Form um) — alle
- * Türme, Abschnitte und Wegweiser, die nicht gewählt sind, ausgeblendet. Ohne Wahl: nichts gewählt (alles grau).
+ * Türme und Abschnitte, die nicht gewählt sind, ausgeblendet. Ohne Wahl: nichts gewählt (alles grau).
  */
-export function hideFormOf(only: LandscapeOnly | null, world: World, lines: Lines, signs: readonly string[]): LandscapeOnly {
+export function hideFormOf(only: LandscapeOnly | null, world: World, lines: Lines): LandscapeOnly {
   const o: LandscapeOnly = only ?? { tags: [], places: [], withBase: false, optIn: true };
   if (o.optIn !== true) return o;
   const places = new Set(o.showPlaces ?? []);
   const shown = new Set((o.showSections ?? []).map(hiddenKey));
   const hideSections: HiddenSection[] = [];
   for (const sec of lines.sections.values()) { const step = sectionStep(sec); if (step !== null && !shown.has(`${sec.line}#${step}`)) hideSections.push({ flow: sec.line, step }); }
-  const keep = new Set(o.showSigns ?? []);
   return {
     tags: [], places: [], withBase: false,
     hidePlaces: [...world.places.keys()].filter((id) => !places.has(id)),
-    hideSections,
-    hideSigns: signs.filter((s) => !keep.has(s))
+    hideSections
   };
 }
 
 /** Und zurück: was mit dieser Wahl sichtbar ist, als „nur das Gewählte" (so wird gespeichert — Neues bleibt aussen vor). */
-export function optInOf(places: ReadonlySet<string>, sectionKeys: ReadonlySet<string> | null, lines: Lines, signs: readonly string[], hideSigns: readonly string[]): LandscapeOnly {
+export function optInOf(places: ReadonlySet<string>, sectionKeys: ReadonlySet<string> | null, lines: Lines): LandscapeOnly {
   const showSections: HiddenSection[] = [];
   for (const sec of lines.sections.values()) {
     const step = sectionStep(sec);
     if (step === null) continue;
     if (sectionKeys === null || sectionKeys.has(`${sec.line}#${step}`)) showSections.push({ flow: sec.line, step });
   }
-  const off = new Set(hideSigns);
-  return { tags: [], places: [], withBase: false, optIn: true, showPlaces: [...places], showSections, showSigns: signs.filter((s) => !off.has(s)) };
+  return { tags: [], places: [], withBase: false, optIn: true, showPlaces: [...places], showSections };
 }
 
 /** `only` für den Widok, ohne leere Listen. */
 export function onlyJson(only: LandscapeOnly): Record<string, unknown> {
   if (only.optIn === true) {
-    return { optIn: true, showPlaces: [...(only.showPlaces ?? [])], showSections: (only.showSections ?? []).map((h) => ({ flow: h.flow, step: h.step })), showSigns: [...(only.showSigns ?? [])] };
+    return { optIn: true, showPlaces: [...(only.showPlaces ?? [])], showSections: (only.showSections ?? []).map((h) => ({ flow: h.flow, step: h.step })) };
   }
   return {
     tags: [...only.tags], places: [...only.places], withBase: only.withBase,
     ...((only.hidePlaces ?? []).length === 0 ? {} : { hidePlaces: [...only.hidePlaces!] }),
     ...((only.hideFlows ?? []).length === 0 ? {} : { hideFlows: [...only.hideFlows!] }),
-    ...((only.hideSections ?? []).length === 0 ? {} : { hideSections: only.hideSections!.map((h) => ({ flow: h.flow, step: h.step })) }),
-    ...((only.hideSigns ?? []).length === 0 ? {} : { hideSigns: [...only.hideSigns!] })
+    ...((only.hideSections ?? []).length === 0 ? {} : { hideSections: only.hideSections!.map((h) => ({ flow: h.flow, step: h.step })) })
   };
 }
 
 /** Ist die Wahl leer (keine Einschränkung)? */
 export const onlyEmpty = (only: LandscapeOnly | null | undefined): boolean => only === null || only === undefined || (only.optIn !== true && only.tags.length === 0 && only.places.length === 0
-  && (only.hidePlaces ?? []).length === 0 && (only.hideFlows ?? []).length === 0 && (only.hideSections ?? []).length === 0 && (only.hideSigns ?? []).length === 0);
+  && (only.hidePlaces ?? []).length === 0 && (only.hideFlows ?? []).length === 0 && (only.hideSections ?? []).length === 0);
 
 /**
  * DER BESCHNITTENE EINGANG: Türme ausserhalb fallen weg (ihre Einträge — Verweise auf sie bleiben baumelnd und werden beim

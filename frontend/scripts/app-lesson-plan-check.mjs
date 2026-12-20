@@ -21,7 +21,7 @@ import { pathToFileURL } from 'node:url';
 const workspace = await mkdtemp(join(tmpdir(), 'app-lesson-plan-'));
 const entries = {
   graph: 'src/app/cogita/worldmap/wmGraph.ts', lines: 'src/app/cogita/worldmap/wmLines.ts', state: 'src/app/cogita/worldmap/wmState.ts',
-  fx: 'src/app/cogita/worldmap/wmFixtures.ts', paths: 'src/app/cogita/worldmap/wmPaths.ts', wplan: 'src/app/cogita/worldmap/wmPlan.ts',
+  fx: 'src/app/cogita/worldmap/wmFixtures.ts', wplan: 'src/app/cogita/worldmap/wmPlan.ts',
   lp: 'src/app/cogita/lesson/lessonPlan.ts', lt: 'src/app/cogita/lesson/lessonTally.ts', api: 'src/app/cogita/lesson/lessonApi.ts'
 };
 await build({
@@ -30,7 +30,7 @@ await build({
 });
 globalThis.BroadcastChannel = undefined;
 const load = (n) => import(pathToFileURL(join(workspace, `${n}.js`)).href);
-const [G, L, S, F, P, WP, LP, LT, API] = await Promise.all(Object.keys(entries).map(load));
+const [G, L, S, F, WP, LP, LT, API] = await Promise.all(Object.keys(entries).map(load));
 await rm(workspace, { recursive: true, force: true });
 
 let failed = 0;
@@ -119,14 +119,6 @@ const base = LP.routeItems(cls0, lines, HOME, 'domkos');
   const big = Array.from({ length: 30 }, (_, i) => `k${i}`);
   check('parts: a large tower is cut to 12 questions', LP.lessonPartsOf([LP.towerItem('x', true)], () => big)[0].questions.length, LP.TOWER_QUESTIONS_MAX);
   check('parts: what is left out is not played', LP.lessonPartsOf(LP.setSkip(asked, base[0].key, true), (p) => world.places.get(p).cards).length, parts.length - 1);
-}
-
-/* -- 6. Ein Weg zu einer Frage ---------------------------------------------------------------------------------------------------- */
-{
-  const WHY = P.readPath('p/why', { name: 'Dlaczego?', steps: [{ place: 's1854' }], check: { questions: ['q/s1854/0'] }, anchors: ['home'] });
-  const more = LP.questionPathItems(cls0, lines, WHY, base, ['card-a', 'card-b']);
-  check('question path: its guided way as items (added), what the plan already has is not doubled, then its closing questions', [more.every((i) => i.added), more.some((i) => base.some((b) => b.key === i.key)), more.at(-1).kind, more.at(-1).cards], [true, false, 'check', ['card-a', 'card-b']]);
-  check('question path: the closing questions become a part of their own', LP.lessonPartsOf([more.at(-1)], () => [])[0].questions, ['card-a', 'card-b']);
 }
 
 /* -- 7. Gespeichert und wieder gelesen ---------------------------------------------------------------------------------------- */

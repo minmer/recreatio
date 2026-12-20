@@ -3,7 +3,7 @@
  * Befunde `world.*` in `worldChecks.ts`), ohne Browser:
  *   1. eine Welt wie ein Text (sieben Szenen in einer Linie): world.linear, world.oneLevel, world.noThreads;
  *   2. dieselben Szenen mehrdimensional (ein Überblick mit drei Szenen darunter, ein Tag für eine Figur über weit auseinander
- *      liegende Szenen, ein Turm, der zwei Szenen vergleicht, ein Weg zu einer Frage durch drei Szenen): keiner der drei;
+ *      liegende Szenen, ein Turm, der zwei Szenen vergleicht, ein Odcinek über drei Szenen): keiner der drei;
  *   3. world.dimensions zählt, was da ist; der Leitfaden guide-good-world erklärt es (1.2a) und nennt die Codes.
  *
  *   node scripts/app-world-dimensions-check.mjs
@@ -90,12 +90,12 @@ try {
 
   const rich = await run(many, async (lib) => {
     const id = (ref) => lib.byImportRef(ref, 'entity').id;
-    await lib.saveDoc('qpath', { title: 'Jak zmienia się Achilles?', steps: [{ place: id('d/s/klotnia') }, { place: id('d/s/pojedynek') }, { place: id('d/s/priam') }] });
+    await lib.saveDoc('episode', { name: 'Jak zmienia się Achilles?', kind: 'audio', needs: [], introduces: [id('d/s/klotnia')], towers: [id('d/s/klotnia'), id('d/s/pojedynek'), id('d/s/priam')], segments: [{ id: 's1', name: 'Achilles', text: 'Opowieść o Achillesie.' }] });
   });
   check('many-dimensional: none of linear / oneLevel / noThreads', codes(rich), ['world.dimensions']);
   const summary = rich.findings.find((f) => f.code === 'world.dimensions').message;
-  check('summary: levels 2 with one overview; threads: 1 question path, 1 tag across parts, 1 joining tower', [
-    /levels of detail 2/.test(summary), /overviews 1/.test(summary), /question paths 1/.test(summary), /tags across parts 1/.test(summary), /joining towers 1/.test(summary)
+  check('summary: levels 2 with one overview; threads: 1 story over several towers, 1 tag across parts, 1 joining tower', [
+    /levels of detail 2/.test(summary), /overviews 1/.test(summary), /stories 1/.test(summary), /tags across parts 1/.test(summary), /joining towers 1/.test(summary)
   ], [true, true, true, true, true]);
 
   /* Eine kleine Welt (unter sechs Türmen) wird nicht beurteilt. */

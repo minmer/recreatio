@@ -83,12 +83,8 @@
       "fix": "Najwyżej {max} slajdy z rzędu: po jednym–dwóch slajdach pytanie dokładnie o nie."
     },
     "questionsInRow": {
-      "message": "Ścieżka {name}: {count} pytań z rzędu przy {step} (najwyżej {max} poza blokiem zamykającym).",
-      "fix": "Najwyżej {max} pytania z rzędu: slajd, który przygotowuje pytanie, tuż przed nim — albo przenieś je do bloku zamykającego."
-    },
-    "longClosing": {
-      "message": "Ścieżka {name}: blok zamykający ma {count} pytań (2–{max}).",
-      "fix": "Zostaw 2–{max} pytania, które łączą kroki; resztę wieża zada w swoim przejściu i w powtórkach."
+      "message": "Ścieżka {name}: {count} pytań z rzędu przy {step} (najwyżej {max}).",
+      "fix": "Jedna porcja to jeden lub dwa slajdy wyjaśnienia, a potem pytanie, czasem dwa. Slajd, który przygotowuje pytanie, daj tuż przed nim; o resztę zapyta wieża przy zdobywaniu."
     },
     "noQuestions": {
       "message": "Ścieżka {name} pokazuje slajdy, ale o nic nie pyta.",
@@ -102,9 +98,21 @@
       "message": "{name} w {path}: pomoc po błędzie pokazuje slajd głównej drogi ({list}) — uczący się czyta ten sam tekst jeszcze raz.",
       "fix": "Napisz slajd pomocy dla tego błędu: inne podejście (rozpisane kroki, obraz, kontrprzykład), nie znowu slajd głównej drogi."
     },
-    "noOpening": {
-      "message": "Ścieżka {path}: nie zaczyna się ekranem wprowadzającym (gdzie stoi uczący się, co przynosi ta droga) i wyborem drogi.",
-      "fix": "Pierwszym krokiem zrób \"choice\" z \"of\" = slajd wprowadzający (bez zadania) i \"hold\": true; jego opcje to drogi (np. „Spróbuję bez pomocy” / „Wytłumacz mi krok po kroku”)."
+    "roads": {
+      "message": "Ścieżka {name}: rozwidla się ({forks}×, do {count} możliwości przy {step}).",
+      "fix": "Ścieżka prowadzi zwykle jedną drogą. Zostaw rozwidlenie tylko tam, gdzie uczący się naprawdę potrzebuje dwóch albo trzech dróg (najwyżej {max}); inaczej połącz je w jedną."
+    },
+    "repeatsAtEnd": {
+      "message": "Ścieżka {name} kończy się powtórką: {list}.",
+      "block": {
+        "one": "blok {count} pytania",
+        "few": "blok {count} pytań",
+        "many": "blok {count} pytań",
+        "other": "blok {count} pytania"
+      },
+      "again": "zadane już po drodze: {list}",
+      "review": "krok \"review\"",
+      "fix": "Zakończ ścieżkę zwykłym pytaniem (najwyżej {max}) ostatniej porcji, a resztę usuń: powtarzanie odbywa się przy zdobywaniu wieży i w powtórkach."
     }
   },
   "line": {
@@ -188,9 +196,6 @@
     }
   },
   "preview": {
-    "paths": {
-      "fix": "Popraw drogę do pytania (guide-world-map, „paths”)."
-    },
     "slides": {
       "fix": "Popraw tekst slajdu (guide-stories, slajdy i tekst)."
     },
@@ -230,18 +235,18 @@
   "world": {
     "linear": {
       "message": "Świat czyta się jak tekst: {count} z {total} wież stoi w jednej linii, każda ma najwyżej jedną wieżę tuż przed sobą i jedną po sobie.",
-      "fix": "Zostaw porządek źródła jako jeden wymiar, ale zbuduj kolejne na tych samych wieżach: przegląd ze scenami i szczegółami pod nim, wątki idące za główną postacią albo tematem przez sceny (drogi do pytania, tagi), wieże łączące kilka scen. Zob. guide-good-world 1.2a."
+      "fix": "Zostaw porządek źródła jako jeden wymiar, ale zbuduj kolejne na tych samych wieżach: przegląd ze scenami i szczegółami pod nim, wątki idące za główną postacią albo tematem przez sceny (opowieści, tagi), wieże łączące kilka scen. Zob. guide-good-world 1.2a."
     },
     "oneLevel": {
       "message": "Wszystkie wieże ({total}) stoją na jednym poziomie szczegółowości: nie ma przeglądu z częściami pod nim, bloków ani ścieżek pogłębiających.",
       "fix": "Zbuduj poziomy: wieżę-przegląd (kilka wież na niej buduje), bloki (\"part\": \"up\") dla dużej części i głębsze ścieżki przez detour (optional: true) — jeden, dwa, trzy albo więcej poziomów."
     },
     "noThreads": {
-      "message": "Wieże ({total}) można poznać tylko w porządku źródła: żadna droga do pytania nie prowadzi przez kilka wież, żaden tag nie zbiera wież z różnych części, żadna wieża nie łączy kilku scen.",
-      "fix": "Dodaj porządki w poprzek źródła: drogę do pytania idącą za główną postacią, tag dla tematu albo osoby, wieżę porównującą pierwszą i ostatnią scenę. Wieże zostają te same, nowa jest tylko droga przez nie."
+      "message": "Wieże ({total}) można poznać tylko w porządku źródła: żadna opowieść nie prowadzi przez kilka wież, żaden tag nie zbiera wież z różnych części, żadna wieża nie łączy kilku scen.",
+      "fix": "Dodaj porządki w poprzek źródła: opowieść idącą za główną postacią, tag dla tematu albo osoby, wieżę porównującą pierwszą i ostatnią scenę. Wieże zostają te same, nowa jest tylko droga przez nie."
     },
     "dimensions": {
-      "message": "Wymiary świata (wież: {total}, w łańcuchu: {chain}): poziomy szczegółowości {levels} (bloki {blocks}, pogłębione wieże {deepenings}, przeglądy {overviews}); wątki w poprzek porządku: drogi do pytania {paths}, tagi przez części {tags}, wieże łączące {joins}.",
+      "message": "Wymiary świata (wież: {total}, w łańcuchu: {chain}): poziomy szczegółowości {levels} (bloki {blocks}, pogłębione wieże {deepenings}, przeglądy {overviews}); wątki w poprzek porządku: opowieści {stories}, tagi przez części {tags}, wieże łączące {joins}.",
       "fix": "Dobry świat korzysta z kilku wymiarów na tych samych wieżach: porządku źródła, poziomów szczegółowości i wątków (postać, temat) — guide-good-world 1.2a."
     }
   },
@@ -389,10 +394,6 @@
       "message": "{where}: obraz {media} nie ma „alt” — kto obrazu nie widzi (albo słucha), nic się z niego nie dowie.",
       "fix": "Dodaj „alt” do kroku: jedno zdanie, co pokazuje obraz."
     },
-    "longListening": {
-      "message": "{doc}: około {minutes} min słuchania od kroku {step} bez pytania, wyboru czy przewidywania ({path}).",
-      "fix": "Wstaw w ten odcinek krótkie pytanie, wybór albo przewidywanie — mniej więcej co 3–6 minut."
-    },
     "wrongNowhere": {
       "message": "{path}, krok {step}: zła odpowiedź nie ma drogi dalej — opowieść się tam zatrzymuje.",
       "fix": "Daj wyjściu „wrong” slajd reakcji (pomaga któraś postać), który wraca do pytania albo prowadzi dalej."
@@ -433,6 +434,18 @@
     "mediaNoFile": {
       "message": "{where}: medium {media} jest zadeklarowane, ale jego plik nie jest jeszcze dołączony ({path}) — czytanie działa; dołącz plik później, importując ten sam JSON z plikiem.",
       "fix": "Dołącz plik przy imporcie (do każdego medium, kilka plików dopasowanych po nazwie albo ZIP) — ten sam JSON jeszcze raz uzupełni medium w tym samym miejscu."
+    },
+    "noNeeds": {
+      "message": "{doc} nie mówi, czego wymaga albo co wprowadza: brak {list}.",
+      "fix": "Dodaj \"needs\": wieże, które trzeba znać wcześniej ([] = otwarty dla każdego), i \"introduces\": wieże, które wyjaśnia."
+    },
+    "needsBoth": {
+      "message": "{doc} jednocześnie wymaga i wprowadza: {list}.",
+      "fix": "Zostaw każdą wieżę tylko na jednej z dwóch list."
+    },
+    "needsGap": {
+      "message": "{doc}: wprowadzane wieże opierają się na {list}, a tego odcinek ani nie wymaga, ani nie wprowadza.",
+      "fix": "Dopisz je do \"needs\" — albo zostaw, jeśli opowieść wyjaśnia je mimochodem."
     }
   },
   "workspace": {
@@ -616,6 +629,17 @@
       "message": "Twierdza {name}: {count} z {total} zadań komputer nie może sprawdzić ({list}) — nie powstanie z nich pieczęć ani obrońca.",
       "messageNone": "Twierdza {name} nie ma zadań — nie powstanie z niej pieczęć ani obrońca.",
       "fix": "Powiąż każde zadanie z pytaniem z poprawną odpowiedzią (scope „worksheet”: kroki, final albo wzór) i nadaj mu grupę — grupa to obrońca, jej wieża to pieczęć."
+    }
+  },
+  "paths": {
+    "retired": {
+      "message": {
+        "one": "W bazie jest jeszcze {count} droga do pytania. Dróg do pytań już nie ma — aplikacja nigdzie ich nie pokazuje.",
+        "few": "W bazie są jeszcze {count} drogi do pytania. Dróg do pytań już nie ma — aplikacja nigdzie ich nie pokazuje.",
+        "many": "W bazie jest jeszcze {count} dróg do pytania. Dróg do pytań już nie ma — aplikacja nigdzie ich nie pokazuje.",
+        "other": "W bazie jest jeszcze {count} drogi do pytania. Dróg do pytań już nie ma — aplikacja nigdzie ich nie pokazuje."
+      },
+      "fix": "Nic nie trzeba robić: usunie je następny import całego świata (\"wholeWorld\"); {\"ref\": \"@…\", \"remove\": true} w \"paths\" usuwa pojedynczą."
     }
   }
 }

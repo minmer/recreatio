@@ -1,6 +1,6 @@
 # The guide: layers — base, narrative, class and worksheets
 
-*Guide `guide-layers` for every AI agent that adds episodes (audio plays, films, stories), worksheets or class sessions to a knowledge world in Recreatio/Cogita, or migrates an existing world to layers. State: 11 December 2026. Read `guide-good-world` first (what a good world is); the exact syntax of every key is in the `knowledge-base` format, section "Warstwy" — this guide says what to build and why. A complete importable example: `example-layers`. Since 13 December 2026 an episode can also be played through a flow (4a; writing such a story: `guide-stories` part 12, example `example-story`), and a worksheet can be a problem-solving workspace (5; designing one: `guide-workspaces`, example `example-workspace`).*
+*Guide `guide-layers` for every AI agent that adds episodes (audio plays, films, stories), worksheets or class sessions to a knowledge world in Recreatio/Cogita, or migrates an existing world to layers. State: 20 December 2026 (stories say what they need and what they introduce; questions in a story are optional; three ways to check after every story; question paths removed). Read `guide-good-world` first (what a good world is); the exact syntax of every key is in the `knowledge-base` format, section "Warstwy" — this guide says what to build and why. A complete importable example: `example-layers`. Since 13 December 2026 an episode can also be played through a flow (4a; writing such a story: `guide-stories` part 12, example `example-story`), and a worksheet can be a problem-solving workspace (5; designing one: `guide-workspaces`, example `example-workspace`).*
 
 ## 1. One core, several ways through it
 
@@ -8,8 +8,8 @@ A world has **one shared core**: the **towers** (topics, kind "Temat nauki" or t
 
 | Layer | What it is | In the course JSON | Who leads |
 |---|---|---|---|
-| **Base** | the world as it is today: towers, slides, self-study paths (flows with a story unit), questions, help after every mistake | `entities`, `flows`, `paths`, … (unchanged) | the learner |
-| **Narrative** | stories, podcasts and films that carry the learner through **many towers in one go**, with optional checks | `episodes` (+ `media`) | the story; the learner may check at checkpoints |
+| **Base** | the towers, where knowledge is tested and repeated, and the paths between them — the reference work: explanations in small portions, questions on the way, help after every mistake | `entities`, `flows`, … (unchanged) | the learner |
+| **Narrative** | stories in any form — told, heard, watched, played — that run through **several towers**; each states what it needs and what it introduces | `episodes` (+ `media`) | the story; afterwards the learner chooses how to check |
 | **Worksheets / workspaces** | printable task sheets ("Misja ISS"); the print is the primary form, the app version is a second view of the same source. Since 13 December 2026 a worksheet can be a **workspace**: a problem with a brief, resources, methods, tasks with prerequisites, verified findings and a deliverable (5) | `worksheets` | the sheet; the learner solves step by step — in a workspace, independent tasks in any order |
 | **Class** | a person presents items one after the other and links them to questions | `classSessions` | the presenter |
 
@@ -39,7 +39,7 @@ Consequences for writing:
 | The owner wants … | Build |
 |---|---|
 | precise, step-by-step learning with help after every mistake | **base** (towers, self-study paths, variant groups) — always first |
-| a story, audio play, podcast or film that passes several towers, to be listened to on the way | **narrative**: an episode with segments (or one file with markers), checkpoints and a few narrative variants |
+| a story, audio play, podcast or film that passes several towers, to be listened to on the way | **narrative**: an episode with segments (or one file with markers); questions and checkpoints only if the story wants them |
 | a story of slides (no audio) through several towers, read like a chapter | **narrative**, `"kind": "story"`: segments with `slides` / `text` |
 | an interactive story or audiobook: slides with narration, music, images, karaoke text, questions the learner answers as a character, paths that split and rejoin | **narrative**, an episode **played through a flow** (`"flow"`, 4a) |
 | a printable sheet for a lesson or homework, solvable also on a phone | **worksheet**: shared data, phases (`review` → `core` → `application`), tasks with intermediate steps |
@@ -48,25 +48,33 @@ Consequences for writing:
 | votes and predictions of a class | `"use": "lesson"` questions without a correct answer (no group), or `"scope": "class"` graded questions in a group with a base member |
 
 Rules of thumb:
-- **One path to one tower stays the base.** A self-study path that teaches one tower (`guide-good-world` 1.1) is base, even if it tells a story. An episode is for what crosses towers.
-- **Episodes are offers.** Checking at a checkpoint is never forced; unasked groups are carried forward and offered again. Do not design an episode as a test.
-- **Segment length.** 1–1.5 minutes per segment for audio; a checkpoint after every 2–4 segments or every 5–15 minutes. Each segment or marker links what it talks about (towers, groups, base slides) — that is what makes checkpoints and "listen again" work.
+- **One path to one tower stays the base.** What explains one tower is its path (`guide-good-world` 1.6). A story is the level above: it crosses several towers, and several stories may share towers.
+- **A story has prerequisites and introduces new knowledge, like a tower.** Write `needs` and `introduces` on every episode (4). `"needs": []` = open to everyone, even in a world full of towers.
+- **Questions inside a story are optional.** A played story asks and reacts, a podcast only tells; both are complete. Choose the form with the owner — no check prefers one.
+- **A story is no test.** Checking at a checkpoint is never forced, and what comes after the story is always the learner's choice (4).
+- **Segment length.** 1–1.5 minutes per segment for audio. Each segment or marker links what it talks about (towers, groups, base slides) — that is what makes the check after the story, checkpoints and "listen again" work. If the story has checkpoints at all, one after every 2–4 segments or every 5–15 minutes is enough.
 - **Few narrative variants.** Write a narrative variant only where the story has a concrete case worth asking (a number from the story, a decision of the character). Elsewhere the checkpoint asks a base member of the group — that is intended.
 - **Worksheet tasks are graded by the computer** like every question: number + unit with tolerance and significant figures, formulas from building blocks (`build`), self-check only where the work on paper matters more than the typing.
 
 ## 4. Episodes in detail
 
+- **`needs` and `introduces`** (2026-12-20) — lists of towers on every episode. `needs`: what the listener must already know; `[]` is an answer and means **open to everyone**. `introduces`: the towers whose knowledge the story brings in (they need not be taught completely: the path explains, the tower tests). What stands directly before an introduced tower belongs into `needs`, or the story introduces it too (`story.needsGap`, info). A tower never stands in both lists (`story.needsBoth`). `towers` stays for what the story only touches. **What the app does with it:** "Najpierw: …" in the list, before the start and on the map while a needed tower is missing — a hint, never a lock; the mark "for everyone"; the story as a station in the panels of its introduced and needed towers. Listening gives no credit for an introduced tower; answers do.
 - `kind`: `audio`, `video` or `story`. Media either **per segment** (many short files played back to back) or **one file** for the episode with **markers** at seconds (`"at": "14:20"`); never both. Chapters of one file are segments without `media`, with `from`/`to`.
 - **Links** (`towers`, `groups`, `slides`) on every segment and marker. A segment or marker without any link is reported (`layer.unlinked`, info).
-- **Checkpoints** after a segment (`"after": "s3"`) or at a time (`"at": "15:00"`). Without `groups` a checkpoint asks every group linked since the previous checkpoint — usually the right choice. List `groups` only to narrow or reorder. A checkpoint whose groups nothing earlier links is a warning (`layer.checkpointUnlinked`).
-- **Narrative questions** (`"scope": "narrative"`, `"owner"` = the episode) are asked at checkpoints in place of a base member of their group, or at a moment of their own: `"questions": [{"question": "@…", "at": "6:10"}]` or `{"after": "s2"}` — playback pauses, the question is asked, playback continues.
+- **Checkpoints** (optional) after a segment (`"after": "s3"`) or at a time (`"at": "15:00"`). Without `groups` a checkpoint asks every group linked since the previous checkpoint — usually the right choice. List `groups` only to narrow or reorder. A checkpoint whose groups nothing earlier links is a warning (`layer.checkpointUnlinked`).
+- **Narrative questions** (optional; `"scope": "narrative"`, `"owner"` = the episode) are asked at checkpoints in place of a base member of their group, or at a moment of their own: `"questions": [{"question": "@…", "at": "6:10"}]` or `{"after": "s2"}` — playback pauses, the question is asked, playback continues.
 - **After a wrong answer** the app shows the base help and offers "Listen again from 14:20" — from the latest marker or segment that links the failed group. Link generously, or "listen again" has nowhere to go.
-- **At the end: the revision ("Powtórka", 2026-12-13).** There is no separate closing check. At the end of an episode (segments or flow) the app offers a revision that is independent of the story: every group the learner met in the episode — linked by heard segments, markers or walked steps, asked or not, right or wrong — once, always with a **base** question of the group (never a narrative variant, never a class-only question), preferring a variant the story did not show. Answers count like in any revision; the finished episode offers it again (also from the episode list). Write base questions that need nothing from the story; a group without a base question is skipped (`layer.boundNoBase` already blocks such a bound question).
+- **After the story: always the same three ways (2026-12-20).** The app computes them from the story's links; you write nothing.
+  1. **All questions** — one question for every group linked to the story (heard segments, markers, walked steps), plus the groups of the `introduces` towers of which the story names no group at all (so a podcast that only says `introduces` has its questions too).
+  2. **Only wrong or not asked** — without the groups answered correctly inside the story. A group answered wrongly once stays in, even if an easier question went right afterwards; a correct answer in a check after the story takes it out.
+  3. **Nothing.**
+
+  Each group is asked once, never the question the story showed while there is another: first a new question of the episode itself, then a new one of the base, then a shown one. Answers count like in any review. "Powtórka" of a finished episode opens the same choice again. Without questions inside the story ways 1 and 2 ask the same. A group without any question is skipped, so give every linked group a base question that needs nothing from the story.
 - **Media** live in `media` (one item per file: `name`, `mime`, `duration`, `package`). The files are attached in the JSON import or travel in a ZIP package with `course.json` (7). Markers beyond the duration of an attached file are errors (`layer.markerPastEnd`).
 
 ## 4a. An episode can be a flow (2026-12-13)
 
-Instead of segments, an episode can be **played through a flow** — an ordinary flow of steps with exits, choices, conditions and help steps: `{"ref": "@sowa/ep", "kind": "story" | "audio" | "video", "towers": [...], "flow": "@sowa/f/opowiesc", "pause": 1.2, "checkpoints": [{"id": "c1", "after": "jaskinia-koniec"}]}`. Use it for interactive stories and audiobooks: questions the learner answers on behalf of the characters, reaction slides after right and wrong answers, a second try with a different question, dead-end choices that return, short branches that rejoin.
+Instead of segments, an episode can be **played through a flow** — an ordinary flow of steps with exits, choices, conditions and help steps: `{"ref": "@sowa/ep", "kind": "story" | "audio" | "video", "towers": [...], "flow": "@sowa/f/opowiesc", "pause": 1.2, "checkpoints": [{"id": "c1", "after": "jaskinia-koniec"}]}`. Use it for interactive stories and audiobooks: questions the learner answers on behalf of the characters, reaction slides after right and wrong answers, a second try with a different question, dead-end choices that return, short branches that rejoin. `needs`, `introduces` and the three ways after the story work exactly as in 4.
 
 - **The binding is the source of truth**; the flow also says `"use": "episode"`. With `"flow"` the episode's `segments`, `markers` and timed `questions` are not played — the flow's own question steps ask.
 - **An episode flow is not a tower path**: no world-map line, no unit, no tower completion or conquest, no self-study path checks (`path.*`, `line.ticket`, `fork.*`, `mistakeTag.*`); it has its own checks (`story.*`). Base help slides are never taken from it.
@@ -110,7 +118,7 @@ Existing worlds are migrated by you, through prompts and imports — there is no
 
 ### 8.1 Take stock
 
-1. `get_knowledge_setup` (sections `flows`, `paths`, `views`, `settings`; `cards.variants` lists the groups, `cards.scopes` the scopes — all `base` before migration).
+1. `get_knowledge_setup` (sections `flows`, `episodes`, `views`, `settings`; `cards.variants` lists the groups, `cards.scopes` the scopes — all `base` before migration).
 2. `get_schema` and `search_entries` with `kind` = the world's story kinds: **"Jednostka opowieści"** (Science, Literatura, Pismo Święte, Homer, Bierzmowanie …), **"Część opowieści"** (Bosko), **"Linia (opowieść)"** (Konkurs Teologii), and their slide kind ("Slajd opowieści", "Slajd", "Folie").
 3. `get_world_checks` — note the findings before you start, to compare after.
 
@@ -121,8 +129,8 @@ All three are the same thing in the app: the **unit** of a flow (`"unit"` of the
 | What you find | What it is | Layer | What to do |
 |---|---|---|---|
 | A **"Jednostka opowieści"** whose flow teaches **one tower** (Science: one unit per tower, named like the tower) | the tower's self-study path | **base** | leave it unchanged |
-| A **"Część opowieści"** of a biography or chronicle (Bosko: 63 parts, slides of a life) whose flow passes **several towers** in story order | a story through several towers | **base stays; add an episode** | keep the unit and its flow (it is the base path that also feeds the map lines); add an episode `"kind": "story"` whose segments point at the same slides (`segments[].slides`) and link the towers and groups — or an `audio` episode when a recording exists |
-| A **"Linia (opowieść)"** (Konkurs Teologii: "18 listopada 1914", "Beatyfikacja w Markowej") — a named line whose "Wymaga" lists several towers | a story told across towers | **base stays; add an episode** | as above; the line's `wymaga` towers become the episode's `towers`, its slides the segments |
+| A **"Część opowieści"** of a biography or chronicle (Bosko: 63 parts, slides of a life) whose flow passes **several towers** in story order | a story through several towers | **base stays; add an episode** | keep the unit and its flow (it is the base path that also feeds the map lines); add an episode `"kind": "story"` whose segments point at the same slides (`segments[].slides`) and link the towers and groups — or an `audio` episode when a recording exists; what its first towers require becomes `needs`, the towers it teaches `introduces` |
+| A **"Linia (opowieść)"** (Konkurs Teologii: "18 listopada 1914", "Beatyfikacja w Markowej") — a named line whose "Wymaga" lists several towers | a story told across towers | **base stays; add an episode** | as above; the line's `wymaga` towers become the episode's `needs`, its slides the segments |
 | A **"Slajd opowieści"** | a base slide | **base** | never copy it; episodes, worksheets and sessions point at it by `@name` |
 | A story question that asks the **concrete case** of the story ("How heavy was the rocket?", "What did Bosko answer the boy?") | a narrative variant | **narrative** | make it a bound variant (8.3) |
 | A question that asks the **principle or fact** of the tower | a base question | **base** | leave it; it is what checkpoints ask when the episode has no own variant |
@@ -145,10 +153,16 @@ The same for a worksheet task (`"scope": "worksheet"`, owner = the sheet) and a 
 
 **Do not bind** a question that is the only member of its tower's group, a question a base path needs, a key question (`"core": true`) or a question about the principle itself — those stay base.
 
-### 8.4 What to leave unchanged
+### 8.4 What to change on 20 December 2026 and what to leave
+
+- **Question paths** (`paths`) are gone: leave them out of every file. A file with `"wholeWorld": true` deletes the old documents by itself; otherwise remove each with `{"ref": …, "remove": true}`. Where one carried a real story through several towers, write it as an episode.
+- **Episodes:** add `needs` and `introduces` (`story.noNeeds` lists those that lack them).
+- **Self-study paths:** `path.roads` and `path.repeatsAtEnd` list forks and closing blocks; take them out when you rebuild the path (`guide-good-world` 1.6). Keep the `ref` of every question that stays.
+
+Leave unchanged:
 
 - Towers, their prerequisites, blocks, tags and areas.
-- Base slides and self-study paths, their units ("Jednostka/Część opowieści", "Linia (opowieść)") and tickets, help steps, question paths, placement.
+- Base slides and self-study paths, their units ("Jednostka/Część opowieści", "Linia (opowieść)") and tickets, help steps, placement.
 - Base questions, their `ref`s, groups, feedback, explanations — except adding a group where a bound variant needs one.
 - Settings (`levelsSetup`, `implied`, `audience`), views, the world map view.
 - Learners' history: keep every `ref` of a question that stays the same question.
@@ -177,14 +191,16 @@ The same for a worksheet task (`"scope": "worksheet"`, owner = the sheet) and a 
 | `layer.boundInBaseFlow` | should | a base flow step names a bound question (it is skipped) | ask a base member there |
 | `layer.mediaNoFile` | info | a declared medium whose file is not attached yet | nothing — attach it later by importing the same JSON with the file |
 | `layer.unlinked` | info | a segment or marker links nothing | link what it talks about |
-| `story.*` | must / should / info | an episode played through a flow (4a) — must: `story.flowMissing`, `story.unreachable`, `story.choiceNoWayOn`, `story.otherOwner` (does not block the import), `story.checkpointStep`, `story.mediaMissing`, `story.mediaUnreadable`, `story.pastEnd`, `story.syncOrder`; should: `story.imageNoAlt`, `story.longListening`, `story.wrongNowhere`, `story.syncUnmatched`, `story.mediaKind`, `story.questionRepeated`, `story.choiceWayOnTaken`; info: `story.mediaNoFile`, `story.vtt`, `story.noAudio`, `story.musicNeverStops`, `story.branchNoRejoin` | `guide-stories` 12.10 and the `knowledge-base` section "Episode flows and media on slides" |
+| `story.*` | must / should / info | episodes — `story.noNeeds`, `story.needsBoth` and `story.needsGap` for every episode, the rest for one played through a flow (4a) — must: `story.flowMissing`, `story.unreachable`, `story.choiceNoWayOn`, `story.otherOwner` (does not block the import), `story.checkpointStep`, `story.mediaMissing`, `story.mediaUnreadable`, `story.pastEnd`, `story.syncOrder`; should: `story.noNeeds`, `story.needsBoth`, `story.imageNoAlt`, `story.wrongNowhere`, `story.syncUnmatched`, `story.mediaKind`, `story.questionRepeated`, `story.choiceWayOnTaken`; info: `story.needsGap`, `story.mediaNoFile`, `story.vtt`, `story.noAudio`, `story.musicNeverStops`, `story.branchNoRejoin` | `guide-stories` 12.10 and the `knowledge-base` section "Episode flows and media on slides" |
 
 ## 10. Checklist
 
 - [ ] The base is good first: towers, variant groups, help after every mistake (`guide-good-world`).
 - [ ] Every bound question has `scope`, `owner` of the right kind, a `group` with a base member, the same `about` as that member.
 - [ ] No bound question in a base flow or a base `"explain"`.
-- [ ] Every segment and marker links its towers, groups and base slides; checkpoints every 5–15 minutes; no marker past the medium's end.
+- [ ] Every episode says `needs` (`[]` = open to everyone) and `introduces`; every linked group has a base question.
+- [ ] Every segment and marker links its towers, groups and base slides; no marker past the medium's end.
+- [ ] Questions and checkpoints inside the story are there because the story wants them, not to fill a quota.
 - [ ] Episodes, worksheets and sessions point at base content by `@name` — nothing copied.
 - [ ] Worksheet tasks: intermediate steps, final value with unit and tolerance, formula as `build` where useful, solution for the key.
 - [ ] A workspace (a problem with material and intermediate results): brief, task `needs` with independent starts, findings with a producing task, a deliverable — checked against `guide-workspaces`.

@@ -52,7 +52,7 @@ import { teachBaseOf, teachFlowOf, teachProblems, type TeachBase } from '../work
 import { readFlow, resolveFlow, type Flow } from '../flow';
 import { fieldDependencies, prerequisiteGraph } from '../prerequisites';
 import type { Dependency } from '../knowness';
-import type { KindDef } from '../schema';
+import { labelOf, type KindDef } from '../schema';
 
 export type LayerWeight = 'must' | 'should' | 'info';
 /** Ob ein Medium da ist und sich öffnen lässt — wie `media/mediaStore.ts` `MediaState`. */
@@ -97,7 +97,7 @@ export interface LayerPlan {
 }
 
 /* 2026-12-13 (Arbeitsräume, P3) — dazu die Grafiken: Material eines Arbeitsraums nennt sie (`layer.linkGone`). */
-const LAYER_DOCS = ['media', 'episode', 'worksheet', 'classsession', 'flow', 'qpath', 'graphic'] as const;
+const LAYER_DOCS = ['media', 'episode', 'worksheet', 'classsession', 'flow', 'graphic'] as const;
 type LayerDocKind = (typeof LAYER_DOCS)[number];
 const OWNER_KINDS: readonly OwnerKind[] = ['episode', 'worksheet', 'classsession'];
 
@@ -172,9 +172,12 @@ function stateOf(lib: CogitaLibrary, plan?: LayerPlan): State {
     const r = str(marks?._ref) || str(data?._ref);
     return `@${r === '' ? id : r}`;
   };
+  /* Arten und Einträge aus diesem Zapis kennt `lib.look` noch nicht: ihre Namen, Felder („prerequisite") und Beschriftungen aus dem Plan. */
+  const plannedKinds = new Map((plan?.kinds ?? []).map((k) => [k.id, k.def] as const));
+  const look = { ...lib.look, kind: (k: string) => plannedKinds.get(k) ?? lib.look.kind(k), entity: (e: string) => { const row = entities.get(e); return row === undefined ? lib.look.entity(e) : { id: row.id, kinds: [...row.kinds], data: { ...row.data } }; } };
   const entityLabel = (e: Row): string => {
     if (e.kinds.includes('question')) return str(e.data.prompt) || str(e.data.name) || e.id;
-    try { return lib.label({ id: e.id, kinds: [...e.kinds], data: { ...e.data } }) || e.id; } catch { return e.id; }
+    try { return labelOf({ id: e.id, kinds: [...e.kinds], data: { ...e.data } }, look) || e.id; } catch { return e.id; }
   };
   /* Der Lernweg: dieselbe Basis wie in der App (`teachBaseOf`), über den Einträgen und Abläufen nach dem Zapis; der Graph aus den
      Abhängigkeiten der Einstellungen und den Feldern der Einträge (wie `lib.prerequisites()`). */
@@ -183,9 +186,6 @@ function stateOf(lib: CogitaLibrary, plan?: LayerPlan): State {
     if (teachMemo !== null) return teachMemo;
     const deps = new Map<string, Dependency>();
     for (const d of lib.dependencies()) deps.set(`${d.parent}>${d.child}`, d);
-    /* Arten aus diesem Zapis kennt `lib.look` noch nicht: ihre Felder ("prerequisite") aus dem Plan. */
-    const plannedKinds = new Map((plan?.kinds ?? []).map((k) => [k.id, k.def] as const));
-    const look = { kind: (k: string) => plannedKinds.get(k) ?? lib.look.kind(k), entity: (e: string) => entities.get(e) ?? lib.look.entity(e) };
     for (const d of fieldDependencies(entities.values(), look)) deps.set(`${d.parent}>${d.child}`, d);
     const graph = prerequisiteGraph([...deps.values()].filter((d) => entities.has(d.parent) && entities.has(d.child)));
     const flowDocs = [...docs.get('flow')!].map(([id, data]) => ({ id, data }));
@@ -264,7 +264,7 @@ function linkedOf(state: State, kind: OwnerKind, data: Data, id: string): { towe
   const question = (q: string | undefined) => { const g = q === undefined ? undefined : state.question(q)?.group; if (g !== undefined) groups.add(g); };
   if (kind === 'episode') {
     const ep = readEpisode(id, data);
-    for (const x of ep.towers) towers.add(x);
+    for (const x of [...ep.towers, ...(ep.introduces ?? [])]) towers.add(x);
     for (const s of ep.segments) add(s.links);
     for (const m of ep.markers) add(m.links);
     for (const c of ep.checkpoints) for (const g of c.groups ?? []) groups.add(g);
@@ -454,7 +454,7 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
     const doc = docTitle('episode', d.id);
     const gone: string[] = [];
     const foreign: string[] = [];
-    for (const x of ep.towers) if (state.entity(x) === undefined) gone.push(what('tower', x));
+    for (const x of [...ep.towers, ...(ep.needs ?? []), ...(ep.introduces ?? [])]) if (state.entity(x) === undefined) gone.push(what('tower', x));
     /*
       2026-12-13 (Geschichten) — ein Odcinek, der einen Ablauf spielt: seine Haltepunkte stehen nach Schritten, seine Medien an den Schritten.
       Hier nur, was für jeden Odcinek gilt (Türme, gestellte Fragen, Stand beim Verfassen); den Rest prüfen die Prüfungen der Geschichten.
@@ -718,20 +718,6 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
     baseChanged('classsession', d.id, cs.authored);
   }
 
-  /* -- Fragenwege (P3-3): ein Schritt {"episode"} / {"worksheet"} auf ein Dokument, das es nicht gibt ----------------------------------- */
-  for (const d of state.docs('qpath')) {
-    if (!state.own(d.id)) continue;
-    const gone: string[] = [];
-    for (const s of Array.isArray(d.data.steps) ? d.data.steps : []) {
-      if (!isObject(s)) continue;
-      for (const kind of ['episode', 'worksheet'] as const) {
-        const v = str(s[kind]);
-        if (v !== '' && state.doc(kind, v) === undefined) gone.push(what(kind, v));
-      }
-    }
-    if (gone.length > 0) add('layer.linkGone', 'must', t('worldChecks.layer.linkGone.message', { doc: docTitle('qpath', d.id), list: listOf(gone, 8), count: gone.length }), [d.id], state.docRef('qpath', d.id));
-  }
-
   /* -- 2026-12-13 (Geschichten, P4) — Abläufe eines Odcinek, Medien an Schritten (`storyChecks.ts`, derselbe Stand) ------------------- */
   storyIssues({
     docs: (kind) => state.docs(kind),
@@ -742,7 +728,8 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
     own: (id) => state.own(id),
     docRef: (kind, id) => state.docRef(kind, id),
     label: (id) => state.ref(id).label,
-    mediaState
+    mediaState,
+    needs: (id) => state.teach().needs(id)
   }, (code, weight, message, ids, entity, fixParams) => add(code, weight, message, ids, entity, fixParams), bindings);
   return out;
 }
@@ -765,8 +752,7 @@ export function layerProblems(lib: CogitaLibrary, plan: LayerPlan, media?: Layer
     for (const g of [readGroup(e.data.group), readGroup(lib.entity(e.id)?.data.group)]) if (g !== undefined) touched.add(`group:${g}`);
   }
   /* Ohne eine Spur der Schichten im Plan und in der Baza: nichts zu prüfen (alte Bazy bleiben so schnell wie bisher). */
-  const layered = plan.docs.some((d) => d.kind === 'media' || d.kind === 'episode' || d.kind === 'worksheet' || d.kind === 'classsession'
-      || (d.kind === 'qpath' && Array.isArray(d.data.steps) && d.data.steps.some((s) => isObject(s) && (s.episode !== undefined || s.worksheet !== undefined))))
+  const layered = plan.docs.some((d) => d.kind === 'media' || d.kind === 'episode' || d.kind === 'worksheet' || d.kind === 'classsession')
     || plan.entities.some((e) => e.data.scope !== undefined || e.data.owner !== undefined)
     /* 2026-12-13 (Geschichten) — ein Ablauf mit Medien an Schritten oder "use": "episode" (`storyChecks.ts`). */
     || plan.docs.some((d) => d.kind === 'flow' && flowHasStory(d.data))

@@ -144,12 +144,12 @@ try {
     const { lines } = student(only({ hideFlows: [gabel.id] }));
     assert.equal(lines.lines.has(gabel.id), false);
     assert.equal(m.classWorldInput(input, world, net, null, L), null);
-    assert.ok(m.onlyEmpty(only({})) && !m.onlyEmpty(only({ hideSigns: ['x'] })));
+    assert.ok(m.onlyEmpty(only({})) && !m.onlyEmpty(only({ hideFlows: ['x'] })));
   });
   await check('5. "only" with exceptions only is read; empty lists are left out of the JSON', () => {
-    const o = m.readLandscapeOnly({ hideSections: [{ flow: 'F', step: 's1' }, { flow: 'F', step: 's1' }, { flow: '', step: 'x' }], hideSigns: ['p1'] });
-    assert.deepEqual(o, { tags: [], places: [], withBase: true, hideSections: [{ flow: 'F', step: 's1' }], hideSigns: ['p1'] });
-    assert.deepEqual(m.onlyJson(o), { tags: [], places: [], withBase: true, hideSections: [{ flow: 'F', step: 's1' }], hideSigns: ['p1'] });
+    const o = m.readLandscapeOnly({ hideSections: [{ flow: 'F', step: 's1' }, { flow: 'F', step: 's1' }, { flow: '', step: 'x' }], hideSigns: ['p1'] }); /* "hideSigns" of the old question paths is ignored */
+    assert.deepEqual(o, { tags: [], places: [], withBase: true, hideSections: [{ flow: 'F', step: 's1' }] });
+    assert.deepEqual(m.onlyJson(o), { tags: [], places: [], withBase: true, hideSections: [{ flow: 'F', step: 's1' }] });
     assert.equal(m.readLandscapeOnly({ tags: [], hideFlows: [] }), null);
   });
   await check('5. exceptions survive export (flow as @name, step kept) and a second import (back to ids)', async () => {

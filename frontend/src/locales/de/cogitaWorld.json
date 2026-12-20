@@ -161,7 +161,6 @@
     },
     "explore": "Erkunden",
     "conquerDirect": "Direkt erobern",
-    "askButton": "? {name}",
     "roadButton": "→ {name}",
     "conquerFully": "Ganz erobern"
   },
@@ -394,18 +393,6 @@
     "stay": "Als Teil der Seite lassen"
   },
   "paths": {
-    "status": {
-      "new": "nicht begonnen",
-      "going": "unterwegs",
-      "done": "erledigt"
-    },
-    "go": "Erkunden",
-    "checkNow": "Prüfe dich",
-    "checkTitle": "Prüfung: {name}",
-    "passed": "Erledigt — du kannst diese Frage jetzt beantworten.",
-    "notPassed": "Noch nicht alles richtig — du kannst es noch einmal versuchen.",
-    "done": "Erledigt — du kannst diese Frage beantworten.",
-    "deeper": "Tiefer: {name}",
     "modeSelfSays": "Die Pfade für das Lernen allein — wie deine Schüler sie selbst sehen.",
     "modeLessonSays": "Die Pfade für den Unterricht — nur sichtbar, während du unterrichtest (und für die Klasse, die dir folgt)."
   },

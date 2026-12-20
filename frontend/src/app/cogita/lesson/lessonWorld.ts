@@ -1,6 +1,6 @@
 /**
  * 2026-11-22 (I11) — DIE WELT, IN DER EINE STUNDE GEPLANT WIRD: dieselbe wie die der Weltkarte (`WorldLandscape.tsx`): die Orte nach
- * dem Widok mit `"style": "world"` (sonst abgeleitet), ihre Linien, die Stufen der Baza, die Wege zu einer Frage. Kein eigener
+ * dem Widok mit `"style": "world"` (sonst abgeleitet), ihre Linien, die Stufen der Baza. Kein eigener
  * Graph — nur zusammengesetzt, was die Karte auch nimmt.
  */
 
@@ -10,7 +10,6 @@ import { readView } from '../views';
 import { readWorld } from '../worldmap/wmGraph';
 import { placeKindsOf, worldInputOf } from '../worldmap/wmInput';
 import { linesOf } from '../worldmap/wmLines';
-import { readPath, type QPath } from '../worldmap/wmPaths';
 import { effectiveWorld, ownWorld } from '../worldmap/wmRuns';
 import type { WorldSettings } from '../worldmap/wmState';
 import type { Lines, World } from '../worldmap/wmTypes';
@@ -19,7 +18,6 @@ export interface PlanWorld {
   readonly world: World;
   readonly lines: Lines;
   readonly settings: WorldSettings;
-  readonly paths: readonly QPath[];
 }
 
 export function planWorld(lib: CogitaLibrary, cards: readonly Card[]): PlanWorld {
@@ -32,7 +30,6 @@ export function planWorld(lib: CogitaLibrary, cards: readonly Card[]): PlanWorld
   const eff = effectiveWorld(lib.settings().levelsSetup, ownWorld(undefined));
   return {
     world, lines,
-    settings: { levels: eff.levels, knownShare: eff.knownShare, openAt: eff.openAt },
-    paths: lib.docs('qpath').map((e) => readPath(e.id, e.data))
+    settings: { levels: eff.levels, knownShare: eff.knownShare, openAt: eff.openAt }
   };
 }

@@ -2,7 +2,7 @@
   "format": "recreatio.cogita.course",
   "version": 1,
   "name": "Skąd się bierze deszcz — opowieść",
-  "description": "Przykład opowieści, która liczy się w Cogicie: jedna jednostka (lekcja), która wymaga tematu „Stany skupienia wody” (dopóki go nie umiesz, opowieść jest zamknięta i pokazuje, czego brakuje), początek, rozwidlenie na trzy drogi i krok, który je łączy; trzy pytania (po jednym na drogę, „about” — tylko tematy, nigdy lekcja), na końcu przegląd z tymi samymi trzema pytaniami (licznik „opowiesc.przeglad”, cel „przeglad”: dopiero zdany przegląd opuszcza lekcję do doliny), przebieg, który JEST prezentacją ze strony („przyklad-opowiesc-strona.json”), krajobraz lekcji i widok, który pokazuje tematy dopiero po ukończonej opowieści. Najpierw utwórz stronę (sam adres), wpisz go w \"presentation\" przebiegu, zaimportuj ten plik, potem stronę z id bazy i przebiegu.",
+  "description": "Przykład opowieści, która liczy się w Cogicie: jedna jednostka (lekcja), która wymaga tematu „Stany skupienia wody” (dopóki go nie umiesz, opowieść jest zamknięta i pokazuje, czego brakuje), początek, rozwidlenie na trzy drogi i krok, który je łączy; trzy pytania (po jednym na drogę, „about” — tylko tematy, nigdy lekcja), bez powtórki na końcu (ukończona opowieść opuszcza lekcję do doliny, a pytania wracają w powtórkach), przebieg, który JEST prezentacją ze strony („przyklad-opowiesc-strona.json”), krajobraz lekcji i widok, który pokazuje tematy dopiero po ukończonej opowieści. Najpierw utwórz stronę (sam adres), wpisz go w \"presentation\" przebiegu, zaimportuj ten plik, potem stronę z id bazy i przebiegu.",
   "kinds": [
     {
       "ref": "@opowiesc/lekcja",
@@ -45,11 +45,7 @@
       "name": "Skąd się bierze deszcz",
       "look": "scenes",
       "presentation": "<adres strony z prezentacją, np. c/abcd1234>",
-      "unit": "@opowiesc/lekcja/deszcz",
-      "review": "przeglad",
-      "goals": [
-        { "id": "przeglad", "title": "Przegląd zdany (3 z 3)", "condition": { "type": "value", "value": "opowiesc.przeglad", "op": "ge", "than": 3 } }
-      ]
+      "unit": "@opowiesc/lekcja/deszcz"
     }
   ],
   "views": [

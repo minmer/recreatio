@@ -1,6 +1,10 @@
 # The guide: what a good world is
 
-*Guide `guide-good-world` for every AI agent that builds or improves a knowledge world in Recreatio/Cogita. State: 11 December 2026 (layers: episodes, worksheets and class sessions over the same towers, context-bound question variants, 1.7a and `guide-layers`; roads, the common part and what completing a hexagon needs; an opening task about the path's own tower counts and needs no warning, 1.6; stories told, not summarised; two sources per disputed claim; web footnotes, 1.5; the "I know it" road asks all questions with help, 1.6; zero import errors ≠ quality, 1.9; ask the owner first, 1.0a; every self-study path opens with an introductory screen and a choice of road, 1.6; every wrong answer reaches its own explaining slide, 1.6; a conquest asks 8–12 units thanks to variant groups, 1.3; self-study and teaching paths are never mixed, 1.7). Read it before building or improving a world; the format guides give the exact syntax. The numbers I2 … I12 in the text name app features — the key is at the end.*
+*Guide `guide-good-world` for every AI agent that builds or improves a knowledge world in Recreatio/Cogita. State: 20 December 2026. Read it before building or improving a world; the format guides give the exact syntax. The numbers I2 … I12 in the text name app features — the key is at the end.*
+
+> **The model in four sentences (the owner, 20 December 2026).** **Towers** are where knowledge is tested: a small piece of knowledge, conquered by answering, kept by reviews — testing and repetition happen there and nowhere else. **Paths** between the towers are the reference work: one good teacher explains to one person in small portions, on one way, and stops when the thing is explained. **Stories** are the level above: they run through several towers, state what they need and what they introduce like a tower does, take any form (told, heard, watched, played), and may ask or not ask on the way; after a story the app always offers the same three ways to check. **There are no question paths** (`paths`, the signpost "?") any more.
+>
+> *What changed on 20 December 2026:* no required opening with a choice of road and no closing block on a path (1.6; `path.noOpening` and `path.longClosing` are gone, `path.roads` and `path.repeatsAtEnd` are new); `needs` and `introduces` on every episode and the three ways after a story (1.7a, `guide-stories`); question paths removed (1.8).
 
 ## 1.0 How to use this guide
 
@@ -24,10 +28,10 @@ No world can be good without knowing for whom it is built and in what situation 
 9. **Level of detail:** what must be known exactly (dates, numbers, quotations, formulas), and what must be understood?
 10. **What is one tower in this material** (a thought, a scene, a lesson), and in which orders should the learner be able to walk it (the order of the source, persons, topics — 1.2a)?
 11. **Anything that deserves special attention?**
-12. **How should a path open:** what does the introductory screen say, and which roads does it offer (1.6)?
+12. **Which stories** should run through the world, in which form (told, a podcast, a film, a game), and who may start them without knowing anything yet (1.7a)?
 13. **Anything else** the owner wants to add or ask?
 
-Do **not** ask what happens after a mistake: that is fixed for every world (1.6).
+Do **not** ask what happens after a mistake, how a path opens or how it ends: that is fixed for every world (1.6).
 
 **Store the answers.** They go into your builder's notes and into the world itself: the base setting `settings.audience` (a free text, at most 4,000 characters; Settings → „Dla kogo i w jakiej sytuacji”, or `"audience"` in the course's `settings`). `get_knowledge_setup` returns it, so an agent who improves the world later finds it first.
 
@@ -37,7 +41,7 @@ A good world brings a learner **as fast as possible, but safely,** to knowledge 
 
 1. **Every tower is one step forward, of roughly equal size.** It is neither a trivial definition nor several new ideas at once.
 2. **One path leads to one tower, always.** A path may also end at an outer fork that leads to several towers. A path never runs through several towers.
-3. **The main way is short.** Help, other explanation forms and depth sit beside it and appear only when they are needed or chosen. The learner decides at the start how much help he wants (1.6).
+3. **One way, and it is short.** A path offers one way, in small portions. Help, other explanation forms and depth sit beside it and appear only when they are needed (1.6).
 4. **Errors steer the way.** Every wrong answer leads to an explanation written for it; every frequent error has its own (1.6).
 5. **Nothing is copied.** Each fact, question and explanation exists once and is linked wherever it is needed.
 6. **The computer grades every question.** There is no self-assessment.
@@ -52,19 +56,18 @@ A good world brings a learner **as fast as possible, but safely,** to knowledge 
 | Area (Dziedzina) | kind with `"structure": "up"` hierarchy | colour, not a border | orientation, placement by area |
 | Tag | hierarchical label on towers (see 1.8) | filter, slice of the map | competition, stage, thread |
 | Path for | `"use"` at the top of a path (flow): `"self"` for self-study paths, `"lesson"` for teaching paths (1.7) | the line exists only in its mode | the two kinds of paths |
-| Tower (Temat nauki) | one entry | pillar | one step; conquered in one run |
+| Tower (Temat nauki) | one entry | pillar | one step; the only place where knowledge is tested and repeated; conquered in one run |
 | Block (rare) | field with `"part": "up"` | disc with towers on it | a large topic made of parts |
 | Question | kind `question`, `about` = tower | dot on the line | tests the tower; the card belongs to the question |
 | Variant group | `"group": "<name>"` on questions of one step | nothing | variants of one step count as one unit (1.3) |
 | Class question | kind `question`, `"use": "lesson"`, **no** `about` | dot on a teaching line | a vote or prediction in a lesson; never in a tower, never counted |
 | Slide | slide kind; "wyjaśnia" = tower (empty for a road slide) | dot on the line | explains |
 | Unit (Jednostka) | one per path, "Wymaga" = ticket | start and ticket of the line | what must be known before the path |
-| Path (flow) | `flow` with `unit` | line | the way to one tower |
+| Path (flow) | `flow` with `unit` | line | the explanation that leads to one tower — the world's reference work |
 | Outer fork | `choice` whose branches lead to different towers | interchange node | choosing a direction |
 | Deepening | `detour` to another path, also into another world (`@@handle:`) | loop at the line | "Do you want to know more?" |
-| Question path | `paths` | signpost "?" | a real question answered in 3–8 steps |
 | Placement | `explore` | one step | finds what the learner already knows |
-| Episode (narrative layer) | `episodes`: segments or one file with markers, checkpoints; `media` | not a place; listed in the towers' panels | a story, podcast or film through many towers (1.7a) |
+| Episode (a story) | `episodes`: `needs`, `introduces`; a flow, segments or one file with markers; `media` | its route through the towers; listed in their panels | the level above the paths: a story, podcast, film or played story through several towers (1.7a) |
 | Worksheet | `worksheets`: shared data, phases, tasks with steps | not a place; listed in the towers' panels | a printable task sheet, also played in the app (1.7a) |
 | Class session | `classSessions`: items in order | nothing | what a presenter shows in a lesson (1.7a) |
 | Context-bound variant | question with `"scope": "narrative"`, `"worksheet"` or `"class"` and `"owner"`, in a group with a base member | nothing | the story's concrete case; counts for the group, asked only in its owner (1.7a) |
@@ -86,8 +89,8 @@ Build at least these dimensions over one set of towers:
    - **Blocks** (`"part": "up"`) when a large part has its own parts.
    - **Deeper paths** through `detour` (`optional: true`) for the details — the ladder of paths in 1.6.
 2. **Threads across the order.** Get to know several scenes by following one line through them:
-   - **a main character** ("Achilles from the quarrel to Priam's tent", "Peter in the Gospels") — a question path (`paths`) whose steps visit the scenes where the person acts, and a tag for the person;
-   - **a topic** that jumps through the source ("Rage in the Iliad") — a question path or a tag, and **joining towers** that compare scenes ("Wymaga" names two scenes that do not build on each other).
+   - **a main character** ("Achilles from the quarrel to Priam's tent", "Peter in the Gospels") — a story (`episodes`, 1.7a) through the scenes where the person acts, and a tag for the person;
+   - **a topic** that jumps through the source ("Rage in the Iliad") — a story or a tag, and **joining towers** that compare scenes ("Wymaga" names two scenes that do not build on each other).
 3. **Bridges** to other books and worlds (1.6) — the same scene seen from another source.
 
 **Rules.**
@@ -112,7 +115,7 @@ Build at least these dimensions over one set of towers:
 
   Use `levelsSetup` with exactly these two rules and `openAt: 1` in every new world. A world that has another setting (for example three levels: 75/85/95 %) keeps it until the owner decides; when you improve it, ask: "Switch to two levels, or keep three?"
 - **No mock tests.** Do not build a "mock test" revision or tower: conquering a tower is the test.
-- **Spiral.** A topic may have several towers above each other: everyday, precise, orders of magnitude (field "Stopień dokładności" in Fizyka). A question path may visit a tower again at a higher level (`"level": 2`).
+- **Spiral.** A topic may have several towers above each other: everyday, precise, orders of magnitude (field "Stopień dokładności" in Fizyka).
 - **Subjects that start with calculation** first get towers without formulas, starting from an everyday experience (the seesaw); the question asks why it happens or what changes, never about the experience itself.
 
 ## 1.4 Questions
@@ -147,14 +150,14 @@ Build at least these dimensions over one set of towers:
 
 - **One thought per slide.** A task or explanation slide is short: usually 1–4 sentences, short sentences and concrete nouns. A slide that tells a story or discusses a text may be clearly longer if it stays understandable and is not overloaded. The measure is whether it holds the learner. (`slide.long` is only a hint, info.)
 - **Stories are told, not summarised.** The brevity rules of this guide (one thought, short main way, short overviews) are for explanations and tasks. A legend, an event or a scene is told: who, where, what happened, what was said, how it ended — usually 80–200 words, split over two or three slides when it is longer. A one-sentence summary of a story ("Nicholas secretly gave three girls a dowry") is a defect, not brevity. Good: "A ruined man in Patara could not give his three daughters a dowry, and without one they had no future. One night Nicholas threw a bag of gold through his window and left unseen. He came back for the second daughter. The third time the father ran out after him and caught him; Nicholas asked him to tell no one."
-- **Alternate.** One or two slides, then one or two questions about exactly those slides. Never more than three slides or two questions in a row (except in the closing block, 1.6). The question comes right after the slide that prepares it.
+- **Alternate.** One or two slides, then one or two questions about exactly those slides. Never more than three slides or two questions in a row, and never a block of questions at the end (1.6). The question comes right after the slide that prepares it.
 - **Anchor first.** Start with 3–5 landmarks and add 2–3 things at a time. Give the full list or order only at the end. Leaving out a detail is better than burying the learner.
 - **An entry specific to the subject,** not one template for every topic: each book or field has its own key (Mateusz through five speeches, Łukasz through the journey); the plan and the towers grow out of it.
 - **One line, without hesitation.** Do not write "nie jest pewne" or "komentarz nie rozstrzyga". Choose the best-founded reading and tell it consistently. Disputed points go to one slide "Dla dociekliwych" at the end.
 - **Concrete and relational.** Join every precise term to an everyday picture and say what it changes between the people or things involved.
 - **Read as the learner.** Before delivering, read every slide as the learner stored in `settings.audience` (age, what he brings). Every word this learner might not know — in a religious subject for learners without religious background: council, cult, relics, hagiography, archimandrite — is explained at its first use or replaced.
 - **Terms.** Explain a difficult term at its first use, in the same tower or in a required tower. A term that is itself a concept gets its own tower. "Pamiętasz", "znasz już" and "jak wiesz" are allowed only when the knowledge is in the prerequisite chain. Keep one register for the audience (1.0a). Cut asides that add nothing.
-- **No meta-text.** Not "kliknij dalej", "to już nie cytat, lecz ćwiczenie", "wspólny mianownik" or "trzymaj się tego, co mówią źródła". **Exception:** the opening screen of a path (1.6) may and should say what each road means ("If you know this already, choose … : you get all the questions, and an explanation after every mistake").
+- **No meta-text.** Not "kliknij dalej", "to już nie cytat, lecz ćwiczenie", "wspólny mianownik" or "trzymaj się tego, co mówią źródła". The introduction of a path (1.6) says what the path explains, not how the app works.
 - **Comparisons.** Never list parallels such as "X — Y; A — B" without context. Each comparison gets its background (who, what situation), the exact quote, and one sentence on what the two sides share.
 - **Sources.**
   - Use sources whenever they exist. Working without sources needs the owner's explicit instruction.
@@ -183,20 +186,23 @@ Build at least these dimensions over one set of towers:
 - Use stable step `id`s (for example `s<key>`) so that learners' positions survive re-imports.
 - A road slide (no tower) belongs to the way onward.
 
-**The opening of a path** (required for every self-study path; `get_world_checks`: `path.noOpening`).
-- **The first screen is introductory and holds no task.** One or two sentences on where the learner stands (only what the prerequisite chain gave him), then what he will discover **on this path**: a concrete list with as many items as the path really has — one or ten.
-- **A path is a path, a tower is a tower.** The opening speaks about the path ("Na tej drodze: …"), never "W tej wieży". The tower is what is conquered afterwards.
-- **Under the text the learner chooses his road:** the first step is a `choice` with `"of"` = this slide and `"hold": true`; no separate describing slide. This choice is about what the learner brings, so it does not contradict the rule against asking "Jak mam to opowiedzieć?" before a difficulty appears (below).
-- **The roads follow from the material and the intake answers** (1.0a, question 12), not from a template. Physics: "Spróbuję bez pomocy" / "Wytłumacz mi krok po kroku". A set book: "Czytałem już" / "Jeszcze nie czytałem". A story or biography: the main line, plus the offer to hear the story of a second or third person. The learner decides for himself.
-- **The road for someone who already knows — recommended: all questions, help after each mistake.** Both roads run over the same steps. The choice option sets a value (`"actions": [{"type": "set", "value": "<path>.znam", "to": 1}]`; the other option sets it to 0), and every main slide carries `"skipWhen": {"type": "value", "value": "<path>.znam", "op": "ge", "than": 1}`. The learner who knows gets every question of the path without the main slides, and every wrong answer still leads to its help slide. `skipWhen` accepts every condition, `value` included. Do not build separate question copies per road: a copy on only one road does not count toward completing the hexagon (below).
-- **Short alternative** (only where the owner wants it, on short paths — one lucky answer counts as proof of the whole path): on the second screen one announced task that does not count — a `question` step with `"predict": true` on a path with `"use": "self"`. Right → a short confirmation → the closing questions. Wrong → one calm sentence → the explanation from the start. The other road goes straight to the explanation. Use a question that is not asked again on the same path. On a self-study path such a step is the opening task, not a class question: the import does not ask for it on every road, and `question.classInTower` does not report it.
-- **An opening task that counts** ("Spróbuję bez pomocy" → a real question → right: straight to the closing questions; wrong: on to the main line): write it as an ordinary `question` step whose question has `"about"` = the path's own tower (its `unit`, or what the path's shared closing questions are about). It counts for the history, the knowness and the conquest of that tower like every answer, and it does not have to lie on every road — the import gives no "only on some roads" warning for it. For a question about something else on one road only, mark the step `"optional": true` when that is intended.
+**A path is the world's reference work.** It is written like a good teacher who explains to one person, calmly and in the order that makes the thing clear. It is the lowest level of the world: whoever wants to know how something works walks or opens the path. It does not test and does not repeat — the tower does (1.3).
+
+**Small portions.** One or two slides that explain, then one question about exactly that, sometimes two; then the next portion. A wrong answer leads to help and an easier question (below), never to the same question again.
+
+**One way.** A path has one way from its start to its tower.
+- **Start with the thing itself.** A path may begin with one introductory slide (a `show` step, without any choice): one or two sentences on where the learner stands — only what the prerequisite chain gave him — and what this path explains. It speaks about the path ("Na tej drodze: …"), never "W tej wieży". Leave it out where the first slide is clear by itself.
+- **No fork at the start by default,** no "I know it / explain it to me", no first task before the explanation. Who already knows goes to the tower and conquers it; placement and `skipWhen` (below) shorten the way for him without asking.
+- **Two, rarely three ways** only when the material itself has them (two methods of the same calculation, the same scene told by two witnesses): a `choice` with `of` and `hold`, whose branches rejoin. `get_world_checks` notes every fork on a self-study path (`path.roads`, info; `should` above three options): keep it only where you can say why.
+- **What the learner already knows is skipped** without a question: `"skipWhen": {"type": "know", …}` on a main slide; every condition works, `value` included.
+
+**The end.** A path ends with the question of its last portion, or with the slide after it when the thought needs one. **No closing block, no summary quiz, no `review` step, no question asked again** — neither itself nor another variant of its group. The tower tests what the path explained. `get_world_checks`: `path.repeatsAtEnd`.
 
 **Roads, the common part and completing the hexagon** (how the app decides; `mountain.ts`).
-- **A road** is one way from `start` to an end. Roads are decided **only at `choice` steps** — one road per option (an option that returns to the same choice, such as "Sprawdź, ile już umiesz", is a detour, not a road). Exits of a question (`right`, `wrong`, `wrong:<tag>`, `partial` …), conditions and `skipWhen` do **not** create roads: their branches belong to the road they are on.
-- **The common part** = the steps that lie on every road. A step is in it when every option of every choice before it leads to it (a question reached only through `right` of the opening task is not, but the closing questions after the roads rejoin are).
-- **Completing the hexagon** requires only the common part: every question there known (or the learner went through to an end and reached the goals — the `review` step, when there is one, checks those same questions). Questions on one road never block completion and never have to be answered on the other road.
-- **Every answer counts** wherever it is given: for the learner's history, for the knowness of its card, and — through the question's `"about"` — for the conquest of its tower. The warning „Pytanie … leży tylko na niektórych drogach" appears only for a question on some roads that is neither about the path's tower (as above) nor marked `"optional": true` (or `"predict": true`).
+- **A road** is one way from `start` to an end. Roads are decided **only at `choice` steps** — one road per option (an option that returns to the same choice is a detour, not a road). Exits of a question (`right`, `wrong`, `wrong:<tag>`, `partial` …), conditions and `skipWhen` do **not** create roads: their branches belong to the road they are on.
+- **The common part** = the steps that lie on every road. A step is in it when every option of every choice before it leads to it (on a path with one way: all of them, except help).
+- **Completing the hexagon** requires only the common part: every question there known (or the learner went through to an end and reached the goals). Questions on one road never block completion and never have to be answered on the other road.
+- **Every answer counts** wherever it is given for the learner's history and for the knowness of its card. The conquest of a tower (through the question's `"about"`) needs answers given elsewhere than on the tower's own path — in its run, a review, a story (1.8a). The warning „Pytanie … leży tylko na niektórych drogach" appears only for a question on some roads that is neither about the path's tower nor marked `"optional": true` (or `"predict": true`).
 
 **Two kinds of branching.**
 
@@ -204,7 +210,7 @@ Build at least these dimensions over one set of towers:
 |---|---|---|
 | Where | inside a path | a place on the map |
 | Branches | rejoin; same target tower | lead to different towers |
-| For | the roads of the opening, help after errors, another explanation form, skipping what is known, chapters in free order | choosing a direction |
+| For | help after errors, another explanation form, skipping what is known, chapters in free order; rarely two ways to the same thing | choosing a direction |
 | How | `choice` with `of` and `hold`, `onWrong`, `wrong:<tag>`, `partial`, `rightOnRetry`, `onRight.skip`, `skipWhen`, `chapters` | `choice` with `of` (describing slide) and `hint` per option; `condition` as ticket |
 | Map | small loop at the tower; help never counts | interchange with branches |
 
@@ -217,14 +223,13 @@ Build at least these dimensions over one set of towers:
 - **Checks:** `path.wrongSameAsRight` (a question whose `wrong` reaches the same step as `right`, without help), `mistakeTag.noHelp` (error tags that no help answers), `path.helpRepeatsMain` (help that shows a slide of the main path; the import also warns `repeatsMain`). Link help slides to the tower of the question, or the import warns.
 
 **The adaptive core of every path** (the pattern is `example-adaptive`):
-1. The opening (above).
-2. Short text, question, and on a wrong answer the help above. If an understanding question is answered correctly, `onRight.skip` may drop basic slides.
-3. For `many`, `match` and `order`: `partialAt: 0.5` with a `partial` edge to a help step (`remedial: true`).
-4. At the end, `{"type": "session", "since": "<first step>", "wrong": {"op": "ge", "than": 3}}` leads to a recap slide (`remedial: true`).
-5. Closing block: 2–4 questions that connect the steps, each with a worked solution in its `"explanation"`, then a summary. After the summary there is nothing; the tower handles reviews. A `review` step is optional.
+1. Short text, question, and on a wrong answer the help above. If an understanding question is answered correctly, `onRight.skip` may drop basic slides.
+2. For `many`, `match` and `order`: `partialAt: 0.5` with a `partial` edge to a help step (`remedial: true`).
+3. Before the last portion, `{"type": "session", "since": "<first step>", "wrong": {"op": "ge", "than": 3}}` leads to a recap slide (`remedial: true`).
+4. The question of the last portion, with a worked solution in its `"explanation"`. Then the path is over; the tower tests and repeats.
 
 **Explanation forms, not copies.**
-- Do not build three complete copies of a path for children, school and adults, and do not ask "Jak mam to opowiedzieć?" before anything has happened (the opening's choice asks what the learner brings, which is different).
+- Do not build three complete copies of a path for children, school and adults, and do not ask "Jak mam to opowiedzieć?" before anything has happened.
 - Keep one short main way. Offer another explanation **where a difficulty appears**, after a wrong answer: `wrong:<tag>` → a `choice` with `of` and `hint`, whose branches are help steps (`remedial: true`) that rejoin. Name each form by what the learner gets: "Z przykładem", "Krok po kroku", "Krótko". All forms use the same facts and questions.
 
 **The ladder of paths.** Overview ("Kim był ksiądz Bosko?") → short stage paths → deeper paths through `detour` (`optional: true`). At most 3 levels inside each other, and no cycles. Keep overviews short.
@@ -252,19 +257,17 @@ A lesson for a class is prepared **entirely differently** from a path one walks 
 | Who | one learner on their own | the teacher leads, the class follows live on their devices or the projector |
 | Mode in the app | "Uczę się" (every learner) | "Prowadzę" in the ☰ menu of the world map (teacher or administrator role in the class area) |
 | Paths | `"use": "self"` at the top of every self-study path | `"use": "lesson"` at the top of every teaching path |
-| Order | the opening, explain, then ask | ask first (a vote), then explain the errors the class showed |
-| Answers count | yes; only the opening task (`predict`) does not | the class questions never count; tower questions answered in the lesson count for each student |
+| Order | explain, then ask, portion by portion | ask first (a vote), then explain the errors the class showed |
+| Answers count | yes (they start the review clock; the tower is conquered only by its own run, 1.8a) | the class questions never count; tower questions answered in the lesson count for each student |
 | Towers | the same towers, at the same places | the same towers, at the same places |
 
 On the world map the towers stay; only the lines change with the mode. A path without `"use"` is shown in both modes — do not build such paths any more. A student alone never sees a teaching path.
 
 **Self-study path** (every tower needs one; without it a learner alone never reaches the tower):
 ```
-opening screen (no task) + choice of road
-  "I know it" → announced task (predict, does not count) → right: confirmation → closing questions
-                                                         wrong: one sentence → the explanation
-  "explain"   → short text → question → right: on   wrong: own help slide → easier check → on
-→ closing questions → summary
+(an introductory slide, where it helps)
+→ one or two slides → question → right: on   wrong: own help slide → easier question of the group → on
+→ the next portion, in the same way … → the question of the last portion → the tower
 ```
 
 **Teaching path** (`"use": "lesson"`, through the same towers):
@@ -283,11 +286,10 @@ short situation (without the answer) → class question: everyone votes ("predic
 
 | Role | Where | Counts |
 |---|---|---|
-| Opening task | second screen of the "I know it" road, `predict` on a `"use": "self"` path | no |
 | Class question (vote, prediction) | teaching path, before the explanation | no — and it is in no tower |
 | Understanding question | right after the slide | yes |
 | Check after help | after an error, easier (same group) | yes |
-| Closing questions, exit ticket | end of the path | yes |
+| Exit ticket | end of a **lesson** (teaching path or session); a self-study path has none | yes |
 | Key question | placement, gaps | yes |
 
 **Choosing what to build.**
@@ -299,19 +301,23 @@ short situation (without the answer) → class question: everyone votes ("predic
 
 **Projector rule.** Every teaching path can be led on a projector: each slide is understandable without clicking, and each question fits on the screen. A lesson ends with three individual tower questions (exit ticket).
 
-## 1.7a Layers: episodes, worksheets and class sessions (11 December 2026)
+## 1.7a Stories, worksheets and class sessions
 
-The towers and their question groups are the **one core** of a world. Besides the base (towers, slides, self-study and teaching paths), a world may have **layers** that walk through the same core differently — read `guide-layers` before building one:
+The towers and their question groups are the **one core** of a world. Above the towers and their paths, a world may have **layers** that walk through the same core differently — read `guide-layers` before building one, and `guide-stories` for a story:
 
-- **Episodes** (narrative layer): an audio play, film or story of slides that carries the learner through **several towers in one go**, with checkpoints ("Check what stuck" / "Keep listening") that ask the groups linked so far. Help after a wrong answer always comes from the base.
+- **Stories** (`episodes`) are the level above the paths: they span **several towers**, and several stories may run through the same towers. Everything goes that tells: a novel, an audio play, a podcast, a film, a story the learner plays.
+  - **A story has prerequisites and introduces new knowledge, like a tower:** `"needs": ["@tower", …]` and `"introduces": ["@tower", …]` on every episode. `"needs": []` says that it is open to everyone — a good first story of a world is. The app shows "Najpierw: …" where something is missing (a hint, never a lock), puts the story on the map and into the panels of its towers. `get_world_checks`: `story.noNeeds`, `story.needsBoth`, `story.needsGap`.
+  - **Questions inside a story are optional.** A played story asks and reacts ("Sowa z rysą"), a podcast only tells. Neither is better and no check pushes either; choose what the story needs, with the owner.
+  - **After every story the app offers the same three ways,** computed from the story's links — the author writes nothing: all question groups linked to the story; only those answered wrongly in it or not asked yet; nothing. A group answered correctly in the story is not asked again on the second way.
+  - A story never replaces the paths: help after a wrong answer comes from the base, and who wants to look something up goes to the path.
 - **Worksheets**: a printable sheet (A4, answer key separately) that the app also plays, phone first — intermediate steps, number + unit with tolerance, formulas from blocks, self-check.
 - **Class sessions**: an ordered list of items a presenter shows (slides, a path, part of an episode, a worksheet phase, class questions).
 
 Rules that keep the world good:
 - **The base comes first and stays the fallback.** A layer without good base help after mistakes is worse than none.
 - **Nothing is copied** (1.1, 5): layers point at towers, groups, slides and questions by `@name`.
-- **Knowledge is per group.** A story's concrete question ("How heavy is the rocket?") becomes a **context-bound variant** — `"scope": "narrative"`, `"owner": "@episode"`, the same `"group"` and `about` as the base question that asks the principle with other data. It counts for the group, but it is **never** asked in reviews, conquests, placement or games — only in its episode. Every such group needs a base member (`layer.boundNoBase`).
-- **One path to one tower stays base.** A story that teaches one tower is that tower's self-study path; an episode is for what crosses towers. Story units ("Jednostka opowieści", "Część opowieści", "Linia (opowieść)") and their flows are base; migrating a world adds episodes next to them (`guide-layers` 8).
+- **Knowledge is per group.** A story's concrete question ("How heavy is the rocket?") becomes a **context-bound variant** — `"scope": "narrative"`, `"owner": "@episode"`, the same `"group"` and `about` as the base question that asks the principle with other data. It counts for the group, but it is **never** asked in reviews, conquests, placement or games — only in its episode and in the check after it. Every such group needs a base member (`layer.boundNoBase`).
+- **One path to one tower stays base.** What explains one tower is that tower's path; a story is for what crosses towers. Story units ("Jednostka opowieści", "Część opowieści", "Linia (opowieść)") and their flows are base; migrating a world adds episodes next to them (`guide-layers` 8).
 - **Class questions** stay outside towers (1.7): votes without a correct answer use `"use": "lesson"`; a graded class question that should count uses `"scope": "class"` with its session as owner.
 
 ## 1.8 Map, tags and world size
@@ -327,20 +333,20 @@ Rules that keep the world good:
 
 **Placement.** Add `explore` ("Sprawdź, ile już umiesz") before long prerequisite chains and as an option at the start of every world from medium size up. Declare it once per scope. Biographical towers keep their story and get no separate placement.
 
-**Question paths** (`paths`) exist only where a real question arises ("Dlaczego satelita nie spada?"). Never invent one. A question path has 3–8 steps, a promise, and 1–3 closing questions.
+**Question paths** (`paths`, the signpost "?") were removed on 20 December 2026: the app does not show them, an import ignores them with one note, and importing the whole world deletes the old ones. What such a path led through is a story (1.7a); the question itself is a good title for it.
 
 **Sizes.**
 
 | Size | Towers | Today | Shape |
 |---|---|---|---|
-| Small project | 10–30 | Romantyczność (14) | one start path with fork and placement; 1–4 areas; one import file |
-| Medium | 30–100 | Konkurs Teologii (31) | 3–8 areas; tags for stage and goal; some question paths |
+| Small project | 10–30 | Romantyczność (14) | one start path, placement, one story open to everyone; 1–4 areas; one import file |
+| Medium | 30–100 | Konkurs Teologii (31) | 3–8 areas; tags for stage and goal; some stories |
 | Large | 100–300 | Literatura (190), Pismo Święte (203), Fizyka (233) | two area levels; ladder of paths; placement per area; bridges; implied knowledge |
 | Giant | 300+ | none yet | multi-level tags; the map shows only the chosen slice (C2); above ~400 towers or 20,000 elements: one world in parts (below) |
 
 **Splitting a huge world into parts (10 December 2026).** A world with more than about 400 towers, or more than 20,000 elements (one import file holds at most 20,000), is split into parts. The parts stay one world; learners load only the parts they study.
 - **Cut.** Parts of about 50–400 towers, each a coherent area — a book, a period, a topic — with few prerequisites into other parts. Prerequisites across parts point to foundational or earlier parts, never in a cycle.
-- **Shared file first.** ONE file without `"part"` and without `"wholeWorld"` holds what every part uses: kinds, templates, settings, views (also the world-map view), the tag entities (the tag tree), revisions, rewards, question paths, graphics. **Never use `"wholeWorld"` without `"part"` in a split world** — it would delete every other part.
+- **Shared file first.** ONE file without `"part"` and without `"wholeWorld"` holds what every part uses: kinds, templates, settings, views (also the world-map view), the tag entities (the tag tree), revisions, rewards, graphics. **Never use `"wholeWorld"` without `"part"` in a split world** — it would delete every other part.
 - **One file per part:** format `recreatio.cogita.course` with `"part": "<name>"` and `"wholeWorld": true`. It holds the part's towers with everything about them: questions and slides whose `"about"` points to its towers, help slides, and the part's flows (paths, stories). `"wholeWorld"` then removes only items stamped with THIS part that the file no longer contains; things without a part are never removed by a part file. An entry belongs to the part of the file it last came with (stored as `_part`).
 - **Flows stay in their part** (or end at a tower of a part the part requires). A flow touching more than 40 towers is loaded for everyone.
 - **Across parts,** name towers by their lasting names (`@name`). **Import order:** the shared file, then the parts from the foundations upward — a referenced tower must already exist.
@@ -372,7 +378,7 @@ The app computes everything the learner sees on the map — tower level, fading,
 - **Time.** The clock comes from the contest rules and is multiplied by the question's **`"time"`** factor (default 1): give calculation or reading-heavy questions 2–3 so they are not disadvantaged; fast right answers earn a bonus. Explanation paths have no clock.
 - **Situations.** The map offers two or three a visit: defence (fading towers), ready to attack, the next part of a story, a wobbling rank. You provide nothing; they appear when the world has what they need (stories with towers, towers that can fade).
 - **Fortress = a worksheet.** Every **seal** belongs to a tower the worksheet needs; every **defender** is the question group that checks one task and comes from its tower — conquered towers send none. So **bind every task to a question with a correct answer and a `"group"`** (steps, `final` or formula; scope `"worksheet"`); a task without one cannot be checked (`fortress.noCheck`). Storming directly is always possible, and a win in the lab also defeats the groups.
-- **Helpers.** A helper group (`settings.helpers`) is a set of characters tied to **episodes** (`stories`); it is freed once by `freedBy` (a short first story — default the first listed — or `"any"`), then travels the island; speech bubbles stand where its next story begins and wait in grey with "najpierw: …" when prior knowledge is missing. The episodes must link towers (`helper.noTowers` otherwise).
+- **Helpers.** A helper group (`settings.helpers`) is a set of characters tied to **episodes** (`stories`); it is freed once by `freedBy` (a short first story — default the first listed — or `"any"`), then travels the island; speech bubbles stand where its next story begins and wait in grey with "najpierw: …" when a tower of its `needs` is missing. The episodes must name towers (`needs`, `introduces`, links) (`helper.noTowers` otherwise).
 - **Figures.** `figures.knights` / `figures.defenders` (default on) draw the conquering knights and fortress defenders as figures; they are always off with reduced motion and the simple graphics, and the learner can switch them in the map menu.
 - **Author checks** (`get_world_checks`, "Sprawdzenie widoku"): `regionLoose` (map view); `helper.noTowers`; `fortress.noCheck`; `mistakeTag.noHelp` (a mistake tag without help); `question.untaught` and `question.noPath` (a question no path teaches).
 
@@ -380,13 +386,13 @@ The app computes everything the learner sees on the map — tower level, fading,
 
 0. **Ask the owner** (1.0a) and store the answers (`settings.audience`). Do nothing else before.
 1. **Read** (1.0) and state the format dates you rely on.
-2. **Plan the towers**: goal, direct prerequisites, area and tags per tower, the dimensions (1.2a), the roads of the opening. Check for equal steps and for no cycles.
-3. **Pilot.** Write a few complete towers — opening, help slides, variant groups, closing — and let the owner walk them in the app (on a phone) before the rest is written. Then write the first 20 towers completely, then grow. **Also when the request says "final JSON"** or the world is small: deliver the pilot first and say why. In one five-tower world every content defect the owner found later would have shown in a one-tower pilot.
+2. **Plan the towers**: goal, direct prerequisites, area and tags per tower, the dimensions (1.2a), the stories with what each needs and introduces. Check for equal steps and for no cycles.
+3. **Pilot.** Write a few complete towers — path, help slides, variant groups — and let the owner walk them in the app (on a phone) before the rest is written. Then write the first 20 towers completely, then grow. **Also when the request says "final JSON"** or the world is small: deliver the pilot first and say why. In one five-tower world every content defect the owner found later would have shown in a one-tower pilot.
 4. **A new base:** connect its library sources (Settings → sources, `settings.sources`) **before** the world import; otherwise references to library works are blocking errors.
 5. **Check the import before delivering.** Send the finished file through the MCP import check (I12). It writes nothing and returns exactly what the app's import would say. Deliver only a file with zero errors, and explain the remaining warnings. **Zero errors proves only that the file imports** — not that a slide explains anything, that a story is worth reading or that a question was prepared. Content is tested by the review (9) and the owner's walk (3). **Expected map notes:** `map.unreachableSteps` appears on paths with help steps (help is reached only from wrong answers) — also in Fizyka; it is not a defect — report it only when a step of the main way is listed. Since 11 December 2026 `map.lineStartsMid` is reported per path only when the mid start is on the main way (help steps excluded; the rest is one aggregated info line), and `map.cardsWithoutSlide` only for towers where no slide of the tower's story unit comes before a question group at all (the rest is one world-level info line): a group is taught by the slides of its unit as a whole, not by one slide per question. This applies to every Recreatio import you prepare.
 6. **Deliver one idempotent file** that holds the whole world, not a chain of patches (`"wholeWorld": true` when the file is the whole base). Removals go into it explicitly (`{"ref": …, "remove": true}`); before removing, check with `get_entry` that nothing else points to the entry. A file holds at most **20,000 elements, removals included** (the format's limit; Fizyka is one file of about 10,500). A world above that, or above about 400 towers, is split: one shared file without `"part"` and `"wholeWorld"`, then one idempotent file per part with `"part"` and `"wholeWorld": true` (1.8, "Splitting a huge world into parts"). Never import yourself: the owner imports, and the MCP is read-only. **Tell the owner** that changes to existing elements are unticked in the import preview until he accepts them: he presses „Przyjmij wszystkie” (or reviews each).
 7. **Change through the builder.** Keep the world's source in a builder script, never hand-edit output JSON, and rebuild after every change.
-8. **Check automatically.** Every rule that can be tested gets a validator: slide length by kind, question after slide, flash, option-length statistics, quotes equal to the library text, prerequisite chain for every question, every wrong edge reaching help, the opening of every path, conquest units per tower. Also test the flows for dead ends. Run `get_world_checks` (I2) on the live base before you start and after the owner's import.
+8. **Check automatically.** Every rule that can be tested gets a validator: slide length by kind, question after slide, flash, option-length statistics, quotes equal to the library text, prerequisite chain for every question, every wrong edge reaching help, no repetition at the end of a path, conquest units per tower. Also test the flows for dead ends. Run `get_world_checks` (I2) on the live base before you start and after the owner's import.
 9. **Review once — not optional.** A model that did not write the text does one correctness review and one walk-through from the learner's point of view, with concrete findings. Then do **one** repair, and stop.
 10. **When the owner points out one error,** search the whole world for the same kind of error before you report back.
 11. **After the import,** compare the counts in the base with the file and read a few entries.
@@ -395,7 +401,7 @@ The app computes everything the learner sees on the map — tower level, fading,
 
 - **Read the intake and the feedback first:** `settings.audience` (if it is empty, ask the questions of 1.0a), then `get_feedback` for the base, with `state: "open"`. Fix what users reported. Keep what they marked as good.
 - **Mark or delete what you handled — always.** Every feedback item you acted on goes into the import file (I6): `{"id": "<id>", "state": "done", "note": "what changed"}` when you fixed it (it stays, with the note), or `{"id": "<id>", "state": "remove"}` when it is no longer relevant (obsolete, about something you removed, a duplicate) — the item is deleted in the same save. An item may point at an entry the same file removes. The preview and `check_import` warn about open feedback on entries your file changes or deletes but does not name. Name the ids in your report.
-- Run `get_world_checks` and treat its findings as the to-do list next to the feedback; start with `path.wrongSameAsRight`, `mistakeTag.noHelp`, `path.noOpening` and `tower.longConquest`. Where the world differs from the recommended standard (for example three conquest levels), ask the owner whether to switch, and do not switch silently.
+- Run `get_world_checks` and treat its findings as the to-do list next to the feedback; start with `path.wrongSameAsRight`, `mistakeTag.noHelp`, `path.repeatsAtEnd`, `path.roads`, `story.noNeeds` and `tower.longConquest`. Where the world differs from the recommended standard (for example three conquest levels), ask the owner whether to switch, and do not switch silently.
 - Apply a fix in one world to another world only after asking. Propose it, though.
 
 ## 1.11 Working with subagents
@@ -422,7 +428,9 @@ The app computes everything the learner sees on the map — tower level, fading,
 - [ ] Equal steps, direct prerequisites, no cycles.
 - [ ] Every tower has questions whose `about` is that tower; a conquest asks 8–12 units (variant groups; no `tower.longConquest`).
 - [ ] Every tower has a self-study path with `"use": "self"`; teaching paths carry `"use": "lesson"`; no path without `"use"`.
-- [ ] Every self-study path opens with the introductory screen (no task) and the choice of road (no `path.noOpening`).
+- [ ] Every self-study path has one way in small portions; every fork that is left has a reason you can name (`path.roads`).
+- [ ] No path ends with a block of questions, a review or a question asked before (no `path.repeatsAtEnd`).
+- [ ] Every story says what it needs and what it introduces (no `story.noNeeds`, no `story.needsBoth`); at least one is open to everyone (`"needs": []`), if the world has stories.
 - [ ] Every slide is linked to its tower, or deliberately to none (road slide).
 - [ ] Every path ends at one tower or at an outer fork, with one start and one end, and every question has `right` and `wrong`.
 - [ ] Forks describe themselves; labels ≤ 32 characters, hints ≤ 100.
@@ -451,7 +459,7 @@ The app computes everything the learner sees on the map — tower level, fading,
 - [ ] Every moving drawing earns its place, has a chosen role (noted), at most three controls, its own short slide on a phone, and was checked at the start values and both ends of every slider (`guide-visuals` §9b) — or the report says it was not seen.
 
 **Map and delivery**
-- [ ] Placement before long chains; question paths only for real questions.
+- [ ] Placement before long chains; no `paths` in the file.
 - [ ] Tags reused from the existing list.
 - [ ] Teaching paths (if any) work on a projector.
 - [ ] Library sources connected before the import; the import check (I12) returns zero errors; the owner knows to accept all changes.
@@ -463,14 +471,14 @@ Fizyka was surveyed whole; the other worlds on samples.
 
 | World | Good, keep | Not yet good |
 |---|---|---|
-| Fizyka (233 towers) — the model today | the opening screen with a choice of road and a non-counting first task; a help slide for every step and a worked solution for every closing question; variant groups (7–12 units per conquest); implied knowledge; generated questions; reviewed once by other models | one help slide per step instead of one per error tag; no teaching paths; the behaviour in the app not yet verified by the owner |
-| Literatura, Bosko, Homer, Pismo Święte | several orders through the same towers; threads across the material (Literatura, Bosko) | no opening screen; no variant groups (Bosko asks up to 26 questions in one conquest); about 1,480 error tags without help (Literatura); help that re-shows a main slide in about 812 places (Bosko) |
-| Bierzmowanie | several help slides chosen by error tag; separate teaching paths | no opening screen; no variant groups |
+| Fizyka (233 towers) — the model today | a help slide for every step and a worked solution in every explanation; variant groups (7–12 units per conquest); implied knowledge; generated questions; reviewed once by other models | every path opens with a choice of road and ends with a block of closing questions (both dropped on 20 December 2026); one help slide per step instead of one per error tag; no teaching paths |
+| Literatura, Bosko, Homer, Pismo Święte | several orders through the same towers; threads across the material (Literatura, Bosko) | no variant groups (Bosko asks up to 26 questions in one conquest); about 1,480 error tags without help (Literatura); help that re-shows a main slide in about 812 places (Bosko) |
+| Bierzmowanie | several help slides chosen by error tag; separate teaching paths | no variant groups |
 | LAAG | levels of detail with deepenings | temporary; not a model, not judged by the tower-size rule |
 | Konkurs Teologii (31) | `explore` before long chains; strict prerequisite checks in its builder | long question blocks; a separate mock-test revision (a defect: conquering a tower is the test) |
 | Lekcja - Historia | — | a temporary map of test questions; not a model, not judged by the tower-size rule |
 
-**Shared strengths** of most worlds: feedback and an error tag on every option, library citations with exact places, questions linked to their slide, several orders through the same towers. **Shared gaps:** no opening screen, no variant groups, no real help after a mistake (the right and the wrong answer lead to the same step).
+**Shared strengths** of most worlds: feedback and an error tag on every option, library citations with exact places, questions linked to their slide, several orders through the same towers. **Shared gaps:** no variant groups, no real help after a mistake (the right and the wrong answer lead to the same step).
 
 ---
 
@@ -481,11 +489,11 @@ The guide was written together with a list of app features; their numbers appear
 | In the text | What it is | Where to read |
 |---|---|---|
 | I2 | MCP tool `get_world_checks`: findings per base, tower and path (code, weight must/should/info, the entity, a fix hint); it never blocks an import | the tool's own description |
-| I3 | `"predict": true` on a `question` step — shown and branching but never counted: a class vote on a teaching path, the opening task on a `"use": "self"` path | `knowledge-base`, flows |
+| I3 | `"predict": true` on a `question` step — shown and branching but never counted: a class vote on a teaching path, a prediction in a story | `knowledge-base`, flows |
 | I4 | the use flag `"use": "self" \| "lesson" \| "both"` on slides, questions and steps, the condition `{"type": "mode", "is": "lesson" \| "self"}`, and `"use": "self" \| "lesson"` at the top of a flow — a whole path for one mode | `knowledge-base`, flows; `guide-stories` §8i |
 | I5 | the tag list of a world: `get_knowledge_setup`, section `"tags"` (`ref`, `name`, `parents`, `level`, `towers`, `towersBelow`) | `guide-world-map` §5b |
 | I6 | `"feedback": [{"id": "<feedback id>", "state": "done", "note": "…"}]` in the knowledge-base import — marks addressed feedback as done in the same write; `"state": "remove"` deletes an item that is no longer relevant | `knowledge-base` |
 | I8 | drawing examples with "when to use" — suggestions, never templates | `guide-visuals` §9 |
 | I12 | MCP tool `check_import(format, document)` — the app's import preview for every format, nothing written | the tool's own description |
 | C2 | drawing only the chosen slice of a large world (tags) | `guide-world-map` §5b |
-| L1 | layers: `episodes`, `worksheets`, `classSessions`, `media`; question keys `scope`, `owner`, `sigFigs`; checks `layer.*` | `knowledge-base`, section "Warstwy"; `guide-layers`; example `example-layers` |
+| L1 | layers: `episodes` (with `needs`, `introduces`), `worksheets`, `classSessions`, `media`; question keys `scope`, `owner`, `sigFigs`; checks `layer.*` | `knowledge-base`, section "Warstwy"; `guide-layers`; example `example-layers` |

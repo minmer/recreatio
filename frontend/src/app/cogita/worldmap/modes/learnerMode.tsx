@@ -13,7 +13,6 @@ import type { PanelActions } from '../WorldPanels';
 import { homeRepeatBelow, keepRepeatAt, REPEAT_AT } from '../WorldPanels';
 import type { TowerButton } from '../WorldPillars';
 import { freshRoads } from '../wmFocus';
-import { isPathTarget, type QPath } from '../wmPaths';
 import type { LevelProgress } from '../wmRuns';
 import { dueCount, dueOf } from '../wmViews';
 import type { WorldState } from '../wmState';
@@ -27,9 +26,8 @@ interface LearnerButtons {
 /**
  * 2026-11-14 (Eigentümer: „ein Klick auf einen Turm: Knöpfe über ihm, das Feld daneben ist für die Statistik") — DIE KNÖPFE ÜBER EINEM
  * TURM. Noch nicht erobert: „Odkryj" (voll, das Wichtigere) und „Zdobądź od razu" (umrandet). Erobert: jeder Weg weiter
- * (`freshRoads`, gegangen umrandet) — steht ein Wegweiser am Turm, zuerst seine Fragen; „Powtórz" nur, wenn etwas fällig ist (in der
- * Farbe, wie nötig). Gibt es nichts davon, kein Knopf.
- * AM START (2026-11-14): die Fragen, die hier beginnen, die Wege, die von hier etwas Neues bringen, und „Powtórz (N)" mit der Schwelle
+ * (`freshRoads`, gegangen umrandet); „Powtórz" nur, wenn etwas fällig ist (in der Farbe, wie nötig). Gibt es nichts davon, kein Knopf.
+ * AM START (2026-11-14): die Wege, die von hier etwas Neues bringen, und „Powtórz (N)" mit der Schwelle
  * (ein Klick auf „< 100 %" wechselt sie: 90 · 100 · 115 · 130 %), dazu der Rundgang.
  * Die Knöpfe zeigen den Stand der Karte (`bs`).
  */
@@ -43,8 +41,6 @@ export function learnerButtons(c: {
   readonly act: PanelActions;
   readonly levelsCount: number;
   readonly levels: ReadonlyMap<string, LevelProgress>;
-  readonly pathsAt: (key: string) => readonly QPath[];
-  readonly leadPath: (id: string) => void;
   readonly conquerFully: (id: string) => void;
   readonly homePool: readonly string[];
   readonly repeatAt: number;
@@ -52,10 +48,9 @@ export function learnerButtons(c: {
   /** Der Rundgang über die Karte (am Start); ohne: kein Knopf. */
   readonly startTour?: () => void;
 }): LearnerButtons {
-  const { bs, state, lines, t, nameOf, act, pathsAt } = c;
+  const { bs, state, lines, t, nameOf, act } = c;
   const home = (): TowerButton[] => {
     const out: TowerButton[] = [];
-    for (const qp of pathsAt('home')) out.push({ key: `q:${qp.id}`, label: t('cogitaWorld.panel.askButton', { name: qp.title }), onClick: () => c.leadPath(qp.id), data: { 'world-tower-path': qp.id } });
     for (const r of freshRoads(bs, lines, HOME)) {
       const last = r.sections[r.sections.length - 1]!;
       out.push({ key: `r:${r.sections.join('>')}`, label: t('cogitaWorld.panel.roadButton', { name: nameOf(r.to) }),
@@ -87,7 +82,6 @@ export function learnerButtons(c: {
       ];
     }
     const out: TowerButton[] = [];
-    for (const qp of pathsAt(`p:${id}`)) out.push({ key: `q:${qp.id}`, label: t('cogitaWorld.panel.askButton', { name: qp.title }), onClick: () => c.leadPath(qp.id), data: { 'world-tower-path': qp.id } });
     for (const r of freshRoads(bs, lines, id)) {
       const last = r.sections[r.sections.length - 1]!;
       const toConquer = bs.places.get(r.to)?.conquered !== true;
@@ -116,8 +110,7 @@ export function learnerMode(v: {
     active: true,
     draw: {
       lit: v.lit,
-      /* Ein Weg zu einer Frage ist kein Turm: ohne Fahne. */
-      goal: v.goal !== null && isPathTarget(v.goal) ? null : v.goal,
+      goal: v.goal,
       under: v.wayCard
     }
   };

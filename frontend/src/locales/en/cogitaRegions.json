@@ -39,7 +39,6 @@
     "hubKind": {
       "lab": "Lab: {name}",
       "story": "Episode: {name}",
-      "path": "Question path: {name}",
       "lesson": "Lesson: {name}"
     }
   },
@@ -49,7 +48,6 @@
     "story": "Path “{name}” — from {from}",
     "episode": "Episode “{name}”, part {part} — {role}",
     "episodeWhole": "Episode “{name}” — {role}",
-    "qpath": "Question “{name}”, step {step}",
     "tag": "Stage: {name}",
     "session": "Lesson “{name}”, item {item}",
     "level": "level {level} of {of}",
@@ -62,20 +60,17 @@
     "map": "Map",
     "stage": "Stage",
     "stories": "Episodes",
-    "paths": "Questions",
     "lesson": "Lessons",
     "says": {
       "map": "What each tower needs, inside the region, and the crossings to its neighbours",
       "stage": "The towers of one stage highlighted, the others faded",
       "stories": "One episode or story as a line through its towers",
-      "paths": "One question path with its steps",
       "lesson": "The route of one prepared lesson through the towers"
     },
     "none": {
       "map": "Nothing to show.",
       "stage": "This world has no stages (tags).",
       "stories": "This world has no episodes or stories yet.",
-      "paths": "This world has no question paths yet.",
       "lesson": "No lessons are prepared for this world yet."
     },
     "details": "Details"
@@ -99,7 +94,7 @@
     "connector": "wide band across a border — prerequisites between regions (wider = more, chevrons: which way)",
     "start": "Start — where the world begins",
     "heightDiscs": "height = work ahead: first the discs (towers still missing below it), on them its own cards",
-    "badge": "badge — conquered (full), begun (half), not discovered (ring): three shares summing to 100%; then fading, labs, routes, paths",
+    "badge": "badge — conquered (full), begun (half), not discovered (ring): three shares summing to 100%; then fading, labs, routes",
     "relief": "height — what lies below a topic: lowland near Start = foundations, highland = topics with many prerequisites (the same for everyone); a region reads as a massif",
     "ready": "bright dot — ready to attack (everything below it conquered)",
     "storyMen": "story men — one who walks: you know everything his story needs, an arrow shows you can follow him; one who sits by the way: something is still missing, click him to see what",
@@ -114,9 +109,8 @@
     "roleLosing": "red, blinking — you are losing it: revise before it falls",
     "roleClass": "violet — class: lessons and sessions (square boards)",
     "roleStory": "magenta, then lime — a story's route from its gate",
-    "rolePath": "pale ice, dotted — a question path (diamond signpost)",
     "roleRegion": "faint ground tint — the group a region belongs to (never on lines or towers)",
-    "hub": "hub — the centre of a region: progress ring, its labs (hexagons), story gates, signposts and boards around it",
+    "hub": "hub — the centre of a region: progress ring, its labs (hexagons), story gates and boards around it",
     "hubRank": "Centre of a region, level {n} (counted from the smallest)",
     "hubWorld": "Start — centre of the world",
     "ownHeld": "your field — the region's colour with a light orange-red wash, inside your frontier",
@@ -131,7 +125,6 @@
   "building": {
     "lab": "Lab: {name}",
     "story": "Episode: {name}",
-    "path": "Question path: {name}",
     "lesson": "Lesson: {name}",
     "towers": "Its towers",
     "none": "None of its towers is on this map."
@@ -158,15 +151,6 @@
     "uses": "It uses and trains",
     "method": "Method: {name}"
   },
-  "pathPanel": {
-    "steps": "Its steps",
-    "checkQuestions": {
-      "one": "Closing check: {count} question",
-      "other": "Closing check: {count} questions"
-    },
-    "checkSlide": "Closing check: a slide",
-    "checkNone": "No closing check."
-  },
   "lessonPanel": {
     "items": "Its items",
     "note": "A prepared route — independent of a lesson that is running.",
@@ -190,7 +174,6 @@
       "other": "Lab “{name}”: {count} towers missing."
     },
     "routes": "Through the region runs {list}.",
-    "paths": "Question paths here: {list}.",
     "stage": "{pct}% of it belongs to the chosen stage.",
     "actReview": "Win back the fading",
     "actCheck": "Check the region",
@@ -238,10 +221,6 @@
     },
     "episode": "Episode: {name}",
     "lesson": "Lesson: {name}",
-    "qpath": {
-      "one": "Question path {name}: {count} step",
-      "other": "Question path {name}: {count} steps"
-    },
     "connector": {
       "one": "{count} prerequisite leads: {from} → {to}",
       "other": "{count} prerequisites lead: {from} → {to}"

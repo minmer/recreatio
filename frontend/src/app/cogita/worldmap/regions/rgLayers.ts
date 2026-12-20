@@ -7,18 +7,17 @@
  *             link, then its own towers, then the towers its hint gives a role), checkpoints, parts (segments), the knowledge role of
  *             every tower (required | refreshed | taught | story), what the learner still lacks, how far he is
  *   labs      a worksheet as a building: anchor (`at`, else the centre of its towers), needed vs used towers, method, open / closed
- *   paths     a question path as signposts: anchor tower, steps, promise, closing check
  *   lessons   a prepared class session as a route: its items in order with their towers (independent of a running lesson)
  *   anchors   one generic list { id, kind, towers, at? } for the layout
  * </code>
- * Without hints every episode is a route whose linked towers are all "taught" (the required ones derived from the prerequisites);
+ * 2026-12-20: what an episode needs and introduces is stated in the episode itself ("needs", "introduces"); those win over the hints.
+ * Without either every episode is a route whose linked towers are all "taught" (the required ones derived from the prerequisites);
  * every worksheet a lab that needs the towers of its "review" phases. Learner state is optional: without it nothing is conquered.
  * Nothing here changes learner data or conquest.
  */
 
 import type { ClassSession, Episode } from '../../layers/layers';
 import type { Workspace } from '../../workspace/workspace';
-import type { QPath } from '../wmPaths';
 import { EDGE, NO_HINTS, type MapHints, type OpenRule, type StoryHint } from './rgHints';
 
 /* -- Input ------------------------------------------------------------------------------------------------------------------- */
@@ -30,8 +29,11 @@ export interface EpisodeIn {
   /** Segments in order (a flow episode: its parts, or none). */
   readonly parts: readonly { readonly id: string; readonly name: string; readonly towers: readonly string[] }[];
   readonly checkpoints: readonly { readonly id: string; readonly name?: string; readonly after?: string }[];
-  /** Its own towers (and those of its markers), after the parts. */
+  /** Its own towers (and those of its markers, and the ones it introduces), after the parts. */
   readonly towers: readonly string[];
+  /** 2026-12-20 — the episode's own "needs" (towers known before; [] = nothing, open to everyone) and "introduces"; absent: not stated. They win over the map hint. */
+  readonly needs?: readonly string[];
+  readonly introduces?: readonly string[];
 }
 
 /** A worksheet (lab), reduced (`labIn`). */
@@ -44,20 +46,6 @@ export interface LabIn {
   readonly review: readonly string[];
   /** The names of its methods — the default of what it trains. */
   readonly methods: readonly string[];
-}
-
-/** A question path, reduced (`pathIn`). */
-export interface PathIn {
-  readonly id: string;
-  readonly name: string;
-  readonly promise: string;
-  /** Its steps as towers, in order (place steps; flow steps as the towers their sections lead to — `qpathLine`). */
-  readonly steps: readonly string[];
-  /** Its anchors that are towers. */
-  readonly anchors: readonly string[];
-  /** Steps the map cannot place on a tower here (flows not resolved, episodes, worksheets) — they still make the path exist. */
-  readonly otherSteps?: number;
-  readonly check: { readonly kind: 'questions'; readonly count: number } | { readonly kind: 'slide' } | null;
 }
 
 /** A class session, reduced (`lessonIn`). */
@@ -82,7 +70,6 @@ export interface LayersInput {
   readonly needs: (tower: string) => readonly string[];
   readonly episodes?: readonly EpisodeIn[];
   readonly labs?: readonly LabIn[];
-  readonly paths?: readonly PathIn[];
   readonly lessons?: readonly LessonIn[];
   /** Learner state (`WorldState.places.get(t)?.conquered`); without it nothing counts as conquered. */
   readonly conquered?: (tower: string) => boolean;
@@ -116,7 +103,7 @@ export interface StoryLayer {
   /** Every tower of the story with its role (required towers included). */
   readonly roles: ReadonlyMap<string, TowerRole>;
   readonly required: readonly string[];
-  /** `required` was derived from the prerequisites (no "required" in the hint). */
+  /** `required` was derived from the prerequisites (neither "needs" in the episode nor "required" in the hint). */
   readonly derived: boolean;
   /** Required towers the learner has not conquered (all of them without learner state). */
   readonly missing: readonly string[];
@@ -142,15 +129,6 @@ export interface LabLayer {
   readonly missingTowers: readonly string[];
 }
 
-export interface PathLayer {
-  readonly id: string;
-  readonly name: string;
-  readonly promise: string;
-  readonly anchor?: string;
-  readonly steps: readonly string[];
-  readonly check: PathIn['check'];
-}
-
 export interface LessonLayer {
   readonly id: string;
   readonly name: string;
@@ -162,7 +140,7 @@ export interface LessonLayer {
 /** The generic anchor list the layout takes. */
 export interface LayerAnchor {
   readonly id: string;
-  readonly kind: 'lab' | 'story' | 'path' | 'lesson';
+  readonly kind: 'lab' | 'story' | 'lesson';
   readonly towers: readonly string[];
   readonly at?: string;
   /** 2026-12-19 — the towers that decide its home hub (a lab: what it needs; a story: its taught towers; default: `towers`). */
@@ -176,7 +154,6 @@ export interface LayerAnchor {
 export interface MapLayers {
   readonly stories: readonly StoryLayer[];
   readonly labs: readonly LabLayer[];
-  readonly paths: readonly PathLayer[];
   readonly lessons: readonly LessonLayer[];
   readonly anchors: readonly LayerAnchor[];
 }
@@ -193,8 +170,15 @@ export function neededCount(rule: OpenRule, needs: number): number {
   return Math.min(rule.atLeast, needs);
 }
 
-/** The role of a tower in a story: the first role list naming it, else taught. */
-function roleIn(hint: StoryHint | undefined, tower: string): TowerRole {
+/**
+ * The role of a tower in a story. 2026-12-20: what the episode itself states decides — what it introduces is taught, what it needs is
+ * required; once it says what it introduces, every other linked tower belongs to the story only (or is refreshed, when the map hint says
+ * so). Else the first role list of the hint naming it, else taught.
+ */
+function roleIn(hint: StoryHint | undefined, tower: string, ep: Pick<EpisodeIn, 'needs' | 'introduces'>): TowerRole {
+  if (ep.introduces?.includes(tower) === true) return 'taught';
+  if (ep.needs?.includes(tower) === true) return 'required';
+  if (ep.introduces !== undefined) return hint?.refreshed.includes(tower) === true ? 'refreshed' : 'story';
   if (hint === undefined) return 'taught';
   if (hint.required?.includes(tower) === true) return 'required';
   if (hint.refreshed.includes(tower)) return 'refreshed';
@@ -210,17 +194,18 @@ export function storyOf(input: LayersInput, ep: EpisodeIn): StoryLayer | null {
   const partOf = new Map<string, string>();
   const linked: string[] = [];
   for (const p of ep.parts) for (const t of p.towers) if (isTower(t)) { if (!partOf.has(t)) partOf.set(t, p.id); linked.push(t); }
-  for (const t of ep.towers) if (isTower(t)) linked.push(t);
+  for (const t of [...ep.towers, ...(ep.introduces ?? [])]) if (isTower(t)) linked.push(t);
   /* Towers the hint gives a role (not required) belong to the story too — after the linked ones, in the order listed. */
   const extra = hint === undefined ? [] : [...hint.refreshed, ...hint.taught, ...hint.story].filter(isTower);
   const stationTowers = uniq([...linked, ...extra]);
   if (stationTowers.length === 0) return null;
-  const stations: Station[] = stationTowers.map((tower) => ({ tower, role: roleIn(hint, tower), ...(partOf.has(tower) ? { part: partOf.get(tower)! } : {}) }));
+  const stations: Station[] = stationTowers.map((tower) => ({ tower, role: roleIn(hint, tower, ep), ...(partOf.has(tower) ? { part: partOf.get(tower)! } : {}) }));
   const inStory = new Set(stationTowers);
-  const derived = hint?.required === undefined;
+  const stated = ep.needs ?? hint?.required;
+  const derived = stated === undefined;
   const required = derived
     ? uniq(stations.filter((s) => s.role === 'taught' || s.role === 'refreshed').flatMap((s) => input.needs(s.tower)).filter((t) => isTower(t) && !inStory.has(t)))
-    : hint!.required!.filter(isTower);
+    : uniq(stated.filter(isTower));
   const roles = new Map<string, TowerRole>();
   for (const t of required) roles.set(t, 'required');
   for (const s of stations) roles.set(s.tower, s.role);
@@ -284,16 +269,6 @@ export function labOf(input: LayersInput, lab: LabIn): LabLayer | null {
   return { id: lab.id, name: lab.name, anchor, needs, uses, ...(method === undefined ? {} : { method }), rule, open: missing === 0, missing, missingTowers };
 }
 
-export function pathOf(input: LayersInput, p: PathIn): PathLayer | null {
-  const hints = input.hints ?? NO_HINTS;
-  const { isTower } = input;
-  const steps = uniq(p.steps.filter(isTower));
-  const at = hints.at.get(p.id);
-  const anchor = at !== undefined && isTower(at) ? at : p.anchors.find(isTower) ?? steps[0];
-  if (anchor === undefined && steps.length === 0) return null;
-  return { id: p.id, name: p.name, promise: p.promise, ...(anchor === undefined ? {} : { anchor }), steps, check: p.check };
-}
-
 export function lessonOf(input: LayersInput, s: LessonIn): LessonLayer | null {
   const hints = input.hints ?? NO_HINTS;
   const { isTower } = input;
@@ -308,12 +283,10 @@ export function lessonOf(input: LayersInput, s: LessonIn): LessonLayer | null {
 export function layersOf(input: LayersInput): MapLayers {
   const stories = (input.episodes ?? []).map((e) => storyOf(input, e)).filter((x): x is StoryLayer => x !== null);
   const labs = (input.labs ?? []).map((l) => labOf(input, l)).filter((x): x is LabLayer => x !== null);
-  const paths = (input.paths ?? []).map((p) => pathOf(input, p)).filter((x): x is PathLayer => x !== null);
   const lessons = (input.lessons ?? []).map((s) => lessonOf(input, s)).filter((x): x is LessonLayer => x !== null);
   const anchors: LayerAnchor[] = [
     ...labs.map((l): LayerAnchor => ({ id: l.id, kind: 'lab', towers: uniq([...l.needs, ...l.uses]), ...(l.needs.length > 0 ? { core: l.needs } : {}), ...(l.anchor.kind === 'at' ? { at: l.anchor.tower } : {}) })),
     ...stories.map((s): LayerAnchor => ({ id: s.id, kind: 'story', towers: s.stations.map((x) => x.tower), ...(() => { const c = s.stations.filter((x) => x.role === 'taught').map((x) => x.tower); return c.length > 0 && c.length < s.stations.length ? { core: c } : {}; })(), ...(s.at === undefined ? {} : { at: s.at }) })),
-    ...paths.map((p): LayerAnchor => ({ id: p.id, kind: 'path', towers: p.steps, ...(p.anchor === undefined ? {} : { at: p.anchor }) })),
     ...lessons.map((l): LayerAnchor => ({ id: l.id, kind: 'lesson', towers: l.towers, ...(l.at === undefined ? {} : { at: l.at }) }))
   ];
   /* 2026-12-19 — `at` given in the hints pins a thing to its tower (no hub); a story's own start tower decides its home hub. */
@@ -323,7 +296,7 @@ export function layersOf(input: LayersInput): MapLayers {
     const start = a.kind === 'story' ? hints.stories.get(a.id)?.start : undefined;
     return { ...a, ...(at !== undefined && input.isTower(at) ? { pinned: true } : {}), ...(start !== undefined && start !== EDGE && input.isTower(start) ? { start } : {}) };
   });
-  return { stories, labs, paths, lessons, anchors: pinned };
+  return { stories, labs, lessons, anchors: pinned };
 }
 
 /* -- Adapters from the stored documents (phase 2 wires them in `useMapData.ts`; the import uses them too) ---------------- */
@@ -337,7 +310,8 @@ export function episodeIn(ep: Episode, tower: TowerOf): EpisodeIn {
     id: ep.id, name: ep.name,
     parts: ep.segments.map((s) => ({ id: s.id, name: s.name, towers: mapped(s.links.towers, tower) })),
     checkpoints: ep.checkpoints.map((c) => ({ id: c.id, ...(c.name === undefined ? {} : { name: c.name }), ...(c.after === undefined ? {} : { after: c.after }) })),
-    towers: uniq([...mapped(ep.towers, tower), ...ep.markers.flatMap((m) => mapped(m.links.towers, tower))])
+    towers: uniq([...mapped(ep.towers, tower), ...ep.markers.flatMap((m) => mapped(m.links.towers, tower)), ...mapped(ep.introduces ?? [], tower)]),
+    ...(ep.needs === undefined ? {} : { needs: mapped(ep.needs, tower) }), ...(ep.introduces === undefined ? {} : { introduces: mapped(ep.introduces, tower) })
   };
 }
 
@@ -348,19 +322,6 @@ export function labIn(ws: Workspace, tower: TowerOf): LabIn {
     towers: uniq(mapped([...tasks, ...ws.methods.flatMap((m) => m.towers)], tower)),
     review: uniq(mapped(ws.phases.filter((p) => p.purpose === 'review').flatMap((p) => p.tasks.flatMap((k) => k.links.towers)), tower)),
     methods: ws.methods.map((m) => m.name)
-  };
-}
-
-/** `steps`: the towers of the path in order (the view: `qpathLine(...).stops`; without the map's lines: its place steps). */
-export function pathIn(p: QPath, tower: TowerOf, steps?: readonly string[]): PathIn {
-  const places = p.steps.flatMap((s) => (s.kind === 'place' ? [s.place] : []));
-  const flows = p.steps.length - places.length;
-  return {
-    id: p.id, name: p.title, promise: p.promise,
-    steps: steps === undefined ? mapped(places, tower) : [...steps],
-    anchors: mapped(p.anchors.flatMap((a) => (a.kind === 'place' ? [a.place] : [])), tower),
-    otherSteps: (steps === undefined ? flows : 0) + (p.layerSteps?.length ?? 0),
-    check: p.check === null ? null : p.check.kind === 'questions' ? { kind: 'questions', count: p.check.questions.length } : { kind: 'slide' }
   };
 }
 

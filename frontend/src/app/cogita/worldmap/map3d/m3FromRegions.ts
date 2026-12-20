@@ -390,8 +390,8 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
       labs.push({ id: b.id, x: b.x, y: b.y, name: b.name, state: b.state ?? 'closed', seals: Math.max(total, 1), broken: Math.min(broken, Math.max(total, 1)), defenders: b.defenders ?? [], dim: b.dim, pick: b.pick, big: b.low3d, ...(b.hub === undefined ? {} : { hub: b.hub }) });
       continue;
     }
-    const kind = b.kind === 'lesson' ? 'lesson' : b.kind === 'path' ? 'path' : 'story';
-    const colour = kind === 'path' ? roles.path : kind === 'lesson' ? roles.klass : b.colour ?? roles.story;
+    const kind = b.kind === 'lesson' ? 'lesson' : 'story';
+    const colour = kind === 'lesson' ? roles.klass : b.colour ?? roles.story;
     buildings.push({ id: b.id, kind, x: b.x, y: b.y, colour, dim: b.dim, pick: b.pick, name: b.name, target: { kind: 'building', id: b.id }, ...(b.hub === undefined ? {} : { hub: b.hub }) });
   }
   /* r7 phase 2 — a route whose start has no symbol at this level gets its gate there (the 2D map's start flag): never a line without a sign. */
@@ -438,7 +438,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     if (rt.points.length < 4) continue;
     ribbons.push({
       key: `route:${rt.id}`, kind: 'route', points: offsetLine(rt.points, rt.offsets, rt.strong ? 7 : 4.5), colour: rt.strong ? orange(onLight(rt.colour, rt.role), rt.kind === 'story' ? 1 : 0.7) : orange(mix(pal.land, onLight(rt.colour, rt.role), 0.85), 0.65),
-      width: rt.strong ? 6.5 : 3, style: rt.dotted ? 'dot' : 'solid', strength: rt.strong ? 1 : calm, casing: rt.strong, rank: rt.strong ? 6 : 2, target: layer.pickRoads ? { kind: 'route', id: rt.id } : null
+      width: rt.strong ? 6.5 : 3, style: 'solid', strength: rt.strong ? 1 : calm, casing: rt.strong, rank: rt.strong ? 6 : 2, target: layer.pickRoads ? { kind: 'route', id: rt.id } : null
     });
   }
   if (chain !== null) {

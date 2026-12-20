@@ -66,15 +66,12 @@
   "views": [
     { "ref": "@ls/mapa", "name": "Mapa", "mode": "landscape", "steps": [{ "type": "source.kind", "config": { "kind": "@ls/k/temat" } }], "landscape": { "style": "world" } }
   ],
-  "paths": [
-    { "ref": "@ls/p/iss", "name": "Misja ISS", "promise": "Od siły do orbity — z nagraniem i arkuszem", "steps": [{ "place": "@ls/t/newton" }, { "episode": "@ls/ep/iss" }, { "worksheet": "@ls/ark/iss" }, { "place": "@ls/t/orbita" }] }
-  ],
   "media": [
     { "ref": "@ls/m/iss-1", "name": "Misja ISS — start", "mime": "audio/mpeg", "duration": 84, "package": "media/iss-1.mp3" },
     { "ref": "@ls/m/iss-2", "name": "Misja ISS — orbita", "mime": "audio/mpeg", "duration": 95, "package": "media/iss-2.mp3" }
   ],
   "episodes": [
-    { "ref": "@ls/ep/iss", "name": "Misja ISS", "kind": "audio", "description": "Start rakiety i pierwsza doba na orbicie.", "towers": ["@ls/t/newton", "@ls/t/orbita"],
+    { "ref": "@ls/ep/iss", "name": "Misja ISS", "kind": "audio", "description": "Start rakiety i pierwsza doba na orbicie.", "towers": ["@ls/t/newton", "@ls/t/orbita"], "needs": [], "introduces": ["@ls/t/newton", "@ls/t/orbita"],
       "segments": [
         { "id": "s1", "name": "Start", "media": "@ls/m/iss-1", "links": { "towers": ["@ls/t/newton"], "groups": ["ls/sila", "ls/przyspieszenie"], "slides": ["@ls/s/newton"] } },
         { "id": "s2", "name": "Na orbicie", "media": "@ls/m/iss-2", "links": { "towers": ["@ls/t/orbita"], "groups": ["ls/orbita"], "slides": ["@ls/s/orbita"] } }

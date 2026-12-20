@@ -128,7 +128,7 @@ const packaged = new Map(EX.media.map((m) => [m.package, 'ok']));
   const keys = ['"flow"', '"use": "episode"', '"audio"', '"music"', '"music": null', '"video"', '"image"', '"alt"', '"sync"', '"syncFile"', '"at"', '"speaker"', '"links"', '"pause"', '"after"', '"predict": true',
     'image/webp', 'image/svg+xml', 'WEBVTT', 'start_upload', 'check_import', 'cards.episodeMedia', '"syncCoverage"', '"notAttached"', 'guide-stories', 'example-story',
     'story.flowMissing', 'story.unreachable', 'story.choiceNoWayOn', 'story.otherOwner', 'story.checkpointStep', 'story.mediaMissing', 'story.mediaUnreadable', 'story.pastEnd', 'story.syncOrder',
-    'story.imageNoAlt', 'story.longListening', 'story.wrongNowhere', 'story.syncUnmatched', 'story.vtt', 'story.mediaKind', 'story.noAudio', 'story.musicNeverStops', 'story.branchNoRejoin',
+    'story.imageNoAlt', 'story.noNeeds', 'story.needsBoth', 'story.needsGap', '"needs"', '"introduces"', 'story.wrongNowhere', 'story.syncUnmatched', 'story.vtt', 'story.mediaKind', 'story.noAudio', 'story.musicNeverStops', 'story.branchNoRejoin',
     'story.questionRepeated', 'story.choiceWayOnTaken', '"once": false'];
   check('stories: the section names every step key, the media kinds, the checks, the setup field, the guide and the example', keys.filter((k) => !part.includes(k)), []);
   const langs = {};

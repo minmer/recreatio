@@ -39,7 +39,6 @@
     "hubKind": {
       "lab": "Labor: {name}",
       "story": "Episode: {name}",
-      "path": "Fragenpfad: {name}",
       "lesson": "Unterricht: {name}"
     }
   },
@@ -49,7 +48,6 @@
     "story": "Weg „{name}“ — von {from}",
     "episode": "Folge „{name}“, Teil {part} — {role}",
     "episodeWhole": "Folge „{name}“ — {role}",
-    "qpath": "Frage „{name}“, Schritt {step}",
     "tag": "Etappe: {name}",
     "session": "Stunde „{name}“, Punkt {item}",
     "level": "Stufe {level} von {of}",
@@ -62,20 +60,17 @@
     "map": "Karte",
     "stage": "Etappe",
     "stories": "Folgen",
-    "paths": "Fragen",
     "lesson": "Unterricht",
     "says": {
       "map": "Was jeder Turm braucht, in der Region, und die Übergänge zu den Nachbarn",
       "stage": "Die Türme einer Etappe hervorgehoben, die anderen blass",
       "stories": "Eine Folge oder Erzählung als Linie durch ihre Türme",
-      "paths": "Ein Weg zu einer Frage mit seinen Schritten",
       "lesson": "Der Weg einer vorbereiteten Stunde durch die Türme"
     },
     "none": {
       "map": "Nichts zu zeigen.",
       "stage": "Diese Welt hat keine Etappen (Tags).",
       "stories": "Diese Welt hat noch keine Folgen oder Erzählungen.",
-      "paths": "Diese Welt hat noch keine Wege zu Fragen.",
       "lesson": "Für diese Welt sind noch keine Stunden vorbereitet."
     },
     "details": "Details"
@@ -99,7 +94,7 @@
     "connector": "breites Band über die Grenze — Voraussetzungen zwischen Regionen (breiter = mehr, Winkel: woher wohin)",
     "start": "Start — wo die Welt beginnt",
     "heightDiscs": "Höhe = Arbeit vor dir: zuerst die Scheiben (Türme, die darunter noch fehlen), darauf die eigenen Karten",
-    "badge": "Abzeichen — erobert (voll), begonnen (halb), nicht entdeckt (Ring): drei Anteile, zusammen 100 %; dann Verblassendes, Labore, Routen, Pfade",
+    "badge": "Abzeichen — erobert (voll), begonnen (halb), nicht entdeckt (Ring): drei Anteile, zusammen 100 %; dann Verblassendes, Labore, Routen",
     "relief": "Höhe — was unter einem Thema liegt: Tiefland nahe dem Start = Grundlagen, Hochland = Themen mit vielen Voraussetzungen (für alle gleich); eine Region erscheint als Massiv",
     "ready": "heller Punkt — angreifbar (alles darunter erobert)",
     "storyMen": "Männer der Geschichten — wer geht: Du weißt alles, was seine Geschichte braucht, ein Pfeil zeigt, dass du ihm folgen kannst; wer am Weg sitzt: Es fehlt noch etwas, ein Klick zeigt, was",
@@ -114,9 +109,8 @@
     "roleLosing": "Rot, blinkend — du verlierst es: wiederhole, bevor es fällt",
     "roleClass": "Violett — Klasse: Stunden und Sitzungen (quadratische Tafeln)",
     "roleStory": "Magenta, dann Limette — die Route einer Geschichte ab ihrem Tor",
-    "rolePath": "Eisblau, gepunktet — ein Fragenpfad (Rauten-Wegweiser)",
     "roleRegion": "schwache Bodentönung — die Gruppe einer Region (nie auf Linien oder Türmen)",
-    "hub": "Zentrum — die Mitte einer Region: Fortschrittsring, ringsum ihre Labore (Sechsecke), Tore der Geschichten, Wegweiser und Tafeln",
+    "hub": "Zentrum — die Mitte einer Region: Fortschrittsring, ringsum ihre Labore (Sechsecke), Tore der Geschichten und Tafeln",
     "hubRank": "Zentrum einer Region, Ebene {n} (von den kleinsten an gezählt)",
     "hubWorld": "Start — Zentrum der Welt",
     "ownHeld": "dein Feld — die Farbe der Region mit leichtem orangerotem Schleier, innerhalb deiner Grenze",
@@ -131,7 +125,6 @@
   "building": {
     "lab": "Labor: {name}",
     "story": "Episode: {name}",
-    "path": "Fragenpfad: {name}",
     "lesson": "Unterricht: {name}",
     "towers": "Seine Türme",
     "none": "Keiner seiner Türme steht auf dieser Karte."
@@ -158,15 +151,6 @@
     "uses": "Es nutzt und übt",
     "method": "Methode: {name}"
   },
-  "pathPanel": {
-    "steps": "Seine Schritte",
-    "checkQuestions": {
-      "one": "Abschlussprüfung: {count} Frage",
-      "other": "Abschlussprüfung: {count} Fragen"
-    },
-    "checkSlide": "Abschlussprüfung: eine Folie",
-    "checkNone": "Keine Abschlussprüfung."
-  },
   "lessonPanel": {
     "items": "Seine Punkte",
     "note": "Ein vorbereiteter Weg — unabhängig von einer laufenden Stunde.",
@@ -190,7 +174,6 @@
       "other": "Labor „{name}“: es fehlen {count} Türme."
     },
     "routes": "Durch die Region führt {list}.",
-    "paths": "Fragenpfade hier: {list}.",
     "stage": "{pct} % davon gehören zur gewählten Etappe.",
     "actReview": "Verblassendes zurückholen",
     "actCheck": "Region prüfen",
@@ -238,10 +221,6 @@
     },
     "episode": "Episode: {name}",
     "lesson": "Unterricht: {name}",
-    "qpath": {
-      "one": "Fragenpfad {name}: {count} Schritt",
-      "other": "Fragenpfad {name}: {count} Schritte"
-    },
     "connector": {
       "one": "{count} Voraussetzung führt: {from} → {to}",
       "other": "{count} Voraussetzungen führen: {from} → {to}"

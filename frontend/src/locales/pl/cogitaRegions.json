@@ -41,7 +41,6 @@
     "hubKind": {
       "lab": "Laboratorium: {name}",
       "story": "Odcinek: {name}",
-      "path": "Ścieżka pytań: {name}",
       "lesson": "Lekcja: {name}"
     }
   },
@@ -51,7 +50,6 @@
     "story": "Ścieżka „{name}” — z: {from}",
     "episode": "Odcinek „{name}”, część {part} — {role}",
     "episodeWhole": "Odcinek „{name}” — {role}",
-    "qpath": "Pytanie „{name}”, krok {step}",
     "tag": "Etap: {name}",
     "session": "Zajęcia „{name}”, punkt {item}",
     "level": "poziom {level} z {of}",
@@ -64,20 +62,17 @@
     "map": "Mapa",
     "stage": "Etap",
     "stories": "Odcinki",
-    "paths": "Pytania",
     "lesson": "Lekcje",
     "says": {
       "map": "Czego wymaga każda wieża w regionie i przejścia do sąsiadów",
       "stage": "Wieże jednego etapu wyróżnione, pozostałe wyblakłe",
       "stories": "Jeden odcinek lub opowieść jako linia przez jej wieże",
-      "paths": "Jedna droga do pytania z jej krokami",
       "lesson": "Trasa jednych przygotowanych zajęć przez wieże"
     },
     "none": {
       "map": "Nic do pokazania.",
       "stage": "Ten świat nie ma etapów (tagów).",
       "stories": "Ten świat nie ma jeszcze odcinków ani opowieści.",
-      "paths": "Ten świat nie ma jeszcze dróg do pytań.",
       "lesson": "Dla tego świata nie przygotowano jeszcze zajęć."
     },
     "details": "Szczegóły"
@@ -101,7 +96,7 @@
     "connector": "szeroki pas przez granicę — wymagania między regionami (szerszy = więcej, strzałki: skąd dokąd)",
     "start": "Start — tu zaczyna się świat",
     "heightDiscs": "wysokość = praca przed tobą: najpierw krążki (wieże, których jeszcze brakuje), na nich własne karty",
-    "badge": "odznaka — opanowane (pełne), odkryte (połowa), nieodkryte (pierścień): trzy części, razem 100%; dalej blaknące, laboratoria, trasy, ścieżki",
+    "badge": "odznaka — opanowane (pełne), odkryte (połowa), nieodkryte (pierścień): trzy części, razem 100%; dalej blaknące, laboratoria, trasy",
     "relief": "wysokość — to, co leży pod tematem: niziny przy Starcie = podstawy, wyżyny = tematy z wieloma wymaganiami (dla wszystkich tak samo); region widać jako masyw",
     "ready": "jasna kropka — gotowa do ataku (wszystko pod spodem zdobyte)",
     "storyMen": "ludzie opowieści — kto idzie: wiesz już wszystko, czego potrzebuje jego opowieść, strzałka mówi, że możesz za nim pójść; kto siedzi przy drodze: czegoś jeszcze brakuje, kliknij go, żeby zobaczyć czego",
@@ -116,9 +111,8 @@
     "roleLosing": "czerwony, migający — tracisz to: powtórz, zanim upadnie",
     "roleClass": "fioletowy — klasa: lekcje i zajęcia (kwadratowe tablice)",
     "roleStory": "magenta, potem limonka — trasa opowieści od jej bramy",
-    "rolePath": "blady lodowy, kropkowany — ścieżka pytań (drogowskaz-romb)",
     "roleRegion": "delikatny odcień terenu — grupa regionu (nigdy na liniach ani wieżach)",
-    "hub": "centrum — środek regionu: pierścień postępu, wokół jego laboratoria (sześciokąty), bramy opowieści, drogowskazy i tablice",
+    "hub": "centrum — środek regionu: pierścień postępu, wokół jego laboratoria (sześciokąty), bramy opowieści i tablice",
     "hubRank": "Środek regionu, poziom {n} (licząc od najmniejszych)",
     "hubWorld": "Start — środek świata",
     "ownHeld": "twoje pole — kolor regionu z lekką pomarańczowoczerwoną poświatą, wewnątrz twojej granicy",
@@ -133,7 +127,6 @@
   "building": {
     "lab": "Laboratorium: {name}",
     "story": "Odcinek: {name}",
-    "path": "Ścieżka pytań: {name}",
     "lesson": "Lekcja: {name}",
     "towers": "Jego wieże",
     "none": "Żadna z jego wież nie stoi na tej mapie."
@@ -159,17 +152,6 @@
     "needs": "Potrzebuje",
     "uses": "Korzysta i ćwiczy",
     "method": "Metoda: {name}"
-  },
-  "pathPanel": {
-    "steps": "Jej kroki",
-    "checkQuestions": {
-      "one": "Sprawdzenie na końcu: {count} pytanie",
-      "few": "Sprawdzenie na końcu: {count} pytania",
-      "many": "Sprawdzenie na końcu: {count} pytań",
-      "other": "Sprawdzenie na końcu: {count} pytania"
-    },
-    "checkSlide": "Sprawdzenie na końcu: slajd",
-    "checkNone": "Bez sprawdzenia na końcu."
   },
   "lessonPanel": {
     "items": "Jej punkty",
@@ -198,7 +180,6 @@
       "other": "Laboratorium „{name}”: brakuje {count} wieży."
     },
     "routes": "Przez region biegnie {list}.",
-    "paths": "Ścieżki pytań tutaj: {list}.",
     "stage": "{pct}% z niego należy do wybranego etapu.",
     "actReview": "Odbij blaknące",
     "actCheck": "Sprawdź region",
@@ -256,12 +237,6 @@
     },
     "episode": "Odcinek: {name}",
     "lesson": "Lekcja: {name}",
-    "qpath": {
-      "one": "Ścieżka pytań {name}: {count} krok",
-      "few": "Ścieżka pytań {name}: {count} kroki",
-      "many": "Ścieżka pytań {name}: {count} kroków",
-      "other": "Ścieżka pytań {name}: {count} kroki"
-    },
     "connector": {
       "one": "{count} wymaganie prowadzi: {from} → {to}",
       "few": "{count} wymagania prowadzą: {from} → {to}",

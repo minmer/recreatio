@@ -115,7 +115,7 @@ export const LAYERS_EXAMPLE: Readonly<Record<string, unknown>> = {
   ],
   episodes: [
     {
-      ref: EP, name: 'Misja ISS', kind: 'audio', description: 'Słuchowisko: start rakiety i pierwsza doba na orbicie.', towers: [T_NEWTON, T_ORBITA],
+      ref: EP, name: 'Misja ISS', kind: 'audio', description: 'Słuchowisko: start rakiety i pierwsza doba na orbicie.', towers: [T_NEWTON, T_ORBITA], needs: [], introduces: [T_NEWTON, T_ORBITA],
       segments: [
         { id: 's1', name: 'Start', media: `${P}/m/iss-1`, links: { towers: [T_NEWTON], groups: [G_SILA, G_PRZYSP], slides: [S_NEWTON] } },
         { id: 's2', name: 'Na orbicie', media: `${P}/m/iss-2`, links: { towers: [T_ORBITA], groups: [G_ORBITA], slides: [S_ORBITA] } }
@@ -124,7 +124,7 @@ export const LAYERS_EXAMPLE: Readonly<Record<string, unknown>> = {
       questions: [{ question: `${P}/q/iss-rakieta`, after: 's1' }, { question: `${P}/q/iss-silniki`, at: '2:30' }]
     },
     {
-      ref: EP_FILM, name: 'Misja ISS — film', kind: 'video', towers: [T_NEWTON, T_ORBITA], media: `${P}/m/iss-film`,
+      ref: EP_FILM, name: 'Misja ISS — film', kind: 'video', towers: [T_NEWTON, T_ORBITA], needs: [T_NEWTON], introduces: [T_ORBITA], media: `${P}/m/iss-film`,
       segments: [{ id: 'start', name: 'Start', from: '0:00', to: '1:50' }, { id: 'orbita', name: 'Orbita', from: '1:50', to: '4:00' }],
       markers: [
         { id: 'k1', at: '0:40', links: { towers: [T_NEWTON], groups: [G_SILA], slides: [S_NEWTON] } },
@@ -257,7 +257,7 @@ export const STORY_FORMAT_EXAMPLE: Readonly<Record<string, unknown>> = {
     }
   }],
   episodes: [{
-    ref: EP_STORY, name: 'W jaskini', kind: 'story', description: 'Klasa w Jaskini Łokietka.', towers: [T_WAPIEN], flow: `${O}/f/jaskinia`, pause: 1,
+    ref: EP_STORY, name: 'W jaskini', kind: 'story', description: 'Klasa w Jaskini Łokietka.', towers: [T_WAPIEN], needs: [], introduces: [T_WAPIEN], flow: `${O}/f/jaskinia`, pause: 1,
     checkpoints: [{ id: 'c1', after: 'dobrze', name: 'Po jaskini' }]
   }]
 };

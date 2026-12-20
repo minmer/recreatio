@@ -3,17 +3,21 @@
   "version": 1,
   "name": "Opowieść z błędami (P4)",
   "kinds": [
-    { "ref": "@b/k/temat", "name": "Temat nauki", "label": "{nazwa}", "fields": [{ "key": "nazwa", "label": "Nazwa", "type": "line" }] },
+    { "ref": "@b/k/temat", "name": "Temat nauki", "label": "{nazwa}", "fields": [{ "key": "nazwa", "label": "Nazwa", "type": "line" }, { "key": "wymaga", "label": "Wymaga", "type": "ref", "to": ["@b/k/temat"], "multi": true, "prerequisite": "up" }] },
     { "ref": "@b/k/slajd", "name": "Slajd", "label": "{tytul}", "fields": [{ "key": "tytul", "label": "Tytuł", "type": "line" }, { "key": "tekst", "label": "Tekst", "type": "markup" }, { "key": "o_czym", "label": "O czym", "type": "ref", "to": ["@b/k/temat"] }] },
     { "ref": "@b/k/postac", "name": "Postać", "label": "{imie}", "fields": [{ "key": "imie", "label": "Imię", "type": "line" }, { "key": "image", "label": "Portret", "type": "line" }] }
   ],
   "entities": [
+    { "ref": "@b/t0", "kinds": ["@b/k/temat"], "data": { "nazwa": "Skały" } },
     { "ref": "@b/t1", "kinds": ["@b/k/temat"], "data": { "nazwa": "Wapień" } },
+    { "ref": "@b/t2", "kinds": ["@b/k/temat"], "data": { "nazwa": "Nacieki", "wymaga": ["@b/t0"] } },
     { "ref": "@b/s-jaskinia", "kinds": ["@b/k/slajd"], "data": { "tytul": "Jaskinia", "tekst": "Klasa stoi w Jaskini Łokietka. Przewodnik świeci latarką.", "o_czym": "@b/t1" } },
     { "ref": "@b/s-zbocze", "kinds": ["@b/k/slajd"], "data": { "tytul": "Zbocze", "tekst": "Chłopcy schodzą do strumienia.", "o_czym": "@b/t1" } },
     { "ref": "@b/s-dom", "kinds": ["@b/k/slajd"], "data": { "tytul": "W domu", "tekst": "Adrian waży sowę.", "o_czym": "@b/t1" } },
     { "ref": "@b/p/jan", "kinds": ["@b/k/postac"], "data": { "imie": "Jan", "image": "@b/m/nie-ma-portretu" } },
     { "ref": "@b/q-base", "kind": "question", "data": { "form": "one", "prompt": "Z czego jest wapień?", "options": ["z węglanu wapnia", "z gipsu"], "correct": [0], "group": "wapien", "about": ["@b/t1"], "explain": ["@b/s-jaskinia"] } },
+    { "ref": "@b/q-skaly", "kind": "question", "data": { "form": "one", "prompt": "Co to jest skała?", "options": ["zespół minerałów", "metal"], "correct": [0], "about": ["@b/t0"], "explain": ["@b/s-jaskinia"] } },
+    { "ref": "@b/q-nacieki", "kind": "question", "data": { "form": "one", "prompt": "Z czego są nacieki?", "options": ["z kalcytu", "z lodu"], "correct": [0], "about": ["@b/t2"], "explain": ["@b/s-jaskinia"] } },
     { "ref": "@b/q-jan", "kind": "question", "data": { "form": "one", "prompt": "Jan, z czego jest ta skała?", "options": ["z węglanu wapnia", "z granitu"], "correct": [0], "group": "wapien", "scope": "narrative", "owner": "@b/ep/zly" } },
     { "ref": "@b/q-obcy", "kind": "question", "data": { "form": "one", "prompt": "Pytanie innego odcinka", "options": ["tak", "nie"], "correct": [0], "group": "wapien", "scope": "narrative", "owner": "@b/ep/inny" } }
   ],
@@ -84,9 +88,9 @@
   ],
   "episodes": [
     { "ref": "@b/ep/zly", "name": "Zły odcinek", "kind": "audio", "towers": ["@b/t1"], "flow": "@b/f/zly", "checkpoints": [ { "id": "c1", "after": "nie-ma-kroku", "name": "Po jaskini" } ] },
-    { "ref": "@b/ep/dlugi", "name": "Jedno nagranie", "kind": "audio", "flow": "@b/f/dlugi", "media": "@b/m/calosc", "syncFile": "media/calosc.vtt",
+    { "ref": "@b/ep/dlugi", "name": "Jedno nagranie", "kind": "audio", "needs": ["@b/t1"], "introduces": ["@b/t1", "@b/t2"], "flow": "@b/f/dlugi", "media": "@b/m/calosc", "syncFile": "media/calosc.vtt",
       "sync": [ { "t": [3, 4], "text": "Klasa stoi w Jaskini Łokietka." }, { "t": [1, 2], "text": "Przewodnik" } ] },
-    { "ref": "@b/ep/inny", "name": "Inny", "kind": "story", "flow": "@b/f/inny" },
+    { "ref": "@b/ep/inny", "name": "Inny", "kind": "story", "needs": [], "introduces": ["@b/t1"], "flow": "@b/f/inny" },
     { "ref": "@b/ep/bez-sciezki", "name": "Bez ścieżki", "kind": "story", "flow": "@b/f/nie-ma" }
   ]
 }

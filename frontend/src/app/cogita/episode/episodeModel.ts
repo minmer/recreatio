@@ -10,6 +10,8 @@
  *                `FlowPosition.chapters`, so führt `mergePosition` Geräte zusammen (D11)
  *   Offen        die Gruppen der vorbeigegangenen Haltepunkte und Fragen (am Ende: alles Gehörte), ohne die, die seit ihrem letzten
  *                Verweis gefragt wurden — die älteren zuerst, dann die neuen
+ *   Ergebnisse   2026-12-20 je Gruppe, ob sie in der Geschichte richtig beantwortet ist (`res:<gruppe>@<zeit>:<1|0>`, das jüngste gilt) —
+ *                für die Wahl am Ende („nur falsche und nicht gefragte", `withResult`, `restGroups`)
  * </code>
  * Hören allein gibt nie Kenntnis (D24): „gehört" ist hier nur Fortschritt; gezählt werden Antworten (`ContextQuestion`).
  */
@@ -238,17 +240,61 @@ export function checkpointGroups(tl: Timeline, cp: TimelineEvent, groupOf: Group
 
 /* -- Stand des Lernenden ------------------------------------------------------------------------------------------------- */
 
+/** 2026-12-20 — wie eine Gruppe in dieser Geschichte beantwortet ist, und wann. */
+export interface GroupResult { readonly at: number; readonly right: boolean }
+export type GroupResults = ReadonlyMap<string, GroupResult>;
+
+/** Ab hier gilt eine Antwort als richtig (dieselbe Schwelle wie die Auswertung eines Laufs, `worldmap/wmFinish.ts`). */
+const RIGHT = 0.999;
+const RESULT = 'res:';
+
+/**
+ * EINE ANTWORT IN DER GESCHICHTE (Eigentümer 2026-12-20: am Ende „nur die falsch beantworteten und die nicht gefragten"): eine Gruppe, die
+ * einmal falsch war, bleibt falsch — auch wenn danach die leichtere Frage oder der zweite Versuch gelang. Erst die Prüfung am Ende
+ * (`final`) macht sie richtig; „Zacznij od nowa" leert alles. Vorhersagen und Abstimmungen meldet niemand hierher.
+ */
+export function withResult<S extends { readonly results: GroupResults }>(s: S, group: string, correctness: number, final = false, now = Date.now()): S {
+  const g = bareGroup(group);
+  if (g === '') return s;
+  const right = correctness >= RIGHT;
+  const had = s.results.get(g);
+  if (had !== undefined && (had.right === right || (right && !final))) return s;
+  return { ...s, results: new Map(s.results).set(g, { at: had === undefined ? now : Math.max(now, had.at + 1), right }) };
+}
+
+/** „Tylko błędne i niezadane": die Gruppen, die in der Geschichte nicht richtig beantwortet sind. */
+export const restGroups = (groups: readonly string[], results: GroupResults): string[] => groups.filter((g) => results.get(bareGroup(g))?.right !== true);
+
+const resultEntries = (results: GroupResults): string[] => [...results].map(([g, r]) => `${RESULT}${g}@${r.at}:${r.right ? 1 : 0}`);
+
+/** Die Ergebnisse aus den Kapiteln einer Stelle — auf zwei Geräten gesammelt gilt je Gruppe das jüngste. */
+function resultsIn(chapters: readonly string[]): GroupResults {
+  const out = new Map<string, GroupResult>();
+  for (const c of chapters) {
+    if (!c.startsWith(RESULT)) continue;
+    const k = c.lastIndexOf('@');
+    const [at, mark] = c.slice(k + 1).split(':');
+    const when = Number(at);
+    const g = c.slice(RESULT.length, k);
+    if (k < RESULT.length || g === '' || !Number.isFinite(when)) continue;
+    const had = out.get(g);
+    if (had === undefined || when > had.at) out.set(g, { at: when, right: mark === '1' });
+  }
+  return out;
+}
+
 export interface EpisodeState {
   readonly cursor: Cursor;
   /** Vorbeigegangene Ereignisse (Kennungen). */
   readonly passed: ReadonlySet<string>;
   /** Je Gruppe: nach welchem Ereignis sie gefragt wurde (`''`: vor jedem Verweis). */
   readonly asked: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly results: GroupResults;
   /** Das Ende erreicht. */
   readonly done: boolean;
 }
 
-export const freshState = (tl: Timeline): EpisodeState => ({ cursor: { seg: bounds(tl).lo, local: BEFORE }, passed: new Set(), asked: new Map(), done: false });
+export const freshState = (tl: Timeline): EpisodeState => ({ cursor: { seg: bounds(tl).lo, local: BEFORE }, passed: new Set(), asked: new Map(), results: new Map(), done: false });
 
 const PASSED = 'p:';
 const ASKED = 'asked:';
@@ -283,7 +329,7 @@ export function readState(tl: Timeline, pos: FlowPosition | undefined): EpisodeS
   const { lo, hi } = bounds(tl);
   const c = cursorOfStep(tl, pos.step);
   const cursor = c.seg < lo || c.seg > hi ? { seg: lo, local: BEFORE } : c;
-  return { cursor, passed, asked, done: pos.done === true };
+  return { cursor, passed, asked, results: resultsIn(pos.chapters ?? []), done: pos.done === true };
 }
 
 /** Die Stelle zum Speichern (`Learner.keepPosition`). */
@@ -292,7 +338,8 @@ export function positionOf(tl: Timeline, s: EpisodeState, now = Date.now()): Flo
   const sec = s.cursor.local === Infinity ? 'end' : s.cursor.local < 0 ? String(BEFORE) : String(Math.floor(s.cursor.local));
   const chapters = [
     ...[...s.passed].map((id) => `${PASSED}${id}`),
-    ...[...s.asked].flatMap(([g, after]) => [...after].map((a) => `${ASKED}${g}@${a}`))
+    ...[...s.asked].flatMap(([g, after]) => [...after].map((a) => `${ASKED}${g}@${a}`)),
+    ...resultEntries(s.results)
   ];
   const visited = tl.events.filter((e) => (e.kind === 'segment' || e.kind === 'marker') && s.passed.has(e.id)).map((e) => e.id);
   return {
@@ -428,7 +475,7 @@ export function listenAgainFor(tl: Timeline, cursor: Cursor, group: string | nul
     Fällig       die Gruppen vorbeigegangener Haltepunkte und verlassener Frage-Schritte (keine Vorhersage); am Ende alles Verlinkte
     Gefragt      `asked:<gruppe>@<schritt>` — der letzte gegangene Schritt, der sie bis dahin verlinkte; offen ist, was seit seinem
                  letzten Verweis nicht gefragt wurde (eine Antwort im Ablauf selbst zählt wie eine am Haltepunkt)
-    Stelle       `episode:<id>` mit step "<schritt>@<sekunde>", visited = der Weg, chapters = p:cp:<id> / asked:… (nur wachsend)
+    Stelle       `episode:<id>` mit step "<schritt>@<sekunde>", visited = der Weg, chapters = p:cp:<id> / asked:… / res:… (nur wachsend)
   </code>
 */
 
@@ -474,12 +521,13 @@ export interface WalkState {
   readonly passed: ReadonlySet<string>;
   /** Je Gruppe: nach welchem Schritt sie gefragt wurde (`''`: vor jedem Verweis). */
   readonly asked: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly results: GroupResults;
   /** Wo der Lernende steht: Schritt und Sekunde der Wiedergabe in ihm. */
   readonly spot: StorySpot;
   readonly done: boolean;
 }
 
-export const freshWalk = (): WalkState => ({ walked: [], passed: new Set(), asked: new Map(), spot: { step: null, second: 0 }, done: false });
+export const freshWalk = (): WalkState => ({ walked: [], passed: new Set(), asked: new Map(), results: new Map(), spot: { step: null, second: 0 }, done: false });
 
 const unionOrdered = (a: readonly string[], b: readonly string[]): string[] => { const seen = new Set(a); return [...a, ...b.filter((x) => !seen.has(x) && (seen.add(x), true))]; };
 
@@ -503,12 +551,12 @@ export function readWalk(m: WalkModel, pos: FlowPosition | undefined, flowPos?: 
     }
   }
   const spot = storySpotOf(pos.step);
-  return { walked, passed, asked, spot: spot.step !== null && known.has(spot.step) ? spot : { step: null, second: 0 }, done: pos.done === true };
+  return { walked, passed, asked, results: resultsIn(pos.chapters ?? []), spot: spot.step !== null && known.has(spot.step) ? spot : { step: null, second: 0 }, done: pos.done === true };
 }
 
 /** Die Stelle zum Speichern (`Learner.keepPosition`). */
 export function walkPositionOf(m: WalkModel, s: WalkState, now = Date.now()): FlowPosition {
-  const chapters = [...[...s.passed].map((id) => `${PASSED}${id}`), ...[...s.asked].flatMap(([g, after]) => [...after].map((a) => `${ASKED}${g}@${a}`))];
+  const chapters = [...[...s.passed].map((id) => `${PASSED}${id}`), ...[...s.asked].flatMap(([g, after]) => [...after].map((a) => `${ASKED}${g}@${a}`)), ...resultEntries(s.results)];
   return {
     flow: EPISODE_POSITION(m.episode.id), step: storySpotText(s.spot), visited: [...s.walked], chapters, at: now,
     ...(s.done ? { done: true } : {}), ...(m.episode.ref === undefined ? {} : { ref: positionRef(m.episode.ref) })
@@ -644,11 +692,10 @@ export const walkShare = (m: WalkModel, s: WalkState): number => (s.done ? 1 : m
 /** Die Sekunde, an der der Ablauf-Spieler weiterspielt: nur wenn er am selben Schritt beginnt (seine eigene Stelle), sonst 0. */
 export const resumeSecond = (s: WalkState, flowStep: string | undefined): number => (s.spot.step !== null && s.spot.step === flowStep ? s.spot.second : 0);
 
-/* == 2026-12-13 (S16, Eigentümer: „am Ende eine Powtórka über alles, was gefragt wurde — nicht in der Form der Geschichte") ========== */
+/* == 2026-12-20 (Eigentümer) — NACH DER GESCHICHTE EINE WAHL: alle Fragen, nur falsche und nicht gestellte, keine ======================= */
 /*
-  DIE POWTÓRKA AM ENDE EINES ODCINEK ist unabhängig von der Geschichte: jede Gruppe, der der Lernende begegnet ist, einmal — gefragt
-  mit einer Frage der BASIS (`revisionAsks` in `episodeLib.ts`). Hier nur, welche Gruppen das sind und welche Fragen die Geschichte
-  schon zeigte (sie kommen als Fassung zuletzt).
+  Was die Wahl fragt, steht in `episodeLib.ts` (`endAsks`, `introducedGroups`). Hier nur, welche Gruppen dem Lernenden begegnet sind,
+  welche die Geschichte überhaupt nennt, und welche Fragen sie schon zeigte (sie kommen als Fassung zuletzt).
 */
 
 /**
@@ -671,6 +718,12 @@ export function timelineMet(tl: Timeline, s: EpisodeState, groupOf: GroupOf): st
   }
   return uniq(out.map(bareGroup).filter((g) => g !== ''));
 }
+
+/** Alle Gruppen, die ein Odcinek irgendwo nennt — auch auf Zweigen, die niemand ging. */
+export const walkNamed = (m: WalkModel): Set<string> =>
+  new Set([...m.steps.flatMap((s) => m.linksOf(s).groups), ...m.episode.checkpoints.flatMap((c) => c.groups ?? [])].map(bareGroup));
+export const timelineNamed = (tl: Timeline, groupOf: GroupOf): Set<string> =>
+  new Set(tl.events.flatMap((e) => (e.kind === 'checkpoint' ? checkpointGroups(tl, e, groupOf) : groupsLinkedBy(e, groupOf))).map(bareGroup));
 
 /** Die Fragen (Einträge, wie im Ablauf geschrieben: Kennung oder `@name`), die gegangene Frage-Schritte stellten — auch Vorhersagen. */
 export const walkQuestions = (nodes: readonly WalkNode[], walked: readonly string[]): string[] => {

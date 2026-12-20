@@ -52,7 +52,7 @@ export interface M3Palette {
 /** A region's badge (three shares summing to 100 and the situation symbols) — `rgDraw.RegionBadge`. */
 export interface M3Badge {
   readonly shares: readonly [number, number, number];
-  readonly fading: number; readonly labsOpen: number; readonly labsClosed: number; readonly routes: number; readonly paths: number;
+  readonly fading: number; readonly labsOpen: number; readonly labsClosed: number; readonly routes: number;
   readonly stage: number | null; readonly ready: number;
 }
 
@@ -155,10 +155,10 @@ export interface M3Lab {
   readonly hub?: string;
 }
 
-/** Small buildings: Start, the gate or harbour of a route, a lesson's board, a question path's signpost, stations. */
+/** Small buildings: Start, the gate or harbour of a route, a lesson's board, stations. */
 export interface M3Building {
   readonly id: string;
-  readonly kind: 'start' | 'story' | 'path' | 'lesson' | 'station';
+  readonly kind: 'start' | 'story' | 'lesson' | 'station';
   readonly x: number;
   readonly y: number;
   readonly colour: Rgb;
@@ -167,7 +167,7 @@ export interface M3Building {
   readonly name: string;
   /** What a tap on it is (a route's start: the building; Start: `start`). */
   readonly target: M3Target | null;
-  /** 2026-12-19 — the hub it stands at (a gate / signpost / board on that hub's ring); absent: free-standing. */
+  /** 2026-12-19 — the hub it stands at (a gate / board on that hub's ring); absent: free-standing. */
   readonly hub?: string;
 }
 
@@ -213,7 +213,7 @@ export interface M3Hub {
 /** 2026-12-19 — the colour roles of the map (§4 of round 3), already resolved for this light (dark values, or lightness inverted). */
 export interface M3Roles {
   readonly ground: Rgb; readonly lattice: Rgb; readonly structure: Rgb; readonly chain: Rgb; readonly knowledge: Rgb; readonly choice: Rgb;
-  readonly attention: Rgb; readonly obstacle: Rgb; readonly klass: Rgb; readonly story: Rgb; readonly story2: Rgb; readonly path: Rgb;
+  readonly attention: Rgb; readonly obstacle: Rgb; readonly klass: Rgb; readonly story: Rgb; readonly story2: Rgb;
   readonly mine: Rgb; readonly losing: Rgb;
 }
 

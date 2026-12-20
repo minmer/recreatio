@@ -12,7 +12,8 @@ import { positionFor, type Learner } from '../learn';
 import { EPISODE_POSITION, timeText, type Episode } from '../layers/layers';
 import { useAsync, useBusy, useCtx } from '../ui';
 import { EpisodePlayer } from './EpisodePlayer';
-import { durationIn, episodeFlowOf, episodesOf, mediaOf, walkModelOf } from './episodeLib';
+import { EpisodeFactsView } from './EpisodeFactsView';
+import { durationIn, episodeFacts, episodeFlowOf, episodesOf, mediaOf, walkModelOf } from './episodeLib';
 import { groupLookup, heardShare, pending, positionRef, readState, readWalk, timelineOf, walkPending, walkShare } from './episodeModel';
 import { isFlowEpisode } from '../story/storyCore';
 import { PictureView } from '../worksheet/run/LabBits';
@@ -21,7 +22,7 @@ import './episode.css';
 const EpisodeEditor = lazy(() => import('./EpisodeEditor').then((m) => ({ default: m.EpisodeEditor })));
 
 export interface EpisodeTabProps {
-  /** Der Weg nach `odcinki`: `[]` die Liste, `[<odcinek>]` der Spieler, `[<odcinek>, 'edytuj']` der Editor, `[<odcinek>, 'powtorka']` (S16) gleich die Powtórka. */
+  /** Der Weg nach `odcinki`: `[]` die Liste, `[<odcinek>]` der Spieler, `[<odcinek>, 'edytuj']` der Editor, `[<odcinek>, 'powtorka']` gleich die Wahl der Fragen nach der Geschichte. */
   readonly trail: readonly string[];
   readonly learner: Learner | null;
   /** Ein Weg innerhalb des Reiters (`go()` die Liste, `go(id)` ein Odcinek). */
@@ -62,7 +63,7 @@ export function EpisodeTab({ trail, learner, go }: EpisodeTabProps) {
   );
 }
 
-/** 2026-12-13 (S16) — das Wort im Weg, das ein Odcinek gleich mit seiner Powtórka öffnet (ein Weg, kein gezeigter Text). */
+/** Das Wort im Weg, das ein beendetes Odcinek gleich bei der Wahl der Fragen öffnet (ein Weg, kein gezeigter Text). */
 const REVISION_WORD = 'powtorka';
 
 /** 2026-12-13 — auch im Seitenbaustein „Wybór nauki" (die Liste im ganzen Fenster). */
@@ -99,6 +100,7 @@ export function EpisodeList({ episodes, learner, onOpen }: { episodes: readonly 
               {t(`cogitaEpisode.kind.${e.kind}`)} · {flow !== null ? t('cogitaEpisode.flow.steps', { count: flow.graph.nodes.length }) : t('cogitaEpisode.segments', { count: e.segments.length })}{flow !== null || tl.total === null || tl.mode === 'story' ? '' : ` · ${timeText(tl.total)}`}
             </span>
             {e.description !== '' && <p className="cg-ep-desc">{e.description}</p>}
+            <EpisodeFactsView facts={episodeFacts(lib, e, flow)} />
             {pos !== undefined && (
               <span className="cg-muted">
                 {done ? t('cogitaEpisode.doneMark') : flow !== null ? t('cogitaEpisode.flow.walked', { percent: heard }) : t('cogitaEpisode.heard', { percent: heard })}{open > 0 ? ` · ${t('cogitaEpisode.openMark', { count: open })}` : ''}
@@ -107,7 +109,7 @@ export function EpisodeList({ episodes, learner, onOpen }: { episodes: readonly 
             <button type="button" className="wk-btn" onClick={() => onOpen(e.id)} data-ep-open-btn="">
               {pos === undefined ? t('cogitaEpisode.start') : done ? t('cogitaEpisode.again') : t('cogitaEpisode.continue')}
             </button>
-            {/* 2026-12-13 (S16) — ein beendetes Odcinek: die Powtórka über alles Getroffene, ohne die Geschichte noch einmal. */}
+            {/* Ein beendetes Odcinek: noch einmal die Wahl der Fragen, ohne die Geschichte. */}
             {pos !== undefined && done && (
               <button type="button" className="wk-btn wk-btn-line" title={t('cogitaEpisode.revisionHint')} onClick={() => onOpen(e.id, true)} data-ep-revision-btn="">{t('cogitaEpisode.revision')}</button>
             )}

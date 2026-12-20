@@ -140,7 +140,7 @@ try {
 
   /* -- 1. Jede Prüfung ------------------------------------------------------------------------------------------------- */
   const expected = ['question.flash', 'question.noTower', 'question.untaught', 'question.noFeedback', 'question.classInTower', 'tower.noCore', 'tower.longestCorrect', 'tower.lengthSpread',
-    'slide.long', 'question.noExplanation', 'question.noExplainSlide', 'path.wrongSameAsRight', 'path.helpRepeatsMain', 'path.noOpening', 'path.severalTowers', 'path.slidesInRow', 'path.questionsInRow', 'path.longClosing', 'line.ticket', 'fork.labelLong',
+    'slide.long', 'question.noExplanation', 'question.noExplainSlide', 'path.wrongSameAsRight', 'path.helpRepeatsMain', 'path.roads', 'path.repeatsAtEnd', 'path.severalTowers', 'path.slidesInRow', 'path.questionsInRow', 'line.ticket', 'fork.labelLong',
     'fork.hintLong', 'mistakeTag.noHelp', 'mistakeTag.nearDuplicate', 'mistakeTag.usedOnce', 'tag.usedOnce', 'tag.nearDuplicate', 'levels.standard',
     'feedback.open', 'flow.preview', 'preview.slides', 'map.cycle', 'helper.noTowers', 'fortress.noCheck', 'question.noPath'];
   const missing = expected.filter((c) => !codes.has(c));
@@ -174,21 +174,24 @@ try {
   ok('towers: key question, the correct option longest too often; class questions stay out of towers');
 
   /* 2026-12-06 — Eröffnung, Hilfe nach einem Fehler, Rückmeldung und die Folie zu jeder Frage. */
-  assert.deepEqual(of('path.noOpening').map((f) => f.path.name), ['@w2/f1'], 'the self-study path with the opening (choice of + hold) is fine');
+  /* 2026-12-20 — a path offers ONE way: a fork is a note (nothing asks for an opening any more); only more than three options are too many. */
+  assert.ok(!codes.has('path.noOpening') && !codes.has('path.longClosing'), 'the rules „opening" and „closing questions" are gone');
+  assert.deepEqual(of('path.roads').map((f) => [f.path.name, f.weight, f.step]), [['@w2/f1', 'info', 'ch'], ['@w2/f2', 'info', 'op']], 'a fork of two roads is only a note');
   assert.ok(of('path.wrongSameAsRight').some((f) => f.step === 'qa' && f.path.name === '@w2/f1') && !of('path.wrongSameAsRight').some((f) => ['qc', 'q2', 'pr'].includes(f.step)), 'wrong = right without help is a finding; onWrong, an own help step and the opening task are not');
   assert.deepEqual(of('path.helpRepeatsMain').map((f) => [f.step, f.path.name]), [['qc', '@w2/f1']], 'help that shows a main-path slide');
   assert.ok(of('question.noExplanation').some((f) => f.entity.name === '@w2/qflash') && !of('question.noExplanation').some((f) => f.entity.name === '@w2/qa'), 'forms without options need their explanation');
   assert.ok(of('question.noExplainSlide').some((f) => f.entity.name === '@w2/qa') && !of('question.noExplainSlide').some((f) => f.entity.name === '@w2/klasa2'), 'tower questions name their slide; class questions need none');
   assert.ok(!of('flow.preview').some((f) => /some paths/.test(f.message) && f.message.includes('Głos 2')), 'the opening task (predict) need not lie on every road');
   assert.equal(of('slide.long')[0].weight, 'info');
-  ok('opening of a path, wrong = right, help repeating a main slide, explanation and explaining slide per question; the opening task is not a class question; slide.long is info');
+  ok('roads of a path, wrong = right, help repeating a main slide, explanation and explaining slide per question; the opening task is not a class question; slide.long is info');
 
   assert.deepEqual(of('slide.long').map((f) => f.entity.name), ['@w2/sdlugi']);
   const path = of('path.severalTowers')[0];
   assert.ok(path.message.includes('Ruch') && path.message.includes('Prędkość') && path.path.name === '@w2/f1', path.message);
   assert.equal(of('path.slidesInRow')[0].step, 's1');
   assert.equal(of('path.questionsInRow')[0].step, 'qa');
-  assert.ok(of('path.longClosing')[0].message.includes('5'), of('path.longClosing')[0].message);
+  assert.deepEqual(of('path.repeatsAtEnd').map((f) => [f.path.name, f.weight]), [['@w2/f1', 'should']], 'five questions at the end of a path repeat it');
+  assert.ok(of('path.repeatsAtEnd')[0].message.includes('5'), of('path.repeatsAtEnd')[0].message);
   assert.ok(of('line.ticket')[0].message.includes('Prędkość') && of('line.ticket')[0].tower.label === 'Ruch', of('line.ticket')[0].message);
   assert.equal(of('fork.labelLong')[0].step, 'ch');
   assert.equal(of('fork.hintLong').length, 1);
@@ -259,14 +262,14 @@ try {
   assert.deepEqual(fzOf('map.unreachableSteps').map((f) => f.message), [], 'no step of the Fizyka shape is unreachable');
   ok('map.unreachableSteps follows every exit (choice options, wrong:<tag>, onWrong/retry steps, steps behind the help); a step nothing leads to: app-wm-model-check (broken)');
 
-  /* (1) Hilfe nach einem Fehler nur auf der Hauptlinie: nicht die Eröffnungsaufgabe, nicht die Schlussfragen. */
+  /* (1) Hilfe nach einem Fehler auf der ganzen Hauptlinie, auch bei der letzten Frage (2026-12-20) — nur nicht bei der Eröffnungsaufgabe. */
   const f0 = m.readFlow('f', fz.flows[0]);
-  assert.deepEqual([...m.teachingSteps(f0)].sort(), ['qm1', 'qm2'], 'the main line: not "proba" (opening try), not k1/k2 (closing checks), not remedial steps');
-  assert.deepEqual([...m.teachingSteps(m.readFlow('f1', fz.flows[1]))].sort(), ['qm1', 'qm2'], 'an opening try with its own help (onWrong) is still the opening try');
+  assert.deepEqual([...m.teachingSteps(f0)].sort(), ['k1', 'k2', 'qm1', 'qm2'], 'the main line up to the last question: not "proba" (opening try), not remedial steps');
+  assert.deepEqual([...m.teachingSteps(m.readFlow('f1', fz.flows[1]))].sort(), ['k1', 'k2', 'qm1', 'qm2'], 'an opening try with its own help (onWrong) is still the opening try');
   assert.deepEqual([...m.teachingSteps(m.readFlow('p', { name: 'Ćwiczenie', graph: { nodes: [{ id: 'a', type: 'question', config: { of: 'x' } }, { id: 'b', type: 'question', config: { of: 'y' } }, { id: 'e', type: 'end', config: {} }], edges: [{ id: '1', from: 'a', out: 'right', to: 'b', in: 'in' }, { id: '2', from: 'a', out: 'wrong', to: 'b', in: 'in' }, { id: '3', from: 'b', out: 'right', to: 'e', in: 'in' }, { id: '4', from: 'b', out: 'wrong', to: 'e', in: 'in' }] } }))].sort(), ['a', 'b'], 'a flow without teaching slides: every question counts');
   const noHelp = fzOf('mistakeTag.noHelp').map((f) => [fzName(f.entity.id), f.message.includes('myli-e'), f.message.includes('myli-a')]);
-  assert.deepEqual(noHelp, [['Główne 1 ruch?', true, false], ['Główne 1 sila?', true, false], ['Główne 1 praca?', true, false]], `only the main-line question with a tag nobody helps: ${JSON.stringify(noHelp)}`);
-  ok('mistakeTag.noHelp: only main-line questions (not the opening try, not closing checks; a practice flow counts every question)');
+  assert.deepEqual([...noHelp].sort((a, b) => (a[0] < b[0] ? -1 : 1)), ['praca', 'ruch', 'sila'].map((x) => [`Główne 1 ${x}?`, true, false]).concat(['praca', 'ruch', 'sila'].map((x) => [`Kontrola 1 ${x}?`, true, true]), ['praca', 'ruch', 'sila'].map((x) => [`Kontrola 2 ${x}?`, true, false])), `only the main-line question with a tag nobody helps: ${JSON.stringify(noHelp)}`);
+  ok('mistakeTag.noHelp: every question of the main line, the last one too (not the opening try; a practice flow counts every question)');
 
   /* (3) Die Stufen aus den Ustawienia DESSELBEN Imports (die Baza hatte noch keine). */
   const exploreSaid = fzMade.warnings.filter((w) => /target levels/.test(w));

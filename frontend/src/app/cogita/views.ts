@@ -128,21 +128,19 @@ export interface LandscapeOnly {
   /**
    * 2026-11-24 (Eigentümer: „auf der Karte wählen, was die Klasse sieht") — AUSNAHMEN, auf der Karte angeklickt: Türme, ganze
    * Erzählungen (Abläufe), einzelne Abschnitte (ein Abschnitt heisst nach seinem Ablauf und dem ersten Schritt — bleibende
-   * Kennungen, auch nach einem neuen Import), Wegweiser (Wege zu einer Frage). Ausgeblendet gewinnt über eingeschlossen.
+   * Kennungen, auch nach einem neuen Import). Ausgeblendet gewinnt über eingeschlossen.
    */
   readonly hidePlaces?: readonly string[];
   readonly hideFlows?: readonly string[];
   readonly hideSections?: readonly HiddenSection[];
-  readonly hideSigns?: readonly string[];
   /**
    * 2026-11-25 (Eigentümer: „was ich nicht gewählt habe, gibt es für die Schüler nicht") — NUR DAS GEWÄHLTE: Türme, Abschnitte
-   * (Ablauf + erster Schritt) und Wegweiser, die die Klasse sieht; alles andere — auch, was später dazukommt — gibt es für sie
+   * (Ablauf + erster Schritt), die die Klasse sieht; alles andere — auch, was später dazukommt — gibt es für sie
    * nicht. Mit `optIn` zählen nur diese Listen (tags, places, hide… nicht).
    */
   readonly optIn?: true;
   readonly showPlaces?: readonly string[];
   readonly showSections?: readonly HiddenSection[];
-  readonly showSigns?: readonly string[];
 }
 
 /** Ein ausgeblendeter Abschnitt: von diesem Schritt an fällt der Weg weg (ein Zweig einer Gabelung, der Rest eines Weges). */
@@ -159,7 +157,6 @@ export function readLandscapeOnly(raw: unknown): LandscapeOnly | null {
   const places = ids(raw.places);
   const hidePlaces = ids(raw.hidePlaces);
   const hideFlows = ids(raw.hideFlows);
-  const hideSigns = ids(raw.hideSigns);
   const sectionsOf = (v: unknown): HiddenSection[] => {
     const seen = new Set<string>();
     return (Array.isArray(v) ? v : []).flatMap((x): HiddenSection[] => {
@@ -172,13 +169,13 @@ export function readLandscapeOnly(raw: unknown): LandscapeOnly | null {
   };
   const hideSections = sectionsOf(raw.hideSections);
   if (raw.optIn === true) {
-    return { tags: [], places: [], withBase: false, optIn: true, showPlaces: ids(raw.showPlaces), showSections: sectionsOf(raw.showSections), showSigns: ids(raw.showSigns) };
+    return { tags: [], places: [], withBase: false, optIn: true, showPlaces: ids(raw.showPlaces), showSections: sectionsOf(raw.showSections) };
   }
-  if (tags.length === 0 && places.length === 0 && hidePlaces.length === 0 && hideFlows.length === 0 && hideSections.length === 0 && hideSigns.length === 0) return null;
+  if (tags.length === 0 && places.length === 0 && hidePlaces.length === 0 && hideFlows.length === 0 && hideSections.length === 0) return null;
   return {
     tags, places, withBase: raw.withBase !== false,
     ...(hidePlaces.length === 0 ? {} : { hidePlaces }), ...(hideFlows.length === 0 ? {} : { hideFlows }),
-    ...(hideSections.length === 0 ? {} : { hideSections }), ...(hideSigns.length === 0 ? {} : { hideSigns })
+    ...(hideSections.length === 0 ? {} : { hideSections })
   };
 }
 

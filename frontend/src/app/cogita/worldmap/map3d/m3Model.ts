@@ -25,10 +25,10 @@ export const TOWER_CAP = 0.8;
 export const LAB = { big: { half: 26, wall: 9, hill: 5, tower: 4.2 }, small: { half: 11, wall: 5, hill: 2.5, tower: 2 }, hub: { half: 6.5, wall: 7, hill: 0.4, tower: 1.8 } } as const;
 /** Small buildings: half-size and height. */
 export const BUILDING: Readonly<Record<M3Building['kind'], { readonly half: number; readonly h: number }>> = {
-  start: { half: 9, h: 16 }, story: { half: 8, h: 14 }, path: { half: 4, h: 13 }, lesson: { half: 8, h: 11 }, station: { half: 6, h: 9 }
+  start: { half: 9, h: 16 }, story: { half: 8, h: 14 }, lesson: { half: 8, h: 11 }, station: { half: 6, h: 9 }
 };
 
-/** Round 3 part B — a satellite on a hub's ring (gate, signpost, board, intro): half-size and height. */
+/** Round 3 part B — a satellite on a hub's ring (gate, board, intro): half-size and height. */
 export const SATELLITE = { half: 6, h: 10 } as const;
 /** A building's footprint: on a hub's ring a satellite, else its kind's. */
 export const buildingSize = (b: Pick<M3Building, 'kind' | 'hub'>): { readonly half: number; readonly h: number } => (b.hub !== undefined ? SATELLITE : BUILDING[b.kind]);

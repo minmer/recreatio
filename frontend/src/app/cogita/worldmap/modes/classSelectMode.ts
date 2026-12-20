@@ -1,5 +1,5 @@
 /**
- * MODUS „WAS DIE KLASSE SIEHT" (`ClassSelect.tsx`): die Lehrerin klickt Türme, Wege (Abschnitte) und die Tafeln der Fragen-Wege an, Ausgeblendetes grau. Solange er
+ * MODUS „WAS DIE KLASSE SIEHT" (`ClassSelect.tsx`): die Lehrerin klickt Türme und Wege (Abschnitte) an, Ausgeblendetes grau. Solange er
  * läuft, ist er ausschliessend: nur Türme und Wege sind anklickbar, kein Ziel, keine Knöpfe, kein Abspielen, kein Rundgang. Auch ohne zu wählen trägt er die Klassen ins Menü ein („Widoczne dla klasy…").
  */
 
@@ -21,8 +21,7 @@ export function classSelectMode(sel: ClassSelect, opts: {
     },
     pick: {
       place: sel.pickPlace,
-      section: sel.pickLane,
-      sign: (id) => sel.pickSign([id])
+      section: sel.pickLane
     },
     bar: sel.bar,
     /* Aus dem Menü beginnt nichts anderes: keine Klassen zum Wählen, kein „Prowadź na żywo". */

@@ -10,10 +10,9 @@ import { readClassSession, readEpisode } from '../../layers/layers';
 import { fieldDependencies } from '../../prerequisites';
 import { fieldsOf, labelOf, valuesOf, type Entity, type KindDef, type Lookup } from '../../schema';
 import { readWorkspace } from '../../workspace/workspace';
-import { readPath } from '../wmPaths';
 import { viewChecks } from './rgChecks';
 import { readMapHints } from './rgHints';
-import { episodeIn, labIn, lessonIn, pathIn, type LabIn } from './rgLayers';
+import { episodeIn, labIn, lessonIn, type LabIn } from './rgLayers';
 
 interface Planned {
   readonly kinds: readonly { readonly id: string; readonly def: KindDef }[];
@@ -75,7 +74,6 @@ export function mapViewImportWarnings(lib: BaseLike, plan: Planned): string[] {
   const episodes = docsOf('episode').map((d) => { named(d.id, d.data); return episodeIn(readEpisode(d.id, d.data), tower); });
   const sheets = docsOf('worksheet').map((d) => { named(d.id, d.data); return readWorkspace(d.id, d.data); });
   const labs: LabIn[] = sheets.map((w) => labIn(w, tower));
-  const paths = docsOf('qpath').map((d) => { named(d.id, d.data); return pathIn(readPath(d.id, d.data), tower); });
   /* A lesson item that plays an episode or a worksheet brings its towers (the view counts them the same way, `itemLinks`). */
   const episodeTowers = new Map(episodes.map((e) => [e.id, [...e.parts.flatMap((p) => p.towers), ...e.towers]] as const));
   const labTowers = new Map(labs.map((l) => [l.id, l.towers] as const));
@@ -95,7 +93,7 @@ export function mapViewImportWarnings(lib: BaseLike, plan: Planned): string[] {
     return r !== '' ? `@${r}` : labelOf(e, look) || id;
   };
 
-  const found = viewChecks({ hints: readMapHints(raw), rawHints: raw, isTower, needs: (x) => needs.get(x) ?? [], areaTowers, label, episodes, labs, paths, lessons });
+  const found = viewChecks({ hints: readMapHints(raw), rawHints: raw, isTower, needs: (x) => needs.get(x) ?? [], areaTowers, label, episodes, labs, lessons });
   if (brings) return found.map((w) => w.message);
   const touched = new Set([...plan.entities.map((e) => e.id), ...plan.docs.map((d) => d.id)]);
   return found.filter((w) => w.ids.some((id) => touched.has(id))).map((w) => w.message);

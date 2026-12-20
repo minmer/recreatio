@@ -29,7 +29,7 @@ const entry = join(workspace, 'entry.ts');
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(entry, `
 export * from '${app}cogita/episode/episodeModel';
-export { asksFor, entityRef, episodeFlowOf, episodesOf, revisionAsks, walkModelOf } from '${app}cogita/episode/episodeLib';
+export { asksFor, endAsks, entityRef, episodeFlowOf, episodesOf, walkModelOf } from '${app}cogita/episode/episodeLib';
 export { isFlowEpisode } from '${app}cogita/story/storyCore';
 export { readEpisode } from '${app}cogita/layers/layers';
 export { mergePosition } from '${app}cogita/learn';
@@ -222,21 +222,23 @@ const step = (to, { ended = false, keepListening = true } = {}) => {
   const asked = M.walkQuestions(flow.graph.nodes, end.walked).map((q) => M.entityRef(lib, q));
   check('walkQuestions: the questions the walked question steps asked (the prediction too)', asked.sort(), [idOf('@w/q-jan'), idOf('@w/q-pred'), idOf('@w/q-cave')].sort());
   const shown = new Set(asked);
-  const rev = M.revisionAsks(lib, set.cards, met, null, shown);
-  check('revisionAsks: one base question per met group; "kras" (no base question) skipped; the story\'s own base question ("q-cave") and the lesson-only one come after an unseen variant',
+  /* 2026-12-20 — the end asks with one rule (`endAsks`); without the episode's own questions handed in it is the base alone. */
+  const ofBase = (cards, groups, learner, seen) => M.endAsks(lib, cards, [], groups, 'nobody', learner, seen);
+  const rev = ofBase(set.cards, met, null, shown);
+  check('endAsks, base: one base question per met group; "kras" (no base question) skipped; the story\'s own base question ("q-cave") and the lesson-only one come after an unseen variant',
     rev.map((a) => [a.group, a.card.entity]), [['nacieki', idOf('@w/q-cave2')], ['wapien', idOf('@w/q-base')]]);
-  check('revisionAsks: never a narrative (bound) question, never a lesson-only one — even when bound cards are handed in',
-    M.revisionAsks(lib, [...set.context, ...set.cards], ['wapien', 'nacieki', 'wapien'], null, new Set([idOf('@w/q-base'), idOf('@w/q-cave'), idOf('@w/q-cave2')]))
+  check('endAsks, base: never a narrative (bound) question, never a lesson-only one — even when bound cards are handed in',
+    ofBase([...set.context, ...set.cards], ['wapien', 'nacieki', 'wapien'], null, new Set([idOf('@w/q-base'), idOf('@w/q-cave'), idOf('@w/q-cave2')]))
       .map((a) => [a.group, a.card.scope ?? 'base', a.card.entity === idOf('@w/q-vote')]), [['wapien', 'base', false], ['nacieki', 'base', false]]);
-  check('revisionAsks: a group with only narrative questions has nothing to ask',
-    M.revisionAsks(lib, set.context.map((c) => ({ ...c, group: 'group:nur-opowiesc' })), ['nur-opowiesc']), []);
-  check('revisionAsks: all base variants shown already → still one (the first)', M.revisionAsks(lib, set.cards, ['nacieki'], null, new Set([idOf('@w/q-cave'), idOf('@w/q-cave2')])).map((a) => a.card.entity), [idOf('@w/q-cave')]);
+  check('endAsks, base: a group with only narrative questions has nothing to ask',
+    ofBase(set.context.map((c) => ({ ...c, group: 'group:nur-opowiesc' })), ['nur-opowiesc']), []);
+  check('endAsks, base: all base variants shown already → still one (the first)', ofBase(set.cards, ['nacieki'], null, new Set([idOf('@w/q-cave'), idOf('@w/q-cave2')])).map((a) => a.card.entity), [idOf('@w/q-cave')]);
   /* Mit Lernendem: q-cave nie beantwortet, aber in der Geschichte gezeigt; q-cave2 richtig beantwortet — die ungezeigte kommt zuerst. */
   const learner = { marks: (k) => (k === keyOf('@w/q-cave2') ? [{ at: 1000, correctness: 1 }] : []) };
-  check('revisionAsks with a learner: a variant the story did not show wins over one it showed (even a never-answered one)',
-    M.revisionAsks(lib, set.cards, ['nacieki'], learner, new Set([idOf('@w/q-cave')])).map((a) => a.card.entity), [idOf('@w/q-cave2')]);
-  check('revisionAsks with a learner, nothing shown: the usual choice (never answered first)',
-    M.revisionAsks(lib, set.cards, ['nacieki'], learner, new Set()).map((a) => a.card.entity), [idOf('@w/q-cave')]);
+  check('endAsks, base, with a learner: a variant the story did not show wins over one it showed (even a never-answered one)',
+    ofBase(set.cards, ['nacieki'], learner, new Set([idOf('@w/q-cave')])).map((a) => a.card.entity), [idOf('@w/q-cave2')]);
+  check('endAsks, base, with a learner, nothing shown: the usual choice (never answered first)',
+    ofBase(set.cards, ['nacieki'], learner, new Set()).map((a) => a.card.entity), [idOf('@w/q-cave')]);
 
   /* Dieselbe Regel für ein Odcinek aus Segmenten. */
   const seg2 = episodes.find((e) => e.name === 'Segmenty z pytaniem');
@@ -247,8 +249,8 @@ const step = (to, { ended = false, keepListening = true } = {}) => {
   const shown2 = new Set(M.timelineQuestions(tl2, done2));
   check('segment episode: met groups from passed segments and timed questions; the timed question counts as shown',
     [met2, [...shown2]], [['wapien', 'nacieki'], [idOf('@w/q-cave')]]);
-  check('segment episode: the same revision rule (base only, unseen variant first)',
-    M.revisionAsks(lib, set.cards, met2, null, shown2).map((a) => [a.group, a.card.entity]), [['wapien', idOf('@w/q-base')], ['nacieki', idOf('@w/q-cave2')]]);
+  check('segment episode: the same rule (base only, unseen variant first)',
+    ofBase(set.cards, met2, null, shown2).map((a) => [a.group, a.card.entity]), [['wapien', idOf('@w/q-base')], ['nacieki', idOf('@w/q-cave2')]]);
   check('segment episode: a group not yet passed is not met', M.timelineMet(tl2, M.pass(M.freshState(tl2), ['seg:a'], { seg: 0, local: 1 }), groupOf), ['wapien']);
 }
 

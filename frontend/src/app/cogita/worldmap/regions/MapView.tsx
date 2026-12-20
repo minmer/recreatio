@@ -147,15 +147,14 @@ export interface MapViewProps {
   /** The mode view (known / to discover / due / gaps): only these towers lit, unless a stage lens lights its own. */
   readonly modeLit?: ReadonlySet<string> | null;
   /** When set (class selection, contest picking): taps on towers and roads go here, no panel opens, nothing else is tappable. */
-  readonly intercept?: { readonly place?: (id: string) => void; readonly section?: (id: string) => void; readonly sign?: (pathId: string) => void } | null;
+  readonly intercept?: { readonly place?: (id: string) => void; readonly section?: (id: string) => void } | null;
   /** What is chosen now (a tower, a road, a region, an item), reported on every change; null: nothing. */
   readonly onChoose?: (chosen: MapChosen | null) => void;
   /** Applied once per `at`: the map goes where a followed teacher is (region, tower, item). Unknown kinds are ignored. */
   readonly focusOn?: { readonly kind: string; readonly id: string; readonly at: number } | null;
   /** The roads of a running guided way (shown as the route while nothing else is chosen). */
   readonly wayRoute?: readonly string[] | null;
-  /** More of a question path's panel (its actions, its layer steps) and of a tower's station panel (links to other worlds). */
-  readonly pathExtra?: (pathId: string) => ReactNode;
+  /** More of a tower's station panel (links to other worlds, the stories around it). */
   readonly towerExtra?: (id: string) => ReactNode;
   /** r8 Part 1: the host's own buttons for the top bar's right end (full screen / full page while the map is embedded). */
   readonly corner?: ReactNode;
@@ -163,14 +162,14 @@ export interface MapViewProps {
   readonly onDrawn?: (s: { readonly canvas: boolean; readonly gpu: 'off' | 'wait' | 'ready' }) => void;
 }
 
-export interface MapChosen { readonly kind: 'place' | 'section' | 'region' | 'story' | 'lab' | 'lesson' | 'qpath'; readonly id: string }
+export interface MapChosen { readonly kind: 'place' | 'section' | 'region' | 'story' | 'lab' | 'lesson'; readonly id: string }
 
 /** What the host shell asks of the map by hand. */
 export interface MapViewHandle {
   /** Start the map tour (four steps on the real map). */
   tour: () => void;
   /** Go to a tower / a road / a region (the flight included). */
-  show(kind: 'place' | 'section' | 'region' | 'qpath', id: string): void;
+  show(kind: 'place' | 'section' | 'region', id: string): void;
   /** Glide the camera to a tower or the middle of a road (the guided way). */
   glide(kind: 'place' | 'section', id: string): void;
   /** Where a tower or a road stands on the screen now (viewport px) or null. */
@@ -198,7 +197,7 @@ function LevelBack({ onBack }: { readonly onBack: () => void }) {
   return null;
 }
 
-const LENS_OF: Readonly<Record<LayerItem['kind'], Lens>> = { story: 'stories', path: 'paths', lesson: 'lesson', lab: 'map' };
+const LENS_OF: Readonly<Record<LayerItem['kind'], Lens>> = { story: 'stories', lesson: 'lesson', lab: 'map' };
 const NO_IDS: ReadonlySet<string> = new Set();
 const NO_LEAD: ReadonlyMap<string, string> = new Map();
 
@@ -382,11 +381,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const baseScene = useMemo(() => sceneOf(world, lines, state, island.geometry, { placeColour: towerColour, lineColour: p.lineColour, fallback: FALLBACK }), [world, lines, state, island, p.lineColour, topIndex]); // eslint-disable-line react-hooks/exhaustive-deps
   const scene = useMemo(() => viewScene(baseScene, island, extent, lines, tower), [baseScene, tower, island, extent, lines]);
 
-  /* -- Lenses: episodes (and the self-study flows), question paths, lessons, stages -------------------------------------------- */
+  /* -- Lenses: episodes (and the self-study flows), lessons, stages ----------------------------------------------------------- */
   type Listed = { readonly id: string; readonly name: string; readonly towers: readonly string[] };
-  const lensLists: Readonly<Record<'stories' | 'paths' | 'lesson', readonly Listed[]>> = useMemo(() => ({
+  const lensLists: Readonly<Record<'stories' | 'lesson', readonly Listed[]>> = useMemo(() => ({
     stories: [...layers.stories.map((s) => ({ id: s.id, name: s.name, towers: s.stations.map((x) => x.tower) })), ...data.stories.map((f) => ({ id: f.id, name: f.name, towers: f.stops.map((x) => x.tower) }))],
-    paths: layers.paths.map((x) => ({ id: x.id, name: x.name, towers: x.steps })),
     lesson: [...layers.stories.filter((s) => lessonIds.has(s.id)).map((s) => ({ id: s.id, name: s.name, towers: s.stations.map((x) => x.tower) })), ...layers.lessons.map((x) => ({ id: x.id, name: x.name, towers: x.towers }))]
   }), [layers, data.stories, lessonIds]);
   const tagList = data.tags.order.filter((id) => data.tags.below(id).size > 0);
@@ -401,11 +399,11 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const score = (x: Listed) => x.towers.filter((id) => shownTowers.has(id)).length;
     return [...list].sort((a, b) => score(b) - score(a))[0]?.id ?? null;
   };
-  const lensId = lens === 'stories' || lens === 'paths' || lens === 'lesson' ? chosenId(lens) : null;
+  const lensId = lens === 'stories' || lens === 'lesson' ? chosenId(lens) : null;
   const flow: LensLine | null = lens === 'stories' ? data.stories.find((x) => x.id === lensId) ?? null : null;
   /* Round 4: at the island nothing below a region is shown — a lens draws its item only inside a focused region. */
   const lensItem: LayerItem | null = lensId === null || flow !== null || at === null ? null
-    : lens === 'stories' ? { kind: 'story', id: lensId } : lens === 'paths' ? { kind: 'path', id: lensId }
+    : lens === 'stories' ? { kind: 'story', id: lensId }
       : lens === 'lesson' ? (layers.stories.some((s) => s.id === lensId) ? { kind: 'story', id: lensId } : { kind: 'lesson', id: lensId }) : null;
   const item: LayerItem | null = tower !== null ? null : panel ?? lensItem;
   const stageId = lens === 'stage' ? chosenId('stage') : null;
@@ -571,7 +569,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     else goTo(g.key);
   };
   buildingTap.current = (id) => {
-    if (p.intercept != null) { if (layers.paths.some((x) => x.id === id)) p.intercept.sign?.(id); return; }
+    if (p.intercept != null) return;
     const b = data.names.get(id);
     if (b !== undefined) openItem({ kind: b.kind, id });
   };
@@ -596,7 +594,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
 
   /* -- The shell's hooks: what is chosen goes out, a followed teacher's choice comes in, the shell may steer the camera ------------------ */
   const chosenNow: MapChosen | null = tower !== null ? { kind: 'place', id: tower }
-    : panel !== null ? { kind: panel.kind === 'path' ? 'qpath' : panel.kind, id: panel.id }
+    : panel !== null ? { kind: panel.kind, id: panel.id }
       : lane !== null ? { kind: 'section', id: lane }
         : regionPanel && at !== null ? { kind: 'region', id: at } : null;
   const chosenKey = chosenNow === null ? '' : `${chosenNow.kind}:${chosenNow.id}`;
@@ -614,7 +612,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     if (f == null) return;
     if (f.kind === 'region' && map.nodes.has(f.id)) goTo(f.id, true);
     else if (f.kind === 'place' && map.towers.has(f.id)) pickTower(f.id);
-    else if ((f.kind === 'qpath' || f.kind === 'story' || f.kind === 'lab' || f.kind === 'lesson') && data.names.has(f.id)) openItem({ kind: f.kind === 'qpath' ? 'path' : f.kind, id: f.id });
+    else if ((f.kind === 'story' || f.kind === 'lab' || f.kind === 'lesson') && data.names.has(f.id)) openItem({ kind: f.kind, id: f.id });
   }, [focusAt]); // eslint-disable-line react-hooks/exhaustive-deps
   /* The tour: each step moves the map itself (the island, a region, a tower that can be started, the legend). */
   const oneRegion = map.regions.length === 1 ? map.regions[0]!.key : null;
@@ -635,7 +633,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   useImperativeHandle(handleRef, () => ({
     tour: () => tourStep(0),
     show: (kind, id) => {
-      if (kind === 'place') { if (map.towers.has(id)) pickTower(id); } else if (kind === 'region') { if (map.nodes.has(id)) goTo(id, true); } else if (kind === 'qpath') { if (data.names.has(id)) openItem({ kind: 'path', id }); } else { pickLane(id); pillars.current?.glide('section', id); }
+      if (kind === 'place') { if (map.towers.has(id)) pickTower(id); } else if (kind === 'region') { if (map.nodes.has(id)) goTo(id, true); } else { pickLane(id); pillars.current?.glide('section', id); }
     },
     glide: (kind, id) => { pillars.current?.glide(kind, id); },
     spot: (kind, id) => pillars.current?.spot(kind, id) ?? null,
@@ -666,7 +664,6 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       const role = l.needs.includes(id) ? 'need' : l.uses.includes(id) ? 'use' : null;
       if (role !== null) rows.push({ key: `l:${l.id}`, text: t('cogitaRegions.station.lab', { name: l.name, role: t(`cogitaRegions.labRole.${role}`) }), pick: { lens: 'map', id: null, item: { kind: 'lab', id: l.id } } });
     }
-    for (const q of layers.paths) { const k = q.steps.indexOf(id); if (k >= 0) rows.push({ key: `q:${q.id}`, text: t('cogitaRegions.station.qpath', { name: q.name, step: k + 1 }), pick: { lens: 'paths', id: q.id, item: { kind: 'path', id: q.id } } }); }
     for (const tg of data.tags.towerTags(id)) rows.push({ key: `t:${tg}`, text: t('cogitaRegions.station.tag', { name: data.tags.tags.get(tg)?.label ?? tg }), pick: { lens: 'stage', id: tg } });
     for (const l of layers.lessons) { const k = l.items.findIndex((it) => it.towers.includes(id)); if (k >= 0) rows.push({ key: `c:${l.id}`, text: t('cogitaRegions.station.session', { name: l.name, item: k + 1 }), pick: { lens: 'lesson', id: l.id, item: { kind: 'lesson', id: l.id } } }); }
     return rows;
@@ -680,7 +677,6 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const hit = (towers: readonly string[], id: string) => towers.some((x) => inside.has(x)) || (island.anchors.get(id)?.tower ?? null) !== null && inside.has(island.anchors.get(id)!.tower!);
     const rows: Row[] = [];
     for (const l of layers.labs) if (hit([...l.needs, ...l.uses], l.id)) rows.push({ key: `l:${l.id}`, text: t('cogitaRegions.building.lab', { name: l.name }), pick: { lens: 'map', id: null, item: { kind: 'lab', id: l.id } } });
-    for (const q of layers.paths) if (hit(q.steps, q.id)) rows.push({ key: `q:${q.id}`, text: t('cogitaRegions.building.path', { name: q.name }), pick: { lens: 'paths', id: q.id, item: { kind: 'path', id: q.id } } });
     for (const l of layers.lessons) if (hit(l.towers, l.id)) rows.push({ key: `c:${l.id}`, text: t('cogitaRegions.building.lesson', { name: l.name }), pick: { lens: 'lesson', id: l.id, item: { kind: 'lesson', id: l.id } } });
     return rows;
   };
@@ -715,17 +711,14 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const pr = progressOf(r);
     const met = r.towers.filter((id) => !conquered(id) && lookOf(id) !== 'new').length;
     const fresh = pr.total - pr.done - met;
-    const inside = new Set(r.towers);
     const labs = layers.labs.filter((l) => { const lf = island.anchors.get(l.id)?.leaf ?? null; return lf !== null && pathTo(map, lf).includes(r.key); });
     const routes = regionRoutes(r);
-    const qpaths = layers.paths.filter((q) => q.steps.some((x) => inside.has(x)));
     const due = fadingCards(r);
     const out: string[] = [t('cogitaRegions.badge.summary', { name, done: pr.done, total: pr.total }), t('cogitaRegions.badge.rest', { met, fresh })];
     if (b.ready > 0) out.push(t('cogitaRegions.badge.ready', { count: b.ready }));
     if (b.fading > 0) out.push(t('cogitaRegions.badge.fading', { count: b.fading }));
     for (const l of labs) out.push(l.open ? t('cogitaRegions.badge.labOpen', { name: l.name }) : t('cogitaRegions.badge.labClosed', { name: l.name, count: l.missing }));
     if (routes.length > 0) out.push(t('cogitaRegions.badge.routes', { list: routes.map((x) => t('cogitaRegions.badge.quoted', { name: x.name })).join(', ') }));
-    if (qpaths.length > 0) out.push(t('cogitaRegions.badge.paths', { list: qpaths.map((q) => t('cogitaRegions.badge.quoted', { name: q.name })).join(', ') }));
     if (b.stage !== null) out.push(t('cogitaRegions.badge.stage', { pct: b.stage }));
     const action = due.length > 0 && p.canLearn
       ? { key: 'review', text: t('cogitaRegions.badge.actReview'), run: () => p.act.review(due, t('cogitaRegions.region.reviewTitle', { name })) }
@@ -822,8 +815,6 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       case 'route': {
         const st = layers.stories.find((x) => x.id === tg.id);
         if (st !== undefined) return fitLine((n) => t(lessonIds.has(st.id) ? 'cogitaRegions.hint.lesson' : 'cogitaRegions.hint.episode', { name: n }), st.question ?? st.name);
-        const q = layers.paths.find((x) => x.id === tg.id);
-        if (q !== undefined) return fitLine((n) => t('cogitaRegions.hint.qpath', { name: n, count: q.steps.length }), q.name);
         const l = layers.lessons.find((x) => x.id === tg.id);
         return l === undefined ? null : fitLine((n) => t('cogitaRegions.hint.lesson', { name: n }), l.name);
       }
@@ -969,7 +960,6 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       case 'building': buildingTap.current(tg.id); return;
       case 'route': {
         if (layers.stories.some((x) => x.id === tg.id)) openItem({ kind: 'story', id: tg.id });
-        else if (layers.paths.some((x) => x.id === tg.id)) openItem({ kind: 'path', id: tg.id });
         else if (layers.lessons.some((x) => x.id === tg.id)) openItem({ kind: 'lesson', id: tg.id });
         return;
       }
@@ -987,7 +977,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     if (sheetOpenRef.current && p.intercept == null) { collapseSheet(); return; }
     const r = tg === null ? null : resolve(tg);
     /* Selecting for a class or a contest: only towers and roads are tappable, and they go straight out. */
-    if (p.intercept != null) { if (r !== null && r.kind === 'tower') pickTower(r.id); else if (r !== null && r.kind === 'lane') pickLane(r.id); else if (r !== null && (r.kind === 'building' || r.kind === 'route') && layers.paths.some((x) => x.id === r.id)) p.intercept.sign?.(r.id); return; }
+    if (p.intercept != null) { if (r !== null && r.kind === 'tower') pickTower(r.id); else if (r !== null && r.kind === 'lane') pickLane(r.id); return; }
     /* Point 9: a story walker opens its card at once (a tap or a click). */
     if (r !== null && r.kind === 'walker') { tip.current.force(''); setHint(null); act(r); return; }
     setWalkerCard(null);
@@ -1095,7 +1085,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   /* The legend: every mark of the map (one map, so one list). */
   const icon = (d: ReactNode) => <svg viewBox="0 0 24 24" aria-hidden="true">{d}</svg>;
   /* Round 5: every mark and line in use, one row each (rows of layers this world has not are left out). */
-  const hasRoutes = layers.stories.length > 0 || layers.lessons.length > 0, hasPaths = layers.paths.length > 0;
+  const hasRoutes = layers.stories.length > 0 || layers.lessons.length > 0;
   /* 2026-12-19 (map round 3, §4) — the legend is the role table: one line per role (its colour and line style), then the shapes. */
   const swatch = (role: Role, dash?: string) => icon(<path d="M3 12h18" style={{ stroke: rgbCss(roleColour(role, 'dark')), strokeWidth: 4, strokeDasharray: dash, fill: 'none', strokeLinecap: dash === undefined ? 'butt' : 'round' }} />);
   const legendRows: { key: string; icon: ReactNode; use?: boolean }[] = [
@@ -1110,7 +1100,6 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     { key: 'roleLosing', icon: swatch('losing', '6 3') },
     { key: 'roleClass', icon: swatch('klass'), use: lessonIds.size > 0 || layers.lessons.length > 0 },
     { key: 'roleStory', icon: icon(<><path d="M3 9h18" style={{ stroke: rgbCss(roleColour('story', 'dark')), strokeWidth: 4 }} /><path d="M3 16h18" style={{ stroke: rgbCss(roleColour('story2', 'dark')), strokeWidth: 4 }} /></>), use: hasRoutes },
-    { key: 'rolePath', icon: swatch('path', '0.1 5'), use: hasPaths },
     { key: 'roleRegion', icon: icon(<><path d="M2 6h10v12H2z" style={{ fill: rgbCss(groupTint(0, 0, 'dark')) }} /><path d="M12 6h10v12H12z" style={{ fill: rgbCss(groupTint(1, 0, 'dark')) }} /></>) },
     { key: 'hub', icon: icon(<><circle cx="12" cy="12" r="8" className="rg-lg-line" /><circle cx="12" cy="12" r="3" style={{ fill: rgbCss(roleColour('knowledge', 'dark')) }} /></>), use: island.hubs.size > 0 },
     /* 2026-12-19 (map round 4): the ground is territory — four states of a field, the frontier, three levels of border. */
@@ -1250,7 +1239,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     };
   };
 
-  /** The open item (story, lab, question path, lesson): the route's actions at rest, the rest when pulled up. */
+  /** The open item (story, lab, lesson): the route's actions at rest, the rest when pulled up. */
   const itemSpec = (it: LayerItem): SheetSpec | null => {
     const close = () => setPanel(null);
     if (it.kind === 'story') {
@@ -1273,6 +1262,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
                 {atPart !== null && !pr.done ? ` · ${t('cogitaRegions.story.at', { part: atPart.name })}` : ''}
               </p>
             )}
+            {!s.derived && required.length === 0 && <p className="rg-note" data-rg-for-all="">{t('cogitaEpisode.facts.forAll')}</p>}
             {s.missing.length > 0 && <p className="rg-warnbox" role="note" data-rg-missing={s.missing.length}>{t('cogitaRegions.story.missing', { list: list(s.missing) })}</p>}
             {s.refresh.length > 0 && <p className="rg-note">{t('cogitaRegions.story.refresh', { list: list(s.refresh) })}</p>}
             {s.parts.length > 0 && <>
@@ -1312,25 +1302,6 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
               <ul className="rg-rows">{l.uses.map((id) => towerRow(id, t(`cogitaRegions.look.${lookOf(id)}`)))}</ul>
             </>}
             {l.needs.length === 0 && l.uses.length === 0 && <p className="rg-note">{t('cogitaRegions.building.none')}</p>}
-          </>
-        )
-      };
-    }
-    if (it.kind === 'path') {
-      const q = layers.paths.find((x) => x.id === it.id);
-      if (q === undefined) return null;
-      return {
-        key: `path:${q.id}`, panel: 'path', attrs: { 'data-rg-item': q.id }, title: t('cogitaRegions.building.path', { name: q.name }), close,
-        body: (
-          <>
-            {q.promise !== '' && <p className="rg-question">{q.promise}</p>}
-            <h4>{t('cogitaRegions.pathPanel.steps')}</h4>
-            {q.steps.length === 0 ? <p className="rg-note">{t('cogitaRegions.building.none')}</p>
-              : <ol className="rg-rows">{q.steps.map((id) => towerRow(id, t(`cogitaRegions.look.${lookOf(id)}`)))}</ol>}
-            {p.pathExtra?.(q.id)}
-            <p className="rg-state" data-rg-path-check={q.check?.kind ?? 'none'}>
-              {q.check === null ? t('cogitaRegions.pathPanel.checkNone') : q.check.kind === 'slide' ? t('cogitaRegions.pathPanel.checkSlide') : t('cogitaRegions.pathPanel.checkQuestions', { count: q.check.count })}
-            </p>
           </>
         )
       };
@@ -1398,7 +1369,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
             </ul>
           )}
           {(() => {
-            /* 2026-12-19 (map round 3): what stands at the region's hub — labs, stories, question paths, lessons, its intro. */
+            /* 2026-12-19 (map round 3): what stands at the region's hub — labs, stories, lessons, its intro. */
             const hb = island.hubs.get(r.key);
             if (hb === undefined || hb.slots.length === 0) return null;
             return <>

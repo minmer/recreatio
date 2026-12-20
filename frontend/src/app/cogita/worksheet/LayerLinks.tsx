@@ -1,14 +1,14 @@
 /**
- * 2026-12-11 — ARKUSZE UND ODCINKI IN DER WELT (D21): sie sind keine Orte der Karte; ein Turm nennt im Feld die, die ihn verlinken, und ein
- * Weg zu einer Frage nennt seine Schritte {worksheet} / {episode} (`wmPaths.ts` `layerSteps`) — je ein Knopf in ihren eigenen Spieler.
+ * 2026-12-11 — ARKUSZE UND ODCINKI IN DER WELT (D21): sie sind keine Orte der Karte; ein Turm nennt im Feld die, die ihn verlinken — je ein
+ * Knopf in ihren eigenen Spieler. 2026-12-20: bei einer Geschichte auch, WIE sie zu ihm steht — sie erklärt ihn ("introduces"), sie setzt
+ * ihn voraus ("needs"), oder er kommt nur in ihr vor; zuerst die, die ihn erklären.
  */
 
 import { useMemo } from 'react';
 import { useT } from '../../core/i18n';
-import { readEpisode, readWorksheet } from '../layers/layers';
+import { episodeTowerRefs, readEpisode, type Episode } from '../layers/layers';
 import { readWorkspace } from '../workspace/workspace';
 import { useCtx } from '../ui';
-import { layerPosition, layerStepState, type PathCtx, type QPath } from '../worldmap/wmPaths';
 import { refIs, sheetTowers } from './worksheetModel';
 import './worksheet.css';
 
@@ -18,42 +18,18 @@ export function TowerLayers({ place }: { place: string }) {
   const { lib, href } = useCtx();
   const found = useMemo(() => {
     const sheets = lib.docs('worksheet').map((e) => readWorkspace(e.id, e.data)).filter((w) => sheetTowers(w).some((r) => refIs(lib, r, place)));
-    const episodes = lib.docs('episode').map((e) => readEpisode(e.id, e.data))
-      .filter((ep) => [...ep.towers, ...ep.segments.flatMap((s) => s.links.towers), ...ep.markers.flatMap((m) => m.links.towers)].some((r) => refIs(lib, r, place)));
-    return { sheets, episodes };
+    const names = (refs: readonly string[] | undefined) => (refs ?? []).some((r) => refIs(lib, r, place));
+    const episodes = lib.docs('episode').map((e) => readEpisode(e.id, e.data)).flatMap((ep): { ep: Episode; how: 'introduces' | 'mentions' | 'needs' }[] =>
+      (names(ep.introduces) ? [{ ep, how: 'introduces' }] : names(ep.needs) ? [{ ep, how: 'needs' }] : names(episodeTowerRefs(ep)) ? [{ ep, how: 'mentions' }] : []));
+    const order = ['introduces', 'mentions', 'needs'];
+    return { sheets, episodes: [...episodes].sort((a, b) => order.indexOf(a.how) - order.indexOf(b.how)) };
   }, [lib, lib.revision, place]); // eslint-disable-line react-hooks/exhaustive-deps
   if (found.sheets.length === 0 && found.episodes.length === 0) return null;
   return (
     <section className="ws-layer-links" aria-label={t('cogitaWorksheet.layers.title')} data-world-layers={place}>
       <h4>{t('cogitaWorksheet.layers.title')}</h4>
       {found.sheets.map((w) => <a key={w.id} className="wk-btn wk-btn-line" href={href('arkusze', w.id)} data-world-layer-worksheet={w.id}>{t('cogitaWorksheet.layers.worksheet', { name: w.name })}</a>)}
-      {found.episodes.map((ep) => <a key={ep.id} className="wk-btn wk-btn-line" href={href('odcinki', ep.id)} data-world-layer-episode={ep.id}>{t('cogitaWorksheet.layers.episode', { name: ep.name })}</a>)}
+      {found.episodes.map(({ ep, how }) => <a key={ep.id} className="wk-btn wk-btn-line" href={href('odcinki', ep.id)} data-world-layer-episode={ep.id} data-world-layer-how={how}>{t(`cogitaWorksheet.layers.story.${how}`, { name: ep.name })}</a>)}
     </section>
-  );
-}
-
-/** Im Feld eines Weges: seine Arkusze und Odcinki mit ihrem Stand (erledigt, wenn sie in ihrem Spieler zu Ende sind). */
-export function PathLayerSteps({ path, pctx }: { path: QPath; pctx: PathCtx }) {
-  const t = useT();
-  const { lib, href } = useCtx();
-  const steps = path.layerSteps ?? [];
-  if (steps.length === 0) return null;
-  const nameOf = (kind: 'worksheet' | 'episode', id: string): string => {
-    const e = lib.docs(kind).find((d) => d.id === id || refIs(lib, id, d.id) || (typeof d.data._ref === 'string' && `@${d.data._ref}` === id));
-    return e === undefined ? id : (kind === 'worksheet' ? readWorksheet(e.id, e.data).name : readEpisode(e.id, e.data).name);
-  };
-  return (
-    <ul className="ws-layer-steps" data-world-path-layers={steps.length}>
-      {steps.map((s) => {
-        const done = layerStepState(pctx, s) === 'done';
-        return (
-          <li key={layerPosition(s.kind, s.id)} data-done={done || undefined}>
-            <a className={done ? 'wk-btn wk-btn-line' : 'wk-btn'} href={href(s.kind === 'worksheet' ? 'arkusze' : 'odcinki', s.id)} title={s.why}>
-              {done ? '✓ ' : ''}{t(s.kind === 'worksheet' ? 'cogitaWorksheet.layers.worksheet' : 'cogitaWorksheet.layers.episode', { name: nameOf(s.kind, s.id) })}
-            </a>
-          </li>
-        );
-      })}
-    </ul>
   );
 }

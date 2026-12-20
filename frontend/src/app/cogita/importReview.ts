@@ -27,6 +27,7 @@ import { t } from '../core/i18n';
 import { fieldsOf, fieldText, labelOf, type Entity, type FieldDef, type KindDef, type Lookup } from './schema';
 import type { CogitaLibrary } from './store';
 import type { LayerMedia } from './layers/layerChecks';
+import { emptySays } from '../library/libraryStore';
 
 /** Was geändert wird: ein Eintrag (ein Feld, seine Rodzaje), ein Dokument (ein Schlüssel), ein Rodzaj (als Ganzes). */
 export interface ImportChange {
@@ -82,13 +83,13 @@ const same = (a: unknown, b: unknown): boolean => canon(a) === canon(b);
  * ohne Leerraum am Ende. Ohne das zeigte jeder zweite Import eines Widok zwei Änderungen, die keine sind („query": "",
  * „columns": [] — der Speicher legt sie nie ab) — beim Besitzer „Zmiany (12)" statt 10.
  */
-const stored = (v: unknown): unknown => {
+const stored = (v: unknown, emptyToo = false): unknown => {
   if (v === null || v === undefined) return undefined;
   if (typeof v === 'string') { const t = v.replace(/\s+$/, ''); return t === '' ? undefined : t; }
-  if (Array.isArray(v) && v.length === 0) return undefined;
+  if (Array.isArray(v) && v.length === 0 && !emptyToo) return undefined;
   return v;
 };
-const sameStored = (a: unknown, b: unknown): boolean => same(stored(a), stored(b));
+const sameStored = (a: unknown, b: unknown, emptyToo = false): boolean => same(stored(a, emptyToo), stored(b, emptyToo));
 const plainKeys = (data: Readonly<Record<string, unknown>>): string[] => Object.keys(data).filter((k) => !k.startsWith('_'));
 
 /* -- In Worten ------------------------------------------------------------------------------------ */
@@ -239,7 +240,7 @@ export function changesOf(lib: CogitaLibrary, plan: ImportPlan): ImportChange[] 
     for (const key of [...new Set([...plainKeys(before.data), ...plainKeys(d.data)])]) {
       const was = before.data[key];
       const now = d.data[key];
-      if (sameStored(was, now)) continue;
+      if (sameStored(was, now, emptySays(d.kind, key))) continue;
       const words = (v: unknown) => (v === undefined ? '—' : typeof v === 'string' || typeof v === 'number' ? clip(String(v)) : clip(JSON.stringify(v), 300));
       out.push({
         id: `d:${d.id}:${key}`, target: 'doc', targetId: d.id, isNew: false, title, field: key, fieldLabel: docKeyLabel(key), ...(stored(was) === undefined && now !== undefined ? { fills: true as const } : {}),

@@ -22,6 +22,7 @@
 .cg-ep-item { align-content: start; }
 .cg-ep-item > .wk-btn { justify-self: start; }
 .cg-ep-desc { margin: 0; overflow-wrap: anywhere; }
+.cg-ep-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-1); font-size: var(--wk-text-sm); color: var(--wk-muted); overflow-wrap: anywhere; }
 
 /* Editor */
 .cg-ep-editor { max-width: 56rem; }

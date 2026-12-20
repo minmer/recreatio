@@ -130,6 +130,14 @@ export function EpisodeEditor({ id, onClose, onRemoved }: { id: string; onClose:
         <PictureField label={t('cogitaStory.handMedia.cover')} caption={false} value={e.image === undefined ? undefined : { ref: e.image, ...(e.alt === undefined ? {} : { alt: e.alt }) }}
           onChange={(p) => { const { image: _i, alt: _a, ...rest } = e; setDraft(p === undefined ? rest : { ...rest, image: p.ref, ...(p.alt === undefined ? {} : { alt: p.alt }) }); }} />
         <RefList label={t('cogitaEpisode.edit.towers')} values={e.towers} onChange={(towers) => patch({ towers })} />
+        {/* 2026-12-20 — was man vorher wissen muss (leer = für jeden offen) und was die Geschichte einführt. */}
+        <div data-ep-edit="needs">
+          <label className="cg-ep-check"><input type="checkbox" checked={e.needs !== undefined && e.needs.length === 0}
+            onChange={(ev) => { const { needs: _n, ...rest } = e; setDraft(ev.target.checked ? { ...rest, needs: [] } : rest); }} data-ep-for-all="" /> {t('cogitaEpisode.facts.forAll')}</label>
+          <RefList label={t('cogitaEpisode.edit.needs')} values={e.needs ?? []} onChange={(needs) => patch({ needs })} />
+        </div>
+        <RefList label={t('cogitaEpisode.edit.introduces')} values={e.introduces ?? []} onChange={(introduces) => patch({ introduces })} />
+        <p className="cg-muted">{t('cogitaEpisode.edit.needsHint')}</p>
         <p className="cg-muted">{t('cogitaEpisode.edit.ownerHint', { id })}</p>
       </section>
 

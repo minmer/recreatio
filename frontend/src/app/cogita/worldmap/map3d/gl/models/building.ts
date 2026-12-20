@@ -3,9 +3,9 @@
  * <code>
  *   createBuildings(parent, U) → { update(list, pal), dispose() }
  *   one BuildingDraw per building: the building (contract) and its foot on the terrain
- *   kinds      start: an arch with a banner · story: a gate (the start of a story route) · path: a signpost · lesson: a board on legs ·
+ *   kinds      start: an arch with a banner · story: a gate (the start of a story route) · lesson: a board on legs ·
  *              station: a small hut
- *   colour     the building's colour on its accent part (banner, roof, sign, board, flame); dimmed buildings fade to the floor colour
+ *   colour     the building's colour on its accent part (banner, roof, board, flame); dimmed buildings fade to the floor colour
  * </code>
  * Sizes from `m3Model.BUILDING` (picking proxies use the same). Draw calls: one per kind present.
  */
@@ -40,11 +40,6 @@ function pieces(kind: M3Building['kind']): Piece[] {
       { geo: new BoxGeometry(0.6, 0.42, 0.05), at: T(0, 0.21, 0.46), part: 1, role: ROLE.dark },
       { geo: new ConeGeometry(1.35, 0.42, 4), at: at().makeRotationY(Math.PI / 4).premultiply(T(0, 0.83, 0)), part: 0 }
     ];
-    case 'path': return [
-      { geo: new CylinderGeometry(0.09, 0.11, 1, 5), at: T(0, 0.5, 0), part: 1, role: ROLE.wood },
-      { geo: new BoxGeometry(1.5, 0.22, 0.06), at: at().makeRotationZ(0.08).premultiply(T(0.35, 0.8, 0)), part: 0 },
-      { geo: new BoxGeometry(1.2, 0.2, 0.06), at: at().makeRotationZ(-0.1).premultiply(T(-0.3, 0.55, 0.02)), part: 0 }
-    ];
     case 'lesson': return [
       { geo: new BoxGeometry(0.1, 0.6, 0.1), at: T(-0.65, 0.3, 0), part: 1, role: ROLE.wood },
       { geo: new BoxGeometry(0.1, 0.6, 0.1), at: T(0.65, 0.3, 0), part: 1, role: ROLE.wood },
@@ -60,7 +55,7 @@ function pieces(kind: M3Building['kind']): Piece[] {
   }
 }
 
-const KINDS: readonly M3Building['kind'][] = ['start', 'story', 'path', 'lesson', 'station'];
+const KINDS: readonly M3Building['kind'][] = ['start', 'story', 'lesson', 'station'];
 
 export function createBuildings(parent: Object3D, U: LightUniforms) {
   const group = new Group();
@@ -80,7 +75,7 @@ export function createBuildings(parent: Object3D, U: LightUniforms) {
       for (const k of KINDS) insts.get(k)!.ensure(list.filter((d) => d.b.kind === k).length);
       for (const d of list) {
         const b = d.b, s = BUILDING[b.kind], inst = insts.get(b.kind)!, i = n.get(b.kind)!;
-        inst.setMatrix(i, place(m, b.x, b.y, d.foot - 0.2, s.half, s.h, s.half * (b.kind === 'path' || b.kind === 'lesson' ? 0.6 : 1)));
+        inst.setMatrix(i, place(m, b.x, b.y, d.foot - 0.2, s.half, s.h, s.half * (b.kind === 'lesson' ? 0.6 : 1)));
         /* The start's banner is the gold of the light (the contract's colour is the surface: white on a light map). */
         const own = b.kind === 'start' ? pal.lit : b.colour;
         const c = mixRgb(own, pal.floor, 0.6 * (d.dimK ?? (b.dim ? 1 : 0)));

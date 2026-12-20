@@ -46,7 +46,7 @@ export function worldOf(n, rawHints) {
   const lines = linesOf(world, input.flows);
   const state = stateOf(world, lines, fakeLearner({ knowness: {} }), { levels: 3, knownShare: 0.8 });
   const hints = readMapHints(rawHints);
-  const layerInput = { hints, isTower: (id) => world.places.has(id), needs: (id) => world.places.get(id)?.needs ?? [], episodes: [], labs: [], paths: [], lessons: [] };
+  const layerInput = { hints, isTower: (id) => world.places.has(id), needs: (id) => world.places.get(id)?.needs ?? [], episodes: [], labs: [], lessons: [] };
   const layers = layersOf(layerInput);
   const island = islandFresh(world, lines, rgInputOf(world, () => undefined, hints), islandAnchors(layers));
   const map = island.map;

@@ -613,7 +613,6 @@ export interface HubWorld {
   /** The layer input's things (the shape `rgLayers.LayersInput` takes). */
   readonly labs: readonly { readonly id: string; readonly name: string; readonly towers: readonly string[]; readonly review: readonly string[]; readonly methods: readonly string[] }[];
   readonly episodes: readonly { readonly id: string; readonly name: string; readonly parts: readonly { readonly id: string; readonly name: string; readonly towers: readonly string[] }[]; readonly checkpoints: readonly never[]; readonly towers: readonly never[] }[];
-  readonly paths: readonly { readonly id: string; readonly name: string; readonly promise: string; readonly steps: readonly string[]; readonly anchors: readonly never[]; readonly check: null }[];
   /** Region name → its key (`h:<group>/h:<part>`). */
   readonly keyOf: ReadonlyMap<string, string>;
 }
@@ -654,5 +653,5 @@ export function chemiaHubs(o: { readonly look?: 'station' | null } = {}): HubWor
     ...(o.look === 'station' ? { look: 'station' } : {}),
     regions: groups.map(([name, l]) => ({ name, regions: l.map((n) => ({ name: n, towers: towersOf.get(n), ...(n === 'Woda i roztwory' ? { hub: { things: ['lab-woda'], intro: 'flow-woda' } } : {}) })) }))
   };
-  return { world: raw, mapHints, labs, episodes, paths: [{ id: 'q-kras', name: 'Kras', promise: '', steps: sowa.slice(1, 3), anchors: [], check: null }], keyOf };
+  return { world: raw, mapHints, labs, episodes, keyOf };
 }

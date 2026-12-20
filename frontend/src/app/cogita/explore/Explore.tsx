@@ -82,7 +82,7 @@ export function Explore({ klass = null }: { klass?: ClassOf | null }) {
   const navNow = viewDoc === undefined ? 'list' : nav;
   const mainRef = useRef<HTMLElement | null>(null);
   const onMapPick = (pk: MapPick) => {
-    setSel(pk.kind === 'tower' ? { kind: 'tower', id: pk.id } : pk.kind === 'path' ? { kind: 'path', flow: pk.flow } : { kind: 'qpath', id: pk.id });
+    setSel(pk.kind === 'tower' ? { kind: 'tower', id: pk.id } : { kind: 'path', flow: pk.flow });
     window.setTimeout(() => mainRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60);
   };
   const [show, setShow] = useState<ExploreShow>('both');
@@ -199,12 +199,6 @@ export function Explore({ klass = null }: { klass?: ClassOf | null }) {
             <ul className="cg-ex-tree">{model.loosePaths.map((p) => <MenuItem key={p.flow} on={sel.kind === 'path' && sel.flow === p.flow} onClick={() => pick({ kind: 'path', flow: p.flow })} data={`path:${p.flow}`}>{p.name}</MenuItem>)}</ul>
           </details>
         )}
-        {model.qpaths.length > 0 && (
-          <details className="cg-ex-group">
-            <summary>{t('cogitaExplore.qpaths')}</summary>
-            <ul className="cg-ex-tree">{model.qpaths.map((q) => <MenuItem key={q.id} on={sel.kind === 'qpath' && sel.id === q.id} onClick={() => pick({ kind: 'qpath', id: q.id })} data={`qpath:${q.id}`}>{q.title}</MenuItem>)}</ul>
-          </details>
-        )}
       </nav>}
 
       <section className="cg-ex-main" ref={mainRef} aria-label={t('cogitaExplore.streamLabel')}>
@@ -231,8 +225,8 @@ export function Explore({ klass = null }: { klass?: ClassOf | null }) {
         </div>
         {promptOpen && <PromptPanel make={(note, all) => aiPrompt({ base: baseName, handle, items: promptItems(items, all), note })} count={items.filter(hasProblem).length} />}
         {sel.kind === 'tower' && model.towers.has(sel.id) && <TowerOverview id={sel.id} model={model} items={items} onPath={(flow) => pick({ kind: 'path', flow })} />}
-        {(sel.kind === 'tower' || sel.kind === 'path' || sel.kind === 'qpath' || sel.kind === 'group') && items.length > 0 && (
-          <Tiles items={items} model={model} cards={cards} cur={cur} onGo={go} title={sel.kind === 'path' ? pathName(model, sel.flow) : sel.kind === 'tower' ? model.label(sel.id) : sel.kind === 'qpath' ? model.qpaths.find((q) => q.id === sel.id)?.title ?? '' : model.groups.find((g) => g.key === sel.key)?.label ?? ''} />
+        {(sel.kind === 'tower' || sel.kind === 'path' || sel.kind === 'group') && items.length > 0 && (
+          <Tiles items={items} model={model} cards={cards} cur={cur} onGo={go} title={sel.kind === 'path' ? pathName(model, sel.flow) : sel.kind === 'tower' ? model.label(sel.id) : model.groups.find((g) => g.key === sel.key)?.label ?? ''} />
         )}
         {items.length === 0 ? <p className="cg-muted" data-explore-empty="">{problems ? t('cogitaExplore.noProblems') : t('cogitaExplore.empty')}</p> : null}
         {sections.map((s) => {

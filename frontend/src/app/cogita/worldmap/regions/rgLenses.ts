@@ -5,7 +5,6 @@
  *   map      (default) no lines; a chosen tower shows its direct prerequisites and dependents (`rgScene.ts` towerFocus)
  *   stage    the towers of one chosen tag highlighted, the others faded but visible (never hidden)
  *   stories  one chosen episode or story as a metro line through its towers, stations labelled
- *   paths    one question path (`paths`, wmPaths.ts) as signposts and steps
  *   lesson   one prepared class session (classsession docs) — its route through the towers, independent of a running lesson
  * </code>
  * Plus the look of a tower and a region (conquered / fading / met / not started).
@@ -13,16 +12,15 @@
 
 import type { PlaceState } from '../wmState';
 import type { Lines, World } from '../wmTypes';
-import { flowSections, type QPath } from '../wmPaths';
 
-export const LENSES = ['map', 'stage', 'stories', 'paths', 'lesson'] as const;
+export const LENSES = ['map', 'stage', 'stories', 'lesson'] as const;
 export type Lens = (typeof LENSES)[number];
 
-/** A line through towers (a story, an episode, a question path, a class session). `mark`: what the stop is (a part number). */
+/** A line through towers (a story, an episode, a class session). `mark`: what the stop is (a part number). */
 export interface LensLine {
   readonly id: string;
   readonly name: string;
-  readonly kind: 'story' | 'episode' | 'qpath' | 'session';
+  readonly kind: 'story' | 'episode' | 'session';
   readonly stops: readonly { readonly tower: string; readonly mark?: string }[];
 }
 
@@ -44,17 +42,6 @@ export function episodeLine(ep: { readonly id: string; readonly name: string; re
   ep.segments.forEach((s, i) => { for (const r of s.links.towers) { const t = tower(r); if (t !== null) stops.push({ tower: t, mark: String(i + 1) }); } });
   for (const r of ep.towers) { const t = tower(r); if (t !== null) stops.push({ tower: t }); }
   return { id: ep.id, name: ep.name, kind: 'episode', stops: dedupe(stops) };
-}
-
-/** A question path as a line: a tower step is its tower, a flow step the towers its sections lead to (from `from` on). */
-export function qpathLine(path: QPath, lines: Lines, world: World): LensLine {
-  const stops: { tower: string; mark?: string }[] = [];
-  path.steps.forEach((s, i) => {
-    const mark = String(i + 1);
-    if (s.kind === 'place') { if (world.places.has(s.place)) stops.push({ tower: s.place, mark }); return; }
-    for (const sid of flowSections(lines, s.flow, s.from)) { const to = lines.sections.get(sid)?.to; if (to !== undefined && world.places.has(to)) stops.push({ tower: to, mark }); }
-  });
-  return { id: path.id, name: path.title, kind: 'qpath', stops: dedupe(stops) };
 }
 
 /** A class session as a line: per item (in order) the towers it links (`sessionModel.itemLinks`), marked with the item number. */

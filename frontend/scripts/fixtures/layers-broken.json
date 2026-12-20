@@ -33,14 +33,11 @@
         { "id": "e3", "from": "q1", "out": "wrong", "to": "koniec", "in": "in" }
       ] } }
   ],
-  "paths": [
-    { "ref": "@lb/p/droga", "name": "Droga do odcinka, którego nie ma", "steps": [{ "place": "@lb/t/newton" }, { "episode": "@lb/ep/zaginiony" }] }
-  ],
   "media": [
     { "ref": "@lb/m/film", "name": "Film bez pliku", "mime": "video/mp4", "duration": 120, "package": "media/film.mp4" }
   ],
   "episodes": [
-    { "ref": "@lb/ep/film", "name": "Film", "kind": "video", "towers": ["@lb/t/newton", "@lb/t/nie-ma"], "media": "@lb/m/film",
+    { "ref": "@lb/ep/film", "name": "Film", "kind": "video", "towers": ["@lb/t/newton", "@lb/t/nie-ma"], "needs": ["@lb/t/brak-wymagan"], "introduces": ["@lb/t/newton"], "media": "@lb/m/film",
       "markers": [
         { "id": "k1", "at": "0:30", "links": { "groups": ["lb/sila"] } },
         { "id": "k2", "at": "1:40", "links": { "groups": ["lb/orbita"] } },

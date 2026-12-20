@@ -125,13 +125,20 @@ export async function saveTogether(parts: readonly PreparedSave[], sent?: (done:
 const SAVE_ALL_MAX = 20_000;
 const SAVE_ALL_BYTES = 200 * 1024 * 1024;
 
-/** Leere Werte fallen weg — ein Eintrag trägt nur, was gesagt ist. */
-export function cleanData(data: EntryData): EntryData {
+/**
+ * 2026-12-20 — WO EINE LEERE LISTE EINE ANTWORT IST: ein Odcinek mit `"needs": []` braucht nichts und steht allen offen — das ist etwas
+ * anderes als „nicht gesagt". Je Art des Eintrags die Schlüssel, deren leere Liste bleibt.
+ */
+const EMPTY_SAYS: Readonly<Record<string, ReadonlySet<string>>> = { episode: new Set(['needs', 'introduces']) };
+export const emptySays = (kind: string | undefined, key: string): boolean => kind !== undefined && EMPTY_SAYS[kind]?.has(key) === true;
+
+/** Leere Werte fallen weg — ein Eintrag trägt nur, was gesagt ist (`emptySays`: auch eine leere Liste kann etwas sagen). */
+export function cleanData(data: EntryData, kind?: string): EntryData {
   const out: EntryData = {};
   for (const [key, value] of Object.entries(data)) {
     if (value === undefined || value === null) continue;
     if (typeof value === 'string' && value.trim() === '') continue;
-    if (Array.isArray(value) && value.length === 0) continue;
+    if (Array.isArray(value) && value.length === 0 && !emptySays(kind, key)) continue;
     out[key] = typeof value === 'string' ? value.replace(/\s+$/, '') : value;
   }
   return out;
@@ -968,7 +975,7 @@ export class LibraryStore implements Lookup {
       ?? (thin === undefined ? undefined : { data: {}, version: thin.version, createdAt: thin.createdAt, publishedAt: null, publishedAs: null });
     if (before === undefined && (this.get(id) !== undefined || this.peers().some((p) => p.ownsHeavy(id)))) throw new WorkspaceError(t('libraryData.store.otherLibraryChange'));
     /* 2026-10-22 — im Speicher stehen Kennungen: ein Schlüssel im Zapis, der aufgeht, wird die Kennung seines Eintrags. */
-    const data: EntryData = { ...storedMarkup(input.kind, cleanData(input.data), this) };
+    const data: EntryData = { ...storedMarkup(input.kind, cleanData(input.data, input.kind), this) };
     const key = this.keyFor({ id, kind: input.kind, data }, input.key ?? before?.key, reserved);
     if (key !== undefined) reserved?.add(key.toLowerCase());
     /* Der bisherige Schlüssel bleibt als alter Schlüssel — ein Text, der ihn noch nennt, findet den Eintrag weiter. */

@@ -106,7 +106,7 @@ export const STORY_EXAMPLE: Readonly<Record<string, unknown>> = {
     }
   }],
   episodes: [{
-    ref: `${P}/ep`, name: 'Herbata w schronisku', kind: 'story', flow: `${P}/f/herbata`, pause: 1, towers: [`${P}/t/wrzenie`],
+    ref: `${P}/ep`, name: 'Herbata w schronisku', kind: 'story', flow: `${P}/f/herbata`, pause: 1, towers: [`${P}/t/wrzenie`], needs: [], introduces: [`${P}/t/wrzenie`],
     checkpoints: [{ id: 'c1', after: 'przewiduj', name: 'Po rozmowie z gospodarzem' }]
   }]
 };

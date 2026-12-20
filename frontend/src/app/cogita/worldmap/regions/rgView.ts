@@ -1,7 +1,7 @@
 /**
  * 2026-12-18 (round 3) — WHAT THE MAP HANDS THE RENDERER, as pure functions (the view only holds the choices; the check
  * runs these directly): the scene on the island (`viewScene`) and the region layer (`regionLayerOf`). Neither moves anything —
- * positions come from the island alone; a focus, a lens, a chosen tower or a chosen layer item (story, lab, question path, lesson)
+ * positions come from the island alone; a focus, a lens, a chosen tower or a chosen layer item (story, lab, lesson)
  * only changes what is strong and what is faded.
  */
 
@@ -24,12 +24,11 @@ export const NAME_BUDGET_L2 = 12;
 const NO_BLOCKS: Scene['blocks'] = [];
 
 /** A chosen item of a layer. */
-export interface LayerItem { readonly kind: 'story' | 'lab' | 'path' | 'lesson'; readonly id: string }
+export interface LayerItem { readonly kind: 'story' | 'lab' | 'lesson'; readonly id: string }
 
 /** Route colours when a story names none — 2026-12-19 (§4): the story palette (magenta, then lime; dark values, the renderer takes the light variant on light land). */
 export const ROUTE_COLOURS: readonly Rgb[] = storyPalette('dark');
-/** Question paths pale ice (dotted), lessons the class violet (dark values). */
-const PATH_COLOUR: Rgb = roleColour('path', 'dark');
+/** Lessons: the class violet (dark value). */
 const LESSON_COLOUR: Rgb = roleColour('klass', 'dark');
 
 /** "#rgb" / "#rrggbb" → colour, else null. */
@@ -112,13 +111,12 @@ export function itemTowers(layers: MapLayers | null, item: LayerItem | null): st
   if (layers === null || item === null) return [];
   if (item.kind === 'story') { const s = layers.stories.find((x) => x.id === item.id); return s === undefined ? [] : [...new Set([...s.stations.map((x) => x.tower), ...s.required])]; }
   if (item.kind === 'lab') { const l = layers.labs.find((x) => x.id === item.id); return l === undefined ? [] : [...new Set([...l.needs, ...l.uses])]; }
-  if (item.kind === 'path') return [...(layers.paths.find((x) => x.id === item.id)?.steps ?? [])];
   return [...(layers.lessons.find((x) => x.id === item.id)?.towers ?? [])];
 }
 
 /**
- * The routes of the layers: every story always (quiet; strong when chosen), a question path or a lesson only when chosen — each
- * from its fixed spot (harbour, gate, signpost, building) through its towers in order. Stretches shared by several routes get
+ * The routes of the layers: every story always (quiet; strong when chosen), a lesson only when chosen — each
+ * from its fixed spot (harbour, gate, building) through its towers in order. Stretches shared by several routes get
  * side-by-side slots in a fixed order (by route id), so a route never jumps when another one is chosen.
  */
 export function routesOf(island: Island, layers: MapLayers | null, item: LayerItem | null): RouteMark[] {
@@ -158,10 +156,9 @@ export function routesOf(island: Island, layers: MapLayers | null, item: LayerIt
       if (a === null || b === null) { const q = (a ?? b)!; return [{ x: q[0], y: q[1] }]; }
       return [{ x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }];
     });
-    raw.push({ id: s.id, kind: 'story', colour: storyColour(layers, s.id), role: hexRgb(s.colour) === null, points, strong: item?.kind === 'story' && item.id === s.id, dotted: false, checkpoints });
+    raw.push({ id: s.id, kind: 'story', colour: storyColour(layers, s.id), role: hexRgb(s.colour) === null, points, strong: item?.kind === 'story' && item.id === s.id, checkpoints });
   }
-  for (const p of layers.paths) if (item?.kind === 'path' && item.id === p.id) raw.push({ id: p.id, kind: 'path', colour: PATH_COLOUR, role: true, points: [...spot(p.id), ...through(p.steps)], strong: true, dotted: true, checkpoints: [] });
-  for (const l of layers.lessons) if (item?.kind === 'lesson' && item.id === l.id) raw.push({ id: l.id, kind: 'lesson', colour: LESSON_COLOUR, role: true, points: [...spot(l.id), ...through([...new Set(l.items.flatMap((it) => it.towers))])], strong: true, dotted: false, checkpoints: [] });
+  for (const l of layers.lessons) if (item?.kind === 'lesson' && item.id === l.id) raw.push({ id: l.id, kind: 'lesson', colour: LESSON_COLOUR, role: true, points: [...spot(l.id), ...through([...new Set(l.items.flatMap((it) => it.towers))])], strong: true, checkpoints: [] });
   const segKey = (pts: readonly number[], j: number): string => {
     const a = `${Math.round(pts[j]!)},${Math.round(pts[j + 1]!)}`, b = `${Math.round(pts[j + 2]!)},${Math.round(pts[j + 3]!)}`;
     return a < b ? `${a}|${b}` : `${b}|${a}`;
@@ -202,8 +199,6 @@ export function stopsOf(island: Island, layers: MapLayers | null, item: LayerIte
     if (l === undefined) return [];
     for (const t of l.needs) add(t, { role: 'need', ...(conquered(t) ? {} : { missing: true }) });
     for (const t of l.uses) add(t, { role: 'use' });
-  } else if (item.kind === 'path') {
-    (layers.paths.find((x) => x.id === item.id)?.steps ?? []).forEach((t, k) => add(t, { mark: String(k + 1) }));
   } else {
     (layers.lessons.find((x) => x.id === item.id)?.items ?? []).forEach((it, k) => { for (const t of it.towers) add(t, { mark: String(k + 1) }); });
   }
@@ -277,7 +272,7 @@ export interface LayerInput {
   /** The focused region (null: the whole world) and the chosen tower. */
   readonly at: string | null;
   readonly tower: string | null;
-  readonly lens: 'map' | 'stage' | 'stories' | 'paths' | 'lesson';
+  readonly lens: 'map' | 'stage' | 'stories' | 'lesson';
   /** The chosen self-study flow of the lens "stories" (drawn on its own roads by the renderer's route focus) — null: none. */
   readonly activeLine: LensLine | null;
   readonly isFlow: boolean;
@@ -343,15 +338,14 @@ export function badgeOf(o: Pick<LayerInput, 'island' | 'layers' | 'look' | 'conq
     if (o.conquered(id)) counts[2] += 1; else if (lk === 'new') counts[0] += 1; else counts[1] += 1;
   }
   const under = (leaf: string | null) => leaf !== null && !leaf.startsWith('~') && pathTo(map, leaf).includes(key);
-  let labsOpen = 0, labsClosed = 0, routes = 0, paths = 0;
+  let labsOpen = 0, labsClosed = 0, routes = 0;
   if (o.layers !== null) {
     for (const l of o.layers.labs) if (under(o.island.anchors.get(l.id)?.leaf ?? null)) { if (l.open) labsOpen += 1; else labsClosed += 1; }
     for (const s of o.layers.stories) if (s.stations.some((x) => inside.has(x.tower))) routes += 1;
     for (const l of o.layers.lessons) if (l.towers.some((x) => inside.has(x))) routes += 1;
-    for (const p of o.layers.paths) if (p.steps.some((x) => inside.has(x))) paths += 1;
   }
   const stage = o.stageSet === null ? null : towers.length === 0 ? 0 : Math.round((towers.filter((id) => o.stageSet!.has(id)).length * 100) / towers.length);
-  return { shares: sharesOf(counts), fading, labsOpen, labsClosed, routes, paths, stage, ready };
+  return { shares: sharesOf(counts), fading, labsOpen, labsClosed, routes, stage, ready };
 }
 
 export function regionLayerOf(o: LayerInput): RegionLayer {
@@ -384,7 +378,7 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
   });
   const focusEdges = new Set<number>();
   if (at !== null) island.edges.forEach((e, i) => { if (!e.coast && under(e.a) !== under(e.b)) focusEdges.add(i); });
-  const lensKind = lens === 'stories' ? 'story' : lens === 'paths' ? 'path' : lens === 'lesson' ? 'lesson' : null;
+  const lensKind = lens === 'stories' ? 'story' : lens === 'lesson' ? 'lesson' : null;
   const lessonIds = o.lessonIds ?? new Set<string>();
   /* Layer symbols: none at the island; the focused region's (flat, tappable) at level 1; at level 2 the region's own (labs as low
      buildings, tappable) and its siblings' (flat, faded, not tappable). */

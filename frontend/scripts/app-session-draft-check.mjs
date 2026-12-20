@@ -60,7 +60,7 @@ const CLASS = 'C1111111-1111-4111-8111-111111111111';
 }
 
 /* -- 2. Punkte eines Plans --------------------------------------------------------------------------------------------- */
-const only = { tags: [], places: [], withBase: false, optIn: true, showPlaces: ['t1', 't2'], showSections: [{ flow: 'f1', step: 's1' }], showSigns: [] };
+const only = { tags: [], places: [], withBase: false, optIn: true, showPlaces: ['t1', 't2'], showSections: [{ flow: 'f1', step: 's1' }] };
 const draft = D.pickClass(D.newDraft({ kind: 'live', areaId: BASE, revision: 'r1' }), CLASS);
 const points = [
   LP.explorePoint('e1', { label: 'Ułamki', preset: 'v1', only }, 10),

@@ -147,7 +147,7 @@ interface ComposedModes {
   /** Die Knöpfe eines Dings: alle aktiven Modi bauen die eigenen um (der unterste zuerst, der oberste zuletzt) — wie früher bei den Knöpfen über dem Turm. */
   readonly buttonsFor: (thing: MapThing, own: readonly TowerButton[]) => readonly TowerButton[];
   /** Der Griff des ersten ausschliessenden Modus (Wahl für eine Klasse, für Zawody): Türme und Wege gehen dorthin; sonst `null`. */
-  readonly intercept: { readonly place?: (id: string) => void; readonly section?: (id: string) => void; readonly sign?: (pathId: string) => void } | null;
+  readonly intercept: { readonly place?: (id: string) => void; readonly section?: (id: string) => void } | null;
 }
 
 const DRAW_KEYS: readonly (keyof MapDraw)[] = ['lit', 'goal', 'tasks', 'under', 'hiddenLanes'];

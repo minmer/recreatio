@@ -76,7 +76,7 @@ function worldOf(input, rawHints, things) {
   const known = Object.fromEntries([...world.cards.keys()].slice(0, Math.round(world.cards.size * 0.4)).map((k, i) => [k, i % 7 === 0 ? 0.6 : 3]));
   const state = stateOf(world, lines, fakeLearner({ knowness: known }), { levels: 3, knownShare: 0.8 });
   const hints = readMapHints(rawHints);
-  const layerInput = { hints, isTower: (id) => world.places.has(id), needs: (id) => world.places.get(id)?.needs ?? [], episodes: [], labs: [], paths: [], lessons: [], ...things };
+  const layerInput = { hints, isTower: (id) => world.places.has(id), needs: (id) => world.places.get(id)?.needs ?? [], episodes: [], labs: [], lessons: [], ...things };
   const uni = routesInput(layerInput);
   const layers = layersOf({ ...uni.input, conquered: (id) => state.places.get(id)?.conquered === true });
   const island = islandFresh(world, lines, rgInputOf(world, () => undefined, hints), islandAnchors(layersOf(uni.input)));
@@ -124,7 +124,7 @@ export function synthetic(NP) {
   });
 }
 export const shaped = (kind) => { const c = kind === 'chemia' ? chemiaShaped({ hints: true }) : gospelsShaped(); return worldOf(c.world, c.mapHints, {}); };
-export const hubbed = (look) => { const c = chemiaHubs({ look }); return { ...worldOf(c.world, c.mapHints, { labs: c.labs, episodes: c.episodes, paths: c.paths }), fixture: c }; };
+export const hubbed = (look) => { const c = chemiaHubs({ look }); return { ...worldOf(c.world, c.mapHints, { labs: c.labs, episodes: c.episodes }), fixture: c }; };
 `;
 await build({
   stdin: { contents: entry, resolveDir: WM, loader: 'ts', sourcefile: 'station-entry.ts' }, bundle: true, format: 'esm', platform: 'node',
@@ -215,8 +215,8 @@ const hubW = X.hubbed(null);
 {
   const fx = hubW.fixture;
   const ids = new Set(hubW.world.places.keys());
-  const named = [...fx.labs.flatMap((l) => l.towers), ...fx.episodes.flatMap((e) => e.parts.flatMap((p) => p.towers)), ...fx.paths.flatMap((p) => p.steps)];
-  check(`fixture: every tower the hub world's labs, episodes and paths name exists in the read world (${named.length})`, named.every((id) => ids.has(id)), named.filter((id) => !ids.has(id)).join(' '));
+  const named = [...fx.labs.flatMap((l) => l.towers), ...fx.episodes.flatMap((e) => e.parts.flatMap((p) => p.towers))];
+  check(`fixture: every tower the hub world's labs and episodes name exists in the read world (${named.length})`, named.every((id) => ids.has(id)), named.filter((id) => !ids.has(id)).join(' '));
   const ORDER = [...X.Hubs.HUB_KINDS, 'intro'];
   const bad = [];
   for (const h of hubW.island.hubs.values()) {

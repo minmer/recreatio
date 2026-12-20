@@ -134,6 +134,10 @@
   "layers": {
     "title": "Arkusze i odcinki",
     "worksheet": "Arkusz: {name}",
-    "episode": "Odcinek: {name}"
+    "story": {
+      "introduces": "Odcinek: {name} — wprowadza ten temat",
+      "mentions": "Odcinek: {name} — dotyka tego tematu",
+      "needs": "Odcinek: {name} — wymaga tego tematu"
+    }
   }
 }

@@ -1493,11 +1493,6 @@ export class Learner {
     if (Object.keys(out).length > 0) await this.change(out);
   }
 
-  /** 2026-11-12 (Prompt 25) — der Abschluss eines Weges zu einer Frage bestanden (`~qpath.<weg>` = Zeitpunkt; nie eine Antwort). */
-  async keepPathDone(path: string, at: number): Promise<void> {
-    await this.change({ [`~qpath.${path}`]: Math.max(0, at) });
-  }
-
   /** 2026-11-22 (Homer) — Items einer Klassensitzung fertig (`~unit.<sitzung>.<item>` = Zeitpunkt; `unit/unitModel.ts` `doneValueKey`). */
   async keepUnitDone(keys: readonly string[], at: number): Promise<void> {
     const out: Record<string, number> = {};

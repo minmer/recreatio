@@ -31,21 +31,18 @@
   "restart": "Start from the beginning",
   "toList": "All episodes",
   "revision": "Revision",
-  "revisionHint": "Asks every topic you met in this episode once more — with the base's own questions, without the story.",
+  "revisionHint": "Choose again what to ask about this episode: everything, only the wrong and unasked questions, or nothing.",
   "sheet": {
     "endTitle": "Do you want to see how much you remember from this episode?",
     "endSays": { "one": "{count} question about what came up in it.", "other": "{count} questions about what came up in it." },
-    "endCheck": "Yes, check me",
     "endCounts": "Your answers count for your knowledge, like in any revision.",
     "showSlide": "See the slide",
     "hideSlide": "Hide the slide",
     "listenFragment": "Listen to this part",
     "checkpointTitle": "A good moment to check",
     "checkpointNamed": "Checkpoint: {name}",
-    "closingTitle": "Closing check",
     "nowTitle": "Check what stuck",
     "says": { "one": "{count} question group from what you have heard so far.", "other": "{count} question groups from what you have heard so far." },
-    "closingSays": { "one": "{count} question group is still open from this episode.", "other": "{count} question groups are still open from this episode." },
     "carried": { "one": "{count} of them was carried over from earlier.", "other": "{count} of them were carried over from earlier." },
     "check": "Check what stuck",
     "keepListening": "Keep listening",
@@ -54,7 +51,11 @@
     "progress": "Question {n} of {total}",
     "stop": "Stop checking",
     "next": "Next question",
-    "finish": "Done"
+    "finish": "Done",
+    "endAllRight": "You have already answered everything in it correctly.",
+    "endAll": "All questions ({n})",
+    "endRest": "Only the wrong and unasked ones ({n})",
+    "endNone": "Ask nothing"
   },
   "flow": {
     "missing": "The story flow of this episode is missing. Choose it in the episode editor or import it again.",
@@ -73,7 +74,7 @@
     "gone": "This episode no longer exists.",
     "basics": "Episode",
     "kind": "Kind",
-    "towers": "Topics",
+    "towers": "Topics it touches",
     "ownerHint": "Questions that belong only to this episode: in the question set \"Context\" to narrative and \"Owner\" to {id}.",
     "media": "Recording",
     "perSegment": "A file per part (played one after another)",
@@ -122,6 +123,16 @@
     "down": "Move down",
     "removeAsk": "Delete the episode \"{name}\"?",
     "removeSays": "The episode is deleted; the topics and questions of the base stay.",
-    "removeOwned": { "one": "{count} question belongs to this episode only and would be left without an owner.", "other": "{count} questions belong to this episode only and would be left without an owner." }
+    "removeOwned": { "one": "{count} question belongs to this episode only and would be left without an owner.", "other": "{count} questions belong to this episode only and would be left without an owner." },
+    "needs": "Prior knowledge it needs",
+    "introduces": "Knowledge it introduces",
+    "needsHint": "Learners see both as a hint before they start; nothing is locked. After the episode the app also asks about the topics it introduces."
+  },
+  "facts": {
+    "forAll": "For everyone — nothing to know beforehand.",
+    "needs": "First: {list}",
+    "introduces": "Introduces: {list}",
+    "asksOnWay": "With questions or choices along the way",
+    "inOneGo": "In one go, without questions along the way"
   }
 }

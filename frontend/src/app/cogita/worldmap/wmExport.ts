@@ -14,7 +14,6 @@
  */
 
 import type { Card } from '../cardBasics';
-import { anchorKey, readPath, type QAnchor, type QPath } from './wmPaths';
 import { nameIn } from '../json';
 import type { CogitaLibrary } from '../store';
 import { readView } from '../views';
@@ -39,21 +38,6 @@ export interface WorldLayoutDoc {
   readonly stations: readonly string[];
   /** Die Gebiete der Karte (additiv): Schlüssel, Name (null: nach dem mittleren Turm benannt), das übergeordnete Gebiet, die Türme darin. */
   readonly regions: readonly { readonly key: string; readonly name: string | null; readonly parent: string | null; readonly towers: readonly string[] }[];
-  /**
-   * 2026-11-12 (Prompt 25) — DIE WEGWEISER der Wege zu einer Frage: ihr Anker ("home", ein Ort, {"flow", "step"}), die Wege, die
-   * dort hängen, und wo die App das Schild hinstellt ([x, y] neben dem Anker; ohne Lage, wo der Anker nicht auf der Karte ist).
-   */
-  readonly signs: readonly { readonly anchor: string | { readonly flow: string; readonly step: string }; readonly paths: readonly string[]; readonly at: readonly [number, number] | null }[];
-}
-
-/** Die Wegweiser: je Anker die Wege (bleibende Namen), mit der Lage, die `at` gibt. */
-function signsFor(paths: readonly QPath[], at: (a: QAnchor) => readonly [number, number] | null, ref: (id: string) => string): WorldLayoutDoc['signs'] {
-  const by = new Map<string, { anchor: QAnchor; paths: string[] }>();
-  for (const p of paths) for (const a of p.anchors) { const k = anchorKey(a); const s = by.get(k) ?? { anchor: a, paths: [] }; s.paths.push(ref(p.id)); by.set(k, s); }
-  return [...by.values()].map(({ anchor, paths: list }) => ({
-    anchor: anchor.kind === 'home' ? 'home' : anchor.kind === 'place' ? ref(anchor.place) : { flow: ref(anchor.flow), step: anchor.step },
-    paths: list, at: at(anchor)
-  }));
 }
 
 /**
@@ -98,7 +82,6 @@ export async function worldLayouts(lib: CogitaLibrary, cards: readonly Card[]): 
   const name = nameIn(lib);
   const ref = (id: string): string => (id === HOME ? 'home' : `@${name(id)}`);
   const r1 = (v: number) => Math.round(v * 10) / 10;
-  const paths = lib.docs('qpath').map((e) => readPath(e.id, e.data));
   const out: WorldLayoutDoc[] = [];
   for (const doc of lib.docs('view')) {
     const view = readView(doc.data);
@@ -107,7 +90,7 @@ export async function worldLayouts(lib: CogitaLibrary, cards: readonly Card[]): 
     const world = readWorld(input);
     if (world.places.size === 0) continue;
     const lines = linesOf(world, input.flows);
-    const island = mapDataOf(lib, world, lines, cards, paths).island;
+    const island = mapDataOf(lib, world, lines, cards).island;
     const home = island.home;
     out.push({
       view: `@${name(doc.id)}`, name: view.name, style: 'world',
@@ -119,12 +102,7 @@ export async function worldLayouts(lib: CogitaLibrary, cards: readonly Card[]): 
       }),
       lines: [...lines.lines.values()].map((l) => ({ flow: `@${name(l.id)}`, name: l.name, stops: l.stops.map(ref), deepening: l.deepening, branches: Math.max(0, l.branches.length - 1) })),
       stations: [...lines.stations.keys()].filter((k) => k !== HOME).map(ref),
-      regions: [...island.map.nodes.values()].map((r) => ({ key: r.key, name: r.name, parent: r.parent, towers: r.towers.map(ref) })),
-      /* A question path stands on the island as a signboard at its anchor tower; its place is the anchor's. */
-      signs: signsFor(paths, () => null, ref).map((sg) => {
-        const at = sg.paths.length === 0 ? undefined : island.anchors.get(paths.find((p) => ref(p.id) === sg.paths[0])?.id ?? '');
-        return { ...sg, at: at === undefined ? null : [r1(at.x), r1(at.y)] as const };
-      })
+      regions: [...island.map.nodes.values()].map((r) => ({ key: r.key, name: r.name, parent: r.parent, towers: r.towers.map(ref) }))
     });
   }
   return out;

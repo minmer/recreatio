@@ -17,8 +17,8 @@
  *            an explicit region per tower ("towers") and/or per area ("areas": a block entry — all its parts, also of nested
  *            blocks); the order of the list is the order hint (earlier = closer to Start when prerequisites do not decide)
  *   short    a short map name per tower (wins over the derived one, `rgShort.ts`)
- *   at       where a lab (worksheet), an episode, a question path or a lesson (class session) stands on the map: at this tower
- *            (default: lab / lesson — the centre of the towers it links; episode — its start; question path — its first anchor)
+ *   at       where a lab (worksheet), an episode or a lesson (class session) stands on the map: at this tower
+ *            (default: lab / lesson — the centre of the towers it links; episode — its start)
  *   stories  2026-12-18 — an episode as a route: its leading question, colour, start ("edge" or a tower) and the knowledge role of
  *            its towers (`rgLayers.ts`): required (needed before, not explained), refreshed (re-explained briefly only when the
  *            learner lacks it), taught (the core; its questions count for the groups — the default of every linked tower), story
@@ -59,7 +59,7 @@ export interface RegionHint {
   readonly areas: readonly string[];
   /** Regions inside this one (deepest listing wins). */
   readonly regions: readonly RegionHint[];
-  /** 2026-12-19 — the region's hub: what applies to the whole region (labs, question paths, episodes, class sessions) and its intro flow. */
+  /** 2026-12-19 — the region's hub: what applies to the whole region (labs, episodes, class sessions) and its intro flow. */
   readonly hub?: HubHint;
 }
 
@@ -215,7 +215,7 @@ export interface HintRef {
 
 /**
  * Every reference in (raw or resolved) `mapHints`, at every depth: region towers / areas, `short.of` (a tower or an area — both have
- * names on the map), `at.of` (a lab, an episode, a question path or a lesson — `placed`), `at.tower`, `stories[].of` (an episode or a class session — one route kind, round 4),
+ * names on the map), `at.of` (a lab, an episode or a lesson — `placed`), `at.tower`, `stories[].of` (an episode or a class session — one route kind, round 4),
  * its `start` (a tower, unless "edge") and the four role lists, `labs[].of` (a worksheet), its `needs` and `uses`.
  */
 export function hintRefs(raw: unknown): HintRef[] {

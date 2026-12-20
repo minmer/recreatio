@@ -3712,7 +3712,7 @@ check('goals and lines follow the one logic', [
   check('… export round trip exact (scope and downTo back as lasting names)', ex, good);
 }
 
-/* ══ 2026-11-12 (Prompt 25) — Wege zu einer Frage ("paths"): Import prüft, Export gibt sie genau zurück, Entfernen beim Namen ═════════ */
+/* ══ 2026-12-20 — Wege zu einer Frage ("paths") sind abgeschafft: der Import übergeht sie mit EINEM Hinweis, "remove" und die ganze Welt löschen alte ═ */
 {
   const map = new Map();
   let n = 0;
@@ -3728,13 +3728,6 @@ check('goals and lines follow the one logic', [
   };
   const lib = new So.CogitaLibrary(store, true);
   const edges = (list) => list.map(([from, out, to]) => ({ id: `${from}-${out}`, from, out, to, in: 'in' }));
-  const why = {
-    ref: '@b/p/dlaczego', name: 'Dlaczego ksiądz Bosko założył salezjanów?', promise: 'Potem powiesz, dlaczego.',
-    anchors: ['@b/t/s1855', 'home', { flow: '@b/f/glowna', step: 'w' }],
-    steps: [{ place: '@b/t/s1854', why: 'Tu pada nazwa.' }, { flow: '@b/f/glowna', from: 's2', why: 'Wątek.' }, { place: '@b/t/s1854', level: 2, why: 'Druga runda.' }],
-    check: { questions: ['@b/q/1', '@b/q/2'] }, deeper: '@b/p/glebiej'
-  };
-  const deep = { ref: '@b/p/glebiej', name: 'Co jest najważniejsze w Zgromadzeniu?', anchors: ['@b/t/s1854'], steps: [{ place: '@b/t/s1855' }], check: { slide: '@b/s/koniec' } };
   const doc = {
     format: 'recreatio.cogita.course', version: 1, name: 'B',
     kinds: [{ ref: '@b/turm', name: 'Wieża', label: '{nazwa}', fields: [{ key: 'nazwa', label: 'Nazwa', type: 'line' }, { key: 'wymaga', label: 'Wymaga', type: 'ref', multi: true, to: ['@b/turm'], prerequisite: 'up' }] }],
@@ -3743,28 +3736,28 @@ check('goals and lines follow the one logic', [
       { ref: '@b/q/1', kind: '@b/turm', data: { nazwa: 'P1' } }, { ref: '@b/q/2', kind: '@b/turm', data: { nazwa: 'P2' } }, { ref: '@b/s/koniec', kind: '@b/turm', data: { nazwa: 'Koniec' } }
     ],
     flows: [{ ref: '@b/f/glowna', name: 'Główna', start: 's1', graph: { nodes: [{ id: 's1', type: 'show', config: {} }, { id: 'w', type: 'choice', config: { options: [{ label: 'a' }] } }, { id: 's2', type: 'show', config: {} }, { id: 'z', type: 'end', config: {} }], edges: edges([['s1', 'next', 'w'], ['w', 'o0', 's2'], ['s2', 'next', 'z']]) } }],
-    paths: [why, deep, { ref: '@b/p/zla', name: 'Zła', anchors: [{ flow: '@b/f/glowna', step: 'brak' }], steps: [{ flow: '@b/f/glowna', from: 'brak' }], deeper: '@b/p/zla' }]
+    paths: [{ ref: '@b/p/dlaczego', name: 'Dlaczego ksiądz Bosko założył salezjanów?', anchors: ['@b/t/s1855'], steps: [{ place: '@b/t/s1854' }] }, { ref: '@b/p/zla', name: 'Zła', steps: [{ flow: '@b/f/glowna', from: 'brak' }] }]
   };
   const plan = Js.planImport(lib, doc);
-  check('paths: the import plans them as documents (no error)', ['error' in plan, plan.docs.filter((d) => d.kind === 'qpath').length], [false, 3]);
-  const pw = plan.warnings.filter((w) => w.includes('Zła'));
-  check('… warns for the bad one by name: a "from" the story lacks, an anchor step that does not exist, a loop over "deeper"; nothing for the good ones',
-    [pw.some((w) => w.includes('brak') && w.includes('from')), pw.some((w) => w.includes('brak') && !w.includes('from')), pw.some((w) => /pętla|loop|Schleife/.test(w)), plan.warnings.filter((w) => w.includes('Dlaczego') || w.includes('najważniejsze')).length],
-    [true, true, true, 0]);
+  const retired = (p) => (p.warnings ?? []).filter((w) => w.includes('"paths"'));
+  check('paths: no document is planned, one note says so (with the count), everything else goes in', ['error' in plan, plan.docs.filter((d) => d.kind === 'qpath').length, retired(plan).length, retired(plan)[0]?.includes('2'), plan.docs.filter((d) => d.kind === 'flow').length], [false, 0, 1, true, 1]);
   await Js.applyImport(lib, plan, () => undefined);
-  const out = Js.exportCourse(lib, 'B');
-  const back = (ref) => { const p = out.paths.find((x) => x.ref === ref); if (p === undefined) return null; const { id: _i, ...rest } = p; return rest; };
-  check('… export round trip exact (lasting names for places, stories, questions, the deeper path; anchors as written)', [back('@b/p/dlaczego'), back('@b/p/glebiej')], [why, deep]);
-  const rm2 = Js.planImport(lib, { format: 'recreatio.cogita.course', version: 1, name: 'B', paths: [{ ref: '@b/p/zla', remove: true }] });
-  check('… removed by its lasting name ({"ref", "remove": true}): the plan removes exactly that path, nothing else, no warning', [(rm2.removals ?? []).map((r) => [r.kind, r.title.includes('Zła')]), rm2.warnings], [[['qpath', true]], []]);
+  /* Ein Weg, der vor dem 20. 12. in die Baza kam. */
+  const old = await lib.saveDoc('qpath', { _ref: 'b/p/stara', name: 'Stara droga', steps: [{ place: [...map.values()].find((e) => e.data.nazwa === '1854').id }] });
+  check('… an old one stays out of the export', 'paths' in Js.exportCourse(lib, 'B'), false);
+  const rm2 = Js.planImport(lib, { format: 'recreatio.cogita.course', version: 1, name: 'B', paths: [{ ref: '@b/p/stara', remove: true }, { ref: '@b/p/nie-ma', remove: true }] });
+  check('… removed by its lasting name ({"ref", "remove": true}): the plan removes exactly that one; one that is already gone is no finding', [(rm2.removals ?? []).map((r) => [r.kind, r.title.includes('Stara')]), rm2.warnings], [[['qpath', true]], []]);
+  const whole = Js.planImport(lib, { ...doc, paths: undefined, wholeWorld: true });
+  check('… and an import of the whole world deletes it without a question', ['error' in whole, (whole.removals ?? []).filter((r) => r.kind === 'qpath').map((r) => r.id)], [false, [old.id]]);
+  await lib.saveBatch([], undefined, [old.id]);
   /* 2026-12-10 (Fizyka) — eine Uwaga erledigen, deren Eintrag dieselbe Datei löscht: nicht blockiert, die Notiz bleibt. */
   const gone = [...map.values()].find((e) => e.kind === 'entity' && e.data.nazwa === 'P2');
   await lib.saveDoc('feedback', { target: { kind: 'question', entity: gone.id, label: 'P2' }, category: 'wrong', text: 'Zła odpowiedź.', at: '2026-12-09T10:00:00Z', state: 'open' });
   const fbId = lib.docs('feedback')[0].id;
   const rm3 = Js.planImport(lib, { format: 'recreatio.cogita.course', version: 1, name: 'B', entities: [{ ref: '@b/q/2', remove: true }], feedback: [{ id: fbId, state: 'done', note: 'Pytanie usunięte, zastąpione nowym.' }] });
-  check('feedback "done" for an entry the same file removes: not blocked by the feedback (only by the path that still asks it), the note is planned, the entry removed',
-    ['error' in rm3, (rm3.removals ?? []).length, Js.withRemovals(lib, rm3).blocked.map((b) => b.includes('„target”') ? 'feedback' : 'path'), rm3.docs.filter((d) => d.kind === 'feedback').map((d) => [d.data.state, d.data.note]), (rm3.warnings ?? []).filter((w) => w.includes('P2') || w.includes('usuwany') || w.includes('removed item')).length],
-    [false, 1, ['path'], [['done', 'Pytanie usunięte, zastąpione nowym.']], 0]);
+  check('feedback "done" for an entry the same file removes: not blocked, the note is planned, the entry removed',
+    ['error' in rm3, (rm3.removals ?? []).length, Js.withRemovals(lib, rm3).blocked.length, rm3.docs.filter((d) => d.kind === 'feedback').map((d) => [d.data.state, d.data.note]), (rm3.warnings ?? []).filter((w) => w.includes('P2') || w.includes('usuwany') || w.includes('removed item')).length],
+    [false, 1, 0, [['done', 'Pytanie usunięte, zastąpione nowym.']], 0]);
 }
 
 /* ══ 2026-11-26 — Grafiken ("graphics") für mehrere Folien; ein Pfad für das Selbstlernen oder den Unterricht ("use"); "transition" ══ */

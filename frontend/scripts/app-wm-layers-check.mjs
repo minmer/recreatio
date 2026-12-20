@@ -124,7 +124,7 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
   check('story position from a stored step "<segment>@<sec>"', [L.storyPositionOf(episode, { step: 's2@14.5' }), L.storyPositionOf(episode, { step: 'x', done: true }), L.storyPositionOf(episode, undefined)], [{ part: 's2' }, { done: true }, undefined]);
 }
 
-/* -- 4. Labs, paths, lessons, anchors ------------------------------------------------------------------------------------------ */
+/* -- 4. Labs, lessons, anchors ------------------------------------------------------------------------------------------------- */
 {
   const lay = (open, conqueredSet, extra = {}) => L.layersOf({
     ...world, hints: H.readMapHints({ labs: [{ of: 'LAB', needs: ['a', 'b', 'c'], uses: ['g'], open, ...extra }] }), labs: [lab], conquered: (t) => conqueredSet.includes(t)
@@ -139,12 +139,10 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
   const at = L.layersOf({ ...world, hints: H.readMapHints({ at: [{ of: 'LAB', tower: 'b' }] }), labs: [lab] }).labs[0];
   check('lab: "at" places it at that tower', at.anchor, { kind: 'at', tower: 'b' });
   check('lab: no tower and no "at" — not on the map', L.layersOf({ ...world, labs: [{ ...lab, towers: [], review: [] }] }).labs.length, 0);
-  const paths = [{ id: 'P', name: 'Why c?', promise: 'You will say why.', steps: ['a', 'zz', 'c'], anchors: [], check: { kind: 'questions', count: 2 } }];
   const lessons = [{ id: 'S', name: 'Lesson', items: [{ id: 'i1', label: 'Start', towers: ['a'] }, { id: 'i2', label: 'Then', towers: ['zz', 'd'] }] }];
-  const m = L.layersOf({ ...world, hints: H.readMapHints({ at: [{ of: 'S', tower: 'd' }] }), episodes: [episode], labs: [lab], paths, lessons });
-  check('path: steps on towers only, anchor = first step without an anchor, promise and closing check', m.paths[0], { id: 'P', name: 'Why c?', promise: 'You will say why.', anchor: 'a', steps: ['a', 'c'], check: { kind: 'questions', count: 2 } });
+  const m = L.layersOf({ ...world, hints: H.readMapHints({ at: [{ of: 'S', tower: 'd' }] }), episodes: [episode], labs: [lab], lessons });
   check('lesson: items in order with their towers, "at" kept', [m.lessons[0].items.map((i) => i.towers), m.lessons[0].towers, m.lessons[0].at], [[['a'], ['d']], ['a', 'd'], 'd']);
-  check('anchors: one list { id, kind, towers, at? } for the layout', m.anchors.map((a) => `${a.kind}:${a.id}:${a.towers.join('')}:${a.at ?? '-'}`), ['lab:LAB:abc:-', 'story:EP:efgh:e', 'path:P:ac:a', 'lesson:S:ad:d']);
+  check('anchors: one list { id, kind, towers, at? } for the layout', m.anchors.map((a) => `${a.kind}:${a.id}:${a.towers.join('')}:${a.at ?? '-'}`), ['lab:LAB:abc:-', 'story:EP:efgh:e', 'lesson:S:ad:d']);
   check('neededCount', [L.neededCount('all', 3), L.neededCount('any', 3), L.neededCount('any', 0), L.neededCount('always', 3), L.neededCount({ atLeast: 5 }, 3)], [3, 1, 0, 0, 3]);
 }
 
@@ -174,9 +172,8 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
     ]);
   check('labNoPlace: a lab with no tower and no "at"', codes({ labs: [{ ...lab, towers: [], review: [] }] }), ['labNoPlace']);
   check('labNoPlace: silent with "at"', codes({ hints: H.readMapHints({ at: [{ of: 'LAB', tower: 'a' }] }), labs: [{ ...lab, towers: [], review: [] }] }), []);
-  check('pathNoTowers / lessonNoTowers', codes({ paths: [{ id: 'P', name: 'P', promise: '', steps: ['zz'], anchors: [], check: null }], lessons: [{ id: 'S', name: 'S', items: [{ id: 'i', label: '', towers: [] }] }] }), ['pathNoTowers', 'lessonNoTowers']);
-  check('pathNoTowers: silent when it has steps the map places elsewhere (flows, episodes)', codes({ paths: [{ id: 'P', name: 'P', promise: '', steps: [], anchors: [], otherSteps: 1, check: null }] }), []);
-  check('every check code has a text in en, de and pl', C.VIEW_CHECKS.length, 11);
+  check('lessonNoTowers', codes({ lessons: [{ id: 'S', name: 'S', items: [{ id: 'i', label: '', towers: [] }] }] }), ['lessonNoTowers']);
+  check('every check code has a text in en, de and pl', C.VIEW_CHECKS.length, 10);
   /* 2026-12-19 (map round 3) — a thing in the hubs of two regions: reported once, at the second listing, the first wins. */
   {
     const two = region([{ name: 'A', towers: ['a', 'b'], hub: { things: ['LAB'] } }, { name: 'B', towers: ['c'], hub: { things: ['LAB'], intro: 'zz' } }], { labs: [lab] });

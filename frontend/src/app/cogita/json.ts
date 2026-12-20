@@ -31,7 +31,6 @@ import { isEpisodeUse } from './modeWords';
 import { episodeBindings, isEpisodeFlow } from './story/storyCore';
 import { readDrawingAt, readTransition } from './slideTransition';
 import { flowProblems } from './flowCheck';
-import { pathProblems, readPath, type PathCheckCtx } from './worldmap/wmPaths';
 import { unitProblems } from './unit/unitModel';
 import { levelsChange, levelsChangeWords } from './worldmap/levelsChange';
 import { readLevelsSetup } from './worldmap/wmRuns';
@@ -98,7 +97,7 @@ const LIST_OF: Record<DocKind, string> = {
   worldmap: 'worldmaps',
   /* 2026-12-10 — das Verzeichnis einer Welt in Teilen: gerechnet, nie exportiert oder eingespielt (`worldIndex.ts`). */
   worldindex: 'worldindexes',
-  /* 2026-11-12 (Prompt 25) — Wege zu einer Frage („Czego chcesz się dowiedzieć?", `worldmap/wmPaths.ts`). */
+  /* Abgeschafft am 2026-12-20 (Drogi do pytań, `kinds.ts`): der Import liest aus dieser Liste nur noch Zeilen mit "remove". */
   qpath: 'paths',
   /* 2026-11-22 (Homer) — Unterrichtseinheiten (`unit/unitModel.ts`). */
   unit: 'units',
@@ -241,7 +240,7 @@ export function exportCourse(lib: CogitaLibrary, name: string, only?: { entities
   const docs: Record<string, unknown[]> = {};
   for (const kind of DOC_KINDS) {
     /* 2026-11-09 — die Lage der Weltkarte ist gerechnet (nie im JSON eines Kurses, spec §9.7). */
-    if (kind === 'kind' || kind === 'merge' || kind === 'contribution' || kind === 'worldmap' || kind === 'worldindex' || kind === 'feedback') continue;
+    if (kind === 'kind' || kind === 'merge' || kind === 'contribution' || kind === 'worldmap' || kind === 'worldindex' || kind === 'feedback' || kind === 'qpath') continue;
     if (only?.docs !== undefined && !only.docs.has(kind)) continue;
     /* 2026-12-11 (Schichten) — in der Abschrift (`docIds`) tragen Odcinki, Arkusze, Zajęcia auch ihre Kennung: der "owner" ihrer Fragen nennt sie (`restoreBase`); Medien ebenso — der Dienst kennt ihre Dateien nach der Kennung. */
     const withId = only?.docIds === true && (kind === 'media' || (OWNER_DOC_KINDS as readonly DocKind[]).includes(kind));
@@ -559,11 +558,9 @@ const PREFER: Readonly<Record<string, DocKind>> = {
   next: 'revision',
   /* 2026-11-02 — die Nagrody der Nauka (Ustawienia `rewards`). */
   reward: 'reward', rewards: 'reward',
-  /* 2026-11-12 (Prompt 25) — „Głębiej": der tiefere Weg zu einer Frage. */
-  deeper: 'qpath',
   /* 2026-11-26 — die Grafik einer Folie ("drawing": "@atom" oder { "graphic": "@atom", … }). */
   graphic: 'graphic', drawing: 'graphic',
-  /* 2026-12-11 (Schichten) — das Medium eines Odcinek/Segments, ein Odcinek oder Arkusz in Zajęcia (und in Wegen zu einer Frage). */
+  /* 2026-12-11 (Schichten) — das Medium eines Odcinek/Segments, ein Odcinek oder Arkusz in Zajęcia. */
   media: 'media', episode: 'episode', worksheet: 'worksheet',
   /* 2026-12-13 (Geschichten, P4) — die Medien eines Schrittes (und einer Folie): Erzählung, Musik, Film, Bild. */
   audio: 'media', music: 'media', video: 'media', image: 'media'
@@ -578,7 +575,8 @@ const STEP_MEDIA_REF = new Set(['audio', 'music', 'video', 'image']);
  * 2026-11-22 (A2) — WELCHE DOKUMENTE „DIE GANZE WELT" MITLÖSCHT: genau die, die ein Kurs trägt und `exportCourse`
  * hinausgibt — ohne die Ustawienia (eines je Baza, sie werden ergänzt, nie gelöscht). Nie: Rodzaje, Zusammenführungen,
  * Vorschläge, die Lage der Weltkarte (gerechnet), Uwagi (`feedback`) — und nie, was Lernende tun (das liegt nicht in der Baza).
- * Ein Export, als ganze Welt wieder eingelesen, löscht darum nichts.
+ * Ein Export, als ganze Welt wieder eingelesen, löscht darum nichts — ausser alten Wegen zu einer Frage (`qpath`, seit 2026-12-20
+ * abgeschafft): die trägt kein Export mehr, also gehen sie mit dem ersten Import der ganzen Welt.
  */
 export const WHOLE_WORLD_DOCS: readonly DocKind[] = ['template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'view', 'addform', 'anchor', 'reward', 'qpath', 'unit', 'graphic', 'media', 'episode', 'worksheet', 'classsession'];
 /** Wie lang der Name eines Teils höchstens ist. */
@@ -625,7 +623,8 @@ function wholeWorldOf(
     if (Array.isArray(v)) { for (const x of v) scan(x); return; }
     if (isObject(v)) for (const [k, x] of Object.entries(v)) if (!k.startsWith('_')) scan(x);
   };
-  scan(doc);
+  /* Die abgeschaffte Liste "paths" zählt nicht: was nur sie nennt, hält nichts in der Baza. */
+  scan({ ...doc, paths: undefined });
   const out: ImportRemoval[] = [];
   const kept: string[] = [];
   let loose = 0;
@@ -645,7 +644,7 @@ function wholeWorldOf(
     for (const d of lib.docs(kind)) {
       if (!lib.isOwn(d.id) || named.has(d.id) || !belongs(d.data)) continue;
       const title = docTitle(kind, d.data);
-      if (pointed.has(d.id)) { kept.push(title); continue; }
+      if (kind !== 'qpath' && pointed.has(d.id)) { kept.push(title); continue; }
       out.push({ id: d.id, target: 'doc', kind, title });
     }
   }
@@ -956,7 +955,7 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     ['anchor', doc.anchors],
     /* 2026-11-02 — Nagrody: Punkte, Serie, Tagesziel, Stufen, Abzeichen (`rewards.ts`). */
     ['reward', doc.rewards],
-    /* 2026-11-12 (Prompt 25) — nach Einträgen und Abläufen: ein Weg nennt Orte, Erzählungen und andere Wege beim Namen. */
+    /* Abgeschafft (2026-12-20): von "paths" zählen nur Zeilen mit "remove"; der Rest wird mit einer Warnung übergangen. */
     ['qpath', doc.paths],
     /* 2026-11-22 (Homer) — zuletzt: eine Einheit nennt Erzählungen und Fragen beim Namen. */
     ['unit', doc.units],
@@ -969,14 +968,17 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
   type Incoming = { kind: DocKind; raw: Record<string, unknown>; r: string | null; at: number; lastingRef?: string; id?: string; isNew?: boolean; byName?: true };
   const incoming: Incoming[] = [];
   const docRemoveRows: { kind: DocKind; raw: Record<string, unknown> }[] = [];
+  let retiredPaths = 0;
   for (const [kind, list] of docLists) {
     for (const raw of Array.isArray(list) ? list : isObject(list) ? [list] : []) {
       if (!isObject(raw)) continue;
       if (raw.remove === true) { docRemoveRows.push({ kind, raw }); continue; }
+      if (kind === 'qpath') { retiredPaths += 1; continue; }
       const r = ref(raw.ref ?? raw.id);
       incoming.push({ kind, raw, r, at: incoming.length, ...(r !== null && lasting(r) ? { lastingRef: r.toLowerCase() } : {}) });
     }
   }
+  if (retiredPaths > 0) warnings.push(t('cogitaData.import.pathsRetired', { count: retiredPaths }));
   /*
     2026-10-25 — WELCHES DOKUMENT GEMEINT IST, in zwei Durchgängen. Zuerst nimmt jedes eingehende
     Dokument, was es BEIM NAMEN nennt: eine Kennung, einen Namen aus diesem Dokument (je Art von
@@ -1082,8 +1084,6 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     if (kind === 'flow' && isObject(data.graph)) data = { ...data, graph: graphJson(migratePrerequisites(readGraph(data.graph, true))) };
     /* 2026-11-02 — Nagrody in der Gestalt, die `readRewards` liest: was fehlt, aus der eingebauten Regel. */
     if (kind === 'reward') data = rewardsData(readRewards(data));
-    /* 2026-11-12 (Prompt 25) — "title" heisst wie überall "name" (die Frage). */
-    if (kind === 'qpath' && str(data.name) === '' && str(data.title) !== '') { const { title, ...restPath } = data; data = { ...restPath, name: title }; }
     if (kind === 'addform') {
       /* Ein Rodzaj darf auch beim Namen stehen; einer aus demselben Dokument hat schon seine neue Kennung. */
       const kindOf = (k: string) => (kinds.some((x) => x.id === k) ? k : kindId(k));
@@ -1164,7 +1164,7 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
   for (const { kind, raw } of docRemoveRows) {
     const r = ref(raw.ref ?? raw.id);
     const hit = r === null ? undefined : lib.docs(kind).find((d) => d.id === r) ?? (lasting(r) ? lib.byImportRef(r.toLowerCase(), kind) : undefined);
-    if (r === null || hit === undefined) { warnings.push(t('cogitaData.import.removeNoDoc', { doc: DOC_LABEL[kind], name: label(raw) })); continue; }
+    if (r === null || hit === undefined) { if (kind !== 'qpath') warnings.push(t('cogitaData.import.removeNoDoc', { doc: DOC_LABEL[kind], name: label(raw) })); continue; }
     if (!lib.isOwn(hit.id)) { warnings.push(t('cogitaData.import.removeForeignDoc', { doc: DOC_LABEL[kind], name: str(hit.data.name) || hit.id })); continue; }
     if (removing.has(hit.id)) continue;
     removing.add(hit.id);
@@ -1210,7 +1210,6 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
   }
   /* 2026-11-04 — die Ścieżka jedes Ablaufs: ein Anfang, ein Ende, keine Sackgassen (`flowCheck.ts`; ohne Anfang oder Ende geht der Zapis nicht). */
   warnings.push(...flowWarnings(lib, docs, entities));
-  warnings.push(...pathWarnings(lib, docs, entities));
   warnings.push(...unitIssues(lib, docs, entities).map((p) => (p.error ? t('cogitaData.import.unitError', { text: p.text }) : p.text)));
   /* 2026-11-03 — der Krajobraz: Kreise in der Reihenfolge des Lernens, unbekannte Achsen, keine Reihenfolge (`landscapeImport.ts`). */
   warnings.push(...landscapeImportWarnings(lib, { kinds, entities, docs }));
@@ -1676,24 +1675,6 @@ function unreachedSteps(flow: ReturnType<typeof readFlow>): Set<string> {
   const stack = flow.start === null ? [] : [flow.start];
   while (stack.length > 0) { const id = stack.pop()!; if (seen.has(id)) continue; seen.add(id); for (const e of flow.graph.edges) if (e.from === id) stack.push(e.to); }
   return new Set(flow.graph.nodes.map((n) => n.id).filter((id) => !seen.has(id)));
-}
-
-/**
- * 2026-11-12 (Prompt 25) — DIE WEGE ZU EINER FRAGE prüfen (`wmPaths.ts` `pathProblems`): gegen die Einträge, Abläufe und Wege
- * nach dem Zapis (die des Dokuments ersetzen die der Baza) — ein unbekannter Ort, ein unbekannter Ablauf oder Schritt, ein Anker,
- * den es nicht gibt, eine Schleife über "deeper", zu viele Abschlussfragen. Warnungen; gespeichert wird trotzdem.
- */
-export function pathWarnings(lib: CogitaLibrary, docs: ImportPlan['docs'], entities: ImportPlan['entities'] = []): string[] {
-  const planned = docs.filter((d) => d.kind === 'qpath');
-  if (planned.length === 0) return [];
-  const paths = new Map([...lib.docs('qpath').map((e) => [e.id, readPath(e.id, e.data)] as const), ...planned.map((d) => [d.id, readPath(d.id, d.data)] as const)]);
-  const flows = new Map([...lib.docs('flow').map((e) => [e.id, readFlow(e.id, e.data)] as const), ...docs.filter((d) => d.kind === 'flow').map((d) => [d.id, readFlow(d.id, d.data)] as const)]);
-  const ctx: PathCheckCtx = {
-    entity: (id) => entities.some((e) => e.id === id) || lib.entity(id) !== undefined,
-    flowSteps: (id) => { const f = flows.get(id); return f === undefined ? undefined : new Set(f.graph.nodes.map((n) => n.id)); },
-    path: (id) => paths.get(id)
-  };
-  return planned.flatMap((d) => pathProblems(paths.get(d.id)!, d.data, ctx).map((p) => t('cogitaData.import.pathIssue', { name: paths.get(d.id)!.title || '—', text: t(`cogitaData.import.${p.key}`, p.params) })));
 }
 
 /**
@@ -2288,7 +2269,6 @@ ${t('cogitaDataFormat.course.main.s55Name')}
 ${t('cogitaDataFormat.course.main.s56Name')}
 ${t('cogitaDataFormat.course.main.s57View')}
 ${rewardsSection()}
-${pathsSection()}
 ${impliedSection()}
 ${variantsSection()}
 ${layersDescription()}
@@ -2333,9 +2313,6 @@ const variantsSection = (): string => [
     .map((key) => t(`cogitaDataFormat.variants.${key}`)),
   JSON.stringify(VARIANTS_EXAMPLE)
 ].join('\n');
-
-/** 2026-11-12 (Prompt 25) — DROGI DO PYTAŃ ("paths", `worldmap/wmPaths.ts`). */
-const pathsSection = (): string => ['s01Paths', 's02Shape', 's03Steps', 's04Anchors', 's05Check', 's06Checks', 's07Example'].map((key) => t(`cogitaDataFormat.paths.${key}`)).join('\n');
 
 /**
  * 2026-10-30 — WAS AUS DEM IMPORTIERTEN WIRD, im ganzen System (der Wunsch des Besitzers: neben jedem Import, wie die

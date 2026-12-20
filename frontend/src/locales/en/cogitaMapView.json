@@ -14,7 +14,7 @@
     "towerOrArea": "a tower or an area",
     "episode": "an episode",
     "worksheet": "a worksheet (lab)",
-    "placed": "a worksheet, an episode, a question path or a lesson",
+    "placed": "a worksheet, an episode or a lesson",
     "route": "a route (an episode or a class session)",
     "flow": "a flow or slides"
   },
@@ -41,7 +41,6 @@
     "storyRoleTwice": "Map: in the story \"{name}\" the tower {tower} is both {first} and {second} — {first} wins.",
     "storySideNeeded": "Map: in the story \"{name}\" the side tower {side} is needed by {tower} — side knowledge is never a prerequisite; make it required or refreshed.",
     "labNoPlace": "Map: the lab \"{name}\" links no tower and has no \"at\" — it has no place on the map.",
-    "pathNoTowers": "Map: the question path \"{name}\" has no tower step and no tower anchor — it has no signpost on the map.",
     "lessonNoTowers": "Map: the lesson \"{name}\" links no tower — it does not appear as a route.",
     "hubTwice": "Map: {thing} is listed again in a hub at {path} — the first hub ({first}) keeps it."
   }

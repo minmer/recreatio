@@ -60,7 +60,7 @@ export const rgbCss = (c: Rgb): string => `rgb(${Math.round(c[0])},${Math.round(
 export const ROLE_HEX = {
   ground: '#0B0F17', lattice: '#131B28', structure: '#2A3547', chain: '#3A4A60',
   knowledge: '#2FD6EA', choice: '#FFC24A', attention: '#F2A33A', obstacle: '#E5484D', klass: '#8E7CFF',
-  story: '#FF3DA6', story2: '#B6FF3D', path: '#CFE8FF',
+  story: '#FF3DA6', story2: '#B6FF3D',
   /* 2026-12-19 (owner, evening): MY territory (the player colour: frontier, band, wash) and what I am LOSING (red, blinking). Amber
      stays for hints and missing requirements, gold for the chosen way. */
   mine: '#FF6A2B', losing: '#D42A4A'

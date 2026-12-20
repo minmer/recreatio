@@ -193,7 +193,7 @@ try {
     const lb = empty('wc-lb');
     const bp = M.planImport(lb, layersBroken);
     check('layers-broken: no workspace.* problem, the same layer.* codes as before',
-      codes(M.layerProblems(lb, bp)), ['layer.boundInBaseFlow', 'layer.boundNoBase', 'layer.boundNoGroup', 'layer.boundNoOwner', 'layer.checkpointEmpty', 'layer.checkpointUnlinked', 'layer.linkGone', 'layer.mediaMissing', 'layer.mediaNoFile', 'layer.otherOwner', 'layer.ownerMismatch', 'layer.unlinked']);
+      codes(M.layerProblems(lb, bp)), ['layer.boundInBaseFlow', 'layer.boundNoBase', 'layer.boundNoGroup', 'layer.boundNoOwner', 'layer.checkpointEmpty', 'layer.checkpointUnlinked', 'layer.linkGone', 'layer.mediaMissing', 'layer.mediaNoFile', 'layer.otherOwner', 'layer.ownerMismatch', 'layer.unlinked', 'story.noNeeds']);
     const le = empty('wc-le');
     const ep = M.planImport(le, M.LAYERS_EXAMPLE);
     check('LAYERS_EXAMPLE: no workspace.* problem', ws(M.layerProblems(le, ep)).length, 0);

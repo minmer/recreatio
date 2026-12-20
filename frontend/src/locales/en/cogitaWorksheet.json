@@ -126,6 +126,10 @@
   "layers": {
     "title": "Worksheets and episodes",
     "worksheet": "Worksheet: {name}",
-    "episode": "Episode: {name}"
+    "story": {
+      "introduces": "Episode: {name} — introduces it",
+      "mentions": "Episode: {name} — touches it",
+      "needs": "Episode: {name} — needs it first"
+    }
   }
 }

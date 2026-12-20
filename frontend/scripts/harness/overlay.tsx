@@ -61,18 +61,18 @@ function generated(n: number): ChemiaWorld {
   return { world: { ...raw, entries: [...entries, ...areas] } as never, areas: areas as never, mapHints: null };
 }
 
-type Things = { labs?: unknown; episodes?: unknown; paths?: unknown };
+type Things = { labs?: unknown; episodes?: unknown };
 function dataOf(chem: ChemiaWorld, things: Things = {}) {
   const input = chem.world;
   const world = readWorld(input);
   const lines = linesOf(world, input.flows);
   const known = Object.fromEntries([...world.cards.keys()].slice(0, Math.round(world.cards.size * 0.45)).map((k, i) => [k, i % 7 === 0 ? 0.6 : 3]));
   const state = stateOf(world, lines, fakeLearner({ knowness: known }), { levels: 3, knownShare: 0.8 });
-  const layerInput = { hints: readMapHints(chem.mapHints), isTower: (id: string) => world.places.has(id), needs: (id: string) => world.places.get(id)?.needs ?? [], episodes: [], labs: [], paths: [], lessons: [], ...things };
+  const layerInput = { hints: readMapHints(chem.mapHints), isTower: (id: string) => world.places.has(id), needs: (id: string) => world.places.get(id)?.needs ?? [], episodes: [], labs: [], lessons: [], ...things };
   const uni = routesInput(layerInput as never);
   const layers = layersOf(uni.input);
   const island = islandOf(world, lines, rgInputOf(world, () => undefined, layerInput.hints), islandAnchors(layers));
-  const names = new Map<string, { id: string; kind: 'lab' | 'story' | 'path' | 'lesson'; name: string }>();
+  const names = new Map<string, { id: string; kind: 'lab' | 'story' | 'lesson'; name: string }>();
   for (const s of layers.stories) names.set(s.id, { id: s.id, kind: 'story', name: s.name });
   for (const s of layers.labs) names.set(s.id, { id: s.id, kind: 'lab', name: s.name });
   const data = {
@@ -175,7 +175,7 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
 function App() {
   const [d] = useState(() => {
     const w = q.get('w');
-    if (w === 'hubs' || w === 'station') { const c = chemiaHubs({ look: w === 'station' ? 'station' : null }); return dataOf({ world: c.world, areas: [] as never, mapHints: c.mapHints } as never, { labs: c.labs, episodes: c.episodes, paths: c.paths }); }
+    if (w === 'hubs' || w === 'station') { const c = chemiaHubs({ look: w === 'station' ? 'station' : null }); return dataOf({ world: c.world, areas: [] as never, mapHints: c.mapHints } as never, { labs: c.labs, episodes: c.episodes }); }
     return dataOf(w === 'gospels' ? gospelsShaped() : NP === 86 ? chemiaShaped({ hints: q.get('hints') !== '0' }) : generated(NP));
   });
   useEffect(() => { document.documentElement.dataset.mode = q.get('dark') === '1' ? 'dark' : 'light'; }, []);

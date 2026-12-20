@@ -16,7 +16,7 @@
     "towerOrArea": "wieżą ani działem",
     "episode": "odcinkiem",
     "worksheet": "arkuszem (laboratorium)",
-    "placed": "arkuszem, odcinkiem, drogą do pytania ani lekcją",
+    "placed": "arkuszem, odcinkiem ani lekcją",
     "route": "trasą (odcinkiem ani zajęciami)",
     "flow": "przebiegiem ani slajdami"
   },
@@ -45,7 +45,6 @@
     "storyRoleTwice": "Mapa: w opowieści „{name}” wieża {tower} jest jednocześnie {first} i {second} — liczy się {first}.",
     "storySideNeeded": "Mapa: w opowieści „{name}” wieża poboczna {side} jest wymagana przez {tower} — wiedza z opowieści nigdy nie jest wymaganiem; oznacz ją jako wymaganą albo odświeżaną.",
     "labNoPlace": "Mapa: laboratorium „{name}” nie linkuje żadnej wieży i nie ma „at” — nie ma miejsca na mapie.",
-    "pathNoTowers": "Mapa: droga do pytania „{name}” nie ma wieży ani w krokach, ani w kotwicach — nie ma drogowskazu na mapie.",
     "lessonNoTowers": "Mapa: lekcja „{name}” nie linkuje żadnej wieży — nie pojawia się jako trasa.",
     "hubTwice": "Mapa: {thing} jest wymienione ponownie w centrum w {path} — zostaje w pierwszym ({first})."
   }

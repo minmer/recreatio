@@ -175,7 +175,6 @@
     },
     "explore": "Odkryj",
     "conquerDirect": "Zdobądź od razu",
-    "askButton": "? {name}",
     "roadButton": "→ {name}",
     "conquerFully": "Zdobądź w pełni"
   },
@@ -438,18 +437,6 @@
     "stay": "Zostaw jako część strony"
   },
   "paths": {
-    "status": {
-      "new": "nie zaczęte",
-      "going": "w drodze",
-      "done": "zrobione"
-    },
-    "go": "Odkryj",
-    "checkNow": "Sprawdź się",
-    "checkTitle": "Sprawdzenie: {name}",
-    "passed": "Zrobione — umiesz już odpowiedzieć na to pytanie.",
-    "notPassed": "Jeszcze nie wszystko dobrze — możesz spróbować jeszcze raz.",
-    "done": "Zrobione — umiesz odpowiedzieć na to pytanie.",
-    "deeper": "Głębiej: {name}",
     "modeSelfSays": "Ścieżki do nauki w pojedynkę — tak, jak uczniowie widzą je sami.",
     "modeLessonSays": "Ścieżki do lekcji — widoczne tylko, gdy uczysz (i dla klasy, która za tobą podąża)."
   },

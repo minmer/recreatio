@@ -7,7 +7,7 @@
  *   Turm      seine Pfade (die Linien, die bei ihm enden), je Pfad die Schritte in der Reihenfolge der Erzählung (`storyPath`:
  *             jeder Zweig einmal), danach, was der Pfad sonst zeigt (Nachhilfe, nur über Fehler erreichbar: `help`); dann was am
  *             Turm hängt, ohne in einem Pfad zu stehen (Fragen über ihn, Folien, die ihn erklären)
- *   Auswahl   alles · eine Gruppe · ein Turm · ein Pfad · alle Folien · alle Fragen · ein Weg zu einer Frage (qpath)
+ *   Auswahl   alles · eine Gruppe · ein Turm · ein Pfad · alle Folien · alle Fragen
  * </code>
  *
  * Eine Teilwelt (die Klasse, `classes/subWorld.ts`) beschneidet den Eingang wie auf der Karte: Türme ausserhalb, ihre Pfade und
@@ -25,7 +25,6 @@ import type { LandscapeOnly } from '../views';
 import { readWorld } from '../worldmap/wmGraph';
 import { placeKindsOf, worldInputOf } from '../worldmap/wmInput';
 import { linesOf } from '../worldmap/wmLines';
-import { readPath } from '../worldmap/wmPaths';
 import { worldTags } from '../worldmap/wmTags';
 import type { Lines, World, WorldInput } from '../worldmap/wmTypes';
 import { baseWorldViewOf, restrictWorldInput, subWorldPlaces } from '../classes/subWorld';
@@ -71,7 +70,6 @@ export interface ExploreModel {
   readonly order: readonly string[];
   /** Pfade ohne Turm (keine Einheit, kein Ziel). */
   readonly loosePaths: readonly { readonly flow: string; readonly name: string }[];
-  readonly qpaths: readonly { readonly id: string; readonly title: string; readonly towers: readonly string[]; readonly flows: readonly string[] }[];
   /** Je Pfad seine Dinge in der Reihenfolge der Erzählung. */
   readonly pathItems: ReadonlyMap<string, readonly ExploreItem[]>;
   /** Je Turm, was ohne Pfad an ihm hängt. */
@@ -92,8 +90,7 @@ export type ExploreSelection =
   | { readonly kind: 'tower'; readonly id: string }
   | { readonly kind: 'path'; readonly flow: string }
   | { readonly kind: 'slides' }
-  | { readonly kind: 'questions' }
-  | { readonly kind: 'qpath'; readonly id: string };
+  | { readonly kind: 'questions' };
 
 export type ExploreShow = 'both' | 'slides' | 'questions';
 
@@ -254,14 +251,7 @@ export function buildExplore(lib: CogitaLibrary, cards: readonly Card[], only: L
       ];
 
   const loosePaths = [...pathItems.keys()].filter((f) => !towerOfFlow.has(f) || !towers.has(towerOfFlow.get(f)!)).map((f) => ({ flow: f, name: flowName.get(f) ?? f }));
-  const qpaths = lib.docs('qpath').filter((d) => lib.isOwn(d.id)).map((d) => {
-    const p = readPath(d.id, d.data as Record<string, unknown>);
-    const tw = p.steps.flatMap((s) => (s.kind === 'place' ? [s.place] : [])).filter((x) => towers.has(x));
-    const fl = p.steps.flatMap((s) => (s.kind === 'flow' ? [s.flow] : [])).filter((x) => pathItems.has(x));
-    return { id: d.id, title: p.title || d.id, towers: tw, flows: fl };
-  }).filter((q) => q.towers.length + q.flows.length > 0);
-
-  return { groups, towers, order, loosePaths, qpaths, pathItems, looseItems, orphans, slides, questions, label, ref };
+  return { groups, towers, order, loosePaths, pathItems, looseItems, orphans, slides, questions, label, ref };
 }
 
 /** Die Abschnitte eines Turms: seine Pfade, dann was ohne Pfad an ihm hängt. */
@@ -298,11 +288,6 @@ export function streamOf(m: ExploreModel, sel: ExploreSelection, show: ExploreSh
     case 'path': {
       const tower = [...m.towers.values()].find((x) => x.paths.some((p) => p.flow === sel.flow))?.id ?? null;
       sections = [pathOnly(sel.flow, tower)];
-      break;
-    }
-    case 'qpath': {
-      const q = m.qpaths.find((x) => x.id === sel.id);
-      sections = q === undefined ? [] : [...q.towers.flatMap((id) => towerSections(m, id)), ...q.flows.map((f) => pathOnly(f, null))];
       break;
     }
     case 'slides': case 'questions': {

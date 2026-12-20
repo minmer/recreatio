@@ -161,7 +161,6 @@
     },
     "explore": "Explore",
     "conquerDirect": "Conquer directly",
-    "askButton": "? {name}",
     "roadButton": "→ {name}",
     "conquerFully": "Conquer fully"
   },
@@ -394,18 +393,6 @@
     "stay": "Keep it as a part of the page"
   },
   "paths": {
-    "status": {
-      "new": "not started",
-      "going": "on the way",
-      "done": "done"
-    },
-    "go": "Explore",
-    "checkNow": "Check yourself",
-    "checkTitle": "Check: {name}",
-    "passed": "Done — you can now answer this question.",
-    "notPassed": "Not everything was right yet — you can try again.",
-    "done": "Done — you can answer this question.",
-    "deeper": "Deeper: {name}",
     "modeSelfSays": "The paths for learning alone — as your students see them on their own.",
     "modeLessonSays": "The paths for teaching — only visible while you teach (and to the class that follows you)."
   },

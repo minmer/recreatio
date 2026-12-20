@@ -200,7 +200,6 @@
     "addPaths": "Paths",
     "addDeeper": "Deepenings",
     "addTowers": "Towers (their questions together)",
-    "addQuestionPaths": "Question paths",
     "defaultTitle": "Lesson: {name}",
     "partsSays": {
       "one": "The lesson plays {count} part.",
@@ -221,7 +220,11 @@
     "deleteAsk": "Delete the plan „{title}\"?",
     "deleteSays": "The lessons that were held with it stay.",
     "cardButton": "Plan a lesson",
-    "fromMap": "Plan a longer lesson to here"
+    "fromMap": "Plan a longer lesson to here",
+    "checkCount": {
+      "one": "{count} question",
+      "other": "{count} questions"
+    }
   },
   "points": {
     "title": "Points of the lesson",

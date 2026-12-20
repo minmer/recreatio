@@ -74,7 +74,7 @@ export function synthetic(NP, know) {
   const known = know === 'none' ? {} : Object.fromEntries(cards.map((k, i) => [k, know === 'all' ? 3 : i % 7 === 0 ? 0.6 : i % 2 === 0 ? 3 : 0]));
   const state = stateOf(world, lines, fakeLearner({ knowness: known }), { levels: 3, knownShare: 0.8 });
   const hints = readMapHints({});
-  const layerInput = { hints, isTower: (id) => world.places.has(id), needs: (id) => world.places.get(id)?.needs ?? [], episodes: [], labs: [], paths: [], lessons: [] };
+  const layerInput = { hints, isTower: (id) => world.places.has(id), needs: (id) => world.places.get(id)?.needs ?? [], episodes: [], labs: [], lessons: [] };
   const uni = routesInput(layerInput);
   const layers = layersOf({ ...uni.input, conquered: (id) => state.places.get(id)?.conquered === true });
   const island = islandOf(world, lines, rgInputOf(world, () => undefined, hints), islandAnchors(layersOf(uni.input)));

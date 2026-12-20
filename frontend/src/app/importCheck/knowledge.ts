@@ -46,7 +46,7 @@ const DOC_LISTS: readonly (readonly [string, string])[] = [
   ['graphic', 'graphics'],
   ['template', 'templates'], ['revision', 'revisions'], ['flow', 'flows'], ['look', 'looks'], ['rules', 'rules'], ['values', 'values'],
   ['collection', 'collections'], ['view', 'views'], ['settings', 'settings'], ['addform', 'forms'], ['anchor', 'anchors'], ['reward', 'rewards'],
-  ['qpath', 'paths'], ['unit', 'units'],
+  ['unit', 'units'],
   ['media', 'media'], ['episode', 'episodes'], ['worksheet', 'worksheets'],
   /* 2026-12-13 (Arbeitsräume, P3) — der andere Name der Arkusze, an derselben Stelle wie in `planImport`. */
   ['worksheet', 'workspaces'],

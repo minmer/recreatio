@@ -233,7 +233,16 @@ export interface Episode {
   readonly name: string;
   readonly kind: EpisodeKind;
   readonly description: string;
+  /** Türme, die diese Geschichte berührt (zeigt, verlinkt). Was sie davon EINFÜHRT, sagt `introduces`. */
   readonly towers: readonly string[];
+  /**
+   * 2026-12-20 (Eigentümer: eine Geschichte hat Voraussetzungen und führt Neues ein, wie ein Turm) — `needs`: Türme, die man vorher
+   * können soll (ein Hinweis „Najpierw: …“, nie eine Sperre). Leer (`[]`): für jeden offen, auch ohne jedes Vorwissen. Fehlt der
+   * Schlüssel: nicht angegeben — die Karte leitet sie aus den Voraussetzungen der berührten Türme ab, und die Kontrolle bittet darum.
+   */
+  readonly needs?: readonly string[];
+  /** 2026-12-20 — Türme, deren Wissen diese Geschichte erklärt oder einführt (nur ein Verweis; erobert wird im Turm). Fehlt: nicht angegeben. */
+  readonly introduces?: readonly string[];
   /** Eine lange Datei mit Marken (sonst Medien je Segment). */
   readonly media?: string;
   readonly segments: readonly Segment[];
@@ -279,6 +288,7 @@ export function readEpisode(id: string, data: unknown): Episode {
   const pause = finite(d.pause);
   return {
     id, ...refOf(d), name: text(d.name) || id, kind, description: text(d.description), towers: strings(d.towers),
+    ...(Array.isArray(d.needs) ? { needs: strings(d.needs) } : {}), ...(Array.isArray(d.introduces) ? { introduces: strings(d.introduces) } : {}),
     ...(opt(d.media) === undefined ? {} : { media: opt(d.media)! }),
     ...(opt(d.flow) === undefined ? {} : { flow: opt(d.flow)! }),
     ...(sync.length === 0 ? {} : { sync }),
@@ -304,9 +314,14 @@ export function readEpisode(id: string, data: unknown): Episode {
   };
 }
 
+/** 2026-12-20 — alle Türme, die ein Odcinek berührt (Verweise, wie sie dastehen): seine eigenen, die seiner Segmente und Marken, die eingeführten. Nicht: was er voraussetzt. */
+export const episodeTowerRefs = (e: Pick<Episode, 'towers' | 'segments' | 'markers' | 'introduces'>): string[] =>
+  [...new Set([...e.towers, ...e.segments.flatMap((s) => s.links.towers), ...e.markers.flatMap((m) => m.links.towers), ...(e.introduces ?? [])])];
+
 /** Wie ein Odcinek gespeichert wird (ohne Kennung und `_ref`; `_authored` schreibt der Import beim Speichern). */
 export const episodeJson = (e: Episode): Record<string, unknown> => ({
   name: e.name, kind: e.kind, ...(e.description === '' ? {} : { description: e.description }), towers: [...e.towers],
+  ...(e.needs === undefined ? {} : { needs: [...e.needs] }), ...(e.introduces === undefined ? {} : { introduces: [...e.introduces] }),
   ...(e.media === undefined ? {} : { media: e.media }),
   ...(e.flow === undefined ? {} : { flow: e.flow }),
   ...(e.sync === undefined ? {} : { sync: syncJson(e.sync) }),

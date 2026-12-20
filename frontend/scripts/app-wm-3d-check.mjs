@@ -93,7 +93,7 @@ export function synthetic(NP) {
     isTower: (id) => world.places.has(id), needs: (id) => world.places.get(id)?.needs ?? [],
     episodes: [{ id: 'ep1', name: 'Odcinek 1', parts: [{ id: 'a', name: 'A', towers: ['p1', 'p2', 'p5'] }], checkpoints: [], towers: [] }],
     labs: [0, 25, 47].map((i, n) => ({ id: 'ws' + n, name: 'Lab ' + (n + 1), towers: ['p' + Math.min(last, i), 'p' + Math.min(last, i + 1)], review: [], methods: [] })),
-    paths: [], lessons: []
+    lessons: []
   };
   const uni = routesInput(layerInput);
   const layers = layersOf({ ...uni.input, conquered: (id) => state.places.get(id)?.conquered === true });

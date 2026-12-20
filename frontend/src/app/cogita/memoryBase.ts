@@ -62,7 +62,7 @@ export class MemoryStore extends LibraryStore {
     const before = this.own(id);
     const at = new Date(Date.UTC(2026, 0, 1, 0, 0, 0, this.tick++)).toISOString();
     return {
-      libraryId: this.libraryId, id, kind: input.kind, ...(input.key === undefined ? {} : { key: input.key }), data: cleanData(input.data),
+      libraryId: this.libraryId, id, kind: input.kind, ...(input.key === undefined ? {} : { key: input.key }), data: cleanData(input.data, input.kind),
       version: (before?.version ?? 0) + 1, epoch: 1, createdAt: before?.createdAt ?? at, updatedAt: at, publishedAt: null, publishedAs: null
     };
   }

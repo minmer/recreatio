@@ -11,7 +11,7 @@
  * versiegelt bei jedem Einzelnen, und eine Stunde soll für die ganze Klasse taugen.
  *
  * <b>Was die Lehrerin danach tut</b>, ohne die Rechnung neu zu erfinden: Teile auslassen, Teile hinzufügen (einen Pfad, eine
- * Vertiefung, einen Turm, einen Weg zu einer Frage), Teile verschieben — eine Warnung, wenn etwas vor das kommt, was es braucht,
+ * Vertiefung, einen Turm), Teile verschieben — eine Warnung, wenn etwas vor das kommt, was es braucht,
  * aber kein Verbot — und je Turm wählen: nur der Pfad, oder Pfad UND Turm (dann beantwortet die Klasse seine Fragen nacheinander
  * gemeinsam: Abstimmung, Verteilung, Antwort der Klasse — in derselben Sitzung).
  *
@@ -34,7 +34,7 @@
 
 import { HOME, isJunction, type Lines, type World } from '../worldmap/wmTypes';
 import { plan as planRoute, type PlanStep } from '../worldmap/wmPlan';
-import { flowSections, pathPlan, type QPath } from '../worldmap/wmPaths';
+import { flowSections } from '../worldmap/wmLines';
 import { stateOf, type WorldSettings, type WorldState } from '../worldmap/wmState';
 import { tourInput } from '../worldmap/tourInput';
 import type { LessonPart } from './lessonTally';
@@ -50,7 +50,10 @@ export type PlanStart =
   | { readonly kind: 'place'; readonly place: string }
   | { readonly kind: 'step'; readonly flow: string; readonly step: string };
 
-/** Ein Teil des Plans. `skip`: ausgelassen (bleibt sichtbar, zum Wiederholen); `added`: von Hand dazu (darf wieder weg). */
+/**
+ * Ein Teil des Plans. `skip`: ausgelassen (bleibt sichtbar, zum Wiederholen); `added`: von Hand dazu (darf wieder weg).
+ * `check`: nur noch in Plänen vor dem 2026-12-20 (der Abschluss eines Weges zu einer Frage) — gelesen und gespielt, nie neu angelegt.
+ */
 export type PlanItem =
   | { readonly kind: 'path'; readonly key: string; readonly flow: string; readonly start?: { readonly step: string; readonly exit?: string }; readonly to: string | null; readonly skip: boolean; readonly added: boolean }
   | { readonly kind: 'tower'; readonly key: string; readonly place: string; readonly ask: boolean; readonly skip: boolean; readonly added: boolean }
@@ -260,14 +263,6 @@ export function routeItems(state: WorldState, lines: Lines, start: PlanStart, ta
   return [...first, ...itemsOfSteps(lines, route.steps, first)];
 }
 
-/** Ein Weg zu einer Frage als Teile (sein geführter Weg, `wmPaths.pathPlan`), dazu sein Abschluss (die Fragen am Ende). */
-export function questionPathItems(state: WorldState, lines: Lines, path: QPath, had: readonly PlanItem[], checkCards: readonly string[]): PlanItem[] {
-  const route = pathPlan({ state, lines, flowDone: () => false, checkPassed: () => false }, path);
-  const out = itemsOfSteps(lines, route.steps, had, true);
-  if (checkCards.length > 0 && !had.some((i) => i.key === `c:${path.id}`)) out.push(checkItem(path.id, checkCards, true));
-  return out;
-}
-
 /* -- Ändern ------------------------------------------------------------------------------------------------------------ */
 
 /** Teile dazu — was schon im Plan steht (derselbe Schlüssel), nicht noch einmal. `at`: hinter diesem Teil (sonst am Ende). */
@@ -336,7 +331,7 @@ export function planWarnings(world: World, items: readonly PlanItem[], known: Re
 
 /**
  * Was gespielt wird: jeder nicht ausgelassene Pfad (seine Erzählung, ab einem Schritt), jeder Turm mit „Pfad und Turm" (seine
- * Fragen, höchstens `TOWER_QUESTIONS_MAX`), jeder Abschluss eines Weges zu einer Frage. Ein Turm „nur Pfad" spielt nichts Eigenes.
+ * Fragen, höchstens `TOWER_QUESTIONS_MAX`), die Fragen eines alten `check`. Ein Turm „nur Pfad" spielt nichts Eigenes.
  */
 export function lessonPartsOf(items: readonly PlanItem[], cardsOf: (place: string) => readonly string[]): LessonPart[] {
   const out: LessonPart[] = [];

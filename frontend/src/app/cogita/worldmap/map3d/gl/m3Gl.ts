@@ -297,7 +297,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     buildings.update(inp.buildings.flatMap((b) => {
       const foot = groundAt(model, b.x, b.y, amp), dimK = g1(`b:${b.kind}:${b.id}`, b.dim ? 1 : 0);
       blobList.push({ x: b.x, y: b.y, foot, r: buildingSize(b).half * 1.5, colour: shadow, a: 0.2, halo: false });
-      if (b.hub !== undefined || (station && (b.kind === 'story' || b.kind === 'path' || b.kind === 'lesson'))) { sats.push({ b, foot, dimK }); return []; }
+      if (b.hub !== undefined || (station && (b.kind === 'story' || b.kind === 'lesson'))) { sats.push({ b, foot, dimK }); return []; }
       return [{ b, foot, dimK }];
     }), pal);
     /* Point 7: the gems turn slowly (still with reduced motion). */

@@ -132,7 +132,7 @@ function NewClass({ base, onMade }: { base: { libraryId: string; areaId: string;
         2026-11-25 (Eigentümer: „was ich nicht gewählt habe, gibt es für die Schüler nicht") — eine neue Klasse sieht zuerst NICHTS:
         ihr Widok ist „nur das Gewählte" ohne Wahl; die Lehrerin wählt unter „Świat klasy" auf der Karte.
       */
-      if (writes) await setClassView(lib, made.klass, { tags: [], places: [], withBase: false, optIn: true, showPlaces: [], showSections: [], showSigns: [] }, t('cogitaSubWorld.viewName', { name: made.klass.name }), baseWorldViewOf(lib)).catch(() => undefined);
+      if (writes) await setClassView(lib, made.klass, { tags: [], places: [], withBase: false, optIn: true, showPlaces: [], showSections: [] }, t('cogitaSubWorld.viewName', { name: made.klass.name }), baseWorldViewOf(lib)).catch(() => undefined);
       setName('');
       onMade(made.klass, made.url);
     }, (err: unknown) => setFailed(err instanceof WorkspaceError ? err.message : t('cogitaClass.err.failed'))).finally(() => setStage(null));

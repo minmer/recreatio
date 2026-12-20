@@ -69,7 +69,7 @@ export const DOC_LABEL: Readonly<Record<DocKind, string>> = texts({
   addform: 'cogitaData.docKind.addform',
   /* 2026-10-25 (Wywód) — ein Weg aus der Bibliothek: ein Werk (ganz oder Teile davon) → ein Eintrag, ein Widok (`anchors.ts`). */
   anchor: 'cogitaData.docKind.anchor',
-  /* 2026-11-12 (Prompt 25) — ein Weg zu einer Frage auf der Weltkarte (`worldmap/wmPaths.ts`). */
+  /* 2026-11-12 bis 2026-12-20 — ein Weg zu einer Frage (Drogi do pytań). ABGESCHAFFT (Eigentümer): nichts liest diese Dokumente mehr, der Export gibt sie nicht hinaus; die Art bleibt nur, damit ein Import der ganzen Welt (oder eine Zeile mit "remove") die alten löschen kann. */
   qpath: 'cogitaData.docKind.qpath',
   kind: 'cogitaData.docKind.kind',
   template: 'cogitaData.docKind.template',

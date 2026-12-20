@@ -14,7 +14,6 @@
  *   storyRoleTwice  a tower in two role lists of one story (the first role wins: required › refreshed › taught › story)
  *   storySideNeeded a "story" (side knowledge) tower that a taught or refreshed tower of the same story needs
  *   labNoPlace      a lab (worksheet) with no tower and no "at" (no building)
- *   pathNoTowers    a question path with no tower step and no tower anchor (no signpost)
  *   lessonNoTowers  a class session whose items link no tower (no route)
  *   hubTwice        2026-12-19 — a thing (lab, path, episode, lesson) listed in the hubs of two regions (the first listing wins)
  * </code>
@@ -24,7 +23,7 @@ import { t } from '../../../core/i18n';
 import { hintRefs, HINT_DEPTH, NO_HINTS, ROLE_KEYS, type HintWant, type MapHints, type RegionHint } from './rgHints';
 import { storyOf, type LayersInput } from './rgLayers';
 
-export const VIEW_CHECKS = ['unknownRef', 'regionEmpty', 'towerTwice', 'regionLoose', 'storyNoTowers', 'storyRoleTwice', 'storySideNeeded', 'labNoPlace', 'pathNoTowers', 'lessonNoTowers', 'hubTwice'] as const;
+export const VIEW_CHECKS = ['unknownRef', 'regionEmpty', 'towerTwice', 'regionLoose', 'storyNoTowers', 'storyRoleTwice', 'storySideNeeded', 'labNoPlace', 'lessonNoTowers', 'hubTwice'] as const;
 export type ViewCheckCode = (typeof VIEW_CHECKS)[number];
 
 export interface ViewWarning {
@@ -93,7 +92,7 @@ export function viewChecks(input: ViewCheckInput): ViewWarning[] {
   const episodes = new Set((input.episodes ?? []).map((e) => e.id));
   const labs = new Set((input.labs ?? []).map((e) => e.id));
   const lessons = new Set((input.lessons ?? []).map((l) => l.id));
-  const placed = new Set([...episodes, ...labs, ...(input.paths ?? []).map((p) => p.id), ...(input.lessons ?? []).map((l) => l.id)]);
+  const placed = new Set([...episodes, ...labs, ...(input.lessons ?? []).map((l) => l.id)]);
   const isArea = (id: string) => input.areaTowers?.(id) !== undefined;
   const fits: Readonly<Record<HintWant, (id: string) => boolean>> = {
     tower: input.isTower, area: isArea, towerOrArea: (id) => input.isTower(id) || isArea(id),
@@ -162,17 +161,12 @@ export function viewChecks(input: ViewCheckInput): ViewWarning[] {
     }
   }
 
-  /* -- Labs, paths, lessons ------------------------------------------------------------------------------------------------ */
+  /* -- Labs, lessons ------------------------------------------------------------------------------------------------------ */
   for (const lab of input.labs ?? []) {
     const hint = hints.labs.get(lab.id);
     const at = hints.at.get(lab.id);
     const any = [...(hint?.needs ?? lab.review), ...(hint?.uses ?? lab.towers)].some(input.isTower);
     if (!any && !(at !== undefined && input.isTower(at))) add('labNoPlace', { name: lab.name }, [lab.id]);
-  }
-  for (const p of input.paths ?? []) {
-    const at = hints.at.get(p.id);
-    if (p.steps.some(input.isTower) || p.anchors.some(input.isTower) || (at !== undefined && input.isTower(at)) || (p.otherSteps ?? 0) > 0) continue;
-    add('pathNoTowers', { name: p.name }, [p.id]);
   }
   for (const s of input.lessons ?? []) if (!s.items.some((it) => it.towers.some(input.isTower))) add('lessonNoTowers', { name: s.name }, [s.id]);
   return out;

@@ -267,7 +267,7 @@ export const BOOK_KINDS: ReadonlySet<string> = new Set(LIBRARY_KINDS.map((k) => 
 
 /** Was eine wiederverwendete Baza wiedzy mitbringt — Einstellungen, Widoki, Vorschläge und Arten (die kommen über das Schema) bleiben ihre. */
 /* 2026-12-11 (Schichten) — auch Odcinki, Arkusze, Zajęcia und Medien: ihre gebundenen Fragen kommen als Einträge mit. */
-const SHARED_DOCS: ReadonlySet<string> = new Set<DocKind>(['template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'merge', 'addform', 'reward', 'qpath', 'unit', 'graphic', 'episode', 'worksheet', 'classsession', 'media']);
+const SHARED_DOCS: ReadonlySet<string> = new Set<DocKind>(['template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'merge', 'addform', 'reward', 'unit', 'graphic', 'episode', 'worksheet', 'classsession', 'media']);
 
 /* -- Zbiory: gespeicherte Filter und Listen [F1, F19] -------------------------------------- */
 

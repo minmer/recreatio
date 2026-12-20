@@ -126,6 +126,10 @@
   "layers": {
     "title": "Arbeitsblätter und Folgen",
     "worksheet": "Arbeitsblatt: {name}",
-    "episode": "Folge: {name}"
+    "story": {
+      "introduces": "Folge: {name} — führt es ein",
+      "mentions": "Folge: {name} — berührt es",
+      "needs": "Folge: {name} — setzt es voraus"
+    }
   }
 }

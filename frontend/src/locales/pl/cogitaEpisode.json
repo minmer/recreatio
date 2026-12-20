@@ -31,21 +31,18 @@
   "restart": "Zacznij od nowa",
   "toList": "Wszystkie odcinki",
   "revision": "Powtórka",
-  "revisionHint": "Pyta jeszcze raz o każdy temat, który spotkałeś w tym odcinku — pytaniami samej bazy, bez opowieści.",
+  "revisionHint": "Wybierz jeszcze raz, o co zapytać po tym odcinku: o wszystko, tylko o błędne i niezadane, albo o nic.",
   "sheet": {
     "endTitle": "Czy chcesz zobaczyć, ile zapamiętałeś z tego odcinka?",
     "endSays": { "one": "{count} pytanie o to, co się w nim pojawiło.", "few": "{count} pytania o to, co się w nim pojawiło.", "many": "{count} pytań o to, co się w nim pojawiło.", "other": "{count} pytania o to, co się w nim pojawiło." },
-    "endCheck": "Tak, sprawdź mnie",
     "endCounts": "Twoje odpowiedzi liczą się do wiedzy, jak w każdej powtórce.",
     "showSlide": "Zobacz slajd",
     "hideSlide": "Ukryj slajd",
     "listenFragment": "Posłuchaj tego fragmentu",
     "checkpointTitle": "Dobry moment na sprawdzenie",
     "checkpointNamed": "Punkt kontrolny: {name}",
-    "closingTitle": "Sprawdzenie na koniec",
     "nowTitle": "Sprawdź, co zostało",
     "says": { "one": "{count} grupa pytań z tego, co już usłyszałeś.", "few": "{count} grupy pytań z tego, co już usłyszałeś.", "many": "{count} grup pytań z tego, co już usłyszałeś.", "other": "{count} grupy pytań z tego, co już usłyszałeś." },
-    "closingSays": { "one": "{count} grupa pytań z tego odcinka jest jeszcze otwarta.", "few": "{count} grupy pytań z tego odcinka są jeszcze otwarte.", "many": "{count} grup pytań z tego odcinka jest jeszcze otwartych.", "other": "{count} grupy pytań z tego odcinka są jeszcze otwarte." },
     "carried": { "one": "{count} z nich przeszła z wcześniej.", "few": "{count} z nich przeszły z wcześniej.", "many": "{count} z nich przeszło z wcześniej.", "other": "{count} z nich przeszły z wcześniej." },
     "check": "Sprawdź, co zostało",
     "keepListening": "Słuchaj dalej",
@@ -54,7 +51,11 @@
     "progress": "Pytanie {n} z {total}",
     "stop": "Przerwij sprawdzanie",
     "next": "Następne pytanie",
-    "finish": "Gotowe"
+    "finish": "Gotowe",
+    "endAllRight": "Na wszystko odpowiedziałeś w nim już dobrze.",
+    "endAll": "Wszystkie pytania ({n})",
+    "endRest": "Tylko błędne i niezadane ({n})",
+    "endNone": "Nic nie pytaj"
   },
   "flow": {
     "missing": "Brakuje przebiegu tego odcinka. Wybierz go w edytorze odcinka albo zaimportuj ponownie.",
@@ -73,7 +74,7 @@
     "gone": "Ten odcinek już nie istnieje.",
     "basics": "Odcinek",
     "kind": "Rodzaj",
-    "towers": "Tematy",
+    "towers": "Tematy, których dotyka",
     "ownerHint": "Pytania należące tylko do tego odcinka: w pytaniu ustaw „Kontekst” na narrative i „Właściciel” na {id}.",
     "media": "Nagranie",
     "perSegment": "Plik na każdą część (odtwarzane po kolei)",
@@ -122,6 +123,16 @@
     "down": "W dół",
     "removeAsk": "Usunąć odcinek „{name}”?",
     "removeSays": "Odcinek zostanie usunięty; tematy i pytania bazy zostają.",
-    "removeOwned": { "one": "{count} pytanie należy tylko do tego odcinka i zostałoby bez właściciela.", "few": "{count} pytania należą tylko do tego odcinka i zostałyby bez właściciela.", "many": "{count} pytań należy tylko do tego odcinka i zostałoby bez właściciela.", "other": "{count} pytania należą tylko do tego odcinka i zostałyby bez właściciela." }
+    "removeOwned": { "one": "{count} pytanie należy tylko do tego odcinka i zostałoby bez właściciela.", "few": "{count} pytania należą tylko do tego odcinka i zostałyby bez właściciela.", "many": "{count} pytań należy tylko do tego odcinka i zostałoby bez właściciela.", "other": "{count} pytania należą tylko do tego odcinka i zostałyby bez właściciela." },
+    "needs": "Wiedza, której wymaga",
+    "introduces": "Wiedza, którą wprowadza",
+    "needsHint": "Uczący się widzi to jako wskazówkę przed rozpoczęciem; nic nie jest zablokowane. Po odcinku aplikacja pyta także o wprowadzone tematy."
+  },
+  "facts": {
+    "forAll": "Dla każdego — nic nie trzeba wcześniej wiedzieć.",
+    "needs": "Najpierw: {list}",
+    "introduces": "Wprowadza: {list}",
+    "asksOnWay": "Z pytaniami albo wyborami po drodze",
+    "inOneGo": "W całości, bez pytań po drodze"
   }
 }

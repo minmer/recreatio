@@ -7,16 +7,15 @@
  *   Tiefe      Ebenen der Ausführlichkeit: ein Überblick, unter ihm die Szenen, unter ihnen die Einzelheiten
  *              — Blöcke („part": "up"), Vertiefungen (`detour`), Überblickstürme, auf die mehrere aufbauen
  *   Fäden      Ordnungen QUER zur Folge: einer Hauptfigur folgen, einem Thema von der ersten zur letzten Szene
- *              — Wege zu einer Frage (`paths`) über mehrere Türme, Tags, deren Türme in der Folge auseinander liegen,
+ *              — Odcinki über mehrere Türme, Tags, deren Türme in der Folge auseinander liegen,
  *              Türme, die mehrere Szenen verbinden (zwei und mehr direkte Voraussetzungen)
  * </code>
  *
- * Rein, aus dem, was die Karte schon liest (`World`, `Lines`, das Tag-Netz, die Wege zu einer Frage). `worldChecks.ts` macht
+ * Rein, aus dem, was die Karte schon liest (`World`, `Lines`, das Tag-Netz, die Türme der Odcinki). `worldChecks.ts` macht
  * daraus die Befunde `world.*`; dieselben Zahlen kann jede Ansicht zeigen.
  */
 
 import type { TagNetwork } from './tags';
-import type { QPath } from './worldmap/wmPaths';
 import type { Lines, World } from './worldmap/wmTypes';
 
 /** Ab so vielen Türmen wird die Form einer Welt beurteilt (darunter ist jede Welt ein kurzer Weg). */
@@ -42,7 +41,8 @@ interface WorldDimensions {
   };
   /** Ordnungen quer zur Folge. */
   readonly threads: {
-    readonly questionPaths: readonly string[];
+    /** Odcinki, die mindestens zwei Türme berühren (eine Geschichte quer durch die Welt). */
+    readonly stories: readonly string[];
     /** Tags, deren Türme in der Folge nicht zusammenhängen (eine Figur, ein Thema über die Szenen). */
     readonly crossTags: readonly string[];
     /** Türme mit zwei und mehr direkten Voraussetzungen, die selbst nicht aufeinander aufbauen. */
@@ -64,7 +64,7 @@ function connected(world: World, towers: readonly string[]): boolean {
   return seen.size === set.size;
 }
 
-export function worldDimensions(world: World, lines: Lines, net: TagNetwork, paths: readonly QPath[]): WorldDimensions {
+export function worldDimensions(world: World, lines: Lines, net: TagNetwork, episodes: readonly { readonly id: string; readonly towers: readonly string[] }[]): WorldDimensions {
   const places = [...world.places.values()];
   const inChain = places.filter((p) => p.needs.length <= 1 && p.builds.length <= 1).length;
   const blocks = [...world.blocks.values()].filter((b) => b.parts.length > 0).length;
@@ -72,16 +72,7 @@ export function worldDimensions(world: World, lines: Lines, net: TagNetwork, pat
   const overviews = places.filter((p) => p.builds.length >= OVERVIEW_BUILDS).map((p) => p.id);
   const levels = 1 + (blocks > 0 ? 1 : 0) + (deepenings > 0 ? 1 : 0) + (overviews.length > 0 ? 1 : 0);
 
-  /* Ein Weg zu einer Frage, der durch mehrere Türme geht (seine Orte und die Türme seiner Abläufe). */
-  const towersOfFlow = (flow: string): string[] => {
-    const line = lines.lines.get(flow);
-    return line === undefined ? [] : line.stops.filter((s) => world.places.has(s));
-  };
-  const questionPaths = paths.filter((qp) => {
-    const towers = new Set<string>();
-    for (const s of qp.steps) for (const id of s.kind === 'place' ? [s.place] : towersOfFlow(s.flow)) if (world.places.has(id)) towers.add(id);
-    return towers.size >= 2;
-  }).map((qp) => qp.id);
+  const stories = episodes.filter((e) => new Set(e.towers.filter((x) => world.places.has(x))).size >= 2).map((e) => e.id);
 
   const crossTags = net.order.filter((id) => {
     const below = [...net.below(id)].filter((x) => world.places.has(x));
@@ -104,6 +95,6 @@ export function worldDimensions(world: World, lines: Lines, net: TagNetwork, pat
     inChain,
     linear: places.length >= DIMENSIONS_FROM && inChain / Math.max(1, places.length) >= LINEAR_SHARE,
     depth: { blocks, deepenings, overviews, levels },
-    threads: { questionPaths, crossTags, joins }
+    threads: { stories, crossTags, joins }
   };
 }

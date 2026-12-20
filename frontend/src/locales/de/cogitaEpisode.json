@@ -31,21 +31,18 @@
   "restart": "Von vorn beginnen",
   "toList": "Alle Episoden",
   "revision": "Wiederholung",
-  "revisionHint": "Fragt jedes Thema dieser Episode noch einmal — mit den eigenen Fragen der Basis, ohne die Geschichte.",
+  "revisionHint": "Noch einmal wählen, was zu dieser Folge gefragt wird: alles, nur Falsches und nicht Gefragtes, oder nichts.",
   "sheet": {
-    "endTitle": "Möchtest du sehen, wie viel du dir aus dieser Episode gemerkt hast?",
+    "endTitle": "Möchtest du sehen, wie viel du dir aus dieser Folge gemerkt hast?",
     "endSays": { "one": "{count} Frage zu dem, was darin vorkam.", "other": "{count} Fragen zu dem, was darin vorkam." },
-    "endCheck": "Ja, prüf mich",
     "endCounts": "Deine Antworten zählen für dein Wissen, wie in jeder Wiederholung.",
     "showSlide": "Folie ansehen",
     "hideSlide": "Folie ausblenden",
     "listenFragment": "Diesen Abschnitt anhören",
     "checkpointTitle": "Ein guter Moment zum Prüfen",
     "checkpointNamed": "Haltepunkt: {name}",
-    "closingTitle": "Abschlussprüfung",
     "nowTitle": "Prüfen, was hängen blieb",
     "says": { "one": "{count} Fragengruppe aus dem bisher Gehörten.", "other": "{count} Fragengruppen aus dem bisher Gehörten." },
-    "closingSays": { "one": "{count} Fragengruppe aus dieser Episode ist noch offen.", "other": "{count} Fragengruppen aus dieser Episode sind noch offen." },
     "carried": { "one": "{count} davon wurde von früher mitgenommen.", "other": "{count} davon wurden von früher mitgenommen." },
     "check": "Prüfen, was hängen blieb",
     "keepListening": "Weiterhören",
@@ -54,7 +51,11 @@
     "progress": "Frage {n} von {total}",
     "stop": "Prüfen beenden",
     "next": "Nächste Frage",
-    "finish": "Fertig"
+    "finish": "Fertig",
+    "endAllRight": "Du hast darin schon alles richtig beantwortet.",
+    "endAll": "Alle Fragen ({n})",
+    "endRest": "Nur falsche und nicht gefragte ({n})",
+    "endNone": "Nichts fragen"
   },
   "flow": {
     "missing": "Der Ablauf dieser Folge fehlt. Wähle ihn im Editor der Folge oder importiere ihn erneut.",
@@ -73,7 +74,7 @@
     "gone": "Diese Episode gibt es nicht mehr.",
     "basics": "Episode",
     "kind": "Art",
-    "towers": "Themen",
+    "towers": "Themen, die sie berührt",
     "ownerHint": "Fragen, die nur zu dieser Episode gehören: in der Frage „Kontext“ auf narrative und „Besitzer“ auf {id} setzen.",
     "media": "Aufnahme",
     "perSegment": "Eine Datei je Teil (nacheinander gespielt)",
@@ -122,6 +123,16 @@
     "down": "Nach unten",
     "removeAsk": "Die Episode „{name}“ löschen?",
     "removeSays": "Die Episode wird gelöscht; die Themen und Fragen der Basis bleiben.",
-    "removeOwned": { "one": "{count} Frage gehört nur zu dieser Episode und bliebe ohne Besitzer.", "other": "{count} Fragen gehören nur zu dieser Episode und blieben ohne Besitzer." }
+    "removeOwned": { "one": "{count} Frage gehört nur zu dieser Episode und bliebe ohne Besitzer.", "other": "{count} Fragen gehören nur zu dieser Episode und blieben ohne Besitzer." },
+    "needs": "Vorwissen, das sie braucht",
+    "introduces": "Wissen, das sie einführt",
+    "needsHint": "Lernende sehen beides als Hinweis vor dem Anfang; nichts ist gesperrt. Nach der Folge fragt die App auch nach den eingeführten Themen."
+  },
+  "facts": {
+    "forAll": "Für alle — kein Vorwissen nötig.",
+    "needs": "Zuerst: {list}",
+    "introduces": "Führt ein: {list}",
+    "asksOnWay": "Mit Fragen oder Entscheidungen unterwegs",
+    "inOneGo": "Am Stück, ohne Fragen unterwegs"
   }
 }

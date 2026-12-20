@@ -26,7 +26,7 @@ import type { Flow } from './flow';
 import type { GraphNode } from './graph';
 import { generatorImportWarnings } from './generatorImport';
 import { interactiveImportWarnings } from './interactiveCheck';
-import { flowIssues, HINT_MAX, nameIn, OPTION_LABEL_MAX, pathWarnings, type ImportPlan } from './json';
+import { flowIssues, HINT_MAX, nameIn, OPTION_LABEL_MAX, type ImportPlan } from './json';
 import { isBaseKind, type DocKind } from './kinds';
 import { landscapeImportWarnings } from './landscapeImport';
 import { isPredict, readUse, stepEntryOf } from './modes';
@@ -39,7 +39,6 @@ import { isClassView } from './views';
 import { DIMENSIONS_FROM, worldDimensions } from './worldDimensions';
 import { crossImportWarnings } from './worldsImport';
 import { readWorld } from './worldmap/wmGraph';
-import { readPath } from './worldmap/wmPaths';
 import { placeKindsOf, worldInputOf } from './worldmap/wmInput';
 import { linesOf } from './worldmap/wmLines';
 import { worldTags } from './worldmap/wmTags';
@@ -48,7 +47,7 @@ import type { Lines, World, WmIssue } from './worldmap/wmTypes';
 import { trimmed as str } from '../core/jsonKit';
 import { unitOf } from './variants';
 import { boundQuestionIds, hasCorrectAnswer, layerFindings, type LayerMedia } from './layers/layerChecks';
-import { readEpisode } from './layers/layers';
+import { episodeTowerRefs, readEpisode } from './layers/layers';
 import { readWorkspace, taskItems, tasksOf } from './workspace/workspace';
 import { readModelSettings } from './worldmap/model/settings';
 
@@ -93,10 +92,11 @@ export interface WorldCheckReport {
 
 /** Höchstens so viele Wörter auf einer Folie (1.5: „usually 1–4 sentences, never more than about 130 words"). */
 const SLIDE_WORDS = 130;
-/** Höchstens so viele Folien und Fragen hintereinander (ausser im Abschluss), der Abschluss 2–4 Fragen (1.5, 1.6). */
+/** Höchstens so viele Folien und Fragen hintereinander — auch am Ende: ein Pfad wiederholt sich nicht (1.5, 1.6). */
 const SLIDES_IN_ROW = 3;
 const QUESTIONS_IN_ROW = 2;
-const CLOSING_MAX = 4;
+/** 2026-12-20 (Eigentümer) — ein Pfad bietet EINEN Weg an, in seltenen Fällen zwei oder drei. */
+const ROADS_MAX = 3;
 /** Die richtige Möglichkeit ist die längste in höchstens 3 von 10 Wahlfragen (1.4); erst ab so vielen Fragen beurteilt. */
 const LONGEST_SHARE = 0.3;
 const JUDGE_FROM = 4;
@@ -420,7 +420,20 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   for (const flow of winput.flows) {
     if (flow.graph.nodes.length === 0) continue;
     const path = flowRef(flow.id);
-    checkRuns(flow, path, workOf, labelOf, add);
+    const self = flow.unit !== undefined && flow.use !== 'lesson';
+    checkRuns(flow, path, workOf, labelOf, add, self ? (q) => str(lib.entity(q)?.data.group) : null);
+    /* 2026-12-20 — ein Pfad zum Selbstlernen führt einen Weg: jede Gabelung ist eine Frage an den Autor, mehr als drei Möglichkeiten ein Fehler. */
+    if (self) {
+      const roads = flow.graph.nodes.filter((n) => n.type === 'choice').map((n) => ({ step: n.id, count: Array.isArray(n.config.options) ? n.config.options.length : 0 })).filter((x) => x.count > 1);
+      const most = roads.reduce((a, b) => (b.count > a.count ? b : a), { step: '', count: 0 });
+      if (most.count > 0) {
+        add({
+          code: 'path.roads', weight: most.count > ROADS_MAX ? 'should' : 'info',
+          message: t('worldChecks.path.roads.message', { name: quoted(path.label), forks: roads.length, count: most.count, step: quoted(most.step) }),
+          fix: t('worldChecks.path.roads.fix', { max: ROADS_MAX }), entity: path, path, step: most.step
+        });
+      }
+    }
     for (const n of flow.graph.nodes) {
       if (n.type !== 'choice') continue;
       for (const o of Array.isArray(n.config.options) ? n.config.options : []) {
@@ -445,16 +458,6 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     const out = (from: string, name: string): string | null => flow.graph.edges.find((e) => e.from === from && e.out === name)?.to ?? null;
     const mainSlides = new Set(flow.graph.nodes.filter((n) => (n.type === 'show' || n.type === 'scene') && n.config.remedial !== true).map((n) => str(n.config.of)).filter((x) => x !== ''));
     const repeated = new Map<string, Set<string>>();
-    /*
-      2026-12-06 (guide-good-world 1.6, „The opening of a path“) — ein Pfad zum Selbstlernen eines Turms (`unit`, nicht `"use": "lesson"`) beginnt
-      mit dem Eröffnungsbildschirm ohne Aufgabe: einem `choice` mit `of` (dieser Folie) und `hold: true`, dessen Möglichkeiten die Wege sind.
-    */
-    if (flow.unit !== undefined && flow.use !== 'lesson') {
-      const first = flow.graph.nodes.find((n) => n.id === flow.start) ?? flow.graph.nodes.find((n) => n.type !== 'end' && !flow.graph.edges.some((e) => e.to === n.id));
-      if (first !== undefined && !(first.type === 'choice' && first.config.hold === true && str(first.config.of) !== '')) {
-        add({ code: 'path.noOpening', weight: 'should', message: t('worldChecks.path.noOpening.message', { path: quoted(flowRef(flow.id).label) }), fix: t('worldChecks.path.noOpening.fix'), entity: flowRef(flow.id), path: flowRef(flow.id), step: first.id });
-      }
-    }
     for (const n of flow.graph.nodes) {
       if (n.type === 'show' && n.config.remedial === true && typeof n.config.for === 'string' && mainSlides.has(str(n.config.of))) {
         const set = repeated.get(n.config.for) ?? new Set<string>();
@@ -484,7 +487,7 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   /*
     -- Fehler-Tags: Nachhilfe in den Pfaden, die die Frage stellen; einmal benutzt; fast gleich -------------------------------------
     2026-12-10 (Fizyka, Bericht Punkt 7) — Hilfe nach einem Fehler erwartet nur die HAUPTLINIE (`teachingSteps`): nicht die
-    Eröffnungsaufgabe vor jeder Erklärung und nicht die Schlussfragen, die jeder Weg stellt. Gezählt wird eine Frage, die an
+    Eröffnungsaufgabe vor jeder Erklärung. Gezählt wird eine Frage, die an
     mindestens einem Schritt der Hauptlinie steht; als Hilfe zählt jeder Weg zu ihren Tags, wo immer sie gefragt wird.
   */
   const helped = new Map<string, Set<string>>();
@@ -545,9 +548,13 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     -- 2026-11-22 (Eigentümer) — EINE WELT IST KEIN TEXT: neben der Folge der Quelle Ebenen der Ausführlichkeit und Fäden quer
     zur Folge (einer Figur folgen, einem Thema von Szene zu Szene) — über dieselben Türme (Leitfaden 1.2a, `worldDimensions.ts`).
   */
-  const dims = worldDimensions(world, lines, net, lib.docs('qpath').filter((d) => lib.isOwn(d.id)).map((d) => readPath(d.id, d.data as Record<string, unknown>)));
+  /* 2026-12-20 — Dokumente der abgeschafften Fragenwege: die App zeigt sie nirgends mehr, der nächste Import der ganzen Welt löscht sie. */
+  const retired = lib.docs('qpath').filter((d) => lib.isOwn(d.id)).length;
+  if (retired > 0) add({ code: 'paths.retired', weight: 'info', message: t('worldChecks.paths.retired.message', { count: retired }), fix: t('worldChecks.paths.retired.fix') });
+  const episodes = lib.docs('episode').filter((d) => lib.isOwn(d.id)).map((d) => readEpisode(d.id, d.data as Record<string, unknown>));
+  const dims = worldDimensions(world, lines, net, episodes.map((e) => ({ id: e.id, towers: episodeTowerRefs(e) })));
   if (dims.towers >= DIMENSIONS_FROM) {
-    const threads = dims.threads.questionPaths.length + dims.threads.crossTags.length + dims.threads.joins.length;
+    const threads = dims.threads.stories.length + dims.threads.crossTags.length + dims.threads.joins.length;
     if (dims.linear) add({ code: 'world.linear', weight: 'should', message: t('worldChecks.world.linear.message', { count: dims.inChain, total: dims.towers }), fix: t('worldChecks.world.linear.fix') });
     if (dims.depth.levels === 1) add({ code: 'world.oneLevel', weight: 'should', message: t('worldChecks.world.oneLevel.message', { total: dims.towers }), fix: t('worldChecks.world.oneLevel.fix') });
     if (threads === 0) add({ code: 'world.noThreads', weight: 'should', message: t('worldChecks.world.noThreads.message', { total: dims.towers }), fix: t('worldChecks.world.noThreads.fix') });
@@ -555,7 +562,7 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
       code: 'world.dimensions', weight: 'info',
       message: t('worldChecks.world.dimensions.message', {
         levels: dims.depth.levels, blocks: dims.depth.blocks, deepenings: dims.depth.deepenings, overviews: dims.depth.overviews.length,
-        paths: dims.threads.questionPaths.length, tags: dims.threads.crossTags.length, joins: dims.threads.joins.length,
+        stories: dims.threads.stories.length, tags: dims.threads.crossTags.length, joins: dims.threads.joins.length,
         chain: dims.inChain, total: dims.towers
       }),
       fix: t('worldChecks.world.dimensions.fix')
@@ -579,7 +586,7 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
       if (d === undefined) continue;
       found += 1;
       const ep = readEpisode(d.id, d.data);
-      for (const x of [...ep.towers, ...ep.segments.flatMap((s) => s.links.towers), ...ep.markers.flatMap((m) => m.links.towers)]) if (isPlace(x)) towers.add(x);
+      for (const x of episodeTowerRefs(ep)) if (isPlace(x)) towers.add(x);
     }
     if (towers.size === 0) add({ code: 'helper.noTowers', weight: 'should', message: t('worldChecks.helper.noTowers.message', { name: quoted(h.name), count: h.stories.length, found }), fix: t('worldChecks.helper.noTowers.fix'), entity: { id: `helper:${i}`, name: `settings.helpers[${i}]`, label: h.name } });
   });
@@ -644,7 +651,7 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   /* -- Die Meldungen der Vorschau des Imports (für die ganze Baza) ---------------------------------------------------------------------- */
   const planKinds: ImportPlan['kinds'] = lib.kinds.filter((k) => !isBaseKind(k.id)).map((k) => ({ id: k.id, def: k, isNew: false }));
   const planEntities: ImportPlan['entities'] = own.map((e) => ({ id: e.id, kinds: [...e.kinds], data: e.data as Record<string, unknown>, isNew: false }));
-  const docKinds: readonly DocKind[] = ['flow', 'qpath', 'view', 'template', 'revision', 'settings', 'reward', 'collection', 'anchor', 'addform', 'look', 'rules', 'values'];
+  const docKinds: readonly DocKind[] = ['flow', 'view', 'template', 'revision', 'settings', 'reward', 'collection', 'anchor', 'addform', 'look', 'rules', 'values'];
   const planDocs: ImportPlan['docs'] = docKinds.flatMap((kind) => lib.docs(kind).filter((d) => lib.isOwn(d.id)).map((d) => ({ id: d.id, kind, data: d.data as Record<string, unknown>, isNew: false })));
   /* Ohne Einträge des Plans: alle stehen in der Baza (dort sucht die Prüfung über Kennungen, nicht durch eine Liste). */
   for (const issue of flowIssues(lib, planDocs, [])) {
@@ -652,8 +659,6 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     add({ code: 'flow.preview', weight: issue.level === 'error' ? 'must' : 'should', message: issue.text, fix: t('worldChecks.flow.preview.fix'), ...(issue.flow === undefined ? {} : { entity: flowRef(issue.flow), path: flowRef(issue.flow) }), ...(issue.step === undefined ? {} : { step: issue.step }) });
   }
   const preview = (code: string, list: readonly string[]) => { for (const text of list) add({ code, weight: 'should', message: text, fix: t(`worldChecks.${code}.fix`) }); };
-  const qpaths = planDocs.filter((d) => d.kind === 'qpath');
-  if (qpaths.length > 0) preview('preview.paths', pathWarnings(lib, qpaths, []));
   preview('preview.slides', slideImportWarnings(lib, { kinds: planKinds, entities: planEntities }));
   preview('preview.generators', generatorImportWarnings(lib, { kinds: planKinds, entities: planEntities, docs: planDocs }));
   preview('preview.drawings', interactiveImportWarnings({ entities: planEntities, docs: planDocs, graphic: (ref) => lib.namedGraphic(ref) }));
@@ -702,11 +707,10 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
  *   Lehrfolie      ein Schritt "show"/"scene", der keine Nachhilfe ist (das "of" einer Wahl zählt nicht: die Wahl ist keine Folie)
  *   Eröffnung      eine Frage, die man vom Anfang aus erreicht, ohne an einer Lehrfolie vorbeizukommen („Spróbuję bez pomocy":
  *                  wer sie falsch beantwortet, bekommt danach ohnehin die Erklärung)
- *   Schluss        eine Frage, die auf JEDEM Weg vom Anfang zu einem Ende liegt und nach der keine Lehrfolie mehr kommt (die
- *                  Kontrollfragen nach der Hauptlinie, die auch „umiesz" stellt)
- *   Hauptlinie     jede andere Frage
+ *   Hauptlinie     jede andere Frage — auch die letzte (2026-12-20: ein Pfad hat keinen Schlussblock, seine letzte Frage ist die seiner
+ *                  letzten Portion)
  * </code>
- * Ein Ablauf ohne Lehrfolie (nur Übung) hat weder Eröffnung noch Schluss: jede Frage gehört zur Hauptlinie.
+ * Ein Ablauf ohne Lehrfolie (nur Übung) hat keine Eröffnung: jede Frage gehört zur Hauptlinie.
  */
 export function teachingSteps(flow: Pick<Flow, 'graph' | 'start'>): Set<string> {
   const nodes = flow.graph.nodes;
@@ -718,34 +722,44 @@ export function teachingSteps(flow: Pick<Flow, 'graph' | 'start'>): Set<string> 
   const slides = new Set(nodes.filter((n) => (n.type === 'show' || n.type === 'scene') && !help.has(n.id)).map((n) => n.id));
   if (slides.size === 0) return new Set(questions);
   const first = flow.start ?? nodes[0]?.id ?? null;
-  /* Vom Anfang (oder ab `from`) weiter; `stop` hält an einem Schritt an (er selbst zählt mit), `avoid` betritt ihn nicht. */
-  const walk = (from: readonly string[], stop: (id: string) => boolean, avoid: string | null): Set<string> => {
-    const seen = new Set<string>();
-    const stack = [...from];
-    while (stack.length > 0) {
-      const id = stack.pop()!;
-      if (seen.has(id) || id === avoid || !byId.has(id)) continue;
-      seen.add(id);
-      if (stop(id)) continue;
-      for (const to of outOf.get(id) ?? []) stack.push(to);
-    }
-    return seen;
-  };
-  const opening = first === null ? new Set<string>() : walk([first], (id) => slides.has(id), null);
-  const isEnd = (id: string) => { const n = byId.get(id)!; return n.type === 'end' || n.type === 'restart' || n.type === 'handoff' || n.type === 'return' || (outOf.get(id) ?? []).length === 0; };
-  const out = new Set<string>();
-  for (const q of questions) {
-    if (opening.has(q)) continue;
-    const onEveryWay = first !== null && first !== q && ![...walk([first], () => false, q)].some(isEnd);
-    const slideAfter = [...walk(outOf.get(q) ?? [], () => false, null)].some((id) => slides.has(id));
-    if (onEveryWay && !slideAfter) continue;
-    out.add(q);
+  if (first === null) return new Set(questions);
+  /* Vom Anfang weiter bis zur ersten Lehrfolie (sie selbst nicht mehr weiter). */
+  const opening = new Set<string>();
+  const stack = [first];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (opening.has(id) || !byId.has(id)) continue;
+    opening.add(id);
+    if (!slides.has(id)) stack.push(...(outOf.get(id) ?? []));
   }
-  return out;
+  return new Set(questions.filter((q) => !opening.has(q)));
 }
 
-/** Folien und Fragen hintereinander je Teil der Ścieżka (Nachhilfe zählt nie) — der Abschluss (die letzten Fragen) darf mehr. */
-function checkRuns(flow: Flow, path: CheckRef, workOf: WorkOfStep, label: (id: string) => string, add: (f: WorldFinding) => void): void {
+/**
+ * 2026-12-20 (Eigentümer: „a path does not end with a review or a block of questions that repeats the path") — was ein Pfad an seinem Ende
+ * (`closing`: die Schritte seiner letzten Teile, die fragen) noch einmal fragt: Fragen, die auf dem Weg dorthin schon kamen, selbst oder
+ * mit einer anderen Fassung ihrer Gruppe. Nachhilfe zählt nicht.
+ */
+function askedAgain(flow: Flow, closing: ReadonlySet<string>, groupOf: (question: string) => string): string[] {
+  const help = remedialSteps(flow.graph, flow.start);
+  const asks = flow.graph.nodes.filter((n) => n.type === 'question' && !help.has(n.id)).map((n) => ({ id: n.id, of: str(n.config.of) || str(n.config.card) })).filter((x) => x.of !== '');
+  const reach = (from: string): Set<string> => {
+    const seen = new Set<string>();
+    const stack = [from];
+    while (stack.length > 0) { const id = stack.pop()!; for (const e of flow.graph.edges) if (e.from === id && !seen.has(e.to)) { seen.add(e.to); stack.push(e.to); } }
+    return seen;
+  };
+  const out = new Set<string>();
+  for (const q of asks) {
+    if (!closing.has(q.id)) continue;
+    const group = groupOf(q.of);
+    if (asks.some((p) => p.id !== q.id && (p.of === q.of || (group !== '' && groupOf(p.of) === group)) && reach(p.id).has(q.id) && !reach(q.id).has(p.id))) out.add(q.of);
+  }
+  return [...out];
+}
+
+/** Folien und Fragen hintereinander je Teil der Ścieżka (Nachhilfe zählt nie); `groupOf` (nur Pfade zum Selbstlernen): was sich am Ende wiederholt. */
+function checkRuns(flow: Flow, path: CheckRef, workOf: WorkOfStep, label: (id: string) => string, add: (f: WorldFinding) => void, groupOf: ((question: string) => string) | null): void {
   let sp;
   try { sp = storyPath(flow, workOf, label); } catch { return; }
   const parts = sp.parts;
@@ -767,15 +781,27 @@ function checkRuns(flow: Flow, path: CheckRef, workOf: WorkOfStep, label: (id: s
     const step = p.steps[0];
     const at = { entity: path, path, ...(step === undefined ? {} : { step }) };
     const stepName = step === undefined ? p.label : p.label || step;
-    if (p.kind === 'read' && p.slides > SLIDES_IN_ROW && !(anyQuestion && !asksAfter(i) && i > 0 && parts.slice(0, i).some((_, k) => asks(k)))) {
+    if (p.kind === 'read' && p.slides > SLIDES_IN_ROW) {
       add({ code: 'path.slidesInRow', weight: 'should', message: t('worldChecks.path.slidesInRow.message', { name: quoted(path.label), count: p.slides, step: quoted(stepName), max: SLIDES_IN_ROW }), fix: t('worldChecks.path.slidesInRow.fix', { max: SLIDES_IN_ROW }), ...at });
     }
     if (p.kind === 'learn' && p.questions > QUESTIONS_IN_ROW) {
-      const closing = !asksAfter(i);
-      if (!closing) add({ code: 'path.questionsInRow', weight: 'should', message: t('worldChecks.path.questionsInRow.message', { name: quoted(path.label), count: p.questions, step: quoted(stepName), max: QUESTIONS_IN_ROW }), fix: t('worldChecks.path.questionsInRow.fix', { max: QUESTIONS_IN_ROW }), ...at });
-      else if (p.questions > CLOSING_MAX) add({ code: 'path.longClosing', weight: 'should', message: t('worldChecks.path.longClosing.message', { name: quoted(path.label), count: p.questions, max: CLOSING_MAX }), fix: t('worldChecks.path.longClosing.fix', { max: CLOSING_MAX }), ...at });
+      /* Am Ende eines Pfades zum Selbstlernen ist ein Block Fragen die Wiederholung, die dort nicht hingehört (`path.repeatsAtEnd`). */
+      if (groupOf === null || asksAfter(i)) add({ code: 'path.questionsInRow', weight: 'should', message: t('worldChecks.path.questionsInRow.message', { name: quoted(path.label), count: p.questions, step: quoted(stepName), max: QUESTIONS_IN_ROW }), fix: t('worldChecks.path.questionsInRow.fix', { max: QUESTIONS_IN_ROW }), ...at });
     }
   });
+  if (groupOf !== null && anyQuestion) {
+    const last = parts.filter((_, i) => asks(i) && !asksAfter(i));
+    const block = last.reduce((n, p) => Math.max(n, p.questions), 0);
+    const again = askedAgain(flow, new Set(last.flatMap((p) => p.steps)), groupOf);
+    const review = flow.graph.nodes.some((n) => n.type === 'review');
+    const what = [
+      ...(block > QUESTIONS_IN_ROW ? [t('worldChecks.path.repeatsAtEnd.block', { count: block })] : []),
+      ...(again.length > 0 ? [t('worldChecks.path.repeatsAtEnd.again', { list: listOf(again.map((x) => quoted(label(x)))) })] : []),
+      ...(review ? [t('worldChecks.path.repeatsAtEnd.review')] : [])
+    ];
+    const step = last[last.length - 1]?.steps[0];
+    if (what.length > 0) add({ code: 'path.repeatsAtEnd', weight: 'should', message: t('worldChecks.path.repeatsAtEnd.message', { name: quoted(path.label), list: what.join('; ') }), fix: t('worldChecks.path.repeatsAtEnd.fix', { max: QUESTIONS_IN_ROW }), entity: path, path, ...(step === undefined ? {} : { step }) });
+  }
   if (!anyQuestion && parts.some((p) => p.kind === 'read')) {
     add({ code: 'path.noQuestions', weight: 'should', message: t('worldChecks.path.noQuestions.message', { name: quoted(path.label) }), fix: t('worldChecks.path.noQuestions.fix'), entity: path, path });
   }

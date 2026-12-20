@@ -200,7 +200,6 @@
     "addPaths": "Pfade",
     "addDeeper": "Vertiefungen",
     "addTowers": "Türme (ihre Fragen gemeinsam)",
-    "addQuestionPaths": "Wege zu einer Frage",
     "defaultTitle": "Stunde: {name}",
     "partsSays": {
       "one": "Die Stunde spielt {count} Teil.",
@@ -221,7 +220,11 @@
     "deleteAsk": "Den Plan „{title}“ löschen?",
     "deleteSays": "Die Stunden, die mit ihm gehalten wurden, bleiben.",
     "cardButton": "Stunde planen",
-    "fromMap": "Eine längere Stunde hierher planen"
+    "fromMap": "Eine längere Stunde hierher planen",
+    "checkCount": {
+      "one": "{count} Frage",
+      "other": "{count} Fragen"
+    }
   },
   "points": {
     "title": "Punkte der Stunde",

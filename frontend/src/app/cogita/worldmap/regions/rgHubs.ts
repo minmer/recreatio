@@ -1,5 +1,5 @@
 /**
- * 2026-12-19 (map round 3) — THE HUB OF EVERY REGION: which hub each lab, story, question path and lesson belongs to. Pure.
+ * 2026-12-19 (map round 3) — THE HUB OF EVERY REGION: which hub each lab, story and lesson belongs to. Pure.
  *
  * A hub is a PLACE, not a tower (no prerequisites, never conquered, gates nothing). Every region of every level has one; the world's
  * hub is Start. Every world with regions has them (owner 2026-12-19, reversing
@@ -13,7 +13,7 @@
  *              Rejected: "the region holding most, ties to the first" alone — a lab needing one tower in each of two regions would
  *              stand in one of them, where nobody looks for what applies to both
  * </code>
- * Things are listed per hub in a fixed order of kinds (labs, stories, paths, lessons), then by id — the picture is stable.
+ * Things are listed per hub in a fixed order of kinds (labs, stories, lessons), then by id — the picture is stable.
  */
 
 import type { MapHints, RegionHint } from './rgHints';
@@ -21,7 +21,7 @@ import type { MapHints, RegionHint } from './rgHints';
 /** The key of the world's hub (it stands at Start). */
 export const WORLD_HUB = '~start';
 /** The order of the satellites on a hub's ring (the intro comes last). */
-export const HUB_KINDS = ['lab', 'story', 'path', 'lesson'] as const;
+export const HUB_KINDS = ['lab', 'story', 'lesson'] as const;
 export type HubKind = (typeof HUB_KINDS)[number];
 
 export interface HubAnchor {

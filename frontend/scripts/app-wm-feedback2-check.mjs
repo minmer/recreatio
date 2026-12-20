@@ -93,7 +93,7 @@ export function synthetic(NP, know, fresh = false) {
   const hints = readMapHints({});
   const P = (i) => 'p' + Math.min(NP - 1, i);
   const episodes = [0, 1, 2, 3, 4, 5].map((s) => ({ id: 'ep' + s, name: 'Opowieść ' + s, parts: [{ id: 'a', name: 'A', towers: [P(s * 9 + 1), P(s * 9 + 2), P(s * 9 + 4), P(s * 9 + 7)] }], checkpoints: [], towers: [] }));
-  const layerInput = { hints, isTower: (id) => world.places.has(id), needs: (id) => world.places.get(id)?.needs ?? [], episodes, labs: [], paths: [], lessons: [] };
+  const layerInput = { hints, isTower: (id) => world.places.has(id), needs: (id) => world.places.get(id)?.needs ?? [], episodes, labs: [], lessons: [] };
   const uni = routesInput(layerInput);
   const layers = layersOf({ ...uni.input, conquered: (id) => state.places.get(id)?.conquered === true });
   const island = (fresh ? islandFresh : islandOf)(world, lines, rgInputOf(world, () => undefined, hints), islandAnchors(layersOf(uni.input)));

@@ -8,7 +8,7 @@
  *   3. Schritt für Schritt: jede Stufe einzeln geprüft (Formel aus Bausteinen, Zwischenwerte, Endwert), der erste falsche Schritt;
  *   4. Selbstkontrolle: nur das Ergebnis wird gefragt, verglichen wird mit allen Werten;
  *   5. der Druck: das Blatt ohne Lösung und ohne Werte, der Schlüssel getrennt mit Zwischenwerten, Endwerten, Musterlösungen;
- *   6. der Stand beim Lernenden (`worksheet:<id>`) und der Schritt {worksheet} eines Weges zu einer Frage (`wmPaths.ts`).
+ *   6. der Stand beim Lernenden (`worksheet:<id>`).
  *
  *   node scripts/app-worksheet-check.mjs
  */
@@ -29,7 +29,6 @@ export * from '${app}cogita/worksheet/worksheetModel';
 export { checkNumber, significantFigures, readSigFigs } from '${app}cogita/check';
 export { checkCard } from '${app}cogita/cards';
 export { memoryBase } from '${app}cogita/memoryBase';
-export { readPath, pathStatus, stepsDone, layerPosition, pathProblems } from '${app}cogita/worldmap/wmPaths';
 `);
 await build({ entryPoints: { e: entry }, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' }, jsx: 'automatic', define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) } });
 globalThis.BroadcastChannel = undefined;
@@ -197,9 +196,9 @@ const task = (id) => plan.tasks.find((p) => p.task.id === id);
   check('default answer space is 4 lines', paper.phases[1].tasks[0].space, 4);
 }
 
-/* == 6. Stand und Wege ================================================================================================================= */
+/* == 6. Stand ========================================================================================================================== */
 {
-  check('the position key is the same as the path step uses', [M.WORKSHEET_POSITION('ws-iss'), M.layerPosition('worksheet', 'ws-iss')], ['worksheet:ws-iss', 'worksheet:ws-iss']);
+  check('the position key', M.WORKSHEET_POSITION('ws-iss'), 'worksheet:ws-iss');
   const p0 = M.sheetProgress(plan, undefined);
   check('fresh: nothing done, the next task is the first', [p0.done.size, p0.next, p0.finished], [0, 't1', false]);
   let pos;
@@ -211,16 +210,6 @@ const task = (id) => plan.tasks.find((p) => p.task.id === id);
   check('doing a task again keeps the set (only grows)', M.positionAfter(plan, pos, 't3', 3000).visited.length, 7);
   const onePhase = M.planSheet(sheet, look, 'p4');
   check('a phase alone does not finish the sheet', M.positionAfter(plan, undefined, onePhase.tasks[0].task.id, 1).done ?? false, false);
-
-  const path = M.readPath('q1', { name: 'Jak ISS utrzymuje się na orbicie?', steps: [{ place: 't-orbit' }, { worksheet: 'ws-iss', why: 'policz sam' }, { episode: 'ep-1' }] });
-  check('a question path reads worksheet / episode steps apart from the map steps', [path.steps.length, path.layerSteps.map((s) => [s.kind, s.id, s.at])], [1, [['worksheet', 'ws-iss', 1], ['episode', 'ep-1', 1]]]);
-  const state = { places: new Map([['t-orbit', { passable: true, conquered: true, level: 1 }]]), settings: { levels: 0 }, conquestOrder: () => [], sections: new Map() };
-  const lines = { lines: new Map(), sections: new Map(), junctions: new Map() };
-  const ctx = (done) => ({ state, lines, flowDone: (f) => done.includes(f), checkPassed: () => false });
-  check('the path is not done while its worksheet and episode are not finished', [M.stepsDone(ctx([]), path), M.pathStatus(ctx([]), path)], [false, 'going']);
-  check('finished in their own players → the path steps are done', [M.stepsDone(ctx(['worksheet:ws-iss', 'episode:ep-1']), path), M.pathStatus(ctx(['worksheet:ws-iss', 'episode:ep-1']), path)], [true, 'done']);
-  check('old paths without such steps read exactly as before (no layerSteps key)', 'layerSteps' in M.readPath('q2', { name: 'x', steps: [{ place: 'a' }] }), false);
-  check('a path of only a worksheet is not "without steps"', M.pathProblems(M.readPath('q3', { name: 'x', steps: [{ worksheet: 'ws-iss' }] }), {}, { entity: () => true, flowSteps: () => undefined, path: () => undefined }).map((p) => p.key), []);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
