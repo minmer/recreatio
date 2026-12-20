@@ -233,6 +233,8 @@ export function slopeStrips(h: Float32Array, lab: Int32Array, nx: number, ny: nu
 
 /** How far the open ground is smoothed, and how far a tower's own height reaches (× the tower spacing, wide to narrow). */
 export const FLOW_BLUR = 0.55, FLOW_REACH = [0.5, 0.34, 0.24] as const;
+/** The gentle swells of the open ground between towers: their height (relief units; a staircase step is 0.12) and length (× the spacing). */
+export const SWELL = 0.09, SWELL_LENGTH = 0.8;
 
 /**
  * Owner 2026-12-20 ("every tower has an area that is completely flat around … a more fluent shaping of the terrain") — ONE FLOWING
@@ -240,12 +242,17 @@ export const FLOW_BLUR = 0.55, FLOW_REACH = [0.5, 0.34, 0.24] as const;
  * ground between is the smoothed land, pulled to each tower's exact height by soft bells, wide ones first, then narrower ones for what
  * is still missing. No terrace, no field edge: the only flat left is the footprint itself (`terrainOf`: the pads).
  */
-export function flowingGround(strips: Float32Array, lab: Int32Array, nx: number, ny: number, cell: number, spacing: number, seat: readonly (readonly [number, number])[], box: Box): Float32Array {
+export function flowingGround(strips: Float32Array, lab: Int32Array, nx: number, ny: number, cell: number, spacing: number, seat: readonly (readonly [number, number])[], box: Box, seed = 0): Float32Array {
   const n = nx * ny, land = new Float32Array(n), v = new Float32Array(n);
   for (let k = 0; k < n; k += 1) if (lab[k]! !== -1) { land[k] = 1; v[k] = strips[k]!; }
   const r = Math.max(1, Math.round((FLOW_BLUR * spacing) / cell / 0.8));
   const a = boxBlur(v, nx, ny, r), w = boxBlur(land, nx, ny, r), out = new Float32Array(n);
-  for (let k = 0; k < n; k += 1) out[k] = w[k]! > 1e-5 ? a[k]! / w[k]! : 0;
+  /* Swells before the bells: they shape the open ground, the towers keep their exact heights. Past the last fields all fades to 0. */
+  const swell = noiseOf(seed + 7, SWELL_LENGTH * spacing);
+  for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
+    const k = j * nx + i, u = Math.min(1, w[k]! * 2);
+    if (u > 0.001) out[k] = Math.max(0, a[k]! / w[k]! + SWELL * swell(box[0] + i * cell, box[1] + j * cell)) * u * u * (3 - 2 * u);
+  }
   const at = (g: Float32Array, x: number, y: number): number => {
     const fx = Math.max(0, Math.min(nx - 1.000001, (x - box[0]) / cell)), fy = Math.max(0, Math.min(ny - 1.000001, (y - box[1]) / cell));
     const i = Math.floor(fx), j = Math.floor(fy), p = fx - i, q = fy - j, k = j * nx + i;
@@ -265,8 +272,8 @@ export function flowingGround(strips: Float32Array, lab: Int32Array, nx: number,
         sum[k] = sum[k]! + g * miss; ws[k] = ws[k]! + g;
       }
     });
-    /* Where bells overlap their mean counts, alone a bell fades out to nothing (smoothly: w / (1 + w²)½ style). */
-    for (let k = 0; k < n; k += 1) if (ws[k]! > 0) out[k] = Math.max(0, out[k]! + sum[k]! / Math.sqrt(1 + ws[k]! * ws[k]!) * 1.2);
+    /* Where bells overlap their mean counts, alone a bell fades out to nothing (1.2 makes up for that). */
+    for (let k = 0; k < n; k += 1) if (ws[k]! > 0) out[k] = Math.max(0, out[k]! + (sum[k]! / Math.sqrt(1 + ws[k]! * ws[k]!)) * 1.2 * Math.min(1, w[k]! * 2));
   }
   return out;
 }
@@ -373,7 +380,7 @@ export function reliefFromFields(f: ReliefFields, box: Box, hs: number, seed = 0
   }
   const terraces = stair ? slopeStrips(h, lab, nx, ny, cell, SLOPE_MAX / ampRefOf(S, hs), f.keep ?? [], box, f.seat) : boxBlur(h, nx, ny, Math.max(1, Math.round((FIELD_BLUR * S) / cell / 0.8)));
   const flow = stair && flowing && f.seat !== undefined && f.seat.length > 0;
-  const hb = flow ? flowingGround(terraces, lab, nx, ny, cell, S, f.seat!, box) : terraces;
+  const hb = flow ? flowingGround(terraces, lab, nx, ny, cell, S, f.seat!, box, seed) : terraces;
   /* Owner 2026-12-20 (screenshot: cut flat tops with jagged rims on the coast): past the fields the continued terraces melt into one
      rounded shore — blurred over half a spacing, fully from a third of a spacing past the last field. */
   if (stair && !flow) {
@@ -384,7 +391,7 @@ export function reliefFromFields(f: ReliefFields, box: Box, hs: number, seed = 0
   const noise = noiseOf(seed, 4 * S);
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
     const k = j * nx + i;
-    hb[k] = hb[k]! + W_HILL * NOISE_K * 0.5 * noise(box[0] + i * cell, box[1] + j * cell);
+    if (!flow) hb[k] = hb[k]! + W_HILL * NOISE_K * 0.5 * noise(box[0] + i * cell, box[1] + j * cell);
     mb[k] = W_MASSIF * mb[k]!;
   }
   const ampRef = ampRefOf(S, hs);
