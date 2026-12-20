@@ -87,14 +87,17 @@ function feetOf(i: Map3DInput): Disc[] {
 }
 
 /**
- * r8 Part 3 — the pads: a footprint (a tower's plate 1.12 r, a fortress's corners, a building's corners), a flat radius that covers
- * the footprint plus one grid triangle (every mesh triangle that touches the footprint lies wholly in the flat — so the footprint is
- * flat on the mesh itself, at any grid step), and a radius where the pad has blended into the slope. `step`: the terrain grid's step.
+ * r8 Part 3 — the pads: a footprint (a tower's own radius, a fortress's corners, a building's corners), a flat radius that covers
+ * the footprint plus one grid triangle (so the footprint is flat on the mesh itself) and a radius where it has blended into the land.
+ * Owner 2026-12-20 ("the area on the tower's height should have the tower's own radius"): the triangle's share is at most PAD_EDGE of the
+ * footprint. Only a grid too coarse for that (seen from far: a step under 7 px) may lie a pixel off; close up the fine patch is exact.
+ * `step`: the step of the grid the pads are for.
  */
+export const PAD_EDGE = 0.2, PAD_SOFT = 1.9;
 export function padsOf(i: Map3DInput, step: number): Pad[] {
   const out: Pad[] = [];
-  const pad = (x: number, y: number, foot: number, extra: number) => { const flat = Math.max(foot + extra, foot + step * 1.42 + 1); out.push([x, y, flat, flat + Math.max(foot + 8, step * 1.5) * 1.7, foot]); };
-  for (const t of i.towers) pad(t.x, t.y, t.r * 1.12, 4);
+  const pad = (x: number, y: number, foot: number, extra: number) => { const flat = foot + Math.max(extra, Math.min(step * 1.42 + 1, foot * PAD_EDGE)); out.push([x, y, flat, flat + PAD_SOFT * foot, foot]); };
+  for (const t of i.towers) pad(t.x, t.y, t.r, 0);
   /* Owner 2026-12-19: the island's own pads (every hub and thing, at every focus) — the ground is the same at every level. */
   if (i.padsAt !== undefined) {
     const bigHouse = Math.max(...Object.values(BUILDING).map((b) => b.half));
@@ -253,13 +256,14 @@ export interface FineWant { readonly i0: number; readonly j0: number; readonly i
 
 /**
  * Which patch a resting camera at (x, y) and `dist` wants: when one coarse grid step is wider than ~7 px at the target, whole tiles
- * around the target (about ± 0.9 × dist, fewer when too many), `k` = 3 or 2 (desktop) / 2 (phone) times finer, at most 20 000 / 16 000 vertices.
+ * around the target (about ± 0.9 × dist, fewer when too many), `k` = up to 6 (phone: 5) times finer but no finer than FINE_LEAST units, at most 70 000 / 24 000 vertices.
  */
+export const FINE_LEAST = 5;
 export function fineWant(m: M3Model, x: number, y: number, dist: number, vpH: number, fovDeg: number): FineWant | null {
   const T = m.terrain;
   const pxPerUnit = vpH / (2 * Math.tan((fovDeg * Math.PI) / 360) * Math.max(1, dist));
   if (T.step * pxPerUnit < 7) return null;
-  const cap = m.tier === 'phone' ? 16000 : 20000;
+  const cap = m.tier === 'phone' ? 24000 : 70000;
   const q = tileQuads(T);
   /* The tiles around the target (± half); the finest refinement that fits the cap, else a smaller window. */
   let half = Math.max(T.step * q * 0.5, dist * 0.9);
@@ -267,7 +271,7 @@ export function fineWant(m: M3Model, x: number, y: number, dist: number, vpH: nu
     const i0 = Math.max(0, Math.floor((x - half - T.x0) / T.step / q) * q), i1 = Math.min(T.nx - 1, Math.ceil((x + half - T.x0) / T.step / q) * q);
     const j0 = Math.max(0, Math.floor((y - half - T.y0) / T.step / q) * q), j1 = Math.min(T.ny - 1, Math.ceil((y + half - T.y0) / T.step / q) * q);
     if (i1 <= i0 || j1 <= j0) return null;
-    for (const k of m.tier === 'phone' ? [2] : [3, 2]) if (((i1 - i0) * k + 1) * ((j1 - j0) * k + 1) <= cap) return { i0, j0, i1, j1, k };
+    for (const k of (m.tier === 'phone' ? [5, 4, 3, 2] : [6, 5, 4, 3, 2]).filter((x) => x === 2 || T.step / x >= FINE_LEAST)) if (((i1 - i0) * k + 1) * ((j1 - j0) * k + 1) <= cap) return { i0, j0, i1, j1, k };
     half *= 0.6;
   }
   return null;
@@ -278,6 +282,6 @@ export function applyFine(m: M3Model, want: FineWant | null): boolean {
   const T = m.terrain, f = T.fine;
   if (want === null) { if (f === null) return false; setFine(T, null); return true; }
   if (f !== null && f.i0 === want.i0 && f.j0 === want.j0 && f.i1 === want.i1 && f.j1 === want.j1 && f.k === want.k) return false;
-  setFine(T, finePatchOf(T, want, want.k, m.input.relief, feetOf(m.input), padsOf(m.input, T.step)));
+  setFine(T, finePatchOf(T, want, want.k, m.input.relief, feetOf(m.input), padsOf(m.input, T.step / want.k)));
   return true;
 }

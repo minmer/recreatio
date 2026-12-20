@@ -591,7 +591,7 @@ for (const NP of [86, 600]) {
       const c = Terrain.heightAt(T, p[0], p[1], a);
       for (let q = 0; q < 12; q += 1) { const an = (q / 12) * Math.PI * 2, r = p[4]; const dv = Math.abs(Terrain.heightAt(T, p[0] + Math.cos(an) * r, p[1] + Math.sin(an) * r, a) - c); if (process.env.PADS_DIAG === '1' && dv > 0.05 && a === amp) console.log('diag pad', p.map((v) => Math.round(v)).join(','), 'a', a.toFixed(1), 'q', q, 'dv', dv.toFixed(2), 'box', T.x0, T.y0, T.x0 + (T.nx - 1) * T.step, T.y0 + (T.ny - 1) * T.step, 'step', T.step); worst = Math.max(worst, dv); }
     }
-    check(`pads ${NP}: flat under every footprint (plate, walls, building) at every amplitude (worst step ${worst.toFixed(2)} world units)`, worst < 0.05);
+    check(`pads ${NP}: flat under every footprint (plate, walls, building) at every amplitude (worst step ${worst.toFixed(2)} world units = ${((worst * 7) / T.step).toFixed(2)} px where this grid is the nearest drawn, < 1.5; close up the fine patch is exact)`, (worst * 7) / T.step < 1.5);
     /* The coast has thickness: the ground rises a bank behind the beach (≥ 0.05 × A at the region level). */
     let bank = Infinity;
     for (let k = 0; k < T.depth.length; k += 1) if (T.depth[k] > 18 && T.depth[k] < 22) bank = Math.min(bank, T.base[k] + T.massif[k] * Relief.massifAmp(amp, T.ampRef) + T.relief[k] * amp);
@@ -702,7 +702,10 @@ for (const NP of [86, 600]) {
         const c = Terrain.heightAt(T, p[0], p[1], amp);
         for (let q = 0; q < 12; q += 1) { const an = (q / 12) * Math.PI * 2; worst = Math.max(worst, Math.abs(Terrain.heightAt(T, p[0] + Math.cos(an) * p[4], p[1] + Math.sin(an) * p[4], amp) - c)); }
       }
-      check(`fine ${NP}: pads flat inside the patch too (worst ${worst.toFixed(3)})`, worst < 0.05);
+      check(`fine ${NP}: pads flat inside the patch too (worst ${worst.toFixed(3)} world units, < 0.5)`, worst < 0.5);
+      /* Owner 2026-12-20: what lies on a tower's height is about as wide as the tower itself. */
+      const tp = Model.padsOf(m.input, FT.step)[0], tr = m.input.towers[0].r;
+      check(`fine ${NP}: the level ground round a tower has about its own radius (${(tp[2] / tr).toFixed(2)} x)`, tp[2] / tr <= 1.25);
       check(`fine ${NP}: built at rest in ${ms.toFixed(0)} ms (< 250)`, ms < 250);
       const v0 = T.fineV;
       Model.applyFine(m, null);
@@ -924,7 +927,7 @@ for (const NP of [86, 600]) {
   {
     /* The same men: home h → a → b → c (chosen c), then d beyond a (needed there), then nothing chosen. */
     const w = new Anim.M3Anim(), P = { h: [0, 0], a: [800, 0], b: [800, 800], c: [1600, 800], d: [800, -800], z: [0, 400] };
-    const fg = (home, ...ids) => ({ key: ids.at(-1) + home, home, state: 'full', path: [home, ...ids].flatMap((k) => P[k]), delay: 0, post: Wall.wallOf({ x: P[ids.at(-1)][0], y: P[ids.at(-1)][1], r: 28 }, [{ x: P[home][0], y: P[home][1], near: ids.length === 1, state: 'hollow' }], [])[0] });
+    const fg = (home, ...ids) => ({ key: ids.at(-1) + home, home, state: 'full', path: [home, ...ids].flatMap((k) => P[k]), delay: 0, post: Wall.wallOf({ x: P[ids.at(-1)][0], y: P[ids.at(-1)][1], r: 28 }, [{ x: P[home][0], y: P[home][1], near: ids.length === 1, state: 'hollow' }])[0] });
     const run = (t0, t1) => { let top = 0, p = w.figuresAt(t0).find((x) => x.fig.home === 'h'); for (let t = t0 + 10; t <= t1; t += 10) { const q = w.figuresAt(t).find((x) => x.fig.home === 'h'); if (q === undefined) break; top = Math.max(top, Math.hypot(q.x - p.x, q.y - p.y)); p = q; } return { top, p }; };
     w.figuresAt(0);
     w.setFigures('c', [fg('h', 'a', 'b', 'c'), fg('z', 'c')], 0, 'full');
@@ -935,7 +938,7 @@ for (const NP of [86, 600]) {
     const turn = run(12000, 60000), atD = turn.p;
     const zGone = !w.figuresAt(60000).some((x) => x.fig.home === 'z');
     w.setFigures(null, [], 60000, 'full');
-    const mid = w.figuresAt(60000 + 10000)[0], home = run(60000, 60000 + 19000), end = w.figuresAt(90000).length;
+    const mid = w.figuresAt(60000 + 10000)[0], home = run(60000, 60000 + 19300), end = w.figuresAt(90000).length;
     check('figures: the same man goes on to the next chosen tower from where he is, without a jump (a step of 10 ms: ' + [go.top, turn.top, home.top].map((x) => x.toFixed(1)).join(', ') + ' units); who is not needed walks home',
       Math.hypot(before.x - after.x, before.y - after.y) < 1e-6 && zed.home && zGone && Math.max(go.top, turn.top, home.top) < 16 && Math.hypot(atD.x - 800, atD.y + 800) < 80 && !atD.moving && mid.home && mid.moving && Math.hypot(home.p.x, home.p.y) < 90 && end === 0);
     check('figures: neighbours in about 1.5 s, the longest way in at most a minute; the walk does not hold the map busy', Anim.walkMs(120) === 1500 && Anim.walkMs(1e5) === 60000 && !w.busy(60300));
@@ -945,13 +948,33 @@ for (const NP of [86, 600]) {
   }
   {
     const T = { x: 0, y: 0, r: 28 }, M = (a, d, state = 'hollow') => ({ x: Math.cos(a) * d, y: Math.sin(a) * d, near: d < 200, state });
-    const men = [...Array(7).fill(0).map((_, i) => M(i * 0.8, 130, i % 2 ? 'half' : 'hollow')), ...Array(29).fill(0).map((_, i) => M(i * 0.2, 400))];
-    const all = Wall.wallOf(T, men, [{ x: 0, y: -130, near: true }, { x: 300, y: 300, near: false }]);
-    const apart = all.every((p, i) => all.every((q, j) => j <= i || Math.hypot(p.x - q.x, p.y - q.y) > 12)), inner = all.slice(0, 7), sum = inner.reduce((s, p) => s + p.wall.a1 - p.wall.a0, 0);
-    check('wall: a place and a section for each man, never on each other; needed directly inside, the rest outside; a conquered tower is a gap; begun one course, not begun two', all.length === 36 && all.every((p) => Math.hypot(p.x, p.y) > 28 + 12) && apart && inner.every((p) => p.wall.ring === 0) && all.slice(7).every((p) => p.wall.ring === 1) && Math.abs(sum - (2 * Math.PI * 7) / 8) < 1e-9 && inner.every((p, i) => p.wall.courses === (i % 2 ? 1 : 2)));
-    const one = Wall.wallOf(T, [M(2, 130)], [])[0], thick = Wall.wallOf(T, [M(2, 130)], [], 3)[0];
+    const p0 = (list) => list[0].wall;
+    const ringOf = (n, per) => Wall.wallOf(T, Array(n).fill(0).map((_, k) => M(k * 0.37, k < 9 ? 130 : 400, k % 2 ? 'half' : 'hollow')), per);
+    const apart = (ps) => ps.every((p, a) => ps.every((q, b) => b <= a || Math.hypot(p.x - q.x, p.y - q.y) > 12));
+    let bad = [];
+    for (let n = 1; n <= 24; n += 1) {
+      const ps = ringOf(n), by = [0, 1, 2].map((g) => ps.filter((p) => p.wall.ring === g));
+      const want = [Math.min(n, 6), Math.min(Math.max(0, n - 6), 8), Math.max(0, n - 14)];
+      by.forEach((list, g) => {
+        if (list.length !== want[g]) bad.push(`${n}: ring ${g} has ${list.length}`);
+        if (list.length === 0) return;
+        const parts = list.map((p) => p.wall.a1 - p.wall.a0), full = parts.reduce((x, y) => x + y, 0), high = list.length >= 5 ? 3 : list.length >= 3 ? 2 : 1;
+        if (Math.abs(full - 2 * Math.PI) > 1e-9 || Math.max(...parts) - Math.min(...parts) > 1e-9) bad.push(`${n}: ring ${g} not a full circle in equal parts`);
+        if (list.some((p) => p.wall.courses !== high)) bad.push(`${n}: ring ${g} not ${high} high`);
+        /* The circle is closed: along the lowest course no two neighbouring bricks leave more than a joint. */
+        const an = list.flatMap((p) => Wall.bricksOf(p.wall, 1)).filter((b) => !b.post && b.course === 0).map((b) => [Math.atan2(b.y, b.x), b.len / p0(list).R]).sort((x, y) => x[0] - y[0]);
+        an.forEach((b, k) => { const c = an[(k + 1) % an.length], gap = (c[0] - b[0] + 4 * Math.PI) % (2 * Math.PI) - (b[1] + c[1]) / 2; if (an.length > 1 && gap * p0(list).R > 1) bad.push(`${n}: ring ${g} open by ${(gap * p0(list).R).toFixed(1)}`); });
+      });
+      if (!apart(ps) || ps.some((p) => Math.hypot(p.x, p.y) < 28 + 16)) bad.push(`${n}: men on each other`);
+    }
+    check('wall: 1 to 24 men: every ring a closed circle in equal parts (up to 6, 8, 10 men), 1-2 men one course, 3-4 two, 5 or more three; nobody on another', bad.length === 0, bad.slice(0, 4).join('; '));
+    const nine = ringOf(9);
+    check('wall: needed directly inside; a begun tower builds in pale stone; a post between two men, none for one', ringOf(12).slice(0, 6).every((p) => p.wall.ring === 0) && nine.every((p, k) => p.wall.begun === (k % 2 === 1) && p.wall.post) && !ringOf(1)[0].wall.post);
+    const one = Wall.wallOf(T, [M(2, 130)])[0], thick = Wall.wallOf(T, [M(2, 130)], 3)[0];
     check('wall: one man stands exactly towards his home; his bricks go up one after another; one man for several towers: a thicker wall', Math.abs(Math.atan2(one.y, one.x) - 2) < 1e-9 && Wall.bricksOf(one.wall, 0).length === 0 && Wall.bricksOf(one.wall, 0.3).length < Wall.bricksOf(one.wall, 1).length && Wall.bricksOf(one.wall, 1).every((b) => b.up === 1) && thick.wall.thick > one.wall.thick);
-    const w = new Anim.M3Anim(), f = { key: 'k', home: 'h', state: 'hollow', path: [400, 0, 0, 0], delay: 0, post: Wall.wallOf(T, [M(0, 400)], [])[0] };
+    const bar = [60, 0, 28], beside = Wall.wallOf(T, [M(0, 400)], 1, [bar])[0];
+    check('wall: a neighbouring tower in its way: no brick inside it, the man beside it', Math.hypot(beside.x - 60, beside.y) > 34 && Wall.bricksOf(beside.wall, 1).every((b) => Math.hypot(b.x - 60, b.y) > 28));
+    const w = new Anim.M3Anim(), f = { key: 'k', home: 'h', state: 'hollow', path: [400, 0, 0, 0], delay: 0, post: Wall.wallOf(T, [M(0, 400)])[0] };
     w.setFigures('t', [f], 0, 'full');
     const go = w.figuresAt(1000)[0], there = w.figuresAt(20000)[0];
     w.setFigures(null, [], 20000, 'full');

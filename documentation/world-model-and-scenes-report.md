@@ -1009,5 +1009,11 @@ together with its attached file. Check: `app-layers-checks-check.mjs`.
 - **Green regions** (`m3FromRegions.groundTint`, `greenness`): colours of the grass's own hue lie far more opaque on the ground and by day
   deeper than the grass; other families are unchanged. The shader also took a green region for plain grass: its threshold is narrower now.
 - **The helpers' wall** (`m3Wall.ts`): each man has a fixed post round the chosen tower, towards his home, and builds his section there.
-  A section = one tower below not conquered yet; a gap = conquered; inner ring = needed directly, outer ring = what lies deeper; one course =
-  begun, two = not begun; thicker = one man for several towers. Another choice: the wall comes down first, then they go on or home.
+  Every ring is a closed circle in equal parts with a post between two men; up to 6, 8, 10 men per ring (24 in all); 1–2 men build one
+  course, 3–4 two, 5 or more three; pale stone = begun. Conquered towers send nobody and leave no gap. A selected region or group does the
+  same round its centre (`rgView.musterOf`). Another choice: the wall comes down first, then they go on or home.
+- **Flowing ground** (`m3Relief.flowingGround`): the staircase of prerequisites only says how high each tower, hub and house stands; between
+  them the land is smoothed, gets gentle swells and is pulled to those exact heights by soft bells. Level is only the footprint. The station
+  look keeps its terraces.
+- **Level ground round a tower** (`m3Model.padsOf`): about the tower's own radius (was up to three times); beyond it the land blends on as
+  far as the next thing's level ground. The fine patch near the camera is finer (about 5–8 units), the whole island's mesh is unchanged.

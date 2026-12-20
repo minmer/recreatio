@@ -79,6 +79,8 @@ export const bankOf = (d: number): number => BANK * smooth(4, 40, d);
 export const CLIFF_MAX = 3;
 /** Two close pads share one terrace only when their relief differs by less than this (relief units: half a staircase step). */
 export const PAD_SHARE = 0.06;
+/** … and whose footprints leave less than this between them (world units: the same on every grid). */
+export const PAD_NEAR = 36;
 
 /* -- Discs in buckets ---------------------------------------------------------------------------------------------------------- */
 
@@ -467,12 +469,10 @@ export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: r
     }
   }
   const bx: Box = [g.x0, g.y0, g.x0 + (nx - 1) * step, g.y0 + (ny - 1) * step];
-  /* Pads: the height at the centre (before any pad), blended out to the slope with a smoothstep. Neighbouring pads overlap (their
-   * blend rings reach into each other), so they are mixed, not applied one after the other: every cell takes the strongest weight
-   * W = max w towards a mean of the pads' centre heights weighted ω = w⁴ / (1 − w) · (foot / (d + foot))⁸ — a pad's flat disc
-   * (w = 1) wins over any neighbour's ring, two flat discs split by the nearer footprint, and the mix stays continuous where rings
-   * meet. Things standing closer than their footprints plus ~3 grid steps cannot both be flat at different heights on this grid:
-   * they share one terrace (the mean of their centre heights); 2026-12-19: closer than footprints + 3 steps. */
+  /* Pads: the height at the centre (before any pad), blended out to the slope with a smoothstep. A blend ring ends where the
+   * next pad's flat begins; where two rings overlap they add up (at most 1) towards the weighted mean of their heights. Owner
+   * 2026-12-20: the strongest pad alone used to hold its height up to the middle between two towers — wide plates with a sharp edge. Things standing closer than their footprints plus ~3 grid steps cannot both be flat at different heights on this grid:
+   * they share one terrace (the mean of their centre heights): closer than footprints + PAD_NEAR. */
   if (pads.length > 0) {
     const b0 = base.slice(), r0 = relief.slice(), m0 = massif.slice();
     const W = new Float32Array(n), sw = new Float64Array(n), sb = new Float64Array(n), sr = new Float64Array(n), sm = new Float64Array(n);
@@ -484,8 +484,14 @@ export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: r
     const rc = pads.map((p) => bilinear(g, r0, p[0], p[1]));
     for (let a = 0; a < P; a += 1) for (let b = a + 1; b < P; b += 1) {
       const pa = pads[a]!, pb = pads[b]!;
-      if (Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) < pa[4] + pb[4] + step * 3 && Math.abs(rc[a]! - rc[b]!) < PAD_SHARE) up[root(a)] = root(b);
+      if (Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) < pa[4] + pb[4] + PAD_NEAR && Math.abs(rc[a]! - rc[b]!) < PAD_SHARE) up[root(a)] = root(b);
     }
+    /* How far each blend ring may reach. */
+    const reach = pads.map((p, a) => {
+      let R = p[3];
+      pads.forEach((q, b) => { if (b === a) return; const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d - q[2] < R) R = d - q[2]; });
+      return Math.max(R, p[2] + Math.min(step, p[4]) * 0.5);
+    });
     const cs = new Float64Array(P * 4);
     pads.forEach((p, i) => {
       const r = root(i) * 4;
@@ -494,7 +500,7 @@ export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: r
     for (let pi = 0; pi < P; pi += 1) {
       const p = pads[pi]!, r = root(pi) * 4;
       const cb = cs[r + 1]! / cs[r]!, cr = cs[r + 2]! / cs[r]!, cm = cs[r + 3]! / cs[r]!;
-      const R = p[3];
+      const R = reach[pi]!;
       const i0 = clamp(Math.floor((p[0] - R - g.x0) / step), 0, nx - 1), i1 = clamp(Math.ceil((p[0] + R - g.x0) / step), 0, nx - 1);
       const j0 = clamp(Math.floor((p[1] - R - g.y0) / step), 0, ny - 1), j1 = clamp(Math.ceil((p[1] + R - g.y0) / step), 0, ny - 1);
       for (let j = j0; j <= j1; j += 1) for (let i = i0; i <= i1; i += 1) {
@@ -506,8 +512,8 @@ export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: r
          * whose footprints are apart kept a few % of each other there, a step of several units on steep ground. Footprints closer than
          * 3 steps share one terrace (above), so these zones never overlap. */
         const own = 1 + 1e6 * (1 - smooth(p[4] + step, p[4] + 1.5 * step, dd));
-        const k = j * nx + i, near = p[4] / (dd + p[4]), om = ((w * w * w * w) / (1 - w + 1e-7)) * near ** 8 * own;
-        if (w > W[k]!) W[k] = w;
+        const k = j * nx + i, om = w * own;
+        W[k] = Math.min(1, W[k]! + w);
         sw[k] += om; sb[k] += om * cb; sr[k] += om * cr; sm[k] += om * cm;
       }
     }
@@ -647,8 +653,8 @@ export function terrainTiles(t: LandGrid, quads: number): { readonly i0: number;
   return out;
 }
 
-/** How many quads a tile has a side: few draw calls (≤ ~40 tiles), but small enough to cull. */
-export const tileQuads = (t: LandGrid): number => Math.max(16, Math.ceil(Math.max(t.nx, t.ny) / 6));
+/** How many quads a tile has a side: few draw calls (≤ ~100 tiles, most of them out of view close up), but small enough to cull. */
+export const tileQuads = (t: LandGrid): number => Math.max(16, Math.ceil(Math.max(t.nx, t.ny) / 10));
 
 /* -- The region raster ------------------------------------------------------------------------------------------------------------ */
 

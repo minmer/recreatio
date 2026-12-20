@@ -21,7 +21,7 @@ import { FLAT, inkOn, tintOf, type RegionLayer } from '../regions/rgDraw';
 import { REST_C } from './m3Own';
 import { reliefFromFields, seedOf, type ReliefFields } from './m3Relief';
 import { walkersOf } from './m3Walkers';
-import { wallOf } from './m3Wall';
+import { HUB_WALL, wallBars, wallOf } from './m3Wall';
 import { SCALE, TOWER_R, type Island } from '../regions/rgIsland';
 import { CELL } from '../regions/rgBuild';
 import { BEACH } from '../wmIsland';
@@ -474,8 +474,13 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
 
   /* -- Figures, ground, relief -------------------------------------------------------------------------------------------------- */
   const at = chain === null ? undefined : towers.find((x) => x.id === chain.tower);
-  const posts = chain === null ? [] : wallOf({ x: chain.at[0], y: chain.at[1], r: at?.r ?? TOWER_R }, chain.helpers.map((h) => ({ x: h.path[0]!, y: h.path[1]!, near: h.path.length === 4, state: h.state })), chain.done, chain.per);
-  const figures: M3Figure[] = chain === null ? [] : chain.helpers.map((h, i) => ({ post: posts[i]!, key: `${chain.tower}:${h.id}:${i}`, home: h.id, state: h.state, path: h.path, delay: Math.min(700, i * 28) }));
+  /* Who comes, and round what they build: the chosen tower — or the selected region's centre (round its ring and what stands on it). */
+  const muster = chain === null ? layer.muster ?? null : null, come = chain ?? muster;
+  const gather = chain !== null ? chain.tower : muster !== null ? `hub:${muster.key}` : null;
+  const wallR = muster !== null ? muster.ring + HUB_WALL : at?.r ?? TOWER_R;
+  const posts = come === null ? [] : wallOf({ x: come.at[0], y: come.at[1], r: wallR }, come.helpers.map((h) => ({ x: h.path[0]!, y: h.path[1]!, near: h.near, state: h.state })), come.per,
+    wallBars(come.at, wallR, [...towers.filter((x) => x.id !== chain?.tower).map((x) => [x.x, x.y, x.r] as const), ...(layer.hubs ?? []).filter((h) => h.key !== muster?.key).map((h) => [h.x, h.y, h.r] as const)]));
+  const figures: M3Figure[] = come === null ? [] : come.helpers.map((h, i) => ({ post: posts[i]!, key: `${gather}:${h.id}:${i}`, home: h.id, state: h.state, path: h.path, delay: Math.min(700, i * 28) }));
   let g = GROUNDS.get(scene.ground);
   if (g === undefined) { g = groundOf(scene.ground); GROUNDS.set(scene.ground, g); }
   /* Round 4 (§4): the relief is the prerequisites' (static, every learner the same). 2026-12-19 (owner, evening): nothing of the
@@ -498,7 +503,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     land: g.land, ...(g.territory.length === 0 ? {} : { territory: g.territory }), beach: BEACH, relief, reliefAmp: relief === null ? 0 : relief.ampRef,
     regions, towers, labs, buildings, ribbons: traces,
     connectors: layer.connectors.map((c) => ({ key: c.key, x: c.x, y: c.y, angle: c.angle, weight: c.weight, dir: c.dir })),
-    figures, ...(walkers.length === 0 ? {} : { walkers }), gather: chain?.tower ?? null, stops: station ? layer.stops : layer.stops.map((s) => ({ ...s, colour: mix(s.colour, PATH_ORANGE, 0.85) })), trees: station ? [] : g.trees, start: layer.start, nameBudget: layer.nameBudget,
+    figures, ...(walkers.length === 0 ? {} : { walkers }), gather, stops: station ? layer.stops : layer.stops.map((s) => ({ ...s, colour: mix(s.colour, PATH_ORANGE, 0.85) })), trees: station ? [] : g.trees, start: layer.start, nameBudget: layer.nameBudget,
     chosen: o.chosen, goal: o.goal,
     ...(o.island.look === undefined ? {} : { look: o.island.look }), ...(station ? { lattice: (o.island.scale ?? SCALE) * CELL } : {}), hubs, roles,
     ...(o.shields === undefined || o.shields.length === 0 ? {} : { shields: o.shields }),

@@ -216,15 +216,16 @@ export type HelperState = 'full' | 'half' | 'hollow';
 /** What a tower sends: conquered → a full figure, begun (seen, not conquered) → a half one, untouched → a hollow one. */
 export const helperOf = (conquered: boolean, begun: boolean): HelperState => (conquered ? 'full' : begun ? 'half' : 'hollow');
 
-/** At most this many figures gather at a tower; more stand for several each (the shares kept). */
-export const HELPERS_MAX = 36;
+/** At most this many figures gather at a tower (three rings of the wall: 6 + 8 + 10, m3Wall.RING_MEN); more stand for several each. */
+export const HELPERS_MAX = 24;
 
 /** Figures to draw for `states` (in order full, half, hollow), each standing for `per` towers; at most HELPERS_MAX. */
 export function helperFigures(states: readonly HelperState[]): { readonly figures: HelperState[]; readonly per: number } {
   const order: HelperState[] = ['full', 'half', 'hollow'];
   const sorted = order.flatMap((s) => states.filter((x) => x === s));
   if (sorted.length <= HELPERS_MAX) return { figures: sorted, per: 1 };
-  const per = Math.ceil(sorted.length / HELPERS_MAX);
+  let per = Math.ceil(sorted.length / HELPERS_MAX);
+  while (order.reduce((n, s) => n + Math.ceil(states.filter((x) => x === s).length / per), 0) > HELPERS_MAX) per += 1;
   const figures: HelperState[] = [];
   for (const s of order) { const n = states.filter((x) => x === s).length; for (let i = 0; i < Math.ceil(n / per); i += 1) figures.push(s); }
   return { figures, per };

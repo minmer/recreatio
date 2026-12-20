@@ -293,7 +293,7 @@ export interface Map3DInput {
   readonly figures: readonly M3Figure[];
   /** Feedback 2026-12-19 (point 9): one walker per story whose towers this view shows (`m3Walkers.walkersOf`). */
   readonly walkers?: readonly M3Walker[];
-  /** The chosen tower the figures gather at. */
+  /** What the figures gather at: the chosen tower's id, or `hub:<region>` (the selected region's centre). */
   readonly gather: string | null;
   readonly stops: readonly M3Stop[];
   /** Trees (x, y, size), never on a tower, building or road. */

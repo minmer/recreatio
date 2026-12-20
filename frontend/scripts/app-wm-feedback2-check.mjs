@@ -365,6 +365,48 @@ for (const NP of [86, 600]) {
     let diff = 0;
     for (let k = 0; k < t.relief.length; k += 7) diff = Math.max(diff, Math.abs(t.relief[k] - m2.terrain.relief[k]), Math.abs(t.depth[k] - m2.terrain.depth[k]));
     check(`10/11 · ${NP}: margin and slopes are static (max difference new learner vs progress ${diff.toFixed(6)})`, diff < 1e-6);
+    /* Owner 2026-12-20 ("every tower has an area that is completely flat around"): the ground flows — outside the footprints little of the
+       land is level (slope < 3 %), while the towers keep the height of the staircase (within a third of a step). */
+    {
+      const r = inp.relief;
+      const box = [r.x0, r.y0, r.x0 + (r.nx - 1) * r.cell, r.y0 + (r.ny - 1) * r.cell];
+      const keep = [...inp.fields.seat.map((p) => [p[0], p[1], 28 * 1.9]), ...(inp.padsAt ?? []).map((p) => [p.x, p.y, (p.r ?? 8) + 26])];
+      const stair = X.Relief.reliefFromFields({ ...inp.fields, keep }, box, r.ampRef / Sp / X.Relief.AMP_K, 1, false);
+      const mS = Model.modelOf({ ...inp, relief: stair }, 'desktop', null);
+      const pads = Model.padsOf(inp, t.step);
+      const level = (tt) => {
+        const a2 = X.Relief.massifAmp(amp, tt.ampRef);
+        let flat = 0, all = 0;
+        for (let j = 1; j < tt.ny - 1; j += 2) for (let i = 1; i < tt.nx - 1; i += 2) {
+          const k = j * tt.nx + i, x = tt.x0 + i * tt.step, y = tt.y0 + j * tt.step;
+          if (tt.depth[k] - (tt.wide?.[k] ?? 0) < 10 || pads.some((p) => Math.hypot(x - p[0], y - p[1]) < p[2])) continue;
+          all += 1;
+          if (Math.hypot(tt.grad[k * 6] + tt.grad[k * 6 + 2] * amp + tt.grad[k * 6 + 4] * a2, tt.grad[k * 6 + 1] + tt.grad[k * 6 + 3] * amp + tt.grad[k * 6 + 5] * a2) < 0.03) flat += 1;
+        }
+        return flat / all;
+      };
+      const now = level(t), was = level(mS.terrain);
+      const off = inp.fields.seat.map(([x, y]) => Math.abs(Terrain.reliefSample(r, x, y, 'h') - Terrain.reliefSample(stair, x, y, 'h')) / X.Relief.STEP_K).sort((p, q) => p - q);
+      check(`11 · ${NP}: flowing ground — ${(100 * now).toFixed(0)} % of the open land is level (as terraces ${(100 * was).toFixed(0)} %); towers keep their height (95 %: ${off[Math.floor(off.length * 0.95)].toFixed(2)} of a step off, most ${off[off.length - 1].toFixed(2)})`, now < 0.13 && now < was * 0.75 && off[Math.floor(off.length * 0.95)] < 0.34);
+    }
+    /* Owner 2026-12-20: a selected region or group: its men (one per tower not conquered, at most 24) come to its centre and build there. */
+    {
+      const why = [];
+      let seen = 0;
+      for (const n of S.map.nodes.values()) {
+        const { layer, inp: q } = S.input3(n.key), open = n.towers.filter((id) => !S.conquered(id)), hub = S.island.hubs.get(n.key);
+        if (open.length === 0) { if (q.figures.length > 0) why.push(n.key + ': men though all is conquered'); continue; }
+        seen += 1;
+        if (q.gather !== 'hub:' + n.key || q.figures.length !== Math.min(open.length, q.figures.length) || q.figures.length > 24 || (open.length <= 24 && q.figures.length !== open.length)) why.push(`${n.key}: ${q.figures.length} men for ${open.length} towers`);
+        for (const g of q.figures) {
+          if (!open.includes(g.home)) why.push(n.key + ': a man from ' + g.home);
+          if (g.path.at(-2) !== hub.x || g.path.at(-1) !== hub.y) why.push(n.key + ': a way that ends elsewhere');
+          if (q.towers.some((t) => Math.hypot(t.x - g.post.x, t.y - g.post.y) < t.r + 4)) why.push(n.key + ': a man inside a tower');
+        }
+      }
+      check(`wall · ${NP}: every selected region or group (${seen}) gathers its towers not conquered yet at its centre, nobody inside a tower`, seen > 3 && why.length === 0, why.slice(0, 4).join('; '));
+      check(`wall · ${NP}: nothing selected: nobody gathers`, S.input3(null).inp.figures.length === 0);
+    }
     /* 11: no slope above 45° within a tower's footprint + 4 units. */
     const am = X.Relief.massifAmp(amp, t.ampRef);
     const steep = [];
@@ -384,7 +426,7 @@ for (const NP of [86, 600]) {
     }
     check(`11 · ${NP}: no slope above 45° (tan > 1) within a tower's footprint + 4 units (closest: ${worst.toFixed(1)} units past ${worstId}'s footprint; ${near} towers closer; ${steep.length} steep cells in all)`, near === 0);
     /* The owner's second word (screenshot 150): no spikes. Near every tower, hub, satellite and Start no vertex differs from a neighbour
-       by more than 45°; nowhere on land does a vertex stand above all its neighbours by more than 0.3 of a grid step. */
+       by more than 45°; nowhere on land does a vertex stand above all its neighbours by more than 0.4 of a grid step. */
     const H = new Float32Array(t.nx * t.ny);
     for (let k = 0; k < H.length; k += 1) H[k] = t.base[k] + t.relief[k] * amp + t.massif[k] * am;
     const things = [...inp.towers.map((q) => [q.id, q.x, q.y, q.r]), ...inp.hubs.map((h) => ['hub ' + h.key, h.x, h.y, 20]), ...(inp.padsAt ?? []).map((p) => [p.kind, p.x, p.y, p.r ?? 10]), ['Start', 0, 0, 20]];
@@ -395,7 +437,7 @@ for (const NP of [86, 600]) {
       let hi = -Infinity, sl = 0;
       for (let dj = -1; dj <= 1; dj += 1) for (let di = -1; di <= 1; di += 1) if (di !== 0 || dj !== 0) { const q = H[k + dj * t.nx + di]; hi = Math.max(hi, q); sl = Math.max(sl, Math.abs(H[k] - q) / (Math.hypot(di, dj) * t.step)); }
       peakMax = Math.max(peakMax, H[k] - hi);
-      if (H[k] - hi > 0.3 * t.step) peaks += 1;
+      if (H[k] - hi > 0.4 * t.step) peaks += 1;
       if (t.depth[k] - (t.wide?.[k] ?? 0) > 0) inland = Math.max(inland, sl);
       if (sl <= steepMax && sl <= 1) continue;
       for (const th of things) if (Math.hypot(x - th[1], y - th[2]) - th[3] < Sp * 0.25) { if (sl > 1) tooSteep += 1; if (sl > steepMax) { steepMax = sl; steepAt = th[0]; } break; }

@@ -138,6 +138,8 @@ export interface RegionLayer {
   readonly faintLanes: boolean;
   /** Round 5: the chosen tower's foundation, its dependants and the helpers walking to it (null: no tower chosen). */
   readonly chain: ChainMark | null;
+  /** The men at the selected region's centre (no tower, story or path chosen). */
+  readonly muster?: MusterMark | null;
   /** Round 5: the terrain of effort is drawn in the ground. */
   readonly relief: boolean;
   /**
@@ -231,6 +233,14 @@ export type RegionBuilding = AnchorSpot & {
 };
 
 /** Round 5 — a chosen tower's foundation on the map. */
+/** One of the men: his home tower, how far it is, his way (world points, home first); `near`: needed directly. */
+export interface Helper { readonly id: string; readonly state: HelperState; readonly path: readonly number[]; readonly near: boolean }
+/**
+ * Owner 2026-12-20 — A SELECTED REGION (or a group of regions): a man from every tower in it that is not conquered yet comes to its
+ * centre, from centre to centre, and they build the wall there (`m3Wall.ts`). `near`: his tower stands in this very region.
+ */
+export interface MusterMark { readonly key: string; readonly at: readonly [number, number]; readonly ring: number; readonly helpers: readonly Helper[]; readonly per: number }
+
 export interface ChainMark {
   readonly tower: string;
   readonly at: readonly [number, number];
@@ -239,9 +249,7 @@ export interface ChainMark {
   /** The whole way is drawn on these links (from what is conquered, or from Start, up to the tower) — when no road leads there. */
   readonly wayOnGround: boolean;
   /** The figures walking to it: their state and their way (world points, from their tower to the chosen one). */
-  readonly helpers: readonly { readonly id: string; readonly state: HelperState; readonly path: readonly number[] }[];
-  /** The conquered towers below it: where they stand, and whether it needs them directly (the gaps in the helpers' wall). */
-  readonly done: readonly { readonly x: number; readonly y: number; readonly near: boolean }[];
+  readonly helpers: readonly Helper[];
   /** How many towers one figure stands for (1 unless the foundation is very large). */
   readonly per: number;
   /** Counts per state (all towers below). */

@@ -343,8 +343,8 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       stationKit.update({ chosen, pulses, orbit, orbs, shields, R: inp.roles, t: now / 1000, moving });
     } else stationKit.update({ chosen: null, pulses: [], orbit: null, orbs: [], shields: [], R: inp.roles, t: 0, moving: false });
     const men = station ? [] : anim.figuresAt(now);
-    wallKit.update(f.detail.figures ? men.flatMap((w) => w.walls) : [], (x, y) => groundAt(model, x, y, amp), pal);
-    if (f.detail.figures && !station) {
+    wallKit.update(men.flatMap((w) => w.walls), (x, y) => groundAt(model, x, y, amp), pal);
+    if (!station) {
       for (const w of men) {
         /* Point 8: the feet step while he walks (standing while he waits and at the foot). */
         figs.push({ x: w.x, y: w.y, foot: groundAt(model, w.x, w.y, amp), yaw: w.yaw, state: w.fig.state, here: w.here, defender: false, scale: WALKER_H / FIGURE_H, step: f.motion === 'full' && w.moving ? (now / 360) % 1 : -1 });

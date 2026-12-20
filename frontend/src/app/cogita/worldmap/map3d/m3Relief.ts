@@ -234,7 +234,7 @@ export function slopeStrips(h: Float32Array, lab: Int32Array, nx: number, ny: nu
 /** How far the open ground is smoothed, and how far a tower's own height reaches (× the tower spacing, wide to narrow). */
 export const FLOW_BLUR = 0.55, FLOW_REACH = [0.5, 0.34, 0.24] as const;
 /** The gentle swells of the open ground between towers: their height (relief units; a staircase step is 0.12) and length (× the spacing). */
-export const SWELL = 0.09, SWELL_LENGTH = 0.8;
+export const SWELL = 0.15, SWELL_LENGTH = 0.8;
 
 /**
  * Owner 2026-12-20 ("every tower has an area that is completely flat around … a more fluent shaping of the terrain") — ONE FLOWING
@@ -242,16 +242,29 @@ export const SWELL = 0.09, SWELL_LENGTH = 0.8;
  * ground between is the smoothed land, pulled to each tower's exact height by soft bells, wide ones first, then narrower ones for what
  * is still missing. No terrace, no field edge: the only flat left is the footprint itself (`terrainOf`: the pads).
  */
-export function flowingGround(strips: Float32Array, lab: Int32Array, nx: number, ny: number, cell: number, spacing: number, seat: readonly (readonly [number, number])[], box: Box, seed = 0): Float32Array {
+export function flowingGround(strips: Float32Array, lab: Int32Array, nx: number, ny: number, cell: number, spacing: number, seat: readonly (readonly [number, number, number?])[], box: Box, seed = 0): Float32Array {
   const n = nx * ny, land = new Float32Array(n), v = new Float32Array(n);
   for (let k = 0; k < n; k += 1) if (lab[k]! !== -1) { land[k] = 1; v[k] = strips[k]!; }
   const r = Math.max(1, Math.round((FLOW_BLUR * spacing) / cell / 0.8));
   const a = boxBlur(v, nx, ny, r), w = boxBlur(land, nx, ny, r), out = new Float32Array(n);
   /* Swells before the bells: they shape the open ground, the towers keep their exact heights. Past the last fields all fades to 0. */
   const swell = noiseOf(seed + 7, SWELL_LENGTH * spacing);
+  /* Round a tower, and between two close ones, the swells die away: no ditch between neighbours on the same height. */
+  const calm = new Float32Array(n), sc = 0.36 * spacing, Rc = 3 * sc;
+  for (const [x, y] of seat) {
+    const i0 = Math.max(0, Math.ceil((x - Rc - box[0]) / cell)), i1 = Math.min(nx - 1, Math.floor((x + Rc - box[0]) / cell));
+    const j0 = Math.max(0, Math.ceil((y - Rc - box[1]) / cell)), j1 = Math.min(ny - 1, Math.floor((y + Rc - box[1]) / cell));
+    for (let j = j0; j <= j1; j += 1) for (let i = i0; i <= i1; i += 1) {
+      const dx = box[0] + i * cell - x, dy = box[1] + j * cell - y, k = j * nx + i;
+      calm[k] = calm[k]! + Math.exp(-(dx * dx + dy * dy) / (2 * sc * sc));
+    }
+  }
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
     const k = j * nx + i;
-    if (w[k]! > 0.001) out[k] = Math.max(0, a[k]! + SWELL * w[k]! * swell(box[0] + i * cell, box[1] + j * cell));
+    if (!(w[k]! > 0.001)) continue;
+    /* A soft floor: the low shore plain keeps its swells instead of being cut level at 0. */
+    const v0 = a[k]! + (SWELL / (1 + 3 * calm[k]! * calm[k]!)) * w[k]! * swell(box[0] + i * cell, box[1] + j * cell);
+    out[k] = ((v0 + Math.sqrt(v0 * v0 + 0.01)) / 2) * Math.min(1, w[k]! * 2);
   }
   const at = (g: Float32Array, x: number, y: number): number => {
     const fx = Math.max(0, Math.min(nx - 1.000001, (x - box[0]) / cell)), fy = Math.max(0, Math.min(ny - 1.000001, (y - box[1]) / cell));
@@ -379,8 +392,10 @@ export function reliefFromFields(f: ReliefFields, box: Box, hs: number, seed = 0
     m[j * nx + i] = f.chain !== undefined ? 0 : (f.regionElevation.get(f.leaf[l] ?? '') ?? 0);
   }
   const terraces = stair ? slopeStrips(h, lab, nx, ny, cell, SLOPE_MAX / ampRefOf(S, hs), f.keep ?? [], box, f.seat) : boxBlur(h, nx, ny, Math.max(1, Math.round((FIELD_BLUR * S) / cell / 0.8)));
-  const flow = stair && flowing && f.seat !== undefined && f.seat.length > 0;
-  const hb = flow ? flowingGround(terraces, lab, nx, ny, cell, S, f.seat!, box, seed) : terraces;
+  /* Everything that stands (towers, hubs, their houses) keeps its height, so close footprints still share theirs. */
+  const stand = f.keep !== undefined && f.keep.length > 0 ? f.keep : f.seat ?? [];
+  const flow = stair && flowing && stand.length > 0;
+  const hb = flow ? flowingGround(terraces, lab, nx, ny, cell, S, stand, box, seed) : terraces;
   /* Owner 2026-12-20 (screenshot: cut flat tops with jagged rims on the coast): past the fields the continued terraces melt into one
      rounded shore — blurred over half a spacing, fully from a third of a spacing past the last field. */
   if (stair && !flow) {

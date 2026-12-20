@@ -10,7 +10,7 @@ import type { Scene } from '../wmScene';
 import type { Lines } from '../wmTypes';
 import { cellAt, pathTo, type RgCell, type RgInput, type RgMap } from './rgBuild';
 import { fieldAt, seaAt } from './rgFields';
-import { FLAT, FULL, sharesOf, type ChainMark, type HubMark, type RegionBadge, type RegionBuilding, type RegionLayer, type RouteMark, type StopMark } from './rgDraw';
+import { FLAT, FULL, sharesOf, type ChainMark, type HubMark, type MusterMark, type RegionBadge, type RegionBuilding, type RegionLayer, type RouteMark, type StopMark } from './rgDraw';
 import { chainOf, helperFigures, helperOf, walkOf, wayOf, type HelperState } from './rgEffort';
 import type { Island, LayerAnchor } from './rgIsland';
 import type { MapLayers } from './rgLayers';
@@ -493,7 +493,9 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
     areas, edges: island.edges, focusEdges, connectors, buildings, roads, routes, stops, dimmed, wanderers: everyRoute.filter((rt) => rt.kind === 'story'),
     level, start: island.home, heights: heightsOf(island, at), pickTowers, pickRoads: level === 2, lanesShown, junctionsShown, nameable,
     dimLanes: null, namePrio, nameBudget: level === 1 ? NAME_BUDGET_L1 : NAME_BUDGET_L2,
-    attackable, faintLanes: level > 0, chain, relief: o.relief !== false, hubs, docks: docksOf(island, layers, item),
+    attackable, faintLanes: level > 0, chain,
+    muster: at === null || chain !== null || tower !== null || item !== null || told !== null || o.station === true ? null : musterOf(island, at, o.conquered, begun),
+    relief: o.relief !== false, hubs, docks: docksOf(island, layers, item),
     ...(o.onGround === undefined ? {} : { onGround: o.onGround }), ...(o.onBuilding === undefined ? {} : { onBuilding: o.onBuilding }),
     ...(o.onPoint === undefined ? {} : { onPoint: o.onPoint }), ...(o.onPin === undefined ? {} : { onPin: o.onPin }), ...(o.towerLabel === undefined ? {} : { towerLabel: o.towerLabel }),
     ...(o.owner === undefined ? {} : { owner: o.owner })
@@ -525,6 +527,34 @@ const chainAbove = (tower: string, buildsOf: ((id: string) => readonly string[])
  * Round 5 — the chosen tower's foundation as the renderer draws it: every prerequisite link within it (world points), the links to
  * its dependants, and its helpers — one figure per tower below (capped, shares kept), nearest first, each with its way.
  */
+/** Which of the `open` towers (nearest first) send a man: per state every `per`-th, still nearest first. */
+function menOf(open: readonly string[], stateOf: (id: string) => HelperState): { readonly men: string[]; readonly per: number } {
+  const { figures, per } = helperFigures(open.map(stateOf)), used = new Map<HelperState, number>(), men = new Set<string>();
+  for (const st of figures) {
+    const k = used.get(st) ?? 0, list = open.filter((id) => stateOf(id) === st);
+    used.set(st, k + 1);
+    men.add(list[Math.min(list.length - 1, k * per)]!);
+  }
+  return { men: open.filter((id) => men.has(id)), per };
+}
+
+/** The men of a selected region or group of regions: one per tower in it not conquered yet, walking over the centres between. */
+export function musterOf(island: Island, key: string, conquered: (id: string) => boolean, begun: (id: string) => boolean): MusterMark | null {
+  const hub = island.hubs.get(key), node = island.map.nodes.get(key);
+  if (hub === undefined || node === undefined) return null;
+  const far = (id: string) => { const p = island.pos.get(id)!; return Math.hypot(p[0] - hub.x, p[1] - hub.y); };
+  const open = node.towers.filter((id) => !conquered(id) && island.pos.has(id)).map((id) => [far(id), id] as const).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1)).map((x) => x[1]);
+  const state = (id: string) => helperOf(false, begun(id));
+  const { men, per } = menOf(open, state);
+  const helpers = men.map((id) => {
+    const leaf = island.map.leafOf.get(id) ?? key, path: number[] = [...island.pos.get(id)!], up = pathTo(island.map, leaf);
+    for (let i = up.length - 1; i > up.indexOf(key); i -= 1) { const h = island.hubs.get(up[i]!); if (h !== undefined) path.push(h.x, h.y); }
+    path.push(hub.x, hub.y);
+    return { id, state: state(id), path, near: leaf === key };
+  });
+  return helpers.length === 0 ? null : { key, at: [hub.x, hub.y], ring: hub.ring, helpers, per };
+}
+
 export function chainMarkOf(island: Island, tower: string, needsOf: (id: string) => readonly string[], buildsOf: (id: string) => readonly string[], conquered: (id: string) => boolean, begun: (id: string) => boolean, wayOnGround = false): ChainMark | null {
   const at = island.pos.get(tower);
   if (at === undefined) return null;
@@ -545,19 +575,9 @@ export function chainMarkOf(island: Island, tower: string, needsOf: (id: string)
   /* Feedback 2026-12-19 (phone, point 8): figures walk only from towers NOT yet conquered (what is still to be done below); the
      counts in the panel stay over all of them. */
   const open = below.filter((id) => !conquered(id));
-  const { figures, per } = helperFigures(open.map((id) => stateOf.get(id)!));
-  /* Which towers walk: per state the nearest ones, every `per`-th. */
-  const pool = new Map<HelperState, string[]>([['full', []], ['half', []], ['hollow', []]]);
-  for (const id of open) pool.get(stateOf.get(id)!)!.push(id);
-  const used = new Map<HelperState, number>([['full', 0], ['half', 0], ['hollow', 0]]);
-  const helpers = figures.map((st) => {
-    const k = used.get(st)!; used.set(st, k + 1);
-    const list = pool.get(st)!;
-    const id = list[Math.min(list.length - 1, k * per)]!;
-    return { id, state: st, path: walkOf(ch, id).flatMap((t) => { const q = P(t); return q === undefined ? [] : [q[0], q[1]]; }) };
-  });
-  const counts = { full: all.filter((x) => x === 'full').length, half: all.filter((x) => x === 'half').length, hollow: all.filter((x) => x === 'hollow').length };
+  const { men, per } = menOf(open, (id) => stateOf.get(id)!);
   const direct = new Set(needsOf(tower));
-  const done = below.filter((id) => conquered(id)).map((id) => { const q = P(id)!; return { x: q[0], y: q[1], near: direct.has(id) }; });
-  return { tower, at, links, helpers, done, per, counts, wayOnGround };
+  const helpers = men.map((id) => ({ id, state: stateOf.get(id)!, path: walkOf(ch, id).flatMap((t) => { const q = P(t); return q === undefined ? [] : [q[0], q[1]]; }), near: direct.has(id) }));
+  const counts = { full: all.filter((x) => x === 'full').length, half: all.filter((x) => x === 'half').length, hollow: all.filter((x) => x === 'hollow').length };
+  return { tower, at, links, helpers, per, counts, wayOnGround };
 }

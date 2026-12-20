@@ -102,7 +102,7 @@
     "badge": "badge — conquered (full), begun (half), not discovered (ring): three shares summing to 100%; then fading, labs, routes, paths",
     "relief": "height — what lies below a topic: lowland near Start = foundations, highland = topics with many prerequisites (the same for everyone); a region reads as a massif",
     "ready": "bright dot — ready to attack (everything below it conquered)",
-    "helpers": "the wall round the chosen tower: each man comes from a tower below that you have not conquered yet and builds his part — a low part: begun, a gap: conquered, a second wall: more lies below. Conquer his tower and his part is gone",
+    "helpers": "the wall round the chosen tower or the centre of the chosen region: each man comes from a tower below it or in that region that you have not conquered yet and builds his part of the ring — between two posts. The more towers are still missing, the higher the wall and the more rings; pale stone: already begun. Conquer his tower and he no longer comes",
     "roleStructure": "grey-blue — ground, regions, prerequisites, self-study roads (quiet)",
     "roleChain": "lighter grey-blue — what the chosen tower rests on (solid), what builds on it (dashed)",
     "roleKnowledge": "cyan — knowledge: conquered bright, discovered dim; progress rings",
