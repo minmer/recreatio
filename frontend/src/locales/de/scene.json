@@ -6,7 +6,7 @@
     "singular": "Nicht berechenbar"
   },
   "connect": {
-    "hint": "Von einem Punkt zum anderen ziehen, um sie zu verbinden (oder beide antippen). Eine Verbindung antippen, um sie zu entfernen.",
+    "hint": "Von einem Punkt zum anderen ziehen, um sie zu verbinden (oder beide antippen). Zum Entfernen ein Teil oder eine Verbindung antippen, dann × oder Entf.",
     "kind": "Was gezeichnet wird",
     "noKind": "Diese Art von Verbindung gibt es nicht.",
     "notAllowed": "Diese Verbindung darf hier nicht gezeichnet werden.",
@@ -65,7 +65,8 @@
     "renew": "Gegen ein neues tauschen",
     "turn": "Drehen",
     "put": "Legen in …",
-    "toBox": "Zurück in den Kasten"
+    "toBox": "Zurück in den Kasten",
+    "remove": "Entfernen"
   },
   "check": {
     "button": "Prüfen",

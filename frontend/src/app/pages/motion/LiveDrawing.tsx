@@ -35,7 +35,7 @@
 
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react';
 
-import { tIn, useLang } from '../../core/i18n';
+import { tIn, useLang, useT } from '../../core/i18n';
 import { toNum } from './expr';
 import type { Drawing } from './drawing';
 import { usePhase, useReducedMotion } from './MotionBox';
@@ -104,6 +104,9 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   const panel = useRef<HTMLDivElement | null>(null);
   const say = useRef<HTMLParagraphElement | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
+  /* 2026-12-20 — the × on the chosen part of a scene. */
+  const cross = useRef<HTMLButtonElement | null>(null);
+  const t = useT();
   const phase = usePhase(svg);
   const reduced = useReducedMotion();
   const lang = useLang();
@@ -138,6 +141,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   /* Der Bau der Welt — ändert er sich (ein Ding mehr, eines weniger), wird das Gerüst neu gebaut. */
   const worldVersion = program.world?.version ?? 0;
   const selected = program.world?.selected ?? null;
+  const chosenThing = selected === null ? undefined : program.world?.get(selected);
+  const removable = !still && !locked && program.world?.scene != null && chosenThing !== undefined && program.world.canRemove(chosenThing);
   const built = useMemo(
     () => buildDrawing(drawing, program, prefix, still),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -304,6 +309,37 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       box.current?.classList.toggle('is-zoomed', built.cameras.some((c) => c.at.z > 1.001));
     }
 
+    /*
+     * 2026-12-20 — THE × ON THE CHOSEN PART: at the top right corner of a part, in the middle of a connection; it follows the
+     * part while it moves and the camera, and goes when the part is outside the picture.
+     */
+    const placeCross = () => {
+      const btn = cross.current;
+      if (btn === null) return;
+      const id = world?.selected ?? null;
+      const g = id === null ? null : root.querySelector<SVGGElement>(`[data-thing="${id}"]`);
+      const inner = btn.parentElement;
+      let at: readonly [number, number] | null = null;
+      if (g !== null && inner !== null) {
+        const line = g.querySelector<SVGGeometryElement>('.sc-link-hit');
+        const m = line?.getScreenCTM() ?? null;
+        if (line !== null && m !== null && typeof line.getTotalLength === 'function') {
+          const p = line.getPointAtLength(line.getTotalLength() / 2);
+          at = [m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f];
+        } else {
+          const r = (g.querySelector('.lv-hit') ?? g).getBoundingClientRect();
+          if (r.width > 0 || r.height > 0) at = [r.right, r.top];
+        }
+        const pic = root.getBoundingClientRect();
+        if (at !== null && (at[0] < pic.left - 1 || at[0] > pic.right + 1 || at[1] < pic.top - 1 || at[1] > pic.bottom + 1)) at = null;
+      }
+      btn.hidden = at === null;
+      if (at === null || inner === null) return;
+      const base = inner.getBoundingClientRect();
+      btn.style.left = `${Math.round(at[0] - base.left)}px`;
+      btn.style.top = `${Math.round(at[1] - base.top)}px`;
+    };
+
     const paint = () => {
       const changed = program.takeChanged();
       if (traced) { changed.add('#trace'); traced = false; }
@@ -322,6 +358,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       if (changed.has('#world')) sync.marks();
       if (scene !== null && changed.size > 0) for (const hear of listeners.current) hear();
       syncSaid();
+      placeCross();
     };
 
     /* Alles einmal schreiben — vor dem ersten Bild (Layout-Effekt). */
@@ -706,6 +743,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         event.preventDefault();
         const id = thing.dataset.thing ?? '';
         shop?.select(id);
+        /* 2026-12-20 — the chosen part takes the keyboard: Del removes it, Esc lets go. */
+        if (scene !== null) (thing as SVGElement).focus({ preventScroll: true });
         gesture = { kind: 'thing', id, pointer: event.pointerId, x0: event.clientX, y0: event.clientY, moved: false, live: false };
         root.setPointerCapture?.(event.pointerId);
         changedWorld();
@@ -855,6 +894,9 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       if (el !== null) { event.preventDefault(); runTap(el); }
     };
 
+    const typing = (target: EventTarget | null): boolean =>
+      target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+
     /** Mit der Tastatur: Pfeile bewegen einen Griff (ein Ding), Eingabe und Leertaste drücken, Entf entfernt, Strg+Z nimmt zurück. */
     const onKey = (event: KeyboardEvent) => {
       if (locked) return;
@@ -866,6 +908,11 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         if (event.key === 'y' || event.key === 'Y' || event.shiftKey) shop?.redo(); else shop?.undo();
         changedWorld();
         return;
+      }
+      /* 2026-12-20 — Del removes the chosen part wherever the focus is in the drawing — except in a field one writes into. */
+      if ((event.key === 'Delete' || event.key === 'Backspace') && world !== null && world.selected !== null && !typing(event.target)) {
+        const chosen = world.get(world.selected);
+        if (chosen !== undefined && world.canRemove(chosen)) { event.preventDefault(); event.stopPropagation(); shop?.removeThing(chosen); changedWorld(); return; }
       }
       const field = closest(event.target, '[data-field]');
       if (field !== null && (event.key === 'Enter' || event.key === ' ')) {
@@ -980,17 +1027,27 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     });
 
     /* 2026-12-18 — a card dragged from the panel onto a slot of the drawing */
+    const panelEl = panel.current;
     let cardDrag: { readonly held: string; readonly pointer: number; readonly x0: number; readonly y0: number; readonly words: string; ghost: HTMLElement | null } | null = null;
+    /* What is dragged out of the box follows the finger as a small card — only what lies in THIS panel (the question card around it
+       also carries "data-card"), and it never stays behind: a lost release (a list that opened, another window) ends the drag. */
+    const endCardDrag = () => {
+      cardDrag?.ghost?.remove();
+      cardDrag = null;
+      markPlace(null);
+    };
     const onCardDown = (event: PointerEvent) => {
+      endCardDrag();
       const b = closest(event.target, '[data-card], [data-held]');
-      if (b === null || locked || event.button > 0) return;
+      if (b === null || locked || event.button > 0 || panelEl === null || !panelEl.contains(b)) return;
       const card = b.getAttribute('data-card');
       cardDrag = { held: card === null ? b.getAttribute('data-held') ?? '' : `card:${card}`, pointer: event.pointerId, x0: event.clientX, y0: event.clientY, words: b.textContent ?? '', ghost: null };
     };
-    /* What is dragged out of the box follows the finger as a small card; the place under it lights up. */
+    /* The place under it lights up. */
     const onCardMove = (event: PointerEvent) => {
       const d = cardDrag;
       if (d === null || d.pointer !== event.pointerId) return;
+      if (event.pointerType === 'mouse' && event.buttons === 0) { endCardDrag(); return; }
       if (d.ghost === null) {
         if (Math.hypot(event.clientX - d.x0, event.clientY - d.y0) < 6) return;
         d.ghost = document.createElement('div');
@@ -1028,13 +1085,14 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       paint();
       wake();
     };
-    const panelEl = panel.current;
     if (scene !== null && (scene.spec.cards.length > 0 || scene.spec.parts.length > 0 || world!.spec.things.some((t) => t.scene?.tray === true)) && !still) {
       panelEl?.addEventListener('pointerdown', onCardDown);
       window.addEventListener('pointermove', onCardMove);
       window.addEventListener('pointerup', onCardUp);
       window.addEventListener('pointercancel', onCardUp);
+      window.addEventListener('blur', endCardDrag);
     }
+    window.addEventListener('resize', placeCross);
     if (clock !== null) program.set('step', clock.step());
 
     engine.current = {
@@ -1052,7 +1110,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       input,
       press,
       act,
-      refresh: () => { sync.world(null); sync.marks(); },
+      refresh: () => { sync.world(null); sync.marks(); placeCross(); },
       sceneStep: (pos, fly) => { applyScene(pos, fly); paint(); },
       setKind: (kind) => { if (scene !== null && scene.drawKinds().includes(kind)) { scene.drawKind = kind; for (const hear of listeners.current) hear(); } },
       dropCard: (slot) => slotTap(slot),
@@ -1086,6 +1144,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       window.removeEventListener('pointermove', onCardMove);
       window.removeEventListener('pointerup', onCardUp);
       window.removeEventListener('pointercancel', onCardUp);
+      window.removeEventListener('blur', endCardDrag);
+      window.removeEventListener('resize', placeCross);
       cardDrag?.ghost?.remove();
       for (const off of offs) off();
       engine.current = null;
@@ -1136,6 +1196,10 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
           {built.defs.length > 0 && <defs>{built.defs}</defs>}
           {built.nodes}
         </svg>
+        {removable && (
+          <button ref={cross} type="button" className="sc-x" hidden aria-label={t('scene.tools.remove')}
+            onPointerDown={(e) => e.stopPropagation()} onClick={() => engine.current?.act({ type: 'remove', id: selected! })}>×</button>
+        )}
         {writing !== null && !locked && program.world?.scene != null && (
           <SceneField key={`${writing.id}.${writing.name}`} program={program} at={writing} svg={svg} onNext={setWriting}
             onWrite={(said) => engine.current?.tool({ type: 'write', id: writing.id, name: writing.name, said })} />

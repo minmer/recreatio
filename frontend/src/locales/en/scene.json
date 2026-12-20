@@ -6,7 +6,7 @@
     "singular": "Cannot be computed"
   },
   "connect": {
-    "hint": "Drag from one point to another to connect them (or tap both). Tap a connection to remove it.",
+    "hint": "Drag from one point to another to connect them (or tap both). To remove a part or a connection: tap it, then × or Del.",
     "kind": "What to draw",
     "noKind": "This kind of connection does not exist.",
     "notAllowed": "This connection may not be drawn here.",
@@ -65,7 +65,8 @@
     "renew": "Replace with a new one",
     "turn": "Turn",
     "put": "Put into …",
-    "toBox": "Back to the box"
+    "toBox": "Back to the box",
+    "remove": "Remove"
   },
   "check": {
     "button": "Check",

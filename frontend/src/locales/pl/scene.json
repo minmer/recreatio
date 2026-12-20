@@ -6,7 +6,7 @@
     "singular": "Nie da się policzyć"
   },
   "connect": {
-    "hint": "Przeciągnij od jednego punktu do drugiego, aby je połączyć (albo stuknij oba). Stuknij połączenie, aby je usunąć.",
+    "hint": "Przeciągnij od jednego punktu do drugiego, aby je połączyć (albo stuknij oba). Aby usunąć część lub połączenie: stuknij je, potem × albo Delete.",
     "kind": "Co rysujesz",
     "noKind": "Takiego rodzaju połączenia nie ma.",
     "notAllowed": "Tego połączenia nie wolno tu rysować.",
@@ -65,7 +65,8 @@
     "renew": "Wymień na nową",
     "turn": "Obróć",
     "put": "Włóż do …",
-    "toBox": "Z powrotem do skrzynki"
+    "toBox": "Z powrotem do skrzynki",
+    "remove": "Usuń"
   },
   "check": {
     "button": "Sprawdź",
