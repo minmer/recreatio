@@ -1681,6 +1681,9 @@
     "note": {
       "label": "Notiz",
       "says": "Wozu es gut ist, in einem Satz"
+    },
+    "locator": {
+      "says": "Wo in der Quelle, z. B. \"S. 23\" — Besucher sehen es bei der Angabe"
     }
   },
   "parallelItem": {

@@ -141,7 +141,7 @@ export function CaptureMode({ desk }: { desk: SermonDesk }) {
           <button type="button" className="wk-btn" disabled={busy !== null} onClick={() => input.current?.click()}>{t('sermons.capture.choose')}</button>
           <button type="button" className="wk-btn wk-btn-line" disabled={busy !== null} onClick={() => { setSaved([]); setRows((was) => [...was, empty(new Date().toLocaleDateString('sv-SE'))]); }}>{t('sermons.capture.blank')}</button>
         </div>
-        <p className="wk-hint">{t('sermons.capture.hint')}</p>
+        <small>{t('sermons.capture.hint')}</small>
       </div>
 
       {rows.length > 0 && (
@@ -155,7 +155,7 @@ export function CaptureMode({ desk }: { desk: SermonDesk }) {
                   <label className="wk-field is-wide"><span>{t('common.title')}</span><input value={r.title} placeholder={day === null ? '' : litDayName(day.key, day.title)} onChange={(e) => change(r.id, { title: e.target.value })} /></label>
                   <label className="wk-field"><span>{t('common.date')}</span>
                     <input type="date" value={r.date} onChange={(e) => change(r.id, { date: e.target.value, sure: true, kinds: kindOfDate(e.target.value), litDay: '', litCycle: '' })} />
-                    {!r.sure && <small className="wk-hint">{t('sermons.capture.fileDate')}</small>}
+                    {!r.sure && <small className="sm-missing">{t('sermons.capture.fileDate')}</small>}
                   </label>
                   <label className="wk-field"><span>{t('sermons.fields.place')}</span><input value={r.place} list="sm-places" onChange={(e) => change(r.id, { place: e.target.value })} /></label>
                   <label className="wk-field"><span>{t('sermons.fields.occasion')}</span><input value={r.occasion} onChange={(e) => change(r.id, { occasion: e.target.value })} /></label>

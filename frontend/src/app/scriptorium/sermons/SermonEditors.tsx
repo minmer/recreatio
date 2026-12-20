@@ -45,14 +45,13 @@ export function ProposalMark({ onCheck, readOnly }: { onCheck: () => void; readO
 }
 
 /** Ein Abschnitt des Formulars — mit der Marke, wenn eines seiner Felder ein ungeprüfter Vorschlag ist. */
-export function Part({ title, kind, data, set, fields, readOnly, hint, children }: {
+export function Part({ title, kind, data, set, fields, readOnly, children }: {
   title: string;
   kind: string;
   data: EntryData;
   set: SetData;
   fields: readonly string[];
   readOnly: boolean;
-  hint?: string;
   children: ReactNode;
 }) {
   const open = uncheckedOf(kind, data).fields.filter((f) => fields.includes(f));
@@ -65,7 +64,6 @@ export function Part({ title, kind, data, set, fields, readOnly, hint, children 
   return (
     <section className={open.length > 0 ? 'sm-edit is-proposed' : 'sm-edit'} data-sermon-edit={fields.join(' ')}>
       <h3 className="sm-edit-title">{title}{open.length > 0 && <ProposalMark onCheck={check} readOnly={readOnly} />}</h3>
-      {hint !== undefined && <p className="wk-hint">{hint}</p>}
       {children}
     </section>
   );
@@ -127,7 +125,7 @@ export function DayFields({ desk, date, day, cycle, readOnly, onChange }: { desk
         </select>
       </label>
       {day === '' && sunday !== null && !readOnly && (
-        <p className="wk-hint">{t('sermons.day.saturday')} <button type="button" className="wk-link-btn" onClick={() => onChange(sunday.key, sunday.cycle)}>{litDayName(sunday.key, sunday.title)}</button></p>
+        <p className="sm-day-offer">{t('sermons.day.saturday')} <button type="button" className="wk-link-btn" onClick={() => onChange(sunday.key, sunday.cycle)}>{litDayName(sunday.key, sunday.title)}</button></p>
       )}
     </div>
   );
@@ -243,6 +241,7 @@ export function MaterialsEditor({ desk, data, set, commit, readOnly }: { desk: S
               {(kind === 'source' || kind === 'text') && (
                 <RefPicker store={desk.store} kinds={kind === 'source' ? SOURCES : TEXTS} value={ids(m, 'ref')} multiple={false} busy={readOnly} canMake={false} onChange={(next) => list.change(i, { ref: next[0] ?? '' })} />
               )}
+              {kind === 'source' && <input value={str(m, 'locator')} disabled={readOnly} placeholder={t('libraryKinds.sourceItem.locator.label')} aria-label={t('libraryKinds.sourceItem.locator.label')} onChange={(e) => list.change(i, { locator: e.target.value })} />}
               {kind !== 'source' && kind !== 'text' && file === null && (
                 <input type="url" value={str(m, 'url')} disabled={readOnly} aria-label={t('sermons.material.url')} onChange={(e) => list.change(i, { url: e.target.value })} />
               )}
@@ -307,17 +306,16 @@ export function CorrectionsEditor({ data, set, now, onSeek, readOnly }: { data: 
               {str(c, 'at') !== '' && <button type="button" className="wk-link-btn" onClick={() => onSeek(str(c, 'at'))} aria-label={t('scriptorium.sermon.playFrom', { time: str(c, 'at') })}>▶</button>}
               <Choice value={str(c, 'kind')} options={CORRECTION_KINDS} label={t('sermons.correction.kind')} readOnly={readOnly} onChange={(v) => list.change(i, { kind: v })} />
             </div>
-            <input value={str(c, 'quote')} disabled={readOnly} placeholder={t('sermons.correction.quote')} aria-label={t('sermons.correction.quote')} onChange={(e) => list.change(i, { quote: e.target.value })} />
-            <textarea rows={2} value={str(c, 'was')} disabled={readOnly} placeholder={t('sermons.correction.was')} aria-label={t('sermons.correction.was')} onChange={(e) => list.change(i, { was: e.target.value })} />
-            <textarea rows={2} value={str(c, 'right')} disabled={readOnly} placeholder={t('sermons.correction.right')} aria-label={t('sermons.correction.right')} onChange={(e) => list.change(i, { right: e.target.value })} />
+            <label className="wk-field"><span>{t('sermons.correction.quote')}</span><input value={str(c, 'quote')} disabled={readOnly} onChange={(e) => list.change(i, { quote: e.target.value })} /></label>
+            <label className="wk-field"><span>{t('sermons.correction.was')}</span><textarea rows={2} value={str(c, 'was')} disabled={readOnly} onChange={(e) => list.change(i, { was: e.target.value })} /></label>
+            <label className="wk-field"><span>{t('sermons.correction.right')}</span><textarea rows={2} value={str(c, 'right')} disabled={readOnly} onChange={(e) => list.change(i, { right: e.target.value })} /></label>
           </ItemBox>
         ))}
       </ul>
       {!readOnly && (
         <div className="wk-actions">
           {/* `onMouseDown`: die Markierung im Transkript bleibt, bis sie gelesen ist. */}
-          <button type="button" className="wk-btn wk-btn-line wk-btn-small" onMouseDown={(e) => e.preventDefault()} onClick={() => list.add({ kind: 'error', ...(time() === '' ? {} : { at: time() }), ...(marked() === '' ? {} : { quote: marked() }) })}>{t('sermons.correction.add')}</button>
-          <span className="wk-hint">{t('sermons.correction.hint')}</span>
+          <button type="button" className="wk-btn wk-btn-line wk-btn-small" title={t('sermons.correction.hint')} onMouseDown={(e) => e.preventDefault()} onClick={() => list.add({ kind: 'error', ...(time() === '' ? {} : { at: time() }), ...(marked() === '' ? {} : { quote: marked() }) })}>{t('sermons.correction.add')}</button>
         </div>
       )}
     </>
@@ -378,7 +376,6 @@ export function SharedForm({ desk, entry, readOnly }: { desk: SermonDesk; entry:
       )) : part(t('sermons.shared.only'), ['tags'], (
         <>
           <TagsInput label={t('sermons.fields.audience')} value={tagsOf(data, 'tags')} options={AUDIENCES} disabled={readOnly} onChange={(next) => set({ tags: next })} />
-          <p className="wk-hint">{t('sermons.shared.onlyHint')}</p>
         </>
       ))}
     </div>

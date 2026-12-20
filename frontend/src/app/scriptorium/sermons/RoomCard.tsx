@@ -36,6 +36,8 @@ import type { OpenFile } from './SermonPlayer';
 import type { WorkModel, WorkNode } from '../work/workModel';
 
 const PAGE = 40;
+/** Punkte einer Liste in einer Zeile: „Wolno płakać · Przygotowane mieszkanie". */
+const inOneLine = (text: string): string => text.trim().replace(/^(\d+[.)]|[-*])\s+/, '').replace(/\n+\s*(\d+[.)]|[-*])\s+/g, ' · ');
 const sameWord = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 interface Where { readonly open: string | null; readonly moment: number | null; readonly delivery: string | null; readonly view: RoomView | null; readonly filter: RoomFilter }
@@ -228,7 +230,7 @@ const metaOf = (s: Sermon, t: T, day: boolean): string => [
 
 export function Row({ sermon: s, lead, onOpen, day = true, name = '' }: { sermon: Sermon; lead: boolean; onOpen: (id: string) => void; day?: boolean; name?: string }) {
   const t = useT();
-  const says = lead ? excerpt(str(s.text.data, 'konspekt') || str(s.text.data, 'summary') || str(s.main?.data ?? {}, 'summary'), 180) : '';
+  const says = lead ? excerpt(inOneLine(str(s.text.data, 'konspekt') || str(s.text.data, 'summary') || str(s.main?.data ?? {}, 'summary')), 180) : '';
   return (
     <li>
       <button type="button" className="sm-row" onClick={() => onOpen(s.id)} data-sermon-row={s.id}>
@@ -262,7 +264,7 @@ function Series({ model, room, rows, onOpen, onWhole, open = false }: { model: W
       </li>
     );
   };
-  const says = excerpt(str(p, 'intro') || str(p, 'konspekt'), open ? 600 : 220);
+  const says = excerpt(inOneLine(str(p, 'intro') || str(p, 'konspekt')), open ? 600 : 220);
   return (
     <section className="sm-series" data-sermon-series={model.project.id}>
       <h3 className="sm-group-title">{onWhole === undefined ? str(p, 'title') : <button type="button" className="sm-way" onClick={onWhole}>{str(p, 'title') || t('common.untitled')}</button>}</h3>

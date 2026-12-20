@@ -3931,3 +3931,26 @@ AI collapsed … questions and decisions in a different part so that I can quick
 - Checks: `app-work-review-check.mjs` now 86 (order, open/closed, folded conversation, mark, answer), `app-work-check.mjs`
   9e (the mark through the real import).
 - Not built: a text change by the AI does not set the mark (the read state of the text already shows it as unread).
+
+## C56 — Sermons: record, describe, place, tag, publish (2026-12-20)
+
+Owner's prompt "Sermons: record, describe, place in structures, tag and publish". Design, the owner's decisions and the
+reasons for the own ones: SCRIPTORIUM.md, "Sermons".
+- **No migration.** New fields in sealed entries and one new kind `publication` (`libraryKinds.ts`). Project types `retreat`,
+  `roraty`; shared fields on `project` and `node`; tags, Konspekt, materials, parallels on `text`; recordings and
+  corrections on `delivery`.
+- `scriptorium/sermons/` (new): model, capture, transcript, liturgical day, structure, proposals, publishing, room, prompt,
+  MCP brief, the tab *Kazania* with five modes, `SermonPage`, `RoomCard`. `ui/TagsInput.tsx`, `styles/sermon-room.css`, page part
+  `sermons`, locale file `sermons`.
+- Extended: `scriptoriumJson.ts` (proposals on import, a chapter on sermons in the description), `WritingEditor` (box "Kazanie"),
+  `DeliveryForm` (files as recordings), `TextForm`, `refIndex.ts`, `markupView.tsx` (a withheld source), `cogita/kinds.ts`.
+- MCP: `get_sermons`; `SNAPSHOT_FORMAT` 3 (section `sermons`); formats `example-sermon-*`. Regenerated ImportFormats.json and
+  ImportCheck.js.
+- Checks: `app-sermon-check.mjs` (82, the four cases of the prompt), `app-ai-snapshot-check.mjs`, Api.Tests 905. The screens were
+  looked at in a headless browser over the four cases without a service (phone, desktop, dark).
+- Not tested against a running service: copying real files on publishing and the upload of recordings (the same upload as
+  in *Wygłoszenie* until now).
+- Limits: 50 MB per file (a longer recording by its address); the room loads all editions of a Scriptorium at once; the
+  calendar has no lectionary, so readings are typed or proposed.
+- Deploy: the API (MCP tool, formats, bundle) and the site. Snapshots rebuild themselves (format 3). Visitors see the room
+  once a public area has a Scriptorium and a page has the module „Lektorium".

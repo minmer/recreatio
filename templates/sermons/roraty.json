@@ -1,0 +1,485 @@
+{
+  "format": "recreatio/scriptorium",
+  "version": 1,
+  "name": "Przykład: Roraty, 20 dni jednej historii",
+  "entries": [
+    {
+      "kind": "project",
+      "key": "roraty-2026",
+      "data": {
+        "projectType": "roraty",
+        "title": "Lampa Tobiasza",
+        "kinds": [
+          "roraty"
+        ],
+        "topics": [
+          "światło"
+        ],
+        "intro": "Chłopiec niesie lampę przez dwadzieścia wiosek i nie może dać jej zgasnąć.",
+        "konspekt": "Każdego dnia jedna wioska, jedno spotkanie, jedna kropla oliwy.",
+        "levels": [
+          {
+            "name": "Dzień"
+          }
+        ],
+        "terms": [
+          {
+            "term": "Tobiasz",
+            "kind": "character",
+            "says": "Ma dziesięć lat i boi się ciemności."
+          },
+          {
+            "term": "Babcia Anna",
+            "kind": "character",
+            "says": "Dała mu lampę."
+          },
+          {
+            "term": "lampa",
+            "kind": "symbol",
+            "says": "Wiara, którą się niesie dla innych."
+          }
+        ]
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/01/kazanie",
+      "data": {
+        "title": "Iskra",
+        "date": "2026-11-30",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 1: iskra. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/01",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 1,
+        "title": "Iskra",
+        "text": "@roraty-2026/01/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/02/kazanie",
+      "data": {
+        "title": "Puste naczynie",
+        "date": "2026-12-01",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 2: puste naczynie. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/02",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 2,
+        "title": "Puste naczynie",
+        "text": "@roraty-2026/02/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/03/kazanie",
+      "data": {
+        "title": "Oliwa",
+        "date": "2026-12-02",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 3: oliwa. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/03",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 3,
+        "title": "Oliwa",
+        "text": "@roraty-2026/03/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/04/kazanie",
+      "data": {
+        "title": "Cudzy płaszcz",
+        "date": "2026-12-03",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 4: cudzy płaszcz. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/04",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 4,
+        "title": "Cudzy płaszcz",
+        "text": "@roraty-2026/04/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/05/kazanie",
+      "data": {
+        "title": "Próg",
+        "date": "2026-12-04",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 5: próg. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/05",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 5,
+        "title": "Próg",
+        "text": "@roraty-2026/05/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/06/kazanie",
+      "data": {
+        "title": "Cisza",
+        "date": "2026-12-05",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 6: cisza. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/06",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 6,
+        "title": "Cisza",
+        "text": "@roraty-2026/06/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/07/kazanie",
+      "data": {
+        "title": "Mapa z dziurą",
+        "date": "2026-12-07",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 7: mapa z dziurą. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/07",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 7,
+        "title": "Mapa z dziurą",
+        "text": "@roraty-2026/07/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/08/kazanie",
+      "data": {
+        "title": "Śnieg",
+        "date": "2026-12-08",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 8: śnieg. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/08",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 8,
+        "title": "Śnieg",
+        "text": "@roraty-2026/08/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/09/kazanie",
+      "data": {
+        "title": "Dwoje drzwi",
+        "date": "2026-12-09",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 9: dwoje drzwi. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/09",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 9,
+        "title": "Dwoje drzwi",
+        "text": "@roraty-2026/09/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/10/kazanie",
+      "data": {
+        "title": "List",
+        "date": "2026-12-10",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 10: list. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/10",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 10,
+        "title": "List",
+        "text": "@roraty-2026/10/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/11/kazanie",
+      "data": {
+        "title": "Wiatr",
+        "date": "2026-12-11",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 11: wiatr. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/11",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 11,
+        "title": "Wiatr",
+        "text": "@roraty-2026/11/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/12/kazanie",
+      "data": {
+        "title": "Most",
+        "date": "2026-12-12",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 12: most. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/12",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 12,
+        "title": "Most",
+        "text": "@roraty-2026/12/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/13/kazanie",
+      "data": {
+        "title": "Pożyczony chleb",
+        "date": "2026-12-14",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 13: pożyczony chleb. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/13",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 13,
+        "title": "Pożyczony chleb",
+        "text": "@roraty-2026/13/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/14/kazanie",
+      "data": {
+        "title": "Echo",
+        "date": "2026-12-15",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 14: echo. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/14",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 14,
+        "title": "Echo",
+        "text": "@roraty-2026/14/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/15/kazanie",
+      "data": {
+        "title": "Zgaszone okno",
+        "date": "2026-12-16",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 15: zgaszone okno. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/15",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 15,
+        "title": "Zgaszone okno",
+        "text": "@roraty-2026/15/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/16/kazanie",
+      "data": {
+        "title": "Ślady",
+        "date": "2026-12-17",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 16: ślady. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/16",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 16,
+        "title": "Ślady",
+        "text": "@roraty-2026/16/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/17/kazanie",
+      "data": {
+        "title": "Wspólny ogień",
+        "date": "2026-12-18",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 17: wspólny ogień. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/17",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 17,
+        "title": "Wspólny ogień",
+        "text": "@roraty-2026/17/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/18/kazanie",
+      "data": {
+        "title": "Pasterz bez stada",
+        "date": "2026-12-19",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 18: pasterz bez stada. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/18",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 18,
+        "title": "Pasterz bez stada",
+        "text": "@roraty-2026/18/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/19/kazanie",
+      "data": {
+        "title": "Gwiazda nisko",
+        "date": "2026-12-21",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 19: gwiazda nisko. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/19",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 19,
+        "title": "Gwiazda nisko",
+        "text": "@roraty-2026/19/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "roraty-2026/20/kazanie",
+      "data": {
+        "title": "Światło w dłoniach",
+        "date": "2026-12-22",
+        "audience": [
+          "children"
+        ],
+        "konspekt": "Dzień 20: światło w dłoniach. Co wczoraj zostało w lampie?"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "roraty-2026/20",
+      "data": {
+        "project": "@roraty-2026",
+        "order": 20,
+        "title": "Światło w dłoniach",
+        "text": "@roraty-2026/20/kazanie"
+      }
+    }
+  ]
+}

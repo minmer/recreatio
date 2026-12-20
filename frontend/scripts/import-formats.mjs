@@ -427,6 +427,13 @@ export async function formats() {
       text, whole: true
     });
   }
+  /* 2026-12-20 — die vier Fälle der Kazania (templates/sermons, aus scripts/sermon-cases.mjs) als ganze Beispiele des Formats „scriptorium". */
+  for (const [key, says] of [['niedziela', 'kazanie tylko z nagrania: transkrypcja, konspekt, sprostowania z czasem, tagi, materiał'], ['rekolekcje', 'rekolekcje 4 dni × 3 grupy i jedno kazanie tylko dla mężczyzn; części wspólne raz przy całości i przy dniu'], ['roraty', 'Roraty: 20 dni jednej historii, postacie i symbole raz'], ['pogrzeb', 'kazanie ogólne z cytatem ze źródła w Bibliotece']]) {
+    list.push({
+      id: `example-sermon-${key}`, group: 'Skryptorium', title: `Przykład kazań: ${key}`, what: `Gotowy dokument w formacie „scriptorium” — ${says} (treść wymyślona).`,
+      where: `Plik templates/sermons/${key}.json; w aplikacji: Skryptorium → „Import / eksport”.`, text: (await readFile(`../templates/sermons/${key}.json`, 'utf8')).replace(/\r\n/g, '\n'), whole: true
+    });
+  }
   const contextual = [
     { title: 'Tekst konkretnego dzieła', where: 'Biblioteka → dzieło → „Tekst źródła” → „Dodaj tekst (JSON)”.', why: 'Polecenie zawiera klucz i sposób liczenia miejsc tego dzieła; ogólny format to „source-text”.' },
     { title: 'Wygłoszenie z nagrania albo zapisu (Skryptorium)', where: 'Skryptorium → wygłoszenie → „Z nagrania albo zapisu — przez AI we własnym czacie”.', why: 'Polecenie zawiera plan wygłoszonego tekstu z identyfikatorami jego punktów; zwracany dokument ma format „scriptorium”.' },

@@ -1681,6 +1681,9 @@
     "note": {
       "label": "Notatka",
       "says": "Do czego się przyda, jednym zdaniem"
+    },
+    "locator": {
+      "says": "Gdzie w źródle, np. \"s. 23\" — odwiedzający widzą to przy opisie źródła"
     }
   },
   "parallelItem": {

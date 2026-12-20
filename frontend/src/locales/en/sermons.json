@@ -116,14 +116,11 @@
     "noDelivery": "Not preached yet, or nothing recorded.",
     "addDelivery": "Add recording or transcript",
     "another": "Preached again",
-    "files": "Date, place, files",
+    "files": "Files and addresses",
     "coverage": "Plan and what was said",
-    "konspektHint": "What it was about and how it was built — short.",
     "konspektPlaceholder": "1. Where we begin…\n2. …",
     "tags": "Tags",
-    "parallelsHint": "The same theme for others, a conference that went with it, a related text. Sermons on the same reading appear by themselves.",
-    "shared": "In a structure",
-    "sharedHint": "What is shared is written once, at the whole or at the day; visitors see it here too. Change it in “Organize”."
+    "shared": "In a structure"
   },
   "material": {
     "kind": "Kind of material",
@@ -163,8 +160,7 @@
     "terms": "Characters, symbols, key terms",
     "materials": "Shared materials",
     "tags": "Tags of the whole",
-    "only": "Only for",
-    "onlyHint": "For an extra sermon outside the days (e.g. only for men)."
+    "only": "Only for (an extra sermon outside the days)"
   },
   "ai": {
     "summary": "Prepare with an AI",
@@ -178,7 +174,7 @@
     "kinds": "no tags",
     "audience": "no audience",
     "day": "no liturgical day",
-    "readings": "readings not linked",
+    "readings": "no recognized readings",
     "unchecked": "proposals to check"
   },
   "organize": {
@@ -189,7 +185,6 @@
     "parts": "How many days or parts",
     "day": "Day",
     "audiences": "Separate sermons for",
-    "audiencesHint": "Each day gets a place for every audience; leave it empty for one sermon a day. More can be added later.",
     "make": "Create",
     "made": "Created",
     "sermonHere": "Sermon in this place",
@@ -395,7 +390,9 @@
     "mercy": "Divine Mercy Sunday",
     "easterOctave": "{weekday} in the Octave of Easter",
     "easterSunday": "{no} Sunday of Easter",
-    "easterWeekday": "{weekday}, {no} week of Easter"
+    "easterWeekday": "{weekday}, {no} week of Easter",
+    "adventFixed": "{date}, Advent",
+    "christmasFixed": "{date}, Christmas Time"
   },
   "feasts": {
     "roman_immaculate-conception": "Immaculate Conception",
@@ -441,6 +438,30 @@
       "quote": "exact words from the transcript",
       "was": "what is wrong",
       "right": "what is right"
+    }
+  },
+  "format": {
+    "guide": "## Sermons\n\nA sermon is a \"text\" with its \"delivery\" entries. The text may have no plan and no body: a recording is enough. Each thing has one place:\n- **text**: \"konspekt\" (what it was about and how it was built, short), \"kinds\", \"audience\", \"topics\", \"about\", \"readings\" (Scripture passages, e.g. \"J 6,24-35\"), \"litDay\" and \"litCycle\" (only when they differ from the day of the date), \"materials\" (links, files, sources, own texts) and \"parallels\" (other sermons that belong with it).\n- **delivery**: date, place, occasion, \"transcript\" (paragraphs beginning with their time, e.g. \"[2:35]\"), \"summary\", \"corrections\" — each with \"at\" (time), \"quote\" (the exact words of the transcript), \"was\", \"right\", \"kind\". Corrections are public.\n\n**A structure** (retreat, Roraty, series) is a \"project\" with \"node\" entries. What several sermons share is written ONCE, where it belongs — on the project (the whole) or on a node (the day): \"intro\", \"konspekt\", \"readings\", \"terms\" (characters, symbols, key terms), \"materials\". Every sermon below shows it; never copy it into the sermons.\n- A day with separate sermons for several audiences: the project has the dimension \"audience\", the day has \"split\": \"audience\", and below it stands one node per audience with \"variant\": \"children\" and so on.\n- A sermon only for some (e.g. men), without a counterpart: a node without \"variant\", with \"tags\": [\"men\"]. It is not counted as a day.\n- \"text\" of a node is the sermon that stands there; a node without it is a free place.\n\n**What an import changes is a proposal.** Konspekt, tags, corrections, materials, shared parts and the like are marked as not checked until the author checks them; unchecked things are never published. Materials, parallels and corrections that the document does not name stay as they are. Nothing is published by an import; \"publication\" entries cannot be imported.\n\n**Before you propose** (MCP): get_sermons shows the structures with their shared parts and free places, the tags already in use, what each sermon still lacks and what is already public. Use existing words for topics and existing ids (\"id\" or \"key\") for sermons and nodes.\n\nExample — a retreat with one day for two audiences and one sermon only for men:\n\n```json\n{example}\n```",
+    "example": {
+      "retreat": "Lent retreat: You know me",
+      "intro": "Four days with Psalm 139.",
+      "whole": "1. God knows me 2. I am not afraid 3. I answer",
+      "term": "to know",
+      "termSays": "In the Bible: to be close, not to have information.",
+      "children": "Children",
+      "adults": "Adults",
+      "day1": "Known",
+      "day1Core": "What both sermons of the day have in common.",
+      "men": "For men",
+      "title": "You have searched me",
+      "topic": "trust",
+      "konspekt": "1. A letter without a signature 2. Who knows me 3. The bread that remains",
+      "material": "Handout for home",
+      "transcript": "[0:00] Dear brothers and sisters…\n\n[6:12] And it was five thousand people on the mountain of temptation…",
+      "summary": "God knows me before I say a word.",
+      "quote": "on the mountain of temptation",
+      "was": "The mountain of temptation is a different place.",
+      "right": "The multiplication of the loaves took place on the other side of the Sea of Galilee."
     }
   }
 }

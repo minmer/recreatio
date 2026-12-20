@@ -118,7 +118,7 @@ function Describe({ desk, sermon, deliveryId, onDelivery }: { desk: SermonDesk; 
         </div>
 
         <div className="sm-col">
-          <Part title={t('sermons.page.konspekt')} kind="text" data={text.data} set={text.set} fields={['konspekt']} readOnly={readOnly} hint={t('sermons.describe.konspektHint')}>
+          <Part title={t('sermons.page.konspekt')} kind="text" data={text.data} set={text.set} fields={['konspekt']} readOnly={readOnly}>
             <WritingArea store={store} value={str(text.data, 'konspekt')} readOnly={readOnly} min={140} placeholder={t('sermons.describe.konspektPlaceholder')} onChange={(v) => text.set({ konspekt: v })} />
           </Part>
           {hasSaid && (
@@ -139,7 +139,6 @@ function Describe({ desk, sermon, deliveryId, onDelivery }: { desk: SermonDesk; 
           </section>
           <section className="sm-edit" data-sermon-edit="parallels">
             <h3 className="sm-edit-title">{t('sermons.page.parallels')}</h3>
-            <p className="wk-hint">{t('sermons.describe.parallelsHint')}</p>
             <ParallelsEditor desk={desk} data={text.data} set={text.set} readOnly={readOnly} self={sermon.id} />
           </section>
           <SharedHere desk={desk} sermon={sermon} />
@@ -219,7 +218,6 @@ function SharedHere({ desk, sermon }: { desk: SermonDesk; sermon: Sermon }) {
           </div>
         );
       })}
-      <p className="wk-hint">{t('sermons.describe.sharedHint')}</p>
     </section>
   );
 }

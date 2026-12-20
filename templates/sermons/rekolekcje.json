@@ -1,0 +1,378 @@
+{
+  "format": "recreatio/scriptorium",
+  "version": 1,
+  "name": "Przykład: rekolekcje 4 dni × 3 grupy + kazanie dla mężczyzn",
+  "entries": [
+    {
+      "kind": "project",
+      "key": "rekolekcje-2026",
+      "data": {
+        "projectType": "retreat",
+        "title": "Ty mnie znasz",
+        "kinds": [
+          "retreat"
+        ],
+        "topics": [
+          "powrót"
+        ],
+        "intro": "Cztery dni o Bogu, który zna i szuka.",
+        "konspekt": "1. Znasz mnie\n2. Szukasz mnie\n3. Czekasz na mnie\n4. Posyłasz mnie",
+        "readings": "Ps 139",
+        "terms": [
+          {
+            "term": "dom",
+            "kind": "symbol",
+            "says": "Miejsce, w którym ktoś mnie zna po imieniu."
+          },
+          {
+            "term": "nawrócenie",
+            "kind": "term",
+            "says": "Powrót, nie kara."
+          }
+        ],
+        "materials": [
+          {
+            "kind": "link",
+            "label": "Kartka na cztery dni",
+            "url": "https://example.org/kartka"
+          }
+        ],
+        "levels": [
+          {
+            "name": "Dzień"
+          }
+        ],
+        "dimensions": [
+          {
+            "key": "audience",
+            "name": "Słuchacze",
+            "values": [
+              {
+                "key": "children",
+                "name": "Dzieci"
+              },
+              {
+                "key": "youth",
+                "name": "Młodzież"
+              },
+              {
+                "key": "adults",
+                "name": "Dorośli"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "node",
+      "key": "rekolekcje-2026/d1",
+      "data": {
+        "project": "@rekolekcje-2026",
+        "order": 1,
+        "title": "Poznany",
+        "readings": "Ps 139,1-6",
+        "konspekt": "Bóg zna mnie, zanim coś powiem.",
+        "split": "audience"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "rekolekcje-2026/d1/children/kazanie",
+      "data": {
+        "title": "Poznany — dzieci",
+        "date": "2026-03-08",
+        "konspekt": "Dzień 1 opowiedziany dla grupy: dzieci."
+      }
+    },
+    {
+      "kind": "node",
+      "key": "rekolekcje-2026/d1/children",
+      "data": {
+        "project": "@rekolekcje-2026",
+        "parent": "@rekolekcje-2026/d1",
+        "order": 1,
+        "variant": "children",
+        "text": "@rekolekcje-2026/d1/children/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "rekolekcje-2026/d1/youth/kazanie",
+      "data": {
+        "title": "Poznany — młodzież",
+        "date": "2026-03-08",
+        "konspekt": "Dzień 1 opowiedziany dla grupy: młodzież."
+      }
+    },
+    {
+      "kind": "node",
+      "key": "rekolekcje-2026/d1/youth",
+      "data": {
+        "project": "@rekolekcje-2026",
+        "parent": "@rekolekcje-2026/d1",
+        "order": 2,
+        "variant": "youth",
+        "text": "@rekolekcje-2026/d1/youth/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "rekolekcje-2026/d1/adults/kazanie",
+      "data": {
+        "title": "Poznany — dorośli",
+        "date": "2026-03-08",
+        "konspekt": "Dzień 1 opowiedziany dla grupy: dorośli."
+      }
+    },
+    {
+      "kind": "node",
+      "key": "rekolekcje-2026/d1/adults",
+      "data": {
+        "project": "@rekolekcje-2026",
+        "parent": "@rekolekcje-2026/d1",
+        "order": 3,
+        "variant": "adults",
+        "text": "@rekolekcje-2026/d1/adults/kazanie"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "rekolekcje-2026/d2",
+      "data": {
+        "project": "@rekolekcje-2026",
+        "order": 2,
+        "title": "Zgubiony",
+        "readings": "Łk 15,1-7",
+        "konspekt": "Ktoś mnie szuka.",
+        "split": "audience"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "rekolekcje-2026/d2/children/kazanie",
+      "data": {
+        "title": "Zgubiony — dzieci",
+        "date": "2026-03-09",
+        "konspekt": "Dzień 2 opowiedziany dla grupy: dzieci."
+      }
+    },
+    {
+      "kind": "node",
+      "key": "rekolekcje-2026/d2/children",
+      "data": {
+        "project": "@rekolekcje-2026",
+        "parent": "@rekolekcje-2026/d2",
+        "order": 1,
+        "variant": "children",
+        "text": "@rekolekcje-2026/d2/children/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "rekolekcje-2026/d2/youth/kazanie",
+      "data": {
+        "title": "Zgubiony — młodzież",
+        "date": "2026-03-09",
+        "konspekt": "Dzień 2 opowiedziany dla grupy: młodzież."
+      }
+    },
+    {
+      "kind": "node",
+      "key": "rekolekcje-2026/d2/youth",
+      "data": {
+        "project": "@rekolekcje-2026",
+        "parent": "@rekolekcje-2026/d2",
+        "order": 2,
+        "variant": "youth",
+        "text": "@rekolekcje-2026/d2/youth/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "rekolekcje-2026/d2/adults/kazanie",
+      "data": {
+        "title": "Zgubiony — dorośli",
+        "date": "2026-03-09",
+        "konspekt": "Dzień 2 opowiedziany dla grupy: dorośli."
+      }
+    },
+    {
+      "kind": "node",
+      "key": "rekolekcje-2026/d2/adults",
+      "data": {
+        "project": "@rekolekcje-2026",
+        "parent": "@rekolekcje-2026/d2",
+        "order": 3,
+        "variant": "adults",
+        "text": "@rekolekcje-2026/d2/adults/kazanie"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "rekolekcje-2026/d3",
+      "data": {
+        "project": "@rekolekcje-2026",
+        "order": 3,
+        "title": "Przygarnięty",
+        "readings": "Łk 15,11-32",
+        "konspekt": "Dom, do którego można wrócić.",
+        "split": "audience"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "rekolekcje-2026/d3/children/kazanie",
+      "data": {
+        "title": "Przygarnięty — dzieci",
+        "date": "2026-03-10",
+        "konspekt": "Dzień 3 opowiedziany dla grupy: dzieci."
+      }
+    },
+    {
+      "kind": "node",
+      "key": "rekolekcje-2026/d3/children",
+      "data": {
+        "project": "@rekolekcje-2026",
+        "parent": "@rekolekcje-2026/d3",
+        "order": 1,
+        "variant": "children",
+        "text": "@rekolekcje-2026/d3/children/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "rekolekcje-2026/d3/youth/kazanie",
+      "data": {
+        "title": "Przygarnięty — młodzież",
+        "date": "2026-03-10",
+        "konspekt": "Dzień 3 opowiedziany dla grupy: młodzież."
+      }
+    },
+    {
+      "kind": "node",
+      "key": "rekolekcje-2026/d3/youth",
+      "data": {
+        "project": "@rekolekcje-2026",
+        "parent": "@rekolekcje-2026/d3",
+        "order": 2,
+        "variant": "youth",
+        "text": "@rekolekcje-2026/d3/youth/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "rekolekcje-2026/d3/adults/kazanie",
+      "data": {
+        "title": "Przygarnięty — dorośli",
+        "date": "2026-03-10",
+        "konspekt": "Dzień 3 opowiedziany dla grupy: dorośli."
+      }
+    },
+    {
+      "kind": "node",
+      "key": "rekolekcje-2026/d3/adults",
+      "data": {
+        "project": "@rekolekcje-2026",
+        "parent": "@rekolekcje-2026/d3",
+        "order": 3,
+        "variant": "adults",
+        "text": "@rekolekcje-2026/d3/adults/kazanie"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "rekolekcje-2026/d4",
+      "data": {
+        "project": "@rekolekcje-2026",
+        "order": 4,
+        "title": "Posłany",
+        "readings": "Mt 28,16-20",
+        "konspekt": "Wracam do swoich.",
+        "split": "audience"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "rekolekcje-2026/d4/children/kazanie",
+      "data": {
+        "title": "Posłany — dzieci",
+        "date": "2026-03-11",
+        "konspekt": "Dzień 4 opowiedziany dla grupy: dzieci."
+      }
+    },
+    {
+      "kind": "node",
+      "key": "rekolekcje-2026/d4/children",
+      "data": {
+        "project": "@rekolekcje-2026",
+        "parent": "@rekolekcje-2026/d4",
+        "order": 1,
+        "variant": "children",
+        "text": "@rekolekcje-2026/d4/children/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "rekolekcje-2026/d4/youth/kazanie",
+      "data": {
+        "title": "Posłany — młodzież",
+        "date": "2026-03-11",
+        "konspekt": "Dzień 4 opowiedziany dla grupy: młodzież."
+      }
+    },
+    {
+      "kind": "node",
+      "key": "rekolekcje-2026/d4/youth",
+      "data": {
+        "project": "@rekolekcje-2026",
+        "parent": "@rekolekcje-2026/d4",
+        "order": 2,
+        "variant": "youth",
+        "text": "@rekolekcje-2026/d4/youth/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "rekolekcje-2026/d4/adults/kazanie",
+      "data": {
+        "title": "Posłany — dorośli",
+        "date": "2026-03-11",
+        "konspekt": "Dzień 4 opowiedziany dla grupy: dorośli."
+      }
+    },
+    {
+      "kind": "node",
+      "key": "rekolekcje-2026/d4/adults",
+      "data": {
+        "project": "@rekolekcje-2026",
+        "parent": "@rekolekcje-2026/d4",
+        "order": 3,
+        "variant": "adults",
+        "text": "@rekolekcje-2026/d4/adults/kazanie"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "rekolekcje-2026/mezczyzni/kazanie",
+      "data": {
+        "title": "Ojciec, który biegnie",
+        "date": "2026-03-10",
+        "konspekt": "O sile, która wychodzi naprzeciw."
+      }
+    },
+    {
+      "kind": "node",
+      "key": "rekolekcje-2026/mezczyzni",
+      "data": {
+        "project": "@rekolekcje-2026",
+        "order": 9,
+        "title": "Kazanie dla mężczyzn",
+        "tags": [
+          "men"
+        ],
+        "text": "@rekolekcje-2026/mezczyzni/kazanie"
+      }
+    }
+  ]
+}

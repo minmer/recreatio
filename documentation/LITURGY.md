@@ -163,6 +163,15 @@ A composed slot is a list of shown parts (`antiphon`, `main`, `doxology`, `antip
 
 Resolved slots expose their canonical text, passage, edition, assignment/rule, source layer, authority, selected celebration, actual selection reason, explicit fallback, and rejected alternatives. Equal-priority assignments are reported as ambiguous. No text is generated to fill a gap. Draft inputs and missing required material prevent a composition from being marked complete. Commemoration-specific composition requires a template explicitly scoped through `applicability.commemorations`; its assignments can target the same commemoration. Until that reviewed structure is supplied, the output retains a diagnostic. The baseline does not claim comprehensive rubrical coverage.
 
+## The day of a sermon (2026-12-20)
+
+`scriptorium/sermons/litDayOf.ts` turns a date into a key that is the same every year, with `resolveLiturgicalDay` and the
+owner's own observances: `<season>-<week>-<weekday>` (`ordinary-18-7`, `advent-3-7`; 7 = Sunday), `MM-DD` for the fixed days
+of Advent and Christmas, or the id of the observance (`roman.assumption`). `litDay.ts` names and orders the keys without the
+calendar — the public page needs only that. The cycle is A/B/C on Sundays and feasts, I/II on weekdays. Readings are
+recognized from the text of `readings` (`library/bible.ts`), so "all sermons on J 6,24-35" is an overlap of places; the
+calendar holds no lectionary, so readings are not filled in from the day.
+
 ## Cogita and other Library connections
 
 In a Cogita knowledge base, open **Settings → Sources** and select the liturgical collection. Its resource kinds become available as reference targets and learning material. Questions, templates, views and revision sessions can use them through the existing source mechanism. The collection remains the owner of its texts; Cogita computes text projections for passages without storing another canonical copy. It never makes these foreign resource kinds locally editable as ordinary Cogita entries.

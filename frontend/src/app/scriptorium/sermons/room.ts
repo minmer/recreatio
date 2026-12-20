@@ -173,7 +173,8 @@ export function groupSermons(list: readonly Sermon[], view: RoomView, structures
     }
     return [...groups].sort(([, a], [, b]) => (a.sort === '~' ? 1 : b.sort === '~' ? -1 : newest(b).localeCompare(newest(a)))).map(([key, g]) => ({ key, title: g.title, sermons: g.sermons, model: structures.find((m) => m.project.id === key) }));
   }
-  return [...groups].sort(([, a], [, b]) => a.sort.localeCompare(b.sort)).map(([key, g]) => ({ key, title: g.title, sermons: g.sermons }));
+  /* Was keinen Platz hat („~"), steht am Ende: `localeCompare` allein setzt das Zeichen VOR die Ziffern. */
+  return [...groups].sort(([, a], [, b]) => (a.sort === b.sort ? 0 : a.sort === '~' ? 1 : b.sort === '~' ? -1 : a.sort.localeCompare(b.sort))).map(([key, g]) => ({ key, title: g.title, sermons: g.sermons }));
 }
 
 /** Unter welchem Abschnitt des Kirchenjahrs eine Gruppe steht. */

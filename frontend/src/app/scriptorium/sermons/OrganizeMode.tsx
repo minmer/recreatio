@@ -93,8 +93,7 @@ function NewForm({ desk, onDone }: { desk: SermonDesk; onDone: (projectId: strin
         <label className="wk-field"><span>{t('sermons.organize.parts')}</span><input type="number" min={1} max={60} value={parts} onChange={(e) => setParts(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} /></label>
       </div>
       <div className="wk-field"><span>{t('sermons.organize.audiences')}</span>
-        <TagsInput label={t('sermons.organize.audiences')} value={audiences} options={AUDIENCES} suggestions={usedWords(desk, 'audience')} onChange={setAudiences} />
-        <p className="wk-hint">{t('sermons.organize.audiencesHint')}</p></div>
+        <TagsInput label={t('sermons.organize.audiences')} value={audiences} options={AUDIENCES} suggestions={usedWords(desk, 'audience')} onChange={setAudiences} /></div>
       <div className="wk-actions">
         <button type="submit" className="wk-btn" disabled={busy || title.trim() === ''}>{t('sermons.organize.make')}</button>
         <button type="button" className="wk-link-btn" onClick={() => onDone(null)}>{t('common.cancel')}</button>
@@ -124,7 +123,7 @@ function StructureBox({ desk, model }: { desk: SermonDesk; model: WorkModel }) {
   const draw = (n: WorkNode) => {
     const held = n.text === null ? undefined : desk.byId.get(n.text);
     const only = tagsOf(desk.store.own(n.id)?.data ?? {}, 'tags');
-    const shared = sharedAt({ model, node: n, path: [n] }, desk.store).some((s) => s.id === n.id);
+    const shared = sharedAt({ model, path: [n] }, desk.store).some((s) => s.id === n.id);
     const slot = n.children.length === 0 || n.text !== null;
     return (
       <li key={n.id} className="sm-node" data-sermon-node={n.id}>

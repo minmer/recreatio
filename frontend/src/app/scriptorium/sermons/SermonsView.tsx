@@ -54,12 +54,11 @@ export function SermonsView({ me, who, store, library, trail }: { me: Me; who: W
     <div className="sm-desk" data-sermon-mode={mode}>
       <nav className="wk-seg sm-modes" aria-label={t('sermons.modes.label')}>
         {SERMON_MODES.map((m) => (
-          <a key={m} className={m === mode ? 'wk-seg-opt wk-seg-on' : 'wk-seg-opt'} aria-current={m === mode ? 'page' : undefined} href={sermonsPath(library.libraryId, m, m === 'capture' ? '' : chosen)}>
+          <a key={m} className={m === mode ? 'wk-seg-opt wk-seg-on' : 'wk-seg-opt'} aria-current={m === mode ? 'page' : undefined} title={t(`sermons.modeSays.${m}`)} href={sermonsPath(library.libraryId, m, m === 'capture' ? '' : chosen)}>
             {t(`sermons.modes.${m}`)}{badge(m) > 0 && <span className="lib-count" title={t(m === 'publish' ? 'sermons.modes.changed' : 'sermons.modes.unchecked')}> {badge(m)}</span>}
           </a>
         ))}
       </nav>
-      <p className="wk-hint sm-mode-says">{t(`sermons.modeSays.${mode}`)}</p>
       {mode === 'capture' ? <CaptureMode desk={desk} />
         : mode === 'write' ? <WriteMode desk={desk} me={me} who={who} chosen={chosen} />
         : mode === 'describe' ? <WithList desk={desk} mode="describe" chosen={chosen}>{(s) => <DescribeMode key={s.id} desk={desk} sermon={s} />}</WithList>

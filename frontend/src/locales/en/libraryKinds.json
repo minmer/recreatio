@@ -1681,6 +1681,9 @@
     "note": {
       "label": "Note",
       "says": "What it is good for, in one sentence"
+    },
+    "locator": {
+      "says": "Where in the source, e.g. \"p. 23\" — visitors see it with the reference"
     }
   },
   "parallelItem": {

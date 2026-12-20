@@ -62,6 +62,11 @@ backup, or prepared by an assistant. The rules are the same everywhere (2026-10-
 
 What each import may do, in short (the descriptions say it in full):
 
+- **scriptorium — sermons** (2026-12-20, [SCRIPTORIUM.md](SCRIPTORIUM.md)): on a `text` `kinds`, `audience`, `topics`, `about`, `litDay`,
+  `litCycle`, `konspekt`, `materials`, `parallels`; on a `delivery` `recordings`, `corrections`; on a `project` and `node` the
+  shared `intro`, `konspekt`, `readings`, `terms`, `materials`. Everything the import changes there is a proposal until the
+  author checks it; list items not named stay. `publication` is refused. Examples: `templates/sermons/*.json` (MCP
+  `example-sermon-*`), written by `scripts/sermon-cases.mjs`.
 - **scriptorium — passages, kinds, one import for both parts** (2026-12-06, C49, [WORK.md](WORK.md)) — a node's
   `passages` (id, kind, `at` = the exact words, `plan`, `says`, `refs` to a source / part / entry) merge by id, then by
   identical `at`; an import sets only `proposal`, `proposalNote`, `proposalAt`, never a verdict. The project carries

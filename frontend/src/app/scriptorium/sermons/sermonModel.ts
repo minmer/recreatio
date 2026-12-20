@@ -131,7 +131,7 @@ function sharedOf(entry: LibEntry | undefined, kind: 'project' | 'node'): Shared
 }
 
 /** Was für ein Kazanie an dieser Stelle gilt: vom Ganzen bis zu seinem Knoten, in dieser Reihenfolge. */
-export function sharedAt(place: Place, look: SermonLook): SharedPart[] {
+export function sharedAt(place: Pick<Place, 'model' | 'path'>, look: SermonLook): SharedPart[] {
   return [sharedOf(look.get(place.model.project.id) ?? place.model.project, 'project'), ...place.path.map((n) => sharedOf(look.get(n.id), 'node'))]
     .filter((p): p is SharedPart => p !== null);
 }

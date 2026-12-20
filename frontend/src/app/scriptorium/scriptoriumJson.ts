@@ -29,6 +29,7 @@ import { isUuid } from '../library/library';
 import { ids, itemsOf, slug, str, WRITING_KINDS, type LibEntry, type Lookup } from '../library/libraryKinds';
 import { CORE_KEYS, TEXT_TYPE_FIELD_TYPES, typeFieldsOf, type TypeField } from './textTypes';
 import { isObject } from '../core/jsonKit';
+import { sermonExample } from './sermons/formatExample';
 import { markProposals, mergeProposals } from './sermons/proposals';
 import { anchorPassage, plainUnitsOfBody } from './work/workPassages';
 
@@ -556,5 +557,5 @@ export function scriptoriumDescription(): string {
     format: SCRIPTORIUM_FORMAT, version: SCRIPTORIUM_VERSION, library: LIBRARY_FORMAT, kinds: kindsDoc(WRITING_KINDS),
     types: TEXT_TYPE_FIELD_TYPES.join(', '), coreKeys: [...CORE_KEYS.keys()].join(', '),
     example: JSON.stringify(textWithType(), null, 2), markup: markupDoc(), bible: bibleDoc()
-  });
+  }) + `\n\n${t('sermons.format.guide', { example: JSON.stringify(sermonExample(), null, 2) })}`;
 }

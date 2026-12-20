@@ -658,6 +658,7 @@ const MATERIAL_ITEM: readonly LibField[] = [
   { key: 'label', label: 'libraryKinds.materialItem.label.label', type: 'line', says: 'libraryKinds.materialItem.label.says' },
   { key: 'url', label: 'libraryKinds.materialItem.url.label', type: 'url', says: 'libraryKinds.materialItem.url.says' },
   { key: 'ref', label: 'libraryKinds.materialItem.ref.label', type: 'ref', says: 'libraryKinds.materialItem.ref.says' },
+  { key: 'locator', label: 'libraryKinds.sourceItem.locator.label', type: 'line', says: 'libraryKinds.materialItem.locator.says' },
   { key: 'file', label: 'libraryKinds.materialItem.file.label', type: 'media', says: 'libraryKinds.materialItem.file.says' },
   { key: 'note', label: 'libraryKinds.materialItem.note.label', type: 'markup', says: 'libraryKinds.materialItem.note.says' },
   PROPOSED

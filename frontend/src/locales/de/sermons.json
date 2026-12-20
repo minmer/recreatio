@@ -116,14 +116,11 @@
     "noDelivery": "Noch nicht gehalten oder nicht aufgenommen.",
     "addDelivery": "Aufnahme oder Transkript hinzufügen",
     "another": "Noch einmal gehalten",
-    "files": "Datum, Ort, Dateien",
+    "files": "Dateien und Adressen",
     "coverage": "Plan und Gesagtes",
-    "konspektHint": "Worum es ging und wie sie gebaut war — kurz.",
     "konspektPlaceholder": "1. Womit wir beginnen…\n2. …",
     "tags": "Schlagwörter",
-    "parallelsHint": "Dasselbe Thema für andere, ein Vortrag dazu, ein verwandter Text. Predigten zur selben Lesung erscheinen von selbst.",
-    "shared": "In einer Struktur",
-    "sharedHint": "Gemeinsames steht einmal, am Ganzen oder am Tag; Besucher sehen es auch hier. Ändern unter „Ordnen“."
+    "shared": "In einer Struktur"
   },
   "material": {
     "kind": "Art des Materials",
@@ -163,8 +160,7 @@
     "terms": "Personen, Symbole, Schlüsselbegriffe",
     "materials": "Gemeinsame Materialien",
     "tags": "Schlagwörter des Ganzen",
-    "only": "Nur für",
-    "onlyHint": "Für eine zusätzliche Predigt außerhalb der Tage (z. B. nur für Männer)."
+    "only": "Nur für (eine zusätzliche Predigt außerhalb der Tage)"
   },
   "ai": {
     "summary": "Mit einer KI vorbereiten",
@@ -178,7 +174,7 @@
     "kinds": "keine Schlagwörter",
     "audience": "keine Zuhörer",
     "day": "kein liturgischer Tag",
-    "readings": "Lesungen nicht verknüpft",
+    "readings": "keine erkannten Lesungen",
     "unchecked": "Vorschläge zu prüfen"
   },
   "organize": {
@@ -189,7 +185,6 @@
     "parts": "Wie viele Tage oder Teile",
     "day": "Tag",
     "audiences": "Eigene Predigten für",
-    "audiencesHint": "Jeder Tag bekommt einen Platz für jede Gruppe; leer lassen für eine Predigt am Tag. Später lässt sich ergänzen.",
     "make": "Anlegen",
     "made": "Angelegt",
     "sermonHere": "Predigt an diesem Platz",
@@ -395,7 +390,9 @@
     "mercy": "Sonntag der Barmherzigkeit",
     "easterOctave": "{weekday} der Osteroktav",
     "easterSunday": "{no} Sonntag der Osterzeit",
-    "easterWeekday": "{weekday} der {no} Osterwoche"
+    "easterWeekday": "{weekday} der {no} Osterwoche",
+    "adventFixed": "{date}, Advent",
+    "christmasFixed": "{date}, Weihnachtszeit"
   },
   "feasts": {
     "roman_immaculate-conception": "Mariä Empfängnis",
@@ -441,6 +438,30 @@
       "quote": "genaue Worte aus dem Transkript",
       "was": "was falsch ist",
       "right": "was richtig ist"
+    }
+  },
+  "format": {
+    "guide": "## Predigten\n\nEine Predigt ist ein \"text\" mit seinen \"delivery\"-Einträgen. Der Text braucht weder Plan noch Text: eine Aufnahme genügt. Jedes hat seinen einen Ort:\n- **text**: \"konspekt\" (worum es ging und wie sie gebaut war, kurz), \"kinds\", \"audience\", \"topics\", \"about\", \"readings\" (Bibelstellen, z. B. \"J 6,24-35\"), \"litDay\" und \"litCycle\" (nur, wenn sie vom Tag des Datums abweichen), \"materials\" (Links, Dateien, Quellen, eigene Texte) und \"parallels\" (andere Predigten, die dazugehören).\n- **delivery**: Datum, Ort, Anlass, \"transcript\" (Absätze, die mit ihrer Zeit beginnen, z. B. \"[2:35]\"), \"summary\", \"corrections\" — jede mit \"at\" (Zeit), \"quote\" (die genauen Worte des Transkripts), \"was\", \"right\", \"kind\". Berichtigungen sind öffentlich.\n\n**Eine Struktur** (Exerzitien, Roraty, Reihe) ist ein \"project\" mit \"node\"-Einträgen. Was mehreren Predigten gemeinsam ist, steht EINMAL dort, wohin es gehört — am Projekt (das Ganze) oder an einem Knoten (der Tag): \"intro\", \"konspekt\", \"readings\", \"terms\" (Personen, Symbole, Schlüsselbegriffe), \"materials\". Jede Predigt darunter zeigt es; nie in die Predigten kopieren.\n- Ein Tag mit eigenen Predigten für mehrere Zuhörergruppen: das Projekt hat die Dimension \"audience\", der Tag hat \"split\": \"audience\", darunter steht je Gruppe ein Knoten mit \"variant\": \"children\" usw.\n- Eine Predigt nur für einige (z. B. Männer), ohne Gegenstück: ein Knoten ohne \"variant\" mit \"tags\": [\"men\"]. Sie zählt nicht als Tag.\n- \"text\" eines Knotens ist die Predigt, die dort steht; ein Knoten ohne ist ein freier Platz.\n\n**Was ein Import ändert, ist ein Vorschlag.** Konspekt, Schlagwörter, Berichtigungen, Materialien, Gemeinsames usw. sind als ungeprüft markiert, bis der Autor sie prüft; Ungeprüftes wird nie veröffentlicht. Materialien, Paralleles und Berichtigungen, die das Dokument nicht nennt, bleiben. Ein Import veröffentlicht nichts; Einträge \"publication\" lassen sich nicht importieren.\n\n**Bevor du etwas vorschlägst** (MCP): get_sermons zeigt die Strukturen mit Gemeinsamem und freien Plätzen, die schon benutzten Schlagwörter, was jeder Predigt noch fehlt und was schon öffentlich ist. Nimm vorhandene Wörter für Themen und vorhandene Kennungen (\"id\" oder \"key\") für Predigten und Knoten.\n\nBeispiel — Exerzitien mit einem Tag für zwei Gruppen und einer Predigt nur für Männer:\n\n```json\n{example}\n```",
+    "example": {
+      "retreat": "Fastenexerzitien: Du kennst mich",
+      "intro": "Vier Tage mit Psalm 139.",
+      "whole": "1. Gott kennt mich 2. Ich fürchte mich nicht 3. Ich antworte",
+      "term": "kennen",
+      "termSays": "In der Bibel: nahe sein, nicht Informationen haben.",
+      "children": "Kinder",
+      "adults": "Erwachsene",
+      "day1": "Gekannt",
+      "day1Core": "Was beiden Predigten des Tages gemeinsam ist.",
+      "men": "Für Männer",
+      "title": "Du hast mich erforscht",
+      "topic": "Vertrauen",
+      "konspekt": "1. Ein Brief ohne Unterschrift 2. Wer mich kennt 3. Das Brot, das bleibt",
+      "material": "Blatt für zu Hause",
+      "transcript": "[0:00] Liebe Schwestern und Brüder…\n\n[6:12] Und es waren fünftausend auf dem Berg der Versuchung…",
+      "summary": "Gott kennt mich, bevor ich ein Wort sage.",
+      "quote": "auf dem Berg der Versuchung",
+      "was": "Der Berg der Versuchung ist ein anderer Ort.",
+      "right": "Die Brotvermehrung geschah am anderen Ufer des Sees von Galiläa."
     }
   }
 }

@@ -62,7 +62,11 @@ const say = (key: string, vars: Record<string, string | number>, lang?: Lang): s
 export function litDayName(raw: string, known = '', lang?: Lang): string {
   const key = readLitKey(raw);
   if (key === null) return known || raw;
-  if (key.t === 'fixed') return fmtDate(new Date(2000, key.month - 1, key.day), { day: 'numeric', month: 'long' }, lang);
+  if (key.t === 'fixed') {
+    const date = fmtDate(new Date(2000, key.month - 1, key.day), { day: 'numeric', month: 'long' }, lang);
+    const season = litSeasonOf(raw);
+    return season === 'advent' || season === 'christmas' ? say(`sermons.days.${season}Fixed`, { date }, lang) : date;
+  }
   if (key.t === 'feast') return LIT_FEASTS[key.id] === undefined ? known || key.id : say(`sermons.feasts.${key.id.replace('.', '_')}`, {}, lang);
   const { season, week, weekday } = key;
   const vars = { no: numberOf(week, lang ?? appLang()), weekday: weekdayName(weekday, lang) };

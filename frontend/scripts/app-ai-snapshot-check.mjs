@@ -141,9 +141,19 @@ try {
   const text = { id: U(41), kind: 'text', data: { project: U(40), title: 'Tekst', body: 'Słowo stało się ciałem.' } };
   const node = { id: U(42), kind: 'node', key: 'n1', updatedAt: '2026-12-06T10:00:00Z', data: { project: U(40), order: 1, title: 'Część 1', purpose: 'Cel', role: 'new', text: U(41), review: 'again',
     passages: [{ id: 'p1', kind: 'zrodlo', at: 'Słowo stało się ciałem.', refs: [{ to: 'source', target: U(30), place: 'J 1,14' }], verdict: 'confirmed', proposal: 'check' }] } };
+  /* 2026-12-20 — ein Kazanie in einer Struktur mit Gemeinsamem, sein Wygłoszenie, eine Veröffentlichung. */
+  const sermons = [
+    { id: U(50), kind: 'project', key: 'r', updatedAt: '2026-12-20T10:00:00Z', data: { title: 'Rekolekcje', projectType: 'retreat', intro: 'Raz.', terms: [{ term: 'dom', kind: 'symbol', says: 'x' }], levels: [{ name: 'Dzień' }], dimensions: [{ key: 'audience', name: 'Słuchacze', values: [{ key: 'adults', name: 'Dorośli' }] }] } },
+    { id: U(51), kind: 'node', data: { project: U(50), order: 1, title: 'Dzień 1', split: 'audience', konspekt: 'k', readings: 'Ps 139', materials: [{ id: 'm1', kind: 'link', label: 'Kartka', url: 'https://example.org' }] } },
+    { id: U(52), kind: 'node', data: { project: U(50), order: 2, title: 'Dzień 2' } },
+    { id: U(53), kind: 'node', data: { project: U(50), parent: U(51), order: 1, variant: 'adults', text: U(54) } },
+    { id: U(54), kind: 'text', key: 'k1', updatedAt: '2026-12-20T10:00:00Z', data: { title: 'Kazanie', date: '2026-03-08', kinds: ['retreat'], topics: ['dom'], about: [U(30)], konspekt: 'k', occasion: 'o', place: 'p', materials: [{ id: 'm1', label: 'x' }], parallels: [{ id: 'p1', ref: U(41) }], aiUnchecked: 'yes', aiFields: 'konspekt' } },
+    { id: U(55), kind: 'delivery', updatedAt: '2026-12-20T10:00:00Z', data: { texts: [U(54)], date: '2026-03-08', occasion: 'o', audio: 'https://example.org/a.mp3', transcript: 'a b', corrections: [{ id: 'c1', was: 'x', right: 'y', proposed: 'yes' }] } },
+    { id: U(56), kind: 'publication', data: { of: 'text', source: U(54), title: 'Kazanie', publishedAt: '2026-12-20T10:00:00Z' } }
+  ];
   const parts = [
     { store: store('L', [work]), kind: 'books', name: 'Źródła' },
-    { store: store('S', [projectE, text, node]), kind: 'writing', name: 'Skryptorium' }
+    { store: store('S', [projectE, text, node, ...sermons]), kind: 'writing', name: 'Skryptorium' }
   ];
   const shapeOf = (value, path = '', out = new Set()) => {
     if (Array.isArray(value)) { for (const v of value) shapeOf(v, `${path}[]`, out); return out; }
@@ -160,7 +170,8 @@ try {
   const hash = (doc) => createHash('sha256').update([...shapeOf(doc)].sort().join('\n')).digest('hex').slice(0, 16);
   const shape = { books: hash(m.snapshotDoc(parts, 'L', 'now')), writing: hash(m.snapshotDoc(parts, 'S', 'now')) };
   const writing = m.snapshotDoc(parts, 'S', 'now');
-  ok(Array.isArray(writing.works) && writing.works.length === 1, 'the Scriptorium snapshot carries the work (nodes, stages, notes)');
+  ok(Array.isArray(writing.works) && writing.works.length === 2, 'the Scriptorium snapshot carries the work (nodes, stages, notes)');
+  eq([writing.sermons.sermons.length, writing.sermons.structures.length, writing.sermons.published.length, writing.entries.some((e) => e.kind === 'publication')], [1, 1, 1, false], 'the Scriptorium snapshot carries the sermons (get_sermons); a public edition is not an entry to propose on');
   const file = join(process.cwd(), 'scripts', 'ai-snapshot-shape.json');
   const stored = JSON.parse(await readFile(file, 'utf8').catch(() => '{}'));
   if (process.argv.includes('--update-shape')) {

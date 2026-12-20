@@ -9,15 +9,16 @@ import { useCallback, useMemo, useState } from 'react';
 import { useT } from '../../core/i18n';
 import { WorkspaceError } from '../../core/session';
 import { settleLibrary } from '../../library/library';
-import { ids, itemsOf, str } from '../../library/libraryKinds';
+import { str } from '../../library/libraryKinds';
 import { viewPath } from '../../routes';
 import { ask, toast } from '../../ui/dialogs';
+import { Loading } from '../../ui/Loading';
 import { dateWords } from '../sermon';
 import type { WorkModel } from '../work/workModel';
 import { sermonsPath } from './modes';
 import { missingIn, planPublish, uncheckedIn, type Publication, type PublishState, type PublishWish } from './publish';
 import { runPublish } from './publishRun';
-import { roomOf } from './room';
+import { closedRefs, roomOf } from './room';
 import { SermonPage, type SermonWays } from './SermonPage';
 import type { OpenFile } from './SermonPlayer';
 import type { Sermon } from './sermonModel';
@@ -73,7 +74,7 @@ export function PublishMode({ desk, chosen }: { desk: SermonDesk; chosen: string
             {target === null && <option value="">{t('sermons.publish.chooseTarget')}</option>}
             {desk.targets.map((l) => <option key={l.libraryId} value={l.libraryId}>{l.name}</option>)}
           </select></label>
-        <p className="wk-hint">{t('sermons.publish.targetHint')}</p>
+        <small>{t('sermons.publish.targetHint')}</small>
         {target !== null && target.areaRuleAt == null && (
           <div className="wk-warn"><p>{t('sermons.publish.waiting')}</p>
             <button type="button" className="wk-btn wk-btn-line wk-btn-small" onClick={() => void settleLibrary(target.libraryId).then(() => window.location.reload(), (e: unknown) => setFailed(e instanceof WorkspaceError ? e.message : t('common.failed')))}>{t('sermons.publish.settle')}</button></div>
@@ -81,7 +82,7 @@ export function PublishMode({ desk, chosen }: { desk: SermonDesk; chosen: string
       </div>
       {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
       {busy !== null && <p className="wk-note" role="status">{busy}</p>}
-      {target !== null && states === null && <p className="wk-hint">{t('sermons.publish.counting')}</p>}
+      {target !== null && states === null && <Loading label={t('sermons.publish.counting')} lines={1} />}
 
       {sermon !== undefined ? <Preview desk={desk} sermon={sermon} state={stateOf(sermon.id)} ready={ready && busy === null} onPublish={() => void run({ publish: [sermon.id] })} onWithdraw={() => void withdraw([sermon.id])} /> : (
         <>
@@ -150,7 +151,7 @@ function StructureRow({ desk, model, on, stateOf, ready, run, withdraw }: { desk
         </p>
         {desk.library.writes && (
           <p className="wk-actions">
-            <button type="button" className="wk-btn wk-btn-small" disabled={!ready || all.length === 0} onClick={() => void run({ publish: all, structures: [model.project.id] })} data-publish-whole="">{t('sermons.publish.whole', { count: all.length })}</button>
+            {open.length < all.length && <button type="button" className="wk-btn wk-btn-small" disabled={!ready} onClick={() => void run({ publish: all, structures: [model.project.id] })} data-publish-whole="">{t('sermons.publish.whole', { count: all.length })}</button>}
             {open.length > 0 && changed && <button type="button" className="wk-btn wk-btn-line wk-btn-small" disabled={!ready} onClick={() => void run({ publish: open, structures: [model.project.id] })}>{t('sermons.publish.refresh')}</button>}
             {open.length > 0 && <button type="button" className="wk-link-btn lib-danger-link" disabled={!ready} onClick={() => void withdraw(open)}>{t('sermons.publish.withdraw')}</button>}
           </p>
@@ -182,13 +183,13 @@ function Preview({ desk, sermon, state, ready, onPublish, onWithdraw }: { desk: 
     delivery: setDelivery
   }), [libraryId, t]);
   const unchecked = uncheckedIn(sermon);
-  const closed = [...itemsOf(sermon.text.data, 'parallels'), ...itemsOf(sermon.text.data, 'materials')].flatMap((i) => ids(i, 'ref')).filter((id) => desk.store.get(id)?.kind === 'text' && !room.has(id));
+  const closed = closedRefs(sermon, room).filter((id) => desk.store.get(id)?.kind === 'text');
   return (
     <section className="sm-preview" data-sermon-preview={sermon.id}>
       <div className="wk-actions">
         <a className="wk-link" href={sermonsPath(libraryId, 'publish')}>{t('sermons.list.back')}</a>
         <StateMark state={state} />
-        {desk.library.writes && <button type="button" className="wk-btn" disabled={!ready} onClick={onPublish} data-publish-one="">{state === 'private' ? t('sermons.publish.publish') : t('sermons.publish.refresh')}</button>}
+        {desk.library.writes && state !== 'public' && <button type="button" className="wk-btn" disabled={!ready} onClick={onPublish} data-publish-one="">{state === 'private' ? t('sermons.publish.publish') : t('sermons.publish.refresh')}</button>}
         {desk.library.writes && state !== 'private' && <button type="button" className="wk-link-btn lib-danger-link" disabled={!ready} onClick={onWithdraw}>{t('sermons.publish.withdraw')}</button>}
         <a className="wk-link" href={sermonsPath(libraryId, 'describe', sermon.id)}>{t('sermons.modes.describe')}</a>
       </div>
@@ -197,7 +198,7 @@ function Preview({ desk, sermon, state, ready, onPublish, onWithdraw }: { desk: 
         {unchecked > 0 && <li>{t('sermons.publish.leftUnchecked', { count: unchecked })}</li>}
         {closed.length > 0 && <li>{t('sermons.publish.leftRefs', { titles: closed.map((id) => str(desk.store.get(id)?.data ?? {}, 'title') || t('common.untitled')).join(', ') })}</li>}
       </ul>
-      <p className="wk-hint">{t('sermons.publish.previewSays')}</p>
+      <h2 className="sm-edit-title">{t('sermons.publish.previewSays')}</h2>
       <div className="sm-preview-page">
         {shown === undefined ? <p className="wk-empty">{t('sermons.room.gone')}</p> : <SermonPage sermon={shown} room={room} openFile={openFile} ways={ways} prefix="pp-" deliveryId={delivery} />}
       </div>

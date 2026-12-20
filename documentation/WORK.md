@@ -247,6 +247,11 @@ All of it is ordinary sealed entries of the Scriptorium (`library/libraryKinds.t
 | `rule` | the rulebook: `rule`, `why`, `weight` (must / should), scope fields that must all hold (`node` subtree, `role`, `template`, `dimension` + `value`, `entity`), `good` / `bad` examples, `check` + `param`. Without `project` it is the **own rulebook**, inherited by every project of the Scriptorium. |
 | `unittemplate` | the inner shape of a kind of unit: `parts` (`{id, title, kind, words, minutes, note}`), role, targets. |
 
+**Shared parts of sermon structures** (2026-12-20, [SCRIPTORIUM.md](SCRIPTORIUM.md) "Structures"): `project` (types `retreat`,
+`roraty` beside `series`) and `node` also hold `intro`, `konspekt`, `readings`, `terms` (`{term, kind, says}`) and
+`materials`; a project `kinds` and `topics`, a node `tags` (only for these listeners). They are read down the chain and
+never copied. They do not enter the checks, the briefing or the print of a work.
+
 Roles: new (must bring something), summary (brings nothing; recalls), introduction, transition, example /
 application, exercise / review, conclusion — plus own roles of the project, each saying whether it must bring something
 new, brings nothing new, or may. Spoken targets count 130 words a minute. Lengths more than 25 % off the target are

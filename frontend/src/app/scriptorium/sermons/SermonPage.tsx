@@ -368,7 +368,10 @@ function Material({ item, room, ways, openFile }: { item: Record<string, unknown
   }, [file?.file, picture, openFile]);
   const target = room.look.get(ids(item, 'ref')[0] ?? '');
   const url = str(item, 'url').trim();
-  const name = str(item, 'label').trim() || (target !== undefined ? ownTitle(target, room.look) : file?.name ?? url);
+  const source = target !== undefined && target.kind !== 'text';
+  /* Bei einer Quelle sagt ihre Angabe den Titel schon — ein eigener Name steht davor, wenn er etwas anderes sagt. */
+  const own = str(item, 'label').trim();
+  const name = source && target !== undefined && own === ownTitle(target, room.look) ? '' : own || (source ? '' : target !== undefined ? ownTitle(target, room.look) : file?.name ?? url);
   const kind = labelOf(MATERIAL_KINDS, str(item, 'kind'));
   const open = () => {
     if (file === null) return;
@@ -386,21 +389,21 @@ function Material({ item, room, ways, openFile }: { item: Record<string, unknown
       {/^https?:\/\//i.test(url) ? <a href={url} target="_blank" rel="noreferrer noopener">{name} ↗</a>
         : target?.kind === 'text' && room.has(target.id) ? <button type="button" className="sm-way" onClick={() => ways.open(target.id)}>{name}</button>
         : file !== null && !picture ? <button type="button" className="sm-way" onClick={open}>{name} ↓</button>
-        : <span>{name}</span>}
+        : name !== '' && <span>{name}</span>}
       {/* Eine Quelle: ihre Angabe, auch wenn der Eintrag selbst nicht zu lesen ist. */}
-      {target !== undefined && target.kind !== 'text' && <SourceLine entry={target} room={room} />}
+      {source && target !== undefined && <>{name !== '' && ' — '}<SourceLine entry={target} locator={str(item, 'locator')} room={room} /></>}
       {picture && shown !== null && <img className="sm-picture" src={shown} alt={name} loading="lazy" />}
       {failed && <span className="wk-error">{t('sermons.page.fileFailed')}</span>}
     </>
   );
 }
 
-function SourceLine({ entry, room }: { entry: LibEntry; room: Room }) {
+function SourceLine({ entry, locator, room }: { entry: LibEntry; locator: string; room: Room }) {
   const work = workBehind(entry, room.look);
   const line = work === undefined ? undefined : bibliography([work], room.look)[0];
   if (line === undefined) return null;
-  const at = entry.kind === 'quote' ? str(entry.data, 'locator') : '';
-  return <span className="sm-source"><Segs segs={line.segs} />{at === '' ? '' : ` ${at}`}</span>;
+  const at = locator.trim() || (entry.kind === 'quote' ? str(entry.data, 'locator') : '');
+  return <span className="sm-source"><Segs segs={line.segs} />{at === '' ? '' : `, ${at}`}</span>;
 }
 
 /* -- Paralleles und der Weg in der Struktur --------------------------------------------------------------------- */

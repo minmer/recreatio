@@ -1,0 +1,29 @@
+{
+  "format": "recreatio/library",
+  "version": 1,
+  "entries": [
+    {
+      "kind": "person",
+      "key": "przyklad-autor",
+      "data": {
+        "name": "Jan Przykładowy",
+        "givenNames": "Jan",
+        "surname": "Przykładowy"
+      }
+    },
+    {
+      "kind": "work",
+      "key": "przyklad-nadzieja",
+      "data": {
+        "workType": "book",
+        "title": "O nadziei (przykład)",
+        "authors": [
+          "@przyklad-autor"
+        ],
+        "year": "1999",
+        "publisher": "Wydawnictwo Przykładowe",
+        "notes": "PRYWATNA NOTATKA"
+      }
+    }
+  ]
+}

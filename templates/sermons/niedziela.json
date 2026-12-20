@@ -1,0 +1,64 @@
+{
+  "format": "recreatio/scriptorium",
+  "version": 1,
+  "name": "Przykład: kazanie niedzielne z samego nagrania",
+  "entries": [
+    {
+      "kind": "text",
+      "key": "kazanie/chleb-na-pustkowiu",
+      "data": {
+        "title": "Pięć chlebów wystarczy",
+        "readings": "Iz 55,1-3; Rz 8,35.37-39; Mt 14,13-21",
+        "kinds": [
+          "sunday"
+        ],
+        "audience": [
+          "adults"
+        ],
+        "topics": [
+          "zaufanie"
+        ],
+        "konspekt": "1. Pusty koszyk na pikniku\n2. Uczniowie liczą, Jezus dziękuje\n3. Co mam dzisiaj w rękach",
+        "materials": [
+          {
+            "kind": "link",
+            "label": "Mapa Jeziora Galilejskiego",
+            "url": "https://example.org/mapa",
+            "note": "Miejsce, o którym mowa."
+          }
+        ]
+      }
+    },
+    {
+      "kind": "delivery",
+      "key": "kazanie/chleb-na-pustkowiu/2026-08-02",
+      "data": {
+        "texts": [
+          "@kazanie/chleb-na-pustkowiu"
+        ],
+        "date": "2026-08-02",
+        "occasion": "Msza o 10.00",
+        "place": "Kościół przykładowy",
+        "audio": "https://example.org/nagrania/2026-08-02.mp3",
+        "summary": "Nie trzeba mieć dużo, żeby oddać to Jezusowi.",
+        "transcript": "[0:00] Drodzy bracia i siostry, wyobraźcie sobie pusty koszyk na pikniku.\n\n[2:10] Było tam trzy tysiące mężczyzn, a uczniowie mieli tylko pięć chlebów i dwie ryby.\n\n[6:12] Działo się to na górze kuszenia, daleko od miasta.\n\n[9:30] Co ja mam dzisiaj w rękach?",
+        "corrections": [
+          {
+            "at": "2:10",
+            "quote": "trzy tysiące mężczyzn",
+            "was": "Liczba z innego miejsca w Biblii.",
+            "right": "Było **pięć tysięcy** mężczyzn, nie licząc kobiet i dzieci (Mt 14,21).",
+            "kind": "error"
+          },
+          {
+            "at": "6:12",
+            "quote": "na górze kuszenia",
+            "was": "Pomylone miejsce.",
+            "right": "Ewangelia mówi o miejscu pustynnym nad Jeziorem Galilejskim.",
+            "kind": "imprecise"
+          }
+        ]
+      }
+    }
+  ]
+}

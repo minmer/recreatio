@@ -30,7 +30,6 @@ button.ui-tag:disabled { cursor: default; }
 .sm-desk { display: grid; gap: var(--wk-space-3); min-width: 0; }
 .sm-modes { justify-self: start; max-width: 100%; overflow-x: auto; }
 .sm-modes .wk-seg-opt { text-decoration: none; white-space: nowrap; }
-.sm-mode-says { margin: 0; }
 .sm-split { display: grid; gap: var(--wk-space-4); grid-template-columns: minmax(0, 1fr); align-items: start; }
 .sm-side { display: grid; gap: var(--wk-space-2); min-width: 0; }
 .sm-side > input, .sm-side > select { width: 100%; box-sizing: border-box; font: inherit; padding: var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-xs); background-color: var(--wk-surface); color: var(--wk-ink); }
@@ -59,7 +58,8 @@ a.sm-row-title { color: var(--wk-ink); }
 .sm-capture { display: grid; gap: var(--wk-space-3); max-width: 60rem; }
 .sm-drop { display: grid; gap: var(--wk-space-2); justify-items: center; padding: var(--wk-space-5) var(--wk-space-4); border: 2px dashed var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); text-align: center; }
 .sm-drop > p { margin: 0; }
-.sm-drop .wk-hint { max-width: 40rem; }
+.sm-drop > small { max-width: 40rem; }
+.sm-drop > small, .sm-target > small { color: var(--wk-muted); font-size: var(--wk-text-sm); }
 .sm-drop.is-over { border-color: var(--wk-accent); background: var(--wk-accent-soft); }
 .sm-capture-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-3); }
 .sm-capture-row { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3) var(--wk-space-4); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); min-width: 0; }
@@ -72,12 +72,17 @@ a.sm-row-title { color: var(--wk-ink); }
 .sm-describe-head p, .sm-proposals { margin: 0; }
 .sm-proposals { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); padding: var(--wk-space-2) var(--wk-space-3); border-radius: var(--wk-radius-sm); background: var(--wk-info-soft); font-size: var(--wk-text-sm); }
 .sm-two { display: grid; gap: var(--wk-space-4); grid-template-columns: minmax(0, 1fr); align-items: start; }
-@media (min-width: 80rem) { .sm-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+/* Das Nagranie und das Transkript bleiben stehen, während rechts beschrieben wird. */
+@media (min-width: 80rem) {
+  .sm-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .sm-two > .sm-col:first-child { position: sticky; top: var(--wk-space-3); max-height: calc(100vh - 2rem); overflow-y: auto; }
+}
 .sm-edit { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3) var(--wk-space-4); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); min-width: 0; }
 .sm-edit.is-proposed { border-color: var(--wk-info); border-left-width: 0.25rem; }
 .sm-edit > p { margin: 0; }
 .sm-edit-title { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--wk-space-2); font-family: var(--wk-font); font-size: var(--wk-text-md); font-weight: 600; }
 .sm-edit .wk-field { margin: 0; }
+.sm-edit > .wk-link-btn, .sm-room > .wk-link-btn { justify-self: start; }
 .sm-items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
 .sm-items:empty { display: none; }
 .sm-item { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-2) 0 var(--wk-space-2) var(--wk-space-3); border-left: 0.2rem solid var(--wk-line); min-width: 0; }
@@ -91,7 +96,7 @@ a.sm-row-title { color: var(--wk-ink); }
 .sm-day { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); align-items: end; }
 .sm-day .wk-field { flex: 3 1 14rem; margin: 0; }
 .sm-day .sm-cycle { flex: 1 1 6rem; }
-.sm-day .wk-hint { flex: 1 1 100%; margin: 0; }
+.sm-day-offer { flex: 1 1 100%; margin: 0; font-size: var(--wk-text-sm); }
 .sm-recordings { display: grid; gap: var(--wk-space-2); }
 .sm-which { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); align-items: center; font-family: var(--wk-font); font-size: var(--wk-text-sm); color: var(--wk-muted); }
 .sm-which select { font: inherit; padding: var(--wk-space-1) var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-xs); background-color: var(--wk-surface); color: var(--wk-ink); max-width: 100%; }
@@ -100,6 +105,7 @@ textarea.sm-transcript-area { width: 100%; box-sizing: border-box; font: inherit
 
 /* Porządek */
 .sm-organize, .sm-publish, .sm-structures, .sm-structure, .sm-table, .sm-preview, .sm-shared-form { display: grid; gap: var(--wk-space-3); min-width: 0; }
+.sm-edit .lib-textarea { min-height: 6rem; }
 .sm-organize, .sm-publish { gap: var(--wk-space-5); }
 .sm-structure-list { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); align-items: center; }
 .sm-new { padding: var(--wk-space-3) var(--wk-space-4); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); max-width: 48rem; }
@@ -124,12 +130,17 @@ textarea.sm-transcript-area { width: 100%; box-sizing: border-box; font: inherit
 .sm-bulk > .ui-tags { flex: 1 1 18rem; }
 .sm-bulk select { font: inherit; padding: var(--wk-space-1) var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-xs); background-color: var(--wk-surface); color: var(--wk-ink); }
 
+/* Der Pfeil der Auswahl steht rechts. */
+.sm-bulk select, .sm-item select, .sm-which select, .sm-node-head select { padding-right: 2rem; }
+
 /* Publikacja */
+.sm-publish > section { display: grid; gap: var(--wk-space-2); justify-items: start; }
+.sm-publish > section > .wk-h2 { margin: 0; }
+.sm-publish > section > .sm-table-rows { width: 100%; }
 .sm-target { display: grid; gap: var(--wk-space-2); max-width: 40rem; }
 .sm-target > * { margin: 0; }
 .sm-left-out { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--wk-space-2); font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
 .sm-left-out:empty { display: none; }
-.sm-preview > .wk-hint { margin: 0; }
 .sm-preview-page { padding: var(--wk-space-4); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); min-width: 0; }
 .sm-box p { margin: 0; }
 

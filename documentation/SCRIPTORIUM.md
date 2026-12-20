@@ -26,7 +26,8 @@ import for the Scriptorium part and the work's knowledge base.
   area rule is settled, as for a library). `/library/where` finds entries in it.
 - **A text becomes public by moving** it to the Scriptorium of a public area ("Kto widzi" → move); its id stays, so
   every reference keeps working. Its text type can go along (a check box); otherwise readers there do not see the
-  type's fields. Entries move only Scriptorium → Scriptorium (`Library.MayMove`).
+  type's fields. Entries move only Scriptorium → Scriptorium (`Library.MayMove`). **Sermons are published differently**:
+  a public edition is written there and the original stays (below, "Publishing").
 
 ## Kinds
 
@@ -37,6 +38,7 @@ import for the Scriptorium part and the work's knowledge base.
 | `project` | a book, a series, a collection | project type, title, subtitle, description, **outline** (`{heading}` and `{text: ref}` items — old projects; with structure nodes the outline is read from the tree, `projectOutline`), status, deadline, target words; since 2026-11-15 the work: lang, levels, dimensions, paths, own roles, knowledge bases, latexClass, citationStyle |
 | `texttype` | the owner's own kind of text ("Rodzaj tekstu") | name, description, **fields** |
 | `node` | a structure node of a work: part, chapter, section … unit (2026-11-15, WORK.md) | project, parent, order, title, purpose, synopsis, role, brings, targets (words / minutes), status, notes, **text**, **split** / **variant** / skip (dimensions), template, **marks** |
+| `publication` | the public edition of a sermon or of a structure, only in a public area's Scriptorium, written only by publishing (2026-12-20) | of, source, title, publishedAt, sig, content, files |
 | `rule` | a rule of writing, with why and where it applies; without a project: the own rulebook | project, rule, why, weight, scope (node, role, template, dimension + value, entity), good / bad examples, check + param |
 | `unittemplate` | the inner shape of a kind of unit (a 5-minute sermon, a lesson) | name, description, role, targets, **parts** |
 
@@ -64,7 +66,7 @@ import for the Scriptorium part and the work's knowledge base.
 - **Skryptorium** stands in the sidebar between Biblioteka and Nauka (`#/workspace/scriptorium`): the list of
   Scriptoria and a form to create one. The area picker leaves out areas that already have one and warns when the area
   is public.
-- A Scriptorium has the tabs **Teksty, Wygłoszenia, Projekty, Rodzaje tekstów, Import / eksport, Ustawienia**, and
+- A Scriptorium has the tabs **Kazania** (2026-12-20), **Teksty, Wygłoszenia, Projekty, Rodzaje tekstów, Import / eksport, Ustawienia**, and
   **Stare wpisy** while it holds other kinds. Since 2026-12-06 it **opens on its works** (a new one from a template):
   texts that belong to a work (linked from a node, or with `project`) are reached through the work, and the text list
   shows the loose texts (everything on request); a work opens on its overview with the guide (WORK.md). Texts can be filtered by type; every list has select and delete.
@@ -107,6 +109,119 @@ store behind it:
   (`deliveryPrompt`);
 - on a text with a body, "Plan z treści": the body; the answer fills the plan (`planPrompt`).
 
+## Sermons: record, describe, place, tag, publish (2026-12-20, C56)
+
+Code: `scriptorium/sermons/`. The tab **Kazania** of a Scriptorium is one workspace for all sermons; the page module
+`sermons` („Lektorium") is the room where visitors listen and read.
+
+### What a sermon is
+
+| part | where it lives |
+|---|---|
+| recording | `delivery.recordings` — files (`{id, label, file}`, sealed, ≤ 50 MB each) — or `audio` / `video` addresses |
+| transcript | `delivery.transcript`; a paragraph may begin with its time, `[12:30] …`. Pasted SRT / VTT becomes such paragraphs (`transcript.ts`) |
+| Konspekt | `text.konspekt` (markup) |
+| corrections | `delivery.corrections`: `{id, at, quote, was, right, kind}` — `quote` finds the words in the transcript, `at` the moment; kinds `error` / `imprecise` / `slip` |
+| materials | `text.materials`: `{id, kind, label, url \| file \| ref, locator, note}` — link, source, own text, picture, handout |
+| parallels | `text.parallels`: `{id, ref, relation, note}`; sermons on the same reading are found by themselves |
+| tags | `text.kinds`, `audience`, `topics`, `about` (entries of a knowledge base), `litDay` + `litCycle`, `readings` |
+
+- **Recording first.** The sermon is the `text` entry, the occasion a `delivery`. Both are made in **one save** by
+  *Zapis*; plan and body may stay empty for ever. **Own decision:** no text is derived from the transcript and none is
+  asked for — the text entry is the sermon's identity (title, tags, place in a structure, links), not a manuscript. One
+  sermon preached three times stays one sermon with three deliveries.
+- **The liturgical day comes from the date** (`litDayOf.ts`, the calendar of [LITURGY.md](LITURGY.md)); it is stored only
+  when another day is meant (Saturday evening → the Sunday, offered by one tap).
+
+### Structures
+
+- **Decided (owner):** what is common is said once, at the level where it belongs, and never copied.
+- **Own decision: a retreat, Roraty or a series is a `project` with `node`s** ([WORK.md](WORK.md)), nothing lighter
+  beside it. The tree already had order, levels, `split` / `variant` by a dimension, gaps and `text` on a node — exactly
+  retreat → day → audience. New are only project types `retreat` and `roraty`, and the shared fields `intro`,
+  `konspekt`, `readings`, `terms` (characters, symbols, terms), `materials` on the project and on every node.
+  *Porządek* draws the tree simply; "Otwórz jako dzieło" leads to the full work view.
+- Shared parts are **read down the chain** whole → day → audience (`sharedAt` in `sermonModel.ts`); kinds and topics of
+  the project and the audience of the variant count as tags of every sermon below.
+- **An extra sermon** (only for men) is a node without `variant`, with `tags: ["men"]`: it uses the shared parts, has no
+  counterpart, and does not count in "day 3 of 4" (`positionOf`).
+- A sermon stands in one place of one structure and may stand in several structures. Placing it elsewhere frees the old
+  place.
+
+### Tags
+
+- **Decided (owner):** tags are independent of the structure.
+- **Own decision: fields of the text, not reference fields of a text type.** A type's fields exist only for texts of that
+  type and need a knowledge base; tags must be there for every sermon, set for a hundred at once, and proposed by an
+  import. Kinds and audiences have fixed codes (names in three languages) and accept own words (a community); topics are
+  free, the words in use are offered. The archive (`writings`) and its axes stay as they are.
+- *Porządek* sets or removes a tag on all selected sermons in one save and filters by what is missing.
+
+### Publishing
+
+- **Decided (owner):** funeral sermons are general and need no special privacy; corrections are public, at their place;
+  **source references are public, the sources themselves not necessarily**.
+- **Own decision: a public edition, not a move.** Publishing writes an entry `publication` (`of`: text or project,
+  `source`: the id of the original, `content`, `sig`, files) into the Scriptorium of a **public area**; the original stays
+  private and is edited on. Moving (still right for ordinary texts) does not fit: a structure cannot lie in two
+  Scriptoria, so "one sermon now, the rest later" would break it; text, node and project carry private things
+  (conversation, decisions, notes) and a public area hands out whole entries; the reference of a private source must go
+  along, its content never. Who reads is still decided only by the area.
+- **What goes out** is a list of allowed fields (`PUBLIC_FIELDS` in `publish.ts`) — anything else cannot leave. What an
+  import proposed and nobody checked is left out, or stays as it already was in public.
+- **One sermon** takes the way to it in its structure along (its nodes, the shared parts, the position). **A later sermon
+  joins the same published structure**; **a whole structure** goes in one save. Withdrawing takes the sermon out of both.
+  Not yet published sermons leave no trace in the public Scriptorium, not even a title.
+- `sig` compares the edition with the original now: *private*, *public*, *changed since publishing*. A changed shared
+  part marks the structure, not every sermon; one step brings it to all of them.
+- **Files** are copied: opened in the browser and sealed again under the public area's key. If the save fails, the copies
+  go and what was public stays.
+- **Citations.** The rule "a target the reader cannot open shows nothing" does **not** hold for sources of a published
+  sermon. The edition carries a withheld stand-in (`withheld: "yes"`) of every cited work, quote and person — author,
+  title, publisher, year — so footnotes, materials and the bibliography read in full with page; the quote's words, notes
+  and files never travel. A reader who may open the source gets the source. Links to own texts that are not public are
+  left out, and the author is told which.
+- An import cannot create a `publication`.
+
+### The public room („Lektorium")
+
+- **Own decision: its own page module `sermons`**, not `writing` / `writings` extended, and no third place for writing.
+  The archive shows ordinary entries of a public area by the fields of their types; the room shows editions — player with
+  transcript, corrections, shared parts, moving through a structure. Both stay; neither reads the other's entries. The
+  drawing of text, footnotes and sources is the same code.
+- Sizes: strip — the newest; block — the last ones; tall and fullscreen — search, a Scripture place ("J 6,24-35", by
+  overlap), filters with counts (day, year, kind, audience, structure, topic) and five orders: newest, liturgical year,
+  Scripture, retreats and series, topics. The page editor may fix a kind, audience, topic or structure.
+- **A sermon, in this order (owner):** player and transcript with jumping times → Konspekt → corrections (standing in the
+  transcript, and listed) → shared parts of the structure, marked as such → materials → parallels → prepared text (closed)
+  → footnotes and sources → previous / next, the same day for others, the whole. Parts without content do not appear.
+- **The address** carries everything: `?lo=` sermon, `lm` second, `lw` which delivery, `lv` order, `lk` kind, `la`
+  audience, `lt` topic, `ld` day, `lc` year, `lb` Scripture, `ls` structure, `lq` search. Opening is a step of the browser's
+  history, a filter is not.
+
+### Modes
+
+**Decided (own):** five tasks, only for sermons — books have their stages in WORK.md. Each has an address
+(`…/scriptorium/<id>/kazania/<zapis|pisanie|opis|porzadek|publikacja>/<sermon or structure>`), so the chosen sermon stays
+chosen when switching; the last mode is remembered on this device. On a phone the list and the sermon are two steps.
+
+- **Zapis** — drop or choose many recordings and transcripts; files of the same name belong together, date and title are
+  read from the name, the liturgical day follows; one save for all.
+- **Pisanie** — the ordinary text editor with plan.
+- **Opis** — recording and transcript stay in view beside Konspekt, corrections (time from the player, words marked in
+  the transcript), tags, materials, parallels, and the request for one's own AI.
+- **Porządek** — structures with places, gaps and shared parts; tags for many.
+- **Publikacja** — what is public, changed, private, what is missing; the visitor's page before publishing; one sermon,
+  the selected ones, or the whole.
+
+### AI proposals
+
+AI stays outside: `sermonPrompt` (`prompt.ts`) is copied into one's own chat, or the assistant reads `get_sermons` over
+MCP; the answer is an ordinary `scriptorium` import. Everything an import changes on a sermon is a **proposal**
+(`proposals.ts`): changed fields in `aiUnchecked` / `aiFields`, each new or changed correction, material or parallel with
+`proposed: "yes"`. *Opis* marks them and offers "Sprawdzone" for one and for all; *Publikacja* leaves the rest out.
+Items an import does not name stay, checked ones are never lost, and an import cannot call itself checked.
+
 ## Printing: LaTeX
 
 Printing goes through LaTeX (`scriptorium/latex.ts`). The page draws the markup as HTML; the same parse tree is written
@@ -132,6 +247,7 @@ them through `writing` and `writings`. Short layout copy (headlines, notices, ho
 | kind | shows | sizes |
 |---|---|---|
 | `writing` — Tekst ze skryptorium | one text | strip: a button; block: title, date and opening; tall or fullscreen: the full text — header → Wygłoszenia (choosing one opens its player, summary and transcript) → Plan (numbered 1, 1.1, 2; with a delivery chosen ✓ said / ◐ short / ✕ skipped, times that jump in the player, what was added after its point) → body → further information, footnotes, sources |
+| `sermons` — Lektorium | the published sermons of a public Scriptorium (2026-12-20) | strip: the newest; block: the last ones; tall and fullscreen: the whole room (above, "The public room") |
 | `writings` — Archiwum tekstów | the texts of a Scriptorium or of one project, newest first | strip: the newest; block: recent texts; tall and fullscreen: the whole archive — search, a filter per axis, **Lista** (year headings) and **Drzewo** (the values of an axis with counts); **Tabela** only where it was set as the start before step 10 |
 
 - **The archive's axes are the reference fields of the text types** (`archive.ts`, `ArchiveCard.tsx`; P5): every
@@ -178,10 +294,16 @@ them through `writing` and `writings`. Short layout copy (headlines, notices, ho
 lines and marks), `lens.ts`, `TextArticle.tsx` and `SermonParts.tsx` (drawing), `WritingCard.tsx`, `ArchiveCard.tsx`,
 `archive.ts`, `archiveLayout.ts`, `sermon.ts` (plan, coverage, prompts), `latex.ts`, `WritingTools.tsx`,
 `WritingBoxes.tsx`, `scriptoriumJson.ts`, `format.ts`. Page parts: `pages/parts/writing.tsx`, `writings.tsx`.
+Sermons: `scriptorium/sermons/` — `sermonModel.ts` (a sermon, its places, shared parts, position), `litDay.ts` / `litDayOf.ts`,
+`transcript.ts`, `capture.ts`, `structure.ts`, `proposals.ts`, `publish.ts` / `publishRun.ts`, `room.ts`, `prompt.ts`, `sermonBrief.ts`
+(MCP), `useSermonDesk.ts`, the five modes, `SermonPage.tsx`, `RoomCard.tsx`; page part `pages/parts/sermons.tsx`.
 Service: `backend/Api/Library/` (kind `writing`, one per area, moves within the part).
 
 ## Checks
 
+- `app-sermon-check.mjs` (2026-12-20): capture, transcript, liturgical day, the four cases in `templates/sermons/` (Sunday from a
+  recording only; retreat 4 days × 3 + men; Roraty 20 days; funeral with a source that is not public) from import over
+  proposals and publishing in steps to the visitor's page, the room's filters, the modes, the prompt, the MCP brief.
 - `app-work-check.mjs` (2026-11-15): the six scenarios of WORK.md — book, catechesis in two dimensions, a split
   sub-part, a cycle of 100 sermons with the MCP context of sermon 37, a scholarly article, old outlines and school
   programs, Zapis marks and the JSON of a work.

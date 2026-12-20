@@ -128,14 +128,11 @@
     "noDelivery": "Jeszcze niewygłoszone albo bez nagrania.",
     "addDelivery": "Dodaj nagranie albo transkrypcję",
     "another": "Wygłoszone jeszcze raz",
-    "files": "Data, miejsce, pliki",
+    "files": "Pliki i adresy",
     "coverage": "Plan a to, co powiedziano",
-    "konspektHint": "O czym było i jak było zbudowane — krótko.",
     "konspektPlaceholder": "1. Od czego zaczynamy…\n2. …",
     "tags": "Tagi",
-    "parallelsHint": "Ten sam temat dla innych, konferencja, która szła razem, pokrewny tekst. Kazania do tego samego czytania pojawiają się same.",
-    "shared": "W strukturze",
-    "sharedHint": "To, co wspólne, jest zapisane raz — przy całości albo przy dniu; odwiedzający widzą to także tutaj. Zmienisz to w „Porządku”."
+    "shared": "W strukturze"
   },
   "material": {
     "kind": "Rodzaj materiału",
@@ -175,8 +172,7 @@
     "terms": "Postacie, symbole, pojęcia",
     "materials": "Wspólne materiały",
     "tags": "Tagi całości",
-    "only": "Tylko dla",
-    "onlyHint": "Dla dodatkowego kazania poza dniami (np. tylko dla mężczyzn)."
+    "only": "Tylko dla (kazanie dodatkowe, poza dniami)"
   },
   "ai": {
     "summary": "Przygotuj z AI",
@@ -190,7 +186,7 @@
     "kinds": "bez tagów",
     "audience": "bez słuchaczy",
     "day": "bez dnia liturgicznego",
-    "readings": "czytania niepołączone",
+    "readings": "bez rozpoznanych czytań",
     "unchecked": "propozycje do sprawdzenia"
   },
   "organize": {
@@ -201,7 +197,6 @@
     "parts": "Ile dni albo części",
     "day": "Dzień",
     "audiences": "Osobne kazania dla",
-    "audiencesHint": "Każdy dzień dostaje miejsce dla każdej grupy; zostaw puste, jeśli jest jedno kazanie dziennie. Później można dodać kolejne.",
     "make": "Utwórz",
     "made": "Utworzono",
     "sermonHere": "Kazanie w tym miejscu",
@@ -425,7 +420,9 @@
     "mercy": "Niedziela Miłosierdzia Bożego",
     "easterOctave": "{weekday} w Oktawie Wielkanocy",
     "easterSunday": "{no} Niedziela Wielkanocna",
-    "easterWeekday": "{weekday}, {no} tydzień wielkanocny"
+    "easterWeekday": "{weekday}, {no} tydzień wielkanocny",
+    "adventFixed": "{date}, Adwent",
+    "christmasFixed": "{date}, okres Bożego Narodzenia"
   },
   "feasts": {
     "roman_immaculate-conception": "Niepokalane Poczęcie NMP",
@@ -471,6 +468,30 @@
       "quote": "dokładne słowa z transkrypcji",
       "was": "co jest błędne",
       "right": "jak jest poprawnie"
+    }
+  },
+  "format": {
+    "guide": "## Kazania\n\nKazanie to \"text\" ze swoimi wpisami \"delivery\". Tekst nie musi mieć planu ani treści: wystarczy nagranie. Każda rzecz ma jedno miejsce:\n- **text**: \"konspekt\" (o czym było i jak było zbudowane, krótko), \"kinds\", \"audience\", \"topics\", \"about\", \"readings\" (fragmenty Pisma, np. \"J 6,24-35\"), \"litDay\" i \"litCycle\" (tylko gdy różnią się od dnia z daty), \"materials\" (odnośniki, pliki, źródła, własne teksty) i \"parallels\" (inne kazania, które się z nim łączą).\n- **delivery**: data, miejsce, okazja, \"transcript\" (akapity zaczynające się od czasu, np. \"[2:35]\"), \"summary\", \"corrections\" — każde z \"at\" (czas), \"quote\" (dokładne słowa transkrypcji), \"was\", \"right\", \"kind\". Sprostowania są publiczne.\n\n**Struktura** (rekolekcje, Roraty, cykl) to \"project\" z wpisami \"node\". To, co wspólne dla kilku kazań, zapisuje się RAZ tam, gdzie należy — przy projekcie (całość) albo przy węźle (dzień): \"intro\", \"konspekt\", \"readings\", \"terms\" (postacie, symbole, pojęcia), \"materials\". Każde kazanie poniżej to pokazuje; nigdy nie kopiuj tego do kazań.\n- Dzień z osobnymi kazaniami dla kilku grup: projekt ma wymiar \"audience\", dzień ma \"split\": \"audience\", a pod nim stoi po jednym węźle na grupę z \"variant\": \"children\" itd.\n- Kazanie tylko dla niektórych (np. mężczyzn), bez odpowiednika: węzeł bez \"variant\", z \"tags\": [\"men\"]. Nie liczy się jako dzień.\n- \"text\" węzła to kazanie, które tam stoi; węzeł bez niego to wolne miejsce.\n\n**To, co zmienia import, jest propozycją.** Konspekt, tagi, sprostowania, materiały, części wspólne itd. są oznaczone jako niesprawdzone, dopóki autor ich nie sprawdzi; niesprawdzone nigdy nie trafia do publikacji. Materiały, powiązania i sprostowania, których dokument nie wymienia, zostają. Import niczego nie publikuje; wpisów \"publication\" nie da się importować.\n\n**Zanim coś zaproponujesz** (MCP): get_sermons pokazuje struktury z częściami wspólnymi i wolnymi miejscami, używane już tagi, czego brakuje każdemu kazaniu i co jest już publiczne. Bierz istniejące słowa dla tematów i istniejące identyfikatory (\"id\" albo \"key\") dla kazań i węzłów.\n\nPrzykład — rekolekcje z jednym dniem dla dwóch grup i jednym kazaniem tylko dla mężczyzn:\n\n```json\n{example}\n```",
+    "example": {
+      "retreat": "Rekolekcje wielkopostne: Ty mnie znasz",
+      "intro": "Cztery dni z Psalmem 139.",
+      "whole": "1. Bóg mnie zna 2. Nie boję się 3. Odpowiadam",
+      "term": "znać",
+      "termSays": "W Biblii: być blisko, nie mieć informacje.",
+      "children": "Dzieci",
+      "adults": "Dorośli",
+      "day1": "Poznany",
+      "day1Core": "To, co wspólne dla obu kazań tego dnia.",
+      "men": "Dla mężczyzn",
+      "title": "Przenikasz mnie",
+      "topic": "zaufanie",
+      "konspekt": "1. List bez podpisu 2. Kto mnie zna 3. Chleb, który zostaje",
+      "material": "Kartka do domu",
+      "transcript": "[0:00] Drodzy bracia i siostry…\n\n[6:12] A było ich pięć tysięcy na górze kuszenia…",
+      "summary": "Bóg zna mnie, zanim powiem słowo.",
+      "quote": "na górze kuszenia",
+      "was": "Góra kuszenia to inne miejsce.",
+      "right": "Rozmnożenie chleba było po drugiej stronie Jeziora Galilejskiego."
     }
   }
 }

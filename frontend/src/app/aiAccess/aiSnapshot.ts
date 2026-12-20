@@ -22,6 +22,7 @@
  *     setup?:  { course, cards: { total, questions, templates: [{ ref, name, kinds, source?, cards, entries, problems? }] }, readers? }
  *     texts?:  [{ id, work, workTitle?, workKey?, scheme, edition, pageSeries?, parts: [{ key, label, order, first?, last?, pages?,
  *                 blocks: [{ type, level?, loc?, at?, pages?, text }] }] }],
+ *     sermons?: SermonBrief          nur ein Skryptorium (2026-12-20): Kazania, Strukturen, Veröffentlichtes (`scriptorium/sermons/sermonBrief.ts`)
  *     works?:  [WorkBrief] }      nur ein Skryptorium (2026-11-15): je Werk mit Knoten (`scriptorium/work/workBrief.ts`)
  * </code>
  * 2026-11-15 — `works`: je Projekt mit Struktur das Werk, wie die App es sieht — Regelbuch, Baum, Dimensionen, Wege,
@@ -70,6 +71,8 @@ import type { LibraryStore } from '../library/libraryStore';
 import { partRev, textRev } from '../library/textEdit';
 import { checkQuote } from '../library/quoteCheck';
 import { workBriefs, type WorkBrief } from '../scriptorium/work/workBrief';
+import { litDayOf } from '../scriptorium/sermons/litDayOf';
+import { sermonBrief, type SermonBrief } from '../scriptorium/sermons/sermonBrief';
 import { knowledgeFrom, knowledgeOf, type WorkEntity } from '../scriptorium/work/workKnowledge';
 
 /**
@@ -244,6 +247,7 @@ export interface SnapshotDoc {
   /** Die Texte waren zu gross für eine Abschrift und fehlen (die Einträge sind da). */
   readonly textsOmitted?: true;
   /** 2026-11-15 — nur ein Skryptorium: seine Werke (Struktur, Regeln, Wissen, Register, Prüfung — `get_work_briefing`). */
+  readonly sermons?: SermonBrief;
   readonly works?: readonly WorkBrief[];
   /** 2026-12-06 — die Werke liessen sich nicht rechnen: warum (sonst fehlten sie stumm, und die KI sah kein Werk). */
   readonly worksFailed?: string;
@@ -669,6 +673,7 @@ export function snapshotDoc(parts: readonly ScopePart[], libraryId: string, made
   const entries = part.kind === 'knowledge' && lib !== undefined ? baseEntries(part, lib, look) : sourceEntries(part, look, quoteCheckerOf(parts));
   const worked = part.kind === 'writing' ? worksOf(part, look, basesOf(parts, true)) : { works: [] as WorkBrief[] };
   const works = worked.works;
+  const sermons = part.kind === 'writing' ? sermonsOf(parts, part, look) : null;
   return {
     v: SNAPSHOT_VERSION,
     library: libraryId,
@@ -683,8 +688,15 @@ export function snapshotDoc(parts: readonly ScopePart[], libraryId: string, made
     ...(textIndex !== undefined ? (textIndex.length === 0 ? {} : { texts: textIndex })
       : part.texts === undefined || part.texts.length === 0 ? {} : withTexts ? { texts: snapshotTexts(part.texts, look) } : { textsOmitted: true as const }),
     ...(works.length === 0 ? {} : { works }),
+    ...(sermons === null ? {} : { sermons }),
     ...(worked.failed === undefined ? {} : { worksFailed: worked.failed })
   };
+}
+
+/** 2026-12-20 — die Kazania eines Skryptorium (`get_sermons`); eigene Feiern aus den Liturgia-Bibliotheken dieses Links. */
+function sermonsOf(parts: readonly ScopePart[], part: ScopePart, look: Lookup): SermonBrief | null {
+  const feasts = parts.filter((p) => p.kind === 'liturgy').flatMap((p) => p.store.all());
+  return sermonBrief(part.store, (date) => litDayOf(date, feasts), (id) => { const e = look.get(id); return e === undefined ? null : entryTitle(e, look); });
 }
 
 /**
