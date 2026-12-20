@@ -7,8 +7,8 @@
  *   flags     a newly conquered tower's flag rises (700 ms)
  *   labs      a seal that breaks lights up and fades (1200 ms); all broken: the walls tilt and fall (900 ms); mastered: the flag rises
  *   relief    the terrain of effort eases to its new height (500 ms)
- *   figures   helpers walk their ways to the chosen tower's foot from tower to tower along the dependencies, at one slow pace
- *             (WALK_SPEED: the longer the way, the longer it takes), stand in rings round it; when the tower is left they fade (700 ms)
+ *   figures   helpers walk their ways to the chosen tower's foot from tower to tower along the dependencies, at one pace
+ *             (WALK_SPEED; the longest way at most WALK_MAX), stand in rings round it; when the tower is left they fade (700 ms)
  *   reveal    r9: a newly focused region is projected — a scan sweeps from its centre over it (1100 ms)
  * </code>
  */
@@ -25,12 +25,12 @@ export const WALL_MS = 900;
 export const AMP_MS = 500;
 /** Feedback 2026-12-19 (phone, point 8): slower — a walk, not a dash (was 1 100). */
 export const WALK_MS = 3200;
-/** Owner 2026-12-20: a long way is walked slowly, too — world units per second (a tower spacing of ~120 in about 4.5 s; the feet's pace). */
-export const WALK_SPEED = 27;
+/** Owner 2026-12-20: one pace (world units per second: a tower spacing of ~120 in about 1.5 s), from the far end of the map at most a minute. */
+export const WALK_SPEED = 80, WALK_MIN = 1200, WALK_MAX = 60000;
 /** How long a helper walks its way of `L` units, and its share of the way after `t` ms (an even pace, soft at both ends). */
-export const walkMs = (L: number): number => Math.max(WALK_MS, (L / WALK_SPEED) * 1000);
+export const walkMs = (L: number): number => Math.max(WALK_MIN, Math.min(WALK_MAX, (L / WALK_SPEED) * 1000));
 export function walkShare(t: number, ms: number): number {
-  const u = clamp01(t / ms), r = Math.min(0.5, 800 / ms), v = 1 / (1 - r);
+  const u = clamp01(t / ms), r = Math.min(0.25, 400 / ms), v = 1 / (1 - r);
   return u < r ? (v * u * u) / (2 * r) : u > 1 - r ? 1 - (v * (1 - u) * (1 - u)) / (2 * r) : v * (u - r / 2);
 }
 export const WALK_STEP = 28;

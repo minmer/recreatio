@@ -1000,5 +1000,5 @@ together with its attached file. Check: `app-layers-checks-check.mjs`.
   a click anywhere else (or Escape) closes it, turning and moving the map does not.
 - **Story man, second round**: as high as the trees, zoomed out at most twice that (`WALKER_H`, `WALKER_H_MAX`); wide reach (36 px, touch 44;
   a tower right under the pointer still wins); two short orange blinks when the mouse comes near, orange all the time with the mouse over him.
-- **Helpers of a chosen tower** walk link by link along the dependencies, round each tower, at one slow pace (`WALK_SPEED` 27 units/s, feet in
-  step); a long way takes minutes. They walk on the calm frames at rest (`M3Anim.walking`), so the map stays sharp. Leaving: they fade in place.
+- **Helpers of a chosen tower** walk link by link along the dependencies, round each tower, at one pace (`WALK_SPEED`: about 1.5 s between
+  neighbours); the longest way takes at most a minute. They walk on the calm frames at rest (`M3Anim.walking`), so the map stays sharp. Leaving: they fade in place.

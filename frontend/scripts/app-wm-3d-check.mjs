@@ -920,12 +920,12 @@ for (const NP of [86, 600]) {
   c.setLabs([{ id: 'l', x: 0, y: 0, name: '', state: 'closed', seals: 3, broken: 0, defenders: [], dim: false, pick: true, big: true }], 0, 'full');
   c.setLabs([{ id: 'l', x: 0, y: 0, name: '', state: 'open', seals: 3, broken: 3, defenders: [], dim: false, pick: true, big: true }], 100, 'full');
   check('anim: a broken seal lights up and fades; the walls fall when all are broken', c.sealGlow('l', 0, 100) === 1 && c.sealGlow('l', 0, 2000) === 0 && c.wallsAt('l', 100) === 0 && c.wallsAt('l', 2000) === 1);
-  const w = new Anim.M3Anim(), fg = { key: 'a', state: 'full', path: [0, 0, 540, 0, 540, 540], delay: 0 };
+  const w = new Anim.M3Anim(), fg = { key: 'a', state: 'full', path: [0, 0, 1600, 0, 1600, 1600], delay: 0 };
   w.setFigures('t', [fg], 0, 'full');
-  const ms = Anim.walkMs(1080), half = w.figuresAt(ms / 2)[0];
+  const ms = Anim.walkMs(3200), half = w.figuresAt(ms / 2)[0];
   w.setFigures(null, [], ms / 2, 'full');
   const left = w.figuresAt(ms / 2 + 350)[0];
-  check('figures: a long way takes its time (27 units/s), the map is not held busy by it; a tower left: they fade where they are', ms === 40000 && Math.abs(half.u - 0.5) < 1e-9 && !new Anim.M3Anim().walking(0) && Math.abs(left.u - 0.5) < 1e-9 && Math.abs(left.here - 0.5) < 1e-9 && !w.busy(ms / 2 + Anim.LEAVE_MS + 1) && w.figuresAt(ms / 2 + Anim.LEAVE_MS + 1).length === 0);
+  check('figures: a long way takes its time (80 units/s, at most a minute), the map is not held busy by it; a tower left: they fade where they are', ms === 40000 && Anim.walkMs(1e5) === 60000 && Math.abs(half.u - 0.5) < 1e-9 && !new Anim.M3Anim().walking(0) && Math.abs(left.u - 0.5) < 1e-9 && Math.abs(left.here - 0.5) < 1e-9 && !w.busy(ms / 2 + Anim.LEAVE_MS + 1) && w.figuresAt(ms / 2 + Anim.LEAVE_MS + 1).length === 0);
   const slots = Array.from({ length: 30 }, (_, i) => Anim.footSlot(i, 0, 0, 20));
   check('figures: they stand in rings round the tower, never on it, never on each other', slots.every((p) => Math.hypot(p[0], p[1]) >= 28) && slots.every((p, i) => slots.every((q, j) => j <= i || Math.hypot(p[0] - q[0], p[1] - q[1]) > 3)));
 }

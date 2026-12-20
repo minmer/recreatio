@@ -247,8 +247,8 @@ for (const NP of [86, 600]) {
       const d = AnimM.walkShare(t, ms) * L, p = Walkers.wayPoint(long.path, d, L);
       for (let i = 0; i + 1 < long.path.length; i += 2) near = Math.min(near, Math.hypot(p[0] - long.path[i], p[1] - long.path[i + 1]));
     }
-    check(`8 · ${NP}: every helper goes link by link along the dependencies to the chosen tower (${n} ways, ${bad} not); the longest (${Math.round(L)} units) takes ${Math.round(ms / 1000)} s, never faster than ${top.toFixed(0)} units/s, round the towers (${near.toFixed(0)} from their middle)`,
-      n > 0 && bad === 0 && top <= 32 && near > 28 && AnimM.walkShare(0, ms) === 0 && Math.abs(AnimM.walkShare(ms, ms) - 1) < 1e-9);
+    check(`8 · ${NP}: every helper goes link by link along the dependencies to the chosen tower (${n} ways, ${bad} not); the longest (${Math.round(L)} units) takes ${Math.round(ms / 1000)} s, neighbours (120 units) ${AnimM.walkMs(120) / 1000} s, never faster than ${top.toFixed(0)} units/s, round the towers (${near.toFixed(0)} from their middle)`,
+      n > 0 && bad === 0 && ms <= 60000 && AnimM.walkMs(120) >= 1000 && AnimM.walkMs(120) <= 2000 && AnimM.walkMs(160) <= 2000 && near > 28 && AnimM.walkShare(0, ms) === 0 && Math.abs(AnimM.walkShare(ms, ms) - 1) < 1e-9);
   }
 
   /* -- 7: a gem per hub ------------------------------------------------------------------------------------------------------- */

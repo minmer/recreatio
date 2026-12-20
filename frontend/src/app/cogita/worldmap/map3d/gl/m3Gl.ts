@@ -321,7 +321,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
         const yaw = w.u >= 0.999 ? Math.atan2(gx - x, gy - y) : Math.atan2(ax - x, ay - y);
         /* Point 8: the feet step while it walks (standing while it waits and at the foot). */
         const walking = f.motion === 'full' && !w.leaving && w.u > 0.001 && w.u < 0.999;
-        figs.push({ x, y, foot: groundAt(model, x, y, amp), yaw, state: w.fig.state, here: w.here, defender: false, step: walking ? (now / 520) % 1 : -1 });
+        figs.push({ x, y, foot: groundAt(model, x, y, amp), yaw, state: w.fig.state, here: w.here, defender: false, step: walking ? (now / 360) % 1 : -1 });
       }
     }
     /* Point 9: the story walkers (taller, in the story's colour) — at EVERY zoom: the small figures' detail level is off in the
