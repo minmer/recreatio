@@ -51,5 +51,50 @@
     "power": "Leistung",
     "level": "Niveau",
     "state": "Zustand"
+  },
+  "box": {
+    "label": "Bauteilekasten",
+    "hint": "Ein Teil antippen, dann die Stelle, an die es kommt — oder es dorthin ziehen.",
+    "held": "Jetzt antippen, wohin dieses Teil kommt.",
+    "left": "noch {n}",
+    "value": "Wert: {name}",
+    "noPlace": "Hier ist kein Platz für dieses Teil."
+  },
+  "tools": {
+    "label": "Gewähltes Teil: {name}",
+    "renew": "Gegen ein neues tauschen",
+    "turn": "Drehen",
+    "put": "Legen in …",
+    "toBox": "Zurück in den Kasten"
+  },
+  "check": {
+    "button": "Prüfen",
+    "right": "{n} von {all} richtig",
+    "wrong": "{n} falsch",
+    "open": "{n} offen",
+    "missing": "{n} Verbindungen fehlen"
+  },
+  "run": {
+    "label": "Zeit",
+    "start": "Start",
+    "pause": "Pause",
+    "step": "Ein Schritt",
+    "begin": "Von vorn",
+    "pace": "Tempo",
+    "pace1": "20× langsamer",
+    "pace2": "5× langsamer",
+    "pace3": "Echtzeit",
+    "pace4": "3× schneller",
+    "behind": "Dieses Gerät rechnet langsamer, als die Zeit läuft — die Uhr zeigt die gerechnete Zeit."
+  },
+  "field": {
+    "write": "Hier schreiben: {name}",
+    "choose": "wählen …"
+  },
+  "scope": {
+    "label": "Verlauf über die Zeit",
+    "now": "jetzt",
+    "min": "kleinster",
+    "max": "größter"
   }
 }

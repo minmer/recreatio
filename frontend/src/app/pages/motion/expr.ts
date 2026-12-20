@@ -32,7 +32,8 @@
  */
 
 import { appLang, t, tIn } from '../../core/i18n';
-import { AGGREGATES, RELATIONS, SETS } from './liveModel';
+import { AGGREGATES, RELATIONS, SCENE_RELATIONS, SCENE_SETS, SETS } from './liveModel';
+import { addDays, addMonths, dayNumber, readDate, sameDay } from './scene/dates';
 
 /**
  * 2026-11-03 — EIN DATENSATZ: ein gezogener Eintrag mit `id`, `label` und seinen Feldern beim Schlüssel — gelesen mit
@@ -108,6 +109,12 @@ export interface WorldLinks {
   readonly $world?: WorldIndex;
   /** 2026-10-18 — was man an diesem Ding ändern darf, je Eigenschaft 1 oder 0 (`can.pos`). */
   readonly $can?: Readonly<Record<string, number>>;
+  /** 2026-12-20 — a scene: the place a thing lies in, what lies in a place, the ends of a connection, the connections at an element. */
+  readonly $place?: Env;
+  readonly $contents?: readonly Env[];
+  readonly $from?: Env;
+  readonly $to?: Env;
+  readonly $links?: readonly Env[];
 }
 
 /** Das Verzeichnis einer Welt: alle Dinge (Eltern vor Kindern), die Wurzeln, je Art, je Kennung — und wer gerade zusammenfasst (`outer`). */
@@ -136,6 +143,24 @@ export interface CompileOptions {
    * (auch nach einer Funktion: `first(xs).label`). Ohne: wie bisher — `a.b` und `a[0]` sind Fehler.
    */
   readonly lists?: boolean;
+  /** 2026-12-20 — functions a kit brings along: its curves (tables) and its own formulas (`scene/curves.ts`). */
+  readonly functions?: ReadonlyMap<string, KitFunction>;
+  /** 2026-12-20 — the ports of a kit's part: `plus.v`, `plus.i` are the quantities at that port (equations of a part). */
+  readonly ports?: ReadonlySet<string>;
+  /** … and from outside: `t1.c.i` — which ports and which quantities there are in the scene at all. */
+  readonly joints?: { readonly ports: ReadonlySet<string>; readonly quantities: ReadonlySet<string> };
+  /**
+   * 2026-12-20 — words that look back (`max(led1.i)`, `period(u)`, `happened(damaged)`): with exactly so many arguments
+   * (`arity`) the scene follows the value over time (`scene/measure.ts`). `nested`: inside `all(led, …)`.
+   */
+  readonly measure?: { readonly arity: Readonly<Record<string, number>>; readonly make: (name: string, args: readonly ((env: Env) => Val)[], nested: boolean) => (env: Env) => Val };
+}
+
+/** 2026-12-20 — a function from a kit: numbers (or words) in, a value out. */
+export interface KitFunction {
+  readonly min: number;
+  readonly max: number;
+  readonly run: (args: readonly Val[]) => Val;
 }
 
 const links = (env: Env): WorldLinks => env as unknown as WorldLinks;
@@ -154,6 +179,10 @@ function setOf(env: Env, set: string): readonly Env[] {
     case 'siblings': return (l.$parent === undefined ? world?.roots ?? [] : links(l.$parent).$children ?? []).filter((e) => e !== env);
     case 'others': return (world?.byKind.get(l.$kind ?? '') ?? []).filter((e) => e !== env);
     case 'things': return world?.all ?? [];
+    case 'contents': return l.$contents ?? world?.byKind.get(set) ?? [];
+    case 'linked': return l.$links ?? world?.byKind.get(set) ?? [];
+    case 'incoming': return l.$links?.filter((e) => links(e).$to === env) ?? world?.byKind.get(set) ?? [];
+    case 'outgoing': return l.$links?.filter((e) => links(e).$from === env) ?? world?.byKind.get(set) ?? [];
     default: return world?.byKind.get(set) ?? [];
   }
 }
@@ -166,6 +195,11 @@ function hop(env: Env, step: string): Env | undefined {
     case 'root': return l.$root ?? env;
     case 'self': return env;
     case 'outer': { const o = l.$world?.outer; return o === undefined || o.length === 0 ? undefined : o[o.length - 1]; }
+    /* 2026-12-20 — a scene: what lies here, where this lies, the ends of a connection — else a thing of that name. */
+    case 'content': return l.$contents?.[0] ?? l.$world?.byId.get(step);
+    case 'place': return l.$place ?? l.$world?.byId.get(step);
+    case 'from': return l.$from ?? l.$world?.byId.get(step);
+    case 'to': return l.$to ?? l.$world?.byId.get(step);
     default: return l.$world?.byId.get(step);
   }
 }
@@ -323,6 +357,10 @@ export const FUNCTIONS: Readonly<Record<string, Fun>> = {
   sig: fun(2, 2, (x, n) => (Number.isFinite(x) && n >= 1 ? Number(x.toPrecision(Math.min(15, Math.max(1, Math.round(n))))) : NaN), 'sig'),
   fact: fun(1, 1, (n) => { if (!Number.isInteger(n) || n < 0 || n > 170) return NaN; let r = 1; for (let k = 2; k <= n; k += 1) r *= k; return r; }, 'fact'),
   binom: fun(2, 2, (n, k) => { if (!Number.isInteger(n) || !Number.isInteger(k) || k < 0 || n < 0 || k > n) return k > n ? 0 : NaN; let r = 1; for (let j = 1; j <= Math.min(k, n - k); j += 1) r = (r * (n - Math.min(k, n - k) + j)) / j; return Math.round(r); }, 'binom'),
+  /* 2026-12-20 — for the equations and goals of a scene: exp that grows as a straight line above 40 (a solver never sees infinity). */
+  limexp: fun(1, 1, (x) => (x <= 40 ? Math.exp(x) : Math.exp(40) * (1 + x - 40)), 'limexp'),
+  asinh: fun(1, 1, Math.asinh, 'asinh'),
+  between: fun(3, 3, (x, a, b) => (x >= Math.min(a, b) && x <= Math.max(a, b) ? 1 : 0), 'between'),
   isint: fun(1, 1, (x) => (Number.isFinite(x) && Math.abs(x - Math.round(x)) < 1e-9 ? 1 : 0), 'isint'),
   fmt: fun(1, 2, (x, d = 1) => fmt(x, d), 'fmt'),
   /* 2026-11-05 (Prompt 23, D8) — ein Winkel als Vielfaches von π (Bogenmass in Erklärungen): fmtpi(2.356) → „0,75π". */
@@ -494,7 +532,13 @@ const VALUE_FUNCTIONS: Readonly<Record<string, ValueFun>> = {
   upper: vfun(1, 1, ([x]) => wordsOf(x!).toLocaleUpperCase('pl-PL'), 'upper'),
   lower: vfun(1, 1, ([x]) => wordsOf(x!).toLocaleLowerCase('pl-PL'), 'lower'),
   gcd: vfun(1, 16, (args) => gcdOf(numbersIn(args)), 'gcd'),
-  lcm: vfun(1, 16, (args) => lcmOf(numbersIn(args)), 'lcm')
+  lcm: vfun(1, 16, (args) => lcmOf(numbersIn(args)), 'lcm'),
+  /* 2026-12-20 — dates: 'YYYY-MM-DD' or 'MM-DD' ('03-25'); `readdate` reads what somebody wrote („25 marca", „25. März"). */
+  addmonths: vfun(2, 2, ([d, n]) => addMonths(readDate(text(d!)), toNum(n!)), 'addmonths'),
+  adddays: vfun(2, 2, ([d, n]) => addDays(readDate(text(d!)), toNum(n!)), 'adddays'),
+  dayno: vfun(1, 1, ([d]) => dayNumber(readDate(text(d!))), 'dayno'),
+  sameday: vfun(2, 2, ([a, b]) => (sameDay(readDate(text(a!)), readDate(text(b!))) ? 1 : 0), 'sameday'),
+  readdate: vfun(1, 1, ([d]) => readDate(text(d!)), 'readdate')
 };
 
 /** Ein Element nach dem anderen: der Ausdruck in einer Umgebung mit `it` (dem Element) und `i` (seiner Stelle, ab 0). */
@@ -667,6 +711,11 @@ class Reader {
   private readonly kinds: ReadonlySet<string>;
   /** 2026-11-03 — die Schreibweisen des Generators (`[ ]`, `.feld`). */
   private readonly lists: boolean;
+  /** 2026-12-20 — the functions of the scene's kits, and the ports of the part whose equation this is. */
+  private readonly functions: ReadonlyMap<string, KitFunction> | undefined;
+  private readonly ports: ReadonlySet<string> | undefined;
+  private readonly joints: CompileOptions['joints'];
+  private readonly measure: CompileOptions['measure'];
   /** 2026-11-03 — Namen, die nur in einem Ausdruck je Element gelten (`it`, `i`). */
   private readonly locals: (readonly string[])[] = [];
   /** 2026-11-03 — rechnet er über Listen? Dann hat er eine Obergrenze der Arbeit (`WORK_LIMIT`). */
@@ -676,6 +725,10 @@ class Reader {
     this.known = options.known;
     this.kinds = options.kinds ?? new Set();
     this.lists = options.lists === true;
+    this.functions = options.functions;
+    this.ports = options.ports;
+    this.joints = options.joints;
+    this.measure = options.measure;
   }
 
   private isLocal(name: string): boolean {
@@ -688,7 +741,7 @@ class Reader {
     const name = this.list[this.at + 1];
     const after = this.list[this.at + 2];
     if (open?.k !== 'op' || open.v !== '(' || name?.k !== 'id' || after?.k !== 'op' || (after.v !== ',' && after.v !== ')')) return null;
-    return (SETS as readonly string[]).includes(name.v) || this.kinds.has(name.v) ? name.v : null;
+    return (SETS as readonly string[]).includes(name.v) || this.kinds.has(name.v) || (this.kinds.size > 0 && (SCENE_SETS as readonly string[]).includes(name.v)) ? name.v : null;
   }
 
   /** `sum(children, total*arm)` — der innere Ausdruck wird in jedem Ding der Menge gerechnet, `outer` ist der, der fragt. */
@@ -971,6 +1024,13 @@ class Reader {
     if ((this.lists && this.kinds.size === 0) || this.isLocal(head)) return this.fieldPath(path, at);
     const parts = path.split('.');
     const name = parts.pop()!;
+    /* 2026-12-20 — a quantity at a port of this part (`plus.v`): the solver writes it under exactly this key. */
+    const quantity = this.joints === undefined || this.joints.quantities.has(name);
+    if (parts.length === 1 && quantity && this.ports?.has(parts[0]!) === true) {
+      this.reads.add(path);
+      this.links.add([...this.path, path].join('>'));
+      return { run: (env) => env[path] ?? 0, constant: false };
+    }
     if (this.kinds.size === 0) throw new Fail(tIn(appLang(), 'pageMotion.expr.dotOnlyInWorld', { path }), at);
     /* 2026-10-18 — `can.pos`: darf man diese Eigenschaft dieses Dings ändern? (Die Welt setzt es — keine Rechnung hängt daran.) */
     if (parts.length === 1 && parts[0] === 'can') {
@@ -979,20 +1039,23 @@ class Reader {
       this.reads.add('can');
       return { run: (env) => links(env).$can?.[name] ?? 0, constant: false };
     }
+    /* 2026-12-20 — a quantity at a port of another part (`t1.c.i`): under the same key, in that part. */
+    const last = parts.length > 1 ? parts[parts.length - 1]! : '';
+    const key = last !== '' && this.joints !== undefined && quantity && this.joints.ports.has(last) && !(RELATIONS as readonly string[]).includes(last) && !(SCENE_RELATIONS as readonly string[]).includes(last) ? `${parts.pop()!}.${name}` : name;
     parts.forEach((p, i) => {
-      if (i > 0 && !(RELATIONS as readonly string[]).includes(p)) throw new Fail(tIn(appLang(), 'pageMotion.expr.afterDot', { path }), at);
+      if (i > 0 && !(RELATIONS as readonly string[]).includes(p) && !(SCENE_RELATIONS as readonly string[]).includes(p)) throw new Fail(tIn(appLang(), 'pageMotion.expr.afterDot', { path }), at);
     });
-    if (this.known !== undefined && !this.known(name)) throw new Fail(tIn(appLang(), 'pageMotion.expr.unknownNameIn', { name, path }), at);
+    if (key === name && this.known !== undefined && !this.known(name)) throw new Fail(tIn(appLang(), 'pageMotion.expr.unknownNameIn', { name, path }), at);
     /* Der Name selbst auch: hängt `y` des Elternteils von der Zeit ab, dann auch, was es liest. */
     this.reads.add('#world');
-    this.reads.add(name);
-    const steps = parts.map((p, i) => (i === 0 && !(RELATIONS as readonly string[]).includes(p) ? `@${p}` : p));
-    this.links.add([...this.path, ...steps, name].join('>'));
+    this.reads.add(key);
+    const steps = parts.map((p, i) => (i === 0 && !(RELATIONS as readonly string[]).includes(p) && !(SCENE_RELATIONS as readonly string[]).includes(p) ? `@${p}` : p));
+    this.links.add([...this.path, ...steps, key].join('>'));
     return {
       run: (env) => {
         let e: Env | undefined = env;
         for (const step of parts) e = e === undefined ? undefined : hop(e, step);
-        return e === undefined ? 0 : e[name] ?? 0;
+        return e === undefined ? 0 : e[key] ?? 0;
       },
       constant: false
     };
@@ -1039,6 +1102,17 @@ class Reader {
   }
 
   private call(name: string, at: number): Node {
+    /* 2026-12-20 — a word that looks back over time, when it has the arguments for it (`max(x)`; `max(a, b)` stays as it is). */
+    const back = this.measure !== undefined && Object.prototype.hasOwnProperty.call(this.measure.arity, name) ? this.measure.arity[name] : undefined;
+    if (back !== undefined) {
+      const from = this.at;
+      const args = this.args();
+      if (args.length === back) {
+        this.reads.add('t');
+        return { run: this.measure!.make(name, args.map((a) => a.run), this.path.length > 0), constant: false };
+      }
+      this.at = from;
+    }
     /* 2026-11-03 — `if` und die Funktionen über Listen mit einem Ausdruck je Element; dann die über Werte. */
     const lazy = Object.prototype.hasOwnProperty.call(LAZY_FUNCTIONS, name) ? LAZY_FUNCTIONS[name] : undefined;
     if (lazy !== undefined) {
@@ -1059,6 +1133,15 @@ class Reader {
       return chance ? node : fold(node, args);
     }
     const f = Object.prototype.hasOwnProperty.call(FUNCTIONS, name) ? FUNCTIONS[name] : undefined;
+    /* 2026-12-20 — a function of the scene's kits: a curve or a formula. */
+    const own = f === undefined ? this.functions?.get(name) : undefined;
+    if (own !== undefined) {
+      const args = this.args();
+      this.arity(name, at, args.length, own.min, own.max);
+      return fold(args.length === 1
+        ? { run: (env) => own.run([args[0]!.run(env)]), constant: false }
+        : { run: (env) => own.run(args.map((a) => a.run(env))), constant: false }, args);
+    }
     if (f === undefined) throw new Fail(tIn(appLang(), 'pageMotion.expr.unknownFunction', { name }), at);
     const args = this.args();
     this.arity(name, at, args.length, f.min, f.max);

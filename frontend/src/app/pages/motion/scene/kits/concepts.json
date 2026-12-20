@@ -1,0 +1,42 @@
+{
+  "ref": "concepts",
+  "name": { "en": "Concept map", "de": "Begriffsnetz", "pl": "Mapa pojęć" },
+  "about": {
+    "en": "Terms, empty places for terms, dates to write, and connections between them. A place is right when the term the author wants lies in it („accept”); a date is right when it follows from the dates before it: the connection „after” says how many years, months and days lie between.",
+    "de": "Begriffe, leere Plätze für Begriffe, Daten zum Hineinschreiben und Verbindungen dazwischen. Ein Platz ist richtig, wenn der Begriff darin liegt, den der Autor meint („accept“); ein Datum ist richtig, wenn es aus den Daten davor folgt: Die Verbindung „after“ sagt, wie viele Jahre, Monate und Tage dazwischen liegen.",
+    "pl": "Pojęcia, puste miejsca na pojęcia, daty do wpisania i połączenia między nimi. Miejsce jest dobrze, gdy leży w nim pojęcie, o które chodzi autorowi („accept”); data jest dobrze, gdy wynika z dat przed nią: połączenie „after” mówi, ile lat, miesięcy i dni jest pomiędzy."
+  },
+  "sources": [
+    { "what": "Calendar arithmetic", "value": "same day so many months later; a missing day becomes the last of the month", "source": "definition used here", "url": "", "verified": true }
+  ],
+  "functions": [
+    { "name": "later", "args": ["d", "y", "m", "n"], "value": "adddays(addmonths(d, 12*y + m), n)" }
+  ],
+  "kinds": [
+    { "name": "concept", "label": { "en": "Term", "de": "Begriff", "pl": "Pojęcie" }, "box": [92, 30], "can": { "connect": true, "drag": true } },
+    { "name": "card", "label": { "en": "Card", "de": "Karte", "pl": "Karta" }, "box": [88, 26], "can": { "drag": true } },
+    {
+      "name": "node", "label": { "en": "Place for a term", "de": "Platz für einen Begriff", "pl": "Miejsce na pojęcie" }, "box": [104, 34],
+      "slot": { "accepts": ["card"], "max": 1 }, "can": { "connect": true, "drag": true }
+    },
+    {
+      "name": "dated", "label": { "en": "Event with its date", "de": "Ereignis mit Datum", "pl": "Wydarzenie z datą" }, "box": [112, 62],
+      "slot": { "accepts": ["card"], "max": 1, "at": [0, -14] }, "can": { "connect": true, "drag": true },
+      "fields": [{
+        "name": "date", "type": "date", "label": { "en": "Date", "de": "Datum", "pl": "Data" }, "at": [0, 16], "width": 96,
+        "check": "count(incoming, from.date != '') == 0 ? '' : all(incoming, from.date == '' || sameday(outer.date, later(from.date, years, months, days)))"
+      }]
+    },
+    {
+      "name": "after", "label": { "en": "after", "de": "danach", "pl": "potem" }, "link": { "sort": "arrow" }, "can": { "connect": true, "remove": true },
+      "props": [
+        { "name": "years", "label": { "en": "Years", "de": "Jahre", "pl": "Lata" }, "value": 0, "step": 1 },
+        { "name": "months", "label": { "en": "Months", "de": "Monate", "pl": "Miesiące" }, "value": 0, "step": 1 },
+        { "name": "days", "label": { "en": "Days", "de": "Tage", "pl": "Dni" }, "value": 0, "step": 1 }
+      ]
+    },
+    { "name": "relation", "label": "", "link": { "sort": "relation" }, "can": { "connect": true, "remove": true } },
+    { "name": "more", "label": "+", "link": { "sort": "plus" }, "can": { "connect": true, "remove": true } },
+    { "name": "less", "label": "−", "link": { "sort": "minus" }, "can": { "connect": true, "remove": true } }
+  ]
+}

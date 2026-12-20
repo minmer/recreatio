@@ -11,6 +11,13 @@
  *               { "kind": "connect", "goal": "abs(a1.reading - r2.through) < 0.001 && abs(r2.through) > 0.01",
  *                                    "edges": [{ "a": "x.out", "b": "y", "sort": "arrow", "sign": 1, "kind": "wynika" }],
  *                                    "solved": { "connect": [{ "kind": "przewod", "a": "a1.b", "b": "r2.a" }], "remove": ["w3"] } }
+ *               { "kind": "build",   "goal": "between(period(led1.i), 0.8, 1.2) && !happened(led1.damaged)",
+ *                                    "run": 6, "after": 1, "solved": { "add", "connect", "put", "write", "set", "act" … } }
+ *                                    2026-12-20 — everything the hands can do, judged by the computed state: the scene runs from
+ *                                    the beginning for `run` simulated seconds (what is measured counts from `after` on), then
+ *                                    the goal must hold AND every place, field, part and connection that has a condition of its
+ *                                    own (`accept`, `check`, `wanted`, `order` — `scene/marks.ts`) must be right
+ *   "run", "after" also with the other kinds: their goal is asked after so many seconds
  *   all kinds:   "explain": "@name"   a named scene (`graphics`) for the explanation (else the question's own scene)
  * </code>
  * The learner's answer carries `given.scene = { tapped, cards }` next to `vars` and `world` (the built state: ends and order).
@@ -22,9 +29,10 @@ import { isObject } from '../core/jsonKit';
 import { Program } from '../pages/motion/liveRun';
 import type { Live } from '../pages/motion/liveModel';
 import type { ThingShot, WorldShot } from '../pages/motion/liveThings';
+import { readSolved, solvedState, type SolvedSpec } from '../pages/motion/scene/solved';
 import { edgeKey, placeCard, sceneState, type SceneEdge } from '../pages/motion/scene/task';
 
-export const SCENE_TASK_KINDS = ['point', 'label', 'order', 'connect', 'error'] as const;
+export const SCENE_TASK_KINDS = ['point', 'label', 'order', 'connect', 'error', 'build'] as const;
 export type SceneTaskKind = (typeof SCENE_TASK_KINDS)[number];
 
 export interface ExpectedEdge {
@@ -34,11 +42,6 @@ export interface ExpectedEdge {
   readonly sign: number | null;
   /** The kind of connection to draw (for the solution shown in the explanation). */
   readonly kind: string | null;
-}
-
-export interface SceneSolved {
-  readonly connect: readonly { readonly kind: string; readonly a: string; readonly b: string }[];
-  readonly remove: readonly string[];
 }
 
 export interface SceneTaskSpec {
@@ -56,8 +59,11 @@ export interface SceneTaskSpec {
   readonly edges: readonly ExpectedEdge[];
   /** connect: a condition over the kernel's values — any correct circuit passes. */
   readonly goal: string | null;
-  /** connect: how the author's solution is built (shown in the explanation); without it `edges` with a `kind`. */
-  readonly solved: SceneSolved | null;
+  /** connect, build: how the author's solution is built (shown in the explanation); without it `edges` with a `kind`. */
+  readonly solved: SolvedSpec | null;
+  /** 2026-12-20 — for how many simulated seconds the scene runs before the goal is asked (0: as it stands), and from when on is measured. */
+  readonly run: number;
+  readonly after: number;
   /** The named scene of the explanation ("@name"). */
   readonly explain: string | null;
 }
@@ -83,20 +89,18 @@ export function readSceneTask(value: unknown): SceneTaskSpec | null {
     if (!isObject(raw) || str(raw.a) === '' || str(raw.b) === '') return [];
     return [{ a: str(raw.a), b: str(raw.b), sort: str(raw.sort) || null, sign: typeof raw.sign === 'number' ? Math.sign(raw.sign) : null, kind: str(raw.kind) || null }];
   });
-  const solvedRaw = isObject(value.solved) ? value.solved : null;
-  const solved: SceneSolved | null = solvedRaw === null ? null : {
-    connect: (Array.isArray(solvedRaw.connect) ? solvedRaw.connect : []).flatMap((c): SceneSolved['connect'][number][] => (isObject(c) && str(c.kind) !== '' && str(c.a) !== '' && str(c.b) !== '' ? [{ kind: str(c.kind), a: str(c.a), b: str(c.b) }] : [])),
-    remove: strings(solvedRaw.remove)
-  };
-  const goal = str(value.goal, 400).replace(/^=\s*/, '');
+  const seconds = (v: unknown, most: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(most, v)) : 0);
+  const run = seconds(value.run, 120);
+  const goal = str(value.goal, 1000).replace(/^=\s*/, '');
   const task: SceneTaskSpec = {
-    kind, answer: strings(value.answer), cards, orders, cyclic: value.cyclic === true, of: strings(value.of, 80), edges, goal: goal === '' ? null : goal, solved,
+    kind, answer: strings(value.answer), cards, orders, cyclic: value.cyclic === true, of: strings(value.of, 80), edges, goal: goal === '' ? null : goal,
+    solved: readSolved(value.solved), run, after: Math.min(run, seconds(value.after, 120)),
     explain: str(value.explain) || null
   };
   const usable = kind === 'point' || kind === 'error' ? task.answer.length > 0
     : kind === 'label' ? Object.keys(cards).length > 0
       : kind === 'order' ? orders.length > 0
-        : task.goal !== null || edges.length > 0;
+        : kind === 'build' || task.goal !== null || edges.length > 0;
   return usable ? task : null;
 }
 
@@ -165,6 +169,7 @@ export function gradeSceneTask(task: SceneTaskSpec, program: Program, start: Pro
       const ok = have.length === bestOrder.length && wrong.length === 0;
       return { correct: ok, correctness: ok ? 1 : best / Math.max(1, bestOrder.length), wrong };
     }
+    case 'build': return { correct: true, correctness: 1, wrong: [] };
     case 'connect': {
       if (task.edges.length === 0) return { correct: true, correctness: 1, wrong: [] };
       /* The connections that were not there at the start — the learner's. */
@@ -184,8 +189,31 @@ export function gradeSceneTask(task: SceneTaskSpec, program: Program, start: Pro
   }
 }
 
-/** The task's goal as the question's goal (a computed condition runs through the kernel like any goal of a drawing). */
-export const sceneTaskGoal = (task: SceneTaskSpec | null): string | null => task?.goal ?? null;
+/** Is this task judged by running the scene (`gradeBuild`)? */
+export const runsScene = (task: SceneTaskSpec | null | undefined): boolean => task != null && (task.kind === 'build' || task.run > 0);
+
+/**
+ * 2026-12-20 — WHAT WAS BUILT, JUDGED BY WHAT IT DOES: the learner's build from the beginning with whole parts, what was done
+ * (poured, replaced) done again in its time, for `run` seconds — then the goal, and everything that has a condition of its own.
+ * `correctness` is the share of all these that is right.
+ */
+export function gradeBuild(task: SceneTaskSpec, live: Live | null, fixed: Readonly<Record<string, number>>, replay: WorldShot | null, given: SceneGiven): { readonly grade: TaskGrade; readonly program: Program } {
+  const program = new Program(live, { fixed, replay, ...(task.goal === null ? {} : { goal: task.goal }) });
+  applySceneGiven(program, given);
+  const marks = program.world?.scene?.marks ?? null;
+  if (program.broken() !== null) return { program, grade: { correct: false, correctness: 0, wrong: [] } };
+  if (task.run > 0) program.runFor(task.run, task.after); else program.settle();
+  marks?.update();
+  const total = marks?.total() ?? { right: 0, wrong: 0, open: 0, all: 0 };
+  const reached = task.goal === null || program.goalHolds() === true;
+  const all = total.all + (task.goal === null ? 0 : 1);
+  const right = total.right + (task.goal !== null && reached ? 1 : 0);
+  const wrong = [
+    ...(marks?.list ?? []).filter((m) => m.done !== 'right' && m.item !== 'missing' && m.item !== 'callout').map((m) => m.id),
+    ...(reached ? [] : (program.world?.ordered() ?? []).filter((th) => Number(th.env.damaged) > 0).map((th) => th.id))
+  ];
+  return { program, grade: { correct: all > 0 && right === all, correctness: all === 0 ? 0 : right / all, wrong: [...new Set(wrong)] } };
+}
 
 /** Put what the learner left (tapped part, cards) into a program's scene — for grading and for showing. */
 export function applySceneGiven(program: Program, given: SceneGiven): void {
@@ -210,7 +238,7 @@ const withFixed = (live: Live | null, fixed: Readonly<Record<string, number>>): 
  * THE AUTHOR'S SOLUTION AS AN ANSWER (`vars`, `world`, `scene`): a tap, cards on callouts, the elements in order, wires
  * drawn (`solved`, or `edges` with a `kind`). `null`: the task has no solution that can be built (a goal alone).
  */
-export function solutionGiven(task: SceneTaskSpec, live: Live | null, fixed: Readonly<Record<string, number>>): { readonly world: WorldShot | null; readonly scene: SceneGiven } | null {
+export function solutionGiven(task: SceneTaskSpec, live: Live | null, fixed: Readonly<Record<string, number>>): { readonly world: WorldShot | null; readonly scene: SceneGiven; readonly vars?: Readonly<Record<string, number>> } | null {
   const none: SceneGiven = { tapped: null, cards: {} };
   switch (task.kind) {
     case 'point':
@@ -229,17 +257,15 @@ export function solutionGiven(task: SceneTaskSpec, live: Live | null, fixed: Rea
       });
       return { world: { things: [...sorted, ...shot.things.filter((s) => s.ends !== undefined)] }, scene: none };
     }
-    case 'connect': {
-      const p = withFixed(live, fixed);
-      const world = p.world;
-      if (world === null) return null;
-      const plan = task.solved ?? (task.edges.every((e) => e.kind !== null)
-        ? { connect: task.edges.map((e) => ({ kind: e.kind!, a: e.a, b: e.b })), remove: [] } : null);
-      if (plan === null) return null;
-      for (const id of plan.remove) { const th = world.get(id); if (th !== undefined) p.workshop?.removeThing(th); }
-      for (const c of plan.connect) p.workshop?.connect(c.kind, c.a, c.b);
-      p.settle();
-      return { world: p.worldSnapshot(), scene: none };
+    case 'connect':
+    case 'build': {
+      const plan: SolvedSpec | null = task.solved ?? (task.edges.length > 0 && task.edges.every((e) => e.kind !== null)
+        ? { remove: [], add: [], connect: task.edges.map((e) => ({ kind: e.kind!, a: e.a, b: e.b })), put: [], write: {}, set: {}, order: [], act: [] } : null);
+      const cards = Object.fromEntries((live?.world?.scene?.callouts ?? []).flatMap((c) => (c.blank && c.accept.length > 0 ? [[c.id, c.accept[0]!] as const] : [])));
+      const scene: SceneGiven = { tapped: null, cards };
+      if (plan === null) return Object.keys(cards).length > 0 ? { world: null, scene } : null;
+      const built = solvedState(live, fixed, plan);
+      return built.world === null ? null : { world: built.world, scene, ...(Object.keys(built.vars).length === 0 ? {} : { vars: built.vars }) };
     }
   }
 }
@@ -257,6 +283,7 @@ export function sceneTaskText(task: SceneTaskSpec, live: Live | null, fixed: Rea
     case 'error': return task.answer.map(name).join(' / ');
     case 'label': return Object.entries(task.cards).map(([slot, cs]) => `${name(scene?.spec.callouts.find((c) => c.id === slot)?.to ?? slot)} = ${card(cs[0]!)}`).join('; ');
     case 'order': return task.orders[0]!.map(name).join(' → ');
+    case 'build': return t('cogitaScene.buildGoal');
     case 'connect': {
       if (task.edges.length > 0) return task.edges.map((e) => `${name(e.a.split('.')[0]!)} ${e.sign === null || e.sign === 0 ? '→' : e.sign > 0 ? '+' : '−'} ${name(e.b.split('.')[0]!)}`).join('; ');
       return t('cogitaScene.connectGoal');
@@ -277,6 +304,7 @@ export function sceneGivenText(task: SceneTaskSpec, live: Live | null, fixed: Re
     case 'error': return seen.tapped === null ? '' : name(seen.tapped);
     case 'label': return Object.entries(seen.cards).map(([slot, c]) => `${name(scene.spec.callouts.find((x) => x.id === slot)?.to ?? slot)} = ${scene.spec.cards.find((x) => x.id === c)?.text ?? c}`).join('; ');
     case 'order': { const of = task.of.length > 0 ? task.of : task.orders[0]!; return sceneState(p).order.filter((id) => of.includes(id)).map(name).join(' → '); }
-    case 'connect': return '';
+    case 'build':
+    case 'connect': return Object.entries(seen.cards).map(([slot, c]) => `${name(scene.spec.callouts.find((x) => x.id === slot)?.to ?? slot)} = ${scene.spec.cards.find((x) => x.id === c)?.text ?? c}`).join('; ');
   }
 }

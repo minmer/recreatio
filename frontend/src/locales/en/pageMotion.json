@@ -43,7 +43,10 @@
     "binom": "binom(n, k) — binomial coefficient: how many ways to choose k out of n",
     "isint": "isint(x) — 1 when x is a whole number (condition: the result must be whole)",
     "fmt": "fmt(x, digits) — number as text with a decimal comma: fmt(9.81, 1) → \"9,8\"",
-    "fmtpi": "fmtpi(x, digits) — number as a multiple of π: fmtpi(2.356) → \"0,75π\", fmtpi(3.1416) → \"π\" (up to 2 places, no trailing zeros)"
+    "fmtpi": "fmtpi(x, digits) — number as a multiple of π: fmtpi(2.356) → \"0,75π\", fmtpi(3.1416) → \"π\" (up to 2 places, no trailing zeros)",
+    "limexp": "limexp(x) — e to the power of x, going on as a straight line above x = 40 (equations of a kit: the solver never meets infinity)",
+    "asinh": "inverse hyperbolic sine",
+    "between": "between(x, a, b) — 1 when x lies from a to b, both ends included, otherwise 0"
   },
   "listFn": {
     "len": "len(x) — how many items a list has (or characters a text)",
@@ -74,7 +77,12 @@
     "upper": "upper(text) — in capital letters",
     "lower": "lower(text) — in small letters",
     "gcd": "gcd(a, b, …) — greatest common divisor of whole numbers (lists too)",
-    "lcm": "lcm(a, b, …) — least common multiple (lists too): lcm(3, 2) → 6"
+    "lcm": "lcm(a, b, …) — least common multiple (lists too): lcm(3, 2) → 6",
+    "addmonths": "addmonths(date, n) — the same day n months later: addmonths(\"03-25\", 9) → \"12-25\"",
+    "adddays": "adddays(date, n) — n days later: adddays(\"12-25\", 12) → \"01-06\"",
+    "dayno": "dayno(date) — the number of the day, for counting the days between two dates: dayno(b) - dayno(a)",
+    "sameday": "sameday(a, b) — 1 when both are the same day, however they are written (\"25 March\" and \"03-25\"); the year counts only when both have one",
+    "readdate": "readdate(text) — the date somebody wrote, as \"MM-DD\" or \"YYYY-MM-DD\" (empty: no date)"
   },
   "lazyFn": {
     "if": "if(condition, a, b) — a when the condition holds, otherwise b (same as condition ? a : b)",
@@ -509,7 +517,28 @@
       "textCutWhole": "The text {a} goes {by} units beyond the edge of the picture ({at}) — it is cut off; move the element in or make \"size\" bigger.",
       "textCutCamera": "The camera of {at} cuts the text {a} ({by} units beyond the picture) — lower \"zoom\" or add the neighbours to \"focus\".",
       "textSmall": "The {a} is {px} px when the drawing is 330 px wide — smaller than {min} px and hard to read.",
-      "kinds": { "card": "text of an element", "callout": "text of a callout", "number": "number next to an element", "state": "state word", "relation": "word of a relation" }
+      "kinds": {
+        "card": "text of an element",
+        "callout": "text of a callout",
+        "number": "number next to an element",
+        "state": "state word",
+        "relation": "word of a relation"
+      },
+      "solvedStep": "The solution state: \"{step}\" cannot be done — {what}.",
+      "noPlace": "The element {id} lies in \"{place}\", but there is no place with this id.",
+      "wrongPlace": "The element {id} (kind {kind}) lies in the place {place}, which takes only: {accepts}.",
+      "kit": {
+        "unknown": "There is no kit „{name}” — neither among the shipped kits nor in \"kits\" of this document.",
+        "twice": "„{name}” is defined twice with different content — the definition from the kit „{kit}” is left out.",
+        "noKind": "\"extend\" names the kind „{name}”, which no kit brings.",
+        "noModel": "The kind „{kit}” uses the model „{name}”, which no kit brings under \"models\"."
+      },
+      "run": {
+        "budget": "The run was stopped after {t} s of {seconds} s: computing it takes too long here. Ask for fewer seconds.",
+        "goalMissed": "The solution does not reach the goal after the run: {goal}",
+        "marksMissed": "In the solution these elements are not right: {ids}.",
+        "already": "The untouched scene already fulfils the task — the learner has nothing to do."
+      }
     },
     "atRun": "after „{control}” starts the simulation, at {values}",
     "casesCut": "{n} min/max value sets of the controls were left out (at most {max} value sets per drawing).",
@@ -539,5 +568,9 @@
       "set": "a set of things for sum/avg/min/max/count/all/any",
       "relation": "another thing (parent.x, root.x, outer.x, self.x)"
     }
+  },
+  "unit": {
+    "equations": "The unit of the kit has {unknowns} unknowns, but {equations} equations ({part}) — every unknown needs exactly one equation.",
+    "noSolution": "The equations have no solution at t = {t} s — the values of the moment before stay."
   }
 }

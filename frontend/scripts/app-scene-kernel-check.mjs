@@ -1,7 +1,7 @@
 /**
- * THE SCENE MODULE'S KERNELS (Part C4.2 / C4.3) — pure, without a browser.
+ * THE COMPUTATION OF A SCENE — pure, without a browser.
  *
- *   1. Network (scene/net.ts): series, parallel, bridge (exact zero, sign flip), two batteries with a middle branch
+ *   1. Network: the shipped kit scene/kits/network.json on the one engine (scene/unit.ts, scene/solve.ts): series, parallel, bridge (exact zero, sign flip), two batteries with a middle branch
  *      swept through zero, ammeter and voltmeter with internal resistance, floating node, short circuit, open
  *      switch, parallel ideal wires, water and heat kits with the same structure as the electric one, packets.
  *   2. Rules (scene/rules.ts): transforms create / change / remove, transitions by condition, date arithmetic,
@@ -23,8 +23,11 @@ const workspace = await mkdtemp(join(tmpdir(), 'app-scene-kernel-'));
 const entry = join(workspace, 'entry.ts');
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(entry, `
-export * from '${app}pages/motion/scene/net';
 export * from '${app}pages/motion/scene/rules';
+export { Unit } from '${app}pages/motion/scene/unit';
+export { readDomains, readModel } from '${app}pages/motion/scene/unitModel';
+export { compile, newEnv } from '${app}pages/motion/expr';
+export { default as network } from '${app}pages/motion/scene/kits/network.json';
 `);
 await build({
   entryPoints: [entry],
@@ -48,7 +51,38 @@ const issue = (r, kind) => r.issues.filter((i) => i.kind === kind);
 
 try {
   const m = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
-  const net = (nodes, branches, extra = {}) => m.solveNetwork({ nodes, branches, ground: 'g', ...extra });
+  /* The old cases as parts of the kit „network": every branch one part, a `wire` without a resistance an ideal connection. */
+  const domains = m.readDomains(m.network.domains);
+  const num = (v) => (typeof v === 'number' ? (v === Infinity ? '1e300' : String(v)) : undefined);
+  const solveNetwork = ({ branches, meters = {} }) => {
+    const compiled = (source) => m.compile(source, { ports: new Set(['a', 'b']) });
+    const parts = branches.map((b) => {
+      const env = m.newEnv();
+      const value = b.kind === 'source' ? b.emf : b.kind === 'currentSource' ? b.i : b.kind === 'switch' ? (b.closed ? 1 : 0) : b.kind === 'ammeter' ? b.r ?? meters.ammeterR : b.kind === 'voltmeter' ? b.r ?? meters.voltmeterR : b.r;
+      const ideal = b.kind === 'wire' && b.r === undefined;
+      const raw = m.network.models[b.kind];
+      const spec = ideal ? null : m.readModel({ ...raw, params: { ...raw.params, ...(num(value) === undefined ? {} : { value: num(value) }), ...(num(b.r) === undefined ? {} : { r: num(b.r) }) } });
+      const model = spec === null ? null : {
+        spec,
+        branches: spec.branches.map((x) => ({ ...x, closes: x.closes === null ? null : compiled(x.closes) })),
+        unknowns: [],
+        equations: spec.equations.map((e) => ({ left: compiled(e.left), right: compiled(e.right) })),
+        reading: spec.reading === null ? null : compiled(spec.reading)
+      };
+      return { id: b.id, env, link: ideal, ports: [{ name: 'a', ref: b.a, sort: '' }, { name: 'b', ref: b.b, sort: '' }], model, states: [] };
+    });
+    const unit = new m.Unit(parts, { domains, clock: m.newEnv(), lets: [], reach: () => [], refresh: () => {}, report: (part, what, n) => assert.fail(`${part}: ${what} ${JSON.stringify(n)}`) });
+    unit.still();
+    const of = (key) => Object.fromEntries(parts.map((p) => [p.id, p.env[key] ?? 0]));
+    const nodes = [...new Set(branches.flatMap((b) => [b.a, b.b]))];
+    return {
+      ok: !unit.issues.some((i) => i.kind === 'short' || i.kind === 'singular'),
+      issues: unit.issues,
+      across: Object.fromEntries(nodes.map((n) => [n, unit.levelAt(n)])),
+      through: of('through'), drop: of('across'), power: of('power'), reading: of('reading')
+    };
+  };
+  const net = (_nodes, branches) => solveNetwork({ branches });
 
   /* -- 1. Network ---------------------------------------------------------------------------------------------- */
   {
@@ -95,7 +129,7 @@ try {
     assert.ok(bridge(300.000001).through.M < 0, 'a tiny unbalance keeps its sign');
     /* The C6.1 scene: an ammeter (real 0.01 Ω, then ideal) in the middle branch. */
     for (const meters of [{}, { ammeterR: 0 }]) {
-      const withMeter = (r4) => m.solveNetwork({ nodes: ['g', 'top', 'L', 'R', 'm'], ground: 'g', meters, branches: [
+      const withMeter = (r4) => solveNetwork({ nodes: ['g', 'top', 'L', 'R', 'm'], ground: 'g', meters, branches: [
         { id: 'E', a: 'g', b: 'top', kind: 'source', emf: 12 },
         { id: 'R1', a: 'top', b: 'L', kind: 'resistor', r: 3.3 }, { id: 'R2', a: 'L', b: 'g', kind: 'resistor', r: 4.7 },
         { id: 'R3', a: 'top', b: 'R', kind: 'resistor', r: 6.6 }, { id: 'R4', a: 'R', b: 'g', kind: 'resistor', r: r4 },
@@ -139,7 +173,7 @@ try {
     near(r.reading.V1, 8, 1e-3, 'voltmeter within 0.1 %');
     near(r.reading.V1, r.drop.R2, 1e-12, 'voltmeter reads the drop');
     assert.ok(r.through.V1 > 0 && r.through.V1 < 1e-5, 'voltmeter draws a tiny current');
-    const ideal = m.solveNetwork({ nodes: ['g', 'a', 'b', 'c'], ground: 'g', meters: { ammeterR: 0, voltmeterR: Infinity }, branches: [
+    const ideal = solveNetwork({ nodes: ['g', 'a', 'b', 'c'], ground: 'g', meters: { ammeterR: 0, voltmeterR: Infinity }, branches: [
       { id: 'E', a: 'g', b: 'a', kind: 'source', emf: 12 }, { id: 'A1', a: 'a', b: 'b', kind: 'ammeter' },
       { id: 'R1', a: 'b', b: 'c', kind: 'resistor', r: 100 }, { id: 'R2', a: 'c', b: 'g', kind: 'resistor', r: 200 },
       { id: 'V1', a: 'c', b: 'g', kind: 'voltmeter' }] });
@@ -154,15 +188,17 @@ try {
       { id: 'E', a: 'g', b: 'a', kind: 'source', emf: 5 },
       { id: 'R', a: 'a', b: 'g', kind: 'resistor', r: 5 },
       { id: 'Ex', a: 'x', b: 'y', kind: 'source', emf: 2 },
-      { id: 'Rx', a: 'y', b: 'x', kind: 'resistor', r: 4 }
+      { id: 'Rx', a: 'y', b: 'x', kind: 'resistor', r: 4 },
+      { id: 'Rz', a: 'z', b: 'w', kind: 'resistor', r: 4 }, { id: 'Wz', a: 'w', b: 'q', kind: 'wire' }
     ]);
     finite(r);
     assert.equal(r.ok, true, 'floating is a state, not an error');
-    assert.deepEqual(issue(r, 'floating').map((i) => i.nodes), [['x', 'y'], ['z']]);
+    /* A second circuit with a battery of its own is a circuit; only what touches nothing is loose. */
+    assert.deepEqual(issue(r, 'floating').map((i) => i.ids), [['Rz', 'Wz']]);
     near(r.through.Rx, 0.5, 1e-12, 'currents in a floating loop are still right');
     assert.equal(r.across.x, 0, 'floating potentials are relative to their first node');
     near(r.through.R, 1, 1e-12, 'the grounded part is unaffected');
-    ok('floating nodes: reported per component, values finite, the loop current still exact');
+    ok('loose parts: reported, values finite; a second circuit with its own source is right by itself');
   }
   {
     const r = net(['g', 'a'], [
@@ -172,12 +208,12 @@ try {
     ]);
     finite(r);
     assert.equal(r.ok, false);
-    assert.deepEqual(issue(r, 'short'), [{ kind: 'short', branches: ['E', 'W'] }]);
+    assert.deepEqual(issue(r, 'short'), [{ kind: 'short', ids: ['E', 'W'] }]);
     const two = net(['g', 'a'], [
       { id: 'E1', a: 'g', b: 'a', kind: 'source', emf: 9 },
       { id: 'E2', a: 'g', b: 'a', kind: 'source', emf: 4.5 }
     ]);
-    assert.deepEqual(issue(two, 'short'), [{ kind: 'short', branches: ['E1', 'E2'] }]);
+    assert.deepEqual(issue(two, 'short'), [{ kind: 'short', ids: ['E1', 'E2'] }]);
     const twin = net(['g', 'a'], [
       { id: 'E1', a: 'g', b: 'a', kind: 'source', emf: 9 },
       { id: 'E2', a: 'g', b: 'a', kind: 'source', emf: 9 },
@@ -188,7 +224,7 @@ try {
       { id: 'E', a: 'g', b: 'a', kind: 'source', emf: 9, r: 0.5 },
       { id: 'W', a: 'a', b: 'g', kind: 'wire' }
     ]);
-    assert.equal(real.ok, false); assert.deepEqual(issue(real, 'short')[0].branches, ['E', 'W']); near(real.through.E, 18, 1e-12, 'emf / r');
+    assert.equal(real.ok, false); assert.deepEqual(issue(real, 'short')[0].ids, ['E', 'W']); near(real.through.E, 18, 1e-12, 'emf / r');
     ok('short circuit: ideal source + wire, two unequal ideal sources → "short" with the branches; equal ones share; r > 0 gives emf/r');
   }
   {
@@ -201,7 +237,7 @@ try {
     const open = circuit(false);
     finite(open);
     assert.equal(open.ok, true);
-    assert.deepEqual(issue(open, 'open'), [{ kind: 'open', branches: ['E', 'L'] }]);
+    assert.deepEqual(issue(open, 'open'), [{ kind: 'open', ids: ['E', 'L'] }]);
     assert.ok(Math.abs(open.through.L) < 1e-6, 'lamp (almost) dark: only the voltmeter current');
     assert.equal(open.through.S, 0);
     near(open.reading.V, 4.5, 1e-3, 'the voltmeter across the open switch reads the emf');
@@ -224,7 +260,7 @@ try {
       { id: 'R', a: 'a', b: 'g', kind: 'resistor', r: 3 },
       { id: 'Ix', a: 'a', b: 'x', kind: 'currentSource', i: 1 }
     ]);
-    finite(cs); near(cs.across.a, 6, 1e-12, 'current source'); assert.deepEqual(issue(cs, 'open')[0].branches, ['Ix']); assert.equal(cs.through.Ix, 0);
+    finite(cs); near(cs.across.a, 6, 1e-12, 'current source'); assert.deepEqual(issue(cs, 'open')[0].ids, ['Ix']); assert.equal(cs.through.Ix, 0);
     ok('ideal wires in parallel share equally (no tiny resistances); a current source without return path is "open"');
   }
   {
@@ -266,48 +302,35 @@ try {
       { id: 'tiny', a: 'a', b: 'b', kind: 'resistor', r: 1e-200 },
       { id: 'huge', a: 'b', b: 'g', kind: 'resistor', r: 1e200 }
     ]);
-    finite(sing); assert.equal(sing.ok, false); assert.deepEqual(sing.issues.map((i) => i.kind), ['singular']);
+    finite(sing); assert.equal(sing.through.huge, 0, 'a resistance beyond 10¹⁵ is an open way'); near(sing.across.a, 1, 1e-12, 'the source still holds its value');
     const junk = net(['g'], [
       { id: 'E', a: 'g', b: 'q', kind: 'source', emf: NaN, r: -3 },
       { id: 'R', a: 'q', b: 'g', kind: 'resistor', r: Infinity },
       { id: 'self', a: 'q', b: 'q', kind: 'source', emf: 2 },
-      { id: 'U', a: 'q', b: 'g', kind: 'nonsense', r: 4 }
+      { id: 'U', a: 'q', b: 'g', kind: 'resistor', r: 4 }
     ]);
     finite(junk); assert.ok('q' in junk.across, 'nodes named only by branches are added');
     assert.equal(junk.through.R, 0, 'r = Infinity is open'); near(junk.through.U, 0, 1e-12, 'no emf, no current');
-    assert.deepEqual(issue(junk, 'short'), [{ kind: 'short', branches: ['self'] }]);
-    const empty = m.solveNetwork({ nodes: [], branches: [] });
+    assert.deepEqual(issue(junk, 'short'), [{ kind: 'short', ids: ['self'] }]);
+    const empty = solveNetwork({ branches: [] });
     assert.equal(empty.ok, true); assert.deepEqual(empty.issues, []);
-    ok('robust: a singular system, NaN / negative / infinite values, unknown kinds and nodes, self-loops, empty input — never throws, never NaN');
+    ok('robust: resistances of 10⁻²⁰⁰ and 10²⁰⁰, NaN / negative / infinite values, self-loops, empty input — never throws, never NaN');
   }
   {
-    /* A 200-node ladder stays fast and exact. */
+    /* A long ladder (more parts than a scene may have) stays fast and exact. */
     const nodes = ['g']; const branches = [{ id: 'E', a: 'g', b: 'n0', kind: 'source', emf: 1 }];
-    for (let k = 0; k < 200; k++) {
+    for (let k = 0; k < 80; k++) {
       nodes.push(`n${k}`);
       if (k > 0) branches.push({ id: `s${k}`, a: `n${k - 1}`, b: `n${k}`, kind: 'resistor', r: 1 });
       branches.push({ id: `p${k}`, a: `n${k}`, b: 'g', kind: 'resistor', r: 1000 });
     }
     const t0 = performance.now();
-    const r = m.solveNetwork({ nodes, branches, ground: 'g' });
+    const r = solveNetwork({ branches });
     const ms = performance.now() - t0;
-    let sum = 0; for (let k = 0; k < 200; k++) sum += r.through[`p${k}`];
+    let sum = 0; for (let k = 0; k < 80; k++) sum += r.through[`p${k}`];
     near(sum, r.through.E, 1e-9, 'KCL over the ladder');
     assert.ok(ms < 500, `${ms} ms`);
-    ok(`200-node ladder: KCL holds, ${ms.toFixed(1)} ms`);
-  }
-  {
-    const nw = { nodes: ['A', 'B', 'C', 'D'], branches: [
-      { id: 'ab', a: 'A', b: 'B', kind: 'wire', r: 5 }, { id: 'bd', a: 'B', b: 'D', kind: 'wire', r: 5 },
-      { id: 'ac', a: 'A', b: 'C', kind: 'wire', r: 2 }, { id: 'cd', a: 'C', b: 'D', kind: 'switch', closed: true, r: 2 }
-    ] };
-    const r = m.routePackets(nw, [{ id: 'p', from: 'A', to: 'D' }, { id: 'q', from: 'D', to: 'B' }]);
-    assert.deepEqual(r.routes.p.branches, ['ac', 'cd']); assert.equal(r.routes.p.latency, 4);
-    assert.deepEqual(r.routes.q.dirs, [-1]); assert.equal(r.load.bd, -1); assert.equal(r.load.ac, 1);
-    const cut = m.routePackets({ ...nw, branches: nw.branches.map((b) => (b.id === 'cd' ? { ...b, closed: false } : b)) }, [{ id: 'p', from: 'A', to: 'D' }]);
-    assert.deepEqual(cut.routes.p.branches, ['ab', 'bd']);
-    assert.equal(m.routePackets(nw, [{ id: 'x', from: 'A', to: 'nowhere' }]).routes.x.ok, false);
-    ok('data paths (routePackets): least latency, open switch reroutes, signed load per link');
+    ok(`80-node ladder: KCL holds, ${ms.toFixed(1)} ms`);
   }
 
   /* -- 2. Rules ------------------------------------------------------------------------------------------------ */

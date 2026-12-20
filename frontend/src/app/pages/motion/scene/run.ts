@@ -6,25 +6,30 @@
  * <code>
  *   ports        where every element docks (its own `ports`, or the element itself as one port)
  *   connect      may a connection of this kind join these two ports? (pairs per kit, max per port, permissions)
- *   place        the space: `layout.ts` puts every element that is not pinned, routes the connections; x, y (and x2, y2
- *                of a connection) are written into the things
- *   compute      the kernel — `net.ts` (whole network at once) or `rules.ts` (states, transformations, dates) — and
- *                its results written back into every thing: through, across (= drop a→b), reading, level (potential at
- *                end a), power, state (a word: short / open / floating, or the rule kernel's state)
+ *   place        the space: `layout.ts` puts every element that is not pinned and lies in no place, routes the connections;
+ *                x, y (and x2, y2 of a connection) are written into the things
+ *   compute      what the kits say (2026-12-20): the rules between whole elements (`rules.ts`), the equations of all parts as
+ *                one system (`unit.ts`) — still, or one step of time (`advance`) —, the events of the parts and the words for
+ *                their states (hot, burnt …); results are written into every thing: its own names and for every kit the same
+ *                through, across (= drop a→b), reading, level (potential at end a), power, state (a word)
  *   order        in a ring, a grid or layers the learner orders the elements (the order of the world's things)
  *   learner      the tapped part, cards on blank callouts, history of values — for tasks (`task.ts`) and the panel
  * </code>
- * The kernel runs again only when its input changed (a signature of the input), so a settle per frame costs nothing.
+ * Nothing is computed twice: the equations are solved again only when they no longer hold exactly as they did.
  */
 
 import { toNum, truth, type Env, type Expr } from '../expr';
 import type { World } from '../liveWorld';
 import type { Thing } from '../liveThings';
 import type { WorldSpec } from '../liveModel';
+import { appLang, tIn } from '../../../core/i18n';
 import { layoutScene, type LayoutEdge, type LayoutNode, type LayoutResult, type Placed, type SpaceSpec } from './layout';
-import { solveNetwork, type BranchKind, type NetBranch, type NetResult } from './net';
 import { run as runRules, type Rules, type RuleState } from './rules';
-import type { KindScene, WorldScene } from './model';
+import { SceneMarks } from './marks';
+import { corners, type Box, type Point } from './wires';
+import { Unit, type UnitIssue, type UnitPart } from './unit';
+import type { KindScene, LookMap, WorldScene } from './model';
+import type { StateWordSpec, Tone } from './unitModel';
 
 /** A port where it stands now (drawing or world units, like the element's x, y). */
 export interface PortAt {
@@ -39,10 +44,10 @@ export interface PortAt {
 }
 
 /** A state of the scene that is not an error of the author: a short circuit, an open branch, a floating part. */
-export interface SceneIssue {
-  readonly kind: 'short' | 'open' | 'floating' | 'singular';
-  readonly ids: readonly string[];
-}
+export type SceneIssue = UnitIssue;
+
+/** The last seconds of the values a `scope` shows. */
+export interface ScopeData { readonly t: number[]; readonly v: number[][] }
 
 /** Why a connection cannot be made — a key of `scene.json` (`connect.*`). */
 export type ConnectRefusal = 'noKind' | 'notAllowed' | 'samePort' | 'unknownPort' | 'pair' | 'full' | 'twice' | 'locked';
@@ -50,8 +55,16 @@ export type ConnectRefusal = 'noKind' | 'notAllowed' | 'samePort' | 'unknownPort
 /** Names of words (`data`) of the things and of what the rule kernel makes — they become names of every thing. */
 export function sceneDataNames(spec: WorldSpec): string[] {
   const out = new Set<string>();
+  /* 2026-12-20 — what the kits' parts bring: their own quantities, the words for their states, their fields. */
+  for (const k of spec.kinds) {
+    for (const b of k.scene?.model?.branches ?? []) { out.add(b.through); out.add(b.across); }
+    for (const u of k.scene?.model?.unknowns ?? []) out.add(u.name);
+    for (const s of k.scene?.states ?? []) out.add(s.name);
+    for (const f of k.scene?.fields ?? []) out.add(f.name);
+  }
   for (const t of spec.things) for (const k of Object.keys(t.data)) out.add(k);
-  const rules = spec.scene?.kernel?.rules;
+  for (const p of spec.scene?.parts ?? []) for (const k of Object.keys(p.data)) out.add(k);
+  const rules = spec.scene?.unit?.rules;
   const scan = (list: readonly Record<string, unknown>[] | undefined, keys: readonly string[]) => {
     for (const r of list ?? []) {
       for (const holder of keys.flatMap((k) => (Array.isArray(r[k]) ? r[k] as unknown[] : [r[k]]))) {
@@ -65,16 +78,17 @@ export function sceneDataNames(spec: WorldSpec): string[] {
     }
   };
   scan(rules?.transforms, ['make', 'change']);
-  return [...out].slice(0, 40);
+  return [...out].slice(0, 400);
 }
 
 const ORDERED = new Set(['ring', 'grid', 'layers']);
-const KERNEL_OUT = ['through', 'across', 'reading', 'level', 'power', 'state'] as const;
+const TONE_WEIGHT: Readonly<Record<Tone, number>> = { muted: 0, info: 1, ok: 1, warn: 2, danger: 3 };
+/** How much a state of a part says: damage before danger before a warning; what is quiet only when nothing else is to say. */
+const weightOf = (s: StateWordSpec): number => (s.quiet ? -10 : 0) + (s.damage ? 4 : TONE_WEIGHT[s.tone]);
 
-interface RoleRun {
-  readonly value: Expr | null;
-  readonly r: Expr | null;
-}
+export type LookKey = 'flow' | 'color' | 'width' | 'number';
+/** How many rounds a change may go through the parts (a fuse that burns changes what flows, which lets a lamp go out …). */
+const ROUNDS = 24;
 
 export class SceneRun {
   /** Elements that stand where the author or the learner put them (the layout goes around them). */
@@ -82,12 +96,21 @@ export class SceneRun {
   /** The space's box when the document gives none: the drawing (set by the builder). */
   frameBox: { x: number; y: number; w: number; h: number } = { x: 0, y: 0, w: 360, h: 240 };
   /** Drawing units per CSS pixel at 330 px width (texts stay ≥ 11 px): `drawing width / 330`. */
-  unit = 1;
+  px = 1;
   layout: LayoutResult | null = null;
-  net: NetResult | null = null;
-  issues: SceneIssue[] = [];
-  /** Potentials of the ports ("id.port" → across), for the inspector. */
-  readonly levels = new Map<string, number>();
+  /** 2026-12-20 — the equations of all parts as one system (`null`: the parts changed, or there is nothing to compute). */
+  unit: Unit | null = null;
+  /** Do the parts here have a behaviour (equations of their kits)? */
+  readonly computes: boolean;
+  /** Does anything here change with time (a state, an input of time, a word that needs its time)? */
+  readonly moves: boolean;
+  /** No time runs here: what needs time to happen ("burnt after 0.1 s") is as if enough of it had passed. */
+  timeless = true;
+  issues: readonly SceneIssue[] = [];
+  /** Right, wrong, not yet — per place, field, part, connection (`marks.ts`). */
+  readonly marks: SceneMarks;
+  /** The last seconds of the traces of every `scope`. */
+  readonly scopes: ScopeData[];
   /** What the rule kernel fired last, and its problems. */
   fired: readonly string[] = [];
   problems: readonly string[] = [];
@@ -100,38 +123,54 @@ export class SceneRun {
   /** History of the values in `history` (time or change number, value). */
   readonly history: { at: number; v: number }[][];
   private readonly historyExprs: readonly (Expr | null)[];
-  private readonly roles = new Map<string, RoleRun>();
-  private readonly lookExprs: Partial<Record<'flow' | 'color' | 'width' | 'number', Expr | null>> = {};
+  private readonly scopeExprs: readonly (readonly (Expr | null)[])[];
+  private readonly lookExprs: Readonly<Record<LookKey, readonly (Expr | null)[]>>;
   private readonly calloutShows: readonly (Expr | null)[];
+  /** The names the equations read: a word for a state that is not among them changes nothing. */
+  private readonly heard = new Set<string>();
+  private readonly hasRules: boolean;
   private signature = '';
+  /** Connections at right angles: their ways, as long as every part stands where it stood. */
+  private readonly ways = new Map<string, [number, number][]>();
+  private boxes: readonly Box[] = [];
+  private stand = '';
   private dirty = true;
   private changes = 0;
 
   constructor(
     readonly world: World,
     readonly spec: WorldScene,
-    compile: (source: string, where: string) => Expr | null,
+    compile: (source: string, where: string, back?: () => readonly Env[]) => Expr | null,
     private readonly global: Env
   ) {
-    for (const k of world.spec.kinds) {
-      const role = k.scene?.net ?? null;
-      if (role !== null) {
-        this.roles.set(k.name, {
-          value: role.value === null ? null : compile(role.value, `world.kinds „${k.name}".net.value`),
-          r: role.r === null ? null : compile(role.r, `world.kinds „${k.name}".net.r`)
-        });
-      }
+    const look = (key: LookKey): (Expr | null)[] => spec.look[key].map((m: LookMap, i) => compile(m.value, `world.look.${key}[${i}].value`));
+    this.lookExprs = { flow: look('flow'), color: look('color'), width: look('width'), number: look('number') };
+    this.scopeExprs = spec.scopes.map((s, i) => s.traces.map((x, k) => compile(x.value, `world.scopes[${i}].traces[${k}].value`)));
+    this.scopes = spec.scopes.map((s) => ({ t: [], v: s.traces.map(() => []) }));
+    this.hasRules = spec.unit !== null && spec.unit.rules.transitions.length + spec.unit.rules.transforms.length > 0;
+    this.computes = world.spec.kinds.some((k) => k.scene?.model != null);
+    /* Only what stands here or can come here: a kit may bring capacitors into a scene that has none. */
+    const here = new Set([...world.spec.things.map((t) => t.kind), ...spec.parts.map((p) => p.kind), ...world.spec.allow.roots, ...world.spec.kinds.flatMap((k) => k.add)]);
+    if (spec.connect) for (const k of world.spec.kinds) if (k.scene?.link != null && k.scene.connect) here.add(k.name);
+    let moves = false;
+    for (const [name, k] of world.kinds) {
+      const read = [...(k.model?.equations ?? []).flatMap((e) => [e.left, e.right]), ...(k.model?.branches ?? []).flatMap((b) => (b.closes === null ? [] : [b.closes])), ...k.lets.map((l) => l.expr), ...k.state.map((s) => s.rate)];
+      for (const e of read) for (const r of e.reads) this.heard.add(r);
+      if (here.has(name) && (k.state.length > 0 || k.words.some((w) => w.spec.for > 0) || read.some((e) => e.reads.includes('t')))) moves = true;
     }
-    for (const key of ['flow', 'color', 'width', 'number'] as const) {
-      const m = spec.look[key];
-      if (m !== null) this.lookExprs[key] = compile(m.value, `world.look.${key}.value`);
-    }
+    this.moves = moves;
+    this.marks = new SceneMarks(this, compile);
     this.historyExprs = spec.history.map((h, i) => compile(h.value, `world.history[${i}].value`));
     this.history = spec.history.map(() => []);
     this.calloutShows = spec.callouts.map((c, i) => (c.show === null ? null : compile(c.show, `world.callouts[${i}].show`)));
-    for (const t of world.spec.things) if (t.ends === null && 'x' in t.props && 'y' in t.props) this.pinned.add(t.id);
+    for (const t of world.spec.things) if (t.ends === null && t.scene?.place == null && t.scene?.tray !== true && 'x' in t.props && 'y' in t.props) this.pinned.add(t.id);
     const drawable = this.drawKinds();
     this.drawKind = drawable[0] ?? null;
+  }
+
+  /** What the document says about a thing (`undefined`: the learner made it). */
+  specOf(id: string): WorldSpec['things'][number] | undefined {
+    return this.world.spec.things.find((t) => t.id === id);
   }
 
   /* -- what is what ------------------------------------------------------------------------------------------------ */
@@ -144,8 +183,14 @@ export class SceneRun {
     return t.ends !== null;
   }
 
+  /** The elements that are there (not those still in the box). */
   elements(): Thing[] {
-    return this.world.ordered().filter((t) => t.ends === null);
+    return this.world.ordered().filter((t) => t.ends === null && !t.tray);
+  }
+
+  /** What lies in the box of the scene: things of its own (`tray`), to be laid somewhere. */
+  trayed(): Thing[] {
+    return this.world.ordered().filter((t) => t.tray);
   }
 
   links(): Thing[] {
@@ -165,9 +210,43 @@ export class SceneRun {
     return spec?.text || t.kind.spec.label;
   }
 
+  /** The words under an element (`caption` of its kind: "{R} Ω") and how far down they stand. */
+  captionOf(t: Thing): string {
+    return t.kind.caption === null ? '' : String(t.kind.caption.run(t.env)).trim();
+  }
+
+  /** … beside a part that stands upright (its connections leave above and below). */
+  captionAt(t: Thing): { readonly x: number; readonly y: number; readonly beside: boolean } {
+    const [w, h] = this.sizeOf(t);
+    const x = toNum(t.env.x);
+    const y = toNum(t.env.y);
+    const beside = t.kind.spec.shapes.length > 0 && this.quarters(t) % 2 === 1;
+    return beside ? { x: x + w / 2 + this.fontSize() * 0.2, y, beside } : { x, y: y + h / 2 + this.fontSize() * 0.7, beside };
+  }
+
+  /** The fields of an element as they stand: where (the middle), how large, what is written there. */
+  fieldsOf(t: Thing): { readonly name: string; readonly label: string; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly said: string; readonly open: boolean }[] {
+    const fields = this.sceneOf(t)?.fields ?? [];
+    const fs = this.fontSize();
+    const [, h] = this.sizeOf(t);
+    const high = Math.max(fs * 1.7, 18);
+    return fields.map((f, i) => {
+      const at = f.at ?? [0, h / 2 + high * (0.75 + i * 1.2)];
+      const said = t.written[f.name] ?? '';
+      return { name: f.name, label: f.label || f.name, x: toNum(t.env.x) + at[0], y: toNum(t.env.y) + at[1], w: f.width, h: high, said: said === '' || f.unit === '' ? said : `${said} ${f.unit}`, open: this.world.canWrite(t, f.name) };
+    });
+  }
+
+  /** The words at a connection: its own (a sign and a wire have none of their own). */
+  linkWords(l: Thing): string {
+    const own = String(l.env.text ?? '').trim();
+    const sort = this.sceneOf(l)?.link?.sort ?? 'wire';
+    return own !== '' && (sort === 'relation' || sort === 'arrow' || sort === 'pipe') ? own : '';
+  }
+
   /** The font size of scene words (drawing units): at least 11 px at 330 px drawing width. */
   fontSize(): number {
-    return Math.max(11.5 * this.unit, 1);
+    return Math.max(11.5 * this.px, 1);
   }
 
   /** The box of an element (its card, or its kind's `box`). */
@@ -176,7 +255,7 @@ export class SceneRun {
     const box = sc?.box ?? [96, 30];
     const placed = this.layout?.at[t.id];
     if (placed?.rect !== undefined) return [placed.rect.w, placed.rect.h];
-    if (t.kind.spec.shapes.length > 0) return box;
+    if (t.kind.spec.shapes.length > 0) return this.quarters(t) % 2 === 1 ? [box[1], box[0]] : box;
     const fs = this.fontSize();
     const w = Math.max(box[0], this.textOf(t).length * fs * 0.56 + fs * 1.4);
     return [w, Math.max(box[1], fs * 2.2)];
@@ -189,13 +268,22 @@ export class SceneRun {
     const y = toNum(t.env.y);
     const sc = this.sceneOf(t);
     if (sc === null || sc.ports.length === 0) return [{ ref: t.id, id: t.id, name: '', sort: sc?.port ?? 'node', max: 0, x, y }];
-    return sc.ports.map((p) => ({ ref: `${t.id}.${p.name}`, id: t.id, name: p.name, sort: p.sort, max: p.max, x: x + p.x, y: y + p.y }));
+    const quarter = this.quarters(t);
+    return sc.ports.map((p) => {
+      const [dx, dy] = quarter === 1 ? [-p.y, p.x] : quarter === 2 ? [-p.x, -p.y] : quarter === 3 ? [p.y, -p.x] : [p.x, p.y];
+      return { ref: `${t.id}.${p.name}`, id: t.id, name: p.name, sort: p.sort, max: p.max, x: x + dx, y: y + dy };
+    });
+  }
+
+  /** By how many quarters a part is turned (0–3) — its ports and its picture. */
+  quarters(t: Thing): number {
+    return this.sceneOf(t)?.turn === true ? (((Math.round(toNum(t.env.turn) / 90) % 4) + 4) % 4) : 0;
   }
 
   port(ref: string): PortAt | null {
     const id = ref.split('.')[0];
     const t = this.world.get(id);
-    if (t === undefined) return null;
+    if (t === undefined || t.tray) return null;
     return this.portsOf(t).find((p) => p.ref === ref) ?? null;
   }
 
@@ -214,7 +302,7 @@ export class SceneRun {
 
   /** May the learner dock new connections at this element? */
   connectable(t: Thing): boolean {
-    return t.ends === null && t.lock !== true && (this.sceneOf(t)?.connect ?? false) && this.drawKinds().length > 0;
+    return t.ends === null && (t.lock !== true || this.specOf(t.id)?.scene?.connect === true) && (this.sceneOf(t)?.connect ?? false) && this.drawKinds().length > 0;
   }
 
   /** Why a connection of kind `kindName` from `a` to `b` cannot be made — `null`: it can. */
@@ -243,23 +331,25 @@ export class SceneRun {
   /** The structure changed (a thing more or less, another order): place everything again. */
   relinked(): void {
     this.dirty = true;
+    this.unit = null;
+    this.marks.stale = true;
     this.place();
   }
 
   /** The drawing's box and scale (from the builder) — a new box places again. */
-  frame(box: { x: number; y: number; w: number; h: number }, unit: number): void {
-    const same = box.x === this.frameBox.x && box.y === this.frameBox.y && box.w === this.frameBox.w && box.h === this.frameBox.h && unit === this.unit;
+  frame(box: { x: number; y: number; w: number; h: number }, px: number): void {
+    const same = box.x === this.frameBox.x && box.y === this.frameBox.y && box.w === this.frameBox.w && box.h === this.frameBox.h && px === this.px;
     if (same) return;
     this.frameBox = box;
-    this.unit = unit;
+    this.px = px;
     this.layout = null;
     this.place();
   }
 
   /** An element was moved by hand and let go: in an ordered space it takes the nearest place in the order. */
   dropped(t: Thing): boolean {
-    if (!this.ordered() || t.ends !== null) { this.place(); return false; }
-    const els = this.elements().filter((e) => e.parent === null);
+    if (!this.ordered() || t.ends !== null || t.place !== null) { this.place(); return false; }
+    const els = this.elements().filter((e) => e.parent === null && e.place === null);
     const x = toNum(t.env.x);
     const y = toNum(t.env.y);
     let best = els.indexOf(t);
@@ -280,14 +370,14 @@ export class SceneRun {
     const s = this.spec.space;
     const b = s?.box ?? null;
     const f = this.frameBox;
-    const pad = 8 * this.unit;
+    const pad = 8 * this.px;
     const box = b !== null ? { x: b[0], y: b[1], w: b[2], h: b[3] } : { x: f.x + pad, y: f.y + pad, w: Math.max(10, f.w - 2 * pad), h: Math.max(10, f.h - 2 * pad) };
     return { ...(s?.options ?? {}), kind: s?.kind ?? 'free', box } as SpaceSpec;
   }
 
   /** Where every element stands (layout) and where every connection runs — written into the things. */
   place(): void {
-    const els = this.elements();
+    const els = this.elements().filter((t) => t.place === null);
     const ordered = this.ordered();
     const nodes: LayoutNode[] = els.map((t, i) => {
       const [w, h] = this.sizeOf(t);
@@ -300,7 +390,8 @@ export class SceneRun {
       if (role === 'station' || role === 'input' || role === 'output' || role === 'centre') node.role = role;
       return node;
     });
-    const edges: LayoutEdge[] = this.links().map((l) => ({ id: l.id, a: l.ends![0].split('.')[0], b: l.ends![1].split('.')[0] }));
+    const free = new Set(els.map((t) => t.id));
+    const edges: LayoutEdge[] = this.links().filter((l) => l.ends!.every((e) => free.has(e.split('.')[0]))).map((l) => ({ id: l.id, a: l.ends![0].split('.')[0], b: l.ends![1].split('.')[0] }));
     let result: LayoutResult;
     try {
       result = layoutScene(this.space(), nodes, edges, this.layout ?? undefined);
@@ -335,7 +426,23 @@ export class SceneRun {
     if (!named && routed !== undefined && routed.length >= 2 && !this.moved(l)) return routed.map((p) => [p[0], p[1]] as [number, number]);
     const a: [number, number] = [pa.x, pa.y];
     const b: [number, number] = [pb.x, pb.y];
+    if (this.sceneOf(l)?.link?.corners === true) return this.cornered(l.id, pa, pb);
     return [pa.name === '' ? this.border(pa.id, a, b) : a, pb.name === '' ? this.border(pb.id, b, a) : b];
+  }
+
+  /** 2026-12-20 — a connection at right angles (`wires.ts`) — worked out again when something stands elsewhere. */
+  private cornered(id: string, pa: PortAt, pb: PortAt): [number, number][] {
+    const had = this.ways.get(id);
+    if (had !== undefined) return had;
+    const out = (p: PortAt): Point => {
+      const t = this.world.get(p.id)!;
+      const dx = p.x - toNum(t.env.x);
+      const dy = p.y - toNum(t.env.y);
+      return Math.abs(dx) < 1 && Math.abs(dy) < 1 ? [0, 0] : Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
+    };
+    const way = corners([pa.x, pa.y], out(pa), [pb.x, pb.y], out(pb), this.boxes).map((p) => [p[0], p[1]] as [number, number]);
+    this.ways.set(id, way);
+    return way;
   }
 
   /** Has an end of this connection left the place the layout routed it from (dragged)? */
@@ -362,6 +469,13 @@ export class SceneRun {
   /** The ends of every connection into its env (x, y → x2, y2) — cheap, after every move. */
   geometry(): void {
     if (this.dirty) { this.place(); return; }
+    this.inPlaces();
+    const stand = this.elements().map((t) => `${t.id}${toNum(t.env.x)},${toNum(t.env.y)},${this.quarters(t)}`).join('|') + this.links().map((l) => l.ends!.join('>')).join('|');
+    if (stand !== this.stand) {
+      this.stand = stand;
+      this.ways.clear();
+      this.boxes = this.elements().filter((t) => t.place === null).map((t) => { const [w, h] = this.sizeOf(t); return { x: toNum(t.env.x) - w / 2, y: toNum(t.env.y) - h / 2, w, h }; });
+    }
     for (const l of this.links()) {
       const pts = this.route(l);
       if (pts.length < 2) continue;
@@ -374,115 +488,218 @@ export class SceneRun {
     }
   }
 
-  /* -- the kernel ------------------------------------------------------------------------------------------------- */
+  /** What lies in a place stands where the place stands — several side by side (below each other in a narrow one). */
+  private inPlaces(): void {
+    for (const p of this.elements()) {
+      if (p.contents.length === 0) continue;
+      const [w, h] = this.sizeOf(p);
+      const n = p.contents.length;
+      const sizes = p.contents.map((c) => this.sizeOf(c));
+      const across = sizes.reduce((s, [cw]) => s + cw, 0) <= w * 1.05 || w >= h * 1.6;
+      const length = across ? w : h;
+      const step = n < 2 ? 0 : Math.min(length / n, Math.max(...sizes.map(([cw, ch]) => (across ? cw : ch))) * 1.08);
+      p.contents.forEach((c, i) => {
+        const off = (i - (n - 1) / 2) * step;
+        const at = this.sceneOf(p)?.slot?.at ?? [0, 0];
+        const x = toNum(p.env.x) + at[0] + (across ? off : 0);
+        const y = toNum(p.env.y) + at[1] + (across ? 0 : off);
+        if (c.env.x === x && c.env.y === y && ((this.sceneOf(p)?.ports.length ?? 0) === 0 || !c.kind.props.has('turn') || c.env.turn === p.env.turn)) return;
+        c.env.x = x;
+        c.env.y = y;
+        /* In a place with ports the part lies as the place does: its ends are the ends of the place. */
+        if ((this.sceneOf(p)?.ports.length ?? 0) > 0 && c.kind.props.has('turn')) { c.env.turn = toNum(p.env.turn); this.world.touch('turn'); }
+        this.world.touch('x');
+        this.world.touch('y');
+      });
+    }
+  }
+
+  /* -- what the kits say ------------------------------------------------------------------------------------------- */
 
   /**
-   * THE KERNEL, AGAIN — after every change (the program's settle). Gives whether any value changed (then the lets of
-   * the things run again). Without a kernel: only the places of the connections.
+   * COMPUTE, AGAIN — after every change (the program's settle). Gives whether any value changed (then the lets of the
+   * things run again). Without kits: only the places of the connections.
    */
   compute(): boolean {
     this.geometry();
-    const kernel = this.spec.kernel;
-    if (kernel === null) return false;
-    return kernel.type === 'network' ? this.computeNetwork() : this.computeRules();
+    let changed = this.hasRules && this.computeRules();
+    if (this.computes) { if (changed) this.world.evalLets('all'); if (this.settleUnit()) changed = true; }
+    if (changed) this.sample();
+    return changed;
   }
 
-  private write(t: Thing, name: (typeof KERNEL_OUT)[number], value: number | string): boolean {
+  private write(t: Thing, name: string, value: number | string): boolean {
     if (t.env[name] === value) return false;
     t.env[name] = value;
     this.world.touch(name);
     return true;
   }
 
-  /** The network as `net.ts` reads it: a branch per element with a role and per connection. */
-  netInput(): { input: { nodes: string[]; branches: NetBranch[]; ground?: string }; nodesOf: Map<string, readonly [string, string]> } {
-    const nodes: string[] = [];
-    const branches: NetBranch[] = [];
-    const nodesOf = new Map<string, readonly [string, string]>();
-    const seen = new Set<string>();
-    const node = (n: string) => { if (!seen.has(n)) { seen.add(n); nodes.push(n); } };
-    let ground: string | undefined;
-    const branchOf = (t: Thing, type: BranchKind, a: string, b: string): NetBranch => {
-      const run = this.roles.get(t.kind.spec.name);
-      const value = run?.value == null ? null : toNum(run.value.run(t.env));
-      const r = run?.r == null ? undefined : toNum(run.r.run(t.env));
-      const br: NetBranch = { id: t.id, a, b, kind: type };
-      switch (type) {
-        case 'source': br.emf = value ?? 0; br.r = r ?? 0; if (ground === undefined) ground = a; break;
-        case 'currentSource': br.i = value ?? 0; break;
-        case 'switch': br.closed = value === null ? true : value !== 0 && Number.isFinite(value); if (r !== undefined) br.r = r; break;
-        case 'ammeter': case 'voltmeter': if (value !== null) br.r = value; else if (r !== undefined) br.r = r; break;
-        default: br.r = value ?? r ?? 0;
-      }
-      return br;
-    };
-    for (const t of this.elements()) {
-      const role = this.sceneOf(t)?.net ?? null;
-      if (role === null) continue;
-      const ports = this.sceneOf(t)!.ports;
-      const a = role.a ?? ports[0]?.name ?? 'a';
-      const b = role.b ?? ports[1]?.name ?? 'b';
-      const na = `${t.id}.${a}`;
-      const nb = `${t.id}.${b}`;
-      node(na); node(nb);
-      nodesOf.set(t.id, [na, nb]);
-      branches.push(branchOf(t, role.type, na, nb));
-    }
-    for (const l of this.links()) {
-      const [a, b] = l.ends!;
-      node(a); node(b);
-      nodesOf.set(l.id, [a, b]);
-      const role = this.sceneOf(l)?.net ?? null;
-      branches.push(branchOf(l, role?.type ?? 'wire', a, b));
-    }
-    return { input: { nodes, branches, ...(ground === undefined ? {} : { ground }) }, nodesOf };
+  /** The port a connection (or a part in a place) really stands at: what lies in a place docks where the place docks. */
+  private jointOf(ref: string): string {
+    const at = this.port(ref);
+    const t = at === null ? undefined : this.world.get(at.id);
+    const holder = t?.place ?? null;
+    if (at === null || t === undefined || holder === null || (this.sceneOf(holder)?.ports.length ?? 0) === 0) return ref;
+    const there = this.portsOf(holder);
+    const index = this.portsOf(t).findIndex((p) => p.ref === ref);
+    return (there.find((p) => p.name === at.name) ?? there[index])?.ref ?? ref;
   }
 
-  private computeNetwork(): boolean {
-    const { input, nodesOf } = this.netInput();
-    const sig = JSON.stringify(input);
-    if (sig === this.signature && this.net !== null) return false;
-    this.signature = sig;
-    let res: NetResult;
-    try { res = solveNetwork(input); } catch { res = { ok: false, issues: [{ kind: 'singular' }], across: {}, through: {}, drop: {}, power: {}, reading: {}, ground: '' }; }
-    this.net = res;
-    this.levels.clear();
-    for (const [n, v] of Object.entries(res.across)) this.levels.set(n, v);
-    const issues: SceneIssue[] = [];
-    const stateOf = new Map<string, string>();
-    const mark = (id: string, word: string) => { if (!stateOf.has(id)) stateOf.set(id, word); };
-    for (const issue of res.issues) {
-      if (issue.kind === 'short') { issues.push({ kind: 'short', ids: issue.branches }); issue.branches.forEach((b) => mark(b, 'short')); }
+  /** The parts and connections as the unit sees them (`unit.ts`). */
+  private build(): Unit {
+    const { world } = this;
+    const parts = world.ordered().filter((t) => !t.tray).map((t): UnitPart => ({
+      id: t.id, env: t.env, link: t.ends !== null,
+      ports: t.ends === null
+        ? this.portsOf(t).map((p) => ({ name: p.name === '' ? 'port' : p.name, ref: this.jointOf(p.ref), sort: p.sort }))
+        : t.ends.map((e, i) => ({ name: i === 0 ? 'a' : 'b', ref: this.jointOf(e), sort: this.port(e)?.sort ?? '' })),
+      model: t.kind.model, states: t.kind.state
+    }));
+    return new Unit(parts, {
+      domains: this.spec.unit?.domains ?? [], clock: this.global,
+      lets: world.steps().map(({ t, l }) => ({ env: t.env, name: l.name, expr: l.expr })),
+      reach: (env, path) => world.reach(env, path),
+      refresh: () => world.refresh(),
+      report: (part, what, numbers) => world.tell({
+        where: part === '' ? 'world' : `world.things „${part}"`,
+        error: tIn(appLang(), `pageMotion.unit.${what}`, { part, ...numbers }), source: '', at: 0
+      })
+    });
+  }
+
+  /**
+   * THE EQUATIONS NOW — with the states as they are; then the events of the parts and the words for their states, which may
+   * change the equations (a fuse that burns), until nothing changes any more.
+   */
+  private settleUnit(): boolean {
+    let any = false;
+    for (let round = 0; round < ROUNDS; round += 1) {
+      if (this.unit === null) { this.unit = this.build(); any = true; }
+      if (this.unit.still()) { any = true; this.touchUnit(); }
+      const told = this.world.events();
+      const word = this.wordsAt(0);
+      if (!told && word === 0) break;
+      any = true;
+      if (!told && word === 1) break;
+      this.world.evalLets('all');
+      this.unit?.restart();
     }
-    for (const issue of res.issues) {
-      if (issue.kind === 'open') { issues.push({ kind: 'open', ids: issue.branches }); issue.branches.forEach((b) => mark(b, 'open')); }
-    }
-    for (const issue of res.issues) {
-      if (issue.kind === 'floating') {
-        const ids = [...nodesOf].filter(([, ns]) => ns.some((n) => issue.nodes.includes(n))).map(([id]) => id);
-        issues.push({ kind: 'floating', ids });
-        ids.forEach((id) => mark(id, 'floating'));
-      }
-      if (issue.kind === 'singular') issues.push({ kind: 'singular', ids: [] });
-    }
-    this.issues = issues;
-    let changed = false;
+    if (any) this.results();
+    return any;
+  }
+
+  /** ONE STEP OF TIME for all parts. `false`: nothing was found at this moment (the clock stands where it got to). */
+  advance(dt: number, passed?: () => void): boolean {
+    if (this.unit === null) this.settleUnit();
+    const unit = this.unit!;
+    const ok = unit.advance(dt, passed);
+    this.touchUnit();
+    const told = this.world.events();
+    const word = this.wordsAt(dt);
+    const ruled = this.hasRules && this.computeRules();
+    if (told || ruled || word === 2 || this.unit === null) {
+      this.world.evalLets('all');
+      this.unit?.restart();
+      this.settleUnit();
+    } else if (word === 1 || this.issues !== unit.issues) this.results();
+    return ok;
+  }
+
+  private touchUnit(): void {
+    if (this.unit !== null) for (const name of this.unit.names) this.world.touch(name);
+  }
+
+  /**
+   * THE WORDS FOR THE STATES of every part: `when` holds (for so long) — `dt` later than the last time. 0: nothing changed;
+   * 1: a word did, but no equation reads it; 2: the equations are others now.
+   */
+  private wordsAt(dt: number): 0 | 1 | 2 {
+    let out: 0 | 1 | 2 = 0;
     for (const t of this.world.ordered()) {
-      const ns = nodesOf.get(t.id);
-      if (ns === undefined) continue;
-      const la = res.across[ns[0]] ?? 0;
-      const lb = res.across[ns[1]] ?? 0;
-      if (this.write(t, 'through', res.through[t.id] ?? 0)) changed = true;
-      if (this.write(t, 'across', res.drop[t.id] ?? la - lb)) changed = true;
-      if (this.write(t, 'reading', res.reading[t.id] ?? 0)) changed = true;
-      if (this.write(t, 'power', res.power[t.id] ?? 0)) changed = true;
-      if (this.write(t, 'level', t.ends === null ? la : (la + lb) / 2)) changed = true;
-      if (this.write(t, 'state', stateOf.get(t.id) ?? '')) changed = true;
+      if (t.tray) continue;
+      t.kind.words.forEach((w, i) => {
+        const was = t.words[i];
+        if (w.when === null || (was && w.spec.stays)) return;
+        const holds = truth(w.when.run(t.env));
+        t.wordFor[i] = holds ? t.wordFor[i] + dt : 0;
+        const now = holds && (w.spec.for <= 0 || this.timeless || t.wordFor[i] >= w.spec.for - 1e-9);
+        if (now === was) return;
+        t.words[i] = now;
+        this.write(t, w.spec.name, now ? 1 : 0);
+        if (this.heard.has(w.spec.name)) out = 2; else if (out === 0) out = 1;
+        if (now && w.say !== null) this.world.said = { text: String(w.say.run(t.env)), mood: w.spec.tone === 'ok' ? 'ok' : w.spec.damage || w.spec.tone === 'danger' ? 'miss' : 'info' };
+      });
     }
-    const overall = issues.some((i) => i.kind === 'short') ? 'short' : issues.some((i) => i.kind === 'singular') ? 'singular' : issues.some((i) => i.kind === 'floating') ? 'floating' : issues.some((i) => i.kind === 'open') ? 'open' : '';
-    if (this.global.state !== overall) { this.global.state = overall; this.world.touch('state'); changed = true; }
-    if (changed) this.sample();
-    return changed;
+    return out;
+  }
+
+  /** Is some word waiting for its time (hot for 0.4 of 1 s)? Then the scene does not rest. */
+  waiting(): boolean {
+    return this.world.ordered().some((t) => !t.tray && t.kind.words.some((w, i) => !t.words[i] && t.wordFor[i] > 0 && w.spec.for > 0));
+  }
+
+  /** The state of every part as one word, how many are damaged, how many are in each state — and the state of the whole. */
+  private results(): void {
+    this.issues = this.unit?.issues ?? [];
+    const said = new Map<string, string>();
+    for (const kind of ['short', 'open', 'floating'] as const) for (const issue of this.issues) if (issue.kind === kind) for (const id of issue.ids) if (!said.has(id)) said.set(id, kind);
+    const counts = new Map<string, number>();
+    let damaged = 0;
+    for (const t of this.world.ordered()) {
+      let best: StateWordSpec | null = null;
+      let broken = 0;
+      t.kind.words.forEach((w, i) => {
+        if (!counts.has(w.spec.name)) counts.set(w.spec.name, 0);
+        if (!t.words[i]) return;
+        counts.set(w.spec.name, counts.get(w.spec.name)! + 1);
+        if (w.spec.damage) broken = 1;
+        if (best === null || weightOf(w.spec) > weightOf(best)) best = w.spec;
+      });
+      damaged += broken;
+      const own = best as StateWordSpec | null;
+      const issue = said.get(t.id) ?? '';
+      this.write(t, 'damaged', broken);
+      this.write(t, 'state', own !== null && (!own.quiet || issue === '') ? own.name : issue);
+    }
+    for (const [name, n] of counts) if (this.global[name] !== n) { this.global[name] = n; this.world.touch(name); }
+    if (this.global.damaged !== damaged) { this.global.damaged = damaged; this.world.touch('damaged'); }
+    if (this.hasRules && this.spec.unit!.rules.transitions.length > 0) return;
+    const overall = (['short', 'singular', 'floating', 'open'] as const).find((kind) => this.issues.some((i) => i.kind === kind)) ?? '';
+    if (this.global.state !== overall) { this.global.state = overall; this.world.touch('state'); }
+  }
+
+  /** What a part has from computing (its quantities, the words for its states) back to the beginning: a part as good as new. */
+  private renewed(t: Thing): void {
+    t.words = t.words.map(() => false);
+    t.wordFor = t.wordFor.map(() => 0);
+    for (const w of t.kind.words) this.write(t, w.spec.name, 0);
+    for (const b of t.kind.model?.branches ?? []) { t.env[b.through] = 0; t.env[b.across] = 0; }
+    for (const u of t.kind.model?.unknowns ?? []) t.env[u.name] = 0;
+    if (t.kind.model !== null) for (const key of Object.keys(t.env)) if (key.includes('.')) t.env[key] = 0;
+    this.write(t, 'damaged', 0);
+    this.write(t, 'state', '');
+  }
+
+  /** One part as good as new (the learner puts in another one). */
+  renew(t: Thing): void {
+    this.renewed(t);
+    this.world.initState(t);
+    this.unit = null;
+  }
+
+  /** The beginning of the run: every part as good as new, nothing remembered. */
+  fresh(): void {
+    for (const t of this.world.ordered()) this.renewed(t);
+    this.unit = null;
+    this.issues = [];
+    for (const s of this.scopes) { s.t.length = 0; for (const v of s.v) v.length = 0; }
+    if (this.moves) for (const h of this.history) h.length = 0;
+  }
+
+  /** The value at a port ("id.port"), for the inspector — `undefined`: nothing is computed there. */
+  levelAt(ref: string): number | undefined {
+    return this.unit?.levelAt(this.jointOf(ref));
   }
 
   /** The rule kernel's state of the scene: the elements as records (kind, text, props, words) and the state. */
@@ -491,6 +708,11 @@ export class SceneRun {
     for (const t of this.elements()) {
       const props: Record<string, unknown> = { kind: t.kind.spec.name, text: this.textOf(t) };
       for (const p of t.kind.spec.props) if (p.name !== 'x' && p.name !== 'y') props[p.name] = toNum(t.env[p.name]);
+      /* 2026-12-20 — what the part is computed to be, its states and their words, what is written in it, where it lies. */
+      for (const n of [...t.kind.state, ...(t.kind.model?.unknowns ?? []), ...t.kind.lets, ...t.kind.words.map((w) => w.spec)]) props[n.name] = t.env[n.name];
+      for (const f of this.sceneOf(t)?.fields ?? []) props[f.name] = t.env[f.name];
+      if (t.place !== null) props.place = t.place.id;
+      if (t.contents.length > 0) props.contents = t.contents.map((c) => c.id);
       Object.assign(props, t.data);
       elements[t.id] = props;
     }
@@ -502,7 +724,7 @@ export class SceneRun {
     const before = this.ruleState();
     const sig = JSON.stringify(before);
     if (sig === this.signature) return false;
-    const rules = this.spec.kernel!.rules as unknown as Rules;
+    const rules = this.spec.unit!.rules as unknown as Rules;
     let out: ReturnType<typeof runRules>;
     try { out = runRules(before, rules, undefined, 40); } catch { this.signature = sig; return false; }
     this.fired = out.fired;
@@ -515,18 +737,18 @@ export class SceneRun {
       const nums: Record<string, number> = {};
       const words: Record<string, string> = {};
       for (const [k, v] of Object.entries(props)) {
-        if (k === 'kind' || k === 'text') continue;
+        if (k === 'kind' || k === 'text' || k === 'place') continue;
         if (typeof v === 'number' && Number.isFinite(v)) nums[k] = v;
         else if (typeof v === 'string') words[k] = v;
       }
       if (typeof props.text === 'string' && props.text !== (t === undefined ? '' : this.textOf(t))) words.text = props.text;
       if (t === undefined) {
         const kind = typeof props.kind === 'string' ? props.kind : '';
-        if (this.world.spawn(id, kind, nums, words) !== null) changed = true;
+        if (this.world.spawn(id, kind, nums, words, typeof props.place === 'string' ? props.place : null) !== null) changed = true;
         continue;
       }
-      for (const [k, v] of Object.entries(nums)) if (t.kind.props.has(k) && t.env[k] !== v) { t.env[k] = v; this.world.touch(k); changed = true; }
-      const newWords = Object.entries(words).filter(([k, v]) => t.data[k] !== v);
+      for (const [k, v] of Object.entries(nums)) if ((t.kind.props.has(k) || t.kind.state.some((s) => s.name === k)) && t.env[k] !== v) { t.env[k] = v; this.world.touch(k); changed = true; }
+      const newWords = Object.entries(words).filter(([k, v]) => t.data[k] !== v && (k in t.data || t.env[k] !== v));
       if (newWords.length > 0) { this.world.setData(t, Object.fromEntries(newWords)); changed = true; }
     }
     const state = out.state.state ?? '';
@@ -544,22 +766,49 @@ export class SceneRun {
   }
 
   /** The value a look mapping shows at a thing — `null`: the mapping is absent or does not apply. */
-  lookValue(key: 'flow' | 'color' | 'width' | 'number', t: Thing): number | null {
-    const m = this.spec.look[key];
-    const e = this.lookExprs[key];
-    if (m === null || e === null || e === undefined || !this.applies(m.on, t)) return null;
+  lookValue(key: LookKey, t: Thing): number | null {
+    const i = this.lookAt(key, t);
+    const e = i < 0 ? null : this.lookExprs[key][i] ?? null;
+    if (e === null) return null;
     const v = toNum(e.run(t.env));
     return Number.isFinite(v) ? v : null;
   }
 
-  /** The state of the whole scene (the network's worst issue, or the rule kernel's state) — '' when none. */
+  /** Which of the mappings of a form counts for this thing: the first that applies (−1: none). */
+  lookAt(key: LookKey, t: Thing): number {
+    return this.spec.look[key].findIndex((m: LookMap) => this.applies(m.on, t));
+  }
+
+  /** The state of the whole scene (the worst issue of the circuit, or the state the rules give) — '' when none. */
   overall(): string {
-    return typeof this.global.state === 'string' ? this.global.state : '';
+    const all = typeof this.global.state === 'string' ? this.global.state : '';
+    /* Where one builds from a box of parts, loose ends are no news. */
+    return this.spec.parts.length > 0 && (all === 'open' || all === 'floating') ? '' : all;
+  }
+
+  /** The word and tone of a state: what the part's kind says, else what the kits and the world say — `null`: only the app has a word. */
+  stateWord(value: string, t: Thing | null): { readonly label: string; readonly tone: Tone } | null {
+    return t?.kind.spec.scene?.states.find((s) => s.name === value) ?? this.spec.unit?.states[value] ?? null;
   }
 
   calloutShown(i: number): boolean {
     const e = this.calloutShows[i];
     return e === null || e === undefined || truth(e.run(this.global));
+  }
+
+  /** The traces of the scopes, after a step of time (as close together as the screen can show). */
+  trace(): void {
+    const t = toNum(this.global.t);
+    this.spec.scopes.forEach((s, i) => {
+      const data = this.scopes[i];
+      const last = data.t[data.t.length - 1];
+      if (last !== undefined && t < last) { data.t.length = 0; for (const v of data.v) v.length = 0; } else if (last !== undefined && t - last < s.window / 600) return;
+      data.t.push(t);
+      this.scopeExprs[i].forEach((e, k) => { const v = e === null ? NaN : toNum(e.run(this.global)); data.v[k].push(Number.isFinite(v) ? v : NaN); });
+      let gone = 0;
+      while (gone < data.t.length - 2 && data.t[gone + 1] < t - s.window) gone += 1;
+      if (gone > 200) { data.t.splice(0, gone); for (const v of data.v) v.splice(0, gone); }
+    });
   }
 
   /* -- history ----------------------------------------------------------------------------------------------------- */

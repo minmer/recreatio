@@ -24,9 +24,11 @@ Paths are relative to `frontend/src/app/cogita/` unless they start with `backend
 Check codes (`story.*`): **must** `flowMissing`, `unreachable`, `choiceNoWayOn`, `otherOwner` (does not block an import —
 the player skips that step), `checkpointStep`, `mediaMissing` (a medium not declared at all), `mediaUnreadable` (an
 attached file that cannot be read), `pastEnd` (only against an attached file with a known duration), `syncOrder`;
-**should** `imageNoAlt`, `longListening`, `wrongNowhere`, `syncUnmatched`, `mediaKind`, `questionRepeated`, `choiceWayOnTaken` (S18/S19); **info** `mediaNoFile`, `vtt`,
+**should** `imageNoAlt`, `wrongNowhere`, `syncUnmatched`, `mediaKind`, `questionRepeated`, `choiceWayOnTaken` (S18/S19), `noNeeds`, `needsBoth` (2026-12-20; `longListening` removed the same day — a story without questions is a form, not a fault); **info** `needsGap`, `mediaNoFile`, `vtt`,
 `noAudio`, `musicNeverStops`, `branchNoRejoin`. Intentional story structures (dead-end choice returning, a second try with another question of the
 group, reaction slides, rejoining branches) give no finding.
+
+**Replaced on 2026-12-20 (DECISIONS.md, last entries):** after a story always the same three ways — all groups, only the wrong and unasked ones, nothing.
 
 **Added the same day (S16, S17):** the end of every episode (flow or segments) offers the **Powtórka** — every group met in the episode, asked once with a BASE question only (never the story's narrative variants, unseen variants first), also from the finished sheet and the episode list (`episodeModel.ts` `walkMet`/`timelineMet`, `episodeLib.ts` `revisionAsks`, `EpisodePlayer.tsx`, `EpisodeTab.tsx`); and the feedback sign for the AI on every step of a flow, carrying flow + step (`feedback.ts`, `FeedbackButton.tsx` `FeedbackPlace`, `FlowPlayer.tsx`; MCP `get_feedback` returns `flow` "@name" + `step`).
 

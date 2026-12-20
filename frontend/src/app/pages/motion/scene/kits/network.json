@@ -1,0 +1,57 @@
+{
+  "ref": "network",
+  "name": { "en": "Flow network", "de": "Flussnetz", "pl": "Sieć przepływów" },
+  "about": {
+    "en": "The simplest flow network: sources, resistances, switches and meters — for current, water, heat or anything else that flows because of a difference and adds up to nothing at every joint. The short form \"net\": { \"type\": \"resistor\" } of a kind means a behaviour from here.",
+    "de": "Das einfachste Flussnetz: Quellen, Widerstände, Schalter und Messgeräte — für Strom, Wasser, Wärme oder alles andere, was wegen eines Unterschieds fließt und sich an jeder Verbindung aufhebt. Die Kurzform \"net\": { \"type\": \"resistor\" } einer Art meint ein Verhalten von hier.",
+    "pl": "Najprostsza sieć przepływów: źródła, opory, przełączniki i mierniki — dla prądu, wody, ciepła i wszystkiego, co płynie z powodu różnicy i w każdym połączeniu się bilansuje. Krótki zapis \"net\": { \"type\": \"resistor\" } w rodzaju oznacza zachowanie stąd."
+  },
+  "domains": {
+    "network": { "across": { "name": "v" }, "through": { "name": "i" }, "relative": true }
+  },
+  "models": {
+    "source": {
+      "params": { "value": 0, "r": 0 },
+      "branches": [{ "from": "a", "to": "b", "through": "through", "across": "across" }],
+      "equations": ["across = (r > 0 ? r : 0)*through - value"],
+      "reference": "a"
+    },
+    "currentSource": {
+      "params": { "value": 0 },
+      "branches": [{ "from": "a", "to": "b", "through": "through", "across": "across" }],
+      "equations": ["through = value"]
+    },
+    "resistor": {
+      "params": { "value": 0 },
+      "branches": [{ "from": "a", "to": "b", "through": "through", "across": "across", "closes": "!(value >= 1e15)" }],
+      "equations": ["(value >= 1e15 ? through : across - (value > 0 ? value : 0)*through) = 0"]
+    },
+    "lamp": {
+      "params": { "value": 0 },
+      "branches": [{ "from": "a", "to": "b", "through": "through", "across": "across", "closes": "!(value >= 1e15)" }],
+      "equations": ["(value >= 1e15 ? through : across - (value > 0 ? value : 0)*through) = 0"]
+    },
+    "wire": {
+      "params": { "value": 0 },
+      "branches": [{ "from": "a", "to": "b", "through": "through", "across": "across", "closes": "!(value >= 1e15)" }],
+      "equations": ["(value >= 1e15 ? through : across - (value > 0 ? value : 0)*through) = 0"]
+    },
+    "switch": {
+      "params": { "value": 1, "r": 0 },
+      "branches": [{ "from": "a", "to": "b", "through": "through", "across": "across", "closes": "value" }],
+      "equations": ["(value ? across - (r > 0 ? r : 0)*through : through) = 0"]
+    },
+    "ammeter": {
+      "params": { "value": 0.01 },
+      "branches": [{ "from": "a", "to": "b", "through": "through", "across": "across" }],
+      "equations": ["across = (value > 0 ? value : 0)*through"],
+      "reading": "through"
+    },
+    "voltmeter": {
+      "params": { "value": 1e7 },
+      "branches": [{ "from": "a", "to": "b", "through": "through", "across": "across", "closes": 0 }],
+      "equations": ["(value >= 1e15 ? through : across - (value > 0 ? value : 0)*through) = 0"],
+      "reading": "across"
+    }
+  }
+}

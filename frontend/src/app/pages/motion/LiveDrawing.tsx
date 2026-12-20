@@ -41,7 +41,7 @@ import type { Drawing } from './drawing';
 import { usePhase, useReducedMotion } from './MotionBox';
 import { useMotionPlan } from './DrawingView';
 import { Program, type Said } from './liveRun';
-import type { WorldShot } from './liveThings';
+import type { Thing, WorldShot } from './liveThings';
 import { buildDrawing, round, type Camera, type Inst, type View } from './liveBuild';
 import { ControlView, digitsOf, predictLabel, rangeOf, shotOfText, withUnit, type WorldAct } from './LivePanel';
 import { WorldMain, WorldMore } from './LiveWorldPanel';
@@ -49,7 +49,10 @@ import { PanelSync } from './liveSync';
 import { seeded } from './liveTask';
 import { ShowClock } from '../presentation/showContext';
 import { motionLevel } from '../../ui/motion';
+import { SceneField } from './scene/SceneField';
 import { ScenePanel } from './scene/ScenePanel';
+import { SceneTools } from './scene/SceneTools';
+import { heldOf, placeAt, type Held, type SceneTool } from './scene/tools';
 import { applyStepClasses, cameraAt, stepsAround, thingBox } from './scene/steps';
 import { ease, flightMs, lastCamera, lerpBox, rememberCamera, sameBox, type Box } from './scene/camera';
 import { placeCard } from './scene/task';
@@ -90,9 +93,11 @@ export interface LiveDrawingProps {
   readonly onGoal?: () => void;
   /** 2026-12-18 — parts of a scene to highlight (the explanation after an answer: what differs, `diffShots`). */
   readonly marks?: readonly string[];
+  /** 2026-12-20 — right, wrong and not yet are shown at once (the explanation after an answer). */
+  readonly graded?: boolean;
 }
 
-export function LiveDrawing({ drawing, identity, still = false, className, fixed = null, seed = null, onProgram, onProblems, start = false, locked = false, replay = null, checkOutside = false, onGoal, marks }: LiveDrawingProps) {
+export function LiveDrawing({ drawing, identity, still = false, className, fixed = null, seed = null, onProgram, onProblems, start = false, locked = false, replay = null, checkOutside = false, onGoal, marks, graded = false }: LiveDrawingProps) {
   const goalSaid = useRef(onGoal);
   goalSaid.current = onGoal;
   const svg = useRef<SVGSVGElement | null>(null);
@@ -109,12 +114,17 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   const [, force] = useReducer((n: number) => n + 1, 0);
   /* 2026-12-18 — a scene: the step shown, the card the learner holds, the panel's refresh. */
   const [sceneStep, setSceneStep] = useState(drawing.at);
-  const [heldCard, setHeldCard] = useState<string | null>(null);
-  const heldCardRef = useRef<string | null>(null);
-  heldCardRef.current = heldCard;
+  const [held, setHeld] = useState<Held>(null);
+  const heldRef = useRef<Held>(null);
+  heldRef.current = held;
+  /* 2026-12-20 — the chosen value of every entry of the box of parts; the field one writes into. */
+  const [partValues, setPartValues] = useState<Readonly<Record<number, number>>>({});
+  const partValuesRef = useRef(partValues);
+  partValuesRef.current = partValues;
+  const [writing, setWriting] = useState<{ readonly id: string; readonly name: string } | null>(null);
   const sceneStepNow = useRef(sceneStep);
   sceneStepNow.current = sceneStep;
-  const sceneRefresh = useRef<(() => void) | null>(null);
+  const listeners = useRef(new Set<() => void>());
   const marksKey = (marks ?? []).join(' ');
   useEffect(() => { setSceneStep(drawing.at); }, [identity, drawing.at]);
 
@@ -141,7 +151,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   const engine = useRef<{
     wake: () => void; visible: (on: boolean) => void; input: (name: string, value: number) => void; press: (i: number) => void;
     act: (a: WorldAct) => void; refresh: () => void; predict: () => void; newTask: () => void;
-    sceneStep: (pos: number, fly: boolean) => void; setKind: (kind: string) => void; dropCard: (slot: string) => void;
+    sceneStep: (pos: number, fly: boolean) => void; setKind: (kind: string) => void; dropCard: (slot: string) => void; tool: (tool: SceneTool) => void;
   } | null>(null);
 
   useLayoutEffect(() => {
@@ -196,6 +206,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       if (scene === null) return;
       const { i } = stepsAround(sceneSteps.length, Math.round(pos));
       const step = i < 0 ? null : sceneSteps[i];
+      /* 2026-12-20 — what the teacher does in this step: connects, pours, sets (then the drawing may have other parts). */
+      if (i >= 0 && !locked && program.sceneStep(i) && world !== null && world.version !== shownVersion) { program.settle(); queueMicrotask(() => { syncShape(); wake(); }); }
       applyStepClasses(root, scene, step, built.sceneHidden, markList);
       program.touch('#scene');
       const to = cameraAt(sceneSteps, pos, all, boxOf);
@@ -306,13 +318,18 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       sync.world(changed);
       if (changed.has('held')) sync.predict();
       if (changed.has('#world')) sync.marks();
-      if (scene !== null && changed.size > 0) sceneRefresh.current?.();
+      if (scene !== null && changed.size > 0) for (const hear of listeners.current) hear();
       syncSaid();
     };
 
     /* Alles einmal schreiben — vor dem ersten Bild (Layout-Effekt). */
     program.settle();
+    if (scene !== null && scene.marks.any) {
+      /* A question says with the answer what is right; its explanation says it at once. */
+      if (graded) { scene.marks.mode = 'check'; program.checkMarks(); } else if (checkOutside && scene.spec.marks === null) scene.marks.mode = 'submit';
+    }
     for (const inst of built.insts) writeInst(inst);
+    if (!still && !locked) root.querySelectorAll('[data-field]').forEach((el) => { el.setAttribute('tabindex', '0'); el.setAttribute('role', 'button'); });
     program.takeChanged();
     sync.controls(null);
     syncHandles(null);
@@ -557,9 +574,63 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       else shop.connect(kind, a, b);
       changedWorld();
     };
+    /* -- 2026-12-20 — laying things down: into a place, onto the free space, back into the box ------------------------- */
+
+    /** The point of the finger in the world. */
+    const worldAt = (clientX: number, clientY: number): readonly [number, number] | null => {
+      const place = built.worldPlace;
+      const over = overEl();
+      const local = over === null ? null : toLocal(over.firstElementChild ?? over, clientX, clientY);
+      if (place === null || local === null) return null;
+      return place.back(env, local[0], local[1]);
+    };
+    const markPlace = (t: Thing | null) => {
+      root.querySelectorAll('.lv-thing.is-over').forEach((el) => { if ((el as SVGElement).dataset.thing !== t?.id) el.classList.remove('is-over'); });
+      if (t !== null) root.querySelector(`[data-thing="${t.id}"]`)?.classList.add('is-over');
+    };
+    const kindOfHeld = (h: ReturnType<typeof heldOf>): string => (h === null || scene === null || world === null ? '' : h.what === 'part' ? scene.spec.parts[Number(h.id)]?.kind ?? '' : world.get(h.id)?.kind.spec.name ?? '');
+    /** Lay what is held down at a point (or into this place). Gives whether it found its place. */
+    const layHeld = (what: Held, spot: readonly [number, number] | null, into: Thing | null): boolean => {
+      const h = heldOf(what);
+      if (h === null || scene === null || world === null || shop === null || h.what === 'card') return false;
+      const moving = h.what === 'tray' ? world.get(h.id) ?? null : null;
+      const place = into ?? (spot === null ? null : placeAt(world, spot[0], spot[1], kindOfHeld(h), moving));
+      const free = world.kinds.get(kindOfHeld(h))?.spec.scene?.drag === true;
+      let done = false;
+      if (h.what === 'tray' && moving !== null) done = place !== null ? shop.put(moving, place) : spot !== null && free && shop.lay(moving, spot[0], spot[1]);
+      else if (h.what === 'part') done = shop.take(Number(h.id), partValuesRef.current[Number(h.id)] ?? null, place ?? (free ? spot : null)) !== null && (place !== null || free);
+      if (!done) program.say(tIn(lang, 'scene.box.noPlace'), 'miss');
+      changedWorld();
+      return done;
+    };
+    const boxUnder = (clientX: number, clientY: number): boolean => document.elementFromPoint(clientX, clientY)?.closest('[data-box]') != null && panel.current?.contains(document.elementFromPoint(clientX, clientY)) === true;
+
+    const tool = (a: SceneTool) => {
+      if (world === null || scene === null) return;
+      const t = 'id' in a ? world.get(a.id) : undefined;
+      switch (a.type) {
+        case 'run': program.act('toggle'); break;
+        case 'step': program.single(); break;
+        case 'begin': program.restart(); program.act('run'); break;
+        case 'pace': program.pace = a.pace; program.wake(); break;
+        default:
+          if (locked || shop === null) return;
+          if (a.type === 'check') shop.check();
+          else if (a.type === 'deed') { const one = world.get(a.a); if (one !== undefined) shop.act(a.name, one, a.b === null ? null : world.get(a.b) ?? null, a.value); if (one !== undefined) world.select(world.get(one.id) === undefined ? null : one.id); }
+          else if (t === undefined) return;
+          else if (a.type === 'turn') shop.turn(t);
+          else if (a.type === 'toBox') shop.toBox(t);
+          else if (a.type === 'renew') shop.renew(t);
+          else if (a.type === 'put') { const p = world.get(a.place); if (p !== undefined) shop.put(t, p); }
+          else if (a.type === 'write') shop.write(t, a.name, a.said);
+      }
+      changedWorld();
+    };
+
     const slotTap = (slot: string) => {
-      const card = heldCardRef.current;
-      if (card !== null) { placeCard(program, card, slot); setHeldCard(null); }
+      const h = heldOf(heldRef.current);
+      const card = h?.what === 'card' ? h.id : null;
+      if (card !== null) { placeCard(program, card, slot); setHeld(null); }
       else if (scene?.cards.has(slot)) placeCard(program, null, slot);
       program.touchedByUser();
       program.settle();
@@ -571,6 +642,19 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       if (event.button > 0) return;
       const slot = locked ? null : closest(event.target, '[data-slot]');
       if (slot !== null) { event.preventDefault(); slotTap(slot.getAttribute('data-slot') ?? ''); return; }
+      /* 2026-12-20 — something is held: it goes where the finger is; a field: write into it. */
+      if (!locked && heldRef.current !== null && heldOf(heldRef.current)?.what !== 'card') {
+        event.preventDefault();
+        if (layHeld(heldRef.current, worldAt(event.clientX, event.clientY), null)) setHeld(null);
+        return;
+      }
+      const field = locked ? null : closest(event.target, '[data-field]');
+      if (field !== null) {
+        event.preventDefault();
+        const [id, name] = (field.getAttribute('data-field') ?? '').split('.');
+        setWriting({ id: id!, name: name! });
+        return;
+      }
       const port = connecting ? closest(event.target, '[data-port]') : null;
       if (port !== null) {
         event.preventDefault();
@@ -685,6 +769,11 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       if (!g.live) return;
       const el = root.querySelector(`[data-thing="${g.id}"]`);
       if (el !== null) dragThingTo(g.id, el, event.clientX, event.clientY);
+      if (scene !== null && world !== null) {
+        const t = world.get(g.id);
+        const at = worldAt(event.clientX, event.clientY);
+        markPlace(t === undefined || at === null ? null : placeAt(world, at[0], at[1], t.kind.spec.name, t));
+      }
     };
 
     const onUp = (event: PointerEvent) => {
@@ -718,7 +807,14 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         const t = world?.get(g.id);
         if (!g.moved && t !== undefined && event.type === 'pointerup') shop?.tapThing(t);
         /* 2026-12-18 — let go in a scene: in a ring, a grid or layers the element takes its place in the order */
-        if (g.live && t !== undefined && scene !== null) shop?.drop(t);
+        if (g.live && t !== undefined && scene !== null && world !== null) {
+          /* 2026-12-20 — over a place: into it; over the box: back into it; else it stands here. */
+          const at = worldAt(event.clientX, event.clientY);
+          const into = at === null ? null : placeAt(world, at[0], at[1], t.kind.spec.name, t);
+          markPlace(null);
+          if (into !== null) shop?.putDragged(t, into);
+          else if (!boxUnder(event.clientX, event.clientY) || shop?.toBox(t, true) !== true) shop?.drop(t);
+        }
         changedWorld();
         return;
       }
@@ -766,10 +862,24 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         changedWorld();
         return;
       }
+      const field = closest(event.target, '[data-field]');
+      if (field !== null && (event.key === 'Enter' || event.key === ' ')) {
+        event.preventDefault();
+        event.stopPropagation();
+        const [id, name] = (field.getAttribute('data-field') ?? '').split('.');
+        setWriting({ id: id!, name: name! });
+        return;
+      }
       const thing = closest(event.target, '[data-thing]');
       if (thing !== null && world !== null) {
         const t = world.get(thing.dataset.thing ?? '');
         if (t === undefined) return;
+        if ((event.key === 'Enter' || event.key === ' ') && heldRef.current !== null && scene?.sceneOf(t)?.slot != null) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (layHeld(heldRef.current, null, t)) setHeld(null);
+          return;
+        }
         if (event.key === 'Escape') { event.preventDefault(); shop?.select(null); changedWorld(); return; }
         if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); shop?.removeThing(t); changedWorld(); return; }
         if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); shop?.select(t.id); shop?.tapThing(t); changedWorld(); return; }
@@ -825,7 +935,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
      */
     const onTouchStart = (event: TouchEvent) => {
       if (locked || !event.cancelable) return;
-      const hold = closest(event.target, '[data-thing], [data-drag], [data-slot]') !== null
+      const hold = closest(event.target, '[data-thing], [data-drag], [data-slot], [data-field]') !== null || heldRef.current !== null
         || (closest(event.target, '[data-cam]') !== null && (event.touches.length > 1 || built.cameras.some((c) => c.at.z > 1.001)));
       if (hold) event.preventDefault();
     };
@@ -865,30 +975,60 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     });
 
     /* 2026-12-18 — a card dragged from the panel onto a slot of the drawing */
-    let cardDrag: { readonly id: string; readonly pointer: number } | null = null;
+    let cardDrag: { readonly held: string; readonly pointer: number; readonly x0: number; readonly y0: number; readonly words: string; ghost: HTMLElement | null } | null = null;
     const onCardDown = (event: PointerEvent) => {
-      const b = closest(event.target, '[data-card]');
-      if (b === null || locked) return;
-      cardDrag = { id: b.getAttribute('data-card') ?? '', pointer: event.pointerId };
+      const b = closest(event.target, '[data-card], [data-held]');
+      if (b === null || locked || event.button > 0) return;
+      const card = b.getAttribute('data-card');
+      cardDrag = { held: card === null ? b.getAttribute('data-held') ?? '' : `card:${card}`, pointer: event.pointerId, x0: event.clientX, y0: event.clientY, words: b.textContent ?? '', ghost: null };
+    };
+    /* What is dragged out of the box follows the finger as a small card; the place under it lights up. */
+    const onCardMove = (event: PointerEvent) => {
+      const d = cardDrag;
+      if (d === null || d.pointer !== event.pointerId) return;
+      if (d.ghost === null) {
+        if (Math.hypot(event.clientX - d.x0, event.clientY - d.y0) < 6) return;
+        d.ghost = document.createElement('div');
+        d.ghost.className = 'sc-ghost';
+        d.ghost.textContent = d.words;
+        document.body.appendChild(d.ghost);
+      }
+      d.ghost.style.transform = `translate(${event.clientX}px, ${event.clientY}px)`;
+      const h = heldOf(d.held);
+      const at = h === null || h.what === 'card' || world === null ? null : worldAt(event.clientX, event.clientY);
+      if (at !== null && world !== null) markPlace(placeAt(world, at[0], at[1], kindOfHeld(h), h?.what === 'tray' ? world.get(h.id) ?? null : null));
     };
     const onCardUp = (event: PointerEvent) => {
       const d = cardDrag;
-      cardDrag = null;
       if (d === null || d.pointer !== event.pointerId) return;
+      cardDrag = null;
+      const dragged = d.ghost !== null;
+      d.ghost?.remove();
+      markPlace(null);
+      const h = heldOf(d.held);
+      if (!dragged || h === null || event.type !== 'pointerup') return;
       const hit = document.elementFromPoint(event.clientX, event.clientY);
+      if (h.what !== 'card') {
+        const r = root.getBoundingClientRect();
+        const inside = event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
+        if (inside && layHeld(d.held, worldAt(event.clientX, event.clientY), null)) setHeld(null);
+        return;
+      }
       const slot = hit !== null && root.contains(hit) ? hit.closest('[data-slot]') : null;
       if (slot === null) return;
-      placeCard(program, d.id, slot.getAttribute('data-slot') ?? '');
-      setHeldCard(null);
+      placeCard(program, h.id, slot.getAttribute('data-slot') ?? '');
+      setHeld(null);
       program.touchedByUser();
       program.settle();
       paint();
       wake();
     };
     const panelEl = panel.current;
-    if (scene !== null && scene.spec.cards.length > 0 && !still) {
+    if (scene !== null && (scene.spec.cards.length > 0 || scene.spec.parts.length > 0 || world!.spec.things.some((t) => t.scene?.tray === true)) && !still) {
       panelEl?.addEventListener('pointerdown', onCardDown);
+      window.addEventListener('pointermove', onCardMove);
       window.addEventListener('pointerup', onCardUp);
+      window.addEventListener('pointercancel', onCardUp);
     }
     if (clock !== null) program.set('step', clock.step());
 
@@ -909,8 +1049,9 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       act,
       refresh: () => { sync.world(null); sync.marks(); },
       sceneStep: (pos, fly) => { applyScene(pos, fly); paint(); },
-      setKind: (kind) => { if (scene !== null && scene.drawKinds().includes(kind)) { scene.drawKind = kind; sceneRefresh.current?.(); } },
+      setKind: (kind) => { if (scene !== null && scene.drawKinds().includes(kind)) { scene.drawKind = kind; for (const hear of listeners.current) hear(); } },
       dropCard: (slot) => slotTap(slot),
+      tool,
       predict: predictAct,
       newTask: () => {
         if (!program.newTask()) return;
@@ -937,12 +1078,15 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       offClock();
       if (flight !== 0) cancelAnimationFrame(flight);
       panelEl?.removeEventListener('pointerdown', onCardDown);
+      window.removeEventListener('pointermove', onCardMove);
       window.removeEventListener('pointerup', onCardUp);
+      window.removeEventListener('pointercancel', onCardUp);
+      cardDrag?.ghost?.remove();
       for (const off of offs) off();
       engine.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [built, program, still, reduced, clock, locked, start, onProgram, identity, marksKey]);
+  }, [built, program, still, reduced, clock, locked, start, onProgram, identity, marksKey, graded, checkOutside]);
 
   /* 2026-12-18 — another step of a scene (own navigation): show it, the camera flies */
   useEffect(() => { if (clock === null || (program.world?.scene?.spec.steps.length ?? 0) === 0) engine.current?.sceneStep(sceneStep, true); }, [sceneStep, clock, program]);
@@ -987,9 +1131,17 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
           {built.defs.length > 0 && <defs>{built.defs}</defs>}
           {built.nodes}
         </svg>
+        {writing !== null && !locked && program.world?.scene != null && (
+          <SceneField key={`${writing.id}.${writing.name}`} program={program} at={writing} svg={svg} onNext={setWriting}
+            onWrite={(said) => engine.current?.tool({ type: 'write', id: writing.id, name: writing.name, said })} />
+        )}
         {showPanel && (
           <div ref={panel} className="lv-panel" data-pz-hold="">
             {/* Eine Welt: was gegeben ist, was man ändert, die Werkzeuge — gleich unter dem Bild; dann die Meldung und die Bedienung („Dalej” gleich nach „Brawo!”). */}
+            {program.world?.scene != null && (
+              <SceneTools program={program} version={worldVersion} selected={selected} locked={locked} held={held} onHeld={setHeld}
+                values={partValues} onValue={(i, v) => setPartValues((was) => ({ ...was, [i]: v }))} onTool={(a) => engine.current?.tool(a)} listeners={listeners} />
+            )}
             {program.world !== null ? (
               <WorldMain program={program} selected={selected} version={worldVersion} locked={locked} cameras={built.cameras.length > 0}
                 predict={predictHere} onAct={(a) => engine.current?.act(a)}>
@@ -1005,7 +1157,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
             {program.world?.scene != null && (
               <ScenePanel program={program} drawing={drawing} version={worldVersion} selected={selected} locked={locked}
                 step={sceneStep} ownNav={clock === null} onStep={(i) => setSceneStep(Math.max(0, Math.min((program.world?.scene?.spec.steps.length ?? 1) - 1, i)))}
-                card={heldCard} onCard={setHeldCard} onKind={(k) => engine.current?.setKind(k)} refresh={sceneRefresh}
+                card={heldOf(held)?.what === 'card' ? heldOf(held)!.id : null} onCard={(id) => setHeld(id === null ? null : `card:${id}`)} onKind={(k) => engine.current?.setKind(k)} listeners={listeners}
                 side={(d, key) => <LiveDrawing key={key} drawing={d} identity={`${identity}#${key}`} still className="sc-side" />} />
             )}
             {program.world !== null && <WorldMore program={program} version={worldVersion} locked={locked} onAct={(a) => engine.current?.act(a)} />}

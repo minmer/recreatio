@@ -32,6 +32,9 @@
  */
 
 import { compile, isExprError, isList, isRecord, makeRecord, newEnv, truth, type Val } from '../expr';
+import { addDays, addMonths, parseDate } from './dates';
+
+export * from './dates';
 
 export interface RuleState { elements: Record<string, Record<string, unknown>>; state?: string; }
 export interface Transition { id?: string; from?: string; to: string; when?: string /* expr over element props */; }
@@ -269,72 +272,4 @@ export function run(state: RuleState, rules: Rules, evalExpr: EvalExpr = default
     st = r.state;
   }
   return { state: st, fired, problems, steps: max, stable: false };
-}
-
-/* -- Dates: proleptic Gregorian, integers only ------------------------------------------------------------------ */
-
-export interface CivilDate { y: number; m: number; d: number; }
-
-export const isLeapYear = (y: number): boolean => ((y % 4) + 4) % 4 === 0 && (y % 100 !== 0 || ((y % 400) + 400) % 400 === 0);
-export const daysInMonth = (y: number, m: number): number => (m === 2 ? (isLeapYear(y) ? 29 : 28) : [4, 6, 9, 11].includes(m) ? 30 : 31);
-
-export function parseDate(s: string): CivilDate | null {
-  const hit = /^(-?\d{1,6})-(\d{1,2})-(\d{1,2})$/.exec(typeof s === 'string' ? s.trim() : '');
-  if (hit === null) return null;
-  const y = Number(hit[1]), m = Number(hit[2]), d = Number(hit[3]);
-  if (m < 1 || m > 12 || d < 1 || d > daysInMonth(y, m)) return null;
-  return { y, m, d };
-}
-
-export function formatDate({ y, m, d }: CivilDate): string {
-  const year = `${y < 0 ? '-' : ''}${String(Math.abs(y)).padStart(4, '0')}`;
-  return `${year}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-}
-
-/** Days since 1970-01-01 (H. Hinnant's days_from_civil). NaN for an invalid date. */
-export function dayNumber(iso: string): number {
-  const c = parseDate(iso);
-  if (c === null) return NaN;
-  const y = c.m <= 2 ? c.y - 1 : c.y;
-  const era = Math.floor(y / 400);
-  const yoe = y - era * 400;
-  const doy = Math.floor((153 * (c.m + (c.m > 2 ? -3 : 9)) + 2) / 5) + c.d - 1;
-  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
-  return era * 146097 + doe - 719468;
-}
-
-export function fromDayNumber(n: number): string {
-  if (!Number.isFinite(n)) return '';
-  const z = Math.trunc(n) + 719468;
-  const era = Math.floor(z / 146097);
-  const doe = z - era * 146097;
-  const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
-  const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
-  const mp = Math.floor((5 * doy + 2) / 153);
-  const d = doy - Math.floor((153 * mp + 2) / 5) + 1;
-  const m = mp < 10 ? mp + 3 : mp - 9;
-  return formatDate({ y: yoe + era * 400 + (m <= 2 ? 1 : 0), m, d });
-}
-
-/** '0029-03-25' + 9 → '0029-12-25'; the day clamps at the month end. '' for an invalid date. */
-export function addMonths(isoDate: string, months: number): string {
-  const c = parseDate(isoDate);
-  if (c === null || !Number.isFinite(months)) return '';
-  const total = c.y * 12 + (c.m - 1) + Math.trunc(months);
-  const y = Math.floor(total / 12);
-  const m = total - y * 12 + 1;
-  return formatDate({ y, m, d: Math.min(c.d, daysInMonth(y, m)) });
-}
-
-export const addYears = (isoDate: string, years: number): string => addMonths(isoDate, 12 * Math.trunc(years));
-
-export function addDays(isoDate: string, days: number): string {
-  const n = dayNumber(isoDate);
-  return Number.isNaN(n) || !Number.isFinite(days) ? '' : fromDayNumber(n + Math.trunc(days));
-}
-
-/** −1, 0, 1 — or NaN when either date is invalid. */
-export function compareDates(a: string, b: string): number {
-  const x = dayNumber(a), y = dayNumber(b);
-  return Number.isNaN(x) || Number.isNaN(y) ? NaN : Math.sign(x - y);
 }

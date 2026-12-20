@@ -46,7 +46,9 @@ import { t, texts } from '../../core/i18n';
 import type { Shape } from './drawing';
 import { clamp } from './motion';
 import { isObject, record } from '../../core/jsonKit';
+import { mergeKits } from './scene/kits';
 import { portRef, readKindScene, readWorldScene, type KindScene, type WorldScene } from './scene/model';
+import { readThingScene, type ThingScene } from './scene/unitModel';
 
 /** Ein Name, wie er in einem Ausdruck stehen darf: Buchstaben (auch ą, ę…), Ziffern, Unterstrich — nicht vorn eine Ziffer. */
 export const NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
@@ -80,13 +82,21 @@ export const SETS = ['children', 'descendants', 'siblings', 'others', 'things'] 
 /** Wer ein anderes Ding ist: `parent.x`, `root.x`, `outer.x`, `self.x` (siehe `expr.ts`). */
 export const RELATIONS = ['parent', 'root', 'outer', 'self'] as const;
 
+/**
+ * 2026-12-20 — IN A SCENE besides: what lies in a place (`contents`), the connections at an element (`linked`, `incoming`,
+ * `outgoing`) and, with a dot, `content.x` (the first thing in this place), `place.x` (where this thing lies), `from.x`,
+ * `to.x` (the ends of a connection). These words are not reserved: a kind or a thing of that name goes first.
+ */
+export const SCENE_SETS = ['contents', 'linked', 'incoming', 'outgoing'] as const;
+export const SCENE_RELATIONS = ['content', 'place', 'from', 'to'] as const;
+
 /** Die Zusammenfassungen über eine Menge (siehe `expr.ts`). */
 export const AGGREGATES = ['sum', 'avg', 'min', 'max', 'count', 'all', 'any'] as const;
 
 export const LIVE_LIMITS = {
   vars: 40, lets: 80, state: 24, events: 20, controls: 16, rules: 30, options: 12,
   repeat: 400, samples: 600, trace: 3000, name: 32, label: 80, say: 300,
-  kinds: 12, things: 120, props: 24, kindLets: 40, kindState: 12, kindEvents: 12, readouts: 8, keep: 12,
+  kinds: 48, things: 120, props: 24, kindLets: 40, kindState: 12, kindEvents: 12, readouts: 8, keep: 12,
   require: 16, tries: 400
 } as const;
 
@@ -123,6 +133,8 @@ interface StateSpec {
   readonly name: string;
   readonly value: string;
   readonly rate: string;
+  /** 2026-12-20 — the size of this quantity (how exactly a scene follows it): 1, for a charge perhaps 1e-6. */
+  readonly scale: number;
 }
 
 /** Ein Ereignis in der Simulation: wenn `when` wahr WIRD, werden Werte gesetzt (ein Aufprall), oder sie hält an. */
@@ -496,7 +508,7 @@ function readSim(value: unknown): SimSpec | null {
     const name = nameOf(s.name);
     if (name === null || seen.has(name)) continue;
     seen.add(name);
-    state.push({ name, value: exprOf(s.value) ?? '0', rate: exprOf(s.rate) ?? '0' });
+    state.push({ name, value: exprOf(s.value) ?? '0', rate: exprOf(s.rate) ?? '0', scale: 1 });
   }
   /* 2026-10-18 — ohne eigene Grössen ist sie die Uhr einer Welt (deren Dinge ihre eigenen haben): Schritt, Tempo, von selbst, schlafen. */
   const events: SimEvent[] = [];
@@ -593,7 +605,9 @@ export function readLive(value: { vars?: unknown; let?: unknown; sim?: unknown; 
     const expr = exprOf(one.value);
     if (name !== null && expr !== null && !names.has(name)) { names.add(name); lets.push({ name, value: expr }); }
   }
-  const sim = readSim(value.sim);
+  /* 2026-12-20 — a scene whose kits know time runs without a `sim` of its own (`world.time`); it rests when nothing moves. */
+  const time = world?.scene?.time ?? null;
+  const sim = readSim(value.sim) ?? (time === null ? null : { state: [], events: [], until: null, dt: time.step, speed: time.speed, auto: time.auto, loop: false, max: time.max, sleep: true });
   const controls = (Array.isArray(value.controls) ? value.controls : []).slice(0, LIVE_LIMITS.controls)
     .map(readControl).filter((c): c is ControlSpec => c !== null);
   const rules = (Array.isArray(value.rules) ? value.rules : []).slice(0, LIVE_LIMITS.rules)
@@ -703,6 +717,8 @@ interface ThingSpec {
   readonly kind: string;
   readonly parent: string | null;
   readonly props: Readonly<Record<string, number>>;
+  /** 2026-12-20 — where its own quantities begin (those that change over time), when not where the kind says. */
+  readonly start: Readonly<Record<string, number>>;
   readonly random: Readonly<Record<string, readonly [number, number]>>;
   /** 2026-10-18 — Eigenschaften als Rechnung aus den Werten des Bildes (`"m": "=a"`) — gerechnet, wenn eine Aufgabe gezogen wird. */
   readonly exprs: Readonly<Record<string, string>>;
@@ -714,6 +730,8 @@ interface ThingSpec {
   readonly ends: readonly [string, string] | null;
   /** 2026-12-18 — words and dates of the element (`"data": { "date": "0030-03-25" }`) — read by the rule kernel and by expressions. */
   readonly data: Readonly<Record<string, string>>;
+  /** 2026-12-20 — where it lies (a place, the box), what is right in it, what is written in it — `null`: nothing of that. */
+  readonly scene: ThingScene | null;
 }
 
 /** Was in dieser Welt überhaupt erlaubt ist — enger als die Arten es zulassen (ein Rätsel), nie weiter. */
@@ -756,7 +774,7 @@ export interface WorldSpec {
 const ALLOW_ALL: WorldAllow = { add: true, remove: true, copy: true, edit: true, drag: true, roots: [] };
 
 /** Die Schlüssel eines Dings, die keine Eigenschaften sind. */
-const THING_KEYS = new Set(['id', 'kind', 'parent', 'lock', 'text', 'a', 'b', 'data']);
+const THING_KEYS = new Set(['id', 'kind', 'parent', 'lock', 'connect', 'text', 'a', 'b', 'data', 'set']);
 
 function readProp(value: unknown): PropSpec | null {
   const one = record(value);
@@ -803,7 +821,7 @@ function readKind(value: unknown, shapesOf: (list: unknown) => Shape[]): KindSpe
   const state = unique((Array.isArray(one.state) ? one.state : []).map((raw): StateSpec | null => {
     const s = record(raw);
     const n = nameOf(s.name);
-    return n === null ? null : { name: n, value: exprOf(s.value) ?? '0', rate: exprOf(s.rate) ?? '0' };
+    return n === null ? null : { name: n, value: exprOf(s.value) ?? '0', rate: exprOf(s.rate) ?? '0', scale: Math.abs(finite(s.scale) ?? 1) || 1 };
   }), LIVE_LIMITS.kindState);
   const events: SimEvent[] = [];
   for (const raw of (Array.isArray(one.events) ? one.events : []).slice(0, LIVE_LIMITS.kindEvents)) {
@@ -830,6 +848,11 @@ function readKind(value: unknown, shapesOf: (list: unknown) => Shape[]): KindSpe
       }
     }
     if (scene.drag && (drag === null || Object.keys(drag).length === 0)) drag = { x: 'px', y: 'py' };
+    /* 2026-12-20 — a part that can be turned: its ports and its picture, by quarters. */
+    if (scene.turn && !names.has('turn') && props.length < LIVE_LIMITS.props) {
+      names.add('turn');
+      props.push({ name: 'turn', value: 0, min: null, max: null, step: 90, unit: '°', label: '', apart: null, new: null, when: null, quiet: true });
+    }
   }
   return {
     name,
@@ -877,7 +900,12 @@ function readThing(value: unknown, kinds: ReadonlyMap<string, KindSpec>): ThingS
   const random: Record<string, [number, number]> = {};
   const exprs: Record<string, string> = {};
   const known = new Set(kind.props.map((p) => p.name));
-  for (const [key, raw] of Object.entries(one)) {
+  /* 2026-12-20 — a quantity that changes over time may begin with a value of this thing's own ("uc": 3 — already charged);
+     the values may also stand together in "set", as in the box of parts. */
+  const start: Record<string, number> = {};
+  const states = new Set(kind.state.map((s) => s.name));
+  for (const [key, raw] of Object.entries({ ...record(one.set), ...one })) {
+    if (!THING_KEYS.has(key) && states.has(key) && finite(raw) !== null) { start[key] = raw as number; continue; }
     if (THING_KEYS.has(key) || !known.has(key)) continue;
     const n = finite(raw);
     if (n !== null) { props[key] = n; continue; }
@@ -896,7 +924,7 @@ function readThing(value: unknown, kinds: ReadonlyMap<string, KindSpec>): ThingS
   if (isLink && (a === null || b === null)) return null;
   const end = (r: readonly [string, string]) => (r[1] === '' ? r[0] : `${r[0]}.${r[1]}`);
   const ends = isLink && a !== null && b !== null ? [end(a), end(b)] as const : null;
-  return { id, kind: kind.name, parent: isLink ? null : idOf(one.parent), props, random, exprs, lock, text: line(one.text, 120), ends, data: dataOf(one.data) };
+  return { id, kind: kind.name, parent: isLink ? null : idOf(one.parent), props, start, random, exprs, lock, text: line(one.text, 120), ends, data: dataOf(one.data), scene: readThingScene(one) };
 }
 
 /**
@@ -905,8 +933,10 @@ function readThing(value: unknown, kinds: ReadonlyMap<string, KindSpec>): ThingS
  * ein Kreis (ein Ding ist sein eigener Vorfahr) wird an der Stelle gekappt,
  * an der er sich schliesst.
  */
-export function readWorld(value: unknown, shapesOf: (list: unknown) => Shape[]): WorldSpec | null {
-  if (!isObject(value)) return null;
+export function readWorld(raw: unknown, shapesOf: (list: unknown) => Shape[]): WorldSpec | null {
+  if (!isObject(raw)) return null;
+  /* 2026-12-20 — the kits a scene names come first: from here on their kinds are kinds like any other. */
+  const value = mergeKits(raw).world;
   const kinds: KindSpec[] = [];
   const byName = new Map<string, KindSpec>();
   for (const raw of (Array.isArray(value.kinds) ? value.kinds : []).slice(0, LIVE_LIMITS.kinds)) {
@@ -934,19 +964,22 @@ export function readWorld(value: unknown, shapesOf: (list: unknown) => Shape[]):
   const elementIds = new Set(kept.filter((t) => t.ends === null).map((t) => t.id));
   const joined = kept.filter((t) => t.ends === null || t.ends.every((e) => elementIds.has(e.split('.')[0])));
   const scene = readWorldScene(value) ?? (kinds.some((k) => k.scene !== null) ? readWorldScene({ space: { kind: 'free' }, allow: value.allow }) : null);
+  /* 2026-12-20 — a thing lies in a place of this world, or it does not lie anywhere. */
+  const places = new Set(joined.filter((t) => byName.get(t.kind)?.scene?.slot != null).map((t) => t.id));
+  const lying = joined.map((t): ThingSpec => (t.scene === null || t.scene.place === null || (t.ends === null && t.scene.place !== t.id && places.has(t.scene.place)) ? t : { ...t, scene: { ...t.scene, place: null } }));
   const allow = record(value.allow);
   const flag = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
   const limits = record(value.limits);
   return {
     kinds,
-    things: joined,
+    things: lying,
     allow: {
       add: flag(allow.add, ALLOW_ALL.add), remove: flag(allow.remove, ALLOW_ALL.remove), copy: flag(allow.copy, ALLOW_ALL.copy),
       edit: flag(allow.edit, ALLOW_ALL.edit), drag: flag(allow.drag, ALLOW_ALL.drag),
       roots: (Array.isArray(allow.roots) ? allow.roots : []).filter((r): r is string => typeof r === 'string' && byName.has(r))
     },
     limits: {
-      things: Math.round(clamp(finite(limits.things) ?? 40, 1, LIVE_LIMITS.things)),
+      things: Math.round(clamp(finite(limits.things) ?? (scene === null ? 40 : Math.max(40, lying.length + 40)), 1, LIVE_LIMITS.things)),
       depth: Math.round(clamp(finite(limits.depth) ?? 6, 1, 12))
     },
     keep: (Array.isArray(value.keep) ? value.keep : []).slice(0, LIVE_LIMITS.keep).flatMap((raw): KeepSpec[] => {

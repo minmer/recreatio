@@ -1,0 +1,109 @@
+{
+ "fixture": "alternating",
+ "note": "Prąd przemienny: źródło, opornik i kondensator — napięcie na kondensatorze spóźnia się i jest mniejsze.",
+ "scenes": {
+  "lag": {
+   "size": [
+    330,
+    230
+   ],
+   "alt": "Źródło napięcia przemiennego, opornik i kondensator",
+   "elements": [
+    {
+     "type": "world"
+    }
+   ],
+   "vars": [
+    {
+     "name": "f",
+     "value": 1,
+     "min": 0.2,
+     "max": 5,
+     "step": 0.1,
+     "unit": "Hz",
+     "label": "Częstotliwość"
+    }
+   ],
+   "controls": [
+    {
+     "type": "slider",
+     "var": "f"
+    },
+    {
+     "type": "readout",
+     "label": "Szczyt na kondensatorze",
+     "value": "max(c.u)",
+     "unit": "V",
+     "digits": 2
+    }
+   ],
+   "world": {
+    "kits": [
+     "electronics"
+    ],
+    "things": [
+     {
+      "id": "g",
+      "kind": "acsource",
+      "U0": 5,
+      "f": "=f",
+      "x": 40,
+      "y": 115,
+      "turn": 270
+     },
+     {
+      "id": "r",
+      "kind": "resistor",
+      "R": 1000,
+      "x": 160,
+      "y": 40
+     },
+     {
+      "id": "c",
+      "kind": "foilcap",
+      "C": 220,
+      "x": 280,
+      "y": 115,
+      "turn": 90
+     },
+     {
+      "id": "w1",
+      "kind": "wire",
+      "a": "g.b",
+      "b": "r.a"
+     },
+     {
+      "id": "w2",
+      "kind": "wire",
+      "a": "r.b",
+      "b": "c.a"
+     },
+     {
+      "id": "w3",
+      "kind": "wire",
+      "a": "c.b",
+      "b": "g.a"
+     }
+    ],
+    "scopes": [
+     {
+      "label": "Napięcia",
+      "window": 4,
+      "unit": "V",
+      "traces": [
+       {
+        "value": "g.b.v - g.a.v",
+        "label": "źródło"
+       },
+       {
+        "value": "c.u",
+        "label": "kondensator"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "questions": []
+}

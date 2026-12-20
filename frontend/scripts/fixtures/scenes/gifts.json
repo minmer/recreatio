@@ -1,0 +1,555 @@
+{
+ "fixture": "gifts",
+ "note": "Tafelbild jako siatka (zestaw board): karty ze słowami do pól, liczniki pod kolumnami. Słowa hebrajskie i tekst modlitwy przed użyciem sprawdzić.",
+ "scenes": {},
+ "questions": [
+  {
+   "form": "interactive",
+   "group": "dary-ducha",
+   "prompt": "Dary Ducha Świętego: połóż hebrajskie słowa z Iz 11,2–3 i słowa modlitwy biskupa przy właściwym darze. Gdzie hebrajski milczy, zostaw puste pole.",
+   "drawing": {
+    "size": [
+     360,
+     300
+    ],
+    "alt": "Tabela: siedem darów, cztery kolumny — hebrajski, Septuaginta, Wulgata, modlitwa biskupa",
+    "elements": [
+     {
+      "type": "world"
+     }
+    ],
+    "world": {
+     "kits": [
+      "board"
+     ],
+     "space": {
+      "kind": "grid",
+      "rows": 9,
+      "cols": 5,
+      "box": [
+       0,
+       0,
+       360,
+       300
+      ]
+     },
+     "things": [
+      {
+       "id": "h1",
+       "kind": "head",
+       "row": 0,
+       "col": 1,
+       "text": "Hebrajski"
+      },
+      {
+       "id": "h2",
+       "kind": "head",
+       "row": 0,
+       "col": 2,
+       "text": "Septuaginta"
+      },
+      {
+       "id": "h3",
+       "kind": "head",
+       "row": 0,
+       "col": 3,
+       "text": "Wulgata"
+      },
+      {
+       "id": "h4",
+       "kind": "head",
+       "row": 0,
+       "col": 4,
+       "text": "Modlitwa"
+      },
+      {
+       "id": "g1",
+       "kind": "head",
+       "row": 1,
+       "col": 0,
+       "text": "mądrość"
+      },
+      {
+       "id": "a1",
+       "kind": "cell",
+       "row": 1,
+       "col": 1,
+       "accept": [
+        "חָכְמָה"
+       ]
+      },
+      {
+       "id": "b1",
+       "kind": "cell",
+       "row": 1,
+       "col": 2
+      },
+      {
+       "id": "c1",
+       "kind": "cell",
+       "row": 1,
+       "col": 3
+      },
+      {
+       "id": "d1",
+       "kind": "cell",
+       "row": 1,
+       "col": 4,
+       "accept": [
+        "mądrości"
+       ]
+      },
+      {
+       "id": "g2",
+       "kind": "head",
+       "row": 2,
+       "col": 0,
+       "text": "rozum"
+      },
+      {
+       "id": "a2",
+       "kind": "cell",
+       "row": 2,
+       "col": 1,
+       "accept": [
+        "בִּינָה"
+       ]
+      },
+      {
+       "id": "b2",
+       "kind": "cell",
+       "row": 2,
+       "col": 2
+      },
+      {
+       "id": "c2",
+       "kind": "cell",
+       "row": 2,
+       "col": 3
+      },
+      {
+       "id": "d2",
+       "kind": "cell",
+       "row": 2,
+       "col": 4,
+       "accept": [
+        "rozumu"
+       ]
+      },
+      {
+       "id": "g3",
+       "kind": "head",
+       "row": 3,
+       "col": 0,
+       "text": "rada"
+      },
+      {
+       "id": "a3",
+       "kind": "cell",
+       "row": 3,
+       "col": 1,
+       "accept": [
+        "עֵצָה"
+       ]
+      },
+      {
+       "id": "b3",
+       "kind": "cell",
+       "row": 3,
+       "col": 2
+      },
+      {
+       "id": "c3",
+       "kind": "cell",
+       "row": 3,
+       "col": 3
+      },
+      {
+       "id": "d3",
+       "kind": "cell",
+       "row": 3,
+       "col": 4,
+       "accept": [
+        "rady"
+       ]
+      },
+      {
+       "id": "g4",
+       "kind": "head",
+       "row": 4,
+       "col": 0,
+       "text": "męstwo"
+      },
+      {
+       "id": "a4",
+       "kind": "cell",
+       "row": 4,
+       "col": 1,
+       "accept": [
+        "גְּבוּרָה"
+       ]
+      },
+      {
+       "id": "b4",
+       "kind": "cell",
+       "row": 4,
+       "col": 2
+      },
+      {
+       "id": "c4",
+       "kind": "cell",
+       "row": 4,
+       "col": 3
+      },
+      {
+       "id": "d4",
+       "kind": "cell",
+       "row": 4,
+       "col": 4,
+       "accept": [
+        "męstwa"
+       ]
+      },
+      {
+       "id": "g5",
+       "kind": "head",
+       "row": 5,
+       "col": 0,
+       "text": "umiejętność"
+      },
+      {
+       "id": "a5",
+       "kind": "cell",
+       "row": 5,
+       "col": 1,
+       "accept": [
+        "דַּעַת"
+       ]
+      },
+      {
+       "id": "b5",
+       "kind": "cell",
+       "row": 5,
+       "col": 2
+      },
+      {
+       "id": "c5",
+       "kind": "cell",
+       "row": 5,
+       "col": 3
+      },
+      {
+       "id": "d5",
+       "kind": "cell",
+       "row": 5,
+       "col": 4,
+       "accept": [
+        "umiejętności"
+       ]
+      },
+      {
+       "id": "g6",
+       "kind": "head",
+       "row": 6,
+       "col": 0,
+       "text": "pobożność"
+      },
+      {
+       "id": "a6",
+       "kind": "cell",
+       "row": 6,
+       "col": 1,
+       "accept": []
+      },
+      {
+       "id": "b6",
+       "kind": "cell",
+       "row": 6,
+       "col": 2
+      },
+      {
+       "id": "c6",
+       "kind": "cell",
+       "row": 6,
+       "col": 3
+      },
+      {
+       "id": "d6",
+       "kind": "cell",
+       "row": 6,
+       "col": 4,
+       "accept": [
+        "pobożności"
+       ]
+      },
+      {
+       "id": "g7",
+       "kind": "head",
+       "row": 7,
+       "col": 0,
+       "text": "bojaźń Boża"
+      },
+      {
+       "id": "a7",
+       "kind": "cell",
+       "row": 7,
+       "col": 1,
+       "accept": [
+        "יִרְאַת יְהוָה"
+       ]
+      },
+      {
+       "id": "b7",
+       "kind": "cell",
+       "row": 7,
+       "col": 2
+      },
+      {
+       "id": "c7",
+       "kind": "cell",
+       "row": 7,
+       "col": 3
+      },
+      {
+       "id": "d7",
+       "kind": "cell",
+       "row": 7,
+       "col": 4,
+       "accept": [
+        "bojaźni Bożej"
+       ]
+      },
+      {
+       "id": "sum",
+       "kind": "head",
+       "row": 8,
+       "col": 0,
+       "text": "razem"
+      },
+      {
+       "id": "n1",
+       "kind": "counter",
+       "row": 8,
+       "col": 1
+      },
+      {
+       "id": "n2",
+       "kind": "counter",
+       "row": 8,
+       "col": 2
+      },
+      {
+       "id": "n3",
+       "kind": "counter",
+       "row": 8,
+       "col": 3
+      },
+      {
+       "id": "n4",
+       "kind": "counter",
+       "row": 8,
+       "col": 4
+      },
+      {
+       "id": "wa1",
+       "kind": "word",
+       "text": "חָכְמָה",
+       "tray": true
+      },
+      {
+       "id": "wb1",
+       "kind": "word",
+       "text": "σοφία",
+       "place": "b1",
+       "lock": true
+      },
+      {
+       "id": "wc1",
+       "kind": "word",
+       "text": "sapientia",
+       "place": "c1",
+       "lock": true
+      },
+      {
+       "id": "wd1",
+       "kind": "word",
+       "text": "mądrości",
+       "tray": true
+      },
+      {
+       "id": "wa2",
+       "kind": "word",
+       "text": "בִּינָה",
+       "tray": true
+      },
+      {
+       "id": "wb2",
+       "kind": "word",
+       "text": "σύνεσις",
+       "place": "b2",
+       "lock": true
+      },
+      {
+       "id": "wc2",
+       "kind": "word",
+       "text": "intellectus",
+       "place": "c2",
+       "lock": true
+      },
+      {
+       "id": "wd2",
+       "kind": "word",
+       "text": "rozumu",
+       "tray": true
+      },
+      {
+       "id": "wa3",
+       "kind": "word",
+       "text": "עֵצָה",
+       "tray": true
+      },
+      {
+       "id": "wb3",
+       "kind": "word",
+       "text": "βουλή",
+       "place": "b3",
+       "lock": true
+      },
+      {
+       "id": "wc3",
+       "kind": "word",
+       "text": "consilium",
+       "place": "c3",
+       "lock": true
+      },
+      {
+       "id": "wd3",
+       "kind": "word",
+       "text": "rady",
+       "tray": true
+      },
+      {
+       "id": "wa4",
+       "kind": "word",
+       "text": "גְּבוּרָה",
+       "tray": true
+      },
+      {
+       "id": "wb4",
+       "kind": "word",
+       "text": "ἰσχύς",
+       "place": "b4",
+       "lock": true
+      },
+      {
+       "id": "wc4",
+       "kind": "word",
+       "text": "fortitudo",
+       "place": "c4",
+       "lock": true
+      },
+      {
+       "id": "wd4",
+       "kind": "word",
+       "text": "męstwa",
+       "tray": true
+      },
+      {
+       "id": "wa5",
+       "kind": "word",
+       "text": "דַּעַת",
+       "tray": true
+      },
+      {
+       "id": "wb5",
+       "kind": "word",
+       "text": "γνῶσις",
+       "place": "b5",
+       "lock": true
+      },
+      {
+       "id": "wc5",
+       "kind": "word",
+       "text": "scientia",
+       "place": "c5",
+       "lock": true
+      },
+      {
+       "id": "wd5",
+       "kind": "word",
+       "text": "umiejętności",
+       "tray": true
+      },
+      {
+       "id": "wb6",
+       "kind": "word",
+       "text": "εὐσέβεια",
+       "place": "b6",
+       "lock": true
+      },
+      {
+       "id": "wc6",
+       "kind": "word",
+       "text": "pietas",
+       "place": "c6",
+       "lock": true
+      },
+      {
+       "id": "wd6",
+       "kind": "word",
+       "text": "pobożności",
+       "tray": true
+      },
+      {
+       "id": "wa7",
+       "kind": "word",
+       "text": "יִרְאַת יְהוָה",
+       "tray": true
+      },
+      {
+       "id": "wb7",
+       "kind": "word",
+       "text": "φόβος θεοῦ",
+       "place": "b7",
+       "lock": true
+      },
+      {
+       "id": "wc7",
+       "kind": "word",
+       "text": "timor Domini",
+       "place": "c7",
+       "lock": true
+      },
+      {
+       "id": "wd7",
+       "kind": "word",
+       "text": "bojaźni Bożej",
+       "tray": true
+      }
+     ]
+    }
+   },
+   "sceneTask": {
+    "kind": "build",
+    "solved": {
+     "put": {
+      "wa1": "a1",
+      "wd1": "d1",
+      "wa2": "a2",
+      "wd2": "d2",
+      "wa3": "a3",
+      "wd3": "d3",
+      "wa4": "a4",
+      "wd4": "d4",
+      "wa5": "a5",
+      "wd5": "d5",
+      "wd6": "d6",
+      "wa7": "a7",
+      "wd7": "d7"
+     }
+    }
+   },
+   "explain": "Hebrajski tekst wymienia sześć darów; pobożność dodaje Septuaginta, a za nią Wulgata i modlitwa biskupa."
+  }
+ ]
+}

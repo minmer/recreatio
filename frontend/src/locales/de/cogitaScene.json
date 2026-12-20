@@ -6,5 +6,8 @@
   "unreadable": "Die Aufgabe an der Szene (sceneTask) ist unverständlich — Art, Antwort oder Bedingung fehlt",
   "unknownGraphic": "Es gibt keine Grafik namens {name} — füge sie unter \"graphics\" hinzu oder schreibe die ganze Zeichnung",
   "legend": "Die Stellen, an denen sich die Fassungen unterscheiden, sind hervorgehoben.",
-  "connectGoal": "Jede Anordnung, in der die Bedingung der Aufgabe gilt (jede richtige Anordnung zählt)."
+  "connectGoal": "Jede Anordnung, in der die Bedingung der Aufgabe gilt (jede richtige Anordnung zählt).",
+  "buildGoal": "Jeder Aufbau, der die Aufgabe erfüllt, zählt — er läuft von vorn und wird gemessen.",
+  "nothingToCheck": "Die Aufgabe hat nichts zu prüfen: schreibe ein \"goal\" oder gib Plätzen, Feldern, Verbindungen oder der Reihenfolge eine eigene Bedingung",
+  "noSolution": "Der Aufgabe fehlt \"solved\" — schreibe den Zustand, in dem sie gelöst ist, damit die App ihn prüfen und zeigen kann"
 }

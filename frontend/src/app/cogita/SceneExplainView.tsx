@@ -20,7 +20,7 @@ const Live = later(() => import('../pages/motion/LiveDrawing').then((m) => m.Liv
 
 function Side({ drawing, side, identity }: { drawing: Drawing; side: ExplainSide; identity: string }) {
   const onProgram = useCallback((p: Program) => applySceneGiven(p, side.scene), [side.scene]);
-  return <Live drawing={drawing} identity={identity} fixed={null} replay={side.world} marks={side.marks} onProgram={onProgram} start locked />;
+  return <Live drawing={drawing} identity={identity} fixed={side.vars} replay={side.world} marks={side.marks} onProgram={onProgram} start locked graded />;
 }
 
 /** `named`: the drawing of a named scene (`graphics` "@name") when the question points to one — else the question's own. */

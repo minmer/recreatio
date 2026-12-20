@@ -37,13 +37,14 @@ export class Workshop {
    * EINE ÄNDERUNG AM BAU — gemerkt, gezählt, und zurückgenommen, wenn danach
    * eine Regel der Welt nicht mehr gilt. Gibt zurück, ob sie geblieben ist.
    */
-  mutate(change: (world: World) => boolean): boolean {
+  mutate(change: (world: World) => boolean, deep = false): boolean {
     const w = this.world;
     this.editing = null;
     this.program.touchedByUser();
-    w.remember();
+    w.remember(deep);
     this.count(1);
     if (!change(w)) { w.forget(false); this.count(-1); return false; }
+    this.program.rebuilt();
     this.program.settle();
     const bad = this.program.broken();
     if (bad !== null) {
@@ -62,6 +63,7 @@ export class Workshop {
     const w = this.world;
     const shot = this.program.guarded ? w.snapshot() : null;
     if (!change(w)) return false;
+    this.program.rebuilt();
     this.program.settle();
     const bad = shot === null ? null : this.program.broken();
     if (bad !== null && shot !== null) {
@@ -157,6 +159,78 @@ export class Workshop {
     return done;
   }
 
+  /* -- 2026-12-20: places, the box of parts, fields, actions --------------------------------------------------------- */
+
+  /** Lay an element into a place (out of the box, off the free space, out of another place). */
+  put(t: Thing, place: Thing): boolean {
+    return this.mutate((w) => w.put(t, place));
+  }
+
+  /** … at the end of a drag: part of the same change. */
+  putDragged(t: Thing, place: Thing): boolean {
+    return this.within((w) => w.put(t, place));
+  }
+
+  lay(t: Thing, x: number, y: number): boolean {
+    return this.mutate((w) => w.lay(t, x, y));
+  }
+
+  toBox(t: Thing, dragged = false): boolean {
+    return dragged ? this.within((w) => w.toBox(t)) : this.mutate((w) => w.toBox(t));
+  }
+
+  /** A part out of the box of parts, with its value — into a place, or standing here. */
+  take(index: number, value: number | null, to: Thing | readonly [number, number] | null): Thing | null {
+    let made: Thing | null = null;
+    this.mutate((w) => {
+      made = w.take(index, value, Array.isArray(to) ? to as unknown as readonly [number, number] : null);
+      if (made === null) return false;
+      if (to === null || Array.isArray(to) || w.put(made, to as Thing)) return true;
+      w.toBox(made);
+      made = null;
+      return false;
+    });
+    if (made !== null) this.world.select((made as Thing).id);
+    return made;
+  }
+
+  turn(t: Thing): boolean {
+    return this.mutate((w) => w.turn(t));
+  }
+
+  /** Write into a field — letters typed one after the other are one change. */
+  write(t: Thing, name: string, said: string): boolean {
+    const key = `${t.id}#${name}`;
+    const now = Date.now();
+    if (this.editing !== null && this.editing.key === key && now - this.editing.at < COALESCE_MS) {
+      this.editing.at = now;
+      return this.within((w) => w.write(t, name, said));
+    }
+    const done = this.mutate((w) => w.write(t, name, said));
+    this.editing = done ? { key, at: now } : null;
+    return done;
+  }
+
+  /** Do something with one part or two (pour, heat …). */
+  act(name: string, a: Thing, b: Thing | null, value: number | null): boolean {
+    return this.mutate((w) => w.actions?.run(name, a, b, value) ?? false, true);
+  }
+
+  /** Another part like this one in its place (a burnt lamp). */
+  renew(t: Thing): void {
+    this.program.touchedByUser();
+    this.world.scene?.renew(t);
+    this.program.rebuilt();
+    this.program.wake();
+    this.program.settle();
+  }
+
+  /** „Check": which parts are right, wrong, still open. */
+  check(): void {
+    this.program.settle();
+    this.program.checkMarks();
+  }
+
   /** 2026-12-18 — the end of dragging an element of a scene: in a ring, a grid or layers it takes its place in the order. */
   drop(t: Thing): boolean {
     const scene = this.world.scene;
@@ -172,6 +246,7 @@ export class Workshop {
     this.program.touchedByUser();
     if (!this.world.undo()) return false;
     this.count(-1);
+    this.program.rebuilt();
     this.program.wake();
     this.program.settle();
     return true;
@@ -182,6 +257,7 @@ export class Workshop {
     this.program.touchedByUser();
     if (!this.world.redo()) return false;
     this.count(1);
+    this.program.rebuilt();
     this.program.wake();
     this.program.settle();
     return true;

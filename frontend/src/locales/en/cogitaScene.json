@@ -6,5 +6,8 @@
   "unreadable": "The scene task (sceneTask) is not understood — kind, answer or condition is missing",
   "unknownGraphic": "There is no graphic named {name} — add it to \"graphics\" or write the whole drawing",
   "legend": "The places where the versions differ are highlighted.",
-  "connectGoal": "Any arrangement in which the condition of the task holds (every correct arrangement counts)."
+  "connectGoal": "Any arrangement in which the condition of the task holds (every correct arrangement counts).",
+  "buildGoal": "Every arrangement that fulfils the task counts — it is run from the beginning and measured.",
+  "nothingToCheck": "The task has nothing to check: write a \"goal\" or give places, fields, connections or the order their own condition",
+  "noSolution": "The task has no \"solved\" — write the state in which it is solved, so that the app can check and show it"
 }

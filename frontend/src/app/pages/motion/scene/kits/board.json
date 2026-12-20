@@ -1,0 +1,31 @@
+{
+  "ref": "board",
+  "name": { "en": "Table on the board", "de": "Tafelbild-Raster", "pl": "Tabela na tablicy" },
+  "about": {
+    "en": "A grid with headings, cells and word cards: the learner drops the cards into the cells, counters show how many lie in a column. What is right in a cell says „accept” of the cell; an empty list means: nothing belongs here.",
+    "de": "Ein Raster mit Überschriften, Feldern und Wortkarten: Die Lernenden legen die Karten in die Felder, Zähler zeigen, wie viele in einer Spalte liegen. Was in einem Feld richtig ist, sagt „accept“ des Feldes; eine leere Liste heißt: Hierher gehört nichts.",
+    "pl": "Siatka z nagłówkami, polami i kartami ze słowami: uczeń kładzie karty w polach, liczniki pokazują, ile leży w kolumnie. Co w polu jest dobrze, mówi „accept” pola; pusta lista znaczy: tu nic nie należy."
+  },
+  "sources": [],
+  "kinds": [
+    {
+      "name": "cell", "label": { "en": "Cell", "de": "Feld", "pl": "Pole" }, "box": [72, 28], "slot": { "accepts": ["word"], "max": 1 },
+      "props": [{ "name": "row", "label": { "en": "Row", "de": "Zeile", "pl": "Wiersz" }, "value": 0, "step": 1 }, { "name": "col", "label": { "en": "Column", "de": "Spalte", "pl": "Kolumna" }, "value": 0, "step": 1 }]
+    },
+    { "name": "word", "label": { "en": "Card", "de": "Karte", "pl": "Karta" }, "box": [66, 22], "can": { "drag": true } },
+    {
+      "name": "head", "label": { "en": "Heading", "de": "Überschrift", "pl": "Nagłówek" }, "box": [72, 28],
+      "props": [{ "name": "row", "label": { "en": "Row", "de": "Zeile", "pl": "Wiersz" }, "value": 0, "step": 1 }, { "name": "col", "label": { "en": "Column", "de": "Spalte", "pl": "Kolumna" }, "value": 0, "step": 1 }],
+      "shapes": [{ "type": "text", "x": "=x", "y": "=y", "size": 12, "weight": 700, "text": "{text}" }]
+    },
+    {
+      "name": "counter", "label": { "en": "Counter", "de": "Zähler", "pl": "Licznik" }, "box": [72, 24],
+      "props": [{ "name": "row", "label": { "en": "Row", "de": "Zeile", "pl": "Wiersz" }, "value": 0, "step": 1 }, { "name": "col", "label": { "en": "Column", "de": "Spalte", "pl": "Kolumna" }, "value": 0, "step": 1 }],
+      "let": [{ "name": "full", "value": "count(cell, col == outer.col && filled)" }, { "name": "places", "value": "count(cell, col == outer.col)" }],
+      "shapes": [
+        { "type": "rect", "x": "=x - 24", "y": "=y - 11", "w": 48, "h": 22, "r": 11, "fill": "accent/15" },
+        { "type": "text", "x": "=x", "y": "=y", "size": 12, "weight": 700, "text": "{full}" }
+      ]
+    }
+  ]
+}

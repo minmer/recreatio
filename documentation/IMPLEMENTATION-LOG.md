@@ -3954,3 +3954,19 @@ reasons for the own ones: SCRIPTORIUM.md, "Sermons".
   calendar has no lectionary, so readings are typed or proposed.
 - Deploy: the API (MCP tool, formats, bundle) and the site. Snapshots rebuild themselves (format 3). Visitors see the room
   once a public area has a Scriptorium and a page has the module „Lektorium".
+
+## C57 — Towers, paths, stories: three levels; question paths removed (2026-12-20)
+
+Owner's document "how the owner understands towers, paths and stories". Towers are the only place of testing and repetition; a path
+is the reference work for one tower (one way, small portions, no repetition at its end); a story is the level above.
+- **No migration.** Episodes have `needs` and `introduces` (towers; `[]` is kept on save, `libraryStore.ts` `emptySays`); derived from
+  the prerequisites where they are missing. Shown in the list, before the start, on the map and in the tower panels as a hint, never a lock.
+- **After a story** always three ways: all groups, only the wrong and unasked ones, nothing (`episode/episodeLib.ts` `endAsks`,
+  `CheckpointSheet.tsx` `EndOffer`).
+- **Question paths removed** (`qpath`, "paths", signposts, guided way, goal, lesson part, class selection). An import skips the list with
+  `paths.retired`; stored ones are not shown and go with the next whole-world import.
+- **Checks:** gone `path.noOpening`, `path.longClosing`, `story.longListening`; new `path.roads`, `path.repeatsAtEnd`, `story.noNeeds`,
+  `story.needsBoth`, `story.needsGap`, `paths.retired`; `mistakeTag.noHelp` also covers the last questions of a path.
+- Guides: guide-good-world 1.2, 1.6, 1.7, checklist; guide-layers 3-4; guide-stories 7, 12; guide-world-map; knowledge-base format; the
+  examples `example-story-unit` and `example-story-page` end without a review.
+- Deploy: the API (formats, bundle, MCP texts) and the site.

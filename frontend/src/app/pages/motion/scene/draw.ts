@@ -9,12 +9,16 @@
  *               value; moving dots (CSS animation; speed ∝ |flow|, direction = sign, still at 0) and, for reduced motion,
  *               a static arrow (CSS decides which shows: `data-motion` on <html>, prefers-reduced-motion)
  *   overlay     callouts with leader lines; blank callouts as slots (`data-slot`) with the card placed on them
+ *   2026-12-20  a place (dashed until something lies in it), fields to write into (`data-field`), the words under a part
+ *               (`caption`), and right / wrong / not yet as a badge (✓ ✗ –: a sign and a colour) at places, fields, parts and
+ *               connections
  * </code>
  * Colours only by classes and theme variables (light and dark); words ≥ 11 px at 330 px drawing width.
  */
 
 import { toNum } from '../expr';
 import type { Thing } from '../liveThings';
+import type { MarkStatus } from './marks';
 import type { SceneRun } from './run';
 import { colorOf, flowLook, FLOW, numberText, rangeOf, widthOf } from './visual';
 
@@ -84,21 +88,30 @@ function text(el: Element, value: string): void {
 /* -- look ------------------------------------------------------------------------------------------------------------- */
 
 /** The range of a look mapping: given, else over every thing it applies to. */
-function range(scene: SceneRun, key: 'color' | 'width', things: readonly Thing[]): readonly [number, number] {
-  const m = scene.spec.look[key];
-  if (m === null) return [0, 1];
+function range(scene: SceneRun, key: 'color' | 'width', i: number, things: readonly Thing[]): readonly [number, number] {
+  const m = scene.spec.look[key][i];
+  if (m === undefined) return [0, 1];
   if (m.min !== null && m.max !== null) return [m.min, m.max];
-  return rangeOf(things.map((t) => scene.lookValue(key, t)).filter((v): v is number => v !== null), m.min, m.max);
+  return rangeOf(things.filter((t) => scene.lookAt(key, t) === i).map((t) => scene.lookValue(key, t)).filter((v): v is number => v !== null), m.min, m.max);
+}
+
+/** The colour by value of a thing — `null`: none applies. */
+function colourOf(scene: SceneRun, t: Thing, all: () => readonly Thing[]): string | null {
+  const v = scene.lookValue('color', t);
+  if (v === null) return null;
+  const i = scene.lookAt('color', t);
+  const [lo, hi] = range(scene, 'color', i, all());
+  return colorOf(v, lo, hi, scene.spec.look.color[i]!.scheme);
 }
 
 /** The network's states are shown by line style and colour (red, dashed, faint) — the whole has its word once, at the top; a rule kernel's own states stand as pills at their element. */
 const QUIET = new Set(['short', 'open', 'floating', 'singular']);
 
 /** The word and tone of a thing's state — `null`: no state. */
-export function stateOf(scene: SceneRun, value: unknown, word: SceneWord): { label: string; tone: string } | null {
+export function stateOf(scene: SceneRun, value: unknown, word: SceneWord, t: Thing | null = null): { label: string; tone: string } | null {
   if (typeof value !== 'string' || value === '') return null;
-  const own = scene.spec.kernel?.states[value];
-  if (own !== undefined) return { label: own.label, tone: own.tone };
+  const own = scene.stateWord(value, t);
+  if (own !== null) return { label: own.label, tone: own.tone };
   if (value === 'short') return { label: word('state.short'), tone: 'danger' };
   if (value === 'open') return { label: word('state.open'), tone: 'warn' };
   if (value === 'floating') return { label: word('state.floating'), tone: 'muted' };
@@ -117,6 +130,21 @@ function pill(p: Paper, key: string, cls: string, x: number, y: number, words: s
   text(t, words);
 }
 
+/** Right, wrong, not yet: a badge with a sign of its own (never the colour alone). */
+function badge(p: Paper, key: string, status: MarkStatus | null, x: number, y: number, fs: number): void {
+  if (status === null) return;
+  const r = fs * 0.62;
+  const disc = p.el(`${key}c`, 'circle', 'sc-mark');
+  set(disc, 'cx', r2(x)); set(disc, 'cy', r2(y)); set(disc, 'r', r2(r)); set(disc, 'data-mark', status);
+  const sign = p.el(`${key}s`, 'path', 'sc-mark-sign');
+  const k = r * 0.45;
+  set(sign, 'data-mark', status);
+  set(sign, 'stroke-width', r2(fs * 0.17));
+  set(sign, 'd', status === 'right' ? `M${r2(x - k)} ${r2(y + k * 0.1)} L${r2(x - k * 0.2)} ${r2(y + k * 0.8)} L${r2(x + k)} ${r2(y - k * 0.7)}`
+    : status === 'wrong' ? `M${r2(x - k * 0.8)} ${r2(y - k * 0.8)} L${r2(x + k * 0.8)} ${r2(y + k * 0.8)} M${r2(x + k * 0.8)} ${r2(y - k * 0.8)} L${r2(x - k * 0.8)} ${r2(y + k * 0.8)}`
+      : `M${r2(x - k * 0.7)} ${r2(y)} L${r2(x + k * 0.7)} ${r2(y)}`);
+}
+
 /* -- an element ------------------------------------------------------------------------------------------------------- */
 
 export function drawElement(g: Element, scene: SceneRun, t: Thing, place: ScenePlace, word: SceneWord, all: () => readonly Thing[]): void {
@@ -128,14 +156,33 @@ export function drawElement(g: Element, scene: SceneRun, t: Thing, place: SceneP
   const w = w0 * place.k;
   const h = h0 * place.k;
   const card = t.kind.spec.shapes.length === 0;
-  const colour = scene.lookValue('color', t);
-  if (card) {
+  const colour = card ? colourOf(scene, t, all) : null;
+  const slot = scene.sceneOf(t)?.slot ?? null;
+  const fields = scene.fieldsOf(t);
+  set(g, 'data-place', slot === null ? null : t.contents.length === 0 ? 'empty' : 'filled');
+  if (card && slot !== null) {
+    /* a place: dashed until something lies in it; with fields, the place is the upper part of a solid card */
+    const bare = fields.length === 0;
+    const rect = p.el('place', 'rect', bare ? 'sc-place' : 'sc-card sc-place-card');
+    set(rect, 'x', r2(X - w / 2)); set(rect, 'y', r2(Y - h / 2)); set(rect, 'width', r2(w)); set(rect, 'height', r2(h)); set(rect, 'rx', r2(fs * 0.4));
+    const [sx, sy] = place.at(toNum(t.env.x) + slot.at[0], toNum(t.env.y) + slot.at[1]);
+    if (!bare) {
+      const ih = fs * 2.2;
+      const inner = p.el('slot', 'rect', 'sc-place');
+      set(inner, 'x', r2(X - w / 2 + fs * 0.35)); set(inner, 'y', r2(sy - ih / 2)); set(inner, 'width', r2(w - fs * 0.7)); set(inner, 'height', r2(ih)); set(inner, 'rx', r2(fs * 0.4));
+    }
+    const own = String(t.env.text ?? '').trim() || slot.label;
+    if (t.contents.length === 0 && own !== '') {
+      const label = p.el('text', 'text', 'sc-place-text');
+      set(label, 'x', r2(sx)); set(label, 'y', r2(sy)); set(label, 'font-size', r2(fs));
+      text(label, own);
+    }
+  } else if (card) {
     const rect = p.el('card', 'rect', 'sc-card');
     set(rect, 'x', r2(X - w / 2)); set(rect, 'y', r2(Y - h / 2)); set(rect, 'width', r2(w)); set(rect, 'height', r2(h));
     set(rect, 'rx', r2(Math.min(h / 2, fs * 0.6)));
     if (colour !== null) {
-      const [lo, hi] = range(scene, 'color', all());
-      css(rect, 'fill', colorOf(colour, lo, hi, scene.spec.look.color!.scheme));
+      css(rect, 'fill', colour);
       rect.classList.add('is-valued');
     } else { css(rect, 'fill', null); rect.classList.remove('is-valued'); }
     const words = scene.textOf(t);
@@ -143,14 +190,45 @@ export function drawElement(g: Element, scene: SceneRun, t: Thing, place: SceneP
     set(label, 'x', r2(X)); set(label, 'y', r2(Y)); set(label, 'font-size', r2(fs));
     text(label, words);
   }
+  /* the words under (beside) the part */
+  const caption = scene.captionOf(t);
+  if (caption !== '') {
+    const at = scene.captionAt(t);
+    const [cx, cy] = place.at(at.x, at.y);
+    const c = p.el('caption', 'text', `sc-caption-text${at.beside ? ' is-beside' : ''}`);
+    set(c, 'x', r2(cx)); set(c, 'y', r2(cy)); set(c, 'font-size', r2(fs));
+    text(c, caption);
+  }
+  /* what is written into it, or is to be written */
+  for (const f of fields) {
+    const [fx, fy] = place.at(f.x, f.y);
+    const fw = f.w * place.k;
+    const fh = f.h * place.k;
+    const mark = scene.marks.seen(`field:${t.id}.${f.name}`);
+    if (f.open) {
+      const box = p.el(`f:${f.name}`, 'rect', `sc-field`);
+      set(box, 'x', r2(fx - fw / 2)); set(box, 'y', r2(fy - fh / 2)); set(box, 'width', r2(fw)); set(box, 'height', r2(fh)); set(box, 'rx', r2(fs * 0.3));
+      set(box, 'data-field', `${t.id}.${f.name}`);
+      set(box, 'data-mark', mark);
+      set(box, 'aria-label', f.said === '' ? f.label : `${f.label}: ${f.said}`);
+    }
+    const said = p.el(`ft:${f.name}`, 'text', f.said === '' ? 'sc-field-text is-empty' : 'sc-field-text');
+    set(said, 'class', f.said === '' ? 'sc-field-text is-empty' : 'sc-field-text');
+    set(said, 'x', r2(fx)); set(said, 'y', r2(fy)); set(said, 'font-size', r2(fs));
+    text(said, f.said === '' && f.open ? f.label : f.said);
+    badge(p, `fm:${f.name}`, mark, fx + fw / 2, fy - fh / 2, fs);
+  }
   /* the number by value — above the element */
   const n = scene.lookValue('number', t);
-  const nm = scene.spec.look.number;
+  const nm = scene.spec.look.number[scene.lookAt('number', t)] ?? null;
   if (n !== null && nm !== null) pill(p, 'num', 'sc-num', X, Y - h / 2 - fs * 0.95, numberText(n, nm.digits, nm.unit), fs);
   /* the state — below the element */
-  const st = stateOf(scene, t.env.state, word);
+  const st = stateOf(scene, t.env.state, word, t);
   set(g, 'data-state', typeof t.env.state === 'string' && t.env.state !== '' ? t.env.state : null);
-  if (st !== null && !QUIET.has(String(t.env.state))) pill(p, 'state', `sc-state is-${st.tone}`, X, Y + h / 2 + fs * 0.95, st.label, fs);
+  if (st !== null && !QUIET.has(String(t.env.state))) pill(p, 'state', `sc-state is-${st.tone}`, X, Y + h / 2 + fs * (caption === '' || scene.captionAt(t).beside ? 0.95 : 2.2), st.label, fs);
+  set(g, 'data-damaged', toNum(t.env.damaged) > 0 ? '1' : null);
+  /* right, wrong, not yet */
+  badge(p, 'mark', scene.marks.seen(`place:${t.id}`) ?? scene.marks.seen(`part:${t.id}`) ?? scene.marks.seen(`order:${t.id}`), X + w / 2, Y - h / 2, fs);
   /* the ports (shown while connecting, or when the element takes connections) */
   const dock = (key: string, ref: string, sort: string, px: number, py: number, cls: string) => {
     /* a larger invisible circle to hit with a finger, the small one to see */
@@ -162,13 +240,14 @@ export function drawElement(g: Element, scene: SceneRun, t: Thing, place: SceneP
     set(c, 'data-port', ref);
     set(c, 'data-sort', sort);
   };
+  const docks = scene.connectable(t);
   for (const port of scene.portsOf(t)) {
-    if (port.name === '') continue;
+    if (port.name === '' || !docks) continue;
     const [px, py] = place.at(port.x, port.y);
     dock(port.name, port.ref, port.sort, px, py, 'sc-port');
   }
   /* the element as a port (no ports of its own): a handle at its right edge to draw from; dropping anywhere on it docks */
-  if (scene.connectable(t) && scene.sceneOf(t)?.ports.length === 0) dock('', t.id, scene.sceneOf(t)?.port ?? 'node', X + w / 2, Y, 'sc-port is-whole');
+  if (docks && scene.sceneOf(t)?.ports.length === 0) dock('', t.id, scene.sceneOf(t)?.port ?? 'node', X + w / 2, Y, 'sc-port is-whole');
   p.end();
 }
 
@@ -214,23 +293,23 @@ export function drawLink(g: Element, scene: SceneRun, l: Thing, place: ScenePlac
   if (pts.length < 2) { p.end(); return; }
   const fs = scene.fontSize() * place.k;
   const d = pathOf(pts);
-  const st = stateOf(scene, l.env.state, word);
+  const st = stateOf(scene, l.env.state, word, l);
   set(g, 'data-sort', sort);
   set(g, 'data-state', typeof l.env.state === 'string' && l.env.state !== '' ? l.env.state : null);
   /* width and colour by value */
   const wv = scene.lookValue('width', l);
-  const wm = scene.spec.look.width;
-  const base = (sort === 'pipe' ? 5 : sort === 'bond' ? 2.2 : 2) * scene.unit * place.k;
+  const wi = scene.lookAt('width', l);
+  const wm = scene.spec.look.width[wi] ?? null;
+  const base = (sort === 'pipe' ? 5 : sort === 'bond' ? 2.2 : 2) * scene.px * place.k;
   let width = base;
   if (wv !== null && wm !== null) {
-    const [lo, hi] = range(scene, 'width', all());
-    width = widthOf(Math.abs(wv), Math.max(0, lo), Math.max(Math.abs(lo), Math.abs(hi)), wm.from, wm.to) * scene.unit * place.k;
+    const [lo, hi] = range(scene, 'width', wi, all());
+    width = widthOf(Math.abs(wv), Math.max(0, lo), Math.max(Math.abs(lo), Math.abs(hi)), wm.from, wm.to) * scene.px * place.k;
   }
-  const cv = scene.lookValue('color', l);
-  const colour = cv === null ? null : (() => { const [lo, hi] = range(scene, 'color', all()); return colorOf(cv, lo, hi, scene.spec.look.color!.scheme); })();
+  const colour = colourOf(scene, l, all);
   /* the hit path: wide and invisible, under everything (tap, select, remove) */
   const hit = p.el('hit', 'path', 'sc-link-hit');
-  set(hit, 'd', d); set(hit, 'stroke-width', r2(Math.max(22 * scene.unit * place.k, width + 10)));
+  set(hit, 'd', d); set(hit, 'stroke-width', r2(Math.max(22 * scene.px * place.k, width + 10)));
   const line = p.el('line', 'path', `sc-link sc-${sort}`);
   set(line, 'd', d); set(line, 'stroke-width', r2(width));
   css(line, 'stroke', colour);
@@ -267,24 +346,24 @@ export function drawLink(g: Element, scene: SceneRun, l: Thing, place: ScenePlac
     text(s, sort === 'plus' ? '+' : '−');
     set(badge, 'aria-label', word(sort === 'plus' ? 'link.plus' : 'link.minus'));
   }
-  if (sort === 'relation') {
-    const words = scene.textOf(l);
-    if (words !== '' && words !== l.kind.spec.label) {
+  {
+    const words = scene.linkWords(l);
+    if (words !== '') {
       const tx = p.el('rel', 'text', 'sc-rel-text');
       set(tx, 'x', r2(m.x)); set(tx, 'y', r2(m.y - fs * 0.2)); set(tx, 'font-size', r2(fs));
       text(tx, words);
     }
   }
   /* moving dots (and, for reduced motion, a still arrow in the middle) */
-  const fm = scene.spec.look.flow;
+  const fm = scene.spec.look.flow[scene.lookAt('flow', l)] ?? null;
   const fv = scene.lookValue('flow', l);
   if (fm !== null && fv !== null) {
     const look = flowLook(fv, fm.scale, false);
     if (look.mode !== 'still') {
-      const gap = FLOW.period * scene.unit * place.k;
+      const gap = FLOW.period * scene.px * place.k;
       const dots = p.el('dots', 'path', 'sc-dots');
       set(dots, 'd', d);
-      set(dots, 'stroke-width', r2(Math.max(width * 1.9, 4.5 * scene.unit * place.k)));
+      set(dots, 'stroke-width', r2(Math.max(width * 1.9, 4.5 * scene.px * place.k)));
       set(dots, 'stroke-dasharray', `0 ${r2(gap)}`);
       css(dots, '--sc-gap', `${r2(gap)}px`);
       css(dots, 'animation-duration', `${Math.round(look.duration * 1000)}ms`);
@@ -297,7 +376,7 @@ export function drawLink(g: Element, scene: SceneRun, l: Thing, place: ScenePlac
   }
   /* the number by value — next to the middle, off the line */
   const n = scene.lookValue('number', l);
-  const nm = scene.spec.look.number;
+  const nm = scene.spec.look.number[scene.lookAt('number', l)] ?? null;
   if (n !== null && nm !== null) {
     const off = fs * 1.15;
     pill(p, 'num', 'sc-num', m.x - m.dy * off, m.y + m.dx * off, numberText(n, nm.digits, nm.unit), fs);
@@ -306,6 +385,7 @@ export function drawLink(g: Element, scene: SceneRun, l: Thing, place: ScenePlac
     const off = fs * 1.15;
     pill(p, 'state', `sc-state is-${st.tone}`, m.x + m.dy * off, m.y - m.dx * off, st.label, fs);
   }
+  badge(p, 'mark', scene.marks.seen(`link:${l.id}`), m.x, m.y, fs);
   p.end();
 }
 
@@ -366,6 +446,7 @@ export function drawOverlay(g: Element, scene: SceneRun, place: ScenePlace, word
     set(tx, 'data-callout', c.id);
     if (c.blank) set(tx, 'data-slot', c.id);
     text(tx, words);
+    if (c.blank) badge(p, `m${i}`, scene.marks.seen(`callout:${c.id}`), lx + w / 2, ly - h / 2, fs);
   });
   p.end();
 }

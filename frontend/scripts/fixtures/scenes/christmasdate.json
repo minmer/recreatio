@@ -1,0 +1,431 @@
+{
+ "fixture": "christmasdate",
+ "note": "Mapa pojęć, która liczy: data śmierci → ten sam dzień poczęcia → dziewięć miesięcy do narodzin (zestaw concepts).",
+ "scenes": {
+  "derivation": {
+   "size": [
+    360,
+    300
+   ],
+   "alt": "Dwie kolumny: od dnia śmierci przez poczęcie do narodzin",
+   "elements": [
+    {
+     "type": "text",
+     "x": 92,
+     "y": 16,
+     "size": 14,
+     "weight": 700,
+     "text": "Zachód"
+    },
+    {
+     "type": "text",
+     "x": 268,
+     "y": 16,
+     "size": 14,
+     "weight": 700,
+     "text": "Wschód"
+    },
+    {
+     "type": "world"
+    }
+   ],
+   "world": {
+    "kits": [
+     "concepts"
+    ],
+    "things": [
+     {
+      "id": "w1",
+      "kind": "dated",
+      "x": 92,
+      "y": 66,
+      "accept": [
+       "Śmierć Chrystusa"
+      ],
+      "fields": {
+       "date": {
+        "value": "25 marca",
+        "given": true
+       }
+      }
+     },
+     {
+      "id": "w2",
+      "kind": "dated",
+      "x": 92,
+      "y": 162,
+      "accept": [
+       "Poczęcie"
+      ],
+      "fields": {
+       "date": {
+        "value": "25 marca",
+        "given": true
+       }
+      }
+     },
+     {
+      "id": "w3",
+      "kind": "dated",
+      "x": 92,
+      "y": 258,
+      "accept": [
+       "Narodziny"
+      ],
+      "fields": {
+       "date": {
+        "value": "25 grudnia",
+        "given": true
+       }
+      }
+     },
+     {
+      "id": "wa",
+      "kind": "after",
+      "a": "w1",
+      "b": "w2",
+      "text": "ten sam dzień"
+     },
+     {
+      "id": "wb",
+      "kind": "after",
+      "a": "w2",
+      "b": "w3",
+      "months": 9,
+      "text": "+ 9 miesięcy"
+     },
+     {
+      "id": "e1",
+      "kind": "dated",
+      "x": 268,
+      "y": 66,
+      "accept": [
+       "Śmierć Chrystusa"
+      ],
+      "fields": {
+       "date": {
+        "value": "6 kwietnia",
+        "given": true
+       }
+      }
+     },
+     {
+      "id": "e2",
+      "kind": "dated",
+      "x": 268,
+      "y": 162,
+      "accept": [
+       "Poczęcie"
+      ],
+      "fields": {
+       "date": {
+        "value": "6 kwietnia",
+        "given": true
+       }
+      }
+     },
+     {
+      "id": "e3",
+      "kind": "dated",
+      "x": 268,
+      "y": 258,
+      "accept": [
+       "Narodziny"
+      ],
+      "fields": {
+       "date": {
+        "value": "6 stycznia",
+        "given": true
+       }
+      }
+     },
+     {
+      "id": "ea",
+      "kind": "after",
+      "a": "e1",
+      "b": "e2",
+      "text": "ten sam dzień"
+     },
+     {
+      "id": "eb",
+      "kind": "after",
+      "a": "e2",
+      "b": "e3",
+      "months": 9,
+      "text": "+ 9 miesięcy"
+     },
+     {
+      "id": "k1",
+      "kind": "card",
+      "text": "Śmierć Chrystusa",
+      "place": "w1"
+     },
+     {
+      "id": "k2",
+      "kind": "card",
+      "text": "Śmierć Chrystusa",
+      "place": "e1"
+     },
+     {
+      "id": "k3",
+      "kind": "card",
+      "text": "Poczęcie",
+      "place": "w2"
+     },
+     {
+      "id": "k4",
+      "kind": "card",
+      "text": "Poczęcie",
+      "place": "e2"
+     },
+     {
+      "id": "k5",
+      "kind": "card",
+      "text": "Narodziny",
+      "place": "w3"
+     },
+     {
+      "id": "k6",
+      "kind": "card",
+      "text": "Narodziny",
+      "place": "e3"
+     }
+    ],
+    "steps": [
+     {
+      "show": [
+       "w1",
+       "e1",
+       "k1",
+       "k2"
+      ],
+      "say": "Na Zachodzie liczono dzień śmierci Chrystusa na 25 marca, na Wschodzie na 6 kwietnia."
+     },
+     {
+      "show": [
+       "w1",
+       "e1",
+       "k1",
+       "k2",
+       "w2",
+       "e2",
+       "k3",
+       "k4"
+      ],
+      "highlight": [
+       "w2",
+       "e2"
+      ],
+      "say": "Według dawnego przekonania począł się tego samego dnia, w którym umarł."
+     },
+     {
+      "highlight": [
+       "w3",
+       "e3"
+      ],
+      "say": "Dziewięć miesięcy później: 25 grudnia i 6 stycznia."
+     }
+    ]
+   }
+  }
+ },
+ "questions": [
+  {
+   "form": "interactive",
+   "group": "data-narodzenia",
+   "prompt": "Skąd data Bożego Narodzenia? Połóż karty na miejsca i wpisz daty, które z tego wynikają.",
+   "drawing": {
+    "size": [
+     360,
+     300
+    ],
+    "alt": "Dwie kolumny: od dnia śmierci przez poczęcie do narodzin",
+    "elements": [
+     {
+      "type": "text",
+      "x": 92,
+      "y": 16,
+      "size": 14,
+      "weight": 700,
+      "text": "Zachód"
+     },
+     {
+      "type": "text",
+      "x": 268,
+      "y": 16,
+      "size": 14,
+      "weight": 700,
+      "text": "Wschód"
+     },
+     {
+      "type": "world"
+     }
+    ],
+    "world": {
+     "kits": [
+      "concepts"
+     ],
+     "things": [
+      {
+       "id": "w1",
+       "kind": "dated",
+       "x": 92,
+       "y": 66,
+       "accept": [
+        "Śmierć Chrystusa"
+       ],
+       "fields": {
+        "date": {
+         "value": "25 marca",
+         "given": true
+        }
+       }
+      },
+      {
+       "id": "w2",
+       "kind": "dated",
+       "x": 92,
+       "y": 162,
+       "accept": [
+        "Poczęcie"
+       ]
+      },
+      {
+       "id": "w3",
+       "kind": "dated",
+       "x": 92,
+       "y": 258,
+       "accept": [
+        "Narodziny"
+       ]
+      },
+      {
+       "id": "wa",
+       "kind": "after",
+       "a": "w1",
+       "b": "w2",
+       "text": "ten sam dzień"
+      },
+      {
+       "id": "wb",
+       "kind": "after",
+       "a": "w2",
+       "b": "w3",
+       "months": 9,
+       "text": "+ 9 miesięcy"
+      },
+      {
+       "id": "e1",
+       "kind": "dated",
+       "x": 268,
+       "y": 66,
+       "accept": [
+        "Śmierć Chrystusa"
+       ],
+       "fields": {
+        "date": {
+         "value": "6 kwietnia",
+         "given": true
+        }
+       }
+      },
+      {
+       "id": "e2",
+       "kind": "dated",
+       "x": 268,
+       "y": 162,
+       "accept": [
+        "Poczęcie"
+       ]
+      },
+      {
+       "id": "e3",
+       "kind": "dated",
+       "x": 268,
+       "y": 258,
+       "accept": [
+        "Narodziny"
+       ]
+      },
+      {
+       "id": "ea",
+       "kind": "after",
+       "a": "e1",
+       "b": "e2",
+       "text": "ten sam dzień"
+      },
+      {
+       "id": "eb",
+       "kind": "after",
+       "a": "e2",
+       "b": "e3",
+       "months": 9,
+       "text": "+ 9 miesięcy"
+      },
+      {
+       "id": "k1",
+       "kind": "card",
+       "text": "Śmierć Chrystusa",
+       "tray": true
+      },
+      {
+       "id": "k2",
+       "kind": "card",
+       "text": "Śmierć Chrystusa",
+       "tray": true
+      },
+      {
+       "id": "k3",
+       "kind": "card",
+       "text": "Poczęcie",
+       "tray": true
+      },
+      {
+       "id": "k4",
+       "kind": "card",
+       "text": "Poczęcie",
+       "tray": true
+      },
+      {
+       "id": "k5",
+       "kind": "card",
+       "text": "Narodziny",
+       "tray": true
+      },
+      {
+       "id": "k6",
+       "kind": "card",
+       "text": "Narodziny",
+       "tray": true
+      },
+      {
+       "id": "k7",
+       "kind": "card",
+       "text": "Chrzest w Jordanie",
+       "tray": true
+      }
+     ]
+    }
+   },
+   "sceneTask": {
+    "kind": "build",
+    "solved": {
+     "put": {
+      "k1": "w1",
+      "k2": "e1",
+      "k3": "w2",
+      "k4": "e2",
+      "k5": "w3",
+      "k6": "e3"
+     },
+     "write": {
+      "w2.date": "25 marca",
+      "e2.date": "6 kwietnia",
+      "w3.date": "25 grudnia",
+      "e3.date": "6 stycznia"
+     }
+    }
+   }
+  }
+ ]
+}

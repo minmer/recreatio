@@ -6,5 +6,8 @@
   "unreadable": "Zadanie na scenie (sceneTask) jest niezrozumiałe — brakuje rodzaju, odpowiedzi albo warunku",
   "unknownGraphic": "Nie ma grafiki o nazwie {name} — dodaj ją w \"graphics\" albo wpisz rysunek w całości",
   "legend": "Wyróżnione są miejsca, w których wersje się różnią.",
-  "connectGoal": "Taki układ, w którym spełniony jest warunek zadania (każdy poprawny układ się liczy)."
+  "connectGoal": "Taki układ, w którym spełniony jest warunek zadania (każdy poprawny układ się liczy).",
+  "buildGoal": "Liczy się każdy układ, który spełnia zadanie — jest uruchamiany od początku i mierzony.",
+  "nothingToCheck": "Zadanie nie ma czego sprawdzać: wpisz \"goal\" albo daj miejscom, polom, połączeniom lub kolejności własny warunek",
+  "noSolution": "Zadanie nie ma \"solved\" — wpisz stan, w którym jest rozwiązane, żeby aplikacja mogła go sprawdzić i pokazać"
 }

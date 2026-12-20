@@ -1,0 +1,126 @@
+{
+  "ref": "solutions",
+  "name": { "en": "Acids and bases", "de": "Säuren und Basen", "pl": "Kwasy i zasady" },
+  "about": {
+    "en": "Vessels with solutions that can be poured together: amounts add up, acid and base neutralise each other, the mixture warms up and cools down again, the pH follows from the charge balance (also for acetic acid), an indicator shows it by its colour. Amounts are in mmol, volumes in ml.",
+    "de": "Gefäße mit Lösungen, die man zusammengießen kann: Die Stoffmengen addieren sich, Säure und Base neutralisieren sich, die Mischung erwärmt sich und kühlt wieder ab, der pH-Wert folgt aus der Ladungsbilanz (auch für Essigsäure), ein Indikator zeigt ihn durch seine Farbe. Stoffmengen in mmol, Volumen in ml.",
+    "pl": "Naczynia z roztworami, które można zlewać razem: ilości się sumują, kwas i zasada zobojętniają się, mieszanina się ogrzewa i znowu stygnie, pH wynika z bilansu ładunków (także dla kwasu octowego), wskaźnik pokazuje je barwą. Ilości w mmol, objętości w ml."
+  },
+  "sources": [
+    { "what": "Heat of neutralisation H⁺ + OH⁻ → H₂O", "value": "−55.8 kJ/mol (25 °C)", "source": "CRC Handbook of Chemistry and Physics", "url": "", "verified": true },
+    { "what": "Ion product of water", "value": "0.991·10⁻¹⁴ (25 °C)", "source": "CRC Handbook of Chemistry and Physics", "url": "", "verified": true },
+    { "what": "Acetic acid: acid constant", "value": "1.8·10⁻⁵ (25 °C)", "source": "CRC Handbook of Chemistry and Physics", "url": "", "verified": true },
+    { "what": "Heat capacity of the solutions", "value": "4.18 J/(ml·K), like water", "source": "simplification", "url": "", "verified": false },
+    { "what": "Bromothymol blue", "value": "yellow below pH 6.0, blue above 7.6", "source": "CRC Handbook: acid–base indicators", "url": "", "verified": true },
+    { "what": "Phenolphthalein", "value": "colourless below pH 8.2, pink above 10.0", "source": "CRC Handbook: acid–base indicators", "url": "", "verified": true },
+    { "what": "Methyl orange", "value": "red below pH 3.2, yellow above 4.4", "source": "CRC Handbook: acid–base indicators", "url": "", "verified": true },
+    { "what": "How long mixing takes, how fast the vessel cools", "value": "0.4 s; half in about 4 minutes", "source": "teaching assumptions", "url": "", "verified": false }
+  ],
+  "constants": [
+    { "name": "Kw", "value": 9.91e-15 },
+    { "name": "Ka_acetic", "value": 1.8e-5 },
+    { "name": "Qneutral", "value": 55.8, "unit": "J/mmol" },
+    { "name": "Troom", "value": 20, "unit": "°C" }
+  ],
+  "functions": [
+    { "name": "ph_of", "args": ["excess"], "value": "-log(sqrt(Kw)) - asinh(excess/(2*sqrt(Kw)))/ln(10)" },
+    { "name": "basic_part", "args": ["pH", "pK"], "value": "1/(1 + 10^(pK - pH))" }
+  ],
+  "time": { "step": 0.02, "speed": 1, "auto": true },
+  "kinds": [
+    {
+      "name": "beaker", "label": { "en": "Beaker", "de": "Becherglas", "pl": "Zlewka" }, "caption": "{text} {fmt(V, 0)} ml", "box": [64, 76],
+      "props": [
+        { "name": "V", "label": { "en": "Volume", "de": "Volumen", "pl": "Objętość" }, "value": 0, "min": 0, "max": 1000, "unit": "ml" },
+        { "name": "size", "label": { "en": "Holds", "de": "fasst", "pl": "Mieści" }, "value": 100, "min": 1, "max": 1000, "unit": "ml", "quiet": true },
+        { "name": "btb", "label": { "en": "Bromothymol blue", "de": "Bromthymolblau", "pl": "Błękit bromotymolowy" }, "value": 0, "min": 0 },
+        { "name": "phph", "label": { "en": "Phenolphthalein", "de": "Phenolphthalein", "pl": "Fenoloftaleina" }, "value": 0, "min": 0 },
+        { "name": "mo", "label": { "en": "Methyl orange", "de": "Methylorange", "pl": "Oranż metylowy" }, "value": 0, "min": 0 }
+      ],
+      "let": [
+        { "name": "neutralising", "value": "min(acid, base)/0.4" },
+        { "name": "neutralising_weak", "value": "min(acetic, max(0, base - acid))/0.4" },
+        { "name": "drops", "value": "min(1, 0.35*(btb + phph + mo)*50/max(V, 10))" }
+      ],
+      "state": [
+        { "name": "acid", "value": 0, "scale": 0.1, "rate": "-neutralising" },
+        { "name": "base", "value": 0, "scale": 0.1, "rate": "-neutralising - neutralising_weak" },
+        { "name": "acetic", "value": 0, "scale": 0.1, "rate": "-neutralising_weak" },
+        { "name": "acetate", "value": 0, "scale": 0.1, "rate": "neutralising_weak" },
+        { "name": "salt", "value": 0, "scale": 0.1, "rate": "neutralising" },
+        { "name": "temp", "value": "Troom", "scale": 10, "rate": "V > 0 ? Qneutral*(neutralising + neutralising_weak)/(4.18*V) - (temp - Troom)/350 : 0" }
+      ],
+      "model": {
+        "unknowns": [{ "name": "pH", "start": 7, "scale": 1 }],
+        "equations": ["pH = V <= 0 ? 7 : ph_of((acid - base - acetate)/V + (acetic + acetate)/V*basic_part(pH, -log(Ka_acetic)))"],
+        "reading": "pH"
+      },
+      "can": { "drag": true, "remove": true },
+      "readouts": [
+        { "label": "pH", "value": "pH", "digits": 1, "show": "V > 0" },
+        { "label": { "en": "Temperature", "de": "Temperatur", "pl": "Temperatura" }, "value": "temp", "unit": "°C", "digits": 1, "show": "V > 0" },
+        { "label": { "en": "Strong acid", "de": "starke Säure", "pl": "Mocny kwas" }, "value": "acid", "unit": "mmol", "digits": 2, "show": "acid > 0.0005" },
+        { "label": { "en": "Strong base", "de": "starke Base", "pl": "Mocna zasada" }, "value": "base", "unit": "mmol", "digits": 2, "show": "base > 0.0005" },
+        { "label": { "en": "Acetic acid", "de": "Essigsäure", "pl": "Kwas octowy" }, "value": "acetic", "unit": "mmol", "digits": 2, "show": "acetic > 0.0005" },
+        { "label": { "en": "Salt", "de": "Salz", "pl": "Sól" }, "value": "salt + acetate", "unit": "mmol", "digits": 2, "show": "salt + acetate > 0.0005" }
+      ],
+      "states": [
+        { "name": "acidic", "label": { "en": "acidic", "de": "sauer", "pl": "kwaśny" }, "tone": "warn", "when": "V > 0 && pH < 6.5" },
+        { "name": "basic", "label": { "en": "basic", "de": "basisch", "pl": "zasadowy" }, "tone": "info", "when": "V > 0 && pH > 7.5" },
+        { "name": "neutral", "label": { "en": "neutral", "de": "neutral", "pl": "obojętny" }, "tone": "ok", "when": "V > 0 && between(pH, 6.5, 7.5)" }
+      ],
+      "shapes": [{ "type": "group", "x": "=x", "y": "=y", "children": [
+        { "type": "rect", "x": -27, "y": "=35 - 66*min(1, V/size)", "w": 54, "h": "=66*min(1, V/size)", "r": 2, "fill": "#9ed0ff/45" },
+        { "type": "rect", "x": -27, "y": "=35 - 66*min(1, V/size)", "w": 54, "h": "=66*min(1, V/size)", "r": 2, "fill": "#f2c500", "opacity": "=btb > 0 ? drops*(1 - basic_part(pH, 7.1)) : 0" },
+        { "type": "rect", "x": -27, "y": "=35 - 66*min(1, V/size)", "w": 54, "h": "=66*min(1, V/size)", "r": 2, "fill": "#1f5fd0", "opacity": "=btb > 0 ? drops*basic_part(pH, 7.1) : 0" },
+        { "type": "rect", "x": -27, "y": "=35 - 66*min(1, V/size)", "w": 54, "h": "=66*min(1, V/size)", "r": 2, "fill": "#e0218a", "opacity": "=phph > 0 ? drops*basic_part(pH, 9.4) : 0" },
+        { "type": "rect", "x": -27, "y": "=35 - 66*min(1, V/size)", "w": 54, "h": "=66*min(1, V/size)", "r": 2, "fill": "#e03a1f", "opacity": "=mo > 0 ? drops*(1 - basic_part(pH, 3.7)) : 0" },
+        { "type": "rect", "x": -27, "y": "=35 - 66*min(1, V/size)", "w": 54, "h": "=66*min(1, V/size)", "r": 2, "fill": "#f5a800", "opacity": "=mo > 0 ? drops*basic_part(pH, 3.7) : 0" },
+        { "type": "path", "d": "M-32 -36 H-28 V32 Q-28 36 -24 36 H24 Q28 36 28 32 V-36 H32", "fill": "none", "stroke": "ink", "width": 2 },
+        { "type": "text", "x": 0, "y": 18, "size": 12, "weight": 700, "text": "{fmt(temp, 1)} °C", "fill": "ink", "show": "V > 0 && abs(temp - Troom) > 0.2" }
+      ] }]
+    },
+    {
+      "name": "dropper", "label": { "en": "Indicator", "de": "Indikator", "pl": "Wskaźnik" }, "caption": "{text}", "box": [44, 52],
+      "props": [
+        { "name": "btb", "label": { "en": "Bromothymol blue", "de": "Bromthymolblau", "pl": "Błękit bromotymolowy" }, "value": 1, "min": 0 },
+        { "name": "phph", "label": { "en": "Phenolphthalein", "de": "Phenolphthalein", "pl": "Fenoloftaleina" }, "value": 0, "min": 0 },
+        { "name": "mo", "label": { "en": "Methyl orange", "de": "Methylorange", "pl": "Oranż metylowy" }, "value": 0, "min": 0 }
+      ],
+      "can": { "drag": true, "remove": true },
+      "shapes": [{ "type": "group", "x": "=x", "y": "=y", "children": [
+        { "type": "rect", "x": -13, "y": -6, "w": 26, "h": 30, "r": 4, "fill": "ground", "stroke": "ink", "width": 1.8 },
+        { "type": "rect", "x": -11, "y": 4, "w": 22, "h": 18, "r": 3, "fill": "#6aa84f", "show": "btb > 0" },
+        { "type": "rect", "x": -11, "y": 4, "w": 22, "h": 18, "r": 3, "fill": "#f6d5e6", "show": "phph > 0" },
+        { "type": "rect", "x": -11, "y": 4, "w": 22, "h": 18, "r": 3, "fill": "#f08a24", "show": "mo > 0" },
+        { "type": "path", "d": "M-6 -6 V-14 Q-6 -24 0 -24 Q6 -24 6 -14 V-6 Z", "fill": "ink/70", "stroke": "ink", "width": 1.4 }
+      ] }]
+    }
+  ],
+  "actions": [
+    {
+      "name": "pour", "label": { "en": "Pour into …", "de": "Gießen in …", "pl": "Przelej do …" }, "on": ["beaker"], "with": ["beaker"], "when": "a.V > 0 && b.V < b.size",
+      "ask": { "name": "v", "label": { "en": "How much", "de": "Wie viel", "pl": "Ile" }, "unit": "ml", "min": "min(1, a.V)", "max": "min(a.V, b.size - b.V)", "value": "min(10, a.V)", "step": 1 },
+      "set": { "b.temp": "(b.V*b.temp + v*a.temp)/(b.V + v)" },
+      "move": { "share": "v/a.V", "props": ["V", "acid", "base", "acetic", "acetate", "salt", "btb", "phph", "mo"] }
+    },
+    {
+      "name": "drip", "label": { "en": "Three drops into …", "de": "Drei Tropfen in …", "pl": "Trzy krople do …" }, "on": ["dropper"], "with": ["beaker"], "when": "b.V > 0",
+      "set": { "b.btb": "b.btb + a.btb", "b.phph": "b.phph + a.phph", "b.mo": "b.mo + a.mo" }
+    },
+    {
+      "name": "empty", "label": { "en": "Empty", "de": "Ausleeren", "pl": "Opróżnij" }, "on": ["beaker"], "when": "a.V > 0",
+      "set": { "a.V": 0, "a.acid": 0, "a.base": 0, "a.acetic": 0, "a.acetate": 0, "a.salt": 0, "a.btb": 0, "a.phph": 0, "a.mo": 0, "a.temp": "Troom" }
+    }
+  ],
+  "parts": [
+    { "kind": "beaker", "text": { "en": "empty", "de": "leer", "pl": "pusta" } },
+    { "kind": "beaker", "label": { "en": "Hydrochloric acid 0.1 mol/l", "de": "Salzsäure 0,1 mol/l", "pl": "Kwas solny 0,1 mol/l" }, "text": "HCl", "set": { "V": 50, "acid": 5 } },
+    { "kind": "beaker", "label": { "en": "Sodium hydroxide 0.1 mol/l", "de": "Natronlauge 0,1 mol/l", "pl": "Wodorotlenek sodu 0,1 mol/l" }, "text": "NaOH", "set": { "V": 50, "base": 5 } },
+    { "kind": "beaker", "label": { "en": "Acetic acid 0.1 mol/l", "de": "Essigsäure 0,1 mol/l", "pl": "Kwas octowy 0,1 mol/l" }, "text": "CH₃COOH", "set": { "V": 50, "acetic": 5 } },
+    { "kind": "beaker", "label": { "en": "Water", "de": "Wasser", "pl": "Woda" }, "text": "H₂O", "set": { "V": 50 } },
+    { "kind": "dropper", "label": { "en": "Bromothymol blue", "de": "Bromthymolblau", "pl": "Błękit bromotymolowy" } },
+    { "kind": "dropper", "label": { "en": "Phenolphthalein", "de": "Phenolphthalein", "pl": "Fenoloftaleina" }, "set": { "btb": 0, "phph": 1 } },
+    { "kind": "dropper", "label": { "en": "Methyl orange", "de": "Methylorange", "pl": "Oranż metylowy" }, "set": { "btb": 0, "mo": 1 } }
+  ]
+}

@@ -15,7 +15,7 @@ import { t } from '../core/i18n';
 import { layoutDrawing, layoutWarnings } from '../pages/motion/drawingLayout';
 import { problemsOf } from '../pages/motion/liveLint';
 import { Program } from '../pages/motion/liveRun';
-import { solutionGiven } from './sceneTask';
+import { runsScene, solutionGiven } from './sceneTask';
 import { planGraphicLookup, questionGraphicRef, resolveQuestionGraphic, type GraphicLookup } from './questionGraphic';
 import { checkInteractive, drawingOfText, interactiveSpec, liveWithGoals, solutionValues, solutionWorld, type InteractiveSpec } from './interactive';
 
@@ -46,7 +46,8 @@ export function drawingReport(data: Readonly<Record<string, unknown>>, seed = 7)
   const problems: string[] = [];
   for (const p of problemsOf(drawing)) problems.push(problemText(p));
   /* Das Ziel und die Lösung mit denselben Namen wie die Zeichnung. */
-  const program = new Program(liveWithGoals(drawing.live, spec), { fixed: spec.fixed });
+  const over = runsScene(spec.sceneTask) ? spec.sceneTask?.goal ?? null : null;
+  const program = new Program(liveWithGoals(drawing.live, spec), { fixed: spec.fixed, ...(over === null ? {} : { goal: over }) });
   for (const p of program.problems) problems.push(problemText(p));
   for (const [name, source] of Object.entries(spec.solution ?? {})) {
     const e = program.compile(source, `solution ${t('cogitaData.import.quoted', { name })}`);
@@ -55,7 +56,7 @@ export function drawingReport(data: Readonly<Record<string, unknown>>, seed = 7)
   const hasGoal = program.hasGoal();
   /* Ein Ziel, das sich nicht übersetzen lässt (ein unbekannter Name), ist schon gemeldet — dann keine zweite Meldung zur Lösung. */
   const probe = new Program(drawing.live, { fixed: spec.fixed });
-  const goalsCompile = [spec.goal, ...(spec.goals ?? [])].filter((g): g is string => g !== null).every((g) => probe.compile(g, 'goal') !== null);
+  const goalsCompile = (over === null || new Program(drawing.live, { fixed: spec.fixed, goal: over }).goalHolds() !== null) && [spec.goal, ...(spec.goals ?? [])].filter((g): g is string => g !== null).every((g) => probe.compile(g, 'goal') !== null);
   let solved: boolean | null = null;
   if (spec.solution !== null && hasGoal && goalsCompile) {
     const vars = solutionValues(spec) ?? {};
@@ -66,8 +67,13 @@ export function drawingReport(data: Readonly<Record<string, unknown>>, seed = 7)
   if (spec.sceneTask !== undefined && goalsCompile) {
     const sol = solutionGiven(spec.sceneTask, drawing.live, spec.fixed);
     if (sol === null) solved = null;
-    else solved = checkInteractive(spec, { vars: {}, ...(sol.world === null ? {} : { world: sol.world }), scene: sol.scene }).correct;
+    else solved = checkInteractive(spec, { vars: sol.vars ?? {}, ...(sol.world === null ? {} : { world: sol.world }), scene: sol.scene }).correct;
     if (solved === false) problems.push(t('cogitaScene.notSolved'));
+    /* 2026-12-20 — building: without a solution nobody can say whether it can be reached; without a condition nothing is judged. */
+    if (spec.sceneTask.kind === 'build') {
+      if (spec.sceneTask.goal === null && program.world?.scene?.marks.any !== true) problems.push(t('cogitaScene.nothingToCheck'));
+      else if (sol === null) problems.push(t('cogitaScene.noSolution'));
+    }
   } else if (spec.sceneTask === undefined && data.sceneTask !== undefined) problems.push(t('cogitaScene.unreadable'));
   return { problems: [...new Set(problems)], solved, spec };
 }
@@ -131,7 +137,7 @@ export function interactiveImportWarnings(plan: {
     if (r.spec !== null) {
       const report = layoutDrawing(r.spec.drawing, { devices: [], maxBoxes: 0, quick: true, ...(r.spec.sceneTask?.solved == null ? {} : { solved: r.spec.sceneTask.solved }) });
       /* A "connect" task starts open and with a part lying outside — that is the task, not a mistake of the picture. */
-      const open = r.spec.sceneTask?.kind === 'connect';
+      const open = r.spec.sceneTask?.kind === 'connect' || r.spec.sceneTask?.kind === 'build';
       const lay = layoutWarnings(open ? { ...report, problems: report.problems.filter((p) => p.code !== 'scene.net.open' && p.code !== 'scene.net.floating') } : report, { slide: false });
       for (const w of lay.slice(0, 4)) out.push(`${name}: ${w}`);
       if (lay.length > 4) out.push(t('pageMotion.layout.more', { name, count: lay.length - 4 }));

@@ -1,0 +1,2577 @@
+{
+ "fixture": "blinker",
+ "note": "Migacz (zestaw electronics): cały układ do opowieści i sześć kroków warsztatu.",
+ "scenes": {
+  "whole": {
+   "size": [
+    360,
+    290
+   ],
+   "alt": "Migacz: bateria, dwa tranzystory, dwie diody LED, dwa kondensatory i cztery oporniki",
+   "elements": [
+    {
+     "type": "world"
+    }
+   ],
+   "controls": [
+    {
+     "type": "readout",
+     "label": "Okres",
+     "value": "period(led1.i)",
+     "unit": "s",
+     "digits": 2
+    },
+    {
+     "type": "readout",
+     "label": "Największy prąd diody",
+     "value": "1000*max(led1.i)",
+     "unit": "mA",
+     "digits": 1
+    }
+   ],
+   "world": {
+    "kits": [
+     "electronics"
+    ],
+    "things": [
+     {
+      "id": "bat",
+      "kind": "battery",
+      "x": 26,
+      "y": 146,
+      "turn": 270
+     },
+     {
+      "id": "p0",
+      "kind": "joint",
+      "x": 26,
+      "y": 20
+     },
+     {
+      "id": "p1",
+      "kind": "joint",
+      "x": 80,
+      "y": 20
+     },
+     {
+      "id": "p2",
+      "kind": "joint",
+      "x": 140,
+      "y": 20
+     },
+     {
+      "id": "p3",
+      "kind": "joint",
+      "x": 214,
+      "y": 20
+     },
+     {
+      "id": "p4",
+      "kind": "joint",
+      "x": 274,
+      "y": 20
+     },
+     {
+      "id": "m0",
+      "kind": "joint",
+      "x": 26,
+      "y": 272
+     },
+     {
+      "id": "m1",
+      "kind": "joint",
+      "x": 140,
+      "y": 272
+     },
+     {
+      "id": "m2",
+      "kind": "joint",
+      "x": 274,
+      "y": 272
+     },
+     {
+      "id": "b1",
+      "kind": "joint",
+      "x": 80,
+      "y": 190
+     },
+     {
+      "id": "b2",
+      "kind": "joint",
+      "x": 214,
+      "y": 190
+     },
+     {
+      "id": "k1",
+      "kind": "joint",
+      "x": 140,
+      "y": 154
+     },
+     {
+      "id": "k2",
+      "kind": "joint",
+      "x": 274,
+      "y": 154
+     },
+     {
+      "id": "b2x",
+      "kind": "joint",
+      "x": 214,
+      "y": 154
+     },
+     {
+      "id": "rc1",
+      "kind": "resistor",
+      "R": 150,
+      "x": 140,
+      "y": 56,
+      "turn": 90
+     },
+     {
+      "id": "led1",
+      "kind": "led",
+      "x": 140,
+      "y": 120,
+      "turn": 90
+     },
+     {
+      "id": "rc2",
+      "kind": "resistor",
+      "R": 150,
+      "x": 274,
+      "y": 56,
+      "turn": 90
+     },
+     {
+      "id": "led2",
+      "kind": "led",
+      "x": 274,
+      "y": 120,
+      "turn": 90
+     },
+     {
+      "id": "t1",
+      "kind": "transistor",
+      "x": 128,
+      "y": 190
+     },
+     {
+      "id": "t2",
+      "kind": "transistor",
+      "x": 262,
+      "y": 190
+     },
+     {
+      "id": "rb1",
+      "kind": "resistor",
+      "R": 18000,
+      "x": 80,
+      "y": 70,
+      "turn": 90
+     },
+     {
+      "id": "rb2",
+      "kind": "resistor",
+      "R": 18000,
+      "x": 214,
+      "y": 70,
+      "turn": 90
+     },
+     {
+      "id": "c1",
+      "kind": "capacitor",
+      "C": 47,
+      "x": 178,
+      "y": 154
+     },
+     {
+      "id": "c2",
+      "kind": "capacitor",
+      "C": 47,
+      "x": 206,
+      "y": 244,
+      "turn": 180
+     },
+     {
+      "id": "w1",
+      "kind": "wire",
+      "a": "bat.plus",
+      "b": "p0.p"
+     },
+     {
+      "id": "w2",
+      "kind": "wire",
+      "a": "p0.p",
+      "b": "p1.p"
+     },
+     {
+      "id": "w3",
+      "kind": "wire",
+      "a": "p1.p",
+      "b": "p2.p"
+     },
+     {
+      "id": "w4",
+      "kind": "wire",
+      "a": "p2.p",
+      "b": "p3.p"
+     },
+     {
+      "id": "w5",
+      "kind": "wire",
+      "a": "p3.p",
+      "b": "p4.p"
+     },
+     {
+      "id": "w6",
+      "kind": "wire",
+      "a": "bat.minus",
+      "b": "m0.p"
+     },
+     {
+      "id": "w7",
+      "kind": "wire",
+      "a": "m0.p",
+      "b": "m1.p"
+     },
+     {
+      "id": "w8",
+      "kind": "wire",
+      "a": "m1.p",
+      "b": "m2.p"
+     },
+     {
+      "id": "w9",
+      "kind": "wire",
+      "a": "p2.p",
+      "b": "rc1.a"
+     },
+     {
+      "id": "w10",
+      "kind": "wire",
+      "a": "rc1.b",
+      "b": "led1.anode"
+     },
+     {
+      "id": "w11",
+      "kind": "wire",
+      "a": "led1.cathode",
+      "b": "k1.p"
+     },
+     {
+      "id": "w12",
+      "kind": "wire",
+      "a": "k1.p",
+      "b": "t1.c"
+     },
+     {
+      "id": "w13",
+      "kind": "wire",
+      "a": "t1.e",
+      "b": "m1.p"
+     },
+     {
+      "id": "w14",
+      "kind": "wire",
+      "a": "b1.p",
+      "b": "t1.b"
+     },
+     {
+      "id": "w15",
+      "kind": "wire",
+      "a": "p4.p",
+      "b": "rc2.a"
+     },
+     {
+      "id": "w16",
+      "kind": "wire",
+      "a": "rc2.b",
+      "b": "led2.anode"
+     },
+     {
+      "id": "w17",
+      "kind": "wire",
+      "a": "led2.cathode",
+      "b": "k2.p"
+     },
+     {
+      "id": "w18",
+      "kind": "wire",
+      "a": "k2.p",
+      "b": "t2.c"
+     },
+     {
+      "id": "w19",
+      "kind": "wire",
+      "a": "t2.e",
+      "b": "m2.p"
+     },
+     {
+      "id": "w20",
+      "kind": "wire",
+      "a": "b2.p",
+      "b": "t2.b"
+     },
+     {
+      "id": "w21",
+      "kind": "wire",
+      "a": "p1.p",
+      "b": "rb1.a"
+     },
+     {
+      "id": "w22",
+      "kind": "wire",
+      "a": "rb1.b",
+      "b": "b1.p"
+     },
+     {
+      "id": "w23",
+      "kind": "wire",
+      "a": "p3.p",
+      "b": "rb2.a"
+     },
+     {
+      "id": "w24",
+      "kind": "wire",
+      "a": "rb2.b",
+      "b": "b2x.p"
+     },
+     {
+      "id": "w25",
+      "kind": "wire",
+      "a": "b2x.p",
+      "b": "b2.p"
+     },
+     {
+      "id": "w26",
+      "kind": "wire",
+      "a": "k1.p",
+      "b": "c1.plus"
+     },
+     {
+      "id": "w27",
+      "kind": "wire",
+      "a": "c1.minus",
+      "b": "b2x.p"
+     },
+     {
+      "id": "w28",
+      "kind": "wire",
+      "a": "k2.p",
+      "b": "c2.plus"
+     },
+     {
+      "id": "w29",
+      "kind": "wire",
+      "a": "c2.minus",
+      "b": "b1.p"
+     }
+    ],
+    "scopes": [
+     {
+      "label": "Napięcia na bazach",
+      "window": 3,
+      "unit": "V",
+      "traces": [
+       {
+        "value": "t1.b.v",
+        "label": "T1"
+       },
+       {
+        "value": "t2.b.v",
+        "label": "T2"
+       }
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "say": "Dwie połówki, każda z tranzystorem i diodą. Gdy jedna świeci, druga czeka."
+     },
+     {
+      "highlight": [
+       "t1",
+       "led1",
+       "rc1"
+      ],
+      "focus": [
+       "t1",
+       "led1",
+       "rc1"
+      ],
+      "zoom": 1.6,
+      "say": "Lewy tranzystor przewodzi: przez opornik 150 Ω i diodę płynie prąd."
+     },
+     {
+      "highlight": [
+       "c1",
+       "rb2",
+       "t2"
+      ],
+      "focus": [
+       "c1",
+       "rb2",
+       "t2"
+      ],
+      "zoom": 1.6,
+      "say": "Kondensator C1 trzyma bazę prawego tranzystora poniżej zera, aż naładuje się przez opornik."
+     },
+     {
+      "highlight": [
+       "rb1",
+       "rb2",
+       "c1",
+       "c2"
+      ],
+      "say": "Opornik bazy i kondensator razem robią czas: większe — wolniej."
+     }
+    ]
+   }
+  }
+ },
+ "questions": [
+  {
+   "form": "interactive",
+   "group": "migacz-1",
+   "prompt": "Podłącz diodę LED do baterii tak, żeby świeciła i nie spaliła się.",
+   "drawing": {
+    "size": [
+     360,
+     290
+    ],
+    "elements": [
+     {
+      "type": "world"
+     }
+    ],
+    "alt": "Bateria i dioda LED, obok pudełko z opornikami",
+    "world": {
+     "kits": [
+      "electronics"
+     ],
+     "things": [
+      {
+       "id": "bat",
+       "kind": "battery",
+       "x": 40,
+       "y": 145,
+       "turn": 270,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "led1",
+       "kind": "led",
+       "x": 260,
+       "y": 145,
+       "turn": 90
+      }
+     ],
+     "parts": [
+      {
+       "kind": "resistor",
+       "prop": "R",
+       "values": [
+        10,
+        47,
+        150,
+        1000,
+        10000
+       ]
+      },
+      {
+       "kind": "joint"
+      }
+     ]
+    }
+   },
+   "sceneTask": {
+    "kind": "build",
+    "run": 2,
+    "goal": "led1.i > 0.005 && !happened(any(things, damaged))",
+    "solved": {
+     "add": [
+      {
+       "id": "r1",
+       "kind": "resistor",
+       "set": {
+        "R": 150
+       },
+       "at": [
+        150,
+        40
+       ]
+      }
+     ],
+     "connect": [
+      [
+       "bat.plus",
+       "r1.a"
+      ],
+      [
+       "r1.b",
+       "led1.anode"
+      ],
+      [
+       "led1.cathode",
+       "bat.minus"
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "form": "interactive",
+   "group": "migacz-2",
+   "prompt": "Tranzystor jako wyłącznik: mały prąd do bazy włącza duży prąd diody. Doprowadź prąd do bazy przez wyłącznik — tak, żeby tranzystor przeżył.",
+   "drawing": {
+    "size": [
+     360,
+     290
+    ],
+    "elements": [
+     {
+      "type": "world"
+     }
+    ],
+    "alt": "Bateria, opornik, dioda i tranzystor połączone; wyłącznik leży obok",
+    "world": {
+     "kits": [
+      "electronics"
+     ],
+     "things": [
+      {
+       "id": "bat",
+       "kind": "battery",
+       "x": 40,
+       "y": 145,
+       "turn": 270,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p0",
+       "kind": "joint",
+       "x": 40,
+       "y": 24,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p2",
+       "kind": "joint",
+       "x": 260,
+       "y": 24,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "m0",
+       "kind": "joint",
+       "x": 40,
+       "y": 266,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "m1",
+       "kind": "joint",
+       "x": 260,
+       "y": 266,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "rc1",
+       "kind": "resistor",
+       "R": 150,
+       "x": 260,
+       "y": 64,
+       "turn": 90,
+       "lock": true
+      },
+      {
+       "id": "led1",
+       "kind": "led",
+       "x": 260,
+       "y": 130,
+       "turn": 90,
+       "lock": true
+      },
+      {
+       "id": "t1",
+       "kind": "transistor",
+       "x": 248,
+       "y": 200,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "sw",
+       "kind": "switch",
+       "on": 1,
+       "x": 120,
+       "y": 80
+      },
+      {
+       "id": "w1",
+       "kind": "wire",
+       "a": "bat.plus",
+       "b": "p0.p",
+       "lock": true
+      },
+      {
+       "id": "w2",
+       "kind": "wire",
+       "a": "p0.p",
+       "b": "p2.p",
+       "lock": true
+      },
+      {
+       "id": "w3",
+       "kind": "wire",
+       "a": "p2.p",
+       "b": "rc1.a",
+       "lock": true
+      },
+      {
+       "id": "w4",
+       "kind": "wire",
+       "a": "rc1.b",
+       "b": "led1.anode",
+       "lock": true
+      },
+      {
+       "id": "w5",
+       "kind": "wire",
+       "a": "led1.cathode",
+       "b": "t1.c",
+       "lock": true
+      },
+      {
+       "id": "w6",
+       "kind": "wire",
+       "a": "t1.e",
+       "b": "m1.p",
+       "lock": true
+      },
+      {
+       "id": "w7",
+       "kind": "wire",
+       "a": "bat.minus",
+       "b": "m0.p",
+       "lock": true
+      },
+      {
+       "id": "w8",
+       "kind": "wire",
+       "a": "m0.p",
+       "b": "m1.p",
+       "lock": true
+      }
+     ],
+     "parts": [
+      {
+       "kind": "resistor",
+       "prop": "R",
+       "values": [
+        100,
+        1000,
+        15000,
+        100000,
+        1000000
+       ]
+      },
+      {
+       "kind": "joint"
+      }
+     ]
+    }
+   },
+   "sceneTask": {
+    "kind": "build",
+    "run": 2,
+    "goal": "led1.i > 0.012 && !happened(any(things, damaged))",
+    "solved": {
+     "add": [
+      {
+       "id": "rb",
+       "kind": "resistor",
+       "set": {
+        "R": 15000
+       },
+       "at": [
+        150,
+        200
+       ]
+      }
+     ],
+     "connect": [
+      [
+       "p0.p",
+       "sw.a"
+      ],
+      [
+       "sw.b",
+       "rb.a"
+      ],
+      [
+       "rb.b",
+       "t1.b"
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "form": "interactive",
+   "group": "migacz-3",
+   "prompt": "Kondensator robi czas: dobierz opornik i kondensator tak, żeby dioda zapaliła się dopiero pół sekundy po włączeniu (albo później).",
+   "drawing": {
+    "size": [
+     360,
+     290
+    ],
+    "elements": [
+     {
+      "type": "world"
+     }
+    ],
+    "alt": "Tranzystor z diodą; baza ma miejsce na opornik i miejsce na kondensator",
+    "controls": [
+     {
+      "type": "readout",
+      "label": "Dioda zapaliła się po",
+      "value": "led1.i > 0.005 ? t - since(led1.i > 0.005) : 0",
+      "unit": "s",
+      "digits": 2
+     }
+    ],
+    "world": {
+     "kits": [
+      "electronics"
+     ],
+     "time": {
+      "step": 0.005,
+      "speed": 0.5,
+      "auto": true
+     },
+     "things": [
+      {
+       "id": "bat",
+       "kind": "battery",
+       "x": 40,
+       "y": 145,
+       "turn": 270,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p0",
+       "kind": "joint",
+       "x": 40,
+       "y": 24,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p1",
+       "kind": "joint",
+       "x": 150,
+       "y": 24,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p2",
+       "kind": "joint",
+       "x": 260,
+       "y": 24,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "m0",
+       "kind": "joint",
+       "x": 40,
+       "y": 266,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "mb",
+       "kind": "joint",
+       "x": 150,
+       "y": 266,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "m1",
+       "kind": "joint",
+       "x": 260,
+       "y": 266,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "b1",
+       "kind": "joint",
+       "x": 150,
+       "y": 170,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "rc1",
+       "kind": "resistor",
+       "R": 150,
+       "x": 260,
+       "y": 64,
+       "turn": 90,
+       "lock": true
+      },
+      {
+       "id": "led1",
+       "kind": "led",
+       "x": 260,
+       "y": 130,
+       "turn": 90,
+       "lock": true
+      },
+      {
+       "id": "t1",
+       "kind": "transistor",
+       "x": 248,
+       "y": 200,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "sr",
+       "kind": "socket",
+       "x": 150,
+       "y": 90,
+       "turn": 90,
+       "text": "R"
+      },
+      {
+       "id": "sc",
+       "kind": "socket",
+       "x": 150,
+       "y": 218,
+       "turn": 90,
+       "text": "C"
+      },
+      {
+       "id": "w1",
+       "kind": "wire",
+       "a": "bat.plus",
+       "b": "p0.p",
+       "lock": true
+      },
+      {
+       "id": "w2",
+       "kind": "wire",
+       "a": "p0.p",
+       "b": "p1.p",
+       "lock": true
+      },
+      {
+       "id": "w3",
+       "kind": "wire",
+       "a": "p1.p",
+       "b": "p2.p",
+       "lock": true
+      },
+      {
+       "id": "w4",
+       "kind": "wire",
+       "a": "p2.p",
+       "b": "rc1.a",
+       "lock": true
+      },
+      {
+       "id": "w5",
+       "kind": "wire",
+       "a": "rc1.b",
+       "b": "led1.anode",
+       "lock": true
+      },
+      {
+       "id": "w6",
+       "kind": "wire",
+       "a": "led1.cathode",
+       "b": "t1.c",
+       "lock": true
+      },
+      {
+       "id": "w7",
+       "kind": "wire",
+       "a": "t1.e",
+       "b": "m1.p",
+       "lock": true
+      },
+      {
+       "id": "w8",
+       "kind": "wire",
+       "a": "bat.minus",
+       "b": "m0.p",
+       "lock": true
+      },
+      {
+       "id": "w9",
+       "kind": "wire",
+       "a": "m0.p",
+       "b": "mb.p",
+       "lock": true
+      },
+      {
+       "id": "w10",
+       "kind": "wire",
+       "a": "mb.p",
+       "b": "m1.p",
+       "lock": true
+      },
+      {
+       "id": "w11",
+       "kind": "wire",
+       "a": "p1.p",
+       "b": "sr.a",
+       "lock": true
+      },
+      {
+       "id": "w12",
+       "kind": "wire",
+       "a": "sr.b",
+       "b": "b1.p",
+       "lock": true
+      },
+      {
+       "id": "w13",
+       "kind": "wire",
+       "a": "b1.p",
+       "b": "sc.a",
+       "lock": true
+      },
+      {
+       "id": "w14",
+       "kind": "wire",
+       "a": "sc.b",
+       "b": "mb.p",
+       "lock": true
+      },
+      {
+       "id": "w15",
+       "kind": "wire",
+       "a": "b1.p",
+       "b": "t1.b",
+       "lock": true
+      }
+     ],
+     "parts": [
+      {
+       "kind": "resistor",
+       "prop": "R",
+       "values": [
+        1000,
+        4700,
+        10000,
+        22000,
+        47000
+       ]
+      },
+      {
+       "kind": "capacitor",
+       "prop": "C",
+       "values": [
+        1,
+        10,
+        47,
+        100,
+        220
+       ]
+      }
+     ]
+    }
+   },
+   "sceneTask": {
+    "kind": "build",
+    "run": 4,
+    "goal": "led1.i > 0.005 && between(t - since(led1.i > 0.005), 0.5, 3)",
+    "solved": {
+     "add": [
+      {
+       "id": "r1",
+       "kind": "resistor",
+       "set": {
+        "R": 47000
+       },
+       "place": "sr"
+      },
+      {
+       "id": "c1",
+       "kind": "capacitor",
+       "set": {
+        "C": 100
+       },
+       "place": "sc"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "form": "interactive",
+   "group": "migacz-4",
+   "prompt": "Dokończ migacz: prawej połówce brakuje połączeń z kondensatorami i opornikiem bazy. Połącz tak, żeby diody świeciły na zmianę.",
+   "drawing": {
+    "size": [
+     360,
+     290
+    ],
+    "elements": [
+     {
+      "type": "world"
+     }
+    ],
+    "alt": "Migacz bez połączeń przy kondensatorach i bazie prawego tranzystora",
+    "controls": [
+     {
+      "type": "readout",
+      "label": "Okres",
+      "value": "period(led1.i)",
+      "unit": "s",
+      "digits": 2
+     },
+     {
+      "type": "readout",
+      "label": "Największy prąd diody",
+      "value": "1000*max(led1.i)",
+      "unit": "mA",
+      "digits": 1
+     }
+    ],
+    "world": {
+     "kits": [
+      "electronics"
+     ],
+     "things": [
+      {
+       "id": "bat",
+       "kind": "battery",
+       "x": 26,
+       "y": 146,
+       "turn": 270,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p0",
+       "kind": "joint",
+       "x": 26,
+       "y": 20,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p1",
+       "kind": "joint",
+       "x": 80,
+       "y": 20,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p2",
+       "kind": "joint",
+       "x": 140,
+       "y": 20,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p3",
+       "kind": "joint",
+       "x": 214,
+       "y": 20,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p4",
+       "kind": "joint",
+       "x": 274,
+       "y": 20,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "m0",
+       "kind": "joint",
+       "x": 26,
+       "y": 272,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "m1",
+       "kind": "joint",
+       "x": 140,
+       "y": 272,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "m2",
+       "kind": "joint",
+       "x": 274,
+       "y": 272,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "b1",
+       "kind": "joint",
+       "x": 80,
+       "y": 190,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "b2",
+       "kind": "joint",
+       "x": 214,
+       "y": 190,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "k1",
+       "kind": "joint",
+       "x": 140,
+       "y": 154,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "k2",
+       "kind": "joint",
+       "x": 274,
+       "y": 154,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "b2x",
+       "kind": "joint",
+       "x": 214,
+       "y": 154,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "rc1",
+       "kind": "resistor",
+       "R": 150,
+       "x": 140,
+       "y": 56,
+       "turn": 90,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "led1",
+       "kind": "led",
+       "x": 140,
+       "y": 120,
+       "turn": 90,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "rc2",
+       "kind": "resistor",
+       "R": 150,
+       "x": 274,
+       "y": 56,
+       "turn": 90,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "led2",
+       "kind": "led",
+       "x": 274,
+       "y": 120,
+       "turn": 90,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "t1",
+       "kind": "transistor",
+       "x": 128,
+       "y": 190,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "t2",
+       "kind": "transistor",
+       "x": 262,
+       "y": 190,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "rb1",
+       "kind": "resistor",
+       "R": 18000,
+       "x": 80,
+       "y": 70,
+       "turn": 90,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "rb2",
+       "kind": "resistor",
+       "R": 18000,
+       "x": 214,
+       "y": 70,
+       "turn": 90,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "c1",
+       "kind": "capacitor",
+       "C": 47,
+       "x": 178,
+       "y": 154,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "c2",
+       "kind": "capacitor",
+       "C": 47,
+       "x": 206,
+       "y": 244,
+       "turn": 180,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "w1",
+       "kind": "wire",
+       "a": "bat.plus",
+       "b": "p0.p",
+       "lock": true
+      },
+      {
+       "id": "w2",
+       "kind": "wire",
+       "a": "p0.p",
+       "b": "p1.p",
+       "lock": true
+      },
+      {
+       "id": "w3",
+       "kind": "wire",
+       "a": "p1.p",
+       "b": "p2.p",
+       "lock": true
+      },
+      {
+       "id": "w4",
+       "kind": "wire",
+       "a": "p2.p",
+       "b": "p3.p",
+       "lock": true
+      },
+      {
+       "id": "w5",
+       "kind": "wire",
+       "a": "p3.p",
+       "b": "p4.p",
+       "lock": true
+      },
+      {
+       "id": "w6",
+       "kind": "wire",
+       "a": "bat.minus",
+       "b": "m0.p",
+       "lock": true
+      },
+      {
+       "id": "w7",
+       "kind": "wire",
+       "a": "m0.p",
+       "b": "m1.p",
+       "lock": true
+      },
+      {
+       "id": "w8",
+       "kind": "wire",
+       "a": "m1.p",
+       "b": "m2.p",
+       "lock": true
+      },
+      {
+       "id": "w9",
+       "kind": "wire",
+       "a": "p2.p",
+       "b": "rc1.a",
+       "lock": true
+      },
+      {
+       "id": "w10",
+       "kind": "wire",
+       "a": "rc1.b",
+       "b": "led1.anode",
+       "lock": true
+      },
+      {
+       "id": "w11",
+       "kind": "wire",
+       "a": "led1.cathode",
+       "b": "k1.p",
+       "lock": true
+      },
+      {
+       "id": "w12",
+       "kind": "wire",
+       "a": "k1.p",
+       "b": "t1.c",
+       "lock": true
+      },
+      {
+       "id": "w13",
+       "kind": "wire",
+       "a": "t1.e",
+       "b": "m1.p",
+       "lock": true
+      },
+      {
+       "id": "w14",
+       "kind": "wire",
+       "a": "b1.p",
+       "b": "t1.b",
+       "lock": true
+      },
+      {
+       "id": "w15",
+       "kind": "wire",
+       "a": "p4.p",
+       "b": "rc2.a",
+       "lock": true
+      },
+      {
+       "id": "w16",
+       "kind": "wire",
+       "a": "rc2.b",
+       "b": "led2.anode",
+       "lock": true
+      },
+      {
+       "id": "w17",
+       "kind": "wire",
+       "a": "led2.cathode",
+       "b": "k2.p",
+       "lock": true
+      },
+      {
+       "id": "w18",
+       "kind": "wire",
+       "a": "k2.p",
+       "b": "t2.c",
+       "lock": true
+      },
+      {
+       "id": "w19",
+       "kind": "wire",
+       "a": "t2.e",
+       "b": "m2.p",
+       "lock": true
+      },
+      {
+       "id": "w20",
+       "kind": "wire",
+       "a": "b2.p",
+       "b": "t2.b",
+       "lock": true
+      },
+      {
+       "id": "w21",
+       "kind": "wire",
+       "a": "p1.p",
+       "b": "rb1.a",
+       "lock": true
+      },
+      {
+       "id": "w22",
+       "kind": "wire",
+       "a": "rb1.b",
+       "b": "b1.p",
+       "lock": true
+      },
+      {
+       "id": "w23",
+       "kind": "wire",
+       "a": "p3.p",
+       "b": "rb2.a",
+       "lock": true
+      },
+      {
+       "id": "w24",
+       "kind": "wire",
+       "a": "k1.p",
+       "b": "c1.plus",
+       "lock": true
+      },
+      {
+       "id": "w25",
+       "kind": "wire",
+       "a": "k2.p",
+       "b": "c2.plus",
+       "lock": true
+      }
+     ],
+     "scopes": [
+      {
+       "label": "Napięcia na bazach",
+       "window": 3,
+       "unit": "V",
+       "traces": [
+        {
+         "value": "t1.b.v",
+         "label": "T1"
+        },
+        {
+         "value": "t2.b.v",
+         "label": "T2"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "sceneTask": {
+    "kind": "build",
+    "run": 6,
+    "after": 1,
+    "goal": "between(period(led1.i), 0.5, 2) && !happened(any(things, damaged))",
+    "solved": {
+     "connect": [
+      [
+       "rb2.b",
+       "b2x.p"
+      ],
+      [
+       "b2x.p",
+       "b2.p"
+      ],
+      [
+       "c1.minus",
+       "b2x.p"
+      ],
+      [
+       "c2.minus",
+       "b1.p"
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "form": "interactive",
+   "group": "migacz-5",
+   "prompt": "Wybierz z pudełka oporniki i kondensatory tak, żeby lewa dioda mrugała raz na sekundę.",
+   "drawing": {
+    "size": [
+     360,
+     290
+    ],
+    "elements": [
+     {
+      "type": "world"
+     }
+    ],
+    "alt": "Migacz z czterema pustymi miejscami na części",
+    "controls": [
+     {
+      "type": "readout",
+      "label": "Okres",
+      "value": "period(led1.i)",
+      "unit": "s",
+      "digits": 2
+     },
+     {
+      "type": "readout",
+      "label": "Największy prąd diody",
+      "value": "1000*max(led1.i)",
+      "unit": "mA",
+      "digits": 1
+     }
+    ],
+    "world": {
+     "kits": [
+      "electronics"
+     ],
+     "things": [
+      {
+       "id": "bat",
+       "kind": "battery",
+       "x": 26,
+       "y": 146,
+       "turn": 270,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p0",
+       "kind": "joint",
+       "x": 26,
+       "y": 20,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p1",
+       "kind": "joint",
+       "x": 80,
+       "y": 20,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p2",
+       "kind": "joint",
+       "x": 140,
+       "y": 20,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p3",
+       "kind": "joint",
+       "x": 214,
+       "y": 20,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p4",
+       "kind": "joint",
+       "x": 274,
+       "y": 20,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "m0",
+       "kind": "joint",
+       "x": 26,
+       "y": 272,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "m1",
+       "kind": "joint",
+       "x": 140,
+       "y": 272,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "m2",
+       "kind": "joint",
+       "x": 274,
+       "y": 272,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "b1",
+       "kind": "joint",
+       "x": 80,
+       "y": 190,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "b2",
+       "kind": "joint",
+       "x": 214,
+       "y": 190,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "k1",
+       "kind": "joint",
+       "x": 140,
+       "y": 154,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "k2",
+       "kind": "joint",
+       "x": 274,
+       "y": 154,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "b2x",
+       "kind": "joint",
+       "x": 214,
+       "y": 154,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "rc1",
+       "kind": "resistor",
+       "R": 150,
+       "x": 140,
+       "y": 56,
+       "turn": 90,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "led1",
+       "kind": "led",
+       "x": 140,
+       "y": 120,
+       "turn": 90,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "rc2",
+       "kind": "resistor",
+       "R": 150,
+       "x": 274,
+       "y": 56,
+       "turn": 90,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "led2",
+       "kind": "led",
+       "x": 274,
+       "y": 120,
+       "turn": 90,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "t1",
+       "kind": "transistor",
+       "x": 128,
+       "y": 190,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "t2",
+       "kind": "transistor",
+       "x": 262,
+       "y": 190,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "s1",
+       "kind": "socket",
+       "text": "Rb1",
+       "x": 80,
+       "y": 70,
+       "turn": 90
+      },
+      {
+       "id": "s2",
+       "kind": "socket",
+       "text": "Rb2",
+       "x": 214,
+       "y": 70,
+       "turn": 90
+      },
+      {
+       "id": "s3",
+       "kind": "socket",
+       "text": "C1",
+       "x": 178,
+       "y": 154,
+       "turn": 0
+      },
+      {
+       "id": "s4",
+       "kind": "socket",
+       "text": "C2",
+       "x": 206,
+       "y": 244,
+       "turn": 180
+      },
+      {
+       "id": "w1",
+       "kind": "wire",
+       "a": "bat.plus",
+       "b": "p0.p",
+       "lock": true
+      },
+      {
+       "id": "w2",
+       "kind": "wire",
+       "a": "p0.p",
+       "b": "p1.p",
+       "lock": true
+      },
+      {
+       "id": "w3",
+       "kind": "wire",
+       "a": "p1.p",
+       "b": "p2.p",
+       "lock": true
+      },
+      {
+       "id": "w4",
+       "kind": "wire",
+       "a": "p2.p",
+       "b": "p3.p",
+       "lock": true
+      },
+      {
+       "id": "w5",
+       "kind": "wire",
+       "a": "p3.p",
+       "b": "p4.p",
+       "lock": true
+      },
+      {
+       "id": "w6",
+       "kind": "wire",
+       "a": "bat.minus",
+       "b": "m0.p",
+       "lock": true
+      },
+      {
+       "id": "w7",
+       "kind": "wire",
+       "a": "m0.p",
+       "b": "m1.p",
+       "lock": true
+      },
+      {
+       "id": "w8",
+       "kind": "wire",
+       "a": "m1.p",
+       "b": "m2.p",
+       "lock": true
+      },
+      {
+       "id": "w9",
+       "kind": "wire",
+       "a": "p2.p",
+       "b": "rc1.a",
+       "lock": true
+      },
+      {
+       "id": "w10",
+       "kind": "wire",
+       "a": "rc1.b",
+       "b": "led1.anode",
+       "lock": true
+      },
+      {
+       "id": "w11",
+       "kind": "wire",
+       "a": "led1.cathode",
+       "b": "k1.p",
+       "lock": true
+      },
+      {
+       "id": "w12",
+       "kind": "wire",
+       "a": "k1.p",
+       "b": "t1.c",
+       "lock": true
+      },
+      {
+       "id": "w13",
+       "kind": "wire",
+       "a": "t1.e",
+       "b": "m1.p",
+       "lock": true
+      },
+      {
+       "id": "w14",
+       "kind": "wire",
+       "a": "b1.p",
+       "b": "t1.b",
+       "lock": true
+      },
+      {
+       "id": "w15",
+       "kind": "wire",
+       "a": "p4.p",
+       "b": "rc2.a",
+       "lock": true
+      },
+      {
+       "id": "w16",
+       "kind": "wire",
+       "a": "rc2.b",
+       "b": "led2.anode",
+       "lock": true
+      },
+      {
+       "id": "w17",
+       "kind": "wire",
+       "a": "led2.cathode",
+       "b": "k2.p",
+       "lock": true
+      },
+      {
+       "id": "w18",
+       "kind": "wire",
+       "a": "k2.p",
+       "b": "t2.c",
+       "lock": true
+      },
+      {
+       "id": "w19",
+       "kind": "wire",
+       "a": "t2.e",
+       "b": "m2.p",
+       "lock": true
+      },
+      {
+       "id": "w20",
+       "kind": "wire",
+       "a": "b2.p",
+       "b": "t2.b",
+       "lock": true
+      },
+      {
+       "id": "w21",
+       "kind": "wire",
+       "a": "p1.p",
+       "b": "s1.a",
+       "lock": true
+      },
+      {
+       "id": "w22",
+       "kind": "wire",
+       "a": "s1.b",
+       "b": "b1.p",
+       "lock": true
+      },
+      {
+       "id": "w23",
+       "kind": "wire",
+       "a": "p3.p",
+       "b": "s2.a",
+       "lock": true
+      },
+      {
+       "id": "w24",
+       "kind": "wire",
+       "a": "s2.b",
+       "b": "b2x.p",
+       "lock": true
+      },
+      {
+       "id": "w25",
+       "kind": "wire",
+       "a": "b2x.p",
+       "b": "b2.p",
+       "lock": true
+      },
+      {
+       "id": "w26",
+       "kind": "wire",
+       "a": "k1.p",
+       "b": "s3.a",
+       "lock": true
+      },
+      {
+       "id": "w27",
+       "kind": "wire",
+       "a": "s3.b",
+       "b": "b2x.p",
+       "lock": true
+      },
+      {
+       "id": "w28",
+       "kind": "wire",
+       "a": "k2.p",
+       "b": "s4.a",
+       "lock": true
+      },
+      {
+       "id": "w29",
+       "kind": "wire",
+       "a": "s4.b",
+       "b": "b1.p",
+       "lock": true
+      }
+     ],
+     "scopes": [
+      {
+       "label": "Napięcia na bazach",
+       "window": 3,
+       "unit": "V",
+       "traces": [
+        {
+         "value": "t1.b.v",
+         "label": "T1"
+        },
+        {
+         "value": "t2.b.v",
+         "label": "T2"
+        }
+       ]
+      }
+     ],
+     "parts": [
+      {
+       "kind": "resistor",
+       "prop": "R",
+       "values": [
+        10,
+        12,
+        15,
+        18,
+        22,
+        27,
+        33,
+        39,
+        47,
+        56,
+        68,
+        82
+       ],
+       "times": [
+        1000,
+        10000
+       ]
+      },
+      {
+       "kind": "capacitor",
+       "prop": "C",
+       "values": [
+        1,
+        4.7,
+        10,
+        22,
+        47,
+        100
+       ]
+      }
+     ]
+    }
+   },
+   "sceneTask": {
+    "kind": "build",
+    "run": 6,
+    "after": 1,
+    "goal": "between(period(led1.i), 0.8, 1.2) && max(led1.i) <= 0.02 && max(led2.i) <= 0.02 && !happened(any(things, damaged))",
+    "solved": {
+     "add": [
+      {
+       "id": "r1",
+       "kind": "resistor",
+       "set": {
+        "R": 18000
+       },
+       "place": "s1"
+      },
+      {
+       "id": "r2",
+       "kind": "resistor",
+       "set": {
+        "R": 18000
+       },
+       "place": "s2"
+      },
+      {
+       "id": "ca",
+       "kind": "capacitor",
+       "set": {
+        "C": 47
+       },
+       "place": "s3"
+      },
+      {
+       "id": "cb",
+       "kind": "capacitor",
+       "set": {
+        "C": 47
+       },
+       "place": "s4"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "form": "interactive",
+   "group": "migacz-6",
+   "prompt": "Teraz nierówno: lewa dioda ma świecić co najmniej dwa razy dłużej, niż jest zgaszona.",
+   "drawing": {
+    "size": [
+     360,
+     290
+    ],
+    "elements": [
+     {
+      "type": "world"
+     }
+    ],
+    "alt": "Migacz z czterema pustymi miejscami na części",
+    "controls": [
+     {
+      "type": "readout",
+      "label": "Okres",
+      "value": "period(led1.i)",
+      "unit": "s",
+      "digits": 2
+     },
+     {
+      "type": "readout",
+      "label": "Największy prąd diody",
+      "value": "1000*max(led1.i)",
+      "unit": "mA",
+      "digits": 1
+     },
+     {
+      "type": "readout",
+      "label": "Świeci",
+      "value": "high(led1.i)",
+      "unit": "s",
+      "digits": 2
+     },
+     {
+      "type": "readout",
+      "label": "Zgaszona",
+      "value": "low(led1.i)",
+      "unit": "s",
+      "digits": 2
+     }
+    ],
+    "world": {
+     "kits": [
+      "electronics"
+     ],
+     "things": [
+      {
+       "id": "bat",
+       "kind": "battery",
+       "x": 26,
+       "y": 146,
+       "turn": 270,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p0",
+       "kind": "joint",
+       "x": 26,
+       "y": 20,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p1",
+       "kind": "joint",
+       "x": 80,
+       "y": 20,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p2",
+       "kind": "joint",
+       "x": 140,
+       "y": 20,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p3",
+       "kind": "joint",
+       "x": 214,
+       "y": 20,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "p4",
+       "kind": "joint",
+       "x": 274,
+       "y": 20,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "m0",
+       "kind": "joint",
+       "x": 26,
+       "y": 272,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "m1",
+       "kind": "joint",
+       "x": 140,
+       "y": 272,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "m2",
+       "kind": "joint",
+       "x": 274,
+       "y": 272,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "b1",
+       "kind": "joint",
+       "x": 80,
+       "y": 190,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "b2",
+       "kind": "joint",
+       "x": 214,
+       "y": 190,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "k1",
+       "kind": "joint",
+       "x": 140,
+       "y": 154,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "k2",
+       "kind": "joint",
+       "x": 274,
+       "y": 154,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "b2x",
+       "kind": "joint",
+       "x": 214,
+       "y": 154,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "rc1",
+       "kind": "resistor",
+       "R": 150,
+       "x": 140,
+       "y": 56,
+       "turn": 90,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "led1",
+       "kind": "led",
+       "x": 140,
+       "y": 120,
+       "turn": 90,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "rc2",
+       "kind": "resistor",
+       "R": 150,
+       "x": 274,
+       "y": 56,
+       "turn": 90,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "led2",
+       "kind": "led",
+       "x": 274,
+       "y": 120,
+       "turn": 90,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "t1",
+       "kind": "transistor",
+       "x": 128,
+       "y": 190,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "t2",
+       "kind": "transistor",
+       "x": 262,
+       "y": 190,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "s1",
+       "kind": "socket",
+       "text": "Rb1",
+       "x": 80,
+       "y": 70,
+       "turn": 90
+      },
+      {
+       "id": "s2",
+       "kind": "socket",
+       "text": "Rb2",
+       "x": 214,
+       "y": 70,
+       "turn": 90
+      },
+      {
+       "id": "s3",
+       "kind": "socket",
+       "text": "C1",
+       "x": 178,
+       "y": 154,
+       "turn": 0
+      },
+      {
+       "id": "s4",
+       "kind": "socket",
+       "text": "C2",
+       "x": 206,
+       "y": 244,
+       "turn": 180
+      },
+      {
+       "id": "w1",
+       "kind": "wire",
+       "a": "bat.plus",
+       "b": "p0.p",
+       "lock": true
+      },
+      {
+       "id": "w2",
+       "kind": "wire",
+       "a": "p0.p",
+       "b": "p1.p",
+       "lock": true
+      },
+      {
+       "id": "w3",
+       "kind": "wire",
+       "a": "p1.p",
+       "b": "p2.p",
+       "lock": true
+      },
+      {
+       "id": "w4",
+       "kind": "wire",
+       "a": "p2.p",
+       "b": "p3.p",
+       "lock": true
+      },
+      {
+       "id": "w5",
+       "kind": "wire",
+       "a": "p3.p",
+       "b": "p4.p",
+       "lock": true
+      },
+      {
+       "id": "w6",
+       "kind": "wire",
+       "a": "bat.minus",
+       "b": "m0.p",
+       "lock": true
+      },
+      {
+       "id": "w7",
+       "kind": "wire",
+       "a": "m0.p",
+       "b": "m1.p",
+       "lock": true
+      },
+      {
+       "id": "w8",
+       "kind": "wire",
+       "a": "m1.p",
+       "b": "m2.p",
+       "lock": true
+      },
+      {
+       "id": "w9",
+       "kind": "wire",
+       "a": "p2.p",
+       "b": "rc1.a",
+       "lock": true
+      },
+      {
+       "id": "w10",
+       "kind": "wire",
+       "a": "rc1.b",
+       "b": "led1.anode",
+       "lock": true
+      },
+      {
+       "id": "w11",
+       "kind": "wire",
+       "a": "led1.cathode",
+       "b": "k1.p",
+       "lock": true
+      },
+      {
+       "id": "w12",
+       "kind": "wire",
+       "a": "k1.p",
+       "b": "t1.c",
+       "lock": true
+      },
+      {
+       "id": "w13",
+       "kind": "wire",
+       "a": "t1.e",
+       "b": "m1.p",
+       "lock": true
+      },
+      {
+       "id": "w14",
+       "kind": "wire",
+       "a": "b1.p",
+       "b": "t1.b",
+       "lock": true
+      },
+      {
+       "id": "w15",
+       "kind": "wire",
+       "a": "p4.p",
+       "b": "rc2.a",
+       "lock": true
+      },
+      {
+       "id": "w16",
+       "kind": "wire",
+       "a": "rc2.b",
+       "b": "led2.anode",
+       "lock": true
+      },
+      {
+       "id": "w17",
+       "kind": "wire",
+       "a": "led2.cathode",
+       "b": "k2.p",
+       "lock": true
+      },
+      {
+       "id": "w18",
+       "kind": "wire",
+       "a": "k2.p",
+       "b": "t2.c",
+       "lock": true
+      },
+      {
+       "id": "w19",
+       "kind": "wire",
+       "a": "t2.e",
+       "b": "m2.p",
+       "lock": true
+      },
+      {
+       "id": "w20",
+       "kind": "wire",
+       "a": "b2.p",
+       "b": "t2.b",
+       "lock": true
+      },
+      {
+       "id": "w21",
+       "kind": "wire",
+       "a": "p1.p",
+       "b": "s1.a",
+       "lock": true
+      },
+      {
+       "id": "w22",
+       "kind": "wire",
+       "a": "s1.b",
+       "b": "b1.p",
+       "lock": true
+      },
+      {
+       "id": "w23",
+       "kind": "wire",
+       "a": "p3.p",
+       "b": "s2.a",
+       "lock": true
+      },
+      {
+       "id": "w24",
+       "kind": "wire",
+       "a": "s2.b",
+       "b": "b2x.p",
+       "lock": true
+      },
+      {
+       "id": "w25",
+       "kind": "wire",
+       "a": "b2x.p",
+       "b": "b2.p",
+       "lock": true
+      },
+      {
+       "id": "w26",
+       "kind": "wire",
+       "a": "k1.p",
+       "b": "s3.a",
+       "lock": true
+      },
+      {
+       "id": "w27",
+       "kind": "wire",
+       "a": "s3.b",
+       "b": "b2x.p",
+       "lock": true
+      },
+      {
+       "id": "w28",
+       "kind": "wire",
+       "a": "k2.p",
+       "b": "s4.a",
+       "lock": true
+      },
+      {
+       "id": "w29",
+       "kind": "wire",
+       "a": "s4.b",
+       "b": "b1.p",
+       "lock": true
+      }
+     ],
+     "scopes": [
+      {
+       "label": "Napięcia na bazach",
+       "window": 3,
+       "unit": "V",
+       "traces": [
+        {
+         "value": "t1.b.v",
+         "label": "T1"
+        },
+        {
+         "value": "t2.b.v",
+         "label": "T2"
+        }
+       ]
+      }
+     ],
+     "parts": [
+      {
+       "kind": "resistor",
+       "prop": "R",
+       "values": [
+        10,
+        12,
+        15,
+        18,
+        22,
+        27,
+        33,
+        39,
+        47,
+        56,
+        68,
+        82
+       ],
+       "times": [
+        1000,
+        10000
+       ]
+      },
+      {
+       "kind": "capacitor",
+       "prop": "C",
+       "values": [
+        1,
+        4.7,
+        10,
+        22,
+        47,
+        100
+       ]
+      }
+     ]
+    }
+   },
+   "sceneTask": {
+    "kind": "build",
+    "run": 6,
+    "after": 1,
+    "goal": "high(led1.i) >= 2*low(led1.i) && low(led1.i) > 0.1 && !happened(any(things, damaged))",
+    "solved": {
+     "add": [
+      {
+       "id": "r1",
+       "kind": "resistor",
+       "set": {
+        "R": 10000
+       },
+       "place": "s1"
+      },
+      {
+       "id": "r2",
+       "kind": "resistor",
+       "set": {
+        "R": 33000
+       },
+       "place": "s2"
+      },
+      {
+       "id": "ca",
+       "kind": "capacitor",
+       "set": {
+        "C": 47
+       },
+       "place": "s3"
+      },
+      {
+       "id": "cb",
+       "kind": "capacitor",
+       "set": {
+        "C": 47
+       },
+       "place": "s4"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

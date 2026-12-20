@@ -348,3 +348,14 @@ Owner: images and audio must be addable to the slides of a story by hand, not on
   question per met group, the episode's own first (`endAsks`; a prediction only when the group has no other), with "Zobacz slajd"
   (`endSlides`). A checkpoint standing at the end is part of it and makes no offer of its own. The Powtórka (base only) stays as a
   button. Check: `app-story-end-check.mjs`.
+- **Three ways after a story (owner, 2026-12-20; replaces the one offer above).** After every story — flow or segments, with or without
+  questions — the same choice, without anything written by the author: (1) all question groups of the story, (2) only the groups
+  answered wrongly or not asked yet, (3) nothing. `episodeLib.ts` `endAsks`: the groups the learner met on the way plus the groups of
+  the towers in `introduces` that the story names nowhere (`introducedGroups`; branches not taken are not asked). For (2) a group that
+  was answered wrongly in the story stays in even when an easier question went right afterwards; a right answer in a check after the
+  story clears it. (2) is shown disabled when nothing is left; the same choice opens from the list („Powtórka").
+- **What a story needs and introduces (owner, 2026-12-20).** `needs` and `introduces` on the episode (towers). `"needs": []` is kept
+  when saving (`libraryStore.ts` `emptySays`) because it says "open to everyone". A missing tower is a hint ("first: …"), never a lock,
+  and listening alone earns no tower: evidence comes only from answers. Both win over `mapHints.stories` (`regions/rgLayers.ts`
+  `roleIn`). Checks: `story.noNeeds`, `story.needsBoth` (should), `story.needsGap` (info). Scripts: `app-story-end-check`,
+  `app-story-checks-check`, `app-wm-layers-check`.

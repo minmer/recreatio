@@ -14,7 +14,9 @@
 
 import { appLang, tIn } from '../../core/i18n';
 import type { Env, Expr } from './expr';
-import { RELATIONS, SETS, type KindSpec, type Mood, type PropSpec } from './liveModel';
+import { RELATIONS, SCENE_RELATIONS, SCENE_SETS, SETS, type KindSpec, type Mood, type PropSpec } from './liveModel';
+import type { ModelRun } from './scene/unit';
+import type { StateWordSpec } from './scene/unitModel';
 
 /** Ein Ding, wie es gespeichert, rückgängig gemacht und als Antwort abgegeben wird. */
 export interface ThingShot {
@@ -26,10 +28,31 @@ export interface ThingShot {
   readonly ends?: readonly [string, string];
   /** 2026-12-18 — the thing's words (scene elements made or changed by the rule kernel). */
   readonly data?: Readonly<Record<string, string>>;
+  /** 2026-12-20 — a scene: the place it lies in; `tray`: it still lies in the box; `part`: which entry of the box of parts it came from. */
+  readonly place?: string;
+  readonly tray?: true;
+  readonly part?: number;
+  /** 2026-12-20 — what the learner wrote into its fields. */
+  readonly fields?: Readonly<Record<string, string>>;
+  /** Only to take back what cannot be undone otherwise (poured together): its states. */
+  readonly state?: Readonly<Record<string, number>>;
+}
+
+/** 2026-12-20 — something done with parts that changes them for good (poured, heated …): which action, on what, how much, when. */
+export interface ActShot {
+  readonly name: string;
+  readonly a: string;
+  readonly b?: string;
+  readonly value?: number;
+  /** Before the beginning of the run: below 0. */
+  readonly t: number;
+  /** What the amounts it changed were before ("a.V", "b.V"). */
+  readonly was?: Readonly<Record<string, number>>;
 }
 
 export interface WorldShot {
   readonly things: readonly ThingShot[];
+  readonly acts?: readonly ActShot[];
 }
 
 /**
@@ -49,10 +72,30 @@ export function readShot(value: unknown): WorldShot | null {
       if (typeof v === 'number' && Number.isFinite(v)) props[k] = v;
     }
     const ends = Array.isArray(r.ends) && r.ends.length === 2 && r.ends.every((e) => typeof e === 'string' && e.length <= 70) ? [r.ends[0] as string, r.ends[1] as string] as const : null;
-    return [{ id: r.id.slice(0, 32), kind: r.kind.slice(0, 32), parent: typeof r.parent === 'string' ? r.parent.slice(0, 32) : null, props, ...(ends === null ? {} : { ends }), ...dataOf(r.data) }];
+    return [{ id: r.id.slice(0, 32), kind: r.kind.slice(0, 32), parent: typeof r.parent === 'string' ? r.parent.slice(0, 32) : null, props, ...(ends === null ? {} : { ends }), ...dataOf(r.data), ...lyingOf(r) }];
   });
-  return things.length === 0 ? null : { things };
+  const acts = (Array.isArray(value) ? [] : listOf((value as { acts?: unknown }).acts)).slice(0, 200).flatMap((raw): ActShot[] => {
+    if (typeof raw !== 'object' || raw === null) return [];
+    const r = raw as Record<string, unknown>;
+    if (typeof r.name !== 'string' || typeof r.a !== 'string') return [];
+    const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+    return [{ name: r.name.slice(0, 32), a: r.a.slice(0, 32), ...(typeof r.b === 'string' ? { b: r.b.slice(0, 32) } : {}), ...(num(r.value) === null ? {} : { value: num(r.value)! }), t: Math.max(-1, num(r.t) ?? 0), ...(typeof r.was === 'object' && r.was !== null ? { was: Object.fromEntries(Object.entries(r.was).slice(0, 48).filter((e): e is [string, number] => num(e[1]) !== null)) } : {}) }];
+  });
+  return things.length === 0 ? null : { things, ...(acts.length === 0 ? {} : { acts }) };
 }
+
+const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+const lyingOf = (r: Record<string, unknown>): Pick<ThingShot, 'place' | 'tray' | 'part' | 'fields'> => {
+  const fields: Record<string, string> = {};
+  if (typeof r.fields === 'object' && r.fields !== null && !Array.isArray(r.fields)) for (const [k, x] of Object.entries(r.fields).slice(0, 12)) if (typeof x === 'string' && k.length <= 32) fields[k] = x.slice(0, 120);
+  return {
+    ...(typeof r.place === 'string' ? { place: r.place.slice(0, 32) } : {}),
+    ...(r.tray === true ? { tray: true as const } : {}),
+    ...(typeof r.part === 'number' && Number.isInteger(r.part) && r.part >= 0 ? { part: r.part } : {}),
+    ...(Object.keys(fields).length === 0 ? {} : { fields })
+  };
+};
 
 const dataOf = (v: unknown): { data?: Record<string, string> } => {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return {};
@@ -94,7 +137,7 @@ export interface KindRun {
   readonly spec: KindSpec;
   readonly props: ReadonlyMap<string, PropRun>;
   readonly lets: readonly LetRun[];
-  readonly state: readonly { readonly name: string; readonly init: Expr; readonly rate: Expr }[];
+  readonly state: readonly { readonly name: string; readonly init: Expr; readonly rate: Expr; readonly scale: number }[];
   readonly events: readonly { readonly when: Expr; readonly set: readonly Assign[]; readonly say: Expr | null; readonly mood: Mood }[];
   readonly drag: readonly Assign[];
   readonly tap: readonly Assign[];
@@ -103,6 +146,12 @@ export interface KindRun {
   readonly readoutShows: readonly (Expr | null)[];
   /** 2026-10-18 — wie ein Ding in der Bedienung heisst (`null`: nur die Art). */
   readonly brief: Expr | null;
+  /** 2026-12-20 — a part of a scene: its equations, the words for its states, what is right, what stands under it. */
+  readonly model: ModelRun | null;
+  readonly words: readonly { readonly spec: StateWordSpec; readonly when: Expr | null; readonly say: Expr | null }[];
+  readonly check: Expr | null;
+  readonly fieldChecks: readonly (Expr | null)[];
+  readonly caption: Expr | null;
 }
 
 export interface Thing {
@@ -118,7 +167,25 @@ export interface Thing {
   ends: readonly [string, string] | null;
   /** 2026-12-18 — the thing's words (`data`), also in its env under their names. */
   data: Record<string, string>;
+  /* 2026-12-20 — a scene: where it lies, what lies in it, the connections at it; the box it came from; what is written in it. */
+  place: Thing | null;
+  contents: Thing[];
+  linked: Thing[];
+  from: Thing | null;
+  to: Thing | null;
+  tray: boolean;
+  part: number | null;
+  written: Record<string, string>;
+  /** The words for its states: which hold now, and for how long their condition has been true. */
+  words: boolean[];
+  wordFor: number[];
 }
+
+/** A new thing — it stands nowhere yet and hangs on nothing. */
+export const newThing = (id: string, kind: KindRun, env: Env): Thing => ({
+  id, kind, parent: null, children: [], env, lock: new Set(), armed: kind.events.map(() => true), ends: null, data: {},
+  place: null, contents: [], linked: [], from: null, to: null, tray: false, part: null, written: {}, words: kind.words.map(() => false), wordFor: kind.words.map(() => 0)
+});
 
 /** Eine Rechnung eines Dings, an ihrer Stelle in der Reihenfolge. */
 export interface Step {
@@ -130,8 +197,9 @@ export const ZERO: Expr = { source: '0', run: () => 0, reads: [], constant: true
 
 /** Womit eine Art übersetzt wird — die Namen eines Dings, und wohin ein Fehler geht. */
 interface Compiler {
-  readonly compile: (source: string, where: string) => Expr | null;
-  readonly compileText: (source: string, where: string) => Expr | null;
+  /** `back`: a check or a display — its words may look back over time (`max(i)`). */
+  readonly compile: (source: string, where: string, back?: boolean) => Expr | null;
+  readonly compileText: (source: string, where: string, back?: boolean) => Expr | null;
   readonly report: (problem: WorldProblem) => void;
   readonly kindNames: ReadonlySet<string>;
 }
@@ -166,7 +234,7 @@ export function compileKind(k: KindSpec, c: Compiler): KindRun {
     spec: k,
     props,
     lets: k.lets.map((l) => ({ name: l.name, expr: c.compile(l.value, `${where}.let „${l.name}"`) ?? ZERO, dynamic: false, stage: false })),
-    state: k.state.map((s) => ({ name: s.name, init: c.compile(s.value, `${where}.state „${s.name}".value`) ?? ZERO, rate: c.compile(s.rate, `${where}.state „${s.name}".rate`) ?? ZERO })),
+    state: k.state.map((s) => ({ name: s.name, init: c.compile(s.value, `${where}.state „${s.name}".value`) ?? ZERO, rate: c.compile(s.rate, `${where}.state „${s.name}".rate`) ?? ZERO, scale: s.scale })),
     events: k.events.map((e, i) => ({
       when: c.compile(e.when, `${where}.events[${i}].when`) ?? ZERO,
       set: assigns(c, e.set, k, `${where}.events[${i}].set`),
@@ -175,9 +243,31 @@ export function compileKind(k: KindSpec, c: Compiler): KindRun {
     })),
     drag: k.drag === null ? [] : assigns(c, k.drag, k, `${where}.drag`),
     tap: k.tap === null ? [] : assigns(c, k.tap.set, k, `${where}.tap`),
-    readouts: k.readouts.map((r, i) => c.compile(r.value, `${where}.readouts[${i}]`)),
+    readouts: k.readouts.map((r, i) => c.compile(r.value, `${where}.readouts[${i}]`, true)),
     readoutShows: k.readouts.map((r, i) => (r.show === null ? null : c.compile(r.show, `${where}.readouts[${i}].show`))),
-    brief: k.brief === '' ? null : c.compileText(k.brief, `${where}.brief`)
+    brief: k.brief === '' ? null : c.compileText(k.brief, `${where}.brief`),
+    model: modelRun(k, c, where),
+    words: (k.scene?.states ?? []).map((s) => ({
+      spec: s,
+      when: s.when === null ? null : c.compile(s.when, `${where}.states „${s.name}".when`),
+      say: s.say === '' ? null : c.compileText(s.say, `${where}.states „${s.name}".say`)
+    })),
+    check: k.scene?.check == null ? null : c.compile(k.scene.check, `${where}.check`, true),
+    fieldChecks: (k.scene?.fields ?? []).map((f) => (f.check === null ? null : c.compile(f.check, `${where}.fields „${f.name}".check`, true))),
+    caption: k.scene === null || k.scene.caption === '' ? null : c.compileText(k.scene.caption, `${where}.caption`)
+  };
+}
+
+/** 2026-12-20 — the equations of a part, ready for the unit (`scene/unit.ts`). */
+function modelRun(k: KindSpec, c: Compiler, where: string): ModelRun | null {
+  const m = k.scene?.model ?? null;
+  if (m === null) return null;
+  return {
+    spec: m,
+    branches: m.branches.map((b, i) => ({ from: b.from, to: b.to, through: b.through, across: b.across, closes: b.closes === null ? null : c.compile(b.closes, `${where}.model.branches[${i}].closes`) })),
+    unknowns: m.unknowns.map((u) => ({ name: u.name, start: c.compile(u.start, `${where}.model.unknowns „${u.name}".start`) ?? ZERO, scale: u.scale })),
+    equations: m.equations.map((e, i) => ({ left: c.compile(e.left, `${where}.model.equations[${i}]`) ?? ZERO, right: c.compile(e.right, `${where}.model.equations[${i}]`) ?? ZERO })),
+    reading: m.reading === null ? null : c.compile(m.reading, `${where}.model.reading`)
   };
 }
 
@@ -212,11 +302,11 @@ export function classify(kinds: readonly KindRun[], globalDynamic: ReadonlySet<s
   for (const k of kinds) for (const l of k.lets) l.stage = l.dynamic && needed.has(l.name);
 }
 
-const SET_STEPS: ReadonlySet<string> = new Set<string>(SETS);
-const RELATION_STEPS: ReadonlySet<string> = new Set<string>(RELATIONS);
+const SET_STEPS: ReadonlySet<string> = new Set<string>([...SETS, ...SCENE_SETS]);
+const RELATION_STEPS: ReadonlySet<string> = new Set<string>([...RELATIONS, ...SCENE_RELATIONS]);
 
 /** Der Bau, über den ein Weg geht: alle Dinge (Eltern vor Kindern), die obersten, je Kennung. */
-interface Tree {
+export interface Tree {
   readonly preorder: readonly Thing[];
   readonly roots: readonly Thing[];
   readonly byId: ReadonlyMap<string, Thing>;
@@ -230,7 +320,7 @@ function below(t: Thing): Thing[] {
 }
 
 /** Die Dinge, die ein Weg (`children>parent`) von einem Ding aus erreicht — `outer` ist, wer die innerste Menge gefragt hat. */
-function walk(tree: Tree, t: Thing, path: readonly string[]): readonly Thing[] {
+export function walk(tree: Tree, t: Thing, path: readonly string[]): readonly Thing[] {
   let set: readonly Thing[] = [t];
   const askers: (readonly Thing[])[] = [];
   for (const step of path) {
@@ -244,6 +334,15 @@ function walk(tree: Tree, t: Thing, path: readonly string[]): readonly Thing[] {
     else if (step === 'siblings') set = set.flatMap((x) => (x.parent?.children ?? tree.roots).filter((y) => y !== x));
     else if (step === 'others') set = set.flatMap((x) => tree.preorder.filter((y) => y !== x && y.kind === x.kind));
     else if (step === 'things') set = tree.preorder;
+    /* 2026-12-20 — a scene: what lies here, the connections here; where it lies, the ends of a connection (else a thing of that name). */
+    else if (step === 'contents') set = set.flatMap((x) => x.contents);
+    else if (step === 'linked') set = set.flatMap((x) => x.linked);
+    else if (step === 'incoming') set = set.flatMap((x) => x.linked.filter((l) => l.to === x));
+    else if (step === 'outgoing') set = set.flatMap((x) => x.linked.filter((l) => l.from === x));
+    else if (step === 'content' || step === 'place' || step === 'from' || step === 'to') {
+      const named = tree.byId.get(step);
+      set = set.flatMap((x) => { const y = (step === 'content' ? x.contents[0] : step === 'place' ? x.place : step === 'from' ? x.from : x.to) ?? named; return y === undefined ? [] : [y]; });
+    }
     else if (step.startsWith('@')) { const u = tree.byId.get(step.slice(1)); set = u === undefined ? [] : [u]; }
     else set = tree.preorder.filter((x) => x.kind.spec.name === step);
     if (SET_STEPS.has(step) || (!RELATION_STEPS.has(step) && !step.startsWith('@'))) askers.push(before);

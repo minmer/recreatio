@@ -1,0 +1,247 @@
+{
+ "fixture": "pouring",
+ "note": "Zlewanie kwasu z zasadą (zestaw solutions): nowe ilości, pH, barwa wskaźnika, ogrzanie.",
+ "scenes": {
+  "mix": {
+   "size": [
+    340,
+    190
+   ],
+   "alt": "Dwie zlewki, kwas i zasada, obok wskaźnik",
+   "elements": [
+    {
+     "type": "world"
+    }
+   ],
+   "world": {
+    "kits": [
+     "solutions"
+    ],
+    "things": [
+     {
+      "id": "acid",
+      "kind": "beaker",
+      "text": "kwas solny 1 mol/l",
+      "set": {
+       "V": 50,
+       "acid": 50
+      },
+      "x": 60,
+      "y": 110
+     },
+     {
+      "id": "base",
+      "kind": "beaker",
+      "text": "wodorotlenek sodu 1 mol/l",
+      "set": {
+       "V": 40,
+       "base": 40
+      },
+      "x": 170,
+      "y": 110
+     },
+     {
+      "id": "ind",
+      "kind": "dropper",
+      "text": "błękit bromotymolowy",
+      "x": 280,
+      "y": 110
+     }
+    ],
+    "scopes": [
+     {
+      "label": "pH w zlewce z zasadą",
+      "window": 20,
+      "unit": "",
+      "traces": [
+       {
+        "value": "base.pH",
+        "label": "pH"
+       }
+      ]
+     },
+     {
+      "label": "Temperatura",
+      "window": 20,
+      "unit": "°C",
+      "traces": [
+       {
+        "value": "base.temp",
+        "label": "temperatura"
+       }
+      ]
+     }
+    ],
+    "steps": [
+     {
+      "say": "Po lewej 50 ml kwasu solnego, w środku 40 ml wodorotlenku sodu."
+     },
+     {
+      "do": {
+       "act": [
+        {
+         "name": "drip",
+         "a": "ind",
+         "b": "base"
+        }
+       ]
+      },
+      "highlight": [
+       "base"
+      ],
+      "say": "Trzy krople wskaźnika: zasada robi się niebieska."
+     },
+     {
+      "do": {
+       "act": [
+        {
+         "name": "pour",
+         "a": "acid",
+         "b": "base",
+         "value": 20
+        }
+       ]
+      },
+      "highlight": [
+       "base"
+      ],
+      "say": "Dolewamy 20 ml kwasu. Roztwór się ogrzewa, ale zasady jest jeszcze za dużo."
+     },
+     {
+      "do": {
+       "act": [
+        {
+         "name": "pour",
+         "a": "acid",
+         "b": "base",
+         "value": 20
+        }
+       ]
+      },
+      "highlight": [
+       "base"
+      ],
+      "say": "Jeszcze 20 ml: kwas i zasada zobojętniły się, roztwór jest zielony."
+     },
+     {
+      "do": {
+       "act": [
+        {
+         "name": "pour",
+         "a": "acid",
+         "b": "base",
+         "value": 5
+        }
+       ]
+      },
+      "highlight": [
+       "base"
+      ],
+      "say": "Pięć mililitrów za dużo — i roztwór jest kwaśny."
+     }
+    ]
+   }
+  }
+ },
+ "questions": [
+  {
+   "form": "interactive",
+   "group": "zobojetnienie",
+   "prompt": "Zobojętnij zasadę: dodaj wskaźnik i dolej dokładnie tyle kwasu, żeby roztwór był obojętny.",
+   "drawing": {
+    "size": [
+     340,
+     190
+    ],
+    "alt": "Zlewka z kwasem, zlewka z zasadą i wskaźnik",
+    "elements": [
+     {
+      "type": "world"
+     }
+    ],
+    "world": {
+     "kits": [
+      "solutions"
+     ],
+     "things": [
+      {
+       "id": "acid",
+       "kind": "beaker",
+       "text": "kwas solny 1 mol/l",
+       "set": {
+        "V": 50,
+        "acid": 50
+       },
+       "x": 60,
+       "y": 110
+      },
+      {
+       "id": "base",
+       "kind": "beaker",
+       "text": "wodorotlenek sodu 0,5 mol/l",
+       "set": {
+        "V": 60,
+        "base": 30
+       },
+       "x": 170,
+       "y": 110
+      },
+      {
+       "id": "ind",
+       "kind": "dropper",
+       "text": "błękit bromotymolowy",
+       "x": 280,
+       "y": 110
+      }
+     ],
+     "scopes": [
+      {
+       "label": "pH w zlewce z zasadą",
+       "window": 20,
+       "unit": "",
+       "traces": [
+        {
+         "value": "base.pH",
+         "label": "pH"
+        }
+       ]
+      },
+      {
+       "label": "Temperatura",
+       "window": 20,
+       "unit": "°C",
+       "traces": [
+        {
+         "value": "base.temp",
+         "label": "temperatura"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "sceneTask": {
+    "kind": "build",
+    "run": 10,
+    "goal": "between(base.pH, 6, 8) && base.V > 60 && base.btb > 0",
+    "solved": {
+     "act": [
+      {
+       "name": "drip",
+       "a": "ind",
+       "b": "base"
+      },
+      {
+       "name": "pour",
+       "a": "acid",
+       "b": "base",
+       "value": 30,
+       "t": 1
+      }
+     ]
+    }
+   },
+   "explain": "60 ml po 0,5 mmol to 30 mmol zasady. W 1 ml kwasu jest 1 mmol, więc potrzeba 30 ml."
+  }
+ ]
+}

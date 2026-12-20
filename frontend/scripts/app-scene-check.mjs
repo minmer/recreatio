@@ -104,7 +104,9 @@ try {
     const bat = world.kinds.find((k) => k.name === 'bateria');
     assert.equal(bat.scene.ports.length, 2);
     assert.deepEqual(bat.scene.ports[1], { name: 'plus', x: 24, y: 0, sort: 'pole', max: 3 });
-    assert.equal(bat.scene.net.type, 'source');
+    /* 2026-12-20: the short form "net" is read as a behaviour of the kit „network": a branch minus → plus, its equation, its zero */
+    assert.deepEqual([bat.scene.model.branches[0].from, bat.scene.model.branches[0].to, bat.scene.model.reference], ['minus', 'plus', 'minus']);
+    assert.equal(bat.scene.model.equations.length, 1);
     assert.ok(bat.props.some((p) => p.name === 'x' && p.quiet), 'implicit x');
     const wire = world.kinds.find((k) => k.name === 'przewod');
     assert.equal(wire.scene.link.sort, 'wire');
@@ -115,8 +117,8 @@ try {
     assert.equal(world.scene.space.kind, 'free');
     assert.deepEqual(world.scene.space.box, [10, 10, 340, 220]);
     assert.equal(world.scene.space.options.gap, 8);
-    assert.equal(world.scene.kernel.type, 'network');
-    assert.equal(world.scene.kernel.units.through, 'A');
+    assert.equal(world.scene.unit.domains[0].name, 'network');
+    assert.equal(world.scene.unit.units.through, 'A');
     assert.equal(world.scene.callouts.length, 2, 'a callout to an unknown id is read (the import check names it), one without "to" falls');
     assert.equal(world.scene.cards.length, 1);
     assert.equal(world.scene.steps.length, 3);

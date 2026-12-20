@@ -166,7 +166,10 @@ const withKinds = (kinds, things) => scene({ things }, { world: { kinds, kernel:
   /* the solution state: w3 is missing; the solution adds it (clean) — or adds a second wire across the battery (short) */
   const good = run(unfinished, { ...SEEDS, solved: { connect: [{ kind: 'przewod', a: 'res.b', b: 'bat.minus' }, { kind: 'przewod', a: 'lamp.b', b: 'l2.a' }, { kind: 'przewod', a: 'l2.b', b: 'res.a' }], remove: ['w2'] } });
   check('solution: a good solution has no network problem', good.problems.filter((p) => p.code.startsWith('scene.net.')).length === 0, show(good));
-  const bad = run(unfinished, { ...SEEDS, solved: { connect: [{ kind: 'przewod', a: 'bat.plus', b: 'bat.minus' }], remove: [] } });
+  const bad = run(unfinished, { ...SEEDS, solved: { connect: [{ kind: 'przewod', a: 'lamp.a', b: 'bat.minus' }], remove: [] } });
+  /* 2026-12-20: a step of the solution the learner could not do himself is named (a wire from a part to itself) */
+  const never = run(unfinished, { ...SEEDS, solved: { connect: [{ kind: 'przewod', a: 'bat.plus', b: 'bat.minus' }], remove: [] } });
+  check('solution: a step nobody can do by hand is reported', codes(never, 'scene.solved').some((p) => p.b === 'connect'), show(never));
   check('solution: a solution with a short circuit is reported, at the solution state', codes(bad, 'scene.net.short').some((p) => p.at.includes('solution')), show(bad));
   const open = run(unfinished, { ...SEEDS, solved: { connect: [{ kind: 'przewod', a: 'res.b', b: 'bat.minus' }], remove: [] } });
   check('solution: a solution that stays open/floating is reported', codes(open, 'scene.net.open').length + codes(open, 'scene.net.floating').length > 0 && codes(open, 'scene.net.open').concat(codes(open, 'scene.net.floating')).every((p) => p.at.includes('solution')), show(open));

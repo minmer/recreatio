@@ -51,5 +51,50 @@
     "power": "Power",
     "level": "Level",
     "state": "State"
+  },
+  "box": {
+    "label": "Box of parts",
+    "hint": "Tap a part, then the place where it belongs — or drag it there.",
+    "held": "Now tap where this part belongs.",
+    "left": "{n} left",
+    "value": "Value: {name}",
+    "noPlace": "There is no place for this part here."
+  },
+  "tools": {
+    "label": "Chosen part: {name}",
+    "renew": "Replace with a new one",
+    "turn": "Turn",
+    "put": "Put into …",
+    "toBox": "Back to the box"
+  },
+  "check": {
+    "button": "Check",
+    "right": "{n} of {all} right",
+    "wrong": "{n} wrong",
+    "open": "{n} open",
+    "missing": "{n} connections missing"
+  },
+  "run": {
+    "label": "Time",
+    "start": "Run",
+    "pause": "Pause",
+    "step": "One step",
+    "begin": "From the beginning",
+    "pace": "Speed",
+    "pace1": "20× slower",
+    "pace2": "5× slower",
+    "pace3": "Real time",
+    "pace4": "3× faster",
+    "behind": "This device computes more slowly than time runs — the clock shows the computed time."
+  },
+  "field": {
+    "write": "Write here: {name}",
+    "choose": "choose …"
+  },
+  "scope": {
+    "label": "Course over time",
+    "now": "now",
+    "min": "lowest",
+    "max": "highest"
   }
 }

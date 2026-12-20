@@ -40,14 +40,17 @@
  */
 
 import { appLang, tIn } from '../../core/i18n';
-import { compile, compileText, isExprError, newEnv, toNum, truth, type Env, type Expr } from './expr';
+import { compile, compileText, isExprError, newEnv, toNum, truth, type CompileOptions, type Env, type Expr, type KitFunction, type Val } from './expr';
 import { BUILTINS, THING_BUILTINS, type Action, type ControlSpec, type Live, type Mood, type PredictSpec, type RuleSpec, type SimSpec, type TaskSpec, type VarSpec } from './liveModel';
 import { clamp } from './motion';
-import { World } from './liveWorld';
-import { ZERO, type Assign, type WorldShot } from './liveThings';
+import { jointsOf, World } from './liveWorld';
+import { ZERO, type ActShot, type Assign, type WorldShot } from './liveThings';
 import { Workshop } from './liveEdit';
 import { TaskPlan } from './liveTask';
+import { kitFunctions } from './scene/curves';
+import { MEASURES, Measures } from './scene/measure';
 import { SCENE_NAMES } from './scene/model';
+import { applyDeeds } from './scene/deeds';
 import { sceneDataNames } from './scene/run';
 
 export type Status = 'ready' | 'running' | 'paused' | 'ended';
@@ -74,16 +77,26 @@ interface ProgramOptions {
   readonly random?: () => number;
   /** 2026-10-18 — mit diesem Bau der Welt beginnen, durch ihre Regeln nachgespielt (eine Antwort in Cogita: geprüft und gezeigt). */
   readonly replay?: WorldShot | null;
+  /** 2026-12-20 — a condition over time („between(period(led1.i), 0.8, 1.2)"), asked after `runFor` with `goalHolds`. */
+  readonly goal?: string;
+  /** … and values to be measured over time, read with `measured`. */
+  readonly measure?: readonly string[];
 }
 
 /** Höchstens so viele Schritte je Bild (danach läuft es langsamer, statt das Telefon anzuhalten) — und je Prüfung. */
 const MAX_STEPS_PER_CALL = 6000;
 const MAX_STEPS_HEADLESS = 600_000;
+/** 2026-12-20 — how long a step of a scene that is passed over goes on before the next (seconds of the simulation). */
+const STEP_SECONDS = 2;
 /** Eine Prüfung rechnet höchstens so viele Sekunden der Simulation. */
 const HEADLESS_SECONDS = 120;
 /** Ändert sich keine Grösse um mehr als so viel je Sekunde, ist es ruhig — so lange (s) ruhig, und die Simulation schläft. */
 const QUIET_RATE = 2e-3;
 const QUIET_FOR = 0.8;
+/** 2026-12-20 — a scene with equations: at rest when no quantity changes by more than this part of itself in a second. */
+const REST_RATE = 1e-4;
+/** So long (ms) a picture may compute — then the time of a scene falls behind instead of the phone standing still. */
+const FRAME_BUDGET = 22;
 
 interface Rule {
   readonly spec: RuleSpec;
@@ -162,6 +175,22 @@ export class Program {
   private reached = false;
   private carry = 0;
   private exploded = false;
+  /** 2026-12-20 — the curves and formulas of the scene's kits; what values did over time; what is still to be done again (an answer played again). */
+  private readonly functions: ReadonlyMap<string, KitFunction> | undefined;
+  private readonly measures: Measures | null;
+  private readonly joints: CompileOptions['joints'];
+  private pending: ActShot[] = [];
+  /** … all of it, and the parts as they were before (an answer is played from there each time). */
+  private script: { readonly acts: readonly ActShot[]; readonly before: WorldShot } | null = null;
+  /** 2026-12-20 — a condition on the scene over time, asked at the end of a run (`runFor`). */
+  private readonly goal: Expr | null = null;
+  private readonly wanted: readonly (Expr | null)[] = [];
+  /** 2026-12-20 — the time goes slower than it should: this device cannot compute faster. */
+  behind = false;
+  /** 2026-12-20 — a run without a screen took longer than it may (`runFor` with a budget). */
+  ranOut = false;
+  /** 2026-12-20 — how fast the learner lets the time go (slow motion, fast forward) — times the `speed` of the drawing. */
+  pace = 1;
   /** Die Uhr der Regeln (`for`): Sekunden der Wirklichkeit — in einer Prüfung die der Simulation. */
   private ruleClock = 0;
   private quietFor = 0;
@@ -201,6 +230,12 @@ export class Program {
       this.known.add(s.name);
       stateNames.push(s.name);
     }
+    /* 2026-12-20 — the constants of the scene's kits are names like any other (a value of the drawing goes first). */
+    const unit = worldSpec?.scene?.unit ?? null;
+    for (const c of unit?.constants ?? []) if (!this.known.has(c.name)) { this.known.add(c.name); this.env[c.name] = c.value; }
+    this.functions = unit === null ? undefined : kitFunctions(unit.curves, unit.functions, unit.constants, (p) => this.report({ ...p, where: `world.unit.${p.where}` }));
+    this.measures = worldSpec?.scene != null && (unit !== null || worldSpec.scene.time !== null) ? new Measures(this.env) : null;
+    this.joints = jointsOf(worldSpec);
     const globalNames = new Set(this.known);
     /* Was über Dinge zusammenfasst (`all(belka, abs(mom) < tol)`), nennt ihre Namen — das ganze Bild kennt sie darum auch. */
     for (const k of worldSpec?.kinds ?? []) {
@@ -228,11 +263,15 @@ export class Program {
       const dynamic = new Set<string>([...stateNames, 't']);
       for (const l of this.lets) if (l.expr.reads.some((r) => dynamic.has(r))) dynamic.add(l.name);
       this.preLets = this.lets.filter((l) => dynamic.has(l.name) && !l.expr.reads.includes('#world'));
-      this.world = new World(worldSpec, this.env, globalNames, (p) => this.report(p), { fixed: options.fixed, random, dynamic });
+      this.world = new World(worldSpec, this.env, globalNames, (p) => this.report(p), { fixed: options.fixed, random, dynamic, functions: this.functions, measures: this.measures });
+      this.world.before = () => { for (const l of this.preLets) this.env[l.name] = l.expr.run(this.env); };
     }
 
-    const worldMoves = this.world !== null && worldSpec!.kinds.some((k) => k.state.length > 0);
+    /* 2026-12-20 — a scene with equations needs a clock only when something in it depends on time. */
+    const scene = this.world?.scene ?? null;
+    const worldMoves = this.world !== null && (scene?.computes === true ? scene.moves : worldSpec!.kinds.some((k) => k.state.length > 0));
     this.sim = sim !== null && (stateNames.length > 0 || worldMoves) ? sim : null;
+    if (scene !== null) scene.timeless = this.sim === null;
     if (this.sim !== null) {
       for (const s of this.sim.state) {
         if (!stateNames.includes(s.name)) continue;
@@ -258,9 +297,9 @@ export class Program {
 
     this.rules = (live?.rules ?? []).map((spec, i) => ({
       spec,
-      when: this.compile(spec.when, `rules[${i}].when`) ?? ZERO,
+      when: this.compile(spec.when, `rules[${i}].when`, [], true) ?? ZERO,
       set: this.assigns(spec.set, `rules[${i}].set`),
-      say: spec.say === '' ? null : this.compileText(spec.say, `rules[${i}].say`),
+      say: spec.say === '' ? null : this.compileText(spec.say, `rules[${i}].say`, true),
       armed: true,
       fired: false,
       since: null
@@ -277,16 +316,20 @@ export class Program {
     if (this.sim !== null) {
       const watched = [...this.rules.flatMap((r) => r.when.reads), ...this.events.flatMap((e) => e.when.reads)];
       for (const name of this.depsOf(watched)) if (this.varBy.has(name)) this.initDeps.add(name);
+      /* 2026-12-20 — parts with equations: a value changes the parts as they are now (turn a knob, and the lamp dims), it does not begin anew. */
+      if (scene?.computes === true) this.initDeps.clear();
     }
 
     for (const c of this.controls) {
       if ('var' in c && !this.varBy.has(c.var)) this.report({ where: `controls (${c.type})`, error: tIn(appLang(), 'pageMotion.run.noVar', { name: c.var }), source: c.var, at: 0 });
     }
-    this.controlValues = this.controls.map((c) => (c.type === 'readout' ? this.compile(c.value, `controls (readout „${c.label}")`) : null));
+    this.controlValues = this.controls.map((c) => (c.type === 'readout' ? this.compile(c.value, `controls (readout „${c.label}")`, [], true) : null));
     this.controlSets = this.controls.map((c) => (c.type === 'button' ? this.assigns(c.set, `controls (button „${c.label}")`) : []));
     this.controlShows = this.controls.map((c, i) => (c.show === null ? null : this.compile(c.show, `controls[${i}].show`)));
     if (this.predict !== null) this.predictSay = this.compileText(this.predict.say, 'predict.say');
-    if (worldSpec !== null && worldSpec.hint !== '') this.hintSay = this.compileText(worldSpec.hint, 'world.hint');
+    if (options.goal !== undefined && options.goal !== '') this.goal = this.compile(options.goal, 'goal', [], true);
+    this.wanted = (options.measure ?? []).map((source, i) => this.compile(source, `measure[${i}]`, [], true));
+    if (worldSpec !== null && worldSpec.hint !== '') this.hintSay = this.compileText(worldSpec.hint, 'world.hint', true);
 
     /* Die Aufgabe ziehen — erst jetzt, da alles übersetzt ist (ihre Bedingungen lesen die Welt, das Ziel die Regeln). */
     this.plan = new TaskPlan(live?.task ?? null, this);
@@ -295,6 +338,7 @@ export class Program {
     if (options.replay !== undefined && options.replay !== null && this.world !== null) {
       /* Jedes geänderte Ding ein Zug — eine Antwort mit zu vielen Zügen bricht eine Regel wie `edits <= 2`. */
       this.env.edits = this.world.replay(options.replay);
+      if ((options.replay.acts ?? []).length > 0) this.script = { acts: options.replay.acts!, before: this.world.snapshot(true) };
       this.restart();
     }
     if (this.world !== null) this.workshop = new Workshop(this, this.world);
@@ -319,21 +363,28 @@ export class Program {
    * mit 0 für jeden unbekannten Namen, damit ein Tippfehler nicht das ganze
    * Bild leer lässt.
    */
-  compile(source: string, where: string, extra: readonly string[] = []): Expr | null {
+  compile(source: string, where: string, extra: readonly string[] = [], back = false): Expr | null {
     const own = extra.length === 0 ? this.known : new Set([...this.known, ...extra]);
-    const made = compile(source, { known: (name) => own.has(name), kinds: this.kindNames });
+    const made = compile(source, { known: (name) => own.has(name), kinds: this.kindNames, functions: this.functions, joints: this.joints, ...this.lookBack(back) });
     if (!isExprError(made)) {
       if (made.reads.includes('time')) this.usesTime = true;
       return made;
     }
     this.report({ where, error: made.error, source: made.source, at: made.at });
-    const loose = compile(source, { kinds: this.kindNames });
+    const loose = compile(source, { kinds: this.kindNames, functions: this.functions, joints: this.joints });
     return isExprError(loose) ? null : loose;
   }
 
+  /** 2026-12-20 — `max(led1.i)`, `period(u)`, `happened(damaged)`: in goals and displays the words look back over time (`scene/measure.ts`). */
+  private lookBack(back: boolean): Pick<CompileOptions, 'measure'> {
+    const { measures } = this;
+    if (!back || measures === null) return {};
+    return { measure: { arity: MEASURES, make: (name: string, args: readonly ((env: Env) => Val)[], nested: boolean) => measures.make(name, args, nested, () => [this.env]) } };
+  }
+
   /** Ein Text mit `{…}` darin. */
-  compileText(source: string, where: string): Expr | null {
-    const made = compileText(source, { known: (name) => this.known.has(name), kinds: this.kindNames });
+  compileText(source: string, where: string, back = false): Expr | null {
+    const made = compileText(source, { known: (name) => this.known.has(name), kinds: this.kindNames, functions: this.functions, joints: this.joints, ...this.lookBack(back) });
     if (!isExprError(made)) {
       if (made.reads.includes('time')) this.usesTime = true;
       return made;
@@ -343,9 +394,10 @@ export class Program {
   }
 
   /** 2026-10-18 — ein Ausdruck in einem Ding der Welt (die Teile einer Art): mit den Namen der Dinge. */
-  compileThing(source: string, where: string, extra: readonly string[] = [], text = false): Expr | null {
+  compileThing(source: string, where: string, extra: readonly string[] = [], text = false, kind?: string): Expr | null {
     if (this.world === null) return text ? this.compileText(source, where) : this.compile(source, where, extra);
-    const made = text ? this.world.compileText(source, where) : this.world.compile(source, where, extra);
+    const within = this.world.within(kind);
+    const made = text ? this.world.compileText(source, where, extra, within) : this.world.compile(source, where, extra, within);
     if (made !== null && made.reads.includes('time')) this.usesTime = true;
     return made;
   }
@@ -403,12 +455,19 @@ export class Program {
     return this.varBy.get(name);
   }
 
+  /** EINEN WERT SETZEN — von einem Schieber, einem Ziehen: was über die Zeit gemessen wurde, beginnt neu. */
+  set(name: string, value: number): boolean {
+    const done = this.put(name, value);
+    if (done) this.rebuilt();
+    return done;
+  }
+
   /**
-   * EINEN WERT SETZEN — von einem Schieber, einem Ziehen, einer Regel. Hängt der
+   * … auch von einer Regel. Hängt der
    * Anfang der Simulation daran, beginnt sie von vorn (steht sie noch am Anfang:
    * der Anfang folgt). Gibt zurück, ob sich etwas geändert hat.
    */
-  set(name: string, value: number): boolean {
+  private put(name: string, value: number): boolean {
     const spec = this.varBy.get(name);
     if (spec !== undefined) {
       const next = this.fit(spec, value);
@@ -540,6 +599,7 @@ export class Program {
   begin(random: () => number, fixed: Readonly<Record<string, number>>): void {
     this.evalLets(this.lets);
     this.world?.startWith(random, fixed);
+    this.pending = [];
     this.initState();
     this.world?.evalLets('all');
     if (this.world?.scene?.compute() === true) this.world.evalLets('all');
@@ -584,6 +644,22 @@ export class Program {
     this.quietFor = 0;
   }
 
+  /** 2026-12-20 — a little further, then stand still (the learner looks at one moment after the other): a twentieth of a second at the chosen speed. */
+  single(): void {
+    if (this.sim === null || this.held) return;
+    if (this.status === 'ended') this.restart();
+    this.sleeping = false;
+    this.quietFor = 0;
+    this.status = 'running';
+    const { dt } = this.sim;
+    const steps = Math.max(1, Math.round(0.05 * this.sim.speed * this.pace / dt));
+    for (let i = 0; i < steps && this.status === 'running'; i += 1) this.stepOnce(dt);
+    if (this.status === 'running') this.status = 'paused';
+    this.changed.add('t');
+    for (const g of this.grows) this.changed.add(g.name);
+    this.settle();
+  }
+
   /** Läuft etwas, das jedes Bild neu gezeichnet werden muss — auch eine Regel, die auf ihr `for` wartet? */
   busy(clock: boolean): boolean {
     return this.status === 'running' || (clock && this.usesTime) || this.rules.some((r) => r.since !== null && r.armed && r.spec.for > 0);
@@ -598,6 +674,10 @@ export class Program {
 
   /** Von vorn: t = 0, der Anfang aus den Werten, die Regeln wieder scharf, die Spuren leer (der Bau einer Welt bleibt). */
   restart(): void {
+    const { script, world } = this;
+    if (script !== null) world!.restore(script.before);
+    /* What was poured before this beginning stays poured: played again, it comes before the beginning too. */
+    else if (world !== null && world.acts.length > 0) world.acts = world.acts.map((a) => ({ ...a, t: -1 }));
     this.status = 'ready';
     this.sleeping = false;
     this.quietFor = 0;
@@ -612,6 +692,76 @@ export class Program {
     this.saidNow = null;
     if (this.world !== null) this.world.said = null;
     for (const reset of this.resetters) reset();
+    /* 2026-12-20 — the equations of a scene at the beginning; and what was done with its parts, when it is played again. */
+    const scene = this.world?.scene ?? null;
+    if (scene?.computes === true) { scene.compute(); this.world!.evalLets('all'); this.evalLets(this.lets); }
+    if (script !== null) this.again(script.acts);
+    this.measures?.reset();
+    scene?.trace();
+  }
+
+  /** 2026-12-20 — actions to be done (again): those before the beginning, then the others when their moment comes. */
+  private again(acts: readonly ActShot[]): void {
+    const sorted = [...acts].sort((a, b) => a.t - b.t);
+    this.world!.acts = [];
+    this.pending = sorted.filter((a) => a.t < 0);
+    if (this.pending.length > 0) { this.due(); this.initState(); this.world!.evalLets('all'); this.world!.scene?.compute(); this.world!.evalLets('all'); this.evalLets(this.lets); }
+    this.pending = sorted.filter((a) => a.t >= 0);
+    this.due();
+  }
+
+  private due(): void {
+    if (this.pending.length === 0) return;
+    const { world } = this;
+    if (world === null || world.actions === null) { this.pending = []; return; }
+    let any = false;
+    while (this.pending.length > 0 && (this.sim === null || this.pending[0]!.t <= toNum(this.env.t) + 1e-9)) {
+      const act = this.pending.shift()!;
+      const a = world.get(act.a);
+      const b = act.b === undefined ? null : world.get(act.b) ?? null;
+      if (a !== undefined && (act.b === undefined || b !== null) && world.actions.run(act.name, a, b, act.value ?? null)) any = true;
+    }
+    if (any) { world.evalLets('all'); world.scene?.compute(); world.evalLets('all'); this.evalLets(this.lets); }
+  }
+
+  /** Which step of the scene's own steps was reached last (what is done in it is done). */
+  private atStep = -1;
+
+  /**
+   * 2026-12-20 — A STEP OF THE SCENE (`world.steps`): what the teacher does in it — connects, pours, sets — is done. Going on it
+   * is done to the scene as it stands; going back begins at the beginning, every step on the way for a moment. Gives
+   * whether anything was done.
+   */
+  sceneStep(i: number): boolean {
+    const steps = this.world?.scene?.spec.steps ?? [];
+    if (this.world === null || i === this.atStep || !steps.some((s) => s.deeds !== null || s.pace !== null || s.run !== null)) return false;
+    if (i < this.atStep) {
+      this.world.reset();
+      for (const v of this.vars) if (!(v.name in this.given)) this.put(v.name, v.value);
+      this.pace = 1;
+      this.rebuilt();
+      this.restart();
+      if (this.sim?.auto === true) this.status = 'running';
+      this.atStep = -1;
+    }
+    while (this.atStep < Math.min(i, steps.length - 1)) {
+      this.atStep += 1;
+      const s = steps[this.atStep]!;
+      if (s.deeds !== null) { applyDeeds(this, s.deeds, true); this.rebuilt(); }
+      if (s.pace !== null) this.pace = s.pace;
+      if (s.run !== null) this.act(s.run ? 'run' : 'pause');
+      this.wake();
+      this.settle();
+      if (this.atStep < i && this.sim !== null && this.status === 'running') for (let k = 0; k < Math.ceil(STEP_SECONDS / this.sim.dt) && this.status === 'running'; k += 1) this.stepOnce(this.sim.dt);
+    }
+    return true;
+  }
+
+  /** 2026-12-20 — the parts are others now (a wire, a value): what was measured over time begins anew. */
+  rebuilt(): void {
+    this.script = null;
+    this.measures?.reset();
+    if (this.world?.scene != null) this.world.scene.marks.stale = true;
   }
 
   private initState(): void {
@@ -639,14 +789,19 @@ export class Program {
       this.changed.add('time');
     }
     if (this.status !== 'running' || this.sim === null || seconds <= 0 || this.held) return;
-    const dt = this.sim.dt;
-    this.carry += seconds * this.sim.speed;
+    const speed = this.sim.speed * this.pace;
+    const unit = this.world?.scene?.computes === true;
+    /* In slow motion a scene with equations takes smaller steps — still the same on every device. */
+    const dt = unit && speed < 1 ? this.sim.dt * Math.max(speed, 0.01) : this.sim.dt;
+    this.carry += seconds * speed;
     let steps = 0;
+    const begun = unit ? Date.now() : 0;
+    this.behind = false;
     while (this.carry >= dt && this.status === 'running') {
       this.stepOnce(dt);
       this.carry -= dt;
       steps += 1;
-      if (steps >= MAX_STEPS_PER_CALL) { this.carry = 0; break; }
+      if (steps >= MAX_STEPS_PER_CALL || (unit && Date.now() - begun > FRAME_BUDGET)) { this.behind = this.carry >= dt; this.carry = 0; break; }
     }
     if (steps > 0) {
       this.changed.add('t');
@@ -694,12 +849,21 @@ export class Program {
     this.world?.writeState(from, g);
   }
 
+  /** 2026-12-20 — within a step: the solver goes in smaller pieces where something moves fast — what is measured and traced sees them. */
+  private readonly watch = (): void => {
+    if (this.measures?.any !== true && (this.world?.spec.scene?.scopes.length ?? 0) === 0) return;
+    this.evalLets(this.lets);
+    this.measures?.sample();
+    this.world?.scene?.trace();
+  };
+
   /** Ein Schritt Runge-Kutta (vierter Ordnung), dann Ereignisse, Ende, Regeln, Spuren. */
   private stepOnce(dt: number): void {
     const n = this.sized();
     const env = this.env;
     const t = toNum(env.t);
     const { y0, yt, k1, k2, k3, k4 } = this;
+    const scene = this.world?.scene?.computes === true ? this.world.scene : null;
     this.readY(y0);
     this.rates(t, y0, k1);
     for (let j = 0; j < n; j += 1) yt[j] = y0[j] + (dt / 2) * k1[j];
@@ -726,7 +890,16 @@ export class Program {
     this.writeY(yt);
     env.t = t + dt;
     if (this.headless) this.ruleClock += dt;
-    if (this.world !== null) {
+    let moved = 0;
+    if (scene !== null) {
+      /* 2026-12-20 — the parts of a scene: their equations, events and states as one step (`scene/run.ts`, `scene/unit.ts`). */
+      env.t = t;
+      const before = scene.unit;
+      if (!scene.advance(dt, this.watch)) this.status = 'paused';
+      moved = before === scene.unit && before !== null ? before.moved / dt : Infinity;
+      if (this.pending.length > 0) this.due();
+      if (this.world!.said !== null) { this.saidNow = { ...this.world!.said, goal: false }; this.world!.said = null; }
+    } else if (this.world !== null) {
       this.world.touchState();
       this.world.evalLets('dynamic');
       this.world.events();
@@ -748,7 +921,9 @@ export class Program {
     this.readY(yt);
     let most = 0;
     for (let j = 0; j < n; j += 1) most = Math.max(most, Math.abs(yt[j] - y0[j]));
-    this.quietFor = most / dt < QUIET_RATE ? this.quietFor + dt : 0;
+    this.quietFor = most / dt < QUIET_RATE && moved < REST_RATE && this.pending.length === 0 && scene?.waiting() !== true ? this.quietFor + dt : 0;
+    if (this.measures !== null) this.measures.sample();
+    this.world?.scene?.trace();
 
     if (this.until !== null && truth(this.until.run(env))) this.status = 'ended';
     if (toNum(env.t) >= (this.sim?.max ?? Infinity)) this.status = 'ended';
@@ -768,7 +943,7 @@ export class Program {
     const values = set.map((a) => toNum(a.expr.run(this.env)));
     set.forEach((a, i) => {
       const spec = this.varBy.get(a.name);
-      if (spec !== undefined) this.set(a.name, values[i]);
+      if (spec !== undefined) this.put(a.name, values[i]);
       else if (Number.isFinite(values[i])) { this.env[a.name] = values[i]; this.changed.add(a.name); }
     });
     this.evalLets(this.lets);
@@ -800,9 +975,27 @@ export class Program {
   settle(): void {
     this.world?.evalLets('all');
     /* 2026-12-18 — the scene's kernel (only when its input changed), then what reads its results. */
-    if (this.world?.scene?.compute() === true) this.world.evalLets('all');
+    if (this.world?.scene?.compute() === true) { this.world.evalLets('all'); this.measures?.sample(); }
     this.evalLets(this.lets);
+    this.mark();
+    if (this.world?.said != null) { this.saidNow = { ...this.world.said, goal: false }; this.world.said = null; }
     this.applyRules();
+  }
+
+  /** 2026-12-20 — right, wrong, not yet: worked out again, and counted (`nright`, `nwrong`, `nopen`, `nchecks`). */
+  private mark(): void {
+    const marks = this.world?.scene?.marks;
+    if (marks === undefined || !marks.any || !marks.update()) return;
+    const { right, wrong, open, all } = marks.counts;
+    for (const [name, n] of [['nright', right], ['nwrong', wrong], ['nopen', open], ['nchecks', all]] as const) if (this.env[name] !== n) { this.env[name] = n; this.changed.add(name); }
+    this.changed.add('#marks');
+    this.evalLets(this.lets);
+  }
+
+  /** 2026-12-20 — „Check": say now what is right, wrong, still open. */
+  checkMarks(): void {
+    this.world?.scene?.marks.check();
+    this.changed.add('#marks');
   }
 
   /** Ein Knopf oder ein angetippter Teil: Werte setzen (übersetzt mit `prepare`), tun, weiter. */
@@ -895,6 +1088,56 @@ export class Program {
     }
     if (this.status === 'running') this.status = 'ended';
     return this.reached;
+  }
+
+  /**
+   * 2026-12-20 — A SCENE FROM THE BEGINNING FOR SO MANY SECONDS, without a picture (an answer checked, a drawing tried): the
+   * parts as good as new, what was done with them done again in its time. What is measured over time counts from `after`
+   * on (the swinging in is over). Gives how far it got.
+   */
+  runFor(seconds: number, after = 0, budget = Infinity): number {
+    this.headless = true;
+    this.ranOut = false;
+    const begun = Date.now();
+    this.env.held = 0;
+    this.instant = this.sim === null;
+    this.restart();
+    this.settle();
+    if (this.sim === null) return 0;
+    /* Where something is poured, the time counts from the last of it. */
+    const last = this.pending[this.pending.length - 1];
+    const end = Math.min(HEADLESS_SECONDS, last === undefined ? seconds : last.t + seconds);
+    this.status = 'running';
+    const { dt } = this.sim;
+    let settled = after <= 0;
+    for (let steps = 0; this.status === 'running' && toNum(this.env.t) < end - dt / 2 && steps < MAX_STEPS_HEADLESS; steps += 1) {
+      this.stepOnce(dt);
+      if (!settled && toNum(this.env.t) >= after - dt / 2) { settled = true; this.measures?.reset(); }
+      /* At rest, with nothing left to wait for: the rest of the time changes nothing. */
+      if (this.quietFor >= QUIET_FOR * 2 && this.measures?.any !== true) break;
+      if (budget !== Infinity && steps % 16 === 0 && Date.now() - begun > budget) { this.ranOut = true; break; }
+    }
+    if (this.status === 'running') this.status = 'paused';
+    this.settle();
+    return toNum(this.env.t);
+  }
+
+  /** On from here for so many seconds (a check that goes through the steps of a scene) — only while the time runs. */
+  goOn(seconds: number): void {
+    if (this.sim === null) return;
+    this.wake();
+    for (let k = 0; k < Math.ceil(seconds / this.sim.dt) && this.status === 'running'; k += 1) this.stepOnce(this.sim.dt);
+    this.settle();
+  }
+
+  /** The values given at the beginning (`measure`), as they are now. */
+  measured(): (Val | null)[] {
+    return this.wanted.map((e) => (e === null ? null : e.run(this.env)));
+  }
+
+  /** Does the condition given at the beginning (`goal`) hold now? `null`: none was given, or it cannot be read. */
+  goalHolds(): boolean | null {
+    return this.goal === null ? null : truth(this.goal.run(this.env));
   }
 }
 

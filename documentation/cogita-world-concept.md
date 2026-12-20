@@ -1,6 +1,6 @@
 # Cogita worlds — the world model (concept)
 
-The owner's concept, 2026-12-18 (Part B of the spec "the new map becomes the only map, the world model and the scene module"). It is the reference for all later work. As built: [world-model-and-scenes-report.md](world-model-and-scenes-report.md).
+The owner's concept, 2026-12-18 (Part B of the spec "the new map becomes the only map, the world model and the scene module"). It is the reference for all later work. As built: [world-model-and-scenes-report.md](world-model-and-scenes-report.md). Amended 2026-12-20 (owner): question paths and their signposts are removed; a story states what it needs and what it introduces; one path per tower, no repetition at its end.
 ## B1. Principle
 A world is a territory of knowledge that the learner conquers, and conquering always means showing knowledge. Everything in a world serves one of four purposes: it **measures**, **teaches**, **gives meaning**, or **asks for application**. The map helps decide what comes next.
 
@@ -19,7 +19,7 @@ Five rules:
 | Meaning | Helper (story or lesson) | What is it for, how does it connect? | A route through many towers, also across regions; introduces, tells, connects | Bound questions count for their groups | A small person walking between its towers, a trail of light |
 | Application | Challenge (lab, workshop) | Can I use it? | Real material, one question, evidence, interpretation, decision | Every solved task is evidence for its groups | Fortress on a hill, seals, defenders |
 
-**Orientation** is not a role of knowledge. It is the decision aid on top: the map with regions and badges, the lenses, the tower as a station ("Tu się zatrzymują"), the signposts (question paths: one real question through 3–8 towers) and the **situations** (two or three things the learner can react to now).
+**Orientation** is not a role of knowledge. It is the decision aid on top: the map with regions and badges, the lenses, the tower as a station ("Tu się zatrzymują") and the **situations** (two or three things the learner can react to now).
 
 **Story and lesson are one structure.** Every step has two channels: the **seen** channel (picture, slide or question) and the **said** channel (the narration). When the learner is alone, the said channel is read aloud or shown under the step. In class, it is the teacher's note. Class votes never count for the individual.
 
@@ -39,7 +39,7 @@ The world stores only one thing about the learner: **evidence per question group
 |---|---|---|---|
 | Use knowledge to conquer | Attack on a region, battle for a tower | Timed questions, from the top down; a win at the top also conquers the towers below | Towers fall, territory colours, rank rises |
 | Gain new knowledge | Explanation path (training), helper, lesson | Slide and question, help after a mistake; a story introduces and connects | The tower is "met"; it is conquered only with the next evidence elsewhere |
-| Understand better | Tower as station, traps, signposts, fortress | The same tower in another context; named misconceptions; one real question; application shows gaps | New lines and transfers become visible |
+| Understand better | Tower as station, traps, stories, fortress | The same tower in another context; named misconceptions; one real question; application shows gaps | New lines and transfers become visible |
 | Apply | Fortress (lab, workshop) | Real data or sources; a decision with reasons | Seals break, walls fall, the flag flies |
 | Hold | Situation "Defence" (review) | A short round with the fading groups | Colour comes back, the rank holds |
 
@@ -109,7 +109,7 @@ Every subject has its own rank, and so does every region below it. The profile s
 Every game element is a learning act in another form. No points that do not come from knowledge. The mechanics serve three needs: **competence, free choice, belonging**.
 - **The fortress:** every **seal** belongs to a tower the lab needs. Every **defender** is a question group that checks one task of the lab, and it comes from its tower. Conquered towers send no defenders, so whoever conquers the towers first has it easier. When all seals are broken, the walls fall. **Storming directly is always possible.** A win in the lab also defeats the groups in the towers. Whatever stays wrong withdraws into its tower and shows exactly where the gap is. Every task is bound to a question group, and its result can be checked by the computer.
 - **Helpers:** a group of characters belongs to the world. It is freed once and then travels over the island. Speech bubbles stand where its next story begins. If prior knowledge is missing, the bubble waits in grey with "najpierw: …". A finished story opens the next one; tickets rule the order. The teacher is such a figure too, and lessons appear as the teacher's bubbles.
-- **What deepens learning:** a prediction before every attack; defusing traps (every named misconception (mistake tag) is a trap, and avoiding it several times defuses it); a chronicle (album of side knowledge from stories); signposts as quests (one real question, with the answer as a find at the end); characters that react to won battles with one sentence; a friendly streak (one situation a day, rest days do not break it).
+- **What deepens learning:** a prediction before every attack; defusing traps (every named misconception (mistake tag) is a trap, and avoiding it several times defuses it); a chronicle (album of side knowledge from stories); characters that react to won battles with one sentence; a friendly streak (one situation a day, rest days do not break it).
 - **Guardrails:** no punishment; no random rewards, and no leaderboards against others by default; learning is calm and conquering is exciting: explanation paths have no clock; short sessions; "reduced motion" and the simple graphics are respected.
 
 ## B9. What the author gives, what the app computes
@@ -142,5 +142,5 @@ Prerequisites that point to an earlier subregion are **not** an error; that is t
 5. The attack engine: adaptive and bounded; timed with the `time` factor and a speed bonus; one question per subregion first in big regions; with the prediction and the honest result; placement by self-rating at first entry. Also the battle for a tower, with its size shown before it starts.
 6. Situations: two or three per visit, e.g. defence, ready to attack, next story part, or rank wobbles.
 7. Settings keys from B10. Updated MCP guides (`guide-good-world`, `weltkarte-AI` / `guide-world-map`, `knowledge-base`) and import checks.
-**Should, if the musts are done:** fortress seals and defenders driven by the engine; defusing traps; the chronicle; signposts as quests; the friendly streak.
+**Should, if the musts are done:** fortress seals and defenders driven by the engine; defusing traps; the chronicle; the friendly streak.
 **Later, do not build:** progress transfer between worlds; leaderboards.

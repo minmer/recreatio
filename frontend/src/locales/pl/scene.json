@@ -51,5 +51,50 @@
     "power": "Moc",
     "level": "Poziom",
     "state": "Stan"
+  },
+  "box": {
+    "label": "Skrzynka z częściami",
+    "hint": "Stuknij część, a potem miejsce, w którym ma leżeć — albo przeciągnij ją tam.",
+    "held": "Teraz stuknij miejsce dla tej części.",
+    "left": "zostało {n}",
+    "value": "Wartość: {name}",
+    "noPlace": "Tutaj nie ma miejsca dla tej części."
+  },
+  "tools": {
+    "label": "Wybrana część: {name}",
+    "renew": "Wymień na nową",
+    "turn": "Obróć",
+    "put": "Włóż do …",
+    "toBox": "Z powrotem do skrzynki"
+  },
+  "check": {
+    "button": "Sprawdź",
+    "right": "{n} z {all} dobrze",
+    "wrong": "błędnie: {n}",
+    "open": "puste: {n}",
+    "missing": "brakujące połączenia: {n}"
+  },
+  "run": {
+    "label": "Czas",
+    "start": "Uruchom",
+    "pause": "Pauza",
+    "step": "Jeden krok",
+    "begin": "Od początku",
+    "pace": "Tempo",
+    "pace1": "20× wolniej",
+    "pace2": "5× wolniej",
+    "pace3": "Czas rzeczywisty",
+    "pace4": "3× szybciej",
+    "behind": "To urządzenie liczy wolniej, niż płynie czas — zegar pokazuje czas obliczony."
+  },
+  "field": {
+    "write": "Wpisz tutaj: {name}",
+    "choose": "wybierz …"
+  },
+  "scope": {
+    "label": "Przebieg w czasie",
+    "now": "teraz",
+    "min": "najmniej",
+    "max": "najwięcej"
   }
 }

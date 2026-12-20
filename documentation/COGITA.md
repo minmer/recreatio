@@ -576,8 +576,9 @@ base without the keys (the gauge then has exactly its old fields — `app-implie
 The owner's answers to the intake of guide-good-world 1.0a (who learns, what they bring, the source at hand, alone or in a class,
 what for): free text, at most 4 000 characters (`AUDIENCE_MAX`), Settings → „Dla kogo i w jakiej sytuacji” (`AudienceSetting` in
 `CogitaSettings.tsx`). The app computes nothing from it; import/export keep it, `get_knowledge_setup` returns it (`SETUP_SETTINGS`,
-backend `SettingsKept`). A `"predict": true` step on a flow with `"use": "self"` is the opening task of guide 1.6: `mountain.ts`
-does not require it on every road and `worldChecks.ts` does not count it as a class question.
+backend `SettingsKept`). A `"predict": true` step on a flow with `"use": "self"` is a first task that does not count (older worlds had one at the
+opening; guide 1.6 no longer asks for it): `mountain.ts` does not require it on every road and `worldChecks.ts` does not count it
+as a class question.
 
 ### 6.6 Variant groups (2026-12-06, `variants.ts`)
 
@@ -2190,19 +2191,20 @@ a weight (`must` / `should` / `info`), the entity, tower and path with lasting n
 nothing. Writers see it in Wiedza → „Do zrobienia" → „Kontrola świata" (`WorldChecksPanel.tsx`); AI assistants get the same
 list from MCP `get_world_checks` (since 2026-12-06 computed in the writer's browser with the AI snapshot, `setup.worldChecks` in `aiSnapshot.ts`, and only filtered and paged by the server; the bundle `importCheck/server.ts` `recreatioWorldChecks` under Jint remains the fallback for small old snapshots).
 It reuses the map's model (towers from the `"style": "world"` view, lines and tickets from `linesOf`), the story path
-(`storyPath`: slides and questions in a row per part, help steps never count; the last asking part is the closing block),
+(`storyPath`: slides and questions in a row per part, help steps never count),
 the import preview's flow messages (`flowIssues`, now exported with the flow and step), `pathWarnings`, the slide,
 generator, drawing, landscape and cross-world lints, and the map's notes for authors (`map.*`). Its own codes:
-`question.flash` (must), `question.noExplanation` (a form without options and without "explanation"), `question.noExplainSlide` (a tower question without "explain"), `path.noOpening` (a self-study path of a unit whose first step is not a `choice` with `of` and `hold: true`), `path.wrongSameAsRight` (a question step whose `wrong` reaches the `right` step, without `onWrong`/`retry`), `path.helpRepeatsMain` (a remedial step showing a main-path slide of the same flow) — all should, 2026-12-06 — `question.untaught` (no slide teaches the tower or a tower in its base; info when the base has
+`question.flash` (must), `question.noExplanation` (a form without options and without "explanation"), `question.noExplainSlide` (a tower question without "explain"), `path.wrongSameAsRight` (a question step whose `wrong` reaches the `right` step, without `onWrong`/`retry`), `path.helpRepeatsMain` (a remedial step showing a main-path slide of the same flow) — all should, 2026-12-06 — `question.untaught` (no slide teaches the tower or a tower in its base; info when the base has
 presentation stories, whose scenes it cannot see), `question.noTower`, `question.noFeedback`, `tower.noCore`,
 `tower.fewVote` (< 2 questions `one` with ≥ 4 options, every wrong one tagged), `tower.longConquest` (a conquest run asks > 12 units — groups or ungrouped questions), `tower.longestCorrect` (> 30 % of ≥ 4
 `one` questions), `slide.long` (> 130 words of `blocks`/`markup`; info since 2026-12-06 — story slides may be longer; `tower.positions` was removed: the app shuffles the options),
-`path.severalTowers` (per branch), `path.slidesInRow` (> 3), `path.questionsInRow` (> 2 outside the closing block),
-`path.longClosing` (> 4), `path.noQuestions`, `line.ticket` (the unit requires a tower outside the first tower's base),
+`path.severalTowers` (per branch), `path.slidesInRow` (> 3), `path.questionsInRow` (> 2),
+`path.roads` (2026-12-20: 2–3 roads to one tower info, more should; help ways never count), `path.repeatsAtEnd` (2026-12-20: a `review`
+step, or a question / another one of its group that the path already asked, at its end), `path.noQuestions`, `line.ticket` (the unit requires a tower outside the first tower's base),
 `fork.labelLong` / `fork.hintLong` (the preview's own sentences about them are dropped), `mistakeTag.noHelp` (no
 `byTag`/`wrong:<tag>` in the path that asks it; since 2026-12-10 only for questions of the main teaching line —
-`teachingSteps` in `worldChecks.ts`: not remedial steps, not the opening try reached before any non-remedial slide, not the
-closing checks that lie on every road and have no slide after them; a flow without slides counts every question), `mistakeTag.nearDuplicate` / `mistakeTag.usedOnce`, `tag.usedOnce` /
+`teachingSteps` in `worldChecks.ts`: not remedial steps, not the opening try reached before any non-remedial slide;
+since 2026-12-20 the last questions of a path count too — they belong to its last portion; a flow without slides counts every question), `mistakeTag.nearDuplicate` / `mistakeTag.usedOnce`, `tag.usedOnce` /
 `tag.nearDuplicate` (map tags), `levels.standard` (info, compared with `RECOMMENDED_LEVELS`), `feedback.open`.
 `map.unreachableSteps` (2026-12-10) means no way at all from the start over any exit (choice options, wrong/wrong:<tag>, partial,
 retry, the steps `onWrong`/`retry` expand to, and through the help) — not "off the drawn line". The import preview names an
@@ -2271,10 +2273,10 @@ code opens at once, full screen for the projector, with a live count of who join
 - **Chosen on the map** (2026-11-24, `worldmap/ClassSelect.tsx`): ☰ → „Widoczne dla klasy…" (who writes the base and leads classes of it)
   or „Wybierz na mapie" in the editor (hand-off via sessionStorage `cg-wm-select`) opens selection mode on the whole world, in every
   view mode (normal, full screen, page): a click toggles a tower, a path section (one branch of a fork alone), a fork (all its
-  branches), a signpost; „Ukryj całą opowieść" the last story; Wszystko / Nic / Cofnij / Zapisz / Anuluj. Hidden things stay drawn —
-  towers grey (`lit`), sections grey dashed (`hiddenLanes` in WorldPillars), signposts pale (`off`). Showing a tower adds its
+  branches); „Ukryj całą opowieść" the last story; Wszystko / Nic / Cofnij / Zapisz / Anuluj. Hidden things stay drawn —
+  towers grey (`lit`), sections grey dashed (`hiddenLanes` in WorldPillars). Showing a tower adds its
   missing prerequisites (said in a note). The model is `landscape.only` with `hidePlaces`, `hideFlows`, `hideSections`
-  (`{flow, step}` — the section's first step) and `hideSigns`; `classWorldInput` is the ONE computation for the class page and for
+  (`{flow, step}` — the section's first step); `classWorldInput` is the ONE computation for the class page and for
   the preview while choosing: `pruneFlow` drops everything from a hidden step on (a choice keeps its numbering via `_dropped`, a
   choice without options or a cut trunk becomes an end, a detour into a vanished story is skipped), a tower outside cuts only the
   sections to it, then `restrictWorldInput` as before. The list editor keeps the map's exceptions.
@@ -2306,11 +2308,10 @@ From a class card („Zaplanuj lekcję") or from the map in teacher mode („Pro
   learner) — the real progress of the students is not read (it is sealed per student; a lesson should fit the whole class).
   Each travelled story once (`path`, the first section from its beginning, a later one from its start step), each conquered tower
   (`tower`); reviews fall away.
-- **Edit**: untick (stays visible), add (a path, a deepening called by a path of the plan, a tower, a question path — its guided way
-  and closing questions), move ↑↓ (a warning when something stands before what it needs — `planWarnings`, no ban), remove what was
+- **Edit**: untick (stays visible), add (a path, a deepening called by a path of the plan, a tower), move ↑↓ (a warning when something stands before what it needs — `planWarnings`, no ban), remove what was
   added. Per tower: „tylko ścieżka" or „ścieżka + wieża" — the class answers the tower's questions (≤ 12) together.
-- **Parts of the lesson** (`lessonPartsOf`): a path → a story part `{flow, start?}`; path + tower or closing questions → a questions part
-  `{questions: [card keys], tower?|path?}` played by `QuestionsRound` in `LessonHost.tsx` with the same votes, distribution and class
+- **Parts of the lesson** (`lessonPartsOf`): a path → a story part `{flow, start?}`; path + tower → a questions part
+  `{questions: [card keys], tower?}` played by `QuestionsRound` in `LessonHost.tsx` with the same votes, distribution and class
   answer (B's tallies; students' first-round votes count for their progress, B4).
 - **Storage, no new structure**: a saved plan is a lesson session in the class area without code and link, held `paused`
   (`lessonApi.savePlan`, `isPlanSession`); its sealed `config` carries the parts and the plan (`plan`: start, target, items). „Zacznij
@@ -2583,7 +2584,7 @@ class sub-world, switchable to the whole base) and in Nauka → Więcej → „P
 
 - **Stream**: towers in world order (tag roots as groups), per tower its paths with their steps in story order (`storyPath`, each branch
   once), help steps after them (marked „pomoc"), then what hangs at the tower outside paths; selections: everything, group, tower, path,
-  all slides, all questions, question paths. Slides render with `SlideBody`; questions with options (✓ correct), tags, feedback per
+  all slides, all questions. Slides render with `SlideBody`; questions with options (✓ correct), tags, feedback per
   option, hints, explanation, about/needs, „Spróbuj odpowiedzieć" (AnswerInput → Verdict).
 - **Bar**: Oba / Slajdy / Pytania, „Tylko z uwagami" (world-check findings by entity + open feedback), counter with ↑ ↓ and j/k / arrows,
   print (renders all, then `window.print()` with print CSS). 50 items per page, more on scroll. Phone: the menu is a drawer.

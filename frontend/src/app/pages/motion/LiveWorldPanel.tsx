@@ -118,7 +118,8 @@ export function WorldMain({ program, selected, version, locked, cameras, predict
   const hint = program.hintText();
   return (
     <div className="lv-world-panel">
-      {given.length > 0 && given.length < world.ordered().length && (
+      {/* 2026-12-20 — in a scene of kits the fixed parts are many (every wire): the drawing shows them, no list. */}
+      {given.length > 0 && given.length < world.ordered().length && world.scene?.spec.unit == null && (
         <div className="lv-given" role="group" aria-label={t('pageMotion.world.givenGroup')}>
           <span className="lv-group-label"><Icon name="lock" />{t('pageMotion.world.given')}</span>
           {given.map((x) => (
@@ -151,7 +152,7 @@ export function WorldMain({ program, selected, version, locked, cameras, predict
           <Tool icon="history" label={t('pageMotion.world.reset')} w="reset" onClick={() => onAct({ type: 'reset' })} />
         </span>
         {/* Wer vermuten soll, hält die Welt mit dem Knopf zum Vermuten an und lässt sie los — ein eigenes „Pauza" bräuchte es dann nicht. */}
-        {program.sim !== null && program.predict === null && (
+        {program.sim !== null && program.predict === null && world.scene?.moves !== true && (
           <button type="button" className="wk-btn wk-btn-line" data-w="toggle" onClick={() => onAct({ type: 'toggle' })}>{t('pageMotion.world.pause')}</button>
         )}
         {camTools}

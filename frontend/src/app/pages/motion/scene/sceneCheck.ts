@@ -17,6 +17,10 @@
  *   scene.text.overlap     two texts of the scene overlap IN A STEP (shown things only, both inside the camera of the step)
  *   scene.text.cut         a text is cut off by the edge of the picture — at the camera of a step (zoom, focus)
  *   scene.text.small       a text of the scene is under 11 px when the drawing is 330 px wide
+ *   scene.kit              a kit that does not exist, a name two kits give differently, a kind or a behaviour nothing defines
+ *   scene.place            a card lies in (or is accepted by) something that is no place, or where its kind may not lie
+ *   scene.solved           a step of the solution that the learner could not do
+ *   scene.run              the scene cannot be computed further at some moment (`trial.ts`)
  * </code>
  * The texts are measured where `draw.ts` puts them (cards, number and state pills, relation words, callouts, the state of the
  * whole), for every step of `world.steps`, through `camera.ts` (the viewBox of each step), and for both sides of a comparison.
@@ -29,16 +33,18 @@ import { textBox } from '../axesLayout';
 import { Program } from '../liveRun';
 import { portRef, readKindScene, type KindScene, type StepSpec } from './model';
 import type { SceneRun } from './run';
+import type { Thing } from '../liveThings';
 import { calloutIn, compareDrawing, shownIn, stepCamera, thingBox } from './steps';
 import type { Box } from './camera';
 import { numberText } from './visual';
-import { solveNetwork } from './net';
+import { mergeKits } from './kits';
+import { solvedState, type SolvedSpec } from './solved';
 import { drawingOf, type Drawing } from '../drawing';
 
 export type SceneCode =
   | 'scene.port.duplicate' | 'scene.port.unknown' | 'scene.link.endMissing' | 'scene.link.pair' | 'scene.port.full'
   | 'scene.net.floating' | 'scene.net.short' | 'scene.net.open' | 'scene.net.singular' | 'scene.layout' | 'scene.step.unknown'
-  | 'scene.text.overlap' | 'scene.text.cut' | 'scene.text.small';
+  | 'scene.text.overlap' | 'scene.text.cut' | 'scene.text.small' | 'scene.kit' | 'scene.place' | 'scene.solved' | 'scene.run';
 
 /** The same shape as `LayoutProblem` of `drawingLayout.ts` (structural — no import cycle). */
 export interface SceneProblem {
@@ -78,22 +84,26 @@ const quote = (s: string) => `„${s.length > 40 ? `${s.slice(0, 39)}…` : s}�
 /* -- the document: ports and connections (raw JSON — the reader drops what is wrong) ------------------------------------------ */
 
 export function sceneStaticProblems(raw: unknown): SceneProblem[] {
-  const world = isObject(raw) ? raw.world : null;
-  if (!isObject(world)) return [];
+  const own = isObject(raw) ? raw.world : null;
+  if (!isObject(own)) return [];
+  const { world, notes } = mergeKits(own);
   const out: SceneProblem[] = [];
   const at = t('pageMotion.layout.atStart');
+  for (const n of notes) out.push({ code: 'scene.kit', a: n.name, b: n.kit, at, paths: ['world.kits', n.kit, n.name], message: t(`pageMotion.layout.scene.kit.${n.code}`, { name: n.name, kit: n.kit === '' ? 'world.extend' : n.kit }) });
+  const ownKinds = (Array.isArray(own.kinds) ? own.kinds : []).map((k) => (isObject(k) && typeof k.name === 'string' ? k.name.trim() : ''));
   interface KindInfo { readonly name: string; readonly scene: KindScene | null }
   const kinds = new Map<string, KindInfo>();
-  (Array.isArray(world.kinds) ? world.kinds : []).forEach((rawKind, i) => {
+  (Array.isArray(world.kinds) ? world.kinds : []).forEach((rawKind) => {
     if (!isObject(rawKind) || typeof rawKind.name !== 'string') return;
     const name = rawKind.name.trim();
+    const i = ownKinds.indexOf(name);
     const scene = readKindScene(rawKind);
     if (!kinds.has(name)) kinds.set(name, { name, scene });
     const seen = new Set<string>();
     for (const p of Array.isArray(rawKind.ports) ? rawKind.ports : []) {
       const pn = typeof record(p).name === 'string' ? String(record(p).name).trim() : '';
       if (pn === '') continue;
-      if (seen.has(pn)) out.push({ code: 'scene.port.duplicate', a: name, at, paths: [`world.kinds[${i}].ports`], message: t('pageMotion.layout.scene.portDuplicate', { kind: name, port: pn }) });
+      if (seen.has(pn)) out.push({ code: 'scene.port.duplicate', a: name, at, paths: [i < 0 ? `kits „${name}".ports` : `world.kinds[${i}].ports`], message: t('pageMotion.layout.scene.portDuplicate', { kind: name, port: pn }) });
       seen.add(pn);
     }
   });
@@ -107,6 +117,13 @@ export function sceneStaticProblems(raw: unknown): SceneProblem[] {
     things.push({ id: one.id.trim(), kind, index, raw: one });
   });
   const elements = new Map(things.filter((x) => x.kind.scene?.link == null).map((x) => [x.id, x]));
+  for (const x of things) {
+    const place = typeof x.raw.place === 'string' ? x.raw.place.trim() : '';
+    if (place === '') continue;
+    const slot = elements.get(place)?.kind.scene?.slot ?? null;
+    if (slot !== null && (slot.accepts.length === 0 || slot.accepts.includes(x.kind.name))) continue;
+    out.push({ code: 'scene.place', a: x.id, b: place, at, paths: [`world.things[${x.index}].place`], message: t(slot === null ? 'pageMotion.layout.scene.noPlace' : 'pageMotion.layout.scene.wrongPlace', { id: x.id, place, kind: x.kind.name, accepts: slot?.accepts.join(', ') ?? '' }) });
+  }
   const used = new Map<string, string[]>();
   for (const l of things) {
     const link = l.kind.scene?.link ?? null;
@@ -159,20 +176,14 @@ export function sceneStaticProblems(raw: unknown): SceneProblem[] {
 /* -- the running scene: network, layout, steps ------------------------------------------------------------------------------ */
 
 /**
- * Things that carry nothing only because a switch is open (close every open switch and solve again: what is still on no
- * closed loop is the author's mistake, the rest is the circuit working as drawn).
+ * Things that carry nothing only because a switch is open (with every switch closed: what is still on no closed loop is the
+ * author's mistake, the rest is the circuit working as drawn).
  */
 function openByDesign(scene: SceneRun): Set<string> {
-  const by = new Set<string>();
-  if (scene.spec.kernel?.type !== 'network') return by;
-  try {
-    const { input } = scene.netInput();
-    if (!input.branches.some((b) => b.kind === 'switch' && b.closed === false)) return by;
-    const closed = solveNetwork({ ...input, branches: input.branches.map((b) => (b.kind === 'switch' ? { ...b, closed: true } : b)) });
-    const still = new Set(closed.issues.flatMap((i) => (i.kind === 'open' ? i.branches : [])));
-    for (const issue of scene.issues) if (issue.kind === 'open') for (const id of issue.ids) if (!still.has(id)) by.add(id);
-  } catch { /* the solver's own failure is reported elsewhere */ }
-  return by;
+  const open = scene.issues.filter((i) => i.kind === 'open').flatMap((i) => i.ids);
+  if (open.length === 0 || scene.unit === null) return new Set();
+  const still = new Set(scene.unit.openAnyway());
+  return new Set(open.filter((id) => !still.has(id)));
 }
 
 /** Network and layout problems of a scene at one value set. */
@@ -234,12 +245,10 @@ function middle(pts: readonly (readonly [number, number])[]): { x: number; y: nu
 
 const QUIET = new Set(['short', 'open', 'floating', 'singular']);
 
-/** The word of a state (the kernel's own state names, else the network's). */
-function stateWord(scene: SceneRun, value: unknown): string | null {
+/** The word of a state (what the kits say; loose ends and short circuits show by the line). */
+function stateWord(scene: SceneRun, value: unknown, thing: Thing | null): string | null {
   if (typeof value !== 'string' || value === '') return null;
-  const own = scene.spec.kernel?.states[value];
-  if (own !== undefined) return own.label;
-  return QUIET.has(value) ? null : value;
+  return scene.stateWord(value, thing)?.label ?? (QUIET.has(value) ? null : value);
 }
 
 /** Every text of the scene that a step shows, with its box (drawing units). */
@@ -251,36 +260,38 @@ export function sceneTexts(scene: SceneRun, step: StepSpec | null, drawing: { re
     const b = textBox({ x, y, size, anchor: 'middle', text: words, weight: 400 });
     out.push({ ...b, size, name: quote(words), of: of === '' ? name : of });
   };
-  const nm = scene.spec.look.number;
   for (const th of scene.world.ordered()) {
-    if (!shownIn(scene, step, th.id)) continue;
+    if (th.tray || !shownIn(scene, step, th.id)) continue;
+    const nm = scene.spec.look.number[scene.lookAt('number', th)] ?? null;
     if (th.ends === null) {
       if (th.kind.spec.scene === null) continue;
       const X = toNum(th.env.x);
       const Y = toNum(th.env.y);
       const [, h] = scene.sizeOf(th);
-      if (th.kind.spec.shapes.length === 0) text('card', th.id, X, Y, fs, scene.textOf(th));
+      const slot = scene.sceneOf(th)?.slot ?? null;
+      if (th.kind.spec.shapes.length === 0 && slot === null) text('card', th.id, X, Y, fs, scene.textOf(th));
+      else if (th.kind.spec.shapes.length === 0 && th.contents.length === 0) text('card', th.id, X + slot!.at[0], Y + slot!.at[1], fs, String(th.env.text ?? '').trim() || slot!.label);
+      const caption = scene.captionOf(th);
+      const under = scene.captionAt(th);
+      if (caption !== '') text('caption', th.id, under.beside ? under.x + caption.length * fs * 0.28 : under.x, under.y, fs, caption);
+      for (const f of scene.fieldsOf(th)) text('field', `${th.id}.${f.name}`, f.x, f.y, fs, f.said || (f.open ? f.label : ''));
       const n = scene.lookValue('number', th);
       if (n !== null && nm !== null) text('number', th.id, X, Y - h / 2 - fs * 0.95, fs * PILL_FONT, numberText(n, nm.digits, nm.unit));
-      const st = stateWord(scene, th.env.state);
-      if (st !== null) text('state', th.id, X, Y + h / 2 + fs * 0.95, fs * PILL_FONT, st);
+      const st = stateWord(scene, th.env.state, th);
+      if (st !== null) text('state', th.id, X, Y + h / 2 + fs * (caption === '' || under.beside ? 0.95 : 2.2), fs * PILL_FONT, st);
       continue;
     }
     const pts = scene.route(th);
     if (pts.length < 2) continue;
     const m = middle(pts);
-    const sort = scene.sceneOf(th)?.link?.sort ?? 'wire';
-    if (sort === 'relation') {
-      const words = scene.textOf(th);
-      if (words !== '' && words !== th.kind.spec.label) text('relation', th.id, m.x, m.y - fs * 0.2, fs * RELATION_FONT, words);
-    }
+    text('relation', th.id, m.x, m.y - fs * 0.2, fs * RELATION_FONT, scene.linkWords(th));
     const n = scene.lookValue('number', th);
     if (n !== null && nm !== null) text('number', th.id, m.x - m.dy * fs * 1.15, m.y + m.dx * fs * 1.15, fs * PILL_FONT, numberText(n, nm.digits, nm.unit));
-    const st = stateWord(scene, th.env.state);
+    const st = stateWord(scene, th.env.state, th);
     if (st !== null) text('state', th.id, m.x + m.dy * fs * 1.15, m.y - m.dx * fs * 1.15, fs * PILL_FONT, st);
   }
   /* the state of the whole, at the top left */
-  const whole = stateWord(scene, scene.overall());
+  const whole = stateWord(scene, scene.overall(), null);
   const box = scene.frameBox;
   if (whole !== null) {
     const w = whole.length * fs * 0.58 + fs * 0.9;
@@ -356,7 +367,7 @@ function smallProblems(scene: SceneRun, drawing: { readonly w: number }, helpers
   const k = 330 / Math.max(1, drawing.w);
   const kinds: [string, number, boolean][] = [
     ['card', fs, true], ['callout', fs, scene.spec.callouts.length > 0],
-    ['number', fs * PILL_FONT, scene.spec.look.number !== null], ['state', fs * PILL_FONT, scene.spec.kernel?.type === 'rules' && Object.keys(scene.spec.kernel.states).length > 0],
+    ['number', fs * PILL_FONT, scene.spec.look.number.length > 0], ['state', fs * PILL_FONT, Object.keys(scene.spec.unit?.states ?? {}).length > 0 || scene.world.spec.kinds.some((k) => (k.scene?.states.length ?? 0) > 0)],
     ['relation', fs * RELATION_FONT, scene.world.ordered().some((x) => x.ends !== null && x.kind.spec.scene?.link?.sort === 'relation')]
   ];
   const out: SceneProblem[] = [];
@@ -369,45 +380,29 @@ function smallProblems(scene: SceneRun, drawing: { readonly w: number }, helpers
   return out;
 }
 
-/** May the learner draw connections here (a kind with can.connect, and the world does not forbid it)? */
+/** Does the learner build here (connections, a box of parts) — then loose ends at the beginning are no mistake? */
 export function learnerConnects(scene: SceneRun): boolean {
-  return scene.spec.connect && scene.world.spec.kinds.some((k) => k.scene?.connect === true);
-}
-
-/** How a task's solution is built from the start (`sceneTask.solved`): connections to add, things to remove. */
-export interface SolvedSpec {
-  readonly connect: readonly { readonly kind: string; readonly a: string; readonly b: string }[];
-  readonly remove: readonly string[];
-}
-
-/** The solved spec out of a loose value (`{connect:[…], remove:[…]}`) — null when it holds nothing usable. */
-export function solvedOf(v: unknown): SolvedSpec | null {
-  if (!isObject(v)) return null;
-  const connect = (Array.isArray(v.connect) ? v.connect : []).flatMap((c) => (isObject(c) && typeof c.kind === 'string' && typeof c.a === 'string' && typeof c.b === 'string' ? [{ kind: c.kind, a: c.a, b: c.b }] : []));
-  const remove = (Array.isArray(v.remove) ? v.remove : []).filter((x): x is string => typeof x === 'string');
-  return connect.length === 0 && remove.length === 0 ? null : { connect, remove };
+  return scene.spec.parts.length > 0 || (scene.spec.connect && scene.world.spec.kinds.some((k) => k.scene?.connect === true));
 }
 
 /**
- * THE NETWORK OF THE SOLUTION STATE of a task (short, open, floating, singular): the drawing with the solution built in.
- * Skipped (empty) when the scene has no network kernel or the solution cannot be built.
+ * THE SOLUTION STATE of a task: what the learner could not do of it, and the state of its circuit (short, open, floating,
+ * singular). What it does over time says `trial.ts`.
  */
 export function sceneSolutionProblems(raw: unknown, solved: SolvedSpec, seed: () => () => number): SceneProblem[] {
   try {
     if (!isObject(raw) || !isObject(raw.world)) return [];
-    const copy = JSON.parse(JSON.stringify(raw)) as Record<string, unknown>;
-    const world = copy.world as Record<string, unknown>;
-    const things = (Array.isArray(world.things) ? world.things : []).filter((x) => !(isObject(x) && typeof x.id === 'string' && solved.remove.includes(x.id)));
-    solved.connect.forEach((c, i) => things.push({ id: `solved${i + 1}`, kind: c.kind, a: c.a, b: c.b }));
-    world.things = things;
-    const drawing = drawingOf(copy);
-    const p = new Program(drawing.live, { random: seed() });
-    p.settle();
+    const at = t('pageMotion.layout.scene.atSolution');
+    const drawing = drawingOf(raw);
+    const fixed = new Program(drawing.live, { random: seed() }).drawn();
+    const made = solvedState(drawing.live, fixed, solved);
+    const out = made.problems.map((x): SceneProblem => ({ code: 'scene.solved', a: x.what, b: x.step, at, paths: [`solved.${x.step}`, x.what], message: t('pageMotion.layout.scene.solvedStep', { step: x.step, what: x.what }) }));
+    const p = made.program;
     const scene = p.world?.scene ?? null;
-    if (scene === null || scene.spec.kernel?.type !== 'network') return [];
+    if (scene === null || !scene.computes) return out;
     scene.frame({ x: 0, y: 0, w: drawing.w, h: drawing.h }, drawing.w / 330);
     p.settle();
-    return sceneStateProblems(scene, t('pageMotion.layout.scene.atSolution')).filter((x) => x.code.startsWith('scene.net.'));
+    return [...out, ...sceneStateProblems(scene, at).filter((x) => x.code.startsWith('scene.net.'))];
   } catch { return []; }
 }
 

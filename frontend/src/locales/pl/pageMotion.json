@@ -43,7 +43,10 @@
     "binom": "binom(n, k) — symbol Newtona: na ile sposobów wybrać k z n",
     "isint": "isint(x) — 1, gdy x jest liczbą całkowitą (warunek: wynik ma być całkowity)",
     "fmt": "fmt(x, cyfry) — liczba jako tekst z przecinkiem: fmt(9.81, 1) → \"9,8\"",
-    "fmtpi": "fmtpi(x, cyfry) — liczba jako wielokrotność π: fmtpi(2.356) → \"0,75π\", fmtpi(3.1416) → \"π\" (do 2 miejsc, bez zer na końcu)"
+    "fmtpi": "fmtpi(x, cyfry) — liczba jako wielokrotność π: fmtpi(2.356) → \"0,75π\", fmtpi(3.1416) → \"π\" (do 2 miejsc, bez zer na końcu)",
+    "limexp": "limexp(x) — e do potęgi x, powyżej x = 40 dalej jako linia prosta (równania zestawu: solver nigdy nie trafia na nieskończoność)",
+    "asinh": "area sinus hiperboliczny",
+    "between": "between(x, a, b) — 1, gdy x leży od a do b razem z końcami, w przeciwnym razie 0"
   },
   "listFn": {
     "len": "len(x) — ile elementów ma lista (albo znaków tekst)",
@@ -74,7 +77,12 @@
     "upper": "upper(tekst) — wielkimi literami",
     "lower": "lower(tekst) — małymi literami",
     "gcd": "gcd(a, b, …) — największy wspólny dzielnik liczb całkowitych (także listy)",
-    "lcm": "lcm(a, b, …) — najmniejsza wspólna wielokrotność (także listy): lcm(3, 2) → 6"
+    "lcm": "lcm(a, b, …) — najmniejsza wspólna wielokrotność (także listy): lcm(3, 2) → 6",
+    "addmonths": "addmonths(data, n) — ten sam dzień n miesięcy później: addmonths(\"03-25\", 9) → \"12-25\"",
+    "adddays": "adddays(data, n) — n dni później: adddays(\"12-25\", 12) → \"01-06\"",
+    "dayno": "dayno(data) — numer dnia, żeby liczyć dni między datami: dayno(b) - dayno(a)",
+    "sameday": "sameday(a, b) — 1, gdy to ten sam dzień, jakkolwiek zapisany („25 marca” i \"03-25\"); rok liczy się tylko wtedy, gdy mają go obie daty",
+    "readdate": "readdate(tekst) — wpisana data jako \"MM-DD\" albo \"YYYY-MM-DD\" (pusto: to nie data)"
   },
   "lazyFn": {
     "if": "if(warunek, a, b) — a, gdy warunek jest spełniony, inaczej b (to samo co warunek ? a : b)",
@@ -511,7 +519,28 @@
       "textCutWhole": "Tekst {a} wychodzi {by} jednostek poza brzeg obrazu ({at}) — zostanie ucięty; przesuń element do środka albo zwiększ \"size\".",
       "textCutCamera": "Kamera kroku ({at}) ucina tekst {a} ({by} jednostek poza obrazem) — zmniejsz \"zoom\" albo dodaj sąsiadów do \"focus\".",
       "textSmall": "Tekst „{a}” ma {px} px, gdy rysunek ma 330 px szerokości — mniej niż {min} px, trudno go czytać.",
-      "kinds": { "card": "tekst elementu", "callout": "tekst objaśnienia", "number": "liczba przy elemencie", "state": "słowo stanu", "relation": "słowo relacji" }
+      "kinds": {
+        "card": "tekst elementu",
+        "callout": "tekst objaśnienia",
+        "number": "liczba przy elemencie",
+        "state": "słowo stanu",
+        "relation": "słowo relacji"
+      },
+      "solvedStep": "Stan rozwiązania: \"{step}\" nie da się wykonać — {what}.",
+      "noPlace": "Element {id} leży w \"{place}\", ale nie ma miejsca o tym id.",
+      "wrongPlace": "Element {id} (rodzaj {kind}) leży w miejscu {place}, które przyjmuje tylko: {accepts}.",
+      "kit": {
+        "unknown": "Nie ma zestawu „{name}” — ani wśród dostarczonych, ani w \"kits\" tego dokumentu.",
+        "twice": "„{name}” jest zdefiniowane dwa razy z różną treścią — definicja z zestawu „{kit}” jest pomijana.",
+        "noKind": "\"extend\" nazywa rodzaj „{name}”, którego nie ma w żadnym zestawie.",
+        "noModel": "Rodzaj „{kit}” używa modelu „{name}”, którego żaden zestaw nie ma w \"models\"."
+      },
+      "run": {
+        "budget": "Przebieg zatrzymano po {t} s z {seconds} s: liczenie trwa tu za długo. Zażądaj mniej sekund.",
+        "goalMissed": "Rozwiązanie po przebiegu nie osiąga celu: {goal}",
+        "marksMissed": "W rozwiązaniu te elementy nie są dobrze: {ids}.",
+        "already": "Nietknięta scena już spełnia zadanie — uczeń nie ma nic do zrobienia."
+      }
     },
     "atRun": "gdy „{control}” uruchomi symulację, przy {values}",
     "casesCut": "Pominięto {n} zestawów wartości z minimum/maksimum suwaków (najwyżej {max} zestawów na rysunek).",
@@ -541,5 +570,9 @@
       "set": "zbiór rzeczy dla sum/avg/min/max/count/all/any",
       "relation": "inna rzecz (parent.x, root.x, outer.x, self.x)"
     }
+  },
+  "unit": {
+    "equations": "Jednostka obliczeń zestawu ma {unknowns} niewiadomych, a {equations} równań ({part}) — każda niewiadoma potrzebuje dokładnie jednego równania.",
+    "noSolution": "Równania nie mają rozwiązania przy t = {t} s — zostają wartości z poprzedniej chwili."
   }
 }

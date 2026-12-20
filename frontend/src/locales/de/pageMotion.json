@@ -43,7 +43,10 @@
     "binom": "binom(n, k) — Binomialkoeffizient: auf wie viele Arten man k aus n wählt",
     "isint": "isint(x) — 1, wenn x ganzzahlig ist (Bedingung: das Ergebnis soll ganzzahlig sein)",
     "fmt": "fmt(x, Stellen) — Zahl als Text mit Komma: fmt(9.81, 1) → \"9,8\"",
-    "fmtpi": "fmtpi(x, Stellen) — Zahl als Vielfaches von π: fmtpi(2.356) → \"0,75π\", fmtpi(3.1416) → \"π\" (bis zu 2 Stellen, ohne Nullen am Ende)"
+    "fmtpi": "fmtpi(x, Stellen) — Zahl als Vielfaches von π: fmtpi(2.356) → \"0,75π\", fmtpi(3.1416) → \"π\" (bis zu 2 Stellen, ohne Nullen am Ende)",
+    "limexp": "limexp(x) — e hoch x, über x = 40 als gerade Linie weiter (Gleichungen eines Baukastens: der Löser trifft nie auf Unendlich)",
+    "asinh": "Areasinus hyperbolicus",
+    "between": "between(x, a, b) — 1, wenn x von a bis b liegt, beide Enden eingeschlossen, sonst 0"
   },
   "listFn": {
     "len": "len(x) — wie viele Elemente eine Liste hat (oder Zeichen ein Text)",
@@ -74,7 +77,12 @@
     "upper": "upper(Text) — in Großbuchstaben",
     "lower": "lower(Text) — in Kleinbuchstaben",
     "gcd": "gcd(a, b, …) — größter gemeinsamer Teiler ganzer Zahlen (auch Listen)",
-    "lcm": "lcm(a, b, …) — kleinstes gemeinsames Vielfaches (auch Listen): lcm(3, 2) → 6"
+    "lcm": "lcm(a, b, …) — kleinstes gemeinsames Vielfaches (auch Listen): lcm(3, 2) → 6",
+    "addmonths": "addmonths(Datum, n) — derselbe Tag n Monate später: addmonths(\"03-25\", 9) → \"12-25\"",
+    "adddays": "adddays(Datum, n) — n Tage später: adddays(\"12-25\", 12) → \"01-06\"",
+    "dayno": "dayno(Datum) — die Nummer des Tages, um Tage zwischen zwei Daten zu zählen: dayno(b) - dayno(a)",
+    "sameday": "sameday(a, b) — 1, wenn beides derselbe Tag ist, egal wie geschrieben („25. März” und \"03-25\"); das Jahr zählt nur, wenn beide eines haben",
+    "readdate": "readdate(Text) — das geschriebene Datum als \"MM-DD\" oder \"YYYY-MM-DD\" (leer: kein Datum)"
   },
   "lazyFn": {
     "if": "if(Bedingung, a, b) — a, wenn die Bedingung erfüllt ist, sonst b (dasselbe wie Bedingung ? a : b)",
@@ -509,7 +517,28 @@
       "textCutWhole": "Der Text {a} geht {by} Einheiten über den Rand des Bildes ({at}) — er wird abgeschnitten; rücke das Element hinein oder mache \"size\" grösser.",
       "textCutCamera": "Die Kamera von {at} schneidet den Text {a} ab ({by} Einheiten über das Bild) — verkleinere \"zoom\" oder nimm die Nachbarn in \"focus\" auf.",
       "textSmall": "Der Text „{a}” ist {px} px, wenn das Bild 330 px breit ist — kleiner als {min} px und schwer lesbar.",
-      "kinds": { "card": "Text eines Elements", "callout": "Text einer Beschriftung", "number": "Zahl neben einem Element", "state": "Zustandswort", "relation": "Wort einer Beziehung" }
+      "kinds": {
+        "card": "Text eines Elements",
+        "callout": "Text einer Beschriftung",
+        "number": "Zahl neben einem Element",
+        "state": "Zustandswort",
+        "relation": "Wort einer Beziehung"
+      },
+      "solvedStep": "Der Lösungszustand: \"{step}\" lässt sich nicht ausführen — {what}.",
+      "noPlace": "Das Element {id} liegt in \"{place}\", aber einen Platz mit dieser Kennung gibt es nicht.",
+      "wrongPlace": "Das Element {id} (Art {kind}) liegt im Platz {place}, der nur aufnimmt: {accepts}.",
+      "kit": {
+        "unknown": "Einen Baukasten „{name}” gibt es nicht — weder unter den mitgelieferten noch in \"kits\" dieses Dokuments.",
+        "twice": "„{name}” ist zweimal mit verschiedenem Inhalt festgelegt — die Festlegung aus dem Baukasten „{kit}” entfällt.",
+        "noKind": "\"extend\" nennt die Art „{name}”, die kein Baukasten mitbringt.",
+        "noModel": "Die Art „{kit}” benutzt das Modell „{name}”, das kein Baukasten unter \"models\" mitbringt."
+      },
+      "run": {
+        "budget": "Der Lauf wurde nach {t} s von {seconds} s abgebrochen: Er dauert hier zu lange. Verlange weniger Sekunden.",
+        "goalMissed": "Die Lösung erreicht das Ziel nach dem Lauf nicht: {goal}",
+        "marksMissed": "In der Lösung sind diese Elemente nicht richtig: {ids}.",
+        "already": "Die unberührte Szene erfüllt die Aufgabe schon — es bleibt nichts zu tun."
+      }
     },
     "atRun": "nachdem „{control}” die Simulation startet, bei {values}",
     "casesCut": "{n} Wertesätze mit Minimum/Maximum der Bedienung wurden ausgelassen (höchstens {max} Wertesätze je Zeichnung).",
@@ -539,5 +568,9 @@
       "set": "eine Menge von Dingen für sum/avg/min/max/count/all/any",
       "relation": "ein anderes Ding (parent.x, root.x, outer.x, self.x)"
     }
+  },
+  "unit": {
+    "equations": "Die Recheneinheit des Baukastens hat {unknowns} Unbekannte, aber {equations} Gleichungen ({part}) — jede Unbekannte braucht genau eine Gleichung.",
+    "noSolution": "Die Gleichungen haben bei t = {t} s keine Lösung — es bleiben die Werte von davor."
   }
 }

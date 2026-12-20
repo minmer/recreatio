@@ -138,3 +138,72 @@
 .sc-side .lv-panel { display: none; }
 @media (max-width: 22rem) { .sc-compare { grid-template-columns: 1fr; } }
 .sc-el[data-state="short"] .sc-card { stroke: var(--wk-danger); stroke-width: 2.4px; }
+
+/* -- 2026-12-20: places, fields, right and wrong --------------------------------------------------------------------- */
+.sc-caption-text { fill: var(--wk-ink-2); text-anchor: middle; dominant-baseline: central; pointer-events: none; stroke: var(--wk-surface); stroke-width: 3px; stroke-linejoin: round; paint-order: stroke fill; }
+.sc-caption-text.is-beside { text-anchor: start; }
+.sc-place { fill: var(--wk-sunk); stroke: var(--wk-line-strong); stroke-width: 1.4px; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
+.sc-el[data-place="filled"] .sc-place { stroke-dasharray: none; stroke: var(--wk-line); }
+.sc-place-text { fill: var(--wk-muted); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.lv-thing.is-over .sc-place, .lv-thing.is-over .sc-place-card, .lv-thing.is-over .lv-hit { stroke: var(--wk-accent); stroke-width: 2.6px; fill: color-mix(in srgb, var(--wk-accent) 14%, var(--wk-surface)); }
+.lv-thing.is-selected .sc-place { stroke: var(--wk-accent); }
+.lv-thing.is-held { opacity: 0.85; }
+.sc-field { fill: var(--wk-surface); stroke: var(--wk-ink-2); stroke-width: 1.2px; vector-effect: non-scaling-stroke; cursor: text; }
+.sc-field:focus-visible { stroke: var(--wk-accent); stroke-width: 2.6px; outline: none; }
+.sc-field[data-mark="right"] { stroke: var(--wk-ok); }
+.sc-field[data-mark="wrong"] { stroke: var(--wk-danger); }
+.sc-field-text { fill: var(--wk-ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.sc-field-text.is-empty { fill: var(--wk-muted); }
+.sc-mark { stroke: var(--wk-surface); stroke-width: 1.4px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.sc-mark[data-mark="right"] { fill: var(--wk-ok); }
+.sc-mark[data-mark="wrong"] { fill: var(--wk-danger); }
+.sc-mark[data-mark="open"] { fill: var(--wk-muted); }
+.sc-mark-sign { fill: none; stroke: var(--wk-surface); stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+
+.lv-in { position: relative; }
+.sc-input { position: absolute; z-index: 2; padding: 0 var(--wk-space-2); border: 2px solid var(--wk-accent); border-radius: var(--wk-radius-sm); background: var(--wk-surface); color: var(--wk-ink); font: inherit; font-size: var(--wk-text-md); text-align: center; }
+.sc-ghost { position: fixed; left: 0; top: 0; z-index: 2000; margin: calc(-1 * var(--wk-control-h)) 0 0 calc(-1 * var(--wk-space-4)); padding: var(--wk-space-1) var(--wk-space-3); border: 1px solid var(--wk-accent); border-radius: var(--wk-radius-sm); background: var(--wk-surface); color: var(--wk-ink); font-size: var(--wk-text-sm); pointer-events: none; box-shadow: var(--wk-shadow-2, 0 2px 8px rgb(0 0 0 / 0.2)); }
+
+.sc-tools { display: grid; gap: var(--wk-space-2); }
+.sc-box { display: grid; gap: var(--wk-space-1); }
+.sc-part { display: inline-flex; align-items: stretch; }
+.sc-part .sc-card-btn:not(:last-child) { border-start-end-radius: 0; border-end-end-radius: 0; }
+.sc-part-left { margin-inline-start: var(--wk-space-1); color: var(--wk-muted); }
+.sc-part-value { min-height: var(--wk-control-h); padding: 0 var(--wk-space-2); border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-sm); background: var(--wk-surface); color: var(--wk-ink); font: inherit; font-size: var(--wk-text-sm); }
+.sc-part .sc-part-value { margin-inline-start: -1px; border-start-start-radius: 0; border-end-start-radius: 0; }
+.sc-deeds { display: grid; gap: var(--wk-space-2); }
+.sc-deed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1) var(--wk-space-2); }
+.sc-deed-name { font-weight: 600; font-size: var(--wk-text-sm); }
+.sc-deed-ask { display: inline-flex; align-items: center; gap: var(--wk-space-2); font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
+.sc-deed-ask output { min-width: 4rem; color: var(--wk-ink); font-variant-numeric: tabular-nums; }
+.sc-check { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); }
+.sc-check-count { margin: 0; display: flex; flex-wrap: wrap; gap: 0 var(--wk-space-3); font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
+.sc-check-count strong { color: var(--wk-ink); }
+.sc-time { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1) var(--wk-space-2); }
+.sc-paces { display: inline-flex; border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-sm); overflow: hidden; }
+.sc-pace { min-height: var(--wk-control-h); padding: 0 var(--wk-space-2); border: 0; background: var(--wk-surface); color: var(--wk-ink-2); font: inherit; font-size: var(--wk-text-sm); cursor: pointer; }
+.sc-pace + .sc-pace { border-inline-start: 1px solid var(--wk-line); }
+.sc-pace.is-on { background: color-mix(in srgb, var(--wk-accent) 16%, var(--wk-surface)); color: var(--wk-ink); font-weight: 600; }
+.sc-clock { min-width: 4rem; font-variant-numeric: tabular-nums; color: var(--wk-ink-2); font-size: var(--wk-text-sm); }
+
+/* values over time: the series colours of the charts (visuals.css), text in text colours */
+.sc-scope { margin: 0; padding: var(--wk-space-2); gap: var(--wk-space-1); }
+.sc-scope-table { width: 100%; border-collapse: collapse; font-size: var(--wk-text-sm); }
+.sc-scope-table th, .sc-scope-table td { padding: 0 var(--wk-space-1); text-align: end; font-weight: 400; color: var(--wk-ink-2); }
+.sc-scope-table th[scope="row"] { text-align: start; color: var(--wk-ink); }
+.sc-scope-table td { font-variant-numeric: tabular-nums; color: var(--wk-ink); }
+.sc-scope-key { display: inline-block; width: 1rem; height: 0.2rem; margin-inline-end: var(--wk-space-1); vertical-align: middle; border-radius: 999px; background: var(--sc-line); }
+.sc-scope-plot { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.sc-scope-grid { stroke: var(--wk-line); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.sc-scope-zero { stroke: var(--wk-muted); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.sc-scope-tick { fill: var(--wk-ink-2); font-size: 11px; text-anchor: middle; }
+.sc-scope-tick.is-y { text-anchor: end; dominant-baseline: central; }
+.sc-scope-line { fill: none; stroke: var(--sc-line); stroke-width: 2px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.sc-scope-cross { stroke: var(--wk-ink-2); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.sc-scope-dot { fill: var(--sc-line); stroke: var(--wk-surface); stroke-width: 2px; }
+.sc-scope .is-1 { --sc-line: var(--vz-1); }
+.sc-scope .is-2 { --sc-line: var(--vz-2); }
+.sc-scope .is-3 { --sc-line: var(--vz-3); }
+.sc-scope .is-4 { --sc-line: var(--vz-4); }
+.sc-scope .is-5 { --sc-line: var(--vz-5); }
+.sc-scope .is-6 { --sc-line: var(--vz-6); }

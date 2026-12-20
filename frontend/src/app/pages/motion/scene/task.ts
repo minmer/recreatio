@@ -109,27 +109,38 @@ export function sameEdges(a: readonly SceneEdge[], b: readonly SceneEdge[]): boo
 
 /**
  * WHAT DIFFERS between two built states (the learner's and the solution's): ids of things that are only in one of them,
- * connected differently, or set to other values. For the explanation: both side by side, these highlighted.
+ * connected differently, set to other values, lying elsewhere, with other words in their fields. For the explanation: both
+ * side by side, these highlighted. A part out of the box has another id than the author's: the same kind with the same
+ * values in the same place is the same part — and its connections then are the same too.
  */
 export function diffShots(a: WorldShot, b: WorldShot): string[] {
   const out = new Set<string>();
+  type Shot = WorldShot['things'][number];
+  const UNSEEN = new Set(['x', 'y', 'turn']);
+  const values = (t: Shot) => JSON.stringify(Object.entries(t.props).filter(([k]) => !UNSEEN.has(k)));
+  const same = (t: Shot, u: Shot) => t.kind === u.kind && values(t) === values(u) && (t.place ?? '') === (u.place ?? '') && (t.tray ?? false) === (u.tray ?? false) && JSON.stringify(t.fields ?? {}) === JSON.stringify(u.fields ?? {});
+  const elements = (w: WorldShot) => w.things.filter((t) => t.ends === undefined);
+  const byB = new Map(elements(b).map((t) => [t.id, t]));
+  const free = new Set(byB.keys());
+  for (const t of elements(a)) free.delete(t.id);
+  /* Whose part in the solution is this one of the learner's. */
+  const twin = new Map<string, string>();
+  for (const t of elements(a)) {
+    const u = byB.get(t.id);
+    if (u !== undefined) { twin.set(t.id, t.id); if (!same(t, u)) out.add(t.id); continue; }
+    const id = [...free].find((x) => same(t, byB.get(x)!));
+    if (id === undefined) out.add(t.id); else { twin.set(t.id, id); free.delete(id); }
+  }
+  for (const id of free) out.add(id);
   /* Connections are matched by kind and ends (a wire drawn by the learner has another id than the author's). */
-  const linkKey = (t: WorldShot['things'][number]) => `${t.kind}|${[...t.ends!].sort().join('|')}|${JSON.stringify(t.props)}`;
+  const linkKey = (t: Shot, own: boolean) => `${t.kind}|${t.ends!.map((e) => { const [id, ...port] = e.split('.'); return [own ? twin.get(id!) ?? id : id, ...port].join('.'); }).sort().join('|')}|${values(t)}`;
   const linksB = new Map<string, string[]>();
-  for (const t of b.things) if (t.ends !== undefined) linksB.set(linkKey(t), [...(linksB.get(linkKey(t)) ?? []), t.id]);
+  for (const t of b.things) if (t.ends !== undefined) linksB.set(linkKey(t, false), [...(linksB.get(linkKey(t, false)) ?? []), t.id]);
   for (const t of a.things) {
     if (t.ends === undefined) continue;
-    const list = linksB.get(linkKey(t));
+    const list = linksB.get(linkKey(t, true));
     if (list === undefined || list.length === 0) out.add(t.id); else list.shift();
   }
   for (const ids of linksB.values()) for (const id of ids) out.add(id);
-  const byA = new Map(a.things.filter((t) => t.ends === undefined).map((t) => [t.id, t]));
-  const byB = new Map(b.things.filter((t) => t.ends === undefined).map((t) => [t.id, t]));
-  for (const [id, t] of byA) {
-    const u = byB.get(id);
-    if (u === undefined || t.kind !== u.kind) { out.add(id); continue; }
-    for (const [k, v] of Object.entries(t.props)) if (k !== 'x' && k !== 'y' && u.props[k] !== v) out.add(id);
-  }
-  for (const id of byB.keys()) if (!byA.has(id)) out.add(id);
   return [...out];
 }

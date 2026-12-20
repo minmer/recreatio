@@ -31,6 +31,7 @@ import type { Num } from './liveModel';
 import type { Thing } from './liveThings';
 import { imageUrl } from '../slides/slideLook';
 import { SCENE_NAMES } from './scene/model';
+import { sceneDataNames } from './scene/run';
 import { drawElement, drawLink, drawOverlay, type OverlayView, type ScenePlace } from './scene/draw';
 
 /* -- Wo ein Teil steht: frei (Einheiten der Zeichnung) oder in einem Rahmen (Welt) ------------- */
@@ -198,6 +199,9 @@ interface Values {
   readonly keyReads: (key: Bindable) => readonly string[];
 }
 
+/** 2026-12-20 — the kind of the thing whose shapes are built (its ports may be named in them). */
+const kindOf = (env: Env): string | undefined => (env as unknown as { $kind?: string }).$kind;
+
 class Builder {
   readonly insts: Inst[] = [];
   readonly handles: Handle[] = [];
@@ -225,11 +229,11 @@ class Builder {
 
   /** Ein Ausdruck — im Ding mit dessen Namen. */
   private expr(source: string, where: string, extra: readonly string[] = []): Expr | null {
-    return this.env === null ? this.program.compile(source, where, extra) : this.program.compileThing(source, where, extra);
+    return this.env === null ? this.program.compile(source, where, extra) : this.program.compileThing(source, where, extra, false, kindOf(this.env));
   }
 
   private textExpr(source: string, where: string): Expr | null {
-    return this.env === null ? this.program.compileText(source, where) : this.program.compileThing(source, where, [], true);
+    return this.env === null ? this.program.compileText(source, where) : this.program.compileThing(source, where, [], true, kindOf(this.env));
   }
 
   /** Eine Zahl oder ein Ausdruck (`Num`) als Rechnung. */
@@ -356,8 +360,10 @@ class Builder {
     const env = this.program.env;
     if (!place.world) scene.frame({ x: 0, y: 0, w: this.drawing.w, h: this.drawing.h }, this.drawing.w / 330);
     else scene.frame(scene.frameBox, this.drawing.w / 330 / Math.max(1e-6, place.scale(env)[0]));
-    const things = world.ordered();
-    const nodes = [...things.filter((t) => t.ends !== null), ...things.filter((t) => t.ends === null)]
+    /* What lies in the box is not in the drawing; what lies in a place lies on it. */
+    const things = world.ordered().filter((t) => !t.tray);
+    const depth = (t: Thing): number => { let d = 0; for (let p = t.place; p !== null; p = p.place) d += 1; return d; };
+    const nodes = [...things.filter((t) => t.ends !== null), ...things.filter((t) => t.ends === null).map((t) => ({ t, d: depth(t) })).sort((a, b) => a.d - b.d).map((x) => x.t)]
       .map((t) => this.thingNode(t, place, scope, `${key}~${t.id}.`));
     const reads = this.sceneReads();
     const over = this.add(reads, scope, (el) => drawOverlay(el, scene, this.scenePlace(place), sceneWord, this.overlayView));
@@ -373,7 +379,8 @@ class Builder {
   /** What a scene part reads: every name of the things, the kernel's results, the step, the cards. */
   private sceneReads(): string[] {
     if (this.sceneReadSet !== null) return this.sceneReadSet;
-    const out = new Set<string>([...SCENE_NAMES, '#world', '#scene', '#cards', 'step', 'state', 't', 'time']);
+    const out = new Set<string>([...SCENE_NAMES, '#world', '#scene', '#cards', '#marks', 'step', 'state', 't', 'time']);
+    if (this.program.world !== null) for (const name of sceneDataNames(this.program.world.spec)) out.add(name);
     for (const k of this.program.world?.spec.kinds ?? []) {
       for (const p of k.props) out.add(p.name);
       for (const l of k.lets) out.add(l.name);

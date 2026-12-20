@@ -6,7 +6,7 @@
  *   point, error   the part the learner tapped (mine) and the right part (solution)
  *   label          the parts whose card is wrong (both sides)
  *   order          the elements that stand in another place than in the right order (both sides)
- *   connect        `diffShots(mine, solution)`: connections only on one side, other values (both sides)
+ *   connect, build `diffShots(mine, solution)`: connections only on one side, other values, another card or word (both sides)
  * </code>
  * Side by side only where there is something to compare: a wrong answer, or a correct answer that differs from the author's
  * (an alternative circuit). A correct answer equal to the solution shows the solution once.
@@ -18,10 +18,12 @@ import type { WorldShot } from '../pages/motion/liveThings';
 import { diffShots } from '../pages/motion/scene/task';
 import type { InteractiveSpec } from './interactive';
 import { answerWorld, checkInteractive } from './interactive';
-import { applySceneGiven, gradeSceneTask, readSceneGiven, solutionGiven, type SceneGiven } from './sceneTask';
+import { applySceneGiven, gradeBuild, gradeSceneTask, readSceneGiven, runsScene, solutionGiven, type SceneGiven } from './sceneTask';
 
 export interface ExplainSide {
   readonly world: WorldShot | null;
+  /** Values of the drawing on this side (`null`: as in the question). */
+  readonly vars: Readonly<Record<string, number>> | null;
   readonly scene: SceneGiven;
   /** Ids to highlight (`LiveDrawing` `marks`). */
   readonly marks: readonly string[];
@@ -48,7 +50,7 @@ export function explainScene(spec: InteractiveSpec, given: unknown, drawing: Dra
     ? { ...((given as { vars: Record<string, number> }).vars), ...spec.fixed } : { ...spec.fixed }) as Record<string, number>;
   const learner = new Program(drawing.live, { fixed: values, replay: mineWorld });
   applySceneGiven(learner, mineScene);
-  const grade = gradeSceneTask(task, learner, new Program(drawing.live, { fixed: spec.fixed }), mineScene);
+  const grade = runsScene(task) && task.kind === 'build' ? gradeBuild(task, drawing.live, values, mineWorld, mineScene).grade : gradeSceneTask(task, learner, new Program(drawing.live, { fixed: spec.fixed }), mineScene);
   /* Right or wrong is the question's own grading (state + the goal through the kernel); `grade` says what to mark. */
   const correct = checkInteractive(spec, given).correct;
   const sol = solutionGiven(task, drawing.live, spec.fixed);
@@ -61,18 +63,18 @@ export function explainScene(spec: InteractiveSpec, given: unknown, drawing: Dra
     mineMarks = mineScene.tapped === null ? [] : [mineScene.tapped];
     rightMarks = task.answer;
     differences = correct ? [] : [...new Set([...mineMarks, ...rightMarks])];
-  } else if (task.kind === 'connect' && mineShot !== null && sol?.world != null) {
-    differences = diffShots(mineShot, sol.world);
+  } else if ((task.kind === 'connect' || task.kind === 'build') && mineShot !== null && sol?.world != null) {
+    differences = [...new Set([...diffShots(mineShot, sol.world), ...(correct ? [] : grade.wrong)])];
     mineMarks = differences;
     rightMarks = differences;
   } else {
     differences = [...grade.wrong];
   }
-  const sideBySide = sol !== null && (!correct || (task.kind === 'connect' && differences.length > 0));
+  const sideBySide = sol !== null && (!correct || ((task.kind === 'connect' || task.kind === 'build') && differences.length > 0));
   return {
     correct,
-    mine: { world: mineWorld, scene: mineScene, marks: mineMarks },
-    right: sol === null ? null : { world: sol.world, scene: sol.scene, marks: rightMarks },
+    mine: { world: mineWorld, scene: mineScene, vars: values, marks: mineMarks },
+    right: sol === null ? null : { world: sol.world, scene: sol.scene, vars: { ...spec.fixed, ...(sol.vars ?? {}) }, marks: rightMarks },
     sideBySide,
     differences
   };

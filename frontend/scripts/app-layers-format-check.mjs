@@ -111,10 +111,10 @@ const packaged = new Map(EX.media.map((m) => [m.package, 'ok']));
 {
   const guide = await readFile('../templates/cogita/warstwy-AI.md', 'utf8');
   check('guide-layers explains the model, the layers and the migration of the three story kinds',
-    ['## 2. The knowledge model', '## 3. When to use which layer', '## 8. Migrating an existing world', 'Jednostka opowieści', 'Część opowieści', 'Linia (opowieść)', '### 8.3 Turning a concrete story question', '### 8.4 What to leave unchanged', 'layer.boundNoBase'].filter((k) => !guide.includes(k)), []);
+    ['## 2. The knowledge model', '## 3. When to use which layer', '## 8. Migrating an existing world', 'Jednostka opowieści', 'Część opowieści', 'Linia (opowieść)', '### 8.3 Turning a concrete story question', '### 8.4 What to change on 20 December 2026 and what to leave', 'layer.boundNoBase'].filter((k) => !guide.includes(k)), []);
   const good = await readFile('../templates/cogita/dobry-swiat-AI.md', 'utf8');
   const map = await readFile('../templates/cogita/weltkarte-AI.md', 'utf8');
-  check('guide-good-world and guide-world-map name the layers', [good.includes('## 1.7a Layers') && good.includes('guide-layers'), map.includes('## 5c. Warstwy')], [true, true]);
+  check('guide-good-world and guide-world-map name the layers', [good.includes('## 1.7a Stories, worksheets and class sessions') && good.includes('guide-layers'), map.includes('## 5c. Warstwy')], [true, true]);
   const formats = await readFile('scripts/import-formats.mjs', 'utf8');
   check('import-formats registers guide-layers and example-layers', [formats.includes("id: 'guide-layers'"), formats.includes("id: 'example-layers'")], [true, true]);
 }

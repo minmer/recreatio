@@ -70,7 +70,8 @@ const text = async (path) => (await readFile(path, 'utf8')).replace(/\r\n/g, '\n
     'Level 2: at least 90 %, where each may be wrong once and then right the next time (`"attempts": "one"`).',
     'Offer another explanation **where a difficulty appears**, after a wrong answer: `wrong:<tag>` → a `choice` with `of` and `hint`, whose branches are help steps (`remedial: true`) that rejoin.',
     'In a teaching path the step is marked `"predict": true` (I3)',
-    '**The first screen is introductory and holds no task.**',
+    '**Start with the thing itself.**',
+    '**No closing block, no summary quiz, no `review` step, no question asked again**',
     '**Every wrong answer leads to a slide that explains,**',
     'Before planning, ask the owner **in one short message, in his language**',
     'Separate question entries with `"use": "lesson"` and **without `about`**',
@@ -85,11 +86,12 @@ const text = async (path) => (await readFile(path, 'utf8')).replace(/\r\n/g, '\n
   const stories = all.formats.find((f) => f.id === 'guide-stories').parts.join('\n');
   const schemes = all.formats.find((f) => f.id === 'guide-schemes').parts.join('\n');
   const book = await text('../templates/cogita/ksiazka-AI.md');
-  check('I1: no contradiction left — no "10–15 questions" norm, the two-level example, no "Dla dzieci / Jak w szkole / Dla dorosłych" choice, no "flash" recommended, review optional, hint ≤ 100, label ≤ 32', [
-    world.parts[0].includes('Jeden temat, 10–15 pytań'), world.parts[0].includes('"levels": 3'), world.parts[0].includes('"levels": 2'), world.parts[0].includes('Te same karty w innym opakowaniu'),
+  const map = world.parts.join('\n');
+  check('I1: no contradiction left — no "10–15 questions" norm, the two-level example, no "Dla dzieci / Jak w szkole / Dla dorosłych" choice, no "flash" recommended, no review at the end of a story path, hint ≤ 100, label ≤ 32', [
+    map.includes('Jeden temat, 10–15 pytań'), map.includes('"levels": 3'), map.includes('"levels": 2'), map.includes('Te same karty w innym opakowaniu'),
     stories.includes('"label": "Dla dzieci"'), stories.includes('ok. 120 znaków'), stories.includes('Przegląd na końcu (nieobowiązkowy)'),
     book.includes('albo `"flash"`'), schemes.includes('„Dziedzina” albo „Tag”')
-  ], [false, false, true, false, false, false, true, false, false]);
+  ], [false, false, true, false, false, false, false, false, false]);
   const kb = all.formats.find((f) => f.id === 'knowledge-base').parts.join('\n');
   truth('I1: the knowledge-base format names the recommended levels, the explore exit alias, optional edge ids and no "flash" in worlds', kb.includes('"pct": 90, "attempts": "one"') && kb.includes('"next" liczy się jako "done"') && kb.includes('"id" i "in" przejścia można pominąć') && kb.includes('nie używaj "flash"'));
   const visuals = all.formats.find((f) => f.id === 'guide-visuals');

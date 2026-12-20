@@ -1,0 +1,80 @@
+{
+  "ref": "heat",
+  "name": { "en": "Heat", "de": "Wärme", "pl": "Ciepło" },
+  "about": {
+    "en": "Bodies that warm up and cool down: each has a mass, a heat capacity and a temperature; heat flows where they touch, from the warmer to the colder one. Together with the kit „electronics” every resistor, bulb, LED and transistor gets a warm side that can be put on a body.",
+    "de": "Körper, die sich erwärmen und abkühlen: Jeder hat eine Masse, eine Wärmekapazität und eine Temperatur; wo sie sich berühren, fließt Wärme vom wärmeren zum kälteren. Zusammen mit dem Kit „electronics“ bekommt jeder Widerstand, jede Glühlampe, jede LED und jeder Transistor eine warme Seite, die man an einen Körper legen kann.",
+    "pl": "Ciała, które się ogrzewają i stygną: każde ma masę, ciepło właściwe i temperaturę; tam, gdzie się stykają, ciepło płynie od cieplejszego do zimniejszego. Razem z zestawem „electronics” każdy opornik, żarówka, dioda i tranzystor ma ciepłą stronę, którą można przyłożyć do ciała."
+  },
+  "sources": [
+    { "what": "Specific heat of water", "value": "4.18 J/(g·K)", "source": "CRC Handbook of Chemistry and Physics (25 °C: 4.1813)", "url": "", "verified": true },
+    { "what": "Resistor 0.25 W: warming", "value": "340 K per watt, 0.1 J/K", "source": "estimated from the usual derating (full power up to 70 °C, none at 155 °C)", "url": "", "verified": false },
+    { "what": "Loss to the air, contact", "value": "0.05 W/K; 1 W/K", "source": "teaching assumptions", "url": "", "verified": false }
+  ],
+  "domains": {
+    "heat": {
+      "across": { "name": "T", "label": { "en": "Temperature", "de": "Temperatur", "pl": "Temperatura" }, "unit": "°C", "start": 20 },
+      "through": { "name": "q", "label": { "en": "Heat flow", "de": "Wärmestrom", "pl": "Strumień ciepła" }, "unit": "W", "scale": 0.1 },
+      "sorts": ["heat"]
+    }
+  },
+  "constants": [{ "name": "Troom", "value": 20, "unit": "°C" }],
+  "look": {
+    "flow": { "value": "through", "scale": 1, "on": ["contact"] },
+    "color": { "value": "temp", "min": 15, "max": 100, "scheme": "diverging", "legend": "°C", "on": ["body", "reservoir"] },
+    "number": { "value": "temp", "unit": "°C", "digits": 1, "on": ["body", "reservoir"] }
+  },
+  "time": { "step": 0.02, "speed": 5, "auto": true },
+  "kinds": [
+    {
+      "name": "body", "label": { "en": "Body", "de": "Körper", "pl": "Ciało" }, "caption": "{m} g", "box": [72, 34],
+      "props": [
+        { "name": "m", "label": { "en": "Mass", "de": "Masse", "pl": "Masa" }, "value": 50, "min": 0.1, "max": 5000, "unit": "g" },
+        { "name": "c", "label": { "en": "Specific heat", "de": "spezifische Wärme", "pl": "Ciepło właściwe" }, "value": 4.18, "min": 0.05, "max": 10, "unit": "J/(g·K)" },
+        { "name": "T0", "label": { "en": "Temperature at the start", "de": "Anfangstemperatur", "pl": "Temperatura na początku" }, "value": 20, "min": -50, "max": 500, "unit": "°C" },
+        { "name": "air", "label": { "en": "Loss to the air", "de": "Verlust an die Luft", "pl": "Strata do powietrza" }, "value": 0.05, "min": 0, "unit": "W/K", "quiet": true },
+        { "name": "heating", "label": { "en": "Heating", "de": "Heizleistung", "pl": "Moc grzania" }, "value": 0, "min": 0, "max": 2000, "unit": "W" }
+      ],
+      "ports": [{ "name": "hot", "x": 0, "y": 17, "sort": "heat" }],
+      "can": { "connect": true, "drag": true, "remove": true, "edit": ["T0"] },
+      "state": [{ "name": "temp", "value": "T0", "scale": 10, "rate": "(hot.q + heating - air*(temp - Troom))/(m*c)" }],
+      "model": { "equations": ["hot.T = temp"], "reading": "temp" },
+      "readouts": [{ "label": { "en": "Heat taken in", "de": "aufgenommene Wärme", "pl": "Pobrane ciepło" }, "value": "m*c*(temp - T0)", "unit": "J", "digits": 0 }]
+    },
+    {
+      "name": "reservoir", "label": { "en": "Constant temperature", "de": "feste Temperatur", "pl": "Stała temperatura" }, "box": [72, 34],
+      "props": [{ "name": "temp", "label": { "en": "Temperature", "de": "Temperatur", "pl": "Temperatura" }, "value": 100, "min": -50, "max": 500, "unit": "°C" }],
+      "ports": [{ "name": "hot", "x": 0, "y": 17, "sort": "heat" }],
+      "can": { "connect": true, "drag": true, "remove": true, "edit": ["temp"] },
+      "model": { "equations": ["hot.T = temp"], "reading": "temp" }
+    },
+    {
+      "name": "contact", "label": { "en": "Contact", "de": "Berührung", "pl": "Styk" },
+      "props": [{ "name": "G", "label": { "en": "Conductance", "de": "Wärmeleitwert", "pl": "Przewodność" }, "value": 1, "min": 0.001, "max": 100, "unit": "W/K" }],
+      "link": { "sort": "pipe", "pairs": [["heat", "heat"]] }, "can": { "connect": true, "remove": true, "edit": ["G"] },
+      "model": { "branches": [{ "from": "a", "to": "b", "through": "flow", "across": "step_T" }], "equations": ["flow = G*step_T"] }
+    }
+  ],
+  "extend": [
+    {
+      "kind": "resistor", "ports": [{ "name": "hot", "x": 0, "y": 8, "sort": "heat" }],
+      "props": [{ "name": "Rth", "label": "Rth", "value": 340, "unit": "K/W", "quiet": true }, { "name": "Cth", "label": "Cth", "value": 0.1, "unit": "J/K", "quiet": true }],
+      "state": [{ "name": "temp", "value": "Troom", "scale": 10, "rate": "(u*i + hot.q - (temp - Troom)/Rth)/Cth" }],
+      "model": { "equations": ["hot.T = temp"] },
+      "readouts": [{ "label": { "en": "Temperature", "de": "Temperatur", "pl": "Temperatura" }, "value": "temp", "unit": "°C", "digits": 0 }]
+    },
+    {
+      "kind": "lamp", "ports": [{ "name": "hot", "x": 0, "y": 12, "sort": "heat" }],
+      "state": [{ "name": "temp", "value": "Troom", "scale": 10, "rate": "(0.9*u*i + hot.q - (temp - Troom)/100)/2" }],
+      "model": { "equations": ["hot.T = temp"] },
+      "readouts": [{ "label": { "en": "Temperature of the glass", "de": "Temperatur des Glases", "pl": "Temperatura szkła" }, "value": "temp", "unit": "°C", "digits": 0 }]
+    },
+    {
+      "kind": "transistor", "ports": [{ "name": "hot", "x": 22, "y": 0, "sort": "heat" }],
+      "state": [{ "name": "temp", "value": "Troom", "scale": 10, "rate": "((b.v - e.v)*b.i + (c.v - e.v)*c.i + hot.q - (temp - Troom)/200)/0.2" }],
+      "model": { "equations": ["hot.T = temp"] },
+      "readouts": [{ "label": { "en": "Temperature", "de": "Temperatur", "pl": "Temperatura" }, "value": "temp", "unit": "°C", "digits": 0 }]
+    }
+  ],
+  "parts": [{ "kind": "body" }, { "kind": "reservoir" }]
+}

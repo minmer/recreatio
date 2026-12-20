@@ -40,7 +40,7 @@ import { readShot, type WorldShot } from '../pages/motion/liveThings';
 import type { Outcome } from './check';
 import { t } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
-import { applySceneGiven, gradeSceneTask, readSceneGiven, readSceneTask, sceneGivenText, sceneTaskText, type SceneTaskSpec } from './sceneTask';
+import { applySceneGiven, gradeBuild, gradeSceneTask, readSceneGiven, readSceneTask, runsScene, sceneGivenText, sceneTaskText, type SceneTaskSpec } from './sceneTask';
 
 export interface InteractiveSpec {
   readonly form: 'interactive';
@@ -123,15 +123,18 @@ export function interactiveSpec(data: Readonly<Record<string, unknown>>, rng: ()
   const drawing = drawingOfText(text);
   if (drawing === null) return null;
   const fixed = new Program(drawing.live, { random: rng }).drawn();
-  const sceneTask = readSceneTask(data.sceneTask);
-  const goal = typeof data.goal === 'string' && data.goal.trim() !== '' ? data.goal.trim().replace(/^=\s*/, '') : sceneTask?.goal ?? null;
+  const task = readSceneTask(data.sceneTask);
+  const asked = typeof data.goal === 'string' && data.goal.trim() !== '' ? data.goal.trim().replace(/^=\s*/, '') : null;
+  /* 2026-12-20 — what a scene must DO is asked after a run from the beginning (`gradeBuild`), never as a rule while the learner builds. */
+  const sceneTask = task !== null && runsScene(task) && task.goal === null && asked !== null ? { ...task, goal: asked } : task;
+  const goal = runsScene(sceneTask) ? null : asked ?? sceneTask?.goal ?? null;
   const own = readSolution(data.solution);
   const solve = drawing.live?.task?.solve ?? {};
   /* 2026-11-05 (Prompt 23, D2) — Ziele nacheinander und wann gewertet wird. */
   const goals = Array.isArray(data.goals) ? data.goals.filter((g): g is string => typeof g === 'string' && g.trim() !== '').map((g) => g.trim().replace(/^=\s*/, '')) : [];
   return {
     form: 'interactive', drawing: text, goal, fixed, solution: own ?? (Object.keys(solve).length === 0 ? null : solve),
-    ...(goals.length === 0 ? {} : { goals }), ...(data.check === 'submit' ? { check: 'submit' as const } : {}),
+    ...(goals.length === 0 ? {} : { goals }), ...(data.check === 'submit' || (data.check !== 'live' && runsScene(sceneTask)) ? { check: 'submit' as const } : {}),
     ...(sceneTask === null ? {} : { sceneTask })
   };
 }
@@ -240,7 +243,9 @@ export function checkInteractive(spec: InteractiveSpec, given: unknown): Outcome
   const expected = (task !== null && drawing !== null ? sceneTaskText(task, drawing.live, spec.fixed) : solutionText(spec)) ?? t('cogitaData.interactive.goalReached');
   if (values === null) return { correct: false, correctness: 0, answered: false, expected };
   if (drawing === null) return { correct: false, correctness: 0, answered: true, expected };
-  const program = new Program(liveWithGoals(drawing.live, spec), { fixed: values, replay: answerWorld(given) });
+  /* 2026-12-20 — a task on what the scene DOES: run from the beginning, then the goal and everything with a condition of its own. */
+  const runs = runsScene(task);
+  const program = new Program(runs ? liveWithoutGoals(drawing.live) : liveWithGoals(drawing.live, spec), { fixed: values, replay: answerWorld(given) });
   /* 2026-12-18 — a task on a scene: graded by the state (tapped part, cards, order, connections), for "connect" then the goal through the kernel. */
   let share = 1;
   if (task !== null) {
@@ -249,6 +254,7 @@ export function checkInteractive(spec: InteractiveSpec, given: unknown): Outcome
     const grade = gradeSceneTask(task, program, new Program(drawing.live, { fixed: values }), seen);
     if (!grade.correct) return { correct: false, correctness: grade.correctness, answered: true, expected };
     share = grade.correctness;
+    if (runs) { const { grade: done } = gradeBuild(task, liveWithoutGoals(drawing.live), values, answerWorld(given), seen); return { correct: done.correct, correctness: done.correctness, answered: true, expected }; }
   }
   if (!program.hasGoal()) return { correct: true, correctness: share, answered: true, expected };
   /* Eine Regel der Welt gebrochen (zu viele Züge): falsch, gleich, wohin es führt. */
@@ -303,20 +309,39 @@ function worldChangesText(spec: InteractiveSpec, drawing: Drawing, world: WorldS
   const spec0 = drawing.live?.world ?? null;
   if (start === null || spec0 === null) return '';
   const label = (kind: string) => spec0.kinds.find((k) => k.name === kind)?.label ?? kind;
+  /* 2026-12-20 — in a scene the parts have words: what is written on a card, else the kind. */
+  const called = new Map([...start.things, ...world.things].map((t) => [t.id, t.data?.text ?? (spec0.things.find((s) => s.id === t.id)?.text || label(t.kind))]));
+  /* Several parts of the same name („Resistor”, „Cell”) are numbered — in the order of the world; what is drawn new keeps its name. */
+  const same = new Map<string, string[]>();
+  for (const t of start.things) if (t.ends === undefined) { const w = called.get(t.id)!; same.set(w, [...(same.get(w) ?? []), t.id]); }
+  for (const [w, ids] of same) if (ids.length > 1) ids.forEach((id, i) => called.set(id, `${w} ${i + 1}`));
+  const nameAt = (ref: string) => called.get(ref.split('.')[0]!) ?? ref;
   const before = new Map(start.things.map((t) => [t.id, t]));
   const after = new Map(world.things.map((t) => [t.id, t]));
   const out: string[] = [];
   for (const t of world.things) {
     const was = before.get(t.id);
-    if (was === undefined) { out.push(`+ ${label(t.kind)}`); continue; }
+    if (t.place !== undefined && t.place !== was?.place) out.push(`${nameAt(t.place)} ← ${called.get(t.id) ?? t.id}`);
+    else if (was?.place !== undefined && t.place === undefined) out.push(`${nameAt(was.place)} ← –`);
+    if (was === undefined) { if (t.place === undefined) out.push(t.ends === undefined ? `+ ${called.get(t.id) ?? label(t.kind)}` : `${nameAt(t.ends[0])} – ${nameAt(t.ends[1])}`); continue; }
     const kind = spec0.kinds.find((k) => k.name === t.kind);
+    for (const f of kind?.scene?.fields ?? []) if ((t.fields?.[f.name] ?? '') !== (was.fields?.[f.name] ?? '')) out.push(`${called.get(t.id) ?? t.id}: ${t.fields?.[f.name] ?? '–'}`);
     for (const p of kind?.props ?? []) {
+      if (kind?.scene != null && (p.name === 'x' || p.name === 'y' || p.name === 'turn')) continue;
       const a = was.props[p.name];
       const b = t.props[p.name];
       if (typeof b === 'number' && (typeof a !== 'number' || Math.abs(a - b) > 1e-9)) out.push(`${label(t.kind)} ${t.id} · ${p.label || p.name} = ${valueText(b, p.step, p.unit, true)}`);
     }
   }
   for (const t of start.things) if (!after.has(t.id)) out.push(`− ${label(t.kind)} ${t.id}`);
+  /* What was done with the parts (poured, dripped, heated …) — in the order it was done. */
+  const actions = new Map((spec0.scene?.unit?.actions ?? []).map((a) => [a.name, a]));
+  for (const act of world.acts ?? []) {
+    const spec1 = actions.get(act.name);
+    if (spec1 === undefined) continue;
+    const much = act.value === undefined || spec1.ask === null ? '' : ` · ${valueText(act.value, spec1.ask.step ?? 0.1, spec1.ask.unit)}`;
+    out.push(`${nameAt(act.a)}: ${spec1.label.replace(/\s*…$/, '')}${act.b === undefined ? '' : ` ${nameAt(act.b)}`}${much}`);
+  }
   return out.length > 8 ? [...out.slice(0, 8), t('cogitaData.interactive.more', { count: out.length - 8 })].join('; ') : out.join('; ');
 }
 
@@ -331,6 +356,15 @@ export function givenValuesText(spec: InteractiveSpec, given: unknown): string {
     .filter((x) => x !== '').join('; ');
 }
 
+/** 2026-12-20 — a scene without what is right in it: which card belongs where, what is to be written, which connections there should be. */
+function withoutAnswers(world: Record<string, unknown>): Record<string, unknown> {
+  const bare = (v: unknown): unknown => { if (!isObject(v)) return v; const { accept: _a, check: _c, tolerance: _t, ...rest } = v; return rest; };
+  const fields = (v: unknown): unknown => (isObject(v) ? Object.fromEntries(Object.entries(v).map(([k, f]) => [k, isObject(f) ? bare(f) : undefined])) : v);
+  const things = Array.isArray(world.things) ? world.things.map((x) => { const one = bare(x); return isObject(one) && one.fields !== undefined ? { ...one, fields: fields(one.fields) } : one; }) : world.things;
+  const { wanted: _w, order: _o, ...rest } = world;
+  return { ...rest, things, ...(Array.isArray(world.callouts) ? { callouts: world.callouts.map(bare) } : {}), marks: 'off' };
+}
+
 /**
  * FÜR DIE TEILNEHMER EINER SITZUNG [L3]: die Karte ohne das, was die Antwort
  * verrät — kein eigenes Ziel, keine Lösung, und im Bild keine Regel mit
@@ -341,7 +375,8 @@ export function stripInteractive(spec: InteractiveSpec): InteractiveSpec {
   let drawing = spec.drawing;
   try {
     const value = JSON.parse(spec.drawing) as Record<string, unknown>;
-    if (Array.isArray(value.rules)) drawing = JSON.stringify({ ...value, rules: value.rules.filter((r) => !(isObject(r) && r.goal === true)) });
+    const world = isObject(value.world) ? withoutAnswers(value.world) : null;
+    if (Array.isArray(value.rules) || world !== null) drawing = JSON.stringify({ ...value, ...(Array.isArray(value.rules) ? { rules: value.rules.filter((r) => !(isObject(r) && r.goal === true)) } : {}), ...(world === null ? {} : { world }) });
   } catch { /* bleibt, wie es ist — es zeichnet dann eben nichts */ }
   const { sceneTask: _hidden, ...open } = spec;
   return { ...open, drawing, goal: null, solution: null };

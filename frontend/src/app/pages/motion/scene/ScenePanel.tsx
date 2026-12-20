@@ -6,14 +6,16 @@
  * (at most a few times a second).
  */
 
-import { useEffect, useReducer, type MutableRefObject, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { useT } from '../../../core/i18n';
 import { fmt, toNum } from '../expr';
 import type { Drawing } from '../drawing';
 import type { Program } from '../liveRun';
 import { stateOf } from './draw';
+import { SceneScopes } from './SceneScope';
 import { compareDrawing } from './steps';
+import { useFresh, type Listeners } from './tools';
 import { numberText } from './visual';
 
 export interface ScenePanelProps {
@@ -31,8 +33,8 @@ export interface ScenePanelProps {
   readonly card: string | null;
   readonly onCard: (id: string | null) => void;
   readonly onKind: (kind: string) => void;
-  /** The drawing calls this when values changed. */
-  readonly refresh: MutableRefObject<(() => void) | null>;
+  /** The drawing calls these when values changed. */
+  readonly listeners: Listeners;
   /** One side of a comparison (a still drawing). */
   readonly side: (drawing: Drawing, key: string) => ReactNode;
 }
@@ -59,19 +61,9 @@ function Spark({ points }: { readonly points: readonly { at: number; v: number }
   );
 }
 
-export function ScenePanel({ program, drawing, version, selected, locked, step, ownNav, onStep, card, onCard, onKind, refresh, side }: ScenePanelProps) {
+export function ScenePanel({ program, drawing, version, selected, locked, step, ownNav, onStep, card, onCard, onKind, listeners, side }: ScenePanelProps) {
   const t = useT();
-  const [, force] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => {
-    let last = 0;
-    let timer = 0;
-    refresh.current = () => {
-      const now = Date.now();
-      if (now - last > 180) { last = now; force(); return; }
-      if (timer === 0) timer = window.setTimeout(() => { timer = 0; last = Date.now(); force(); }, 200);
-    };
-    return () => { refresh.current = null; if (timer !== 0) window.clearTimeout(timer); };
-  }, [refresh]);
+  useFresh(listeners);
   void version;
 
   const world = program.world;
@@ -81,32 +73,29 @@ export function ScenePanel({ program, drawing, version, selected, locked, step, 
   const steps = spec.steps;
   const now = steps[step] ?? null;
   const word = (key: string) => t(`scene.${key}`);
-  const kernel = spec.kernel;
+  const unit = spec.unit;
 
-  /* the inspector: the tapped part's results */
+  /* the inspector: what is computed for the tapped part. A kit that gives its parts readouts of their own shows them with the part. */
   const part = selected === null ? undefined : world.get(selected);
   const rows: { key: string; label: string; value: string }[] = [];
-  if (part !== undefined && kernel !== null) {
-    const env = part.env;
-    const unit = (k: string) => kernel.units[k] ?? '';
-    const label = (k: string) => kernel.labels[k] ?? word(`value.${k}`);
-    if (kernel.type === 'network') {
-      const role = part.kind.spec.scene?.net?.type ?? (part.ends !== null ? 'wire' : null);
-      if (role !== null) {
-        rows.push({ key: 'through', label: label('through'), value: numberText(toNum(env.through), 3, unit('through')) });
-        rows.push({ key: 'across', label: label('across'), value: numberText(toNum(env.across), 3, unit('across')) });
-        if (role === 'ammeter' || role === 'voltmeter') rows.push({ key: 'reading', label: label('reading'), value: numberText(toNum(env.reading), 3, unit(role === 'ammeter' ? 'through' : 'across')) });
-        if (part.ends === null) rows.push({ key: 'power', label: label('power'), value: numberText(toNum(env.power), 3, unit('power')) });
-      }
-    } else {
-      for (const [k, v] of Object.entries(part.data)) if (k !== 'text') rows.push({ key: k, label: kernel.labels[k] ?? k, value: v });
+  if (part !== undefined && unit !== null) {
+    const { env } = part;
+    const label = (k: string) => unit.labels[k] ?? word(`value.${k}`);
+    const branches = part.kind.spec.scene?.model?.branches ?? [];
+    const domain = unit.domains.find((d) => d.through !== null && (branches.length === 0 || d.through.name === branches[0]!.through)) ?? unit.domains.find((d) => d.through !== null) ?? null;
+    if (domain !== null && part.kind.spec.readouts.length === 0 && (part.ends !== null || branches.length > 0)) {
+      rows.push({ key: 'through', label: unit.labels.through ?? (domain.through!.label || word('value.through')), value: numberText(toNum(env.through), 3, unit.units.through ?? domain.through!.unit) });
+      rows.push({ key: 'across', label: unit.labels.across ?? (domain.across.label || word('value.across')), value: numberText(toNum(env.across), 3, unit.units.across ?? domain.across.unit) });
+      if (part.kind.spec.scene?.model?.reading != null) rows.push({ key: 'reading', label: label('reading'), value: numberText(toNum(env.reading), 3, unit.units.reading ?? '') });
+      if (part.ends === null) rows.push({ key: 'power', label: label('power'), value: numberText(toNum(env.power), 3, unit.units.power ?? '') });
     }
-    const st = stateOf(scene, env.state, word);
+    for (const [k, v] of Object.entries(part.data)) if (k !== 'text' && k !== 'key' && k !== 'role') rows.push({ key: k, label: unit.labels[k] ?? k, value: v });
+    const st = stateOf(scene, env.state, word, part);
     if (st !== null) rows.push({ key: 'state', label: label('state'), value: st.label });
   }
 
   const overall = stateOf(scene, program.env.state, word);
-  const colour = spec.look.color;
+  const colours = spec.look.color.filter((m, i) => world.ordered().some((x) => scene.lookAt('color', x) === i) && (m.legend !== '' || (m.min !== null && m.max !== null)));
   const drawable = scene.drawKinds();
   const placed = new Set(scene.cards.values());
 
@@ -135,8 +124,8 @@ export function ScenePanel({ program, drawing, version, selected, locked, step, 
         </div>
       )}
       {overall !== null && <p className={`sc-overall is-${overall.tone}`} role="status">{overall.label}</p>}
-      {colour !== null && (
-        <div className="sc-legend">
+      {colours.map((colour, i) => (
+        <div key={i} className="sc-legend">
           <span className="sc-legend-label">{colour.legend || word('legend.value')}</span>
           <span className="sc-legend-row">
             {colour.min !== null && <span className="sc-legend-end">{fmt(colour.min, 2)}</span>}
@@ -144,7 +133,8 @@ export function ScenePanel({ program, drawing, version, selected, locked, step, 
             {colour.max !== null && <span className="sc-legend-end">{fmt(colour.max, 2)}</span>}
           </span>
         </div>
-      )}
+      ))}
+      {spec.scopes.length > 0 && <SceneScopes scene={scene} listeners={listeners} />}
       {rows.length > 0 && part !== undefined && (
         <dl className="sc-inspect" aria-label={word('inspect.label')}>
           <div className="sc-inspect-head">{scene.textOf(part)}</div>
