@@ -36,6 +36,7 @@ import {
 import { evaluateCriteria } from '../../workspace/workspaceEvidence';
 import { CriteriaResults } from './evidenceBits';
 import { AddedCard, MaterialChips, noteText, OrientBlock, PictureView, WsMarkup } from './LabBits';
+import { LabBench, labItems } from './LabBench';
 
 const FlowItem = lazy(() => import('./FlowItem'));
 
@@ -81,9 +82,11 @@ export function useRunState() {
 }
 
 /** DIE STÜCKE EINES LAUFS der Reihe nach (für eine Aufgabe und für das Ergebnis gleich). */
-export function RunEntries({ ctx, task, items, view, log, logAll, since, hints, round, held, self, onHold, onRelease }: {
+export function RunEntries({ ctx, task, items, view, log, logAll, since, hints, round, held, self, onHold, onRelease, bench = false }: {
   ctx: RunCtx; task: WsTaskPlan; items: readonly PlannedItem[]; view: RunView; log: ReadonlyMap<string, ItemLog>; logAll: ReadonlyMap<string, ItemLog>;
   since: number; hints: number; round: number; held: string | null; self: boolean; onHold: (key: string) => void; onRelease: () => void;
+  /** 2026-12-21 (A6) — on a workbench: texts, slides, material and flows stand as step cards under the scene (`LabBench.tsx`). */
+  bench?: boolean;
 }) {
   const t = useT();
   const { lib } = useCtx();
@@ -118,6 +121,7 @@ export function RunEntries({ ctx, task, items, view, log, logAll, since, hints, 
       )}
       {view.entries.map((e) => {
         const c = e.item;
+        if (bench && c.kind !== 'question' && !(c.kind === 'text' && c.role === 'feedback')) return null;
         if (c.kind === 'text') {
           if (c.role === 'feedback') return <div key={c.key} className={`wsp-feedback${c.when === undefined ? '' : ` is-${c.when}`}`} data-wsp-feedback={c.when ?? 'any'}>{pic(c)}{body(c)}</div>;
           if (c.role === 'conclusion') return <div key={c.key} className="wsp-conclusion" data-wsp-conclusion=""><strong>{t('cogitaWorkspace.run.conclusion')}</strong>{pic(c)}{body(c)}</div>;
@@ -232,6 +236,8 @@ export function TaskRun({ ctx, task }: { ctx: RunCtx; task: WsTaskPlan }) {
   const [teaching, setTeaching] = useState(false);
   const teach = () => setTeaching(true);
   const lastWrong = useMemo(() => [...logAll.values()].sort((a, b) => b.at - a.at)[0]?.last === 'wrong', [logAll]);
+  /* 2026-12-21 (A1) — a lab task: on the workbench (its materials and methods are step cards there) */
+  const lab = useMemo(() => labItems(items), [items]);
   const withTeach = (body: ReactElement) => (!teaching ? body : (
     <>
       <TeachPath ctx={ctx} task={w} onClose={() => setTeaching(false)} />
@@ -252,13 +258,13 @@ export function TaskRun({ ctx, task }: { ctx: RunCtx; task: WsTaskPlan }) {
       {w.text !== '' && <div className="ws-task-text"><WsMarkup text={withFindings(w.text, ctx.whole, ctx.state, '…')} ws={ws} avail={resAvail} /></div>}
       {ws.extended ? <OrientBlock plan={ctx.whole} state={ctx.state} task={id} /> : <Inputs ctx={ctx} task={id} />}
       {!ws.extended && <SharedData data={ws.data} />}
-      {uses.length > 0 && (
+      {uses.length > 0 && !(lab && how !== null && !showSummary) && (
         <section className="wsp-uses" data-wsp-uses={uses.length}>
           <h4>{t('cogitaWorkspace.run.uses')}</h4>
           {uses.map((r) => <ResourceCard key={r.id} resource={r} avail={ctx.ignoreLocks ? undefined : resAvail.get(r.id)} plan={ctx.whole} done={ctx.state.done} onOpen={ctx.openTask} />)}
         </section>
       )}
-      {methods.length > 0 && (
+      {methods.length > 0 && !(lab && how !== null && !showSummary) && (
         <p className="wsp-methods-line" data-wsp-task-methods={methods.length}>
           <span className="cg-muted">{t('cogitaWorkspace.run.methods')}</span>
           {methods.map((m) => <button key={m.id} type="button" className="wsp-chip is-method" onClick={() => ctx.openTab('metody')} data-wsp-method-link={m.id}>{m.name}</button>)}
@@ -278,10 +284,15 @@ export function TaskRun({ ctx, task }: { ctx: RunCtx; task: WsTaskPlan }) {
           <button type="button" className="wk-btn wk-btn-line ws-wide" onClick={() => setHow('self')} data-worksheet-how-self="">{t('cogitaWorksheet.run.howSelf')}</button>
         </div>
       )}
-      {how !== null && !showSummary && (
+      {how !== null && !showSummary && (lab ? (
+        <LabBench ctx={ctx} task={task} items={items} view={view} nameOf={(c) => (c.kind === 'question' ? itemName(c, items, t) : '')}>
+          <RunEntries ctx={ctx} task={task} items={items} view={view} log={log} logAll={logAll} since={since} hints={hints} round={run.round} held={run.held}
+            self={how === 'self'} onHold={run.hold} onRelease={run.release} bench />
+        </LabBench>
+      ) : (
         <RunEntries ctx={ctx} task={task} items={items} view={view} log={log} logAll={logAll} since={since} hints={hints} round={run.round} held={run.held}
           self={how === 'self'} onHold={run.hold} onRelease={run.release} />
-      )}
+      ))}
       {how !== null && !showSummary && lastWrong && <TeachButton ctx={ctx} task={w} onOpen={teach} hint="wrong" />}
       {how !== null && !showSummary && view.complete && run.held === null && view.asked === 0 && (
         <div className="ws-actions">

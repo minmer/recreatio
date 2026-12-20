@@ -34,6 +34,7 @@
  */
 
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 
 import { tIn, useLang, useT } from '../../core/i18n';
 import { toNum } from './expr';
@@ -51,7 +52,12 @@ import { ShowClock } from '../presentation/showContext';
 import { motionLevel } from '../../ui/motion';
 import { SceneField } from './scene/SceneField';
 import { ScenePanel } from './scene/ScenePanel';
-import { SceneTools } from './scene/SceneTools';
+import { SceneBox, SceneTools } from './scene/SceneTools';
+import { ThumbBar, type BenchMode } from './scene/ThumbBar';
+import { feel } from './scene/feel';
+import { SceneInspector } from './scene/SceneInspector';
+import { PartCard } from './scene/PartCard';
+import { readMine, useBench, writeMine } from './scene/benchContext';
 import { heldOf, partnerAt, placeAt, type Held, type SceneTool } from './scene/tools';
 import { applyStepClasses, cameraAt, stepsAround, thingBox } from './scene/steps';
 import { ease, flightMs, lastCamera, lerpBox, rememberCamera, sameBox, type Box } from './scene/camera';
@@ -95,9 +101,15 @@ export interface LiveDrawingProps {
   readonly marks?: readonly string[];
   /** 2026-12-20 — right, wrong and not yet are shown at once (the explanation after an answer). */
   readonly graded?: boolean;
+  /** 2026-12-21 (A7) — a scene in a story: the teacher's steps play; the learner only looks at parts (readings, graphs). */
+  readonly inspectOnly?: boolean;
+  /** 2026-12-21 — the learner's own bench: the scene starts from it (and „Od nowa" goes back to it, not to the written scene). */
+  readonly startFrom?: WorldShot | null;
+  /** 2026-12-21 — what was built changed (the learner's bench is kept). */
+  readonly onWorld?: (shot: WorldShot) => void;
 }
 
-export function LiveDrawing({ drawing, identity, still = false, className, fixed = null, seed = null, onProgram, onProblems, start = false, locked = false, replay = null, checkOutside = false, onGoal, marks, graded = false }: LiveDrawingProps) {
+export function LiveDrawing({ drawing, identity, still = false, className, fixed = null, seed = null, onProgram, onProblems, start = false, locked = false, replay = null, checkOutside = false, onGoal, marks, graded = false, inspectOnly = false, startFrom = null, onWorld }: LiveDrawingProps) {
   const goalSaid = useRef(onGoal);
   goalSaid.current = onGoal;
   const svg = useRef<SVGSVGElement | null>(null);
@@ -127,6 +139,23 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   const partValuesRef = useRef(partValues);
   partValuesRef.current = partValues;
   const [writing, setWriting] = useState<{ readonly id: string; readonly name: string } | null>(null);
+  /* 2026-12-21 (A1, A3) — the workbench this scene stands on, the tapped port, the part card that is open. */
+  const bench = useBench();
+  const [port, setPort] = useState<string | null>(null);
+  const [cardKind, setCardKind] = useState<string | null>(null);
+  const boxHost = useRef<HTMLElement | null>(null);
+  /* 2026-12-21 — the bench's mode (move or connect), the learner's own start, what changed is said */
+  const [mode, setMode] = useState<BenchMode>('move');
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const benchRef = useRef(bench);
+  benchRef.current = bench;
+  const startRef = useRef(startFrom);
+  startRef.current = startFrom;
+  const startedFor = useRef<Program | null>(null);
+  const worldSaid = useRef(onWorld);
+  worldSaid.current = onWorld;
+  const inner = useRef<HTMLDivElement | null>(null);
   const sceneStepNow = useRef(sceneStep);
   sceneStepNow.current = sceneStep;
   const listeners = useRef(new Set<() => void>());
@@ -143,6 +172,11 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   const selected = program.world?.selected ?? null;
   const chosenThing = selected === null ? undefined : program.world?.get(selected);
   const removable = !still && !locked && program.world?.scene != null && chosenThing !== undefined && program.world.canRemove(chosenThing);
+  const isScene = program.world?.scene != null;
+  const benched = bench !== null && isScene && !still;
+  boxHost.current = benched ? bench.left : null;
+  const memory = benched ? bench.memory : '';
+  const hasBox = isScene && !locked && (program.world?.scene?.spec.parts.length ?? 0) > 0;
   const built = useMemo(
     () => buildDrawing(drawing, program, prefix, still),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -159,6 +193,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     wake: () => void; visible: (on: boolean) => void; input: (name: string, value: number) => void; press: (i: number) => void;
     act: (a: WorldAct) => void; refresh: () => void; predict: () => void; newTask: () => void;
     sceneStep: (pos: number, fly: boolean) => void; setKind: (kind: string) => void; dropCard: (slot: string) => void; tool: (tool: SceneTool) => void;
+    cardDown: (event: PointerEvent) => void;
+    fit: () => void; ports: () => void;
   } | null>(null);
 
   useLayoutEffect(() => {
@@ -177,16 +213,21 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     const sceneSteps = scene?.spec.steps ?? [];
     const markList = marksKey === '' ? [] : marksKey.split(' ');
     const connecting = scene !== null && !locked && !still && scene.drawKinds().length > 0;
-    box.current?.classList.toggle('is-connect', connecting);
+    /* 2026-12-21 — on a bench: one finger means one thing; the ports answer only in the mode „connect" (a mouse always) */
+    const onBench = benched;
+    const showPorts = () => box.current?.classList.toggle('is-connect', connecting && (!onBench || modeRef.current === 'connect' || benchRef.current?.layout === 'wide'));
+    showPorts();
     const all: Box = built.box;
     const camKey = scene === null || still ? '' : `${keyOf(scene.elements().map((t) => t.id).join(' '))}:${drawing.w}x${drawing.h}`;
     let view: Box = all;
     let flight = 0;
+    let viewChanged = () => undefined as void;
     const setView = (b: Box) => {
       view = b;
       root.setAttribute('viewBox', `${round(b.x)} ${round(b.y)} ${round(b.w)} ${round(b.h)}`);
       box.current?.classList.toggle('is-scene-zoomed', !sameBox(b, all));
       if (camKey !== '') rememberCamera(camKey, b);
+      viewChanged();
     };
     const boxOf = (id: string): Box | null => {
       if (scene === null) return null;
@@ -221,6 +262,118 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       flyTo(to, fly && i !== shownStep);
       shownStep = i;
     };
+    /* -- 2026-12-21 — ON A BENCH the learner zooms and pans the scene: pinch, two fingers, double tap, Ctrl+wheel, „fit" ------- */
+    const SCENE_ZOOM = 8;
+    const clampView = (b: Box): Box => {
+      const w = Math.max(all.w / SCENE_ZOOM, Math.min(all.w, b.w));
+      const h = w * (all.h / all.w);
+      return { x: Math.max(all.x, Math.min(all.x + all.w - w, b.x)), y: Math.max(all.y, Math.min(all.y + all.h - h, b.y)), w, h };
+    };
+    /** How the stage maps the view: pixels per unit and the letterbox. */
+    const mapping = (v: Box) => {
+      const r = root.getBoundingClientRect();
+      const s = Math.min(r.width / v.w, r.height / v.h) || 1;
+      return { r, s, ox: (r.width - v.w * s) / 2, oy: (r.height - v.h * s) / 2 };
+    };
+    const unitAt = (v: Box, cx: number, cy: number): readonly [number, number] => {
+      const m = mapping(v);
+      return [v.x + (cx - m.r.left - m.ox) / m.s, v.y + (cy - m.r.top - m.oy) / m.s];
+    };
+    const zoomed = () => view.w < all.w - 1e-6;
+    /** Zoom by `factor` around a point of the screen: what is under it stays under it. */
+    const zoomScene = (factor: number, cx: number, cy: number) => {
+      const p = unitAt(view, cx, cy);
+      const w = view.w / factor;
+      const k = w / view.w;
+      setView(clampView({ x: p[0] - (p[0] - view.x) * k, y: p[1] - (p[1] - view.y) * k, w, h: view.h * k }));
+    };
+    const panScene = (dx: number, dy: number) => {
+      const s = mapping(view).s;
+      setView(clampView({ ...view, x: view.x - dx / s, y: view.y - dy / s }));
+    };
+    const fitScene = () => flyTo(all, true);
+    const zoomTo = (id: string) => {
+      const b = boxOf(id);
+      if (b === null) return;
+      const w = Math.max(b.w, b.h * (all.w / all.h)) * 2.2;
+      flyTo(clampView({ x: b.x + b.w / 2 - w / 2, y: b.y + b.h / 2 - (w * all.h / all.w) / 2, w, h: w * all.h / all.w }), true);
+    };
+    /* the stage at this zoom: a port is hit within 22 px however small it is drawn; captions too small to read give way to symbols */
+    const minimap = onBench && scene !== null ? document.createElement('div') : null;
+    const minimapView = minimap === null ? null : document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    if (minimap !== null && minimapView !== null) {
+      minimap.className = 'sc-minimap';
+      minimap.hidden = true;
+      minimap.setAttribute('aria-hidden', 'true');
+      const mini = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      mini.setAttribute('viewBox', `${round(all.x)} ${round(all.y)} ${round(all.w)} ${round(all.h)}`);
+      const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      use.setAttribute('href', `#${prefix}-all`);
+      minimapView.setAttribute('class', 'sc-minimap-view');
+      mini.append(use, minimapView);
+      minimap.appendChild(mini);
+      inner.current?.appendChild(minimap);
+      minimap.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const r = mini.getBoundingClientRect();
+        const ux = all.x + ((event.clientX - r.left) / r.width) * all.w;
+        const uy = all.y + ((event.clientY - r.top) / r.height) * all.h;
+        flyTo(clampView({ ...view, x: ux - view.w / 2, y: uy - view.h / 2 }), true);
+      });
+    }
+    viewChanged = () => {
+      if (!onBench) return;
+      const s = mapping(view).s;
+      box.current?.style.setProperty('--sc-hit-r', `${round(22 / s)}px`);
+      const fs = Number(root.querySelector('.sc-caption-text, .sc-num, .sc-place-text')?.getAttribute('font-size') ?? 0);
+      box.current?.classList.toggle('is-tiny', fs > 0 && fs * s < 12);
+      if (minimap !== null && minimapView !== null) {
+        minimap.hidden = !(all.w / view.w > 2);
+        minimapView.setAttribute('x', String(round(view.x))); minimapView.setAttribute('y', String(round(view.y)));
+        minimapView.setAttribute('width', String(round(view.w))); minimapView.setAttribute('height', String(round(view.h)));
+      }
+    };
+    const watchStage = onBench && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => viewChanged()) : null;
+    watchStage?.observe(root);
+    /** The port nearest to the finger within 28 px (the drawn ports may be small and close together). */
+    const nearestPort = (cx: number, cy: number): string | null => {
+      let best: string | null = null;
+      let d = 28;
+      root.querySelectorAll<SVGElement>('.sc-port[data-port], .sc-port-hit[data-port]').forEach((el) => {
+        const r = el.getBoundingClientRect();
+        const dd = Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy);
+        if (dd < d) { d = dd; best = el.getAttribute('data-port'); }
+      });
+      return best;
+    };
+    /* the loupe: while a finger connects, what is under it, twice as large, above it */
+    const loupe = onBench && connecting ? document.createElement('div') : null;
+    const loupeSvg = loupe === null ? null : document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    if (loupe !== null && loupeSvg !== null) {
+      loupe.className = 'sc-loupe';
+      loupe.hidden = true;
+      loupe.setAttribute('aria-hidden', 'true');
+      const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      use.setAttribute('href', `#${prefix}-all`);
+      loupeSvg.appendChild(use);
+      loupe.appendChild(loupeSvg);
+      inner.current?.appendChild(loupe);
+    }
+    const showLoupe = (cx: number, cy: number) => {
+      if (loupe === null || loupeSvg === null || inner.current === null) return;
+      const s = mapping(view).s;
+      const half = 24 / s;
+      const [ux, uy] = unitAt(view, cx, cy);
+      loupeSvg.setAttribute('viewBox', `${round(ux - half)} ${round(uy - half)} ${round(2 * half)} ${round(2 * half)}`);
+      const base = inner.current.getBoundingClientRect();
+      loupe.style.left = `${Math.round(cx - base.left)}px`;
+      loupe.style.top = `${Math.round(cy - base.top)}px`;
+      loupe.hidden = false;
+    };
+    const hideLoupe = () => { if (loupe !== null) loupe.hidden = true; };
+    const acting = () => benchRef.current?.acting();
+
     /* the first view: where the last slide with this scene looked (a flow's show steps), then on to this step */
     if (camKey !== '') {
       const was = lastCamera(camKey);
@@ -388,11 +541,25 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       | { readonly kind: 'handle'; readonly h: number; readonly pointer: number }
       | { readonly kind: 'thing'; readonly id: string; readonly pointer: number; readonly x0: number; readonly y0: number; moved: boolean; live: boolean }
       | { readonly kind: 'pan'; readonly cam: number; readonly pointer: number; last: readonly [number, number] }
-      | { readonly kind: 'wire'; readonly from: string; readonly pointer: number; readonly x0: number; readonly y0: number; moved: boolean };
+      | { readonly kind: 'wire'; readonly from: string; readonly pointer: number; readonly x0: number; readonly y0: number; moved: boolean; readonly touch: boolean }
+      | { readonly kind: 'view'; readonly pointer: number; last: readonly [number, number] };
     let gesture: Gesture | null = null;
     /* Zwei Finger auf einem Rahmen mit Kamera: zoomen. */
     const pointers = new Map<number, readonly [number, number]>();
     let pinch: { readonly cam: number; readonly dist: number; readonly z: number } | null = null;
+    /* 2026-12-21 — two fingers on a bench's scene: zoom and pan the view; a second tap soon after the first: zoom to it */
+    const fingers = new Map<number, readonly [number, number]>();
+    let pinchView: { readonly dist: number; readonly mid: readonly [number, number]; readonly v: Box; readonly p: readonly [number, number] } | null = null;
+    let lastTap: { readonly t: number; readonly x: number; readonly y: number; readonly id: string | null } | null = null;
+    const doubleTap = (x: number, y: number, id: string | null): boolean => {
+      const now = performance.now();
+      const was = lastTap;
+      lastTap = { t: now, x, y, id };
+      if (was === null || now - was.t > 320 || Math.hypot(was.x - x, was.y - y) > 24) return false;
+      lastTap = null;
+      if (id !== null) zoomTo(id); else fitScene();
+      return true;
+    };
 
     const frame = (now: number) => {
       raf = 0;
@@ -422,6 +589,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       paint();
       wake();
       syncShape();
+      if (world !== null && !locked) { const shot = program.worldSnapshot(); if (shot !== null) worldSaid.current?.(shot); }
     };
 
     const input = (name: string, value: number) => {
@@ -505,7 +673,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       switch (a.type) {
         case 'undo': shop?.undo(); break;
         case 'redo': shop?.redo(); break;
-        case 'reset': shop?.reset(); break;
+        case 'reset': shop?.reset(); if (startRef.current !== null && startRef.current !== undefined) shop?.load(startRef.current); break;
         case 'toggle': program.act('toggle'); break;
         case 'predict': predictAct(); return;
         /* Eine neue Aufgabe: andere Zahlen, vielleicht andere Längen — der Ausschnitt passt sich an. */
@@ -610,7 +778,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       const kind = scene.drawKind ?? '';
       const no = scene.cannotConnect(kind, a, b, 'hand');
       if (no !== null) program.say(tIn(lang, `scene.connect.${no}`), 'miss');
-      else shop.connect(kind, a, b);
+      else { shop.connect(kind, a, b); feel('connect'); }
       changedWorld();
     };
     /* -- 2026-12-20 — laying things down: into a place, onto the free space, back into the box ------------------------- */
@@ -639,10 +807,15 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       if (h.what === 'tray' && moving !== null) done = place !== null ? shop.put(moving, place) : spot !== null && free && shop.lay(moving, spot[0], spot[1]);
       else if (h.what === 'part') done = shop.take(Number(h.id), partValuesRef.current[Number(h.id)] ?? null, place ?? (free ? spot : null)) !== null && (place !== null || free);
       if (!done) program.say(tIn(lang, 'scene.box.noPlace'), 'miss');
+      else feel('place');
       changedWorld();
       return done;
     };
-    const boxUnder = (clientX: number, clientY: number): boolean => document.elementFromPoint(clientX, clientY)?.closest('[data-box]') != null && panel.current?.contains(document.elementFromPoint(clientX, clientY)) === true;
+    /* the box of parts: in the panel, or on the workbench beside the scene */
+    const boxUnder = (clientX: number, clientY: number): boolean => {
+      const hit = document.elementFromPoint(clientX, clientY);
+      return hit?.closest('[data-box]') != null && (panel.current?.contains(hit) === true || boxHost.current?.contains(hit) === true);
+    };
 
     const tool = (a: SceneTool) => {
       if (world === null || scene === null) return;
@@ -679,6 +852,22 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
 
     const onDown = (event: PointerEvent) => {
       if (event.button > 0) return;
+      if (onBench && scene !== null) {
+        fingers.set(event.pointerId, [event.clientX, event.clientY]);
+        if (fingers.size === 2) {
+          /* the second finger: whatever the first one began becomes a pinch (a part not yet moved stays where it is) */
+          const g = gesture;
+          if (g !== null && g.kind === 'thing' && g.live) return;
+          if (g?.kind === 'wire') { endRubber(); hideLoupe(); }
+          gesture = null;
+          const [a, b] = [...fingers.values()] as [readonly [number, number], readonly [number, number]];
+          const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const;
+          pinchView = { dist: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, mid, v: { ...view }, p: unitAt(view, mid[0], mid[1]) };
+          event.preventDefault();
+          acting();
+          return;
+        }
+      }
       const slot = locked ? null : closest(event.target, '[data-slot]');
       if (slot !== null) { event.preventDefault(); slotTap(slot.getAttribute('data-slot') ?? ''); return; }
       /* 2026-12-20 — something is held: it goes where the finger is; a field: write into it. */
@@ -694,11 +883,14 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         setWriting({ id: id!, name: name! });
         return;
       }
-      const port = connecting ? closest(event.target, '[data-port]') : null;
-      if (port !== null) {
+      const touch = event.pointerType !== 'mouse';
+      const portsAnswer = connecting && (!onBench || modeRef.current === 'connect' || !touch);
+      const portRef = !portsAnswer ? null : onBench && touch ? nearestPort(event.clientX, event.clientY) : closest(event.target, '[data-port]')?.getAttribute('data-port') ?? null;
+      if (portRef !== null) {
         event.preventDefault();
-        gesture = { kind: 'wire', from: port.getAttribute('data-port') ?? '', pointer: event.pointerId, x0: event.clientX, y0: event.clientY, moved: false };
+        gesture = { kind: 'wire', from: portRef, pointer: event.pointerId, x0: event.clientX, y0: event.clientY, moved: false, touch: onBench && touch };
         root.setPointerCapture?.(event.pointerId);
+        if (onBench && touch) showLoupe(event.clientX, event.clientY);
         return;
       }
       const grab = closest(event.target, '[data-drag]');
@@ -727,6 +919,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         }
         return;
       }
+      /* 2026-12-21 (A3, A7) — only looking: a tap chooses a part for the inspector (its readings, its graphs); nothing moves. */
+      if (locked && thing !== null && world !== null && scene !== null) { event.preventDefault(); act({ type: 'select', id: thing.dataset.thing ?? null }); return; }
       if (locked) return;
       if (grab !== null) {
         event.preventDefault();
@@ -737,6 +931,12 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         const local = toLocal(grab.firstElementChild ?? grab, event.clientX, event.clientY);
         if (local !== null) dragTo(h, local);
         wake();
+        return;
+      }
+      if (onBench && thing === null && grab === null && zoomed()) {
+        event.preventDefault();
+        gesture = { kind: 'view', pointer: event.pointerId, last: [event.clientX, event.clientY] };
+        root.setPointerCapture?.(event.pointerId);
         return;
       }
       if (thing !== null && world !== null) {
@@ -753,6 +953,20 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
 
     const onMove = (event: PointerEvent) => {
       if (pointers.has(event.pointerId)) pointers.set(event.pointerId, [event.clientX, event.clientY]);
+      if (fingers.has(event.pointerId)) fingers.set(event.pointerId, [event.clientX, event.clientY]);
+      if (pinchView !== null && fingers.size === 2) {
+        event.preventDefault();
+        const [a, b] = [...fingers.values()] as [readonly [number, number], readonly [number, number]];
+        const k = Math.hypot(a[0] - b[0], a[1] - b[1]) / pinchView.dist;
+        const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const;
+        const v0 = pinchView.v;
+        const w = Math.max(all.w / SCENE_ZOOM, Math.min(all.w, v0.w / k));
+        const m = mapping(v0);
+        const s1 = m.s * (v0.w / w);
+        /* the point that was under the fingers stays under their middle (the letterbox does not change with the zoom) */
+        setView(clampView({ x: pinchView.p[0] - (mid[0] - m.r.left - m.ox) / s1, y: pinchView.p[1] - (mid[1] - m.r.top - m.oy) / s1, w, h: w * (all.h / all.w) }));
+        return;
+      }
       if (pinch !== null && pointers.size === 2) {
         event.preventDefault();
         const [a, b] = [...pointers.values()];
@@ -764,8 +978,15 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       const g = gesture;
       if (g === null || event.pointerId !== g.pointer) return;
       event.preventDefault();
+      if (g.kind === 'view') {
+        panScene(event.clientX - g.last[0], event.clientY - g.last[1]);
+        g.last = [event.clientX, event.clientY];
+        return;
+      }
       if (g.kind === 'wire') {
+        if (g.touch) showLoupe(event.clientX, event.clientY);
         if (!g.moved && Math.hypot(event.clientX - g.x0, event.clientY - g.y0) < 6) return;
+        if (!g.moved) acting();
         g.moved = true;
         const from = scene?.port(g.from) ?? null;
         const over = overEl();
@@ -774,7 +995,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         if (from === null || local === null || place === null) return;
         const [ax, ay] = place.at(env, from.x, from.y);
         rubberEl()?.setAttribute('d', `M${round(ax)} ${round(ay)} L${round(local[0])} ${round(local[1])}`);
-        const to = portAt(event.clientX, event.clientY);
+        const to = g.touch ? nearestPort(event.clientX, event.clientY) : portAt(event.clientX, event.clientY);
         markPort(to !== null && to !== g.from ? to : null, 'is-target');
         return;
       }
@@ -805,6 +1026,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         const t = world?.get(g.id);
         g.live = t !== undefined && world !== null && world.canDrag(t) && shop?.gestureStart() === true;
         if (!g.live) { paint(); return; }
+        acting();
         root.querySelector(`[data-thing="${g.id}"]`)?.classList.add('is-held');
       }
       if (!g.live) return;
@@ -820,21 +1042,35 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     const onUp = (event: PointerEvent) => {
       pointers.delete(event.pointerId);
       if (pointers.size < 2) pinch = null;
+      const wasPinch = pinchView !== null;
+      fingers.delete(event.pointerId);
+      if (fingers.size < 2) pinchView = null;
       const g = gesture;
-      if (g === null || event.pointerId !== g.pointer) return;
+      if (g === null || event.pointerId !== g.pointer) {
+        /* a tap on the empty stage (nothing began): twice — everything fits again */
+        if (onBench && !wasPinch && event.type === 'pointerup' && g === null && closest(event.target, '[data-thing], [data-port], [data-drag]') === null) doubleTap(event.clientX, event.clientY, null);
+        return;
+      }
       gesture = null;
       root.releasePointerCapture?.(event.pointerId);
+      if (g.kind === 'view') {
+        if (event.type === 'pointerup') doubleTap(event.clientX, event.clientY, null);
+        return;
+      }
       if (g.kind === 'wire') {
         endRubber();
+        hideLoupe();
         if (event.type !== 'pointerup') return;
         if (g.moved) {
-          const to = portAt(event.clientX, event.clientY);
+          const to = g.touch ? nearestPort(event.clientX, event.clientY) : portAt(event.clientX, event.clientY);
           if (to !== null && to !== g.from) joinPorts(g.from, to);
           pendingPort = null;
           markPort(null, 'is-from');
           return;
         }
-        /* a tap: the first end, then the second */
+        /* a tap: the first end, then the second — and the inspector shows this port (the part chosen is let go when it is another) */
+        setPort(g.from);
+        if (world !== null && world.selected !== null && world.selected !== g.from.split('.')[0]) { shop?.select(null); changedWorld(); }
         if (pendingPort === null || pendingPort === g.from) { pendingPort = pendingPort === g.from ? null : g.from; markPort(pendingPort, 'is-from'); return; }
         const a = pendingPort;
         pendingPort = null;
@@ -846,7 +1082,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       if (g.kind === 'thing') {
         root.querySelector(`[data-thing="${g.id}"]`)?.classList.remove('is-held');
         const t = world?.get(g.id);
-        if (!g.moved && t !== undefined && event.type === 'pointerup') shop?.tapThing(t);
+        if (!g.moved && t !== undefined && event.type === 'pointerup') { shop?.tapThing(t); if (onBench) doubleTap(event.clientX, event.clientY, t.id); }
         /* 2026-12-18 — let go in a scene: in a ring, a grid or layers the element takes its place in the order */
         if (g.live && t !== undefined && scene !== null && world !== null) {
           /* 2026-12-20 — over a place: into it; over the box: back into it; else it stands here. */
@@ -855,7 +1091,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
           markPlace(null);
           setMet(null);
           const mate = into !== null || at === null ? null : partnerAt(world, at[0], at[1], t);
-          if (into !== null) shop?.putDragged(t, into);
+          if (into !== null) { shop?.putDragged(t, into); feel('place'); }
           else if (mate !== null) { shop?.meet(t.id, mate.id); setMet({ a: t.id, b: mate.id }); }
           else if (!boxUnder(event.clientX, event.clientY) || shop?.toBox(t, true) !== true) shop?.drop(t);
         }
@@ -866,6 +1102,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     };
 
     const onWheel = (event: WheelEvent) => {
+      if (onBench && scene !== null && (event.ctrlKey || event.metaKey)) { event.preventDefault(); zoomScene(Math.exp(-event.deltaY * 0.0025), event.clientX, event.clientY); return; }
       const cam = closest(event.target, '[data-cam]') ?? (built.cameras.length === 1 ? closest(event.target, '[data-thing]') : null);
       /* Ohne Strg rollt die Seite (ein Trackpad zoomt mit Strg von selbst). */
       if (cam === null || !(event.ctrlKey || event.metaKey) || built.cameras.length === 0) return;
@@ -988,6 +1225,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     const onTouchStart = (event: TouchEvent) => {
       if (locked || !event.cancelable) return;
       const hold = closest(event.target, '[data-thing], [data-drag], [data-slot], [data-field]') !== null || heldRef.current !== null
+        || (onBench && scene !== null && (event.touches.length > 1 || zoomed() || (connecting && modeRef.current === 'connect')))
         || (closest(event.target, '[data-cam]') !== null && (event.touches.length > 1 || built.cameras.some((c) => c.at.z > 1.001)));
       if (hold) event.preventDefault();
     };
@@ -1039,7 +1277,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     const onCardDown = (event: PointerEvent) => {
       endCardDrag();
       const b = closest(event.target, '[data-card], [data-held]');
-      if (b === null || locked || event.button > 0 || panelEl === null || !panelEl.contains(b)) return;
+      if (b === null || locked || event.button > 0 || !(panelEl?.contains(b) === true || boxHost.current?.contains(b) === true)) return;
       const card = b.getAttribute('data-card');
       cardDrag = { held: card === null ? b.getAttribute('data-held') ?? '' : `card:${card}`, pointer: event.pointerId, x0: event.clientX, y0: event.clientY, words: b.textContent ?? '', ghost: null };
     };
@@ -1115,6 +1353,9 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       setKind: (kind) => { if (scene !== null && scene.drawKinds().includes(kind)) { scene.drawKind = kind; for (const hear of listeners.current) hear(); } },
       dropCard: (slot) => slotTap(slot),
       tool,
+      cardDown: onCardDown,
+      fit: fitScene,
+      ports: showPorts,
       predict: predictAct,
       newTask: () => {
         if (!program.newTask()) return;
@@ -1124,6 +1365,15 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       }
     };
     if (start && (program.held || (program.status === 'ready' && program.sim !== null))) program.release();
+    /* 2026-12-21 — the learner's own bench: this scene starts from it, once */
+    if (startedFor.current !== program && startRef.current != null && world !== null && shop !== null && !locked && !still) {
+      startedFor.current = program;
+      shop.load(startRef.current);
+      program.settle();
+      paint();
+      syncShape();
+    }
+    viewChanged();
     wake();
 
     return () => {
@@ -1148,10 +1398,21 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       window.removeEventListener('resize', placeCross);
       cardDrag?.ghost?.remove();
       for (const off of offs) off();
+      watchStage?.disconnect();
+      minimap?.remove();
+      loupe?.remove();
       engine.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [built, program, still, reduced, clock, locked, start, onProgram, identity, marksKey, graded, checkOutside]);
+  }, [built, program, still, reduced, clock, locked, start, onProgram, identity, marksKey, graded, checkOutside, benched, bench?.steps]);
+
+  /* 2026-12-21 — the mode decides whether the ports answer; a hidden tab stops the loop (and the simulation with it) */
+  useEffect(() => { engine.current?.ports(); }, [mode, bench?.layout]);
+  useEffect(() => {
+    const look = () => engine.current?.visible(document.visibilityState !== 'hidden' && phase !== 'away');
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, [phase]);
 
   /* 2026-12-18 — another step of a scene (own navigation): show it, the camera flies */
   useEffect(() => { if (clock === null || (program.world?.scene?.spec.steps.length ?? 0) === 0) engine.current?.sceneStep(sceneStep, true); }, [sceneStep, clock, program]);
@@ -1162,6 +1423,42 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   useEffect(() => { engine.current?.visible(phase !== 'away'); }, [phase, built]);
 
   useEffect(() => { onProblems?.(program.problems); }, [program, built, onProblems]);
+
+  /* -- 2026-12-21 (A1, A3) — the workbench ------------------------------------------------------------------------------ */
+  /* the bench hears of this scene (its goal list and its notebook read the same program) */
+  const report = bench?.report;
+  useEffect(() => {
+    if (report === undefined || !benched) return undefined;
+    report({ program, listeners, box: hasBox });
+    return () => report(null);
+  }, [report, benched, program, hasBox]);
+  /* the box of parts stands on the bench: what is dragged out of it goes into the scene as from the panel */
+  const benchLeft = benched ? bench.left : null;
+  useEffect(() => {
+    if (benchLeft === null) return undefined;
+    const down = (event: PointerEvent) => engine.current?.cardDown(event);
+    benchLeft.addEventListener('pointerdown', down);
+    return () => benchLeft.removeEventListener('pointerdown', down);
+  }, [benchLeft]);
+  /* the learner's own graphs come back (per learner and question on this device — never in the content) */
+  useEffect(() => {
+    const scene = program.world?.scene ?? null;
+    if (scene === null || memory === '') return;
+    let added = false;
+    for (const m of readMine(memory)) {
+      if (program.world?.get(m.thing) !== undefined && !scene.hasMine(m.thing, m.key) && scene.addMine({ thing: m.thing, key: m.key, label: m.label }, m.unit)) added = true;
+    }
+    if (added) force();
+  }, [program, memory]);
+  const onTrace = () => {
+    const scene = program.world?.scene ?? null;
+    if (scene !== null) writeMine(memory, scene.mine.flatMap((s) => s.traces.map((tr) => ({ thing: tr.thing, key: tr.key, label: tr.label, unit: s.unit }))));
+    force();
+  };
+  /* the port shown belongs to the chosen part (or nothing is chosen); on a phone the sheet opens for the chosen part */
+  useEffect(() => { setPort((p) => (p === null || selected === null || p.split('.')[0] === selected ? p : null)); }, [selected]);
+  const chose = bench?.chose;
+  useEffect(() => { if (benched && selected !== null) chose?.(); }, [selected, benched, chose]);
 
   const sized = (drawing.max === null ? undefined : { '--an-max': `${drawing.max}rem` }) as CSSProperties | undefined;
   /* Der Knopf zum Vermuten: in der Werkstatt einer Welt bei den Werkzeugen, sonst vor der Bedienung — nicht, wenn draussen geprüft wird. */
@@ -1185,16 +1482,63 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       ))}
     </div>
   );
+  const inspector = isScene && !still ? (
+    <SceneInspector program={program} version={worldVersion} listeners={listeners} selected={selected} port={port} readOnly={locked || inspectOnly} met={met}
+      onAct={(a) => engine.current?.act(a)} onTool={(a) => engine.current?.tool(a)} onTrace={onTrace} onCard={setCardKind} />
+  ) : null;
+  /* 2026-12-21 — the thumb bar of the bench; on a phone the scene's own panel goes into the sheet („Steps") */
+  const heldPart = heldOf(held);
+  const holding = heldPart?.what === 'part' ? program.world?.scene?.spec.parts[Number(heldPart.id)] : undefined;
+  const holdingName = holding === undefined ? null : program.world?.kinds.get(holding.kind)?.spec.label ?? holding.kind;
+  const thumb = benched ? (
+    <ThumbBar program={program} listeners={listeners} locked={locked || inspectOnly} mode={mode} onMode={setMode}
+      connects={(program.world?.scene?.drawKinds().length ?? 0) > 0} holding={holdingName} onLetGo={() => setHeld(null)}
+      onUndo={() => engine.current?.act({ type: 'undo' })} onRedo={() => engine.current?.act({ type: 'redo' })} onReset={() => engine.current?.act({ type: 'reset' })}
+      onTool={(a) => engine.current?.tool(a)} onFit={() => engine.current?.fit()} check={bench.check} />
+  ) : null;
+  const panelHost = benched ? bench.steps : null;
   const showPanel = !still && (program.controls.length > 0 || program.world !== null || program.predict !== null || program.hasGoal()
     || drawing.live?.rules.some((r) => r.say !== '') === true || drawing.live?.sim?.events.some((e) => e.say !== '') === true);
 
+  const panelView = (
+    <div ref={panel} className="lv-panel" data-pz-hold="">
+      {/* Eine Welt: was gegeben ist, was man ändert, die Werkzeuge — gleich unter dem Bild; dann die Meldung und die Bedienung („Dalej” gleich nach „Brawo!”). */}
+      {program.world?.scene != null && (
+        <SceneTools program={program} version={worldVersion} locked={locked} held={held} onHeld={setHeld} benched={benched} onCard={setCardKind}
+          values={partValues} onValue={(i, v) => setPartValues((was) => ({ ...was, [i]: v }))} onTool={(a) => engine.current?.tool(a)} listeners={listeners} />
+      )}
+      {!benched && inspector}
+      {program.world !== null ? (
+        <WorldMain program={program} selected={selected} version={worldVersion} locked={locked} cameras={built.cameras.length > 0}
+          predict={predictHere} onAct={(a) => engine.current?.act(a)}>
+          {sayView}
+          {controlsView}
+        </WorldMain>
+      ) : (
+        <>
+          {controlsView}
+          {sayView}
+        </>
+      )}
+      {program.world?.scene != null && (
+        <ScenePanel program={program} drawing={drawing} version={worldVersion} selected={selected} locked={locked}
+          step={sceneStep} ownNav={clock === null} onStep={(i) => setSceneStep(Math.max(0, Math.min((program.world?.scene?.spec.steps.length ?? 1) - 1, i)))}
+          card={heldOf(held)?.what === 'card' ? heldOf(held)!.id : null} onCard={(id) => setHeld(id === null ? null : `card:${id}`)} onKind={(k) => engine.current?.setKind(k)} listeners={listeners}
+          side={(d, key) => <LiveDrawing key={key} drawing={d} identity={`${identity}#${key}`} still className="sc-side" />} />
+      )}
+      {program.world !== null && <WorldMore program={program} version={worldVersion} locked={locked} onAct={(a) => engine.current?.act(a)} />}
+    </div>
+  );
+
   return (
-    <div ref={box} className={`lv${program.panel === 'side' ? ' is-side' : ''}${className === undefined ? '' : ` ${className}`}`} style={sized}>
-      <div className="lv-in">
+    <div ref={box} className={`lv${program.panel === 'side' ? ' is-side' : ''}${benched ? ` is-benched is-mode-${mode}` : ''}${className === undefined ? '' : ` ${className}`}`} style={sized}>
+      {/* 2026-12-21 — on a workbench the thumb bar: above the scene on a wide screen, under it (under the thumb) on a phone */}
+      {thumb !== null && bench?.layout === 'wide' && thumb}
+      <div ref={inner} className="lv-in">
         <svg ref={svg} className="lv-stage" viewBox={`${round(built.box.x)} ${round(built.box.y)} ${round(built.box.w)} ${round(built.box.h)}`} role={drawing.alt === '' ? 'group' : 'img'}
           aria-label={drawing.alt === '' ? undefined : drawing.alt}>
           {built.defs.length > 0 && <defs>{built.defs}</defs>}
-          {built.nodes}
+          {benched ? <g id={`${prefix}-all`}>{built.nodes}</g> : built.nodes}
         </svg>
         {removable && (
           <button ref={cross} type="button" className="sc-x" hidden aria-label={t('scene.tools.remove')}
@@ -1204,35 +1548,16 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
           <SceneField key={`${writing.id}.${writing.name}`} program={program} at={writing} svg={svg} onNext={setWriting}
             onWrite={(said) => engine.current?.tool({ type: 'write', id: writing.id, name: writing.name, said })} />
         )}
-        {showPanel && (
-          <div ref={panel} className="lv-panel" data-pz-hold="">
-            {/* Eine Welt: was gegeben ist, was man ändert, die Werkzeuge — gleich unter dem Bild; dann die Meldung und die Bedienung („Dalej” gleich nach „Brawo!”). */}
-            {program.world?.scene != null && (
-              <SceneTools program={program} version={worldVersion} selected={selected} locked={locked} held={held} onHeld={setHeld} met={met}
-                values={partValues} onValue={(i, v) => setPartValues((was) => ({ ...was, [i]: v }))} onTool={(a) => engine.current?.tool(a)} listeners={listeners} />
-            )}
-            {program.world !== null ? (
-              <WorldMain program={program} selected={selected} version={worldVersion} locked={locked} cameras={built.cameras.length > 0}
-                predict={predictHere} onAct={(a) => engine.current?.act(a)}>
-                {sayView}
-                {controlsView}
-              </WorldMain>
-            ) : (
-              <>
-                {controlsView}
-                {sayView}
-              </>
-            )}
-            {program.world?.scene != null && (
-              <ScenePanel program={program} drawing={drawing} version={worldVersion} selected={selected} locked={locked}
-                step={sceneStep} ownNav={clock === null} onStep={(i) => setSceneStep(Math.max(0, Math.min((program.world?.scene?.spec.steps.length ?? 1) - 1, i)))}
-                card={heldOf(held)?.what === 'card' ? heldOf(held)!.id : null} onCard={(id) => setHeld(id === null ? null : `card:${id}`)} onKind={(k) => engine.current?.setKind(k)} listeners={listeners}
-                side={(d, key) => <LiveDrawing key={key} drawing={d} identity={`${identity}#${key}`} still className="sc-side" />} />
-            )}
-            {program.world !== null && <WorldMore program={program} version={worldVersion} locked={locked} onAct={(a) => engine.current?.act(a)} />}
-          </div>
-        )}
+        {showPanel && panelHost === null && panelView}
       </div>
+      {thumb !== null && bench?.layout !== 'wide' && thumb}
+      {showPanel && panelHost !== null && createPortal(panelView, panelHost)}
+      {benched && bench.left !== null && hasBox && createPortal(
+        <SceneBox program={program} version={worldVersion} held={held} onHeld={setHeld} values={partValues} onValue={(i, v) => setPartValues((was) => ({ ...was, [i]: v }))} onCard={setCardKind} />,
+        bench.left
+      )}
+      {benched && bench.inspect !== null && createPortal(inspector, bench.inspect)}
+      {cardKind !== null && program.world?.scene != null && <PartCard scene={program.world.scene} kind={cardKind} onClose={() => setCardKind(null)} />}
     </div>
   );
 }

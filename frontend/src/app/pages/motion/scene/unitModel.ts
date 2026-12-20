@@ -163,6 +163,34 @@ export interface UnitSpec {
   /** The author's units and words for `through`, `across` … in the inspector. */
   readonly units: Readonly<Record<string, string>>;
   readonly labels: Readonly<Record<string, string>>;
+  /** 2026-12-21 (A2) — the kits the parts come from (put in by `kits.ts`), and what a kind says about itself ("about"). */
+  readonly kits: readonly KitInfo[];
+  readonly about: Readonly<Record<string, string>>;
+}
+
+/** A source of a kit: what was taken from where — `verified: false` is a teaching assumption. */
+export interface KitSource { readonly what: string; readonly value: string; readonly source: string; readonly url: string; readonly verified: boolean }
+export interface KitInfo {
+  readonly name: string;
+  readonly label: string;
+  /** 2026-12-21 (B2) — the date of this version; the kit it was copied from (`{ "kit", "version" }`). */
+  readonly version: string;
+  readonly basedOn: { readonly kit: string; readonly version: string } | null;
+  readonly sources: readonly KitSource[];
+  readonly kinds: readonly string[];
+}
+
+function readKitInfos(v: unknown): KitInfo[] {
+  return list(v, UNIT_LIMITS.kits).filter(isObject).map((k) => {
+    const based = record(k.basedOn);
+    const word = (x: unknown, n: number): string => (typeof x === 'string' ? x.trim().slice(0, n) : typeof x === 'number' ? String(x) : '');
+    return {
+      name: word(k.name, 80), label: word(k.label, 80) || word(k.name, 80), version: word(k.version, 20),
+      basedOn: word(based.kit, 80) === '' ? null : { kit: word(based.kit, 80), version: word(based.version, 20) },
+      sources: list(k.sources, 40).filter(isObject).map((s) => ({ what: word(s.what, 200), value: word(s.value, 200), source: word(s.source, 300), url: word(s.url, 300), verified: s.verified !== false })),
+      kinds: list(k.kinds, 60).map((x) => word(x, 40)).filter((x) => x !== '')
+    };
+  });
 }
 
 /** What the thing of a scene says besides its kind (`liveModel.ts` readThing). */
@@ -423,7 +451,8 @@ export function readUnit(world: Record<string, unknown>): UnitSpec | null {
   const unit: UnitSpec = {
     domains: readDomains(one.domains), constants: readConstants(one.constants), functions: readFunctions(one.functions), curves: readCurves(one.curves),
     actions: readActions(one.actions), rules: { transitions: objects(rules.transitions), transforms: objects(rules.transforms) }, states,
-    units: strings(one.units, 8, 16), labels: strings(one.labels, 8, 40)
+    units: strings(one.units, 8, 16), labels: strings(one.labels, 8, 40),
+    kits: readKitInfos(one.kits), about: strings(one.about, 60, 600)
   };
   const any = unit.domains.length + unit.actions.length + unit.rules.transitions.length + unit.rules.transforms.length + Object.keys(states).length + unit.constants.length + unit.functions.length + unit.curves.length > 0;
   return any || isObject(world.unit) ? unit : null;

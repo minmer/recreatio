@@ -225,7 +225,7 @@ export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, pac
   const removals = changes.filter((c) => c.remove === true).map((c) => (c.afterText === '' ? c.title : t('importCheck.removal', { title: c.title, what: c.afterText })));
   if ('error' in decided) return { changes: lines, removals, errors: [decided.error], warnings: [...baseWarnings, ...plan.warnings], note };
   return {
-    changes: lines, removals, note, ...(run === undefined ? {} : { runs: sceneRunsOf(plan, run, (ref) => lib.namedGraphic(ref), (name) => lib.kit(name)) }),
+    changes: lines, removals, note, ...(run === undefined ? {} : { runs: sceneRunsOf(plan, run, (ref) => lib.namedGraphic(ref, false), (name) => lib.kit(name)) }),
     errors: [...decided.invalid, ...decided.blocked],
     /* 2026-11-22 (I6) — erledigte Uwagi sind vorgeschlagen angenommen: sie zählen nicht zu den Änderungen, die abgewählt beginnen. */
     warnings: [...baseWarnings, ...plan.warnings, ...decided.kept, ...(edits.filter((c) => c.resolves !== true).length > 0 ? [t('importCheck.editsUnticked', { count: edits.filter((c) => c.resolves !== true).length })] : [])]

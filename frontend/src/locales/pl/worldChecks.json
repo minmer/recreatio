@@ -645,5 +645,16 @@
       },
       "fix": "Nic nie trzeba robić: usunie je następny import całego świata (\"wholeWorld\"); {\"ref\": \"@…\", \"remove\": true} w \"paths\" usuwa pojedynczą."
     }
+  },
+  "scene": {
+    "shippedKit": {
+      "message": {
+        "one": "Scena tego kursu używa bezpośrednio zestawu aplikacji „{kit}”: {names}.",
+        "few": "{count} sceny tego kursu używają bezpośrednio zestawu aplikacji „{kit}”: {names}.",
+        "many": "{count} scen tego kursu używa bezpośrednio zestawu aplikacji „{kit}”: {names}.",
+        "other": "{count} sceny tego kursu używają bezpośrednio zestawu aplikacji „{kit}”: {names}."
+      },
+      "fix": "Skopiuj zestaw do kursu (Nauka → Więcej → Grafiki → zestaw „{kit}” → „Skopiuj do tej bazy”) i w scenach podaj kopię."
+    }
   }
 }

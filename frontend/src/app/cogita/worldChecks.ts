@@ -50,6 +50,7 @@ import { boundQuestionIds, hasCorrectAnswer, layerFindings, type LayerMedia } fr
 import { episodeTowerRefs, readEpisode } from './layers/layers';
 import { readWorkspace, taskItems, tasksOf } from './workspace/workspace';
 import { readModelSettings } from './worldmap/model/settings';
+import { shippedKitsNamed } from '../pages/motion/scene/kitRefs';
 
 export type CheckWeight = 'must' | 'should' | 'info';
 
@@ -661,7 +662,7 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   const preview = (code: string, list: readonly string[]) => { for (const text of list) add({ code, weight: 'should', message: text, fix: t(`worldChecks.${code}.fix`) }); };
   preview('preview.slides', slideImportWarnings(lib, { kinds: planKinds, entities: planEntities }));
   preview('preview.generators', generatorImportWarnings(lib, { kinds: planKinds, entities: planEntities, docs: planDocs }));
-  preview('preview.drawings', interactiveImportWarnings({ entities: planEntities, docs: planDocs, graphic: (ref) => lib.namedGraphic(ref), kit: (name) => lib.kit(name) }));
+  preview('preview.drawings', interactiveImportWarnings({ entities: planEntities, docs: planDocs, graphic: (ref) => lib.namedGraphic(ref, false), kit: (name) => lib.kit(name) }));
   preview('preview.landscape', landscapeImportWarnings(lib, { kinds: planKinds, entities: planEntities, docs: planDocs }));
   preview('preview.worlds', crossImportWarnings(lib, { kinds: planKinds, entities: planEntities, docs: planDocs }));
 
@@ -675,6 +676,16 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     add({ code: `map.${i.code}`, weight: i.level === 'error' ? 'must' : i.level === 'warning' ? 'should' : 'info', message, fix: t('worldChecks.map.fix'), ...(what === undefined ? {} : { entity: what }) });
   };
   for (const i of [...world.issues, ...lines.issues]) mapIssue(i);
+
+  /* -- 2026-12-21 (B2) — a scene of the course that names a kit of the app directly: that kit may change with the app; a copy in the course
+     stays as the course needs it (it remembers where it comes from, `basedOn`). -- */
+  const direct = new Map<string, string[]>();
+  const noteKits = (drawing: unknown, who: string) => { for (const k of shippedKitsNamed(drawing)) direct.set(k, [...(direct.get(k) ?? []), who]); };
+  for (const e of questions) if (e.data.form === 'interactive') noteKits(e.data.drawing, labelOf(e.id));
+  for (const d of lib.docs('graphic')) if (lib.isOwn(d.id)) noteKits(d.data.drawing, str(d.data.name) || d.id);
+  for (const [kit, where] of direct) {
+    add({ code: 'scene.shippedKit', weight: 'should', message: t('worldChecks.scene.shippedKit.message', { kit, count: where.length, names: listOf(where.map(quoted)) }), fix: t('worldChecks.scene.shippedKit.fix', { kit }) });
+  }
 
   /* -- 2026-12-11 — Die Schichten: Odcinki, Arkusze, Zajęcia, Medien, gebundene Fragen (`layerChecks.ts`, derselbe Regelsatz wie der Import) -- */
   for (const i of layerFindings(lib, input.media)) add({ code: i.code, weight: i.weight, message: i.message, fix: i.fix, ...(i.entity === undefined ? {} : { entity: i.entity }) });

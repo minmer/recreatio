@@ -53,6 +53,8 @@ import { SCENE_NAMES } from './scene/model';
 import { applyDeeds } from './scene/deeds';
 import { sceneDataNames } from './scene/run';
 import { runsLeft, spendRun } from './scene/clock';
+import { readTextState, TextRun } from './text/textRun';
+import { textWorldProblems } from './text/textCheck';
 
 export type Status = 'ready' | 'running' | 'paused' | 'ended';
 
@@ -137,6 +139,8 @@ export class Program {
   /** 2026-10-18 — die Welt der Dinge (`null`: keine) — und ihre Werkstatt: jede Änderung, die jemand macht, geht dort durch. */
   readonly world: World | null = null;
   readonly workshop: Workshop | null = null;
+  /** 2026-12-21 — a text lab: the learner's segments, links and structures over the world's texts (`text/textRun.ts`). */
+  readonly text: TextRun | null = null;
   /** 2026-10-18 — erst vermuten, dann sehen (`null`: das Bild antwortet sofort). */
   readonly predict: PredictSpec | null;
   status: Status = 'ready';
@@ -234,7 +238,18 @@ export class Program {
     /* 2026-12-20 — the constants of the scene's kits are names like any other (a value of the drawing goes first). */
     const unit = worldSpec?.scene?.unit ?? null;
     for (const c of unit?.constants ?? []) if (!this.known.has(c.name)) { this.known.add(c.name); this.env[c.name] = c.value; }
-    this.functions = unit === null ? undefined : kitFunctions(unit.curves, unit.functions, unit.constants, (p) => this.report({ ...p, where: `world.unit.${p.where}` }));
+    const kitFns = unit === null ? undefined : kitFunctions(unit.curves, unit.functions, unit.constants, (p) => this.report({ ...p, where: `world.unit.${p.where}` }));
+    /* 2026-12-21 — a text lab: its texts, rule layers and structures are names, `segments`, `links` … functions; every change is published at once. */
+    const textWorld = worldSpec?.scene?.text ?? null;
+    if (textWorld != null) {
+      const text = new TextRun(textWorld);
+      this.text = text;
+      for (const name of text.names()) this.known.add(name);
+      for (const p of textWorldProblems(textWorld)) this.report({ where: 'world.texts', error: p, source: '', at: 0 });
+      text.publish(this.env);
+      text.subscribe(() => { text.publish(this.env); for (const name of text.names()) this.changed.add(name); this.wake(); });
+    }
+    this.functions = this.text === null ? kitFns : new Map([...(kitFns ?? []), ...this.text.functions()]);
     this.measures = worldSpec?.scene != null && (unit !== null || worldSpec.scene.time !== null) ? new Measures(this.env) : null;
     this.joints = jointsOf(worldSpec);
     const globalNames = new Set(this.known);
@@ -336,6 +351,7 @@ export class Program {
     this.plan = new TaskPlan(live?.task ?? null, this);
     this.plan.draw(random, this.given, new Set(), null);
     this.restart();
+    if (this.text !== null && options.replay != null && options.replay.text !== undefined) this.text.load(readTextState(options.replay.text));
     if (options.replay !== undefined && options.replay !== null && this.world !== null) {
       /* Jedes geänderte Ding ein Zug — eine Antwort mit zu vielen Zügen bricht eine Regel wie `edits <= 2`. */
       this.env.edits = this.world.replay(options.replay);
@@ -366,14 +382,19 @@ export class Program {
    */
   compile(source: string, where: string, extra: readonly string[] = [], back = false): Expr | null {
     const own = extra.length === 0 ? this.known : new Set([...this.known, ...extra]);
-    const made = compile(source, { known: (name) => own.has(name), kinds: this.kindNames, functions: this.functions, joints: this.joints, ...this.lookBack(back) });
+    const made = compile(source, { known: (name) => own.has(name), kinds: this.kindNames, functions: this.functions, joints: this.joints, ...this.lookBack(back), ...this.textWords() });
     if (!isExprError(made)) {
       if (made.reads.includes('time')) this.usesTime = true;
       return made;
     }
     this.report({ where, error: made.error, source: made.source, at: made.at });
-    const loose = compile(source, { kinds: this.kindNames, functions: this.functions, joints: this.joints });
+    const loose = compile(source, { kinds: this.kindNames, functions: this.functions, joints: this.joints, ...this.textWords() });
     return isExprError(loose) ? null : loose;
+  }
+
+  /** 2026-12-21 — in a text lab the values are records and lists: `tower.coverage`, `it.cat`, `xs[0]` (the language's `lists`). */
+  private textWords(): Pick<CompileOptions, 'lists'> {
+    return this.text === null ? {} : { lists: true };
   }
 
   /** 2026-12-20 — `max(led1.i)`, `period(u)`, `happened(damaged)`: in goals and displays the words look back over time (`scene/measure.ts`). */
@@ -385,7 +406,7 @@ export class Program {
 
   /** Ein Text mit `{…}` darin. */
   compileText(source: string, where: string, back = false): Expr | null {
-    const made = compileText(source, { known: (name) => this.known.has(name), kinds: this.kindNames, functions: this.functions, joints: this.joints, ...this.lookBack(back) });
+    const made = compileText(source, { known: (name) => this.known.has(name), kinds: this.kindNames, functions: this.functions, joints: this.joints, ...this.lookBack(back), ...this.textWords() });
     if (!isExprError(made)) {
       if (made.reads.includes('time')) this.usesTime = true;
       return made;
@@ -509,7 +530,9 @@ export class Program {
 
   /** 2026-10-18 — der Bau der Welt, wie er gerade steht (für eine Antwort, zum Speichern). */
   worldSnapshot(): WorldShot | null {
-    return this.world?.snapshot() ?? null;
+    const shot = this.world?.snapshot() ?? null;
+    if (this.text === null) return shot;
+    return { ...(shot ?? { things: [] }), text: this.text.state() };
   }
 
   /* -- Laufen ----------------------------------------------------------------------- */
@@ -738,6 +761,7 @@ export class Program {
     if (this.world === null || i === this.atStep || !steps.some((s) => s.deeds !== null || s.pace !== null || s.run !== null)) return false;
     if (i < this.atStep) {
       this.world.reset();
+      this.text?.load(null);
       for (const v of this.vars) if (!(v.name in this.given)) this.put(v.name, v.value);
       this.pace = 1;
       this.rebuilt();
@@ -748,7 +772,7 @@ export class Program {
     while (this.atStep < Math.min(i, steps.length - 1)) {
       this.atStep += 1;
       const s = steps[this.atStep]!;
-      if (s.deeds !== null) { applyDeeds(this, s.deeds, true); this.rebuilt(); }
+      if (s.deeds !== null) { applyDeeds(this, s.deeds, true, true); this.rebuilt(); }
       if (s.pace !== null) this.pace = s.pace;
       if (s.run !== null) this.act(s.run ? 'run' : 'pause');
       this.wake();
@@ -852,7 +876,7 @@ export class Program {
 
   /** 2026-12-20 — within a step: the solver goes in smaller pieces where something moves fast — what is measured and traced sees them. */
   private readonly watch = (): void => {
-    if (this.measures?.any !== true && (this.world?.spec.scene?.scopes.length ?? 0) === 0) return;
+    if (this.measures?.any !== true && this.world?.scene?.tracing !== true) return;
     this.evalLets(this.lets);
     this.measures?.sample();
     this.world?.scene?.trace();
@@ -1136,6 +1160,11 @@ export class Program {
   /** The values given at the beginning (`measure`), as they are now. */
   measured(): (Val | null)[] {
     return this.wanted.map((e) => (e === null ? null : e.run(this.env)));
+  }
+
+  /** 2026-12-21 (A4) — since when (simulated seconds) what looks back over time is measured (the run began, the parts changed). */
+  measuredSince(): number {
+    return this.measures?.since ?? 0;
   }
 
   /** Does the condition given at the beginning (`goal`) hold now? `null`: none was given, or it cannot be read. */

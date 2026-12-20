@@ -22,7 +22,7 @@ export const methodIcon = (m: Method): IconName => (m.icon !== undefined && m.ic
 
 const FlowItem = lazy(() => import('./FlowItem'));
 
-function MethodCard({ method, plan, cards, learner, onOpenTask }: { method: Method; plan: WorkspacePlan; cards: readonly Card[]; learner: Learner | null; onOpenTask: (task: string) => void }) {
+export function MethodCard({ method, plan, cards, learner, onOpenTask }: { method: Method; plan: WorkspacePlan; cards: readonly Card[]; learner: Learner | null; onOpenTask: (task: string) => void }) {
   const t = useT();
   const { lib, href } = useCtx();
   const m = method;

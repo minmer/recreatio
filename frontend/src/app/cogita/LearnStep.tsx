@@ -26,7 +26,7 @@ import type { Card } from './cardBasics';
 import { readPlan } from './revision';
 import { RevisionRun } from './RevisionRun';
 import { learnedShare, seatCtx, useSeatLearner, useSeatLibrary } from './seatLearn';
-import { Bar, CogitaContext, percent } from './ui';
+import { Bar, CogitaProvider, percent } from './ui';
 import { Loading } from '../ui/Loading';
 import { useT } from '../core/i18n';
 
@@ -107,9 +107,9 @@ export function LearnStep({ seat, registrationId, step }: { seat: SeatView; regi
       </div>
       {open && lib != null && ctx !== null && (
         <div className="wk-step-body">
-          <CogitaContext.Provider value={ctx}>
+          <CogitaProvider value={ctx}>
             <RevisionRun lib={lib} learner={learner} source={source} onClose={() => setOpen(false)} />
-          </CogitaContext.Provider>
+          </CogitaProvider>
         </div>
       )}
     </>

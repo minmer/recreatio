@@ -1,6 +1,7 @@
 {
   "ref": "heat",
   "name": { "en": "Heat", "de": "Wärme", "pl": "Ciepło" },
+  "version": "2026-12-20",
   "about": {
     "en": "Bodies that warm up and cool down: each has a mass, a heat capacity and a temperature; heat flows where they touch, from the warmer to the colder one. Together with the kit „electronics” every resistor, bulb, LED and transistor gets a warm side that can be put on a body.",
     "de": "Körper, die sich erwärmen und abkühlen: Jeder hat eine Masse, eine Wärmekapazität und eine Temperatur; wo sie sich berühren, fließt Wärme vom wärmeren zum kälteren. Zusammen mit dem Kit „electronics“ bekommt jeder Widerstand, jede Glühlampe, jede LED und jeder Transistor eine warme Seite, die man an einen Körper legen kann.",

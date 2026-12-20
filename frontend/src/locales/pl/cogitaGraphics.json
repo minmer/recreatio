@@ -38,6 +38,26 @@
     "copyHere": "Skopiuj do tej bazy",
     "copyJson": "Kopiuj JSON",
     "removeAsk": "Usunąć zestaw „{name}”?",
-    "removeSays": "Sceny, które go nazywają, stracą jego części."
+    "removeSays": "Sceny, które go nazywają, stracą jego części.",
+    "version": "wersja {version}",
+    "changedShort": "zestaw aplikacji się zmienił",
+    "basedOn": "Kopia zestawu aplikacji „{kit}” z {version}.",
+    "changed": "Zestaw aplikacji „{kit}” zmienił się od Twojej kopii ({was} → {now}).",
+    "diff": "Co się różni: {count}",
+    "diffKit": "Sam zestaw",
+    "noAuto": "Nic nie przechodzi samo: przenieś do swojego zestawu to, co chcesz zachować.",
+    "area": {
+      "kind": "część",
+      "props": "wartość",
+      "states": "stan",
+      "readouts": "odczyt",
+      "sources": "źródło",
+      "kit": "dział"
+    },
+    "side": {
+      "app": "tylko w aplikacji",
+      "both": "w aplikacji inaczej",
+      "copy": "tylko w Twojej kopii"
+    }
   }
 }

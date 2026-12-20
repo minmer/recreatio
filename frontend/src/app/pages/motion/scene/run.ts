@@ -50,6 +50,15 @@ export type SceneIssue = UnitIssue;
 /** The last seconds of the values a `scope` shows. */
 export interface ScopeData { readonly t: number[]; readonly v: number[][] }
 
+/**
+ * 2026-12-21 (A3) — A VALUE THE LEARNER PUT ON A SCOPE: one readout of one part (`key`: "r0" … the kit's readouts, "through",
+ * "across"). View state — never written into the content; one scope per unit, beside the author's.
+ */
+export interface MineTrace { readonly thing: string; readonly key: string; readonly label: string }
+export interface MineScope { readonly unit: string; readonly window: number; readonly traces: MineTrace[]; readonly data: ScopeData }
+/** At most so many scopes of the learner, so many traces each. */
+export const MINE_LIMITS = { scopes: 3, traces: 6 } as const;
+
 /** Why a connection cannot be made — a key of `scene.json` (`connect.*`). */
 export type ConnectRefusal = 'noKind' | 'notAllowed' | 'samePort' | 'unknownPort' | 'pair' | 'full' | 'twice' | 'locked';
 
@@ -123,6 +132,8 @@ export class SceneRun {
   drawKind: string | null = null;
   /** History of the values in `history` (time or change number, value). */
   readonly history: { at: number; v: number }[][];
+  /** 2026-12-21 (A3) — the learner's own scopes (`addMine`), sampled with the author's. */
+  readonly mine: MineScope[] = [];
   private readonly historyExprs: readonly (Expr | null)[];
   private readonly scopeExprs: readonly (readonly (Expr | null)[])[];
   private readonly lookExprs: Readonly<Record<LookKey, readonly (Expr | null)[]>>;
@@ -757,8 +768,72 @@ export class SceneRun {
     for (const t of this.world.ordered()) this.renewed(t);
     this.unit = null;
     this.issues = [];
-    for (const s of this.scopes) { s.t.length = 0; for (const v of s.v) v.length = 0; }
+    for (const s of [...this.scopes, ...this.mine.map((m) => m.data)]) { s.t.length = 0; for (const v of s.v) v.length = 0; }
     if (this.moves) for (const h of this.history) h.length = 0;
+  }
+
+  /* -- 2026-12-21 (A3): what one measures by hand ---------------------------------------------------------------------- */
+
+  /** A readout of a part now (`key` as in `MineTrace`) — NaN: none, or the part is gone. */
+  readValue(thing: string, key: string): number {
+    const t = this.world.get(thing);
+    if (t === undefined) return NaN;
+    if (key === 'through' || key === 'across') return toNum(t.env[key]);
+    const i = /^r(\d+)$/.exec(key);
+    return i === null ? NaN : toNum(this.world.readout(t, Number(i[1])));
+  }
+
+  /** Is this readout on a scope of the learner? */
+  hasMine(thing: string, key: string): boolean {
+    return this.mine.some((m) => m.traces.some((x) => x.thing === thing && x.key === key));
+  }
+
+  /** Put a readout on the learner's scope of its unit (a new one when there is none) — `false`: no room (3 scopes × 6 traces). */
+  addMine(trace: MineTrace, unit: string): boolean {
+    if (this.hasMine(trace.thing, trace.key)) return true;
+    let scope = this.mine.find((m) => m.unit === unit);
+    if (scope === undefined) {
+      if (this.mine.length >= MINE_LIMITS.scopes) return false;
+      const window = Math.max(0, ...this.spec.scopes.map((s) => s.window));
+      scope = { unit, window: window > 0 ? window : 5, traces: [], data: { t: [], v: [] } };
+      this.mine.push(scope);
+    }
+    if (scope.traces.length >= MINE_LIMITS.traces) return false;
+    scope.traces.push(trace);
+    /* A new line begins now; what the others showed stays. */
+    scope.data.v.push(scope.data.t.map(() => NaN));
+    return true;
+  }
+
+  /** Take a readout off the learner's scope (an empty scope goes). */
+  dropMine(thing: string, key: string): void {
+    this.mine.forEach((m, i) => {
+      const at = m.traces.findIndex((x) => x.thing === thing && x.key === key);
+      if (at < 0) return;
+      m.traces.splice(at, 1);
+      m.data.v.splice(at, 1);
+      if (m.traces.length === 0) this.mine.splice(i, 1);
+    });
+  }
+
+  /** Is anything traced over time (the author's scopes, the learner's)? */
+  get tracing(): boolean {
+    return this.spec.scopes.length > 0 || this.mine.length > 0;
+  }
+
+  /** What flows into the part at this port ("id.port"): its branches that begin (+) or end (−) there — `undefined`: nothing computed. */
+  flowAt(ref: string): number | undefined {
+    const [id, name] = ref.split('.');
+    const t = this.world.get(id ?? '');
+    const branches = t?.kind.model?.branches ?? [];
+    if (t === undefined || this.unit === null) return undefined;
+    if (t.ends !== null) return toNum(t.env.through) * (t.ends[0] === ref ? 1 : -1);
+    let sum = 0;
+    let any = false;
+    for (const b of branches) {
+      if (b.from === name) { sum += toNum(t.env[b.through]); any = true; } else if (b.to === name) { sum -= toNum(t.env[b.through]); any = true; }
+    }
+    return any ? sum : undefined;
   }
 
   /** The value at a port ("id.port"), for the inspector — `undefined`: nothing is computed there. */
@@ -873,6 +948,16 @@ export class SceneRun {
       while (gone < data.t.length - 2 && data.t[gone + 1] < t - s.window) gone += 1;
       if (gone > 200) { data.t.splice(0, gone); for (const v of data.v) v.splice(0, gone); }
     });
+    for (const s of this.mine) {
+      const data = s.data;
+      const last = data.t[data.t.length - 1];
+      if (last !== undefined && t < last) { data.t.length = 0; for (const v of data.v) v.length = 0; } else if (last !== undefined && t - last < s.window / 600) continue;
+      data.t.push(t);
+      s.traces.forEach((x, k) => { const v = this.readValue(x.thing, x.key); data.v[k]!.push(Number.isFinite(v) ? v : NaN); });
+      let gone = 0;
+      while (gone < data.t.length - 2 && data.t[gone + 1]! < t - s.window) gone += 1;
+      if (gone > 200) { data.t.splice(0, gone); for (const v of data.v) v.splice(0, gone); }
+    }
   }
 
   /* -- history ----------------------------------------------------------------------------------------------------- */

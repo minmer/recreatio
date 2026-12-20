@@ -1,6 +1,7 @@
 {
   "ref": "concepts",
   "name": { "en": "Concept map", "de": "Begriffsnetz", "pl": "Mapa pojęć" },
+  "version": "2026-12-20",
   "about": {
     "en": "Terms, empty places for terms, dates to write, and connections between them. A place is right when the term the author wants lies in it („accept”); a date is right when it follows from the dates before it: the connection „after” says how many years, months and days lie between.",
     "de": "Begriffe, leere Plätze für Begriffe, Daten zum Hineinschreiben und Verbindungen dazwischen. Ein Platz ist richtig, wenn der Begriff darin liegt, den der Autor meint („accept“); ein Datum ist richtig, wenn es aus den Daten davor folgt: Die Verbindung „after“ sagt, wie viele Jahre, Monate und Tage dazwischen liegen.",

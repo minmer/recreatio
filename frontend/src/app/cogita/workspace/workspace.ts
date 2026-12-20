@@ -512,6 +512,8 @@ export interface WsTask extends WorksheetTask {
   readonly orient?: Orientation;
   /** L5 — ein Bild zur Einführung der Aufgabe. */
   readonly image?: Picture;
+  /** 2026-12-21 — a lab task whose scene starts as written, not from the learner's own bench (`"fresh": true`). */
+  readonly fresh?: boolean;
 }
 
 export interface Orientation {
@@ -742,7 +744,7 @@ function deliverableExtras(raw: Record<string, unknown>): Partial<Pick<Deliverab
 }
 
 const NEW_TOP = ['brief', 'resources', 'methods', 'findings', 'deliverable'] as const;
-const NEW_TASK = ['needs', 'uses', 'methods', 'content', 'complete', 'weight', 'criteria', 'orient', 'image'] as const;
+const NEW_TASK = ['needs', 'uses', 'methods', 'content', 'complete', 'weight', 'criteria', 'orient', 'image', 'fresh'] as const;
 
 /**
  * EIN ARBEITSRAUM AUS DEM GESPEICHERTEN — ein alter Arkusz genauso wie ein neuer. Was `readWorksheet` liest, bleibt Stück für Stück
@@ -770,7 +772,7 @@ export function readWorkspace(id: string, data: unknown): Workspace {
           ...task, needs: strings(o.needs), uses: strings(o.uses), methods: strings(o.methods), content: readContent(o.content),
           complete: o.complete === 'correct' ? 'correct' : 'answered', weight: weight === null ? 1 : Math.max(0, weight),
           ...(criteria === undefined ? {} : { criteria }), ...(teach === undefined ? {} : { teach }),
-          ...(orient === undefined ? {} : { orient }), ...(image === undefined ? {} : { image })
+          ...(orient === undefined ? {} : { orient }), ...(image === undefined ? {} : { image }), ...(o.fresh === true ? { fresh: true } : {})
         };
       })
     };
@@ -795,7 +797,7 @@ export function workspaceJson(w: Workspace): Record<string, unknown> {
       return {
         ...k, ...(task.needs.length === 0 ? {} : { needs: [...task.needs] }), ...(task.uses.length === 0 ? {} : { uses: [...task.uses] }),
         ...(task.methods.length === 0 ? {} : { methods: [...task.methods] }), ...(task.content.length === 0 ? {} : { content: contentJson(task.content) }),
-        ...(task.complete === 'answered' ? {} : { complete: task.complete }), ...(task.weight === 1 ? {} : { weight: task.weight }),
+        ...(task.complete === 'answered' ? {} : { complete: task.complete }), ...(task.weight === 1 ? {} : { weight: task.weight }), ...(task.fresh === true ? { fresh: true } : {}),
         ...(task.criteria === undefined ? {} : { criteria: criteriaJson(task.criteria) }),
         ...(task.teach === undefined ? {} : { teach: teachJson(task.teach) }),
         ...(task.orient === undefined ? {} : { orient: orientJson(task.orient) }),

@@ -12,9 +12,13 @@
  *
  * Das Bild selbst (`LiveDrawing`) kommt erst, wenn eine solche Karte gezeigt
  * wird.
+ *
+ * 2026-12-21 (A1, A4) — a lab task (a scene that is built or connected, or one with a goal) stands on a workbench
+ * (`scene/SceneBench.tsx`): the box of parts, the inspector and the goal line by line beside the scene. In a worksheet the task
+ * already stands on one (`worksheet/run/LabBench.tsx`): then this question only tells it the goal.
  */
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Card } from './cardBasics';
 import { answerWorld, drawingOfText, liveWithGoals, liveWithoutGoals, solutionValues, solutionWorld, type InteractiveSpec } from './interactive';
@@ -25,10 +29,39 @@ import type { CogitaLibrary } from './store';
 import type { Program } from '../pages/motion/liveRun';
 import { later } from '../ui/later';
 import { useT } from '../core/i18n';
+import { readBenchShot, useBench, writeBenchShot, type BenchGoal } from '../pages/motion/scene/benchContext';
+import { CogitaContext } from './ui';
 
 const Live = later(() => import('../pages/motion/LiveDrawing').then((m) => m.LiveDrawing));
+const Bench = later(() => import('../pages/motion/scene/SceneBench').then((m) => m.SceneBench));
+
+/** A short key of a text (FNV-1a): the learner in the key of what this device remembers. */
+const shortKey = (text: string): string => {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
+  return h.toString(36);
+};
+
+/** Does this task stand on a workbench? One builds or connects, or the scene has a goal to watch. */
+export const benchTask = (spec: InteractiveSpec | null): boolean =>
+  spec?.sceneTask !== undefined && (spec.sceneTask.kind === 'connect' || spec.sceneTask.kind === 'build' || spec.sceneTask.goalParts.length > 0);
+
+/** Where the learner's own graphs of a question are remembered on this device: per learner and question. */
+export const benchMemory = (learner: string, question: string): string => `${shortKey(learner)}|${question}`;
 
 const specOf = (card: Card): InteractiveSpec | null => (card.answer.form === 'interactive' ? card.answer : null);
+
+/**
+ * 2026-12-21 — WHICH BENCH a scene stands on: the one it names (`"world": {"bench": "migacz"}`), else the scene as written (its
+ * parts with their names). The learner's state of a bench is taken over only by the same bench.
+ */
+export function benchOf(drawingText: string): { readonly name: string; readonly sign: string } {
+  try {
+    const world = (JSON.parse(drawingText) as { world?: { bench?: unknown; things?: unknown } }).world;
+    const name = typeof world?.bench === 'string' ? world.bench.trim() : '';
+    return { name, sign: name !== '' ? `bench:${name}` : `scene:${shortKey(JSON.stringify(world?.things ?? []))}` };
+  } catch { return { name: '', sign: '' }; }
+}
 
 /** Das Bild der Karte, mit dem Ziel der Frage als Regel — so meldet es das Treffen schon beim Ausprobieren. */
 function useDrawing(spec: InteractiveSpec | null, answering = false) {
@@ -48,22 +81,60 @@ export function InteractiveAnswer({ card, disabled, onSubmit }: { card: Card; di
   const drawing = useDrawing(spec, true);
   const program = useRef<Program | null>(null);
   const onProgram = useCallback((p: Program) => { program.current = p; }, []);
+  const outer = useBench();
+  const ctx = useContext(CogitaContext);
+  const task = spec?.sceneTask;
+  const goal = useMemo((): BenchGoal | null => (task === undefined ? null : { parts: task.goalParts, run: task.run, after: task.after }), [task]);
+  /* 2026-12-21 — the learner's own bench: this scene starts from it (unless the task is fresh), and keeps it while one builds */
+  const learner = ctx?.who?.accountId ?? ctx?.seat ?? '';
+  const onBenchHere = outer !== null || benchTask(spec);
+  const where = useMemo(() => (spec === null ? { name: '', sign: '' } : benchOf(spec.drawing)), [spec]);
+  const keyOfBench = onBenchHere && where.sign !== '' && disabled !== true ? `${shortKey(learner)}|${outer?.scope ?? ''}|${where.name !== '' ? where.name : where.sign}` : '';
+  const [startFrom] = useState(() => (keyOfBench === '' || outer?.fresh === true ? null : readBenchShot(keyOfBench, where.sign)));
+  const saving = useRef<number>(0);
+  const onWorld = useCallback((shot: Parameters<typeof writeBenchShot>[2]) => {
+    if (keyOfBench === '') return;
+    window.clearTimeout(saving.current);
+    saving.current = window.setTimeout(() => writeBenchShot(keyOfBench, where.sign, shot), 400);
+  }, [keyOfBench, where.sign]);
+  useEffect(() => () => window.clearTimeout(saving.current), []);
+  /* „Check" of the thumb bar is this card's „Sprawdź" */
+  const submitRef = useRef<() => void>(() => undefined);
+  const checkNow = useCallback(() => submitRef.current(), []);
+  const setCheck = outer?.setCheck;
+  useEffect(() => {
+    if (setCheck === undefined || disabled === true) return undefined;
+    setCheck(checkNow);
+    return () => setCheck(null);
+  }, [setCheck, checkNow, disabled]);
+  /* on a bench of a worksheet: this question tells it its goal */
+  const setGoal = outer?.setGoal;
+  useEffect(() => {
+    if (setGoal === undefined || goal === null) return undefined;
+    setGoal(goal);
+    return () => setGoal(null);
+  }, [setGoal, goal]);
   if (spec === null || drawing === null) return <p className="wk-error">{t('cogitaLearnRun.interactive.broken')}</p>;
   const submit = () => {
     const world = program.current?.worldSnapshot() ?? null;
     /* 2026-12-18 — what a scene task grades besides the world: the tapped part and the cards on callouts. */
     const scene = spec.sceneTask === undefined ? null : sceneGivenOf(program.current);
+    if (world !== null && keyOfBench !== '') { window.clearTimeout(saving.current); writeBenchShot(keyOfBench, where.sign, world); }
     onSubmit({ vars: program.current?.snapshot() ?? {}, ...(world === null ? {} : { world }), ...(scene === null ? {} : { scene }) });
   };
-  return (
+  submitRef.current = submit;
+  const body = (
     <div className="cg-answer cg-live">
       {/* Ein Bild zum Vermuten steht still, bis die Karte geprüft wird — „Sprawdź" ist hier der Knopf der Karte. */}
-      <Live drawing={drawing} identity={`${card.key}|${card.fingerprint}|${JSON.stringify(spec.fixed)}`} fixed={spec.fixed} onProgram={onProgram} locked={disabled === true} checkOutside />
+      <Live drawing={drawing} identity={`${card.key}|${card.fingerprint}|${JSON.stringify(spec.fixed)}`} fixed={spec.fixed} onProgram={onProgram} locked={disabled === true} checkOutside
+        startFrom={startFrom} onWorld={keyOfBench === '' ? undefined : onWorld} />
       <div className="wk-actions">
         <button type="button" className="wk-btn" disabled={disabled} onClick={submit}>{t('cogitaLearnRun.card.check')}</button>
       </div>
     </div>
   );
+  if (outer !== null || !benchTask(spec)) return body;
+  return <Bench goal={goal} memory={benchMemory(learner, card.key)} check={disabled === true ? null : checkNow}>{body}</Bench>;
 }
 
 /** Nach der Antwort: was mit den eigenen Werten geschah — und auf Wunsch die Lösung. */

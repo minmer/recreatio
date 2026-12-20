@@ -337,3 +337,33 @@ button.wsp-chip, a.wsp-chip { cursor: pointer; min-height: 2rem; }
 .wsp-shared-from { display: flex; align-items: center; gap: var(--wk-space-1); }
 .wsp-kind .ui-icon { width: 1rem; height: 1rem; }
 .wsp-note > .wsp-chip { grid-column: 3; }
+
+/* -- 2026-12-21 (A1, A6) — a lab task on the workbench (LabBench.tsx): wider, no tab bar (the task has its own way back), the steps -- */
+.ws-run.wsp-shell:has(.sc-bench) { max-width: 92rem; }
+:is(.cg-stage-body.is-worksheet, .wk-fullframe-body) .wsp-shell:has(.sc-bench) > .wsp-scroll { padding-inline: max(var(--wk-space-3), calc((100% - 92rem) / 2)); }
+.wsp-shell:has(.sc-bench) > .wsp-tabs { display: none; }
+.wsp-steps { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.wsp-steps-row { margin: 0; padding: 0 0 var(--wk-space-1); list-style: none; display: flex; gap: var(--wk-space-1); overflow-x: auto; scroll-snap-type: x proximity; }
+.wsp-steps-row > li { flex: none; scroll-snap-align: start; }
+.wsp-step {
+  display: inline-flex; align-items: center; gap: var(--wk-space-1); max-width: 15rem; min-height: 2.75rem; padding: 0 var(--wk-space-3);
+  border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); color: var(--wk-ink); font: inherit; font-size: var(--wk-text-sm); cursor: pointer;
+}
+.wsp-step .ui-icon { flex: none; width: 1rem; height: 1rem; color: var(--wk-ink-2); }
+.wsp-step-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wsp-step:hover { border-color: var(--wk-accent); }
+.wsp-step:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--wk-ring); }
+.wsp-step.is-now { border: 2px solid var(--wk-accent); background: var(--wk-accent-soft); font-weight: 700; }
+.wsp-step.is-open { border-color: var(--wk-accent); }
+.wsp-step.is-later { color: var(--wk-muted); border-style: dashed; cursor: default; }
+.wsp-step.is-method, .wsp-step.is-use { background: var(--wk-sunk); }
+.wsp-step-open { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-2) var(--wk-space-3) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); }
+.wsp-step-open-head { display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-2); }
+.wsp-bench-note { display: grid; gap: var(--wk-space-2); }
+.wsp-bench-note h4 { margin: 0; font-size: var(--wk-text-md); }
+.wsp-bench-note ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--wk-space-2); }
+.wsp-bench-finding { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--wk-space-1) var(--wk-space-2); }
+.wsp-bench-finding-name { grid-column: 1 / -1; color: var(--wk-ink-2); font-size: var(--wk-text-sm); }
+.wsp-bench-live { font-variant-numeric: tabular-nums; font-weight: 700; }
+.wsp-bench-saved { grid-column: 1 / -1; color: var(--wk-ink-2); font-size: var(--wk-text-xs); }
+.wsp-bench-hint, .wsp-bench-empty { margin: 0; font-size: var(--wk-text-xs); }

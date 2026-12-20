@@ -1,6 +1,7 @@
 {
   "ref": "network",
   "name": { "en": "Flow network", "de": "Flussnetz", "pl": "Sieć przepływów" },
+  "version": "2026-12-20",
   "about": {
     "en": "The simplest flow network: sources, resistances, switches and meters — for current, water, heat or anything else that flows because of a difference and adds up to nothing at every joint. The short form \"net\": { \"type\": \"resistor\" } of a kind means a behaviour from here.",
     "de": "Das einfachste Flussnetz: Quellen, Widerstände, Schalter und Messgeräte — für Strom, Wasser, Wärme oder alles andere, was wegen eines Unterschieds fließt und sich an jeder Verbindung aufhebt. Die Kurzform \"net\": { \"type\": \"resistor\" } einer Art meint ein Verhalten von hier.",

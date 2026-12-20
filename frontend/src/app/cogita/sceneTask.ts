@@ -31,6 +31,7 @@ import type { Live } from '../pages/motion/liveModel';
 import type { ThingShot, WorldShot } from '../pages/motion/liveThings';
 import { readSolved, solvedState, type SolvedSpec } from '../pages/motion/scene/solved';
 import { edgeKey, placeCard, sceneState, type SceneEdge } from '../pages/motion/scene/task';
+import { readGoal, type GoalPart } from '../pages/motion/scene/goal';
 
 export const SCENE_TASK_KINDS = ['point', 'label', 'order', 'connect', 'error', 'build'] as const;
 export type SceneTaskKind = (typeof SCENE_TASK_KINDS)[number];
@@ -59,6 +60,8 @@ export interface SceneTaskSpec {
   readonly edges: readonly ExpectedEdge[];
   /** connect: a condition over the kernel's values — any correct circuit passes. */
   readonly goal: string | null;
+  /** 2026-12-21 (A4, B3) — the goal line by line (its top-level `&&`, or the author's list with labels) for the checklist. */
+  readonly goalParts: readonly GoalPart[];
   /** connect, build: how the author's solution is built (shown in the explanation); without it `edges` with a `kind`. */
   readonly solved: SolvedSpec | null;
   /** 2026-12-20 — for how many simulated seconds the scene runs before the goal is asked (0: as it stands), and from when on is measured. */
@@ -91,9 +94,10 @@ export function readSceneTask(value: unknown): SceneTaskSpec | null {
   });
   const seconds = (v: unknown, most: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(most, v)) : 0);
   const run = seconds(value.run, 120);
-  const goal = str(value.goal, 1000).replace(/^=\s*/, '');
+  /* 2026-12-21 (B3) — a text, or a list of { when, label } joined by && — graded the same. */
+  const goal = readGoal(value.goal);
   const task: SceneTaskSpec = {
-    kind, answer: strings(value.answer), cards, orders, cyclic: value.cyclic === true, of: strings(value.of, 80), edges, goal: goal === '' ? null : goal,
+    kind, answer: strings(value.answer), cards, orders, cyclic: value.cyclic === true, of: strings(value.of, 80), edges, goal: goal.text, goalParts: goal.parts,
     solved: readSolved(value.solved), run, after: Math.min(run, seconds(value.after, 120)),
     explain: str(value.explain) || null
   };

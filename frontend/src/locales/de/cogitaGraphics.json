@@ -34,6 +34,26 @@
     "copyHere": "In diese Basis kopieren",
     "copyJson": "JSON kopieren",
     "removeAsk": "Kit „{name}“ löschen?",
-    "removeSays": "Szenen, die es nennen, verlieren seine Teile."
+    "removeSays": "Szenen, die es nennen, verlieren seine Teile.",
+    "version": "Fassung {version}",
+    "changedShort": "Bausatz der App geändert",
+    "basedOn": "Eine Kopie des Bausatzes „{kit}\" der App vom {version}.",
+    "changed": "Der Bausatz „{kit}\" der App hat sich seit deiner Kopie geändert ({was} → {now}).",
+    "diff": "Was sich unterscheidet: {count}",
+    "diffKit": "Der Bausatz selbst",
+    "noAuto": "Nichts wird von selbst übernommen: übertrage in deinen Bausatz, was du behalten willst.",
+    "area": {
+      "kind": "Teil",
+      "props": "Wert",
+      "states": "Zustand",
+      "readouts": "Anzeige",
+      "sources": "Quelle",
+      "kit": "Abschnitt"
+    },
+    "side": {
+      "app": "nur in der App",
+      "both": "in der App anders",
+      "copy": "nur in deiner Kopie"
+    }
   }
 }

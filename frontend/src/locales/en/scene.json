@@ -42,7 +42,12 @@
     "value": "Value"
   },
   "inspect": {
-    "label": "Values of the chosen part"
+    "label": "Values of the chosen part",
+    "port": "{part} · port {port}",
+    "potential": "Potential",
+    "flow": "Flowing in here",
+    "plot": "show on the graph",
+    "full": "At most {scopes} graphs with {traces} lines each — take one off first."
   },
   "value": {
     "through": "Flow through",
@@ -96,6 +101,74 @@
     "label": "Course over time",
     "now": "now",
     "min": "lowest",
-    "max": "highest"
+    "max": "highest",
+    "mine": "Your graph ({unit})"
+  },
+  "bench": {
+    "label": "Workbench",
+    "parts": "Parts",
+    "goal": "Goal",
+    "note": "Notebook",
+    "steps": "Steps",
+    "count": "✓ {ok}/{all}"
+  },
+  "goal": {
+    "title": "Goal",
+    "preview": "A live preview — the answer is graded only by „Check\".",
+    "quantity": "{quantity} {part}",
+    "range": "{what}: {range}",
+    "noDamage": "nothing was damaged",
+    "notDamaged": "{part}: not damaged",
+    "measuring": "measuring…",
+    "now": "now {value}",
+    "mark": {
+      "ok": "met",
+      "no": "not met",
+      "measuring": "still measuring"
+    },
+    "m": {
+      "now": "{what}",
+      "period": "period ({what})",
+      "freq": "frequency ({what})",
+      "high": "time on ({what})",
+      "low": "time off ({what})",
+      "max": "highest {what}",
+      "min": "lowest {what}",
+      "avg": "mean {what}",
+      "rms": "effective {what}",
+      "above": "time above {level} ({what})",
+      "times": "how often ({what})",
+      "since": "for how long ({what})",
+      "happened": "{what}"
+    }
+  },
+  "card": {
+    "open": "What is {name}?",
+    "or": "or",
+    "and": "and",
+    "not": "not {what}",
+    "during": "for {seconds}",
+    "kit": "From the kit „{kit}\"",
+    "props": "Values",
+    "range": "from {range}",
+    "ports": "Connections",
+    "limits": "Limits",
+    "readouts": "What can be measured",
+    "sources": "Where the numbers come from",
+    "assumed": "teaching assumption"
+  },
+  "thumb": {
+    "label": "Bench tools",
+    "undo": "Undo",
+    "redo": "Redo",
+    "reset": "Start this task again",
+    "mode": "What a finger does",
+    "move": "Move",
+    "connect": "Connect",
+    "place": "Place: {name}",
+    "letGo": "Put {name} back",
+    "fit": "Show everything",
+    "feel": "Pulse and click",
+    "check": "Check"
   }
 }

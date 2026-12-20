@@ -22,6 +22,8 @@ import type { LearnerLoading } from './holders';
 import { runPython } from './python';
 import { viewPath } from '../routes';
 import { cogitaPath } from './parts';
+import { baseLang } from './lang';
+import { contentLangNow, setContentLang } from '../pages/motion/scene/contentLang';
 import type { SourceState } from './sources';
 import { patternKeys, type Entity, type MediaRef } from './schema';
 import { BOOK_KINDS, CogitaLibrary, lineOf, type Origin } from './store';
@@ -59,6 +61,17 @@ export interface CogitaCtx {
 }
 
 export const CogitaContext = createContext<CogitaCtx | null>(null);
+
+/**
+ * 2026-12-21 (A8) — A COURSE IS OPEN: its context, and the words of the kits of its scenes in its language (`baseLang`) — set before
+ * anything inside is drawn; when it closes, the language before it is back.
+ */
+export function CogitaProvider({ value, children }: { readonly value: CogitaCtx; readonly children: ReactNode }) {
+  const before = useRef(contentLangNow());
+  setContentLang(baseLang(value.lib));
+  useEffect(() => { const was = before.current; return () => setContentLang(was); }, []);
+  return <CogitaContext.Provider value={value}>{children}</CogitaContext.Provider>;
+}
 
 export function useCtx(): CogitaCtx {
   const ctx = useContext(CogitaContext);

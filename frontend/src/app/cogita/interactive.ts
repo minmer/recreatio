@@ -40,6 +40,7 @@ import { readShot, type WorldShot } from '../pages/motion/liveThings';
 import type { Outcome } from './check';
 import { t } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
+import { readGoal } from '../pages/motion/scene/goal';
 import { applySceneGiven, gradeBuild, gradeSceneTask, readSceneGiven, readSceneTask, runsScene, sceneGivenText, sceneTaskText, solutionGiven, type SceneTaskSpec } from './sceneTask';
 
 export interface InteractiveSpec {
@@ -126,7 +127,7 @@ export function interactiveSpec(data: Readonly<Record<string, unknown>>, rng: ()
   const task = readSceneTask(data.sceneTask);
   const asked = typeof data.goal === 'string' && data.goal.trim() !== '' ? data.goal.trim().replace(/^=\s*/, '') : null;
   /* 2026-12-20 — what a scene must DO is asked after a run from the beginning (`gradeBuild`), never as a rule while the learner builds. */
-  const sceneTask = task !== null && runsScene(task) && task.goal === null && asked !== null ? { ...task, goal: asked } : task;
+  const sceneTask = task !== null && runsScene(task) && task.goal === null && asked !== null ? { ...task, goal: asked, goalParts: readGoal(asked).parts } : task;
   const goal = runsScene(sceneTask) ? null : asked ?? sceneTask?.goal ?? null;
   const own = readSolution(data.solution);
   const solve = drawing.live?.task?.solve ?? {};
@@ -289,7 +290,9 @@ export function takenValue(spec: InteractiveSpec, given: unknown, source: string
 function namesThere(program: Program, source: string): boolean {
   const { world } = program;
   if (world === null) return true;
-  for (const m of source.replace(/'[^']*'|"[^"]*"/g, '').matchAll(/(?<![\p{L}\p{N}_.])([\p{L}_][\p{L}\p{N}_]*)\.(?=[\p{L}_])/gu)) if (world.get(m[1]!) === undefined) return false;
+  /* 2026-12-21 — a text lab: `tower.levels`, `it.cat` are values of the texts, not parts */
+  const textNames = new Set(['it', ...(program.text?.names() ?? [])]);
+  for (const m of source.replace(/'[^']*'|"[^"]*"/g, '').matchAll(/(?<![\p{L}\p{N}_.])([\p{L}_][\p{L}\p{N}_]*)\.(?=[\p{L}_])/gu)) if (!textNames.has(m[1]!) && world.get(m[1]!) === undefined) return false;
   return true;
 }
 

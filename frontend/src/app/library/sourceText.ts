@@ -32,6 +32,7 @@ import { t } from '../core/i18n';
 import { keyText, kindOfWord, labelKey, labelMatches, looksLikeLabel, NOT_A_TARGET, readKeyText, STATEMENT_KINDS, statementKind, type LabelKey } from './textLabels';
 import { isObject } from '../core/jsonKit';
 import { fold } from '../shell/search';
+import { partWords, readStoredWords, blockWords, type StoredWords } from './words';
 
 export const SOURCE_FORMAT = 'recreatio/source-text';
 export const SOURCE_VERSION = 1;
@@ -1303,7 +1304,18 @@ export function nextManifest(before: TextManifest | undefined, work: string, pla
 
 /** Die Hülle eines Teils. */
 export const partData = (textId: string, work: string, plan: SourcePlan): EntryData =>
-  ({ text: textId, work, key: plan.portion.key, label: plan.portion.label, order: plan.portion.order, blocks: plan.blocks });
+  ({ text: textId, work, key: plan.portion.key, label: plan.portion.label, order: plan.portion.order, blocks: plan.blocks, words: partWords(plan.blocks.map(wordedText)) });
+
+/** 2026-12-21 — the blocks whose running text has numbered words (`words.ts`): paragraphs, headings, quotes. */
+const WORDED: ReadonlySet<string> = new Set(['paragraph', 'heading', 'quote']);
+export const wordedText = (b: SourceBlock): string | null => (WORDED.has(b.type) && typeof b.text === 'string' ? b.text : null);
+
+/** 2026-12-21 — the numbered words of block `i` of a part (as stored with it; an old part is counted now). */
+export function partBlockWords(data: EntryData, blocks: readonly SourceBlock[], i: number): string[] {
+  const b = blocks[i];
+  const text = b === undefined ? null : wordedText(b);
+  return text === null ? [] : blockWords(text, readStoredWords((data as { words?: unknown }).words) as StoredWords | null, i);
+}
 
 /** Hat sich an einem Teil etwas geändert? (Derselbe Teil noch einmal importiert — nichts zu schreiben.) */
 export const samePart = (before: Pick<PartData, 'label' | 'order' | 'blocks'>, plan: SourcePlan): boolean =>

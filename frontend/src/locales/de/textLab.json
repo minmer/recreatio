@@ -1,0 +1,21 @@
+{
+  "check": {
+    "empty": "ein Textbaukasten ohne Aufgabe: keine Kategorien, keine Verbindungsarten, keine Strukturen",
+    "unit": "\"unit\" ist \"word\" oder \"verse\", nicht \"{unit}\"",
+    "twice": "die id \"{id}\" kommt zweimal vor — jede Kategorie, Verbindungsart, Schicht, Struktur und Anzeige braucht eine eigene",
+    "noId": "{where}: keine \"id\"",
+    "rule": "Schicht \"{id}\": keine Regel \"{rule}\" — bekannt: {rules}",
+    "show": "Schicht \"{id}\": keine Darstellung \"{show}\" — bekannt: {shows}",
+    "needsLinks": "Schicht \"{id}\" liest Verbindungen, aber der Baukasten hat keine \"linkKinds\"",
+    "linkKind": "\"{id}\": keine Verbindungsart \"{kind}\" im Baukasten",
+    "type": "Struktur \"{id}\": kein Typ \"{type}\" — bekannt: {types}",
+    "structure": "Anzeige \"{id}\": keine Struktur \"{structure}\" im Baukasten",
+    "value": "Anzeige \"{id}\": {error}",
+    "reads": "Anzeige \"{id}\" liest \"{name}\" — eine Struktur hat: {names}",
+    "world": "Texte: {what} passt nicht zu den Texten der Szene",
+    "offer": "offer.{key}: der Baukasten hat kein \"{id}\"",
+    "binding": "structures: der Baukasten hat keine Struktur \"{id}\"",
+    "bindingText": "structures: \"{id}\" wird über einem Text \"{text}\" gebaut, den die Szene nicht zeigt",
+    "category": "Abschnitt \"{id}\": der Baukasten hat keine Kategorie \"{cat}\""
+  }
+}

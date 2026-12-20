@@ -1237,7 +1237,7 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
   /* 2026-11-05 (Prompt 23, D3) — die Rysunki do poruszania: unbekannte Namen in Ausdrücken, eine Lösung, die ihr Ziel verfehlt. */
   /* 2026-12-20 — the kits themselves: words that do not compile, kinds that come twice, names that belong to a kit of the app. */
   warnings.push(...kitImportWarnings(docs, lib.docs('kit').filter((e) => !docs.some((d) => d.id === e.id)).map((e) => e.data as Record<string, unknown>)));
-  warnings.push(...interactiveImportWarnings({ entities, docs, graphic: (ref) => lib.namedGraphic(ref), kit: (name) => lib.kit(name) }));
+  warnings.push(...interactiveImportWarnings({ entities, docs, graphic: (ref) => lib.namedGraphic(ref, false), kit: (name) => lib.kit(name) }));
   /* 2026-12-10 — the pictures of questions (`questionDrawingCheck.ts`): broken JSON, option pictures, layout like a slide, the answer shown as text. */
   warnings.push(...questionDrawingImportWarnings({ entities, docs, kit: (name) => lib.kit(name) }));
   /* 2026-12-06 — die Lage der Rysunki auf Folien (`drawingLayoutImport.ts`): Texte übereinander, über den Rand, zu viel Bedienung fürs Telefon, langer Text. */

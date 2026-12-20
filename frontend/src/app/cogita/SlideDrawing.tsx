@@ -179,7 +179,8 @@ export function FullDrawing({ drawing, identity, onFull }: { drawing: Drawing; i
         </div>,
         fullParent
       )}
-      {host !== null && createPortal(<Live drawing={drawing} identity={identity} />, host)}
+      {/* 2026-12-21 (A7) — a scene on a slide keeps the teacher's steps; the learner may look at parts (inspector read-only) */}
+      {host !== null && createPortal(<Live drawing={drawing} identity={identity} inspectOnly />, host)}
     </>
   );
 }

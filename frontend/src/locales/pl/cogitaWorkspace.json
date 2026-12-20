@@ -248,5 +248,17 @@
     "notebook": {
       "details": "Szczegóły: rodzaj, zadanie, twój wpis i sprawdzona wartość, źródła"
     }
+  },
+  "bench": {
+    "steps": "Kroki zadania",
+    "picture": "Obraz",
+    "slides": "Slajdy: {count}",
+    "flow": "Przebieg",
+    "notebook": "Zeszyt",
+    "noFindings": "Z tego zadania nic nie trafia do zeszytu.",
+    "save": "Zapisz",
+    "saveAgain": "Zapisz ponownie",
+    "saved": "zapisane: {value}",
+    "saveHint": "Do zeszytu trafi to, co da Twój układ przy sprawdzeniu zadania."
   }
 }

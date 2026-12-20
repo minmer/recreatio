@@ -27,9 +27,9 @@ export function kitLookup(kits: readonly { readonly id?: string; readonly data: 
   };
 }
 
-/** What of the document goes into the scene: not its sources and remarks (they would only be carried around), but its name. */
+/** What of the document goes into the scene: its name, and (2026-12-21) its sources — the card of a part shows them. */
 function kitOf(data: Raw, name: string): Raw {
-  const { _ref, sources: _s, about: _a, _owner, _part, ...rest } = data;
+  const { _ref, _owner, _part, ...rest } = data;
   return { ...rest, ref: typeof _ref === 'string' && _ref !== '' ? _ref : bare(name) };
 }
 
@@ -44,6 +44,18 @@ function world(value: Raw, lookup: KitLookup): Raw {
     return kit;
   });
   return changed ? { ...value, kits } : value;
+}
+
+/** 2026-12-21 (B2) — the kits of the app a drawing names directly (`"kits": ["electronics"]`) — a course should name its own copy. */
+export function shippedKitsNamed(drawing: unknown): string[] {
+  let d = drawing;
+  if (typeof d === 'string') {
+    if (!d.includes('"kits"')) return [];
+    try { d = JSON.parse(d) as unknown; } catch { return []; }
+  }
+  if (!isObject(d) || !isObject(d.world)) return [];
+  const asked = Array.isArray(d.world.kits) ? d.world.kits : d.world.kits === undefined ? [] : [d.world.kits];
+  return asked.filter((k): k is string => typeof k === 'string' && Object.prototype.hasOwnProperty.call(SHIPPED_KITS, k.trim())).map((k) => k.trim());
 }
 
 /** THE DRAWING WITH ITS KITS IN IT — the same object when there is nothing to put in; a JSON text comes back as a text. */

@@ -20,6 +20,8 @@
 
 import { appLang } from '../../../core/i18n';
 import { isObject, record } from '../../../core/jsonKit';
+import { kitLang } from './contentLang';
+import { mergeTextKits } from '../text/textModel';
 import board from './kits/board.json';
 import concepts from './kits/concepts.json';
 import electronics from './kits/electronics.json';
@@ -121,23 +123,25 @@ export function mergeKits(value: unknown): Merged {
   if (!isObject(value) || !usesKits(value)) return { world: record(value), notes: [] };
   const notes: KitNote[] = [];
   const world = value;
+  /* 2026-12-21 (A8) — the words of the kits in the language of the content (a course sets "lang"), else in the app's. */
+  const lang = LANGS.has(text(world.lang)) ? text(world.lang) : kitLang();
   const kernel = record(world.kernel);
   const kits: { name: string; kit: Doc }[] = [];
   const ask = (name: string) => {
     const kit = Object.prototype.hasOwnProperty.call(SHIPPED_KITS, name) ? SHIPPED_KITS[name] : undefined;
     if (kit === undefined) notes.push({ code: 'unknown', kit: name, name });
-    else if (!kits.some((k) => k.name === name)) kits.push({ name, kit: inWords(kit) as Doc });
+    else if (!kits.some((k) => k.name === name)) kits.push({ name, kit: inWords(kit, lang) as Doc });
   };
   for (const raw of (Array.isArray(world.kits) ? world.kits : world.kits === undefined ? [] : [world.kits]).slice(0, 8)) {
     if (typeof raw === 'string') ask(raw.trim());
-    else if (isObject(raw)) kits.push({ name: text(raw.ref) || text(raw.name) || `${kits.length + 1}`, kit: inWords(raw) as Doc });
+    else if (isObject(raw)) kits.push({ name: text(raw.ref) || text(raw.name) || `${kits.length + 1}`, kit: inWords(raw, lang) as Doc });
   }
   if (kernel.type === 'network') ask('network'); // i18n-ignore: the name of a kit
 
-  const own = inWords(isObject(world.unit) ? world.unit : {}) as Doc;
+  const own = inWords(isObject(world.unit) ? world.unit : {}, lang) as Doc;
   const unit: Doc = {};
   const named = (key: 'domains' | 'models' | 'states') => {
-    const out: Doc = { ...record(own[key]), ...(key === 'states' ? record(inWords(kernel.states)) : {}) };
+    const out: Doc = { ...record(own[key]), ...(key === 'states' ? record(inWords(kernel.states, lang)) : {}) };
     for (const { name: kit, kit: k } of kits) for (const [name, v] of Object.entries(record(k[key]))) {
       if (!(name in out)) out[name] = v;
       else if (JSON.stringify(out[name]) !== JSON.stringify(v)) notes.push({ code: 'twice', kit, name });
@@ -160,7 +164,7 @@ export function mergeKits(value: unknown): Merged {
   unit.functions = listed('functions');
   unit.curves = listed('curves');
   const models = named('models');
-  unit.actions = [...list(own.actions), ...list(inWords(world.actions)), ...kits.flatMap((k) => list(k.kit.actions))];
+  unit.actions = [...list(own.actions), ...list(inWords(world.actions, lang)), ...kits.flatMap((k) => list(k.kit.actions))];
   const rules = [own.rules, world.rules, kernel.type === 'rules' ? kernel : null, ...kits.map((k) => k.kit.rules)].map(record);
   unit.rules = { transitions: rules.flatMap((r) => list(r.transitions)), transforms: rules.flatMap((r) => list(r.transforms)) };
   unit.units = { ...Object.assign({}, ...kits.map((k) => record(k.kit.units)).reverse()), ...record(kernel.units), ...record(own.units) };
@@ -168,7 +172,7 @@ export function mergeKits(value: unknown): Merged {
 
   /* The kinds: the world's own go before a kit's of the same name; then what is added to them. */
   const kinds = new Map<string, Doc>();
-  for (const raw of list(inWords(world.kinds))) { const k = record(raw); const name = text(k.name); if (name !== '' && !kinds.has(name)) kinds.set(name, k); }
+  for (const raw of list(inWords(world.kinds, lang))) { const k = record(raw); const name = text(k.name); if (name !== '' && !kinds.has(name)) kinds.set(name, k); }
   const mine = new Set(kinds.keys());
   const order: string[] = [];
   for (const { name: kit, kit: k } of kits) for (const raw of list(k.kinds)) {
@@ -177,7 +181,7 @@ export function mergeKits(value: unknown): Merged {
     if (name === '') continue;
     if (!kinds.has(name)) { kinds.set(name, one); order.push(name); } else if (!mine.has(name)) notes.push({ code: 'twice', kit, name });
   }
-  for (const { name: kit, more } of [...kits.map((k) => ({ name: k.name, more: list(k.kit.extend) })), { name: '', more: list(inWords(world.extend)) }]) for (const raw of more) {
+  for (const { name: kit, more } of [...kits.map((k) => ({ name: k.name, more: list(k.kit.extend) })), { name: '', more: list(inWords(world.extend, lang)) }]) for (const raw of more) {
     const one = record(raw);
     const name = text(one.kind);
     const had = kinds.get(name);
@@ -194,6 +198,13 @@ export function mergeKits(value: unknown): Merged {
     return { ...k, model: made };
   });
 
+  /* 2026-12-21 (A2, B2) — where a part comes from: its kit (name, version, the copy it was made from, sources) and its own "about". */
+  unit.kits = kits.map(({ name, kit: k }) => ({
+    name, label: text(k.name) || name, version: text(k.version), ...(isObject(k.basedOn) ? { basedOn: k.basedOn } : {}),
+    sources: list(k.sources).slice(0, 40), kinds: list(k.kinds).map((x) => text(record(x).name)).filter((n) => n !== '')
+  }));
+  unit.about = Object.fromEntries(done.flatMap((k) => (text(k.about) === '' ? [] : [[text(k.name), text(k.about)]])));
+
   /* The look: the world's own first, then the kits' (the first that fits a part counts); the parts of the box on request. */
   const look: Doc = {};
   for (const key of ['flow', 'color', 'width', 'number'] as const) {
@@ -201,9 +212,11 @@ export function mergeKits(value: unknown): Merged {
     if (all.length > 0) look[key] = all;
   }
   const { kits: _k, extend: _e, kernel: _n, actions: _a, rules: _r, ...rest } = world;
+  /* 2026-12-21 — the kits of a text lab ("kind": "text"): what one may do with the texts of the world (`text/textModel.ts`). */
+  const textKit = mergeTextKits(kits.map((k) => k.kit));
   return {
     world: {
-      ...rest, kinds: done, unit, look,
+      ...rest, kinds: done, unit, look, ...(textKit === null ? {} : { textKit }),
       ...(world.parts === true ? { parts: kits.flatMap((k) => list(k.kit.parts)) } : {}),
       ...(world.time === undefined ? ((t) => (t === undefined ? {} : { time: t }))(kits.map((k) => k.kit.time).find((t) => t !== undefined)) : {})
     },

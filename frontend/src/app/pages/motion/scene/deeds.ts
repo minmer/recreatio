@@ -13,7 +13,9 @@
  *     "write":   { "node1.date": "25 March" },      into the fields
  *     "set":     { "R2.R": 15000, "U": 4.5 },       values of things and of the drawing
  *     "order":   ["a", "b", "c"],
- *     "act":     [{ "name": "pour", "a": "acid", "b": "base", "value": 10, "t": 0 }] }      what the kits let one do (t: in a solution, when)
+ *     "act":     [{ "name": "pour", "a": "acid", "b": "base", "value": 10, "t": 0 }],     what the kits let one do (t: in a solution, when)
+ *     "text":    { "segments": [{ "id", "text", "loc", "words": [a, b], "cat" }], "links": [["s1", "s2", "citation"]], "builds": { "tower": [["s3"], ["s1", "s5"]] }, "layers": ["shared"] } }
+ *                                                a text lab (`text/textRun.ts` `apply`)
  * </code>
  */
 
@@ -31,6 +33,8 @@ export interface SolvedSpec {
   readonly set: Readonly<Record<string, number>>;
   readonly order: readonly string[];
   readonly act: readonly ActShot[];
+  /** 2026-12-21 — what is done in a text lab (segments by address, links, stones, layers) — `null`: nothing. */
+  readonly text?: Readonly<Record<string, unknown>> | null;
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim().slice(0, 80) : '');
@@ -56,20 +60,29 @@ export function readSolved(v: unknown): SolvedSpec | null {
       const a = record(raw);
       if (str(a.name) === '' || str(a.a) === '') return [];
       return [{ name: str(a.name), a: str(a.a), ...(str(a.b) === '' ? {} : { b: str(a.b) }), ...(finite(a.value) === null ? {} : { value: a.value as number }), t: Math.max(0, finite(a.t) ?? 0) }];
-    })
+    }),
+    text: isObject(v.text) ? v.text : null
   };
-  return spec.remove.length + spec.add.length + spec.connect.length + spec.put.length + Object.keys(spec.write).length + Object.keys(spec.set).length + spec.order.length + spec.act.length === 0 ? null : spec;
+  return spec.remove.length + spec.add.length + spec.connect.length + spec.put.length + Object.keys(spec.write).length + Object.keys(spec.set).length + spec.order.length + spec.act.length === 0 && (spec.text ?? null) === null ? null : spec;
 }
 
 /** Something that did not work: the word of the format ("put", "connect" …) and what it was about. */
 export interface SolvedProblem { readonly step: string; readonly what: string }
 
-/** DO IT in this program's world. `now`: what is poured is poured at once (else the caller keeps it for later). */
-export function applyDeeds(p: Program, solved: SolvedSpec, now: boolean): { readonly vars: Record<string, number>; readonly problems: SolvedProblem[] } {
+/**
+ * DO IT in this program's world. `now`: what is poured is poured at once (else the caller keeps it for later). `teacher`: a step
+ * of the scene (`world.steps`) — the teacher may turn a value of a part the learner may not touch (a locked switch).
+ */
+export function applyDeeds(p: Program, solved: SolvedSpec, now: boolean, teacher = false): { readonly vars: Record<string, number>; readonly problems: SolvedProblem[] } {
   const { world } = p;
   const problems: SolvedProblem[] = [];
   const vars: Record<string, number> = {};
   if (world === null) return { vars, problems };
+  /* 2026-12-21 — a text lab: segments, links, stones, layers — what does not fit is said like anything else. */
+  if (solved.text != null) {
+    if (p.text === null) problems.push({ step: 'text', what: '' });
+    else for (const what of p.text.apply(solved.text)) problems.push({ step: 'text', what });
+  }
   const no = (step: string, what: string) => { problems.push({ step, what }); };
   const find = (id: string): Thing | undefined => world.get(id);
   for (const id of solved.remove) { const t = find(id); if (t === undefined || !world.remove(t)) no('remove', id); }
@@ -93,7 +106,7 @@ export function applyDeeds(p: Program, solved: SolvedSpec, now: boolean): { read
     if (dot < 0) { if (p.varOf(key) === undefined) no('set', key); else { p.set(key, v); vars[key] = p.value(key); } continue; }
     const t = find(key.slice(0, dot));
     const name = key.slice(dot + 1);
-    if (t === undefined || (Math.abs(toNum(t.env[name]) - v) > 1e-9 * Math.abs(v) && !world.setProp(t, name, v, 'edit') && !world.setProp(t, name, v, 'drag'))) no('set', key);
+    if (t === undefined || (Math.abs(toNum(t.env[name]) - v) > 1e-9 * Math.abs(v) && !world.setProp(t, name, v, 'edit') && !world.setProp(t, name, v, 'drag') && !(teacher && world.setProp(t, name, v, 'rule')))) no('set', key);
   }
   solved.order.forEach((id, i) => { const t = find(id); if (t === undefined || !world.canDrag(t)) { no('order', id); return; } world.moveTo(t, i); });
   for (const a of solved.act) {

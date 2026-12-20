@@ -1,0 +1,1194 @@
+{
+ "fixture": "text-lab",
+ "note": "TEST WORDING — written for this check, a paraphrase; it is NOT a Bible edition and must not be quoted as one.",
+ "kits": [
+  {
+   "ref": "@test/tekst",
+   "name": "Text lab (test)",
+   "kind": "text",
+   "unit": "word",
+   "split": true,
+   "categories": [
+    {
+     "id": "act",
+     "label": "Czynność",
+     "color": "accent",
+     "letter": "A",
+     "line": "solid"
+    },
+    {
+     "id": "quote",
+     "label": "Cytat",
+     "color": "info",
+     "letter": "C",
+     "line": "double"
+    },
+    {
+     "id": "hear",
+     "label": "Słuchacze",
+     "color": "warn",
+     "letter": "S",
+     "line": "dotted"
+    }
+   ],
+   "linkKinds": [
+    {
+     "id": "citation",
+     "label": "Cytat z",
+     "color": "info",
+     "noShared": "aluzja? uzasadnij"
+    },
+    {
+     "id": "mirror",
+     "label": "Lustro",
+     "color": "accent"
+    }
+   ],
+   "ruleLayers": [
+    {
+     "id": "repeat",
+     "rule": "sameForm",
+     "min": 2,
+     "show": "underline",
+     "label": "Powtórzenia"
+    },
+    {
+     "id": "shared",
+     "rule": "sharedWordsAcrossLink",
+     "of": "citation",
+     "show": "mixColor",
+     "label": "Wspólne słowa"
+    },
+    {
+     "id": "omitted",
+     "rule": "unlinkedWordsInTarget",
+     "of": "citation",
+     "show": "strike",
+     "label": "Pominięte"
+    }
+   ],
+   "structures": [
+    {
+     "id": "tower",
+     "type": "concentric",
+     "label": "Wieża",
+     "pairLink": "mirror"
+    }
+   ],
+   "readouts": [
+    {
+     "id": "coverage",
+     "of": "tower",
+     "value": "wordsCovered / wordsInRange",
+     "label": "Pokrycie"
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "form": "interactive",
+   "group": "test-lk4-1",
+   "prompt": "Pokoloruj czynności w Łk 4,16–20 (A) i cytat (C).",
+   "drawing": {
+    "size": [
+     360,
+     640
+    ],
+    "alt": "Łk 4,16–30, Iz 61,1–2 i Iz 58,6 obok siebie (tekst testowy)",
+    "elements": [
+     {
+      "type": "world"
+     }
+    ],
+    "world": {
+     "kits": [
+      "@test/tekst"
+     ],
+     "texts": [
+      {
+       "id": "lk",
+       "work": "test-lk",
+       "loc": "Łk 4,16-30",
+       "label": "Łk 4,16–30 (test)",
+       "verses": [
+        {
+         "loc": "Łk 4,16",
+         "text": "Przyszedł do Nazaretu, gdzie się wychował; w szabat wszedł do synagogi i wstał, aby czytać."
+        },
+        {
+         "loc": "Łk 4,17",
+         "text": "Podano mu księgę proroka Izajasza. Rozwinął księgę i znalazł miejsce, gdzie było napisane:"
+        },
+        {
+         "loc": "Łk 4,18",
+         "text": "Duch Pana nade mną, bo mnie namaścił, abym ubogim niósł dobrą nowinę; posłał mnie, abym jeńcom ogłosił wolność, a niewidomym przejrzenie, abym uciśnionych odsyłał wolnych,"
+        },
+        {
+         "loc": "Łk 4,19",
+         "text": "abym ogłosił rok łaski Pana."
+        },
+        {
+         "loc": "Łk 4,20",
+         "text": "Zwinął księgę, oddał słudze i usiadł; a oczy wszystkich w synagodze były w nim utkwione."
+        },
+        {
+         "loc": "Łk 4,21",
+         "text": "Zaczął więc mówić do nich: Dziś spełniły się te słowa, które słyszeliście."
+        },
+        {
+         "loc": "Łk 4,22",
+         "text": "A wszyscy przyświadczali mu i dziwili się słowom łaski z jego ust, i mówili: Czy to nie syn Józefa?"
+        },
+        {
+         "loc": "Łk 4,23",
+         "text": "Wtedy rzekł do nich: Na pewno powiecie mi to przysłowie: Lekarzu, ulecz samego siebie."
+        },
+        {
+         "loc": "Łk 4,24",
+         "text": "I dodał: Zaprawdę, mówię wam: żaden prorok nie jest mile widziany w swojej ojczyźnie."
+        },
+        {
+         "loc": "Łk 4,25",
+         "text": "Wiele wdów było w Izraelu za dni Eliasza,"
+        },
+        {
+         "loc": "Łk 4,26",
+         "text": "a do żadnej z nich nie został posłany Eliasz, tylko do wdowy w Sarepcie."
+        },
+        {
+         "loc": "Łk 4,27",
+         "text": "I wielu trędowatych było w Izraelu za proroka Elizeusza, a żaden z nich nie został oczyszczony, tylko Naaman."
+        },
+        {
+         "loc": "Łk 4,28",
+         "text": "Na te słowa wszyscy w synagodze unieśli się gniewem."
+        },
+        {
+         "loc": "Łk 4,29",
+         "text": "Wstali, wyrzucili go z miasta i wyprowadzili aż na stok góry, aby go strącić."
+        },
+        {
+         "loc": "Łk 4,30",
+         "text": "On jednak przeszedł pośród nich i oddalił się."
+        }
+       ]
+      },
+      {
+       "id": "iz",
+       "work": "test-iz",
+       "loc": "Iz 61,1-2",
+       "label": "Iz 61,1–2 (test)",
+       "verses": [
+        {
+         "loc": "Iz 61,1",
+         "text": "Duch Pana nade mną, bo Pan mnie namaścił; posłał mnie, abym ubogim niósł dobrą nowinę, abym opatrywał rany serc złamanych, abym jeńcom ogłosił wolność, a więźniom uwolnienie,"
+        },
+        {
+         "loc": "Iz 61,2",
+         "text": "abym ogłosił rok łaski Pana i dzień pomsty naszego Boga."
+        }
+       ]
+      },
+      {
+       "id": "iz58",
+       "work": "test-iz",
+       "loc": "Iz 58,6",
+       "label": "Iz 58,6 (test)",
+       "verses": [
+        {
+         "loc": "Iz 58,6",
+         "text": "Oto post, który wybieram: rozerwać więzy niegodziwości, uwolnić uciśnionych i połamać każde jarzmo."
+        }
+       ]
+      }
+     ],
+     "layout": "columns",
+     "structures": [
+      {
+       "id": "tower",
+       "text": "lk",
+       "range": "Łk 4,16-20"
+      }
+     ],
+     "offer": {
+      "categories": [
+       "act",
+       "quote"
+      ],
+      "linkKinds": [],
+      "layers": [
+       "repeat"
+      ],
+      "structures": []
+     }
+    }
+   },
+   "sceneTask": {
+    "kind": "build",
+    "goal": "count(segments(lk, 'Łk 4,16-20'), it.cat == 'act') >= 6 && count(segments(lk, 'Łk 4,18-19'), it.cat == 'quote') >= 1",
+    "solved": {
+     "text": {
+      "segments": [
+       {
+        "text": "lk",
+        "loc": "Łk 4,16",
+        "words": [
+         1,
+         1
+        ],
+        "cat": "act"
+       },
+       {
+        "text": "lk",
+        "loc": "Łk 4,16",
+        "words": [
+         9,
+         9
+        ],
+        "cat": "act"
+       },
+       {
+        "text": "lk",
+        "loc": "Łk 4,16",
+        "words": [
+         13,
+         13
+        ],
+        "cat": "act"
+       },
+       {
+        "text": "lk",
+        "loc": "Łk 4,17",
+        "words": [
+         1,
+         1
+        ],
+        "cat": "act"
+       },
+       {
+        "text": "lk",
+        "loc": "Łk 4,17",
+        "words": [
+         6,
+         6
+        ],
+        "cat": "act"
+       },
+       {
+        "text": "lk",
+        "loc": "Łk 4,17",
+        "words": [
+         9,
+         9
+        ],
+        "cat": "act"
+       },
+       {
+        "text": "lk",
+        "loc": "Łk 4,20",
+        "words": [
+         1,
+         1
+        ],
+        "cat": "act"
+       },
+       {
+        "text": "lk",
+        "loc": "Łk 4,20",
+        "words": [
+         3,
+         3
+        ],
+        "cat": "act"
+       },
+       {
+        "text": "lk",
+        "loc": "Łk 4,20",
+        "words": [
+         6,
+         6
+        ],
+        "cat": "act"
+       },
+       {
+        "text": "lk",
+        "loc": "Łk 4,18-19",
+        "cat": "quote",
+        "id": "q"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "form": "interactive",
+   "group": "test-lk4-2",
+   "prompt": "Połącz cytat z miejscami u Izajasza.",
+   "drawing": {
+    "size": [
+     360,
+     640
+    ],
+    "alt": "Łk 4,16–30, Iz 61,1–2 i Iz 58,6 obok siebie (tekst testowy)",
+    "elements": [
+     {
+      "type": "world"
+     }
+    ],
+    "world": {
+     "kits": [
+      "@test/tekst"
+     ],
+     "texts": [
+      {
+       "id": "lk",
+       "work": "test-lk",
+       "loc": "Łk 4,16-30",
+       "label": "Łk 4,16–30 (test)",
+       "verses": [
+        {
+         "loc": "Łk 4,16",
+         "text": "Przyszedł do Nazaretu, gdzie się wychował; w szabat wszedł do synagogi i wstał, aby czytać."
+        },
+        {
+         "loc": "Łk 4,17",
+         "text": "Podano mu księgę proroka Izajasza. Rozwinął księgę i znalazł miejsce, gdzie było napisane:"
+        },
+        {
+         "loc": "Łk 4,18",
+         "text": "Duch Pana nade mną, bo mnie namaścił, abym ubogim niósł dobrą nowinę; posłał mnie, abym jeńcom ogłosił wolność, a niewidomym przejrzenie, abym uciśnionych odsyłał wolnych,"
+        },
+        {
+         "loc": "Łk 4,19",
+         "text": "abym ogłosił rok łaski Pana."
+        },
+        {
+         "loc": "Łk 4,20",
+         "text": "Zwinął księgę, oddał słudze i usiadł; a oczy wszystkich w synagodze były w nim utkwione."
+        },
+        {
+         "loc": "Łk 4,21",
+         "text": "Zaczął więc mówić do nich: Dziś spełniły się te słowa, które słyszeliście."
+        },
+        {
+         "loc": "Łk 4,22",
+         "text": "A wszyscy przyświadczali mu i dziwili się słowom łaski z jego ust, i mówili: Czy to nie syn Józefa?"
+        },
+        {
+         "loc": "Łk 4,23",
+         "text": "Wtedy rzekł do nich: Na pewno powiecie mi to przysłowie: Lekarzu, ulecz samego siebie."
+        },
+        {
+         "loc": "Łk 4,24",
+         "text": "I dodał: Zaprawdę, mówię wam: żaden prorok nie jest mile widziany w swojej ojczyźnie."
+        },
+        {
+         "loc": "Łk 4,25",
+         "text": "Wiele wdów było w Izraelu za dni Eliasza,"
+        },
+        {
+         "loc": "Łk 4,26",
+         "text": "a do żadnej z nich nie został posłany Eliasz, tylko do wdowy w Sarepcie."
+        },
+        {
+         "loc": "Łk 4,27",
+         "text": "I wielu trędowatych było w Izraelu za proroka Elizeusza, a żaden z nich nie został oczyszczony, tylko Naaman."
+        },
+        {
+         "loc": "Łk 4,28",
+         "text": "Na te słowa wszyscy w synagodze unieśli się gniewem."
+        },
+        {
+         "loc": "Łk 4,29",
+         "text": "Wstali, wyrzucili go z miasta i wyprowadzili aż na stok góry, aby go strącić."
+        },
+        {
+         "loc": "Łk 4,30",
+         "text": "On jednak przeszedł pośród nich i oddalił się."
+        }
+       ]
+      },
+      {
+       "id": "iz",
+       "work": "test-iz",
+       "loc": "Iz 61,1-2",
+       "label": "Iz 61,1–2 (test)",
+       "verses": [
+        {
+         "loc": "Iz 61,1",
+         "text": "Duch Pana nade mną, bo Pan mnie namaścił; posłał mnie, abym ubogim niósł dobrą nowinę, abym opatrywał rany serc złamanych, abym jeńcom ogłosił wolność, a więźniom uwolnienie,"
+        },
+        {
+         "loc": "Iz 61,2",
+         "text": "abym ogłosił rok łaski Pana i dzień pomsty naszego Boga."
+        }
+       ]
+      },
+      {
+       "id": "iz58",
+       "work": "test-iz",
+       "loc": "Iz 58,6",
+       "label": "Iz 58,6 (test)",
+       "verses": [
+        {
+         "loc": "Iz 58,6",
+         "text": "Oto post, który wybieram: rozerwać więzy niegodziwości, uwolnić uciśnionych i połamać każde jarzmo."
+        }
+       ]
+      }
+     ],
+     "layout": "columns",
+     "structures": [
+      {
+       "id": "tower",
+       "text": "lk",
+       "range": "Łk 4,16-20"
+      }
+     ],
+     "offer": {
+      "categories": [
+       "act",
+       "quote"
+      ],
+      "linkKinds": [
+       "citation"
+      ],
+      "layers": [
+       "repeat",
+       "shared"
+      ],
+      "structures": []
+     }
+    }
+   },
+   "sceneTask": {
+    "kind": "build",
+    "goal": "count(links('citation')) >= 2 && all(links('citation'), it.shared > 0 || it.noted)",
+    "solved": {
+     "text": {
+      "segments": [
+       {
+        "text": "lk",
+        "loc": "Łk 4,18-19",
+        "cat": "quote",
+        "id": "q"
+       },
+       {
+        "text": "iz",
+        "loc": "Iz 61,1-2",
+        "cat": "quote",
+        "id": "i61"
+       },
+       {
+        "text": "iz58",
+        "loc": "Iz 58,6",
+        "words": [
+         8,
+         9
+        ],
+        "cat": "quote",
+        "id": "i58"
+       }
+      ],
+      "links": [
+       [
+        "q",
+        "i61",
+        "citation"
+       ],
+       [
+        "q",
+        "i58",
+        "citation"
+       ]
+      ],
+      "layers": [
+       "shared"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "form": "interactive",
+   "group": "test-lk4-3",
+   "prompt": "Włącz warstwę „Pominięte” i zapisz przy cytacie, czego Jezus nie przeczytał.",
+   "drawing": {
+    "size": [
+     360,
+     640
+    ],
+    "alt": "Łk 4,16–30, Iz 61,1–2 i Iz 58,6 obok siebie (tekst testowy)",
+    "elements": [
+     {
+      "type": "world"
+     }
+    ],
+    "world": {
+     "kits": [
+      "@test/tekst"
+     ],
+     "texts": [
+      {
+       "id": "lk",
+       "work": "test-lk",
+       "loc": "Łk 4,16-30",
+       "label": "Łk 4,16–30 (test)",
+       "verses": [
+        {
+         "loc": "Łk 4,16",
+         "text": "Przyszedł do Nazaretu, gdzie się wychował; w szabat wszedł do synagogi i wstał, aby czytać."
+        },
+        {
+         "loc": "Łk 4,17",
+         "text": "Podano mu księgę proroka Izajasza. Rozwinął księgę i znalazł miejsce, gdzie było napisane:"
+        },
+        {
+         "loc": "Łk 4,18",
+         "text": "Duch Pana nade mną, bo mnie namaścił, abym ubogim niósł dobrą nowinę; posłał mnie, abym jeńcom ogłosił wolność, a niewidomym przejrzenie, abym uciśnionych odsyłał wolnych,"
+        },
+        {
+         "loc": "Łk 4,19",
+         "text": "abym ogłosił rok łaski Pana."
+        },
+        {
+         "loc": "Łk 4,20",
+         "text": "Zwinął księgę, oddał słudze i usiadł; a oczy wszystkich w synagodze były w nim utkwione."
+        },
+        {
+         "loc": "Łk 4,21",
+         "text": "Zaczął więc mówić do nich: Dziś spełniły się te słowa, które słyszeliście."
+        },
+        {
+         "loc": "Łk 4,22",
+         "text": "A wszyscy przyświadczali mu i dziwili się słowom łaski z jego ust, i mówili: Czy to nie syn Józefa?"
+        },
+        {
+         "loc": "Łk 4,23",
+         "text": "Wtedy rzekł do nich: Na pewno powiecie mi to przysłowie: Lekarzu, ulecz samego siebie."
+        },
+        {
+         "loc": "Łk 4,24",
+         "text": "I dodał: Zaprawdę, mówię wam: żaden prorok nie jest mile widziany w swojej ojczyźnie."
+        },
+        {
+         "loc": "Łk 4,25",
+         "text": "Wiele wdów było w Izraelu za dni Eliasza,"
+        },
+        {
+         "loc": "Łk 4,26",
+         "text": "a do żadnej z nich nie został posłany Eliasz, tylko do wdowy w Sarepcie."
+        },
+        {
+         "loc": "Łk 4,27",
+         "text": "I wielu trędowatych było w Izraelu za proroka Elizeusza, a żaden z nich nie został oczyszczony, tylko Naaman."
+        },
+        {
+         "loc": "Łk 4,28",
+         "text": "Na te słowa wszyscy w synagodze unieśli się gniewem."
+        },
+        {
+         "loc": "Łk 4,29",
+         "text": "Wstali, wyrzucili go z miasta i wyprowadzili aż na stok góry, aby go strącić."
+        },
+        {
+         "loc": "Łk 4,30",
+         "text": "On jednak przeszedł pośród nich i oddalił się."
+        }
+       ]
+      },
+      {
+       "id": "iz",
+       "work": "test-iz",
+       "loc": "Iz 61,1-2",
+       "label": "Iz 61,1–2 (test)",
+       "verses": [
+        {
+         "loc": "Iz 61,1",
+         "text": "Duch Pana nade mną, bo Pan mnie namaścił; posłał mnie, abym ubogim niósł dobrą nowinę, abym opatrywał rany serc złamanych, abym jeńcom ogłosił wolność, a więźniom uwolnienie,"
+        },
+        {
+         "loc": "Iz 61,2",
+         "text": "abym ogłosił rok łaski Pana i dzień pomsty naszego Boga."
+        }
+       ]
+      },
+      {
+       "id": "iz58",
+       "work": "test-iz",
+       "loc": "Iz 58,6",
+       "label": "Iz 58,6 (test)",
+       "verses": [
+        {
+         "loc": "Iz 58,6",
+         "text": "Oto post, który wybieram: rozerwać więzy niegodziwości, uwolnić uciśnionych i połamać każde jarzmo."
+        }
+       ]
+      }
+     ],
+     "layout": "columns",
+     "structures": [
+      {
+       "id": "tower",
+       "text": "lk",
+       "range": "Łk 4,16-20"
+      }
+     ],
+     "offer": {
+      "linkKinds": [
+       "citation"
+      ],
+      "layers": [
+       "repeat",
+       "shared",
+       "omitted"
+      ],
+      "structures": []
+     }
+    }
+   },
+   "sceneTask": {
+    "kind": "build",
+    "goal": "count(omitted) > 0 && count(segments(lk, 'Łk 4,18-19'), it.note == 1) >= 1",
+    "solved": {
+     "text": {
+      "segments": [
+       {
+        "text": "lk",
+        "loc": "Łk 4,18-19",
+        "cat": "quote",
+        "id": "q",
+        "note": "Pominięte: rany serc złamanych, dzień pomsty."
+       },
+       {
+        "text": "iz",
+        "loc": "Iz 61,1-2",
+        "cat": "quote",
+        "id": "i61"
+       },
+       {
+        "text": "iz58",
+        "loc": "Iz 58,6",
+        "words": [
+         8,
+         9
+        ],
+        "cat": "quote",
+        "id": "i58"
+       }
+      ],
+      "links": [
+       [
+        "q",
+        "i61",
+        "citation"
+       ],
+       [
+        "q",
+        "i58",
+        "citation"
+       ]
+      ],
+      "layers": [
+       "shared",
+       "omitted"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "form": "interactive",
+   "group": "test-lk4-4",
+   "prompt": "Zaznacz, jak reagują słuchacze (S) w Łk 4,22–30.",
+   "drawing": {
+    "size": [
+     360,
+     640
+    ],
+    "alt": "Łk 4,16–30, Iz 61,1–2 i Iz 58,6 obok siebie (tekst testowy)",
+    "elements": [
+     {
+      "type": "world"
+     }
+    ],
+    "world": {
+     "kits": [
+      "@test/tekst"
+     ],
+     "texts": [
+      {
+       "id": "lk",
+       "work": "test-lk",
+       "loc": "Łk 4,16-30",
+       "label": "Łk 4,16–30 (test)",
+       "verses": [
+        {
+         "loc": "Łk 4,16",
+         "text": "Przyszedł do Nazaretu, gdzie się wychował; w szabat wszedł do synagogi i wstał, aby czytać."
+        },
+        {
+         "loc": "Łk 4,17",
+         "text": "Podano mu księgę proroka Izajasza. Rozwinął księgę i znalazł miejsce, gdzie było napisane:"
+        },
+        {
+         "loc": "Łk 4,18",
+         "text": "Duch Pana nade mną, bo mnie namaścił, abym ubogim niósł dobrą nowinę; posłał mnie, abym jeńcom ogłosił wolność, a niewidomym przejrzenie, abym uciśnionych odsyłał wolnych,"
+        },
+        {
+         "loc": "Łk 4,19",
+         "text": "abym ogłosił rok łaski Pana."
+        },
+        {
+         "loc": "Łk 4,20",
+         "text": "Zwinął księgę, oddał słudze i usiadł; a oczy wszystkich w synagodze były w nim utkwione."
+        },
+        {
+         "loc": "Łk 4,21",
+         "text": "Zaczął więc mówić do nich: Dziś spełniły się te słowa, które słyszeliście."
+        },
+        {
+         "loc": "Łk 4,22",
+         "text": "A wszyscy przyświadczali mu i dziwili się słowom łaski z jego ust, i mówili: Czy to nie syn Józefa?"
+        },
+        {
+         "loc": "Łk 4,23",
+         "text": "Wtedy rzekł do nich: Na pewno powiecie mi to przysłowie: Lekarzu, ulecz samego siebie."
+        },
+        {
+         "loc": "Łk 4,24",
+         "text": "I dodał: Zaprawdę, mówię wam: żaden prorok nie jest mile widziany w swojej ojczyźnie."
+        },
+        {
+         "loc": "Łk 4,25",
+         "text": "Wiele wdów było w Izraelu za dni Eliasza,"
+        },
+        {
+         "loc": "Łk 4,26",
+         "text": "a do żadnej z nich nie został posłany Eliasz, tylko do wdowy w Sarepcie."
+        },
+        {
+         "loc": "Łk 4,27",
+         "text": "I wielu trędowatych było w Izraelu za proroka Elizeusza, a żaden z nich nie został oczyszczony, tylko Naaman."
+        },
+        {
+         "loc": "Łk 4,28",
+         "text": "Na te słowa wszyscy w synagodze unieśli się gniewem."
+        },
+        {
+         "loc": "Łk 4,29",
+         "text": "Wstali, wyrzucili go z miasta i wyprowadzili aż na stok góry, aby go strącić."
+        },
+        {
+         "loc": "Łk 4,30",
+         "text": "On jednak przeszedł pośród nich i oddalił się."
+        }
+       ]
+      },
+      {
+       "id": "iz",
+       "work": "test-iz",
+       "loc": "Iz 61,1-2",
+       "label": "Iz 61,1–2 (test)",
+       "verses": [
+        {
+         "loc": "Iz 61,1",
+         "text": "Duch Pana nade mną, bo Pan mnie namaścił; posłał mnie, abym ubogim niósł dobrą nowinę, abym opatrywał rany serc złamanych, abym jeńcom ogłosił wolność, a więźniom uwolnienie,"
+        },
+        {
+         "loc": "Iz 61,2",
+         "text": "abym ogłosił rok łaski Pana i dzień pomsty naszego Boga."
+        }
+       ]
+      },
+      {
+       "id": "iz58",
+       "work": "test-iz",
+       "loc": "Iz 58,6",
+       "label": "Iz 58,6 (test)",
+       "verses": [
+        {
+         "loc": "Iz 58,6",
+         "text": "Oto post, który wybieram: rozerwać więzy niegodziwości, uwolnić uciśnionych i połamać każde jarzmo."
+        }
+       ]
+      }
+     ],
+     "layout": "columns",
+     "structures": [
+      {
+       "id": "tower",
+       "text": "lk",
+       "range": "Łk 4,16-20"
+      }
+     ],
+     "offer": {
+      "categories": [
+       "act",
+       "quote",
+       "hear"
+      ],
+      "linkKinds": [
+       "citation"
+      ],
+      "layers": null,
+      "structures": []
+     }
+    }
+   },
+   "sceneTask": {
+    "kind": "build",
+    "goal": "count(segments(lk, 'Łk 4,22-30'), it.cat == 'hear') >= 3",
+    "solved": {
+     "text": {
+      "segments": [
+       {
+        "text": "lk",
+        "loc": "Łk 4,22",
+        "words": [
+         1,
+         7
+        ],
+        "cat": "hear"
+       },
+       {
+        "text": "lk",
+        "loc": "Łk 4,28",
+        "cat": "hear"
+       },
+       {
+        "text": "lk",
+        "loc": "Łk 4,29",
+        "cat": "hear"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "form": "interactive",
+   "group": "test-lk4-5",
+   "prompt": "Zbuduj wieżę Łk 4,16–20: od szczytu w dół, każdy poziom to para lustrzanych zdań.",
+   "drawing": {
+    "size": [
+     360,
+     640
+    ],
+    "alt": "Łk 4,16–30, Iz 61,1–2 i Iz 58,6 obok siebie (tekst testowy)",
+    "elements": [
+     {
+      "type": "world"
+     }
+    ],
+    "world": {
+     "kits": [
+      "@test/tekst"
+     ],
+     "texts": [
+      {
+       "id": "lk",
+       "work": "test-lk",
+       "loc": "Łk 4,16-30",
+       "label": "Łk 4,16–30 (test)",
+       "verses": [
+        {
+         "loc": "Łk 4,16",
+         "text": "Przyszedł do Nazaretu, gdzie się wychował; w szabat wszedł do synagogi i wstał, aby czytać."
+        },
+        {
+         "loc": "Łk 4,17",
+         "text": "Podano mu księgę proroka Izajasza. Rozwinął księgę i znalazł miejsce, gdzie było napisane:"
+        },
+        {
+         "loc": "Łk 4,18",
+         "text": "Duch Pana nade mną, bo mnie namaścił, abym ubogim niósł dobrą nowinę; posłał mnie, abym jeńcom ogłosił wolność, a niewidomym przejrzenie, abym uciśnionych odsyłał wolnych,"
+        },
+        {
+         "loc": "Łk 4,19",
+         "text": "abym ogłosił rok łaski Pana."
+        },
+        {
+         "loc": "Łk 4,20",
+         "text": "Zwinął księgę, oddał słudze i usiadł; a oczy wszystkich w synagodze były w nim utkwione."
+        },
+        {
+         "loc": "Łk 4,21",
+         "text": "Zaczął więc mówić do nich: Dziś spełniły się te słowa, które słyszeliście."
+        },
+        {
+         "loc": "Łk 4,22",
+         "text": "A wszyscy przyświadczali mu i dziwili się słowom łaski z jego ust, i mówili: Czy to nie syn Józefa?"
+        },
+        {
+         "loc": "Łk 4,23",
+         "text": "Wtedy rzekł do nich: Na pewno powiecie mi to przysłowie: Lekarzu, ulecz samego siebie."
+        },
+        {
+         "loc": "Łk 4,24",
+         "text": "I dodał: Zaprawdę, mówię wam: żaden prorok nie jest mile widziany w swojej ojczyźnie."
+        },
+        {
+         "loc": "Łk 4,25",
+         "text": "Wiele wdów było w Izraelu za dni Eliasza,"
+        },
+        {
+         "loc": "Łk 4,26",
+         "text": "a do żadnej z nich nie został posłany Eliasz, tylko do wdowy w Sarepcie."
+        },
+        {
+         "loc": "Łk 4,27",
+         "text": "I wielu trędowatych było w Izraelu za proroka Elizeusza, a żaden z nich nie został oczyszczony, tylko Naaman."
+        },
+        {
+         "loc": "Łk 4,28",
+         "text": "Na te słowa wszyscy w synagodze unieśli się gniewem."
+        },
+        {
+         "loc": "Łk 4,29",
+         "text": "Wstali, wyrzucili go z miasta i wyprowadzili aż na stok góry, aby go strącić."
+        },
+        {
+         "loc": "Łk 4,30",
+         "text": "On jednak przeszedł pośród nich i oddalił się."
+        }
+       ]
+      },
+      {
+       "id": "iz",
+       "work": "test-iz",
+       "loc": "Iz 61,1-2",
+       "label": "Iz 61,1–2 (test)",
+       "verses": [
+        {
+         "loc": "Iz 61,1",
+         "text": "Duch Pana nade mną, bo Pan mnie namaścił; posłał mnie, abym ubogim niósł dobrą nowinę, abym opatrywał rany serc złamanych, abym jeńcom ogłosił wolność, a więźniom uwolnienie,"
+        },
+        {
+         "loc": "Iz 61,2",
+         "text": "abym ogłosił rok łaski Pana i dzień pomsty naszego Boga."
+        }
+       ]
+      },
+      {
+       "id": "iz58",
+       "work": "test-iz",
+       "loc": "Iz 58,6",
+       "label": "Iz 58,6 (test)",
+       "verses": [
+        {
+         "loc": "Iz 58,6",
+         "text": "Oto post, który wybieram: rozerwać więzy niegodziwości, uwolnić uciśnionych i połamać każde jarzmo."
+        }
+       ]
+      }
+     ],
+     "layout": "columns",
+     "structures": [
+      {
+       "id": "tower",
+       "text": "lk",
+       "range": "Łk 4,16-20"
+      }
+     ],
+     "steps": [
+      {
+       "say": "Szczyt wieży: cytat."
+      },
+      {
+       "do": {
+        "text": {
+         "layers": [
+          "omitted"
+         ]
+        }
+       },
+       "say": "Co zostało pominięte?"
+      },
+      {
+       "do": {
+        "text": {
+         "segments": [
+          {
+           "text": "lk",
+           "loc": "Łk 4,18-19",
+           "cat": "quote",
+           "id": "q"
+          }
+         ],
+         "builds": {
+          "tower": [
+           [
+            "q"
+           ]
+          ]
+         }
+        }
+       },
+       "say": "Cytat na szczycie."
+      }
+     ]
+    }
+   },
+   "sceneTask": {
+    "kind": "build",
+    "goal": "tower.coverage == 1 && tower.mirrored && contains(tower.top, 'citation')",
+    "solved": {
+     "text": {
+      "segments": [
+       {
+        "text": "lk",
+        "loc": "Łk 4,16",
+        "cat": "act",
+        "id": "t16"
+       },
+       {
+        "text": "lk",
+        "loc": "Łk 4,17",
+        "words": [
+         1,
+         5
+        ],
+        "cat": "act",
+        "id": "t17a"
+       },
+       {
+        "text": "lk",
+        "loc": "Łk 4,17",
+        "words": [
+         6,
+         13
+        ],
+        "cat": "act",
+        "id": "t17b"
+       },
+       {
+        "text": "lk",
+        "loc": "Łk 4,18-19",
+        "cat": "quote",
+        "id": "q"
+       },
+       {
+        "text": "lk",
+        "loc": "Łk 4,20",
+        "words": [
+         1,
+         2
+        ],
+        "cat": "act",
+        "id": "t20a"
+       },
+       {
+        "text": "lk",
+        "loc": "Łk 4,20",
+        "words": [
+         3,
+         4
+        ],
+        "cat": "act",
+        "id": "t20b"
+       },
+       {
+        "text": "lk",
+        "loc": "Łk 4,20",
+        "words": [
+         5,
+         15
+        ],
+        "cat": "act",
+        "id": "t20c"
+       },
+       {
+        "text": "iz",
+        "loc": "Iz 61,1-2",
+        "cat": "quote",
+        "id": "i61"
+       }
+      ],
+      "links": [
+       [
+        "q",
+        "i61",
+        "citation"
+       ],
+       [
+        "t17b",
+        "t20a",
+        "mirror"
+       ],
+       [
+        "t17a",
+        "t20b",
+        "mirror"
+       ],
+       [
+        "t16",
+        "t20c",
+        "mirror"
+       ]
+      ],
+      "builds": {
+       "tower": [
+        [
+         "q"
+        ],
+        [
+         "t17b",
+         "t20a"
+        ],
+        [
+         "t17a",
+         "t20b"
+        ],
+        [
+         "t16",
+         "t20c"
+        ]
+       ]
+      }
+     }
+    }
+   }
+  }
+ ],
+ "findings": [
+  {
+   "id": "f-omitted",
+   "name": "Pominięte słowa",
+   "type": "number",
+   "task": "t3",
+   "question": 3,
+   "take": "count(omitted)"
+  },
+  {
+   "id": "f-levels",
+   "name": "Poziomy wieży",
+   "type": "number",
+   "task": "t5",
+   "question": 5,
+   "take": "tower.levels"
+  }
+ ],
+ "expect": {
+  "omitted": 13,
+  "omittedForms": [
+   "pan",
+   "opatrywał",
+   "rany",
+   "serc",
+   "złamanych",
+   "więźniom",
+   "uwolnienie",
+   "i",
+   "dzień",
+   "pomsty",
+   "naszego",
+   "boga",
+   "uwolnić"
+  ],
+  "levels": 4,
+  "coverage": 1
+ }
+}

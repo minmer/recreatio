@@ -12,13 +12,16 @@ import type { SceneRun, ScopeData } from './run';
 import type { ScopeSpec } from './unitModel';
 import { numberText } from './visual';
 import { useFresh, type Listeners } from './tools';
+import { useWidth } from '../../../ui/useWidth';
 import '../../../library/visuals/visuals.css';
 
-const W = 320;
+/** The plot's width in its own units when it is not measured yet; measured, one unit is one pixel (so the numbers on the axes are
+ *  TICK pixels on every screen). */
+const W0 = 320;
 const H = 128;
 const LEFT = 40;
-/** The size of the numbers on the axes, in units of the plot. */
-const TICK = 11;
+/** The size of the numbers on the axes, in pixels (never under 12 on a screen). */
+const TICK = 12;
 const RIGHT = 8;
 const TOP = 8;
 const BOTTOM = 20;
@@ -58,9 +61,11 @@ function rangeY(data: ScopeData, from: number): readonly [number, number] {
   return [lo === 0 ? 0 : lo - pad, hi === 0 ? 0 : hi + pad];
 }
 
-function OneScope({ spec, data }: { spec: ScopeSpec; data: ScopeData }) {
+function OneScope({ spec, data, mine = false }: { spec: ScopeSpec; data: ScopeData; mine?: boolean }) {
   const t = useT();
   const clip = `sc${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const [box, width] = useWidth();
+  const W = width > 0 ? Math.max(200, width) : W0;
   const [at, setAt] = useState<number | null>(null);
   const last = data.t[data.t.length - 1] ?? 0;
   const from = Math.max(0, last - spec.window);
@@ -92,7 +97,7 @@ function OneScope({ spec, data }: { spec: ScopeSpec; data: ScopeData }) {
   });
   const say = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? '–' : numberText(Math.abs(v) < NOTHING ? 0 : v * times, digits, unit));
   return (
-    <figure className="sc-scope vz">
+    <figure className={`sc-scope vz${mine ? ' is-mine' : ''}`} data-sc-scope={mine ? 'mine' : 'author'}>
       {spec.label !== '' && <figcaption className="vz-title">{spec.label}</figcaption>}
       <table className="sc-scope-table">
         <thead><tr><th scope="col" /><th scope="col">{at === null ? t('scene.scope.now') : numberText(data.t[shown] ?? 0, 2, 's')}</th><th scope="col">{t('scene.scope.min')}</th><th scope="col">{t('scene.scope.max')}</th></tr></thead>
@@ -100,6 +105,7 @@ function OneScope({ spec, data }: { spec: ScopeSpec; data: ScopeData }) {
           <tr key={i}><th scope="row"><span className={`sc-scope-key is-${i + 1}`} aria-hidden="true" />{r.label}</th><td>{say(r.now)}</td><td>{say(r.min)}</td><td>{say(r.max)}</td></tr>
         ))}</tbody>
       </table>
+      <div ref={box} className="sc-scope-box">
       <svg viewBox={`0 0 ${W} ${H}`} className="sc-scope-plot" role="img" aria-label={spec.label || t('scene.scope.label')}
         onPointerMove={point} onPointerDown={point} onPointerLeave={() => setAt(null)}>
         <clipPath id={clip}><rect x={LEFT} y={TOP} width={W - LEFT - RIGHT} height={H - TOP - BOTTOM} /></clipPath>
@@ -120,6 +126,7 @@ function OneScope({ spec, data }: { spec: ScopeSpec; data: ScopeData }) {
           </g>
         )}
       </svg>
+      </div>
     </figure>
   );
 }
@@ -140,7 +147,21 @@ function pointsOf(data: ScopeData, i: number, from: number, x: (s: number) => nu
   return out.join(' ');
 }
 
+/**
+ * The author's scopes, then (2026-12-21, A3) the learner's own — one per unit, marked as his ("Your graph"), the same look; they
+ * are view state, never part of the content.
+ */
 export function SceneScopes({ scene, listeners }: { scene: SceneRun; listeners: Listeners }) {
+  const t = useT();
   useFresh(listeners, 60);
-  return <>{scene.spec.scopes.map((s, i) => <OneScope key={i} spec={s} data={scene.scopes[i]!} />)}</>;
+  if (scene.spec.scopes.length === 0 && scene.mine.length === 0) return null;
+  return (
+    <div className="sc-scopes" data-sc-scopes={scene.spec.scopes.length + scene.mine.length}>
+      {scene.spec.scopes.map((s, i) => <OneScope key={i} spec={s} data={scene.scopes[i]!} />)}
+      {scene.mine.map((m) => (
+        <OneScope key={`mine:${m.unit}`} mine data={m.data}
+          spec={{ label: t('scene.scope.mine', { unit: m.unit || '–' }), window: m.window, unit: m.unit, min: null, max: null, traces: m.traces.map((x) => ({ value: '', label: x.label })) }} />
+      ))}
+    </div>
+  );
 }

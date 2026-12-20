@@ -34,6 +34,26 @@
     "copyHere": "Copy into this base",
     "copyJson": "Copy JSON",
     "removeAsk": "Delete the kit “{name}”?",
-    "removeSays": "Scenes that name it will lose its parts."
+    "removeSays": "Scenes that name it will lose its parts.",
+    "version": "version {version}",
+    "changedShort": "the app's kit changed",
+    "basedOn": "A copy of the app's kit „{kit}\" of {version}.",
+    "changed": "The app's kit „{kit}\" has changed since your copy ({was} → {now}).",
+    "diff": "What differs: {count}",
+    "diffKit": "The kit itself",
+    "noAuto": "Nothing is taken over by itself: copy into your kit what you want to keep.",
+    "area": {
+      "kind": "part",
+      "props": "value",
+      "states": "state",
+      "readouts": "readout",
+      "sources": "source",
+      "kit": "section"
+    },
+    "side": {
+      "app": "only in the app",
+      "both": "different in the app",
+      "copy": "only in your copy"
+    }
   }
 }

@@ -42,7 +42,12 @@
     "value": "Wert"
   },
   "inspect": {
-    "label": "Werte des gewählten Teils"
+    "label": "Werte des gewählten Teils",
+    "port": "{part} · Anschluss {port}",
+    "potential": "Potential",
+    "flow": "Fließt hier hinein",
+    "plot": "im Diagramm zeigen",
+    "full": "Höchstens {scopes} Diagramme mit je {traces} Linien — nimm zuerst eine heraus."
   },
   "value": {
     "through": "Durchfluss",
@@ -96,6 +101,74 @@
     "label": "Verlauf über die Zeit",
     "now": "jetzt",
     "min": "kleinster",
-    "max": "größter"
+    "max": "größter",
+    "mine": "Dein Diagramm ({unit})"
+  },
+  "bench": {
+    "label": "Werkbank",
+    "parts": "Teile",
+    "goal": "Ziel",
+    "note": "Heft",
+    "steps": "Schritte",
+    "count": "✓ {ok}/{all}"
+  },
+  "goal": {
+    "title": "Ziel",
+    "preview": "Eine Vorschau während des Laufs — bewertet wird erst mit „Prüfen\".",
+    "quantity": "{quantity} {part}",
+    "range": "{what}: {range}",
+    "noDamage": "nichts ist zerstört",
+    "notDamaged": "{part}: nicht zerstört",
+    "measuring": "ich messe…",
+    "now": "jetzt {value}",
+    "mark": {
+      "ok": "erfüllt",
+      "no": "nicht erfüllt",
+      "measuring": "wird noch gemessen"
+    },
+    "m": {
+      "now": "{what}",
+      "period": "Periode ({what})",
+      "freq": "Frequenz ({what})",
+      "high": "Einschaltzeit ({what})",
+      "low": "Ausschaltzeit ({what})",
+      "max": "größter Wert ({what})",
+      "min": "kleinster Wert ({what})",
+      "avg": "Mittelwert ({what})",
+      "rms": "Effektivwert ({what})",
+      "above": "Zeit über {level} ({what})",
+      "times": "wie oft ({what})",
+      "since": "wie lange schon ({what})",
+      "happened": "{what}"
+    }
+  },
+  "card": {
+    "open": "Was ist {name}?",
+    "or": "oder",
+    "and": "und",
+    "not": "nicht {what}",
+    "during": "{seconds} lang",
+    "kit": "Aus dem Bausatz „{kit}\"",
+    "props": "Werte",
+    "range": "von {range}",
+    "ports": "Anschlüsse",
+    "limits": "Grenzen",
+    "readouts": "Was man messen kann",
+    "sources": "Woher die Zahlen kommen",
+    "assumed": "didaktische Annahme"
+  },
+  "thumb": {
+    "label": "Werkzeuge der Werkbank",
+    "undo": "Rückgängig",
+    "redo": "Wiederholen",
+    "reset": "Diese Aufgabe von vorn",
+    "mode": "Was ein Finger tut",
+    "move": "Bewegen",
+    "connect": "Verbinden",
+    "place": "Einsetzen: {name}",
+    "letGo": "{name} zurücklegen",
+    "fit": "Alles zeigen",
+    "feel": "Vibration und Klick",
+    "check": "Prüfen"
   }
 }

@@ -17,7 +17,7 @@
  * oder bei `verify: "own"` die eigene Antwort, wenn sie richtig war. Ein Fehler in Aufgabe 1 läuft so nie in Aufgabe 2 weiter.
  */
 
-import { fmtDecimal } from '../../core/i18n';
+import { sigText } from '../../pages/motion/scene/numbers';
 import type { FlowPosition } from '../learn';
 import { DELIVERABLE, readFindingValue, type Finding, type FindingValue } from './workspace';
 import { findingReady, resolveNeed, taskAvailability, type Availability } from './workspaceGraph';
@@ -256,7 +256,11 @@ export function inputsFor(plan: WorkspacePlan, state: WorkspaceState, taskId: st
   return [...new Set(ids)].map((id) => ({ finding: plan.findings.get(id)!.finding, verified: verifiedValue(plan, state, id) }));
 }
 
-const num = (v: number): string => fmtDecimal(v);
+/** 2026-12-21 (A5) — three significant digits, never more than four, the decimal sign of the language (notebook, statements, deliverable). */
+const num = (v: number): string => sigText(v);
+
+/** 2026-12-21 (A5) — an answer as it is shown: a plain number (a value taken from a scene) as `num` says it, any other text as it is. */
+export const shownText = (text: string): string => (/^\s*[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?\s*$/i.test(text) ? num(Number(text)) : text);
 
 /** Ein Wert in Worten („9,81 m/s²", „kwas, zasada", „s. 23, w. 4–6"). */
 export function findingText(v: FindingValue): string {

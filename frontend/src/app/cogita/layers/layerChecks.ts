@@ -50,6 +50,7 @@ import { contentProblems } from '../workspace/workspacePlan';
 import { labProblems, materialLookupFrom, picturesOf } from '../workspace/workspaceLab';
 import { teachBaseOf, teachFlowOf, teachProblems, type TeachBase } from '../workspace/teach';
 import { interactiveSpec, takeReadable } from '../interactive';
+import { planGraphicLookup, planWithKits, questionWithKits, resolveQuestionGraphic } from '../questionGraphic';
 import { readFlow, resolveFlow, type Flow } from '../flow';
 import { fieldDependencies, prerequisiteGraph } from '../prerequisites';
 import type { Dependency } from '../knowness';
@@ -124,6 +125,8 @@ interface State {
   readonly docRef: (kind: DocKind, id: string) => LayerRef;
   /** 2026-12-13 (T9) — die Basis des Lernwegs (Einträge, Graph, Abläufe) nach diesem Zapis; erst bei Bedarf gebaut. */
   readonly teach: () => TeachBase;
+  /** 2026-12-21 — a question as a card would show it: its named scene and its kits put in — those of this import first, then the base's (shipped kits by name). */
+  readonly built: (data: Data) => Data;
 }
 
 const readGroup = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined);
@@ -204,8 +207,12 @@ function stateOf(lib: CogitaLibrary, plan?: LayerPlan): State {
     });
     return teachMemo;
   };
+  const kit = (name: string) => lib.kit(name);
+  const put = planWithKits(plan?.docs, kit);
+  const graphic = planGraphicLookup(plan?.docs, (ref) => lib.namedGraphic(ref, false), kit);
   return {
     teach,
+    built: (data) => questionWithKits(resolveQuestionGraphic(data, graphic), put),
     entity: (id) => entities.get(id),
     questions,
     question: (id) => byQuestion.get(id),
@@ -612,8 +619,8 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
     const formOf = (ref: string): string | null => { const q = state.question(ref); return q === undefined ? null : str(q.data.form) || 'text'; };
     const takes = (ref: string, take: string): boolean => {
       const q = state.question(ref);
-      const spec = q === undefined ? null : interactiveSpec(q.data, () => 0.5);
-      /* A picture named "@graphic" is not at hand here — the preview of the import checks that question itself. */
+      /* 2026-12-21 (B1) — the scene as the card has it: a named graphic and the kits of this import, of the base, shipped. */
+      const spec = q === undefined ? null : interactiveSpec(state.built(q.data), () => 0.5);
       return spec === null || takeReadable(spec, take);
     };
     const problems: WorkspaceProblem[] = [...validateWorkspace(ws), ...contentProblems(ws, formOf, takes)];

@@ -46,6 +46,7 @@
  */
 
 import { isObject, record } from '../../../core/jsonKit';
+import { readTextWorld, type TextWorld } from '../text/textModel';
 import { readSolved, type SolvedSpec } from './deeds';
 import {
   readFields, readModel, readParts, readScopes, readSlot, readStateWords, readTime, readUnit, readWanted, MARK_MODES, said,
@@ -189,6 +190,8 @@ export interface WorldScene {
   readonly marks: MarkMode | null;
   readonly scopes: readonly ScopeSpec[];
   readonly time: TimeSpec | null;
+  /** 2026-12-21 — a text lab: the texts of the world and its text kit (`text/textModel.ts`) — `null`/absent: none. */
+  readonly text?: TextWorld | null;
 }
 
 /* -- tolerant helpers ------------------------------------------------------------------------------------------------- */
@@ -355,11 +358,12 @@ export function readWorldScene(value: Record<string, unknown>): WorldScene | nul
   const order = Array.isArray(value.order) ? ids(value.order) : [];
   const scopes = readScopes(value.scopes);
   const time = readTime(value.time);
-  const any = space !== null || unit !== null || callouts.length + cards.length + history.length + steps.length + parts.length + wanted.length + order.length + scopes.length > 0 || time !== null
+  const text = readTextWorld(value);
+  const any = text !== null || space !== null || unit !== null || callouts.length + cards.length + history.length + steps.length + parts.length + wanted.length + order.length + scopes.length > 0 || time !== null
     || look.flow.length + look.color.length + look.width.length + look.number.length > 0;
   if (!any) return null;
   const marks = (MARK_MODES as readonly unknown[]).includes(value.marks) ? value.marks as MarkMode : null;
-  return { space, unit, look, callouts, cards, history, steps, connect: record(value.allow).connect !== false, parts, wanted, order, cyclic: value.cyclic === true, marks, scopes, time };
+  return { space, unit, look, callouts, cards, history, steps, connect: record(value.allow).connect !== false, parts, wanted, order, cyclic: value.cyclic === true, marks, scopes, time, ...(text === null ? {} : { text }) };
 }
 
 /** The scene step a drawing starts at (`"at"` at the top) — 0 when absent. */

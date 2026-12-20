@@ -1,6 +1,7 @@
 {
   "ref": "solutions",
   "name": { "en": "Acids and bases", "de": "Säuren und Basen", "pl": "Kwasy i zasady" },
+  "version": "2026-12-20",
   "about": {
     "en": "Vessels with solutions that can be poured together: amounts add up, acid and base neutralise each other, the mixture warms up and cools down again, the pH follows from the charge balance (also for acetic acid), an indicator shows it by its colour. Amounts are in mmol, volumes in ml.",
     "de": "Gefäße mit Lösungen, die man zusammengießen kann: Die Stoffmengen addieren sich, Säure und Base neutralisieren sich, die Mischung erwärmt sich und kühlt wieder ab, der pH-Wert folgt aus der Ladungsbilanz (auch für Essigsäure), ein Indikator zeigt ihn durch seine Farbe. Stoffmengen in mmol, Volumen in ml.",

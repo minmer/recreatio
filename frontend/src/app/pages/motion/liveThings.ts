@@ -54,6 +54,8 @@ export interface ActShot {
 export interface WorldShot {
   readonly things: readonly ThingShot[];
   readonly acts?: readonly ActShot[];
+  /** 2026-12-21 — a text lab: what was coloured, linked and built (`text/textRun.ts`, read by `readTextState`). */
+  readonly text?: unknown;
 }
 
 /**
@@ -62,7 +64,8 @@ export interface WorldShot {
  * erst die Welt, wenn sie ihn nachspielt.
  */
 export function readShot(value: unknown): WorldShot | null {
-  const list = Array.isArray(value) ? value : typeof value === 'object' && value !== null ? (value as { things?: unknown }).things : null;
+  const text = typeof value === 'object' && value !== null && !Array.isArray(value) && typeof (value as { text?: unknown }).text === 'object' && (value as { text?: unknown }).text !== null ? (value as { text: unknown }).text : undefined;
+  const list = Array.isArray(value) ? value : typeof value === 'object' && value !== null ? (value as { things?: unknown }).things ?? (text === undefined ? null : []) : null;
   if (!Array.isArray(list)) return null;
   const things = list.slice(0, 200).flatMap((raw): ThingShot[] => {
     if (typeof raw !== 'object' || raw === null) return [];
@@ -82,7 +85,7 @@ export function readShot(value: unknown): WorldShot | null {
     const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
     return [{ name: r.name.slice(0, 32), a: r.a.slice(0, 32), ...(typeof r.b === 'string' ? { b: r.b.slice(0, 32) } : {}), ...(num(r.value) === null ? {} : { value: num(r.value)! }), t: Math.max(-1, num(r.t) ?? 0), ...(typeof r.was === 'object' && r.was !== null ? { was: Object.fromEntries(Object.entries(r.was).slice(0, 48).filter((e): e is [string, number] => num(e[1]) !== null)) } : {}) }];
   });
-  return things.length === 0 ? null : { things, ...(acts.length === 0 ? {} : { acts }) };
+  return things.length === 0 && text === undefined ? null : { things, ...(acts.length === 0 ? {} : { acts }), ...(text === undefined ? {} : { text }) };
 }
 
 const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);

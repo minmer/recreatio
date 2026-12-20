@@ -1,0 +1,21 @@
+{
+  "check": {
+    "empty": "zestaw tekstowy bez zadania: brak kategorii, rodzajów połączeń i struktur",
+    "unit": "\"unit\" to \"word\" albo \"verse\", nie \"{unit}\"",
+    "twice": "id \"{id}\" występuje dwa razy — każda kategoria, rodzaj połączenia, warstwa, struktura i odczyt potrzebuje własnego",
+    "noId": "{where}: brak \"id\"",
+    "rule": "warstwa \"{id}\": nie ma reguły \"{rule}\" — znane: {rules}",
+    "show": "warstwa \"{id}\": nie ma sposobu pokazania \"{show}\" — znane: {shows}",
+    "needsLinks": "warstwa \"{id}\" czyta połączenia, a zestaw nie ma \"linkKinds\"",
+    "linkKind": "\"{id}\": w zestawie nie ma rodzaju połączenia \"{kind}\"",
+    "type": "struktura \"{id}\": nie ma typu \"{type}\" — znane: {types}",
+    "structure": "odczyt \"{id}\": w zestawie nie ma struktury \"{structure}\"",
+    "value": "odczyt \"{id}\": {error}",
+    "reads": "odczyt \"{id}\" czyta \"{name}\" — struktura ma: {names}",
+    "world": "teksty: {what} nie pasuje do tekstów sceny",
+    "offer": "offer.{key}: zestaw nie ma \"{id}\"",
+    "binding": "structures: zestaw nie ma struktury \"{id}\"",
+    "bindingText": "structures: \"{id}\" jest budowana nad tekstem \"{text}\", którego scena nie pokazuje",
+    "category": "odcinek \"{id}\": zestaw nie ma kategorii \"{cat}\""
+  }
+}

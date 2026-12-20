@@ -137,6 +137,8 @@ const finite = (v: Val): number => { const n = toNum(v); return Number.isFinite(
 
 export class Measures {
   private readonly list: Measure[] = [];
+  /** 2026-12-21 — when it began anew (simulated seconds). */
+  since = 0;
   constructor(private readonly clock: Env) {}
 
   get any(): boolean { return this.list.length > 0; }
@@ -163,6 +165,7 @@ export class Measures {
 
   /** From here on anew (the parts were changed, the run began). */
   reset(): void {
+    this.since = toNum(this.clock.t);
     for (const m of this.list) { m.tracks = new Map(); for (const env of m.homes()) this.start(m, env); }
   }
 

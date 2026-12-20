@@ -506,8 +506,11 @@ export class CogitaLibrary {
     return named?.id;
   }
 
-  /** 2026-12-18 — a named base graphic ("@name", id or name) with its drawing — for a question that points to a scene (`questionGraphic.ts`). */
-  namedGraphic(ref: string): { readonly id: string; readonly drawing: Record<string, unknown> } | null {
+  /**
+   * 2026-12-18 — a named base graphic ("@name", id or name) with its drawing — for a question that points to a scene (`questionGraphic.ts`).
+   * `kits` false: the base's kits are not put in yet (an import puts its own kits first, `planWithKits`).
+   */
+  namedGraphic(ref: string, kits = true): { readonly id: string; readonly drawing: Record<string, unknown> } | null {
     const r = ref.trim();
     const name = r.startsWith('@') ? r.slice(1) : r;
     const list = this.docs('graphic');
@@ -515,7 +518,8 @@ export class CogitaLibrary {
       ?? list.find((e) => String(e.data.name ?? '').trim().toLowerCase() === name.toLowerCase());
     let d: unknown = hit?.data.drawing;
     if (typeof d === 'string') { try { d = JSON.parse(d) as unknown; } catch { d = null; } }
-    return hit === undefined || typeof d !== 'object' || d === null || Array.isArray(d) ? null : { id: hit.id, drawing: this.withKits(d as Record<string, unknown>) };
+    if (hit === undefined || typeof d !== 'object' || d === null || Array.isArray(d)) return null;
+    return { id: hit.id, drawing: kits ? this.withKits(d as Record<string, unknown>) : d as Record<string, unknown> };
   }
 
   /** 2026-12-20 — A KIT OF THIS BASE ("@lab/kit", its id or name) for the scenes that name it (`pages/motion/scene/kitRefs.ts`). */

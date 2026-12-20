@@ -161,6 +161,8 @@ export interface KitFunction {
   readonly min: number;
   readonly max: number;
   readonly run: (args: readonly Val[]) => Val;
+  /** 2026-12-21 — it reads the scene as it is now (a text lab's `links()`): never computed once at compile time. */
+  readonly live?: boolean;
 }
 
 const links = (env: Env): WorldLinks => env as unknown as WorldLinks;
@@ -1138,9 +1140,10 @@ class Reader {
     if (own !== undefined) {
       const args = this.args();
       this.arity(name, at, args.length, own.min, own.max);
-      return fold(args.length === 1
+      const node: Node = args.length === 1
         ? { run: (env) => own.run([args[0]!.run(env)]), constant: false }
-        : { run: (env) => own.run(args.map((a) => a.run(env))), constant: false }, args);
+        : { run: (env) => own.run(args.map((a) => a.run(env))), constant: false };
+      return own.live === true ? node : fold(node, args);
     }
     if (f === undefined) throw new Fail(tIn(appLang(), 'pageMotion.expr.unknownFunction', { name }), at);
     const args = this.args();

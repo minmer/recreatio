@@ -633,5 +633,14 @@
       },
       "fix": "Es ist nichts zu tun: der nächste Import der ganzen Welt (\"wholeWorld\") löscht sie; {\"ref\": \"@…\", \"remove\": true} in \"paths\" löscht einen einzelnen."
     }
+  },
+  "scene": {
+    "shippedKit": {
+      "message": {
+        "one": "Eine Szene dieses Kurses nutzt den Bausatz „{kit}\" der App direkt: {names}.",
+        "other": "{count} Szenen dieses Kurses nutzen den Bausatz „{kit}\" der App direkt: {names}."
+      },
+      "fix": "Kopiere den Bausatz in den Kurs (Lernen → Mehr → Grafiken → Bausatz „{kit}\" → „In diese Basis kopieren\") und nenne in den Szenen die Kopie."
+    }
   }
 }

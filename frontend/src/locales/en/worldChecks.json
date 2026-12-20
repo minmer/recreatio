@@ -633,5 +633,14 @@
       },
       "fix": "Nothing has to be done: the next import of the whole world (\"wholeWorld\") deletes them; {\"ref\": \"@…\", \"remove\": true} in \"paths\" deletes a single one."
     }
+  },
+  "scene": {
+    "shippedKit": {
+      "message": {
+        "one": "A scene of this course uses the app's kit „{kit}\" directly: {names}.",
+        "other": "{count} scenes of this course use the app's kit „{kit}\" directly: {names}."
+      },
+      "fix": "Copy the kit into the course (Learning → More → Graphics → kit „{kit}\" → „Copy into this base\") and name the copy in the scenes."
+    }
   }
 }

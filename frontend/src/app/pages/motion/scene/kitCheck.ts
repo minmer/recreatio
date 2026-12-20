@@ -17,6 +17,7 @@ import { problemsOf } from '../liveLint';
 import { Program } from '../liveRun';
 import { inWords, mergeKits, SHIPPED_KITS } from './kits';
 import { kitName } from './kitRefs';
+import { textKitProblems } from '../text/textCheck';
 
 type Raw = Record<string, unknown>;
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -41,6 +42,8 @@ function partners(kit: Raw, others: readonly Raw[]): unknown[] {
 
 export function kitProblems(value: unknown, others: readonly Raw[] = []): string[] {
   if (!isObject(value)) return [t('pageMotion.kitCheck.notObject')];
+  /* 2026-12-21 — a kit of a text lab has no parts: its own check (`text/textCheck.ts`). */
+  if (value.kind === 'text') return textKitProblems(value);
   const kit = value;
   const kinds = list(inWords(kit.kinds)).filter(isObject);
   /* A kit of behaviours alone ("models", curves, rules — like „network") is used by the kinds of others. */

@@ -244,5 +244,17 @@
     "notebook": {
       "details": "Details: type, task, your entry and the checked value, sources"
     }
+  },
+  "bench": {
+    "steps": "Steps of the task",
+    "picture": "Picture",
+    "slides": "{count} slides",
+    "flow": "Course",
+    "notebook": "Notebook",
+    "noFindings": "Nothing of this task goes into the notebook.",
+    "save": "Save",
+    "saveAgain": "Save again",
+    "saved": "saved: {value}",
+    "saveHint": "Into the notebook goes what your build gives when the task is checked."
   }
 }

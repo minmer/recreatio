@@ -69,7 +69,7 @@ import { RevisionRun } from './RevisionRun';
 import { accountSources, useSources } from './sources';
 import { SessionsTab } from './Sessions';
 import { TemplateEditor } from './TemplateEditor';
-import { CogitaContext, ForeignOnly, useAsyncKeep, useBusy, useCogita, useCtx, type CogitaCtx } from './ui';
+import { CogitaProvider, ForeignOnly, useAsyncKeep, useBusy, useCogita, useCtx, type CogitaCtx } from './ui';
 import type { Card } from './cardBasics';
 import { MenuButton } from '../ui/Menu';
 import { Icon } from '../ui/icons';
@@ -127,9 +127,9 @@ export function CogitaHome({ me, who, library, store, trail, part = 'knowledge' 
   }), [lib, library, writes, me, who, sources, keyIn]);
   if (ctx === null) return null;
   return (
-    <CogitaContext.Provider value={ctx}>
+    <CogitaProvider value={ctx}>
       <Hub trail={trail} part={part} />
-    </CogitaContext.Provider>
+    </CogitaProvider>
   );
 }
 
@@ -185,7 +185,7 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
   const ofWork = isWorkBase(lib.settings());
 
   return (
-    <CogitaContext.Provider value={withLearner}>
+    <CogitaProvider value={withLearner}>
     {/* 2026-11-24 (Tryb prowadzony) — wer hier als Schüler einer Klasse lernt: führt die Lehrerin, liegt ihre Ansicht darüber. */}
     {typeof classArea === 'string' && <FollowGate libraryId={lib.libraryId} who={who} />}
     <div className="cg" data-cogita-part={part}>
@@ -248,7 +248,7 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
       {/* -- in beiden -- */}
       {tab === 'ustawienia' && <CogitaSettings />}
     </div>
-    </CogitaContext.Provider>
+    </CogitaProvider>
   );
 }
 

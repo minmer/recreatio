@@ -42,7 +42,12 @@
     "value": "Wartość"
   },
   "inspect": {
-    "label": "Wartości wybranej części"
+    "label": "Wartości wybranej części",
+    "port": "{part} · wyprowadzenie {port}",
+    "potential": "Potencjał",
+    "flow": "Wpływa tutaj",
+    "plot": "pokaż na wykresie",
+    "full": "Najwyżej {scopes} wykresy po {traces} linii — najpierw zdejmij jedną."
   },
   "value": {
     "through": "Przepływ",
@@ -96,6 +101,74 @@
     "label": "Przebieg w czasie",
     "now": "teraz",
     "min": "najmniej",
-    "max": "najwięcej"
+    "max": "najwięcej",
+    "mine": "Twój wykres ({unit})"
+  },
+  "bench": {
+    "label": "Stół warsztatowy",
+    "parts": "Części",
+    "goal": "Cel",
+    "note": "Zeszyt",
+    "steps": "Kroki",
+    "count": "✓ {ok}/{all}"
+  },
+  "goal": {
+    "title": "Cel",
+    "preview": "Podgląd na żywo — ocenia dopiero „Sprawdź”.",
+    "quantity": "{quantity} {part}",
+    "range": "{what}: {range}",
+    "noDamage": "nic się nie zniszczyło",
+    "notDamaged": "{part}: bez uszkodzeń",
+    "measuring": "mierzę…",
+    "now": "teraz {value}",
+    "mark": {
+      "ok": "spełnione",
+      "no": "niespełnione",
+      "measuring": "jeszcze mierzę"
+    },
+    "m": {
+      "now": "{what}",
+      "period": "okres ({what})",
+      "freq": "częstotliwość ({what})",
+      "high": "czas świecenia ({what})",
+      "low": "czas przerwy ({what})",
+      "max": "największa wartość ({what})",
+      "min": "najmniejsza wartość ({what})",
+      "avg": "średnia ({what})",
+      "rms": "wartość skuteczna ({what})",
+      "above": "czas powyżej {level} ({what})",
+      "times": "ile razy ({what})",
+      "since": "od jak dawna ({what})",
+      "happened": "{what}"
+    }
+  },
+  "card": {
+    "open": "Co to jest {name}?",
+    "or": "lub",
+    "and": "i",
+    "not": "nie {what}",
+    "during": "przez {seconds}",
+    "kit": "Z zestawu „{kit}”",
+    "props": "Wartości",
+    "range": "od {range}",
+    "ports": "Wyprowadzenia",
+    "limits": "Granice",
+    "readouts": "Co można zmierzyć",
+    "sources": "Skąd są liczby",
+    "assumed": "założenie dydaktyczne"
+  },
+  "thumb": {
+    "label": "Narzędzia stołu",
+    "undo": "Cofnij",
+    "redo": "Ponów",
+    "reset": "To zadanie od nowa",
+    "mode": "Co robi palec",
+    "move": "Przesuń",
+    "connect": "Połącz",
+    "place": "Wstaw: {name}",
+    "letGo": "Odłóż: {name}",
+    "fit": "Pokaż wszystko",
+    "feel": "Wibracja i klik",
+    "check": "Sprawdź"
   }
 }

@@ -21,7 +21,7 @@ import { briefOf, DELIVERABLE, resourcesOf, type Picture, type Resource, type Wo
 import { taskAvailability, unlockFrontier, type Availability } from '../../workspace/workspaceGraph';
 import { MATERIAL_HREF, orientationOf, statementOf, viewMarkup } from '../../workspace/workspaceLab';
 import type { WorkspacePlan } from '../../workspace/workspacePlan';
-import { findingText, type WorkspaceProgress, type WorkspaceState } from '../../workspace/workspaceState';
+import { findingText, shownText, type WorkspaceProgress, type WorkspaceState } from '../../workspace/workspaceState';
 import { graphLayout } from '../editor/editModel';
 import { DoFirst, LockReasons, StateGlyph, taskName, type GlyphState } from './bits';
 import { GraphicView, MediaView, ResourceBody } from './ResourcesTab';
@@ -221,7 +221,7 @@ export function noteText(plan: WorkspacePlan, state: WorkspaceState, finding: st
   const st = statementOf(plan, state, finding);
   if (st !== null) return { text: st.text, statement: true, ...(st.given === undefined ? {} : { given: st.given }) };
   const sub = state.submissions.get(finding);
-  const value = pf.key !== null ? findingText(pf.key) : sub?.text ?? '';
+  const value = pf.key !== null ? findingText(pf.key) : shownText(sub?.text ?? '');
   const given = sub !== undefined && sub.grade !== 'right' && sub.grade !== 'open' && sub.text !== '' ? sub.text : undefined;
   return { text: value === '' ? pf.finding.name : `${pf.finding.name}: ${value}`, statement: false, ...(given === undefined ? {} : { given }) };
 }

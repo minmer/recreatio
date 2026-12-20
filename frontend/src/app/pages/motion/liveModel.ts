@@ -943,7 +943,8 @@ export function readWorld(raw: unknown, shapesOf: (list: unknown) => Shape[]): W
     const k = readKind(raw, shapesOf);
     if (k !== null && !byName.has(k.name) && !(SETS as readonly string[]).includes(k.name)) { kinds.push(k); byName.set(k.name, k); }
   }
-  if (kinds.length === 0) return null;
+  /* 2026-12-21 — a text lab has no kinds of parts: its texts are what it is about. */
+  if (kinds.length === 0 && !(Array.isArray(value.texts) && value.texts.length > 0)) return null;
   const things: ThingSpec[] = [];
   const ids = new Set<string>();
   for (const raw of (Array.isArray(value.things) ? value.things : []).slice(0, LIVE_LIMITS.things)) {

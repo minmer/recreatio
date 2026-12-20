@@ -1,6 +1,7 @@
 {
   "ref": "board",
   "name": { "en": "Table on the board", "de": "Tafelbild-Raster", "pl": "Tabela na tablicy" },
+  "version": "2026-12-20",
   "about": {
     "en": "A grid with headings, cells and word cards: the learner drops the cards into the cells, counters show how many lie in a column. What is right in a cell says „accept” of the cell; an empty list means: nothing belongs here.",
     "de": "Ein Raster mit Überschriften, Feldern und Wortkarten: Die Lernenden legen die Karten in die Felder, Zähler zeigen, wie viele in einer Spalte liegen. Was in einem Feld richtig ist, sagt „accept“ des Feldes; eine leere Liste heißt: Hierher gehört nichts.",

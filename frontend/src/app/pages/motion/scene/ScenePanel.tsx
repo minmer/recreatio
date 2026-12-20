@@ -9,7 +9,7 @@
 import type { ReactNode } from 'react';
 
 import { useT } from '../../../core/i18n';
-import { fmt, toNum } from '../expr';
+import { fmt } from '../expr';
 import type { Drawing } from '../drawing';
 import type { Program } from '../liveRun';
 import { stateOf } from './draw';
@@ -61,7 +61,7 @@ function Spark({ points }: { readonly points: readonly { at: number; v: number }
   );
 }
 
-export function ScenePanel({ program, drawing, version, selected, locked, step, ownNav, onStep, card, onCard, onKind, listeners, side }: ScenePanelProps) {
+export function ScenePanel({ program, drawing, version, locked, step, ownNav, onStep, card, onCard, onKind, listeners, side }: ScenePanelProps) {
   const t = useT();
   useFresh(listeners);
   void version;
@@ -73,26 +73,8 @@ export function ScenePanel({ program, drawing, version, selected, locked, step, 
   const steps = spec.steps;
   const now = steps[step] ?? null;
   const word = (key: string) => t(`scene.${key}`);
-  const unit = spec.unit;
 
-  /* the inspector: what is computed for the tapped part. A kit that gives its parts readouts of their own shows them with the part. */
-  const part = selected === null ? undefined : world.get(selected);
-  const rows: { key: string; label: string; value: string }[] = [];
-  if (part !== undefined && unit !== null) {
-    const { env } = part;
-    const label = (k: string) => unit.labels[k] ?? word(`value.${k}`);
-    const branches = part.kind.spec.scene?.model?.branches ?? [];
-    const domain = unit.domains.find((d) => d.through !== null && (branches.length === 0 || d.through.name === branches[0]!.through)) ?? unit.domains.find((d) => d.through !== null) ?? null;
-    if (domain !== null && part.kind.spec.readouts.length === 0 && (part.ends !== null || branches.length > 0)) {
-      rows.push({ key: 'through', label: unit.labels.through ?? (domain.through!.label || word('value.through')), value: numberText(toNum(env.through), 3, unit.units.through ?? domain.through!.unit) });
-      rows.push({ key: 'across', label: unit.labels.across ?? (domain.across.label || word('value.across')), value: numberText(toNum(env.across), 3, unit.units.across ?? domain.across.unit) });
-      if (part.kind.spec.scene?.model?.reading != null) rows.push({ key: 'reading', label: label('reading'), value: numberText(toNum(env.reading), 3, unit.units.reading ?? '') });
-      if (part.ends === null) rows.push({ key: 'power', label: label('power'), value: numberText(toNum(env.power), 3, unit.units.power ?? '') });
-    }
-    for (const [k, v] of Object.entries(part.data)) if (k !== 'text' && k !== 'key' && k !== 'role') rows.push({ key: k, label: unit.labels[k] ?? k, value: v });
-    const st = stateOf(scene, env.state, word, part);
-    if (st !== null) rows.push({ key: 'state', label: label('state'), value: st.label });
-  }
+  /* 2026-12-21 — the chosen part has its own inspector (`SceneInspector.tsx`): readouts, state, values, graphs. */
 
   const overall = stateOf(scene, program.env.state, word);
   const colours = spec.look.color.filter((m, i) => world.ordered().some((x) => scene.lookAt('color', x) === i) && (m.legend !== '' || (m.min !== null && m.max !== null)));
@@ -134,18 +116,7 @@ export function ScenePanel({ program, drawing, version, selected, locked, step, 
           </span>
         </div>
       ))}
-      {spec.scopes.length > 0 && <SceneScopes scene={scene} listeners={listeners} />}
-      {rows.length > 0 && part !== undefined && (
-        <dl className="sc-inspect" aria-label={word('inspect.label')}>
-          <div className="sc-inspect-head">{scene.textOf(part)}</div>
-          {rows.map((r) => (
-            <div key={r.key} className="sc-inspect-row">
-              <dt>{r.label}</dt>
-              <dd>{r.value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {(spec.scopes.length > 0 || scene.mine.length > 0) && <SceneScopes scene={scene} listeners={listeners} />}
       {spec.history.length > 0 && (
         <div className="sc-history">
           {spec.history.map((h, i) => {

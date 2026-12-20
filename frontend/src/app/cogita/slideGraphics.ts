@@ -76,7 +76,7 @@ export function slideGraphicOf(value: unknown, lookup: (ref: string) => { readon
   const ref = graphicRefOf(value);
   if (ref !== null) {
     const hit = lookup(ref);
-    if (hit !== null) return { graphic: hit.id, raw: isObject(value) ? put(composeGraphic(hit.drawing, value)) : hit.drawing };
+    if (hit !== null) return { graphic: hit.id, raw: put(isObject(value) ? composeGraphic(hit.drawing, value) : hit.drawing) };
     /* Ein Objekt mit "graphic", das es nicht gibt: kein Bild (der Import warnt). Ein Name ohne Grafik: vielleicht ein Feld. */
     if (isObject(value)) return null;
   }

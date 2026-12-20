@@ -1,0 +1,21 @@
+{
+  "check": {
+    "empty": "a text kit with nothing to do: no categories, no kinds of links, no structures",
+    "unit": "\"unit\" is \"word\" or \"verse\", not \"{unit}\"",
+    "twice": "the id \"{id}\" is used twice — every category, link kind, layer, structure and readout needs its own",
+    "noId": "{where}: no \"id\"",
+    "rule": "layer \"{id}\": no rule \"{rule}\" — known: {rules}",
+    "show": "layer \"{id}\": no way to show \"{show}\" — known: {shows}",
+    "needsLinks": "layer \"{id}\" reads links, but the kit has no \"linkKinds\"",
+    "linkKind": "\"{id}\": no kind of link \"{kind}\" in the kit",
+    "type": "structure \"{id}\": no type \"{type}\" — known: {types}",
+    "structure": "readout \"{id}\": no structure \"{structure}\" in the kit",
+    "value": "readout \"{id}\": {error}",
+    "reads": "readout \"{id}\" reads \"{name}\" — a structure has: {names}",
+    "world": "texts: {what} does not fit the texts of the scene",
+    "offer": "offer.{key}: the kit has no \"{id}\"",
+    "binding": "structures: the kit has no structure \"{id}\"",
+    "bindingText": "structures: \"{id}\" is built over a text \"{text}\" the scene does not show",
+    "category": "segment \"{id}\": the kit has no category \"{cat}\""
+  }
+}

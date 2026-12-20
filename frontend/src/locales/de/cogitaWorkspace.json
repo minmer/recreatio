@@ -244,5 +244,17 @@
     "notebook": {
       "details": "Details: Art, Aufgabe, deine Eingabe und der geprüfte Wert, Quellen"
     }
+  },
+  "bench": {
+    "steps": "Schritte der Aufgabe",
+    "picture": "Bild",
+    "slides": "{count} Folien",
+    "flow": "Ablauf",
+    "notebook": "Heft",
+    "noFindings": "Aus dieser Aufgabe kommt nichts ins Heft.",
+    "save": "Merken",
+    "saveAgain": "Neu merken",
+    "saved": "gemerkt: {value}",
+    "saveHint": "Ins Heft kommt, was dein Aufbau ergibt, wenn die Aufgabe geprüft wird."
   }
 }

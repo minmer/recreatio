@@ -161,7 +161,8 @@ export function WorldMain({ program, selected, version, locked, cameras, predict
       </div>
       {children}
       {/* Das gewählte Ding nach den Werkzeugen und der Meldung: wer etwas antippt, schiebt „Sprawdź" nicht weg. */}
-      {thing !== undefined && (
+      {/* 2026-12-21 (A3) — a scene has its own inspector (scene/SceneInspector.tsx) */}
+      {thing !== undefined && world.scene === null && (
         <section className={`lv-inspector${isGiven(thing) ? ' is-given' : ''}`} aria-label={world.title(thing)}>
           <header className="lv-inspector-head">
             <strong data-title={thing.id} />

@@ -3,6 +3,10 @@
  * in the JSON "kits"), then those that come with the app — all of them plain JSON, to be read, copied and changed: a kind of part,
  * its ports, its equations, its states, its curves with their sources (`pages/motion/scene/kits.ts`). A kit of the app is
  * copied into the base to be changed; a scene then names the copy.
+ *
+ * 2026-12-21 (B2) — every kit of the app has a `version` (a date); a copy remembers which one it was made from (`"basedOn"`). When
+ * the app's kit has changed since, the copy says so and shows what differs, kind by kind (`kitDiff.ts`) — nothing is taken over
+ * by itself.
  */
 
 import { useMemo, useState } from 'react';
@@ -11,6 +15,7 @@ import { useT } from '../core/i18n';
 import { isObject, record } from '../core/jsonKit';
 import { kitProblems } from '../pages/motion/scene/kitCheck';
 import { kitName } from '../pages/motion/scene/kitRefs';
+import { kitDiff, kitLineage, type KitChange } from '../pages/motion/scene/kitDiff';
 import { inWords, SHIPPED_KITS } from '../pages/motion/scene/kits';
 import { ask } from '../ui/dialogs';
 import { Icon } from '../ui/icons';
@@ -32,7 +37,9 @@ export function KitsList({ chosen, go }: { chosen: string | null; go: (...tail: 
   const copy = (name: string) => run(async () => {
     const taken = new Set(own.map((e) => text(e.data.ref) || text(e.data._ref)));
     const ref = freeRef(name, taken);
-    const made = await lib.saveDoc('kit', { ...SHIPPED_KITS[name], ref });
+    /* the copy remembers the app's kit and its version (B2) — its own version is the owner's to give */
+    const { version, ...kit } = SHIPPED_KITS[name] as Raw;
+    const made = await lib.saveDoc('kit', { ...kit, ref, basedOn: { kit: name, version: text(version) } });
     go('grafiki', made.id);
   });
   return (
@@ -70,6 +77,8 @@ function KitRow({ id, data, name, open, own, others, busy = false, onOpen, onCop
   const act = useBusy();
   const kit = inWords(data) as Raw;
   const kinds = (Array.isArray(kit.kinds) ? kit.kinds : []).filter(isObject);
+  const lineage = shipped ? null : kitLineage(data);
+  const changes = useMemo(() => (lineage === null || !open ? [] : kitDiff(data, lineage.app)), [lineage?.kit, open, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const sources = (Array.isArray(kit.sources) ? kit.sources : []).filter(isObject);
   const problems = useMemo(() => {
     if (!open || shipped) return [];
@@ -90,10 +99,15 @@ function KitRow({ id, data, name, open, own, others, busy = false, onOpen, onCop
     <li className="cg-graphic" data-kit={name} data-kit-shipped={shipped ? '1' : '0'}>
       <button type="button" className="lib-row" onClick={onOpen} aria-expanded={open}>
         <span className="lib-row-title">{kitName(data) || name}<code className="cg-muted"> {shipped ? name : `@${name}`}</code></span>
-        <span className="lib-row-meta">{shipped ? t('cogitaGraphics.kits.shipped') : t('cogitaGraphics.kits.own')}{' · '}{t('cogitaGraphics.kits.kinds', { count: kinds.length })}</span>
+        <span className="lib-row-meta">
+          {shipped ? t('cogitaGraphics.kits.shipped') : t('cogitaGraphics.kits.own')}{' · '}{t('cogitaGraphics.kits.kinds', { count: kinds.length })}
+          {text(data.version) !== '' && <>{' · '}{t('cogitaGraphics.kits.version', { version: text(data.version) })}</>}
+          {lineage?.changed === true && <>{' · '}<strong data-kit-changed="">{t('cogitaGraphics.kits.changedShort')}</strong></>}
+        </span>
       </button>
       {open && (
         <div className="cg">
+          {lineage !== null && <KitLineage lineage={lineage} changes={changes} />}
           {text(kit.about) !== '' && <p>{text(kit.about)}</p>}
           {kinds.length > 0 && <p className="cg-muted">{t('cogitaGraphics.kits.parts')}{' '}{kinds.map((k) => text(k.label) || text(k.name)).join(', ')}</p>}
           {sources.length > 0 && (
@@ -124,5 +138,43 @@ function KitRow({ id, data, name, open, own, others, busy = false, onOpen, onCop
         </div>
       )}
     </li>
+  );
+}
+
+/** Where a copy comes from — and, when the app's kit changed since, what differs (kind by kind). */
+function KitLineage({ lineage, changes }: { lineage: NonNullable<ReturnType<typeof kitLineage>>; changes: readonly KitChange[] }) {
+  const t = useT();
+  const groups = new Map<string, KitChange[]>();
+  for (const c of changes) { const l = groups.get(c.kind) ?? []; l.push(c); groups.set(c.kind, l); }
+  const kindLabel = (name: string): string => {
+    if (name === '') return t('cogitaGraphics.kits.diffKit');
+    const k = (Array.isArray(lineage.app.kinds) ? lineage.app.kinds : []).filter(isObject).find((x) => text(x.name) === name);
+    const label = k === undefined ? '' : inWords(k.label);
+    return typeof label === 'string' && label.trim() !== '' ? `${label.trim()} (${name})` : name;
+  };
+  return (
+    <div className={lineage.changed ? 'wk-note' : 'cg-muted'} data-kit-lineage={lineage.changed ? 'changed' : 'same'}>
+      <p>{lineage.changed
+        ? t('cogitaGraphics.kits.changed', { kit: lineage.kit, was: lineage.was || '—', now: lineage.now || '—' })
+        : t('cogitaGraphics.kits.basedOn', { kit: lineage.kit, version: lineage.was || '—' })}</p>
+      {changes.length > 0 && (
+        <details open={lineage.changed} data-kit-diff={changes.length}>
+          <summary>{t('cogitaGraphics.kits.diff', { count: changes.length })}</summary>
+          {[...groups].map(([kind, list]) => (
+            <div key={kind || '~kit'} data-kit-diff-kind={kind}>
+              <strong>{kindLabel(kind)}</strong>
+              <ul>
+                {list.map((c, i) => (
+                  <li key={`${c.area}:${c.key}:${i}`} data-kit-diff-side={c.side}>
+                    {t(`cogitaGraphics.kits.area.${c.area}`)}: {c.key} — {t(`cogitaGraphics.kits.side.${c.side}`)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </details>
+      )}
+      {lineage.changed && <p>{t('cogitaGraphics.kits.noAuto')}</p>}
+    </div>
   );
 }

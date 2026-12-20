@@ -66,7 +66,7 @@ export function drawingLayoutImportWarnings(
   plan: { readonly entities: readonly { readonly id: string; readonly data: Data }[]; readonly docs: readonly { readonly id: string; readonly kind: string; readonly data: Data }[] }
 ): string[] {
   const out: string[] = [];
-  const graphic = planGraphicLookup(plan.docs, (ref) => lib.namedGraphic(ref), (name) => lib.kit(name));
+  const graphic = planGraphicLookup(plan.docs, (ref) => lib.namedGraphic(ref, false), (name) => lib.kit(name));
   const put = planWithKits(plan.docs, (name) => lib.kit(name));
   const entityData = (id: string): Data | null => plan.entities.find((e) => e.id === id)?.data ?? lib.entity(id)?.data ?? null;
   const seen = new Set<string>();

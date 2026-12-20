@@ -49,7 +49,7 @@ import { describeRules, onAllAnswered, onFirstAnswer, roundDeadline, scoreRound,
 import { planFor, RevisionRun } from './RevisionRun';
 import { PageRevisionRun } from './PublicRun';
 import { usePageBase } from './pageBase';
-import { CogitaContext, useAsync, useBusy, useCtx } from './ui';
+import { CogitaContext, CogitaProvider, useAsync, useBusy, useCtx } from './ui';
 import { askText } from '../ui/dialogs';
 import { Loading } from '../ui/Loading';
 import { TexText } from '../ui/tex/Tex';
@@ -842,11 +842,11 @@ function StoryPlay({ session, meta, learner, jump, raw, onAnswer, game }: {
   if (lib === null || ctx === null || content === null) return <p className="wk-error">{t('cogitaViewsStats.sess.cannotRead')}</p>;
   if (flow === undefined) return <p className="wk-error">{t('cogitaViewsStats.sess.noFlow')}</p>;
   return (
-    <CogitaContext.Provider value={ctx}>
+    <CogitaProvider value={ctx}>
       <div className="cg">
         {game !== null && <GamePlay sessionId={session.sessionId} cred={game.cred} player={game.player} team={game.team} events={raw} onOpen={game.onOpen} />}
         <FlowPlayer flow={flow} content={content} learner={learner} jumpTo={jump} gate={false} onAnswer={(step, _card, correctness, given) => onAnswer(step, correctness, given)} />
       </div>
-    </CogitaContext.Provider>
+    </CogitaProvider>
   );
 }

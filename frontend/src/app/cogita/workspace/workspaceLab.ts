@@ -17,7 +17,7 @@ import {
   type Finding, type FindingValue, type Picture, type Resource, type Workspace, type WsTask
 } from './workspace';
 import { LEVEL_OF, resolveNeed, type WorkspaceCode, type WorkspaceProblem } from './workspaceGraph';
-import { findingText, verifiedValue, type Grade, type WorkspaceState } from './workspaceState';
+import { findingText, shownText, verifiedValue, type Grade, type WorkspaceState } from './workspaceState';
 import type { WorkspacePlan } from './workspacePlan';
 
 /* -- Aussagen ----------------------------------------------------------------------------------------------------------- */
@@ -103,7 +103,7 @@ export function statementOf(plan: WorkspacePlan, state: WorkspaceState, findingI
   const tpl = statementTemplate(f, grade);
   if (tpl === undefined) return null;
   const own = statementValue(plan, state, findingId);
-  const ownText = own === null ? (sub?.text ?? null) : findingText(own);
+  const ownText = own === null ? (sub?.text === undefined ? null : shownText(sub.text)) : findingText(own);
   const text = fillStatement(tpl, ownText, (id) => { const v = statementValue(plan, state, id); return v === null ? null : findingText(v); }, pending);
   const given = sub !== undefined && sub.grade !== 'right' && sub.text !== '' ? sub.text : undefined;
   return { text, grade, ...(given === undefined ? {} : { given }) };

@@ -15,7 +15,7 @@ import { localHolder } from './holders';
 import { Learner } from './learn';
 import { usePageBase } from './pageBase';
 import { RevisionRun } from './RevisionRun';
-import { CogitaContext } from './ui';
+import { CogitaProvider } from './ui';
 import { Loading } from '../ui/Loading';
 import { useT } from '../core/i18n';
 
@@ -53,8 +53,8 @@ export function PageRevisionRun({ libraryId, revisionId, learner, title, via, on
   if (doc === undefined) return <p className="wk-error">{t('cogitaLearnRun.public.noRevision')}</p>;
   const name = title ?? (typeof doc.data.name === 'string' ? doc.data.name : t('cogitaLearnRun.run.revision'));
   return (
-    <CogitaContext.Provider value={ctx}>
+    <CogitaProvider value={ctx}>
       <RevisionRun lib={lib} learner={learner} source={{ revisionId, title: name }} onClose={onClose} via={via} onAnswer={onAnswer} />
-    </CogitaContext.Provider>
+    </CogitaProvider>
   );
 }

@@ -1,6 +1,7 @@
 {
   "ref": "electronics",
   "name": { "en": "Electronics", "de": "Elektronik", "pl": "Elektronika" },
+  "version": "2026-12-20",
   "about": {
     "en": "Parts of small circuits with the behaviour from their datasheets: battery, AC source, resistor, electrolytic capacitor, coil, red LED, bulb, NPN transistor, switch, meters, wire. Currents and voltages come from the equations of the parts together, step by step in time — direct and alternating current, charging, oscillating, switching. A part that gets more than it bears is damaged and stays so until it is replaced.",
     "de": "Bauteile kleiner Schaltungen mit dem Verhalten aus ihren Datenblättern: Batterie, Wechselspannungsquelle, Widerstand, Elektrolytkondensator, Spule, rote LED, Glühlampe, NPN-Transistor, Schalter, Messgeräte, Leitung. Ströme und Spannungen ergeben sich aus den Gleichungen aller Teile zusammen, Schritt für Schritt in der Zeit — Gleich- und Wechselstrom, Laden, Schwingen, Schalten. Ein Teil, das mehr bekommt, als es verträgt, geht kaputt und bleibt es, bis es ersetzt wird.",

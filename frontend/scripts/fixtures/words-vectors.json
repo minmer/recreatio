@@ -1,0 +1,12 @@
+[
+ { "text": "Duch Pana nade mną, bo mnie namaścił;", "words": ["Duch", "Pana", "nade", "mną", "bo", "mnie", "namaścił"] },
+ { "text": "Jezus'a i biało-czerwony sztandar — rok 2024.", "words": ["Jezus'a", "i", "biało-czerwony", "sztandar", "rok", "2024"] },
+ { "text": "l’homme d’État, a - b, -x- 'quoted'", "words": ["l’homme", "d’État", "a", "b", "x", "quoted"] },
+ { "text": "Tekst [s. 46] dalej[^3] i [?] luka […] koniec.", "words": ["Tekst", "dalej", "i", "luka", "koniec"] },
+ { "text": "Wzór $a^2 + b^2$ oraz $$\\int f$$ i {{ref Łk 4,18}} tu.", "words": ["Wzór", "oraz", "i", "tu"] },
+ { "text": "Ła\u0328ka (NFD: a + U+0328) i Łąka.", "words": ["Ła\u0328ka", "NFD", "a", "U", "0328", "i", "Łąka"] },
+ { "text": "  ", "words": [] },
+ { "text": "Ἐν ἀρχῇ ἦν ὁ λόγος", "words": ["Ἐν", "ἀρχῇ", "ἦν", "ὁ", "λόγος"] },
+ { "text": "בְּרֵאשִׁית בָּרָא", "words": ["בְּרֵאשִׁית", "בָּרָא"] },
+ { "text": "3,14 i 1.5 oraz IV.", "words": ["3", "14", "i", "1", "5", "oraz", "IV"] }
+]
