@@ -17,7 +17,7 @@ Requirements:
 
 - Node 22+
 - JDK 21
-- Android SDK with `platforms;android-36` and `build-tools;36.0.0`
+- Android SDK with `platforms;android-36` and `build-tools;37.0.0`
 
 The scripts find Android Studio and Visual Studio installs by themselves. Otherwise set `JAVA_HOME` and `ANDROID_HOME`.
 
