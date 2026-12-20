@@ -7,10 +7,12 @@
 
 import { lazy, Suspense, useEffect, useState } from 'react';
 
+import { useAhead } from '../core/ahead';
 import { useT } from '../core/i18n';
 import type { Who } from '../core/session';
 import { learnShellAllows } from '../cogita/classes/classModel';
 import { chooseShell } from '../cogita/classes/shellChoice';
+import { useWorldsAhead } from '../cogita/worldsAhead';
 import { viewPath, type Spot } from '../routes';
 import { UiHosts } from '../ui/dialogs';
 import { HeaderSlotContext } from '../ui/headerSlot';
@@ -38,6 +40,13 @@ export default function LearnerShell({ who, spot, onSignOut, cut = false }: { wh
     if (!home && !allowed) window.location.hash = HOME.slice(1);
   }, [home, allowed]);
 
+  /* 2026-12-20 — die Nauka kommt, während die Startseite noch steht; gehaltene Welten sehen nach Neuem. */
+  useAhead(() => [
+    { key: 'code:learn', kind: 'code', when: 'soon', run: () => import('../cogita/LearnView') },
+    { key: 'code:world', kind: 'code', when: 'idle', run: () => import('../cogita/worldmap/WorldScreen') }
+  ], []);
+  useWorldsAhead(who);
+
   const go = (path: string) => () => { window.location.hash = path.slice(1); };
   return (
     <div className="wk-root wk-learner" data-learner-shell="">
@@ -56,6 +65,7 @@ export default function LearnerShell({ who, spot, onSignOut, cut = false }: { wh
             { label: t('i18n.title'), icon: 'globe', onSelect: go(viewPath('account', 'jezyk')) },
             { label: t('appearance.title'), icon: 'eye', onSelect: go(viewPath('account', 'wyglad')) },
             { label: t('shell.account.security'), icon: 'shield', onSelect: go(viewPath('account', 'bezpieczenstwo')) },
+            { label: t('device.storage.title'), icon: 'phone', onSelect: go(viewPath('account', 'urzadzenie')) },
             { label: t('cogitaClass.shell.full'), icon: 'grid', onSelect: () => { void chooseShell(who.accountId, 'full').then(() => { window.location.hash = '/workspace'; }); } },
             onSignOut !== undefined && { label: t('shell.account.signOut'), icon: 'logout', onSelect: onSignOut }
           ]}

@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../../core/i18n';
 import { newId } from '../../../core/ids';
 import type { Card } from '../../cardBasics';
+import { useCardsAhead } from '../../ahead';
 import { CardFace, storedGiven } from '../../CardFace';
 import type { Learner } from '../../learn';
 import type { CogitaLibrary } from '../../store';
@@ -123,6 +124,9 @@ export function AttackRun({ target, model, learner, cardsByGroup, nameOf, lib, l
   onPhaseRef.current = onPhase;
   useEffect(() => { onPhaseRef.current?.(phase); }, [phase]);
   const q = run === null ? null : nextQuestion(run);
+  /* 2026-12-20 — the next question is known as soon as this one is answered: what it needs loads while the verdict is read. */
+  const coming = pending === null ? null : nextQuestion(pending.next);
+  useCardsAhead(() => (coming === null ? [] : (cardsByGroup.get(coming.group) ?? []).slice(0, 4)), coming?.index ?? null);
 
   /* Store the result once, when the round ends. */
   const final = phase === 'result' && run !== null ? result(run) : null;

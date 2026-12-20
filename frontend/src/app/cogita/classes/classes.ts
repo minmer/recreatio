@@ -20,6 +20,7 @@ import { blockerLines } from '../../areas/areaDeletionText';
 import { baseKey } from '../../areas/courseBases';
 import { loadImportKeys, saveImportKeys, saveProfile, setArchived, type ImportKey } from '../../areas/profile';
 import { areaKeys, setMemberName } from '../../chat/chat';
+import type { From } from '../../core/copies';
 import { t } from '../../core/i18n';
 import type { Me } from '../../core/me';
 import { forgetKeys, keysFor } from '../../core/ringOf';
@@ -54,14 +55,14 @@ export const moveClassUnderBase = (klass: ClassOf, baseAreaId: string): Promise<
 let areasOnce: Promise<readonly AreaRow[]> | null = null;
 const areasNow = (fresh = false): Promise<readonly AreaRow[]> => {
   if (fresh) areasOnce = null;
-  areasOnce ??= loadAreas().then((r) => r.areas, () => []);
+  areasOnce ??= loadAreas().then((r) => r.areas, () => { areasOnce = null; return []; });
   return areasOnce;
 };
 const keysOnce = new Map<string, Promise<readonly ImportKey[]>>();
 const keysOf = (areaId: string, fresh = false): Promise<readonly ImportKey[]> => {
   if (fresh) keysOnce.delete(areaId);
   let found = keysOnce.get(areaId);
-  if (found === undefined) { found = loadImportKeys(areaId).then((r) => r.keys, () => []); keysOnce.set(areaId, found); }
+  if (found === undefined) { found = loadImportKeys(areaId).then((r) => r.keys, () => { keysOnce.delete(areaId); return []; }); keysOnce.set(areaId, found); }
   return found;
 };
 
@@ -94,13 +95,19 @@ const classSeen = new Set<string>();
  * Eine Klasse ist jeder Bereich, der sich eine Baza merkt (also auch ein Kurs oder eine Klasse einer Schule) — ausser dem
  * eigenen und dem Bereich der Baza selbst.
  */
-export async function myClasses(lead: boolean, libraryId?: string, fresh = false): Promise<ClassOf[]> {
+export async function myClasses(lead: boolean, libraryId?: string, fresh = false, from: From = 'service'): Promise<ClassOf[]> {
+  const mine = (a: AreaRow): boolean => a.personal !== true && a.myLevel !== null && (lead ? a.myLevel === 'admin' : a.myLevel !== 'admin');
+  if (from === 'kept') {
+    /* 2026-12-20 — was dieses Gerät davon behielt, sofort (wirft `NotKept`, wenn ihm etwas fehlt: dann sagt es der Dienst). */
+    const here = (await loadAreas('kept')).areas.filter(mine);
+    return classesIn(await Promise.all(here.map(async (a) => ({ areaId: a.areaId, name: a.name, keys: (await loadImportKeys(a.areaId, 'kept')).keys }))), libraryId);
+  }
   /*
     2026-12-06 (Eigentümer: „alte Klassen sind sichtbar, neu angelegte nicht") — ALLE Bereiche, nicht die ersten 60 nach dem Namen: wer
     viele Bereiche führt, sah eine neue Klasse nie (sie lag hinter der Grenze). Je LOOK_AT zugleich gefragt; „frisch" fragt nur, was eine
     Klasse ist oder noch nie gefragt wurde, neu — die Schlüssel der übrigen Bereiche ändern sich durch eine Klasse nicht.
   */
-  const rows = (await areasNow(fresh)).filter((a) => a.personal !== true && a.myLevel !== null && (lead ? a.myLevel === 'admin' : a.myLevel !== 'admin'));
+  const rows = (await areasNow(fresh)).filter(mine);
   const keyed: { area: AreaRow; keys: readonly ImportKey[] }[] = [];
   for (let i = 0; i < rows.length; i += LOOK_AT) {
     keyed.push(...await Promise.all(rows.slice(i, i + LOOK_AT).map(async (a) => ({ area: a, keys: await keysOf(a.areaId, fresh && (classSeen.has(a.areaId) || !keysOnce.has(a.areaId))) }))));
@@ -110,10 +117,11 @@ export async function myClasses(lead: boolean, libraryId?: string, fresh = false
   return found;
 }
 
-/** Die Klasse, in der ich (als Schüler) mit dieser Baza lerne — dorthin gehen meine Antworten. `null`: keine. */
-export async function classOfBase(libraryId: string): Promise<string | null> {
-  const found = await myClasses(false, libraryId);
-  return found[0]?.areaId ?? null;
+/**
+ * Die Klasse, in der ich (als Schüler) mit dieser Baza lerne — dorthin gehen meine Antworten. `null`: keine.
+ */
+export async function classOfBase(libraryId: string, from: From = 'service'): Promise<string | null> {
+  return (await myClasses(false, libraryId, false, from))[0]?.areaId ?? null;
 }
 
 /* -- Anlegen ---------------------------------------------------------------------------------------------------------- */

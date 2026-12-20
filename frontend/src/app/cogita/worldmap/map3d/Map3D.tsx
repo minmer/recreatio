@@ -34,7 +34,7 @@ import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from '../regions/rgOut
 
 import { mouseOrbit, twoFinger, twoModeOf, type Finger, type TwoMode } from './m3Gesture';
 import { GLIDE_MS } from './m3Glide';
-import { ARROW_NEAR, arrowAt, cardOverWalker, WALKER_CLOSE, WALKER_REACH, walkerAt, walkerHeight, walkerPxDistance, walkersShown, type M3Walker, type WalkerCardAt } from './m3Walkers';
+import { ARROW_NEAR, arrowAt, cardOverWalker, keepWalkers, SIT_H, WALKER_CLOSE, WALKER_REACH, walkerAt, walkerHeight, walkerPxDistance, walkersShown, type M3Walker, type WalkerCardAt } from './m3Walkers';
 import type {
   Box, M3Badge, M3Button, M3FailReason, M3Level, M3Motion, M3Ready, M3Stats, M3Target, M3Tier, M3Tower, Map3DHandle, Map3DInput, Rgb, ScreenBox
 } from './m3Types';
@@ -289,7 +289,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     if (mouse === null) nearSince.current.clear();
     else for (const sw of walkersShown(m.input.walkers, tierRef.current)) {
       const { foot, head } = walkerOnScreen(sw, now, M);
-      const d = head.w > 0 && foot.w > 0 ? walkerPxDistance(foot, { x: head.x, y: head.y - 28 }, mouse.x, mouse.y) : Infinity;
+      const d = head.w > 0 && foot.w > 0 ? walkerPxDistance(foot, walkerTop(sw, head), mouse.x, mouse.y) : Infinity;
       if (d > ARROW_NEAR) { nearSince.current.delete(sw.key); continue; }
       const since = nearSince.current.get(sw.key) ?? now;
       nearSince.current.set(sw.key, since);
@@ -380,7 +380,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     const travel = inp?.look === 'station' && inp.chosen !== null;
     /* Feedback 2026-12-19 (points 7 + 9): the hubs' gems turn and the story walkers walk at rest too — frames at a calm rate (the phone
        slower); nothing with reduced motion (they stand still then). */
-    const walkers = inp !== undefined && walkersShown(inp.walkers, tierRef.current).length > 0;
+    const walkers = inp !== undefined && walkersShown(inp.walkers, tierRef.current).some((w) => w.waits === undefined);
     const gems = inp !== undefined && inp.look !== 'station' && inp.hubs.length > 0;
     const breathe = inp?.own?.state.includes('contested') === true || (inp?.look === 'station' && inp.towers.some((x) => x.light === 'fading'));
     if (motionRef.current !== 'full' || (!travel && !breathe && !walkers && !gems && !anim.current.walking(performance.now()))) return;
@@ -532,9 +532,11 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
       }
     }
 
-    /* Owner 2026-12-20: an arrow over a story walker when the mouse comes near (touch: always) — here is something to click. */
+    /* Owner 2026-12-20: an arrow over a story walker when the mouse comes near (touch: always) — this story can be followed now. A
+       man whose story still lacks required towers has none. */
     const touchOnly = typeof window !== 'undefined' && (window.matchMedia?.('(hover: none)').matches ?? false);
     for (const sw of walkersShown(inp.walkers, tierRef.current)) {
+      if (sw.waits !== undefined) continue;
       const { foot, head } = walkerOnScreen(sw, now, M);
       if (head.w <= 0 || foot.w <= 0) continue;
       const at = mouseAt.current, a = arrowAt(at === null ? null : walkerPxDistance(foot, head, at.x, at.y), touchOnly);
@@ -623,8 +625,10 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   function walkerOnScreen(sw: M3Walker, now: number, M: CamMatrices) {
     const m = model.current!, v = vp.current, q = walkerAt(sw, now, motionRef.current), g = groundAt(m, q.x, q.y, ampNow(now));
     const perPx = ((2 * Math.tan((FOV * Math.PI) / 360)) / Math.max(1, v.h)) * Math.max(1, cam.current?.dist ?? 1);
-    return { foot: projectGround(M, v, q.x, q.y, g), head: projectGround(M, v, q.x, q.y, g + walkerHeight(perPx, tierRef.current)) };
+    return { foot: projectGround(M, v, q.x, q.y, g), head: projectGround(M, v, q.x, q.y, g + walkerHeight(perPx, tierRef.current) * (sw.waits === undefined ? 1 : SIT_H)) };
   }
+  /** The top of what answers the pointer: the arrow over his head (a waiting man has none: the head itself). */
+  const walkerTop = (sw: M3Walker, head: { readonly x: number; readonly y: number }) => ({ x: head.x, y: head.y - (sw.waits === undefined ? 28 : 0) });
 
   /* -- Picking ----------------------------------------------------------------------------------------------------------------------- */
 
@@ -648,7 +652,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
       for (const sw of walkersShown(m.input.walkers, tierRef.current)) {
         const { foot, head } = walkerOnScreen(sw, now, M);
         if (foot.w <= 0 || head.w <= 0) continue;
-        const top = { x: head.x, y: head.y - 28 };
+        const top = walkerTop(sw, head);
         const d = walkerPxDistance(foot, top, x, y);
         if (d <= (touch ? WALKER_REACH.touch : WALKER_REACH.mouse) && (best === null || d < best.d)) best = { id: sw.id, d, box: [head.x - 14, top.y, head.x + 14, foot.y] };
       }
@@ -796,7 +800,8 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   useEffect(() => {
     const now = performance.now();
     if (model.current === null) measureVp();
-    const m = modelOf(input, tierRef.current, model.current);
+    /* A story that became ready: its man stands up where he sits (never a jump). */
+    const m = modelOf(input.walkers === undefined ? input : { ...input, walkers: keepWalkers(model.current?.input.walkers, input.walkers, now) }, tierRef.current, model.current);
     model.current = m;
     proxies.current = null;
     const fc = input.focusBox !== null ? [(input.focusBox[0] + input.focusBox[2]) / 2, (input.focusBox[1] + input.focusBox[3]) / 2] : [(input.box[0] + input.box[2]) / 2, (input.box[1] + input.box[3]) / 2];
@@ -1006,7 +1011,7 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
 
   const onPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const [x, y] = local(e);
-    if (e.pointerType === 'mouse') { mouseAt.current = { x, y }; if (motionRef.current !== 'full' && walkersShown(model.current?.input.walkers, tierRef.current).length > 0) kick(); }
+    if (e.pointerType === 'mouse') { mouseAt.current = { x, y }; const ws = walkersShown(model.current?.input.walkers, tierRef.current); if (ws.length > 0 && (motionRef.current !== 'full' || ws.every((w) => w.waits !== undefined))) kick(); }
     const p = pointers.current.get(e.pointerId);
     const g = gesture.current, m = model.current, L = limits.current;
     if (p === undefined || g === null) {

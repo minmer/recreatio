@@ -18,11 +18,12 @@
 import { createArea, loadAreas, type AreaRow } from '../areas/area';
 import { localTime } from '../areas/WhoSees';
 import { emptyTexts, itemFieldAad, putText, setOccurrence, type ItemField, type ItemKind, type ItemTexts, type SealedField } from './calendar';
-import { areaKeys, newestKey } from '../chat/chat';
+import { areaKeyAt, areaKeys, newestKey } from '../chat/chat';
 import { type DraftValue, type OpenValue, openValues, sealValues, valuesAsDraft, type ValueRow } from './schemeValues';
 import { fromBase64Url, openText, sealText, toBase64Url } from '../core/crypto';
 import { newId } from '../core/ids';
 import type { Ring, SealedRole } from '../core/keys';
+import { callFrom, type From } from '../core/copies';
 import { call, WorkspaceError } from '../core/session';
 import { t } from '../core/i18n';
 import { keyOf } from '../core/dayMath';
@@ -94,8 +95,8 @@ export interface AgendaClaim {
   readonly roleId: string;
 }
 
-export const loadAgenda = (from: Date, to: Date): Promise<{ occurrences: readonly AgendaOccurrence[]; claims: readonly AgendaClaim[] }> =>
-  call(`/workspace/agenda?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`);
+export const loadAgenda = (from: Date, to: Date, source: From = 'service'): Promise<{ occurrences: readonly AgendaOccurrence[]; claims: readonly AgendaClaim[] }> =>
+  callFrom(source, `/workspace/agenda?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`);
 
 /* -- Geöffnet ------------------------------------------------------------------- */
 
@@ -166,27 +167,26 @@ export async function openAgenda(
   const opened = new Map<string, ItemTexts>();
   /* 0132 — die Werte, je Vorkommen (am Termin dieselben, am Tag je eigene). */
   const valued = new Map<AgendaOccurrence, { item: Map<string, OpenValue>; day: Map<string, OpenValue>; complete: boolean }>();
-  for (const one of occurrences) {
-    if ((one.values?.length ?? 0) === 0) continue;
+  /* 2026-12-20 — alle zugleich: jeder Bereich kostete sonst seine eigene Runde, eine nach der anderen. */
+  await Promise.all(occurrences.map(async (one) => {
+    if ((one.values?.length ?? 0) === 0) return;
     valued.set(one, await openValues(ring, one.itemId, one.values!.filter((v) => v.occurrenceAt === null || sameAt(v.occurrenceAt, one.occurrenceAt))));
-  }
+  }));
 
-  for (const one of occurrences) {
-    if (opened.has(one.itemId)) continue;
+  await Promise.all([...new Map(occurrences.map((one) => [one.itemId, one])).values()].map(async (one) => {
     const found = emptyTexts();
-
-    for (const field of one.fields) {
+    const texts = await Promise.all(one.fields.map(async (field) => {
       try {
-        const key = (await areaKeys(ring, field.areaId)).get(field.epoch);
-        if (key === undefined) continue;
-        putText(found, field.field, await openText(key, fieldAad(one.itemId, field.field), fromBase64Url(field.sealed)));
+        const key = await areaKeyAt(ring, field.areaId, field.epoch);
+        return key === undefined ? null : await openText(key, fieldAad(one.itemId, field.field), fromBase64Url(field.sealed));
       } catch {
         // Nicht lesbar — dann eben ohne.
+        return null;
       }
-    }
-
+    }));
+    one.fields.forEach((field, i) => { const text = texts[i]; if (text !== null && text !== undefined) putText(found, field.field, text); });
     opened.set(one.itemId, found);
-  }
+  }));
 
   return occurrences.map((one) => {
     const fields = opened.get(one.itemId)!;

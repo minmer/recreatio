@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from 'react';
 
+import type { From } from '../../core/copies';
 import { fmtDate, useT } from '../../core/i18n';
 import type { Who } from '../../core/session';
 import { viewPath } from '../../routes';
@@ -34,15 +35,20 @@ export function LearnerHome({ who }: { who: Who }) {
   const [home, setHome] = useState<Home | null>(null);
   useEffect(() => {
     let alive = true;
-    const look = async () => {
-      const [classes, leads, due, sessions] = await Promise.all([
+    let said = false;
+    /* 2026-12-20 — die Klassen zuerst aus der Abschrift dieses Geräts; was gerade läuft, sagt nur der Dienst. */
+    const look = async (from: From = 'service') => {
+      const [classes, leads, due, sessions] = await Promise.all(from === 'kept' ? [
+        myClasses(false, undefined, false, 'kept'), myClasses(true, undefined, false, 'kept'), loadDue('kept').then((r) => r.due, () => [] as readonly DueRow[]), [] as readonly SessionRow[]
+      ] as const : [
         myClasses(false).catch(() => [] as ClassOf[]),
         myClasses(true).catch(() => [] as ClassOf[]),
         loadDue().then((r) => r.due, () => [] as readonly DueRow[]),
         loadSessions().then((r) => r.sessions, () => [] as readonly SessionRow[])
-      ]);
+      ] as const);
       const mine = sessions.filter((s) => inClass(classes, s.areaId) !== undefined);
-      if (alive) {
+      if (from === 'service') said = true;
+      if (alive && (from === 'service' || !said)) {
         setHome({
           classes, leads, due,
           live: mine.filter((s) => s.kind === 'lesson' && (s.state === 'running' || s.state === 'lobby')),
@@ -52,6 +58,7 @@ export function LearnerHome({ who }: { who: Who }) {
         });
       }
     };
+    void look('kept').catch(() => undefined);
     void look();
     /* Eine Lekcja, die beginnt, erscheint von selbst. */
     const timer = window.setInterval(() => { void look(); }, 30_000);

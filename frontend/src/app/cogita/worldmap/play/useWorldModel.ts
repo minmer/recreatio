@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Card } from '../../cardBasics';
+import { useProgress } from '../../useProgress';
 import type { Lines, World } from '../wmTypes';
 import type { RgMap } from '../regions/rgBuild';
 import {
@@ -50,6 +51,8 @@ export interface WorldModelInput {
   readonly stories?: readonly StoryOffer[];
   /** Compute only while true (default true). */
   readonly active?: boolean;
+  /** 2026-12-20 — the map is covered (questions, a story): the state stays as it was shown; everything is applied at once when it ends. */
+  readonly hold?: boolean;
 }
 
 export interface WorldModel {
@@ -81,12 +84,15 @@ const MINUTE = 60_000;
 export function useWorldModel(i: WorldModelInput): WorldModel {
   const active = i.active !== false;
   const { learner } = i;
+  const hold = i.hold === true;
+  /* Every learner change redraws (not while covered). */
+  const progress = useProgress(learner, hold || !active);
   const ms = useMemo(() => readModelSettings(i.settings).value, [i.settings]);
   const core = useMemo(() => ms.ranks.core.map((r) => i.byRef?.(r) ?? r), [ms, i.byRef]);
-  const suspendedSize = learner?.progress.suspended.size ?? 0;
+  const suspendedSize = progress?.suspended.size ?? 0;
   const mw = useMemo(() => {
     if (!active) return null;
-    const sus = learner?.progress.suspended;
+    const sus = progress?.suspended;
     return buildModelWorld(modelInputOf({
       world: i.world, lines: i.lines, cards: i.cards, map: i.map, core, ...(i.rules === undefined ? {} : { rules: i.rules }),
       ...(sus === undefined || sus.size === 0 ? {} : { suspended: (k: string) => sus.has(k) })
@@ -94,15 +100,13 @@ export function useWorldModel(i: WorldModelInput): WorldModel {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the world is rebuilt when its inputs change, not with every learner tick
   }, [active, i.world, i.lines, i.cards, i.map, core, i.rules, suspendedSize]);
 
-  /* A tick on every learner change, and one a minute (fading shows without an answer). */
-  const [tick, setTick] = useState(0);
+  /* And once a minute (fading shows without an answer). */
   const [minute, setMinute] = useState(0);
-  useEffect(() => (active && learner !== null ? learner.subscribe(() => setTick((n) => n + 1)) : undefined), [active, learner]);
   useEffect(() => {
-    if (!active) return undefined;
+    if (!active || hold) return undefined;
     const id = window.setInterval(() => { if (document.visibilityState !== 'hidden') setMinute((n) => n + 1); }, MINUTE);
     return () => window.clearInterval(id);
-  }, [active]);
+  }, [active, hold]);
 
   const keeper = useMemo(
     () => (mw === null ? null : new ModelKeeper(mw, {
@@ -111,9 +115,9 @@ export function useWorldModel(i: WorldModelInput): WorldModel {
     })),
     [mw, i.isVote, i.isTask, i.classOnly, i.seen]
   );
-  const answers = learner?.progress.answers ?? EMPTY_ANSWERS;
-  const values = learner?.progress.values ?? EMPTY_VALUES;
-  const now = useMemo(() => Date.now(), [keeper, tick, minute]); // eslint-disable-line react-hooks/exhaustive-deps -- the clock moves with the ticks
+  const answers = progress?.answers ?? EMPTY_ANSWERS;
+  const values = progress?.values ?? EMPTY_VALUES;
+  const now = useMemo(() => Date.now(), [keeper, progress, minute]); // eslint-disable-line react-hooks/exhaustive-deps -- the clock moves with the ticks
   const state = useMemo(() => (keeper === null ? null : keeper.sync(answers, now)), [keeper, answers, answers.size, now]);
 
   const fort = useMemo(() => (mw === null || state === null || i.fortresses === undefined ? null : fortressStates(mw, state, i.fortresses)), [mw, state, i.fortresses]);

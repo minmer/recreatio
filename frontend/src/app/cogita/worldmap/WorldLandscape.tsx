@@ -73,6 +73,7 @@ import { MapMenu } from './MapMenu';
 import { useLoadedParts } from './useLoadedParts';
 import { MapView, type MapChosen, type MapViewHandle, type PlayHost } from './regions/MapView';
 import { useWorldModel } from './play/useWorldModel';
+import { useProgress } from '../useProgress';
 import { groupCards } from './play/playModel';
 import { classOnlyCards, rulesOf } from './model';
 import type { LayerItem } from './regions/rgView';
@@ -207,10 +208,20 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const contest = useContestPick({ lib, me: me ?? ownMe ?? null, world, cards, viewKey, enabled: hosting && onPick === null && !following && !asSeat, t, onMade: (id) => { window.location.hash = href('zawody', id); } });
 
   /* -- Der Lernende ---------------------------------------------------------------------------------------------------- */
-  /* Jede Änderung seines Stands (eine Antwort, ein Durchgang, eine eigene Einstellung, ein anderer Tab) zeichnet neu. */
-  const [, setLearnTick] = useState(0);
-  useEffect(() => (learner === null ? undefined : learner.subscribe(() => setLearnTick((n) => n + 1))), [learner]);
-  const progress = learner?.progress;
+  /* Was gerade läuft (eine Erzählung, Karten, ein Durchgang), und was im Vollbild zu sehen ist. */
+  const [running, setRunning] = useState<Running | null>(null);
+  const [attacking, setAttacking] = useState(false);
+  const { full, enter: enterFull, exit: exitFull } = useFullScreen();
+  /* Im Vollbild ist jeder Teil ganz zu sehen; unten wechselt man: Karte, Trasa, Punkte, Folie/Fragen (2026-11-10, Eigentümer). */
+  const [fullTab, setFullTab] = useState<FullTab>('map');
+  /*
+    Jede Änderung seines Stands (eine Antwort, ein Durchgang, eine eigene Einstellung, ein anderer Tab) zeichnet neu.
+    2026-12-20 — DIE VERDECKTE KARTE STEHT STILL: während Fragen, eine Erzählung oder ein Angriff sie verdecken, behält sie den Stand,
+    den sie zuletzt zeigte (vorher rechnete jede Antwort die ganze Welt neu, bevor „richtig" zu sehen war). Ist der Teil zu Ende, gilt
+    im selben Bild der neue.
+  */
+  const covered = attacking || (running !== null && (full === null || fullTab === 'run'));
+  const progress = useProgress(learner, covered);
   const gauge = useMemo(() => (learner === null ? null : learnerGauge(lib, cards, learner)), [lib, lib.revision, cards, learner, progress]); // eslint-disable-line react-hooks/exhaustive-deps
   /* PR A — bis der Dienst Durchgänge speichert, gelten 0 Stufen (`wmFeatures.ts`); kommt seine Antwort, zeichnet es neu. */
   useServerRuns();
@@ -240,7 +251,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const isVote = useCallback((via: string) => sessionIds.has(via), [sessionIds]);
   const byRef = useCallback((r: string) => lib.byImportRef(r.startsWith('@') ? r.slice(1) : r, 'entity')?.id ?? null, [lib]);
   const modelRules = useMemo(() => rulesOf({ levels: eff.levels, rules, knownShare: eff.knownShare }), [eff.levels, rules, eff.knownShare]);
-  const model = useWorldModel({ world, lines, cards, map: rgData?.map ?? null, settings: lib.settingsEntry()?.data, lang, learner, byRef, rules: modelRules, isVote, classOnly: isClassOnly, active: rgData !== null });
+  const model = useWorldModel({ world, lines, cards, map: rgData?.map ?? null, settings: lib.settingsEntry()?.data, lang, learner, byRef, rules: modelRules, isVote, classOnly: isClassOnly, active: rgData !== null, hold: covered });
   const modelState = model.ready ? model.state : null;
   if (firstBuild.current === null) firstBuild.current = performance.now() - buildT0;
   const unitByKey = useMemo(() => unitMap(cards), [cards]);
@@ -461,7 +472,6 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   }, [navPlan, nav]);
 
   /* -- Was die Felder auslösen ------------------------------------------------------------------------------------------- */
-  const [running, setRunning] = useState<Running | null>(null);
   const [chosen, setChosen] = useState<MapChosen | null>(null);
   /* Authors only: the map check (regions, sources, the layers' warnings) under the map. */
   const [mapCheck, setMapCheck] = useState(false);
@@ -628,7 +638,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     ...(onOpen === undefined ? {} : { open: onOpen })
   };
   /* Trenuj: led to the first training tower (the host's own way: its explanation path with the way card). */
-  const playHost: PlayHost | null = learner === null ? null : { learner, cardsByGroup, lang, onTrain: (towers) => { const first = towers[0]; if (first !== undefined) act.lead(first); } };
+  const playHost: PlayHost | null = learner === null ? null : { learner, cardsByGroup, lang, onTrain: (towers) => { const first = towers[0]; if (first !== undefined) act.lead(first); }, onMode: (m) => setAttacking(m === 'run') };
   /* 2026-11-22 (Part B) — die Klasse: ⚙, „Prowadzę / Uczę się", „Prowadź tutaj" / „Zadaj", die Zadania (`lesson/MapClassTools.tsx`). */
   const teacher = useTeacherMode({
     lib, me, learner, lead: hosting && leadMe !== null, lines, nameOf, href, onShow: (kind, id) => act.show(kind, id),
@@ -684,7 +694,6 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     Karte spielt erst, wenn man sie sieht, jeder Teil des Weges trägt oben „Teil n von m".
   */
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const { full, enter: enterFull, exit: exitFull } = useFullScreen();
   /* 2026-12-07 — die Seite der Klasse: gleich die ganze Seite, ohne die Frage danach (einmal je Öffnen). */
   const startsFull = useContext(MapStartsFull) && !following && onPick === null;
   const startedFull = useRef(false);
@@ -706,8 +715,6 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   /* Woher man in einen Teil des Vollbilds kommt — danach die Richtung, in der er hereinkommt. */
   const lastTab = useRef<FullTab>('map');
   const enterAs = useRef<'zoom' | 'rise' | 'left' | 'right'>('rise');
-  /* Im Vollbild ist jeder Teil ganz zu sehen; unten wechselt man: Karte, Trasa, Punkte, Folie/Fragen (2026-11-10, Eigentümer). */
-  const [fullTab, setFullTab] = useState<FullTab>('map');
   useRunFit(runViewRef, full !== null && running !== null && fullTab === 'run');
   /*
     Beginnt etwas (eine Erzählung, Fragen, ein Durchgang), zeigt das Vollbild es; endet es, der Weg („Dalej") oder die Karte.
@@ -880,7 +887,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     try { localStorage.setItem(mark, dueKey); } catch { /* ohne Speicher */ }
     void lib.cards().then((r) => reportDueFor(lib, r.cards, learner, rename), () => undefined);
   }, [learner, lib, dueKey, rename]);
-  const rw = useRewards(learner, pointsRules, { rename });
+  const rw = useRewards(learner, pointsRules, { rename, progress });
   const events = rw.state?.events ?? null;
   /* Die Zahlen des eben beendeten Teils (sie folgen dem Stand: ein Durchgang speichert, Punkte kommen nach). */
   const finStats = useMemo(() => {

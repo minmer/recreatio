@@ -256,6 +256,15 @@ export function storyOf(input: LayersInput, ep: EpisodeIn): StoryLayer | null {
   };
 }
 
+/**
+ * Owner 2026-12-20 — can the story be understood now? Null: yes (every required tower conquered, or the story already finished);
+ * else how many of its required towers are conquered. Towers only refreshed on the way do not hold it up (they are re-explained).
+ */
+export function storyWaits(s: Pick<StoryLayer, 'required' | 'missing' | 'progress'>): { readonly done: number; readonly total: number } | null {
+  if (s.missing.length === 0 || s.progress?.done === true) return null;
+  return { done: s.required.length - s.missing.length, total: s.required.length };
+}
+
 export function labOf(input: LayersInput, lab: LabIn): LabLayer | null {
   const hints = input.hints ?? NO_HINTS;
   const { isTower } = input;

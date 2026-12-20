@@ -356,7 +356,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       const wScale = walkerHeight(pxK * Math.max(1, f.focus?.dist ?? 1), tier) / FIGURE_H;
       for (const sw of walkersShown(inp.walkers, tier)) {
         const p = walkerAt(sw, now, f.motion);
-        figs.push({ x: p.x, y: p.y, foot: groundAt(model, p.x, p.y, amp), yaw: p.yaw, state: 'full', here: 1, defender: false, step: p.step, scale: wScale, colour: walkerColour(f.near?.get(sw.key)?.over === true, f.near?.get(sw.key)?.ms ?? null, f.motion) });
+        figs.push({ x: p.x, y: p.y, foot: groundAt(model, p.x, p.y, amp), yaw: p.yaw, state: 'full', here: 1, defender: false, step: p.step, scale: wScale, colour: walkerColour(f.near?.get(sw.key)?.over === true, f.near?.get(sw.key)?.ms ?? null, f.motion, sw.waits !== undefined) });
       }
     }
     figures.update(figs, pal);

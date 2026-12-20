@@ -8,6 +8,11 @@
  *                                  (owner 2026-12-20), the most towers inside the view's box first, at most WALKER_MAX[tier]
  *   walkerAt(w, now, motion)       where it is: ping-pong along its points at WALKER_SPEED units/s (each walker its own phase); with
  *                                  reduced motion it stands at its first tower (step −1: standing)
+ *   waits                          owner 2026-12-20 — TWO KINDS OF MEN: whoever walks can be followed (every tower his story requires is
+ *                                  conquered): he has the arrow and turns orange; whose story still lacks required towers SITS beside
+ *                                  his way, without an arrow and never orange — posture and stillness say it, so it can be seen from
+ *                                  afar, without a mouse and without colours. A click works on both
+ *   keepWalkers(prev, next, now)   a man whose story becomes ready (or is lost again) stands up (sits down) where he is: no jump
  * </code>
  */
 
@@ -20,7 +25,14 @@ export interface M3Walker {
   readonly colour: Rgb;
   /** World points x, y, … through the story's towers in order. */
   readonly points: readonly number[];
+  /** His story still lacks required towers: how many of them are conquered (absent: ready to be followed). */
+  readonly waits?: { readonly done: number; readonly total: number };
+  /** Where on his to-and-fro he was (units) at this moment, when he last stood up or sat down (absent: his stable phase). */
+  readonly from?: { readonly s: number; readonly t: number };
 }
+
+/** The step phase of a sitting person (`figure.personSpheres`; −1: standing), and his height sitting (share of standing). */
+export const SITS = -2, SIT_H = 0.75;
 
 /** World units per second (a tower spacing of ~120 in about 17 s). */
 export const WALKER_SPEED = 7;
@@ -50,8 +62,11 @@ export const arrowAt = (d: number | null, touch: boolean): number => (touch ? 1 
 export const WALKER_GREY = [132, 136, 142] as const;
 export const WALKER_ORANGE = [255, 128, 22] as const;
 export const WALKER_BLINK_MS = 450, WALKER_BLINKS = 2;
+/** A waiting man never turns orange (orange: he can be followed); with the mouse over him he is only lighter — a click tells what is missing. */
+export const WALKER_LIGHT = [214, 217, 222] as const;
 /** `nearMs`: how long the mouse has been near (null: it is not). */
-export function walkerColour(over: boolean, nearMs: number | null, motion: M3Motion): Rgb {
+export function walkerColour(over: boolean, nearMs: number | null, motion: M3Motion, waits = false): Rgb {
+  if (waits) return over ? WALKER_LIGHT : WALKER_GREY;
   const blink = nearMs !== null && motion === 'full' && nearMs < WALKER_BLINK_MS * WALKER_BLINKS;
   const k = over ? 1 : blink ? 0.5 - 0.5 * Math.cos((nearMs / WALKER_BLINK_MS) * 2 * Math.PI) : 0;
   return [0, 1, 2].map((i) => Math.round(WALKER_GREY[i]! + (WALKER_ORANGE[i]! - WALKER_GREY[i]!) * k)) as unknown as Rgb;
@@ -63,7 +78,7 @@ export const WALKER_MAX: Readonly<Record<M3Tier, number>> = { phone: 5, desktop:
 const inBox = (b: Box, x: number, y: number): boolean => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
 
 /** The walkers of a view (see above). `routes`: the layer's story routes (first point: where the story starts, then its towers). */
-export function walkersOf(routes: readonly { readonly id: string; readonly kind: string; readonly colour: Rgb; readonly points: readonly number[] }[], isTower: (x: number, y: number) => boolean, box: Box | null, tier: M3Tier): M3Walker[] {
+export function walkersOf(routes: readonly { readonly id: string; readonly kind: string; readonly colour: Rgb; readonly points: readonly number[]; readonly waits?: M3Walker['waits'] }[], isTower: (x: number, y: number) => boolean, box: Box | null, tier: M3Tier): M3Walker[] {
   const cands: { w: M3Walker; inside: number }[] = [];
   for (const r of routes) {
     if (r.kind !== 'story') continue;
@@ -73,9 +88,11 @@ export function walkersOf(routes: readonly { readonly id: string; readonly kind:
     const pts = r.points.slice(first, last + 2);
     let inside = 0;
     for (let i = 0; i + 1 < pts.length; i += 2) if (isTower(pts[i]!, pts[i + 1]!) && (box === null || inBox(box, pts[i]!, pts[i + 1]!))) inside += 1;
-    cands.push({ w: { key: `walker:${r.id}`, id: r.id, colour: r.colour, points: pts }, inside });
+    cands.push({ w: { key: `walker:${r.id}`, id: r.id, colour: r.colour, points: pts, ...(r.waits === undefined ? {} : { waits: r.waits }) }, inside });
   }
-  cands.sort((a, b) => b.inside - a.inside || (a.w.id < b.w.id ? -1 : 1));
+  /* Those with towers in view first, among them the ready ones (the places are few: a story to follow is never crowded out). */
+  const rank = (c: { w: M3Walker; inside: number }): number => (c.inside === 0 ? 2 : 0) + (c.w.waits === undefined ? 0 : 1);
+  cands.sort((a, b) => rank(a) - rank(b) || b.inside - a.inside || (a.w.id < b.w.id ? -1 : 1));
   return cands.slice(0, WALKER_MAX[tier]).map((c) => c.w);
 }
 
@@ -134,16 +151,32 @@ export function wayPoint(points: readonly number[], d: number, L: number): reado
   return clearOf(points, a.x + b[0], a.y + b[1]);
 }
 
-/** Where a walker is now: ground point, facing (yaw, clockwise from north), the feet's step phase (−1: standing). */
+/** How far he is on his to-and-fro (units; a sitting man stays where he is). */
+const gone = (w: M3Walker, now: number, L: number): number =>
+  (w.from?.s ?? phaseOf(w.key) * 2 * L) + (w.waits !== undefined ? 0 : ((now - (w.from?.t ?? 0)) / 1000) * WALKER_SPEED);
+
+/** The next view's walkers: who changes between walking and sitting does so where he is now. */
+export function keepWalkers(prev: readonly M3Walker[] | undefined, next: readonly M3Walker[], now: number): readonly M3Walker[] {
+  if (prev === undefined || prev.length === 0) return next;
+  const was = new Map(prev.map((w) => [w.key, w] as const));
+  return next.map((w) => {
+    const p = was.get(w.key), L = lengthOf(w.points);
+    if (p === undefined || L < 1 || Math.abs(lengthOf(p.points) - L) > 1) return w;
+    if ((p.waits === undefined) === (w.waits === undefined)) return p.from === undefined ? w : { ...w, from: p.from };
+    return { ...w, from: { s: gone(p, now, L) % (2 * L), t: now } };
+  });
+}
+
+/** Where a walker is now: ground point, facing (yaw, clockwise from north), the feet's step phase (−1: standing, SITS: sitting). */
 export function walkerAt(w: M3Walker, now: number, motion: M3Motion): { readonly x: number; readonly y: number; readonly yaw: number; readonly step: number } {
   const L = lengthOf(w.points);
-  if (motion !== 'full' || L < 1) { const b = beside(w.points, 0, L); return { x: w.points[0]! + b[0], y: w.points[1]! + b[1], yaw: 0, step: -1 }; }
-  const s = ((now / 1000) * WALKER_SPEED + phaseOf(w.key) * 2 * L) % (2 * L);
+  if (motion !== 'full' || L < 1) { const b = beside(w.points, 0, L); return { x: w.points[0]! + b[0], y: w.points[1]! + b[1], yaw: 0, step: w.waits !== undefined ? SITS : -1 }; }
+  const s = ((gone(w, now, L) % (2 * L)) + 2 * L) % (2 * L);
   const back = s > L, d = back ? 2 * L - s : s;
   const a = along(w.points, d);
   const dx = back ? -a.dx : a.dx, dy = back ? -a.dy : a.dy;
   const [x, y] = wayPoint(w.points, d, L);
-  return { x, y, yaw: Math.atan2(dx, dy), step: (s / WALKER_STRIDE) % 1 };
+  return { x, y, yaw: Math.atan2(dx, dy), step: w.waits !== undefined ? SITS : (s / WALKER_STRIDE) % 1 };
 }
 
 /** The open card of a story walker: whose it is and the element the map moves. */

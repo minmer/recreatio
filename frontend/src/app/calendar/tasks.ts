@@ -22,11 +22,12 @@
  * rechnet der Dienst — diese Datei sagt nur, was das für den Menschen heisst.
  */
 
-import { areaKeys, newestKey } from '../chat/chat';
+import { areaKeyAt, areaKeys, newestKey } from '../chat/chat';
 import { aad, Field, fromBase64Url, openText, sealText, toBase64Url } from '../core/crypto';
 import { newId } from '../core/ids';
 import type { Ring } from '../core/keys';
 import type { RepeatKind } from './agenda';
+import { callFrom, type From } from '../core/copies';
 import { call, WorkspaceError } from '../core/session';
 import { t } from '../core/i18n';
 import { levelOf, urgency, type UrgencyLevel } from '../core/urgency';
@@ -103,21 +104,20 @@ export interface OpenTask extends TaskRow {
   readonly locked?: boolean;
 }
 
-export const loadTasks = (from: Date, to: Date, chatId?: string): Promise<{ now: string; tasks: readonly TaskRow[] }> =>
-  call(`/workspace/tasks?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`
+export const loadTasks = (from: Date, to: Date, chatId?: string, source: From = 'service'): Promise<{ now: string; tasks: readonly TaskRow[] }> =>
+  callFrom(source, `/workspace/tasks?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`
     + (chatId === undefined ? '' : `&chat=${encodeURIComponent(chatId)}`));
 
 const titleAad = (taskId: string) => aad('task', 'task', taskId, Field.TaskTitle, 1);
 const notesAad = (taskId: string) => aad('task', 'task', taskId, Field.TaskNotes, 1);
 
-export async function openTasks(ring: Ring, rows: readonly TaskRow[]): Promise<OpenTask[]> {
-  const out: OpenTask[] = [];
-  for (const row of rows) {
+export function openTasks(ring: Ring, rows: readonly TaskRow[]): Promise<OpenTask[]> {
+  return Promise.all(rows.map(async (row): Promise<OpenTask> => {
     let title = t('calendarApp.kindWord.task');
     let notes: string | null = null;
     let locked = false;
     try {
-      const key = (await areaKeys(ring, row.areaId)).get(row.epoch);
+      const key = await areaKeyAt(ring, row.areaId, row.epoch);
       if (key !== undefined) {
         title = await openText(key, titleAad(row.taskId), fromBase64Url(row.titleSealed));
         if (row.notesSealed !== null) notes = await openText(key, notesAad(row.taskId), fromBase64Url(row.notesSealed));
@@ -128,9 +128,8 @@ export async function openTasks(ring: Ring, rows: readonly TaskRow[]): Promise<O
       // Nicht lesbar — dann steht nur „Zadanie" da, aber die Zeit stimmt.
       locked = true;
     }
-    out.push({ ...row, title, notes, ...(locked ? { locked: true } : {}) });
-  }
-  return out;
+    return { ...row, title, notes, ...(locked ? { locked: true } : {}) };
+  }));
 }
 
 export interface TaskDraft {

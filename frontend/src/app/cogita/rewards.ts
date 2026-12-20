@@ -601,9 +601,24 @@ export function rewardState(answers: Iterable<RewardAnswer>, rules: RewardRules,
     events.push({ ...e, total });
   };
 
+  /*
+    2026-12-20 — die nächste Schwelle je Mass: kein Abzeichen kann kommen, solange keine erreicht ist (nach jeder Antwort neun
+    Vergleiche statt der ganzen Liste).
+  */
+  const nextAt = new Map<RewardMeasure, number>();
+  const readThresholds = (): void => {
+    nextAt.clear();
+    for (const badge of rules.badges) {
+      if (isExtraMeasure(badge.measure) || earned.has(badge.id)) continue;
+      nextAt.set(badge.measure, Math.min(nextAt.get(badge.measure) ?? Number.POSITIVE_INFINITY, badge.atLeast));
+    }
+  };
+  readThresholds();
+  const badgeDue = (): boolean => { for (const [m, n] of nextAt) if (measure(m) >= n) return true; return false; };
   /* Nach jeder Antwort: neue Stufen, neue Abzeichen (ein Abzeichen mit Punkten kann eine Stufe bringen, und so fort). */
   const settle = (at: number): void => {
     for (let guard = 0; guard < 1000; guard += 1) {
+      if (!(levelIdx + 1 < rules.levels.length && rules.levels[levelIdx + 1].at <= total) && !badgeDue()) return;
       let changed = false;
       while (levelIdx + 1 < rules.levels.length && rules.levels[levelIdx + 1].at <= total) {
         levelIdx += 1;
@@ -618,6 +633,7 @@ export function rewardState(answers: Iterable<RewardAnswer>, rules: RewardRules,
         emit({ id: `b:${badge.id}`, kind: 'badge', at, points: badge.points, badge: badge.id });
         changed = true;
       }
+      readThresholds();
       if (!changed) return;
     }
   };
@@ -666,10 +682,13 @@ export function rewardState(answers: Iterable<RewardAnswer>, rules: RewardRules,
 
   award(list[0]?.at ?? now);
   settle(list[0]?.at ?? now);
+  /* 2026-12-20 — die Antworten stehen in zeitlicher Folge: der Anfang des Tages gilt, bis der nächste beginnt. */
+  let dayAt = Number.NaN;
+  let dayEnd = Number.NEGATIVE_INFINITY;
   for (const a of list) {
     award(a.at);
     const key = rename === undefined ? a.key : rename(a.key);
-    const dayAt = dayStart(a.at);
+    if (!(a.at < dayEnd)) { dayAt = dayStart(a.at); dayEnd = dayAdd(dayAt, 1); }
     let d = days.get(dayAt);
     if (d === undefined) { d = { day: dayAt, points: 0, answers: 0, correct: 0, cards: new Set(), ms: 0, met: false, counted: false }; days.set(dayAt, d); }
     const q = Math.max(0, Math.min(1, a.correctness));

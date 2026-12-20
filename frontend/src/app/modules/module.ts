@@ -11,6 +11,7 @@
  * gezeichnet wurden. Was blieb, ist der Umgang mit dem Ding.
  */
 
+import { callFrom, type From } from '../core/copies';
 import { groupNameAad, moduleNameAad, nameText, openName, sealUnderArea } from '../core/names';
 import type { Repeat } from '../forms/rounds';
 import { call, WorkspaceError } from '../core/session';
@@ -199,8 +200,8 @@ const unnamedForm = (row: Pick<ModuleRow, 'pages'>): string =>
  * aufgeht, bekommt einen Ersatz und `nameLocked`; die übrigen Bausteine
  * heissen offen.
  */
-export async function loadModules(): Promise<{ modules: readonly ModuleRow[]; groups?: readonly FormGroup[] }> {
-  const raw = await call<{ modules: readonly RawRow[]; groups?: readonly RawGroup[] }>('/workspace/modules');
+export async function loadModules(from: From = 'service'): Promise<{ modules: readonly ModuleRow[]; groups?: readonly FormGroup[] }> {
+  const raw = await callFrom<{ modules: readonly RawRow[]; groups?: readonly RawGroup[] }>(from, '/workspace/modules');
 
   const modules = await Promise.all(raw.modules.map(async (row): Promise<ModuleRow> => {
     if (row.nameSealed == null) return row.name !== null ? { ...row, name: row.name } : { ...row, name: row.kind === 'form' ? unnamedForm(row) : row.kind, nameMissing: true };

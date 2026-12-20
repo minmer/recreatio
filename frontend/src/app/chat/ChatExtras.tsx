@@ -3,6 +3,7 @@ import { areaKeys, chatKeysOf, loadChat, loadChats, openNames, sendMessage, type
 import { availableNow, chatEndpoint, defaultPreferences, downloadAttachment, uploadAttachment, type Features, type Preferences } from './chatFeatures';
 import { Modal } from '../ui/Modal';
 import { notices } from '../core/platform';
+import { callFrom } from '../core/copies';
 import { call, whoIsThere } from '../core/session';
 import type { Ring } from '../core/keys';
 import { speakerKey, speakersOf, speakerText, throughRole, type GraphLike, type Speaker } from './chatAuthor';
@@ -43,6 +44,8 @@ export function useChatExtras(endpoint: string, { notify = true }: { notify?: bo
       retryAt = Date.now() + Math.min(60000, 5000 * 2 ** Math.min(++failures, 4));
     }).finally(() => { loading = false; });
     };
+    /* 2026-12-20 — Reaktionen und Einstellungen von zuletzt, bis der Dienst antwortet. */
+    void callFrom<Features>('kept', `${endpoint}/features`).then((had) => { if (live) setFeatures((was) => was ?? had); }, () => undefined);
     void load(); const timer = window.setInterval(load, 5000);
     const changed = () => void load(); window.addEventListener('chat-feature-changed', changed);
     return () => { live = false; clearInterval(timer); window.removeEventListener('chat-feature-changed', changed); };

@@ -59,7 +59,7 @@ import { outlineOf, type MapOutline } from './rgOutline';
 import { HubLegendRows, hubDepth } from './HubLegend';
 import { battleOf, fitLine, HINT_MAX, prereqOf, wayOf, type Battle, type Prereq } from './rgEffort';
 import { PrereqBar } from './PrereqBar';
-import { layersOf, storyPositionOf, type MapLayers } from './rgLayers';
+import { layersOf, storyPositionOf, storyWaits, type MapLayers, type StoryLayer } from './rgLayers';
 import { LENSES, regionProgress, towerLook, type Lens, type LensLine, type TowerLook } from './rgLenses';
 import { towerFocus } from './rgScene';
 import { badgeOf, chainMarkOf, endTower, focusLevel, groundMeaning, homeRegionOf, islandExtent, itemTowers, regionLayerOf, topIndexOf, viewScene, type LayerItem } from './rgView';
@@ -78,6 +78,8 @@ export interface PlayHost {
   readonly lang?: Lang;
   /** Trenuj: open the explanation path of the first of these towers (the host's own way: led to it). */
   readonly onTrain: (towers: readonly string[]) => void;
+  /** 2026-12-20 — what of an attack is showing: while its questions cover the map ('run'), the host keeps the map's state still. */
+  readonly onMode?: (mode: PlayMode) => void;
 }
 
 export interface MapViewProps {
@@ -220,6 +222,8 @@ type Hint = { readonly target: RgTarget; readonly box: ScreenBox; readonly text:
 let legendShownOnce = false;
 /** How long the automatic legend stays (ms). */
 const LEGEND_AUTO_MS = 7000;
+/** At most so many missing towers named on a waiting story's card. */
+const LACKS_SHOWN = 3;
 
 export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(p, handleRef) {
   const { data, world, lines, state, t, nameOf } = p;
@@ -293,7 +297,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const sheetKeyRef = useRef('');
   const sheetOpenRef = useRef(false);
   /** The attack's own parts: the self-rating and the result want the sheet open; the questions take the whole stage (`MapSheet` `run`). */
-  const onPlayMode = (m: PlayMode) => { setPlayMode(m); if (m === 'self' || m === 'result') setSheetSt({ key: sheetKeyRef.current, s: 'open' }); };
+  const onPlayMode = (m: PlayMode) => { setPlayMode(m); p.play?.onMode?.(m); if (m === 'self' || m === 'result') setSheetSt({ key: sheetKeyRef.current, s: 'open' }); };
   const collapseSheet = () => setSheetSt({ key: sheetKeyRef.current, s: 'peek' });
   const measure = () => {
     const el = stageRef.current;
@@ -450,7 +454,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const itemKey = item === null ? '' : `${item.kind}:${item.id}`;
   const extraLanes = useMemo(() => (route === null ? null : new Set(route)), [route?.join(' ')]); // eslint-disable-line react-hooks/exhaustive-deps
   const layer = useMemo(() => regionLayerOf({
-    island, lines, at, tower, lens, activeLine: flow, isFlow: flow !== null, stageSet, layers, item, told: walkerCard?.id ?? null, conquered, topIndex, hue: hueOf, station: stationLook, order,
+    island, lines, at, tower, lens, activeLine: flow, isFlow: flow !== null, stageSet, layers, item, told: walkerCard?.id ?? null, noLearner: !p.canLearn, conquered, topIndex, hue: hueOf, station: stationLook, order,
     lessonIds, extraLanes, goal: p.goal, today, towerLabel: short, onPoint: (tg, box, how) => pointAt.current(tg, box, how), onPin: (x, y, on) => pinAt.current(x, y, on),
     needsOf, buildsOf, begun: begunOf, wayOnGround: tower !== null && !conquered(tower) && (leadFocus?.remaining.size ?? 0) === 0,
     progress: (key) => progressOf(map.nodes.get(key)!),
@@ -461,7 +465,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     onGround: (x, y) => groundTap.current(x, y), onBuilding: (id) => buildingTap.current(id),
     /* 2026-12-19 (map round 4, §5): whose each field is, in the model's words (held · contested = fading · lost = held once, no longer). */
     ...(mst === null || mdl === null ? {} : { owner: (id: string) => { const mt = mst.towers.get(id); if (mt === undefined) return 'new' as const; if (mt.conquered) return isFading(mt, mdl.now) ? 'contested' as const : 'held' as const; return mt.levels > 0 && mt.peak >= mt.levels ? 'lost' as const : 'new' as const; } })
-  }), [island, map, at, looks, mdl, lens, flow, stageSet, tower, lines, state, mst, order, topIndex, layers, itemKey, data.names, t, lessonIds, extraLanes, p.goal, today, leadFocus, walkerCard?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [island, map, at, looks, mdl, lens, flow, stageSet, tower, lines, state, mst, order, topIndex, layers, itemKey, data.names, t, lessonIds, extraLanes, p.goal, today, leadFocus, walkerCard?.id, p.canLearn]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { p.onLayer?.(layer, scene); }, [layer, scene]); // eslint-disable-line react-hooks/exhaustive-deps
   /* A lab's seals for the 3D fortress: the towers it needs, and how many of them are conquered. */
   const labInfo = useMemo(() => {
@@ -773,6 +777,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const k = groundRegion(tg.x, tg.y);
     return k === null ? null : { kind: 'region', key: k };
   };
+  /** Owner 2026-12-20: what a story still lacks (null: it can be understood now, or nobody learns here) — as its man on the map shows. */
+  const waitsOf = (s: StoryLayer): Prereq | null => (p.canLearn ? storyWaits(s) : null);
   const hintText = (tg: RgTarget): string | null => {
     switch (tg.kind) {
       case 'region': {
@@ -791,7 +797,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       }
       case 'walker': {
         const st = layers.stories.find((x) => x.id === tg.id);
-        return st === undefined ? null : fitLine((n) => t('cogitaRegions.walker.label', { name: n }), st.name);
+        return st === undefined ? null : fitLine((n) => t(waitsOf(st) === null ? 'cogitaRegions.walker.label' : 'cogitaRegions.walker.waits', { name: n }), st.name);
       }
       case 'tower': {
         if (conquered(tg.id)) return fitLine((n) => t('cogitaRegions.hint.towerDone', { name: n }), short(tg.id));
@@ -859,7 +865,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     return sharesOf(c);
   };
   /** Point 6: a tower not yet conquered shows its prerequisites bar in the tooltip. */
-  const prereqHint = (r: RgTarget): Prereq | undefined => (r.kind === 'tower' && !conquered(r.id) ? prereqOf(needsOf(r.id), conquered) : undefined);
+  const prereqHint = (r: RgTarget): Prereq | undefined => (r.kind === 'walker' ? (() => { const st = layers.stories.find((x) => x.id === r.id); return (st === undefined ? null : waitsOf(st)) ?? undefined; })()
+    : r.kind === 'tower' && !conquered(r.id) ? prereqOf(needsOf(r.id), conquered) : undefined);
   /* The tooltip follows what is under the pointer through the switch (hysteresis TIP_HOLD_MS; a tap switches at once). */
   const showHint = (tg: RgTarget | null, box: ScreenBox | null, now = false) => {
     const r = tg === null ? null : resolve(tg);
@@ -1015,13 +1022,26 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   /* Point 9: the walker's card — the story's title and summary, one large button to start it (the same way as its route). Map3D places it
      over the walking man in every frame. */
   const walkerStory = walkerCard === null ? undefined : layers.stories.find((x) => x.id === walkerCard.id);
+  /* Owner 2026-12-20: a waiting story says what is missing; its large button leads to the next missing tower (one that can be attacked
+     now, else the lowest), the story itself stays open to look at. */
+  const walkerWaits = walkerStory === undefined ? null : waitsOf(walkerStory);
+  const lacking = walkerStory === undefined || walkerWaits === null ? [] : [...walkerStory.missing].sort((a, b) => Number(readyOf(b)) - Number(readyOf(a)) || (order.get(a) ?? 0) - (order.get(b) ?? 0));
   const walkerEl = walkerCard === null || walkerStory === undefined ? null : (
-    <div className="rg-hint rg-walker-card" role="dialog" aria-label={t('cogitaRegions.walker.label', { name: walkerStory.name })} data-rg-walker={walkerStory.id} ref={walkerCardEl}>
+    <div className="rg-hint rg-walker-card" role="dialog" aria-label={t('cogitaRegions.walker.label', { name: walkerStory.name })} data-rg-walker={walkerStory.id} data-rg-walker-waits={walkerWaits === null ? undefined : lacking.length} ref={walkerCardEl}>
       <strong>{walkerStory.name}</strong>
       {walkerStory.question !== undefined && walkerStory.question !== walkerStory.name && <span>{walkerStory.question}</span>}
+      {walkerWaits !== null && <>
+        <span data-rg-walker-lacks="">{t('cogitaRegions.walker.lacks', { list: `${list(lacking.slice(0, LACKS_SHOWN))}${lacking.length > LACKS_SHOWN ? ' …' : ''}` })}</span>
+        <PrereqBar prereq={walkerWaits} t={t} />
+      </>}
       <span className="rg-actions">
-        <button type="button" className="wk-btn" data-rg-walker-open="" onClick={() => { setWalkerCard(null); openItem({ kind: 'story', id: walkerStory.id }); }}>
-          {t('cogitaRegions.walker.start')}
+        {lacking[0] !== undefined && (
+          <button type="button" className="wk-btn" data-rg-walker-first={lacking[0]} onClick={() => { setWalkerCard(null); pickTower(lacking[0]!); }}>
+            {t('cogitaRegions.walker.first', { name: short(lacking[0]) })}
+          </button>
+        )}
+        <button type="button" className={`wk-btn${walkerWaits === null ? '' : ' wk-btn-line is-small'}`} data-rg-walker-open="" onClick={() => { setWalkerCard(null); openItem({ kind: 'story', id: walkerStory.id }); }}>
+          {t(walkerWaits === null ? 'cogitaRegions.walker.start' : 'cogitaRegions.walker.look')}
         </button>
       </span>
     </div>
@@ -1105,6 +1125,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     { key: 'heightDiscs', icon: icon(<><path d="M7 21V6h10v15" className="rg-lg-line" /><path d="M7 17h10M7 13h10" className="rg-lg-line" /></>) },
     { key: 'relief', icon: icon(<><path d="M2 20l6-9 4 5 3-4 7 8z" className="rg-lg-hill" /><path d="M5 18q3-5 7-2" className="rg-lg-line" /></>) },
     { key: 'ready', icon: icon(<><ellipse cx="12" cy="12" rx="8" ry="4" className="rg-lg-weak" /><circle cx="12" cy="12" r="3" className="rg-lg-ready" /></>) },
+    { key: 'storyMen', use: layers.stories.length > 0 && !stationLook, icon: icon(<><circle cx="6" cy="7" r="2.4" className="rg-lg-full" /><path d="M3 17q3-9 6 0z" className="rg-lg-full" /><circle cx="16" cy="11" r="2.4" className="rg-lg-half" /><path d="M13 19v-2q3-6 5 0h4v2z" className="rg-lg-half" /></>) },
     { key: 'helpers', use: shown.figures, icon: icon(<><circle cx="5" cy="9" r="2.2" className="rg-lg-full" /><path d="M2 17q3-6 6 0z" className="rg-lg-full" /><circle cx="12" cy="9" r="2.2" className="rg-lg-half" /><path d="M9 17q3-6 6 0z" className="rg-lg-half" /><circle cx="19" cy="9" r="2.2" className="rg-lg-line" /><path d="M16 17q3-6 6 0z" className="rg-lg-line" /></>) },
     { key: 'badge', icon: icon(<><path d="M2 9h9v6H2z" className="rg-lg-strong" /><path d="M11 9h6v6h-6z" className="rg-lg-weak" /><path d="M17 9h5v6h-5z" className="rg-lg-line" /></>) },
     { key: 'goal', icon: icon(<path d="M8 21V4h9l-3 3.5 3 3.5H8" className="rg-lg-goal" />) },

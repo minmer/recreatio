@@ -16,7 +16,7 @@
  */
 
 import { t } from '../core/i18n';
-import { awayKeyOf, copyPrefix, copySlot, dropAwayIfEmpty, keepAway } from '../core/away';
+import { awayKeyOf, copyPrefix, copySlot, dropAwayIfEmpty, isAwaySlot, keepAway } from '../core/away';
 import { aad, derive, Field, fromBase64Url, KEY_SIZE, openText, sealText, toBase64Url } from '../core/crypto';
 import { idbDelete, idbGet, idbKeys, idbPut } from '../core/idb';
 import { device } from '../core/kept';
@@ -172,7 +172,7 @@ export async function keepAnswers(by: CopyKey, copy: OfflineRevision, answers: r
 /** Die ältesten fallen weg, wenn es mehr sind als erlaubt — je Konto. Abschriften der alten Form (ohne Konto) ebenso. */
 async function trim(accountId: string, limit: number): Promise<void> {
   for (const key of await idbKeys('offline')) {
-    if (!key.startsWith('copy:') && !key.startsWith('account:')) await idbDelete('offline', key);
+    if (!isAwaySlot(key)) await idbDelete('offline', key);
   }
   const rows: { key: string; savedAt: number }[] = [];
   for (const key of await idbKeys('offline', copyPrefix(accountId))) {

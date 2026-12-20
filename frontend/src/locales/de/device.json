@@ -1,0 +1,93 @@
+{
+  "world": {
+    "button": {
+      "off": "Auf diesem Gerät behalten",
+      "on": "Auf diesem Gerät",
+      "busy": "Wird gespeichert…",
+      "part": "Wird gespeichert… {n} %"
+    },
+    "title": "Diese Welt auf diesem Gerät",
+    "what": "Alles, was diese Welt braucht, wird auf diesem Gerät gespeichert: Wissen und Fragen, Bilder und Töne und dein Fortschritt. Dann öffnet sie sich sofort, und du kannst ohne Internet lernen. Mit Verbindung wird nur Neues geholt, und deine Antworten werden gesendet.",
+    "inApp": "Das geht auch nach einem Neustart ohne Internet: Du meldest dich mit deinem Passwort an, und das Gerät prüft es selbst.",
+    "inBrowser": "Im Browser läuft ein offener Tab weiter, wenn die Verbindung abbricht. Um Recreatio ganz ohne Internet zu starten, nimm die App.",
+    "strict": "Dieses Gerät behält deinen Schlüssel nicht, also kann es auch keine Welt behalten. Wähle zuerst „Schlüssel auf diesem Gerät verwahrt“.",
+    "toSecurity": "Sicherheit und Schlüssel öffnen",
+    "fetching": "Die Welt wird gespeichert",
+    "part": {
+      "entries": "Wissen und Fragen",
+      "progress": "Dein Fortschritt",
+      "files": "Bilder und Töne",
+      "films": "Filme"
+    },
+    "entriesNow": "Neues wird gesucht",
+    "progressNow": "Deine Antworten werden geholt, wartende gesendet",
+    "filesNow": "{done} von {total}",
+    "waits": "Wartet",
+    "noFiles": "Keine Bilder oder Töne",
+    "here": "Gespeichert: {entries}, {files}, {size}.",
+    "checked": "Zuletzt geprüft {when}.",
+    "missing": {
+      "one": "{count} Datei gibt es nicht mehr.",
+      "other": "{count} Dateien gibt es nicht mehr."
+    },
+    "size": "{files}, {size}",
+    "films": {
+      "one": "Auch {count} Film",
+      "other": "Auch {count} Filme"
+    },
+    "filmsSize": {
+      "one": "Auch {count} Film ({size})",
+      "other": "Auch {count} Filme ({size})"
+    },
+    "keep": "Auf diesem Gerät behalten",
+    "check": "Nach Neuem sehen",
+    "drop": "Von diesem Gerät entfernen",
+    "dropTitle": "Diese Welt von diesem Gerät entfernen?",
+    "dropText": "Die Welt und dein Fortschritt bleiben, wie sie sind. Nur die gespeicherten Dateien gehen; ohne Internet kann die Welt dann unvollständig sein.",
+    "failed": "Die Welt konnte nicht vollständig gespeichert werden. Versuch es noch einmal.",
+    "openFirst": "Öffne diese Welt zuerst einmal, damit klar ist, welchen Teil du brauchst.",
+    "noNetwork": "Keine Internetverbindung. Was schon gespeichert ist, bleibt; versuch es später wieder, dann geht es dort weiter.",
+    "noRoom": "Auf diesem Gerät ist nicht genug Platz."
+  },
+  "count": {
+    "entries": {
+      "one": "{count} Eintrag",
+      "other": "{count} Einträge"
+    },
+    "files": {
+      "one": "{count} Datei",
+      "other": "{count} Dateien"
+    },
+    "answers": {
+      "one": "{count} Antwort",
+      "other": "{count} Antworten"
+    }
+  },
+  "storage": {
+    "title": "Speicher auf diesem Gerät",
+    "sub": "Kopien für schnelles Öffnen, Welten ohne Internet",
+    "searchHint": "offline Kopien Platz Cache leeren ohne Internet",
+    "lede": "Recreatio behält hier verschlüsselte Kopien, damit es sich sofort öffnet und auch ohne Internet etwas zeigt. Beim Abmelden werden sie gelöscht.",
+    "strict": "Dieses Gerät behält keine Kopien, weil auch dein Schlüssel nicht hier bleibt. Ändern kannst du das unter <a>Sicherheit und Schlüssel</a>.",
+    "worlds": "Welten auf diesem Gerät",
+    "world": "Eine Welt",
+    "remove": "Entfernen",
+    "noWorlds": "Keine Welt liegt ganz auf diesem Gerät. Öffne eine unter <a>Lernen</a> und wähle „Auf diesem Gerät behalten“.",
+    "copies": "Kopien auf Zeit",
+    "answers": "Bereiche, Gespräche und Listen",
+    "answersSub": "Was du zuletzt geöffnet hast",
+    "files": "Dateien",
+    "filesSub": "Bilder, Sprachnachrichten und Dateien der behaltenen Welten",
+    "all": "Alles zusammen, mit Wissensbasen und der App",
+    "clear": "Kopien auf Zeit löschen",
+    "clearHint": "Es geht nichts verloren: Beim Öffnen wird alles wieder geholt. Behaltene Welten bleiben.",
+    "clearOffline": "Ohne Internet lassen sich die Kopien nicht löschen — sie könnten nicht wieder geholt werden.",
+    "cleared": "Kopien auf Zeit gelöscht.",
+    "awayTitle": "Ohne Internet",
+    "away": "Die App auch ohne Internet öffnen",
+    "awayHint": "Nach der Anmeldung mit deinem Passwort siehst du, was zuletzt offen war: Gespräche, Kalender, Wissen.",
+    "awayByWorld": "Eingeschaltet, weil eine Welt auf diesem Gerät liegt.",
+    "awayPrice": "Das Gerät prüft dann dein Passwort selbst. Wer dein Gerät hat und an seinen Speicher kommt, könnte dort Passwörter ausprobieren — nimm ein langes.",
+    "awayFailed": "Das konnte nicht geändert werden. Prüfe deine Internetverbindung."
+  }
+}

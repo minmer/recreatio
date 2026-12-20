@@ -10,12 +10,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useT, type T } from '../core/i18n';
-import type { LibraryStore } from '../library/libraryStore';
+import type { LibraryStore, StoreScope } from '../library/libraryStore';
 import { Loading } from '../ui/Loading';
 import { classOfBase } from './classes/classes';
 import type { CogitaPart } from './parts';
 import { INDEX_KIND, partTowers, readWorldIndex, scopeFor, wantsPicker, type WorldIndex } from './worldIndex';
-import { askParts, classScope, keepParts, keptParts, partNeeds, partsScope, PARTS_PICK, peekIndex, validKept, type ScopeInfo } from './worldScope';
+import { askParts, classScope, keepParts, keptParts, partNeeds, partsScope, PARTS_PICK, peekIndex, scopeHere, validKept, type ScopeInfo } from './worldScope';
 
 /** Wie ein Teil heisst ("" — ohne Teil). */
 export const partName = (key: string, t: T): string => (key === '' ? t('cogitaParts.noPart') : key);
@@ -29,6 +29,15 @@ function indexInStore(store: LibraryStore): WorldIndex | null {
   return doc === undefined ? null : readWorldIndex(doc.data);
 }
 
+/** Die Teilwelt meiner Klasse, wie der Dienst sie jetzt sagt — nachgesehen, während die Abschrift schon offen ist. */
+async function classScopeNow(store: LibraryStore, libraryId: string): Promise<StoreScope | null> {
+  const area = await classOfBase(libraryId);
+  if (area === null) return null;
+  await store.sync();
+  const index = indexInStore(store);
+  return index === null ? null : classScope(index, store.all().filter((e) => e.kind === 'view'), area);
+}
+
 /**
  * DAS TOR VOR DER NAUKA EINER BAZA: `hold` — der Speicher gleicht noch nicht ab (`useLibraryStore(…, hold)`); `screen` — was statt der
  * Baza steht (prüfen, wählen). In der Wiedza (`part` knowledge) wird nie gefragt: dort lädt man das Ganze.
@@ -40,6 +49,20 @@ export function useWorldGate(store: LibraryStore | null, libraryId: string, writ
     if (store === null || gate.kind !== 'check') return undefined;
     let alive = true;
     void (async () => {
+      /*
+        2026-12-20 — ZUERST, WAS DIESES GERÄT WEISS (das Verzeichnis und die Klasse vom letzten Mal; liegt die ganze Welt hier, braucht es
+        keine Wahl): dann öffnet die Abschrift, ohne auf das Netz zu warten — und ohne Netz überhaupt.
+      */
+      const early = await scopeHere(store, libraryId, writes).catch(() => null);
+      if (!alive) return;
+      if (early !== null) {
+        indexRef.current = early.index;
+        if (early.scope !== null) store.setScope(early.scope);
+        setGate(GO);
+        /* Ein Schüler, dessen Klasse inzwischen eine andere Teilwelt hat: dann die. */
+        if (!writes) void classScopeNow(store, libraryId).then((scope) => { if (scope !== null && scope.key !== store.scopeKey) { store.setScope(scope); void store.sync().catch(() => undefined); } }, () => undefined);
+        return;
+      }
       try {
         const peek = await peekIndex(store);
         if (!alive) return;

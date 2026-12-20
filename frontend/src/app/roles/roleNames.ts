@@ -21,47 +21,50 @@ import { useEffect, useState } from 'react';
 import { calledFrom } from './called';
 import { kindName, type RoleCard } from '../workspace/desk';
 import { loadPerson, openMine } from '../account/person';
+import { keptFirst, type From } from '../core/copies';
 import { keysFor } from '../core/ringOf';
 import type { Who } from '../core/session';
 
 /* Ein Tab fragt einmal — und nach einer Minute wieder, falls jemand umbenannt hat. */
-const cache = new Map<string, { at: number; names: Promise<ReadonlyMap<string, string>> }>();
+const cache = new Map<string, { at: number; names: Promise<ReadonlyMap<string, string>>; done: boolean }>();
 const FRESH_MS = 60_000;
 
-/** Die lesbaren Namen aller Rollen dieses Kontos. Was nicht aufgeht, fehlt. */
-export function myRoleNames(who: Who): Promise<ReadonlyMap<string, string>> {
+/** Die lesbaren Namen aller Rollen dieses Kontos. Was nicht aufgeht, fehlt. 2026-12-20 — `'kept'`: aus den Abschriften dieses Geräts. */
+export function myRoleNames(who: Who, from: From = 'service'): Promise<ReadonlyMap<string, string>> {
   const held = cache.get(who.accountId);
-  if (held !== undefined && Date.now() - held.at < FRESH_MS) return held.names;
+  if (held !== undefined && Date.now() - held.at < FRESH_MS && (from === 'service' || held.done)) return held.names;
+  if (from === 'kept') return namesFrom(who, 'kept');
 
-  const names = (async () => {
-    const out = new Map<string, string>();
-    const { graph, ring } = await keysFor(who);
-    if (ring === null) return out;
-
-    for (const role of graph.roles) {
-      if (!ring.has(role.id)) continue;
-
-      let name = await ring.name(role.id);
-
-      if (role.kind === 'person') {
-        try {
-          const called = calledFrom(await openMine(role.id, ring, (await loadPerson(role.id)).values));
-          if (called !== null) name = called.name;
-        } catch {
-          // Keine eigenen Angaben — dann der Name der Rolle.
-        }
-      }
-
-      if (name !== null && name.trim() !== '') out.set(role.id, name.trim());
-    }
-
-    return out;
-  })();
-
-  cache.set(who.accountId, { at: Date.now(), names });
-  names.catch(() => cache.delete(who.accountId));
+  const names = namesFrom(who, 'service');
+  const mine = { at: Date.now(), names, done: false };
+  cache.set(who.accountId, mine);
+  names.then(() => { mine.done = true; }, () => cache.delete(who.accountId));
   return names;
 }
+
+async function namesFrom(who: Who, from: From): Promise<ReadonlyMap<string, string>> {
+  const { graph, ring } = await keysFor(who, from);
+  if (ring === null) return new Map();
+
+  /* Nebeneinander: jede Person kostet eine Frage, und hintereinander hielten sie alles auf, was Namen zeigt. */
+  const names = await Promise.all(graph.roles.filter((role) => ring.has(role.id)).map(async (role): Promise<readonly [string, string] | null> => {
+    let name = await ring.name(role.id);
+    if (role.kind === 'person') {
+      try {
+        const called = calledFrom(await openMine(role.id, ring, (await loadPerson(role.id, from)).values));
+        if (called !== null) name = called.name;
+      } catch {
+        // Keine eigenen Angaben — dann der Name der Rolle.
+      }
+    }
+    return name !== null && name.trim() !== '' ? [role.id, name.trim()] : null;
+  }));
+  return new Map(names.filter((one): one is readonly [string, string] => one !== null));
+}
+
+/** Dieselben Namen? (Dann bleibt die Ansicht stehen, wie sie ist.) */
+export const sameNames = (a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>): boolean =>
+  a === b || (a.size === b.size && [...a].every(([id, name]) => b.get(id) === name));
 
 /** Die Namen, sobald sie offen sind — bis dahin eine leere Liste. */
 export function useRoleNames(who: Who | null | undefined): ReadonlyMap<string, string> {
@@ -70,7 +73,7 @@ export function useRoleNames(who: Who | null | undefined): ReadonlyMap<string, s
   useEffect(() => {
     if (who === null || who === undefined) return;
     let alive = true;
-    void myRoleNames(who).then((found) => { if (alive) setNames(found); }).catch(() => undefined);
+    void keptFirst((from) => myRoleNames(who, from), (found) => { if (alive) setNames((had) => (sameNames(had, found) ? had : found)); }).catch(() => undefined);
     return () => { alive = false; };
   }, [who]);
 

@@ -5,6 +5,8 @@
  */
 
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { afterPaint, type AfterPaint } from '../core/afterPaint';
 import { appLang, rich, t, tFor, useT } from '../core/i18n';
 
 import { checkCard } from './cards';
@@ -21,6 +23,7 @@ import { GapAnswer } from './GapAnswer';
 import { OrderAnswer } from './OrderAnswer';
 import { MapView } from '../ui/geo/MapView';
 import { DEFAULT_POINT_MAP } from '../ui/geo/mapSpec';
+import { useExplainAhead } from './ahead';
 import { InteractiveAnswer, InteractiveReplay } from './InteractiveAnswer';
 import { givenValuesText, solutionText } from './interactive';
 import { datePartText, dateText, fieldText, fieldsOf, labelOf, readDate, richBlocks, type Entity } from './schema';
@@ -695,6 +698,22 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
   const [hinted, setHinted] = useState(0);
   const started = useMemo(() => Date.now(), [card.key, card.fingerprint]);
   useEffect(() => { setDone(null); setHinted(0); }, [card.key, card.fingerprint]);
+  /*
+    2026-12-20 (owner: "performance issues during answering the question") — THE VERDICT FIRST. The right answer is in the card; what took
+    long was everything that follows from an answer (progress, evidence for other cards, rewards, the map), done before the verdict was
+    painted. Now the verdict is painted, then the host does its accounting (`onAnswered`); „Dalej" and leaving do it at once if it still
+    waits — `flushSync`, so the host's next state is there when its newest `onNext` runs.
+  */
+  const accounting = useRef<AfterPaint | null>(null);
+  useEffect(() => () => accounting.current?.flush(), []);
+  const onNextNow = useRef(onNext);
+  onNextNow.current = onNext;
+  const goNext = useCallback(() => {
+    if (accounting.current?.waiting === true) flushSync(() => accounting.current?.flush());
+    onNextNow.current?.();
+  }, []);
+  /* 2026-12-20 — was unter dem Urteil stehen wird (die Erklärung mit ihren Dateien), holt sie, solange noch nachgedacht wird. */
+  useExplainAhead(card);
   const hints = card.hints ?? [];
   /*
     2026-11-05 (Prompt 17) — WOHER DIE ANTWORT KAM (der gedrückte Knopf, das Feld): von dort steigt „+N" zum Zähler auf
@@ -757,11 +776,12 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
         </div>
       )}
       {/* Die Antwort bleibt, wo sie war — gesperrt, mit ihren Marken; „Sprawdź” wird an seiner Stelle „Dalej” (2026-10-31). */}
-      <AnswerInput card={card} autoFocus={autoFocus} lang={L} {...(done === null ? {} : { reveal: done })} onNext={onNext} nextLabel={nextLabel} onSubmit={(given) => {
+      <AnswerInput card={card} autoFocus={autoFocus} lang={L} {...(done === null ? {} : { reveal: done })} onNext={onNext === undefined ? undefined : goNext} nextLabel={nextLabel} onSubmit={(given) => {
         noteAnswerSource(pressed.current?.isConnected === true ? pressed.current : document.activeElement, card.key);
         const outcome = withHints(checkCard(card, given, rule), hinted, HINT_COST);
+        const ms = Date.now() - started;
         setDone({ outcome, given });
-        onAnswered(outcome, given, Date.now() - started);
+        accounting.current = afterPaint(() => onAnswered(outcome, given, ms));
       }} />
       {onSkip !== undefined && done === null && (
         <div className="cg-skip-row">

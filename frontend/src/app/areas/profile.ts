@@ -16,6 +16,7 @@
 
 import { aad, Field, fromBase64Url, openText, sealText, toBase64Url } from '../core/crypto';
 import type { Ring } from '../core/keys';
+import { callFrom, type From } from '../core/copies';
 import { t } from '../core/i18n';
 import { call } from '../core/session';
 import { areaKeys, newestKey } from '../chat/chat';
@@ -192,8 +193,8 @@ export interface ImportKey {
   readonly updatedAt: string;
 }
 
-export const loadImportKeys = (areaId: string): Promise<{ keys: readonly ImportKey[] }> =>
-  call(`/workspace/area/${encodeURIComponent(areaId)}/import-keys`);
+export const loadImportKeys = (areaId: string, from: From = 'service'): Promise<{ keys: readonly ImportKey[] }> =>
+  callFrom(from, `/workspace/area/${encodeURIComponent(areaId)}/import-keys`);
 
 export const saveImportKeys = (
   areaId: string, keys: readonly { kind: ImportKeyKind; key: string; refId?: string | null; refText?: string | null; remove?: boolean }[]

@@ -25,6 +25,7 @@ import { certificateValue } from './access';
 import {
   aad, Field, fromBase64Url, KEY_SIZE, signCanonical, toBase64Url, unwrapKey, wrapKey
 } from '../core/crypto';
+import { callFrom, type From } from '../core/copies';
 import { newId } from '../core/ids';
 import type { Ring, SealedRole } from '../core/keys';
 import { t } from '../core/i18n';
@@ -229,8 +230,8 @@ export function areaPath(
   };
 }
 
-export const loadAreas = (): Promise<{ areas: readonly AreaRow[] }> =>
-  call<{ areas: readonly AreaRow[] }>('/workspace/areas');
+export const loadAreas = (from: From = 'service'): Promise<{ areas: readonly AreaRow[] }> =>
+  callFrom<{ areas: readonly AreaRow[] }>(from, '/workspace/areas');
 
 export const loadMembers = (areaId: string): Promise<{ areaId: string; members: readonly Member[] }> =>
   call(`/workspace/area/${encodeURIComponent(areaId)}/members`);
@@ -348,9 +349,19 @@ interface SealedEpoch {
  * übergangen, wie im Bund: ein einzelner kaputter Eintrag darf nicht dazu
  * führen, dass ein Bereich aussieht, als hielte man ihn gar nicht.
  */
-export async function myEpochKeys(ring: Ring, areaId: string): Promise<Map<number, Uint8Array>> {
-  const { keys } = await call<{ keys: readonly SealedEpoch[] }>(
-    `/workspace/area/${encodeURIComponent(areaId)}/keys`);
+/**
+ * 2026-12-20 — DIE SCHLÜSSEL ZUM ÖFFNEN dieser Epochen: der Schlüssel einer Epoche ändert sich nie, also genügt die Abschrift dieses
+ * Geräts, wenn sie alle hat — sonst der Dienst. Zum VERSIEGELN gilt immer der Dienst (`myEpochKeys`): nur er kennt die jüngste.
+ */
+export async function epochKeysFor(ring: Ring, areaId: string, epochs: readonly number[]): Promise<Map<number, Uint8Array>> {
+  const kept = await myEpochKeys(ring, areaId, 'kept').catch(() => null);
+  return kept !== null && epochs.every((one) => kept.has(one)) ? kept : myEpochKeys(ring, areaId);
+}
+
+export const areaKeysPath = (areaId: string): string => `/workspace/area/${encodeURIComponent(areaId)}/keys`;
+
+export async function myEpochKeys(ring: Ring, areaId: string, from: From = 'service'): Promise<Map<number, Uint8Array>> {
+  const { keys } = await callFrom<{ keys: readonly SealedEpoch[] }>(from, areaKeysPath(areaId));
 
   const out = new Map<number, Uint8Array>();
 

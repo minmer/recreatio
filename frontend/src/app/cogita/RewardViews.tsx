@@ -21,7 +21,7 @@ import { viewPath } from '../routes';
 import { later } from '../ui/later';
 import { motionLevel } from '../ui/motion';
 import { baseLang, rewardWords, type RewardWords } from './lang';
-import type { Learner } from './learn';
+import type { Learner, Progress } from './learn';
 import { motionWords, type MotionWords } from './motionWords';
 import { answerSource, flyPoints } from './rewardBus';
 import { mapExtra, mapMeasuresOf } from './mapMeasures';
@@ -63,13 +63,14 @@ interface Fresh {
  * bekannt — gefeiert wird nur, was danach kommt. Jede Minute neu gerechnet (ein neuer Tag, eine Serie in Gefahr); mit
  * Konto oder Platz holt `live` alle 30 s, was andere Geräte sandten.
  */
-export function useRewards(learner: Learner | null, rules: RewardRules, { keys, rename, live = false }: { keys?: ReadonlySet<string>; rename?: (key: string) => string; live?: boolean } = {}): { readonly state: RewardState | null; readonly fresh: Fresh } {
-  const answers = learner?.progress.answers ?? null;
+export function useRewards(learner: Learner | null, rules: RewardRules, { keys, rename, live = false, progress: shown }: { keys?: ReadonlySet<string>; rename?: (key: string) => string; live?: boolean; /** 2026-12-20 — der Stand, der gezeigt wird (eine verdeckte Karte hält ihren, `useProgress.ts`); sonst der jetzige. */ progress?: Progress } = {}): { readonly state: RewardState | null; readonly fresh: Fresh } {
+  const progress = learner === null ? undefined : shown ?? learner.progress;
+  const answers = progress?.answers ?? null;
   /*
     2026-11-05 (Prompt 17) — die Abzeichen der Karte: wann sie kamen, steht in den Werten des Lernenden (`~award.*`); was die
     Karte zuletzt mass (Gebiete, Anteil, Tage ohne Rückstand), in diesem Browser (`mapMeasures.ts`).
   */
-  const values = learner?.progress.values;
+  const values = progress?.values;
   const awarded = useMemo(() => awardsOf(values), [values]);
   const cgx = useContext(CogitaContext);
   const libId = cgx?.lib.libraryId ?? null;

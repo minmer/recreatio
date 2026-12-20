@@ -1,0 +1,65 @@
+{
+  "ready": "Everything is loaded.",
+  "failedNow": "Not loaded: {phase}",
+  "retry": "Try again",
+  "offline": "No network — the copies kept on this device are used.",
+  "took": "{s} s",
+  "status": {
+    "wait": "waiting",
+    "now": "loading now",
+    "done": "done",
+    "failed": "failed",
+    "skip": "not needed"
+  },
+  "start": {
+    "title": "Opening the workspace",
+    "desk": "Your roles and pages",
+    "deskNow": "Fetching your roles and pages"
+  },
+  "keys": {
+    "title": "Your keys",
+    "now": "Opening your keys",
+    "done": "Open"
+  },
+  "chats": {
+    "title": "Loading the conversations",
+    "list": "Conversations",
+    "listNow": "Fetching the list of conversations",
+    "listWait": "Waits for your keys"
+  },
+  "room": {
+    "title": "Loading the conversation",
+    "chat": "The conversation",
+    "chatNow": "Fetching who takes part, and its keys",
+    "chatDone": "Here",
+    "chatWait": "Waits for your keys",
+    "messages": "Messages",
+    "messagesNow": "Fetching the last messages",
+    "messagesWait": "Waits for the conversation",
+    "opening": "Opening messages {done} / {total}"
+  },
+  "modules": {
+    "title": "Loading the modules",
+    "areas": "Areas",
+    "areasNow": "Fetching your areas",
+    "areasDone": "Areas: {count}",
+    "list": "Modules",
+    "listNow": "Fetching the modules and opening their names",
+    "forms": "Forms",
+    "formsNow": "Fetching the forms and opening their names",
+    "formsTitle": "Loading the forms"
+  },
+  "form": {
+    "title": "Loading the form",
+    "questions": "Questions",
+    "questionsNow": "Fetching the questions",
+    "questionsDone": "Questions: {count}",
+    "labels": "Texts",
+    "labelsNow": "Opening the texts of the questions",
+    "labelsWait": "Waits for the questions and your keys",
+    "answers": "Answers"
+  },
+  "areas": {
+    "title": "Loading the areas"
+  }
+}

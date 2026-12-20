@@ -12,6 +12,7 @@
  */
 
 import type { Entry, LibraryStore, StoreScope } from '../library/libraryStore';
+import { classOfBase } from './classes/classes';
 import { readView } from './views';
 import { classTowers, INDEX_KIND, partTowers, readWorldIndex, scopeFor, type WorldIndex } from './worldIndex';
 
@@ -42,10 +43,20 @@ export interface IndexPeek {
   readonly full: boolean;
 }
 
-export async function peekIndex(store: LibraryStore): Promise<IndexPeek> {
-  const { entries, full } = await store.peek([INDEX_KIND, 'view']);
+const peeked = (entries: readonly Entry[], full: boolean): IndexPeek => {
   const doc = entries.find((e) => e.kind === INDEX_KIND);
   return { index: doc === undefined ? null : readWorldIndex(doc.data), views: entries.filter((e) => e.kind === 'view'), full };
+};
+
+export async function peekIndex(store: LibraryStore): Promise<IndexPeek> {
+  const { entries, full } = await store.peek([INDEX_KIND, 'view']);
+  return peeked(entries, full);
+}
+
+/** 2026-12-20 — dasselbe, wie dieses Gerät es vom letzten Mal hat; `null`: noch nie geholt. */
+export async function keptIndex(store: LibraryStore): Promise<IndexPeek | null> {
+  const entries = await store.peekKept([INDEX_KIND, 'view']);
+  return entries === null ? null : peeked(entries, false);
 }
 
 function scopeWith(index: WorldIndex, inside: ReadonlySet<string>, via: ScopeInfo['via'], parts: readonly string[], key: string): StoreScope {
@@ -88,7 +99,8 @@ export function classPlan(areaId: string): { readonly key: string; readonly appl
   return {
     key: `class:${areaId.toLowerCase()}`,
     apply: async (store) => {
-      const peek = await peekIndex(store).catch(() => null);
+      /* 2026-12-20 — zuerst, was dieses Gerät davon hat; eine andere Teilwelt seither merkt der Abgleich (`followClass`). */
+      const peek = await keptIndex(store).catch(() => null) ?? await peekIndex(store).catch(() => null);
       if (peek === null || peek.full || peek.index === null) return;
       const scope = classScope(peek.index, peek.views, areaId);
       if (scope !== null) store.setScope(scope);
@@ -106,6 +118,27 @@ export function followClass(store: LibraryStore, areaId: string): boolean {
   if (next?.key === store.scopeKey) return false;
   store.setScope(next);
   return true;
+}
+
+/**
+ * 2026-12-20 — DIE WAHL AUS DEM, WAS DIESES GERÄT HAT (das Verzeichnis und die Klasse vom letzten Mal, die gemerkten Teile; liegt die
+ * ganze Welt hier, braucht es keine Wahl). `null`: es weiss zu wenig — der Dienst sagt es. Vom Tor der Nauka (`WorldParts.tsx`) und
+ * von der Welt auf dem Gerät (`worldOffline.ts`).
+ */
+export async function scopeHere(store: LibraryStore, libraryId: string, writes: boolean): Promise<{ readonly index: WorldIndex | null; readonly scope: StoreScope | null } | null> {
+  const choice = keptParts(libraryId);
+  const [peek, whole] = await Promise.all([keptIndex(store).catch(() => null), store.hasCopy()]);
+  const index = peek?.index ?? null;
+  if (!writes && peek !== null && index !== null) {
+    const area = await classOfBase(libraryId, 'kept');
+    const scope = area === null ? null : classScope(index, peek.views, area);
+    if (scope !== null) return { index, scope };
+  }
+  if (choice !== null && choice !== 'all') {
+    const parts = index === null ? null : validKept(index, choice);
+    return index === null || parts === null || parts === 'all' ? null : { index, scope: partsScope(index, parts) };
+  }
+  return whole || (peek !== null && index === null) ? { index, scope: null } : null;
 }
 
 /* -- Gemerkt je Gerät und Baza ------------------------------------------------------------------------------------------------- */

@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react';
 import { useT } from '../../core/i18n';
 import { TexText } from '../../ui/tex/Tex';
 import { answerSignals } from '../adaptive';
+import { useCardsAhead } from '../ahead';
 import { CardFace } from '../CardFace';
 import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
@@ -79,6 +80,7 @@ function QuestionsRun({ questions, lib, cards, learner, via, report, onDone }: {
   const list = useMemo(() => questions.map((q) => cards.find((c) => c.key === q || c.question === q)).filter((c): c is Card => c !== undefined), [questions, cards]);
   const [at, setAt] = useState(0);
   const card = list[at];
+  useCardsAhead(() => list.slice(at + 1, at + 4), at);
   if (list.length === 0) return <MissingItem onDone={onDone} />;
   if (card === undefined) return null;
   return (

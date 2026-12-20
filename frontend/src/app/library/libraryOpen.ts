@@ -23,6 +23,7 @@ import { useEffect, useState } from 'react';
 
 import { areaReader, type AreaReader } from '../areas/areaRead';
 import { fromBase64Url } from '../core/crypto';
+import { ringHere } from '../core/ringOf';
 import { carryLinks, whoIsThere } from '../core/session';
 import { heldProofs } from '../links/linkAccess';
 import { heldLinks } from '../links/linkKeep';
@@ -30,7 +31,7 @@ import { libraryWhere, loadEntries, loadLibraries, loadOpen, loadPublicKeyAt, lo
 import { seatsToTry, unlockSeat } from '../seats/seatUnlock';
 import { fieldRefs, type LibEntry } from './libraryKinds';
 import { refsOf } from './refIndex';
-import { readOnlyStore, type LibraryStore } from './libraryStore';
+import { accountStore, libraryCacheOn, readOnlyStore, type LibraryStore } from './libraryStore';
 import { TEXT_KINDS } from './sourceText';
 
 let reader: AreaReader | null = null;
@@ -84,13 +85,27 @@ export function pageLibrary(libraryId: string, plan?: PagePlan): Promise<Library
   return found;
 }
 
+/**
+ * 2026-12-20 — ANGEMELDET, und die eigene Liste nennt die Bibliothek: gelesen wird als Mitglied, mit der Abschrift dieses Geräts
+ * (`libraryStore.ts`) — ohne zuerst nach dem öffentlichen Weg zu fragen. `null`: die Wege unten.
+ */
+async function ofAccount(libraryId: string): Promise<LibraryStore | null> {
+  const ring = ringHere();
+  if (ring === null || !libraryCacheOn()) return null;
+  const row = (await loadLibraries('kept')).libraries.find((l) => l.libraryId.toLowerCase() === libraryId.toLowerCase());
+  return row === undefined ? null : accountStore(ring, row);
+}
+
 async function openOne(libraryId: string, plan?: PagePlan): Promise<LibraryStore | null> {
   let open = false;
-  let store: LibraryStore | null = null;
+  let store: LibraryStore | null = await ofAccount(libraryId).catch(() => null);
+  const mine = store !== null;
 
   /* Der öffentliche Weg: die erste Antwort dient gleich als erster Abgleich. */
-  const first = await loadOpen(libraryId, null).catch(() => null);
-  if (first !== null) {
+  const first = mine ? null : await loadOpen(libraryId, null).catch(() => null);
+  if (mine) {
+    /* schon da */
+  } else if (first !== null) {
     open = true;
     let pending: OpenRead | null = first;
     store = readOnlyStore({ libraryId, areaId: first.areaId }, async (since, ids, kinds) => {
@@ -113,12 +128,13 @@ async function openOne(libraryId: string, plan?: PagePlan): Promise<LibraryStore
     }
   }
 
+  if (store === null) return null;
   store.setPeers(pagePeers);
   const readyKey = plan === undefined ? libraryId : `${libraryId}|${plan.key}`;
   ready.set(readyKey, store);
   try {
     if (plan !== undefined && !open) await plan.apply(store);
-    await store.sync();
+    await store.ready();
   } catch {
     ready.delete(readyKey);
     return null;

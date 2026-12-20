@@ -1,0 +1,93 @@
+{
+  "world": {
+    "button": {
+      "off": "Keep on this device",
+      "on": "On this device",
+      "busy": "Saving…",
+      "part": "Saving… {n}%"
+    },
+    "title": "This world on this device",
+    "what": "Everything this world needs is saved on this device: its knowledge and questions, its pictures and sounds, and your progress. It then opens at once, and you can learn without the internet. When there is a connection, only new things are fetched and your answers are sent.",
+    "inApp": "This also works after a restart without the internet: you sign in with your password, and the device checks it itself.",
+    "inBrowser": "In the browser, an open tab keeps working when the connection fails. To start Recreatio without the internet, use the app.",
+    "strict": "This device does not keep your key, so it cannot keep a world either. Choose “Key kept on this device” first.",
+    "toSecurity": "Open Security and keys",
+    "fetching": "Saving the world",
+    "part": {
+      "entries": "Knowledge and questions",
+      "progress": "Your progress",
+      "files": "Pictures and sounds",
+      "films": "Films"
+    },
+    "entriesNow": "Checking for new things",
+    "progressNow": "Fetching your answers and sending those that waited here",
+    "filesNow": "{done} of {total}",
+    "waits": "Waits",
+    "noFiles": "No pictures or sounds",
+    "here": "Saved: {entries}, {files}, {size}.",
+    "checked": "Last checked {when}.",
+    "missing": {
+      "one": "{count} file no longer exists.",
+      "other": "{count} files no longer exist."
+    },
+    "size": "{files}, {size}",
+    "films": {
+      "one": "Also {count} film",
+      "other": "Also {count} films"
+    },
+    "filmsSize": {
+      "one": "Also {count} film ({size})",
+      "other": "Also {count} films ({size})"
+    },
+    "keep": "Keep on this device",
+    "check": "Check for new things",
+    "drop": "Remove from this device",
+    "dropTitle": "Remove this world from this device?",
+    "dropText": "The world and your progress stay as they are. Only the saved files go; without the internet the world may then be incomplete.",
+    "failed": "The world could not be saved completely. Try again.",
+    "openFirst": "Open this world once first, so that it is clear which part of it you need.",
+    "noNetwork": "No internet connection. What is already saved stays; try again later and it continues from there.",
+    "noRoom": "There is not enough space on this device."
+  },
+  "count": {
+    "entries": {
+      "one": "{count} entry",
+      "other": "{count} entries"
+    },
+    "files": {
+      "one": "{count} file",
+      "other": "{count} files"
+    },
+    "answers": {
+      "one": "{count} answer",
+      "other": "{count} answers"
+    }
+  },
+  "storage": {
+    "title": "Storage on this device",
+    "sub": "Copies for fast opening, worlds without the internet",
+    "searchHint": "offline copies space cache clear without internet",
+    "lede": "Recreatio keeps encrypted copies here so that it opens at once and still shows something without the internet. Signing out removes them.",
+    "strict": "This device keeps no copies, because your key is not kept here either. You can change this in <a>Security and keys</a>.",
+    "worlds": "Worlds on this device",
+    "world": "A world",
+    "remove": "Remove",
+    "noWorlds": "No world is kept completely on this device. Open one in <a>Learning</a> and choose “Keep on this device”.",
+    "copies": "Temporary copies",
+    "answers": "Areas, conversations and lists",
+    "answersSub": "What you opened last",
+    "files": "Files",
+    "filesSub": "Pictures, voice messages and files of the kept worlds",
+    "all": "Everything together, with knowledge bases and the app",
+    "clear": "Clear temporary copies",
+    "clearHint": "Nothing is lost: it is fetched again when you open it. Kept worlds stay.",
+    "clearOffline": "Without the internet the copies cannot be cleared — they could not be fetched again.",
+    "cleared": "Temporary copies cleared.",
+    "awayTitle": "Without the internet",
+    "away": "Open the app without the internet",
+    "awayHint": "After signing in with your password you see what was opened last: conversations, calendar, knowledge.",
+    "awayByWorld": "On, because a world is kept on this device.",
+    "awayPrice": "The device then checks your password itself. Someone who has your device and gets into its storage could try out passwords there — choose a long one.",
+    "awayFailed": "This could not be changed. Check your internet connection."
+  }
+}

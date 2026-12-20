@@ -37,6 +37,8 @@ import {
 import type { AudienceForm, AudienceMode } from '../areas/audience';
 import { newId } from '../core/ids';
 import type { Ring, SealedRole } from '../core/keys';
+import { callFrom, dropKeptExcept, wasCopy, type From } from '../core/copies';
+import { areaKeysPath } from '../areas/area';
 import { forgetNameKeys, openFormNames, openSeatName } from '../core/names';
 import { call, WorkspaceError } from '../core/session';
 import { t } from '../core/i18n';
@@ -177,8 +179,10 @@ export interface SealedVersion {
 /* -- Der Dienst ------------------------------------------------------------ */
 
 /** Die Rozmowy — 0097: der Name des Menschen einer Rozmowa mit einem Platz kommt versiegelt und wird hier geöffnet. */
-export async function loadChats(): Promise<{ chats: readonly ChatRow[] }> {
-  const got = await call<{ chats: readonly ChatRow[] }>('/workspace/chats');
+export async function loadChats(from: From = 'service'): Promise<{ chats: readonly ChatRow[] }> {
+  const got = await callFrom<{ chats: readonly ChatRow[] }>(from, '/workspace/chats');
+  /* 2026-12-20 — eine Rozmowa, die es für mich nicht mehr gibt: auch ihre Abschriften gehen von diesem Gerät. */
+  if (from === 'service' && !wasCopy('/workspace/chats')) void dropKeptExcept('/workspace/chat/', got.chats.map((one) => one.chatId)).catch(() => undefined);
   return { chats: await Promise.all(got.chats.map(async (chat) => chat.seatId == null ? chat : {
     ...chat,
     seatName: await openSeatName({ seatId: chat.seatId, areaId: chat.seatAreaId, nameSealed: chat.seatNameSealed, nameEpoch: chat.seatNameEpoch })
@@ -194,8 +198,14 @@ export async function openChatNames<T extends Pick<ChatDetail, 'seats' | 'forms'
   };
 }
 
-export const loadChat = async (chatId: string): Promise<ChatDetail> =>
-  openChatNames(await call<ChatDetail>(`/workspace/chat/${encodeURIComponent(chatId)}`));
+export const chatPath = (chatId: string): string => `/workspace/chat/${encodeURIComponent(chatId)}`;
+
+export const loadChat = async (chatId: string, from: From = 'service'): Promise<ChatDetail> =>
+  openChatNames(await callFrom<ChatDetail>(from, chatPath(chatId)));
+
+/** 2026-12-20 — die letzte Seite der Nachrichten: die eine, von der dieses Gerät eine Abschrift hält. */
+export const lastMessages = (chatId: string, from: From = 'service'): Promise<{ messages: readonly SealedMessage[]; asOf?: string }> =>
+  callFrom(from, `${chatPath(chatId)}/messages`);
 
 export const loadMessages = (
   chatId: string, page: { before?: string; after?: string; changed?: string; beforeId?: string; afterId?: string; limit?: number } = {}
@@ -269,10 +279,13 @@ const nameAad = (areaId: string, roleId: string) =>
 
 /** Die Schlüssel eines Bereichs, einmal je Tab ausgepackt — der RSA-Schritt ist der teure. */
 const keyCache = new Map<string, Promise<Map<number, Uint8Array>>>();
+/** 2026-12-20 — was schon ausgepackt ist (vom Dienst), und was die Abschrift ergab (`areaKeysFor`). */
+const keysHere = new Map<string, Map<number, Uint8Array>>();
+const keptKeys = new Map<string, Promise<Map<number, Uint8Array> | null>>();
 
 /** Bei der Abmeldung: die Schlüssel des einen gehören nicht in die Karte des nächsten. */
 export function forgetAreaKeys(): void {
-  keyCache.clear();
+  keyCache.clear(); keysHere.clear(); keptKeys.clear();
   /* 0097 — und die, mit denen Namen aufgehen. */
   forgetNameKeys();
 }
@@ -283,10 +296,36 @@ export function areaKeys(ring: Ring, areaId: string, fresh = false): Promise<Map
     found = myEpochKeys(ring, areaId);
     keyCache.set(areaId, found);
     const mine = found;
-    mine.catch(() => { if (keyCache.get(areaId) === mine) keyCache.delete(areaId); });
+    /* Ohne Netz kam die Antwort aus der Abschrift: zum Lesen gut, gemerkt wird sie hier nicht — sonst versiegelte später jemand unter einer alten Epoche. */
+    mine.then((keys) => {
+      if (keyCache.get(areaId) !== mine) return;
+      if (wasCopy(areaKeysPath(areaId))) keyCache.delete(areaId); else keysHere.set(areaId, keys);
+    }, () => { if (keyCache.get(areaId) === mine) keyCache.delete(areaId); });
   }
   return found;
 }
+
+/**
+ * 2026-12-20 — DIE SCHLÜSSEL ZUM LESEN dieser Epochen, so schnell es geht: was dieser Tab schon hat, sonst die Abschrift dieses Geräts
+ * (der Schlüssel einer Epoche ändert sich nie), sonst der Dienst. Nie zum Versiegeln: die jüngste Epoche kennt nur `areaKeys`.
+ */
+export async function areaKeysFor(ring: Ring, areaId: string, epochs: readonly number[]): Promise<Map<number, Uint8Array>> {
+  const here = keysHere.get(areaId);
+  if (here !== undefined) return here;
+  let kept = keptKeys.get(areaId);
+  if (kept === undefined) {
+    kept = myEpochKeys(ring, areaId, 'kept').catch(() => null);
+    keptKeys.set(areaId, kept);
+    const mine = kept;
+    void mine.then((keys) => { if (keys === null && keptKeys.get(areaId) === mine) keptKeys.delete(areaId); });
+  }
+  const found = await kept;
+  return found !== null && epochs.every((one) => found.has(one)) ? found : areaKeys(ring, areaId);
+}
+
+/** Der Schlüssel EINER Epoche, zum Lesen (`areaKeysFor`). `undefined`: dieses Konto hat ihn nicht. */
+export const areaKeyAt = async (ring: Ring, areaId: string, epoch: number): Promise<Uint8Array | undefined> =>
+  (await areaKeysFor(ring, areaId, [epoch])).get(epoch);
 
 /**
  * DIE CHATSCHLÜSSEL, aus denen des Bereichs abgeleitet — je Epoche einer.

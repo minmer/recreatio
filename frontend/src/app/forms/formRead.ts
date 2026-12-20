@@ -11,7 +11,7 @@
  * hergibt, lässt nur seine eigenen Fragen und Antworten zu.
  */
 
-import { loadPublicKey, myEpochKeys } from '../areas/area';
+import { epochKeysFor, loadPublicKey } from '../areas/area';
 import { fromBase64Url } from '../core/crypto';
 import { asked, loadFields, openFields, takenOff, type OpenField } from './form';
 import { loadRegistrations, readAcross, rewrapToOffice, type IntakeKey, type Submission } from './submissions';
@@ -42,7 +42,7 @@ export interface ReadForm {
 /** Ein Epochenschlüssel — aus der Zuteilung, sonst der veröffentlichte, wenn die Epoche stimmt. */
 async function epochKey(ring: Ring, areaId: string, epoch: number): Promise<Uint8Array | undefined> {
   try {
-    const held = (await myEpochKeys(ring, areaId)).get(epoch);
+    const held = (await epochKeysFor(ring, areaId, [epoch])).get(epoch);
     if (held !== undefined) return held;
   } catch {
     // Keine Zuteilung — dann vielleicht offen.

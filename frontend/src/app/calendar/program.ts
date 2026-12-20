@@ -8,7 +8,7 @@
 
 import { loadPublicKey } from '../areas/area';
 import { emptyTexts, itemFieldAad, putText, type ItemTexts, type SealedField } from './calendar';
-import { areaKeys } from '../chat/chat';
+import { areaKeyAt } from '../chat/chat';
 import { fromBase64Url, openText } from '../core/crypto';
 import { heldAreaKey, heldProofs } from '../links/linkAccess';
 import type { Ring } from '../core/keys';
@@ -66,7 +66,7 @@ export async function openProgram(rows: readonly ProgramRow[], ring: Ring | null
   const publicKeys = new Map<string, Promise<{ epoch: number; key: Uint8Array } | null>>();
   const keyOf = async (areaId: string, epoch: number): Promise<Uint8Array | null> => {
     if (ring !== null) {
-      const mine = (await areaKeys(ring, areaId).catch(() => new Map<number, Uint8Array>())).get(epoch);
+      const mine = await areaKeyAt(ring, areaId, epoch).catch(() => undefined);
       if (mine !== undefined) return mine;
     }
     if (!publicKeys.has(areaId)) {

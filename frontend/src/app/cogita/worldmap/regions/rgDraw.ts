@@ -286,6 +286,8 @@ export interface RouteMark {
   readonly checkpoints: readonly { readonly x: number; readonly y: number }[];
   /** Round 5: a small flag at its start (no symbol of its own is drawn there at this level) — never an unexplained line. */
   readonly sign?: boolean;
+  /** Owner 2026-12-20: the learner still lacks required towers of this story (`rgLayers.storyWaits`) — its man sits and waits. */
+  readonly waits?: { readonly done: number; readonly total: number };
 }
 
 /** Round 5 — where routes are on the screen (hover, taps): their start flags and their segments. */

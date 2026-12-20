@@ -104,6 +104,7 @@
     "badge": "odznaka — opanowane (pełne), odkryte (połowa), nieodkryte (pierścień): trzy części, razem 100%; dalej blaknące, laboratoria, trasy, ścieżki",
     "relief": "wysokość — to, co leży pod tematem: niziny przy Starcie = podstawy, wyżyny = tematy z wieloma wymaganiami (dla wszystkich tak samo); region widać jako masyw",
     "ready": "jasna kropka — gotowa do ataku (wszystko pod spodem zdobyte)",
+    "storyMen": "ludzie opowieści — kto idzie: wiesz już wszystko, czego potrzebuje jego opowieść, strzałka mówi, że możesz za nim pójść; kto siedzi przy drodze: czegoś jeszcze brakuje, kliknij go, żeby zobaczyć czego",
     "helpers": "mur wokół wybranej wieży albo środka wybranego regionu: każdy człowiek przychodzi z wieży pod spodem albo z tego regionu, której jeszcze nie masz, i buduje swoją część pierścienia – między dwoma słupkami. Im więcej wież jeszcze brakuje, tym wyższy mur i tym więcej pierścieni; jasny kamień: już zaczęta. Zdobądź jego wieżę, a on już nie przyjdzie",
     "roleStructure": "szaroniebieski — teren, regiony, wymagania, drogi samodzielnej nauki (cicho)",
     "roleChain": "jaśniejszy szaroniebieski — na czym stoi wybrana wieża (ciągła), co na niej buduje (przerywana)",
@@ -344,6 +345,10 @@
   },
   "walker": {
     "label": "Opowieść: {name}",
-    "start": "Rozpocznij"
+    "start": "Rozpocznij",
+    "waits": "Opowieść: {name} — jeszcze czeka",
+    "lacks": "Do zrozumienia brakuje ci jeszcze: {list}",
+    "first": "Najpierw: {name}",
+    "look": "Zobacz opowieść"
   }
 }

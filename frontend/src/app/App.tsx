@@ -21,10 +21,14 @@ import {
   type Address
 } from './routes';
 import { forget as forgetState } from './core/prefs';
-import { useShell } from './cogita/classes/shellChoice';
+import { shellSeenHere, useShell } from './cogita/classes/shellChoice';
+import { resetAhead } from './core/ahead';
+import { callFrom, forgetCopies, openCopies } from './core/copies';
+import { knownDevice } from './core/kept';
+import { onReach, reachable } from './core/reach';
 import { keepFromAddress } from './seats/seatKeep';
 import { heldLinks, keepLinkFromAddress } from './links/linkKeep';
-import { keepsKey, sessionNow, signOut, type Who } from './core/session';
+import { askKeptAhead, keepsKey, knowWho, sessionNow, signOut, type Who } from './core/session';
 import { awayNow, onAway, refreshAway, resumeAway } from './core/away';
 import { PublicPage } from './pages/PublicPage';
 import { forgetLoadedPageKeys } from './pages/page';
@@ -41,9 +45,11 @@ import { isClassMember, onClassMember } from './cogita/classes/classMember';
  * eines Links. Eine Seite der Pfarrei lud bis hierher den ganzen Arbeitsplatz
  * mit, bevor sie etwas zeigte.
  */
-const WorkspaceShell = lazy(() => import('./shell/WorkspaceShell'));
+const loadWorkspaceShell = () => import('./shell/WorkspaceShell');
+const loadLearnerShell = () => import('./shell/LearnerShell');
+const WorkspaceShell = lazy(loadWorkspaceShell);
 /* 2026-11-22 — die kleine Werkstatt (nur die Nauka) für wer über den QR-Code einer Klasse ein Konto anlegte. */
-const LearnerShell = lazy(() => import('./shell/LearnerShell'));
+const LearnerShell = lazy(loadLearnerShell);
 /* 2026-11-22 — die Seite einer Klasse ohne Anmeldung: hierher führt ihr QR-Code. */
 const ClassPage = lazy(() => import('./cogita/classes/ClassPage').then((m) => ({ default: m.ClassPage })));
 /* 2026-12-06 — die Wache: eine Sitzung meiner Klasse, die beginnt, öffnet sich über jeder Seite. */
@@ -68,6 +74,20 @@ const SMS_WAIT = 2500;
 const SMS_STEP = 1500;
 /** 2026-10-28 — ohne Netz: so oft wird von selbst nachgesehen, ob es zurück ist (dazu beim Ereignis `online`). */
 const RETRY = 15000;
+
+/** 2026-12-20 — dasselbe Konto wie zuvor: dann bleibt `who` dasselbe Ding, und keine Ansicht lädt neu, nur weil die Adresse wechselte. */
+const sameWho = (a: Who, b: Who): boolean =>
+  a.accountId === b.accountId && a.loginId === b.loginId && a.masterKeySealed === b.masterKeySealed && a.keyKeeping === b.keyKeeping;
+
+/**
+ * 2026-12-20 — WAS GLEICH GEBRAUCHT WIRD, GLEICH HOLEN: auf einem Gerät, das ein Konto kennt, geht die Hülle des Schlüssels mit der
+ * Frage nach der Sitzung hinaus, und das Bündel der Werkstatt kommt zugleich — vorher wartete eines auf das andere.
+ */
+async function getReady(): Promise<void> {
+  if (await knownDevice() === null) return;
+  void askKeptAhead().catch(() => undefined);
+  void (shellSeenHere() === 'learn' ? loadLearnerShell() : loadWorkspaceShell()).catch(() => undefined);
+}
 
 export function App() {
   const t = useT();
@@ -112,7 +132,12 @@ export function App() {
   }, []);
 
   /** `undefined` = noch nicht nachgesehen, `null` = niemand. */
-  const [who, setWho] = useState<Who | null | undefined>(undefined);
+  const [who, keepWho] = useState<Who | null | undefined>(undefined);
+  const setWho = useCallback((next: Who | null) => {
+    knowWho(next);
+    if (next === null) resetAhead();
+    keepWho((had) => (had != null && next !== null && sameWho(had, next) ? had : next));
+  }, []);
 
   /* Ohne Konto, mit einem Link: der Kalender geht auf — es sei denn, jemand will sich anmelden. */
   const [signInWanted, setSignInWanted] = useState(false);
@@ -127,6 +152,28 @@ export function App() {
   /* 2026-10-28 — jemand hat sich OHNE NETZ angemeldet (`core/away.ts`): die Fassung ohne Netz bleibt, bis das Konto zurück ist. */
   const [awayOn, setAwayOn] = useState(() => awayNow() !== null);
   useEffect(() => onAway(() => setAwayOn(awayNow() !== null)), []);
+
+  /*
+   * 2026-12-20 — OHNE NETZ ANGEMELDET, UND DIESES GERÄT HAT ABSCHRIFTEN: dann steht nicht mehr nur die Nauka der Powtórki da, sondern der
+   * gewohnte Rahmen — die Rozmowy, der Kalender, die Welten, so wie sie zuletzt waren (`core/copies.ts`). Kommt das Netz zurück, meldet
+   * derselbe Schlüssel an (`resumeAway`), und die Ansicht bleibt stehen.
+   */
+  const [awayWho, setAwayWho] = useState<Who | null>(null);
+  useEffect(() => {
+    const one = awayOn ? awayNow()?.who ?? null : null;
+    if (one === null) { setAwayWho(null); return undefined; }
+    let alive = true;
+    void openCopies(one).then(async (open) => {
+      if (!open) return;
+      await callFrom('kept', '/workspace/roles');
+      if (!alive) return;
+      knowWho(one);
+      setAwayWho(one);
+    }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [awayOn]);
+  /** Für wen die Werkstatt steht: das Konto der Sitzung — oder, ohne Netz, das auf diesem Gerät geprüfte. */
+  const acting: Who | null | undefined = who === null && cut && awayWho !== null ? awayWho : who;
 
   /*
    * 2026-10-26 — SMS OHNE KONTO. In der Ausgabe „sms" liegen die SMS auf dem Telefon:
@@ -145,7 +192,7 @@ export function App() {
   const [later, setLater] = useState<Who | null>(null);
   const laterRef = useRef<Who | null>(null);
   const aloneOpen = useRef(false);
-  const showAlone = address.route === 'workspace' && !signInWanted
+  const showAlone = address.route === 'workspace' && !signInWanted && acting == null
     && ((smsHere && (who === null || (who === undefined && late))) || (who === null && (cut || awayOn)));
 
   useEffect(() => {
@@ -161,7 +208,7 @@ export function App() {
     laterRef.current = null;
     setLater(null);
     if (had !== null) setWho(had);
-  }, []);
+  }, [setWho]);
 
   /* Die jüngste Frage gilt: eine ältere, die (bei schlechtem Netz) später ankommt, ändert nichts mehr. */
   const asking = useRef(0);
@@ -169,7 +216,8 @@ export function App() {
   /** `step`: ein Schritt des Menschen (die Adresse) — nur dann gilt ein Konto, das gewartet hat. */
   const check = useCallback(async (step: boolean) => {
     const mine = ++asking.current;
-    if (!needsIdentity(address)) { setWho(null); return; }
+    /* Eine öffentliche Seite fragt nicht nach dem Konto — sie vergisst es aber auch nicht (2026-12-20). */
+    if (!needsIdentity(address)) { keepWho((had) => had ?? null); return; }
     /* Ein Schritt weiter: ein Konto, das gewartet hat, gilt jetzt. */
     if (step) takeLater();
     const asked = Date.now();
@@ -177,7 +225,7 @@ export function App() {
     if (mine !== asking.current) return;
     if (!now.reached) {
       setCut(true);
-      setWho((had) => (had === undefined ? null : had));
+      keepWho((had) => (had === undefined ? null : had));
       return;
     }
     setCut(false);
@@ -192,7 +240,19 @@ export function App() {
     setWho(found);
   }, [address, takeLater]);
 
-  useEffect(() => { void check(true); }, [check]);
+  const started = useRef(false);
+  useEffect(() => {
+    if (!started.current && needsIdentity(address)) { started.current = true; void getReady(); }
+    void check(true);
+  }, [check]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* 2026-12-20 — jede Frage an den Dienst sagt, ob er da ist (`core/reach.ts`): der Hinweis „bez sieci" folgt ihr, nicht erst dem nächsten Schritt. */
+  const cutNow = useRef(cut);
+  useEffect(() => { cutNow.current = cut; }, [cut]);
+  useEffect(() => onReach(() => {
+    if (!needsIdentity(address)) return;
+    if (!reachable()) setCut(true); else if (cutNow.current) void check(false);
+  }), [address, check]);
 
   /* Ohne Netz: von selbst nachsehen, ob es zurück ist — mitten im Tippen wechselt dabei nichts (`later`). */
   useEffect(() => {
@@ -221,6 +281,7 @@ export function App() {
     }).catch(() => undefined);
   }, [whoId, cut]);
 
+  const identity = needsIdentity(address);
   /*
    * 0109 — ABSCHRIFTEN DER BIBLIOTHEKEN nur, wo auch der Schlüssel bleiben darf
    * (`kept`): im strengen Betrieb lebt er nur im Tab, und die Hüllen sollen es
@@ -228,9 +289,9 @@ export function App() {
    */
   useEffect(() => {
     /* 2026-10-17 — nachgeladen: eine öffentliche Seite ohne Anmeldung braucht die Bibliotheken nicht. */
-    if (who === undefined) return;
-    void import('./library/libraryStore').then((m) => m.setLibraryCache(who !== null && keepsKey(who)));
-  }, [who]);
+    if (who === undefined || (acting == null && !identity)) return;
+    void import('./library/libraryStore').then((m) => m.setLibraryCache(acting != null && keepsKey(acting) && identity));
+  }, [who, acting, identity]);
 
   /*
    * EINE EIGENE DOMAIN zeigt genau eine Seite, und welche, sagt das Register.
@@ -342,11 +403,11 @@ export function App() {
     );
   }
 
-  if (who === undefined) {
+  if (acting === undefined) {
     return <PlainFrame><Loading label={t('app.checking')} /></PlainFrame>;
   }
 
-  if (who === null) {
+  if (acting === null) {
     const here = address.route === 'workspace' ? spotOf(address) : null;
     const view = here !== null && here.kind === 'view' ? here.view : null;
     const linked = address.route === 'workspace' && heldLinks().length > 0;
@@ -424,7 +485,7 @@ export function App() {
    * bleibt — versiegelt, sie geht mit der nächsten Anmeldung hinaus.
    */
   const signOutNow = () => {
-    const leaving = who.accountId;
+    const leaving = acting.accountId;
     void (async () => {
       /*
        * 2026-11-30 — ein Teil, der sich nicht laden lässt (kein Netz, ein neuer Stand der Seite), darf das Abmelden
@@ -438,8 +499,11 @@ export function App() {
       ]);
       await notify?.forgetNotifications().catch(() => undefined);
       await away?.forgetAway(leaving).catch(() => undefined);
+      /* 2026-12-20 — und die Abschriften der Antworten, Dateien und des Fortschritts: auf dem Gerät bleibt nichts von dem, der geht. */
+      await forgetCopies(leaving).catch(() => undefined);
       away?.endAway();
       await signOut();
+      await forgetCopies(leaving).catch(() => undefined);
       /*
        * Auch der gelaufene Schlüsselbund (`ringOf.ts`) und was die Widoki geholt und geöffnet haben (`viewData.ts`,
        * 30 s): beides gehört dem, der geht — der Nächste in diesem Tab soll es weder benutzen noch sehen. Und eine
@@ -452,9 +516,9 @@ export function App() {
   /* 0127 — ein Assistent will Recreatio lesen: erst angemeldet, dann die Wahl der Links. */
   if (address.route === 'polacz-ai') {
     return (
-      <PlainFrame who={who} onSignOut={signOutNow}>
+      <PlainFrame who={acting} onSignOut={signOutNow}>
         <Suspense fallback={<Loading />}>
-          <AiConnect grantId={address.slug} who={who} />
+          <AiConnect grantId={address.slug} who={acting} />
         </Suspense>
       </PlainFrame>
     );
@@ -463,9 +527,9 @@ export function App() {
   /* 0065 — ein Link mit Zugang: erst angemeldet, dann das Zaproszenie. */
   if (address.route === 'dolacz') {
     return (
-      <PlainFrame who={who} onSignOut={signOutNow}>
+      <PlainFrame who={acting} onSignOut={signOutNow}>
         <Suspense fallback={<Loading />}>
-          <JoinLink token={address.slug} who={who} />
+          <JoinLink token={address.slug} who={acting} />
         </Suspense>
       </PlainFrame>
     );
@@ -482,7 +546,7 @@ export function App() {
 
   return (
     <Suspense fallback={<div className="wk-root wk-plain"><main className="wk-main"><Loading /></main></div>}>
-      <Shells who={who} spot={spot} onSignOut={signOutNow} cut={cut} />
+      <Shells who={acting} spot={spot} onSignOut={signOutNow} cut={cut} />
     </Suspense>
   );
 }

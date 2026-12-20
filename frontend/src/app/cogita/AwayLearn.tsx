@@ -27,6 +27,7 @@ import { Icon } from '../ui/icons';
 import { Loading } from '../ui/Loading';
 import { PasswordInput } from '../ui/PasswordInput';
 import { holderOfMe } from './holders';
+import { KeptWorlds } from './KeptWorlds';
 import { Learner, targetOf } from './learn';
 import { holderOfCopy, keepAnswers, offlineList, offlineSource, openOffline, spacingOfCopy, type CopyKey, type OfflineRevision } from './offline';
 import { RevisionRun } from './RevisionRun';
@@ -66,7 +67,7 @@ export function AwayLearn({ who, me, trail }: { who: Who | null; me: Me | null; 
   if (by === null) return <AwayLogin who={who} onUnlocked={() => setAgain((n) => n + 1)} />;
   const chosen = trail[0];
   if (chosen !== undefined) return <AwayRun key={chosen} by={by} me={me} chosen={chosen} />;
-  return <AwayCopies by={by} who={who} />;
+  return <AwayCopies by={by} who={who} me={me} />;
 }
 
 /**
@@ -162,7 +163,7 @@ interface CopyRow {
 }
 
 /** Was das Gerät für dieses Konto hält — geöffnet, mit Namen; und was noch auf das Netz wartet. */
-function AwayCopies({ by, who }: { by: CopyKey; who: Who | null }) {
+function AwayCopies({ by, who, me }: { by: CopyKey; who: Who | null; me: Me | null }) {
   const [rows, setRows] = useState<readonly CopyRow[] | null>(null);
   const [waiting, setWaiting] = useState(0);
   const t = useT();
@@ -189,6 +190,8 @@ function AwayCopies({ by, who }: { by: CopyKey; who: Who | null }) {
           <button type="button" className="wk-link-btn" onClick={endAway}>{t('cogitaLearnRun.away.signOut')}</button>
         </p>
       )}
+      {/* 2026-12-20 — ganze Welten auf diesem Gerät: sie öffnen sich wie immer, auch ohne Netz. */}
+      {who !== null && me !== null && <KeptWorlds who={who} me={me} />}
       <section className="wk-box" aria-labelledby="away-copies">
         <div className="wk-box-head"><h2 className="wk-box-title" id="away-copies">{t('cogitaLearnRun.away.here')}</h2></div>
         {rows === null ? <div className="wk-box-body"><Loading /></div>

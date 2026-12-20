@@ -222,6 +222,9 @@ export function codeStatus(results: readonly CodeCase[]): CodeStatus {
 
 type Opened = { readonly kind: 'ready'; readonly questionError: string | null } | { readonly kind: 'unavailable' | 'invalid' | 'timeout'; readonly error: string };
 
+/** 2026-12-20 — Python schon holen, während die Frage davor noch beantwortet wird (`ahead.ts`): beim ersten Mal sind es zehn Megabyte. */
+export const warmPython = async (): Promise<void> => { if (!(await ask({ type: 'ready' }, START_MS)).ok) throw new Error('python'); };
+
 /** Python laden (lange Frist) und den Code ausführen (kurze Frist). */
 async function open(job: CodeJob, line: PythonLine): Promise<Opened> {
   const ask = said(line);

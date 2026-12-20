@@ -60,6 +60,12 @@ export interface AreaReader {
 export function areaReader(given?: Ring | null): AreaReader {
   const published = new Map<string, Promise<{ epoch: number; key: Uint8Array } | null>>();
   const mine = new Map<string, Promise<ReadonlyMap<number, Uint8Array>>>();
+  /** Die Bereiche, zu denen der Dienst schon antwortete (nicht nur die Abschrift dieses Geräts): mehr gibt es nicht zu fragen. */
+  const told = new Set<string>();
+  const asking = (bund: Ring, areaId: string): Promise<ReadonlyMap<number, Uint8Array>> => {
+    told.add(areaId);
+    return myEpochKeys(bund, areaId).catch(() => new Map<number, Uint8Array>());
+  };
 
   let way: AccountWay | null = given === undefined ? null : given === null ? 'none' : 'open';
   let asked: Promise<Ring | null> | null = given === undefined ? null : Promise.resolve(given);
@@ -104,8 +110,12 @@ export function areaReader(given?: Ring | null): AreaReader {
     let held = mine.get(areaId);
 
     if (held === undefined) {
-      /* Keine Zuteilung in diesem Bereich: eine Auskunft, kein Fehler. */
-      held = myEpochKeys(bund, areaId).catch(() => new Map<number, Uint8Array>());
+      /* Keine Zuteilung in diesem Bereich: eine Auskunft, kein Fehler. 2026-12-20 — zuerst aus der Abschrift dieses Geräts. */
+      held = myEpochKeys(bund, areaId, 'kept').then((kept) => (kept.has(epoch) ? kept : asking(bund, areaId)), () => asking(bund, areaId));
+      mine.set(areaId, held);
+    } else if (!(await held).has(epoch) && !told.has(areaId)) {
+      /* Eine andere Epoche desselben Bereichs, die der Abschrift fehlte: einmal sagt es der Dienst. */
+      held = asking(bund, areaId);
       mine.set(areaId, held);
     }
 

@@ -24,7 +24,7 @@
  * Treffen, Messe, Beichte, Nabożeństwo, Odwiedziny, Intentionen.
  */
 
-import { areaKeys, newestKey } from '../chat/chat';
+import { areaKeyAt, areaKeys, newestKey } from '../chat/chat';
 import { aad, Field, fromBase64Url, openText, sealText, toBase64Url } from '../core/crypto';
 import { appLang, localeOf, t, texts } from '../core/i18n';
 import { newId } from '../core/ids';
@@ -251,7 +251,7 @@ export async function openDocs(ring: Ring, calendarId: string): Promise<{
   const plans: OpenedDoc<PlanDef>[] = [];
   for (const row of docs) {
     try {
-      const key = (await areaKeys(ring, row.areaId)).get(row.epoch);
+      const key = await areaKeyAt(ring, row.areaId, row.epoch);
       if (key === undefined) continue;
       const def = JSON.parse(await openText(key, docAad(row.docId), fromBase64Url(row.sealed))) as SchemeDef & PlanDef;
       if (row.kind === 'scheme') schemes.push({ docId: row.docId, kind: row.kind, version: row.version, updatedAt: row.updatedAt, def });

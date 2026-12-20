@@ -2,7 +2,7 @@
  * Die Liste der Rozmowy — neueste zuerst, „Notatki" oben —, der Willkommensgruss und „Mój kod do rozmów".
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { type AreaRow, loadAreas, loadMembers } from '../areas/area';
 import { ensurePrivateArea } from '../calendar/agenda';
@@ -13,8 +13,10 @@ import { KIND, shortId } from '../roles/RolePicker';
 import { viewPath } from '../routes';
 import { Modal } from '../ui/Modal';
 import { CHATS_CHANGED, type ChatRow, deliverPending, loadChats, startSelfChat } from './chat';
+import { chatsAhead } from './chatAhead';
 import { CommonPreferencesDialog } from './ChatExtras';
 import { Avatar, Icon, type MenuItem, PopMenu, listTime, useButtonMenu } from './ChatKit';
+import { ChatsLoading } from './ChatLoading';
 import { type Me, chatTitles, useAreas } from './chatShared';
 
 /* -- Die Liste --------------------------------------------------------------------- */
@@ -22,13 +24,14 @@ import { type Me, chatTitles, useAreas } from './chatShared';
 /** Wie ein Chat in der Liste heisst (`chatTitles`) — neu, wenn sich die Liste ändert, nicht bei jedem Zeichnen. */
 function useTitles(me: Me, chats: readonly ChatRow[], areas: readonly AreaRow[]): ReadonlyMap<string, string> {
   const [titles, setTitles] = useState<ReadonlyMap<string, string>>(new Map());
-  const key = chats.map((c) => c.chatId).join(',') + '|' + areas.length;
+  /* Ein neuer Name in einer Rozmowa zu zweit gilt auch hier: die Hüllen der Namen gehören zum Schlüssel. */
+  const key = chats.map((c) => `${c.chatId}:${c.names.map((n) => n.nameSealed.slice(-8)).join('.')}`).join(',') + '|' + areas.length;
 
   useEffect(() => {
     let alive = true;
     void chatTitles(me, chats, areas).then((out) => { if (alive) setTitles(out); }, () => undefined);
     return () => { alive = false; };
-  }, [key]);
+  }, [key, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return titles;
 }
@@ -60,8 +63,14 @@ export function ChatList({ me, current }: { me: Me; current: string | undefined 
   const areas = useAreas();
   const more = useButtonMenu();
 
+  /* 2026-12-20 — beim Öffnen zuerst, was dieses Gerät von zuletzt weiss (`keptFirst`), danach nur noch der Dienst. */
+  const opened1 = useRef(false);
   const look = useCallback(async () => {
     try {
+      if (!opened1.current) {
+        opened1.current = true;
+        void loadChats('kept').then((had) => setChats((was) => was ?? had.chats), () => undefined);
+      }
       /*
        * Gemeldet wird hier nicht mehr (0076): `notify.ts` meldet jede Rozmowa —
        * in der App mit Inhalt und Antwortfeld. Eine Meldung von hier trüge
@@ -93,6 +102,9 @@ export function ChatList({ me, current }: { me: Me; current: string | undefined 
     const timer = window.setTimeout(() => { void look(); }, 1500);
     return () => window.clearTimeout(timer);
   }, [current, look]);
+
+  /* 2026-12-20 — die Rozmowy, die wohl als Nächstes aufgehen, liegen bereit (`chatAhead.ts`). */
+  useEffect(() => (chats == null ? undefined : chatsAhead(me.ring, chats, current)), [chats, current, me.ring]);
 
   const titles = useTitles(me, chats ?? [], areas);
   const self = chats?.find((c) => c.kind === 'self');
@@ -222,7 +234,7 @@ export function ChatList({ me, current }: { me: Me; current: string | undefined 
         <input type="search" value={query} placeholder={t('chat.list.search')} aria-label={t('chat.list.search')} onChange={(e) => setQuery(e.target.value)} />
       </label>
 
-      {failed !== null && <p className="ch-bar is-error" role="alert">{failed}</p>}
+      {failed !== null && chats !== null && <p className="ch-bar is-error" role="alert">{failed}</p>}
 
       <ul className="ch-list">
         {!archived && fits(t('chat.title.notes')) && (
@@ -249,7 +261,7 @@ export function ChatList({ me, current }: { me: Me; current: string | undefined 
           </li>
         )}
 
-        {chats === null && <li className="ch-list-note">{t('common.loading')}</li>}
+        {chats === null && <li><ChatsLoading keys failed={failed} retry={() => void look()} /></li>}
         {chats !== null && rows.length === 0 && (
           <li className="ch-list-note">
             {needle !== '' ? t('chat.list.noMatch') : archived ? t('chat.list.archiveEmpty') : t('chat.list.none')}

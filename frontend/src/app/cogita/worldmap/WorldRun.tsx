@@ -11,6 +11,7 @@ import { tFor } from '../../core/i18n';
 import { newId } from '../../core/ids';
 import type { Card } from '../cardBasics';
 import { answerEvidence, answerFacts } from '../cards';
+import { useCardsAhead } from '../ahead';
 import { CardFace, storedGiven } from '../CardFace';
 import { baseLang } from '../lang';
 import { learnFeatures, renamer, type Learner } from '../learn';
@@ -85,6 +86,8 @@ export function WorldRun({ lib, learner, place, name, cards, onClose }: {
     setSession(fresh());
     // eslint-disable-next-line react-hooks/exhaustive-deps -- einmal, sobald der Durchgang erlaubt ist
   }, [allowed]);
+  /* 2026-12-20 — was die nächsten Fragen des Durchgangs brauchen (Bilder, Wzory, Zeichnungen), schon jetzt. */
+  useCardsAhead(() => (session?.queue ?? []).slice(1, 8).flatMap((k) => (membersOf.get(k) ?? [k]).slice(0, 3).map((m) => byKey.get(m))), session === null ? null : session.attempts);
 
   if (allowed === false) {
     return (
@@ -182,10 +185,12 @@ export function WorldRun({ lib, learner, place, name, cards, onClose }: {
           */
           lastFacts.current = [...answerFacts(card, given, o)].filter(([, x]) => x.correctness >= 0.999).map(([f]) => f);
           const via = `run:${session.id}`;
-          const main = learner.record(card, o.correctness, { via, ms, given: storedGiven(card, given), ...(o.hints === undefined ? {} : { hints: o.hints }) });
-          /* Eine Fassung derselben Gruppe bekommt keine Abschrift: die Gruppe hat die Antwort schon (`variants.ts`). */
-          for (const p of answerEvidence(card, given, o, cards).slice(1).filter((x) => card.group === undefined || x.card.group !== card.group))
-            learner.record(p.card, p.correctness, { via, ...(p.given === '' ? {} : { given: p.given }), ...(main === undefined ? {} : { lead: main.answer.id }) });
+          learner.together(() => {
+            const main = learner.record(card, o.correctness, { via, ms, given: storedGiven(card, given), ...(o.hints === undefined ? {} : { hints: o.hints }) });
+            /* Eine Fassung derselben Gruppe bekommt keine Abschrift: die Gruppe hat die Antwort schon (`variants.ts`). */
+            for (const p of answerEvidence(card, given, o, cards).slice(1).filter((x) => card.group === undefined || x.card.group !== card.group))
+              learner.record(p.card, p.correctness, { via, ...(p.given === '' ? {} : { given: p.given }), lead: main.answer.id });
+          });
         }}
         onNext={next}
         /*

@@ -19,7 +19,7 @@ import { useT } from '../../core/i18n';
 import type { Flow } from '../flow';
 import type { GraphNode } from '../graph';
 import { readEpisode, type Episode, type MediaDoc } from '../layers/layers';
-import { MediaImage, preloadImage, showableImage } from '../media/MediaImage';
+import { MediaImage, showableImage } from '../media/MediaImage';
 import { MediaPlayer, useMediaAccess } from '../media/MediaPlayer';
 import { createStoryAudio, type StoryAudio } from '../media/storyAudio';
 import type { PublicEntity } from '../publish';
@@ -265,15 +265,13 @@ export function useStoryStage(input: StageInput): Stage {
     });
   }, [active, stepKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* 2026-12-14 — die Bilder der Folien, zu denen es von hier geht (zwei Schritte voraus), vorab öffnen: das Bild erscheint mit dem Text. */
+  /*
+    2026-12-14 — beim Hören die Aufnahmen der nächsten Schritte (geöffnet und gepuffert): nach dem Ende beginnt die nächste ohne Ladepause.
+    Die Bilder und alles andere der nächsten zwei Schritte holt der Spieler (`../ahead.ts`, seit 2026-12-20).
+  */
   useEffect(() => {
-    if (lib === null || node === undefined) return;
+    if (lib === null || node === undefined || mode !== 'listen' || paused) return;
     const byId = new Map(flow.graph.nodes.map((n) => [n.id, n] as const));
-    const ahead = new Set<string>();
-    for (const e of flow.graph.edges) if (e.from === node.id) { ahead.add(e.to); for (const f of flow.graph.edges) if (f.from === e.to) ahead.add(f.to); }
-    for (const id of ahead) { const n = byId.get(id); if (n !== undefined) preloadImage(lib, mediaDocOf(lib, readStepMedia(n.config, slideOf(n)).image)); }
-    /* … und beim Hören die Aufnahmen der nächsten Schritte (geöffnet und gepuffert): nach dem Ende beginnt die nächste ohne Ladepause. */
-    if (mode !== 'listen' || paused) return;
     const a = ensure();
     if (a === null) return;
     for (const e of flow.graph.edges) {

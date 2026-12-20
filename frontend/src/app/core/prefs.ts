@@ -20,9 +20,11 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
+import { callFrom, wasCopy, type From } from './copies';
 import { aad, Field, fromBase64Url, openText, sealText, toBase64Url } from './crypto';
+import { onReach, reachable } from './reach';
 import { keysFor } from './ringOf';
-import { call, whoIsThere } from './session';
+import { call, whoIsThere, whoNow, type Who } from './session';
 
 interface Stored {
   readonly v: 1;
@@ -39,8 +41,17 @@ const KEEP = 40;
 
 const stateAad = (accountId: string) => aad('account', 'state', accountId, Field.WorkspaceState, 1);
 
+/*
+ * 2026-12-20 — DREI SCHICHTEN: `base`, was gelesen wurde (zuerst die Abschrift dieses Geräts, dann der Dienst), `mine`, was in dieser
+ * Karte gewählt wurde (gewinnt immer), und `state`, beides zusammen. Geschrieben wird erst, wenn der DIENST gelesen ist (`asked`):
+ * ein Stand, den er gerade nicht geben konnte, darf ihn nicht mit einem fast leeren überschreiben.
+ */
+let base: Stored = EMPTY;
+let mine: Stored = EMPTY;
 let state: Stored = EMPTY;
 let loaded: Promise<void> | null = null;
+let asked: Promise<boolean> | null = null;
+const merge = (): void => { state = { v: 1, recent: { ...base.recent, ...mine.recent }, values: { ...base.values, ...mine.values } }; };
 let sealer: { key: Uint8Array; accountId: string } | null = null;
 let timer: number | null = null;
 /* Zählt die Abmeldungen (`forget`): ein Laden, das davor begann, legt danach nichts mehr ab. */
@@ -49,44 +60,59 @@ const listeners = new Set<() => void>();
 
 const notify = () => { for (const one of listeners) one(); };
 
-/** Einmal je Karte: die Hülle holen und öffnen. Gelingt das nicht, beginnt der Stand leer. */
+/** Die Hülle holen (von diesem Gerät oder vom Dienst) und öffnen. `true`: gelesen — auch, wenn noch keine da war. */
+async function read(who: Who, from: From, when: number): Promise<boolean> {
+  const { ring, graph } = await keysFor(who, from);
+  if (ring === null || graph.personRoleId === null || when !== era) return false;
+  const own = { key: ring.keyOf(graph.personRoleId), accountId: who.accountId };
+  const found = await callFrom<{ stateSealed: string | null }>(from, '/workspace/state');
+  if (when !== era) return false;
+  const copy = from === 'kept' || wasCopy('/workspace/state');
+  if (!copy) sealer = own;
+  try {
+    const opened = found.stateSealed === null ? {} : JSON.parse(await openText(own.key, stateAad(own.accountId), fromBase64Url(found.stateSealed))) as Partial<Stored>;
+    if (when !== era) return false;
+    base = { v: 1, recent: opened.recent ?? {}, values: opened.values ?? {} };
+    merge();
+    notify();
+  } catch {
+    // Ein Stand, der nicht aufgeht, ist kein Fehler — dann beginnt er eben leer.
+  }
+  return !copy;
+}
+
+/**
+ * Einmal je Karte: zuerst, was dieses Gerät hat, und zugleich der Dienst. Das Versprechen gilt, sobald einer von beiden etwas gab —
+ * sagt der Dienst danach etwas anderes, zeigen es die Ansichten von selbst (`notify`). Gelingt beides nicht, beginnt der Stand leer.
+ */
 function load(): Promise<void> {
   if (loaded !== null) return loaded;
 
-  const mine = era;
+  const when = era;
   loaded = (async () => {
-    try {
-      const who = await whoIsThere();
-      if (mine !== era) return;
-      /*
-       * Noch niemand (SMS ohne Konto, 2026-10-26): beim nächsten Mal wieder fragen. Sonst bliebe der
-       * Stand nach der Anmeldung leer — und, weil ohne Schlüssel nichts hinausgeht, auch ungemerkt.
-       */
-      if (who === null) { loaded = null; return; }
-      const { ring, graph } = await keysFor(who);
-      if (ring === null || graph.personRoleId === null || mine !== era) return;
-
-      const own = { key: ring.keyOf(graph.personRoleId), accountId: who.accountId };
-      sealer = own;
-
-      const found = await call<{ stateSealed: string | null }>('/workspace/state');
-      if (found.stateSealed === null || mine !== era) return;
-
-      const opened = JSON.parse(await openText(own.key, stateAad(own.accountId), fromBase64Url(found.stateSealed))) as Partial<Stored>;
-      if (mine !== era) return;
-      state = {
-        v: 1,
-        /* Was in dieser Karte schon vor dem Laden gewählt wurde, gewinnt. */
-        recent: { ...(opened.recent ?? {}), ...state.recent },
-        values: { ...(opened.values ?? {}), ...state.values }
-      };
-      notify();
-    } catch {
-      // Ein Stand, der nicht aufgeht, ist kein Fehler — dann beginnt er eben leer.
-    }
+    const who = whoNow() ?? await whoIsThere().catch(() => null);
+    if (when !== era) return;
+    /*
+     * Noch niemand (SMS ohne Konto, 2026-10-26): beim nächsten Mal wieder fragen. Sonst bliebe der
+     * Stand nach der Anmeldung leer — und, weil ohne Schlüssel nichts hinausgeht, auch ungemerkt.
+     */
+    if (who === null) { loaded = null; return; }
+    let late = false;
+    const early = read(who, 'kept', when).then(() => true, () => false);
+    const service = fromService(who, when).then(() => { late = true; });
+    if (!await early && !late) await service;
   })();
 
   return loaded;
+}
+
+/** Der Dienst hat den Stand gesagt — erst dann darf einer hinaus. Misslingt es, fragt die nächste Änderung wieder. */
+function fromService(who: Who, when: number): Promise<boolean> {
+  if (asked !== null) return asked;
+  const one = read(who, 'service', when).catch(() => false);
+  asked = one;
+  void one.then((said) => { if (!said && asked === one) asked = null; });
+  return one;
 }
 
 /*
@@ -97,14 +123,23 @@ function load(): Promise<void> {
  */
 let ready: string | null = null;
 let sealing = 0;
+/** Eine Änderung konnte nicht hinaus (kein Dienst): sobald er wieder antwortet, geht sie. */
+let waiting = false;
+onReach(() => { if (reachable() && waiting) save(); });
 
 async function reseal(): Promise<void> {
+  const when = era;
   await load();
-  if (sealer === null) return;
-  const mine = ++sealing;
+  if (asked === null || !await asked) {
+    const who = whoNow() ?? await whoIsThere().catch(() => null);
+    if (who === null || when !== era || !await fromService(who, when)) { waiting = when === era; return; }
+  }
+  if (sealer === null || when !== era) return;
+  waiting = false;
+  const turn = ++sealing;
   try {
     const sealed = toBase64Url(await sealText(sealer.key, stateAad(sealer.accountId), JSON.stringify(state)));
-    if (mine === sealing) ready = sealed;
+    if (turn === sealing) ready = sealed;
   } catch {
     // Dann eben beim nächsten Mal.
   }
@@ -150,14 +185,16 @@ export function touch(scope: string, id: string): void {
   if (id === '') return;
   const was = state.recent[scope] ?? [];
   if (was[0] === id) return;
-  state = { ...state, recent: { ...state.recent, [scope]: [id, ...was.filter((one) => one !== id)].slice(0, KEEP) } };
+  mine = { ...mine, recent: { ...mine.recent, [scope]: [id, ...was.filter((one) => one !== id)].slice(0, KEEP) } };
+  merge();
   notify();
   save();
 }
 
 export function setValue(scope: string, value: string): void {
   if (state.values[scope] === value) return;
-  state = { ...state, values: { ...state.values, [scope]: value } };
+  mine = { ...mine, values: { ...mine.values, [scope]: value } };
+  merge();
   notify();
   save();
 }
@@ -170,8 +207,9 @@ export function forget(): void {
   ready = null;
   sealing++;
   era++;
-  state = EMPTY;
-  loaded = null;
+  waiting = false;
+  base = EMPTY; mine = EMPTY; state = EMPTY;
+  loaded = null; asked = null;
   sealer = null;
   notify();
 }

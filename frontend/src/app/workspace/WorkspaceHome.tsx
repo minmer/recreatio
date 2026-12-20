@@ -26,7 +26,7 @@ import { NewMenu } from './Starters';
 import { Icon } from '../ui/icons';
 import { PageHeader } from '../ui/PageHeader';
 import { PART_VIEWS } from './ViewParts';
-import { areasNow, useLoaded } from './viewData';
+import { areasNow, useKept, useLoaded } from './viewData';
 import { AREA_PARTS, areaViewId, MINE, partDef, withInside, type PartKind, type ViewConfig } from './workspaceViews';
 import { loadDue } from '../cogita/learn';
 import { useT, type T } from '../core/i18n';
@@ -119,7 +119,7 @@ export function WorkspaceHome({ who, desk }: { who: Who; desk: Desk }) {
 
 export function AreaOverview({ who, desk, area }: { who: Who; desk: Desk; area: AreaRow }) {
   const t = useT();
-  const areas = useLoaded(() => areasNow(), []);
+  const areas = useKept(areasNow, []);
   const view: ViewConfig = { id: areaViewId(area.areaId), name: area.name, kind: 'area', areaIds: [area.areaId], parts: AREA_PARTS };
   const scope: ReadonlySet<string> = new Set(withInside(areas ?? [], [area.areaId]));
   const p = { view, scope, who, desk } as const;

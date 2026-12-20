@@ -1,0 +1,65 @@
+{
+  "ready": "Wszystko wczytane.",
+  "failedNow": "Nie wczytano: {phase}",
+  "retry": "Spróbuj ponownie",
+  "offline": "Brak sieci — używane są kopie zachowane na tym urządzeniu.",
+  "took": "{s} s",
+  "status": {
+    "wait": "czeka",
+    "now": "wczytuje się teraz",
+    "done": "gotowe",
+    "failed": "błąd",
+    "skip": "niepotrzebne"
+  },
+  "start": {
+    "title": "Otwieranie warsztatu",
+    "desk": "Twoje role i strony",
+    "deskNow": "Pobieranie Twoich ról i stron"
+  },
+  "keys": {
+    "title": "Twoje klucze",
+    "now": "Otwieranie Twoich kluczy",
+    "done": "Otwarte"
+  },
+  "chats": {
+    "title": "Wczytywanie rozmów",
+    "list": "Rozmowy",
+    "listNow": "Pobieranie listy rozmów",
+    "listWait": "Czeka na Twoje klucze"
+  },
+  "room": {
+    "title": "Wczytywanie rozmowy",
+    "chat": "Rozmowa",
+    "chatNow": "Pobieranie uczestników i kluczy rozmowy",
+    "chatDone": "Jest",
+    "chatWait": "Czeka na Twoje klucze",
+    "messages": "Wiadomości",
+    "messagesNow": "Pobieranie ostatnich wiadomości",
+    "messagesWait": "Czeka na rozmowę",
+    "opening": "Otwieranie wiadomości {done} / {total}"
+  },
+  "modules": {
+    "title": "Wczytywanie modułów",
+    "areas": "Obszary",
+    "areasNow": "Pobieranie Twoich obszarów",
+    "areasDone": "Obszary: {count}",
+    "list": "Moduły",
+    "listNow": "Pobieranie modułów i otwieranie ich nazw",
+    "forms": "Formularze",
+    "formsNow": "Pobieranie formularzy i otwieranie ich nazw",
+    "formsTitle": "Wczytywanie formularzy"
+  },
+  "form": {
+    "title": "Wczytywanie formularza",
+    "questions": "Pytania",
+    "questionsNow": "Pobieranie pytań",
+    "questionsDone": "Pytania: {count}",
+    "labels": "Treść",
+    "labelsNow": "Otwieranie treści pytań",
+    "labelsWait": "Czeka na pytania i Twoje klucze",
+    "answers": "Odpowiedzi"
+  },
+  "areas": {
+    "title": "Wczytywanie obszarów"
+  }
+}

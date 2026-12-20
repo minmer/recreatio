@@ -24,6 +24,7 @@
 import { aad, Field, type FieldName } from '../core/crypto';
 import { newId } from '../core/ids';
 import { t, texts } from '../core/i18n';
+import { callFrom, type From } from '../core/copies';
 import { call } from '../core/session';
 
 /** Die Arten, die ein Eintrag haben kann — wie `ck_item_kind`. */
@@ -267,8 +268,8 @@ export const setPeople = (
     method: 'POST', body: JSON.stringify({ occurrenceAt: occurrenceAt ?? null, people })
   });
 
-export const loadCalendars = (): Promise<{ calendars: readonly CalendarRow[] }> =>
-  call<{ calendars: readonly CalendarRow[] }>('/workspace/calendars');
+export const loadCalendars = (from: From = 'service'): Promise<{ calendars: readonly CalendarRow[] }> =>
+  callFrom<{ calendars: readonly CalendarRow[] }>(from, '/workspace/calendars');
 
 /* -- Einträge -------------------------------------------------------------- */
 

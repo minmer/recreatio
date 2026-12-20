@@ -26,7 +26,8 @@ import type { Who } from '../core/session';
 import { UiHosts } from '../ui/dialogs';
 import { Icon, type IconName } from '../ui/icons';
 import { MenuButton } from '../ui/Menu';
-import { DESK_EVENT, deskNow, useLoaded } from '../workspace/viewData';
+import { DESK_EVENT, deskNow, useKept } from '../workspace/viewData';
+import { useWorkspaceAhead } from '../workspace/workspaceAhead';
 import { ViewGuard } from './ViewGuard';
 import { phoneHere, usePhoneShown } from '../phone/here';
 
@@ -74,7 +75,7 @@ export function useNav(): Nav {
     window.addEventListener(DESK_EVENT, again);
     return () => window.removeEventListener(DESK_EVENT, again);
   }, []);
-  const desk = useLoaded(() => deskNow(), [stamp]);
+  const desk = useKept(deskNow, [stamp]);
   const basic = desk !== undefined && desk !== null && leadsNoPage(desk);
 
   const chats = digest?.chats.unread ?? 0;
@@ -243,6 +244,7 @@ export function WorkspaceFrame({ who, spot, onSignOut, cut = false, children }: 
   const t = useT();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const nav = useNav();
+  useWorkspaceAhead(who);
 
   /* Ausgabe „sms": kurz nach dem Start das Adressbuch des Telefons auffrischen und archivieren (eigenes Bündel). */
   useEffect(() => {

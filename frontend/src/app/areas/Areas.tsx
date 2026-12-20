@@ -45,7 +45,9 @@ import { Unlock } from '../shell/Unlock';
 import { useTouched } from '../workspace/Recent';
 import { AccessLinks } from '../links/AccessLinks';
 import type { Desk } from '../workspace/desk';
-import { Loading } from '../ui/Loading';
+import { keptFirst } from '../core/copies';
+import { useOffline } from '../core/reach';
+import { LoadPanel } from '../ui/LoadPanel';
 import { Icon } from '../ui/icons';
 import { PageHeader } from '../ui/PageHeader';
 import { AREA_TABS, type AreaTab, LEVEL_NAME } from './areaWords';
@@ -79,6 +81,15 @@ const viewOf = (trail: readonly string[]): View =>
   : trail[0] === NEW ? { at: NEW }
   : { at: 'area', areaId: trail[0], tab: tabOf(trail[1]) };
 
+function AreasLoading() {
+  const t = useT();
+  const offline = useOffline();
+  return (
+    <LoadPanel id="areas" title={t('load.areas.title')} offline={offline}
+      phases={[{ id: 'areas', status: 'now', title: t('load.modules.areas'), line: t('load.modules.areasNow'), fraction: null }]} />
+  );
+}
+
 export function Areas({ who, trail, desk }: { who: Who; trail: readonly string[]; desk: Desk }) {
   /* 0094 — einfach: der Widok obszaru; erweitert: die Einzelheiten (Schlüssel, Rollen, Stufen). */
   const t = useT();
@@ -96,14 +107,15 @@ export function Areas({ who, trail, desk }: { who: Who; trail: readonly string[]
 
   const look = useCallback(async () => {
     try {
-      const { ring: bund, graph } = await keysFor(who);
-
-      setRing(bund);
-      setGraph(graph);
-      // Die eigene PERSON hält einen neuen Bereich, nicht das Konto (0040).
-      setPerson(selfOf(graph));
-      setAreas((await loadAreas()).areas);
-      setFailed(null);
+      /* 2026-12-20 — zuerst, was dieses Gerät von zuletzt weiss, dann der Dienst; die Schlüssel und die Liste zugleich. */
+      await keptFirst((from) => Promise.all([keysFor(who, from), loadAreas(from)]), ([{ ring: bund, graph }, found]) => {
+        setRing(bund);
+        setGraph(graph);
+        // Die eigene PERSON hält einen neuen Bereich, nicht das Konto (0040).
+        setPerson(selfOf(graph));
+        setAreas(found.areas);
+        setFailed(null);
+      });
     } catch (e) {
       setAreas(null);
       setFailed(e instanceof WorkspaceError ? e.message : t('areas.list.loadFailed'));
@@ -153,7 +165,7 @@ export function Areas({ who, trail, desk }: { who: Who; trail: readonly string[]
     }
   };
 
-  if (areas === undefined) return <Loading />;
+  if (areas === undefined) return <AreasLoading />;
 
   if (areas === null) {
     return (

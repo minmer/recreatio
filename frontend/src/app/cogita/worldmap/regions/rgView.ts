@@ -13,7 +13,7 @@ import { fieldAt, seaAt } from './rgFields';
 import { FLAT, FULL, sharesOf, type ChainMark, type HubMark, type MusterMark, type RegionBadge, type RegionBuilding, type RegionLayer, type RouteMark, type StopMark } from './rgDraw';
 import { chainOf, helperFigures, helperOf, walkOf, wayOf, type HelperState } from './rgEffort';
 import type { Island, LayerAnchor } from './rgIsland';
-import type { MapLayers } from './rgLayers';
+import { storyWaits, type MapLayers } from './rgLayers';
 import { WORLD_HUB } from './rgHubs';
 import type { LensLine, TowerLook } from './rgLenses';
 
@@ -286,6 +286,8 @@ export interface LayerInput {
   /** The layers (`rgLayers.ts`) and the chosen item of one of them. */
   readonly layers: MapLayers | null;
   readonly item: LayerItem | null;
+  /** Nobody learns here (a viewer without progress): no story waits for missing towers. */
+  readonly noLearner?: boolean;
   /** Owner 2026-12-20: the story whose walker was clicked — its way strong and its towers numbered, at every level. */
   readonly told?: string | null;
   /** Round 4: stories that are class sessions (one route kind; their start drawn as a board). */
@@ -490,7 +492,10 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
   const connectors: RegionLayer['connectors'] = [];
   const roads = level === 0 ? [] : island.roads.map((r) => ({ key: r.key, points: r.points }));
   return {
-    areas, edges: island.edges, focusEdges, connectors, buildings, roads, routes, stops, dimmed, wanderers: everyRoute.filter((rt) => rt.kind === 'story'),
+    areas, edges: island.edges, focusEdges, connectors, buildings, roads, routes, stops, dimmed, wanderers: everyRoute.filter((rt) => rt.kind === 'story').map((rt) => {
+      const st = o.noLearner === true ? undefined : layers?.stories.find((x) => x.id === rt.id), waits = st === undefined ? null : storyWaits(st);
+      return waits === null ? rt : { ...rt, waits };
+    }),
     level, start: island.home, heights: heightsOf(island, at), pickTowers, pickRoads: level === 2, lanesShown, junctionsShown, nameable,
     dimLanes: null, namePrio, nameBudget: level === 1 ? NAME_BUDGET_L1 : NAME_BUDGET_L2,
     attackable, faintLanes: level > 0, chain,

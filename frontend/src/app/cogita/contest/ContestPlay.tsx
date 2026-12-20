@@ -22,6 +22,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useT } from '../../core/i18n';
 import { Loading } from '../../ui/Loading';
 import { Icon } from '../../ui/icons';
+import { useCardsAhead } from '../ahead';
 import { AnswerInput } from '../CardFace';
 import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
@@ -233,6 +234,7 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
   const q = s.current;
   /* Wann die Frage HIER erschien: in dem Bild, in dem sie zuerst gezeichnet wird (nie in einer Pause). */
   const raceIndex = s.race === null ? -1 : s.race.cards.findIndex((_, i) => !sent.has(i));
+  useCardsAhead(() => (raceIndex < 0 ? [] : s.race?.cards.slice(raceIndex + 1, raceIndex + 4) ?? []), raceIndex);
   const showing = s.paused ? null : live ? (phase === 'question' && q !== null ? q.index : null) : (phase === 'race' && raceIndex >= 0 ? raceIndex : null);
   useLayoutEffect(() => {
     if (showing !== null && !shown.current.has(showing)) shown.current.set(showing, { perf: performance.now(), at: serverNow() });

@@ -17,6 +17,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { loadLibraries, openLibraries, type OpenLibrary } from '../library/library';
 import { storeOf, type LibraryStore } from '../library/libraryStore';
+import type { From } from '../core/copies';
 import type { Me } from '../core/me';
 import { readSettings, type CogitaLibrary, type Source, type SourceRef } from './store';
 
@@ -54,13 +55,25 @@ export async function loadSources(lib: CogitaLibrary, open: OpenSource): Promise
 
 /** Mit dem Konto: was in der Liste meiner Bibliotheken steht (die Bereiche, deren Schlüssel ich halte), im Speicher des Tabs. */
 export function accountSources(me: Me): OpenSource {
-  let rows: Promise<readonly OpenLibrary[]> | null = null;
+  const rows = new Map<From, Promise<readonly OpenLibrary[]>>();
+  const listed = (from: From): Promise<readonly OpenLibrary[]> => {
+    let found = rows.get(from);
+    if (found === undefined) {
+      found = loadLibraries(from).then((r) => openLibraries(me.ring, r.libraries));
+      rows.set(from, found);
+      found.catch(() => { if (rows.get(from) === found) rows.delete(from); });
+    }
+    return found;
+  };
   return async (ref) => {
-    rows ??= loadLibraries().then((r) => openLibraries(me.ring, r.libraries));
-    const row = (await rows).find((one) => one.libraryId === ref.id);
+    /* 2026-12-20 — aus der Abschrift dieses Geräts, wo sie die Quelle kennt; abgeglichen wird sie trotzdem (`ready`). */
+    const asked = listed('service');
+    asked.catch(() => undefined);
+    const kept = await listed('kept').catch(() => [] as readonly OpenLibrary[]);
+    const row = kept.find((one) => one.libraryId === ref.id) ?? (await asked).find((one) => one.libraryId === ref.id);
     if (row === undefined) return null;
     const store = storeOf(me.ring, row);
-    await store.sync();
+    await store.ready();
     return store;
   };
 }

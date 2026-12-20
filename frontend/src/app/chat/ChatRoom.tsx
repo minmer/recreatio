@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type CalendarRow, loadCalendars } from '../calendar/calendar';
 import { EventDialog } from '../calendar/EventDialog';
 import { TaskDialog } from '../calendar/TaskDialog';
+import { keptFirst } from '../core/copies';
 import type { Me as Person } from '../core/me';
 import { rich, useT } from '../core/i18n';
 import { useRemembered } from '../core/prefs';
@@ -15,12 +16,13 @@ import { nameOf } from '../roles/RolePicker';
 import { viewPath } from '../routes';
 import { later } from '../ui/later';
 import { Modal } from '../ui/Modal';
-import { CHATS_CHANGED, type ChatDetail, type Opened, type SealedMessage, type SealedVersion, type SendOptions, areaKeys, authorOf, chatKeysOf, deleteMessage, deliverSeatKeys, editMessage, fixedPolicy, keyHolderOf, loadChat, loadMessages, loadVersions, markRead, openMessage, openNames, openVersion, removeChat, restoreMessage, sendMessage, setMemberName } from './chat';
+import { CHATS_CHANGED, type ChatDetail, type Opened, type SealedMessage, type SealedVersion, type SendOptions, authorOf, deleteMessage, editMessage, fixedPolicy, loadVersions, markRead, openVersion, removeChat, restoreMessage, sendMessage, setMemberName } from './chat';
 import { authorText, chooseSpeaker, isMine, messageAuthor, speakerKey, speakerText, speakersOf, throughRole } from './chatAuthor';
 import { useChatChrome } from './ChatChrome';
 import { ForwardDialog, useChatExtras } from './ChatExtras';
 import { chatEndpoint, useSeenGate } from './chatFeatures';
-import { Avatar, ChatHeader, type MenuItem, type Shown } from './ChatKit';
+import { Avatar, ChatHeader, type MenuItem } from './ChatKit';
+import { RoomLoading } from './ChatLoading';
 import { ChatLog, type MessageHandlers, type MessageRules, lastEditable, withDelete, withEdit } from './ChatLog';
 import { ChatSettings } from './ChatSettings';
 import { type Me, titleOfArea, useAreas } from './chatShared';
@@ -29,6 +31,7 @@ import { Composer, type ComposerHandle, type ReplyTarget } from './Composer';
 import { HistoryDialog } from './MessageBits';
 import { SpeakerPick } from './SpeakerPick';
 import { CollectToTopic, LinkedDialog, TopicBar } from './TopicBar';
+import { useRoom } from './useRoom';
 
 /* 2026-10-29 — „Rozmowa jako JSON" erst, wenn jemand es öffnet: das Fach zieht den Leser der Seiten nach sich. */
 const ChatJsonDialog = later(() => import('./ChatJsonDialog').then((m) => m.ChatJsonDialog), null);
@@ -43,30 +46,22 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
   /* 0076 — gemeldet wird über `notify.ts` (die Glocke), nicht noch einmal hier. */
   const extras = useChatExtras(endpoint, { notify: false });
   const areas = useAreas();
-  const [chat, setChat] = useState<ChatDetail | null | undefined>(undefined);
-  const [keys, setKeys] = useState<ReadonlyMap<number, Uint8Array>>(new Map());
-
-  /* Die Schlüssel der NACHRICHTEN — aus denen des Bereichs abgeleitet (0053). */
-  const [talk, setTalk] = useState<ReadonlyMap<number, Uint8Array>>(new Map());
-  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
-  const [shown, setShown] = useState<readonly Shown[] | undefined>(undefined);
-  const [more, setMore] = useState(true);
-  const [failed, setFailed] = useState<string | null>(null);
+  /* 2026-12-20 — die Rozmowa, ihre Schlüssel (`talk`: die der Nachrichten, aus denen des Bereichs abgeleitet, 0053) und ihr Verlauf. */
+  const room = useRoom({ ring: me.ring, chatId });
+  const { chat, area: keys, talk, names, shown, setShown, more, failed, unreadAfter, look: lookChat, pullChanged, earlier } = room;
   const [settings, setSettings] = useState(false);
 
   /* 0062 — worauf geantwortet, was bearbeitet, was weitergegeben wird; bis wann gelesen war. */
   const [reply, setReply] = useState<ReplyTarget | null>(null);
   const [editing, setEditing] = useState<{ message: SealedMessage; opened: Opened } | null>(null);
   const [forward, setForward] = useState<Opened | null>(null);
-  const [unreadAfter, setUnreadAfter] = useState<string | null | undefined>(undefined);
   const composer = useRef<ComposerHandle | null>(null);
 
-  /* 0058 — welche Geschichte offen ist, und bis wann Änderungen geholt sind. */
+  /* 0058 — welche Geschichte offen ist. */
   const [history, setHistory] = useState<{
     load: () => Promise<{ versions: readonly SealedVersion[] }>;
     open: (version: SealedVersion) => Promise<Opened | null>;
   } | null>(null);
-  const asOf = useRef<string | null>(null);
 
   /* Als wen zuletzt — dieselbe Wahl wie auf der Seite (`chat.as.<id>`); sonst die eigene Person. */
   const [picked, setAs] = useRemembered(`chat.as.${chatId}`, '');
@@ -93,112 +88,33 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
     return () => window.clearTimeout(timer);
   }, [note]);
 
-  /* Der Chat, seine Schlüssel, die Namen darin. */
-  const lookChat = useCallback(async (freshKeys = false) => {
-    try {
-      const found = await loadChat(chatId);
-      const held = await areaKeys(me.ring, found.areaId, freshKeys);
-      const derived = await chatKeysOf(found.chatId, held);
-      setChat(found);
-      setKeys(held);
-      setTalk(derived);
-      setNames(await openNames(held, found.areaId, found.names));
-      setUnreadAfter((was) => (was === undefined ? found.readAt : was));
-
-      /* Wer mit Link wartet, bekommt seinen Schlüssel, sobald jemand von hier hereinschaut. */
-      const by = keyHolderOf(found, me.ring);
-      if (by !== undefined && found.seats.some((one) => one.wrapPublicKey !== null && !one.epochs.includes(found.currentEpoch))) {
-        void deliverSeatKeys(found, held, by).catch(() => undefined);
-      }
-      return { found, held: derived, area: held };
-    } catch (e) {
-      setChat(null);
-      setFailed(e instanceof WorkspaceError ? e.message : t('chat.room.openFailed'));
-      return null;
-    }
-  }, [chatId, me.ring, t]);
-
-  const open = async (held: ReadonlyMap<number, Uint8Array>, messages: readonly SealedMessage[]) =>
-    Promise.all(messages.map(async (message) => ({ message, opened: await openMessage(held, message) })));
-
-  /* Das erste Bild: der Chat und die letzten Nachrichten. */
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      const got = await lookChat();
-      if (got === null || !alive) return;
-      const { messages, asOf: at } = await loadMessages(chatId);
-      const opened = await open(got.held, messages);
-      if (!alive) return;
-      asOf.current = at ?? null;
-      setShown(opened);
-      setMore(messages.length >= 60);
-
-      /*
-       * SICH VORSTELLEN — einmal. Wer hier schreibt und in diesem Bereich noch
-       * keinen Namen trägt, bekommt den eigenen: sonst sähen die anderen an
-       * seinen Nachrichten nur eine Kennung.
-       */
-      /*
-       * 0095 — und WER DURCH EINE ROLLE spricht, stellt sich als Person vor:
-       * „Anna Nowak (Rada)" — ihr Name unter dem Schlüssel des Bereichs (die
-       * Namen liegen unter ihm, nicht unter dem der Rozmowa).
-       */
-      const introduce = new Set([...got.found.writers, ...speakersOf(got.found.writers, me.graph, (id) => me.ring.maySign(id)).map((one) => one.personId)]);
-      for (const roleId of introduce) {
-        if (got.found.names.some((n) => n.roleId === roleId)) continue;
-        const mine = me.names.get(roleId);
-        if (mine !== undefined) void setMemberName(got.found.areaId, got.area, roleId, mine, roleId).catch(() => undefined);
-      }
-    })();
-    return () => { alive = false; };
-  }, [chatId, lookChat, me.names, me.graph, me.ring]);
-
   /*
-   * 0059 — WAS SICH AN SCHON GEZEIGTEN NACHRICHTEN GEÄNDERT HAT: bearbeitet,
-   * gelöscht, zurückgeholt. Sie werden an ihrer Stelle ersetzt.
+   * SICH VORSTELLEN — einmal, sobald der Dienst gesagt hat, wie es steht. Wer hier schreibt und in diesem Bereich noch
+   * keinen Namen trägt, bekommt den eigenen: sonst sähen die anderen an
+   * seinen Nachrichten nur eine Kennung.
+   *
+   * 0095 — und WER DURCH EINE ROLLE spricht, stellt sich als Person vor:
+   * „Anna Nowak (Rada)" — ihr Name unter dem Schlüssel des Bereichs (die
+   * Namen liegen unter ihm, nicht unter dem der Rozmowa).
    */
-  const pullChanged = useCallback(async (held: ReadonlyMap<number, Uint8Array>) => {
-    if (asOf.current === null) return;
-    const { messages, asOf: at } = await loadMessages(chatId, { changed: asOf.current });
-    if (at !== undefined) asOf.current = at;
-    if (messages.length === 0) return;
-    const opened = await open(held, messages);
-    setShown((was) => (was ?? []).map((w) => opened.find((o) => o.message.messageId === w.message.messageId) ?? w));
-  }, [chatId]);
-
-  /* NACHLADEN — alle paar Sekunden, solange die Karte sichtbar ist. */
-  const list = shown ?? [];
-  const last = list.length === 0 ? null : list[list.length - 1].message.createdAt;
-  const lastId = list.length > 0 ? list[list.length - 1].message.messageId : undefined;
+  const introduced = useRef(new Set<string>());
   useEffect(() => {
-    if (chat == null) return;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
-      void (async () => {
-        try {
-          const { messages } = await loadMessages(chatId, last === null ? {} : { after: last, afterId: lastId });
-          let held = talk;
-          if (messages.some((m) => !held.has(m.epoch))) held = (await lookChat(true))?.held ?? held;
-          if (messages.length > 0) {
-            const opened = await open(held, messages);
-            setShown((was) => [...(was ?? []), ...opened.filter((o) => !(was ?? []).some((w) => w.message.messageId === o.message.messageId))]);
-          }
-          await pullChanged(held);
-        } catch {
-          // Beim nächsten Mal wieder.
-        }
-      })();
-    }, 4000);
-    return () => window.clearInterval(timer);
-  }, [chat, chatId, last, lastId, talk, lookChat, pullChanged]);
+    if (!room.confirmed || chat == null) return;
+    const introduce = new Set([...chat.writers, ...speakersOf(chat.writers, me.graph, (id) => me.ring.maySign(id)).map((one) => one.personId)]);
+    for (const roleId of introduce) {
+      if (introduced.current.has(roleId) || chat.names.some((n) => n.roleId === roleId)) continue;
+      const mine = me.names.get(roleId);
+      if (mine === undefined) continue;
+      introduced.current.add(roleId);
+      void setMemberName(chat.areaId, keys, roleId, mine, roleId).catch(() => undefined);
+    }
+  }, [room.confirmed, chat, keys, me.names, me.graph, me.ring]);
 
   /* 0068 — die Themen: beim Öffnen, nach jeder Änderung, und alle 30 s (sie ändern sich selten). */
   const lookTopics = useCallback(async () => {
     if (talk.size === 0) return;
     try {
-      const { topics: rows } = await loadTopics(endpoint);
-      setTopics(await openTopics(talk, rows));
+      await keptFirst(async (from) => openTopics(talk, (await loadTopics(endpoint, from)).topics), setTopics);
     } catch {
       // Ohne Themen bleibt die Rozmowa, wie sie war.
     }
@@ -208,15 +124,6 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
     const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void lookTopics(); }, 30_000);
     return () => window.clearInterval(timer);
   }, [lookTopics]);
-
-  const earlier = useCallback(async () => {
-    const first = shown?.[0];
-    if (first === undefined) return;
-    const { messages } = await loadMessages(chatId, { before: first.message.createdAt, beforeId: first.message.messageId });
-    const opened = await open(talk, messages);
-    setShown((was) => [...opened, ...(was ?? [])]);
-    setMore(messages.length >= 60);
-  }, [chatId, shown, talk]);
 
   const moderates = chat != null && chat.certifiers.length > 0 && chat.kind !== 'direct';
   /* 0080 — in der Rozmowa des Bereichs und im Kanał sagt die Art, wer schreibt: dort gibt es keine Zasada zum Umstellen. */
@@ -235,7 +142,7 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
   /* 2026-10-29 — eine eigene Person schreibt hier (ein Kanał kann es trotzdem verbieten) — für den Import als JSON. */
   const writes = speaker !== null && extras.features?.canWrite !== false;
 
-  if (chat === undefined) return <p className="ch-empty">{t('common.loading')}</p>;
+  if (chat === undefined) return <RoomLoading id={chatId} load={room.load} />;
   if (chat === null) {
     return (
       <div className="ch-page">
@@ -307,7 +214,7 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
       await deleteMessage(message.messageId);
       setShown((was) => withDelete(was ?? [], message.messageId, mine(message) ? 'author' : 'moderator'));
     },
-    restore: async (message) => { await restoreMessage(message.messageId); await pullChanged(talk); },
+    restore: async (message) => { await restoreMessage(message.messageId); await pullChanged(); },
     history: (message) => setHistory({
       load: () => loadVersions(message.messageId),
       open: (version) => openVersion(talk, message.messageId, authorOf(message), version)
@@ -333,7 +240,9 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
      */
     const name = known(speaker.personId);
     const via = throughRole(speaker) ? known(speaker.roleId) : null;
-    const done = await sendMessage(me.ring, chat.chatId, talk, speaker.roleId, body, name,
+    /* 2026-12-20 — versiegelt wird mit dem, was der Dienst sagte, nie mit dem Schlüssel einer Abschrift (`useRoom`). */
+    const { talk: newest } = await room.settled();
+    const done = await sendMessage(me.ring, chat.chatId, newest, speaker.roleId, body, name,
       { ...options, topicId: currentTopic, personId: speaker.personId, via });
     if (options.sendAt === undefined && options.whenOnline !== true) {
       setShown((was) => [...(was ?? []), {
@@ -346,7 +255,8 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
   const saveEdit = async (text: string) => {
     if (editing === null) return;
     const { message, opened } = editing;
-    const done = await editMessage(me.ring, message.messageId, talk, message.authorRoleId!, text, opened.name, (message.version ?? 1) + 1, opened);
+    const { talk: newest } = await room.settled();
+    const done = await editMessage(me.ring, message.messageId, newest, message.authorRoleId!, text, opened.name, (message.version ?? 1) + 1, opened);
     setShown((was) => withEdit(was ?? [], message.messageId, done, text));
     setEditing(null);
   };
@@ -407,7 +317,7 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
         canCreate={speakers.length > 0 && !self}
         canManage={moderates || speakers.length > 0}
         onPick={(id) => setTopic(id ?? '')}
-        onCreate={async (name) => { const id = await createTopic(endpoint, talk, name, as === '' ? null : as); await lookTopics(); setTopic(id); }}
+        onCreate={async (name) => { const id = await createTopic(endpoint, (await room.settled()).talk, name, as === '' ? null : as); await lookTopics(); setTopic(id); }}
         onChanged={() => void lookTopics()}
       />
 
@@ -423,6 +333,8 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
         empty={self ? t('chat.room.selfEmpty') : t('chat.room.empty')}
         onFiles={(files) => composer.current?.addFiles(files)}
         unreadAfter={unreadAfter ?? null}
+        settled={room.confirmed}
+        loading={<RoomLoading id={chatId} load={room.load} />}
         search={extras.search}
         filter={extras.filter}
         shelf={chrome.shelf}
@@ -441,7 +353,7 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
         onSaveEdit={saveEdit}
         onSend={send}
         onEditLast={() => {
-          const one = lastEditable(list, rules.canEdit);
+          const one = lastEditable(shown ?? [], rules.canEdit);
           if (one !== null && one.opened !== null) on.edit(one.message, one.opened);
         }}
         onScheduled={chrome.scheduled.refresh}
@@ -495,7 +407,7 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
         <CollectToTopic count={collecting.messages.length} topics={topics} canCreate={speakers.length > 0 && !self}
           onClose={() => setCollecting(null)}
           onCollect={async (target) => {
-            const topicId = 'title' in target ? await createTopic(endpoint, talk, target.title, as === '' ? null : as) : target.topicId;
+            const topicId = 'title' in target ? await createTopic(endpoint, (await room.settled()).talk, target.title, as === '' ? null : as) : target.topicId;
             const done = await collectToTopic(chat.chatId, collecting.messages.map((m) => m.messageId), topicId);
             const moved = new Set(done.moved);
             setShown((was) => (was ?? []).map((w) => (moved.has(w.message.messageId) ? { ...w, message: { ...w.message, topicId } } : w)));

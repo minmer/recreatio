@@ -32,7 +32,7 @@ import type { SeatView } from '../seats/seatContext';
 import { SeatChatBody } from './SeatChatView';
 import { loadSeatChats } from '../seats/seatChat';
 import { WorkspaceError } from '../core/session';
-import { Loading } from '../ui/Loading';
+import { RoomLoading } from './ChatLoading';
 import { rich, useT } from '../core/i18n';
 
 /** Imię, nazwisko — und „Dołącz". */
@@ -129,7 +129,7 @@ export function VisitorChat({ chatId, seats, chosen, under, fallback }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId, stamp]);
 
-  if (found === undefined) return <Loading label={t('chat.link.loading')} />;
+  if (found === undefined) return <RoomLoading id={chatId} load={{ chat: 'now', messages: 'wait' }} />;
 
   const seat = found.token === null ? undefined : order.find((one) => one.token === found.token);
   if (seat !== undefined) {
@@ -240,7 +240,7 @@ export function LinkChatRoom({ chatId, under, onJoined, signedIn = false }: {
     setMore(messages.length >= 60);
   }, [chatId, shown, talk, open]);
 
-  if (detail === undefined) return <Loading label={t('chat.link.loading')} />;
+  if (detail === undefined) return <RoomLoading id={chatId} load={{ chat: 'now', messages: 'wait' }} />;
   if (detail === null) return <p className="wk-card-muted">{t('chat.link.notOpen')}</p>;
 
   const rules: MessageRules = {

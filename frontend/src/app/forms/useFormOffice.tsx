@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { type AreaRow, areaPath, loadAreas, loadPublicKey, myEpochKeys } from '../areas/area';
+import { type AreaRow, areaPath, epochKeysFor, loadAreas, loadPublicKey, myEpochKeys } from '../areas/area';
 import { fromBase64Url } from '../core/crypto';
 import type { Ring, SealedRole } from '../core/keys';
 import { sealSeatNames } from '../seats/seatNames';
@@ -238,7 +238,16 @@ export function useFormOffice(props: FormOfficeProps) {
     setStepInfo(await openStepInfo(partId, bund).catch(() => null));
   }, [partId]);
 
+  /*
+   * 2026-12-20 — WIE WEIT DAS FORMULAR IST, für die Ladetafel (`FormLoading.tsx`) — nur beim ersten Mal: nach einer Änderung bleibt
+   * das Alte stehen, bis das Neue offen ist. Bund, Bereiche und Fragen werden zugleich geholt, die Schlüssel der Bereiche auch.
+   */
+  const [stage, setStage] = useState<'questions' | 'labels' | 'ready'>('questions');
+
   const look = useCallback(async () => {
+    const keysAsked = keysFor(who);
+    keysAsked.catch(() => undefined);
+    const areasAsked = loadAreas().then((got) => got.areas, (): readonly AreaRow[] => []);
     let sealed: readonly SealedField[] = [];
     let shut: SealedDesign | null = null;
 
@@ -251,17 +260,20 @@ export function useFormOffice(props: FormOfficeProps) {
 
       /* Zunächst ohne Beschriftung — dieselbe Gestalt, die `openFields` einem
          Feld ohne Schlüssel gibt. Gleich darunter werden sie lesbar. */
-      setFields(sealed.map((f) => ({ ...f, label: null, help: null, options: [] })));
+      const shown = sealed.map((f) => ({ ...f, label: null, help: null, options: [] }));
+      setFields((had) => (had.length === 0 ? shown : had));
+      setStage((was) => (was === 'questions' ? 'labels' : was));
       setFailed(null);
     } catch (e) {
       setFailed(e instanceof WorkspaceError ? e.message : t('formsOffice.msg.questionsFailed'));
+      setStage('ready');
       return;
     }
 
     let bund: Ring | null = null;
 
     try {
-      const keys = await keysFor(who);
+      const keys = await keysAsked;
       bund = keys.ring;
       setRing(bund);
       // Die eigene PERSON — das Konto bekommt kein Postfach und keinen Termin (0040).
@@ -271,16 +283,15 @@ export function useFormOffice(props: FormOfficeProps) {
       setRing(null);
     }
 
-    let mine: readonly AreaRow[] = [];
+    const mine = await areasAsked;
+    setAreas(mine);
 
-    try {
-      mine = (await loadAreas()).areas;
-      setAreas(mine);
-    } catch {
-      setAreas([]);
+    if (bund === null) {
+      setFields(sealed.map((f) => ({ ...f, label: null, help: null, options: [] })));
+      setStage('ready');
+      return;
     }
-
-    if (bund === null) return;
+    const held = bund;
 
     /* 0091 — wer über dieses Formular zur Rolle gehört und noch auf ihren Schlüssel wartet, bekommt ihn jetzt (still). */
     void handOverRoleKeys(bund, partId).catch(() => 0);
@@ -289,21 +300,25 @@ export function useFormOffice(props: FormOfficeProps) {
     void applyFormVirtualAreas(bund, partId).catch(() => 0);
 
     /*
-     * Die Schlüssel der Bereiche, die ich halte — JEDER in seinem eigenen
-     * Versuch. Ein Bereich, der seinen nicht hergibt, lässt nur seine eigenen
-     * Fragen zu; er nimmt nicht die der anderen mit.
+     * Die Schlüssel der Bereiche DIESER FRAGEN, die ich halte — JEDER in seinem
+     * eigenen Versuch. Ein Bereich, der seinen nicht hergibt, lässt nur seine
+     * eigenen Fragen zu; er nimmt nicht die der anderen mit. 2026-12-20: alle
+     * zugleich, zuerst aus der Abschrift dieses Geräts — vorher jeder Bereich
+     * des Menschen, einer nach dem anderen.
      */
     const keys = new Map<string, Uint8Array>();
+    const asksIn = [...new Set(sealed.flatMap((f) => [f.labelAreaId ?? f.areaId, f.areaId]))];
 
-    for (const area of mine) {
+    await Promise.all(asksIn.map(async (areaId) => {
+      const area = mine.find((one) => one.areaId === areaId);
+      if (area === undefined) return;
       try {
-        const held = await myEpochKeys(bund, area.areaId);
-        const key = held.get(area.currentEpoch);
-        if (key !== undefined) keys.set(area.areaId, key);
+        const key = (await epochKeysFor(held, areaId, [area.currentEpoch])).get(area.currentEpoch);
+        if (key !== undefined) keys.set(areaId, key);
       } catch {
         // Eine fremde Epoche, keine Zuteilung. Kein Fehler — eine Auskunft.
       }
-    }
+    }));
 
     /*
      * DIE KANZLEI DARF NICHT WENIGER SEHEN ALS EIN FREMDER.
@@ -320,15 +335,13 @@ export function useFormOffice(props: FormOfficeProps) {
      * Schlüssel nachgeschlagen, und zwar nur für die Bereiche, die oben nichts
      * hergegeben haben: die Zuteilung bleibt der erste Weg.
      */
-    for (const areaId of new Set(sealed.flatMap((f) => [f.labelAreaId ?? f.areaId, f.areaId]))) {
-      if (keys.has(areaId)) continue;
-
+    await Promise.all(asksIn.filter((areaId) => !keys.has(areaId)).map(async (areaId) => {
       try {
         keys.set(areaId, fromBase64Url((await loadPublicKey(areaId)).key));
       } catch {
         // Nicht offengelegt und keine Zuteilung: die Frage bleibt zu, zu Recht.
       }
-    }
+    }));
 
     setFields(await openFields(sealed, keys));
 
@@ -340,7 +353,7 @@ export function useFormOffice(props: FormOfficeProps) {
      */
     if (shut !== null) {
       let key: Uint8Array | undefined;
-      try { key = (await myEpochKeys(bund, shut.areaId)).get(shut.epoch); } catch { key = undefined; }
+      try { key = (await epochKeysFor(held, shut.areaId, [shut.epoch])).get(shut.epoch); } catch { key = undefined; }
 
       if (key === undefined) {
         try {
@@ -353,16 +366,15 @@ export function useFormOffice(props: FormOfficeProps) {
 
       setDesign(await openDesign(shut, key, partId));
     }
+    setStage('ready');
 
-    /* Welche Antwortbereiche schon eine Annahme haben — ohne sie nimmt eine Frage nichts an. */
-    const taking = new Map<string, boolean>();
-    for (const areaId of new Set(sealed.map((f) => f.areaId))) {
-      taking.set(areaId, await loadPublicIntake(areaId).then(() => true, () => false));
-    }
-    setIntakes(taking);
-
-    /* Die Schritte (0047) — nur ein Formular, das nicht selbst eine Erweiterung ist, hat welche. */
-    await loadStepInfo(bund);
+    await Promise.all([
+      /* Welche Antwortbereiche schon eine Annahme haben — ohne sie nimmt eine Frage nichts an. */
+      Promise.all([...new Set(sealed.map((f) => f.areaId))].map(async (areaId) =>
+        [areaId, await loadPublicIntake(areaId).then(() => true, () => false)] as const)).then((taking) => setIntakes(new Map(taking))),
+      /* Die Schritte (0047) — nur ein Formular, das nicht selbst eine Erweiterung ist, hat welche. */
+      loadStepInfo(held)
+    ]);
   }, [who, partId, loadStepInfo]);
 
   useEffect(() => { void look(); }, [look]);
@@ -408,20 +420,25 @@ export function useFormOffice(props: FormOfficeProps) {
     const keys: { areaId: string; privateKey: Uint8Array; officeKey: Uint8Array | undefined }[] = [];
     const shut: string[] = [];
 
-    for (const areaId of areasHere) {
+    /* 2026-12-20 — alle zugleich, und die Einsendungen mit ihnen. */
+    const rowsAsked = loadRegistrations(partId, hidden);
+    rowsAsked.catch(() => undefined);
+    for (const one of await Promise.all(areasHere.map(async (areaId) => {
       try {
         const intake = await loadIntake(areaId);
-        keys.push({
+        return {
           areaId,
           privateKey: await openIntakeKey(intake, ring),
           officeKey: ring.has(intake.sealedForRoleId) ? ring.keyOf(intake.sealedForRoleId) : undefined
-        });
+        };
       } catch {
-        shut.push(areaId);
+        return areaId;
       }
+    }))) {
+      if (typeof one === 'string') shut.push(one); else keys.push(one);
     }
 
-    const { registrations } = await loadRegistrations(partId, hidden);
+    const { registrations } = await rowsAsked;
 
     /*
      * ERST JETZT GILT DIE LISTE ALS OFFEN. Vorher stand der Bereich schon als
@@ -895,6 +912,6 @@ export function useFormOffice(props: FormOfficeProps) {
     moduleAct, moduleAttempt, newSince, note, openAll, opened, person, readAreas, reading, readsHere, removedFields, removedNote,
     reread, resealFor, ring, saveDesignNow, saveField, saveTable, setEditing, setFailed, setRemovedNote, setSaved,
     setShowHidden, setSkipped, setTab, setTidyOpen, showHidden, shutAreas, skipped, staleNotice, stepInfo, straighten,
-    submissions, tab, tableToo, tidyFields, tidyOpen
+    stage, submissions, tab, tableToo, tidyFields, tidyOpen
   };
 }

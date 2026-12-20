@@ -14,7 +14,7 @@
  * das der Messintention, damit „Msze i nabożeństwa" sie weiter öffnet.
  */
 
-import { areaKeys, newestKey } from '../chat/chat';
+import { areaKeyAt, areaKeys, newestKey } from '../chat/chat';
 import { aad, Field, fromBase64Url, openText, sealText, toBase64Url } from '../core/crypto';
 import { newId } from '../core/ids';
 import type { Ring } from '../core/keys';
@@ -99,7 +99,7 @@ async function openRecords(ring: Ring, rows: readonly RecordRow[]): Promise<Open
       }
       try {
         if (v.areaId === null || v.epoch === null) continue;
-        const key = (await areaKeys(ring, v.areaId)).get(v.epoch);
+        const key = await areaKeyAt(ring, v.areaId, v.epoch);
         if (key === undefined) continue;
         values.set(v.field, { text: await openText(key, recordAad(row.listKey, row.recordId, v.field), fromBase64Url(v.sealed)), label: null, public: false });
       } catch {

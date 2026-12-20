@@ -52,9 +52,9 @@ function imageUrl(lib: CogitaLibrary, media: MediaDoc & { file: NonNullable<Medi
   }
   return p;
 }
-/** Das Bild vorab öffnen und dekodieren (die nächsten Folien einer Geschichte). */
-export function preloadImage(lib: CogitaLibrary, media: MediaDoc | null): void {
-  if (showableImage(media)) void imageUrl(lib, media).catch(() => undefined);
+/** Das Bild vorab öffnen und dekodieren (die nächsten Folien einer Geschichte, `cogita/ahead.ts`). */
+export async function preloadImage(lib: CogitaLibrary, media: MediaDoc | null): Promise<void> {
+  if (showableImage(media)) await imageUrl(lib, media);
 }
 
 /** 2026-12-14 — die Form eines Bildes (die Folie legt es danach: quer über dem Text, hoch/quadratisch neben dem Text). */

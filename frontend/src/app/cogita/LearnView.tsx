@@ -19,7 +19,7 @@
  * anderen Bereichen. Beide liegen im selben versiegelten Speicher.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { ensurePrivateArea } from '../calendar/agenda';
 import { loadAreas, type AreaRow } from '../areas/area';
@@ -28,6 +28,7 @@ import { useCrumbs } from '../shell/crumbTrail';
 import { createLibrary, isUuid, libraryKindOf, loadLibraries, openLibraries, type OpenLibrary } from '../library/library';
 import { storeOf, useLibraryStore } from '../library/libraryStore';
 import { isWorkBase, readSettings } from './store';
+import { keptFirst } from '../core/copies';
 import { useMe, type Me } from '../core/me';
 import { rich, useT } from '../core/i18n';
 import { viewPath } from '../routes';
@@ -47,6 +48,9 @@ import { Loading } from '../ui/Loading';
 import { Icon } from '../ui/icons';
 import { MenuButton } from '../ui/Menu';
 import { PageHeader } from '../ui/PageHeader';
+import { useAhead } from '../core/ahead';
+import { useKeptWorlds } from './KeptWorlds';
+import { WorldOnDevice } from './WorldOnDevice';
 import { Modal } from '../ui/Modal';
 
 export function LearnView({ who, trail, part = 'learn' }: { who: Who; trail: readonly string[]; part?: CogitaPart }) {
@@ -58,33 +62,49 @@ export function LearnView({ who, trail, part = 'learn' }: { who: Who; trail: rea
   return <LearnHome me={me} who={who} trail={trail} part={part} />;
 }
 
+/** Dieselben Zeilen bleiben dieselben Dinge: was an ihnen hängt (die offene Baza mit ihrer Karte), baut sich nicht neu. */
+function sameEach<T>(had: readonly T[] | null, next: readonly T[]): readonly T[] {
+  if (had === null) return next;
+  const known = new Map(had.map((one) => [JSON.stringify(one), one] as const));
+  const out = next.map((one) => known.get(JSON.stringify(one)) ?? one);
+  return out.length === had.length && out.every((one, i) => one === had[i]) ? had : out;
+}
+
 function LearnHome({ me, who, trail, part }: { me: Me; who: Who; trail: readonly string[]; part: CogitaPart }) {
   const [bases, setBases] = useState<readonly OpenLibrary[] | null>(null);
   const [areas, setAreas] = useState<readonly AreaRow[]>([]);
   const [failed, setFailed] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const shown = useRef(false);
   const t = useT();
   useEffect(() => {
     let alive = true;
-    void (async () => {
-      try {
-        const [rows, found] = await Promise.all([loadLibraries(), loadAreas()]);
-        const opened = await openLibraries(me.ring, rows.libraries);
-        if (!alive) return;
-        setBases(opened.filter((one) => libraryKindOf(one) === 'knowledge'));
-        setAreas(found.areas);
-        setFailed(null);
-      } catch (e) {
-        if (alive) setFailed(e instanceof WorkspaceError ? e.message : t('cogitaLearnRun.learnView.loadFailed'));
-      }
-    })();
+    /*
+      2026-12-20 — zuerst, was dieses Gerät behielt, dann der Dienst (`core/copies.ts`); sagt er dasselbe, bleibt die offene Baza stehen —
+      und antwortet er gerade nicht, auch: mitten im Lernen verschwindet nichts.
+    */
+    void keptFirst(async (from) => {
+      const [rows, found] = await Promise.all([loadLibraries(from), loadAreas(from)]);
+      return { opened: await openLibraries(me.ring, rows.libraries), areas: found.areas };
+    }, (next) => {
+      if (!alive) return;
+      const knowledge = next.opened.filter((one) => libraryKindOf(one) === 'knowledge');
+      setBases((had) => sameEach(had, knowledge));
+      setAreas((had) => sameEach(had, next.areas));
+      setFailed(null);
+      shown.current = true;
+    }).catch((e: unknown) => { if (alive && !shown.current) setFailed(e instanceof WorkspaceError ? e.message : t('cogitaLearnRun.learnView.loadFailed')); });
     return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me.ring, tick]);
   useEffect(() => {
     const again = () => setTick((n) => n + 1);
     window.addEventListener(BASES_CHANGED, again);
     return () => window.removeEventListener(BASES_CHANGED, again);
   }, []);
+
+  /* 2026-12-20 — das Programm der Weltkarte kommt zugleich mit der Baza, nicht erst nach ihr. */
+  useAhead(() => (trail[1] === 'swiat' ? [{ key: 'code:world', kind: 'code', when: 'next', run: () => import('./worldmap/WorldScreen') }] : []), [trail[1]]);
 
   const chosen = trail[0] !== undefined && isUuid(trail[0]) ? trail[0] : null;
   const current = chosen === null ? null : bases?.find((one) => one.libraryId === chosen) ?? null;
@@ -119,7 +139,7 @@ function LearnHome({ me, who, trail, part }: { me: Me; who: Who; trail: readonly
   }
   return part === 'knowledge'
     ? <KnowledgeOverview me={me} bases={bases} areas={areas} onCreated={() => setTick((n) => n + 1)} />
-    : <Overview me={me} bases={bases} areas={areas} />;
+    : <Overview me={me} who={who} bases={bases} areas={areas} />;
 }
 
 /** Eine Baza wiedzy: ihr Speicher, abgeglichen, und darin Cogita — der Teil Wiedza oder Nauka. */
@@ -138,7 +158,8 @@ function KnowledgeBase({ me, who, base, trail, part }: { me: Me; who: Who; base:
   const entries = store.all().filter((e) => !isDocKind(e.kind)).length;
   return (
     <>
-      <PageHeader title={base.name} meta={base.writes ? t('cogitaLearnRun.learnView.entries', { count: entries }) : t('cogitaLearnRun.learnView.entriesLearning', { count: entries })} />
+      <PageHeader title={base.name} meta={base.writes ? t('cogitaLearnRun.learnView.entries', { count: entries }) : t('cogitaLearnRun.learnView.entriesLearning', { count: entries })}
+        actions={part === 'learn' ? <WorldOnDevice who={who} me={me} base={base} /> : undefined} />
       {store.partial && <PartialBanner store={store} />}
       <CogitaHome me={me} who={who} library={base} store={store} trail={trail} part={part} />
     </>
@@ -202,7 +223,7 @@ function useWorkBases(me: Me, bases: readonly OpenLibrary[] | null): ReadonlySet
       for (const base of bases ?? []) {
         const store = storeOf(me.ring, base);
         if (store.loaded) continue;
-        await store.sync().catch(() => undefined);
+        await store.ready().catch(() => undefined);
         if (alive) setTick((n) => n + 1);
       }
     })();
@@ -217,13 +238,16 @@ function useWorkBases(me: Me, bases: readonly OpenLibrary[] | null): ReadonlySet
 }
 
 /** NAUKA: was jetzt dran ist, Sitzungen, die Bazy zum Lernen — angelegt werden sie in der Wiedza. */
-function Overview({ me, bases, areas }: { me: Me; bases: readonly OpenLibrary[] | null; areas: readonly AreaRow[] }) {
+function Overview({ me, who, bases, areas }: { me: Me; who: Who; bases: readonly OpenLibrary[] | null; areas: readonly AreaRow[] }) {
   const [due, setDue] = useState<readonly DueRow[] | null>(null);
   const [sessions, setSessions] = useState<readonly SessionRow[]>([]);
   const t = useT();
   /* 2026-11-15 — Bazy, die das Wissen eines Werks sind, stehen nicht als Kurs da — auf Wunsch doch (Lernen bleibt möglich). */
   const works = useWorkBases(me, bases);
   const [showWorks, setShowWorks] = useState(false);
+  /* 2026-12-20 — welche Welten dieses Gerät ganz hält (`worldOffline.ts`). */
+  const here = useKeptWorlds(who.accountId);
+  const isHere = (id: string) => (here ?? []).some((one) => one.libraryId.toLowerCase() === id.toLowerCase());
   const courses = (bases ?? []).filter((l) => showWorks || !works.has(l.libraryId));
   useEffect(() => {
     void loadDue().then((r) => setDue(r.due), () => setDue([]));
@@ -294,7 +318,7 @@ function Overview({ me, bases, areas }: { me: Me; bases: readonly OpenLibrary[] 
               <span className="wk-line-ic"><Icon name={works.has(l.libraryId) ? 'branch' : 'book'} /></span>
               <span className="wk-line-text">
                 <span className="wk-line-title">{l.name}</span>
-                <span className="wk-line-sub">{t(l.writes ? 'cogitaLearnRun.learnView.lineWrite' : 'cogitaLearnRun.learnView.lineLearn', { count: l.entries, area: areaName(l.areaId) })}</span>
+                <span className="wk-line-sub">{t(l.writes ? 'cogitaLearnRun.learnView.lineWrite' : 'cogitaLearnRun.learnView.lineLearn', { count: l.entries, area: areaName(l.areaId) })}{isHere(l.libraryId) && <> · {t('device.world.button.on')}</>}</span>
               </span>
               <span className="wk-line-end"><Icon name="next" /></span>
             </a>

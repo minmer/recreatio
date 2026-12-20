@@ -306,7 +306,7 @@ for (const NP of [86, 600]) {
           if (!isOwn(w.points[i], w.points[i + 1]) && !isHub(w.points[i], w.points[i + 1])) { bad += 1; why.push(`${w.id} point ${i / 2} neither its tower nor a hub`); break; }
         }
         const still = Walkers.walkerAt(w, 12345, 'reduced');
-        if (Math.abs(Math.hypot(still.x - w.points[0], still.y - w.points[1]) - Walkers.WALKER_SIDE) > 1e-6 || still.step !== -1) { bad += 1; why.push('reduced motion: not standing at its first tower'); }
+        if (Math.abs(Math.hypot(still.x - w.points[0], still.y - w.points[1]) - Walkers.WALKER_SIDE) > 1e-6 || still.step !== (w.waits === undefined ? -1 : Walkers.SITS)) { bad += 1; why.push('reduced motion: not standing at its first tower'); }
         for (let t = 0; t < 120000; t += 1500) {
           const p = Walkers.walkerAt(w, t, 'full');
           let dmin = Infinity;
@@ -323,6 +323,23 @@ for (const NP of [86, 600]) {
     check('9 · the story man is grey; the mouse coming near makes him blink orange shortly, then grey again; with the mouse over him he is orange all the time; no blinking without motion', JSON.stringify([[false, null, 'full'], [false, Walkers.WALKER_BLINK_MS / 2, 'full'], [false, Walkers.WALKER_BLINK_MS * 2.5, 'full'], [false, Walkers.WALKER_BLINK_MS / 2, 'off'], [true, 0, 'full'], [true, 5000, 'full'], [true, 0, 'off']].map((a) => Walkers.walkerColour(...a))) === JSON.stringify([0, 1, 0, 0, 1, 1, 1].map((k) => (k === 1 ? Walkers.WALKER_ORANGE : Walkers.WALKER_GREY))) && Walkers.WALKER_BLINK_MS * Walkers.WALKER_BLINKS <= 1000);
     const a = Walkers.walkerAt({ key: 'k', id: 'k', colour: [0, 0, 0], points: [0, 0, 100, 0] }, 1000, 'full'), b = Walkers.walkerAt({ key: 'k', id: 'k', colour: [0, 0, 0], points: [0, 0, 100, 0] }, 2000, 'full');
     const speed = Math.abs(b.x - a.x);
+    /* Owner 2026-12-20: two kinds of story men — his story can be understood now (walks), or something is missing (sits). */
+    {
+      const all = S.input3(null).inp.walkers ?? [], lackOf = (id) => S.layers.stories.find((x) => x.id === id).required.filter((t) => !S.conquered(t)).length;
+      const sit = all.filter((w) => w.waits !== undefined), go = all.filter((w) => w.waits === undefined);
+      check(`9 · ${NP}: who walks lacks no required tower (${go.length}), who sits does (${sit.length}), with the numbers of his story; walking ones come first`, all.length > 0 && sit.length > 0 && go.every((w) => lackOf(w.id) === 0)
+        && sit.every((w) => w.waits.total - w.waits.done === lackOf(w.id) && lackOf(w.id) > 0) && all.every((w, i) => i === 0 || all[i - 1].waits === undefined || w.waits !== undefined));
+      const here = (w, t, m = 'full') => Walkers.walkerAt(w, t, m), far = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+      const w = sit[0], up = { ...w, waits: undefined }, T = 50000;
+      const [rose] = Walkers.keepWalkers([w], [up], T), [down] = Walkers.keepWalkers([rose], [w], T + 9000), [same] = Walkers.keepWalkers([rose], [{ ...up }], T + 4000);
+      check(`9 · ${NP}: a waiting man sits still (with and without motion); when his story is ready he stands up where he is and goes on, and sits down where he is`,
+        far(here(w, 0), here(w, 90000)) === 0 && here(w, 0).step === Walkers.SITS && here(w, 0, 'reduced').step === Walkers.SITS
+        && far(here(w, T), here(rose, T)) < 1e-6 && here(rose, T).step >= 0 && far(here(rose, T), here(rose, T + 5000)) > 5
+        && far(here(rose, T + 9000), here(down, T + 9000)) < 1e-6 && far(here(down, T + 9000), here(down, T + 99000)) < 1e-6 && far(here(same, T + 7000), here(rose, T + 7000)) < 1e-6);
+      check(`9 · ${NP}: a waiting man is never orange; with the mouse over him only lighter`, [null, 0, Walkers.WALKER_BLINK_MS / 2].every((ms) => Walkers.walkerColour(false, ms, 'full', true) === Walkers.WALKER_GREY) && Walkers.walkerColour(true, 0, 'full', true) === Walkers.WALKER_LIGHT);
+      const sits = X.personSpheres(Walkers.SITS), top = (l) => Math.max(...l.map((q) => q[0] + q[2]));
+      check(`9 · ${NP}: sitting is another shape: lower (${top(sits).toFixed(2)} of ${top(X.personSpheres(-1)).toFixed(2)}), the feet stretched forward`, Math.abs(top(sits) - Walkers.SIT_H) < 0.03 && sits[0][5] > 0.2 && sits[1][5] > 0.2 && sits.length === 4);
+    }
     check(`9 · ${NP}: story walkers in ${views} views (${shown} in all), each on its story's way through its own towers, never more than ${Walkers.WALKER_MAX.desktop} (phone ${Walkers.WALKER_MAX.phone}), standing at the first tower with reduced motion; slow (${speed.toFixed(1)} units/s)`,
       views > 0 && bad === 0 && speed <= 10, why.slice(0, 5).join('; '));
     check(`9 · ${NP}: walkers pass beside their towers, never through one (nearest ${nearest.toFixed(1)} > radius 28)`, nearest > 28);

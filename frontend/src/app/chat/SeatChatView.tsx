@@ -33,6 +33,7 @@ import {
 import { WorkspaceError } from '../core/session';
 import { createTopic, loadTopics, openTopics, type Topic } from './chatTopics';
 import { TopicBar } from './TopicBar';
+import { RoomLoading } from './ChatLoading';
 import { Loading } from '../ui/Loading';
 import { ControllerClause } from '../areas/ControllerClause';
 import { useT, type T } from '../core/i18n';
@@ -152,7 +153,7 @@ export function SeatChatBody({ seat, only }: { seat: SeatView; only?: string }) 
   const { chats: found, identity, failed } = useSeatChats(seat);
   const chats = found === undefined || only === undefined ? found : found.filter((one) => one.row.chatId === only);
 
-  if (chats === undefined) return <Loading label={t('chat.link.loading')} />;
+  if (chats === undefined) return <RoomLoading id="seat" load={{ chat: 'now', messages: 'wait' }} />;
   if (chats.length === 0 && only !== undefined && (found?.length ?? 0) > 0) {
     return <p className="wk-card-muted">{t('chat.seat.notYourGroup')}</p>;
   }

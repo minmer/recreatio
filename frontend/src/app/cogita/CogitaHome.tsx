@@ -25,6 +25,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import { areaKeys } from '../chat/chat';
 import type { OpenLibrary } from '../library/library';
 import type { LibraryStore } from '../library/libraryStore';
+import { keptFirst } from '../core/copies';
 import { useT } from '../core/i18n';
 import type { Me } from '../core/me';
 import { viewPath } from '../routes';
@@ -103,7 +104,7 @@ function useClassArea(libraryId: string, writes: boolean): string | null | undef
   useEffect(() => {
     if (writes) { setArea(null); return undefined; }
     let alive = true;
-    void classOfBase(libraryId).then((found) => { if (alive) setArea(found); }, () => { if (alive) setArea(null); });
+    void keptFirst((from) => classOfBase(libraryId, from), (found) => { if (alive) setArea(found); }).catch(() => { if (alive) setArea(null); });
     return () => { alive = false; };
   }, [libraryId, writes]);
   return area;
@@ -139,18 +140,18 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
   const holder = useMemo(() => (me === null ? null : holderOfMe(me)), [me]);
   /*
    * 2026-11-22 — WER IN EINER KLASSE DIESER BAZA LERNT (Schüler, nicht Autor), schickt seine Antworten in die Klasse: die
-   * Lehrerin sieht dort die Fortschritte (`classes/classes.ts`). Bis das feststeht, lernt noch niemand (keine Antwort an
-   * den falschen Ort).
+   * Lehrerin sieht dort die Fortschritte (`classes/classes.ts`). Bis das feststeht, geht keine Antwort hinaus (keine an den
+   * falschen Ort) — gelernt wird schon (2026-12-20, `Learner.aim`).
    */
   const classArea = useClassArea(lib.libraryId, writes);
   /* 2026-12-06 — in einer Klasse: ab jetzt öffnet sich eine Sitzung der Klasse über jeder Seite (`classes/classMember.ts`). */
   useEffect(() => { if (typeof classArea === 'string' && who != null) markClassMember(who.accountId, true); }, [classArea, who]);
-  const { learner, loading, failed: learnerFailed, retry: learnerRetry } = useLearner(lib, classArea === undefined ? null : holder, classArea ?? undefined);
+  const { learner, loading, failed: learnerFailed, retry: learnerRetry } = useLearner(lib, holder, undefined, writes ? undefined : (from) => classOfBase(lib.libraryId, from));
   /* 2026-12-19 — where the learner stands, for the world screen's loading layer (`worldmap/WorldLoading.tsx`). */
   const learnerStatus = useMemo<CogitaCtx['learnerStatus']>(() => ({
-    status: classArea === undefined && holder !== null ? 'class' : holder === null ? 'none' : learnerFailed !== null ? 'failed' : learner !== null ? 'ready' : 'loading',
+    status: holder === null ? 'none' : learnerFailed !== null ? 'failed' : learner !== null ? 'ready' : 'loading',
     failed: learnerFailed, retry: learnerRetry
-  }), [classArea, holder, learnerFailed, learner, learnerRetry]);
+  }), [holder, learnerFailed, learner, learnerRetry]);
   /* 2026-10-30 — der Lernende auch für die Wiedza: Widoki mit „Filtr znajomości" sehen seine Kenntnis. */
   /* 2026-11-05 — und wie weit er lädt (der Krajobraz wartet mit einem Kreis). */
   const withLearner = useMemo<CogitaCtx>(() => ({ ...ctx, learner, learnerLoading: loading, learnerStatus }), [ctx, learner, loading, learnerStatus]);

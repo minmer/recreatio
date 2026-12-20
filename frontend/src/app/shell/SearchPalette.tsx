@@ -45,6 +45,7 @@ const staticEntries = (t: T): readonly SearchEntry[] => [
   { id: 'language', label: 'Język / Sprache / Language', kind: t('shell.nav.settings'), href: viewPath('account', 'jezyk'), hint: 'język sprache language english deutsch polski' }, // i18n-ignore
   { id: 'appearance', label: t('appearance.title'), kind: t('shell.nav.settings'), href: viewPath('account', 'wyglad'), hint: t('appearance.searchHint') },
   { id: 'security', label: t('shell.account.security'), kind: t('shell.nav.settings'), href: viewPath('account', 'bezpieczenstwo'), hint: t('shell.search.hint.security') },
+  { id: 'storage', label: t('device.storage.title'), kind: t('shell.nav.settings'), href: viewPath('account', 'urzadzenie'), hint: t('device.storage.searchHint') },
   { id: 'transfer', label: t('shell.account.transfer'), kind: t('shell.nav.settings'), href: viewPath('account', 'przeniesienie'), hint: t('shell.search.hint.transfer') },
   { id: 'ai-access', label: t('shell.account.aiAccess'), kind: t('shell.nav.settings'), href: viewPath('account', 'dostep-ai'), hint: t('shell.search.hint.aiAccess') }
 ];

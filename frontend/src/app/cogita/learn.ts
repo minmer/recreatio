@@ -19,12 +19,15 @@
  * ins Konto mit [L6, I13].
  */
 
+import { ahead } from '../core/ahead';
+import { callFrom, type From } from '../core/copies';
 import { t } from '../core/i18n';
 import { aad, Field, fromBase64Url, open, openText, seal, sealText, toBase64Url, unwrapKey, unwrapKeyP256, wrapKey, wrapKeyP256 } from '../core/crypto';
 import { idbDelete, idbGet, idbKeys, idbPut } from '../core/idb';
 import { newId } from '../core/ids';
 import { call, Unreachable, WorkspaceError } from '../core/session';
 import { readParams, readSeed, type Card, type ParamValue, clip } from './cardBasics';
+import { askSince, keepLearnerCopy, openLearnerCopy, stale } from './learnerCopy';
 import { dueAt, snapshotOf, type Mark, type Snapshot, type Spacing } from './knowness';
 import { dueUnits } from './variants';
 import { AWARD_PREFIX, withAwards } from './rewards';
@@ -226,10 +229,12 @@ function readAnswer(raw: unknown): AnswerRecord | null {
 /** Ein geöffneter Stapel in den Fortschritt — doppelte Antworten zählen einmal, die jüngere Momentaufnahme gilt. */
 export function absorb(into: Progress, body: unknown): Progress {
   if (!isObject(body)) return into;
-  const answers = new Map(into.answers);
-  const snapshots = new Map(into.snapshots);
+  /* 2026-12-20 — kopiert wird nur, was sich ändert (jede Antwort kopierte vorher alle Antworten, Momentaufnahmen und Stellen). */
+  const answers = Array.isArray(body.answers) && body.answers.length > 0 ? new Map(into.answers) : into.answers as Map<string, AnswerRecord>;
+  const snapshots = Array.isArray(body.snapshots) && body.snapshots.length > 0 ? new Map(into.snapshots) : into.snapshots as Map<string, Snapshot>;
   let suspended = into.suspended;
-  const positions = new Map(into.positions);
+  const positions = Array.isArray(body.positions) && body.positions.length > 0 ? new Map(into.positions) : into.positions as Map<string, FlowPosition>;
+  const came: AnswerRecord[] = [];
   let values = into.values;
   let runs = into.runs;
   if (Array.isArray(body.runs) && body.runs.length > 0) {
@@ -239,8 +244,9 @@ export function absorb(into: Progress, body: unknown): Progress {
   }
   for (const raw of Array.isArray(body.answers) ? body.answers : []) {
     const one = readAnswer(raw);
-    if (one !== null) answers.set(one.id, one);
+    if (one !== null) { came.push(one); answers.set(one.id, one); }
   }
+  if (answers !== into.answers) carryIndex(into.answers, answers, came);
   for (const raw of Array.isArray(body.snapshots) ? body.snapshots : []) {
     if (!isObject(raw) || typeof raw.question !== 'string' || typeof raw.at !== 'number') continue;
     const snap = raw as unknown as Snapshot;
@@ -281,12 +287,31 @@ export function marksOf(progress: Progress, key: string, fingerprint?: string, r
  * Karten. Ein neuer Stand ist eine neue Map (`absorb`), also gilt der Index, solange sie gilt.
  */
 const NO_RENAME = {};
-const answerIndexes = new WeakMap<object, WeakMap<object, Map<string, AnswerRecord[]>>>();
+/** Je Stand und je Umbenennung ein Index; die Umbenennungen eines Stands in einer Liste (es sind wenige). */
+interface AnswerIndex { readonly of: object; readonly rename: ((key: string) => string) | undefined; readonly index: Map<string, AnswerRecord[]> }
+const answerIndexes = new WeakMap<object, AnswerIndex[]>();
+/** Höchstens so viele neue Antworten übernimmt ein Index; bei mehr (das Laden) entsteht er bei der nächsten Frage ganz. */
+const CARRY_MAX = 64;
+
+/** 2026-12-20 — der Index des alten Stands geht mit den neuen Antworten auf den neuen über (eine Antwort sammelte vorher alle neu). */
+function carryIndex(from: ReadonlyMap<string, AnswerRecord>, to: ReadonlyMap<string, AnswerRecord>, came: readonly AnswerRecord[]): void {
+  const had = answerIndexes.get(from);
+  if (had === undefined || came.length > CARRY_MAX || came.some((a) => from.has(a.id)) || new Set(came.map((a) => a.id)).size !== came.length) return;
+  answerIndexes.set(to, had.map(({ of, rename, index }) => {
+    const next = new Map(index);
+    for (const one of came) {
+      const k = rename === undefined ? one.key : rename(one.key);
+      next.set(k, [...(next.get(k) ?? []), one]);
+    }
+    return { of, rename, index: next };
+  }));
+}
+
 function answerIndex(answers: ReadonlyMap<string, AnswerRecord>, rename?: (key: string) => string): Map<string, AnswerRecord[]> {
-  let byRename = answerIndexes.get(answers);
-  if (byRename === undefined) { byRename = new WeakMap(); answerIndexes.set(answers, byRename); }
+  let all = answerIndexes.get(answers);
+  if (all === undefined) { all = []; answerIndexes.set(answers, all); }
   const which = rename ?? NO_RENAME;
-  let index = byRename.get(which);
+  let index = all.find((x) => x.of === which)?.index;
   if (index === undefined) {
     index = new Map();
     for (const one of answers.values()) {
@@ -294,7 +319,9 @@ function answerIndex(answers: ReadonlyMap<string, AnswerRecord>, rename?: (key: 
       const list = index.get(k);
       if (list === undefined) index.set(k, [one]); else list.push(one);
     }
-    byRename.set(which, index);
+    /* Eine Umbenennung, die es nicht mehr gibt (jedes Zeichnen eine neue), soll sich nicht sammeln. */
+    if (all.length >= 4) all.splice(0, 1);
+    all.push({ of: which, rename, index });
   }
   return index;
 }
@@ -302,12 +329,22 @@ function answerIndex(answers: ReadonlyMap<string, AnswerRecord>, rename?: (key: 
 /** Ein Zusammenführen in den Kennungen der Karten: `vorlage:alt[:wert]` wird `vorlage:neu[:wert]`. */
 export function renamer(merges: ReadonlyMap<string, string>): ((key: string) => string) | undefined {
   if (merges.size === 0) return undefined;
-  return (key) => {
-    let out = key;
-    for (const [from, to] of merges) if (out.includes(from)) out = out.split(from).join(to);
-    return out;
-  };
+  /* 2026-12-20 — dieselben Zusammenführungen: dieselbe Funktion (der Index der Antworten hängt an ihr). */
+  const pairs = [...merges];
+  const sign = JSON.stringify(pairs);
+  let found = renamers.get(sign);
+  if (found === undefined) {
+    found = (key) => {
+      let out = key;
+      for (const [from, to] of pairs) if (out.includes(from)) out = out.split(from).join(to);
+      return out;
+    };
+    if (renamers.size >= 40) renamers.clear();
+    renamers.set(sign, found);
+  }
+  return found;
 }
+const renamers = new Map<string, (key: string) => string>();
 
 /* -- Wer lernt ------------------------------------------------------------------------------- */
 
@@ -336,7 +373,9 @@ export interface Target {
 const intakes = new Map<string, Promise<Uint8Array | null>>();
 
 /** Die öffentliche Hälfte der Annahme eines Bereichs — ohne Konto, wie ein Formular sie holt. */
-export function intakeOf(areaId: string): Promise<Uint8Array | null> {
+export function intakeOf(areaId: string, from: From = 'service'): Promise<Uint8Array | null> {
+  /* 2026-12-20 — was dieses Gerät davon behielt; nicht gemerkt: der Dienst sagt es gleich selbst. */
+  if (from === 'kept') return callFrom<{ publicKey: string }>('kept', `/intake/${encodeURIComponent(areaId)}`).then((r) => fromBase64Url(r.publicKey));
   let found = intakes.get(areaId);
   if (found === undefined) {
     /* 2026-10-28 — ohne Netz nicht gemerkt: sonst bliebe es für diesen Tab bei „keine Annahme", auch wenn das Netz zurückkommt. */
@@ -347,8 +386,8 @@ export function intakeOf(areaId: string): Promise<Uint8Array | null> {
   return found;
 }
 
-export async function targetOf(areaId: string): Promise<Target> {
-  return { areaId, intake: await intakeOf(areaId) };
+export async function targetOf(areaId: string, from: From = 'service'): Promise<Target> {
+  return { areaId, intake: await intakeOf(areaId, from) };
 }
 
 /* -- Stapel -------------------------------------------------------------------------------------- */
@@ -522,7 +561,7 @@ export interface DueRow {
   readonly nameSealed: string;
 }
 
-export const loadDue = (): Promise<{ now: string; due: readonly DueRow[] }> => call('/workspace/learn/due');
+export const loadDue = (from: From = 'service'): Promise<{ now: string; due: readonly DueRow[] }> => callFrom(from, '/workspace/learn/due');
 
 /* -- Die Ablage ohne Netz ------------------------------------------------------------------------- */
 
@@ -764,6 +803,15 @@ function withKept(p: Progress, kept: LocalKept): Progress {
   return out;
 }
 
+/** Ein Stand, wie er abgelegt wird. */
+const keptOf = (p: Progress): LocalKept => ({
+  answers: [...p.answers.values()], snapshots: [...p.snapshots.values()],
+  positions: [...p.positions.values()], values: p.values, suspended: [...p.suspended], runs: [...p.runs.values()]
+});
+
+/** 2026-12-20 — so lange wartet das Laden über einer Abschrift noch auf das Neue vom Dienst (ms). */
+const COPY_WAIT = 1200;
+
 /* -- 2026-11-02: dieselbe Person, mehrere Bausteine — live ----------------------------------------- */
 
 /*
@@ -849,6 +897,21 @@ export class Learner {
   constructor(readonly libraryId: string, readonly holder: Holder, public target: Target | null, private fallback: Target | null = null) {}
 
   /**
+   * 2026-12-20 — WOHIN DIE ANTWORTEN GEHEN, wird gefragt, während der Fortschritt lädt (`useLearner`): gelernt wird schon, hinaus geht
+   * nichts, bevor es feststeht (`known`) — der Dienst sagt es, ohne Netz die Abschrift. `early`: was die Abschrift sofort sagt; es gilt
+   * nur, wenn der Tab vorher verschwindet (`flush(true)`), damit keine Antwort verloren geht.
+   */
+  private aimed: Promise<void> = Promise.resolve();
+  known = true;
+  aim(where: Promise<{ readonly target: Target | null; readonly fallback: Target | null }>, early?: Promise<{ readonly target: Target | null; readonly fallback: Target | null }>): Promise<void> {
+    this.known = false;
+    const set = (to: { readonly target: Target | null; readonly fallback: Target | null }) => { this.target = to.target; this.fallback = to.fallback; };
+    early?.then((to) => { if (!this.known) set(to); }, () => undefined);
+    this.aimed = where.then((to) => { set(to); this.known = true; this.changed(); });
+    return this.aimed;
+  }
+
+  /**
    * 2026-11-01 — DER DIENST NIMMT DEN BEREICH NICHT („area"): der Lernende gehört nicht dazu. Die Antworten gehen
    * an den Ausweichort, auch die schon wartenden — der Halter öffnet seine eigenen Stapel und versiegelt sie neu.
    */
@@ -893,7 +956,31 @@ export class Learner {
     };
   }
 
-  private changed(): void { for (const one of this.listeners) one(); }
+  private changed(): void {
+    if (this.depth > 0) { this.dirty = true; return; }
+    for (const one of this.listeners) one();
+  }
+
+  private depth = 0;
+  private dirty = false;
+  private said: { answers: AnswerRecord[]; snapshots: Snapshot[] } = { answers: [], snapshots: [] };
+
+  /**
+   * 2026-12-20 — MEHRERES ALS EINES: eine Antwort zählt oft für mehrere Karten (`answerEvidence`). Wer zuhört, hört es einmal, die
+   * anderen Bausteine und Tabs bekommen eine Nachricht.
+   */
+  together<T>(work: () => T): T {
+    this.depth += 1;
+    try { return work(); } finally {
+      this.depth -= 1;
+      if (this.depth === 0) {
+        const { answers, snapshots } = this.said;
+        this.said = { answers: [], snapshots: [] };
+        if (this.dirty) { this.dirty = false; this.changed(); }
+        this.tell(answers, snapshots);
+      }
+    }
+  }
 
   private liveKey(): string { return `${this.libraryId}|${holderKey(this.holder)}`; }
 
@@ -904,6 +991,7 @@ export class Learner {
   private tell(answers: readonly AnswerRecord[], snapshots: readonly Snapshot[], positions: readonly FlowPosition[] = [],
     values: Readonly<Record<string, number | null>> = {}, suspended: Readonly<Record<string, boolean>> = {}, runs: readonly RunRecord[] = []): void {
     const changes = Object.keys(values).length > 0 || Object.keys(suspended).length > 0;
+    if (this.depth > 0 && positions.length === 0 && runs.length === 0 && !changes) { this.said.answers.push(...answers); this.said.snapshots.push(...snapshots); return; }
     if (answers.length === 0 && positions.length === 0 && runs.length === 0 && !changes) return;
     remember(this.liveKey(), { answers, snapshots, positions, runs });
     for (const other of LIVE.get(this.liveKey()) ?? []) if (other !== this) other.hear(answers, snapshots, positions, values, suspended, runs);
@@ -972,6 +1060,7 @@ export class Learner {
         if (batch.kind !== 'position') this.progress = withWaiting(this.progress, readWaiting(this.waitKey()));
       }
     });
+    if (this.since === null && complete) this.wholeAt = Date.now();
     this.since = now;
     this.onLoad?.(opened, total ?? opened);
     return complete;
@@ -990,17 +1079,83 @@ export class Learner {
       if (this.latestWaits()) void this.syncLatest().catch(() => undefined);
       return;
     }
+    /*
+     * 2026-12-20 — ZUERST DIE ABSCHRIFT (`learnerCopy.ts`): der geöffnete Fortschritt von zuletzt, dazu, was hier noch wartet. Der Dienst
+     * sagt zugleich, was seither kam; darauf wird nur kurz gewartet (`COPY_WAIT`) — kommt es später (ein schwaches Netz, keines), kommt
+     * es eben in den laufenden Stand.
+     */
+    const copy = this.since !== null || this.holder.kind !== 'role' ? null : await openLearnerCopy<LocalKept>(this.libraryId, holderKey(this.holder));
+    if (copy === null) { await this.settle(await this.pullQuietly(), false); return; }
+    this.progress = withKept(this.progress, copy.kept);
+    for (const [kind, at] of Object.entries(copy.latest)) this.latestAt.set(kind, at);
+    this.since = askSince(copy);
+    this.wholeAt = copy.wholeAt;
+    await this.settle(false, true);
+    const rest = this.pullQuietly().then((pulled) => this.settle(pulled, false));
+    rest.catch(() => undefined);
+    await Promise.race([rest, new Promise((done) => setTimeout(done, COPY_WAIT))]);
+  }
+
+  /**
+   * 2026-12-20 — DER GANZE FORTSCHRITT JETZT AUF DIESES GERÄT (`worldOffline.ts`): geholt, was fehlt, und abgelegt; was hier noch wartete,
+   * geht dabei hinaus. `false`: er ist nicht ganz geholt (kein Netz) oder darf hier nicht liegen.
+   */
+  async keepHere(): Promise<boolean> {
     const holder = this.holder;
-    let pulled = false;
+    if (holder.kind !== 'role') return false;
+    if (this.since === null) await this.load();
+    const pulled = await this.pullQuietly();
+    await this.settle(pulled, false);
+    if (!pulled || this.since === null) return false;
+    const who = holderKey(holder);
+    await keepLearnerCopy<LocalKept>(this.libraryId, who, { v: 1, since: this.since, wholeAt: this.wholeAt, latest: Object.fromEntries(this.latestAt), kept: keptOf(this.progress) });
+    return await openLearnerCopy<LocalKept>(this.libraryId, who) !== null;
+  }
+
+  /** Holen; ohne Netz bleibt, was schon da ist (`false`). */
+  private async pullQuietly(): Promise<boolean> {
     try {
-      pulled = await this.pull();
+      return await this.pull();
     } catch (e) {
       if (!(e instanceof WorkspaceError)) throw e;
-      /* Ohne Netz: es bleibt, was schon da ist. */
+      return false;
     }
+  }
+
+  /** 2026-12-20 — wann der ganze Fortschritt zuletzt geholt war (ms), und ob seit der letzten Abschrift etwas kam. */
+  private wholeAt = 0;
+
+  /** Die Abschrift dieses Standes ablegen, in einem ruhigen Augenblick; alle zwei Wochen der ganze Fortschritt neu, für das nächste Mal. */
+  private keepCopySoon(): void {
+    const { holder, since } = this;
+    if (holder.kind !== 'role' || since === null) return;
+    const who = holderKey(holder);
+    ahead([{
+      key: `learner-copy:${this.libraryId}:${who}:${since}`, kind: 'work', when: 'idle',
+      run: async () => {
+        await keepLearnerCopy<LocalKept>(this.libraryId, who, { v: 1, since, wholeAt: this.wholeAt, latest: Object.fromEntries(this.latestAt), kept: keptOf(this.progress) });
+        if (!stale({ wholeAt: this.wholeAt })) return;
+        const again = new Learner(this.libraryId, holder, null);
+        if (!await again.pull()) return;
+        again.wholeAt = Date.now();
+        this.wholeAt = again.wholeAt;
+        await keepLearnerCopy<LocalKept>(this.libraryId, who, { v: 1, since: again.since ?? since, wholeAt: again.wholeAt, latest: Object.fromEntries(again.latestAt), kept: keptOf(again.progress) });
+      }
+    }]);
+  }
+
+  /**
+   * Nach dem Holen (`pulled`: es gelang): was hier noch wartet, in den Stand. `early` — über der Abschrift, bevor der Dienst geantwortet
+   * hat: nur gerechnet, nichts verlässt die Ablage, nichts geht hinaus.
+   */
+  private async settle(pulled: boolean, early: boolean): Promise<void> {
+    const holder = this.holder;
+    if (holder.kind === 'local') return;
+    if (pulled) this.keepCopySoon();
     for (const batch of await pending(holder)) {
       /* 2026-11-05 (Durchsicht) — nur, was zu dieser Baza gehört: die Ablage hält die Stapel des Halters in allen Bazy. */
       if (batch.libraryId !== this.libraryId) continue;
+      if (early && LATEST_KINDS.has(batch.kind)) continue;
       const body = await openOwn(holder, queuedAsStored(batch));
       if (body === null) continue;
       if (!LATEST_KINDS.has(batch.kind)) { this.progress = absorb(this.progress, body); continue; }
@@ -1016,7 +1171,7 @@ export class Learner {
     this.progress = withWaiting(this.progress, readWaiting(this.waitKey()));
     this.waiting = (await pending(holder)).length;
     this.changed();
-    void this.flush().catch(() => undefined);
+    if (!early) void this.flush().catch(() => undefined);
   }
 
   /**
@@ -1204,6 +1359,7 @@ export class Learner {
   private async syncOnce(): Promise<void> {
     if (!this.latestWaits()) return;
     if (this.holder.kind === 'local') { await this.writeLocal(); return; }
+    if (!this.known) await this.aimed;
     if (this.target === null) return;
     const holder = this.holder;
     const before = this.progress;
@@ -1374,10 +1530,7 @@ export class Learner {
     const waiting = readWaiting(this.waitKey());
     const p = withWaiting(kept === null ? this.progress : withKept(this.progress, kept), waiting);
     this.progress = p;
-    const ok = await idbPut('progress', this.localKey(), {
-      answers: [...p.answers.values()], snapshots: [...p.snapshots.values()],
-      positions: [...p.positions.values()], values: p.values, suspended: [...p.suspended], runs: [...p.runs.values()]
-    });
+    const ok = await idbPut('progress', this.localKey(), keptOf(p));
     if (!ok) return;
     dropWaiting(this.waitKey(), waiting);
     this.clearPendingSent(p.positions.values());
@@ -1385,8 +1538,9 @@ export class Learner {
   }
 
   /** Einen Stapel versiegeln und hinaus — sonst in die Ablage. */
-  private async send(body: BatchBody): Promise<void> {
+  private async send(body: BatchBody, leaving = false): Promise<void> {
     if (this.holder.kind === 'local') { await this.keepLocal(); return; }
+    if (!this.known && !leaving) await this.aimed;
     if (this.target === null) return;
     const holder = this.holder;
     const batch = await sealBatch(this.libraryId, holder, body.kind === 'run' ? holderOnly(this.target) : this.target, body);
@@ -1404,9 +1558,13 @@ export class Learner {
     this.changed();
   }
 
-  /** Die gesammelten Antworten als Stapel hinaus (und was noch wartete). */
-  async flush(): Promise<void> {
+  /** Die gesammelten Antworten als Stapel hinaus (und was noch wartete). `leaving`: der Tab verschwindet — auf nichts mehr warten. */
+  async flush(leaving = false): Promise<void> {
     if (this.idle !== null) { clearTimeout(this.idle); this.idle = null; }
+    if (!this.known && this.holder.kind !== 'local') {
+      if (!leaving) await this.aimed;
+      else if (this.target === null) return;
+    }
     const answers = this.fresh;
     const snapshots = [...this.freshSnapshots.values()];
     this.fresh = [];
@@ -1414,7 +1572,7 @@ export class Learner {
     if (this.holder.kind === 'local') { await this.keepLocal(); return; }
     /* 2026-11-05 (Durchsicht) — Werte, Sperren und Stellen nach dem Holen (nie aus der Ablage, `syncLatest`). */
     if (this.latestWaits()) void this.syncLatest().catch(() => undefined);
-    if (answers.length > 0) await this.send({ v: 1, kind: 'answers', answers, snapshots });
+    if (answers.length > 0) await this.send({ v: 1, kind: 'answers', answers, snapshots }, leaving);
     else {
       try { await flushOutbox(this.holder); } catch (e) { if (refusedArea(e) && await this.retarget()) return; this.refused(e); /* sonst später */ }
       this.waiting = (await pending(this.holder)).length;

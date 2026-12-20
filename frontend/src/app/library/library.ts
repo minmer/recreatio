@@ -14,7 +14,8 @@
  * nicht mehr; alte werden nur noch zurückgezogen (`withdrawEntries`).
  */
 
-import { areaKeys, newestKey } from '../chat/chat';
+import { areaKeys, areaKeysFor, newestKey } from '../chat/chat';
+import { callFrom, wasCopy, type From } from '../core/copies';
 import { aad, Field, fromBase64Url, openText, sealText, toBase64Url } from '../core/crypto';
 import { newId } from '../core/ids';
 import { t } from '../core/i18n';
@@ -94,9 +95,10 @@ export function librariesListed(listed: readonly { readonly libraryId: string; r
 let knownLibraries: () => readonly { readonly libraryId: string; readonly areaId: string }[] = () => [];
 export function knownLibrariesFrom(fn: () => readonly { readonly libraryId: string; readonly areaId: string }[]): void { knownLibraries = fn; }
 
-export const loadLibraries = async (): Promise<{ libraries: readonly LibraryRow[] }> => {
-  const list = await call<{ libraries: readonly LibraryRow[] }>('/workspace/libraries');
-  librariesListed(list.libraries, knownLibraries());
+export const loadLibraries = async (from: From = 'service'): Promise<{ libraries: readonly LibraryRow[] }> => {
+  const list = await callFrom<{ libraries: readonly LibraryRow[] }>(from, '/workspace/libraries');
+  /* 2026-12-20 — nur was der Dienst JETZT sagt, sagt auch, was fort ist: eine Abschrift von gestern kennt den Behälter von heute nicht. */
+  if (from === 'service' && !wasCopy('/workspace/libraries')) librariesListed(list.libraries, knownLibraries());
   return list;
 };
 
@@ -123,22 +125,21 @@ export const containerPath = (libraryId: string, ...trail: readonly string[]): s
   viewPath(openedLibraryKind(libraryId) === 'writing' ? 'scriptorium' : 'library', libraryId, ...trail);
 export const forgetLibraryNames = (): void => { openedNames.clear(); openedKinds.clear(); openedWrites.clear(); };
 
-export async function openLibraries(ring: Ring, rows: readonly LibraryRow[]): Promise<OpenLibrary[]> {
-  const out: OpenLibrary[] = [];
-  for (const row of rows) {
+export function openLibraries(ring: Ring, rows: readonly LibraryRow[]): Promise<OpenLibrary[]> {
+  /* 2026-12-20 — nebeneinander (jeder Bereich kostete eine Frage, eine nach der anderen), und die Schlüssel zuerst aus der Abschrift. */
+  return Promise.all(rows.map(async (row): Promise<OpenLibrary> => {
     let name = 'Biblioteka';
     try {
-      const key = (await areaKeys(ring, row.areaId)).get(row.epoch);
+      const key = (await areaKeysFor(ring, row.areaId, [row.epoch])).get(row.epoch);
       if (key !== undefined) name = await openText(key, nameAad(row.libraryId), fromBase64Url(row.nameSealed));
     } catch {
       // Nicht lesbar — die Bibliothek steht trotzdem da, ohne Namen.
     }
-    out.push({ ...row, name });
     openedNames.set(row.libraryId, name);
     openedKinds.set(row.libraryId, libraryKindOf(row));
     if (row.writes) openedWrites.add(row.libraryId); else openedWrites.delete(row.libraryId);
-  }
-  return out;
+    return { ...row, name };
+  }));
 }
 
 async function newest(ring: Ring, areaId: string): Promise<{ epoch: number; key: Uint8Array }> {

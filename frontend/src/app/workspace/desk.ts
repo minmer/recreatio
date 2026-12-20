@@ -6,6 +6,7 @@
  * die vierte läuft.
  */
 
+import { callFrom, type From } from '../core/copies';
 import { call } from '../core/session';
 import type { PageSealInfo } from '../pages/pageSeal';
 
@@ -105,8 +106,8 @@ export const leadsNoPage = (desk: Pick<Desk, 'pages'>): boolean => desk.pages.ev
  * geöffnet, mit dem Schlüssel, den dieser Browser hat. Wer keinen hat, sieht
  * die Adresse (Titel `null`).
  */
-export async function loadDesk(): Promise<Desk> {
-  const desk = await call<Desk>('/workspace');
+export async function loadDesk(from: From = 'service'): Promise<Desk> {
+  const desk = await callFrom<Desk>(from, '/workspace');
   if (![...desk.pages, ...desk.open].some((one) => one.seal != null)) return desk;
 
   const { openSealedTitle, openSealedSubject } = await import('../pages/pageSeal');

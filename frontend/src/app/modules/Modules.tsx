@@ -54,7 +54,9 @@ import { WorkspaceError, type Who } from '../core/session';
 import { AreaPick } from '../areas/AreaPick';
 import { ModuleSettings } from './ModuleSettings';
 import { ModuleJson } from './ModuleJson';
-import { Loading } from '../ui/Loading';
+import { keptFirst } from '../core/copies';
+import { useOffline } from '../core/reach';
+import { LoadPanel } from '../ui/LoadPanel';
 import { PageHeader } from '../ui/PageHeader';
 import { current as notifyNow, subscribe as notifySubscribe } from '../notify/notify';
 import { useRecent } from '../core/prefs';
@@ -91,6 +93,18 @@ export function viewOf(trail: readonly string[]): View {
   return { at: 'list', kind };
 }
 
+/** 2026-12-20 — was gerade geholt wird: die Bereiche und die Bausteine, deren Namen erst hier aufgehen. */
+function ModulesLoading({ forms, areas }: { forms: boolean; areas: number | null }) {
+  const t = useT();
+  const offline = useOffline();
+  return (
+    <LoadPanel id="modules" title={t(forms ? 'load.modules.formsTitle' : 'load.modules.title')} offline={offline} phases={[
+      { id: 'areas', status: areas === null ? 'now' : 'done', title: t('load.modules.areas'), line: areas === null ? t('load.modules.areasNow') : t('load.modules.areasDone', { count: areas }), fraction: null },
+      { id: 'list', status: 'now', title: t(forms ? 'load.modules.forms' : 'load.modules.list'), line: t(forms ? 'load.modules.formsNow' : 'load.modules.listNow'), fraction: null }
+    ]} />
+  );
+}
+
 /**
  * @param forms 2026-10-16 — „Formularze": nur Formulare (Liste, Gruppen, ein Formular). Ohne: „Moduły" in
  *   den Ustawienia — jede Art, Unbenutzte, die Karte der Abhängigkeiten.
@@ -112,15 +126,20 @@ export function Modules({ who, trail, forms = false }: { who: Who; trail: readon
   useTouched('modules', view.at === 'one' ? view.moduleId : null);
   const recent = useRecent('modules');
 
+  /* 2026-12-20 — die Bausteine und die Bereiche zugleich (vorher eines nach dem anderen), zuerst aus der Abschrift dieses Geräts. */
+  const [areasHere, setAreasHere] = useState<number | null>(null);
   const look = useCallback(async () => {
     try {
-      const loaded = await loadModules();
-      setModules(loaded.modules);
-      setGroups(loaded.groups ?? []);
-      setAreas((await loadAreas()).areas);
+      const rows = keptFirst(loadAreas, (found) => { setAreas(found.areas); setAreasHere(found.areas.length); });
+      rows.catch(() => undefined);
+      await keptFirst(loadModules, (loaded) => {
+        setModules(loaded.modules);
+        setGroups(loaded.groups ?? []);
+      });
+      await rows;
       setFailed(null);
     } catch (e) {
-      setModules([]);
+      setModules((had) => had ?? []);
       setFailed(e instanceof WorkspaceError ? e.message : t('modules.page.loadFailed'));
     }
   }, [t]);
@@ -190,7 +209,7 @@ export function Modules({ who, trail, forms = false }: { who: Who; trail: readon
     }
   };
 
-  if (modules === null) return <Loading />;
+  if (modules === null) return <ModulesLoading forms={forms} areas={areasHere} />;
 
   /* 0072 — die Karte: Seiten, Bausteine und ihre Quellen, zum Ansehen und Umhängen. */
   if (trail[0] === MAP) return <DependencyMap />;

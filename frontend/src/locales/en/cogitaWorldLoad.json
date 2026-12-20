@@ -1,10 +1,6 @@
 {
   "title": "Loading the world",
   "ready": "The world is ready.",
-  "failedNow": "Not loaded: {phase}",
-  "retry": "Try again",
-  "offline": "No network — the copies kept on this device are used.",
-  "took": "{s} s",
   "phase": {
     "world": "The world",
     "map": "Building the map",
@@ -12,13 +8,6 @@
     "progressSeat": "Progress of this link",
     "progressOf": "Progress of {name}",
     "draw": "Drawing"
-  },
-  "status": {
-    "wait": "waiting",
-    "now": "loading now",
-    "done": "done",
-    "failed": "failed",
-    "skip": "not needed"
   },
   "line": {
     "storeFailed": "The entries could not be loaded: {error}",
@@ -36,7 +25,6 @@
     "mapWait": "Waits for the entries",
     "noLearner": "No personal progress here",
     "learnerFailed": "The progress could not be loaded: {error}",
-    "class": "Checking whether you learn here in a class",
     "answersOpen": "Answers read so far: {done}",
     "answers": "Answers {done} / {total}",
     "progressDone": "Answers: {count}",

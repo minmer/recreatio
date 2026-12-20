@@ -506,6 +506,12 @@ public enum Field
     AwayAccount,
 
     /// <summary>
+    /// 2026-12-20 — was ein Gerät von den Antworten dieses Dienstes behält (<c>core/copies.ts</c> im Browser), versiegelt
+    /// unter dem Geräte- und dem Kontoschlüssel. Nur der Browser benutzt es, wie <see cref="AwayAccount"/>.
+    /// </summary>
+    DeviceCopy,
+
+    /// <summary>
     /// 0145 — ein Stück eines vollständigen Textes einer AI-Abschrift (Format 2): gzip-JSON seiner Blöcke unter dem
     /// Schlüssel C des Zugangs, gebunden an den Behälter; der Dienst prüft nach dem Öffnen den SHA-256 (die Adresse).
     /// </summary>
@@ -724,6 +730,7 @@ public readonly record struct Aad
         Field.AreaProfileCard         => "area_profile_card",
         Field.AreaSetup               => "area_setup",
         Field.AwayAccount             => "away_account",
+        Field.DeviceCopy              => "device_copy",
         Field.AiText                  => "ai_text",
         _ => throw new ArgumentOutOfRangeException(nameof(f))
     };

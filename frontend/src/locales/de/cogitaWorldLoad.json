@@ -1,10 +1,6 @@
 {
   "title": "Die Welt wird geladen",
   "ready": "Die Welt ist bereit.",
-  "failedNow": "Nicht geladen: {phase}",
-  "retry": "Erneut versuchen",
-  "offline": "Kein Netz — die auf diesem Gerät gespeicherten Kopien werden verwendet.",
-  "took": "{s} s",
   "phase": {
     "world": "Die Welt",
     "map": "Die Karte wird gebaut",
@@ -12,13 +8,6 @@
     "progressSeat": "Fortschritt dieses Links",
     "progressOf": "Fortschritt von {name}",
     "draw": "Zeichnen"
-  },
-  "status": {
-    "wait": "wartet",
-    "now": "lädt gerade",
-    "done": "fertig",
-    "failed": "fehlgeschlagen",
-    "skip": "nicht nötig"
   },
   "line": {
     "storeFailed": "Die Einträge konnten nicht geladen werden: {error}",
@@ -36,7 +25,6 @@
     "mapWait": "Wartet auf die Einträge",
     "noLearner": "Hier kein persönlicher Fortschritt",
     "learnerFailed": "Der Fortschritt konnte nicht geladen werden: {error}",
-    "class": "Es wird geprüft, ob du hier in einer Klasse lernst",
     "answersOpen": "Bisher gelesene Antworten: {done}",
     "answers": "Antworten {done} / {total}",
     "progressDone": "Antworten: {count}",

@@ -15,7 +15,7 @@ import { parseMarkup } from '../library/libraryMarkup';
 import { Blocks, countNotes, MarkupLinks, NoteList, type MarkupLinkTo } from '../library/markupView';
 import { TexText } from '../ui/tex/Tex';
 import type { Who } from '../core/session';
-import { fileUrl } from './files';
+import { fileReady, fileUrl } from './files';
 import { CONDITION_LABEL, CONDITION_TYPES, COMPARE_LABEL, COMPARE_OPS, conditionText, FLOW_CHECK_LABEL, FLOW_CHECKS, KNOWNESS_BAND_LABEL, KNOWNESS_BANDS, LAST_MEASURES, readCondition, RELATION_LABEL, RELATIONS, SESSION_MEASURES, type Action, type CompareOp, type Condition, type ConditionType, type FlowCheck, type KnownessBand, type LastMeasure, type SessionMeasure } from './logic';
 import type { Learner } from './learn';
 import type { LearnerLoading } from './holders';
@@ -53,7 +53,7 @@ export interface CogitaCtx {
    * 2026-12-19 (the world screen's loading layer) — where the learner stands: the class is still looked up, his progress loads, it is
    * there, nobody learns here, or it failed (with a retry). Absent: not known here (a page, a link).
    */
-  readonly learnerStatus?: { readonly status: 'class' | 'loading' | 'ready' | 'none' | 'failed'; readonly failed: string | null; readonly retry: (() => void) | null } | null;
+  readonly learnerStatus?: { readonly status: 'loading' | 'ready' | 'none' | 'failed'; readonly failed: string | null; readonly retry: (() => void) | null } | null;
   /** Der Weg zu einer Ansicht dieser Bibliothek (`#/workspace/library/<id>/cogita/...`). */
   readonly href: (...tail: readonly string[]) => string;
 }
@@ -351,10 +351,12 @@ export function MediaView({ media }: { media: MediaRef }) {
   const ctx = useContext(CogitaContext);
   /* 0110 — die Datei liegt dort, woher ihr Eintrag kommt, unter dem Schlüssel jenes Bereichs. */
   const owner = media.library ?? ctx?.lib.libraryId ?? '';
-  const url = useAsync(ctx === null ? null : () => {
+  const have = fileReady(owner, media);
+  const got = useAsync(ctx === null || have !== undefined ? null : () => {
     const area = ctx.lib.areaOf(owner) ?? ctx.lib.areaId;
     return fileUrl(owner, media, area === ctx.lib.areaId ? ctx.keyOf : (epoch) => ctx.keyIn(area, epoch), ctx.seat);
   }, [media.file, owner]);
+  const url = have ?? got;
   if (url === undefined) return <span className="wk-hint">{t('cogitaViews.ui.fileOpening')}</span>;
   if (url === null) return <span className="wk-hint">{t('cogitaViews.ui.fileFailed')}</span>;
   if (media.type === 'image') return <img className="cg-media" src={url} alt={media.name ?? ''} />;

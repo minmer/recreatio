@@ -11,6 +11,7 @@ import { I, NIL, O, S, type Canon } from '../core/canonical';
 import {
   aad, Field, fromBase64Url, newRolePair, seal, signCanonical, toBase64Url, wrapKey, KEY_SIZE
 } from '../core/crypto';
+import { callFrom, type From } from '../core/copies';
 import { newId } from '../core/ids';
 import type { Ring, SealedGrant, SealedRole } from '../core/keys';
 import { call } from '../core/session';
@@ -32,7 +33,7 @@ export interface RoleGraphData {
   readonly grants: readonly SealedGrant[];
 }
 
-export const loadRoles = (): Promise<RoleGraphData> => call<RoleGraphData>('/workspace/roles');
+export const loadRoles = (from: From = 'service'): Promise<RoleGraphData> => callFrom<RoleGraphData>(from, '/workspace/roles');
 
 /* -- Das Konto und seine Personen (0040) ------------------------------------
  *

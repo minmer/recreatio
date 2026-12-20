@@ -15,6 +15,7 @@ import { fromBase64Url, toBase64Url } from './crypto';
 import { announceForget, borrow, serve, type Held } from './keyring';
 import { device, knownDevice, openKept, sealKept, type Device } from './kept';
 import { t } from './i18n';
+import { noteReach } from './reach';
 
 /**
  * Wo der Dienst liegt.
@@ -185,6 +186,35 @@ export function carryLinks(proofs: (() => Promise<readonly string[]>) | null): v
   linkProofs = proofs;
 }
 
+/*
+ * -- 2026-12-20: Abschriften der Antworten auf diesem Gerät (`copies.ts`) ---------------------------
+ *
+ * Hereingereicht und nicht importiert, wie die Links: `copies.ts` benutzt diese Datei. Hier steht nur, WANN etwas
+ * behalten, hervorgeholt und vergessen wird — nie, solange der Dienst antwortet: dann gilt, was er sagt.
+ */
+export interface AnswerCopies {
+  /** Wird die Antwort dieses Weges behalten? */
+  covers(path: string): boolean;
+  /** Eine Antwort ist da; `askedAt`: wann gefragt wurde. */
+  keep(path: string, text: string, askedAt: number): void;
+  /** Kein Dienst: was dieses Gerät von diesem Weg hat. */
+  find(path: string): Promise<string | null>;
+  /** Der Dienst sagt „nicht (mehr) für dich". */
+  drop(path: string): void;
+  /** Etwas wurde geschrieben. */
+  wrote(path: string): void;
+}
+
+let copies: AnswerCopies | null = null;
+export function carryCopies(keeper: AnswerCopies | null): void { copies = keeper; }
+
+/*
+ * DIESELBE FRAGE ZWEIMAL ZUGLEICH (die Liste der Rozmowy und die offene Rozmowa fragen beide nach den Bereichen) geht einmal
+ * hinaus. Nur, solange niemand schrieb: eine Antwort, die vor einem Schreiben losging, gilt nicht für die Frage danach.
+ */
+const asking = new Map<string, { readonly writes: number; readonly text: Promise<string> }>();
+let writes = 0;
+
 /**
  * Der eine Weg zum Dienst.
  *
@@ -194,6 +224,55 @@ export function carryLinks(proofs: (() => Promise<readonly string[]>) | null): v
  * seine eigene Meinung zu allen dreien.
  */
 export async function call<T>(path: string, init: RequestInit = {}, extra: Readonly<Record<string, string>> = {}): Promise<T> {
+  const reads = init.method === undefined || init.method === 'GET';
+  /* Nur das Konto selbst hat Abschriften: kein Link, kein Platz, keine Frage mit eigenem Kopf oder eigener Geduld. */
+  if (!reads || linkProofs !== null || Object.keys(init).length > 0 || Object.keys(extra).length > 0) {
+    if (!reads) writes += 1;
+    try {
+      return (await (await ask(path, init, extra)).json()) as T;
+    } finally {
+      if (!reads) { writes += 1; copies?.wrote(path); }
+    }
+  }
+
+  const running = asking.get(path);
+  if (running !== undefined && running.writes === writes) return JSON.parse(await running.text) as T;
+
+  const mine = { writes, text: readText(path) };
+  asking.set(path, mine);
+  const done = () => { if (asking.get(path) === mine) asking.delete(path); };
+  mine.text.then(done, done);
+  return JSON.parse(await mine.text) as T;
+}
+
+/** Eine Frage des Kontos: die Antwort als Text — behalten, wo `copies` es vorsieht; ohne Dienst die Abschrift. */
+async function readText(path: string): Promise<string> {
+  const keeper = copies !== null && copies.covers(path) ? copies : null;
+  const askedAt = Date.now();
+  try {
+    const text = await (await ask(path, {}, {})).text();
+    keeper?.keep(path, text, askedAt);
+    return text;
+  } catch (e) {
+    if (keeper === null) throw e;
+    if (e instanceof Unreachable) {
+      const had = await keeper.find(path).catch(() => null);
+      if (had !== null) return had;
+    } else if (e instanceof Refused && (e.status === 403 || e.status === 404 || e.status === 410)) {
+      keeper.drop(path);
+    }
+    throw e;
+  }
+}
+
+/** Ein Nein des Dienstes, mit seiner Zahl (für die Abschriften: „nicht mehr für dich"). */
+class Refused extends WorkspaceError {
+  constructor(message: string, readonly status: number, verdict: string | null = null, detail: unknown = null) {
+    super(message, verdict, detail);
+  }
+}
+
+async function ask(path: string, init: RequestInit, extra: Readonly<Record<string, string>>): Promise<Response> {
   let response: Response;
   try {
     const links = linkProofs === null ? [] : await linkProofs().catch(() => [] as readonly string[]);
@@ -212,6 +291,7 @@ export async function call<T>(path: string, init: RequestInit = {}, extra: Reado
       ...init
     });
   } catch {
+    if (init.signal?.aborted !== true) noteReach(false);
     throw new Unreachable();
   }
 
@@ -223,17 +303,20 @@ export async function call<T>(path: string, init: RequestInit = {}, extra: Reado
       /* 2026-12-19 — ein unerwarteter Fehler des Dienstes (ApiErrorMiddleware) kommt mit traceId und polnischem Text:
          in der Sprache der App sagen, mit dem Code für die Suche im Protokoll. */
       const trace = (said as { traceId?: unknown }).traceId;
+      noteReach(true);
       if (response.status >= 500 && typeof trace === 'string' && trace !== '') throw new WorkspaceError(t('core.session.serviceError', { code: trace }), null, said);
-      throw new WorkspaceError(String((said as { error: unknown }).error), typeof verdict === 'string' ? verdict : null, said);
+      throw new Refused(String((said as { error: unknown }).error), response.status, typeof verdict === 'string' ? verdict : null, said);
     }
 
     // Keine Antwort des Dienstes, sondern des Weiterleiters: der Dienst läuft
     // nicht. Ein nacktes „Nie udało się." liesse raten, woran es liegt.
-    if (response.status >= 500) throw new Unreachable();
-    throw new WorkspaceError(t('core.session.failed'));
+    if (response.status >= 500) { noteReach(false); throw new Unreachable(); }
+    noteReach(true);
+    throw new Refused(t('core.session.failed'), response.status);
   }
 
-  return (await response.json()) as T;
+  noteReach(true);
+  return response;
 }
 
 /**
@@ -246,10 +329,17 @@ export async function call<T>(path: string, init: RequestInit = {}, extra: Reado
 export async function whoIsThere(): Promise<Who | null> {
   try {
     return await call<Who>('/session');
-  } catch {
-    return null;
+  } catch (e) {
+    /* 2026-12-20 — kein Netz ist kein „niemand" für den, der in diesem Tab schon da ist (`knowWho`): seine Namen und sein Stand gehen weiter auf. */
+    return e instanceof Unreachable ? known : null;
   }
 }
+
+let known: Who | null = null;
+/** Der Rahmen der App sagt, wer da ist — für `whoIsThere` ohne Netz. Kein Zugang: der Dienst fragt weiter nach der Sitzung. */
+export function knowWho(who: Who | null): void { known = who; }
+/** Wer in diesem Tab da ist, ohne zu fragen — `null`: der Rahmen weiss es (noch) nicht. */
+export const whoNow = (): Who | null => known;
 
 /** Wie lange der Rahmen der App auf die Frage nach der Sitzung wartet, bevor er „ohne Netz" annimmt. */
 const SESSION_PATIENCE = 8000;
@@ -420,42 +510,66 @@ async function restoreKept(who: Who): Promise<Uint8Array | null> {
   if (on === null) return null;
 
   try {
-    const kept = await call<{ sealed: string }>(
-      `/workspace/key?device=${encodeURIComponent(on.id)}`);
-
+    const kept = await (askedAhead ?? keptHull(on));
     return await openKept(who.accountId, on, kept.sealed);
   } catch {
     return null;
+  } finally {
+    askedAhead = null;
   }
+}
+
+const keptHull = (on: Device): Promise<{ sealed: string }> => call<{ sealed: string }>(`/workspace/key?device=${encodeURIComponent(on.id)}`);
+
+/**
+ * 2026-12-20 — DIE HÜLLE GLEICH MIT DER SITZUNG ERFRAGEN, statt erst danach: an ihr hängt alles, was sich öffnen soll, und beim
+ * Start der App warteten die Fragen aufeinander. Nur, wo dieses Gerät schon eines ist; ohne Sitzung sagt der Dienst nein.
+ */
+let askedAhead: Promise<{ sealed: string }> | null = null;
+export async function askKeptAhead(): Promise<void> {
+  if (held !== null || askedAhead !== null) return;
+  const on = await knownDevice();
+  if (on === null || held !== null || askedAhead !== null) return;
+  const asked = keptHull(on);
+  asked.catch(() => { if (askedAhead === asked) askedAhead = null; });
+  askedAhead = asked;
 }
 
 /**
  * Der PasswordKey — aus diesem Tab, von einem anderen, oder aus der Verwahrung.
  *
- * <b>In dieser Reihenfolge, und sie ist keine Geschmacksfrage.</b> Ein offener
- * Tab antwortet in Mikrosekunden und hält denselben Schlüssel; die Verwahrung
- * kostet eine Runde zum Dienst. Zuerst zu fragen, was ohnehin schon im Speicher
- * liegt, spart sie.
+ * <b>Zuerst dieser Tab</b>, dann die anderen und die Verwahrung zugleich: ein
+ * offener Tab antwortet in Mikrosekunden, die Verwahrung nach einer Runde zum
+ * Dienst — und die ist beim Start schon unterwegs (`askKeptAhead`).
  *
  * <b>Der Name wird mitgegeben und geprüft.</b> Sonst bekäme man den Schlüssel
  * eines Tabs, in dem gerade jemand anderes angemeldet ist.
  */
-export async function passwordKeyFor(who: Who): Promise<Uint8Array | null> {
-  if (held !== null) return held.key;
+export function passwordKeyFor(who: Who): Promise<Uint8Array | null> {
+  if (held !== null) return Promise.resolve(held.key);
+  if (seeking !== null && seeking.loginId === who.loginId) return seeking.key;
+  /*
+   * 2026-12-20 — beide Wege zugleich, der erste Fund gilt: ein anderer Tab hat eine Viertelsekunde Zeit zu antworten, und die ging
+   * bei jedem Start verloren, bevor die Verwahrung gefragt wurde. Wer zugleich fragt, wartet auf dieselbe Antwort.
+   */
+  const mine = { loginId: who.loginId, key: firstOf([borrow(who.loginId), restoreKept(who)]).then((found) => {
+    if (held !== null) return held.key;
+    if (found !== null && seeking === mine) remember(who.loginId, found);
+    return found;
+  }).finally(() => { if (seeking === mine) seeking = null; }) };
+  seeking = mine;
+  return mine.key;
+}
 
-  const borrowed = await borrow(who.loginId);
-  if (borrowed !== null) {
-    remember(who.loginId, borrowed);
-    return borrowed;
-  }
+let seeking: { readonly loginId: string; readonly key: Promise<Uint8Array | null> } | null = null;
 
-  const kept = await restoreKept(who);
-  if (kept !== null) {
-    remember(who.loginId, kept);
-    return kept;
-  }
-
-  return null;
+/** Der erste, der etwas hat — `null` erst, wenn keiner etwas hat. */
+function firstOf(ways: readonly Promise<Uint8Array | null>[]): Promise<Uint8Array | null> {
+  return new Promise((resolve) => {
+    let left = ways.length;
+    const none = (): void => { left -= 1; if (left === 0) resolve(null); };
+    for (const way of ways) way.then((found) => { if (found !== null) resolve(found); else none(); }, none);
+  });
 }
 
 /** Das Salz holen und rechnen — der teure Teil, an einer Stelle. */

@@ -87,7 +87,7 @@
     "menu": "Menu",
     "find": "Search people, forms, pages…",
     "findKey": "Ctrl K",
-    "cutTitle": "The service is not responding. Offline, learning from this device works."
+    "cutTitle": "The service is not responding. What this device keeps is shown as it last was; learning without internet works."
   },
   "search": {
     "kind": {

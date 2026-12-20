@@ -17,6 +17,7 @@
 
 import { loadPublicKey, myEpochKeys } from '../areas/area';
 import { aad, Field, fromBase64Url, openText, sealText, toBase64Url, type FieldName } from '../core/crypto';
+import { callFrom, type From } from '../core/copies';
 import type { Ring } from '../core/keys';
 import { call } from '../core/session';
 import { texts } from '../core/i18n';
@@ -89,8 +90,8 @@ interface Mine {
   readonly releases: readonly Release[];
 }
 
-export const loadPerson = (roleId: string): Promise<Mine> =>
-  call(`/workspace/person/${encodeURIComponent(roleId)}/values`);
+export const loadPerson = (roleId: string, from: From = 'service'): Promise<Mine> =>
+  callFrom(from, `/workspace/person/${encodeURIComponent(roleId)}/values`);
 
 /**
  * Die eigenen Angaben aufmachen.

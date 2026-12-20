@@ -320,13 +320,26 @@ export function rich(text: string, parts: Readonly<Record<string, (inner: string
 
 /* -- Datum und Zahl --------------------------------------------------------- */
 
+/* 2026-12-20 — einen Formatierer zu bauen kostet ein Vielfaches des Formatierens (Diagramme, Listen): je Sprache und Form einer. */
+const DATES = new Map<string, Intl.DateTimeFormat>();
+const NUMBERS = new Map<string, Intl.NumberFormat>();
+function kept<F>(all: Map<string, F>, key: string, make: () => F): F {
+  let one = all.get(key);
+  if (one === undefined) {
+    if (all.size >= 200) all.clear();
+    one = make();
+    all.set(key, one);
+  }
+  return one;
+}
+
 /** Ein Datum in der Sprache (`opts` wie bei `Intl.DateTimeFormat`). */
 export const fmtDate = (d: Date | number, opts: Intl.DateTimeFormatOptions, lang: Lang = S.app): string =>
-  new Intl.DateTimeFormat(localeOf(lang), opts).format(d);
+  kept(DATES, `${lang}${new Date().getTimezoneOffset()}${JSON.stringify(opts)}`, () => new Intl.DateTimeFormat(localeOf(lang), opts)).format(d);
 
 /** Eine Zahl in der Sprache. */
 export const fmtNumber = (n: number, opts?: Intl.NumberFormatOptions, lang: Lang = S.app): string =>
-  new Intl.NumberFormat(localeOf(lang), opts).format(n);
+  kept(NUMBERS, `${lang}${opts === undefined ? '' : JSON.stringify(opts)}`, () => new Intl.NumberFormat(localeOf(lang), opts)).format(n);
 
 /**
  * 2026-12-14 — EIN MESSWERT / DATENWERT in der Sprache: alle Stellen (bis 10), Dezimalkomma auf Deutsch und Polnisch; Tausender dort

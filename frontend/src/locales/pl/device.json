@@ -1,0 +1,105 @@
+{
+  "world": {
+    "button": {
+      "off": "Zachowaj na tym urządzeniu",
+      "on": "Na tym urządzeniu",
+      "busy": "Zapisywanie…",
+      "part": "Zapisywanie… {n}%"
+    },
+    "title": "Ten świat na tym urządzeniu",
+    "what": "Wszystko, czego potrzebuje ten świat, zostaje zapisane na tym urządzeniu: wiedza i pytania, obrazy i dźwięki oraz Twój postęp. Świat otwiera się wtedy od razu, a Ty możesz uczyć się bez internetu. Gdy jest połączenie, pobierane są tylko nowości i wysyłane Twoje odpowiedzi.",
+    "inApp": "Działa to także po ponownym uruchomieniu bez internetu: logujesz się swoim hasłem, a urządzenie sprawdza je samo.",
+    "inBrowser": "W przeglądarce otwarta karta działa dalej, gdy zniknie połączenie. Aby uruchomić Recreatio bez internetu, użyj aplikacji.",
+    "strict": "To urządzenie nie przechowuje Twojego klucza, więc nie może też przechować świata. Najpierw wybierz „Klucz zachowany na tym urządzeniu”.",
+    "toSecurity": "Otwórz Bezpieczeństwo i klucze",
+    "fetching": "Zapisywanie świata",
+    "part": {
+      "entries": "Wiedza i pytania",
+      "progress": "Twój postęp",
+      "files": "Obrazy i dźwięki",
+      "films": "Filmy"
+    },
+    "entriesNow": "Sprawdzanie nowości",
+    "progressNow": "Pobieranie Twoich odpowiedzi i wysyłanie tych, które tu czekały",
+    "filesNow": "{done} z {total}",
+    "waits": "Czeka",
+    "noFiles": "Brak obrazów i dźwięków",
+    "here": "Zapisane: {entries}, {files}, {size}.",
+    "checked": "Ostatnio sprawdzono {when}.",
+    "missing": {
+      "one": "{count} plik już nie istnieje.",
+      "few": "{count} pliki już nie istnieją.",
+      "many": "{count} plików już nie istnieje.",
+      "other": "{count} pliku już nie istnieje."
+    },
+    "size": "{files}, {size}",
+    "films": {
+      "one": "Także {count} film",
+      "few": "Także {count} filmy",
+      "many": "Także {count} filmów",
+      "other": "Także {count} filmu"
+    },
+    "filmsSize": {
+      "one": "Także {count} film ({size})",
+      "few": "Także {count} filmy ({size})",
+      "many": "Także {count} filmów ({size})",
+      "other": "Także {count} filmu ({size})"
+    },
+    "keep": "Zachowaj na tym urządzeniu",
+    "check": "Sprawdź nowości",
+    "drop": "Usuń z tego urządzenia",
+    "dropTitle": "Usunąć ten świat z tego urządzenia?",
+    "dropText": "Świat i Twój postęp pozostają bez zmian. Znikają tylko zapisane pliki; bez internetu świat może być wtedy niepełny.",
+    "failed": "Nie udało się zapisać całego świata. Spróbuj ponownie.",
+    "openFirst": "Najpierw otwórz raz ten świat, żeby było wiadomo, której jego części potrzebujesz.",
+    "noNetwork": "Brak połączenia z internetem. To, co już zapisane, zostaje; spróbuj później, a zapis ruszy od tego miejsca.",
+    "noRoom": "Na tym urządzeniu brakuje miejsca."
+  },
+  "count": {
+    "entries": {
+      "one": "{count} wpis",
+      "few": "{count} wpisy",
+      "many": "{count} wpisów",
+      "other": "{count} wpisu"
+    },
+    "files": {
+      "one": "{count} plik",
+      "few": "{count} pliki",
+      "many": "{count} plików",
+      "other": "{count} pliku"
+    },
+    "answers": {
+      "one": "{count} odpowiedź",
+      "few": "{count} odpowiedzi",
+      "many": "{count} odpowiedzi",
+      "other": "{count} odpowiedzi"
+    }
+  },
+  "storage": {
+    "title": "Pamięć na tym urządzeniu",
+    "sub": "Kopie do szybkiego otwierania, światy bez internetu",
+    "searchHint": "offline kopie miejsce pamięć wyczyść bez internetu",
+    "lede": "Recreatio przechowuje tu zaszyfrowane kopie, żeby otwierać się od razu i pokazywać coś także bez internetu. Wylogowanie je usuwa.",
+    "strict": "To urządzenie nie przechowuje kopii, bo nie zostaje tu także Twój klucz. Możesz to zmienić w <a>Bezpieczeństwo i klucze</a>.",
+    "worlds": "Światy na tym urządzeniu",
+    "world": "Świat",
+    "remove": "Usuń",
+    "noWorlds": "Żaden świat nie jest w całości na tym urządzeniu. Otwórz go w <a>Nauce</a> i wybierz „Zachowaj na tym urządzeniu”.",
+    "copies": "Kopie tymczasowe",
+    "answers": "Obszary, rozmowy i listy",
+    "answersSub": "To, co ostatnio było otwarte",
+    "files": "Pliki",
+    "filesSub": "Obrazy, wiadomości głosowe i pliki zachowanych światów",
+    "all": "Wszystko razem, z bazami wiedzy i aplikacją",
+    "clear": "Wyczyść kopie tymczasowe",
+    "clearHint": "Nic nie przepadnie: przy otwieraniu wszystko pobierze się ponownie. Zachowane światy zostają.",
+    "clearOffline": "Bez internetu nie można wyczyścić kopii — nie dałoby się ich pobrać ponownie.",
+    "cleared": "Kopie tymczasowe wyczyszczone.",
+    "awayTitle": "Bez internetu",
+    "away": "Otwieraj aplikację także bez internetu",
+    "awayHint": "Po zalogowaniu hasłem zobaczysz to, co ostatnio było otwarte: rozmowy, kalendarz, wiedzę.",
+    "awayByWorld": "Włączone, bo na tym urządzeniu jest zachowany świat.",
+    "awayPrice": "Urządzenie sprawdza wtedy hasło samo. Kto ma Twoje urządzenie i dostanie się do jego pamięci, mógłby próbować tam haseł — wybierz długie.",
+    "awayFailed": "Nie udało się tego zmienić. Sprawdź połączenie z internetem."
+  }
+}

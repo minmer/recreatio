@@ -79,6 +79,7 @@ const PlanApply = lazy(() => import('./PlanApply'));
 const CalendarJsonSection = lazy(() => import('./CalendarJsonSection'));
 import { loadTasks, markSkipped, openTasks, type OpenTask } from './tasks';
 import { groupName } from '../areas/WhoSees';
+import { keptFirst } from '../core/copies';
 import { Loading } from '../ui/Loading';
 import { fmtDate, useT } from '../core/i18n';
 
@@ -255,17 +256,22 @@ export function Calendar({ me, scope, startNew, at, planFor }: {
       try {
         const from = new Date(fromMs);
         const to = new Date(toMs);
-        const [found, agenda, tasks, bookings, calendars] = await Promise.all([
-          loadAreas(), loadAgenda(from, to), scoped ? Promise.resolve({ tasks: [] }) : loadTasks(from, to),
-          /* Ohne Reservierungen ist der Kalender immer noch ein Kalender. */
-          loadBookings(from, to).catch(() => NO_BOOKINGS),
-          loadCalendars().then((got) => got.calendars).catch(() => [] as readonly CalendarRow[])
-        ]);
-        const items = await openAgenda(me.ring, agenda.occurrences, found.areas);
-        const opened = await openTasks(me.ring, tasks.tasks);
+        /* 2026-12-20 — zuerst die Tage, wie dieses Gerät sie zuletzt sah, dann der Dienst (`keptFirst`). */
+        await keptFirst(async (source) => {
+          const [found, agenda, tasks, bookings, calendars] = await Promise.all([
+            loadAreas(source), loadAgenda(from, to, source), scoped ? Promise.resolve({ tasks: [] }) : loadTasks(from, to, undefined, source),
+            /* Ohne Reservierungen ist der Kalender immer noch ein Kalender. */
+            loadBookings(from, to, source).catch(() => NO_BOOKINGS),
+            loadCalendars(source).then((got) => got.calendars).catch(() => [] as readonly CalendarRow[])
+          ]);
+          const [items, opened] = await Promise.all([openAgenda(me.ring, agenda.occurrences, found.areas), openTasks(me.ring, tasks.tasks)]);
+          return { areas: found.areas, data: { from: fromMs, to: toMs, items, claims: scoped ? [] : agenda.claims, tasks: opened, bookings, calendars } };
+        }, (got) => {
+          if (!alive) return;
+          setAreas(got.areas);
+          setData(got.data);
+        });
         if (!alive) return;
-        setAreas(found.areas);
-        setData({ from: fromMs, to: toMs, items, claims: scoped ? [] : agenda.claims, tasks: opened, bookings, calendars });
         setFailed(null);
         setTaskBusy(null);
       } catch (e) {

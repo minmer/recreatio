@@ -32,7 +32,7 @@ import { WorkspaceError, type Who } from '../core/session';
 import { t as tApp, useT } from '../core/i18n';
 import { ShareButton } from '../links/Share';
 import { afterState, loadTasks, markDone, openTasks, windowState, type OpenTask, type TaskOccurrence } from '../calendar/tasks';
-import { agendaNow, areasNow, chatsNow, invalidate, linksNow, modulesNow, useLoaded } from './viewData';
+import { agendaNow, areasNow, chatsNow, invalidate, linksNow, modulesNow, useKept, useLoaded } from './viewData';
 import type { PartKind, ViewConfig } from './workspaceViews';
 import { Loading } from '../ui/Loading';
 import { LearnPart } from '../cogita/LearnPart';
@@ -68,7 +68,7 @@ function AlertsPart({ mode, scope, who }: PartProps) {
   const t = useT();
   const me = useMe(who);
   const now = useNow();
-  const agenda = useLoaded(me ? () => agendaNow(me.ring, 1) : null, [me]);
+  const agenda = useKept(me ? (from) => agendaNow(me.ring, 1, from) : null, [me]);
 
   const today: TodayItem[] = (agenda ?? [])
     .filter((one) => new Date(one.occurrence.endsAt) > now)
@@ -93,9 +93,9 @@ function AgendaPart({ mode, scope, who }: PartProps) {
   const t = useT();
   const me = useMe(who);
   const days = mode === 'week' ? 7 : 2;
-  const items = useLoaded(me && mode !== 'calendar' ? () => agendaNow(me.ring, days) : null, [me, days, mode]);
-  const areas = useLoaded(() => areasNow(), []);
-  const calendars = useLoaded(mode === 'calendar' && scope !== null ? async () => (await loadCalendars()).calendars : null, [mode, scope]);
+  const items = useKept(me && mode !== 'calendar' ? (from) => agendaNow(me.ring, days, from) : null, [me, days, mode]);
+  const areas = useKept(areasNow, []);
+  const calendars = useKept(mode === 'calendar' && scope !== null ? async (from) => (await loadCalendars(from)).calendars : null, [mode, scope]);
 
   if (me === undefined) return <Waiting what={t('common.loading')} />;
   if (me === null) return <Locked />;
@@ -227,7 +227,7 @@ export const chatName = (c: ChatRow): string =>
 
 function ChatsPart({ mode, scope }: PartProps) {
   const t = useT();
-  const chats = useLoaded(() => chatsNow(), []);
+  const chats = useKept(chatsNow, []);
   if (chats === undefined) return <Waiting what={t('workspace.parts.loadingChats')} />;
   if (chats === null) return <p className="wk-error">{t('workspace.parts.chatsFailed')}</p>;
   const shown = chats.filter((c) => inScope(scope, c.areaId) && (mode === 'all' || c.unread > 0))
@@ -251,7 +251,7 @@ function ChatsPart({ mode, scope }: PartProps) {
 function FormsPart({ mode, scope }: PartProps) {
   const { digest } = useSyncExternalStore(subscribe, current);
   const t = useT();
-  const modules = useLoaded(() => modulesNow(), []);
+  const modules = useKept(modulesNow, []);
   if (modules === undefined) return <Waiting what={t('workspace.parts.loadingForms')} />;
   if (modules === null) return <p className="wk-error">{t('workspace.parts.formsFailed')}</p>;
   const fresh = new Map((digest?.registrations.list ?? []).map((f) => [f.moduleId, f.count]));

@@ -25,17 +25,18 @@
  */
 
 import { ForwardDialog, useChatExtras } from './ChatExtras';
-import { ChatHeader, type Shown } from './ChatKit';
+import { ChatHeader } from './ChatKit';
+import { RoomLoading } from './ChatLoading';
+import { useRoom } from './useRoom';
 import { ChatLog, lastEditable, withDelete, withEdit, type MessageHandlers, type MessageRules } from './ChatLog';
 import { Composer, type ComposerHandle, type ReplyTarget } from './Composer';
 import { useChatChrome } from './ChatChrome';
 import { chatEndpoint, useSeenGate } from './chatFeatures';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
-  areaKeys, authorOf, chatKeysOf, deleteMessage, deliverSeatKeys, editMessage, keyHolderOf, loadChat, loadMessages, loadVersions,
-  markRead, openMessage, openNames, openVersion, restoreMessage, sendMessage, setMemberName, fixedPolicy,
-  type ChatDetail, type Opened, type SealedMessage, type SealedVersion, type SendOptions
+  authorOf, deleteMessage, editMessage, loadVersions, markRead, openVersion, restoreMessage, sendMessage, setMemberName, fixedPolicy,
+  type Opened, type SealedMessage, type SealedVersion, type SendOptions
 } from './chat';
 import {
   authorText, chooseSpeaker, isMine, messageAuthor, speakerKey, speakersOf, speakerText, throughRole, type GraphLike
@@ -52,7 +53,8 @@ import { LinkChatRoom, VisitorChat } from './LinkChatJoin';
 import { loadLinkChat } from '../links/linkPerson';
 import { heldLinks } from '../links/linkKeep';
 import { parsePath } from '../routes';
-import { whoIsThere, WorkspaceError } from '../core/session';
+import { keptFirst } from '../core/copies';
+import { whoIsThere, whoNow, WorkspaceError } from '../core/session';
 import { Loading } from '../ui/Loading';
 
 type RolePerson = Extract<PagePerson, { kind: 'role' }>;
@@ -116,12 +118,9 @@ export function PageChatCard({ title, chatId, path = null }: { title: string; ch
 
 export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring: Ring; asRoleId: string }) {
   const t = useT();
-  const [chat, setChat] = useState<ChatDetail | null | undefined>(undefined);
-  const [talk, setTalk] = useState<ReadonlyMap<number, Uint8Array>>(new Map());
-  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
-  const [shown, setShown] = useState<readonly Shown[] | undefined>(undefined);
-  const [more, setMore] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
+  /* 2026-12-20 — dasselbe Laden wie im Arbeitsplatz (`useRoom.ts`): die Abschrift dieses Geräts, zugleich der Dienst. */
+  const room = useRoom({ ring, chatId });
+  const { chat, area: areaHeld, talk, names, shown, setShown, more, failed, unreadAfter, look, earlier, pullChanged } = room;
 
   /*
      WER HIER SCHREIBT — links neben dem Feld (Telegram: „Wyślij jako"), samt
@@ -147,31 +146,29 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
   const [reply, setReply] = useState<ReplyTarget | null>(null);
   const [editing, setEditing] = useState<{ message: SealedMessage; opened: Opened } | null>(null);
   const [forward, setForward] = useState<Opened | null>(null);
-  const [unreadAfter, setUnreadAfter] = useState<string | null | undefined>(undefined);
   const composer = useRef<ComposerHandle | null>(null);
 
-  /* 0058 — die Geschichte, und bis wann Änderungen geholt sind. */
+  /* 0058 — die Geschichte einer Nachricht. */
   const [history, setHistory] = useState<{
     load: () => Promise<{ versions: readonly SealedVersion[] }>;
     open: (version: SealedVersion) => Promise<Opened | null>;
   } | null>(null);
-  const asOf = useRef<string | null>(null);
   const [own, setOwn] = useState<ReadonlyMap<string, string>>(new Map());
 
   /* 0095 — wer welche Rolle hält: daraus, welche eigene Person durch welche Rolle spricht. */
   const [graph, setGraph] = useState<GraphLike | null>(null);
-  const [areaHeld, setAreaHeld] = useState<ReadonlyMap<number, Uint8Array>>(new Map());
 
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const who = await whoIsThere();
+      const who = whoNow() ?? await whoIsThere();
       if (who === null) return;
-      const [names, keys] = await Promise.all([myRoleNames(who), keysFor(who)]);
-      if (!alive) return;
-      setOwn(names);
-      const roles = keys.graph.roles.filter((r) => r.kind !== 'account' && ring.has(r.id));
-      setGraph({ roles, edges: keys.graph.edges });
+      await keptFirst((from) => Promise.all([myRoleNames(who, from), keysFor(who, from)]), ([names, keys]) => {
+        if (!alive) return;
+        setOwn(names);
+        const roles = keys.graph.roles.filter((r) => r.kind !== 'account' && ring.has(r.id));
+        setGraph({ roles, edges: keys.graph.edges });
+      });
     })().catch(() => undefined);
     return () => { alive = false; };
   }, [ring]);
@@ -195,7 +192,7 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
   /* SICH VORSTELLEN — wer durch eine Rolle spricht, mit seinem Namen unter dem Schlüssel des Bereichs. */
   const introduced = useRef(new Set<string>());
   useEffect(() => {
-    if (chat == null || areaHeld.size === 0) return;
+    if (!room.confirmed || chat == null || areaHeld.size === 0) return;
     for (const one of speakers) {
       const id = one.personId;
       if (introduced.current.has(id) || chat.names.some((n) => n.roleId === id)) continue;
@@ -206,99 +203,12 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
     }
   });
 
-  const look = useCallback(async (fresh = false) => {
-    try {
-      const found = await loadChat(chatId);
-      const held = await areaKeys(ring, found.areaId, fresh);
-      const derived = await chatKeysOf(found.chatId, held);
-      setChat(found);
-      setAreaHeld(held);
-      setTalk(derived);
-      setNames(await openNames(held, found.areaId, found.names));
-      setUnreadAfter((was) => (was === undefined ? found.readAt : was));
-
-      /* Wer mit Link wartet, bekommt seinen Schlüssel, sobald ein Mitglied hereinschaut. */
-      const by = keyHolderOf(found, ring);
-      if (by !== undefined && found.seats.some((one) => one.wrapPublicKey !== null && !one.epochs.includes(found.currentEpoch))) {
-        void deliverSeatKeys(found, held, by).catch(() => undefined);
-      }
-      return derived;
-    } catch (e) {
-      setChat(null);
-      setFailed(e instanceof WorkspaceError ? e.message : t('chat.room.openFailed'));
-      return null;
-    }
-  }, [chatId, ring, t]);
-
-  const open = useCallback(async (keys: ReadonlyMap<number, Uint8Array>, messages: readonly SealedMessage[]) =>
-    Promise.all(messages.map(async (message) => ({ message, opened: await openMessage(keys, message) }))), []);
-
-  /* Das erste Bild. */
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      const keys = await look();
-      if (keys === null || !alive) return;
-      const { messages, asOf: at } = await loadMessages(chatId);
-      const opened = await open(keys, messages);
-      if (!alive) return;
-      asOf.current = at ?? null;
-      setShown(opened);
-      setMore(messages.length >= 60);
-    })();
-    return () => { alive = false; };
-  }, [chatId, look, open]);
-
-  /* 0059 — was sich an schon gezeigten Nachrichten geändert hat: an ihrer Stelle ersetzen. */
-  const pullChanged = useCallback(async (keys: ReadonlyMap<number, Uint8Array>) => {
-    if (asOf.current === null) return;
-    const { messages, asOf: at } = await loadMessages(chatId, { changed: asOf.current });
-    if (at !== undefined) asOf.current = at;
-    if (messages.length === 0) return;
-    const opened = await open(keys, messages);
-    setShown((was) => (was ?? []).map((w) => opened.find((o) => o.message.messageId === w.message.messageId) ?? w));
-  }, [chatId, open]);
-
-  /* Nachladen, solange die Seite sichtbar ist. Eine unbekannte Epoche holt neue Schlüssel. */
   const list = shown ?? [];
-  const last = list.length === 0 ? null : list[list.length - 1].message.createdAt;
-  const lastId = list.length > 0 ? list[list.length - 1].message.messageId : undefined;
-  const ready = chat != null;
-  useEffect(() => {
-    if (!ready) return;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
-      void (async () => {
-        try {
-          const { messages } = await loadMessages(chatId, last === null ? {} : { after: last, afterId: lastId });
-          const keys = messages.some((m) => !talk.has(m.epoch)) ? (await look(true)) ?? talk : talk;
-          if (messages.length > 0) {
-            const opened = await open(keys, messages);
-            setShown((was) => [...(was ?? []), ...opened.filter((o) => !(was ?? []).some((w) => w.message.messageId === o.message.messageId))]);
-          }
-          await pullChanged(keys);
-        } catch {
-          // Beim nächsten Mal wieder.
-        }
-      })();
-    }, 4000);
-    return () => window.clearInterval(timer);
-  }, [ready, chatId, last, lastId, talk, look, open, pullChanged]);
-
-  const earlier = useCallback(async () => {
-    const first = shown?.[0];
-    if (first === undefined) return;
-    const { messages } = await loadMessages(chatId, { before: first.message.createdAt, beforeId: first.message.messageId });
-    const opened = await open(talk, messages);
-    setShown((was) => [...opened, ...(was ?? [])]);
-    setMore(messages.length >= 60);
-  }, [chatId, shown, talk, open]);
-
   const moderates = (chat?.certifiers.length ?? 0) > 0 && chat?.kind !== 'direct';
   /* 0080 — in der Rozmowa des Bereichs und im Kanał sagt die Art, wer schreibt. */
   const chrome = useChatChrome({ endpoint, extras, keys: talk, canModerate: moderates && chat != null && !fixedPolicy(chat.kind), onPolicy: () => void look() });
 
-  if (chat === undefined) return <Loading label={t('chat.link.loading')} />;
+  if (chat === undefined) return <RoomLoading id={chatId} load={room.load} />;
   if (chat === null) {
     /* 0095 — das Konto liest hier nicht; ein Link in diesem Browser vielleicht doch (Lesen zählt zusammen). */
     return <ReadThroughLink chatId={chatId} fallback={<p className="wk-card-muted">{failed ?? t('chat.pageChat.notForYou')}</p>} />;
@@ -338,7 +248,7 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
       await deleteMessage(message.messageId);
       setShown((was) => withDelete(was ?? [], message.messageId, 'author'));
     },
-    restore: async (message) => { await restoreMessage(message.messageId); await pullChanged(talk); },
+    restore: async (message) => { await restoreMessage(message.messageId); await pullChanged(); },
     history: (message) => setHistory({
       load: () => loadVersions(message.messageId),
       open: (version) => openVersion(talk, message.messageId, authorOf(message), version)
@@ -351,7 +261,9 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
     /* Die Person und, wenn durch eine Rolle, die Rolle reisen in der Nachricht mit (0053, 0095). */
     const name = nameOf(speaker.personId);
     const via = throughRole(speaker) ? nameOf(speaker.roleId) : null;
-    const done = await sendMessage(ring, chatId, talk, speaker.roleId, body, name, { ...options, personId: speaker.personId, via });
+    /* 2026-12-20 — versiegelt wird mit dem, was der Dienst sagte, nie mit dem Schlüssel einer Abschrift (`useRoom`). */
+    const { talk: newest } = await room.settled();
+    const done = await sendMessage(ring, chatId, newest, speaker.roleId, body, name, { ...options, personId: speaker.personId, via });
     if (options.sendAt === undefined && options.whenOnline !== true) {
       setShown((was) => [...(was ?? []), {
         message: { messageId: done.messageId, authorRoleId: speaker.roleId, authorPersonId: speaker.personId, authorSeatId: null, epoch: done.epoch, bodySealed: '', createdAt: done.createdAt, deletedAt: null },
@@ -363,7 +275,8 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
   const saveEdit = async (text: string) => {
     if (editing === null) return;
     const { message, opened } = editing;
-    const done = await editMessage(ring, message.messageId, talk, message.authorRoleId!, text, opened.name, (message.version ?? 1) + 1, opened);
+    const { talk: newest } = await room.settled();
+    const done = await editMessage(ring, message.messageId, newest, message.authorRoleId!, text, opened.name, (message.version ?? 1) + 1, opened);
     setShown((was) => withEdit(was ?? [], message.messageId, done, text));
     setEditing(null);
   };
@@ -397,6 +310,8 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
         empty={t('chat.room.empty')}
         onFiles={(files) => composer.current?.addFiles(files)}
         unreadAfter={unreadAfter ?? null}
+        settled={room.confirmed}
+        loading={<RoomLoading id={chatId} load={room.load} />}
         search={extras.search}
         filter={extras.filter}
         shelf={chrome.shelf}

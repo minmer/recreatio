@@ -8,9 +8,10 @@
  * </code>
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { loadAreas } from '../areas/area';
+import type { From } from '../core/copies';
 import { fromBase64Url } from '../core/crypto';
 import type { Me } from '../core/me';
 import { isChallenge, loadPortal, openGrants, openPortal } from '../seats/seat';
@@ -116,8 +117,11 @@ export function localHolder(): Holder {
 let personal: Promise<string | null> | null = null;
 
 /** Der eigene private Bereich — dorthin gehen die Antworten, wenn der Kurs keinen nennt. */
-export function personalArea(): Promise<string | null> {
-  personal ??= loadAreas().then((r) => r.areas.find((a) => a.personal === true)?.areaId ?? null, () => null);
+export function personalArea(from: From = 'service'): Promise<string | null> {
+  const ask = () => loadAreas(from).then((r) => r.areas.find((a) => a.personal === true)?.areaId ?? null);
+  if (from === 'kept') return ask();
+  /* 2026-12-20 — eine Frage, die nicht ankam, wird nicht gemerkt: sonst gälte für diesen Tab „kein eigener Bereich". */
+  personal ??= ask().catch(() => { personal = null; return null; });
   return personal;
 }
 
@@ -126,7 +130,7 @@ export function personalArea(): Promise<string | null> {
  * sonst die Baza (Ustawienia), sonst der eigene Bereich. 2026-11-01: dazu der Ausweichort — nimmt der Dienst den
  * genannten Bereich nicht (der Lernende gehört nicht dazu), gehen die Antworten dorthin (`Learner.retarget`).
  */
-export async function targetFor(lib: CogitaLibrary, holder: Holder, override?: string | null): Promise<{ readonly target: Target | null; readonly fallback: Target | null }> {
+export async function targetFor(lib: CogitaLibrary, holder: Holder, override?: string | null, from: From = 'service'): Promise<{ readonly target: Target | null; readonly fallback: Target | null }> {
   if (holder.kind === 'local') return { target: null, fallback: null };
   const said = answersArea(override, lib.settings().storageAreaId);
   /*
@@ -159,10 +163,10 @@ export async function targetFor(lib: CogitaLibrary, holder: Holder, override?: s
       return { target: await as(plan.place), fallback: plan.fallback === null ? null : await as(plan.fallback) };
     }
   }
-  const personal = holder.kind === 'role' ? await personalArea() : null;
+  const personal = holder.kind === 'role' ? await personalArea(from) : null;
   const { place, fallback } = placeFor(holder.kind, said, personal, lib.areaId);
   const as = async (where: { readonly areaId: string; readonly own: boolean }): Promise<Target> => {
-    const target = await targetOf(where.areaId);
+    const target = await targetOf(where.areaId, from);
     return where.own ? { ...target, own: true } : target;
   };
   return { target: await as(place), fallback: fallback === null ? null : await as(fallback) };
@@ -179,8 +183,10 @@ export interface LearnerLoading {
  * 2026-10-27 — nur der des JETZIGEN Halters: wechselt er (jemand stellt sich vor, eine andere Person wird
  * gewählt), ist es `null`, bis der neue geladen ist. Vorher galt so lange der alte weiter, und die ersten
  * Antworten gingen an ihn (im Browser statt an den Kurs).
+ * 2026-12-20 — `askArea`: wohin, wenn es erst nachgesehen werden muss (in welcher Klasse jemand mit dieser Baza lernt): der Fortschritt
+ * wartet nicht darauf, nur das Senden (`Learner.aim`).
  */
-export function useLearner(lib: CogitaLibrary | null, holder: Holder | null, override?: string | null): { learner: Learner | null; tick: number; failed: string | null; loading: LearnerLoading | null; retry: () => void } {
+export function useLearner(lib: CogitaLibrary | null, holder: Holder | null, override?: string | null, askArea?: (from: From) => Promise<string | null>): { learner: Learner | null; tick: number; failed: string | null; loading: LearnerLoading | null; retry: () => void } {
   const [held, setHeld] = useState<{ key: string; learner: Learner } | null>(null);
   const [tick, setTick] = useState(0);
   const [failed, setFailed] = useState<string | null>(null);
@@ -191,6 +197,8 @@ export function useLearner(lib: CogitaLibrary | null, holder: Holder | null, ove
   const retry = useCallback(() => { setFailed(null); setAttempt((n) => n + 1); }, []);
   const key = holder === null ? '' : holder.kind === 'role' ? holder.roleId : holder.kind === 'seat' ? holder.seatId : holder.id;
   const whose = `${lib?.libraryId ?? ''}|${key}|${override ?? ''}`;
+  const asking = useRef(askArea);
+  asking.current = askArea;
   useEffect(() => {
     if (lib === null || holder === null) { setHeld(null); setLoading(null); return undefined; }
     let alive = true;
@@ -198,10 +206,12 @@ export function useLearner(lib: CogitaLibrary | null, holder: Holder | null, ove
     let off = () => undefined as void;
     void (async () => {
       try {
-        const { target, fallback } = await targetFor(lib, holder, override);
-        /* Schon aufgeräumt (der Halter wechselte): nicht mehr anmelden — `off` liefe sonst nie. */
-        if (!alive) return;
-        const made = new Learner(lib.libraryId, holder, target, fallback);
+        const made = new Learner(lib.libraryId, holder, null);
+        const ask = asking.current;
+        const where = async (from: From) => targetFor(lib, holder, ask === undefined ? override : await ask(from) ?? override, from);
+        made.aim(where('service'), holder.kind === 'role' ? where('kept') : undefined).catch((e: unknown) => {
+          if (alive) { setHeld(null); setFailed(e instanceof Error ? e.message : t('cogitaData.holders.loadFailed')); setLoading(null); }
+        });
         let last = 0;
         made.onLoad = (done, total) => { const now = Date.now(); if (!alive || (now - last < 120 && done !== total)) return; last = now; setLoading({ done, total }); };
         off = made.subscribe(() => setTick((n) => n + 1));
@@ -222,7 +232,7 @@ export function useLearner(lib: CogitaLibrary | null, holder: Holder | null, ove
     if (learner === null) return undefined;
     const online = () => { void learner.flush().catch(() => undefined); };
     window.addEventListener('online', online);
-    const leave = () => { void learner.flush().catch(() => undefined); };
+    const leave = () => { void learner.flush(true).catch(() => undefined); };
     window.addEventListener('pagehide', leave);
     return () => { window.removeEventListener('online', online); window.removeEventListener('pagehide', leave); void learner.flush().catch(() => undefined); };
   }, [learner]);

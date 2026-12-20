@@ -25,13 +25,14 @@
  * „Formularz" oder „Osoba" — das ist die Auskunft, dass es da etwas gibt.
  */
 
-import { loadPublicKey, myEpochKeys } from '../areas/area';
+import { areaKeysPath, epochKeysFor, loadPublicKey, myEpochKeys } from '../areas/area';
+import { wasCopy } from './copies';
 import { aad, Field, fromBase64Url, openText, sealText, toBase64Url, unwrapKey, wrapKey, wrapKeyP256, unwrapKeyP256, type Aad } from './crypto';
 import type { Ring } from './keys';
 import { heldAreaKey } from '../links/linkAccess';
 import { keysFor } from './ringOf';
 import { seatAreaKey } from '../roles/roleBundle';
-import { whoIsThere, WorkspaceError } from './session';
+import { whoIsThere, whoNow, WorkspaceError } from './session';
 import { t } from './i18n';
 
 /* -- Die Etiketten -------------------------------------------------------------------------- */
@@ -63,7 +64,8 @@ interface NameOut {
 interface Cache {
   readonly at: number;
   ring: { readonly at: number; readonly found: Promise<Ring | null> } | null;
-  readonly held: Map<string, { readonly at: number; readonly keys: Promise<Map<number, Uint8Array>> }>;
+  /** `read`: nur zum Öffnen geholt (vielleicht aus der Abschrift dieses Geräts) — zum Versiegeln fragt `writeKey` den Dienst. */
+  readonly held: Map<string, { readonly at: number; read: boolean; readonly keys: Promise<Map<number, Uint8Array>> }>;
   readonly shown: Map<string, Promise<{ epoch: number; key: Uint8Array } | null>>;
 }
 
@@ -87,9 +89,11 @@ async function ringNow(c: Cache): Promise<Ring | null> {
     c.ring = {
       at: Date.now(),
       found: (async () => {
-        const who = await whoIsThere();
+        /* 2026-12-20 — wer da ist, weiss der Rahmen der App schon; und zum Öffnen genügt der Bund aus der Abschrift dieses Geräts. */
+        const who = whoNow() ?? await whoIsThere();
         if (who === null) return null;
-        return (await keysFor(who).catch(() => null))?.ring ?? null;
+        const early = await keysFor(who, 'kept').catch(() => null);
+        return (early?.ring != null ? early : await keysFor(who).catch(() => null))?.ring ?? null;
       })()
     };
   }
@@ -99,9 +103,17 @@ async function ringNow(c: Cache): Promise<Ring | null> {
 async function heldKeys(c: Cache, ring: Ring, areaId: string, epoch: number | null): Promise<Map<number, Uint8Array>> {
   let held = c.held.get(areaId);
   /* Eine Epoche, die der Bund noch nicht kannte (der Bereich wurde eben geschnitten): einmal neu holen. */
-  if (held !== undefined && epoch !== null && !(await held.keys).has(epoch) && Date.now() - held.at > 20_000) held = undefined;
+  const first = held === undefined;
+  if (held !== undefined && epoch !== null && !(await held.keys).has(epoch) && (held.read || Date.now() - held.at > 20_000)) held = undefined;
+  if (held !== undefined && epoch === null && held.read) held = undefined;
   if (held === undefined) {
-    held = { at: Date.now(), keys: myEpochKeys(ring, areaId).catch(() => new Map<number, Uint8Array>()) };
+    /* 2026-12-20 — zum Öffnen genügt beim ersten Mal die Abschrift dieses Geräts; fehlt ihr etwas, sagt es der Dienst (und der gilt dann). */
+    const read = first && epoch !== null;
+    const keys = read ? epochKeysFor(ring, areaId, [epoch]) : myEpochKeys(ring, areaId);
+    const mine = { at: Date.now(), read, keys: keys.catch(() => new Map<number, Uint8Array>()) };
+    /* Ohne Netz antwortete auch „der Dienst" mit der Abschrift: zum Versiegeln wird dann noch einmal gefragt. */
+    void keys.then(() => { if (wasCopy(areaKeysPath(areaId))) mine.read = true; }, () => undefined);
+    held = mine;
     c.held.set(areaId, held);
   }
   return held.keys;

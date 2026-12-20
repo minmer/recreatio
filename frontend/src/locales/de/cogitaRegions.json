@@ -102,6 +102,7 @@
     "badge": "Abzeichen — erobert (voll), begonnen (halb), nicht entdeckt (Ring): drei Anteile, zusammen 100 %; dann Verblassendes, Labore, Routen, Pfade",
     "relief": "Höhe — was unter einem Thema liegt: Tiefland nahe dem Start = Grundlagen, Hochland = Themen mit vielen Voraussetzungen (für alle gleich); eine Region erscheint als Massiv",
     "ready": "heller Punkt — angreifbar (alles darunter erobert)",
+    "storyMen": "Männer der Geschichten — wer geht: Du weißt alles, was seine Geschichte braucht, ein Pfeil zeigt, dass du ihm folgen kannst; wer am Weg sitzt: Es fehlt noch etwas, ein Klick zeigt, was",
     "helpers": "die Mauer um den gewählten Turm oder die Mitte des gewählten Gebiets: Jeder Mann kommt aus einem Turm darunter oder aus dem Gebiet, den du noch nicht erobert hast, und baut sein Stück des Rings – zwischen zwei Pfosten. Je mehr Türme noch fehlen, desto höher die Mauer und desto mehr Ringe; heller Stein: schon begonnen. Eroberst du seinen Turm, kommt er nicht mehr",
     "roleStructure": "Graublau — Boden, Regionen, Voraussetzungen, Selbstlernwege (leise)",
     "roleChain": "helleres Graublau — worauf der gewählte Turm steht (durchgezogen), was auf ihm aufbaut (gestrichelt)",
@@ -304,6 +305,10 @@
   },
   "walker": {
     "label": "Geschichte: {name}",
-    "start": "Starten"
+    "start": "Starten",
+    "waits": "Geschichte: {name} — wartet noch",
+    "lacks": "Zum Verstehen fehlt dir noch: {list}",
+    "first": "Zuerst: {name}",
+    "look": "Geschichte ansehen"
   }
 }

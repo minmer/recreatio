@@ -14,6 +14,7 @@
 
 import { aad, Field, open, seal } from '../core/crypto';
 import { newId } from '../core/ids';
+import { dropFile, keepFile, keptFile, pinFile } from '../core/keptFiles';
 import { heldProofs } from '../links/linkAccess';
 import { API, call, LINKS_HEADER, WorkspaceError } from '../core/session';
 import type { MediaRef, MediaType } from './schema';
@@ -56,13 +57,62 @@ export async function uploadFile(libraryId: string, newest: { epoch: number; key
 export const removeFile = (libraryId: string, fileId: string): Promise<{ deleted: boolean }> =>
   call(`/workspace/library/${encodeURIComponent(libraryId)}/file/${encodeURIComponent(fileId)}`, { method: 'DELETE' });
 
+/** Die versiegelten Bytes vom Dienst — ein anderer Status als ok: seine Zahl; kein Netz: es wirft. */
+async function fetchSealed(libraryId: string, fileId: string, seat?: string): Promise<{ readonly bytes: Uint8Array; readonly epoch: number | null } | number> {
+  const path = seat === undefined
+    ? `/workspace/library/${encodeURIComponent(libraryId)}/file/${encodeURIComponent(fileId)}`
+    : `/seat/${encodeURIComponent(seat)}/library/${encodeURIComponent(libraryId)}/file/${encodeURIComponent(fileId)}`;
+  const links = seat === undefined ? await heldProofs().catch(() => [] as string[]) : [];
+  let response = await fetch(`${API}${path}`, { credentials: 'include', headers: links.length > 0 ? { [LINKS_HEADER]: links.join(',') } : {} });
+  /* 2026-10-22 (Schritt 8) — ohne Zugang als Mitglied: die Hülle einer öffentlichen Bibliothek (geöffnet mit dem offengelegten Schlüssel). */
+  if (!response.ok && seat === undefined) {
+    response = await fetch(`${API}/library/${encodeURIComponent(libraryId)}/file/${encodeURIComponent(fileId)}/sealed`);
+  }
+  if (!response.ok) return response.status;
+  /*
+    2026-10-17 — `X-Epoch` sieht der Browser über Herkünfte hinweg (recreatio.pl
+    → api.recreatio.pl) nur, wenn der Dienst die Kopfzeile freigibt
+    (Program.cs, `WithExposedHeaders`). Ein Dienst ohne die Freigabe liefert
+    `null`: dann die gehaltenen Schlüssel der Reihe nach, der jüngste zuerst.
+  */
+  const header = response.headers.get('X-Epoch');
+  return { bytes: new Uint8Array(await response.arrayBuffer()), epoch: header === null ? null : Number(header) };
+}
+
+/**
+ * 2026-12-20 — EINE DATEI AUF DIESEM GERÄT BEHALTEN (`worldOffline.ts`), versiegelt, ohne sie zu öffnen. Eine Datei ändert sich unter
+ * ihrer Kennung nie: was schon hier liegt, wird nur angeheftet. Zurück ihre Grösse; `missing`: der Dienst hat sie nicht (mehr);
+ * `full`: hier ist kein Platz. Kein Netz: es wirft.
+ */
+export async function keepSealedFile(libraryId: string, fileId: string, pin: string): Promise<number | 'missing' | 'full'> {
+  const had = await pinFile(fileId, pin);
+  if (had !== null) return had;
+  const got = await fetchSealed(libraryId, fileId);
+  if (typeof got === 'number') return 'missing';
+  return await keepFile(fileId, got.bytes, got.epoch, pin) ? got.bytes.length : 'full';
+}
+
 const opened = new Map<string, Promise<string | null>>();
+/** 2026-12-20 — was schon offen ist, ohne zu warten: ein vorab geholtes Bild steht im selben Augenblick da wie sein Text. */
+const ready = new Map<string, string>();
+export const fileReady = (libraryId: string, ref: MediaRef): string | undefined => ready.get(`${libraryId}:${ref.file}`);
 
 /** Die Epochen, deren Schlüssel dieser Browser hält — ab der ersten, bis eine fehlt; die jüngste zuerst. */
 async function heldEpochs(keyOf: (epoch: number) => Promise<Uint8Array | undefined>): Promise<number[]> {
   const out: number[] = [];
   for (let epoch = 1; epoch <= 32 && (await keyOf(epoch)) !== undefined; epoch += 1) out.push(epoch);
   return out.reverse();
+}
+
+/** Die versiegelten Bytes mit dem Schlüssel ihrer Epoche (unbekannt: jeder gehaltene, der jüngste zuerst) — `null`: keiner passt. */
+async function openedWith(sealed: Uint8Array, epoch: number | null, ref: MediaRef, keyOf: (epoch: number) => Promise<Uint8Array | undefined>): Promise<string | null> {
+  for (const one of epoch !== null ? [epoch] : await heldEpochs(keyOf)) {
+    const key = await keyOf(one);
+    if (key === undefined) continue;
+    const plain = await open(key, fileAad(ref.file), sealed).catch(() => null);
+    if (plain !== null) return URL.createObjectURL(new Blob([plain as BlobPart], { type: ref.mime ?? '' }));
+  }
+  return null;
 }
 
 /**
@@ -75,34 +125,21 @@ export function fileUrl(libraryId: string, ref: MediaRef, keyOf: (epoch: number)
   let found = opened.get(slot);
   if (found === undefined) {
     found = (async () => {
-      const path = seat === undefined
-        ? `/workspace/library/${encodeURIComponent(libraryId)}/file/${encodeURIComponent(ref.file)}`
-        : `/seat/${encodeURIComponent(seat)}/library/${encodeURIComponent(libraryId)}/file/${encodeURIComponent(ref.file)}`;
-      const links = seat === undefined ? await heldProofs().catch(() => [] as string[]) : [];
-      let response = await fetch(`${API}${path}`, { credentials: 'include', headers: links.length > 0 ? { [LINKS_HEADER]: links.join(',') } : {} });
-      /* 2026-10-22 (Schritt 8) — ohne Zugang als Mitglied: die Hülle einer öffentlichen Bibliothek (geöffnet mit dem offengelegten Schlüssel). */
-      if (!response.ok && seat === undefined) {
-        response = await fetch(`${API}/library/${encodeURIComponent(libraryId)}/file/${encodeURIComponent(ref.file)}/sealed`);
+      /* 2026-12-20 — was dieses Gerät schon hat, versiegelt wie beim Dienst: gleich, und auch ohne Netz (`core/keptFiles.ts`). */
+      const had = seat === undefined ? await keptFile(ref.file).catch(() => null) : null;
+      if (had !== null) {
+        const url = await openedWith(had.bytes, had.epoch, ref, keyOf);
+        if (url !== null) return url;
+        await dropFile(ref.file).catch(() => undefined);
       }
-      if (!response.ok) return null;
-      /*
-        2026-10-17 — `X-Epoch` sieht der Browser über Herkünfte hinweg (recreatio.pl
-        → api.recreatio.pl) nur, wenn der Dienst die Kopfzeile freigibt
-        (Program.cs, `WithExposedHeaders`). Ein Dienst ohne die Freigabe liefert
-        `null`: dann die gehaltenen Schlüssel der Reihe nach, der jüngste zuerst.
-      */
-      const header = response.headers.get('X-Epoch');
-      const sealed = new Uint8Array(await response.arrayBuffer());
-      for (const epoch of header !== null ? [Number(header)] : await heldEpochs(keyOf)) {
-        const key = await keyOf(epoch);
-        if (key === undefined) continue;
-        const plain = await open(key, fileAad(ref.file), sealed).catch(() => null);
-        if (plain !== null) return URL.createObjectURL(new Blob([plain as BlobPart], { type: ref.mime ?? '' }));
-      }
-      return null;
+      const got = await fetchSealed(libraryId, ref.file, seat);
+      if (typeof got === 'number') return null;
+      const url = await openedWith(got.bytes, got.epoch, ref, keyOf);
+      if (url !== null && seat === undefined) void keepFile(ref.file, got.bytes, got.epoch).catch(() => undefined);
+      return url;
     })().catch(() => null);
     opened.set(slot, found);
-    found.then((url) => { if (url === null) opened.delete(slot); }, () => opened.delete(slot));
+    found.then((url) => { if (url === null) opened.delete(slot); else ready.set(slot, url); }, () => opened.delete(slot));
   }
   return found;
 }

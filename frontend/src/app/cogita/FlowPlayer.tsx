@@ -90,6 +90,7 @@ import { slideWords } from './slideWords';
 import { Loading } from '../ui/Loading';
 import { TexText } from '../ui/tex/Tex';
 import { episodeBindingsOf, episodesOfFlow, type StoryPlay } from './story/storyCore';
+import { useStepsAhead } from './ahead';
 import { useStoryStage } from './story/StoryStage';
 import { StepMediaSheet } from './story/StoryMediaEditor';
 import { setStepMedia, SLIDE_STEP_TYPES } from './story/storyMediaEdit';
@@ -146,6 +147,20 @@ export interface FlowScope {
   readonly owner?: string;
 }
 
+/* 2026-12-20 — eine Karte nach Schlüssel oder Frage, ohne jedes Mal alle Karten der Baza durchzugehen (der Spieler fragt bei jedem Zeichnen für jeden Schritt). */
+const CARD_OF = new WeakMap<readonly Card[], ReadonlyMap<string, Card>>();
+function cardIndex(cards: readonly Card[]): ReadonlyMap<string, Card> {
+  let found = CARD_OF.get(cards);
+  if (found === undefined) {
+    const made = new Map<string, Card>();
+    /* Wie `find`: die erste, die nach Schlüssel ODER Frage passt. */
+    for (const c of cards) { if (!made.has(c.key)) made.set(c.key, c); if (!made.has(c.question)) made.set(c.question, c); }
+    found = made;
+    CARD_OF.set(cards, found);
+  }
+  return found;
+}
+
 export function contentOfLibrary(lib: CogitaLibrary, cards: readonly Card[], context?: FlowScope): FlowContent {
   const find = (id: string) => {
     const e = lib.docs('flow').find((one) => one.id === id);
@@ -160,7 +175,7 @@ export function contentOfLibrary(lib: CogitaLibrary, cards: readonly Card[], con
         /* 2026-12-11 — die zweite Wache: eine gebundene Frage nur im Rahmen ihres Besitzers. */
         return made !== null && made.scope !== undefined && (context?.owner === undefined || made.owner !== context.owner) ? null : made;
       }
-      return cards.find((c) => c.key === id || c.question === id) ?? null;
+      return cardIndex(cards).get(id) ?? null;
     },
     flow: find,
     members: (x) => [...(lib.members(x) ?? new Set(lib.ofKind(x).map((e) => e.id)))],
@@ -687,6 +702,11 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     onAdvance: (exit) => go(exit), entity: (r) => content.entity(content.resolve?.(r) ?? r), title: root.name
   });
 
+  /* 2026-12-20 — was die nächsten zwei Schritte brauchen (Bilder, Dateien, Wzory, Zeichnungen, ihre Fragen), während dieser gezeigt wird. */
+  useStepsAhead(cg, running.graph, state.ended ? undefined : current, () => ({
+    entity: content.entity, card: (node) => askedCardOf(node, content.card), ...(content.resolve === undefined ? {} : { resolve: content.resolve })
+  }), content);
+
   /*
     2026-11-22 (Part B) — DIE STUNDE: jeder Schritt geht an die Klasse (eine Folie mit ihrem Eintrag, eine Frage mit ihrer Karte, eine
     Wahl oder Kapitel mit ihren Möglichkeiten); die Antwort der Klasse geht weiter wie die eines Lernenden.
@@ -924,6 +944,13 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   const [topicRun, setTopicRun] = useState<{ readonly key: string; readonly source: RunSource } | null>(null);
   const progressNow = learner?.progress;
   /*
+    2026-12-20 — WAS DANACH KOMMT, BRAUCHT NIEMAND MITTEN IN EINER FRAGE: `storyAround` rechnet die Kenntnis der ganzen Baza; solange
+    eine Frage dran ist (und keine Sperre geprüft wird), gilt der Stand, mit dem sie kam — nicht nach jeder Antwort neu.
+  */
+  const aroundShown = useRef(progressNow);
+  if (current?.type !== 'question' || state.ended || lockRun !== null || (gate && !unlocked)) aroundShown.current = progressNow;
+  const aroundProgress = aroundShown.current;
+  /*
     2026-11-04 (Prompt 11) — die Sperre und was danach kommt mit EINER Rechnung der Kenntnis (neu nach jeder Antwort): die
     Sperre für die eigene Erzählung des Laufs, die Nachfolger nur für sie (eine gerufene führt zurück in die rufende).
   */
@@ -932,7 +959,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     if (cg === null || content.cards === undefined || learner === null) return { lock: OPEN_LOCK, next: null };
     const after = state.stack.length > 0 ? null : { flow: running, taught: [...new Set(sp.parts.flatMap((p) => [...p.shown, ...p.asked]))] }; // i18n-ignore
     return storyAround(cg.lib, content.cards, learner, lockUnit, after);
-  }, [cg, cg?.lib.revision, content.cards, learner, progressNow, lockUnit, lockTick, running, sp, state.stack.length, state.ended]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cg, cg?.lib.revision, content.cards, learner, aroundProgress, lockUnit, lockTick, running, sp, state.stack.length, state.ended]); // eslint-disable-line react-hooks/exhaustive-deps
   const lock = around.lock;
   /*
     2026-11-12 (Einstufung, „push") — eine Möglichkeit, deren Zweig eine Einstufung trägt (ein Schritt "explore" vor der nächsten

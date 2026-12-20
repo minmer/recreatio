@@ -8,7 +8,7 @@
  * Vorkommen (oder `all` am Termin) und Feld.
  */
 
-import { areaKeys } from '../chat/chat';
+import { areaKeyAt } from '../chat/chat';
 import { aad, Field, fromBase64Url, openText, sealText, toBase64Url } from '../core/crypto';
 import type { Ring } from '../core/keys';
 import { call } from '../core/session';
@@ -92,7 +92,7 @@ export async function openValues(
     }
     try {
       if (row.areaId === null || row.epoch === null || row.sealed === null) throw new Error('leer');
-      const key = (await areaKeys(ring, row.areaId)).get(row.epoch);
+      const key = await areaKeyAt(ring, row.areaId, row.epoch);
       if (key === undefined) throw new Error('kein Schlüssel'); // i18n-ignore (intern, nie gezeigt)
       into.set(row.field, {
         text: await openText(key, valueAad(itemId, row.occurrenceAt, row.field), fromBase64Url(row.sealed)),

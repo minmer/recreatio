@@ -102,6 +102,7 @@
     "badge": "badge — conquered (full), begun (half), not discovered (ring): three shares summing to 100%; then fading, labs, routes, paths",
     "relief": "height — what lies below a topic: lowland near Start = foundations, highland = topics with many prerequisites (the same for everyone); a region reads as a massif",
     "ready": "bright dot — ready to attack (everything below it conquered)",
+    "storyMen": "story men — one who walks: you know everything his story needs, an arrow shows you can follow him; one who sits by the way: something is still missing, click him to see what",
     "helpers": "the wall round the chosen tower or the centre of the chosen region: each man comes from a tower below it or in that region that you have not conquered yet and builds his part of the ring — between two posts. The more towers are still missing, the higher the wall and the more rings; pale stone: already begun. Conquer his tower and he no longer comes",
     "roleStructure": "grey-blue — ground, regions, prerequisites, self-study roads (quiet)",
     "roleChain": "lighter grey-blue — what the chosen tower rests on (solid), what builds on it (dashed)",
@@ -304,6 +305,10 @@
   },
   "walker": {
     "label": "Story: {name}",
-    "start": "Start"
+    "start": "Start",
+    "waits": "Story: {name} — still waits",
+    "lacks": "To understand it you still need: {list}",
+    "first": "First: {name}",
+    "look": "Look at the story"
   }
 }

@@ -127,7 +127,7 @@ interface OpenMenu {
   readonly author: string;
 }
 
-export function ChatLog({ endpoint, items, features, matches, rules, on, more, onEarlier, empty, onFiles, unreadAfter = null, search = '', filter = 'all', shelf }: {
+export function ChatLog({ endpoint, items, features, matches, rules, on, more, onEarlier, empty, onFiles, unreadAfter = null, settled = true, loading, search = '', filter = 'all', shelf }: {
   endpoint: string;
   /** `undefined` — wird noch geholt. */
   items: readonly Shown[] | undefined;
@@ -141,6 +141,10 @@ export function ChatLog({ endpoint, items, features, matches, rules, on, more, o
   onFiles?: (files: File[]) => void;
   /** Bis wann gelesen war, als die Rozmowa aufging — davor steht „Nieprzeczytane". */
   unreadAfter?: string | null;
+  /** 2026-12-20 — `false`: noch steht nur die Abschrift dieses Geräts da; sagt der Dienst, was neu ist, stellt sich der Verlauf noch einmal. */
+  settled?: boolean;
+  /** Was statt der Nachrichten steht, solange sie geholt werden (`ChatLoading.tsx`). */
+  loading?: ReactNode;
   search?: string;
   filter?: string;
   /** 2026-12-06 — „Multimedia, pliki i linki" (Menü ⋮, `useChatChrome().shelf`): offen oder nicht. */
@@ -151,7 +155,7 @@ export function ChatLog({ endpoint, items, features, matches, rules, on, more, o
   const inner = useRef<HTMLDivElement | null>(null);
   const stick = useRef(true);
   const loadingEarlier = useRef(false);
-  const seen = useRef<{ first?: string; last?: string; height: number; count: number; placed: boolean; view: string }>({ height: 0, count: 0, placed: false, view: '' });
+  const seen = useRef<{ first?: string; last?: string; height: number; count: number; placed: boolean; settled: boolean; view: string }>({ height: 0, count: 0, placed: false, settled: false, view: '' });
   const [away, setAway] = useState(false);
   const [fresh, setFresh] = useState(0);
   const [menu, setMenu] = useState<OpenMenu | null>(null);
@@ -254,7 +258,7 @@ export function ChatLog({ endpoint, items, features, matches, rules, on, more, o
     if (was.view !== view) {
       el.scrollTop = el.scrollHeight;
       stick.current = true;
-    } else if (!was.placed && visible.length > 0) {
+    } else if (visible.length > 0 && (!was.placed || (settled && !was.settled && stick.current))) {
       const divider = el.querySelector<HTMLElement>('.ch-unread');
       if (divider !== null && divider.offsetTop > el.clientHeight / 2) {
         el.scrollTop = Math.max(0, divider.offsetTop - 16);
@@ -276,7 +280,7 @@ export function ChatLog({ endpoint, items, features, matches, rules, on, more, o
       }
     }
     if (seek.current !== null) trySeek(el);
-    seen.current = { first, last, height: el.scrollHeight, count: visible.length, placed: was.placed, view };
+    seen.current = { first, last, height: el.scrollHeight, count: visible.length, placed: was.placed, settled: was.settled || (settled && visible.length > 0), view };
   });
 
   /*
@@ -602,7 +606,7 @@ export function ChatLog({ endpoint, items, features, matches, rules, on, more, o
           {more && all.length > 0 && (
             <button type="button" className="ch-earlier" onClick={earlier}>{t('chat.log.loadEarlier')}</button>
           )}
-          {items === undefined && <p className="ch-empty">{t('common.loading')}</p>}
+          {items === undefined && (loading ?? <p className="ch-empty">{t('common.loading')}</p>)}
           {items !== undefined && all.length === 0 && <p className="ch-empty">{empty}</p>}
           {items !== undefined && all.length > 0 && visible.length === 0 && (
             <p className="ch-empty">{search !== '' ? t('chat.log.noMatch', { search }) : t('chat.log.noSuch')}</p>

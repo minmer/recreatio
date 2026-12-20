@@ -1,0 +1,65 @@
+{
+  "ready": "Alles ist geladen.",
+  "failedNow": "Nicht geladen: {phase}",
+  "retry": "Erneut versuchen",
+  "offline": "Kein Netz — die auf diesem Gerät gespeicherten Kopien werden verwendet.",
+  "took": "{s} s",
+  "status": {
+    "wait": "wartet",
+    "now": "lädt gerade",
+    "done": "fertig",
+    "failed": "fehlgeschlagen",
+    "skip": "nicht nötig"
+  },
+  "start": {
+    "title": "Die Werkstatt wird geöffnet",
+    "desk": "Deine Rollen und Seiten",
+    "deskNow": "Deine Rollen und Seiten werden geholt"
+  },
+  "keys": {
+    "title": "Deine Schlüssel",
+    "now": "Deine Schlüssel werden geöffnet",
+    "done": "Offen"
+  },
+  "chats": {
+    "title": "Die Gespräche werden geladen",
+    "list": "Gespräche",
+    "listNow": "Die Liste der Gespräche wird geholt",
+    "listWait": "Wartet auf deine Schlüssel"
+  },
+  "room": {
+    "title": "Das Gespräch wird geladen",
+    "chat": "Das Gespräch",
+    "chatNow": "Es wird geholt, wer dabei ist, und die Schlüssel",
+    "chatDone": "Da",
+    "chatWait": "Wartet auf deine Schlüssel",
+    "messages": "Nachrichten",
+    "messagesNow": "Die letzten Nachrichten werden geholt",
+    "messagesWait": "Wartet auf das Gespräch",
+    "opening": "Nachrichten werden geöffnet: {done} / {total}"
+  },
+  "modules": {
+    "title": "Die Bausteine werden geladen",
+    "areas": "Bereiche",
+    "areasNow": "Deine Bereiche werden geholt",
+    "areasDone": "Bereiche: {count}",
+    "list": "Bausteine",
+    "listNow": "Die Bausteine werden geholt und ihre Namen geöffnet",
+    "forms": "Formulare",
+    "formsNow": "Die Formulare werden geholt und ihre Namen geöffnet",
+    "formsTitle": "Die Formulare werden geladen"
+  },
+  "form": {
+    "title": "Das Formular wird geladen",
+    "questions": "Fragen",
+    "questionsNow": "Die Fragen werden geholt",
+    "questionsDone": "Fragen: {count}",
+    "labels": "Texte",
+    "labelsNow": "Die Texte der Fragen werden geöffnet",
+    "labelsWait": "Wartet auf die Fragen und deine Schlüssel",
+    "answers": "Antworten"
+  },
+  "areas": {
+    "title": "Die Bereiche werden geladen"
+  }
+}

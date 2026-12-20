@@ -12,6 +12,7 @@ import { LangScope, useT } from '../core/i18n';
 import { newId } from '../core/ids';
 import { TexText } from '../ui/tex/Tex';
 import type { Card } from './cardBasics';
+import { useCardsAhead } from './ahead';
 import { answerText, CardFace, storedGiven } from './CardFace';
 import { baseLang } from './lang';
 import type { Learner } from './learn';
@@ -48,6 +49,7 @@ function ReadingListIn({ lib, cards, answers, learner }: ReadingListProps) {
   const src = readingSourceOf(lib);
   const list = useMemo(() => readingList([...answers, ...again], cards, src), [answers, again, cards, src]);
   const items = list.items;
+  useCardsAhead(() => (view.kind === 'again' ? view.keys.slice(view.at + 1, view.at + 4).map((k) => byKey.get(k)) : []), view.kind === 'again' ? view.at : null);
 
   if (items.length === 0) {
     /* Nothing was missed: no list (no empty state). After the re-answers cleared everything: one quiet line. */

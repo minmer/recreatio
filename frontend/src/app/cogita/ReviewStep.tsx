@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { Card } from './cardBasics';
+import { useCardsAhead } from './ahead';
 import { CardFace, type CardStats } from './CardFace';
 import type { Outcome } from './check';
 import type { Words } from './lang';
@@ -40,6 +41,7 @@ export function ReviewStep({ cards, known, threshold, W, onAnswer, onDone, stats
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
   const over = plan.pending.length === 0 || done;
+  useCardsAhead(() => plan.pending.slice(at + 1, at + 4), at);
   useEffect(() => { if (over) onDoneRef.current(r.passed); }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
   if (over) {
     return (

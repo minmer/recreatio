@@ -14,14 +14,13 @@
  * measured time. Pure apart from the small session table; `scripts/app-wm-loading-check.mjs` reads it directly.
  */
 
-export type PhaseId = 'world' | 'map' | 'progress' | 'draw';
-export type PhaseStatus = 'wait' | 'now' | 'done' | 'failed' | 'skip';
-export const PHASES: readonly PhaseId[] = ['world', 'map', 'progress', 'draw'];
+import { allDone, FADE_MS, layerVisible, notePhases, partOf as frac, phaseMs, resetSessions, sessionOf, SHOW_AFTER_MS, type LoadSession, type PhaseStatus } from '../../core/loading';
 
-/** The layer shows only when a load takes longer than this (ms). */
-export const SHOW_AFTER_MS = 300;
-/** The layer's fade-out (ms; reduced motion: none). */
-export const FADE_MS = 250;
+/* 2026-12-20 — the sessions, the delay and the measured times are the same for every loading panel of the app (`core/loading.ts`). */
+export { allDone, FADE_MS, layerVisible, notePhases, phaseMs, resetSessions, sessionOf, SHOW_AFTER_MS, type LoadSession, type PhaseStatus };
+
+export type PhaseId = 'world' | 'map' | 'progress' | 'draw';
+export const PHASES: readonly PhaseId[] = ['world', 'map', 'progress', 'draw'];
 
 /** What one producer knows (each level of the screen fills what it can; the rest stays at its default). */
 export interface LoadFacts {
@@ -38,7 +37,6 @@ export interface LoadFacts {
     | { readonly status: 'none' }
     /** Not started yet (the store opens first). */
     | { readonly status: 'wait' }
-    | { readonly status: 'class' }
     | { readonly status: 'loading'; readonly done: number; readonly total: number | null }
     | { readonly status: 'ready'; readonly answers: number }
     | { readonly status: 'failed'; readonly error: string };
@@ -67,8 +65,6 @@ export interface Phase {
   readonly fraction: number | null;
 }
 
-const frac = (done: number, total: number | null): number | null => (total === null || total <= 0 ? null : Math.max(0, Math.min(1, done / total)));
-
 export function phasesOf(f: LoadFacts): Phase[] {
   /* 1. The world: the store, then the questions made of its entries. */
   const s = f.store;
@@ -95,7 +91,6 @@ export function phasesOf(f: LoadFacts): Phase[] {
   const progress: Phase = l.status === 'none' ? { id: 'progress', status: 'skip', line: { key: 'line.noLearner' }, fraction: null }
     : l.status === 'failed' ? { id: 'progress', status: 'failed', line: { key: 'line.learnerFailed', vars: { error: l.error } }, fraction: null }
     : l.status === 'wait' ? { id: 'progress', status: 'wait', line: { key: 'line.progressWait' }, fraction: null }
-    : l.status === 'class' ? { id: 'progress', status: 'now', line: { key: 'line.class' }, fraction: null }
     : l.status === 'loading' ? { id: 'progress', status: 'now', line: l.total === null ? { key: 'line.answersOpen', vars: { done: l.done } } : { key: 'line.answers', vars: { done: Math.min(l.done, l.total), total: l.total } }, fraction: frac(l.done, l.total) }
     : f.model === 'ready' ? { id: 'progress', status: 'done', line: { key: 'line.progressDone', vars: { count: l.answers } }, fraction: 1 }
     : map.status === 'done' ? { id: 'progress', status: 'now', line: { key: 'line.model' }, fraction: null }
@@ -108,56 +103,6 @@ export function phasesOf(f: LoadFacts): Phase[] {
     : { id: 'draw', status: 'now', line: { key: 'line.canvas' }, fraction: null };
   return [world, map, progress, draw];
 }
-
-export const allDone = (phases: readonly Phase[]): boolean => phases.every((p) => p.status === 'done' || p.status === 'skip');
-
-/* -- The session of one world screen ------------------------------------------------------------------------------------------- */
-
-export interface LoadSession {
-  readonly startedAt: number;
-  /** The layer became visible (a later mount of it shows at once, without the delay and without fading in again). */
-  shown: boolean;
-  /** The gate opened: the next mount begins a new session. */
-  finished: boolean;
-  /** When each phase was first seen `now` and first seen done (ms since the epoch) — the measured times of the layer. */
-  readonly times: Partial<Record<PhaseId, { from: number; to: number | null }>>;
-  mounted: number;
-  lastSeen: number;
-}
-
-const SESSIONS = new Map<string, LoadSession>();
-/** A hand-over between two loading components (one unmounts, the next mounts) stays one session for this long. */
-const HANDOVER_MS = 1500;
-
-/** The session of `id` now (a new one after a finished load or when nothing showed it for a while). */
-export function sessionOf(id: string, now: number = Date.now()): LoadSession {
-  const had = SESSIONS.get(id);
-  if (had !== undefined && !had.finished && (had.mounted > 0 || now - had.lastSeen < HANDOVER_MS)) return had;
-  const made: LoadSession = { startedAt: now, shown: false, finished: false, times: {}, mounted: 0, lastSeen: now };
-  SESSIONS.set(id, made);
-  return made;
-}
-
-/** Note the phases as they stand (first `now`, first done) — the measured times. */
-export function notePhases(s: LoadSession, phases: readonly Phase[], now: number = Date.now()): void {
-  for (const p of phases) {
-    const t = s.times[p.id];
-    if (p.status === 'now' && t === undefined) s.times[p.id] = { from: now, to: null };
-    if ((p.status === 'done' || p.status === 'skip') && (t === undefined || t.to === null)) s.times[p.id] = { from: t?.from ?? now, to: now };
-  }
-}
-
-/** The measured time of a phase (ms) once it is done; null otherwise or when it was done before it was ever seen loading. */
-export function phaseMs(s: LoadSession, id: PhaseId): number | null {
-  const t = s.times[id];
-  return t === undefined || t.to === null ? null : t.to - t.from;
-}
-
-/** Whether the layer is visible at `now`: already shown, or the load runs longer than `SHOW_AFTER_MS`. */
-export const layerVisible = (s: LoadSession, now: number = Date.now()): boolean => s.shown || now - s.startedAt >= SHOW_AFTER_MS;
-
-/** For checks: forget every session. */
-export const resetSessions = (): void => { SESSIONS.clear(); };
 
 /** The session id of a base's world screen (`#/workspace/learn/<base>/swiat`): one for every level that loads it. */
 export const worldScreenLoadId = (libraryId: string): string => `${libraryId.toLowerCase()}:world`;

@@ -214,7 +214,8 @@ export function OwnLinkNote() {
  */
 export function LearnerLine({ learner, lib }: { learner: PageLearner; lib: CogitaLibrary }) {
   const t = useT();
-  if (learner.as === null) return null;
+  /* 2026-12-20 — wer es sieht, steht erst fest, wenn feststeht, wohin die Antworten gehen. */
+  if (learner.as === null || learner.learner?.known === false) return null;
   const who = learner.name ?? (learner.as === 'seat' ? t('cogitaLearnRun.intro.linkPerson') : t('cogitaLearnRun.intro.you'));
   const target = learner.learner?.target ?? null;
   const office = target !== null ? target.own !== true && (target.intake !== null || target.areaKey !== undefined) : learner.as === 'seat' || lib.settings().storageAreaId !== undefined;

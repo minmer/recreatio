@@ -40,6 +40,7 @@ import {
 } from './tasks';
 import { DUE } from '../core/urgency';
 import { groupName } from '../areas/WhoSees';
+import { keptFirst } from '../core/copies';
 import { Loading } from '../ui/Loading';
 import { later } from '../ui/later';
 import { MenuButton } from '../ui/Menu';
@@ -95,12 +96,15 @@ function Tasks({ me }: { me: Me }) {
       try {
         const from = addDays(new Date(today), -2);
         const to = addDays(new Date(today), 8);
-        const [found, list] = await Promise.all([loadAreas(), loadTasks(from, to)]);
-        const opened = await openTasks(me.ring, list.tasks);
-        if (!alive) return;
-        setAreas(found.areas);
-        setTasks(opened);
-        setFailed(null);
+        await keptFirst(async (source) => {
+          const [found, list] = await Promise.all([loadAreas(source), loadTasks(from, to, undefined, source)]);
+          return { areas: found.areas, tasks: await openTasks(me.ring, list.tasks) };
+        }, (got) => {
+          if (!alive) return;
+          setAreas(got.areas);
+          setTasks(got.tasks);
+        });
+        if (alive) setFailed(null);
       } catch (e) {
         if (alive) setFailed(e instanceof WorkspaceError ? e.message : t('calendarApp.tasks.loadFailed'));
       }

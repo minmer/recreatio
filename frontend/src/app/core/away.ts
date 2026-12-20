@@ -58,6 +58,11 @@ export interface AwaySession {
   readonly loginId: string;
   /** Der Schlüssel der Abschriften (aus dem Hauptschlüssel) — geht mit dem Tab. */
   readonly key: Uint8Array;
+  /**
+   * 2026-12-20 — dasselbe Konto, wie es der Dienst bei der letzten Anmeldung nannte: mit ihm (und dem Schlüssel dieses Tabs) öffnet der
+   * gewohnte Rahmen, was dieses Gerät an Abschriften hat (`core/copies.ts`) — Rozmowy, Kalender, Welten.
+   */
+  readonly who: Who;
 }
 
 /*
@@ -68,6 +73,13 @@ const STORE = 'offline';
 const accountSlot = (accountId: string) => `account:${accountId}`;
 export const copyPrefix = (accountId: string) => `copy:${accountId}:`;
 export const copySlot = (accountId: string, libraryId: string, revisionId: string) => `${copyPrefix(accountId)}${libraryId}:${revisionId}`;
+
+/** 2026-12-20 — ganze Welten, die dieses Gerät behält (`cogita/worldOffline.ts`), und „ohne Netz öffnen" als eigene Wahl (Konto). */
+export const worldPrefix = (accountId: string) => `world:${accountId}:`;
+export const worldSlot = (accountId: string, libraryId: string) => `${worldPrefix(accountId)}${libraryId.toLowerCase()}`;
+const wishSlot = (accountId: string) => `open:${accountId}`;
+/** Wem diese Ablage gehört (alles andere ist alte Form und geht beim Aufräumen). */
+export const isAwaySlot = (slot: string): boolean => /^(copy|account|world|open):/.test(slot);
 
 const accountAad = (accountId: string) => aad('kernel', 'away', accountId, Field.AwayAccount, 1);
 
@@ -145,13 +157,26 @@ export async function refreshAway(who: Who): Promise<void> {
 
 /** Hält das Gerät noch etwas von diesem Konto? Sonst geht auch das Anmelden ohne Netz. */
 export async function dropAwayIfEmpty(accountId: string): Promise<void> {
-  if ((await idbKeys(STORE, copyPrefix(accountId))).length === 0) await idbDelete(STORE, accountSlot(accountId));
+  if ((await idbKeys(STORE, copyPrefix(accountId))).length > 0 || (await idbKeys(STORE, worldPrefix(accountId))).length > 0) return;
+  if (await idbGet(STORE, wishSlot(accountId)) !== null) return;
+  await idbDelete(STORE, accountSlot(accountId));
+}
+
+/** 2026-12-20 — „Die App auch ohne Netz öffnen": die Wahl im Konto, unabhängig von einer Powtórka oder Welt. Der Preis steht oben. */
+export async function wantsAway(accountId: string): Promise<boolean> {
+  return await idbGet(STORE, wishSlot(accountId)) !== null;
+}
+export async function setWantsAway(who: Who, on: boolean): Promise<void> {
+  if (on) { await idbPut(STORE, wishSlot(who.accountId), { savedAt: Date.now() }); await keepAway(who); return; }
+  await idbDelete(STORE, wishSlot(who.accountId));
+  await dropAwayIfEmpty(who.accountId);
 }
 
 /** Fort damit — das Konto und alle seine Abschriften (Abmelden, „Tylko w pamięci"). Die Ablage der Antworten bleibt: sie ist versiegelt und muss noch hinaus. */
 export async function forgetAway(accountId: string): Promise<void> {
   await idbDelete(STORE, accountSlot(accountId));
-  for (const slot of await idbKeys(STORE, copyPrefix(accountId))) await idbDelete(STORE, slot);
+  await idbDelete(STORE, wishSlot(accountId));
+  for (const prefix of [copyPrefix(accountId), worldPrefix(accountId)]) for (const slot of await idbKeys(STORE, prefix)) await idbDelete(STORE, slot);
   if (current !== null && current.accountId === accountId) endAway();
 }
 
@@ -189,7 +214,10 @@ export async function signInAway(typed: string, password: string): Promise<AwayS
   const key = await awayKeyFrom(master, account.accountId);
   master.fill(0);
   if (current !== null) current.key.fill(0);
-  current = { accountId: account.accountId, loginId: account.loginId, key };
+  current = {
+    accountId: account.accountId, loginId: account.loginId, key,
+    who: { accountId: account.accountId, loginId: account.loginId, masterKeySealed: account.masterKeySealed, keyKeeping: 'kept' }
+  };
   changed();
   return current;
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { aad, Field, fromBase64Url, open, seal, toBase64Url } from '../core/crypto';
 import { API, call, WorkspaceError } from '../core/session';
+import { dropFile, keepFile, keptFile } from '../core/keptFiles';
 import { fetchRanged, RangeOffline } from '../core/rangeFetch';
 import type { Attachment } from './chat';
 import { fmtDate, t } from '../core/i18n';
@@ -109,6 +110,7 @@ export async function uploadAttachment(endpoint: string, file: File, onProgress?
   const key = crypto.getRandomValues(new Uint8Array(32));
   const encrypted = await seal(key, attachmentAad(), new Uint8Array(await file.arrayBuffer()));
   const { attachmentId } = await send(`${endpoint}/attachments`, new Blob([encrypted as BlobPart]), onProgress);
+  void keepFile(attachmentId, encrypted).catch(() => undefined);
   return { id: attachmentId, name: file.name, type: file.type, size: file.size, key: toBase64Url(key) };
 }
 
@@ -144,6 +146,16 @@ export async function photoForChat(file: File): Promise<File> {
  */
 export async function downloadAttachment(endpoint: string, attachment: Attachment, onProgress?: (part: number) => void): Promise<Blob> {
   const total = attachment.size + 48;
+  /* 2026-12-20 — einmal geholt, gleich da: die versiegelten Bytes liegen auf diesem Gerät (`core/keptFiles.ts`). */
+  const had = await keptFile(attachment.id).catch(() => null);
+  if (had !== null) {
+    try {
+      const plain = await open(fromBase64Url(attachment.key), attachmentAad(), had.bytes);
+      return new Blob([plain as BlobPart], { type: attachment.type || 'application/octet-stream' });
+    } catch {
+      await dropFile(attachment.id).catch(() => undefined);
+    }
+  }
   let sealed: Uint8Array;
   try {
     sealed = await fetchRanged(`${API}${endpoint}/attachments/${encodeURIComponent(attachment.id)}`, {
@@ -154,6 +166,7 @@ export async function downloadAttachment(endpoint: string, attachment: Attachmen
     throw new WorkspaceError(e instanceof RangeOffline ? t('chat.file.fetchOffline') : t('chat.file.fetchFailed'));
   }
   const plaintext = await open(fromBase64Url(attachment.key), attachmentAad(), sealed);
+  void keepFile(attachment.id, sealed).catch(() => undefined);
   return new Blob([plaintext as BlobPart], { type: attachment.type || 'application/octet-stream' });
 }
 

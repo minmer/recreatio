@@ -71,6 +71,9 @@ export const Field = {
    */
   AwayAccount: 'away_account',
 
+  /* 2026-12-20 — eine Antwort des Dienstes, die das Gerät behält (`copies.ts`), und der geöffnete Fortschritt eines Lernenden (`cogita/learnerCopy.ts`). */
+  DeviceCopy: 'device_copy',
+
   /*
    * Der Epochenschlüssel eines Bereichs. Er entsteht im Browser, wird der Rolle
    * verpackt und von dort wieder ausgepackt (`area.ts`) — beide Seiten müssen

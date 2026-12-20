@@ -16,6 +16,7 @@
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
+import { keptFirst, NotKept, type From } from '../../core/copies';
 import { rich, useT } from '../../core/i18n';
 import { forgetKeys, keysFor } from '../../core/ringOf';
 import { signIn, WorkspaceError, type Who } from '../../core/session';
@@ -113,15 +114,20 @@ function useMembership(who: Who | null, where: Where, tick: number): { readonly 
     if (who === null) { setFound({ role: 'none', name: null, base: null }); return undefined; }
     let alive = true;
     setFound(undefined);
-    void (async () => {
-      const [lead, member] = await Promise.all([myClasses(true, where.libraryId, tick > 0), myClasses(false, where.libraryId, tick > 0)]);
+    const look = async (from: From) => {
+      const [lead, member] = await Promise.all([myClasses(true, where.libraryId, tick > 0, from), myClasses(false, where.libraryId, tick > 0, from)]);
       const at = (list: typeof lead) => list.find((c) => c.areaId.toLowerCase() === where.areaId);
       const l = at(lead);
       const m = at(member);
       const one = l ?? m;
+      /* 2026-12-20 — „nicht in der Klasse" sagt nur der Dienst: vielleicht ist man eben beigetreten. */
+      if (from === 'kept' && one === undefined) throw new NotKept('class');
       const base = one?.bases.find((b) => b.libraryId.toLowerCase() === where.libraryId)?.name ?? null;
-      if (alive) setFound({ role: l !== undefined ? 'lead' : m !== undefined ? 'member' : 'none', name: one?.name ?? null, base });
-    })().catch(() => { if (alive) setFound({ role: 'none', name: null, base: null }); });
+      return { role: l !== undefined ? 'lead' as const : m !== undefined ? 'member' as const : 'none' as const, name: one?.name ?? null, base };
+    };
+    void keptFirst(look, (next) => {
+      if (alive) setFound((had) => (had !== undefined && had.role === next.role && had.name === next.name && had.base === next.base ? had : next));
+    }).catch(() => { if (alive) setFound({ role: 'none', name: null, base: null }); });
     return () => { alive = false; };
   }, [who, where.areaId, where.libraryId, tick]);
   return found;

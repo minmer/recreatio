@@ -21,6 +21,17 @@ function onDevice(accountId: string): ShellChoice | null {
   }
 }
 
+/** 2026-12-20 — welche Werkstatt dieses Gerät zuletzt öffnete: sie wird geholt, bevor das Konto es sagt (`App.tsx`). */
+export function shellSeenHere(): ShellChoice {
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key !== null && key.startsWith(SLOT('')) && window.localStorage.getItem(key) === 'learn') return 'learn';
+    }
+  } catch { /* gesperrte Ablage */ }
+  return 'full';
+}
+
 function keepOnDevice(accountId: string, choice: ShellChoice): void {
   try { window.localStorage.setItem(SLOT(accountId), choice); } catch { /* nur das Konto merkt es */ }
 }

@@ -49,6 +49,7 @@ import { FormTable } from './FormTable';
 import { FormExportButton } from './formExport';
 import { ListJsonPanel } from './ListJsonPanel';
 import { hideSubmission, removeSubmission } from './submissions';
+import { FormLoading } from './FormLoading';
 import { useFormOffice, type FormOfficeProps, type FormTabName } from './useFormOffice';
 
 export function FormOffice(props: FormOfficeProps) {
@@ -59,9 +60,11 @@ export function FormOffice(props: FormOfficeProps) {
     moduleAct, moduleAttempt, newSince, note, openAll, opened, person, readAreas, reading, readsHere, removedFields, removedNote,
     reread, resealFor, ring, saveDesignNow, saveField, saveTable, setEditing, setFailed, setRemovedNote, setSaved,
     setShowHidden, setSkipped, setTab, setTidyOpen, showHidden, shutAreas, skipped, staleNotice, stepInfo, straighten,
-    submissions, tab, tableToo, tidyFields, tidyOpen
+    stage, submissions, tab: chosen, tableToo, tidyFields, tidyOpen
   } = useFormOffice(props);
   const t = useT();
+  /* 2026-12-20 — solange die Fragen und ihre Worte noch kommen, steht die Ladetafel statt des Reiters da (die Reiter selbst schon). */
+  const tab: FormTabName | null = stage === 'ready' ? chosen : null;
 
   return (
     <>
@@ -73,7 +76,7 @@ export function FormOffice(props: FormOfficeProps) {
         ihn las, hatte keinen Ort, das Passwort einzugeben, ausser in einer
         anderen Ansicht.
       */}
-      {ring === null && (
+      {ring === null && stage === 'ready' && (
         <Unlock
           who={who}
           why={t('formsOffice.unlockWhy')}
@@ -85,22 +88,26 @@ export function FormOffice(props: FormOfficeProps) {
       {module !== undefined && module.kind === 'form' && <FormFamily module={module} onChanged={() => void onModuleChanged?.()} />}
 
       <div className="wk-tabs" role="tablist" aria-label={t('forms.sheet.form')}>
-        <FormTab now={tab} mine="people" onPick={setTab}>
+        <FormTab now={chosen} mine="people" onPick={setTab}>
           {t('formsOffice.tab.people')}
           {(submissions.length > 0 ? submissions.length : module?.entries ?? 0) > 0 && (
             <span className="wk-tab-n">{submissions.length > 0 ? submissions.length : module?.entries ?? 0}</span>
           )}
         </FormTab>
-        <FormTab now={tab} mine="questions" onPick={setTab}>{t('formsOffice.tab.questions')}</FormTab>
-        {module !== undefined && !isExtension && <FormTab now={tab} mine="steps" onPick={setTab}>{t('formsOffice.tab.steps')}</FormTab>}
-        {module !== undefined && <FormTab now={tab} mine="settings" onPick={setTab}>{t('common.settings')}</FormTab>}
+        <FormTab now={chosen} mine="questions" onPick={setTab}>{t('formsOffice.tab.questions')}</FormTab>
+        {module !== undefined && !isExtension && <FormTab now={chosen} mine="steps" onPick={setTab}>{t('formsOffice.tab.steps')}</FormTab>}
+        {module !== undefined && <FormTab now={chosen} mine="settings" onPick={setTab}>{t('common.settings')}</FormTab>}
         {/* Werkzeuge: leiser, rechts — da, ohne umzuschalten. */}
         <span className="wk-tab-tools">
-          {module !== undefined && <FormTab now={tab} mine="layout" onPick={setTab}>{t('formsOffice.tab.layout')}</FormTab>}
-          {module !== undefined && <FormTab now={tab} mine="logic" onPick={setTab}>{t('formsOffice.tab.logic')}</FormTab>}
-          {(!isExtension || tableToo) && <FormTab now={tab} mine="entries" onPick={setTab}>{t('formsOffice.tab.entries')}</FormTab>}
+          {module !== undefined && <FormTab now={chosen} mine="layout" onPick={setTab}>{t('formsOffice.tab.layout')}</FormTab>}
+          {module !== undefined && <FormTab now={chosen} mine="logic" onPick={setTab}>{t('formsOffice.tab.logic')}</FormTab>}
+          {(!isExtension || tableToo) && <FormTab now={chosen} mine="entries" onPick={setTab}>{t('formsOffice.tab.entries')}</FormTab>}
         </span>
       </div>
+
+      {(stage !== 'ready' || reading !== null) && (
+        <FormLoading partId={partId} stage={stage} questions={fields.length} reading={reading} answers={readsHere(chosen)} />
+      )}
 
       {/* == 1. DAS FORMULAR ALS GANZES ======================================= */}
 
@@ -481,7 +488,7 @@ export function FormOffice(props: FormOfficeProps) {
 
       {/* == 2 und 3: was dafür aufgemacht werden muss ======================== */}
 
-      {readsHere(tab) && (
+      {tab !== null && readsHere(tab) && (
         <>
           {areasHere.length === 0 ? (
             <p className="wk-empty">{t('formsOffice.noQuestionsNoEntries')}</p>
@@ -500,12 +507,6 @@ export function FormOffice(props: FormOfficeProps) {
             <p className="wk-hint">
               {t('formsOffice.openTogether', { list: readAreas.map((id) => areaLabel(id)).join(' · ') || t('formsOffice.none') })}
               {shutAreas.length > 0 && <> · {t('formsOffice.noKey', { list: shutAreas.map((id) => areaLabel(id)).join(' · ') })}</>}
-            </p>
-          )}
-
-          {reading !== null && (
-            <p className="wk-hint" role="status">
-              {t('formsOffice.openingProgress', { done: reading.done, total: reading.total })}
             </p>
           )}
 

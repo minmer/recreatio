@@ -12,6 +12,7 @@ import { baseLang, words } from './lang';
 import { LangScope, t, useT } from '../core/i18n';
 import { Fragment, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useCardsAhead } from './ahead';
 import { answerText, CardFace, givenText, storedGiven } from './CardFace';
 import type { Card } from './cardBasics';
 import { answerEvidence, redrawCard } from './cards';
@@ -419,6 +420,16 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
     setChain({ revisionId: id, title: name });
   };
 
+  /* 2026-12-20 — was die nächsten Fragen brauchen (die Folge, sonst der Stapel — aus ihm kommt die nächste), während diese beantwortet wird. */
+  useCardsAhead(() => {
+    const s = state?.session;
+    if (s === undefined) return [];
+    const keys = [...s.queue.slice(0, 8), ...s.active.slice(0, 12)].filter((k) => k !== s.current);
+    const wanted = new Set(keys);
+    const byKey = new Map(s.plan.cards.filter((c) => wanted.has(c.key)).map((c) => [c.key, c] as const));
+    return keys.map((k) => byKey.get(k));
+  }, state === null ? null : state.session.step);
+
   if (failed !== null) return <div className="cg"><p className="wk-error">{failed}</p>{onClose !== undefined && <button type="button" className="wk-btn" onClick={onClose}>{t('cogitaLearnRun.run.back')}</button>}</div>;
   if (state === null) return <p className="wk-lede">{t('cogitaLearnRun.run.preparing')}</p>;
 
@@ -616,9 +627,12 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
           /* 2026-11-04 (Prompt 10) — ein Przerywnik: richtig — nichts wird gespeichert (der Plan der Karte bleibt). */
           const spacerRight = session.why?.reason === 'spacer' && q >= session.plan.minCorrectness - 1e-9;
           if (spacerRight) { askedKeys.current.delete(card.key); setPending(answer(session, q, Date.now()).session); return; }
-          const main = learner?.record(asked, q, { given: storedGiven(asked, given), ms, via: from, ...(outcome.hints === undefined ? {} : { hints: outcome.hints }), ...(asked.params === undefined ? {} : { params: asked.params }), ...(asked.seed === undefined ? {} : { seed: asked.seed }) });
-          /* 2026-11-02 — mitgezählt mit dieser Antwort (`lead`): Punkte für „eine Antwort" gibt es nur einmal (`rewards.ts`). */
-          for (const p of others) learner?.record(p.card, p.correctness, { ...(p.given === '' ? {} : { given: p.given }), via: from, ...(main === undefined ? {} : { lead: main.answer.id }) });
+          /* 2026-12-20 — alles, was diese Antwort sagt, ist EINE Änderung (`together`). */
+          learner?.together(() => {
+            const main = learner.record(asked, q, { given: storedGiven(asked, given), ms, via: from, ...(outcome.hints === undefined ? {} : { hints: outcome.hints }), ...(asked.params === undefined ? {} : { params: asked.params }), ...(asked.seed === undefined ? {} : { seed: asked.seed }) });
+            /* 2026-11-02 — mitgezählt mit dieser Antwort (`lead`): Punkte für „eine Antwort" gibt es nur einmal (`rewards.ts`). */
+            for (const p of others) learner.record(p.card, p.correctness, { ...(p.given === '' ? {} : { given: p.given }), via: from, lead: main.answer.id });
+          });
           /* 2026-11-03 — „Do poćwiczenia” am Ende zeigt die Fassung, nach der gefragt wurde (nicht die des Plans). */
           askedLast.current.set(card.key, asked);
           runAnswers.current = [...runAnswers.current, { key: card.key, at: Date.now(), correctness: q, ...(outcome.hints === undefined ? {} : { hints: outcome.hints }) }];

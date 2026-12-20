@@ -104,6 +104,8 @@
 /* Feedback 2026-12-19 (point 9): a story walker's card (the tooltip's look, with buttons, taking taps). */
 .rg-walker-card { visibility: hidden; pointer-events: auto; display: flex; flex-direction: column; gap: 0.3rem; max-width: 18rem; white-space: normal; }
 .rg-walker-card .rg-actions { display: flex; margin: 0.2rem 0 0.15rem; }
+.rg-walker-card .rg-actions { flex-direction: column; gap: 0.3rem; }
+.rg-walker-card .wk-btn.is-small { min-height: 2.5rem; font-size: inherit; }
 /* He walks while one aims at it: a large button. */
 .rg-walker-card .wk-btn { flex: 1; min-width: 11rem; min-height: 3.25rem; justify-content: center; font-size: 1.15rem; }
 .rg-hint > .rg-prereq { display: flex; margin-top: 0.15rem; }

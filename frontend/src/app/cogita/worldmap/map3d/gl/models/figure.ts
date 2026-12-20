@@ -16,11 +16,12 @@
 import { Group, IcosahedronGeometry, Matrix4, type Object3D } from 'three';
 import type { HelperState, M3Palette, Rgb } from '../../m3Types';
 import { figureShade } from '../../m3Anim';
+import { SITS } from '../../m3Walkers';
 import { Inst, kitMaterial, merged, mixRgb, place, recolour, rgb01, rolesOf, type LightUniforms } from '../m3Kit';
 
 export interface FigureDraw {
   readonly x: number; readonly y: number; readonly foot: number; readonly yaw: number; readonly state: HelperState; readonly here: number; readonly defender: boolean;
-  /** The feet's step phase 0 … 1 while walking; absent or −1: standing. */
+  /** The feet's step phase 0 … 1 while walking; absent or −1: standing; SITS: sitting (a story that still waits). */
   readonly step?: number;
   /** Size factor (story walkers: taller). */
   readonly scale?: number;
@@ -33,10 +34,12 @@ export const FIGURE_H = 7;
 const WARN = [196, 62, 48] as const;
 
 /**
- * The four spheres of a person 1 high (centre height, radii x/y/z, sideways offset, forward offset) for a step phase (−1: standing):
+ * The four spheres of a person 1 high (centre height, radii x/y/z, sideways offset, forward offset) for a step phase (−1: standing,
+ * SITS: on the ground, the feet stretched forward, `SIT_H` high):
  * pure, so the check can see the feet move.
  */
 export function personSpheres(step: number): readonly (readonly [number, number, number, number, number, number])[] {
+  if (step === SITS) return [[0.09, 0.11, 0.08, 0.2, -0.13, 0.3], [0.09, 0.11, 0.08, 0.2, 0.13, 0.3], [0.23, 0.24, 0.23, 0.22, 0, 0], [0.59, 0.15, 0.15, 0.15, 0, 0.04]];
   const walking = step >= 0;
   const a = walking ? Math.sin(step * 2 * Math.PI) : 0;
   const footR = 0.1, swing = 0.13, lift = 0.06;

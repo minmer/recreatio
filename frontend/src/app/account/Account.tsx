@@ -49,6 +49,7 @@ import {
 } from '../core/session';
 import { Loading } from '../ui/Loading';
 import { forgetAway } from '../core/away';
+import { forgetCopies } from '../core/copies';
 import { LANG_NAME, rich, useT, type T } from '../core/i18n';
 
 /** <b>…</b> fett, <em>…</em> betont — für Sätze mit Auszeichnung. */
@@ -64,9 +65,14 @@ export function Account({ who, trail = [] }: { who: Who; trail?: readonly string
   if (trail[0] === TRANSFER) return <TransferPage who={who} />;
   if (trail[0] === LANGUAGE) return <LanguagePage />;
   if (trail[0] === APPEARANCE) return <AppearancePage />;
+  if (trail[0] === STORAGE) return <Suspense fallback={<Loading />}><StoragePage who={who} /></Suspense>;
   if (trail[0] === AI_ACCESS) return <Suspense fallback={<Loading />}><AiConnectionsPage who={who} /></Suspense>;
   return <AccountPage who={who} />;
 }
+
+/** 2026-12-20 — was dieses Gerät behält: Abschriften, Dateien, ganze Welten (`StoragePage.tsx`). */
+const STORAGE = 'urzadzenie';
+const StoragePage = lazy(() => import('./StoragePage'));
 
 /** 0138 — Dostęp dla AI: die MCP-Verbindungen und ihre Bereiche (`aiAccess/AiConnections.tsx`). */
 const AI_ACCESS = 'dostep-ai';
@@ -125,6 +131,8 @@ function useKeeping(who: Who) {
       if (wanted === 'tab') {
         /* 2026-10-28 — „Tylko w pamięci": auch die Powtórki ohne Netz und das Anmelden ohne Netz gehen von diesem Gerät. */
         await forgetAway(who.accountId).catch(() => undefined);
+        /* 2026-12-20 — und die Abschriften der Antworten, Dateien und des Fortschritts. */
+        await forgetCopies(who.accountId).catch(() => undefined);
         toast(done.forgotten === 0
           ? t('account.keeping.memoryOnly')
           : t('account.keeping.removed', { count: done.forgotten }), { kind: 'ok' });
@@ -244,6 +252,14 @@ function AccountPage({ who }: { who: Who }) {
           <span className="wk-line-text">
             <span className="wk-line-title">{t('appearance.title')}</span>
             <span className="wk-line-sub">{t('appearance.summary', { mode: t(`appearance.mode.${appearance().mode}`), scheme: t(`appearance.scheme.${appearance().scheme}`) })}</span>
+          </span>
+          <span className="wk-line-end"><Icon name="next" /></span>
+        </a>
+        <a className="wk-line" href={viewPath('account', STORAGE)}>
+          <span className="wk-line-ic"><Icon name="phone" /></span>
+          <span className="wk-line-text">
+            <span className="wk-line-title">{t('device.storage.title')}</span>
+            <span className="wk-line-sub">{t('device.storage.sub')}</span>
           </span>
           <span className="wk-line-end"><Icon name="next" /></span>
         </a>
@@ -379,6 +395,9 @@ function DeleteAccount({ who }: { who: Who }) {
     try {
       await deleteAccount(who, typed.trim(), password);
       forgetState();
+      /* 2026-12-20 — auf diesem Gerät bleibt nichts von dem Konto, das es nicht mehr gibt. */
+      await forgetAway(who.accountId).catch(() => undefined);
+      await forgetCopies(who.accountId).catch(() => undefined);
       setPassword('');
       setGone(true);
     } catch (e) {

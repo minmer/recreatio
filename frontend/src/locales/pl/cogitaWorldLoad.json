@@ -1,10 +1,6 @@
 {
   "title": "Wczytywanie świata",
   "ready": "Świat jest gotowy.",
-  "failedNow": "Nie wczytano: {phase}",
-  "retry": "Spróbuj ponownie",
-  "offline": "Brak sieci — używane są kopie zachowane na tym urządzeniu.",
-  "took": "{s} s",
   "phase": {
     "world": "Świat",
     "map": "Budowanie mapy",
@@ -12,13 +8,6 @@
     "progressSeat": "Postępy tego linku",
     "progressOf": "Postępy: {name}",
     "draw": "Rysowanie"
-  },
-  "status": {
-    "wait": "czeka",
-    "now": "wczytuje się teraz",
-    "done": "gotowe",
-    "failed": "błąd",
-    "skip": "niepotrzebne"
   },
   "line": {
     "storeFailed": "Nie udało się wczytać wpisów: {error}",
@@ -36,7 +25,6 @@
     "mapWait": "Czeka na wpisy",
     "noLearner": "Tutaj bez osobistych postępów",
     "learnerFailed": "Nie udało się wczytać postępów: {error}",
-    "class": "Sprawdzanie, czy uczysz się tu w klasie",
     "answersOpen": "Wczytane dotąd odpowiedzi: {done}",
     "answers": "Odpowiedzi {done} / {total}",
     "progressDone": "Odpowiedzi: {count}",

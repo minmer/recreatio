@@ -43,7 +43,10 @@ import { claimSlug, loadDesk, takers, type Desk } from './desk';
 import { roleLabel, useRoleNames } from '../roles/roleNames';
 import { treeOf } from '../core/tree';
 import { WorkspaceHome } from './WorkspaceHome';
+import { keptFirst } from '../core/copies';
+import { useOffline } from '../core/reach';
 import { Loading } from '../ui/Loading';
+import { LoadPanel } from '../ui/LoadPanel';
 import { PageHeader } from '../ui/PageHeader';
 import { useRemembered } from '../core/prefs';
 import { ShareButton } from '../links/Share';
@@ -72,10 +75,10 @@ export function Workspace({ spot, who }: { spot: Spot; who: Who }) {
   const [failed, setFailed] = useState<string | null>(null);
   const t = useT();
 
+  /* 2026-12-20 — zuerst, was dieses Gerät von gestern weiss, dann der Dienst (`keptFirst`). */
   const look = useCallback(async () => {
     try {
-      setDesk(await loadDesk());
-      setFailed(null);
+      await keptFirst(loadDesk, (found) => { setDesk(found); setFailed(null); });
     } catch (e) {
       setDesk(null);
       setFailed(e instanceof WorkspaceError ? e.message : t('workspace.main.loadFailed'));
@@ -109,9 +112,12 @@ export function Workspace({ spot, who }: { spot: Spot; who: Who }) {
     );
   }
 
-  if (desk === undefined) return <Loading />;
+  /* 2026-12-20 — den Schreibtisch (Rollen und Seiten) brauchen nur wenige Ansichten: die übrigen — Rozmowy, Kalender, Nauka — warteten umsonst auf ihn. */
+  const needsDesk = spot.kind !== 'view' || NEEDS_DESK.has(spot.view);
 
-  if (desk === null) {
+  if (desk === undefined && needsDesk) return <StartLoading />;
+
+  if (desk === null && needsDesk) {
     return (
       <>
         <h1 className="wk-h1">{t('workspace.main.title')}</h1>
@@ -152,7 +158,7 @@ export function Workspace({ spot, who }: { spot: Spot; who: Who }) {
           <Inside
             view={spot.view}
             trail={spot.trail}
-            desk={desk}
+            desk={desk ?? null}
             who={who}
             onChanged={() => void look()}
           />
@@ -162,7 +168,20 @@ export function Workspace({ spot, who }: { spot: Spot; who: Who }) {
   }
 
   /* 0094 — die Seite des Warsztat ist ein Widok (`WorkspaceHome`): was neu ist, Termine, Teile auf Wunsch. */
-  return <WorkspaceHome who={who} desk={desk} />;
+  return desk == null ? <StartLoading /> : <WorkspaceHome who={who} desk={desk} />;
+}
+
+/** 2026-12-20 — Ansichten, die ohne den Schreibtisch (`loadDesk`) nichts zeigen können; jede andere öffnet sich gleich. */
+const NEEDS_DESK: ReadonlySet<View> = new Set<View>(['pages', 'addresses', 'areas']);
+
+/** Der Anfang des Warsztat: was gerade geholt wird. */
+function StartLoading() {
+  const t = useT();
+  const offline = useOffline();
+  return (
+    <LoadPanel id="workspace" title={t('load.start.title')} offline={offline}
+      phases={[{ id: 'desk', status: 'now', title: t('load.start.desk'), line: t('load.start.deskNow'), fraction: null }]} />
+  );
 }
 
 /** 2026-11-05 — welcher Teil der Anwendung eine Ansicht ist: seine eigene Sprache, wenn jemand eine gewählt hat (core/i18n.tsx). */
@@ -215,7 +234,8 @@ function Inside({ view, trail, desk, who, onChanged }: {
    * Ansicht kennen, die es je geben wird.
    */
   trail: readonly string[];
-  desk: Desk;
+  /** `null` nur, solange eine Ansicht ihn nicht braucht (`NEEDS_DESK`). */
+  desk: Desk | null;
   who: Who;
   onChanged: () => void;
 }) {
@@ -224,12 +244,13 @@ function Inside({ view, trail, desk, who, onChanged }: {
   /* Die alte Adresse eines Formulars (`modules/form/<kennung>`) — eine Adresse je Ding. */
   if (view === 'modules' && trail[0] === 'form') return <Redirect to={formsPath(...trail.slice(1))} />;
   if (view === 'modules') return <Modules who={who} trail={trail} />;
-  if (view === 'pages') {
+  if (NEEDS_DESK.has(view) && desk === null) return <StartLoading />;
+  if (view === 'pages' && desk !== null) {
     return <Pages desk={desk} who={who} trail={trail} onClaimed={onChanged} />;
   }
-  if (view === 'addresses') return <Addresses desk={desk} who={who} onChanged={onChanged} />;
+  if (view === 'addresses' && desk !== null) return <Addresses desk={desk} who={who} onChanged={onChanged} />;
   if (view === 'roles') return <RoleGraph who={who} />;
-  if (view === 'areas') return <Areas who={who} trail={trail} desk={desk} />;
+  if (view === 'areas' && desk !== null) return <Areas who={who} trail={trail} desk={desk} />;
   if (view === 'wspolnoty') return <Suspense fallback={<Loading />}><Communities who={who} trail={trail} /></Suspense>;
   /* 0094 — die Adresse eines Widoks führt dorthin, wo er jetzt steht: der eines Bereichs in den Bereich, jeder andere nach Hause. */
   if (view === 'widok') {

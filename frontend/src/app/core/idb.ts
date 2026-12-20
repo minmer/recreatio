@@ -3,7 +3,7 @@
  * den `localStorage` und was ein Neustart überstehen soll: die versiegelte
  * Abschrift einer grossen Bibliothek [N2], die Antworten, die ohne Netz
  * entstanden sind und noch hinausmüssen [E9], die Fragen für das Lernen ohne
- * Netz.
+ * Netz, und (2026-12-20) die Abschriften der Antworten des Dienstes.
  *
  * <b>Hier liegt nichts Offenes.</b> Was hineinkommt, ist versiegelt — unter
  * dem Schlüssel eines Bereichs, unter öffentlichen Schlüsseln (die Antworten)
@@ -14,34 +14,55 @@
  * (die Prüfung in Node) — dann ist nichts abgelegt, und nichts wirft.
  */
 
-const NAME = 'recreatio-local';
-const VERSION = 1;
 export const STORES = ['library', 'outbox', 'progress', 'offline'] as const;
-export type StoreName = (typeof STORES)[number];
+/**
+ * 2026-12-20 — die Abschriften der Antworten und Dateien (`copies.ts`, `keptFiles.ts`) in einer EIGENEN Datenbank: die erste behält
+ * ihre Fassung — ein offener Tab mit einem älteren Bau hielte sonst die neue Fassung auf, und mit ihr die Antworten, die noch
+ * hinausmüssen. Und hier darf jederzeit alles fort.
+ */
+export const COPY_STORES = ['copies', 'copyIndex', 'files'] as const;
+export type StoreName = (typeof STORES)[number] | (typeof COPY_STORES)[number];
 
-let opening: Promise<IDBDatabase | null> | null = null;
+const BASES = {
+  local: { name: 'recreatio-local', version: 1, stores: STORES },
+  copies: { name: 'recreatio-copies', version: 1, stores: COPY_STORES }
+} as const;
+type Base = keyof typeof BASES;
+const baseOf = (store: StoreName): Base => ((COPY_STORES as readonly string[]).includes(store) ? 'copies' : 'local');
 
-function db(): Promise<IDBDatabase | null> {
-  if (opening !== null) return opening;
-  opening = new Promise<IDBDatabase | null>((resolve) => {
+const opening: Partial<Record<Base, Promise<IDBDatabase | null>>> = {};
+
+function db(store: StoreName): Promise<IDBDatabase | null> {
+  const which = baseOf(store);
+  const had = opening[which];
+  if (had !== undefined) return had;
+  const base = BASES[which];
+  const made = new Promise<IDBDatabase | null>((resolve) => {
     try {
       if (typeof indexedDB === 'undefined') { resolve(null); return; }
-      const request = indexedDB.open(NAME, VERSION);
+      const request = indexedDB.open(base.name, base.version);
       request.onupgradeneeded = () => {
-        for (const store of STORES) if (!request.result.objectStoreNames.contains(store)) request.result.createObjectStore(store);
+        for (const one of base.stores) if (!request.result.objectStoreNames.contains(one)) request.result.createObjectStore(one);
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => {
+        const found = request.result;
+        /* Eine neuere Fassung (ein anderer Tab) oder der Browser nimmt sie weg: loslassen, beim nächsten Mal neu öffnen. */
+        found.onversionchange = () => { found.close(); delete opening[which]; };
+        found.onclose = () => { delete opening[which]; };
+        resolve(found);
+      };
       request.onerror = () => resolve(null);
       request.onblocked = () => resolve(null);
     } catch {
       resolve(null);
     }
   });
-  return opening;
+  opening[which] = made;
+  return made;
 }
 
 function run<T>(store: StoreName, mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T | null> {
-  return db().then((d) => new Promise<T | null>((resolve) => {
+  return db(store).then((d) => new Promise<T | null>((resolve) => {
     if (d === null) { resolve(null); return; }
     try {
       const request = work(d.transaction(store, mode).objectStore(store));
@@ -66,7 +87,8 @@ export async function idbDelete(store: StoreName, key: string): Promise<void> {
 
 /** Die Schlüssel, die mit `prefix` beginnen. */
 export async function idbKeys(store: StoreName, prefix = ''): Promise<string[]> {
-  const keys = (await run<IDBValidKey[]>(store, 'readonly', (s) => s.getAllKeys())) ?? [];
+  const all = prefix === '' || typeof IDBKeyRange === 'undefined' ? undefined : IDBKeyRange.bound(prefix, `${prefix}\uffff`);
+  const keys = (await run<IDBValidKey[]>(store, 'readonly', (s) => s.getAllKeys(all))) ?? [];
   return keys.filter((k): k is string => typeof k === 'string' && k.startsWith(prefix));
 }
 

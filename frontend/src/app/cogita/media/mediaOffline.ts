@@ -70,6 +70,17 @@ export async function dropOffline(lib: CogitaLibrary, keep: readonly MediaDoc[] 
   }
 }
 
+/** 2026-12-20 — genau diese Medien nicht mehr halten (eine ganze Welt geht vom Gerät, `worldOffline.ts`); die anderen bleiben. */
+export async function dropMedia(lib: CogitaLibrary, media: readonly MediaDoc[]): Promise<void> {
+  if (!hasCache()) return;
+  for (const { file } of media) {
+    if (file === undefined) continue;
+    const cache = await caches.open(mediaCacheName(file.library ?? lib.libraryId));
+    await cache.delete(mediaCacheUrl(file.file, 'head'));
+    for (let i = 0; i < file.pieces; i++) await cache.delete(mediaCacheUrl(file.file, i));
+  }
+}
+
 /**
  * Die Medien einer Geschichte: eines Odcinek (mit seinem gebundenen Ablauf) oder eines Ablaufs allein (`episode` null) — als Docs,
  * ohne Doppelte, nur die mit einer Datei. `flowId`: der Ablauf, wenn der Aufrufer ihn schon kennt (sonst aus der Bindung).

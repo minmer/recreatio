@@ -19,7 +19,7 @@
 
 import { openHolderNames } from '../core/holderNames';
 import type { Status } from '../bookings/resource';
-import { call } from '../core/session';
+import { callFrom, type From } from '../core/copies';
 import { appLang, fmtDate, t } from '../core/i18n';
 
 export interface BookingResource {
@@ -92,9 +92,8 @@ export interface AgendaBookings {
 export const NO_BOOKINGS: AgendaBookings = { resources: [], offers: [], bookings: [], waiting: [] };
 
 /** Die Reservierungen im Zeitraum — 0097: die Namen kommen versiegelt und werden hier geöffnet. */
-export async function loadBookings(from: Date, to: Date): Promise<AgendaBookings> {
-  const got = await call<AgendaBookings>(
-    `/workspace/agenda/bookings?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`);
+export async function loadBookings(from: Date, to: Date, source: From = 'service'): Promise<AgendaBookings> {
+  const got = await callFrom<AgendaBookings>(source, `/workspace/agenda/bookings?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`);
   const areaOf = new Map(got.resources.map((r) => [r.resourceId, r.areaId]));
   const openAll = (resourceId: string, claims: readonly HeldClaim[]) => openHolderNames(claims, () => areaOf.get(resourceId));
   return {

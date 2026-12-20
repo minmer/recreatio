@@ -13,8 +13,8 @@
 
 import { useEffect, useState } from 'react';
 
-import { areaKeys, newestKey } from '../chat/chat';
-import { idbDelete, idbForget, idbGet, idbPut } from '../core/idb';
+import { areaKeys, areaKeysFor, newestKey } from '../chat/chat';
+import { idbDelete, idbForget, idbGet, idbKeys, idbPut } from '../core/idb';
 import { newId } from '../core/ids';
 import { t } from '../core/i18n';
 import type { Ring } from '../core/keys';
@@ -30,7 +30,7 @@ import {
 } from './libraryKinds';
 import { citedKeys, mapRefTokens } from './libraryMarkup';
 import { HEAVY_KINDS, TEXT_KIND } from './sourceText';
-import { WorkspaceError } from '../core/session';
+import { keepsKey, whoNow, WorkspaceError } from '../core/session';
 import { fileUrl, removeFile, uploadFile } from '../cogita/files';
 import type { MediaRef } from '../cogita/schema';
 import { mediaOf } from './music';
@@ -145,11 +145,17 @@ export function cleanData(data: EntryData): EntryData {
  * Bereichs. Im strengen Betrieb (der Schlüssel lebt nur im Tab) und nach der
  * Abmeldung liegt nichts.
  */
-let cacheOn = false;
+let cacheOn: boolean | null = null;
 
 /** Ob Abschriften abgelegt werden dürfen — `kept`: ja, `tab` oder niemand: nein. */
 export function setLibraryCache(on: boolean): void {
   cacheOn = on;
+}
+/** Noch nicht gesagt (2026-12-20: eine Bibliothek ging schneller auf, als der Rahmen es sagte, und lud dann alles neu): was er über das Konto weiss. */
+export function libraryCacheOn(): boolean {
+  if (cacheOn !== null) return cacheOn;
+  const who = whoNow();
+  return who !== null && keepsKey(who);
 }
 
 interface Cached {
@@ -163,6 +169,9 @@ interface Cached {
 const cacheKey = (libraryId: string) => `entries:${libraryId}`;
 /** 2026-12-10 — die Abschrift eines Teils liegt daneben, nie unter dem Schlüssel des Ganzen. */
 const partKey = (libraryId: string) => `entries-part:${libraryId}`;
+/** 2026-12-20 — was vor einer Wahl zuletzt geholt wurde (`peek`): mit ihm entscheidet sich die Wahl sofort, auch ohne Netz. */
+const peekKey = (libraryId: string) => `entries-peek:${libraryId}`;
+interface Peeked { readonly v: 1; readonly kinds: readonly string[]; readonly rows: readonly SealedEntry[] }
 
 /**
  * 2026-12-10 — EIN TEIL EINER BIBLIOTHEK (eine Welt in Teilen, `cogita/worldScope.ts`): welche Einträge geladen werden. Der Dienst
@@ -579,8 +588,9 @@ export class LibraryStore implements Lookup {
   private async keysFor(epochs: Iterable<number>): Promise<ReadonlyMap<number, Uint8Array>> {
     if (this.keySource !== null) return this.keySource(this.areaId, [...new Set(epochs)]);
     if (this.ring === null) return new Map();
-    let keys = await areaKeys(this.ring, this.areaId);
-    if ([...epochs].some((e) => !keys.has(e))) keys = await areaKeys(this.ring, this.areaId, true);
+    const wanted = [...epochs];
+    let keys = await areaKeysFor(this.ring, this.areaId, wanted);
+    if (wanted.some((e) => !keys.has(e))) keys = await areaKeys(this.ring, this.areaId, true);
     return keys;
   }
 
@@ -602,7 +612,7 @@ export class LibraryStore implements Lookup {
 
   /** Ob dieser Speicher eine Abschrift auf dem Gerät halten darf — nur der eines Kontos, und nur bei `kept`. */
   private get copies(): boolean {
-    return cacheOn && this.ring !== null;
+    return libraryCacheOn() && this.ring !== null;
   }
 
   private async absorb(rows: readonly SealedEntry[]): Promise<void> {
@@ -696,10 +706,45 @@ export class LibraryStore implements Lookup {
       return { entries: this.all().filter((e) => kinds.includes(e.kind)), full: true };
     }
     const rows = read.entries.filter((r) => r.deletedAt === null);
+    this.peekKinds = kinds;
+    if (this.copies) void idbPut('library', peekKey(this.libraryId), { v: 1, kinds: [...kinds], rows } satisfies Peeked);
+    return { entries: await this.openAll(rows), full: false };
+  }
+
+  private async openAll(rows: readonly SealedEntry[]): Promise<Entry[]> {
     const keys = await this.keysFor(rows.filter((r) => r.sealed !== null).map((r) => r.epoch));
     const out: Entry[] = [];
     for (const row of rows) { const e = await this.opened(keys, row); if (e !== null) out.push(e); }
-    return { entries: out, full: false };
+    return out;
+  }
+
+  /** 2026-12-20 — dasselbe aus der Abschrift des letzten Males, ohne den Dienst zu fragen; `null`: keine da. */
+  async peekKept(kinds: readonly string[]): Promise<readonly Entry[] | null> {
+    if (!this.copies) return null;
+    const kept = await idbGet<Peeked>('library', peekKey(this.libraryId));
+    if (kept === null || kept.v !== 1 || !Array.isArray(kept.rows) || !kinds.every((k) => kept.kinds.includes(k))) return null;
+    this.peekKinds = kinds;
+    return this.openAll(kept.rows);
+  }
+  /** Welche Arten vor einer Wahl gefragt wurden — ihre Abschrift geht mit der grossen mit (`writeCopy`). */
+  private peekKinds: readonly string[] | null = null;
+
+  /** 2026-12-20 — liegt, was hier geladen wird (das Ganze, oder der gewählte Teil), schon auf diesem Gerät? */
+  async hasCopy(): Promise<boolean> {
+    const key = this.scope === null ? cacheKey(this.libraryId) : partKey(this.libraryId);
+    return this.copies && (await idbKeys('library', key)).includes(key);
+  }
+
+  /**
+   * 2026-12-20 — GELADEN, sobald etwas da ist: aus der Abschrift dieses Geräts sofort, sonst vom Dienst. Der Abgleich läuft weiter;
+   * was er bringt, zeichnet über `subscribe` neu. Ohne Netz und ohne Abschrift wirft es wie `sync`.
+   */
+  ready(): Promise<void> {
+    if (this.loaded) { void this.sync().catch(() => undefined); return Promise.resolve(); }
+    return new Promise((done, fail) => {
+      const off = this.subscribe(() => { if (this.loaded) { off(); done(); } });
+      this.sync().then(() => { off(); done(); }, (e: unknown) => { off(); if (this.loaded) done(); else fail(e instanceof Error ? e : new Error(String(e))); });
+    });
   }
 
   /**
@@ -787,20 +832,26 @@ export class LibraryStore implements Lookup {
   private keepCopy(): void {
     if (!this.copies || typeof window === 'undefined' || this.since === null) return;
     if (this.cacheWrite !== null) window.clearTimeout(this.cacheWrite);
-    this.cacheWrite = window.setTimeout(() => {
-      this.cacheWrite = null;
-      if (!this.copies || this.since === null) return;
-      /* 2026-12-10 — ein Teil legt seine Abschrift getrennt ab, mit seiner Wahl: nie für das Ganze gehalten. */
-      const scope = this.scope;
-      const doc: Cached = { v: 1, since: this.since, rows: [...this.sealedRows.values()], ...(scope === null ? {} : { scope: scope.key }) };
-      void idbPut('library', scope === null ? cacheKey(this.libraryId) : partKey(this.libraryId), doc);
-    }, 1500);
+    this.cacheWrite = window.setTimeout(() => { void this.writeCopy(); }, 1500);
+  }
+
+  /** Sie jetzt schreiben (`cogita/worldOffline.ts`: „auf diesem Gerät behalten" wartet darauf). `false`: hier darf keine liegen. */
+  async writeCopy(): Promise<boolean> {
+    if (this.cacheWrite !== null) { window.clearTimeout(this.cacheWrite); this.cacheWrite = null; }
+    if (!this.copies || this.since === null) return false;
+    /* 2026-12-10 — ein Teil legt seine Abschrift getrennt ab, mit seiner Wahl: nie für das Ganze gehalten. */
+    const scope = this.scope;
+    const doc: Cached = { v: 1, since: this.since, rows: [...this.sealedRows.values()], ...(scope === null ? {} : { scope: scope.key }) };
+    const kinds = this.peekKinds;
+    if (kinds !== null) void idbPut('library', peekKey(this.libraryId), { v: 1, kinds: [...kinds], rows: doc.rows.filter((r) => kinds.includes(r.kind)) } satisfies Peeked);
+    return idbPut('library', scope === null ? cacheKey(this.libraryId) : partKey(this.libraryId), doc);
   }
 
   /** Die Abschrift dieser Bibliothek wegwerfen (sie wurde gelöscht). */
   dropCopy(): void {
     void idbDelete('library', cacheKey(this.libraryId));
     void idbDelete('library', partKey(this.libraryId));
+    void idbDelete('library', peekKey(this.libraryId));
   }
 
   /* -- Schreiben -------------------------------------------------------------------------- */
@@ -1333,7 +1384,7 @@ export const loadedStores = (): LibraryStore[] => [...stores.values()].filter((s
  * und geht mit der nächsten Anmeldung desselben Halters hinaus — beide bleiben.
  */
 export function forgetLibraries(): void {
-  cacheOn = false;
+  cacheOn = null;
   stores.clear();
   forgetLibraryNames();
   void idbForget('library').catch(() => undefined);
@@ -1357,6 +1408,12 @@ export function readOnlyStore(
 }
 
 /**
+ * 2026-12-20 — EIN SPEICHER FÜR EINE SEITE, DEN DAS KONTO LIEST: ein eigener (er kann auf einen Teil beschränkt sein, ohne den des
+ * Arbeitsplatzes zu berühren), aber mit den Abschriften dieses Geräts — die Karte einer Klasse steht sofort da, auch ohne Netz.
+ */
+export const accountStore = (ring: Ring, library: Pick<LibraryRow, 'libraryId' | 'areaId'>): LibraryStore => new LibraryStore(ring, library);
+
+/**
  * 2026-12-06 — EIN GELÖSCHTER BEHÄLTER (`library.ts` → `onLibraryGone`): sein Speicher verlässt den Tab und seine Abschrift das
  * Gerät; die Nachbarn zeichnen neu. Vorher fand ein Import in einem neuen Skryptorium die Schlüssel des gelöschten
  * (`@wl-czesc-2` …) als „bestehende Einträge einer anderen Bibliothek" und brach ab.
@@ -1366,6 +1423,7 @@ export function forgetLibrary(libraryId: string): void {
   stores.delete(libraryId);
   void idbDelete('library', cacheKey(libraryId)).catch(() => undefined);
   void idbDelete('library', partKey(libraryId)).catch(() => undefined);
+  void idbDelete('library', peekKey(libraryId)).catch(() => undefined);
   if (store !== undefined) for (const other of stores.values()) other.peerGone();
 }
 onLibraryGone(forgetLibrary);
