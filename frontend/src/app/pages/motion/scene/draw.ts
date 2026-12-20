@@ -108,10 +108,10 @@ function colourOf(scene: SceneRun, t: Thing, all: () => readonly Thing[]): strin
 const QUIET = new Set(['short', 'open', 'floating', 'singular']);
 
 /** The word and tone of a thing's state — `null`: no state. */
-export function stateOf(scene: SceneRun, value: unknown, word: SceneWord, t: Thing | null = null): { label: string; tone: string } | null {
+export function stateOf(scene: SceneRun, value: unknown, word: SceneWord, t: Thing | null = null): { label: string; tone: string; quiet?: boolean } | null {
   if (typeof value !== 'string' || value === '') return null;
   const own = scene.stateWord(value, t);
-  if (own !== null) return { label: own.label, tone: own.tone };
+  if (own !== null) return { label: own.label, tone: own.tone, quiet: own.quiet };
   if (value === 'short') return { label: word('state.short'), tone: 'danger' };
   if (value === 'open') return { label: word('state.open'), tone: 'warn' };
   if (value === 'floating') return { label: word('state.floating'), tone: 'muted' };
@@ -185,19 +185,24 @@ export function drawElement(g: Element, scene: SceneRun, t: Thing, place: SceneP
       css(rect, 'fill', colour);
       rect.classList.add('is-valued');
     } else { css(rect, 'fill', null); rect.classList.remove('is-valued'); }
-    const words = scene.textOf(t);
-    const label = p.el('text', 'text', 'sc-card-text');
-    set(label, 'x', r2(X)); set(label, 'y', r2(Y)); set(label, 'font-size', r2(fs));
-    text(label, words);
+    const words = scene.cardWords(t);
+    const size = words.size * place.k;
+    words.lines.forEach((line, i) => {
+      const label = p.el(i === 0 ? 'text' : `text${i}`, 'text', 'sc-card-text');
+      set(label, 'x', r2(X)); set(label, 'y', r2(Y + (i - (words.lines.length - 1) / 2) * size * 1.08)); set(label, 'font-size', r2(size));
+      text(label, line);
+    });
   }
   /* the words under (beside) the part */
-  const caption = scene.captionOf(t);
-  if (caption !== '') {
+  const caption = scene.captionLines(t);
+  if (caption.length > 0) {
     const at = scene.captionAt(t);
     const [cx, cy] = place.at(at.x, at.y);
-    const c = p.el('caption', 'text', `sc-caption-text${at.beside ? ' is-beside' : ''}`);
-    set(c, 'x', r2(cx)); set(c, 'y', r2(cy)); set(c, 'font-size', r2(fs));
-    text(c, caption);
+    caption.forEach((line, i) => {
+      const c = p.el(i === 0 ? 'caption' : `caption${i}`, 'text', `sc-caption-text${at.beside ? ' is-beside' : ''}`);
+      set(c, 'x', r2(cx)); set(c, 'y', r2(cy + (at.beside ? i - (caption.length - 1) / 2 : i) * fs * 1.15)); set(c, 'font-size', r2(fs));
+      text(c, line);
+    });
   }
   /* what is written into it, or is to be written */
   for (const f of fields) {
@@ -210,7 +215,7 @@ export function drawElement(g: Element, scene: SceneRun, t: Thing, place: SceneP
       set(box, 'x', r2(fx - fw / 2)); set(box, 'y', r2(fy - fh / 2)); set(box, 'width', r2(fw)); set(box, 'height', r2(fh)); set(box, 'rx', r2(fs * 0.3));
       set(box, 'data-field', `${t.id}.${f.name}`);
       set(box, 'data-mark', mark);
-      set(box, 'aria-label', f.said === '' ? f.label : `${f.label}: ${f.said}`);
+      set(box, 'aria-label', f.said === '' ? f.label : `${f.label}: ${f.said}`); // i18n-ignore: puts two texts together
     }
     const said = p.el(`ft:${f.name}`, 'text', f.said === '' ? 'sc-field-text is-empty' : 'sc-field-text');
     set(said, 'class', f.said === '' ? 'sc-field-text is-empty' : 'sc-field-text');
@@ -225,7 +230,11 @@ export function drawElement(g: Element, scene: SceneRun, t: Thing, place: SceneP
   /* the state — below the element */
   const st = stateOf(scene, t.env.state, word, t);
   set(g, 'data-state', typeof t.env.state === 'string' && t.env.state !== '' ? t.env.state : null);
-  if (st !== null && !QUIET.has(String(t.env.state))) pill(p, 'state', `sc-state is-${st.tone}`, X, Y + h / 2 + fs * (caption === '' || scene.captionAt(t).beside ? 0.95 : 2.2), st.label, fs);
+  if (st !== null && st.quiet !== true && !QUIET.has(String(t.env.state))) {
+    const at = scene.stateAt(t, st.label);
+    const [px, py] = place.at(at.x, at.y);
+    pill(p, 'state', `sc-state is-${st.tone}`, px, py, st.label, fs);
+  }
   set(g, 'data-damaged', toNum(t.env.damaged) > 0 ? '1' : null);
   /* right, wrong, not yet */
   badge(p, 'mark', scene.marks.seen(`place:${t.id}`) ?? scene.marks.seen(`part:${t.id}`) ?? scene.marks.seen(`order:${t.id}`), X + w / 2, Y - h / 2, fs);

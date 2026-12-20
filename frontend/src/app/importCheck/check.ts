@@ -4,6 +4,7 @@
  * Prüfskripten, in der Vorschau-MCP und im Dienst (MCP `check_import`, der dasselbe Bündel mit Jint ausführt).
  */
 
+import type { SceneRuns } from '../cogita/sceneRuns';
 import { groupMessages, type MessageGroup } from '../core/messageGroups';
 
 type CheckLevel = 'error' | 'warning';
@@ -23,6 +24,8 @@ export interface RawCheck {
   readonly warnings?: readonly string[];
   /** Wogegen geprüft wurde (leerer Stand, die Abschrift einer Baza …) — ein Satz. */
   readonly note?: string;
+  /** 2026-12-20 — the scenes of the document, run for so many seconds (only when asked: "run"). */
+  readonly runs?: SceneRuns;
 }
 
 interface CheckGroup extends MessageGroup {
@@ -40,6 +43,7 @@ export interface ImportCheck {
   /** Dieselben Meldungen, gleiche zusammen (Fehler zuerst). */
   readonly groups: readonly CheckGroup[];
   readonly note?: string;
+  readonly runs?: SceneRuns;
 }
 
 const clean = (list: readonly string[] | undefined): string[] => (list ?? []).filter((x) => typeof x === 'string' && x.trim() !== '');
@@ -55,7 +59,7 @@ export function finishCheck(format: string, raw: RawCheck): ImportCheck {
   ];
   return {
     format, ok: errors.length === 0, changes: clean(raw.changes), removals: clean(raw.removals), messages, groups,
-    ...(raw.note === undefined || raw.note === '' ? {} : { note: raw.note })
+    ...(raw.note === undefined || raw.note === '' ? {} : { note: raw.note }), ...(raw.runs === undefined ? {} : { runs: raw.runs })
   };
 }
 

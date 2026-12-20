@@ -18,6 +18,8 @@ import { questionCard } from './cards';
 import type { Card } from './cardBasics';
 import { choicesOf } from './questionTypes';
 import { drawingObject, hasQuestionDrawing, rawOptionDrawings } from './questionDrawing';
+import type { KitLookup } from '../pages/motion/scene/kitRefs';
+import { planWithKits, questionWithKits } from './questionGraphic';
 
 type Data = Readonly<Record<string, unknown>>;
 interface PlannedEntity { readonly id: string; readonly kinds: readonly string[]; readonly data: Data }
@@ -195,13 +197,14 @@ function answerWords(card: Card): string {
 }
 
 /** THE WARNINGS OF THE PICTURES OF QUESTIONS of a planned import — empty: all well (or none). */
-export function questionDrawingImportWarnings(plan: { readonly entities: readonly PlannedEntity[] }): string[] {
+export function questionDrawingImportWarnings(plan: { readonly entities: readonly PlannedEntity[]; readonly docs?: Parameters<typeof planWithKits>[0]; readonly kit?: KitLookup }): string[] {
   const out: string[] = [];
+  const put = planWithKits(plan.docs, plan.kit);
   for (const e of plan.entities) {
     if (!e.kinds.includes('question') || !hasQuestionPictures(e.data)) continue;
     const prompt = typeof e.data.prompt === 'string' && e.data.prompt.trim() !== '' ? e.data.prompt.trim() : e.id;
     const name = t('cogitaData.questionDrawing.question', { name: prompt.length > 60 ? `${prompt.slice(0, 59)}…` : prompt });
-    for (const p of questionPictureProblems(e.id, e.data)) out.push(`${name}: ${p}`);
+    for (const p of questionPictureProblems(e.id, questionWithKits(e.data, put))) out.push(`${name}: ${p}`);
   }
   return out;
 }

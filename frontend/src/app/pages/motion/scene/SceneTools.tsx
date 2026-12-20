@@ -22,6 +22,8 @@ export interface SceneToolsProps {
   readonly locked: boolean;
   readonly held: Held;
   readonly onHeld: (held: Held) => void;
+  /** A part was let go over another one: what can be done with these two comes first. */
+  readonly met: { readonly a: string; readonly b: string } | null;
   /** The chosen value of an entry of the box (by its number). */
   readonly values: Readonly<Record<number, number>>;
   readonly onValue: (index: number, value: number) => void;
@@ -56,7 +58,7 @@ function Deed({ offer, a, partners, program, onTool }: { offer: Offer; a: Thing;
   );
 }
 
-export function SceneTools({ program, version, selected, locked, held, onHeld, values, onValue, onTool, listeners }: SceneToolsProps) {
+export function SceneTools({ program, version, selected, locked, held, onHeld, met, values, onValue, onTool, listeners }: SceneToolsProps) {
   const t = useT();
   useFresh(listeners);
   void version;
@@ -71,8 +73,10 @@ export function SceneTools({ program, version, selected, locked, held, onHeld, v
   /* What can be done with the chosen part: alone, and with others (one row per action, a button per other part). */
   const deeds: { offer: Offer; partners: Thing[] }[] = [];
   if (part !== undefined && part.ends === null && world.actions !== null) {
-    for (const offer of world.actions.offers(part, null)) deeds.push({ offer, partners: [] });
-    for (const b of world.actions.partners(part)) {
+    const others = world.actions.partners(part);
+    const first = met !== null && met.a === part.id ? others.find((b) => b.id === met.b) : undefined;
+    if (first === undefined) for (const offer of world.actions.offers(part, null)) deeds.push({ offer, partners: [] });
+    for (const b of first === undefined ? others : [first]) {
       for (const offer of world.actions.offers(part, b)) {
         if (!offer.two) continue;
         const had = deeds.find((d) => d.offer.name === offer.name);

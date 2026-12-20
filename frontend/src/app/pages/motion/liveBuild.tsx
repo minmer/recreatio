@@ -421,6 +421,18 @@ class Builder {
         pen.attr(el, 'cx', round(X)); pen.attr(el, 'cy', round(Y));
         pen.attr(el, 'r', round(Math.max(0.5, toNum(env.hit ?? 0) || 0.5)));
       });
+      /* 2026-12-20 — an element of a scene is taken hold of anywhere on it: its whole box (a small one a little beside it too). */
+      const boxed = scene !== null && !link && t.kind.spec.scene !== null ? this.add(['x', 'y', 'turn', '#world', '#scene'], scope, (el, env) => {
+        const pen = penOf(el);
+        const { at, k } = this.scenePlace(place);
+        const [X, Y] = at(toNum(env.x ?? 0), toNum(env.y ?? 0));
+        const [w, h] = scene.sizeOf(t);
+        const least = scene.fontSize() * 1.8;
+        const W = Math.max(w, least) * k;
+        const H = Math.max(h, least) * k;
+        pen.attr(el, 'x', round(X - W / 2)); pen.attr(el, 'y', round(Y - H / 2));
+        pen.attr(el, 'width', round(W)); pen.attr(el, 'height', round(H));
+      }) : null;
       /* 2026-10-18 — und, wenn die Art es nicht selbst zeigt, ein gestrichelter Ring: daran darf man etwas ändern (nur wo es auch Gegebenes gibt — CSS). */
       const mark = t.kind.spec.mark && !(scene !== null && (link || t.kind.spec.scene !== null)) ? this.add(['x', 'y', 'hit'], scope, (el, env) => {
         const pen = penOf(el);
@@ -432,7 +444,7 @@ class Builder {
         <g key={key} className={`lv-thing${link ? ' is-link' : ''}`} data-thing={t.id} data-pz-hold="" tabIndex={0} role="button" aria-label={this.program.world?.title(t) ?? `${t.kind.spec.label} ${t.id}`}>
           {kids}
           {mark !== null && <circle className="lv-mark" data-k={mark} />}
-          {!link && <circle className="lv-hit" data-k={ring} />}
+          {boxed !== null ? <rect className="lv-hit sc-hit" rx={4} data-k={boxed} /> : !link && <circle className="lv-hit" data-k={ring} />}
           {over}
         </g>
       );

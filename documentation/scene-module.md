@@ -1,6 +1,9 @@
 # The scene module — one module for every schema
 
 The owner's concept, 2026-12-18 (Part C of the spec "the new map becomes the only map, the world model and the scene module"). The JSON format as built: [scene-module-format.md](scene-module-format.md); report: [world-model-and-scenes-report.md](world-model-and-scenes-report.md).
+
+**Changed by the owner on 2026-12-20:** no built-in kernels (C4.2, C4.3, C7) — one engine, every behaviour and every computation unit in kits written as JSON, time as part of the engine. As built: [scene-module-format.md](scene-module-format.md) „Engine and kits”.
+
 ## C1. Goal
 One scene module must be able to show every schema that school and university textbooks use, in every subject, and run it in three places: on a page or slide; in a question; in the explanation after the answer.
 The app knows no subjects. It knows elements with properties and ports, connections, a space, a computing kernel and a fixed visual language. The world's author (also an AI agent) describes the elements as data. Nothing is hard-coded per subject.

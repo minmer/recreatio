@@ -9,5 +9,11 @@
   "connectGoal": "Taki układ, w którym spełniony jest warunek zadania (każdy poprawny układ się liczy).",
   "buildGoal": "Liczy się każdy układ, który spełnia zadanie — jest uruchamiany od początku i mierzony.",
   "nothingToCheck": "Zadanie nie ma czego sprawdzać: wpisz \"goal\" albo daj miejscom, polom, połączeniom lub kolejności własny warunek",
-  "noSolution": "Zadanie nie ma \"solved\" — wpisz stan, w którym jest rozwiązane, żeby aplikacja mogła go sprawdzić i pokazać"
+  "noSolution": "Zadanie nie ma \"solved\" — wpisz stan, w którym jest rozwiązane, żeby aplikacja mogła go sprawdzić i pokazać",
+  "notRun": {
+    "one": "{count} sceny nie dało się policzyć do końca w czasie tego sprawdzenia: {names}. O jej rozwiązaniu nic tu nie powiedziano — sprawdź ją narzędziem check_drawing (question i run).",
+    "few": "{count} scen nie dało się policzyć do końca w czasie tego sprawdzenia: {names}. O ich rozwiązaniach nic tu nie powiedziano — sprawdź je po kolei narzędziem check_drawing (question i run).",
+    "many": "{count} scen nie dało się policzyć do końca w czasie tego sprawdzenia: {names}. O ich rozwiązaniach nic tu nie powiedziano — sprawdź je po kolei narzędziem check_drawing (question i run).",
+    "other": "{count} scen nie dało się policzyć do końca w czasie tego sprawdzenia: {names}. O ich rozwiązaniach nic tu nie powiedziano — sprawdź je po kolei narzędziem check_drawing (question i run)."
+  }
 }

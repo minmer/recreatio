@@ -21,31 +21,31 @@
      {
       "id": "acid",
       "kind": "beaker",
-      "text": "kwas solny 1 mol/l",
+      "text": "kwas solny 1 mol/l",
       "set": {
        "V": 50,
        "acid": 50
       },
       "x": 60,
-      "y": 110
+      "y": 58
      },
      {
       "id": "base",
       "kind": "beaker",
-      "text": "wodorotlenek sodu 1 mol/l",
+      "text": "wodorotlenek sodu 1 mol/l",
       "set": {
        "V": 40,
        "base": 40
       },
       "x": 170,
-      "y": 110
+      "y": 58
      },
      {
       "id": "ind",
       "kind": "dropper",
       "text": "błękit bromotymolowy",
       "x": 280,
-      "y": 110
+      "y": 58
      }
     ],
     "scopes": [
@@ -167,31 +167,31 @@
       {
        "id": "acid",
        "kind": "beaker",
-       "text": "kwas solny 1 mol/l",
+       "text": "kwas solny 1 mol/l",
        "set": {
         "V": 50,
         "acid": 50
        },
        "x": 60,
-       "y": 110
+       "y": 58
       },
       {
        "id": "base",
        "kind": "beaker",
-       "text": "wodorotlenek sodu 0,5 mol/l",
+       "text": "wodorotlenek sodu 0,5 mol/l",
        "set": {
         "V": 60,
         "base": 30
        },
        "x": 170,
-       "y": 110
+       "y": 58
       },
       {
        "id": "ind",
        "kind": "dropper",
        "text": "błękit bromotymolowy",
        "x": 280,
-       "y": 110
+       "y": 58
       }
      ],
      "scopes": [
@@ -241,7 +241,7 @@
      ]
     }
    },
-   "explain": "60 ml po 0,5 mmol to 30 mmol zasady. W 1 ml kwasu jest 1 mmol, więc potrzeba 30 ml."
+   "explanation": "60 ml po 0,5 mmol to 30 mmol zasady. W 1 ml kwasu jest 1 mmol, więc potrzeba 30 ml."
   }
  ]
 }

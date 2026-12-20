@@ -49,6 +49,7 @@ import { materialProblems, validateWorkspace, type WorkspaceLevel, type Workspac
 import { contentProblems } from '../workspace/workspacePlan';
 import { labProblems, materialLookupFrom, picturesOf } from '../workspace/workspaceLab';
 import { teachBaseOf, teachFlowOf, teachProblems, type TeachBase } from '../workspace/teach';
+import { interactiveSpec, takeReadable } from '../interactive';
 import { readFlow, resolveFlow, type Flow } from '../flow';
 import { fieldDependencies, prerequisiteGraph } from '../prerequisites';
 import type { Dependency } from '../knowness';
@@ -609,7 +610,13 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
 
     /* Die Regeln des Graphen und des Inhalts — EINE Umsetzung (`workspace/`), hier nur in Worte gefasst. */
     const formOf = (ref: string): string | null => { const q = state.question(ref); return q === undefined ? null : str(q.data.form) || 'text'; };
-    const problems: WorkspaceProblem[] = [...validateWorkspace(ws), ...contentProblems(ws, formOf)];
+    const takes = (ref: string, take: string): boolean => {
+      const q = state.question(ref);
+      const spec = q === undefined ? null : interactiveSpec(q.data, () => 0.5);
+      /* A picture named "@graphic" is not at hand here — the preview of the import checks that question itself. */
+      return spec === null || takeReadable(spec, take);
+    };
+    const problems: WorkspaceProblem[] = [...validateWorkspace(ws), ...contentProblems(ws, formOf, takes)];
     for (const p of problems) {
       const list = p.code === 'workspace.cycle' || p.code === 'workspace.fromCycle' ? p.ids.join(' → ') : p.code === 'workspace.criteriaImpossible' ? p.ids.join('') : listOf([...p.ids], 8);
       const type = ws.findings.find((f) => f.id === p.at)?.type ?? '';

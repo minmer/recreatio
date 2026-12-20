@@ -29,13 +29,13 @@
   "time": { "step": 0.02, "speed": 1, "auto": true },
   "kinds": [
     {
-      "name": "beaker", "label": { "en": "Beaker", "de": "Becherglas", "pl": "Zlewka" }, "caption": "{text} {fmt(V, 0)} ml", "box": [64, 76],
+      "name": "beaker", "label": { "en": "Beaker", "de": "Becherglas", "pl": "Zlewka" }, "caption": "{text}\n{fmt(V, 0)} ml", "box": [64, 76],
       "props": [
         { "name": "V", "label": { "en": "Volume", "de": "Volumen", "pl": "Objętość" }, "value": 0, "min": 0, "max": 1000, "unit": "ml" },
         { "name": "size", "label": { "en": "Holds", "de": "fasst", "pl": "Mieści" }, "value": 100, "min": 1, "max": 1000, "unit": "ml", "quiet": true },
-        { "name": "btb", "label": { "en": "Bromothymol blue", "de": "Bromthymolblau", "pl": "Błękit bromotymolowy" }, "value": 0, "min": 0 },
-        { "name": "phph", "label": { "en": "Phenolphthalein", "de": "Phenolphthalein", "pl": "Fenoloftaleina" }, "value": 0, "min": 0 },
-        { "name": "mo", "label": { "en": "Methyl orange", "de": "Methylorange", "pl": "Oranż metylowy" }, "value": 0, "min": 0 }
+        { "name": "btb", "label": { "en": "Bromothymol blue", "de": "Bromthymolblau", "pl": "Błękit bromotymolowy" }, "value": 0, "min": 0, "quiet": true },
+        { "name": "phph", "label": { "en": "Phenolphthalein", "de": "Phenolphthalein", "pl": "Fenoloftaleina" }, "value": 0, "min": 0, "quiet": true },
+        { "name": "mo", "label": { "en": "Methyl orange", "de": "Methylorange", "pl": "Oranż metylowy" }, "value": 0, "min": 0, "quiet": true }
       ],
       "let": [
         { "name": "neutralising", "value": "min(acid, base)/0.4" },
@@ -83,9 +83,9 @@
     {
       "name": "dropper", "label": { "en": "Indicator", "de": "Indikator", "pl": "Wskaźnik" }, "caption": "{text}", "box": [44, 52],
       "props": [
-        { "name": "btb", "label": { "en": "Bromothymol blue", "de": "Bromthymolblau", "pl": "Błękit bromotymolowy" }, "value": 1, "min": 0 },
-        { "name": "phph", "label": { "en": "Phenolphthalein", "de": "Phenolphthalein", "pl": "Fenoloftaleina" }, "value": 0, "min": 0 },
-        { "name": "mo", "label": { "en": "Methyl orange", "de": "Methylorange", "pl": "Oranż metylowy" }, "value": 0, "min": 0 }
+        { "name": "btb", "label": { "en": "Bromothymol blue", "de": "Bromthymolblau", "pl": "Błękit bromotymolowy" }, "value": 1, "min": 0, "quiet": true },
+        { "name": "phph", "label": { "en": "Phenolphthalein", "de": "Phenolphthalein", "pl": "Fenoloftaleina" }, "value": 0, "min": 0, "quiet": true },
+        { "name": "mo", "label": { "en": "Methyl orange", "de": "Methylorange", "pl": "Oranż metylowy" }, "value": 0, "min": 0, "quiet": true }
       ],
       "can": { "drag": true, "remove": true },
       "shapes": [{ "type": "group", "x": "=x", "y": "=y", "children": [

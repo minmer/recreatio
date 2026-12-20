@@ -606,6 +606,10 @@
     "imageNoAlt": {
       "message": "{doc}, {at}: ein Bild ohne „alt“ ({list}).",
       "fix": "Sag in „alt“, was das Bild zeigt — für Lernende, die es nicht sehen, und wenn es nicht lädt."
+    },
+    "findingTake": {
+      "message": "{doc}, {at}: sein „take“ ({list}) lässt sich nicht lesen — die Frage ist keine Szene (Form „interactive“), oder die Szene kennt diesen Namen nicht.",
+      "fix": "Schreibe einen Ausdruck über die Szene der Frage dieses Befunds: einen Messwert (period(led1.i)), den Wert eines Teils (r1.R), den Inhalt eines Platzes (s1.content.text) oder ein Feld (w2.date)."
     }
   },
   "helper": {

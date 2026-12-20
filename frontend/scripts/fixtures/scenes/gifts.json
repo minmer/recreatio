@@ -26,6 +26,7 @@
       "kind": "grid",
       "rows": 9,
       "cols": 5,
+      "gap": 0,
       "box": [
        0,
        0,
@@ -549,7 +550,7 @@
      }
     }
    },
-   "explain": "Hebrajski tekst wymienia sześć darów; pobożność dodaje Septuaginta, a za nią Wulgata i modlitwa biskupa."
+   "explanation": "Hebrajski tekst wymienia sześć darów; pobożność dodaje Septuaginta, a za nią Wulgata i modlitwa biskupa."
   }
  ]
 }

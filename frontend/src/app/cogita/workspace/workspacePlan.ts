@@ -7,6 +7,7 @@
 
 import { t } from '../../core/i18n';
 import type { Card } from '../cardBasics';
+import { takenValue, takeReadable } from '../interactive';
 import type { CardLookup } from '../worksheet/worksheetModel';
 import {
   DELIVERABLE, deliverableItems, readFindingValue, taskItems, type ContentItem, type Finding, type FindingValue, type Workspace, type WsPhase, type WsTask
@@ -132,6 +133,8 @@ function rawKey(card: Card): { text: string; choices?: string[]; number?: { valu
 export function keyValueOf(card: Card | null, f?: Finding): FindingValue | null {
   if (f?.value !== undefined) return f.value.type === 'number' && f.value.unit === undefined && f.unit !== undefined ? { ...f.value, unit: f.unit } : f.value;
   if (card === null) return null;
+  /* 2026-12-20 — what the author's solution of the scene gives (a measured value, what lies in a place). */
+  if (f?.take !== undefined && card.answer.form === 'interactive') { const v = takenValue(card.answer, null, f.take); return v === null ? null : readFindingValue(f.type, v, f.unit) ?? null; }
   const raw = rawKey(card);
   if (raw === null) return null;
   const type = f?.type ?? (raw.number !== undefined ? 'number' : raw.evidence !== undefined ? 'evidence' : raw.choices !== undefined ? 'choice' : 'text');
@@ -166,14 +169,15 @@ export function planProblems(plan: WorkspacePlan): WorkspaceProblem[] {
     for (const c of p.items) if (c.kind === 'question') forms.set(c.question, c.card?.answer.form ?? null);
   }
   for (const pf of plan.findings.values()) if (pf.finding.question !== undefined) forms.set(pf.finding.question, pf.card?.answer.form ?? null);
-  return contentProblems(plan.ws, (ref) => forms.get(ref) ?? null);
+  const cards = new Map([...plan.findings.values()].flatMap((pf) => (pf.finding.question === undefined || pf.card === null ? [] : [[pf.finding.question, pf.card] as const])));
+  return contentProblems(plan.ws, (ref) => forms.get(ref) ?? null, (ref, take) => { const a = cards.get(ref)?.answer; return a?.form === 'interactive' && takeReadable(a, take); });
 }
 
 /**
  * DIESELBEN REGELN OHNE KARTEN — für Import, `check_import` und die Weltprüfung (`layers/layerChecks.ts` kennt nur die gespeicherten
  * Fragen): `formOf(ref)` = die Form der Frage ("number", "one" …), `null`: es gibt sie nicht.
  */
-export function contentProblems(ws: Workspace, formOf: (ref: string) => string | null): WorkspaceProblem[] {
+export function contentProblems(ws: Workspace, formOf: (ref: string) => string | null, takes: (ref: string, take: string) => boolean = () => true): WorkspaceProblem[] {
   const out: WorkspaceProblem[] = [];
   const add = (code: WorkspaceCode, at: string, ids: readonly string[]) => out.push({ code, level: LEVEL_OF[code], at, ids });
   const tasks: { id: string; items: readonly ContentItem[]; isTask: boolean }[] = [
@@ -188,6 +192,11 @@ export function contentProblems(ws: Workspace, formOf: (ref: string) => string |
   for (const f of ws.findings) {
     const allowed = FORMS_OF[f.type];
     const form = f.question === undefined ? null : formOf(f.question);
+    /* 2026-12-20 — "take" reads a scene: only a question of the form interactive has one, and only names it knows. */
+    if (f.take !== undefined && f.question !== undefined && form !== null) {
+      if (form !== 'interactive' || !takes(f.question, f.take)) add('workspace.findingTake', f.id, [f.take]);
+      continue;
+    }
     if (form === null || allowed === null || f.value !== undefined) continue;
     if (!allowed.includes(form)) add('workspace.findingForm', f.id, [form]);
   }

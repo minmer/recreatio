@@ -62,13 +62,13 @@
      {
       "id": "p3",
       "kind": "joint",
-      "x": 214,
+      "x": 244,
       "y": 20
      },
      {
       "id": "p4",
       "kind": "joint",
-      "x": 274,
+      "x": 304,
       "y": 20
      },
      {
@@ -86,7 +86,7 @@
      {
       "id": "m2",
       "kind": "joint",
-      "x": 274,
+      "x": 304,
       "y": 272
      },
      {
@@ -98,7 +98,7 @@
      {
       "id": "b2",
       "kind": "joint",
-      "x": 214,
+      "x": 244,
       "y": 190
      },
      {
@@ -110,13 +110,25 @@
      {
       "id": "k2",
       "kind": "joint",
-      "x": 274,
+      "x": 304,
       "y": 154
+     },
+     {
+      "id": "k3",
+      "kind": "joint",
+      "x": 342,
+      "y": 154
+     },
+     {
+      "id": "k4",
+      "kind": "joint",
+      "x": 342,
+      "y": 232
      },
      {
       "id": "b2x",
       "kind": "joint",
-      "x": 214,
+      "x": 244,
       "y": 154
      },
      {
@@ -138,14 +150,14 @@
       "id": "rc2",
       "kind": "resistor",
       "R": 150,
-      "x": 274,
+      "x": 304,
       "y": 56,
       "turn": 90
      },
      {
       "id": "led2",
       "kind": "led",
-      "x": 274,
+      "x": 304,
       "y": 120,
       "turn": 90
      },
@@ -158,7 +170,7 @@
      {
       "id": "t2",
       "kind": "transistor",
-      "x": 262,
+      "x": 292,
       "y": 190
      },
      {
@@ -173,7 +185,7 @@
       "id": "rb2",
       "kind": "resistor",
       "R": 18000,
-      "x": 214,
+      "x": 244,
       "y": 70,
       "turn": 90
      },
@@ -181,15 +193,15 @@
       "id": "c1",
       "kind": "capacitor",
       "C": 47,
-      "x": 178,
+      "x": 192,
       "y": 154
      },
      {
       "id": "c2",
       "kind": "capacitor",
       "C": 47,
-      "x": 206,
-      "y": 244,
+      "x": 216,
+      "y": 232,
       "turn": 180
      },
      {
@@ -358,6 +370,18 @@
       "id": "w28",
       "kind": "wire",
       "a": "k2.p",
+      "b": "k3.p"
+     },
+     {
+      "id": "w30",
+      "kind": "wire",
+      "a": "k3.p",
+      "b": "k4.p"
+     },
+     {
+      "id": "w31",
+      "kind": "wire",
+      "a": "k4.p",
       "b": "c2.plus"
      },
      {
@@ -394,12 +418,6 @@
        "led1",
        "rc1"
       ],
-      "focus": [
-       "t1",
-       "led1",
-       "rc1"
-      ],
-      "zoom": 1.6,
       "say": "Lewy tranzystor przewodzi: przez opornik 150 Ω i diodę płynie prąd."
      },
      {
@@ -408,12 +426,6 @@
        "rb2",
        "t2"
       ],
-      "focus": [
-       "c1",
-       "rb2",
-       "t2"
-      ],
-      "zoom": 1.6,
       "say": "Kondensator C1 trzyma bazę prawego tranzystora poniżej zera, aż naładuje się przez opornik."
      },
      {
@@ -1093,7 +1105,7 @@
       {
        "id": "p3",
        "kind": "joint",
-       "x": 214,
+       "x": 244,
        "y": 20,
        "lock": true,
        "connect": true
@@ -1101,7 +1113,7 @@
       {
        "id": "p4",
        "kind": "joint",
-       "x": 274,
+       "x": 304,
        "y": 20,
        "lock": true,
        "connect": true
@@ -1125,7 +1137,7 @@
       {
        "id": "m2",
        "kind": "joint",
-       "x": 274,
+       "x": 304,
        "y": 272,
        "lock": true,
        "connect": true
@@ -1141,7 +1153,7 @@
       {
        "id": "b2",
        "kind": "joint",
-       "x": 214,
+       "x": 244,
        "y": 190,
        "lock": true,
        "connect": true
@@ -1157,15 +1169,31 @@
       {
        "id": "k2",
        "kind": "joint",
-       "x": 274,
+       "x": 304,
        "y": 154,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "k3",
+       "kind": "joint",
+       "x": 342,
+       "y": 154,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "k4",
+       "kind": "joint",
+       "x": 342,
+       "y": 232,
        "lock": true,
        "connect": true
       },
       {
        "id": "b2x",
        "kind": "joint",
-       "x": 214,
+       "x": 244,
        "y": 154,
        "lock": true,
        "connect": true
@@ -1193,7 +1221,7 @@
        "id": "rc2",
        "kind": "resistor",
        "R": 150,
-       "x": 274,
+       "x": 304,
        "y": 56,
        "turn": 90,
        "lock": true,
@@ -1202,7 +1230,7 @@
       {
        "id": "led2",
        "kind": "led",
-       "x": 274,
+       "x": 304,
        "y": 120,
        "turn": 90,
        "lock": true,
@@ -1219,7 +1247,7 @@
       {
        "id": "t2",
        "kind": "transistor",
-       "x": 262,
+       "x": 292,
        "y": 190,
        "lock": true,
        "connect": true
@@ -1238,7 +1266,7 @@
        "id": "rb2",
        "kind": "resistor",
        "R": 18000,
-       "x": 214,
+       "x": 244,
        "y": 70,
        "turn": 90,
        "lock": true,
@@ -1248,7 +1276,7 @@
        "id": "c1",
        "kind": "capacitor",
        "C": 47,
-       "x": 178,
+       "x": 192,
        "y": 154,
        "lock": true,
        "connect": true
@@ -1257,8 +1285,8 @@
        "id": "c2",
        "kind": "capacitor",
        "C": 47,
-       "x": 206,
-       "y": 244,
+       "x": 216,
+       "y": 232,
        "turn": 180,
        "lock": true,
        "connect": true
@@ -1435,6 +1463,20 @@
        "id": "w25",
        "kind": "wire",
        "a": "k2.p",
+       "b": "k3.p",
+       "lock": true
+      },
+      {
+       "id": "w26",
+       "kind": "wire",
+       "a": "k3.p",
+       "b": "k4.p",
+       "lock": true
+      },
+      {
+       "id": "w27",
+       "kind": "wire",
+       "a": "k4.p",
        "b": "c2.plus",
        "lock": true
       }
@@ -1557,7 +1599,7 @@
       {
        "id": "p3",
        "kind": "joint",
-       "x": 214,
+       "x": 244,
        "y": 20,
        "lock": true,
        "connect": true
@@ -1565,7 +1607,7 @@
       {
        "id": "p4",
        "kind": "joint",
-       "x": 274,
+       "x": 304,
        "y": 20,
        "lock": true,
        "connect": true
@@ -1589,7 +1631,7 @@
       {
        "id": "m2",
        "kind": "joint",
-       "x": 274,
+       "x": 304,
        "y": 272,
        "lock": true,
        "connect": true
@@ -1605,7 +1647,7 @@
       {
        "id": "b2",
        "kind": "joint",
-       "x": 214,
+       "x": 244,
        "y": 190,
        "lock": true,
        "connect": true
@@ -1621,15 +1663,31 @@
       {
        "id": "k2",
        "kind": "joint",
-       "x": 274,
+       "x": 304,
        "y": 154,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "k3",
+       "kind": "joint",
+       "x": 342,
+       "y": 154,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "k4",
+       "kind": "joint",
+       "x": 342,
+       "y": 232,
        "lock": true,
        "connect": true
       },
       {
        "id": "b2x",
        "kind": "joint",
-       "x": 214,
+       "x": 244,
        "y": 154,
        "lock": true,
        "connect": true
@@ -1657,7 +1715,7 @@
        "id": "rc2",
        "kind": "resistor",
        "R": 150,
-       "x": 274,
+       "x": 304,
        "y": 56,
        "turn": 90,
        "lock": true,
@@ -1666,7 +1724,7 @@
       {
        "id": "led2",
        "kind": "led",
-       "x": 274,
+       "x": 304,
        "y": 120,
        "turn": 90,
        "lock": true,
@@ -1683,7 +1741,7 @@
       {
        "id": "t2",
        "kind": "transistor",
-       "x": 262,
+       "x": 292,
        "y": 190,
        "lock": true,
        "connect": true
@@ -1700,7 +1758,7 @@
        "id": "s2",
        "kind": "socket",
        "text": "Rb2",
-       "x": 214,
+       "x": 244,
        "y": 70,
        "turn": 90
       },
@@ -1708,7 +1766,7 @@
        "id": "s3",
        "kind": "socket",
        "text": "C1",
-       "x": 178,
+       "x": 192,
        "y": 154,
        "turn": 0
       },
@@ -1716,8 +1774,8 @@
        "id": "s4",
        "kind": "socket",
        "text": "C2",
-       "x": 206,
-       "y": 244,
+       "x": 216,
+       "y": 232,
        "turn": 180
       },
       {
@@ -1913,6 +1971,20 @@
        "id": "w28",
        "kind": "wire",
        "a": "k2.p",
+       "b": "k3.p",
+       "lock": true
+      },
+      {
+       "id": "w30",
+       "kind": "wire",
+       "a": "k3.p",
+       "b": "k4.p",
+       "lock": true
+      },
+      {
+       "id": "w31",
+       "kind": "wire",
+       "a": "k4.p",
        "b": "s4.a",
        "lock": true
       },
@@ -1976,7 +2048,10 @@
         100
        ]
       }
-     ]
+     ],
+     "allow": {
+      "connect": false
+     }
     }
    },
    "sceneTask": {
@@ -2108,7 +2183,7 @@
       {
        "id": "p3",
        "kind": "joint",
-       "x": 214,
+       "x": 244,
        "y": 20,
        "lock": true,
        "connect": true
@@ -2116,7 +2191,7 @@
       {
        "id": "p4",
        "kind": "joint",
-       "x": 274,
+       "x": 304,
        "y": 20,
        "lock": true,
        "connect": true
@@ -2140,7 +2215,7 @@
       {
        "id": "m2",
        "kind": "joint",
-       "x": 274,
+       "x": 304,
        "y": 272,
        "lock": true,
        "connect": true
@@ -2156,7 +2231,7 @@
       {
        "id": "b2",
        "kind": "joint",
-       "x": 214,
+       "x": 244,
        "y": 190,
        "lock": true,
        "connect": true
@@ -2172,15 +2247,31 @@
       {
        "id": "k2",
        "kind": "joint",
-       "x": 274,
+       "x": 304,
        "y": 154,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "k3",
+       "kind": "joint",
+       "x": 342,
+       "y": 154,
+       "lock": true,
+       "connect": true
+      },
+      {
+       "id": "k4",
+       "kind": "joint",
+       "x": 342,
+       "y": 232,
        "lock": true,
        "connect": true
       },
       {
        "id": "b2x",
        "kind": "joint",
-       "x": 214,
+       "x": 244,
        "y": 154,
        "lock": true,
        "connect": true
@@ -2208,7 +2299,7 @@
        "id": "rc2",
        "kind": "resistor",
        "R": 150,
-       "x": 274,
+       "x": 304,
        "y": 56,
        "turn": 90,
        "lock": true,
@@ -2217,7 +2308,7 @@
       {
        "id": "led2",
        "kind": "led",
-       "x": 274,
+       "x": 304,
        "y": 120,
        "turn": 90,
        "lock": true,
@@ -2234,7 +2325,7 @@
       {
        "id": "t2",
        "kind": "transistor",
-       "x": 262,
+       "x": 292,
        "y": 190,
        "lock": true,
        "connect": true
@@ -2251,7 +2342,7 @@
        "id": "s2",
        "kind": "socket",
        "text": "Rb2",
-       "x": 214,
+       "x": 244,
        "y": 70,
        "turn": 90
       },
@@ -2259,7 +2350,7 @@
        "id": "s3",
        "kind": "socket",
        "text": "C1",
-       "x": 178,
+       "x": 192,
        "y": 154,
        "turn": 0
       },
@@ -2267,8 +2358,8 @@
        "id": "s4",
        "kind": "socket",
        "text": "C2",
-       "x": 206,
-       "y": 244,
+       "x": 216,
+       "y": 232,
        "turn": 180
       },
       {
@@ -2464,6 +2555,20 @@
        "id": "w28",
        "kind": "wire",
        "a": "k2.p",
+       "b": "k3.p",
+       "lock": true
+      },
+      {
+       "id": "w30",
+       "kind": "wire",
+       "a": "k3.p",
+       "b": "k4.p",
+       "lock": true
+      },
+      {
+       "id": "w31",
+       "kind": "wire",
+       "a": "k4.p",
        "b": "s4.a",
        "lock": true
       },
@@ -2527,7 +2632,10 @@
         100
        ]
       }
-     ]
+     ],
+     "allow": {
+      "connect": false
+     }
     }
    },
    "sceneTask": {

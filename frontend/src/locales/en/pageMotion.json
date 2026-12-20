@@ -398,7 +398,8 @@
     "builtins": "Built-in names: {list} — t: simulation time (s), time: time since the drawing was shown (s; motion without a simulation, e.g. \"y\": \"=sin(2*time)\"), step: the place in a presentation scene (0 at its start, 1 after the first step, smoothly in between — for revealing), i/n: copy number and how many copies, u: the course of a curve, px/py: the finger while dragging; edits: how many changes in the world, nthings: how many things; held: 1 while the drawing stands still for a prediction, tries: how many times it was checked; in a thing can: 1 when the person may change it.",
     "reserved": "Reserved — never a name of your own (vars, let, sim.state, set, props, controls var): the built-in names above, what each thing of a world knows about itself {things} (outside a world they are unknown names), the sets {sets} and the relations {relations}. A definition with such a name is dropped without a word (check_drawing reports it as name.builtin).",
     "light": "To keep the drawing light (phone): up to about 300 elements, no \"blur\"/\"glow\" on many elements, \"dt\" 0.001–0.005, always \"until\" or an event with \"stop\", at most 4–6 controls. The drawing computes only when something changes and stops when it is not visible.",
-    "physics": "Physics — patterns: projectile (x, y, vx, vy; \"rate\" vy: \"-g\"), pendulum (th, om; om: \"-g/L*sin(th)\"), spring (x, v; v: \"-k/m*x - c*v\"), incline (a = g*(sin − μ·cos)), collision (an event, \"set\" both velocities at once), refraction (let: angle from asin(n1/n2*sin)), wave (\"plot\" with \"fn\" of u and time)."
+    "physics": "Physics — patterns: projectile (x, y, vx, vy; \"rate\" vy: \"-g\"), pendulum (th, om; om: \"-g/L*sin(th)\"), spring (x, v; v: \"-k/m*x - c*v\"), incline (a = g*(sin − μ·cos)), collision (an event, \"set\" both velocities at once), refraction (let: angle from asin(n1/n2*sin)), wave (\"plot\" with \"fn\" of u and time).",
+    "sceneKits": "  KITS (2026-12-20): \"world\": { \"kits\": [\"electronics\"], \"things\": [{ \"id\": \"r1\", \"kind\": \"resistor\", \"R\": 150, \"x\": 160, \"y\": 40 }, …] } — the kinds, their equations and their pictures come from kits (shipped: electronics, heat, solutions, concepts, board, network; own ones stand in \"kits\" at the top of the document and are named \"@ref\"). More keys of such a scene: \"parts\" (the box of parts: true or [{ \"kind\", \"label\", \"set\", \"values\", \"times\", \"count\" }]), \"scopes\" (up to three curves over time), \"time\" ({ \"step\", \"speed\", \"auto\" }), \"marks\" (\"live\"|\"check\"|\"submit\"|\"off\" — when right and wrong are shown), \"wanted\" (the connections there should be), \"actions\", \"rules\"; on a thing \"tray\", \"place\", \"accept\", \"check\", \"fields\", \"lock\"; in a step \"do\" (what the teacher does), \"pace\", \"run\". Everything with complete examples: guide-kits."
   },
   "prompt": {
     "intro": "Prepare the JSON of a drawing to move for the “Animation” module in REcreatio (a page or a presentation; the same drawing can be a question in Cogita).",
@@ -461,7 +462,8 @@
     "notOwn": "“{name}” is neither a property nor state of the kind “{kind}”",
     "notProp": "“{name}” is not a property of this kind",
     "noKind": "there is no kind “{name}”",
-    "cycle": "computed values depend on each other in a circle — computing them in list order"
+    "cycle": "computed values depend on each other in a circle — computing them in list order",
+    "sceneName": "the name “{name}” belongs to the scene, which writes a result into it — call the value something else"
   },
   "build": {
     "handle": "Handle — drag it",
@@ -572,5 +574,13 @@
   "unit": {
     "equations": "The unit of the kit has {unknowns} unknowns, but {equations} equations ({part}) — every unknown needs exactly one equation.",
     "noSolution": "The equations have no solution at t = {t} s — the values of the moment before stay."
+  },
+  "kitCheck": {
+    "notObject": "a kit is an object: { \"ref\", \"name\", \"kinds\": [ … ] }",
+    "noKinds": "nothing in it: no kinds of parts (\"kinds\"), no behaviours (\"models\", \"rules\"), nothing added to other kits (\"extend\")",
+    "noSources": "the kit brings measured values (curves, constants) but names no source (\"sources\")",
+    "noName": "no \"ref\" — a scene can only name a kit that has one",
+    "shippedName": "the kit has the name of one that comes with the app — a scene reaches yours only as \"@{name}\"; better give it a name of its own",
+    "line": "Kit “{kit}”: {problem}"
   }
 }

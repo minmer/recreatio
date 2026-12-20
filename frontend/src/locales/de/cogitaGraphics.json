@@ -13,5 +13,27 @@
   "badJson": "Das JSON lässt sich nicht lesen.",
   "removeAsk": "Die Grafik „{name}“ löschen?",
   "removeSays": "Keine Folie zeigt sie.",
-  "removeUsed": "{count} Folien zeigen sie — sie zeigen dann kein Bild."
+  "removeUsed": "{count} Folien zeigen sie — sie zeigen dann kein Bild.",
+  "kits": {
+    "title": "Kits der Szenen",
+    "hint": "Ein Kit sagt als JSON, welche Teile es gibt und wie sie sich verhalten – Gleichungen, Zustände, Kennlinien aus Datenblättern. Eine Szene nennt die Kits, die sie benutzt; mehrere lassen sich verbinden. Die Kits der App kannst du hierher kopieren und ändern.",
+    "shipped": "kommt mit der App",
+    "own": "in dieser Wissensbasis",
+    "kinds": {
+      "one": "{count} Art von Teilen",
+      "other": "{count} Arten von Teilen"
+    },
+    "parts": "Teile:",
+    "sources": {
+      "one": "Quelle der Werte ({count})",
+      "other": "Quellen der Werte ({count})"
+    },
+    "unverified": "(noch nicht geprüft)",
+    "howToUse": "In einer Szene: \"world\": { \"kits\": [\"{ref}\"], \"things\": [ … ] }",
+    "json": "Kit (JSON)",
+    "copyHere": "In diese Basis kopieren",
+    "copyJson": "JSON kopieren",
+    "removeAsk": "Kit „{name}“ löschen?",
+    "removeSays": "Szenen, die es nennen, verlieren seine Teile."
+  }
 }

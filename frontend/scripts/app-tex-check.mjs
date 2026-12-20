@@ -297,7 +297,7 @@ try {
     assert.match(said([{ type: 'paragraph', text: 'Koszt $ 5 i $x' }]), /Pojedynczy znak \$/, 'a single $');
     assert.match(said([{ type: 'page', page: '57' }, { type: 'paragraph', text: 'a {{page 60}} b' }]), /Brak stron: s\. 58–59/, 'a missing page');
     assert.match(said([{ type: 'paragraph', text: 'Z {{ref twierdzenia 9.9}}.' }]), /bez celu.*twierdzenia 9\.9/, 'a reference without a target');
-    assert.match(said([{ type: 'statement', kind: 'theorem', label: 'Tw. 1', text: 'a' }, { type: 'statement', kind: 'lemma', label: 'Twierdzenie 1', text: 'b' }]), /Ta sama etykieta/, 'one label twice');
+    assert.match(said([{ type: 'statement', kind: 'theorem', label: 'Tw. 1', text: 'a' }, { type: 'statement', kind: 'lemma', label: 'Twierdzenie 1', text: 'b' }]), /„theorem 1” występuje 2 razy/, 'one label twice');
     assert.match(said([{ type: 'statement', kind: 'satz', label: 'Satz 2', text: 'a' }]), /nieznany rodzaj "satz" — przyjęty „Twierdzenie”/, 'an unknown kind, taken from the label');
     assert.equal(plan([{ type: 'theorem', label: 'Twierdzenie 1', text: 'a' }]).blocks[0].kind, 'theorem', '{"type": "theorem"} is a statement');
     assert.match(said([{ type: 'statement', kind: 'proof' }]), /bez treści/, 'a statement without content');

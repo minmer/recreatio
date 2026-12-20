@@ -128,6 +128,8 @@ export interface FlowContent {
   readonly useOf?: UseOf;
   /** 2026-11-26 — eine Grafik der Baza (Kennung oder @name) → ihre Kennung und ihr Bild (`slideGraphics.ts`). */
   readonly graphic?: (ref: string) => { readonly id: string; readonly drawing: Record<string, unknown> } | null;
+  /** 2026-12-20 — a drawing with the kits of the base in the place of their names. */
+  readonly withKits?: <T>(drawing: T) => T;
   /**
    * 2026-12-04 (Mitgewusst, `implied.ts`) — die Kenntnis des Lernenden über alle Karten MIT dem Mitgewussten — `null`: es gilt nicht
    * (nicht eingeschaltet, oder er hat es ausgeschaltet). Gemerkt je Stand des Lernenden.
@@ -192,6 +194,7 @@ export function contentOfLibrary(lib: CogitaLibrary, cards: readonly Card[], con
     questionData: (id) => { const e = lib.entity(id); return e === undefined || !e.kinds.includes('question') ? null : e.data; },
     useOf: (ref) => { const r = ref.trim(); const id = r.startsWith('@') ? lib.byImportRef(r.slice(1))?.id : r; return id === undefined ? undefined : lib.entity(id)?.data.use; },
     graphic: graphicLookup(lib),
+    withKits: (drawing) => lib.withKits(drawing),
     impliedGauge: (learner) => {
       if (impliedOfBase(lib, learner) === null) return null;
       const had = IMPLIED_MEMO.get(learner.progress);
@@ -1144,7 +1147,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
       2026-11-26 — auch eine Grafik der Baza ("@atom", mit "add"/"change"/"hide"/"set"); zeigte die vorige Folie dieselbe, gleitet sie.
     */
     const g = node.type === 'show' || node.type === 'choice'
-      ? slideGraphicOf(k.drawing, (r) => content.graphic?.(r) ?? null, () => slideDrawingText(k.drawing, shownEntity)) : null;
+      ? slideGraphicOf(k.drawing, (r) => content.graphic?.(r) ?? null, () => slideDrawingText(k.drawing, shownEntity), content.withKits) : null;
     const asked = (node.type === 'show' || node.type === 'choice') && k.drawing !== undefined && k.drawing !== null && k.drawing !== '';
     const prevG = past ? null : graphicMemo.current.prev;
     if (!past) graphicMemo.current.now = g;

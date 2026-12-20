@@ -74,7 +74,7 @@ public static class ImportCheck
     }
 
     /// <summary>Was das Skript bekommt: <c>{format, lang, document, base?}</c> — das Dokument als Text oder als Wert.</summary>
-    public static string InputOf(string format, string documentJson, string? baseJson, string lang, string? textsJson = null, string? packageFilesJson = null)
+    public static string InputOf(string format, string documentJson, string? baseJson, string lang, string? textsJson = null, string? packageFilesJson = null, double? run = null)
     {
         var sb = new StringBuilder(documentJson.Length + (baseJson?.Length ?? 0) + (textsJson?.Length ?? 0) + 128);
         sb.Append("{\"format\":").Append(JsonSerializer.Serialize(format))
@@ -85,6 +85,8 @@ public static class ImportCheck
         if (textsJson is not null) sb.Append(",\"texts\":").Append(textsJson);
         /* 2026-12-11 (Schichten) — die Pfade eines ZIP-Pakets: ein Medium mit "package" darunter gilt als da (importCheck/knowledge.ts). */
         if (packageFilesJson is not null) sb.Append(",\"packageFiles\":").Append(packageFilesJson);
+        /* 2026-12-20 — every scene of the document run for so many seconds (cogita/sceneRuns.ts). */
+        if (run is > 0) sb.Append(",\"run\":").Append(Math.Min(run.Value, 120).ToString(System.Globalization.CultureInfo.InvariantCulture));
         return sb.Append('}').ToString();
     }
 
@@ -96,12 +98,12 @@ public static class ImportCheck
     /// <paramref name="baseJson"/> die Abschrift einer Baza wiedzy (nur für <c>knowledge-base</c>, <c>knowledge-forms</c>).
     /// Zurück kommt das JSON von <c>ImportCheck</c> (frontend/src/app/importCheck/check.ts). Ohne Datenbank, ohne Netz.
     /// </summary>
-    public static async Task<Outcome> RunAsync(string format, string documentJson, string? baseJson, string lang, CancellationToken ct, string? textsJson = null, string? packageFilesJson = null)
+    public static async Task<Outcome> RunAsync(string format, string documentJson, string? baseJson, string lang, CancellationToken ct, string? textsJson = null, string? packageFilesJson = null, double? run = null)
     {
         lang = LanguageOf(lang);
         var locales = Locales.Value;
         var dicts = $"{{\"{lang}\":{locales[lang]}{(lang == "en" ? "" : $",\"en\":{locales["en"]}")}}}";
-        return await InvokeAsync("recreatioImportCheck", () => InputOf(format, documentJson, baseJson, lang, textsJson, packageFilesJson), dicts, ct);
+        return await InvokeAsync("recreatioImportCheck", () => InputOf(format, documentJson, baseJson, lang, textsJson, packageFilesJson, run), dicts, ct);
     }
 
     /// <summary>

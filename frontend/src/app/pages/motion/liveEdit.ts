@@ -179,6 +179,24 @@ export class Workshop {
     return dragged ? this.within((w) => w.toBox(t)) : this.mutate((w) => w.toBox(t));
   }
 
+  /**
+   * Let go over another part it does something with (a beaker over a beaker): it stands again where it stood. What needs no
+   * amount is done at once; else the panel asks how much — `null`: that is for the panel.
+   */
+  meet(id: string, withId: string): string | null {
+    this.world.forget(true);
+    this.count(-1);
+    this.program.rebuilt();
+    this.program.settle();
+    const a = this.world.get(id);
+    const b = this.world.get(withId);
+    if (a === undefined || b === undefined) return null;
+    const offers = (this.world.actions?.offers(a, b) ?? []).filter((o) => o.two);
+    this.world.select(id);
+    if (offers.length !== 1 || offers[0]!.ask !== null) return null;
+    return this.act(offers[0]!.name, a, b, null) ? offers[0]!.name : null;
+  }
+
   /** A part out of the box of parts, with its value — into a place, or standing here. */
   take(index: number, value: number | null, to: Thing | readonly [number, number] | null): Thing | null {
     let made: Thing | null = null;

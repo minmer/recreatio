@@ -580,7 +580,8 @@
     "media": "Mediendatei",
     "episode": "Episode",
     "worksheet": "Arbeitsblatt",
-    "classsession": "Unterrichtsstunde"
+    "classsession": "Unterrichtsstunde",
+    "kit": "Szenen-Kit"
   },
   "questionGroup": {
     "write": "Du schreibst die Antwort",

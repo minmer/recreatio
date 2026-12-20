@@ -400,7 +400,8 @@
     "builtins": "Nazwy wbudowane: {list} — t: czas symulacji (s), time: czas od pokazania rysunku (s; ruch bez symulacji, np. \"y\": \"=sin(2*time)\"), step: miejsce w scenie prezentacji (0 na jej początku, 1 po pierwszym kroku, płynnie pomiędzy — do odsłaniania), i/n: numer kopii i ile kopii, u: bieg krzywej, px/py: palec przy przeciąganiu; edits: ile zmian w świecie, nthings: ile rzeczy; held: 1, dopóki rysunek stoi do przewidywania, tries: ile razy sprawdzano; w rzeczy can: 1, gdy osoba może ją zmienić.",
     "reserved": "Zajęte — nigdy własna nazwa (vars, let, sim.state, set, props, var w controls): nazwy wbudowane powyżej, to, co każda rzecz świata wie o sobie {things} (poza światem to nieznane nazwy), zbiory {sets} i relacje {relations}. Definicja z taką nazwą znika bez słowa (check_drawing zgłasza ją jako name.builtin).",
     "light": "Żeby rysunek był lekki (telefon): do ok. 300 elementów, bez \"blur\"/\"glow\" na wielu elementach, \"dt\" 0.001–0.005, zawsze \"until\" albo zdarzenie ze \"stop\", najwyżej 4–6 elementów sterowania. Rysunek liczy się tylko wtedy, gdy coś się zmienia, i staje, gdy go nie widać.",
-    "physics": "Fizyka — wzorce: rzut (x, y, vx, vy; \"rate\" vy: \"-g\"), wahadło (th, om; om: \"-g/L*sin(th)\"), sprężyna (x, v; v: \"-k/m*x - c*v\"), równia (a = g*(sin − μ·cos)), zderzenie (zdarzenie, \"set\" obu prędkości naraz), załamanie (let: kąt z asin(n1/n2*sin)), fala (\"plot\" z \"fn\" od u i time)."
+    "physics": "Fizyka — wzorce: rzut (x, y, vx, vy; \"rate\" vy: \"-g\"), wahadło (th, om; om: \"-g/L*sin(th)\"), sprężyna (x, v; v: \"-k/m*x - c*v\"), równia (a = g*(sin − μ·cos)), zderzenie (zdarzenie, \"set\" obu prędkości naraz), załamanie (let: kąt z asin(n1/n2*sin)), fala (\"plot\" z \"fn\" od u i time).",
+    "sceneKits": "  ZESTAWY (2026-12-20): \"world\": { \"kits\": [\"electronics\"], \"things\": [{ \"id\": \"r1\", \"kind\": \"resistor\", \"R\": 150, \"x\": 160, \"y\": 40 }, …] } — rodzaje, ich równania i wygląd pochodzą z zestawów (dołączone: electronics, heat, solutions, concepts, board, network; własne stoją w \"kits\" na górze dokumentu i nazywają się \"@ref\"). Dalsze klucze takiej sceny: \"parts\" (pudełko z częściami: true albo [{ \"kind\", \"label\", \"set\", \"values\", \"times\", \"count\" }]), \"scopes\" (do trzech wykresów w czasie), \"time\" ({ \"step\", \"speed\", \"auto\" }), \"marks\" (\"live\"|\"check\"|\"submit\"|\"off\" — kiedy widać, co dobrze, a co źle), \"wanted\" (połączenia, które mają być), \"actions\", \"rules\"; w rzeczy \"tray\", \"place\", \"accept\", \"check\", \"fields\", \"lock\"; w kroku \"do\" (co robi nauczyciel), \"pace\", \"run\". Wszystko z całymi przykładami: guide-kits."
   },
   "prompt": {
     "intro": "Przygotuj JSON rysunku do poruszania dla modułu „Animacja\" w REcreatio (strona albo prezentacja; ten sam rysunek może być pytaniem w Cogita).",
@@ -463,7 +464,8 @@
     "notOwn": "„{name}\" nie jest własnością ani stanem rodzaju „{kind}\"",
     "notProp": "„{name}\" nie jest własnością tego rodzaju",
     "noKind": "nie ma rodzaju „{name}\"",
-    "cycle": "wartości liczone zależą od siebie w kółko — liczę je w kolejności z listy"
+    "cycle": "wartości liczone zależą od siebie w kółko — liczę je w kolejności z listy",
+    "sceneName": "nazwa „{name}” należy do sceny, która zapisuje w niej wynik — nazwij tę wielkość inaczej"
   },
   "build": {
     "handle": "Uchwyt — przeciągnij",
@@ -574,5 +576,13 @@
   "unit": {
     "equations": "Jednostka obliczeń zestawu ma {unknowns} niewiadomych, a {equations} równań ({part}) — każda niewiadoma potrzebuje dokładnie jednego równania.",
     "noSolution": "Równania nie mają rozwiązania przy t = {t} s — zostają wartości z poprzedniej chwili."
+  },
+  "kitCheck": {
+    "notObject": "zestaw jest obiektem: { \"ref\", \"name\", \"kinds\": [ … ] }",
+    "noKinds": "nic w nim nie ma: ani rodzajów części (\"kinds\"), ani zachowań (\"models\", \"rules\"), ani niczego, co uzupełnia inne zestawy (\"extend\")",
+    "noSources": "zestaw niesie zmierzone wartości (krzywe, stałe), ale nie podaje źródła (\"sources\")",
+    "noName": "brak \"ref\" — scena może nazwać tylko zestaw, który ma nazwę",
+    "shippedName": "zestaw nazywa się tak jak jeden z wbudowanych — scena dosięgnie Twojego tylko jako \"@{name}\"; lepiej nadaj mu własną nazwę",
+    "line": "Zestaw „{kit}”: {problem}"
   }
 }

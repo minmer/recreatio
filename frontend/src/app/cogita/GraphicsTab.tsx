@@ -1,7 +1,7 @@
 /**
  * 2026-11-26 (Eigentümer: „dieselbe Grafik auf mehr als einer Folie") — NAUKA → WIĘCEJ → GRAFIKI: die Grafiken der Baza (Dokument
  * "graphic", `slideGraphics.ts`). Je Grafik: das Bild, wo sie gezeigt wird (Erzählung · Schritt), und für Schreibende ihr Name und
- * ihr JSON (dasselbe wie „Animacja"). Eine Folie nennt sie mit "drawing": "@name" — oder mit { "graphic": "@name", "add" … }.
+ * ihr JSON (dasselbe wie „Animacja"); darunter die Kits der Szenen (`KitsList.tsx`). Eine Folie nennt sie mit "drawing": "@name" — oder mit { "graphic": "@name", "add" … }.
  */
 
 import { useMemo, useState } from 'react';
@@ -15,6 +15,7 @@ import { readFlow } from './flow';
 import { graphicLookup } from './SlideDrawing';
 import { graphicRefOf } from './slideGraphics';
 import { useBusy, useCtx } from './ui';
+import { KitsList } from './KitsList';
 import './slideDrawing.css';
 
 const Live = later(() => import('../pages/motion/LiveDrawing').then((m) => m.LiveDrawing));
@@ -60,6 +61,7 @@ export function GraphicsTab({ chosen, go }: { chosen: string | null; go: (...tai
             onOpen={() => go('grafiki', ...(chosen === e.id ? [] : [e.id]))} onFlow={(flow) => go('przebiegi', flow)} />
         ))}
       </ul>
+      <KitsList chosen={chosen} go={go} />
     </div>
   );
 }
@@ -74,7 +76,7 @@ function GraphicRow({ id, data, open, uses, writes, onOpen, onFlow }: {
   const ref = typeof data._ref === 'string' && data._ref !== '' ? `@${data._ref}` : null;
   const [draft, setDraft] = useState(() => JSON.stringify(data.drawing ?? {}, null, 2));
   const [title, setTitle] = useState(name);
-  const drawing = useMemo(() => drawingOfText(open ? draft : JSON.stringify(data.drawing ?? {})), [open, draft, data.drawing]);
+  const drawing = useMemo(() => drawingOfText(lib.withKits(open ? draft : JSON.stringify(data.drawing ?? {}))), [open, draft, data.drawing, lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   const { busy, failed, run } = useBusy();
   const save = () => run(async () => {
     let parsed: unknown;

@@ -1,0 +1,352 @@
+# The guide: kits and laboratories — how to write a kit, a scene, a lab task
+
+*Guide `guide-kits` for every AI agent that prepares interactive scenes in Recreatio/Cogita: circuits, solutions, concept maps, tables on the board, anything with parts. State: 20 December 2026. The seventeen textbook forms and their spaces are in `guide-visuals` §10; how to design a laboratory is in `guide-workspaces`; this guide says how the parts behave, how a learner builds with them and how it is judged. Every complete example below is run by the app's own checks — copy it and change it.*
+
+## 1. The idea
+
+The app knows **no subject**. It knows parts with values and ports, connections, places, time, one solver and one way of drawing. Everything else is written in **kits**: JSON documents that say which parts there are, what flows between them, which equations hold, what changes in time, at which limit something burns. A circuit, a titration, a concept map and a table on the board are four kits on the same engine.
+
+Three levels of writing:
+
+| Level | Says | Where it stands |
+|---|---|---|
+| **kit** | kinds of parts, how they behave, the box of parts, sources of the values | `"kits"` at the top of a course or page; shipped ones have plain names |
+| **scene** | which parts stand where, what is fixed, what may be moved, the steps of a demonstration | `"world"` of a drawing (a graphic, a question, a slide, the module "Animacja") |
+| **task** | when the learner's work is right | `"sceneTask"` of a question, `accept`/`check`/`wanted` on the elements |
+
+The same scene serves twice: in a **story** the teacher shows (steps that do something, time that runs), in a **laboratory** the learner builds and tries. Nothing in the kit changes.
+
+**Never** write a behaviour into the prompt or the picture ("when the LED lights, show …"). Write the equation into a kit; what happens follows.
+
+## 2. Using the shipped kits
+
+`"world": {"kits": ["electronics"], "things": [...]}` — the kinds are then simply there. Read a kit in full with `get_import_format` (`kit-electronics`, `kit-heat`, `kit-solutions`, `kit-concepts`, `kit-board`, `kit-network`).
+
+| Kit | Kinds (ports; values you may set) |
+|---|---|
+| `electronics` | `battery` (minus, plus; U, Ri) · `acsource` (a, b; U0, f) · `resistor` (a, b; R, Pmax) · `capacitor` electrolytic, µF (plus, minus; C, Umax) · `foilcap` µF (a, b; C) · `coil` mH (a, b; L, Rw) · `led` red (anode, cathode; Imax) · `lamp` (a, b; Un, In) · `transistor` NPN (b, c, e; Bf) · `switch` (a, b; on) · `ammeter`, `voltmeter` (a, b) · `joint` (p) a knot of wires · `socket` (a, b) a place a part is plugged into · `wire` |
+| `heat` | `body` (hot; m, c, T0, air, heating) · `reservoir` (hot; temp) · `contact` (G). Together with `electronics` resistor, lamp and transistor get a port `hot` and a temperature |
+| `solutions` | `beaker` (V, size; amounts in mmol: acid, base, acetic, acetate, salt; temp) · `dropper` (btb, phph, mo). Actions `pour`, `drip`, `empty` |
+| `concepts` | `concept` · `card` · `node` a place for a card · `dated` a place with a date field · connections `after` (years, months, days) · `relation` · `more` (+) · `less` (−) |
+| `board` | `cell` (row, col) · `word` a card · `head` (row, col) · `counter` (row, col) counts the filled cells of its column |
+| `network` | no kinds: ready behaviours (`source`, `currentSource`, `resistor`, `lamp`, `wire`, `switch`, `ammeter`, `voltmeter`) for kinds you draw yourself — `"model": {"use": "resistor", "params": {"value": "R"}}` |
+
+Values of a thing stand directly on it (`"R": 150`) or in `"set"`. Starting values of a quantity that changes over time too (`"set": {"acid": 50}`, `"uc": 3`).
+
+**Two kits in one scene** work together: `"kits": ["electronics", "heat"]`. What one kit adds to the kinds of another stands in its `"extend"`. A name that comes twice counts once — the scene's own words first, then the kits in their order — and the check says so.
+
+**A kit of your own** stands in the list `"kits"` of the course (or page) and is named with `@`: `"kits": ["@lab/water"]`. A small change needs no new kit: `"extend": [{"kind": "led", "props": [{"name": "Imax", "value": 0.02}]}]` in the world itself.
+
+## 3. Writing a kit: two tanks, step by step
+
+Water flows through a tube from the higher level to the lower one. No part of the app knows water; this is the whole kit:
+
+```json kit
+{"ref": "@example/water", "name": {"en": "Water", "de": "Wasser", "pl": "Woda"},
+ "about": "Tanks and tubes: the flow follows the difference of the levels.",
+ "sources": [{"what": "Conductance of the tube", "value": "2 cm³/s per cm", "source": "chosen for the lesson", "verified": false}],
+ "domains": {"water": {
+   "across": {"name": "h", "label": {"en": "Level", "de": "Füllhöhe", "pl": "Poziom"}, "unit": "cm"},
+   "through": {"name": "q", "label": {"en": "Flow", "de": "Durchfluss", "pl": "Przepływ"}, "unit": "cm³/s"},
+   "sorts": ["water"]}},
+ "time": {"step": 0.02, "speed": 2, "auto": true},
+ "kinds": [
+  {"name": "tank", "label": {"en": "Tank", "de": "Behälter", "pl": "Zbiornik"}, "box": [60, 80], "caption": "{fmt(full, 1)} cm",
+   "props": [{"name": "A", "label": "A", "value": 20, "min": 1, "unit": "cm²"}, {"name": "h0", "value": 10, "min": 0, "max": 20, "unit": "cm", "quiet": true},
+             {"name": "top", "value": 20, "unit": "cm", "quiet": true}],
+   "ports": [{"name": "out", "x": 0, "y": 40, "sort": "water"}],
+   "can": {"connect": true, "drag": true},
+   "state": [{"name": "full", "value": "h0", "rate": "out.q/A"}],
+   "model": {"equations": ["out.h = full"], "reading": "full"},
+   "readouts": [{"label": {"en": "Water", "de": "Wasser", "pl": "Woda"}, "value": "A*full", "unit": "cm³", "digits": 0}],
+   "states": [{"name": "over", "label": {"en": "overflows", "de": "läuft über", "pl": "przelewa się"}, "tone": "warn", "when": "full > top"}],
+   "shapes": [{"type": "group", "x": "=x", "y": "=y", "children": [
+     {"type": "rect", "x": -30, "y": "=40 - 76*min(full, top)/top", "w": 60, "h": "=76*min(full, top)/top", "fill": "accent", "opacity": 0.45},
+     {"type": "path", "d": "M-30 -40 V40 H30 V-40", "fill": "none", "stroke": "ink", "width": 2}]}]},
+  {"name": "tube", "label": {"en": "Tube", "de": "Schlauch", "pl": "Wąż"}, "link": {"sort": "pipe", "pairs": [["water", "water"]]},
+   "props": [{"name": "K", "value": 2, "min": 0.1, "max": 20, "unit": "cm²/s"}], "can": {"connect": true, "remove": true, "edit": ["K"]},
+   "model": {"branches": [{"from": "a", "to": "b", "through": "q", "across": "dh"}], "equations": ["q = K*dh"]}}],
+ "look": {"flow": {"value": "through", "scale": 0.1, "on": ["tube"]}}}
+```
+
+How to think it through, in this order:
+
+1. **What flows, and what drives it?** → `domains`. Electric: current and voltage. Heat: heat flow and temperature. Water: flow and level. `sorts` are the sorts of ports it flows through. If nothing flows (a concept map, a board), leave `domains` out.
+2. **Which parts, with which values?** → `kinds` with `props`, `ports`, `can`, and how they look (`shapes`, else a card with words).
+3. **Which equation makes a part what it is?** → `model`. The tube: `q = K*dh`. The tank says its level at the port: `out.h = full`.
+4. **What changes by itself?** → `state` with a `rate` per second. The tank fills with what flows in: `out.q/A`. **Into the part is positive** at every port.
+5. **Where are the limits?** → `states` (`over`, or a damage that stays).
+6. **Where do the numbers come from?** → `sources`, each with `"verified": true` only when you opened the source.
+
+The balance — what flows into a joint flows out of it — is never written: the engine keeps it at every joint. That is the one law it knows.
+
+A scene with it, and a question:
+
+```json question
+{"form": "interactive", "group": "woda-poziom", "prompt": "Połącz zbiorniki tak, żeby woda stanęła w obu na tym samym poziomie.",
+ "drawing": {"size": [330, 200], "alt": "Dwa zbiorniki o różnych poziomach wody", "elements": [{"type": "world"}],
+  "world": {"kits": ["@example/water"],
+   "things": [{"id": "left", "kind": "tank", "h0": 15, "x": 90, "y": 80}, {"id": "right", "kind": "tank", "h0": 3, "A": 40, "x": 240, "y": 80}],
+   "scopes": [{"label": "Poziomy", "window": 40, "unit": "cm", "traces": [{"value": "left.full", "label": "lewy"}, {"value": "right.full", "label": "prawy"}]}]}},
+ "sceneTask": {"kind": "build", "run": 60, "goal": "abs(left.full - right.full) < 0.1", "solved": {"connect": [["left.out", "right.out"]]}},
+ "explanation": "Prawy zbiornik jest dwa razy szerszy, dlatego wspólny poziom to 7 cm, a nie środek między 15 i 3."}
+```
+
+## 4. The kit, key by key
+
+Texts may be a string or `{"en", "de", "pl"}`. Names: letters, digits, `_`, at most 32 characters; **reserved** are `t time step i n u px py edits nthings held tries`, `x y state filled index selected parent things children` and the results of the scene `through across reading level power damaged placed nright nwrong nopen nchecks` (only `i` and `u` may name the flow and the difference of a branch). The check names every clash.
+
+| Key | What it says |
+|---|---|
+| `ref`, `name`, `about` | the lasting name (`@lab/water`), the name and two sentences for people |
+| `sources` | `[{"what", "value", "source", "url", "verified"}]` — every measured value; a kit with curves or constants and no source gets a warning |
+| `domains` | `{"name": {"across": {"name", "label", "unit", "start"}, "through": {"name", "label", "unit", "scale"} \| null, "sorts": ["pole"], "relative": true}}`. `relative`: only differences count (voltage), one joint is the zero. `through: null`: joined ports only share a value |
+| `constants`, `functions` | `[{"name": "Vt", "value": 0.02585, "unit": "V"}]`, `[{"name": "ph_of", "args": ["c"], "value": "-log(c)"}]` |
+| `curves` | `[{"name": "led_red", "points": [[1.6, 0.003], [1.8, 0.01], …], "between": "log", "beyond": "flat"}]` — a table from a datasheet, used like a function: `led_red(u)`. `"between": "log"` for values that grow by powers of ten; without `"beyond": "flat"` it goes on with the last slope |
+| `models` | behaviours several kinds share: `{"ohm": {…}}`, used with `"model": {"use": "ohm", "params": {"R": "R20*(1 + 0.004*(temp - 20))"}}` |
+| `kinds` | the parts (below) |
+| `extend` | `[{"kind": "resistor", "ports": […], "props": […], "state": […], "model": {…}}]` — added to a kind of another kit; what has the same name is replaced, equations are added |
+| `actions` | what the learner can do with one or two parts (§4.3) |
+| `rules` | `{"transitions": […], "transforms": […]}` — whole parts appear, vanish, turn into others (§4.4) |
+| `states` | words for the state of the whole scene: `{"word": {"label", "tone"}}` (used by `rules.transitions`) |
+| `units`, `labels` | unit and label per quantity in the panel of a part: `{"power": "W"}` |
+| `look` | `flow`, `color`, `width`, `number` — each `{"value", "on": [kinds], "min", "max", "scale", "scheme", "unit", "digits"}` |
+| `time` | `{"step": 0.005, "speed": 1, "auto": true}` — the step of the display (0.0002–0.05 s; the solver takes smaller ones by itself), how fast the scene's time goes, whether it starts by itself. Left out: 0.005 s, starts by itself as soon as a part has a `state`; `"time": false` in a world: it stands |
+| `parts` | the box of parts this kit suggests (§5.2) |
+
+### 4.1 A kind
+
+| Key | What it says |
+|---|---|
+| `name`, `label`, `box` | `box` `[w, h]` is the room it takes; without `shapes` it is a card with its words |
+| `caption` | the words under it: `"{R} Ω"` — expressions in braces, `\n` breaks the line |
+| `props` | `[{"name", "label", "value", "min", "max", "unit", "step", "quiet"}]`. `quiet`: not shown to the learner |
+| `let` | `[{"name", "value"}]` — a calculation used several times |
+| `ports` | `[{"name", "x", "y", "sort", "max"}]` in units from the middle of the part; `max` connections |
+| `can` | `connect`, `drag`, `turn`, `remove`, `edit: [props]` — what the learner may do. Nothing is allowed by itself |
+| `state` | `[{"name", "value", "rate", "scale"}]` — changes by `rate` per second, begins at `value` (a number or an expression over the props) |
+| `model` | the equations (§4.2) |
+| `states` | `[{"name", "label", "tone", "when", "for", "stays", "damage", "quiet", "say"}]` — words for what is happening. `tone`: ok, warn, danger, info, muted. `for`: the condition must hold so many seconds. `damage`: stays until the part is replaced, and `name` becomes 1 in the equations (`burnt ? 0 : …`). `quiet`: the picture already shows it. `say`: the sentence for the learner |
+| `readouts` | `[{"label", "value", "unit", "digits", "show"}]` in the panel of the part |
+| `slot` | `{"accepts": ["card"], "max": 1, "at": [0, -14]}` — a place other things can lie in |
+| `fields` | `[{"name", "type": "text"\|"number"\|"date"\|"choice", "label", "options", "at", "width", "unit", "check"}]` — written by the learner |
+| `check` | an expression: is this part right? `''` = not yet |
+| `link` | `{"sort": "wire"\|"pipe"\|"bond"\|"arrow"\|"plus"\|"minus"\|"relation", "pairs": [["pole", "pole"]], "corners": true}` — this kind **is** a connection; its two ends are called `a` and `b`. Without a `model` it is ideal |
+| `shapes` | the picture, the same shapes as in a drawing (`guide-visuals` §9), inside `{"type": "group", "x": "=x", "y": "=y", "rotate": "=turn", "children": […]}`; everything may depend on what is computed (`"opacity": "=min(1, light)"`). Colour always together with a form or a word |
+
+### 4.2 The equations
+
+```json part
+{"model": {"branches": [{"from": "anode", "to": "cathode", "through": "i", "across": "u", "closes": "!burnt"}],
+           "equations": ["i = (burnt ? 0 : led_red(u)) + u/1e7"]}}
+```
+
+- A **branch** is a way through the part: `through` is what flows from `from` to `to`, `across` the difference between the two (`from` minus `to`). One equation per branch.
+- A port without a branch is written with its own names: `out.h`, `out.q` (across and through of the domain), **into the part positive**. One equation for each port whose value you state or whose flow you use — the transistor has three ports and three equations.
+- `unknowns: [{"name": "pH", "start": 7, "scale": 1}]` — a quantity that must be solved for, with one equation more.
+- An equation is `left = right`, any expression, not necessarily solved for anything: `"u - uc - 2.7*i = 0"`. Case by case: `"(on ? u : i) = 0"`.
+- **As many equations as branches + used ports + unknowns.** The check counts and says both numbers.
+- `reference` / `ground`: the port that is the zero (a battery's minus). `closes`: when this way does *not* close a circuit (an open switch), only for the words "open circuit". `reading`: what a meter shows.
+
+Write it so the solver can follow: no division by a value that can be 0, `limexp` instead of `exp` in diode equations, a tiny leak (`+ u/1e7`) where a part blocks completely, a real inner resistance in a battery. Jumps belong into `states` and `rules`, not into an equation.
+
+A part between time and equations — a capacitor: the charge is a `state` (`uc`, rate `i/(C*1e-6)`), the equation says `u - uc - 2.7*i = 0`. Cooling, reactions, filling, an oscillating circuit are written the same way.
+
+A behaviour that several kinds share stands once under `models`; the kind says what its values are. Here a wire whose resistance grows with its temperature:
+
+```json kit
+{"ref": "@example/heater", "name": "Heater", "sources": [{"what": "Temperature coefficient of copper", "value": "0.0039 per K", "source": "put your source here", "verified": false}],
+ "domains": {"electric": {"across": {"name": "v", "unit": "V"}, "through": {"name": "i", "unit": "A"}, "sorts": ["pole"], "relative": true}},
+ "models": {"ohm": {"branches": [{"from": "a", "to": "b", "through": "i", "across": "u"}], "equations": ["u = R*i"]}},
+ "kinds": [{"name": "heater", "box": [70, 30], "caption": "{fmt(temp, 0)} °C", "can": {"connect": true, "drag": true},
+   "ports": [{"name": "a", "x": -35, "y": 0, "sort": "pole"}, {"name": "b", "x": 35, "y": 0, "sort": "pole"}],
+   "props": [{"name": "R20", "value": 10, "min": 0.1, "unit": "Ω"}],
+   "state": [{"name": "temp", "value": 20, "rate": "(u*i - 0.05*(temp - 20))/2"}],
+   "model": {"use": "ohm", "params": {"R": "R20*(1 + 0.0039*(temp - 20))"}}}]}
+```
+
+### 4.3 Actions: pour, drip, replace
+
+```json part
+{"actions": [{"name": "pour", "label": "Pour into …", "on": ["beaker"], "with": ["beaker"], "when": "a.V > 0 && b.V < b.size",
+  "ask": {"name": "v", "label": "How much", "unit": "ml", "min": 1, "max": "min(a.V, b.size - b.V)", "value": 10, "step": 1},
+  "set": {"b.temp": "(b.V*b.temp + v*a.temp)/(b.V + v)"}, "move": {"share": "v/a.V", "props": ["V", "acid", "base"]}}]}
+```
+
+`a` is the part it starts with, `b` the other one (leave `with` out for an action on one part). `set` is worked out with the values **before**; `move` takes the same share of every named quantity from `a` to `b`, so nothing is lost. `do`: `"renew"` (as good as new — "replace the part") or `"remove"`. The learner drags one part onto the other, or uses the button in the panel; the amount is asked for.
+
+What happens **after** pouring is no action but a `rate`: acid and base react as long as both are there (`rate: "-min(acid, base)/0.4"`), and the heat of the reaction is in the rate of `temp`.
+
+### 4.4 Rules between whole parts
+
+```json part
+{"rules": {"transforms": [{"id": "falls out", "from": ["s:silver", "c:chloride"], "consume": true, "make": [{"id": "salt#", "props": {"kind": "precipitate", "text": "AgCl"}}]}],
+           "transitions": [{"to": "cloudy", "when": "count.precipitate > 0"}]},
+ "states": {"cloudy": {"label": "cloudy", "tone": "info"}}}
+```
+
+For what comes into being or vanishes: ions that form a solid, gametes that make a cell, a step of a derivation. `from` lists ids or kinds (`"s:silver"` calls it `s` in `when` and `set`), `"consume": true` uses all of them up, `"remove": ["s"]` takes single ones away, `"change": [{"target": "s", "set": {"n": "s.n - 1"}}]` sets values, `make` creates (`#` becomes a number, `dates` work out dates), `count.precipitate` is how many there are. Every rule fires as soon as its condition holds, once per step. Amounts and flows belong into `state` and `model`, not here.
+
+### 4.5 What an expression may say
+
+Arithmetic `+ - * / % ^`, comparison, `&& || !`, `condition ? a : b`, text in `'…'`. `get_import_format page` lists every function; the most useful here: `min max clamp abs sign sqrt exp limexp ln log(x) (base 10) sin cos between(x, a, b) fmt(x, digits) rand(seed)`; dates `addmonths(d, n) adddays(d, n) sameday(a, b) dayno(d)`.
+
+**Other parts.** Inside a kit an expression sees its own values by name and its ports as `plus.v`, `plus.i`. From the scene: `led1.i`, `c1.plus.v`. Sets: `things`, `contents` (what lies in this place), `linked`, `incoming`, `outgoing` (connections), or the name of a kind — with `count(set, condition)`, `any(set, condition)`, `all(set, condition)`, `sum(set, value)`, `min/max/avg(set, value)`. Single ones: `content` (the first thing in this place), `place`, `from`, `to`, `outer` (the part whose expression this is, inside a set): `count(cell, col == outer.col && filled)`.
+
+**Looking back over time** — in goals, checks, displays and scopes:
+
+| Word | Is |
+|---|---|
+| `min(x)` `max(x)` `avg(x)` `rms(x)` `now(x)` | smallest, largest, mean, effective value, the value now |
+| `period(x)` `freq(x)` | length of one swing (s), swings per second; 0 = it does not swing. Needs about three full swings |
+| `high(x)` `low(x)` | how long the last whole phase above / below the middle lasted |
+| `above(x, level)` | how many seconds x was above the level |
+| `happened(c)` `times(c)` `since(c)` | was it ever true, how often did it become true, for how long has it been true |
+
+They count from the last change of the build (a new wire, another value) or from the beginning of the run — from `after` on when a task says so.
+
+**What the engine writes into every part:** `through`, `across`, `power`, `level`, `reading`, the words of its `states` as 0/1 (`led1.burnt`), `damaged`, `filled`, `placed`; for the whole scene `state`, `nright`, `nwrong`, `nopen`, `nchecks`.
+
+### 4.6 Limits
+
+8 kits, 6 domains, 40 constants, 40 functions, 24 curves with 200 points, 40 models, 24 actions in a scene; per kind 4 branches, 12 unknowns, 16 equations, 8 states, 8 fields. Sixty parts with a running clock are no problem on a phone; several hundred are.
+
+## 5. The scene
+
+### 5.1 Things
+
+`{"id", "kind", "x", "y", "turn": 0|90|180|270, "text", "set": {…}}`; a connection has `"a": "bat.plus", "b": "r1.a"`. Besides:
+
+- `"lock": true` — stays as it is (the learner may still dock wires to it with `"connect": true`);
+- `"tray": true` — lies in the box at first (a card, a part); `"place": "s1"` — lies in that place;
+- `"accept": ["wisdom", "k3"]` — what is right in this place: the words on the card, its id, its `data.key` or its kind. `[]`: the place must stay empty. Places that take several cards: all of them;
+- `"check": "…"` — a condition of this one part or place;
+- `"fields": {"date": {"value": "25 March", "given": true}}` — written by the author; or `{"date": {"accept": ["25 December"]}}`, `{"n": {"accept": ["12"], "tolerance": 0.5}}`. Words count without capitals, accents and end marks; numbers with comma or point; dates as `25 March`, `25.3.`, `03-25` or with a year.
+
+### 5.2 The box of parts
+
+```json part
+{"parts": [{"kind": "resistor", "prop": "R", "values": [10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82], "times": [1000, 10000]},
+           {"kind": "led", "count": 2}, {"kind": "capacitor", "label": "47 µF", "set": {"C": 47}}]}
+```
+
+`"parts": true` takes the boxes of the kits. `values` × `times` is the series the learner chooses from; `count` how many there are. Give only what the task is about — six sensible values teach more than sixty.
+
+### 5.3 What the learner may do
+
+By the kind (`can`), then the scene: `"allow": {"connect": false}` — no new connections; `"lock"` on single things. Three designs, from easy to free:
+
+1. **left to fill** — everything stands, places (`socket`, `node`, `cell`) are empty, `"allow": {"connect": false}`;
+2. **left to finish** — half is built and locked, the learner adds the missing part;
+3. **free** — two or three parts on an empty table and a box.
+
+### 5.4 Right, wrong, not yet — for every element
+
+Conditions stand where they belong: on the place (`accept`), the field (`fields.*.accept`), the kind (`check` — a rule of the kit, e.g. "this date follows from the one before"), the scene (`"wanted": [{"a": "cause", "b": "effect", "kind": "relation"}]` — the connections there should be; others the learner drew are wrong; `"order": ["a", "b", "c"]` with `"cyclic": true`). The app marks each with ✓, ✗ or – and counts them.
+
+`"marks"`: `"live"` at once while building, `"check"` after the button "Check" (a mark goes when its element is changed), `"submit"` with the answer of a question, `"off"`. Without the key: `check` on a slide and in a lab, `submit` in a question.
+
+### 5.5 Curves over time, readouts
+
+```json part
+{"scopes": [{"label": "Voltages", "window": 4, "unit": "V", "traces": [{"value": "g.b.v - g.a.v", "label": "source"}, {"value": "c.u", "label": "capacitor"}]}]}
+```
+
+At most three scopes with six traces. Values as numbers stand in `"controls": [{"type": "readout", "label", "value": "max(c.u)", "unit", "digits"}]` of the drawing, sliders in `vars` + `controls` — a value of a part follows a slider with `"f": "=f"`. Whenever something moves, the learner has run, pause, a single step and slow motion.
+
+### 5.6 Steps: the teacher shows
+
+```json part
+{"steps": [{"say": "On the left 50 ml of acid, in the middle 40 ml of lye."},
+           {"do": {"act": [{"name": "drip", "a": "ind", "b": "base"}]}, "highlight": ["base"], "say": "Three drops of indicator: blue."},
+           {"do": {"act": [{"name": "pour", "a": "acid", "b": "base", "value": 20}]}, "pace": 0.5, "say": "Twenty millilitres — it warms up."},
+           {"do": {"connect": [["r1.b", "led1.anode"]]}, "run": true, "say": "Now the circuit is closed."}]}
+```
+
+`do` speaks the same words as `solved` (§6): `add`, `remove`, `connect`, `put`, `write`, `set`, `order`, `act`. It is done with the learner's hands — what he could not do, a step cannot do either. `pace` makes the time of this step slower or faster, `run` `true`/`false` lets it go or holds it. `show`, `hide`, `highlight`, `focus`, `zoom`, `compare` as in `guide-visuals` §10. Going back undoes the steps.
+
+On a slide: `{"type": "show", "config": {"drawing": {"graphic": "@lab/pouring", "set": {"at": 2}}}}` shows the scene at its second step — with everything the steps up to there have done. Several slides with the same graphic and a growing `at` tell the demonstration one slide after the other.
+
+## 6. The task
+
+```json part
+{"sceneTask": {"kind": "build", "run": 6, "after": 1,
+  "goal": "between(period(led1.i), 0.8, 1.2) && max(led1.i) <= 0.02 && !happened(any(things, damaged))",
+  "solved": {"add": [{"id": "r1", "kind": "resistor", "set": {"R": 18000}, "place": "s1"}], "connect": [["r1.b", "led1.anode"]],
+             "put": {"card3": "node1"}, "write": {"node1.date": "25 March"}, "set": {"r2.R": 33000}, "act": [{"name": "pour", "a": "acid", "b": "base", "value": 30, "t": 1}]}}}
+```
+
+- The answer is judged by a **fresh run**: the parts as good as new, what the learner built, `run` seconds from the beginning; what looks back counts from `after` on. Then the `goal` must hold **and** every element with a condition must be right. Without `goal` the elements decide alone (a concept map).
+- A goal is a condition on computed values — never on positions, ids of the learner's parts or the author's one solution. Ask for a range (`between`), allow every way to get there, and forbid damage with `!happened(any(things, damaged))`.
+- `solved` is needed: the explanation shows it beside the learner's version with the differences marked, and the checks prove that the goal can be reached. Parts the learner adds get their id here only.
+- Choose `run` long enough for `period` (three swings after `after`) and as short as possible: the check on the server computes it too.
+- The other kinds (`point`, `error`, `label`, `order`, `connect`) stay as they are (`guide-visuals` §10); they also take `run` and `after`.
+
+**In a laboratory** (a worksheet, `guide-workspaces`) these questions are the tasks: question → finding. `"take"` says what the finding carries on from the scene: `{"id": "f-t", "name": "Period", "type": "number", "unit": "s", "task": "t5", "question": "@lab/q/blinker-5", "take": "period(led1.i)"}`; `"take": "n1.content.text"` takes the words in a place. Like every finding it carries the value of the author's solution; with `"verify": "own"` the learner's own — what he measured in his own circuit, as long as his answer was right.
+
+**In a story** the same scene stands on the slides with steps; a question of a tower may use it, an invitation into the lab follows from it. Show first, let build afterwards — with fewer parts than the demonstration had.
+
+## 7. Checking before the import
+
+1. `check_drawing` with `question` (or `drawing`), your `kits`, and `run`: `{"seconds": 6, "after": 1, "measure": ["period(led1.i)", "max(led1.i)"]}`. A question's own task gives `run`, `after`, `goal` and `solved` by itself.
+2. Read `Trial`: `begin` (the untouched scene) and `solution`, each with `values` (now, min, max, avg, period), `events` (which state began and ended when — `burnt` at 0.1 s!), `marks` per element, `goal`, `problems`; `reachable: true` means the solution reaches the goal and the untouched scene does not.
+3. `check_import` with `run` does the same for every scene of a whole course.
+4. Compare with a calculation by hand (the example blinker: 0.69·2·18 kΩ·47 µF ≈ 1.17 s in the simple formula, 0.93 s computed — the base current recharges the capacitor earlier). A value you cannot explain is a mistake in the kit.
+
+What the problems mean: *"as many equations as unknowns"* — count branches, used ports, unknowns; *open / short / floating* — a state of the scene, a mistake only when nothing is left for the learner to do; *unknown name* — a part that is not in the scene, or a kit that is missing; *goal already fulfilled* — the untouched scene solves the task.
+
+## 8. Five complete examples
+
+They stand together as one course, ready to import: `example-scenes` (a laboratory "Blinker" with six tasks, a story with two demonstrations, the questions below).
+
+### 8.1 A blinker with two transistors — the laboratory
+
+Kit `electronics`, LED and transistor with the curves of their datasheets. Six tasks, each a question with `build`: an LED with its resistor · a transistor as a switch · a capacitor makes time · finish the blinker · choose the period · make it uneven. Two of them in full:
+
+<!--scene-question:blinker/0-->
+
+<!--scene-question:blinker/4-->
+
+`socket` is the place a part is plugged into: the wires stand already (`"allow": {"connect": false}`), the learner chooses only values. The demonstration is the same circuit with fixed parts — slow it down with `pace` to see one transistor switch the other off.
+
+### 8.2 Alternating current: the capacitor lags behind
+
+No line of code and no new kit: source, resistor and capacitor of `electronics`, a slider for the frequency, a scope with two traces.
+
+<!--scene:alternating/lag-->
+
+### 8.3 Pouring: acid, base, indicator
+
+Kit `solutions`: amounts in mmol, pH from the charge balance (an equation with one unknown), warming from the heat of neutralisation. The colour of the indicator is an expression in the picture of the beaker.
+
+<!--scene:pouring/mix-->
+
+<!--scene-question:pouring/0-->
+
+### 8.4 A concept map that can be right or wrong: the date of Christmas
+
+Kit `concepts`: the rule "date + 9 months" stands in the connection `after`; a date is right when it follows from the one before it, whatever the learner wrote there first.
+
+<!--scene-question:christmasdate/0-->
+
+### 8.5 A table on the board: the gifts of the Holy Spirit
+
+Kit `board`: word cards into cells, a counter under every column, `"accept": []` where the cell must stay empty. The words are the owner's matter — the mechanism is what this example shows.
+
+<!--scene-question:gifts/0-->
+
+## 9. Values in the shipped kits that are not verified
+
+Taken from datasheets and checked there: LED curve and limits (Vishay TLHR5400), transistor gain, voltages and limits (BC547B), series resistance and reverse voltage of the electrolytic capacitor (Vishay 013 RLC), inner resistance of AAA cells (Energizer), 0.25 W resistors (Yageo), specific heat of water.
+
+**Teaching assumptions** — good for the picture, not for a measurement: how long a part bears too much before it is damaged (LED 0.1 s above 60 mA, resistor 1 s above 1 W, capacitor 0.5 s reversed, battery above 2 A); base resistance, reverse gain and junction capacitance of the transistor and the ±5 % between two of them (without it two equal halves of a blinker would never start); the bulb; warming of parts and loss to the air; mixing time and cooling in the beaker. Each stands in the kit under `sources` with `"verified": false`. When you write for a class that will measure, replace them by measured values in a copy of the kit.
+
+## 10. Checklist
+
+- Every behaviour is in a kit; nothing in the prompt says what "will happen".
+- Every value from outside has a source; `verified` is honest.
+- The untouched scene does not reach the goal, `solved` does, the goal accepts other right ways.
+- The learner sees why it is wrong: a state with `say`, a mark on the element, the comparison.
+- The box holds what the task needs and a few tempting wrong values.
+- Every colour comes with a word or a form; words at least 11 px on a phone (330 px).
+- `check_drawing` with `run`: no problems on a phone, the numbers are what a calculation says.

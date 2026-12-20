@@ -104,7 +104,7 @@ export function sameDay(a: string, b: string): boolean {
 
 /* -- a date as a person writes it ----------------------------------------------------------------------------------- */
 
-const fold = (s: string): string => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/ß/g, 'ss');
+const fold = (s: string): string => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/ß/g, 'ss'); // i18n-ignore: letters, not words
 const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
 
 /** A month as it is written: a number, a Roman number, a name in Polish, German or English (also its first three letters). 0: none. */

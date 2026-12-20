@@ -17,6 +17,8 @@ import '../../../library/visuals/visuals.css';
 const W = 320;
 const H = 128;
 const LEFT = 40;
+/** The size of the numbers on the axes, in units of the plot. */
+const TICK = 11;
 const RIGHT = 8;
 const TOP = 8;
 const BOTTOM = 20;
@@ -29,6 +31,17 @@ export function ticksOf(lo: number, hi: number, n: number): number[] {
   const out: number[] = [];
   for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-6; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : v);
   return out;
+}
+
+/**
+ * A small range reads in thousandths, millionths … of its unit ("4,2 mA", not "0,0042 A"); below a millionth there is
+ * nothing to see but the rounding of the computation: the line lies at 0.
+ */
+const PREFIXED = new Set(['V', 'A', 'W', 'Ω', 'F', 'H', 'J', 'C', 's', 'N', 'm', 'g', 'l', 'mol', 'T', 'Pa']);
+const NOTHING = 1e-6;
+function readIn(size: number, unit: string): readonly [number, string] {
+  if (size >= 0.05 || size < NOTHING || !PREFIXED.has(unit)) return [1, unit];
+  return size >= 0.05e-3 ? [1e3, `m${unit}`] : [1e6, `µ${unit}`];
 }
 
 const digitsFor = (step: number): number => Math.max(0, Math.min(6, Math.ceil(-Math.log10(step) - 1e-9)));
@@ -52,12 +65,15 @@ function OneScope({ spec, data }: { spec: ScopeSpec; data: ScopeData }) {
   const last = data.t[data.t.length - 1] ?? 0;
   const from = Math.max(0, last - spec.window);
   const to = from + spec.window;
-  const [autoLo, autoHi] = rangeY(data, from);
+  let size = 0;
+  data.v.forEach((v) => v.forEach((y, k) => { if (data.t[k]! >= from && Number.isFinite(y)) size = Math.max(size, Math.abs(y)); }));
+  const [times, unit] = readIn(Math.max(size, Math.abs(spec.min ?? 0), Math.abs(spec.max ?? 0)), spec.unit);
+  const [autoLo, autoHi] = size < NOTHING ? [-1, 1] : rangeY(data, from);
   const lo = spec.min ?? autoLo;
   const hi = Math.max(spec.max ?? autoHi, lo + 1e-9);
   const x = (s: number) => LEFT + ((s - from) / spec.window) * (W - LEFT - RIGHT);
   const y = (v: number) => TOP + (1 - (v - lo) / (hi - lo)) * (H - TOP - BOTTOM);
-  const yTicks = ticksOf(lo, hi, 3);
+  const yTicks = ticksOf(lo * times, hi * times, 3);
   const xTicks = ticksOf(from, to, 4);
   const yd = digitsFor(Math.abs((yTicks[1] ?? hi) - (yTicks[0] ?? lo)) || 1);
   const xd = digitsFor(Math.abs((xTicks[1] ?? to) - (xTicks[0] ?? from)) || 1);
@@ -74,7 +90,7 @@ function OneScope({ spec, data }: { spec: ScopeSpec; data: ScopeData }) {
     const seen = data.v[i]!.filter((v, k) => data.t[k]! >= from && Number.isFinite(v));
     return { label: trace.label || trace.value, now: data.v[i]![shown], min: seen.length === 0 ? null : Math.min(...seen), max: seen.length === 0 ? null : Math.max(...seen) };
   });
-  const say = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? '–' : numberText(v, digits, spec.unit));
+  const say = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? '–' : numberText(Math.abs(v) < NOTHING ? 0 : v * times, digits, unit));
   return (
     <figure className="sc-scope vz">
       {spec.label !== '' && <figcaption className="vz-title">{spec.label}</figcaption>}
@@ -89,11 +105,11 @@ function OneScope({ spec, data }: { spec: ScopeSpec; data: ScopeData }) {
         <clipPath id={clip}><rect x={LEFT} y={TOP} width={W - LEFT - RIGHT} height={H - TOP - BOTTOM} /></clipPath>
         {yTicks.map((v) => (
           <g key={v}>
-            <line className={v === 0 ? 'sc-scope-zero' : 'sc-scope-grid'} x1={LEFT} x2={W - RIGHT} y1={y(v)} y2={y(v)} />
-            <text className="sc-scope-tick is-y" x={LEFT - 5} y={y(v)}>{fmt(v, yd)}</text>
+            <line className={v === 0 ? 'sc-scope-zero' : 'sc-scope-grid'} x1={LEFT} x2={W - RIGHT} y1={y(v / times)} y2={y(v / times)} />
+            <text className="sc-scope-tick is-y" fontSize={TICK} x={LEFT - 5} y={y(v / times)}>{fmt(v, yd)}</text>
           </g>
         ))}
-        {xTicks.map((v) => <text key={v} className="sc-scope-tick" x={Math.min(W - RIGHT - 6, x(v))} y={H - 6}>{numberText(v, xd, 's')}</text>)}
+        {xTicks.map((v) => <text key={v} className="sc-scope-tick" fontSize={TICK} x={Math.min(W - RIGHT - 6, x(v))} y={H - 6}>{numberText(v, xd, 's')}</text>)}
         <g clipPath={`url(#${clip})`}>
           {spec.traces.map((_tr, i) => <polyline key={i} className={`sc-scope-line is-${i + 1}`} points={pointsOf(data, i, from, x, y)} />)}
         </g>

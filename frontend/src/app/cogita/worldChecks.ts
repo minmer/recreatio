@@ -661,7 +661,7 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   const preview = (code: string, list: readonly string[]) => { for (const text of list) add({ code, weight: 'should', message: text, fix: t(`worldChecks.${code}.fix`) }); };
   preview('preview.slides', slideImportWarnings(lib, { kinds: planKinds, entities: planEntities }));
   preview('preview.generators', generatorImportWarnings(lib, { kinds: planKinds, entities: planEntities, docs: planDocs }));
-  preview('preview.drawings', interactiveImportWarnings({ entities: planEntities, docs: planDocs, graphic: (ref) => lib.namedGraphic(ref) }));
+  preview('preview.drawings', interactiveImportWarnings({ entities: planEntities, docs: planDocs, graphic: (ref) => lib.namedGraphic(ref), kit: (name) => lib.kit(name) }));
   preview('preview.landscape', landscapeImportWarnings(lib, { kinds: planKinds, entities: planEntities, docs: planDocs }));
   preview('preview.worlds', crossImportWarnings(lib, { kinds: planKinds, entities: planEntities, docs: planDocs }));
 

@@ -1,33 +1,93 @@
-# Scene module — format (2026-12-18)
+# Scene module — format (2026-12-18, engine and kits 2026-12-20)
 
 A scene is the `world` of an interactive drawing with a few more keys. There is no second engine: elements are the world's
 things, connections are things of a `link` kind. Everything is optional and read tolerantly
 (`frontend/src/app/pages/motion/scene/model.ts`); old drawings read exactly as before.
 
+**Since 2026-12-20 the engine knows no subject.** What a part is, what flows through it, which equation holds, what changes
+in time and at which limit something breaks stands in a **kit** — a JSON document (below, "Engine and kits"). The guide for
+authors, with every key and five complete examples, is `templates/cogita/zestawy-AI.md` (MCP `guide-kits`); this file says
+how the code reads it.
+
 | Where | Key | Meaning |
 | --- | --- | --- |
 | kind | `ports` | `[{ "name", "x", "y", "sort", "max" }]` docking points relative to the element; none → the element is one port of sort `port` (default `node`) |
 | kind | `box` | `[w, h]` of the default card (an element without `shapes` is drawn as a card with its `text`) |
-| kind | `net` | `{ "type": "source"\|"resistor"\|"lamp"\|"switch"\|"ammeter"\|"voltmeter"\|"wire"\|"currentSource", "value": expr, "r": expr, "a": port, "b": port }` — the element as a branch of the network kernel |
-| kind | `link` | `{ "sort": "wire"\|"pipe"\|"bond"\|"arrow"\|"plus"\|"minus"\|"relation", "pairs": [["pole","pole"]] }` — the kind is a connection |
-| kind | `can` | plus `"connect": true` (dock / draw by hand), `"drag": true` (move; in ring/grid/layers: reorder) |
+| kind | `model`, `state`, `states`, `slot`, `fields`, `check`, `caption`, `readouts` | how it behaves and what can lie or be written in it (below) |
+| kind | `net` | the short form from 2026-12-18: `{ "type": "source"\|"resistor"\|"lamp"\|"switch"\|"ammeter"\|"voltmeter"\|"wire"\|"currentSource", "value": expr, "r": expr, "a": port, "b": port }` — read as `"model": { "use": type, … }` of the shipped kit `network` |
+| kind | `link` | `{ "sort": "wire"\|"pipe"\|"bond"\|"arrow"\|"plus"\|"minus"\|"relation", "pairs": [["pole","pole"]], "corners": true }` — the kind is a connection (`corners`: at right angles, `wires.ts`) |
+| kind | `can` | plus `"connect": true` (dock / draw by hand), `"drag": true` (move; in ring/grid/layers: reorder), `"turn": true` (by a quarter) |
 | thing | `a`, `b` | ends of a connection: `"id.port"` or `"id"` |
 | thing | `text`, `data` | the element's words; words/dates for the rule kernel (`{ "date": "0030-03-25" }`) |
-| thing | `x`, `y` | an author pin (the layout goes around it) |
+| thing | `x`, `y`, `turn` | an author pin (the layout goes around it), turned by 90/180/270 |
+| thing | `tray`, `place`, `accept`, `check`, `fields` | lies in the box of parts / in a place; what is right in it (`marks.ts`) |
 | world | `space` | `{ "kind": "free"\|"ring"\|"grid"\|"strip"\|"levels"\|"layers"\|"tree"\|"radial"\|"flow", "box": [x,y,w,h], … }` — rest goes to `scene/layout.ts` |
-| world | `kernel` | `{ "type": "network", "units": {…}, "labels": {…} }` or `{ "type": "rules", "transitions": […], "transforms": […], "states": { "name": { "label", "tone" } } }` |
+| world | `kits`, `extend` | `["electronics", "@lab/kit", {…}]` — the kits of the scene; a small change to one of their kinds |
+| world | `parts`, `scopes`, `time`, `marks`, `wanted`, `order` | box of parts, curves over time, the clock, when right and wrong are shown, the connections and the order there should be |
+| world | `kernel` | the short form from 2026-12-18 (still read): `{ "type": "network", "units": {…}, "labels": {…} }` = the kit `network`, or `{ "type": "rules", "transitions": […], "transforms": […], "states": { "name": { "label", "tone" } } }` |
 | world | `look` | `flow`, `color` (`scheme`, `legend`), `width` (`from`, `to`), `number` (`unit`, `digits`) — each `{ "value": expr, "min", "max", "on": "links"\|"elements"\|"all"\|[kinds] }` |
 | world | `callouts` | `[{ "id", "to", "at": [x,y], "text", "blank": true, "show": expr }]` — leader lines; blank = a slot for a card |
 | world | `cards` | `[{ "id", "text" }]` cards the learner puts on blank callouts |
 | world | `history` | `[{ "value": expr, "label", "unit" }]` small graphs under the drawing |
-| world | `steps` | `[{ "show": [ids], "hide": [ids], "highlight": [ids], "focus": id\|[ids], "zoom", "say", "compare": { "a": { "label", "set": {…} }, "b": {…} } }]` |
+| world | `steps` | `[{ "show": [ids], "hide": [ids], "highlight": [ids], "focus": id\|[ids], "zoom", "say", "do": {…}, "pace": 0.2, "run": true, "compare": { "a": { "label", "set": {…} }, "b": {…} } }]` — `do`: what the teacher does in this step (`deeds.ts`), `pace`: slow motion or faster, `run`: time goes on or stands |
 | world | `allow.connect` | `false`: no new connections in this puzzle |
 | drawing | `at` | the step to start at (a show step: `{ "graphic": "@x", "set": { "at": 2 } }`) |
 
-The kernel writes `through`, `across` (drop a→b), `reading` (meters), `level`, `power` and `state` (`short`, `open`,
-`floating`, or the rule kernel's state) into every thing, and the scene's overall `state` into the drawing — readable in
-expressions, rules, goals and the look. Steps follow the presentation's position (`step`, fluid camera) or get ◀ ▶ under
-the drawing. Network states show as line style/colour plus one word at the top; rule-kernel states as pills.
+The engine writes `through`, `across` (drop a→b), `reading` (meters), `level`, `power`, `damaged`, `filled`, `placed` and
+`state` (`short`, `open`, `floating`, or a word of the kit) into every thing, and the scene's overall `state` and `nright`,
+`nwrong`, `nopen`, `nchecks` into the drawing — readable in expressions, rules, goals and the look (`SCENE_NAMES` in
+`model.ts`). Steps follow the presentation's position (`step`, fluid camera) or get ◀ ▶ under the drawing. States show as
+line style/colour plus one word at the top, or as pills.
+
+## Engine and kits (2026-12-20)
+
+A drawing with `world.kits` is read in three moves; after the first nobody knows where a kind came from:
+
+1. **Put together.** `kitRefs.ts` replaces a name `"@ref"` by the kit document of the base or page (so a card, a slide, a class
+   or a contest carries its kits with it); `kits.ts` merges the scene's own words, the kits in their order and their
+   `extend` into one world. The shipped kits are the JSON documents `scene/kits/*.json` — `electronics`, `heat`, `solutions`,
+   `concepts`, `board`, `network`; they use the same keys as an own kit, stand in MCP as `kit-<name>` and can be read and
+   copied in the app (base → graphics → kits, `cogita/KitsList.tsx`).
+2. **Read.** `unitModel.ts` (domains, models, states, slots, fields, parts, scopes, time) and `model.ts`; `curves.ts` makes
+   data tables and formulas into functions of the expression language.
+3. **Run.** `unit.ts` builds ONE system of equations from all parts and connections — one balance per joint and domain, the
+   equations of the kits, every `state` as an unknown of the end of the time step — and `solve.ts` (damped Newton, `linear.ts`
+   underneath) solves it. Still scenes are solved once per change; with time the step is implicit and gets smaller by
+   itself where something jumps. `rules.ts` creates, changes and removes whole parts between two steps, `actions.ts` pours
+   and replaces, `measure.ts` looks back over time (`period`, `max`, `happened` …), `marks.ts` says right / wrong / not yet per
+   element.
+
+The only law in code is the balance at a joint. Everything else — Ohm's law, the diode curve, the charge of a capacitor,
+cooling, the pH, "plus nine months" — is a line in a kit.
+
+| Kit key | Read by |
+| --- | --- |
+| `domains`, `constants`, `functions`, `curves`, `models`, `states`, `units`, `labels`, `look`, `time`, `parts` | `unitModel.ts`, `curves.ts` |
+| `kinds[]`: `ports`, `props`, `let`, `state`, `model`, `states`, `readouts`, `slot`, `fields`, `check`, `link`, `can`, `caption`, `shapes` | `model.ts`, `unitModel.ts`, `liveModel.ts` |
+| `extend[]` | `kits.ts` |
+| `actions[]` | `actions.ts` |
+| `rules`: `transitions`, `transforms` | `rules.ts` |
+| `sources[]` | people, and `kitCheck.ts` (a kit with curves or constants and no source is warned) |
+
+**Where kits stand in an import:** the top-level list `"kits"` of `recreatio.cogita.course` (document kind `kit`, lasting names,
+`remove`) and of a page. **Limits** are constants in `unitModel.ts`; what does not fit falls away and is reported.
+
+**What an answer stores:** what the learner did (parts, connections, places, words, values, actions with their time), never
+computed values. Grading, the explanation and a finding run the scene again from its beginning.
+
+**Checks before an import:** `kitCheck.ts` (unknown names, as many equations as unknowns, two things with one name, reserved
+names), `sceneCheck.ts` (geometry, networks at every step), `trial.ts` (the scene run for N seconds: values, events, solver
+problems, marks, whether `solved` reaches the goal and the untouched scene does not). `clock.ts` limits the time of one check
+and names the scenes it could not try. MCP: `check_drawing` with `run`, `check_import` with `run` (MCP.md).
+
+### Decisions of the design note
+
+| Question | Answer |
+| --- | --- |
+| May the network be non-linear and depend on time? | Yes, by the kit: any equation, data tables, `state` with a `rate` |
+| May rules have time? | Yes, by the kit: `state`, `states` with `for`, `rules` at every step |
+| Which kernels are built in? | None. `kernel` and `net` are short forms of the kit `network` and of rules in the world |
+| Free arrows, automatic layout, the scene as an entry, one canvas (Prezi) | Open — with the owner. As built: a connection always joins two ports (free lines only as shapes of the drawing); layouts by `space`, pins win; a scene is a graphic, not an entry; one canvas = one scene with camera steps |
 
 ## Example (a lamp circuit, page module "animation" or a slide graphic)
 
@@ -62,7 +122,7 @@ the drawing. Network states show as line style/colour plus one word at the top; 
 }
 ```
 
-The learner draws the missing wire `lamp.b → bat.minus` (drag between the two points, or tap both); the kernel
+The learner draws the missing wire `lamp.b → bat.minus` (drag between the two points, or tap both); the engine
 recomputes and the goal is reached. Grading for question tasks reads `scene/task.ts` (`sceneState`, `diffShots`).
 
 ## Tasks (question form `interactive`, 2026-12-18)
@@ -82,10 +142,12 @@ grading replays `world` through the world's rules, then reads `scene/task.ts` (`
 | `error` | taps the wrong part | `"answer": "w3"` (or a list) | same grader, same keys |
 | `label` | puts name cards on blank callouts | `"cards": { "c_sciana": "k_sciana", "c_x": ["k_a", "k_b"] }` callout id → card id (or any of several) | every listed callout has an accepted card (share = right/all) |
 | `order` | puts elements in order (drag in ring, layers, grid) | `"order": [ids]`, `"orders": [[ids]]` more accepted orders, `"cyclic": true` (a ring: any rotation), `"of": [ids]` (only these count) | the elements named by `of` stand in an accepted order |
+| `build` (2026-12-20) | adds parts, places, connects, writes, sets values, pours | `"goal": expr` and/or the conditions on the elements (`accept`, `check`, `fields`, `wanted`, `order` of the scene); `"run": seconds`, `"after": seconds` | a fresh run of `run` seconds ends with the goal true and every condition right; looks back over time count from `after` |
 | `connect` | draws or removes connections | `"goal": expr` over kernel values (any correct circuit passes), and/or `"edges": [{ "a", "b", "sort", "sign", "kind" }]` | the goal holds after the kernel ran, and/or the connections the learner ADDED equal `edges` (wires have no direction; `sort`, `sign` only when given) |
 
 Every kind accepts `"solved": { "connect": [{ "kind", "a", "b" }], "remove": [ids] }` (how the author's solution is built, for
-the explanation and the check; `connect` with `edges` that have a `kind` needs none) and `"explain": "@name"` (a named
+the explanation and the check; `connect` with `edges` that have a `kind` needs none; for `build` also `add`, `put`, `write`, `set`,
+`order`, `act` — the words of `deeds.ts`) and `"explain": "@name"` (a named
 scene of `graphics` for the explanation; it must hold the same element ids as the question's scene).
 
 Examples (full questions in the fixtures):

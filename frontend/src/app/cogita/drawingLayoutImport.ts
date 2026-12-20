@@ -13,6 +13,7 @@ import { t } from '../core/i18n';
 import { isObject, trimmed as str } from '../core/jsonKit';
 import { layoutDrawing, layoutWarnings, LONG_SLIDE_WORDS } from '../pages/motion/drawingLayout';
 import { readFlow } from './flow';
+import { planGraphicLookup, planWithKits } from './questionGraphic';
 import { slideGraphicOf } from './slideGraphics';
 import type { CogitaLibrary } from './store';
 
@@ -46,7 +47,7 @@ export function entryWords(data: Data): number {
 }
 
 /** Das Bild eines Schrittes, wie die Folie es zeigt (FlowPlayer showBody: `slideGraphicOf` + `slideDrawingText`). */
-export function stepDrawing(value: unknown, graphic: (ref: string) => { readonly id: string; readonly drawing: Record<string, unknown> } | null, shown: Data | null): Record<string, unknown> | null {
+export function stepDrawing(value: unknown, graphic: (ref: string) => { readonly id: string; readonly drawing: Record<string, unknown> } | null, shown: Data | null, put?: <T>(drawing: T) => T): Record<string, unknown> | null {
   const g = slideGraphicOf(value, graphic, () => {
     if (isObject(value)) return JSON.stringify(value);
     const s = str(value);
@@ -55,36 +56,18 @@ export function stepDrawing(value: unknown, graphic: (ref: string) => { readonly
     const field = shown?.[s];
     if (typeof field === 'string' && field.trim() !== '') return field.trim();
     return isObject(field) ? JSON.stringify(field) : null;
-  });
+  }, put);
   return g === null ? null : g.raw;
 }
 
-/** Eine Grafik (doc `graphic`) als Bild: ihr "drawing" als Objekt oder JSON-Text. */
-const graphicDrawing = (data: Data): Record<string, unknown> | null => {
-  const d = data.drawing;
-  if (isObject(d)) return d;
-  if (typeof d === 'string') { try { const v = JSON.parse(d) as unknown; return isObject(v) ? v : null; } catch { return null; } }
-  return null;
-};
-
 /** Die Warnungen der Lage für die Folien eines geplanten Imports. */
 export function drawingLayoutImportWarnings(
-  lib: Pick<CogitaLibrary, 'docs' | 'entity' | 'byImportRef'>,
+  lib: Pick<CogitaLibrary, 'entity' | 'namedGraphic' | 'kit'>,
   plan: { readonly entities: readonly { readonly id: string; readonly data: Data }[]; readonly docs: readonly { readonly id: string; readonly kind: string; readonly data: Data }[] }
 ): string[] {
   const out: string[] = [];
-  const planned = plan.docs.filter((d) => d.kind === 'graphic');
-  const graphic = (ref: string) => {
-    const r = ref.trim();
-    const bare = r.replace(/^@/, '').toLowerCase();
-    const hit = planned.find((d) => d.id === r || str(d.data._ref).toLowerCase() === bare || str(d.data.name).toLowerCase() === bare);
-    if (hit !== undefined) { const d = graphicDrawing(hit.data); return d === null ? null : { id: hit.id, drawing: d }; }
-    const own = lib.docs('graphic').find((e) => e.id === r) ?? (r.startsWith('@') ? lib.byImportRef(bare, 'graphic') : undefined)
-      ?? lib.docs('graphic').find((e) => str(e.data.name).toLowerCase() === bare);
-    if (own === undefined) return null;
-    const d = graphicDrawing(own.data);
-    return d === null ? null : { id: own.id, drawing: d };
-  };
+  const graphic = planGraphicLookup(plan.docs, (ref) => lib.namedGraphic(ref), (name) => lib.kit(name));
+  const put = planWithKits(plan.docs, (name) => lib.kit(name));
   const entityData = (id: string): Data | null => plan.entities.find((e) => e.id === id)?.data ?? lib.entity(id)?.data ?? null;
   const seen = new Set<string>();
   for (const doc of plan.docs) {
@@ -96,7 +79,7 @@ export function drawingLayoutImportWarnings(
       if (k.drawing === undefined || k.drawing === null || k.drawing === '') continue;
       const shownId = typeof k.of === 'string' ? k.of : typeof k.explain === 'string' ? k.explain : '';
       const shown = shownId === '' ? null : entityData(shownId);
-      const raw = stepDrawing(k.drawing, graphic, shown);
+      const raw = stepDrawing(k.drawing, graphic, shown, put);
       if (raw === null) continue;
       const title = str(k.title) || (shown === null ? '' : str(shown.title) || str(shown.name));
       const step = title === '' || title === node.id ? node.id : `${title.slice(0, 50)} (${node.id})`;

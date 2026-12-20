@@ -59,6 +59,9 @@ import {
  */
 export const SCENE_NAMES = ['through', 'across', 'reading', 'level', 'power', 'state', 'x', 'y', 'x2', 'y2', 'text', 'damaged', 'filled', 'placed', 'nright', 'nwrong', 'nopen', 'nchecks'] as const;
 
+/** … of them the results: a kit that calls a value of its own like this would have it overwritten at every step. */
+export const SCENE_RESULTS: ReadonlySet<string> = new Set(['through', 'across', 'reading', 'level', 'power', 'state', 'damaged', 'filled', 'placed', 'nright', 'nwrong', 'nopen', 'nchecks']);
+
 export const SCENE_LIMITS = { ports: 8, pairs: 24, callouts: 40, cards: 40, history: 4, steps: 60, ids: 80, text: 120 } as const;
 
 export const LINK_SORTS = ['wire', 'pipe', 'bond', 'arrow', 'plus', 'minus', 'relation'] as const;

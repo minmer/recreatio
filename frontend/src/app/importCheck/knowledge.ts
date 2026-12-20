@@ -15,6 +15,7 @@
  * (die Kennungen kämen nicht mehr an) — und hier steht es als Hinweis in der Prüfung.
  */
 
+import { sceneRunsOf } from '../cogita/sceneRuns';
 import { changeSummary, importSession, type Decisions, type ImportChange } from '../cogita/importReview';
 import { COURSE_FORMAT, importProblems, planFormImport, planImport, structurePreview, withRemovals, type ImportIds, type ImportPlan } from '../cogita/json';
 import { isBaseKind, DOC_KINDS } from '../cogita/kinds';
@@ -43,6 +44,7 @@ const refOf = (v: unknown): string => str(v).replace(/^@/, '');
 /** Die Listen der Dokumente eines Kurses — in der Reihenfolge, in der `planImport` sie liest (davon hängt `d:<art>:<Stelle>` ab). */
 /* 2026-12-11 (Schichten) — vollständig wie in `planImport`: zuerst die Grafiken, nach den Wegen die Einheiten, dann Medien, Odcinki, Arkusze, Zajęcia. */
 const DOC_LISTS: readonly (readonly [string, string])[] = [
+  ['kit', 'kits'],
   ['graphic', 'graphics'],
   ['template', 'templates'], ['revision', 'revisions'], ['flow', 'flows'], ['look', 'looks'], ['rules', 'rules'], ['values', 'values'],
   ['collection', 'collections'], ['view', 'views'], ['settings', 'settings'], ['addform', 'forms'], ['anchor', 'anchors'], ['reward', 'rewards'],
@@ -183,7 +185,7 @@ async function baseFor(base: KnowledgeSnapshot | undefined): Promise<{ lib: Cogi
 }
 
 /** `knowledge-base`: ein Kurs, ein Schemat, Einträge, ein Ablauf — gegen die Baza (oder eine leere). */
-export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, packageFiles?: readonly string[], packageTexts?: ReadonlyMap<string, string>): Promise<RawCheck> {
+export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, packageFiles?: readonly string[], packageTexts?: ReadonlyMap<string, string>, run?: number): Promise<RawCheck> {
   const read = readDoc(doc);
   if ('error' in read) return { errors: [read.error] };
   const { lib, note, warnings: baseWarnings0 } = await baseFor(base);
@@ -223,7 +225,7 @@ export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, pac
   const removals = changes.filter((c) => c.remove === true).map((c) => (c.afterText === '' ? c.title : t('importCheck.removal', { title: c.title, what: c.afterText })));
   if ('error' in decided) return { changes: lines, removals, errors: [decided.error], warnings: [...baseWarnings, ...plan.warnings], note };
   return {
-    changes: lines, removals, note,
+    changes: lines, removals, note, ...(run === undefined ? {} : { runs: sceneRunsOf(plan, run, (ref) => lib.namedGraphic(ref), (name) => lib.kit(name)) }),
     errors: [...decided.invalid, ...decided.blocked],
     /* 2026-11-22 (I6) — erledigte Uwagi sind vorgeschlagen angenommen: sie zählen nicht zu den Änderungen, die abgewählt beginnen. */
     warnings: [...baseWarnings, ...plan.warnings, ...decided.kept, ...(edits.filter((c) => c.resolves !== true).length > 0 ? [t('importCheck.editsUnticked', { count: edits.filter((c) => c.resolves !== true).length })] : [])]

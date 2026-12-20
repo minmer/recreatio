@@ -17,6 +17,7 @@ import type { Env, Expr } from './expr';
 import { RELATIONS, SCENE_RELATIONS, SCENE_SETS, SETS, type KindSpec, type Mood, type PropSpec } from './liveModel';
 import type { ModelRun } from './scene/unit';
 import type { StateWordSpec } from './scene/unitModel';
+import { SCENE_RESULTS } from './scene/model';
 
 /** Ein Ding, wie es gespeichert, rückgängig gemacht und als Antwort abgegeben wird. */
 export interface ThingShot {
@@ -229,6 +230,7 @@ export function compileKind(k: KindSpec, c: Compiler): KindRun {
   for (const name of [...k.edit, ...Object.keys(k.drag ?? {})]) {
     if (!props.has(name) && !k.state.some((s) => s.name === name)) c.report({ where, error: tIn(appLang(), 'pageMotion.things.notProp', { name }), source: name, at: 0 });
   }
+  if (k.scene !== null) for (const x of [...k.props, ...k.lets, ...k.state]) if (SCENE_RESULTS.has(x.name)) c.report({ where, error: tIn(appLang(), 'pageMotion.things.sceneName', { name: x.name }), source: x.name, at: 0 });
   for (const name of k.add) if (!c.kindNames.has(name)) c.report({ where: `${where}.can.add`, error: tIn(appLang(), 'pageMotion.things.noKind', { name }), source: name, at: 0 });
   return {
     spec: k,

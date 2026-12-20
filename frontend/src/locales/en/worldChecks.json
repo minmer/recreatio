@@ -606,6 +606,10 @@
     "imageNoAlt": {
       "message": "{doc}, {at}: an image without “alt” ({list}).",
       "fix": "Say in “alt” what the image shows — for learners who cannot see it and when it does not load."
+    },
+    "findingTake": {
+      "message": "{doc}, {at}: its “take” ({list}) cannot be read — the question is not a scene (form “interactive”), or the scene has no such name.",
+      "fix": "Write an expression over the scene of the finding’s question: a measured value (period(led1.i)), a part’s value (r1.R), the content of a place (s1.content.text) or a field (w2.date)."
     }
   },
   "helper": {

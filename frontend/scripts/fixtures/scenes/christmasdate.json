@@ -404,7 +404,10 @@
        "text": "Chrzest w Jordanie",
        "tray": true
       }
-     ]
+     ],
+     "allow": {
+      "connect": false
+     }
     }
    },
    "sceneTask": {

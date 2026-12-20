@@ -13,5 +13,31 @@
   "badJson": "Nie da się odczytać JSON.",
   "removeAsk": "Usunąć grafikę „{name}”?",
   "removeSays": "Żaden slajd jej nie pokazuje.",
-  "removeUsed": "Pokazuje ją slajdów: {count} — nie będą miały obrazu."
+  "removeUsed": "Pokazuje ją slajdów: {count} — nie będą miały obrazu.",
+  "kits": {
+    "title": "Zestawy scen",
+    "hint": "Zestaw mówi w JSON-ie, jakie są części i jak się zachowują — równania, stany, charakterystyki z kart katalogowych. Scena nazywa zestawy, z których korzysta; można łączyć kilka. Zestawy aplikacji można skopiować tutaj i zmienić.",
+    "shipped": "wbudowany w aplikację",
+    "own": "w tej bazie",
+    "kinds": {
+      "one": "{count} rodzaj części",
+      "few": "{count} rodzaje części",
+      "many": "{count} rodzajów części",
+      "other": "{count} rodzaju części"
+    },
+    "parts": "Części:",
+    "sources": {
+      "one": "Źródło wartości ({count})",
+      "few": "Źródła wartości ({count})",
+      "many": "Źródła wartości ({count})",
+      "other": "Źródła wartości ({count})"
+    },
+    "unverified": "(jeszcze niesprawdzone)",
+    "howToUse": "W scenie: \"world\": { \"kits\": [\"{ref}\"], \"things\": [ … ] }",
+    "json": "Zestaw (JSON)",
+    "copyHere": "Skopiuj do tej bazy",
+    "copyJson": "Kopiuj JSON",
+    "removeAsk": "Usunąć zestaw „{name}”?",
+    "removeSays": "Sceny, które go nazywają, stracą jego części."
+  }
 }

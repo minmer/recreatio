@@ -843,6 +843,8 @@ public sealed partial class AiMcpTools
         ("settings", "ustawienia"), ("kinds", "rodzaje"), ("templates", "szablony"), ("revisions", "powtórki"), ("views", "widoki"),
         ("flows", "przebiegi"), ("collections", "zbiory"), ("anchors", "wejścia"), ("forms", "formularze"),
         ("looks", "wygląd"), ("rules", "zasady"), ("values", "wartości"),
+        /* 2026-12-20 — the base's drawings and the kits of their scenes (guide-visuals, guide-kits). */
+        ("graphics", "grafiki"), ("kits", "zestawy"),
         /* 2026-12-11 (Schichten) — Medien, Odcinki, Arkusze, Zajęcia (guide-layers; knowledge-base, Teil „Warstwy"). */
         ("media", "nagrania"), ("episodes", "odcinki"), ("worksheets", "arkusze"), ("classSessions", "zajecia"),
         /* 2026-11-03 (H) — kein Abschnitt des Exports: die feste Karte jedes Krajobraz (Zellen, Bereiche, Werte — ohne Höhen). */
@@ -894,7 +896,7 @@ public sealed partial class AiMcpTools
     public static async Task<KnowledgeSetupResult> GetKnowledgeSetup(
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("Knowledge base id, name or lasting name (handle, e.g. historia); may be empty when only one knowledge base is authorized.")] string? collection = null,
-        [Description("Only one section: templates, revisions, views, flows, media, episodes, worksheets, classSessions, collections, anchors, forms, settings, kinds, looks, rules, values, landscapes, tags (Polish names work too: odcinki, arkusze, zajecia). Empty: everything when it fits, otherwise an overview.")] string? section = null,
+        [Description("Only one section: templates, revisions, views, flows, media, episodes, worksheets, classSessions, collections, anchors, forms, settings, kinds, looks, rules, values, graphics, kits (kinds of parts of scenes and how they behave), landscapes, tags (Polish names work too: odcinki, arkusze, zajecia). Empty: everything when it fits, otherwise an overview.")] string? section = null,
         [Description("With a section: how many of its items to skip (from nextOffset).")] int offset = 0,
         CancellationToken cancellationToken = default)
     {

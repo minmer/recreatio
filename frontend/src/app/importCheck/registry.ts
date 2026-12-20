@@ -14,6 +14,7 @@
  */
 
 import { t } from '../core/i18n';
+import { isObject } from '../core/jsonKit';
 import { finishCheck, thrown, type ImportCheck, type RawCheck } from './check';
 import { checkKnowledge, checkKnowledgeForms, type KnowledgeSnapshot } from './knowledge';
 import {
@@ -32,13 +33,15 @@ interface CheckContext {
   readonly packageFiles?: readonly string[];
   /** 2026-12-13 (Geschichten, S7) — die Texte der VTT-Dateien eines ZIP-Pakets (Pfad → Text): der Import liest sie in "sync". */
   readonly packageTexts?: ReadonlyMap<string, string>;
+  /** 2026-12-20 — run every scene of the document for so many seconds and say what came out (`cogita/sceneRuns.ts`). */
+  readonly run?: number;
 }
 
 type Checker = (doc: unknown, ctx: CheckContext) => RawCheck | Promise<RawCheck>;
 
 /** Format → Adapter. Die Kennungen sind die von `list_import_formats` (ohne Leitfäden und Beispiele). */
 export const CHECKERS: Readonly<Record<string, Checker>> = {
-  'knowledge-base': (doc, ctx) => checkKnowledge(doc, ctx.base, ctx.packageFiles, ctx.packageTexts),
+  'knowledge-base': (doc, ctx) => checkKnowledge(doc, ctx.base, ctx.packageFiles, ctx.packageTexts, ctx.run),
   'knowledge-forms': (doc, ctx) => checkKnowledgeForms(doc, ctx.base),
   'learn-progress': checkProgress,
   page: checkPage,
@@ -85,10 +88,14 @@ const formatOf = (id: string): string => {
   if (CHECKERS[clean] !== undefined) return clean;
   if (ALIAS[clean] !== undefined) return ALIAS[clean]!;
   if (clean.startsWith('example-work-')) return 'work-template';
-  if (clean.startsWith('scheme-') || (clean.startsWith('example-') && !clean.startsWith('example-community-'))) return 'knowledge-base';
+  if (clean.startsWith('kit-') || clean.startsWith('scheme-') || (clean.startsWith('example-') && !clean.startsWith('example-community-'))) return 'knowledge-base';
   if (clean.startsWith('example-community-')) return 'community';
   return clean;
 };
+
+/** 2026-12-20 — a kit of scenes sent alone (`kit-electronics`, copied and changed): the same as a course with this one kit. */
+const kitAlone = (format: string, doc: unknown): unknown =>
+  (format.trim().toLowerCase().startsWith('kit-') && isObject(doc) && doc.format === undefined && doc.kits === undefined ? { format: 'recreatio.cogita.course', version: 1, kits: [doc] } : doc);
 
 /**
  * DAS DOKUMENT PRÜFEN — ohne zu schreiben. `format`: eine Kennung aus `list_import_formats` (auch ein Beispiel oder ein
@@ -101,7 +108,7 @@ export async function checkImport(format: string, doc: unknown, ctx: CheckContex
   if (checker === undefined) return finishCheck(format, { errors: [t('importCheck.unknownFormat', { format, known: CHECK_FORMATS.join(', ') })] });
   let raw: RawCheck;
   try {
-    raw = await checker(doc, ctx);
+    raw = await checker(kitAlone(format, doc), ctx);
   } catch (e) {
     raw = { errors: [thrown(e)] };
   }

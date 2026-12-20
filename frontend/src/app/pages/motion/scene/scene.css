@@ -52,7 +52,7 @@
 .sc-el[data-state="open"] .sc-card { stroke-dasharray: 4 3; }
 .lv-thing.is-selected .sc-link { stroke: var(--wk-accent); }
 .lv-thing.is-link:hover .sc-link-hit { stroke: color-mix(in srgb, var(--wk-accent) 14%, transparent); }
-.lv-thing.is-link.is-selected .sc-link-hit { stroke: color-mix(in srgb, var(--wk-accent) 22%, transparent); }
+.lv-thing.is-link.is-selected .sc-link-hit { stroke: color-mix(in srgb, var(--wk-accent) 26%, transparent); stroke-width: 9px; stroke-linejoin: round; stroke-linecap: round; }
 .lv-thing.is-link:focus-visible .sc-link-hit { stroke: color-mix(in srgb, var(--wk-accent) 40%, transparent); }
 .lv-thing.is-link { cursor: pointer; }
 
@@ -146,6 +146,11 @@
 .sc-el[data-place="filled"] .sc-place { stroke-dasharray: none; stroke: var(--wk-line); }
 .sc-place-text { fill: var(--wk-muted); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .lv-thing.is-over .sc-place, .lv-thing.is-over .sc-place-card, .lv-thing.is-over .lv-hit { stroke: var(--wk-accent); stroke-width: 2.6px; fill: color-mix(in srgb, var(--wk-accent) 14%, var(--wk-surface)); }
+/* The hold of an element: its box — no thick ring, a thin frame when it is meant. */
+.lv-thing > .lv-hit.sc-hit { stroke-width: 0; }
+.lv-thing:hover > .lv-hit.sc-hit { stroke: color-mix(in srgb, var(--wk-accent) 35%, transparent); stroke-width: 1.6px; }
+.lv-thing.is-selected > .lv-hit.sc-hit, .lv-thing:focus-visible > .lv-hit.sc-hit { stroke: var(--wk-accent); stroke-width: 2px; }
+.lv-thing text { -webkit-user-select: none; user-select: none; }
 .lv-thing.is-selected .sc-place { stroke: var(--wk-accent); }
 .lv-thing.is-held { opacity: 0.85; }
 .sc-field { fill: var(--wk-surface); stroke: var(--wk-ink-2); stroke-width: 1.2px; vector-effect: non-scaling-stroke; cursor: text; }
@@ -162,7 +167,7 @@
 
 .lv-in { position: relative; }
 .sc-input { position: absolute; z-index: 2; padding: 0 var(--wk-space-2); border: 2px solid var(--wk-accent); border-radius: var(--wk-radius-sm); background: var(--wk-surface); color: var(--wk-ink); font: inherit; font-size: var(--wk-text-md); text-align: center; }
-.sc-ghost { position: fixed; left: 0; top: 0; z-index: 2000; margin: calc(-1 * var(--wk-control-h)) 0 0 calc(-1 * var(--wk-space-4)); padding: var(--wk-space-1) var(--wk-space-3); border: 1px solid var(--wk-accent); border-radius: var(--wk-radius-sm); background: var(--wk-surface); color: var(--wk-ink); font-size: var(--wk-text-sm); pointer-events: none; box-shadow: var(--wk-shadow-2, 0 2px 8px rgb(0 0 0 / 0.2)); }
+.sc-ghost { position: fixed; left: 0; top: 0; z-index: var(--wk-z-pick); margin: calc(-1 * var(--wk-control-h)) 0 0 calc(-1 * var(--wk-space-4)); padding: var(--wk-space-1) var(--wk-space-3); border: 1px solid var(--wk-accent); border-radius: var(--wk-radius-sm); background: var(--wk-surface); color: var(--wk-ink); font-size: var(--wk-text-sm); pointer-events: none; box-shadow: var(--wk-shadow-2, 0 2px 8px rgb(0 0 0 / 0.2)); }
 
 .sc-tools { display: grid; gap: var(--wk-space-2); }
 .sc-box { display: grid; gap: var(--wk-space-1); }
@@ -175,6 +180,7 @@
 .sc-deed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1) var(--wk-space-2); }
 .sc-deed-name { font-weight: 600; font-size: var(--wk-text-sm); }
 .sc-deed-ask { display: inline-flex; align-items: center; gap: var(--wk-space-2); font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
+.sc-deed-ask input { accent-color: var(--wk-accent); }
 .sc-deed-ask output { min-width: 4rem; color: var(--wk-ink); font-variant-numeric: tabular-nums; }
 .sc-check { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); }
 .sc-check-count { margin: 0; display: flex; flex-wrap: wrap; gap: 0 var(--wk-space-3); font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
@@ -196,7 +202,7 @@
 .sc-scope-plot { width: 100%; height: auto; display: block; touch-action: pan-y; }
 .sc-scope-grid { stroke: var(--wk-line); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .sc-scope-zero { stroke: var(--wk-muted); stroke-width: 1px; vector-effect: non-scaling-stroke; }
-.sc-scope-tick { fill: var(--wk-ink-2); font-size: 11px; text-anchor: middle; }
+.sc-scope-tick { fill: var(--wk-ink-2); text-anchor: middle; }
 .sc-scope-tick.is-y { text-anchor: end; dominant-baseline: central; }
 .sc-scope-line { fill: none; stroke: var(--sc-line); stroke-width: 2px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .sc-scope-cross { stroke: var(--wk-ink-2); stroke-width: 1px; vector-effect: non-scaling-stroke; }

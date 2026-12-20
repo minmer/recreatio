@@ -616,6 +616,10 @@
     "imageNoAlt": {
       "message": "{doc}, {at}: obraz bez „alt” ({list}).",
       "fix": "Napisz w „alt”, co pokazuje obraz — dla uczących się, którzy go nie widzą, i gdy się nie wczyta."
+    },
+    "findingTake": {
+      "message": "{doc}, {at}: jego „take” ({list}) nie da się odczytać — pytanie nie jest sceną (forma „interactive”) albo scena nie zna tej nazwy.",
+      "fix": "Wpisz wyrażenie ze sceny pytania tego ustalenia: wartość zmierzoną (period(led1.i)), wartość części (r1.R), zawartość miejsca (s1.content.text) albo pole (w2.date)."
     }
   },
   "helper": {

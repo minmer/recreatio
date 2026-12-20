@@ -20,7 +20,7 @@ public sealed partial class AiMcpTools
 {
     public sealed record CheckDrawingResult(
         bool Ok, string Summary, string Note, string? Collection, string? Flow, string? Step, bool? SnapshotCurrent,
-        int ProblemCount, IReadOnlyList<string> Problems, JsonNode? Layout, long Milliseconds);
+        int ProblemCount, IReadOnlyList<string> Problems, JsonNode? Layout, long Milliseconds, JsonNode? Trial = null);
 
     internal static readonly string[] DrawingDevices = ["phone", "phone-landscape", "desktop"];
 
@@ -52,7 +52,11 @@ public sealed partial class AiMcpTools
         "With question the picture stands where a card shows it (layout.place = card: as wide as the options, at most 45 % of the screen high, controls under it; " +
         "option: one of two columns of options, at most 9rem high, still — no controls). " +
         "Not laid out: things of a world, traces, motions. The same problems (without text.small; without running the simulation) appear as " +
-        "warnings of check_import for every slide with a drawing, name.builtin first.";
+        "warnings of check_import for every slide with a drawing, name.builtin first. " +
+        "Trial (only with run): the scene COMPUTED, not drawn. begin = as the learner finds it, solution = with the author's \"solved\" (a question's sceneTask.solved, or \"solved\" " +
+        "of the drawing), steps = the scene's own steps one after the other when they do something (\"do\"), 2 s each. Each run: seconds (how far it got), values (per expression: now and, " +
+        "over time, min, max, avg, period — period only when it swings), events (t, the part's id, the state it went into or left, damage), state (the whole: short, open, floating, singular or a word of the kit), " +
+        "marks (right / wrong / open for every place, field, connection, part and the order), counts, goal, problems. reachable = the solution reaches the goal with every element right AND the untouched scene does not.";
 
     [McpServerTool(Name = "check_drawing", Title = "Sprawdź układ rysunku", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [Description("Check the LAYOUT of a drawing (the \"drawing\" of a slide — a show step of a flow —, a graphic, an interactive question or a page animation) without a browser: it is laid out exactly as the app draws it, for a phone (390×844), a phone held sideways (844×390) and a desktop (1280×800), at the start values, at the minimum and maximum of every slider and toggle, after pressing every button that sets values, and for a simulation shortly after its start, halfway and at its end — started like a person starts it (its run button, or the button/toggle without which it stops at once; a looping one at t = 1 and 3 s); at most 24 value sets. It returns per device and per tested value set the boxes of every text, tick number, axis title, shape, frame and control, plus the problems: two texts overlap, a text lies on an axis title, an element leaves the drawing or its frame, more controls than fit on a phone screen with the drawing, texts under 11 px on a phone, a slide with controls and a long text (> 60 words), an own name (vars, let, sim.state, set …) that is a built-in or reserved one (name.builtin — the app drops that definition silently). The server cannot render an IMAGE (no browser) — it returns geometry; the local preview MCP (preview_drawing) shows a picture. Give the drawing as JSON (object or text) — or collection + flow (\"@name\") + step (step id) to check the drawing of a stored slide from the knowledge base's AI snapshot (with its graphic, the shown entry's field and the slide text) — or question (the data of a question with \"drawing\" or \"optionDrawings\", optionally option = n) to check the picture of a question where a card shows it, with its drawn parameters and the problem question.answerShown when the picture shows the asked value as text. Run it after writing a drawing and fix every problem before handing it over.")]
@@ -68,6 +72,8 @@ public sealed partial class AiMcpTools
         [Description("Optional values instead of the start values: {\"name\": number} (also \"time\").")] JsonElement? vars = null,
         [Description("At most so many boxes per value set (default 300, 0 = only the problems and the device summaries).")] int maxBoxes = 300,
         [Description("Language of the messages: pl (default), en or de.")] string? language = null,
+        [Description("Kits the drawing names (2026-12-20): a list of kit documents, as they stand in \"kits\" of a knowledge-base import ([{\"ref\":\"lab/led\",\"name\":…,\"kinds\":[…]}]) — a scene reaches one with \"world\": {\"kits\": [\"@lab/led\"]}. Not needed for the kits of the app (electronics, heat, solutions, concepts, board, network) nor for a kit written inside the drawing. With collection the kits stored in that base are known as well.")] JsonElement? kits = null,
+        [Description("RUN THE SCENE (2026-12-20; drawings with a world of kits — circuits, solutions, boards …): so many seconds of its own time, at most 120 — a number, or {\"seconds\": 6, \"after\": 1, \"measure\": [\"period(led1.i)\", \"c1.u\"], \"goal\": \"max(led1.i) <= 0.02\"}. after: values over time count only from there; measure: what to report (default: the scene's readouts and oscilloscopes, else what flows through and stands across every part); goal: a condition to test (default: the question's own). With question: its sceneTask gives run, after, goal and solved. The answer is in Trial; without run nothing is computed over time.")] JsonElement? run = null,
         CancellationToken cancellationToken = default)
     {
         var lang = ImportCheck.LanguageOf(language);
@@ -76,11 +82,11 @@ public sealed partial class AiMcpTools
         bool? current = null;
         if (drawing is { ValueKind: JsonValueKind.Object or JsonValueKind.String } d)
         {
-            body = $"\"drawing\":{d.GetRawText()}";
+            body = $"\"drawing\":{d.GetRawText()}" + await KitsOfAsync(collection);
         }
         else if (question is { ValueKind: JsonValueKind.Object } q)
         {
-            body = $"\"question\":{q.GetRawText()}" + (option is int n && n > 0 ? $",\"option\":{n}" : "");
+            body = $"\"question\":{q.GetRawText()}" + (option is int n && n > 0 ? $",\"option\":{n}" : "") + await KitsOfAsync(collection);
         }
         else
         {
@@ -90,6 +96,7 @@ public sealed partial class AiMcpTools
             var p = KnowledgeBaseFor(o, collection)
                 ?? throw new McpException("not_found: no knowledge base given — several (or none) are authorized. Give collection (see list_collections).");
             (body, flowName, stepId) = StepDrawingInput(p, flow, step);
+            body += KitsInput(p, kits);
             name = p.Name;
             current = p.Current;
         }
@@ -101,6 +108,7 @@ public sealed partial class AiMcpTools
             .Append(",\"devices\":").Append(JsonSerializer.Serialize(devices))
             .Append(",\"maxBoxes\":").Append(Math.Clamp(maxBoxes, 0, 2000));
         if (vars is { ValueKind: JsonValueKind.Object } v) input.Append(",\"vars\":").Append(v.GetRawText());
+        if (run is { ValueKind: JsonValueKind.Object or JsonValueKind.Number } r) input.Append(",\"run\":").Append(r.GetRawText());
         input.Append('}');
         if (input.Length > ImportCheck.MaxDocument) throw new McpException("invalid: the drawing is too large.");
 
@@ -116,12 +124,32 @@ public sealed partial class AiMcpTools
             throw new McpException($"check_failed: the layout check did not run ({e.GetType().Name}: {e.Message}).");
         }
         return DrawingResultOf(outcome.Json, name, flowName, stepId, current, outcome.Milliseconds);
+
+        /* 2026-12-20 — the kits beside a drawing: those given, then those of the base that was named. */
+        async Task<string> KitsOfAsync(string? from)
+        {
+            if (string.IsNullOrWhiteSpace(from)) return KitsInput(null, kits);
+            using var o = await OpenAsync(http, db, config, cancellationToken);
+            return KitsInput(KnowledgeBaseFor(o, from), kits);
+        }
+    }
+
+    /// <summary>2026-12-20 — the kits a scene may name: the given ones first, then those of the base (<c>setup.course.kits</c>) — as a piece of the input for the script.</summary>
+    public static string KitsInput(AiAccess.Snapshot? p, JsonElement? given)
+    {
+        var all = new List<string>();
+        if (given is { ValueKind: JsonValueKind.Array } g) all.AddRange(g.EnumerateArray().Where(k => k.ValueKind == JsonValueKind.Object).Select(k => k.GetRawText()));
+        else if (given is { ValueKind: JsonValueKind.Object } one) all.Add(one.GetRawText());
+        if (p is { } s && s.Setup.ValueKind == JsonValueKind.Object && s.Setup.TryGetProperty("course", out var c) && c.ValueKind == JsonValueKind.Object
+            && c.TryGetProperty("kits", out var own) && own.ValueKind == JsonValueKind.Array)
+            all.AddRange(own.EnumerateArray().Where(k => k.ValueKind == JsonValueKind.Object).Select(k => k.GetRawText()));
+        return all.Count == 0 ? "" : $",\"kits\":[{string.Join(',', all)}]";
     }
 
     /// <summary>
     /// Der Schritt einer gespeicherten Folie aus der Abschrift: der Ablauf (<c>setup.course.flows</c>: bleibender Name, Kennung oder
     /// Name), sein Schritt (<c>graph.nodes[].id</c>), die Grafiken der Baza und die Daten des gezeigten Eintrags (<c>of</c>/<c>explain</c>) —
-    /// als Eingabe für das Skript (<c>"step":…,"graphics":…,"entity":…</c>). Ohne Netz prüfbar (<c>Api.Tests</c>).
+    /// als Eingabe für das Skript (<c>"step":…,"graphics":…,"entity":…</c>; die Kits dazu: <see cref="KitsInput"/>). Ohne Netz prüfbar (<c>Api.Tests</c>).
     /// </summary>
     public static (string Body, string Flow, string Step) StepDrawingInput(AiAccess.Snapshot p, string flow, string step)
     {
@@ -168,13 +196,20 @@ public sealed partial class AiMcpTools
             foreach (var p in list)
                 if (p?["message"]?.GetValue<string>() is string m)
                     problems.Add(p["device"]?.GetValue<string>() is string dev ? $"[{dev}] {m}" : m);
+        /* 2026-12-20 — the scene run: its own answer beside the layout; what is wrong with it counts as a problem. */
+        JsonNode? trial = null;
+        if (layout is JsonObject whole && whole.TryGetPropertyValue("trial", out var made)) { whole.Remove("trial"); trial = made; }
+        if (trial?["problems"] is JsonArray own)
+            foreach (var p in own)
+                if (p?.GetValue<string>() is string m) problems.Add($"[run] {m}");
         var error = layout?["error"]?.GetValue<string>();
         var ok = error is null && problems.Count == 0;
         var where = step is null ? "the drawing" : $"the drawing of step „{step}” in „{flow}”";
         var summary = error is not null ? $"NOT A DRAWING — {error}"
-            : ok ? $"OK — {where} has no layout problem on the tested devices and values."
-            : $"{problems.Count} layout problem(s) in {where} — fix them and check again.";
+            : (ok ? $"OK — {where} has no layout problem on the tested devices and values."
+            : $"{problems.Count} problem(s) in {where} — fix them and check again.")
+            + (trial?["reachable"] is JsonValue reach ? reach.GetValue<bool>() ? " RUN: the solution reaches the goal." : " RUN: the task cannot be solved as written." : "");
         var note = DrawingNote + (current == false ? " STALE SNAPSHOT: the knowledge base changed after its AI snapshot was made — the stored drawing may be older." : "");
-        return new CheckDrawingResult(ok, summary, note, collection, flow, step, current, problems.Count, problems, layout, ms);
+        return new CheckDrawingResult(ok, summary, note, collection, flow, step, current, problems.Count, problems, layout, ms, trial);
     }
 }

@@ -9,5 +9,9 @@
   "connectGoal": "Any arrangement in which the condition of the task holds (every correct arrangement counts).",
   "buildGoal": "Every arrangement that fulfils the task counts — it is run from the beginning and measured.",
   "nothingToCheck": "The task has nothing to check: write a \"goal\" or give places, fields, connections or the order their own condition",
-  "noSolution": "The task has no \"solved\" — write the state in which it is solved, so that the app can check and show it"
+  "noSolution": "The task has no \"solved\" — write the state in which it is solved, so that the app can check and show it",
+  "notRun": {
+    "one": "{count} scene could not be run to its end in the time of this check: {names}. Nothing is said here about its solution — try it with check_drawing (question and run).",
+    "other": "{count} scenes could not be run to their end in the time of this check: {names}. Nothing is said here about their solutions — try them one by one with check_drawing (question and run)."
+  }
 }

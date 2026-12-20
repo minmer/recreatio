@@ -26,6 +26,7 @@ import { appLang, tIn } from '../../../core/i18n';
 import { layoutScene, type LayoutEdge, type LayoutNode, type LayoutResult, type Placed, type SpaceSpec } from './layout';
 import { run as runRules, type Rules, type RuleState } from './rules';
 import { SceneMarks } from './marks';
+import { textWidth } from '../axesLayout';
 import { corners, type Box, type Point } from './wires';
 import { Unit, type UnitIssue, type UnitPart } from './unit';
 import type { KindScene, LookMap, WorldScene } from './model';
@@ -215,6 +216,24 @@ export class SceneRun {
     return t.kind.caption === null ? '' : String(t.kind.caption.run(t.env)).trim();
   }
 
+  /** The caption in lines: where the kit breaks it ("\n"), and before it grows much wider than its element. */
+  captionLines(t: Thing): string[] {
+    const all = this.captionOf(t);
+    if (all === '') return [];
+    const fs = this.fontSize();
+    const room = Math.max((this.sceneOf(t)?.box?.[0] ?? 0) * 1.5, fs * 8);
+    const out: string[] = [];
+    for (const part of all.split('\n')) {
+      let line = '';
+      for (const word of part.split(' ').filter((w) => w !== '')) {
+        const longer = line === '' ? word : `${line} ${word}`;
+        if (line !== '' && textWidth(longer, fs) > room) { out.push(line); line = word; } else line = longer;
+      }
+      if (line !== '') out.push(line);
+    }
+    return out;
+  }
+
   /** … beside a part that stands upright (its connections leave above and below). */
   captionAt(t: Thing): { readonly x: number; readonly y: number; readonly beside: boolean } {
     const [w, h] = this.sizeOf(t);
@@ -222,6 +241,20 @@ export class SceneRun {
     const y = toNum(t.env.y);
     const beside = t.kind.spec.shapes.length > 0 && this.quarters(t) % 2 === 1;
     return beside ? { x: x + w / 2 + this.fontSize() * 0.2, y, beside } : { x, y: y + h / 2 + this.fontSize() * 0.7, beside };
+  }
+
+  /** Where the word of its state stands (the middle of the pill): under it and its caption — beside a part that stands upright. */
+  stateAt(t: Thing, words: string): { readonly x: number; readonly y: number } {
+    const fs = this.fontSize();
+    const lines = this.captionLines(t).length;
+    const [w, h] = this.sizeOf(t);
+    const x = toNum(t.env.x);
+    const y = toNum(t.env.y);
+    if (!this.captionAt(t).beside) return { x, y: y + h / 2 + fs * (lines === 0 ? 0.95 : 1.05 + 1.15 * lines) };
+    const half = (words.length * fs * 0.58 + fs * 0.9) / 2;
+    const right = x + w / 2 + fs * 0.3 + half;
+    const frame = this.frameBox;
+    return { x: right + half > frame.x + frame.w ? x - w / 2 - fs * 0.3 - half : right, y: lines === 0 ? y : y + fs * (0.85 + 0.6 * lines) };
   }
 
   /** The fields of an element as they stand: where (the middle), how large, what is written there. */
@@ -257,8 +290,32 @@ export class SceneRun {
     if (placed?.rect !== undefined) return [placed.rect.w, placed.rect.h];
     if (t.kind.spec.shapes.length > 0) return this.quarters(t) % 2 === 1 ? [box[1], box[0]] : box;
     const fs = this.fontSize();
+    /* A place with ports turned upright stands upright, as the part in it will. */
+    if (sc?.slot != null && this.quarters(t) % 2 === 1) return [box[1], box[0]];
     const w = Math.max(box[0], this.textOf(t).length * fs * 0.56 + fs * 1.4);
-    return [w, Math.max(box[1], fs * 2.2)];
+    /* What lies in a place is never wider than the place. */
+    const place = t.place;
+    const room = place === null || place.kind.spec.shapes.length > 0 ? Infinity
+      : this.sizeOf(place)[0] - ((this.sceneOf(place)?.fields.length ?? 0) > 0 ? fs * 1.1 : fs * 0.35);
+    return [Math.min(w, Math.max(room, fs * 2)), Math.max(box[1], fs * 2.2)];
+  }
+
+  /** The words of a card as they fit on it: on one line, else on two, else smaller. */
+  cardWords(t: Thing): { readonly lines: readonly string[]; readonly size: number } {
+    const fs = this.fontSize();
+    const all = this.textOf(t);
+    const [w, h] = this.sizeOf(t);
+    const room = w - fs * 0.5;
+    const share = (lines: readonly string[]) => Math.min(1, room / Math.max(...lines.map((l) => textWidth(l, fs, 600)), 1));
+    const one = share([all]);
+    if (one >= 0.92 || !all.includes(' ') || h < fs * 2.1) return { lines: [all], size: fs * Math.max(0.6, one) };
+    const parts = all.split(' ');
+    let best: readonly string[] = [all];
+    for (let i = 1; i < parts.length; i += 1) {
+      const lines = [parts.slice(0, i).join(' '), parts.slice(i).join(' ')];
+      if (share(lines) > share(best)) best = lines;
+    }
+    return { lines: best, size: fs * Math.max(0.6, Math.min(share(best), best.length > 1 ? 0.95 : 1)) };
   }
 
   /** The ports of an element where they stand now. */
@@ -665,8 +722,15 @@ export class SceneRun {
     for (const [name, n] of counts) if (this.global[name] !== n) { this.global[name] = n; this.world.touch(name); }
     if (this.global.damaged !== damaged) { this.global.damaged = damaged; this.world.touch('damaged'); }
     if (this.hasRules && this.spec.unit!.rules.transitions.length > 0) return;
-    const overall = (['short', 'singular', 'floating', 'open'] as const).find((kind) => this.issues.some((i) => i.kind === kind)) ?? '';
+    /* "Open — nothing flows" of the whole only when really nothing flows: one loose branch beside a working one says nothing. */
+    const overall = (['short', 'singular', 'floating', 'open'] as const).find((kind) => this.issues.some((i) => i.kind === kind) && (kind !== 'open' || !this.flows())) ?? '';
     if (this.global.state !== overall) { this.global.state = overall; this.world.touch('state'); }
+  }
+
+  /** Does anything flow anywhere (more than the rounding of the computation)? */
+  private flows(): boolean {
+    const least = new Map((this.spec.unit?.domains ?? []).flatMap((d) => (d.through === null ? [] : [[d.through.name, d.through.scale] as const])));
+    return this.world.ordered().some((t) => !t.tray && (t.kind.model?.branches ?? []).some((b) => Math.abs(toNum(t.env[b.through])) > 1e-4 * (least.get(b.through) ?? 1)));
   }
 
   /** What a part has from computing (its quantities, the words for its states) back to the beginning: a part as good as new. */
@@ -787,7 +851,7 @@ export class SceneRun {
   }
 
   /** The word and tone of a state: what the part's kind says, else what the kits and the world say — `null`: only the app has a word. */
-  stateWord(value: string, t: Thing | null): { readonly label: string; readonly tone: Tone } | null {
+  stateWord(value: string, t: Thing | null): { readonly label: string; readonly tone: Tone; readonly quiet?: boolean } | null {
     return t?.kind.spec.scene?.states.find((s) => s.name === value) ?? this.spec.unit?.states[value] ?? null;
   }
 

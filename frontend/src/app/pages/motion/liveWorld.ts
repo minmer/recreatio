@@ -366,7 +366,8 @@ export class World {
     this.slots = this.scene?.computes === true ? [] : this.preorder.flatMap((t) => t.kind.state.map((s) => ({ thing: t, name: s.name, rate: s.rate })));
     this.global.nthings = this.preorder.length;
     ({ order: this.order, dynOrder: this.dynOrder, stageOrder: this.stageOrder } = sortLets({ preorder: this.preorder, roots: this.roots, byId: this.byId }, this.report));
-    const shape = this.preorder.map((t) => `${t.id}:${t.kind.spec.name}:${t.parent?.id ?? ''}`).join('|');
+    /* 2026-12-20 — in a scene also what lies in the box and what lies in which place: the drawing has other parts then, in another order. */
+    const shape = this.preorder.map((t) => `${t.id}:${t.kind.spec.name}:${t.parent?.id ?? ''}${t.tray ? ':box' : t.place === null ? '' : `:${t.place.id}`}`).join('|');
     if (shape !== this.shape) { this.shape = shape; this.version += 1; }
     this.everything = true;
     this.markCan();
@@ -1117,6 +1118,11 @@ export class World {
   /** 2026-10-18 — wie ein Ding heisst: die Art und, was ihr `brief` sagt („Ciężarek 2 kg") — sonst seine Kennung. */
   title(t: Thing): string {
     const brief = t.kind.brief === null ? '' : String(t.kind.brief.run(t.env)).trim();
+    /* In a scene its words or its values say which one is meant — the letters of its id say nothing to a learner. */
+    if (brief === '' && this.scene !== null) {
+      const words = this.scene.textOf(t);
+      return [t.kind.spec.label, words !== t.kind.spec.label ? words : this.scene.captionLines(t).join(' ')].filter((w) => w !== '').join(' ');
+    }
     return `${t.kind.spec.label} ${brief === '' ? t.id : brief}`;
   }
 

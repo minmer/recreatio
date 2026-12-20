@@ -132,7 +132,7 @@ export function mergeKits(value: unknown): Merged {
     if (typeof raw === 'string') ask(raw.trim());
     else if (isObject(raw)) kits.push({ name: text(raw.ref) || text(raw.name) || `${kits.length + 1}`, kit: inWords(raw) as Doc });
   }
-  if (kernel.type === 'network') ask('network');
+  if (kernel.type === 'network') ask('network'); // i18n-ignore: the name of a kit
 
   const own = inWords(isObject(world.unit) ? world.unit : {}) as Doc;
   const unit: Doc = {};

@@ -398,7 +398,8 @@
     "builtins": "Eingebaute Namen: {list} — t: Simulationszeit (s), time: Zeit seit dem Zeigen der Zeichnung (s; Bewegung ohne Simulation, z. B. \"y\": \"=sin(2*time)\"), step: die Stelle in einer Präsentationsszene (0 an ihrem Anfang, 1 nach dem ersten Schritt, dazwischen fließend — zum Aufdecken), i/n: Nummer der Kopie und wie viele Kopien, u: Verlauf einer Kurve, px/py: der Finger beim Ziehen; edits: wie viele Änderungen in der Welt, nthings: wie viele Dinge; held: 1, solange die Zeichnung für die Vorhersage steht, tries: wie oft geprüft wurde; in einem Ding can: 1, wenn die Person es ändern darf.",
     "reserved": "Vergeben — nie ein eigener Name (vars, let, sim.state, set, props, controls var): die eingebauten Namen oben, was jedes Ding einer Welt von sich weiss {things} (ausserhalb einer Welt unbekannte Namen), die Mengen {sets} und die Beziehungen {relations}. Eine Definition mit einem solchen Namen fällt wortlos weg (check_drawing meldet sie als name.builtin).",
     "light": "Damit die Zeichnung leicht bleibt (Telefon): bis etwa 300 Elemente, kein \"blur\"/\"glow\" auf vielen Elementen, \"dt\" 0.001–0.005, immer \"until\" oder ein Ereignis mit \"stop\", höchstens 4–6 Bedienelemente. Die Zeichnung rechnet nur, wenn sich etwas ändert, und steht, wenn sie nicht sichtbar ist.",
-    "physics": "Physik — Muster: Wurf (x, y, vx, vy; \"rate\" vy: \"-g\"), Pendel (th, om; om: \"-g/L*sin(th)\"), Feder (x, v; v: \"-k/m*x - c*v\"), schiefe Ebene (a = g*(sin − μ·cos)), Stoß (ein Ereignis, \"set\" beider Geschwindigkeiten zugleich), Brechung (let: Winkel aus asin(n1/n2*sin)), Welle (\"plot\" mit \"fn\" von u und time)."
+    "physics": "Physik — Muster: Wurf (x, y, vx, vy; \"rate\" vy: \"-g\"), Pendel (th, om; om: \"-g/L*sin(th)\"), Feder (x, v; v: \"-k/m*x - c*v\"), schiefe Ebene (a = g*(sin − μ·cos)), Stoß (ein Ereignis, \"set\" beider Geschwindigkeiten zugleich), Brechung (let: Winkel aus asin(n1/n2*sin)), Welle (\"plot\" mit \"fn\" von u und time).",
+    "sceneKits": "  BAUSÄTZE (2026-12-20): \"world\": { \"kits\": [\"electronics\"], \"things\": [{ \"id\": \"r1\", \"kind\": \"resistor\", \"R\": 150, \"x\": 160, \"y\": 40 }, …] } — die Arten, ihre Gleichungen und ihre Bilder kommen aus Bausätzen (mitgeliefert: electronics, heat, solutions, concepts, board, network; eigene stehen in \"kits\" oben im Dokument und heißen \"@ref\"). Weitere Schlüssel einer solchen Szene: \"parts\" (der Teilekasten: true oder [{ \"kind\", \"label\", \"set\", \"values\", \"times\", \"count\" }]), \"scopes\" (bis zu drei Kurven über der Zeit), \"time\" ({ \"step\", \"speed\", \"auto\" }), \"marks\" (\"live\"|\"check\"|\"submit\"|\"off\" — wann richtig und falsch erscheinen), \"wanted\" (die Verbindungen, die es geben soll), \"actions\", \"rules\"; an einem Ding \"tray\", \"place\", \"accept\", \"check\", \"fields\", \"lock\"; in einem Schritt \"do\" (was der Lehrer tut), \"pace\", \"run\". Alles mit ganzen Beispielen: guide-kits."
   },
   "prompt": {
     "intro": "Erstelle das JSON einer Zeichnung zum Anfassen für das Modul „Animation“ in REcreatio (Seite oder Präsentation; dieselbe Zeichnung kann eine Frage in Cogita sein).",
@@ -461,7 +462,8 @@
     "notOwn": "„{name}“ ist weder Eigenschaft noch Zustand der Art „{kind}“",
     "notProp": "„{name}“ ist keine Eigenschaft dieser Art",
     "noKind": "es gibt keine Art „{name}“",
-    "cycle": "berechnete Werte hängen im Kreis voneinander ab — sie werden in der Reihenfolge der Liste berechnet"
+    "cycle": "berechnete Werte hängen im Kreis voneinander ab — sie werden in der Reihenfolge der Liste berechnet",
+    "sceneName": "der Name „{name}“ gehört der Szene, sie schreibt ein Ergebnis hinein – nenne den Wert anders"
   },
   "build": {
     "handle": "Griff — ziehen",
@@ -572,5 +574,13 @@
   "unit": {
     "equations": "Die Recheneinheit des Baukastens hat {unknowns} Unbekannte, aber {equations} Gleichungen ({part}) — jede Unbekannte braucht genau eine Gleichung.",
     "noSolution": "Die Gleichungen haben bei t = {t} s keine Lösung — es bleiben die Werte von davor."
+  },
+  "kitCheck": {
+    "notObject": "ein Kit ist ein Objekt: { \"ref\", \"name\", \"kinds\": [ … ] }",
+    "noKinds": "nichts darin: keine Arten von Teilen (\"kinds\"), keine Verhaltensweisen (\"models\", \"rules\"), nichts, was andere Kits ergänzt (\"extend\")",
+    "noSources": "das Kit bringt gemessene Werte mit (Kurven, Konstanten), nennt aber keine Quelle (\"sources\")",
+    "noName": "kein \"ref\" – eine Szene kann nur ein Kit nennen, das einen Namen hat",
+    "shippedName": "das Kit heißt wie eines, das mit der App kommt – eine Szene erreicht deines nur als \"@{name}\"; gib ihm besser einen eigenen Namen",
+    "line": "Kit „{kit}“: {problem}"
   }
 }

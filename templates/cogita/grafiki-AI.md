@@ -716,20 +716,22 @@ Sakramenty
 
 Schemat z podręcznika (komórka z podpisami, obwód, cykl, przekrój skał, sieć pojęć, drzewo, skala czasu) to **scena**: `"world"` rysunku z kilkoma słowami więcej. To nie jest drugi silnik: elementy to rzeczy świata (rodzaje, własności, `can`, `lock`), połączenia to rzeczy rodzaju `link`. Scena działa w trzech miejscach: w kroku "show" i w module „Animacja”, w pytaniu `"form": "interactive"` (z zadaniem `"sceneTask"`) i w wyjaśnieniu po odpowiedzi. Wszystko jest opcjonalne; stare rysunki działają jak dawniej.
 
-**Sześć warstw.** (1) Elementy — kształty, napisy, własności i **porty** (miejsca zaczepienia). (2) Połączenia — przewód, rura, wiązanie, strzałka „z tego wynika”, strzałka + albo −; które porty wolno łączyć, mówi rodzaj. (3) Przestrzeń — co znaczy położenie: `free`, `ring`, `grid`, `strip`, `levels`, `layers`, `tree`, `radial`, `flow`. (4) Jądro (opcjonalne) — `network` (obwód, woda, ciepło: każdej linii wychodzi natężenie ze znakiem) albo `rules` (stany, przekształcenia „z A i B powstaje C”, daty). (5) Wygląd — stały język wizualny: kropki płyną z prędkością natężenia, kolor i grubość z wartości, liczba przy elemencie, napis stanu, objaśnienie po stuknięciu. (6) Sekwencja — `steps`: co widać, co podświetlone, dokąd leci kamera.
+**Sześć warstw.** (1) Elementy — kształty, napisy, własności i **porty** (miejsca zaczepienia). (2) Połączenia — przewód, rura, wiązanie, strzałka „z tego wynika”, strzałka + albo −; które porty wolno łączyć, mówi rodzaj. (3) Przestrzeń — co znaczy położenie: `free`, `ring`, `grid`, `strip`, `levels`, `layers`, `tree`, `radial`, `flow`. (4) Obliczenia (opcjonalne) — z **zestawów** (`"kits"`): równania części, zmiany w czasie, stany z granicami, reguły „z A i B powstaje C”. Aplikacja nie zna żadnego przedmiotu; wszystko, jak część się zachowuje, stoi w zestawie zapisanym w JSON — także w tych dołączonych do aplikacji. (5) Wygląd — stały język wizualny: kropki płyną z prędkością natężenia, kolor i grubość z wartości, liczba przy elemencie, napis stanu, objaśnienie po stuknięciu. (6) Sekwencja — `steps`: co widać, co podświetlone, dokąd leci kamera.
 
-**Trzy poziomy pisania.** **Zestaw** (kit): rodzaje elementów i połączeń z regułami. **Scena**: które elementy stoją gdzie, co stałe, co wolne, kroki. **Zadanie**: cel jako warunek na STANIE sceny (nie na pikselach), więc zalicza się każde poprawne rozwiązanie, nie tylko autora. Autor może przypiąć każdy element (`x`, `y`) — układ obchodzi przypięte.
+**Zestawy — najpierw przewodnik `guide-kits`.** Obwody, roztwory, ciepło, mapa pojęć z miejscami i datami, tabela na tablicy: `"world": {"kits": ["electronics"], "things": […]}` i rodzaje już są (dołączone: `electronics`, `heat`, `solutions`, `concepts`, `board`, `network`). Tam też: jak napisać własny zestaw, czas, uszkodzenia, pudełko z częściami, pola do wpisania, dobrze/źle przy każdym elemencie, zadanie `build`, pięć całych przykładów. Ten rozdział opisuje to, co wspólne wszystkim formom: przestrzeń, wygląd, kroki, podpisy.
+
+**Trzy poziomy pisania.** **Zestaw** (kit): rodzaje elementów i połączeń z równaniami i regułami. **Scena**: które elementy stoją gdzie, co stałe, co wolne, kroki. **Zadanie**: cel jako warunek na STANIE sceny (nie na pikselach), więc zalicza się każde poprawne rozwiązanie, nie tylko autora. Autor może przypiąć każdy element (`x`, `y`) — układ obchodzi przypięte.
 
 **Klucze** (wszystkie opcjonalne):
 
 - rodzaj (`world.kinds[]`): `ports` `[{"name","x","y","sort","max"}]` (`max`: ile połączeń bierze port; bez portów element jest jednym portem), `box` `[w,h]` (element bez `shapes` to karta z `text`), `net` `{"type": "source"|"resistor"|"lamp"|"switch"|"ammeter"|"voltmeter"|"wire"|"currentSource", "value", "r", "a", "b"}` (element jako gałąź sieci), `link` `{"sort": "wire"|"pipe"|"bond"|"arrow"|"plus"|"minus"|"relation", "pairs": [["biegun","biegun"]]}` (ten rodzaj to połączenie), `can` plus `"connect": true` (uczący się łączy) i `"drag": true` (przesuwa; w `ring`, `grid`, `layers` — zmienia kolejność);
 - rzecz (`world.things[]`): `a`, `b` — końce połączenia (`"id.port"` albo `"id"`), `text` (słowa elementu), `data` (np. `{"date": "0030-03-25"}`, `{"role": "station"}`), `x`, `y` (przypięcie), `parent` (zagnieżdżenie: odcinki skali, drzewo); własności układu `value`, `from`, `to`, `row`, `col`, `order` muszą być zadeklarowane w `props` rodzaju;
-- świat: `space` `{"kind", "box": [x,y,w,h], "gap", "rows", "cols", "axis": {"min","max"}, "circular", "direction": "down"|"right"}`, `kernel` (`{"type": "network", "units": {"through": "A", "across": "V"}}` albo `{"type": "rules", "transitions", "transforms", "states"}`), `look` (`flow`, `color` `{scheme, legend}`, `width`, `number` `{unit, digits}` — każde z `value`, `min`, `max`, `on`), `callouts` `[{"id","to","at":[x,y],"text","blank":true,"show"}]` (linie wskazujące; `blank` — puste pole na kartę), `cards` `[{"id","text"}]`, `history` `[{"value","label","unit"}]`, `allow.connect: false`, `steps` `[{"show":[ids],"hide":[ids],"highlight":[ids],"focus":id|[ids],"zoom","say","compare":{"a":{"label","set"},"b":{…}}}]`;
+- świat: `space` `{"kind", "box": [x,y,w,h], "gap", "rows", "cols", "axis": {"min","max"}, "circular", "direction": "down"|"right"}`, `kits` (zestawy), `kernel` — krótki zapis z 18 XII, nadal dobry: `{"type": "network", "units": {"through": "A", "across": "V"}}` znaczy zestaw „network” dla rodzajów z `net`, `{"type": "rules", "transitions", "transforms", "states"}` — reguły samej sceny, `look` (`flow`, `color` `{scheme, legend}`, `width`, `number` `{unit, digits}` — każde z `value`, `min`, `max`, `on`), `callouts` `[{"id","to","at":[x,y],"text","blank":true,"show"}]` (linie wskazujące; `blank` — puste pole na kartę), `cards` `[{"id","text"}]`, `history` `[{"value","label","unit"}]`, `allow.connect: false`, `steps` `[{"show":[ids],"hide":[ids],"highlight":[ids],"focus":id|[ids],"zoom","say","compare":{"a":{"label","set"},"b":{…}},"do":{…},"pace":0.5,"run":true}]` (`do` — co nauczyciel robi w tym kroku: łączy, kładzie, przelewa, ustawia; `pace` — tempo czasu; `run` — czy czas płynie), `parts` (pudełko z częściami), `scopes` (wykresy w czasie), `wanted` i `marks` (co dobrze, a co źle i kiedy to widać) — te cztery opisuje `guide-kits` §5;
 - rysunek: `at` — krok, od którego scena zaczyna (w kroku "show": `"set": {"at": 2}`).
 
-Jądro zapisuje w każdej rzeczy `through` (natężenie ze znakiem), `across` (spadek a→b), `reading` (odczyt miernika), `level`, `power`, `state` (`short`, `open`, `floating` albo stan jądra regułowego); te nazwy czytają wyrażenia, reguły, cele i `look`. Zła scena nie wywraca niczego: zwarcie, element do niczego niepodłączony i rozwarcie to **stany** z napisem, a `check_drawing` i `check_import` zgłaszają je jako `scene.net.*`, a jeszcze `scene.port.*`, `scene.link.*`, `scene.layout`, `scene.step.unknown`, `scene.text.overlap` / `scene.text.cut` (przy KAŻDYM kroku i położeniu kamery, na telefonie). Scena, w której uczący się ma dołączać, nie jest za to karana za niedokończenie (otwarty obwód na starcie); z `"allow": {"connect": false}` jest.
+Obliczenia zapisują w każdej rzeczy `through` (natężenie ze znakiem), `across` (spadek a→b), `reading` (odczyt miernika), `level`, `power`, `state` (`short`, `open`, `floating` albo stan z reguł); te nazwy czytają wyrażenia, reguły, cele i `look`. Zła scena nie wywraca niczego: zwarcie, element do niczego niepodłączony i rozwarcie to **stany** z napisem, a `check_drawing` i `check_import` zgłaszają je jako `scene.net.*`, a jeszcze `scene.port.*`, `scene.link.*`, `scene.layout`, `scene.step.unknown`, `scene.text.overlap` / `scene.text.cut` (przy KAŻDYM kroku i położeniu kamery, na telefonie). Scena, w której uczący się ma dołączać, nie jest za to karana za niedokończenie (otwarty obwód na starcie); z `"allow": {"connect": false}` jest.
 
-**Zadania** (pytanie `"form": "interactive"` + klucz `"sceneTask"`; ocena po STANIE przez jądro, grupa pytania jest grupą dowodu jak przy każdym pytaniu):
+**Zadania** (pytanie `"form": "interactive"` + klucz `"sceneTask"`; ocena po obliczonym STANIE, grupa pytania jest grupą dowodu jak przy każdym pytaniu):
 
 | `kind` | Uczący się | Klucze | Dobrze, gdy |
 | --- | --- | --- | --- |
@@ -737,11 +739,12 @@ Jądro zapisuje w każdej rzeczy `through` (natężenie ze znakiem), `across` (s
 | `error` | stuka błędną część | `"answer"` jak wyżej | to samo |
 | `label` | kładzie karty z nazwami na puste pola (`callouts` z `blank`) | `"cards": {"c_a": "k_a"}` (pole → karta albo lista kart) | każde wymienione pole ma dobrą kartę (część = dobre/wszystkie) |
 | `order` | układa elementy (przeciąga w `ring`, `layers`, `grid`) | `"order": [ids]`, `"orders"` (inne dobre kolejności), `"cyclic": true` (pierścień: dowolny obrót), `"of": [ids]` | wskazane elementy stoją w dobrej kolejności |
-| `connect` | rysuje albo usuwa połączenia | `"goal"`: wyrażenie na wartościach jądra (zalicza każdy poprawny obwód) i/albo `"edges": [{"a","b","sort","sign","kind"}]` | cel jest spełniony po obliczeniu jądra i/albo dodane połączenia to dokładnie `edges` |
+| `connect` | rysuje albo usuwa połączenia | `"goal"`: wyrażenie na obliczonych wartościach (zalicza każdy poprawny obwód) i/albo `"edges": [{"a","b","sort","sign","kind"}]` | cel jest spełniony po obliczeniu i/albo dodane połączenia to dokładnie `edges` |
+| `build` | wszystko, na co pozwala scena: bierze części z pudełka, łączy, kładzie karty na miejsca, wpisuje, przelewa, ustawia | `"goal"` (także o czasie: `between(period(led1.i), 0.8, 1.2)`), `"run"`, `"after"` (sekundy symulacji), `"solved"` | po `run` sekundach od początku cel jest spełniony i każdy element z własnym warunkiem (`accept`, `check`, `wanted`, `order`) jest dobry — opis: `guide-kits` §6 |
 
 Każde zadanie przyjmuje `"solved": {"connect": [{"kind","a","b"}], "remove": [ids]}` (jak autor buduje rozwiązanie — do wyjaśnienia i sprawdzenia) i `"explain": "@nazwa"` (nazwana scena do wyjaśnienia; te same `id` co w scenie pytania). W wyjaśnieniu scena pokazuje stan z rozwiązaniem, a jeśli uczący się coś zbudował, ułożył albo podpisał — jego wersję i poprawną obok siebie, z zaznaczonymi różnicami. Przy zadaniu `connect` pisz `abs(…)` tam, gdzie amperomierz można odwrócić; przy `order` kolejność startowa to kolejność rzeczy w scenie (rozwiń ją w złej kolejności; rzeczy z `can: {"drag": true}`).
 
-**Jak pisać.** Pytanie `interactive` niesie scenę w `"drawing"` jako obiekt; nazwanej grafiki (`"drawing": "@nazwa"`) pytanie jeszcze NIE czyta — scena pytania stoi w nim w całości (do wyjaśnienia możesz wskazać `"explain": "@nazwa"`). Teksty po polsku, kolor tylko z napisem (stan to kolor i słowo), nic mniejszego niż 11 px na 330 px szerokości. Przed oddaniem: `check_drawing` z kluczem `question` (sprawdza też stan rozwiązania) albo ze sceną, a w kluczu `solved` rozwiązanie zadania.
+**Jak pisać.** Pytanie `interactive` niesie scenę w `"drawing"`: jako obiekt albo jako `"@nazwa"` grafiki bazy (także `{"graphic": "@nazwa", "set": {…}}`) — jedna scena dla slajdu, pytania i wyjaśnienia (`"explain": "@nazwa"`). Teksty po polsku, kolor tylko z napisem (stan to kolor i słowo), nic mniejszego niż 11 px na 330 px szerokości. Przed oddaniem: `check_drawing` z kluczem `question` (sprawdza też stan rozwiązania) albo ze sceną, a w kluczu `solved` rozwiązanie zadania; gdy scena liczy w czasie — z `"run": sekundy` (odpowiedź mówi, co zmierzono, co się zepsuło i czy rozwiązanie osiąga cel).
 
 ### Pięć zestawów (zapisane i sprawdzone)
 
@@ -771,19 +774,19 @@ Każdy z poniższych bloków przeszedł `check_drawing` (telefon, każdy krok) i
 
 <!--scene-question:cell/1-->
 
-**Zestaw 5: sieć pojęć — data Bożego Narodzenia** (jądro `rules`: śmierć → poczęcie tego samego dnia → „+ 9 miesięcy” → 25 XII / 6 I → późniejsze święto; `dates` liczą daty kalendarzem, także przez granicę roku; kamera leci od węzła do węzła, a każdy krok pokazuje tylko to, co mieści się w jego widoku).
+**Zestaw 5: sieć pojęć — data Bożego Narodzenia** (reguły `rules`: śmierć → poczęcie tego samego dnia → „+ 9 miesięcy” → 25 XII / 6 I → późniejsze święto; `dates` liczą daty kalendarzem, także przez granicę roku; kamera leci od węzła do węzła, a każdy krok pokazuje tylko to, co mieści się w jego widoku).
 
 <!--scene:christmas/derivation-->
 
 ### Siedemnaście form
 
-Forma to **ustawienie**: stała przestrzeń, jądro i wygląd, które autor wypełnia elementami przedmiotu. Aplikacja nie zna przedmiotów. Poniżej: przestrzeń, jądro, wygląd i najmniejszy zapis (albo zestaw, który ją pokazuje).
+Forma to **ustawienie**: stała przestrzeń, sposób działania i wygląd, które autor wypełnia elementami przedmiotu. Aplikacja nie zna przedmiotów. Poniżej: przestrzeń, działanie (zestaw albo reguły), wygląd i najmniejszy zapis (albo zestaw, który ją pokazuje).
 
 #### A. Obraz: położenie w obrazie to położenie prawdziwe
 
 ### Forma 1: opisana budowa (komórka, mikroskop, przeciwciało, oko, zamek)
 
-Przestrzeń `free` (części przypięte `x`, `y`), jądra brak; części się podświetlają (`highlight`), nazwy stoją na liniach wskazujących (`callouts`). Zadania `point`, `label`, `error`. Wzór: zestaw 4.
+Przestrzeń `free` (części przypięte `x`, `y`), bez zestawu; części się podświetlają (`highlight`), nazwy stoją na liniach wskazujących (`callouts`). Zadania `point`, `label`, `error`. Wzór: zestaw 4.
 
 ### Forma 2: przekrój i profil (warstwy skał, profil gleby, góra z cieniem opadowym)
 
@@ -812,7 +815,7 @@ To rysunek z kształtów i symulacji, nie scena: `frame` ze skalą, strzałki, `
 
 ### Forma 5: obraz cząstek (woda i lód, sól stała i rozpuszczona, strącanie AgCl, gaz w kolbie)
 
-Jeszcze nieobsługiwana jako scena (reguły między cząstkami i ruch to później). Dziś działa: rysunek z `repeat` (wiele kopii kształtu) i `sim`, albo moduły stron `particles` i `lab2d` — tylko na stronie, nie w pytaniu. Rysunek stały („cząstki w lodzie”) ułóż kształtami; nie obiecuj ruchu ani reakcji.
+Ruch cząstek jeszcze nieobsługiwany jako scena. Co się z nimi dzieje jako z całością (ilości, odczyn, barwa, ciepło), pokazuje zestaw `solutions` (`guide-kits` 8.3); „z jonów powstaje osad” to reguły zestawu (`rules`). Dziś działa: rysunek z `repeat` (wiele kopii kształtu) i `sim`, albo moduły stron `particles` i `lab2d` — tylko na stronie, nie w pytaniu. Rysunek stały („cząstki w lodzie”) ułóż kształtami; nie obiecuj ruchu ani reakcji.
 
 ### Forma 6: wzór strukturalny i mechanizm (nukleotydy, aminokwasy, deaminacja cytozyny)
 
@@ -899,7 +902,7 @@ Wielkości jako karty, połączenia `plus` i `minus` (znak widać na strzałce: 
 
 ### Forma 11: sieć przepływów (obwód, rury z wodą, ciepło, krwiobieg, sieć komputerowa, łańcuch transportu elektronów)
 
-Przestrzeń `free` albo `flow`, jądro `network`: elementy mają `net` (`source`, `resistor`, `lamp`, `switch`, `ammeter`, `voltmeter`, `wire`, `currentSource`), a jądro rozwiązuje całą sieć naraz (węzły) i daje każdej linii natężenie ZE ZNAKIEM; woda, ciepło i dane to ta sama sieć z innymi `units` i `labels`. Wygląd: kropki płyną z prędkością natężenia i w stronę znaku, stoją przy zerze; kolor i grubość z wartości; liczba przy elemencie; napis stanu (zwarcie, rozwarcie, niepodłączony element). Wzór: zestaw 1. Inne jednostki:
+Przestrzeń `free` albo `flow`. Obwód elektryczny — zestaw `electronics` (`guide-kits`): prąd stały i przemienny, kondensatory, dioda, tranzystor, uszkodzenia. Prosta sieć rysowana samemu — krótki zapis `kernel: network`: elementy mają `net` (`source`, `resistor`, `lamp`, `switch`, `ammeter`, `voltmeter`, `wire`, `currentSource`), a jądro rozwiązuje całą sieć naraz (węzły) i daje każdej linii natężenie ZE ZNAKIEM; woda, ciepło i dane to ta sama sieć z innymi `units` i `labels`. Wygląd: kropki płyną z prędkością natężenia i w stronę znaku, stoją przy zerze; kolor i grubość z wartości; liczba przy elemencie; napis stanu (zwarcie, rozwarcie, niepodłączony element). Wzór: zestaw 1. Inne jednostki:
 
 ```json part
 {"kernel": {"type": "network", "units": {"through": "l/s", "across": "bar"}, "labels": {"through": "Przepływ", "across": "Ciśnienie"}},
@@ -924,7 +927,7 @@ Przestrzeń `tree` (poziomy od korzenia; `parent` albo pierwsze połączenie do 
 
 ### Forma 17: sieć pojęć i wyprowadzenie (mapa myśli, mapa pojęć, data Bożego Narodzenia)
 
-Przestrzeń `radial` (wokół węzła `data.role: "centre"`) albo `free`, połączenia `relation` z nazwą („z tego wynika”, „jest częścią”); element bez portów jest jednym portem. Zwykle bez jądra; tam, gdzie potrzeba sprawdzenia, jądro `rules` (daty: „+ 9 miesięcy”). Kamera leci od węzła do węzła. Wzór: zestaw 5. Zadania `connect` (`edges` z `kind`), `error`, `point`.
+Przestrzeń `radial` (wokół węzła `data.role: "centre"`) albo `free`, połączenia `relation` z nazwą („z tego wynika”, „jest częścią”); element bez portów jest jednym portem. Sam pokaz nie potrzebuje obliczeń; tam, gdzie uczący się ma kłaść karty i wpisywać daty, zestaw `concepts` (`guide-kits` 8.4), a do wyprowadzenia krok po kroku reguły (daty: „+ 9 miesięcy”). Kamera leci od węzła do węzła. Wzór: zestaw 5. Zadania `connect` (`edges` z `kind`), `error`, `point`.
 
 #### C. Oś: położenie jest wielkością
 
@@ -967,7 +970,7 @@ Przestrzeń `levels`: jedna pionowa wielkość (`value` w górę, kolumny z `col
 
 ### Forma 16: siatka (kwadrat Punnetta, układ okresowy, tablica kodonów, tabela porównawcza)
 
-Przestrzeń `grid` (`rows`, `cols`; komórka ma `row` i `col`, bez nich następna wolna), komórki to elementy z `text`. Komórki wypisz wprost; liczenie komórek z reguły (np. krzyżówka z rodziców) to przekształcenia jądra `rules` z `make` — działa, ale nie ma jeszcze gotowego wzoru. Dwie rzeczy w jednej komórce zgłasza `scene.layout` (`grid.cellTaken`). Prostą tabelę zapisz tabelą z §1.
+Przestrzeń `grid` (`rows`, `cols`; komórka ma `row` i `col`, bez nich następna wolna), komórki to elementy z `text`. Komórki wypisz wprost; liczenie komórek z reguły (np. krzyżówka z rodziców) to przekształcenia `rules` z `make` — działa, ale nie ma jeszcze gotowego wzoru. Dwie rzeczy w jednej komórce zgłasza `scene.layout` (`grid.cellTaken`). Tabela, w którą uczący się kładzie karty (Tafelbild), z licznikami w kolumnach: zestaw `board` (`guide-kits` 8.5). Prostą tabelę zapisz tabelą z §1.
 
 ```json scene
 {"size": [330, 230], "alt": "Kwadrat Punnetta: krzyżówka Aa × Aa", "elements": [{"type": "world"}],

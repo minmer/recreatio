@@ -3970,3 +3970,31 @@ is the reference work for one tower (one way, small portions, no repetition at i
 - Guides: guide-good-world 1.2, 1.6, 1.7, checklist; guide-layers 3-4; guide-stories 7, 12; guide-world-map; knowledge-base format; the
   examples `example-story-unit` and `example-story-page` end without a review.
 - Deploy: the API (formats, bundle, MCP texts) and the site.
+
+## C58 — Scenes: one generic engine, every behaviour in JSON kits (2026-12-20)
+
+Owner's prompt "Cogita scene module and laboratory: one generic engine, every behaviour and every computation unit in JSON
+templates". Format: scene-module-format.md "Engine and kits"; for authors: `templates/cogita/zestawy-AI.md`.
+- **No migration.** New document kind `kit` in a knowledge base (list `"kits"` of the import, also of a page). Old scenes read as before:
+  `kernel: network` and `net` are short forms of the kit `network`, `kernel: rules` are rules of the world.
+- **What was fixed in code and is not any more:** eight element types with their equations, a linear network solved without time,
+  the two kernels, their units and words (`scene/net.ts` deleted). Left in code: the balance at a joint, the solver, the clock, the expression
+  language, the drawing of links, flow, states and marks.
+- **Engine** (`motion/scene/`): `unit.ts`, `solve.ts`, `linear.ts`, `unitModel.ts`, `curves.ts`, `dates.ts`, `measure.ts`, `actions.ts`,
+  `rules.ts`, `marks.ts`, `deeds.ts`, `solved.ts`, `trial.ts`, `clock.ts`, `wires.ts`; kits `kits.ts`, `kitRefs.ts`, `kitCheck.ts` and the six
+  shipped documents `kits/{electronics,heat,solutions,concepts,board,network}.json` with the sources of their values inside.
+- **Building** (`SceneTools.tsx`, `SceneScope.tsx`, `SceneField.tsx`): box of parts, places, fields to write into, connect, turn, remove, order,
+  pour; curves over time; run, pause, single step, slow motion; right / wrong / not yet per element (`live`, `check`, `submit`, `off`).
+- **Task** `build` (`sceneTask.ts`): judged by a fresh run from the beginning; the author's `solved` beside the learner's version. A finding
+  of a worksheet may `take` a value or words out of the scene (`workspace/`). Steps of a scene may do something (`do`, `pace`, `run`).
+- **Checks:** `check_drawing` with `run` and `kits` (`Trial`), `check_import` with `run` (`Runs`); `get_knowledge_setup` sections `graphics`, `kits`.
+- **Guides and formats:** new `guide-kits`, `kit-*` (six), `example-scenes` (the five acceptance scenes, a laboratory of six tasks, a
+  story flow — `scripts/scene-examples.mjs`); `guide-visuals` §10, `guide-stories`, `guide-workspaces`, `knowledge-base`, `page`.
+- **Values not verified** stand in each kit under `sources` with `"verified": false` and in `guide-kits` §9: the bulb, how long a part bears too
+  much, base resistance / reverse gain / spread of the transistor, warming and heat loss, mixing time and cooling of solutions.
+  With the note's 15 kΩ and 47 µF the blinker swings in 0.78 s; 18 kΩ gives 0.93 s.
+- Test scripts: `app-scene-unit-check` (the engine against results worked out by hand), `app-scene-guide-check` (every block of the guides and
+  the example course run), Api.Tests DrawingChecks 7–8.
+- Not built, with the owner: free arrows, more automatic layout, the scene as an entry, one canvas. The computed scene runs in Jint some 50
+  times slower than in a browser; the check says which scenes it had no time for.
+- Deploy: the API (MCP tools, bundle, formats) and the site.

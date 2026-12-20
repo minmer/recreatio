@@ -450,6 +450,12 @@ export interface Finding {
   readonly task: string;
   /** Die Frage, deren Antwort ihn einreicht (Kennung oder `@name`); fehlt sie, steht er nach der Aufgabe einfach fest. */
   readonly question?: string;
+  /**
+   * 2026-12-20 — WHAT OF A BUILT SCENE IT IS (a question of the form `interactive`): an expression asked after the run — a measured
+   * value (`period(led1.i)`), a value of a part (`r1.R`), what lies in a place (`s1.content.text`), what is written in a field
+   * (`w2.date`). The learner submits what HIS build gives; the key is what the author's `solved` gives.
+   */
+  readonly take?: string;
   /** Der Wert laut Autor (sonst die richtige Antwort der Frage). */
   readonly value?: FindingValue;
   readonly unit?: string;
@@ -696,7 +702,7 @@ function readFindings(raw: unknown, taken: Set<string>): Finding[] {
     const unit = opt(o.unit);
     const value = readFindingValue(type, o.value, unit);
     return {
-      id: ids[i]!, name: text(o.name) || ids[i]!, type, task: text(o.task), ...(opt(o.question) === undefined ? {} : { question: opt(o.question)! }),
+      id: ids[i]!, name: text(o.name) || ids[i]!, type, task: text(o.task), ...(opt(o.question) === undefined ? {} : { question: opt(o.question)! }), ...(opt(o.take) === undefined ? {} : { take: text(o.take).slice(0, 400) }),
       ...(value === undefined ? {} : { value }), ...(unit === undefined ? {} : { unit }), verify: o.verify === 'own' ? 'own' : 'key', ...(opt(o.note) === undefined ? {} : { note: text(o.note) }),
       ...evidenceKeys(o),
       ...(opt(o.statement) === undefined ? {} : { statement: text(o.statement) }),
@@ -819,7 +825,7 @@ export function workspaceJson(w: Workspace): Record<string, unknown> {
       ...(m.images.length === 0 ? {} : { images: m.images.map((p) => pictureJson(p)) }), ...(m.kind === undefined ? {} : { kind: m.kind }), ...(m.icon === undefined ? {} : { icon: m.icon })
     })) }),
     ...(w.findings.length === 0 ? {} : { findings: w.findings.map((f) => ({
-      id: f.id, name: f.name, type: f.type, task: f.task, ...(f.question === undefined ? {} : { question: f.question }),
+      id: f.id, name: f.name, type: f.type, task: f.task, ...(f.question === undefined ? {} : { question: f.question }), ...(f.take === undefined ? {} : { take: f.take }),
       ...(f.value === undefined ? {} : { value: findingValueJson(f.value) }), ...(f.unit === undefined ? {} : { unit: f.unit }),
       ...(f.verify === 'key' ? {} : { verify: f.verify }), ...(f.note === undefined ? {} : { note: f.note }),
       ...(f.status === undefined ? {} : { status: f.status }), ...(f.confidence === undefined ? {} : { confidence: f.confidence }),

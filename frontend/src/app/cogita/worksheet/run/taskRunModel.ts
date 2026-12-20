@@ -20,6 +20,7 @@ import {
   gradeOf, markEvent, WORKSPACE_POSITION, nextPosition, readWorkspaceState, stageMark, submitEvent, textEvent, workspaceProgress, type Mark, type WorkspaceState
 } from '../../workspace/workspaceState';
 import type { Card } from '../../cardBasics';
+import { givenValuesText, takenValue } from '../../interactive';
 
 /* -- Der Weg ----------------------------------------------------------------------------------------------------------- */
 
@@ -202,6 +203,15 @@ export interface AnswerIn {
   readonly open?: boolean;
   /** Lösung oder Hilfe schon gesehen. */
   readonly helped?: boolean;
+  /** 2026-12-20 — what the finding takes from the built scene (`Finding.take`). */
+  readonly take?: string;
+}
+
+/** What goes into the notebook: the answer — or, from a scene, the value the finding takes of what the learner built. */
+function submitted(a: AnswerIn): unknown {
+  const answer = a.item.kind === 'question' ? a.item.card?.answer : undefined;
+  if (answer?.form !== 'interactive') return a.given;
+  return a.take === undefined ? givenValuesText(answer, a.given) : takenValue(answer, a.given, a.take) ?? '';
 }
 
 /** Die Ereignisse einer Antwort: ihre Bewertung (selbständig / mit Hilfe / falsch) und, wenn die Frage einen Befund einreicht, die Eingabe. */
@@ -209,7 +219,7 @@ export function answerEvents(a: AnswerIn): string[] {
   const tries = (a.prior?.tries ?? 0) + 1;
   const mark = stageMark({ correct: a.outcome.correct, hints: (a.outcome.hints ?? 0) + a.taskHints, tries, helped: a.helped === true || tries > 1 });
   const out = [markEvent(a.task, a.item.key, a.now, mark)];
-  if (a.item.kind === 'question' && a.item.finding !== undefined) out.push(submitEvent(a.item.finding, a.now, gradeOf(a.outcome, a.open === true), a.given));
+  if (a.item.kind === 'question' && a.item.finding !== undefined) out.push(submitEvent(a.item.finding, a.now, gradeOf(a.outcome, a.open === true), submitted(a)));
   return out;
 }
 
@@ -223,7 +233,8 @@ export function withEvents(had: FlowPosition | undefined, flow: string, events: 
  * Ergebnis beantwortet), auch „erledigt". `whole` ist der GANZE Raum (eine Phase allein schliesst ihn nicht ab).
  */
 export function positionAfterAnswer(whole: WorkspacePlan, had: FlowPosition | undefined, a: AnswerIn & { readonly items: readonly PlannedItem[]; readonly since: number; readonly ref?: string }): FlowPosition {
-  const events = answerEvents(a);
+  const take = a.item.kind === 'question' && a.item.finding !== undefined ? whole.findings.get(a.item.finding)?.finding.take : undefined;
+  const events = answerEvents(take === undefined ? a : { ...a, take });
   const p = planOf(whole, a.task);
   const after = withEvents(had, WORKSPACE_POSITION(whole.ws.id), events, a.now);
   const view = runView(a.items, itemLog(after, a.task, a.since), { complete: p?.complete ?? 'answered' });

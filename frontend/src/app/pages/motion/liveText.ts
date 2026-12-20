@@ -67,6 +67,7 @@ export function liveDescription(): string {
     t('pageMotion.live.worldExpr'),
     t('pageMotion.live.worldUndo'),
     t('pageMotion.live.sceneModule'),
+    t('pageMotion.live.sceneKits'),
     '',
     t('pageMotion.live.builtins', { list: BUILTINS.map((b) => `"${b}"`).join(', ') }),
     /* 2026-12-10 — vergeben (dieselben Listen wie nameOf und check_drawing name.builtin). */

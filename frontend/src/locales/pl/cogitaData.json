@@ -610,7 +610,8 @@
     "media": "Plik multimedialny",
     "episode": "Odcinek",
     "worksheet": "Arkusz",
-    "classsession": "Zajęcia"
+    "classsession": "Zajęcia",
+    "kit": "Zestaw scen"
   },
   "questionGroup": {
     "write": "Piszesz odpowiedź",

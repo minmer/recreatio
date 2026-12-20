@@ -29,7 +29,7 @@
 import { isObject, record } from '../../../core/jsonKit';
 import { t } from '../../../core/i18n';
 import { toNum } from '../expr';
-import { textBox } from '../axesLayout';
+import { textBox, textWidth } from '../axesLayout';
 import { Program } from '../liveRun';
 import { portRef, readKindScene, type KindScene, type StepSpec } from './model';
 import type { SceneRun } from './run';
@@ -248,7 +248,9 @@ const QUIET = new Set(['short', 'open', 'floating', 'singular']);
 /** The word of a state (what the kits say; loose ends and short circuits show by the line). */
 function stateWord(scene: SceneRun, value: unknown, thing: Thing | null): string | null {
   if (typeof value !== 'string' || value === '') return null;
-  return scene.stateWord(value, thing)?.label ?? (QUIET.has(value) ? null : value);
+  const own = scene.stateWord(value, thing);
+  if (own !== null) return own.quiet === true && thing !== null ? null : own.label;
+  return QUIET.has(value) ? null : value;
 }
 
 /** Every text of the scene that a step shows, with its box (drawing units). */
@@ -269,16 +271,19 @@ export function sceneTexts(scene: SceneRun, step: StepSpec | null, drawing: { re
       const Y = toNum(th.env.y);
       const [, h] = scene.sizeOf(th);
       const slot = scene.sceneOf(th)?.slot ?? null;
-      if (th.kind.spec.shapes.length === 0 && slot === null) text('card', th.id, X, Y, fs, scene.textOf(th));
+      if (th.kind.spec.shapes.length === 0 && slot === null) {
+        const words = scene.cardWords(th);
+        words.lines.forEach((line, i) => text('card', th.id, X, Y + (i - (words.lines.length - 1) / 2) * words.size * 1.08, words.size, line));
+      }
       else if (th.kind.spec.shapes.length === 0 && th.contents.length === 0) text('card', th.id, X + slot!.at[0], Y + slot!.at[1], fs, String(th.env.text ?? '').trim() || slot!.label);
-      const caption = scene.captionOf(th);
+      const caption = scene.captionLines(th);
       const under = scene.captionAt(th);
-      if (caption !== '') text('caption', th.id, under.beside ? under.x + caption.length * fs * 0.28 : under.x, under.y, fs, caption);
+      caption.forEach((line, i) => text('caption', th.id, under.beside ? under.x + textWidth(line, fs) / 2 : under.x, under.y + (under.beside ? i - (caption.length - 1) / 2 : i) * fs * 1.15, fs, line));
       for (const f of scene.fieldsOf(th)) text('field', `${th.id}.${f.name}`, f.x, f.y, fs, f.said || (f.open ? f.label : ''));
       const n = scene.lookValue('number', th);
       if (n !== null && nm !== null) text('number', th.id, X, Y - h / 2 - fs * 0.95, fs * PILL_FONT, numberText(n, nm.digits, nm.unit));
       const st = stateWord(scene, th.env.state, th);
-      if (st !== null) text('state', th.id, X, Y + h / 2 + fs * (caption === '' || under.beside ? 0.95 : 2.2), fs * PILL_FONT, st);
+      if (st !== null) { const at = scene.stateAt(th, st); text('state', th.id, at.x, at.y, fs * PILL_FONT, st); }
       continue;
     }
     const pts = scene.route(th);

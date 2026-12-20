@@ -53,6 +53,8 @@ import { readingImportWarnings } from './reading/readingImport';
 import { slideImportWarnings } from './slideLint';
 import { interactiveImportWarnings } from './interactiveCheck';
 import { questionDrawingImportWarnings } from './questionDrawingCheck';
+import { kitImportWarnings } from '../pages/motion/scene/kitCheck';
+import { kitName } from '../pages/motion/scene/kitRefs';
 import { drawingLayoutImportWarnings } from './drawingLayoutImport';
 import { crossImportWarnings } from './worldsImport';
 import { impliedImportWarnings, impliedSettingsIn } from './impliedImport';
@@ -103,12 +105,14 @@ const LIST_OF: Record<DocKind, string> = {
   unit: 'units',
   /* 2026-11-26 — Grafiken, die mehrere Folien zeigen (`slideGraphics.ts`). */
   graphic: 'graphics',
+  /* 2026-12-20 — kits of scenes (`pages/motion/scene/kitRefs.ts`). */
+  kit: 'kits',
   /* 2026-12-11 (Schichten, `layers/layers.ts`) — Medien, Odcinki, Arkusze, Zajęcia. */
   media: 'media', episode: 'episodes', worksheet: 'worksheets', classsession: 'classSessions'
 };
 
 /** Wie ein Dokument in Meldungen heisst: seine Art und sein Name. */
-const docTitle = (kind: DocKind, data: Readonly<Record<string, unknown>>): string => t('cogitaData.import.docTitle', { doc: DOC_LABEL[kind], name: str(data.name) || '—' });
+const docTitle = (kind: DocKind, data: Readonly<Record<string, unknown>>): string => t('cogitaData.import.docTitle', { doc: DOC_LABEL[kind], name: (kind === 'kit' ? kitName(data) : str(data.name)) || '—' });
 /** Höchstens fünf Namen in Anführungszeichen, dazu, wie viele noch fehlen. */
 const listedNames = (names: readonly string[]): string => {
   const list = names.slice(0, 5).map((l) => t('cogitaData.import.quoted', { name: l.slice(0, 60) })).join(', ');
@@ -184,6 +188,7 @@ const docJson = (lib: CogitaLibrary, kind: DocKind, id: string, data: Readonly<R
   const walk = idsOut(lib, name);
   const { public: _public, ...rest } = plainData(data);
   if (kind === 'addform') return formJson(lib, id, data);
+  if (kind === 'kit') { const { ref: own, ...kit } = rest; return { ref: `@${str(data._ref) || str(own) || id}`, ...kit }; }
   /* 2026-12-11 (Schichten) — ein Medium: sein Pfad im ZIP-Paket ("package") statt der Datei dieser Baza (die Abschrift für MCP behält sie). */
   if (kind === 'media') return { ref: `@${name(id)}`, ...(walk(plainData(mediaOut(id, data, keepFiles))) as Record<string, unknown>) };
   /* 2026-10-25 (Wywód) — ein Wejście: sein Eintrag und sein Widok unter ihren Namen, das Werk unter seiner Kennung. */
@@ -560,6 +565,8 @@ const PREFER: Readonly<Record<string, DocKind>> = {
   reward: 'reward', rewards: 'reward',
   /* 2026-11-26 — die Grafik einer Folie ("drawing": "@atom" oder { "graphic": "@atom", … }). */
   graphic: 'graphic', drawing: 'graphic',
+  /* 2026-12-20 — the kits of a scene ("world": { "kits": ["@lab/kit"] }). */
+  kits: 'kit', kit: 'kit',
   /* 2026-12-11 (Schichten) — das Medium eines Odcinek/Segments, ein Odcinek oder Arkusz in Zajęcia. */
   media: 'media', episode: 'episode', worksheet: 'worksheet',
   /* 2026-12-13 (Geschichten, P4) — die Medien eines Schrittes (und einer Folie): Erzählung, Musik, Film, Bild. */
@@ -578,7 +585,7 @@ const STEP_MEDIA_REF = new Set(['audio', 'music', 'video', 'image']);
  * Ein Export, als ganze Welt wieder eingelesen, löscht darum nichts — ausser alten Wegen zu einer Frage (`qpath`, seit 2026-12-20
  * abgeschafft): die trägt kein Export mehr, also gehen sie mit dem ersten Import der ganzen Welt.
  */
-export const WHOLE_WORLD_DOCS: readonly DocKind[] = ['template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'view', 'addform', 'anchor', 'reward', 'qpath', 'unit', 'graphic', 'media', 'episode', 'worksheet', 'classsession'];
+export const WHOLE_WORLD_DOCS: readonly DocKind[] = ['template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'view', 'addform', 'anchor', 'reward', 'qpath', 'unit', 'graphic', 'kit', 'media', 'episode', 'worksheet', 'classsession'];
 /** Wie lang der Name eines Teils höchstens ist. */
 const PART_MAX = 100;
 
@@ -946,6 +953,8 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
   /* Dokumente: Vorlagen, Wiederholungen, Abläufe, … */
   const docs: ImportPlan['docs'] = [];
   const docLists: [DocKind, unknown][] = [
+    /* 2026-12-20 — the kits before all: a graphic, a question, a slide names them. */
+    ['kit', doc.kits],
     /* 2026-11-26 — zuerst die Grafiken: ein Schritt nennt sie beim Namen ("drawing": "@atom"). */
     ['graphic', doc.graphics],
     ['template', doc.templates], ['revision', doc.revisions], ['flow', format === FLOW_FORMAT ? [doc.flow] : doc.flows],
@@ -1007,7 +1016,8 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
       continue;
     }
     const exists = lib.docs(d.kind).find((e) => e.id === d.r);
-    const had = exists ?? (d.lastingRef === undefined ? undefined : lib.byImportRef(d.lastingRef, d.kind));
+    /* 2026-12-20 — a kit keeps the name it was given, also a short one (scenes in questions call it by it). */
+    const had = exists ?? (d.lastingRef !== undefined ? lib.byImportRef(d.lastingRef, d.kind) : d.kind === 'kit' ? lib.docs('kit').find((e) => lib.isOwn(e.id) && str(e.data.ref).toLowerCase() === d.r!.toLowerCase()) : undefined);
     if (had !== undefined && !claimed.has(had.id)) {
       claimed.add(had.id);
       own.set(refKey(d.r), had.id);
@@ -1065,6 +1075,9 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
         view: (r) => docRefsOf('view').get(refKey(r)) ?? null,
         planned: docs
       }, warnings);
+    } else if (kind === 'kit') {
+      /* 2026-12-20 — a kit is taken as it is (its words are expressions, "@" in them is text); what is wrong with it says `kitImportWarnings`. */
+      data = { ...rest, ...(d.r === null ? {} : { ref: d.r }) };
     } else if (LAYER_DOC_KINDS.includes(kind)) {
       /* 2026-12-11 (Schichten, D37) — ein Verweis ins Leere bleibt als "@name" stehen: die Prüfung nennt ihn (layer.linkGone), und der Zapis geht nicht. */
       data = refsIn(rest, resolveDocRef, () => 'keep', docModeAt);
@@ -1222,9 +1235,11 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
   /* 2026-11-05 (Prompt 23, A6) — die Folien: alte Zitate „Cytat (…):“, handgeschriebene „Przypisy“, „kliknij dalej“, Zitate ohne „> — Autor“, [@…] in Fragen. */
   warnings.push(...slideImportWarnings(lib, { kinds, entities }));
   /* 2026-11-05 (Prompt 23, D3) — die Rysunki do poruszania: unbekannte Namen in Ausdrücken, eine Lösung, die ihr Ziel verfehlt. */
-  warnings.push(...interactiveImportWarnings({ entities, docs, graphic: (ref) => lib.namedGraphic(ref) }));
+  /* 2026-12-20 — the kits themselves: words that do not compile, kinds that come twice, names that belong to a kit of the app. */
+  warnings.push(...kitImportWarnings(docs, lib.docs('kit').filter((e) => !docs.some((d) => d.id === e.id)).map((e) => e.data as Record<string, unknown>)));
+  warnings.push(...interactiveImportWarnings({ entities, docs, graphic: (ref) => lib.namedGraphic(ref), kit: (name) => lib.kit(name) }));
   /* 2026-12-10 — the pictures of questions (`questionDrawingCheck.ts`): broken JSON, option pictures, layout like a slide, the answer shown as text. */
-  warnings.push(...questionDrawingImportWarnings({ entities }));
+  warnings.push(...questionDrawingImportWarnings({ entities, docs, kit: (name) => lib.kit(name) }));
   /* 2026-12-06 — die Lage der Rysunki auf Folien (`drawingLayoutImport.ts`): Texte übereinander, über den Rand, zu viel Bedienung fürs Telefon, langer Text. */
   warnings.push(...drawingLayoutImportWarnings(lib, { entities, docs }));
   /* 2026-11-05 (Prompt 24) — Verweise in andere Bazy: angenommen; hier nur ein "@@…" in einem Verweisfeld ohne "external": true (der Rest nach dem Öffnen jener Bazy, `crossCheckFor`). */
@@ -1934,7 +1949,7 @@ export function withRemovals(lib: CogitaLibrary, plan: ImportPlan): { plan: Impo
 
 /** In welcher Reihenfolge Dokumente einer Art nach den anderen kommen: was andere nennen, zuerst. */
 const DOC_ORDER: Readonly<Record<DocKind, number>> = {
-  collection: 0, graphic: 0, template: 1, addform: 1, look: 1, rules: 1, values: 1, settings: 1, reward: 1, kind: 1,
+  collection: 0, graphic: 0, kit: 0, template: 1, addform: 1, look: 1, rules: 1, values: 1, settings: 1, reward: 1, kind: 1,
   view: 2, revision: 3, flow: 4, anchor: 5, qpath: 5, unit: 6, merge: 6, contribution: 6, worldmap: 7, worldindex: 7, feedback: 7,
   /* 2026-12-11 (Schichten) — Medien vor den Odcinki, Zajęcia zuletzt. */
   media: 0, episode: 6, worksheet: 6, classsession: 7
@@ -2239,6 +2254,7 @@ ${t('cogitaDataFormat.course.main.s30OpenTask')}
 ${t('cogitaDataFormat.course.main.s30Roads')}
 ${t('cogitaDataFormat.course.main.s30PathsFor')}
 ${t('cogitaDataFormat.course.main.s30Graphics')}
+${t('cogitaDataFormat.course.main.s31Kits')}
 ${t('cogitaDataFormat.course.main.s30Units')}
 ${t('cogitaDataFormat.course.main.s31Goals')}
 ${t('cogitaDataFormat.course.main.s32Id')}

@@ -80,6 +80,7 @@ A finding is a persistent output of a task: a number with a unit, a fact, an obs
 - Write `{{finding:f-v}}` in the text of the task that uses it ("With V = {{finding:f-v}} …"); before verification it shows "…". A task that shows a finding must also list it in its `needs` — otherwise the task may open before the value exists.
 - `verify: "own"` where several answers are right (a thesis, a free classification) or where the learner's own measurement should travel on — the own answer is used when it was graded right, else the key.
 - A finding with a `value` and **no question** is given when its task is done: a measurement handed over by the lab assistant, the date printed on a document. Use it sparingly.
+- **From a scene** (2026-12-20): when the question is a scene the learner builds in (`interactive` with `sceneTask`, `guide-kits`), `"take"` says what the finding carries on — `"take": "period(led1.i)"` a measured value, `"led1.i"` the value of a part, `"n1.content.text"` the words in a place. It is read after the same run the answer is judged by. With `verify: "own"` it is what the learner measured in his own build.
 - Types: `number` (with `unit`), `text`, `choice`, `evidence` (a passage with lines, or a resource), `conclusion`. The question's form must fit: number → `number`; classification → `one`/`many`; evidence → `lines`/`label`/`span` on a passage; reconstruction → `order`/`text`/`date`.
 
 ## 8. The deliverable
@@ -190,6 +191,7 @@ A workspace prints (A4, the browser's print to PDF): the brief, the resources (t
 | `workspace.questionMissing` | must | a content question does not exist | fix the `@name` or write the question |
 | `workspace.passageInvalid` | must | a Library passage (resource, method source, evidence value) has no `work`, or its `work` is an entry of this base that is not a work | name the Library work by `@name` |
 | `workspace.deliverableEmpty` | should | a deliverable with no findings, no content items and no own text (`write`) | give it something to produce |
+| `workspace.findingTake` | must | `take` names something the scene of the question does not have (or the question has no scene) | name a part that is in the scene or in its `solved`, and a value it has |
 | `workspace.findingForm` | should | the question's form does not fit the finding's type | change the type or the question |
 | `workspace.taskEmpty` | should | a task of a workspace with no content and no question | give it content or remove it |
 | `workspace.resourceEmpty` | should | a resource that shows nothing (no text, table, values, passage, media, graphic or slides) | give it content or remove it |
@@ -302,6 +304,15 @@ After a wrong answer the notebook always holds the *correct*, appropriately qual
 **Shared materials.** Data, tables, safety cards and reference tools used by many workspaces of one world live in one worksheet with `resources` and no tasks (a material library). Another worksheet uses one by `"@<sheet lasting name>#<resource id>"` — in a task's `uses`, as a content item `{"resource": "@…#r-…"}`, or in text as `{{material:@…#r-…}}`. Shared materials are read-only, open from the start and resolved when the workspace opens (one hop: a library never pulls from a third sheet). Inside one workspace, `{{material:r-id}}` links its own resources from any text. Every text the learner sees — the brief with its constraints and success lists, orientation, methods, hints, content, feedback, statements, the result — shows such a link as a small chip with the material's title that opens it in place; a reference that cannot be resolved shows nothing (never braces) and is reported by `check_import`.
 
 **Materials at a question.** A question card shows the task's `uses` as a row of material chips, so the learner opens a table or a safety card without scrolling back. To narrow it for one question, give the content item its own `uses` (ids already in the task's `uses`): `{"question": "@q/ph", "finding": "f-ph", "uses": ["r-data"]}`.
+
+**A laboratory where things are built (2026-12-20).** A task may be a scene in which the learner builds and tries — a circuit, a titration, a map of concepts with empty places. The scene is a question (`"form": "interactive"`, `"sceneTask": {"kind": "build"}`), its parts and their behaviour come from kits (`guide-kits`, with a complete example course `example-scenes`: a blinker with two transistors in six tasks). How to cut such a lab into tasks:
+
+- One task, one new idea: the LED needs a resistor · a transistor switches · a capacitor makes time · put it together · choose the pace · make it uneven.
+- From filled to free: first half the circuit stands and is locked, later the learner starts from an empty table. The box holds what the task needs and a few tempting wrong values.
+- Let it go wrong: a part may burn, the state says why, "replace" makes it new. The goal forbids damage (`!happened(any(things, damaged))`), trying does not.
+- The goal is a condition over the computed state and time, never one solution; `solved` proves it can be reached.
+- The finding takes the measured value (`take`), the report compares the values of the tasks.
+- Show the same scene first in a story (steps with `do`), then let it be built here.
 
 **Methods versus towers.** The methods tab explains additional disciplinary knowledge — a technique, an instrument, a model, a rule — with `"kind"` (its icon) and illustrations `"images": [{"image": "@graphic", "alt": "…", "caption": "…"}]`. The towers a method links stay the separate, contextual learning path ("Teach me how to solve this task", section 16); do not copy tower content into a method.
 

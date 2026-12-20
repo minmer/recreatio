@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Kernel;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -22,7 +23,9 @@ public sealed partial class AiMcpTools
         string Format, bool Ok, string Summary, string? Collection, string? CollectionId, bool? SnapshotCurrent, string? Note,
         IReadOnlyList<string> Changes, int ChangesTotal, IReadOnlyList<string> Removals, int RemovalsTotal,
         int ErrorCount, IReadOnlyList<CheckGroupInfo> Errors, int WarningCount, IReadOnlyList<CheckGroupInfo> Warnings, long Milliseconds,
-        string? ImportIn = null, string? Upload = null, IReadOnlyList<int>? PartsMissing = null);
+        string? ImportIn = null, string? Upload = null, IReadOnlyList<int>? PartsMissing = null,
+        /* 2026-12-20 — the scenes of the document, run ("run"): values, events, what is right, whether each goal can be reached. */
+        JsonNode? Runs = null);
 
     /*
       2026-11-22 (I12) — EIN GROSSES DOKUMENT IN TEILEN: was ein Aufruf eines Werkzeugs nicht tragen kann (ein Assistent schreibt
@@ -101,6 +104,7 @@ public sealed partial class AiMcpTools
         [Description("A long document in parts: this part's number (1…of). Send the JSON TEXT split into pieces as strings in document, every part with the same upload id; the check runs when the last missing part arrives.")] int? part = null,
         [Description("A long document in parts: how many parts there are (2…500).")] int? of = null,
         [Description("A long document in parts: an id you choose for this document (the same in every part, 1–80 characters). Or, without document and part/of: the id from start_upload whose address received the file.")] string? upload = null,
+        [Description("Knowledge bases only (2026-12-20): also RUN every scene of the document (interactive questions, graphics, slides whose world uses kits) for so many seconds of its own time, at most 120 — a question with a \"run\" of its own for that long. Runs then lists per scene: values over time, events (a part lights, gets hot, is damaged …), right/wrong/open of every element, the goal, and reachable (the author's \"solved\" reaches it, the untouched scene does not); skipped names scenes there was no time for — run them one by one with check_drawing.")] double? run = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(format)) throw new McpException("invalid: podaj format (id z list_import_formats).");
@@ -176,7 +180,7 @@ public sealed partial class AiMcpTools
         try
         {
             outcome = await ImportCheck.RunAsync(format.Trim(), documentJson, baseJson, language ?? "pl", cancellationToken, textsJson,
-                package is null ? null : PackageFilesJson(package));
+                package is null ? null : PackageFilesJson(package), run);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (ImportCheck.BusyException busy) { throw new McpException(busy.Message); }
@@ -256,6 +260,7 @@ public sealed partial class AiMcpTools
             $"; {changes.Count} change line(s), {removals.Count} removal(s), {warningCount} warning(s). Nothing was written.";
         return new CheckImportResult(format, ok, summary, collection, collectionId, current, note,
             changes.Take(CheckLines).ToList(), changes.Count, removals.Take(CheckLines).ToList(), removals.Count,
-            errorCount, errors, warningCount, warnings, ms);
+            errorCount, errors, warningCount, warnings, ms,
+            Runs: root.TryGetProperty("runs", out var runs) ? JsonNode.Parse(runs.GetRawText()) : null);
     }
 }

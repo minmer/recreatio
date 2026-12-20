@@ -106,5 +106,34 @@ internal static class DrawingChecks
             """;
         var o = AiMcpTools.DrawingResultOf((await ImportCheck.RunDrawingAsync($$"""{"question":{{options}},"option":1,"lang":"en","devices":["phone"],"maxBoxes":0}""", "en", CancellationToken.None)).Json, null, null, null, null, 0);
         check(o.Ok && o.Layout?["place"]?.GetValue<string>() == "option", $"the picture of option 1: {o.Summary}");
+
+        /* 7. 2026-12-20 — a scene COMPUTED: a circuit of the app's kit, run for a second; measures, the state of a part, the goal reached by "solved" only. */
+        const string lamp = """
+            { "form": "interactive", "prompt": "Make the diode light.",
+              "drawing": { "size": [320, 220], "elements": [ { "type": "world" } ],
+                "world": { "kits": ["electronics"], "things": [
+                  { "id": "bat", "kind": "battery", "x": 40, "y": 110, "turn": 270 }, { "id": "led", "kind": "led", "x": 260, "y": 110, "turn": 90 },
+                  { "id": "w1", "kind": "wire", "a": "led.cathode", "b": "bat.minus" } ], "parts": [ { "kind": "resistor", "prop": "R", "values": [150] } ] } },
+              "sceneTask": { "kind": "build", "run": 1, "goal": "led.i > 0.005 && !happened(any(things, damaged))",
+                "solved": { "add": [ { "id": "r", "kind": "resistor", "set": { "R": 150 }, "at": [150, 30] } ], "connect": [ ["bat.plus", "r.a"], ["r.b", "led.anode"] ] } } }
+            """;
+        var ran = AiMcpTools.DrawingResultOf((await ImportCheck.RunDrawingAsync($$"""{"question":{{lamp}},"run":{"seconds":1,"measure":["led.i"]},"lang":"en","devices":["phone"],"maxBoxes":0}""", "en", CancellationToken.None)).Json, null, null, null, null, 0);
+        check(ran.Trial?["reachable"]?.GetValue<bool>() == true && ran.Summary.Contains("reaches the goal"), $"a scene in time: the solution lights the diode, the beginning does not: {ran.Summary} {string.Join(" | ", ran.Problems)}");
+        check(ran.Layout is System.Text.Json.Nodes.JsonObject bare && !bare.ContainsKey("trial"), "the run stands beside the layout, not in it");
+        check(ran.Trial?.ToJsonString().Contains("led.i") == true, $"the asked value is measured: {ran.Trial?.ToJsonString()[..Math.Min(400, ran.Trial.ToJsonString().Length)]}");
+
+        /* 8. An own kit beside the drawing ("@lab/…"): known with "kits", missing without. */
+        const string tank = """
+            [ { "ref": "lab/tank", "name": "Tank", "kinds": [ { "name": "tank", "label": "Tank", "box": [60, 40], "caption": "{fmt(h, 1)} cm",
+                "state": [ { "name": "h", "value": 10, "rate": "-0.5*h" } ], "shapes": [ { "type": "rect", "x": "=x-30", "y": "=y-20", "w": 60, "h": 40, "stroke": "ink" } ] } ] } ]
+            """;
+        const string tankScene = """{ "size": [200, 120], "elements": [ { "type": "world" } ], "world": { "kits": ["@lab/tank"], "things": [ { "id": "t1", "kind": "tank", "x": 100, "y": 50 } ] } }""";
+        using var kits = JsonDocument.Parse(tank);
+        var given = AiMcpTools.KitsInput(null, kits.RootElement);
+        check(given.StartsWith(",\"kits\":[{", StringComparison.Ordinal) && AiMcpTools.KitsInput(null, null) == "", "the given kits travel beside the drawing");
+        var own = AiMcpTools.DrawingResultOf((await ImportCheck.RunDrawingAsync($$"""{"drawing":{{tankScene}}{{given}},"run":{"seconds":2,"measure":["t1.h"]},"lang":"en","devices":["phone"],"maxBoxes":0}""", "en", CancellationToken.None)).Json, null, null, null, null, 0);
+        check(own.Trial is not null && own.Ok && own.Trial.ToJsonString().Contains("3.6"), $"an own kit runs: h = 10·e^(−0.5·2) = 3.68: {string.Join(" | ", own.Problems)} {own.Trial?.ToJsonString()}");
+        var without = AiMcpTools.DrawingResultOf((await ImportCheck.RunDrawingAsync($$"""{"drawing":{{tankScene}},"lang":"en","devices":["phone"],"maxBoxes":0}""", "en", CancellationToken.None)).Json, null, null, null, null, 0);
+        check(!without.Ok && without.Problems.Any(p => p.Contains("lab/tank")), $"a kit nobody knows is named: {string.Join(" | ", without.Problems)}");
     }
 }

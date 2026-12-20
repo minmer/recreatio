@@ -13,6 +13,7 @@ import { thrown, type RawCheck } from './check';
 import { PAGE_FORMAT } from '../pages/pageJson';
 import { planPreview } from '../preview/previewDoc';
 import { lintDocument } from '../preview/previewLint';
+import { kitImportWarnings } from '../pages/motion/scene/kitCheck';
 import { readModuleWish } from '../modules/moduleWish';
 import { planArea, planLines, readAreaDocument, DEFAULT_AREA_IMPORT, keyBook } from '../areas/areaJson';
 import { readCommunity } from '../communities/communityJson';
@@ -88,6 +89,9 @@ const SAMPLE_WORK = { id: 'sprawdzenie-dziela', key: 'dzielo', kind: 'work', kin
 
 /* -- Seiten ------------------------------------------------------------------------------------------------------------- */
 
+/** 2026-12-20 — the kits a page brings along ("kits"). */
+const kitsOf = (doc: unknown): { data: Record<string, unknown> }[] => (isObject(doc) && Array.isArray(doc.kits) ? doc.kits.filter(isObject).map((data) => ({ data })) : []);
+
 /** `page`: der Plan der Vorschau (wie `check_page`) und was der Import nicht nimmt (`lintDocument`). */
 export function checkPage(doc: unknown): RawCheck {
   const read = readDoc(doc);
@@ -96,7 +100,7 @@ export function checkPage(doc: unknown): RawCheck {
     const pp = planPreview({ doc: read.value });
     if ('error' in pp) return { errors: [pp.error], note: t('importCheck.againstNewPage') };
     const lint = lintDocument(read.value).map((l) => `${l.path}: ${l.detail}`);
-    return { changes: [...pp.lines, ...pp.notes], warnings: [...pp.warnings, ...lint], note: t('importCheck.againstNewPage') };
+    return { changes: [...pp.lines, ...pp.notes], warnings: [...pp.warnings, ...kitImportWarnings(kitsOf(read.value)), ...lint], note: t('importCheck.againstNewPage') };
   } catch (e) {
     return { errors: [thrown(e)], note: t('importCheck.againstNewPage') };
   }

@@ -240,7 +240,7 @@ export function tryScene(live: Live | null, fixed: Readonly<Record<string, numbe
     const bad = solution.marks.filter((m) => m.status !== 'right').map((m) => `${m.id}${m.name === undefined ? '' : `.${m.name}`}`);
     if (bad.length > 0) problems.push(t('pageMotion.layout.scene.run.marksMissed', { ids: bad.slice(0, 8).join(', ') }));
   }
-  if (judged && holds(begin)) problems.push(t('pageMotion.layout.scene.run.already'));
+  if (judged && solution !== null && holds(begin)) problems.push(t('pageMotion.layout.scene.run.already'));
   const steps = stepRuns(live, fixed, wishes, budget / 2);
   return {
     begin, solution, ...(steps.length === 0 ? {} : { steps }),

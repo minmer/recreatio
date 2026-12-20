@@ -293,6 +293,14 @@ Dobry wzór: najpierw slajd z gołą grafiką, potem kolejne slajdy, z których 
 
 **Jak wchodzi slajd**: `"transition"` w "config" kroku albo na górze przebiegu (dla wszystkich jego kroków): `"fade"` (domyślnie, przenikanie), `"slide"` (wsuwa się z prawej), `"zoom"` (rośnie ze środka), `"none"` (od razu). Przy „mniej ruchu” (Wygląd) zawsze od razu. Import ostrzega przed nieznaną wartością i przed "@…", którego nie ma.
 
+**Scena, która liczy, w opowieści (2026-12-20)** — obwód, zlewki, mapa pojęć z zestawów (`guide-kits`). Nauczyciel **pokazuje**, laboratorium **daje budować** — ta sama scena, te same zestawy:
+
+- Kroki sceny (`"world": {"steps": […]}`) mówią i **robią**: `"do"` — łączy, kładzie kartę, przelewa, ustawia (`{"act": [{"name": "pour", "a": "kwas", "b": "zasada", "value": 20}]}`), `"pace": 0.5` — czas płynie wolniej, `"run": false` — czas stoi.
+- Kolejne slajdy z tą samą grafiką i rosnącym `at`: `"drawing": {"graphic": "@kurs/g/zlewki", "set": {"at": 2}}` — każdy pokazuje scenę po wszystkich krokach do tego miejsca. Na jednym slajdzie kroki przechodzi się przyciskami ◀ ▶.
+- Na slajdzie uczący się może sam spróbować (przesunąć suwak, dolać) — bez oceny. Oceniane jest dopiero pytanie `"interactive"` z `"sceneTask"`.
+- Po pokazie zaproś do laboratorium (arkusz, `guide-workspaces`): to samo do zbudowania, z mniejszą liczbą gotowych części niż w pokazie.
+- Przykład: przebieg „Pokaz: zlewki i migacz” w `example-scenes`.
+
 ## 9. Kolejność importu
 
 1. Utwórz stronę (sam adres), jeśli opowieść jest prezentacją — przebieg musi znać jej adres.

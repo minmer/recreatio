@@ -13,5 +13,27 @@
   "badJson": "The JSON cannot be read.",
   "removeAsk": "Delete the graphic “{name}”?",
   "removeSays": "No slide shows it.",
-  "removeUsed": "{count} slides show it — they will show no picture."
+  "removeUsed": "{count} slides show it — they will show no picture.",
+  "kits": {
+    "title": "Kits of scenes",
+    "hint": "A kit says which parts there are and how they behave — equations, states, curves from datasheets — as JSON. A scene names the kits it uses; several can be used together. Those of the app can be copied here and changed.",
+    "shipped": "comes with the app",
+    "own": "in this base",
+    "kinds": {
+      "one": "{count} kind of parts",
+      "other": "{count} kinds of parts"
+    },
+    "parts": "Parts:",
+    "sources": {
+      "one": "Source of its values ({count})",
+      "other": "Sources of its values ({count})"
+    },
+    "unverified": "(not verified yet)",
+    "howToUse": "In a scene: \"world\": { \"kits\": [\"{ref}\"], \"things\": [ … ] }",
+    "json": "Kit (JSON)",
+    "copyHere": "Copy into this base",
+    "copyJson": "Copy JSON",
+    "removeAsk": "Delete the kit “{name}”?",
+    "removeSays": "Scenes that name it will lose its parts."
+  }
 }

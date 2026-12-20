@@ -8,6 +8,7 @@
  */
 
 import { isObject } from '../core/jsonKit';
+import { kitLookup, withKits, type KitLookup } from '../pages/motion/scene/kitRefs';
 import { composeGraphic } from './slideGraphics';
 
 export type GraphicLookup = (ref: string) => { readonly id: string; readonly drawing: Record<string, unknown> } | null;
@@ -28,8 +29,25 @@ export function resolveQuestionGraphic<T extends Readonly<Record<string, unknown
   return { ...data, drawing };
 }
 
+/** 2026-12-20 — the pictures of a question (its drawing, those of its options) with the kits in the place of their names. */
+export function questionWithKits<T extends Readonly<Record<string, unknown>>>(data: T, put: (<D>(drawing: D) => D) | undefined): T {
+  if (put === undefined || (data.drawing === undefined && data.optionDrawings === undefined)) return data;
+  const drawing = put(data.drawing);
+  const options = Array.isArray(data.optionDrawings) ? data.optionDrawings.map((d) => put(d as unknown)) : data.optionDrawings;
+  const same = drawing === data.drawing && (!Array.isArray(options) || options.every((d, i) => d === (data.optionDrawings as unknown[])[i]));
+  return same ? data : { ...data, drawing, ...(options === undefined ? {} : { optionDrawings: options }) };
+}
+
+type PlannedDocs = readonly { readonly id: string; readonly kind: string; readonly data: Readonly<Record<string, unknown>> }[];
+/** The kits of an import plan first, then those of the base — put into a drawing. */
+export function planWithKits(docs: PlannedDocs | undefined, fallback?: KitLookup): <T>(drawing: T) => T {
+  const lookup = kitLookup((docs ?? []).filter((d) => d.kind === 'kit'), fallback);
+  return (drawing) => withKits(drawing, lookup);
+}
+
 /** A lookup over graphic documents of an import plan (their name, `_ref` or id), then `fallback` (the library's). */
-export function planGraphicLookup(docs: readonly { readonly id: string; readonly kind: string; readonly data: Readonly<Record<string, unknown>> }[] | undefined, fallback?: GraphicLookup): GraphicLookup {
+export function planGraphicLookup(docs: PlannedDocs | undefined, fallback?: GraphicLookup, kit?: KitLookup): GraphicLookup {
+  const put = planWithKits(docs, kit);
   const list = (docs ?? []).filter((d) => d.kind === 'graphic');
   return (ref) => {
     const r = ref.trim();
@@ -38,7 +56,7 @@ export function planGraphicLookup(docs: readonly { readonly id: string; readonly
     if (hit !== undefined) {
       let d = hit.data.drawing;
       if (typeof d === 'string') { try { d = JSON.parse(d) as unknown; } catch { d = null; } }
-      if (isObject(d)) return { id: hit.id, drawing: d as Record<string, unknown> };
+      if (isObject(d)) return { id: hit.id, drawing: put(d as Record<string, unknown>) };
     }
     return fallback === undefined ? null : fallback(r);
   };

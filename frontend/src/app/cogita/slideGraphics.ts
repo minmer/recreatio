@@ -70,18 +70,19 @@ export function composeGraphic(base: Raw, over: Raw): Raw {
 /**
  * Die Grafik eines Schrittes. `lookup`: eine Grafik der Baza beim Namen oder der Kennung → ihre Kennung und ihr Bild.
  * `own`: wie bisher ein eigenes Bild (JSON-Text — auch aus einem Feld des Eintrags), wenn keine Grafik genannt ist.
+ * 2026-12-20 — `put`: the kits of the base in the place of their names (a slide's own drawing, or "set": { "world": … }).
  */
-export function slideGraphicOf(value: unknown, lookup: (ref: string) => { readonly id: string; readonly drawing: Raw } | null, own: () => string | null): SlideGraphic | null {
+export function slideGraphicOf(value: unknown, lookup: (ref: string) => { readonly id: string; readonly drawing: Raw } | null, own: () => string | null, put: <T>(drawing: T) => T = (d) => d): SlideGraphic | null {
   const ref = graphicRefOf(value);
   if (ref !== null) {
     const hit = lookup(ref);
-    if (hit !== null) return { graphic: hit.id, raw: isObject(value) ? composeGraphic(hit.drawing, value) : hit.drawing };
+    if (hit !== null) return { graphic: hit.id, raw: isObject(value) ? put(composeGraphic(hit.drawing, value)) : hit.drawing };
     /* Ein Objekt mit "graphic", das es nicht gibt: kein Bild (der Import warnt). Ein Name ohne Grafik: vielleicht ein Feld. */
     if (isObject(value)) return null;
   }
   const text = own();
   if (text === null) return null;
-  try { const raw = JSON.parse(text) as unknown; return isObject(raw) ? { graphic: null, raw } : null; } catch { return null; }
+  try { const raw = JSON.parse(text) as unknown; return isObject(raw) ? { graphic: null, raw: put(raw) } : null; } catch { return null; }
 }
 
 /* -- Von Folie zu Folie ------------------------------------------------------------------------------------------------- */

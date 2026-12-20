@@ -36,6 +36,7 @@ import { DOC_KINDS, entityOf, entryData, isBaseKind, isDocKind, kindDefs, kindDo
 import { planKindRemoval, type KindRemoval } from './kindRemoval';
 import type { Dependency, DependencyKind, Mark, Spacing } from './knowness';
 import type { RevisionContext } from './revision';
+import { kitLookup, withKits, type KitLookup } from '../pages/motion/scene/kitRefs';
 import type { FlowFacts } from './logic';
 import { DEPENDENCY_KINDS } from './knowness';
 import { readImplied, readLinkWeight, type ImpliedSetup } from './implied';
@@ -267,7 +268,7 @@ export const BOOK_KINDS: ReadonlySet<string> = new Set(LIBRARY_KINDS.map((k) => 
 
 /** Was eine wiederverwendete Baza wiedzy mitbringt — Einstellungen, Widoki, Vorschläge und Arten (die kommen über das Schema) bleiben ihre. */
 /* 2026-12-11 (Schichten) — auch Odcinki, Arkusze, Zajęcia und Medien: ihre gebundenen Fragen kommen als Einträge mit. */
-const SHARED_DOCS: ReadonlySet<string> = new Set<DocKind>(['template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'merge', 'addform', 'reward', 'unit', 'graphic', 'episode', 'worksheet', 'classsession', 'media']);
+const SHARED_DOCS: ReadonlySet<string> = new Set<DocKind>(['template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'merge', 'addform', 'reward', 'unit', 'graphic', 'kit', 'episode', 'worksheet', 'classsession', 'media']);
 
 /* -- Zbiory: gespeicherte Filter und Listen [F1, F19] -------------------------------------- */
 
@@ -514,12 +515,34 @@ export class CogitaLibrary {
       ?? list.find((e) => String(e.data.name ?? '').trim().toLowerCase() === name.toLowerCase());
     let d: unknown = hit?.data.drawing;
     if (typeof d === 'string') { try { d = JSON.parse(d) as unknown; } catch { d = null; } }
-    return hit === undefined || typeof d !== 'object' || d === null || Array.isArray(d) ? null : { id: hit.id, drawing: d as Record<string, unknown> };
+    return hit === undefined || typeof d !== 'object' || d === null || Array.isArray(d) ? null : { id: hit.id, drawing: this.withKits(d as Record<string, unknown>) };
+  }
+
+  /** 2026-12-20 — A KIT OF THIS BASE ("@lab/kit", its id or name) for the scenes that name it (`pages/motion/scene/kitRefs.ts`). */
+  kit(name: string): Record<string, unknown> | null {
+    return this.kitsNow().lookup(name);
+  }
+
+  /** A drawing with the kits of this base in the place of their names — the same object as long as the base stands still. */
+  withKits<T>(drawing: T): T {
+    const { lookup, made } = this.kitsNow();
+    if (typeof drawing !== 'object' || drawing === null) return withKits(drawing, lookup);
+    const had = made.get(drawing);
+    if (had !== undefined) return had as T;
+    const now = withKits(drawing, lookup);
+    made.set(drawing, now as object);
+    return now;
+  }
+
+  private kitMemo: { readonly revision: number; readonly lookup: KitLookup; readonly made: WeakMap<object, object> } | null = null;
+  private kitsNow(): { readonly lookup: KitLookup; readonly made: WeakMap<object, object> } {
+    if (this.kitMemo === null || this.kitMemo.revision !== this.revision) this.kitMemo = { revision: this.revision, lookup: kitLookup(this.docs('kit')), made: new WeakMap() };
+    return this.kitMemo;
   }
 
   /** 2026-11-03 — woraus ein Generator Einträge zieht: die Einträge dieser Baza (und ihres Stoffs), ihre Arten. */
   genWorld(): GenWorld {
-    return { look: this.look, pool: (kind) => this.material(kind), kindOf: (ref) => this.kindOf(ref), graphic: (ref) => this.namedGraphic(ref) };
+    return { look: this.look, pool: (kind) => this.material(kind), kindOf: (ref) => this.kindOf(ref), graphic: (ref) => this.namedGraphic(ref), withKits: (drawing) => this.withKits(drawing) };
   }
 
   /**

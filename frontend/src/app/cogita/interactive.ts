@@ -40,7 +40,7 @@ import { readShot, type WorldShot } from '../pages/motion/liveThings';
 import type { Outcome } from './check';
 import { t } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
-import { applySceneGiven, gradeBuild, gradeSceneTask, readSceneGiven, readSceneTask, runsScene, sceneGivenText, sceneTaskText, type SceneTaskSpec } from './sceneTask';
+import { applySceneGiven, gradeBuild, gradeSceneTask, readSceneGiven, readSceneTask, runsScene, sceneGivenText, sceneTaskText, solutionGiven, type SceneTaskSpec } from './sceneTask';
 
 export interface InteractiveSpec {
   readonly form: 'interactive';
@@ -261,6 +261,47 @@ export function checkInteractive(spec: InteractiveSpec, given: unknown): Outcome
   if (program.broken() !== null) return { correct: false, correctness: 0, answered: true, expected };
   const reached = program.runToEnd();
   return { correct: reached, correctness: reached ? 1 : 0, answered: true, expected };
+}
+
+/**
+ * 2026-12-20 — A VALUE OF WHAT WAS BUILT (a finding of a workspace takes it): `source` asked after the same run the answer is judged
+ * by. `given`: the learner's answer — `null`: the author's solution. `null`: it cannot be read there.
+ */
+export function takenValue(spec: InteractiveSpec, given: unknown, source: string): number | string | null {
+  const drawing = drawingOfText(spec.drawing);
+  if (drawing === null) return null;
+  const task = spec.sceneTask ?? null;
+  const own = given !== null;
+  const sol = own || task === null ? null : solutionGiven(task, drawing.live, spec.fixed);
+  if (!own && sol === null && (task !== null || spec.solution === null)) return null;
+  const vars = own ? answerValues(spec, given) : { ...(sol?.vars ?? solutionValues(spec) ?? {}), ...spec.fixed };
+  if (vars === null) return null;
+  const replay = own ? answerWorld(given) : sol !== null ? sol.world : solutionWorld(spec);
+  const program = new Program(liveWithoutGoals(drawing.live), { fixed: vars, replay, measure: [source] });
+  if (runsScene(task)) program.runFor(task!.run, task!.after); else if (drawing.live?.sim != null) program.runToEnd(); else program.settle();
+  const v = program.measured()[0] ?? null;
+  if (v === null || !namesThere(program, source)) return null;
+  if (typeof v === 'number') return Number.isFinite(v) ? Number(v.toPrecision(4)) : null;
+  return typeof v === 'string' ? (v.trim() === '' ? null : v) : toNum(v);
+}
+
+/** Is every part named in `source` ("led1.i") really there? (An expression itself reads 0 of a part that is not built yet.) */
+function namesThere(program: Program, source: string): boolean {
+  const { world } = program;
+  if (world === null) return true;
+  for (const m of source.replace(/'[^']*'|"[^"]*"/g, '').matchAll(/(?<![\p{L}\p{N}_.])([\p{L}_][\p{L}\p{N}_]*)\.(?=[\p{L}_])/gu)) if (world.get(m[1]!) === undefined) return false;
+  return true;
+}
+
+/** Does this drawing know every name in `source` (without running it)? */
+export function takeReadable(spec: InteractiveSpec, source: string): boolean {
+  const drawing = drawingOfText(spec.drawing);
+  if (drawing === null) return false;
+  const task = spec.sceneTask ?? null;
+  /* A part that only the solution puts there (`r1.R`) is known there. */
+  const world = task === null ? null : solutionGiven(task, drawing.live, spec.fixed)?.world ?? null;
+  const p = new Program(liveWithoutGoals(drawing.live), { fixed: spec.fixed, replay: world, measure: [source] });
+  return p.measured()[0] !== null && !p.problems.some((x) => x.where.startsWith('measure[')) && namesThere(p, source);
 }
 
 /** Wie viele Stellen ein Schritt hat (0,25 → zwei, 0,5 → eine, 1 → keine). */

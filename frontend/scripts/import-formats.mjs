@@ -22,6 +22,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { sceneExampleCourse } from './scene-examples.mjs';
 
 export const OUT = '../backend/Api/Library/ImportFormats.json';
 const TEMPLATES = '../templates/cogita/';
@@ -260,7 +261,7 @@ async function expandScenes(text) {
   for (const m of [...text.matchAll(/<!--(scene|scene-question):([a-z]+)\/([A-Za-z0-9_]+)-->/g)]) {
     const doc = await kit(m[2]);
     const value = m[1] === 'scene' ? doc.scenes?.[m[3]] : doc.questions?.[Number(m[3])];
-    if (value === undefined) throw new Error(`guide-visuals: ${m[0]} names nothing in ${m[2]}.json`);
+    if (value === undefined) throw new Error(`a guide: ${m[0]} names nothing in ${m[2]}.json`);
     out = out.replace(m[0], `\`\`\`json ${m[1] === 'scene' ? 'scene' : 'question'}\n${compactJson(value)}\n\`\`\``);
   }
   return out;
@@ -322,6 +323,8 @@ export async function formats() {
     { id: 'guide-schemes', group: 'Przewodniki dla AI', title: 'Przewodnik: jak budować schemat wiedzy', what: 'Co aplikacja liczy sama (pamięć karty, trzy pasma, stos powtórki, sprawdzanie odpowiedzi), a co opisuje schemat: kolejność nauki, "tests" (dla jakich wpisów karta jest dowodem), "asks" (karty o tym samym fakcie dzielą odpowiedzi), warunki pasmami w widokach i powtórkach — i jak zbudować bazę pod krajobraz wiedzy (jak liczy wysokości, tylko bezpośrednie wymagania, bez kół, temat = jeden krok, oś dziedzin z hierarchią, cel i zamek „najpierw powtórz” z warunkiem "rel": "chain", moduł strony, ostrzeżenia importu) oraz pole „W innych światach” ("external": true, odwołania "@@baza:@…" do innej bazy — oferta, nigdy wymaganie).', where: 'Plik templates/cogita/schematy-AI.md; import jako schemat: Wiedza → Schematy → „Schemat jako JSON”.', text: await file('schematy-AI.md') },
     /* 2026-11-01 — Teile einer Frage als Fakten: Paare, Sätze, Lücken, "fact", "share", "#strona". */
     { id: 'guide-visuals', group: 'Przewodniki dla AI', title: 'Przewodnik: grafiki, rysunki i kolory (tabela, wykres, wykres funkcji, schemat, drzewo, oś czasu, mapa OpenStreetMap, rysunek z kształtów "drawing" z propozycjami, kolor tekstu)', what: '2026-12-14 — ```chart do odczytu z przyrządów (§2): data: off, pointer: off|crosshair (tylko położenie kursora), stałe osie x:/y: ze step, linia do 400 wierszy bez kropek (markers), hline/vline — linie odniesienia, słupki niepewności (±kolumna albo „3,1 ± 0,2”), band — pas między seriami. 2026-12-06 — mapa ```map i klucz "map" pytania (OpenStreetMap przez OpenFreeMap): widok na początku, dostępny obszar, zakres przybliżenia, wybrane warstwy (bez nazw domyślnie), pinezki, punkty, koła, obszary, linie; pytanie "point" na takiej mapie i „Co to za miejsce?” (§6b). 2026-11-22 — rysunki z kształtów ("drawing" w kroku "show", w pytaniu "interactive" i w module „Animacja”: ramka z osiami, strzałki, wielokąty, symbole, opis słowami "alt") i 12 sprawdzonych propozycji z „kiedy użyć” (siły na równi, wektory prędkości, v(t), ogrzewanie i topnienie, obwód, soczewka i lustro, cień, dźwignia i bloczek, oś liczbowa z niepewnością, tabela ze słupkami z pomiarów, oś czasu, drzewo) — propozycje, nie szablony. Jak w każdym tekście z zapisem (wpisy bazy wiedzy, wyjaśnienia i podpowiedzi pytań, slajdy, kroki przebiegu, teksty Biblioteki i Skryptorium) pokazać strukturę: tabela z "|", płoty ```chart (bar, hbar, line, stacked, share, scatter — dane jako tabela), ```plot (funkcje y = …, zakres, punkty), ```diagram (A -> B: opis, kierunek), ```tree (wcięcia), ```timeline (data: wydarzenie); limity, jedna oś, kiedy grafika pomaga, typowe błędy; kolor tekstu [słowa]{.red} (stała paleta red, orange, yellow, green, teal, blue, purple, pink, gray, mark — zakreślacz; czytelna w jasnym i ciemnym wyglądzie; nieznany kolor — bez koloru i ostrzeżenie importu).', where: 'Plik templates/cogita/grafiki-AI.md; grafika to tekst w polu z zapisem — import jak „knowledge-base”, „page”, „scriptorium”.', text: await expandScenes(await file('grafiki-AI.md')) },
+    /* 2026-12-20 — every behaviour of a scene is a kit: how to write one, scenes that run, lab tasks; its five examples come from the fixtures. */
+    { id: 'guide-kits', group: 'Przewodniki dla AI', title: 'Przewodnik: zestawy i laboratorium — jak napisać zestaw, scenę, która liczy, i zadanie (po angielsku)', what: 'Jeden silnik bez wiedzy o przedmiocie, a każde zachowanie w zestawie (kit) zapisanym w JSON: co płynie między częściami ("domains"), równania, zmiany w czasie ("state", "rate"), stany z granicami i uszkodzeniem, krzywe z kart katalogowych, czynności (przelej, wymień), reguły; zestawy aplikacji (electronics, heat, solutions, concepts, board, network); własny zestaw krok po kroku; słowa wyrażeń, także te, które patrzą wstecz (period, high, happened); scena: pudełko z częściami, miejsca, pola do wpisania, dobrze/źle/jeszcze nie przy każdym elemencie, wykresy w czasie, kroki nauczyciela ("do", "pace", "run"); zadanie "build" z "goal", "run", "solved"; ustalenie z wartością zmierzoną ("take"); sprawdzanie check_drawing z "run"; pięć całych przykładów (migacz, prąd przemienny, zlewki, data Bożego Narodzenia, tabela darów); co w zestawach nie jest sprawdzone.', where: 'Plik templates/cogita/zestawy-AI.md; import jako „knowledge-base” (lista "kits", "graphics", pytania "interactive", "worksheets") albo „page” (lista "kits"); przykład do zaimportowania: „example-scenes”.', text: await expandScenes(await file('zestawy-AI.md')) },
     { id: 'guide-parts', group: 'Przewodniki dla AI', title: 'Przewodnik: pytania z części (wspólne fakty)', what: 'Jak pisać pytania, których części (pary, zdania, luki, nazwane fakty) liczą się osobno i dzielą odpowiedzi między pytaniami i kartami szablonów: "show", "share", "fact", "#strona".', where: 'Plik templates/cogita/czesci-AI.md; import jako „knowledge-base” (pytania w "entities").', text: await file('czesci-AI.md') },
     /* 2026-11-03 — Übungen, die bei jedem Zeigen neu entstehen: Parameter, gezogene Einträge, Bedingungen, der Knoten "generate". */
     { id: 'guide-generators', group: 'Przewodniki dla AI', title: 'Przewodnik: ćwiczenia generowane (nowe przy każdym pokazaniu)', what: 'Jak opisać ćwiczenie raz, żeby przy każdym pokazaniu powstawała nowa wersja: "params" (liczby z zakresów, wartości z listy, wylosowane wpisy "entry"/"entries"), "let", "require", wartości w tekstach i wzorach, węzeł "generate" w szablonie ("texts", "only", wejścia karty "hints" i "solution"); co zaczyna historię karty od nowa; cztery wzory (fizyka z jednostkami, chemia z listy jonów, matematyka od końca, logika na datach), dystraktory, jednostki, normalizacja tekstu, sprawdzanie podglądem, typowe błędy.', where: 'Plik templates/cogita/generatory-AI.md; import jako „knowledge-base” (pytania w "entities", szablony w "templates"); wszystkie wzory razem: „example-generators”.', text: await file('generatory-AI.md') },
@@ -351,6 +354,29 @@ export async function formats() {
       where: 'Wspólnoty → „Nowa wspólnota z JSON” (także „Wstaw przykład” przy imporcie).', text: e.text, whole: true
     });
   }
+  /* 2026-12-20 — the kits that come with the app, each whole: to read, to copy, to change under a name of one's own. */
+  const KIT_WHAT = {
+    electronics: 'Bateria, źródło prądu przemiennego, opornik, kondensatory, cewka, dioda LED, żarówka, tranzystor NPN, wyłącznik, mierniki, gniazda; krzywa diody i wartości tranzystora z kart katalogowych, uszkodzenia przy przeciążeniu, pudełko z szeregiem E12.',
+    heat: 'Ciała, które się ogrzewają i stygną, stała temperatura, styk; razem z „electronics” opornik, żarówka i tranzystor dostają ciepłą stronę.',
+    solutions: 'Zlewki z kwasem, zasadą, kwasem octowym i solą (w mmol), pH, zobojętnianie z ogrzewaniem, trzy wskaźniki; czynności: przelej, trzy krople, opróżnij.',
+    concepts: 'Pojęcia, karty, miejsca na karty, wydarzenia z polem na datę i połączenie „potem” z regułą: ile lat, miesięcy i dni później.',
+    board: 'Tabela z nagłówkami, polami i kartami ze słowami, liczniki w kolumnach.',
+    network: 'Same zachowania (źródło, opornik, żarówka, wyłącznik, mierniki) dla rodzajów rysowanych samemu — to, co dawniej mówiło "net".'
+  };
+  for (const [name, says] of Object.entries(KIT_WHAT)) {
+    const text = (await readFile(`src/app/pages/motion/scene/kits/${name}.json`, 'utf8')).replace(/\r\n/g, '\n');
+    const kit = JSON.parse(text);
+    list.push({
+      id: `kit-${name}`, group: 'Zestawy scen', title: `Zestaw scen „${name}” — ${typeof kit.name === 'string' ? kit.name : kit.name.pl}`, what: says,
+      where: `Dołączony do aplikacji: "world": {"kits": ["${name}"]}. Skopiowany i zmieniony: lista "kits" kursu albo strony pod własną nazwą ("ref": "@…"). Opis kluczy: „guide-kits”.`, text, whole: true
+    });
+  }
+  /* 2026-12-20 — the five scenes of that guide as one course. */
+  list.push({
+    id: 'example-scenes', group: 'Przykłady', title: 'Przykład kursu: sceny i laboratorium (migacz w sześciu krokach, prąd przemienny, zlewki, data Bożego Narodzenia, dary Ducha Świętego)',
+    what: 'Kompletny course.json do przewodnika „guide-kits”: dziewięć pytań "interactive" ze scenami, które liczą (zestawy electronics, solutions, concepts, board), cztery sceny jako grafiki, warsztat „Laboratorium: migacz” z sześcioma zadaniami i ustaleniami, które biorą zmierzone wartości ("take"), oraz przebieg z dwoma pokazami krok po kroku.',
+    where: 'Import w Wiedza → baza wiedzy → „Więcej” → „Import i eksport (JSON)”; sprawdzenie: check_import z "run".', text: `${compactJson(await sceneExampleCourse())}\n`, whole: true
+  });
   /* 2026-11-03 — dazu: die vier Muster der Generatoren als ein Kurs, und die Welt des Wissens (Krajobraz + Generatoren). */
   const EXAMPLE_WHAT = {
     'scheme-dzielo': 'Gotowe rodzaje wiedzy dzieła (Skryptorium → projekt → „Wiedza dzieła”): Osoba, Miejsce, Termin (definicja, użycie, forma zalecana, zakazane synonimy i formy, formy w tekście, wymaga, część, przeciwieństwo), Idea, Motyw, Przedmiot, Wydarzenie, Faza (czego, od/do węzła dzieła, czas opowieści, opis) i Notatka do tematu. Bez szablonów kart — ta baza służy strukturze dzieła, nie nauce (Ustawienia → „Do czego służy”: Wiedza dzieła).',

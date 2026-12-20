@@ -77,9 +77,14 @@ try {
 
   /* -- 2. Jedes Format hat einen Adapter -------------------------------------------------------------------------------- */
   const listed = JSON.parse(await readFile('../backend/Api/Library/ImportFormats.json', 'utf8')).formats.map((f) => f.id)
-    .filter((id) => !id.startsWith('guide-') && !id.startsWith('example-') && !id.startsWith('scheme-'));
+    .filter((id) => !id.startsWith('guide-') && !id.startsWith('example-') && !id.startsWith('scheme-') && !id.startsWith('kit-'));
   const missing = listed.filter((id) => m.CHECKERS[id] === undefined);
   assert.deepEqual(missing, [], `formats without a check adapter: ${missing.join(', ')}`);
+  /* 2026-12-20 — a kit of scenes, sent alone, is checked like a course with this one kit. */
+  const heat = JSON.parse(await readFile('src/app/pages/motion/scene/kits/heat.json', 'utf8'));
+  const kit = await m.checkImport('kit-heat', { ...heat, ref: 'lab/heat' });
+  assert.equal(kit.ok, true, JSON.stringify(kit.errors));
+  assert.ok(kit.changes.some((c) => /^Nowe: 1 /.test(typeof c === 'string' ? c : c.text)), JSON.stringify(kit.changes));
   ok(`every import format of list_import_formats has a check adapter (${listed.length})`);
 
   /* -- 3. Ein gutes und ein kaputtes Dokument je Format ---------------------------------------------------------------- */

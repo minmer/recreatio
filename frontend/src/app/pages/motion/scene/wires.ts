@@ -1,7 +1,7 @@
 /**
  * 2026-12-20 — CONNECTIONS AT RIGHT ANGLES, as on a circuit diagram (`"link": { "corners": true }` of a kind): from port to
- * port with as few corners as possible, out of a part on the side where its port is, around the other parts. Pure: the
- * same places give the same way.
+ * port with as few corners as possible, out of a part on the side where its port is, around the other parts and not close
+ * past a joint it does not belong to (that would look like a connection). Pure: the same places give the same way.
  */
 
 export type Point = readonly [number, number];
@@ -15,6 +15,9 @@ function through([x1, y1]: Point, [x2, y2]: Point, b: Box): boolean {
   const e = 1;
   return Math.max(x1, x2) > b.x + e && Math.min(x1, x2) < b.x + b.w - e && Math.max(y1, y2) > b.y + e && Math.min(y1, y2) < b.y + b.h - e;
 }
+
+const wider = (b: Box, by: number): Box => ({ x: b.x - by, y: b.y - by, w: b.w + 2 * by, h: b.h + 2 * by });
+const holds = (b: Box, [x, y]: Point): boolean => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 
 const side = (p: Point, q: Point): Point => [Math.sign(Math.round((q[0] - p[0]) * 10)), Math.sign(Math.round((q[1] - p[1]) * 10))];
 
@@ -31,6 +34,7 @@ export function corners(a: Point, outA: Point, b: Point, outB: Point, boxes: rea
   const xs = [(a[0] + b[0]) / 2, a[0] + OUT, a[0] - OUT, b[0] + OUT, b[0] - OUT];
   const ys = [(a[1] + b[1]) / 2, a[1] + OUT, a[1] - OUT, b[1] + OUT, b[1] - OUT];
   for (const o of boxes) { xs.push(o.x - OUT / 2, o.x + o.w + OUT / 2); ys.push(o.y - OUT / 2, o.y + o.h + OUT / 2); }
+  const close = boxes.map((o) => wider(o, OUT / 2)).map((o) => (holds(o, a) || holds(o, b) ? null : o));
   const near = (v: number, p: number, q: number) => v > Math.min(p, q) - 90 && v < Math.max(p, q) + 90;
   for (const x of new Set(xs.map(Math.round))) if (near(x, a[0], b[0])) tries.push([a, [x, a[1]], [x, b[1]], b]);
   for (const y of new Set(ys.map(Math.round))) if (near(y, a[1], b[1])) tries.push([a, [a[0], y], [b[0], y], b]);
@@ -44,7 +48,7 @@ export function corners(a: Point, outA: Point, b: Point, outB: Point, boxes: rea
       const [p, q] = [way[i - 1]!, way[i]!];
       cost += (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1])) * 0.2;
       if (cost >= least) break;
-      for (const o of boxes) if (through(p, q, o)) cost += 300;
+      boxes.forEach((o, k) => { if (through(p, q, o)) cost += 300; else if (close[k] !== null && through(p, q, close[k]!)) cost += 40; });
     }
     if (cost >= least) continue;
     const first = side(way[0]!, way[1]!);

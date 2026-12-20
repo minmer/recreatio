@@ -139,6 +139,12 @@ What each import may do, in short (the descriptions say it in full):
   the same import (matched by `package` path or file name), later by importing the same JSON with the files, or in a ZIP. Format
   text section in „Warstwy” (`storiesDescription`), guide `guide-stories` part 12, example `example-story` (`STORY_EXAMPLE`); the old
   story-unit example is `example-story-unit`. Fixture `frontend/scripts/fixtures/story-sample.json` (+ `story-sample/media/`).
+- **knowledge-base and page `kits`** (2026-12-20, [scene-module-format.md](scene-module-format.md)) — kinds of parts for scenes and how
+  they behave, written as data: `{"ref": "lab/water", "name", "about", "sources", "domains", "kinds", …}`; a scene names one with
+  `"world": {"kits": ["@lab/water"]}`, the shipped ones plainly (`"electronics"`). Document kind `kit`, changed and removed by `ref` like
+  every document; export gives them back. The import checks every kit (`scene/kitCheck.ts`) and runs the scenes of questions with
+  a `solved` state. Guide `guide-kits`, the shipped kits `kit-*`, the five examples as one course `example-scenes`
+  (`frontend/scripts/scene-examples.mjs`).
 - **knowledge-base workspaces** (2026-12-13, [cogita-workspaces/](cogita-workspaces/SUMMARY.md)) — a worksheet may carry `brief`,
   `resources` (with `needs`), `methods`, `findings`, `deliverable` and per task `needs`, `uses`, `methods`, `content`, `complete`,
   `weight`; local ids stay plain strings, `@name` references are resolved as before, library works stay as written. Import also
@@ -151,7 +157,7 @@ What each import may do, in short (the descriptions say it in full):
   Fixture `frontend/scripts/fixtures/workspace-teach.json`.
 - **knowledge-base workspace labs** (2026-12-14, [cogita-workspaces/](cogita-workspaces/DECISIONS.md) L1–L11) — optional:
   `brief.image`/`alt`/`caption`; task `orient: {known, discover, why}`, `image`/`alt`; text item `image`/`alt`/`caption` (text may be
-  empty); method `kind`, `icon`, `images: [{image, alt, caption}]`; finding `statement`, `statementIfRight`, `statementIfWrong`;
+  empty); method `kind`, `icon`, `images: [{image, alt, caption}]`; finding `take` (2026-12-20: an expression read from the scene of the task, `"period(led1.i)"`, `"n1.content.text"`), `statement`, `statementIfRight`, `statementIfWrong`;
   `{{material:id}}` in texts; `"@<sheet>#<resource>"` in `uses` / resource items = a resource of another worksheet of the base, kept
   literally on import and export. Images as `@name` of media or graphics. Fixture `frontend/scripts/fixtures/workspace-lab.json`.
 - **page module `cogita-choose`** „Wybór nauki” (2026-12-13, COGITA.md „Choosing how to learn on a page”) — flat keys like every

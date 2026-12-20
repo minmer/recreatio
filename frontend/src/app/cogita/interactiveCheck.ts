@@ -15,8 +15,11 @@ import { t } from '../core/i18n';
 import { layoutDrawing, layoutWarnings } from '../pages/motion/drawingLayout';
 import { problemsOf } from '../pages/motion/liveLint';
 import { Program } from '../pages/motion/liveRun';
+import { tryScene } from '../pages/motion/scene/trial';
+import { runsCut, withinRuns } from '../pages/motion/scene/clock';
 import { runsScene, solutionGiven } from './sceneTask';
-import { planGraphicLookup, questionGraphicRef, resolveQuestionGraphic, type GraphicLookup } from './questionGraphic';
+import type { KitLookup } from '../pages/motion/scene/kitRefs';
+import { planGraphicLookup, planWithKits, questionGraphicRef, questionWithKits, resolveQuestionGraphic, type GraphicLookup } from './questionGraphic';
 import { checkInteractive, drawingOfText, interactiveSpec, liveWithGoals, solutionValues, solutionWorld, type InteractiveSpec } from './interactive';
 
 interface DrawingReport {
@@ -25,6 +28,8 @@ interface DrawingReport {
   /** Die Lösung erreicht das Ziel (`null`: keine Lösung oder kein Ziel). */
   readonly solved: boolean | null;
   readonly spec: InteractiveSpec | null;
+  /** 2026-12-20 — the scene could not be run to its end in the time of this check: nothing is said about the solution. */
+  readonly unrun?: true;
 }
 
 /** Ein fester Same (ein Versuch, immer derselbe). */
@@ -64,18 +69,27 @@ export function drawingReport(data: Readonly<Record<string, unknown>>, seed = 7)
     solved = checkInteractive(spec, { vars, ...(world === null ? {} : { world }) }).correct;
   }
   /* 2026-12-18 — a task on a scene: the author's solution (a tap, cards, order, wires) must pass its own grader. */
+  const before = runsCut();
+  const cutOff = (): boolean => runsCut() > before;
   if (spec.sceneTask !== undefined && goalsCompile) {
     const sol = solutionGiven(spec.sceneTask, drawing.live, spec.fixed);
     if (sol === null) solved = null;
     else solved = checkInteractive(spec, { vars: sol.vars ?? {}, ...(sol.world === null ? {} : { world: sol.world }), scene: sol.scene }).correct;
-    if (solved === false) problems.push(t('cogitaScene.notSolved'));
+    if (cutOff()) solved = null;
+    if (solved === false) {
+      problems.push(t('cogitaScene.notSolved'));
+      /* 2026-12-20 — why: which step cannot be done, which element is not right, what the goal says after the run. */
+      const task = spec.sceneTask;
+      const why = runsScene(task) ? tryScene(drawing.live, spec.fixed, { seconds: Math.max(task.run, 0.05), after: task.after, measure: [], goal: task.goal, solved: task.solved }, 6000) : null;
+      problems.push(...(why?.problems ?? []));
+    } else if (runsScene(spec.sceneTask) && solved === true && checkInteractive(spec, { vars: {} }).correct && !cutOff()) problems.push(t('pageMotion.layout.scene.run.already'));
     /* 2026-12-20 — building: without a solution nobody can say whether it can be reached; without a condition nothing is judged. */
     if (spec.sceneTask.kind === 'build') {
       if (spec.sceneTask.goal === null && program.world?.scene?.marks.any !== true) problems.push(t('cogitaScene.nothingToCheck'));
       else if (sol === null) problems.push(t('cogitaScene.noSolution'));
     }
   } else if (spec.sceneTask === undefined && data.sceneTask !== undefined) problems.push(t('cogitaScene.unreadable'));
-  return { problems: [...new Set(problems)], solved, spec };
+  return { problems: [...new Set(problems)], solved, spec, ...(cutOff() ? { unrun: true as const } : {}) };
 }
 
 /** 2026-11-05 (Prompt 23, D3) — ein Rysunek für die Vorschau der KI: was nicht stimmt und was die Lösung ergibt. */
@@ -118,18 +132,30 @@ export function interactiveImportWarnings(plan: {
   /** 2026-12-18 — the imported document's own graphics (a question may point to one: "drawing": "@name"), and the library's as a fallback. */
   readonly docs?: readonly { readonly id: string; readonly kind: string; readonly data: Readonly<Record<string, unknown>> }[];
   readonly graphic?: GraphicLookup;
+  /** 2026-12-20 — the kits of the library (those of the imported document go first). */
+  readonly kit?: KitLookup;
 }): string[] {
+  return withinRuns(RUNS_IN_IMPORT, () => importWarnings(plan));
+}
+
+/** 2026-12-20 — so long (ms) the scenes of an import may compute together; the rest is named and tried one by one (`check_drawing` with "run"). */
+const RUNS_IN_IMPORT = 30_000;
+
+function importWarnings(plan: Parameters<typeof interactiveImportWarnings>[0]): string[] {
   const out: string[] = [];
-  const lookup = planGraphicLookup(plan.docs, plan.graphic);
+  const unrun: string[] = [];
+  const lookup = planGraphicLookup(plan.docs, plan.graphic, plan.kit);
+  const put = planWithKits(plan.docs, plan.kit);
   for (const e of plan.entities) {
     if (!e.kinds.includes('question') || e.data.form !== 'interactive') continue;
     const ref = questionGraphicRef(e.data.drawing);
-    const data = resolveQuestionGraphic(e.data, lookup);
+    const data = questionWithKits(resolveQuestionGraphic(e.data, lookup), put);
     const r = drawingReport(data);
     if (r === null) continue;
     const prompt = typeof e.data.prompt === 'string' && e.data.prompt.trim() !== '' ? e.data.prompt.trim() : e.id;
     const name = t('cogitaData.interactive.question', { name: prompt.length > 60 ? `${prompt.slice(0, 59)}…` : prompt });
     if (ref !== null && lookup(ref) === null) { out.push(`${name}: ${t('cogitaScene.unknownGraphic', { name: ref })}`); continue; }
+    if (r.unrun === true) unrun.push(e.id === prompt || prompt.length <= 40 ? prompt : `${prompt.slice(0, 39)}…`);
     for (const p of r.problems.slice(0, 6)) out.push(`${name}: ${p}.`);
     if (r.problems.length > 6) out.push(t('cogitaData.interactive.moreErrors', { name, count: r.problems.length - 6 }));
     if (r.solved === false) out.push(t('cogitaData.interactive.notSolved', { name }));
@@ -143,5 +169,6 @@ export function interactiveImportWarnings(plan: {
       if (lay.length > 4) out.push(t('pageMotion.layout.more', { name, count: lay.length - 4 }));
     }
   }
+  if (unrun.length > 0) out.push(t('cogitaScene.notRun', { count: unrun.length, names: unrun.slice(0, 8).map((n) => t('cogitaData.import.quoted', { name: n })).join(', ') + (unrun.length > 8 ? ', …' : '') }));
   return out;
 }

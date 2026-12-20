@@ -57,9 +57,9 @@ check('guide: linked from the stories guide', [stories.includes('guide-world-map
 check('schemes guide: "part" documented where "prerequisite" is, never together', [schemes.includes('`"part": "up"`'), /Nigdy na tym samym polu co `"prerequisite"`/.test(schemes)], [true, true]);
 const formats = JSON.parse(await readFile('../backend/Api/Library/ImportFormats.json', 'utf8'));
 const entry = formats.formats.find((f) => f.id === 'guide-world-map');
-/* Der Erzeuger teilt lange Texte an Überschriften (Leerzeilen können sich dabei ändern). */
-const norm = (x) => x.replace(/\n{2,}/g, '\n\n').trim();
-check('MCP: the guide is a format "guide-world-map" with the file as its text', [entry?.group, norm(entry?.parts.join('') ?? '') === norm(guide)], ['Przewodniki dla AI', true]);
+/* Der Erzeuger teilt lange Texte an Überschriften und Absätzen; jede Fortsetzung beginnt mit einer Zeile „(ciąg dalszy: …)". */
+const norm = (x) => x.replace(/^\(ciąg dalszy: .*\)$/gm, '').replace(/\s+/g, ' ').trim();
+check('MCP: the guide is a format "guide-world-map" with the file as its text', [entry?.group, norm(entry?.parts.join('\n') ?? '') === norm(guide)], ['Przewodniki dla AI', true]);
 const kb = formats.formats.find((f) => f.id === 'knowledge-base')?.parts.join('') ?? '';
 check('MCP: the knowledge-base format knows "part" and "style": "world"', [kb.includes('"part" (odwołanie)'), kb.includes('"landscape": {"style": "world"}')], [true, true]);
 

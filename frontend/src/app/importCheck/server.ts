@@ -14,9 +14,15 @@ import { checkImport } from './registry';
 import { restoreBase, type KnowledgeSnapshot } from './knowledge';
 import { worldChecks } from '../cogita/worldChecks';
 import { entryWords, stepDrawing } from '../cogita/drawingLayoutImport';
+import { planWithKits, questionWithKits } from '../cogita/questionGraphic';
 import { DEVICE_NAMES, layoutDrawing, type Device, type LayoutProblem } from '../pages/motion/drawingLayout';
 import { pictureLayout, questionPictureFor } from '../cogita/questionDrawingCheck';
 import { t } from '../core/i18n';
+import { drawingOfText, interactiveSpec } from '../cogita/interactive';
+import type { Live } from '../pages/motion/liveModel';
+import { readSolved } from '../pages/motion/scene/deeds';
+import { readTrial, tryScene, type TrialReport } from '../pages/motion/scene/trial';
+import { limitRuns } from '../pages/motion/scene/clock';
 
 interface Input {
   readonly format?: unknown;
@@ -30,6 +36,8 @@ interface Input {
    */
   readonly packageFiles?: unknown;
   readonly media?: unknown;
+  /** 2026-12-20 — check_import, check_drawing: run the scenes for so many seconds of their own time (a number, or `{seconds, after, measure, goal}`). */
+  readonly run?: unknown;
 }
 
 interface I18nStore {
@@ -56,7 +64,9 @@ export async function recreatioImportCheck(input: string, dicts: string): Promis
   for (const x of Array.isArray(req.packageFiles) ? req.packageFiles : []) {
     if (typeof x === 'object' && x !== null && typeof (x as { path?: unknown }).path === 'string' && typeof (x as { text?: unknown }).text === 'string') packageTexts.set((x as { path: string }).path, (x as { text: string }).text);
   }
-  const result = await checkImport(typeof req.format === 'string' ? req.format : '', req.document, { ...(base === undefined ? {} : { base }), ...(req.texts === undefined ? {} : { texts: req.texts }), ...(Array.isArray(req.packageFiles) ? { packageFiles: req.packageFiles.filter((x): x is string => typeof x === 'string') } : {}), ...(packageTexts.size === 0 ? {} : { packageTexts }) });
+  /* 2026-12-20 — the scenes of the document may compute for so long together (`scene/clock.ts`): the engine stops after 90 s, and the rest of the check needs its time. */
+  limitRuns(60_000);
+  const result = await checkImport(typeof req.format === 'string' ? req.format : '', req.document, { ...(base === undefined ? {} : { base }), ...(req.texts === undefined ? {} : { texts: req.texts }), ...(Array.isArray(req.packageFiles) ? { packageFiles: req.packageFiles.filter((x): x is string => typeof x === 'string') } : {}), ...(packageTexts.size === 0 ? {} : { packageTexts }), ...(typeof req.run === 'number' && req.run > 0 ? { run: Math.min(120, req.run) } : {}) });
   return JSON.stringify(result);
 }
 
@@ -85,18 +95,22 @@ export async function recreatioWorldChecks(input: string, dicts: string): Promis
  * Bedienung stehen — je Gerät und je geprüftem Wertesatz — und was daran nicht stimmt (`pages/motion/drawingLayout.ts`).
  * `input`: JSON `{drawing}` (das Bild, Objekt oder Text) ODER `{step, graphics?, entity?}` (die Einstellung eines Schrittes einer
  * Abschrift, die Grafiken der Baza `[{ref, name, drawing}]`, die Daten des gezeigten Eintrags); dazu `devices?`, `vars?`, `lang?`.
+ * 2026-12-20 — `kits?`: kits the drawing names ("@lab/kit"), as their documents.
  * 2026-12-10 — ODER `{question, option?}`: the data of a question (`questionDrawing.ts`) — its picture (or that of option `option`,
  * 1-based), drawn with a fixed seed, laid out in its place on the card; plus `question.answerShown` when it shows the answer as text.
  */
 export async function recreatioDrawingCheck(input: string, dicts: string): Promise<string> {
-  const req = JSON.parse(input) as Input & { drawing?: unknown; step?: unknown; graphics?: unknown; entity?: unknown; devices?: unknown; vars?: unknown; maxBoxes?: unknown; question?: unknown; option?: unknown };
+  const req = JSON.parse(input) as Input & { drawing?: unknown; step?: unknown; graphics?: unknown; entity?: unknown; devices?: unknown; vars?: unknown; maxBoxes?: unknown; question?: unknown; option?: unknown; kits?: unknown };
   const lang: Lang = isLang(req.lang) ? req.lang : 'pl';
   useDicts(lang, JSON.parse(dicts) as Partial<Record<Lang, Record<string, Dictionary>>>);
   const devices = Array.isArray(req.devices) ? req.devices.filter((d): d is Device => typeof d === 'string' && (DEVICE_NAMES as readonly string[]).includes(d)) : undefined;
   const vars: Record<string, number> = {};
   if (typeof req.vars === 'object' && req.vars !== null) for (const [k, v] of Object.entries(req.vars)) if (typeof v === 'number' && Number.isFinite(v)) vars[k] = v;
+  limitRuns(70_000);
   const entity = typeof req.entity === 'object' && req.entity !== null && !Array.isArray(req.entity) ? req.entity as Record<string, unknown> : null;
-  let value: unknown = req.drawing;
+  /* 2026-12-20 — kits beside the drawing (the JSON of kits, or those of the base of a stored slide). */
+  const put = planWithKits((Array.isArray(req.kits) ? req.kits : []).filter((k): k is Record<string, unknown> => typeof k === 'object' && k !== null && !Array.isArray(k)).map((data) => ({ id: String(data.id ?? ''), kind: 'kit', data })));
+  let value: unknown = put(req.drawing);
   let words: number | null = null;
   if (typeof req.step === 'object' && req.step !== null && !Array.isArray(req.step)) {
     const graphics = (Array.isArray(req.graphics) ? req.graphics : []).filter((g): g is Record<string, unknown> => typeof g === 'object' && g !== null && !Array.isArray(g));
@@ -106,18 +120,23 @@ export async function recreatioDrawingCheck(input: string, dicts: string): Promi
       if (hit === undefined) return null;
       let d = hit.drawing;
       if (typeof d === 'string') { try { d = JSON.parse(d) as unknown; } catch { d = null; } }
-      return typeof d === 'object' && d !== null && !Array.isArray(d) ? { id: String(hit.ref ?? hit.name ?? ref), drawing: d as Record<string, unknown> } : null;
+      return typeof d === 'object' && d !== null && !Array.isArray(d) ? { id: String(hit.ref ?? hit.name ?? ref), drawing: put(d as Record<string, unknown>) } : null;
     };
-    value = stepDrawing((req.step as Record<string, unknown>).drawing, lookup, entity);
+    value = stepDrawing((req.step as Record<string, unknown>).drawing, lookup, entity, put);
     words = entity === null ? null : entryWords(entity);
   }
   const maxBoxes = typeof req.maxBoxes === 'number' && Number.isFinite(req.maxBoxes) ? Math.max(0, Math.min(2000, Math.round(req.maxBoxes))) : 300;
   if (typeof req.question === 'object' && req.question !== null && !Array.isArray(req.question)) {
     const option = typeof req.option === 'number' && Number.isInteger(req.option) && req.option > 0 ? req.option : null;
-    const found = questionPictureFor(req.question as Record<string, unknown>, option);
-    const qd = req.question as Record<string, unknown>;
+    const qd = questionWithKits(req.question as Record<string, unknown>, put);
+    const found = questionPictureFor(qd, option);
     const taskSolved = (qd.sceneTask as { solved?: unknown } | undefined)?.solved;
-    if (found === null && qd.form === 'interactive' && qd.drawing != null) return JSON.stringify(layoutDrawing(qd.drawing, { ...(devices === undefined || devices.length === 0 ? {} : { devices }), vars, maxBoxes, ...(taskSolved == null ? {} : { solved: taskSolved }) }));
+    if (found === null && qd.form === 'interactive' && qd.drawing != null) {
+      const report = layoutDrawing(qd.drawing, { ...(devices === undefined || devices.length === 0 ? {} : { devices }), vars, maxBoxes, ...(taskSolved == null ? {} : { solved: taskSolved }) });
+      const spec = interactiveSpec(qd, () => 0.5);
+      const task = spec?.sceneTask ?? null;
+      return JSON.stringify({ ...report, ...trialOf(drawingOfText(spec?.drawing ?? '')?.live ?? null, { ...(spec?.fixed ?? {}), ...vars }, req.run, { goal: task?.goal ?? null, solved: task?.solved ?? null, run: task?.run ?? 0, after: task?.after ?? 0 }) });
+    }
     if (found === null) return JSON.stringify(layoutDrawing(null, {}));
     const report = pictureLayout(found.picture, { ...(devices === undefined || devices.length === 0 ? {} : { devices }), vars, maxBoxes: Math.max(maxBoxes, 400) });
     const shown: LayoutProblem[] = found.shown(report).map((message) => ({ code: 'question.answerShown', message, a: '', at: t('pageMotion.layout.atStart') }));
@@ -126,7 +145,18 @@ export async function recreatioDrawingCheck(input: string, dicts: string): Promi
     const cases = report.cases.map((c) => ({ ...c, boxes: c.boxes.slice(0, maxBoxes) }));
     return JSON.stringify({ ...report, cases, problems, ok: problems.length === 0, place: found.picture.place });
   }
-  return JSON.stringify(layoutDrawing(value, { ...(devices === undefined || devices.length === 0 ? {} : { devices }), vars, slideWords: words, maxBoxes }));
+  const report = layoutDrawing(value, { ...(devices === undefined || devices.length === 0 ? {} : { devices }), vars, slideWords: words, maxBoxes });
+  if (req.run === undefined) return JSON.stringify(report);
+  const raw = typeof value === 'string' ? value : JSON.stringify(value ?? null);
+  const solved = (() => { try { return readSolved((JSON.parse(raw) as { solved?: unknown } | null)?.solved); } catch { return null; } })();
+  return JSON.stringify({ ...report, ...trialOf(drawingOfText(raw)?.live ?? null, vars, req.run, { goal: null, solved, run: 0, after: 0 }) });
+}
+
+/** 2026-12-20 — the scene run (`scene/trial.ts`): its own problems stand beside those of the layout. */
+function trialOf(live: Live | null, fixed: Readonly<Record<string, number>>, run: unknown, own: Parameters<typeof readTrial>[1]): { readonly trial?: TrialReport | null } {
+  if (run === undefined || run === null) return {};
+  const ask = readTrial(run, own);
+  return { trial: ask === null ? null : tryScene(live, fixed, ask, 34_000) };
 }
 
 (globalThis as { recreatioDrawingCheck?: typeof recreatioDrawingCheck }).recreatioDrawingCheck = recreatioDrawingCheck;

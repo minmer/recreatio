@@ -36,7 +36,7 @@ import { ancestors, evaluate, readGraph, upstreamFailed, type Graph, type RunOut
 import { dateKey, fieldsOf, plainOf, richBlocks, readNumber, valuesOf, type DatePrecision, type Entity, type Lookup } from './schema';
 import { type AnswerSpec, type Card, type CardTest, type CodeTest, type Fragment, type GapSlot, type Item, type ParamValue, type PromptPart, type TemplateContext, cardKey, hashOf, lines, num, readParams, rngOf, shuffle, shuffleAway, shuffledPairs, stable, str } from './cardBasics';
 import { type Draft, gapPiece, type GeneratorRun, TEMPLATE_PALETTE } from './cardPalette';
-import { resolveQuestionGraphic } from './questionGraphic';
+import { questionWithKits, resolveQuestionGraphic } from './questionGraphic';
 import { checkInteractive, interactiveExpected, interactiveSpec } from './interactive';
 import { convert, findUnit, guessKind, kindById, measures, parseQuantity } from '../core/quantities';
 import { t } from '../core/i18n';
@@ -528,7 +528,7 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
   const instance = spec === null ? null : drawInstance(spec, rng, world);
   if (instance !== null && !instance.held) return null;
   const drawn = instance === null ? null : instance.values;
-  const d: Readonly<Record<string, unknown>> = resolveQuestionGraphic(drawn === null ? entity.data : withParams(entity.data, drawn), world?.graphic);
+  const d: Readonly<Record<string, unknown>> = questionWithKits(resolveQuestionGraphic(drawn === null ? entity.data : withParams(entity.data, drawn), world?.graphic), world?.withKits);
   const form = FORMS.find((f) => f === d.form) ?? 'text';
   const answers = lines(d.answers);
   let answer: AnswerSpec | null = null;

@@ -180,6 +180,8 @@ export interface GenWorld {
   readonly self?: Entity;
   /** 2026-12-18 — a named base graphic ("@name") for a question that points to a scene (`questionGraphic.ts`). */
   readonly graphic?: (ref: string) => { readonly id: string; readonly drawing: Record<string, unknown> } | null;
+  /** 2026-12-20 — a drawing with the kits of the base put in the place of their names (`pages/motion/scene/kitRefs.ts`). */
+  readonly withKits?: <T>(drawing: T) => T;
 }
 
 function kindIn(world: GenWorld, ref: string): string | undefined {

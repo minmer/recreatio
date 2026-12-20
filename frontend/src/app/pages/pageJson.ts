@@ -51,6 +51,8 @@ import { brokenTarget } from './presentation/showPaths';
 import { ENTERS, readSlide, readSlideValue, remapSlide, slideJson, TRANSITIONS, withSlide } from './slides/slides';
 import { DECK_NAVS, deckJson, DEFAULT_THEMES, LAYER_KINDS, layersJson, readDeck, readLayers, readPalette, type DeckLook, type Look, type Theme } from './slides/slideLook';
 import { importLegacy, legacyPages } from './slides/SlidesImport';
+import { isObject } from '../core/jsonKit';
+import { kitLookup, withKitsEverywhere } from './motion/scene/kitRefs';
 
 export const PAGE_FORMAT = 'recreatio/page';
 export const MODULE_FORMAT = 'recreatio/module';
@@ -491,7 +493,9 @@ export function planImport(doc: unknown, now: PageNow, options: ImportOptions): 
   if (kind === 'legacy') return planLegacy(doc, now, options);
   if (kind === 'unknown') return { error: t('pagesJson.w.notPage') };
 
-  const root = asRecord(doc);
+  /* 2026-12-20 — "kits" of the document: every scene that names one carries it from here on (a page has no kits of its own). */
+  const kits = asArray(asRecord(doc).kits).filter(isObject).map((data) => ({ data }));
+  const root = asRecord(kits.length === 0 ? doc : withKitsEverywhere({ ...asRecord(doc), kits: undefined }, kitLookup(kits)));
   const warnings: string[] = [];
   const lines: string[] = [];
 

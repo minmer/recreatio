@@ -51,18 +51,7 @@ export function slideDrawingText(value: unknown, entity: PublicEntity | null): s
 
 /** Eine Grafik der Baza aus ihrer Kennung, ihrem bleibenden Namen ("@atom") oder ihrem Namen — mit ihrem Bild. */
 export function graphicLookup(lib: CogitaLibrary): (ref: string) => { readonly id: string; readonly drawing: Record<string, unknown> } | null {
-  return (ref) => {
-    const r = ref.trim();
-    const list = lib.docs('graphic');
-    const name = r.startsWith('@') ? r.slice(1) : r;
-    const hit = list.find((e) => e.id === r) ?? (r.startsWith('@') ? lib.byImportRef(name, 'graphic') : undefined)
-      ?? list.find((e) => String(e.data.name ?? '').trim().toLowerCase() === name.toLowerCase());
-    const d = hit?.data.drawing;
-    if (hit === undefined) return null;
-    if (typeof d === 'object' && d !== null && !Array.isArray(d)) return { id: hit.id, drawing: d as Record<string, unknown> };
-    if (typeof d === 'string') { try { const v = JSON.parse(d) as unknown; if (typeof v === 'object' && v !== null && !Array.isArray(v)) return { id: hit.id, drawing: v as Record<string, unknown> }; } catch { /* kaputt */ } }
-    return null;
-  };
+  return (ref) => lib.namedGraphic(ref);
 }
 
 /** The drawing never gets smaller than this (CSS px) to keep the controls on screen — below that it scrolls. */

@@ -44,6 +44,17 @@ export function useFresh(listeners: Listeners, ms = 180): void {
   }, [listeners, ms]);
 }
 
+/** THE PART AT A POINT that the moving one does something with (what is poured, dripped, held to it) — `null`: none. */
+export function partnerAt(world: World, x: number, y: number, moving: Thing): Thing | null {
+  const scene = world.scene;
+  if (scene === null || world.actions === null || !world.actions.any) return null;
+  const hit = scene.elements().filter((t) => {
+    const [w, h] = scene.sizeOf(t);
+    return t !== moving && Math.abs(x - toNum(t.env.x)) <= w / 2 && Math.abs(y - toNum(t.env.y)) <= h / 2;
+  });
+  return hit.length === 0 ? null : world.actions.partners(moving).find((t) => hit.includes(t)) ?? null;
+}
+
 /** THE PLACE AT A POINT of the world that takes this kind of thing — the smallest one there (`null`: none). */
 export function placeAt(world: World, x: number, y: number, kind: string, moving: Thing | null): Thing | null {
   const scene = world.scene;

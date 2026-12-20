@@ -121,7 +121,7 @@ export type WorkspaceLevel = 'must' | 'should' | 'info';
 export const WORKSPACE_CODES = [
   'workspace.cycle', 'workspace.unknownNeed', 'workspace.unknownResource', 'workspace.unknownMethod', 'workspace.unknownFinding',
   'workspace.duplicateId', 'workspace.reservedId', 'workspace.findingNoTask', 'workspace.findingNoValue', 'workspace.findingElsewhere',
-  'workspace.findingUnused', 'workspace.deliverableEmpty', 'workspace.questionMissing', 'workspace.findingForm', 'workspace.taskEmpty'
+  'workspace.findingUnused', 'workspace.deliverableEmpty', 'workspace.questionMissing', 'workspace.findingForm', 'workspace.findingTake', 'workspace.taskEmpty'
 ] as const;
 /** 2026-12-13 (P7-1) — die zwei Regeln des Materials (P3-2), gerechnet von `materialProblems` (brauchen die Rohdaten). */
 export const MATERIAL_CODES = ['workspace.passageInvalid', 'workspace.resourceEmpty'] as const;
@@ -151,7 +151,7 @@ export const LEVEL_OF: Readonly<Record<WorkspaceCode, WorkspaceLevel>> = {
   'workspace.cycle': 'must', 'workspace.unknownNeed': 'must', 'workspace.unknownResource': 'must', 'workspace.unknownMethod': 'must',
   'workspace.unknownFinding': 'must', 'workspace.duplicateId': 'must', 'workspace.reservedId': 'must', 'workspace.findingNoTask': 'must',
   'workspace.findingNoValue': 'must', 'workspace.findingElsewhere': 'must', 'workspace.findingUnused': 'info', 'workspace.deliverableEmpty': 'should',
-  'workspace.questionMissing': 'must', 'workspace.findingForm': 'should', 'workspace.taskEmpty': 'should',
+  'workspace.questionMissing': 'must', 'workspace.findingForm': 'should', 'workspace.findingTake': 'must', 'workspace.taskEmpty': 'should',
   'workspace.passageInvalid': 'must', 'workspace.resourceEmpty': 'should',
   'workspace.unreachable': 'must', 'workspace.fromUnknown': 'must', 'workspace.fromCycle': 'must', 'workspace.fromLater': 'should', 'workspace.fromMissing': 'should',
   'workspace.statusUnknown': 'should', 'workspace.restsOnHypotheses': 'should', 'workspace.conflictOpen': 'info', 'workspace.criterionUnknown': 'must',

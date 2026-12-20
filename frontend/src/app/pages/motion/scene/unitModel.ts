@@ -16,6 +16,7 @@
  *   kind             "model":     { "use", "params", "ports", "branches": [{ "from", "to", "through", "across", "closes" }], "unknowns":
  *                                   [{ "name", "start", "scale" }], "equations": ["u = R*i"], "reference", "ground", "reading" }
  *                    "states":    [{ "name", "label", "tone", "when", "for", "stays", "damage", "quiet", "say" }]
+ *                                   quiet: the picture shows it (a lamp that shines) — the word stands only beside the part's values
  *                    "slot":      { "accepts": [kinds], "max": 1, "label", "at": [0, -14] }      a place other things can lie in
  *                    "fields":    [{ "name", "type": "text"|"number"|"date"|"choice", "label", "options", "at", "width" }]
  *                    "check":     "expression"             right or wrong for every thing of this kind
@@ -402,7 +403,7 @@ export function readTime(v: unknown): TimeSpec | null {
   const one = record(v);
   return {
     step: Math.max(0.0002, Math.min(0.05, finite(one.step) ?? 0.005)), speed: Math.max(0.01, Math.min(50, finite(one.speed) ?? 1)),
-    auto: one.auto === true, max: Math.max(0.1, Math.min(3600, finite(one.max) ?? 600))
+    auto: one.auto === true || v === true, max: Math.max(0.1, Math.min(3600, finite(one.max) ?? 600))
   };
 }
 

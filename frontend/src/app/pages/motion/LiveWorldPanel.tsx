@@ -107,6 +107,8 @@ export function WorldMain({ program, selected, version, locked, cameras, predict
   const rows = world.rows();
   const thing = selected === null ? undefined : world.get(selected);
   const given = world.ordered().filter((x) => world.fixed(x));
+  /* What the learner laid or drew in a scene is never „given“ — also when there is nothing to set on it. */
+  const isGiven = (x: Thing) => world.fixed(x) && (world.scene === null || (world.scene.specOf(x.id) !== undefined && !world.canRemove(x)));
   const listed = new Set(rows?.map((r) => r.t) ?? []);
   /* Am gewählten Ding: was man einstellt (stehen sie schon als Zeilen da, nicht noch einmal), was feststeht, was es anzeigt. */
   const editable = thing === undefined ? [] : world.editable(thing);
@@ -160,10 +162,10 @@ export function WorldMain({ program, selected, version, locked, cameras, predict
       {children}
       {/* Das gewählte Ding nach den Werkzeugen und der Meldung: wer etwas antippt, schiebt „Sprawdź" nicht weg. */}
       {thing !== undefined && (
-        <section className={`lv-inspector${world.fixed(thing) ? ' is-given' : ''}`} aria-label={world.title(thing)}>
+        <section className={`lv-inspector${isGiven(thing) ? ' is-given' : ''}`} aria-label={world.title(thing)}>
           <header className="lv-inspector-head">
             <strong data-title={thing.id} />
-            <span className="lv-badge">{world.fixed(thing) ? <><Icon name="lock" />{t('pageMotion.world.givenBadge')}</> : <><Icon name="settings" />{t('pageMotion.world.changeBadge')}</>}</span>
+            {(world.scene === null || isGiven(thing) || props.length > 0) && <span className="lv-badge">{isGiven(thing) ? <><Icon name="lock" />{t('pageMotion.world.givenBadge')}</> : <><Icon name="settings" />{t('pageMotion.world.changeBadge')}</>}</span>}
             <button type="button" className="lv-close" aria-label={t('common.close')} onClick={() => onAct({ type: 'select', id: null })}>×</button>
           </header>
           {props.map((p) => <PropRow key={p.name} program={program} t={thing} p={p} row={false} onAct={onAct} />)}

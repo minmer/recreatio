@@ -52,7 +52,7 @@ import { motionLevel } from '../../ui/motion';
 import { SceneField } from './scene/SceneField';
 import { ScenePanel } from './scene/ScenePanel';
 import { SceneTools } from './scene/SceneTools';
-import { heldOf, placeAt, type Held, type SceneTool } from './scene/tools';
+import { heldOf, partnerAt, placeAt, type Held, type SceneTool } from './scene/tools';
 import { applyStepClasses, cameraAt, stepsAround, thingBox } from './scene/steps';
 import { ease, flightMs, lastCamera, lerpBox, rememberCamera, sameBox, type Box } from './scene/camera';
 import { placeCard } from './scene/task';
@@ -115,6 +115,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   /* 2026-12-18 — a scene: the step shown, the card the learner holds, the panel's refresh. */
   const [sceneStep, setSceneStep] = useState(drawing.at);
   const [held, setHeld] = useState<Held>(null);
+  /* 2026-12-20 — a part let go over another one: the panel asks about these two first. */
+  const [met, setMet] = useState<{ readonly a: string; readonly b: string } | null>(null);
   const heldRef = useRef<Held>(null);
   heldRef.current = held;
   /* 2026-12-20 — the chosen value of every entry of the box of parts; the field one writes into. */
@@ -772,7 +774,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       if (scene !== null && world !== null) {
         const t = world.get(g.id);
         const at = worldAt(event.clientX, event.clientY);
-        markPlace(t === undefined || at === null ? null : placeAt(world, at[0], at[1], t.kind.spec.name, t));
+        markPlace(t === undefined || at === null ? null : placeAt(world, at[0], at[1], t.kind.spec.name, t) ?? partnerAt(world, at[0], at[1], t));
       }
     };
 
@@ -812,7 +814,10 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
           const at = worldAt(event.clientX, event.clientY);
           const into = at === null ? null : placeAt(world, at[0], at[1], t.kind.spec.name, t);
           markPlace(null);
+          setMet(null);
+          const mate = into !== null || at === null ? null : partnerAt(world, at[0], at[1], t);
           if (into !== null) shop?.putDragged(t, into);
+          else if (mate !== null) { shop?.meet(t.id, mate.id); setMet({ a: t.id, b: mate.id }); }
           else if (!boxUnder(event.clientX, event.clientY) || shop?.toBox(t, true) !== true) shop?.drop(t);
         }
         changedWorld();
@@ -1139,7 +1144,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
           <div ref={panel} className="lv-panel" data-pz-hold="">
             {/* Eine Welt: was gegeben ist, was man ändert, die Werkzeuge — gleich unter dem Bild; dann die Meldung und die Bedienung („Dalej” gleich nach „Brawo!”). */}
             {program.world?.scene != null && (
-              <SceneTools program={program} version={worldVersion} selected={selected} locked={locked} held={held} onHeld={setHeld}
+              <SceneTools program={program} version={worldVersion} selected={selected} locked={locked} held={held} onHeld={setHeld} met={met}
                 values={partValues} onValue={(i, v) => setPartValues((was) => ({ ...was, [i]: v }))} onTool={(a) => engine.current?.tool(a)} listeners={listeners} />
             )}
             {program.world !== null ? (

@@ -48,7 +48,7 @@ import { clamp } from './motion';
 import { isObject, record } from '../../core/jsonKit';
 import { mergeKits } from './scene/kits';
 import { portRef, readKindScene, readWorldScene, type KindScene, type WorldScene } from './scene/model';
-import { readThingScene, type ThingScene } from './scene/unitModel';
+import { readThingScene, readTime, type ThingScene } from './scene/unitModel';
 
 /** Ein Name, wie er in einem Ausdruck stehen darf: Buchstaben (auch ą, ę…), Ziffern, Unterstrich — nicht vorn eine Ziffer. */
 export const NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
@@ -963,7 +963,10 @@ export function readWorld(raw: unknown, shapesOf: (list: unknown) => Shape[]): W
   /* 2026-12-18 — a connection whose end names no element (or names another connection) falls away. */
   const elementIds = new Set(kept.filter((t) => t.ends === null).map((t) => t.id));
   const joined = kept.filter((t) => t.ends === null || t.ends.every((e) => elementIds.has(e.split('.')[0])));
-  const scene = readWorldScene(value) ?? (kinds.some((k) => k.scene !== null) ? readWorldScene({ space: { kind: 'free' }, allow: value.allow }) : null);
+  const own = readWorldScene(value) ?? (kinds.some((k) => k.scene !== null) ? readWorldScene({ space: { kind: 'free' }, allow: value.allow }) : null);
+  /* 2026-12-20 — a kit whose quantities change by themselves needs no word about time: they run ("time": false — they stand). */
+  const runs = own !== null && own.time === null && value.time !== false && (Array.isArray(raw.kits) || isObject(value.unit)) && kinds.some((k) => k.state.length > 0);
+  const scene = runs ? { ...own, time: readTime(true) } : own;
   /* 2026-12-20 — a thing lies in a place of this world, or it does not lie anywhere. */
   const places = new Set(joined.filter((t) => byName.get(t.kind)?.scene?.slot != null).map((t) => t.id));
   const lying = joined.map((t): ThingSpec => (t.scene === null || t.scene.place === null || (t.ends === null && t.scene.place !== t.id && places.has(t.scene.place)) ? t : { ...t, scene: { ...t.scene, place: null } }));

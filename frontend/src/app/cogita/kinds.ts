@@ -62,7 +62,7 @@ export const LEGACY_KNOWLEDGE = 'knowledge';
 
 /** Was das Schema, die Karten, die Abläufe und die Einstellungen beschreibt — kein Eintrag, den man lernt. */
 /* 2026-11-09 — `worldmap`: die gespeicherte Lage der Weltkarte (nur Schreibende legen sie ab; nie im JSON des Kurses). */
-export const DOC_KINDS = ['kind', 'template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'view', 'settings', 'merge', 'contribution', 'addform', 'anchor', 'reward', 'worldmap', 'qpath', 'feedback', 'unit', 'graphic', 'worldindex', 'media', 'episode', 'worksheet', 'classsession'] as const;
+export const DOC_KINDS = ['kind', 'template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'view', 'settings', 'merge', 'contribution', 'addform', 'anchor', 'reward', 'worldmap', 'qpath', 'feedback', 'unit', 'graphic', 'kit', 'worldindex', 'media', 'episode', 'worksheet', 'classsession'] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
 
 export const DOC_LABEL: Readonly<Record<DocKind, string>> = texts({
@@ -92,6 +92,8 @@ export const DOC_LABEL: Readonly<Record<DocKind, string>> = texts({
   unit: 'cogitaData.docKind.unit',
   /* 2026-11-26 — eine Grafik, die mehrere Folien zeigen (`slideGraphics.ts`). */
   graphic: 'cogitaData.docKind.graphic',
+  /* 2026-12-20 — a kit of scenes: kinds of parts and how they behave, as data (`pages/motion/scene/kits.ts`). */
+  kit: 'cogitaData.docKind.kit',
   /* 2026-12-10 — das versiegelte Verzeichnis einer Welt in Teilen (`worldIndex.ts`): gerechnet, nie im JSON. */
   worldindex: 'cogitaData.docKind.worldindex',
   /* 2026-12-11 (Schichten, `layers/layers.ts`) — ein Medium (versiegelt in Stücken), ein Odcinek, ein Arkusz, Zajęcia. */

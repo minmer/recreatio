@@ -9,5 +9,9 @@
   "connectGoal": "Jede Anordnung, in der die Bedingung der Aufgabe gilt (jede richtige Anordnung zählt).",
   "buildGoal": "Jeder Aufbau, der die Aufgabe erfüllt, zählt — er läuft von vorn und wird gemessen.",
   "nothingToCheck": "Die Aufgabe hat nichts zu prüfen: schreibe ein \"goal\" oder gib Plätzen, Feldern, Verbindungen oder der Reihenfolge eine eigene Bedingung",
-  "noSolution": "Der Aufgabe fehlt \"solved\" — schreibe den Zustand, in dem sie gelöst ist, damit die App ihn prüfen und zeigen kann"
+  "noSolution": "Der Aufgabe fehlt \"solved\" — schreibe den Zustand, in dem sie gelöst ist, damit die App ihn prüfen und zeigen kann",
+  "notRun": {
+    "one": "{count} Szene ließ sich in der Zeit dieser Prüfung nicht bis zum Ende rechnen: {names}. Über ihre Lösung ist hier nichts gesagt – prüfe sie mit check_drawing (question und run).",
+    "other": "{count} Szenen ließen sich in der Zeit dieser Prüfung nicht bis zum Ende rechnen: {names}. Über ihre Lösungen ist hier nichts gesagt – prüfe sie einzeln mit check_drawing (question und run)."
+  }
 }

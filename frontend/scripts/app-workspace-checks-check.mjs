@@ -134,7 +134,7 @@ try {
         /f-ghost/.test(msg('workspace.unknownFinding')), /r-doc/.test(msg('workspace.duplicateId')), /~reserved/.test(msg('workspace.reservedId')), /t-nobody/.test(msg('workspace.findingNoTask')),
         /No value/.test(msg('workspace.findingNoValue')), /f-else/.test(msg('workspace.findingElsewhere')), /f-novalue/.test(msg('workspace.findingUnused')), /Nothing to hand in/.test(msg('workspace.deliverableEmpty')),
         /@wb\/q\/gone/.test(msg('workspace.questionMissing')), /“number”.*“one”/.test(msg('workspace.findingForm')), /Empty task/.test(msg('workspace.taskEmpty')),
-        /Lost passage/.test(msg('workspace.passageInvalid')), /Nothing here/.test(msg('workspace.resourceEmpty'))], new Array(17).fill(true));
+        /Lost passage/.test(msg('workspace.passageInvalid')), /Nothing here/.test(msg('workspace.resourceEmpty')), /scale\.m/.test(msg('workspace.findingTake'))], new Array(18).fill(true));
     check('broken: every message and fix is a real text (no raw key)', found.every((i) => !/worldChecks\./.test(i.message) && !/worldChecks\./.test(i.fix) && !/\{\w+\}/.test(i.message)), true);
     check('broken: entity = the workspace by its @name', [...new Set(found.map((i) => i.entity?.name))].sort(), ['@wb/ws/a', '@wb/ws/b']);
     const blocked = M.importProblems(blib, bplan).blocked;

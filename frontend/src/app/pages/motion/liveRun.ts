@@ -52,6 +52,7 @@ import { MEASURES, Measures } from './scene/measure';
 import { SCENE_NAMES } from './scene/model';
 import { applyDeeds } from './scene/deeds';
 import { sceneDataNames } from './scene/run';
+import { runsLeft, spendRun } from './scene/clock';
 
 export type Status = 'ready' | 'running' | 'paused' | 'ended';
 
@@ -1099,6 +1100,7 @@ export class Program {
     this.headless = true;
     this.ranOut = false;
     const begun = Date.now();
+    const may = Math.min(budget, runsLeft());
     this.env.held = 0;
     this.instant = this.sim === null;
     this.restart();
@@ -1115,10 +1117,11 @@ export class Program {
       if (!settled && toNum(this.env.t) >= after - dt / 2) { settled = true; this.measures?.reset(); }
       /* At rest, with nothing left to wait for: the rest of the time changes nothing. */
       if (this.quietFor >= QUIET_FOR * 2 && this.measures?.any !== true) break;
-      if (budget !== Infinity && steps % 16 === 0 && Date.now() - begun > budget) { this.ranOut = true; break; }
+      if (may !== Infinity && steps % 4 === 0 && Date.now() - begun > may) { this.ranOut = true; break; }
     }
     if (this.status === 'running') this.status = 'paused';
     this.settle();
+    spendRun(Date.now() - begun, this.ranOut);
     return toNum(this.env.t);
   }
 

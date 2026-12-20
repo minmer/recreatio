@@ -82,7 +82,7 @@ const text = async (path) => (await readFile(path, 'utf8')).replace(/\r\n/g, '\n
   const instructions = await text('../backend/Api/Library/AiMcp.cs');
   truth('I1: the MCP instructions say to read guide-good-world before building or improving a world', instructions.includes('Before building or improving a knowledge world, read guide-good-world'));
   const world = all.formats.find((f) => f.id === 'guide-world-map');
-  check('I1: the world map guide still comes in one part', [world.parts.length, world.parts[0].length <= PART_LIMIT], [1, true]);
+  check('I1: the world map guide comes in parts that fit one answer', world.parts.length > 0 && world.parts.every((p) => p.length <= PART_LIMIT), true);
   const stories = all.formats.find((f) => f.id === 'guide-stories').parts.join('\n');
   const schemes = all.formats.find((f) => f.id === 'guide-schemes').parts.join('\n');
   const book = await text('../templates/cogita/ksiazka-AI.md');

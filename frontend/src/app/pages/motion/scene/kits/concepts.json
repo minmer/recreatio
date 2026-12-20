@@ -35,7 +35,7 @@
         { "name": "days", "label": { "en": "Days", "de": "Tage", "pl": "Dni" }, "value": 0, "step": 1 }
       ]
     },
-    { "name": "relation", "label": "", "link": { "sort": "relation" }, "can": { "connect": true, "remove": true } },
+    { "name": "relation", "label": { "en": "linked", "de": "hängt zusammen", "pl": "związek" }, "link": { "sort": "relation" }, "can": { "connect": true, "remove": true } },
     { "name": "more", "label": "+", "link": { "sort": "plus" }, "can": { "connect": true, "remove": true } },
     { "name": "less", "label": "−", "link": { "sort": "minus" }, "can": { "connect": true, "remove": true } }
   ]

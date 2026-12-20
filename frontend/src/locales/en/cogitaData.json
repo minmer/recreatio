@@ -580,7 +580,8 @@
     "media": "Media file",
     "episode": "Episode",
     "worksheet": "Worksheet",
-    "classsession": "Class session"
+    "classsession": "Class session",
+    "kit": "Scene kit"
   },
   "questionGroup": {
     "write": "You write the answer",
