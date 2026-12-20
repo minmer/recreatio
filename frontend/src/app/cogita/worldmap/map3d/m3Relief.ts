@@ -250,8 +250,8 @@ export function flowingGround(strips: Float32Array, lab: Int32Array, nx: number,
   /* Swells before the bells: they shape the open ground, the towers keep their exact heights. Past the last fields all fades to 0. */
   const swell = noiseOf(seed + 7, SWELL_LENGTH * spacing);
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
-    const k = j * nx + i, u = Math.min(1, w[k]! * 2);
-    if (u > 0.001) out[k] = Math.max(0, a[k]! / w[k]! + SWELL * swell(box[0] + i * cell, box[1] + j * cell)) * u * u * (3 - 2 * u);
+    const k = j * nx + i;
+    if (w[k]! > 0.001) out[k] = Math.max(0, a[k]! + SWELL * w[k]! * swell(box[0] + i * cell, box[1] + j * cell));
   }
   const at = (g: Float32Array, x: number, y: number): number => {
     const fx = Math.max(0, Math.min(nx - 1.000001, (x - box[0]) / cell)), fy = Math.max(0, Math.min(ny - 1.000001, (y - box[1]) / cell));
@@ -273,7 +273,7 @@ export function flowingGround(strips: Float32Array, lab: Int32Array, nx: number,
       }
     });
     /* Where bells overlap their mean counts, alone a bell fades out to nothing (1.2 makes up for that). */
-    for (let k = 0; k < n; k += 1) if (ws[k]! > 0) out[k] = Math.max(0, out[k]! + (sum[k]! / Math.sqrt(1 + ws[k]! * ws[k]!)) * 1.2 * Math.min(1, w[k]! * 2));
+    for (let k = 0; k < n; k += 1) if (ws[k]! > 0) out[k] = Math.max(0, out[k]! + (sum[k]! / Math.sqrt(1 + ws[k]! * ws[k]!)) * 1.2 * w[k]!);
   }
   return out;
 }
