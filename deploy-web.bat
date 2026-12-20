@@ -31,6 +31,13 @@ if exist docs (
 )
 xcopy /E /I /Y frontend\dist docs >nul
 
+rem Windows takes Visuals-x.css and visuals-x.css for one file, git keeps the old spelling, the web server gives 404.
+node frontend\scripts\docs-case.mjs
+if errorlevel 1 (
+  echo Checking the file names in docs failed - the published site may miss files.
+  exit /b 1
+)
+
 echo.
 echo Done. Commit and push the docs folder to publish the site.
 endlocal
