@@ -25,7 +25,7 @@ const workspace = await mkdtemp(join(tmpdir(), 'app-contest-rules-'));
 const entry = join(workspace, 'entry.ts');
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(entry, `
-export { DEFAULT_RULES, readRules, grow, growthOf, GROWTHS, scoreRound, timedRules, readTime, TIME_MIN, TIME_MAX } from '${app}cogita/rules';
+export { creditOf, DEFAULT_RULES, readRules, grow, growthOf, GROWTHS, scoreRound, timedRules, readTime, TIME_MIN, TIME_MAX } from '${app}cogita/rules';
 export { readContest, autoDecision, clockOf, scoreLive, scoreRace, rulesFor, roundDeadlineOf, answerWindow } from '${app}cogita/contest/contestModel';
 export { templateData, ownNamed, readTemplate } from '${app}cogita/rulesTemplates';
 export { memoryBase } from '${app}cogita/memoryBase';
@@ -70,6 +70,20 @@ const rules = (patch = {}) => M.readRules({ ...M.DEFAULT_RULES, ...patch, scorin
   check('speed, from the first answer: the first gets the full bonus, the window starts there', speedAt(speedRules('linear', 'first_answer'), [4000, 9000, 14_000]), [1000, 500, 0]);
   const every = ['linear', 'logarithmic', 'exponential'].map((g) => speedAt(speedRules(g, 'round_start'), [0, 1000, 3000, 6000, 9000, 10_000]));
   check('speed never rises with a later answer, for every curve', every.map((ys) => ys.every((y, i) => i === 0 || y <= ys[i - 1])), [true, true, true]);
+}
+
+/* == 2b. Teils richtig (2026-12-21) ==================================================================================================== */
+{
+  const r = rules({ speedBonus: { enabled: true, maxPoints: 400, growth: 'linear' }, bonusTimer: { enabled: true, seconds: 10, startMode: 'round_start' },
+    scoring: { baseCorrect: 1000, firstCorrectBonus: 500, firstBonusMode: 'first_answer', streakBaseBonus: 100, wrongAnswerPenalty: 300, firstWrongPenalty: 0, wrongStreakBasePenalty: 0 } });
+  const one = (correctness, at = 5000, history = [true, true]) => M.scoreRound(r, [{ participant: 'a', at, correctness }], 0, () => history).get('a');
+  const p = one(0.5);
+  check('partly: half right gives half the points and half the speed bonus, minus half the penalty', [p.base, p.speed, p.wrong, p.total, p.correct, p.share], [500, 100, 150, 450, false, 0.5]);
+  check('partly: no streak and no "first" for a partly right answer', [p.streak, p.first], [0, 0]);
+  check('partly: all right and all wrong stay as they were', [[one(1).base, one(1).wrong, one(1).share ?? null], [one(0).base, one(0).speed, one(0).wrong, one(0).share ?? null]], [[1000, 0, null], [0, 0, 300, null]]);
+  const many = { answer: { form: 'many', options: ['a', 'b', 'c', 'd'], correct: [0, 2] } };
+  check('credit "many": one of two → ½; both and one wrong → ½; all ticked, none ticked, one right one wrong → 0', [[0], [0, 2, 1], [0, 1, 2, 3], [], [0, 1]].map((g) => M.creditOf(many, g, 0.5)), [0.5, 0.5, 0, 0, 0]);
+  check('credit: gaps by their share; one choice and a similar word are not half right', [M.creditOf({ answer: { form: 'gap' } }, ['x', 'y'], 0.5), M.creditOf({ answer: { form: 'one' } }, 0, 0.5), M.creditOf({ answer: { form: 'text' } }, 'x', 0.7)], [0.5, 0, 0]);
 }
 
 /* == 3. Erste Antwort falsch =========================================================================================================== */

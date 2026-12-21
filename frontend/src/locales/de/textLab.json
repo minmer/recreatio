@@ -17,5 +17,36 @@
     "binding": "structures: der Baukasten hat keine Struktur \"{id}\"",
     "bindingText": "structures: \"{id}\" wird über einem Text \"{text}\" gebaut, den die Szene nicht zeigt",
     "category": "Abschnitt \"{id}\": der Baukasten hat keine Kategorie \"{cat}\""
-  }
+  },
+  "loading": "Die Texte werden geholt …",
+  "lost": "Diese Texte sind hier nicht lesbar: {texts}. Öffne die Bibliothek, in der sie stehen, oder frag, wer die Aufgabe gemacht hat.",
+  "label": "Der Text: Pfeile gehen von Wort zu Wort, Umschalt nimmt einen Bereich, Eingabe handelt",
+  "noSplit": "Diese Wörter lassen sich hier nicht aus einem Abschnitt schneiden.",
+  "shared": {
+    "one": "{count} gemeinsames Wort",
+    "other": "{count} gemeinsame Wörter"
+  },
+  "note": "Notiz",
+  "nothing": "Nichts gefunden.",
+  "from": "Von: {words}",
+  "fromHint": "Tippe jetzt den Partner an. Tippe hier, um loszulassen.",
+  "colours": "Farben",
+  "kinds": "Verbindungen",
+  "layers": "Ebenen",
+  "links": "Deine Verbindungen",
+  "unlink": "Verbindung {n} entfernen",
+  "chosen": "Gewählter Abschnitt",
+  "words": {
+    "one": "{count} Wort",
+    "other": "{count} Wörter"
+  },
+  "stack": "Hinzufügen: {name}",
+  "split": "Vor „{word}“ teilen",
+  "join": "Verbinden mit „{words}“",
+  "uncolour": "Farbe wegnehmen",
+  "empty": "{name}: noch leer. Wähle einen Abschnitt und füge ihn hier hinzu.",
+  "level": "Stufe {n}: ziehen oder Pfeiltasten",
+  "unstack": "„{words}“ herausnehmen",
+  "up": "Nach oben",
+  "down": "Nach unten"
 }

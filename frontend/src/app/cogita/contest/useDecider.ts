@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
-import { setSessionState, stripCard } from '../live';
+import { setSessionState, stripCard, type Credentials } from '../live';
 import { grantKey, postHost } from './contestApi';
 import { serverNow } from './clock';
 import {
@@ -46,9 +46,11 @@ export interface DeciderInput {
   readonly tab: string;
   readonly sessionState: string | null;
   readonly poke: () => void;
+  /** Womit sich der Gastgeber ausweist — nur bei einer vorübergehenden Sitzung (`temporary.ts`); sonst das Konto. */
+  readonly cred?: Credentials;
 }
 
-export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, tab, sessionState, poke }: DeciderInput): { deciding: boolean; claim: () => Promise<void>; problem: string | null } {
+export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, tab, sessionState, poke, cred }: DeciderInput): { deciding: boolean; claim: () => Promise<void>; problem: string | null } {
   const deciding = state.decider?.tab === tab;
   const [problem, setProblem] = useState<string | null>(null);
   const done = useRef(new Set<string>());
@@ -64,7 +66,7 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
 
   const send = async (list: readonly { kind: string; body?: unknown; plain?: unknown }[]) => {
     if (key === undefined || list.length === 0) return;
-    await postHost(sessionId, key, epoch, list);
+    await postHost(sessionId, key, epoch, list, cred);
     poke();
   };
 
@@ -107,7 +109,7 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
         const ready = state.deck.get(d.index)?.key === card.key;
         await send([{ kind: 'question', body: { index: d.index, key: card.key, total: deck.length, ...(ready ? {} : { card: stripCard(card) }), startsAt, deadline } }]);
       }
-      if (sessionState === 'lobby') await setSessionState(sessionId, 'running').catch(() => undefined);
+      if (sessionState === 'lobby') await setSessionState(sessionId, 'running', cred).catch(() => undefined);
       return;
     }
     /* 2026-12-07 — der Aufruf vor dem Start: jedes Gerät bestätigt, dann beginnt es (`callDecision`). */
@@ -144,7 +146,7 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
       const raceCards = state.race === null ? [] : state.race.keys.map((k, i) => byKey.get(k) ?? deck[i]!);
       const scores = config.mode === 'race' && state.race !== null ? scoreRace(state, raceCards, check, raceEnd(state, now) ?? state.race.endsAt).scores : rank(state.scores);
       await send([{ kind: 'scores', body: { final: true, scores } }]);
-      await setSessionState(sessionId, 'finished').catch(() => undefined);
+      await setSessionState(sessionId, 'finished', cred).catch(() => undefined);
     }
   };
 

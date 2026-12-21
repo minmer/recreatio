@@ -32,6 +32,7 @@ import type { Drawing } from '../pages/motion/drawing';
 import type { PublicEntity } from './publish';
 import type { CogitaLibrary } from './store';
 import { NotesSlot } from '../library/markupView';
+import { WithTexts } from './TextSources';
 import type { DrawingAt } from './slideTransition';
 import { useT } from '../core/i18n';
 import { later } from '../ui/later';
@@ -85,6 +86,9 @@ function useStageFit(pair: HTMLElement | null, on: boolean): void {
       const scroller = scrollerOf(pair);
       const viewH = scroller?.clientHeight ?? window.innerHeight;
       const bar = pair.closest('.cg-flow-step')?.querySelector<HTMLElement>('.cg-flow-controls') ?? null;
+      /* 2026-12-21 — on a wide screen the round buttons stand in their own column beside the slide: they take no height. */
+      const barBox = bar?.getBoundingClientRect() ?? null;
+      const barH = barBox === null || barBox.left >= pair.getBoundingClientRect().right - 1 ? 0 : barBox.height;
       const phone = scroller === null ? document.querySelector<HTMLElement>('.wk-phone-bar') : null;
       const phoneH = phone !== null && getComputedStyle(phone).display !== 'none' ? phone.getBoundingClientRect().height : 0;
       const s = stage.getBoundingClientRect();
@@ -93,7 +97,7 @@ function useStageFit(pair: HTMLElement | null, on: boolean): void {
       const under = p !== null && p.height > 0 && p.top >= s.bottom - 1 ? p.bottom - s.bottom : 0;
       /* CSS zoom of the world map's full view: measured px → CSS px. */
       const zoom = stage.offsetHeight > 0 ? s.height / stage.offsetHeight : 1;
-      const avail = (viewH - (bar?.getBoundingClientRect().height ?? 0) - phoneH - under - AIR) / (zoom > 0 ? zoom : 1);
+      const avail = (viewH - barH - phoneH - under - AIR) / (zoom > 0 ? zoom : 1);
       const next = `${Math.max(MIN_STAGE, Math.floor(avail))}px`;
       if (pair.style.getPropertyValue('--slide-stage-max') !== next) pair.style.setProperty('--slide-stage-max', next);
     };
@@ -186,9 +190,17 @@ export function FullDrawing({ drawing, identity, onFull }: { drawing: Drawing; i
 }
 
 /** Text und Bild nebeneinander (`text` links); ohne brauchbares Bild nur der Text — und ein Hinweis, warum. */
-export function WithSlideDrawing({ text, identity, children, broken, continued = false, graphic = null, at = 'below' }: {
-  text: string | null; identity: string; children: ReactNode; broken: string; continued?: boolean; graphic?: string | null; at?: DrawingAt;
-}) {
+export function WithSlideDrawing(props: SlidePairProps) {
+  /* a text lab on a slide opens when its texts are here; any other picture at once */
+  return <WithTexts drawing={props.text}>{() => <SlidePair {...props} />}</WithTexts>;
+}
+
+interface SlidePairProps {
+  readonly text: string | null; readonly identity: string; readonly children: ReactNode; readonly broken: string;
+  readonly continued?: boolean; readonly graphic?: string | null; readonly at?: DrawingAt;
+}
+
+function SlidePair({ text, identity, children, broken, continued = false, graphic = null, at = 'below' }: SlidePairProps) {
   const drawing = useMemo(() => (text === null ? null : drawingOfText(text)), [text]);
   const [pair, setPair] = useState<HTMLDivElement | null>(null);
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);

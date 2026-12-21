@@ -177,7 +177,7 @@ export function metaOf(raw: readonly SessionEvent[]): { hostPublic: string; mode
 /* -- Senden --------------------------------------------------------------------------------------------------------------- */
 
 /** Ein Ereignis des Gastgebers: versiegelt unter dem Schlüssel der Sitzung und/oder offen. */
-export async function postHost(sessionId: string, key: Uint8Array, epoch: number, list: readonly { kind: string; body?: unknown; plain?: unknown }[]): Promise<void> {
+export async function postHost(sessionId: string, key: Uint8Array, epoch: number, list: readonly { kind: string; body?: unknown; plain?: unknown }[], cred: Credentials = {}): Promise<void> {
   const out = [];
   for (const one of list) {
     const eventId = newId();
@@ -187,7 +187,7 @@ export async function postHost(sessionId: string, key: Uint8Array, epoch: number
       ...(one.plain === undefined ? {} : { plain: JSON.stringify(one.plain) })
     });
   }
-  for (let at = 0; at < out.length; at += 40) await postEvents(sessionId, out.slice(at, at + 40));
+  for (let at = 0; at < out.length; at += 40) await postEvents(sessionId, out.slice(at, at + 40), cred);
 }
 
 /**
@@ -213,6 +213,8 @@ export interface ContestStream {
   readonly realtime: boolean;
   /** Der ganze Strom ist da und geöffnet, so weit dieser Browser kann — erst dann entscheidet eine Leinwand. */
   readonly ready: boolean;
+  /** 2026-12-21 — es gibt sie nicht mehr (beendet, abgelaufen, durch eine neue ersetzt). */
+  readonly gone: boolean;
   readonly poke: () => void;
 }
 
@@ -226,6 +228,7 @@ export function useContestStream(sessionId: string, cred: Credentials, keys: Rea
   const [session, setSession] = useState<SessionRow | null>(null);
   const [pulse, setPulse] = useState<RoomPulse | null>(null);
   const [failing, setFailing] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
   const [realtime, setRealtime] = useState(false);
   const [caughtUp, setCaughtUp] = useState(false);
   const [decodedLength, setDecodedLength] = useState(-1);
@@ -233,9 +236,11 @@ export function useContestStream(sessionId: string, cred: Credentials, keys: Rea
   useEffect(() => {
     setRaw([]);
     setCaughtUp(false);
+    setGone(false);
     const c = connect(sessionId, cred, {
       onEvents: (events) => setRaw((was) => [...was, ...events]),
-      onState: (s) => { setSession(s); setFailing(null); },
+      onState: (s) => { setSession(s); setFailing(null); setGone(false); },
+      onGone: () => setGone(true),
       onPulse: (p, offset) => setPulse({ at: Date.now(), pulse: p, offset }),
       onError: setFailing,
       onCaughtUp: setCaughtUp
@@ -244,7 +249,7 @@ export function useContestStream(sessionId: string, cred: Credentials, keys: Rea
     const tm = window.setInterval(() => setRealtime(c.realtime()), 3000);
     return () => { c.close(); window.clearInterval(tm); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, cred.join, cred.entrant, cred.participant]);
+  }, [sessionId, cred.join, cred.entrant, cred.participant, cred.host]);
 
   /* Geöffnet je Ereignis (bleibt über neue Ereignisse und Schlüssel hinweg). */
   const cache = useRef(new Map<string, unknown>());
@@ -275,7 +280,7 @@ export function useContestStream(sessionId: string, cred: Credentials, keys: Rea
     })();
   }, [raw, keys, hostPrivate]);
 
-  return { state, raw, session, pulse, failing, realtime, ready: caughtUp && decodedLength === raw.length, poke: () => conn.current?.poke() };
+  return { state, raw, session, pulse, failing, realtime, ready: caughtUp && decodedLength === raw.length, gone, poke: () => conn.current?.poke() };
 }
 
 /** Die Karten einer Konfiguration, wie die Baza sie jetzt hat (fehlende fallen weg). */

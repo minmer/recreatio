@@ -89,6 +89,44 @@ and names the scenes it could not try. MCP: `check_drawing` with `run`, `check_i
 | Which kernels are built in? | None. `kernel` and `net` are short forms of the kit `network` and of rules in the world |
 | Free arrows, automatic layout, the scene as an entry, one canvas (Prezi) | Open — with the owner. As built: a connection always joins two ports (free lines only as shapes of the drawing); layouts by `space`, pins win; a scene is a graphic, not an entry; one canvas = one scene with camera steps |
 
+## The workbench, the goal in lines, the text kit (2026-12-21)
+
+A task that is built or connected, or has a goal, stands on a **workbench** (`scene/SceneBench.tsx`): the object, the box of parts, the
+goal line by line, the notebook, the inspector. Three layouts, measured from the bench itself: `wide` (three columns; two under 960 px),
+`phone` (the object above a sheet with the snap heights peek / half / full), `land` (a column on the right). The scene finds its places
+through `benchContext.ts`; without a bench (slide, explanation) nothing changes.
+
+| Where | Key | Meaning |
+| --- | --- | --- |
+| `world` | `"bench": "name"` | which workbench: scenes with one name in one worksheet go on from the learner's own state; without it only the same scene is taken up again |
+| task of a worksheet | `"fresh": true` | the scene starts as written |
+| `sceneTask` | `"goal": [{ "when", "label" }]` | lines joined by "and"; a plain text is cut at its `&&` (`goal.ts`). Graded as before: one condition over a fresh run |
+| kit | `version`, `basedOn: { kit, version }`, `about` (kit and kind) | the lineage (`kitDiff.ts`) and the card of a part (`PartCard.tsx`) |
+| `world` | `"lang"` | the language its kit speaks; else the course's, else the app's (`contentLang.ts`) |
+
+**Bench state:** `localStorage`, key learner + worksheet + bench name (`benchKey`), taken over only when the sign fits (`benchOf`: the
+name, or the things; for a text lab also its texts). After the deliverable `LabAfter.tsx` lays it over `solved` and opens the workshop —
+the same scene without `allow`, `offer`, `steps`, with the kit's whole box, on a bench of its own.
+
+**By keyboard:** Tab goes through the parts (fixed connections are skipped), Enter chooses, arrows move, Del removes. A tile of the box
+taken with Enter gives the keyboard to the first place that takes it, else to the scene (Enter lays it at a free spot). In the mode
+"Connect" Enter opens the terminals of a part, arrows go between them, Enter takes one.
+
+**A text as the object** — `"kind": "text"` in a kit, `"texts"` in the world; all keys with an example in `guide-kits` §11.
+
+| File (`motion/text/`) | Does |
+| --- | --- |
+| `textModel.ts` | reads kit and world; places, ranges, segment addresses ↔ words |
+| `textRun.ts` | the learner's state (segments, links, structures, layers, notes) with undo; the rule layers; the names and functions for goals and `take` |
+| `textCheck.ts` | what is wrong with a text kit or a scene with texts |
+| `textSources.ts` + `cogita/TextSources.tsx` | verses of the Library, fetched before the lab opens and kept for the page |
+| `TextLab.tsx`, `TextStructure.tsx`, `textWords.ts`, `text.css` | the screen |
+
+A word is what `library/words.ts` says (versioned; stored with a source text per block as offsets; the same rule in C#:
+`AiAccess.Words.cs`, both checked against `scripts/fixtures/words-vectors.json`). Indices count from 1 per block and stay when another
+block is corrected. A text lab has no clock and draws no SVG; everything else — `Program`, `solved`, `do` of a step, the explanation — is
+the scene's own. The import check cannot open the Library: a scene that names a work is checked by its kit only.
+
 ## Example (a lamp circuit, page module "animation" or a slide graphic)
 
 ```json

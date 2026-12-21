@@ -9,7 +9,9 @@
  *   4. the engine by hand: colour/mark/split/join/link/stack/unstack/moveLevel/note/layer, undo/redo/reset, offer gating,
  *      every rule layer (sameForm, sharedWordsAcrossLink, unlinkedWordsInTarget), a link without shared words flagged, not
  *      refused; every function of the language (segments, links, words, stones) and the structure values;
- *   5. the answer: `worldSnapshot().text` played back (`replay`) gives the same values.
+ *   5. the answer: `worldSnapshot().text` played back (`replay`) gives the same values;
+ *   6. the same lab with its texts IN THE LIBRARY (a source text imported by the app's own import): the verses are found by work and
+ *      place, words counted alike, the tower's goal reached; before they are here the check says nothing about the solution.
  *
  *   node scripts/app-text-lab-check.mjs
  */
@@ -23,7 +25,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const workspace = await mkdtemp(join(tmpdir(), 'app-text-lab-'));
-const entry = join(workspace, 'entry.ts');
+const entry = join(workspace, 'entry.tsx');
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(entry, `
 export * from '${app}library/words';
@@ -36,6 +38,10 @@ export { textKitProblems } from '${app}pages/motion/text/textCheck';
 export { rangeEnds, readTextKit } from '${app}pages/motion/text/textModel';
 export { checkInteractive, interactiveSpec, takenValue, takeReadable } from '${app}cogita/interactive';
 export { solutionGiven, readSceneTask } from '${app}cogita/sceneTask';
+export { versesOf } from '${app}cogita/TextSources';
+export { drawingReport } from '${app}cogita/interactiveCheck';
+export { keepVerses, missingTexts } from '${app}pages/motion/text/textSources';
+export * as S from '${app}library/sourceText';
 `);
 await build({
   entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', nodePaths: [join(process.cwd(), 'node_modules')],
@@ -200,6 +206,14 @@ try {
   const l1 = T.link(q, i61, 'citation');
   assert.ok(l1 !== null);
   assert.equal(T.link(i61, q, 'citation'), l1, 'the same pair and kind only once');
+  /* words taken without a colour: they stand until they are linked, keep the colour they are cut out of, and go when let go */
+  const loose = T.mark('lk', at('Łk 4,22', 1), at('Łk 4,22', 2), null);
+  assert.ok(T.seg(loose) !== undefined && T.seg(loose).cat === null);
+  T.sweep();
+  assert.equal(T.seg(loose), undefined);
+  const inside = T.mark('lk', at('Łk 4,18', 2), at('Łk 4,18', 3), null);
+  assert.equal(T.seg(inside).cat, 'quote');
+  while (T.segAt('lk', at('Łk 4,18', 2)).id !== q) assert.ok(T.undo());
   const w25 = T.mark('lk', at('Łk 4,25', 1), at('Łk 4,25', 8), 'act');
   const i58 = T.mark('iz58', 0, 3, 'quote');
   const l2 = T.link(w25, i58, 'citation');
@@ -268,6 +282,37 @@ try {
   assert.equal(num(run(back, 'tower.coverage')), 1);
   assert.equal(back.text.canUndo(), false, 'a played-back answer has no history');
   ok('answer: worldSnapshot().text replayed gives the same state and values');
+
+  /* -- 6. the texts in the Library --------------------------------------------------------------------------------------- */
+  {
+    const q = JSON.parse(JSON.stringify(Q[4]));
+    const written = q.drawing.world.texts;
+    const BT = { id: 'w-bt', kind: 'work', key: 'test-bt', data: { workType: 'bible', title: 'Test', scheme: 'bible' } };
+    const portion = (key, label, order, texts) => m.S.planSourceImport({ ...m.S.SOURCE_EXAMPLES.bible, work: '@test-bt', portion: { key, label, order }, blocks: texts.flatMap((t) => t.verses.map((v) => ({ type: 'paragraph', loc: v.loc, text: v.text }))) }, { work: BT });
+    const lk = portion('Lk', 'Łukasz', 42, [written[0]]);
+    const iz = portion('Iz', 'Izajasz', 23, [written[2], written[1]]);
+    assert.ok(!('error' in lk) && !('error' in iz), JSON.stringify([lk.error, iz.error]));
+    const m1 = m.S.readManifest(m.S.nextManifest(undefined, BT.id, lk, 'p-lk'));
+    const text = { id: 'tx', kind: 'sourcetext', libraryId: 'priv', data: m.S.nextManifest(m1, BT.id, iz, 'p-iz') };
+    const parts = { 'p-lk': m.S.partData('tx', BT.id, lk), 'p-iz': m.S.partData('tx', BT.id, iz) };
+    const base = [BT];
+    const look = { revision: 1, get: (id) => base.find((e) => e.id === id), byKey: (k) => base.find((e) => e.key === k), readable: () => base, texts: (w) => (w === BT.id ? [text] : []), heavy: async (id) => (parts[id] === undefined ? null : { id, kind: 'sourcepart', data: parts[id] }) };
+    q.drawing.world.texts = written.map(({ verses, ...t }) => ({ ...t, work: '@test-bt' }));
+    const wanted = m.missingTexts(q.drawing);
+    assert.equal(wanted.length, 3);
+    assert.equal(m.drawingReport(q).solved, null, 'the texts are not here: nothing is said about the solution');
+    for (const [i, w] of wanted.entries()) {
+      const verses = await m.versesOf(look, w);
+      assert.deepEqual(verses.map((v) => [v.loc, v.text]), written[i].verses.map((v) => [v.loc, v.text]), w.loc);
+      m.keepVerses(w.work, w.loc, verses);
+    }
+    assert.deepEqual(await m.versesOf(look, { work: '@test-bt', loc: 'Mk 1,1' }), [], 'a place that is not there: no verses');
+    assert.equal(m.missingTexts(q.drawing).length, 0);
+    const own = new m.Program(live(Q[4]), {}); const lib = new m.Program(live(q), {});
+    assert.deepEqual(lib.text.world.texts.map((t) => t.words), own.text.world.texts.map((t) => t.words), 'the words are counted alike');
+    assert.equal(m.drawingReport(q).solved, true, JSON.stringify(m.drawingReport(q).problems));
+    ok('texts in the Library: imported as a source text, found by work and place, the tower reached as with written verses');
+  }
 
   console.log(`\napp-text-lab-check: ${passed} checks passed`);
 } finally {

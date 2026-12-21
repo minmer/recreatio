@@ -54,5 +54,16 @@
     "notStored": "Ten slajd nie należy do zapisanego przebiegu — zmień go w edytorze przebiegu.",
     "uploadPicture": "Wgraj obraz",
     "cover": "Obraz opowieści"
+  },
+  "text": {
+    "menu": "Wielkość tekstu i odtwarzanie",
+    "sign": "Aa",
+    "label": "Wielkość tekstu",
+    "smaller": "Mniejszy tekst",
+    "larger": "Większy tekst",
+    "value": "{percent}%"
+  },
+  "step": {
+    "inSeconds": "za {seconds} s"
   }
 }

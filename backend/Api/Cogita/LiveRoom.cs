@@ -54,7 +54,7 @@ internal static class LiveRoom
         if (Checked.TryGetValue(key, out var had) && had.Until > now)
         {
             var session = await Cogita.SessionAsync(connection, id, ctx.RequestAborted);
-            if (session is null) return null;
+            if (session is null || Cogita.Over(session)) return null;
             if (had.ByJoin && session.State == "closed") return null;
             return new Cogita.Presence(session, had.Host, had.AccountId, had.Roles, had.SeatId, had.ByJoin);
         }
@@ -95,7 +95,7 @@ internal static class LiveRoom
 
     private static string KeyOf(HttpContext ctx, Guid id, Cogita.Credentials cred)
     {
-        var text = $"{id:N}|{ctx.Request.Cookies[Auth.Cookie]}|{cred.Links}|{cred.Seat}|{cred.Join}";
+        var text = $"{id:N}|{ctx.Request.Cookies[Auth.Cookie]}|{cred.Links}|{cred.Seat}|{cred.Join}|{cred.Host}";
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
 

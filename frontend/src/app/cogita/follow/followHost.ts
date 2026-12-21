@@ -98,7 +98,7 @@ async function attach(row: SessionRow, me: Me, meta: { className: string; librar
   for (const [e, k] of area) keys.set(e, await sessionKeyOf(k, row.sessionId, e));
   const key = keys.get(row.epoch);
   if (key === undefined) return null;
-  return { sessionId: row.sessionId, areaId: row.areaId, className: meta.className, libraryId: meta.libraryId, epoch: row.epoch, key, keys, hostRoleId: row.hostRoleId, frozen: false, startedAt: Date.now(), displaced: false, claimSeq: 0, mode: 'mirror', modeSeq: -1 };
+  return { sessionId: row.sessionId, areaId: row.areaId, className: meta.className, libraryId: meta.libraryId, epoch: row.epoch, key, keys, hostRoleId: row.hostRoleId ?? '', frozen: false, startedAt: Date.now(), displaced: false, claimSeq: 0, mode: 'mirror', modeSeq: -1 };
 }
 
 /** Diesen Tab zum führenden machen: ein Anspruch an die Sitzung (der jüngste gilt — jedes Gerät sieht ihn). */

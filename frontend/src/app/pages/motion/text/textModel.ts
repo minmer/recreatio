@@ -16,11 +16,13 @@
  *            "structures": [{ "id": "tower", "text": "lk", "range": "Łk 4,16-20" }], "offer": { "categories": [ … ], … } }
  * </code>
  *
+ * A text without `verses` is taken from the Library by its work and place (`textSources.ts`).
  * A segment is an ADDRESS, never copied words: a text, a place and the words in it (counted from 1, both ends counted).
  */
 
 import { isObject, record } from '../../../core/jsonKit';
-import { wordSpans } from '../../../library/words';
+import { readFlatSpans, wordSpans } from '../../../library/words';
+import { versesHere } from './textSources';
 
 export const TEXT_RULES = ['sameForm', 'sharedWordsAcrossLink', 'unlinkedWordsInTarget'] as const;
 export type TextRule = (typeof TEXT_RULES)[number];
@@ -63,6 +65,8 @@ export interface TextWorld {
   readonly segments: readonly AuthorSegment[];
   readonly bindings: readonly StructureBinding[];
   readonly offer: TextOffer;
+  /** Texts named by work and place whose verses are not here (not loaded, or no Library: a check on the service). */
+  readonly absent: readonly string[];
   /** What did not fit (a place that is not in the text, a word beyond the verse) — for the checks. */
   readonly problems: readonly string[];
 }
@@ -210,23 +214,26 @@ function shortEnd(a: string, b: string): string {
 
 /* -- the world --------------------------------------------------------------------------------------------------------------- */
 
-function readSource(raw: unknown, problems: string[]): TextSource | null {
+function readSource(raw: unknown, problems: string[], absent: string[]): TextSource | null {
   const r = record(raw);
   const id = idOf(r.id);
   if (id === null) return null;
   let start = 0;
   const verses: TextVerse[] = [];
-  for (const x of list(r.verses).slice(0, TEXT_LIMITS.verses)) {
+  const own = Array.isArray(r.verses);
+  const fetched = own ? undefined : versesHere(str(r.work, 80), str(r.loc, 60));
+  if (!own && fetched === undefined && str(r.work, 80) !== '') absent.push(id);
+  for (const x of list(own ? r.verses : fetched ?? []).slice(0, TEXT_LIMITS.verses)) {
     const v = record(x);
     const text = str(v.text, 4000);
     const loc = str(v.loc, 60);
     if (loc === '' || text === '') continue;
-    const spans = wordSpans(text);
+    const spans = readFlatSpans(v.words, text) ?? wordSpans(text);
     if (start + spans.length > TEXT_LIMITS.words) { problems.push(`texts.${id}: words`); break; }
     verses.push({ loc, text, spans, start });
     start += spans.length;
   }
-  if (verses.length === 0) problems.push(`texts.${id}: verses`);
+  if (verses.length === 0 && !absent.includes(id)) problems.push(`texts.${id}: verses`);
   return { id, work: str(r.work, 80), loc: str(r.loc, 60) || (verses.length === 0 ? '' : `${verses[0]!.loc}-${verses[verses.length - 1]!.loc}`), label: str(r.label) || str(r.loc, 60) || id, verses, words: start };
 }
 
@@ -238,8 +245,9 @@ export function readTextWorld(world: Record<string, unknown>): TextWorld | null 
   const kit = readTextKit(world.textKit) ?? readTextKit({});
   if (kit === null) return null;
   const problems: string[] = [];
+  const absent: string[] = [];
   const texts: TextSource[] = [];
-  for (const raw of world.texts.slice(0, TEXT_LIMITS.texts)) { const t = readSource(raw, problems); if (t !== null && !texts.some((x) => x.id === t.id)) texts.push(t); }
+  for (const raw of world.texts.slice(0, TEXT_LIMITS.texts)) { const t = readSource(raw, problems, absent); if (t !== null && !texts.some((x) => x.id === t.id)) texts.push(t); }
   if (texts.length === 0) return null;
   const textOf = (r: Record<string, unknown>): TextSource | undefined => {
     const id = str(r.text, 40);
@@ -251,6 +259,7 @@ export function readTextWorld(world: Record<string, unknown>): TextWorld | null 
     const r = record(raw);
     const text = textOf(r);
     const span = text === undefined ? null : addressWords(text, str(r.loc, 60), r.words);
+    if (text !== undefined && absent.includes(text.id)) continue;
     if (text === undefined || span === null) { problems.push(`segments[${i}]`); continue; }
     if (segments.some((s) => s.t === text.id && s.a <= span[1] && span[0] <= s.b)) { problems.push(`segments[${i}]: overlap`); continue; }
     segments.push({ id: idOf(r.id) ?? `s${i + 1}`, t: text.id, a: span[0], b: span[1], cat: str(r.cat, 40) || null });
@@ -260,6 +269,6 @@ export function readTextWorld(world: Record<string, unknown>): TextWorld | null 
   return {
     kit, texts, layout: world.layout === 'stack' ? 'stack' : 'columns', segments, bindings,
     offer: { categories: ids(offer.categories), linkKinds: ids(offer.linkKinds), layers: ids(offer.layers), structures: ids(offer.structures) },
-    problems
+    absent, problems
   };
 }

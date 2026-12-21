@@ -18,7 +18,7 @@
  */
 
 import { toNum, truth, type Env, type Expr } from '../expr';
-import { Solver, type System } from './solve';
+import { Solver, type Conflict, type System } from './solve';
 import type { DomainSpec, ModelSpec } from './unitModel';
 
 export interface ModelRun {
@@ -53,6 +53,25 @@ export interface UnitHost {
   /** Everything that depends on the time and the states, again (before a step is solved at another time). */
   refresh(): void;
   report(part: string, what: 'equations' | 'noSolution', numbers: Readonly<Record<string, number>>): void;
+}
+
+/**
+ * 2026-12-21 — ONE STEP OF TIME, WRITTEN DOWN: what a worker solved (`solver.worker.ts`), so that the page only writes it into the
+ * parts (`play`) instead of solving it again. `mark` says from which state it began — a step is played only by a unit that stands there.
+ */
+export interface UnitStep {
+  readonly t0: number;
+  readonly dt: number;
+  readonly mark: readonly unknown[];
+  /** The values after every piece of the step (the last one: its end). */
+  readonly pieces: readonly { readonly t: number; readonly x: Float64Array }[];
+  readonly h: number;
+  readonly moved: number;
+  readonly ok: boolean;
+  /** What the solver chose and gave up (which joints are the zero, what shares its flow, what contradicts itself). */
+  readonly loose: readonly number[];
+  readonly shared: readonly number[];
+  readonly conflicts: readonly Conflict[];
 }
 
 export interface UnitIssue { readonly kind: 'short' | 'open' | 'floating' | 'singular'; readonly ids: readonly string[] }
@@ -120,6 +139,8 @@ export class Unit {
   private readonly active: { readonly env: Env; readonly name: string; readonly expr: Expr }[] = [];
   private readonly after: Int32Array[] = [];
   private readonly kept: unknown[] = [];
+  /** What the equations, rates and calculations read that is no unknown (and not the time): the parts as they are. */
+  private readonly inputs: { readonly env: Env; readonly key: string }[] = [];
   /** The equation of a state: x − base − coef·rate = 0 (coef 0: it stands still). */
   private readonly base: Float64Array;
   private coef = 0;
@@ -137,6 +158,9 @@ export class Unit {
   private readonly portFlows: { readonly env: Env; readonly key: string; readonly ref: number }[] = [];
   private issueKey = '';
   private steps = 0;
+  /** Is every step written down (in the worker)? The last one. */
+  recording = false;
+  recorded: UnitStep | null = null;
 
   constructor(private readonly parts: readonly UnitPart[], private readonly host: UnitHost) {
     const { domains } = host;
@@ -331,6 +355,21 @@ export class Unit {
         default: return [...new Set([r.j, ...readsOf(r.env, r.rate)])];
       }
     });
+    const seen = new Map<Env, Set<string>>();
+    const given = (env: Env, expr: Expr) => {
+      for (const link of expr.links) {
+        const path = link.split('>');
+        const key = path.pop()!;
+        if (key === 't') continue;
+        for (const e of path.length === 0 ? [env] : host.reach(env, path)) {
+          if (depends.get(e)?.has(key) === true || seen.get(e)?.has(key) === true) continue;
+          seen.set(e, (seen.get(e) ?? new Set<string>()).add(key));
+          this.inputs.push({ env: e, key });
+        }
+      }
+    };
+    for (const r of this.rows) if (r.k === 'equation') { given(r.env, r.left); given(r.env, r.right); } else if (r.k === 'state') given(r.env, r.rate);
+    for (const l of this.active) given(l.env, l.expr);
     const readBy: number[][] = Array.from({ length: n }, () => []);
     reads.forEach((js, i) => js.forEach((j) => readBy[j]!.push(i)));
     for (const name of ['through', 'across', 'power', 'level', 'reading']) this.names.add(name);
@@ -472,6 +511,48 @@ export class Unit {
     return true;
   }
 
+  /** From where a step begins: every value the equations read besides the unknowns (a resistance, "burnt"), then the states. */
+  private mark(): unknown[] {
+    return [...this.inputs.map((o) => o.env[o.key]), ...this.states.map((s) => s.env[s.name])];
+  }
+
+  /** Does this step begin where the parts stand now? */
+  fits(step: UnitStep): boolean {
+    const own = this.mark();
+    if (own.length !== step.mark.length || step.pieces.some((p) => p.x.length !== this.x.length)) return false;
+    return own.every((a, i) => {
+      const b = step.mark[i];
+      if (a === b || (Number.isNaN(a) && Number.isNaN(b))) return true;
+      if (i < this.inputs.length || typeof a !== 'number' || typeof b !== 'number') return false;
+      return Math.abs(a - b) <= 1e-6 * (Math.abs(a) + this.scale[this.states[i - this.inputs.length]!.j]!);
+    });
+  }
+
+  /** ONE STEP OF TIME THAT IS SOLVED ALREADY: its values into the parts, as `advance` leaves them. */
+  play(step: UnitStep, passed?: () => void): boolean {
+    const n = this.x.length;
+    const last = step.pieces.length - 1;
+    this.loose = new Set(step.loose);
+    this.shared.clear();
+    for (const j of step.shared) this.shared.add(j);
+    this.solver.conflicts = [...step.conflicts];
+    step.pieces.forEach((p, k) => {
+      this.host.clock.t = p.t;
+      for (let j = 0; j < n; j += 1) { this.x[j] = p.x[j]!; this.write(j, p.x[j]!); }
+      this.host.refresh();
+      this.follow();
+      if (k < last && passed !== undefined) { this.results(false); passed(); }
+    });
+    this.stuck = !step.ok;
+    this.moved = step.moved;
+    this.h = step.h;
+    this.jump = true;
+    this.solver.stale();
+    this.results();
+    this.keep();
+    return step.ok;
+  }
+
   private to(t: number): void {
     this.host.clock.t = t;
     this.host.refresh();
@@ -497,6 +578,13 @@ export class Unit {
     const t0 = num(this.host.clock.t);
     const end = t0 + dt;
     const least = dt * 1e-7;
+    const mark = this.recording ? this.mark() : null;
+    const pieces: { t: number; x: Float64Array }[] = [];
+    const written = (ok: boolean) => {
+      if (mark === null) return;
+      if (pieces.length === 0 || !ok) pieces.push({ t: num(this.host.clock.t), x: Float64Array.from(this.x) });
+      this.recorded = { t0, dt, mark, pieces, h: this.h, moved: this.moved, ok, loose: [...this.loose], shared: [...this.shared], conflicts: this.solver.conflicts.map((c) => ({ ...c })) };
+    };
     const x0 = new Float64Array(n);
     const r1 = new Float64Array(m);
     const r2 = new Float64Array(m);
@@ -547,6 +635,7 @@ export class Unit {
         this.jump = false;
         t = whole ? end : t + h;
         want = Math.min(dt, h < want ? Math.max(want, h * grow) : h * grow);
+        if (mark !== null) pieces.push({ t, x: Float64Array.from(this.x) });
         if (passed !== undefined && !whole) { this.results(false); passed(); }
         continue;
       }
@@ -565,6 +654,7 @@ export class Unit {
       this.results();
       this.keep();
       this.host.report('', 'noSolution', { t });
+      written(false);
       return false;
     }
     this.h = want;
@@ -572,6 +662,7 @@ export class Unit {
     this.stuck = false;
     this.moved = 0;
     for (let j = 0; j < n; j += 1) this.moved = Math.max(this.moved, Math.abs(this.x[j]! - from[j]!) / Math.max(Math.abs(this.x[j]!), this.scale[j]!));
+    written(true);
     this.results();
     this.keep();
     return true;

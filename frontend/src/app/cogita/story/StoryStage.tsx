@@ -6,6 +6,8 @@
  *   Leiste      Lesen | Hören (je Gerät, jederzeit, die Stelle bleibt), ▶/❚❚ bzw. „Posłuchaj", −10 s, Geschwindigkeit, Musik an/aus
  *   Hören       spielt den Ausschnitt jedes Schrittes (sein "audio" oder sein Stück der langen Aufnahme), nach dem Ende und der Pause
  *               weiter; an Frage, Wahl, Vorhersage … ihr "audio", dann wartet er; ohne Ausschnitt wartet er auf „Dalej"
+ *   Umblättern  (2026-12-21) die nächste Folie erscheint ½ s vor dem Ende des Ausschnitts; er spielt zu Ende, die nächste Erzählung
+ *               beginnt erst danach (+ Pause) — `tail`
  *   Lesen       nichts spielt von selbst; „Posłuchaj" oder ein Tippen auf einen Satz (Mitlesen) spielt ab dort
  *   Musik       läuft über die Schritte ("music" … "music": null), leiser unter der Erzählung (der Ton macht es), Schalter je Gerät
  *   Odcinek     `story.paused` hält alles an, `story.second` beginnt den ersten Schritt dort, `onSecond`/`onMode` nach aussen
@@ -20,15 +22,17 @@ import type { Flow } from '../flow';
 import type { GraphNode } from '../graph';
 import { readEpisode, type Episode, type MediaDoc } from '../layers/layers';
 import { MediaImage, showableImage } from '../media/MediaImage';
+import type { StepScene } from '../lesson/lessonStep';
 import { MediaPlayer, useMediaAccess } from '../media/MediaPlayer';
-import { createStoryAudio, type StoryAudio } from '../media/storyAudio';
+import { createStoryAudio, NEAR_END, type StoryAudio } from '../media/storyAudio';
 import type { PublicEntity } from '../publish';
 import type { CogitaLibrary } from '../store';
 import { MediaView } from '../ui';
+import { Icon } from '../../ui/icons';
 import { Karaoke, createStageClock, useStageTime, type StageClock } from './Karaoke';
 import {
   back10, clampSpeed, clipLength, flowHasMusic, flowHasSound, initialMode, karaokePieces, listenAction, longFileOf, musicOnStep, pauseOf,
-  secondChanged, slideDataOf, SPEEDS, startSecond, stepSound, videoEndAction, type StepSound
+  secondChanged, secondsToNext, slideDataOf, SPEEDS, startSecond, stepSound, turnsEarly, videoEndAction, type StepSound
 } from './listenModel';
 import { lookupOfLib, mediaDocOf, readStepMedia, type StoryMode, type StoryPlay } from './storyCore';
 import './stage.css';
@@ -60,6 +64,8 @@ export interface StageInput {
   readonly viewingPast: boolean;
   /** Noch nichts getan (Öffnen, die gemerkte Stelle, ein spät geladener Lernender): `story.second` gilt beim Beginn des Schrittes. */
   readonly resumable: boolean;
+  /** 2026-12-21 — das Hören geht nie von selbst weiter (eine Stunde, in der nur der Leiter weitergeht). */
+  readonly holds?: boolean;
   /** Weiter über diesen Ausgang (der Spieler: `go`). */
   readonly onAdvance: (exit: string) => void;
   /** Ein Eintrag zum Zeigen (Kennung oder "@name"). */
@@ -72,8 +78,17 @@ export interface Stage {
   /** Gibt es hier zu hören (oder ist es ein Odcinek)? Dann steht die Leiste da. */
   readonly active: boolean;
   readonly mode: StoryMode;
-  /** Die Leiste (Lesen | Hören, Spielen, −10 s, Geschwindigkeit, Musik) — `null`: keine. */
+  /** Der Schritt geht nach dem Gesprochenen von selbst weiter. */
+  readonly narrates: boolean;
+  readonly scene: StepScene;
+  /** Die Leiste für die Kopfzeile (Lesen | Hören, Spielen, −10 s, die Zeit) — `null`: keine. */
   readonly bar: ReactNode;
+  /** Was selten gebraucht wird (Geschwindigkeit, Musik) — für „Aa"; `null`: nichts. */
+  readonly extras: ReactNode;
+  /** Was zu sagen ist (blockiert, keine Aufnahme) — unter der Kopfzeile; `null`: nichts. */
+  readonly notes: ReactNode;
+  /** In wie vielen Sekunden es von selbst weitergeht (beim Hören, solange der Ausschnitt spielt) — `null`: gar nicht. */
+  readonly countdown: ((say: (seconds: number) => ReactNode) => ReactNode) | null;
   /** Sprecher, Bild und Film des Schrittes — `null`: nichts davon. */
   readonly top: ReactNode;
   /** Der Text einer Folie zum Mitlesen (`null`: keine Spannen passen — der Spieler zeigt ihn wie bisher). */
@@ -117,6 +132,8 @@ export function useStoryStage(input: StageInput): Stage {
   const endedOn = useRef<string | null>(null);
   const pending = useRef<{ key: string; second: number }>({ key: '', second: 0 });
   const timer = useRef<number | null>(null);
+  /** Ein Ausschnitt klingt aus, während schon der nächste Schritt dasteht: `from` der alte, `to` der neue (sobald er da ist), `start` was danach spielt. */
+  const tail = useRef<{ readonly from: string; to: string | null; start: number | null } | null>(null);
   const sent = useRef<number | null>(null);
   const musicNow = useRef<string | null>(null);
   const walked = useRef<{ flow: string; length: number } | null>(null);
@@ -135,12 +152,39 @@ export function useStoryStage(input: StageInput): Stage {
           const step = n.input.node?.id;
           if (step !== undefined && loaded.current === n.input.stepKey && secondChanged(sent.current, second)) { sent.current = second; n.input.story?.onSecond?.(step, second); }
         },
+        onNearEnd: () => {
+          const key = loaded.current;
+          const n = now.current;
+          if (key === null || key !== n.input.stepKey || n.sound === null || n.input.node === undefined || n.paused || n.input.viewingPast || n.input.holds === true) return;
+          const act = listenAction(n.sound, 'clipEnded', n.mode, n.pause);
+          if (act.kind !== 'advance' || !turnsEarly(n.input.flow.graph, n.input.node.id, act.exit)) return;
+          clearTimer();
+          tail.current = { from: key, to: null, start: null };
+          n.input.onAdvance(act.exit);
+        },
         onEnded: () => {
           const key = loaded.current;
-          endedOn.current = key;
           setPlaying(false);
           const n = now.current;
-          if (key === null || key !== n.input.stepKey || n.sound === null || n.paused || n.input.viewingPast) return;
+          const out = tail.current;
+          if (out !== null) {
+            /* Der alte Ausschnitt ist ausgeklungen: nach der Pause die Erzählung des Schrittes, der schon dasteht. */
+            tail.current = null;
+            loaded.current = null;
+            endedOn.current = null;
+            clock.set({ second: out.start ?? 0, live: null });
+            if (out.start === null || out.to === null) return;
+            const start = out.start;
+            clearTimer();
+            timer.current = window.setTimeout(() => {
+              timer.current = null;
+              const m = now.current;
+              if (m.input.stepKey === out.to && m.mode === 'listen' && !m.paused && !m.input.viewingPast) playStep(start);
+            }, Math.round(n.pause * 1000));
+            return;
+          }
+          endedOn.current = key;
+          if (key === null || key !== n.input.stepKey || n.sound === null || n.paused || n.input.viewingPast || n.input.holds === true) return;
           const act = listenAction(n.sound, 'clipEnded', n.mode, n.pause);
           if (act.kind !== 'advance') return;
           clearTimer();
@@ -171,6 +215,7 @@ export function useStoryStage(input: StageInput): Stage {
     const doc = mediaDocOf(lib, s.clip.media);
     if (doc === null) { setProblem('missing'); void a.play(null).catch(noop); loaded.current = null; return; }
     clearTimer();
+    tail.current = null;
     setProblem(null);
     const key = now.current.input.stepKey;
     loaded.current = key;
@@ -189,6 +234,10 @@ export function useStoryStage(input: StageInput): Stage {
     const a = ensure();
     if (a === null) return;
     sent.current = null;
+    /* Von selbst umgeblättert: der alte Ausschnitt klingt noch aus. Jeder andere Wechsel (Dalej, ein Sprung) beendet ihn. */
+    if (tail.current !== null && tail.current.to !== null) tail.current = null;
+    if (tail.current !== null) tail.current.to = stepKey;
+    if (node === undefined && tail.current !== null) return;
     if (node === undefined) { void a.play(null).catch(noop); loaded.current = null; clock.set({ second: 0, live: null }); setPlaying(false); return; }
     const byId = new Map(flow.graph.nodes.map((n) => [n.id, n] as const));
     const w = walked.current;
@@ -205,7 +254,9 @@ export function useStoryStage(input: StageInput): Stage {
     const start = sound === null ? 0 : startSecond(node.id, resume, clipLength(sound.clip, doc?.duration ?? null));
     pending.current = { key: stepKey, second: start };
     setProblem(null);
-    if (sound !== null && listenAction(sound, 'enter', mode, pause).kind === 'play' && !paused && !input.viewingPast) playStep(start);
+    const plays = sound !== null && listenAction(sound, 'enter', mode, pause).kind === 'play' && !paused && !input.viewingPast;
+    if (tail.current !== null) { tail.current.start = plays ? start : null; return; }
+    if (plays) playStep(start);
     else { void a.play(null).catch(noop); loaded.current = null; endedOn.current = null; clock.set({ second: start, live: null }); setPlaying(false); }
   }, [stepKey, active]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -218,6 +269,7 @@ export function useStoryStage(input: StageInput): Stage {
     if (mode === 'read') {
       /* Nur die Erzählung hält an (die Musik bleibt); ihre Sekunde bleibt für den Weg zurück ins Hören. */
       clearTimer();
+      tail.current = null;
       if (loaded.current === stepKey && endedOn.current !== stepKey) pending.current = { key: stepKey, second: a.time() };
       void a.play(null).catch(noop);
       loaded.current = null;
@@ -229,7 +281,7 @@ export function useStoryStage(input: StageInput): Stage {
     if (loaded.current === stepKey && endedOn.current !== stepKey) { void a.resume().catch(noop); return; }
     if (endedOn.current === stepKey) {
       const act = listenAction(sound, 'clipEnded', 'listen', pause);
-      if (act.kind === 'advance') input.onAdvance(act.exit);
+      if (act.kind === 'advance' && input.holds !== true) input.onAdvance(act.exit);
       return;
     }
     playStep(pending.current.key === stepKey ? pending.current.second : 0);
@@ -243,7 +295,7 @@ export function useStoryStage(input: StageInput): Stage {
     if (a === null) return;
     /* `pause()` hält Erzählung und Musik an, `resume()` setzt beide fort (media/storyAudio.ts, P1-6). */
     if (paused) { clearTimer(); a.pause(); return; }
-    if (mode === 'listen' && sound !== null && sound.clip !== null && loaded.current !== stepKey && endedOn.current !== stepKey) {
+    if (tail.current === null && mode === 'listen' && sound !== null && sound.clip !== null && loaded.current !== stepKey && endedOn.current !== stepKey) {
       playStep(pending.current.key === stepKey ? pending.current.second : 0);
       return;
     }
@@ -316,7 +368,7 @@ export function useStoryStage(input: StageInput): Stage {
   const onVideoEnded = () => {
     const n = now.current;
     const key = n.input.stepKey;
-    if (n.input.node === undefined || n.sound === null || n.paused || n.input.viewingPast) return;
+    if (n.input.node === undefined || n.sound === null || n.paused || n.input.viewingPast || n.input.holds === true) return;
     const act = videoEndAction(n.input.node, n.sound, true, n.mode, n.pause);
     if (act.kind !== 'advance') return;
     clearTimer();
@@ -328,22 +380,27 @@ export function useStoryStage(input: StageInput): Stage {
   };
 
   const clip = sound?.clip ?? null;
+  const playWord = playing ? t('cogitaStory.bar.pause') : mode === 'read' ? t('cogitaStory.bar.listenHere') : t('cogitaStory.bar.play');
   const canHear = clip !== null && lib !== null && !silent;
   const bar: ReactNode = !active ? null : (
-    <div className="cg-stage-tools" data-story-stage={mode}>
-      <div className="cg-stage-bar" role="toolbar" aria-label={t('cogitaStory.bar.label')}>
+      <div className="cg-stage-bar" role="toolbar" aria-label={t('cogitaStory.bar.label')} data-story-stage={mode}>
         <div className="cg-stage-modes" role="group" aria-label={t('cogitaStory.mode.label')}>
           <button type="button" className={`cg-stage-mode${mode === 'read' ? ' is-on' : ''}`} aria-pressed={mode === 'read'} onClick={() => setMode('read')} data-story-mode-read="">{t('cogitaStory.mode.read')}</button>
           <button type="button" className={`cg-stage-mode${mode === 'listen' ? ' is-on' : ''}`} aria-pressed={mode === 'listen'} onClick={() => setMode('listen')} data-story-mode-listen="">{t('cogitaStory.mode.listen')}</button>
         </div>
         {canHear && (
           <>
-            <button type="button" className="wk-btn wk-btn-line is-small" onClick={togglePlay} aria-pressed={playing} data-story-play={playing ? 'playing' : 'stopped'}>
-              {playing ? t('cogitaStory.bar.pause') : mode === 'read' ? t('cogitaStory.bar.listenHere') : t('cogitaStory.bar.play')}
+            <button type="button" className="cg-round-btn" onClick={togglePlay} aria-pressed={playing} aria-label={playWord} title={playWord} data-story-play={playing ? 'playing' : 'stopped'}>
+              <Icon name={playing ? 'pause' : 'play'} />
             </button>
-            <button type="button" className="wk-btn wk-btn-line is-small" onClick={goBack10} title={t('cogitaStory.bar.back10Hint')} data-story-back10="">{t('cogitaStory.bar.back10')}</button>
+            <button type="button" className="cg-round-btn is-word" onClick={goBack10} title={t('cogitaStory.bar.back10Hint')} data-story-back10="">{t('cogitaStory.bar.back10')}</button>
           </>
         )}
+        {canHear && <StageTimeLabel clock={clock} liveKey={stepKey} />}
+      </div>
+  );
+  const extras: ReactNode = !active ? null : (
+    <>
         <label className="cg-stage-speed">
           <span className="cg-muted">{t('cogitaStory.bar.speed')}</span>
           <select value={speed} onChange={(e) => changeSpeed(Number(e.target.value))} data-story-speed="">
@@ -353,13 +410,16 @@ export function useStoryStage(input: StageInput): Stage {
         {hasMusic && (
           <button type="button" className={`cg-stage-mode${musicOn ? ' is-on' : ''}`} aria-pressed={musicOn} onClick={toggleMusic} data-story-music={musicOn ? 'on' : 'off'}>{t('cogitaStory.bar.music')}</button>
         )}
-        {canHear && <StageTimeLabel clock={clock} liveKey={stepKey} />}
-      </div>
+    </>
+  );
+  const noAudio = mode === 'listen' && sound !== null && sound.clip === null && sound.wait !== 'answer' && !videoGoesOn;
+  const notes: ReactNode = !active || !((problem === 'blocked' && mode === 'listen') || problem === 'unreadable' || noAudio) ? null : (
+    <div className="cg-stage-tools">
       {problem === 'blocked' && mode === 'listen' && (
         <button type="button" className="wk-btn is-small" onClick={togglePlay} data-story-blocked="">{t('cogitaStory.problem.blocked')}</button>
       )}
       {problem === 'unreadable' && <p className="wk-note" role="status" data-story-problem={problem}>{t('cogitaStory.problem.missing')}</p>}
-      {mode === 'listen' && sound !== null && sound.clip === null && sound.wait !== 'answer' && !videoGoesOn && (
+      {noAudio && (
         <p className="cg-muted cg-stage-note" role="status" data-story-no-audio="">{t('cogitaStory.noAudio')}</p>
       )}
     </div>
@@ -374,7 +434,30 @@ export function useStoryStage(input: StageInput): Stage {
     return <Karaoke pieces={pieces} sync={sound.sync} clock={clock} liveKey={stepKey} follow={mode === 'listen'} onTap={tapSpan} />;
   };
 
-  return { active, mode, bar, top, karaoke };
+  /* Die Sekunden bis zum Umblättern — nur, wo es wirklich von selbst weitergeht und gerade gesprochen wird. */
+  const goesOn = !playing || paused || input.viewingPast || input.holds === true || node === undefined || sound === null ? null : listenAction(sound, 'clipEnded', mode, pause);
+  const length = clip === null || lib === null ? null : clipLength(clip, mediaDocOf(lib, clip.media)?.duration ?? null);
+  const countdown = goesOn === null || goesOn.kind !== 'advance' || length === null || node === undefined ? null
+    : ((early) => (say: (seconds: number) => ReactNode) => <StageCountdown clock={clock} liveKey={stepKey} left={(second) => secondsToNext(length, second, speed, early, NEAR_END, pause)} say={say} />)(turnsEarly(flow.graph, node.id, goesOn.exit));
+
+  /* Für die Klasse einer Stunde: geht es nach dem Gesprochenen (oder dem Film) von selbst weiter — und wer spricht, welches Bild. */
+  const narrates = active && input.holds !== true && !paused && node !== undefined && (videoGoesOn || (canHear && problem === null && sound !== null && listenAction(sound, 'clipEnded', mode, pause).kind === 'advance'));
+  const sceneImage = sound?.media.image === undefined || lib === null ? null : mediaDocOf(lib, sound.media.image);
+  const speakerName = sound?.media.speaker === undefined ? undefined : input.entity(sound.media.speaker)?.label;
+  const scene: StepScene = {
+    ...(speakerName === undefined ? {} : { speaker: speakerName }),
+    ...(showableImage(sceneImage) && lib !== null ? { image: { ...sceneImage, file: { ...sceneImage.file, library: sceneImage.file.library ?? lib.libraryId } } } : {}),
+    ...((sound?.media.alt ?? '').trim() === '' ? {} : { alt: sound!.media.alt!.trim() })
+  };
+
+  return { active, mode, narrates, scene, bar, extras, notes, countdown, top, karaoke };
+}
+
+/** Die Sekunden bis zum Umblättern (läuft mit der Uhr, ohne den Spieler neu zu zeichnen). */
+function StageCountdown({ clock, liveKey, left, say }: { readonly clock: StageClock; readonly liveKey: string; readonly left: (second: number) => number | null; readonly say: (seconds: number) => ReactNode }) {
+  const now = useStageTime(clock);
+  const s = now.live === liveKey ? left(now.second) : null;
+  return s === null ? null : <>{say(s)}</>;
 }
 
 /** „0:12" — wo die Erzählung des Schrittes steht. */

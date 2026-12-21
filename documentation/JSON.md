@@ -165,6 +165,10 @@ What each import may do, in short (the descriptions say it in full):
   order, exported as a real JSON list: `"world"`, `"world:@view"`, `"episode:@name"`, `"worksheet:@name"`, `"episode:*"`/`"worksheet:*"`,
   or `{"item", "title", "text", "role"}`. The first version's keys (`tiles`, `view`, `worldTitle` … `worksheetsText`) still import
   and are read as ways while `items` is empty. Described by the module itself (`page_format kind=cogita-choose`); check `app-learn-choice-check.mjs`.
+- **page module `cogita-play`** „Prepared live session” (2026-12-21, COGITA.md §10) — `title`, `library`, `revision`, `questions` (list of
+  ids or `"@name"`; before the revision), `count`, `order` (`shuffled`/`fixed`), `modes` (`both`/`alone`/`group`), `mode` (`live`/`race`),
+  `minutes` (race), `theme`, `change` (what the visitor may change: `count`, `seconds`, `order`, `mode`), `rules` (an object as in a
+  competition; missing keys come from the default) and the short forms `seconds` and `penalty`, which win over `rules`. Check `app-play-check.mjs`.
 - **knowledge-base whole world and parts** (2026-11-22, A2) — `"wholeWorld": true` in the head of a course: everything
   of the base the file does not contain is deleted in the same save (entries and the doc kinds of `WHOLE_WORLD_DOCS`
   in `cogita/json.ts` — templates, revisions, flows, looks, rules, values, collections, views, forms, anchors, rewards,

@@ -286,7 +286,9 @@
     "removedSays": "Gospodarz usunął Cię z tych zawodów.",
     "removedBack": "Jeśli to pomyłka, powiedz gospodarzowi — gdy przyjmie Cię z powrotem, ta strona sama pójdzie dalej.",
     "noOwn": "Nie odpowiedziałeś(-aś) na to pytanie.",
-    "seeStats": "Zobacz statystyki"
+    "seeStats": "Zobacz statystyki",
+    "endedTitle": "Ta gra się skończyła",
+    "endedSays": "Prowadzący ją zakończył albo zaczął nową. Do nowej gry zeskanuj nowy kod."
   },
   "now": {
     "waiting": "Jeszcze myśli",
@@ -303,7 +305,9 @@
     "streak": "Seria",
     "wrong": "Zła odpowiedź",
     "firstWrong": "Pierwsza zła",
-    "wrongStreak": "Źle z rzędu"
+    "wrongStreak": "Źle z rzędu",
+    "partRight": "Część dobra",
+    "partWrong": "Część błędna"
   },
   "badge": {
     "first": "Najszybsza",
@@ -358,7 +362,8 @@
       "other": "Seria {count} przerwana"
     },
     "place": "Miejsce {place} z {count}",
-    "others": "Dobrze: {right} z {count}"
+    "others": "Dobrze: {right} z {count}",
+    "partly": "Częściowo dobrze: {percent}%"
   },
   "stats": {
     "place": "Miejsce",

@@ -272,7 +272,9 @@
     "removedSays": "Der Gastgeber hat dich aus diesem Wettbewerb entfernt.",
     "removedBack": "War das ein Versehen, sag es dem Gastgeber — sobald er dich wieder aufnimmt, geht es hier von selbst weiter.",
     "noOwn": "Du hast diese Frage nicht beantwortet.",
-    "seeStats": "Statistik ansehen"
+    "seeStats": "Statistik ansehen",
+    "endedTitle": "Dieses Spiel ist vorbei",
+    "endedSays": "Der Gastgeber hat es beendet oder ein neues begonnen. Für das neue Spiel scanne den neuen Code."
   },
   "now": {
     "waiting": "Denkt noch",
@@ -289,7 +291,9 @@
     "streak": "Serie",
     "wrong": "Falsche Antwort",
     "firstWrong": "Zuerst falsch",
-    "wrongStreak": "Falsch in Folge"
+    "wrongStreak": "Falsch in Folge",
+    "partRight": "Der richtige Teil",
+    "partWrong": "Der falsche Teil"
   },
   "badge": {
     "first": "Am schnellsten",
@@ -340,7 +344,8 @@
       "other": "Deine Serie von {count} ist gerissen"
     },
     "place": "Platz {place} von {count}",
-    "others": "{right} von {count} richtig"
+    "others": "{right} von {count} richtig",
+    "partly": "Teilweise richtig: {percent} %"
   },
   "stats": {
     "place": "Platz",

@@ -11,4 +11,6 @@
   <ItemGroup><None Include="postal-norms.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
   <!-- 0077 — die Zeiträume wiederkehrender Erweiterungen; dieselbe Tabelle prüft app-platform-check.mjs. -->
   <ItemGroup><None Include="round-keys.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+  <!-- 2026-12-21 — words with numbers: the same table as app-text-lab-check.mjs. -->
+  <ItemGroup><None Include="../../frontend/scripts/fixtures/words-vectors.json" Link="words-vectors.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
 </Project>

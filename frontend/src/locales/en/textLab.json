@@ -17,5 +17,36 @@
     "binding": "structures: the kit has no structure \"{id}\"",
     "bindingText": "structures: \"{id}\" is built over a text \"{text}\" the scene does not show",
     "category": "segment \"{id}\": the kit has no category \"{cat}\""
-  }
+  },
+  "loading": "Fetching the texts…",
+  "lost": "These texts cannot be read here: {texts}. Open the library they stand in, or ask the one who made the task.",
+  "label": "The text: arrows go from word to word, Shift takes a range, Enter acts",
+  "noSplit": "These words cannot be cut out of a segment here.",
+  "shared": {
+    "one": "{count} shared word",
+    "other": "{count} shared words"
+  },
+  "note": "Note",
+  "nothing": "Nothing found.",
+  "from": "From: {words}",
+  "fromHint": "Now tap the partner. Tap here to let go.",
+  "colours": "Colours",
+  "kinds": "Links",
+  "layers": "Layers",
+  "links": "Your links",
+  "unlink": "Remove link {n}",
+  "chosen": "Chosen segment",
+  "words": {
+    "one": "{count} word",
+    "other": "{count} words"
+  },
+  "stack": "Add to: {name}",
+  "split": "Split before “{word}”",
+  "join": "Join with “{words}”",
+  "uncolour": "Remove the colour",
+  "empty": "{name}: still empty. Choose a segment and add it here.",
+  "level": "Level {n}: drag, or use the arrow keys",
+  "unstack": "Take out “{words}”",
+  "up": "Move up",
+  "down": "Move down"
 }

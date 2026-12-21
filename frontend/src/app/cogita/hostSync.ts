@@ -92,6 +92,8 @@ export interface StreamVote {
   readonly options?: readonly { readonly exit: string; readonly label: string; readonly open: boolean }[];
   readonly title?: string | null;
   readonly predict?: boolean;
+  /** 2026-12-21 — wann die Uhr sie schliesst (Dienstzeit, ms). */
+  readonly deadline?: number;
   readonly closed: boolean;
 }
 
@@ -108,12 +110,13 @@ export function streamVotes(opened: readonly OpenedLike[]): StreamVote[] {
     if (index === null || !isObj(b)) continue;
     const step = typeof b.step === 'string' ? b.step : '';
     const round = typeof b.round === 'number' ? b.round : 1;
+    const deadline = typeof b.deadline === 'number' ? { deadline: b.deadline } : {};
     if (o.event.kind === 'question') {
       const card = isObj(b.card) && typeof b.card.key === 'string' ? b.card.key : null;
-      out.set(index, { index, round, step, kind: 'question', cardKey: card, ...(b.predict === true ? { predict: true } : {}), closed: closed.has(index) });
+      out.set(index, { index, round, step, kind: 'question', cardKey: card, ...deadline, ...(b.predict === true ? { predict: true } : {}), closed: closed.has(index) });
     } else if (o.event.kind === 'poll' && (b.kind === 'choice' || b.kind === 'chapters') && Array.isArray(b.options)) {
       const options = b.options.filter(isObj).map((x) => ({ exit: String(x.exit ?? ''), label: String(x.label ?? ''), open: x.open !== false }));
-      out.set(index, { index, round, step, kind: b.kind, cardKey: null, options, title: typeof b.title === 'string' ? b.title : null, closed: closed.has(index) });
+      out.set(index, { index, round, step, kind: b.kind, cardKey: null, ...deadline, options, title: typeof b.title === 'string' ? b.title : null, closed: closed.has(index) });
     }
   }
   return [...out.values()].sort((a, b) => a.index - b.index);

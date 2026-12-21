@@ -17,5 +17,40 @@
     "binding": "structures: zestaw nie ma struktury \"{id}\"",
     "bindingText": "structures: \"{id}\" jest budowana nad tekstem \"{text}\", którego scena nie pokazuje",
     "category": "odcinek \"{id}\": zestaw nie ma kategorii \"{cat}\""
-  }
+  },
+  "loading": "Pobieram teksty…",
+  "lost": "Tych tekstów nie można tu odczytać: {texts}. Otwórz bibliotekę, w której są, albo zapytaj autora zadania.",
+  "label": "Tekst: strzałki prowadzą od słowa do słowa, Shift zaznacza zakres, Enter działa",
+  "noSplit": "Tych słów nie można tu wyciąć z odcinka.",
+  "shared": {
+    "one": "{count} wspólne słowo",
+    "few": "{count} wspólne słowa",
+    "many": "{count} wspólnych słów",
+    "other": "{count} wspólnego słowa"
+  },
+  "note": "Notatka",
+  "nothing": "Nic nie znaleziono.",
+  "from": "Od: {words}",
+  "fromHint": "Teraz dotknij drugiego odcinka. Dotknij tutaj, aby puścić.",
+  "colours": "Kolory",
+  "kinds": "Połączenia",
+  "layers": "Warstwy",
+  "links": "Twoje połączenia",
+  "unlink": "Usuń połączenie {n}",
+  "chosen": "Wybrany odcinek",
+  "words": {
+    "one": "{count} słowo",
+    "few": "{count} słowa",
+    "many": "{count} słów",
+    "other": "{count} słowa"
+  },
+  "stack": "Dodaj: {name}",
+  "split": "Podziel przed „{word}”",
+  "join": "Złącz z „{words}”",
+  "uncolour": "Usuń kolor",
+  "empty": "{name}: jeszcze pusto. Wybierz odcinek i dodaj go tutaj.",
+  "level": "Poziom {n}: przeciągnij albo użyj strzałek",
+  "unstack": "Wyjmij „{words}”",
+  "up": "Wyżej",
+  "down": "Niżej"
 }

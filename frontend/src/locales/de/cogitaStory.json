@@ -54,5 +54,16 @@
     "notStored": "Diese Folie gehört zu keinem gespeicherten Ablauf — ändere sie im Editor des Ablaufs.",
     "uploadPicture": "Ein Bild hochladen",
     "cover": "Bild der Geschichte"
+  },
+  "text": {
+    "menu": "Schriftgröße und Wiedergabe",
+    "sign": "Aa",
+    "label": "Schriftgröße",
+    "smaller": "Kleinere Schrift",
+    "larger": "Größere Schrift",
+    "value": "{percent} %"
+  },
+  "step": {
+    "inSeconds": "in {seconds} s"
   }
 }

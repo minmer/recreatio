@@ -11,7 +11,7 @@ import type { Lookup } from '../../library/libraryKinds';
 import { loadedStores } from '../../library/libraryStore';
 import { parsePlace } from '../../library/locations';
 import { openPart, placeFor } from '../../library/sourceFind';
-import { findBlocks, labelBlocks, placeOptions, readPart } from '../../library/sourceText';
+import { findBlocks, labelBlocks, placeOptions, readPart, type SourceBlock } from '../../library/sourceText';
 import { looksLikeLabel } from '../../library/textLabels';
 import { CogitaContext } from '../ui';
 import type { CogitaLibrary } from '../store';
@@ -43,6 +43,19 @@ type PassageState =
   | { readonly status: 'missing' }
   | { readonly status: 'ready'; readonly lines: readonly string[]; readonly workId: string };
 
+/** 2026-12-21 — THE BLOCKS OF A PASSAGE out of the Library (`hit`: which of the part's blocks) — `null`: not there, not readable. */
+export async function loadPassage(look: Lookup | undefined, passage: PassageRef): Promise<{ readonly blocks: readonly SourceBlock[]; readonly hit: readonly number[]; readonly workId: string; readonly words: unknown } | null> {
+  const link = placeFor(look, resolveWork(look, passage.work), passage.locator);
+  if (link === null || link.status !== 'found' || link.part === undefined || link.text === undefined) return null;
+  const entry = await openPart(look, link.part.id);
+  if (entry === null) return null;
+  const blocks = readPart(entry.data).blocks;
+  const manifest = link.text.manifest;
+  const byLabel = link.locator !== '' && looksLikeLabel(link.locator) ? labelBlocks(blocks, link.locator) : [];
+  const byPlace = link.locator === '' || byLabel.length > 0 ? [] : findBlocks(blocks, parsePlace(link.locator, manifest.scheme, placeOptions(manifest.edition)), manifest.scheme, manifest.edition);
+  return { blocks, hit: link.locator === '' ? blocks.map((_, i) => i) : byLabel.length > 0 ? byLabel : byPlace, workId: link.workId, words: (entry.data as { words?: unknown }).words };
+}
+
 /** Die Zeilen eines Abschnitts — geladen, wenn die Frage erscheint. */
 export function usePassage(passage: PassageRef): PassageState {
   const ctx = useContext(CogitaContext);
@@ -53,18 +66,9 @@ export function usePassage(passage: PassageRef): PassageState {
     let alive = true;
     setState({ status: 'loading' });
     void (async () => {
-      const workId = resolveWork(look, passage.work);
-      const link = placeFor(look, workId, passage.locator);
-      if (link === null || link.status !== 'found' || link.part === undefined || link.text === undefined) { if (alive) setState({ status: 'missing' }); return; }
-      const entry = await openPart(look, link.part.id);
-      if (entry === null) { if (alive) setState({ status: 'missing' }); return; }
-      const blocks = readPart(entry.data).blocks;
-      const manifest = link.text.manifest;
-      const byLabel = link.locator !== '' && looksLikeLabel(link.locator) ? labelBlocks(blocks, link.locator) : [];
-      const byPlace = link.locator === '' || byLabel.length > 0 ? [] : findBlocks(blocks, parsePlace(link.locator, manifest.scheme, placeOptions(manifest.edition)), manifest.scheme, manifest.edition);
-      const hit = link.locator === '' ? blocks.map((_, i) => i) : byLabel.length > 0 ? byLabel : byPlace;
-      const lines = passageLinesOf(blocks, hit);
-      if (alive) setState(lines.length === 0 ? { status: 'missing' } : { status: 'ready', lines, workId: link.workId });
+      const found = await loadPassage(look, passage);
+      const lines = found === null ? [] : passageLinesOf(found.blocks, found.hit);
+      if (alive) setState(found === null || lines.length === 0 ? { status: 'missing' } : { status: 'ready', lines, workId: found.workId });
     })().catch(() => { if (alive) setState({ status: 'missing' }); });
     return () => { alive = false; };
   }, [passage.work, passage.locator, revision]); // eslint-disable-line react-hooks/exhaustive-deps

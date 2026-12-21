@@ -213,7 +213,8 @@ public sealed partial class AiMcpTools
     public sealed record TextInfo(string TextId, string WorkId, string WorkTitle, string? WorkKey, string Collection, string CollectionId, string Area, string Scheme, int Words, IReadOnlyList<TextPartInfo> Parts, string Url,
         bool Readable = true, string? Reason = null, long? Bytes = null, long? Limit = null);
     public sealed record TextsResult(IReadOnlyList<TextInfo> Texts, string? Note);
-    public sealed record TextBlockInfo(int Index, string Type, string? Loc, string? Place, string? Pages, string Text, List<string>? Labels = null, List<string>? Within = null);
+    public sealed record TextBlockInfo(int Index, string Type, string? Loc, string? Place, string? Pages, string Text, List<string>? Labels = null, List<string>? Within = null,
+        [property: Description("With words = true: the words of the block in order; word n (counted from 1) is the n-th of the list. Marks in brackets, footnotes and formulas are no words.")] List<string>? Words = null);
     public sealed record TextReadResult(
         string TextId, string WorkId, string WorkTitle, string Part, string PartLabel, string? Locator, bool Found,
         int? FirstBlock, int? LastBlock, int? NextStart, IReadOnlyList<TextBlockInfo> Blocks, string Text, string? Note, string Url);
@@ -612,6 +613,8 @@ public sealed partial class AiMcpTools
         catch (AiAccess.TextUnavailable e) { throw new McpException($"unreadable: {e.Message}"); }
     }
 
+    private static TextBlockInfo BlockWithWords(AiAccess.TextBlock b) => BlockOf(b) with { Words = AiAccess.WordsOf(b) };
+
     private static TextBlockInfo BlockOf(AiAccess.TextBlock b) => new(b.Index, b.Type, b.Loc, b.At, b.PageFrom is null ? null : PagesText(b.PageFrom, b.PageTo), b.Text,
         b.Labels.Count == 0 ? null : b.Labels, b.Within.Count == 0 ? null : b.Within);
 
@@ -638,7 +641,7 @@ public sealed partial class AiMcpTools
     }
 
     [McpServerTool(Name = "read_text", Title = "Czytaj tekst", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Read a full text exactly as transcribed. Either by place (locator) — written as in the work: \"J 21,15\", a whole unit \"J 21\", a range \"J 21,15-17\" or \"I, q. 2, a. 3 - I, q. 2, a. 3, ad 1\", \"nr 24\", \"2.0121\", \"§ 43\", or pages \"s. 45-47\" (also pages of a separately numbered part, written as printed: \"s. 12*\", \"s. 3'\", \"s. (7)\", \"s. A12\") — or part by part (part key from list_texts, start block, limit). Each block carries its place (place), its own number (loc) and pages; [s. 46] marks a page break, [^3] a footnote reference, word[?] an uncertain reading, […] a gap; formulas are LaTeX in $…$ and $$…$$ (a literal dollar is \\$). In textbooks the locator may also be a label as printed — \"Twierdzenie 2.3\", \"Lemat 4.1\", \"(2.4)\" for an equation, \"Rys. 1.2\" — which returns the whole statement with its content; blocks of a statement carry \"within\" (definition, theorem, proof …), numbered blocks carry \"labels\". Page with nextStart.")]
+    [Description("Read a full text exactly as transcribed. Either by place (locator) — written as in the work: \"J 21,15\", a whole unit \"J 21\", a range \"J 21,15-17\" or \"I, q. 2, a. 3 - I, q. 2, a. 3, ad 1\", \"nr 24\", \"2.0121\", \"§ 43\", or pages \"s. 45-47\" (also pages of a separately numbered part, written as printed: \"s. 12*\", \"s. 3'\", \"s. (7)\", \"s. A12\") — or part by part (part key from list_texts, start block, limit). Each block carries its place (place), its own number (loc) and pages; [s. 46] marks a page break, [^3] a footnote reference, word[?] an uncertain reading, […] a gap; formulas are LaTeX in $…$ and $$…$$ (a literal dollar is \\$). In textbooks the locator may also be a label as printed — \"Twierdzenie 2.3\", \"Lemat 4.1\", \"(2.4)\" for an equation, \"Rys. 1.2\" — which returns the whole statement with its content; blocks of a statement carry \"within\" (definition, theorem, proof …), numbered blocks carry \"labels\". With words = true every block of running text also lists its words, numbered from 1 — stable for this edition: a text lab names a segment as {\"work\", \"loc\", \"words\": [first, last]} by these numbers (guide-kits). Page with nextStart.")]
     public static async Task<TextReadResult> ReadText(
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("Text id, or the work's id or citation key.")] string text,
@@ -646,9 +649,11 @@ public sealed partial class AiMcpTools
         [Description("Part key (from list_texts); with a locator it limits the search to this part.")] string? part = null,
         [Description("First block to read when reading part by part (default 0).")] int start = 0,
         [Description("Blocks to return, 1–200 (default 40).")] int limit = 40,
+        [Description("Also list the numbered words of each block (for the segments of a text lab).")] bool words = false,
         CancellationToken cancellationToken = default)
     {
         using var o = await OpenAsync(http, db, config, cancellationToken);
+        Func<AiAccess.TextBlock, TextBlockInfo> shape = words ? BlockWithWords : BlockOf;
         var t = FindText(o, text);
         limit = Math.Clamp(limit, 1, MaxTextBlocks);
         var parts = string.IsNullOrWhiteSpace(part) ? t.Parts : t.Parts.Where(p => string.Equals(p.Key, part.Trim(), StringComparison.OrdinalIgnoreCase) || AiAccess.Fold(p.Label) == AiAccess.Fold(part)).ToList();
@@ -663,7 +668,7 @@ public sealed partial class AiMcpTools
                 var end = Math.Min(last, first + MaxTextBlocks - 1);
                 var shown = p.Blocks.Skip(first).Take(end - first + 1).ToList();
                 return new TextReadResult(t.Id, t.Work, o.WorkTitle(t), p.Key, p.Label, locator.Trim(), true, first, end, end < last ? end + 1 : null,
-                    shown.Select(BlockOf).ToList(), AiAccess.RenderBlocks(shown),
+                    shown.Select(shape).ToList(), AiAccess.RenderBlocks(shown),
                     end < last ? $"The place spans {last - first + 1} blocks; read on with part=\"{p.Key}\" and start={end + 1}." : null,
                     ReaderUrl(config, t, locator.Trim()));
             }
@@ -678,7 +683,7 @@ public sealed partial class AiMcpTools
         var next = start + page.Count < at.Blocks.Count ? start + page.Count : (int?)null;
         var following = next is null ? t.Parts.SkipWhile(p => p != at).Skip(1).FirstOrDefault() : null;
         return new TextReadResult(t.Id, t.Work, o.WorkTitle(t), at.Key, at.Label, null, true, page.Count == 0 ? null : start, page.Count == 0 ? null : start + page.Count - 1, next,
-            page.Select(BlockOf).ToList(), AiAccess.RenderBlocks(page),
+            page.Select(shape).ToList(), AiAccess.RenderBlocks(page),
             next is null ? following is null ? "End of the text." : $"End of this part; the next part is „{following.Key}” ({following.Label})." : null,
             ReaderUrl(config, t, page.FirstOrDefault(b => b.At is not null)?.At));
     }

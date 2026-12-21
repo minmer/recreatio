@@ -4,6 +4,16 @@
 .cg-scene-side { margin: 0; min-width: 0; display: grid; gap: 0.25rem; align-content: start; }
 .cg-scene-side figcaption { font-weight: 600; }
 .cg-scene-legend { margin: 0; opacity: 0.8; }
+.cg-scene-how { display: flex; flex-wrap: wrap; gap: var(--wk-space-1); }
+.cg-scene-how > .wk-btn { min-height: 2.75rem; }
+.cg-scene-how > .is-on { border-color: var(--wk-accent); background: var(--wk-accent-soft); }
+/* laid over each other: the correct one as a shadow under the learner's (the same drawing, so the parts meet exactly) */
+.cg-scene-pair.is-over { grid-template-columns: minmax(0, 1fr); }
+.cg-scene-pair.is-over > .cg-scene-side { grid-area: 1 / 1; }
+.cg-scene-pair.is-over > .is-right { opacity: 0.38; pointer-events: none; }
+.cg-scene-pair.is-over > .is-right > figcaption { visibility: hidden; }
+.cg-scene-pair.is-over > .cg-scene-side .lv-stage { background: none; }
+.cg-scene-pair.is-over > .is-right .lv-panel { visibility: hidden; }
 @media (max-width: 30rem) {
   .cg-scene-pair { grid-template-columns: minmax(0, 1fr); }
 }

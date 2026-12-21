@@ -54,5 +54,16 @@
     "notStored": "This slide is not part of a stored flow — change it in the flow editor.",
     "uploadPicture": "Upload a picture",
     "cover": "Picture of the story"
+  },
+  "text": {
+    "menu": "Text size and playback",
+    "sign": "Aa",
+    "label": "Text size",
+    "smaller": "Smaller text",
+    "larger": "Larger text",
+    "value": "{percent}%"
+  },
+  "step": {
+    "inSeconds": "in {seconds} s"
   }
 }

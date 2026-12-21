@@ -1010,6 +1010,13 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
 
   /* Was gerade läuft (eine Erzählung, ein Durchgang, Karten): ohne Vollbild statt der Karte, im Vollbild als eigener Teil. */
   /* Mit Navigation gleich der Weg (im selben Zug, sonst blitzte die Karte einen Augenblick auf). */
+  /*
+    2026-12-21 (Eigentümer: „not with the knowness that is saved for me") — WER DIE KLASSE FÜHRT, spielt ihr die Erzählung von Grund auf:
+    ohne seine gemerkte Stelle, seine Werte und sein Können, und nichts davon ändert sich. Entschieden beim Öffnen der Erzählung (`key`) —
+    wer mitten in einer beginnt oder aufhört zu führen, verliert seine Stelle nicht.
+  */
+  const forClass = useRef<{ key: string; on: boolean }>({ key: '', on: false });
+  if (running?.kind === 'story' && forClass.current.key !== running.key) forClass.current = { key: running.key, on: followHost.lessonLink !== null };
   const backToMap = () => { if (tt !== null) setAskNext(true); setRunning(null); followHost.backOnMap(); };
   const runNode: ReactNode = running === null ? null
     : running.kind === 'story' ? (
@@ -1017,7 +1024,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       <div className="cg-ls-run" data-world-running="story" data-world-running-flow={running.flow.id}>
         {/* 2026-11-24 (Tryb prowadzony) — auch während einer Erzählung: wie viele geantwortet haben, „Pokaż wyniki". */}
         {followHost.runBar}
-        <FlowPlayer key={running.key} flow={running.flow} content={contentOfLibrary(lib, cards)} learner={learner} onClose={backToMap} backLabel={t('cogitaWorld.panel.mapShort')} jumpTo={running.jump} fresh={running.fresh === true} gate={false} endToClose {...(followHost.lessonLink === null ? {} : { lesson: followHost.lessonLink })} />
+        <FlowPlayer key={running.key} flow={running.flow} content={contentOfLibrary(lib, cards)} learner={forClass.current.on ? null : learner} onClose={backToMap} backLabel={t('cogitaWorld.panel.mapShort')} jumpTo={running.jump} fresh={running.fresh === true} gate={false} endToClose {...(followHost.lessonLink === null ? {} : { lesson: followHost.lessonLink })} />
       </div>
     ) : running.kind === 'run' && learner !== null ? (
       <div className="cg-ls-run" data-world-running="run">

@@ -4,7 +4,7 @@
  * apart from the bench itself (no runtime imports): a question asks „am I on a bench already?" without loading it.
  */
 
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 
 import type { Program } from '../liveRun';
 import type { GoalPart } from './goal';
@@ -17,6 +17,8 @@ export interface BenchLive {
   readonly listeners: Listeners;
   /** Does it have a box of parts (else the handle „Parts" is not needed)? */
   readonly box: boolean;
+  /** Does it build structures (a text's tower or list)? They stand in the tab „Goal". */
+  readonly build?: boolean;
 }
 
 /** The task's goal, line by line, and its graded run (for „measuring…"). */
@@ -24,6 +26,8 @@ export interface BenchGoal {
   readonly parts: readonly GoalPart[];
   readonly run: number;
   readonly after: number;
+  /** What the question asks: on a phone it stands in the tab „Goal" (the scene fills the place above the sheet). */
+  readonly ask?: ReactNode;
 }
 
 /** How the bench stands: side by side (tablet, desktop), a phone upright (the object above a sheet), a phone on its side. */
@@ -35,12 +39,18 @@ export interface BenchApi {
   readonly inspect: HTMLElement | null;
   /** On a phone: the tab „Steps" — the scene's own panel (messages, its steps, the scopes) goes there. */
   readonly steps: HTMLElement | null;
+  /** On a phone: the row under the object where the thumb bar stands. */
+  readonly thumb: HTMLElement | null;
+  /** Under the goal: what the learner builds from the object (a text's tower, `text/TextStructure.tsx`). */
+  readonly build: HTMLElement | null;
   readonly phone: boolean;
   readonly layout: BenchLayout;
   /** The learner starts to act in the scene (drags, connects, pinches): on a phone the sheet drops to its peek. */
   readonly acting: () => void;
   /** „Check" of the thumb bar: what the question does with its own button. */
   readonly setCheck: (check: (() => void) | null) => void;
+  /** The question is answered: a phone shows the scene smaller and the verdict under it. */
+  readonly setDone: (done: boolean) => void;
   /** What „Check" does now (`null`: no check here). */
   readonly check: (() => void) | null;
   /** Where the learner's bench state is kept: the worksheet (its id) or '' — one question alone. */

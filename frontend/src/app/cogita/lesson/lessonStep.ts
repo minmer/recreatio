@@ -9,7 +9,15 @@
  */
 
 import type { Card } from '../cardBasics';
+import type { MediaDoc } from '../layers/layers';
 import type { PublicEntity } from '../publish';
+
+/** 2026-12-21 — wer spricht und das Bild des Schrittes (es liegt am Schritt, nicht am Eintrag der Folie): die Klasse sieht dieselbe Folie. */
+export interface StepScene {
+  readonly speaker?: string;
+  readonly image?: MediaDoc;
+  readonly alt?: string;
+}
 
 export interface LessonOption {
   readonly exit: string;
@@ -19,7 +27,7 @@ export interface LessonOption {
 }
 
 export type LessonStep =
-  | { readonly kind: 'show'; readonly flow: string; readonly step: string; readonly entity: PublicEntity | null; readonly title: string | null }
+  | { readonly kind: 'show'; readonly flow: string; readonly step: string; readonly entity: PublicEntity | null; readonly title: string | null; readonly scene?: StepScene }
   /* 2026-11-22 (I3) — `predict`: eine Vorhersage — die Klasse stimmt ab, die Verteilung und die Antwort der Klasse gelten, aber nichts zählt für den Fortschritt. */
   | { readonly kind: 'question'; readonly flow: string; readonly step: string; readonly card: Card; readonly data: Readonly<Record<string, unknown>> | null; readonly predict?: boolean }
   | { readonly kind: 'choice' | 'chapters'; readonly flow: string; readonly step: string; readonly title: string | null; readonly options: readonly LessonOption[] }
@@ -33,11 +41,17 @@ export interface LessonDecision {
   readonly given?: unknown;
   /** Bei einer Wahl oder Kapiteln: der gewählte Ausgang. */
   readonly exit?: string;
+  /** 2026-12-21 — „Dalej" des Spielers (eine Folie, die von selbst weitergeht). */
+  readonly next?: true;
 }
 
 export interface LessonLink {
   readonly onStep: (step: LessonStep) => void;
   readonly decide: LessonDecision | null;
+  /** 2026-12-21 — der Erzähler spricht und geht nach seinem Ende selbst weiter (dann wartet keine Uhr der Stunde). */
+  readonly onNarrated?: (on: boolean) => void;
+  /** 2026-12-21 — nur der Leiter geht weiter: das Hören blättert nicht von selbst um. */
+  readonly holds?: boolean;
 }
 
 /** Eine Folie geht nur mit, solange sie klein ist (ein Ereignis trägt höchstens 64 KB). */

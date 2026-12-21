@@ -53,6 +53,22 @@ export function readTextState(v: unknown): TextState | null {
   return { segs, links, builds, layers };
 }
 
+/**
+ * Do two readings of the same texts say the same (the colours word by word, the links by their words, the structures level by
+ * level)? What a segment is called and in which order things were done does not matter.
+ */
+export function sameReading(a: TextState, b: TextState): boolean {
+  const said = (s: TextState): string => {
+    const at = new Map(s.segs.map((g) => [g.id, `${g.t}:${g.a}-${g.b}`]));
+    return JSON.stringify([
+      s.segs.flatMap((g) => (g.cat === null ? [] : [`${at.get(g.id)}:${g.cat}`])).sort(),
+      s.links.map((l) => [l.kind, ...[at.get(l.a) ?? '', at.get(l.b) ?? ''].sort()].join('|')).sort(),
+      Object.entries(s.builds).filter(([, levels]) => levels.length > 0).map(([k, levels]) => [k, levels.map((l) => l.map((id) => at.get(id) ?? ''))]).sort((x, y) => String(x[0]).localeCompare(String(y[0])))
+    ]);
+  };
+  return said(a) === said(b);
+}
+
 /** One word as the layers and `words()` give it. */
 interface WordHit { readonly t: string; readonly w: number }
 
@@ -152,7 +168,8 @@ export class TextRun {
 
   /**
    * A NEW SEGMENT over words `a`–`b` of a text (a tap on a free word, a long press over a range), coloured `cat`. What it
-   * overlaps is cut back when the kit lets one split, else nothing happens. Gives the segment's id.
+   * overlaps is cut back when the kit lets one split, else nothing happens. Without a colour (the end of a link, a stone) it keeps
+   * the colour of the segment it is cut out of, and stands until it is linked or stacked (`sweep`). Gives the segment's id.
    */
   mark(t: string, a: number, b: number, cat: string | null): string | null {
     const text = this.text(t);
@@ -173,11 +190,14 @@ export class TextRun {
     }
     if (segs.length >= TEXT_LIMITS.segments) return null;
     const id = this.freshId('s', segs);
-    segs.push({ id, t, a, b, cat, note: '' });
+    segs.push({ id, t, a, b, cat: cat ?? over.find((g) => g.a <= a && b <= g.b)?.cat ?? null, note: '' });
     segs.sort((x, y) => (x.t === y.t ? x.a - y.a : this.order(x.t) - this.order(y.t)));
-    this.commit(this.tidy(this.drop({ ...this.now, segs }, gone)));
+    this.commit(this.tidy(this.drop({ ...this.now, segs }, gone), id));
     return id;
   }
+
+  /** Let go of what was only taken in hand: a segment without colour, link, stone or note goes away. */
+  sweep(): void { this.commit(this.tidy(this.now)); }
 
   /** SPLIT a segment before word `w` (both halves keep the colour; links and stones stay with the first). */
   split(segId: string, w: number): boolean {
@@ -321,10 +341,10 @@ export class TextRun {
   }
 
   /** A segment that is nothing anymore (no colour, link, stone, note — and not the author's) goes. */
-  private tidy(s: TextState): TextState {
+  private tidy(s: TextState, taken = ''): TextState {
     const author = new Set(this.world.segments.map((g) => g.id));
     const used = new Set([...s.links.flatMap((l) => [l.a, l.b]), ...Object.values(s.builds).flat(2)]);
-    const gone = new Set(s.segs.filter((g) => g.cat === null && g.note === '' && !author.has(g.id) && !used.has(g.id)).map((g) => g.id));
+    const gone = new Set(s.segs.filter((g) => g.cat === null && g.note === '' && g.id !== taken && !author.has(g.id) && !used.has(g.id)).map((g) => g.id));
     return gone.size === 0 ? s : { ...s, segs: s.segs.filter((g) => !gone.has(g.id)) };
   }
 

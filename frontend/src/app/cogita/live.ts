@@ -50,7 +50,8 @@ export interface SessionRow {
   readonly state: SessionState;
   readonly epoch: number;
   readonly titleSealed: string | null;
-  readonly hostRoleId: string;
+  /** `null`: eine vorübergehende Sitzung (2026-12-21, `contest/temporary.ts`) — geführt vom Browser, der sie anlegte. */
+  readonly hostRoleId: string | null;
   readonly pagePath: string | null;
   readonly joinCode: string | null;
   readonly joinable: boolean;
@@ -87,13 +88,16 @@ export interface Credentials {
   readonly participant?: string;
   /** 2026-12-02 (Zawody) — das Geheimnis dieses Geräts; der Dienst rechnet daraus die Kennung (`Cogita.Contest.cs`). */
   readonly entrant?: string;
+  /** 2026-12-21 (0147) — das Geheimnis dessen, der eine vorübergehende Sitzung führt (`contest/temporary.ts`). */
+  readonly host?: string;
 }
 
 const headersOf = (c: Credentials): Record<string, string> => ({
   ...(c.seat === undefined ? {} : { 'X-Recreatio-Seat': c.seat }),
   ...(c.join === undefined ? {} : { 'X-Cogita-Join': c.join }),
   ...(c.participant === undefined ? {} : { 'X-Cogita-Participant': c.participant }),
-  ...(c.entrant === undefined ? {} : { 'X-Cogita-Entrant': c.entrant })
+  ...(c.entrant === undefined ? {} : { 'X-Cogita-Entrant': c.entrant }),
+  ...(c.host === undefined ? {} : { 'X-Cogita-Host': c.host })
 });
 
 /* -- Schlüssel ------------------------------------------------------------------------- */
@@ -135,7 +139,7 @@ export function stripCard(card: Card): Card {
 export const sessionKeyOf = (areaKey: Uint8Array, sessionId: string, epoch: number): Promise<Uint8Array> =>
   derive(areaKey, `recreatio:v1:cogita-session:${sessionId}:${epoch}`, KEY_SIZE);
 
-async function sealTitle(key: Uint8Array, sessionId: string, title: string): Promise<string> {
+export async function sealTitle(key: Uint8Array, sessionId: string, title: string): Promise<string> {
   return toBase64Url(await sealText(key, titleAad(sessionId), title));
 }
 
@@ -430,6 +434,8 @@ export interface Listen {
   readonly onState?: (session: SessionRow) => void;
   readonly onPosition?: (pos: { player: string; team: string | null; lat: number; lon: number; accuracy: number | null; at: string }) => void;
   readonly onError?: (message: string) => void;
+  /** 2026-12-21 — der Dienst kennt die Sitzung nicht (mehr): gelöscht, abgelaufen oder durch eine neue ersetzt. */
+  readonly onGone?: () => void;
   /** 2026-11-25 (LiveRoom) — nach jedem Abruf: der Raum, und wie weit die Uhr dieses Geräts von der des Dienstes abweicht. */
   readonly onPulse?: (pulse: Pulse | null, offset: number) => void;
   /** 2026-12-02 (Zawody) — nach jedem Abruf: ob alles da ist (der Dienst gibt höchstens 2000 je Abruf; ist die Seite voll, kommt gleich die nächste). */
@@ -458,6 +464,7 @@ export function connect(sessionId: string, cred: Credentials, listen: Listen, af
   let timer: number | null = null;
   let fetching = false;
   let again = false;
+  let gone = false;
 
   const deliver = (events: readonly SessionEvent[]) => {
     const fresh = events.filter((e) => e.seq > last).sort((a, b) => a.seq - b.seq);
@@ -473,6 +480,7 @@ export function connect(sessionId: string, cred: Credentials, listen: Listen, af
     try {
       const asked = Date.now();
       const done = await loadEvents(sessionId, last, cred);
+      gone = false;
       deliver(done.events);
       /* Eine volle Seite: gleich weiter, bis alles da ist (ein langer Strom nach dem Neuladen). */
       const full = done.events.length >= 2000;
@@ -482,6 +490,7 @@ export function connect(sessionId: string, cred: Credentials, listen: Listen, af
       /* Ein Dienst ohne Raum (noch nicht ausgerollt) schickt keinen — dann zählt nur, dass der Abruf gelang. */
       listen.onPulse?.(done.pulse ?? null, done.pulse === undefined ? 0 : done.pulse.now - Math.round((asked + Date.now()) / 2));
     } catch (e) {
+      if ((e as { status?: unknown } | null)?.status === 404) { gone = true; listen.onGone?.(); }
       listen.onError?.(e instanceof Error ? e.message : t('cogitaViewsRewards.session.connectFailed'));
     } finally {
       fetching = false;
@@ -492,7 +501,8 @@ export function connect(sessionId: string, cred: Credentials, listen: Listen, af
   const schedule = () => {
     if (closed) return;
     if (timer !== null) window.clearTimeout(timer);
-    const wait = options.room === true ? (document.visibilityState === 'hidden' ? 5000 : 1000) : live ? 15_000 : 2000;
+    /* Eine Sitzung, die es nicht mehr gibt, wird nicht jede Sekunde gefragt. */
+    const wait = gone ? 15_000 : options.room === true ? (document.visibilityState === 'hidden' ? 5000 : 1000) : live ? 15_000 : 2000;
     timer = window.setTimeout(() => { void pull().finally(schedule); }, wait);
   };
 
@@ -512,7 +522,9 @@ export function connect(sessionId: string, cred: Credentials, listen: Listen, af
         if (!handshaken) {
           handshaken = true;
           if (parsed.error !== undefined) { ws.close(); return; }
-          ws.send(`${JSON.stringify({ type: 1, invocationId: '1', target: 'Join', arguments: [sessionId, cred.links ?? null, cred.seat ?? null, cred.join ?? null] })}${RS}`);
+          ws.send(`${JSON.stringify({ type: 1, invocationId: '1', ...(cred.host === undefined
+            ? { target: 'Join', arguments: [sessionId, cred.links ?? null, cred.seat ?? null, cred.join ?? null] }
+            : { target: 'JoinHost', arguments: [sessionId, cred.host] }) })}${RS}`);
           continue;
         }
         if (parsed.type === 3 && parsed.invocationId === '1') {

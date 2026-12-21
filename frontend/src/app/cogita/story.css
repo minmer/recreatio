@@ -9,7 +9,7 @@
 
 /* -- Kopfzeile ------------------------------------------------------------------------------- */
 .cg-story-head { display: grid; gap: var(--wk-space-2); min-width: 0; }
-.cg-story-headline { display: flex; align-items: center; gap: var(--wk-space-3); min-width: 0; }
+.cg-story-headline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-3); min-width: 0; }
 /* 2026-11-05 — „‹ Mapa" ist ein richtiger Knopf: gross, gleich zu finden. */
 .cg-story-back { flex: none; max-width: 14rem; min-width: 0; display: inline-flex; align-items: center; gap: 0.375rem; white-space: nowrap; font-weight: 700; font-size: var(--wk-text-md); padding: 0.5rem 0.9rem; }
 .cg-story-back > span { overflow: hidden; text-overflow: ellipsis; }
@@ -69,16 +69,61 @@
 .cg-flow-step .cg-markup .lib-notes ol { padding-left: 1.75rem; display: grid; gap: 0.25rem; }
 
 /* -- Wstecz / Dalej -------------------------------------------------------------------------- */
+/*
+  2026-12-21 (Eigentümer: „die Leiste liegt über dem Text", „Dalej ein Kreis, erst unter der Maus ein Knopf") — zwei Kreise in einer
+  EIGENEN SPALTE rechts neben dem Text; sie bleiben beim Rollen unten stehen und decken nie etwas zu. Nur auf einem schmalen Schirm
+  (unter 40rem) stehen sie in einer flachen Reihe unter dem Text.
+*/
+.cg-flow-step:has(> .cg-flow-controls) { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--wk-space-4); }
+.cg-flow-step > :is(.cg-flow-enter, .cg-flow-was) { grid-column: 1; min-width: 0; }
+.cg-flow-was { display: grid; gap: var(--wk-space-3); align-content: start; }
 .cg-flow-controls {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+  position: sticky;
+  bottom: var(--wk-space-4);
+  z-index: 3;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--wk-space-3);
-  margin-top: var(--wk-space-2);
-  padding-top: var(--wk-space-3);
-  border-top: 1px solid var(--wk-line);
+  flex-direction: column;
+  gap: var(--wk-space-2);
 }
-.cg-flow-controls .cg-flow-forward { margin-left: auto; min-width: 9rem; padding-block: 0.6rem; font-size: var(--wk-text-md); }
+.cg-flow-round { position: relative; display: block; flex: none; width: 3rem; height: 3rem; margin-inline: auto; }
+.cg-flow-round.is-forward { width: 3.5rem; height: 3.5rem; }
+.cg-flow-round > .wk-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--wk-radius-pill);
+  font-size: var(--story-base-md);
+  white-space: nowrap;
+}
+.cg-flow-round b { flex: none; width: 3rem; font-size: var(--story-base-2xl); font-weight: 500; line-height: 1; text-align: center; transform: translateY(-0.06em); }
+.cg-flow-round.is-forward b { width: 3.5rem; }
+.cg-flow-word { display: inline-flex; align-items: baseline; gap: 0.5rem; max-width: 0; overflow: hidden; opacity: 0; transition: max-width 0.22s ease, opacity 0.18s ease, padding 0.22s ease; }
+.cg-flow-left { font-weight: 400; font-variant-numeric: tabular-nums; opacity: 0.85; }
+@media (hover: hover) {
+  .cg-flow-round:hover > .wk-btn { box-shadow: 0 4px 16px rgb(0 0 0 / 0.2); }
+  .cg-flow-round:hover .cg-flow-word { max-width: 18rem; opacity: 1; }
+  .cg-flow-round:hover .cg-flow-forward .cg-flow-word { padding-left: 1.25rem; }
+  .cg-flow-round:hover .cg-flow-back .cg-flow-word { padding-right: 1.25rem; }
+}
+@media (prefers-reduced-motion: reduce) { .cg-flow-word { transition: none; } }
+@media (max-width: 39.99rem) {
+  .cg-flow-step:has(> .cg-flow-controls) { grid-template-columns: minmax(0, 1fr); }
+  .cg-flow-controls { grid-column: 1; grid-row: auto; align-self: auto; flex-direction: row; justify-content: space-between; bottom: 0; padding-block: var(--wk-space-1); background: var(--wk-surface); }
+  .cg-flow-round, .cg-flow-round.is-forward { width: 2.75rem; height: 2.75rem; margin-inline: 0; }
+  .cg-flow-round.is-forward { margin-left: auto; }
+  .cg-flow-round b, .cg-flow-round.is-forward b { width: 2.75rem; }
+  .cg-flow-round > .cg-flow-back { right: auto; left: 0; }
+}
 
 /* -- Ein Schritt von früher (nur zum Ansehen) --------------------------------------------------- */
 .cg-flow-past-note { margin: 0; font-size: var(--wk-text-xs); color: var(--wk-muted); }
@@ -90,7 +135,6 @@
 @media (max-width: 30rem) {
   .cg-story-crumbs li:not(:nth-last-child(-n + 2)) { display: none; }
   .cg-story-back { max-width: 7rem; }
-  .cg-flow-controls .cg-flow-forward { min-width: 7rem; }
 }
 
 /* -- Das Ende: was danach kommt, als eine Liste untereinander ------------------------------------------- */
@@ -138,8 +182,6 @@
   .cg-flow-next-action { align-self: flex-start; }
 }
 
-/* 2026-11-14 (Eigentümer: „‚Dalej' ist wegen des Rollens oft verdeckt, besonders quer") — die Leiste Wstecz / Dalej bleibt unten stehen. */
-.cg-flow-controls { position: sticky; bottom: 0; z-index: 2; padding-bottom: var(--wk-space-2); background: var(--wk-surface); }
 /*
   2026-12-06 (owner: "the bar covers the end of the slide — the readouts and the last slider lie under it") — the bar's height is
   reserved: a control reached by Tab or by the drawing scrolls into view ABOVE the bar, never under it; in the workspace on a
@@ -192,4 +234,58 @@
 @keyframes cg-enter-zoom {
   from { opacity: 0; transform: scale(0.94); }
   to { opacity: 1; transform: none; }
+}
+
+/*
+  2026-12-21 (Eigentümer: „die Schrift grösser, die Seite ausnutzen") — DIE GRÖSSE DES TEXTES (`story/StoryReading.tsx`): --story-text wählt
+  der Leser („Aa"), --story-fit gibt der Ort dazu (ganzes Fenster auf einem breiten Schirm). Beides zusammen vergrössert alle Schriften im
+  Schritt und die Karte: grösserer Text bekommt mehr Breite.
+*/
+.cg-story-stage {
+  --story-fit: 1;
+  --story-scale: calc(var(--story-text, 1) * var(--story-fit));
+  --story-base-xs: var(--wk-text-xs);
+  --story-base-sm: var(--wk-text-sm);
+  --story-base-md: var(--wk-text-md);
+  --story-base-lg: var(--wk-text-lg);
+  --story-base-xl: var(--wk-text-xl);
+  --story-base-2xl: var(--wk-text-2xl);
+}
+.cg-story-stage .cg-flow-step {
+  --wk-text-xs: calc(var(--story-base-xs) * var(--story-scale));
+  --wk-text-sm: calc(var(--story-base-sm) * var(--story-scale));
+  --wk-text-md: calc(var(--story-base-md) * var(--story-scale));
+  --wk-text-lg: calc(var(--story-base-lg) * var(--story-scale));
+  --wk-text-xl: calc(var(--story-base-xl) * var(--story-scale));
+  --wk-text-2xl: calc(var(--story-base-2xl) * var(--story-scale));
+  font-size: var(--wk-text-md);
+}
+.cg-story-stage > .cg-flow { max-width: calc(46rem * max(1, var(--story-scale))); }
+.cg-story-size { display: grid; grid-template-columns: 1fr auto 3.25rem auto; align-items: center; gap: var(--wk-space-2); font-size: var(--wk-text-sm); }
+.cg-story-size output { text-align: center; font-variant-numeric: tabular-nums; }
+
+/*
+  IM GANZEN FENSTER (Wybór nauki, Vollseite, die Karte): die Breite des Schirms gehört dem Text. Was oben doppelt stand, fällt weg — ein
+  einzelner Name (die Folie trägt ihren eigenen) und „‹" (die Leiste der Bühne hat es) —, Fortschritt und Knöpfe teilen sich eine Zeile.
+*/
+.cg-stage-body > .cg-way-host:has(.cg-story-stage), .wk-fullframe-body > .wk-fullframe-host:has(.cg-story-stage) { max-width: none; }
+.cg-stage-body.is-episode { padding-top: var(--wk-space-1); padding-bottom: calc(var(--wk-space-3) + env(safe-area-inset-bottom, 0px)); }
+:is(.cg-stage, .wk-full, .cg-wm-fullview) .cg-story-stage > .cg-flow { max-width: calc(68rem * max(1, var(--story-scale))); gap: var(--wk-space-2); }
+:is(.cg-stage, .wk-full, .cg-wm-fullview) .cg-story-head { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--wk-space-4); }
+:is(.cg-stage, .wk-full, .cg-wm-fullview) .cg-story-headline { flex: 1 1 auto; }
+:is(.cg-stage, .wk-full, .cg-wm-fullview) .cg-story-progress { flex: 1 1 14rem; order: -1; }
+:is(.cg-stage, .wk-full, .cg-wm-fullview) .cg-story-head[data-crumbs='1'] .cg-story-crumbs { visibility: hidden; flex: 0 1 0; }
+.cg-stage .cg-story-back[data-flow-close] { display: none; }
+/* Unter der Karte steht im ganzen Fenster nichts mehr („Od początku" ist in „⋯"), oben nicht noch einmal der Stand in Prozent. */
+.cg-stage.is-episode .cg-ep[data-ep-mode='flow'] > .wk-link-btn[data-ep-restart], .cg-stage.is-episode .cg-ep[data-ep-mode='flow'] > .cg-row-between { display: none; }
+@media (min-width: 75rem) {
+  :is(.cg-stage, .wk-full, .cg-wm-fullview) .cg-story-stage { --story-fit: 1.2; }
+  /* Auch ein querliegendes Bild steht hier NEBEN dem Text (sonst blieb der Platz links und rechts leer und der Text rutschte aus dem Bild). */
+  :is(.cg-stage, .wk-full, .cg-wm-fullview) .cg-stage-top:has(.cg-stage-figure img[data-shape='landscape']):not(:has(.cg-stage-video)) { display: contents; }
+  :is(.cg-stage, .wk-full, .cg-wm-fullview) .cg-stage-figure:has(img[data-shape='landscape']) { float: left; width: 46%; margin: 0.3rem var(--wk-space-6) var(--wk-space-3) 0; }
+  :is(.cg-stage, .wk-full, .cg-wm-fullview) .cg-stage-figure img[data-shape='landscape'] { width: 100%; height: auto; max-height: 65vh; object-fit: contain; }
+  :is(.cg-stage, .wk-full, .cg-wm-fullview) .cg-flow-enter:has(.cg-stage-figure img[data-shape='landscape']) .cg-markup { max-width: none; }
+}
+@media (min-width: 110rem) {
+  :is(.cg-stage, .wk-full, .cg-wm-fullview) .cg-story-stage { --story-fit: 1.4; }
 }

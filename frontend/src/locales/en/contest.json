@@ -272,7 +272,9 @@
     "removedSays": "The host removed you from this contest.",
     "removedBack": "If that was a mistake, tell the host — once they let you back in, this page continues by itself.",
     "noOwn": "You did not answer this question.",
-    "seeStats": "See the statistics"
+    "seeStats": "See the statistics",
+    "endedTitle": "This game is over",
+    "endedSays": "The host ended it or started a new one. For the new game, scan its new code."
   },
   "now": {
     "waiting": "Still thinking",
@@ -289,7 +291,9 @@
     "streak": "Streak",
     "wrong": "Wrong answer",
     "firstWrong": "First wrong",
-    "wrongStreak": "Wrong in a row"
+    "wrongStreak": "Wrong in a row",
+    "partRight": "The right part",
+    "partWrong": "The wrong part"
   },
   "badge": {
     "first": "Fastest",
@@ -340,7 +344,8 @@
       "other": "Your streak of {count} ended"
     },
     "place": "Place {place} of {count}",
-    "others": "{right} of {count} answered right"
+    "others": "{right} of {count} answered right",
+    "partly": "Partly right: {percent}%"
   },
   "stats": {
     "place": "Place",

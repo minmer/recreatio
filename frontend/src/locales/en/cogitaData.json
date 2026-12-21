@@ -1189,7 +1189,8 @@
       "wrongStreak": ", streak of mistakes up to −{points}",
       "nextTimer": "Next question by itself after {seconds} s.",
       "nextManual": "Next question — when the host clicks.",
-      "session": "The session lasts {minutes} min."
+      "session": "The session lasts {minutes} min.",
+      "partly": "A partly right answer: the right part earns its share of the points, the wrong part its share of the penalty."
     }
   },
   "ruleEditor": {

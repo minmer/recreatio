@@ -1247,7 +1247,8 @@
       "wrongStreak": ", seria błędów do −{points}",
       "nextTimer": "Następne pytanie samo po {seconds} s.",
       "nextManual": "Następne pytanie — gdy gospodarz kliknie.",
-      "session": "Sesja trwa {minutes} min."
+      "session": "Sesja trwa {minutes} min.",
+      "partly": "Odpowiedź częściowo dobra: dobra część daje swoją część punktów, błędna – swoją część kary."
     }
   },
   "ruleEditor": {

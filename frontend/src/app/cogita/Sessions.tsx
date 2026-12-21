@@ -45,7 +45,7 @@ import { UnitScreen } from './unit/UnitScreen';
 import { unitConfigOf } from './unit/unitSession';
 import { readAssignConfig } from './lesson/lessonTally';
 import { holderOfMe, useLearner } from './holders';
-import { describeRules, onAllAnswered, onFirstAnswer, roundDeadline, scoreRound, type LiveRules, type Move, type Points } from './rules';
+import { creditOf, describeRules, onAllAnswered, onFirstAnswer, roundDeadline, scoreRound, type LiveRules, type Move, type Points } from './rules';
 import { planFor, RevisionRun } from './RevisionRun';
 import { PageRevisionRun } from './PublicRun';
 import { usePageBase } from './pageBase';
@@ -184,7 +184,7 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
   const { busy, failed, run } = useBusy();
   /* 2026-12-06 — eine Sitzung der Klasse: im Raum (jede Sekunde; die Lehrerin sieht, wer da ist), der Gastgeber als `t-<rolle>` wie in der geführten Stunde. */
   const forClass = klass !== null && !screen;
-  const cred = useMemo<Credentials>(() => (forClass ? { participant: `t-${session.hostRoleId.toLowerCase()}` } : {}), [forClass, session.hostRoleId]);
+  const cred = useMemo<Credentials>(() => (forClass ? { participant: `t-${(session.hostRoleId ?? '').toLowerCase()}` } : {}), [forClass, session.hostRoleId]);
 
   useEffect(() => {
     if (me === null) return;
@@ -193,7 +193,7 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
       const out = new Map<number, Uint8Array>();
       for (const [epoch, key] of area) out.set(epoch, await sessionKeyOf(key, session.sessionId, epoch));
       setKeys(out);
-      void deliverSessionKeys(session.sessionId, out, session.hostRoleId).catch(() => undefined);
+      void deliverSessionKeys(session.sessionId, out, session.hostRoleId ?? '').catch(() => undefined);
       try { setIntakeKey(await openIntakeKey(await loadIntake(session.areaId), me.ring)); }
       catch { setProblem(t('cogitaViewsStats.sess.noIntake')); }
     })();
@@ -203,7 +203,7 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
   /* 2026-12-06 — wer später in die Klasse kommt (ein Platz ohne Konto), bekommt den Schlüssel auch: alle 15 s (sonst rechnet er ihn aus dem der Klasse). */
   useEffect(() => {
     if (!forClass || keys.size === 0) return undefined;
-    const timer = window.setInterval(() => { void deliverSessionKeys(session.sessionId, keys, session.hostRoleId).catch(() => undefined); }, 15_000);
+    const timer = window.setInterval(() => { void deliverSessionKeys(session.sessionId, keys, session.hostRoleId ?? '').catch(() => undefined); }, 15_000);
     return () => window.clearInterval(timer);
   }, [forClass, keys, session.sessionId, session.hostRoleId]);
   /* 2026-11-22 (Homer) — eine Einheit über mehrere Stunden: ihre Konsole, ihre Leinwand (`unit/`). */
@@ -288,7 +288,7 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
         : session.kind === 'live' ? <LiveHost session={session} config={config} opened={opened} raw={raw} ready={ready} post={post} claimLead={claimLead} screen={screen} />
         : followCfg !== null ? <FollowScreen session={fresh ?? session} opened={opened} slots={plains<Slot>(raw, 'slot')} sent={NO_SENT} onVote={null} projector={screen} />
         : unit !== null ? (screen ? <UnitScreen session={fresh ?? session} config={unit} opened={opened} link={link} code={session.joinCode} /> : <UnitHost session={fresh ?? session} config={unit} opened={opened} send={send} ready={ready} />)
-        : session.kind === 'lesson' ? (screen ? <LessonScreen opened={opened} title={title} /> : <LessonHost session={session} opened={opened} send={send} ready={ready} />)
+        : session.kind === 'lesson' ? (screen ? <LessonScreen opened={opened} title={title} /> : <LessonHost session={session} opened={opened} send={send} ready={ready} leading={leadsHere(raw, hostTab(), screen)} onLead={claimLead} />)
         : session.kind === 'task' ? <TaskHost session={session} config={config} />
         : session.kind === 'game' ? <GameHostPanel session={session} config={config} raw={raw} />
         : <ResultsTable session={session} opened={opened} config={config} />}
@@ -513,7 +513,7 @@ function LiveHost({ session, config, opened, raw, ready, post, claimLead, screen
     const card = cardNow;
     if (card === undefined) throw new Error(t('cogitaViewsStats.sess.cardMissing'));
     const history = (p: string) => reveals.slice().reverse().map((r) => r.scores.find((s) => s.participant === p)?.last?.correct ?? false);
-    const round = [...firstPer.values()].map((a) => ({ participant: a.participant, at: a.at, correctness: checkCard(card, a.given, undefined).correctness }));
+    const round = [...firstPer.values()].map((a) => ({ participant: a.participant, at: a.at, correctness: creditOf(card, a.given, checkCard(card, a.given, undefined).correctness) }));
     const points = scoreRound(rules, round, current.startedAt, history);
     const totals = new Map(lastScores.map((s) => [s.participant, s.total]));
     const scores: Score[] = [...joins.values()].map((j) => {

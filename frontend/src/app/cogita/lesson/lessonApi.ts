@@ -4,7 +4,7 @@
  * Antworten gehen an seine Przyjęcia, Plätze (Menschen ohne Konto) bekommen den Schlüssel verpackt (`deliverSessionKeys`).
  *
  * <code>
- *   lesson   config: { title, parts: [{flow, start?}], showVotes, thresholds }   + Code und Link zum Mitmachen
+ *   lesson   config: { title, parts: [{flow, start?}], showVotes, thresholds, together? }   + Code und Link zum Mitmachen
  *   task     config: { title, target: {kind, id}, name, at }; ends_at = Frist      keine Teilnahme, nur lesen
  *   plan     2026-11-22 (I11) — eine gespeicherte Planung: eine Stunde OHNE Code und Link, angehalten (paused), nie live;
  *            config wie eine Stunde, dazu `plan` (Anfang, Ziel, Teile — `lessonPlan.ts`). Starten legt eine neue Stunde mit
@@ -20,6 +20,7 @@ import { deleteSession, loadEvents, loadSession, loadSessions, openEvent, postEv
 import { createSessionFrom } from '../sessionCore';
 import type { CogitaLibrary } from '../store';
 import { DEFAULT_THRESHOLDS, isFlowPart, readLessonConfig, type AssignTarget, type LessonConfig, type LessonPart, type ShowVotes, type Thresholds } from './lessonTally';
+import { NEW_TOGETHER, type Together } from './together';
 import { readPlanRun, type PlanRun } from './lessonPlan';
 
 interface NewLesson {
@@ -30,11 +31,14 @@ interface NewLesson {
   readonly thresholds?: Thresholds;
   /** 2026-11-22 (I11) — der Plan, aus dem die Stunde entsteht (`lessonPlan.ts`), unverändert mitgenommen. */
   readonly plan?: unknown;
+  /** 2026-12-21 — Uhr und Weitergehen (`together.ts`). */
+  readonly together?: Together;
 }
 
 const configOf = (input: NewLesson) => ({
   title: input.title, parts: input.parts, showVotes: input.showVotes ?? 'after', thresholds: input.thresholds ?? DEFAULT_THRESHOLDS,
-  ...(input.plan === undefined ? {} : { plan: input.plan })
+  ...(input.plan === undefined ? {} : { plan: input.plan }),
+  together: input.together ?? { ...NEW_TOGETHER, seconds: 0 }
 });
 
 /** Eine Stunde anlegen — gibt ihre Kennung zurück (der Leiter öffnet sie gleich). */

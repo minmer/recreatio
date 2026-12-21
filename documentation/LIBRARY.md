@@ -205,7 +205,7 @@ embeds or pages). The AI link and MCP read a text only through the collection it
 | kind | holds | sync |
 |---|---|---|
 | `sourcetext` | the directory of one text of one work: `work`, `scheme`, `edition` (PDF page offset, language, psalm numbering, note), its parts with key, label, order, first / last place, pages, block and word counts | whole, like every entry |
-| `sourcepart` | one portion (a book of the Bible, a chapter) with its blocks in the original order | **heavy**: the sync (`?light=1`) brings only its row; the reader fetches it by id (`?ids=`, at most 50) when it is read |
+| `sourcepart` | one portion (a book of the Bible, a chapter) with its blocks in the original order | **heavy**: the sync (`?light=1`) brings only its row; the reader fetches it by id (`?ids=`, at most 50) when it is read. `words` (2026-12-21): the offsets of the words per block with the version of the rule (`words.ts`); an untouched block keeps its numbers when another is corrected |
 
 A block is a `heading` (level 1–4), `paragraph`, `quote`, `list`, `table`, `note` (a footnote with its id),
 `page` (a printed page starts here, with the PDF page), or — for textbooks, below — `statement`, `figure`, `code`. Blocks carry `loc` where they have their own structural place;

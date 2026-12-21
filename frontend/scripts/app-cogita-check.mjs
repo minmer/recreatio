@@ -1313,8 +1313,8 @@ check('goals and lines follow the one logic', [
     { participant: 'A', at: 1000, correctness: 1 }, { participant: 'C', at: 2000, correctness: 0 }, { participant: 'B', at: 3000, correctness: 1 }
   ], 0, (who) => (who === 'A' ? [true] : []));
   check('a round: first, speed and the streak count; a wrong answer costs nothing by default',
-    ['A', 'B', 'C'].map((p) => points.get(p).total), [2320, 1320, 0]);
-  check('a round: the parts of the first answer', (({ base, first, speed, streak }) => [base, first, speed, streak])(points.get('A')), [1000, 500, 500, 320]);
+    ['A', 'B', 'C'].map((p) => points.get(p).total), [2447, 1295, 0]);
+  check('a round: the parts of the first answer', (({ base, first, speed, streak }) => [base, first, speed, streak])(points.get('A')), [1000, 500, 500, 447]);
   check('the round ends at the earlier clock', Ru.roundDeadline(Ru.DEFAULT_RULES, 0, 5000), { at: 15000, move: 'reveal' });
   check('after the first answer the timer starts', Ru.onFirstAnswer(Ru.DEFAULT_RULES), 'start_timer');
   check('rules read tolerantly: nonsense is the default', Ru.readRules('nonsense'), Ru.DEFAULT_RULES);

@@ -260,5 +260,15 @@
     "saveAgain": "Zapisz ponownie",
     "saved": "zapisane: {value}",
     "saveHint": "Do zeszytu trafi to, co da Twój układ przy sprawdzeniu zadania."
+  },
+  "after": {
+    "title": "Twój stół i jedno z możliwych rozwiązań",
+    "what": "Co tu powstało?",
+    "why": "Dlaczego tak?",
+    "compare": "Co pokazuje porównanie?",
+    "workshop": "Pracownia",
+    "workshopSays": "Całe pudełko, bez celu i bez oceny: próbuj, czego chcesz. Twój arkusz zostaje bez zmian.",
+    "open": "Otwórz pracownię",
+    "close": "Zamknij pracownię"
   }
 }

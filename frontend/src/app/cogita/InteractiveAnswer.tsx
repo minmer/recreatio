@@ -29,8 +29,10 @@ import type { CogitaLibrary } from './store';
 import type { Program } from '../pages/motion/liveRun';
 import { later } from '../ui/later';
 import { useT } from '../core/i18n';
-import { readBenchShot, useBench, writeBenchShot, type BenchGoal } from '../pages/motion/scene/benchContext';
+import { CardPrompt } from './CardFace';
+import { SceneBenchContext, readBenchShot, useBench, writeBenchShot, type BenchGoal } from '../pages/motion/scene/benchContext';
 import { CogitaContext } from './ui';
+import { WithTexts } from './TextSources';
 
 const Live = later(() => import('../pages/motion/LiveDrawing').then((m) => m.LiveDrawing));
 const Bench = later(() => import('../pages/motion/scene/SceneBench').then((m) => m.SceneBench));
@@ -57,10 +59,19 @@ const specOf = (card: Card): InteractiveSpec | null => (card.answer.form === 'in
  */
 export function benchOf(drawingText: string): { readonly name: string; readonly sign: string } {
   try {
-    const world = (JSON.parse(drawingText) as { world?: { bench?: unknown; things?: unknown } }).world;
+    const world = (JSON.parse(drawingText) as { world?: { bench?: unknown; things?: unknown; texts?: unknown } }).world;
     const name = typeof world?.bench === 'string' ? world.bench.trim() : '';
-    return { name, sign: name !== '' ? `bench:${name}` : `scene:${shortKey(JSON.stringify(world?.things ?? []))}` };
+    /* a text lab counts words in its texts: the learner's state belongs to these texts only */
+    const over = (Array.isArray(world?.texts) ? world.texts : []).map((x) => (typeof x === 'object' && x !== null ? [(x as { id?: unknown }).id, (x as { work?: unknown }).work, (x as { loc?: unknown }).loc] : null));
+    const texts = over.length === 0 ? '' : `+${shortKey(JSON.stringify(over))}`;
+    return { name, sign: `${name !== '' ? `bench:${name}` : `scene:${shortKey(JSON.stringify(world?.things ?? []))}`}${texts}` };
   } catch { return { name: '', sign: '' }; }
+}
+
+/** Where this device keeps what a learner built on the bench of a scene, within `scope` (a worksheet, or '' — one question alone). */
+export function benchKey(learner: string, scope: string, drawingText: string): string {
+  const { name, sign } = benchOf(drawingText);
+  return sign === '' ? '' : `${shortKey(learner)}|${scope}|${name !== '' ? name : sign}`;
 }
 
 /** Das Bild der Karte, mit dem Ziel der Frage als Regel — so meldet es das Treffen schon beim Ausprobieren. */
@@ -75,7 +86,12 @@ function useDrawing(spec: InteractiveSpec | null, answering = false) {
   }, [spec, answering]);
 }
 
-export function InteractiveAnswer({ card, disabled, onSubmit }: { card: Card; disabled?: boolean; onSubmit: (given: unknown) => void }) {
+export function InteractiveAnswer(props: { card: Card; disabled?: boolean; onSubmit: (given: unknown) => void }) {
+  /* 2026-12-21 — a text lab opens when its texts are here */
+  return <WithTexts drawing={specOf(props.card)?.drawing}>{() => <Answer {...props} />}</WithTexts>;
+}
+
+function Answer({ card, disabled, onSubmit }: { card: Card; disabled?: boolean; onSubmit: (given: unknown) => void }) {
   const t = useT();
   const spec = specOf(card);
   const drawing = useDrawing(spec, true);
@@ -84,12 +100,14 @@ export function InteractiveAnswer({ card, disabled, onSubmit }: { card: Card; di
   const outer = useBench();
   const ctx = useContext(CogitaContext);
   const task = spec?.sceneTask;
-  const goal = useMemo((): BenchGoal | null => (task === undefined ? null : { parts: task.goalParts, run: task.run, after: task.after }), [task]);
+  const asked = card.prompt;
+  const goal = useMemo((): BenchGoal | null => (task === undefined && asked.length === 0 ? null
+    : { parts: task?.goalParts ?? [], run: task?.run ?? 0, after: task?.after ?? 0, ...(asked.length === 0 ? {} : { ask: <CardPrompt parts={asked} /> }) }), [task, asked]);
   /* 2026-12-21 — the learner's own bench: this scene starts from it (unless the task is fresh), and keeps it while one builds */
   const learner = ctx?.who?.accountId ?? ctx?.seat ?? '';
   const onBenchHere = outer !== null || benchTask(spec);
   const where = useMemo(() => (spec === null ? { name: '', sign: '' } : benchOf(spec.drawing)), [spec]);
-  const keyOfBench = onBenchHere && where.sign !== '' && disabled !== true ? `${shortKey(learner)}|${outer?.scope ?? ''}|${where.name !== '' ? where.name : where.sign}` : '';
+  const keyOfBench = onBenchHere && disabled !== true && spec !== null ? benchKey(learner, outer?.scope ?? '', spec.drawing) : '';
   const [startFrom] = useState(() => (keyOfBench === '' || outer?.fresh === true ? null : readBenchShot(keyOfBench, where.sign)));
   const saving = useRef<number>(0);
   const onWorld = useCallback((shot: Parameters<typeof writeBenchShot>[2]) => {
@@ -107,6 +125,9 @@ export function InteractiveAnswer({ card, disabled, onSubmit }: { card: Card; di
     setCheck(checkNow);
     return () => setCheck(null);
   }, [setCheck, checkNow, disabled]);
+  /* answered: a phone's bench makes room for the verdict under the scene */
+  const setDone = outer?.setDone;
+  useEffect(() => { setDone?.(disabled === true); return () => setDone?.(false); }, [setDone, disabled]);
   /* on a bench of a worksheet: this question tells it its goal */
   const setGoal = outer?.setGoal;
   useEffect(() => {
@@ -134,11 +155,16 @@ export function InteractiveAnswer({ card, disabled, onSubmit }: { card: Card; di
     </div>
   );
   if (outer !== null || !benchTask(spec)) return body;
-  return <Bench goal={goal} memory={benchMemory(learner, card.key)} check={disabled === true ? null : checkNow}>{body}</Bench>;
+  return <Bench goal={goal} memory={benchMemory(learner, card.key)} check={disabled === true ? null : checkNow} done={disabled === true}>{body}</Bench>;
 }
 
 /** Nach der Antwort: was mit den eigenen Werten geschah — und auf Wunsch die Lösung. */
-export function InteractiveReplay({ card, given, lib }: { card: Card; given: unknown; lib?: CogitaLibrary }) {
+export function InteractiveReplay(props: { card: Card; given: unknown; lib?: CogitaLibrary }) {
+  /* 2026-12-21 — what is shown after the answer is no object of the workbench (one bench, one object) */
+  return <SceneBenchContext.Provider value={null}><WithTexts drawing={specOf(props.card)?.drawing}>{() => <Replay {...props} />}</WithTexts></SceneBenchContext.Provider>;
+}
+
+function Replay({ card, given, lib }: { card: Card; given: unknown; lib?: CogitaLibrary }) {
   const t = useT();
   const spec = specOf(card);
   const drawing = useDrawing(spec);

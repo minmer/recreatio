@@ -256,5 +256,15 @@
     "saveAgain": "Neu merken",
     "saved": "gemerkt: {value}",
     "saveHint": "Ins Heft kommt, was dein Aufbau ergibt, wenn die Aufgabe geprüft wird."
+  },
+  "after": {
+    "title": "Dein Arbeitstisch und eine mögliche Lösung",
+    "what": "Was habe ich gebaut?",
+    "why": "Warum so?",
+    "compare": "Was zeigt der Vergleich?",
+    "workshop": "Werkstatt",
+    "workshopSays": "Der ganze Kasten, kein Ziel, nichts wird bewertet: Probiere, was du willst. Dein Arbeitsblatt bleibt, wie es ist.",
+    "open": "Werkstatt öffnen",
+    "close": "Werkstatt schließen"
   }
 }

@@ -96,7 +96,8 @@ export interface SceneBoxProps {
   readonly program: Program;
   readonly version: number;
   readonly held: Held;
-  readonly onHeld: (held: Held) => void;
+  /** `byKey`: taken with the keyboard — the scene takes the keyboard then. */
+  readonly onHeld: (held: Held, byKey?: boolean) => void;
   /** The chosen value of an entry of the box (by its number). */
   readonly values: Readonly<Record<number, number>>;
   readonly onValue: (index: number, value: number) => void;
@@ -133,7 +134,7 @@ export function SceneBox({ program, version, held, onHeld, values, onValue, onCa
       node: (
         <span className="sc-part">
           <button type="button" data-held={key} className={`sc-card-btn${held === key ? ' is-held' : ''}`} disabled={left <= 0}
-            aria-pressed={held === key} onClick={() => onHeld(held === key ? null : key)}>
+            aria-pressed={held === key} onClick={(e) => onHeld(held === key ? null : key, e.detail === 0)}>
             {words}
             {Number.isFinite(left) && <span className="sc-part-left">{t('scene.box.left', { n: left })}</span>}
           </button>
@@ -153,7 +154,7 @@ export function SceneBox({ program, version, held, onHeld, values, onValue, onCa
       key,
       node: (
         <span className="sc-part">
-          <button type="button" data-held={key} className={`sc-card-btn${held === key ? ' is-held' : ''}`} aria-pressed={held === key} onClick={() => onHeld(held === key ? null : key)}>
+          <button type="button" data-held={key} className={`sc-card-btn${held === key ? ' is-held' : ''}`} aria-pressed={held === key} onClick={(e) => onHeld(held === key ? null : key, e.detail === 0)}>
             {scene.textOf(x)}
           </button>
           {ask(x.kind.spec.name, scene.textOf(x))}

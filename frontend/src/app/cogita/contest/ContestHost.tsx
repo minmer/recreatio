@@ -143,8 +143,12 @@ function useSessionKeys(session: SessionRow): ReadonlyMap<number, Uint8Array> | 
 
 /** Was Pult und Leinwand gemeinsam brauchen: Schlüssel, Strom, Karten, die Entscheidung. */
 function useHost(session: SessionRow, cards: readonly Card[] | null, role: 'panel' | 'screen') {
-  const keys = useSessionKeys(session);
-  const cred = useMemo<Credentials>(() => ({ participant: role }), [role]);
+  return useHostWith(session, useSessionKeys(session), cards, role);
+}
+
+/** Dasselbe mit gegebenen Schlüsseln — auch ohne Konto: eine vorübergehende Sitzung führt, wer ihr Geheimnis hat (`secret`, `temporary.ts`). */
+export function useHostWith(session: SessionRow, keys: ReadonlyMap<number, Uint8Array> | null, cards: readonly Card[] | null, role: 'panel' | 'screen', hostSecret?: string) {
+  const cred = useMemo<Credentials>(() => ({ participant: role, ...(hostSecret === undefined ? {} : { host: hostSecret }) }), [role, hostSecret]);
   const stream = useContestStream(session.sessionId, cred, keys ?? new Map());
   const epoch = Math.max(session.epoch, ...(keys === null ? [] : [...keys.keys()]));
   const key = keys?.get(epoch) ?? keys?.get(session.epoch);
@@ -154,18 +158,18 @@ function useHost(session: SessionRow, cards: readonly Card[] | null, role: 'pane
   /** Die GANZE Karte einer Frage (nach ihrem Schlüssel, sonst nach ihrer Stelle) — der Strom trägt sie ohne Antwort. */
   const cardOf = useCallback((k: string | null, index: number): Card | undefined => (k !== null ? byKey.get(k) : undefined) ?? deck[index], [byKey, deck]);
   const tab = useMemo(() => screenTab(), [session.sessionId, role]);
-  const decider = useDecider({ sessionId: session.sessionId, state: stream.state, deck, byKey, ready: stream.ready && cards !== null, key, epoch: keyEpoch, tab, sessionState: stream.session?.state ?? session.state, poke: stream.poke });
+  const decider = useDecider({ sessionId: session.sessionId, state: stream.state, deck, byKey, ready: stream.ready && cards !== null, key, epoch: keyEpoch, tab, sessionState: stream.session?.state ?? session.state, poke: stream.poke, cred });
   /* Der Befehl nennt die Frage und den Stand, die das Pult sah — ein doppelter Klick trifft so nicht die nächste Frage. */
   const command = async (cmd: string) => {
     if (key === undefined) return;
     const q = stream.state.current;
-    await postHost(session.sessionId, key, keyEpoch, [{ kind: 'cmd', plain: { cmd, index: q?.index ?? -1, revealed: q === null ? false : stream.state.reveals.has(q.index) } }]);
+    await postHost(session.sessionId, key, keyEpoch, [{ kind: 'cmd', plain: { cmd, index: q?.index ?? -1, revealed: q === null ? false : stream.state.reveals.has(q.index) } }], cred);
     stream.poke();
   };
   /** Ein offenes Ereignis des Gastgebers (entfernen, wieder aufnehmen, zusammenführen, Pause, QR). */
   const host = async (kind: 'kick' | 'readmit' | 'alias' | 'pause' | 'resume' | 'qr', plain: Record<string, unknown> = {}) => {
     if (key === undefined) return;
-    await postHost(session.sessionId, key, keyEpoch, [{ kind, plain }]);
+    await postHost(session.sessionId, key, keyEpoch, [{ kind, plain }], cred);
     stream.poke();
   };
   /* 2026-12-04 — das Geheimnis kommt aus dem Sitzungsschlüssel: QR und Link auch auf jedem anderen Gerät der Verwaltung. */
@@ -721,7 +725,7 @@ function Countdown({ seconds }: { seconds: number }) {
 const clockText = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 /** Der Bildschirm bleibt an, solange die Leinwand steht (wo es der Browser kann). */
-function useWakeLock(): void {
+export function useWakeLock(): void {
   useEffect(() => {
     let lock: { release: () => Promise<void> } | null = null;
     let gone = false;

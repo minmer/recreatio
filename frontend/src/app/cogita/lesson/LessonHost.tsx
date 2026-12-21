@@ -11,6 +11,9 @@
  *
  * Die Leinwand (`LessonScreen`, „…/ekran") folgt den Ereignissen: Folie, Frage, wie viele gestimmt haben, die Verteilung —
  * nie Namen. Wer die Verteilung sieht, stellt der Leiter ein (nur er · die Klasse nach dem Schliessen · live).
+ *
+ * 2026-12-21 — `config.together` (`together.ts`): eine Uhr je Frage, bei Gleichstand oder ohne Stimme das Los, und auf Wunsch geht die
+ * Stunde von selbst weiter (nur in dem Tab, der führt).
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -25,11 +28,15 @@ import { inScreenOrder, type Card } from '../cardBasics';
 import { contentOfLibrary, EntityView, FlowPlayer } from '../FlowPlayer';
 import { setSessionState, stripCard, type SessionRow } from '../live';
 import type { PublicEntity } from '../publish';
+import { serverNow, useServerClock, useTick } from '../contest/clock';
+import { MediaImage } from '../media/MediaImage';
 import { bodies, lastOf, type Opened } from '../sessionEvents';
 import { useAsync, useBusy, useCtx } from '../ui';
-import { smallEntity, type LessonDecision, type LessonLink, type LessonOption, type LessonStep } from './lessonStep';
+import { smallEntity, type LessonDecision, type LessonLink, type LessonOption, type LessonStep, type StepScene } from './lessonStep';
+import { autoMove, closesIn } from './together';
+import { TogetherFields, VoteClock } from './TogetherFields';
 import {
-  adviceOf, isFlowPart, readLessonConfig, tallyPoll, tallyQuestion, type Bar, type LessonConfig, type LessonPart, type LessonQuestionsPart, type ShowVotes, type Thresholds, type Vote
+  adviceOf, isFlowPart, readLessonConfig, tallyPoll, tallyQuestion, type Bar, type LessonConfig, type LessonPart, type LessonQuestionsPart, type PickedBy, type ShowVotes, type Thresholds, type Vote
 } from './lessonTally';
 import { linesHeat } from '../reading/linesHeat';
 import { LinesHeat } from '../reading/LinesHeatView';
@@ -48,7 +55,9 @@ interface LessonQuestionEvent {
   readonly total: number;
   readonly card: Card;
   readonly startedAt: number;
-  readonly deadline: null;
+  /** 2026-12-21 — wann die Uhr schliesst (Dienstzeit, ms) und wie lang sie war. */
+  readonly deadline: number | null;
+  readonly seconds?: number;
   readonly round: number;
   readonly step: string;
   readonly lesson: true;
@@ -63,7 +72,12 @@ interface LessonPollEvent {
   readonly kind: 'choice' | 'chapters';
   readonly title: string | null;
   readonly options: readonly LessonOption[];
+  readonly deadline?: number;
+  readonly seconds?: number;
 }
+
+/** 2026-12-21 — womit die Geschichte weitergeht und warum (die meisten Stimmen, das Los). */
+interface PickedEvent { readonly label: string; readonly by: PickedBy }
 
 interface LessonStepEvent {
   readonly at: number;
@@ -72,6 +86,7 @@ interface LessonStepEvent {
   readonly kind: LessonStep['kind'];
   readonly title: string | null;
   readonly entity: PublicEntity | null;
+  readonly scene?: StepScene;
 }
 
 /** Was die Klasse von einer Verteilung sieht: die Balken ohne Namen. */
@@ -93,6 +108,7 @@ export interface LessonRevealEvent {
   readonly teams: readonly never[];
   readonly round: number;
   readonly tally?: TallyLite;
+  readonly picked?: PickedEvent;
 }
 
 interface PollEndEvent {
@@ -101,6 +117,7 @@ interface PollEndEvent {
   readonly order: readonly number[];
   readonly counts?: readonly number[];
   readonly votes: number;
+  readonly by?: PickedBy;
 }
 
 interface TallyEvent {
@@ -206,6 +223,7 @@ interface OpenVote {
   readonly title?: string | null;
   /** 2026-11-22 (I3) — eine Vorhersage (auch in der zweiten Runde). */
   readonly predict?: boolean;
+  readonly deadline?: number;
   readonly closed: boolean;
 }
 
@@ -218,7 +236,10 @@ const FOLLOW_GRACE = 2500;
  * nach dem Neuladen) die Stunde, springt sein Spieler an den Schritt der Klasse, statt den eigenen Anfang zu senden; geht ein anderes
  * Gerät weiter, folgt es. So kann jedes Gerät des Kontos weiterführen — die jüngste Handlung gilt.
  */
-export function LessonHost({ session, opened, send, parts, onPartsDone, ready = true }: {
+export function LessonHost({ session, opened, send, parts, onPartsDone, ready = true, leading = true, onLead }: {
+  /** 2026-12-21 — dieser Tab macht die selbsttätigen Schritte (Uhr, von selbst weiter); sonst `onLead`: „Prowadź stąd". */
+  leading?: boolean;
+  onLead?: () => Promise<void>;
   session: SessionRow;
   opened: readonly Opened[];
   send: Send;
@@ -241,7 +262,17 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
   /* 2026-12-11 (P7, DECISIONS P4-5) — die Schlüssel der Fragen-Teile auch unter den Klassenfragen (`scope: "class"`) der Zajęcia; die Abläufe bekommen nur Basiskarten. */
   const roundCards = useMemo(() => (cardSet == null ? null : lessonLookupCards(cardSet)), [cardSet]);
   const content = useMemo(() => (cards == null ? null : contentOfLibrary(lib, cards)), [lib, cards]);
+  const together = config?.together;
+  useServerClock();
+  /** Das Los dieser Abstimmung (auf jedem Gerät des Leiters dasselbe) — eine Stunde von früher: keines. */
+  const seedOf = (index: number): string | undefined => (together === undefined ? undefined : `${session.sessionId}:${index}`);
+  const deadlineNow = () => (together === undefined || together.seconds <= 0 ? {} : { deadline: Math.round(serverNow() + together.seconds * 1000), seconds: together.seconds });
+  const [held, setHeld] = useState(false);
+  const [narrated, setNarrated] = useState(false);
   const [partAt, setPartAt] = useState(0);
+  /** 2026-12-21 — der Durchgang der Klasse: „Zacznij od początku" stellt einen neuen Spieler hin (nichts bleibt vom vorigen). */
+  const [pass, setPass] = useState(0);
+  const [askRestart, setAskRestart] = useState(false);
   const [decide, setDecide] = useState<LessonDecision | null>(null);
   const [jump, setJump] = useState<{ step: string; at: number; exit?: string } | null>(null);
   const [thresholds, setThresholds] = useState<Thresholds>(() => keptThresholds(config?.thresholds ?? { high: 0.7, low: 0.3 }));
@@ -277,7 +308,7 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
       index: v.index, round: v.round, step: v.step, kind: v.kind, closed: v.closed || closing.current.has(v.index),
       ...(card === undefined ? {} : { card, data: content?.questionData?.(card.question) ?? null }),
       ...(v.options === undefined ? {} : { options: v.options, title: v.title ?? null }),
-      ...(v.predict === true ? { predict: true } : {})
+      ...(v.predict === true ? { predict: true } : {}), ...(v.deadline === undefined ? {} : { deadline: v.deadline })
     };
   };
   const allVotes: OpenVote[] = [
@@ -297,7 +328,7 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
     if (pendingJump.current !== null) { setJump(pendingJump.current); pendingJump.current = null; return; }
     /* 2026-11-22 (I11) — der Anfang der Erzählung selbst ist kein Sprung (er käme sonst nach dem ersten „Dalej" zurück). */
     if (isFlowPart(part) && part.start !== undefined && (part.start.step !== flow?.start || part.start.exit !== undefined)) setJump({ step: part.start.step, at: Date.now(), ...(part.start.exit === undefined ? {} : { exit: part.start.exit }) });
-  }, [partAt, flow?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [partAt, flow?.id, pass]); // eslint-disable-line react-hooks/exhaustive-deps
   /* 2026-11-22 (I11) — der Name eines Teils: die Erzählung, oder der Turm, dessen Fragen die Klasse gemeinsam beantwortet. */
   const partName = (p: LessonPart | undefined): string => {
     if (p === undefined) return '';
@@ -313,14 +344,16 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
     const given = answersOf(v.index);
     try {
       if (v.kind === 'question' && v.card !== undefined) {
-        const tally = tallyQuestion(v.card, given, v.data ?? null);
+        const tally = tallyQuestion(v.card, given, v.data ?? null, seedOf(v.index));
+        const by = tally.answer?.by;
+        const label = tally.answer === null || tally.answer.given === null ? '' : givenTextSafe(v.card, tally.answer.given);
         const heat = linesHeat(v.card, given.map((g) => g.given));
         const lite: TallyLite = { votes: tally.votes, correct: tally.correct, bars: tally.bars, tags: tally.tags, ...(heat.length === 0 ? {} : { heat }) };
-        await send('reveal', { index: v.index, card: v.card, answered: tally.votes, correct: tally.correct, scores: [], teams: [], round: v.round, ...(showVotes === 'never' || quiet ? {} : { tally: lite }) } satisfies LessonRevealEvent);
+        await send('reveal', { index: v.index, card: v.card, answered: tally.votes, correct: tally.correct, scores: [], teams: [], round: v.round, ...(by === undefined || quiet ? {} : { picked: { label, by } }), ...(showVotes === 'never' || quiet ? {} : { tally: lite }) } satisfies LessonRevealEvent);
       } else if (v.options !== undefined) {
-        const pt = tallyPoll(v.options.length, given, v.options.flatMap((o, i) => (o.open ? [i] : [])));
+        const pt = tallyPoll(v.options.length, given, v.options.flatMap((o, i) => (o.open ? [i] : [])), seedOf(v.index));
         if (v.kind === 'chapters') chapterOrder.current.set(v.step, pt.order);
-        await send('pollend', { index: v.index, winner: pt.winner, order: pt.order, votes: pt.votes, ...(showVotes === 'never' || quiet ? {} : { counts: pt.counts }) } satisfies PollEndEvent);
+        await send('pollend', { index: v.index, winner: pt.winner, order: pt.order, votes: pt.votes, ...(pt.by === undefined ? {} : { by: pt.by }), ...(showVotes === 'never' || quiet ? {} : { counts: pt.counts }) } satisfies PollEndEvent);
       }
     } catch (e) {
       closing.current.delete(v.index);
@@ -334,7 +367,7 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
     votes.current = [...votes.current, { index, round, step, kind: 'question', card, data, closed: false, ...(predict ? { predict: true } : {}) }];
     setTick((n) => n + 1);
     if (session.state === 'lobby') await setSessionState(session.sessionId, 'running');
-    await send('question', { index, total: 0, card: stripCard(card), startedAt: Date.now(), deadline: null, round, step, lesson: true, ...(predict ? { predict: true as const } : {}) } satisfies LessonQuestionEvent,
+    await send('question', { index, total: 0, card: stripCard(card), startedAt: Date.now(), deadline: null, ...deadlineNow(), round, step, lesson: true, ...(predict ? { predict: true as const } : {}) } satisfies LessonQuestionEvent,
       { kind: 'slot', body: { index, form: card.answer.form, count: card.answer.form === 'one' || card.answer.form === 'many' ? card.answer.options.length : card.answer.form === 'truefalse' ? 2 : 0 } });
   };
   const openPoll = async (step: string, kind: 'choice' | 'chapters', title: string | null, options: readonly LessonOption[], round: number) => {
@@ -342,7 +375,7 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
     votes.current = [...votes.current, { index, round, step, kind, options, title, closed: false }];
     setTick((n) => n + 1);
     if (session.state === 'lobby') await setSessionState(session.sessionId, 'running');
-    await send('poll', { index, round, step, kind, title, options } satisfies LessonPollEvent, { kind: 'slot', body: { index, form: 'poll', count: options.length } });
+    await send('poll', { index, round, step, kind, title, options, ...deadlineNow() } satisfies LessonPollEvent, { kind: 'slot', body: { index, form: 'poll', count: options.length } });
   };
 
   /* Ein neuer Schritt im Spieler: an die Klasse; eine Frage, eine Wahl, Kapitel öffnen eine Abstimmung. */
@@ -355,7 +388,7 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
       if (was !== null && !was.closed && (step.kind === 'end' || was.step !== step.step)) await closeVote(was, true);
       if (step.kind === 'end') { await send('step', { at, flow: step.flow, step: '', kind: 'end', title: null, entity: null } satisfies LessonStepEvent); return; }
       const title = step.kind === 'show' || step.kind === 'choice' || step.kind === 'chapters' ? step.title : null;
-      await send('step', { at, flow: step.flow, step: step.step, kind: step.kind, title, entity: step.kind === 'show' ? smallEntity(step.entity) : null } satisfies LessonStepEvent);
+      await send('step', { at, flow: step.flow, step: step.step, kind: step.kind, title, entity: step.kind === 'show' ? smallEntity(step.entity) : null, ...(step.kind === 'show' && step.scene !== undefined ? { scene: step.scene } : {}) } satisfies LessonStepEvent);
       if (step.kind === 'question') await openQuestion(step.step, step.card, step.data, 1, step.predict === true);
       if ((step.kind === 'choice' || step.kind === 'chapters') && step.options.filter((o) => o.open).length >= 2) await openPoll(step.step, step.kind, step.title, step.options, 1);
     });
@@ -371,6 +404,8 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
   const ownAts = useRef(new Set<number>());
   const sentLast = useRef<string | null>(null);
   const waiting = useRef(false);
+  /** Der nächste Schritt ist der Anfang eines neuen Durchgangs: er geht hinaus, auch wenn die Klasse schon auf ihm steht. */
+  const restarting = useRef(false);
   const following = useRef<{ key: string; until: number } | null>(null);
   const stepRef = useRef<LessonStep | null>(null);
   const latestRef = useRef<StreamStep | null>(null);
@@ -404,6 +439,7 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
     setStepNow(step);
     stepRef.current = step;
     const key = stepKeyOf(step);
+    if (restarting.current && synced.current) { restarting.current = false; sendStep(step); return; }
     const f = following.current;
     if (f !== null && (key === f.key || Date.now() > f.until)) following.current = null;
     const d = stepDecision({ synced: synced.current, key, latest: latestRef.current === null ? null : stepKeyOf(latestRef.current), sentLast: sentLast.current, following: following.current?.key ?? null });
@@ -432,7 +468,8 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
   /* Der Spieler bekommt eine feste Hand (`onStep` sieht immer den neuesten Stand: Einstellungen, Ereignisse). */
   const onStepRef = useRef(onStep);
   onStepRef.current = onStep;
-  const lesson = useMemo(() => ({ onStep: (s: LessonStep) => onStepRef.current(s), decide }), [decide]);
+  const holds = together !== undefined && (!together.auto || held || !leading);
+  const lesson = useMemo(() => ({ onStep: (s: LessonStep) => onStepRef.current(s), decide, onNarrated: setNarrated, holds }), [decide, holds]);
 
   /* Live an die Klasse (wenn der Leiter es will): wie viele je Möglichkeit, höchstens alle 1,5 s. */
   const liveCount = open === null || open.closed ? -1 : answersOf(open.index).length;
@@ -447,7 +484,55 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
     return () => window.clearTimeout(tm);
   }, [liveCount, showVotes, open?.index]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const saveSettings = (next: { showVotes?: ShowVotes; thresholds?: Thresholds }) => {
+  /*
+    2026-12-21 — VON SELBST (`together.ts`), nur in dem Tab, der führt: die Uhr (oder die letzte Antwort) schliesst die Abstimmung; geht die
+    Stunde von selbst weiter, folgt nach der gezeigten Antwort und nach jeder Folie der nächste Schritt. „Anhalten" hält nur das zweite an.
+  */
+  const doRef = useRef<{ close: () => void; move: () => void }>({ close: () => undefined, move: () => undefined });
+  const votedNow = open === null || open.closed ? 0 : new Set(answersOf(open.index).map((a) => a.participant)).size;
+  const voteNow = open === null ? null : { index: open.index, step: open.step, kind: open.kind, closed: open.closed, closesAt: open.deadline ?? null };
+  const everyone = votedNow >= now.joined && now.joined > 0;
+  useEffect(() => {
+    if (!leading || !ready) return undefined;
+    const ms = closesIn(together, voteNow, serverNow(), votedNow, now.joined);
+    if (ms === null) return undefined;
+    const tm = window.setTimeout(() => doRef.current.close(), ms);
+    return () => window.clearTimeout(tm);
+  }, [leading, ready, together?.auto, open?.index, open?.closed, open?.deadline, everyone]); // eslint-disable-line react-hooks/exhaustive-deps
+  const move = held || !leading || !ready || session.state === 'finished' ? null : autoMove(together, stepNow, voteNow, narrated, config !== null && partAt + 1 < config.parts.length);
+  const [moveAt, setMoveAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (move === null) { setMoveAt(null); return undefined; }
+    setMoveAt(Date.now() + move.after * 1000);
+    const tm = window.setTimeout(() => { setMoveAt(null); doRef.current.move(); }, move.after * 1000);
+    return () => window.clearTimeout(tm);
+  }, [move?.key, move?.after]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /**
+   * 2026-12-21 (Eigentümer: „to start it from scratch, the story") — DIE GANZE STUNDE VON VORN: der erste Teil, ein neuer Spieler ohne
+   * Stelle, Werte und Wege des vorigen Durchgangs; eine offene Abstimmung schliesst still. Der eigene Fortschritt des Leiters spielt in
+   * einer Stunde nie mit (`learner={null}`); was die Schüler gelernt haben, bleibt ihnen.
+   */
+  const restartAll = () => {
+    setAskRestart(false);
+    sentLast.current = null;
+    following.current = null;
+    pendingJump.current = null;
+    chapterOrder.current.clear();
+    setDecide(null);
+    setJump(null);
+    setFollowAt(null);
+    setHeld(false);
+    setStepNow(null);
+    void run(async () => {
+      if (open !== null && !open.closed) await closeVote(open, true);
+      restarting.current = true;
+      setPartAt(0);
+      setPass((n) => n + 1);
+    });
+  };
+
+  const saveSettings = (next: { showVotes?: ShowVotes; thresholds?: Thresholds; together?: LessonConfig['together'] }) => {
     if (config === null) return;
     const merged = { ...config, ...next };
     if (next.showVotes !== undefined) setShowVotes(next.showVotes);
@@ -461,8 +546,25 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
   /* -- Das Feld des Leiters: wer da ist, die laufende Abstimmung, ihre Verteilung, der Hinweis, die Entscheidung ------ */
   void tick;
   const given = open === null ? [] : answersOf(open.index);
-  const qTally = open !== null && open.kind === 'question' && open.card !== undefined ? tallyQuestion(open.card, given, open.data ?? null) : null;
-  const pTally = open !== null && open.kind !== 'question' && open.options !== undefined ? tallyPoll(open.options.length, given, open.options.flatMap((o, i) => (o.open ? [i] : []))) : null;
+  const qTally = open !== null && open.kind === 'question' && open.card !== undefined ? tallyQuestion(open.card, given, open.data ?? null, seedOf(open.index)) : null;
+  const pTally = open !== null && open.kind !== 'question' && open.options !== undefined ? tallyPoll(open.options.length, given, open.options.flatMap((o, i) => (o.open ? [i] : [])), seedOf(open.index)) : null;
+  /** Die Antwort der Klasse nehmen (von Hand oder von selbst). */
+  const take = () => {
+    if (open === null || !open.closed) return;
+    if (open.kind === 'question') { if (qTally?.answer != null) setDecide({ step: open.step, at: Date.now(), given: qTally.answer.given }); return; }
+    const exit = pTally?.winner == null ? undefined : open.options?.[pTally.winner]?.exit;
+    if (exit !== undefined) setDecide({ step: open.step, at: Date.now(), exit });
+  };
+  doRef.current = {
+    close: () => { if (open !== null && !open.closed) void run(() => closeVote(open)); },
+    move: () => {
+      if (move === null || stepNow === null) return;
+      if (move.do === 'part') { setDecide(null); setPartAt((n) => n + 1); return; }
+      if (move.do === 'take') { take(); return; }
+      if (stepNow.kind === 'end') return;
+      setDecide({ step: stepNow.step, at: Date.now(), ...(move.do === 'exit' ? { exit: move.exit } : { next: true as const }) });
+    }
+  };
   /* Die Abstimmung gehört zum Schritt dieses Spielers — oder zu dem, an dem die Klasse steht (ein Gerät, das noch nicht dort ist). */
   const atStep = open !== null && ((stepNow !== null && stepNow.kind !== 'end' && open.step === stepNow.step) || (latestStep !== null && latestStep.kind !== 'end' && latestStep.step === open.step));
   const advice = qTally === null || qTally.votes === 0 ? null : adviceOf(qTally.share, thresholds);
@@ -474,10 +576,20 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
     <aside className="cg-lesson-side" aria-label={t('cogitaLesson.host.panel')} data-lesson-panel="">
       <p className="cg-row-between"><strong>{t('cogitaLesson.host.joined', { count: now.joined })}</strong>
         <button type="button" className="wk-link-btn" onClick={() => setPanel(false)}>{t('cogitaLesson.host.hidePanel')}</button></p>
+      {together?.auto === true && (
+        <p className="cg-row-between" data-lesson-auto={held ? 'held' : moveAt === null ? 'waits' : 'runs'}>
+          <span>{held ? t('cogitaLesson.together.held') : moveAt !== null ? <AutoClock at={moveAt} /> : narrated ? t('cogitaLesson.together.narrated') : t('cogitaLesson.together.waits')}</span>
+          <button type="button" className="wk-btn wk-btn-line is-small" onClick={() => setHeld(!held)} data-lesson-hold="">{held ? t('cogitaLesson.together.resume') : t('cogitaLesson.together.hold')}</button>
+        </p>
+      )}
+      {!leading && onLead !== undefined && (together?.auto === true || (together?.seconds ?? 0) > 0) && (
+        <p className="cg-muted">{t('cogitaViewsStats.sess.leadElsewhere')} <button type="button" className="wk-link-btn" disabled={busy} onClick={() => void run(onLead)} data-lesson-lead="">{t('cogitaViewsStats.sess.leadTake')}</button></p>
+      )}
       {open === null || !atStep ? <p className="cg-muted">{t('cogitaLesson.host.noVote')}</p> : (
         <div className="cg-lesson-vote" data-lesson-vote={open.index} data-lesson-round={open.round} data-lesson-closed={open.closed ? '1' : '0'}>
           <p className="cg-muted">{open.kind === 'question' ? t('cogitaLesson.host.voteQuestion', { round: open.round }) : open.kind === 'choice' ? t('cogitaLesson.host.voteWay') : t('cogitaLesson.host.voteOrder')}
             {' · '}{t('cogitaLesson.host.voted', { count: new Set(given.map((g) => g.participant)).size, total: now.joined })}</p>
+          {!open.closed && open.deadline !== undefined && together !== undefined && <VoteClock closesAt={open.deadline} seconds={Math.max(1, together.seconds)} />}
           {qTally !== null && <TallyBars bars={qTally.bars} votes={qTally.votes} form={open.card?.answer.form} reveal={open.closed} tags={qTally.tags} />}
           {open.card !== undefined && heatForm(open.card) && <LinesHeat card={open.card} counts={linesHeat(open.card, given.map((g) => g.given))} reveal={open.closed} />}
           {pTally !== null && open.options !== undefined && <PollBars options={open.options} counts={pTally.counts} votes={pTally.votes} winner={open.closed ? pTally.winner : null} />}
@@ -486,6 +598,8 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
             <p className="cg-lesson-share" data-lesson-share={Math.round(qTally.share * 100)}>{t('cogitaLesson.host.share', { pct: Math.round(qTally.share * 100) })}
               {qTally.answer !== null && <> · {qTally.answer.correct ? t('cogitaLesson.host.classRight') : t('cogitaLesson.host.classWrong')}</>}</p>
           )}
+          {open.closed && <Picked picked={open.kind === 'question' ? (qTally?.answer?.by === undefined || open.card === undefined ? undefined : { by: qTally.answer.by, label: qTally.answer.given === null ? '' : givenTextSafe(open.card, qTally.answer.given) })
+            : pTally?.by === undefined || pTally.winner === null ? undefined : { by: pTally.by, label: open.options?.[pTally.winner]?.label ?? '' }} />}
           {advice !== null && open.closed && <p className={`cg-lesson-advice is-${advice}`} data-lesson-advice={advice}>{t(`cogitaLesson.advice.${advice}`)}</p>}
           <div className="wk-actions">
             {!open.closed && <button type="button" className="wk-btn" disabled={busy} data-lesson-close="" onClick={() => void run(() => closeVote(open))}>{t('cogitaLesson.host.close')}</button>}
@@ -493,10 +607,10 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
               <button type="button" className="wk-btn wk-btn-line" disabled={busy} data-lesson-again="" onClick={() => void run(() => openQuestion(open.step, open.card!, open.data ?? null, open.round + 1, open.predict === true))}>{t('cogitaLesson.host.again')}</button>
             )}
             {open.closed && open.kind === 'question' && qTally?.answer != null && (
-              <button type="button" className="wk-btn" disabled={busy} data-lesson-take="" onClick={() => setDecide({ step: open.step, at: Date.now(), given: qTally.answer!.given })}>{t('cogitaLesson.host.takeAnswer')}</button>
+              <button type="button" className="wk-btn" disabled={busy} data-lesson-take="" onClick={take}>{t('cogitaLesson.host.takeAnswer')}</button>
             )}
             {open.closed && open.kind !== 'question' && pTally?.winner != null && open.options !== undefined && (
-              <button type="button" className="wk-btn" disabled={busy} data-lesson-take="" onClick={() => setDecide({ step: open.step, at: Date.now(), exit: open.options![pTally.winner!]!.exit })}>
+              <button type="button" className="wk-btn" disabled={busy} data-lesson-take="" onClick={take}>
                 {t('cogitaLesson.host.takeChoice', { name: open.options[pTally.winner]!.label })}</button>
             )}
             {open.closed && advice === 'back' && lastShow !== undefined && (
@@ -516,8 +630,18 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
             : <button type="button" className="wk-btn" disabled={busy} data-lesson-finish="" onClick={() => void run(() => setSessionState(session.sessionId, 'finished'))}>{t('cogitaLesson.host.finish')}</button>}
         </div>
       )}
+      {session.state !== 'finished' && (askRestart ? (
+        <div data-lesson-restart-ask="">
+          <p>{t('cogitaLesson.host.restartSays')}</p>
+          <div className="wk-actions">
+            <button type="button" className="wk-btn" disabled={busy} onClick={restartAll} data-lesson-restart-yes="">{t('cogitaLesson.host.restartYes')}</button>
+            <button type="button" className="wk-btn wk-btn-line" onClick={() => setAskRestart(false)}>{t('cogitaLesson.host.restartNo')}</button>
+          </div>
+        </div>
+      ) : <p><button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => setAskRestart(true)} data-lesson-restart="">{t('cogitaLesson.host.restart')}</button></p>)}
       <details className="cg-lesson-settings">
         <summary>{t('cogitaLesson.host.settings')}</summary>
+        {parts === undefined && together !== undefined && <TogetherFields value={together} onChange={(next) => saveSettings({ together: next })} />}
         <label className="wk-field"><span>{t('cogitaLesson.host.showVotes')}</span>
           <select value={showVotes} data-lesson-show-votes="" onChange={(e) => saveSettings({ showVotes: e.target.value as ShowVotes })}>
             {(['after', 'live', 'never'] as const).map((v) => <option key={v} value={v}>{t(`cogitaLesson.showVotes.${v}`)}</option>)}
@@ -541,12 +665,37 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
       <div className="cg-lesson-main">
         {!panel && <button type="button" className="wk-link-btn cg-lesson-showpanel" onClick={() => setPanel(true)} data-lesson-show-panel="">{t('cogitaLesson.host.showPanel', { count: open !== null && !open.closed ? new Set(given.map((g) => g.participant)).size : 0 })}</button>}
         {part !== undefined && !isFlowPart(part)
-          ? <QuestionsRound key={`${partAt}:q`} part={part} index={partAt} cards={roundCards ?? []} name={partName(part)} lesson={lesson} follow={followAt !== null && followAt.part === partAt ? followAt : null} />
+          ? <QuestionsRound key={`${partAt}:q:${pass}`} part={part} index={partAt} cards={roundCards ?? []} name={partName(part)} lesson={lesson} follow={followAt !== null && followAt.part === partAt ? followAt : null} />
           : flow === undefined ? <p className="wk-error">{t('cogitaViewsStats.sess.noFlow')}</p>
-          : <FlowPlayer key={`${partAt}:${flow.id}`} flow={flow} content={content} learner={null} gate={false} jumpTo={jump} lesson={lesson} />}
+          : <FlowPlayer key={`${partAt}:${flow.id}:${pass}`} flow={flow} content={content} learner={null} gate={false} onStoryRestart={restartAll} jumpTo={jump} lesson={lesson} />}
       </div>
       {panel && side}
     </div>
+  );
+}
+
+/** „Weiter in 6 s". */
+function AutoClock({ at }: { at: number }) {
+  const t = useT();
+  useTick(250);
+  return <>{t('cogitaLesson.together.nextIn', { seconds: Math.max(0, Math.ceil((at - Date.now()) / 1000)) })}</>;
+}
+
+/** Womit die Geschichte weitergeht: die meisten Stimmen — oder das Los (gleich viele, keine). */
+function Picked({ picked }: { picked: PickedEvent | undefined }) {
+  const t = useT();
+  if (picked === undefined || picked.label === '') return null;
+  return <p className="cg-lesson-picked" data-lesson-picked={picked.by}>{t(`cogitaLesson.together.goes.${picked.by}`)} <strong><TexText text={picked.label} /></strong></p>;
+}
+
+/** Wer spricht und das Bild der Folie (wie im Spieler) — auf der Leinwand und auf jedem Gerät. */
+function SceneTop({ scene }: { scene: StepScene | undefined }) {
+  if (scene === undefined || (scene.image === undefined && scene.speaker === undefined)) return null;
+  return (
+    <>
+      {scene.speaker !== undefined && <p className="cg-lesson-speaker"><strong>{scene.speaker}</strong></p>}
+      {scene.image !== undefined && <figure className="cg-lesson-figure" data-lesson-image={scene.image.id}><MediaImage media={scene.image} alt={scene.alt ?? ''} /></figure>}
+    </>
   );
 }
 
@@ -641,6 +790,7 @@ export function LessonScreen({ opened, title }: { opened: readonly Opened[]; tit
       ) : step.kind === 'show' ? (
         <section className="cg-face cg-lesson-card cg-lesson-slide">
           {step.title !== null && <h2 className="cg-lesson-title"><TexText text={step.title} /></h2>}
+          <SceneTop scene={step.scene} />
           {step.entity !== null && <EntityView entity={step.entity} />}
         </section>
       ) : v !== null && onStepVote && v.kind === 'question' ? (
@@ -664,9 +814,11 @@ export function LessonScreen({ opened, title }: { opened: readonly Opened[]; tit
                   ? <TallyBars bars={inScreenOrder(v.reveal.card, v.reveal.tally.bars)} votes={v.reveal.tally.votes} form={v.reveal.card.answer.form} reveal tags={v.reveal.tally.tags} />
                   : <p>{t('cogitaLesson.screen.answered', { count: v.reveal.answered })}</p>}
                 <p className="cg-lesson-correct">{t('cogitaLesson.host.correctIs')} <strong><TexText text={answerText(v.reveal.card)} /></strong></p>
+                <Picked picked={v.reveal.picked} />
               </>
             )}
           </section>
+          {v.reveal === null && v.q.deadline != null && <VoteClock closesAt={v.q.deadline} seconds={v.q.seconds ?? 60} />}
           {v.reveal === null
             ? <span className="cg-timer" data-lesson-voted={v.q.index}>{t('cogitaLesson.screen.voted', { count: voted, total: now.joined })}</span>
             : <strong data-lesson-screen-share="">{t('cogitaLesson.screen.share', { pct: v.reveal.answered === 0 ? 0 : Math.round((v.reveal.correct / v.reveal.answered) * 100) })}</strong>}
@@ -683,6 +835,8 @@ export function LessonScreen({ opened, title }: { opened: readonly Opened[]; tit
                 {v.end.winner !== null && <strong>{t('cogitaLesson.screen.chosen', { name: v.p.options[v.end.winner]?.label ?? '' })}</strong>}
               </>}
           </section>
+          {v.end !== null && v.end.by !== undefined && v.end.by !== 'most' && <span className="cg-muted">{t(`cogitaLesson.together.lot.${v.end.by}`)}</span>}
+          {v.end === null && v.p.deadline !== undefined && <VoteClock closesAt={v.p.deadline} seconds={v.p.seconds ?? 60} />}
           {v.end === null && <span className="cg-timer">{t('cogitaLesson.screen.voted', { count: voted, total: now.joined })}</span>}
         </>
       ) : (
@@ -734,6 +888,7 @@ export function LessonPlay({ sessionId, opened, slots, learner, sent, onVote }: 
         {step === null ? <p className="cg-muted">{t('cogitaViewsStats.sess.soon')}</p> : (
           <section className="cg-face cg-lesson-card cg-lesson-slide">
             {step.title !== null && <h2 className="cg-lesson-title"><TexText text={step.title} /></h2>}
+            <SceneTop scene={step.scene} />
             {step.entity !== null ? <EntityView entity={step.entity} /> : <p className="cg-muted">{t('cogitaLesson.student.board')}</p>}
           </section>
         )}
@@ -748,6 +903,7 @@ export function LessonPlay({ sessionId, opened, slots, learner, sent, onVote }: 
       <LessonFit className="cg-live-screen cg-lesson-student" data={{ 'data-lesson-student': 'question', 'data-lesson-index': index }} watch={`q:${index}:${mine === undefined ? 0 : 1}:${v.reveal === null ? 0 : 1}`}>
         <span className="cg-muted cg-lesson-kicker">{v.q.round > 1 ? t('cogitaLesson.screen.round', { round: v.q.round }) : t('cogitaLesson.screen.vote')}</span>
         {v.q.predict === true && <p className="cg-flow-predict" role="note" data-lesson-predict="">{t('cogitaLearn.words.predictBefore')}</p>}
+        {v.reveal === null && v.q.deadline != null && <VoteClock closesAt={v.q.deadline} seconds={v.q.seconds ?? 60} />}
         {/* 2026-11-25 (Eigentümer) — nach dem Abschicken bleibt alles stehen: die Frage, die Möglichkeiten, die eigene Wahl (gesperrt, ohne richtig/falsch). */}
         {v.reveal === null && (
           <section className="cg-face cg-lesson-card" data-lesson-answered={mine === undefined ? undefined : ''}>
@@ -765,6 +921,7 @@ export function LessonPlay({ sessionId, opened, slots, learner, sent, onVote }: 
               ? <AnswerInput card={v.reveal.card} reveal={{ outcome: checkCard(v.reveal.card, mine), given: mine }} onSubmit={() => undefined} autoFocus={false} />
               : <p>{t('cogitaLesson.host.correctIs')} <strong><TexText text={answerText(v.reveal.card)} /></strong></p>}
             {mine !== undefined && <Verdict card={v.reveal.card} outcome={checkCard(v.reveal.card, mine)} given={mine} />}
+            <Picked picked={v.reveal.picked} />
             {v.reveal.tally?.heat !== undefined && <LinesHeat card={v.reveal.card} counts={v.reveal.tally.heat} reveal />}
             {v.reveal.tally !== undefined && <TallyBars bars={inScreenOrder(v.reveal.card, v.reveal.tally.bars)} votes={v.reveal.tally.votes} form={v.reveal.card.answer.form} reveal tags={v.reveal.tally.tags} />}
           </section>
@@ -779,6 +936,7 @@ export function LessonPlay({ sessionId, opened, slots, learner, sent, onVote }: 
     return (
       <LessonFit className="cg-live-screen cg-lesson-student" data={{ 'data-lesson-student': 'poll', 'data-lesson-index': index }} watch={`p:${index}:${mine === undefined ? 0 : 1}:${v.end === null ? 0 : 1}`}>
         <span className="cg-muted cg-lesson-kicker">{v.p.kind === 'choice' ? t('cogitaLesson.screen.pollWay') : t('cogitaLesson.screen.pollOrder')}</span>
+        {v.end === null && v.p.deadline !== undefined && <VoteClock closesAt={v.p.deadline} seconds={v.p.seconds ?? 60} />}
         <section className="cg-face cg-lesson-card">
         {v.p.title !== null && <div className="cg-prompt"><TexText text={v.p.title} /></div>}
         {v.end === null ? (
@@ -796,6 +954,7 @@ export function LessonPlay({ sessionId, opened, slots, learner, sent, onVote }: 
           </>
         )}
         </section>
+        {v.end !== null && v.end.by !== undefined && v.end.by !== 'most' && <p className="cg-muted">{t(`cogitaLesson.together.lot.${v.end.by}`)}</p>}
         {v.end === null && mine !== undefined && <p className="cg-muted" data-lesson-sent="">{t('cogitaLesson.student.sent')}</p>}
       </LessonFit>
     );
