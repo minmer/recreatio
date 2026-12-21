@@ -441,7 +441,7 @@ class Builder {
         pen.attr(el, 'r', round(Math.max(4, toNum(env.hit ?? 0)) + 9));
       }) : null;
       return (
-        <g key={key} className={`lv-thing${link ? ' is-link' : ''}`} data-thing={t.id} data-pz-hold="" tabIndex={0} role="button" aria-label={this.program.world?.title(t) ?? `${t.kind.spec.label} ${t.id}`}>
+        <g key={key} className={`lv-thing${link ? ' is-link' : ''}`} data-thing={t.id} data-pz-hold="" tabIndex={link && scene !== null && this.program.world?.canRemove(t) !== true ? -1 : 0} role="button" aria-label={this.program.world?.title(t) ?? `${t.kind.spec.label} ${t.id}`}>
           {kids}
           {mark !== null && <circle className="lv-mark" data-k={mark} />}
           {boxed !== null ? <rect className="lv-hit sc-hit" rx={4} data-k={boxed} /> : !link && <circle className="lv-hit" data-k={ring} />}

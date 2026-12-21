@@ -32,6 +32,7 @@ import type { Drawing } from '../pages/motion/drawing';
 import type { PublicEntity } from './publish';
 import type { CogitaLibrary } from './store';
 import { NotesSlot } from '../library/markupView';
+import { WithTexts } from './TextSources';
 import type { DrawingAt } from './slideTransition';
 import { useT } from '../core/i18n';
 import { later } from '../ui/later';
@@ -189,9 +190,17 @@ export function FullDrawing({ drawing, identity, onFull }: { drawing: Drawing; i
 }
 
 /** Text und Bild nebeneinander (`text` links); ohne brauchbares Bild nur der Text — und ein Hinweis, warum. */
-export function WithSlideDrawing({ text, identity, children, broken, continued = false, graphic = null, at = 'below' }: {
-  text: string | null; identity: string; children: ReactNode; broken: string; continued?: boolean; graphic?: string | null; at?: DrawingAt;
-}) {
+export function WithSlideDrawing(props: SlidePairProps) {
+  /* a text lab on a slide opens when its texts are here; any other picture at once */
+  return <WithTexts drawing={props.text}>{() => <SlidePair {...props} />}</WithTexts>;
+}
+
+interface SlidePairProps {
+  readonly text: string | null; readonly identity: string; readonly children: ReactNode; readonly broken: string;
+  readonly continued?: boolean; readonly graphic?: string | null; readonly at?: DrawingAt;
+}
+
+function SlidePair({ text, identity, children, broken, continued = false, graphic = null, at = 'below' }: SlidePairProps) {
   const drawing = useMemo(() => (text === null ? null : drawingOfText(text)), [text]);
   const [pair, setPair] = useState<HTMLDivElement | null>(null);
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);

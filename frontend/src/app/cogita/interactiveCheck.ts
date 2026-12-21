@@ -16,6 +16,7 @@ import { layoutDrawing, layoutWarnings } from '../pages/motion/drawingLayout';
 import { problemsOf } from '../pages/motion/liveLint';
 import { Program } from '../pages/motion/liveRun';
 import { tryScene } from '../pages/motion/scene/trial';
+import { missingTexts } from '../pages/motion/text/textSources';
 import { runsCut, withinRuns } from '../pages/motion/scene/clock';
 import { runsScene, solutionGiven } from './sceneTask';
 import type { KitLookup } from '../pages/motion/scene/kitRefs';
@@ -59,6 +60,8 @@ export function drawingReport(data: Readonly<Record<string, unknown>>, seed = 7)
     if (e === null) { const p = program.problems[program.problems.length - 1]; problems.push(p === undefined ? t('cogitaData.interactive.cannotCompute', { name, source }) : `${p.where}: ${p.error}`); }
   }
   const hasGoal = program.hasGoal();
+  /* 2026-12-21 — a text lab whose texts lie in the Library and are not open here: its names are checked, its solution is not tried */
+  if (missingTexts(spec.drawing).length > 0) return { problems: [...new Set(problems)], solved: null, spec };
   /* Ein Ziel, das sich nicht übersetzen lässt (ein unbekannter Name), ist schon gemeldet — dann keine zweite Meldung zur Lösung. */
   const probe = new Program(drawing.live, { fixed: spec.fixed });
   const goalsCompile = (over === null || new Program(drawing.live, { fixed: spec.fixed, goal: over }).goalHolds() !== null) && [spec.goal, ...(spec.goals ?? [])].filter((g): g is string => g !== null).every((g) => probe.compile(g, 'goal') !== null);

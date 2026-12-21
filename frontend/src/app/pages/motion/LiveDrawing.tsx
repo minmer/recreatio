@@ -53,7 +53,7 @@ import { motionLevel } from '../../ui/motion';
 import { SceneField } from './scene/SceneField';
 import { ScenePanel } from './scene/ScenePanel';
 import { SceneBox, SceneTools } from './scene/SceneTools';
-import { ThumbBar, type BenchMode } from './scene/ThumbBar';
+import { ThumbBar, ThumbExtras, type BenchMode } from './scene/ThumbBar';
 import { feel } from './scene/feel';
 import { SceneInspector } from './scene/SceneInspector';
 import { PartCard } from './scene/PartCard';
@@ -62,6 +62,8 @@ import { heldOf, partnerAt, placeAt, type Held, type SceneTool } from './scene/t
 import { applyStepClasses, cameraAt, stepsAround, thingBox } from './scene/steps';
 import { ease, flightMs, lastCamera, lerpBox, rememberCamera, sameBox, type Box } from './scene/camera';
 import { placeCard } from './scene/task';
+import { TextLab } from './text/TextLab';
+import { readTextState } from './text/textRun';
 import './scene/scene.css';
 
 /** Ein kurzer Schlüssel aus einem langen Text (FNV-1a) — für den gespeicherten Bau. */
@@ -107,9 +109,11 @@ export interface LiveDrawingProps {
   readonly startFrom?: WorldShot | null;
   /** 2026-12-21 — what was built changed (the learner's bench is kept). */
   readonly onWorld?: (shot: WorldShot) => void;
+  /** 2026-12-21 — a text lab in the explanation: the author's reading laid over the learner's words. */
+  readonly ghost?: WorldShot | null;
 }
 
-export function LiveDrawing({ drawing, identity, still = false, className, fixed = null, seed = null, onProgram, onProblems, start = false, locked = false, replay = null, checkOutside = false, onGoal, marks, graded = false, inspectOnly = false, startFrom = null, onWorld }: LiveDrawingProps) {
+export function LiveDrawing({ drawing, identity, still = false, className, fixed = null, seed = null, onProgram, onProblems, start = false, locked = false, replay = null, checkOutside = false, onGoal, marks, graded = false, inspectOnly = false, startFrom = null, onWorld, ghost = null }: LiveDrawingProps) {
   const goalSaid = useRef(onGoal);
   goalSaid.current = onGoal;
   const svg = useRef<SVGSVGElement | null>(null);
@@ -119,7 +123,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   /* 2026-12-20 — the × on the chosen part of a scene. */
   const cross = useRef<HTMLButtonElement | null>(null);
   const t = useT();
-  const phase = usePhase(svg);
+  /* a text lab has no picture to watch: its place on the page is the whole of it */
+  const phase = usePhase(drawing.live?.world?.scene?.text != null ? box : svg);
   const reduced = useReducedMotion();
   const lang = useLang();
   const clock = useContext(ShowClock);
@@ -163,7 +168,12 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   useEffect(() => { setSceneStep(drawing.at); }, [identity, drawing.at]);
 
   const program = useMemo(
-    () => new Program(drawing.live, { fixed: fixed ?? undefined, random: seed === null ? undefined : seeded(seed), replay }),
+    () => {
+      const made = new Program(drawing.live, { fixed: fixed ?? undefined, random: seed === null ? undefined : seeded(seed), replay });
+      /* 2026-12-21 — the learner's own text of the bench (what a scene is built of comes with the workshop, below) */
+      if (made.text !== null && !locked && !still && startRef.current?.text !== undefined) made.text.load(readTextState(startRef.current.text));
+      return made;
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [identity, fixedKey, seed, replayKey]
   );
@@ -176,7 +186,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   const benched = bench !== null && isScene && !still;
   boxHost.current = benched ? bench.left : null;
   const memory = benched ? bench.memory : '';
-  const hasBox = isScene && !locked && (program.world?.scene?.spec.parts.length ?? 0) > 0;
+  const text = program.text;
+  const hasBox = text !== null || (isScene && !locked && (program.world?.scene?.spec.parts.length ?? 0) > 0);
   const built = useMemo(
     () => buildDrawing(drawing, program, prefix, still),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -194,7 +205,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     act: (a: WorldAct) => void; refresh: () => void; predict: () => void; newTask: () => void;
     sceneStep: (pos: number, fly: boolean) => void; setKind: (kind: string) => void; dropCard: (slot: string) => void; tool: (tool: SceneTool) => void;
     cardDown: (event: PointerEvent) => void;
-    fit: () => void; ports: () => void;
+    fit: () => void; ports: () => void; aim: (held: Held) => void;
   } | null>(null);
 
   useLayoutEffect(() => {
@@ -273,7 +284,17 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     const mapping = (v: Box) => {
       const r = root.getBoundingClientRect();
       const s = Math.min(r.width / v.w, r.height / v.h) || 1;
-      return { r, s, ox: (r.width - v.w * s) / 2, oy: (r.height - v.h * s) / 2 };
+      /* on an upright phone the scene stands at the top of its place: when the sheet drops at the start of a drag, nothing moves away under the finger */
+      return { r, s, ox: (r.width - v.w * s) / 2, oy: benchRef.current?.layout === 'phone' ? 0 : (r.height - v.h * s) / 2 };
+    };
+    /** On a bench the stage is larger than the scene: what is laid down beside it lands at its edge, never out of the picture. */
+    const within = (cx: number, cy: number): readonly [number, number] => {
+      if (!onBench) return [cx, cy];
+      const m = mapping(view);
+      const x0 = m.r.left + m.ox + (all.x - view.x) * m.s;
+      const y0 = m.r.top + m.oy + (all.y - view.y) * m.s;
+      const edge = 14 * m.s;
+      return [Math.max(x0 + edge, Math.min(x0 + all.w * m.s - edge, cx)), Math.max(y0 + edge, Math.min(y0 + all.h * m.s - edge, cy))];
     };
     const unitAt = (v: Box, cx: number, cy: number): readonly [number, number] => {
       const m = mapping(v);
@@ -327,7 +348,11 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       const s = mapping(view).s;
       box.current?.style.setProperty('--sc-hit-r', `${round(22 / s)}px`);
       const fs = Number(root.querySelector('.sc-caption-text, .sc-num, .sc-place-text')?.getAttribute('font-size') ?? 0);
-      box.current?.classList.toggle('is-tiny', fs > 0 && fs * s < 12);
+      /* words a little too small are written larger (12 px on the screen); far too small, they give way to the symbols */
+      const px = fs * s;
+      box.current?.classList.toggle('is-tiny', fs > 0 && px < 7.5);
+      box.current?.classList.toggle('is-small', px >= 7.5 && px < 12);
+      box.current?.style.setProperty('--sc-fs', `${round(12.2 / s)}px`);
       if (minimap !== null && minimapView !== null) {
         minimap.hidden = !(all.w / view.w > 2);
         minimapView.setAttribute('x', String(round(view.x))); minimapView.setAttribute('y', String(round(view.y)));
@@ -346,6 +371,17 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         if (dd < d) { d = dd; best = el.getAttribute('data-port'); }
       });
       return best;
+    };
+    /** Two ports so close here that a finger cannot tell them apart (and there is still room to zoom)? */
+    const portsCrowded = (cx: number, cy: number): boolean => {
+      if (all.w / view.w >= 3) return false;
+      const near: (readonly [number, number])[] = [];
+      root.querySelectorAll<SVGElement>('.sc-port-hit[data-port]').forEach((el) => {
+        const r = el.getBoundingClientRect();
+        const p = [r.left + r.width / 2, r.top + r.height / 2] as const;
+        if (Math.hypot(p[0] - cx, p[1] - cy) < 22) near.push(p);
+      });
+      return near.some((a, i) => near.some((b, k) => { const d = k > i ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0; return d > 2 && d < 20; }));
     };
     /* the loupe: while a finger connects, what is under it, twice as large, above it */
     const loupe = onBench && connecting ? document.createElement('div') : null;
@@ -784,7 +820,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     /* -- 2026-12-20 — laying things down: into a place, onto the free space, back into the box ------------------------- */
 
     /** The point of the finger in the world. */
-    const worldAt = (clientX: number, clientY: number): readonly [number, number] | null => {
+    const worldAt = (atX: number, atY: number): readonly [number, number] | null => {
+      const [clientX, clientY] = within(atX, atY);
       const place = built.worldPlace;
       const over = overEl();
       const local = over === null ? null : toLocal(over.firstElementChild ?? over, clientX, clientY);
@@ -837,6 +874,61 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
           else if (a.type === 'write') shop.write(t, a.name, a.said);
       }
       changedWorld();
+    };
+
+    /** A tap (or Enter) on a port: the first end, then the second — and the inspector shows this port (the part chosen is let go when it is another). */
+    const choosePort = (ref: string) => {
+      setPort(ref);
+      if (world !== null && world.selected !== null && world.selected !== ref.split('.')[0]) { shop?.select(null); changedWorld(); }
+      if (pendingPort === null || pendingPort === ref) { pendingPort = pendingPort === ref ? null : ref; markPort(pendingPort, 'is-from'); return; }
+      const a = pendingPort;
+      pendingPort = null;
+      markPort(null, 'is-from');
+      joinPorts(a, ref);
+    };
+    /* -- 2026-12-21 — by keyboard: a part out of the box goes to the place chosen, or to a free spot in the middle ------- */
+    const focusThing = (id: string) => window.requestAnimationFrame(() => (id === '' ? svg.current : svg.current?.querySelector<SVGElement>(`[data-thing="${CSS.escape(id)}"]`) ?? svg.current)?.focus({ preventScroll: false }));
+    const focusPort = (ref: string) => {
+      const el = root.querySelector<SVGElement>(`.sc-port-hit[data-port="${CSS.escape(ref)}"]`);
+      el?.setAttribute('tabindex', '-1');
+      el?.setAttribute('role', 'button');
+      const t = world?.get(ref.split('.')[0]!);
+      el?.setAttribute('aria-label', `${t === undefined ? '' : world?.title(t) ?? ''} · ${ref.split('.')[1] ?? ''}`);
+      el?.focus({ preventScroll: false });
+    };
+    /** The free spot nearest to the middle of what is seen. */
+    const freeSpot = (): readonly [number, number] | null => {
+      if (scene === null) return null;
+      const r = root.getBoundingClientRect();
+      const mid = worldAt(r.x + r.width / 2, r.y + r.height / 2);
+      const beside = worldAt(r.x + r.width / 2 + Math.min(r.width, r.height) / 9, r.y + r.height / 2);
+      if (mid === null || beside === null) return null;
+      const step = Math.hypot(beside[0] - mid[0], beside[1] - mid[1]);
+      const taken = scene.elements().filter((t) => t.ends === null).map((t) => ({ x: toNum(t.env.x), y: toNum(t.env.y), size: scene.sizeOf(t) }));
+      const free = (x: number, y: number) => taken.every((o) => Math.abs(o.x - x) > o.size[0] / 2 + step * 0.8 || Math.abs(o.y - y) > o.size[1] / 2 + step * 0.8);
+      for (let ring = 0; ring <= 4; ring += 1) for (let i = -ring; i <= ring; i += 1) for (let j = -ring; j <= ring; j += 1) {
+        if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue;
+        const [x, y] = [mid[0] + i * step, mid[1] + j * step];
+        if (free(x, y)) return [x, y];
+      }
+      return mid;
+    };
+    const layByKey = (into: Thing | null) => {
+      const was = new Set(scene?.elements().map((t) => t.id));
+      const moving = heldOf(heldRef.current);
+      if (!layHeld(heldRef.current, into === null ? freeSpot() : null, into)) return;
+      setHeld(null);
+      const id = scene?.elements().find((t) => !was.has(t.id))?.id ?? (moving?.what === 'tray' ? moving.id : into?.id ?? '');
+      if (id !== '') { shop?.select(id); changedWorld(); }
+      focusThing(id);
+    };
+    /** Something was taken out of the box by keyboard: the first place that takes it has the keyboard now, else the scene. */
+    const aim = (what: Held) => {
+      const h = heldOf(what);
+      if (h === null || h.what === 'card' || world === null || scene === null) return;
+      const kind = kindOfHeld(h);
+      const fits = scene.elements().filter((t) => { const slot = scene.sceneOf(t)?.slot ?? null; return slot !== null && t.lock !== true && (slot.accepts.length === 0 || slot.accepts.includes(kind)); });
+      focusThing((fits.find((t) => t.contents.length === 0) ?? fits[0])?.id ?? '');
     };
 
     const slotTap = (slot: string) => {
@@ -1031,7 +1123,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       }
       if (!g.live) return;
       const el = root.querySelector(`[data-thing="${g.id}"]`);
-      if (el !== null) dragThingTo(g.id, el, event.clientX, event.clientY);
+      if (el !== null) dragThingTo(g.id, el, ...within(event.clientX, event.clientY));
       if (scene !== null && world !== null) {
         const t = world.get(g.id);
         const at = worldAt(event.clientX, event.clientY);
@@ -1068,14 +1160,14 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
           markPort(null, 'is-from');
           return;
         }
-        /* a tap: the first end, then the second — and the inspector shows this port (the part chosen is let go when it is another) */
-        setPort(g.from);
-        if (world !== null && world.selected !== null && world.selected !== g.from.split('.')[0]) { shop?.select(null); changedWorld(); }
-        if (pendingPort === null || pendingPort === g.from) { pendingPort = pendingPort === g.from ? null : g.from; markPort(pendingPort, 'is-from'); return; }
-        const a = pendingPort;
-        pendingPort = null;
-        markPort(null, 'is-from');
-        joinPorts(a, g.from);
+        /* 2026-12-21 — terminals too close for a finger: the tap comes nearer first, the next one chooses */
+        if (g.touch && portsCrowded(event.clientX, event.clientY)) {
+          const at = unitAt(view, event.clientX, event.clientY);
+          const w = all.w / 3;
+          flyTo(clampView({ x: at[0] - w / 2, y: at[1] - (w * all.h) / all.w / 2, w, h: (w * all.h) / all.w }), true);
+          return;
+        }
+        choosePort(g.from);
         return;
       }
       if (g.kind === 'handle') root.querySelector(`[data-drag="${g.h}"]`)?.classList.remove('is-held');
@@ -1151,6 +1243,17 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         const chosen = world.get(world.selected);
         if (chosen !== undefined && world.canRemove(chosen)) { event.preventDefault(); event.stopPropagation(); shop?.removeThing(chosen); changedWorld(); return; }
       }
+      /* 2026-12-21 — a terminal has the keyboard (connecting): arrows to the next one of the part, Enter takes it, Esc back to the part */
+      const portEl = closest(event.target, '[data-port]');
+      if (portEl !== null && scene !== null && world !== null) {
+        const ref = portEl.getAttribute('data-port') ?? '';
+        const t = world.get(ref.split('.')[0]!);
+        const all = t === undefined ? [] : scene.portsOf(t);
+        const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
+        if (step !== 0 && all.length > 0) { event.preventDefault(); event.stopPropagation(); focusPort(all[(all.findIndex((p) => p.ref === ref) + step + all.length) % all.length]!.ref); return; }
+        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); focusThing(t?.id ?? ''); return; }
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); choosePort(ref); focusThing(t?.id ?? ''); return; }
+      }
       const field = closest(event.target, '[data-field]');
       if (field !== null && (event.key === 'Enter' || event.key === ' ')) {
         event.preventDefault();
@@ -1166,7 +1269,15 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         if ((event.key === 'Enter' || event.key === ' ') && heldRef.current !== null && scene?.sceneOf(t)?.slot != null) {
           event.preventDefault();
           event.stopPropagation();
-          if (layHeld(heldRef.current, null, t)) setHeld(null);
+          layByKey(t);
+          return;
+        }
+        if ((event.key === 'Enter' || event.key === ' ') && heldRef.current !== null && heldOf(heldRef.current)?.what !== 'card') { event.preventDefault(); event.stopPropagation(); layByKey(null); return; }
+        if ((event.key === 'Enter' || event.key === ' ') && onBench && connecting && modeRef.current === 'connect' && scene !== null && scene.connectable(t)) {
+          event.preventDefault();
+          event.stopPropagation();
+          const ports = scene.portsOf(t);
+          if (ports.length === 1) choosePort(ports[0]!.ref); else if (ports.length > 1) focusPort(ports[0]!.ref);
           return;
         }
         if (event.key === 'Escape') { event.preventDefault(); shop?.select(null); changedWorld(); return; }
@@ -1179,11 +1290,14 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         const [sx, sy] = place.scale(env);
         const step = event.shiftKey ? 4 : 1;
         const dx = event.key === 'ArrowRight' ? 12 / sx : event.key === 'ArrowLeft' ? -12 / sx : 0;
-        const dy = event.key === 'ArrowUp' ? 12 / sy : event.key === 'ArrowDown' ? -12 / sy : 0;
+        /* in a scene y grows downwards (like the drawing), in the other worlds upwards */
+        const up = scene !== null ? -12 / sy : 12 / sy;
+        const dy = event.key === 'ArrowUp' ? up : event.key === 'ArrowDown' ? -up : 0;
         if (shop?.gestureStart()) shop?.dragThing(t, toNum(t.env.x) + dx * step, toNum(t.env.y) + dy * step);
         changedWorld();
         return;
       }
+      if (event.target === root && (event.key === 'Enter' || event.key === ' ') && heldRef.current !== null && heldOf(heldRef.current)?.what !== 'card') { event.preventDefault(); event.stopPropagation(); layByKey(null); return; }
       const tap = closest(event.target, '[data-tap]');
       if (tap !== null && (event.key === 'Enter' || event.key === ' ')) {
         event.preventDefault();
@@ -1335,6 +1449,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
 
     engine.current = {
       wake,
+      aim,
       visible: (on) => {
         visible = on;
         if (on) {
@@ -1429,9 +1544,25 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   const report = bench?.report;
   useEffect(() => {
     if (report === undefined || !benched) return undefined;
-    report({ program, listeners, box: hasBox });
+    report({ program, listeners, box: hasBox, build: (text?.world.kit.structures.length ?? 0) > 0 });
     return () => report(null);
-  }, [report, benched, program, hasBox]);
+  }, [report, benched, program, hasBox, text]);
+  /* 2026-12-21 — a text lab: what the learner does is heard at once (the goal list, the notebook) and kept on the bench */
+  useEffect(() => {
+    if (text === null) return undefined;
+    return text.subscribe(() => {
+      program.settle();
+      engine.current?.wake();
+      for (const hear of listeners.current) hear();
+      if (locked || still) return;
+      const shot = program.worldSnapshot();
+      if (shot !== null) worldSaid.current?.(shot);
+    });
+  }, [text, program, locked, still]);
+  const resetText = () => {
+    const own = startRef.current?.text;
+    if (own === undefined) text?.reset(); else text?.load(readTextState(own));
+  };
   /* the box of parts stands on the bench: what is dragged out of it goes into the scene as from the panel */
   const benchLeft = benched ? bench.left : null;
   useEffect(() => {
@@ -1482,19 +1613,21 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       ))}
     </div>
   );
-  const inspector = isScene && !still ? (
+  const inspector = isScene && !still && text === null ? (
     <SceneInspector program={program} version={worldVersion} listeners={listeners} selected={selected} port={port} readOnly={locked || inspectOnly} met={met}
       onAct={(a) => engine.current?.act(a)} onTool={(a) => engine.current?.tool(a)} onTrace={onTrace} onCard={setCardKind} />
   ) : null;
   /* 2026-12-21 — the thumb bar of the bench; on a phone the scene's own panel goes into the sheet („Steps") */
+  /* taken with the keyboard: the keyboard goes on in the scene */
+  const takeUp = (h: Held, byKey = false) => { setHeld(h); if (byKey && h !== null) engine.current?.aim(h); };
   const heldPart = heldOf(held);
   const holding = heldPart?.what === 'part' ? program.world?.scene?.spec.parts[Number(heldPart.id)] : undefined;
   const holdingName = holding === undefined ? null : program.world?.kinds.get(holding.kind)?.spec.label ?? holding.kind;
-  const thumb = benched ? (
+  const thumb = benched && text === null ? (
     <ThumbBar program={program} listeners={listeners} locked={locked || inspectOnly} mode={mode} onMode={setMode}
       connects={(program.world?.scene?.drawKinds().length ?? 0) > 0} holding={holdingName} onLetGo={() => setHeld(null)}
       onUndo={() => engine.current?.act({ type: 'undo' })} onRedo={() => engine.current?.act({ type: 'redo' })} onReset={() => engine.current?.act({ type: 'reset' })}
-      onTool={(a) => engine.current?.tool(a)} onFit={() => engine.current?.fit()} check={bench.check} />
+      onTool={(a) => engine.current?.tool(a)} onFit={() => engine.current?.fit()} check={bench.check} compact={bench.phone} />
   ) : null;
   const panelHost = benched ? bench.steps : null;
   const showPanel = !still && (program.controls.length > 0 || program.world !== null || program.predict !== null || program.hasGoal()
@@ -1502,9 +1635,12 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
 
   const panelView = (
     <div ref={panel} className="lv-panel" data-pz-hold="">
+      {benched && bench.phone && text === null && (
+        <ThumbExtras program={program} listeners={listeners} locked={locked || inspectOnly} onReset={() => engine.current?.act({ type: 'reset' })} onTool={(a) => engine.current?.tool(a)} />
+      )}
       {/* Eine Welt: was gegeben ist, was man ändert, die Werkzeuge — gleich unter dem Bild; dann die Meldung und die Bedienung („Dalej” gleich nach „Brawo!”). */}
       {program.world?.scene != null && (
-        <SceneTools program={program} version={worldVersion} locked={locked} held={held} onHeld={setHeld} benched={benched} onCard={setCardKind}
+        <SceneTools program={program} version={worldVersion} locked={locked} held={held} onHeld={takeUp} benched={benched} onCard={setCardKind}
           values={partValues} onValue={(i, v) => setPartValues((was) => ({ ...was, [i]: v }))} onTool={(a) => engine.current?.tool(a)} listeners={listeners} />
       )}
       {!benched && inspector}
@@ -1531,16 +1667,20 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   );
 
   return (
-    <div ref={box} className={`lv${program.panel === 'side' ? ' is-side' : ''}${benched ? ` is-benched is-mode-${mode}` : ''}${className === undefined ? '' : ` ${className}`}`} style={sized}>
+    <div ref={box} className={`lv${program.panel === 'side' ? ' is-side' : ''}${benched ? ` is-benched is-mode-${mode}` : ''}${text === null ? '' : ' is-text'}${className === undefined ? '' : ` ${className}`}`} style={sized}>
       {/* 2026-12-21 — on a workbench the thumb bar: above the scene on a wide screen, under it (under the thumb) on a phone */}
       {thumb !== null && bench?.layout === 'wide' && thumb}
       <div ref={inner} className="lv-in">
-        <svg ref={svg} className="lv-stage" viewBox={`${round(built.box.x)} ${round(built.box.y)} ${round(built.box.w)} ${round(built.box.h)}`} role={drawing.alt === '' ? 'group' : 'img'}
+        {text !== null && (
+          <TextLab run={text} locked={locked || still || inspectOnly} ghost={ghost?.text ?? null} onReset={resetText} />
+        )}
+        <svg ref={svg} className="lv-stage" preserveAspectRatio={benched && bench.layout === 'phone' ? 'xMidYMin meet' : undefined} viewBox={`${round(built.box.x)} ${round(built.box.y)} ${round(built.box.w)} ${round(built.box.h)}`} role={drawing.alt === '' ? 'group' : 'img'}
           aria-label={drawing.alt === '' ? undefined : drawing.alt}>
           {built.defs.length > 0 && <defs>{built.defs}</defs>}
           {benched ? <g id={`${prefix}-all`}>{built.nodes}</g> : built.nodes}
         </svg>
-        {removable && (
+        {/* connecting with a finger: no × there — it would lie over the terminals and take the next tap (undo and „Remove" in the inspector stay) */}
+        {removable && !(bench?.phone === true && mode === 'connect') && (
           <button ref={cross} type="button" className="sc-x" hidden aria-label={t('scene.tools.remove')}
             onPointerDown={(e) => e.stopPropagation()} onClick={() => engine.current?.act({ type: 'remove', id: selected! })}>×</button>
         )}
@@ -1550,10 +1690,10 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         )}
         {showPanel && panelHost === null && panelView}
       </div>
-      {thumb !== null && bench?.layout !== 'wide' && thumb}
+      {thumb !== null && bench !== null && bench.thumb !== null && createPortal(thumb, bench.thumb)}
       {showPanel && panelHost !== null && createPortal(panelView, panelHost)}
-      {benched && bench.left !== null && hasBox && createPortal(
-        <SceneBox program={program} version={worldVersion} held={held} onHeld={setHeld} values={partValues} onValue={(i, v) => setPartValues((was) => ({ ...was, [i]: v }))} onCard={setCardKind} />,
+      {benched && bench.left !== null && hasBox && text === null && createPortal(
+        <SceneBox program={program} version={worldVersion} held={held} onHeld={takeUp} values={partValues} onValue={(i, v) => setPartValues((was) => ({ ...was, [i]: v }))} onCard={setCardKind} />,
         bench.left
       )}
       {benched && bench.inspect !== null && createPortal(inspector, bench.inspect)}

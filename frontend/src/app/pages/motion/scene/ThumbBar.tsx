@@ -40,6 +40,41 @@ export interface ThumbBarProps {
   readonly compact?: boolean;
 }
 
+/** What the one row of a phone has no room for: the task from the start, the clock and its pace, the click (in the tab „Steps"). */
+export function ThumbExtras({ program, listeners, locked, onReset, onTool }: Pick<ThumbBarProps, 'program' | 'listeners' | 'locked' | 'onReset' | 'onTool'>) {
+  const t = useT();
+  useFresh(listeners);
+  const [quiet, setQuiet] = useState(feelMuted);
+  useEffect(() => onFeel(() => setQuiet(feelMuted())), []);
+  const timed = program.world?.scene?.moves === true && program.sim !== null;
+  return (
+    <div className="sc-thumb is-extras" role="toolbar" aria-label={t('scene.thumb.label')}>
+      {!locked && <button type="button" className="sc-thumb-chip" onClick={onReset} data-thumb="reset"><Icon name="refresh" />{t('scene.thumb.reset')}</button>}
+      {timed && (
+        <span className="sc-thumb-group">
+          <button type="button" className="sc-thumb-btn" onClick={() => onTool({ type: 'begin' })} data-tool="begin" aria-label={t('scene.run.begin')} title={t('scene.run.begin')}><Icon name="prev" /></button>
+          <Pace program={program} onTool={onTool} />
+        </span>
+      )}
+      <button type="button" className={`sc-thumb-btn${quiet ? '' : ' is-on'}`} aria-pressed={!quiet} onClick={() => setFeelMuted(!quiet)}
+        aria-label={t('scene.thumb.feel')} title={t('scene.thumb.feel')} data-thumb="feel"><Icon name={quiet ? 'minus' : 'bell'} /></button>
+    </div>
+  );
+}
+
+function Pace({ program, onTool }: Pick<ThumbBarProps, 'program' | 'onTool'>) {
+  const t = useT();
+  return (
+    <>
+      <select className="sc-thumb-pace" value={String(PACES.find((p) => Math.abs(program.pace - p) < 1e-9) ?? 1)} aria-label={t('scene.run.pace')}
+        onChange={(e) => onTool({ type: 'pace', pace: Number(e.target.value) })}>
+        {PACES.map((p, i) => <option key={p} value={String(p)}>{t(`scene.run.pace${i + 1}`)}</option>)}
+      </select>
+      <output className="sc-thumb-clock">{numberText(toNum(program.env.t), toNum(program.env.t) < 10 ? 2 : 1, 's')}</output>
+    </>
+  );
+}
+
 export function ThumbBar({ program, listeners, locked, mode, onMode, connects, holding, onLetGo, onUndo, onRedo, onReset, onTool, onFit, check, compact = false }: ThumbBarProps) {
   const t = useT();
   useFresh(listeners);
@@ -86,11 +121,7 @@ export function ThumbBar({ program, listeners, locked, mode, onMode, connects, h
           </button>
           {!compact && <>
           <button type="button" className="sc-thumb-btn" onClick={() => onTool({ type: 'begin' })} data-tool="begin" aria-label={t('scene.run.begin')} title={t('scene.run.begin')}><Icon name="prev" /></button>
-          <select className="sc-thumb-pace" value={String(PACES.find((p) => Math.abs(program.pace - p) < 1e-9) ?? 1)} aria-label={t('scene.run.pace')}
-            onChange={(e) => onTool({ type: 'pace', pace: Number(e.target.value) })}>
-            {PACES.map((p, i) => <option key={p} value={String(p)}>{t(`scene.run.pace${i + 1}`)}</option>)}
-          </select>
-          <output className="sc-thumb-clock">{numberText(toNum(program.env.t), toNum(program.env.t) < 10 ? 2 : 1, 's')}</output>
+          <Pace program={program} onTool={onTool} />
           </>}
         </span>
       )}

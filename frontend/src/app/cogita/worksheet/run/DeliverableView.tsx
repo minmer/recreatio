@@ -17,6 +17,7 @@ import { canHandIn, handIn, itemLog, positionDraft, runItems, runView } from './
 import { assemblySections } from '../../workspace/workspaceGraph';
 import { assemblyReady, evaluateCriteria, positionAssembly, readAssembly, type Assembly } from '../../workspace/workspaceEvidence';
 import { AssemblyBoard, CriteriaResults } from './evidenceBits';
+import { LabAfter } from './LabAfter';
 import { RunEntries, useRunState, type RunCtx } from './TaskRun';
 
 const DRAFT = `${DELIVERABLE}:draft`;
@@ -36,7 +37,10 @@ export function DeliverableView({ ctx }: { ctx: RunCtx }) {
   const items = useMemo(() => (plan === null ? [] : runItems(plan, 'steps')), [plan]);
   /* 2026-12-13 (U) — die geprüften Befunde des Ergebnisses und die Einzelheiten der Bewertung als Klappen (das erste Mal die erste). */
   const folds = useFolds('wynik', [...((d?.findings.length ?? 0) > 0 ? ['findings'] : []), 'details']);
-  if (d === null || plan === null) return <AssessmentView plan={ctx.whole} state={ctx.state} onOpenTask={ctx.openTask} />;
+  if (d === null || plan === null) {
+    const all = ctx.whole.tasks.every((p) => ctx.state.done.has(p.id));
+    return <><AssessmentView plan={ctx.whole} state={ctx.state} onOpenTask={ctx.openTask} />{all && <LabAfter ctx={ctx} />}</>;
+  }
   const view = runView(items, log, { held: run.held, complete: plan.complete });
   const avail = taskAvailability(ws, ctx.state.done).get(DELIVERABLE);
   const locked = !handed && !ctx.ignoreLocks && avail?.state === 'locked';
@@ -113,6 +117,7 @@ export function DeliverableView({ ctx }: { ctx: RunCtx }) {
           </>
         )}
       </article>
+      {handed && !editing && <LabAfter ctx={ctx} />}
     </section>
   );
 }

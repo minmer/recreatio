@@ -28,7 +28,7 @@ import { run as runRules, type Rules, type RuleState } from './rules';
 import { SceneMarks } from './marks';
 import { textWidth } from '../axesLayout';
 import { corners, type Box, type Point } from './wires';
-import { Unit, type UnitIssue, type UnitPart } from './unit';
+import { Unit, type UnitIssue, type UnitPart, type UnitStep } from './unit';
 import type { KindScene, LookMap, WorldScene } from './model';
 import type { StateWordSpec, Tone } from './unitModel';
 
@@ -147,6 +147,8 @@ export class SceneRun {
   private boxes: readonly Box[] = [];
   private stand = '';
   private dirty = true;
+  /** 2026-12-21 — nobody sees it (the worker that solves ahead): nothing is placed, no connection gets its way. */
+  blind = false;
   private changes = 0;
 
   constructor(
@@ -445,6 +447,7 @@ export class SceneRun {
 
   /** Where every element stands (layout) and where every connection runs — written into the things. */
   place(): void {
+    if (this.blind) { this.dirty = false; return; }
     const els = this.elements().filter((t) => t.place === null);
     const ordered = this.ordered();
     const nodes: LayoutNode[] = els.map((t, i) => {
@@ -536,6 +539,7 @@ export class SceneRun {
 
   /** The ends of every connection into its env (x, y → x2, y2) — cheap, after every move. */
   geometry(): void {
+    if (this.blind) return;
     if (this.dirty) { this.place(); return; }
     this.inPlaces();
     const stand = this.elements().map((t) => `${t.id}${toNum(t.env.x)},${toNum(t.env.y)},${this.quarters(t)}`).join('|') + this.links().map((l) => l.ends!.join('>')).join('|');
@@ -658,10 +662,10 @@ export class SceneRun {
   }
 
   /** ONE STEP OF TIME for all parts. `false`: nothing was found at this moment (the clock stands where it got to). */
-  advance(dt: number, passed?: () => void): boolean {
+  advance(dt: number, passed?: () => void, solved: UnitStep | null = null): boolean {
     if (this.unit === null) this.settleUnit();
     const unit = this.unit!;
-    const ok = unit.advance(dt, passed);
+    const ok = solved === null ? unit.advance(dt, passed) : unit.play(solved, passed);
     this.touchUnit();
     const told = this.world.events();
     const word = this.wordsAt(dt);
@@ -758,6 +762,7 @@ export class SceneRun {
 
   /** One part as good as new (the learner puts in another one). */
   renew(t: Thing): void {
+    this.world.revision += 1;
     this.renewed(t);
     this.world.initState(t);
     this.unit = null;
@@ -765,6 +770,7 @@ export class SceneRun {
 
   /** The beginning of the run: every part as good as new, nothing remembered. */
   fresh(): void {
+    this.world.revision += 1;
     for (const t of this.world.ordered()) this.renewed(t);
     this.unit = null;
     this.issues = [];

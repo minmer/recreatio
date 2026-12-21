@@ -76,6 +76,7 @@
 /* -- Chips, Gründe, was zuerst -- */
 .wsp-chip { display: inline-flex; align-items: center; padding: 0.1rem 0.55rem; border-radius: var(--wk-radius-pill); border: 1px solid var(--wk-line); background: var(--wk-surface); color: var(--wk-ink); font: inherit; font-size: var(--wk-text-xs); text-decoration: none; }
 button.wsp-chip, a.wsp-chip { cursor: pointer; min-height: 2rem; }
+button.wsp-chip, a.wsp-chip { min-height: 2.75rem; }
 .wsp-chip.is-right, .wsp-chip.is-independent { background: var(--wk-ok-soft); border-color: var(--wk-ok); }
 .wsp-chip.is-assisted, .wsp-chip.is-partly { background: var(--wk-warn-soft); border-color: var(--wk-warn); }
 .wsp-chip.is-wrong { background: var(--wk-danger-soft); border-color: var(--wk-danger); }
@@ -367,3 +368,9 @@ button.wsp-chip, a.wsp-chip { cursor: pointer; min-height: 2rem; }
 .wsp-bench-live { font-variant-numeric: tabular-nums; font-weight: 700; }
 .wsp-bench-saved { grid-column: 1 / -1; color: var(--wk-ink-2); font-size: var(--wk-text-xs); }
 .wsp-bench-hint, .wsp-bench-empty { margin: 0; font-size: var(--wk-text-xs); }
+
+/* 2026-12-21 — after the worksheet: the bench beside one possible solution, and the workshop */
+.wsp-after > h3, .wsp-after > p { margin: 0; }
+.wsp-after > h3:not(:first-child) { padding-block-start: var(--wk-space-3); border-block-start: 1px solid var(--wk-line); }
+.wsp-after-ask { display: grid; gap: var(--wk-space-1); margin: 0; padding-inline-start: var(--wk-space-4); }
+.wsp-after > .ws-wide { justify-self: start; width: min(100%, 20rem); }

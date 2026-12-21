@@ -226,6 +226,7 @@ The `layer.*` checks of worksheets apply too (`guide-layers` 9): bound questions
 - [ ] Where the discipline cares: findings carry `status`, `from` and (numbers) `uncertainty`; contradictions are `conflicts` and an interpretation or conclusion weighs them.
 - [ ] Where several solutions are valid: `criteria` that the computer can check, with a pass rule; never a hidden single answer.
 - [ ] Labs (17): the brief tells the situation once (rules not repeated per task); every task has an `orient`; every yes/no or choice finding has a `statement` (both framings); shared tables and tools come from one material library by `@sheet#id`; every picture has an `alt`.
+- [ ] Built things (17): the object answers, not a key; all scenes name one `bench`; every line of the goal has a `label`; one action per task; `solved` is worth being compared with.
 - [ ] `check_import`: no error; `get_world_checks` after the import: no `workspace.*` or `layer.*` must finding.
 
 ## 15. Evidence, uncertainty and several valid solutions
@@ -313,6 +314,15 @@ After a wrong answer the notebook always holds the *correct*, appropriately qual
 - The goal is a condition over the computed state and time, never one solution; `solved` proves it can be reached.
 - The finding takes the measured value (`take`), the report compares the values of the tasks.
 - Show the same scene first in a story (steps with `do`), then let it be built here.
+
+**One workbench for the whole worksheet (2026-12-21).** A lab is recognised by who answers: the object, not a key (`guide-kits` §1). A task whose only wording is "the right answer is X" belongs in a tower. In every subject the lab looks the same — the object, the box, the goal as a checklist, the notebook, and on a phone the last three in a sheet under the object:
+
+- **Name the bench**: the scenes of all tasks carry the same `"world": {"bench": "blinker"}` and the same ids for what is fixed. What the learner built or coloured then goes on from task to task; a task is a new goal on it, not a new screen. `{"id": "t-4", "title": "…", "fresh": true, …}` begins as the author wrote it — for the task that hands over a new, half-built table.
+- **The goal is a list with labels** (`guide-kits` §6): "the diode lights", "nothing burns". The learner sees each line tick off while working; "Check" judges a fresh run.
+- **One action per task, few parts, large places** — it is done with a thumb (`guide-kits` §12).
+- **A text is an object too**: colour, link, build a tower, read off what was left out — `guide-kits` §11. One text state, five phases: observe, link, build, take the finding, write.
+- **After the deliverable** the app shows the learner's own bench beside the author's `solved`, as **one possible solution**, and asks: what came about, why this way, what does the comparison show? Then the workshop opens: the kit's whole box without a goal. So write `solved` with care even where many ways are right, and put the question for the comparison into the `text` of the deliverable ("What does it say about v. 21?").
+- What the learner built is kept on this device; the marks and findings go everywhere as usual.
 
 **Methods versus towers.** The methods tab explains additional disciplinary knowledge — a technique, an instrument, a model, a rule — with `"kind"` (its icon) and illustrations `"images": [{"image": "@graphic", "alt": "…", "caption": "…"}]`. The towers a method links stay the separate, contextual learning path ("Teach me how to solve this task", section 16); do not copy tower content into a method.
 

@@ -143,6 +143,7 @@ PageSealChecks.Run(Check);
 AiAccessChecks.Run(Check);
 OriginGuardChecks.Run(Check);
 await TextObjectChecks.RunAsync(Check);
+TextWordChecks.Run(Check);
 WorkMcpChecks.Run(Check);
 SermonMcpChecks.Run(Check);
 SchemeChecks.Run(Check);

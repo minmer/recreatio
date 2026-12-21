@@ -1,6 +1,6 @@
 # The guide: kits and laboratories — how to write a kit, a scene, a lab task
 
-*Guide `guide-kits` for every AI agent that prepares interactive scenes in Recreatio/Cogita: circuits, solutions, concept maps, tables on the board, anything with parts. State: 20 December 2026. The seventeen textbook forms and their spaces are in `guide-visuals` §10; how to design a laboratory is in `guide-workspaces`; this guide says how the parts behave, how a learner builds with them and how it is judged. Every complete example below is run by the app's own checks — copy it and change it.*
+*Guide `guide-kits` for every AI agent that prepares interactive scenes in Recreatio/Cogita: circuits, solutions, concept maps, tables on the board, anything with parts. State: 21 December 2026. The seventeen textbook forms and their spaces are in `guide-visuals` §10; how to design a laboratory is in `guide-workspaces`; this guide says how the parts behave, how a learner builds with them and how it is judged. Every complete example below is run by the app's own checks — copy it and change it.*
 
 ## 1. The idea
 
@@ -15,6 +15,8 @@ Three levels of writing:
 | **task** | when the learner's work is right | `"sceneTask"` of a question, `accept`/`check`/`wanted` on the elements |
 
 The same scene serves twice: in a **story** the teacher shows (steps that do something, time that runs), in a **laboratory** the learner builds and tries. Nothing in the kit changes.
+
+**Who answers?** That is the difference between a lab and a story with questions. In a story the learner chooses an answer and a key judges it. In a lab the learner acts on an object that stays, and the **object** answers — by equations, by limits, by counted words. So a lab has five things: an object of parts that stays for the whole worksheet; a few handgrips, the same in every subject; a kit that answers; goals about the state of the object, reached in many ways; and a trace — the thing built, compared at the end with one possible solution. **If a task can only be written as "the right answer is X", it belongs in a tower, not in a lab.**
 
 **Never** write a behaviour into the prompt or the picture ("when the LED lights, show …"). Write the equation into a kit; what happens follows.
 
@@ -98,7 +100,8 @@ Texts may be a string or `{"en", "de", "pl"}`. Names: letters, digits, `_`, at m
 
 | Key | What it says |
 |---|---|
-| `ref`, `name`, `about` | the lasting name (`@lab/water`), the name and two sentences for people |
+| `ref`, `name`, `about` | the lasting name (`@lab/water`), the name and two sentences for people. A kind may have its own `about` — it stands on the "?" card of the part |
+| `version`, `basedOn` | `"version": "1.2"`; a copy of a shipped kit says what it was made from: `"basedOn": {"kit": "electronics", "version": "2026-12-20"}` — the app then shows what the copy has differently and never changes anything by itself |
 | `sources` | `[{"what", "value", "source", "url", "verified"}]` — every measured value; a kit with curves or constants and no source gets a warning |
 | `domains` | `{"name": {"across": {"name", "label", "unit", "start"}, "through": {"name", "label", "unit", "scale"} \| null, "sorts": ["pole"], "relative": true}}`. `relative`: only differences count (voltage), one joint is the zero. `through: null`: joined ports only share a value |
 | `constants`, `functions` | `[{"name": "Vt", "value": 0.02585, "unit": "V"}]`, `[{"name": "ph_of", "args": ["c"], "value": "-log(c)"}]` |
@@ -277,6 +280,8 @@ On a slide: `{"type": "show", "config": {"drawing": {"graphic": "@lab/pouring", 
 ```
 
 - The answer is judged by a **fresh run**: the parts as good as new, what the learner built, `run` seconds from the beginning; what looks back counts from `after` on. Then the `goal` must hold **and** every element with a condition must be right. Without `goal` the elements decide alone (a concept map).
+- **The goal in lines**: `"goal": [{"when": "between(period(led1.i), 0.8, 1.2)", "label": "blinks about once a second"}, {"when": "!happened(any(things, damaged))", "label": "nothing burns"}]` — all must hold. Each line stands on the workbench and says ✓, ✗ or "measuring…" while the learner works; write a `label` for every one.
+- **The bench stays.** Within one worksheet the scenes with the same `"world": {"bench": "blinker"}` are one workbench: what the learner built in one task is there in the next. So use the same ids and the same fixed parts in all of them. A task of the worksheet with `"fresh": true` starts as written. Without a name only the same scene is taken up again.
 - A goal is a condition on computed values — never on positions, ids of the learner's parts or the author's one solution. Ask for a range (`between`), allow every way to get there, and forbid damage with `!happened(any(things, damaged))`.
 - `solved` is needed: the explanation shows it beside the learner's version with the differences marked, and the checks prove that the goal can be reached. Parts the learner adds get their id here only.
 - Choose `run` long enough for `period` (three swings after `after`) and as short as possible: the check on the server computes it too.
@@ -307,7 +312,7 @@ Kit `electronics`, LED and transistor with the curves of their datasheets. Six t
 
 <!--scene-question:blinker/4-->
 
-`socket` is the place a part is plugged into: the wires stand already (`"allow": {"connect": false}`), the learner chooses only values. The demonstration is the same circuit with fixed parts — slow it down with `pace` to see one transistor switch the other off.
+`socket` is the place a part is plugged into: the wires stand already (`"allow": {"connect": false}`), the learner chooses only values. Every task starts from another half-built table, so these scenes name no `bench`. The demonstration is the same circuit with fixed parts — slow it down with `pace` to see one transistor switch the other off.
 
 ### 8.2 Alternating current: the capacitor lags behind
 
@@ -343,10 +348,109 @@ Taken from datasheets and checked there: LED curve and limits (Vishay TLHR5400),
 
 ## 10. Checklist
 
+- The object answers, not a key (§1); every line of the goal has a label; the scenes of one worksheet share one `bench`.
 - Every behaviour is in a kit; nothing in the prompt says what "will happen".
 - Every value from outside has a source; `verified` is honest.
 - The untouched scene does not reach the goal, `solved` does, the goal accepts other right ways.
 - The learner sees why it is wrong: a state with `say`, a mark on the element, the comparison.
 - The box holds what the task needs and a few tempting wrong values.
-- Every colour comes with a word or a form; words at least 11 px on a phone (330 px).
+- Every colour comes with a word or a form; words at least 12 px on a phone (330 px); one action per task (§12).
 - `check_drawing` with `run`: no problems on a phone, the numbers are what a calculation says.
+
+## 11. A text as the object: the text kit
+
+The text is laid on the workbench like a circuit: it stays for the whole worksheet, the learner **colours** words, **links** passages, **builds** a structure out of them and reads **rule layers** — the text's measuring instruments. No question asks "what is the right answer"; the text itself answers with counted words, shared words, words left out. A verse of Luke, a paragraph of a constitution and a poem are the same to the app; what is there to do with them stands in the kit.
+
+### 11.1 The kit
+
+```json kit
+{"ref": "@school/text", "name": "Reading a poem", "about": "Colour, link and stack the lines of a short text.", "kind": "text", "unit": "word", "split": true,
+ "categories": [{"id": "deed", "label": "What is done", "color": "accent", "letter": "D", "line": "solid"},
+                {"id": "quote", "label": "Taken from elsewhere", "color": "info", "letter": "Q", "line": "double"}],
+ "linkKinds": [{"id": "source", "label": "taken from", "color": "info", "noShared": "An allusion? Say why."}, {"id": "mirror", "label": "mirrors", "color": "accent"}],
+ "ruleLayers": [{"id": "repeat", "rule": "sameForm", "min": 2, "show": "underline", "label": "Repeated words"},
+                {"id": "shared", "rule": "sharedWordsAcrossLink", "of": "source", "show": "mixColor", "label": "Shared words"},
+                {"id": "omitted", "rule": "unlinkedWordsInTarget", "of": "source", "show": "strike", "label": "Left out"}],
+ "structures": [{"id": "tower", "type": "concentric", "label": "Tower", "pairLink": "mirror"}],
+ "readouts": [{"id": "coverage", "of": "tower", "value": "wordsCovered / wordsInRange", "label": "Covered"}]}
+```
+
+| Key | What it says |
+|---|---|
+| `unit` | what one tap takes: `word` or the whole `verse` (a block of the text with its place) |
+| `split` | may the learner cut segments (default yes); a new colour over an old one then cuts it back |
+| `categories` | what one may colour with. `color` a colour of the app (`accent`, `info`, `warn`, `danger`, `ok`), `letter` the badge, `line` the line under the words (`solid`, `double`, `dotted`, `dashed`, `wavy`): never colour alone. At most 12 — three are better |
+| `linkKinds` | connections between two segments, also of two texts; each gets a number shown on both sides. `noShared`: what a link says that shares no word — it is **flagged, not refused**; a note on a side answers it |
+| `ruleLayers` | `sameForm` (a word form that occurs at least `min` times in one text) · `sharedWordsAcrossLink` (words both sides of a link have) · `unlinkedWordsInTarget` (words of the linked places that no link takes up). `of`: only links of this kind. `show`: `underline`, `mixColor`, `strike`. They compare word **forms**, not dictionary words |
+| `structures` | `concentric`: one stone on top, below it pairs — the tower; with `pairLink` the learner must also have linked each pair with this kind. `list`: levels in order, an outline |
+| `readouts` | a value of a structure out of `levels`, `stones`, `pairs`, `top`, `mirrored`, `wordsCovered`, `wordsInRange` |
+
+### 11.2 The scene
+
+`"texts": [{"id": "lk", "work": "<the work in the Library>", "loc": "Łk 4,16-30", "label": "…"}, …]` — at most four texts; `work` is written as in a reading question (the work's id or lasting name). **Never copy a text that stands in the Library**: name the place, the words are fetched when the lab opens. Only a text of your own is written out, with `verses`: `[{"loc", "text"}]`.
+
+- `"layout"`: `columns` (side by side on a wide screen, under each other on a phone) or `stack`.
+- **A segment is an address**, never copied words: `{"text": "lk", "loc": "Łk 4,18", "words": [1, 5]}` — the first and the last word, counted from 1; without `words` the whole place; over several places the first number counts in the first, the second in the last. The numbers come from `read_text` with `words: true` (the Library keeps them per edition); never count by hand.
+- `"segments"`: what is already coloured or cut at the beginning (`cat`, `id`). `"structures": [{"id": "tower", "text": "lk", "range": "Łk 4,16-20"}]`: over which part a structure is built.
+- `"offer": {"categories": ["deed"], "linkKinds": [], "layers": ["repeat"], "structures": []}`: what this task unlocks. A list that is missing: everything; an empty one: nothing.
+
+### 11.3 The goal
+
+The same language as for a circuit. In `count`, `all`, `filter` the element is `it`; "has" is written `contains(list, value)`.
+
+| Name | Gives |
+|---|---|
+| `segments(lk, 'Łk 4,16-20')` | the learner's segments that touch the range: `id text loc cat words note links kinds first last` |
+| `links('source')` | the links: `kind n shared flagged noted` |
+| `words(lk, 'Łk 4,18')` | the words: `loc n word form` |
+| `repeat`, `shared`, `omitted` | a rule layer by its id: the words it marks (whether it is switched on or not) |
+| `tower` | a structure by its id: the values above and its readouts (`tower.coverage`) |
+| `stones('tower')` | the segments in it |
+
+- `count(segments(lk, 'Łk 4,16-20'), it.cat == 'deed') >= 6`
+- `all(links('source'), it.shared > 0 || it.noted)`
+- `tower.coverage == 1 && tower.mirrored && contains(tower.top, 'source')` — `top` holds the colour and the kinds of link of the top stone.
+
+Findings `take` from it like from a circuit: `"take": "count(omitted)"`, `"take": "tower.levels"`. `solved` and the `do` of a step say what is done as data: `"text": {"segments": […], "links": [["q", "i61", "source"]], "builds": {"tower": [["q"], ["a", "b"]]}, "layers": ["omitted"]}` (levels from the top down; the ids are those given to the segments here).
+
+### 11.4 A whole example
+
+The five lines are built around a bell. Runs as it stands; the words are written for this guide.
+
+```json question
+{"form": "interactive", "group": "poem-tower", "prompt": "Build the poem as a tower: what stands on top, what mirrors what?",
+ "drawing": {"size": [360, 640], "alt": "A poem of five lines beside a line of an old chronicle", "elements": [{"type": "world"}],
+  "world": {"kits": ["@school/text"], "bench": "poem", "layout": "columns",
+   "texts": [{"id": "poem", "loc": "1-5", "label": "The poem", "verses": [
+      {"loc": "1", "text": "At dawn the gate opens."}, {"loc": "2", "text": "A boy carries water in."}, {"loc": "3", "text": "The bell rings once."},
+      {"loc": "4", "text": "The boy pours the water out."}, {"loc": "5", "text": "At dusk the gate closes."}]},
+     {"id": "old", "loc": "c 1", "label": "The chronicle", "verses": [{"loc": "c 1", "text": "The bell rings once, and nobody answers."}]}],
+   "structures": [{"id": "tower", "text": "poem", "range": "1-5"}]}},
+ "sceneTask": {"kind": "build",
+  "goal": [{"when": "tower.coverage == 1", "label": "Every word of the poem stands in the tower"},
+           {"when": "tower.mirrored", "label": "Each level is a pair that mirrors"},
+           {"when": "contains(tower.top, 'source')", "label": "On top stands the line taken from the chronicle"}],
+  "solved": {"text": {
+    "segments": [{"id": "l1", "text": "poem", "loc": "1", "cat": "deed"}, {"id": "l2", "text": "poem", "loc": "2", "cat": "deed"}, {"id": "l3", "text": "poem", "loc": "3", "cat": "quote"},
+                 {"id": "l4", "text": "poem", "loc": "4", "cat": "deed"}, {"id": "l5", "text": "poem", "loc": "5", "cat": "deed"}, {"id": "c", "text": "old", "loc": "c 1", "words": [1, 4], "cat": "quote"}],
+    "links": [["l3", "c", "source"], ["l2", "l4", "mirror"], ["l1", "l5", "mirror"]],
+    "builds": {"tower": [["l3"], ["l2", "l4"], ["l1", "l5"]]}, "layers": ["omitted"]}}}}
+```
+
+### 11.5 How to cut a text lab
+
+One worksheet, one `bench`, one text state, a new verb per task: **observe** (colour; two categories unlocked) → **link** (the source; switch on "shared", then "left out" — the differences ask for the explanation) → **build** the tower → **take** what was measured into the notebook → **write**, with segments cited by tapping. By hand first, the rule layer afterwards. The author's tower is one possible reading; the goal asks for coverage and mirrored pairs, never for the author's cuts. The same scene with `steps` is the teacher's demonstration in a story.
+
+Limits: 4 texts, 200 places and 4 000 words together, 400 segments, 120 links. There is no dictionary of word forms yet: "bell" and "bells" are two words. `check_drawing` cannot open the Library — it checks a scene whose texts are written out; for one that names works only its kit and its place names' shape are checked, the solution is tried when the lab is opened.
+
+## 12. A lab on a phone
+
+Most learners open the lab on a phone: the object fills the screen, a sheet below holds *Parts · Goal · Notebook · Steps*, a bar for the thumb undo, mode, run and check. The app does the layout; the author decides whether it is a pleasure:
+
+- **One action per task.** "Put in the resistor" — not "put in the resistor, change the capacitor and read the period". The sentence of the task fits in two lines.
+- **Few parts, large places.** At most about twelve parts in sight, places at least 44 units apart in a scene 360 wide, terminals of neighbours not closer than 30. Draw upright or square; a scene twice as wide as high is small on a phone.
+- **A short box.** Three to six tiles with the values that matter; `offer` and `parts` unlock what this task needs.
+- **Every line of the goal has a `label`** in the learner's words — without one the condition itself stands there. Two to four lines; they tick off one by one.
+- **Tap works everywhere a drag does**: a part from the box and then its place, port and then port, a colour and then words. Never write "drag" into a prompt; write "put", "connect", "colour".
+- **What the goal talks about must be in the picture** — not off the edge, not only in a slide.
+- Captions are 12 px at least, whatever the zoom; when there is no room they go. A part must be known by its form.

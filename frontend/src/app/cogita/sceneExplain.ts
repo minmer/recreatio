@@ -16,6 +16,7 @@ import type { Drawing } from '../pages/motion/drawing';
 import { Program } from '../pages/motion/liveRun';
 import type { WorldShot } from '../pages/motion/liveThings';
 import { diffShots } from '../pages/motion/scene/task';
+import { readTextState, sameReading } from '../pages/motion/text/textRun';
 import type { InteractiveSpec } from './interactive';
 import { answerWorld, checkInteractive } from './interactive';
 import { applySceneGiven, gradeBuild, gradeSceneTask, readSceneGiven, runsScene, solutionGiven, type SceneGiven } from './sceneTask';
@@ -39,6 +40,8 @@ export interface SceneExplanation {
   readonly sideBySide: boolean;
   /** The ids that differ (both sides marked with them). */
   readonly differences: readonly string[];
+  /** 2026-12-21 — a text lab: the two readings lie over the same words (one possible reading beside one's own, never a key). */
+  readonly text: boolean;
 }
 
 export function explainScene(spec: InteractiveSpec, given: unknown, drawing: Drawing): SceneExplanation | null {
@@ -70,12 +73,16 @@ export function explainScene(spec: InteractiveSpec, given: unknown, drawing: Dra
   } else {
     differences = [...grade.wrong];
   }
-  const sideBySide = sol !== null && (!correct || ((task.kind === 'connect' || task.kind === 'build') && differences.length > 0));
+  const mineText = readTextState(mineShot?.text);
+  const rightText = readTextState(sol?.world?.text);
+  const readings = mineText !== null && rightText !== null && !sameReading(mineText, rightText);
+  const sideBySide = sol !== null && (!correct || readings || ((task.kind === 'connect' || task.kind === 'build') && differences.length > 0));
   return {
     correct,
     mine: { world: mineWorld, scene: mineScene, vars: values, marks: mineMarks },
     right: sol === null ? null : { world: sol.world, scene: sol.scene, vars: { ...spec.fixed, ...(sol.vars ?? {}) }, marks: rightMarks },
     sideBySide,
-    differences
+    differences,
+    text: learner.text !== null
   };
 }

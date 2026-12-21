@@ -127,7 +127,7 @@ export function SceneInspector({ program, version, listeners, selected, port, re
                 <span className="sc-insp-label">{m.label}</span>
                 <output className="sc-insp-out">{Number.isFinite(v) ? quantityText(v, m.unit) : '–'}</output>
                 <button type="button" className={`sc-insp-plot${on ? ' is-on' : ''}`} aria-pressed={on} onClick={() => toggle(m)} data-sc-plot={m.key}
-                  title={t('scene.inspect.plot')}>
+                  title={t('scene.inspect.plot')} aria-label={`${t('scene.inspect.plot')}: ${m.label}`}>
                   <Icon name="chart" /><span>{t('scene.inspect.plot')}</span>
                 </button>
               </li>

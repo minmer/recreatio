@@ -4,6 +4,9 @@
  *   1. B1: a finding's "take" reads a scene whose kit stands in the course ("kits": [{"ref": "@fiz/testkit", …}]) — in the import
  *      preview (layer checks), in check_import (with "run"), and in the runtime (the cards of the base) — exactly like a shipped kit.
  *
+ *   2. The workbench's own small parts: a goal as a condition or as lines, which lines need a whole run, numbers with three digits in
+ *      the content's language, a copied kit beside the app's, whose bench it is and that a state is taken over by the same bench only.
+ *
  *   node scripts/app-lab-kit-check.mjs
  */
 import { build } from 'esbuild';
@@ -23,6 +26,12 @@ export { planImport, importProblems } from '${app}cogita/json';
 export { layerProblems } from '${app}cogita/layers/layerChecks';
 export { checkKnowledge } from '${app}importCheck/knowledge';
 export { interactiveSpec, takenValue } from '${app}cogita/interactive';
+export { clauseOf, looksBack, needsWhole, readGoal } from '${app}pages/motion/scene/goal';
+export { quantityText, sigText } from '${app}pages/motion/scene/numbers';
+export { contentLangNow, kitLang, setContentLang } from '${app}pages/motion/scene/contentLang';
+export { kitDiff, kitLineage } from '${app}pages/motion/scene/kitDiff';
+export { readBenchShot, writeBenchShot } from '${app}pages/motion/scene/benchContext';
+export { benchKey, benchOf } from '${app}cogita/InteractiveAnswer';
 `);
 await build({
   entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', jsx: 'automatic',
@@ -101,6 +110,44 @@ try {
     check(`${label}: runtime — the values are the physics (uc ≈ 4.28 V, ~1.0 s below 2.84 V)`,
       [Math.abs((taken[0] ?? 0) - 4.28) < 0.1, Math.abs((taken[2] ?? 0) - 1.0) < 0.1], [true, true]);
   }
+
+  /* -- 2. the workbench ------------------------------------------------------------------------------------------------------ */
+  const parts = (goal) => M.readGoal(goal).parts.map((p) => [p.when, p.label]);
+  check('goal: one condition is cut at its && (not inside brackets or quotes)', parts("a.x > 1 && contains(s.w, 'p && q') && (b.y < 2 && c.z == 3)"),
+    [['a.x > 1', ''], ["contains(s.w, 'p && q')", ''], ['b.y < 2 && c.z == 3', '']]);
+  check('goal: a list of lines keeps its labels and is graded as one condition',
+    [M.readGoal([{ when: 'a.x > 1 || a.x < 0', label: 'far' }, 'b.y < 2', { label: 'nothing to ask' }]).text, parts([{ when: 'a.x > 1 || a.x < 0', label: 'far' }, 'b.y < 2'])],
+    ['(a.x > 1 || a.x < 0) && (b.y < 2)', [['a.x > 1 || a.x < 0', 'far'], ['b.y < 2', '']]]);
+  check('goal: nothing written', [M.readGoal(undefined).text, M.readGoal([]).text, M.readGoal('  ').text], [null, null, null]);
+  const range = M.clauseOf('between(period(led1.i), 0.8, 1.2)');
+  check('goal: what a line asks (range, no damage, raw)', [range.kind, range.lo, range.hi, range.what?.measure, range.what?.thing, M.clauseOf('!happened(any(things, damaged))').kind, M.clauseOf('tower.mirrored').kind],
+    ['range', 0.8, 1.2, 'period', 'led1', 'noDamage', 'raw']);
+  check('goal: a period needs the whole run, a maximum only looks back, a value neither',
+    [M.needsWhole('period(led1.i) > 1'), M.needsWhole('max(led1.i) > 1'), M.looksBack('max(led1.i) > 1'), M.looksBack('led1.i > 1')], [true, false, true, false]);
+  check('numbers: three digits, the language\'s sign, small values in thousandths', [M.sigText(0.93125, 3, 'pl'), M.sigText(0.93125, 3, 'en'), M.sigText(-4.5, 3, 'de'), M.quantityText(0.00045, 'A', 3, 'pl'), M.quantityText(17.38, 'mA', 3, 'en')],
+    ['0,931', '0.931', '−4,5', '0,45\u00a0mA', '17.4\u00a0mA']);
+  M.setContentLang('de'); const inGerman = [M.contentLangNow(), M.kitLang()]; M.setContentLang('xx'); const none = M.contentLangNow(); M.setContentLang(null);
+  check('kits speak the content\'s language (an unknown one counts as none)', [inGerman, none, M.kitLang()], [['de', 'de'], null, 'pl']);
+  const copy = structuredClone(electronics);
+  copy.ref = '@fiz/kit'; copy.basedOn = { kit: 'electronics', version: 'older' };
+  const led = copy.kinds.find((k) => k.name === 'led'); led.props.find((p) => p.name === 'Imax').value = 0.02;
+  copy.kinds.push({ name: 'fuse', label: 'Fuse' });
+  const line = M.kitLineage(copy);
+  check('lineage: the app\'s kit, its version then and now', [line?.kit, line?.was, line?.changed, M.kitLineage(electronics), M.kitLineage({ basedOn: { kit: 'toString' } })], ['electronics', 'older', true, null, null]);
+  check('a copy beside the app\'s kit: the changed value and the added kind, nothing else', M.kitDiff(copy, electronics).filter((d) => d.kind !== '').map((d) => [d.area, d.side]).sort(), [['kind', 'copy'], ['props', 'both']]);
+  check('a kit beside itself: no difference', M.kitDiff(electronics, electronics), []);
+  const sceneText = (world) => JSON.stringify({ world });
+  const [t1, t2, t3] = [sceneText({ bench: 'blinker', things: [{ id: 'a' }] }), sceneText({ bench: 'blinker', things: [{ id: 'b' }] }), sceneText({ things: [{ id: 'a' }] })];
+  check('bench: the same name — one bench; no name — only the same scene; another learner or worksheet — another bench',
+    [M.benchKey('me', 'ws', t1) === M.benchKey('me', 'ws', t2), M.benchOf(t1).sign === M.benchOf(t2).sign, M.benchKey('me', 'ws', t1) === M.benchKey('me', 'ws', t3), M.benchKey('me', 'ws', t1) === M.benchKey('you', 'ws', t1), M.benchKey('me', 'ws', t1) === M.benchKey('me', 'other', t1), M.benchKey('me', 'ws', 'no json')],
+    [true, true, false, false, false, '']);
+  check('bench of a text lab: another text — another bench, the same name does not help', M.benchOf(sceneText({ bench: 'x', texts: [{ id: 'a', loc: '1' }] })).sign === M.benchOf(sceneText({ bench: 'x', texts: [{ id: 'a', loc: '2' }] })).sign, false);
+  const store = new Map();
+  globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => { store.set(k, String(v)); }, removeItem: (k) => { store.delete(k); } };
+  M.writeBenchShot('k', 'sign-1', { things: [] });
+  const back = M.readBenchShot('k', 'sign-1'); const foreign = M.readBenchShot('k', 'sign-2');
+  M.writeBenchShot('k', 'sign-1', null);
+  check('bench state: kept, given back to the same bench only, put away', [back, foreign, M.readBenchShot('k', 'sign-1'), M.readBenchShot('', 'sign-1')], [{ things: [] }, null, null, null]);
 } finally {
   await rm(workspace, { recursive: true, force: true });
 }

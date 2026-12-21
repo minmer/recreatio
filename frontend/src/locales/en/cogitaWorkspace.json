@@ -256,5 +256,15 @@
     "saveAgain": "Save again",
     "saved": "saved: {value}",
     "saveHint": "Into the notebook goes what your build gives when the task is checked."
+  },
+  "after": {
+    "title": "Your bench and one possible solution",
+    "what": "What did I build?",
+    "why": "Why this way?",
+    "compare": "What does the comparison show?",
+    "workshop": "Workshop",
+    "workshopSays": "The whole box, no goal, nothing graded: try what you like. Your worksheet stays as it is.",
+    "open": "Open the workshop",
+    "close": "Close the workshop"
   }
 }

@@ -42,7 +42,7 @@ export interface System {
   yields(rows: readonly number[]): { readonly row: number; readonly zero: number } | null;
 }
 
-interface Conflict { readonly rows: readonly number[]; readonly row: number; readonly zero: number }
+export interface Conflict { readonly rows: readonly number[]; readonly row: number; readonly zero: number }
 
 const TOLERANCE = 1e-8;
 

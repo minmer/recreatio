@@ -13,5 +13,12 @@
   "notRun": {
     "one": "{count} Szene ließ sich in der Zeit dieser Prüfung nicht bis zum Ende rechnen: {names}. Über ihre Lösung ist hier nichts gesagt – prüfe sie mit check_drawing (question und run).",
     "other": "{count} Szenen ließen sich in der Zeit dieser Prüfung nicht bis zum Ende rechnen: {names}. Über ihre Lösungen ist hier nichts gesagt – prüfe sie einzeln mit check_drawing (question und run)."
-  }
+  },
+  "how": "Vergleichen",
+  "over": "Übereinander",
+  "beside": "Nebeneinander",
+  "legendOver": "Die richtige Fassung liegt als Schatten unter deiner; die Unterschiede sind hervorgehoben.",
+  "reading": "Eine mögliche Lesart",
+  "readingNote": "Das ist eine mögliche Lesart, nicht der Schlüssel: Vergleiche und frage, wo und warum du abweichst.",
+  "legendText": "Eine gestrichelte Linie über den Wörtern zeigt, wo eine mögliche Lesart sie anders färbt. Sie ist kein Schlüssel: Frage, wo und warum du abweichst."
 }

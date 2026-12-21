@@ -1,1 +1,0 @@
-.cg-play{display:grid;gap:var(--wk-space-3, .75rem)}.cg-play-bar{display:flex;justify-content:space-between;gap:var(--wk-space-3, .75rem);color:var(--wk-muted, inherit)}.cg-play-clock{font-variant-numeric:tabular-nums;font-weight:600}.cg-play-clock.is-low{color:var(--wk-danger, inherit)}.cg-play-total{font-weight:700}

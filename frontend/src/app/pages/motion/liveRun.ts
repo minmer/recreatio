@@ -53,6 +53,8 @@ import { SCENE_NAMES } from './scene/model';
 import { applyDeeds } from './scene/deeds';
 import { sceneDataNames } from './scene/run';
 import { runsLeft, spendRun } from './scene/clock';
+import type { StepsAhead } from './scene/solverClient';
+import type { UnitStep } from './scene/unit';
 import { readTextState, TextRun } from './text/textRun';
 import { textWorldProblems } from './text/textCheck';
 
@@ -129,6 +131,28 @@ interface Grows {
 
 type Let = { readonly name: string; readonly expr: Expr };
 
+/**
+ * 2026-12-21 — EVERYTHING ONE MORE STEP OF TIME DEPENDS ON, for the worker that solves ahead (`scene/solverClient.ts`): the parts as
+ * they stand, every value (of the drawing, of every part), what waits for its time, what is still to be done again.
+ */
+export interface RunState {
+  /** The same as last time: the same parts with the same connections — then only the values are taken over. */
+  readonly shape: string;
+  readonly world: WorldShot;
+  readonly env: Readonly<Record<string, number | string>>;
+  readonly parts: Readonly<Record<string, { readonly env: Readonly<Record<string, number | string>>; readonly words: readonly boolean[]; readonly wordFor: readonly number[]; readonly armed: readonly boolean[] }>>;
+  readonly events: readonly boolean[];
+  readonly rules: readonly { readonly armed: boolean; readonly fired: boolean }[];
+  readonly pending: readonly ActShot[];
+}
+
+/** The plain values of an environment itself (not what it takes from the drawing's). */
+const plainOf = (env: Env): Record<string, number | string> => {
+  const out: Record<string, number | string> = {};
+  for (const [k, v] of Object.entries(env)) if (typeof v === 'number' || typeof v === 'string') out[k] = v;
+  return out;
+};
+
 export class Program {
   readonly env: Env = newEnv();
   readonly problems: Problem[] = [];
@@ -200,6 +224,10 @@ export class Program {
   private ruleClock = 0;
   private quietFor = 0;
   private headless = false;
+  /** 2026-12-21 — who solves the next steps of the parts away from the page (`null`: they are solved here). */
+  ahead: StepsAhead | null = null;
+  /** Changes that are not time passing (see `World.revision`) — of the values of the drawing. */
+  private revised = 0;
   /** Eine Prüfung ohne Simulation: was „so lange" gelten muss, gilt sofort. */
   private instant = false;
   private y0 = new Float64Array(0);
@@ -495,6 +523,7 @@ export class Program {
       const next = this.fit(spec, value);
       if (this.env[name] === next) return false;
       this.env[name] = next;
+      this.revised += 1;
       this.changed.add(name);
       if (this.initDeps.has(name)) {
         const wasRunning = this.status === 'running';
@@ -509,6 +538,7 @@ export class Program {
     if (this.grows.some((g) => g.name === name) || name === 'px' || name === 'py' || name === 'step') {
       if (!Number.isFinite(value) || this.env[name] === value) return false;
       this.env[name] = value;
+      this.revised += 1;
       this.changed.add(name);
       return true;
     }
@@ -698,6 +728,7 @@ export class Program {
 
   /** Von vorn: t = 0, der Anfang aus den Werten, die Regeln wieder scharf, die Spuren leer (der Bau einer Welt bleibt). */
   restart(): void {
+    this.revised += 1;
     const { script, world } = this;
     if (script !== null) world!.restore(script.before);
     /* What was poured before this beginning stays poured: played again, it comes before the beginning too. */
@@ -785,6 +816,7 @@ export class Program {
   /** 2026-12-20 — the parts are others now (a wire, a value): what was measured over time begins anew. */
   rebuilt(): void {
     this.script = null;
+    this.revised += 1;
     this.measures?.reset();
     if (this.world?.scene != null) this.world.scene.marks.stale = true;
   }
@@ -822,8 +854,15 @@ export class Program {
     let steps = 0;
     const begun = unit ? Date.now() : 0;
     this.behind = false;
+    /* 2026-12-21 — a scene with equations: a worker solves the steps, the page only shows them. Not there yet: the time waits, not the page. */
+    const ahead = unit ? this.ahead : null;
     while (this.carry >= dt && this.status === 'running') {
-      this.stepOnce(dt);
+      const next = ahead === null ? null : ahead.next(this, dt);
+      if (next === 'wait') { this.carry = Math.min(this.carry, 0.1 * speed); this.behind = ahead!.slow; break; }
+      const at = this.revision;
+      this.timed = false;
+      this.stepOnce(dt, next);
+      if (next !== null && !this.timed) ahead!.played(this, at);
       this.carry -= dt;
       steps += 1;
       if (steps >= MAX_STEPS_PER_CALL || (unit && Date.now() - begun > FRAME_BUDGET)) { this.behind = this.carry >= dt; this.carry = 0; break; }
@@ -834,6 +873,63 @@ export class Program {
       /* Geschieht nichts mehr, schläft sie — das Telefon ruht, bis jemand etwas ändert. */
       if (this.sim.sleep && this.status === 'running' && this.quietFor >= QUIET_FOR) { this.status = 'paused'; this.sleeping = true; }
     }
+  }
+
+  /** Counts everything that changed otherwise than by the time. */
+  get revision(): number { return this.revised + (this.world?.revision ?? 0); }
+  /** Did a rule act in this step that waits by the clock of the wall (`for`)? The worker has another clock. */
+  private timed = false;
+
+  /** 2026-12-21 — the state for the worker, … */
+  runState(): RunState {
+    const world = this.world!;
+    const things = world.ordered();
+    const shot = world.snapshot(true);
+    return {
+      shape: JSON.stringify([shot.things.map((t) => [t.id, t.kind, t.parent, t.ends, t.place, t.tray, t.part]), shot.acts?.length ?? 0]),
+      world: shot, env: plainOf(this.env),
+      parts: Object.fromEntries(things.map((t) => [t.id, { env: plainOf(t.env), words: [...t.words], wordFor: [...t.wordFor], armed: [...t.armed] }])),
+      events: this.events.map((e) => e.armed), rules: this.rules.map((r) => ({ armed: r.armed, fired: r.fired })), pending: [...this.pending]
+    };
+  }
+
+  /** … taken over there … */
+  takeState(s: RunState, sameShape: boolean): void {
+    const world = this.world!;
+    const scene = world.scene!;
+    this.headless = true;
+    scene.blind = true;
+    if (!sameShape) world.restore(s.world);
+    Object.assign(this.env, s.env);
+    for (const t of world.ordered()) {
+      const own = s.parts[t.id];
+      if (own === undefined) continue;
+      Object.assign(t.env, own.env);
+      t.words = [...own.words];
+      t.wordFor = [...own.wordFor];
+      t.armed = [...own.armed];
+    }
+    world.acts = [...(s.world.acts ?? [])];
+    this.events.forEach((e, i) => { e.armed = s.events[i] ?? true; });
+    this.rules.forEach((r, i) => { r.armed = s.rules[i]?.armed ?? true; r.fired = s.rules[i]?.fired ?? false; r.since = null; });
+    this.pending = [...s.pending];
+    this.status = 'running';
+    if (!sameShape) scene.unit = null;
+    world.evalLets('all');
+    scene.compute();
+    world.evalLets('all');
+    this.evalLets(this.lets);
+    scene.unit?.restart();
+  }
+
+  /** … and one step there, written down (`null`: this scene computes nothing). */
+  recordStep(dt: number): { readonly step: UnitStep | null; readonly runs: boolean } {
+    const unit = this.world?.scene?.unit ?? null;
+    if (unit === null) return { step: null, runs: false };
+    unit.recording = true;
+    unit.recorded = null;
+    this.stepOnce(dt);
+    return { step: unit.recorded, runs: this.status === 'running' };
   }
 
   /** Wie viele Grössen der Runge-Kutta trägt — die eigenen und die der Dinge (deren Zahl sich mit dem Bau ändert). */
@@ -883,7 +979,7 @@ export class Program {
   };
 
   /** Ein Schritt Runge-Kutta (vierter Ordnung), dann Ereignisse, Ende, Regeln, Spuren. */
-  private stepOnce(dt: number): void {
+  private stepOnce(dt: number, solved: UnitStep | null = null): void {
     const n = this.sized();
     const env = this.env;
     const t = toNum(env.t);
@@ -920,7 +1016,7 @@ export class Program {
       /* 2026-12-20 — the parts of a scene: their equations, events and states as one step (`scene/run.ts`, `scene/unit.ts`). */
       env.t = t;
       const before = scene.unit;
-      if (!scene.advance(dt, this.watch)) this.status = 'paused';
+      if (!scene.advance(dt, this.watch, solved)) this.status = 'paused';
       moved = before === scene.unit && before !== null ? before.moved / dt : Infinity;
       if (this.pending.length > 0) this.due();
       if (this.world!.said !== null) { this.saidNow = { ...this.world!.said, goal: false }; this.world!.said = null; }
@@ -985,6 +1081,7 @@ export class Program {
       if (r.spec.for > 0 && !this.instant) {
         if (r.since === null) r.since = this.ruleClock;
         if (this.ruleClock - r.since < r.spec.for - 1e-9) continue;
+        this.timed = true;
       }
       r.armed = false;
       r.fired = true;

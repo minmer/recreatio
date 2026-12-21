@@ -80,6 +80,8 @@ export class World {
   private stageOrder: Step[] = [];
   /** Zählt, wann sich der Bau geändert hat (andere Dinge, andere Eltern) — dann wird neu gezeichnet. */
   version = 0;
+  /** 2026-12-21 — counts every change of the parts and their values that is not time passing (who solves ahead begins anew then). */
+  revision = 0;
   private shape = '';
   selected: string | null = null;
   /**
@@ -337,6 +339,7 @@ export class World {
 
   /** Eltern, Kinder, Reihenfolgen, das Verzeichnis und was jedes Ding von sich weiss — nach jeder Änderung des Baus. */
   private relink(): void {
+    this.revision += 1;
     this.roots = this.things.filter((t) => t.parent === null);
     this.preorder = [];
     const walk = (t: Thing, depth: number, root: Thing) => {
@@ -795,6 +798,7 @@ export class World {
 
   /** Nach jeder Änderung: alle Grenzen neu (sie hängen voneinander ab — eine kürzere Belke rückt ihre Gewichte herein) und die Rechnungen. */
   private afterChange(): void {
+    this.revision += 1;
     this.evalLets('all');
     for (const t of this.preorder) {
       for (const [name, p] of t.kind.props) {
@@ -946,6 +950,7 @@ export class World {
 
   /** The kernel changes an element's words (dates of a derivation). */
   setData(t: Thing, data: Readonly<Record<string, string>>): void {
+    this.revision += 1;
     this.writeData(t, { ...t.data, ...data });
     for (const key of Object.keys(data)) this.touched.add(key);
   }

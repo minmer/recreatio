@@ -3998,3 +3998,24 @@ templates". Format: scene-module-format.md "Engine and kits"; for authors: `temp
 - Not built, with the owner: free arrows, more automatic layout, the scene as an entry, one canvas. The computed scene runs in Jint some 50
   times slower than in a browser; the check says which scenes it had no time for.
 - Deploy: the API (MCP tools, bundle, formats) and the site.
+
+## C59 — Labs: one workbench, a text kit, the phone (2026-12-21)
+
+Owner's prompts "a workbench view, one blocker, and the kit lineage" and "one workbench for every subject, a text kit, and a lab that is a
+joy on a phone". Rule: in a lab the object answers, not a key. Format: scene-module-format.md "The workbench …"; authors: `guide-kits`
+§1, §6, §11, §12 and `guide-workspaces` §17.
+- **No migration.** Old scenes and answers read as before. New optional keys: `world.bench`, `fresh` on a task, `goal` as a list, kit
+  `version` / `basedOn` / `about`, kits of `"kind": "text"` with `world.texts`, `segments`, `structures`, `offer`.
+- **Blocker:** a finding's `take` now reads scenes whose kit stands in the course (import preview, `check_import`, runtime).
+- **Workbench** (`motion/scene/SceneBench.tsx`, `ThumbBar.tsx`, `GoalList.tsx`, `SceneInspector.tsx`, `PartCard.tsx`, `benchContext.ts`,
+  `cogita/worksheet/run/LabBench.tsx`): sheet with three heights, thumb bar, modes Move / Connect, pinch, mini map, loupe, terminals hit
+  44 px around, pulse and click with a switch; own graphs; one bench per worksheet and learner.
+- **Text lab** (`motion/text/`), **word numbers** in the Library (`library/words.ts`, stored per edition; `read_text` with `words: true`).
+- **After the deliverable** (`LabAfter.tsx`): own bench over one possible solution, three questions, the workshop. For a text the
+  solution's colours are a dashed line above the learner's.
+- **Keyboard** for the whole bench: also laying a part and connecting terminals. In scenes arrow up now moves up (it moved down).
+- Checks: `app-text-lab-check`, `app-lab-kit-check`, `app-scene-guide-check` (runs the text example of the guide), Api.Tests word table.
+- **Not built:** the simulation in a Web Worker (it runs on the page's thread and stops when hidden); thumbnails of other learners in the
+  debrief (needs the owner's consent and a sealed way to share); the bench on other devices (kept locally); a dictionary of word forms;
+  drawings are not laid out anew when zoomed — captions grow or give way to the symbols.
+- Deploy: the API (MCP, bundle, formats) and the site.

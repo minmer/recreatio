@@ -7,6 +7,7 @@
 
 .ws-run, .ws-list, .ws-editor { display: grid; gap: var(--wk-space-3); max-width: 46rem; margin: 0 auto; min-width: 0; }
 .ws-back { justify-self: start; }
+.ws-back, .ws-run .wk-link-btn, .cg-face .wk-link-btn { min-height: 2.75rem; }
 .ws-title { margin: 0; font-size: var(--wk-text-xl); }
 .ws-subject { margin: 0; }
 .ws-head { display: grid; gap: var(--wk-space-1); }

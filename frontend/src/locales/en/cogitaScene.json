@@ -13,5 +13,12 @@
   "notRun": {
     "one": "{count} scene could not be run to its end in the time of this check: {names}. Nothing is said here about its solution — try it with check_drawing (question and run).",
     "other": "{count} scenes could not be run to their end in the time of this check: {names}. Nothing is said here about their solutions — try them one by one with check_drawing (question and run)."
-  }
+  },
+  "how": "How to compare",
+  "over": "On top of each other",
+  "beside": "Side by side",
+  "legendOver": "The correct version lies as a shadow under yours; the places where they differ are highlighted.",
+  "reading": "One possible reading",
+  "readingNote": "This is one possible reading, not the key: compare, and ask where and why you differ.",
+  "legendText": "A dashed line above the words shows where one possible reading colours them differently. It is no key: ask where and why you differ."
 }

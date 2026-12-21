@@ -10,6 +10,7 @@ import { useMemo } from 'react';
 
 import { FullDrawing } from './SlideDrawing';
 import { drawingOfText } from './interactive';
+import { WithTexts } from './TextSources';
 import { hashOf } from './cardBasics';
 import { useT } from '../core/i18n';
 import { later } from '../ui/later';
@@ -18,7 +19,11 @@ import './slideDrawing.css';
 const Live = later(() => import('../pages/motion/LiveDrawing').then((m) => m.LiveDrawing));
 
 /** The picture above the prompt. `identity`: the card's key — the drawing restarts when its text (its drawn values) changes. */
-export function CardDrawing({ text, identity }: { text: string; identity: string }) {
+export function CardDrawing(props: { text: string; identity: string }) {
+  return <WithTexts drawing={props.text}>{() => <PromptDrawing {...props} />}</WithTexts>;
+}
+
+function PromptDrawing({ text, identity }: { text: string; identity: string }) {
   const t = useT();
   const drawing = useMemo(() => drawingOfText(text), [text]);
   if (drawing === null) return null;

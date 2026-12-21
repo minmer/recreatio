@@ -5,11 +5,13 @@
  * nennt, was noch fehlt; die alten gemeinsamen Daten eines Arkusz sind das Material `~data`.
  */
 
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { fmtDecimal, fmtDecimalText, useT, type Lang } from '../../../core/i18n';
 import { later } from '../../../ui/later';
 import { TexText } from '../../../ui/tex/Tex';
 import { drawingOfText } from '../../interactive';
+import { WithTexts } from '../../TextSources';
+import type { Drawing } from '../../../pages/motion/drawing';
 import { MediaImage, showableImage } from '../../media/MediaImage';
 import { MediaPlayer } from '../../media/MediaPlayer';
 import { mediaTypeOf } from '../../media/mediaStore';
@@ -80,9 +82,19 @@ export function GraphicView({ src: graphicRef }: { src: string }) {
   const t = useT();
   const { lib } = useCtx();
   const found = useMemo(() => graphicLookup(lib)(graphicRef), [lib, lib.revision, graphicRef]); // eslint-disable-line react-hooks/exhaustive-deps
-  const drawing = useMemo(() => (found === null ? null : drawingOfText(JSON.stringify(found.drawing))), [found]);
-  if (found === null || drawing === null) return <p className="cg-muted" data-wsp-graphic-missing={graphicRef}>{t('cogitaWorkspace.missing', { ref: graphicRef })}</p>;
-  return <figure className="wsp-graphic" data-wsp-graphic={found.id}><Live drawing={drawing} identity={`wsp:${found.id}`} /></figure>;
+  const missing = <p className="cg-muted" data-wsp-graphic-missing={graphicRef}>{t('cogitaWorkspace.missing', { ref: graphicRef })}</p>;
+  if (found === null) return missing;
+  return (
+    <WithTexts drawing={found.drawing}>
+      {() => <Parsed source={found.drawing}>{(drawing) => (drawing === null ? missing : <figure className="wsp-graphic" data-wsp-graphic={found.id}><Live drawing={drawing} identity={`wsp:${found.id}`} /></figure>)}</Parsed>}
+    </WithTexts>
+  );
+}
+
+/** The drawing read once its texts are here. */
+function Parsed({ source, children }: { source: unknown; children: (drawing: Drawing | null) => ReactNode }) {
+  const drawing = useMemo(() => drawingOfText(JSON.stringify(source)), [source]);
+  return <>{children(drawing)}</>;
 }
 
 /** DER INHALT EINES MATERIALS (ohne Kopf) — überall gleich: im Reiter, in einer Aufgabe, im Inhalt ("resource"). */

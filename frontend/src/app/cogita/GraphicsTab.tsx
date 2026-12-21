@@ -11,6 +11,7 @@ import { ask } from '../ui/dialogs';
 import { Icon } from '../ui/icons';
 import { later } from '../ui/later';
 import { drawingOfText } from './interactive';
+import { WithTexts } from './TextSources';
 import { readFlow } from './flow';
 import { graphicLookup } from './SlideDrawing';
 import { graphicRefOf } from './slideGraphics';
@@ -76,7 +77,7 @@ function GraphicRow({ id, data, open, uses, writes, onOpen, onFlow }: {
   const ref = typeof data._ref === 'string' && data._ref !== '' ? `@${data._ref}` : null;
   const [draft, setDraft] = useState(() => JSON.stringify(data.drawing ?? {}, null, 2));
   const [title, setTitle] = useState(name);
-  const drawing = useMemo(() => drawingOfText(lib.withKits(open ? draft : JSON.stringify(data.drawing ?? {}))), [open, draft, data.drawing, lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
+  const source = useMemo(() => lib.withKits(open ? draft : JSON.stringify(data.drawing ?? {})), [open, draft, data.drawing, lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   const { busy, failed, run } = useBusy();
   const save = () => run(async () => {
     let parsed: unknown;
@@ -94,7 +95,7 @@ function GraphicRow({ id, data, open, uses, writes, onOpen, onFlow }: {
         <span className="lib-row-meta">{uses.length === 0 ? t('cogitaGraphics.unused') : t('cogitaGraphics.usedOn', { count: uses.length })}</span>
       </button>
       <figure className="cg-graphic-view">
-        {drawing === null ? <p className="wk-note">{t('cogitaGraphics.broken')}</p> : <Live drawing={drawing} identity={`graphic:${id}:${open ? 'draft' : 'saved'}`} />}
+        <WithTexts drawing={source}>{() => <Shown source={source} identity={`graphic:${id}:${open ? 'draft' : 'saved'}`} />}</WithTexts>
       </figure>
       {open && (
         <div className="cg" data-graphic-open={id}>
@@ -121,4 +122,11 @@ function GraphicRow({ id, data, open, uses, writes, onOpen, onFlow }: {
       )}
     </li>
   );
+}
+
+/** A graphic of the base, read once its texts are here (a text lab names them in the Library). */
+function Shown({ source, identity }: { source: string; identity: string }) {
+  const t = useT();
+  const drawing = useMemo(() => drawingOfText(source), [source]);
+  return drawing === null ? <p className="wk-note">{t('cogitaGraphics.broken')}</p> : <Live drawing={drawing} identity={identity} />;
 }
