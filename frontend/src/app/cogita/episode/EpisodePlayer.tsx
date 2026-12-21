@@ -38,6 +38,7 @@ import {
   timelineQuestions, walkAsked, walkListenAgain, walkMet, walkNamed, walkOffer, walkPass, walkPending, walkPositionOf, walkQuestions, walkSecond, walkShare, walkTo, withResult,
   type Cursor, type EpisodeState, type GroupResults, type TimelineEvent, type WalkModel, type WalkState
 } from './episodeModel';
+import { StoryRestart, resetStoryPosition } from '../story/StoryRestart';
 import { contentOfLibrary, FlowPlayer } from '../FlowPlayer';
 import type { Flow } from '../flow';
 import { isPredict } from '../modes';
@@ -145,6 +146,9 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
   const edges = useMemo(() => new Set(flow.graph.edges.map((e) => `${e.from}>${e.to}`)), [flow]);
   const nodes = useMemo(() => new Map(flow.graph.nodes.map((n) => [n.id, n] as const)), [flow]);
   const recording = mode === 'learn' && learner !== null;
+  const [restartOpen, setRestartOpen] = useState(false);
+  // A replay can record answers without replacing either saved position, even on unmount.
+  const preservePosition = useRef(false);
   const via = contextVia('episode', ep.id);
 
   const stored = useCallback(() => (recording
@@ -191,7 +195,7 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
   /* -- Merken --------------------------------------------------------------------------------------------------------------- */
   const kept = useRef<{ sig: string; at: number }>({ sig: '', at: 0 });
   const keep = useCallback((force: boolean) => {
-    if (!recording) return;
+    if (!recording || preservePosition.current) return;
     const pos = walkPositionOf(model, stateRef.current);
     /* Schritt, Weg, Haltepunkte, Gefragtes sofort; nur die Sekunde höchstens alle 15 s. */
     const sig = `${stateRef.current.spot.step ?? ''}|${pos.visited.length}|${(pos.chapters ?? []).join('|')}#${pos.done === true ? 1 : 0}`;
@@ -301,7 +305,10 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
     if (left.length === 0) return;
     setSheet({ kind: 'offer', offer: 'now', carried: left, fresh: [] });
   };
-  const restart = () => {
+  const startOver = (forget: boolean) => {
+    setRestartOpen(false);
+    preservePosition.current = !forget;
+    shownHere.current.clear();
     const s = freshWalk();
     setState(s);
     setSheet(null);
@@ -311,8 +318,13 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
     setJump(from !== undefined && model.steps.includes(from) ? { step: from, at: Date.now() } : null);
     setFresh(true);
     setRun((n) => n + 1);
-    if (recording) { kept.current = { sig: '', at: Date.now() }; void learner!.keepPosition({ ...walkPositionOf(model, s), reset: true }).catch(() => undefined); }
+    if (recording && forget) {
+      kept.current = { sig: '', at: Date.now() };
+      resetStoryPosition(learner, flow);
+      void learner.keepPosition({ ...walkPositionOf(model, s), reset: true }).catch(() => undefined);
+    }
   };
+  const restart = () => { if (recording) setRestartOpen(true); else startOver(false); };
 
   /* 2026-12-13 (P1-7) — steht der Odcinek, sein Ablauf oder eines seiner Medien in `settings.offline`: alle Medien seiner Schritte bereithalten. */
   useEffect(() => { void keepStoryOffline(lib, ep, flow.id).catch(() => false); }, [lib, ep, flow.id]);
@@ -331,6 +343,7 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
 
   return (
     <div className="cg cg-ep" data-episode-player={ep.id} data-ep-mode="flow" data-ep-flow={flow.id} data-ep-step={state.spot.step ?? ''} data-ep-pending={open.length}>
+      {restartOpen && <StoryRestart name={ep.name} onClose={() => setRestartOpen(false)} onRestart={startOver} />}
       <div className="cg-row-between">
         {onClose !== undefined && !framed && <button type="button" className="wk-link-btn" onClick={onClose}>‹ {backLabel ?? t('cogitaLayers.back')}</button>}
         <span className="cg-muted" data-ep-heard={share}>{t('cogitaEpisode.flow.walked', { percent: share })}</span>
@@ -370,10 +383,10 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
 
       {/* Der Ablauf bleibt eingehängt (sein Lauf bleibt), solange ein Blatt über ihm liegt: verborgen und angehalten. */}
       <section className="cg-ep-stage cg-ep-flow" data-ep-stage="" hidden={sheet !== null}>
-        <FlowPlayer key={`${flow.id}:${run}`} flow={flow} content={content} learner={recording ? learner : null} gate={false} fresh={fresh}
+        <FlowPlayer key={`${flow.id}:${run}`} flow={flow} content={content} learner={recording ? learner : null} gate={false} fresh={fresh} onStoryRestart={startOver} preservePosition={preservePosition.current}
           {...(onClose === undefined ? {} : { onClose })} {...(backLabel === undefined ? {} : { backLabel })} jumpTo={jump} onAnswer={onAnswer}
           story={{
-            episode: ep.id, paused: sheet !== null, mode: startMode, second,
+            episode: ep.id, paused: sheet !== null || restartOpen, mode: startMode, second,
             onStep: (e) => onStep(e),
             onSecond: (step, sec) => { if (sheetRef.current === null) setState(walkSecond(stateRef.current, step, sec)); },
             onMode: (m) => keepMode(ep.id, m)
@@ -403,6 +416,9 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
   const bound = useMemo(() => (set?.context ?? []).filter((c) => c.owner === ep.id), [set, ep.id]);
   const groupOf = useMemo(() => groupLookup([...bound, ...cards]), [cards, bound]);
   const recording = mode === 'learn' && learner !== null;
+  const [restartOpen, setRestartOpen] = useState(false);
+  // A replay can record answers without replacing either saved position, even on unmount.
+  const preservePosition = useRef(false);
   const via = contextVia('episode', ep.id);
   const { lo, hi } = bounds(tl);
 
@@ -433,7 +449,7 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
     if (!recording) return undefined;
     const adopt = () => {
       const s = stateRef.current;
-      if (s.passed.size > 0 || s.done || sheetRef.current !== null) return;
+      if (preservePosition.current || s.passed.size > 0 || s.done || sheetRef.current !== null) return;
       const pos = stored();
       if (pos === undefined) return;
       const next = readState(tl, pos);
@@ -450,7 +466,7 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
   /* -- Merken --------------------------------------------------------------------------------------------------------------- */
   const kept = useRef<{ chapters: string; at: number }>({ chapters: '', at: 0 });
   const keep = useCallback((force: boolean) => {
-    if (!recording) return;
+    if (!recording || preservePosition.current) return;
     const pos = positionOf(tl, stateRef.current);
     const chapters = `${(pos.chapters ?? []).join('|')}#${pos.done === true ? 1 : 0}`;
     if (!force && chapters === kept.current.chapters && Date.now() - kept.current.at < KEEP_EVERY) return;
@@ -490,7 +506,8 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
     for (const e of crossed(tl, s0.cursor, target)) {
       const fresh = !s0.passed.has(e.id);
       s = pass(s, [e.id], { seg: e.seg, local: e.local });
-      if (!fresh) continue;
+      // Rewinding past an inline question must ask it again. Optional checkpoints stay one-shot.
+      if (!fresh && e.kind !== 'question') continue;
       if (e.kind === 'question') {
         const card = questionCard(cards, bound, e.question!.question, ep.id);
         if (card !== null) { stop(s, { kind: 'question', ev: e, card }, target); return false; }
@@ -614,7 +631,10 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
     pause();
     setSheet({ kind: 'offer', offer: 'now', carried: left, fresh: [] });
   };
-  const restart = () => {
+  const startOver = (forget: boolean) => {
+    setRestartOpen(false);
+    preservePosition.current = !forget;
+    shownHere.current.clear();
     const s = freshState(tl);
     setState(s);
     setSheet(null);
@@ -622,7 +642,15 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
     startAt.current = mediaTimeAt(tl, s.cursor);
     autoPlay.current = false;
     setMount((n) => n + 1);
-    if (recording) { kept.current = { chapters: '', at: Date.now() }; void learner!.keepPosition({ ...positionOf(tl, s), reset: true }).catch(() => undefined); }
+    if (recording && forget) {
+      kept.current = { chapters: '', at: Date.now() };
+      void learner.keepPosition({ ...positionOf(tl, s), reset: true }).catch(() => undefined);
+    }
+  };
+  const restart = () => {
+    if (!recording) { startOver(false); return; }
+    pause();
+    setRestartOpen(true);
   };
 
   /* Der Spieler des Mediums bekommt feste Rückrufe, die immer das Neueste rufen. */
@@ -643,6 +671,7 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
 
   return (
     <div className="cg cg-ep" data-episode-player={ep.id} data-ep-mode={tl.mode} data-ep-seg={span.segment.id} data-ep-pending={open.length}>
+      {restartOpen && <StoryRestart name={ep.name} onClose={() => setRestartOpen(false)} onRestart={startOver} />}
       <div className="cg-row-between">
         {onClose !== undefined && !framed && <button type="button" className="wk-link-btn" onClick={onClose}>‹ {backLabel ?? t('cogitaLayers.back')}</button>}
         <span className="cg-muted" data-ep-heard={Math.round(heard * 100)}>{t('cogitaEpisode.heard', { percent: Math.round(heard * 100) })}</span>

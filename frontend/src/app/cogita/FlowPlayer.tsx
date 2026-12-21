@@ -91,6 +91,7 @@ import { Loading } from '../ui/Loading';
 import { TexText } from '../ui/tex/Tex';
 import { episodeBindingsOf, episodesOfFlow, type StoryPlay } from './story/storyCore';
 import { useStepsAhead } from './ahead';
+import { StoryRestart, resetStoryPosition } from './story/StoryRestart';
 import { useStoryStage } from './story/StoryStage';
 import { StepMediaSheet } from './story/StoryMediaEditor';
 import { setStepMedia, SLIDE_STEP_TYPES } from './story/storyMediaEdit';
@@ -283,7 +284,19 @@ type FlowPlayerProps = Parameters<typeof FlowPlayerIn>[0];
 export function FlowPlayer(props: FlowPlayerProps) {
   const lib = useContext(CogitaContext)?.lib ?? null;
   const content = useMemo(() => (lib === null ? props.content : episodeScoped(props.content, lib, props.flow.id)), [props.content, lib, lib?.revision, props.flow.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <LangScope lang={props.content.lang ?? null}><FlowPlayerIn {...props} content={content} /></LangScope>;
+  // A replay launched from the map must ask before mounting a player that could save step one.
+  const [replay, setReplay] = useState<{ id: string; keep: boolean; cancel?: boolean } | null>(null);
+  const learner = props.learner;
+  const choice = replay?.id === props.flow.id ? replay : null;
+  const choose = props.fresh === true && props.story === undefined && choice === null;
+  return <LangScope lang={props.content.lang ?? null}>
+    {choose && learner !== null
+      ? <StoryRestart name={props.flow.name} onClose={props.onClose ?? (() => setReplay({ id: props.flow.id, keep: false, cancel: true }))} onRestart={(forget) => {
+          if (forget) resetStoryPosition(learner, props.flow);
+          setReplay({ id: props.flow.id, keep: !forget });
+        }} />
+      : <FlowPlayerIn {...props} content={content} fresh={props.fresh === true && !choice?.cancel} preservePosition={props.preservePosition ?? choice?.keep ?? false} />}
+  </LangScope>;
 }
 
 /**
@@ -308,7 +321,7 @@ export function episodeScoped(content: FlowContent, lib: CogitaLibrary, flowId: 
   };
 }
 
-function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer, presentationAs = 'play', gate = true, backLabel, endToClose = false, lesson, mode, fresh = false, story }: {
+function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer, presentationAs = 'play', gate = true, backLabel, endToClose = false, lesson, mode, fresh = false, story, preservePosition = false, onStoryRestart }: {
   flow: Flow;
   /**
    * 2026-12-13 (Geschichten, documentation/cogita-stories DESIGN.md §4) — DER ABLAUF EINES ODCINEK: der Besitzer seiner gebundenen
@@ -316,6 +329,9 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
    * (`onStep` — die Haltepunkte "after"), Lesen/Hören (`story/storyCore.ts` `StoryPlay`). Fehlt es: wie bisher.
    */
   story?: StoryPlay;
+  preservePosition?: boolean;
+  /** A bound episode owns both the flow and episode bookmarks. */
+  onStoryRestart?: (forget: boolean) => void;
   content: FlowContent;
   learner: Learner | null;
   onClose?: () => void;
@@ -326,7 +342,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
    * hinführen (`link` — ein Baustein auf einer Seite: die Präsentation IST eine Seite).
    */
   presentationAs?: 'play' | 'link';
-  /** 2026-12-10 — „Odkryj jeszcze raz": vom Anfang (`start`), ohne die gemerkte Stelle (die wird beim ersten Schritt überschrieben). */
+  /** 2026-12-10 — „Odkryj jeszcze raz": vom Anfang (`start`), ohne die gemerkte Stelle. */
   fresh?: boolean;
   /** Ein Schritt, der von aussen geöffnet wird (ein Auslöser im Spiel [J6]). */
   jumpTo?: { readonly step: string; readonly at: number; readonly exit?: string } | null;
@@ -352,6 +368,8 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
 }) {
   /* 2026-12-13 (S18) — von einem Odcinek gespielt: ein Ablauf eines Odcinek (auch ohne "use": "episode" — die Bindung zählt, z. B. für "once"). */
   const storyPlayed = story !== undefined;
+  const [restartOpen, setRestartOpen] = useState(false);
+  const replayRoots = useRef(new Set<string>(preservePosition ? [given.id] : []));
   const flow = useMemo(() => { const f = resolveFlow(given, content.flow); return storyPlayed && f.use !== 'episode' ? { ...f, use: 'episode' as const } : f; }, [given, content, storyPlayed]);
   const playMode: PlayMode = mode ?? (lesson !== undefined ? 'lesson' : 'self');
   /* Ein Ablauf beim Namen: der gegebene selbst (vielleicht ungespeichert), sonst der der Baza. */
@@ -377,7 +395,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   const impliedG = learner === null || content.impliedGauge === undefined ? null : content.impliedGauge(learner);
   /*
     2026-12-06 (Fassungen, `variants.ts`) — eine Frage einer Gruppe zählt mit den Antworten der GANZEN Gruppe: ein Schritt, dessen Gruppe
-    gekonnt ist, wird übersprungen; ein Schritt, der eine Frage nennt, fragt weiterhin genau sie.
+    gekonnt ist, kann nur im Karteikarten-Training übersprungen werden.
   */
   /* Nicht gemerkt: gleich nach einer Antwort (im selben Ereignis) zählt sie schon. */
   const groupedMarks = (card: Card): readonly Mark[] => mergeMarks(membersOf(card, content.cards ?? [card]).map((key) => learner!.marks(key, (content.cards ?? []).find((x) => x.key === key)?.fingerprint, content.rename)));
@@ -427,9 +445,12 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     /* 2026-11-22 (I4) — allein oder in einer Stunde (die Bedingung „mode", "use"). */
     mode: playMode
   });
-  /* Die Regel des Spielers: was der Lernende kann, wird nicht gefragt (still, über „dobrze"). */
-  /* 2026-12-13 (Geschichten) — in einem Odcinek wird nichts still übersprungen: ein Dialog der Geschichte bleibt ganz (die Antwort zählt wie überall). */
-  const ctx: PlayContext = { facts, flows: flowOf, members: content.members, ...(story === undefined ? { skip: (node: GraphNode) => skipStep(node, content.card, marksOf) } : {}), ...(content.useOf === undefined ? {} : { useOf: content.useOf }) };
+  // Only standalone flashcard drills can skip a mastered card. Story branches must stay interactive.
+  const drill = (f: Flow) => f.look === 'flashcards' && f.unit === undefined && f.use !== 'episode' && f.presentation === undefined;
+  const askAllQuestions = !drill(flow);
+  const ctx: PlayContext = { facts, flows: flowOf, members: content.members, askAllQuestions,
+    ...(!askAllQuestions ? { skip: (node: GraphNode, s: FlowState) => drill(flowOf(s.flow) ?? flow) && skipStep(node, content.card, marksOf) } : {}),
+    ...(content.useOf === undefined ? {} : { useOf: content.useOf }) };
 
   /* 2026-11-04 (Prompt 13) — die Stelle eines Ablaufs, auch nach dem Neu-Einspielen (über seinen bleibenden Namen). */
   const posOf = (id: string) => (learner === null ? undefined : positionFor(learner.progress.positions, flowOf(id) ?? { id }));
@@ -458,6 +479,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   const state = run.state;
   const running = flowOf(state.flow) ?? flow;
   const root = flowOf(run.root) ?? flow;
+  const skipMarks = askAllQuestions || !drill(running) ? null : marksOf;
   const trail = state.stack.map((x) => flowOf(x.flow)).filter((f): f is Flow => f !== undefined);
   const current = state.step === null ? undefined : running.graph.nodes.find((n) => n.id === state.step);
   const [answeredOn, setAnsweredOn] = useState<{ step: string; correct: boolean } | null>(null);
@@ -491,7 +513,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   */
   const keys = useRef<{ next: (() => void) | null; back: (() => void) | null }>({ next: null, back: null });
   const storyPaused = useRef(false);
-  storyPaused.current = story?.paused === true;
+  storyPaused.current = restartOpen || story?.paused === true;
   const touchAt = useRef<{ x: number; y: number } | null>(null);
   const stage = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -535,7 +557,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   const keepFinished = (list: readonly StoryFinished[], after: FlowState) => {
     for (const f of list) {
       doneHere.current.add(f.flow);
-      if (learner === null) continue;
+      if (learner === null || replayRoots.current.has(f.flow) || replayRoots.current.has(run.root)) continue;
       const story = flowOf(f.flow);
       const had = posOf(f.flow);
       const reached = story === undefined ? [] : goalsReached(story, facts({ ...after, visited: f.visited }));
@@ -621,7 +643,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
 
   /* 2026-11-04 (Prompt 10) — steht der Lernende (Anfang, gemerkte Stelle, Sprung) auf einer Frage, die er kann: still weiter. */
   useEffect(() => {
-    if (story === undefined && current !== undefined && current.type === 'question' && skipStep(current, content.card, marksOf)) commit(stepRun(runRef.current, flowOf, 'right', ctx));
+    if (skipMarks !== null && current !== undefined && current.type === 'question' && skipStep(current, content.card, skipMarks)) commit(stepRun(runRef.current, flowOf, 'right', ctx));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.step, state.flow]);
 
@@ -654,7 +676,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   const inside = insideOf(run, flowOf);
   const insideKey = inside === null ? '' : JSON.stringify(inside);
   useEffect(() => {
-    if (learner === null || state.step === null) return undefined;
+    if (learner === null || state.step === null || replayRoots.current.has(run.root) || replayRoots.current.has(running.id)) return undefined;
     /* Nichts getan und schon gemerkt, wo er ist: nichts zu schreiben (ein blosses Öffnen überschreibt nie). */
     const kept = posOf(running.id);
     if (!moved.current && kept !== undefined && kept.step === state.step && state.stack.length === 0) return undefined;
@@ -675,7 +697,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
       if (JSON.stringify(state.values) !== JSON.stringify(learner.progress.values)) void learner.keepValues(state.values).catch(() => undefined);
     }, done ? 0 : 200);
     return () => { if (keepTimer.current !== null) window.clearTimeout(keepTimer.current); };
-  }, [learner, running.id, state.step, state.visited, state.values, state.ended, state.chapters, state.took, goalsKey, insideKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [learner, run.root, running.id, state.step, state.visited, state.values, state.ended, state.chapters, state.took, goalsKey, insideKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const go = (exit?: string, answer?: StepAnswer) => {
     moved.current = true;
@@ -700,7 +722,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   */
   const storyKey = [state.flow, state.step ?? '', visit, state.visited.length, state.ended ? 'e' : ''].join(':');
   const storyStage = useStoryStage({
-    lib: cg?.lib ?? null, flow: running, node: state.ended ? undefined : current, visited: state.visited, story, viewingPast: backBy !== 0,
+    lib: cg?.lib ?? null, flow: running, node: state.ended ? undefined : current, visited: state.visited, story: restartOpen && story !== undefined ? { ...story, paused: true } : story, viewingPast: backBy !== 0,
     stepKey: storyKey, resumable: !moved.current,
     onAdvance: (exit) => go(exit), entity: (r) => content.entity(content.resolve?.(r) ?? r), title: root.name
   });
@@ -770,7 +792,24 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   }, [lesson?.decide?.at]);
 
   /* Von vorn: die laufende Erzählung (eine gerufene: in ihr, die rufende wartet weiter). */
-  const restart = () => {
+  const startOver = (forget: boolean) => {
+    setRestartOpen(false);
+    if (onStoryRestart !== undefined && running.id === flow.id) { onStoryRestart(forget); return; }
+    if (keepTimer.current !== null) window.clearTimeout(keepTimer.current);
+    if (forget) replayRoots.current.delete(running.id);
+    else if (learner !== null) replayRoots.current.add(running.id);
+    if (forget && learner !== null) {
+      doneHere.current.delete(running.id);
+      resetStoryPosition(learner, running);
+    }
+    setAnsweredOn(null);
+    stepAnswer.current = null;
+    setVisit((v) => v + 1);
+    setAskedHere(0);
+    setLastAsked(null);
+    setSpacerDone(null);
+    setImpliedCheck(null);
+    askedInRun.current.clear();
     moved.current = true;
     setNotice(null);
     forgetPast();
@@ -781,6 +820,8 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     const { [running.id]: _gone, ...tookRest } = s.took ?? {};
     commit({ run: { ...runRef.current, state: enterAt(running, { ...s, visited: [], chapters: {}, chapter: null, took: tookRest }, running.start, ctx) }, finished: [] });
   };
+  const restart = () => { if (learner === null) startOver(false); else setRestartOpen(true); };
+  const restartDialog = restartOpen ? <StoryRestart name={running.name} onClose={() => setRestartOpen(false)} onRestart={startOver} /> : null;
   /* 2026-11-04 (Prompt 13) — „Wróć do …": zurück an den Abstecher (die verlassene Erzählung bleibt, wie sie war — nicht ukończona). */
   const goBack = (depth: number) => {
     moved.current = true;
@@ -805,12 +846,8 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   /* 2026-11-04 (Prompt 13) — ausdrücklich vergessen (nach Rückfrage): nur das nimmt „ukończona" und Ziele weg. */
   const forget = () => {
     if (learner === null) return;
-    const who = learner;
     void ask({ title: W.forgetAsk(running.name), confirm: W.forgetStory, danger: true }).then((yes) => {
-      if (!yes) return;
-      doneHere.current.delete(running.id);
-      void who.keepPosition({ flow: running.id, step: running.start ?? '', visited: [], at: Date.now(), reset: true }).catch(() => undefined);
-      restart();
+      if (yes) startOver(true);
     });
   };
   /*
@@ -846,7 +883,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   };
   /* 2026-11-04 (Prompt 10) — gezählt wird, was wirklich gefragt wird: eine gekonnte Frage wird übersprungen. */
   const stepNode = useMemo(() => new Map(running.graph.nodes.map((n) => [n.id, n] as const)), [running]);
-  const knownStep = marksOf === null ? undefined : (s: string): boolean => { const n = stepNode.get(s); return n !== undefined && skipStep(n, content.card, marksOf); };
+  const knownStep = skipMarks === null ? undefined : (s: string): boolean => { const n = stepNode.get(s); return n !== undefined && skipStep(n, content.card, skipMarks); };
   /* 2026-11-04 (Prompt 13) — ein Abstecher, an dem er vorbei ist, ohne seine Erzählung: ausgelassen (zählt als durch). */
   const visitedNow = new Set(state.visited);
   const skippedStep = (s: string): boolean => { const n = stepNode.get(s); const d = n === undefined ? null : detourOf(n); return d !== null && detourState(s, visitedNow, state.step, d.flow !== '' && innerDone(d.flow)) === 'skipped'; };
@@ -889,7 +926,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     };
   };
   /* 2026-11-05 (Prompt 23, B2–B5) — was die Zweige der Ścieżka zeigen (`pathBranches.ts`). */
-  const branchCtx: BranchContext = { flowOf, position: posOf, done: innerDone, card: content.card, marks: marksOf, summary: unitSummary, words: W };
+  const branchCtx: BranchContext = { flowOf, position: posOf, done: innerDone, card: content.card, marks: skipMarks, summary: unitSummary, words: W };
   const branchMap = branchesOf(sp, running, branchCtx, { visited: state.visited, step: state.step });
   /*
     2026-11-05 (Prompt 23, B6) — IM ABSTECHER: die Ścieżka der rufenden Erzählung, „TERAZ" auf ihrem Zweig, und wo die Linie
@@ -1360,6 +1397,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
           2026-11-05 — DAS ENDE wie jeder Schritt: oben „‹ Mapa" (gross) und „⋯" (Od początku, Zapomnij postęp — nur dort);
           darunter, was danach kommt, als EINE Liste untereinander: zuerst das Naheliegende, zuletzt „Od początku".
         */}
+        {restartDialog}
         <StoryHead W={W} back={onClose === undefined ? null : { label: backLabel ?? W.back, run: onClose }} crumbs={[{ label: running.name, id: running.id }, { label: W.storyEnd }]}
           menu={{ fromStart: restart, ...(learner === null ? {} : { forget }) }} />
         <div className="cg-flow-step">
@@ -1425,7 +1463,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
         if (named === null) return <><p className="wk-hint">{t('cogitaLearnPath.flow.noQuestion')}</p>{next(() => go('right'))}</>;
         /* 2026-12-13 (S19) — in einem Odcinek wird eine Frage nie zweimal gleich gestellt: beim Wiederkommen eine andere Fassung. */
         const card = storyAsk(current, named);
-        const left = questionsLeft(running, current.id, content.card, marksOf).left;
+        const left = questionsLeft(running, current.id, content.card, skipMarks).left;
         /* Dieselbe Frage wie eben, nach einer falschen Antwort: erst ein Przerywnik (eine gekonnte), dann sie wieder. */
         /* Nur beim Wiederkommen — nicht, solange die Rückmeldung zur eben falschen Antwort steht. */
         const back = answeredOn === null || answeredOn.step === `spacer:${current.id}`;
@@ -1436,7 +1474,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
         const spacer = checkNow === null && back && !retrying && marksOf !== null && lastAsked !== null && lastAsked.key === card.key && lastAsked.wrong && spacerDone !== card.key
           ? pickSpacer(card, cardsInFlow(running, content.card), content.cards ?? [], marksOf) : null;
         const shown = checkNow ?? spacer ?? card;
-        const impliedHere = impliedG === null || marksOf === null ? 0 : cardsInFlow(running, content.card).filter((x) => skipReason(x, marksOf) === 'implied').length;
+        const impliedHere = impliedG === null || skipMarks === null ? 0 : cardsInFlow(running, content.card).filter((x) => skipReason(x, skipMarks) === 'implied').length;
         const afterAnswer = () => {
           if (checkNow !== null) { setImpliedCheck(null); setSpacerDone(card.key); setAnsweredOn(null); return; }
           if (spacer !== null) { setSpacerDone(card.key); setAnsweredOn(null); return; }
@@ -1794,6 +1832,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   }
   return withPath(
     <div ref={stage} className="cg-story-stage" {...touch}>
+      {restartDialog}
       {shownPast !== undefined && (() => {
         const r = shownPast.run;
         const pFlow = flowOf(r.state.flow);
