@@ -270,6 +270,9 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
   const [held, setHeld] = useState(false);
   const [narrated, setNarrated] = useState(false);
   const [partAt, setPartAt] = useState(0);
+  /** 2026-12-21 — der Durchgang der Klasse: „Zacznij od początku" stellt einen neuen Spieler hin (nichts bleibt vom vorigen). */
+  const [pass, setPass] = useState(0);
+  const [askRestart, setAskRestart] = useState(false);
   const [decide, setDecide] = useState<LessonDecision | null>(null);
   const [jump, setJump] = useState<{ step: string; at: number; exit?: string } | null>(null);
   const [thresholds, setThresholds] = useState<Thresholds>(() => keptThresholds(config?.thresholds ?? { high: 0.7, low: 0.3 }));
@@ -325,7 +328,7 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
     if (pendingJump.current !== null) { setJump(pendingJump.current); pendingJump.current = null; return; }
     /* 2026-11-22 (I11) — der Anfang der Erzählung selbst ist kein Sprung (er käme sonst nach dem ersten „Dalej" zurück). */
     if (isFlowPart(part) && part.start !== undefined && (part.start.step !== flow?.start || part.start.exit !== undefined)) setJump({ step: part.start.step, at: Date.now(), ...(part.start.exit === undefined ? {} : { exit: part.start.exit }) });
-  }, [partAt, flow?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [partAt, flow?.id, pass]); // eslint-disable-line react-hooks/exhaustive-deps
   /* 2026-11-22 (I11) — der Name eines Teils: die Erzählung, oder der Turm, dessen Fragen die Klasse gemeinsam beantwortet. */
   const partName = (p: LessonPart | undefined): string => {
     if (p === undefined) return '';
@@ -401,6 +404,8 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
   const ownAts = useRef(new Set<number>());
   const sentLast = useRef<string | null>(null);
   const waiting = useRef(false);
+  /** Der nächste Schritt ist der Anfang eines neuen Durchgangs: er geht hinaus, auch wenn die Klasse schon auf ihm steht. */
+  const restarting = useRef(false);
   const following = useRef<{ key: string; until: number } | null>(null);
   const stepRef = useRef<LessonStep | null>(null);
   const latestRef = useRef<StreamStep | null>(null);
@@ -434,6 +439,7 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
     setStepNow(step);
     stepRef.current = step;
     const key = stepKeyOf(step);
+    if (restarting.current && synced.current) { restarting.current = false; sendStep(step); return; }
     const f = following.current;
     if (f !== null && (key === f.key || Date.now() > f.until)) following.current = null;
     const d = stepDecision({ synced: synced.current, key, latest: latestRef.current === null ? null : stepKeyOf(latestRef.current), sentLast: sentLast.current, following: following.current?.key ?? null });
@@ -501,6 +507,30 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
     const tm = window.setTimeout(() => { setMoveAt(null); doRef.current.move(); }, move.after * 1000);
     return () => window.clearTimeout(tm);
   }, [move?.key, move?.after]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /**
+   * 2026-12-21 (Eigentümer: „to start it from scratch, the story") — DIE GANZE STUNDE VON VORN: der erste Teil, ein neuer Spieler ohne
+   * Stelle, Werte und Wege des vorigen Durchgangs; eine offene Abstimmung schliesst still. Der eigene Fortschritt des Leiters spielt in
+   * einer Stunde nie mit (`learner={null}`); was die Schüler gelernt haben, bleibt ihnen.
+   */
+  const restartAll = () => {
+    setAskRestart(false);
+    sentLast.current = null;
+    following.current = null;
+    pendingJump.current = null;
+    chapterOrder.current.clear();
+    setDecide(null);
+    setJump(null);
+    setFollowAt(null);
+    setHeld(false);
+    setStepNow(null);
+    void run(async () => {
+      if (open !== null && !open.closed) await closeVote(open, true);
+      restarting.current = true;
+      setPartAt(0);
+      setPass((n) => n + 1);
+    });
+  };
 
   const saveSettings = (next: { showVotes?: ShowVotes; thresholds?: Thresholds; together?: LessonConfig['together'] }) => {
     if (config === null) return;
@@ -600,6 +630,15 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
             : <button type="button" className="wk-btn" disabled={busy} data-lesson-finish="" onClick={() => void run(() => setSessionState(session.sessionId, 'finished'))}>{t('cogitaLesson.host.finish')}</button>}
         </div>
       )}
+      {session.state !== 'finished' && (askRestart ? (
+        <div data-lesson-restart-ask="">
+          <p>{t('cogitaLesson.host.restartSays')}</p>
+          <div className="wk-actions">
+            <button type="button" className="wk-btn" disabled={busy} onClick={restartAll} data-lesson-restart-yes="">{t('cogitaLesson.host.restartYes')}</button>
+            <button type="button" className="wk-btn wk-btn-line" onClick={() => setAskRestart(false)}>{t('cogitaLesson.host.restartNo')}</button>
+          </div>
+        </div>
+      ) : <p><button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => setAskRestart(true)} data-lesson-restart="">{t('cogitaLesson.host.restart')}</button></p>)}
       <details className="cg-lesson-settings">
         <summary>{t('cogitaLesson.host.settings')}</summary>
         {parts === undefined && together !== undefined && <TogetherFields value={together} onChange={(next) => saveSettings({ together: next })} />}
@@ -626,9 +665,9 @@ export function LessonHost({ session, opened, send, parts, onPartsDone, ready = 
       <div className="cg-lesson-main">
         {!panel && <button type="button" className="wk-link-btn cg-lesson-showpanel" onClick={() => setPanel(true)} data-lesson-show-panel="">{t('cogitaLesson.host.showPanel', { count: open !== null && !open.closed ? new Set(given.map((g) => g.participant)).size : 0 })}</button>}
         {part !== undefined && !isFlowPart(part)
-          ? <QuestionsRound key={`${partAt}:q`} part={part} index={partAt} cards={roundCards ?? []} name={partName(part)} lesson={lesson} follow={followAt !== null && followAt.part === partAt ? followAt : null} />
+          ? <QuestionsRound key={`${partAt}:q:${pass}`} part={part} index={partAt} cards={roundCards ?? []} name={partName(part)} lesson={lesson} follow={followAt !== null && followAt.part === partAt ? followAt : null} />
           : flow === undefined ? <p className="wk-error">{t('cogitaViewsStats.sess.noFlow')}</p>
-          : <FlowPlayer key={`${partAt}:${flow.id}`} flow={flow} content={content} learner={null} gate={false} jumpTo={jump} lesson={lesson} />}
+          : <FlowPlayer key={`${partAt}:${flow.id}:${pass}`} flow={flow} content={content} learner={null} gate={false} onStoryRestart={restartAll} jumpTo={jump} lesson={lesson} />}
       </div>
       {panel && side}
     </div>

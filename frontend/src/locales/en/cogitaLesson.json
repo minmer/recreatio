@@ -50,7 +50,11 @@
     "showVotes": "Who sees the votes",
     "high": "Move on from (%)",
     "low": "Back to the slide below (%)",
-    "thresholdsSay": "Only a hint for you: above the first value explain and move on, between them let neighbours talk and vote again, below the second go back to the slide."
+    "thresholdsSay": "Only a hint for you: above the first value explain and move on, between them let neighbours talk and vote again, below the second go back to the slide.",
+    "restart": "Start from the beginning",
+    "restartSays": "The whole class goes back to the first slide. Earlier votes and choices no longer count for the story.",
+    "restartYes": "Start again",
+    "restartNo": "Keep going"
   },
   "advice": {
     "move-on": "Most know it — explain briefly and move on.",

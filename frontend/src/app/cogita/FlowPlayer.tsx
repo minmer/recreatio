@@ -827,7 +827,8 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     const s = runRef.current.state;
     /* 2026-12-13 (S18) — ein neuer Durchgang: die gegangenen Wege der Wahlen "once" sind wieder offen. */
     tookFrom.current.set(running.id, Date.now());
-    if (s.stack.length === 0) { commit({ run: startRun(running, { values: learner?.progress.values ?? s.values }, ctx), finished: [] }); return; }
+    /* 2026-12-21 — ohne Lernenden (eine Klasse, ein Gast) heisst von vorn: auch die Werte der Erzählung beginnen neu. */
+    if (s.stack.length === 0) { commit({ run: startRun(running, { values: learner?.progress.values ?? {} }, ctx), finished: [] }); return; }
     const { [running.id]: _gone, ...tookRest } = s.took ?? {};
     commit({ run: { ...runRef.current, state: enterAt(running, { ...s, visited: [], chapters: {}, chapter: null, took: tookRest }, running.start, ctx) }, finished: [] });
   };

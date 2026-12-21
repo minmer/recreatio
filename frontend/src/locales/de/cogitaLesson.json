@@ -50,7 +50,11 @@
     "showVotes": "Wer die Stimmen sieht",
     "high": "Weiter ab (%)",
     "low": "Zurück zur Folie unter (%)",
-    "thresholdsSay": "Nur ein Hinweis für dich: über dem ersten Wert erklären und weiter, dazwischen mit den Nachbarn reden und noch einmal abstimmen, unter dem zweiten zurück zur Folie."
+    "thresholdsSay": "Nur ein Hinweis für dich: über dem ersten Wert erklären und weiter, dazwischen mit den Nachbarn reden und noch einmal abstimmen, unter dem zweiten zurück zur Folie.",
+    "restart": "Von vorn beginnen",
+    "restartSays": "Die ganze Klasse geht zurück zur ersten Folie. Frühere Abstimmungen und Entscheidungen zählen für die Geschichte nicht mehr.",
+    "restartYes": "Neu beginnen",
+    "restartNo": "Weitermachen"
   },
   "advice": {
     "move-on": "Die meisten wissen es — kurz erklären und weiter.",

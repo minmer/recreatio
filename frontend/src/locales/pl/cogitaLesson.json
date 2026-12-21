@@ -60,7 +60,11 @@
     "showVotes": "Kto widzi głosy",
     "high": "Dalej od (%)",
     "low": "Wróć do slajdu poniżej (%)",
-    "thresholdsSay": "To tylko podpowiedź dla Ciebie: powyżej pierwszej wartości wyjaśnij i idź dalej, pomiędzy niech sąsiedzi porozmawiają i zagłosują jeszcze raz, poniżej drugiej wróć do slajdu."
+    "thresholdsSay": "To tylko podpowiedź dla Ciebie: powyżej pierwszej wartości wyjaśnij i idź dalej, pomiędzy niech sąsiedzi porozmawiają i zagłosują jeszcze raz, poniżej drugiej wróć do slajdu.",
+    "restart": "Zacznij od początku",
+    "restartSays": "Cała klasa wraca do pierwszego slajdu. Wcześniejsze głosy i wybory nie liczą się już w opowieści.",
+    "restartYes": "Zacznij od nowa",
+    "restartNo": "Graj dalej"
   },
   "advice": {
     "move-on": "Większość wie — krótko wyjaśnij i idź dalej.",
