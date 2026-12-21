@@ -275,5 +275,33 @@
     "working": "Einen Moment…",
     "noWrite": "Nur wer in dieser Baza schreibt, kann ändern, was die Klasse sieht.",
     "noParts": "Dieser Plan hat keine Teile der Stunde."
+  },
+  "together": {
+    "title": "Wie die Geschichte weitergeht",
+    "timer": "Eine Uhr für jede Frage",
+    "seconds": "Sekunden zum Antworten",
+    "auto": "Automatisch weitergehen",
+    "slides": "Folien gehen weiter",
+    "slidesReading": "nach der Lesezeit (oder wenn der Erzähler fertig ist)",
+    "slidesFixed": "nach fester Zeit",
+    "slide": "Sekunden je Folie",
+    "answer": "Sekunden, die die Antwort zu sehen ist",
+    "says": "Alle sehen dieselbe Folie und können nicht vor oder zurück. Die meistgewählte Antwort führt die Geschichte weiter; bei Gleichstand oder ohne Antworten entscheidet das Los. Ohne „automatisch“ drückst du „Weiter“.",
+    "left": "noch {seconds} s",
+    "nextIn": "Weiter in {seconds} s",
+    "held": "Angehalten",
+    "hold": "Anhalten",
+    "resume": "Fortsetzen",
+    "narrated": "Geht weiter, wenn der Erzähler fertig ist",
+    "waits": "Geht von selbst weiter",
+    "goes": {
+      "most": "Die Geschichte geht weiter mit:",
+      "tie": "Gleichstand – ausgelost:",
+      "none": "Keine Antworten – ausgelost:"
+    },
+    "lot": {
+      "tie": "Gleichstand – ausgelost.",
+      "none": "Keine Stimmen – ausgelost."
+    }
   }
 }

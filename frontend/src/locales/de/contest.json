@@ -289,7 +289,9 @@
     "streak": "Serie",
     "wrong": "Falsche Antwort",
     "firstWrong": "Zuerst falsch",
-    "wrongStreak": "Falsch in Folge"
+    "wrongStreak": "Falsch in Folge",
+    "partRight": "Der richtige Teil",
+    "partWrong": "Der falsche Teil"
   },
   "badge": {
     "first": "Am schnellsten",
@@ -340,7 +342,8 @@
       "other": "Deine Serie von {count} ist gerissen"
     },
     "place": "Platz {place} von {count}",
-    "others": "{right} von {count} richtig"
+    "others": "{right} von {count} richtig",
+    "partly": "Teilweise richtig: {percent} %"
   },
   "stats": {
     "place": "Platz",

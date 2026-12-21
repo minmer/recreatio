@@ -24,7 +24,7 @@
 
 import type { Card } from '../cardBasics';
 import { isObject } from '../../core/jsonKit';
-import { onAllAnswered, onFirstAnswer, readRules, scoreRound, timedRules, type LiveRules, type Points } from '../rules';
+import { creditOf, onAllAnswered, onFirstAnswer, readRules, scoreRound, timedRules, type LiveRules, type Points } from '../rules';
 
 /**
  * 2026-12-07 — DIE REGELN EINER FRAGE: die Uhren (Runde, nach der ersten Antwort) und das Fenster des Schnelligkeitsbonus wachsen mit
@@ -699,7 +699,7 @@ export function scoreLive(s: ContestState, q: Question, card: Card, check: (card
     const a = mine.get(p.id);
     if (a === undefined) return [];
     const reaction = effectiveReaction(a, q.startsAt, a.at, pausedBetween(s.pauses, q.startsAt, a.at));
-    return [{ a, reaction, late: !inTime(reaction, window), correctness: check(card, a.given) }];
+    return [{ a, reaction, late: !inTime(reaction, window), correctness: creditOf(card, a.given, check(card, a.given)) }];
   });
   const prior = [...s.reveals.values()];
   /* 2026-12-07 — das Bonusfenster mit dem Zeitfaktor der Frage (wie ihre Uhren). */
@@ -755,7 +755,7 @@ export function scoreRace(s: ContestState, cards: readonly Card[], check: (card:
     const card = cards[index];
     if (card === undefined) continue;
     const list = [...(s.answers.get(index)?.values() ?? [])].filter((a) => live.has(a.participant) && a.at <= endsAt + 2000);
-    const round = list.map((a) => ({ participant: a.participant, at: Math.max(0, a.reaction), correctness: check(card, a.given) }));
+    const round = list.map((a) => ({ participant: a.participant, at: Math.max(0, a.reaction), correctness: creditOf(card, a.given, check(card, a.given)) }));
     /* 2026-12-07 — das Bonusfenster jeder Frage mit ihrem Zeitfaktor. */
     const points = scoreRound(rulesFor(raceRules, card), round, 0,(p) => (past.get(p) ?? []).slice().reverse());
     for (const r of round) {

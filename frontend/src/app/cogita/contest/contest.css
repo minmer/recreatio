@@ -426,6 +426,7 @@
 .ct-result-icon { display: grid; place-items: center; width: 3.6rem; height: 3.6rem; border-radius: var(--wk-radius-pill); background: var(--ct-surface-2); color: var(--ct-muted); animation: ct-pop 0.55s cubic-bezier(.3,1.6,.5,1); }
 .ct-result-icon svg { width: 1.8rem; height: 1.8rem; }
 .ct-result.is-right .ct-result-icon { background: var(--ct-good); color: var(--ct-surface); }
+.ct-result.is-partly .ct-result-icon { background: linear-gradient(90deg, var(--ct-good) 50%, var(--ct-bad) 50%); color: var(--ct-surface); }
 .ct-result.is-wrong .ct-result-icon { background: var(--ct-bad); color: var(--ct-surface); }
 .ct-result.is-late .ct-result-icon { background: var(--ct-late); color: var(--ct-surface); }
 .ct-theme[data-ct-theme="neon"] .ct-result.is-right .ct-result-icon, .ct-theme[data-ct-theme="neon"] .ct-result.is-wrong .ct-result-icon, .ct-theme[data-ct-theme="neon"] .ct-result.is-late .ct-result-icon { color: #041021; box-shadow: 0 0 22px currentColor; }

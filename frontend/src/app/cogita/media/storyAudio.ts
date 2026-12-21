@@ -36,6 +36,8 @@ export interface StoryAudioEvents {
   readonly onTime?: (second: number) => void;
   /** Der Ausschnitt ist zu Ende (bei einer langen Aufnahme: `to` erreicht — der Ton hält dort an). */
   readonly onEnded?: () => void;
+  /** 2026-12-21 — gleich zu Ende: `NEAR_END` Sekunden (gehörte Zeit) davor, einmal je Ausschnitt; er spielt zu Ende (`onEnded` folgt). */
+  readonly onNearEnd?: () => void;
   /** Der Ton lässt sich nicht spielen (fehlt, unlesbar, vom Browser verweigert). */
   readonly onError?: (reason: 'missing' | 'unreadable' | 'blocked') => void;
   /** Spielen / Pause von aussen (Sperrbildschirm, Kopfhörer). */
@@ -118,6 +120,8 @@ export const FADE_MS = 400;
 const FADE_STEPS = 8;
 /** So oft höchstens `onTime` (Sekunden). */
 const TIME_EVERY = 0.25;
+/** So lange vor dem Ende meldet `onNearEnd` (Sekunden, wie man sie hört — unabhängig von der Geschwindigkeit). */
+export const NEAR_END = 0.5;
 /** Toleranz am Ende eines Ausschnitts (Sekunden). */
 const END_SLACK = 0.04;
 export const clampRate = (r: number): number => (Number.isFinite(r) ? Math.min(2, Math.max(0.75, r)) : 1);
@@ -189,6 +193,8 @@ export function createStoryAudio(lib: CogitaLibrary, events: StoryAudioEvents, d
   let generation = 0;
   let ended = true;
   let endTimer: unknown = null;
+  let nearTimer: unknown = null;
+  let nearSaid = false;
   let lastTime = -1;
 
   /* Vorab geöffnete Aufnahmen (2026-12-14): Schlüssel → offene Quelle; ein stilles Element puffert die neueste. */
@@ -271,7 +277,19 @@ export function createStoryAudio(lib: CogitaLibrary, events: StoryAudioEvents, d
   };
 
   /* -- Erzählung: Ende -------------------------------------------------------------------------------------------------------- */
-  const clearEnd = () => { if (endTimer !== null) { clearTimer(endTimer); endTimer = null; } };
+  const clearNear = () => { if (nearTimer !== null) { clearTimer(nearTimer); nearTimer = null; } };
+  const clearEnd = () => { clearNear(); if (endTimer !== null) { clearTimer(endTimer); endTimer = null; } };
+  /** Auf „gleich zu Ende" stellen: auch ohne `to` (das Ende der Datei), sobald ihre Länge bekannt ist; ein sehr kurzer Ausschnitt meldet nichts. */
+  const armNear = () => {
+    clearNear();
+    if (events.onNearEnd === undefined || nearSaid || ended || voice.paused) return;
+    const to = bounds.to ?? (Number.isFinite(voice.duration) && voice.duration > 0 ? voice.duration : null);
+    if (to === null || (to - bounds.from) / rate <= NEAR_END * 2) return;
+    const gen = generation;
+    const left = (to - voice.currentTime) / rate - NEAR_END;
+    if (left <= END_SLACK) { nearSaid = true; events.onNearEnd(); return; }
+    nearTimer = setTimer(() => { nearTimer = null; if (gen === generation) armNear(); }, Math.max(20, left * 1000));
+  };
   const finish = (gen: number) => {
     if (gen !== generation || ended) return;
     ended = true;
@@ -284,8 +302,9 @@ export function createStoryAudio(lib: CogitaLibrary, events: StoryAudioEvents, d
   /** Den Zeitgeber auf das Ende des Ausschnitts stellen (die Restzeit, nach Geschwindigkeit). */
   const armEnd = () => {
     clearEnd();
-    if (bounds.to === null || ended || voice.paused) return;
     const gen = generation;
+    armNear();
+    if (gen !== generation || bounds.to === null || ended || voice.paused) return;
     const left = (bounds.to - voice.currentTime) / rate;
     if (left <= END_SLACK) { finish(gen); return; }
     endTimer = setTimer(() => {
@@ -339,6 +358,7 @@ export function createStoryAudio(lib: CogitaLibrary, events: StoryAudioEvents, d
       generation += 1;
       const gen = generation;
       clearEnd();
+      nearSaid = false;
       lastTime = -1;
       if (next === null) {
         clip = null;
@@ -406,6 +426,7 @@ export function createStoryAudio(lib: CogitaLibrary, events: StoryAudioEvents, d
       const s = Math.max(0, length === null ? second : Math.min(second, length));
       voice.currentTime = bounds.from + s;
       lastTime = -1;
+      nearSaid = false;
       if (ended && bounds.to !== null && s < bounds.to - bounds.from - END_SLACK) {
         /* Zurück in einen beendeten Ausschnitt: er spielt wieder (und endet wieder). */
         ended = false;

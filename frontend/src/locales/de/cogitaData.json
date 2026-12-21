@@ -1189,7 +1189,8 @@
       "wrongStreak": ", Fehlerserie bis −{points}",
       "nextTimer": "Nächste Frage von selbst nach {seconds} s.",
       "nextManual": "Nächste Frage — wenn die Leitung klickt.",
-      "session": "Die Sitzung dauert {minutes} min."
+      "session": "Die Sitzung dauert {minutes} min.",
+      "partly": "Teilweise richtig: der richtige Teil bekommt seinen Anteil der Punkte, der falsche seinen Anteil des Abzugs."
     }
   },
   "ruleEditor": {

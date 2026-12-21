@@ -303,7 +303,9 @@
     "streak": "Seria",
     "wrong": "Zła odpowiedź",
     "firstWrong": "Pierwsza zła",
-    "wrongStreak": "Źle z rzędu"
+    "wrongStreak": "Źle z rzędu",
+    "partRight": "Część dobra",
+    "partWrong": "Część błędna"
   },
   "badge": {
     "first": "Najszybsza",
@@ -358,7 +360,8 @@
       "other": "Seria {count} przerwana"
     },
     "place": "Miejsce {place} z {count}",
-    "others": "Dobrze: {right} z {count}"
+    "others": "Dobrze: {right} z {count}",
+    "partly": "Częściowo dobrze: {percent}%"
   },
   "stats": {
     "place": "Miejsce",

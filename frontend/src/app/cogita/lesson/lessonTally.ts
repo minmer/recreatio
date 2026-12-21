@@ -10,6 +10,7 @@
  *   eine Möglichkeit / wahr-falsch / mehrere   die häufigste Antwort ist die der Klasse
  *   getippt (Text, Zahl, Lücke, Reihenfolge …)   richtig, wenn die Mehrheit richtig getippt hat
  *   Wahl (Gabelung) und Kapitel                  die meisten Stimmen; bei Gleichstand die erste Möglichkeit
+ *   mit `seed` (2026-12-21, die Stunde)          Gleichstand und keine Stimme entscheidet das Los (`together.ts`)
  *   Hinweis (einstellbar)                        ≥ 70 % weiter · 30–70 % Nachbarn + zweite Runde · < 30 % zurück zur Folie
  * </code>
  *
@@ -19,6 +20,7 @@
 import { answerSignals } from '../adaptive';
 import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
+import { drawnAnswer, pickOf, readTogether, type Together } from './together';
 import { givenLines, givenSpan, isReadingForm, readingGivenText, type ReadingSpec } from '../reading/readingSpec';
 
 /** 2026-11-22 (Homer-Einheit) — eine Lektüre-Antwort als Schlüssel: Zeilen sortiert, Bereich geordnet, Zuordnung je Zeile. */
@@ -93,8 +95,12 @@ interface Tally {
   /** Die benannten Fehler, die in der Klasse stecken — die häufigsten zuerst. */
   readonly tags: readonly { readonly tag: string; readonly count: number }[];
   /** Die Antwort der Klasse — `null` ohne Stimmen. */
-  readonly answer: { readonly given: unknown; readonly correct: boolean } | null;
+  readonly answer: ClassAnswer | null;
 }
+
+/** Wodurch eine Antwort die der Klasse ist: die meisten Stimmen, das Los unter gleich vielen, das Los ohne jede Stimme. */
+export type PickedBy = 'most' | 'tie' | 'none';
+export interface ClassAnswer { readonly given: unknown; readonly correct: boolean; readonly by?: PickedBy }
 
 const MAX_TYPED = 6;
 
@@ -126,7 +132,7 @@ function groups(votes: readonly Vote[], key: (g: unknown) => string): { key: str
  * Antworten (die häufigsten sechs); dazu die Fehler-Tags und die Antwort der Klasse. `data`: die Daten der Frage (ihre
  * `tags`) — ohne sie keine benannten Fehler.
  */
-export function tallyQuestion(card: Card, votes: readonly Vote[], data: Readonly<Record<string, unknown>> | null = null): Tally {
+export function tallyQuestion(card: Card, votes: readonly Vote[], data: Readonly<Record<string, unknown>> | null = null, seed?: string): Tally {
   const counted = lastVotes(votes);
   const a = card.answer;
   const outcomes = counted.map((v) => ({ v, outcome: checkCard(card, v.given) }));
@@ -161,7 +167,7 @@ export function tallyQuestion(card: Card, votes: readonly Vote[], data: Readonly
     if (rest > 0) bars.push({ key: 'rest', label: '', count: rest, correct: false });
   }
 
-  return { votes: counted.length, correct, share: counted.length === 0 ? 0 : correct / counted.length, bars, tags, answer: classAnswer(card, counted) };
+  return { votes: counted.length, correct, share: counted.length === 0 ? 0 : correct / counted.length, bars, tags, answer: classAnswer(card, counted, seed) };
 }
 
 const withTag = (tag: string | undefined): { tag?: string } => (tag === undefined || tag === '' ? {} : { tag });
@@ -170,22 +176,36 @@ const withTag = (tag: string | undefined): { tag?: string } => (tag === undefine
  * DIE ANTWORT DER KLASSE: bei Möglichkeiten die häufigste (genau gleich gewählte) Antwort; getippt richtig, wenn die
  * Mehrheit richtig getippt hat — dann die häufigste richtige, sonst die häufigste falsche (der Fehler, der in der Klasse
  * steckt). Mit ihr geht der Schritt weiter (ihr Fehler-Tag wählt `wrong:<tag>`, wie bei einem Lernenden).
+ * `seed`: gleich viele Stimmen oder gar keine entscheidet das Los (sonst: die zuerst gegebene, ohne Stimmen keine).
  */
-export function classAnswer(card: Card, votes: readonly Vote[]): { readonly given: unknown; readonly correct: boolean } | null {
+export function classAnswer(card: Card, votes: readonly Vote[], seed?: string): ClassAnswer | null {
   const counted = lastVotes(votes);
-  if (counted.length === 0) return null;
+  if (counted.length === 0) {
+    if (seed === undefined) return null;
+    const given = drawnAnswer(card, seed);
+    return { given, correct: given !== null && checkCard(card, given).correct, by: 'none' };
+  }
+  /** Unter den häufigsten: die erste — mit `seed` das Los. */
+  const topOf = <T extends { readonly key: string; readonly count: number }>(list: readonly T[]): { readonly one: T; readonly by?: PickedBy } => {
+    const tied = list.filter((g) => g.count === list[0]!.count);
+    if (seed === undefined) return { one: list[0]! };
+    if (tied.length === 1) return { one: tied[0]!, by: 'most' };
+    /* Nach dem Schlüssel geordnet: das Los hängt nicht davon ab, wessen Stimme zuerst ankam. */
+    return { one: [...tied].sort((a, b) => (a.key < b.key ? -1 : 1))[pickOf(seed, tied.length)]!, by: 'tie' };
+  };
   const choice = card.answer.form === 'one' || card.answer.form === 'truefalse' || card.answer.form === 'many';
   const key = (g: unknown) => (isReadingForm(card.answer.form) ? readingKey(card, g) : Array.isArray(g) ? JSON.stringify([...g].sort()) : typedKey(g));
   const all = groups(counted, key);
   if (choice) {
-    const top = all[0]!;
-    return { given: top.given, correct: checkCard(card, top.given).correct };
+    const { one: top, by } = topOf(all);
+    return { given: top.given, correct: checkCard(card, top.given).correct, ...(by === undefined ? {} : { by }) };
   }
   const right = all.filter((g) => checkCard(card, g.given).correct);
   const rightVotes = right.reduce((n, g) => n + g.count, 0);
   const majority = rightVotes * 2 > counted.length;
-  const pick = majority ? right[0] : all.find((g) => !checkCard(card, g.given).correct) ?? all[0];
-  return { given: pick!.given, correct: majority };
+  const wrong = all.filter((g) => !checkCard(card, g.given).correct);
+  const { one: pick, by } = topOf(majority ? right : wrong.length > 0 ? wrong : all);
+  return { given: pick.given, correct: majority, ...(by === undefined ? {} : { by }) };
 }
 
 interface PollTally {
@@ -195,14 +215,20 @@ interface PollTally {
   readonly winner: number | null;
   /** Alle Möglichkeiten nach Stimmen (bei Gleichstand in ihrer Reihenfolge) — die Reihenfolge der Themen. */
   readonly order: readonly number[];
+  readonly by?: PickedBy;
 }
 
 /** Eine Abstimmung über einen Weg (Gabelung) oder die Reihenfolge der Themen (Kapitel). */
-export function tallyPoll(options: number, votes: readonly Vote[], open: readonly number[] = []): PollTally {
+export function tallyPoll(options: number, votes: readonly Vote[], open: readonly number[] = [], seed?: string): PollTally {
   const counted = lastVotes(votes).filter((v) => typeof v.given === 'number' && Number.isInteger(v.given) && (v.given as number) >= 0 && (v.given as number) < options);
   const counts = Array.from({ length: options }, (_, i) => counted.filter((v) => v.given === i).length);
   const allowed = (i: number) => open.length === 0 || open.includes(i);
   const order = counts.map((n, i) => ({ n, i })).filter((x) => allowed(x.i)).sort((a, b) => b.n - a.n || a.i - b.i).map((x) => x.i);
+  if (seed !== undefined && order.length > 0) {
+    const tied = order.filter((i) => counts[i] === counts[order[0]!]);
+    const winner = tied[pickOf(seed, tied.length)]!;
+    return { votes: counted.length, counts, winner, order: [winner, ...order.filter((i) => i !== winner)], by: counted.length === 0 ? 'none' : tied.length > 1 ? 'tie' : 'most' };
+  }
   return { votes: counted.length, counts, winner: counted.length === 0 ? null : order[0] ?? null, order };
 }
 
@@ -281,6 +307,8 @@ export interface LessonConfig {
   readonly thresholds: Thresholds;
   /** 2026-11-22 (I11) — der Plan, aus dem die Stunde entstand (`lessonPlan.ts` liest ihn); reist ungelesen mit. */
   readonly plan?: unknown;
+  /** 2026-12-21 — die Uhr der Fragen und ob es von selbst weitergeht (`together.ts`); fehlt: eine Stunde von früher, alles von Hand. */
+  readonly together?: Together;
 }
 
 /** Höchstens so viele Fragen in einem Teil „Fragen nacheinander". */
@@ -304,9 +332,11 @@ export function readLessonConfig(raw: unknown): LessonConfig | null {
     return [{ flow: x.flow, ...(start === undefined ? {} : { start }) }];
   });
   if (parts.length === 0) return null;
+  const together = readTogether(o.together);
   return {
     title: typeof o.title === 'string' ? o.title : '', parts, showVotes: readShowVotes(o.showVotes), thresholds: readThresholds(o.thresholds),
-    ...(typeof o.plan === 'object' && o.plan !== null ? { plan: o.plan } : {})
+    ...(typeof o.plan === 'object' && o.plan !== null ? { plan: o.plan } : {}),
+    ...(together === undefined ? {} : { together })
   };
 }
 

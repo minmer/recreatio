@@ -22,6 +22,8 @@ import { useT } from '../core/i18n';
 import type { Me } from '../core/me';
 import { SESSION_KIND_LABEL, type SessionKind } from './live';
 import { createLesson } from './lesson/lessonApi';
+import { NEW_TOGETHER } from './lesson/together';
+import { TogetherFields } from './lesson/TogetherFields';
 import { DEFAULT_RULES, PRESETS, readRules, type LiveRules } from './rules';
 import { createSessionFrom } from './sessionCore';
 import {
@@ -53,7 +55,7 @@ export async function createFromDraft(lib: CogitaLibrary, me: Me, d: SessionDraf
   if (wrong !== null) throw new Error(problem(wrong));
   const title = titleOf(d, fallbackTitle);
   /* 2026-11-22 (Part B) — eine Stunde: dieselbe Sitzung, angelegt wie vom Turm aus (`lesson/lessonApi.ts`). */
-  if (d.kind === 'lesson') return createLesson(lib, me, { areaId: areaOf(d), title, parts: [{ flow: d.flow }] });
+  if (d.kind === 'lesson') return createLesson(lib, me, { areaId: areaOf(d), title, parts: [{ flow: d.flow }], together: d.together ?? NEW_TOGETHER });
   const { config, meta } = plainConfig(d, rulesOf(lib, d), title, lib.libraryId);
   const row = await createSessionFrom(lib, me, { areaId: areaOf(d), kind: d.kind, title, ...joinOf(d), endsAt: endsOf(d), deliver: d.classId !== '' }, config, meta);
   return row.sessionId;
@@ -166,6 +168,7 @@ function KindFields({ d, set }: { d: SessionDraft; set: (patch: Partial<SessionD
       )}
       {usesUntil(d.kind) && d.kind === 'async' && <label className="wk-field"><span>{t('cogitaViewsStats.sess.until')}</span><input type="datetime-local" value={d.until} onChange={(e) => set({ until: e.target.value })} data-sess-until="" /></label>}
       {d.kind === 'lesson' && <p className="cg-muted">{t('cogitaLesson.newSays')}</p>}
+      {d.kind === 'lesson' && <TogetherFields value={d.together ?? NEW_TOGETHER} onChange={(together) => set({ together })} />}
     </>
   );
 }

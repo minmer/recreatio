@@ -461,20 +461,21 @@ function DeviceCountdown({ seconds, label }: { seconds: number; label: string })
 export function RoundResult({ mine, reveal, answered, count, rules }: { mine: Standing | null; reveal: Reveal; answered: boolean; count: number; rules?: LiveRules }) {
   const t = useT();
   const state = mine?.now ?? (answered ? 'late' : 'none');
-  const shownState = state === 'waiting' || state === 'answered' ? 'none' : state;
   const points = mine?.last ?? null;
+  const partly = state === 'wrong' && (points?.share ?? 0) > 0;
+  const shownState = state === 'waiting' || state === 'answered' ? 'none' : partly ? 'partly' : state;
   const right = reveal.results.filter((r) => r.correct).length;
   /* 2026-12-07 — die Serie: wächst (richtig), zerbricht (falsch nach ≥ 2), hält (keine oder späte Antwort, ≥ 2). */
   const sc = rules?.scoring;
   const meter: { mode: 'grow' | 'broken' | 'kept'; count: number; next: number | null } | null = mine === null ? null
     : shownState === 'right' && mine.streak >= 2 ? { mode: 'grow', count: mine.streak, next: sc === undefined || sc.streakBaseBonus <= 0 ? null : streakValue(sc.streakBaseBonus, mine.streak + 1, sc.streakLimit, sc.streakGrowth) }
-    : shownState === 'wrong' && mine.lost >= 2 ? { mode: 'broken', count: mine.lost, next: null }
+    : (shownState === 'wrong' || shownState === 'partly') && mine.lost >= 2 ? { mode: 'broken', count: mine.lost, next: null }
     : (shownState === 'none' || shownState === 'late') && mine.streak >= 2 ? { mode: 'kept', count: mine.streak, next: null } : null;
   return (
     <section className={`ct-result ct-panel is-${shownState}`} data-contest-result={shownState}>
       <div className="ct-result-head">
-        <span className="ct-result-icon">{shownState === 'right' ? <Icon name="check" /> : shownState === 'wrong' ? <Icon name="x" /> : shownState === 'late' ? <Icon name="clock" /> : <Icon name="minus" />}</span>
-        <h2 className="ct-result-title">{t(`contest.round.${shownState}`)}</h2>
+        <span className="ct-result-icon">{shownState === 'right' || shownState === 'partly' ? <Icon name="check" /> : shownState === 'wrong' ? <Icon name="x" /> : shownState === 'late' ? <Icon name="clock" /> : <Icon name="minus" />}</span>
+        <h2 className="ct-result-title">{shownState === 'partly' ? t('contest.round.partly', { percent: Math.round((points?.share ?? 0) * 100) }) : t(`contest.round.${shownState}`)}</h2>
         {points !== null && points.total !== 0 && <p className={`ct-result-points${points.total < 0 ? ' is-down' : ''}`}>{points.total > 0 ? '+' : ''}<CountUp value={points.total} from={0} /></p>}
       </div>
       {points !== null && <PointsParts points={points} rules={rules} />}

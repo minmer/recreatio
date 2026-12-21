@@ -201,7 +201,14 @@ export function PointsParts({ points, rules }: { points: Points; rules?: LiveRul
   const rows: Row[] = [];
   const s = rules?.scoring;
   const speedOn = rules !== undefined && rules.speedBonus.enabled && rules.bonusTimer.enabled && rules.speedBonus.maxPoints > 0;
-  if (points.correct) {
+  const partly = !points.correct && (points.share ?? 0) > 0;
+  if (partly) {
+    /* 2026-12-21 — teils richtig: was der richtige Teil gab, darunter, was der falsche kostete. */
+    rows.push({ key: 'partRight', value: points.base, max: s?.baseCorrect ?? null, tip: null });
+    if (points.speed !== 0) rows.push({ key: 'speed', value: points.speed, max: speedOn ? rules!.speedBonus.maxPoints : null, tip: null });
+    if (points.wrong !== 0) rows.push({ key: 'partWrong', value: -Math.abs(points.wrong), max: null, tip: null });
+    if (points.wrongStreak !== 0) rows.push({ key: 'wrongStreak', value: -Math.abs(points.wrongStreak), max: null, tip: null });
+  } else if (points.correct) {
     if (points.base !== 0) rows.push({ key: 'base', value: points.base, max: null, tip: null });
     if (speedOn) rows.push({ key: 'speed', value: points.speed, max: rules!.speedBonus.maxPoints, tip: points.speed >= rules!.speedBonus.maxPoints ? null : t('contest.explain.speedMore', { max: rules!.speedBonus.maxPoints, seconds: rules!.bonusTimer.seconds }) });
     else if (points.speed !== 0) rows.push({ key: 'speed', value: points.speed, max: null, tip: null });

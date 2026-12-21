@@ -22,6 +22,8 @@ import type { CogitaLibrary } from '../store';
 import type { TowerButton } from '../worldmap/WorldPillars';
 import { createAssignment, createLesson } from './lessonApi';
 import { assignmentState, readAssignConfig, sortAssignments, type AssignFacts, type AssignKind, type AssignState, type AssignTarget, type LessonFlowPart, type LessonPart, type ShowVotes } from './lessonTally';
+import { NEW_TOGETHER, type Together } from './together';
+import { TogetherFields } from './TogetherFields';
 import './lesson.css';
 import { myClasses } from '../classes/classes';
 import { SessionFields, type ClassChoice } from '../SessionForm';
@@ -196,6 +198,7 @@ function LeadDialog({ lib, me, area, areas, target, href, onClose }: { lib: Cogi
   const ordered = useMemo(() => [...target.flows].sort((a, b) => Number(b.lesson) - Number(a.lesson)), [target]);
   const [picked, setPicked] = useState<readonly string[]>(() => (ordered[0] === undefined ? [] : [ordered[0].flow]));
   const [showVotes, setShowVotes] = useState<ShowVotes>('after');
+  const [together, setTogether] = useState<Together>(NEW_TOGETHER);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const start = async () => {
@@ -203,7 +206,7 @@ function LeadDialog({ lib, me, area, areas, target, href, onClose }: { lib: Cogi
     setFailed(null);
     try {
       const parts = ordered.filter((f) => picked.includes(f.flow)).map((f): LessonPart => ({ flow: f.flow, ...(f.start === undefined ? {} : { start: f.start }) }));
-      const id = await createLesson(lib, me, { areaId: areaOf(draft), title: draft.title.trim() || target.name, parts, showVotes });
+      const id = await createLesson(lib, me, { areaId: areaOf(draft), title: draft.title.trim() || target.name, parts, showVotes, together });
       window.location.hash = href('sesje', id).replace(/^#/, '');
       onClose();
     } catch (e) {
@@ -230,6 +233,7 @@ function LeadDialog({ lib, me, area, areas, target, href, onClose }: { lib: Cogi
       <label className="wk-field"><span>{t('cogitaLesson.host.showVotes')}</span>
         <select value={showVotes} onChange={(e) => setShowVotes(e.target.value as ShowVotes)}>{(['after', 'live', 'never'] as const).map((v) => <option key={v} value={v}>{t(`cogitaLesson.showVotes.${v}`)}</option>)}</select>
       </label>
+      <TogetherFields value={together} onChange={setTogether} />
       {failed !== null && <p className="wk-error">{failed}</p>}
       <div className="wk-actions">
         <button type="button" className="wk-btn" disabled={busy || picked.length === 0} onClick={() => void start()} data-class-lead-start="">{busy ? t('cogitaLesson.lead.starting') : t('cogitaLesson.lead.start')}</button>

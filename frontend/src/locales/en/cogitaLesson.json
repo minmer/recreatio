@@ -275,5 +275,33 @@
     "working": "One moment…",
     "noWrite": "Only someone who writes in this knowledge base can change what the class sees.",
     "noParts": "This plan has no lesson parts."
+  },
+  "together": {
+    "title": "How the story goes on",
+    "timer": "A timer for every question",
+    "seconds": "Seconds to answer",
+    "auto": "Go on automatically",
+    "slides": "Slides go on",
+    "slidesReading": "after the time to read them (or when the narrator ends)",
+    "slidesFixed": "after a fixed time",
+    "slide": "Seconds per slide",
+    "answer": "Seconds the answer is shown",
+    "says": "Everyone sees the same slide and cannot go forward or back. The answer most chose carries the story on; with a tie or no answers the next step is drawn at random. Without “automatically” you press “Next”.",
+    "left": "{seconds} s left",
+    "nextIn": "Goes on in {seconds} s",
+    "held": "Paused",
+    "hold": "Pause",
+    "resume": "Continue",
+    "narrated": "Goes on when the narrator ends",
+    "waits": "Goes on by itself",
+    "goes": {
+      "most": "The story goes on with:",
+      "tie": "A tie — drawn at random:",
+      "none": "No answers — drawn at random:"
+    },
+    "lot": {
+      "tie": "A tie — drawn at random.",
+      "none": "No votes — drawn at random."
+    }
   }
 }

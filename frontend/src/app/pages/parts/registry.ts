@@ -33,6 +33,7 @@ import { animationPart } from './animation';
 import { calendarPart } from './calendar';
 import { chatPart } from './chat';
 import { cogitaChoosePart } from './choose';
+import { cogitaPlayPart } from './play';
 import { cogitaClassPart, cogitaFlowPart, cogitaLandscapePart, cogitaSettingsPart, cogitaLivePart, cogitaLiveStatsPart, cogitaRevisionPart, cogitaRewardsPart, cogitaTeacherPart, entityCardPart, entityTablePart, knowledgeMapPart, seatLearnPart, topicExplorerPart } from './cogita';
 import { contactPart } from './contact';
 import { costsPart } from './costs';
@@ -194,6 +195,7 @@ export const PARTS: readonly PartModule[] = ([
   pathPart,
   /* 2026-12-13 — Wybór nauki: Odkrywaj świat, Opowieści, Karty pracy — grosse Kacheln, jede öffnet im ganzen Fenster. */
   cogitaChoosePart,
+  cogitaPlayPart,
 
   /* Was seinen Inhalt woanders herholt. */
   massesPart,

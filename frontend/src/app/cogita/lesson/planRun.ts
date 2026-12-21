@@ -45,7 +45,7 @@ async function enter(lib: CogitaLibrary, me: Me, klass: Klass, plan: SavedPlan, 
   }
   /* Die Teile, wie sie beim Speichern aus dem Plan gerechnet wurden (`lessonPartsOf` mit den Karten der Welt). */
   if (plan.config.parts.length === 0) throw new Error(t('cogitaLesson.run.noParts'));
-  return createLesson(lib, me, { areaId: klass.areaId, title: plan.config.title, parts: plan.config.parts, showVotes: plan.config.showVotes, thresholds: plan.config.thresholds, plan: planJson(doc) });
+  return createLesson(lib, me, { areaId: klass.areaId, title: plan.config.title, parts: plan.config.parts, showVotes: plan.config.showVotes, thresholds: plan.config.thresholds, together: plan.config.together, plan: planJson(doc) });
 }
 
 /**

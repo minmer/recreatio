@@ -1,0 +1,38 @@
+{
+  "part": {
+    "label": "Przygotowana sesja na żywo",
+    "use": "Przygotowana runda pytań: odwiedzający grają sami (bez konta) albo zapraszają grupę kodem QR.",
+    "exTitle": "Szybki quiz",
+    "revision": "Które pytania",
+    "revisionNone": "wszystkie pytania bazy wiedzy",
+    "count": "Liczba pytań",
+    "order": "Kolejność (shuffled = losowa, fixed = stała)",
+    "orderHint": "shuffled = za każdym razem inaczej, fixed = jak w powtórce",
+    "seconds": "Sekundy na pytanie",
+    "secondsHint": "0 = bez zegara",
+    "penalty": "Punkty karne za błędną odpowiedź",
+    "modes": "Kto może grać (both, alone lub group)",
+    "modesHint": "both = samemu i z grupą",
+    "shows": "Przygotowana sesja, pytań: {count}"
+  },
+  "view": {
+    "summary": "Pytań: {count}, po {seconds} s każde (0 = bez zegara).",
+    "none": "Ta sesja nie ma jeszcze pytań.",
+    "alone": "Graj sam",
+    "group": "Zaproś grupę",
+    "creating": "Tworzenie…",
+    "failed": "Nie udało się utworzyć sesji.",
+    "needsSignIn": "Zaproszenie grupy na razie wymaga zalogowania.",
+    "defaultTitle": "Pytania na żywo",
+    "of": "Pytanie {n} z {all}",
+    "seconds": "{count} s",
+    "points": "Punkty: {points}",
+    "gain": "To pytanie: {points} pkt",
+    "next": "Dalej",
+    "finish": "Zakończ",
+    "total": "Zdobywasz {points} pkt",
+    "rightOf": "Dobrze: {right} z {all}",
+    "again": "Zagraj jeszcze raz",
+    "back": "Wstecz"
+  }
+}

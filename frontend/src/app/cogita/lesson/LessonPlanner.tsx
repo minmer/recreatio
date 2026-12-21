@@ -32,6 +32,8 @@ import { advanceRun } from './planRun';
 import { useLeadAreas } from './MapClassTools';
 import { planWorld, type PlanWorld } from './lessonWorld';
 import type { ShowVotes } from './lessonTally';
+import { NEW_TOGETHER, type Together } from './together';
+import { TogetherFields } from './TogetherFields';
 import './lesson.css';
 
 const HOME_VALUE = '~home';
@@ -105,12 +107,12 @@ function SavedPlans({ plans, pw, areaId, areaName, onChanged }: { plans: readonl
       window.location.hash = href('klasy', areaId, 'plan', p.sessionId, 'lekcja').replace(/^#/, '');
       return;
     }
-    const id = await createLesson(lib, me, { areaId, title: p.config.title, parts: p.config.parts, showVotes: p.config.showVotes, thresholds: p.config.thresholds, ...(p.config.plan === undefined ? {} : { plan: p.config.plan }) });
+    const id = await createLesson(lib, me, { areaId, title: p.config.title, parts: p.config.parts, showVotes: p.config.showVotes, thresholds: p.config.thresholds, together: p.config.together, ...(p.config.plan === undefined ? {} : { plan: p.config.plan }) });
     window.location.hash = href('sesje', id).replace(/^#/, '');
   });
   const copy = (p: SavedPlan) => act(p.sessionId, async () => {
     if (me === null) return;
-    await savePlan(lib, me, { areaId, title: t('cogitaLesson.plan.copyOf', { title: p.config.title }), parts: p.config.parts, showVotes: p.config.showVotes, thresholds: p.config.thresholds, ...(p.config.plan === undefined ? {} : { plan: p.config.plan }) });
+    await savePlan(lib, me, { areaId, title: t('cogitaLesson.plan.copyOf', { title: p.config.title }), parts: p.config.parts, showVotes: p.config.showVotes, thresholds: p.config.thresholds, together: p.config.together, ...(p.config.plan === undefined ? {} : { plan: p.config.plan }) });
   });
   const remove = (p: SavedPlan) => {
     void ask({ title: t('cogitaLesson.plan.deleteAsk', { title: p.config.title }), body: t('cogitaLesson.plan.deleteSays'), confirm: t('common.delete'), danger: true })
@@ -167,6 +169,7 @@ function PlanEditor({ pw, areaId, areaName, saved, target: given, back, onSaved 
   const [points, setPoints] = useState<readonly PlanPoint[]>(savedDoc?.points ?? []);
   const [title, setTitle] = useState(saved?.config.title ?? '');
   const [showVotes, setShowVotes] = useState<ShowVotes>(saved?.config.showVotes ?? 'after');
+  const [together, setTogether] = useState<Together>(saved?.config.together ?? { ...NEW_TOGETHER, seconds: 0 });
   const [sessionId, setSessionId] = useState<string | null>(saved?.sessionId ?? null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -231,7 +234,7 @@ function PlanEditor({ pw, areaId, areaName, saved, target: given, back, onSaved 
   const parts = lessonPartsOf(items, cardsOf);
   const save = async (): Promise<string> => {
     if (me === null) throw new Error(t('cogitaClass.tab.needAccount'));
-    const id = await savePlan(lib, me, { areaId, title: titleNow(), parts, showVotes, plan: planJson(doc()) }, sessionId);
+    const id = await savePlan(lib, me, { areaId, title: titleNow(), parts, showVotes, together, plan: planJson(doc()) }, sessionId);
     setSessionId(id);
     onSaved();
     return id;
@@ -320,6 +323,7 @@ function PlanEditor({ pw, areaId, areaName, saved, target: given, back, onSaved 
             <label className="wk-field"><span>{t('cogitaLesson.host.showVotes')}</span>
               <select value={showVotes} onChange={(e) => setShowVotes(e.target.value as ShowVotes)}>{(['after', 'live', 'never'] as const).map((v) => <option key={v} value={v}>{t(`cogitaLesson.showVotes.${v}`)}</option>)}</select>
             </label>
+            <TogetherFields value={together} onChange={setTogether} />
             <p className="cg-muted" data-plan-parts={parts.length}>{t('cogitaLesson.plan.partsSays', { count: parts.length })}</p>
             {warnings.length > 0 && <p className="cg-plan-warn">{t('cogitaLesson.plan.warnSays', { count: warnings.length })}</p>}
             {failed !== null && <p className="wk-error">{failed}</p>}
@@ -338,7 +342,7 @@ function PlanEditor({ pw, areaId, areaName, saved, target: given, back, onSaved 
                     window.location.hash = href('klasy', areaId, 'plan', id, 'lekcja').replace(/^#/, '');
                     return;
                   }
-                  const made = await createLesson(lib, me, { areaId, title: titleNow(), parts, showVotes, plan: planJson(doc()) });
+                  const made = await createLesson(lib, me, { areaId, title: titleNow(), parts, showVotes, together, plan: planJson(doc()) });
                   window.location.hash = href('sesje', made).replace(/^#/, '');
                 })}><Icon name="play" />{t('cogitaLesson.plan.start')}</button>
               <button type="button" className="wk-btn wk-btn-line" disabled={busy || (items.length === 0 && points.length === 0)} data-plan-save=""

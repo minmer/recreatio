@@ -92,6 +92,7 @@ import { TexText } from '../ui/tex/Tex';
 import { episodeBindingsOf, episodesOfFlow, type StoryPlay } from './story/storyCore';
 import { useStepsAhead } from './ahead';
 import { StoryRestart, resetStoryPosition } from './story/StoryRestart';
+import { ReadingMenu, StepControls, useTextSize } from './story/StoryReading';
 import { useStoryStage } from './story/StoryStage';
 import { StepMediaSheet } from './story/StoryMediaEditor';
 import { setStepMedia, SLIDE_STEP_TYPES } from './story/storyMediaEdit';
@@ -721,9 +722,12 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     geht nach dem Ausschnitt einer Folie von selbst weiter ("next"), hält an Fragen und Wahlen. Ohne Medien und ohne Odcinek: nichts.
   */
   const storyKey = [state.flow, state.step ?? '', visit, state.visited.length, state.ended ? 'e' : ''].join(':');
+  /** Das „Dalej" des laufenden Schrittes (auch wenn „Wstecz" einen früheren zeigt). */
+  const liveNext = useRef<(() => void) | null>(null);
+  const textSize = useTextSize(stage);
   const storyStage = useStoryStage({
     lib: cg?.lib ?? null, flow: running, node: state.ended ? undefined : current, visited: state.visited, story: restartOpen && story !== undefined ? { ...story, paused: true } : story, viewingPast: backBy !== 0,
-    stepKey: storyKey, resumable: !moved.current,
+    stepKey: storyKey, resumable: !moved.current, holds: lesson?.holds === true,
     onAdvance: (exit) => go(exit), entity: (r) => content.entity(content.resolve?.(r) ?? r), title: root.name
   });
 
@@ -767,18 +771,25 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
         label: chapterLabel(one) || t('cogitaLearnPath.flow.chapter', { n: i + 1 })
       }])) };
     } else if (current.type === 'show' || current.type === 'expand' || current.type === 'opening') {
-      step = { kind: 'show', flow: flowId, step: current.id, entity: of, title: titleOf };
+      step = { kind: 'show', flow: flowId, step: current.id, entity: of, title: titleOf, scene: storyStage.scene };
+    } else if (current.type === 'line') {
+      /* 2026-12-21 — ein gesprochener Satz: die Klasse sieht, wer was sagt (vorher stand auf ihren Geräten nichts). */
+      const who = typeof c.character === 'string' && c.character !== '' ? content.entity(content.resolve?.(c.character) ?? c.character) : null;
+      step = { kind: 'show', flow: flowId, step: current.id, entity: of, title: null, scene: { ...storyStage.scene, ...(who === null ? {} : { speaker: who.label }) } };
     } else {
       step = { kind: 'other', flow: flowId, step: current.id, type: current.type };
     }
     lesson.onStep(step);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lessonSig, lesson === undefined]);
+  const narrates = lesson !== undefined && storyStage.narrates;
+  useEffect(() => { lesson?.onNarrated?.(narrates); }, [narrates, lesson === undefined]); // eslint-disable-line react-hooks/exhaustive-deps
   const decidedAt = useRef(0);
   useEffect(() => {
     const d = lesson?.decide;
     if (d == null || d.at === decidedAt.current || current === undefined || current.id !== d.step) return;
     decidedAt.current = d.at;
+    if (d.next === true) { setBackBy(0); liveNext.current?.(); return; }
     if (current.type === 'question' && d.given !== undefined) {
       const card = askedCardOf(current, content.card);
       if (card === null) { go('right'); return; }
@@ -1770,9 +1781,9 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     return { label: W.progressOf(count.done, count.total), share: count.total === 0 ? 0 : count.done / count.total, review: false };
   })();
   const slideData = (() => { const raw = typeof current.config.of === 'string' ? current.config.of : ''; const id = raw === '' ? null : content.resolve?.(raw) ?? raw; return id === null || cg === null ? null : cg.lib.entity(id)?.data ?? null; })();
-  const head = (crumbs: readonly StoryCrumb[]) => (
+  const head = (crumbs: readonly StoryCrumb[], live = false) => (
     <>
-      <StoryHead W={W} back={backTarget} crumbs={crumbs} menu={menu}
+      <StoryHead W={W} back={backTarget} crumbs={crumbs} menu={menu} tools={<>{live && storyStage.bar}<ReadingMenu text={textSize} extras={live ? storyStage.extras : null} /></>}
         {...(pathNow.total > 0 || progress.review ? { progress } : {})} />
       {mediaOpen && mediaHere !== null && cg !== null && (
         <Modal title={t('cogitaStory.handMedia.menu')} onClose={() => setMediaOpen(false)}>
@@ -1793,16 +1804,12 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   );
 
   /* „Wstecz" und „Dalej" — auch für Tastatur und Wischen (`keys`). */
+  liveNext.current = nextAct;
   const canBack = past.length > backBy;
   const stepBack = () => setBackBy((b) => Math.min(past.length, b + 1));
   const stepForward = () => setBackBy((b) => Math.max(0, b - 1));
   keys.current = backBy > 0 ? { next: stepForward, back: canBack ? stepBack : null } : { next: nextAct ?? keyNext, back: canBack ? stepBack : null };
-  const controls = (forward: (() => void) | null) => (canBack || forward !== null) && (
-    <div className="cg-flow-controls" data-flow-controls="">
-      {canBack && <button type="button" className="wk-btn wk-btn-line cg-flow-back" onClick={stepBack} data-flow-back="">‹ {W.stepBack}</button>}
-      {forward !== null && <button type="button" className="wk-btn cg-flow-forward" onClick={forward} autoFocus data-flow-go="">{W.goOn} ›</button>}
-    </div>
-  );
+  const controls = (forward: (() => void) | null, live = false) => <StepControls back={canBack ? stepBack : null} forward={forward} countdown={live ? storyStage.countdown : null} />;
   const touch = {
     onTouchStart: (e: ReactTouchEvent) => { touchAt.current = e.touches.length === 1 && !noSwipe(e.target) ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; },
     onTouchEnd: (e: ReactTouchEvent) => {
@@ -1843,9 +1850,11 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
           <section className={`${lookClass} is-past`} data-flow-past={backBy} data-flow-step={r.state.step ?? ''}>
             {head(crumbsOf(r, pTitle, false))}
             <div className="cg-flow-step">
-              {pTitle !== null && <h2 className="cg-flow-step-title"><TexText text={pTitle} /></h2>}
-              <p className="cg-flow-past-note">{W.pastStep}</p>
-              {node === undefined ? null : <FeedbackPlace.Provider value={{ flow: r.state.flow, step: node.id }}>{pastBody(node, shownPast, r.state.item)}</FeedbackPlace.Provider>}
+              <div className="cg-flow-was">
+                {pTitle !== null && <h2 className="cg-flow-step-title"><TexText text={pTitle} /></h2>}
+                <p className="cg-flow-past-note">{W.pastStep}</p>
+                {node === undefined ? null : <FeedbackPlace.Provider value={{ flow: r.state.flow, step: node.id }}>{pastBody(node, shownPast, r.state.item)}</FeedbackPlace.Provider>}
+              </div>
               {controls(stepForward)}
             </div>
           </section>
@@ -1853,8 +1862,8 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
       })()}
       <section className={`${lookClass}${shownPast !== undefined ? ' is-behind' : ''}`} data-flow-running={running.id} data-flow-step={state.step ?? ''} data-flow-visited={state.visited.length} data-flow-depth={state.stack.length} data-flow-kept-done={posOf(running.id)?.done === true ? '1' : '0'} data-flow-kept-goals={posOf(running.id)?.goals?.length ?? 0}
         data-flow-trail={trail.length} {...(inDetour ? { 'data-flow-back-detour': trail[trail.length - 1].id } : {})}>
-        {head(crumbsOf(run, title, true))}
-        {storyStage.bar}
+        {head(crumbsOf(run, title, true), true)}
+        {storyStage.notes}
         {notice !== null && <p className="cg-muted" role="status" data-flow-returned="">{notice}</p>}
         <FeedbackPlace.Provider value={placeNow}>
         {lines.length > 0 && (
@@ -1871,7 +1880,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
             {storyStage.top}
             {body}
           </div>
-          {controls(nextAct)}
+          {controls(nextAct, true)}
         </div>
         </FeedbackPlace.Provider>
       </section>
@@ -1906,17 +1915,19 @@ function EndToClose({ onClose }: { onClose: () => void }) {
  * 2026-11-05 (Prompt 18) — DIE KOPFZEILE DES SPIELERS: „‹ Mapa" (woher er kam), die Brotkrumen (lange Namen gekürzt, ganz im
  * Hinweis), „⋯" mit „Od początku" und „Zapomnij postęp" (fragt nach); darunter der Fortschritt „4 z 14".
  */
-function StoryHead({ W, back, crumbs, menu, progress }: {
+function StoryHead({ W, back, crumbs, menu, tools, progress }: {
   W: ReturnType<typeof words>;
   back: { readonly label: string; readonly run: () => void; readonly detour?: string } | null;
   crumbs: readonly StoryCrumb[];
   menu: { readonly fromStart: () => void; readonly forget?: () => void; readonly slide?: { readonly label: string; readonly run: () => void }; readonly media?: { readonly label: string; readonly run: () => void }; readonly map?: () => void };
+  /** 2026-12-21 — in derselben Zeile: Lesen | Hören, Spielen und „Aa". */
+  tools?: ReactNode;
   progress?: { readonly label: string; readonly share: number; readonly review: boolean };
 }) {
   const box = useRef<HTMLDetailsElement | null>(null);
   const close = () => { if (box.current !== null) box.current.open = false; };
   return (
-    <header className="cg-story-head">
+    <header className="cg-story-head" data-crumbs={crumbs.length}>
       <div className="cg-story-headline">
         {back !== null && (
           <button type="button" className="wk-btn wk-btn-line cg-story-back" onClick={back.run} title={back.label}
@@ -1931,6 +1942,7 @@ function StoryHead({ W, back, crumbs, menu, progress }: {
             ))}
           </ol>
         </nav>
+        {tools}
         <details ref={box} className="cg-story-menu" data-flow-menu="">
           <summary aria-label={W.moreTools} title={W.moreTools}>⋯</summary>
           <div className="cg-story-menu-body">

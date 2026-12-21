@@ -289,7 +289,9 @@
     "streak": "Streak",
     "wrong": "Wrong answer",
     "firstWrong": "First wrong",
-    "wrongStreak": "Wrong in a row"
+    "wrongStreak": "Wrong in a row",
+    "partRight": "The right part",
+    "partWrong": "The wrong part"
   },
   "badge": {
     "first": "Fastest",
@@ -340,7 +342,8 @@
       "other": "Your streak of {count} ended"
     },
     "place": "Place {place} of {count}",
-    "others": "{right} of {count} answered right"
+    "others": "{right} of {count} answered right",
+    "partly": "Partly right: {percent}%"
   },
   "stats": {
     "place": "Place",

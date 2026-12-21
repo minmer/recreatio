@@ -13,6 +13,7 @@
  */
 import { t } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
+import type { Card } from './cardBasics';
 
 /**
  * 2026-12-07 — wie ein Bonus wächst: linear, logarithmisch (schnell am Anfang, dann flacher) oder exponentiell (langsam am
@@ -284,12 +285,37 @@ export interface Points {
   readonly firstWrong: number;
   readonly wrongStreak: number;
   readonly correct: boolean;
+  /** 2026-12-21 — eine teils richtige Antwort: der richtige Teil (0 … 1, ausschliesslich). */
+  readonly share?: number;
+}
+
+/**
+ * 2026-12-21 (Eigentümer: „so viel richtig war, so viel gibt Punkte") — DER RICHTIGE TEIL EINER ANTWORT für die Punkte (0 … 1).
+ * <code>
+ *   mehrere wählen   (richtig gewählte − falsch gewählte) / richtige — wer alles ankreuzt oder nichts, bekommt nichts
+ *   Lücken, Paare, Reihenfolge, Bauen, Lektüre   der Anteil, den `check.ts` rechnet
+ *   eine wählen, wahr/falsch, Text, Zahl, Datum   ganz oder gar nicht (ein ähnliches Wort ist keine halbe Antwort)
+ * </code>
+ */
+export function creditOf(card: Pick<Card, 'answer'>, given: unknown, correctness: number): number {
+  if (correctness >= 0.999) return correctness;
+  const a = card.answer;
+  if (a.form === 'many') {
+    if (!Array.isArray(given) || a.correct.length === 0) return 0;
+    const chosen = [...new Set(given)];
+    const right = chosen.filter((i) => a.correct.includes(i as number)).length;
+    return Math.max(0, (right - (chosen.length - right)) / a.correct.length);
+  }
+  return a.form === 'one' || a.form === 'truefalse' || a.form === 'text' || a.form === 'number' || a.form === 'date' || a.form === 'flash' ? 0 : Math.max(0, Math.min(1, correctness));
 }
 
 /**
  * EINE RUNDE ZÄHLEN. `history`: je Teilnehmer die früheren Runden, die
  * jüngste zuerst (richtig/falsch) — daraus die Serien. `roundStart`: wann die
  * Frage kam; die Uhr des Bonus läuft ab da oder ab der ersten Antwort.
+ *
+ * 2026-12-21 — TEILS RICHTIG (`correctness` zwischen 0 und 1, `creditOf`): der richtige Teil bekommt seinen Anteil der Punkte und des
+ * Zeitbonus, der falsche Teil seinen Anteil der Abzüge. Serie und „wer zuerst" gibt es nur für eine ganz richtige Antwort.
  */
 export function scoreRound(rules: LiveRules, answers: readonly RoundAnswer[], roundStart: number, history: (participant: string) => readonly boolean[], correctAt = 0.999): Map<string, Points> {
   const out = new Map<string, Points>();
@@ -303,6 +329,8 @@ export function scoreRound(rules: LiveRules, answers: readonly RoundAnswer[], ro
   for (const one of sorted) {
     if (out.has(one.participant)) continue;
     const correct = one.correctness >= correctAt;
+    /** Der richtige Teil: ganz (1), teils, nichts (0). */
+    const share = correct ? 1 : Number.isFinite(one.correctness) ? Math.max(0, Math.min(1, one.correctness)) : 0;
     const past = history(one.participant);
     const streakBefore = past.findIndex((x) => !x) === -1 ? past.length : past.findIndex((x) => !x);
     const wrongBefore = past.findIndex((x) => x) === -1 ? past.length : past.findIndex((x) => x);
@@ -321,22 +349,24 @@ export function scoreRound(rules: LiveRules, answers: readonly RoundAnswer[], ro
     let wrong = 0;
     let firstWrong = 0;
     let wrongStreak = 0;
-    if (correct) {
-      base = s.baseCorrect;
+    if (share > 0) {
+      base = Math.round(s.baseCorrect * share);
       if (rules.bonusTimer.enabled && rules.speedBonus.enabled && rules.speedBonus.maxPoints > 0) {
         const start = rules.bonusTimer.startMode === 'first_answer' ? firstAt : roundStart;
         /* Am Anfang des Fensters (Frage oder erste Antwort) der volle Bonus, am Ende und danach nichts, dazwischen nach der Kurve des verbleibenden Anteils. */
         const end = start + Math.max(TIME_MIN, rules.bonusTimer.seconds) * 1000;
-        if (one.at < end) speed = Math.round(rules.speedBonus.maxPoints * grow(rules.speedBonus.growth, (end - one.at) / Math.max(1, end - start)));
+        if (one.at < end) speed = Math.round(share * rules.speedBonus.maxPoints * grow(rules.speedBonus.growth, (end - one.at) / Math.max(1, end - start)));
       }
-      streak = streakValue(s.streakBaseBonus, streakBefore + 1, s.streakLimit, s.streakGrowth);
-    } else {
-      wrong = s.wrongAnswerPenalty;
-      firstWrong = (s.firstWrongPenaltyMode === 'first_overall_answer' && isFirst) || (s.firstWrongPenaltyMode === 'first_wrong' && isFirstWrong) ? s.firstWrongPenalty : 0;
-      wrongStreak = streakValue(s.wrongStreakBasePenalty, wrongBefore + 1, s.wrongStreakLimit, s.wrongStreakGrowth);
+      if (correct) streak = streakValue(s.streakBaseBonus, streakBefore + 1, s.streakLimit, s.streakGrowth);
+    }
+    if (!correct) {
+      const missed = 1 - share;
+      wrong = Math.round(missed * s.wrongAnswerPenalty);
+      firstWrong = Math.round(missed * ((s.firstWrongPenaltyMode === 'first_overall_answer' && isFirst) || (s.firstWrongPenaltyMode === 'first_wrong' && isFirstWrong) ? s.firstWrongPenalty : 0));
+      wrongStreak = Math.round(missed * streakValue(s.wrongStreakBasePenalty, wrongBefore + 1, s.wrongStreakLimit, s.wrongStreakGrowth));
     }
     const total = Math.max(-500_000, Math.min(500_000, base + first + speed + streak - wrong - firstWrong - wrongStreak));
-    out.set(one.participant, { total, base, first, speed, streak, wrong, firstWrong, wrongStreak, correct });
+    out.set(one.participant, { total, base, first, speed, streak, wrong, firstWrong, wrongStreak, correct, ...(share > 0 && !correct ? { share } : {}) });
   }
   return out;
 }
@@ -381,6 +411,7 @@ export function describeRules(rules: LiveRules, mode: SessionMode = 'simultaneou
     rules.scoring.streakBaseBonus > 0 ? t(`${R}.streakBonus`, { points: rules.scoring.streakBaseBonus }) : ''
   ].join('');
   lines.push(t(`${R}.correct`, { points: rules.scoring.baseCorrect, more: plus }));
+  lines.push(t(`${R}.partly`));
   if (rules.scoring.wrongAnswerPenalty > 0 || rules.scoring.firstWrongPenalty > 0 || rules.scoring.wrongStreakBasePenalty > 0) {
     const minus = [
       rules.scoring.firstWrongPenalty > 0 ? t(`${R}.firstWrong`, { points: rules.scoring.firstWrongPenalty }) : '',

@@ -17,6 +17,7 @@
  * </code>
  */
 
+import { readTogether, type Together } from './lesson/together';
 import type { SessionKind } from './live';
 
 /** Die Arten, die das Formular der Sitzungen anbietet (Zawody, Zadanie, die geführte Stunde und Einheiten haben ihren eigenen Eingang). */
@@ -36,6 +37,8 @@ export interface SessionDraft {
   readonly revision: string;
   readonly flow: string;
   readonly rules: string;
+  /** 2026-12-21 — bei einer Stunde: Uhr und Weitergehen (`lesson/together.ts`); fehlt: die Vorgabe. */
+  readonly together?: Together;
 }
 
 /** Die Vorlage der Regeln, wenn keine gewählt ist (wie bisher im Formular). */
@@ -109,7 +112,9 @@ export function readDraft(raw: unknown): SessionDraft | null {
   const o = raw as Record<string, unknown>;
   const kind = KINDS.find((k) => k === o.kind);
   if (kind === undefined) return null;
+  const together = readTogether(o.together);
   return {
+    ...(together === undefined ? {} : { together }),
     kind, title: str(o.title).slice(0, 120), classId: str(o.classId).toLowerCase(), areaId: str(o.areaId),
     link: o.link === true, code: o.code === true, start: o.start === 'later' ? 'later' : 'now', until: str(o.until),
     revision: str(o.revision), flow: str(o.flow), rules: str(o.rules) || DEFAULT_PRESET
@@ -129,5 +134,6 @@ export function draftJson(d: SessionDraft): Record<string, unknown> {
   if (d.revision !== '') out.revision = d.revision;
   if (d.flow !== '') out.flow = d.flow;
   if (d.rules !== DEFAULT_PRESET) out.rules = d.rules;
+  if (d.kind === 'lesson' && d.together !== undefined) out.together = d.together;
   return out;
 }

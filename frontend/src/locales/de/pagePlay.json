@@ -1,0 +1,38 @@
+{
+  "part": {
+    "label": "Vorbereitete Live-Sitzung",
+    "use": "Eine vorbereitete Fragenrunde: Besucher spielen allein (ohne Konto) oder laden eine Gruppe per QR-Code ein.",
+    "exTitle": "Schnelles Quiz",
+    "revision": "Welche Fragen",
+    "revisionNone": "alle Fragen der Wissensbasis",
+    "count": "Anzahl der Fragen",
+    "order": "Reihenfolge (shuffled = gemischt, fixed = fest)",
+    "orderHint": "shuffled = jedes Mal zufällig, fixed = wie in der Wiederholung",
+    "seconds": "Sekunden pro Frage",
+    "secondsHint": "0 = keine Uhr",
+    "penalty": "Punktabzug für eine falsche Antwort",
+    "modes": "Wer spielen kann (both, alone oder group)",
+    "modesHint": "both = allein und mit Gruppe",
+    "shows": "Vorbereitete Sitzung, {count} Fragen"
+  },
+  "view": {
+    "summary": "{count} Fragen, je {seconds} Sekunden (0 = keine Uhr).",
+    "none": "Für diese Sitzung gibt es noch keine Fragen.",
+    "alone": "Allein spielen",
+    "group": "Gruppe einladen",
+    "creating": "Wird erstellt …",
+    "failed": "Die Sitzung konnte nicht erstellt werden.",
+    "needsSignIn": "Eine Gruppe einzuladen geht vorerst nur mit Anmeldung.",
+    "defaultTitle": "Live-Fragen",
+    "of": "Frage {n} von {all}",
+    "seconds": "{count} s",
+    "points": "{points} Punkte",
+    "gain": "Diese Frage: {points} Punkte",
+    "next": "Weiter",
+    "finish": "Beenden",
+    "total": "Du hast {points} Punkte erreicht",
+    "rightOf": "{right} von {all} richtig beantwortet",
+    "again": "Nochmal spielen",
+    "back": "Zurück"
+  }
+}

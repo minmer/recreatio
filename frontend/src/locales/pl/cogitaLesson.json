@@ -301,5 +301,33 @@
     "working": "Chwileczkę…",
     "noWrite": "Tylko ktoś, kto pisze w tej bazie, może zmienić, co widzi klasa.",
     "noParts": "Ten plan nie ma części lekcji."
+  },
+  "together": {
+    "title": "Jak historia idzie dalej",
+    "timer": "Czas na każde pytanie",
+    "seconds": "Sekundy na odpowiedź",
+    "auto": "Przechodź dalej automatycznie",
+    "slides": "Slajdy przechodzą dalej",
+    "slidesReading": "po czasie na przeczytanie (albo gdy narrator skończy)",
+    "slidesFixed": "po stałym czasie",
+    "slide": "Sekundy na slajd",
+    "answer": "Ile sekund widać odpowiedź",
+    "says": "Wszyscy widzą ten sam slajd i nie mogą iść dalej ani wstecz. Historię prowadzi odpowiedź wybrana najczęściej; przy remisie albo bez odpowiedzi decyduje los. Bez „automatycznie” to ty naciskasz „Dalej”.",
+    "left": "jeszcze {seconds} s",
+    "nextIn": "Dalej za {seconds} s",
+    "held": "Wstrzymane",
+    "hold": "Wstrzymaj",
+    "resume": "Wznów",
+    "narrated": "Pójdzie dalej, gdy narrator skończy",
+    "waits": "Idzie dalej samo",
+    "goes": {
+      "most": "Historia idzie dalej z odpowiedzią:",
+      "tie": "Remis – wylosowano:",
+      "none": "Brak odpowiedzi – wylosowano:"
+    },
+    "lot": {
+      "tie": "Remis – wylosowano.",
+      "none": "Brak głosów – wylosowano."
+    }
   }
 }

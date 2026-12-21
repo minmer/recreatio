@@ -161,6 +161,30 @@ export const clipLength = (clip: StepSound['clip'], duration: number | null): nu
   return end === null ? null : Math.max(0, end - clip.from);
 };
 
+/**
+ * 2026-12-21 — DARF DIE NÄCHSTE SEITE SCHON KOMMEN, während der Ausschnitt noch ausklingt? Ja, wenn über `exit` auf jeden Fall ein
+ * gezeigter Schritt folgt (auch hinter Bedingungen und Werten) — nicht das Ende: das schliesst den Spieler und schnitte den Ton ab.
+ */
+export function turnsEarly(graph: { readonly nodes: readonly Pick<GraphNode, 'id' | 'type'>[]; readonly edges: readonly { readonly from: string; readonly out: string; readonly to: string }[] }, from: string, exit: string): boolean {
+  const shown = (id: string | undefined, depth: number): boolean => {
+    const n = id === undefined ? undefined : graph.nodes.find((x) => x.id === id);
+    if (n === undefined || n.type === 'end' || depth > 12) return false;
+    if (SHOWN_TYPES.has(n.type)) return true;
+    const outs = graph.edges.filter((e) => e.from === n.id);
+    return outs.length > 0 && outs.every((e) => shown(e.to, depth + 1));
+  };
+  return shown(graph.edges.find((e) => e.from === from && e.out === exit)?.to, 0);
+}
+
+const SHOWN_TYPES: ReadonlySet<string> = new Set(['show', 'expand', 'opening', 'question', 'choice', 'chapters', 'line', 'detour', 'scene', 'review']);
+
+/** Sekunden (gehörte Zeit, aufgerundet), bis es von selbst weitergeht — `null`: die Länge ist unbekannt. `early`: die nächste Seite kommt `lead` Sekunden vor dem Ende, sonst nach der Pause. */
+export function secondsToNext(length: number | null, second: number, rate: number, early: boolean, lead: number, pause: number): number | null {
+  if (length === null) return null;
+  const left = Math.max(0, length - second) / (rate > 0 ? rate : 1);
+  return Math.max(0, Math.ceil(early ? left - lead : left + pauseOf(pause)));
+}
+
 /** „10 s zurück" (nie vor den Anfang). */
 export const back10 = (second: number): number => Math.max(0, second - 10);
 

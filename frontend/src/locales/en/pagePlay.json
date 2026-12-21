@@ -1,0 +1,38 @@
+{
+  "part": {
+    "label": "Prepared live session",
+    "use": "A prepared round of questions: visitors play alone (no account needed) or invite a group with a QR code.",
+    "exTitle": "Quick quiz",
+    "revision": "Which questions",
+    "revisionNone": "all questions of the knowledge base",
+    "count": "Number of questions",
+    "order": "Order (shuffled or fixed)",
+    "orderHint": "shuffled = random each time, fixed = as in the revision",
+    "seconds": "Seconds per question",
+    "secondsHint": "0 = no clock",
+    "penalty": "Points lost for a wrong answer",
+    "modes": "Who can play (both, alone or group)",
+    "modesHint": "both = alone and with a group",
+    "shows": "Prepared session, {count} questions"
+  },
+  "view": {
+    "summary": "{count} questions, {seconds} seconds each (0 = no clock).",
+    "none": "There are no questions for this session yet.",
+    "alone": "Play alone",
+    "group": "Invite a group",
+    "creating": "Creating…",
+    "failed": "The session could not be created.",
+    "needsSignIn": "Inviting a group needs signing in for now.",
+    "defaultTitle": "Live questions",
+    "of": "Question {n} of {all}",
+    "seconds": "{count} s",
+    "points": "{points} points",
+    "gain": "This question: {points} points",
+    "next": "Next",
+    "finish": "Finish",
+    "total": "You scored {points} points",
+    "rightOf": "{right} of {all} answered correctly",
+    "again": "Play again",
+    "back": "Back"
+  }
+}
