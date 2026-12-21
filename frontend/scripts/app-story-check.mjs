@@ -192,6 +192,29 @@ check('a unit whose story is done lies in the valley (knowness 1); the rest as b
   check('A: resuming restores the step and the visited steps', [r1.state.step, r1.state.visited], ['n2', ['n1', 'n2']]);
   const r2 = RS.startRun(flow, { at: 'gone', visited: ['n1', 'gone'] }, ctx);
   check('A: a stored step that no longer exists resumes at the first step not yet visited', [r2.state.step, r2.state.visited], ['n2', ['n1', 'n2']]);
+
+  // Both entry paths matter: a remembered answer and an onRight.skip emitted during this run.
+  const quiz = { ...flow, start: 'a', graph: {
+    nodes: [
+      { id: 'a', type: 'question', config: { of: 'qa', onRight: { skip: ['intro', 'qb'] } } },
+      { id: 'intro', type: 'show', config: {} },
+      { id: 'b', type: 'question', config: { of: 'qb' } },
+      { id: 'done', type: 'end', config: {} }
+    ],
+    edges: [
+      { from: 'a', out: 'right', to: 'intro' }, { from: 'intro', out: 'next', to: 'b' },
+      { from: 'b', out: 'right', to: 'done' }
+    ]
+  } };
+  const known = { ...ctx, skip: () => true };
+  const story = { ...known, askAllQuestions: true };
+  const first = RS.startRun(quiz, {}, story).state;
+  check('story asks a known question on replay', first.step, 'a');
+  check('story asks a known question on resume', RS.startRun(quiz, { at: 'b' }, story).state.step, 'b');
+  const next = FL.answerStep(quiz, first, { score: 1, correct: true }, story);
+  check('right answer may skip a slide but never the next story question', [next.step, next.ended], ['b', false]);
+  check('an episode also protects questions when opened directly', RS.startRun({ ...quiz, use: 'episode' }, {}, known).state.step, 'a');
+  check('a standalone drill may still skip a known card', RS.startRun({ ...quiz, look: 'flashcards' }, {}, known).state.step, 'intro');
 }
 
 await rm(workspace, { recursive: true, force: true });

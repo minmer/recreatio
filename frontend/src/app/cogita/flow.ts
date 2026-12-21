@@ -464,6 +464,8 @@ export interface PlayContext {
   readonly flows: (id: string) => Flow | undefined;
   readonly members: (collectionOrKind: string) => readonly string[];
   readonly limits?: (value: string) => ValueLimit;
+  /** In stories the learner answers every question on the chosen branch, even on a replay. */
+  readonly askAllQuestions?: boolean;
   /**
    * 2026-11-04 (Prompt 10) — DIE REGEL DES SPIELERS: eine Frage, die der Lernende schon kann, wird still übersprungen —
    * über ihren Ausgang „dobrze", ohne Antwort und ohne den Plan der Karte zu ändern (`flowAsk.ts`).
@@ -513,13 +515,15 @@ function enter(flow: Flow, state: FlowState, to: string | null, ctx: PlayContext
     return enter(flow, here, next, ctx, guard + 1);
   }
 
+  const keepQuestion = (node.type === 'question' || (node.type === 'scene' && c.question === true))
+    && (ctx.askAllQuestions === true || flow.use === 'episode' || flow.unit !== undefined);
   /* 2026-11-20 — nach einer richtigen Antwort übersprungen ("onRight.skip": der Schritt oder der Eintrag, den er zeigt). */
-  if ((here.skipped?.length ?? 0) > 0 && (here.skipped!.includes(to) || (typeof c.of === 'string' && here.skipped!.includes(c.of)))) {
+  if (!keepQuestion && (here.skipped?.length ?? 0) > 0 && (here.skipped!.includes(to) || (typeof c.of === 'string' && here.skipped!.includes(c.of)))) {
     if (SKIPPABLE.has(node.type)) return enter(flow, here, follow(flow, to, 'next'), ctx, guard + 1);
     if (node.type === 'question') return enter(flow, here, follow(flow, to, 'right'), ctx, guard + 1);
   }
   /* Ein zweiter Versuch (retry) wird nie still übersprungen. */
-  if (node.type === 'question' && (here.tries?.[to] ?? 0) === 0 && ctx.skip?.(node, here) === true) return enter(flow, here, follow(flow, to, 'right'), ctx, guard + 1);
+  if (!keepQuestion && node.type === 'question' && (here.tries?.[to] ?? 0) === 0 && ctx.skip?.(node, here) === true) return enter(flow, here, follow(flow, to, 'right'), ctx, guard + 1);
   /*
     2026-11-10 (Eigentümer: „kein leerer Entscheidungsfolie") — EIN SCHRITT, DER SICH ERÜBRIGT:
       skipWhen  eine Bedingung an einem Schritt mit nur einem Ausgang „dalej" (show, opening, line, scene ohne Frage): gilt sie, geht
