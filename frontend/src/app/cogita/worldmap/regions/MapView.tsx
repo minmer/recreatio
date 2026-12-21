@@ -858,10 +858,20 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   /** Point 6: a tower not yet conquered shows its prerequisites bar in the tooltip. */
   const prereqHint = (r: RgTarget): Prereq | undefined => (r.kind === 'walker' ? (() => { const st = layers.stories.find((x) => x.id === r.id); return (st === undefined ? null : waitsOf(st)) ?? undefined; })()
     : r.kind === 'tower' && !conquered(r.id) ? prereqOf(needsOf(r.id), conquered) : undefined);
-  /* The tooltip follows what is under the pointer through the switch (hysteresis TIP_HOLD_MS; a tap switches at once). */
+  /** In a picker, name only what a click would open or toggle at the current level. */
+  const pickHintText = (r: RgTarget): string | null => {
+    if (r.kind === 'region' || r.kind === 'hub') {
+      const region = map.nodes.get(r.key);
+      return region === undefined ? null : regionName(region);
+    }
+    if (r.kind === 'tower' && p.intercept?.place !== undefined) return nameOf(r.id);
+    if (r.kind === 'lane' && p.intercept?.section !== undefined) return hintText(r);
+    return null;
+  };
+  /* The tooltip follows what is under the pointer through the switch (hysteresis TIP_HOLD_MS; taps and picks switch at once). */
   const showHint = (tg: RgTarget | null, box: ScreenBox | null, now = false) => {
     const r = tg === null ? null : resolve(tg);
-    const text = r === null ? null : hintText(r);
+    const text = r === null ? null : p.intercept == null ? hintText(r) : pickHintText(r);
     const key = r === null || text === null || box === null ? '' : tipKey(r);
     window.clearTimeout(tipWait.current);
     const o = now ? { shown: tip.current.force(key), wait: 0 } : tip.current.offer(key, performance.now());
@@ -869,6 +879,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     if (o.shown === '' || r === null || text === null || box === null) { if (hintRef.current !== null) setHint(null); return; }
     const was = hintRef.current;
     if (was !== null && sameTarget(was.target, r)) return;
+    if (p.intercept != null) { setHint({ target: r, box, text }); return; }
     const lose = loseOf(r), pq = prereqHint(r);
     setHint({ target: r, box, text, ...(shareOf(r) === undefined ? {} : { share: shareOf(r)! }), ...(lose === undefined ? {} : { lose }), ...(pq === undefined ? {} : { prereq: pq }) });
   };
@@ -971,7 +982,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     }
   };
   pointAt.current = (tg, box, how) => {
-    if (how === 'hover') { if (p.intercept == null) showHint(tg, box); return; }
+    if (how === 'hover') { showHint(tg, box, p.intercept != null); return; }
     window.clearTimeout(tipWait.current);
     /* An open sheet folds first (a tap on the map is the way to put it away); the next tap acts. */
     if (sheetOpenRef.current && p.intercept == null) { collapseSheet(); return; }
