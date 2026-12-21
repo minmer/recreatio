@@ -74,7 +74,7 @@ public static class ImportCheck
     }
 
     /// <summary>Was das Skript bekommt: <c>{format, lang, document, base?}</c> — das Dokument als Text oder als Wert.</summary>
-    public static string InputOf(string format, string documentJson, string? baseJson, string lang, string? textsJson = null, string? packageFilesJson = null, double? run = null)
+    public static string InputOf(string format, string documentJson, string? baseJson, string lang, string? textsJson = null, string? packageFilesJson = null, double? run = null, string? labTextsJson = null)
     {
         var sb = new StringBuilder(documentJson.Length + (baseJson?.Length ?? 0) + (textsJson?.Length ?? 0) + 128);
         sb.Append("{\"format\":").Append(JsonSerializer.Serialize(format))
@@ -87,6 +87,8 @@ public static class ImportCheck
         if (packageFilesJson is not null) sb.Append(",\"packageFiles\":").Append(packageFilesJson);
         /* 2026-12-20 — every scene of the document run for so many seconds (cogita/sceneRuns.ts). */
         if (run is > 0) sb.Append(",\"run\":").Append(Math.Min(run.Value, 120).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        /* 2026-12-21 — the texts its text labs name (AiMcp.LabTexts.cs). */
+        if (labTextsJson is not null) sb.Append(",\"labTexts\":").Append(labTextsJson);
         return sb.Append('}').ToString();
     }
 
@@ -98,12 +100,12 @@ public static class ImportCheck
     /// <paramref name="baseJson"/> die Abschrift einer Baza wiedzy (nur für <c>knowledge-base</c>, <c>knowledge-forms</c>).
     /// Zurück kommt das JSON von <c>ImportCheck</c> (frontend/src/app/importCheck/check.ts). Ohne Datenbank, ohne Netz.
     /// </summary>
-    public static async Task<Outcome> RunAsync(string format, string documentJson, string? baseJson, string lang, CancellationToken ct, string? textsJson = null, string? packageFilesJson = null, double? run = null)
+    public static async Task<Outcome> RunAsync(string format, string documentJson, string? baseJson, string lang, CancellationToken ct, string? textsJson = null, string? packageFilesJson = null, double? run = null, string? labTextsJson = null)
     {
         lang = LanguageOf(lang);
         var locales = Locales.Value;
         var dicts = $"{{\"{lang}\":{locales[lang]}{(lang == "en" ? "" : $",\"en\":{locales["en"]}")}}}";
-        return await InvokeAsync("recreatioImportCheck", () => InputOf(format, documentJson, baseJson, lang, textsJson, packageFilesJson, run), dicts, ct);
+        return await InvokeAsync("recreatioImportCheck", () => InputOf(format, documentJson, baseJson, lang, textsJson, packageFilesJson, run, labTextsJson), dicts, ct);
     }
 
     /// <summary>
@@ -113,12 +115,13 @@ public static class ImportCheck
     /// 2026-12-11 (Schichten) — <paramref name="mediaJson"/>: <c>{"&lt;Medien-Dokument&gt;": "ok" | "missing"}</c>, was der Dienst über die
     /// Dateizeilen weiss (<c>AiMcpTools.MediaStatesAsync</c>); fehlt es, gilt ein Medium mit Datei als da.
     /// </summary>
-    public static Task<Outcome> RunWorldChecksAsync(string baseJson, string lang, CancellationToken ct, string? mediaJson = null)
+    public static Task<Outcome> RunWorldChecksAsync(string baseJson, string lang, CancellationToken ct, string? mediaJson = null, string? labTextsJson = null)
     {
         lang = LanguageOf(lang);
         var dicts = $"{{{string.Join(",", Languages.Select(l => $"\"{l}\":{Locales.Value[l]}"))}}}";
         var media = mediaJson is null ? "" : $",\"media\":{mediaJson}";
-        return InvokeAsync("recreatioWorldChecks", () => $"{{\"lang\":{JsonSerializer.Serialize(lang)},\"base\":{baseJson}{media}}}", dicts, ct);
+        var texts = labTextsJson is null ? "" : $",\"labTexts\":{labTextsJson}";
+        return InvokeAsync("recreatioWorldChecks", () => $"{{\"lang\":{JsonSerializer.Serialize(lang)},\"base\":{baseJson}{media}{texts}}}", dicts, ct);
     }
 
     /// <summary>

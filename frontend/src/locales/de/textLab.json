@@ -16,7 +16,13 @@
     "offer": "offer.{key}: der Baukasten hat kein \"{id}\"",
     "binding": "structures: der Baukasten hat keine Struktur \"{id}\"",
     "bindingText": "structures: \"{id}\" wird über einem Text \"{text}\" gebaut, den die Szene nicht zeigt",
-    "category": "Abschnitt \"{id}\": der Baukasten hat keine Kategorie \"{cat}\""
+    "category": "Abschnitt \"{id}\": der Baukasten hat keine Kategorie \"{cat}\"",
+    "by": "Ebene „{id}“: \"by\" ist \"word\" (nach dem Wörterbuch \"forms\") oder \"form\" (wie geschrieben), nicht „{by}“",
+    "forms": "\"forms\" ist eine Liste von Wörtern mit ihren Formen: {\"Glocke\": [\"Glocken\"]}",
+    "formsList": "forms: „{word}“ braucht eine Liste von Formen: [\"…\", \"…\"]",
+    "formOne": "forms: „{form}“ (unter „{word}“) ist nicht ein einziges Wort",
+    "formTwice": "forms: „{form}“ steht unter „{a}“ und unter „{b}“ — eine Form gehört zu einem Wort",
+    "formsMore": "forms: und {n} weitere"
   },
   "loading": "Die Texte werden geholt …",
   "lost": "Diese Texte sind hier nicht lesbar: {texts}. Öffne die Bibliothek, in der sie stehen, oder frag, wer die Aufgabe gemacht hat.",
@@ -48,5 +54,6 @@
   "level": "Stufe {n}: ziehen oder Pfeiltasten",
   "unstack": "„{words}“ herausnehmen",
   "up": "Nach oben",
-  "down": "Nach unten"
+  "down": "Nach unten",
+  "byWord": "Formen eines Wortes zählen zusammen."
 }

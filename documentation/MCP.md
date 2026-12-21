@@ -328,6 +328,13 @@ Interactive stories and audiobooks as episodes played through a flow ([cogita-st
   `mistakeTag.*` or map line findings.
 - Needs the API deploy (regenerated `ImportCheck.js`, `ImportCheck.locales.json`, `ImportFormats.json`, `AiMcp*.cs`). No migration.
 
+## Texts of a text lab in the checks (2026-12-21)
+
+- `check_import`, `check_drawing` and `get_world_checks` read the places a scene names (`"world": {"texts": [{"work", "loc"}]}`) out of the
+  collections of this access (`AiMcp.LabTexts.cs`, located as `read_text` does, at most 40 per call) and try segments, goal and solution on
+  them. Not shared, unreadable or not there: named with the reason, the solution is not judged.
+- Needs the API deploy. No migration.
+
 ## Snapshot state (2026-12-06)
 
 - **Built without the owner doing anything:** right after a collection is created (`ensureAiSnapshot`, up to four tries),

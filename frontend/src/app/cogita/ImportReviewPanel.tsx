@@ -20,6 +20,8 @@ import type { CogitaLibrary } from './store';
 import type { LayerMedia } from './layers/layerChecks';
 import { TexText } from '../ui/tex/Tex';
 import { MessageList } from '../ui/MessageList';
+import { textsHeld } from '../pages/motion/text/textSources';
+import { readTextsOf, readTextsOfBase } from './readTexts';
 import { CogitaContext } from './ui';
 import { crossCheckFor, crossUses, incomingLinksFor, incomingText, withWorlds, type CrossCheck } from './worldsImport';
 
@@ -81,10 +83,21 @@ export function useImportReview(lib: CogitaLibrary, media?: LayerMedia): {
     return one;
   };
   const decisionsFor = (doc: unknown): Decisions | null => (review !== null && review.doc === doc ? review.decisions : null);
+  /* 2026-12-21 — the texts of the document's text labs, out of the Library, once per document and state: then the plan is made again
+     (`textsHeld`). Read from the plan: there the names of works are already those the questions will carry. */
+  const textsAsked = useRef(new WeakMap<object, number>());
+  const askTexts = (doc: unknown, plan: ImportPlan): void => {
+    if (typeof doc !== 'object' || doc === null || textsAsked.current.get(doc) === lib.revision) return;
+    textsAsked.current.set(doc, lib.revision);
+    const before = textsHeld();
+    const planned = [...plan.entities.map((e) => e.data.drawing), ...plan.docs.filter((d) => d.kind === 'graphic').map((d) => d.data.drawing)];
+    void Promise.all([readTextsOf(lib.markupLook, planned), readTextsOfBase(lib)]).then(() => { if (textsHeld() !== before) setCrossTick((n) => n + 1); });
+  };
   const preview = (doc: unknown, extra = true): JsonPreview | { error: string } => {
     const one = session(doc);
     const plan = one.plan();
     if ('error' in plan) return plan;
+    askTexts(doc, plan);
     const changes = one.changes();
     const changed = new Set(changes.filter((c) => !c.isNew).map((c) => c.targetId));
     const cross = crossOf(doc, plan);

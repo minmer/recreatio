@@ -102,7 +102,8 @@ public sealed partial class AiMcpTools
         var p = KnowledgeBaseFor(o, collection)
             ?? throw new McpException("not_found: no knowledge base given — several (or none) are authorized. Give collection (see list_collections).");
         var media = await MediaStatesAsync(db, p, cancellationToken);
-        return await WorldChecksFor(p, weight, code, entity, offset, limit, language, cancellationToken, media);
+        return await WorldChecksFor(p, weight, code, entity, offset, limit, language, cancellationToken, media,
+            () => LabTextsJsonAsync(o, LabTextNeeds(p.Items.Select(x => x.Data.ValueKind == JsonValueKind.Object && x.Data.TryGetProperty("drawing", out var _) ? x.Data.GetRawText() : null).Append(GraphicsOf(p))), cancellationToken));
     }
 
     /// <summary>
@@ -153,7 +154,7 @@ public sealed partial class AiMcpTools
     /// <param name="media">2026-12-11 — der Zustand der Dateien je Medien-Dokument (<see cref="MediaStatesAsync"/>); nur wenn der Dienst selbst rechnet.</param>
     public static async Task<WorldChecksResult> WorldChecksFor(AiAccess.Snapshot p, string? weight = null, string? code = null, string? entity = null,
         int offset = 0, int limit = WorldChecksDefault, string? language = null, CancellationToken cancellationToken = default,
-        IReadOnlyDictionary<string, string>? media = null)
+        IReadOnlyDictionary<string, string>? media = null, Func<Task<string?>>? labTexts = null)
     {
         var mediaJson = media is null || media.Count == 0 ? null : JsonSerializer.Serialize(media);
         var lang = ImportCheck.LanguageOf(language);
@@ -177,6 +178,8 @@ public sealed partial class AiMcpTools
         else
         {
             ImportCheck.Outcome outcome;
+            /* read here, while this access is open (the calculation below may outlive the request) */
+            var labTextsJson = labTexts is null ? null : await labTexts();
             /* 2026-11-22 — dieselbe Abschrift in derselben Sprache rechnet nur EINMAL zugleich: wer währenddessen fragt, wartet auf
                dieselbe Rechnung (sonst legt jede gleichzeitige Anfrage ihre eigene Maschine mit der ganzen Baza in den Speicher). */
             var run = WorldChecksRunning.GetOrAdd(key, k => new Lazy<Task<ImportCheck.Outcome>>(async () =>
@@ -185,7 +188,7 @@ public sealed partial class AiMcpTools
                 {
                     var baseJson = ImportCheck.BaseJsonOf(p);
                     if (baseJson.Length > WorldChecksServerMaxChars) throw new McpException(NoChecksMessage(p, failedInBrowser));
-                    return await ImportCheck.RunWorldChecksAsync(baseJson, lang, CancellationToken.None, mediaJson);
+                    return await ImportCheck.RunWorldChecksAsync(baseJson, lang, CancellationToken.None, mediaJson, labTextsJson);
                 }
                 finally { WorldChecksRunning.TryRemove(k, out var _); }
             }));

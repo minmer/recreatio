@@ -21,6 +21,7 @@ import type { Thing } from '../liveThings';
 import type { MarkStatus } from './marks';
 import type { SceneRun } from './run';
 import { colorOf, flowLook, FLOW, numberText, rangeOf, widthOf } from './visual';
+import type { Spot } from './wordLayout';
 
 /** Where the scene stands in the drawing: a point of the world → the drawing, and how long a world unit is. */
 export interface ScenePlace {
@@ -145,6 +146,10 @@ function badge(p: Paper, key: string, status: MarkStatus | null, x: number, y: n
       : `M${r2(x - k * 0.7)} ${r2(y)} L${r2(x + k * 0.7)} ${r2(y)}`);
 }
 
+/** The middle of a pill that stands at its spot — its words may have changed since (a running number). */
+const pillX = (at: Spot, words: string, size: number): number =>
+  at.dx + (at.anchor === 'middle' ? 0 : (at.anchor === 'start' ? 1 : -1) * (words.length * size * 0.58 + size * 0.9) / 2);
+
 /* -- an element ------------------------------------------------------------------------------------------------------- */
 
 export function drawElement(g: Element, scene: SceneRun, t: Thing, place: ScenePlace, word: SceneWord, all: () => readonly Thing[]): void {
@@ -194,8 +199,19 @@ export function drawElement(g: Element, scene: SceneRun, t: Thing, place: SceneP
     });
   }
   /* the words under (beside) the part */
-  const caption = scene.captionLines(t);
-  if (caption.length > 0) {
+  const laid = scene.words?.at.get(t.id);
+  const ws = scene.words === null ? fs : scene.words.size * place.k;
+  const caption = laid?.caption === null ? [] : scene.captionLines(t);
+  if (laid?.caption != null) {
+    const at = laid.caption;
+    const [cx, cy] = place.at(toNum(t.env.x) + at.dx, toNum(t.env.y) + at.dy);
+    caption.forEach((line, i) => {
+      const c = p.el(i === 0 ? 'caption' : `caption${i}`, 'text', 'sc-caption-text');
+      set(c, 'class', at.anchor === 'middle' ? 'sc-caption-text' : `sc-caption-text is-${at.anchor}`);
+      set(c, 'x', r2(cx)); set(c, 'y', r2(cy + (i - (caption.length - 1) / 2) * ws * 1.15)); set(c, 'font-size', r2(ws));
+      text(c, line);
+    });
+  } else if (caption.length > 0) {
     const at = scene.captionAt(t);
     const [cx, cy] = place.at(at.x, at.y);
     caption.forEach((line, i) => {
@@ -226,14 +242,17 @@ export function drawElement(g: Element, scene: SceneRun, t: Thing, place: SceneP
   /* the number by value — above the element */
   const n = scene.lookValue('number', t);
   const nm = scene.spec.look.number[scene.lookAt('number', t)] ?? null;
-  if (n !== null && nm !== null) pill(p, 'num', 'sc-num', X, Y - h / 2 - fs * 0.95, numberText(n, nm.digits, nm.unit), fs);
+  if (n !== null && nm !== null && laid?.num !== null) {
+    const [nx, ny] = laid === undefined ? [X, Y - h / 2 - fs * 0.95] : place.at(toNum(t.env.x) + pillX(laid.num, numberText(n, nm.digits, nm.unit), scene.words!.size), toNum(t.env.y) + laid.num.dy);
+    pill(p, 'num', 'sc-num', nx, ny, numberText(n, nm.digits, nm.unit), ws);
+  }
   /* the state — below the element */
   const st = stateOf(scene, t.env.state, word, t);
   set(g, 'data-state', typeof t.env.state === 'string' && t.env.state !== '' ? t.env.state : null);
   if (st !== null && st.quiet !== true && !QUIET.has(String(t.env.state))) {
-    const at = scene.stateAt(t, st.label);
+    const at = laid?.state == null ? scene.stateAt(t, st.label) : { x: toNum(t.env.x) + pillX(laid.state, st.label, scene.words!.size), y: toNum(t.env.y) + laid.state.dy };
     const [px, py] = place.at(at.x, at.y);
-    pill(p, 'state', `sc-state is-${st.tone}`, px, py, st.label, fs);
+    pill(p, 'state', `sc-state is-${st.tone}`, px, py, st.label, laid?.state == null ? fs : ws);
   }
   set(g, 'data-damaged', toNum(t.env.damaged) > 0 ? '1' : null);
   /* right, wrong, not yet */
@@ -337,6 +356,10 @@ export function drawLink(g: Element, scene: SceneRun, l: Thing, place: ScenePlac
     }
   }
   const m = middle(pts);
+  /* on a bench: its words at their own size and place (`wordLayout.ts`) */
+  const laid = scene.words?.at.get(l.id);
+  const ws = scene.words === null ? fs : scene.words.size * place.k;
+  const off = (at: Spot | null | undefined, x: number, y: number): readonly [number, number] => (at == null ? [x, y] : [m.x + at.dx * place.k, m.y + at.dy * place.k]);
   const last = pts[pts.length - 1];
   const prev = pts[pts.length - 2];
   const len = Math.hypot(last[0] - prev[0], last[1] - prev[1]) || 1;
@@ -359,7 +382,8 @@ export function drawLink(g: Element, scene: SceneRun, l: Thing, place: ScenePlac
     const words = scene.linkWords(l);
     if (words !== '') {
       const tx = p.el('rel', 'text', 'sc-rel-text');
-      set(tx, 'x', r2(m.x)); set(tx, 'y', r2(m.y - fs * 0.2)); set(tx, 'font-size', r2(fs));
+      const at = off(laid?.caption, m.x, m.y - fs * 0.2);
+      set(tx, 'x', r2(at[0])); set(tx, 'y', r2(at[1])); set(tx, 'font-size', r2(ws));
       text(tx, words);
     }
   }
@@ -386,13 +410,13 @@ export function drawLink(g: Element, scene: SceneRun, l: Thing, place: ScenePlac
   /* the number by value — next to the middle, off the line */
   const n = scene.lookValue('number', l);
   const nm = scene.spec.look.number[scene.lookAt('number', l)] ?? null;
-  if (n !== null && nm !== null) {
-    const off = fs * 1.15;
-    pill(p, 'num', 'sc-num', m.x - m.dy * off, m.y + m.dx * off, numberText(n, nm.digits, nm.unit), fs);
+  if (n !== null && nm !== null && laid?.num !== null) {
+    const [nx, ny] = off(laid?.num, m.x - m.dy * fs * 1.15, m.y + m.dx * fs * 1.15);
+    pill(p, 'num', 'sc-num', nx, ny, numberText(n, nm.digits, nm.unit), ws);
   }
   if (st !== null && !QUIET.has(String(l.env.state))) {
-    const off = fs * 1.15;
-    pill(p, 'state', `sc-state is-${st.tone}`, m.x + m.dy * off, m.y - m.dx * off, st.label, fs);
+    const [sx, sy] = off(laid?.state, m.x + m.dy * fs * 1.15, m.y - m.dx * fs * 1.15);
+    pill(p, 'state', `sc-state is-${st.tone}`, sx, sy, st.label, ws);
   }
   badge(p, 'mark', scene.marks.seen(`link:${l.id}`), m.x, m.y, fs);
   p.end();
@@ -408,7 +432,8 @@ export interface OverlayView {
 export function drawOverlay(g: Element, scene: SceneRun, place: ScenePlace, word: SceneWord, view: OverlayView): void {
   const p = paperOf(g);
   p.begin();
-  const fs = scene.fontSize() * place.k;
+  /* on a bench: the words at the size they have at this zoom */
+  const fs = (scene.words?.size ?? scene.fontSize()) * place.k;
   const box = scene.frameBox;
   /* the state of the whole, once, at the top left */
   const whole = stateOf(scene, scene.overall(), word);

@@ -611,7 +611,8 @@
     "episode": "Odcinek",
     "worksheet": "Arkusz",
     "classsession": "Zajęcia",
-    "kit": "Zestaw scen"
+    "kit": "Zestaw scen",
+    "benchshow": "Stoły pokazywane w omówieniu"
   },
   "questionGroup": {
     "write": "Piszesz odpowiedź",

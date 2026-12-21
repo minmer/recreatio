@@ -22,5 +22,6 @@
   "legendOver": "Poprawna wersja leży jak cień pod Twoją; miejsca, w których się różnią, są wyróżnione.",
   "reading": "Jedno z możliwych odczytań",
   "readingNote": "To jedno z możliwych odczytań, nie klucz: porównaj i zapytaj, gdzie i dlaczego się różnicie.",
-  "legendText": "Przerywana linia nad słowami pokazuje, gdzie jedno z możliwych odczytań koloruje je inaczej. To nie klucz: zapytaj, gdzie i dlaczego się różnicie."
+  "legendText": "Przerywana linia nad słowami pokazuje, gdzie jedno z możliwych odczytań koloruje je inaczej. To nie klucz: zapytaj, gdzie i dlaczego się różnicie.",
+  "textsAway": "Rozwiązania nie sprawdzono: tych tekstów nie udało się tu odczytać z Biblioteki — {texts}"
 }

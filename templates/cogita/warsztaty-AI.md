@@ -322,7 +322,8 @@ After a wrong answer the notebook always holds the *correct*, appropriately qual
 - **One action per task, few parts, large places** — it is done with a thumb (`guide-kits` §12).
 - **A text is an object too**: colour, link, build a tower, read off what was left out — `guide-kits` §11. One text state, five phases: observe, link, build, take the finding, write.
 - **After the deliverable** the app shows the learner's own bench beside the author's `solved`, as **one possible solution**, and asks: what came about, why this way, what does the comparison show? Then the workshop opens: the kit's whole box without a goal. So write `solved` with care even where many ways are right, and put the question for the comparison into the `text` of the deliverable ("What does it say about v. 21?").
-- What the learner built is kept on this device; the marks and findings go everywhere as usual.
+- What the learner built goes with their progress, sealed like it: begun on the phone, taken up on the computer. The younger state counts.
+- **`"compare": true`** on the worksheet: in the debrief learners may let their bench be shown to the others — without a name, and only if they press the button. The author sees these states in *To do* of the base and ticks at most twelve; those stand as small pictures in everybody's debrief, each can be laid beside one's own. Use it where several ways are right (a tower, a circuit with a free choice), not where one answer is expected. Learners who write into their notes on the bench show those too — say so in the task.
 
 **Methods versus towers.** The methods tab explains additional disciplinary knowledge — a technique, an instrument, a model, a rule — with `"kind"` (its icon) and illustrations `"images": [{"image": "@graphic", "alt": "…", "caption": "…"}]`. The towers a method links stay the separate, contextual learning path ("Teach me how to solve this task", section 16); do not copy tower content into a method.
 

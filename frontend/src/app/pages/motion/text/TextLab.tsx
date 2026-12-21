@@ -213,7 +213,11 @@ export function TextLab({ run, locked, ghost, onReset }: TextLabProps) {
     for (let e = el.parentElement; e !== null; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e;
     return document.scrollingElement;
   };
-  /** While a range is taken: near the upper or lower edge of its place the text scrolls on. */
+  /**
+   * While a range is taken: near the upper or lower edge of its place the text scrolls on — but only for who goes there. A range that begins
+   * near an edge (in a low place on a phone nearly every line does) and goes along the line or away from it stays where it is. At the
+   * very edge it always goes on.
+   */
   const edge = () => {
     const g = drag.current;
     if (g === null || !g.on) return;
@@ -224,8 +228,10 @@ export function TextLab({ run, locked, ghost, onReset }: TextLabProps) {
       const box = s.getBoundingClientRect();
       const top = Math.max(0, box.top);
       const bottom = Math.min(window.innerHeight, box.bottom);
-      const over = g.at[1] < top + 56 ? g.at[1] - top - 56 : g.at[1] > bottom - 32 ? g.at[1] - bottom + 32 : 0;
-      if (over !== 0 && g.moved) { s.scrollTop += Math.max(-10, Math.min(10, over / 4)); const to = rangeTo(g); if (to !== null) setRange(to); }
+      const upper = Math.min(top + 56, Math.max(g.y - 8, top + 6));
+      const lower = Math.max(bottom - 32, Math.min(g.y + 8, bottom - 6));
+      const over = g.at[1] < upper ? g.at[1] - upper : g.at[1] > lower ? g.at[1] - lower : 0;
+      if (over !== 0 && g.moved) { s.scrollTop += Math.sign(over) * Math.min(10, 2 + Math.abs(over) / 4); const to = rangeTo(g); if (to !== null) setRange(to); }
     }
     window.requestAnimationFrame(edge);
   };
@@ -458,6 +464,7 @@ export function TextLab({ run, locked, ghost, onReset }: TextLabProps) {
             <button type="button" role="switch" aria-checked={on} className={`tx-tool${on ? ' is-on' : ''}`} onClick={() => run.layer(l.id, !on)} disabled={locked} data-tx-layer={l.id}>
               <span className={`tx-sample is-${l.show}`} aria-hidden="true">{l.label.slice(0, 3)}</span><span>{l.label}</span>
             </button>
+            {on && l.by === 'word' && kit.forms.size > 0 && <p className="tx-by">{t('textLab.byWord')}</p>}
             {on && <p className="tx-found" data-tx-found={l.id}>{foundWords(run, l.id) || t('textLab.nothing')}</p>}
           </div>
         );

@@ -26,6 +26,7 @@ import { importIds, importProblems, planImport, removalEffects, withRemovals, ty
 import { t } from '../core/i18n';
 import { fieldsOf, fieldText, labelOf, type Entity, type FieldDef, type KindDef, type Lookup } from './schema';
 import type { CogitaLibrary } from './store';
+import { textsHeld } from '../pages/motion/text/textSources';
 import type { LayerMedia } from './layers/layerChecks';
 import { emptySays } from '../library/libraryStore';
 
@@ -389,11 +390,12 @@ export interface ImportSession {
  */
 export function importSession(lib: CogitaLibrary, doc: unknown, media?: () => LayerMedia | undefined): ImportSession {
   const ids = importIds(lib, doc);
-  let at: { revision: number; plan: ImportPlan | { error: string }; changes: readonly ImportChange[] } | null = null;
+  let at: { revision: number; texts: number; plan: ImportPlan | { error: string }; changes: readonly ImportChange[] } | null = null;
   const now = () => {
-    if (at === null || at.revision !== lib.revision) {
+    /* 2026-12-21 — the texts of a text lab that came in the meantime let its solution be tried */
+    if (at === null || at.revision !== lib.revision || at.texts !== textsHeld()) {
       const plan = planImport(lib, doc, { ids });
-      at = { revision: lib.revision, plan, changes: 'error' in plan ? [] : changesOf(lib, plan) };
+      at = { revision: lib.revision, texts: textsHeld(), plan, changes: 'error' in plan ? [] : changesOf(lib, plan) };
     }
     return at;
   };

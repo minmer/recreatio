@@ -115,6 +115,12 @@
     "as": "Jako",
     "patternLabel": "Wzór",
     "where": "{t}: w czym (np. rozdział)",
-    "create": "Utwórz zaznaczone pytania"
+    "create": "Utwórz zaznaczone pytania",
+    "benches": "Stoły, które uczący się pozwolili pokazać",
+    "benchesSay": "Bez imion. Zaznaczone zobaczą wszyscy w omówieniu arkusza (najwyżej {n}).",
+    "benchShow": "Pokaż",
+    "benchAll": "Pokaż wszystkie",
+    "benchNone": "Nie pokazuj żadnego",
+    "benchGone": "Zadanie się zmieniło; ten stół już do niego nie pasuje."
   }
 }

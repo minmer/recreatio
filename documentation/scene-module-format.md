@@ -104,9 +104,24 @@ through `benchContext.ts`; without a bench (slide, explanation) nothing changes.
 | kit | `version`, `basedOn: { kit, version }`, `about` (kit and kind) | the lineage (`kitDiff.ts`) and the card of a part (`PartCard.tsx`) |
 | `world` | `"lang"` | the language its kit speaks; else the course's, else the app's (`contentLang.ts`) |
 
-**Bench state:** `localStorage`, key learner + worksheet + bench name (`benchKey`), taken over only when the sign fits (`benchOf`: the
-name, or the things; for a text lab also its texts). After the deliverable `LabAfter.tsx` lays it over `solved` and opens the workshop —
+**Bench state** (`cogita/benchStore.tsx`): learner + worksheet + bench name, taken over only when the sign fits (`benchOf`: the
+name, or the things; for a text lab also its texts). At once in `localStorage`; after 8 s of quiet as a place `bench:…` among the learner's
+positions (`learn.ts`, `FlowPosition.bench`), sealed and merged like them — the younger `at` counts, a waiting state never overwrites one
+built elsewhere meanwhile; sent at once when one answers, leaves or puts the phone away. Over 60 kB it stays on the device; shown to a
+class or in the editor it stays in the window. After the deliverable `LabAfter.tsx` lays it over `solved` and opens the workshop —
 the same scene without `allow`, `offer`, `steps`, with the kit's whole box, on a bench of its own.
+
+**The others' benches** (worksheet `"compare": true`; `benchShare.ts`, `BenchOthers.tsx`, `OfferedBenches.tsx`): a learner offers a state →
+a report without a name, sealed for the intake of the base's area → the author ticks it in *To do* → one document `benchshow` per
+worksheet in the base (at most 12 states, 400 kB, never exported). Taking back sends the random token once more; the state goes when
+somebody who writes next opens *To do*. The service sees sealed bytes of the kind it already knew.
+
+**The computed scene runs in a worker** (`solver.worker.ts`, `solverClient.ts`, `solverEngine.ts`): the page keeps the state it draws, the
+worker computes ahead; what the learner does is replayed at its simulated time, so both give the same values
+(`app-scene-solver-check`). No worker (an old browser, the check on the service): the page computes as before.
+
+**Words beside parts** (`wordLayout.ts`): laid out for the picture as it is shown now, at every zoom — 12 px at least, never on a part,
+a line or each other; what finds no room steps back by rank (the chosen part and states last).
 
 **By keyboard:** Tab goes through the parts (fixed connections are skipped), Enter chooses, arrows move, Del removes. A tile of the box
 taken with Enter gives the keyboard to the first place that takes it, else to the scene (Enter lays it at a free spot). In the mode
@@ -119,13 +134,21 @@ taken with Enter gives the keyboard to the first place that takes it, else to th
 | `textModel.ts` | reads kit and world; places, ranges, segment addresses ↔ words |
 | `textRun.ts` | the learner's state (segments, links, structures, layers, notes) with undo; the rule layers; the names and functions for goals and `take` |
 | `textCheck.ts` | what is wrong with a text kit or a scene with texts |
-| `textSources.ts` + `cogita/TextSources.tsx` | verses of the Library, fetched before the lab opens and kept for the page |
+| `textSources.ts` + `cogita/readTexts.ts`, `TextSources.tsx` | verses of the Library, fetched before the lab opens and kept for the page |
 | `TextLab.tsx`, `TextStructure.tsx`, `textWords.ts`, `text.css` | the screen |
 
 A word is what `library/words.ts` says (versioned; stored with a source text per block as offsets; the same rule in C#:
 `AiAccess.Words.cs`, both checked against `scripts/fixtures/words-vectors.json`). Indices count from 1 per block and stay when another
 block is corrected. A text lab has no clock and draws no SVG; everything else — `Program`, `solved`, `do` of a step, the explanation — is
-the scene's own. The import check cannot open the Library: a scene that names a work is checked by its kit only.
+the scene's own.
+
+**A dictionary of forms:** `"forms": { "headword": ["form", …] }` in the kit or the world (first), read into one map form → headword; the rule
+layers and `shared` compare by it unless a layer says `"by": "form"`; `words()` gives `lemma`. Comparing goes through `TextRun.keysOf` only.
+
+**The texts for a check:** the import in the browser reads them from the open libraries (`readTextsOf`), then plans again (`textsHeld`);
+on the service `AiMcp.LabTexts.cs` finds the texts a document names, takes the blocks of their places out of the collections of this
+access and hands them to the script as `labTexts` (`cogita/labTexts.ts` makes verses of them with the same code). What cannot be read is
+named with its reason (`cogitaScene.textsAway`), the solution is then not judged.
 
 ## Example (a lamp circuit, page module "animation" or a slide graphic)
 

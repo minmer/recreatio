@@ -16,7 +16,7 @@ import { layoutDrawing, layoutWarnings } from '../pages/motion/drawingLayout';
 import { problemsOf } from '../pages/motion/liveLint';
 import { Program } from '../pages/motion/liveRun';
 import { tryScene } from '../pages/motion/scene/trial';
-import { missingTexts } from '../pages/motion/text/textSources';
+import { missingTexts, textNames } from '../pages/motion/text/textSources';
 import { runsCut, withinRuns } from '../pages/motion/scene/clock';
 import { runsScene, solutionGiven } from './sceneTask';
 import type { KitLookup } from '../pages/motion/scene/kitRefs';
@@ -31,6 +31,8 @@ interface DrawingReport {
   readonly spec: InteractiveSpec | null;
   /** 2026-12-20 — the scene could not be run to its end in the time of this check: nothing is said about the solution. */
   readonly unrun?: true;
+  /** 2026-12-21 — the texts of a text lab that could not be read here (with the reason): its solution was not tried. */
+  readonly away?: string;
 }
 
 /** Ein fester Same (ein Versuch, immer derselbe). */
@@ -60,8 +62,9 @@ export function drawingReport(data: Readonly<Record<string, unknown>>, seed = 7)
     if (e === null) { const p = program.problems[program.problems.length - 1]; problems.push(p === undefined ? t('cogitaData.interactive.cannotCompute', { name, source }) : `${p.where}: ${p.error}`); }
   }
   const hasGoal = program.hasGoal();
-  /* 2026-12-21 — a text lab whose texts lie in the Library and are not open here: its names are checked, its solution is not tried */
-  if (missingTexts(spec.drawing).length > 0) return { problems: [...new Set(problems)], solved: null, spec };
+  /* 2026-12-21 — a text lab whose texts lie in the Library and cannot be read here: its names are checked, its solution is not tried — and that is said */
+  const away = missingTexts(spec.drawing);
+  if (away.length > 0) return { problems: [...new Set(problems)], solved: null, spec, away: textNames(away) };
   /* Ein Ziel, das sich nicht übersetzen lässt (ein unbekannter Name), ist schon gemeldet — dann keine zweite Meldung zur Lösung. */
   const probe = new Program(drawing.live, { fixed: spec.fixed });
   const goalsCompile = (over === null || new Program(drawing.live, { fixed: spec.fixed, goal: over }).goalHolds() !== null) && [spec.goal, ...(spec.goals ?? [])].filter((g): g is string => g !== null).every((g) => probe.compile(g, 'goal') !== null);
@@ -162,6 +165,7 @@ function importWarnings(plan: Parameters<typeof interactiveImportWarnings>[0]): 
     for (const p of r.problems.slice(0, 6)) out.push(`${name}: ${p}.`);
     if (r.problems.length > 6) out.push(t('cogitaData.interactive.moreErrors', { name, count: r.problems.length - 6 }));
     if (r.solved === false) out.push(t('cogitaData.interactive.notSolved', { name }));
+    if (r.away !== undefined) out.push(`${name}: ${t('cogitaScene.textsAway', { texts: r.away })}`);
     /* 2026-12-06 — die Lage (`drawingLayout.ts`): Texte übereinander, auf einem Achsentitel, über den Rand — ohne die Masse des Telefons. */
     if (r.spec !== null) {
       const report = layoutDrawing(r.spec.drawing, { devices: [], maxBoxes: 0, quick: true, ...(r.spec.sceneTask?.solved == null ? {} : { solved: r.spec.sceneTask.solved }) });

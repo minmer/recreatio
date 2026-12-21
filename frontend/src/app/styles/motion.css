@@ -201,6 +201,8 @@
 .lv { width: 100%; max-width: var(--an-max, none); margin-inline: auto; min-width: 0; container: lv / inline-size; }
 .lv-in { display: grid; gap: var(--wk-space-3); min-width: 0; }
 .lv-stage { display: block; width: 100%; height: auto; overflow: visible; }
+/* a scene one has zoomed into stays in its frame */
+.lv.is-scene-zoomed .lv-stage { overflow: hidden; }
 /* Ein Text mit Linie (`stroke`) bekommt sie als Hof hinter der Schrift — so bleibt eine Beschriftung über einer Stange lesbar. */
 .lv-stage text { paint-order: stroke fill; stroke-linejoin: round; }
 

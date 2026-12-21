@@ -19,6 +19,9 @@ import { DEVICE_NAMES, layoutDrawing, type Device, type LayoutProblem } from '..
 import { pictureLayout, questionPictureFor } from '../cogita/questionDrawingCheck';
 import { t } from '../core/i18n';
 import { drawingOfText, interactiveSpec } from '../cogita/interactive';
+import { drawingReport } from '../cogita/interactiveCheck';
+import { useLabTexts } from '../cogita/labTexts';
+import { missingTexts, textNames } from '../pages/motion/text/textSources';
 import type { Live } from '../pages/motion/liveModel';
 import { readSolved } from '../pages/motion/scene/deeds';
 import { readTrial, tryScene, type TrialReport } from '../pages/motion/scene/trial';
@@ -38,6 +41,8 @@ interface Input {
   readonly media?: unknown;
   /** 2026-12-20 — check_import, check_drawing: run the scenes for so many seconds of their own time (a number, or `{seconds, after, measure, goal}`). */
   readonly run?: unknown;
+  /** 2026-12-21 — the texts the text labs of the document name, out of the Library (`cogita/labTexts.ts`): their solutions are tried on the real words. */
+  readonly labTexts?: unknown;
 }
 
 interface I18nStore {
@@ -59,6 +64,7 @@ export async function recreatioImportCheck(input: string, dicts: string): Promis
   const req = JSON.parse(input) as Input;
   const lang: Lang = isLang(req.lang) ? req.lang : 'pl';
   useDicts(lang, JSON.parse(dicts) as Partial<Record<Lang, Record<string, Dictionary>>>);
+  useLabTexts(req.labTexts);
   const base = typeof req.base === 'object' && req.base !== null ? req.base as KnowledgeSnapshot : undefined;
   const packageTexts = new Map<string, string>();
   for (const x of Array.isArray(req.packageFiles) ? req.packageFiles : []) {
@@ -82,6 +88,7 @@ export async function recreatioWorldChecks(input: string, dicts: string): Promis
   const lang: Lang = isLang(req.lang) ? req.lang : 'pl';
   useDicts(lang, JSON.parse(dicts) as Partial<Record<Lang, Record<string, Dictionary>>>);
   if (typeof req.base !== 'object' || req.base === null) throw new Error('no base');
+  useLabTexts(req.labTexts);
   const made = await restoreBase(req.base as KnowledgeSnapshot);
   const { cards } = await made.lib.cards();
   const media = typeof req.media === 'object' && req.media !== null ? new Map(Object.entries(req.media).filter((e): e is [string, 'ok' | 'missing' | 'unreadable'] => e[1] === 'ok' || e[1] === 'missing' || e[1] === 'unreadable')) : undefined;
@@ -103,6 +110,7 @@ export async function recreatioDrawingCheck(input: string, dicts: string): Promi
   const req = JSON.parse(input) as Input & { drawing?: unknown; step?: unknown; graphics?: unknown; entity?: unknown; devices?: unknown; vars?: unknown; maxBoxes?: unknown; question?: unknown; option?: unknown; kits?: unknown };
   const lang: Lang = isLang(req.lang) ? req.lang : 'pl';
   useDicts(lang, JSON.parse(dicts) as Partial<Record<Lang, Record<string, Dictionary>>>);
+  useLabTexts(req.labTexts);
   const devices = Array.isArray(req.devices) ? req.devices.filter((d): d is Device => typeof d === 'string' && (DEVICE_NAMES as readonly string[]).includes(d)) : undefined;
   const vars: Record<string, number> = {};
   if (typeof req.vars === 'object' && req.vars !== null) for (const [k, v] of Object.entries(req.vars)) if (typeof v === 'number' && Number.isFinite(v)) vars[k] = v;
@@ -132,8 +140,9 @@ export async function recreatioDrawingCheck(input: string, dicts: string): Promi
     const found = questionPictureFor(qd, option);
     const taskSolved = (qd.sceneTask as { solved?: unknown } | undefined)?.solved;
     if (found === null && qd.form === 'interactive' && qd.drawing != null) {
-      const report = layoutDrawing(qd.drawing, { ...(devices === undefined || devices.length === 0 ? {} : { devices }), vars, maxBoxes, ...(taskSolved == null ? {} : { solved: taskSolved }) });
+      const laid = layoutDrawing(qd.drawing, { ...(devices === undefined || devices.length === 0 ? {} : { devices }), vars, maxBoxes, ...(taskSolved == null ? {} : { solved: taskSolved }) });
       const spec = interactiveSpec(qd, () => 0.5);
+      const report = { ...laid, ...withText(laid, drawingReport(qd)) };
       const task = spec?.sceneTask ?? null;
       return JSON.stringify({ ...report, ...trialOf(drawingOfText(spec?.drawing ?? '')?.live ?? null, { ...(spec?.fixed ?? {}), ...vars }, req.run, { goal: task?.goal ?? null, solved: task?.solved ?? null, run: task?.run ?? 0, after: task?.after ?? 0 }) });
     }
@@ -145,11 +154,25 @@ export async function recreatioDrawingCheck(input: string, dicts: string): Promi
     const cases = report.cases.map((c) => ({ ...c, boxes: c.boxes.slice(0, maxBoxes) }));
     return JSON.stringify({ ...report, cases, problems, ok: problems.length === 0, place: found.picture.place });
   }
-  const report = layoutDrawing(value, { ...(devices === undefined || devices.length === 0 ? {} : { devices }), vars, slideWords: words, maxBoxes });
+  const laid = layoutDrawing(value, { ...(devices === undefined || devices.length === 0 ? {} : { devices }), vars, slideWords: words, maxBoxes });
+  const away = missingTexts(value);
+  const report = away.length === 0 ? laid : { ...laid, ok: false, problems: [...laid.problems, awayProblem(textNames(away))] };
   if (req.run === undefined) return JSON.stringify(report);
   const raw = typeof value === 'string' ? value : JSON.stringify(value ?? null);
   const solved = (() => { try { return readSolved((JSON.parse(raw) as { solved?: unknown } | null)?.solved); } catch { return null; } })();
   return JSON.stringify({ ...report, ...trialOf(drawingOfText(raw)?.live ?? null, vars, req.run, { goal: null, solved, run: 0, after: 0 }) });
+}
+
+const awayProblem = (texts: string): LayoutProblem => ({ code: 'text.away', message: t('cogitaScene.textsAway', { texts }), a: '', at: t('pageMotion.layout.atStart') });
+
+/** 2026-12-21 — a question with a text lab: what its names, its addresses and its solution say, beside the layout. */
+function withText(laid: { readonly ok: boolean; readonly problems: readonly LayoutProblem[] }, found: ReturnType<typeof drawingReport>): { readonly ok: boolean; readonly problems: readonly LayoutProblem[] } {
+  if (found === null || drawingOfText(found.spec?.drawing ?? '')?.live?.world?.scene?.text == null) return laid;
+  const more: LayoutProblem[] = [
+    ...found.problems.filter((p) => !laid.problems.some((x) => x.message.includes(p))).map((message): LayoutProblem => ({ code: 'text.task', message, a: '', at: t('pageMotion.layout.atStart') })),
+    ...(found.away === undefined ? [] : [awayProblem(found.away)])
+  ];
+  return { ok: laid.ok && more.length === 0, problems: [...laid.problems, ...more] };
 }
 
 /** 2026-12-20 — the scene run (`scene/trial.ts`): its own problems stand beside those of the layout. */

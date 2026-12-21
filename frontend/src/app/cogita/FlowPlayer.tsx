@@ -81,6 +81,8 @@ import { readDrawingAt, readTransition } from './slideTransition';
 import { reviewCards } from './reviewRound';
 import { RevisionRun, type RunSource } from './RevisionRun';
 import { backDepths, backTo, decideBy, detourIn, enterAt, graphSig, insideOf, positionFits, resumeInside, startRun, stepRun, type RunStep, type StoryFinished, type StoryRun } from './runningStory';
+import { BenchKeeper } from './benchStore';
+import { benchWho } from './InteractiveAnswer';
 import { directStartLock, learnerGauge, OPEN_LOCK, storyAround } from './storyLock';
 import { storyWork } from './storyNext';
 import { StoryNextChoices } from './StoryNextChoices';
@@ -283,7 +285,8 @@ type FlowPlayerProps = Parameters<typeof FlowPlayerIn>[0];
 
 /** 2026-11-05 — der Spieler spricht die Sprache der Baza (`content.lang`). */
 export function FlowPlayer(props: FlowPlayerProps) {
-  const lib = useContext(CogitaContext)?.lib ?? null;
+  const cogita = useContext(CogitaContext);
+  const lib = cogita?.lib ?? null;
   const content = useMemo(() => (lib === null ? props.content : episodeScoped(props.content, lib, props.flow.id)), [props.content, lib, lib?.revision, props.flow.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // A replay launched from the map must ask before mounting a player that could save step one.
   const [replay, setReplay] = useState<{ id: string; keep: boolean; cancel?: boolean } | null>(null);
@@ -296,7 +299,10 @@ export function FlowPlayer(props: FlowPlayerProps) {
           if (forget) resetStoryPosition(learner, props.flow);
           setReplay({ id: props.flow.id, keep: !forget });
         }} />
-      : <FlowPlayerIn {...props} content={content} fresh={props.fresh === true && !choice?.cancel} preservePosition={props.preservePosition ?? choice?.keep ?? false} />}
+      /* 2026-12-21 — a lab in a story keeps its bench with the learner; led for others, only in this window */
+      : <BenchKeeper learner={learner} who={benchWho(cogita?.who?.accountId ?? cogita?.seat ?? '')} shown={learner === null}>
+          <FlowPlayerIn {...props} content={content} fresh={props.fresh === true && !choice?.cancel} preservePosition={props.preservePosition ?? choice?.keep ?? false} />
+        </BenchKeeper>}
   </LangScope>;
 }
 

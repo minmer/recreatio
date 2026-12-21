@@ -28,6 +28,8 @@ import { run as runRules, type Rules, type RuleState } from './rules';
 import { SceneMarks } from './marks';
 import { textWidth } from '../axesLayout';
 import { corners, type Box, type Point } from './wires';
+import { layoutWords, middleOf, sameWords, type Worded, type Words } from './wordLayout';
+import { numberText } from './visual';
 import { Unit, type UnitIssue, type UnitPart, type UnitStep } from './unit';
 import type { KindScene, LookMap, WorldScene } from './model';
 import type { StateWordSpec, Tone } from './unitModel';
@@ -230,10 +232,9 @@ export class SceneRun {
   }
 
   /** The caption in lines: where the kit breaks it ("\n"), and before it grows much wider than its element. */
-  captionLines(t: Thing): string[] {
+  captionLines(t: Thing, fs = this.words?.size ?? this.fontSize()): string[] {
     const all = this.captionOf(t);
     if (all === '') return [];
-    const fs = this.fontSize();
     const room = Math.max((this.sceneOf(t)?.box?.[0] ?? 0) * 1.5, fs * 8);
     const out: string[] = [];
     for (const part of all.split('\n')) {
@@ -256,10 +257,45 @@ export class SceneRun {
     return beside ? { x: x + w / 2 + this.fontSize() * 0.2, y, beside } : { x, y: y + h / 2 + this.fontSize() * 0.7, beside };
   }
 
+  /** 2026-12-21 — on a bench: the words outside the parts at a size of their own, each at a free place (`wordLayout.ts`); `null`: as the drawing has them. */
+  words: { readonly size: number; readonly far: boolean; readonly at: ReadonlyMap<string, Words> } | null = null;
+
+  /**
+   * Lay the words out anew for this size (scene units). `false`: nothing moved — the parts need not be drawn again.
+   */
+  layWords(size: number, far: boolean, chosen: string | null): boolean {
+    const pill = (words: string) => words.length * size * 0.58 + size * 0.9;
+    const things: Worded[] = [];
+    for (const t of this.world.ordered()) {
+      if (t.tray || (t.ends === null && t.kind.spec.scene === null)) continue;
+      const link = t.ends !== null;
+      const path = link ? this.route(t) : null;
+      if (path !== null && path.length < 2) continue;
+      const caption = link ? [this.linkWords(t)].filter((x) => x !== '') : this.captionLines(t, size);
+      const n = this.lookValue('number', t);
+      const nm = this.spec.look.number[this.lookAt('number', t)] ?? null;
+      const own = typeof t.env.state === 'string' && t.env.state !== '' ? this.stateWord(t.env.state, t) : null;
+      const said = own === null || own.quiet === true ? '' : own.label;
+      const [w, h] = link ? [0, 0] as const : this.sizeOf(t);
+      const m = path === null ? null : middleOf(path);
+      const on: string[] = [];
+      for (let p = t.place; p !== null; p = p.place) on.push(p.id);
+      things.push({
+        id: t.id, x: m?.[0] ?? toNum(t.env.x), y: m?.[1] ?? toNum(t.env.y), w, h, path, caption,
+        captionWidth: Math.max(0, ...caption.map((line) => textWidth(line, size))), num: n === null || nm === null ? 0 : pill(numberText(n, nm.digits, nm.unit)), state: said === '' ? 0 : pill(said),
+        upright: !link && t.kind.spec.shapes.length > 0 && this.quarters(t) % 2 === 1, chosen: t.id === chosen, on
+      });
+    }
+    const at = layoutWords({ size, frame: this.frameBox, things, far }, this.words?.at ?? null);
+    const same = this.words !== null && this.words.size === size && this.words.far === far && sameWords(this.words.at, at, size * 0.02);
+    if (!same) this.words = { size, far, at };
+    return !same;
+  }
+
   /** Where the word of its state stands (the middle of the pill): under it and its caption — beside a part that stands upright. */
   stateAt(t: Thing, words: string): { readonly x: number; readonly y: number } {
     const fs = this.fontSize();
-    const lines = this.captionLines(t).length;
+    const lines = this.captionLines(t, fs).length;
     const [w, h] = this.sizeOf(t);
     const x = toNum(t.env.x);
     const y = toNum(t.env.y);

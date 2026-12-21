@@ -14,8 +14,7 @@ export const WORDS_VERSION = 1;
 
 /* Markup that is not a word — replaced by spaces of the same length, so the offsets stay those of the text. */
 const MARKUP = /\[[^\]\n]{0,40}\]|\$\$[\s\S]*?\$\$|\$[^$\n]*\$|\{\{[^}\n]*\}\}/g;
-/* letters and digits, with their combining marks (a text not in NFC keeps its words whole). Letters outside the BMP
-   (Gothic, mathematical letters) are words here but not on the service, whose expressions see UTF-16 units — known, rare */
+/* letters and digits, with their combining marks (a text not in NFC keeps its words whole), also outside the BMP (Gothic, 𝒜) */
 const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:['’\-‐][\p{L}\p{N}][\p{L}\p{N}\p{M}]*)*/gu;
 const ONE_WORD = /^[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:['’\-‐][\p{L}\p{N}][\p{L}\p{N}\p{M}]*)*$/u;
 const INSIDE = /[\p{L}\p{N}\p{M}]/u;

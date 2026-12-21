@@ -396,6 +396,8 @@ export interface Worksheet {
   readonly data: readonly SharedValue[];
   readonly phases: readonly Phase[];
   readonly authored?: AuthoredStamp;
+  /** 2026-12-21 — `"compare": true`: after handing in, a learner may show their bench to the others, without a name (`benchShare.ts`). */
+  readonly compare?: boolean;
 }
 
 export const DEFAULT_SPACE = 4;
@@ -434,12 +436,12 @@ export function readWorksheet(id: string, data: unknown): Worksheet {
         })
       };
     }),
-    ...(authored === null ? {} : { authored })
+    ...(authored === null ? {} : { authored }), ...(d.compare === true ? { compare: true } : {})
   };
 }
 
 export const worksheetJson = (w: Worksheet): Record<string, unknown> => ({
-  name: w.name, ...(w.subject === undefined ? {} : { subject: w.subject }), ...(w.story === undefined ? {} : { story: w.story }),
+  name: w.name, ...(w.compare === true ? { compare: true } : {}), ...(w.subject === undefined ? {} : { subject: w.subject }), ...(w.story === undefined ? {} : { story: w.story }),
   data: w.data.map((v) => ({ symbol: v.symbol, name: v.name, value: v.value, ...(v.unit === undefined ? {} : { unit: v.unit }), ...(v.note === undefined ? {} : { note: v.note }) })),
   phases: w.phases.map((p) => ({
     id: p.id, name: p.name, purpose: p.purpose, ...(p.intro === undefined ? {} : { intro: p.intro }),

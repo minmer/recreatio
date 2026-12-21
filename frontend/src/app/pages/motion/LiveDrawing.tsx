@@ -51,6 +51,7 @@ import { seeded } from './liveTask';
 import { ShowClock } from '../presentation/showContext';
 import { motionLevel } from '../../ui/motion';
 import { SceneField } from './scene/SceneField';
+import { SolverClient } from './scene/solverClient';
 import { ScenePanel } from './scene/ScenePanel';
 import { SceneBox, SceneTools } from './scene/SceneTools';
 import { ThumbBar, ThumbExtras, type BenchMode } from './scene/ThumbBar';
@@ -177,6 +178,14 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [identity, fixedKey, seed, replayKey]
   );
+  /* 2026-12-21 — a scene with equations is solved in a worker while its time runs (it starts then; without one: here, as before) */
+  useEffect(() => {
+    if (still || drawing.live === null || program.sim === null || program.world?.scene?.computes !== true) return undefined;
+    const solver = new SolverClient(drawing.live, fixed ?? {});
+    program.ahead = solver;
+    return () => { program.ahead = null; solver.close(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [program, still]);
   /* Der Bau der Welt — ändert er sich (ein Ding mehr, eines weniger), wird das Gerüst neu gebaut. */
   const worldVersion = program.world?.version ?? 0;
   const selected = program.world?.selected ?? null;
@@ -233,6 +242,39 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     let view: Box = all;
     let flight = 0;
     let viewChanged = () => undefined as void;
+    /*
+      2026-12-21 — the words beside the parts keep a size to read while the drawing is zoomed (12 to 17 px on the screen), and are laid
+      out anew when that size or the parts change (`scene/wordLayout.ts`). While something runs or is dragged: at most every 80 ms.
+    */
+    let wordSize = 0;
+    let wordsFar = false;
+    let wordsDue = false;
+    let wordsLaid = 0;
+    let wordsLater = 0;
+    let painted = false;
+    if (scene !== null && !onBench) scene.words = null;
+    const wordsAt = (s: number, natural: number) => {
+      const px = natural * s;
+      const size = Math.max(12.2, Math.min(17, px)) / s;
+      const far = px < 5.5;
+      if (wordSize !== 0 && far === wordsFar && Math.abs(size / wordSize - 1) < 0.03) return;
+      wordSize = size;
+      wordsFar = far;
+      wordsDue = true;
+      if (painted) paint();
+    };
+    /** Are the words where they belong? `true`: they moved, the parts are to be drawn again. */
+    const layWords = (changed: ReadonlySet<string>): boolean => {
+      if (scene === null || wordSize === 0 || (!wordsDue && changed.size === 0)) return false;
+      const now = performance.now();
+      if (!wordsDue && now - wordsLaid < 80) {
+        if (wordsLater === 0) wordsLater = window.setTimeout(() => { wordsLater = 0; wordsDue = true; paint(); }, 90);
+        return false;
+      }
+      wordsDue = false;
+      wordsLaid = now;
+      return scene.layWords(wordSize, wordsFar, world?.selected ?? null);
+    };
     const setView = (b: Box) => {
       view = b;
       root.setAttribute('viewBox', `${round(b.x)} ${round(b.y)} ${round(b.w)} ${round(b.h)}`);
@@ -347,9 +389,11 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       if (!onBench) return;
       const s = mapping(view).s;
       box.current?.style.setProperty('--sc-hit-r', `${round(22 / s)}px`);
-      const fs = Number(root.querySelector('.sc-caption-text, .sc-num, .sc-place-text')?.getAttribute('font-size') ?? 0);
-      /* words a little too small are written larger (12 px on the screen); far too small, they give way to the symbols */
+      /* the words inside a place: a little too small — written larger (12 px on the screen); far too small — left out */
+      const k = built.worldPlace?.world === true ? built.worldPlace.scale(env)[0] : 1;
+      const fs = scene === null ? 0 : scene.fontSize() * k;
       const px = fs * s;
+      if (scene !== null && s > 0 && root.getBoundingClientRect().width > 0) wordsAt(s * k, scene.fontSize());
       box.current?.classList.toggle('is-tiny', fs > 0 && px < 7.5);
       box.current?.classList.toggle('is-small', px >= 7.5 && px < 12);
       box.current?.style.setProperty('--sc-fs', `${round(12.2 / s)}px`);
@@ -533,6 +577,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       const changed = program.takeChanged();
       if (traced) { changed.add('#trace'); traced = false; }
       if (camDirty) { changed.add('#cam'); camDirty = false; }
+      if (layWords(changed)) changed.add('#scene');
+      painted = true;
       if (changed.size > 0) {
         for (const inst of built.insts) {
           for (const r of inst.reads) {
@@ -1493,6 +1539,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
 
     return () => {
       if (raf !== 0) cancelAnimationFrame(raf);
+      window.clearTimeout(wordsLater);
       camMemory.current = { program, cams: built.cameras.map((c) => ({ shown: c.shown, at: { ...c.at } })) };
       root.removeEventListener('pointerdown', onDown);
       root.removeEventListener('pointermove', onMove);

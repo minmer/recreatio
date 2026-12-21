@@ -266,5 +266,18 @@
     "workshopSays": "Der ganze Kasten, kein Ziel, nichts wird bewertet: Probiere, was du willst. Dein Arbeitsblatt bleibt, wie es ist.",
     "open": "Werkstatt öffnen",
     "close": "Werkstatt schließen"
+  },
+  "others": {
+    "title": "Was andere gebaut haben",
+    "says": "Ohne Namen. Tippe einen an, um ihn neben deinem zu sehen.",
+    "one": "Von jemand anderem, {n}",
+    "ask": "Deinen Tisch den anderen Lernenden zeigen? Es wird kein Name gesendet; was du hineingeschrieben hast, ist lesbar. Die Lehrkraft wählt aus, was gezeigt wird.",
+    "given": "Dein Tisch darf gezeigt werden, ohne deinen Namen.",
+    "offer": "Meinen zeigen",
+    "newer": "Den jetzigen Stand zeigen",
+    "withdraw": "Zurücknehmen",
+    "sent": "Gesendet. Die Lehrkraft wählt aus, was gezeigt wird.",
+    "taken": "Zurückgenommen. Wurde er schon gezeigt, verschwindet er, sobald die Lehrkraft das nächste Mal „Zu erledigen“ öffnet.",
+    "closed": "Die Autoren dieser Basis nehmen noch keine Ergebnisse an."
   }
 }

@@ -107,6 +107,12 @@
     "as": "As",
     "patternLabel": "Pattern",
     "where": "{t}: in what (e.g. a chapter)",
-    "create": "Create the marked questions"
+    "create": "Create the marked questions",
+    "benches": "Benches learners let be shown",
+    "benchesSay": "Without names. What you tick, everyone sees in the debrief of the worksheet (at most {n}).",
+    "benchShow": "Show",
+    "benchAll": "Show all",
+    "benchNone": "Show none",
+    "benchGone": "The task has changed; this bench no longer fits it."
   }
 }

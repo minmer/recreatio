@@ -20,5 +20,6 @@
   "legendOver": "The correct version lies as a shadow under yours; the places where they differ are highlighted.",
   "reading": "One possible reading",
   "readingNote": "This is one possible reading, not the key: compare, and ask where and why you differ.",
-  "legendText": "A dashed line above the words shows where one possible reading colours them differently. It is no key: ask where and why you differ."
+  "legendText": "A dashed line above the words shows where one possible reading colours them differently. It is no key: ask where and why you differ.",
+  "textsAway": "The solution was not tried: these texts could not be read from the Library here — {texts}"
 }

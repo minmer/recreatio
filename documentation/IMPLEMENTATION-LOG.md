@@ -4015,7 +4015,16 @@ joy on a phone". Rule: in a lab the object answers, not a key. Format: scene-mod
   solution's colours are a dashed line above the learner's.
 - **Keyboard** for the whole bench: also laying a part and connecting terminals. In scenes arrow up now moves up (it moved down).
 - Checks: `app-text-lab-check`, `app-lab-kit-check`, `app-scene-guide-check` (runs the text example of the guide), Api.Tests word table.
-- **Not built:** the simulation in a Web Worker (it runs on the page's thread and stops when hidden); thumbnails of other learners in the
-  debrief (needs the owner's consent and a sealed way to share); the bench on other devices (kept locally); a dictionary of word forms;
-  drawings are not laid out anew when zoomed — captions grow or give way to the symbols.
 - Deploy: the API (MCP, bundle, formats) and the site.
+
+**Second part (2026-12-21), what the first had left open.** No migration, no new endpoint.
+- **The simulation in a Web Worker**: the page's thread computes nothing heavy any more; actions are replayed at their simulated time.
+- **The bench on every device** (`cogita/benchStore.tsx`): a sealed place of the learner's progress. Tried with two browsers on one account.
+- **Other learners' benches in the debrief** (`"compare": true`, `benchShare.ts`): anonymous, by the learner's button and the author's choice.
+- **Words laid out at every zoom** (`scene/wordLayout.ts`).
+- **A dictionary of word forms** (`"forms"`, `"by"`, `lemma`).
+- **Checks read the Library**: import, world checks, `check_import`, `check_drawing` try a text lab on the real words (`AiMcp.LabTexts.cs`).
+- Word numbers on the service now also count letters outside the BMP as the browser does.
+- Reading a passage is apart from showing it (`cogita/reading/passage.ts`, `cogita/readTexts.ts`): the Library's core loads them, no component there.
+- A range taken in a text: the text scrolls on only when one goes towards the edge, not already because one began near it.
+- Checks: new `app-scene-solver-check`, `app-scene-words-check`; more in `app-lab-kit-check`, `app-text-lab-check`, Api.Tests `TextWordChecks`.

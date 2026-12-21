@@ -5,6 +5,7 @@
  */
 
 import { t } from '../../../core/i18n';
+import { wordForm, wordsOf } from '../../../library/words';
 import { isObject, record } from '../../../core/jsonKit';
 import { compile, isExprError } from '../expr';
 import { STRUCTURE_TYPES, TEXT_RULES, TEXT_SHOWS, type TextWorld } from './textModel';
@@ -14,6 +15,26 @@ const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
 /** The names a readout may read: a structure's own values (and the readouts before it). */
 export const STRUCTURE_VALUES = ['levels', 'stones', 'top', 'mirrored', 'wordsCovered', 'wordsInRange', 'pairs'] as const;
+
+/** The dictionary (`"forms": { "bell": ["bells"] }`): lists of single words, each form under one headword. */
+export function formsProblems(raw: unknown): string[] {
+  if (raw === undefined) return [];
+  if (!isObject(raw)) return [t('textLab.check.forms')];
+  const out: string[] = [];
+  const of = new Map<string, string>();
+  for (const [head, forms] of Object.entries(raw)) {
+    if (!Array.isArray(forms) || forms.some((f) => typeof f !== 'string')) { out.push(t('textLab.check.formsList', { word: head })); continue; }
+    for (const f of [head, ...forms as string[]]) {
+      if (wordsOf(f).length !== 1) { out.push(t('textLab.check.formOne', { word: head, form: f })); continue; }
+      const k = wordForm(f.trim());
+      const had = of.get(k);
+      if (had !== undefined && had !== head) out.push(t('textLab.check.formTwice', { form: f, a: had, b: head }));
+      else of.set(k, head);
+    }
+  }
+  const most = 20;
+  return out.length <= most ? out : [...out.slice(0, most), t('textLab.check.formsMore', { n: out.length - most })];
+}
 
 export function textKitProblems(kit: Record<string, unknown>): string[] {
   const out: string[] = [];
@@ -32,6 +53,7 @@ export function textKitProblems(kit: Record<string, unknown>): string[] {
     const id = str(x.id);
     if (!(TEXT_RULES as readonly unknown[]).includes(x.rule)) { out.push(t('textLab.check.rule', { id, rule: String(x.rule ?? ''), rules: TEXT_RULES.join(', ') })); continue; }
     if (x.show !== undefined && !(TEXT_SHOWS as readonly unknown[]).includes(x.show)) out.push(t('textLab.check.show', { id, show: String(x.show), shows: TEXT_SHOWS.join(', ') }));
+    if (x.by !== undefined && x.by !== 'form' && x.by !== 'word') out.push(t('textLab.check.by', { id, by: String(x.by) }));
     const of = str(x.of);
     if (x.rule !== 'sameForm' && linkKinds.length === 0) out.push(t('textLab.check.needsLinks', { id }));
     else if (of !== '' && !linkKinds.includes(of)) out.push(t('textLab.check.linkKind', { id, kind: of }));
@@ -42,6 +64,7 @@ export function textKitProblems(kit: Record<string, unknown>): string[] {
     const pair = str(x.pairLink);
     if (pair !== '' && !linkKinds.includes(pair)) out.push(t('textLab.check.linkKind', { id, kind: pair }));
   }
+  out.push(...formsProblems(kit.forms));
   const readable = new Set<string>(STRUCTURE_VALUES);
   for (const x of list(kit.readouts).filter(isObject)) {
     const id = str(x.id);

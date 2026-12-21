@@ -8,7 +8,7 @@
  *   lk, iz                 a text: { id, label, words, verses }
  *   segments(lk, 'Łk 4,16-20')   its segments that touch the range: { id, text, loc, cat, words, note, links, kinds, first, last }
  *   links('citation')      the links (of a kind): { id, kind, n, a, b, shared, flagged, noted } (noted: a side has a note — an allusion explained)
- *   words(iz, 'Iz 61,1')   the words: { text, loc, n, form, w }
+ *   words(iz, 'Iz 61,1')   the words: { text, loc, n, form, lemma, w }   (lemma: its headword in the kit's dictionary `forms`, else the form)
  *   repeat, shared, omitted   a rule layer by its id: the words it marks
  *   tower                  a structure: { levels, stones, top, mirrored, wordsCovered, wordsInRange, … and its readouts (coverage) }
  *
@@ -23,7 +23,7 @@
 
 import { compile, isExprError, isList, makeRecord, newEnv, toNum, type Env, type KitFunction, type Val, type ValRecord } from '../expr';
 import { wordForm } from '../../../library/words';
-import { TEXT_LIMITS, segmentAddress, verseOf, wordAt, wordsIn, type TextSource, type TextWorld } from './textModel';
+import { TEXT_LIMITS, segmentAddress, verseOf, wordAt, wordsIn, type TextLayer, type TextSource, type TextWorld } from './textModel';
 
 export interface TextSeg { readonly id: string; readonly t: string; readonly a: number; readonly b: number; readonly cat: string | null; readonly note: string }
 export interface TextLinkState { readonly id: string; readonly kind: string; readonly a: string; readonly b: string; readonly n: number }
@@ -358,12 +358,46 @@ export class TextRun {
 
   /* -- what follows from it -------------------------------------------------------------------------------------------------- */
 
-  /** The forms of a segment's words. */
-  private forms(g: TextSeg): string[] {
-    const text = this.text(g.t)!;
-    const out: string[] = [];
-    for (let w = g.a; w <= g.b; w += 1) out.push(wordForm(wordAt(text, w)));
-    return out;
+  /** The word as it is compared: as written, or its headword in the dictionary (`forms`). */
+  private key(word: string, by: TextLayer['by'] = 'word'): string {
+    const form = wordForm(word);
+    return by === 'form' ? form : this.world.kit.forms.get(form) ?? form;
+  }
+
+  /** The words of a segment, as they are compared. */
+  private forms(g: TextSeg, by: TextLayer['by']): string[] {
+    return this.keysOf(this.text(g.t)!, by).slice(g.a, g.b + 1);
+  }
+
+  /** Every word of a text as it is compared (the texts never change). */
+  private readonly keys = new Map<string, readonly string[]>();
+  private keysOf(text: TextSource, by: TextLayer['by']): readonly string[] {
+    const id = `${by}:${text.id}`;
+    let keys = this.keys.get(id);
+    if (keys === undefined) { keys = text.verses.flatMap((v) => v.spans.map(([a, b]) => this.key(v.text.slice(a, b), by))); this.keys.set(id, keys); }
+    return keys;
+  }
+
+  /** What the two sides of every link share, compared so: how many words, which ones, which of the target's not. */
+  private across(by: TextLayer['by']): { readonly shared: Map<string, number>; readonly words: Map<string, WordHit[]>; readonly rest: Map<string, WordHit[]> } {
+    const shared = new Map<string, number>();
+    const words = new Map<string, WordHit[]>();
+    const rest = new Map<string, WordHit[]>();
+    for (const l of this.now.links) {
+      const s = this.sides(l);
+      if (s === null) continue;
+      const [src, tgt] = s;
+      const fa = this.forms(src, by); const fb = this.forms(tgt, by);
+      const inA = new Set(fa); const inB = new Set(fb);
+      const both = new Set([...inA].filter((f) => inB.has(f)));
+      shared.set(l.id, both.size);
+      const hits: WordHit[] = [];
+      fa.forEach((f, i) => { if (both.has(f)) hits.push({ t: src.t, w: src.a + i }); });
+      fb.forEach((f, i) => { if (both.has(f)) hits.push({ t: tgt.t, w: tgt.a + i }); });
+      words.set(l.id, hits);
+      rest.set(l.id, fb.flatMap((f, i) => (both.has(f) ? [] : [{ t: tgt.t, w: tgt.a + i }])));
+    }
+    return { shared, words, rest };
   }
 
   /** The side of a link that is its target: the one in the later text (in the same text: the later one). */
@@ -377,41 +411,29 @@ export class TextRun {
   private computed(): NonNullable<TextRun['memo']> {
     if (this.memo !== null && this.memo.state === this.now) return this.memo;
     const layers = new Map<string, WordHit[]>();
-    const shared = new Map<string, number>();
-    const sharedWords = new Map<string, WordHit[]>();
-    const unshared = new Map<string, WordHit[]>();
-    for (const l of this.now.links) {
-      const s = this.sides(l);
-      if (s === null) continue;
-      const [src, tgt] = s;
-      const fa = this.forms(src); const fb = this.forms(tgt);
-      const inA = new Set(fa); const inB = new Set(fb);
-      const both = new Set([...inA].filter((f) => inB.has(f)));
-      shared.set(l.id, both.size);
-      const hits: WordHit[] = [];
-      fa.forEach((f, i) => { if (both.has(f)) hits.push({ t: src.t, w: src.a + i }); });
-      fb.forEach((f, i) => { if (both.has(f)) hits.push({ t: tgt.t, w: tgt.a + i }); });
-      sharedWords.set(l.id, hits);
-      unshared.set(l.id, fb.flatMap((f, i) => (both.has(f) ? [] : [{ t: tgt.t, w: tgt.a + i }])));
-    }
+    const byWord = this.across('word');
+    const shared = byWord.shared;
+    let asWritten: ReturnType<TextRun['across']> | null = null;
     for (const layer of this.world.kit.layers) {
       const hits: WordHit[] = [];
       if (layer.rule === 'sameForm') {
         for (const text of this.world.texts) {
           const count = new Map<string, number>();
-          for (let w = 0; w < text.words; w += 1) { const f = wordForm(wordAt(text, w)); count.set(f, (count.get(f) ?? 0) + 1); }
-          for (let w = 0; w < text.words; w += 1) if ((count.get(wordForm(wordAt(text, w))) ?? 0) >= layer.min) hits.push({ t: text.id, w });
+          const keys = this.keysOf(text, layer.by);
+          for (const f of keys) count.set(f, (count.get(f) ?? 0) + 1);
+          keys.forEach((f, w) => { if ((count.get(f) ?? 0) >= layer.min) hits.push({ t: text.id, w }); });
         }
       } else {
         const of = this.now.links.filter((l) => layer.of === '' || l.kind === layer.of);
         const seen = new Set<string>();
-        for (const l of of) for (const h of (layer.rule === 'sharedWordsAcrossLink' ? sharedWords : unshared).get(l.id) ?? []) {
+        const sides = layer.by === 'form' && this.world.kit.forms.size > 0 ? asWritten ??= this.across('form') : byWord;
+        for (const l of of) for (const h of (layer.rule === 'sharedWordsAcrossLink' ? sides.words : sides.rest).get(l.id) ?? []) {
           const key = `${h.t}:${h.w}`;
           if (!seen.has(key)) { seen.add(key); hits.push(h); }
         }
         /* a word left out by one link and taken up by another is not left out */
         if (layer.rule === 'unlinkedWordsInTarget') {
-          const taken = new Set(of.flatMap((l) => sharedWords.get(l.id) ?? []).map((h) => `${h.t}:${h.w}`));
+          const taken = new Set(of.flatMap((l) => sides.words.get(l.id) ?? []).map((h) => `${h.t}:${h.w}`));
           hits.splice(0, hits.length, ...hits.filter((h) => !taken.has(`${h.t}:${h.w}`)));
         }
       }
@@ -510,7 +532,7 @@ export class TextRun {
     const text = this.text(h.t)!;
     const v = text.verses[verseOf(text, h.w)]!;
     const word = wordAt(text, h.w);
-    return makeRecord({ text: h.t, loc: v.loc, n: h.w - v.start + 1, w: h.w, word, form: wordForm(word) });
+    return makeRecord({ text: h.t, loc: v.loc, n: h.w - v.start + 1, w: h.w, word, form: wordForm(word), lemma: this.key(word) });
   }
 
   /** Put the values into a program's names (after every change). */

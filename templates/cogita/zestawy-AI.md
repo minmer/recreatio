@@ -381,7 +381,8 @@ The text is laid on the workbench like a circuit: it stays for the whole workshe
 | `split` | may the learner cut segments (default yes); a new colour over an old one then cuts it back |
 | `categories` | what one may colour with. `color` a colour of the app (`accent`, `info`, `warn`, `danger`, `ok`), `letter` the badge, `line` the line under the words (`solid`, `double`, `dotted`, `dashed`, `wavy`): never colour alone. At most 12 — three are better |
 | `linkKinds` | connections between two segments, also of two texts; each gets a number shown on both sides. `noShared`: what a link says that shares no word — it is **flagged, not refused**; a note on a side answers it |
-| `ruleLayers` | `sameForm` (a word form that occurs at least `min` times in one text) · `sharedWordsAcrossLink` (words both sides of a link have) · `unlinkedWordsInTarget` (words of the linked places that no link takes up). `of`: only links of this kind. `show`: `underline`, `mixColor`, `strike`. They compare word **forms**, not dictionary words |
+| `ruleLayers` | `sameForm` (a word form that occurs at least `min` times in one text) · `sharedWordsAcrossLink` (words both sides of a link have) · `unlinkedWordsInTarget` (words of the linked places that no link takes up). `of`: only links of this kind. `show`: `underline`, `mixColor`, `strike`. They compare words; with a dictionary (`forms`, below) the forms of one word count as one. `"by": "form"`: this layer compares as written all the same |
+| `forms` | the dictionary of this kit: `{"bell": ["bells"], "rise": ["rises", "rose", "risen"]}` — a headword and the forms that count as the same word. Also written in the scene (`"world": {"forms": …}`) for the words of its own texts; it goes before the kit's |
 | `structures` | `concentric`: one stone on top, below it pairs — the tower; with `pairLink` the learner must also have linked each pair with this kind. `list`: levels in order, an outline |
 | `readouts` | a value of a structure out of `levels`, `stones`, `pairs`, `top`, `mirrored`, `wordsCovered`, `wordsInRange` |
 
@@ -402,7 +403,7 @@ The same language as for a circuit. In `count`, `all`, `filter` the element is `
 |---|---|
 | `segments(lk, 'Łk 4,16-20')` | the learner's segments that touch the range: `id text loc cat words note links kinds first last` |
 | `links('source')` | the links: `kind n shared flagged noted` |
-| `words(lk, 'Łk 4,18')` | the words: `loc n word form` |
+| `words(lk, 'Łk 4,18')` | the words: `loc n word form lemma` (`lemma`: the headword from `forms`, else the form) |
 | `repeat`, `shared`, `omitted` | a rule layer by its id: the words it marks (whether it is switched on or not) |
 | `tower` | a structure by its id: the values above and its readouts (`tower.coverage`) |
 | `stones('tower')` | the segments in it |
@@ -439,9 +440,13 @@ The five lines are built around a bell. Runs as it stands; the words are written
 
 ### 11.5 How to cut a text lab
 
+**A dictionary only for what the task needs.** The app knows no grammar: list the forms that stand in these texts and matter for the task — ten lines are often enough. One headword may join two languages: `{"wolność": ["wolnych", "wolności", "libertatem", "liberos"]}` lets a translation and its source share a word. A form belongs to one headword; a line of the scene's dictionary that meets no word of its texts is reported as a slip of the pen. Say in the task when forms are joined, else the learner wonders why "rose" and "rises" are marked together.
+
 One worksheet, one `bench`, one text state, a new verb per task: **observe** (colour; two categories unlocked) → **link** (the source; switch on "shared", then "left out" — the differences ask for the explanation) → **build** the tower → **take** what was measured into the notebook → **write**, with segments cited by tapping. By hand first, the rule layer afterwards. The author's tower is one possible reading; the goal asks for coverage and mirrored pairs, never for the author's cuts. The same scene with `steps` is the teacher's demonstration in a story.
 
-Limits: 4 texts, 200 places and 4 000 words together, 400 segments, 120 links. There is no dictionary of word forms yet: "bell" and "bells" are two words. `check_drawing` cannot open the Library — it checks a scene whose texts are written out; for one that names works only its kit and its place names' shape are checked, the solution is tried when the lab is opened.
+Limits: 4 texts, 200 places and 4 000 words together, 400 segments, 120 links, 1 500 headwords with 60 forms each. Without `forms`, "bell" and "bells" are two words.
+
+`check_import` and `check_drawing` fetch the texts a scene names from the collections this access may read, and try the segments, the goal and the solution on the real words — as the import in the app does. A text that cannot be read there (the work is in a collection that is not shared with this access, the place does not exist) is named with the reason: "the solution was not tried". Then nothing is said about the solution; do not take it for right.
 
 ## 12. A lab on a phone
 
@@ -453,4 +458,4 @@ Most learners open the lab on a phone: the object fills the screen, a sheet belo
 - **Every line of the goal has a `label`** in the learner's words — without one the condition itself stands there. Two to four lines; they tick off one by one.
 - **Tap works everywhere a drag does**: a part from the box and then its place, port and then port, a colour and then words. Never write "drag" into a prompt; write "put", "connect", "colour".
 - **What the goal talks about must be in the picture** — not off the edge, not only in a slide.
-- Captions are 12 px at least, whatever the zoom; when there is no room they go. A part must be known by its form.
+- Captions are laid out anew at every zoom, 12 px at least and never on top of each other or of a part; seen from far away only the chosen part and the states keep theirs. A part must be known by its form.

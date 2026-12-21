@@ -38,6 +38,7 @@ import { calloutIn, compareDrawing, shownIn, stepCamera, thingBox } from './step
 import type { Box } from './camera';
 import { numberText } from './visual';
 import { mergeKits } from './kits';
+import { missingTexts } from '../text/textSources';
 import { solvedState, type SolvedSpec } from './solved';
 import { drawingOf, type Drawing } from '../drawing';
 
@@ -399,6 +400,7 @@ export function sceneSolutionProblems(raw: unknown, solved: SolvedSpec, seed: ()
     if (!isObject(raw) || !isObject(raw.world)) return [];
     const at = t('pageMotion.layout.scene.atSolution');
     const drawing = drawingOf(raw);
+    if (missingTexts(raw).length > 0) return [];
     const fixed = new Program(drawing.live, { random: seed() }).drawn();
     const made = solvedState(drawing.live, fixed, solved);
     const out = made.problems.map((x): SceneProblem => ({ code: 'scene.solved', a: x.what, b: x.step, at, paths: [`solved.${x.step}`, x.what], message: t('pageMotion.layout.scene.solvedStep', { step: x.step, what: x.what }) }));

@@ -16,7 +16,13 @@
     "offer": "offer.{key}: zestaw nie ma \"{id}\"",
     "binding": "structures: zestaw nie ma struktury \"{id}\"",
     "bindingText": "structures: \"{id}\" jest budowana nad tekstem \"{text}\", którego scena nie pokazuje",
-    "category": "odcinek \"{id}\": zestaw nie ma kategorii \"{cat}\""
+    "category": "odcinek \"{id}\": zestaw nie ma kategorii \"{cat}\"",
+    "by": "warstwa „{id}”: \"by\" to \"word\" (według słownika \"forms\") albo \"form\" (tak jak zapisano), nie „{by}”",
+    "forms": "\"forms\" to lista słów z ich formami: {\"dzwon\": [\"dzwony\", \"dzwonu\"]}",
+    "formsList": "forms: „{word}” potrzebuje listy form: [\"…\", \"…\"]",
+    "formOne": "forms: „{form}” (pod „{word}”) nie jest jednym słowem",
+    "formTwice": "forms: „{form}” stoi pod „{a}” i pod „{b}” — forma należy do jednego słowa",
+    "formsMore": "forms: i jeszcze {n}"
   },
   "loading": "Pobieram teksty…",
   "lost": "Tych tekstów nie można tu odczytać: {texts}. Otwórz bibliotekę, w której są, albo zapytaj autora zadania.",
@@ -52,5 +58,6 @@
   "level": "Poziom {n}: przeciągnij albo użyj strzałek",
   "unstack": "Wyjmij „{words}”",
   "up": "Wyżej",
-  "down": "Niżej"
+  "down": "Niżej",
+  "byWord": "Formy jednego słowa liczą się razem."
 }

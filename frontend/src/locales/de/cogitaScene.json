@@ -20,5 +20,6 @@
   "legendOver": "Die richtige Fassung liegt als Schatten unter deiner; die Unterschiede sind hervorgehoben.",
   "reading": "Eine mögliche Lesart",
   "readingNote": "Das ist eine mögliche Lesart, nicht der Schlüssel: Vergleiche und frage, wo und warum du abweichst.",
-  "legendText": "Eine gestrichelte Linie über den Wörtern zeigt, wo eine mögliche Lesart sie anders färbt. Sie ist kein Schlüssel: Frage, wo und warum du abweichst."
+  "legendText": "Eine gestrichelte Linie über den Wörtern zeigt, wo eine mögliche Lesart sie anders färbt. Sie ist kein Schlüssel: Frage, wo und warum du abweichst.",
+  "textsAway": "Die Lösung wurde nicht ausprobiert: Diese Texte ließen sich hier nicht aus der Bibliothek lesen – {texts}"
 }

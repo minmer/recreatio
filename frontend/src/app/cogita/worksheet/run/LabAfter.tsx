@@ -1,22 +1,23 @@
 /**
  * 2026-12-21 — AFTER A LAB WORKSHEET (the result is handed in): what the learner built on the bench of this worksheet, laid over the
  * author's solution (`SceneExplain`: one possible reading of a text, one possible build — not a key), with three questions to think
- * about; and the WORKSHOP („Pracownia"): the same bench with the kit's whole box, no goal and nothing graded — what is built there
- * is kept apart from the worksheet's own bench. Both read the bench as this device keeps it (`benchContext.ts`).
+ * about; what others built, where the worksheet allows it ("compare", `BenchOthers.tsx`); and the WORKSHOP („Pracownia"): the same bench with the kit's whole box, no goal and nothing graded — what is built there
+ * is kept apart from the worksheet's own bench. Both read the bench as it is kept for the learner (`benchStore.tsx`).
  */
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { useT } from '../../../core/i18n';
 import { later } from '../../../ui/later';
-import { readBenchShot, writeBenchShot } from '../../../pages/motion/scene/benchContext';
 import type { WorldShot } from '../../../pages/motion/liveThings';
-import { benchMemory, benchOf, benchKey, benchTask } from '../../InteractiveAnswer';
-import { drawingOfText, type InteractiveSpec } from '../../interactive';
+import { useBenchStore, useKeptBench } from '../../benchStore';
+import { benchMemory, benchName, benchOf, benchWho } from '../../InteractiveAnswer';
+import { drawingOfText } from '../../interactive';
 import { SceneExplain } from '../../SceneExplainView';
 import { WithTexts } from '../../TextSources';
 import { useCtx } from '../../ui';
-import { runItems } from './taskRunModel';
+import { BenchOthers } from './BenchOthers';
+import { labsOf } from './labsOf';
 import type { RunCtx } from './TaskRun';
 
 const Live = later(() => import('../../../pages/motion/LiveDrawing').then((m) => m.LiveDrawing));
@@ -34,14 +35,11 @@ function freeScene(drawing: string): string | null {
 
 function Workshop({ text, learner, scope, from, identity }: { text: string; learner: string; scope: string; from: WorldShot | null; identity: string }) {
   const drawing = useMemo(() => drawingOfText(text), [text]);
-  const key = benchKey(learner, `${scope}|free`, text);
+  const store = useBenchStore(benchWho(learner));
+  const name = benchName(text);
   const { sign } = benchOf(text);
-  const [startFrom] = useState(() => readBenchShot(key, sign) ?? from);
-  const saving = useRef(0);
-  const onWorld = useCallback((shot: WorldShot) => {
-    window.clearTimeout(saving.current);
-    saving.current = window.setTimeout(() => writeBenchShot(key, sign, shot), 400);
-  }, [key, sign]);
+  const [startFrom] = useState(() => store.read(`${scope}|free`, name, sign)?.shot ?? from);
+  const { keep: onWorld } = useKeptBench(useCallback((shot: WorldShot, now: boolean) => store.write(`${scope}|free`, name, sign, shot, now), [store, scope, name, sign]));
   if (drawing === null) return null;
   return (
     <Bench memory={benchMemory(learner, `${scope}|free`)}>
@@ -57,15 +55,12 @@ export function LabAfter({ ctx }: { ctx: RunCtx }) {
   const learner = who?.accountId ?? seat ?? '';
   const ws = ctx.whole.ws;
   const scope = ws.ref ?? ws.id;
+  const store = useBenchStore(benchWho(learner));
   /* the last lab task the learner has a bench for (one bench for the whole worksheet: its last state) */
   const last = useMemo(() => {
-    const labs = ctx.whole.tasks.flatMap((p) => runItems(p, 'steps')).flatMap((c) => {
-      if (c.kind !== 'question' || c.card == null || c.card.answer.form !== 'interactive' || !benchTask(c.card.answer as InteractiveSpec)) return [];
-      const spec = c.card.answer as InteractiveSpec;
-      return [{ key: c.key, spec, shot: readBenchShot(benchKey(learner, scope, spec.drawing), benchOf(spec.drawing).sign) }];
-    });
+    const labs = labsOf(ctx.whole).map((l) => ({ ...l, shot: store.read(scope, benchName(l.spec.drawing), benchOf(l.spec.drawing).sign)?.shot ?? null }));
     return [...labs].reverse().find((l) => l.shot !== null) ?? labs[labs.length - 1] ?? null;
-  }, [ctx.whole, learner, scope]);
+  }, [ctx.whole, store, scope]);
   const free = useMemo(() => (last === null ? null : freeScene(last.spec.drawing)), [last]);
   if (last === null) return null;
   return (
@@ -79,6 +74,7 @@ export function LabAfter({ ctx }: { ctx: RunCtx }) {
           <WithTexts drawing={last.spec.drawing}>{() => <SceneExplain spec={last.spec} given={{ vars: {}, world: last.shot }} identity={`after|${last.key}`} />}</WithTexts>
         </>
       )}
+      {ws.compare === true && <WithTexts drawing={last.spec.drawing}>{() => <BenchOthers text={last.spec.drawing} mine={last.shot} scope={scope} learner={ctx.keep ? ctx.learner : null} />}</WithTexts>}
       {free !== null && (
         <>
           <h3>{t('cogitaWorkspace.after.workshop')}</h3>

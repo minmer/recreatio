@@ -16,7 +16,13 @@
     "offer": "offer.{key}: the kit has no \"{id}\"",
     "binding": "structures: the kit has no structure \"{id}\"",
     "bindingText": "structures: \"{id}\" is built over a text \"{text}\" the scene does not show",
-    "category": "segment \"{id}\": the kit has no category \"{cat}\""
+    "category": "segment \"{id}\": the kit has no category \"{cat}\"",
+    "by": "layer \"{id}\": \"by\" is \"word\" (by the dictionary \"forms\") or \"form\" (as written), not \"{by}\"",
+    "forms": "\"forms\" is a list of words with their forms: {\"bell\": [\"bells\", \"bell's\"]}",
+    "formsList": "forms: \"{word}\" needs a list of forms: [\"…\", \"…\"]",
+    "formOne": "forms: \"{form}\" (under \"{word}\") is not one single word",
+    "formTwice": "forms: \"{form}\" stands under \"{a}\" and under \"{b}\" — a form belongs to one word",
+    "formsMore": "forms: and {n} more"
   },
   "loading": "Fetching the texts…",
   "lost": "These texts cannot be read here: {texts}. Open the library they stand in, or ask the one who made the task.",
@@ -48,5 +54,6 @@
   "level": "Level {n}: drag, or use the arrow keys",
   "unstack": "Take out “{words}”",
   "up": "Move up",
-  "down": "Move down"
+  "down": "Move down",
+  "byWord": "Forms of one word count together."
 }

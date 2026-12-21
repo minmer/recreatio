@@ -62,7 +62,7 @@ export const LEGACY_KNOWLEDGE = 'knowledge';
 
 /** Was das Schema, die Karten, die Abläufe und die Einstellungen beschreibt — kein Eintrag, den man lernt. */
 /* 2026-11-09 — `worldmap`: die gespeicherte Lage der Weltkarte (nur Schreibende legen sie ab; nie im JSON des Kurses). */
-export const DOC_KINDS = ['kind', 'template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'view', 'settings', 'merge', 'contribution', 'addform', 'anchor', 'reward', 'worldmap', 'qpath', 'feedback', 'unit', 'graphic', 'kit', 'worldindex', 'media', 'episode', 'worksheet', 'classsession'] as const;
+export const DOC_KINDS = ['kind', 'template', 'revision', 'flow', 'look', 'rules', 'values', 'collection', 'view', 'settings', 'merge', 'contribution', 'addform', 'anchor', 'reward', 'worldmap', 'qpath', 'feedback', 'unit', 'graphic', 'kit', 'worldindex', 'benchshow', 'media', 'episode', 'worksheet', 'classsession'] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
 
 export const DOC_LABEL: Readonly<Record<DocKind, string>> = texts({
@@ -96,6 +96,8 @@ export const DOC_LABEL: Readonly<Record<DocKind, string>> = texts({
   kit: 'cogitaData.docKind.kit',
   /* 2026-12-10 — das versiegelte Verzeichnis einer Welt in Teilen (`worldIndex.ts`): gerechnet, nie im JSON. */
   worldindex: 'cogitaData.docKind.worldindex',
+  /* 2026-12-21 — benches of learners an author shows in the debrief of a worksheet (`benchShare.ts`): never in the JSON. */
+  benchshow: 'cogitaData.docKind.benchshow',
   /* 2026-12-11 (Schichten, `layers/layers.ts`) — ein Medium (versiegelt in Stücken), ein Odcinek, ein Arkusz, Zajęcia. */
   media: 'cogitaData.docKind.media',
   episode: 'cogitaData.docKind.episode',

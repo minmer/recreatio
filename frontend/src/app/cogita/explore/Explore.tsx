@@ -28,6 +28,7 @@ import { FeedbackButton } from '../FeedbackButton';
 import { choicesOf } from '../questionTypes';
 import { SlideBody } from '../SlideView';
 import { EntityReading } from '../EntityReading';
+import { readTextsOfBase } from '../readTexts';
 import { Markup, useAsync, useCtx } from '../ui';
 import { worldChecks, type WorldFinding } from '../worldChecks';
 import { baseWorldViewOf, classOnly, classViewOf } from '../classes/subWorld';
@@ -54,8 +55,10 @@ export function Explore({ klass = null }: { klass?: ClassOf | null }) {
   useEffect(() => {
     if (cards == null) return undefined;
     let alive = true;
-    const timer = window.setTimeout(() => {
+    const timer = window.setTimeout(async () => {
       try {
+        await readTextsOfBase(lib);
+        if (!alive) return;
         const by = new Map<string, WorldFinding[]>();
         for (const f of worldChecks(lib, { cards }).findings) if (f.entity !== undefined) by.set(f.entity.id, [...(by.get(f.entity.id) ?? []), f]);
         if (alive) setFindings(by);

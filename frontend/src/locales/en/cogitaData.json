@@ -581,7 +581,8 @@
     "episode": "Episode",
     "worksheet": "Worksheet",
     "classsession": "Class session",
-    "kit": "Scene kit"
+    "kit": "Scene kit",
+    "benchshow": "Benches shown in a debrief"
   },
   "questionGroup": {
     "write": "You write the answer",

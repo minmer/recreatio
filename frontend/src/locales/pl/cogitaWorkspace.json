@@ -270,5 +270,18 @@
     "workshopSays": "Całe pudełko, bez celu i bez oceny: próbuj, czego chcesz. Twój arkusz zostaje bez zmian.",
     "open": "Otwórz pracownię",
     "close": "Zamknij pracownię"
+  },
+  "others": {
+    "title": "Co zbudowali inni",
+    "says": "Bez imion. Dotknij jednego, aby zobaczyć go obok swojego.",
+    "one": "Czyjś stół, {n}",
+    "ask": "Pokazać Twój stół innym uczącym się? Imię nie jest wysyłane; to, co tam wpisano, da się przeczytać. O tym, co będzie pokazane, decyduje nauczyciel.",
+    "given": "Twój stół może być pokazany, bez Twojego imienia.",
+    "offer": "Pokaż mój",
+    "newer": "Pokaż obecny stan",
+    "withdraw": "Wycofaj",
+    "sent": "Wysłano. O tym, co będzie pokazane, decyduje nauczyciel.",
+    "taken": "Wycofano. Jeśli stół był już pokazany, zniknie, gdy nauczyciel następnym razem otworzy „Do zrobienia”.",
+    "closed": "Autorzy tej bazy nie przyjmują jeszcze wyników."
   }
 }
