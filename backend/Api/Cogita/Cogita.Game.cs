@@ -543,6 +543,8 @@ public sealed class CogitaClock(Db db, IHubContext<CogitaHub> hub, ILogger<Cogit
     private async Task ExpireAsync(CancellationToken ct)
     {
         await using var connection = await db.OpenAsync(ct);
+        /* 0147 — vorübergehende Sitzungen enden nicht, sie gehen. */
+        await Cogita.SweepTemporaryAsync(connection, ct);
         await using var cmd = new SqlCommand("""
             DECLARE @ended TABLE (id uniqueidentifier);
             UPDATE app.cogita_session SET state = N'finished', closed_at = COALESCE(closed_at, SYSDATETIMEOFFSET()), updated_at = SYSDATETIMEOFFSET()

@@ -247,6 +247,18 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
   const cardOf = useCallback((_key: string | null, index: number): Card | undefined => s.reveals.get(index)?.card ?? s.race?.cards[index], [s]);
   const ownGiven = useCallback((index: number): unknown => sent.get(index)?.given, [sent]);
 
+  /* 2026-12-21 — beendet, bevor sie zu Ende war: gelöscht, abgelaufen oder durch eine neue ersetzt. Wer schon beim Ergebnis ist, behält es. */
+  if ((stream.gone || state === 'closed') && phase !== 'finished') {
+    return (
+      <div className="ct-theme ct-device" data-ct-theme={s.config?.theme ?? meta?.theme ?? 'studio'} data-contest-over="">
+        <div className="ct-wait-block">
+          <span className="ct-result-icon"><Icon name="clock" /></span>
+          <h2 className="ct-title">{t('contest.play.endedTitle')}</h2>
+          <p>{t('contest.play.endedSays')}</p>
+        </div>
+      </div>
+    );
+  }
   if (meta === null) return stream.failing !== null ? <p className="wk-error">{stream.failing}</p> : <Loading label={t('contest.play.opening')} />;
   const theme = s.config?.theme ?? meta.theme;
   const title = s.config?.title ?? t('contest.play.title');
@@ -286,7 +298,7 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
         {mine !== null && <Streak count={mine.streak} />}
         <span className={`ct-dot is-${stream.failing === null ? 'on' : 'off'}`} title={t('contest.panel.ms', { ms: clock.latency })} />
       </header>
-      {stream.failing !== null && <p className="ct-offline" role="status" data-contest-offline="">{t('contest.play.offline')}</p>}
+      {stream.failing !== null && !stream.gone && <p className="ct-offline" role="status" data-contest-offline="">{t('contest.play.offline')}</p>}
       {keys.size > 0 && !removed && (
         <nav className={`ct-tabs${phase === 'finished' ? ' is-three' : ''}`} role="tablist" aria-label={t('contest.tabs.label')}>
           <button type="button" role="tab" aria-selected={tab === 'play'} className={tab === 'play' ? 'is-on' : ''} onClick={() => setTab('play')} data-contest-tab-btn="play">{t('contest.tabs.play')}</button>

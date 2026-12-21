@@ -24,7 +24,7 @@ import { SESSION_KIND_LABEL, type SessionKind } from './live';
 import { createLesson } from './lesson/lessonApi';
 import { NEW_TOGETHER } from './lesson/together';
 import { TogetherFields } from './lesson/TogetherFields';
-import { DEFAULT_RULES, PRESETS, readRules, type LiveRules } from './rules';
+import { NEW_RULES, PRESETS, readRules, type LiveRules } from './rules';
 import { createSessionFrom } from './sessionCore';
 import {
   areaOf, DEFAULT_PRESET, draftProblem, endsOf, FORM_KINDS, joinable, joinOf, newDraft, pickClass, plainConfig, titleOf, usesFlow, usesRevision, usesRules, usesUntil,
@@ -39,7 +39,7 @@ export interface ClassChoice { readonly areaId: string; readonly name: string }
 /** Die Regeln eines Entwurfs: eine Vorlage oder eigene Regeln der Baza (`doc:<id>`). */
 export function rulesOf(lib: CogitaLibrary, d: SessionDraft): LiveRules {
   if (d.rules.startsWith('doc:')) return readRules(lib.docs('rules').find((e) => `doc:${e.id}` === d.rules)?.data.rules);
-  return PRESETS.find((p) => p.id === d.rules)?.rules ?? DEFAULT_RULES;
+  return d.rules === DEFAULT_PRESET ? NEW_RULES : PRESETS.find((p) => p.id === d.rules)?.rules ?? NEW_RULES;
 }
 
 /** Ein Entwurf mit dem, was die Baza zuerst anbietet (die erste Powtórka, die erste Erzählung). */

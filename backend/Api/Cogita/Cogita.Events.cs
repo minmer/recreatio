@@ -216,6 +216,13 @@ public static partial class Cogita
             return;
         }
 
+        if (presence.Session.HostRoleId is null
+            && await TemporaryFullAsync(connection, id, parsed.Sum(e => (long)(e.Sealed?.Length ?? 0) + 2L * (e.Plain?.Length ?? 0)), ctx.RequestAborted))
+        {
+            await Fail(ctx, StatusCodes.Status409Conflict, "Ta sesja ma już za dużo zdarzeń.");
+            return;
+        }
+
         List<EventRow> rows;
         try
         {
@@ -252,6 +259,8 @@ public static partial class Cogita
 
         var state = (body.State ?? presence.Session.State).Trim();
         if (!States.Contains(state)) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieznany stan sesji."); return; }
+        /* 0147 — das Ende einer vorübergehenden Sitzung steht fest. */
+        var ends = presence.Session.HostRoleId is null ? null : body.EndsAt;
         byte[]? title = null;
         if (!string.IsNullOrEmpty(body.TitleSealed) && !Blob(body.TitleSealed, MaxTitle, out title))
         {
@@ -276,7 +285,7 @@ public static partial class Cogita
             """, connection))
         {
             cmd.Parameters.AddWithValue("@state", state);
-            cmd.Parameters.AddWithValue("@ends", (object?)body.EndsAt ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@ends", (object?)ends ?? DBNull.Value);
             cmd.Parameters.AddBlob("@title", title);
             cmd.Parameters.AddWithValue("@epoch", body.Epoch ?? presence.Session.Epoch);
             cmd.Parameters.AddWithValue("@id", id);

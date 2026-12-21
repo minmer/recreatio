@@ -23,7 +23,7 @@ import type { Me } from '../../core/me';
 import { Modal } from '../../ui/Modal';
 import { askText } from '../../ui/dialogs';
 import type { Card } from '../cardBasics';
-import { DEFAULT_RULES, type LiveRules } from '../rules';
+import { NEW_RULES, type LiveRules } from '../rules';
 import { areaTemplates, ownNamed, templateData, type RulesTemplate } from '../rulesTemplates';
 import type { CogitaLibrary } from '../store';
 import { myClasses } from '../classes/classes';
@@ -86,7 +86,7 @@ export function ContestSetupModal({ initial, templates, writes, onSaveTemplate, 
     setPicked(id);
     setSaid(null);
     if (id === '') return;
-    if (id === 'default') { setS((was) => ({ ...was, rules: DEFAULT_RULES })); return; }
+    if (id === 'default') { setS((was) => ({ ...was, rules: NEW_RULES })); return; }
     const tpl = list.find((x) => x.id === id);
     if (tpl === undefined) return;
     setS((was) => fromTemplate(was, tpl));
@@ -205,7 +205,7 @@ export function useContestPick({ lib, me, world, cards, viewKey, enabled, t, onM
 }): ContestPick {
   const S = 'contest.pick';
   const [stage, setStage] = useState<'off' | 'setup' | 'map'>('off');
-  const [settings, setSettings] = useState<ContestSettings>(() => ({ title: '', draft: draftFor(lib, { kind: 'contest' }), mode: 'live', rules: DEFAULT_RULES, raceMinutes: 10, theme: 'studio' }));
+  const [settings, setSettings] = useState<ContestSettings>(() => ({ title: '', draft: draftFor(lib, { kind: 'contest' }), mode: 'live', rules: NEW_RULES, raceMinutes: 10, theme: 'studio' }));
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [order, setOrder] = useState<ContestOrder>('tower');
   const [pick, setPick] = useState<'all' | 'each' | 'total'>('all');

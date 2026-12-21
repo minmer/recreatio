@@ -40,6 +40,16 @@ internal static class CogitaChecks
         check(Cogita.EntrantId("kurz") is null && Cogita.EntrantId(new string('a', 39) + "!") is null && Cogita.EntrantId(null) is null, "contest: a short or odd secret gives no id");
         check(Cogita.IsContestParticipantKind("join") && Cogita.IsContestParticipantKind("answer") && Cogita.IsContestParticipantKind("ready") && !Cogita.IsContestParticipantKind("progress") && !Cogita.IsContestParticipantKind("reveal"), "contest: participants join, confirm the start call and answer, nothing else");
         check(Cogita.ParticipantNamed("{\"participant\":\"e1\",\"index\":3}") == "e1" && Cogita.ParticipantNamed("[1]") is null && Cogita.ParticipantNamed("{\"participant\":3}") is null, "contest: the participant is read from the open half");
+        /* 2026-12-21 (0147) — die vorübergehende Sitzung einer Seite: das Geheimnis des Gastgebers, und welcher Baustein eine Gruppe anbietet. */
+        var hostHash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(secret));
+        check(Cogita.HostMatches(hostHash, secret) && !Cogita.HostMatches(hostHash, new string('b', 40)), "temporary: only the host's own secret leads");
+        check(!Cogita.HostMatches(hostHash, "") && !Cogita.HostMatches(hostHash, null) && !Cogita.HostMatches(null, secret) && !Cogita.HostMatches([], secret), "temporary: no secret or no hash leads nothing");
+        var baza = Guid.Parse("11111111-2222-3333-4444-555555555555");
+        string Module(string library, string modes) => $"{{\"library\":\"{library}\",\"modes\":\"{modes}\"}}";
+        check(Cogita.OffersGroup("cogita-play", Module(baza.ToString(), "both"), baza) && Cogita.OffersGroup("cogita-play", Module(baza.ToString(), "group"), baza), "temporary: the module offers a group over its base");
+        check(!Cogita.OffersGroup("cogita-play", Module(baza.ToString(), "alone"), baza), "temporary: a module for one person offers no group");
+        check(!Cogita.OffersGroup("cogita-play", Module(Guid.NewGuid().ToString(), "both"), baza), "temporary: another base than the module's is refused");
+        check(!Cogita.OffersGroup("text", Module(baza.ToString(), "both"), baza) && !Cogita.OffersGroup("cogita-play", null, baza) && !Cogita.OffersGroup("cogita-play", "x", baza) && !Cogita.OffersGroup("cogita-play", "{}", baza), "temporary: another kind, no settings or broken ones offer nothing");
         check(!Cogita.IsParticipantKind("unit-stage")&& !Cogita.IsParticipantKind("unit-look") && !Cogita.IsParticipantKind("unit-wall"), "unit session: stages, look-at-screen and the wall come only from the teacher");
 
         check(Cogita.RulesProblem(rules) is null, "game: good rules pass");

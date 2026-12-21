@@ -28,13 +28,20 @@ public sealed class CogitaHub(Db db) : Hub
 
     public sealed record JoinResult(bool Ok, bool Host, string? State);
 
-    public async Task<JoinResult> Join(string sessionId, string? links, string? seat, string? join)
+    public Task<JoinResult> Join(string sessionId, string? links, string? seat, string? join) =>
+        EnterAsync(sessionId, new Cogita.Credentials(links, seat, join));
+
+    /// <summary>2026-12-21 (0147) — der Gastgeber einer vorübergehenden Sitzung. Eine eigene Methode: SignalR verlangt die genaue Zahl der Argumente, und ältere Browser rufen <see cref="Join"/> mit vieren.</summary>
+    public Task<JoinResult> JoinHost(string sessionId, string? host) =>
+        EnterAsync(sessionId, new Cogita.Credentials(null, null, null, host));
+
+    private async Task<JoinResult> EnterAsync(string sessionId, Cogita.Credentials cred)
     {
         var http = Context.GetHttpContext();
         if (http is null || !Guid.TryParse(sessionId, out var id)) return new JoinResult(false, false, null);
 
         await using var connection = await db.OpenAsync(Context.ConnectionAborted);
-        var presence = await Cogita.PresenceAsync(http, db, connection, id, new Cogita.Credentials(links, seat, join));
+        var presence = await Cogita.PresenceAsync(http, db, connection, id, cred);
         if (presence is null) return new JoinResult(false, false, null);
 
         await Groups.AddToGroupAsync(Context.ConnectionId, All(id), Context.ConnectionAborted);

@@ -81,12 +81,14 @@ public static partial class Cogita
 
         /* 2026-12-02 (0146) — Zawody: die Uhr des Dienstes. */
         MapContest(app);
+        /* 2026-12-21 (0147) — die vorübergehende Sitzung einer Seite, ohne Konto. */
+        MapTemporary(app);
     }
 
     /* -- Die Sitzung ---------------------------------------------------------------------------- */
 
     internal sealed record SessionRow(
-        Guid Id, Guid AreaId, Guid? LibraryId, string Kind, string State, int Epoch, byte[]? Title, Guid HostRoleId,
+        Guid Id, Guid AreaId, Guid? LibraryId, string Kind, string State, int Epoch, byte[]? Title, Guid? HostRoleId,
         string? PagePath, byte[]? JoinHash, string? JoinCode, DateTimeOffset? EndsAt,
         DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? StartedAt, DateTimeOffset? ClosedAt);
 
@@ -97,7 +99,7 @@ public static partial class Cogita
 
     private static SessionRow ReadSession(SqlDataReader r) => new(
         r.GetGuid(0), r.GetGuid(1), r.IsDBNull(2) ? null : r.GetGuid(2), r.GetString(3), r.GetString(4), r.GetInt32(5),
-        r.IsDBNull(6) ? null : (byte[])r[6], r.GetGuid(7), r.IsDBNull(8) ? null : r.GetString(8),
+        r.IsDBNull(6) ? null : (byte[])r[6], r.IsDBNull(7) ? null : r.GetGuid(7), r.IsDBNull(8) ? null : r.GetString(8),
         r.IsDBNull(9) ? null : (byte[])r[9], r.IsDBNull(10) ? null : r.GetString(10),
         r.IsDBNull(11) ? null : r.GetDateTimeOffset(11),
         r.GetDateTimeOffset(12), r.GetDateTimeOffset(13), r.IsDBNull(14) ? null : r.GetDateTimeOffset(14), r.IsDBNull(15) ? null : r.GetDateTimeOffset(15));
@@ -119,7 +121,8 @@ public static partial class Cogita
         state = s.State,
         epoch = s.Epoch,
         titleSealed = s.Title is null ? null : Base64Url.Encode(s.Title),
-        hostRoleId = Ids.ToText(s.HostRoleId),
+        /* 2026-12-21 (0147) — ohne Gastgeberrolle: eine vorübergehende Sitzung (Cogita.Temporary.cs). */
+        hostRoleId = s.HostRoleId is { } h ? Ids.ToText(h) : null,
         pagePath = s.PagePath,
         /* Den Code sieht, wer ihn weitergibt; das Geheimnis kennt der Dienst nicht. */
         joinCode = host ? s.JoinCode : null,
@@ -136,15 +139,16 @@ public static partial class Cogita
 
     /* -- Wer ist dabei ---------------------------------------------------------------------------- */
 
-    /// <summary>Wie jemand an eine Sitzung kommt: Konto (Keks), Links, Platz, Geheimnis oder Code.</summary>
-    internal sealed record Credentials(string? Links, string? Seat, string? Join);
+    /// <summary>Wie jemand an eine Sitzung kommt: Konto (Keks), Links, Platz, Geheimnis oder Code — und (0147) das Geheimnis dessen, der eine vorübergehende führt.</summary>
+    internal sealed record Credentials(string? Links, string? Seat, string? Join, string? Host = null);
 
     internal sealed record Presence(SessionRow Session, bool Host, Guid? AccountId, IReadOnlyList<Guid> Roles, Guid? SeatId, bool ByJoin);
 
     internal static Credentials CredentialsOf(HttpContext ctx) => new(
         ctx.Request.Headers[Callers.Header].ToString(),
         ctx.Request.Headers[SeatHeader].ToString(),
-        ctx.Request.Headers[JoinHeader].ToString());
+        ctx.Request.Headers[JoinHeader].ToString(),
+        ctx.Request.Headers[HostHeader].ToString());
 
     /// <summary>Der Rufer mit ausdrücklich genannten Links — ein WebSocket kann keine eigenen Köpfe schicken.</summary>
     private static async Task<Caller?> CallerOfAsync(HttpContext ctx, Db db, SqlConnection connection, string? links)
@@ -185,11 +189,12 @@ public static partial class Cogita
         var ct = ctx.RequestAborted;
         var session = await SessionAsync(connection, id, ct);
         if (session is null) return null;
+        if (session.HostRoleId is not { } hostRole) return await TemporaryPresenceAsync(connection, session, cred, ct);
 
         var caller = await CallerOfAsync(ctx, db, connection, cred.Links);
         if (caller is not null)
         {
-            var host = caller.Holds(session.HostRoleId) || await Area.MayAsync(connection, caller, session.AreaId, Capability.Write, ct);
+            var host = caller.Holds(hostRole) || await Area.MayAsync(connection, caller, session.AreaId, Capability.Write, ct);
             if (host || await Area.MayAsync(connection, caller, session.AreaId, Capability.Read, ct))
                 return new Presence(session, host, caller.AccountId, caller.RoleIds, null, false);
         }
@@ -354,6 +359,7 @@ public static partial class Cogita
             await using var cmd = new SqlCommand($"""
                 SELECT TOP 200 {SessionColumns} FROM app.cogita_session
                 WHERE area_id IN ({names}) {(Guid.TryParse(libraryId, out _) ? "AND library_id = @library" : "")}
+                  AND host_role_id IS NOT NULL
                   AND (state <> N'closed' OR updated_at > DATEADD(day, -60, SYSDATETIMEOFFSET()))
                 ORDER BY updated_at DESC;
                 """, connection);
@@ -383,7 +389,7 @@ public static partial class Cogita
         var rows = new List<SessionRow>();
         await using (var cmd = new SqlCommand($"""
             SELECT TOP 100 {SessionColumns} FROM app.cogita_session s
-            WHERE s.state NOT IN (N'closed')
+            WHERE s.state NOT IN (N'closed') AND s.host_role_id IS NOT NULL
               AND (s.area_id = @area
                    OR EXISTS (SELECT 1 FROM app.access_grant g WHERE g.access_id = @seat AND g.area_id = s.area_id)
                    OR EXISTS (SELECT 1 FROM app.access_role_area r WHERE r.access_id = @seat AND r.area_id = s.area_id)
@@ -445,7 +451,7 @@ public static partial class Cogita
         }
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         SessionRow? session = null;
-        await using (var cmd = new SqlCommand($"SELECT {SessionColumns} FROM app.cogita_session WHERE join_code = @code AND state <> N'closed';", connection))
+        await using (var cmd = new SqlCommand($"SELECT {SessionColumns} FROM app.cogita_session WHERE join_code = @code AND state <> N'closed' AND (host_role_id IS NOT NULL OR ends_at > SYSDATETIMEOFFSET());", connection))
         {
             cmd.Parameters.AddWithValue("@code", code);
             await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);

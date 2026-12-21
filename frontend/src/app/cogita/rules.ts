@@ -66,6 +66,12 @@ export const DEFAULT_RULES: LiveRules = {
   }
 };
 
+/**
+ * 2026-12-21 (Eigentümer: „was richtig ist, bringt Punkte, was nicht richtig ist, kostet welche") — WOMIT EINE NEUE SITZUNG BEGINNT: wie
+ * die Vorgabe, dazu ein Abzug für den falschen Teil (halb richtig: +500 − 250). DEFAULT_RULES bleibt, was ältere ohne diese Angabe meinen.
+ */
+export const NEW_RULES: LiveRules = { ...DEFAULT_RULES, scoring: { ...DEFAULT_RULES.scoring, wrongAnswerPenalty: 500 } };
+
 type SessionMode = 'simultaneous' | 'asynchronous';
 type HostView = 'panel' | 'question' | 'score';
 type ParticipantView = 'question' | 'score' | 'fullscreen';

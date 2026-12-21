@@ -25,7 +25,7 @@ import { intakeOf } from './learn';
 import { DEFAULT_DAILY_GOAL, readDailyGoal } from './lessons';
 import { baseLang, LANG_LABEL, LANGS } from './lang';
 import { LOOK_LABEL, LOOK_TYPES, type LookType } from './flow';
-import { DEFAULT_RULES, describeRules, type LiveRules } from './rules';
+import { describeRules, NEW_RULES, type LiveRules } from './rules';
 import { areaTemplates, readTemplate, templateData, type RulesTemplate } from './rulesTemplates';
 import { RulesForm } from './contest/RulesForm';
 import { askText } from '../ui/dialogs';
@@ -422,7 +422,7 @@ function RulesTemplates() {
   /* Die eigene frisch aus der Baza (nach jedem Speichern), eine fremde aus der Liste. */
   const ownEntry = chosen === null ? undefined : lib.docs('rules').find((e) => e.id === chosen && lib.isOwn(e.id));
   const tpl = ownEntry !== undefined ? readTemplate(ownEntry, lib.libraryId, '', true) : list?.find((x) => x.id === chosen);
-  const [rules, setRules] = useState<LiveRules>(DEFAULT_RULES);
+  const [rules, setRules] = useState<LiveRules>(NEW_RULES);
   const [name, setName] = useState('');
   useEffect(() => { if (tpl !== undefined) { setRules(tpl.rules); setName(tpl.name); } }, [tpl?.id, ownEntry?.version]); // eslint-disable-line react-hooks/exhaustive-deps
   const mode = tpl?.contest?.mode === 'race' ? 'race' : 'live';
@@ -447,7 +447,7 @@ function RulesTemplates() {
           ))}
         </select>
         <button type="button" className="wk-link-btn" disabled={busy} data-settings-rules-new=""
-          onClick={() => void saveOwn(undefined, templateData(undefined, t(`${R}.newName`), DEFAULT_RULES))}>{t(`${R}.add`)}</button>
+          onClick={() => void saveOwn(undefined, templateData(undefined, t(`${R}.newName`), NEW_RULES))}>{t(`${R}.add`)}</button>
       </div>
       {tpl !== undefined && (
         <div className="cg">
