@@ -146,7 +146,7 @@ export interface MapViewProps {
   readonly hiddenLanes?: ReadonlySet<string> | null;
   /** The mode view (known / to discover / due / gaps): only these towers lit, unless a stage lens lights its own. */
   readonly modeLit?: ReadonlySet<string> | null;
-  /** When set (class selection, contest picking): taps on towers and roads go here, no panel opens, nothing else is tappable. */
+  /** During class or contest selection the map navigates regions, but only towers and roads go to the picker. */
   readonly intercept?: { readonly place?: (id: string) => void; readonly section?: (id: string) => void } | null;
   /** What is chosen now (a tower, a road, a region, an item), reported on every change; null: nothing. */
   readonly onChoose?: (chosen: MapChosen | null) => void;
@@ -976,8 +976,15 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     /* An open sheet folds first (a tap on the map is the way to put it away); the next tap acts. */
     if (sheetOpenRef.current && p.intercept == null) { collapseSheet(); return; }
     const r = tg === null ? null : resolve(tg);
-    /* Selecting for a class or a contest: only towers and roads are tappable, and they go straight out. */
-    if (p.intercept != null) { if (r !== null && r.kind === 'tower') pickTower(r.id); else if (r !== null && r.kind === 'lane') pickLane(r.id); return; }
+    /* A tower above the deepest level resolves to its region. Navigate without opening the study sheet. */
+    if (p.intercept != null) {
+      if (r?.kind === 'tower') pickTower(r.id);
+      else if (r?.kind === 'lane') pickLane(r.id);
+      else if (r?.kind === 'region' || r?.kind === 'hub') {
+        if (map.nodes.has(r.key)) goTo(r.key);
+      } else if (tg?.kind === 'ground' && (tg.water === true || groundMeaning(island, at, tg.x, tg.y).kind === 'up')) goUp();
+      return;
+    }
     /* Point 9: a story walker opens its card at once (a tap or a click). */
     if (r !== null && r.kind === 'walker') { tip.current.force(''); setHint(null); act(r); return; }
     setWalkerCard(null);
@@ -1181,8 +1188,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   /* -- The sheet: one panel for what is focused (a tower, an item, Start, a region, the world) --------------------------------------- */
   const canPlay = mdl !== null && p.play != null;
   /** What the sheet is about, and whether it has anything to show at rest (else it opens at once). */
-  const focusKey: { readonly key: string; readonly rests: boolean } | null =
-    station !== null && tower !== null ? { key: `place:${tower}`, rests: p.canLearn && towerButtons(tower).length > 0 }
+  const focusKey: { readonly key: string; readonly rests: boolean } | null = p.intercept != null ? null
+    : station !== null && tower !== null ? { key: `place:${tower}`, rests: p.canLearn && towerButtons(tower).length > 0 }
       : panel !== null && tower === null ? { key: `${panel.kind}:${panel.id}`, rests: panel.kind === 'story' }
         : startPanel && tower === null && panel === null && !regionPanel ? { key: 'start', rests: true }
           : regionPanel && node !== null && tower === null && panel === null ? { key: `region:${node.key}`, rests: canPlay }
