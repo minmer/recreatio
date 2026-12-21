@@ -68,7 +68,7 @@ import { LAYER_DOC_KINDS, OWNER_DOC_KINDS, mediaIn, mediaOut } from './layers/la
 import { layersDescription } from './layers/layersFormat';
 import type { OwnerKind } from './layers/layers';
 import { readMap } from '../ui/geo/mapSpec';
-import { readTime, TIME_MAX, TIME_MIN } from './rules';
+import { FACTOR_MAX, FACTOR_MIN, readFactor } from './rules';
 import { IMPLIED_DEFAULTS } from './implied';
 import { IMPLIED_EXAMPLE } from './impliedExample';
 export { IMPLIED_EXAMPLE } from './impliedExample';
@@ -1255,14 +1255,17 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
     if (!e.kinds.includes('question') || e.data.map === undefined) continue;
     for (const w of readMap(e.data.map).warnings.slice(0, 5)) warnings.push(t('cogitaData.import.questionMap', { name: str(e.data.prompt).slice(0, 60) || e.id, warning: w }));
   }
-  /* 2026-12-07 — der Zeitwert einer Frage ("time", `rules.ts` `readTime`): keine Zahl > 0 — übergangen; ausserhalb 0,2–10 — begrenzt. */
+  /* 2026-12-07, 2026-12-21 — die Faktoren einer Frage ("time", "difficulty", `rules.ts` `readFactor`): keine Zahl > 0 — übergangen; ausserhalb 0,2–10 — begrenzt. */
   for (const e of entities) {
-    const raw = e.data.time;
-    if (!e.kinds.includes('question') || raw === undefined || raw === null || raw === '') continue;
-    const name = str(e.data.prompt).slice(0, 60) || e.id;
-    const n = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw.replace(',', '.')) : Number.NaN;
-    if (!Number.isFinite(n) || n <= 0) warnings.push(t('cogitaData.import.questionTime', { name, value: JSON.stringify(raw) }));
-    else if (n < TIME_MIN || n > TIME_MAX) warnings.push(t('cogitaData.import.questionTimeClamped', { name, value: String(n), used: String(readTime(n) ?? 1) }));
+    if (!e.kinds.includes('question')) continue;
+    for (const key of ['time', 'difficulty'] as const) {
+      const raw = e.data[key];
+      if (raw === undefined || raw === null || raw === '') continue;
+      const name = str(e.data.prompt).slice(0, 60) || e.id;
+      const n = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw.replace(',', '.')) : Number.NaN;
+      if (!Number.isFinite(n) || n <= 0) warnings.push(t('cogitaData.import.questionFactor', { name, key, value: JSON.stringify(raw) }));
+      else if (n < FACTOR_MIN || n > FACTOR_MAX) warnings.push(t('cogitaData.import.questionFactorClamped', { name, key, value: String(n), used: String(readFactor(n) ?? 1) }));
+    }
   }
   /*
     2026-11-22 (guide-good-world §1.3, I7) — ANDERE STUFEN DER EROBERUNG (z. B. 3 → 2): klar gesagt, und was das für die Lernenden
@@ -2116,6 +2119,7 @@ ${t('cogitaDataFormat.question.body.s19Drawing')}
 ${t('cogitaDataFormat.question.body.s20Interactive')}
 ${t('cogitaDataFormat.question.body.s21Scene')}
 ${t('cogitaDataFormat.question.body.s18Time')}
+${t('cogitaDataFormat.question.body.s18Difficulty')}
 ${t('cogitaDataFormat.question.body.s13Code')}
 ${t('cogitaDataFormat.question.body.s14Generate')}
 ${t('cogitaDataFormat.question.body.s15')}
@@ -2306,6 +2310,7 @@ ${kinds}`;
 const rewardsSection = (): string => `${t('cogitaDataFormat.rewards.s01Rewards')}
 ${t('cogitaDataFormat.rewards.s02Ref')}
 ${t('cogitaDataFormat.rewards.s03Points')}
+${t('cogitaDataFormat.rewards.s03Weighted')}
 ${t('cogitaDataFormat.rewards.s04Goal')}
 ${t('cogitaDataFormat.rewards.s05Badges')}
 ${t('cogitaDataFormat.rewards.s06')}`;

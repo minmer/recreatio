@@ -36,12 +36,14 @@
       "speedBonus": "Extra points for a quick right answer.",
       "speedBonus_maxPoints": "The most the speed can bring (default 500; 0 = nothing).",
       "bonusTimer": "The time in which speed counts.",
-      "bonusTimer_seconds": "How long speed counts, in seconds (default 30).",
+      "bonusTimer_seconds": "How long speed counts, in seconds (default 30; with \"seconds\" of the module it changes in the same proportion). It is multiplied by the time value of the question.",
       "scoring": "The points.",
       "scoring_baseCorrect": "Points for a right answer (default 1000); a partly right answer gets its share.",
       "scoring_wrongAnswerPenalty": "Points lost for a wrong answer (default 500); a partly right answer loses only the share of its wrong part.",
       "scoring_firstCorrectBonus": "Extra for the first right answer in a group (default 500).",
-      "scoring_streakBaseBonus": "The most a series of right answers brings (default 1000)."
+      "scoring_streakBaseBonus": "The most a series of right answers brings (default 1000).",
+      "scoring_byDifficulty": "The points follow the \"difficulty\" of a question (1 = ordinary): true (default) or false.",
+      "scoring_byWork": "The points follow the \"time\" of a question (how much work it is, 1 = ordinary): true (default) or false."
     },
     "exQuestions": "@questions/first,@questions/second"
   },

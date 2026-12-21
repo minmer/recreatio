@@ -20,7 +20,8 @@
  */
 
 import { hash01 } from '../wmLayout';
-import { depthUnits } from '../map3d/m3Relief';
+import { standUnits } from '../map3d/m3Relief';
+import { heightOf } from './rgFields';
 
 /** The full radius of a tower (world units), as on the map. */
 export const PLACE_R = 28;
@@ -43,7 +44,7 @@ const K_TETHER = 0.08;
 const FINAL_ROUNDS = 40;
 /*
   Feedback 2026-12-19 (phone, point 11) — ROOM FOR SLOPES: two towers whose fields differ by more than one step of the staircase
-  (depthUnits of their longest prerequisite chains) want SLOPE_GAP more centre distance per extra step, at most SLOPE_CAP — the
+  (`standUnits`: chain and number of prerequisites) want SLOPE_GAP more centre distance per extra step, at most SLOPE_CAP — the
   terrain lays the slope between them (`m3Relief`: towerless, in the higher field) instead of a wall. A wish, not a rule: the settle
   and the first final rounds push for it, the last FINAL_HARD rounds keep only the hard minimum (NEAR_D / FAR_D), so no tower ever
   stands closer to another than before; where the territory has no room the slope steepens (a cliff at the border, never at a tower).
@@ -281,21 +282,11 @@ export function placeTowers(input: PlaceInput): PlaceResult {
   for (const l of builds) l.sort((p, q) => p - q);
   springs.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
   const minOf = (i: number, j: number): number => (related.has(Math.min(i, j) * n + Math.max(i, j)) ? NEAR_D : FAR_D);
-  /* Point 11: the longest prerequisite chain below each tower (cycles cut), in depth units as the staircase reads it. */
+  /* Point 11: how high each tower's field stands (`standUnits`: chain and number of prerequisites, cycles cut), as the staircase reads it. */
   const units = new Float64Array(n);
   if (input.slopes !== false) {
-    const chain = new Int32Array(n).fill(-1), onStack = new Uint8Array(n);
-    const walk = (v: number): number => {
-      if (chain[v]! >= 0) return chain[v]!;
-      if (onStack[v] === 1) return 0;
-      onStack[v] = 1;
-      let c = 0;
-      for (const u of needs[v]!) c = Math.max(c, walk(u) + 1);
-      onStack[v] = 0;
-      chain[v] = c;
-      return c;
-    };
-    for (let i = 0; i < n; i += 1) units[i] = depthUnits(walk(i));
+    const h = heightOf(list.map((t, i) => ({ id: t.id, needs: needs[i]!.map((j) => list[j]!.id) })));
+    for (let i = 0; i < n; i += 1) units[i] = standUnits(h.chain[i]!, h.below[i]!);
   }
   let soft = input.slopes !== false;
   const wantOf = (i: number, j: number): number => (soft ? minOf(i, j) + slopeGap(Math.abs(units[i]! - units[j]!)) : minOf(i, j));
@@ -332,7 +323,8 @@ export function placeTowers(input: PlaceInput): PlaceResult {
     }
   }
   for (const leaf of [...byLeaf.keys()].sort(byCode)) {
-    const members = byLeaf.get(leaf)!.slice().sort((a, b) => list[a]!.depth - list[b]!.depth || a - b);
+    /* 2026-12-21: along the region's axis in the order of their heights — low and high towers side by side would level each other's ground. */
+    const members = byLeaf.get(leaf)!.slice().sort((a, b) => units[a]! - units[b]! || list[a]!.depth - list[b]!.depth || a - b);
     const L = input.leaves.get(leaf);
     const [cx, cy] = centreOf.get(leaf) ?? [0, 0];
     const entry = L?.entry ?? [0, 0];
@@ -350,7 +342,9 @@ export function placeTowers(input: PlaceInput): PlaceResult {
       if (has[i] === 1) return;
       /* What it asks for: its prerequisites here, the regions it links to, its place on the axis. */
       let wx = 0, wy = 0, w = 0;
-      for (const j of needs[i]!) if (has[j] === 1 && leafOf[j] === leaf) { wx += xs[j]! * W_NEED; wy += ys[j]! * W_NEED; w += W_NEED; }
+      for (const j of needs[i]!) if (has[j] === 1 && leafOf[j] === leaf) { wx += xs[j]!; wy += ys[j]!; w += 1; }
+      /* Together they weigh as two at most: a tower with twenty of them still finds its place along the axis. */
+      if (w > 0) { const k2 = (W_NEED * Math.min(2, w)) / w; wx *= k2; wy *= k2; w *= k2; }
       let cross = 0;
       for (const j of [...needs[i]!, ...builds[i]!]) {
         if (leafOf[j] === leaf) continue;

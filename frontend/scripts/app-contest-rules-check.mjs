@@ -25,7 +25,7 @@ const workspace = await mkdtemp(join(tmpdir(), 'app-contest-rules-'));
 const entry = join(workspace, 'entry.ts');
 const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
 await writeFile(entry, `
-export { creditOf, DEFAULT_RULES, readRules, grow, growthOf, GROWTHS, scoreRound, timedRules, readTime, TIME_MIN, TIME_MAX } from '${app}cogita/rules';
+export { creditOf, DEFAULT_RULES, readRules, grow, growthOf, GROWTHS, scoreRound, timedRules, describeRules, questionRules, questionWeight, NEW_RULES, readFactor, FACTOR_MIN, FACTOR_MAX } from '${app}cogita/rules';
 export { readContest, autoDecision, clockOf, scoreLive, scoreRace, rulesFor, roundDeadlineOf, answerWindow } from '${app}cogita/contest/contestModel';
 export { templateData, ownNamed, readTemplate } from '${app}cogita/rulesTemplates';
 export { memoryBase } from '${app}cogita/memoryBase';
@@ -100,7 +100,7 @@ const rules = (patch = {}) => M.readRules({ ...M.DEFAULT_RULES, ...patch, scorin
 
 /* == 4. Zeitwert einer Frage =========================================================================================================== */
 {
-  check('readTime: numbers and "1,5" read, clamped to 0.2…10, 1 and nonsense → none', [2, '1,5', 0.05, 40, 1, 0, -2, 'x', null, undefined].map(M.readTime), [2, 1.5, 0.2, 10, undefined, undefined, undefined, undefined, undefined, undefined]);
+  check('readFactor: numbers and "1,5" read, clamped to 0.2…10, 1 and nonsense → none', [2, '1,5', 0.05, 40, 1, 0, -2, 'x', null, undefined].map(M.readFactor), [2, 1.5, 0.2, 10, undefined, undefined, undefined, undefined, undefined, undefined]);
   const r = rules({ roundTimer: { enabled: true, seconds: 20, onExpire: 'reveal' }, actionTimer: { enabled: true, seconds: 8, onExpire: 'reveal' }, bonusTimer: { enabled: true, seconds: 10, startMode: 'round_start' } });
   const t2 = M.timedRules(r, 2);
   check('timedRules ×2: round, action and bonus clocks double; nothing else changes', [t2.roundTimer.seconds, t2.actionTimer.seconds, t2.bonusTimer.seconds, t2.nextQuestion.seconds, t2.scoring.baseCorrect], [40, 16, 20, r.nextQuestion.seconds, r.scoring.baseCorrect]);
@@ -140,6 +140,21 @@ const rules = (patch = {}) => M.readRules({ ...M.DEFAULT_RULES, ...patch, scorin
   check('race: 5 s into a plain question → 500, into a question with "time": 2 → 750', raced.marks.map((m) => m.points), [500, 750]);
 }
 
+/* == 4b. Difficulty and work (2026-12-21) ============================================================================================ */
+{
+  check('difficulty and time: decimal numbers, 1 (or left out, or a word) = ordinary', [0.75, 1.35, '1,125', 1, 'hard', 40, 0.01, undefined].map((x) => M.readFactor(x) ?? null), [0.75, 1.35, 1.125, null, null, 10, 0.2, null]);
+  check('worth: difficulty × time, below 1 less, above 1 more', [{}, { difficulty: 0.75 }, { time: 0.5 }, { difficulty: 1.35 }, { difficulty: 1.25, time: 1.25 }].map((q) => M.questionWeight(q)), [1, 0.75, 0.5, 1.35, 1.5625]);
+  const n = M.readRules(M.NEW_RULES);
+  const h = M.questionRules(n, { difficulty: 1.5, time: 2 });
+  check('"difficulty": 1.5 with "time": 2: points and speed ×3, its clocks ×2; penalty, first and streak as they are',
+    [h.scoring.baseCorrect, h.speedBonus.maxPoints, h.roundTimer.seconds, h.bonusTimer.seconds, h.scoring.wrongAnswerPenalty, h.scoring.firstCorrectBonus, h.scoring.streakBaseBonus],
+    [3000, 1500, n.roundTimer.seconds * 2, n.bonusTimer.seconds * 2, n.scoring.wrongAnswerPenalty, n.scoring.firstCorrectBonus, n.scoring.streakBaseBonus]);
+  const off = M.readRules({ ...M.NEW_RULES, scoring: { ...M.NEW_RULES.scoring, byDifficulty: false, byWork: false } });
+  check('both switched off: every question is worth the same, the clocks still follow "time"', [M.questionRules(off, { difficulty: 2.5, time: 3 }).scoring.baseCorrect, M.questionRules(off, { difficulty: 2.5, time: 3 }).roundTimer.seconds], [1000, off.roundTimer.seconds * 3]);
+  check('sessions made before: longer questions bring no more than they did', [M.readRules({}).scoring.byWork, M.questionRules(M.readRules({}), { time: 3 }).scoring.baseCorrect], [false, 1000]);
+  check('the rules say it in words', [M.describeRules(n).some((l) => l.includes('1 = ')), M.describeRules(off).some((l) => l.includes('1 = '))], [true, false]);
+}
+
 /* == 5. JSON =========================================================================================================================== */
 {
   const doc = {
@@ -147,7 +162,7 @@ const rules = (patch = {}) => M.readRules({ ...M.DEFAULT_RULES, ...patch, scorin
     kinds: [{ ref: '@z/k/temat', name: 'Temat', label: '{name}', fields: [{ key: 'name', label: 'Nazwa', type: 'line' }] }],
     entities: [
       { ref: '@z/temat', kind: '@z/k/temat', data: { name: 'Temat' } },
-      { ref: '@z/q/dlugie', kind: 'question', data: { form: 'one', prompt: 'Długie?', options: ['a', 'b'], correct: [0], about: ['@z/temat'], time: 2.5 } },
+      { ref: '@z/q/dlugie', kind: 'question', data: { form: 'one', prompt: 'Długie?', options: ['a', 'b'], correct: [0], about: ['@z/temat'], time: 2.5, difficulty: 1.35 } },
       { ref: '@z/q/krotkie', kind: 'question', data: { form: 'truefalse', prompt: 'Krótkie?', value: true, about: ['@z/temat'], time: 0.5 } },
       { ref: '@z/q/zwykle', kind: 'question', data: { form: 'one', prompt: 'Zwykłe?', options: ['a', 'b'], correct: [0], about: ['@z/temat'] } }
     ]
@@ -159,14 +174,18 @@ const rules = (patch = {}) => M.readRules({ ...M.DEFAULT_RULES, ...patch, scorin
   const cards = (await made.lib.cards()).cards;
   const byPrompt = (p) => cards.find((c) => c.prompt[0]?.text === p);
   check('cards carry their time value; without the key none', [byPrompt('Długie?')?.time, byPrompt('Krótkie?')?.time, 'time' in (byPrompt('Zwykłe?') ?? {})], [2.5, 0.5, false]);
+  check('cards carry their difficulty; without the key none', [byPrompt('Długie?')?.difficulty, 'difficulty' in (byPrompt('Zwykłe?') ?? {})], [1.35, false]);
   const out = M.exportCourse(made.lib, 'z');
+  check('export writes "difficulty" as imported', out.entities.filter((e) => e.kinds?.includes('question')).map((e) => e.data.difficulty ?? null).sort(), [1.35, null, null]);
   check('export writes "time" as imported, nothing for a question without it', out.entities.filter((e) => e.kinds?.includes('question')).map((e) => e.data.time ?? null).sort(), [0.5, 2.5, null]);
-  const bad = { ...doc, entities: [...doc.entities, { ref: '@z/q/zle', kind: 'question', data: { form: 'one', prompt: 'Złe?', options: ['a', 'b'], correct: [0], time: 'długo' } },
+  const bad = { ...doc, entities: [...doc.entities, { ref: '@z/q/zle', kind: 'question', data: { form: 'one', prompt: 'Złe?', options: ['a', 'b'], correct: [0], time: 'długo', difficulty: 'awful' } },
     { ref: '@z/q/za', kind: 'question', data: { form: 'one', prompt: 'Za długie?', options: ['a', 'b'], correct: [0], time: 40 } }] };
   const plan = M.planImport(made.writer, bad);
   const ws = 'error' in plan ? [plan.error] : plan.warnings;
   check('warnings: "time" not a number; "time" outside 0.2–10 (counts as 10)', [ws.some((w) => w.includes('Złe?') && w.includes('"time"')), ws.some((w) => w.includes('Za długie?') && w.includes('10'))], [true, true]);
+  check('warning: a word as "difficulty" names the question, the key and the word', ws.some((w) => w.includes('Złe?') && w.includes('"difficulty"') && w.includes('"awful"')), true);
   const text = M.courseDescription();
+  check('format description explains "difficulty"', ['"difficulty": 1.5', '3000'].filter((k) => !text.includes(k)), []);
   check('format description explains "time"', ['"time"', '0,2–10'].filter((k) => !text.includes(k)), []);
 }
 

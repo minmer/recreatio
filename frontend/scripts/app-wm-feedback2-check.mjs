@@ -387,7 +387,7 @@ for (const NP of [86, 600]) {
     {
       const r = inp.relief;
       const box = [r.x0, r.y0, r.x0 + (r.nx - 1) * r.cell, r.y0 + (r.ny - 1) * r.cell];
-      const keep = [...inp.fields.seat.map((p) => [p[0], p[1], 28 * 1.9]), ...(inp.padsAt ?? []).map((p) => [p.x, p.y, (p.r ?? 8) + 26])];
+      const keep = [...inp.fields.seat.map((p) => [p[0], p[1], 28 * X.Relief.TOWER_FLAT]), ...(inp.padsAt ?? []).map((p) => [p.x, p.y, (p.r ?? 8) + 26])];
       const stair = X.Relief.reliefFromFields({ ...inp.fields, keep }, box, r.ampRef / Sp / X.Relief.AMP_K, 1, false);
       const mS = Model.modelOf({ ...inp, relief: stair }, 'desktop', null);
       const pads = Model.padsOf(inp, t.step);

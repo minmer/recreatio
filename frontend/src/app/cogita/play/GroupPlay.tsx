@@ -14,6 +14,7 @@ import { Segment } from '../../ui/Segment';
 import type { Card } from '../cardBasics';
 import { serverNow, useServerClock, useTick } from '../contest/clock';
 import { PeopleTab, ScreenBody, useHostWith, useWakeLock } from '../contest/ContestHost';
+import { PauseButtons, PauseWait } from '../contest/ContestHold';
 import { activeEntrants, phaseOf, startCall } from '../contest/contestModel';
 import { ContestPlay } from '../contest/ContestPlay';
 import { keysOf, secondsLeftOf, type TemporaryGame } from '../contest/temporary';
@@ -101,15 +102,14 @@ export function GroupPlay({ game, pool, making, onNew, onEnd }: {
           {phase === 'lobby' && <button type="button" className="wk-btn" disabled={busy || deck.length === 0 || people.length === 0 || !decider.deciding} onClick={() => void run(() => command('start'))} data-group-cmd="start">{call.waiting ? t('contest.call.now') : t('contest.panel.start')}</button>}
           {live && phase === 'question' && <button type="button" className="wk-btn" disabled={busy} onClick={() => void run(() => command('reveal'))} data-group-cmd="reveal">{t('contest.panel.reveal')}</button>}
           {live && phase === 'reveal' && <button type="button" className="wk-btn" disabled={busy} onClick={() => void run(() => command('next'))} data-group-cmd="next">{q !== null && q.index + 1 >= q.total ? t('contest.panel.finish') : t('contest.panel.next')}</button>}
-          {phase !== 'lobby' && phase !== 'finished' && (s.paused
-            ? <button type="button" className="wk-btn" disabled={busy} onClick={() => void run(() => host('resume'))} data-group-resume=""><Icon name="play" /> {t('contest.pause.resume')}</button>
-            : <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => void run(() => host('pause'))} data-group-pause=""><Icon name="pause" /> {t('contest.pause.pause')}</button>)}
+          {phase !== 'lobby' && phase !== 'finished' && <PauseButtons state={s} busy={busy} run={run} host={host} />}
           {phase !== 'lobby' && phase !== 'finished' && <button type="button" className={`wk-btn ${s.qr ? '' : 'wk-btn-line'}`} aria-pressed={s.qr} disabled={busy} onClick={() => void run(() => host('qr', { show: !s.qr }))}><Icon name="grid" /> {s.qr ? t('contest.panel.qrHide') : t('contest.panel.qrShow')}</button>}
           {phase === 'lobby' && link !== null && <button type="button" className="wk-btn wk-btn-line" onClick={() => void navigator.clipboard?.writeText(link)} data-group-copy={link}><Icon name="copy" /> {t('contest.panel.copyLink')}</button>}
           {phase !== 'lobby' && phase !== 'finished' && <button type="button" className="wk-link-btn" disabled={busy} onClick={async () => { if (await askText(t('contest.panel.endAsk'))) void run(() => command('end')); }} data-group-cmd="end">{t(`${G}.finish`)}</button>}
           <button type="button" className={phase === 'finished' ? 'wk-btn' : 'wk-link-btn'} disabled={busy || making} onClick={() => void fresh()} data-group-new="">{making ? t('pagePlay.view.creating') : t(`${G}.new`)}</button>
           <button type="button" className="wk-link-btn" disabled={busy || making} onClick={async () => { if (await askText(t(`${G}.endAsk`))) void run(onEnd); }} data-group-end="">{t(`${G}.end`)}</button>
         </div>
+        {phase !== 'finished' && <PauseWait state={s} now={now} present={present} />}
         <p className="cg-quiz-status cg-muted" role="status">
           {phase === 'lobby' && people.length === 0 && <span>{t(`${G}.waiting`)}</span>}
           {!decider.deciding && <span>{t(`${G}.elsewhere`)} <button type="button" className="wk-link-btn" onClick={() => void run(decider.claim)} data-group-take="">{t('contest.screen.takeOver')}</button></span>}

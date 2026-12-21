@@ -48,7 +48,7 @@ import { optionDrawingTexts, questionDrawingText } from './questionDrawing';
 import { isObject } from '../core/jsonKit';
 import { groupId, readGroup } from './variants';
 import { readMap } from '../ui/geo/mapSpec';
-import { readTime } from './rules';
+import { readFactor } from './rules';
 import { isBoundScope, readOwner, readScope } from './layers/layers';
 
 /** Was als richtig gilt, ohne die Reihenfolge, in der es gezeigt wird — gemischte Wahlmöglichkeiten ändern nichts. */
@@ -674,7 +674,9 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
   const scope = readScope(d.scope);
   const owner = readOwner(d.owner);
   /* 2026-12-07 — wie lange sie im Vergleich braucht (Zawody: ihre Uhren und das Bonusfenster wachsen mit). */
-  const time = readTime(d.time);
+  const time = readFactor(d.time);
+  /* 2026-12-21 — how hard it is: more points for a right answer (`rules.ts` `questionWeight`). */
+  const difficulty = readFactor(d.difficulty);
   /* 2026-12-06 — die Karte der Frage (`ui/geo/mapSpec.ts`); was nicht stimmt, sagt die Vorschau des Imports. */
   const map = readMap(d.map).spec ?? undefined;
   /* 2026-12-10 — the picture of the question (`questionDrawing.ts`), the drawn values filled in; never part of the fingerprint. */
@@ -717,6 +719,7 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
     ...(group === undefined ? {} : { group: groupId(group) }),
     ...(isBoundScope(scope) ? { scope, ...(owner === undefined ? {} : { owner }) } : {}),
     ...(time === undefined ? {} : { time }),
+    ...(difficulty === undefined ? {} : { difficulty }),
     ...(map === undefined ? {} : { map }),
     ...(drawing === undefined ? {} : { drawing }),
     ...(optionDrawings === undefined ? {} : { optionDrawings }),

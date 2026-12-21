@@ -15,7 +15,7 @@ import type { PlayConfig } from '../../pages/parts/play';
 import type { Card } from '../cardBasics';
 import { contestable, MAX_QUESTIONS } from '../contest/contestModel';
 import { planFor } from '../RevisionRun';
-import { DEFAULT_RULES, NEW_RULES, readRules, timedRules, type LiveRules } from '../rules';
+import { DEFAULT_RULES, NEW_RULES, questionRules, readRules, type LiveRules } from '../rules';
 import type { CogitaLibrary } from '../store';
 
 /** Womit ein neuer Baustein beginnt: 30 Sekunden je Frage, die nächste kommt von selbst, was falsch ist, kostet. */
@@ -33,24 +33,33 @@ export function playRules(config: Pick<PlayConfig, 'rules' | 'seconds' | 'penalt
   const merged: Record<string, unknown> = { ...PLAY_RULES };
   for (const [key, value] of Object.entries(own)) merged[key] = isObject(value) && isObject(merged[key]) ? { ...(merged[key] as object), ...value } : value;
   let rules = readRules(merged);
-  if (config.seconds !== null) rules = withSeconds(rules, config.seconds);
+  /* A speed window written in the rules stays as written; the usual one goes with the seconds. */
+  if (config.seconds !== null) rules = withSeconds(rules, config.seconds, isObject(own.bonusTimer) && own.bonusTimer.seconds !== undefined);
   if (config.penalty !== null) rules = readRules({ ...rules, scoring: { ...rules.scoring, wrongAnswerPenalty: config.penalty } });
   return rules;
 }
 
-/** Sekunden je Frage — 0: ohne Uhr. */
-export function withSeconds(rules: LiveRules, seconds: number): LiveRules {
-  return readRules({ ...rules, roundTimer: { ...rules.roundTimer, enabled: seconds > 0, seconds: seconds > 0 ? seconds : rules.roundTimer.seconds } });
+/**
+ * Sekunden je Frage — 0: ohne Uhr. 2026-12-21 — das Fenster des Schnelligkeitsbonus geht mit (im selben Verhältnis), wenn es mit der Frage
+ * beginnt: sonst brächte bei 12 s je Frage noch die letzte Sekunde einen Bonus, und bei 90 s wäre er nach einem Drittel vorbei.
+ */
+export function withSeconds(rules: LiveRules, seconds: number, keepWindow = false): LiveRules {
+  if (seconds <= 0) return readRules({ ...rules, roundTimer: { ...rules.roundTimer, enabled: false } });
+  const grows = !keepWindow && rules.bonusTimer.startMode === 'round_start';
+  return readRules({
+    ...rules, roundTimer: { ...rules.roundTimer, enabled: true, seconds },
+    ...(grows ? { bonusTimer: { ...rules.bonusTimer, seconds: rules.bonusTimer.seconds * (seconds / rules.roundTimer.seconds) } } : {})
+  });
 }
 
 export const secondsOf = (rules: LiveRules): number => (rules.roundTimer.enabled ? rules.roundTimer.seconds : 0);
 
 /** Allein: niemand, gegen den man zuerst sein könnte; die Schnelligkeit zählt ab der Frage. */
-export function aloneRules(rules: LiveRules, card?: Pick<Card, 'time'>): LiveRules {
-  return timedRules({
+export function aloneRules(rules: LiveRules, card?: Pick<Card, 'time' | 'difficulty'>): LiveRules {
+  return questionRules({
     ...rules, bonusTimer: { ...rules.bonusTimer, startMode: 'round_start' },
     scoring: { ...rules.scoring, firstCorrectBonus: 0, firstWrongPenalty: 0 }
-  }, card?.time);
+  }, card);
 }
 
 /* -- Was der Besucher wählt ------------------------------------------------------------------------------------------------ */

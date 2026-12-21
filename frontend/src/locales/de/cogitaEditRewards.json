@@ -19,6 +19,7 @@
   "knownDays": "Gefestigt: nächste Wiederholung in mindestens (Tagen)",
   "fastSeconds": "Schnell: innerhalb von (Sekunden)",
   "comboEvery": "Serie richtiger: alle wie viele hintereinander",
+  "weighted": "Punkte nach Schwierigkeit und Arbeit der Frage",
   "goalStreak": "Tagesziel und Tagesserie",
   "goal": "Tagesziel",
   "goalUnit": "Wovon",

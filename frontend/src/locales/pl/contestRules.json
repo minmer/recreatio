@@ -1,6 +1,9 @@
 {
   "setup": {
     "timeNote": "Pytania z własną wartością czasu (\"time\" w pytaniu, domyślnie 1) mają każdy zegar pomnożony przez tę wartość: czas na pytanie, czas pozostały po pierwszej odpowiedzi i okno premii za szybkość. Pytanie z 2 dostaje dwa razy więcej czasu, z 0,5 — połowę.",
+    "byDifficulty": "Punkty zależą od trudności pytania",
+    "byWork": "Punkty zależą od pracy, jakiej wymaga pytanie (wartość czasu)",
+    "weightSays": "Każde pytanie może mieć dwie liczby, gdzie 1 to zwykłe: trudność i wartość czasu (ile wymaga pracy). Poniżej 1 jest warte mniej, powyżej 1 – więcej: trudność 1,5 i wartość czasu 2 robią z 1000 punktów 3000. Mnożone są punkty za dobrą odpowiedź i premia za szybkość; kary, premia za pierwszą odpowiedź i serie zostają bez zmian.",
     "speedGrowth": "Jak maleje premia za szybkość",
     "speedSays": "Odpowiedź na samym początku okna (od pytania albo od pierwszej odpowiedzi) dostaje całą premię, odpowiedź na jego końcu lub później — nic; pomiędzy decyduje krzywa. Okno rośnie z wartością czasu pytania.",
     "speedSaysRace": "W wyścigu okno premii zaczyna się, gdy pytanie pojawi się na urządzeniu: odpowiedź od razu dostaje całą premię, odpowiedź na końcu okna lub później — nic; pomiędzy decyduje krzywa. Okno rośnie z wartością czasu pytania.",

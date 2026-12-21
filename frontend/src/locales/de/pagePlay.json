@@ -36,12 +36,14 @@
       "speedBonus": "Zusätzliche Punkte für eine schnelle richtige Antwort.",
       "speedBonus_maxPoints": "Was Schnelligkeit höchstens bringt (Vorgabe 500; 0 = nichts).",
       "bonusTimer": "Die Zeit, in der Schnelligkeit zählt.",
-      "bonusTimer_seconds": "Wie lange Schnelligkeit zählt, in Sekunden (Vorgabe 30).",
+      "bonusTimer_seconds": "Wie lange Schnelligkeit zählt, in Sekunden (Vorgabe 30; mit \"seconds\" des Bausteins ändert sie sich im selben Verhältnis). Sie wird mit dem Zeitwert der Frage multipliziert.",
       "scoring": "Die Punkte.",
       "scoring_baseCorrect": "Punkte für eine richtige Antwort (Vorgabe 1000); eine teils richtige bekommt ihren Anteil.",
       "scoring_wrongAnswerPenalty": "Abzug für eine falsche Antwort (Vorgabe 500); eine teils richtige verliert nur den Anteil ihres falschen Teils.",
       "scoring_firstCorrectBonus": "Zusatz für die erste richtige Antwort in einer Gruppe (Vorgabe 500).",
-      "scoring_streakBaseBonus": "Was eine Serie richtiger Antworten höchstens bringt (Vorgabe 1000)."
+      "scoring_streakBaseBonus": "Was eine Serie richtiger Antworten höchstens bringt (Vorgabe 1000).",
+      "scoring_byDifficulty": "Die Punkte richten sich nach der \"difficulty\" der Frage (1 = gewöhnlich): true (Vorgabe) oder false.",
+      "scoring_byWork": "Die Punkte richten sich nach dem \"time\" der Frage (wie viel Arbeit sie macht, 1 = gewöhnlich): true (Vorgabe) oder false."
     },
     "exQuestions": "@fragen/erste,@fragen/zweite"
   },

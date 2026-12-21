@@ -11,8 +11,11 @@
  *   Rennen      alle Fragen nacheinander im eigenen Tempo bis zum Ende der gemeinsamen Zeit; jede Antwort wird gleich gewertet
  * </code>
  *
- * 2026-12-04 — WAS SCHIEFGEHEN KANN, OHNE DASS JEMAND HERAUSFÄLLT: eine Antwort, die nicht ankam, geht wieder hinaus (bis zu fünfmal,
- * solange die Runde offen ist — gezählt wird nur die erste, die ankam); die Verbindung reisst — das Gerät sagt es und holt nach;
+ * 2026-12-21 — A BAD LINE (`contestNet.ts`): an answer is kept here with its time and goes out until the service has it, also after the
+ * reveal — the main screen counts it then; the next question opens at the moment the rules name, without waiting for a message.
+ *
+ * 2026-12-04 — WAS SCHIEFGEHEN KANN, OHNE DASS JEMAND HERAUSFÄLLT: eine Antwort, die nicht ankam, geht wieder hinaus (gezählt wird nur die
+ * erste, die ankam); die Verbindung reisst — das Gerät sagt es und holt nach;
  * Pause des Gastgebers — die Frage verschwindet, die Zeit steht; entfernt — das Gerät sagt es und kommt von selbst zurück, sobald
  * der Gastgeber wieder aufnimmt; ein neues Gerät, vom Gastgeber mit der Person zusammengeführt — es spielt als sie weiter.
  */
@@ -22,7 +25,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useT } from '../../core/i18n';
 import { Loading } from '../../ui/Loading';
 import { Icon } from '../../ui/icons';
-import { useCardsAhead } from '../ahead';
+import { newId } from '../../core/ids';
+import { useCardsAhead, useDeckAhead } from '../ahead';
 import { AnswerInput } from '../CardFace';
 import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
@@ -30,10 +34,13 @@ import { joinByCode, keepTicket, loadSession, ticketFromAddress, ticketOf, type 
 import { ChoiceButtons, isChoice, PromptText, QuestionView, RightAnswer, secondsLeft, shownGiven } from './ContestBits';
 import { BadgeChip, CountUp, LiveBoard, Move, PointsParts, Podium, StartCall, Streak, StreakMeter, TimerRing } from './ContestBoard';
 import { BADGES, standings, type Standing } from './contestStandings';
-import { entrantIdOf, entrantPair, entrantSecret, joinedAs, metaOf, openGrant, postEntrant, rememberJoined, useContestStream } from './contestApi';
+import { entrantIdOf, entrantPair, entrantSecret, joinedAs, metaOf, openGrant, postAnswers, postEntrant, rememberJoined, useContestStream } from './contestApi';
 import { serverNow, useServerClock, useTick } from './clock';
+import { foresee, nextTry } from './contestNet';
 import { Honours } from './CurioList';
 import { StatsPortal } from './ContestPortal';
+import { Corrected } from './ContestHold';
+import { WorthTag } from '../DifficultyTag';
 import { streakValue, type LiveRules } from '../rules';
 import { clockOf, pausedBetween, personOf, phaseOf, raceEnd, rulesFor, startCall, type Reveal, type Tally } from './contestModel';
 import './contest.css';
@@ -45,14 +52,23 @@ interface Sent {
   readonly shownAt: number;
   /** Der Dienst hat sie angenommen (ein Gerät sieht die Antworten im Strom nicht — auch die eigenen nicht). */
   readonly ok: boolean;
+  /** 2026-12-21 — its number (the same at every attempt), when it was given (service time), how good the clock was, asked by the device itself. */
+  readonly eventId?: string;
+  readonly answeredAt?: number;
+  readonly synced?: boolean;
+  readonly rtt?: number;
+  readonly ahead?: boolean;
 }
 
-/** Wie oft eine Antwort, die nicht ankam, wieder hinausgeht — und in welchem Abstand (ms). */
-const RETRIES = 5;
-const RETRY_EVERY = 2500;
+/** No word from the service for this long: out of contact (ms). */
+const SILENCE = 6000;
+/** A clock compared over a slower line than this is not good enough to decide by (ms, there and back). */
+const CLOCK_RTT = 4000;
+/** So many answers go out in one request. */
+const AT_ONCE = 20;
 
 /** Was dieses Gerät je Frage gab (bleibt beim Neuladen — die Leinwand nimmt ohnehin nur die erste Antwort). */
-function useSent(sessionId: string): [ReadonlyMap<number, Sent>, (index: number, sent: Sent) => void, (index: number) => void] {
+function useSent(sessionId: string): [ReadonlyMap<number, Sent>, (index: number, sent: Sent) => void, (indexes: readonly number[]) => void] {
   const slot = `recreatio:cogita:contest:sent:${sessionId}`;
   const [sent, setSent] = useState<ReadonlyMap<number, Sent>>(() => {
     try {
@@ -63,10 +79,9 @@ function useSent(sessionId: string): [ReadonlyMap<number, Sent>, (index: number,
   });
   const keep = (next: ReadonlyMap<number, Sent>) => { try { localStorage.setItem(slot, JSON.stringify(Object.fromEntries([...next].map(([k, v]) => [k, { v: 1, ...v }])))); } catch { /* nur jetzt */ } };
   const add = (index: number, one: Sent) => setSent((was) => { const next = new Map(was).set(index, one); keep(next); return next; });
-  const delivered = (index: number) => setSent((was) => {
-    const one = was.get(index);
-    if (one === undefined || one.ok) return was;
-    const next = new Map(was).set(index, { ...one, ok: true });
+  const delivered = (indexes: readonly number[]) => setSent((was) => {
+    const next = new Map(was);
+    for (const index of indexes) { const one = was.get(index); if (one !== undefined) next.set(index, { ...one, ok: true }); }
     keep(next);
     return next;
   });
@@ -109,7 +124,11 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
   const [keys, setKeys] = useState<ReadonlyMap<number, Uint8Array>>(initialKeys);
   const cred = useMemo<Credentials>(() => ({ ...given, entrant: secret }), [given, secret]);
   const stream = useContestStream(sessionId, cred, keys);
-  const s = stream.state;
+  /* 2026-12-21 — what this device shows: what it heard, and what the rules say comes next (`foresee`). */
+  const heard = stream.state;
+  const cut = stream.failing !== null || Date.now() - stream.heardAt > SILENCE;
+  const at = serverNow();
+  const s = foresee(heard, at, cut);
   const meta = metaOf(stream.raw);
   const [joined, setJoined] = useState(() => joinedAs(slot));
   const [name, setName] = useState(joined?.name ?? auto?.name ?? '');
@@ -120,8 +139,9 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
   useEffect(() => { if (joined !== null) onJoined?.(); }, [joined !== null]); // eslint-disable-line react-hooks/exhaustive-deps
   const state = stream.session?.state;
   useEffect(() => { if (state !== undefined) onState?.(state); }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = useRef(new Map<number, { perf: number; at: number }>());
-  const tries = useRef(new Map<number, { count: number; last: number; flying: boolean }>());
+  const shown = useRef(new Map<number, { perf: number; at: number; wall: number }>());
+  /* The post: one request at a time, with all answers that wait. */
+  const mail = useRef({ failures: 0, last: 0, flying: false });
   const [tab, setTab] = useState<'play' | 'rank' | 'stats'>('play');
   /* Die Person dieses Geräts — nach einer Zusammenführung die, für die es weiterspielt. */
   const person = me === null ? null : personOf(s, me);
@@ -132,11 +152,23 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
   useEffect(() => {
     if (!call.waiting || me === null || meta === null || joined === null || s.call === null || person === null || s.ready.has(person)) return;
     /* Live: erst bereit, wenn der Vorrat da ist (alle Karten — dann geht live nur noch der Moment). */
-    if (s.config?.mode !== 'race' && s.deck.size === 0) return;
+    if (s.config?.mode !== 'race' && (s.deck.size === 0 || s.deck.size < s.call.total)) return;
     if (confirmed.current === s.call.at) return;
     confirmed.current = s.call.at;
     void postEntrant(sessionId, cred, meta.hostPublic, 'ready', { participant: me }, {}).catch(() => { confirmed.current = null; });
   }, [call.waiting, s.call?.at, s.ready.size, s.deck.size, me, meta, joined, person]);
+
+  /* 2026-12-21 — a pause is being prepared: this device knows (and no longer goes on by itself). */
+  const told = useRef<number | null>(null);
+  const hold = heard.hold;
+  useEffect(() => {
+    if (hold === null || me === null || meta === null || joined === null || told.current === hold.seq) return;
+    told.current = hold.seq;
+    void postEntrant(sessionId, cred, meta.hostPublic, 'ready', { participant: me, hold: hold.seq }, {}).catch(() => { told.current = null; });
+  }, [hold?.seq, me, meta !== null, joined !== null, stream.failing]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* 2026-12-21 — formulas, maps, drawings of every question: loaded in the lobby. */
+  useDeckAhead(() => [...heard.deck.entries()].filter(([i]) => i > (heard.current?.index ?? -1)).sort((a, b) => a[0] - b[0]).map(([, card]) => card), `${heard.deck.size}:${heard.current?.index ?? -1}`);
 
   /* 2026-12-07 — die Bilder des Vorrats schon jetzt laden (im Zwischenraum, nicht im Moment der Frage). */
   const warmed = useRef(0);
@@ -187,22 +219,28 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
     void join(auto.name.trim() || t('cogitaViewsStats.sess.participant'));
   }, [auto, joined, me, pair, meta !== null]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Eine Antwort hinausschicken (beim ersten Mal und bei jedem neuen Versuch mit denselben Zahlen). */
-  const post = async (index: number, one: Sent) => {
-    if (me === null || meta === null) return;
-    const slot = tries.current.get(index) ?? { count: 0, last: 0, flying: false };
-    if (slot.flying) return;
-    tries.current.set(index, { count: slot.count + 1, last: Date.now(), flying: true });
+  /**
+   * 2026-12-21 — THE POST: every answer the service has not confirmed goes out, with the time it was given and the same number at each
+   * attempt — during the round, after the reveal and after the end, until it arrived (the pauses between attempts grow, `nextTry`).
+   */
+  const deliver = async (list: readonly (readonly [number, Sent])[]) => {
+    if (me === null || meta === null || mail.current.flying || list.length === 0) return;
+    mail.current = { ...mail.current, flying: true };
+    const failures = mail.current.failures;
     try {
-      await postEntrant(sessionId, cred, meta.hostPublic, 'answer', { participant: me, index },
-        { participant: me, index, given: one.given, reaction: one.reaction, shownAt: one.shownAt, sentAt: serverNow(), rtt: clock.rtt });
-      delivered(index);
+      await postAnswers(sessionId, cred, meta.hostPublic, me, list.slice(0, AT_ONCE).map(([index, one]) => ({
+        eventId: one.eventId!, index,
+        body: { given: one.given, reaction: one.reaction, shownAt: one.shownAt, answeredAt: one.answeredAt, synced: one.synced === true, ahead: one.ahead === true, rtt: one.rtt ?? clock.rtt }
+      })), failures);
+      delivered(list.slice(0, AT_ONCE).map(([index]) => index));
       setFailed(null);
+      mail.current = { failures: 0, last: 0, flying: false };
       stream.poke();
     } catch (e) {
-      setFailed(e instanceof Error ? e.message : t('contest.play.failed'));
-    } finally {
-      tries.current.set(index, { ...(tries.current.get(index) ?? { count: 1, last: Date.now() }), flying: false });
+      /* The service said no (removed, closed): say so and ask rarely. No connection: the line above the question says it. */
+      const refused = typeof (e as { status?: unknown } | null)?.status === 'number';
+      if (refused) setFailed(e instanceof Error ? e.message : t('contest.play.failed'));
+      mail.current = { failures: refused ? 8 : failures + 1, last: Date.now(), flying: false };
     }
   };
 
@@ -210,24 +248,29 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
     if (me === null || meta === null || sent.has(index) || s.paused) return;
     const seen = shown.current.get(index);
     const at = seen?.at ?? serverNow();
-    /* Die Zeit vom Erscheinen bis jetzt — ohne die Pausen dazwischen. */
-    const reaction = seen === undefined ? 0 : Math.max(0, Math.round(performance.now() - seen.perf - pausedBetween(s.pauses, seen.at, serverNow())));
-    const one: Sent = { given: givenAnswer, reaction, shownAt: at, ok: false };
+    /* Die Zeit vom Erscheinen bis jetzt — ohne die Pausen dazwischen. Did the device sleep meanwhile, its running clock stood: then the wall clock. */
+    const ran = seen === undefined ? 0 : performance.now() - seen.perf, wall = seen === undefined ? 0 : Date.now() - seen.wall;
+    const span = wall > ran + 1500 ? wall : ran;
+    const paused = pausedBetween(s.pauses, at, at + span);
+    const one: Sent = {
+      given: givenAnswer, reaction: Math.max(0, Math.round(span - paused)), shownAt: at, ok: false,
+      eventId: newId(), answeredAt: Math.round(at + span), synced: clock.ready && clock.rtt < CLOCK_RTT, rtt: clock.rtt, ...(s.current?.index === index && s.current.ahead === true ? { ahead: true } : {})
+    };
     addSent(index, one);
-    void post(index, one);
+    mail.current = { ...mail.current, last: 0, failures: Math.min(mail.current.failures, 1) };
+    void deliver([[index, one]]);
   };
 
-  /* Was der Dienst nicht annahm (Netz weg), geht wieder hinaus — solange die Runde offen ist; gezählt wird nur die erste, die ankam. */
+  /* Was der Dienst nicht annahm (Netz weg), geht wieder hinaus — auch nach dem Aufdecken; gezählt wird nur die erste, die ankam. */
   const live = s.config?.mode !== 'race';
+  const waiting = [...sent].filter(([, one]) => !one.ok && one.eventId !== undefined);
   useEffect(() => {
-    if (person === null || stream.failing !== null) return;
-    for (const [index, one] of sent) {
-      const open = live ? s.current?.index === index && !s.reveals.has(index) : s.race !== null && !s.final;
-      const slot = tries.current.get(index);
-      if (one.ok || !open || slot?.flying === true || (slot?.count ?? 0) >= RETRIES || Date.now() - (slot?.last ?? 0) < RETRY_EVERY) continue;
-      void post(index, one);
-    }
+    if (person === null || waiting.length === 0 || mail.current.flying || stream.gone || stream.session?.state === 'closed') return;
+    if (Date.now() - mail.current.last < nextTry(mail.current.failures)) return;
+    void deliver(waiting);
   });
+  /* The line is back: at once, not after the pause. */
+  useEffect(() => { if (stream.failing === null) mail.current = { ...mail.current, last: 0, failures: Math.min(mail.current.failures, 1) }; }, [stream.failing === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const now = serverNow();
   const phase = phaseOf(s, now);
@@ -237,7 +280,7 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
   useCardsAhead(() => (raceIndex < 0 ? [] : s.race?.cards.slice(raceIndex + 1, raceIndex + 4) ?? []), raceIndex);
   const showing = s.paused ? null : live ? (phase === 'question' && q !== null ? q.index : null) : (phase === 'race' && raceIndex >= 0 ? raceIndex : null);
   useLayoutEffect(() => {
-    if (showing !== null && !shown.current.has(showing)) shown.current.set(showing, { perf: performance.now(), at: serverNow() });
+    if (showing !== null && !shown.current.has(showing)) shown.current.set(showing, { perf: performance.now(), at: serverNow(), wall: Date.now() });
   });
   /* Kommt eine neue Frage (oder beginnt das Rennen), geht das Gerät zurück zum Spiel — niemand verpasst sie in der Rangliste. */
   const turn = live ? (q === null ? -1 : q.index) : (s.race === null ? -1 : 0);
@@ -298,7 +341,9 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
         {mine !== null && <Streak count={mine.streak} />}
         <span className={`ct-dot is-${stream.failing === null ? 'on' : 'off'}`} title={t('contest.panel.ms', { ms: clock.latency })} />
       </header>
-      {stream.failing !== null && !stream.gone && <p className="ct-offline" role="status" data-contest-offline="">{t('contest.play.offline')}</p>}
+      {(stream.failing !== null || waiting.some(([, one]) => now - (one.answeredAt ?? now) > 3000)) && !stream.gone && <p className="ct-offline" role="status" data-contest-offline={waiting.length}>{waiting.length === 0 ? t('contest.play.offline') : t('contest.play.kept', { count: waiting.length })}</p>}
+      {hold !== null && phase !== 'finished' && <p className="ct-offline" role="status" data-contest-holding="">{t('contest.pause.soon')}</p>}
+      <Corrected state={s} now={now} me={person} />
       {keys.size > 0 && !removed && (
         <nav className={`ct-tabs${phase === 'finished' ? ' is-three' : ''}`} role="tablist" aria-label={t('contest.tabs.label')}>
           <button type="button" role="tab" aria-selected={tab === 'play'} className={tab === 'play' ? 'is-on' : ''} onClick={() => setTab('play')} data-contest-tab-btn="play">{t('contest.tabs.play')}</button>
@@ -380,13 +425,26 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
           <div className="ct-prompt is-device"><PromptText card={reveal.card} /></div>
           <DeviceReveal card={reveal.card} given={mySent?.given} tally={reveal.tally} />
         </section>
-        <RoundResult mine={mine} reveal={reveal} answered={mySent !== undefined} count={rows.length} rules={s.config?.rules === undefined ? undefined : rulesFor(s.config.rules, reveal.card)} />
+        <RoundResult mine={mine} reveal={reveal} answered={mySent !== undefined} unsent={mySent !== undefined && (!mySent.ok || !reveal.results.some((r) => r.participant === person))} count={rows.length} rules={s.config?.rules === undefined ? undefined : rulesFor(s.config.rules, reveal.card)} />
         <LiveBoard rows={rows} me={person} variant="compact" limit={5} round={q.index} />
       </>, 'reveal');
   }
   const c = clockOf(s, q, now);
   const over = c !== null && c.end <= now;
   const arrived = mySent?.ok === true;
+  /* 2026-12-21 — the time is long over and no word came: the device shows the right answer itself (it has the whole card); points follow. */
+  const whole = s.deck.get(q.index);
+  if (c !== null && cut && whole !== undefined && now > c.end + (q.pace?.grace ?? 1500) + 2000) {
+    return frame(
+      <>
+        <p className="ct-qhead"><span className="ct-qno">{t('contest.screen.questionOf', { n: q.index + 1, total: q.total })}</span></p>
+        <section className="ct-ask is-revealed" data-contest-q={String(q.index)} data-contest-own-reveal="">
+          <div className="ct-prompt is-device"><PromptText card={whole} /></div>
+          <DeviceReveal card={whole} given={mySent?.given} tally={[]} />
+        </section>
+        <p className="ct-locked ct-panel"><Icon name="clock" /> {t('contest.play.pointsLater')}</p>
+      </>, 'own-reveal');
+  }
   return frame(
     <>
       <p className="ct-qhead">
@@ -396,14 +454,15 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
       {arrived && <p className="ct-locked ct-panel" data-contest-sent=""><Icon name="check" /> {t('contest.play.sent')}</p>}
       {!arrived && mySent !== undefined && <p className="ct-locked ct-panel is-sending" data-contest-sending=""><span className="ct-wait" /> {t('contest.play.sending')}</p>}
       {!arrived && mySent === undefined && over && <p className="ct-locked ct-panel">{t('contest.play.timeUp')}</p>}
-      {!arrived && mySent === undefined && !over && <Ask key={q.index} card={q.card} onAnswer={(g) => answer(q.index, g)} mark={String(q.index)} />}
+      {!arrived && mySent === undefined && !over && <Ask key={q.index} card={q.card} usual={s.config?.rules} onAnswer={(g) => answer(q.index, g)} mark={String(q.index)} />}
     </>, 'question');
 }
 
 /** Eine Frage auf dem Gerät: Felder zum Antippen (in der Folge der Leinwand) oder das gewöhnliche Eingabefeld. */
-function Ask({ card, onAnswer, mark }: { card: Card; onAnswer: (given: unknown) => void; mark: string }) {
+function Ask({ card, onAnswer, mark, usual }: { card: Card; onAnswer: (given: unknown) => void; mark: string; usual?: LiveRules }) {
   return (
     <section className="ct-ask" data-contest-q={mark}>
+      <WorthTag card={card} rules={usual === undefined ? undefined : rulesFor(usual, card)} usual={usual} />
       <div className="ct-prompt is-device"><PromptText card={card} /></div>
       {isChoice(card) ? <ChoiceButtons card={card} onSubmit={onAnswer} /> : <div className="ct-panel ct-input"><AnswerInput card={card} onSubmit={onAnswer} /></div>}
     </section>
@@ -470,13 +529,21 @@ function DeviceCountdown({ seconds, label }: { seconds: number; label: string })
 }
 
 /** NACH DEM AUFDECKEN, DARUNTER: richtig oder nicht, die Punkte (laufen hoch, in Teilen), zuerst?, Serie, Platz, neue Abzeichen. */
-export function RoundResult({ mine, reveal, answered, count, rules }: { mine: Standing | null; reveal: Reveal; answered: boolean; count: number; rules?: LiveRules }) {
+export function RoundResult({ mine, reveal, answered, count, rules, unsent = false }: { mine: Standing | null; reveal: Reveal; answered: boolean; /** Answered here, but not counted yet (it is still on its way). */ unsent?: boolean; count: number; rules?: LiveRules }) {
   const t = useT();
   const state = mine?.now ?? (answered ? 'late' : 'none');
   const points = mine?.last ?? null;
   const partly = state === 'wrong' && (points?.share ?? 0) > 0;
   const shownState = state === 'waiting' || state === 'answered' ? 'none' : partly ? 'partly' : state;
   const right = reveal.results.filter((r) => r.correct).length;
+  if (unsent && mine?.now !== 'right' && mine?.now !== 'wrong' && mine?.now !== 'late') {
+    return (
+      <section className="ct-result ct-panel is-none" data-contest-result="unsent">
+        <div className="ct-result-head"><span className="ct-result-icon"><Icon name="clock" /></span><h2 className="ct-result-title">{t('contest.round.unsent')}</h2></div>
+        <p>{t('contest.round.unsentSays')}</p>
+      </section>
+    );
+  }
   /* 2026-12-07 — die Serie: wächst (richtig), zerbricht (falsch nach ≥ 2), hält (keine oder späte Antwort, ≥ 2). */
   const sc = rules?.scoring;
   const meter: { mode: 'grow' | 'broken' | 'kept'; count: number; next: number | null } | null = mine === null ? null

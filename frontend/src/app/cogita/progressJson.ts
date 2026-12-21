@@ -16,7 +16,7 @@ import { describe, keyLines, pretty, type JsonNode } from '../core/jsonTree';
 import { newId } from '../core/ids';
 import { t } from '../core/i18n';
 import { readParams, readSeed, clip } from './cardBasics';
-import type { AnswerRecord } from './learn';
+import { weightOf, type AnswerRecord } from './learn';
 import { isObject, lazy } from '../core/jsonKit';
 
 export const PROGRESS_FORMAT = 'recreatio/learn-progress';
@@ -61,6 +61,7 @@ const ANSWER_KEYS: Readonly<Record<string, string>> = lazy({
   given: () => t(`${P}.answer.given`, { max: MAX_GIVEN }),
   via: () => t(`${P}.answer.via`),
   hints: () => t(`${P}.answer.hints`),
+  weight: () => t(`${P}.answer.weight`),
   params: () => t(`${P}.answer.params`),
   seed: () => t(`${P}.answer.seed`),
   text: () => t(`${P}.answer.text`)
@@ -149,6 +150,7 @@ export function exportProgress(source: ProgressSource): Record<string, unknown> 
         ...(a.given === undefined ? {} : { given: a.given }),
         ...(a.via === undefined ? {} : { via: a.via }),
         ...(a.hints === undefined ? {} : { hints: a.hints }),
+        ...(a.weight === undefined ? {} : { weight: a.weight }),
         ...(a.params === undefined ? {} : { params: a.params }),
         ...(a.seed === undefined ? {} : { seed: a.seed }),
         ...(text === undefined || text === '' ? {} : { text })
@@ -265,6 +267,7 @@ export function planProgress(doc: unknown, ctx: ProgressContext): ProgressPlan |
       ...(ms === undefined ? {} : { ms }),
       ...(typeof raw.via === 'string' && raw.via.trim() !== '' ? { via: raw.via.trim().slice(0, 200) } : {}),
       ...(typeof raw.hints === 'number' && Number.isFinite(raw.hints) && raw.hints >= 1 ? { hints: Math.min(20, Math.floor(raw.hints)) } : {}),
+      ...weightOf(raw.weight),
       ...(params === undefined ? {} : { params }),
       ...(seed === undefined ? {} : { seed })
     };

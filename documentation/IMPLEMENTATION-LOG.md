@@ -4028,3 +4028,21 @@ joy on a phone". Rule: in a lab the object answers, not a key. Format: scene-mod
 - Reading a passage is apart from showing it (`cogita/reading/passage.ts`, `cogita/readTexts.ts`): the Library's core loads them, no component there.
 - A range taken in a text: the text scrolls on only when one goes towards the edge, not already because one began near it.
 - Checks: new `app-scene-solver-check`, `app-scene-words-check`; more in `app-lab-kit-check`, `app-text-lab-check`, Api.Tests `TextWordChecks`.
+
+## C60 — Difficulty of questions; competitions on a bad line (2026-12-21)
+
+Owner: questions of different difficulty should bring different points, and the import must be able to say so; and answers that were given
+in time but transmitted late must count. As built: COGITA.md §10 "Difficulty and work", "On a bad line".
+- **No migration, no new endpoint.** The service only takes more events per participant (260 → 800: answers sent again, pause confirmations).
+- **Difficulty:** `"difficulty"` on a question and the existing `"time"`, both decimal numbers with 1 = ordinary (0.2–10), multiply the points for a right answer and
+  the speed bonus (`rules.ts` `questionRules`); switches `scoring.byDifficulty`, `scoring.byWork`; rewards rule `"weighted"`.
+- **Speed bonus and `"time"`:** its window now follows a question's time everywhere; it did not in the older live sessions, nor in a prepared
+  session whose seconds per question were changed.
+- **Bad line** (`contest/contestNet.ts`, `ContestHold.tsx`): a delay costs at most 1.5 s when the device's clock was compared with the
+  service's; late answers are counted at the end of a round, also "first" and the streaks of the others; the questions are on the devices
+  before the start and open by themselves; a pause waits for every device and asks after 4 s.
+- Limits: without contact a device opens at most 3 questions, only with an automatic "next question", and it does not know a clock that the first
+  answer started. The older live sessions got the clocks and the request timeouts, not the counting again.
+- Checks: new `app-contest-net-check`; more in `app-contest-rules-check`, `app-play-check`, `app-rewards-check`; `play-drive.mjs` part 7 cuts the
+  line of one phone in a real browser.
+- Deploy: the API (formats, import check, guides, the limit) and the site. All devices of a game should have loaded the new site.

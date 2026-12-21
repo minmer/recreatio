@@ -594,6 +594,16 @@ try {
     check('16 the stored dates are the badges of the map (the lower steps implied)', s.badges.filter((x) => x.at !== null).map((x) => [x.badge.id, x.at]), [["mapa-3",500],["mapa-5",500],["mapa-10",500],["mapa-15",500],["mapa-20",500],["cwierc-mapy",500],["mapa-35",500],["pol-mapy",500],["mapa-60",3000],["trzy-czwarte-mapy",3000],["mapa-90",3000],["cala-mapa",3000]]);
     off();
   }
+  /* ── 17. Harder questions, more work (2026-12-21) ─────────────────────────────────── */
+  {
+    const t0 = new Date(2026, 5, 15, 10).getTime();
+    const one = (weight, correctness = 1) => ({ id: `w${weight}${correctness}`, key: 'W', at: t0, correctness, ms: 5000, ...(weight === undefined ? {} : { weight }) });
+    const plain = R.readRewards({ points: { correct: 10, partial: 4, wrong: 1, first: 0, known: 0, fast: 0, combo: 0, goal: 0, streak: 0 }, badges: [], levels: [] }) ?? R.DEFAULT_REWARDS;
+    const pts = (rules, a) => R.rewardState([a], rules, t0 + 1000).total;
+    check('17 a right answer brings the points times what the question is worth; a wrong one the same as ever', [pts(plain, one(undefined)), pts(plain, one(2.25)), pts(plain, one(0.75)), pts(plain, one(2.25, 0))], [10, 23, 8, 1]);
+    check('17 switched off: every question the same', pts({ ...plain, weighted: false }, one(2.25)), 10);
+    check('17 the switch is written and read back; left out: on', [R.readRewards(R.rewardsData({ ...plain, weighted: false })).weighted, R.readRewards({}).weighted], [false, true]);
+  }
 } finally {
   await rm(workspace, { recursive: true, force: true });
 }

@@ -19,6 +19,10 @@ interface Sample { readonly offset: number; readonly rtt: number }
 const KEEP = 8;
 const samples: Sample[] = [];
 let offset: number | null = null;
+/** 2026-12-21 — wall clock minus running clock at the last probe: it changes when the device slept (the running clock may stand still then). */
+let slept: number | null = null;
+/** A probe that takes longer says nothing about the time. */
+const PROBE_MS = 8000;
 let users = 0;
 let timer: number | null = null;
 const listeners = new Set<() => void>();
@@ -45,11 +49,15 @@ function stateNow(): ClockState {
 async function probe(): Promise<void> {
   const sent = performance.now();
   try {
-    const answer = await fetch(`${API}/cogita/clock`, { cache: 'no-store', credentials: 'omit' });
+    const answer = await fetch(`${API}/cogita/clock`, { cache: 'no-store', credentials: 'omit', ...(typeof AbortSignal.timeout === 'function' ? { signal: AbortSignal.timeout(PROBE_MS) } : {}) });
     const back = performance.now();
     if (!answer.ok) return;
     const { now } = await answer.json() as { now?: unknown };
     if (typeof now !== 'number') return;
+    /* The device slept (or its clock was set): what was measured before no longer holds. */
+    const gap = Date.now() - performance.now();
+    if (slept !== null && Math.abs(gap - slept) > 400) samples.length = 0;
+    slept = gap;
     samples.push({ offset: now - (sent + back) / 2, rtt: back - sent });
     while (samples.length > KEEP) samples.shift();
     offset = samples.reduce((best, s) => (s.rtt < best.rtt ? s : best)).offset;

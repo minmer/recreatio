@@ -29,6 +29,7 @@ import { Loading } from '../../ui/Loading';
 import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
 import { deleteSession, joinSecretFor, loadSessions, openTitle, sessionKeyOf, setSessionState, type Credentials, type SessionRow } from '../live';
+import { WorthTag } from '../DifficultyTag';
 import { describeRules } from '../rules';
 import { useBusy, useCtx } from '../ui';
 import { ContestPlay } from './ContestPlay';
@@ -40,9 +41,11 @@ import { firstCorrect, standings } from './contestStandings';
 import { contestLink, deckOf, postHost, screenTab, useContestStream } from './contestApi';
 import { serverNow, useServerClock, useTick } from './clock';
 import {
-  activeEntrants, clockOf, contestRosterFacts, effectiveReaction, MAX_ENTRANTS, pausedBetween, phaseOf, raceEnd, removedEntrants, startCall, tallyOf, type ContestState, type Entrant, type Phase
+  activeEntrants, clockOf, contestRosterFacts, effectiveReaction, MAX_ENTRANTS, pausedBetween, phaseOf, raceEnd, removedEntrants, startCall, tallyOf, type ContestState, type Entrant, type Phase,
+  rulesFor
 } from './contestModel';
 import { useDecider } from './useDecider';
+import { Corrected, PauseButtons, PauseWait } from './ContestHold';
 import { ClassRoster, type RosterFacts } from '../classes/ClassRoster';
 import type { ClassOf } from '../classes/classModel';
 import { myClasses } from '../classes/classes';
@@ -158,7 +161,14 @@ export function useHostWith(session: SessionRow, keys: ReadonlyMap<number, Uint8
   /** Die GANZE Karte einer Frage (nach ihrem Schlüssel, sonst nach ihrer Stelle) — der Strom trägt sie ohne Antwort. */
   const cardOf = useCallback((k: string | null, index: number): Card | undefined => (k !== null ? byKey.get(k) : undefined) ?? deck[index], [byKey, deck]);
   const tab = useMemo(() => screenTab(), [session.sessionId, role]);
-  const decider = useDecider({ sessionId: session.sessionId, state: stream.state, deck, byKey, ready: stream.ready && cards !== null, key, epoch: keyEpoch, tab, sessionState: stream.session?.state ?? session.state, poke: stream.poke, cred });
+  /* 2026-12-21 — whose device has not been heard for a few seconds (the end waits a moment for its last answer). */
+  const absent = useMemo(() => {
+    const seen = stream.pulse?.pulse?.present ?? null;
+    if (seen === null) return undefined;
+    const near = new Set(seen.filter((p) => p.ago < 4000).map((p) => p.participant));
+    return new Set(activeEntrants(stream.state).map((e) => e.id).filter((id) => !near.has(id)));
+  }, [stream.pulse, stream.state]);
+  const decider = useDecider({ sessionId: session.sessionId, state: stream.state, deck, byKey, ready: stream.ready && cards !== null, key, epoch: keyEpoch, tab, sessionState: stream.session?.state ?? session.state, poke: stream.poke, cred, ...(absent === undefined ? {} : { absent }) });
   /* Der Befehl nennt die Frage und den Stand, die das Pult sah — ein doppelter Klick trifft so nicht die nächste Frage. */
   const command = async (cmd: string) => {
     if (key === undefined) return;
@@ -167,7 +177,7 @@ export function useHostWith(session: SessionRow, keys: ReadonlyMap<number, Uint8
     stream.poke();
   };
   /** Ein offenes Ereignis des Gastgebers (entfernen, wieder aufnehmen, zusammenführen, Pause, QR). */
-  const host = async (kind: 'kick' | 'readmit' | 'alias' | 'pause' | 'resume' | 'qr', plain: Record<string, unknown> = {}) => {
+  const host = async (kind: 'kick' | 'readmit' | 'alias' | 'pause' | 'resume' | 'hold' | 'qr', plain: Record<string, unknown> = {}) => {
     if (key === undefined) return;
     await postHost(session.sessionId, key, keyEpoch, [{ kind, plain }], cred);
     stream.poke();
@@ -261,12 +271,12 @@ function ContestPanel({ session, title, cards, klass, onBack }: { session: Sessi
           {phase === 'lobby' && <button type="button" className="wk-btn" disabled={busy || deck.length === 0 || people.length === 0 || closed} onClick={() => void run(() => command('start'))} data-contest-cmd="start">{startCall(s).waiting ? t('contest.call.now') : t('contest.panel.start')}</button>}
           {live && phase === 'question' && <button type="button" className="wk-btn" disabled={busy} onClick={() => void run(() => command('reveal'))} data-contest-cmd="reveal">{t('contest.panel.reveal')}</button>}
           {live && (phase === 'reveal' || phase === 'question') && <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => void run(() => command('next'))} data-contest-cmd="next">{q !== null && q.index + 1 >= q.total && phase === 'reveal' ? t('contest.panel.finish') : t('contest.panel.next')}</button>}
-          {phase !== 'lobby' && phase !== 'finished' && (s.paused
-            ? <button type="button" className="wk-btn" disabled={busy} onClick={() => void run(() => host('resume'))} data-contest-resume=""><Icon name="play" /> {t('contest.pause.resume')}</button>
-            : <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => void run(() => host('pause'))} data-contest-pause=""><Icon name="pause" /> {t('contest.pause.pause')}</button>)}
+          {phase !== 'lobby' && phase !== 'finished' && <PauseButtons state={s} busy={busy} run={run} host={host} />}
           {phase !== 'finished' && <button type="button" className={`wk-btn ${s.qr ? '' : 'wk-btn-line'}`} aria-pressed={s.qr} disabled={busy || link === null} onClick={() => void run(() => host('qr', { show: !s.qr }))} data-contest-qr={s.qr ? 'on' : 'off'}><Icon name="grid" /> {s.qr ? t('contest.panel.qrHide') : t('contest.panel.qrShow')}</button>}
           {phase !== 'lobby' && phase !== 'finished' && <button type="button" className="wk-link-btn" disabled={busy} onClick={async () => { if (await askText(t('contest.panel.endAsk'))) void run(() => command('end')); }} data-contest-cmd="end">{t('contest.panel.end')}</button>}
         </div>
+        {phase !== 'finished' && <PauseWait state={s} now={now} present={present} />}
+        <Corrected state={s} now={now} />
         {deck.length < config.cards.length && <p className="wk-warn">{t('contest.panel.missingCards', { count: config.cards.length - deck.length })}</p>}
         {failed !== null && <p className="wk-error">{failed}</p>}
       </section>
@@ -361,7 +371,7 @@ export function LiveTab({ state: s, deck, cardOf, present, now }: { state: Conte
   return (
     <div className="cg-ct-live" data-contest-live={q.index}>
       <section className="cg-card cg-ct-liveq">
-        <p className="cg-muted">{t('contest.screen.questionOf', { n: q.index + 1, total: q.total })} · {t('contest.panel.onlyYou')}</p>
+        <p className="cg-muted">{t('contest.screen.questionOf', { n: q.index + 1, total: q.total })} · {t('contest.panel.onlyYou')} <WorthTag card={q.card} rules={s.config === null ? undefined : rulesFor(s.config.rules, q.card)} usual={s.config?.rules} /></p>
         <div className="cg-prompt"><PromptText card={card ?? q.card} /></div>
         {card !== undefined
           ? <div className="ct-theme cg-ct-preview" data-ct-theme="studio"><QuestionView card={card} tally={tally} show={reveal === null ? 'live' : 'reveal'} size="panel" /></div>
@@ -601,7 +611,7 @@ export function ScreenBody({ state: s, deck, link, code, cardOf }: { state: Cont
       </div>
     )
     : s.qr && phase !== 'lobby' ? <aside className="ct-qr-float" data-contest-qr-float=""><JoinCard link={link} code={code} size={124} title={t('contest.screen.rejoin')} /></aside> : null;
-  return <>{screenMain(s, deck, link, code, phase, now, t, byIndex)}{statsButton}{over}</>;
+  return <>{screenMain(s, deck, link, code, phase, now, t, byIndex)}<Corrected state={s} now={now} />{statsButton}{over}</>;
 }
 
 function screenMain(s: ContestState, deck: readonly Card[], link: string | null, code: string | null, phase: Phase, now: number, t: Translate, byIndex: (key: string | null, index: number) => Card | undefined) {
@@ -685,6 +695,7 @@ function screenMain(s: ContestState, deck: readonly Card[], link: string | null,
       <section className="ct-stage-main ct-panel">
         <header className="ct-qhead">
           <span className="ct-qno">{t('contest.screen.questionOf', { n: q.index + 1, total: q.total })}</span>
+          <WorthTag card={q.card} rules={s.config === null ? undefined : rulesFor(s.config.rules, q.card)} usual={s.config?.rules} />
           <QuestionDots total={q.total} at={q.index} />
           {phase === 'question' && reveal === null && clock !== null && <TimerRing end={clock.end} span={clock.span} now={now} />}
         </header>

@@ -9,6 +9,7 @@
  *   4  beenden und löschen; auf einem Telefon läuft nichts über den Rand
  *   5  das Rennen
  *   6  der Editor schreibt die Einstellungen
+ *   7  a bad line (2026-12-21): a phone without contact answers, goes on by itself and is counted afterwards; a pause waits for it
  * </code>
  *   PLAY_API=http://localhost:50940 node scripts/play-drive.mjs [bilder-ordner]
  * Nicht Teil von `app:check` (braucht Browser, Dienst und Datenbank).
@@ -67,8 +68,10 @@ const cg = { lib, name: 'P', writes: false, keyOf: async () => undefined, keyIn:
 const RULES = JSON.stringify({ roundTimer: { enabled: true, seconds: 20 }, nextQuestion: { mode: 'manual' } });
 const config = playRead({ title: 'Quiz', library: '${LIB}', count: '3', order: 'fixed', change: 'count,seconds', rules: RULES });
 function Edit() { const [raw, setRaw] = useState({ library: '${LIB}', seconds: '45' }); window.__raw = raw; return h(PlayEditor, { raw, onSet: (p) => setRaw((w) => ({ ...w, ...p })), ctx: { path: null }, busy: false }); }
+const LINE = JSON.stringify({ roundTimer: { enabled: true, seconds: 8 }, nextQuestion: { mode: 'timer', seconds: 4 }, firstAnswerAction: 'none', allAnsweredAction: 'reveal', scoring: { baseCorrect: 1000, firstBonusMode: 'first_correct', firstCorrectBonus: 500, wrongAnswerPenalty: 0, streakBaseBonus: 0 } });
+const line = playRead({ title: 'Line', library: '${LIB}', count: '3', order: 'fixed', rules: LINE });
 const race = playRead({ title: 'Race', library: '${LIB}', count: '3', order: 'fixed', mode: 'race', minutes: '5' });
-const inner = location.hash.startsWith('#/zawody') ? h(ContestJoinPage) : location.search === '?edit' ? h(Edit) : h(CogitaContext.Provider, { value: cg }, h(Play, { lib, config: location.search === '?race' ? race : config, moduleId: '${MODULE}' }));
+const inner = location.hash.startsWith('#/zawody') ? h(ContestJoinPage) : location.search === '?edit' ? h(Edit) : h(CogitaContext.Provider, { value: cg }, h(Play, { lib, config: location.search === '?race' ? race : location.search === '?line' ? line : config, moduleId: '${MODULE}' }));
 createRoot(document.getElementById('root')).render(h('div', { className: 'wk-root wk-app' }, h('main', { className: 'wk-main' }, h('div', { className: 'wk-card' }, inner)), h(UiHosts)));
 `);
 const files = ['woff2', 'woff', 'ttf', 'png', 'svg', 'jpg', 'gif', 'webp', 'mp3', 'ogg', 'wav', 'mp4', 'webm', 'wasm'];
@@ -81,9 +84,14 @@ await writeFile(join(out, 'index.html'), '<!doctype html><html lang="en" data-mo
 
 /* Dieser Server gibt das Bündel und reicht /api (auch den WebSocket) an den Dienst weiter. */
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+/* The line of the guest (`localhost`): cut, every request of it breaks and its socket too. */
+const guestLine = { cut: false, sockets: new Set() };
+const ofGuest = (req) => (req.headers.host ?? '').startsWith('localhost');
+const cutGuest = (cut) => { guestLine.cut = cut; if (cut) for (const x of guestLine.sockets) x.destroy(); };
 const server = createServer(async (req, res) => {
   const url = req.url ?? '/';
   if (url.startsWith('/api/')) {
+    if (guestLine.cut && ofGuest(req)) { req.socket.destroy(); return; }
     const on = request({ host: api.hostname, port: api.port, path: url.slice(4), method: req.method, headers: { ...req.headers, host: api.host } }, (r) => { res.writeHead(r.statusCode ?? 502, r.headers); r.pipe(res); });
     on.on('error', () => { res.writeHead(502); res.end(); });
     req.pipe(on);
@@ -94,6 +102,7 @@ const server = createServer(async (req, res) => {
   catch { res.writeHead(404); res.end(); }
 });
 server.on('upgrade', (req, socket, head) => {
+  if (ofGuest(req)) { if (guestLine.cut) { socket.destroy(); return; } guestLine.sockets.add(socket); socket.on('close', () => guestLine.sockets.delete(socket)); }
   const up = connect(Number(api.port), api.hostname, () => {
     up.write(`${req.method} ${(req.url ?? '').slice(4)} HTTP/1.1\r\n${Object.entries(req.headers).map(([k, v]) => `${k}: ${k === 'host' ? api.host : v}`).join('\r\n')}\r\n\r\n`);
     up.write(head);
@@ -247,12 +256,12 @@ try {
   await until(guest, 'question on the phone', "document.querySelector('[data-contest-q=\"0\"] button')", 25000);
   check('the question on the phone of the host: nothing over the edge', await over(host), false);
   await shot(host, 'group-phone-question');
-  await click(host, '[data-group-pause]');
-  await until(host, 'the pause', "document.querySelector('[data-group-resume]')");
+  await click(host, '[data-contest-pause]');
+  await until(host, 'the pause', "document.querySelector('[data-contest-resume]')");
   await shot(host, 'group-phone-pause');
-  check('a pause: its curtain leaves the controls free', await host.evaluate("(() => { const b = document.querySelector('[data-group-resume]'); const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) && document.querySelector('.ct-curtain') !== null; })()"), true);
-  await click(host, '[data-group-resume]');
-  await until(host, 'going on', "document.querySelector('[data-group-pause]')");
+  check('a pause: its curtain leaves the controls free', await host.evaluate("(() => { const b = document.querySelector('[data-contest-resume]'); const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) && document.querySelector('.ct-curtain') !== null; })()"), true);
+  await click(host, '[data-contest-resume]');
+  await until(host, 'going on', "document.querySelector('[data-contest-pause]')");
   await click(host, '[data-group-cmd="end"]');
   await yes(host);
   check('finished early: the result on the screen and on the phone', [await until(host, 'finished', "document.querySelector('[data-group-play=\"finished\"]')"), await until(guest, 'finished on the phone', "/is over/.test(document.body.innerText)")], [true, true]);
@@ -297,6 +306,64 @@ try {
   const raw = await host.evaluate('window.__raw');
   check('editor: what may change; a rule changed writes the rules and empties the short form', [raw.change, raw.seconds, JSON.parse(raw.rules).roundTimer.enabled, JSON.parse(raw.rules).roundTimer.seconds], ['order', '', false, 45]);
   await shot(host, 'editor');
+
+  /* 7 — a bad line */
+  await host.setViewport({ width: 1280, height: 800 });
+  await host.navigate(`${HOST}?line`);
+  await until(host, 'the module on a bad line', "document.querySelector('[data-play-group]')");
+  await click(host, '[data-play-group]');
+  await until(host, 'its lobby', "document.querySelector('[data-group-play=\"lobby\"][data-group-decides=\"true\"]') && document.querySelector('[data-group-copy]')");
+  await guest.navigate((await attr(host, '[data-group-copy]', 'data-group-copy')).replace('127.0.0.1', 'localhost').replace('/#', '/?line#'));
+  await until(guest, 'the join form', "document.querySelector('[data-contest-name]')");
+  await type(guest, '[data-contest-name]', 'Ala');
+  await click(guest, '[data-contest-join-btn]');
+  await until(guest, 'joined', "document.querySelector('[data-contest-play=\"lobby\"]')");
+  await clickText(host, '.cg-quiz-control', 'I play too');
+  await until(host, 'the own device', "document.querySelector('.cg-quiz-mine [data-contest-name]')");
+  await type(host, '.cg-quiz-mine [data-contest-name]', 'Host');
+  await click(host, '.cg-quiz-mine [data-contest-join-btn]');
+  await until(host, 'the start allowed', "document.querySelector('.cg-quiz-mine [data-contest-play]') && !document.querySelector('[data-group-cmd=\"start\"]').disabled");
+  await click(host, '[data-group-cmd="start"]');
+  await until(guest, 'question 1', "document.querySelector('[data-contest-q=\"0\"] button')", 25000);
+  cutGuest(true);
+  await clickText(guest, '[data-contest-q="0"]', '4');
+  check('no contact: the answer is kept and being sent', await until(guest, 'sending', "document.querySelector('[data-contest-sending]')"), true);
+  await until(host, 'question 1 here', "document.querySelector('.cg-quiz-mine [data-contest-q=\"0\"] button')");
+  await new Promise((ok) => setTimeout(ok, 1500));
+  await clickText(host, '.cg-quiz-mine [data-contest-q="0"]', '4');
+  await until(host, 'the result here', "document.querySelector('.cg-quiz-mine [data-contest-result=\"right\"]')", 20000);
+  await until(host, 'the first place counted', "/First/i.test(document.querySelector('.cg-quiz-mine [data-contest-result]').innerText)");
+  await new Promise((ok) => setTimeout(ok, 1500));
+  const points = (page, scope) => page.evaluate(`Number((document.querySelector('${scope} .ct-me-points')?.innerText ?? '').replace(/[^-\\d]/g, ''))`);
+  const seemed = await points(host, '.cg-quiz-mine');
+  check('no contact: the next question opens by itself', await until(guest, 'question 2 alone', "document.querySelector('[data-contest-q=\"1\"] button')", 25000), true);
+  await shot(guest, 'line-alone');
+  cutGuest(false);
+  await until(host, 'question 2 here', "document.querySelector('.cg-quiz-mine [data-contest-q=\"1\"] button')", 20000);
+  check('while people think nothing is counted again', await host.evaluate("document.querySelector('[data-contest-corrected]') === null"), true);
+  check('the late answer is counted at the end of the round, both are told', [await until(host, 'the correction', "document.querySelector('[data-contest-corrected]')", 25000), await until(guest, 'the correction on the phone', "document.querySelector('[data-contest-corrected]')")], [true, true]);
+  await new Promise((ok) => setTimeout(ok, 1500));
+  await shot(host, 'line-corrected');
+  await shot(guest, 'line-corrected-guest');
+  const [ofHost, hers] = [await points(host, '.cg-quiz-mine'), await points(guest, '')];
+  check('who was faster is first after all: 500 less for the one who seemed to be', [seemed - ofHost, hers > ofHost], [500, true]);
+
+  /* the pause: with a phone out of contact it waits, then asks */
+  await until(guest, 'question 3', "document.querySelector('[data-contest-q=\"2\"] button')", 25000);
+  cutGuest(true);
+  await click(host, '[data-contest-pause]');
+  check('a pause waits for the phone out of contact', await until(host, 'waiting', "document.querySelector('[data-contest-hold=\"1/2\"]')"), true);
+  check('after a few seconds it asks: now, or wait on', await until(host, 'asked', "document.querySelector('[data-contest-hold].wk-warn') && document.querySelector('[data-contest-pause-now]')", 8000), true);
+  await shot(host, 'line-pause');
+  await click(host, '[data-contest-pause-now]');
+  check('paused now', await until(host, 'paused', "document.querySelector('[data-contest-resume]')"), true);
+  cutGuest(false);
+  check('the phone hears of it with the line', await until(guest, 'paused on the phone', "document.querySelector('[data-contest-paused]')", 15000), true);
+  await click(host, '[data-contest-resume]');
+  await until(guest, 'going on', "document.querySelector('[data-contest-q=\"2\"] button')");
+  await click(host, '[data-contest-pause]');
+  check('a good line: paused as soon as everybody knows, without asking', await until(host, 'paused by itself', "document.querySelector('[data-contest-resume]')", 4000), true);
+  await click(host, '[data-contest-resume]');
 } catch (e) {
   failed += 1;
   console.error(e);

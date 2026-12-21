@@ -847,7 +847,13 @@
           "key": "time",
           "label": "Wartość czasu",
           "type": "number",
-          "says": "Ile czasu zajmuje to pytanie w porównaniu z innymi (domyślnie 1; np. 0,5 – szybkie, 2 – dwa razy dłuższe, od 0,2 do 10). W zawodach każdy zegar pytania rośnie razem z nią: czas na pytanie, czas pozostały po pierwszej odpowiedzi i okno premii za szybkość."
+          "says": "Ile czasu zajmuje to pytanie w porównaniu z innymi (domyślnie 1; np. 0,5 – szybkie, 2 – dwa razy dłuższe, od 0,2 do 10). W zawodach każdy zegar pytania rośnie razem z nią: czas na pytanie, czas pozostały po pierwszej odpowiedzi i okno premii za szybkość. Mnożone są przez nią także punkty za dobrą odpowiedź: 1,5 daje o połowę więcej, 0,5 – połowę."
+        },
+        {
+          "key": "difficulty",
+          "label": "Trudność",
+          "type": "number",
+          "says": "Jak trudno znaleźć odpowiedź, jako liczba: 1 to zwykłe pytanie (także bez podania), mniej niż 1 – łatwiejsze, więcej niż 1 – trudniejsze, np. 0,8, 1,3, 2; od 0,2 do 10. W zawodach, w przygotowanych sesjach i w nagrodach punkty za dobrą odpowiedź są przez nią mnożone, razem z wartością czasu. To, co już umiesz, i droga na mapie od tego nie zależą."
         },
         {
           "key": "map",

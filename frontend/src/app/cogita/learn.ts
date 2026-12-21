@@ -31,6 +31,7 @@ import { askSince, keepLearnerCopy, openLearnerCopy, stale } from './learnerCopy
 import { dueAt, snapshotOf, type Mark, type Snapshot, type Spacing } from './knowness';
 import { dueUnits } from './variants';
 import { AWARD_PREFIX, withAwards } from './rewards';
+import { questionWeight } from './rules';
 import { withImpliedOff } from './implied';
 import { effectiveSpacing, OWN_PREFIX, ownSpacing, withOwnSpacing, withOwnStack, type AreaSpacing } from './spacing';
 import { keepServerRuns, serverRuns } from './worldmap/wmFeatures';
@@ -79,6 +80,11 @@ export interface AnswerRecord {
    */
   readonly branch?: string;
   readonly tags?: readonly string[];
+  /**
+   * 2026-12-21 — how many times the usual points the question was worth when it was answered (`rules.ts` `questionWeight`; left out: once).
+   * Kept with the answer: points once earned do not change when an author marks a question anew. Knowledge never counts it.
+   */
+  readonly weight?: number;
 }
 
 /**
@@ -215,6 +221,9 @@ const batchAad = (batchId: string) => aad('cogita', 'learn_batch', batchId, Fiel
 const holderAad = (batchId: string) => aad('cogita', 'learn_key', `${batchId}.holder`, Field.LearnKey, 1);
 const areaAad = (batchId: string) => aad('cogita', 'learn_key', `${batchId}.area`, Field.LearnKey, 1);
 
+/** What an answer was worth, tolerantly read — nothing for "once". */
+export const weightOf = (v: unknown): { readonly weight?: number } => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v !== 1 ? { weight: Math.max(0.01, Math.min(100, v)) } : {});
+
 function readAnswer(raw: unknown): AnswerRecord | null {
   if (!isObject(raw)) return null;
   const { id, key, question, direction, fingerprint, at, correctness } = raw;
@@ -234,6 +243,7 @@ function readAnswer(raw: unknown): AnswerRecord | null {
     ...(params === undefined ? {} : { params }),
     ...(seed === undefined ? {} : { seed }),
     ...(typeof raw.lead === 'string' && raw.lead !== '' ? { lead: raw.lead } : {}),
+    ...weightOf(raw.weight),
     /* 2026-11-03 (G) — wofür eine Antwort auf einer Seite ausserdem zählt. */
     ...(Array.isArray(raw.about) && raw.about.some((x) => typeof x === 'string' && x !== '') ? { about: raw.about.filter((x): x is string => typeof x === 'string' && x !== '').slice(0, 24) } : {}),
     ...(typeof raw.branch === 'string' && raw.branch !== '' ? { branch: clip(raw.branch, 300) } : {}),
@@ -1272,7 +1282,7 @@ export class Learner {
       ...(extras.via === undefined ? {} : { via: extras.via }),
       ...(extras.hints === undefined || extras.hints <= 0 ? {} : { hints: Math.floor(extras.hints) }),
       ...(params === undefined ? {} : { params }),
-      ...(extras.lead === undefined || extras.lead === '' ? {} : { lead: extras.lead }),
+      ...(extras.lead === undefined || extras.lead === '' ? weightOf(questionWeight(card)) : { lead: extras.lead }),
       ...(seed === undefined ? {} : { seed }),
       ...(extras.about === undefined || extras.about.length === 0 ? {} : { about: [...new Set(extras.about)].slice(0, 24) }),
       ...(extras.branch === undefined || extras.branch === '' ? {} : { branch: clip(extras.branch, 300) }),

@@ -24,8 +24,8 @@ public static partial class Cogita
     /// <summary>So viele Teilnehmende hat ein Wettbewerb höchstens.</summary>
     public const int MaxEntrants = 30;
     private const int MaxOpenContests = 5;
-    /// <summary>So viele Ereignisse (Antworten, Abschied) schickt eine Person höchstens — 200 Fragen und etwas Spiel.</summary>
-    private const int MaxPostsPerEntrant = 260;
+    /// <summary>So viele Ereignisse (Antworten, Abschied) schickt eine Person höchstens — 200 Fragen, und bei schlechtem Netz jede mehrmals (2026-12-21).</summary>
+    private const int MaxPostsPerEntrant = 800;
     public const string EntrantHeader = "X-Cogita-Entrant";
 
     /// <summary>Was ein Teilnehmer eines Wettbewerbs schicken darf (2026-12-07: „ready" — die Bestätigung des Aufrufs vor dem Start).</summary>

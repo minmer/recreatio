@@ -264,6 +264,8 @@ export const QUESTION: KindDef = {
     qf('group', 'line'),
     /* 2026-12-07 — wie lange die Frage im Vergleich braucht (Vorgabe 1; Zawody: ihre Uhren wachsen mit, `rules.ts` `timedRules`). */
     qf('time', 'number'),
+    /* 2026-12-21 — how hard it is (a number, left out: 1): a right answer to a harder question brings more points (`rules.ts` `questionWeight`). */
+    qf('difficulty', 'number'),
     /* 2026-12-06 — die Karte der Frage (`ui/geo/mapSpec.ts`): Antwortfeld bei „Pokaż na mapie", sonst unter der Frage. */
     qf('map', 'text'),
     /* 2026-11-22 (I4) — wann die Frage gespielt wird: allein, in einer Stunde, oder beides (Vorgabe; `modes.ts`). */

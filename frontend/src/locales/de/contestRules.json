@@ -1,6 +1,9 @@
 {
   "setup": {
     "timeNote": "Fragen mit eigenem Zeitwert (\"time\" in der Frage, Vorgabe 1) bekommen jede Uhr mal diesem Wert: die Zeit für die Frage, die Restzeit nach der ersten Antwort und das Zeitfenster für den Schnelligkeitsbonus. Eine Frage mit 2 bekommt doppelt so lange, eine mit 0,5 die Hälfte.",
+    "byDifficulty": "Punkte nach der Schwierigkeit der Frage",
+    "byWork": "Punkte nach der Arbeit, die die Frage macht (Zeitwert)",
+    "weightSays": "Jede Frage kann zwei Zahlen tragen, 1 ist gewöhnlich: ihre Schwierigkeit und ihren Zeitwert (wie viel Arbeit sie macht). Unter 1 ist sie weniger wert, über 1 mehr: Schwierigkeit 1,5 und Zeitwert 2 machen aus 1000 Punkten 3000. Multipliziert werden die Punkte für eine richtige Antwort und der Schnelligkeitsbonus; Abzüge, der Bonus für die erste Antwort und Serien bleiben gleich.",
     "speedGrowth": "Wie der Schnelligkeitsbonus abnimmt",
     "speedSays": "Eine Antwort ganz am Anfang des Zeitfensters (ab der Frage oder ab der ersten Antwort) bekommt den vollen Bonus, eine an seinem Ende oder später keinen; dazwischen entscheidet die Kurve. Das Fenster wächst mit dem Zeitwert der Frage.",
     "speedSaysRace": "Im Rennen beginnt das Zeitfenster, wenn die Frage auf dem Gerät erscheint: eine sofortige Antwort bekommt den vollen Bonus, eine am Ende des Fensters oder später keinen; dazwischen entscheidet die Kurve. Das Fenster wächst mit dem Zeitwert der Frage.",

@@ -17,8 +17,9 @@ import { checkCard } from '../cards';
 import { setSessionState, stripCard, type Credentials } from '../live';
 import { grantKey, postHost } from './contestApi';
 import { serverNow } from './clock';
+import { FINAL_WAIT, holdOf, owing, settleLate, settleNow, withSettled } from './contestNet';
 import {
-  activeEntrants, autoDecision, CALL_WAIT, callDecision, commandDecision, leadTime, liveDevices, memberAliases, raceEnd, rank, revealGrace, roundDeadlineOf, rttsOf, scoreLive, scoreRace, tallyOf,
+  activeEntrants, afterReveal, autoDecision, CALL_WAIT, callDecision, commandDecision, leadTime, liveDevices, memberAliases, pausedBetween, raceEnd, rank, revealGrace, roundDeadlineOf, rttsOf, scoreLive, scoreRace, tallyOf,
   type ContestState, type Decision
 } from './contestModel';
 
@@ -48,14 +49,36 @@ export interface DeciderInput {
   readonly poke: () => void;
   /** Womit sich der Gastgeber ausweist — nur bei einer vorübergehenden Sitzung (`temporary.ts`); sonst das Konto. */
   readonly cred?: Credentials;
+  /** 2026-12-21 — who is out of contact now (the devices of the room, `pulse`). */
+  readonly absent?: ReadonlySet<string>;
 }
 
-export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, tab, sessionState, poke, cred }: DeciderInput): { deciding: boolean; claim: () => Promise<void>; problem: string | null } {
+/** The questions in parts the service takes (`RACE_PART_BYTES`). */
+function partsOf(cards: readonly Card[]): { readonly from: number; readonly cards: Card[] }[] {
+  const parts: { from: number; cards: Card[] }[] = [];
+  let size = 0;
+  cards.forEach((card, i) => {
+    const bytes = bytesOf(card);
+    if (bytes > RACE_PART_BYTES) throw new Error(`card too large: ${card.key}`); // i18n-ignore
+    if (parts.length === 0 || size + bytes > RACE_PART_BYTES) { parts.push({ from: i, cards: [] }); size = 0; }
+    parts[parts.length - 1]!.cards.push(card);
+    size += bytes;
+  });
+  return parts;
+}
+
+const nobody: ReadonlySet<string> = new Set();
+
+export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, tab, sessionState, poke, cred, absent = nobody }: DeciderInput): { deciding: boolean; claim: () => Promise<void>; problem: string | null } {
   const deciding = state.decider?.tab === tab;
   const [problem, setProblem] = useState<string | null>(null);
   const done = useRef(new Set<string>());
   const failedAt = useRef(new Map<string, number>());
   const busy = useRef(false);
+  /* 2026-12-21 — the numbers of the events of a decision: sent again after a failure they are the same (the service keeps one). */
+  const numbers = useRef(new Map<string, string[]>());
+  /* Since when the end waits for a device out of contact. */
+  const endSince = useRef<number | null>(null);
   const handled = useRef(new Set<number>());
   const lastBeat = useRef(0);
   const lastScores = useRef(0);
@@ -64,9 +87,14 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
   const [tick, setTick] = useState(0);
   useEffect(() => { const id = window.setInterval(() => setTick((n) => n + 1), 250); return () => window.clearInterval(id); }, []);
 
-  const send = async (list: readonly { kind: string; body?: unknown; plain?: unknown }[]) => {
+  const send = async (list: readonly { kind: string; body?: unknown; plain?: unknown }[], as?: string) => {
     if (key === undefined || list.length === 0) return;
-    await postHost(sessionId, key, epoch, list, cred);
+    /* The same decision with other events (the questions meanwhile arrived) is another sending. */
+    if (as !== undefined) as = `${as}#${list.map((e) => e.kind).join(',')}`;
+    const ids = as === undefined ? [] : numbers.current.get(as) ?? [];
+    if (as !== undefined) numbers.current.set(as, ids);
+    await postHost(sessionId, key, epoch, list, cred, ids);
+    if (as !== undefined) numbers.current.delete(as);
     poke();
   };
 
@@ -83,6 +111,7 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
     const config = state.config;
     if (config === null || d.kind === 'none') return;
     const now = serverNow();
+    const as = decisionKey(d);
     if (d.kind === 'ask') {
       if (config.mode === 'race') {
         const startsAt = now + leadTime(rttsOf(state));
@@ -99,15 +128,19 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
           parts[parts.length - 1]!.keys.push(k);
           size += bytes;
         });
-        await send(parts.map((p) => ({ kind: 'race', body: { from: p.from, keys: p.keys, total: keys.length, cards: p.cards, startsAt, endsAt } })));
+        await send(parts.map((p) => ({ kind: 'race', body: { from: p.from, keys: p.keys, total: keys.length, cards: p.cards, startsAt, endsAt } })), as);
       } else {
         const card = deck[d.index];
         if (card === undefined) return;
-        const startsAt = now + leadTime(rttsOf(state));
+        const lead = leadTime(rttsOf(state));
+        /* 2026-12-21 — the moment the reveal named (`nextAt`): the devices open the question then even if this message comes late. */
+        const before = d.index === 0 ? undefined : state.reveals.get(d.index - 1);
+        const named = before?.nextAt === undefined ? null : before.nextAt + pausedBetween(state.pauses, before.at, now);
+        const startsAt = named !== null && named > now && named < now + lead + 1500 ? named : now + lead;
         /* 2026-12-07 — die Rundenuhr mit dem Zeitfaktor der Frage (`"time"`). */
         const deadline = roundDeadlineOf(config.rules, card, startsAt);
         const ready = state.deck.get(d.index)?.key === card.key;
-        await send([{ kind: 'question', body: { index: d.index, key: card.key, total: deck.length, ...(ready ? {} : { card: stripCard(card) }), startsAt, deadline } }]);
+        await send([{ kind: 'question', body: { index: d.index, key: card.key, total: deck.length, ...(ready ? {} : { card: stripCard(card) }), startsAt, deadline, pace: { grace: revealGrace(rttsOf(state)), lead } } }], as);
       }
       if (sessionState === 'lobby') await setSessionState(sessionId, 'running', cred).catch(() => undefined);
       return;
@@ -116,36 +149,33 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
     if (d.kind === 'call') {
       /* 2026-12-07 — mit dem Aufruf DER VORRAT (live): alle Karten ganz, in Teilen; die Geräte bestätigen erst, wenn sie ihn haben.
          Danach tragen Frage und Aufdecken keine Karte mehr — nur noch den Moment. */
-      const parts: { from: number; cards: Card[] }[] = [];
-      if (config.mode === 'live') {
-        let size = 0;
-        deck.forEach((card, i) => {
-          const bytes = bytesOf(card);
-          if (bytes > RACE_PART_BYTES) throw new Error(`card too large: ${card.key}`); // i18n-ignore
-          if (parts.length === 0 || size + bytes > RACE_PART_BYTES) { parts.push({ from: i, cards: [] }); size = 0; }
-          parts[parts.length - 1]!.cards.push(card);
-          size += bytes;
-        });
-      }
-      await send([...parts.map((p) => ({ kind: 'deck', body: p })), { kind: 'call', plain: { until: serverNow() + CALL_WAIT, deck: parts.length > 0 } }]);
+      /* 2026-12-21 — usually they were sent in the lobby already (`deck` below); a device confirms when it has `total` of them. */
+      const live = config.mode === 'live';
+      const parts = live && state.deck.size < deck.length ? partsOf(deck) : [];
+      await send([...parts.map((p) => ({ kind: 'deck', body: p })), { kind: 'call', plain: { until: serverNow() + CALL_WAIT, deck: live, total: live ? deck.length : 0 } }], as);
       return;
     }
-    if (d.kind === 'timer') { await send([{ kind: 'timer', body: { index: d.index, deadline: d.deadline } }]); return; }
+    if (d.kind === 'timer') { await send([{ kind: 'timer', body: { index: d.index, deadline: d.deadline } }], as); return; }
     if (d.kind === 'reveal') {
       const q = state.current;
       const card = q === null ? undefined : cardOf(q.key, q.index);
       if (q === null || q.index !== d.index) return;
       if (card === undefined) throw new Error(`card missing: ${q.key ?? q.index}`); // i18n-ignore
-      const { results, scores } = scoreLive(state, q, card, check);
+      /* 2026-12-21 — late answers to earlier questions are counted first (`settleLate`), then this round on top. */
+      const settled = settleLate(state, cardOf, check);
+      const { results, scores } = scoreLive(withSettled(state, settled), q, card, check);
+      const after = config === null ? null : afterReveal(config.rules, d.then);
+      const nextAt = after === null || q.index + 1 >= deck.length ? {} : { nextAt: now + after + leadTime(rttsOf(state)) };
       const counted = new Set(activeEntrants(state).map((e) => e.id));
       const tally = tallyOf([...(state.answers.get(q.index)?.values() ?? [])].filter((a) => counted.has(a.participant)));
-      await send([{ kind: 'reveal', body: { index: q.index, ...(state.deck.get(q.index)?.key === card.key ? {} : { card }), upto: state.lastSeq, at: now, then: d.then, results, scores, tally } }]);
+      await send([{ kind: 'reveal', body: { index: q.index, ...(state.deck.get(q.index)?.key === card.key ? {} : { card }), upto: state.lastSeq, at: now, then: d.then, results, scores, tally, ...nextAt, ...(settled === null ? {} : { rounds: settled.rounds }) } }], as);
       return;
     }
     if (d.kind === 'final') {
+      const settled = config.mode === 'live' ? settleLate(state, cardOf, check) : null;
       const raceCards = state.race === null ? [] : state.race.keys.map((k, i) => byKey.get(k) ?? deck[i]!);
-      const scores = config.mode === 'race' && state.race !== null ? scoreRace(state, raceCards, check, raceEnd(state, now) ?? state.race.endsAt).scores : rank(state.scores);
-      await send([{ kind: 'scores', body: { final: true, scores } }]);
+      const scores = config.mode === 'race' && state.race !== null ? scoreRace(state, raceCards, check, raceEnd(state, now) ?? state.race.endsAt).scores : rank(settled?.scores ?? state.scores);
+      await send([{ kind: 'scores', body: { final: true, scores, ...(settled === null ? {} : { rounds: settled.rounds }) } }], as);
       await setSessionState(sessionId, 'finished', cred).catch(() => undefined);
     }
   };
@@ -186,6 +216,24 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
     });
   };
 
+  /** The end waits a moment for a device out of contact that still owes the last answer (`FINAL_WAIT`) — what comes later is counted anyway. */
+  const waitsForEnd = (now: number): boolean => {
+    if (state.config?.mode !== 'live' || owing(state, absent).length === 0) { endSince.current = null; return false; }
+    endSince.current ??= now;
+    return now - endSince.current < FINAL_WAIT;
+  };
+
+  /** The race after its end: an answer given in time but sent late still counts — the marks and the sums once more. */
+  const raceAgain = (now: number): void => {
+    const race = state.race!;
+    const { marks, scores } = scoreRace(state, race.keys.map((k, i) => byKey.get(k) ?? deck[i]!), check, raceEnd(state, now) ?? race.endsAt);
+    const posted = new Set(state.marks.map((m) => `${m.participant}:${m.index}`));
+    const fresh = marks.filter((m) => !posted.has(`${m.participant}:${m.index}`)).slice(0, 30);
+    if (fresh.length === 0) return;
+    const as = `again:${fresh.map((m) => `${m.participant}:${m.index}`).join(',')}`;
+    void once(as, () => send([...fresh.map((m) => ({ kind: 'mark', body: m })), { kind: 'scores', body: { final: true, scores } }], as));
+  };
+
   const decisionKey = (d: Decision): string => (d.kind === 'none' ? '' : d.kind === 'final' ? 'final' : d.kind === 'call' ? 'call' : `${d.kind}:${d.index}`);
 
   useEffect(() => {
@@ -219,12 +267,32 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
     if (cmd !== undefined) {
       handled.current.add(cmd.seq);
       const d = commandDecision(state, cmd);
-      if (d.kind === 'reveal' && unopened(d.index, now)) { handled.current.delete(cmd.seq); return; }
+      if ((d.kind === 'reveal' && unopened(d.index, now)) || (d.kind === 'final' && waitsForEnd(now))) { handled.current.delete(cmd.seq); return; }
       if (d.kind !== 'none') void once(decisionKey(d), () => execute(d));
       return;
     }
 
-    if (state.final) return;
+    /* 2b. 2026-12-21 — answers that came late: counted while the answer is shown, or after the end — never during a question. */
+    if (settleNow(state)) {
+      const settled = settleLate(state, cardOf, check);
+      if (settled !== null) {
+        const as = `settle:${settled.rounds.map((r) => `${r.index}:${r.results.map((x) => x.participant).join('+')}`).join(',')}`;
+        void once(as, () => send([{ kind: 'scores', body: { final: state.final, scores: settled.scores, rounds: settled.rounds } }], as));
+        return;
+      }
+    }
+
+    if (state.final) { if (state.race !== null) raceAgain(now); return; }
+
+    /* 2c. A pause every device knows of now. */
+    const hold = holdOf(state, now);
+    if (hold !== null && hold.missing.length === 0) { const as = `pause:${state.hold!.seq}`; void once(as, () => send([{ kind: 'pause', plain: {} }], as)); return; }
+
+    /* 2d. The questions go out while people gather (live): on a slow line they are there long before the first one. */
+    if (state.config.mode === 'live' && state.current === null && state.deck.size < deck.length && activeEntrants(state).length > 0 && !done.current.has('deck')) {
+      void once('deck', () => send(partsOf(deck).map((p) => ({ kind: 'deck', body: p })), 'deck'));
+      return;
+    }
 
     /* 3. Was die Regeln verlangen — zuerst: alle haben den Aufruf bestätigt (oder die Wartezeit ist um). */
     const started = callDecision(state, now);
@@ -234,6 +302,7 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
       if (d.kind === 'reveal' && unopened(d.index, now)) return;
       /* Über die letzte Karte hinaus wird nicht gefragt — dann ist es zu Ende. */
       const go: Decision = d.kind === 'ask' && d.index >= deck.length ? { kind: 'final' } : d;
+      if (go.kind === 'final' && waitsForEnd(now)) return;
       if (go.kind !== 'none') { void once(decisionKey(go), () => execute(go)); return; }
     } else if (state.race !== null) {
       /* Im Rennen: jede Antwort gleich gewertet (sichtbar für die Person), die Summen alle 2 s, das Ende. */

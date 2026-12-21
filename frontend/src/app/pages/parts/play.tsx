@@ -62,7 +62,7 @@ export const playRead = (raw: RawConfig): PlayConfig => {
 const exampleRules = JSON.stringify({ roundTimer: { enabled: true, seconds: 30 }, nextQuestion: { mode: 'timer', seconds: 10 }, scoring: { baseCorrect: 1000, wrongAnswerPenalty: 500 } });
 /** Die Regeln im JSON, Schlüssel für Schlüssel beschrieben. */
 const RULE_KEYS = ['firstAnswerAction', 'allAnsweredAction', 'roundTimer', 'roundTimer.enabled', 'roundTimer.seconds', 'roundTimer.onExpire', 'actionTimer', 'actionTimer.seconds', 'nextQuestion', 'nextQuestion.mode', 'nextQuestion.seconds',
-  'speedBonus', 'speedBonus.maxPoints', 'bonusTimer', 'bonusTimer.seconds', 'scoring', 'scoring.baseCorrect', 'scoring.wrongAnswerPenalty', 'scoring.firstCorrectBonus', 'scoring.streakBaseBonus'] as const;
+  'speedBonus', 'speedBonus.maxPoints', 'bonusTimer', 'bonusTimer.seconds', 'scoring', 'scoring.baseCorrect', 'scoring.wrongAnswerPenalty', 'scoring.firstCorrectBonus', 'scoring.streakBaseBonus', 'scoring.byDifficulty', 'scoring.byWork'] as const;
 const ruleKeys = (): Record<string, string> => Object.fromEntries(RULE_KEYS.map((k) => [`.${k}`, t(`pagePlay.part.rule.${k.replace('.', '_')}`)]));
 const extra = (key: string, shape: 'line' | 'json' | 'ids') => ({ key, shape, get says() { return t(`pagePlay.part.key.${key}`); } });
 

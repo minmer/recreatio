@@ -13,6 +13,9 @@
   line-height: 1.5;
   vertical-align: baseline;
 }
+/* 2026-12-21 — how hard a question is and what it is worth (DifficultyTag.tsx): a quiet tag in words, in the colour of the text around it. */
+.cg-worth { display: inline-block; justify-self: start; padding: 0 0.45rem; border: 1px solid currentColor; border-radius: var(--wk-radius-pill); font-size: var(--wk-text-xs); font-weight: 600; line-height: 1.6; opacity: 0.85; }
+.cg-face-worth { margin: 0; }
 .cg-selfcheck { display: grid; gap: var(--wk-space-2); text-align: start; margin: var(--wk-space-3) 0; padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); }
 .cg-selfcheck-title { margin: 0; font-size: var(--wk-text-md); }
 .cg-selfcheck-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-1); }

@@ -133,6 +133,21 @@ export function useCardsAhead(upcoming: () => readonly (Card | null | undefined)
   useAhead(() => upcoming().filter((c): c is Card => c != null).slice(0, 1 + SOON).flatMap((card, i) => cardTasks(way, card, i === 0 ? 'next' : 'soon')), [way?.lib, at]);
 }
 
+/**
+ * 2026-12-21 — A WHOLE GAME AHEAD (a contest on a phone, `contest/ContestPlay.tsx`): the parts of the program every question of it will need — a
+ * formula, a map, a drawing — while there is time in the lobby; the files of the next ones (all of them would be too much for a phone).
+ */
+export function useDeckAhead(deck: () => readonly Card[], at: string | number): void {
+  const way = useContext(CogitaContext);
+  useAhead(() => {
+    const out = new Map<string, AheadTask>();
+    deck().forEach((card, i) => {
+      for (const task of cardTasks(way, card, i === 0 ? 'next' : 'soon')) if (!out.has(task.key) && (task.kind === 'code' || i <= SOON)) out.set(task.key, task);
+    });
+    return [...out.values()];
+  }, [way?.lib, at]);
+}
+
 /* -- A step of a story ------------------------------------------------------------------------- */
 
 export interface StepLooks {

@@ -146,6 +146,8 @@ export function badgeKindOf(b: Pick<RewardBadge, 'measure' | 'atLeast' | 'kind'>
 export interface RewardRules {
   readonly name: string;
   readonly points: Readonly<Record<PointKind, number>>;
+  /** 2026-12-21 — a right answer to a harder question, or one that takes more work, brings more ("correct", "partial"; `RewardAnswer.weight`). */
+  readonly weighted: boolean;
   /** Eine Karte ist utrwalona, sobald ihre nächste Wiederholung mindestens so viele Tage weg ist. */
   readonly known: { readonly days: number };
   /** „Szybka": eine gute Antwort in höchstens so vielen Sekunden. */
@@ -201,6 +203,7 @@ const b = (id: string, name: () => string, icon: BadgeIcon, measure: RewardMeasu
 export const DEFAULT_REWARDS: RewardRules = {
   get name() { return t('cogitaViewsRewards.rules.classic'); },
   points: { correct: 10, partial: 5, wrong: 1, first: 5, known: 20, fast: 0, combo: 15, goal: 50, streak: 5 },
+  weighted: true,
   known: { days: 1 },
   fast: { seconds: 8 },
   combo: { every: 5 },
@@ -365,6 +368,7 @@ export function readRewards(raw: unknown): RewardRules {
   return {
     name: str(d.name).slice(0, 80) || base.name,
     points,
+    weighted: typeof d.weighted === 'boolean' ? d.weighted : base.weighted,
     known: { days: num(known.days, base.known.days, 0.01, 365) },
     fast: { seconds: num(fast.seconds, base.fast.seconds, 1, 600) },
     combo: { every: int(combo.every, base.combo.every, 2, 1000) },
@@ -380,6 +384,7 @@ export function rewardsData(rules: RewardRules): Record<string, unknown> {
   return {
     name: rules.name,
     points: { ...rules.points },
+    weighted: rules.weighted,
     known: { ...rules.known },
     fast: { ...rules.fast },
     combo: { ...rules.combo },
@@ -436,6 +441,8 @@ export interface RewardAnswer {
   readonly ms?: number;
   /** Mitgezählt mit dieser Antwort (ein Paar einer langen Liste). */
   readonly lead?: string;
+  /** 2026-12-21 — how many times the usual points the question was worth (difficulty, work). */
+  readonly weight?: number;
 }
 
 type RewardEventKind = 'answer' | 'first' | 'fast' | 'combo' | 'known' | 'goal' | 'streak' | 'level' | 'badge';
@@ -707,7 +714,8 @@ export function rewardState(answers: Iterable<RewardAnswer>, rules: RewardRules,
       d.ms += Math.max(0, Math.min(MS_CAP, a.ms ?? 0));
       if (a.at - lastLead > SITTING_GAP) combo = 0;
       lastLead = a.at;
-      const pts = Math.round(grade === 'correct' ? P.correct * q : grade === 'partly' ? P.partial * q : P.wrong);
+      const worth = rules.weighted && a.weight !== undefined && Number.isFinite(a.weight) && a.weight > 0 ? a.weight : 1;
+      const pts = Math.round(grade === 'correct' ? P.correct * q * worth : grade === 'partly' ? P.partial * q * worth : P.wrong);
       earn({ id: `a:${a.id}`, kind: 'answer', at: a.at, points: pts, value: q, card: key });
       if (!seen.has(key)) {
         seen.add(key);

@@ -116,6 +116,17 @@ export function RulesForm({ rules, mode, onChange, t }: { rules: LiveRules; mode
             { value: 'first_correct', label: t(`${S}.firstBonusCorrect`) }
           ]} />}
         </div>
+        <div className="cg-ct-grid" data-rules-weight="">
+          <label className="pe-check cg-ct-check">
+            <input type="checkbox" checked={rules.scoring.byDifficulty} onChange={(e) => score({ byDifficulty: e.target.checked })} data-rules-difficulty="" />
+            <span>{t(`${R}.byDifficulty`)}</span>
+          </label>
+          <label className="pe-check cg-ct-check">
+            <input type="checkbox" checked={rules.scoring.byWork} onChange={(e) => score({ byWork: e.target.checked })} data-rules-work="" />
+            <span>{t(`${R}.byWork`)}</span>
+          </label>
+        </div>
+        <p className="cg-muted">{t(`${R}.weightSays`)}</p>
         <div className="cg-ct-grid" data-rules-speed="">
           <label className="pe-check cg-ct-check">
             <input type="checkbox" checked={speedOn} onChange={(e) => set({ speedBonus: { ...rules.speedBonus, enabled: e.target.checked, maxPoints: rules.speedBonus.maxPoints || 500 }, bonusTimer: { ...rules.bonusTimer, enabled: e.target.checked } })} />

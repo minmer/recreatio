@@ -280,7 +280,7 @@
     "send": "Wyślij",
     "placeShort": "#{place}",
     "toCollect": "Odznaki do zdobycia w tej grze:",
-    "offline": "Utracono połączenie — łączę ponownie. Twoje odpowiedzi są zachowane i zostaną wysłane jeszcze raz.",
+    "offline": "Utracono połączenie — łączę ponownie. Gra toczy się tu dalej; Twoje odpowiedzi są zapisane ze swoim czasem i zostaną wysłane, gdy połączenie wróci.",
     "sending": "Wysyłanie…",
     "removedTitle": "Usunięto Cię",
     "removedSays": "Gospodarz usunął Cię z tych zawodów.",
@@ -288,7 +288,14 @@
     "noOwn": "Nie odpowiedziałeś(-aś) na to pytanie.",
     "seeStats": "Zobacz statystyki",
     "endedTitle": "Ta gra się skończyła",
-    "endedSays": "Prowadzący ją zakończył albo zaczął nową. Do nowej gry zeskanuj nowy kod."
+    "endedSays": "Prowadzący ją zakończył albo zaczął nową. Do nowej gry zeskanuj nowy kod.",
+    "kept": {
+      "one": "Wolne połączenie. {count} odpowiedź jest tu zapisana ze swoim czasem i zostanie wysłana — opóźnienie kosztuje najwyżej 1,5 sekundy.",
+      "few": "Wolne połączenie. {count} odpowiedzi są tu zapisane ze swoim czasem i zostaną wysłane — opóźnienie kosztuje najwyżej po 1,5 sekundy.",
+      "many": "Wolne połączenie. {count} odpowiedzi jest tu zapisanych ze swoim czasem i zostanie wysłanych — opóźnienie kosztuje najwyżej po 1,5 sekundy.",
+      "other": "Wolne połączenie. {count} odpowiedzi jest tu zapisane ze swoim czasem i zostanie wysłane — opóźnienie kosztuje najwyżej po 1,5 sekundy."
+    },
+    "pointsLater": "Teraz bez połączenia. Punkty pojawią się, gdy wróci."
   },
   "now": {
     "waiting": "Jeszcze myśli",
@@ -363,7 +370,9 @@
     },
     "place": "Miejsce {place} z {count}",
     "others": "Dobrze: {right} z {count}",
-    "partly": "Częściowo dobrze: {percent}%"
+    "partly": "Częściowo dobrze: {percent}%",
+    "unsent": "Twoja odpowiedź jest w drodze",
+    "unsentSays": "Z powodu wolnego połączenia nie jest jeszcze policzona. Gdy dotrze, ta runda zostanie policzona na nowo z czasem Twojej odpowiedzi."
   },
   "stats": {
     "place": "Miejsce",
@@ -413,7 +422,14 @@
     "device": "Gospodarz zatrzymał zawody. Zegar stoi — pytanie wróci, gdy gra ruszy dalej.",
     "screen": "Zegar stoi. Za chwilę gramy dalej.",
     "pause": "Pauza",
-    "resume": "Dalej"
+    "resume": "Dalej",
+    "soon": "Gospodarz zaraz zrobi pauzę.",
+    "now": "Zatrzymaj teraz",
+    "cancel": "Nie zatrzymuj",
+    "waiting": "Pauza, gdy każde urządzenie będzie o niej wiedzieć: {ready} z {of}.",
+    "missing": "Brakuje jeszcze: {names}.",
+    "noLink": "{name} (brak połączenia)",
+    "ask": "Zatrzymać teraz czy jeszcze chwilę poczekać?"
   },
   "portal": {
     "empty": "Nie zadano jeszcze pytania — statystyki pojawią się po pierwszym pytaniu.",
@@ -663,5 +679,11 @@
     "screenSays": "Start, gdy wszyscy są połączeni — najpóźniej za 25 sekund.",
     "now": "Start teraz",
     "panel": "Czekamy na urządzenia: {ready} / {of} gotowych · brakuje: {missing}"
+  },
+  "difficulty": "Trudność {value}",
+  "worth": "{points} pkt",
+  "corrected": {
+    "names": "Pytanie {n}: odpowiedź dotarła z opóźnieniem i została policzona — {names}.",
+    "mine": "Pytanie {n}: Twoja odpowiedź dotarła i została policzona."
   }
 }

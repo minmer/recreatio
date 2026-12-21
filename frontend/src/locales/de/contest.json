@@ -266,7 +266,7 @@
     "send": "Senden",
     "placeShort": "#{place}",
     "toCollect": "Abzeichen, die es in diesem Spiel gibt:",
-    "offline": "Verbindung unterbrochen — wird wiederhergestellt. Deine Antworten bleiben und gehen noch einmal hinaus.",
+    "offline": "Verbindung unterbrochen — wird wiederhergestellt. Hier geht das Spiel weiter; deine Antworten bleiben mit ihrer Zeit gespeichert und gehen hinaus, sobald die Verbindung zurück ist.",
     "sending": "Wird gesendet…",
     "removedTitle": "Du wurdest entfernt",
     "removedSays": "Der Gastgeber hat dich aus diesem Wettbewerb entfernt.",
@@ -274,7 +274,12 @@
     "noOwn": "Du hast diese Frage nicht beantwortet.",
     "seeStats": "Statistik ansehen",
     "endedTitle": "Dieses Spiel ist vorbei",
-    "endedSays": "Der Gastgeber hat es beendet oder ein neues begonnen. Für das neue Spiel scanne den neuen Code."
+    "endedSays": "Der Gastgeber hat es beendet oder ein neues begonnen. Für das neue Spiel scanne den neuen Code.",
+    "kept": {
+      "one": "Langsame Verbindung. {count} Antwort ist hier mit ihrer Zeit gespeichert und wird gesendet — die Verzögerung kostet höchstens 1,5 Sekunden.",
+      "other": "Langsame Verbindung. {count} Antworten sind hier mit ihrer Zeit gespeichert und werden gesendet — die Verzögerung kostet je höchstens 1,5 Sekunden."
+    },
+    "pointsLater": "Gerade ohne Verbindung. Deine Punkte kommen, sobald sie zurück ist."
   },
   "now": {
     "waiting": "Denkt noch",
@@ -345,7 +350,9 @@
     },
     "place": "Platz {place} von {count}",
     "others": "{right} von {count} richtig",
-    "partly": "Teilweise richtig: {percent} %"
+    "partly": "Teilweise richtig: {percent} %",
+    "unsent": "Deine Antwort ist unterwegs",
+    "unsentSays": "Sie ist wegen der langsamen Verbindung noch nicht gezählt. Sobald sie ankommt, wird diese Runde mit der Zeit deiner Antwort neu gezählt."
   },
   "stats": {
     "place": "Platz",
@@ -391,7 +398,14 @@
     "device": "Der Gastgeber hat den Wettbewerb angehalten. Die Uhr steht — die Frage kommt zurück, wenn es weitergeht.",
     "screen": "Die Uhr steht. Gleich geht es weiter.",
     "pause": "Pause",
-    "resume": "Weiter"
+    "resume": "Weiter",
+    "soon": "Der Gastgeber macht gleich eine Pause.",
+    "now": "Jetzt anhalten",
+    "cancel": "Nicht anhalten",
+    "waiting": "Pause, sobald jedes Gerät davon weiss: {ready} von {of}.",
+    "missing": "Es fehlen noch: {names}.",
+    "noLink": "{name} (keine Verbindung)",
+    "ask": "Jetzt anhalten oder noch etwas warten?"
   },
   "portal": {
     "empty": "Noch keine Frage gestellt — die Statistik erscheint nach der ersten Frage.",
@@ -635,5 +649,11 @@
     "screenSays": "Es beginnt, sobald alle verbunden sind — spätestens in 25 Sekunden.",
     "now": "Jetzt starten",
     "panel": "Warten auf Geräte: {ready} / {of} bereit · es fehlen: {missing}"
+  },
+  "difficulty": "Schwierigkeit {value}",
+  "worth": "{points} Punkte",
+  "corrected": {
+    "names": "Frage {n}: die Antwort kam verspätet an und ist jetzt gezählt — {names}.",
+    "mine": "Frage {n}: deine Antwort ist angekommen und gezählt."
   }
 }

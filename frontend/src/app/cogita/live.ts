@@ -20,7 +20,7 @@
 import { aad, derive, Field, fromBase64Url, KEY_SIZE, open, openText, seal, sealText, sha256, toBase64Url, unwrapKey, unwrapKeyP256, wrapKey, wrapKeyP256 } from '../core/crypto';
 import { t, texts } from '../core/i18n';
 import { newId } from '../core/ids';
-import { API, call } from '../core/session';
+import { API, call, WorkspaceError } from '../core/session';
 import type { AnswerSpec, Card } from './cardBasics';
 import { stripReading } from './reading/readingSpec';
 import { stripInteractive } from './interactive';
@@ -296,8 +296,14 @@ export interface Pulse {
   readonly present: readonly { readonly participant: string; readonly ago: number }[] | null;
 }
 
-export const loadEvents = (id: string, after: number, cred: Credentials = {}): Promise<{ session: SessionRow; events: readonly SessionEvent[]; last: number; pulse?: Pulse }> =>
-  call(`/cogita/session/${encodeURIComponent(id)}/events?after=${after}`, {}, headersOf(cred));
+/**
+ * 2026-12-21 — GIVE UP AFTER `ms`: a request that hangs on a bad line (no error for minutes) would otherwise hold back everything after it.
+ * `undefined`: as long as the browser likes.
+ */
+const giveUp = (ms: number | undefined): RequestInit => (ms !== undefined && typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? { signal: AbortSignal.timeout(Math.round(ms)) } : {});
+
+export const loadEvents = (id: string, after: number, cred: Credentials = {}, ms?: number): Promise<{ session: SessionRow; events: readonly SessionEvent[]; last: number; pulse?: Pulse }> =>
+  call(`/cogita/session/${encodeURIComponent(id)}/events?after=${after}`, giveUp(ms), headersOf(cred));
 
 interface EventOut {
   readonly eventId: string;
@@ -309,8 +315,9 @@ interface EventOut {
   readonly authorPersonId?: string;
 }
 
-export const postEvents = (id: string, events: readonly EventOut[], cred: Credentials = {}): Promise<{ events: readonly { eventId: string; seq: number }[] }> =>
-  call(`/cogita/session/${encodeURIComponent(id)}/events`, { method: 'POST', body: JSON.stringify({ events }) }, headersOf(cred));
+/** The service keeps an event only once (`eventId`): whoever sends again after a failure sends the same number. */
+export const postEvents = (id: string, events: readonly EventOut[], cred: Credentials = {}, ms?: number): Promise<{ events: readonly { eventId: string; seq: number }[] }> =>
+  call(`/cogita/session/${encodeURIComponent(id)}/events`, { method: 'POST', body: JSON.stringify({ events }), ...giveUp(ms) }, headersOf(cred));
 
 export const setSessionState = (id: string, state: SessionState, cred: Credentials = {}, more: { endsAt?: string | null } = {}): Promise<SessionRow> =>
   call(`/cogita/session/${encodeURIComponent(id)}/state`, { method: 'POST', body: JSON.stringify({ state, ...more }) }, headersOf(cred));
@@ -465,6 +472,9 @@ export function connect(sessionId: string, cred: Credentials, listen: Listen, af
   let fetching = false;
   let again = false;
   let gone = false;
+  /* 2026-12-21 — how many times in a row it failed, and how long the last one took: a slow line gets more time and fewer requests. */
+  let failures = 0;
+  let took = 0;
 
   const deliver = (events: readonly SessionEvent[]) => {
     const fresh = events.filter((e) => e.seq > last).sort((a, b) => a.seq - b.seq);
@@ -477,9 +487,12 @@ export function connect(sessionId: string, cred: Credentials, listen: Listen, af
     if (closed) return;
     if (fetching) { again = true; return; }
     fetching = true;
+    const asked = Date.now();
     try {
-      const asked = Date.now();
-      const done = await loadEvents(sessionId, last, cred);
+      /* The first one may be long (the whole stream, with all questions); later ones are small. */
+      const done = await loadEvents(sessionId, last, cred, Math.min(60_000, (last === after ? 30_000 : 10_000) * 2 ** failures));
+      failures = 0;
+      took = Date.now() - asked;
       gone = false;
       deliver(done.events);
       /* Eine volle Seite: gleich weiter, bis alles da ist (ein langer Strom nach dem Neuladen). */
@@ -491,7 +504,9 @@ export function connect(sessionId: string, cred: Credentials, listen: Listen, af
       listen.onPulse?.(done.pulse ?? null, done.pulse === undefined ? 0 : done.pulse.now - Math.round((asked + Date.now()) / 2));
     } catch (e) {
       if ((e as { status?: unknown } | null)?.status === 404) { gone = true; listen.onGone?.(); }
-      listen.onError?.(e instanceof Error ? e.message : t('cogitaViewsRewards.session.connectFailed'));
+      failures = Math.min(4, failures + 1);
+      /* Broken off in the middle of the answer: the browser's own words help nobody. */
+      listen.onError?.(e instanceof WorkspaceError ? e.message : t('cogitaViewsRewards.session.connectFailed'));
     } finally {
       fetching = false;
       if (again) { again = false; void pull(); }
@@ -502,7 +517,7 @@ export function connect(sessionId: string, cred: Credentials, listen: Listen, af
     if (closed) return;
     if (timer !== null) window.clearTimeout(timer);
     /* Eine Sitzung, die es nicht mehr gibt, wird nicht jede Sekunde gefragt. */
-    const wait = gone ? 15_000 : options.room === true ? (document.visibilityState === 'hidden' ? 5000 : 1000) : live ? 15_000 : 2000;
+    const wait = gone ? 15_000 : options.room === true ? (document.visibilityState === 'hidden' ? 5000 : Math.max(1000, Math.min(3000, took * 2))) : live ? 15_000 : 2000;
     timer = window.setTimeout(() => { void pull().finally(schedule); }, wait);
   };
 

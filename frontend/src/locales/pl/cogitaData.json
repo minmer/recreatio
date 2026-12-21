@@ -233,8 +233,8 @@
       "more": "… i jeszcze {count} takich."
     },
     "questionMap": "Pytanie „{name}”: mapa — {warning}",
-    "questionTime": "Pytanie „{name}”: \"time\" musi być liczbą większą od 0 (0,2–10, domyślnie 1) — {value} jest pomijane.",
-    "questionTimeClamped": "Pytanie „{name}”: \"time\" {value} jest poza zakresem 0,2–10 i liczy się jako {used}.",
+    "questionFactor": "Pytanie „{name}”: \"{key}\" musi być liczbą większą od 0 (0,2–10, 1 = zwykłe) — {value} jest pomijane.",
+    "questionFactorClamped": "Pytanie „{name}”: \"{key}\" {value} jest poza zakresem 0,2–10 i liczy się jako {used}.",
     "syncFile": {
       "whereStep": "ścieżka „{path}”, krok {step}",
       "whereEpisode": "odcinek „{name}”",
@@ -474,6 +474,7 @@
       "core": "Pytanie kluczowe",
       "group": "Grupa wariantów",
       "time": "Wartość czasu",
+      "difficulty": "Trudność",
       "map": "Mapa",
       "about": "O czym",
       "needs": "Najpierw trzeba znać",
@@ -537,7 +538,8 @@
       "require": "Warunki, które losowanie musi spełnić, np. \"a > 2*n\" — losuje się od nowa (do 60 razy); gdy się nie da, karta nie powstaje",
       "core": "Kluczowe dla tematów z „O czym”: „Sprawdź, co wiesz” pyta o nie raz, a ich znajomość mówi, czy temat to „luka” (warunek z rel \"core\")",
       "group": "Pytania z tą samą nazwą grupy sprawdzają to samo, tylko inaczej zapytane: mają wspólną znajomość (decyduje ostatnia odpowiedź na którekolwiek), liczą się jako JEDNA karta w powtórkach, liczbach do powtórki i przy zdobywaniu wieży, a uczący się dostaje wariant znany najsłabiej. Puste: bez grupy.",
-      "time": "Ile czasu zajmuje to pytanie w porównaniu z innymi (domyślnie 1; np. 0,5 – szybkie, 2 – dwa razy dłuższe, od 0,2 do 10). W zawodach każdy zegar pytania rośnie razem z nią: czas na pytanie, czas pozostały po pierwszej odpowiedzi i okno premii za szybkość.",
+      "time": "Ile czasu zajmuje to pytanie w porównaniu z innymi (domyślnie 1; np. 0,5 – szybkie, 2 – dwa razy dłuższe, od 0,2 do 10). W zawodach każdy zegar pytania rośnie razem z nią: czas na pytanie, czas pozostały po pierwszej odpowiedzi i okno premii za szybkość. Mnożone są przez nią także punkty za dobrą odpowiedź: 1,5 daje o połowę więcej, 0,5 – połowę.",
+      "difficulty": "Jak trudno znaleźć odpowiedź, jako liczba: 1 to zwykłe pytanie (także bez podania), mniej niż 1 – łatwiejsze, więcej niż 1 – trudniejsze, np. 0,8, 1,3, 2; od 0,2 do 10. W zawodach, w przygotowanych sesjach i w nagrodach punkty za dobrą odpowiedź są przez nią mnożone, razem z wartością czasu. To, co już umiesz, i droga na mapie od tego nie zależą.",
       "map": "Mapa do pytania (OpenStreetMap, bez nazw, jeśli ich nie dodasz): przy „Pokaż na mapie” mapa, na której się odpowiada, przy każdej innej formie pokazana pod pytaniem („Co to za miejsce?”). Te same wiersze co blok ```map: view (widok na początku), area (dokąd można przesunąć), zoom, layers, pin / dot / circle / region / line.",
       "about": "Wpisy, które to pytanie sprawdza: jego wynik liczy się do ich znajomości, a samo pytanie czeka, aż opanujesz to, co trzeba znać przed nimi",
       "needs": "Wpisy albo pytania, które trzeba opanować, zanim padnie to pytanie (np. „Czym jest atom?” przed „Czym jest orbital?”)",
@@ -1249,7 +1251,10 @@
       "nextTimer": "Następne pytanie samo po {seconds} s.",
       "nextManual": "Następne pytanie — gdy gospodarz kliknie.",
       "session": "Sesja trwa {minutes} min.",
-      "partly": "Odpowiedź częściowo dobra: dobra część daje swoją część punktów, błędna – swoją część kary."
+      "partly": "Odpowiedź częściowo dobra: dobra część daje swoją część punktów, błędna – swoją część kary.",
+      "weighed": "Punkty za dobrą odpowiedź i premia za szybkość są mnożone przez trudność i wartość czasu pytania (1 = zwykłe).",
+      "byDifficulty": "Punkty za dobrą odpowiedź i premia za szybkość są mnożone przez trudność pytania (1 = zwykłe).",
+      "byWork": "Punkty za dobrą odpowiedź i premia za szybkość są mnożone przez wartość czasu pytania (1 = zwykłe)."
     }
   },
   "ruleEditor": {

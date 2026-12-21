@@ -14,6 +14,7 @@ import { AnswerInput, Verdict } from '../CardFace';
 import { checkCard } from '../cards';
 import { PromptText } from '../contest/ContestBits';
 import { PointsParts } from '../contest/ContestBoard';
+import { WorthTag } from '../DifficultyTag';
 import { creditOf, scoreRound, type LiveRules, type Points } from '../rules';
 import type { CogitaLibrary } from '../store';
 import { useAsync } from '../ui';
@@ -88,6 +89,7 @@ export function Round({ cards, rules, raceSeconds, onAgain, onExit }: { cards: r
     <div className="cg cg-quiz" data-play-at={at}>
       <div className="cg-quiz-bar">
         <span>{t(`${V}.of`, { n: at + 1, all: cards.length })}</span>
+        <WorthTag card={card} rules={mine} usual={rules} />
         {raceLeft !== null && <span className={`cg-quiz-clock${raceLeft <= 10 ? ' is-low' : ''}`} data-play-clock="">{clock(raceLeft)}</span>}
         {left !== null && shown === null && <span className={`cg-quiz-clock${left <= 5 ? ' is-low' : ''}`} data-play-clock="">{t(`${V}.seconds`, { count: left })}</span>}
         <span data-play-points={total}>{t(`${V}.points`, { points: total })}</span>

@@ -1,6 +1,9 @@
 {
   "setup": {
     "timeNote": "Questions with their own time value (\"time\" in the question, default 1) get every clock multiplied by it: the time for the question, the time left after the first answer and the speed window. A question marked 2 gets twice as long, one marked 0.5 half.",
+    "byDifficulty": "Points follow the difficulty of the question",
+    "byWork": "Points follow the work of the question (time value)",
+    "weightSays": "Every question can carry two numbers, 1 being ordinary: its difficulty and its time value (how much work it is). Below 1 it is worth less, above 1 more: difficulty 1.5 and time value 2 make 1000 points 3000. The points for a right answer and the speed bonus are multiplied; penalties, the bonus for the first and streaks stay the same.",
     "speedGrowth": "How the speed bonus falls",
     "speedSays": "An answer at the very start of the speed window (the question or the first answer) gets the full bonus, one at its end or later gets none; in between the curve decides. The window grows with a question's time value.",
     "speedSaysRace": "In a race the speed window starts when the question appears on the device: an answer right away gets the full bonus, one at the end of the window or later gets none; in between the curve decides. The window grows with a question's time value.",

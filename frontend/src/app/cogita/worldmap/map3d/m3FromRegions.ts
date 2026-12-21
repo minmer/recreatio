@@ -19,7 +19,7 @@ import { dueLevel, type Scene } from '../wmScene';
 import { pillarHeight } from '../wmState';
 import { FLAT, inkOn, tintOf, type RegionLayer } from '../regions/rgDraw';
 import { REST_C } from './m3Own';
-import { reliefFromFields, seedOf, type ReliefFields } from './m3Relief';
+import { reliefFromFields, seedOf, TOWER_FLAT, type ReliefFields } from './m3Relief';
 import { walkersOf } from './m3Walkers';
 import { HUB_WALL, wallBars, wallOf } from './m3Wall';
 import { SCALE, TOWER_R, type Island } from '../regions/rgIsland';
@@ -527,7 +527,7 @@ const KEPT = new WeakMap<object, ReliefFields>();
 function keptFields(F: M3Fields, island: FromRegions['island']): ReliefFields {
   let k = KEPT.get(F);
   if (k === undefined) {
-    const keep: [number, number, number][] = F.seat.map((p) => [p[0], p[1], TOWER_R * 1.9]);
+    const keep: [number, number, number][] = F.seat.map((p) => [p[0], p[1], TOWER_R * TOWER_FLAT]);
     for (const h of island.hubs?.values() ?? []) keep.push([h.x, h.y, h.ring + 26]);
     for (const a of island.anchors?.values() ?? []) keep.push([a.x, a.y, 34]);
     k = { ...F, keep };

@@ -330,11 +330,21 @@ export const FILL_K = 2.6;
   stand, with no tower near). Rejected: a capped strip width with cones kept around every tower, hub and satellite (the first build of
   this point): jumps of ten steps in one spacing, needle spikes where a satellite's own field was high, jagged walls (screenshot 150).
 */
-export const SLOPE_MAX = 0.55;
+export const SLOPE_MAX = 0.65;
+/** The level ground round a tower that the climb keeps out of (× the tower's radius): its foot and a step. The ground flows, so no more is needed. */
+export const TOWER_FLAT = 1.25;
 /** The share of the fields that lies on the shore plain, just above the water. */
 const SHORE_SHARE = 0.15;
 export const STEP_K = 0.12, BELOW_K = 0.35, DEPTH_SOFT = 8;
 export const depthUnits = (c: number): number => (c <= DEPTH_SOFT ? c : DEPTH_SOFT + 2 * (Math.sqrt(c - DEPTH_SOFT + 1) - 1));
+/**
+ * Owner 2026-12-21 ("the field where the tower stays should be higher because of these dependencies") — HOW HIGH A FIELD STANDS, in steps:
+ * the longest chain below it OR how many towers lie below it, whichever says more. The chain alone left a tower with twenty foundations
+ * under it one step above the shore (its chain is 1). A chain of n has n below, so the count weighs less (BREADTH): 22 below ≈ 9 steps.
+ * Both only grow from a tower to what needs it, so what is needed still always stands lower.
+ */
+export const BREADTH = 0.7;
+export const standUnits = (chain: number, below: number): number => depthUnits(Math.max(chain, Math.pow(Math.max(0, below), BREADTH)));
 const RELIEFS_BY_FIELDS = new WeakMap<object, Map<string, M3Relief>>();
 
 /**
@@ -384,7 +394,7 @@ export function reliefFromFields(f: ReliefFields, box: Box, hs: number, seed = 0
     }
   }
   /* How far past the fields a cell lies (cells of the fill), for the soft shore below. */
-  const fieldH = (l: number): number => (stair ? STEP_K * (depthUnits(f.chain![l] ?? 0) + BELOW_K * (f.below![l] ?? 0) / belowMax) : (f.elevation[l] ?? 0) * W_HILL);
+  const fieldH = (l: number): number => (stair ? STEP_K * (standUnits(f.chain![l] ?? 0, f.below![l] ?? 0) + BELOW_K * (f.below![l] ?? 0) / belowMax) : (f.elevation[l] ?? 0) * W_HILL);
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
     const l = lab[j * nx + i]!;
     if (l < 0) continue;

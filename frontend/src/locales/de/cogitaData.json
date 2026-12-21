@@ -215,8 +215,8 @@
       "more": "… und {count} weitere dieser Art."
     },
     "questionMap": "Frage „{name}“: Karte — {warning}",
-    "questionTime": "Frage „{name}“: \"time\" muss eine Zahl grösser als 0 sein (0,2–10, Vorgabe 1) — {value} wird übergangen.",
-    "questionTimeClamped": "Frage „{name}“: \"time\" {value} liegt ausserhalb von 0,2–10 und zählt als {used}.",
+    "questionFactor": "Frage „{name}“: \"{key}\" muss eine Zahl grösser als 0 sein (0,2–10, 1 = gewöhnlich) — {value} wird übergangen.",
+    "questionFactorClamped": "Frage „{name}“: \"{key}\" {value} liegt ausserhalb von 0,2–10 und zählt als {used}.",
     "syncFile": {
       "whereStep": "Pfad „{path}“, Schritt {step}",
       "whereEpisode": "Folge „{name}“",
@@ -444,6 +444,7 @@
       "core": "Kernfrage",
       "group": "Gruppe von Fassungen",
       "time": "Zeitwert",
+      "difficulty": "Schwierigkeit",
       "map": "Karte",
       "about": "Worum es geht",
       "needs": "Zuerst wissen",
@@ -507,7 +508,8 @@
       "require": "Bedingungen, die die Ziehung erfüllen muss, z. B. \"a > 2*n\" — es wird neu gezogen (bis zu 60-mal); geht es nicht, entsteht die Karte nicht",
       "core": "Kernfrage der Themen unter „Worum es geht“: „Prüfe, was du weißt“ fragt sie einmal ab, und ihre Kenntnis sagt, ob das Thema eine „Lücke“ ist (Bedingung mit rel \"core\")",
       "group": "Fragen mit demselben Gruppennamen prüfen dasselbe, nur anders gefragt: sie teilen eine Kenntnis (die letzte Antwort auf irgendeine entscheidet), zählen als EINE Karte in Wiederholungen, fälligen Zahlen und bei der Eroberung eines Turms, und der Lernende bekommt die am wenigsten gekonnte Fassung. Leer: keine Gruppe.",
-      "time": "Wie lange diese Frage im Vergleich zu anderen braucht (Vorgabe 1; z. B. 0,5 – eine schnelle, 2 – doppelt so lange, von 0,2 bis 10). In Wettbewerben wächst jede Uhr der Frage mit: die Zeit für die Frage, die Restzeit nach der ersten Antwort und das Zeitfenster des Schnelligkeitsbonus.",
+      "time": "Wie lange diese Frage im Vergleich zu anderen braucht (Vorgabe 1; z. B. 0,5 – eine schnelle, 2 – doppelt so lange, von 0,2 bis 10). In Wettbewerben wächst jede Uhr der Frage mit: die Zeit für die Frage, die Restzeit nach der ersten Antwort und das Zeitfenster des Schnelligkeitsbonus. Auch die Punkte für eine richtige Antwort werden damit multipliziert: 1,5 bringt die Hälfte mehr, 0,5 die Hälfte.",
+      "difficulty": "Wie schwer es ist, die Antwort zu finden, als Zahl: 1 ist eine gewöhnliche Frage (auch ohne Angabe), unter 1 eine leichtere, über 1 eine schwerere – z. B. 0,8, 1,3, 2; von 0,2 bis 10. In Wettbewerben, vorbereiteten Sitzungen und bei den Belohnungen werden die Punkte für eine richtige Antwort damit multipliziert, zusammen mit dem Zeitwert. Was gewusst ist und der Weg auf der Karte hängen nicht davon ab.",
       "map": "Eine Karte zur Frage (OpenStreetMap, ohne Namen, wenn du keine hinzufügst): bei „Auf der Karte zeigen“ die Karte, auf der geantwortet wird, bei jeder anderen Form unter der Frage („Was ist das für ein Ort?“). Dieselben Zeilen wie ein ```map-Block: view (Blick am Anfang), area (wie weit man schieben darf), zoom, layers, pin / dot / circle / region / line.",
       "about": "Einträge, die diese Frage prüft: ihr Ergebnis zählt zu deren Kenntnis, und die Frage selbst wartet, bis du beherrschst, was vor ihnen zu wissen ist",
       "needs": "Einträge oder Fragen, die beherrscht sein müssen, bevor diese Frage kommt (z. B. „Was ist ein Atom?“ vor „Was ist ein Orbital?“)",
@@ -1191,7 +1193,10 @@
       "nextTimer": "Nächste Frage von selbst nach {seconds} s.",
       "nextManual": "Nächste Frage — wenn die Leitung klickt.",
       "session": "Die Sitzung dauert {minutes} min.",
-      "partly": "Teilweise richtig: der richtige Teil bekommt seinen Anteil der Punkte, der falsche seinen Anteil des Abzugs."
+      "partly": "Teilweise richtig: der richtige Teil bekommt seinen Anteil der Punkte, der falsche seinen Anteil des Abzugs.",
+      "weighed": "Die Punkte für eine richtige Antwort und der Schnelligkeitsbonus werden mit der Schwierigkeit und dem Zeitwert der Frage multipliziert (1 = gewöhnlich).",
+      "byDifficulty": "Die Punkte für eine richtige Antwort und der Schnelligkeitsbonus werden mit der Schwierigkeit der Frage multipliziert (1 = gewöhnlich).",
+      "byWork": "Die Punkte für eine richtige Antwort und der Schnelligkeitsbonus werden mit dem Zeitwert der Frage multipliziert (1 = gewöhnlich)."
     }
   },
   "ruleEditor": {

@@ -82,6 +82,18 @@ check('alone: no bonus for being first, a question with time 2 gets twice as lon
   assert.deepEqual([r.scoring.firstCorrectBonus, r.scoring.firstWrongPenalty, r.bonusTimer.startMode, r.roundTimer.seconds], [0, 0, 'round_start', 60]);
 });
 
+check('alone: a harder question is worth more, and so is its speed', () => {
+  const r = M.aloneRules(rules({}), { difficulty: 2 });
+  assert.deepEqual([r.scoring.baseCorrect, r.speedBonus.maxPoints, r.roundTimer.seconds], [2000, 1000, 30]);
+});
+check('other seconds per question: the time for the speed bonus changes in the same proportion, unless the owner wrote it', () => {
+  assert.equal(rules({ seconds: '12' }).bonusTimer.seconds, 12);
+  assert.equal(rules({ seconds: '90' }).bonusTimer.seconds, 90);
+  assert.equal(rules({ seconds: '0' }).bonusTimer.seconds, 30);
+  assert.equal(rules({ rules: '{"bonusTimer":{"seconds":8}}', seconds: '60' }).bonusTimer.seconds, 8);
+  assert.equal(M.aloneRules(rules({ seconds: '12' }), { time: 2 }).bonusTimer.seconds, 24);
+});
+
 /* 3 — was der Besucher ändert */
 check('only what the owner allows is taken from the visitor', () => {
   const c = M.playRead({ count: '5', seconds: '20', change: 'count' });
@@ -97,6 +109,7 @@ check('the chosen seconds reach the rules, the rest of them stays', () => {
   const c = M.playRead({ seconds: '20', penalty: '100', change: 'seconds' });
   const r = M.rulesForPick(c, { ...M.pickOf(c, 5), seconds: 50 });
   assert.deepEqual([r.roundTimer.seconds, r.scoring.wrongAnswerPenalty], [50, 100]);
+  assert.equal(r.bonusTimer.seconds, 50);
 });
 
 /* 4 — Fragen */

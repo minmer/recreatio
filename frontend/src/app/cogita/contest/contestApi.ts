@@ -30,6 +30,7 @@ import type { RoomPulse } from '../sessionEvents';
 import { createSessionFrom } from '../sessionCore';
 import type { CogitaLibrary } from '../store';
 import type { Me } from '../../core/me';
+import { patience } from './contestNet';
 import { readContest, readTheme, type ContestConfig, type ContestMode, type ContestOrder, type ContestState, type ContestTheme, type Ev } from './contestModel';
 
 /* -- Schlüssel ------------------------------------------------------------------------------------------------------------ */
@@ -177,17 +178,22 @@ export function metaOf(raw: readonly SessionEvent[]): { hostPublic: string; mode
 /* -- Senden --------------------------------------------------------------------------------------------------------------- */
 
 /** Ein Ereignis des Gastgebers: versiegelt unter dem Schlüssel der Sitzung und/oder offen. */
-export async function postHost(sessionId: string, key: Uint8Array, epoch: number, list: readonly { kind: string; body?: unknown; plain?: unknown }[], cred: Credentials = {}): Promise<void> {
+/* 2026-12-21 — `ids`: the numbers of a decision that is sent again (filled at the first attempt) — the service keeps each only once. */
+export async function postHost(sessionId: string, key: Uint8Array, epoch: number, list: readonly { kind: string; body?: unknown; plain?: unknown }[], cred: Credentials = {}, ids: string[] = []): Promise<void> {
   const out = [];
-  for (const one of list) {
-    const eventId = newId();
+  for (const [i, one] of list.entries()) {
+    const eventId = ids[i] ?? newId();
+    ids[i] = eventId;
     out.push({
       eventId, kind: one.kind, epoch,
       ...(one.body === undefined ? {} : { sealed: await sealForSession(key, eventId, one.body) }),
       ...(one.plain === undefined ? {} : { plain: JSON.stringify(one.plain) })
     });
   }
-  for (let at = 0; at < out.length; at += 40) await postEvents(sessionId, out.slice(at, at + 40), cred);
+  for (let at = 0; at < out.length; at += 40) {
+    const part = out.slice(at, at + 40);
+    await postEvents(sessionId, part, cred, patience(0, part.reduce((n, e) => n + (e.sealed?.length ?? 0) + (e.plain?.length ?? 0), 0)));
+  }
 }
 
 /**
@@ -197,7 +203,19 @@ export async function postHost(sessionId: string, key: Uint8Array, epoch: number
  */
 export async function postEntrant(sessionId: string, cred: Credentials, hostPublic: string, kind: 'join' | 'answer' | 'ready', plain: Record<string, unknown>, body: unknown, author?: string): Promise<void> {
   const eventId = newId();
-  await postEvents(sessionId, [{ eventId, kind, epoch: 0, plain: JSON.stringify(plain), sealed: await sealToHost(hostPublic, eventId, body), ...(author === undefined ? {} : { authorPersonId: author }) }], cred);
+  await postEvents(sessionId, [{ eventId, kind, epoch: 0, plain: JSON.stringify(plain), sealed: await sealToHost(hostPublic, eventId, body), ...(author === undefined ? {} : { authorPersonId: author }) }], cred, 20_000);
+}
+
+/**
+ * 2026-12-21 — ANSWERS, several at once and as often as needed: each under the number it got when it was given, so an answer whose
+ * confirmation was lost is not kept twice. `failures`: how often it failed before (it gets more time).
+ */
+export async function postAnswers(sessionId: string, cred: Credentials, hostPublic: string, participant: string, list: readonly { readonly eventId: string; readonly index: number; readonly body: Record<string, unknown> }[], failures: number): Promise<void> {
+  const events = [];
+  for (const one of list) {
+    events.push({ eventId: one.eventId, kind: 'answer', epoch: 0, plain: JSON.stringify({ participant, index: one.index }), sealed: await sealToHost(hostPublic, one.eventId, { participant, index: one.index, ...one.body }) });
+  }
+  await postEvents(sessionId, events, cred, patience(failures));
 }
 
 /* -- Der Strom ------------------------------------------------------------------------------------------------------------ */
@@ -209,6 +227,8 @@ export interface ContestStream {
   readonly raw: readonly SessionEvent[];
   readonly session: SessionRow | null;
   readonly pulse: RoomPulse | null;
+  /** 2026-12-21 — when something last came from the service (this device's clock, ms). */
+  readonly heardAt: number;
   readonly failing: string | null;
   readonly realtime: boolean;
   /** Der ganze Strom ist da und geöffnet, so weit dieser Browser kann — erst dann entscheidet eine Leinwand. */
@@ -228,6 +248,7 @@ export function useContestStream(sessionId: string, cred: Credentials, keys: Rea
   const [session, setSession] = useState<SessionRow | null>(null);
   const [pulse, setPulse] = useState<RoomPulse | null>(null);
   const [failing, setFailing] = useState<string | null>(null);
+  const heard = useRef(Date.now());
   const [gone, setGone] = useState(false);
   const [realtime, setRealtime] = useState(false);
   const [caughtUp, setCaughtUp] = useState(false);
@@ -238,8 +259,8 @@ export function useContestStream(sessionId: string, cred: Credentials, keys: Rea
     setCaughtUp(false);
     setGone(false);
     const c = connect(sessionId, cred, {
-      onEvents: (events) => setRaw((was) => [...was, ...events]),
-      onState: (s) => { setSession(s); setFailing(null); setGone(false); },
+      onEvents: (events) => { heard.current = Date.now(); setRaw((was) => [...was, ...events]); },
+      onState: (s) => { heard.current = Date.now(); setSession(s); setFailing(null); setGone(false); },
       onGone: () => setGone(true),
       onPulse: (p, offset) => setPulse({ at: Date.now(), pulse: p, offset }),
       onError: setFailing,
@@ -280,7 +301,7 @@ export function useContestStream(sessionId: string, cred: Credentials, keys: Rea
     })();
   }, [raw, keys, hostPrivate]);
 
-  return { state, raw, session, pulse, failing, realtime, ready: caughtUp && decodedLength === raw.length, gone, poke: () => conn.current?.poke() };
+  return { state, raw, session, pulse, heardAt: heard.current, failing, realtime, ready: caughtUp && decodedLength === raw.length, gone, poke: () => conn.current?.poke() };
 }
 
 /** Die Karten einer Konfiguration, wie die Baza sie jetzt hat (fehlende fallen weg). */

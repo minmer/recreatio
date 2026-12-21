@@ -215,8 +215,8 @@
       "more": "… and {count} more like this."
     },
     "questionMap": "Question “{name}”: map — {warning}",
-    "questionTime": "Question “{name}”: \"time\" must be a number greater than 0 (0.2–10, default 1) — {value} is ignored.",
-    "questionTimeClamped": "Question “{name}”: \"time\" {value} is outside 0.2–10 and counts as {used}.",
+    "questionFactor": "Question “{name}”: \"{key}\" must be a number greater than 0 (0.2–10, 1 = ordinary) — {value} is ignored.",
+    "questionFactorClamped": "Question “{name}”: \"{key}\" {value} is outside 0.2–10 and counts as {used}.",
     "syncFile": {
       "whereStep": "path “{path}”, step {step}",
       "whereEpisode": "episode “{name}”",
@@ -444,6 +444,7 @@
       "core": "Key question",
       "group": "Variant group",
       "time": "Time value",
+      "difficulty": "Difficulty",
       "map": "Map",
       "about": "About",
       "needs": "Must know first",
@@ -507,7 +508,8 @@
       "require": "Conditions the draw must meet, e.g. \"a > 2*n\" — drawn again (up to 60 times); if impossible, the card is not created",
       "core": "Key for the topics in “About”: “Check what you know” asks about it once, and how well it is known tells whether the topic is a “gap” (condition with rel \"core\")",
       "group": "Questions with the same group name test the same thing, asked differently: they share one knowness (the latest answer to any of them decides), count as ONE card in reviews, due numbers and a tower’s conquest, and the learner gets the variant known least. Empty: no group.",
-      "time": "How long this question takes compared to others (default 1; e.g. 0.5 – a quick one, 2 – twice as long, from 0.2 to 10). In competitions every clock of the question grows with it: the time for the question, the time left after the first answer and the speed-bonus window.",
+      "time": "How long this question takes compared to others (default 1; e.g. 0.5 – a quick one, 2 – twice as long, from 0.2 to 10). In competitions every clock of the question grows with it: the time for the question, the time left after the first answer and the speed-bonus window. The points for a right answer are multiplied by it too: 1.5 brings half as much again, 0.5 half.",
+      "difficulty": "How hard it is to find the answer, as a number: 1 is an ordinary question (also when left out), less than 1 an easier one, more than 1 a harder one – e.g. 0.8, 1.3, 2; from 0.2 to 10. The points for a right answer are multiplied by it in competitions, prepared sessions and rewards, together with the time value. What is known and the way on the map do not depend on it.",
       "map": "A map for the question (OpenStreetMap, without names unless you add them): in “Show on the map” the map to answer on, in every other form shown under the question (“What is this place?”). The same lines as a ```map block: view (start view), area (how far one can move), zoom, layers, pin / dot / circle / region / line.",
       "about": "Entries this question checks: its result counts towards how well they are known, and the question itself waits until you master what must be known before them",
       "needs": "Entries or questions that must be mastered before this question comes (e.g. “What is an atom?” before “What is an orbital?”)",
@@ -1191,7 +1193,10 @@
       "nextTimer": "Next question by itself after {seconds} s.",
       "nextManual": "Next question — when the host clicks.",
       "session": "The session lasts {minutes} min.",
-      "partly": "A partly right answer: the right part earns its share of the points, the wrong part its share of the penalty."
+      "partly": "A partly right answer: the right part earns its share of the points, the wrong part its share of the penalty.",
+      "weighed": "The points for a right answer and the speed bonus are multiplied by the difficulty and the time value of the question (1 = ordinary).",
+      "byDifficulty": "The points for a right answer and the speed bonus are multiplied by the difficulty of the question (1 = ordinary).",
+      "byWork": "The points for a right answer and the speed bonus are multiplied by the time value of the question (1 = ordinary)."
     }
   },
   "ruleEditor": {

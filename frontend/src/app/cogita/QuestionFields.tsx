@@ -111,7 +111,8 @@ export function QuestionFields({ id, data, writes, onSet, field }: { id: string;
       {field('explanation')}
       <Params data={data} writes={writes} onSet={onSet} />
       {/* 2026-12-07 — wie lange sie im Vergleich braucht (Vorgabe 1): in Zawody wachsen ihre Uhren und das Bonusfenster mit. */}
-      <div className="cg-qmore" data-question-time="">{field('time')}</div>
+      {/* 2026-12-21 — und wie schwer sie ist: beides zusammen sagt, wie viele Punkte sie bringt. */}
+      <div className="cg-qmore" data-question-time="">{field('difficulty')}{field('time')}</div>
       {/* 2026-11-01 — die Teile der Frage mit anderen Fragen teilen (Paare und Sätze haben „share" schon oben). */}
       {type.form !== 'many' && type.form !== 'match' && (
         <details className="cg-qshare" data-question-share="" open={str(data.share).trim() !== '' || str(data.fact).trim() !== ''}>

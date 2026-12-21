@@ -19,6 +19,7 @@
   "knownDays": "Utrwalona: następna powtórka za co najmniej (dni)",
   "fastSeconds": "Szybka: w ciągu (sekund)",
   "comboEvery": "Seria dobrych: co ile z rzędu",
+  "weighted": "Punkty zależą od trudności pytania i od pracy, jakiej wymaga",
   "goalStreak": "Cel dnia i seria dni",
   "goal": "Cel dnia",
   "goalUnit": "Czego",

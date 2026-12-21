@@ -47,6 +47,10 @@ export interface LiveRules {
     readonly wrongStreakBasePenalty: number;
     readonly wrongStreakGrowth: Growth;
     readonly wrongStreakLimit: number;
+    /** 2026-12-21 — the points follow the "difficulty" of a question (`questionWeight`). */
+    readonly byDifficulty: boolean;
+    /** 2026-12-21 — the points follow the work of a question, its "time" (`questionWeight`). */
+    readonly byWork: boolean;
   };
 }
 
@@ -62,15 +66,16 @@ export const DEFAULT_RULES: LiveRules = {
   scoring: {
     baseCorrect: 1000, firstBonusMode: 'first_answer', firstCorrectBonus: 500, wrongAnswerPenalty: 0,
     firstWrongPenaltyMode: 'first_overall_answer', firstWrongPenalty: 0, streakBaseBonus: 1000, streakGrowth: 'logarithmic',
-    streakLimit: 5, wrongStreakBasePenalty: 0, wrongStreakGrowth: 'logarithmic', wrongStreakLimit: 5
+    streakLimit: 5, wrongStreakBasePenalty: 0, wrongStreakGrowth: 'logarithmic', wrongStreakLimit: 5, byDifficulty: true, byWork: false
   }
 };
 
 /**
  * 2026-12-21 (Eigentümer: „was richtig ist, bringt Punkte, was nicht richtig ist, kostet welche") — WOMIT EINE NEUE SITZUNG BEGINNT: wie
- * die Vorgabe, dazu ein Abzug für den falschen Teil (halb richtig: +500 − 250). DEFAULT_RULES bleibt, was ältere ohne diese Angabe meinen.
+ * die Vorgabe, dazu ein Abzug für den falschen Teil (halb richtig: +500 − 250) und mehr Punkte für mehr Arbeit (`byWork`). DEFAULT_RULES
+ * bleibt, was ältere ohne diese Angabe meinen.
  */
-export const NEW_RULES: LiveRules = { ...DEFAULT_RULES, scoring: { ...DEFAULT_RULES.scoring, wrongAnswerPenalty: 500 } };
+export const NEW_RULES: LiveRules = { ...DEFAULT_RULES, scoring: { ...DEFAULT_RULES.scoring, wrongAnswerPenalty: 500, byWork: true } };
 
 type SessionMode = 'simultaneous' | 'asynchronous';
 type HostView = 'panel' | 'question' | 'score';
@@ -217,7 +222,9 @@ export function readRules(raw: unknown): LiveRules {
       streakLimit: clampInt(s.streakLimit, 1, 200, D.scoring.streakLimit),
       wrongStreakBasePenalty: clampInt(s.wrongStreakBasePenalty, 0, 500_000, D.scoring.wrongStreakBasePenalty),
       wrongStreakGrowth: growthOf(s.wrongStreakGrowth ?? D.scoring.wrongStreakGrowth),
-      wrongStreakLimit: clampInt(s.wrongStreakLimit, 1, 200, D.scoring.wrongStreakLimit)
+      wrongStreakLimit: clampInt(s.wrongStreakLimit, 1, 200, D.scoring.wrongStreakLimit),
+      byDifficulty: flag(s.byDifficulty, D.scoring.byDifficulty),
+      byWork: flag(s.byWork, D.scoring.byWork)
     }
   };
 }
@@ -239,14 +246,14 @@ export function grow(mode: Growth, ratio: number): number {
   return x;
 }
 
-/** 2026-12-07 — der Zeitfaktor einer Frage (`"time"`, `Card.time`): 0,2…10, Vorgabe 1. */
-export const TIME_MIN = 0.2;
-export const TIME_MAX = 10;
+/** 2026-12-07 — die Faktoren einer Frage (`"time"`, seit 2026-12-21 auch `"difficulty"`): eine Zahl 0,2…10, Vorgabe 1. */
+export const FACTOR_MIN = 0.2;
+export const FACTOR_MAX = 10;
 /** Der gespeicherte Faktor, wenn er gilt (eine Zahl > 0, in die Grenzen gesetzt) — `undefined`: keiner (also 1). */
-export function readTime(v: unknown): number | undefined {
+export function readFactor(v: unknown): number | undefined {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v.replace(',', '.')) : Number.NaN;
   if (!Number.isFinite(n) || n <= 0) return undefined;
-  const f = Math.round(Math.max(TIME_MIN, Math.min(TIME_MAX, n)) * 100) / 100;
+  const f = Math.round(Math.max(FACTOR_MIN, Math.min(FACTOR_MAX, n)) * 1000) / 1000;
   return f === 1 ? undefined : f;
 }
 
@@ -263,6 +270,40 @@ export function timedRules(rules: LiveRules, factor: number | undefined): LiveRu
     roundTimer: { ...rules.roundTimer, seconds: rules.roundTimer.seconds * f },
     actionTimer: { ...rules.actionTimer, seconds: rules.actionTimer.seconds * f },
     bonusTimer: { ...rules.bonusTimer, seconds: rules.bonusTimer.seconds * f }
+  };
+}
+
+/**
+ * 2026-12-21 (owner: "different difficulties for the questions … more points for the questions that are more difficult, or plenty of work";
+ * "the difficulty and the time should be doubles; the normal situation is 1") — WHAT A QUESTION IS WORTH. The author says two numbers, each
+ * for itself, 1 = ordinary, less than 1 = less, more than 1 = more (`FACTOR_MIN` … `FACTOR_MAX`):
+ * <code>
+ *   "difficulty"   how hard it is to find the answer
+ *   "time"         how much work it is (its clocks grow with it as well, `timedRules`)
+ * </code>
+ * Their product multiplies what a right answer brings: the points and the most the speed can add. Penalties, "first" and streaks stay as
+ * they are — nobody loses more for having tried a hard question.
+ */
+type Weighed = Pick<Card, 'time' | 'difficulty'>;
+
+/** How many times the usual points a right answer to this question brings. */
+export function questionWeight(card: Weighed | null | undefined, by: { readonly byDifficulty: boolean; readonly byWork: boolean } = { byDifficulty: true, byWork: true }): number {
+  const w = (by.byDifficulty ? card?.difficulty ?? 1 : 1) * (by.byWork ? card?.time ?? 1 : 1);
+  return Math.round(w * 10_000) / 10_000;
+}
+
+/**
+ * THE RULES OF ONE QUESTION: its clocks (`timedRules`) and what it is worth (`questionWeight`). Everything that counts or shows a round uses
+ * these — competitions, the race, prepared and live sessions. They are only for counting, never read again.
+ */
+export function questionRules(rules: LiveRules, card: Weighed | null | undefined): LiveRules {
+  const timed = timedRules(rules, card?.time);
+  const w = questionWeight(card, rules.scoring);
+  if (w === 1) return timed;
+  return {
+    ...timed,
+    speedBonus: { ...timed.speedBonus, maxPoints: Math.round(timed.speedBonus.maxPoints * w) },
+    scoring: { ...timed.scoring, baseCorrect: Math.round(timed.scoring.baseCorrect * w) }
   };
 }
 
@@ -360,7 +401,7 @@ export function scoreRound(rules: LiveRules, answers: readonly RoundAnswer[], ro
       if (rules.bonusTimer.enabled && rules.speedBonus.enabled && rules.speedBonus.maxPoints > 0) {
         const start = rules.bonusTimer.startMode === 'first_answer' ? firstAt : roundStart;
         /* Am Anfang des Fensters (Frage oder erste Antwort) der volle Bonus, am Ende und danach nichts, dazwischen nach der Kurve des verbleibenden Anteils. */
-        const end = start + Math.max(TIME_MIN, rules.bonusTimer.seconds) * 1000;
+        const end = start + Math.max(FACTOR_MIN, rules.bonusTimer.seconds) * 1000;
         if (one.at < end) speed = Math.round(share * rules.speedBonus.maxPoints * grow(rules.speedBonus.growth, (end - one.at) / Math.max(1, end - start)));
       }
       if (correct) streak = streakValue(s.streakBaseBonus, streakBefore + 1, s.streakLimit, s.streakGrowth);
@@ -418,6 +459,7 @@ export function describeRules(rules: LiveRules, mode: SessionMode = 'simultaneou
   ].join('');
   lines.push(t(`${R}.correct`, { points: rules.scoring.baseCorrect, more: plus }));
   lines.push(t(`${R}.partly`));
+  if (rules.scoring.byDifficulty || rules.scoring.byWork) lines.push(t(`${R}.${rules.scoring.byDifficulty && rules.scoring.byWork ? 'weighed' : rules.scoring.byDifficulty ? 'byDifficulty' : 'byWork'}`));
   if (rules.scoring.wrongAnswerPenalty > 0 || rules.scoring.firstWrongPenalty > 0 || rules.scoring.wrongStreakBasePenalty > 0) {
     const minus = [
       rules.scoring.firstWrongPenalty > 0 ? t(`${R}.firstWrong`, { points: rules.scoring.firstWrongPenalty }) : '',

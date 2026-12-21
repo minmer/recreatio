@@ -260,6 +260,10 @@ function RewardEditor({ id, data, active, isDefault, learner, onGone }: {
           <Num label={t('cogitaEditRewards.fastSeconds')} value={draft.fast.seconds} min={1} max={600} data="fast.seconds" onChange={(v) => set({ fast: { seconds: v } })} />
           <Num label={t('cogitaEditRewards.comboEvery')} value={draft.combo.every} min={2} max={1000} data="combo.every" onChange={(v) => set({ combo: { every: v } })} />
         </div>
+        <label className="pe-check">
+          <input type="checkbox" checked={draft.weighted} data-reward-field="weighted" onChange={(e) => set({ weighted: e.target.checked })} />
+          <span>{t('cogitaEditRewards.weighted')}</span>
+        </label>
       </fieldset>
 
       <fieldset className="cg-reward-group">

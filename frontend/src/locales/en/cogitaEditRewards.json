@@ -19,6 +19,7 @@
   "knownDays": "Consolidated: next review in at least (days)",
   "fastSeconds": "Fast: within (seconds)",
   "comboEvery": "Run of correct ones: every how many in a row",
+  "weighted": "Points follow the difficulty and the work of the question",
   "goalStreak": "Daily goal and day streak",
   "goal": "Daily goal",
   "goalUnit": "Of what",

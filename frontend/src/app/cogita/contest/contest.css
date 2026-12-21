@@ -122,6 +122,8 @@
 .ct-theme .ct-panel .ct-muted { color: var(--ct-muted); }
 .ct-title { margin: 0; font-family: var(--ct-head-font, inherit); font-weight: 800; letter-spacing: -0.01em; text-align: center; }
 .ct-theme[data-ct-theme="neon"] .ct-title { letter-spacing: 0.06em; text-transform: uppercase; text-shadow: 0 0 18px rgb(25 227 255 / 0.55); }
+/* 2026-12-21 — „counted after all" (ContestHold.tsx): a quiet line under the round. */
+.ct-corrected { margin: 0; padding: 0.4rem 0.7rem; border: 1px solid currentColor; border-radius: var(--wk-radius-sm); text-align: center; }
 .ct-tag { display: inline-flex; gap: 0.4rem; align-items: center; padding: 0.15rem 0.6rem; border-radius: var(--wk-radius-pill); background: var(--ct-surface); color: var(--ct-ink); border: var(--ct-panel-edge); font-size: var(--wk-text-xs); }
 .ct-tag.is-ok { color: var(--ct-good); }
 .ct-tag.is-bad { color: var(--ct-bad); }

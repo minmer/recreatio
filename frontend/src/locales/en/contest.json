@@ -266,7 +266,7 @@
     "send": "Send",
     "placeShort": "#{place}",
     "toCollect": "Badges to collect in this game:",
-    "offline": "Connection lost — reconnecting. Your answers are kept and sent again.",
+    "offline": "Connection lost — reconnecting. The game goes on here; your answers are kept with their time and sent when the connection is back.",
     "sending": "Sending…",
     "removedTitle": "You were removed",
     "removedSays": "The host removed you from this contest.",
@@ -274,7 +274,12 @@
     "noOwn": "You did not answer this question.",
     "seeStats": "See the statistics",
     "endedTitle": "This game is over",
-    "endedSays": "The host ended it or started a new one. For the new game, scan its new code."
+    "endedSays": "The host ended it or started a new one. For the new game, scan its new code.",
+    "kept": {
+      "one": "Slow connection. {count} answer is kept here with its time and will be sent — the delay costs at most 1.5 seconds.",
+      "other": "Slow connection. {count} answers are kept here with their time and will be sent — the delay costs at most 1.5 seconds each."
+    },
+    "pointsLater": "Without a connection just now. Your points come when it is back."
   },
   "now": {
     "waiting": "Still thinking",
@@ -345,7 +350,9 @@
     },
     "place": "Place {place} of {count}",
     "others": "{right} of {count} answered right",
-    "partly": "Partly right: {percent}%"
+    "partly": "Partly right: {percent}%",
+    "unsent": "Your answer is on its way",
+    "unsentSays": "It has not been counted yet because of the slow connection. As soon as it arrives, this round is counted again with the time you answered."
   },
   "stats": {
     "place": "Place",
@@ -391,7 +398,14 @@
     "device": "The host paused the contest. The clock stands still — the question comes back when it continues.",
     "screen": "The clock stands still. It continues in a moment.",
     "pause": "Pause",
-    "resume": "Continue"
+    "resume": "Continue",
+    "soon": "The host is about to pause.",
+    "now": "Pause now",
+    "cancel": "Do not pause",
+    "waiting": "Pausing when every device knows: {ready} of {of}.",
+    "missing": "Still missing: {names}.",
+    "noLink": "{name} (no connection)",
+    "ask": "Pause now, or wait a little longer?"
   },
   "portal": {
     "empty": "No questions asked yet — statistics appear after the first question.",
@@ -635,5 +649,11 @@
     "screenSays": "It starts as soon as everyone is connected — or in 25 seconds at the latest.",
     "now": "Start now",
     "panel": "Waiting for devices: {ready} / {of} ready · missing: {missing}"
+  },
+  "difficulty": "Difficulty {value}",
+  "worth": "{points} points",
+  "corrected": {
+    "names": "Question {n}: the answer came late and has been counted — {names}.",
+    "mine": "Question {n}: your answer has arrived and been counted."
   }
 }

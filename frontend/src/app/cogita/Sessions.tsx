@@ -45,7 +45,7 @@ import { UnitScreen } from './unit/UnitScreen';
 import { unitConfigOf } from './unit/unitSession';
 import { readAssignConfig } from './lesson/lessonTally';
 import { holderOfMe, useLearner } from './holders';
-import { creditOf, describeRules, onAllAnswered, onFirstAnswer, roundDeadline, scoreRound, type LiveRules, type Move, type Points } from './rules';
+import { creditOf, describeRules, onAllAnswered, onFirstAnswer, questionRules, roundDeadline, scoreRound, type LiveRules, type Move, type Points } from './rules';
 import { planFor, RevisionRun } from './RevisionRun';
 import { PageRevisionRun } from './PublicRun';
 import { usePageBase } from './pageBase';
@@ -465,7 +465,8 @@ function LiveHost({ session, config, opened, raw, ready, post, claimLead, screen
   const finished = bodies<{ final: boolean }>(opened, 'scores').some((s) => s.body.final);
 
   /* Was die Regeln verlangen: nach der ersten Antwort, wenn alle geantwortet haben, wenn die Uhr abläuft. */
-  const deadline = current === null || revealed ? null : roundDeadline(rules, current.startedAt, answers.length > 0 ? Math.min(...answers.map((a) => a.at)) : null);
+  /* 2026-12-21 — with the question's own time, as in the competitions. */
+  const deadline = current === null || revealed ? null : roundDeadline(questionRules(rules, current.card), current.startedAt, answers.length > 0 ? Math.min(...answers.map((a) => a.at)) : null);
   const acted = useRef(new Set<string>());
   const doMove = (move: Move, why: string) => {
     if (current === null || revealed || move === 'none' || move === 'start_timer') return;
@@ -504,7 +505,8 @@ function LiveHost({ session, config, opened, raw, ready, post, claimLead, screen
     }
     if (session.state === 'lobby') await setSessionState(session.sessionId, 'running');
     const card = cards[index];
-    await post('question', { index, total: cards.length, card: stripCard(card), startedAt: Date.now(), deadline: rules.roundTimer.enabled ? Date.now() + rules.roundTimer.seconds * 1000 : null } satisfies Question,
+    const round = questionRules(rules, card).roundTimer;
+    await post('question', { index, total: cards.length, card: stripCard(card), startedAt: Date.now(), deadline: round.enabled ? Date.now() + Math.round(round.seconds * 1000) : null } satisfies Question,
       { index, form: card.answer.form, count: card.answer.form === 'one' || card.answer.form === 'many' ? card.answer.options.length : card.answer.form === 'truefalse' ? 2 : 0 });
   });
 
@@ -514,7 +516,7 @@ function LiveHost({ session, config, opened, raw, ready, post, claimLead, screen
     if (card === undefined) throw new Error(t('cogitaViewsStats.sess.cardMissing'));
     const history = (p: string) => reveals.slice().reverse().map((r) => r.scores.find((s) => s.participant === p)?.last?.correct ?? false);
     const round = [...firstPer.values()].map((a) => ({ participant: a.participant, at: a.at, correctness: creditOf(card, a.given, checkCard(card, a.given, undefined).correctness) }));
-    const points = scoreRound(rules, round, current.startedAt, history);
+    const points = scoreRound(questionRules(rules, card), round, current.startedAt, history);
     const totals = new Map(lastScores.map((s) => [s.participant, s.total]));
     const scores: Score[] = [...joins.values()].map((j) => {
       const last = points.get(j.participant) ?? null;
