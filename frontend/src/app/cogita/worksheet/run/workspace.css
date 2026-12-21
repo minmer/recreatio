@@ -374,3 +374,12 @@ button.wsp-chip, a.wsp-chip { min-height: 2.75rem; }
 .wsp-after > h3:not(:first-child) { padding-block-start: var(--wk-space-3); border-block-start: 1px solid var(--wk-line); }
 .wsp-after-ask { display: grid; gap: var(--wk-space-1); margin: 0; padding-inline-start: var(--wk-space-4); }
 .wsp-after > .ws-wide { justify-self: start; width: min(100%, 20rem); }
+/* others' benches: the drawing at a phone's width, made smaller as a whole (BenchOthers.tsx) */
+.wsp-others { display: grid; gap: var(--wk-space-2); min-width: 0; padding-block-start: var(--wk-space-3); border-block-start: 1px solid var(--wk-line); }
+.wsp-others h3, .wsp-others p { margin: 0; }
+.wsp-thumbs { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); margin: 0; padding: 0; list-style: none; }
+.wsp-thumb-btn { display: grid; gap: var(--wk-space-1); padding: var(--wk-space-1); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.wsp-thumb-btn[aria-pressed='true'], .wsp-thumb-btn.is-on { border-color: var(--wk-accent); background: var(--wk-accent-soft); }
+.wsp-thumb { display: block; width: 9rem; height: 7rem; overflow: hidden; border-radius: calc(var(--wk-radius) / 2); pointer-events: none; }
+.wsp-thumb-in { display: block; width: 360px; transform: scale(0.4); transform-origin: 0 0; text-align: start; }
+.wsp-offer { display: grid; gap: var(--wk-space-2); }

@@ -78,15 +78,19 @@ public sealed partial class AiMcpTools
     {
         var lang = ImportCheck.LanguageOf(language);
         string body;
+        /* 2026-12-21 — the words of a text lab: only when it names places in the Library */
+        string? labTexts = null;
         string? name = null, flowName = null, stepId = null;
         bool? current = null;
         if (drawing is { ValueKind: JsonValueKind.Object or JsonValueKind.String } d)
         {
             body = $"\"drawing\":{d.GetRawText()}" + await KitsOfAsync(collection);
+            labTexts = await TextsOfAsync(d.GetRawText());
         }
         else if (question is { ValueKind: JsonValueKind.Object } q)
         {
             body = $"\"question\":{q.GetRawText()}" + (option is int n && n > 0 ? $",\"option\":{n}" : "") + await KitsOfAsync(collection);
+            labTexts = await TextsOfAsync(q.GetRawText());
         }
         else
         {
@@ -96,6 +100,8 @@ public sealed partial class AiMcpTools
             var p = KnowledgeBaseFor(o, collection)
                 ?? throw new McpException("not_found: no knowledge base given — several (or none) are authorized. Give collection (see list_collections).");
             (body, flowName, stepId) = StepDrawingInput(p, flow, step);
+            /* before the kits: those carry no texts */
+            labTexts = await LabTextsJsonAsync(o, LabTextNeeds([$"{{{body}}}"]), cancellationToken);
             body += KitsInput(p, kits);
             name = p.Name;
             current = p.Current;
@@ -109,6 +115,7 @@ public sealed partial class AiMcpTools
             .Append(",\"maxBoxes\":").Append(Math.Clamp(maxBoxes, 0, 2000));
         if (vars is { ValueKind: JsonValueKind.Object } v) input.Append(",\"vars\":").Append(v.GetRawText());
         if (run is { ValueKind: JsonValueKind.Object or JsonValueKind.Number } r) input.Append(",\"run\":").Append(r.GetRawText());
+        if (labTexts is not null) input.Append(",\"labTexts\":").Append(labTexts);
         input.Append('}');
         if (input.Length > ImportCheck.MaxDocument) throw new McpException("invalid: the drawing is too large.");
 
@@ -124,6 +131,14 @@ public sealed partial class AiMcpTools
             throw new McpException($"check_failed: the layout check did not run ({e.GetType().Name}: {e.Message}).");
         }
         return DrawingResultOf(outcome.Json, name, flowName, stepId, current, outcome.Milliseconds);
+
+        async Task<string?> TextsOfAsync(string json)
+        {
+            var needs = LabTextNeeds([json]);
+            if (needs.Count == 0) return null;
+            using var o = await OpenAsync(http, db, config, cancellationToken);
+            return await LabTextsJsonAsync(o, needs, cancellationToken);
+        }
 
         /* 2026-12-20 — the kits beside a drawing: those given, then those of the base that was named. */
         async Task<string> KitsOfAsync(string? from)

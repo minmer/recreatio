@@ -23,6 +23,7 @@ import { TexText } from '../ui/tex/Tex';
 import { isQuestion, thesisProblem, THESIS_LIMIT } from '../library/blocks';
 import { blocksField, entityBlocks, isStatementKind } from './statements';
 import { Loading } from '../ui/Loading';
+import { later } from '../ui/later';
 import { useBrokenWorldLinks } from './WorldLinks';
 import { worldWords } from './worldWords';
 import { baseLang } from './lang';
@@ -30,6 +31,9 @@ import { cogitaPath } from './parts';
 import { useT } from '../core/i18n';
 import { WorldChecksPanel } from './WorldChecksPanel';
 import { isObject } from '../core/jsonKit';
+
+/* 2026-12-21 — it draws scenes: only when a learner offered one */
+const OfferedBenches = later(() => import('./worksheet/run/OfferedBenches').then((m) => m.OfferedBenches));
 
 export function Pending({ onOpen }: { onOpen: (id: string) => void }) {
   const { lib, me, writes } = useCtx();
@@ -155,6 +159,7 @@ export function Pending({ onOpen }: { onOpen: (id: string) => void }) {
           )}
         </section>
       )}
+      {reports != null && reports.some((r) => r.kind === 'bench') && <OfferedBenches reports={reports} />}
       {writes && <Parallel />}
     </div>
   );

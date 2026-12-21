@@ -286,5 +286,7 @@
       "shared": "Shared materials of other worksheets",
       "option": "{name} · {sheet}"
     }
-  }
+  },
+  "compare": "Learners may compare their benches",
+  "compareSays": "After handing in, a learner can let their bench be shown to the others, without a name. You choose in “To do” which ones are shown."
 }

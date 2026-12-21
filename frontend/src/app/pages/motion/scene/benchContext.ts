@@ -97,7 +97,7 @@ export function writeMine(memory: string, list: readonly MineSaved[]): void {
 }
 
 /*
- * 2026-12-21 — THE LEARNER'S BENCH STAYS (§1): what was built is kept per learner and bench on this device, and the next task on
+ * 2026-12-21 — THE LEARNER'S BENCH STAYS (§1): what was built is kept per learner and bench (here on this device, with the learner's progress in `cogita/benchStore.tsx`), and the next task on
  * the same bench starts from it. A bench is named by the scene (`"world": {"bench": "migacz"}`), else it is the scene as written
  * (the same parts with the same names): opening the same question again finds one's own work.
  */
@@ -107,13 +107,15 @@ export interface BenchShot {
   /** What the world was before the learner touched it — a state is only taken over by the same bench. */
   readonly sign: string;
   readonly shot: WorldShot;
+  /** When it was built (ms) — another device may have a younger one (`cogita/benchStore.tsx`). */
+  readonly at: number;
 }
 
-export function readBenchShot(key: string, sign: string): WorldShot | null {
+export function readBenchShot(key: string, sign: string): BenchShot | null {
   if (key === '') return null;
   try {
     const raw = JSON.parse(localStorage.getItem(benchSlot(key)) ?? 'null') as BenchShot | null;
-    return raw !== null && typeof raw === 'object' && raw.sign === sign && typeof raw.shot === 'object' && raw.shot !== null ? raw.shot : null;
+    return raw !== null && typeof raw === 'object' && raw.sign === sign && typeof raw.shot === 'object' && raw.shot !== null ? { sign, shot: raw.shot, at: typeof raw.at === 'number' ? raw.at : 0 } : null;
   } catch { return null; }
 }
 
@@ -121,6 +123,6 @@ export function writeBenchShot(key: string, sign: string, shot: WorldShot | null
   if (key === '') return;
   try {
     if (shot === null) localStorage.removeItem(benchSlot(key));
-    else localStorage.setItem(benchSlot(key), JSON.stringify({ sign, shot } satisfies BenchShot));
+    else localStorage.setItem(benchSlot(key), JSON.stringify({ sign, shot, at: Date.now() } satisfies BenchShot));
   } catch { /* only for now */ }
 }

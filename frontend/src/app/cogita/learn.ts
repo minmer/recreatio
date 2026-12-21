@@ -131,6 +131,21 @@ export interface FlowPosition {
    */
   readonly took?: readonly string[];
   readonly tookFrom?: number;
+  /** 2026-12-21 — a lab's bench (`benchStore.tsx`, flow `bench:…`): what the learner built — `shot` `null`: emptied. The younger one counts. */
+  readonly bench?: { readonly sign: string; readonly shot: unknown };
+}
+
+/** 2026-12-21 — the places of the benches, how large one may be, how much all of them may take of the one batch of places (512 kB, sealed). */
+export const BENCH_PREFIX = 'bench:';
+export const BENCH_MAX = 60_000;
+const BENCHES_MAX = 180_000;
+
+/** The places as they go out: every one — of the benches the youngest, as many as fit. */
+export function placesToSend(places: readonly FlowPosition[]): FlowPosition[] {
+  let room = BENCHES_MAX;
+  const benches = places.filter((p) => p.bench !== undefined).sort((a, b) => b.at - a.at).filter((p) => { room -= JSON.stringify(p.bench).length + 200; return room >= 0; });
+  const stay = new Set(benches);
+  return places.filter((p) => p.bench === undefined || stay.has(p)).map((p) => (p.visited.length > 400 ? { ...p, visited: p.visited.slice(-400) } : p));
 }
 
 /** Die Stelle eines Ablaufs: unter seiner Kennung — sonst unter seinem bleibenden Namen (ein neu eingespielter Ablauf). */
@@ -1372,7 +1387,7 @@ export class Learner {
     const bodies: BatchBody[] = [];
     if (Object.keys(waiting.values).length > 0) bodies.push({ v: 1, kind: 'values', values: this.progress.values });
     if (Object.keys(waiting.suspend).length > 0) bodies.push({ v: 1, kind: 'suspend', suspended: [...this.progress.suspended] });
-    const places = this.positionsDirty ? [...this.progress.positions.values()].map((p) => (p.visited.length > 400 ? { ...p, visited: p.visited.slice(-400) } : p)) : null;
+    const places = this.positionsDirty ? placesToSend([...this.progress.positions.values()]) : null;
     if (places !== null) { this.positionsDirty = false; bodies.push({ v: 1, kind: 'position', positions: places }); }
     if (bodies.length === 0) return;
     const target = this.target;
@@ -1655,7 +1670,8 @@ export async function areaProgress(
 /* -- Hinweise an die Autoren, ohne Namen [K4, D12] ------------------------------------------------ */
 
 export interface Report {
-  readonly kind: 'flags' | 'counts';
+  /** `bench` (2026-12-21, `benchShare.ts`): a learner's bench they let be shown; for the service a remark like `flags`. */
+  readonly kind: 'flags' | 'counts' | 'bench';
   readonly body: unknown;
   readonly createdAt: string;
 }
@@ -1664,7 +1680,7 @@ export interface Report {
  * EINE KARTE MELDEN oder ZAHLEN schicken — versiegelt für die Annahme des
  * Bereichs der Bibliothek, ohne Halter. Ohne Annahme dort geht nichts hinaus.
  */
-export async function sendReport(libraryId: string, libraryAreaId: string, kind: 'flags' | 'counts', body: unknown, seat?: string): Promise<boolean> {
+export async function sendReport(libraryId: string, libraryAreaId: string, kind: Report['kind'], body: unknown, seat?: string): Promise<boolean> {
   const intake = await intakeOf(libraryAreaId);
   if (intake === null) return false;
   const batchId = newId();
@@ -1674,7 +1690,7 @@ export async function sendReport(libraryId: string, libraryAreaId: string, kind:
   const path = seat === undefined
     ? `/workspace/learn/library/${encodeURIComponent(libraryId)}/report`
     : `${seatPath(seat)}/learn/library/${encodeURIComponent(libraryId)}/report`;
-  await call(path, { method: 'POST', body: JSON.stringify({ batchId, kind, sealed, keyForArea }) });
+  await call(path, { method: 'POST', body: JSON.stringify({ batchId, kind: kind === 'bench' ? 'flags' : kind, sealed, keyForArea }) });
   return true;
 }
 
@@ -1685,7 +1701,7 @@ export async function loadReports(libraryId: string, intakePrivate: Uint8Array):
   await allPages((after) => call<BatchPage>(`/workspace/learn/library/${encodeURIComponent(libraryId)}/reports${after === null ? '' : `?after=${encodeURIComponent(after)}`}`), async (batches) => {
     for (const batch of batches) {
       const opened = await openForArea(intakePrivate, batch);
-      if (isObject(opened) && (opened.kind === 'flags' || opened.kind === 'counts')) out.push({ kind: opened.kind, body: opened.body, createdAt: batch.createdAt });
+      if (isObject(opened) && (opened.kind === 'flags' || opened.kind === 'counts' || opened.kind === 'bench')) out.push({ kind: opened.kind, body: opened.body, createdAt: batch.createdAt });
     }
   });
   return out;

@@ -35,12 +35,15 @@ export { kitLookup, withKits } from '${app}pages/motion/scene/kitRefs';
 export { kitProblems } from '${app}pages/motion/scene/kitCheck';
 export { clauseOf, readGoal } from '${app}pages/motion/scene/goal';
 export { textKitProblems } from '${app}pages/motion/text/textCheck';
-export { rangeEnds, readTextKit } from '${app}pages/motion/text/textModel';
+export { rangeEnds, readTextKit, readTextWorld } from '${app}pages/motion/text/textModel';
+export { TextRun } from '${app}pages/motion/text/textRun';
 export { checkInteractive, interactiveSpec, takenValue, takeReadable } from '${app}cogita/interactive';
 export { solutionGiven, readSceneTask } from '${app}cogita/sceneTask';
-export { versesOf } from '${app}cogita/TextSources';
+export { readTextsOf, versesOf } from '${app}cogita/TextSources';
+export { useLabTexts } from '${app}cogita/labTexts';
+export { interactiveImportWarnings } from '${app}cogita/interactiveCheck';
 export { drawingReport } from '${app}cogita/interactiveCheck';
-export { keepVerses, missingTexts } from '${app}pages/motion/text/textSources';
+export { keepVerses, missingTexts, textNames, textsHeld, textsIn } from '${app}pages/motion/text/textSources';
 export * as S from '${app}library/sourceText';
 `);
 await build({
@@ -97,6 +100,36 @@ try {
   for (const word of ['"unit"', '"a"', '"nope"', '"quote"', '"blink"', '"pyramid"', '"mirror"', 'r1', '"covered"']) assert.ok(found.includes(word), `kit problem names ${word}:\n${found}`);
   assert.ok(m.textKitProblems({ kind: 'text' }).length === 1, 'an empty text kit');
   ok('text kit: the fixture kit clean; unknown unit/rule/show/type/link kind/structure, twice, bad readout, empty — each named');
+  {
+    /* the dictionary of forms */
+    const dict = { kind: 'text', categories: [{ id: 'a' }], linkKinds: [{ id: 'cite', noShared: 'why?' }], structures: [],
+      ruleLayers: [{ id: 'again', rule: 'sameForm' }, { id: 'exact', rule: 'sameForm', by: 'form' }, { id: 'both', rule: 'sharedWordsAcrossLink', of: 'cite' }, { id: 'bothExact', rule: 'sharedWordsAcrossLink', of: 'cite', by: 'form' }, { id: 'left', rule: 'unlinkedWordsInTarget', of: 'cite' }],
+      forms: { bell: ['bells', 'Bell’s'], ring: ['rang', 'rings'] } };
+    assert.deepEqual(m.textKitProblems(dict), []);
+    const world = { textKit: dict, texts: [{ id: 'one', loc: '1', verses: [{ loc: '1', text: 'The bell rang, the bells rang.' }] }, { id: 'two', loc: 'c', verses: [{ loc: 'c', text: 'Dzwon rings.' }] }], segments: [{ id: 'x', text: 'one', loc: '1', words: [1, 3] }, { id: 'y', text: 'two', loc: 'c' }] };
+    const run = (w) => { const r = new m.TextRun(m.readTextWorld(w)); r.link('x', 'y', 'cite'); return r; };
+    const said = (r, layer) => r.layerWords(layer).map((h) => `${h.t}${h.w}`).join(' ');
+    const r = run(world);
+    assert.equal(said(r, 'again'), 'one0 one1 one2 one3 one4 one5', 'the, bell/bells, rang — all of them come again');
+    assert.equal(said(r, 'exact'), 'one0 one2 one3 one5', 'as written: bell and bells are two words');
+    assert.equal(said(r, 'both'), 'one2 two1', 'rang and rings are one word across the link');
+    assert.equal(said(r, 'bothExact'), '');
+    assert.equal(said(r, 'left'), 'two0');
+    const l = r.state().links[0];
+    assert.deepEqual([r.sharedOf(l.id), r.flagged(l.id)], [1, false]);
+    /* the scene's own dictionary goes on top: another language under the same headword */
+    const more = run({ ...world, forms: { bell: ['dzwon'] } });
+    assert.equal(said(more, 'both'), 'one1 one2 two0 two1');
+    assert.equal(more.flagged(more.state().links[0].id), false);
+    assert.equal(run({ ...world, textKit: { ...dict, forms: undefined } }).flagged(l.id) || run({ ...world, textKit: { ...dict, forms: undefined } }).sharedOf(l.id) === 0, true, 'without a dictionary the link shares nothing');
+    const env = {}; r.publish(env);
+    assert.deepEqual(env.both.map((x) => [x.fields.form, x.fields.lemma]), [['rang', 'ring'], ['rings', 'ring']]);
+    assert.deepEqual(m.readTextWorld({ ...world, forms: { gate: ['gates'], bell: [] } }).problems, ['forms.gate'], 'a line that meets no word of the texts');
+    const wrong = m.textKitProblems({ ...dict, forms: { bell: ['bells'], gate: ['bells', 'the gate'], door: 'doors' }, ruleLayers: [{ id: 'q', rule: 'sameForm', by: 'lemma' }] }).join('\n');
+    for (const word of ['„bells”', '„the gate”', '„door”', 'lemma']) assert.ok(wrong.includes(word) || wrong.includes(word.replace(/[„”]/g, '"')), `${word}:\n${wrong}`);
+    assert.equal(m.textKitProblems({ ...dict, forms: ['bell'] }).length, 1);
+    ok('forms: a dictionary makes „bell” and „bells” one word — repeated, shared across a link, left out, also between languages; "by": "form" compares as written; slips are named');
+  }
   assert.deepEqual(m.rangeEnds('Łk 4,16-20'), ['Łk 4,16', 'Łk 4,20']);
   assert.deepEqual(m.rangeEnds('Łk 4,16–5,2'), ['Łk 4,16', 'Łk 5,2']);
   assert.deepEqual(m.rangeEnds('Iz 58,6'), ['Iz 58,6', 'Iz 58,6']);
@@ -312,6 +345,36 @@ try {
     assert.deepEqual(lib.text.world.texts.map((t) => t.words), own.text.world.texts.map((t) => t.words), 'the words are counted alike');
     assert.equal(m.drawingReport(q).solved, true, JSON.stringify(m.drawingReport(q).problems));
     ok('texts in the Library: imported as a source text, found by work and place, the tower reached as with written verses');
+  }
+
+  /* -- 7. an import check with the texts of the Library ------------------------------------------------------------------ */
+  {
+    const q = JSON.parse(JSON.stringify(Q[4]));
+    const written = q.drawing.world.texts;
+    q.drawing.world.texts = written.map(({ verses, ...t }) => ({ ...t, work: '@away' }));
+    const asText = { ...q, drawing: JSON.stringify(q.drawing) };
+    assert.deepEqual(m.textsIn({ entries: [{ questions: [q, asText, Q[0]] }] }).map((w) => w.loc), written.map((t) => t.loc), 'found anywhere in a document, also in a drawing kept as text; written verses are not wanted');
+    const warnings = () => m.interactiveImportWarnings({ entities: [{ id: 'q', kinds: ['question'], data: q }], docs: [] });
+    const before = warnings();
+    assert.ok(before.some((w) => w.includes('Łk 4,16-30') && w.includes('Rozwiązania nie sprawdzono')), before.join(' | '));
+    const held = m.textsHeld();
+    /* as the service hands them: blocks, places without the book, a page mark between; one place it could not read */
+    const blocks = (t) => t.verses.flatMap((v, i) => [{ type: 'paragraph', loc: i === 0 ? v.loc : v.loc.replace(/^\S+ /, ''), text: v.text }, { type: 'page', text: '[s. 5]' }]);
+    m.useLabTexts([{ work: '@away', loc: written[0].loc, blocks: blocks(written[0]) }, { work: '@away', loc: written[1].loc, blocks: blocks(written[1]) }, { work: '@away', loc: written[2].loc, why: 'no such place' }]);
+    assert.equal(m.textsHeld(), held + 2);
+    const half = warnings().join(' | ');
+    assert.ok(half.includes(`${written[2].loc} (no such place)`) && !half.includes('Łk 4,16-30 '), half);
+    m.useLabTexts([{ work: '@away', loc: written[2].loc, blocks: blocks(written[2]) }]);
+    assert.deepEqual(warnings().filter((w) => w.includes('ozwiązani')), [], 'the solution is tried and reaches its goal');
+    /* a wrong solution and an address beyond the verse are said now */
+    const wrong = JSON.parse(JSON.stringify(q));
+    wrong.sceneTask.solved.text = {};
+    assert.equal(m.drawingReport(wrong).solved, false);
+    const far = JSON.parse(JSON.stringify(q));
+    far.drawing.world.segments = [{ id: 'far', text: 'lk', loc: 'Łk 4,17', words: [90, 95] }];
+    assert.ok(m.drawingReport(far).problems.some((p) => p.includes('segments[0]')) || m.interactiveImportWarnings({ entities: [{ id: 'q', kinds: ['question'], data: far }], docs: [] }).some((p) => p.includes('segments[0]') || p.includes('segment')), 'an address beyond the verse');
+    await m.readTextsOf(undefined, q);
+    ok('import check: texts handed over by the service, what is away named with its reason, wrong solutions and addresses found');
   }
 
   console.log(`\napp-text-lab-check: ${passed} checks passed`);

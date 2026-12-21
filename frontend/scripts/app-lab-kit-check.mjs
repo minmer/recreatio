@@ -31,7 +31,12 @@ export { quantityText, sigText } from '${app}pages/motion/scene/numbers';
 export { contentLangNow, kitLang, setContentLang } from '${app}pages/motion/scene/contentLang';
 export { kitDiff, kitLineage } from '${app}pages/motion/scene/kitDiff';
 export { readBenchShot, writeBenchShot } from '${app}pages/motion/scene/benchContext';
-export { benchKey, benchOf } from '${app}cogita/InteractiveAnswer';
+export { benchName, benchOf, benchWho } from '${app}cogita/InteractiveAnswer';
+export { benchOfPosition, deviceBench, learnerBench, windowBench } from '${app}cogita/benchStore';
+export { BENCH_MAX, placesToSend } from '${app}cogita/learn';
+export { offerPosition, offersOf, othersOn, ownOffer, shownData, SHOWN_MAX } from '${app}cogita/benchShare';
+export { exportCourse } from '${app}cogita/json';
+export { readWorkspace, workspaceJson } from '${app}cogita/workspace/workspace';
 `);
 await build({
   entryPoints: [join(workspace, 'entry.ts')], bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', jsx: 'automatic',
@@ -139,15 +144,78 @@ try {
   const sceneText = (world) => JSON.stringify({ world });
   const [t1, t2, t3] = [sceneText({ bench: 'blinker', things: [{ id: 'a' }] }), sceneText({ bench: 'blinker', things: [{ id: 'b' }] }), sceneText({ things: [{ id: 'a' }] })];
   check('bench: the same name — one bench; no name — only the same scene; another learner or worksheet — another bench',
-    [M.benchKey('me', 'ws', t1) === M.benchKey('me', 'ws', t2), M.benchOf(t1).sign === M.benchOf(t2).sign, M.benchKey('me', 'ws', t1) === M.benchKey('me', 'ws', t3), M.benchKey('me', 'ws', t1) === M.benchKey('you', 'ws', t1), M.benchKey('me', 'ws', t1) === M.benchKey('me', 'other', t1), M.benchKey('me', 'ws', 'no json')],
-    [true, true, false, false, false, '']);
+    [M.benchName(t1) === M.benchName(t2), M.benchOf(t1).sign === M.benchOf(t2).sign, M.benchName(t1) === M.benchName(t3), M.benchWho('me') === M.benchWho('you'), M.benchName('no json')],
+    [true, true, false, false, '']);
   check('bench of a text lab: another text — another bench, the same name does not help', M.benchOf(sceneText({ bench: 'x', texts: [{ id: 'a', loc: '1' }] })).sign === M.benchOf(sceneText({ bench: 'x', texts: [{ id: 'a', loc: '2' }] })).sign, false);
   const store = new Map();
   globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => { store.set(k, String(v)); }, removeItem: (k) => { store.delete(k); } };
   M.writeBenchShot('k', 'sign-1', { things: [] });
   const back = M.readBenchShot('k', 'sign-1'); const foreign = M.readBenchShot('k', 'sign-2');
   M.writeBenchShot('k', 'sign-1', null);
-  check('bench state: kept, given back to the same bench only, put away', [back, foreign, M.readBenchShot('k', 'sign-1'), M.readBenchShot('', 'sign-1')], [{ things: [] }, null, null, null]);
+  check('bench state: kept, given back to the same bench only, put away', [back?.shot, foreign, M.readBenchShot('k', 'sign-1'), M.readBenchShot('', 'sign-1')], [{ things: [] }, null, null, null]);
+
+  /* 2026-12-21 — the bench goes with the learner: device, window, progress */
+  const scene = (n) => ({ things: [{ id: 'a', kind: 'k', parent: null, props: { n } }] });
+  const places = () => {
+    const positions = new Map();
+    return { sent: 0, progress: { positions }, async keepPosition(p) { this.sent += 1; positions.set(p.flow, p); } };
+  };
+  const at = (b) => b?.shot?.things?.[0]?.props?.n ?? null;
+  const w = M.windowBench();
+  w.write('ws', 'b', 's', scene(1));
+  check('shown to others: only in this window, nothing on the device', [at(w.read('ws', 'b', 's')), w.read('ws', 'b', 'other'), store.size], [1, null, 0]);
+  const mine = M.learnerBench(places(), 'me', 5);
+  const L = places();
+  const A = M.learnerBench(L, 'me', 100000);
+  A.write('ws', 'b', 's', scene(1)); A.write('ws', 'b', 's', scene(2));
+  const before = L.sent; A.flush(); A.flush();
+  const pos = L.progress.positions.get('bench:ws|b');
+  check('the learner\'s bench: many changes, one place, only when it is quiet', [before, L.sent, pos?.step, at(M.benchOfPosition(pos, 's')), M.benchOfPosition(pos, 'x')], [0, 1, 'bench', 2, null]);
+  A.write('ws', 'b', 's', scene(2), true);
+  check('the same state again is not sent again', L.sent, 1);
+  check('two learners on one device: apart; the same learner finds it', [at(M.learnerBench(places(), 'you').read('ws', 'b', 's')), at(mine.read('ws', 'b', 's'))], [null, 2]);
+  store.clear();
+  check('another device: from the learner\'s progress', at(A.read('ws', 'b', 's')), 2);
+  A.write('ws', 'b', 's', scene(3));
+  check('changed here, not sent yet: this device\'s own state', at(A.read('ws', 'b', 's')), 3);
+  L.progress.positions.set('bench:ws|b', { ...pos, at: Date.now() + 5000, bench: { sign: 's', shot: scene(4) } });
+  check('built elsewhere later: that one', at(A.read('ws', 'b', 's')), 4);
+  L.progress.positions.set('bench:ws|b', { ...pos, at: Date.now() + 6000, bench: { sign: 's', shot: null } });
+  check('emptied elsewhere later: empty here', A.read('ws', 'b', 's'), null);
+  const waited = M.learnerBench(L, 'me', 100000);
+  waited.write('ws', 'late', 's', scene(5));
+  L.progress.positions.set('bench:ws|late', { flow: 'bench:ws|late', step: 'bench', visited: [], at: Date.now() + 9000, bench: { sign: 's', shot: scene(6) } });
+  const quietly = L.sent; waited.flush();
+  check('built elsewhere while this one waited: not written over', [L.sent - quietly, at(waited.read('ws', 'late', 's'))], [0, 6]);
+  A.flush();
+  const big = { things: Array.from({ length: 1500 }, (_, i) => ({ id: `thing${i}`, kind: 'some-kind', at: [i, i], name: 'xxxxxxxx' })) };
+  const n = L.sent;
+  A.write('ws', 'big', 's', big, true);
+  check('a very large bench stays on the device', [JSON.stringify(big).length > M.BENCH_MAX, L.sent - n, A.read('ws', 'big', 's')?.shot.things.length], [true, 0, 1500]);
+  const wide = 'y'.repeat(50000);
+  const list = [{ flow: 'f1', step: 's', visited: Array.from({ length: 900 }, (_, i) => String(i)), at: 1 }, ...[1, 2, 3, 4, 5].map((i) => ({ flow: `bench:${i}`, step: 'bench', visited: [], at: i, bench: { sign: 's', shot: { things: [], wide } } }))];
+  const out = M.placesToSend(list);
+  /* 2026-12-21 — others' benches in the debrief, without names */
+  const said = (createdAt, body, kind = 'bench') => ({ kind, createdAt, body: { worksheet: 'ws', bench: 'b', sign: 's', ...body } });
+  const { offers, withdrawn } = M.offersOf([
+    said('2', { token: 'a', shot: scene(2) }), said('1', { token: 'a', shot: scene(1) }), said('1', { token: 'b', shot: scene(3) }), said('2', { token: 'b', withdrawn: true }),
+    said('1', { token: 'c', shot: 'rubbish' }), said('1', { token: 'd', shot: scene(9) }, 'flags')
+  ]);
+  check('offered benches: the newest of each, taken back ones named, rubbish left out', [[...offers].map(([ws, l]) => [ws, l.map((x) => [x.token, at(x)])]), [...withdrawn]], [[['ws', [['a', 2]]]], ['b']]);
+  const base = empty('shown');
+  const five = Array.from({ length: 14 }, (_, i) => ({ token: `t${i}`, bench: 'b', sign: i === 1 ? 'other' : 's', shot: scene(i) }));
+  await base.saveDoc('benchshow', M.shownData('ws', five));
+  const seen = M.othersOn(base, 'ws', 's', 't0').map((x) => x.token);
+  check('shown: at most twelve, only of this bench and worksheet, never one\'s own', [seen.length, seen.includes('t0'), seen.includes('t1'), M.othersOn(base, 'elsewhere', 's', null).length], [M.SHOWN_MAX - 2, false, false, 0]);
+  check('learners\' benches are never in the JSON of a course', JSON.stringify(M.exportCourse(base, 'x')).includes('t5'), false);
+  const L2 = places();
+  await L2.keepPosition(M.offerPosition(L2.progress.positions, 'ws', { token: 'tok', of: 'k' }));
+  const yes = M.ownOffer(L2.progress.positions, 'ws');
+  await L2.keepPosition(M.offerPosition(L2.progress.positions, 'ws', null));
+  check('one\'s own yes: kept with the progress, taken back', [yes, M.ownOffer(L2.progress.positions, 'ws'), M.ownOffer(L2.progress.positions, 'other')], [{ token: 'tok', of: 'k' }, null, null]);
+  const sheet = { name: 'Lab', compare: true, phases: [{ id: 'p', name: 'P', tasks: [{ id: 't1', title: 'T' }] }] };
+  check('"compare" of a worksheet: read and written, off by default', [M.workspaceJson(M.readWorkspace('w', sheet)).compare, 'compare' in M.workspaceJson(M.readWorkspace('w', { ...sheet, compare: 'yes' }))], [true, false]);
+  check('what goes out: every story place (shortened), of the benches the youngest that fit', [out.map((p) => p.flow), out[0].visited.length], [['f1', 'bench:3', 'bench:4', 'bench:5'], 400]);
 } finally {
   await rm(workspace, { recursive: true, force: true });
 }

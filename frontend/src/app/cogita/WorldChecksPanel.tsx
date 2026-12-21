@@ -8,6 +8,7 @@ import { useState } from 'react';
 
 import { useT } from '../core/i18n';
 import { Loading } from '../ui/Loading';
+import { readTextsOfBase } from './TextSources';
 import { useAsyncKeep, useCtx } from './ui';
 import { worldChecks, type CheckWeight, type WorldCheckReport, type WorldFinding } from './worldChecks';
 import type { CogitaLibrary } from './store';
@@ -47,6 +48,7 @@ export function WorldChecksPanel({ onOpen }: { onOpen: (id: string) => void }) {
     try {
       const { cards } = await lib.cards();
       const media = await probeMedia(lib);
+      await readTextsOfBase(lib);
       setFailed(null);
       return worldChecks(lib, { cards, ...(media === undefined ? {} : { media }) });
     } catch (e) {

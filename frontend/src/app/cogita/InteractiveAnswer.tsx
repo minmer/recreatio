@@ -30,7 +30,9 @@ import type { Program } from '../pages/motion/liveRun';
 import { later } from '../ui/later';
 import { useT } from '../core/i18n';
 import { CardPrompt } from './CardFace';
-import { SceneBenchContext, readBenchShot, useBench, writeBenchShot, type BenchGoal } from '../pages/motion/scene/benchContext';
+import { SceneBenchContext, useBench, type BenchGoal } from '../pages/motion/scene/benchContext';
+import type { WorldShot } from '../pages/motion/liveThings';
+import { useBenchStore } from './benchStore';
 import { CogitaContext } from './ui';
 import { WithTexts } from './TextSources';
 
@@ -38,7 +40,7 @@ const Live = later(() => import('../pages/motion/LiveDrawing').then((m) => m.Liv
 const Bench = later(() => import('../pages/motion/scene/SceneBench').then((m) => m.SceneBench));
 
 /** A short key of a text (FNV-1a): the learner in the key of what this device remembers. */
-const shortKey = (text: string): string => {
+export const shortKey = (text: string): string => {
   let h = 2166136261;
   for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
   return h.toString(36);
@@ -68,10 +70,11 @@ export function benchOf(drawingText: string): { readonly name: string; readonly 
   } catch { return { name: '', sign: '' }; }
 }
 
-/** Where this device keeps what a learner built on the bench of a scene, within `scope` (a worksheet, or '' — one question alone). */
-export function benchKey(learner: string, scope: string, drawingText: string): string {
+/** Whose bench it is (a short key of the account or the seat), and which of theirs, for `benchStore.tsx` — '': none. */
+export const benchWho = (learner: string): string => shortKey(learner);
+export function benchName(drawingText: string): string {
   const { name, sign } = benchOf(drawingText);
-  return sign === '' ? '' : `${shortKey(learner)}|${scope}|${name !== '' ? name : sign}`;
+  return sign === '' ? '' : name !== '' ? name : sign;
 }
 
 /** Das Bild der Karte, mit dem Ziel der Frage als Regel — so meldet es das Treffen schon beim Ausprobieren. */
@@ -107,14 +110,16 @@ function Answer({ card, disabled, onSubmit }: { card: Card; disabled?: boolean; 
   const learner = ctx?.who?.accountId ?? ctx?.seat ?? '';
   const onBenchHere = outer !== null || benchTask(spec);
   const where = useMemo(() => (spec === null ? { name: '', sign: '' } : benchOf(spec.drawing)), [spec]);
-  const keyOfBench = onBenchHere && disabled !== true && spec !== null ? benchKey(learner, outer?.scope ?? '', spec.drawing) : '';
-  const [startFrom] = useState(() => (keyOfBench === '' || outer?.fresh === true ? null : readBenchShot(keyOfBench, where.sign)));
+  const store = useBenchStore(benchWho(learner));
+  const scope = outer?.scope ?? '';
+  const keyOfBench = onBenchHere && disabled !== true && spec !== null ? benchName(spec.drawing) : '';
+  const [startFrom] = useState(() => (keyOfBench === '' || outer?.fresh === true ? null : store.read(scope, keyOfBench, where.sign)?.shot ?? null));
   const saving = useRef<number>(0);
-  const onWorld = useCallback((shot: Parameters<typeof writeBenchShot>[2]) => {
+  const onWorld = useCallback((shot: WorldShot) => {
     if (keyOfBench === '') return;
     window.clearTimeout(saving.current);
-    saving.current = window.setTimeout(() => writeBenchShot(keyOfBench, where.sign, shot), 400);
-  }, [keyOfBench, where.sign]);
+    saving.current = window.setTimeout(() => store.write(scope, keyOfBench, where.sign, shot), 400);
+  }, [store, scope, keyOfBench, where.sign]);
   useEffect(() => () => window.clearTimeout(saving.current), []);
   /* „Check" of the thumb bar is this card's „Sprawdź" */
   const submitRef = useRef<() => void>(() => undefined);
@@ -140,7 +145,11 @@ function Answer({ card, disabled, onSubmit }: { card: Card; disabled?: boolean; 
     const world = program.current?.worldSnapshot() ?? null;
     /* 2026-12-18 — what a scene task grades besides the world: the tapped part and the cards on callouts. */
     const scene = spec.sceneTask === undefined ? null : sceneGivenOf(program.current);
-    if (world !== null && keyOfBench !== '') { window.clearTimeout(saving.current); writeBenchShot(keyOfBench, where.sign, world); }
+    if (world !== null && keyOfBench !== '') {
+      window.clearTimeout(saving.current);
+      /* one question alone, on no named bench: asked again (a review), it starts as written — never from the solved state */
+      store.write(scope, keyOfBench, where.sign, outer === null && where.name === '' ? null : world, true);
+    }
     onSubmit({ vars: program.current?.snapshot() ?? {}, ...(world === null ? {} : { world }), ...(scene === null ? {} : { scene }) });
   };
   submitRef.current = submit;

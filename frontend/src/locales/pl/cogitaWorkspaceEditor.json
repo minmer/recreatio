@@ -294,5 +294,7 @@
       "shared": "Wspólne materiały innych arkuszy",
       "option": "{name} · {sheet}"
     }
-  }
+  },
+  "compare": "Uczący się mogą porównać swoje stoły",
+  "compareSays": "Po oddaniu arkusza można pozwolić pokazać innym swój stół, bez imienia. W „Do zrobienia” wybierasz, które będą pokazane."
 }

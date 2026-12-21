@@ -99,6 +99,8 @@ const LIST_OF: Record<DocKind, string> = {
   worldmap: 'worldmaps',
   /* 2026-12-10 — das Verzeichnis einer Welt in Teilen: gerechnet, nie exportiert oder eingespielt (`worldIndex.ts`). */
   worldindex: 'worldindexes',
+  /* 2026-12-21 — learners' benches shown in a debrief (`benchShare.ts`): never exported or imported. */
+  benchshow: 'benchshows',
   /* Abgeschafft am 2026-12-20 (Drogi do pytań, `kinds.ts`): der Import liest aus dieser Liste nur noch Zeilen mit "remove". */
   qpath: 'paths',
   /* 2026-11-22 (Homer) — Unterrichtseinheiten (`unit/unitModel.ts`). */
@@ -245,7 +247,7 @@ export function exportCourse(lib: CogitaLibrary, name: string, only?: { entities
   const docs: Record<string, unknown[]> = {};
   for (const kind of DOC_KINDS) {
     /* 2026-11-09 — die Lage der Weltkarte ist gerechnet (nie im JSON eines Kurses, spec §9.7). */
-    if (kind === 'kind' || kind === 'merge' || kind === 'contribution' || kind === 'worldmap' || kind === 'worldindex' || kind === 'feedback' || kind === 'qpath') continue;
+    if (kind === 'kind' || kind === 'merge' || kind === 'contribution' || kind === 'worldmap' || kind === 'worldindex' || kind === 'benchshow' || kind === 'feedback' || kind === 'qpath') continue;
     if (only?.docs !== undefined && !only.docs.has(kind)) continue;
     /* 2026-12-11 (Schichten) — in der Abschrift (`docIds`) tragen Odcinki, Arkusze, Zajęcia auch ihre Kennung: der "owner" ihrer Fragen nennt sie (`restoreBase`); Medien ebenso — der Dienst kennt ihre Dateien nach der Kennung. */
     const withId = only?.docIds === true && (kind === 'media' || (OWNER_DOC_KINDS as readonly DocKind[]).includes(kind));
@@ -1896,7 +1898,7 @@ export function removalEffects(lib: CogitaLibrary, plan: Pick<ImportPlan, 'kinds
     darf auf eine Frage zeigen, die dieselbe Datei löscht — die Uwaga bleibt mit ihrer Notiz, ihr Ziel fehlt dann (wie bei jeder
     gespeicherten Uwaga, deren Eintrag gelöscht wurde).
   */
-  const historyKind = (k: DocKind) => k === 'merge' || k === 'contribution' || k === 'kind' || k === 'worldmap' || k === 'worldindex' || k === 'feedback';
+  const historyKind = (k: DocKind) => k === 'merge' || k === 'contribution' || k === 'kind' || k === 'worldmap' || k === 'worldindex' || k === 'benchshow' || k === 'feedback';
   for (const k of DOC_KINDS) {
     if (historyKind(k)) continue;
     for (const d of lib.docs(k)) if (lib.isOwn(d.id) && !gone.has(d.id)) afterDocs.set(d.id, { kind: k, data: d.data });
@@ -1950,7 +1952,7 @@ export function withRemovals(lib: CogitaLibrary, plan: ImportPlan): { plan: Impo
 /** In welcher Reihenfolge Dokumente einer Art nach den anderen kommen: was andere nennen, zuerst. */
 const DOC_ORDER: Readonly<Record<DocKind, number>> = {
   collection: 0, graphic: 0, kit: 0, template: 1, addform: 1, look: 1, rules: 1, values: 1, settings: 1, reward: 1, kind: 1,
-  view: 2, revision: 3, flow: 4, anchor: 5, qpath: 5, unit: 6, merge: 6, contribution: 6, worldmap: 7, worldindex: 7, feedback: 7,
+  view: 2, revision: 3, flow: 4, anchor: 5, qpath: 5, unit: 6, merge: 6, contribution: 6, worldmap: 7, worldindex: 7, benchshow: 7, feedback: 7,
   /* 2026-12-11 (Schichten) — Medien vor den Odcinki, Zajęcia zuletzt. */
   media: 0, episode: 6, worksheet: 6, classsession: 7
 };

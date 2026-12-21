@@ -458,6 +458,7 @@ export function TextLab({ run, locked, ghost, onReset }: TextLabProps) {
             <button type="button" role="switch" aria-checked={on} className={`tx-tool${on ? ' is-on' : ''}`} onClick={() => run.layer(l.id, !on)} disabled={locked} data-tx-layer={l.id}>
               <span className={`tx-sample is-${l.show}`} aria-hidden="true">{l.label.slice(0, 3)}</span><span>{l.label}</span>
             </button>
+            {on && l.by === 'word' && kit.forms.size > 0 && <p className="tx-by">{t('textLab.byWord')}</p>}
             {on && <p className="tx-found" data-tx-found={l.id}>{foundWords(run, l.id) || t('textLab.nothing')}</p>}
           </div>
         );

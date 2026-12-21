@@ -131,7 +131,7 @@ export interface LayoutBox {
   readonly clip?: boolean;
 }
 
-export type ProblemCode = 'text.overlap' | 'text.axisTitle' | 'element.outsideDrawing' | 'element.outsideFrame' | 'controls.phone' | 'text.small' | 'slide.longText' | 'name.builtin' | 'question.answerShown' | SceneCode;
+export type ProblemCode = 'text.overlap' | 'text.axisTitle' | 'element.outsideDrawing' | 'element.outsideFrame' | 'controls.phone' | 'text.small' | 'slide.longText' | 'name.builtin' | 'question.answerShown' | 'text.away' | 'text.task' | SceneCode;
 
 export interface LayoutProblem {
   readonly code: ProblemCode;

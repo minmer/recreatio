@@ -142,7 +142,8 @@
 
 /* -- 2026-12-20: places, fields, right and wrong --------------------------------------------------------------------- */
 .sc-caption-text { fill: var(--wk-ink-2); text-anchor: middle; dominant-baseline: central; pointer-events: none; stroke: var(--wk-surface); stroke-width: 3px; stroke-linejoin: round; paint-order: stroke fill; }
-.sc-caption-text.is-beside { text-anchor: start; }
+.sc-caption-text.is-beside, .sc-caption-text.is-start { text-anchor: start; }
+.sc-caption-text.is-end { text-anchor: end; }
 .sc-place { fill: var(--wk-sunk); stroke: var(--wk-line-strong); stroke-width: 1.4px; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
 .sc-el[data-place="filled"] .sc-place { stroke-dasharray: none; stroke: var(--wk-line); }
 .sc-place-text { fill: var(--wk-muted); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
@@ -325,8 +326,9 @@
 .lv.is-benched .sc-port-hit { r: var(--sc-hit-r, 11px); }
 /* moving on a phone: a tap means the part, not the terminal beside it (connecting has its own mode) */
 .sc-bench.is-phone .lv.is-mode-move .sc-port-hit { r: calc(var(--sc-hit-r, 11px) * 0.4); }
-.lv.is-benched.is-tiny .sc-caption-text, .lv.is-benched.is-tiny .sc-place-text { display: none; }
-.lv.is-benched.is-small :is(.sc-caption-text, .sc-place-text, text.sc-num) { font-size: var(--sc-fs); }
+/* the words of a place stand inside it; the words beside the parts are laid out anew (`wordLayout.ts`) */
+.lv.is-benched.is-tiny .sc-place-text { display: none; }
+.lv.is-benched.is-small .sc-place-text { font-size: var(--sc-fs); }
 .sc-bench-ask .cg-prompt { margin: 0; text-align: start; font-size: var(--wk-text-md); }
 .sc-minimap { position: absolute; top: var(--wk-space-2); right: var(--wk-space-2); z-index: 3; width: 6.5rem; padding: 2px; border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-sm); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); cursor: pointer; }
 .sc-minimap[hidden] { display: none; }

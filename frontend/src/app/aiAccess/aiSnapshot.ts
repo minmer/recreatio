@@ -57,6 +57,7 @@ import { worldChecks, type WorldCheckReport } from '../cogita/worldChecks';
 import { fieldData, textTypeKind } from '../cogita/kinds';
 import { FIELD_TYPE_LABEL, FIELD_TYPES, labelOf, tellOf, VALUE_STATE_LABEL, VALUE_STATES, type KindDef } from '../cogita/schema';
 import { QUESTION_TYPES } from '../cogita/questionTypes';
+import { readTextsOfBase } from '../cogita/TextSources';
 import type { LibraryKind } from '../library/library';
 import { bibleDoc, markupDoc } from '../library/libraryJson';
 import { langLoaded, loadLang, t, withLang, type Lang } from '../core/i18n';
@@ -786,6 +787,7 @@ export async function snapshotSetup(
     try { landscapes = [...landscapeLayouts(lib, cards), ...(await worldLayouts(lib, cards).catch(() => []))]; } catch { /* ohne Karte: der Rest kommt */ }
     try { tags = tagsForAi(lib, cards); } catch { /* ohne Tags: der Rest kommt */ }
     /* Nie ohne Antwort: scheitert sie, steht ihr Fehler da (`worldChecksForAi` fängt selbst). */
+    await readTextsOfBase(lib).catch(() => undefined);
     checks = await worldChecksForAi(lib, cards, opts.worldChecks ?? worldChecks);
   }
   const feedback = feedbackForAi(lib, nameIn(lib));

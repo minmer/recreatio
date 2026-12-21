@@ -8,7 +8,8 @@
  *   kit    { "ref": "@x/tekst", "kind": "text", "unit": "word" | "verse", "split": true,
  *            "categories": [{ "id", "label", "color", "letter"?, "line"? }],
  *            "linkKinds":  [{ "id", "label", "color"?, "noShared"?: "aluzja? uzasadnij" }],
- *            "ruleLayers": [{ "id", "rule": "sameForm" | "sharedWordsAcrossLink" | "unlinkedWordsInTarget", "min"?, "of"?, "show": "underline" | "mixColor" | "strike", "label"? }],
+ *            "ruleLayers": [{ "id", "rule": "sameForm" | "sharedWordsAcrossLink" | "unlinkedWordsInTarget", "min"?, "of"?, "show": "underline" | "mixColor" | "strike", "label"?, "by"?: "form" | "word" }],
+ *            "forms":      { "bell": ["bells", "bell's"], … }   — the dictionary: forms that count as one word (also in "world", for its texts)
  *            "structures": [{ "id", "type": "concentric" | "list", "label", "pairLink"?: "mirror" }],
  *            "readouts":   [{ "id", "of": "<structure>", "value": "wordsCovered / wordsInRange", "label"? }] }
  *   world  { "kits": ["@x/tekst"], "texts": [{ "id": "lk", "work", "loc": "Łk 4,16-30", "label"?, "verses": [{ "loc", "text" }] }],
@@ -21,7 +22,7 @@
  */
 
 import { isObject, record } from '../../../core/jsonKit';
-import { readFlatSpans, wordSpans } from '../../../library/words';
+import { readFlatSpans, wordForm, wordSpans } from '../../../library/words';
 import { versesHere } from './textSources';
 
 export const TEXT_RULES = ['sameForm', 'sharedWordsAcrossLink', 'unlinkedWordsInTarget'] as const;
@@ -33,11 +34,11 @@ export type TextLine = (typeof TEXT_LINES)[number];
 export const STRUCTURE_TYPES = ['concentric', 'list'] as const;
 export type StructureType = (typeof STRUCTURE_TYPES)[number];
 
-export const TEXT_LIMITS = { texts: 4, verses: 200, words: 4000, categories: 12, linkKinds: 8, layers: 8, structures: 4, segments: 400, links: 120, levels: 24, note: 280 } as const;
+export const TEXT_LIMITS = { texts: 4, verses: 200, words: 4000, categories: 12, linkKinds: 8, layers: 8, structures: 4, segments: 400, links: 120, levels: 24, note: 280, headwords: 1500, forms: 60 } as const;
 
 export interface TextCategory { readonly id: string; readonly label: string; readonly color: string; readonly letter: string; readonly line: TextLine }
 export interface TextLinkKind { readonly id: string; readonly label: string; readonly color: string; readonly noShared: string }
-export interface TextLayer { readonly id: string; readonly rule: TextRule; readonly min: number; readonly of: string; readonly show: TextShow; readonly label: string }
+export interface TextLayer { readonly id: string; readonly rule: TextRule; readonly min: number; readonly of: string; readonly show: TextShow; readonly label: string; /** Compares the words as written, or by the dictionary (`forms`). */ readonly by: 'form' | 'word' }
 export interface TextStructureKind { readonly id: string; readonly type: StructureType; readonly label: string; readonly pairLink: string }
 export interface TextReadout { readonly id: string; readonly of: string; readonly value: string; readonly label: string; readonly unit: string }
 
@@ -49,6 +50,8 @@ export interface TextKit {
   readonly layers: readonly TextLayer[];
   readonly structures: readonly TextStructureKind[];
   readonly readouts: readonly TextReadout[];
+  /** The dictionary: a form (`wordForm`) → its headword. */
+  readonly forms: ReadonlyMap<string, string>;
 }
 
 /** One block of a text with its place and its words (`start`: the number of its first word in the whole text, from 0). */
@@ -77,9 +80,24 @@ const idOf = (v: unknown): string | null => { const s = str(v, 40); return ID.te
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
+/**
+ * THE DICTIONARY OF A TEXT LAB — `{ "bell": ["bells", "bell's"] }`: every form listed counts as its headword, the headword itself too.
+ * The first headword that names a form has it (`textCheck.ts` says when two do). Words in several languages may share one headword.
+ */
+export function readForms(raw: unknown, into: Map<string, string> = new Map()): Map<string, string> {
+  if (!isObject(raw)) return into;
+  for (const [head, forms] of Object.entries(raw).slice(0, TEXT_LIMITS.headwords)) {
+    const h = wordForm(head.trim());
+    if (h === '') continue;
+    for (const f of [head, ...list(forms).slice(0, TEXT_LIMITS.forms)]) { const k = typeof f === 'string' ? wordForm(f.trim()) : ''; if (k !== '' && !into.has(k)) into.set(k, h); }
+  }
+  return into;
+}
+
 /** The kit of a text lab out of the kits put together (`mergeKits` gives `textKit`). */
 export function readTextKit(raw: unknown): TextKit | null {
   if (!isObject(raw)) return null;
+  const forms = readForms(raw.forms);
   const seen = new Set<string>();
   const once = (id: string | null): id is string => id !== null && !seen.has(id) && (seen.add(id), true);
   const categories = list(raw.categories).flatMap((x, i): TextCategory[] => {
@@ -94,14 +112,14 @@ export function readTextKit(raw: unknown): TextKit | null {
     if (!(TEXT_RULES as readonly unknown[]).includes(c.rule) || !once(id)) return [];
     const min = typeof c.min === 'number' && Number.isFinite(c.min) ? Math.max(1, Math.round(c.min)) : 2;
     const show = (TEXT_SHOWS as readonly unknown[]).includes(c.show) ? c.show as TextShow : c.rule === 'sameForm' ? 'underline' : c.rule === 'sharedWordsAcrossLink' ? 'mixColor' : 'strike';
-    return [{ id, rule: c.rule as TextRule, min, of: str(c.of, 40), show, label: str(c.label) || id }];
+    return [{ id, rule: c.rule as TextRule, min, of: str(c.of, 40), show, label: str(c.label) || id, by: c.by === 'form' ? 'form' : 'word' }];
   }).slice(0, TEXT_LIMITS.layers);
   const structures = list(raw.structures).flatMap((x): TextStructureKind[] => {
     const c = record(x); const id = idOf(c.id);
     return once(id) ? [{ id, type: (STRUCTURE_TYPES as readonly unknown[]).includes(c.type) ? c.type as StructureType : 'list', label: str(c.label) || id, pairLink: str(c.pairLink, 40) }] : [];
   }).slice(0, TEXT_LIMITS.structures);
   const readouts = list(raw.readouts).flatMap((x): TextReadout[] => { const c = record(x); const id = idOf(c.id); const value = str(c.value, 200); return id !== null && value !== '' ? [{ id, of: str(c.of, 40), value, label: str(c.label) || id, unit: str(c.unit, 12) }] : []; }).slice(0, 16);
-  return { unit: raw.unit === 'verse' ? 'verse' : 'word', split: raw.split !== false, categories, linkKinds, layers, structures, readouts };
+  return { unit: raw.unit === 'verse' ? 'verse' : 'word', split: raw.split !== false, categories, linkKinds, layers, structures, readouts, forms };
 }
 
 /** The text kits of a world's kits, put together (`kits.ts` calls it): the first that names an id wins. */
@@ -113,7 +131,7 @@ export function mergeTextKits(kits: readonly Record<string, unknown>[]): Record<
     for (const k of text) for (const x of list(k[key])) { const id = str(record(x).id); if (id !== '' && !out.some((y) => str(record(y).id) === id)) out.push(x); }
     return out;
   };
-  return { unit: text.find((k) => k.unit !== undefined)?.unit, split: text.every((k) => k.split !== false), categories: byId('categories'), linkKinds: byId('linkKinds'), ruleLayers: byId('ruleLayers'), structures: byId('structures'), readouts: byId('readouts') };
+  return { unit: text.find((k) => k.unit !== undefined)?.unit, split: text.every((k) => k.split !== false), categories: byId('categories'), linkKinds: byId('linkKinds'), ruleLayers: byId('ruleLayers'), structures: byId('structures'), readouts: byId('readouts'), forms: Object.assign({}, ...text.map((k) => record(k.forms)).reverse()) as Record<string, unknown> };
 }
 
 /* -- places ---------------------------------------------------------------------------------------------------------------- */
@@ -242,8 +260,10 @@ const ids = (v: unknown): string[] | null => (Array.isArray(v) ? v.map((x) => st
 /** A TEXT LAB in a world (`world.texts` with a text kit) — `null`: the world shows no texts. */
 export function readTextWorld(world: Record<string, unknown>): TextWorld | null {
   if (!Array.isArray(world.texts)) return null;
-  const kit = readTextKit(world.textKit) ?? readTextKit({});
-  if (kit === null) return null;
+  const fromKit = readTextKit(world.textKit) ?? readTextKit({});
+  if (fromKit === null) return null;
+  /* the scene's own dictionary goes before the kit's */
+  const kit: TextKit = isObject(world.forms) ? { ...fromKit, forms: new Map([...fromKit.forms, ...readForms(world.forms)]) } : fromKit;
   const problems: string[] = [];
   const absent: string[] = [];
   const texts: TextSource[] = [];
@@ -263,6 +283,11 @@ export function readTextWorld(world: Record<string, unknown>): TextWorld | null 
     if (text === undefined || span === null) { problems.push(`segments[${i}]`); continue; }
     if (segments.some((s) => s.t === text.id && s.a <= span[1] && span[0] <= s.b)) { problems.push(`segments[${i}]: overlap`); continue; }
     segments.push({ id: idOf(r.id) ?? `s${i + 1}`, t: text.id, a: span[0], b: span[1], cat: str(r.cat, 40) || null });
+  }
+  /* a line of the scene's own dictionary that meets no word of its texts: a slip of the pen */
+  if (isObject(world.forms) && absent.length === 0) {
+    const said = new Set(texts.flatMap((t) => t.verses.flatMap((v) => v.spans.map(([a, b]) => wordForm(v.text.slice(a, b))))));
+    for (const [head, forms] of Object.entries(world.forms).slice(0, TEXT_LIMITS.headwords)) if (![head, ...list(forms)].some((f) => typeof f === 'string' && said.has(wordForm(f.trim())))) problems.push(`forms.${head}`);
   }
   const bindings = list(world.structures).flatMap((raw): StructureBinding[] => { const r = record(raw); const id = idOf(r.id); return id === null ? [] : [{ id, text: str(r.text, 40), range: str(r.range, 60) }]; });
   const offer = record(world.offer);

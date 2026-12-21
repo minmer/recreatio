@@ -286,5 +286,7 @@
       "shared": "Gemeinsames Material anderer Arkusze",
       "option": "{name} · {sheet}"
     }
-  }
+  },
+  "compare": "Lernende dürfen ihre Arbeitstische vergleichen",
+  "compareSays": "Nach der Abgabe können Lernende ihren Tisch den anderen zeigen lassen, ohne Namen. Unter „Zu erledigen“ wählst du aus, was gezeigt wird."
 }

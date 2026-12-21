@@ -107,6 +107,12 @@
     "as": "Als",
     "patternLabel": "Muster",
     "where": "{t}: worin (z. B. Kapitel)",
-    "create": "Markierte Fragen anlegen"
+    "create": "Markierte Fragen anlegen",
+    "benches": "Arbeitstische, die Lernende zeigen lassen",
+    "benchesSay": "Ohne Namen. Was du ankreuzt, sehen alle in der Nachbesprechung des Arbeitsblatts (höchstens {n}).",
+    "benchShow": "Zeigen",
+    "benchAll": "Alle zeigen",
+    "benchNone": "Keinen zeigen",
+    "benchGone": "Die Aufgabe hat sich geändert; dieser Tisch passt nicht mehr dazu."
   }
 }

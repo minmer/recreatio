@@ -266,5 +266,18 @@
     "workshopSays": "The whole box, no goal, nothing graded: try what you like. Your worksheet stays as it is.",
     "open": "Open the workshop",
     "close": "Close the workshop"
+  },
+  "others": {
+    "title": "What others built",
+    "says": "Without names. Tap one to see it beside yours.",
+    "one": "Someone else’s, {n}",
+    "ask": "Show your bench to the other learners? No name is sent; what you wrote in it can be read. The teacher chooses what is shown.",
+    "given": "You let your bench be shown, without your name.",
+    "offer": "Show mine",
+    "newer": "Show the present state",
+    "withdraw": "Take it back",
+    "sent": "Sent. The teacher chooses what is shown.",
+    "taken": "Taken back. If it was already shown, it disappears when the teacher next opens “To do”.",
+    "closed": "The authors of this base do not take results yet."
   }
 }

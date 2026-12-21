@@ -581,7 +581,8 @@
     "episode": "Episode",
     "worksheet": "Arbeitsblatt",
     "classsession": "Unterrichtsstunde",
-    "kit": "Szenen-Kit"
+    "kit": "Szenen-Kit",
+    "benchshow": "Gezeigte Arbeitstische einer Nachbesprechung"
   },
   "questionGroup": {
     "write": "Du schreibst die Antwort",

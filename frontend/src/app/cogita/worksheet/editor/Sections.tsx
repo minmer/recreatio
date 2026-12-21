@@ -38,6 +38,8 @@ export function GeneralFields({ ws, onChange }: { ws: Workspace; onChange: (patc
       </fieldset>
       <label className="wk-field"><span>{t('cogitaWorksheet.edit.story')}</span><textarea rows={3} value={ws.story ?? ''} onChange={(e) => onChange({ story: opt(e.target.value) } as Partial<Workspace>)} /></label>
       <DataRows data={ws.data} legend={t('cogitaWorksheet.data.heading')} onChange={(data) => onChange({ data })} />
+      <label className="ws-check"><input type="checkbox" checked={ws.compare === true} onChange={(e) => onChange({ compare: e.target.checked ? true : undefined } as Partial<Workspace>)} data-worksheet-compare="" />{t('cogitaWorkspaceEditor.compare')}</label>
+      <small className="cg-muted">{t('cogitaWorkspaceEditor.compareSays')}</small>
     </div>
   );
 }

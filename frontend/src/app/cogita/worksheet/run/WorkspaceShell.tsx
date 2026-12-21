@@ -25,6 +25,8 @@ import { mergePosition, type FlowPosition, type Learner } from '../../learn';
 import { worksheetJson, type Worksheet } from '../../layers/layers';
 import type { CogitaLibrary } from '../../store';
 import { useCtx } from '../../ui';
+import { BenchKeeper } from '../../benchStore';
+import { benchWho } from '../../InteractiveAnswer';
 import { briefOf, readWorkspace, resourcesOf, type Workspace } from '../../workspace/workspace';
 import { resourceAvailability, type Availability } from '../../workspace/workspaceGraph';
 import { readWorkspaceState, workspaceProgress, WORKSPACE_POSITION } from '../../workspace/workspaceState';
@@ -102,7 +104,7 @@ function useOpenStore(ws: string, library: string, learner: Learner | null, keep
 
 export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose, backLabel, at: routed, onAt }: WorkspaceShellProps) {
   const t = useT();
-  const { lib } = useCtx();
+  const { lib, who, seat } = useCtx();
   /* In einer Bühne (Wybór nauki) oder auf der Leinwand der Zajęcia hat das Fenster schon sein „‹" — hier keines mehr. */
   const framed = useContext(InFullFrame);
   const ws = useMemo(() => workspaceOf(lib, worksheet), [lib, lib.revision, worksheet]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -179,7 +181,7 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
   const resAvail = ignoreLocks ? NONE : resourceAvailability(ws, state.done);
 
   return (
-    <OpenStoreContext.Provider value={store}>
+    <OpenStoreContext.Provider value={store}><BenchKeeper learner={keep ? learner : null} who={benchWho(who?.accountId ?? seat ?? '')} shown={mode !== 'learn'}>
       <div ref={shell} className="ws-run wsp-shell" data-worksheet-run={ws.id} data-worksheet-mode={mode} data-worksheet-finished={progress.finished || undefined}
         data-wsp-tab={tab} data-wsp-tabs={tabs.join(',')} data-wsp-extended={ws.extended || undefined} data-wsp-framed={framed || undefined}>
         {/* Was rollt; die Leiste der Reiter steht darunter — sie liegt nie über dem Inhalt (workspace.css). */}
@@ -227,6 +229,6 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
           </nav>
         )}
       </div>
-    </OpenStoreContext.Provider>
+    </BenchKeeper></OpenStoreContext.Provider>
   );
 }

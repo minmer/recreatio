@@ -144,6 +144,7 @@ AiAccessChecks.Run(Check);
 OriginGuardChecks.Run(Check);
 await TextObjectChecks.RunAsync(Check);
 TextWordChecks.Run(Check);
+await TextWordChecks.LabAsync(Check);
 WorkMcpChecks.Run(Check);
 SermonMcpChecks.Run(Check);
 SchemeChecks.Run(Check);
