@@ -762,7 +762,8 @@ export function useBench(o: UseBenchOptions): BenchController {
       return [{ name, tool, ok: can.ok, why: can.why }];
     });
     const head = values[0];
-    const chip = sel.length > 1 ? t('bench.props.several', { name: words, count: sel.length - 1 }) : head === undefined || head.value === '' ? words : `${words} · ${head.value}`;
+    /* the first value, unless the words already say it (a line of a program is its words) */
+    const chip = sel.length > 1 ? t('bench.props.several', { name: words, count: sel.length - 1 }) : head === undefined || head.value === '' || words.includes(head.value) ? words : `${words} · ${head.value}`;
     return { chip, values: sel.length > 1 ? [] : values, options, count: sel.length };
   }, [t]); // eslint-disable-line react-hooks/exhaustive-deps
 

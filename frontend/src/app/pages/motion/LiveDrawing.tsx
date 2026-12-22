@@ -784,6 +784,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     if (waysLine !== null) {
       drawWays = () => {
         if (waysTop === null || scene === null) return;
+        /* the station that has the keyboard keeps it when the stations are drawn anew */
+        const focused = document.activeElement instanceof Element && waysTop.contains(document.activeElement) ? document.activeElement.getAttribute('data-station') : null;
         while (waysLine.firstChild !== null) waysLine.firstChild.remove();
         while (waysTop.firstChild !== null) waysTop.firstChild.remove();
         const s = mapping(view).s || 1;
@@ -815,7 +817,9 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
             const cy = k === 0 ? b.y - r * 0.15 : b.y + b.h + r * 0.15;
             const label = way.labels[id];
             const g = make('g', {
-              class: `sc-station is-${side}${playedWay?.id === way.id && shownStep === i ? ' is-now' : ''}`, 'data-station': `${way.id}|${i}`, role: 'button', tabindex: '-1',
+              class: `sc-station is-${side}${playedWay?.id === way.id && shownStep === i ? ' is-now' : ''}`, 'data-station': `${way.id}|${i}`,
+              /* the stations of the way played are steps to go to (by keyboard too); the others only say where the way goes */
+              ...(playedWay?.id === way.id && !still ? { role: 'button', tabindex: '0' } : { role: 'img' }),
               'aria-label': tIn(lang, 'sceneBoard.station', { n: i + 1, way: way.name === '' ? way.id : way.name, what: world?.get(id) === undefined ? id : world.title(world.get(id)!) })
             }, waysTop);
             make('circle', { cx, cy, r }, g);
@@ -827,6 +831,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
             }
           });
         });
+        if (focused !== null) waysTop.querySelector<SVGElement>(`[data-station="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
       };
     }
 
@@ -1936,6 +1941,9 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     /** Mit der Tastatur: Pfeile bewegen einen Griff (ein Ding), Eingabe und Leertaste drücken, Entf entfernt, Strg+Z nimmt zurück. */
     const onKey = (event: KeyboardEvent) => {
       if (objMode) { objKey(event); return; }
+      /* 2026-12-23 — a station of the way played: Enter goes there */
+      const station = closest(event.target, '[data-station]');
+      if (station !== null && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); event.stopPropagation(); tapStation(station.getAttribute('data-station') ?? ''); return; }
       if (locked) return;
       if (world !== null && (event.ctrlKey || event.metaKey) && !event.altKey && (event.key === 'z' || event.key === 'Z' || event.key === 'y' || event.key === 'Y')) {
         const field = event.target instanceof HTMLElement && (event.target.tagName === 'TEXTAREA' || (event.target.tagName === 'INPUT' && (event.target as HTMLInputElement).type === 'number'));

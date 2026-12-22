@@ -35,6 +35,9 @@ export function deliveryNames(deliveries: readonly LibEntry[], t: T): Map<string
 /** Text of a point for a line (its own words, short). */
 export const pointWords = (row: PointRow | undefined): string => (row === undefined ? '' : (row.point.short || plainText(row.point.text)).replace(/\s+/g, ' ').trim());
 
+/** The deliveries that say anything about the plan (coverage); the others get no cells. */
+const markedOf = (dels: readonly DeliveryAt[]): Set<string> => new Set(dels.filter((d) => d.coverage.size > 0 || d.stretches.length > 0).map((d) => d.delivery.id));
+
 /** A click on a paragraph that is not on a link or button inside it. */
 const plainClick = (e: MouseEvent): boolean => !(e.target instanceof Element && e.target.closest('a, button, input, select, textarea, summary') !== null);
 
@@ -101,6 +104,7 @@ export function PlanView({ rows, dels, names, chosen, onPoint, drawPoint, empty 
   const bus = usePlayerBus();
   const loaded = dels.find((d) => d.delivery.id === now.delivery);
   const speaking = now.playing || now.seconds > 0 ? pointNow(loaded, now.seconds) : null;
+  const marked = markedOf(dels);
   const list = useRef<HTMLOListElement | null>(null);
   useEffect(() => {
     if (chosen === null) return;
@@ -118,7 +122,7 @@ export function PlanView({ rows, dels, names, chosen, onPoint, drawPoint, empty 
   };
   return (
     <div className="sm-pg-planview" data-sermon-part="plan-view">
-      {dels.length > 0 && <p className="sm-pg-legend">{t('sermonPage.plan.legend')}</p>}
+      {marked.size > 0 && <p className="sm-pg-legend">{t('sermonPage.plan.legend')}</p>}
       <ol className="sm-pg-plan" ref={list}>
         {rows.map((row) => {
           const id = row.point.id;
@@ -134,9 +138,9 @@ export function PlanView({ rows, dels, names, chosen, onPoint, drawPoint, empty 
                   {row.point.skipped && <span className="sm-pg-kind is-skipped">{t('sermonPage.plan.skipped')}</span>}
                   {drawPoint(row)}
                 </div>
-                {dels.length > 0 && !row.point.skipped && row.point.kind !== 'block' && (
+                {marked.size > 0 && !row.point.skipped && row.point.kind !== 'block' && (
                   <ul className="sm-pg-cells" aria-label={t('sermonPage.plan.cells')}>
-                    {row.cells.map((cell) => {
+                    {row.cells.filter((c) => marked.has(c.delivery)).map((cell) => {
                       const name = names.get(cell.delivery) ?? '';
                       const s = cell.stretch;
                       if (s !== null) {
@@ -334,6 +338,7 @@ export function PointPanel({ row, dels, names, art, notes, block, onClose }: {
   const t = useT();
   const bus = usePlayerBus();
   const paragraphs = art === null ? [] : art.chunks.filter((c) => !c.heading && c.point === row.point.id).map((c) => plainText(c.markup).replace(/\s+/g, ' ').trim()).filter((p) => p !== '');
+  const marked = markedOf(dels);
   const kindName = (kind: string) => IMPROVE_KINDS.find((k) => k.value === kind)?.label ?? kind;
   return (
     <aside className="sm-pg-panel" aria-label={t('sermonPage.panel.label')} data-sermon-panel={row.point.id}>
@@ -341,9 +346,9 @@ export function PointPanel({ row, dels, names, art, notes, block, onClose }: {
         <h3 className="sm-pg-panel-title"><span className="sm-pg-mark-no">{row.number}</span> {pointWords(row)}</h3>
         <button type="button" className="wk-link-btn" onClick={onClose}>{t('sermonPage.panel.close')}</button>
       </header>
-      {dels.length > 0 && (
+      {marked.size > 0 && (
         <ul className="sm-pg-panel-said">
-          {row.cells.map((cell) => {
+          {row.cells.filter((c) => marked.has(c.delivery)).map((cell) => {
             const d = dels.find((x) => x.delivery.id === cell.delivery);
             const s = cell.stretch;
             return (
