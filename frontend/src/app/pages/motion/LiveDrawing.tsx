@@ -1508,6 +1508,12 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         if (!hostSaid.current.controlled) setSceneStep(i);
       }
     };
+    /** A thing stands where it was let go: the host hears where (the scene's units, rounded). */
+    const pinned = (id: string) => {
+      const t = world?.get(id);
+      if (t === undefined || t.ends !== null || t.place !== null) return;
+      hostSaid.current.onPin?.(id, { x: Math.round(toNum(t.env.x) * 10) / 10, y: Math.round(toNum(t.env.y) * 10) / 10 });
+    };
     const onDown = (event: PointerEvent) => {
       if (event.button > 0) return;
       const station = closest(event.target, '[data-station]');
@@ -1871,7 +1877,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     };
 
     const onWheel = (event: WheelEvent) => {
-      if (onBench && scene !== null && (event.ctrlKey || event.metaKey)) { event.preventDefault(); zoomScene(Math.exp(-event.deltaY * 0.0025), event.clientX, event.clientY); return; }
+      if (views && scene !== null && (event.ctrlKey || event.metaKey)) { event.preventDefault(); zoomScene(Math.exp(-event.deltaY * 0.0025), event.clientX, event.clientY); return; }
       /* 2026-12-22 (WB-SCENE) — an object of the new workbench scrolls by itself while it is zoomed in */
       if (objMode && zoomed()) { event.preventDefault(); panScene(-event.deltaX, -event.deltaY); return; }
       const cam = closest(event.target, '[data-cam]') ?? (built.cameras.length === 1 ? closest(event.target, '[data-thing]') : null);
@@ -1997,6 +2003,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         const dy = event.key === 'ArrowUp' ? up : event.key === 'ArrowDown' ? -up : 0;
         if (shop?.gestureStart()) shop?.dragThing(t, toNum(t.env.x) + dx * step, toNum(t.env.y) + dy * step);
         changedWorld();
+        pinned(t.id);
         return;
       }
       if (event.target === root && (event.key === 'Enter' || event.key === ' ') && heldRef.current !== null && heldOf(heldRef.current)?.what !== 'card') { event.preventDefault(); event.stopPropagation(); layByKey(null); return; }
@@ -2041,9 +2048,9 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     const onTouchStart = (event: TouchEvent) => {
       /* an object of the new workbench scrolls and zooms by itself: the page never moves under it */
       if (objMode) { if (event.cancelable) event.preventDefault(); return; }
-      if (locked || !event.cancelable) return;
-      const hold = closest(event.target, '[data-thing], [data-drag], [data-slot], [data-field]') !== null || heldRef.current !== null
-        || (onBench && scene !== null && (event.touches.length > 1 || zoomed() || (connecting && modeRef.current === 'connect')))
+      if ((locked && !roaming) || !event.cancelable) return;
+      const hold = closest(event.target, '[data-thing], [data-drag], [data-slot], [data-field], [data-station]') !== null || heldRef.current !== null
+        || (views && scene !== null && (event.touches.length > 1 || zoomed() || (connecting && modeRef.current === 'connect')))
         || (closest(event.target, '[data-cam]') !== null && (event.touches.length > 1 || built.cameras.some((c) => c.at.z > 1.001)));
       if (hold) event.preventDefault();
     };
