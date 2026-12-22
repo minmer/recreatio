@@ -420,7 +420,8 @@
         "title": "Die Zeichenerklärung",
         "text": "Die Taste ? erklärt jedes Zeichen auf der Karte. Öffne sie, wenn du nicht sicher bist, was du siehst."
       }
-    }
+    },
+    "arrow": "Hier ist die Führung durch die Karte."
   },
   "full": {
     "title": "Ganz erobern: {name}",

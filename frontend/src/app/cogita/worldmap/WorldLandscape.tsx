@@ -47,6 +47,8 @@ import { ReadingList } from '../ReadingList';
 import { missedUnits, type ReadAnswer } from '../toReadList';
 import { flightsOf, PLAY_AFTER_MS, WorldFlight, type Flight } from './WorldFlight';
 import { inviteWanted, WorldInvite } from './WorldInvite';
+import { arrowGone, arrowWanted, keepArrowGone, leftSomething } from './regions/tourArrow';
+import { tourSeen } from './regions/tourSeen';
 import { useRunFit } from './wmRunFit';
 import { NavPanel, stepText, type PanelActions, type PanelCtx, homeRepeatPool, keptRepeatAt } from './WorldPanels';
 import type { PlayEvent } from './WorldPillars';
@@ -1094,8 +1096,17 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   ]);
   /* Was ein Modus unterdrückt, endet: die Frage nach Vollbild oder Seite. */
   useEffect(() => { if (mm.suppress.invite) setInvite(false); }, [mm.suppress.invite]);
-  /* The map tour starts by itself once per world on this device, when nothing else has the map. */
-  const tourAuto = learner !== null && rgData !== null && onPick === null && !invite && !sel.active && !following && !leadingNow && pathMode !== 'lesson' && running === null && !mm.suppress.tour && gateOpen;
+  /*
+    2026-12-22 (owner's order, part A) — the map tour never starts by itself; it stands in the house. A NEW person (nothing of theirs in
+    this world: no answer, run, position, value — account, link or device) sees an arrow to the house until they touch it or begin
+    something (`regions/tourArrow.ts`). Never while a class is led or followed, a lesson path runs, or something else has the map.
+  */
+  const [arrowOff, setArrowOff] = useState(() => arrowGone(lib.libraryId));
+  const arrowBusy = rgData === null || onPick !== null || invite || sel.active || following || leadingNow || pathMode === 'lesson' || running !== null || mm.suppress.tour || !gateOpen;
+  const houseArrow = !arrowOff && arrowWanted({ left: leftSomething(progress), loading: learnerLoading != null && (learnerLoading.total === null || learnerLoading.done < learnerLoading.total), hasLearner: learner !== null, tourSeen: tourSeen(scope), arrowGone: false, busy: arrowBusy });
+  const arrowAway = useCallback(() => { keepArrowGone(lib.libraryId); setArrowOff(true); }, [lib.libraryId]);
+  /* the first thing begun takes the arrow away for good */
+  useEffect(() => { if (!arrowOff && running !== null && learner !== null) arrowAway(); }, [running, arrowOff, learner, arrowAway]);
 
   useEffect(() => { if (running === null) setLoadRun(false); }, [running]);
   /* -- 2026-12-19 — what can be done while the world loads (only with its data there; nothing that needs the drawn map) ---------- */
@@ -1246,7 +1257,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
         <div className="cg-wm-mapwrap">
           {rgData === null
             ? <p className="cg-ls-busy" role="status" data-world-map-failed="">{t('cogitaWorld.map.failed')}</p>
-            : <MapView ref={mapRef} data={rgData} model={model} play={playHost} world={world} lines={lines} state={state} t={t} nameOf={nameOf} lineColour={colours} pillarWidth={pillarWidth} heightScale={heightScale} worldName={baseName} buttons={towerButtons} tour={{ auto: tourAuto, seenKey: scope }} canLearn={learner !== null} act={act}
+            : <MapView ref={mapRef} data={rgData} model={model} play={playHost} world={world} lines={lines} state={state} t={t} nameOf={nameOf} lineColour={colours} pillarWidth={pillarWidth} heightScale={heightScale} worldName={baseName} buttons={towerButtons} tour={{ arrow: houseArrow, seenKey: scope, onArrowGone: arrowAway }} canLearn={learner !== null} act={act}
               explore={learner === null ? null : startExplore} goal={mm.draw.goal ?? null} levels={eff.levels} mapCheck={mapCheck} storyAt={rgStoryAt} under={mm.draw.under ?? null}
               routeLink={(to, id, lesson) => (lesson ? (to === 'self' ? href('zajecia', id, 'sam') : href('zajecia', id)) : to === 'self' ? href('odcinki', id) : null)} teacher={writes} cardTime={(k) => cardByKey.get(k)?.time ?? 1}
               compact={compact} full={full !== null} following={mm.camera.following} follow={mm.camera.follow} {...(mm.camera.onCamera === undefined ? {} : { onCamera: mm.camera.onCamera })}

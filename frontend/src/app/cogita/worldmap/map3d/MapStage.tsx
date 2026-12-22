@@ -39,7 +39,7 @@ export interface StageHandle {
   glide(kind: 'place' | 'section', id: string): void;
   /** r8 Part 1 — how far the host's controls cover the stage's edges (CSS px): flights fit the free part, the tower's buttons stay clear. */
   setInset(inset: Inset): void;
-  spot(kind: 'place' | 'section', id: string): { readonly x: number; readonly y: number } | null;
+  spot(kind: 'place' | 'section' | 'home', id: string): { readonly x: number; readonly y: number } | null;
 }
 
 export type StageProps = Omit<PillarsProps, 'palette' | 'light' | 'onLight' | 'paused' | 'over' | 'onFit' | 'insetRef'> & {

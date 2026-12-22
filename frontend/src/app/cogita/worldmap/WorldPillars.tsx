@@ -204,7 +204,7 @@ export interface PillarsHandle {
    * 2026-11-12 — wo ein Turm (oben an seinem Schaft) oder die Mitte eines Pfades gerade im Fenster steht (Bildschirmpunkte,
    * wie getBoundingClientRect) — dorthin fliegt, was der Abschluss gebracht hat. Ausserhalb des Bildes: null.
    */
-  spot(kind: 'place' | 'section', id: string): { readonly x: number; readonly y: number } | null;
+  spot(kind: 'place' | 'section' | 'home', id: string): { readonly x: number; readonly y: number } | null;
   /** 2026-12-18 (r7, Part E) — whether this canvas holds a drawn frame now (connected, a backing store, a frame since it was last shown). */
   painted(): boolean;
   /** Draw now (the never-empty-stage guard). */
@@ -2210,7 +2210,11 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       const c = camRef.current;
       if (canvas === null || c === null || size.w === 0) return null;
       let x: number, y: number;
-      if (kind === 'place') {
+      if (kind === 'home') {
+        /* 2026-12-22 (order A) — the house */
+        if (scene.home === null) return null;
+        [x, y] = toScr(viewOf(c, size.w, size.h), scene.home.x, scene.home.y, 0);
+      } else if (kind === 'place') {
         const d = drawnRef.current.find((q) => q.id === id);
         if (d === undefined) return null;
         x = d.x; y = d.top + Math.min(14, (d.bottom - d.top) / 3);

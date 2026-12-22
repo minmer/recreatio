@@ -756,12 +756,17 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   };
 
   /** Where a tower's top or a shown lane's middle stands now (viewport px), or null. */
-  const spot = (kind: 'place' | 'section', id: string): { readonly x: number; readonly y: number } | null => {
+  const spot = (kind: 'place' | 'section' | 'home', id: string): { readonly x: number; readonly y: number } | null => {
     const m = model.current, M = mats.current, st = stage.current;
     if (m === null || M === null || st === null || status.current !== 'ready') return null;
     const now = performance.now(), amp = ampNow(now), v = vp.current;
     let p: { x: number; y: number; w: number };
-    if (kind === 'place') {
+    if (kind === 'home') {
+      /* 2026-12-22 (order A) — the house: the Start building, else the world's hub at Start */
+      const b = m.input.buildings.find((x) => x.kind === 'start') ?? m.input.hubs.find((x) => x.key === '~start');
+      if (b === undefined) return null;
+      p = projectGround(M, v, b.x, b.y, groundAt(m, b.x, b.y, amp) + TOWER_CAP);
+    } else if (kind === 'place') {
       const tw = m.towers.get(id);
       if (tw === undefined) return null;
       p = projectGround(M, v, tw.x, tw.y, groundAt(m, tw.x, tw.y, amp) + heightNow(tw, now) + TOWER_CAP);

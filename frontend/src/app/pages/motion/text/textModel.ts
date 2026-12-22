@@ -5,10 +5,12 @@
  * numbered words (`library/words.ts`).
  *
  * <code>
- *   kit    { "ref": "@x/tekst", "kind": "text", "unit": "word" | "verse", "split": true,
- *            "categories": [{ "id", "label", "color", "letter"?, "line"? }],
- *            "linkKinds":  [{ "id", "label", "color"?, "noShared"?: "aluzja? uzasadnij" }],
- *            "ruleLayers": [{ "id", "rule": "sameForm" | "sharedWordsAcrossLink" | "unlinkedWordsInTarget", "min"?, "of"?, "show": "underline" | "mixColor" | "strike", "label"?, "by"?: "form" | "word" }],
+ *   kit    { "ref": "@x/tekst", "kind": "text", "unit": "word" | "verse", "split": true, "overlap"?: false,
+ *            "categories": [{ "id", "label", "color", "letter"?, "line"?, "options"? }],
+ *            "linkKinds":  [{ "id", "label", "color"?, "noShared"?: "aluzja? uzasadnij", "options"? }],
+ *            "options":    { "mark"?: [tool names], "link"?: […], "word"?: […], "phrase"?: […], "verse"?: […] },
+ *            "ruleLayers": [{ "id", "words": "<expression over a word: it.repeats >= 2>", "show", "label"? }
+ *                           | { "id", "rule": "sameForm" | "sharedWordsAcrossLink" | "unlinkedWordsInTarget", "min"?, "of"?, "show": "underline" | "mixColor" | "strike", "label"?, "by"?: "form" | "word" }],
  *            "forms":      { "bell": ["bells", "bell's"], … }   — the dictionary: forms that count as one word (also in "world", for its texts)
  *            "structures": [{ "id", "type": "concentric" | "list", "label", "pairLink"?: "mirror" }],
  *            "readouts":   [{ "id", "of": "<structure>", "value": "wordsCovered / wordsInRange", "label"? }] }
@@ -19,6 +21,12 @@
  *
  * A text without `verses` is taken from the Library by its work and place (`textSources.ts`).
  * A segment is an ADDRESS, never copied words: a text, a place and the words in it (counted from 1, both ends counted).
+ *
+ * 2026-12-22 (workbench, order §4.3, §6.5) — a segment's `cat` is a GROUP: a category of the kit (a prepared group) or a group the
+ * learner made on the bench. Pieces of different groups may lie over each other when the kit says `"overlap": true` (or the
+ * group's `marks` kind does, on a bench); without it, today's rule: a new piece cuts the others back. A RULE LAYER is an
+ * expression over a word (`it`, see `textRun.ts` → word records); the three rules of before are presets that are written out
+ * as such expressions (`presetWords`) — their names stay valid in every kit.
  */
 
 import { isObject, record } from '../../../core/jsonKit';
@@ -27,6 +35,43 @@ import { versesHere } from './textSources';
 
 export const TEXT_RULES = ['sameForm', 'sharedWordsAcrossLink', 'unlinkedWordsInTarget'] as const;
 export type TextRule = (typeof TEXT_RULES)[number];
+
+/**
+ * THE THREE RULES OF BEFORE, AS EXPRESSIONS OVER A WORD (order §4.3, K9). `{min}` and `{of}` are the layer's own values (`{of}`:
+ * `it.kind == '<of>' && ` inside a link, nothing without `of`); `words` compares by the dictionary (`"by": "word"`, the default),
+ * `written` as written (`"by": "form"`). A word record (`textRun.ts`) has `repeats` / `repeatsWritten` (how often its word stands
+ * in its text) and `links`: per link its piece lies in `{ id, kind, n, side: 'source' | 'target', shared, sharedWritten }`
+ * (shared: the word is on the link's other side too).
+ */
+export const TEXT_RULE_PRESETS: Readonly<Record<TextRule, { readonly words: string; readonly written: string }>> = {
+  sameForm: { words: 'it.repeats >= {min}', written: 'it.repeatsWritten >= {min}' },
+  sharedWordsAcrossLink: { words: 'any(it.links, {of}it.shared)', written: 'any(it.links, {of}it.sharedWritten)' },
+  unlinkedWordsInTarget: {
+    words: "any(it.links, {of}it.side == 'target' && !it.shared) && !any(it.links, {of}it.shared)",
+    written: "any(it.links, {of}it.side == 'target' && !it.sharedWritten) && !any(it.links, {of}it.sharedWritten)"
+  }
+};
+
+/** A preset written out for one layer. */
+export function presetWords(rule: TextRule, min: number, of: string, by: 'form' | 'word'): string {
+  const p = TEXT_RULE_PRESETS[rule];
+  return (by === 'form' ? p.written : p.words).replace(/\{min\}/g, String(min)).replace(/\{of\}/g, of === '' ? '' : `it.kind == '${of}' && `);
+}
+
+/**
+ * WHAT CAN BE DONE WITH A THING OF A TEXT, when the kit says nothing (old kits): the names of the tools offered on it, in this
+ * order (order §4.2, §6.4). Bare names are tools of the bench's own kits (`bench-text`); a kit's `options` replace them.
+ */
+export const TEXT_OPTIONS_DEFAULT: Readonly<Record<TextThing, readonly string[]>> = {
+  mark: ['give', 'note', 'split', 'remove'],
+  link: ['remove'],
+  word: ['note'],
+  phrase: ['note'],
+  verse: ['note']
+};
+/** The kinds of things a text has (what `kindsAt` says): pieces of it, a mark (a group's piece), a link. */
+export const TEXT_THINGS = ['word', 'phrase', 'verse', 'mark', 'link'] as const;
+export type TextThing = (typeof TEXT_THINGS)[number];
 export const TEXT_SHOWS = ['underline', 'mixColor', 'strike'] as const;
 export type TextShow = (typeof TEXT_SHOWS)[number];
 export const TEXT_LINES = ['solid', 'double', 'dotted', 'dashed', 'wavy'] as const;
@@ -36,15 +81,31 @@ export type StructureType = (typeof STRUCTURE_TYPES)[number];
 
 export const TEXT_LIMITS = { texts: 4, verses: 200, words: 4000, categories: 12, linkKinds: 8, layers: 8, structures: 4, segments: 400, links: 120, levels: 24, note: 280, headwords: 1500, forms: 60 } as const;
 
-export interface TextCategory { readonly id: string; readonly label: string; readonly color: string; readonly letter: string; readonly line: TextLine }
-export interface TextLinkKind { readonly id: string; readonly label: string; readonly color: string; readonly noShared: string }
-export interface TextLayer { readonly id: string; readonly rule: TextRule; readonly min: number; readonly of: string; readonly show: TextShow; readonly label: string; /** Compares the words as written, or by the dictionary (`forms`). */ readonly by: 'form' | 'word' }
+export interface TextCategory { readonly id: string; readonly label: string; readonly color: string; readonly letter: string; readonly line: TextLine; /** Tools offered on its marks (null: the kit's). */ readonly options: readonly string[] | null }
+export interface TextLinkKind { readonly id: string; readonly label: string; readonly color: string; readonly noShared: string; readonly options: readonly string[] | null }
+export interface TextLayer {
+  readonly id: string;
+  /** The preset it was written with (null: its own expression). */
+  readonly rule: TextRule | null;
+  readonly min: number;
+  readonly of: string;
+  readonly show: TextShow;
+  readonly label: string;
+  /** Compares the words as written, or by the dictionary (`forms`). */
+  readonly by: 'form' | 'word';
+  /** THE RULE: an expression over a word (`it`); a word for which it is true is marked. */
+  readonly words: string;
+}
 export interface TextStructureKind { readonly id: string; readonly type: StructureType; readonly label: string; readonly pairLink: string }
 export interface TextReadout { readonly id: string; readonly of: string; readonly value: string; readonly label: string; readonly unit: string }
 
 export interface TextKit {
   readonly unit: 'word' | 'verse';
   readonly split: boolean;
+  /** May pieces of different categories lie over each other (default no: a new piece cuts the others back, as before)? */
+  readonly overlap: boolean;
+  /** The tools offered on a touched thing, by its kind (the kit's, else `TEXT_OPTIONS_DEFAULT`). */
+  readonly options: Readonly<Record<TextThing, readonly string[]>>;
   readonly categories: readonly TextCategory[];
   readonly linkKinds: readonly TextLinkKind[];
   readonly layers: readonly TextLayer[];
@@ -104,22 +165,34 @@ export function readTextKit(raw: unknown): TextKit | null {
     const c = record(x); const id = idOf(c.id);
     if (!once(id)) return [];
     const line = (TEXT_LINES as readonly unknown[]).includes(c.line) ? c.line as TextLine : TEXT_LINES[i % TEXT_LINES.length]!;
-    return [{ id, label: str(c.label) || id, color: str(c.color, 24) || 'accent', letter: (str(c.letter, 2) || LETTERS[i % 26]!).toUpperCase(), line }];
+    return [{ id, label: str(c.label) || id, color: str(c.color, 24) || 'accent', letter: (str(c.letter, 2) || LETTERS[i % 26]!).toUpperCase(), line, options: names(c.options) }];
   }).slice(0, TEXT_LIMITS.categories);
-  const linkKinds = list(raw.linkKinds).flatMap((x): TextLinkKind[] => { const c = record(x); const id = idOf(c.id); return once(id) ? [{ id, label: str(c.label) || id, color: str(c.color, 24), noShared: str(c.noShared, 80) }] : []; }).slice(0, TEXT_LIMITS.linkKinds);
+  const linkKinds = list(raw.linkKinds).flatMap((x): TextLinkKind[] => { const c = record(x); const id = idOf(c.id); return once(id) ? [{ id, label: str(c.label) || id, color: str(c.color, 24), noShared: str(c.noShared, 80), options: names(c.options) }] : []; }).slice(0, TEXT_LIMITS.linkKinds);
   const layers = list(raw.ruleLayers).flatMap((x): TextLayer[] => {
     const c = record(x); const id = idOf(c.id);
-    if (!(TEXT_RULES as readonly unknown[]).includes(c.rule) || !once(id)) return [];
+    const own = str(c.words, 400);
+    if ((own === '' && !(TEXT_RULES as readonly unknown[]).includes(c.rule)) || !once(id)) return [];
+    const rule = own === '' ? c.rule as TextRule : null;
     const min = typeof c.min === 'number' && Number.isFinite(c.min) ? Math.max(1, Math.round(c.min)) : 2;
-    const show = (TEXT_SHOWS as readonly unknown[]).includes(c.show) ? c.show as TextShow : c.rule === 'sameForm' ? 'underline' : c.rule === 'sharedWordsAcrossLink' ? 'mixColor' : 'strike';
-    return [{ id, rule: c.rule as TextRule, min, of: str(c.of, 40), show, label: str(c.label) || id, by: c.by === 'form' ? 'form' : 'word' }];
+    const show = (TEXT_SHOWS as readonly unknown[]).includes(c.show) ? c.show as TextShow : rule === 'sharedWordsAcrossLink' ? 'mixColor' : rule === 'unlinkedWordsInTarget' ? 'strike' : 'underline';
+    const by = c.by === 'form' ? 'form' : 'word';
+    const of = str(c.of, 40);
+    return [{ id, rule, min, of, show, label: str(c.label) || id, by, words: rule === null ? own : presetWords(rule, min, ID.test(of) ? of : '', by) }];
   }).slice(0, TEXT_LIMITS.layers);
   const structures = list(raw.structures).flatMap((x): TextStructureKind[] => {
     const c = record(x); const id = idOf(c.id);
     return once(id) ? [{ id, type: (STRUCTURE_TYPES as readonly unknown[]).includes(c.type) ? c.type as StructureType : 'list', label: str(c.label) || id, pairLink: str(c.pairLink, 40) }] : [];
   }).slice(0, TEXT_LIMITS.structures);
   const readouts = list(raw.readouts).flatMap((x): TextReadout[] => { const c = record(x); const id = idOf(c.id); const value = str(c.value, 200); return id !== null && value !== '' ? [{ id, of: str(c.of, 40), value, label: str(c.label) || id, unit: str(c.unit, 12) }] : []; }).slice(0, 16);
-  return { unit: raw.unit === 'verse' ? 'verse' : 'word', split: raw.split !== false, categories, linkKinds, layers, structures, readouts, forms };
+  const said = record(raw.options);
+  const options = Object.fromEntries(TEXT_THINGS.map((k) => [k, names(said[k]) ?? TEXT_OPTIONS_DEFAULT[k]])) as Record<TextThing, readonly string[]>;
+  return { unit: raw.unit === 'verse' ? 'verse' : 'word', split: raw.split !== false, overlap: raw.overlap === true, options, categories, linkKinds, layers, structures, readouts, forms };
+}
+
+/** A list of tool names (`options`): null when the kit says nothing. */
+function names(v: unknown): readonly string[] | null {
+  if (!Array.isArray(v)) return null;
+  return v.flatMap((x) => (typeof x === 'string' && x.trim() !== '' ? [x.trim().slice(0, 80)] : [])).slice(0, 16);
 }
 
 /** The text kits of a world's kits, put together (`kits.ts` calls it): the first that names an id wins. */
@@ -131,7 +204,11 @@ export function mergeTextKits(kits: readonly Record<string, unknown>[]): Record<
     for (const k of text) for (const x of list(k[key])) { const id = str(record(x).id); if (id !== '' && !out.some((y) => str(record(y).id) === id)) out.push(x); }
     return out;
   };
-  return { unit: text.find((k) => k.unit !== undefined)?.unit, split: text.every((k) => k.split !== false), categories: byId('categories'), linkKinds: byId('linkKinds'), ruleLayers: byId('ruleLayers'), structures: byId('structures'), readouts: byId('readouts'), forms: Object.assign({}, ...text.map((k) => record(k.forms)).reverse()) as Record<string, unknown> };
+  return {
+    unit: text.find((k) => k.unit !== undefined)?.unit, split: text.every((k) => k.split !== false), overlap: text.find((k) => k.overlap !== undefined)?.overlap,
+    options: Object.assign({}, ...text.map((k) => record(k.options)).reverse()) as Record<string, unknown>,
+    categories: byId('categories'), linkKinds: byId('linkKinds'), ruleLayers: byId('ruleLayers'), structures: byId('structures'), readouts: byId('readouts'), forms: Object.assign({}, ...text.map((k) => record(k.forms)).reverse()) as Record<string, unknown>
+  };
 }
 
 /* -- places ---------------------------------------------------------------------------------------------------------------- */
@@ -281,8 +358,10 @@ export function readTextWorld(world: Record<string, unknown>): TextWorld | null 
     const span = text === undefined ? null : addressWords(text, str(r.loc, 60), r.words);
     if (text !== undefined && absent.includes(text.id)) continue;
     if (text === undefined || span === null) { problems.push(`segments[${i}]`); continue; }
-    if (segments.some((s) => s.t === text.id && s.a <= span[1] && span[0] <= s.b)) { problems.push(`segments[${i}]: overlap`); continue; }
-    segments.push({ id: idOf(r.id) ?? `s${i + 1}`, t: text.id, a: span[0], b: span[1], cat: str(r.cat, 40) || null });
+    const cat = str(r.cat, 40) || null;
+    /* pieces of different categories may lie over each other where the kit allows it; a category never over itself */
+    if (segments.some((s) => s.t === text.id && s.a <= span[1] && span[0] <= s.b && (!kit.overlap || s.cat === cat || s.cat === null || cat === null))) { problems.push(`segments[${i}]: overlap`); continue; }
+    segments.push({ id: idOf(r.id) ?? `s${i + 1}`, t: text.id, a: span[0], b: span[1], cat });
   }
   /* a line of the scene's own dictionary that meets no word of its texts: a slip of the pen */
   if (isObject(world.forms) && absent.length === 0) {

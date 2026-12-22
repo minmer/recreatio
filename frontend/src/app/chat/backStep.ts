@@ -52,6 +52,33 @@ function drop(step: number): void {
   });
 }
 
+/**
+ * 2026-12-22 (die eine Bühne, `ui/stage/`) — dasselbe ohne Komponente: ein Schritt in der Geschichte, bis `release` ihn fortnimmt.
+ * Die Bühne legt einen je Ort, so sind ‹, Esc und „zurück" des Browsers derselbe Schritt.
+ */
+export function holdBackStep(onClose: () => void): { readonly step: number; readonly release: () => void } {
+  if (typeof window === 'undefined') return { step: 0, release: () => undefined };
+  listen();
+  const step = ++made;
+  window.history.pushState({ ...(window.history.state as object | null), chStep: step }, '');
+  steps.push(step);
+  closers.set(step, onClose);
+  let done = false;
+  return { step, release: () => { if (done) return; done = true; closers.delete(step); drop(step); } };
+}
+
+/** 2026-12-22 — wie viele Schritte über `step` liegen (ein offenes Feld über einem Ort der Bühne): ‹ und Esc nehmen erst sie. */
+export function stepsAbove(step: number): number {
+  const i = steps.indexOf(step);
+  return i < 0 ? 0 : steps.length - 1 - i;
+}
+
+/** 2026-12-22 — einen Schritt zurück, als wäre „zurück" des Browsers gedrückt (schliesst das Oberste). */
+export function backOne(): void {
+  if (typeof window === 'undefined' || steps.length === 0) return;
+  window.history.back();
+}
+
 /** Solange die Komponente steht, schliesst „zurück" sie (`onClose`) — und nur sie. */
 export function useBackStep(onClose: () => void): void {
   const close = useRef(onClose);

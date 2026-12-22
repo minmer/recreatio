@@ -464,7 +464,8 @@
         "title": "Objaśnienie znaków",
         "text": "Przycisk ? objaśnia każdy znak na mapie. Otwórz go, gdy nie wiesz, na co patrzysz."
       }
-    }
+    },
+    "arrow": "Tu jest przewodnik po mapie."
   },
   "full": {
     "title": "Zdobądź w pełni: {name}",

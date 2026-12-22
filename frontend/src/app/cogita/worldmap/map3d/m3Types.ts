@@ -403,7 +403,7 @@ export interface Map3DHandle {
    * r7 phase 2 — where a tower (its top) or a lane (its middle) stands on the screen now, in viewport px (getBoundingClientRect);
    * null when it is outside the picture or unknown.
    */
-  spot(kind: 'place' | 'section', id: string): { readonly x: number; readonly y: number } | null;
+  spot(kind: 'place' | 'section' | 'home', id: string): { readonly x: number; readonly y: number } | null;
   /** Fly to a tower (with its neighbourhood `r` world units around it) — the guided way's glide. */
   glideTo(x: number, y: number, r: number): void;
 }

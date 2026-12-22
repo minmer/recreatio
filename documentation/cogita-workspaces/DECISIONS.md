@@ -471,3 +471,34 @@ L19. **`uses` on a question item** (optional): ids from the task's `uses`; when 
     `readContent`/`contentJson` (written only when non-empty — old documents export unchanged); shared `@sheet#id` there are fetched
     like any; an id naming nothing is `workspace.materialUnknown`. Format text `s25Labs` (3 languages), `guide-workspaces` §17,
     regenerated `ksiazka-AI.md`, `ImportFormats.json`, `ImportCheck.js`/`.locales.json`; `AiMcp.WorldChecks.cs` wording.
+
+
+## Workbench order (WORKBENCH-ORDER.md, 2026-12-22)
+
+### WB-0-1
+The mark that the arrow to the house is gone lives per world on the device (memory, storage and a cookie, like the tour's seen mark),
+because a person without account or link has nothing else to keep it in, and the order says it never comes back.
+
+### WB-0-2
+Whether a person has left anything is read from the learner's progress already loaded for the map (answers, runs, positions, values);
+while it is still loading there is no arrow, because an arrow that appears and vanishes again would be worse than one shown a moment later.
+
+### WB-0-3
+The sketch `labor-ruine-10-etappen.svg` did not arrive with the order, so the ruin stages are drawn from the table of C.8 and an own
+sketch is placed in `documentation/world-map/` under that name; the owner can replace it and the model follows the table, not the file.
+
+### WB-0-4
+A laboratory without bench kits falls back to the original kits of its scene (`originals`), because old laboratories must keep working and
+nothing a learner has built may be lost.
+
+### WB-FRAME-1 — `ObjectViewProps.onDirect` (new, optional) and the meaning of `onFollow`
+
+`benchTypes.ts` got one optional prop: `onDirect(change)` — a change the object's own gesture makes (a handle of a mark pulled) goes through the bench, which takes the snapshots before, calls `change` and makes it ONE entry of undo; otherwise such a gesture could not be undone (T10). `onFollow(at)` is now documented as: `at` is the address of the OTHER end of the tapped link; the bench reveals it in its object and lays that object beside when it lies on the shelf (S2).
+
+### WB-FRAME-2 — the entries the bench fills in itself (`each`) are tools of one basic step
+
+`{ "each": "groups" }` gives one entry per group whose tool is `{ "do": [{ "mark": "a", "in": "group" }], "on": <the mark kind's takes>, "keep": true }` with the choice `group` bound to the group's id; `linkKinds` → `connect ["a","b"] as "kind"` (`with: []`), `stock` → `insert "item" at "a"`, `layers` → `show layer "layer"` (runs at once, no hand). They are written as data in `bench/ui/trayModel.ts` and run by the same runner as every kit tool, so the frame never needs to know what a group, a link or a part is. A tray entry goes into the hand when its tool has `on` or `with` (or is an `each` entry other than layers); a tool with neither runs at once on the bench.
+
+### WB-FRAME-3 — how the bench reads `show`
+
+`show: "only"` with `what` naming a group (a choice or a bound name) shows only that group (the same again switches it off); `show: "all"` switches "only" off and, when `what` names places (a `find` result), makes them the FOUND places one can step through (‹ ›) — that is how a Find tool shows its hits (G7); `show: "layer"` toggles the layer named by `what`; `show: "zoom"` sets the zoom level (0–2) of the touched thing's object to the value `what` names. None of them is stored or undone.

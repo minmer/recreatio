@@ -1,0 +1,93 @@
+{
+  "ref": "bench-base",
+  "name": { "en": "Workbench: the base", "de": "Werkbank: die Grundlage", "pl": "Stół roboczy: podstawa" },
+  "version": "2026-12-22",
+  "about": {
+    "en": "What every workbench has: the categories Group, Connect, Beside and Note, the tools of every object, a kind of mark made by the learner, and the defaults that are a matter of taste.",
+    "de": "Was jede Werkbank hat: die Kategorien Gruppieren, Verbinden, Daneben und Notieren, die Werkzeuge jedes Gegenstands, eine Art Markierung, die der Lernende anlegt, und die Vorgaben, die Geschmackssache sind.",
+    "pl": "To, co ma każdy stół roboczy: kategorie Grupuj, Połącz, Obok i Notuj, narzędzia każdego przedmiotu, rodzaj zaznaczenia tworzony przez uczącego się oraz ustawienia, które są kwestią gustu."
+  },
+  "defaults": {
+    "trayMax": 0.4,
+    "groupsMax": 12,
+    "fit": 0.6,
+    "slack": 2,
+    "closeShare": 0.5,
+    "help": ["place", "find", "hint", "show"],
+    "searchAllFrom": 25,
+    "searchFrom": 12,
+    "offerHelpAfter": 3,
+    "objectMin": 0.5,
+    "objectMinCalc": 0.3333,
+    "optionsShown": 4,
+    "colors": ["v1", "v2", "v3", "v4", "v5", "v6", "accent", "info", "ok", "warn", "danger", "muted"]
+  },
+  "fallback": { "text": "bench-text", "scene": "bench-scene", "program": "bench-program" },
+  "kits": [
+    {
+      "kind": "tools",
+      "tools": [
+        { "id": "markIn", "label": { "en": "Mark", "de": "Markieren", "pl": "Zaznacz" }, "icon": "mark",
+          "on": ["word", "phrase", "verse", "mark", "part", "line"],
+          "ask": [{ "name": "who", "label": { "en": "Which group?", "de": "Welche Gruppe?", "pl": "Która grupa?" }, "choose": "groups", "new": true }],
+          "do": [{ "mark": "a", "in": "who" }] },
+        { "id": "give", "label": { "en": "Give to someone else", "de": "Jemand anderem zuordnen", "pl": "Przypisz komu innemu" }, "icon": "swap",
+          "on": ["mark"],
+          "ask": [{ "name": "who", "label": { "en": "To whom?", "de": "Wem?", "pl": "Komu?" }, "choose": "groups", "new": true }],
+          "do": [{ "mark": "a", "in": "who" }, { "remove": "a" }],
+          "say": { "en": "Given to someone else.", "de": "Jemand anderem zugeordnet.", "pl": "Przypisano komu innemu." } },
+        { "id": "noteOn", "label": { "en": "Note", "de": "Notiz", "pl": "Notatka" }, "icon": "note",
+          "on": ["*"],
+          "ask": [{ "name": "text", "label": { "en": "Your note", "de": "Deine Notiz", "pl": "Twoja notatka" }, "text": true }],
+          "do": [{ "write": "a", "text": "text" }] },
+        { "id": "notebook", "label": { "en": "Into the notebook", "de": "Ins Heft", "pl": "Do zeszytu" }, "icon": "book",
+          "ask": [{ "name": "text", "label": { "en": "What do you write down?", "de": "Was schreibst du auf?", "pl": "Co zapisujesz?" }, "text": true }],
+          "do": [{ "take": "text" }] },
+        { "id": "remove", "label": { "en": "Remove", "de": "Entfernen", "pl": "Usuń" }, "icon": "trash",
+          "on": ["mark", "link", "line"],
+          "do": [{ "remove": "a" }] },
+        { "id": "only", "label": { "en": "Only this one", "de": "Nur diese", "pl": "Tylko ta" }, "icon": "eye",
+          "ask": [{ "name": "who", "label": { "en": "Which group?", "de": "Welche Gruppe?", "pl": "Która grupa?" }, "choose": "groups" }],
+          "do": [{ "show": "only", "what": "who" }] },
+        { "id": "all", "label": { "en": "Show all", "de": "Alle zeigen", "pl": "Pokaż wszystkie" }, "icon": "eye",
+          "do": [{ "show": "all" }] },
+        { "id": "check", "label": { "en": "Check", "de": "Prüfen", "pl": "Sprawdź" }, "icon": "check",
+          "do": [{ "check": true }] },
+        { "id": "connect", "label": { "en": "Connect", "de": "Verbinden", "pl": "Połącz" }, "icon": "link",
+          "on": ["word", "phrase", "verse", "mark", "part", "port", "line"], "with": ["word", "phrase", "verse", "mark", "part", "port", "line"],
+          "ask": [{ "name": "kind", "label": { "en": "What kind of link?", "de": "Welche Art Verbindung?", "pl": "Jaki rodzaj połączenia?" }, "choose": "linkKinds" }],
+          "do": [{ "connect": ["a", "b"], "as": "kind" }] },
+        { "id": "open", "label": { "en": "Lay beside", "de": "Danebenlegen", "pl": "Połóż obok" }, "icon": "split",
+          "ask": [{ "name": "what", "label": { "en": "What?", "de": "Was?", "pl": "Co?" }, "choose": "shelf" }],
+          "do": [{ "open": "what" }] },
+        { "id": "calculator", "label": { "en": "Calculator", "de": "Rechner", "pl": "Kalkulator" }, "icon": "calc",
+          "do": [{ "calculate": true }] }
+      ]
+    },
+    {
+      "kind": "marks",
+      "marks": [
+        { "id": "group", "label": { "en": "Group", "de": "Gruppe", "pl": "Grupa" },
+          "takes": ["word", "phrase", "verse", "mark", "part", "line"], "look": { "fill": true, "badge": "letter" },
+          "named": "learner", "overlap": true, "max": 12, "options": ["give", "noteOn", "remove"] }
+      ]
+    },
+    {
+      "kind": "toolbox",
+      "categories": [
+        { "id": "group", "label": { "en": "Group", "de": "Gruppieren", "pl": "Grupuj" }, "icon": "group",
+          "nodes": [{ "each": "groups", "tool": "markIn" }, { "new": "group", "tool": "markIn" }, "only", "all", "check"] },
+        { "id": "connect", "label": { "en": "Connect", "de": "Verbinden", "pl": "Połącz" }, "icon": "link",
+          "nodes": [{ "each": "linkKinds", "tool": "connect" }] },
+        { "id": "beside", "label": { "en": "Beside", "de": "Daneben", "pl": "Obok" }, "icon": "split",
+          "nodes": ["open"] },
+        { "id": "note", "label": { "en": "Note", "de": "Notieren", "pl": "Notuj" }, "icon": "note",
+          "nodes": ["noteOn", "notebook"] }
+      ]
+    }
+  ],
+  "trials": [
+    { "name": { "en": "A mark goes into a new group and comes back with undo", "de": "Eine Markierung kommt in eine neue Gruppe und mit Rückgängig zurück", "pl": "Zaznaczenie trafia do nowej grupy i wraca przy cofnięciu" },
+      "on": "any", "do": [{ "tool": "markIn", "new": "who" }], "undo": true, "expect": "len(groups()) >= 1" }
+  ]
+}

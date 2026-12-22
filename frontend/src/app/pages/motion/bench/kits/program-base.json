@@ -1,0 +1,99 @@
+{
+  "ref": "program-base",
+  "kind": "program",
+  "version": 1,
+  "name": { "en": "Program: the original statements", "de": "Programm: die ursprünglichen Bausteine", "pl": "Program: podstawowe bloki" },
+  "about": {
+    "en": "The lines a program can have. A place in braces is chosen by tapping; a target is a value of a part of the scene or an entry of the table.",
+    "de": "Die Zeilen, die ein Programm haben kann. Eine Stelle in Klammern wird durch Tippen gewählt; ein Ziel ist ein Wert eines Teils der Szene oder ein Eintrag der Tabelle.",
+    "pl": "Wiersze, które może mieć program. Miejsce w nawiasach wybiera się stuknięciem; cel to wartość części sceny albo pozycja tabeli."
+  },
+  "statements": [
+    {
+      "id": "set",
+      "label": { "en": "set … to …", "de": "setze … auf …", "pl": "ustaw … na …" },
+      "words": { "en": "set {target} to {value}", "de": "setze {target} auf {value}", "pl": "ustaw {target} na {value}" },
+      "icon": "edit",
+      "ask": [
+        { "name": "target", "label": { "en": "What", "de": "Was", "pl": "Co" }, "choose": "targets" },
+        { "name": "value", "label": { "en": "Value", "de": "Wert", "pl": "Wartość" }, "choose": "values", "of": "target" }
+      ],
+      "do": [{ "set": "target", "to": "value" }]
+    },
+    {
+      "id": "wait",
+      "label": { "en": "wait … s", "de": "warte … s", "pl": "czekaj … s" },
+      "words": { "en": "wait {s} s", "de": "warte {s} s", "pl": "czekaj {s} s" },
+      "icon": "clock",
+      "ask": [{ "name": "s", "label": { "en": "Seconds", "de": "Sekunden", "pl": "Sekundy" }, "number": true, "unit": "s", "min": 0, "max": 600, "step": 0.5, "value": 1 }],
+      "do": [{ "wait": "s" }]
+    },
+    {
+      "id": "until",
+      "label": { "en": "wait until … is …", "de": "warte, bis … … ist", "pl": "czekaj, aż … będzie …" },
+      "words": { "en": "wait until {target} is {value}", "de": "warte, bis {target} {value} ist", "pl": "czekaj, aż {target} będzie {value}" },
+      "icon": "pause",
+      "ask": [
+        { "name": "target", "label": { "en": "What", "de": "Was", "pl": "Co" }, "choose": "targets" },
+        { "name": "value", "label": { "en": "Value", "de": "Wert", "pl": "Wartość" }, "choose": "values", "of": "target" }
+      ],
+      "do": [{ "until": "target == value" }]
+    },
+    {
+      "id": "repeat",
+      "label": { "en": "repeat … times", "de": "wiederhole … mal", "pl": "powtórz … razy" },
+      "words": { "en": "repeat {n} times", "de": "wiederhole {n} mal", "pl": "powtórz {n} razy" },
+      "icon": "refresh",
+      "ask": [{ "name": "n", "label": { "en": "How often", "de": "Wie oft", "pl": "Ile razy" }, "number": true, "min": 1, "max": 1000, "step": 1, "value": 3 }],
+      "do": [{ "repeat": "n" }]
+    },
+    {
+      "id": "always",
+      "label": { "en": "repeat always", "de": "wiederhole immer", "pl": "powtarzaj zawsze" },
+      "words": { "en": "repeat always", "de": "wiederhole immer", "pl": "powtarzaj zawsze" },
+      "icon": "refresh",
+      "do": [{ "repeat": "always" }]
+    },
+    {
+      "id": "if",
+      "label": { "en": "if … is …", "de": "wenn … … ist", "pl": "jeśli … jest …" },
+      "words": { "en": "if {target} is {value}", "de": "wenn {target} {value} ist", "pl": "jeśli {target} jest {value}" },
+      "icon": "branch",
+      "ask": [
+        { "name": "target", "label": { "en": "What", "de": "Was", "pl": "Co" }, "choose": "targets" },
+        { "name": "value", "label": { "en": "Value", "de": "Wert", "pl": "Wartość" }, "choose": "values", "of": "target" }
+      ],
+      "do": [{ "if": "target == value" }]
+    },
+    {
+      "id": "otherwise",
+      "label": { "en": "otherwise", "de": "sonst", "pl": "w przeciwnym razie" },
+      "words": { "en": "otherwise", "de": "sonst", "pl": "w przeciwnym razie" },
+      "icon": "branch",
+      "do": [{ "otherwise": true }]
+    },
+    {
+      "id": "end",
+      "label": { "en": "end", "de": "Ende", "pl": "koniec" },
+      "words": { "en": "end", "de": "Ende", "pl": "koniec" },
+      "icon": "minus",
+      "do": [{ "end": true }]
+    }
+  ],
+  "trials": [
+    {
+      "name": { "en": "Waiting goes with the scene's time", "de": "Warten geht mit der Zeit der Szene", "pl": "Czekanie idzie z czasem sceny" },
+      "table": [{ "name": "x", "value": 0 }],
+      "lines": [{ "st": "program-base#set", "v": { "target": "x", "value": 1 } }, { "st": "program-base#wait", "v": { "s": 2 } }, { "st": "program-base#set", "v": { "target": "x", "value": 2 } }],
+      "seconds": 5,
+      "expect": { "end": { "x": 2 }, "goal": [{ "when": "happened(x == 1) && x == 2", "holds": true }] }
+    },
+    {
+      "name": { "en": "A loop without waiting is stopped", "de": "Eine Schleife ohne Warten wird angehalten", "pl": "Pętla bez czekania zostaje zatrzymana" },
+      "table": [{ "name": "x", "value": 0 }],
+      "lines": [{ "st": "program-base#always" }, { "st": "program-base#set", "v": { "target": "x", "value": 1 } }, { "st": "program-base#end" }],
+      "seconds": 5,
+      "expect": { "stopped": "noWait" }
+    }
+  ]
+}

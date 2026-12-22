@@ -1,0 +1,434 @@
+/**
+ * 2026-12-22 — THE ONE STAGE IN THE BROWSER (documentation/cogita-workspaces/WORKBENCH-ORDER.md C.3–C.5; the pure rules in
+ * `stageModel.ts`). There is exactly one stage in a document: one node at the end of `<body>` with one header, one Back and the
+ * places in layers, the outermost at the bottom. Whoever shows a place (the world, a page module, a full-screen layer of today)
+ * opens an ENTRY and puts its content into the entry's body — as a portal of its own React tree (its contexts stay), or by moving
+ * its own node there (`FullFrame`, page modules: the same state, nothing is drawn anew).
+ *
+ * <code>
+ *   layers    every open place keeps its layer (the map stays mounted under a tower, the bench under a detour); the shown one on
+ *             top; those below rest invisible once the top one has fully come in — during a change the old picture stays under it
+ *   ready     a new layer comes in only when it has a picture (content with a height, or `ready()`); until then the old picture
+ *             stays: never an empty screen, never a spinner page
+ *   motion    grows out of the touched thing (an element, a point, else the last touch) and shrinks back into it when left;
+ *             `stageModel.changeOf` decides how long and how (reduced: a soft change; off: none); a tap skips it
+ *   Back      one step in the history per place (`chat/backStep.ts`): ‹, Esc and the browser's Back are the same step — what
+ *             was opened over the place (a panel, a level of the map) first, then the place, and only from the map out of the world
+ *   header    one row for all: ‹, the place's name, below it small where it lies; the place's own slot (the bench's object
+ *             header on a phone); what belongs to the learner (`own`: calculator, notebook, sound, how far) always at the same spot;
+ *             the browser's own full screen (it is only allowed after a touch, C.7)
+ * </code>
+ * Without a DOM (checks in node) nothing opens; `entries()` stays empty.
+ */
+
+import { createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+
+import { backOne, holdBackStep, stepsAbove } from '../../chat/backStep';
+import { holdFullPage } from '../fullPage';
+import { motionLevel } from '../motion';
+import type { PlaceKind } from './placeTypes';
+import { backStepOf, changeOf, growFrom, insetOf, READY_WAIT_MS, type ChangeStyle, type Rect, type TrailPlace } from './stageModel';
+
+/** What an owner says about the place it opens. */
+export interface StageSpec {
+  readonly kind: PlaceKind;
+  readonly name: string;
+  /** Lasting, can be shared (a hash address of the app). */
+  readonly address: string;
+  /** The address of the place it lies in (null: the world itself). */
+  readonly inside: string | null;
+  /** The name of the place it lies in, when that place is not under it on the stage (opened by its own address). */
+  readonly insideName?: string | null;
+  /** The owner closes the place (after it has gone out): set its state so that it is no longer shown. */
+  readonly onLeave: () => void;
+  /** How the body is laid out: `page` scrolls with a margin (a part of a page, a dialog-like whole); `fill` gives the content the whole stage. */
+  readonly look?: 'page' | 'fill';
+  /** Extra classes of the layer (today's full-screen layers keep their own: `wk-fullframe`, …). */
+  readonly cls?: string;
+  /** The place says itself when its first picture is there (`ready()`), else the stage waits for content with a height. */
+  readonly waitReady?: boolean;
+  /** How far the learner is in this place, 0–1 (shown at the learner's own spot); null: nothing to show. */
+  readonly progress?: number | null;
+  /** Calm approach before growing (a laboratory, C.8 / L6) — the owner moves the camera meanwhile. */
+  readonly approach?: boolean;
+}
+
+export interface StageEntry {
+  readonly key: string;
+  readonly spec: StageSpec;
+  /** Where the owner puts its content. */
+  readonly body: HTMLDivElement;
+  /** The place's own slot in the header. */
+  readonly slot: HTMLDivElement;
+  readonly layer: HTMLDivElement;
+  readonly ready: boolean;
+  readonly leaving: boolean;
+}
+
+export interface EntryHandle {
+  readonly key: string;
+  readonly body: HTMLDivElement | null;
+  readonly slot: HTMLDivElement | null;
+  /** New words or settings for the same place (the name of the next question, the progress). */
+  update(spec: Partial<StageSpec>): void;
+  /** The first picture is there (with `waitReady`). */
+  ready(): void;
+  /** The owner closes it itself (it unmounts, it was left): gone at once — after a stage-led leave it has already gone out. */
+  close(): void;
+}
+
+type FromLike = Element | { readonly x: number; readonly y: number } | null | undefined;
+
+interface Live {
+  key: string;
+  spec: StageSpec;
+  body: HTMLDivElement;
+  slot: HTMLDivElement;
+  layer: HTMLDivElement;
+  ready: boolean;
+  leaving: boolean;
+  gone: boolean;
+  step: { readonly step: number; readonly release: () => void } | null;
+  fromEl: Element | null;
+  fromPt: { readonly x: number; readonly y: number } | null;
+  anim: Animation | null;
+  shownAt: number;
+}
+
+interface Frame {
+  readonly host: HTMLDivElement;
+  readonly root: HTMLDivElement;
+  readonly head: HTMLDivElement;
+  readonly chrome: HTMLDivElement;
+  readonly slots: HTMLDivElement;
+  readonly own: HTMLDivElement;
+  readonly tools: HTMLDivElement;
+  readonly places: HTMLDivElement;
+  readonly react: Root | null;
+  release: (() => void) | null;
+}
+
+const S: { entries: Live[]; frame: Frame | null; version: number; touch: { x: number; y: number; at: number } | null; listening: boolean } = {
+  entries: [], frame: null, version: 0, touch: null, listening: false
+};
+const listeners = new Set<() => void>();
+let made = 0;
+let snapshot: readonly StageEntry[] = [];
+
+function changed(): void {
+  S.version += 1;
+  snapshot = S.entries.filter((e) => !e.gone).map((e) => ({ key: e.key, spec: e.spec, body: e.body, slot: e.slot, layer: e.layer, ready: e.ready, leaving: e.leaving }));
+  const f = S.frame;
+  if (f !== null) {
+    const shown = S.entries.filter((e) => !e.gone && e.ready);
+    f.root.dataset.stageDepth = String(shown.length);
+    f.root.dataset.stagePlace = shown[shown.length - 1]?.spec.kind ?? '';
+    f.root.toggleAttribute('hidden', shown.length === 0);
+    const top = topLive();
+    for (const e of S.entries) e.slot.hidden = e !== top;
+  }
+  for (const l of listeners) l();
+}
+
+export function subscribeStage(f: () => void): () => void {
+  listeners.add(f);
+  return () => { listeners.delete(f); };
+}
+
+/** The open places, outermost first (for React: a stable array per change). */
+export function stageEntries(): readonly StageEntry[] {
+  return snapshot;
+}
+
+export function stageVersion(): number {
+  return S.version;
+}
+
+/** Is there a stage (a place shown full screen) now? */
+export function stageOpen(): boolean {
+  return S.entries.some((e) => !e.gone && e.ready);
+}
+
+/** How many stages there are in the document (the proof that there is never more than one). */
+export function stagesInDocument(): number {
+  return typeof document === 'undefined' ? 0 : document.querySelectorAll('[data-stage-root]').length;
+}
+
+/** The learner's own spot in the header (W15: calculator, notebook, sound, progress — always at the same place); null without a stage. */
+export function stageOwnSlot(): HTMLDivElement | null {
+  return S.frame?.own ?? null;
+}
+
+/** The trail for the header and the checks. */
+export function stageTrail(): TrailPlace[] {
+  return S.entries.filter((e) => !e.gone).map((e) => ({ key: e.key, kind: e.spec.kind, name: e.spec.name, address: e.spec.address, inside: e.spec.inside, panels: e.step === null ? [] : Array.from({ length: stepsAbove(e.step.step) }, (_, i) => `h${i}`) }));
+}
+
+function topLive(): Live | undefined {
+  for (let i = S.entries.length - 1; i >= 0; i -= 1) { const e = S.entries[i]!; if (!e.gone) return e; }
+  return undefined;
+}
+
+const canDom = (): boolean => typeof document !== 'undefined' && typeof window !== 'undefined';
+
+/* -- The frame ---------------------------------------------------------------------------------------------------------------- */
+
+function makeFrame(): Frame {
+  const host = document.createElement('div');
+  host.className = 'wk-root wk-portal wk-stage-host';
+  const root = document.createElement('div');
+  root.className = 'wk-full wk-stage';
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-modal', 'true');
+  root.setAttribute('aria-labelledby', 'wk-stage-name');
+  root.dataset.stageRoot = '';
+  root.hidden = true;
+  const head = document.createElement('div');
+  head.className = 'wk-full-head wk-stage-head';
+  head.dataset.stageHead = '';
+  const chrome = document.createElement('div');
+  chrome.className = 'wk-stage-chrome';
+  const slots = document.createElement('div');
+  slots.className = 'wk-stage-slots';
+  slots.dataset.stageSlots = '';
+  const own = document.createElement('div');
+  own.className = 'wk-stage-own';
+  own.dataset.stageOwn = '';
+  const tools = document.createElement('div');
+  tools.className = 'wk-stage-tools';
+  head.append(chrome, slots, own, tools);
+  const places = document.createElement('div');
+  places.className = 'wk-stage-places';
+  places.dataset.stagePlaces = '';
+  root.append(head, places);
+  host.append(root);
+  document.body.appendChild(host);
+  /* A tap skips a change that is moving (C.5.4: every tap skips it). */
+  root.addEventListener('pointerdown', () => { for (const e of S.entries) if (e.anim !== null && e.anim.playState === 'running') e.anim.finish(); }, true);
+  let react: Root | null = null;
+  try {
+    react = createRoot(chrome);
+    void import('./StageChrome').then((m) => { react?.render(createElement(m.StageChrome, { tools })); }, () => undefined);
+  } catch { react = null; }
+  return { host, root, head, chrome, slots, own, tools, places, react, release: null };
+}
+
+function dropFrame(): void {
+  const f = S.frame;
+  if (f === null) return;
+  S.frame = null;
+  f.release?.();
+  document.documentElement.classList.remove('wk-fullframe-locked', 'wk-stage-open');
+  const react = f.react;
+  /* Unmount after this task (React does not like an unmount inside a render of another root). */
+  window.setTimeout(() => { react?.unmount(); f.host.remove(); }, 0);
+}
+
+function listen(): void {
+  if (S.listening || !canDom()) return;
+  S.listening = true;
+  /* The last touch: a place opened without an element grows out of the point that was touched just before (the button, the tower). */
+  window.addEventListener('pointerdown', (e) => { S.touch = { x: e.clientX, y: e.clientY, at: Date.now() }; }, true);
+  /* Esc: one step outwards — only when nothing inside used it (a panel, a field, a dialog over the stage). */
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !stageOpen() || document.fullscreenElement != null) return;
+    const el = e.target instanceof Element ? e.target : null;
+    if (el !== null && el.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]:not([data-stage-root])') !== null) return;
+    if (document.querySelector('.wk-modal-back') !== null) return;
+    window.setTimeout(() => { if (!e.defaultPrevented) stageBack(); }, 0);
+  });
+}
+
+/* -- Opening and leaving ------------------------------------------------------------------------------------------------------ */
+
+const rectOf = (el: Element | null): Rect | null => {
+  if (el === null || !el.isConnected) return null;
+  const r = el.getBoundingClientRect();
+  return r.width === 0 && r.height === 0 ? null : { x: r.left, y: r.top, w: r.width, h: r.height };
+};
+
+function stageRect(): Rect {
+  const r = S.frame?.places.getBoundingClientRect();
+  return r === undefined || r.width === 0 ? { x: 0, y: 0, w: window.innerWidth, h: window.innerHeight } : { x: r.left, y: r.top, w: r.width, h: r.height };
+}
+
+function fromBox(e: Live): Rect | null {
+  const r = rectOf(e.fromEl) ?? (e.fromPt === null ? null : { x: e.fromPt.x - 22, y: e.fromPt.y - 22, w: 44, h: 44 });
+  return growFrom(r, stageRect());
+}
+
+function clipOf(box: Rect | null): string {
+  if (box === null) return 'inset(0px)';
+  const [t, r, b, l] = insetOf(box, stageRect());
+  return `inset(${t}px ${r}px ${b}px ${l}px round 12px)`;
+}
+
+function play(e: Live, dir: 'in' | 'out', style: ChangeStyle, ms: number, delay: number, done: () => void): void {
+  e.anim?.cancel();
+  e.anim = null;
+  const layer = e.layer;
+  if (style === 'none' || ms <= 0 || typeof layer.animate !== 'function') { done(); return; }
+  const box = style === 'grow' || style === 'approach' ? fromBox(e) : null;
+  const frames: Keyframe[] = box !== null
+    ? [{ clipPath: clipOf(box), opacity: 0.4 }, { clipPath: 'inset(0px round 0px)', opacity: 1 }]
+    : [{ opacity: 0 }, { opacity: 1 }];
+  layer.dataset.stageMoving = dir;
+  const anim = layer.animate(dir === 'in' ? frames : [...frames].reverse(), { duration: style === 'approach' ? ms - delay : ms, delay, easing: dir === 'in' ? 'cubic-bezier(0.2, 0.8, 0.2, 1)' : 'cubic-bezier(0.4, 0, 0.8, 0.4)', fill: 'both' });
+  e.anim = anim;
+  const end = () => { if (e.anim === anim) e.anim = null; delete layer.dataset.stageMoving; done(); };
+  anim.onfinish = () => { end(); if (dir === 'in') anim.cancel(); };
+  anim.oncancel = () => { if (e.anim === anim) end(); };
+}
+
+/** Wait for the first picture of a new layer; the old picture stays meanwhile (never an empty screen). */
+function whenReady(e: Live): void {
+  const t0 = performance.now();
+  const look = () => {
+    if (e.gone || e.ready) return;
+    const has = e.body.childElementCount > 0 && e.body.scrollHeight > 0 && (e.body.firstElementChild?.getBoundingClientRect().height ?? 0) > 0;
+    if ((!e.spec.waitReady && has) || performance.now() - t0 > READY_WAIT_MS) { show(e); return; }
+    window.requestAnimationFrame(look);
+  };
+  window.requestAnimationFrame(look);
+}
+
+function show(e: Live): void {
+  if (e.gone || e.ready) return;
+  e.ready = true;
+  e.shownAt = Date.now();
+  e.layer.dataset.ready = '1';
+  const f = S.frame;
+  if (f !== null && f.release === null) {
+    /* The first place: the app behind it steps back (`fullPage.ts`), the page under the stage stops scrolling. */
+    f.release = holdFullPage();
+    document.documentElement.classList.add('wk-fullframe-locked', 'wk-stage-open');
+  }
+  const first = S.entries.filter((x) => !x.gone && x.ready).length === 1;
+  const ch = changeOf('enter', motionLevel(), e.spec.kind, { from: e.fromEl !== null || e.fromPt !== null, labApproach: e.spec.approach === true ? 'approach' : 'soft' });
+  const style: ChangeStyle = e.spec.kind === 'lab' && e.spec.approach !== true && ch.style === 'approach' ? 'fade' : ch.style;
+  rest(e, false);
+  changed();
+  if (first) f?.root.querySelector<HTMLButtonElement>('[data-stage-back]')?.focus({ preventScroll: true });
+  play(e, 'in', style, ch.ms, style === 'approach' ? ch.ms - 380 : 0, () => rest(e, true));
+}
+
+/** The layers under the shown one rest (invisible, inert) once it has fully come in; during a change they stay visible. */
+function rest(top: Live, settled: boolean): void {
+  const live = S.entries.filter((x) => !x.gone && x.ready);
+  const i = live.indexOf(top);
+  live.forEach((x, k) => {
+    const under = k < live.length - 1;
+    x.layer.toggleAttribute('inert', under);
+    x.layer.setAttribute('aria-hidden', under ? 'true' : 'false');
+    x.layer.dataset.under = under ? (settled && k <= i ? 'rest' : 'show') : '';
+  });
+}
+
+/** Open a place on the stage. `from`: the touched thing (an element or a point); without it the last touch, if it was just now. */
+export function openEntry(spec: StageSpec, from?: FromLike): EntryHandle {
+  if (!canDom()) return { key: '', body: null, slot: null, update: () => undefined, ready: () => undefined, close: () => undefined };
+  listen();
+  if (S.frame === null) S.frame = makeFrame();
+  const f = S.frame;
+  const key = `p${++made}`;
+  const layer = document.createElement('div');
+  layer.className = `wk-stage-layer is-${spec.kind}${spec.look === 'page' ? ' is-page' : ' is-fill'}${spec.cls === undefined ? '' : ` ${spec.cls}`}`;
+  layer.dataset.stageLayer = key;
+  layer.dataset.placeKind = spec.kind;
+  layer.dataset.placeAddress = spec.address;
+  layer.dataset.ready = '0';
+  const body = document.createElement('div');
+  body.className = spec.look === 'page' ? 'wk-stage-body wk-full-body' : 'wk-stage-body';
+  body.dataset.stageBody = key;
+  layer.appendChild(body);
+  f.places.appendChild(layer);
+  const slot = document.createElement('div');
+  slot.className = 'wk-stage-slot';
+  slot.dataset.stageSlot = key;
+  slot.hidden = true;
+  f.slots.appendChild(slot);
+  const touch = S.touch !== null && Date.now() - S.touch.at < 1500 ? { x: S.touch.x, y: S.touch.y } : null;
+  const e: Live = {
+    key, spec, body, slot, layer, ready: false, leaving: false, gone: false, step: null,
+    fromEl: from instanceof Element ? from : null, fromPt: from instanceof Element ? null : from ?? touch, anim: null, shownAt: 0
+  };
+  S.entries.push(e);
+  /* One step in the history per place: the browser's Back leaves it (the same as ‹ and Esc). */
+  e.step = holdBackStep(() => { e.step = null; leave(e); });
+  changed();
+  whenReady(e);
+  return {
+    key, body, slot,
+    update: (more) => { e.spec = { ...e.spec, ...more }; layer.dataset.placeAddress = e.spec.address; changed(); },
+    ready: () => show(e),
+    close: () => remove(e)
+  };
+}
+
+/** Gone at once (the owner closed it, or it has gone out). */
+function remove(e: Live): void {
+  if (e.gone) return;
+  e.gone = true;
+  e.anim?.cancel();
+  e.step?.release();
+  e.step = null;
+  e.layer.remove();
+  e.slot.remove();
+  S.entries = S.entries.filter((x) => x !== e);
+  const top = topLive();
+  if (top !== undefined) {
+    if (!top.ready) whenReady(top);
+    rest(top, true);
+    changed();
+    return;
+  }
+  changed();
+  dropFrame();
+}
+
+/** Go out of a place: it shrinks back into the thing it grew out of (the place under it shows itself again), then its owner closes it. */
+function leave(e: Live): void {
+  if (e.gone || e.leaving) return;
+  e.leaving = true;
+  e.step?.release();
+  e.step = null;
+  /* The place under it shows itself again, under the one going out. */
+  const live = S.entries.filter((x) => !x.gone && x.ready && x !== e);
+  for (const x of live) { if (x === live[live.length - 1]) { x.layer.removeAttribute('inert'); x.layer.setAttribute('aria-hidden', 'false'); x.layer.dataset.under = ''; } }
+  changed();
+  const ch = changeOf('leave', motionLevel(), e.spec.kind, { from: e.fromEl !== null || e.fromPt !== null });
+  const finish = () => { const close = e.spec.onLeave; remove(e); close(); };
+  if (!e.ready) { finish(); return; }
+  play(e, 'out', ch.style === 'approach' ? 'grow' : ch.style, ch.ms, 0, finish);
+}
+
+/** ‹, Esc, the browser's Back: one step outwards in the world (`stageModel.backStepOf`). */
+export function stageBack(): void {
+  const trail = stageTrail();
+  const step = backStepOf(trail);
+  if (step.do === 'none') return;
+  if (step.do === 'panel') { backOne(); return; }
+  const e = S.entries.find((x) => x.key === step.key);
+  if (e !== undefined) leave(e);
+}
+
+/** Leave a given place (its owner ended it: the questions are done, the story is over). */
+export function leaveEntry(key: string): void {
+  const e = S.entries.find((x) => x.key === key);
+  if (e !== undefined) leave(e);
+}
+
+/** The browser's own full screen (C.7: only after a touch, so it stays a button). */
+export function canBrowserFull(): boolean {
+  return canDom() && typeof document.documentElement.requestFullscreen === 'function';
+}
+
+export function toggleBrowserFull(): void {
+  if (!canBrowserFull()) return;
+  if (document.fullscreenElement != null) void document.exitFullscreen().catch(() => undefined);
+  else void document.documentElement.requestFullscreen().catch(() => undefined);
+}
+
+/* The last touch is known from the start (the first place grows out of it too). */
+if (canDom()) listen();

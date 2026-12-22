@@ -214,3 +214,12 @@
 :root[data-motion='off'] .rg-sheet *, :root[data-motion='reduced'] .rg-sheet * { animation: none !important; transition: none !important; }
 :root[data-motion='off'] .rg-sheet, :root[data-motion='reduced'] .rg-sheet { transition: none; }
 @media (prefers-reduced-motion: reduce) { .rg-sheet *, .rg-sheet { animation: none !important; transition: none !important; } }
+
+/* -- 2026-12-22 (order A) — the arrow to the house for a new person (HouseArrow.tsx): over the house, never in the way ------------ */
+.rg-house-arrow { position: absolute; left: var(--rg-ha-x, 50%); top: var(--rg-ha-y, 50%); z-index: 6; display: grid; justify-items: center; gap: var(--wk-space-1); transform: translate(-50%, calc(-100% - var(--wk-space-2))); pointer-events: none; }
+.rg-house-arrow.is-away { display: none; }
+.rg-house-arrow-text { max-width: 14rem; padding: var(--wk-space-1) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop); text-align: center; }
+.rg-house-arrow-tip { color: var(--wk-accent); animation: rg-house-bob 1.2s ease-in-out infinite; }
+@keyframes rg-house-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(0.3rem); } }
+:root[data-motion='off'] .rg-house-arrow-tip, :root[data-motion='reduced'] .rg-house-arrow-tip { animation: none; }
+@media (prefers-reduced-motion: reduce) { .rg-house-arrow-tip { animation: none; } }

@@ -65,7 +65,8 @@ import { towerFocus } from './rgScene';
 import { badgeOf, chainMarkOf, endTower, focusLevel, groundMeaning, homeRegionOf, islandExtent, itemTowers, regionLayerOf, topIndexOf, viewScene, type LayerItem } from './rgView';
 import { shortName, wrapName } from './rgShort';
 import type { MapData } from './useMapData';
-import { keepTourSeen, MapTour, tourSeen, tourWanted } from './MapTour';
+import { keepTourSeen, MapTour } from './MapTour';
+import { HouseArrow } from './HouseArrow';
 import { MapSheet, type SheetState } from './MapSheet';
 import { dockOf, grew, insetOf, placeOf, WIDE_PX } from './mapInset';
 import { NO_INSET, type Inset } from '../map3d/m3Inset';
@@ -102,8 +103,8 @@ export interface MapViewProps {
   /** The buttons over a tower (`learnerButtons(...).tower`). */
   readonly buttons: (id: string) => readonly TowerButton[];
   readonly canLearn: boolean;
-  /** The map tour: `auto` = start by itself once per `seenKey` on this device (the host says when nothing else is going on). */
-  readonly tour?: { readonly auto: boolean; readonly seenKey: string };
+  /** 2026-12-22 (order A) — the tour never starts by itself; `arrow`: a new person sees an arrow to the house (`tourArrow.ts`). */
+  readonly tour?: { readonly arrow: boolean; readonly seenKey: string; readonly onArrowGone?: () => void };
   readonly act: PanelActions;
   /** The existing placement step ("explore") scoped to these towers; null: not available here. */
   readonly explore: ((towers: readonly string[], title: string) => void) | null;
@@ -173,7 +174,7 @@ export interface MapViewHandle {
   /** Glide the camera to a tower or the middle of a road (the guided way). */
   glide(kind: 'place' | 'section', id: string): void;
   /** Where a tower or a road stands on the screen now (viewport px) or null. */
-  spot(kind: 'place' | 'section', id: string): { readonly x: number; readonly y: number } | null;
+  spot(kind: 'place' | 'section' | 'home', id: string): { readonly x: number; readonly y: number } | null;
   replay(): void;
   fit(): void;
 }
@@ -618,18 +619,14 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const oneRegion = map.regions.length === 1 ? map.regions[0]!.key : null;
   const tourStep = (n: number) => {
     setTourAt(n);
-    if (n === 0) { setLegendOpen(null); goTo(oneRegion); }
+    if (n === 0) { p.tour?.onArrowGone?.(); setLegendOpen(null); goTo(oneRegion); }
     else if (n === 1) { setLegendOpen(null); const r = map.regions[0]; if (r !== undefined) goTo(r.key, true); }
     else if (n === 2) { setLegendOpen(null); const ids = [...map.towers.keys()]; const id = ids.find((x) => readyOf(x)) ?? ids[0]; if (id !== undefined) pickTower(id); }
     else { setTower(null); setLead(false); setLegendOpen('open'); }
   };
   const tourEnd = () => { setTourAt(null); setLegendOpen(null); goTo(oneRegion); if (p.tour !== undefined) keepTourSeen(p.tour.seenKey); };
-  useEffect(() => {
-    if (p.tour === undefined || !p.tour.auto || !tourWanted() || tourSeen(p.tour.seenKey)) return undefined;
-    const key = p.tour.seenKey;
-    const tm = window.setTimeout(() => { keepTourSeen(key); tourStep(0); }, 900);
-    return () => window.clearTimeout(tm);
-  }, [p.tour?.auto, p.tour?.seenKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* 2026-12-22 (order A) — no tour by itself: the house holds it; the first touch of the house takes the arrow away. */
+  const houseTouched = () => { p.tour?.onArrowGone?.(); };
   useImperativeHandle(handleRef, () => ({
     tour: () => tourStep(0),
     show: (kind, id) => {
@@ -976,7 +973,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       }
       case 'lane': pickLane(tg.id); return;
       case 'walker': setWalkerCard({ id: tg.id }); return;
-      case 'start': if (!p.canLearn) return; setHint(null); setTower(null); setLead(false); setPanel(null); setRegionPanel(false); setLane(null); setStartPanel(true); return;
+      case 'start': houseTouched(); setHint(null); setTower(null); setLead(false); setPanel(null); setRegionPanel(false); setLane(null); setStartPanel(true); return;
       case 'ground': if (tg.water === true) goUp(); else groundTap.current(tg.x, tg.y); return;
       default:
     }
@@ -1340,11 +1337,16 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     };
   };
 
+  /** The house's buttons: the learner's (roads, repeat, the tour), and the tour for everybody (also without an account or a link). */
+  const houseButtons = (): readonly { readonly key: string; readonly label: string; readonly line?: boolean; readonly small?: boolean; readonly title?: string; readonly onClick: () => void }[] => {
+    const own = p.canLearn ? towerButtons(HOME) : [];
+    return own.some((b) => b.key === 'tour') ? own : [...own, { key: 'tour', label: t('cogitaWorld.tour.start'), line: true, onClick: () => tourStep(0) }];
+  };
   const startSpec = (): SheetSpec => ({
     key: 'start', panel: 'start', title: t('cogitaWorld.map.start'), close: () => setStartPanel(false),
     peek: (
       <div className="rg-actions">
-        {(p.canLearn ? towerButtons(HOME) : []).map((b) => <button key={b.key} type="button" className={`wk-btn${b.line === true ? ' wk-btn-line' : ''}${b.small === true ? ' is-small' : ''}`} title={b.title} onClick={b.onClick} data-rg-action={b.key}>{b.label}</button>)}
+        {houseButtons().map((b) => <button key={b.key} type="button" className={`wk-btn${b.line === true ? ' wk-btn-line' : ''}${b.small === true ? ' is-small' : ''}`} title={b.title} onClick={b.onClick} data-rg-action={b.key}>{b.label}</button>)}
       </div>
     )
   });
@@ -1482,6 +1484,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         {walkerEl}
         {legendOpen !== null && legend}
         {tourAt !== null && <MapTour at={tourAt} t={t} onAt={tourStep} onClose={tourEnd} />}
+        {p.tour?.arrow === true && tourAt === null && !startPanel && <HouseArrow t={t} locate={() => pillars.current?.spot('home', '') ?? null} />}
         {p.mapCheck && (
           <section className="rg-debug" aria-label={t('cogitaRegions.debug.title')} data-rg-debug="" hidden={!debugOpen}>
             <h4>{t('cogitaRegions.debug.title')}</h4>

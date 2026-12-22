@@ -1,0 +1,427 @@
+/**
+ * 2026-12-22 — THE CONTRACT OF THE WORKBENCH (documentation/cogita-workspaces/WORKBENCH-ORDER.md §4–§9, WORKBENCH.md). Types only, no
+ * runtime: every package of the order builds against these names. The bench knows no object, no subject and no tool — it reads
+ * tools, toolboxes, marks and checks from KITS (JSON in the world), and the objects (a text, a scene, a program) say which basic steps
+ * they can perform. Nothing in `pages/motion/bench/` may test what an object is (`kind === 'text'`), what a category is
+ * (`category.id === 'group'`) or what a tool is (`tool.id === 'give'`): `app-bench-check` searches for it.
+ *
+ * Change these types only together with every package that uses them (write the change into DECISIONS.md).
+ */
+
+import type { ComponentType } from 'react';
+
+/* -- words and addresses ------------------------------------------------------------------------------------------------------- */
+
+/** Words as a kit writes them: a string, or `{ "en", "de", "pl" }`. After reading (`inWords`) a plain string in the reader's language. */
+export type KitWords = string | { readonly en?: string; readonly de?: string; readonly pl?: string };
+
+/**
+ * A PLACE IN AN OBJECT. `at` belongs to the object and is plain JSON (it is stored with the bench):
+ *   text     { "t": "<text id>", "a": <first word, from 0>, "b": <last word> }   a word, a phrase, a verse (a range of words)
+ *            { "mark": "<segment id>" }                                           a mark (a coloured piece)
+ *            { "link": "<link id>" }
+ *   scene    { "part": "<thing id>" }, { "part": "<id>", "port": "<port>" }, { "link": "<edge id>" }
+ *   program  { "line": "<line id>" }
+ * The bench never looks inside `at`; it only hands addresses back to the object they came from.
+ */
+export interface Address {
+  readonly object: string;
+  readonly at: Readonly<Record<string, unknown>>;
+}
+
+/* -- the alphabet (order §4.3): the ONLY list of actions in the code ------------------------------------------------------------ */
+
+export const STEP_NAMES = ['mark', 'connect', 'insert', 'set', 'move', 'remove', 'renew', 'write', 'find', 'show', 'open', 'take', 'run', 'check', 'calculate', 'say'] as const;
+export type StepName = (typeof STEP_NAMES)[number];
+
+/**
+ * One step of a tool. Names in a step (`"a"`, `"b"`, `"all"`, `"who"`) are the touched thing (`a`), the second thing (`b`), the
+ * choices of `ask` by their `name`, and what an earlier `find` called `as`. Values in `set` and `fields` are expressions (`expr.ts`)
+ * over these names.
+ */
+export type Step =
+  | { readonly mark: string; readonly in: string; readonly fields?: Readonly<Record<string, string>> }   // put the addresses `mark` into the group `in`
+  | { readonly connect: readonly [string, string]; readonly as?: string }                                 // a link (of a link kind `as`, an ask name or a literal id)
+  | { readonly insert: string; readonly at?: string }                                                      // a thing of the stock (ask name) at a place (ask name of kind `place`)
+  | { readonly set: Readonly<Record<string, string>> }                                                     // "a.R": "R"
+  | { readonly move: string; readonly to: string }
+  | { readonly remove: string }
+  | { readonly renew: string }
+  | { readonly write: string; readonly text: string }                                                      // a note on the thing(s)
+  | { readonly find: string; readonly as: string; readonly in?: string }                                   // an expression over `it` (and `a`)
+  | { readonly show: 'only' | 'all' | 'layer' | 'zoom'; readonly what?: string }                           // view only, never stored, no undo
+  | { readonly open: string }                                                                               // lay a resource of the shelf beside
+  | { readonly take: string }                                                                               // into the notebook
+  | { readonly run: 'start' | 'pause' | 'step' | 'reset' }
+  | { readonly check: true }
+  | { readonly calculate: true }
+  | { readonly say: string };
+
+/* -- tools (order §4.2) --------------------------------------------------------------------------------------------------------- */
+
+/** What is up for choice when a tool is used. Drawn by ONE component for all tools (`AskRow`). */
+export interface Ask {
+  readonly name: string;
+  readonly label: string;
+  /** A choice: from the bench's groups, the link kinds, the stock (parts, blocks), the shelf, or a written list. */
+  readonly choose?: 'groups' | 'linkKinds' | 'stock' | 'shelf' | readonly { readonly id: string; readonly label: string }[];
+  /** With `choose`: the learner may add one (a new group). */
+  readonly new?: boolean;
+  /** A number, with its unit, limits (numbers or expressions), a series to step through (`E12`), its first value (expression). */
+  readonly number?: boolean;
+  readonly unit?: string;
+  readonly from?: string;
+  readonly min?: number | string;
+  readonly max?: number | string;
+  readonly step?: number;
+  readonly value?: number | string;
+  readonly text?: boolean;
+  /** Tap somewhere on the object. */
+  readonly place?: boolean;
+  readonly yes?: boolean;
+}
+
+export interface ToolSpec {
+  /** The lasting name: `"<kit ref>#<id>"` (a bare id inside its own kit). */
+  readonly id: string;
+  readonly label: string;
+  readonly icon: string;
+  /** What it works on: kinds of places (`word`, `phrase`, `verse`, `line`), kinds of parts, `mark`, `link`; empty: on the bench itself. */
+  readonly on: readonly string[];
+  /** The second thing, if it needs one. */
+  readonly with: readonly string[] | null;
+  /** The condition (expression) and the sentence when it does not hold. */
+  readonly when: string | null;
+  readonly why: string;
+  readonly ask: readonly Ask[];
+  readonly do: readonly Step[];
+  /** Stays in the hand after use (default: yes when its first step marks or connects, else no). */
+  readonly keep: boolean;
+  readonly say: string;
+  /** The kit it comes from (for the import check and the trials). */
+  readonly kit: string;
+}
+
+/* -- the toolbox (order §6) ----------------------------------------------------------------------------------------------------- */
+
+/** A node of the toolbox: a tool, a group of nodes (a third level), a heading, or one of the entries the bench fills in itself. */
+export type ToolNode =
+  | { readonly tool: string }                                                                  // a tool by its lasting name
+  | { readonly id: string; readonly label: string; readonly icon: string; readonly from?: string; readonly nodes: readonly ToolNode[] }   // a group
+  | { readonly heading: string }
+  | { readonly each: 'groups' | 'linkKinds' | 'layers' | 'stock' }                             // one entry per group / link kind / layer / stock item
+  | { readonly new: string };                                                                  // "+ New group" of a kind of mark (its lasting name)
+
+export interface ToolCategory {
+  readonly id: string;
+  readonly label: string;
+  readonly icon: string;
+  /** Appears from this task on (its id), then stays. */
+  readonly from?: string;
+  readonly nodes: readonly ToolNode[];
+}
+
+/** At most five categories; the import check refuses a sixth. */
+export interface Toolbox {
+  readonly ref: string;
+  readonly categories: readonly ToolCategory[];
+}
+
+/* -- marks and groups (order §6.6) ---------------------------------------------------------------------------------------------- */
+
+export interface MarkField {
+  readonly name: string;
+  readonly label: string;
+  readonly choose?: readonly { readonly id: string; readonly label: string }[];
+  readonly text?: boolean;
+}
+
+/** A way of marking, from a `marks` kit. */
+export interface MarkKind {
+  readonly ref: string;
+  readonly id: string;
+  readonly label: string;
+  /** What it takes: kinds of places or of parts (`word`, `phrase`, `verse`, `resistor`, `line`, `part` = any part). */
+  readonly takes: readonly string[];
+  readonly look: { readonly fill: boolean; readonly line: boolean; readonly frame: boolean; readonly badge: 'letter' | 'none'; readonly strike: boolean };
+  /** Who names the groups: the learner (the normal case) or the author (prepared groups only). */
+  readonly named: 'learner' | 'author';
+  readonly overlap: boolean;
+  readonly max: number;
+  readonly fields: readonly MarkField[];
+  /** The tools offered on a touched mark (lasting names), in this order — never reordered by use. */
+  readonly options: readonly string[];
+}
+
+/**
+ * A group on the bench (made by the learner, or prepared by the author). The REGISTRY of groups (name, colour, letter) belongs to the
+ * bench, not to one object; WHICH places belong to a group is kept by each object with its own pieces (a text's segments, a scene's
+ * parts, a program's lines) and read through `BenchObject.members()` — one truth, undone with the object's snapshot.
+ */
+export interface BenchGroup {
+  readonly id: string;
+  readonly kind: string;
+  readonly name: string;
+  readonly color: string;
+  readonly letter: string;
+  /** Prepared by the author (cannot be renamed away from its target meaning; still matched by content). */
+  readonly prepared?: boolean;
+}
+
+/** A member of a group: an address in any object, with the mark's own fields. */
+export interface BenchMember {
+  readonly group: string;
+  readonly at: Address;
+  readonly fields?: Readonly<Record<string, string>>;
+}
+
+/* -- constraints (order §7) ----------------------------------------------------------------------------------------------------- */
+
+export type Verdict = 'right' | 'close' | 'wrong' | 'notYet' | 'notJudged';
+export type GoalLevel = 'must' | 'should' | 'bonus' | 'never';
+
+/** A place of a target, written as a segment address (`text`, `loc`, `words` from 1) or a part (`part`). */
+export interface TargetPlace {
+  readonly id: string;
+  readonly text?: string;
+  readonly loc?: string;
+  readonly words?: readonly [number, number];
+  readonly part?: string;
+  readonly line?: string;
+  readonly whole?: boolean;
+}
+
+export interface Target {
+  readonly id: string;
+  readonly places: readonly TargetPlace[];
+  readonly also: readonly TargetPlace[];
+  readonly not: readonly TargetPlace[];
+  readonly fit: number;
+  readonly slack: number;
+}
+
+export interface GoalLine {
+  readonly id: string;
+  readonly label: string;
+  readonly about: string | null;
+  readonly when: string;
+  readonly close: string | null;
+  readonly closePoints: number | null;
+  readonly level: GoalLevel;
+  readonly points: number;
+  /** `null`: the default (measured things yes, judgements of a text no). */
+  readonly live: boolean | null;
+  readonly say: readonly ({ readonly text: string } | { readonly place: TargetPlace })[];
+}
+
+export interface LineVerdict {
+  readonly id: string;
+  readonly verdict: Verdict;
+  readonly points: number;
+  readonly of: number;
+  /** The sentence to show (an author's `say` step, or a default from the locale files). */
+  readonly message: string;
+  /** The state this verdict belongs to (when the bench changed since, the line is grey). */
+  readonly state: string;
+}
+
+/* -- the calculator's lines, as constraints may read them (order §10.6) ------------------------------------------------------- */
+
+export interface CalcLineView {
+  readonly n: number;
+  readonly name: string;
+  /** The line as written, with its links shown as ①… */
+  readonly shown: string;
+  readonly value: number | null;
+  readonly error: string | null;
+  /** The numbers of the lines it uses. */
+  readonly uses: readonly number[];
+}
+
+/* -- the objects (order §6.8) --------------------------------------------------------------------------------------------------- */
+
+/** What the bench shows on its objects: the view, never stored. */
+export interface BenchView {
+  readonly groups: readonly BenchGroup[];
+  readonly members: readonly BenchMember[];
+  /** "Only this one": the group shown, the rest pale. */
+  readonly only: string | null;
+  /** What Find found (highlighted, can be jumped to). */
+  readonly found: readonly Address[];
+  /** 0 overview · 1 reading/area · 2 close/part. */
+  readonly zoom: 0 | 1 | 2;
+  /** The layers switched on (rule layers of a text, measurements of a scene). */
+  readonly layers: readonly string[];
+  /** A solution laid over the learner's work after the task (`ghost`). */
+  readonly ghost: unknown;
+}
+
+/** What a tool in hand does to the gestures on the object. */
+export interface HandOnObject {
+  readonly tool: ToolSpec;
+  /** The kinds of places it takes (from `on`): a drag sideways marks when one of them is a range (`word`, `phrase`, `verse`, `line`). */
+  readonly takes: readonly string[];
+  /** For a marking tool: the colour/letter to draw while dragging. */
+  readonly group: BenchGroup | null;
+}
+
+export interface ObjectViewProps {
+  readonly object: BenchObject;
+  readonly view: BenchView;
+  readonly hand: HandOnObject | null;
+  readonly selected: readonly Address[];
+  readonly locked: boolean;
+  /** The tool in hand is applied here (a tap, a drag, a key). */
+  readonly onApply: (at: Address) => void;
+  /** Thing first: something is touched with nothing in hand (null: nothing). */
+  readonly onSelect: (at: Address | null, add?: boolean) => void;
+  /** A second end of a two-thing tool (connect) was chosen in this object. */
+  readonly onSecond?: (at: Address) => void;
+  /** A link number was tapped: the bench brings the other object to the other end. `at` is the address of the OTHER end (the object
+   *  knows its link); the bench reveals it in its object, laying that object beside when it lies on the shelf. */
+  readonly onFollow?: (at: Address) => void;
+  /** 2026-12-22 (FRAME) — a change the object's own gesture makes (a handle of a mark pulled): the bench takes the snapshots before,
+   *  calls `change` (true: something changed) and makes it ONE entry of undo, like a tool run. Without it the object may not change itself. */
+  readonly onDirect?: (change: () => boolean) => void;
+  /** The size of the place the object has, in px (never the window). */
+  readonly size: { readonly width: number; readonly height: number };
+}
+
+/** An object on the bench: a text, a circuit, a program. */
+export interface BenchObject {
+  readonly id: string;
+  readonly name: string;
+  /** Which letters of the alphabet it can perform. */
+  readonly steps: ReadonlySet<StepName>;
+  /** Perform one step; `names` are the addresses (and values) the tool's names stand for. Returns false when it could not. */
+  perform(step: Step, names: Readonly<Record<string, readonly Address[] | number | string>>): boolean;
+  /** What kinds of thing stand at an address: `word`, `phrase`, `verse`, `mark`, `link`, `resistor`, `part`, `line` … */
+  kindsAt(at: Address): readonly string[];
+  /** The tools (lasting names) offered on a touched thing, from its kind (`options` of the kind, of the mark kind, of the link kind). */
+  options(at: Address): readonly string[];
+  /** Read-only values of a thing for its properties (`R4 · 18 kΩ`): label → shown value; the first is the chip. */
+  properties(at: Address): readonly { readonly label: string; readonly value: string }[];
+  find(query: string): readonly Address[];
+  reveal(at: Address): void;
+  /** The stock of things one can insert (parts of a box, blocks of a program), for `choose: "stock"`. */
+  stock(): readonly { readonly id: string; readonly label: string; readonly icon?: string; readonly left: number | null }[];
+  /** The link kinds it knows, for `choose: "linkKinds"`. */
+  linkKinds(): readonly { readonly id: string; readonly label: string }[];
+  /** The rule layers / measurements it can show. */
+  layers(): readonly { readonly id: string; readonly label: string }[];
+  /** The members of the bench's groups in this object (its marks), with their fields. */
+  members(): readonly BenchMember[];
+  /** Words for a screen reader and the chips: „Łk 4,28: all were filled…", „R4", „line 3". */
+  words(at: Address): string;
+  /** The values a goal line may use (`expr.ts` env and functions), with the bench's groups given to it. */
+  env(view: Pick<BenchView, 'groups' | 'members'>): { readonly names: Readonly<Record<string, unknown>>; readonly functions: ReadonlyMap<string, unknown> };
+  /** Its own state as plain JSON (stored with the bench), and back. */
+  snapshot(): unknown;
+  load(state: unknown): void;
+  /** Does it run in time (run/pause in its header)? */
+  readonly runs: boolean;
+  subscribe(listener: () => void): () => void;
+  /** Its view on the bench. It fills `size`, scrolls and zooms by itself. */
+  readonly View: ComponentType<ObjectViewProps>;
+  dispose?(): void;
+}
+
+/* -- the bench state as stored (benchStore.tsx, version 2) ----------------------------------------------------------------------- */
+
+export interface BenchStateV2 {
+  readonly v: 2;
+  readonly sign: string;
+  readonly at: number;
+  /** Per object its own snapshot. */
+  readonly objects: Readonly<Record<string, unknown>>;
+  /** The registry of groups (the members are inside the objects' snapshots). */
+  readonly groups: readonly BenchGroup[];
+  /** The tasks done on this bench (ids) — done stays done. */
+  readonly done?: readonly string[];
+}
+
+/* -- defaults that are a matter of taste: they live in bench-base (a kit), never in a component --------------------------------- */
+
+export interface BenchDefaults {
+  /** Highest share of the height a high tray takes. */
+  readonly trayMax: number;
+  readonly groupsMax: number;
+  readonly fit: number;
+  readonly slack: number;
+  /** Share of the points for a `close` line. */
+  readonly closeShare: number;
+  /** The steps of help, in order. */
+  readonly help: readonly ('place' | 'find' | 'hint' | 'show')[];
+  /** From how many tools a search searches all categories. */
+  readonly searchAllFrom: number;
+  /** From how many entries a tray gets a search and "recently used". */
+  readonly searchFrom: number;
+  /** Checks without progress before help step 1 is offered quietly. */
+  readonly offerHelpAfter: number;
+  /** The share of the height the object keeps with a panel open / with the calculator open. */
+  readonly objectMin: number;
+  readonly objectMinCalc: number;
+  /** The visible options of a touched thing before "More". */
+  readonly optionsShown: number;
+  /** The colours proposed for new groups, in order (design tokens or CSS colours). */
+  readonly colors: readonly string[];
+}
+
+/* -- running a tool (toolRun.ts, package KITS) and the kits read for one bench (benchKits.ts) ------------------------------------ */
+
+/** The bench's registry of groups, as a tool step changes it. */
+export interface BenchGroupsApi {
+  list(): readonly BenchGroup[];
+  /** A new group of a kind of mark; colour and letter are proposed (`BenchDefaults.colors`), the name can change at any time. */
+  add(kind: string, name: string): BenchGroup;
+  rename(id: string, name: string): void;
+  recolor(id: string, color: string, letter?: string): void;
+  remove(id: string): void;
+}
+
+/** What the bench itself does for the steps that are not an object's (`open`, `take`, `check`, `calculate`, `show`, `say`). */
+export interface BenchSteps {
+  open(resource: string): void;
+  take(what: string): void;
+  check(): void;
+  calculate(): void;
+  show(step: Extract<Step, { readonly show: unknown }>, names: Readonly<Record<string, unknown>>): void;
+  say(text: string): void;
+}
+
+export interface ToolContext {
+  readonly objects: ReadonlyMap<string, BenchObject>;
+  /** The touched or selected thing(s) — `a` in the tool's names. */
+  readonly a: readonly Address[];
+  /** The second thing of a two-thing tool — `b`. */
+  readonly b: readonly Address[];
+  /** The answers to the tool's `ask`, by name (a group id, a number, a text, a place, yes/no). */
+  readonly choices: Readonly<Record<string, string | number | boolean | readonly Address[]>>;
+  readonly groups: BenchGroupsApi;
+  readonly view: BenchView;
+  readonly bench: BenchSteps;
+}
+
+export interface ToolOutcome {
+  readonly ok: boolean;
+  /** Why it could not (the kit's `why`, or a sentence of the frame). */
+  readonly why: string;
+  /** What is announced afterwards (the kit's `say`, worked out). */
+  readonly say: string;
+  /** The objects that changed (the bench took their snapshots before: one entry of undo for all). */
+  readonly changed: readonly string[];
+}
+
+/** The kits of one bench, read and put together (nearest wins: kit of the world → laboratory → worksheet → task). */
+export interface BenchKitSet {
+  readonly toolbox: Toolbox;
+  readonly tools: ReadonlyMap<string, ToolSpec>;
+  readonly marks: ReadonlyMap<string, MarkKind>;
+  readonly defaults: BenchDefaults;
+  /** The constraints of `checks` kits by their lasting name (read by the verdicts, `verdict.ts`). */
+  readonly checks: ReadonlyMap<string, Readonly<Record<string, unknown>>>;
+  /** The statements of `program` kits by their lasting name (read by the program object). */
+  readonly statements: ReadonlyMap<string, Readonly<Record<string, unknown>>>;
+  /** What did not fit: unknown names, circles, a sixth category, a fourth level, a step no object can perform … */
+  readonly notes: readonly { readonly code: string; readonly kit: string; readonly name: string }[];
+}

@@ -18,22 +18,23 @@ export interface SeenStorage { getItem(k: string): string | null; setItem(k: str
 export interface CookieJar { get(): string; set(c: string): void }
 
 const hash = (s: string): string => { let h = 2166136261; for (let i = 0; i < s.length; i += 1) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
-export const tourCookieName = (scope: string): string => `cgwt_${hash(scope)}`;
+export const tourCookieName = (scope: string, prefix: string = TOUR_SEEN_PREFIX): string => `${prefix === TOUR_SEEN_PREFIX ? 'cgwt' : 'cgwa'}_${hash(scope)}`;
 
-export function tourSeenStore(storage: () => SeenStorage | null, jar: () => CookieJar | null) {
+/** 2026-12-22 — the same memory for the arrow to the house (`tourArrow.ts`), under another prefix. */
+export function tourSeenStore(storage: () => SeenStorage | null, jar: () => CookieJar | null, prefix: string = TOUR_SEEN_PREFIX) {
   const mem = new Set<string>();
   const cookieHas = (scope: string): boolean => {
-    try { const c = jar(); return c !== null && c.get().split(';').some((x) => x.trim() === `${tourCookieName(scope)}=1`); } catch { return false; }
+    try { const c = jar(); return c !== null && c.get().split(';').some((x) => x.trim() === `${tourCookieName(scope, prefix)}=1`); } catch { return false; }
   };
   return {
     seen(scope: string): boolean {
       if (mem.has(scope) || cookieHas(scope)) return true;
-      try { const s = storage(); return s !== null && s.getItem(TOUR_SEEN_PREFIX + scope) === '1'; } catch { return false; }
+      try { const s = storage(); return s !== null && s.getItem(prefix + scope) === '1'; } catch { return false; }
     },
     keep(scope: string): void {
       mem.add(scope);
-      try { const s = storage(); if (s !== null) s.setItem(TOUR_SEEN_PREFIX + scope, '1'); } catch { /* full or blocked: the cookie below */ }
-      try { const c = jar(); if (c !== null) c.set(`${tourCookieName(scope)}=1; max-age=${5 * 365 * 86400}; path=/; SameSite=Lax`); } catch { /* the memory still holds */ }
+      try { const s = storage(); if (s !== null) s.setItem(prefix + scope, '1'); } catch { /* full or blocked: the cookie below */ }
+      try { const c = jar(); if (c !== null) c.set(`${tourCookieName(scope, prefix)}=1; max-age=${5 * 365 * 86400}; path=/; SameSite=Lax`); } catch { /* the memory still holds */ }
     }
   };
 }

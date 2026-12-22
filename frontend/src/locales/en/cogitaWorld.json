@@ -420,7 +420,8 @@
         "title": "The legend",
         "text": "The ? button explains every sign on the map. Open it whenever you are not sure what you are looking at."
       }
-    }
+    },
+    "arrow": "Here is the guide to the map."
   },
   "full": {
     "title": "Conquer fully: {name}",
