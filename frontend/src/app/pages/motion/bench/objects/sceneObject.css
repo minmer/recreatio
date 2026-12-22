@@ -93,3 +93,5 @@
 .lv-say.so-say[data-mood="ok"] { background: color-mix(in srgb, var(--wk-ok) 14%, var(--wk-surface)); }
 .lv-say.so-say[data-mood="miss"] { background: color-mix(in srgb, var(--wk-danger) 12%, var(--wk-surface)); }
 .lv-say.so-say[hidden] { display: none; }
+/* zoomed in, the small map of the whole scene stands top right: the message keeps clear of it (6.5rem as in scene.css) */
+.lv.is-object:has(.sc-minimap:not([hidden])) .lv-say.so-say { max-width: min(28rem, calc(100% - 6.5rem - 4 * var(--wk-space-2))); }

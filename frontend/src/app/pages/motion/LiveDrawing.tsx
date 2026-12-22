@@ -2221,6 +2221,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       offReveal?.();
       offChange?.();
       overG?.remove();
+      waysLine?.remove();
+      waysTop?.remove();
       camMemory.current = { program, cams: built.cameras.map((c) => ({ shown: c.shown, at: { ...c.at } })) };
       objHeld.current = false;
       root.removeEventListener('pointerdown', onDown);
@@ -2248,7 +2250,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       engine.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [built, program, still, reduced, clock, locked, start, onProgram, identity, marksKey, graded, checkOutside, benched, bench?.steps, objectMode]);
+  }, [built, program, still, reduced, clock, locked, start, onProgram, identity, marksKey, graded, checkOutside, benched, bench?.steps, objectMode, roam, play, waysKey, waysAsked]);
 
   /* 2026-12-21 — the mode decides whether the ports answer; a hidden tab stops the loop (and the simulation with it) */
   useEffect(() => { engine.current?.ports(); }, [mode, bench?.layout]);

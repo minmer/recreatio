@@ -20,13 +20,45 @@ public static partial class Form
     /// Antwortet selbst, wenn es nicht geht — der Aufrufer sieht nur noch den
     /// Rueckgabewert an.
     /// </para>
+    ///
+    /// <para>
+    /// <b>2026-12-23 — Phase 0, A4 (PEOPLE-AND-GROUPS.md §14.3): wer NIMMT,
+    /// fuehrt.</b> <paramref name="takesAway"/> heisst: der Schritt kann einem
+    /// Menschen Zugang nehmen (ausblenden, loeschen). Hat er ueber diese
+    /// Einsendung eine Rolle des Formulars oder einen Kleinbereich bekommen
+    /// (<see cref="GivesAccessAsync"/>), genuegt Schreiben nicht mehr — dann
+    /// braucht es <c>admin</c> am Bereich des Formulars
+    /// (<see cref="LeadsSheetAsync"/>). Sonst bleibt es, wie es war.
+    /// </para>
     /// </summary>
     private static async Task<bool> MayTendAsync(
-        HttpContext ctx, Db db, SqlConnection connection, Guid registrationId)
+        HttpContext ctx, Db db, SqlConnection connection, Guid registrationId, bool takesAway = false)
     {
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return false; }
 
+        var refusal = await TendRefusalAsync(connection, who.Value.AccountId, registrationId, takesAway, ctx.RequestAborted);
+        if (refusal is null) return true;
+
+        ctx.Response.StatusCode = refusal.Status;
+        await ctx.Response.WriteAsJsonAsync(new { error = refusal.Message, code = refusal.Code });
+        return false;
+    }
+
+    /// <summary>Warum jemand an einer Einsendung nichts aendern darf — <c>Code</c> fuer den Browser, <c>Message</c> fuer den Menschen.</summary>
+    internal sealed record TendRefusal(int Status, string Code, string Message);
+
+    /// <summary>Was gesagt wird, wenn ein Helfer eine Einsendung fortnehmen will, ueber die ihr Mensch Zugang hat (A4).</summary>
+    internal const string GivesAccessWords =
+        "Przez to zgłoszenie jego osoba dostała rolę albo własny obszar. Ukryć je albo usunąć może tylko administrator obszaru formularza.";
+
+    /// <summary>
+    /// Die Regel von <see cref="MayTendAsync"/> ohne Anfrage: <c>null</c> heisst
+    /// „darf"; sonst Status, Code und die Worte. Api.Tests ruft sie direkt.
+    /// </summary>
+    internal static async Task<TendRefusal?> TendRefusalAsync(
+        SqlConnection connection, Guid accountId, Guid registrationId, bool takesAway, CancellationToken ct)
+    {
         Guid partId;
 
         await using (var cmd = new SqlCommand(
@@ -34,38 +66,116 @@ public static partial class Form
         {
             cmd.Parameters.AddWithValue("@id", registrationId);
 
-            if (await cmd.ExecuteScalarAsync(ctx.RequestAborted) is not Guid found)
-            {
-                await Fail(ctx, StatusCodes.Status404NotFound, "Takiego zgłoszenia nie ma.");
-                return false;
-            }
+            if (await cmd.ExecuteScalarAsync(ct) is not Guid found)
+                return new TendRefusal(StatusCodes.Status404NotFound, "notFound", "Takiego zgłoszenia nie ma.");
 
             partId = found;
         }
 
-        var sheet = await SheetAsync(connection, partId, ctx.RequestAborted);
-        if (sheet is null)
+        var sheet = await SheetAsync(connection, partId, ct);
+        if (sheet is null) return new TendRefusal(StatusCodes.Status404NotFound, "noForm", "Takiego bloku nie ma.");
+
+        var fields = await ReadFieldsAsync(connection, partId, ct, withRemoved: true);
+        var answerAreas = fields.Select(f => f.AreaId).Distinct().ToList();
+
+        var mayWrite = await MayWriteSheetAsync(connection, accountId, sheet, ct);
+
+        foreach (var areaId in answerAreas)
         {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego bloku nie ma.");
-            return false;
+            if (mayWrite) break;
+            mayWrite = await Area.MayAsync(connection, accountId, areaId, Capability.Write, ct);
         }
 
-        if (await MayWriteSheetAsync(connection, who.Value.AccountId, sheet, ctx.RequestAborted)) return true;
-
-        var fields = await ReadFieldsAsync(connection, partId, ctx.RequestAborted, withRemoved: true);
-
-        foreach (var areaId in fields.Select(f => f.AreaId).Distinct())
+        if (!mayWrite)
         {
-            if (await Area.MayAsync(connection, who.Value.AccountId, areaId,
-                    Capability.Write, ctx.RequestAborted))
-            {
-                return true;
-            }
+            return new TendRefusal(StatusCodes.Status403Forbidden, "noWrite",
+                "Do tego zgłoszenia nie masz prawa zapisu — ani przez adres, ani przez obszar.");
         }
 
-        await Fail(ctx, StatusCodes.Status403Forbidden,
-            "Do tego zgłoszenia nie masz prawa zapisu — ani przez adres, ani przez obszar.");
+        if (!takesAway || !await GivesAccessAsync(connection, registrationId, ct)) return null;
+
+        return await LeadsSheetAsync(connection, accountId, sheet, answerAreas, ct)
+            ? null
+            : new TendRefusal(StatusCodes.Status403Forbidden, "entryGivesAccess", GivesAccessWords);
+    }
+
+    /// <summary>
+    /// A4 — WER EINE EINSENDUNG FORTNEHMEN DARF, die Zugang gibt: <c>admin</c>
+    /// am Bereich des Formulars. Ein Formular ohne Bereich (die alten, an einer
+    /// Seite) hat keinen — dann zaehlt <c>admin</c> an einem der Bereiche, in
+    /// die seine Antworten gehen. Wer nur die Seite fuehrt, fuehrt hier nichts.
+    /// </summary>
+    private static async Task<bool> LeadsSheetAsync(
+        SqlConnection connection, Guid accountId, Sheet sheet, IReadOnlyList<Guid> answerAreas, CancellationToken ct)
+    {
+        if (sheet.AreaId is Guid area) return await Area.MayAsync(connection, accountId, area, Capability.Admin, ct);
+
+        foreach (var areaId in answerAreas)
+        {
+            if (await Area.MayAsync(connection, accountId, areaId, Capability.Admin, ct)) return true;
+        }
+
         return false;
+    }
+
+    /// <summary>
+    /// A4 — GIBT DIESE EINSENDUNG IHREM MENSCHEN ZUGANG? Ja, wenn
+    /// <list type="bullet">
+    /// <item>sein Platz eine Rolle ueber DIESES Formular haelt
+    /// (<c>access_role.module_id</c> = das Formular der Einsendung oder einer
+    /// ihrer Ergaenzungen, 0091) — Ausblenden beendet sie
+    /// (<see cref="LiveMember"/>); eine Rolle, die schon ein anderes Formular
+    /// gab (B12), haengt nicht an dieser Einsendung;</item>
+    /// <item>oder die Einsendung einen Kleinbereich hat (<c>area_instance</c>,
+    /// 0120) — Loeschen loescht ihn mit.</item>
+    /// </list>
+    /// Vorsichtig gezaehlt: auch eine schon ausgeblendete oder zurueckgezogene
+    /// Einsendung, auch ein widerrufener Platz — wer das endgueltig macht,
+    /// nimmt etwas, das wiederkommen koennte.
+    /// </summary>
+    internal static async Task<bool> GivesAccessAsync(SqlConnection connection, Guid registrationId, CancellationToken ct, SqlTransaction? tx = null) =>
+        (await GivingAccessAsync(connection, "SELECT @id", cmd => cmd.Parameters.AddWithValue("@id", registrationId), ct, tx)).Count > 0;
+
+    /// <summary>
+    /// Dieselbe Frage fuer viele Einsendungen auf einmal — <paramref name="theseIds"/>
+    /// ist eine Abfrage ihrer Kennungen (wie in der Liste der Kanzlei), <paramref name="bind"/> setzt ihre Parameter.
+    /// Gibt die Kennungen zurueck, die Zugang geben.
+    /// </summary>
+    internal static async Task<HashSet<Guid>> GivingAccessAsync(
+        SqlConnection connection, string theseIds, Action<SqlCommand> bind, CancellationToken ct, SqlTransaction? tx = null)
+    {
+        var instances = await Schema.VirtualAreasAsync(connection, ct, tx)
+            ? """
+              UNION
+              SELECT g.id FROM app.registration g
+               WHERE g.id IN (SELECT id FROM #these)
+                 AND EXISTS (SELECT 1 FROM app.area_instance ai
+                              WHERE ai.registration_id = g.id
+                                 OR ai.registration_id IN (SELECT x.id FROM app.registration x WHERE x.base_id = g.id))
+              """
+            : "";
+
+        await using var cmd = new SqlCommand($"""
+            SET NOCOUNT ON;
+            CREATE TABLE #these (id uniqueidentifier PRIMARY KEY);
+            INSERT INTO #these (id) SELECT DISTINCT t.id FROM ({theseIds}) AS t (id);
+
+            SELECT g.id FROM app.registration g
+             WHERE g.id IN (SELECT id FROM #these)
+               AND EXISTS (SELECT 1 FROM app.registration e
+                           JOIN app.access_role ar ON ar.access_id = e.access_id AND ar.module_id = e.part_id
+                           JOIN app.role r ON r.id = ar.role_id AND r.revoked_at IS NULL
+                           WHERE e.id = g.id OR e.base_id = g.id)
+            {instances};
+
+            DROP TABLE #these;
+            """, connection, tx);
+        bind(cmd);
+
+        var found = new HashSet<Guid>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) found.Add(reader.GetGuid(0));
+        return found;
     }
 
     /// <summary>

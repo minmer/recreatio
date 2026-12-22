@@ -160,10 +160,17 @@ try {
   const room = RO.roomOf([...PU.publicationsIn([open]).values()], null);
   const shown = room.sermons.find((s) => s.id === text.id);
   ok(shown !== undefined, 'public: the sermon is published');
-  const pubHtml = html(X.createElement(X.SermonPage, { sermon: shown, room, openFile: async () => null, ways: { open: () => undefined, filter: () => undefined, delivery: () => undefined }, prefix: 'x-', view: 'plan', point: 'z6' }));
-  if (process.env.DEBUG_PAGE) console.log(pubHtml.slice(0, 4000), shown.deliveries.map((d) => [d.id, Object.keys(d.data)]));
-  ok(pubHtml.includes('data-sermon-view="plan"') && pubHtml.includes(`data-sermon-stretch="${d1230.delivery.id}:260"`), 'public: the Plan view with ▶ per delivery');
+  const ways = { open: () => undefined, filter: () => undefined, delivery: () => undefined };
+  const pubHtml = html(X.createElement(X.SermonPage, { sermon: shown, room, openFile: async () => null, ways, prefix: 'x-', view: 'plan', point: 'z6' }));
+  ok(pubHtml.includes('data-sermon-view="plan"') && pubHtml.includes('data-sermon-part="plan-view"'), 'public: the same four views (Plan chosen)');
   ok(!pubHtml.includes('Pozłota z natury nie przenika metalu'), 'public: no notes to improve');
+  /* the visitor's eyes over the author's data (the preview): with coverage the plan follows the recording */
+  const preview = { look: mine, sermons, structures: [], has: (id) => mine.get(id)?.kind === 'text', fileOf: (ref) => ref };
+  const preHtml = html(X.createElement(X.SermonPage, { sermon: SM.sermonOf(text, mine), room: preview, openFile: async () => null, ways, prefix: 'x-', view: 'plan', point: 'z6' }));
+  ok(preHtml.includes(`data-sermon-stretch="${d1230.delivery.id}:260"`) && !preHtml.includes(`data-sermon-stretch="${d11.delivery.id}:260"`), 'public view: z6 plays only in 12.30');
+  ok(!preHtml.includes('Pozłota z natury nie przenika metalu') && !preHtml.includes('data-sermon-proposal'), 'public view: no notes, no proposals');
+  const parts = [...html(X.createElement(X.SermonPage, { sermon: SM.sermonOf(text, mine), room: preview, openFile: async () => null, ways, prefix: 'x-', deliveryId: d11.delivery.id, view: 'transkrypt' })).matchAll(/data-sermon-part="([^"]+)"/g)].map((m) => m[1]);
+  eq(parts.slice(0, 2), ['transcript', 'konspekt'], 'public: the views stand right under the player (C56 order: transcript, then Konspekt)');
 } finally {
   await rm(workspace, { recursive: true, force: true });
 }
