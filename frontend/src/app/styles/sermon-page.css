@@ -1,8 +1,9 @@
 /* 2026-12-23 — sermons: page (see documentation/SCRIPTORIUM.md). The one sermon page (scriptorium/sermons/page/), its four views
-   and the panel of a point; the same views on the public page (SermonPage.tsx). The series accent: `--sm-accent` when the
+   and the panel of a point; the same views on the public page (SermonPage.tsx). The series accent: `--sermon-accent` (AccentScope) when the
    picture's scope sets it, else the app's accent. */
 
-.sm-pg { --sm-pg-accent: var(--sm-accent, var(--wk-accent)); display: block; min-width: 0; }
+.sm-pg, .sm-pg-middle, .sm-pg-facts { --sm-pg-accent: var(--sermon-accent, var(--wk-accent)); }
+.sm-pg { display: block; min-width: 0; }
 .sm-pg-page { display: grid; gap: var(--wk-space-5); min-width: 0; max-width: 64rem; margin: 0 auto; }
 .sm-pg-missing { display: grid; gap: var(--wk-space-2); }
 

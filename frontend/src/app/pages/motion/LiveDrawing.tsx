@@ -1765,9 +1765,13 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       fingers.delete(event.pointerId);
       if (fingers.size < 2) pinchView = null;
       const g = gesture;
+      /* 2026-12-23 — the empty stage tapped: the host lets go of what it showed */
+      const empty = downEmpty;
+      downEmpty = null;
+      if (empty !== null && !wasPinch && event.type === 'pointerup' && fingers.size === 0 && Math.hypot(event.clientX - empty[0], event.clientY - empty[1]) < 6) hostSaid.current.onThing?.(null);
       if (g === null || event.pointerId !== g.pointer) {
         /* a tap on the empty stage (nothing began): twice — everything fits again */
-        if (onBench && !wasPinch && event.type === 'pointerup' && g === null && closest(event.target, '[data-thing], [data-port], [data-drag]') === null) doubleTap(event.clientX, event.clientY, null);
+        if (views && !wasPinch && event.type === 'pointerup' && g === null && closest(event.target, '[data-thing], [data-port], [data-drag]') === null) doubleTap(event.clientX, event.clientY, null);
         return;
       }
       gesture = null;
@@ -1845,7 +1849,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       if (g.kind === 'thing') {
         root.querySelector(`[data-thing="${g.id}"]`)?.classList.remove('is-held');
         const t = world?.get(g.id);
-        if (!g.moved && t !== undefined && event.type === 'pointerup') { shop?.tapThing(t); if (onBench) doubleTap(event.clientX, event.clientY, t.id); }
+        if (!g.moved && t !== undefined && event.type === 'pointerup') { shop?.tapThing(t); hostSaid.current.onThing?.(t.id); if (views) doubleTap(event.clientX, event.clientY, t.id); }
         /* 2026-12-18 — let go in a scene: in a ring, a grid or layers the element takes its place in the order */
         if (g.live && t !== undefined && scene !== null && world !== null) {
           /* 2026-12-20 — over a place: into it; over the box: back into it; else it stands here. */
@@ -1859,6 +1863,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
           else if (!boxUnder(event.clientX, event.clientY) || shop?.toBox(t, true) !== true) shop?.drop(t);
         }
         changedWorld();
+        /* 2026-12-23 — where it was let go: the host keeps it (a pin) */
+        if (g.live) pinned(g.id);
         return;
       }
       wake();
