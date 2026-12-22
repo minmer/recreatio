@@ -1,0 +1,122 @@
+{
+  "label": "Stół roboczy",
+  "toolbox": "Skrzynka narzędzi",
+  "close": "Zamknij",
+  "more": "Więcej",
+  "help": "Pomoc",
+  "next": "Dalej",
+  "undo": "Cofnij",
+  "redo": "Ponów",
+  "why": {
+    "groupsFull": "Najwyżej {max} grup.",
+    "notHere": "Tutaj to nie działa.",
+    "gone": "Tego narzędzia już nie ma.",
+    "noneLeft": "Nic nie zostało"
+  },
+  "say": {
+    "second": "Teraz dotknij drugiej rzeczy.",
+    "place": "Dotknij miejsca na przedmiocie."
+  },
+  "groups": {
+    "unnamed": "Grupa {n}",
+    "new": "Nowa grupa",
+    "newOf": "Nowa: {kind}",
+    "name": "Nazwa",
+    "letter": "Litera",
+    "color": "Kolor",
+    "colorN": "Kolor {n}",
+    "remove": "Usuń grupę",
+    "edit": "Zmień grupę {name}"
+  },
+  "props": {
+    "several": "{name} i jeszcze {count}",
+    "open": "Właściwości: {name}",
+    "options": "Co można z tym zrobić",
+    "none": "Tutaj nic się z tym nie da zrobić."
+  },
+  "tray": {
+    "search": "Szukaj",
+    "searchAll": "Szukaj we wszystkich narzędziach",
+    "recent": "Ostatnio używane",
+    "empty": "Jeszcze nic tu nie ma.",
+    "nothingFound": "Nic nie znaleziono.",
+    "missing": "Brakuje: {name}",
+    "left": { "one": "zostało {count}", "few": "zostały {count}", "many": "zostało {count}", "other": "zostało {count}" }
+  },
+  "ask": {
+    "step": "{n} z {count}",
+    "cancel": "Anuluj",
+    "yes": "Tak",
+    "no": "Nie",
+    "less": "Mniej",
+    "more": "Więcej",
+    "set": "Ustaw",
+    "between": "Od {min} do {max}",
+    "aNumber": "Proszę o liczbę",
+    "ok": "OK"
+  },
+  "hand": {
+    "back": "Weź znowu ostatnie narzędzie",
+    "holding": "W ręce: {name}",
+    "second": "a teraz drugą rzecz",
+    "swap": "Wróć do poprzedniego narzędzia",
+    "drop": "Odłóż"
+  },
+  "tasks": {
+    "title": "Zadania",
+    "open": "Otwórz zadania",
+    "nowOf": "Zadanie {n} z {count}: {text}",
+    "works": "{ok} z {count} działa",
+    "plus": "+{n}",
+    "none": "Brak zadania",
+    "view": "Pokaż zadania jako",
+    "asList": "Jako listę",
+    "asTree": "Jako drzewo",
+    "done": "Zrobione — można otworzyć ponownie",
+    "locked": "Zamknięte",
+    "now": "Teraz",
+    "openState": "Otwarte",
+    "bonus": "dodatkowo",
+    "check": "Sprawdź"
+  },
+  "verdict": {
+    "right": "Dobrze",
+    "close": "Prawie",
+    "wrong": "Jeszcze nie dobrze",
+    "notYet": "Jeszcze nie ocenione",
+    "notJudged": "Nie podlega ocenie",
+    "changed": "Zmienione od ostatniego sprawdzenia"
+  },
+  "shelf": {
+    "title": "Połóż obok",
+    "replace": "Połóż tu coś innego",
+    "lying": "na stole",
+    "empty": "Na półce nie ma nic więcej.",
+    "of": "{name} — otwórz półkę",
+    "putBack": "Odłóż {name} na półkę"
+  },
+  "split": {
+    "divider": "Linia między dwoma przedmiotami",
+    "half": "Dwa razy dotknij: pół na pół"
+  },
+  "view": {
+    "only": "Tylko: {name}",
+    "all": "Pokaż znowu wszystko",
+    "prev": "Poprzednie miejsce",
+    "next": "Następne miejsce",
+    "found": "{n} z {count}",
+    "clear": "Ukryj znalezione miejsca"
+  },
+  "run": {
+    "start": "Uruchom",
+    "pause": "Zatrzymaj"
+  },
+  "zoom": {
+    "label": "Powiększenie: {level}",
+    "level0": "przegląd",
+    "level1": "czytanie",
+    "level2": "z bliska",
+    "out": "Pomniejsz",
+    "in": "Powiększ"
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "decimal": ",",
+  "join": "{a} {b}",
+  "score": {
+    "of": "{points} z {of}",
+    "withBonus": "{main} · +{bonus}"
+  },
+  "line": {
+    "right": "To jest dobrze.",
+    "rightLabel": "{label}: dobrze.",
+    "notYet": "Nie ma tu jeszcze czego oceniać.",
+    "notYetLabel": "{label}: jeszcze nie ma czego oceniać.",
+    "places": {
+      "one": "{name}: znaleziono {found} z {count} miejsca.",
+      "few": "{name}: znaleziono {found} z {count} miejsc.",
+      "many": "{name}: znaleziono {found} z {count} miejsc.",
+      "other": "{name}: znaleziono {found} z {count} miejsca."
+    },
+    "never": "Coś tutaj nie może tak być.",
+    "neverLabel": "Tak nie może być: {label}.",
+    "close": "Prawie.",
+    "closeLabel": "{label}: prawie.",
+    "wrong": "Jeszcze nie.",
+    "wrongLabel": "{label}: jeszcze nie."
+  },
+  "say": {
+    "split": "Twoje grupy {a} i {b} razem są jedną: możesz je połączyć.",
+    "notHere": "Jeden z twoich fragmentów jest tu nieporozumieniem.",
+    "other": "To należy do kogoś innego.",
+    "whichWords": "Które dokładnie słowa?",
+    "tooManyStart": {
+      "one": "Jedno słowo za dużo na początku.",
+      "few": "{count} słowa za dużo na początku.",
+      "many": "{count} słów za dużo na początku.",
+      "other": "{count} słowa za dużo na początku."
+    },
+    "tooManyEnd": {
+      "one": "Jedno słowo za dużo na końcu.",
+      "few": "{count} słowa za dużo na końcu.",
+      "many": "{count} słów za dużo na końcu.",
+      "other": "{count} słowa za dużo na końcu."
+    },
+    "missingStart": {
+      "one": "Na początku brakuje jednego słowa.",
+      "few": "Na początku brakuje {count} słów.",
+      "many": "Na początku brakuje {count} słów.",
+      "other": "Na początku brakuje {count} słowa."
+    },
+    "missingEnd": {
+      "one": "Na końcu brakuje jednego słowa.",
+      "few": "Na końcu brakuje {count} słów.",
+      "many": "Na końcu brakuje {count} słów.",
+      "other": "Na końcu brakuje {count} słowa."
+    },
+    "nearly": "Prawie: jest trochę za dużo albo za mało słów.",
+    "missing": {
+      "one": "Brakuje jeszcze jednego miejsca.",
+      "few": "Brakuje jeszcze {count} miejsc.",
+      "many": "Brakuje jeszcze {count} miejsc.",
+      "other": "Brakuje jeszcze {count} miejsca."
+    },
+    "where": {
+      "start": "Czegoś jeszcze brakuje blisko początku.",
+      "middle": "Czegoś jeszcze brakuje w środku.",
+      "end": "Czegoś jeszcze brakuje blisko końca."
+    },
+    "look": "Spójrz tutaj.",
+    "notJudged": "Tego nie umiem ocenić. Czy możesz powiedzieć, dlaczego to tu pasuje?"
+  },
+  "calc": {
+    "noLines": "Nie ma jeszcze obliczeń.",
+    "consequential": "Błędny był tylko krok w wierszu {line}: wszystko dalej poprawnie z niego wynika.",
+    "firstRight": {
+      "one": "Twój pierwszy krok jest dobry. Spójrz na krok {next}.",
+      "few": "Twoje pierwsze {count} kroki są dobre. Spójrz na krok {next}.",
+      "many": "Twoich pierwszych {count} kroków jest dobrych. Spójrz na krok {next}.",
+      "other": "Twoje pierwsze {count} kroku są dobre. Spójrz na krok {next}."
+    },
+    "firstStep": "Spójrz na swój pierwszy krok."
+  },
+  "check": {
+    "allRight": "Wszystko, o co pytano, jest dobrze.",
+    "more": "Było tu do zobaczenia coś więcej.",
+    "rightCount": {
+      "one": "{count} z {all} jest dobrze.",
+      "few": "{count} z {all} są dobrze.",
+      "many": "{count} z {all} jest dobrze.",
+      "other": "{count} z {all} jest dobrze."
+    }
+  },
+  "goal": {
+    "changed": "zmienione od ostatniego sprawdzenia",
+    "notChecked": "oceniane przy „Sprawdź”",
+    "live": "zaznacza się samo",
+    "level": {
+      "must": "konieczne",
+      "should": "liczy się",
+      "bonus": "bonus",
+      "never": "nie może się zdarzyć"
+    },
+    "verdict": {
+      "right": "dobrze",
+      "close": "prawie dobrze",
+      "wrong": "jeszcze nie dobrze",
+      "notYet": "jeszcze nie ma czego oceniać",
+      "notJudged": "nieoceniane"
+    },
+    "points": {
+      "one": "{count} punkt",
+      "few": "{count} punkty",
+      "many": "{count} punktów",
+      "other": "{count} punktu"
+    }
+  },
+  "samples": {
+    "mismatch": "Przykład {name} oczekuje {detail}.",
+    "noNearSample": "Cel {name} nie ma przykładu, który jest tylko prawie dobry: tam kryją się niesprawiedliwe warunki.",
+    "solvedNotFull": "Rozwiązanie nie osiąga pełnej liczby punktów ({detail})."
+  }
+}

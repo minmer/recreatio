@@ -24,6 +24,8 @@ import { texPlain } from '../core/tex';
 import { TexText } from '../ui/tex/Tex';
 import { words as wordsIn, type Words } from './lang';
 import type { PartKind, PathMarks, PathModel, PathState } from './pathLayout';
+import { leaveEntry } from '../ui/stage/stageStore';
+import { useStagePlace } from '../ui/stage/usePlace';
 import './pathMap.css';
 
 /** 2026-11-05 (Prompt 23, D5) — ein Name mit Wzory als Zeile Text (im SVG zeichnet kein KaTeX). */
@@ -312,13 +314,11 @@ export function PathMap({ model, marks, highlight = null, actions, onPick, name,
     if (outY || outX || first || zoom !== 0) el.scrollTo({ left: Math.max(0, x - el.clientWidth / 2), top: Math.max(0, top - el.clientHeight / 2) });
   }, [zoom, marks.current, open, s, model, next?.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* Ganz: Escape schliesst. */
-  useEffect(() => {
-    if (!whole) return undefined;
-    const esc = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape' && chosen === null) setWhole(false); };
-    window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
-  }, [whole, chosen]);
+  /*
+    2026-12-22 (WORKBENCH-ORDER.md C.2/C.3, W1) — GANZ ist ein Ort der EINEN Bühne (`ui/stage/`): ihr Kopf, ihr Zurück (‹, Esc, „zurück"
+    des Browsers schliessen erst die offene Erklärung eines Punktes, dann das Ganze); kein eigenes Fenster über allem mehr.
+  */
+  const wholeEntry = useStagePlace(whole ? { kind: 'part', name: title ?? T.pathTitle, address: typeof window === 'undefined' ? '' : window.location.hash, inside: null, look: 'fill', onLeave: () => { setWhole(false); setZoom(0); } } : null);
 
   const shown = chosen ?? hover;
   useEffect(() => {
@@ -425,7 +425,7 @@ export function PathMap({ model, marks, highlight = null, actions, onPick, name,
       <button type="button" className="cg-pm-tool" onClick={() => setZoom((z) => Math.max(zMin, z - 1))} disabled={zoom <= zMin} aria-label={T.zoomOut} data-path-zoom="out">−</button>
       <button type="button" className="cg-pm-tool" onClick={() => setZoom((z) => Math.min(steps - 1, z + 1))} disabled={zoom >= steps - 1} aria-label={T.zoomIn} data-path-zoom="in">+</button>
       <button type="button" className="cg-pm-tool is-text" onClick={() => setZoom(canFit ? -1 : 0)} disabled={canFit ? zoom === -1 : zoom === 0} data-path-zoom="fit">{T.fit}</button>
-      {!noWhole && <button type="button" className="cg-pm-tool is-text" onClick={() => { setWhole(!whole); setZoom(0); }} aria-pressed={whole} data-path-whole="">{whole ? T.close : T.full}</button>}
+      {!noWhole && <button type="button" className="cg-pm-tool is-text" onClick={() => { if (whole && wholeEntry !== null) leaveEntry(wholeEntry.key); else { setWhole(true); setZoom(0); } }} aria-pressed={whole} data-path-whole="">{whole ? T.close : T.full}</button>}
     </span>
   );
   const head = (title !== undefined || collapsible || open) && (
@@ -798,7 +798,7 @@ export function PathMap({ model, marks, highlight = null, actions, onPick, name,
     </section>
   );
   /* Ganz: über allem, ausserhalb jedes Rahmens (eine Seite, eine Bühne, ein Raster mit eigener Grösse). */
-  return whole && typeof document !== 'undefined' ? createPortal(body, document.body) : body;
+  return whole && wholeEntry?.body != null ? createPortal(body, wholeEntry.body) : whole ? null : body;
 }
 
 /**

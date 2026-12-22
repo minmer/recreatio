@@ -1,0 +1,48 @@
+{
+  "ref": "bench-text",
+  "name": { "en": "Workbench for texts", "de": "Werkbank für Texte", "pl": "Stół roboczy do tekstów" },
+  "version": "2026-12-22",
+  "about": {
+    "en": "The toolbox of a text: Find first (the find field, the rule layers, all the same words), then the four categories of the base. A mark of a text may be split.",
+    "de": "Der Werkzeugkasten eines Textes: zuerst Suchen (das Suchfeld, die Regelebenen, alle gleichen Wörter), dann die vier Kategorien der Grundlage. Eine Markierung im Text lässt sich teilen.",
+    "pl": "Skrzynka narzędzi tekstu: najpierw Szukaj (pole wyszukiwania, warstwy reguł, wszystkie takie same słowa), potem cztery kategorie podstawy. Zaznaczenie w tekście można podzielić."
+  },
+  "kits": [
+    {
+      "kind": "tools",
+      "tools": [
+        { "id": "find", "label": { "en": "Find", "de": "Suchen", "pl": "Szukaj" }, "icon": "search",
+          "ask": [{ "name": "q", "label": { "en": "Words", "de": "Wörter", "pl": "Słowa" }, "text": true }],
+          "do": [{ "find": "contains(lower(it.word), lower(q))", "as": "hits" }, { "show": "all", "what": "hits" }] },
+        { "id": "same", "label": { "en": "All the same words", "de": "Alle gleichen Wörter", "pl": "Wszystkie takie same słowa" }, "icon": "copy",
+          "on": ["word"],
+          "ask": [{ "name": "who", "label": { "en": "Which group?", "de": "Welche Gruppe?", "pl": "Która grupa?" }, "choose": "groups", "new": true }],
+          "do": [{ "find": "it.form == a.form", "as": "all" }, { "mark": "all", "in": "who" }] },
+        { "id": "split", "label": { "en": "Split", "de": "Teilen", "pl": "Podziel" }, "icon": "cut",
+          "on": ["mark"], "when": "a.words > 1",
+          "why": { "en": "A piece of one word cannot be split.", "de": "Ein Stück aus einem Wort lässt sich nicht teilen.", "pl": "Kawałka z jednego słowa nie da się podzielić." },
+          "ask": [{ "name": "at", "label": { "en": "Where? Tap the first word of the second part.", "de": "Wo? Tippe auf das erste Wort des zweiten Teils.", "pl": "Gdzie? Stuknij pierwsze słowo drugiej części." }, "place": true }],
+          "do": [{ "set": { "a.split": "at" } }] }
+      ]
+    },
+    {
+      "kind": "marks", "extend": "bench-base",
+      "marks": [{ "id": "group", "options": ["give", "noteOn", "split", "remove"] }]
+    },
+    {
+      "kind": "toolbox", "extend": "bench-base",
+      "categories": [
+        { "id": "find", "label": { "en": "Find", "de": "Suchen", "pl": "Szukaj" }, "icon": "search",
+          "nodes": ["find",
+                    { "heading": { "en": "Rule layers", "de": "Regelebenen", "pl": "Warstwy reguł" } },
+                    { "each": "layers" },
+                    "same"] }
+      ],
+      "order": ["find", "group", "connect", "beside", "note"]
+    }
+  ],
+  "trials": [
+    { "name": { "en": "Two marks may lie on the same words", "de": "Zwei Markierungen dürfen auf denselben Wörtern liegen", "pl": "Dwa zaznaczenia mogą leżeć na tych samych słowach" },
+      "on": "text", "do": [{ "tool": "markIn", "new": "who" }, { "tool": "markIn", "again": true, "new": "who" }], "undo": true, "expect": "members() >= 2" }
+  ]
+}

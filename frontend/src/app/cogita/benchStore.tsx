@@ -12,10 +12,18 @@
  * </code>
  *
  * A state is only taken over by the bench it belongs to (`sign`); a very large one stays on the device (`BENCH_MAX`).
+ *
+ * 2026-12-22 (workbench order, package FRAME) — VERSION 2 (`BenchStateV2`, `bench/benchTypes.ts`): one bench per worksheet with several
+ * objects, `{ v: 2, sign, at, objects: { <id>: snapshot }, groups, done }` — the registry of the learner's groups beside the objects' own
+ * snapshots, the tasks done on it. The same places as before (the device at once, sealed with the progress, `BENCH_MAX`); in the
+ * progress it stands where the old shot stood (`bench: { sign, shot: <the state> }`). An old `{ sign, shot }` is READ as one object
+ * (`readState(…, oldObject)`): nothing is migrated and nothing the learner built is lost. The old `read`/`write` stay for the benches of
+ * today until they are switched; they never take a state of version 2 for theirs.
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 
+import type { BenchGroup, BenchStateV2 } from '../pages/motion/bench/benchTypes';
 import { readShot, type WorldShot } from '../pages/motion/liveThings';
 import { readBenchShot, writeBenchShot } from '../pages/motion/scene/benchContext';
 import { BENCH_MAX, BENCH_PREFIX, type FlowPosition, type Learner } from './learn';
@@ -31,17 +39,82 @@ export interface BenchStore {
   read(scope: string, bench: string, sign: string): BenchState | null;
   /** `null`: forget it. `now`: it may leave the browser at once (answered, left). */
   write(scope: string, bench: string, sign: string, shot: WorldShot | null, now?: boolean): void;
+  /** Version 2: the whole bench (an old state is read as the one object `oldObject`). */
+  readState(scope: string, bench: string, sign: string, oldObject: string): BenchStateV2 | null;
+  /** Version 2: `null` forgets it. */
+  writeState(scope: string, bench: string, sign: string, state: BenchStateV2 | null, now?: boolean): void;
   /** What waits goes out. */
   flush(): void;
 }
 
 const place = (scope: string, bench: string): string => `${scope}|${bench}`;
 
+/* -- version 2: reading (nothing trusted), and the old state as one object ----------------------------------------------------------- */
+
+const str = (v: unknown, max: number): string | null => (typeof v === 'string' && v.length <= max ? v : null);
+
+function readGroups(raw: unknown): BenchGroup[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 64).flatMap((g): BenchGroup[] => {
+    if (typeof g !== 'object' || g === null) return [];
+    const r = g as Record<string, unknown>;
+    const id = str(r.id, 64); const kind = str(r.kind, 200); const name = str(r.name, 120); const color = str(r.color, 64); const letter = str(r.letter, 4);
+    if (id === null || kind === null || name === null || color === null || letter === null) return [];
+    return [{ id, kind, name, color, letter, ...(r.prepared === true ? { prepared: true } : {}) }];
+  });
+}
+
+/**
+ * A stored bench of version 2 — or an old `{ sign, shot }` read as the one object `oldObject` (no groups). `null`: none, of another bench,
+ * or not readable.
+ */
+export function readBenchState(raw: unknown, sign: string, oldObject: string, at = 0): BenchStateV2 | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  if (r.v === 2) {
+    if (r.sign !== sign || typeof r.objects !== 'object' || r.objects === null || Array.isArray(r.objects)) return null;
+    const objects: Record<string, unknown> = {};
+    for (const [id, shot] of Object.entries(r.objects as Record<string, unknown>).slice(0, 16)) if (id.length <= 120) objects[id] = shot;
+    const done = Array.isArray(r.done) ? r.done.filter((x): x is string => typeof x === 'string' && x.length <= 120).slice(0, 200) : [];
+    return { v: 2, sign, at: typeof r.at === 'number' && Number.isFinite(r.at) ? r.at : at, objects, groups: readGroups(r.groups), ...(done.length === 0 ? {} : { done }) };
+  }
+  if (r.sign !== sign) return null;
+  const shot = readShot(r.shot);
+  return shot === null ? null : { v: 2, sign, at: typeof r.at === 'number' && Number.isFinite(r.at) ? r.at : at, objects: { [oldObject]: shot }, groups: [] };
+}
+
+/** The bench in a place of the learner (version 2, or an old shot as one object) — `null`: none, or of another bench. */
+export function benchStateOfPosition(pos: FlowPosition | undefined, sign: string, oldObject: string): BenchStateV2 | null {
+  const raw = pos?.bench;
+  if (pos === undefined || raw === undefined || raw.sign !== sign || raw.shot === null || raw.shot === undefined) return null;
+  const shot = raw.shot as { v?: unknown };
+  return typeof shot === 'object' && shot.v === 2 ? readBenchState(shot, sign, oldObject, pos.at) : readBenchState({ sign, shot: raw.shot }, sign, oldObject, pos.at);
+}
+
+const slot = (key: string): string => `sc-bench:${key}`;
+
+function readDevice(key: string, sign: string, oldObject: string): BenchStateV2 | null {
+  if (key === '') return null;
+  try { return readBenchState(JSON.parse(localStorage.getItem(slot(key)) ?? 'null'), sign, oldObject); } catch { return null; }
+}
+
+function writeDevice(key: string, state: BenchStateV2 | null): void {
+  if (key === '') return;
+  try {
+    if (state === null) localStorage.removeItem(slot(key));
+    else localStorage.setItem(slot(key), JSON.stringify(state));
+  } catch { /* only for now */ }
+}
+
+/* -- the places ------------------------------------------------------------------------------------------------------------------------ */
+
 /** Only this browser: per learner (`who`: a short key of the account or the seat; '' — nobody). */
 export function deviceBench(who: string): BenchStore {
   return {
     read: (scope, bench, sign) => readBenchShot(`${who}|${place(scope, bench)}`, sign),
     write: (scope, bench, sign, shot) => writeBenchShot(`${who}|${place(scope, bench)}`, sign, shot),
+    readState: (scope, bench, sign, oldObject) => readDevice(`${who}|${place(scope, bench)}`, sign, oldObject),
+    writeState: (scope, bench, _sign, state) => writeDevice(`${who}|${place(scope, bench)}`, state),
     flush: () => undefined
   };
 }
@@ -49,9 +122,17 @@ export function deviceBench(who: string): BenchStore {
 /** Only this window (shown to a class, tried in the editor). */
 export function windowBench(): BenchStore {
   const kept = new Map<string, BenchState>();
+  const states = new Map<string, BenchStateV2>();
   return {
     read: (scope, bench, sign) => { const b = kept.get(place(scope, bench)); return b === undefined || b.sign !== sign ? null : b; },
     write: (scope, bench, sign, shot) => { if (shot === null) kept.delete(place(scope, bench)); else kept.set(place(scope, bench), { sign, shot, at: Date.now() }); },
+    readState: (scope, bench, sign, oldObject) => {
+      const s = states.get(place(scope, bench));
+      if (s !== undefined) return s.sign === sign ? s : null;
+      const b = kept.get(place(scope, bench));
+      return b === undefined ? null : readBenchState(b, sign, oldObject, b.at);
+    },
+    writeState: (scope, bench, _sign, state) => { if (state === null) { states.delete(place(scope, bench)); kept.delete(place(scope, bench)); } else states.set(place(scope, bench), state); },
     flush: () => undefined
   };
 }
@@ -60,6 +141,8 @@ export function windowBench(): BenchStore {
 export function benchOfPosition(pos: FlowPosition | undefined, sign?: string): BenchState | null {
   const raw = pos?.bench;
   if (pos === undefined || raw === undefined || typeof raw.sign !== 'string' || (sign !== undefined && raw.sign !== sign)) return null;
+  /* a state of version 2 is not a shot of today's bench */
+  if (typeof raw.shot === 'object' && raw.shot !== null && (raw.shot as { v?: unknown }).v === 2) return null;
   const shot = readShot(raw.shot);
   return shot === null ? null : { sign: raw.sign, shot, at: pos.at };
 }
@@ -72,7 +155,8 @@ type Keeps = Pick<Learner, 'progress' | 'keepPosition'> & Partial<Pick<Learner, 
 /** The device and the learner's progress: the younger state counts; what this device has and the progress has not goes there. */
 export function learnerBench(learner: Keeps, who: string, quiet = QUIET): BenchStore {
   const device = deviceBench(who);
-  const waits = new Map<string, { readonly sign: string; readonly shot: WorldShot | null; readonly at: number }>();
+  /* `shot`: an old shot, or a whole state of version 2 — kept in the progress the same way */
+  const waits = new Map<string, { readonly sign: string; readonly shot: unknown; readonly at: number }>();
   let timer: ReturnType<typeof setTimeout> | null = null;
   /* kept with the progress, not yet asked to go out */
   let dirty = false;
@@ -97,6 +181,14 @@ export function learnerBench(learner: Keeps, who: string, quiet = QUIET): BenchS
     dirty = false;
     void learner.sendPositions?.().catch(() => undefined);
   };
+  const wait = (scope: string, bench: string, sign: string, shot: unknown, now: boolean) => {
+    /* what is built now follows what is kept — also when this device's clock is behind */
+    waits.set(place(scope, bench), { sign, shot, at: Math.max(Date.now(), (learner.progress.positions.get(`${BENCH_PREFIX}${place(scope, bench)}`)?.at ?? 0) + 1) });
+    if (now) { flush(); return; }
+    if (timer !== null) clearTimeout(timer);
+    timer = setTimeout(keep, quiet);
+    (timer as unknown as { unref?: () => void }).unref?.();
+  };
   return {
     read: (scope, bench, sign) => {
       const here = device.read(scope, bench, sign);
@@ -108,12 +200,20 @@ export function learnerBench(learner: Keeps, who: string, quiet = QUIET): BenchS
     },
     write: (scope, bench, sign, shot, now = false) => {
       device.write(scope, bench, sign, shot);
-      /* what is built now follows what is kept — also when this device's clock is behind */
-      waits.set(place(scope, bench), { sign, shot, at: Math.max(Date.now(), (learner.progress.positions.get(`${BENCH_PREFIX}${place(scope, bench)}`)?.at ?? 0) + 1) });
-      if (now) { flush(); return; }
-      if (timer !== null) clearTimeout(timer);
-      timer = setTimeout(keep, quiet);
-      (timer as unknown as { unref?: () => void }).unref?.();
+      wait(scope, bench, sign, shot, now);
+    },
+    readState: (scope, bench, sign, oldObject) => {
+      const here = device.readState(scope, bench, sign, oldObject);
+      const pos = learner.progress.positions.get(`${BENCH_PREFIX}${place(scope, bench)}`);
+      const there = benchStateOfPosition(pos, sign, oldObject);
+      if (there === null && here !== null && pos?.bench?.sign === sign && pos.at > here.at) return null;
+      return there !== null && (here === null || there.at > here.at) ? there : here;
+    },
+    writeState: (scope, bench, sign, state, now = false) => {
+      const at = Date.now();
+      const stamped = state === null ? null : { ...state, sign, at };
+      device.writeState(scope, bench, sign, stamped);
+      wait(scope, bench, sign, stamped, now);
     },
     flush
   };
@@ -150,6 +250,33 @@ export function useKeptBench(write: (shot: WorldShot, now: boolean) => void): { 
     return () => { window.removeEventListener('pagehide', leave); document.removeEventListener('visibilitychange', hidden); leave(); };
   }, []);
   return useMemo(() => ({ keep, drop }), [keep, drop]);
+}
+
+/**
+ * 2026-12-22 — the same for a bench of version 2 (`useBench`'s `onState`): a moment after the last change, and at once when one leaves.
+ * `store`, `scope`, `bench`, `sign`: where it is kept.
+ */
+export function useKeptBenchState(store: BenchStore, scope: string, bench: string, sign: string): (state: BenchStateV2) => void {
+  const waits = useRef<{ readonly timer: number; readonly out: (now: boolean) => void } | null>(null);
+  const where = useRef({ store, scope, bench, sign });
+  where.current = { store, scope, bench, sign };
+  useEffect(() => {
+    const leave = () => waits.current?.out(true);
+    const hidden = () => { if (document.visibilityState === 'hidden') leave(); };
+    window.addEventListener('pagehide', leave);
+    document.addEventListener('visibilitychange', hidden);
+    return () => { window.removeEventListener('pagehide', leave); document.removeEventListener('visibilitychange', hidden); leave(); };
+  }, []);
+  return useCallback((state: BenchStateV2) => {
+    if (waits.current !== null) window.clearTimeout(waits.current.timer);
+    const w = where.current;
+    const out = (now: boolean) => {
+      if (waits.current !== null) window.clearTimeout(waits.current.timer);
+      waits.current = null;
+      w.store.writeState(w.scope, w.bench, w.sign, state, now);
+    };
+    waits.current = { timer: window.setTimeout(() => out(false), PAUSE), out };
+  }, []);
 }
 
 /** The benches inside belong to this learner; without one: to this device — or, shown to others (`shown`), only to this window. What waits goes out when one leaves. */

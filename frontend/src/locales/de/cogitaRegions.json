@@ -104,7 +104,7 @@
     "roleKnowledge": "Cyan — Wissen: erobert hell, entdeckt matt; Fortschrittsringe",
     "roleChoice": "Gold — deine Wahl: der gewählte Turm, der eine Weg dorthin, deine Marke",
     "roleAttention": "Bernstein — Achtung: ein Hinweis, ein fehlender nötiger Turm",
-    "roleObstacle": "Rot — Hindernis: Siegel eines Labors, Wächter, eine falsche Antwort",
+    "roleObstacle": "Rot — Hindernis: eine falsche Antwort",
     "roleMine": "Orangerot — deins: die Grenze deines Gebiets, das Band innen und ein leichter Schleier",
     "roleLosing": "Rot, blinkend — du verlierst es: wiederhole, bevor es fällt",
     "roleClass": "Violett — Klasse: Stunden und Sitzungen (quadratische Tafeln)",
@@ -213,8 +213,8 @@
     },
     "lab": {
       "closed": {
-        "one": "Labor {name}: geschlossen, {count} Siegel",
-        "other": "Labor {name}: geschlossen, {count} Siegel"
+        "one": "Labor {name}: es fehlt noch {count} Turm, auf dem es aufbaut",
+        "other": "Labor {name}: es fehlen noch {count} Türme, auf denen es aufbaut"
       },
       "open": "Labor {name}: offen",
       "mastered": "Labor {name}: gemeistert"

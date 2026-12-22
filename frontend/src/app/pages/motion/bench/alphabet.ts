@@ -82,7 +82,7 @@ export function readStep(raw: unknown): { readonly step: Step } | { readonly pro
       return { step: { insert: what, ...(at === null ? {} : { at }) } };
     }
     case 'set': { const s = exprs(v); return s === null ? bad : { step: { set: s } }; }
-    case 'move': { const what = word(v); const to = word(raw.to); return what === null || to === null ? bad : { step: { move: what, to } }; }
+    case 'move': { const what = word(v); const to = word(raw.to); const as = word(raw.as); return what === null || to === null ? bad : { step: { move: what, to, ...(as === null ? {} : { as }) } }; }
     case 'remove': { const what = word(v); return what === null ? bad : { step: { remove: what } }; }
     case 'renew': { const what = word(v); return what === null ? bad : { step: { renew: what } }; }
     case 'write': { const what = word(v); const text = word(raw.text); return what === null || text === null ? bad : { step: { write: what, text } }; }

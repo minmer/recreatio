@@ -3,28 +3,97 @@
  * the author's list with labels, `goal.ts`), each marked ✓, ✗ or „measuring…" while a word that looks back over time (`period`,
  * `high`, `above` …) has not seen enough of the run yet. The marks are a preview: the answer is graded as before, by a fresh run
  * when it is submitted (`sceneTask.ts`).
+ *
+ * 2026-12-22 (order §7.3–§7.4) — WITH `lines` (a goal with levels and points, `bench/verdict.ts`) it shows what the bench judged: a
+ * line that is measured ticks by itself (`now`), a judgement of a text shows the last Check (`checked`) and goes grey when the bench
+ * changed since; levels (bonus, must not happen), points, and the score „7 of 8 · +1" (bonus never in the denominator).
  */
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 
 import { useT } from '../../../core/i18n';
 import { toNum, truth, type Expr } from '../expr';
 import type { Program } from '../liveRun';
+import type { GoalLine, Verdict } from '../bench/benchTypes';
+import { scoreText, shownLines, type Judgement } from '../bench/verdict';
 import { clauseOf, looksBack, needsWhole, type Clause, type GoalPart, type Measured } from './goal';
+import './goalList.css';
 import { partName, quantityOf, readoutIn } from './inspect';
 import { quantityText } from './numbers';
 import { feel } from './feel';
 import { useFresh, type Listeners } from './tools';
 
 export interface GoalListProps {
-  readonly program: Program;
-  readonly listeners: Listeners;
-  readonly parts: readonly GoalPart[];
+  readonly program?: Program;
+  readonly listeners?: Listeners;
+  readonly parts?: readonly GoalPart[];
   /** The graded run: so many seconds, measured from `after` on. */
-  readonly run: number;
-  readonly after: number;
+  readonly run?: number;
+  readonly after?: number;
   /** How many lines are met (the sheet's peek on a phone: "✓ 2/3"). */
   readonly onCount?: (ok: number, all: number) => void;
+  /** 2026-12-22 — the lines of a goal with levels and points: shown from the judgements below instead of the program. */
+  readonly lines?: readonly GoalLine[];
+  /** The bench judged now (live lines tick from it) and at the last Check (judgements; grey once `state` differs). */
+  readonly now?: Judgement | null;
+  readonly checked?: Judgement | null;
+  /** The bench's state now (default: `now.state`). */
+  readonly state?: string | null;
+}
+
+/** The checklist: judged line by line (`lines`), or measured on a running scene as before. */
+export function GoalList(props: GoalListProps): ReactElement | null {
+  if (props.lines !== undefined) return <JudgedGoal lines={props.lines} now={props.now ?? null} checked={props.checked ?? null} state={props.state ?? props.now?.state ?? null} onCount={props.onCount} />;
+  if (props.program === undefined || props.listeners === undefined || props.parts === undefined) return null;
+  return <MeasuredGoal program={props.program} listeners={props.listeners} parts={props.parts} run={props.run ?? 0} after={props.after ?? 0} onCount={props.onCount} />;
+}
+
+const MARK: Readonly<Record<Verdict, string>> = { right: '✓', close: '≈', wrong: '✗', notYet: '…', notJudged: '○' };
+const CLASS: Readonly<Record<Verdict, string>> = { right: 'is-ok', close: 'is-close', wrong: 'is-no', notYet: 'is-open', notJudged: 'is-open' };
+
+interface JudgedProps {
+  readonly lines: readonly GoalLine[];
+  readonly now: Judgement | null;
+  readonly checked: Judgement | null;
+  readonly state: string | null;
+  readonly onCount: GoalListProps['onCount'];
+}
+
+function JudgedGoal({ lines, now, checked, state, onCount }: JudgedProps) {
+  const t = useT();
+  const shown = shownLines(lines, now, checked, state);
+  const counted = shown.lines.filter((l) => l.line.level === 'must' || l.line.level === 'should');
+  const ok = counted.filter((l) => l.verdict === 'right' && !l.stale).length;
+  useEffect(() => { onCount?.(ok, counted.length); });
+  if (lines.length === 0) return null;
+  return (
+    <section className="sc-goal" aria-label={t('scene.goal.title')} data-sc-goal={lines.length} data-goal-score={`${shown.score.points}/${shown.score.of}+${shown.score.bonus}`}>
+      <h4 className="sc-goal-title">
+        {t('scene.goal.title')}
+        {shown.score.of > 0 && <span className="sc-goal-score">{scoreText(shown.score)}</span>}
+      </h4>
+      <ul className="sc-goal-list">
+        {shown.lines.map((l) => {
+          const v = l.verdict;
+          const cls = v === null ? 'is-open' : l.stale ? 'is-stale' : CLASS[v];
+          const said = v === null ? t('benchVerdict.goal.notChecked') : t(`benchVerdict.goal.verdict.${v}`);
+          return (
+            <li key={l.line.id} className={`sc-goal-line ${cls} is-${l.line.level}`} data-sc-goal-line={v ?? 'open'} data-goal-stale={l.stale ? 'yes' : 'no'} data-goal-line={l.line.id}>
+              <span className="sc-goal-mark" role="img" aria-label={said}>{v === null ? '○' : MARK[v]}</span>
+              <span className="sc-goal-text">
+                {l.line.label === '' ? <code>{l.line.when}</code> : l.line.label}
+                <span className="sc-goal-measuring">
+                  {l.line.level !== 'must' && <span className="sc-goal-level">{t(`benchVerdict.goal.level.${l.line.level}`)}</span>}
+                  {l.of > 0 && <span className="sc-goal-points">{t('benchVerdict.goal.points', { count: l.of })}</span>}
+                  {l.stale ? <span>{t('benchVerdict.goal.changed')}</span> : v === null && !l.live ? <span>{t('benchVerdict.goal.notChecked')}</span> : l.live ? <span>{t('benchVerdict.goal.live')}</span> : null}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 }
 
 type Mark = 'ok' | 'no' | 'measuring';
@@ -38,7 +107,7 @@ interface Line {
   readonly now: Expr | null;
 }
 
-export function GoalList({ program, listeners, parts, run, after, onCount }: GoalListProps) {
+function MeasuredGoal({ program, listeners, parts, run, after, onCount }: { readonly program: Program; readonly listeners: Listeners; readonly parts: readonly GoalPart[]; readonly run: number; readonly after: number; readonly onCount: GoalListProps['onCount'] }) {
   const t = useT();
   useFresh(listeners, 250);
   /* the lines met now: told to the bench, and a line newly met is felt (a pulse, a click) */

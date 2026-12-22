@@ -24,7 +24,8 @@
  * Stored additively (learner values, numbers only; write them with `learner.keepModelValues(write)`; `keepValues` skips "~" keys):
  *   ~rank.<region>, ~rank.<region>.since (wobble) · ~self.<region> (1/2/3 self-rating) · ~attack.<region|tower>{,.held,.of,.guess}
  *   (the result and the prediction of the last attack/battle — never read for any measure) · ~streak.day, ~streak.n (friendly
- *   streak) · nothing else: towers, regions, ranks and situations are computed.
+ *   streak) · ~labstage.<laboratory> (2026-12-22, order C.8: the highest stage 0–10 a laboratory reached — it never decays;
+ *   `labStagesFor` gives it with the `write`) · nothing else: towers, regions, ranks and situations are computed.
  */
 
 export * from './evidence';
@@ -36,3 +37,4 @@ export * from './attack';
 export * from './advice';
 export * from './fromWorld';
 export * from './extras';
+export * from './labStage';

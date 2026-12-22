@@ -16,7 +16,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../core/i18n';
-import { useFullPage } from './fullPage';
+import { InFullFrame } from './stage/inStage';
+import { useStagePlace } from './stage/usePlace';
 
 /**
  * Ein eigener Wirt am Ende von `<body>` — ausserhalb der App (`#root`), die hinter einer ganzen Seite zurücktritt (`fullPage.ts`).
@@ -94,29 +95,16 @@ export function Modal({ title, onClose, children, wide = false }: {
 }
 
 /**
- * EIN BAUSTEIN IM GANZEN FENSTER. Die Seite bleibt, wo sie war; zurück geht
- * es mit dem Pfeil, dem × oder Esc.
+ * EIN BAUSTEIN IM GANZEN FENSTER. Die Seite bleibt, wo sie war; zurück geht es mit ‹, Esc oder „zurück" des Browsers.
+ *
+ * 2026-12-22 (WORKBENCH-ORDER.md C.2/C.3, W1) — ein Ort der EINEN Bühne (`ui/stage/`): ihr Kopf (‹ und der Name), ihr Zurück; kein
+ * eigener Kopf, kein eigenes ×. Der Inhalt ist ein Portal in den Körper des Ortes (der Baustein bleibt in seinem eigenen Baum).
  */
 export function Fullscreen({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const t = useT();
-  const host = usePortal();
-  const box = useRef<HTMLDivElement | null>(null);
-  const id = useId();
-  useOverlay(onClose, box);
-  /* 2026-12-13 — die App dahinter (Seitenleiste, Kopfleiste) tritt zurück (`fullPage.ts`). */
-  useFullPage(true);
-
-  if (host === null) return null;
-
-  return createPortal(
-    <div ref={box} className="wk-full" role="dialog" aria-modal="true" aria-labelledby={id}>
-      <div className="wk-full-head">
-        <button type="button" className="wk-full-back" aria-label={t('ui.modal.backToPage')} onClick={onClose}>{t('ui.modal.back')}</button>
-        <h2 id={id} className="wk-full-title">{title}</h2>
-        <button type="button" className="wk-modal-x" aria-label={t('ui.modal.closeFull')} onClick={onClose}>×</button>
-      </div>
-      <div className="wk-full-body">{children}</div>
-    </div>,
-    host
-  );
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const [address] = useState(() => (typeof window === 'undefined' ? '' : window.location.hash));
+  const entry = useStagePlace({ kind: 'part', name: title, address, inside: null, look: 'page', onLeave: () => closeRef.current() });
+  if (entry === null || entry.body === null) return null;
+  return createPortal(<InFullFrame.Provider value>{children}</InFullFrame.Provider>, entry.body);
 }

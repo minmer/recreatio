@@ -1,0 +1,9 @@
+{
+  "kind": "calculator",
+  "ref": "school",
+  "version": 1,
+  "name": { "en": "School", "de": "Schule", "pl": "Szkolny" },
+  "keys": ["sq", "pow", "sqrt", "pct", "pi", "sin", "cos", "tan", "log"],
+  "constants": [],
+  "angle": "deg"
+}

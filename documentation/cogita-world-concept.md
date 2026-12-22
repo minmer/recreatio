@@ -144,3 +144,28 @@ Prerequisites that point to an earlier subregion are **not** an error; that is t
 7. Settings keys from B10. Updated MCP guides (`guide-good-world`, `weltkarte-AI` / `guide-world-map`, `knowledge-base`) and import checks.
 **Should, if the musts are done:** fortress seals and defenders driven by the engine; defusing traps; the chronicle; the friendly streak.
 **Later, do not build:** progress transfer between worlds; leaderboards.
+
+## Amendment of 2026-12-22: a laboratory is a ruin that is rebuilt, not a fortress
+
+*(Owner's workbench order, part C.8. The text above stays as it was written; where it speaks of fortresses, seals, defenders, walls
+that fall, storming or a flag that flies, this amendment holds.)*
+
+- **Laboratories are not fortresses.** Nothing is attacked or besieged; there are no seals, no defenders and no walls that fall. A
+  laboratory is the opposite: something broken that the learner builds up again. Role table (B2), "Apply" (B4), the fortress of B8
+  and the row "Fortresses" of B9 read accordingly: the place of application is a **building in the landscape, first a ruin**.
+- **All laboratories look the same**, in every subject, small or large: the same ruin, the same way of building, the same house at the
+  end. Nothing of their content is shown on the map; the name says what one is about. (B7's subject column only says what the tasks
+  inside are; the building is the same.)
+- **Eleven stages.** 0 the ruin (broken walls, stones, grass) · 1 cleared, the stones piled · 2 the foundation whole · 3 a scaffold ·
+  4 walls half up · 5 walls up · 6 openings for windows and door · 7 the roof beams · 8 the roof closed · 9 the scaffold gone, windows
+  and door in · 10 finished: light in the windows, smoke, a flag, trees. The stage is the finished share of the tasks by their
+  `weight`, in tenths, rounded down; the first finished task gives stage 1 at least, stage 10 comes only when everything is done.
+  Several new stages are built one after the other before the learner's eyes.
+- **What has been built stays built.** It never decays, also when knowledge fades (fading belongs to the towers) and also when a
+  worksheet later gets more tasks: the highest stage reached is kept with the learner (`~labstage.<laboratory>`).
+- **The logic gives only a number** (`worldmap/model/labStage.ts`); the look (`map3d/gl/models/ruin.ts` in 3D, a symbol with three
+  states — ruin, being built, finished — on the flat map and in the simple graphics) can be exchanged without touching the logic.
+- **What was counted stays counted.** The rank *Meister* (B5) still asks that the laboratories of the region are finished, measured
+  as before by the question groups of their tasks; stored data stays readable (`via: "fortress:…"` is still read as the laboratory's
+  answers). Only the picture and the words change. B8's "storming directly is always possible" now reads: **going in is always
+  possible**; a tower that is still missing makes the path to the building overgrown, and the panel says what would help.

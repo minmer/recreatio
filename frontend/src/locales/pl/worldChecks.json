@@ -630,9 +630,9 @@
   },
   "fortress": {
     "noCheck": {
-      "message": "Twierdza {name}: {count} z {total} zadań komputer nie może sprawdzić ({list}) — nie powstanie z nich pieczęć ani obrońca.",
-      "messageNone": "Twierdza {name} nie ma zadań — nie powstanie z niej pieczęć ani obrońca.",
-      "fix": "Powiąż każde zadanie z pytaniem z poprawną odpowiedzią (scope „worksheet”: kroki, final albo wzór) i nadaj mu grupę — grupa to obrońca, jej wieża to pieczęć."
+      "message": "Laboratorium {name}: {count} z {total} zadań komputer nie może sprawdzić ({list}) — nie pokażą, że laboratorium jest ukończone, czego wymaga najwyższy stopień jego regionu.",
+      "messageNone": "Laboratorium {name} nie ma zadań — nic w nim nie pokaże, że jest ukończone, i na mapie nic się nie odbudowuje.",
+      "fix": "Powiąż każde zadanie z pytaniem z poprawną odpowiedzią (scope „worksheet”: kroki, final albo wzór) i nadaj mu grupę — odpowiedzi grupy pokazują zadanie jako rozwiązane, a jej wieża to jedna z tych, na których laboratorium się opiera."
     }
   },
   "paths": {

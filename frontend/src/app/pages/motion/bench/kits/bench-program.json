@@ -1,0 +1,38 @@
+{
+  "ref": "bench-program",
+  "name": { "en": "Workbench for programs", "de": "Werkbank für Programme", "pl": "Stół roboczy do programów" },
+  "version": "2026-12-22",
+  "about": {
+    "en": "The toolbox of a program: Blocks first (insert a statement at the chosen line, move a line up or down), then the four categories of the base. Lines are grouped, noted and connected like words.",
+    "de": "Der Werkzeugkasten eines Programms: zuerst Bausteine (eine Anweisung an der gewählten Zeile einfügen, eine Zeile nach oben oder unten schieben), dann die vier Kategorien der Grundlage. Zeilen werden gruppiert, notiert und verbunden wie Wörter.",
+    "pl": "Skrzynka narzędzi programu: najpierw Bloki (wstaw instrukcję w wybranym wierszu, przesuń wiersz w górę lub w dół), potem cztery kategorie podstawy. Wiersze grupuje się, opisuje i łączy jak słowa."
+  },
+  "kits": [
+    {
+      "kind": "tools",
+      "tools": [
+        { "id": "block", "label": { "en": "Insert", "de": "Einfügen", "pl": "Wstaw" }, "icon": "plus",
+          "ask": [{ "name": "what", "label": { "en": "Which statement?", "de": "Welche Anweisung?", "pl": "Która instrukcja?" }, "choose": "stock" }],
+          "do": [{ "insert": "what", "at": "a" }] },
+        { "id": "up", "label": { "en": "Move up", "de": "Nach oben", "pl": "W górę" }, "icon": "up",
+          "on": ["line"],
+          "do": [{ "move": "a", "to": "up" }] },
+        { "id": "down", "label": { "en": "Move down", "de": "Nach unten", "pl": "W dół" }, "icon": "down",
+          "on": ["line"],
+          "do": [{ "move": "a", "to": "down" }] }
+      ]
+    },
+    {
+      "kind": "toolbox", "extend": "bench-base",
+      "categories": [
+        { "id": "blocks", "label": { "en": "Blocks", "de": "Bausteine", "pl": "Bloki" }, "icon": "blocks",
+          "nodes": [{ "each": "stock" }, "up", "down"] }
+      ],
+      "order": ["blocks", "group", "connect", "beside", "note"]
+    }
+  ],
+  "trials": [
+    { "name": { "en": "A statement inserted goes back with undo", "de": "Eine eingefügte Anweisung geht mit Rückgängig zurück", "pl": "Wstawiona instrukcja wraca przy cofnięciu" },
+      "on": "program", "do": [{ "tool": "block" }], "undo": true }
+  ]
+}

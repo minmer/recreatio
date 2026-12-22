@@ -19,7 +19,7 @@ import { drawingOf } from '../drawing';
 import { Program } from '../liveRun';
 import type { Thing } from '../liveThings';
 import { MEASURES, Measures } from '../scene/measure';
-import { shapeOf, type NamedValue, type ProgramLine, type ProgramSpec, type ProgramTarget, type Statement } from './programModel';
+import { readLines, readProgramKits, readProgramSpec, shapeOf, wordsIn, type NamedValue, type ProgramLine, type ProgramSpec, type ProgramTarget, type Statement } from './programModel';
 
 /** Statements in one instant before the program counts as one that never waits. */
 export const INSTANT = 500;
@@ -387,6 +387,29 @@ export function traceAt(trace: readonly TraceEntry[], t: number): TraceEntry | n
 
 /** The goal lines that hold, of all (`n of m works`). */
 export const goalCount = (r: RunReport): { readonly ok: number; readonly of: number } => ({ ok: r.goals.filter((g) => g.holds === true).length, of: r.goals.length });
+
+/**
+ * A KIT PROVES ITSELF (order §4.5): the `trials` of a `program` kit — a small table or scene, lines, and what must come out (the values
+ * at the end, a goal line that holds or not, a stop). They run when the kit is brought in or changed; `ok: false` names why.
+ */
+export function kitTrials(kit: unknown, lang: string): { readonly name: string; readonly ok: boolean; readonly why: string }[] {
+  const statements = [...readProgramKits([kit], lang).values()];
+  const raw = typeof kit === 'object' && kit !== null ? (kit as { trials?: unknown }).trials : undefined;
+  return (Array.isArray(raw) ? raw : []).map((one, i) => {
+    const o = typeof one === 'object' && one !== null ? one as Record<string, unknown> : {};
+    const expect = typeof o.expect === 'object' && o.expect !== null ? o.expect as Record<string, unknown> : {};
+    const goals = Array.isArray(expect.goal) ? expect.goal as { when?: unknown; holds?: unknown }[] : [];
+    const spec = readProgramSpec({ ...o, goal: goals.map((g, k) => ({ id: `t${k + 1}`, when: g.when })) }, lang);
+    const r = runProgram({ spec, statements, lines: readLines(o.lines) });
+    const why: string[] = [];
+    const end = typeof expect.end === 'object' && expect.end !== null ? expect.end as Record<string, unknown> : {};
+    for (const [k, v] of Object.entries(end)) if (r.end[k] !== v) why.push(`${k} = ${r.end[k]} ≠ ${String(v)}`);
+    goals.forEach((g, k) => { if (typeof g.holds === 'boolean' && r.goals[k]?.holds !== g.holds) why.push(`goal ${String(g.when)}: ${String(r.goals[k]?.holds)}`); });
+    const stop = typeof expect.stopped === 'string' ? expect.stopped : null;
+    if ((r.stopped?.kind ?? null) !== stop) why.push(`stopped: ${r.stopped?.kind ?? 'no'} ≠ ${stop ?? 'no'}`);
+    return { name: wordsIn(o.name, lang) || String(i + 1), ok: why.length === 0, why: why.join('; ') };
+  });
+}
 
 /** `toNum` re-exported for the view. */
 export { toNum };

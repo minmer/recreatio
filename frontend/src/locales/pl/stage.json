@@ -1,0 +1,53 @@
+{
+  "back": "Wstecz",
+  "backTo": "Wróć do: {name}",
+  "leaveWorld": "Wyjdź ze świata",
+  "screen": "Cały ekran",
+  "screenSays": "Użyj całego ekranu, bez pasków przeglądarki",
+  "window": "Okno",
+  "windowSays": "Wróć do okna przeglądarki",
+  "progress": "Zrobione: {pct} %",
+  "enter": "Wejdź",
+  "enterSays": "Otwórz {name} na całym ekranie",
+  "kind": {
+    "map": "Mapa",
+    "tower": "Wieża",
+    "path": "Droga",
+    "story": "Opowieść",
+    "lesson": "Lekcja",
+    "lab": "Laboratorium",
+    "question": "Pytanie",
+    "review": "Obrona",
+    "contest": "Zawody",
+    "class": "Zajęcia",
+    "worksheet": "Arkusz",
+    "part": "Strona"
+  },
+  "lab": {
+    "enter": "Wejdź",
+    "enterSays": "Podejdź bliżej do: {name} — otworzy się stół roboczy",
+    "always": "Wejść można zawsze. Co pomoże:",
+    "helps": "Najpierw zdobądź: {list}",
+    "ready": "Wszystko, na czym się opiera, już jest.",
+    "approach": "Podejście do budynku",
+    "approachOn": "spokojne",
+    "approachOff": "miękka zmiana",
+    "approachSays": "Jak otwiera się laboratorium na tym urządzeniu: spokojne podejście do budynku albo tylko miękka zmiana obrazu."
+  },
+  "story": {
+    "enter": "Idź razem",
+    "enterSays": "Idź z: {name} — opowieść dzieje się na mapie"
+  },
+  "lesson": {
+    "enter": "Idź razem",
+    "enterSays": "Idź z lekcją: {name}"
+  },
+  "tower": {
+    "questions": "Pytania: {name}",
+    "review": "Obrona: {name}",
+    "path": "Droga do: {name}"
+  },
+  "world": {
+    "name": "Świat"
+  }
+}

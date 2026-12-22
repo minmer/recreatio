@@ -1,0 +1,53 @@
+{
+  "back": "Back",
+  "backTo": "Back to {name}",
+  "leaveWorld": "Leave the world",
+  "screen": "Whole screen",
+  "screenSays": "Use the whole screen, without the browser's bars",
+  "window": "Window",
+  "windowSays": "Back to the browser window",
+  "progress": "{pct} % done",
+  "enter": "Enter",
+  "enterSays": "Open {name} over the whole screen",
+  "kind": {
+    "map": "Map",
+    "tower": "Tower",
+    "path": "Path",
+    "story": "Story",
+    "lesson": "Lesson",
+    "lab": "Laboratory",
+    "question": "Question",
+    "review": "Defence",
+    "contest": "Contest",
+    "class": "Class",
+    "worksheet": "Worksheet",
+    "part": "Page"
+  },
+  "lab": {
+    "enter": "Go in",
+    "enterSays": "Go closer to {name}: the bench opens",
+    "always": "You can always go in. What helps:",
+    "helps": "Conquer first: {list}",
+    "ready": "Everything it builds on is there.",
+    "approach": "Approach to the building",
+    "approachOn": "calm",
+    "approachOff": "soft change",
+    "approachSays": "How the laboratory opens on this device: a calm approach to the building, or only a soft change of picture."
+  },
+  "story": {
+    "enter": "Go along",
+    "enterSays": "Go with {name}: the story happens on the map"
+  },
+  "lesson": {
+    "enter": "Go along",
+    "enterSays": "Go with the lesson {name}"
+  },
+  "tower": {
+    "questions": "Questions of {name}",
+    "review": "Defence: {name}",
+    "path": "Path to {name}"
+  },
+  "world": {
+    "name": "World"
+  }
+}

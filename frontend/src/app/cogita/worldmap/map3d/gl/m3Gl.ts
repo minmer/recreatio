@@ -4,7 +4,8 @@
  * the pure animation (`m3Anim`) at a moment: no state of its own besides GPU buffers, so a frame is a function of (model, anim, now,
  * camera). Render on demand: the host asks for a frame only while something moves.
  * <code>
- *   scene       sea · terrain tiles · ribbons · contact shadows/halos · towers · fortresses · buildings · trees · figures
+ *   scene       sea · terrain tiles · ribbons · contact shadows/halos · towers · laboratories (one house, stages 0–10) · buildings ·
+ *               trees · figures
  *   light       one sun + a hemisphere from the palette (`setLight`), fog into the sky; no shadow maps (phase 1: baked AO + blobs on
  *               both tiers — see the report)
  *   sharpness   (r8 Part 4) MSAA on both tiers (antialias: the browser's 4×); the host renders moving frames at a lower DPR and one
@@ -30,12 +31,12 @@ import { lightUniforms, mixRgb, setLight } from './m3Kit';
 import { massifAmp } from '../m3Relief';
 import { createBlobs, createGround, createRibbons, type BlobDraw } from './m3Ground';
 import { createTowers, type TowerDraw } from './models/tower';
-import { createFortresses, type FortressDraw } from './models/fortress';
+import { createRuins, type RuinDraw } from './models/ruin';
 import { createTrees, type TreeDraw } from './models/tree';
 import { createFigures, FIGURE_H, type FigureDraw } from './models/figure';
 import { createBuildings } from './models/building';
 import { createWall } from './models/wall';
-import { createHubs, hubLook, type HubDraw, type SatDraw, type SatLabDraw } from './models/hub';
+import { createHubs, hubLook, type HubDraw, type SatDraw } from './models/hub';
 import { Glide, glideK, splitRibbons } from '../m3Glide';
 import { createStation, type OrbDraw, type PulseDraw, type ShieldDraw } from './models/station';
 
@@ -118,11 +119,11 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
   const olSets = [createRibbons(scene, U, ground.hU, olFade[0]), createRibbons(scene, U, ground.hU, olFade[1])] as const;
   const olKeys: [string, string] = ['', ''];
   let olTerrain: unknown = null;
-  /* Each kit in its own named group (identity transform): the checks tell trees, figures, fortresses … apart in the scene. */
+  /* Each kit in its own named group (identity transform): the checks tell trees, figures, laboratories … apart in the scene. */
   const kit = (name: string): Group => { const g = new Group(); g.name = name; g.matrixAutoUpdate = false; scene.add(g); return g; };
   const blobs = createBlobs(kit('blobs'), U, ground.hU);
   const towers = createTowers(kit('towers'), U, tier);
-  const forts = createFortresses(kit('fortresses'), U, tier);
+  const ruins = createRuins(kit('labs'), U, tier);
   const buildings = createBuildings(kit('buildings'), U);
   const trees = createTrees(kit('trees'), U, tier);
   const figures = createFigures(kit('figures'), U);
@@ -268,30 +269,16 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     towers.update(tds, pal, inp.level, { eye: f.cam.eye, pxK, viewProj: f.cam.viewProj }, station ? { roles: inp.roles, solid, pulse: f.motion === 'full' } : null);
     towers.bands(f.detail.contours > 0 ? 1 : 0.4);
 
-    /* Fortresses and their defenders. */
-    const fds: FortressDraw[] = [];
+    /* 2026-12-22 (order C.8) — the laboratories: ONE house for all of them, wherever they stand (free, on a hub's ring, in the
+       station), at the stage the learner has rebuilt (the animation builds new stages one after the other). No defenders. */
+    const rds: RuinDraw[] = [];
     const figs: FigureDraw[] = [];
-    /* A lab on a hub's ring (and every lab in the station) is a hexagon module of the hub kit; the rest are fortresses. */
-    const satLabs: SatLabDraw[] = [];
     for (const l of inp.labs) {
       const foot = groundAt(model, l.x, l.y, amp);
-      if (l.hub !== undefined || station) {
-        satLabs.push({ l, foot, dimK: g1(`l:${l.id}`, l.dim ? 1 : 0) });
-        blobList.push({ x: l.x, y: l.y, foot, r: labSize(l).half * 1.6, colour: shadow, a: 0.16, halo: false });
-        continue;
-      }
-      fds.push({ l, foot, dimK: g1(`l:${l.id}`, l.dim ? 1 : 0), walls: anim.wallsAt(l.id, now), flag: anim.labFlagAt(l.id, now), glow: (i) => anim.sealGlow(l.id, i, now) });
-      const s = labSize(l);
-      blobList.push({ x: l.x, y: l.y, foot, r: s.half * 1.7, colour: shadow, a: 0.2, halo: false });
-      if (l.big && f.detail.figures && l.state !== 'mastered') {
-        const n = l.defenders.length;
-        l.defenders.forEach((st, i) => {
-          const fx = l.x + (i - (n - 1) / 2) * 6.5, fy = l.y - s.half * 0.88 - 17;
-          figs.push({ x: fx, y: fy, foot: groundAt(model, fx, fy, amp), yaw: Math.PI, state: st, here: 1, defender: true });
-        });
-      }
+      rds.push({ l, foot, dimK: g1(`l:${l.id}`, l.dim ? 1 : 0), stage: anim.labStageAt(l.id, now) });
+      blobList.push({ x: l.x, y: l.y, foot, r: labSize(l).half * 1.6, colour: shadow, a: 0.18, halo: false });
     }
-    forts.update(fds, pal);
+    ruins.update(rds, pal);
     /* Buildings on a hub's ring (and the station's gates and signs) are satellites; Start, huts and the rest as before. */
     const sats: SatDraw[] = [];
     buildings.update(inp.buildings.flatMap((b) => {
@@ -307,7 +294,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       const w = hubLook(h, gems.get(h.key) ?? inp.roles.choice), v = glide.to(`h:${h.key}`, [w.quiet, w.sel, w.up, w.size, w.rise, ...w.gem], now, gliding);
       return { h, foot: groundAt(model, h.x, h.y, amp), look: { quiet: v[0]!, sel: v[1]!, up: v[2]!, size: v[3]!, rise: v[4]!, gem: [v[5]!, v[6]!, v[7]!] } };
     });
-    hubKit.update(looks, satLabs, sats, (x, y) => groundAt(model, x, y, amp), pal, inp.roles, station, f.motion === 'full' ? (now / 1000) * HUB_GEM.spin : 0);
+    hubKit.update(looks, sats, (x, y) => groundAt(model, x, y, amp), pal, inp.roles, station, f.motion === 'full' ? (now / 1000) * HUB_GEM.spin : 0);
 
     /* Helpers walking to the chosen tower. */
     /* Round 3 part B: the station's learner, helpers and shields (no figures there). */
@@ -406,7 +393,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       if (disposed) return;
       disposed = true;
       canvas.removeEventListener('webglcontextlost', lost);
-      ground.dispose(); ribbons.dispose(); comeSet.dispose(); goneSet.dispose(); olSets[0].dispose(); olSets[1].dispose(); blobs.dispose(); towers.dispose(); forts.dispose(); buildings.dispose(); trees.dispose(); figures.dispose(); wallKit.dispose(); hubKit.dispose(); stationKit.dispose();
+      ground.dispose(); ribbons.dispose(); comeSet.dispose(); goneSet.dispose(); olSets[0].dispose(); olSets[1].dispose(); blobs.dispose(); towers.dispose(); ruins.dispose(); buildings.dispose(); trees.dispose(); figures.dispose(); wallKit.dispose(); hubKit.dispose(); stationKit.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     }

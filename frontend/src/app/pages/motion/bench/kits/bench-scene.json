@@ -1,0 +1,59 @@
+{
+  "ref": "bench-scene",
+  "name": { "en": "Workbench for scenes", "de": "Werkbank für Szenen", "pl": "Stół roboczy do scen" },
+  "version": "2026-12-22",
+  "about": {
+    "en": "The toolbox of a scene (a circuit, a lab): Parts first, with a Measure group, then the four categories of the base. What the inspector offered today is written here as tools: a value one may set, turn, back into the box, renew; every action of a scene kit is a tool of the same name.",
+    "de": "Der Werkzeugkasten einer Szene (ein Stromkreis, ein Labor): zuerst Teile, mit einer Gruppe Messen, dann die vier Kategorien der Grundlage. Was der Inspektor bisher bot, steht hier als Werkzeug: ein Wert, den man einstellen darf, drehen, zurück in die Kiste, erneuern; jede Aktion eines Szenen-Kits ist ein Werkzeug gleichen Namens.",
+    "pl": "Skrzynka narzędzi sceny (obwodu, laboratorium): najpierw Części, z grupą Pomiar, potem cztery kategorie podstawy. To, co dotąd oferował inspektor, jest tu zapisane jako narzędzia: wartość, którą wolno ustawić, obrót, z powrotem do skrzynki, odnowienie; każda akcja zestawu sceny to narzędzie o tej samej nazwie."
+  },
+  "series": {
+    "E12": [1, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2]
+  },
+  "kits": [
+    {
+      "kind": "tools",
+      "tools": [
+        { "id": "insert", "label": { "en": "Take", "de": "Nehmen", "pl": "Weź" }, "icon": "plus",
+          "ask": [{ "name": "what", "label": { "en": "Which part?", "de": "Welches Teil?", "pl": "Która część?" }, "choose": "stock" },
+                  { "name": "at", "label": { "en": "Where? Tap a place that lights up.", "de": "Wohin? Tippe auf eine Stelle, die aufleuchtet.", "pl": "Gdzie? Stuknij miejsce, które się podświetla." }, "place": true }],
+          "do": [{ "insert": "what", "at": "at" }] },
+        { "id": "value", "for": "edit", "label": "{label}", "icon": "value",
+          "on": ["{kind}"],
+          "ask": [{ "name": "v", "label": "{label}", "number": true, "unit": "{unit}", "min": "{min}", "max": "{max}", "value": "a.{prop}" }],
+          "do": [{ "set": { "a.{prop}": "v" } }] },
+        { "id": "turn", "label": { "en": "Turn", "de": "Drehen", "pl": "Obróć" }, "icon": "rotate",
+          "on": ["part"],
+          "do": [{ "set": { "a.rot": "(a.rot + 90) % 360" } }] },
+        { "id": "toBox", "label": { "en": "Back into the box", "de": "Zurück in die Kiste", "pl": "Z powrotem do skrzynki" }, "icon": "box",
+          "on": ["part"],
+          "do": [{ "remove": "a" }] },
+        { "id": "renew", "label": { "en": "Replace with a new one", "de": "Durch ein neues ersetzen", "pl": "Wymień na nową" }, "icon": "refresh",
+          "on": ["part"],
+          "do": [{ "renew": "a" }] }
+      ],
+      "fromCan": [
+        { "can": "edit", "tool": "value" },
+        { "can": "turn", "tool": "turn" },
+        { "tool": "noteOn" },
+        { "actions": true },
+        { "can": "remove", "link": false, "tool": "toBox" },
+        { "can": "remove", "link": true, "tool": "remove" }
+      ]
+    },
+    {
+      "kind": "toolbox", "extend": "bench-base",
+      "categories": [
+        { "id": "parts", "label": { "en": "Parts", "de": "Teile", "pl": "Części" }, "icon": "parts",
+          "nodes": [{ "each": "stock" },
+                    { "id": "measure", "label": { "en": "Measure", "de": "Messen", "pl": "Pomiar" }, "icon": "gauge",
+                      "nodes": [{ "each": "layers" }] }] }
+      ],
+      "order": ["parts", "group", "connect", "beside", "note"]
+    }
+  ],
+  "trials": [
+    { "name": { "en": "A part taken from the box goes back with undo", "de": "Ein Teil aus der Kiste geht mit Rückgängig zurück", "pl": "Część wzięta ze skrzynki wraca przy cofnięciu" },
+      "on": "scene", "do": [{ "tool": "insert" }], "undo": true }
+  ]
+}

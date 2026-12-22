@@ -24,7 +24,8 @@ import { feel } from '../scene/feel';
 import { verseOf, wordAt, type TextSource } from './textModel';
 import { readTextState, TextRun, type TextSeg } from './textRun';
 import { TextStructure } from './TextStructure';
-import { between, foundWords, shortLoc, toneOf } from './textWords';
+import { TextSection, type PieceLook } from './TextSection';
+import { foundWords, toneOf } from './textWords';
 import './text.css';
 
 type Hand = { readonly what: 'cat' | 'link'; readonly id: string } | null;
@@ -339,61 +340,15 @@ export function TextLab({ run, locked, ghost, onReset }: TextLabProps) {
     e.preventDefault();
   };
 
-  /* -- the text ----------------------------------------------------------------------------------------------------------------- */
-  const word = (text: TextSource, vi: number, i: number, cat: string | null): ReactNode => {
-    const v = text.verses[vi]!;
-    const w = v.start + i;
-    const [a, b] = v.spans[i]!;
-    const inRange = range !== null && range.t === text.id && range.a <= w && w <= range.b;
-    const theirs = ghostRun?.segAt(text.id, w)?.cat ?? null;
-    const cls = ['tx-w', ...[...(layerMarks.get(`${text.id}:${w}`) ?? [])].map((m) => `is-${m}`), ...(inRange ? ['is-range'] : []),
-      ...(keyed && cursor?.t === text.id && cursor.w === w ? ['is-cursor'] : []),
-      ...(theirs === null || theirs === cat || catOf(theirs) === undefined ? [] : [`is-ghost${catClass(theirs)}`])].join(' ');
-    return (
-      <span key={w} className={cls} data-w={w}>
-        {inRange && !locked && range.a === w && <span className="tx-h is-a" data-h="a" aria-hidden="true" />}
-        {v.text.slice(a, b)}
-        {inRange && !locked && range.b === w && <span className="tx-h is-b" data-h="b" aria-hidden="true" />}
-      </span>
-    );
+  /* -- the text: drawn by the one drawing of texts (`TextSection.tsx`) ------------------------------------------------------- */
+  const look = (g: TextSeg): PieceLook | null => { const c = catOf(g.cat); return c === undefined ? null : { tone: `tx-${toneOf(c.color, kindIndex(c.id))}`, letter: c.letter, line: c.line, label: c.label }; };
+  const ghostLook = (tx: string, w: number, own: readonly TextSeg[]): PieceLook | null => {
+    const theirs = ghostRun?.segAt(tx, w)?.cat ?? null;
+    const c = catOf(theirs);
+    return theirs === null || c === undefined || own.some((g) => g.cat === theirs) ? null : { tone: `tx-${toneOf(c.color, kindIndex(c.id))}`, letter: c.letter, line: c.line, label: c.label };
   };
-  const segView = (g: TextSeg, key: string, first: boolean, last: boolean, inside: ReactNode[]): ReactNode => {
-    const cat = catOf(g.cat);
-    const links = !last ? [] : state.links.filter((l) => l.a === g.id || l.b === g.id);
-    const words = [...inside];
-    /* the letter keeps to the first word, the numbers to the last: a line never breaks between them */
-    if (first && cat !== undefined) words[0] = <span key="first" className="tx-hold"><span className="tx-letter" title={cat.label} aria-label={cat.label}>{cat.letter}</span>{words[0]}</span>;
-    const end = words.length - 2;
-    if (links.length > 0 || (last && g.note !== '')) words[end] = (
-      <span key="last" className="tx-hold">{words[end]}
-        {links.map((l) => <span key={l.id} className={`tx-num${run.flagged(l.id) ? ' is-asked' : ''}`} title={linkOf(l.kind)?.label} data-link={l.id}>{l.n}{run.flagged(l.id) ? '?' : ''}</span>)}
-        {g.note !== '' && <span className="tx-noted" title={g.note} aria-label={t('textLab.note')}><Icon name="edit" /></span>}
-      </span>
-    );
-    return (
-      <span key={key} data-seg={g.id}
-        className={`tx-seg${catClass(g.cat)}${first ? ' is-first' : ''}${last ? ' is-last' : ''}${picked?.id === g.id || from === g.id ? ' is-picked' : ''}${flash.includes(g.id) ? ' is-flash' : ''}`}>
-        {words}
-      </span>
-    );
-  };
-  const verseView = (text: TextSource, vi: number): ReactNode => {
-    const v = text.verses[vi]!;
-    const count = v.spans.length;
-    const gap = (k: number) => between(v.text.slice(k < 0 ? 0 : v.spans[k]![1], k + 1 < count ? v.spans[k + 1]![0] : v.text.length));
-    const out: ReactNode[] = [gap(-1)];
-    for (let i = 0; i < count; i += 1) {
-      const g = run.segAt(text.id, v.start + i);
-      if (g === undefined) { out.push(word(text, vi, i, null), gap(i)); continue; }
-      const start = i;
-      const end = Math.min(count - 1, g.b - v.start);
-      const inside: ReactNode[] = [];
-      for (; i <= end; i += 1) inside.push(word(text, vi, i, g.cat), i < end ? gap(i) : '');
-      i = end;
-      out.push(segView(g, `${g.id}-${vi}`, v.start + start === g.a, v.start + end === g.b, inside), gap(end));
-    }
-    return <p key={`${v.loc}-${vi}`} className="tx-v"><span className="tx-loc">{shortLoc(v.loc)}</span>{out}</p>;
-  };
+  const pickedIds = new Set([...(picked === null ? [] : [picked.id]), ...(from === null ? [] : [from])]);
+  const flashIds = new Set(flash);
 
   /* -- the tools ------------------------------------------------------------------------------------------------------------------- */
   const cats = kit.categories.filter((c) => run.offered('categories', c.id));
@@ -513,10 +468,8 @@ export function TextLab({ run, locked, ghost, onReset }: TextLabProps) {
           {[run.world.texts.slice(0, 1), run.world.texts.slice(1)].filter((col) => col.length > 0).map((col, i) => (
             <div key={i} className="tx-col">
               {col.map((text) => (
-                <section key={text.id} className="tx-text" data-tx={text.id} aria-label={text.label}>
-                  <h4 className="tx-head">{text.label}</h4>
-                  {text.verses.map((_, vi) => verseView(text, vi))}
-                </section>
+                <TextSection key={text.id} run={run} text={text} look={look} range={range} rangeHandles={!locked} layerMarks={layerMarks} ghost={ghostLook}
+                  cursor={keyed ? cursor : null} picked={pickedIds} flash={flashIds} locked={locked} linkTitle={(kind) => linkOf(kind)?.label ?? ''} noteLabel={t('textLab.note')} />
               ))}
             </div>
           ))}

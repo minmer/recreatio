@@ -2,7 +2,7 @@
   "map": "Karte der Welt in 3D",
   "compass": "Norden nach oben",
   "figures": "Figuren auf der Karte",
-  "figuresSays": "Helfer und Verteidiger als kleine Figuren (nur mit voller Grafik und Bewegung)",
+  "figuresSays": "Helfer als kleine Figuren (nur mit voller Grafik und Bewegung)",
   "notice": {
     "nowebgl": "Dieses Gerät hat kein WebGL: jetzt einfache Grafik.",
     "blocked": "Die Grafikkarte ist gesperrt: jetzt einfache Grafik.",

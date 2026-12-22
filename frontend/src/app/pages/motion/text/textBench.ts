@@ -1,0 +1,483 @@
+/**
+ * 2026-12-22 — THE TEXT AS AN OBJECT OF THE WORKBENCH (order §6.5, §6.6, §8, §4.3; ledger G1–G4, G6–G8, K9). A `BenchObject`
+ * (`bench/benchTypes.ts`) over a `TextRun`: the bench knows nothing of texts; this says which steps of the alphabet a text performs,
+ * what kinds of things stand at a place, which tools are offered on them (from the kits, never from a component), and draws itself
+ * (`TextView.tsx`).
+ *
+ * PLACES (`Address.at`, plain JSON, stored with the bench):
+ *   { t, a, b }                   words a–b of text t (from 0, in the whole text): a word, a phrase, a verse
+ *   { mark, g?, w?, t?, a?, b? }  a piece (a mark of group g; w: the word touched in it; t/a/b: where it lies, for the verdicts)
+ *   { link, from? }               a link (from: the piece whose number was touched)
+ *   { group }                     all pieces of a group (a group removed from the bench)
+ *
+ * STEPS it performs: mark (into a group, with the mark's fields) · connect (a link of a kind) · remove (a mark, a link, words out of
+ * the groups, a whole group) · write (a note) · set (`a.split` = the word to split before, `a.words` = [first, last], `a.from`,
+ * `a.to`, `a.note`, `a.group`, any other name = a field of the mark) · find (an expression over a word `it`, or plain words) · show.
+ *
+ * Several objects may stand over ONE run (one per text: Luke above, Isaiah below): links go across them, `onFollow` brings the
+ * other one to the other end. Their snapshots are the same state.
+ */
+
+import { t } from '../../../core/i18n';
+import { isExprError, isList, isRecord, makeRecord, newEnv, toNum, truth, type Env, type Val, type ValRecord } from '../expr';
+import { wordForm, wordsOf } from '../../../library/words';
+import type { Address, BenchGroup, BenchMember, BenchObject, BenchView, MarkKind, Step, StepName } from '../bench/benchTypes';
+import { segmentAddress, verseOf, wordAt, type TextSource, type TextThing } from './textModel';
+import { readTextState, type TextRun, type TextSeg, type TextState } from './textRun';
+
+export type TextAt =
+  | { readonly kind: 'range'; readonly t: string; readonly a: number; readonly b: number }
+  | { readonly kind: 'mark'; readonly mark: string; readonly g: string | null; readonly w: number | null }
+  | { readonly kind: 'link'; readonly link: string; readonly from: string | null }
+  | { readonly kind: 'group'; readonly group: string };
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const int = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) ? v : null);
+
+/** An address of a text, read (null: not one of a text). */
+export function readTextAt(at: unknown): TextAt | null {
+  if (!isObj(at)) return null;
+  if (typeof at.mark === 'string') return { kind: 'mark', mark: at.mark, g: typeof at.g === 'string' ? at.g : null, w: int(at.w) };
+  if (typeof at.link === 'string') return { kind: 'link', link: at.link, from: typeof at.from === 'string' ? at.from : null };
+  if (typeof at.group === 'string') return { kind: 'group', group: at.group };
+  const a = int(at.a); const b = int(at.b);
+  if (typeof at.t === 'string' && a !== null && b !== null && b >= a) return { kind: 'range', t: at.t, a, b };
+  return null;
+}
+
+/** The objects that stand over one run, and which texts each shows (links go across them). */
+const FAMILY = new WeakMap<TextRun, Map<string, readonly string[]>>();
+
+export interface TextObjectOptions {
+  readonly id: string;
+  readonly run: TextRun;
+  /** The texts of the run this object shows (default: all of them). */
+  readonly texts?: readonly string[];
+  readonly name?: string;
+  /** The bench's groups (for names, letters, kinds); without it, those the view last brought. */
+  readonly groups?: () => readonly BenchGroup[];
+  /** The kinds of marks of the bench's kits (whether a group's pieces may overlap, its options). */
+  readonly marks?: ReadonlyMap<string, MarkKind>;
+}
+
+type Names = Readonly<Record<string, readonly Address[] | number | string>>;
+
+/** The part of the object its view needs (`TextView.tsx`). */
+export interface TextHost {
+  readonly id: string;
+  readonly run: TextRun;
+  readonly texts: readonly TextSource[];
+  /** The groups as the bench names them now (the view's, or the registry). */
+  groups(): readonly BenchGroup[];
+  learn(groups: readonly BenchGroup[]): void;
+  onReveal(hear: (at: TextAt) => void): () => void;
+  /** Which object of the family shows this text. */
+  objectFor(text: string): string | null;
+  /** A piece longer or shorter (its handles). */
+  resize(segId: string, a: number, b: number): boolean;
+}
+
+export class TextObject implements BenchObject, TextHost {
+  readonly id: string;
+  readonly name: string;
+  readonly run: TextRun;
+  readonly texts: readonly TextSource[];
+  readonly steps: ReadonlySet<StepName> = new Set<StepName>(['mark', 'connect', 'remove', 'write', 'set', 'find', 'show']);
+  readonly runs = false;
+  View!: BenchObject['View'];
+  private readonly given: (() => readonly BenchGroup[]) | null;
+  private readonly marks: ReadonlyMap<string, MarkKind>;
+  private seen: readonly BenchGroup[] = [];
+  private readonly reveals = new Set<(at: TextAt) => void>();
+
+  constructor(o: TextObjectOptions) {
+    this.id = o.id;
+    this.run = o.run;
+    const want = o.texts === undefined || o.texts.length === 0 ? null : new Set(o.texts);
+    this.texts = o.run.world.texts.filter((x) => want === null || want.has(x.id));
+    this.name = o.name ?? this.texts.map((x) => x.label).join(' · ');
+    this.given = o.groups ?? null;
+    this.marks = o.marks ?? new Map();
+    let family = FAMILY.get(o.run);
+    if (family === undefined) { family = new Map(); FAMILY.set(o.run, family); }
+    family.set(this.id, this.texts.map((x) => x.id));
+    /* a group of the bench lies over others as its kind of mark says; the kit's own categories as the kit says */
+    o.run.setOverlap((cat) => this.overlapOf(cat));
+    o.run.setGroups(() => this.groupsKnown());
+  }
+
+  /* -- groups -------------------------------------------------------------------------------------------------------------- */
+
+  groups(): readonly BenchGroup[] { return this.given?.() ?? this.seen; }
+  learn(groups: readonly BenchGroup[]): void { this.seen = groups; }
+  /** The kit's categories as prepared groups (the author's; matched by content like any other). */
+  prepared(): BenchGroup[] {
+    return this.run.world.kit.categories.map((c) => ({ id: c.id, kind: '', name: c.label, color: c.color, letter: c.letter, prepared: true }));
+  }
+  private markKindOf(cat: string): MarkKind | undefined {
+    const g = this.groups().find((x) => x.id === cat);
+    return g === undefined ? undefined : this.marks.get(g.kind) ?? [...this.marks.values()].find((m) => m.id === g.kind || `${m.ref}#${m.id}` === g.kind);
+  }
+  private overlapOf(cat: string | null): boolean {
+    const kit = this.run.world.kit;
+    if (cat === null || kit.categories.some((c) => c.id === cat)) return kit.overlap;
+    /* a group made on the bench: as its kind of mark says (a learner's groups may overlap unless the kind says no) */
+    return this.markKindOf(cat)?.overlap ?? true;
+  }
+  private groupsKnown() {
+    const own = this.groups();
+    const cats = this.run.world.kit.categories.filter((c) => !own.some((g) => g.id === c.id)).map((c) => ({ id: c.id, name: c.label, letter: c.letter, kind: '' }));
+    return [...own.map((g) => ({ id: g.id, name: g.name, letter: g.letter, kind: g.kind })), ...cats];
+  }
+  private groupName(cat: string | null): string {
+    if (cat === null) return '';
+    return this.groups().find((g) => g.id === cat)?.name ?? this.run.world.kit.categories.find((c) => c.id === cat)?.label ?? cat;
+  }
+
+  /* -- places -------------------------------------------------------------------------------------------------------------- */
+
+  private family(): Map<string, readonly string[]> { return FAMILY.get(this.run) ?? new Map([[this.id, this.texts.map((x) => x.id)]]); }
+  /** Is this address one of this run's (this object's or a sibling's)? */
+  private owns(a: Address): boolean { return this.family().has(a.object); }
+  private shows(text: string): boolean { return this.texts.some((x) => x.id === text); }
+  objectFor(text: string): string | null {
+    if (this.shows(text)) return this.id;
+    for (const [id, texts] of this.family()) if (texts.includes(text)) return id;
+    return null;
+  }
+  private placesOf(v: Names[string] | undefined): TextAt[] {
+    if (!Array.isArray(v)) return [];
+    return (v as readonly Address[]).flatMap((a) => { if (!isObj(a) || !this.owns(a)) return []; const x = readTextAt(a.at); return x === null ? [] : [x]; });
+  }
+  private textOf(id: string): TextSource | undefined { return this.run.text(id); }
+  /** A range of a whole verse (or verses)? */
+  private wholeVerses(t: string, a: number, b: number): boolean {
+    const text = this.textOf(t);
+    if (text === undefined) return false;
+    const v1 = text.verses[verseOf(text, a)]!; const v2 = text.verses[verseOf(text, b)]!;
+    return a === v1.start && b === v2.start + v2.spans.length - 1;
+  }
+
+  kindsAt(at: Address): readonly string[] {
+    const x = readTextAt(at.at);
+    if (x === null) return [];
+    if (x.kind === 'mark') {
+      const g = this.run.seg(x.mark);
+      if (g === undefined) return [];
+      const kind = g.cat === null ? undefined : this.groups().find((y) => y.id === g.cat)?.kind;
+      return ['mark', ...(kind === undefined || kind === '' ? [] : [kind])];
+    }
+    if (x.kind === 'link') { const l = this.run.state().links.find((y) => y.id === x.link); return l === undefined ? [] : ['link', l.kind]; }
+    if (x.kind === 'group') return ['group'];
+    const text = this.textOf(x.t);
+    if (text === undefined || x.b >= text.words) return [];
+    const whole = this.wholeVerses(x.t, x.a, x.b);
+    if (x.a === x.b) return whole ? ['word', 'verse'] : ['word'];
+    return whole ? ['verse', 'phrase'] : ['phrase'];
+  }
+
+  options(at: Address): readonly string[] {
+    const x = readTextAt(at.at);
+    const kit = this.run.world.kit;
+    if (x === null || x.kind === 'group') return [];
+    if (x.kind === 'mark') {
+      const g = this.run.seg(x.mark);
+      if (g === undefined) return [];
+      const cat = g.cat === null ? undefined : kit.categories.find((c) => c.id === g.cat);
+      const kind = g.cat === null ? undefined : this.markKindOf(g.cat);
+      return kind?.options ?? cat?.options ?? kit.options.mark;
+    }
+    if (x.kind === 'link') {
+      const l = this.run.state().links.find((y) => y.id === x.link);
+      return (l === undefined ? null : kit.linkKinds.find((k) => k.id === l.kind)?.options) ?? kit.options.link;
+    }
+    const first = this.kindsAt(at)[0] as TextThing | undefined;
+    return first === undefined ? [] : kit.options[first] ?? [];
+  }
+
+  /** A piece in a few words: „Łk 4,28: all were filled…". */
+  private excerpt(t: string, a: number, b: number, most = 6): string {
+    const text = this.textOf(t);
+    if (text === undefined) return '';
+    const words: string[] = [];
+    for (let w = a; w <= b && words.length < most; w += 1) words.push(wordAt(text, w));
+    return `${words.join(' ')}${b - a + 1 > most ? ' …' : ''}`;
+  }
+  private locOf(t: string, a: number, b: number): string { const text = this.textOf(t); return text === undefined ? '' : segmentAddress(text, a, b).loc; }
+
+  words(at: Address): string {
+    const x = readTextAt(at.at);
+    if (x === null || x.kind === 'group') return x === null ? '' : this.groupName(x.group);
+    if (x.kind === 'range') return `${this.locOf(x.t, x.a, x.b)}: ${this.excerpt(x.t, x.a, x.b)}`;
+    if (x.kind === 'mark') { const g = this.run.seg(x.mark); return g === undefined ? '' : `${this.locOf(g.t, g.a, g.b)}: ${this.excerpt(g.t, g.a, g.b)}`; }
+    const l = this.run.state().links.find((y) => y.id === x.link);
+    const sa = l === undefined ? undefined : this.run.seg(l.a);
+    const sb = l === undefined ? undefined : this.run.seg(l.b);
+    return l === undefined || sa === undefined || sb === undefined ? '' : `${l.n}: ${this.excerpt(sa.t, sa.a, sa.b, 3)} ↔ ${this.excerpt(sb.t, sb.a, sb.b, 3)}`;
+  }
+
+  properties(at: Address): readonly { readonly label: string; readonly value: string }[] {
+    const x = readTextAt(at.at);
+    if (x === null) return [];
+    if (x.kind === 'group') return [{ label: this.groupName(x.group), value: t('textLab.prop.pieces', { count: this.run.state().segs.filter((g) => g.cat === x.group).length }) }];
+    if (x.kind === 'range') return [
+      { label: this.excerpt(x.t, x.a, x.b, 3), value: this.locOf(x.t, x.a, x.b) },
+      { label: t('textLab.prop.words'), value: t('textLab.words', { count: x.b - x.a + 1 }) }
+    ];
+    if (x.kind === 'mark') {
+      const g = this.run.seg(x.mark);
+      if (g === undefined) return [];
+      const out = [
+        { label: g.cat === null ? this.excerpt(g.t, g.a, g.b, 3) : this.groupName(g.cat), value: this.locOf(g.t, g.a, g.b) },
+        { label: t('textLab.prop.words'), value: this.excerpt(g.t, g.a, g.b, 12) }
+      ];
+      if (g.note !== '') out.push({ label: t('textLab.note'), value: g.note });
+      for (const [k, v] of Object.entries(g.fields ?? {})) out.push({ label: k, value: v });
+      const links = this.run.state().links.filter((l) => l.a === g.id || l.b === g.id);
+      if (links.length > 0) out.push({ label: t('textLab.links'), value: links.map((l) => String(l.n)).join(', ') });
+      return out;
+    }
+    const l = this.run.state().links.find((y) => y.id === x.link);
+    if (l === undefined) return [];
+    const kind = this.run.world.kit.linkKinds.find((k) => k.id === l.kind);
+    return [
+      { label: kind?.label ?? l.kind, value: String(l.n) },
+      { label: t('textLab.prop.ends'), value: this.words(at).replace(/^\d+: /, '') },
+      { label: t('textLab.prop.shared'), value: t('textLab.shared', { count: this.run.sharedOf(l.id) }) }
+    ];
+  }
+
+  /* -- values for expressions ---------------------------------------------------------------------------------------------- */
+
+  /** A thing as a record of the language (`a` in a tool's expressions, `it` in a find). */
+  recordAt(at: Address | TextAt): ValRecord | null {
+    const x = 'kind' in at && typeof at.kind === 'string' && !('object' in at) ? at as TextAt : readTextAt((at as Address).at);
+    if (x === null) return null;
+    if (x.kind === 'range') return this.run.rangeRecord(x.t, x.a, x.b);
+    if (x.kind === 'link') return this.run.linkRecord(x.link);
+    if (x.kind === 'group') {
+      const of = this.run.state().segs.filter((g) => g.cat === x.group);
+      return makeRecord({ id: x.group, name: this.groupName(x.group), members: of.length, words: of.reduce((n, g) => n + g.b - g.a + 1, 0) });
+    }
+    const r = this.run.markRecord(x.mark);
+    return r === null ? null : x.w === null ? r : makeRecord({ ...r.fields, at: x.w });
+  }
+
+  valuesAt(at: Address): Readonly<Record<string, number | string>> {
+    const r = this.recordAt(at);
+    const out: Record<string, number | string> = {};
+    if (r !== null) for (const [k, v] of Object.entries(r.fields)) if (typeof v === 'number' || typeof v === 'string') out[k] = v;
+    return out;
+  }
+
+  /** The names of an expression of a tool: places become records (one place) or lists of records, numbers and words stay. */
+  private envOf(names: Names | undefined): Env {
+    const env = newEnv();
+    this.run.publish(env);
+    for (const [k, v] of Object.entries(names ?? {})) {
+      if (typeof v === 'number' || typeof v === 'string') { env[k] = v; continue; }
+      const recs = this.placesOf(v).flatMap((x) => { const r = this.recordAt(x); return r === null ? [] : [r]; });
+      env[k] = (k === 'a' || k === 'b') && recs.length > 0 ? recs[0]! : recs;
+    }
+    return env;
+  }
+
+  /** A value of a `set` or a field: a name of places → the first word of the first place; else an expression over the names. */
+  private valueOf(source: string, names: Names): Val {
+    const own = names[source];
+    if (Array.isArray(own)) {
+      const x = this.placesOf(own)[0];
+      if (x === undefined) return '';
+      if (x.kind === 'range') return x.a;
+      if (x.kind === 'mark') return x.w ?? this.run.seg(x.mark)?.a ?? '';
+      return '';
+    }
+    if (typeof own === 'number' || typeof own === 'string') return own;
+    const e = this.run.compileOver(source);
+    return isExprError(e) ? source : e.run(this.envOf(names));
+  }
+  private nameValue(name: string | undefined, names: Names): string | null {
+    if (name === undefined) return null;
+    const v = names[name];
+    return typeof v === 'string' ? v : typeof v === 'number' ? String(v) : Array.isArray(v) ? null : name;
+  }
+
+  /* -- the steps ------------------------------------------------------------------------------------------------------------ */
+
+  perform(step: Step, names: Names): boolean {
+    const run = this.run;
+    if ('mark' in step) {
+      const group = this.nameValue(step.in, names);
+      if (group === null || group === '') return false;
+      const fields = step.fields === undefined ? null : Object.fromEntries(Object.entries(step.fields).map(([k, src]) => [k, String(this.valueOf(src, names))]));
+      let ok = false;
+      for (const x of this.placesOf(names[step.mark])) {
+        const g = x.kind === 'mark' ? run.seg(x.mark) : undefined;
+        const id = x.kind === 'range' ? run.mark(x.t, x.a, x.b, group) : g !== undefined ? run.mark(g.t, g.a, g.b, group) : null;
+        if (id === null) continue;
+        ok = true;
+        if (fields !== null) run.setFields(id, fields);
+      }
+      return ok;
+    }
+    if ('connect' in step) {
+      const [ax, bx] = [this.placesOf(names[step.connect[0]])[0], this.placesOf(names[step.connect[1]])[0]];
+      if (ax === undefined || bx === undefined) return false;
+      const kinds = this.run.world.kit.linkKinds.filter((k) => run.offered('linkKinds', k.id));
+      const kind = this.nameValue(step.as, names) ?? kinds[0]?.id ?? '';
+      const sa = this.pieceOf(ax);
+      const sb = sa === null ? null : this.pieceOf(bx);
+      const id = sa === null || sb === null ? null : run.link(sa, sb, kind);
+      if (id === null) { run.sweep(); return false; }
+      return true;
+    }
+    if ('remove' in step) {
+      let ok = false;
+      for (const x of this.placesOf(names[step.remove])) ok = this.removeOne(x) || ok;
+      return ok;
+    }
+    if ('write' in step) {
+      const text = this.nameValue(step.text, names) ?? '';
+      let ok = false;
+      for (const x of this.placesOf(names[step.write])) {
+        const id = x.kind === 'mark' ? x.mark : x.kind === 'range' ? run.mark(x.t, x.a, x.b, null) : null;
+        if (id === null) continue;
+        ok = run.note(id, text) || ok;
+        run.sweep();
+      }
+      return ok;
+    }
+    if ('set' in step) {
+      let ok = false;
+      for (const [key, src] of Object.entries(step.set)) {
+        const dot = key.indexOf('.');
+        const who = dot < 0 ? 'a' : key.slice(0, dot);
+        const prop = dot < 0 ? key : key.slice(dot + 1);
+        const value = this.valueOf(src, names);
+        for (const x of this.placesOf(names[who])) ok = this.setOne(x, prop, value) || ok;
+      }
+      return ok;
+    }
+    /* find binds through `find`; show is the bench's (a view): both are fine here */
+    return 'find' in step || 'show' in step;
+  }
+
+  /** The piece a place stands for (a link's end): a mark itself, or the words as a piece of no group. */
+  private pieceOf(x: TextAt): string | null {
+    if (x.kind === 'mark') return this.run.seg(x.mark) === undefined ? null : x.mark;
+    if (x.kind === 'range') return this.run.mark(x.t, x.a, x.b, null);
+    return null;
+  }
+
+  private removeOne(x: TextAt): boolean {
+    const run = this.run;
+    if (x.kind === 'link') return run.unlink(x.link);
+    if (x.kind === 'group') return run.dropGroup(x.group);
+    if (x.kind === 'range') return run.cut(x.t, x.a, x.b);
+    const g = run.seg(x.mark);
+    if (g === undefined) return false;
+    /* given away meanwhile (a tool that marks it elsewhere first): it is no longer that group's — nothing more to take away */
+    if (x.g !== null && g.cat !== x.g) return true;
+    if (g.cat === null) return run.removeSeg(g.id);
+    /* what the mark held (links, a note, stones) goes over to a piece on exactly the same words, if there is one */
+    const twin = run.state().segs.find((y) => y.id !== g.id && y.t === g.t && y.a === g.a && y.b === g.b && y.cat !== null);
+    return twin !== undefined ? run.handOver(g.id, twin.id) : run.colour(g.id, null);
+  }
+
+  private setOne(x: TextAt, prop: string, value: Val): boolean {
+    const run = this.run;
+    if (x.kind !== 'mark') return false;
+    const g = run.seg(x.mark);
+    if (g === undefined) return false;
+    const n = (v: Val): number => (typeof v === 'number' ? v : isRecord(v) ? toNum(v.fields.w ?? v.fields.from ?? NaN) : toNum(v));
+    switch (prop) {
+      case 'split': { const w = n(value); return Number.isInteger(w) && run.split(g.id, w); }
+      case 'words': {
+        const pair = isList(value) ? value.map(n) : [];
+        return pair.length === 2 && pair.every(Number.isInteger) && run.resize(g.id, Math.min(pair[0]!, pair[1]!), Math.max(pair[0]!, pair[1]!));
+      }
+      case 'from': { const w = n(value); return Number.isInteger(w) && w <= g.b && run.resize(g.id, w, g.b); }
+      case 'to': { const w = n(value); return Number.isInteger(w) && w >= g.a && run.resize(g.id, g.a, w); }
+      case 'note': return run.note(g.id, typeof value === 'string' ? value : String(value));
+      case 'group': return typeof value === 'string' && value !== '' && run.colour(g.id, value);
+      default: return /^[\p{L}_][\p{L}\p{N}_-]*$/u.test(prop) && run.setFields(g.id, { [prop]: typeof value === 'string' ? value : String(value) });
+    }
+  }
+
+  resize(segId: string, a: number, b: number): boolean { return this.run.resize(segId, a, b); }
+
+  /* -- find ------------------------------------------------------------------------------------------------------------------- */
+
+  /**
+   * FIND: an expression over a word (`it.form == a.form`, `contains(lower(it.word), lower(q))`) gives the words for which it holds; what
+   * is no such expression (a word typed into the find field: "book", "stood up") is looked for as words — by form or headword, a single
+   * word also by its beginning.
+   */
+  find(query: string, names?: Names): readonly Address[] {
+    const q = query.trim();
+    if (q === '') return [];
+    const records = this.run.wordRecords();
+    const e = this.run.compileOver(q);
+    const known = new Set(['it', 'i', ...Object.keys(names ?? {}), ...this.run.names()]);
+    const out: Address[] = [];
+    if (!isExprError(e) && e.reads.every((n) => known.has(n))) {
+      const env = this.envOf(names);
+      for (const text of this.texts) (records.get(text.id) ?? []).forEach((it, w) => {
+        const one = Object.create(env) as Env;
+        one.it = it;
+        if (truth(e.run(one))) out.push({ object: this.id, at: { t: text.id, a: w, b: w } });
+      });
+      return out;
+    }
+    const said = wordsOf(q).map((w) => wordForm(w)).filter((w) => w !== '');
+    if (said.length === 0) return [];
+    const heads = said.map((f) => this.run.world.kit.forms.get(f) ?? f);
+    for (const text of this.texts) {
+      const recs = records.get(text.id) ?? [];
+      const hit = (r: ValRecord, k: number): boolean => {
+        const form = String(r.fields.form ?? ''); const lemma = String(r.fields.lemma ?? '');
+        return form === said[k] || lemma === heads[k] || (said.length === 1 && said[0]!.length >= 3 && form.startsWith(said[0]!));
+      };
+      for (let w = 0; w + said.length <= recs.length; w += 1) {
+        if (said.every((_, k) => hit(recs[w + k]!, k))) out.push({ object: this.id, at: { t: text.id, a: w, b: w + said.length - 1 } });
+      }
+    }
+    return out;
+  }
+
+  reveal(at: Address): void {
+    if (!this.owns(at)) return;
+    const x = readTextAt(at.at);
+    if (x !== null) for (const hear of [...this.reveals]) hear(x);
+  }
+  onReveal(hear: (at: TextAt) => void): () => void { this.reveals.add(hear); return () => { this.reveals.delete(hear); }; }
+
+  stock() { return []; }
+  linkKinds() { return this.run.world.kit.linkKinds.filter((k) => this.run.offered('linkKinds', k.id)).map((k) => ({ id: k.id, label: k.label })); }
+  layers() { return this.run.world.kit.layers.filter((l) => this.run.offered('layers', l.id)).map((l) => ({ id: l.id, label: l.label })); }
+
+  /** The pieces of the groups in this object's texts. */
+  members(): readonly BenchMember[] {
+    return this.run.state().segs.filter((g) => g.cat !== null && this.shows(g.t)).map((g) => ({
+      group: g.cat!, at: { object: this.id, at: { mark: g.id, g: g.cat, t: g.t, a: g.a, b: g.b } }, ...(g.fields === undefined ? {} : { fields: g.fields })
+    }));
+  }
+
+  env(view: Pick<BenchView, 'groups' | 'members'>): { readonly names: Readonly<Record<string, unknown>>; readonly functions: ReadonlyMap<string, unknown> } {
+    if (view.groups.length > 0) this.seen = view.groups;
+    const names = newEnv();
+    this.run.publish(names);
+    return { names, functions: this.run.functions() };
+  }
+
+  snapshot(): unknown { return JSON.parse(JSON.stringify(this.run.state())) as TextState; }
+  load(state: unknown): void { this.run.load(readTextState(state)); }
+  subscribe(listener: () => void): () => void { return this.run.subscribe(listener); }
+  dispose(): void {
+    this.reveals.clear();
+    FAMILY.get(this.run)?.delete(this.id);
+  }
+}
+
+/** The pieces of a word, for the view: those of a group first. */
+export const piecesAt = (run: TextRun, t: string, w: number): TextSeg[] => run.segsAt(t, w).sort((x, y) => Number(x.cat === null) - Number(y.cat === null));

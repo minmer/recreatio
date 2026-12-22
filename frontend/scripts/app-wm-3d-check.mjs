@@ -218,7 +218,8 @@ for (const NP of [86, 600]) {
       && strongLanes.every((r) => r.colour.join(',') === gold(isl)) && ins.flatMap((i) => i.ribbons.filter((r) => r.kind === 'way')).every((r) => r.colour.join(',') === gold(isl)), `${lanes.length} lanes, ${strongLanes.length} strong`);
   }
   const allLabs = [isl, levels.top, leaf, levels.tower].flatMap((i) => i.labs);
-  check(`builder ${NP}: labs from the layer (seals ≥ 1, broken ≤ seals)`, allLabs.length > 0 && allLabs.every((l) => l.seals >= 1 && l.broken <= l.seals), `${allLabs.length}`);
+  /* 2026-12-22 (order C.8): a lab is the same house at a stage 0–10 — no seals, no defenders (without `labStages` every lab stands at 0). */
+  check(`builder ${NP}: labs from the layer, each at stage 0 without labStages, none with seals or defenders`, allLabs.length > 0 && allLabs.every((l) => l.stage === 0 && !('seals' in l) && !('defenders' in l) && !('broken' in l)), `${allLabs.length}`);
   /* Owner 2026-12-19: ONE amplitude per world (was r8 Part 3: a higher massif and calmer hills at the island) — hills and massif at the
      reference A for every focus. */
   const am = (i) => Relief.massifAmp(i.reliefAmp, i.relief.ampRef);
@@ -925,9 +926,15 @@ for (const NP of [86, 600]) {
   check('anim: reduced motion shows the end at once', b.heightAt('a', 1000) === 10 && !b.busy(1000));
   const c = new Anim.M3Anim();
   c.settle();
-  c.setLabs([{ id: 'l', x: 0, y: 0, name: '', state: 'closed', seals: 3, broken: 0, defenders: [], dim: false, pick: true, big: true }], 0, 'full');
-  c.setLabs([{ id: 'l', x: 0, y: 0, name: '', state: 'open', seals: 3, broken: 3, defenders: [], dim: false, pick: true, big: true }], 100, 'full');
-  check('anim: a broken seal lights up and fades; the walls fall when all are broken', c.sealGlow('l', 0, 100) === 1 && c.sealGlow('l', 0, 2000) === 0 && c.wallsAt('l', 100) === 0 && c.wallsAt('l', 2000) === 1);
+  /* 2026-12-22 (order C.8): a lab's new stages are built one after the other (2 → 5: three stages, STAGE_MS each); reduced motion
+     and a lower number stand at once. */
+  const lab = (stage) => [{ id: 'l', x: 0, y: 0, name: '', stage, dim: false, pick: true, big: true }];
+  c.setLabs(lab(2), 0, 'full');
+  c.setLabs(lab(5), 100, 'full');
+  const mid = c.labStageAt('l', 100 + 1.5 * Anim.STAGE_MS);
+  check('anim: new stages of a lab are built one after the other (2 → 5), then stand', c.labStageAt('l', 100) === 2 && mid > 3 && mid < 4 && c.labStageAt('l', 100 + 3 * Anim.STAGE_MS) === 5 && c.until >= 100 + 3 * Anim.STAGE_MS, `mid ${mid}`);
+  c.setLabs(lab(7), 9000, 'reduced');
+  check('anim: with reduced motion a new stage stands at once', c.labStageAt('l', 9000) === 7);
   {
     /* The same men: home h → a → b → c (chosen c), then d beyond a (needed there), then nothing chosen. */
     const w = new Anim.M3Anim(), P = { h: [0, 0], a: [800, 0], b: [800, 800], c: [1600, 800], d: [800, -800], z: [0, 400] };

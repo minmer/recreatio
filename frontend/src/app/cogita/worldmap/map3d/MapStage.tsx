@@ -49,7 +49,10 @@ export type StageProps = Omit<PillarsProps, 'palette' | 'light' | 'onLight' | 'p
   readonly focusRegion: string | null;
   /** The open card of a story walker (3D only): kept over the walker's head. */
   readonly walkerCard?: WalkerCardAt | null;
-  /** A lab's seals (needed towers, conquered among them). */
+  /**
+   * @deprecated 2026-12-22 (order C.8): laboratories have no seals any more — read by nothing; the map gives `labStages` (in
+   * `PillarsProps`). Kept only until MapView stops passing it.
+   */
   readonly labInfo?: (id: string) => { readonly total: number; readonly broken: number } | undefined;
   /** What the picture shows now (the legend hides the figure rows when no figures are drawn). */
   readonly onShown?: (s: { readonly renderer: 'gpu' | 'canvas'; readonly figures: boolean }) => void;
@@ -66,7 +69,8 @@ const wmDebug = (): boolean => typeof location !== 'undefined' && /[?&]wmdebug=1
 const EMPTY_MS = 2000;
 
 export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p, ref) {
-  const { t, island, focusRegion, labInfo, onShown, shields, onDrawn, ...pillarProps } = p;
+  const { t, island, focusRegion, labInfo: _noSeals, onShown, shields, onDrawn, ...pillarProps } = p;
+  void _noSeals;
   const motion = useMotion();
 
   /* -- The light: one palette for both maps (the day's phase by the clock, repainted only when its key changes) ---------------- */
@@ -156,9 +160,9 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
   const routeKey = (p.route ?? []).join(' ');
   const fresh = useMemo((): Map3DInput | null => (!full ? null : map3DInputOf({
     island, layer: p.regions, scene: p.scene, palette, heightScale: p.heightScale, pillarWidth: p.pillarWidth, focus: focusRegion,
-    chosen: p.chosen ?? null, goal: p.goal ?? null, route: p.route ?? null, lit: p.lit ?? null, ...(labInfo === undefined ? {} : { labInfo }),
+    chosen: p.chosen ?? null, goal: p.goal ?? null, route: p.route ?? null, lit: p.lit ?? null, ...(p.labStages === undefined ? {} : { labStages: p.labStages }),
     stationDark: light !== 'light', ...(shields === undefined ? {} : { shields })
-  })), [full, island, p.regions, p.scene, palette, p.heightScale, p.pillarWidth, focusRegion, p.chosen, p.goal, routeKey, p.lit, labInfo, light, shields]); // eslint-disable-line react-hooks/exhaustive-deps
+  })), [full, island, p.regions, p.scene, palette, p.heightScale, p.pillarWidth, focusRegion, p.chosen, p.goal, routeKey, p.lit, p.labStages, light, shields]); // eslint-disable-line react-hooks/exhaustive-deps
   const held = useRef<Map3DInput | null>(null);
   const holding = p.hold === true && playbackNow !== null && held.current !== null;
   if (!holding) held.current = fresh;

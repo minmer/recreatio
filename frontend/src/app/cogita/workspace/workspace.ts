@@ -304,6 +304,9 @@ export const provJson = (p: Prov): unknown => (p.note === undefined && p.ref !==
  *   item/question  eine Frage dieses Teils richtig beantwortet ("independent": beim ersten Versuch selbständig)
  *   assembled    im zusammengestellten Ergebnis liegen mindestens "min" dieser Karten (in "section", wenn genannt)
  *   before       im Ergebnis steht die erste Karte vor der zweiten
+ *   goal         2026-12-22 (order §7.5): eine Frage auf der Werkbank, wie ihr letztes „Prüfen“ ausging — mit `line`: diese Zeile ihres
+ *                Ziels ist richtig (mit `verdict: close` genügt fast richtig); mit `points`: mindestens so viele Punkte (Bonus zählt mit)
+ *                — ohne beide: die Aufgabe der Frage ist erfüllt
  * </code>
  */
 export interface Condition {
@@ -318,6 +321,11 @@ export interface Condition {
   readonly assembled?: { readonly ids: readonly string[]; readonly min: number; readonly section?: string };
   readonly before?: readonly [string, string];
   readonly any?: readonly Condition[];
+  /** 2026-12-22 — what was done on the bench: a question's goal, one of its lines, its points. */
+  readonly goal?: string;
+  readonly line?: string;
+  readonly points?: number;
+  readonly verdict?: 'close';
 }
 
 export interface Criterion {
@@ -378,7 +386,9 @@ export function readCondition(o: Record<string, unknown>): Condition {
     ...(range === undefined ? {} : { range }), ...(opt(o.unit) === undefined ? {} : { unit: opt(o.unit)! }), ...(keywords === undefined ? {} : { keywords }),
     ...(opt(o.item) === undefined ? {} : { item: opt(o.item)! }), ...(opt(o.question) === undefined ? {} : { question: opt(o.question)! }),
     ...(o.independent === true ? { independent: true } : {}), ...(assembled === undefined ? {} : { assembled }), ...(before === undefined ? {} : { before }),
-    ...(any === undefined ? {} : { any })
+    ...(any === undefined ? {} : { any }),
+    ...(opt(o.goal) === undefined ? {} : { goal: opt(o.goal)! }), ...(opt(o.line) === undefined ? {} : { line: opt(o.line)! }),
+    ...(finite(o.points) === null ? {} : { points: Math.max(0, finite(o.points)!) }), ...(o.verdict === 'close' ? { verdict: 'close' as const } : {})
   };
 }
 
@@ -391,7 +401,9 @@ export function conditionJson(c: Condition): Record<string, unknown> {
     ...(k === undefined ? {} : { keywords: k.min === k.words.length ? [...k.words] : { words: [...k.words], min: k.min } }),
     ...(c.item === undefined ? {} : { item: c.item }), ...(c.question === undefined ? {} : { question: c.question }), ...(c.independent === true ? { independent: true } : {}),
     ...(a === undefined ? {} : { assembled: a.min === a.ids.length && a.section === undefined ? [...a.ids] : { ids: [...a.ids], min: a.min, ...(a.section === undefined ? {} : { section: a.section }) } }),
-    ...(c.before === undefined ? {} : { before: [...c.before] }), ...(c.any === undefined ? {} : { any: c.any.map(conditionJson) })
+    ...(c.before === undefined ? {} : { before: [...c.before] }), ...(c.any === undefined ? {} : { any: c.any.map(conditionJson) }),
+    ...(c.goal === undefined ? {} : { goal: c.goal }), ...(c.line === undefined ? {} : { line: c.line }), ...(c.points === undefined ? {} : { points: c.points }),
+    ...(c.verdict === undefined ? {} : { verdict: c.verdict })
   };
 }
 

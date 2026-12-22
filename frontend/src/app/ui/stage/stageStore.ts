@@ -22,6 +22,7 @@
  */
 
 import { createElement } from 'react';
+import './stage.css';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { backOne, holdBackStep, stepsAbove } from '../../chat/backStep';
@@ -52,6 +53,8 @@ export interface StageSpec {
   readonly progress?: number | null;
   /** Calm approach before growing (a laboratory, C.8 / L6) — the owner moves the camera meanwhile. */
   readonly approach?: boolean;
+  /** Extra classes of the body (today's layers keep their CSS: `wk-fullframe-body`, …). */
+  readonly bodyCls?: string;
 }
 
 export interface StageEntry {
@@ -339,7 +342,7 @@ export function openEntry(spec: StageSpec, from?: FromLike): EntryHandle {
   layer.dataset.placeAddress = spec.address;
   layer.dataset.ready = '0';
   const body = document.createElement('div');
-  body.className = spec.look === 'page' ? 'wk-stage-body wk-full-body' : 'wk-stage-body';
+  body.className = `${spec.look === 'page' ? 'wk-stage-body wk-full-body' : 'wk-stage-body'}${spec.bodyCls === undefined ? '' : ` ${spec.bodyCls}`}`;
   body.dataset.stageBody = key;
   layer.appendChild(body);
   f.places.appendChild(layer);

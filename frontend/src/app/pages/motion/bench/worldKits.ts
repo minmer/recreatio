@@ -1,0 +1,199 @@
+/**
+ * 2026-12-22 — TEMPLATES LIVE IN THE WORLD (order §4.5–§4.6; ledger K5, K7, K13, K16, K17). A laboratory uses the kits of its Cogita
+ * world, never the JSON that lies in the app's code:
+ *
+ * <code>
+ *   take       the import says { "take": "bench-text" } (or "electronics", or { "take": …, "as": "@my/text" }): a COPY of the app's original
+ *              goes into the world with "basedOn": { "kit", "version" } — and what that original names (bench-base) too; a kit the world
+ *              already has (by name, or a copy of the same original) is used, never doubled
+ *   lookup     the world's kits by their lasting name; the app's originals only for a laboratory whose world has no bench kit at all
+ *              (every laboratory made before the workbench, DECISIONS WB-0-4)
+ *   newer      the app's original changed since the copy was taken: SAID, with the difference (`kitDiff.ts`), never taken over by itself
+ *   narrowing  a laboratory may narrow a kit of its world (`limit`: values, parts, what is fixed, hidden, offered) but never change how
+ *              it works: a kind written again, an equation, a state, a rule, an action — refused with a sentence
+ * </code>
+ * Pure.
+ */
+
+import { t } from '../../../core/i18n';
+import { isObject, record } from '../../../core/jsonKit';
+import { kitDiff, type KitChange } from '../scene/kitDiff';
+import { kitLookup } from '../scene/kitRefs';
+import { SHIPPED_KITS } from '../scene/kits';
+import { BENCH_KINDS, canon, kitNeeds, kitParts, readBenchKits, type BenchLayer, type KitSource, type ReadKits } from './benchKits';
+import type { StepName } from './benchTypes';
+import { fallbackOriginals, original } from './originals';
+
+type Raw = Record<string, unknown>;
+/** A kit document of the world: its id (a doc of kind `kit`) and its data. */
+export interface WorldKitDoc { readonly id?: string; readonly data: Raw }
+
+const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+const refOf = (d: Raw): string => canon(d.ref ?? d._ref);
+
+/* -- take: originals into the world --------------------------------------------------------------------------------------------- */
+
+export interface TakeResult {
+  /** The copies to put into the world (in the order they are needed: what a kit names before it). */
+  readonly take: readonly Raw[];
+  /** What the world already had (by name or as a copy of the same original): nothing doubled. */
+  readonly had: readonly string[];
+  /** Names the app has no original of. */
+  readonly unknown: readonly string[];
+}
+
+/** Is this entry of `"kits"` a wish to take an original (`{ "take": "<name>" }`)? */
+export const isTake = (v: unknown): v is Raw => isObject(v) && typeof v.take === 'string' && v.take.trim() !== '';
+
+/**
+ * THE COPIES AN IMPORT TAKES. `wanted`: the `take` entries; `world`: the kits the world has (and those the same import brings written
+ * out). A copy gets `basedOn` (the original and its version) and keeps the original's name unless `as` gives another.
+ */
+export function takeOriginals(wanted: readonly Raw[], world: readonly Raw[]): TakeResult {
+  const have = new Set(world.map(refOf).filter((r) => r !== ''));
+  const copied = new Set(world.flatMap((d) => (isObject(d.basedOn) ? [canon(d.basedOn.kit)] : [])));
+  const take: Raw[] = [];
+  const had: string[] = [];
+  const unknown: string[] = [];
+  const add = (name: string, as: string, stack: readonly string[]): void => {
+    const n = canon(name);
+    const into = canon(as) || n;
+    if (stack.includes(n)) return;
+    if (have.has(into) || (as === '' && copied.has(n))) { if (stack.length === 0) had.push(into); return; }
+    const doc = original(n);
+    if (doc === null) { unknown.push(name); return; }
+    for (const need of kitNeeds(doc)) add(need, '', [...stack, n]);
+    const copy = JSON.parse(JSON.stringify(doc)) as Raw;
+    take.push({ ...copy, ref: as === '' ? text(doc.ref) || n : as, basedOn: { kit: n, version: text(doc.version) } });
+    have.add(into);
+    copied.add(n);
+  };
+  for (const w of wanted) add(text(w.take), text(w.as), []);
+  return { take, had, unknown };
+}
+
+/* -- the lookup a bench uses -------------------------------------------------------------------------------------------------- */
+
+/** Does this document hold a bench kit (tools, toolbox, marks, checks, lab, program, calculator)? */
+export const isBenchKit = (doc: Raw): boolean => kitParts(doc).some((p) => (BENCH_KINDS as readonly string[]).includes(p.kind));
+
+/** Does the world have any bench kit? (Without one, a laboratory is one of before the workbench.) */
+export const worldHasBenchKits = (docs: readonly WorldKitDoc[]): boolean => docs.some((d) => isBenchKit(d.data));
+
+/**
+ * THE KITS A BENCH FINDS: the world's, by lasting name. `legacy` (a world without bench kits): then — and only then — the app's
+ * originals are found too, so that an old laboratory keeps its tools.
+ */
+export function worldKitSource(docs: readonly WorldKitDoc[], legacy = !worldHasBenchKits(docs)): KitSource {
+  const own = kitLookup(docs.map((d) => ({ ...(d.id === undefined ? {} : { id: d.id }), data: d.data })));
+  return (name) => own(name) ?? (legacy ? original(name) : null);
+}
+
+export interface WorldBenchInput {
+  /** The kit documents of the world (doc kind `kit`). */
+  readonly docs: readonly WorldKitDoc[];
+  /** The kits the laboratory names (its bench's `kits`, its `toolbox`); empty: the world's toolbox kits in their order. */
+  readonly kits?: readonly unknown[];
+  readonly layers?: readonly BenchLayer[];
+  readonly scenes?: readonly unknown[];
+  readonly steps?: ReadonlySet<StepName>;
+  /** The sorts of the objects on the bench (as their makers are registered: `kitTrials.ts`) — for the fallback of an old laboratory. */
+  readonly sorts?: readonly string[];
+  readonly lang?: string;
+}
+
+/**
+ * THE KITS OF A BENCH IN ITS WORLD (`readBenchKits` with the world's lookup). A world without any bench kit falls back to the
+ * originals the base names for the sorts of objects on the bench (`bench-base` "fallback") — `fallback: true` says so.
+ */
+export function benchKitsOfWorld(input: WorldBenchInput): ReadKits & { readonly fallback: boolean } {
+  const legacy = !worldHasBenchKits(input.docs);
+  const lookup = worldKitSource(input.docs, legacy);
+  const named = input.kits !== undefined && input.kits.length > 0 ? input.kits
+    : legacy ? fallbackOriginals(input.sorts ?? [])
+      : input.docs.filter((d) => kitParts(d.data).some((p) => p.kind === 'toolbox')).map((d) => d.data);
+  const set = readBenchKits({ kits: named, lookup, ...(input.layers === undefined ? {} : { layers: input.layers }), ...(input.scenes === undefined ? {} : { scenes: input.scenes }), ...(input.steps === undefined ? {} : { steps: input.steps }), ...(input.lang === undefined ? {} : { lang: input.lang }) });
+  return { ...set, fallback: legacy };
+}
+
+/* -- a newer original ------------------------------------------------------------------------------------------------------------- */
+
+export interface NewerOriginal {
+  /** The world's kit (its lasting name). */
+  readonly kit: string;
+  readonly original: string;
+  readonly was: string;
+  readonly now: string;
+  readonly changes: readonly KitChange[];
+}
+
+/** THE KITS OF THE WORLD WHOSE ORIGINAL IS NEWER — reported, never taken over by itself. */
+export function newerOriginals(docs: readonly WorldKitDoc[]): NewerOriginal[] {
+  const out: NewerOriginal[] = [];
+  for (const d of docs) {
+    const based = record(d.data.basedOn);
+    const name = canon(based.kit);
+    const app = name === '' ? null : original(name);
+    if (app === null) continue;
+    const was = text(based.version);
+    const now = text(app.version);
+    if (was === now) continue;
+    out.push({ kit: refOf(d.data) || name, original: name, was, now, changes: kitDiff(d.data, app) });
+  }
+  return out;
+}
+
+/* -- a laboratory only narrows ----------------------------------------------------------------------------------------------------- */
+
+/** What a laboratory may say about a kind of a world kit in `extend`: words and taking abilities away (`can`). */
+const NARROW_KEYS: ReadonlySet<string> = new Set(['kind', 'label', 'about', 'can']);
+/** Keys of a world that change how things work. */
+const BEHAVIOUR_KEYS = ['rules', 'actions', 'unit', 'kernel'] as const;
+
+/** The names of the kinds the kits of the world bring (a laboratory may not write them again). */
+function kindsOfKits(names: readonly string[], lookup: KitSource): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const n of names) {
+    if (Object.prototype.hasOwnProperty.call(SHIPPED_KITS, n.trim())) continue;
+    const kit = lookup(n);
+    if (kit === null) continue;
+    for (const k of Array.isArray(kit.kinds) ? kit.kinds : []) { const name = text(record(k).name); if (name !== '') out.set(name, n); }
+  }
+  return out;
+}
+
+/**
+ * WHAT A LABORATORY'S DRAWING CHANGES ABOUT THE KITS OF ITS WORLD — each a sentence (the import refuses them). A drawing that names
+ * only the app's kits directly (the old way) or no kit is not concerned. `limit` is allowed.
+ */
+export function narrowingProblems(drawing: unknown, lookup: KitSource, where: string): string[] {
+  let d = drawing;
+  if (typeof d === 'string') { if (!d.includes('"kits"')) return []; try { d = JSON.parse(d) as unknown; } catch { return []; } }
+  if (!isObject(d) || !isObject(d.world)) return [];
+  const world = d.world;
+  const names = (Array.isArray(world.kits) ? world.kits : world.kits === undefined ? [] : [world.kits]).filter((k): k is string => typeof k === 'string');
+  const kinds = kindsOfKits(names, lookup);
+  if (kinds.size === 0) return [];
+  const out: string[] = [];
+  const say = (kit: string, what: string, how: string) => out.push(t('benchKits.narrow.refused', { where, kit, what, how }));
+  for (const e of Array.isArray(world.extend) ? world.extend : []) {
+    const kind = text(record(e).kind);
+    const kit = kinds.get(kind);
+    if (kit === undefined) continue;
+    for (const [k, v] of Object.entries(record(e))) {
+      if (!NARROW_KEYS.has(k)) { say(kit, kind, k); continue; }
+      if (k === 'can') for (const [c, x] of Object.entries(record(v))) if (x === true || (Array.isArray(x) && x.length > 0)) say(kit, kind, `can.${c}`);
+    }
+  }
+  for (const k of Array.isArray(world.kinds) ? world.kinds : []) {
+    const kind = text(record(k).name);
+    const kit = kinds.get(kind);
+    if (kit !== undefined) say(kit, kind, 'kinds');
+  }
+  for (const key of BEHAVIOUR_KEYS) {
+    const v = world[key];
+    if (v === undefined || v === null || (Array.isArray(v) && v.length === 0) || (isObject(v) && Object.keys(v).length === 0)) continue;
+    say(names.find((n) => lookup(n) !== null) ?? '', key, key);
+  }
+  return [...new Set(out)];
+}

@@ -25,6 +25,23 @@ import { Markup } from './ui';
 import './code.css';
 import { clip } from './cardBasics';
 
+/**
+ * 2026-12-22 — THE EDITOR OF A CODE ANSWER, shared with the Python object of the workbench (`pages/motion/program/PythonView.tsx`):
+ * one field for code, the same everywhere.
+ */
+export function CodeEditor({ value, onChange, disabled, label, describedBy }: {
+  value: string;
+  onChange: (code: string) => void;
+  disabled?: boolean;
+  label: string;
+  describedBy?: string;
+}) {
+  return (
+    <textarea className="cg-code" spellCheck={false} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}
+      aria-label={label} aria-describedby={describedBy} autoCapitalize="off" autoComplete="off" />
+  );
+}
+
 /** Die Antwort, wie `CodeAnswer` sie gibt (und `CodeResult` sie zeigt). */
 interface CodeGiven {
   readonly passed: number;
@@ -94,8 +111,7 @@ export function CodeAnswer({ card, locked, onSubmit, next }: {
           </ul>
         </div>
       )}
-      <textarea className="cg-code" spellCheck={false} value={code} disabled={locked || running} onChange={(e) => setCode(e.target.value)}
-        aria-label={t('cogitaLearnRun.code.field')} aria-describedby={planId} autoCapitalize="off" autoComplete="off" />
+      <CodeEditor value={code} disabled={locked || running} onChange={setCode} label={t('cogitaLearnRun.code.field')} describedBy={planId} />
       <p className="cg-code-plan" id={planId}>
         {tests.length + hidden === 0 ? t('cogitaLearnRun.code.nothing') : rich(t('cogitaLearnRun.code.plan', {
           what: [

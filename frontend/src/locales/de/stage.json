@@ -1,0 +1,53 @@
+{
+  "back": "Zurück",
+  "backTo": "Zurück zu {name}",
+  "leaveWorld": "Die Welt verlassen",
+  "screen": "Ganzer Bildschirm",
+  "screenSays": "Den ganzen Bildschirm nutzen, ohne die Leisten des Browsers",
+  "window": "Fenster",
+  "windowSays": "Zurück ins Fenster des Browsers",
+  "progress": "{pct} % geschafft",
+  "enter": "Hinein",
+  "enterSays": "{name} über den ganzen Bildschirm öffnen",
+  "kind": {
+    "map": "Karte",
+    "tower": "Turm",
+    "path": "Pfad",
+    "story": "Geschichte",
+    "lesson": "Stunde",
+    "lab": "Labor",
+    "question": "Frage",
+    "review": "Verteidigung",
+    "contest": "Wettbewerb",
+    "class": "Klasse",
+    "worksheet": "Arbeitsblatt",
+    "part": "Seite"
+  },
+  "lab": {
+    "enter": "Hineingehen",
+    "enterSays": "Näher an {name}: die Werkbank öffnet sich",
+    "always": "Hineingehen geht immer. Was hilft:",
+    "helps": "Zuerst erobern: {list}",
+    "ready": "Alles, worauf es aufbaut, ist da.",
+    "approach": "Annäherung an das Gebäude",
+    "approachOn": "ruhig",
+    "approachOff": "weicher Wechsel",
+    "approachSays": "Wie sich das Labor auf diesem Gerät öffnet: eine ruhige Annäherung an das Gebäude oder nur ein weicher Bildwechsel."
+  },
+  "story": {
+    "enter": "Mitgehen",
+    "enterSays": "Mit {name} gehen: die Geschichte geschieht auf der Karte"
+  },
+  "lesson": {
+    "enter": "Mitgehen",
+    "enterSays": "Mit der Stunde {name} gehen"
+  },
+  "tower": {
+    "questions": "Fragen von {name}",
+    "review": "Verteidigung: {name}",
+    "path": "Pfad zu {name}"
+  },
+  "world": {
+    "name": "Welt"
+  }
+}

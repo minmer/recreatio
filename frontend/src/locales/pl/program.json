@@ -1,0 +1,72 @@
+{
+  "values": "Wartości ustawiane przez program",
+  "clock": "{t} s",
+  "empty": "Nie ma jeszcze wierszy. Wybierz blok, aby zacząć.",
+  "place": "{place}: {value} — zmień",
+  "working": "Pracuje wiersz {n}",
+  "pause": "Zatrzymaj",
+  "step": "Jeden krok",
+  "reset": "Od początku",
+  "undo": "Cofnij",
+  "redo": "Ponów",
+  "blocks": "Bloki",
+  "insertAfter": "Blok trafi za wiersz {n}.",
+  "insertEnd": "Blok trafi na koniec.",
+  "line": {
+    "unknown": "Tego bloku nie ma w żadnym zestawie: {name}",
+    "number": "Wiersz {n}",
+    "note": "Notatka",
+    "words": "Wiersz {n}: {words}",
+    "choose": "Wybierz wiersz {n}: {words}",
+    "noteSays": "Notatka: {note}",
+    "link": "Połączenie {n}: pokaż drugi koniec",
+    "tools": "Wybrany wiersz",
+    "up": "W górę",
+    "down": "W dół",
+    "remove": "Usuń wiersz",
+    "unchoose": "Odłóż wiersz"
+  },
+  "run": {
+    "start": "Uruchom",
+    "noWait": "Program został zatrzymany: od wiersza {loop} krąży w kółko i nigdy nie czeka (stał w wierszu {line}). Wstaw czekanie do pętli.",
+    "steps": {
+      "one": "Program został zatrzymany po {count} kroku, w wierszu {line}: to granica jednego przebiegu.",
+      "few": "Program został zatrzymany po {count} krokach, w wierszu {line}: to granica jednego przebiegu.",
+      "many": "Program został zatrzymany po {count} krokach, w wierszu {line}: to granica jednego przebiegu.",
+      "other": "Program został zatrzymany po {count} kroku, w wierszu {line}: to granica jednego przebiegu."
+    }
+  },
+  "choice": {
+    "less": "Mniej o {step}",
+    "more": "Więcej o {step}",
+    "done": "Gotowe"
+  },
+  "problem": {
+    "lonelyEnd": "Ten koniec nie zamyka żadnego bloku.",
+    "lonelyOtherwise": "„W przeciwnym razie” należy do bloku „jeśli”.",
+    "notClosed": "Ten blok nie ma końca; zamyka się na końcu programu.",
+    "unknown": "Tego bloku nie ma w żadnym zestawie i zostaje pominięty.",
+    "skipped": "Tego wiersza nie dało się wykonać i został pominięty."
+  },
+  "goals": {
+    "measuring": "Trwa pomiar…",
+    "count": {
+      "one": "{ok} z {count} działa",
+      "few": "{ok} z {count} działa",
+      "many": "{ok} z {count} działa",
+      "other": "{ok} z {count} działa"
+    },
+    "ok": "spełnione",
+    "no": "jeszcze niespełnione",
+    "close": "prawie",
+    "error": "nie da się odczytać",
+    "wait": "trwa pomiar"
+  },
+  "python": {
+    "editor": "Twój kod",
+    "case": "Przypadek {n}: transform({input}) → {expected}",
+    "hidden": "Ukryty przypadek {n}",
+    "allCases": "Wszystkie przypadki przechodzą",
+    "line": "Wiersz {n}: {words}"
+  }
+}

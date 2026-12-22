@@ -1,0 +1,102 @@
+{
+  "decimal": ",",
+  "join": "{a} {b}",
+  "score": {
+    "of": "{points} von {of}",
+    "withBonus": "{main} · +{bonus}"
+  },
+  "line": {
+    "right": "Das ist richtig.",
+    "rightLabel": "{label}: richtig.",
+    "notYet": "Hier gibt es noch nichts zu beurteilen.",
+    "notYetLabel": "{label}: noch nichts zu beurteilen.",
+    "places": {
+      "one": "{name}: {found} von {count} Stelle gefunden.",
+      "other": "{name}: {found} von {count} Stellen gefunden."
+    },
+    "never": "Etwas hier darf so nicht sein.",
+    "neverLabel": "Das darf nicht sein: {label}.",
+    "close": "Fast.",
+    "closeLabel": "{label}: fast.",
+    "wrong": "Noch nicht.",
+    "wrongLabel": "{label}: noch nicht."
+  },
+  "say": {
+    "split": "Deine Gruppen {a} und {b} sind zusammen eine: Du kannst sie verbinden.",
+    "notHere": "Eines deiner Stücke ist hier ein Missverständnis.",
+    "other": "Das gehört zu jemand anderem.",
+    "whichWords": "Welche Wörter genau?",
+    "tooManyStart": {
+      "one": "Ein Wort zu viel am Anfang.",
+      "other": "{count} Wörter zu viel am Anfang."
+    },
+    "tooManyEnd": {
+      "one": "Ein Wort zu viel am Ende.",
+      "other": "{count} Wörter zu viel am Ende."
+    },
+    "missingStart": {
+      "one": "Am Anfang fehlt ein Wort.",
+      "other": "Am Anfang fehlen {count} Wörter."
+    },
+    "missingEnd": {
+      "one": "Am Ende fehlt ein Wort.",
+      "other": "Am Ende fehlen {count} Wörter."
+    },
+    "nearly": "Fast: Du hast etwas zu viel oder zu wenig genommen.",
+    "missing": {
+      "one": "Eine Stelle fehlt noch.",
+      "other": "{count} Stellen fehlen noch."
+    },
+    "where": {
+      "start": "Gegen den Anfang fehlt noch etwas.",
+      "middle": "In der Mitte fehlt noch etwas.",
+      "end": "Gegen das Ende fehlt noch etwas."
+    },
+    "look": "Schau hier.",
+    "notJudged": "Das kann ich nicht beurteilen. Kannst du sagen, warum es dazugehört?"
+  },
+  "calc": {
+    "noLines": "Es gibt noch keine Rechnung.",
+    "consequential": "Nur der Schritt in Zeile {line} war falsch: Alles danach folgt richtig daraus.",
+    "firstRight": {
+      "one": "Dein erster Schritt ist richtig. Schau dir Schritt {next} an.",
+      "other": "Deine ersten {count} Schritte sind richtig. Schau dir Schritt {next} an."
+    },
+    "firstStep": "Schau dir deinen ersten Schritt an."
+  },
+  "check": {
+    "allRight": "Alles, was gefragt war, ist richtig.",
+    "more": "Hier gab es noch mehr zu sehen.",
+    "rightCount": {
+      "one": "{count} von {all} ist richtig.",
+      "other": "{count} von {all} sind richtig."
+    }
+  },
+  "goal": {
+    "changed": "geändert seit der letzten Prüfung",
+    "notChecked": "beurteilt bei „Prüfen“",
+    "live": "hakt sich selbst ab",
+    "level": {
+      "must": "nötig",
+      "should": "zählt",
+      "bonus": "Bonus",
+      "never": "darf nicht sein"
+    },
+    "verdict": {
+      "right": "richtig",
+      "close": "fast richtig",
+      "wrong": "noch nicht richtig",
+      "notYet": "noch nichts zu beurteilen",
+      "notJudged": "nicht beurteilt"
+    },
+    "points": {
+      "one": "{count} Punkt",
+      "other": "{count} Punkte"
+    }
+  },
+  "samples": {
+    "mismatch": "Beispiel {name} erwartet {detail}.",
+    "noNearSample": "Ziel {name} hat kein Beispiel, das nur fast richtig ist: Dort verstecken sich unfaire Bedingungen.",
+    "solvedNotFull": "Die Lösung erreicht nicht die volle Punktzahl ({detail})."
+  }
+}

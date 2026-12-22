@@ -136,17 +136,17 @@ export interface M3Shield {
   readonly won: boolean;
 }
 
-/** A fortress (a lab): a hill, walls, a gate, corner towers, a flag and seal stones. */
+/**
+ * A laboratory (2026-12-22, workbench order C.8): ONE house for every laboratory — a ruin rebuilt in ten stages (`gl/models/ruin.ts`).
+ * The map gives only its stage; nothing of its content is shown.
+ */
 export interface M3Lab {
   readonly id: string;
   readonly x: number;
   readonly y: number;
   readonly name: string;
-  /** closed: seals unbroken · open: every seal broken (walls fall) · mastered: every tested tower conquered (the flag flies). */
-  readonly state: 'closed' | 'open' | 'mastered';
-  readonly seals: number;
-  readonly broken: number;
-  readonly defenders: readonly HelperState[];
+  /** 0 the ruin … 10 finished (`model/labStage.ts`: already the highest stage the learner reached; never decays). */
+  readonly stage: number;
   readonly dim: boolean;
   readonly pick: boolean;
   /** The full kit (level 2, its own region); otherwise a small low marker. */

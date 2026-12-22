@@ -76,9 +76,9 @@
       "kind": "toolbox",
       "categories": [
         { "id": "group", "label": { "en": "Group", "de": "Gruppieren", "pl": "Grupuj" }, "icon": "group",
-          "nodes": [{ "each": "groups", "tool": "markIn" }, { "new": "group", "tool": "markIn" }, "only", "all", "check"] },
+          "nodes": [{ "each": "groups" }, { "new": "group" }, "only", "all", "check"] },
         { "id": "connect", "label": { "en": "Connect", "de": "Verbinden", "pl": "Połącz" }, "icon": "link",
-          "nodes": [{ "each": "linkKinds", "tool": "connect" }] },
+          "nodes": [{ "each": "linkKinds" }] },
         { "id": "beside", "label": { "en": "Beside", "de": "Daneben", "pl": "Obok" }, "icon": "split",
           "nodes": ["open"] },
         { "id": "note", "label": { "en": "Note", "de": "Notieren", "pl": "Notuj" }, "icon": "note",

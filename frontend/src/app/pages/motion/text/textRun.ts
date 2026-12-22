@@ -19,13 +19,33 @@
  *
  * Inside `count`, `all`, `filter` … the element is `it` (the language's own word); `x.has(y)` is written `contains(x, y)`.
  * Every change is one step back (`undo`); `reset` goes to the author's start.
+ *
+ * 2026-12-22 (workbench) — a segment's `cat` is a GROUP id (a category of the kit = a prepared group, or a group the learner made).
+ * Pieces of DIFFERENT groups may lie over each other when the policy says so (`setOverlap`: the kit's `overlap`, on a bench the
+ * group's `marks` kind); a piece of a group that overlaps a piece of the SAME group becomes one with it. Without overlap: today's
+ * rule (a new piece cuts the others back). More words of the language:
+ *
+ * <code>
+ *   members('g1')          the pieces of a group (segment records, with `group`, `from`, `to`, `fields`)
+ *   groups()               the groups: { id, name, letter, kind, members, words }
+ *   alike(x)               the words of x's text with x's headword
+ *   a word record          { text, loc, n, w, word, form, lemma, repeats, repeatsWritten, groups, group, marks, links: [{ id, kind, n, side, shared, sharedWritten }] }
+ * </code>
+ *
+ * A rule layer is such an expression over a word (`textModel.ts` → `presetWords` writes the three rules of before as expressions).
  */
 
-import { compile, isExprError, isList, makeRecord, newEnv, toNum, type Env, type KitFunction, type Val, type ValRecord } from '../expr';
+import { compile, isExprError, isList, isRecord, makeRecord, newEnv, toNum, truth, type Env, type KitFunction, type Val, type ValRecord } from '../expr';
 import { wordForm } from '../../../library/words';
 import { TEXT_LIMITS, segmentAddress, verseOf, wordAt, wordsIn, type TextLayer, type TextSource, type TextWorld } from './textModel';
 
-export interface TextSeg { readonly id: string; readonly t: string; readonly a: number; readonly b: number; readonly cat: string | null; readonly note: string }
+export interface TextSeg {
+  readonly id: string; readonly t: string; readonly a: number; readonly b: number; readonly cat: string | null; readonly note: string;
+  /** The fields of its mark kind (a reason, "sure / unsure"): name → value. */
+  readonly fields?: Readonly<Record<string, string>>;
+}
+/** What the language knows of a group (from the bench's registry; without one: the kit's categories). */
+export interface TextGroupInfo { readonly id: string; readonly name: string; readonly letter: string; readonly kind: string }
 export interface TextLinkState { readonly id: string; readonly kind: string; readonly a: string; readonly b: string; readonly n: number }
 export interface TextState {
   readonly segs: readonly TextSeg[];
@@ -44,13 +64,22 @@ export function readTextState(v: unknown): TextState | null {
   if (!isObj(v)) return null;
   const segs = (Array.isArray(v.segs) ? v.segs : []).slice(0, TEXT_LIMITS.segments).flatMap((x): TextSeg[] => {
     if (!isObj(x) || typeof x.a !== 'number' || typeof x.b !== 'number' || str(x.id) === '' || str(x.t) === '') return [];
-    return [{ id: str(x.id, 40), t: str(x.t, 40), a: Math.round(x.a), b: Math.round(x.b), cat: str(x.cat, 40) || null, note: str(x.note, TEXT_LIMITS.note) }];
+    const fields = readFields(x.fields);
+    return [{ id: str(x.id, 40), t: str(x.t, 40), a: Math.round(x.a), b: Math.round(x.b), cat: str(x.cat, 40) || null, note: str(x.note, TEXT_LIMITS.note), ...(fields === null ? {} : { fields }) }];
   });
   const links = (Array.isArray(v.links) ? v.links : []).slice(0, TEXT_LIMITS.links).flatMap((x): TextLinkState[] => (isObj(x) && str(x.id) !== '' && str(x.a) !== '' && str(x.b) !== '' ? [{ id: str(x.id, 40), kind: str(x.kind, 40), a: str(x.a, 40), b: str(x.b, 40), n: typeof x.n === 'number' ? Math.round(x.n) : 0 }] : []));
   const builds: Record<string, string[][]> = {};
   if (isObj(v.builds)) for (const [k, lv] of Object.entries(v.builds).slice(0, TEXT_LIMITS.structures)) if (Array.isArray(lv)) builds[k] = lv.slice(0, TEXT_LIMITS.levels).map((l) => (Array.isArray(l) ? l.map((x) => str(x, 40)).filter((x) => x !== '').slice(0, 4) : [])).filter((l) => l.length > 0);
   const layers = (Array.isArray(v.layers) ? v.layers : []).map((x) => str(x, 40)).filter((x) => x !== '').slice(0, TEXT_LIMITS.layers);
   return { segs, links, builds, layers };
+}
+
+/** A mark's own fields: up to eight names with short words (null: none). */
+export function readFields(v: unknown): Readonly<Record<string, string>> | null {
+  if (!isObj(v)) return null;
+  const out: Record<string, string> = {};
+  for (const [k, x] of Object.entries(v).slice(0, 8)) { const name = k.trim().slice(0, 32); const value = str(x, TEXT_LIMITS.note); if (name !== '' && /^[\p{L}_][\p{L}\p{N}_-]*$/u.test(name) && value !== '') out[name] = value; }
+  return Object.keys(out).length === 0 ? null : out;
 }
 
 /**
@@ -79,11 +108,38 @@ export class TextRun {
   private ahead: TextState[] = [];
   private readonly listeners = new Set<() => void>();
   private memo: { state: TextState; layers: Map<string, WordHit[]>; shared: Map<string, number>; flagged: Set<string> } | null = null;
+  private wordMemo: { state: TextState; records: Map<string, ValRecord[]> } | null = null;
+  /** May a piece of this group lie over pieces of other groups? (Default: the kit's `overlap`.) */
+  private overlapOf: (cat: string | null) => boolean;
+  /** The groups as the bench names them (null: the kit's categories). */
+  private groupInfo: (() => readonly TextGroupInfo[]) | null = null;
 
   constructor(readonly world: TextWorld) {
     this.start = { ...EMPTY, segs: world.segments.map((s) => ({ ...s, note: '' })) };
     this.now = this.start;
+    this.overlapOf = () => world.kit.overlap;
   }
+
+  /** The rule of overlapping pieces (a bench gives it from the groups' `marks` kinds); the state is read again under it. */
+  setOverlap(of: (cat: string | null) => boolean): void {
+    this.overlapOf = of;
+    const now = this.clean(this.now);
+    if (now !== this.now && JSON.stringify(now) !== JSON.stringify(this.now)) { this.now = now; this.changed(); }
+  }
+  /** Where the language finds the names and letters of the groups (`groups()`). */
+  setGroups(of: (() => readonly TextGroupInfo[]) | null): void { this.groupInfo = of; this.wordMemo = null; }
+  /**
+   * May pieces of these two groups lie over each other? Never a group over itself (it merges). A piece without a group (the end of a
+   * link, a stone, a note) may lie over a piece whose group allows it; two such pieces over each other as the kit says.
+   */
+  mayOverlap(x: string | null, y: string | null): boolean {
+    if (x === y) return x === null && this.overlapOf(null);
+    if (x === null) return this.overlapOf(y);
+    if (y === null) return this.overlapOf(x);
+    return this.overlapOf(x) && this.overlapOf(y);
+  }
+  /** A group the kit does not name (made on the bench) is always open; a category of the kit as the task offers it. */
+  private groupOpen(cat: string): boolean { return !this.world.kit.categories.some((c) => c.id === cat) || this.offered('categories', cat); }
 
   /* -- the state ------------------------------------------------------------------------------------------------------------ */
 
@@ -121,26 +177,45 @@ export class TextRun {
   /** What does not fit the texts falls away: a segment beyond its text, a link or a stone of a segment that is gone. */
   private clean(s: TextState): TextState {
     const segs: TextSeg[] = [];
+    /* a piece that overlaps a piece of its own group becomes one with it (where groups may overlap at all) */
+    const into = new Map<string, string>();
     for (const g of s.segs) {
       const text = this.text(g.t);
-      if (text === undefined || g.a < 0 || g.b < g.a || g.b >= text.words || segs.some((x) => x.id === g.id || (x.t === g.t && x.a <= g.b && g.a <= x.b))) continue;
+      if (text === undefined || g.a < 0 || g.b < g.a || g.b >= text.words || segs.some((x) => x.id === g.id)) continue;
+      const over = segs.filter((x) => x.t === g.t && x.a <= g.b && g.a <= x.b);
+      const same = g.cat !== null && this.overlapOf(g.cat) ? over.find((x) => x.cat === g.cat) : undefined;
+      if (same !== undefined) { segs[segs.indexOf(same)] = joined(same, [g]); into.set(g.id, same.id); continue; }
+      if (over.some((x) => !this.mayOverlap(x.cat, g.cat))) continue;
       segs.push(g);
     }
-    const has = new Set(segs.map((g) => g.id));
-    const links = s.links.filter((l) => has.has(l.a) && has.has(l.b) && l.a !== l.b);
+    return this.redirect({ ...s, segs }, into);
+  }
+
+  /** Links and stones of pieces that became one with another follow it; what points to nothing falls away. */
+  private redirect(s: TextState, into: ReadonlyMap<string, string>): TextState {
+    const to = (id: string): string => into.get(id) ?? id;
+    const has = new Set(s.segs.map((g) => g.id));
+    const links: TextLinkState[] = [];
+    for (const l of s.links) {
+      const a = to(l.a); const b = to(l.b);
+      if (!has.has(a) || !has.has(b) || a === b || links.some((x) => x.kind === l.kind && ((x.a === a && x.b === b) || (x.a === b && x.b === a)))) continue;
+      links.push(a === l.a && b === l.b ? l : { ...l, a, b });
+    }
     const builds: Record<string, string[][]> = {};
     for (const [k, levels] of Object.entries(s.builds)) {
       if (!this.world.kit.structures.some((x) => x.id === k)) continue;
       const used = new Set<string>();
-      builds[k] = levels.map((l) => l.filter((id) => has.has(id) && !used.has(id) && (used.add(id), true))).filter((l) => l.length > 0);
+      builds[k] = levels.map((l) => l.map(to).filter((id) => has.has(id) && !used.has(id) && (used.add(id), true))).filter((l) => l.length > 0);
     }
-    return { segs, links, builds, layers: s.layers.filter((id) => this.world.kit.layers.some((x) => x.id === id)) };
+    return { segs: s.segs, links, builds, layers: s.layers.filter((id) => this.world.kit.layers.some((x) => x.id === id)) };
   }
 
   text(id: string): TextSource | undefined { return this.world.texts.find((t) => t.id === id); }
   seg(id: string): TextSeg | undefined { return this.now.segs.find((g) => g.id === id); }
-  /** The segment a word stands in. */
+  /** The segment a word stands in (where pieces lie over each other: the first). */
   segAt(t: string, w: number): TextSeg | undefined { return this.now.segs.find((g) => g.t === t && g.a <= w && w <= g.b); }
+  /** Every segment a word stands in. */
+  segsAt(t: string, w: number): TextSeg[] { return this.now.segs.filter((g) => g.t === t && g.a <= w && w <= g.b); }
   private freshId(prefix: string, taken: readonly { readonly id: string }[]): string { let i = taken.length + 1; while (taken.some((x) => x.id === `${prefix}${i}`)) i += 1; return `${prefix}${i}`; }
 
   /** The words a tap takes when it does not hit a segment: the word, or (unit verse) its whole verse. */
@@ -159,41 +234,108 @@ export class TextRun {
     return open === null || open.includes(id);
   }
 
-  /** COLOUR a segment (`cat` null: no colour). A segment without colour, link, stone or note that the learner made goes away. */
+  /**
+   * COLOUR a segment (`cat` null: no colour) — give it to another group. A segment without colour, link, stone or note that the
+   * learner made goes away. Where groups may overlap, a piece given to a group it overlaps a piece of becomes one with that piece.
+   */
   colour(segId: string, cat: string | null): boolean {
     const g = this.seg(segId);
-    if (g === undefined || g.cat === cat || (cat !== null && !this.offered('categories', cat))) return false;
-    return this.commit(this.tidy({ ...this.now, segs: this.now.segs.map((x) => (x.id === segId ? { ...x, cat } : x)) }));
+    if (g === undefined || g.cat === cat || (cat !== null && !this.groupOpen(cat))) return false;
+    if (cat === null) return this.commit(this.tidy({ ...this.now, segs: this.now.segs.map((x) => (x.id === segId ? { ...x, cat } : x)) }));
+    const done = this.settle(this.now, { ...g, cat });
+    return done !== null && this.commit(done.state);
   }
 
   /**
-   * A NEW SEGMENT over words `a`–`b` of a text (a tap on a free word, a long press over a range), coloured `cat`. What it
-   * overlaps is cut back when the kit lets one split, else nothing happens. Without a colour (the end of a link, a stone) it keeps
-   * the colour of the segment it is cut out of, and stands until it is linked or stacked (`sweep`). Gives the segment's id.
+   * A NEW SEGMENT over words `a`–`b` of a text (a tap on a free word, a drag over a range), coloured `cat`. What may not lie under
+   * it is cut back when the kit lets one split, else nothing happens; a piece of the same group it overlaps becomes one with it
+   * (where groups may overlap). Without a colour (the end of a link, a stone) it keeps the colour of the segment it is cut out of,
+   * and stands until it is linked or stacked (`sweep`). Gives the segment's id.
    */
   mark(t: string, a: number, b: number, cat: string | null): string | null {
     const text = this.text(t);
-    if (text === undefined || a < 0 || b < a || b >= text.words || (cat !== null && !this.offered('categories', cat))) return null;
-    const exact = this.now.segs.find((g) => g.t === t && g.a === a && g.b === b);
+    if (text === undefined || a < 0 || b < a || b >= text.words || (cat !== null && !this.groupOpen(cat))) return null;
+    const exacts = this.now.segs.filter((g) => g.t === t && g.a === a && g.b === b);
+    const exact = cat === null ? exacts.find((g) => g.cat === null) ?? exacts[0]
+      : !this.overlapOf(cat) ? exacts[0] : exacts.find((g) => g.cat === cat) ?? exacts.find((g) => g.cat === null);
     if (exact !== undefined) { if (cat !== null) this.colour(exact.id, cat); return exact.id; }
-    const over = this.now.segs.filter((g) => g.t === t && g.a <= b && a <= g.b);
-    if (over.length > 0 && !this.world.kit.split) return null;
+    const done = this.settle(this.now, { id: '', t, a, b, cat, note: '' });
+    if (done === null) return null;
+    this.commit(done.state);
+    return done.id;
+  }
+
+  /** A piece made LONGER OR SHORTER (its handles): its links, note and stones stay with it. */
+  resize(segId: string, a: number, b: number): boolean {
+    const g = this.seg(segId);
+    const text = g === undefined ? undefined : this.text(g.t);
+    if (g === undefined || text === undefined || a < 0 || b < a || b >= text.words || (g.a === a && g.b === b)) return false;
+    const done = this.settle(this.now, { ...g, a, b });
+    return done !== null && this.commit(done.state);
+  }
+
+  /** WORDS OUT OF THE GROUPS: the pieces (of one group, or of all) lose words `a`–`b`; a piece cut in the middle becomes two. */
+  cut(t: string, a: number, b: number, cat?: string): boolean {
+    const hit = this.now.segs.filter((g) => g.t === t && g.a <= b && a <= g.b && g.cat !== null && (cat === undefined || g.cat === cat));
+    if (hit.length === 0) return false;
+    const segs: TextSeg[] = [];
+    for (const g of this.now.segs) {
+      if (!hit.includes(g)) { segs.push(g); continue; }
+      if (a <= g.a && g.b <= b) { segs.push({ ...g, cat: null }); continue; }
+      if (g.a < a) segs.push({ ...g, b: a - 1 });
+      if (g.b > b) segs.push({ ...g, id: g.a < a ? this.freshId('s', [...this.now.segs, ...segs]) : g.id, a: b + 1, ...(g.a < a ? { note: '' } : {}) });
+    }
+    segs.sort((x, y) => (x.t === y.t ? x.a - y.a : this.order(x.t) - this.order(y.t)));
+    return this.commit(this.tidy({ ...this.now, segs }));
+  }
+
+  /** A GROUP REMOVED from the bench: its pieces lose their colour (what holds them otherwise — a link, a note — stays). */
+  dropGroup(cat: string): boolean {
+    if (!this.now.segs.some((g) => g.cat === cat)) return false;
+    return this.commit(this.tidy({ ...this.now, segs: this.now.segs.map((g) => (g.cat === cat ? { ...g, cat: null } : g)) }));
+  }
+
+  /** A mark's fields (what its kind asks: a reason, "sure / unsure"). */
+  setFields(segId: string, fields: Readonly<Record<string, string>>): boolean {
+    const g = this.seg(segId);
+    const next = readFields({ ...(g?.fields ?? {}), ...fields });
+    if (g === undefined || JSON.stringify(next ?? {}) === JSON.stringify(g.fields ?? {})) return false;
+    return this.commit({ ...this.now, segs: this.now.segs.map((x) => (x.id === segId ? (next === null ? { id: x.id, t: x.t, a: x.a, b: x.b, cat: x.cat, note: x.note } : { ...x, fields: next }) : x)) });
+  }
+
+  /**
+   * PUT A PIECE IN (new — id '' —, longer, shorter, or in another group): what may not lie under it is cut back (without `split`:
+   * nothing happens), a piece of its own group that it overlaps becomes one with it. Gives the next state and the piece's id.
+   */
+  private settle(s: TextState, piece: TextSeg): { readonly state: TextState; readonly id: string } | null {
+    const rest = s.segs.filter((x) => x.id !== piece.id || piece.id === '');
+    const touches = (x: TextSeg, y: TextSeg): boolean => x.t === y.t && x.a <= y.b && y.a <= x.b;
+    const same = piece.cat !== null && this.overlapOf(piece.cat) ? rest.filter((x) => x.cat === piece.cat && touches(x, piece)) : [];
+    const into = new Map<string, string>();
+    let seg = piece;
+    if (same.length > 0) {
+      const base = same.reduce((p, x) => (x.a < p.a ? x : p));
+      seg = joined(base, [...same.filter((x) => x !== base), piece]);
+      for (const x of [...same, piece]) if (x.id !== base.id && x.id !== '') into.set(x.id, base.id);
+    }
+    const others = rest.filter((x) => !same.includes(x));
+    const blocking = others.filter((x) => touches(x, seg) && !this.mayOverlap(seg.cat, x.cat));
+    if (blocking.length > 0 && !this.world.kit.split) return null;
     const segs: TextSeg[] = [];
     let gone = new Set<string>();
-    for (const g of this.now.segs) {
-      if (!over.includes(g)) { segs.push(g); continue; }
-      const left = g.a < a ? { ...g, b: a - 1 } : null;
-      const right = g.b > b ? { ...g, id: left === null ? g.id : this.freshId('s', [...this.now.segs, ...segs]), a: b + 1 } : null;
+    for (const g of others) {
+      if (!blocking.includes(g)) { segs.push(g); continue; }
+      const left = g.a < seg.a ? { ...g, b: seg.a - 1 } : null;
+      const right = g.b > seg.b ? { ...g, id: left === null ? g.id : this.freshId('s', [...s.segs, ...segs]), a: seg.b + 1 } : null;
       if (left !== null) segs.push(left);
       if (right !== null) segs.push(right);
       if (left === null && right === null) gone = new Set([...gone, g.id]);
     }
     if (segs.length >= TEXT_LIMITS.segments) return null;
-    const id = this.freshId('s', segs);
-    segs.push({ id, t, a, b, cat: cat ?? over.find((g) => g.a <= a && b <= g.b)?.cat ?? null, note: '' });
+    const id = seg.id === '' ? this.freshId('s', segs) : seg.id;
+    segs.push({ ...seg, id, cat: seg.cat ?? blocking.find((g) => g.a <= seg.a && seg.b <= g.b)?.cat ?? null });
     segs.sort((x, y) => (x.t === y.t ? x.a - y.a : this.order(x.t) - this.order(y.t)));
-    this.commit(this.tidy(this.drop({ ...this.now, segs }, gone), id));
-    return id;
+    return { state: this.tidy(this.drop(this.redirect({ ...s, segs }, into), gone), id), id };
   }
 
   /** Let go of what was only taken in hand: a segment without colour, link, stone or note goes away. */
@@ -307,15 +449,16 @@ export class TextRun {
       const text = this.world.texts.find((t) => t.id === str(r.text, 40)) ?? this.world.texts.find((t) => t.work !== '' && t.work === str(r.work, 80));
       const span = text === undefined ? null : wordsOfAddress(text, str(r.loc, 60), r.words);
       if (text === undefined || span === null) { no.push(`segments[${i}]`); continue; }
-      const exact = segs.find((g) => g.t === text.id && g.a === span[0] && g.b === span[1]);
       const cat = str(r.cat, 40) || null;
+      /* the same words: that piece takes the colour — unless pieces of both groups may lie there side by side */
+      const exact = segs.find((g) => g.t === text.id && g.a === span[0] && g.b === span[1] && (cat === null || g.cat === null || g.cat === cat || !this.mayOverlap(g.cat, cat)));
       const note = str(r.note, TEXT_LIMITS.note);
       if (exact !== undefined) {
         segs[segs.indexOf(exact)] = { ...exact, ...(cat === null ? {} : { cat }), ...(note === '' ? {} : { note }) };
         if (str(r.id, 40) !== '') names.set(str(r.id, 40), exact.id);
         continue;
       }
-      if (segs.some((g) => g.t === text.id && g.a <= span[1] && span[0] <= g.b)) { no.push(`segments[${i}]: overlap`); continue; }
+      if (segs.some((g) => g.t === text.id && g.a <= span[1] && span[0] <= g.b && !this.mayOverlap(g.cat, cat))) { no.push(`segments[${i}]: overlap`); continue; }
       const id = str(r.id, 40) !== '' && !segs.some((g) => g.id === str(r.id, 40)) ? str(r.id, 40) : this.freshId('s', segs);
       segs.push({ id, t: text.id, a: span[0], b: span[1], cat, note });
       names.set(str(r.id, 40) || id, id);
@@ -411,39 +554,107 @@ export class TextRun {
   private computed(): NonNullable<TextRun['memo']> {
     if (this.memo !== null && this.memo.state === this.now) return this.memo;
     const layers = new Map<string, WordHit[]>();
-    const byWord = this.across('word');
-    const shared = byWord.shared;
-    let asWritten: ReturnType<TextRun['across']> | null = null;
-    for (const layer of this.world.kit.layers) {
-      const hits: WordHit[] = [];
-      if (layer.rule === 'sameForm') {
-        for (const text of this.world.texts) {
-          const count = new Map<string, number>();
-          const keys = this.keysOf(text, layer.by);
-          for (const f of keys) count.set(f, (count.get(f) ?? 0) + 1);
-          keys.forEach((f, w) => { if ((count.get(f) ?? 0) >= layer.min) hits.push({ t: text.id, w }); });
+    const shared = this.across('word').shared;
+    /* a rule layer: its expression over every word (`it`) — the presets of before are such expressions too */
+    if (this.world.kit.layers.length > 0) {
+      const records = this.wordRecords();
+      for (const layer of this.world.kit.layers) {
+        const rule = this.layerRule(layer);
+        const hits: WordHit[] = [];
+        if (rule !== null) {
+          for (const text of this.world.texts) {
+            (records.get(text.id) ?? []).forEach((it, w) => {
+              const env = newEnv();
+              env.it = it;
+              if (truth(rule.run(env))) hits.push({ t: text.id, w });
+            });
+          }
         }
-      } else {
-        const of = this.now.links.filter((l) => layer.of === '' || l.kind === layer.of);
-        const seen = new Set<string>();
-        const sides = layer.by === 'form' && this.world.kit.forms.size > 0 ? asWritten ??= this.across('form') : byWord;
-        for (const l of of) for (const h of (layer.rule === 'sharedWordsAcrossLink' ? sides.words : sides.rest).get(l.id) ?? []) {
-          const key = `${h.t}:${h.w}`;
-          if (!seen.has(key)) { seen.add(key); hits.push(h); }
-        }
-        /* a word left out by one link and taken up by another is not left out */
-        if (layer.rule === 'unlinkedWordsInTarget') {
-          const taken = new Set(of.flatMap((l) => sides.words.get(l.id) ?? []).map((h) => `${h.t}:${h.w}`));
-          hits.splice(0, hits.length, ...hits.filter((h) => !taken.has(`${h.t}:${h.w}`)));
-        }
+        layers.set(layer.id, hits);
       }
-      hits.sort((x, y) => (x.t === y.t ? x.w - y.w : this.order(x.t) - this.order(y.t)));
-      layers.set(layer.id, hits);
     }
     const flagged = new Set(this.now.links.filter((l) => (shared.get(l.id) ?? 0) === 0 && (this.world.kit.linkKinds.find((k) => k.id === l.kind)?.noShared ?? '') !== '').map((l) => l.id));
     this.memo = { state: this.now, layers, shared, flagged };
     return this.memo;
   }
+
+  /** A layer's rule, compiled once (null: it does not compile — `textCheck.ts` says why; the layer then marks nothing). */
+  private readonly rules = new Map<string, ReturnType<typeof compile>>();
+  private layerRule(layer: TextLayer): { readonly run: (env: Env) => Val } | null {
+    let e = this.rules.get(layer.id);
+    if (e === undefined) { e = this.compileOver(layer.words); this.rules.set(layer.id, e); }
+    return isExprError(e) ? null : e;
+  }
+
+  /** An expression over the words and pieces of these texts (`it`, `a`, the functions of the text lab). Never cached across runs. */
+  compileOver(source: string): ReturnType<typeof compile> {
+    return compile(source, { lists: true, known: () => true, functions: this.functions() });
+  }
+
+  /* -- the words as records --------------------------------------------------------------------------------------------------- */
+
+  /** Every word of every text as the language sees it, for this state (per text, by word number). */
+  wordRecords(): ReadonlyMap<string, readonly ValRecord[]> {
+    if (this.wordMemo !== null && this.wordMemo.state === this.now) return this.wordMemo.records;
+    const sides = this.linkSides();
+    const groupsAt = new Map<string, string[]>();
+    const marksAt = new Map<string, number>();
+    for (const g of this.now.segs) for (let w = g.a; w <= g.b; w += 1) {
+      const k = `${g.t}:${w}`;
+      marksAt.set(k, (marksAt.get(k) ?? 0) + 1);
+      if (g.cat !== null) { const l = groupsAt.get(k) ?? []; if (!l.includes(g.cat)) l.push(g.cat); groupsAt.set(k, l); }
+    }
+    const records = new Map<string, ValRecord[]>();
+    for (const text of this.world.texts) {
+      const lemmas = this.keysOf(text, 'word');
+      const forms = this.keysOf(text, 'form');
+      const count = (keys: readonly string[]): Map<string, number> => { const m = new Map<string, number>(); for (const f of keys) m.set(f, (m.get(f) ?? 0) + 1); return m; };
+      const byLemma = count(lemmas);
+      const byForm = count(forms);
+      const out: ValRecord[] = [];
+      text.verses.forEach((v) => v.spans.forEach(([x, y], i) => {
+        const w = v.start + i;
+        const k = `${text.id}:${w}`;
+        const groups = groupsAt.get(k) ?? [];
+        out.push(makeRecord({
+          text: text.id, loc: v.loc, n: i + 1, w, word: v.text.slice(x, y), form: forms[w]!, lemma: lemmas[w]!,
+          repeats: byLemma.get(lemmas[w]!) ?? 0, repeatsWritten: byForm.get(forms[w]!) ?? 0,
+          groups, group: groups[0] ?? '', marks: marksAt.get(k) ?? 0, links: sides.get(k) ?? []
+        }));
+      }));
+      records.set(text.id, out);
+    }
+    this.wordMemo = { state: this.now, records };
+    return records;
+  }
+
+  /** Per word (`t:w`) the links its pieces belong to, from its side: does the other side have the word too (by headword, as written)? */
+  private linkSides(): Map<string, ValRecord[]> {
+    const out = new Map<string, ValRecord[]>();
+    for (const l of this.now.links) {
+      const s = this.sides(l);
+      if (s === null) continue;
+      const [src, tgt] = s;
+      const keys = (g: TextSeg) => ({ word: this.forms(g, 'word'), form: this.forms(g, 'form') });
+      const ka = keys(src); const kb = keys(tgt);
+      const other = (k: { word: string[]; form: string[] }) => ({ word: new Set(k.word), form: new Set(k.form) });
+      const oa = other(ka); const ob = other(kb);
+      const put = (g: TextSeg, k: { word: string[]; form: string[] }, o: { word: Set<string>; form: Set<string> }, side: string) => {
+        k.word.forEach((f, i) => {
+          const key = `${g.t}:${g.a + i}`;
+          const list = out.get(key) ?? [];
+          list.push(makeRecord({ id: l.id, kind: l.kind, n: l.n, side, shared: o.word.has(f) ? 1 : 0, sharedWritten: o.form.has(k.form[i]!) ? 1 : 0 }));
+          out.set(key, list);
+        });
+      };
+      put(src, ka, ob, 'source');
+      put(tgt, kb, oa, 'target');
+    }
+    return out;
+  }
+
+  /** The record of one word. */
+  wordRecordAt(t: string, w: number): ValRecord | null { return this.wordRecords().get(t)?.[w] ?? null; }
 
   /** The words a rule layer marks (on or not — the switch only shows them). */
   layerWords(id: string): readonly WordHit[] { return this.computed().layers.get(id) ?? []; }
@@ -525,14 +736,48 @@ export class TextRun {
     const text = this.text(g.t)!;
     const links = this.now.links.filter((l) => l.a === g.id || l.b === g.id);
     const addr = segmentAddress(text, g.a, g.b);
-    return makeRecord({ id: g.id, text: g.t, loc: addr.loc, cat: g.cat ?? '', words: g.b - g.a + 1, note: g.note === '' ? 0 : 1, links: links.length, kinds: [...new Set(links.map((l) => l.kind))], first: wordAt(text, g.a), last: wordAt(text, g.b) });
+    return makeRecord({
+      id: g.id, text: g.t, loc: addr.loc, cat: g.cat ?? '', group: g.cat ?? '', words: g.b - g.a + 1, note: g.note === '' ? 0 : 1, links: links.length,
+      kinds: [...new Set(links.map((l) => l.kind))], first: wordAt(text, g.a), last: wordAt(text, g.b), from: g.a, to: g.b, lemma: this.key(wordAt(text, g.a)),
+      fields: makeRecord(g.fields ?? {})
+    });
+  }
+
+  /** A mark as a record (a tool's `a`, a group's member). */
+  markRecord(segId: string): ValRecord | null { const g = this.seg(segId); return g === undefined ? null : this.segRecord(g); }
+
+  /** A link as a record. */
+  linkRecord(linkId: string): ValRecord | null {
+    const l = this.now.links.find((x) => x.id === linkId);
+    return l === undefined ? null : makeRecord({ id: l.id, kind: l.kind, n: l.n, a: l.a, b: l.b, shared: this.sharedOf(l.id), flagged: this.flagged(l.id) ? 1 : 0, noted: (this.seg(l.a)?.note ?? '') !== '' || (this.seg(l.b)?.note ?? '') !== '' ? 1 : 0 });
+  }
+
+  /** Words `a`–`b` of a text as a record: the first word's record, with the whole piece (`from`, `to`, `words`, `phrase`, `loc`). */
+  rangeRecord(t: string, a: number, b: number): ValRecord | null {
+    const text = this.text(t);
+    const first = this.wordRecordAt(t, a);
+    if (text === undefined || first === null || b < a || b >= text.words) return null;
+    if (a === b) return first;
+    const words: string[] = [];
+    for (let w = a; w <= b && words.length < 60; w += 1) words.push(wordAt(text, w));
+    return makeRecord({ ...first.fields, from: a, to: b, words: b - a + 1, phrase: words.join(' '), loc: segmentAddress(text, a, b).loc });
   }
 
   private wordRecord(h: WordHit): ValRecord {
+    const r = this.wordRecordAt(h.t, h.w);
+    if (r !== null) return r;
     const text = this.text(h.t)!;
     const v = text.verses[verseOf(text, h.w)]!;
     const word = wordAt(text, h.w);
     return makeRecord({ text: h.t, loc: v.loc, n: h.w - v.start + 1, w: h.w, word, form: wordForm(word), lemma: this.key(word) });
+  }
+
+  /** The groups the language knows: the bench's (or the kit's categories), and any group a piece names. */
+  groupsKnown(): TextGroupInfo[] {
+    const own = this.groupInfo?.() ?? this.world.kit.categories.map((c) => ({ id: c.id, name: c.label, letter: c.letter, kind: '' }));
+    const out = [...own];
+    for (const g of this.now.segs) if (g.cat !== null && !out.some((x) => x.id === g.cat)) out.push({ id: g.cat, name: g.cat, letter: '', kind: '' });
+    return out;
   }
 
   /** Put the values into a program's names (after every change). */
@@ -542,7 +787,7 @@ export class TextRun {
     for (const s of this.world.kit.structures) env[s.id] = makeRecord(this.structureValues(s.id));
   }
 
-  /** The functions of a text lab: `segments`, `links`, `words`, `stones`. */
+  /** The functions of a text lab: `segments`, `links`, `words`, `stones`, and for groups `members`, `groups`, `alike`. */
   functions(): Map<string, KitFunction> {
     const textOf = (v: Val | undefined): TextSource | null => {
       const id = typeof v === 'string' ? v : v !== undefined && !isList(v) && typeof v === 'object' ? String((v as ValRecord).fields.id ?? '') : '';
@@ -553,9 +798,10 @@ export class TextRun {
       const r = typeof range === 'string' && range !== '' ? wordsIn(t, range) : [0, t.words - 1] as [number, number];
       return (id, a, b) => id === t.id && r !== null && a <= r[1] && r[0] <= b;
     };
+    const idOf = (v: Val | undefined): string => (typeof v === 'string' ? v : v !== undefined && isRecord(v) ? String(v.fields.id ?? '') : '');
     return new Map<string, KitFunction>([
       ['segments', { min: 0, max: 2, live: true, run: ([t, range]) => { const text = textOf(t); const ok = touching(text, range); return this.now.segs.filter((g) => ok(g.t, g.a, g.b)).map((g) => this.segRecord(g)); } }],
-      ['links', { min: 0, max: 1, live: true, run: ([kind]) => this.now.links.filter((l) => typeof kind !== 'string' || kind === '' || l.kind === kind).map((l) => makeRecord({ id: l.id, kind: l.kind, n: l.n, a: l.a, b: l.b, shared: this.sharedOf(l.id), flagged: this.flagged(l.id) ? 1 : 0, noted: (this.seg(l.a)?.note ?? '') !== '' || (this.seg(l.b)?.note ?? '') !== '' ? 1 : 0 })) }],
+      ['links', { min: 0, max: 1, live: true, run: ([kind]) => this.now.links.filter((l) => typeof kind !== 'string' || kind === '' || l.kind === kind).flatMap((l) => { const r = this.linkRecord(l.id); return r === null ? [] : [r]; }) }],
       ['words', { min: 1, max: 2, live: true, run: ([t, range]) => {
         const text = textOf(t);
         if (text === null) return [];
@@ -565,9 +811,29 @@ export class TextRun {
         for (let w = r[0]; w <= r[1] && out.length < TEXT_LIMITS.words; w += 1) out.push(this.wordRecord({ t: text.id, w }));
         return out;
       } }],
-      ['stones', { min: 1, max: 1, live: true, run: ([s]) => { const id = typeof s === 'string' ? s : ''; return (this.now.builds[id] ?? []).flat().flatMap((x) => { const g = this.seg(x); return g === undefined ? [] : [this.segRecord(g)]; }); } }]
+      ['stones', { min: 1, max: 1, live: true, run: ([s]) => { const id = typeof s === 'string' ? s : ''; return (this.now.builds[id] ?? []).flat().flatMap((x) => { const g = this.seg(x); return g === undefined ? [] : [this.segRecord(g)]; }); } }],
+      ['members', { min: 1, max: 1, live: true, run: ([g]) => { const id = idOf(g); return this.now.segs.filter((x) => x.cat !== null && x.cat === id).map((x) => this.segRecord(x)); } }],
+      ['groups', { min: 0, max: 0, live: true, run: () => this.groupsKnown().map((g) => {
+        const of = this.now.segs.filter((x) => x.cat === g.id);
+        return makeRecord({ id: g.id, name: g.name, letter: g.letter, kind: g.kind, members: of.length, words: of.reduce((n, x) => n + x.b - x.a + 1, 0) });
+      }) }],
+      ['alike', { min: 1, max: 1, live: true, run: ([x]) => {
+        if (x === undefined || !isRecord(x)) return [];
+        const t = String(x.fields.text ?? '');
+        const lemma = String(x.fields.lemma ?? '');
+        return (this.wordRecords().get(t) ?? []).filter((r) => r.fields.lemma === lemma);
+      } }]
     ]);
   }
+}
+
+/** Two pieces of one group made one: from the first word of all to the last; their notes and fields together. */
+function joined(base: TextSeg, more: readonly TextSeg[]): TextSeg {
+  const all = [base, ...more];
+  const notes = all.map((g) => g.note).filter((n, i, xs) => n !== '' && xs.indexOf(n) === i);
+  const fields = Object.assign({}, ...more.map((g) => g.fields ?? {}).reverse(), base.fields ?? {}) as Record<string, string>;
+  const out: TextSeg = { ...base, a: Math.min(...all.map((g) => g.a)), b: Math.max(...all.map((g) => g.b)), note: notes.join(' ').slice(0, TEXT_LIMITS.note) };
+  return Object.keys(fields).length === 0 ? out : { ...out, fields };
 }
 
 /** An address (place + words from 1) → the words in the whole text. */

@@ -14,18 +14,21 @@
  *   zurück     Esc (nicht in einem Feld/Dialog, nicht von der Karte selbst genommen), × und „zurück" des Browsers/Telefons; Telefone und
  *              die Android-Hülle: immer das ganze Fenster (ohne Fullscreen-Schnittstelle kein Knopf „Bildschirm")
  * </code>
+ * 2026-12-22 (WORKBENCH-ORDER.md C.2, W1) — Leiste, Zurück, Bewegung und Bildschirm sind jetzt die der EINEN Bühne (`ui/stage/`):
+ * der Weg ist ein Ort in ihr; ☰ steht in seinem Platz im Kopf der Bühne; die Tafel am Ende bleibt hier.
  */
 
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { fmtNumber, useT, type T } from '../../core/i18n';
-import { useBackStep } from '../../chat/backStep';
 import { Icon } from '../../ui/icons';
 import { MenuButton } from '../../ui/Menu';
 import type { MenuItem } from '../../chat/ChatKit';
-import { holdFullPage } from '../../ui/fullPage';
 import { usePortal } from '../../ui/Modal';
+import type { PlaceKind } from '../../ui/stage/placeTypes';
+import { leaveEntry } from '../../ui/stage/stageStore';
+import { useStagePlace } from '../../ui/stage/usePlace';
 import { useMotion } from '../../ui/motion';
 import { EpisodePlayer } from '../episode/EpisodePlayer';
 import { episodesOf } from '../episode/episodeLib';
@@ -41,14 +44,6 @@ import type { WayFact } from './wayFacts';
 import '../episode/episode.css';
 import '../worksheet/worksheet.css';
 import './choose.css';
-
-/** Solange sie steht, nimmt „zurück" des Browsers sie fort. */
-function BackStep({ onBack }: { onBack: () => void }) {
-  useBackStep(onBack);
-  return null;
-}
-
-const canScreen = (): boolean => typeof document !== 'undefined' && typeof document.documentElement.requestFullscreen === 'function';
 
 /** Der Inhalt eines Weges (Odcinek oder Arkusz) — im Fenster oder, nach dem Verlassen, in der Ablage (der Ton spielt weiter). */
 export function WayContent({ lib, learner, way, revision, onClose }: { lib: CogitaLibrary; learner: Learner | null; way: Way; revision: boolean; onClose: () => void }) {
@@ -103,92 +98,55 @@ export interface ChooseStageProps {
 
 export function ChooseStage({ facts, index, leaving, bodyRef, onLeave, onSwitch, finish, onFinishClose, rules, learner, inline }: ChooseStageProps) {
   const t = useT();
-  const id = useId();
   const portal = usePortal();
   const motion = useMotion();
-  const [screen, setScreen] = useState(false);
-  const asked = useRef(false);
-  const headRef = useRef<HTMLHeadingElement | null>(null);
   const f = facts[index];
   const kind = f?.way.kind ?? 'episode';
   const leaveRef = useRef(onLeave);
   leaveRef.current = onLeave;
-
-  /* Offen: die Seite darunter rollt nicht; der Blick geht auf den Namen; Esc (nicht für die Karte — sie nimmt es selbst) verlässt. */
-  useEffect(() => {
-    if (typeof document === 'undefined') return undefined;
-    const html = document.documentElement;
-    html.classList.add('wk-fullframe-locked');
-    return () => { html.classList.remove('wk-fullframe-locked'); };
-  }, []);
-  /* Nur der Weg: die App dahinter (Seitenleiste, Kopfleiste, Leiste des Telefons) tritt zurück (`ui/fullPage.ts`) — beim Hinausgleiten
-     kommt sie schon wieder, damit die Seite unter der vergehenden Bühne steht. */
-  useEffect(() => (leaving ? undefined : holdFullPage()), [leaving]);
-  useEffect(() => { headRef.current?.focus({ preventScroll: true }); }, [f?.way.key]);
-  useEffect(() => {
-    if (kind === 'world') return undefined;
-    const onKey = (e: KeyboardEvent) => {
-      /* 2026-12-21 — ein Spiel der Sitzung liegt im eigenen Fenster über der Bühne: Esc gilt nur ihm. */
-      if (e.key !== 'Escape' || document.fullscreenElement != null || document.querySelector('.wk-fullframe') !== null) return;
-      const el = e.target instanceof Element ? e.target : null;
-      if (el !== null && el.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]:not(.cg-stage)') !== null) return;
-      window.setTimeout(() => { if (!e.defaultPrevented) leaveRef.current(); }, 0);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [kind]);
-  /* Der Browser verliess den ganzen Bildschirm (Esc): eine Stufe zurück — das Fenster bleibt. */
-  useEffect(() => {
-    if (typeof document === 'undefined') return undefined;
-    const sync = () => { if (document.fullscreenElement == null && asked.current) { asked.current = false; setScreen(false); } };
-    document.addEventListener('fullscreenchange', sync);
-    return () => {
-      document.removeEventListener('fullscreenchange', sync);
-      if (asked.current && document.fullscreenElement != null) void document.exitFullscreen().catch(() => undefined);
-    };
-  }, []);
-  const toggleScreen = () => {
-    if (screen) { asked.current = false; setScreen(false); if (document.fullscreenElement != null) void document.exitFullscreen().catch(() => undefined); return; }
-    setScreen(true);
-    void document.documentElement.requestFullscreen().then(() => { asked.current = true; }, () => setScreen(false));
-  };
+  const [address] = useState(() => (typeof window === 'undefined' ? '' : window.location.hash));
+  /*
+    2026-12-22 (WORKBENCH-ORDER.md C.2/C.3, W1) — DER WEG IST EIN ORT DER EINEN BÜHNE (`ui/stage/`): ihr Kopf (‹, der Name, darunter wo
+    er liegt), ihr Zurück (‹, Esc, „zurück" des Browsers), ihr Knopf für den ganzen Bildschirm. Die eigene Leiste ist fort; die Liste der
+    anderen Wege steht im Platz des Ortes im Kopf. Die Welt ist selbst ein Ort (die Karte geht als Karte auf die Bühne): keiner dafür hier.
+  */
+  const entry = useStagePlace(f === undefined || kind === 'world' ? null : {
+    kind: PLACE_OF[kind] ?? 'story', name: wayTitle(f.way), address, inside: null, look: 'fill', cls: 'cg-stage-layer',
+    onLeave: () => leaveRef.current()
+  });
+  /* Der Baustein verlässt den Weg selbst (die Tafel am Ende, das Ende des Inhalts): derselbe Weg hinaus wie mit ‹. */
+  useEffect(() => { if (leaving && entry !== null) leaveEntry(entry.key); }, [leaving, entry]);
 
   if (f === undefined) return null;
+  if (kind === 'world') {
+    /* Die Karte zieht als eigener Ort auf die Bühne (`MapStartsFull`); hier hängt nur der Inhalt, unsichtbar. */
+    const keep = <div ref={bodyRef} className="cg-stage-body is-world" hidden data-stage-body="" data-choose-stage={f.way.key}>{portal === null ? inline : null}</div>;
+    return portal === null ? keep : createPortal(keep, portal);
+  }
   const stage = (
-    <div className={`cg-stage is-${kind}${leaving ? ' is-leaving' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id}
-      data-choose-stage={f.way.key} data-stage-motion={motion} data-stage-screen={screen ? 'screen' : 'page'}>
-      <BackStep onBack={onLeave} />
-      {/* 2026-12-13 (U, Eigentümer: „oben ist alles unnötig") — keine Zeile mit Text: nur ‹, der Wechsel der Wege (eine Liste, nur bei
-          mehreren), Bildschirm und ×; der Name steht für Vorleser (und den Fokus) unsichtbar da, der Inhalt trägt seinen eigenen Kopf. */}
-      <header className="cg-stage-rail" data-stage-rail="">
-        <button type="button" className="cg-stage-tool" onClick={onLeave} aria-label={t('cogitaChoose.stage.toPage')} title={t('cogitaChoose.stage.leaveSays')} data-stage-leave="">
-          <Icon name="back" />
-        </button>
-        <h2 id={id} ref={headRef} tabIndex={-1} className="cg-stage-name cg-sr">{wayTitle(f.way)}</h2>
-        <span className="cg-stage-gap" />
-        {facts.length > 1 && (
-          <span className="cg-stage-switch" data-stage-ways={facts.length}>
-            <MenuButton label={t('cogitaChoose.stage.ways')} icon="list" className="cg-stage-tool" items={switchItems(t, facts, index, onSwitch)} />
-          </span>
-        )}
-        {canScreen() && (
-          <button type="button" className="cg-stage-tool" onClick={toggleScreen} aria-label={screen ? t('ui.fullFrame.window') : t('ui.fullFrame.screen')}
-            title={screen ? t('ui.fullFrame.windowSays') : t('ui.fullFrame.screenSays')} aria-pressed={screen} data-stage-screen-toggle="">
-            <Icon name="fit" />
-          </button>
-        )}
-        <button type="button" className="cg-stage-tool is-x" aria-label={t('cogitaChoose.stage.leaveSays')} title={t('cogitaChoose.stage.leaveSays')} onClick={onLeave} data-stage-x="">
-          <Icon name="x" />
-        </button>
-      </header>
-      <div ref={bodyRef} className={`cg-stage-body is-${kind}`} data-stage-body="">{portal === null ? inline : null}</div>
+    <div className={`cg-stage is-${kind}${leaving ? ' is-leaving' : ''}`} data-choose-stage={f.way.key} data-stage-motion={motion}>
+      <div ref={bodyRef} className={`cg-stage-body is-${kind}`} data-stage-body="">{portal === null || entry === null ? inline : null}</div>
       {finish !== null && finish.key === f.way.key && (
         <FinishPanel finish={finish} facts={facts} rules={rules} learner={learner} onClose={onFinishClose} onSwitch={onSwitch} onLeave={onLeave} />
       )}
     </div>
   );
-  return portal === null ? stage : createPortal(stage, portal);
+  if (entry === null || entry.body === null) return portal === null ? stage : null;
+  return (
+    <>
+      {createPortal(stage, entry.body)}
+      {facts.length > 1 && entry.slot !== null && createPortal(
+        <span className="cg-stage-switch" data-stage-ways={facts.length}>
+          <MenuButton label={t('cogitaChoose.stage.ways')} icon="list" className="cg-stage-tool" items={switchItems(t, facts, index, onSwitch)} />
+        </span>,
+        entry.slot
+      )}
+    </>
+  );
 }
+
+/** 2026-12-22 — welche Art Ort ein Weg ist. */
+const PLACE_OF: Readonly<Record<string, PlaceKind>> = { episode: 'story', worksheet: 'worksheet', session: 'question', world: 'map' };
 
 /** Die Tafel am Ende eines Weges: die Sterne, was dazukam, Punkte, und wohin als Nächstes. */
 function FinishPanel({ finish, facts, rules, learner, onClose, onSwitch, onLeave }: {

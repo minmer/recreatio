@@ -6,7 +6,8 @@
  */
 
 import { isObject } from '../../../core/jsonKit';
-import { inWords, SHIPPED_KITS } from './kits';
+import { original } from '../bench/originals';
+import { inWords } from './kits';
 
 type Raw = Record<string, unknown>;
 
@@ -41,6 +42,33 @@ function compare(kind: string, area: KitArea, app: readonly Raw[], copy: readonl
   for (const [k, y] of mine) if (k !== '' && !theirs.has(k)) out.push({ kind, area, key: nameOf(y) || k, side: 'copy' });
 }
 
+/**
+ * 2026-12-22 (KITS) — THE BENCH PARTS OF A KIT (`"kits": [ … ]` inside a document: tools, marks, toolbox categories, checks, statements,
+ * and the document's defaults, series and trials), each by its id, as changes of the kit itself (`area: 'kit'`, key "<kind>: <id>").
+ */
+function benchDiff(copy: Raw, app: Raw, out: KitChange[]): void {
+  const partsOf = (d: Raw): Map<string, Raw[]> => {
+    const m = new Map<string, Raw[]>();
+    for (const p of [d, ...list(d.kits)]) { const kind = text(p.kind); if (kind === '' || kind === 'text') continue; m.set(kind, [...(m.get(kind) ?? []), p]); }
+    return m;
+  };
+  const LISTS: Readonly<Record<string, string>> = { tools: 'tools', marks: 'marks', toolbox: 'categories', checks: 'checks', program: 'statements' };
+  const mine = partsOf(copy);
+  const theirs = partsOf(app);
+  for (const kind of new Set([...mine.keys(), ...theirs.keys()])) {
+    const key = LISTS[kind];
+    if (key === undefined) {
+      if (!same(mine.get(kind), theirs.get(kind))) out.push({ kind: '', area: 'kit', key: kind, side: !mine.has(kind) ? 'app' : !theirs.has(kind) ? 'copy' : 'both' });
+      continue;
+    }
+    const entries = (parts: Raw[] | undefined) => (parts ?? []).flatMap((p) => list(p[key]));
+    compare('', 'kit', entries(theirs.get(kind)), entries(mine.get(kind)), (x) => text(x.id) || text(x.name), (x) => `${kind}: ${text(x.id) || text(x.name)}`, out);
+  }
+  for (const k of ['defaults', 'series', 'trials', 'fallback']) {
+    if (!same(app[k], copy[k])) out.push({ kind: '', area: 'kit', key: k, side: app[k] === undefined ? 'copy' : copy[k] === undefined ? 'app' : 'both' });
+  }
+}
+
 /** What differs between a copy and the app's kit. */
 export function kitDiff(copy: Raw, app: Raw): KitChange[] {
   const out: KitChange[] = [];
@@ -61,6 +89,7 @@ export function kitDiff(copy: Raw, app: Raw): KitChange[] {
   }
   for (const [name, c] of mine) if (name !== '' && !theirs.has(name)) out.push({ kind: name, area: 'kind', key: label(c), side: 'copy' });
   compare('', 'sources', list(app.sources), list(copy.sources), (x) => text(x.what), (x) => text(x.what), out);
+  benchDiff(copy, app, out);
   for (const k of ['domains', 'constants', 'curves', 'functions', 'units', 'labels', 'look', 'time', 'parts']) {
     if (!same(app[k], copy[k])) out.push({ kind: '', area: 'kit', key: k, side: app[k] === undefined ? 'copy' : copy[k] === undefined ? 'app' : 'both' });
   }
@@ -71,8 +100,9 @@ export function kitDiff(copy: Raw, app: Raw): KitChange[] {
 export function kitLineage(copy: Raw): { readonly kit: string; readonly was: string; readonly now: string; readonly app: Raw; readonly changed: boolean } | null {
   const based = isObject(copy.basedOn) ? copy.basedOn as Raw : null;
   const name = based === null ? '' : text(based.kit);
-  if (name === '' || !Object.prototype.hasOwnProperty.call(SHIPPED_KITS, name)) return null;
-  const app = SHIPPED_KITS[name] as Raw;
+  /* 2026-12-22 (KITS) — the app's originals: the scene kits and the bench kits (`bench/originals.ts`). */
+  const app = name === '' ? null : original(name);
+  if (app === null) return null;
   const was = text(based!.version);
   const now = text(app.version);
   return { kit: name, was, now, app, changed: was !== now };

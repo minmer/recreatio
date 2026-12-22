@@ -620,9 +620,9 @@
   },
   "fortress": {
     "noCheck": {
-      "message": "Fortress {name}: {count} of {total} tasks cannot be checked by the computer ({list}) — no seal or defender can come from them.",
-      "messageNone": "Fortress {name} has no tasks — no seal or defender can come from it.",
-      "fix": "Bind every task to a question with a correct answer (scope \"worksheet\": steps, final or formula) and give it a group — the group is the defender, its tower the seal."
+      "message": "Laboratory {name}: {count} of {total} tasks cannot be checked by the computer ({list}) — they cannot show that the laboratory is finished, which the highest rank of its region asks.",
+      "messageNone": "Laboratory {name} has no tasks — nothing in it can show that it is finished, and nothing on the map is built up.",
+      "fix": "Bind every task to a question with a correct answer (scope \"worksheet\": steps, final or formula) and give it a group — the group's answers show the task solved, and its tower is one the laboratory builds on."
     }
   },
   "paths": {

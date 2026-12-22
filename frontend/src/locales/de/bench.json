@@ -1,0 +1,122 @@
+{
+  "label": "Werkbank",
+  "toolbox": "Werkzeugkasten",
+  "close": "Schließen",
+  "more": "Mehr",
+  "help": "Hilfe",
+  "next": "Weiter",
+  "undo": "Rückgängig",
+  "redo": "Wiederholen",
+  "why": {
+    "groupsFull": "Höchstens {max} Gruppen.",
+    "notHere": "Das geht hier nicht.",
+    "gone": "Dieses Werkzeug gibt es nicht mehr.",
+    "noneLeft": "Keins mehr da"
+  },
+  "say": {
+    "second": "Jetzt das Zweite antippen.",
+    "place": "Tippe auf eine Stelle des Gegenstands."
+  },
+  "groups": {
+    "unnamed": "Gruppe {n}",
+    "new": "Neue Gruppe",
+    "newOf": "Neu: {kind}",
+    "name": "Name",
+    "letter": "Buchstabe",
+    "color": "Farbe",
+    "colorN": "Farbe {n}",
+    "remove": "Gruppe entfernen",
+    "edit": "Gruppe {name} ändern"
+  },
+  "props": {
+    "several": "{name} und {count} weitere",
+    "open": "Eigenschaften von {name}",
+    "options": "Was man damit tun kann",
+    "none": "Damit lässt sich hier nichts tun."
+  },
+  "tray": {
+    "search": "Suchen",
+    "searchAll": "Alle Werkzeuge durchsuchen",
+    "recent": "Zuletzt benutzt",
+    "empty": "Hier ist noch nichts.",
+    "nothingFound": "Nichts gefunden.",
+    "missing": "Fehlt: {name}",
+    "left": { "one": "noch {count}", "other": "noch {count}" }
+  },
+  "ask": {
+    "step": "{n} von {count}",
+    "cancel": "Abbrechen",
+    "yes": "Ja",
+    "no": "Nein",
+    "less": "Weniger",
+    "more": "Mehr",
+    "set": "Setzen",
+    "between": "Zwischen {min} und {max}",
+    "aNumber": "Bitte eine Zahl",
+    "ok": "OK"
+  },
+  "hand": {
+    "back": "Das letzte Werkzeug wieder nehmen",
+    "holding": "In der Hand: {name}",
+    "second": "und jetzt das Zweite",
+    "swap": "Zurück zum vorigen Werkzeug",
+    "drop": "Weglegen"
+  },
+  "tasks": {
+    "title": "Aufgaben",
+    "open": "Aufgaben öffnen",
+    "nowOf": "Aufgabe {n} von {count}: {text}",
+    "works": "{ok} von {count} geht",
+    "plus": "+{n}",
+    "none": "Keine Aufgabe",
+    "view": "Aufgaben zeigen als",
+    "asList": "Als Liste",
+    "asTree": "Als Baum",
+    "done": "Erledigt — kann wieder geöffnet werden",
+    "locked": "Gesperrt",
+    "now": "Jetzt",
+    "openState": "Offen",
+    "bonus": "extra",
+    "check": "Prüfen"
+  },
+  "verdict": {
+    "right": "Richtig",
+    "close": "Fast",
+    "wrong": "Noch nicht richtig",
+    "notYet": "Noch nicht beurteilt",
+    "notJudged": "Wird nicht beurteilt",
+    "changed": "Seit der letzten Prüfung geändert"
+  },
+  "shelf": {
+    "title": "Daneben legen",
+    "replace": "Etwas anderes hierher legen",
+    "lying": "auf der Werkbank",
+    "empty": "Sonst liegt nichts im Regal.",
+    "of": "{name} — Regal öffnen",
+    "putBack": "{name} zurück ins Regal legen"
+  },
+  "split": {
+    "divider": "Trennlinie zwischen den zwei Gegenständen",
+    "half": "Doppelt tippen: halb und halb"
+  },
+  "view": {
+    "only": "Nur: {name}",
+    "all": "Wieder alles zeigen",
+    "prev": "Vorige Stelle",
+    "next": "Nächste Stelle",
+    "found": "{n} von {count}",
+    "clear": "Gefundene Stellen ausblenden"
+  },
+  "run": {
+    "start": "Starten",
+    "pause": "Anhalten"
+  },
+  "zoom": {
+    "label": "Zoom: {level}",
+    "level0": "Überblick",
+    "level1": "Lesen",
+    "level2": "Nah",
+    "out": "Verkleinern",
+    "in": "Vergrößern"
+  }
+}

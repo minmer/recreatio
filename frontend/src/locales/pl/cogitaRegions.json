@@ -106,7 +106,7 @@
     "roleKnowledge": "cyjan — wiedza: zdobyte jasno, odkryte przygaszone; pierścienie postępu",
     "roleChoice": "złoty — twój wybór: wybrana wieża, jedna droga do niej, twój znacznik",
     "roleAttention": "bursztynowy — uwaga: podpowiedź, brakująca wymagana wieża",
-    "roleObstacle": "czerwony — przeszkoda: pieczęcie laboratorium, strażnicy, zła odpowiedź",
+    "roleObstacle": "czerwony — przeszkoda: zła odpowiedź",
     "roleMine": "pomarańczowoczerwony — twoje: granica twojego terytorium, pas wewnątrz niej i lekka poświata",
     "roleLosing": "czerwony, migający — tracisz to: powtórz, zanim upadnie",
     "roleClass": "fioletowy — klasa: lekcje i zajęcia (kwadratowe tablice)",
@@ -227,10 +227,10 @@
     },
     "lab": {
       "closed": {
-        "one": "Laboratorium {name}: zamknięte, {count} pieczęć",
-        "few": "Laboratorium {name}: zamknięte, {count} pieczęcie",
-        "many": "Laboratorium {name}: zamknięte, {count} pieczęci",
-        "other": "Laboratorium {name}: zamknięte, {count} pieczęcie"
+        "one": "Laboratorium {name}: brakuje jeszcze {count} wieży, na której się opiera",
+        "few": "Laboratorium {name}: brakuje jeszcze {count} wież, na których się opiera",
+        "many": "Laboratorium {name}: brakuje jeszcze {count} wież, na których się opiera",
+        "other": "Laboratorium {name}: brakuje jeszcze {count} wieży, na których się opiera"
       },
       "open": "Laboratorium {name}: otwarte",
       "mastered": "Laboratorium {name}: opanowane"

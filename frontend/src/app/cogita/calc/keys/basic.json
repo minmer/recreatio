@@ -1,0 +1,8 @@
+{
+  "kind": "calculator",
+  "ref": "basic",
+  "version": 1,
+  "name": { "en": "Basic", "de": "Grundrechnen", "pl": "Podstawowy" },
+  "keys": ["sq", "sqrt"],
+  "constants": []
+}

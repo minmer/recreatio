@@ -24,6 +24,7 @@ import { walkersOf } from './m3Walkers';
 import { HUB_WALL, wallBars, wallOf } from './m3Wall';
 import { SCALE, TOWER_R, type Island } from '../regions/rgIsland';
 import { CELL } from '../regions/rgBuild';
+import { clampStage } from '../model/labStage';
 import { BEACH } from '../wmIsland';
 import type { Box, M3Building, M3Fields, M3Figure, M3Hub, M3Lab, M3Level, M3Own, M3OwnState, M3PadAt, M3Region, M3Ribbon, M3Roles, M3Shield, M3Tower, M3TowerLight, Map3DInput, Rgb } from './m3Types';
 
@@ -156,8 +157,8 @@ export interface FromRegions {
   /** Lanes of the shown way (strong) and the walked part (faint) — the view's `route` / `faint`. */
   readonly route?: readonly string[] | null;
   readonly lit?: ReadonlySet<string> | null;
-  /** A lab's seals: how many towers it needs and how many of them are conquered. */
-  readonly labInfo?: (id: string) => { readonly total: number; readonly broken: number } | undefined;
+  /** 2026-12-22 (order C.8) — laboratory id → its stage 0–10 (already the kept highest, `model/labStage.ts`); absent: stage 0. */
+  readonly labStages?: ReadonlyMap<string, number>;
 }
 
 /* Cached per object: the ground's discs and trees. */
@@ -384,10 +385,8 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   const buildings: M3Building[] = [];
   for (const b of layer.buildings) {
     if (b.kind === 'lab') {
-      const info = o.labInfo?.(b.id);
-      const total = info?.total ?? (b.defenders?.length ?? 0);
-      const broken = info?.broken ?? (b.state === 'closed' ? 0 : total);
-      labs.push({ id: b.id, x: b.x, y: b.y, name: b.name, state: b.state ?? 'closed', seals: Math.max(total, 1), broken: Math.min(broken, Math.max(total, 1)), defenders: b.defenders ?? [], dim: b.dim, pick: b.pick, big: b.low3d, ...(b.hub === undefined ? {} : { hub: b.hub }) });
+      /* 2026-12-22 (order C.8): every laboratory the same house; only its stage (what the learner has rebuilt) differs. */
+      labs.push({ id: b.id, x: b.x, y: b.y, name: b.name, stage: clampStage(o.labStages?.get(b.id) ?? 0), dim: b.dim, pick: b.pick, big: b.low3d, ...(b.hub === undefined ? {} : { hub: b.hub }) });
       continue;
     }
     const kind = b.kind === 'lesson' ? 'lesson' : 'story';

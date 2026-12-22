@@ -7,11 +7,14 @@
 import { t } from '../../../core/i18n';
 import { wordForm, wordsOf } from '../../../library/words';
 import { isObject, record } from '../../../core/jsonKit';
-import { compile, isExprError } from '../expr';
-import { STRUCTURE_TYPES, TEXT_RULES, TEXT_SHOWS, type TextWorld } from './textModel';
+import { compile, isExprError, type KitFunction } from '../expr';
+import { STRUCTURE_TYPES, TEXT_RULES, TEXT_SHOWS, TEXT_THINGS, type TextWorld } from './textModel';
 
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+/** The functions a layer's expression may call (`textRun.ts` gives them their work; here only their names and arity count). */
+const TEXT_FUNCTIONS: ReadonlyMap<string, KitFunction> = new Map(([['segments', 0, 2], ['links', 0, 1], ['words', 1, 2], ['stones', 1, 1], ['members', 1, 1], ['groups', 0, 0], ['alike', 1, 1]] as const).map(([name, min, max]) => [name, { min, max, live: true, run: () => 0 }]));
 
 /** The names a readout may read: a structure's own values (and the readouts before it). */
 export const STRUCTURE_VALUES = ['levels', 'stones', 'top', 'mirrored', 'wordsCovered', 'wordsInRange', 'pairs'] as const;
@@ -49,8 +52,24 @@ export function textKitProblems(kit: Record<string, unknown>): string[] {
   for (const key of ['categories', 'linkKinds', 'ruleLayers', 'structures', 'readouts']) {
     list(kit[key]).forEach((x, i) => { if (!isObject(x) || str(x.id) === '') out.push(t('textLab.check.noId', { where: `${key}[${i}]` })); });
   }
+  if (kit.overlap !== undefined && typeof kit.overlap !== 'boolean') out.push(t('textLab.check.overlap'));
+  if (kit.options !== undefined) {
+    if (!isObject(kit.options)) out.push(t('textLab.check.options', { things: TEXT_THINGS.join(', ') }));
+    else for (const [k, v] of Object.entries(kit.options)) if (!(TEXT_THINGS as readonly string[]).includes(k) || !Array.isArray(v) || v.some((x) => typeof x !== 'string')) out.push(t('textLab.check.optionsOf', { thing: k, things: TEXT_THINGS.join(', ') }));
+  }
+  for (const key of ['categories', 'linkKinds']) for (const x of list(kit[key]).filter(isObject)) {
+    if (x.options !== undefined && (!Array.isArray(x.options) || x.options.some((o) => typeof o !== 'string'))) out.push(t('textLab.check.optionsList', { id: str(x.id) }));
+  }
   for (const x of list(kit.ruleLayers).filter(isObject)) {
     const id = str(x.id);
+    if (x.words !== undefined) {
+      /* a layer of its own: an expression over a word (`it`) */
+      const e = typeof x.words === 'string' ? compile(x.words, { lists: true, known: () => true, functions: TEXT_FUNCTIONS }) : null;
+      if (e === null || isExprError(e)) out.push(t('textLab.check.words', { id, error: e === null ? '"words"' : e.error }));
+      else for (const name of e.reads) if (name !== 'it' && name !== 'i') out.push(t('textLab.check.wordsReads', { id, name }));
+      if (x.show !== undefined && !(TEXT_SHOWS as readonly unknown[]).includes(x.show)) out.push(t('textLab.check.show', { id, show: String(x.show), shows: TEXT_SHOWS.join(', ') }));
+      continue;
+    }
     if (!(TEXT_RULES as readonly unknown[]).includes(x.rule)) { out.push(t('textLab.check.rule', { id, rule: String(x.rule ?? ''), rules: TEXT_RULES.join(', ') })); continue; }
     if (x.show !== undefined && !(TEXT_SHOWS as readonly unknown[]).includes(x.show)) out.push(t('textLab.check.show', { id, show: String(x.show), shows: TEXT_SHOWS.join(', ') }));
     if (x.by !== undefined && x.by !== 'form' && x.by !== 'word') out.push(t('textLab.check.by', { id, by: String(x.by) }));

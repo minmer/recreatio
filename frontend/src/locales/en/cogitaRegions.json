@@ -104,7 +104,7 @@
     "roleKnowledge": "cyan — knowledge: conquered bright, discovered dim; progress rings",
     "roleChoice": "gold — your choice: the chosen tower, the one way to it, your marker",
     "roleAttention": "amber — attention: a hint, a missing required tower",
-    "roleObstacle": "red — obstacle: lab seals, sentinels, a wrong answer",
+    "roleObstacle": "red — obstacle: a wrong answer",
     "roleMine": "orange-red — yours: the frontier of your territory, the band inside it and a light wash",
     "roleLosing": "red, blinking — you are losing it: revise before it falls",
     "roleClass": "violet — class: lessons and sessions (square boards)",
@@ -213,8 +213,8 @@
     },
     "lab": {
       "closed": {
-        "one": "Lab {name}: closed, {count} seal",
-        "other": "Lab {name}: closed, {count} seals"
+        "one": "Lab {name}: {count} tower it builds on is still missing",
+        "other": "Lab {name}: {count} towers it builds on are still missing"
       },
       "open": "Lab {name}: open",
       "mastered": "Lab {name}: mastered"

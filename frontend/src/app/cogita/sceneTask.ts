@@ -26,12 +26,19 @@
 
 import { t } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
+import { truth, type Expr, type KitFunction } from '../pages/motion/expr';
 import { Program } from '../pages/motion/liveRun';
 import type { Live } from '../pages/motion/liveModel';
-import type { ThingShot, WorldShot } from '../pages/motion/liveThings';
+import { readShot, type ThingShot, type WorldShot } from '../pages/motion/liveThings';
+import type { Address, BenchGroup, BenchMember, CalcLineView, GoalLine } from '../pages/motion/bench/benchTypes';
+import checksBase from '../pages/motion/bench/kits/checks-base.json';
+import {
+  checksOf, expandCheck, judge, readCheckUses, readSamples, readTargets, sampleNotes, VERDICT_FALLBACK,
+  type BenchLink, type CheckUse, type Judgement, type ReadTarget, type Sample, type SampleNote, type VerdictDefaults, type VerdictWorld
+} from '../pages/motion/bench/verdict';
 import { readSolved, solvedState, type SolvedSpec } from '../pages/motion/scene/solved';
 import { edgeKey, placeCard, sceneState, type SceneEdge } from '../pages/motion/scene/task';
-import { readGoal, type GoalPart } from '../pages/motion/scene/goal';
+import { isExtendedGoal, programGoal, readGoal, readGoalLines, usesBench, type GoalPart } from '../pages/motion/scene/goal';
 
 export const SCENE_TASK_KINDS = ['point', 'label', 'order', 'connect', 'error', 'build'] as const;
 export type SceneTaskKind = (typeof SCENE_TASK_KINDS)[number];
@@ -69,19 +76,43 @@ export interface SceneTaskSpec {
   readonly after: number;
   /** The named scene of the explanation ("@name"). */
   readonly explain: string | null;
+  /**
+   * 2026-12-22 (order §7) — judged LINE BY LINE (`bench/verdict.ts`): a goal with levels, points, `close`, `about` or bench functions,
+   * `targets`, or a constraint used by name (`check`). Old tasks have `extended: false` and are graded exactly as before.
+   */
+  readonly extended: boolean;
+  /** The goal's lines, with the constraints of `check` expanded (old lines: `must`, one point). */
+  readonly lines: readonly GoalLine[];
+  readonly targets: readonly ReadTarget[];
+  /** Small states with the verdicts expected — replayed by the import check (`replaySamples`). */
+  readonly samples: readonly Sample[];
+  /** The constraints used by name, and what could not be expanded (`unknown:<name>`, `param:<name>.<param>`). */
+  readonly uses: readonly CheckUse[];
+  readonly problems: readonly string[];
 }
 
 /** What the learner left in the scene besides the world: the tapped part and the cards. */
 export interface SceneGiven {
   readonly tapped: string | null;
   readonly cards: Readonly<Record<string, string>>;
+  /** 2026-12-22 — the bench's groups, members, links and calculator lines of the answer (`readBenchGiven`), when it has them. */
+  readonly bench?: BenchGiven | null;
 }
 
 const str = (v: unknown, max = 80): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const strings = (v: unknown, max = 60): string[] => (Array.isArray(v) ? v : typeof v === 'string' ? [v] : []).map((x) => str(x, 40)).filter((x) => x !== '').slice(0, max);
 
-/** The task of a question (`data.sceneTask`) — `null`: none or not understood. */
-export function readSceneTask(value: unknown): SceneTaskSpec | null {
+/**
+ * The constraints a task may use by name when the bench gives none of its world (a question outside a laboratory, a check): the
+ * original `checks-base` — decision WB-VERDICT-3 (as WB-0-4: an old laboratory falls back to the originals).
+ */
+const ORIGINAL_CHECKS = checksOf([checksBase as Readonly<Record<string, unknown>>]);
+
+/**
+ * The task of a question (`data.sceneTask`) — `null`: none or not understood. `checks`: the constraints of the world's `checks`
+ * kits by lasting name (`BenchKitSet.checks`); `defaults`: the bench's (`bench-base`: fit, slack, the share of a close line).
+ */
+export function readSceneTask(value: unknown, checks?: ReadonlyMap<string, Readonly<Record<string, unknown>>>, defaults: VerdictDefaults = VERDICT_FALLBACK): SceneTaskSpec | null {
   if (!isObject(value)) return null;
   const kind = str(value.kind) as SceneTaskKind;
   if (!(SCENE_TASK_KINDS as readonly string[]).includes(kind)) return null;
@@ -96,15 +127,30 @@ export function readSceneTask(value: unknown): SceneTaskSpec | null {
   const run = seconds(value.run, 120);
   /* 2026-12-21 (B3) — a text, or a list of { when, label } joined by && — graded the same. */
   const goal = readGoal(value.goal);
+  /* 2026-12-22 (order §7) — targets, lines with levels and points, constraints by name, samples */
+  let targets = readTargets(value.targets, defaults);
+  const uses = readCheckUses(value.check);
+  const extended = isExtendedGoal(value.goal) || targets.length > 0 || uses.length > 0;
+  const problems: string[] = [];
+  let lines: GoalLine[] = extended ? readGoalLines(value.goal) : [];
+  for (const use of uses) {
+    const x = expandCheck(use, checks ?? ORIGINAL_CHECKS, targets);
+    if (x.problem !== '') { problems.push(x.problem); continue; }
+    lines = [...lines, ...x.lines.map((l) => (lines.some((y) => y.id === l.id) ? { ...l, id: `${l.id}_` } : l))];
+    targets = x.targets;
+  }
+  const program = extended ? programGoal(lines) : goal.text;
+  const parts = extended ? lines.filter((l) => l.level !== 'never' && !usesBench(l.when) && (l.about === null || !usesBench(l.about))).map((l) => ({ when: l.about === null ? l.when : `(${l.about}) && (${l.when})`, label: l.label })) : goal.parts;
   const task: SceneTaskSpec = {
-    kind, answer: strings(value.answer), cards, orders, cyclic: value.cyclic === true, of: strings(value.of, 80), edges, goal: goal.text, goalParts: goal.parts,
+    kind, answer: strings(value.answer), cards, orders, cyclic: value.cyclic === true, of: strings(value.of, 80), edges, goal: program, goalParts: parts,
     solved: readSolved(value.solved), run, after: Math.min(run, seconds(value.after, 120)),
-    explain: str(value.explain) || null
+    explain: str(value.explain) || null,
+    extended, lines, targets, samples: readSamples(value.samples), uses, problems
   };
   const usable = kind === 'point' || kind === 'error' ? task.answer.length > 0
     : kind === 'label' ? Object.keys(cards).length > 0
       : kind === 'order' ? orders.length > 0
-        : kind === 'build' || task.goal !== null || edges.length > 0;
+        : kind === 'build' || task.goal !== null || edges.length > 0 || lines.length > 0;
   return usable ? task : null;
 }
 
@@ -113,7 +159,8 @@ export function readSceneGiven(given: unknown): SceneGiven {
   const s = isObject(given) && isObject(given.scene) ? given.scene : {};
   const cards: Record<string, string> = {};
   if (isObject(s.cards)) for (const [k, v] of Object.entries(s.cards).slice(0, 40)) if (typeof v === 'string') cards[k] = v;
-  return { tapped: typeof s.tapped === 'string' ? s.tapped : null, cards };
+  const bench = readBenchGiven(given);
+  return { tapped: typeof s.tapped === 'string' ? s.tapped : null, cards, ...(bench === null ? {} : { bench }) };
 }
 
 /** What the grader found: the share right, and what to mark in the learner's version. */
@@ -201,14 +248,25 @@ export const runsScene = (task: SceneTaskSpec | null | undefined): boolean => ta
  * (poured, replaced) done again in its time, for `run` seconds — then the goal, and everything that has a condition of its own.
  * `correctness` is the share of all these that is right.
  */
-export function gradeBuild(task: SceneTaskSpec, live: Live | null, fixed: Readonly<Record<string, number>>, replay: WorldShot | null, given: SceneGiven): { readonly grade: TaskGrade; readonly program: Program } {
+export function gradeBuild(task: SceneTaskSpec, live: Live | null, fixed: Readonly<Record<string, number>>, replay: WorldShot | null, given: SceneGiven, bench?: BenchGiven | null): { readonly grade: TaskGrade; readonly program: Program; readonly judgement?: Judgement } {
   const program = new Program(live, { fixed, replay, ...(task.goal === null ? {} : { goal: task.goal }) });
   applySceneGiven(program, given);
   const marks = program.world?.scene?.marks ?? null;
   if (program.broken() !== null) return { program, grade: { correct: false, correctness: 0, wrong: [] } };
+  /* 2026-12-22 — the lines the run answers are compiled before it, so that what looks back over time follows the whole run */
+  const measured = task.extended ? measuredLines(task, program) : null;
   if (task.run > 0) program.runFor(task.run, task.after); else program.settle();
   marks?.update();
   const total = marks?.total() ?? { right: 0, wrong: 0, open: 0, all: 0 };
+  if (measured !== null) {
+    /* line by line (`verdict.ts`): points of must and should lines (bonus beside), every mark of the scene one point more */
+    const judgement = judge({ lines: task.lines, targets: task.targets, world: verdictWorld(program, bench ?? given.bench ?? null, measured, replay) });
+    const all = judgement.score.of + total.all;
+    const got = judgement.score.points + total.right;
+    const correct = judgement.done && total.right === total.all;
+    const wrong = (marks?.list ?? []).filter((m) => m.done !== 'right' && m.item !== 'missing' && m.item !== 'callout').map((m) => m.id);
+    return { program, judgement, grade: { correct, correctness: all === 0 ? (correct ? 1 : 0) : Math.min(1, got / all), wrong } };
+  }
   const reached = task.goal === null || program.goalHolds() === true;
   const all = total.all + (task.goal === null ? 0 : 1);
   const right = total.right + (task.goal !== null && reached ? 1 : 0);
@@ -217,6 +275,111 @@ export function gradeBuild(task: SceneTaskSpec, live: Live | null, fixed: Readon
     ...(reached ? [] : (program.world?.ordered() ?? []).filter((th) => Number(th.env.damaged) > 0).map((th) => th.id))
   ];
   return { program, grade: { correct: all > 0 && right === all, correctness: all === 0 ? 0 : right / all, wrong: [...new Set(wrong)] } };
+}
+
+/* -- 2026-12-22: the bench in an answer, judged line by line (order §7) ----------------------------------------------------- */
+
+/**
+ * WHAT THE BENCH ADDS TO AN ANSWER (beside `vars`, `world`, `scene`): the registry of groups, the members of every object
+ * (`BenchObject.members()`), links with both ends, and the calculator's lines (`calcLinesOf`). An old answer has none of it: then
+ * the members are read from the text's coloured segments (a category is a group), the links from its links.
+ */
+export interface BenchGiven {
+  readonly groups: readonly BenchGroup[];
+  readonly members: readonly BenchMember[];
+  readonly links: readonly BenchLink[] | null;
+  readonly calc: readonly CalcLineView[];
+}
+
+const isAddress = (v: unknown): v is Address => isObject(v) && typeof v.object === 'string' && isObject(v.at);
+
+/** The bench part of an answer (`given.groups`, `given.members`, `given.links`, `given.calc`) — `null`: none of it. */
+export function readBenchGiven(given: unknown): BenchGiven | null {
+  if (!isObject(given)) return null;
+  const groups = (Array.isArray(given.groups) ? given.groups : []).slice(0, 24).flatMap((g): BenchGroup[] => (isObject(g) && str(g.id, 40) !== ''
+    ? [{ id: str(g.id, 40), kind: str(g.kind, 80), name: str(g.name, 80) || str(g.id, 40), color: str(g.color, 40), letter: str(g.letter, 4), ...(g.prepared === true ? { prepared: true } : {}) }] : []));
+  const members = (Array.isArray(given.members) ? given.members : []).slice(0, 800).flatMap((m): BenchMember[] => (isObject(m) && str(m.group, 40) !== '' && isAddress(m.at)
+    ? [{ group: str(m.group, 40), at: m.at, ...(isObject(m.fields) ? { fields: Object.fromEntries(Object.entries(m.fields).filter(([, v]) => typeof v === 'string')) as Record<string, string> } : {}) }] : []));
+  const links = Array.isArray(given.links) ? given.links.slice(0, 240).flatMap((l): BenchLink[] => (isObject(l) && isAddress(l.a) && isAddress(l.b) ? [{ kind: str(l.kind, 40), a: l.a, b: l.b }] : [])) : null;
+  const calc = (Array.isArray(given.calc) ? given.calc : []).slice(0, 200).flatMap((l): CalcLineView[] => (isObject(l) && typeof l.n === 'number'
+    ? [{ n: l.n, name: str(l.name, 80), shown: str(l.shown, 400), value: typeof l.value === 'number' && Number.isFinite(l.value) ? l.value : null, error: str(l.error, 200) || null,
+      uses: Array.isArray(l.uses) ? l.uses.filter((u): u is number => typeof u === 'number') : [], ...(typeof l.expr === 'string' ? { expr: l.expr.slice(0, 600) } : {}) }] : []));
+  return groups.length === 0 && members.length === 0 && links === null && calc.length === 0 ? null : { groups, members, links, calc };
+}
+
+/** The lines (when, close, about) a run answers by itself, compiled on the program before it runs (what looks back follows the run). */
+function measuredLines(task: SceneTaskSpec, program: Program): Map<string, Expr | null> {
+  const out = new Map<string, Expr | null>();
+  for (const l of task.lines) for (const source of [l.when, l.close, l.about]) {
+    if (source === null || out.has(source) || usesBench(source)) continue;
+    out.set(source, program.compile(source, `sceneTask.goal.${l.id}`, [], true));
+  }
+  return out;
+}
+
+/** What a verdict reads from a program (the learner's build replayed) and the bench part of the answer. */
+function verdictWorld(program: Program, bench: BenchGiven | null, measured: ReadonlyMap<string, Expr | null>, replay: WorldShot | null): VerdictWorld {
+  const text = program.text;
+  const segs = text?.state().segs ?? [];
+  const at = (id: string): Address | null => { const g = segs.find((s) => s.id === id); return g === undefined ? null : { object: 'text', at: { t: g.t, a: g.a, b: g.b, mark: g.id } }; };
+  const members: BenchMember[] = bench !== null && bench.members.length > 0 ? [...bench.members]
+    : segs.flatMap((g) => (g.cat === null ? [] : [{ group: g.cat, at: { object: 'text', at: { t: g.t, a: g.a, b: g.b, mark: g.id } }, ...(g.fields === undefined ? {} : { fields: g.fields }) }]));
+  const prepared = text?.world.kit.categories ?? [];
+  const groups: BenchGroup[] = bench !== null && bench.groups.length > 0 ? [...bench.groups]
+    : [...new Set(members.map((m) => m.group))].map((id) => { const c = prepared.find((x) => x.id === id); return { id, kind: '', name: c?.label ?? id, color: c?.color ?? '', letter: c?.letter ?? '', prepared: c !== undefined }; });
+  const links: BenchLink[] = bench?.links != null ? [...bench.links]
+    : (text?.state().links ?? []).flatMap((l) => { const a = at(l.a); const b = at(l.b); return a === null || b === null ? [] : [{ kind: l.kind, a, b }]; });
+  const functions: ReadonlyMap<string, KitFunction> = text?.functions() ?? new Map();
+  return {
+    groups, members, links, names: program.env, functions, calc: bench?.calc ?? [], byUnit: text?.world.kit.unit === 'verse',
+    measured: (source) => { const e = measured.get(source); return e == null ? null : truth(e.run(program.env)); },
+    extra: JSON.stringify((replay?.things ?? []).map((th) => [th.id, th.kind, th.props])).slice(0, 4000)
+  };
+}
+
+/**
+ * THE BENCH JUDGED as an answer is: the learner's build replayed and run as when it is graded, then every line (`verdict.ts`).
+ * `null`: the task is not judged line by line (an old task) or there is no scene.
+ */
+export function judgeAnswer(task: SceneTaskSpec, live: Live | null, fixed: Readonly<Record<string, number>>, given: unknown): Judgement | null {
+  if (!task.extended) return null;
+  return gradeBuild(task, live, fixed, isObject(given) ? readShot(given.world) : null, readSceneGiven(given)).judgement ?? null;
+}
+
+/** A sample's state as an answer: a text's deeds (`text`, as in `solved.text`), a world, or the bench's groups and members. */
+function sampleGiven(sample: Sample, live: Live | null, fixed: Readonly<Record<string, number>>): Record<string, unknown> {
+  const s = sample.state;
+  let world: WorldShot | null = isObject(s.world) ? readShot(s.world) : null;
+  if (isObject(s.text)) {
+    const p = new Program(live, { fixed, replay: world });
+    p.settle();
+    p.text?.apply(s.text);
+    world = p.worldSnapshot();
+  }
+  return { ...s, vars: {}, ...(world === null ? {} : { world }) };
+}
+
+export interface SampleReplay {
+  readonly judged: readonly Judgement[];
+  readonly solved: Judgement | null;
+  readonly notes: readonly SampleNote[];
+}
+
+/**
+ * THE AUTHOR'S SAMPLES REPLAYED (order §7.6; the import dialog in the browser and the node checks): each sample's verdicts against
+ * what it expects, a target without a sample that is only nearly right, and `solved` reaching the full score.
+ */
+export function replaySamples(task: SceneTaskSpec, live: Live | null, fixed: Readonly<Record<string, number>>): SampleReplay {
+  if (!task.extended) return { judged: [], solved: null, notes: [] };
+  const judged = task.samples.map((s) => judgeAnswer(task, live, fixed, sampleGiven(s, live, fixed))).filter((j): j is Judgement => j !== null);
+  const sol = solutionGiven(task, live, fixed);
+  const solved = sol === null ? null : judgeAnswer(task, live, fixed, { vars: sol.vars ?? {}, world: sol.world, scene: sol.scene });
+  return { judged, solved, notes: sampleNotes(task.targets, task.samples, judged, solved) };
+}
+
+/** A note of the samples in words (the import dialog). */
+export function sampleNoteText(n: SampleNote): string {
+  return t(`benchVerdict.samples.${n.code}`, { name: n.name, detail: n.detail });
 }
 
 /** Put what the learner left (tapped part, cards) into a program's scene — for grading and for showing. */

@@ -1,0 +1,9 @@
+{
+  "kind": "calculator",
+  "ref": "science",
+  "version": 1,
+  "name": { "en": "Science", "de": "Wissenschaftlich", "pl": "Naukowy" },
+  "keys": ["sq", "pow", "sqrt", "cbrt", "root", "pct", "pi", "e", "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "exp", "abs", "fact", "binom"],
+  "constants": [],
+  "angle": "deg"
+}

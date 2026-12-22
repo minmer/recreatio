@@ -44,7 +44,7 @@ export type Step =
   | { readonly connect: readonly [string, string]; readonly as?: string }                                 // a link (of a link kind `as`, an ask name or a literal id)
   | { readonly insert: string; readonly at?: string }                                                      // a thing of the stock (ask name) at a place (ask name of kind `place`)
   | { readonly set: Readonly<Record<string, string>> }                                                     // "a.R": "R"
-  | { readonly move: string; readonly to: string }
+  | { readonly move: string; readonly to: string; readonly as?: string }                                     // as: which action of a kit (WB-SCENE-3)
   | { readonly remove: string }
   | { readonly renew: string }
   | { readonly write: string; readonly text: string }                                                      // a note on the thing(s)
@@ -236,6 +236,11 @@ export interface CalcLineView {
   readonly error: string | null;
   /** The numbers of the lines it uses. */
   readonly uses: readonly number[];
+  /**
+   * 2026-12-22 (WB-VERDICT) — the line as an expression of `expr.ts` (numbers with a point, per cent written out, its links as names
+   * `L1`, `L2` …): with it a constraint computes the lines again with one value replaced, and recognises a consequential error.
+   */
+  readonly expr?: string;
 }
 
 /* -- the objects (order §6.8) --------------------------------------------------------------------------------------------------- */
@@ -263,6 +268,9 @@ export interface HandOnObject {
   readonly takes: readonly string[];
   /** For a marking tool: the colour/letter to draw while dragging. */
   readonly group: BenchGroup | null;
+  /** 2026-12-22 (WB-SCENE-4) — what the tool in the hand is bound to (an entry of `each`: the stock item, the link kind), so the object
+   *  can light the places THAT thing may go. Optional: without it the object lights the places of any of its stock. */
+  readonly choices?: Readonly<Record<string, string>>;
 }
 
 export interface ObjectViewProps {
@@ -301,7 +309,11 @@ export interface BenchObject {
   options(at: Address): readonly string[];
   /** Read-only values of a thing for its properties (`R4 · 18 kΩ`): label → shown value; the first is the chip. */
   properties(at: Address): readonly { readonly label: string; readonly value: string }[];
-  find(query: string): readonly Address[];
+  /** 2026-12-22 (KITS, WB-KITS-1) — `names`: the tool's names (`a`, the choices) the query may read (`it.form == a.form`); `"1"` finds
+   *  every place (the import check tries the tools on them). */
+  find(query: string, names?: Readonly<Record<string, readonly Address[] | number | string>>): readonly Address[];
+  /** 2026-12-22 (KITS, WB-KITS-1) — the values of a thing for a tool's expressions (`a.R`, `a.rot`, `a.form`, `a.words`); optional. */
+  valuesAt?(at: Address): Readonly<Record<string, number | string>>;
   reveal(at: Address): void;
   /** The stock of things one can insert (parts of a box, blocks of a program), for `choose: "stock"`. */
   stock(): readonly { readonly id: string; readonly label: string; readonly icon?: string; readonly left: number | null }[];
@@ -400,6 +412,8 @@ export interface ToolContext {
   readonly groups: BenchGroupsApi;
   readonly view: BenchView;
   readonly bench: BenchSteps;
+  /** 2026-12-22 (KITS, WB-KITS-1) — the kits of the bench: their series (`E12`) are names in a tool's expressions; optional. */
+  readonly kits?: BenchKitSet;
 }
 
 export interface ToolOutcome {
@@ -424,4 +438,11 @@ export interface BenchKitSet {
   readonly statements: ReadonlyMap<string, Readonly<Record<string, unknown>>>;
   /** What did not fit: unknown names, circles, a sixth category, a fourth level, a step no object can perform … */
   readonly notes: readonly { readonly code: string; readonly kit: string; readonly name: string }[];
+  /** 2026-12-22 (KITS, WB-KITS-1) — the options of a kind of part / link kind written in a kit, or made from its `can` and the kit's
+   *  actions by the rule `fromCan` of a tools kit (lasting names of tools, in the kit's order). By the kind's name. */
+  readonly options?: ReadonlyMap<string, readonly string[]>;
+  /** Series of standard values (`E12`), each over its decades: `ask.from` steps through them, expressions read them by name. */
+  readonly series?: ReadonlyMap<string, readonly number[]>;
+  /** The key sets of the calculator (`"kind": "calculator"` kits) by their lasting name — read by package CALC. */
+  readonly keySets?: ReadonlyMap<string, Readonly<Record<string, unknown>>>;
 }

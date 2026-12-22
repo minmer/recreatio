@@ -23,7 +23,7 @@ export type TrayEntry =
       readonly group: BenchGroup | null; readonly left: number | null; readonly on: boolean }
   | { readonly kind: 'group'; readonly key: string; readonly id: string; readonly label: string; readonly icon: string; readonly count: number }
   | { readonly kind: 'heading'; readonly key: string; readonly label: string }
-  | { readonly kind: 'new'; readonly key: string; readonly mark: MarkKind; readonly label: string }
+  | { readonly kind: 'new'; readonly key: string; readonly name: string; readonly mark: MarkKind; readonly label: string }
   | { readonly kind: 'missing'; readonly key: string; readonly name: string };
 
 /** The names a synthetic entry binds (its choices). */
@@ -108,7 +108,7 @@ export function entriesOf(cat: ToolCategory, path: readonly string[], c: TrayCon
     if ('new' in node) {
       const mark = c.kits.marks.get(node.new);
       if (mark === undefined) { out.push({ kind: 'missing', key, name: node.new }); return; }
-      out.push({ kind: 'new', key, mark, label: c.words.newGroup(mark.label) });
+      out.push({ kind: 'new', key, name: node.new, mark, label: c.words.newGroup(mark.label) });
       return;
     }
     if ('each' in node) out.push(...eachEntries(node.each, cat.id, key, c));

@@ -1,0 +1,102 @@
+{
+  "decimal": ".",
+  "join": "{a} {b}",
+  "score": {
+    "of": "{points} of {of}",
+    "withBonus": "{main} · +{bonus}"
+  },
+  "line": {
+    "right": "This is right.",
+    "rightLabel": "{label}: right.",
+    "notYet": "Nothing here to judge yet.",
+    "notYetLabel": "{label}: nothing to judge yet.",
+    "places": {
+      "one": "{name}: {found} of {count} place found.",
+      "other": "{name}: {found} of {count} places found."
+    },
+    "never": "Something here must not be so.",
+    "neverLabel": "This must not be so: {label}.",
+    "close": "Nearly.",
+    "closeLabel": "{label}: nearly.",
+    "wrong": "Not yet.",
+    "wrongLabel": "{label}: not yet."
+  },
+  "say": {
+    "split": "Your groups {a} and {b} together are one: you may join them.",
+    "notHere": "One of your pieces is a misunderstanding here.",
+    "other": "This belongs to somebody else.",
+    "whichWords": "Which words exactly?",
+    "tooManyStart": {
+      "one": "One word too many at the beginning.",
+      "other": "{count} words too many at the beginning."
+    },
+    "tooManyEnd": {
+      "one": "One word too many at the end.",
+      "other": "{count} words too many at the end."
+    },
+    "missingStart": {
+      "one": "One word is missing at the beginning.",
+      "other": "{count} words are missing at the beginning."
+    },
+    "missingEnd": {
+      "one": "One word is missing at the end.",
+      "other": "{count} words are missing at the end."
+    },
+    "nearly": "Nearly: you took a little too much or too little.",
+    "missing": {
+      "one": "One place is still missing.",
+      "other": "{count} places are still missing."
+    },
+    "where": {
+      "start": "Something is still missing near the beginning.",
+      "middle": "Something is still missing in the middle.",
+      "end": "Something is still missing near the end."
+    },
+    "look": "Look here.",
+    "notJudged": "I cannot judge this one. Can you say why it belongs here?"
+  },
+  "calc": {
+    "noLines": "There is no calculation yet.",
+    "consequential": "Only the step in line {line} was wrong: everything after it follows correctly from it.",
+    "firstRight": {
+      "one": "Your first step is right. Look at step {next}.",
+      "other": "Your first {count} steps are right. Look at step {next}."
+    },
+    "firstStep": "Look at your first step."
+  },
+  "check": {
+    "allRight": "Everything that was asked is right.",
+    "more": "There was more to see here.",
+    "rightCount": {
+      "one": "{count} of {all} is right.",
+      "other": "{count} of {all} are right."
+    }
+  },
+  "goal": {
+    "changed": "changed since the last check",
+    "notChecked": "judged at Check",
+    "live": "ticks by itself",
+    "level": {
+      "must": "needed",
+      "should": "counts",
+      "bonus": "bonus",
+      "never": "must not happen"
+    },
+    "verdict": {
+      "right": "right",
+      "close": "nearly right",
+      "wrong": "not yet right",
+      "notYet": "nothing to judge yet",
+      "notJudged": "not judged"
+    },
+    "points": {
+      "one": "{count} point",
+      "other": "{count} points"
+    }
+  },
+  "samples": {
+    "mismatch": "Sample {name} expects {detail}.",
+    "noNearSample": "Target {name} has no sample that is only nearly right: that is where unfair constraints hide.",
+    "solvedNotFull": "The solution does not reach the full score ({detail})."
+  }
+}

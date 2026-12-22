@@ -1,0 +1,122 @@
+{
+  "label": "Workbench",
+  "toolbox": "Toolbox",
+  "close": "Close",
+  "more": "More",
+  "help": "Help",
+  "next": "Next",
+  "undo": "Undo",
+  "redo": "Redo",
+  "why": {
+    "groupsFull": "At most {max} groups.",
+    "notHere": "That does not work here.",
+    "gone": "This tool is no longer there.",
+    "noneLeft": "None left"
+  },
+  "say": {
+    "second": "Now touch the second thing.",
+    "place": "Tap a place on the object."
+  },
+  "groups": {
+    "unnamed": "Group {n}",
+    "new": "New group",
+    "newOf": "New: {kind}",
+    "name": "Name",
+    "letter": "Letter",
+    "color": "Colour",
+    "colorN": "Colour {n}",
+    "remove": "Remove group",
+    "edit": "Change group {name}"
+  },
+  "props": {
+    "several": "{name} and {count} more",
+    "open": "Properties of {name}",
+    "options": "What can be done with it",
+    "none": "Nothing can be done with this here."
+  },
+  "tray": {
+    "search": "Search",
+    "searchAll": "Search all tools",
+    "recent": "Recently used",
+    "empty": "Nothing here yet.",
+    "nothingFound": "Nothing found.",
+    "missing": "Missing: {name}",
+    "left": { "one": "{count} left", "other": "{count} left" }
+  },
+  "ask": {
+    "step": "{n} of {count}",
+    "cancel": "Cancel",
+    "yes": "Yes",
+    "no": "No",
+    "less": "Less",
+    "more": "More",
+    "set": "Set",
+    "between": "Between {min} and {max}",
+    "aNumber": "A number, please",
+    "ok": "OK"
+  },
+  "hand": {
+    "back": "Take the last tool again",
+    "holding": "In the hand: {name}",
+    "second": "and now the second thing",
+    "swap": "Back to the previous tool",
+    "drop": "Put it down"
+  },
+  "tasks": {
+    "title": "Tasks",
+    "open": "Open the tasks",
+    "nowOf": "Task {n} of {count}: {text}",
+    "works": "{ok} of {count} works",
+    "plus": "+{n}",
+    "none": "No task",
+    "view": "Show the tasks as",
+    "asList": "As a list",
+    "asTree": "As a tree",
+    "done": "Done — can be opened again",
+    "locked": "Locked",
+    "now": "Now",
+    "openState": "Open",
+    "bonus": "extra",
+    "check": "Check"
+  },
+  "verdict": {
+    "right": "Right",
+    "close": "Nearly",
+    "wrong": "Not yet right",
+    "notYet": "Not judged yet",
+    "notJudged": "Not judged",
+    "changed": "Changed since the last check"
+  },
+  "shelf": {
+    "title": "Lay beside",
+    "replace": "Lay something else here",
+    "lying": "on the bench",
+    "empty": "Nothing else on the shelf.",
+    "of": "{name} — open the shelf",
+    "putBack": "Put {name} back on the shelf"
+  },
+  "split": {
+    "divider": "Divider between the two objects",
+    "half": "Double tap: half and half"
+  },
+  "view": {
+    "only": "Only: {name}",
+    "all": "Show everything again",
+    "prev": "Previous place",
+    "next": "Next place",
+    "found": "{n} of {count}",
+    "clear": "Clear the found places"
+  },
+  "run": {
+    "start": "Run",
+    "pause": "Pause"
+  },
+  "zoom": {
+    "label": "Zoom: {level}",
+    "level0": "overview",
+    "level1": "reading",
+    "level2": "close up",
+    "out": "Zoom out",
+    "in": "Zoom in"
+  }
+}

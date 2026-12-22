@@ -620,9 +620,9 @@
   },
   "fortress": {
     "noCheck": {
-      "message": "Festung {name}: {count} von {total} Aufgaben kann der Computer nicht prüfen ({list}) — daraus kann kein Siegel und kein Verteidiger kommen.",
-      "messageNone": "Festung {name} hat keine Aufgaben — daraus kann kein Siegel und kein Verteidiger kommen.",
-      "fix": "Binde jede Aufgabe an eine Frage mit richtiger Antwort (scope „worksheet“: Schritte, final oder Formel) und gib ihr eine Gruppe — die Gruppe ist der Verteidiger, ihr Turm das Siegel."
+      "message": "Labor {name}: {count} von {total} Aufgaben kann der Computer nicht prüfen ({list}) — sie können nicht zeigen, dass das Labor fertig ist, was der höchste Rang seiner Region verlangt.",
+      "messageNone": "Labor {name} hat keine Aufgaben — nichts darin kann zeigen, dass es fertig ist, und auf der Karte wird nichts aufgebaut.",
+      "fix": "Binde jede Aufgabe an eine Frage mit richtiger Antwort (scope „worksheet“: Schritte, final oder Formel) und gib ihr eine Gruppe — die Antworten der Gruppe zeigen die Aufgabe gelöst, und ihr Turm ist einer, auf dem das Labor aufbaut."
     }
   },
   "paths": {

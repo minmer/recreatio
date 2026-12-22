@@ -8,7 +8,8 @@
 
 import type { ReactNode } from 'react';
 
-export type PlaceKind = 'map' | 'tower' | 'path' | 'story' | 'lesson' | 'lab' | 'question' | 'review' | 'contest' | 'class' | 'worksheet';
+/** 2026-12-22 (STAGE) — `part`: a part of a page shown whole (`Fullscreen`, a slide's full picture): it lies nowhere in the world. */
+export type PlaceKind = 'map' | 'tower' | 'path' | 'story' | 'lesson' | 'lab' | 'question' | 'review' | 'contest' | 'class' | 'worksheet' | 'part';
 
 /** A point of the world the stage grows a place out of (the touched tower, building, person), in viewport px. */
 export interface WorldPoint {

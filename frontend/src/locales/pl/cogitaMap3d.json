@@ -2,7 +2,7 @@
   "map": "Mapa świata w 3D",
   "compass": "Północ u góry",
   "figures": "Postacie na mapie",
-  "figuresSays": "Pomocnicy i obrońcy jako małe postacie (tylko przy pełnej grafice i ruchu)",
+  "figuresSays": "Pomocnicy jako małe postacie (tylko przy pełnej grafice i ruchu)",
   "notice": {
     "nowebgl": "To urządzenie nie ma WebGL: teraz grafika uproszczona.",
     "blocked": "Karta graficzna jest zablokowana: teraz grafika uproszczona.",

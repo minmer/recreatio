@@ -24,7 +24,7 @@
  * </code>
  */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { drawingOfText } from './interactive';
@@ -36,6 +36,7 @@ import { WithTexts } from './TextSources';
 import type { DrawingAt } from './slideTransition';
 import { useT } from '../core/i18n';
 import { later } from '../ui/later';
+import { useStagePlace } from '../ui/stage/usePlace';
 import './slideDrawing.css';
 
 const Live = later(() => import('../pages/motion/LiveDrawing').then((m) => m.LiveDrawing));
@@ -124,65 +125,32 @@ export function FullDrawing({ drawing, identity, onFull }: { drawing: Drawing; i
   const [full, setFull] = useState(false);
   const [host] = useState<HTMLDivElement | null>(() => (typeof document === 'undefined' ? null : document.createElement('div')));
   const home = useRef<HTMLDivElement | null>(null);
-  const fullBody = useRef<HTMLDivElement | null>(null);
-  const fullBox = useRef<HTMLDivElement | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
-  const closer = useRef<HTMLButtonElement | null>(null);
   const told = useRef(onFull);
   told.current = onFull;
   useEffect(() => { told.current?.(full); }, [full]);
+  const label = t('cogitaLearn.slide.drawingFull');
+  /*
+    2026-12-22 (WORKBENCH-ORDER.md C.2/C.3, W1) — THE FULL PICTURE IS A PLACE OF THE ONE STAGE (`ui/stage/`): its header (‹ and the name),
+    its Back (‹, Esc, the browser's Back); the browser's own full screen is the stage's button. The drawing's box moves there and back.
+  */
+  const entry = useStagePlace(full ? { kind: 'part', name: label, address: typeof window === 'undefined' ? '' : window.location.hash, inside: null, look: 'fill', cls: 'cg-slide-full-place', onLeave: () => { setFull(false); requestAnimationFrame(() => opener.current?.focus()); } } : null, opener.current);
 
   useLayoutEffect(() => {
     if (host === null) return;
     host.className = 'cg-slide-live';
-    const target = full ? fullBody.current : home.current;
+    const target = full && entry?.body != null ? entry.body : home.current;
     if (target !== null && host.parentElement !== target) target.appendChild(host);
   });
   useEffect(() => () => { host?.remove(); }, [host]);
 
-  const close = useCallback(() => {
-    setFull(false);
-    if (typeof document !== 'undefined' && document.fullscreenElement !== null && document.fullscreenElement === fullBox.current) void document.exitFullscreen().catch(() => undefined);
-    requestAnimationFrame(() => opener.current?.focus());
-  }, []);
-  useEffect(() => {
-    if (!full) return undefined;
-    closer.current?.focus();
-    /* Also on phones the whole screen (without the browser's bars) — where the browser allows it. */
-    const box = fullBox.current;
-    let entered = false;
-    if (box !== null && document.fullscreenElement === null && typeof box.requestFullscreen === 'function') {
-      box.requestFullscreen().then(() => { entered = true; }).catch(() => undefined);
-    }
-    /* Esc first for this view (before the map or the player hear it). */
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
-    /* The browser's own exit (Esc, the back gesture) closes this view too. */
-    const left = () => { if (entered && document.fullscreenElement !== box) close(); };
-    window.addEventListener('keydown', esc, true);
-    document.addEventListener('fullscreenchange', left);
-    return () => { window.removeEventListener('keydown', esc, true); document.removeEventListener('fullscreenchange', left); };
-  }, [full, close]);
-
-  const label = t('cogitaLearn.slide.drawingFull');
-  /* In the browser's full screen only that element is shown: the view goes into it. */
-  const fullParent = typeof document === 'undefined' ? null : (document.fullscreenElement as HTMLElement | null) ?? document.body;
   return (
     <>
       <div ref={home} className="cg-slide-pair-home" />
       <button ref={opener} type="button" className="cg-slide-full-open" onClick={() => setFull(true)} aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={full} data-slide-full="">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
       </button>
-      {full && fullParent !== null && createPortal(
-        <div ref={fullBox} className="cg-slide-full" role="dialog" aria-modal="true" aria-label={label} data-slide-full-view="">
-          <div className="cg-slide-full-head">
-            <button ref={closer} type="button" className="wk-btn wk-btn-line cg-slide-full-close" onClick={close} data-slide-full-close="">
-              <span aria-hidden="true">×</span> {t('cogitaLearn.slide.drawingClose')}
-            </button>
-          </div>
-          <div ref={fullBody} className="cg-slide-full-body" />
-        </div>,
-        fullParent
-      )}
+      {full && entry?.body != null && <span hidden data-slide-full-view="" />}
       {/* 2026-12-21 (A7) — a scene on a slide keeps the teacher's steps; the learner may look at parts (inspector read-only) */}
       {host !== null && createPortal(<Live drawing={drawing} identity={identity} inspectOnly />, host)}
     </>

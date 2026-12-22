@@ -46,6 +46,7 @@ import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from './regions/rgOutl
 import { COUNT_MS, drawBorders, drawChain, drawDocks, drawHubs, drawMarks, drawNames, drawPulse, drawRoads, drawRoutes, drawStops, ease, FLAT, haloOn, inkOn, paintRelief, paintTints, PULSE_MS, READY, tintKey, drawOutline, type PlannedName, type RegionLayer, type RgTarget, type RouteHits, type ScreenBox } from './regions/rgDraw';
 import { growMs, reliefOf, stackHeight, staggerMs, type ReliefGrid } from './regions/rgEffort';
 import { HeightAnimator, PickedPillars } from './wmRenderer';
+import { drawLabMarks } from './labMark';
 
 
 const FORE_FIRST = Math.sin((50 * Math.PI) / 180);
@@ -275,6 +276,8 @@ export interface PillarsProps {
   readonly following?: boolean;
   /** The regions layer (`regions/rgDraw.ts`): territories, borders, names by level of detail, connectors, buildings, routes. */
   readonly regions: RegionLayer;
+  /** 2026-12-22 (order C.8) — laboratory id → its stage 0–10 (`model/labStage.ts`, the kept highest); absent: every laboratory a ruin. */
+  readonly labStages?: ReadonlyMap<string, number>;
   /** 2026-12-19 (owner): the hovered unit's border (from the tooltip's switch; `rgOutline.ts`), lit with a fade. */
   readonly outline?: MapOutline | null;
   /** 2026-12-18 (r7) — the light of the map, chosen by the host (shared with the 3D map): the palette, the choice, a new choice. */
@@ -505,11 +508,13 @@ const NO_INS = { top: 0, right: 0, bottom: 0, left: 0 } as const;
 export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function WorldPillars(props, ref) {
   const { scene, pillarWidth, heightScale, route = null, faint = null, chosen = null, t, onPick, onPickLane, towerActions = null, compact = false, full = false,
     lit = null, portals = null, goal = null, tasks = null, playback = null, onPlayback, focus = null, hold = false, playAfter = 0, hiddenLanes = null, onCamera, follow = null, following = false, regions,
-    palette, light, onLight, paused = false, over = null, onFit, insetRef, outline = null } = props;
+    palette, light, onLight, paused = false, over = null, onFit, insetRef, outline = null, labStages } = props;
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
-  /* B10 — figures (helpers, defenders) are off in the simple map: the layer as drawn here carries no defenders. */
-  const drawLayer = useMemo((): RegionLayer => (regions.buildings.some((b) => (b.defenders?.length ?? 0) > 0) ? { ...regions, buildings: regions.buildings.map((b) => (b.defenders === undefined ? b : { ...b, defenders: [] })) } : regions), [regions]);
+  /* 2026-12-22 (order C.8) — the laboratories are drawn by `labMark.ts` (one symbol, three states: ruin, being built, finished; no
+     seals, no defenders); the layer's other marks stay `drawMarks`'s. */
+  const drawLayer = useMemo((): RegionLayer => (regions.buildings.some((b) => b.kind === 'lab') ? { ...regions, buildings: regions.buildings.filter((b) => b.kind !== 'lab') } : regions), [regions]);
+  const labMarks = useMemo(() => regions.buildings.filter((b) => b.kind === 'lab'), [regions]);
   const onCameraRef = useRef(onCamera);
   onCameraRef.current = onCamera;
   const followingRef = useRef(following);
@@ -1056,7 +1061,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       canvas.dataset.wmRgRoutes = String(rh.count);
       canvas.dataset.wmRgRouteSigns = rh.signs.map((x) => x.id).join(' ');
       const conns: { key: string; x: number; y: number; r: number }[] = [];
-      rgBuildings = drawMarks(ctx, v, drawLayer, shownArea, pal, size.w, size.h, conns);
+      rgBuildings = [...drawMarks(ctx, v, drawLayer, shownArea, pal, size.w, size.h, conns), ...drawLabMarks(ctx, v, labMarks, labStages, pal, size.w, size.h)];
       rgHits.current = { routes: rh, conns };
       /* 2026-12-19 (owner): no region names on the map — the one label is the tooltip next to the pointer (MapView). */
       rgNames = [];
@@ -1820,7 +1825,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     canvas.dataset.wmHeld = play !== null && play.t0 === Infinity ? String(play.pb.id) : '';
     canvas.dataset.wmCovered = '0';
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [palette, size, scene, pillarWidth, heightScale, route, faint, chosen, t, lit, portals, goal, tasks, focus, hoverLane, hoverMark, markStates, hiddenLanes, laneStrokes, strokeKeys, hubSets, lanesIx, loopLanes, hoverPlace, phone, regions, drawLayer, rgEdge, rgTint, motion]);
+  }, [palette, size, scene, pillarWidth, heightScale, route, faint, chosen, t, lit, portals, goal, tasks, focus, hoverLane, hoverMark, markStates, hiddenLanes, laneStrokes, strokeKeys, hubSets, lanesIx, loopLanes, hoverPlace, phone, regions, drawLayer, labMarks, labStages, rgEdge, rgTint, motion]);
 
   const request = useCallback(() => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(draw); }, [draw]);
   useEffect(() => { request(); }, [request, cam]);

@@ -502,3 +502,13 @@ nothing a learner has built may be lost.
 ### WB-FRAME-3 — how the bench reads `show`
 
 `show: "only"` with `what` naming a group (a choice or a bound name) shows only that group (the same again switches it off); `show: "all"` switches "only" off and, when `what` names places (a `find` result), makes them the FOUND places one can step through (‹ ›) — that is how a Find tool shows its hits (G7); `show: "layer"` toggles the layer named by `what`; `show: "zoom"` sets the zoom level (0–2) of the touched thing's object to the value `what` names. None of them is stored or undone.
+
+
+### WB-0-5 — the owner's sketch arrived (replaces WB-0-3)
+The owner sent `labor-ruine-10-etappen.svg` later; it is stored unchanged in `documentation/world-map/`. It is 2D and shows the idea,
+the model stays 3D in the map's style; because stages 1 (cleared) and 2 (foundation) look the same in the sketch, the model makes them
+clearly different, so that every step of the share is visible.
+
+### WB-0-6 — the final report in English
+The owner said everything can be written in English, so the final report (section 13) is written in English, still in simple words
+and in the order of section 13.

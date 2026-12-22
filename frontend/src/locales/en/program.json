@@ -1,0 +1,68 @@
+{
+  "values": "Values the program sets",
+  "clock": "{t} s",
+  "empty": "No lines yet. Choose a block to begin.",
+  "place": "{place}: {value} — change",
+  "working": "Line {n} is working",
+  "pause": "Pause",
+  "step": "One step",
+  "reset": "From the start",
+  "undo": "Undo",
+  "redo": "Redo",
+  "blocks": "Blocks",
+  "insertAfter": "A block goes after line {n}.",
+  "insertEnd": "A block goes at the end.",
+  "line": {
+    "unknown": "This block is not in the kits: {name}",
+    "number": "Line {n}",
+    "note": "Note",
+    "words": "Line {n}: {words}",
+    "choose": "Choose line {n}: {words}",
+    "noteSays": "Note: {note}",
+    "link": "Link {n}: show the other end",
+    "tools": "The chosen line",
+    "up": "Move up",
+    "down": "Move down",
+    "remove": "Remove the line",
+    "unchoose": "Put the line down"
+  },
+  "run": {
+    "start": "Run",
+    "noWait": "The program was stopped: from line {loop} it goes round without ever waiting (it stood at line {line}). Put a wait into the loop.",
+    "steps": {
+      "one": "The program was stopped after {count} step, at line {line}: that is the limit of one run.",
+      "other": "The program was stopped after {count} steps, at line {line}: that is the limit of one run."
+    }
+  },
+  "choice": {
+    "less": "Less by {step}",
+    "more": "More by {step}",
+    "done": "Done"
+  },
+  "problem": {
+    "lonelyEnd": "This end closes no block.",
+    "lonelyOtherwise": "“Otherwise” belongs inside an “if” block.",
+    "notClosed": "This block has no end; it closes at the end of the program.",
+    "unknown": "This block is not in the kits and is left out.",
+    "skipped": "This line could not be done and was left out."
+  },
+  "goals": {
+    "measuring": "Measuring…",
+    "count": {
+      "one": "{ok} of {count} works",
+      "other": "{ok} of {count} work"
+    },
+    "ok": "holds",
+    "no": "does not hold yet",
+    "close": "nearly",
+    "error": "cannot be read",
+    "wait": "measuring"
+  },
+  "python": {
+    "editor": "Your code",
+    "case": "Case {n}: transform({input}) → {expected}",
+    "hidden": "Hidden case {n}",
+    "allCases": "All cases pass",
+    "line": "Line {n}: {words}"
+  }
+}

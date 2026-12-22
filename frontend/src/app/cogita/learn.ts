@@ -139,19 +139,25 @@ export interface FlowPosition {
   readonly tookFrom?: number;
   /** 2026-12-21 — a lab's bench (`benchStore.tsx`, flow `bench:…`): what the learner built — `shot` `null`: emptied. The younger one counts. */
   readonly bench?: { readonly sign: string; readonly shot: unknown };
+  /** 2026-12-22 — the calculator's strip (`calc/calcStore.ts`, flow `calc:…`): the learner's lines. The younger one counts. */
+  readonly calc?: unknown;
 }
 
 /** 2026-12-21 — the places of the benches, how large one may be, how much all of them may take of the one batch of places (512 kB, sealed). */
 export const BENCH_PREFIX = 'bench:';
 export const BENCH_MAX = 60_000;
 const BENCHES_MAX = 180_000;
+/** 2026-12-22 — the places of the calculator's strips (`calc/calcStore.ts`), how large one may be; they share the room of the benches. */
+export const CALC_PREFIX = 'calc:';
+export const CALC_MAX = 40_000;
 
-/** The places as they go out: every one — of the benches the youngest, as many as fit. */
+/** The places as they go out: every one — of the benches and strips the youngest, as many as fit. */
 export function placesToSend(places: readonly FlowPosition[]): FlowPosition[] {
   let room = BENCHES_MAX;
-  const benches = places.filter((p) => p.bench !== undefined).sort((a, b) => b.at - a.at).filter((p) => { room -= JSON.stringify(p.bench).length + 200; return room >= 0; });
+  const big = (p: FlowPosition): unknown => p.bench ?? p.calc;
+  const benches = places.filter((p) => big(p) !== undefined).sort((a, b) => b.at - a.at).filter((p) => { room -= JSON.stringify(big(p)).length + 200; return room >= 0; });
   const stay = new Set(benches);
-  return places.filter((p) => p.bench === undefined || stay.has(p)).map((p) => (p.visited.length > 400 ? { ...p, visited: p.visited.slice(-400) } : p));
+  return places.filter((p) => big(p) === undefined || stay.has(p)).map((p) => (p.visited.length > 400 ? { ...p, visited: p.visited.slice(-400) } : p));
 }
 
 /** Die Stelle eines Ablaufs: unter seiner Kennung — sonst unter seinem bleibenden Namen (ein neu eingespielter Ablauf). */

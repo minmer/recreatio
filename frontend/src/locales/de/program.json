@@ -1,0 +1,68 @@
+{
+  "values": "Werte, die das Programm setzt",
+  "clock": "{t} s",
+  "empty": "Noch keine Zeilen. Wähle einen Baustein, um zu beginnen.",
+  "place": "{place}: {value} — ändern",
+  "working": "Zeile {n} arbeitet",
+  "pause": "Anhalten",
+  "step": "Ein Schritt",
+  "reset": "Von vorn",
+  "undo": "Rückgängig",
+  "redo": "Wiederholen",
+  "blocks": "Bausteine",
+  "insertAfter": "Ein Baustein kommt nach Zeile {n}.",
+  "insertEnd": "Ein Baustein kommt ans Ende.",
+  "line": {
+    "unknown": "Dieser Baustein steht in keinem Satz: {name}",
+    "number": "Zeile {n}",
+    "note": "Notiz",
+    "words": "Zeile {n}: {words}",
+    "choose": "Zeile {n} wählen: {words}",
+    "noteSays": "Notiz: {note}",
+    "link": "Verbindung {n}: das andere Ende zeigen",
+    "tools": "Die gewählte Zeile",
+    "up": "Nach oben",
+    "down": "Nach unten",
+    "remove": "Zeile entfernen",
+    "unchoose": "Zeile weglegen"
+  },
+  "run": {
+    "start": "Laufen lassen",
+    "noWait": "Das Programm wurde angehalten: ab Zeile {loop} läuft es im Kreis, ohne je zu warten (es stand bei Zeile {line}). Setze ein Warten in die Schleife.",
+    "steps": {
+      "one": "Das Programm wurde nach {count} Schritt angehalten, bei Zeile {line}: Das ist die Grenze eines Laufs.",
+      "other": "Das Programm wurde nach {count} Schritten angehalten, bei Zeile {line}: Das ist die Grenze eines Laufs."
+    }
+  },
+  "choice": {
+    "less": "Um {step} weniger",
+    "more": "Um {step} mehr",
+    "done": "Fertig"
+  },
+  "problem": {
+    "lonelyEnd": "Dieses Ende schließt keinen Block.",
+    "lonelyOtherwise": "„Sonst“ gehört in einen „Wenn“-Block.",
+    "notClosed": "Dieser Block hat kein Ende; er schließt am Ende des Programms.",
+    "unknown": "Dieser Baustein steht in keinem Satz und wird ausgelassen.",
+    "skipped": "Diese Zeile ließ sich nicht ausführen und wurde ausgelassen."
+  },
+  "goals": {
+    "measuring": "Wird gemessen…",
+    "count": {
+      "one": "{ok} von {count} funktioniert",
+      "other": "{ok} von {count} funktionieren"
+    },
+    "ok": "gilt",
+    "no": "gilt noch nicht",
+    "close": "fast",
+    "error": "lässt sich nicht lesen",
+    "wait": "wird gemessen"
+  },
+  "python": {
+    "editor": "Dein Code",
+    "case": "Fall {n}: transform({input}) → {expected}",
+    "hidden": "Verdeckter Fall {n}",
+    "allCases": "Alle Fälle bestehen",
+    "line": "Zeile {n}: {words}"
+  }
+}

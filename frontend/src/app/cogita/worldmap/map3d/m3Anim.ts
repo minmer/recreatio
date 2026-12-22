@@ -5,7 +5,8 @@
  *   towers    height from where it stands to the new target, disc by disc through the discs, then the own part (300–600 ms),
  *             towers changing together staggered (the order given: nearest the focus first)
  *   flags     a newly conquered tower's flag rises (700 ms)
- *   labs      a seal that breaks lights up and fades (1200 ms); all broken: the walls tilt and fall (900 ms); mastered: the flag rises
+ *   labs      2026-12-22 (order C.8) — a laboratory's house is built up stage by stage: when its stage rises by several, they are
+ *             built one after the other before one's eyes (STAGE_MS each, all of them within BUILD_MAX); it never goes down
  *   relief    the terrain of effort eases to its new height (500 ms)
  *   figures   helpers walk their ways to the chosen tower's foot from tower to tower along the dependencies, at one pace
  *             (WALK_SPEED; the longest way at most WALK_MAX), build their part of a wall round it (m3Wall.ts); when another is chosen they go on there or walk home (m3Helpers.ts)
@@ -20,8 +21,9 @@ const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const ease = (k: number): number => (k <= 0 ? 0 : k >= 1 ? 1 : k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 
 export const FLAG_MS = 700;
-export const SEAL_MS = 1200;
-export const WALL_MS = 900;
+/** 2026-12-22 — one stage of a laboratory's house is built in this time; several together never take longer than BUILD_MAX. */
+export const STAGE_MS = 750;
+export const BUILD_MAX = 4500;
 export const AMP_MS = 500;
 /** Feedback 2026-12-19 (phone, point 8): slower — a walk, not a dash (was 1 100). */
 export const WALK_MS = 3200;
@@ -55,7 +57,7 @@ export const growMs = (delta: number, ref: number): number => Math.round(300 + 3
 export const staggerMs = (n: number): number => (n <= 1 ? 0 : Math.max(2, Math.min(24, 480 / n)));
 
 interface Grow { readonly from: number; readonly to: number; readonly t0: number; readonly ms: number; readonly disc: number; readonly discs: number }
-interface LabAnim { broken: number; seals: number[]; state: M3Lab['state']; wallT0: number; flagT0: number }
+interface LabAnim { from: number; to: number; t0: number; ms: number }
 
 export class M3Anim {
   private first = true;
@@ -113,29 +115,24 @@ export class M3Anim {
   setLabs(labs: readonly M3Lab[], now: number, motion: M3Motion): void {
     for (const l of labs) {
       const a = this.labs.get(l.id);
-      if (a === undefined || this.first) { this.labs.set(l.id, { broken: l.broken, seals: [], state: l.state, wallT0: 0, flagT0: 0 }); continue; }
-      if (motion === 'full') {
-        for (let i = a.broken; i < l.broken; i += 1) a.seals[i] = now;
-        if (a.state === 'closed' && l.state !== 'closed') { a.wallT0 = now; this.until = Math.max(this.until, now + WALL_MS); }
-        if (a.state !== 'mastered' && l.state === 'mastered') { a.flagT0 = now; this.until = Math.max(this.until, now + FLAG_MS); }
-        if (l.broken > a.broken) this.until = Math.max(this.until, now + SEAL_MS);
-      }
-      a.broken = l.broken; a.state = l.state;
+      const to = Math.max(0, Math.min(10, l.stage));
+      if (a === undefined || this.first) { this.labs.set(l.id, { from: to, to, t0: 0, ms: 0 }); continue; }
+      if (Math.abs(a.to - to) < 1e-6) continue;
+      const cur = this.labStageAt(l.id, now);
+      /* Rising: the stages between are built one after the other; anything else (reduced motion, a lower number) stands at once. */
+      if (motion !== 'full' || to < cur) { this.labs.set(l.id, { from: to, to, t0: 0, ms: 0 }); continue; }
+      const ms = Math.min(BUILD_MAX, Math.max(1, Math.ceil(to - cur)) * STAGE_MS);
+      this.labs.set(l.id, { from: cur, to, t0: now, ms });
+      this.until = Math.max(this.until, now + ms);
     }
   }
-  /** A seal's light: 1 just broken, fading to 0. */
-  sealGlow(id: string, i: number, now: number): number { const t0 = this.labs.get(id)?.seals[i]; return t0 === undefined ? 0 : 1 - clamp01((now - t0) / SEAL_MS); }
-  /** How far the walls have fallen: 0 standing … 1 down (open and mastered labs end at 1). */
-  wallsAt(id: string, now: number): number {
+  /** A laboratory's stage now: whole when it stands, a fraction while a stage is being built (linear across the stages, each eased by the house). */
+  labStageAt(id: string, now: number): number {
     const a = this.labs.get(id);
-    if (a === undefined || a.state === 'closed') return 0;
-    return a.wallT0 === 0 ? 1 : ease((now - a.wallT0) / WALL_MS);
-  }
-  /** A mastered lab's flag: 0 … 1. */
-  labFlagAt(id: string, now: number): number {
-    const a = this.labs.get(id);
-    if (a === undefined || a.state !== 'mastered') return 0;
-    return a.flagT0 === 0 ? 1 : ease((now - a.flagT0) / FLAG_MS);
+    if (a === undefined) return 0;
+    if (a.ms <= 0 || now >= a.t0 + a.ms) return a.to;
+    if (now <= a.t0) return a.from;
+    return a.from + (a.to - a.from) * ((now - a.t0) / a.ms);
   }
 
   setAmp(to: number, now: number, motion: M3Motion): void {

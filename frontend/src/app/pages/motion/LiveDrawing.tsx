@@ -31,6 +31,13 @@
  * Bild (`LiveWorldPanel.tsx`), und auf einer Bühne bleibt das Bild oben
  * stehen, während die Bedienung darunter rollt (quer: daneben). Die Werte der
  * Bedienung schreibt `liveSync.ts`.
+ *
+ * <b>2026-12-22 (WB-SCENE) — als Gegenstand der neuen Werkbank</b> (`object`,
+ * `bench/objects/sceneObject.ts`): nur die Leinwand — kein Kasten, kein
+ * Inspektor, keine Leiste; was ein Tippen bedeutet, sagt das Werkzeug in der
+ * Hand (mit leerer Hand: das Ding wählen). Gruppen als Ring mit Buchstaben,
+ * „nur diese", Gefundenes, die Stellen, die ein Teil nehmen, die Lösung als
+ * Geist, drei Zoomstufen. Ohne `object` bleibt alles wie bisher.
  */
 
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react';
@@ -65,7 +72,12 @@ import { ease, flightMs, lastCamera, lerpBox, rememberCamera, sameBox, type Box 
 import { placeCard } from './scene/task';
 import { TextLab } from './text/TextLab';
 import { readTextState } from './text/textRun';
+import { SceneScopes } from './scene/SceneScope';
+import { quantityText } from './scene/numbers';
+import type { Listeners } from './scene/tools';
+import type { Address, BenchGroup, HandOnObject, ObjectViewProps, Step } from './bench/benchTypes';
 import './scene/scene.css';
+import './bench/objects/sceneObject.css';
 
 /** Ein kurzer Schlüssel aus einem langen Text (FNV-1a) — für den gespeicherten Bau. */
 const keyOf = (text: string): string => {
@@ -75,6 +87,36 @@ const keyOf = (text: string): string => {
 };
 
 const ZOOM_MAX = 12;
+
+/** 2026-12-22 (WB-SCENE) — what the scene object (`bench/objects/sceneObject.ts`) gives its canvas. */
+export interface SceneObjectHost {
+  readonly id: string;
+  /** The object's listeners: every picture that changes values tells them (the goal lines while it runs). */
+  readonly listeners: Listeners;
+  /** A step of a tool (or `load`) changed the scene: draw it anew. */
+  onChange(hear: () => void): () => void;
+  /** The learner's notes on parts (by part id). */
+  notes(): ReadonlyMap<string, string>;
+  properties(at: Address): readonly { readonly label: string; readonly value: string }[];
+  /** The kind of a thing of the stock (`part:0` → `resistor`; a name card: `#card`). */
+  stockKind(stockId: string): string | null;
+  onReveal(hear: (at: Address) => void): () => void;
+  ghostOf(ghost: unknown): WorldShot | null;
+  /** Its stored state, and back without telling anyone (a drag goes back before the bench makes it one entry of undo). */
+  snapshot(): unknown;
+  loadQuiet(state: unknown): void;
+  perform(step: Step, names: Readonly<Record<string, readonly Address[] | number | string>>): boolean;
+}
+
+/** The props of a bench object's view, with its host. */
+export type SceneObjectMode = ObjectViewProps & { readonly host: SceneObjectHost };
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+/** A group's colour (a token of the bench's defaults, a custom property, or a CSS colour) as a value for `--so-c`. */
+const groupColor = (c: string): string => (c.startsWith('--') ? `var(${c})` : /^v[1-9]$/.test(c) ? `var(--so-${c})` : /^(accent|info|ok|warn|danger|muted)$/.test(c) ? `var(--wk-${c})` : c);
+const handInserts = (h: HandOnObject | null): boolean => h !== null && h.tool.do.some((s) => 'insert' in s);
+const handConnects = (h: HandOnObject | null): boolean => h !== null && (h.tool.do.some((s) => 'connect' in s) || h.takes.includes('port') || (h.tool.with ?? []).includes('port'));
+const handTwo = (h: HandOnObject | null): boolean => h !== null && h.tool.with !== null;
 
 export interface LiveDrawingProps {
   readonly drawing: Drawing;
@@ -112,9 +154,13 @@ export interface LiveDrawingProps {
   readonly onWorld?: (shot: WorldShot) => void;
   /** 2026-12-21 — a text lab in the explanation: the author's reading laid over the learner's words. */
   readonly ghost?: WorldShot | null;
+  /** 2026-12-22 (WB-SCENE) — the program comes from outside (the scene object owns it; the drawing makes none of its own). */
+  readonly program?: Program | null;
+  /** 2026-12-22 (WB-SCENE) — an object of the new workbench: the canvas only, the hand decides what a tap means. */
+  readonly object?: SceneObjectMode | null;
 }
 
-export function LiveDrawing({ drawing, identity, still = false, className, fixed = null, seed = null, onProgram, onProblems, start = false, locked = false, replay = null, checkOutside = false, onGoal, marks, graded = false, inspectOnly = false, startFrom = null, onWorld, ghost = null }: LiveDrawingProps) {
+export function LiveDrawing({ drawing, identity, still = false, className, fixed = null, seed = null, onProgram, onProblems, start = false, locked = false, replay = null, checkOutside = false, onGoal, marks, graded = false, inspectOnly = false, startFrom = null, onWorld, ghost = null, program: given = null, object = null }: LiveDrawingProps) {
   const goalSaid = useRef(onGoal);
   goalSaid.current = onGoal;
   const svg = useRef<SVGSVGElement | null>(null);
@@ -164,19 +210,25 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   const inner = useRef<HTMLDivElement | null>(null);
   const sceneStepNow = useRef(sceneStep);
   sceneStepNow.current = sceneStep;
-  const listeners = useRef(new Set<() => void>());
+  /* 2026-12-22 (WB-SCENE) — an object of the new workbench: its props are read when something happens (the drawing is not rebuilt for them) */
+  const objectRef = useRef(object);
+  objectRef.current = object;
+  const objView = useRef<Box | null>(null);
+  const ownListeners = useRef(new Set<() => void>());
+  const listeners = object?.host.listeners ?? ownListeners;
   const marksKey = (marks ?? []).join(' ');
   useEffect(() => { setSceneStep(drawing.at); }, [identity, drawing.at]);
 
   const program = useMemo(
     () => {
+      if (given !== null) return given;
       const made = new Program(drawing.live, { fixed: fixed ?? undefined, random: seed === null ? undefined : seeded(seed), replay });
       /* 2026-12-21 — the learner's own text of the bench (what a scene is built of comes with the workshop, below) */
       if (made.text !== null && !locked && !still && startRef.current?.text !== undefined) made.text.load(readTextState(startRef.current.text));
       return made;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [identity, fixedKey, seed, replayKey]
+    [identity, fixedKey, seed, replayKey, given]
   );
   /* 2026-12-21 — a scene with equations is solved in a worker while its time runs (it starts then; without one: here, as before) */
   useEffect(() => {
@@ -192,7 +244,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   const chosenThing = selected === null ? undefined : program.world?.get(selected);
   const removable = !still && !locked && program.world?.scene != null && chosenThing !== undefined && program.world.canRemove(chosenThing);
   const isScene = program.world?.scene != null;
-  const benched = bench !== null && isScene && !still;
+  const objectMode = object !== null && isScene && !still;
+  const benched = bench !== null && isScene && !still && object === null;
   boxHost.current = benched ? bench.left : null;
   const memory = benched ? bench.memory : '';
   const text = program.text;
@@ -215,6 +268,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     sceneStep: (pos: number, fly: boolean) => void; setKind: (kind: string) => void; dropCard: (slot: string) => void; tool: (tool: SceneTool) => void;
     cardDown: (event: PointerEvent) => void;
     fit: () => void; ports: () => void; aim: (held: Held) => void;
+    /* 2026-12-22 (WB-SCENE) — the object's props changed (hand, view, selection); a zoom level; the scene changed by a tool */
+    objSync: () => void; objZoom: (level: 0 | 1 | 2) => void; objChanged: () => void;
   } | null>(null);
 
   useLayoutEffect(() => {
@@ -234,14 +289,18 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     const markList = marksKey === '' ? [] : marksKey.split(' ');
     const connecting = scene !== null && !locked && !still && scene.drawKinds().length > 0;
     /* 2026-12-21 — on a bench: one finger means one thing; the ports answer only in the mode „connect" (a mouse always) */
-    const onBench = benched;
-    const showPorts = () => box.current?.classList.toggle('is-connect', connecting && (!onBench || modeRef.current === 'connect' || benchRef.current?.layout === 'wide'));
+    /* 2026-12-22 (WB-SCENE) — an object of the new workbench zooms and pans like a scene on the old one; its ports answer a connecting tool */
+    const objMode = objectMode;
+    const onBench = benched || objMode;
+    const showPorts = () => box.current?.classList.toggle('is-connect', connecting && (objMode ? handConnects(objectRef.current?.hand ?? null) : !onBench || modeRef.current === 'connect' || benchRef.current?.layout === 'wide'));
     showPorts();
     const all: Box = built.box;
     const camKey = scene === null || still ? '' : `${keyOf(scene.elements().map((t) => t.id).join(' '))}:${drawing.w}x${drawing.h}`;
     let view: Box = all;
     let flight = 0;
     let viewChanged = () => undefined as void;
+    /* 2026-12-22 (WB-SCENE) — what an object of the new workbench draws over its scene (groups, found, places, the ghost) */
+    let drawOver = () => undefined as void;
     /*
       2026-12-21 — the words beside the parts keep a size to read while the drawing is zoomed (12 to 17 px on the screen), and are laid
       out anew when that size or the parts change (`scene/wordLayout.ts`). While something runs or is dragged: at most every 80 ms.
@@ -277,6 +336,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     };
     const setView = (b: Box) => {
       view = b;
+      if (objMode) objView.current = b;
       root.setAttribute('viewBox', `${round(b.x)} ${round(b.y)} ${round(b.w)} ${round(b.h)}`);
       box.current?.classList.toggle('is-scene-zoomed', !sameBox(b, all));
       if (camKey !== '') rememberCamera(camKey, b);
@@ -402,6 +462,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         minimapView.setAttribute('x', String(round(view.x))); minimapView.setAttribute('y', String(round(view.y)));
         minimapView.setAttribute('width', String(round(view.w))); minimapView.setAttribute('height', String(round(view.h)));
       }
+      if (objMode) drawOver();
     };
     const watchStage = onBench && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => viewChanged()) : null;
     watchStage?.observe(root);
@@ -455,7 +516,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     const acting = () => benchRef.current?.acting();
 
     /* the first view: where the last slide with this scene looked (a flow's show steps), then on to this step */
-    if (camKey !== '') {
+    if (objMode && objView.current !== null) setView(clampView(objView.current));
+    else if (camKey !== '') {
       const was = lastCamera(camKey);
       if (was !== null && !sameBox(was, all)) setView(was);
     }
@@ -594,7 +656,14 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       if (scene !== null && changed.size > 0) for (const hear of listeners.current) hear();
       syncSaid();
       placeCross();
+      /* what lies over the parts follows them (while something runs or is dragged: at most every 100 ms) */
+      if (objMode && changed.size > 0) {
+        const now = performance.now();
+        if (now - overAt > 100) { overAt = now; drawOver(); } else if (overLater === 0) overLater = window.setTimeout(() => { overLater = 0; overAt = performance.now(); drawOver(); }, 110);
+      }
     };
+    let overAt = 0;
+    let overLater = 0;
 
     /* Alles einmal schreiben — vor dem ersten Bild (Layout-Effekt). */
     program.settle();
@@ -624,7 +693,9 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       | { readonly kind: 'thing'; readonly id: string; readonly pointer: number; readonly x0: number; readonly y0: number; moved: boolean; live: boolean }
       | { readonly kind: 'pan'; readonly cam: number; readonly pointer: number; last: readonly [number, number] }
       | { readonly kind: 'wire'; readonly from: string; readonly pointer: number; readonly x0: number; readonly y0: number; moved: boolean; readonly touch: boolean }
-      | { readonly kind: 'view'; readonly pointer: number; last: readonly [number, number] };
+      | { readonly kind: 'view'; readonly pointer: number; last: readonly [number, number] }
+      /* 2026-12-22 (WB-SCENE) — a finger on an object of the new workbench: a tap (the hand decides), a pan, or a part dragged */
+      | { readonly kind: 'obj'; readonly pointer: number; readonly x0: number; readonly y0: number; readonly at: Record<string, unknown> | null; readonly add: boolean; readonly part: string | null; moved: boolean; last: readonly [number, number]; drag: { readonly shot: unknown } | null };
     let gesture: Gesture | null = null;
     /* Zwei Finger auf einem Rahmen mit Kamera: zoomen. */
     const pointers = new Map<number, readonly [number, number]>();
@@ -988,6 +1059,269 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       wake();
     };
 
+    /*
+     * -- 2026-12-22 (WB-SCENE) — AN OBJECT OF THE NEW WORKBENCH: a tap with a tool in the hand applies it here (a place for a part
+     * of the stock, a terminal for a connection, a part for everything else); with an empty hand it chooses the thing (thing first).
+     * Nothing here changes the scene by itself: the bench runs the tool; a part dragged with an empty hand goes through `onDirect`.
+     */
+    const objId = objectRef.current?.host.id ?? '';
+    const objAddr = (at: Readonly<Record<string, unknown>>): Address => ({ object: objId, at });
+    /** The first end of a two-thing tool is chosen (the next tap is the second). */
+    let objFirst = false;
+    const portAddr = (ref: string): Record<string, unknown> => {
+      const dot = ref.indexOf('.');
+      return dot < 0 ? { part: ref } : { part: ref.slice(0, dot), port: ref.slice(dot + 1) };
+    };
+    /** The kind of the thing of the stock in the hand (`null`: any of the stock). */
+    const heldKindOf = (h: HandOnObject | null): string | null => {
+      if (!handInserts(h) || h === null) return null;
+      const host = objectRef.current?.host;
+      for (const v of Object.values(h.choices ?? {})) { const k = host?.stockKind(String(v)) ?? null; if (k !== null) return k; }
+      return null;
+    };
+    /** What is under the finger for this hand: a group's letter, a terminal, a blank of a callout, a field, a part, a connection. */
+    const objHit = (target: EventTarget | null, x: number, y: number, touch: boolean, h: HandOnObject | null): Record<string, unknown> | null => {
+      const badge = closest(target, '[data-so-badge]');
+      if (badge !== null) {
+        const [part, group] = (badge.getAttribute('data-so-badge') ?? '').split('|');
+        return { part, group };
+      }
+      if (handConnects(h)) {
+        const ref = touch ? nearestPort(x, y) : closest(target, '[data-port]')?.getAttribute('data-port') ?? portAt(x, y);
+        if (ref !== null) return portAddr(ref);
+      }
+      const slotEl = closest(target, '[data-slot]');
+      if (slotEl !== null) return { slot: slotEl.getAttribute('data-slot') ?? '' };
+      const field = handInserts(h) ? null : closest(target, '[data-field]');
+      if (field !== null) {
+        const [part, name] = (field.getAttribute('data-field') ?? '').split('.');
+        return { part, field: name };
+      }
+      const thing = closest(target, '[data-thing]');
+      const t = thing === null ? undefined : world?.get(thing.dataset.thing ?? '');
+      if (t !== undefined) return t.ends !== null ? { link: t.id } : { part: t.id };
+      return null;
+    };
+    /** A connection tapped: when its far end lies outside the picture, the bench brings it along (`onFollow`). */
+    const objFollow = (linkId: string, x: number, y: number) => {
+      const o = objectRef.current;
+      const t = world?.get(linkId);
+      const place = built.worldPlace;
+      if (o === null || o.onFollow === undefined || t === undefined || t.ends === null || scene === null || place === null) return;
+      const tap = unitAt(view, x, y);
+      const ends = t.ends.map((e) => { const p = scene.port(e); return p === null ? null : { ref: e, at: place.at(env, p.x, p.y) }; }).filter((e): e is { ref: string; at: readonly [number, number] } => e !== null);
+      if (ends.length < 2) return;
+      const far = ends.reduce((a, b) => (Math.hypot(a.at[0] - tap[0], a.at[1] - tap[1]) >= Math.hypot(b.at[0] - tap[0], b.at[1] - tap[1]) ? a : b));
+      const out = far.at[0] < view.x || far.at[0] > view.x + view.w || far.at[1] < view.y || far.at[1] > view.y + view.h;
+      if (out) o.onFollow(objAddr({ part: far.ref.split('.')[0] }));
+    };
+    /** A tap (or Enter) at `at` (`null`: on the empty stage at x, y). */
+    const objTap = (at: Record<string, unknown> | null, x: number, y: number, add: boolean) => {
+      const o = objectRef.current;
+      if (o === null) return;
+      const h = o.hand;
+      if (h === null || o.locked) {
+        o.onSelect(at === null ? null : objAddr(at), add);
+        if (at !== null && typeof at.link === 'string') objFollow(at.link, x, y);
+        return;
+      }
+      let target = at;
+      if (target === null) {
+        const w = worldAt(x, y);
+        if (w === null) return;
+        target = { point: [Math.round(w[0] * 1000) / 1000, Math.round(w[1] * 1000) / 1000] };
+      }
+      if (handTwo(h) && objFirst) {
+        objFirst = false;
+        markPort(null, 'is-from');
+        (o.onSecond ?? o.onApply)(objAddr(target));
+        return;
+      }
+      if (handTwo(h)) {
+        objFirst = true;
+        if (typeof target.port === 'string') markPort(`${String(target.part)}.${target.port}`, 'is-from');
+      }
+      o.onApply(objAddr(target));
+    };
+    /** Bring a part into the picture and let it flash (Find, a link followed from the other object). */
+    const objReveal = (a: Address) => {
+      const id = typeof a.at.part === 'string' ? a.at.part : typeof a.at.link === 'string' ? a.at.link : '';
+      const b = id === '' ? null : boxOf(id);
+      if (b === null) return;
+      const inside = b.x >= view.x && b.y >= view.y && b.x + b.w <= view.x + view.w && b.y + b.h <= view.y + view.h;
+      if (!inside) {
+        const w = Math.max(view.w, Math.max(b.w, b.h * (all.w / all.h)) * 2.2);
+        flyTo(clampView({ x: b.x + b.w / 2 - w / 2, y: b.y + b.h / 2 - (w * all.h / all.w) / 2, w, h: w * all.h / all.w }), true);
+      }
+      const el = root.querySelector(`[data-thing="${CSS.escape(id)}"]`);
+      el?.classList.remove('is-flash');
+      window.requestAnimationFrame(() => el?.classList.add('is-flash'));
+      window.setTimeout(() => el?.classList.remove('is-flash'), 1400);
+    };
+    /** The three zoom levels of the bench: everything · an area (around what is chosen or found) · one part with its values. */
+    const objZoom = (level: 0 | 1 | 2) => {
+      const o = objectRef.current;
+      if (level === 0) { flyTo(all, true); return; }
+      const first = [...(o?.selected ?? []), ...(o?.view.found ?? [])].find((a) => a.object === objId);
+      const id = first === undefined ? '' : typeof first.at.part === 'string' ? first.at.part : typeof first.at.link === 'string' ? first.at.link : '';
+      const b = id === '' ? null : boxOf(id);
+      const cx = b === null ? view.x + view.w / 2 : b.x + b.w / 2;
+      const cy = b === null ? view.y + view.h / 2 : b.y + b.h / 2;
+      const w = level === 1 ? all.w / 2.5 : b === null ? all.w / 5 : Math.min(all.w / 2.5, Math.max(b.w * 3.2, b.h * 3.2 * (all.w / all.h)));
+      flyTo(clampView({ x: cx - w / 2, y: cy - (w * all.h / all.w) / 2, w, h: w * all.h / all.w }), true);
+    };
+    /* the layer over the scene (`<g class="so-over">`, after everything drawn; not in the minimap) */
+    const overG = objMode ? document.createElementNS(SVG_NS, 'g') : null;
+    if (overG !== null) { overG.setAttribute('class', 'so-over'); root.appendChild(overG); }
+    const svgEl = (name: string, attrs: Readonly<Record<string, string | number>>, parent: SVGElement): SVGElement => {
+      const el = document.createElementNS(SVG_NS, name);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, typeof v === 'number' ? String(round(v)) : v);
+      parent.appendChild(el);
+      return el;
+    };
+    const ringAround = (b: Box, pad: number, cls: string, parent: SVGElement, r: number) =>
+      svgEl('rect', { x: b.x - pad, y: b.y - pad, width: b.w + 2 * pad, height: b.h + 2 * pad, rx: r, class: cls }, parent);
+    const label = (x: number, y: number, words: string, cls: string, size: number, parent: SVGElement) => {
+      const el = svgEl('text', { x, y, class: cls, 'font-size': size }, parent);
+      el.textContent = words;
+      return el;
+    };
+    const idOf = (a: Address): string => (typeof a.at.part === 'string' ? a.at.part : typeof a.at.link === 'string' ? a.at.link : '');
+    drawOver = () => {
+      const o = objectRef.current;
+      if (overG === null || o === null || scene === null || world === null) return;
+      while (overG.firstChild !== null) overG.firstChild.remove();
+      const s = mapping(view).s || 1;
+      const px = (n: number) => n / s;
+      const v = o.view;
+      const mine = (a: Address) => a.object === objId;
+      /* "only this group": the rest pale */
+      const onlyParts = v.only === null ? null : new Set(v.members.filter((m) => m.group === v.only && mine(m.at)).map((m) => idOf(m.at)));
+      root.querySelectorAll<SVGElement>('[data-thing]').forEach((el) => {
+        const id = el.dataset.thing ?? '';
+        const t = world.get(id);
+        const keep = onlyParts === null || onlyParts.has(id) || (t?.ends != null && t.ends.every((e) => onlyParts.has(e.split('.')[0]!)));
+        el.classList.toggle('is-pale', !keep);
+      });
+      /* the places a part of the stock in the hand may go */
+      const h = o.hand;
+      const inserting = handInserts(h) && !o.locked;
+      const kind = heldKindOf(h);
+      box.current?.classList.toggle('is-placing', inserting && (kind === null ? scene.spec.parts.some((p) => world.kinds.get(p.kind)?.spec.scene?.drag === true) : world.kinds.get(kind)?.spec.scene?.drag === true));
+      root.querySelectorAll<SVGElement>('[data-slot]').forEach((el) => el.classList.toggle('is-lit', inserting && (kind === null || kind === '#card') && scene.spec.cards.length > 0 && !scene.cards.has(el.getAttribute('data-slot') ?? '')));
+      if (inserting && kind !== '#card') {
+        for (const t of scene.elements()) {
+          const slot = scene.sceneOf(t)?.slot ?? null;
+          if (slot === null || t.lock === true || t.contents.length > 0 || (kind !== null && slot.accepts.length > 0 && !slot.accepts.includes(kind))) continue;
+          const b = boxOf(t.id);
+          if (b !== null) ringAround(b, px(3), 'so-lit', overG, px(6));
+        }
+      }
+      /* the solution after the task, laid over what was built: what is missing dashed, a value that differs written beside */
+      const ghost = v.ghost === null || v.ghost === undefined ? null : o.host.ghostOf(v.ghost);
+      if (ghost !== null) {
+        const place = built.worldPlace;
+        const fs = px(12);
+        const has = (a: string, b: string) => world.ordered().some((x) => x.ends !== null && ((x.ends[0] === a && x.ends[1] === b) || (x.ends[0] === b && x.ends[1] === a)));
+        for (const g of ghost.things) {
+          if (g.ends !== undefined) {
+            const [a, b] = g.ends;
+            if (has(a, b) || place === null) continue;
+            const pa = scene.port(a);
+            const pb = scene.port(b);
+            if (pa === null || pb === null) continue;
+            const [ax, ay] = place.at(env, pa.x, pa.y);
+            const [bx, by] = place.at(env, pb.x, pb.y);
+            svgEl('line', { x1: ax, y1: ay, x2: bx, y2: by, class: 'so-ghost-line' }, overG);
+            continue;
+          }
+          if (g.tray === true) continue;
+          const here = g.place !== undefined ? world.ordered().find((x) => x.kind.spec.name === g.kind && x.place?.id === g.place) : world.get(g.id);
+          const kindSpec = world.kinds.get(g.kind)?.spec;
+          const shown = (p: string) => quantityText(g.props[p] ?? 0, kindSpec?.props.find((q) => q.name === p)?.unit ?? '');
+          const main = kindSpec?.props.find((p) => p.name in g.props && (scene.spec.parts.some((e) => e.kind === g.kind && e.prop === p.name) || world.spec.allow.edit && world.kinds.get(g.kind)?.spec.edit.includes(p.name)));
+          if (here === undefined) {
+            const b = g.place !== undefined ? boxOf(g.place) : place !== null && typeof g.props.x === 'number' && typeof g.props.y === 'number'
+              ? (() => { const [cx, cy] = place.at(env, g.props.x!, g.props.y!); const r = scene.fontSize() * 1.6; return { x: cx - r, y: cy - r, w: 2 * r, h: 2 * r }; })() : null;
+            if (b === null) continue;
+            ringAround(b, px(2), 'so-ghost', overG, px(4));
+            label(b.x + b.w / 2, b.y + b.h + fs * 1.1, `${kindSpec?.label ?? g.kind}${main === undefined ? '' : ` ${shown(main.name)}`}`, 'so-ghost-word', fs, overG);
+            continue;
+          }
+          if (main !== undefined && Math.abs(toNum(here.env[main.name]) - (g.props[main.name] ?? 0)) > 1e-9 * Math.max(1, Math.abs(g.props[main.name] ?? 0))) {
+            const b = boxOf(here.id);
+            if (b !== null) label(b.x + b.w / 2, b.y - fs * 0.5, shown(main.name), 'so-ghost-word', fs, overG);
+          }
+        }
+      }
+      /* what Find found, and everything chosen (the first one the scene marks itself) */
+      for (const a of v.found) if (mine(a)) { const b = boxOf(idOf(a)); if (b !== null) ringAround(b, px(7), 'so-found', overG, px(8)); }
+      for (const a of o.selected.slice(1)) if (mine(a)) { const b = boxOf(idOf(a)); if (b !== null) ringAround(b, px(5), 'so-picked', overG, px(6)); }
+      /* the learner's notes: a small corner */
+      for (const id of o.host.notes().keys()) {
+        const b = boxOf(id);
+        if (b !== null) svgEl('path', { d: `M${round(b.x + b.w + px(2))} ${round(b.y - px(2))} l${round(-px(9))} 0 l${round(px(9))} ${round(px(9))} z`, class: 'so-note' }, overG);
+      }
+      /* the groups: a ring per group and its letter (never colour alone); the letter can be touched (a mark of the part) */
+      const byPart = new Map<string, BenchGroup[]>();
+      for (const m of v.members) {
+        if (!mine(m.at)) continue;
+        const g = v.groups.find((x) => x.id === m.group);
+        const id = idOf(m.at);
+        if (g !== undefined && id !== '') byPart.set(id, [...(byPart.get(id) ?? []), g]);
+      }
+      for (const [part, groups] of byPart) {
+        const b = boxOf(part);
+        if (b === null) continue;
+        groups.forEach((g, i) => {
+          const pad = px(4 + i * 3.5);
+          const ring = ringAround(b, pad, 'so-ring', overG, px(7));
+          ring.style.setProperty('--so-c', groupColor(g.color));
+          const badge = svgEl('g', { class: 'so-badge', 'data-so-badge': `${part}|${g.id}`, role: 'button', 'aria-label': `${g.name} · ${world.get(part) === undefined ? part : world.title(world.get(part)!)}` }, overG);
+          badge.style.setProperty('--so-c', groupColor(g.color));
+          const r = px(10);
+          const cx = b.x - pad + r * 0.4 + i * r * 2.2;
+          const cy = b.y - pad;
+          svgEl('circle', { cx, cy, r }, badge);
+          label(cx, cy + r * 0.38, g.letter, '', px(11), badge);
+        });
+      }
+      /* close up (level 2): the chosen part's values beside it */
+      const firstSel = o.selected.find(mine);
+      if (v.zoom === 2 && firstSel !== undefined) {
+        const b = boxOf(idOf(firstSel));
+        const rows = o.host.properties(firstSel).slice(0, 4);
+        if (b !== null && rows.length > 0) {
+          const fs = px(12.5);
+          const x = b.x + b.w + px(10);
+          const g = svgEl('g', { class: 'so-vals' }, overG);
+          const back = svgEl('rect', { x: x - px(6), y: b.y - px(4), width: px(10), height: fs * 1.45 * rows.length + px(8), rx: px(6), class: 'so-vals-back' }, g);
+          let widest = 0;
+          rows.forEach((row, i) => {
+            const el = label(x, b.y + fs * 1.1 + i * fs * 1.45, row.value === '' ? row.label : `${row.label} · ${row.value}`, '', fs, g) as SVGTextElement;
+            widest = Math.max(widest, typeof el.getComputedTextLength === 'function' ? el.getComputedTextLength() : 0);
+          });
+          back.setAttribute('width', String(round(widest + px(12))));
+        }
+      }
+    };
+    const objSync = () => {
+      const o = objectRef.current;
+      if (o === null || world === null) return;
+      /* the scene marks the first thing chosen as it always did */
+      const first = o.selected.find((a) => a.object === objId && typeof a.at.part === 'string' && a.at.port === undefined && a.at.group === undefined && a.at.field === undefined)
+        ?? o.selected.find((a) => a.object === objId && typeof a.at.link === 'string');
+      const id = first === undefined ? null : idOf(first);
+      if (world.selected !== id) { world.select(id !== null && world.get(id) !== undefined ? id : null); sync.marks(); }
+      if (o.hand === null || !handTwo(o.hand)) { objFirst = false; markPort(null, 'is-from'); }
+      showPorts();
+      drawOver();
+    };
+    /** A step of a tool changed the scene: compute, draw, rebuild if parts came or went. */
+    const objChanged = () => { program.settle(); paint(); wake(); syncShape(); drawOver(); };
+    const offReveal = objMode ? objectRef.current?.host.onReveal(objReveal) ?? null : null;
+    const offChange = objMode ? objectRef.current?.host.onChange(() => objChanged()) ?? null : null;
+
     const onDown = (event: PointerEvent) => {
       if (event.button > 0) return;
       if (onBench && scene !== null) {
@@ -1005,6 +1339,27 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
           acting();
           return;
         }
+      }
+      /* 2026-12-22 (WB-SCENE) — an object of the new workbench (a handle of the drawing still answers as before) */
+      if (objMode && closest(event.target, '[data-drag]') === null) {
+        const o = objectRef.current;
+        const h = o?.hand ?? null;
+        const touch = event.pointerType !== 'mouse';
+        event.preventDefault();
+        if (o !== null && !o.locked && h !== null && handConnects(h)) {
+          const ref = touch ? nearestPort(event.clientX, event.clientY) : closest(event.target, '[data-port]')?.getAttribute('data-port') ?? null;
+          if (ref !== null) {
+            gesture = { kind: 'wire', from: ref, pointer: event.pointerId, x0: event.clientX, y0: event.clientY, moved: false, touch };
+            root.setPointerCapture?.(event.pointerId);
+            if (touch) showLoupe(event.clientX, event.clientY);
+            return;
+          }
+        }
+        const at = objHit(event.target, event.clientX, event.clientY, touch, h);
+        const part = at !== null && typeof at.part === 'string' && at.port === undefined && at.group === undefined && at.field === undefined ? at.part : null;
+        gesture = { kind: 'obj', pointer: event.pointerId, x0: event.clientX, y0: event.clientY, at, add: event.shiftKey || event.ctrlKey || event.metaKey, part, moved: false, last: [event.clientX, event.clientY], drag: null };
+        root.setPointerCapture?.(event.pointerId);
+        return;
       }
       const slot = locked ? null : closest(event.target, '[data-slot]');
       if (slot !== null) { event.preventDefault(); slotTap(slot.getAttribute('data-slot') ?? ''); return; }

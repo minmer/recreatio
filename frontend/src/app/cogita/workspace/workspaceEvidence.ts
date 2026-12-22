@@ -17,6 +17,7 @@ import { DELIVERABLE, deliverableItems, statusOf, taskItems, tasksOf, type Condi
 import { assemblyPool, assemblySections, conditionsOf, criteriaOwners, resolveFrom, resourceAvailability, type FromRef } from './workspaceGraph';
 import type { WorkspacePlan } from './workspacePlan';
 import { nextPosition, textEvent, verifiedValue, type WorkspaceState } from './workspaceState';
+import { readVerdictRecord, verdictRecord, type Judgement, type VerdictRecord } from '../../pages/motion/bench/verdict';
 
 /* -- Herkunft ----------------------------------------------------------------------------------------------------------- */
 
@@ -236,7 +237,30 @@ function holds(x: EvalCtx, c: Condition): boolean {
     if (!order.includes(a) || !order.includes(b) || order.indexOf(a) > order.indexOf(b)) return false;
   }
   if (c.any !== undefined && c.any.length > 0 && !c.any.some((alt) => holds(x, alt))) return false;
+  if (c.goal !== undefined && !goalHolds(goalRecord(x.state, c.goal), c)) return false;
   return true;
+}
+
+/* -- 2026-12-22 (order §7.5): what was done on the bench reaches the criteria -------------------------------------------------------- */
+
+/** Der eigene Text, unter dem das letzte „Prüfen“ einer Frage auf der Werkbank liegt (der jüngste gilt, über Geräte). */
+export const goalKey = (question: string): string => `~goal:${question}`;
+
+/** Das letzte „Prüfen“ einer Frage auf der Werkbank — `null`: noch keines. */
+export const goalRecord = (state: WorkspaceState, question: string): VerdictRecord | null => readVerdictRecord(state.texts.get(goalKey(question))?.text);
+
+/** Die Zeile beim „Prüfen“ festhalten (die Werkbank ruft es; Punkte und Zeilen erreichen so `weight`, `required`, `minimum`, `score`). */
+export const goalEvent = (question: string, judgement: Judgement, at: number): string => textEvent(goalKey(question), at, JSON.stringify(verdictRecord(judgement)));
+
+/** Gilt eine Bedingung `goal` für das letzte „Prüfen“: die Zeile richtig (oder fast, mit `verdict: close`), genug Punkte, sonst die Aufgabe erfüllt? */
+export function goalHolds(record: VerdictRecord | null, c: Pick<Condition, 'line' | 'points' | 'verdict'>): boolean {
+  if (record === null) return false;
+  if (c.line !== undefined) {
+    const v = record.lines[c.line];
+    if (v !== 'right' && !(c.verdict === 'close' && v === 'close')) return false;
+  }
+  if (c.points !== undefined && record.points + record.bonus < c.points - 1e-9) return false;
+  return c.line !== undefined || c.points !== undefined || record.done;
 }
 
 const keywordsHold = (textIn: string, k: { readonly words: readonly string[]; readonly min: number }): boolean =>
