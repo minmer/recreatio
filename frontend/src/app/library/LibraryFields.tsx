@@ -29,7 +29,7 @@ export function FieldList({ store, kind, data, set, readOnly, skip = [], only, e
   return (
     <div className="lib-fields">
       {def.fields.filter((f) => !skip.includes(f.key) && (only === undefined || only.includes(f.key))
-        && f.type !== 'outline' && f.type !== 'markup' && f.type !== 'items' && (f.when === undefined || f.when(data))).map((field) => (
+        && f.type !== 'outline' && f.type !== 'markup' && f.type !== 'items' && f.type !== 'object' && f.type !== 'json' && (f.when === undefined || f.when(data))).map((field) => (
         <FieldInput key={field.key} store={store} kind={kind} field={field} data={data} set={set} readOnly={readOnly} extra={extras[field.key]} />
       ))}
     </div>

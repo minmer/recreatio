@@ -121,7 +121,10 @@ const TYPE_OF: Record<LibFieldType, FieldType> = {
   /* 2026-10-26 — eine Datei der Bibliothek (in der Bibliothek nur in Listen: die Dateien der Nuty, die Spuren eines Nagrania). */
   media: 'media',
   /* 2026-12-20 — Worte (Tags eines Kazanie): mehrere Zeilen. */
-  tags: 'line'
+  tags: 'line',
+  /* 2026-12-23 — ein Datensatz (das Bild einer Reihe, die Tafel eines Kazanie) und freies JSON: hier nur zum Lesen. */
+  object: 'list',
+  json: 'list'
 };
 
 function fromLibrary(f: LibField): FieldDef {

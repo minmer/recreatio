@@ -481,3 +481,52 @@ export class TextObject implements BenchObject, TextHost {
 
 /** The pieces of a word, for the view: those of a group first. */
 export const piecesAt = (run: TextRun, t: string, w: number): TextSeg[] => run.segsAt(t, w).sort((x, y) => Number(x.cat === null) - Number(y.cat === null));
+
+const RANGE_KINDS = ['word', 'phrase', 'verse'];
+/** Does a tool taking these kinds of things mark ranges of words (a drag sideways marks)? */
+export const takesWords = (takes: readonly string[]): boolean => takes.some((k) => k === '*' || RANGE_KINDS.includes(k));
+
+/**
+ * WHAT A TAP ON A WORD TAKES (ledger G1), as a pure decision:
+ *  - a tool in hand: with a group in hand, a word already in a piece of that group chooses that piece (its options and handles);
+ *    a tool that takes marks (and not words) takes the piece of a group there; otherwise the word (the verse, when the kit's unit is
+ *    the verse) — the tool is applied;
+ *  - nothing in hand: the thing is chosen (thing first) — the piece there, a tap again the next one, then the word itself.
+ */
+export function tapAt(run: TextRun, object: string, t: string, w: number,
+  o: { readonly takes: readonly string[] | null; readonly group: string | null; readonly selected: readonly Address[] }): { readonly act: 'apply' | 'select'; readonly at: Address } {
+  const [a, b] = run.unitAt(t, w);
+  const word: Address = { object, at: { t, a, b } };
+  const pieces = piecesAt(run, t, w);
+  const markOf = (g: TextSeg): Address => ({ object, at: { mark: g.id, g: g.cat, w } });
+  if (o.takes !== null) {
+    const own = o.group === null ? undefined : pieces.find((g) => g.cat === o.group);
+    if (own !== undefined) return { act: 'select', at: markOf(own) };
+    const marked = pieces.find((g) => g.cat !== null);
+    const marks = o.takes.some((k) => k !== 'link' && !RANGE_KINDS.includes(k) && k !== '*');
+    if (marked !== undefined && marks && !takesWords(o.takes)) return { act: 'apply', at: markOf(marked) };
+    return { act: 'apply', at: word };
+  }
+  const ring: Address[] = [...pieces.map(markOf), word];
+  const now = o.selected.length === 1 ? readTextAt(o.selected[0]!.at) : null;
+  const k = now === null ? -1 : ring.findIndex((x) => {
+    const y = readTextAt(x.at);
+    return y !== null && ((y.kind === 'mark' && now.kind === 'mark' && y.mark === now.mark) || (y.kind === 'range' && now.kind === 'range' && y.t === now.t && y.a === now.a && y.b === now.b));
+  });
+  return { act: 'select', at: ring[(k + 1) % ring.length]! };
+}
+
+/** The verse of a word as a place (a tap on its number). */
+export function verseAt(text: TextSource, vi: number, object: string): Address {
+  const v = text.verses[vi]!;
+  return { object, at: { t: text.id, a: v.start, b: v.start + Math.max(0, v.spans.length - 1) } };
+}
+
+/** The address of the other end of a link, from the piece whose number was touched (`onFollow`). */
+export function otherEnd(host: Pick<TextHost, 'run' | 'objectFor'>, link: string, from: string): Address | null {
+  const l = host.run.state().links.find((x) => x.id === link);
+  if (l === undefined) return null;
+  const other = host.run.seg(l.a === from ? l.b : l.a);
+  const object = other === undefined ? null : host.objectFor(other.t);
+  return other === undefined || object === null ? null : { object, at: { mark: other.id, g: other.cat, t: other.t, a: other.a, b: other.b } };
+}

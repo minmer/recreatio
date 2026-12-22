@@ -22,7 +22,13 @@
     "formsList": "forms: \"{word}\" needs a list of forms: [\"…\", \"…\"]",
     "formOne": "forms: \"{form}\" (under \"{word}\") is not one single word",
     "formTwice": "forms: \"{form}\" stands under \"{a}\" and under \"{b}\" — a form belongs to one word",
-    "formsMore": "forms: and {n} more"
+    "formsMore": "forms: and {n} more",
+    "overlap": "\"overlap\" is true (pieces of different categories may lie over each other) or false",
+    "options": "\"options\" names the tools offered per kind of thing: {things}",
+    "optionsOf": "options: no kind of thing \"{thing}\" — known: {things}",
+    "optionsList": "\"{id}\": \"options\" is a list of tool names",
+    "words": "layer \"{id}\": the expression does not work — {error}",
+    "wordsReads": "layer \"{id}\" reads \"{name}\" — a layer sees one word as \"it\""
   },
   "loading": "Fetching the texts…",
   "lost": "These texts cannot be read here: {texts}. Open the library they stand in, or ask the one who made the task.",
@@ -55,5 +61,28 @@
   "unstack": "Take out “{words}”",
   "up": "Move up",
   "down": "Move down",
-  "byWord": "Forms of one word count together."
+  "byWord": "Forms of one word count together.",
+  "prop": {
+    "pieces": {
+      "one": "{count} piece",
+      "other": "{count} pieces"
+    },
+    "words": "Words",
+    "ends": "Ends",
+    "shared": "Shared"
+  },
+  "view": {
+    "label": "Text {name}: a tap takes a word, a number the verse; arrows go from word to word, Shift takes a range, Enter acts, + and − zoom",
+    "prev": "Previous verse",
+    "next": "Next verse",
+    "pieces": "What is marked in this verse",
+    "nothingHere": "Nothing marked in this verse yet.",
+    "noGroup": "Without a group",
+    "follow": "Go to the other end of link {n}",
+    "found": "{at} of {count}",
+    "foundPrev": "Previous place found",
+    "foundNext": "Next place found",
+    "armed": "Now tap the word where this end should go.",
+    "toVerse": "Read from {loc}"
+  }
 }

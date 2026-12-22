@@ -15,6 +15,7 @@ import type { Learner } from '../learn';
 import { readClassSession } from '../layers/layers';
 import { useCtx } from '../ui';
 import { Presenter } from './Presenter';
+import { FullFrame } from '../../ui/FullFrame';
 import { SessionEditor } from './SessionEditor';
 import './classSession.css';
 
@@ -33,8 +34,13 @@ export function ClassSessionTab({ trail, learner, go }: ClassSessionTabProps) {
   const chosen = sessions.find((s) => s.id === trail[0]);
   if (chosen !== undefined) {
     if (trail[1] === 'edytuj' && writes) return <SessionEditor key={chosen.id} session={chosen} onSaved={() => go(chosen.id)} onClose={() => go(chosen.id)} onDeleted={() => go()} />;
-    return <Presenter key={`${chosen.id}:${trail[1] ?? ''}`} session={chosen} mode={trail[1] === 'sam' ? 'learn' : 'present'} learner={learner} onClose={() => go()}
-      {...(writes ? { onEdit: () => go(chosen.id, 'edytuj') } : {})} />;
+    /* 2026-12-22 (STAGE, W7/W9/W17) — a lesson (alone: a lesson place; on the screen of the class: a class place without flights) opens on the one stage at once. */
+    return (
+      <FullFrame key={`${chosen.id}:${trail[1] ?? ''}`} title={chosen.name} startOpen onExit={() => go()} what="lesson" kind={trail[1] === 'sam' ? 'lesson' : 'class'}>
+        <Presenter session={chosen} mode={trail[1] === 'sam' ? 'learn' : 'present'} learner={learner} onClose={() => go()}
+          {...(writes ? { onEdit: () => go(chosen.id, 'edytuj') } : {})} />
+      </FullFrame>
+    );
   }
   return (
     <div className="cg" data-layer-tab="class-sessions">

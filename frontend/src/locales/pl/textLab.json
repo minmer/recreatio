@@ -22,7 +22,13 @@
     "formsList": "forms: „{word}” potrzebuje listy form: [\"…\", \"…\"]",
     "formOne": "forms: „{form}” (pod „{word}”) nie jest jednym słowem",
     "formTwice": "forms: „{form}” stoi pod „{a}” i pod „{b}” — forma należy do jednego słowa",
-    "formsMore": "forms: i jeszcze {n}"
+    "formsMore": "forms: i jeszcze {n}",
+    "overlap": "„overlap” to true (fragmenty różnych kategorii mogą na siebie zachodzić) albo false",
+    "options": "„options” podaje narzędzia oferowane dla każdego rodzaju rzeczy: {things}",
+    "optionsOf": "options: nie ma rodzaju rzeczy „{thing}” — znane: {things}",
+    "optionsList": "„{id}”: „options” to lista nazw narzędzi",
+    "words": "warstwa „{id}”: wyrażenie nie działa — {error}",
+    "wordsReads": "warstwa „{id}” czyta „{name}” — warstwa widzi jedno słowo jako „it”"
   },
   "loading": "Pobieram teksty…",
   "lost": "Tych tekstów nie można tu odczytać: {texts}. Otwórz bibliotekę, w której są, albo zapytaj autora zadania.",
@@ -59,5 +65,30 @@
   "unstack": "Wyjmij „{words}”",
   "up": "Wyżej",
   "down": "Niżej",
-  "byWord": "Formy jednego słowa liczą się razem."
+  "byWord": "Formy jednego słowa liczą się razem.",
+  "prop": {
+    "pieces": {
+      "one": "{count} fragment",
+      "few": "{count} fragmenty",
+      "many": "{count} fragmentów",
+      "other": "{count} fragmentu"
+    },
+    "words": "Słowa",
+    "ends": "Końce",
+    "shared": "Wspólne"
+  },
+  "view": {
+    "label": "Tekst {name}: dotknięcie bierze słowo, numer — werset; strzałki prowadzą od słowa do słowa, Shift zaznacza zakres, Enter działa, + i − powiększają",
+    "prev": "Poprzedni werset",
+    "next": "Następny werset",
+    "pieces": "Co jest zaznaczone w tym wersecie",
+    "nothingHere": "W tym wersecie nic jeszcze nie zaznaczono.",
+    "noGroup": "Bez grupy",
+    "follow": "Do drugiego końca połączenia {n}",
+    "found": "{at} z {count}",
+    "foundPrev": "Poprzednie znalezione miejsce",
+    "foundNext": "Następne znalezione miejsce",
+    "armed": "Teraz dotknij słowa, do którego ma przejść ten koniec.",
+    "toVerse": "Czytaj od {loc}"
+  }
 }

@@ -195,7 +195,8 @@ function readAsk(raw: unknown, note: (code: string, name: string) => void): Ask 
 function exprProblem(source: string): string | null {
   const called = new Map<string, KitFunction>();
   for (const m of source.matchAll(/([A-Za-z_]\w*)\s*\(/g)) called.set(m[1]!, { min: 0, max: 16, run: () => 0 });
-  const e = compile(source, { lists: true, functions: called });
+  /* `known`: past the compiler's cache, so that these stand-in functions never answer for anyone else. */
+  const e = compile(source, { known: () => true, lists: true, functions: called });
   return isExprError(e) ? e.error : null;
 }
 
@@ -270,10 +271,10 @@ function readNodes(raw: readonly unknown[], depth: number, chain: readonly strin
     if (typeof n.heading === 'string' && n.heading.trim() !== '') { out.push({ heading: n.heading.trim() }); continue; }
     if (typeof n.each === 'string') { if (EACH.has(n.each)) out.push({ each: n.each as 'groups' }); else note('badEach', n.each); continue; }
     if (typeof n.new === 'string') { const hit = r.mark(n.new, chain); if (hit === null) note('unknownMark', n.new); out.push({ new: hit ?? n.new }); continue; }
-    if (Array.isArray(n.nodes)) {
+    if (Array.isArray(n.nodes ?? n.tools)) {
       const id = text(n.id) || `g${out.length + 1}`;
       if (depth >= LIMIT.depth - 1) { note('fourthLevel', `${kit}: ${id}`); continue; }
-      const nodes = readNodes(n.nodes, depth + 1, chain, kit, r, note);
+      const nodes = readNodes(list(n.nodes ?? n.tools), depth + 1, chain, kit, r, note);
       const tools = nodes.filter((y) => 'tool' in y).length;
       if (nodes.length === 1 && tools === 1) note('lonelyGroup', `${kit}: ${id}`);
       out.push({ id, label: text(n.label) || id, icon: text(n.icon) || 'group', ...(text(n.from) === '' ? {} : { from: text(n.from) }), nodes });
@@ -507,8 +508,10 @@ export function readBenchKits(input: ReadKitsInput): ReadKits {
       const choose = Array.isArray(f.choose) ? f.choose.flatMap((c) => { const r = record(c); const cid = typeof c === 'string' ? c : text(r.id); return cid === '' ? [] : [{ id: cid, label: text(r.label) || cid }]; }) : undefined;
       return [{ name, label: text(f.label) || name, ...(choose === undefined ? {} : { choose }), ...(f.text === true ? { text: true } : {}) }];
     });
-    marks.set(`${ref}#${id}`, {
-      ref: `${ref}#${id}`, id, label: text(raw.label) || id, takes: strings(raw.takes),
+    /* a kit that extends another and writes a mark of the same id changes THAT mark: it keeps the farthest lasting name (nearest wins) */
+    const key = [...chainOf(ref, 'marks').slice(1)].reverse().map((r) => `${r}#${id}`).find((k) => marks.has(k)) ?? `${ref}#${id}`;
+    marks.set(key, {
+      ref: key, id, label: text(raw.label) || id, takes: strings(raw.takes),
       look: { fill: look.fill !== false, line: look.line === true, frame: look.frame === true, badge: look.badge === 'none' ? 'none' : 'letter', strike: look.strike === true },
       named: raw.named === 'author' ? 'author' : 'learner', overlap: raw.overlap !== false,
       max: typeof raw.max === 'number' && raw.max >= 1 ? Math.min(24, Math.round(raw.max)) : 12, fields, options
@@ -597,7 +600,7 @@ export function readBenchKits(input: ReadKitsInput): ReadKits {
       const id = text(c.id) || `c${i + 1}`;
       return {
         id, label: text(c.label) || id, icon: text(c.icon) || 'tool', ...(text(c.from) === '' ? {} : { from: text(c.from) }),
-        nodes: readNodes(list(c.nodes), 0, [...toolChain, ...markChain.filter((m) => !toolChain.includes(m))], kit, {
+        nodes: readNodes(list(c.nodes ?? c.tools), 0, [...toolChain, ...markChain.filter((m) => !toolChain.includes(m))], kit, {
           tool: (n) => resolver.tool(n, toolChain), mark: (n) => resolver.mark(n, markChain)
         }, noteIn(kit))
       };

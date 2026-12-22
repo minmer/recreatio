@@ -1,7 +1,7 @@
 /**
  * 2026-12-22 — THE PROGRAM AS A BENCH OBJECT (WORKBENCH-ORDER.md §8.1, story 2.3; ledger P1–P5) — pure, without a browser.
  *
- *   1. The kit `program-base`: eight statements in three languages, its own trials pass.
+ *   1. The kit `program-base`: eight statements in three languages, its own runs (trials of a run) pass.
  *   2. Story 2.3 on a small traffic-light scene: "1 of 3 works"; inserting "wait … s" (by the object's steps, as a tap would)
  *      makes it 2; a longer wait 3 of 3; "never both green" fails when the pedestrians' red is removed and passes again after
  *      undo by snapshot; "at least 5 s" measured over the run; the working line in the trace.
@@ -9,6 +9,7 @@
  *   4. Tap only: insert, move up/down, remove, set a place; a block that opens brings its end; groups, notes and links on lines.
  *   5. Without a scene the program writes into the small table.
  *   6. A Python question as an object: its cases are goal lines and tick from the runner's results (Python stand-in).
+ *   7. The original `program-base` read by the bench kits beside `bench-program`: its statements fill the object's stock.
  *
  *   node scripts/app-program-check.mjs
  */
@@ -32,6 +33,8 @@ export { makeProgramObject } from '${app}pages/motion/bench/objects/programObjec
 export { makePythonObject } from '${app}pages/motion/bench/objects/pythonObject';
 export { freshRun } from '${app}pages/motion/program/programClient';
 export { t } from '${app}core/i18n';
+export { original } from '${app}pages/motion/bench/originals';
+export { readBenchKits } from '${app}pages/motion/bench/benchKits';
 `);
 await build({
   entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', nodePaths: [join(process.cwd(), 'node_modules')],
@@ -293,6 +296,21 @@ try {
     py.setCode('def transform(x):\n    return list(x)\n');
     assert.equal(py.last(), null, 'a change of the code makes the old result void');
     ok('a Python question on the bench: its cases are goal lines that tick from the runner (the runner unchanged); lines of code grouped');
+  }
+
+  /* 7. the original as the bench reads it: `program-base` beside `bench-program`, the statements by their lasting names (KITS) */
+  {
+    const base = m.original('program-base');
+    assert.ok(base !== null, 'program-base is an original of the app');
+    const kits = m.readBenchKits({ kits: ['bench-program', 'program-base'], lookup: (n) => m.original(n), lang: 'pl' });
+    assert.ok(kits.statements.has('program-base#set') && kits.statements.has('program-base#end'), [...kits.statements.keys()].join(', '));
+    assert.ok(kits.tools.has('bench-program#block'), 'the Blocks tool of the toolbox');
+    const o = m.makeProgramObject({ id: 'p', name: 'P', spec: { table: [{ name: 'x', value: 0 }] }, statements: kits.statements, lang: 'pl', delay: 0 });
+    assert.ok(o.stock().some((s) => s.id === 'program-base#always'));
+    assert.equal(o.perform({ insert: 'what', at: 'a' }, { what: 'program-base#always', a: [] }), true);
+    assert.deepEqual(o.state().lines.map((l) => l.st), ['program-base#always', 'program-base#end']);
+    o.dispose?.();
+    ok('program-base is an original; read through the bench kits beside bench-program, its statements fill the stock of the object');
   }
 
   console.log(`\n${passed} passed`);

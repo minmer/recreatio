@@ -80,7 +80,7 @@
       "do": [{ "end": true }]
     }
   ],
-  "trials": [
+  "runs": [
     {
       "name": { "en": "Waiting goes with the scene's time", "de": "Warten geht mit der Zeit der Szene", "pl": "Czekanie idzie z czasem sceny" },
       "table": [{ "name": "x", "value": 0 }],

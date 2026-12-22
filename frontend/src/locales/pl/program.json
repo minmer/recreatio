@@ -66,7 +66,6 @@
     "editor": "Twój kod",
     "case": "Przypadek {n}: transform({input}) → {expected}",
     "hidden": "Ukryty przypadek {n}",
-    "allCases": "Wszystkie przypadki przechodzą",
     "line": "Wiersz {n}: {words}"
   }
 }

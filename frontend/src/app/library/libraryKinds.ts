@@ -85,7 +85,11 @@ export interface Lookup {
  * eines Rodzaj in Nauka (`cogita/schema.ts`, `FieldDef`), mit demselben Editor.
  * `tags` (2026-12-20): eine Liste von Worten; `options` schlägt die bekannten vor, eigene gelten ebenso.
  */
-export type LibFieldType = 'line' | 'text' | 'markup' | 'number' | 'date' | 'select' | 'url' | 'ref' | 'refs' | 'outline' | 'items' | 'blocks' | 'fields' | 'media' | 'tags';
+/**
+ * 2026-12-23 — `object`: ONE record with the sub-fields of `item` (like an `items` list of exactly one: the picture of a structure,
+ * the board of a sermon); `json`: a free JSON value read by `read` (the pins of a board, a focal point). Generic forms skip both.
+ */
+export type LibFieldType = 'line' | 'text' | 'markup' | 'number' | 'date' | 'select' | 'url' | 'ref' | 'refs' | 'outline' | 'items' | 'blocks' | 'fields' | 'media' | 'tags' | 'object' | 'json';
 
 export interface LibField {
   readonly key: string;
@@ -110,6 +114,8 @@ export interface LibField {
    * beschrieben, importiert und durchsucht wie die Felder einer Art.
    */
   readonly item?: readonly LibField[];
+  /** 2026-12-23 — bei `json`: liest den Wert (`null`: verworfen) und sagt Falsches über `warn`. */
+  readonly read?: (value: unknown, warn: (line: string) => void, where: string) => unknown;
 }
 
 export interface LibKind {
@@ -170,6 +176,13 @@ export function itemsOf(data: EntryData, key: string): Record<string, unknown>[]
   const value = data[key];
   if (!Array.isArray(value)) return [];
   return value.filter((one): one is Record<string, unknown> => typeof one === 'object' && one !== null && !Array.isArray(one));
+}
+
+/** 2026-12-23 — the records of an `items` field, or the one record of an `object` field (as a list of one). */
+export function recordsOf(data: EntryData, field: Pick<LibField, 'key' | 'type'>): Record<string, unknown>[] {
+  if (field.type !== 'object') return itemsOf(data, field.key);
+  const value = data[field.key];
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? [value as Record<string, unknown>] : [];
 }
 
 /** Ein Punkt der Gliederung eines Projekts: eine Überschrift oder ein Text. */
@@ -533,7 +546,12 @@ const PLAN_ITEM: readonly LibField[] = [
   { key: 'id', label: 'libraryKinds.planItem.id.label', type: 'line', says: 'libraryKinds.planItem.id.says' },
   { key: 'text', label: 'libraryKinds.planItem.text.label', type: 'markup', says: 'libraryKinds.planItem.text.says' },
   { key: 'depth', label: 'libraryKinds.planItem.depth.label', type: 'number', says: 'libraryKinds.planItem.depth.says' },
-  { key: 'kind', label: 'libraryKinds.planItem.kind.label', type: 'select', options: POINT_KINDS, get says() { return t('libraryKinds.planItem.kind.says', { list: POINT_KINDS.map((k) => `"${k.value}" (${k.label})`).join(', ') }); } }
+  { key: 'kind', label: 'libraryKinds.planItem.kind.label', type: 'select', options: POINT_KINDS, get says() { return t('libraryKinds.planItem.kind.says', { list: POINT_KINDS.map((k) => `"${k.value}" (${k.label})`).join(', ') }); } },
+  /* 2026-12-23 — a label of at most four words (the board at middle zoom); a building block taken in whole, without some of its points, or in another order. */
+  { key: 'short', label: 'libraryKinds.planItem.short.label', type: 'line', says: 'libraryKinds.planItem.short.says' },
+  { key: 'include', label: 'libraryKinds.planItem.include.label', type: 'ref', to: ['text'], says: 'libraryKinds.planItem.include.says' },
+  { key: 'skip', label: 'libraryKinds.planItem.skip.label', type: 'tags', says: 'libraryKinds.planItem.skip.says' },
+  { key: 'order', label: 'libraryKinds.planItem.order.label', type: 'tags', says: 'libraryKinds.planItem.order.says' }
 ];
 
 /*
@@ -593,6 +611,13 @@ export const SERMON_KINDS = [
   { value: 'baptism', label: 'libraryKinds.sermonKinds.baptism' },
   { value: 'jubilee', label: 'libraryKinds.sermonKinds.jubilee' },
   { value: 'conference', label: 'libraryKinds.sermonKinds.conference' },
+  /* 2026-12-23 — the rest of an author's archive: one archive, the same filters. */
+  { value: 'article', label: 'libraryKinds.sermonKinds.article' },
+  { value: 'devotion', label: 'libraryKinds.sermonKinds.devotion' },
+  { value: 'meditation', label: 'libraryKinds.sermonKinds.meditation' },
+  { value: 'catechesis', label: 'libraryKinds.sermonKinds.catechesis' },
+  { value: 'interview', label: 'libraryKinds.sermonKinds.interview' },
+  { value: 'booklet', label: 'libraryKinds.sermonKinds.booklet' },
   { value: 'other', label: 'libraryKinds.sermonKinds.other' }
 ] as const;
 
@@ -628,7 +653,11 @@ export const PARALLEL_KINDS = [
   { value: 'reading', label: 'libraryKinds.parallelKinds.reading' },
   { value: 'earlier', label: 'libraryKinds.parallelKinds.earlier' },
   { value: 'later', label: 'libraryKinds.parallelKinds.later' },
-  { value: 'related', label: 'libraryKinds.parallelKinds.related' }
+  { value: 'related', label: 'libraryKinds.parallelKinds.related' },
+  /* 2026-12-23 — this text is the basis of that one / was made from that one; the same text in another language. */
+  { value: 'basis', label: 'libraryKinds.parallelKinds.basis' },
+  { value: 'derived', label: 'libraryKinds.parallelKinds.derived' },
+  { value: 'translation', label: 'libraryKinds.parallelKinds.translation' }
 ] as const;
 
 export const CORRECTION_KINDS = [
@@ -650,6 +679,153 @@ const YES_NO = [
   { value: 'no', label: 'libraryKinds.yesNo.no' }
 ] as const;
 
+/* -- 2026-12-23: the author's whole archive (SCRIPTORIUM.md "The whole archive") ------------------------------------------------ */
+
+/** What a material is FOR the day it hangs on (a node's companions: „Na ten dzień"). Free words are kept. */
+export const COMPANION_ROLES = [
+  { value: 'meditation', label: 'libraryKinds.companionRoles.meditation' },
+  { value: 'card', label: 'libraryKinds.companionRoles.card' },
+  { value: 'picture', label: 'libraryKinds.companionRoles.picture' },
+  { value: 'youth', label: 'libraryKinds.companionRoles.youth' },
+  { value: 'article', label: 'libraryKinds.companionRoles.article' },
+  { value: 'leaflet', label: 'libraryKinds.companionRoles.leaflet' },
+  { value: 'original', label: 'libraryKinds.companionRoles.original' },
+  { value: 'draft', label: 'libraryKinds.companionRoles.draft' }
+] as const;
+
+/** Whose text it is: own, own reworking of another's text (with `source`), another's text kept for reference (never published). */
+export const TEXT_ORIGINS = [
+  { value: 'own', label: 'libraryKinds.textOrigins.own' },
+  { value: 'adapted', label: 'libraryKinds.textOrigins.adapted' },
+  { value: 'quoted', label: 'libraryKinds.textOrigins.quoted' }
+] as const;
+
+/** A literary character the author invented / a literary story (shown to readers as one line, `fictionNote`). */
+export const FICTION_KINDS = [
+  { value: 'character', label: 'libraryKinds.fictionKinds.character' },
+  { value: 'story', label: 'libraryKinds.fictionKinds.story' }
+] as const;
+
+/** A text that is a building block: how I always explain something; sermons include it (`include` on a plan point). */
+export const TEXT_USES = [
+  { value: 'block', label: 'libraryKinds.textUses.block' }
+] as const;
+
+/** The links of a board (the scene of a sermon). */
+export const BOARD_LINK_KINDS = [
+  { value: 'returns', label: 'libraryKinds.boardLinks.returns' },
+  { value: 'leads', label: 'libraryKinds.boardLinks.leads' },
+  { value: 'contrasts', label: 'libraryKinds.boardLinks.contrasts' },
+  { value: 'answers', label: 'libraryKinds.boardLinks.answers' },
+  { value: 'illustrates', label: 'libraryKinds.boardLinks.illustrates' }
+] as const;
+
+/** The notes of the layer „Do poprawki" (to improve) — working notes, private unless `public`. */
+export const IMPROVE_KINDS = [
+  { value: 'unsaid', label: 'libraryKinds.improveKinds.unsaid' },
+  { value: 'unclear', label: 'libraryKinds.improveKinds.unclear' },
+  { value: 'add', label: 'libraryKinds.improveKinds.add' },
+  { value: 'image', label: 'libraryKinds.improveKinds.image' },
+  { value: 'order', label: 'libraryKinds.improveKinds.order' },
+  { value: 'slip', label: 'libraryKinds.improveKinds.slip' }
+] as const;
+
+export const IMPROVE_STATES = [
+  { value: 'open', label: 'libraryKinds.improveStates.open' },
+  { value: 'done', label: 'libraryKinds.improveStates.done' },
+  { value: 'dropped', label: 'libraryKinds.improveStates.dropped' }
+] as const;
+
+/** What the author was at a place of service. Free words are kept. */
+export const STATION_ROLES = [
+  { value: 'deacon', label: 'libraryKinds.stationRoles.deacon' },
+  { value: 'vicar', label: 'libraryKinds.stationRoles.vicar' },
+  { value: 'pastor', label: 'libraryKinds.stationRoles.pastor' },
+  { value: 'chaplain', label: 'libraryKinds.stationRoles.chaplain' },
+  { value: 'student', label: 'libraryKinds.stationRoles.student' },
+  { value: 'other', label: 'libraryKinds.stationRoles.other' }
+] as const;
+
+/** `{ "x": 0.3, "y": 0.6 }` — numbers are kept as given (the check says when they lie outside 0–1). */
+export function readPoint(value: unknown, warn: (line: string) => void, where: string): { x: number; y: number } | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) { warn(t('libraryKinds.read.notPoint', { where })); return null; }
+  const o = value as Record<string, unknown>;
+  const x = typeof o.x === 'number' ? o.x : Number(o.x);
+  const y = typeof o.y === 'number' ? o.y : Number(o.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) { warn(t('libraryKinds.read.notPoint', { where })); return null; }
+  return { x, y };
+}
+
+/** `{ "<thing id>": { "x", "y" } }` — where the author put cards of a board by hand. */
+export function readPins(value: unknown, warn: (line: string) => void, where: string): Record<string, { x: number; y: number }> | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) { warn(t('libraryKinds.read.notPins', { where })); return null; }
+  const out: Record<string, { x: number; y: number }> = {};
+  for (const [id, raw] of Object.entries(value as Record<string, unknown>)) {
+    const p = readPoint(raw, warn, `${where} · ${id}`);
+    if (p !== null) out[id] = p;
+  }
+  return out;
+}
+
+/** The ONE designed picture of a series (or of a day, or of one text): no meaning, no parts — only how it is shown. */
+export const PICTURE_ITEM: readonly LibField[] = [
+  { key: 'file', label: 'libraryKinds.pictureItem.file.label', type: 'media', says: 'libraryKinds.pictureItem.file.says' },
+  { key: 'package', label: 'libraryKinds.pictureItem.package.label', type: 'line', says: 'libraryKinds.pictureItem.package.says' },
+  { key: 'alt', label: 'libraryKinds.pictureItem.alt.label', type: 'line', says: 'libraryKinds.pictureItem.alt.says' },
+  { key: 'caption', label: 'libraryKinds.pictureItem.caption.label', type: 'line', says: 'libraryKinds.pictureItem.caption.says' },
+  { key: 'credit', label: 'libraryKinds.pictureItem.credit.label', type: 'line', says: 'libraryKinds.pictureItem.credit.says' },
+  { key: 'focus', label: 'libraryKinds.pictureItem.focus.label', type: 'json', read: readPoint, says: 'libraryKinds.pictureItem.focus.says' },
+  { key: 'accent', label: 'libraryKinds.pictureItem.accent.label', type: 'line', says: 'libraryKinds.pictureItem.accent.says' }
+];
+
+const BOARD_GROUP_ITEM: readonly LibField[] = [
+  { key: 'id', label: 'libraryKinds.sermonItem.id.label', type: 'line', says: 'libraryKinds.sermonItem.id.says' },
+  { key: 'title', label: 'libraryKinds.boardGroup.title.label', type: 'line', says: 'libraryKinds.boardGroup.title.says' },
+  { key: 'points', label: 'libraryKinds.boardGroup.points.label', type: 'tags', says: 'libraryKinds.boardGroup.points.says' }
+];
+
+const BOARD_LINK_ITEM: readonly LibField[] = [
+  { key: 'id', label: 'libraryKinds.sermonItem.id.label', type: 'line', says: 'libraryKinds.sermonItem.id.says' },
+  { key: 'from', label: 'libraryKinds.boardLink.from.label', type: 'line', says: 'libraryKinds.boardLink.from.says' },
+  { key: 'to', label: 'libraryKinds.boardLink.to.label', type: 'line', says: 'libraryKinds.boardLink.to.says' },
+  { key: 'kind', label: 'libraryKinds.boardLink.kind.label', type: 'select', options: BOARD_LINK_KINDS, says: 'libraryKinds.boardLink.kind.says' }
+];
+
+const BOARD_WAY_ITEM: readonly LibField[] = [
+  { key: 'id', label: 'libraryKinds.sermonItem.id.label', type: 'line', says: 'libraryKinds.sermonItem.id.says' },
+  { key: 'name', label: 'libraryKinds.boardWay.name.label', type: 'line', says: 'libraryKinds.boardWay.name.says' },
+  { key: 'points', label: 'libraryKinds.boardWay.points.label', type: 'tags', says: 'libraryKinds.boardWay.points.says' }
+];
+
+/** The board of a sermon: what the author says about the scene generated from the plan (never a copied scene). */
+const BOARD_ITEM: readonly LibField[] = [
+  { key: 'core', label: 'libraryKinds.board.core.label', type: 'line', says: 'libraryKinds.board.core.says' },
+  { key: 'groups', label: 'libraryKinds.board.groups.label', type: 'items', item: BOARD_GROUP_ITEM, says: 'libraryKinds.board.groups.says' },
+  { key: 'links', label: 'libraryKinds.board.links.label', type: 'items', item: BOARD_LINK_ITEM, says: 'libraryKinds.board.links.says' },
+  { key: 'pins', label: 'libraryKinds.board.pins.label', type: 'json', read: readPins, says: 'libraryKinds.board.pins.says' },
+  { key: 'ways', label: 'libraryKinds.board.ways.label', type: 'items', item: BOARD_WAY_ITEM, says: 'libraryKinds.board.ways.says' }
+];
+
+const IMPROVE_ITEM: readonly LibField[] = [
+  { key: 'id', label: 'libraryKinds.sermonItem.id.label', type: 'line', says: 'libraryKinds.sermonItem.id.says' },
+  { key: 'kind', label: 'libraryKinds.improveItem.kind.label', type: 'select', options: IMPROVE_KINDS, says: 'libraryKinds.improveItem.kind.says' },
+  { key: 'point', label: 'libraryKinds.improveItem.point.label', type: 'line', says: 'libraryKinds.improveItem.point.says' },
+  { key: 'after', label: 'libraryKinds.improveItem.after.label', type: 'line', says: 'libraryKinds.improveItem.after.says' },
+  { key: 'text', label: 'libraryKinds.improveItem.text.label', type: 'markup', says: 'libraryKinds.improveItem.text.says' },
+  { key: 'sentence', label: 'libraryKinds.improveItem.sentence.label', type: 'markup', says: 'libraryKinds.improveItem.sentence.says' },
+  { key: 'delivery', label: 'libraryKinds.improveItem.delivery.label', type: 'ref', to: ['delivery'], says: 'libraryKinds.improveItem.delivery.says' },
+  { key: 'at', label: 'libraryKinds.improveItem.at.label', type: 'line', says: 'libraryKinds.improveItem.at.says' },
+  { key: 'state', label: 'libraryKinds.improveItem.state.label', type: 'select', options: IMPROVE_STATES, says: 'libraryKinds.improveItem.state.says' },
+  { key: 'public', label: 'libraryKinds.improveItem.public.label', type: 'select', options: YES_NO, says: 'libraryKinds.improveItem.public.says' },
+  { key: 'proposed', label: 'libraryKinds.sermonItem.proposed.label', type: 'select', options: YES_NO, says: 'libraryKinds.sermonItem.proposed.says' }
+];
+
+const STRAND_ITEM: readonly LibField[] = [
+  { key: 'key', label: 'libraryKinds.strandItem.key.label', type: 'line', says: 'libraryKinds.strandItem.key.says' },
+  { key: 'name', label: 'libraryKinds.strandItem.name.label', type: 'line', says: 'libraryKinds.strandItem.name.says' },
+  { key: 'description', label: 'libraryKinds.strandItem.description.label', type: 'text', says: 'libraryKinds.strandItem.description.says' }
+];
+
 const PROPOSED = { key: 'proposed', label: 'libraryKinds.sermonItem.proposed.label', type: 'select', options: YES_NO, says: 'libraryKinds.sermonItem.proposed.says' } as const satisfies LibField;
 
 const MATERIAL_ITEM: readonly LibField[] = [
@@ -661,6 +837,9 @@ const MATERIAL_ITEM: readonly LibField[] = [
   { key: 'locator', label: 'libraryKinds.sourceItem.locator.label', type: 'line', says: 'libraryKinds.materialItem.locator.says' },
   { key: 'file', label: 'libraryKinds.materialItem.file.label', type: 'media', says: 'libraryKinds.materialItem.file.says' },
   { key: 'note', label: 'libraryKinds.materialItem.note.label', type: 'markup', says: 'libraryKinds.materialItem.note.says' },
+  /* 2026-12-23 — what it is for the day (companions), and the file's path in an import package until the file is there. */
+  { key: 'role', label: 'libraryKinds.materialItem.role.label', type: 'select', options: COMPANION_ROLES, says: 'libraryKinds.materialItem.role.says' },
+  { key: 'package', label: 'libraryKinds.materialItem.package.label', type: 'line', says: 'libraryKinds.materialItem.package.says' },
   PROPOSED
 ];
 
@@ -681,7 +860,11 @@ const TERM_ITEM: readonly LibField[] = [
 const RECORDING_ITEM: readonly LibField[] = [
   { key: 'id', label: 'libraryKinds.sermonItem.id.label', type: 'line', says: 'libraryKinds.sermonItem.id.says' },
   { key: 'label', label: 'libraryKinds.recordingItem.label.label', type: 'line', says: 'libraryKinds.recordingItem.label.says' },
-  { key: 'file', label: 'libraryKinds.recordingItem.file.label', type: 'media', says: 'libraryKinds.recordingItem.file.says' }
+  { key: 'file', label: 'libraryKinds.recordingItem.file.label', type: 'media', says: 'libraryKinds.recordingItem.file.says' },
+  /* 2026-12-23 — the timed transcript (WebVTT) beside the recording; paths in an import package until the files are there. */
+  { key: 'vtt', label: 'libraryKinds.recordingItem.vtt.label', type: 'media', says: 'libraryKinds.recordingItem.vtt.says' },
+  { key: 'package', label: 'libraryKinds.recordingItem.package.label', type: 'line', says: 'libraryKinds.recordingItem.package.says' },
+  { key: 'vttPackage', label: 'libraryKinds.recordingItem.vttPackage.label', type: 'line', says: 'libraryKinds.recordingItem.vttPackage.says' }
 ];
 
 const CORRECTION_ITEM: readonly LibField[] = [
@@ -730,7 +913,17 @@ const TEXT: LibKind = {
     { key: 'litCycle', label: 'libraryKinds.text.fields.litCycle.label', type: 'select', options: LIT_CYCLES, says: 'libraryKinds.text.fields.litCycle.says' },
     { key: 'konspekt', label: 'libraryKinds.text.fields.konspekt.label', type: 'markup', says: 'libraryKinds.text.fields.konspekt.says' },
     { key: 'materials', label: 'libraryKinds.text.fields.materials.label', type: 'items', item: MATERIAL_ITEM, says: 'libraryKinds.text.fields.materials.says' },
-    { key: 'parallels', label: 'libraryKinds.text.fields.parallels.label', type: 'items', item: PARALLEL_ITEM, says: 'libraryKinds.text.fields.parallels.says' }
+    { key: 'parallels', label: 'libraryKinds.text.fields.parallels.label', type: 'items', item: PARALLEL_ITEM, says: 'libraryKinds.text.fields.parallels.says' },
+    /* 2026-12-23 — building blocks, the board and the notes to improve; the archive: origin, fiction, language, picture. */
+    { key: 'use', label: 'libraryKinds.text.fields.use.label', type: 'select', options: TEXT_USES, says: 'libraryKinds.text.fields.use.says' },
+    { key: 'board', label: 'libraryKinds.text.fields.board.label', type: 'object', item: BOARD_ITEM, says: 'libraryKinds.text.fields.board.says' },
+    { key: 'improve', label: 'libraryKinds.text.fields.improve.label', type: 'items', item: IMPROVE_ITEM, says: 'libraryKinds.text.fields.improve.says' },
+    { key: 'origin', label: 'libraryKinds.text.fields.origin.label', type: 'select', options: TEXT_ORIGINS, says: 'libraryKinds.text.fields.origin.says' },
+    { key: 'source', label: 'libraryKinds.text.fields.source.label', type: 'markup', says: 'libraryKinds.text.fields.source.says' },
+    { key: 'fiction', label: 'libraryKinds.text.fields.fiction.label', type: 'select', options: FICTION_KINDS, says: 'libraryKinds.text.fields.fiction.says' },
+    { key: 'fictionNote', label: 'libraryKinds.text.fields.fictionNote.label', type: 'line', says: 'libraryKinds.text.fields.fictionNote.says' },
+    { key: 'lang', label: 'libraryKinds.text.fields.lang.label', type: 'line', says: 'libraryKinds.text.fields.lang.says' },
+    { key: 'picture', label: 'libraryKinds.text.fields.picture.label', type: 'object', item: PICTURE_ITEM, says: 'libraryKinds.text.fields.picture.says' }
   ],
   title: (data) => str(data, 'title').trim() || t('libraryKinds.untitled'),
   sort: (entry) => (str(entry.data, 'date') || '0000-00-00') + ' ' + str(entry.data, 'title').toLowerCase().slice(0, 50),
@@ -793,7 +986,9 @@ const DELIVERY: LibKind = {
     /* 0134 — eine Lekcja in einer Klasse. */
     { key: 'classArea', label: 'libraryKinds.delivery.fields.classArea.label', type: 'line', says: 'libraryKinds.delivery.fields.classArea.says' },
     { key: 'state', label: 'libraryKinds.delivery.fields.state.label', type: 'select', options: LESSON_STATES, get says() { return t('libraryKinds.delivery.fields.state.says', { list: LESSON_STATES.map((s) => `"${s.value}" (${s.label})`).join(', ') }); } },
-    { key: 'homework', label: 'libraryKinds.delivery.fields.homework.label', type: 'text', says: 'libraryKinds.delivery.fields.homework.says' }
+    { key: 'homework', label: 'libraryKinds.delivery.fields.homework.label', type: 'text', says: 'libraryKinds.delivery.fields.homework.says' },
+    /* 2026-12-23 — the language it was given in. */
+    { key: 'lang', label: 'libraryKinds.delivery.fields.lang.label', type: 'line', says: 'libraryKinds.delivery.fields.lang.says' }
   ],
   title: (data, look) => {
     const text = deliveredText(data, look);
@@ -1183,7 +1378,9 @@ const NODE: LibKind = {
     { key: 'readings', label: 'libraryKinds.shared.readings.label', type: 'line', says: 'libraryKinds.shared.readings.says' },
     { key: 'terms', label: 'libraryKinds.shared.terms.label', type: 'items', item: TERM_ITEM, says: 'libraryKinds.shared.terms.says' },
     { key: 'materials', label: 'libraryKinds.shared.materials.label', type: 'items', item: MATERIAL_ITEM, says: 'libraryKinds.shared.materials.says' },
-    { key: 'tags', label: 'libraryKinds.shared.tags.label', type: 'tags', options: AUDIENCES, says: 'libraryKinds.shared.tags.says' }
+    { key: 'tags', label: 'libraryKinds.shared.tags.label', type: 'tags', options: AUDIENCES, says: 'libraryKinds.shared.tags.says' },
+    /* 2026-12-23 — the picture of this day (wins over the structure's for everything below). */
+    { key: 'picture', label: 'libraryKinds.shared.picture.label', type: 'object', item: PICTURE_ITEM, says: 'libraryKinds.shared.picture.says' }
   ],
   title: (data) => str(data, 'title').trim() || t('libraryKinds.untitled'),
   sort: (entry) => `${String(Math.round((num(entry.data, 'order') ?? 0) * 1000)).padStart(12, '0')} ${str(entry.data, 'title').toLowerCase().slice(0, 40)}`,
@@ -1368,7 +1565,10 @@ const PROJECT: LibKind = {
     { key: 'terms', label: 'libraryKinds.shared.terms.label', type: 'items', item: TERM_ITEM, says: 'libraryKinds.shared.terms.says' },
     { key: 'materials', label: 'libraryKinds.shared.materials.label', type: 'items', item: MATERIAL_ITEM, says: 'libraryKinds.shared.materials.says' },
     { key: 'kinds', label: 'libraryKinds.shared.kinds.label', type: 'tags', options: SERMON_KINDS, says: 'libraryKinds.shared.kinds.says' },
-    { key: 'topics', label: 'libraryKinds.shared.topics.label', type: 'tags', says: 'libraryKinds.shared.topics.says' }
+    { key: 'topics', label: 'libraryKinds.shared.topics.label', type: 'tags', says: 'libraryKinds.shared.topics.says' },
+    /* 2026-12-23 — the picture of the whole series, and the strands of a booklet (its own kinds of sections, `## … {strand=key}`). */
+    { key: 'picture', label: 'libraryKinds.shared.picture.label', type: 'object', item: PICTURE_ITEM, says: 'libraryKinds.shared.picture.says' },
+    { key: 'strands', label: 'libraryKinds.project.fields.strands.label', type: 'items', item: STRAND_ITEM, says: 'libraryKinds.project.fields.strands.says' }
   ],
   title: (data) => str(data, 'title').trim() || t('libraryKinds.project.label'),
   sort: (entry) => str(entry.data, 'title').toLowerCase(),
@@ -1451,6 +1651,31 @@ const PUBLICATION: LibKind = {
   example: { data: { of: 'text', title: 'Chleb, który daje życie', date: '2026-08-02' } } // i18n-ignore
 };
 
+/* -- 2026-12-23: a place of service — where the author was, from when to when; a text without its own place gets the station of its date. */
+
+const STATION: LibKind = {
+  kind: 'station',
+  label: 'libraryKinds.station.label',
+  plural: 'libraryKinds.station.plural',
+  says: 'libraryKinds.station.says',
+  keyed: true,
+  fields: [
+    { key: 'place', label: 'libraryKinds.station.fields.place.label', type: 'line', says: 'libraryKinds.station.fields.place.says' },
+    { key: 'parish', label: 'libraryKinds.station.fields.parish.label', type: 'line', says: 'libraryKinds.station.fields.parish.says' },
+    { key: 'from', label: 'libraryKinds.station.fields.from.label', type: 'date', says: 'libraryKinds.station.fields.from.says' },
+    { key: 'to', label: 'libraryKinds.station.fields.to.label', type: 'date', says: 'libraryKinds.station.fields.to.says' },
+    { key: 'role', label: 'libraryKinds.station.fields.role.label', type: 'select', options: STATION_ROLES, says: 'libraryKinds.station.fields.role.says' },
+    { key: 'note', label: 'libraryKinds.station.fields.note.label', type: 'text', says: 'libraryKinds.station.fields.note.says' },
+    { key: 'picture', label: 'libraryKinds.shared.picture.label', type: 'object', item: PICTURE_ITEM, says: 'libraryKinds.shared.picture.says' }
+  ],
+  title: (data) => [str(data, 'place').trim(), str(data, 'parish').trim()].filter((s) => s !== '').join(', ') || t('libraryKinds.station.label'),
+  sort: (entry) => `${str(entry.data, 'from') || '0000-00-00'} ${str(entry.data, 'place').toLowerCase().slice(0, 40)}`,
+  example: {
+    key: 'mistrzowice',
+    data: { place: 'Kraków-Mistrzowice', parish: 'św. Maksymiliana', from: '2018-08-25', to: '2021-08-24', role: 'vicar' } // i18n-ignore
+  }
+};
+
 /*
  * 2026-11-05 — DIE TEXTE DER ARTEN stehen in `locales/<lang>/libraryKinds.json`: oben steht je ein Schlüssel
  * ('libraryKinds.…'), hier wird daraus ein Getter, der beim Lesen übersetzt — `kind.label`, `field.says`,
@@ -1471,7 +1696,8 @@ function localize(node: unknown, seen = new Set<object>()): void {
 localize([PERSON, WORK, QUOTE, TEXT, DELIVERY, PROJECT, TEXT_TYPE, NODE, RULE, UNIT_TEMPLATE, WORK_TYPES, TRACK_ROLES, BINDINGS, TEXT_STATUS, POINT_KINDS, COVERAGE_STATES, LESSON_STATES, PROJECT_TYPES, PROJECT_STATUS,
   WORK_LANGS, LATEX_LEVELS, LATEX_CLASSES, CITATION_STYLES, NODE_ROLES, ROLE_BRINGS, NODE_STATUS, MARK_ROLES, RULE_WEIGHTS, RULE_CHECKS, YES_NO, REVIEW_STATES, NOTE_AUTHORS, MARK_HOW, CHANGE_KINDS, IMPORT_LOG,
   WORK_TEMPLATE, REF_NEEDS, REF_TOS, PASSAGE_VERDICTS, PASSAGE_COLOR_OPTIONS,
-  PUBLICATION, SERMON_KINDS, AUDIENCES, LIT_CYCLES, MATERIAL_KINDS, PARALLEL_KINDS, CORRECTION_KINDS, TERM_KINDS]);
+  PUBLICATION, SERMON_KINDS, AUDIENCES, LIT_CYCLES, MATERIAL_KINDS, PARALLEL_KINDS, CORRECTION_KINDS, TERM_KINDS,
+  STATION, COMPANION_ROLES, TEXT_ORIGINS, FICTION_KINDS, TEXT_USES, BOARD_LINK_KINDS, IMPROVE_KINDS, IMPROVE_STATES, STATION_ROLES]);
 
 /** Die Bibliothek (2026-10-23): nur Quellen — in dieser Reihenfolge stehen ihre Reiter. */
 export const LIBRARY_KINDS: readonly LibKind[] = [WORK, QUOTE, PERSON];
@@ -1480,7 +1706,7 @@ export const LIBRARY_KINDS: readonly LibKind[] = [WORK, QUOTE, PERSON];
  * Das Skryptorium (2026-10-23): das Schreiben — Texte, Wygłoszenia, Projekte und die eigenen Rodzaje tekstów;
  * 2026-11-15 dazu die Struktur eines Werks (Knoten), Regeln und Vorlagen von Einheiten.
  */
-export const WRITING_KINDS: readonly LibKind[] = [TEXT, DELIVERY, PROJECT, TEXT_TYPE, NODE, RULE, UNIT_TEMPLATE, IMPORT_LOG, WORK_TEMPLATE];
+export const WRITING_KINDS: readonly LibKind[] = [TEXT, DELIVERY, PROJECT, TEXT_TYPE, NODE, RULE, UNIT_TEMPLATE, IMPORT_LOG, WORK_TEMPLATE, STATION];
 
 /** 2026-12-20 — eine Angabe ohne Eintrag: in einer Veröffentlichung steht, WORAUS zitiert wird, nie der Eintrag selbst. */
 export const WITHHELD = 'withheld';

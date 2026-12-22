@@ -62,7 +62,6 @@
     "editor": "Your code",
     "case": "Case {n}: transform({input}) → {expected}",
     "hidden": "Hidden case {n}",
-    "allCases": "All cases pass",
     "line": "Line {n}: {words}"
   }
 }

@@ -399,6 +399,22 @@
     "kind": {
       "label": "Art",
       "says": "Art des Punkts: {list}; weggelassen — Gedanke"
+    },
+    "short": {
+      "label": "Kurzname",
+      "says": "Höchstens vier Wörter: die Karte auf der Tafel bei mittlerem Zoom."
+    },
+    "include": {
+      "label": "Baustein",
+      "says": "Ein Text mit \"use\": \"block\", hier ganz übernommen; seine Punkte zählen als Punkte dieses Plans (\"z5/t3\")."
+    },
+    "skip": {
+      "label": "Ausgelassen",
+      "says": "Kennungen der Punkte des Bausteins, die dieses Kazanie auslässt."
+    },
+    "order": {
+      "label": "Eigene Reihenfolge",
+      "says": "Kennungen der Punkte des Bausteins in der Reihenfolge dieses Kazanie."
     }
   },
   "coverageStates": {
@@ -556,6 +572,42 @@
       "parallels": {
         "label": "Paralleles",
         "says": "Andere Predigten und Texte, die neben diese gehören. Was ein Import weglässt, bleibt."
+      },
+      "use": {
+        "label": "Verwendung",
+        "says": "\"block\": ein Baustein — wie ich etwas immer erkläre; Kazania übernehmen ihn."
+      },
+      "board": {
+        "label": "Tafel",
+        "says": "Was der Autor über die aus dem Plan gezeichnete Szene sagt: Kern, Gruppen, Verbindungen, Pins, Wege."
+      },
+      "improve": {
+        "label": "Zu verbessern",
+        "says": "Arbeitsnotizen neben Punkten (privat, ausser \"public\": \"yes\")."
+      },
+      "origin": {
+        "label": "Herkunft",
+        "says": "own, adapted (mit \"source\") oder quoted (fremder Text zum Nachschlagen — nie veröffentlicht)."
+      },
+      "source": {
+        "label": "Vorlage",
+        "says": "Bei \"adapted\": wessen Text bearbeitet wird (Markup, darf [@key] zitieren)."
+      },
+      "fiction": {
+        "label": "Fiktion",
+        "says": "character (eine literarische Figur) oder story (eine literarische Erzählung)."
+      },
+      "fictionNote": {
+        "label": "Hinweis für Leser",
+        "says": "Eine Zeile für die Leser, z. B. \"Francesco Romano jest postacią literacką\"."
+      },
+      "lang": {
+        "label": "Sprache",
+        "says": "\"pl\", \"de\", \"en\" …"
+      },
+      "picture": {
+        "label": "Bild",
+        "says": "Ein eigenes Bild; ohne es wird das Bild seines Tags oder seiner Struktur gezeigt."
       }
     }
   },
@@ -639,6 +691,10 @@
       "corrections": {
         "label": "Fehler und Berichtigungen",
         "says": "Was am Gesagten falsch oder ungenau war und was stimmt — öffentlich, an seiner Stelle gezeigt. Was ein Import weglässt, bleibt."
+      },
+      "lang": {
+        "label": "Sprache",
+        "says": "\"pl\", \"de\", \"en\" …"
       }
     }
   },
@@ -794,6 +850,10 @@
       "knowledgeProblem": {
         "label": "Problem der Baza wiedzy",
         "says": "Warum das Anlegen oder Einrichten der Baza wiedzy des Werks scheiterte (setzt die App)"
+      },
+      "strands": {
+        "label": "Stränge",
+        "says": "Die Arten von Abschnitten jedes Tags: { \"key\", \"name\", \"description\" }; im Text \"## … {strand=key}\"."
       }
     }
   },
@@ -1602,7 +1662,13 @@
     "baptism": "Taufe",
     "jubilee": "Jubiläum",
     "conference": "Vortrag",
-    "other": "Andere"
+    "other": "Andere",
+    "article": "Artikel",
+    "devotion": "Andacht",
+    "meditation": "Betrachtung des Tages",
+    "catechesis": "Katechese",
+    "interview": "Interview",
+    "booklet": "Heft"
   },
   "audiences": {
     "children": "Kinder",
@@ -1633,7 +1699,10 @@
     "reading": "Gleiche Lesung",
     "earlier": "Früher",
     "later": "Später",
-    "related": "Verwandt"
+    "related": "Verwandt",
+    "basis": "Grundlage von",
+    "derived": "entstanden aus",
+    "translation": "Übersetzung"
   },
   "correctionKinds": {
     "error": "Fehler",
@@ -1684,6 +1753,14 @@
     },
     "locator": {
       "says": "Wo in der Quelle, z. B. \"S. 23\" — Besucher sehen es bei der Angabe"
+    },
+    "role": {
+      "label": "Rolle für den Tag",
+      "says": "meditation, card, picture, youth, article, leaflet, original, draft — gezeigt unter „Für diesen Tag\"."
+    },
+    "package": {
+      "label": "Pfad im Paket",
+      "says": "Der Pfad der Datei im ZIP des Imports; bleibt, bis die Datei da ist."
     }
   },
   "parallelItem": {
@@ -1722,6 +1799,18 @@
     "file": {
       "label": "Datei",
       "says": "Die hochgeladene Aufnahme (Upload in der App; im Import weglassen)"
+    },
+    "vtt": {
+      "label": "Zeitmarken (VTT)",
+      "says": "Die WebVTT-Datei neben der Aufnahme."
+    },
+    "package": {
+      "label": "Pfad im Paket",
+      "says": "Der Pfad der Aufnahme im ZIP des Imports (\"2024-12-02.mp3\")."
+    },
+    "vttPackage": {
+      "label": "VTT-Pfad im Paket",
+      "says": "Ohne ihn wird eine .vtt gleichen Namens neben der Aufnahme genommen."
     }
   },
   "correctionItem": {
@@ -1778,6 +1867,10 @@
     "topics": {
       "label": "Themen des Ganzen",
       "says": "Tags, die jede Predigt dieser Struktur hat — geerbt"
+    },
+    "picture": {
+      "label": "Bild",
+      "says": "Das eine Bild dieser Reihe oder dieses Tags: Kopf, Karte, blasser Hintergrund ihrer Tafel, Umschlag im Druck."
     }
   },
   "publication": {
@@ -1819,6 +1912,229 @@
     "file": {
       "label": "Datei",
       "says": "Die öffentliche Datei"
+    }
+  },
+  "companionRoles": {
+    "meditation": "Betrachtung",
+    "card": "Karte",
+    "picture": "Bild",
+    "youth": "Material für Jugendliche",
+    "article": "Artikel",
+    "leaflet": "Faltblatt",
+    "original": "Original (PDF)",
+    "draft": "Arbeitsfassung"
+  },
+  "textOrigins": {
+    "own": "eigener Text",
+    "adapted": "bearbeitet",
+    "quoted": "fremder Text, zum Nachschlagen"
+  },
+  "fictionKinds": {
+    "character": "literarische Figur",
+    "story": "literarische Erzählung"
+  },
+  "textUses": {
+    "block": "Baustein"
+  },
+  "boardLinks": {
+    "returns": "kehrt zurück zu",
+    "leads": "bereitet vor",
+    "contrasts": "steht gegen",
+    "answers": "antwortet auf",
+    "illustrates": "veranschaulicht"
+  },
+  "improveKinds": {
+    "unsaid": "gemeint, nicht gesagt",
+    "unclear": "nicht klar genug",
+    "add": "ein Satz fehlt",
+    "image": "Bild ungenau",
+    "order": "besser an anderer Stelle",
+    "slip": "einmal danebengegangen"
+  },
+  "improveStates": {
+    "open": "offen",
+    "done": "erledigt",
+    "dropped": "verworfen"
+  },
+  "stationRoles": {
+    "deacon": "Diakon",
+    "vicar": "Kaplan",
+    "pastor": "Pfarrer",
+    "chaplain": "Seelsorger",
+    "student": "Student",
+    "other": "anderes"
+  },
+  "read": {
+    "notPoint": "{where}: erwartet wird { \"x\": Zahl, \"y\": Zahl }.",
+    "notPins": "{where}: erwartet wird ein Objekt { \"<id>\": { \"x\", \"y\" } }."
+  },
+  "pictureItem": {
+    "file": {
+      "label": "Datei",
+      "says": "Das hochgeladene Bild (im Import stattdessen \"package\")."
+    },
+    "package": {
+      "label": "Pfad im Paket",
+      "says": "Der Pfad der Datei im ZIP des Imports (\"roraty-2024.jpg\"); bleibt, bis die Datei da ist."
+    },
+    "alt": {
+      "label": "Beschreibung für Bildschirmleser",
+      "says": "Was zu sehen ist, in einem Satz."
+    },
+    "caption": {
+      "label": "Bildunterschrift",
+      "says": "Optionale Zeile unter dem Bild."
+    },
+    "credit": {
+      "label": "Urheber",
+      "says": "Wer es gemacht hat (optional)."
+    },
+    "focus": {
+      "label": "Bildmitte",
+      "says": "{ \"x\", \"y\" } von 0 bis 1: was sichtbar bleibt, wenn das Bild breit oder schmal zugeschnitten wird."
+    },
+    "accent": {
+      "label": "Akzentfarbe",
+      "says": "\"#rrggbb\" für Überschriften, Linien und Marken der Reihe; leer: aus dem Bild genommen."
+    }
+  },
+  "boardGroup": {
+    "title": {
+      "label": "Titel",
+      "says": "Ein Teil des Kazanie (\"Obraz\", \"Decyzja\")."
+    },
+    "points": {
+      "label": "Punkte",
+      "says": "Kennungen der Planpunkte um sie herum; ein Punkt steht nur in einer Gruppe."
+    }
+  },
+  "boardLink": {
+    "from": {
+      "label": "Von",
+      "says": "Kennung eines Punkts."
+    },
+    "to": {
+      "label": "Zu",
+      "says": "Kennung eines Punkts."
+    },
+    "kind": {
+      "label": "Art",
+      "says": "returns, leads, contrasts, answers oder illustrates."
+    }
+  },
+  "boardWay": {
+    "name": {
+      "label": "Name",
+      "says": "Zum Beispiel \"Lekcja\"."
+    },
+    "points": {
+      "label": "Punkte",
+      "says": "Kennungen der Punkte in der Reihenfolge dieses Wegs."
+    }
+  },
+  "board": {
+    "core": {
+      "label": "Kernsatz",
+      "says": "Der eine Satz des Kazanie, in der Mitte der Tafel; leer: die Zusammenfassung."
+    },
+    "groups": {
+      "label": "Gruppen",
+      "says": "Die Teile des Kazanie mit ihren Punkten; ohne Gruppen öffnet jeder Hauptpunkt eine."
+    },
+    "links": {
+      "label": "Verbindungen",
+      "says": "Wenige Linien zwischen Punkten, nie ein Netz."
+    },
+    "pins": {
+      "label": "Pins",
+      "says": "Wo der Autor Karten von Hand hingelegt hat: { \"<id>\": { \"x\", \"y\" } }."
+    },
+    "ways": {
+      "label": "Eigene Wege",
+      "says": "Wege durch die Tafel, die der Autor speichert, etwa für eine Unterrichtsstunde."
+    }
+  },
+  "improveItem": {
+    "kind": {
+      "label": "Art",
+      "says": "unsaid, unclear, add, image, order oder slip."
+    },
+    "point": {
+      "label": "Punkt",
+      "says": "Kennung des Planpunkts, neben dem sie steht."
+    },
+    "after": {
+      "label": "Nach",
+      "says": "Bei \"unsaid\": der Punkt, nach dem es hingehört."
+    },
+    "text": {
+      "label": "Notiz",
+      "says": "Was falsch ist oder fehlt."
+    },
+    "sentence": {
+      "label": "Satz",
+      "says": "Bei \"add\": der fehlende Satz; „Erledigt\" hängt ihn an den Punkt."
+    },
+    "delivery": {
+      "label": "Wygłoszenie",
+      "says": "Bei \"slip\": in welchem Wygłoszenie."
+    },
+    "at": {
+      "label": "Minute",
+      "says": "m:ss in jener Aufnahme."
+    },
+    "state": {
+      "label": "Stand",
+      "says": "open, done oder dropped."
+    },
+    "public": {
+      "label": "Öffentlich",
+      "says": "\"yes\" zeigt sie den Lesern; Arbeitsnotizen bleiben privat."
+    }
+  },
+  "strandItem": {
+    "key": {
+      "label": "Schlüssel",
+      "says": "Im Text als \"## Überschrift {strand=key}\"."
+    },
+    "name": {
+      "label": "Name",
+      "says": "Zum Beispiel \"Słowa Mszy Świętej\"."
+    },
+    "description": {
+      "label": "Beschreibung",
+      "says": "Was diese Art von Abschnitt ist."
+    }
+  },
+  "station": {
+    "label": "Dienstort",
+    "plural": "Dienstorte",
+    "says": "Wo der Autor diente, von wann bis wann; ein Text ohne eigenen Ort bekommt den Dienstort seines Datums.",
+    "fields": {
+      "place": {
+        "label": "Ort",
+        "says": "Zum Beispiel \"Kraków-Mistrzowice\"."
+      },
+      "parish": {
+        "label": "Pfarrei",
+        "says": "Zum Beispiel \"św. Maksymiliana\"."
+      },
+      "from": {
+        "label": "Von",
+        "says": "Erster Tag (JJJJ-MM-TT)."
+      },
+      "to": {
+        "label": "Bis",
+        "says": "Letzter Tag; leer: bis heute."
+      },
+      "role": {
+        "label": "Rolle",
+        "says": "deacon, vicar, pastor, chaplain, student, other — oder eigene Worte."
+      },
+      "note": {
+        "label": "Notiz",
+        "says": "Alles Weitere."
+      }
     }
   }
 }

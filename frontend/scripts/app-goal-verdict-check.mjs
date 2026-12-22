@@ -1,0 +1,425 @@
+/**
+ * 2026-12-22 — CONSTRAINTS: FREE TO SELECT, HONEST TO JUDGE (order §7, ledger V1–V11, R11, the judging side of S6) — pure, no browser.
+ *
+ *   1. every row of "Cases for the constraints" (order §12) on a small neutral text written for this check (six short verses about a
+ *      baker, a miller and the children of a village — test wording, no course): exactly · with or without the full stop · a word or
+ *      two more · one word less of five · half · the whole verse · named differently · one more not mentioned · one from `not` ·
+ *      split in two groups · nothing · everything but the bonus · Check twice without a change · a change after a ✓;
+ *   2. V3 groups matched by content (names swapped), the exact assignment; V4 levels and points (bonus outside the denominator,
+ *      `never` blocks, `should` does not, close = half or `closePoints`); V5 `live` defaults; V6 one message, help one step further
+ *      only after a change, the author's `say`; V7 never the words of the solution; V8 the default sentences in en/de/pl;
+ *   3. V9 points reach the criteria (`{ goal, line }`, `{ goal, points }`, `{ goal }` in `Condition`, `workspaceEvidence.ts`);
+ *   4. V10 a `checks` kit (`checks-base`, used by name with params and margins; a world's own kit by lasting name) and `samples`
+ *      replayed through the grader, with the three warnings;
+ *   5. R11 the calculator's lines: an intermediate result, a consequential error recognised, or the reason why not;
+ *   6. the whole way through the real grader (`checkInteractive`): a text-lab question with targets graded line by line, its `solved`
+ *      at the full score, a half answer partly; an old goal (`[{ when, label }]`) graded exactly as before; the checklist drawn.
+ *
+ *   node scripts/app-goal-verdict-check.mjs
+ */
+import { useLocale } from './i18n-node.mjs';
+const store = await useLocale('en');
+import { build } from 'esbuild';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const workspace = await mkdtemp(join(tmpdir(), 'app-goal-verdict-'));
+const entry = join(workspace, 'entry.tsx');
+const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
+await writeFile(entry, `
+export * as V from '${app}pages/motion/bench/verdict';
+export * as P from '${app}pages/motion/bench/places';
+export * as G from '${app}pages/motion/scene/goal';
+export { t } from '${app}core/i18n';
+export { GoalList } from '${app}pages/motion/scene/GoalList';
+export { TextRun } from '${app}pages/motion/text/textRun';
+export { readTextWorld } from '${app}pages/motion/text/textModel';
+export { drawingOf } from '${app}pages/motion/drawing';
+export { Program } from '${app}pages/motion/liveRun';
+export { readSceneTask, replaySamples, judgeAnswer, readBenchGiven, sampleNoteText, solutionGiven } from '${app}cogita/sceneTask';
+export { checkInteractive, interactiveSpec } from '${app}cogita/interactive';
+export { readCondition, conditionJson, readWorkspace } from '${app}cogita/workspace/workspace';
+export { evaluateCriteria, goalHolds, goalEvent, goalRecord } from '${app}cogita/workspace/workspaceEvidence';
+export { readWorkspaceState } from '${app}cogita/workspace/workspaceState';
+export { createElement } from 'react';
+export { renderToStaticMarkup } from 'react-dom/server';
+`);
+await build({
+  entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', nodePaths: [join(process.cwd(), 'node_modules')],
+  banner: { js: "import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);" },
+  outfile: join(workspace, 'entry.mjs'),
+  define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }, loader: { '.css': 'empty' }, logLevel: 'error'
+});
+
+globalThis.BroadcastChannel = undefined;
+let passed = 0;
+const ok = (label) => { passed += 1; console.log(`ok   ${label}`); };
+
+/* -- the neutral text (test wording, written for this check) ----------------------------------------------------------------------- */
+const VERSES = [
+  { loc: 'T 1', text: 'The baker woke before dawn and lit the oven.' },
+  { loc: 'T 2', text: 'Then the miller came with two sacks of flour.' },
+  { loc: 'T 3', text: 'The baker thanked him and paid him in bread.' },
+  { loc: 'T 4', text: 'Together they watched the loaves rise, and the miller laughed.' },
+  { loc: 'T 5', text: 'At noon the children of the village ran in.' },
+  { loc: 'T 6', text: 'They ate the warm bread and sang for the baker.' }
+];
+const TEXTS = [{ id: 'tx', loc: 'T 1-6', label: 'Bakery (test)', verses: VERSES }];
+/* who is who: the miller (three places: eight words, three, one), the children (seven and five words; "and sang" may be taken; "the
+   baker" in T 6 must not), the baker (a bonus) */
+const TARGETS = {
+  miller: { label: 'Miller', places: [{ id: 'm1', text: 'tx', loc: 'T 2', words: [2, 9] }, { id: 'm2', text: 'tx', loc: 'T 4', words: [8, 10] }, { id: 'm3', text: 'tx', loc: 'T 3', words: [4, 4] }] },
+  children: {
+    label: 'Children', places: [{ id: 'c1', text: 'tx', loc: 'T 5', words: [3, 9] }, { id: 'c2', text: 'tx', loc: 'T 6', words: [1, 5] }],
+    also: [{ text: 'tx', loc: 'T 6', words: [6, 7] }], not: [{ id: 'n1', text: 'tx', loc: 'T 6', words: [9, 10], why: 'The one they sing for is not one of them.' }]
+  },
+  baker: { label: 'Baker', places: [{ id: 'b1', text: 'tx', loc: 'T 1', words: [1, 2] }, { id: 'b2', text: 'tx', loc: 'T 3', words: [1, 2] }] }
+};
+const GOAL = [
+  { id: 'groups', when: 'count(groups()) >= 2', label: 'At least two groups' },
+  { id: 'bonus', when: "found('baker') >= 2", level: 'bonus', points: 1, label: 'You also saw the baker' }
+];
+const CHECK = [{ use: 'every-place', params: { of: 'miller' }, points: 4, id: 'miller' }, { use: 'every-place', params: { of: 'children' }, points: 2, id: 'children' }];
+
+try {
+  const m = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
+  const { V, P, G } = m;
+  const run = new m.TextRun(m.readTextWorld({ texts: TEXTS }));
+  const functions = run.functions();
+  const names = {}; run.publish(names);
+  /* words n1…n2 of a verse → the words of the whole text (as a finger takes them) */
+  const words = functions.get('words');
+  const W = (loc, n1, n2 = n1) => { const r = words.run(['tx', loc]); const w = (n) => r.find((x) => x.fields.n === n).fields.w; return [w(n1), w(n2)]; };
+  const task = m.readSceneTask({ kind: 'build', targets: TARGETS, goal: GOAL, check: CHECK });
+  assert.ok(task !== null && task.extended && task.problems.length === 0, `the task reads: ${JSON.stringify(task?.problems)}`);
+  assert.deepEqual(task.lines.map((l) => [l.id, l.level, l.points]), [['groups', 'must', 1], ['bonus', 'bonus', 1], ['miller', 'must', 4], ['children', 'must', 2]]);
+  const member = (group, [a, b]) => ({ group, at: { object: 'text', at: { t: 'tx', a, b } } });
+  /** The bench as a verdict sees it: { id: [name, [pieces…]] }. */
+  const world = (groups, extra = {}) => ({
+    groups: Object.entries(groups).map(([id, [name]]) => ({ id, kind: 'person', name, color: 'v1', letter: name.slice(0, 1) })),
+    members: Object.entries(groups).flatMap(([id, [, spans]]) => spans.map((s) => member(id, s))), names, functions, ...extra
+  });
+  const judgeOf = (groups, extra = {}, t = task) => V.judge({ lines: t.lines, targets: t.targets, world: world(groups, extra) });
+  const line = (j, id) => j.lines.find((l) => l.id === id);
+  const checkOf = (j, memory = V.NO_CHECK, t = task) => V.check(memory, j, t.lines, t.targets);
+  const M1 = W('T 2', 2, 9); const M2 = W('T 4', 8, 10); const M3 = W('T 3', 4);
+  const C1 = W('T 5', 3, 9); const C2 = W('T 6', 1, 5); const ALSO = W('T 6', 6, 7); const NOT = W('T 6', 9, 10);
+  const B1 = W('T 1', 1, 2); const B2 = W('T 3', 1, 2); const DAWN = W('T 1', 4, 5); const VERSE4 = W('T 4', 1, 10);
+  const FULL_M = [M1, M2, M3];
+  const FULL_C = [C1, C2];
+  const messages = [];
+  const said = (msg) => { const text = V.checkText(msg); messages.push(text); return text; };
+
+  /* -- 1. places in words (rules 1–5) ------------------------------------------------------------------------------------------------ */
+  const place = V.wordPlaces(functions).place;
+  const span = (p, i = 0) => place(G.readTargetPlace(p, i));
+  assert.deepEqual([span(TARGETS.miller.places[0]).a, span(TARGETS.miller.places[0]).b, span(TARGETS.miller.places[0]).unit], [...M1, W('T 2', 1, 9)], 'a place in words, with its verse');
+  const rule = { fit: 0.6, slack: 2, whole: false };
+  const cmp = (p, [a, b]) => P.comparePlace(span(p), { key: 'text:tx', a, b }, rule);
+  /* a finger's selection by characters → the words it touches: the full stop is no word */
+  const byChars = (loc, from, to) => {
+    const r = words.run(['tx', loc]);
+    const text = VERSES.find((v) => v.loc === loc).text;
+    let at = 0;
+    const hit = r.filter((x) => { const s = text.indexOf(x.fields.word, at); at = s + x.fields.word.length; return s < to && from < at; });
+    return [hit[0].fields.w, hit[hit.length - 1].fields.w];
+  };
+  const t4 = VERSES[3].text;
+  const withStop = byChars('T 4', t4.indexOf('the miller'), t4.length);
+  const withoutStop = byChars('T 4', t4.indexOf('the miller'), t4.length - 1);
+  assert.deepEqual(withStop, withoutStop, 'the full stop is no word');
+  assert.deepEqual(withStop, M2);
+  assert.equal(cmp(TARGETS.miller.places[1], withStop).match, 'found');
+  assert.equal(cmp(TARGETS.miller.places[0], M1).match, 'found');
+  assert.equal(cmp(TARGETS.miller.places[0], W('T 2', 1, 9)).match, 'found', 'one word more at the beginning');
+  assert.equal(cmp(TARGETS.miller.places[1], W('T 4', 6, 10)).match, 'found', 'two words more at the beginning');
+  assert.equal(cmp(TARGETS.miller.places[1], W('T 4', 3, 10)).match, 'close', 'five words more: three beyond the slack — 3/6');
+  assert.equal(cmp(TARGETS.children.places[1], W('T 6', 2, 5)).match, 'found', 'one word less of five: 4/5 ≥ 0.6');
+  assert.equal(cmp(TARGETS.miller.places[0], W('T 2', 2, 5)).match, 'close', 'half of eight: 0.5 — close');
+  assert.equal(cmp(TARGETS.miller.places[0], W('T 2', 2, 3)).match, 'none', 'two words of eight: below half the fit');
+  const whole = cmp(TARGETS.miller.places[1], VERSE4);
+  assert.deepEqual([whole.match, whole.wholeUnit], ['close', true], 'the whole verse for three words: close');
+  assert.equal(P.comparePlace(span(TARGETS.miller.places[1]), { key: 'text:tx', a: VERSE4[0], b: VERSE4[1] }, { ...rule, whole: true }).match, 'found', '"whole": true — the verse counts');
+  assert.equal(P.touches(span(TARGETS.children.not[0]), { key: 'text:tx', a: NOT[0], b: NOT[1] }, 2), true, 'the `not` place itself');
+  assert.equal(P.touches(span(TARGETS.children.not[0]), { key: 'text:tx', a: NOT[0] - 3, b: NOT[0] }, 2), false, 'one word of `not` at the edge of a longer piece is within the slack');
+  ok('V1 rules 1–5: only words (the full stop is none), slack free at each end, fit 0.6 found / from half close, the whole verse close (found with "whole"), touching `not`');
+
+  /* -- the table of cases ------------------------------------------------------------------------------------------------------------ */
+  const exact = judgeOf({ g1: ['Miller', FULL_M], g2: ['Children', FULL_C] });
+  assert.deepEqual(['groups', 'miller', 'children'].map((id) => line(exact, id).verdict), ['right', 'right', 'right']);
+  ok('case: exactly the place → right');
+  const stop = judgeOf({ g1: ['Miller', [M1, withStop, M3]], g2: ['Children', FULL_C] });
+  const noStop = judgeOf({ g1: ['Miller', [M1, withoutStop, M3]], g2: ['Children', FULL_C] });
+  assert.deepEqual([line(stop, 'miller').verdict, line(noStop, 'miller').verdict, stop.state === noStop.state], ['right', 'right', true]);
+  ok('case: the place and the full stop, or without it → right (the same state)');
+  const more = judgeOf({ g1: ['Miller', [W('T 2', 1, 9), W('T 4', 6, 10), W('T 3', 3, 5)]], g2: ['Children', FULL_C] });
+  assert.equal(line(more, 'miller').verdict, 'right');
+  ok('case: one or two words more at the edge → right');
+  const less = judgeOf({ g1: ['Miller', FULL_M], g2: ['Children', [C1, W('T 6', 2, 5)]] });
+  assert.equal(line(less, 'children').verdict, 'right');
+  ok('case: one word less at the edge of a place of five words → right');
+  const half = judgeOf({ g1: ['Miller', [W('T 2', 2, 5), M2, M3]], g2: ['Children', FULL_C] });
+  assert.deepEqual([line(half, 'miller').verdict, half.targets.get('miller').places[0].match, line(half, 'miller').points], ['close', 'close', 2]);
+  ok('case: half of the place → close (half the points)');
+  const verse = judgeOf({ g1: ['Miller', [M1, VERSE4, M3]], g2: ['Children', FULL_C] });
+  assert.equal(line(verse, 'miller').verdict, 'close');
+  const verseMsg = checkOf(verse).message;
+  assert.ok(said(verseMsg).includes(m.t('benchVerdict.say.whichWords')), V.checkText(verseMsg));
+  ok('case: the whole verse although three words are meant → close, "Which words exactly?"');
+  const renamed = judgeOf({ g1: ['People', FULL_M], g2: ['Kids', FULL_C] });
+  assert.deepEqual([line(renamed, 'miller').verdict, line(renamed, 'children').verdict], ['right', 'right']);
+  ok('case: all places, the group named differently → right');
+  const extra = judgeOf({ g1: ['Miller', [...FULL_M, DAWN]], g2: ['Children', FULL_C] });
+  assert.equal(line(extra, 'miller').verdict, 'right');
+  assert.equal(extra.pieces.find((p) => p.at.at.a === DAWN[0]).verdict, 'notJudged');
+  const extraMsg = checkOf(extra).message;
+  assert.ok(said(extraMsg).includes(m.t('benchVerdict.say.notJudged')) && extraMsg.asidePiece.at.a === DAWN[0] && extraMsg.done, V.checkText(extraMsg));
+  ok('case: all places plus one the author did not mention → right; that one "not judged", said aside with the piece to point at');
+  const notOne = judgeOf({ g1: ['Miller', FULL_M], g2: ['Children', [...FULL_C, NOT]] });
+  assert.deepEqual([line(notOne, 'children').verdict, notOne.pieces.find((p) => p.at.at.a === NOT[0]).why], ['close', 'not']);
+  const notMsg = checkOf(notOne).message;
+  assert.ok(said(notMsg).includes('The one they sing for is not one of them.'), V.checkText(notMsg));
+  ok('case: all places plus one from `not` → close, with the author\'s reason');
+  const also = judgeOf({ g1: ['Miller', FULL_M], g2: ['Children', [...FULL_C, ALSO]] });
+  assert.deepEqual([line(also, 'children').verdict, also.pieces.find((p) => p.at.at.a === ALSO[0]).why], ['right', 'also']);
+  ok('`also`: may be in it, need not — right, never "not judged"');
+  const split = judgeOf({ g1: ['Miller', [M1, M2]], g3: ['Guest', [M3]], g2: ['Children', FULL_C] });
+  assert.deepEqual([line(split, 'miller').verdict, split.targets.get('miller').partners], ['right', ['g3']]);
+  assert.ok(line(split, 'miller').message.includes(m.t('benchVerdict.say.split', { a: 'Miller', b: 'Guest' })), line(split, 'miller').message);
+  messages.push(line(split, 'miller').message);
+  ok('case: two groups that together are one target → not wrong; a kind remark ("… together are one: you may join them")');
+  const nothing = judgeOf({});
+  assert.deepEqual(nothing.lines.map((l) => l.verdict), ['notYet', 'notYet', 'notYet', 'notYet']);
+  said(checkOf(nothing).message);
+  ok('case: nothing → not yet (every line)');
+  assert.deepEqual([exact.score, exact.done, line(exact, 'bonus').verdict], [{ points: 7, of: 7, bonus: 0, bonusOf: 1 }, true, 'notYet']);
+  const allMsg = checkOf(exact).message;
+  assert.ok(allMsg.done && allMsg.line === '' && allMsg.more, JSON.stringify(allMsg));
+  assert.ok(![m.t('benchVerdict.line.wrong'), 'not yet', '✗'].some((w) => said(allMsg).toLowerCase().includes(w.toLowerCase())), V.checkText(allMsg));
+  assert.equal(V.scoreText(exact.score), '7 of 7');
+  ok('case: everything except the bonus → full score "7 of 7", the bonus line open (never ✗), no reproach');
+  const first = checkOf(half);
+  const again = checkOf(half, first.memory);
+  assert.deepEqual([again.message, again.memory.checks], [first.message, 2]);
+  const halfCopy = judgeOf({ g1: ['Miller', [W('T 2', 2, 5), M2, M3]], g2: ['Children', FULL_C] });
+  assert.deepEqual(checkOf(halfCopy, again.memory).message, first.message, 'judged again, the same state: the same message');
+  ok('case: Check twice without a change → the same message, not a more concrete one');
+  const changedNow = judgeOf({ g1: ['Miller', [M1, M2]], g2: ['Children', FULL_C] });
+  const shown = V.shownLines(task.lines, changedNow, exact);
+  assert.deepEqual(shown.lines.map((l) => [l.line.id, l.verdict, l.stale]), [['groups', 'right', false], ['bonus', 'notYet', true], ['miller', 'right', true], ['children', 'right', true]]);
+  assert.ok(V.isStale(line(exact, 'miller'), changedNow.state) && !V.isStale(line(exact, 'miller'), exact.state));
+  const html = m.renderToStaticMarkup(m.createElement(m.GoalList, { lines: task.lines, now: changedNow, checked: exact }));
+  assert.equal((html.match(/data-goal-stale="yes"/g) ?? []).length, 3, html);
+  assert.ok(html.includes('is-stale') && html.includes(m.t('benchVerdict.goal.changed')) && html.includes('data-goal-score="7/7+0"') && html.includes('7 of 7'), html);
+  ok('case: a change after a ✓ → the judged lines go grey ("changed since the last check"); the measured one ticks by itself (S6)');
+
+  /* -- 2. V3–V8 ---------------------------------------------------------------------------------------------------------------------- */
+  const swapped = judgeOf({ a: ['Children', FULL_M], b: ['Miller', FULL_C] });
+  assert.deepEqual([line(swapped, 'miller').verdict, line(swapped, 'children').verdict, swapped.targets.get('miller').group], ['right', 'right', 'a']);
+  const named = V.judge({ lines: G.readGoalLines([{ id: 'x', when: "groupOf('miller') == 'Children'" }]), targets: task.targets, world: world({ a: ['Children', FULL_M], b: ['Miller', FULL_C] }) });
+  assert.equal(named.lines[0].verdict, 'right', 'groupOf gives the learner\'s own name');
+  assert.deepEqual(V.assignGroups([[3, 2.9], [2.9, 0]]), [1, 0], 'the best TOTAL overlap (5.8), not the greedy first (3)');
+  const one = judgeOf({ a: ['Everything', [...FULL_M, ...FULL_C]] });
+  assert.equal([...one.targets.values()].filter((r) => r.group === 'a').length, 1, 'no group serves two targets');
+  ok('V3 groups matched by content, not by name (names swapped → both right); exact assignment; no group serves two targets');
+
+  const levels = G.readGoalLines([
+    { id: 'm', when: "found('miller') >= 3", close: "found('miller') >= 1", points: 4, label: 'Miller' },
+    { id: 's', when: "found('children') >= 2", level: 'should', points: 2, label: 'Children' },
+    { id: 'n', when: 'count(groups()) > 3', level: 'never', label: 'More than three groups' },
+    { id: 'k', when: "found('children') >= 1", level: 'should', points: 2, label: 'A child' },
+    { id: 'b', when: "found('baker') >= 2", level: 'bonus', points: 1, label: 'Baker' }
+  ]);
+  const levelTask = { lines: levels, targets: task.targets };
+  const lv = (groups) => V.judge({ lines: levels, targets: task.targets, world: world(groups) });
+  const shouldMissing = lv({ g1: ['M', FULL_M], g2: ['C', [C1]], g3: ['B', [B1, B2]] });
+  assert.deepEqual([shouldMissing.done, shouldMissing.score], [true, { points: 6, of: 8, bonus: 1, bonusOf: 1 }], '`should` counts, does not block');
+  assert.equal(checkOf(shouldMissing, V.NO_CHECK, levelTask).message.line, 's', 'an open `should` is still said');
+  const closeMust = lv({ g1: ['M', [M1, M3]], g2: ['C', FULL_C], g3: ['B', [B1, B2]] });
+  assert.deepEqual([closeMust.done, closeMust.score.points], [false, 6], 'a close `must` blocks: half of 4');
+  assert.equal(V.scoreText({ points: 7, of: 8, bonus: 1, bonusOf: 1 }), '7 of 8 · +1');
+  assert.equal(V.scoreText(shouldMissing.score), '6 of 8 · +1');
+  const never = lv({ g1: ['M', FULL_M], g2: ['C', FULL_C], g3: ['B', [B1, B2]], g4: ['X', [DAWN]] });
+  assert.deepEqual([never.done, line(never, 'n').verdict, never.score.of], [false, 'wrong', 8], '`never` true blocks, never in the denominator');
+  const neverMsg = checkOf(never, V.NO_CHECK, levelTask).message;
+  assert.equal(neverMsg.line, 'n', 'a violated `never` is said first');
+  said(neverMsg);
+  const closeLine = G.readGoalLines([{ id: 'c', when: "found('miller') >= 3", close: "found('miller') >= 1", points: 4 }, { id: 'd', when: "found('miller') >= 3", close: "found('miller') >= 1", points: 4, closePoints: 3 }]);
+  const cj = V.judge({ lines: closeLine, targets: task.targets, world: world({ g1: ['M', [M1]] }) });
+  assert.deepEqual(cj.lines.map((l) => [l.verdict, l.points]), [['close', 2], ['close', 3]], 'close: half the points, or `closePoints`');
+  assert.equal(V.judge({ lines: closeLine, targets: task.targets, world: world({ g1: ['M', [M1]] }), defaults: { ...V.VERDICT_FALLBACK, closeShare: 0.25 } }).lines[0].points, 1, 'the share from the bench\'s defaults');
+  assert.deepEqual(G.readGoalLines([{ when: 'x > 1', label: 'old' }]).map((l) => [l.level, l.points, l.live]), [['must', 1, null]], 'an old line: must, one point');
+  ok('V4 must · should · bonus · never; points; close = half (or closePoints); bonus never in the denominator ("7 of 8 · +1")');
+
+  assert.deepEqual(task.lines.map((l) => [l.id, G.isLive(l)]), [['groups', true], ['bonus', false], ['miller', false], ['children', false]]);
+  assert.deepEqual([G.isLive(G.readGoalLines(['between(period(led1.i), 0.8, 1.2)'])[0]), G.isLive(G.readGoalLines(['count(segments(lk)) > 2'])[0]), G.isLive(G.readGoalLines([{ when: 'appears(5)' }])[0]), G.isLive(G.readGoalLines([{ when: 'appears(5)', live: true }])[0])], [true, false, false, true]);
+  ok('V5 `live`: what is measured (a scene, the number of groups) ticks by itself; judgements of a text or a calculation wait for Check; `live` overrides');
+
+  /* V6: one message; help one step further only after a change */
+  const missingOne = judgeOf({ g1: ['Miller', [M1, M3]], g2: ['Children', FULL_C] });
+  let c = checkOf(missingOne);
+  assert.deepEqual([c.message.line, c.message.step, c.message.main, c.message.detail], ['miller', 0, m.t('benchVerdict.line.places', { name: 'Miller', found: 2, count: 3 }), m.t('benchVerdict.say.missing', { count: 1 })]);
+  assert.ok(V.checkText(c.message).startsWith(m.t('benchVerdict.check.rightCount', { count: 2, all: 3 })), 'first what is right');
+  said(c.message);
+  c = checkOf(missingOne, c.memory);
+  assert.equal(c.message.step, 0, 'no change: the same step');
+  const touched = judgeOf({ g1: ['Miller', [M1, M3, DAWN]], g2: ['Children', FULL_C] });
+  c = checkOf(touched, c.memory);
+  assert.deepEqual([c.message.step, c.message.detail], [1, m.t('benchVerdict.say.where.middle')]);
+  said(c.message);
+  c = checkOf(missingOne, c.memory);
+  assert.deepEqual([c.message.step, c.message.reveal?.id, c.message.detail], [2, 'm2', m.t('benchVerdict.say.look')]);
+  said(c.message);
+  /* the author's `say` replaces the default, step by step */
+  const authored = m.readSceneTask({ kind: 'build', targets: TARGETS, goal: [{ id: 'm', when: "found('miller') >= 3", close: "found('miller') >= 1", label: 'Miller: all his places', say: ['He comes back once more.', { place: { text: 'tx', loc: 'T 4', words: [8, 10] } }] }] });
+  const aj = V.judge({ lines: authored.lines, targets: authored.targets, world: world({ g1: ['Miller', [M1, M3]] }) });
+  let ac = checkOf(aj, V.NO_CHECK, authored);
+  assert.equal(ac.message.detail, 'He comes back once more.');
+  const aj2 = V.judge({ lines: authored.lines, targets: authored.targets, world: world({ g1: ['Miller', [M1, M3, DAWN]] }) });
+  ac = checkOf(aj2, ac.memory, authored);
+  assert.deepEqual([ac.message.reveal?.loc, ac.message.detail], ['T 4', m.t('benchVerdict.say.look')]);
+  ok('V6 one message at a time (never, then must, then should; first what is right); help one step further only after a change; `say` replaces the default');
+
+  /* V7: never the words of the solution in a message */
+  const solutionWords = ['came', 'sacks', 'flour', 'laughed', 'village', 'warm', 'thanked'];
+  for (const text of messages) for (const w of solutionWords) assert.ok(!text.toLowerCase().includes(w), `a message says "${w}": ${text}`);
+  ok(`V7 never the words of the solution: ${messages.length} messages, none quotes a place`);
+
+  /* V8: the default sentences in three languages, without any `say` */
+  const sentences = (lang) => {
+    store.app = lang;
+    const out = [half, verse, extra, notOne, missingOne, exact, nothing].map((j) => V.checkText(checkOf(j).message));
+    out.push(V.checkText(checkOf(touched, checkOf(missingOne).memory).message));
+    out.push(judgeOf({ g1: ['Miller', [M1, M2]], g3: ['Guest', [M3]], g2: ['Children', FULL_C] }).lines.find((l) => l.id === 'miller').message);
+    out.push(V.scoreText({ points: 7.5, of: 8, bonus: 1, bonusOf: 1 }));
+    store.app = 'en';
+    return out;
+  };
+  const en = sentences('en'); const de = sentences('de'); const pl = sentences('pl');
+  for (const list of [en, de, pl]) for (const s of list) assert.ok(s !== '' && !s.includes('benchVerdict.') && !/\{\w+\}/.test(s), `a sentence: ${s}`);
+  assert.ok(en.every((s, i) => s !== de[i] && s !== pl[i] && de[i] !== pl[i]), `three languages:\n${en.join('\n')}\n${de.join('\n')}\n${pl.join('\n')}`);
+  assert.deepEqual([en[9], de[9], pl[9]], ['7.5 of 8 · +1', '7,5 von 8 · +1', '7,5 z 8 · +1']);
+  ok(`V8 good sentences without any \`say\`, from the comparison, in en/de/pl (e.g. „${pl[4]}")`);
+
+  /* -- 3. V9: points reach the criteria ----------------------------------------------------------------------------------------------- */
+  assert.deepEqual(m.conditionJson(m.readCondition({ goal: '@x/q', line: 'miller' })), { goal: '@x/q', line: 'miller' });
+  assert.deepEqual(m.conditionJson(m.readCondition({ goal: '@x/q', points: 6, verdict: 'close' })), { goal: '@x/q', points: 6, verdict: 'close' });
+  const ws = m.readWorkspace('ws', {
+    name: 'Bench (test)', phases: [{ name: 'P', tasks: [{ id: 't1', title: 'Who is who',
+      criteria: { items: [{ name: 'Miller', weight: 2, when: { goal: '@x/q', line: 'miller' } }, { name: 'Points', required: true, when: { goal: '@x/q', points: 6 } }, { name: 'Done', when: { goal: '@x/q' } }], score: 0.5 } }] }]
+  });
+  const plan = { ws, tasks: [], deliverable: null, findings: new Map() };
+  const stateWith = (j) => m.readWorkspaceState({ visited: ['t1'], chapters: j === null ? [] : [m.goalEvent('@x/q', j, 1000)] });
+  const r0 = m.evaluateCriteria(plan, stateWith(null), 't1');
+  assert.ok(r0 !== null, 'the task has its criteria');
+  const rHalf = m.evaluateCriteria(plan, stateWith(half), 't1');
+  const rAll = m.evaluateCriteria(plan, stateWith(exact), 't1');
+  assert.deepEqual(r0.results.map((x) => x.met), [false, false, false]);
+  assert.deepEqual([rHalf.results.map((x) => x.met), rHalf.passed], [[false, false, false], false], `half: ${JSON.stringify(half.score)}`);
+  assert.deepEqual([rAll.results.map((x) => x.met), rAll.passed, rAll.metWeight], [[true, true, true], true, 4]);
+  assert.equal(m.goalHolds(m.goalRecord(stateWith(half), '@x/q'), { line: 'miller', verdict: 'close' }), true, '`verdict: "close"` accepts nearly right');
+  assert.equal(m.goalHolds(m.goalRecord(stateWith(half), '@x/q'), { points: 5 }), true, 'half: 1 + 2 + 2 = 5 points');
+  const later = m.readWorkspaceState({ visited: ['t1'], chapters: [m.goalEvent('@x/q', exact, 1000), m.goalEvent('@x/q', half, 2000)] });
+  assert.equal(m.goalRecord(later, '@x/q').points, 5, 'the last Check counts');
+  ok('V9 points reach the criteria: { goal, line } / { goal, points } / { goal } read, written, evaluated with weight, required, score; the last Check counts');
+
+  /* -- 4. V10: a checks kit, samples -------------------------------------------------------------------------------------------------- */
+  const loose = m.readSceneTask({ kind: 'build', targets: TARGETS, check: { use: 'every-place', params: { of: 'miller' }, fit: 0.4, slack: 0 } });
+  const lm = loose.targets.find((x) => x.id === 'miller');
+  assert.deepEqual([lm.fit, lm.slack, loose.lines[0].about, loose.lines[0].label], [0.4, 0, "made('miller')", 'Miller: all places']);
+  const loosely = V.judge({ lines: loose.lines, targets: loose.targets, world: world({ g1: ['M', [W('T 2', 2, 5), M2, M3]] }) });
+  assert.equal(loosely.lines[0].verdict, 'right', 'fit 0.4 from the use: half of the place is found');
+  assert.equal(m.readSceneTask({ kind: 'build', targets: TARGETS, check: { use: 'checks-base#at-least', params: { of: 'children', n: 2 } } }).lines[0].when, "found('children') >= 2");
+  assert.deepEqual(m.readSceneTask({ kind: 'build', targets: TARGETS, check: [{ use: 'nope' }, { use: 'at-least', params: {} }] }).problems, ['unknown:nope', 'param:at-least.of']);
+  const own = new Map([['@lab/checks#two', { id: 'two', params: [{ name: 'of', type: 'target' }], lines: [{ when: "found('{of}') >= 2", label: { en: '{of}: two', de: '{of}: zwei', pl: '{of}: dwa' } }] }]]);
+  const ownTask = m.readSceneTask({ kind: 'build', targets: TARGETS, check: { use: '@lab/checks#two', params: { of: 'baker' } } }, own);
+  assert.deepEqual([ownTask.lines[0].when, ownTask.lines[0].label], ["found('baker') >= 2", 'Baker: two']);
+  /* the calculation constraints of the kit */
+  const calcTask = m.readSceneTask({ kind: 'build', check: [{ use: 'in-calculation', params: { value: 219.91, tol: 0.01 }, id: 'mid' }, { use: 'calculation-way', params: { steps: [219.91, 43982.3, 439.82] }, id: 'way' }] });
+  assert.deepEqual([calcTask.problems, calcTask.lines.map((l) => l.id)], [[], ['mid', 'way']]);
+  ok('V10 `checks` kits: constraints by name with params, margins of the use (fit, slack), a world\'s own kit by lasting name, unknown names and missing params said');
+
+  const drawing = { size: [360, 640], alt: 'Bakery (test)', elements: [{ type: 'world' }], world: { texts: TEXTS } };
+  const live = m.drawingOf(drawing).live;
+  const seg = (loc, w, cat) => ({ text: 'tx', loc, words: w, cat });
+  const solvedSegs = [seg('T 2', [2, 9], 'mi'), seg('T 4', [8, 10], 'mi'), seg('T 3', [4, 4], 'mi'), seg('T 5', [3, 9], 'ch'), seg('T 6', [1, 5], 'ch')];
+  const halfSegs = [seg('T 2', [2, 5], 'mi'), seg('T 4', [8, 10], 'mi'), seg('T 3', [4, 4], 'mi')];
+  const samples = [
+    { name: 'exact', text: { segments: solvedSegs }, expect: { miller: 'right', children: 'right' } },
+    { name: 'half', text: { segments: halfSegs }, expect: { miller: 'close', children: 'not yet' } },
+    { name: 'kids nearly', text: { segments: [seg('T 5', [3, 9], 'ch')] }, expect: { children: 'close', baker: 'not yet' } }
+  ];
+  const spec = { kind: 'build', targets: TARGETS, goal: GOAL, check: CHECK, solved: { text: { segments: solvedSegs } }, samples };
+  const sq = m.readSceneTask(spec);
+  const replay = m.replaySamples(sq, live, {});
+  assert.deepEqual(replay.judged.map((j) => [V.verdictFor(j, 'miller'), V.verdictFor(j, 'children')]), [['right', 'right'], ['close', 'notYet'], ['notYet', 'close']]);
+  assert.deepEqual([replay.solved.score, replay.solved.done], [{ points: 7, of: 7, bonus: 0, bonusOf: 1 }, true]);
+  assert.deepEqual(replay.notes.map((n) => [n.code, n.name]), [['noNearSample', 'baker']], JSON.stringify(replay.notes));
+  assert.equal(m.sampleNoteText(replay.notes[0]), m.t('benchVerdict.samples.noNearSample', { name: 'baker' }));
+  const wrongSample = m.replaySamples(m.readSceneTask({ ...spec, samples: [{ ...samples[1], expect: { miller: 'right' } }] }), live, {});
+  assert.deepEqual(wrongSample.notes.filter((n) => n.code === 'mismatch').map((n) => [n.name, n.detail]), [['half', 'miller: right ≠ close']]);
+  const badSolved = m.replaySamples(m.readSceneTask({ ...spec, solved: { text: { segments: halfSegs } } }), live, {});
+  assert.deepEqual(badSolved.notes.filter((n) => n.code === 'solvedNotFull').map((n) => n.detail), ['2/7']);
+  ok('V10 samples replayed through the grader: each gives what it expects (else "mismatch"), a target without a nearly-right sample is named, `solved` must reach the full score');
+
+  /* -- 5. R11: the calculator's lines --------------------------------------------------------------------------------------------- */
+  const L = (n, value, expr, uses = []) => ({ n, name: '', shown: expr ?? '', value, error: null, uses, ...(expr === undefined ? {} : { expr }) });
+  const STEPS = [219.91, 43982.3, 439.82];
+  /* the story: the first line used 2·π·70 instead of π·70; everything after it follows correctly from it */
+  const wrongFirst = [L(1, 2 * Math.PI * 70, '2*pi*70'), L(2, 2 * Math.PI * 70 * 200, 'L1*200', [1]), L(3, 2 * Math.PI * 70 * 2, 'L2/100', [2])];
+  assert.deepEqual(V.calcChain(wrongFirst, STEPS, 0.01), { right: 0, steps: 3, wrongLine: 1, reason: '' });
+  const wrongSecond = [L(1, Math.PI * 70, 'pi*70'), L(2, Math.PI * 70 * 100, 'L1*100', [1]), L(3, Math.PI * 70, 'L2/100', [2])];
+  assert.deepEqual(V.calcChain(wrongSecond, STEPS, 0.01), { right: 1, steps: 3, wrongLine: 2, reason: '' });
+  const noFormula = wrongSecond.map(({ expr, ...l }) => l);
+  assert.deepEqual(V.calcChain(noFormula, STEPS, 0.01), { right: 1, steps: 3, wrongLine: -1, reason: 'noFormula' });
+  const unrelated = [L(1, Math.PI * 70, 'pi*70'), L(2, 5, '2+3')];
+  assert.equal(V.calcChain(unrelated, STEPS, 0.01).reason, 'notFound');
+  assert.equal(V.calcChain([], STEPS).reason, 'noLines');
+  assert.deepEqual(V.calcChain([L(1, Math.PI * 70, 'pi*70'), L(2, Math.PI * 70 * 200, 'L1*200', [1]), L(3, Math.PI * 140, 'L2/100', [2])], STEPS, 0.01), { right: 3, steps: 3, wrongLine: 0, reason: '' });
+  const calcJudge = (lines) => V.judge({ lines: calcTask.lines, targets: [], world: { groups: [], members: [], names, functions, calc: lines } });
+  const cw = calcJudge(wrongFirst);
+  assert.deepEqual(cw.lines.map((l) => [l.id, l.verdict]), [['mid', 'wrong'], ['way', 'close']]);
+  assert.ok(line(cw, 'way').message.includes(m.t('benchVerdict.calc.consequential', { line: 1 })), line(cw, 'way').message);
+  const cn = calcJudge(noFormula);
+  assert.deepEqual(cn.lines.map((l) => l.verdict), ['right', 'wrong']);
+  assert.ok(line(cn, 'way').message.includes(m.t('benchVerdict.calc.firstRight', { count: 1, next: 2 })), line(cn, 'way').message);
+  assert.deepEqual(calcJudge([]).lines.map((l) => l.verdict), ['notYet', 'notYet'], 'no calculation yet: not yet');
+  const reads = V.judge({ lines: G.readGoalLines([{ when: 'appears(219.91, 0.01) && count(lines()) >= 3', live: true }]), targets: [], world: { groups: [], members: [], names, functions, calc: wrongSecond } });
+  assert.equal(reads.lines[0].verdict, 'right');
+  ok('R11 constraints read the lines: an intermediate result appears; a consequential error recognised (line 1 of the story, line 2), or why not (no formula, not found, no lines); in words');
+
+  /* -- 6. the real grader ------------------------------------------------------------------------------------------------------- */
+  const q = { form: 'interactive', prompt: 'Who is who? (test)', drawing, sceneTask: spec };
+  const seeded = () => 0.5;
+  const ispec = m.interactiveSpec(q, seeded);
+  const sol = m.solutionGiven(sq, live, {});
+  const full = m.checkInteractive(ispec, { vars: {}, world: sol.world, scene: sol.scene });
+  assert.deepEqual([full.correct, full.correctness], [true, 1]);
+  const p = new m.Program(live); p.settle(); p.text.apply({ segments: halfSegs });
+  const partial = m.checkInteractive(ispec, { vars: {}, world: p.worldSnapshot(), scene: { tapped: null, cards: {} } });
+  assert.deepEqual([partial.correct, partial.correctness], [false, 2 / 7], 'half: miller close (2 of 4), one group only, children not yet');
+  const untouched = new m.Program(live); untouched.settle();
+  assert.equal(m.checkInteractive(ispec, { vars: {}, world: untouched.worldSnapshot(), scene: { tapped: null, cards: {} } }).correct, false);
+  /* the bench part of an answer: groups and members named by the bench, not the text's categories */
+  const benchAnswer = { vars: {}, world: untouched.worldSnapshot(), scene: { tapped: null, cards: {} }, groups: [{ id: 'g1', name: 'Two' }, { id: 'g2', name: 'One' }], members: [...FULL_M.map((s) => member('g1', s)), ...FULL_C.map((s) => member('g2', s))] };
+  assert.equal(m.readBenchGiven(benchAnswer).members.length, 5);
+  assert.deepEqual([m.checkInteractive(ispec, benchAnswer).correct, m.judgeAnswer(sq, live, {}, benchAnswer).score.points], [true, 7]);
+  /* an old task: graded exactly as before (a fresh run, the goal as one condition) */
+  const oldTask = { kind: 'build', goal: [{ when: 'count(segments(tx)) >= 2', label: 'two pieces' }], solved: { text: { segments: solvedSegs } } };
+  const old = m.readSceneTask(oldTask);
+  assert.deepEqual([old.extended, old.lines.length, old.goal], [false, 0, 'count(segments(tx)) >= 2']);
+  const oldSpec = m.interactiveSpec({ ...q, sceneTask: oldTask }, seeded);
+  const oldSol = m.solutionGiven(old, live, {});
+  assert.deepEqual([m.checkInteractive(oldSpec, { vars: {}, world: oldSol.world, scene: oldSol.scene }).correctness, m.checkInteractive(oldSpec, { vars: {}, world: untouched.worldSnapshot(), scene: { tapped: null, cards: {} } }).correctness], [1, 0]);
+  assert.equal(m.judgeAnswer(old, live, {}, {}), null);
+  ok('the real grader: targets graded line by line (solved 1, a half answer 2/7, untouched ✗); the bench part of an answer read; an old goal graded as before');
+} catch (e) {
+  console.error(e);
+  process.exitCode = 1;
+} finally {
+  await rm(workspace, { recursive: true, force: true });
+  console.log(`${passed} passed`);
+}

@@ -31,6 +31,8 @@ import { CORE_KEYS, TEXT_TYPE_FIELD_TYPES, typeFieldsOf, type TypeField } from '
 import { isObject } from '../core/jsonKit';
 import { sermonExample } from './sermons/formatExample';
 import { markProposals, mergeProposals } from './sermons/proposals';
+import { mergeBoard } from './sermons/boardData';
+import { sermonDocProblems } from './sermons/docCheck';
 import { anchorPassage, plainUnitsOfBody } from './work/workPassages';
 
 export { SCRIPTORIUM_FORMAT };
@@ -46,6 +48,8 @@ interface ScriptoriumContext {
   readonly entryRef?: (token: string) => LibEntry | undefined;
   /** 2026-12-08 — ein gemeinsamer Import darf nur die Baza ändern (Abschnitt `knowledge`, keine `entries`). */
   readonly allowEmpty?: boolean;
+  /** 2026-12-23 — the Scriptorium lies in a public area: a "quoted" text cannot come in (`sermons/docCheck.ts`). */
+  readonly isPublic?: boolean;
 }
 
 const FIELD_KEY = /^[A-Za-z][A-Za-z0-9_]{0,40}$/;
@@ -399,6 +403,9 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
     removals.push(hit);
     return false;
   });
+  /* 2026-12-23 — boards, notes, blocks, strands, pictures, places of service: errors stop the import (sermons/docCheck.ts). */
+  const sermonProblems = sermonDocProblems(kept, base as ImportBase & { all?: () => readonly LibEntry[] }, { isPublic: ctx.isPublic });
+  if (sermonProblems.errors.length > 0) return { error: sermonProblems.errors.join('\n') };
   const gone = new Set(removals.map((r) => r.id));
   const all = (base as Partial<{ all: () => readonly LibEntry[] }>).all?.() ?? [];
   for (const r of [...removals]) {
@@ -433,6 +440,12 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
   const passageWarnings = mergePassages(planned, base, removedPassages);
   /* 2026-12-20 — Materialien, Paralleles, Berichtigungen eines Kazanie: was schon dasteht, bleibt; Neues ist ein Vorschlag. */
   mergeProposals(planned.drafts, base);
+  /* 2026-12-23 — a board changes key by key (groups, links, ways by id; pins by thing); what the import leaves out stays. */
+  for (const draft of planned.drafts) {
+    if (draft.kind !== 'text' || !draft.existing || draft.data.board === undefined) continue;
+    const merged = mergeBoard(base.get(draft.id)?.data.board, draft.data.board);
+    if (merged === undefined) delete (draft.data as Record<string, unknown>).board; else (draft.data as Record<string, unknown>).board = merged;
+  }
   /*
    * 2026-12-06 — ANGENOMMENES IST GESCHÜTZT. Was der Autor angenommen hat (ein Knoten oder das Ganze mit „review":
    * "accepted"), ändert kein Import mehr: seine Beschreibung bleibt, wie sie angenommen wurde. Offen bleiben nur das
@@ -494,7 +507,7 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
   return {
     ...planned,
     lines: remove.length === 0 ? planned.lines : [...planned.lines, t('scriptorium.json.removing', { count: remove.length })],
-    warnings: [...planned.warnings, ...removeWarnings],
+    warnings: [...planned.warnings, ...removeWarnings, ...sermonProblems.warnings],
     remove,
     changes
   };

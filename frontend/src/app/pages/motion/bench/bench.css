@@ -10,6 +10,8 @@
   --bn-line: var(--wk-space-7);                                   /* 48 px */
   --bn-box: calc(var(--wk-space-8) - var(--wk-space-1));          /* 60 px */
   --bn-row: calc(var(--wk-space-7) + var(--wk-space-2));          /* 56 px: a phone on its side */
+  /* the series colours of groups (`v1`–`v8`), the same as charts in the markup (library/visuals/visuals.css) */
+  --vz-1: #2a78d6; --vz-2: #eb6834; --vz-3: #1baf7a; --vz-4: #eda100; --vz-5: #e87ba4; --vz-6: #008300; --vz-7: #6250d6; --vz-8: #e34948;
   --bn-bottom-w: 46rem;
   --bn-panel-w: 64rem;
   position: relative; display: grid; width: 100%; height: 100%; min-height: 0; min-width: 0; overflow: hidden; box-sizing: border-box;
@@ -19,6 +21,7 @@
   background: var(--wk-surface); color: var(--wk-ink); font-family: var(--wk-font); text-align: start;
   overscroll-behavior: contain;
 }
+:root[data-mode="dark"] .bn { --vz-1: #3987e5; --vz-2: #d95926; --vz-3: #199e70; --vz-4: #c98500; --vz-5: #d55181; --vz-6: #0ca30c; --vz-7: #9085e9; --vz-8: #e66767; }
 .bn *, .bn *::before, .bn *::after { box-sizing: border-box; }
 
 /* -- the work surface: header(s) and object(s) -- */
@@ -194,6 +197,8 @@
 .bn-chip-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bn-chip-left { font-size: var(--wk-text-xs); color: var(--wk-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bn-chip-why { font-size: var(--wk-text-xs); color: var(--wk-muted); white-space: nowrap; }
+/* in one row the reason would push the next tools away: there it is said on a tap (and stands in the title) */
+.bn-tray.is-low .bn-chip-why { display: none; }
 .bn-tray.is-high .bn-tray-list .bn-chip { border-radius: var(--wk-radius); }
 .bn-back { font-weight: 700; }
 .bn-search, .bn-text, .bn-number, .bn-letter {

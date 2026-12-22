@@ -155,7 +155,7 @@ function Verse(p: TextSectionProps & { readonly segs: readonly TextSeg[]; readon
     const letters = starting.flatMap((g) => { const l = p.look(g); return l === null || l.letter === '' ? [] : [<span key={`l${g.id}`} className={`tx-letter ${l.tone}`} title={l.label} aria-label={l.label}>{l.letter}</span>]; });
     const tail = ending.flatMap((g) => [
       ...state.links.filter((l) => l.a === g.id || l.b === g.id).map((l) => <span key={`n${g.id}${l.id}`} className={`tx-num${run.flagged(l.id) ? ' is-asked' : ''}`} title={p.linkTitle(l.kind)} data-link={l.id} data-from={g.id}>{l.n}{run.flagged(l.id) ? '?' : ''}</span>),
-      ...(g.note === '' ? [] : [<span key={`o${g.id}`} className="tx-noted" title={g.note} aria-label={p.noteLabel}><Icon name="edit" /></span>)
+      ...(g.note === '' ? [] : [<span key={`o${g.id}`} className="tx-noted" title={g.note} aria-label={p.noteLabel}><Icon name="edit" /></span>])
     ]);
     const firstIdx = r.toks.findIndex((x) => x.kind === 'w');
     const lastIdx = r.toks.length - 1 - [...r.toks].reverse().findIndex((x) => x.kind === 'w');

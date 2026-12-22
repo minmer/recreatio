@@ -27,7 +27,8 @@ export interface TrayProps {
   readonly categories: readonly ToolCategory[];
   readonly path: readonly string[];
   readonly ctx: TrayContext;
-  readonly width: number;
+  /** The key `/` asked for a search: across every category, whatever the number of tools. */
+  readonly searchAll?: boolean;
   /** The search field (the key `/` puts the cursor there). */
   readonly searchRef?: (el: HTMLInputElement | null) => void;
 }
@@ -40,7 +41,7 @@ function groupLabel(cat: ToolCategory, path: readonly string[]): string {
   return g !== undefined && 'label' in g ? g.label : cat.label;
 }
 
-export function Tray({ bench, category, categories, path, ctx, width, searchRef }: TrayProps) {
+export function Tray({ bench, category, categories, path, ctx, searchAll = false, searchRef }: TrayProps) {
   const t = useT();
   const [query, setQuery] = useState('');
   const d = bench.kits.defaults;
@@ -48,11 +49,11 @@ export function Tray({ bench, category, categories, path, ctx, width, searchRef 
   const everything = useMemo(() => allTools(categories, ctx), [categories, ctx]);
   const mine = useMemo(() => allTools([category], ctx), [category, ctx]);
   const count = here.filter((e) => e.kind !== 'heading').length;
-  const across = everything.length >= d.searchAllFrom;
+  const across = searchAll || everything.length >= d.searchAllFrom;
   const deep = here.some((e) => e.kind === 'group');
   const searching = count > d.searchFrom || across || deep;
   const shown = query.trim() === '' ? here : searchEntries(across ? everything : mine, query);
-  const height = query.trim() !== '' || deep ? 'high' : trayHeight(here, width);
+  const height = query.trim() !== '' || deep ? 'high' : trayHeight(here, d.searchFrom);
   /* "recently used" in front: the tools of this category used last, however deep they lie */
   const recent = useMemo(() => {
     if (!(searching || deep)) return [];
@@ -79,18 +80,18 @@ export function Tray({ bench, category, categories, path, ctx, width, searchRef 
       {recent.length > 0 && query.trim() === '' && (
         <div className="bn-tray-recent" role="group" aria-label={t('bench.tray.recent')} data-bn-recent="">
           <span className="bn-tray-heading">{t('bench.tray.recent')}</span>
-          {recent.map((e) => <EntryButton key={`r:${e.key}`} bench={bench} entry={e} />)}
+          {recent.map((e) => <EntryButton key={`r:${e.key}`} bench={bench} entry={e} high={height === 'high'} />)}
         </div>
       )}
       <div className="bn-tray-list" role="group" data-bn-entries={shown.length}>
         {shown.length === 0 && <p className="bn-tray-empty">{query.trim() === '' ? t('bench.tray.empty') : t('bench.tray.nothingFound')}</p>}
-        {shown.map((e) => <EntryButton key={e.key} bench={bench} entry={e} />)}
+        {shown.map((e) => <EntryButton key={e.key} bench={bench} entry={e} high={height === 'high'} />)}
       </div>
     </section>
   );
 }
 
-function EntryButton({ bench, entry }: { readonly bench: BenchController; readonly entry: TrayEntry }) {
+function EntryButton({ bench, entry, high }: { readonly bench: BenchController; readonly entry: TrayEntry; readonly high: boolean }) {
   const t = useT();
   if (entry.kind === 'heading') return <span className="bn-tray-heading" role="presentation">{entry.label}</span>;
   if (entry.kind === 'missing') return <span className="bn-chip is-missing" data-bn-missing={entry.name}>{t('bench.tray.missing', { name: entry.name })}</span>;
@@ -100,7 +101,7 @@ function EntryButton({ bench, entry }: { readonly bench: BenchController; readon
   return (
     <button type="button" className={`bn-chip${held ? ' is-held' : ''}${can.ok ? '' : ' is-off'}${entry.kind === 'group' ? ' is-group' : ''}`}
       aria-pressed={entry.kind === 'each' && entry.each === 'layers' ? on : held} aria-disabled={can.ok ? undefined : true}
-      title={can.ok ? undefined : can.why} onClick={() => bench.takeEntry(entry)}
+      title={can.ok ? undefined : can.why} onClick={() => bench.takeEntry(entry, high)}
       data-bn-entry={entry.kind === 'group' ? `group:${entry.id}` : entry.kind === 'new' ? `new:${entry.name}` : 'held' in entry ? entry.held.tool : ''}
       data-bn-bound={'held' in entry && entry.held.bound !== null ? Object.values(entry.held.bound).join(',') : undefined} data-bn-why={can.ok ? undefined : can.why}>
       {entry.kind === 'each' && entry.group !== null ? <Swatch color={entry.group.color} letter={entry.group.letter} />

@@ -17,6 +17,7 @@ import { AUDIENCES, itemsOf, SERMON_KINDS, str, tagsOf, type EntryData, type Lib
 import { ancestors, readWork, type Dimension, type WorkLook, type WorkModel, type WorkNode } from '../work/workModel';
 import { deliveriesOf, secondsOf } from '../sermon';
 import type { LitDay } from './litDayOf';
+import { isBlock } from './blocks';
 
 /** Was das Lesen braucht: alle Einträge (Knoten, Projekte), einer bei der Kennung, die Rückverweise. */
 export type SermonLook = Lookup & WorkLook;
@@ -200,7 +201,8 @@ export const isSermonProject = (project: LibEntry): boolean =>
 
 /** Ist dieser Text ein Kazanie? Er hat ein Wygłoszenie, einen Rodzaj, einen liturgischen Tag — oder steht in einer Struktur von Kazania. */
 export function isSermon(text: LibEntry, look: SermonLook): boolean {
-  if (text.kind !== 'text') return false;
+  /* 2026-12-23 — a building block is not a sermon (sermons include it). */
+  if (text.kind !== 'text' || isBlock(text)) return false;
   if (tagsOf(text.data, 'kinds').length > 0 || str(text.data, 'litDay') !== '' || str(text.data, 'konspekt') !== '') return true;
   return sermonDeliveries(text, look).length > 0 || placesOf(text.id, look).some((p) => isSermonProject(p.model.project));
 }

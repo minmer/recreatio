@@ -26,6 +26,8 @@ export function ProgramEditor({ object, groups = [], locked = false }: { object:
   useEffect(() => object.subscribe(redraw), [object]);
   const [chosen, setChosen] = useState<string | null>(null);
   const [blocks, setBlocks] = useState(false);
+  /* Only one thing unfolds from below at a time (order §5): the goal lines or the blocks. */
+  const [goalsOpen, setGoalsOpen] = useState(false);
   const [size, setSize] = useState({ width: 320, height: 400 });
   const stage = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -68,7 +70,7 @@ export function ProgramEditor({ object, groups = [], locked = false }: { object:
           onApply={() => undefined} onSelect={(at) => setChosen(at === null ? null : String(at.at.line))} />
       </div>
       {goals.length > 0 && (
-        <details className="pg-goals" data-pg-goals={count === null ? '' : `${count.ok}/${count.of}`}>
+        <details className="pg-goals" open={goalsOpen} onToggle={(ev) => { const now = (ev.currentTarget as HTMLDetailsElement).open; setGoalsOpen(now); if (now) setBlocks(false); }} data-pg-goals={count === null ? '' : `${count.ok}/${count.of}`}>
           <summary>
             {count === null || object.pending() ? t('program.goals.measuring') : t('program.goals.count', { ok: count.ok, count: count.of })}
           </summary>
@@ -87,14 +89,6 @@ export function ProgramEditor({ object, groups = [], locked = false }: { object:
           </ul>
         </details>
       )}
-      {exists && !locked && (
-        <div className="pg-bar" role="toolbar" aria-label={t('program.line.tools')}>
-          {tool('up', t('program.line.up'), () => { object.perform({ move: 'a', to: 'up' }, { a: sel, up: 'up' }); }, state.lines[0]?.id === chosen)}
-          {tool('down', t('program.line.down'), () => { object.perform({ move: 'a', to: 'down' }, { a: sel, down: 'down' }); }, state.lines[state.lines.length - 1]?.id === chosen)}
-          {tool('trash', t('program.line.remove'), () => { object.perform({ remove: 'a' }, { a: sel }); setChosen(null); })}
-          {tool('x', t('program.line.unchoose'), () => setChosen(null))}
-        </div>
-      )}
       {blocks && !locked && (
         <div className="pg-tray" role="group" aria-label={t('program.blocks')} data-pg-tray="">
           {object.stock().map((s) => (
@@ -106,8 +100,16 @@ export function ProgramEditor({ object, groups = [], locked = false }: { object:
         </div>
       )}
       <div className="pg-foot">
-        {tool('blocks', t('program.blocks'), () => setBlocks(!blocks), locked, blocks)}
+        {tool('blocks', t('program.blocks'), () => { setBlocks(!blocks); if (!blocks) setGoalsOpen(false); }, locked, blocks)}
         <span className="pg-hint">{exists ? t('program.insertAfter', { n: state.lines.findIndex((l) => l.id === chosen) + 1 }) : t('program.insertEnd')}</span>
+        {exists && !locked && (
+          <span className="pg-bar" role="toolbar" aria-label={t('program.line.tools')}>
+          {tool('up', t('program.line.up'), () => { object.perform({ move: 'a', to: 'up' }, { a: sel, up: 'up' }); }, state.lines[0]?.id === chosen)}
+          {tool('down', t('program.line.down'), () => { object.perform({ move: 'a', to: 'down' }, { a: sel, down: 'down' }); }, state.lines[state.lines.length - 1]?.id === chosen)}
+          {tool('trash', t('program.line.remove'), () => { object.perform({ remove: 'a' }, { a: sel }); setChosen(null); })}
+          {tool('x', t('program.line.unchoose'), () => setChosen(null))}
+          </span>
+        )}
       </div>
     </div>
   );

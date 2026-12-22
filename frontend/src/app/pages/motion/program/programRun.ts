@@ -389,12 +389,12 @@ export function traceAt(trace: readonly TraceEntry[], t: number): TraceEntry | n
 export const goalCount = (r: RunReport): { readonly ok: number; readonly of: number } => ({ ok: r.goals.filter((g) => g.holds === true).length, of: r.goals.length });
 
 /**
- * A KIT PROVES ITSELF (order §4.5): the `trials` of a `program` kit — a small table or scene, lines, and what must come out (the values
+ * A KIT PROVES ITSELF (order §4.5): the `runs` of a `program` kit (beside the bench's `trials` of tools, `kitTrials.ts`, which cannot wait for a run) — a small table or scene, lines, and what must come out (the values
  * at the end, a goal line that holds or not, a stop). They run when the kit is brought in or changed; `ok: false` names why.
  */
 export function kitTrials(kit: unknown, lang: string): { readonly name: string; readonly ok: boolean; readonly why: string }[] {
   const statements = [...readProgramKits([kit], lang).values()];
-  const raw = typeof kit === 'object' && kit !== null ? (kit as { trials?: unknown }).trials : undefined;
+  const raw = typeof kit === 'object' && kit !== null ? (kit as { runs?: unknown }).runs : undefined;
   return (Array.isArray(raw) ? raw : []).map((one, i) => {
     const o = typeof one === 'object' && one !== null ? one as Record<string, unknown> : {};
     const expect = typeof o.expect === 'object' && o.expect !== null ? o.expect as Record<string, unknown> : {};

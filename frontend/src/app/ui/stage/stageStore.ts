@@ -127,7 +127,9 @@ function changed(): void {
     const shown = S.entries.filter((e) => !e.gone && e.ready);
     f.root.dataset.stageDepth = String(shown.length);
     f.root.dataset.stagePlace = shown[shown.length - 1]?.spec.kind ?? '';
-    f.root.toggleAttribute('hidden', shown.length === 0);
+    /* Laid out (invisible) while the first place prepares its picture: it can be measured; the page stays visible meanwhile. */
+    f.root.toggleAttribute('hidden', !S.entries.some((e) => !e.gone));
+    f.root.dataset.stageShown = shown.length === 0 ? '0' : '1';
     const top = topLive();
     for (const e of S.entries) e.slot.hidden = e !== top;
   }

@@ -17,6 +17,7 @@
   "functions": "Functions",
   "follows": "Follows line {n} until it is checked",
   "answer": "Answer: {name}",
+  "checkAnswer": "Check",
   "check": {
     "unsaid": {
       "one": "{count} question asks for a number and does not say whether a calculator is allowed; it has one.",

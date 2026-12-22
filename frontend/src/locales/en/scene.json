@@ -170,5 +170,14 @@
     "fit": "Show everything",
     "feel": "Pulse and click",
     "check": "Check"
+  },
+  "object": {
+    "state": "State",
+    "note": "Note",
+    "slot": "Blank",
+    "point": "Place",
+    "mark": "{part} in a group",
+    "readouts": "Readings",
+    "scopes": "Graphs"
   }
 }

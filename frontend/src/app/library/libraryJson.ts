@@ -285,6 +285,16 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
         }
         return out;
       }
+      /* 2026-12-23 — ONE record with the sub-fields of `item` (read as a list of one); a free JSON value read by the field itself. */
+      case 'object': {
+        const one = coerce({ ...field, type: 'items' }, [value], where);
+        const first = Array.isArray(one) ? one[0] : undefined;
+        if (first === undefined) return null;
+        const { id: _id, ...rest } = first as Record<string, unknown>;
+        return (field.item ?? []).some((s) => s.key === 'id') ? first : rest;
+      }
+      case 'json':
+        return field.read === undefined ? value : field.read(value, (line) => warnings.push(line), where);
       /* 2026-12-20 — Worte (Tags): eine Liste oder eine Zeile mit Kommas; die Bezeichnung eines bekannten Werts meint den Wert. */
       case 'tags': {
         const words = tagsOf({ v: value }, 'v').map((word) => (field.options?.some((o) => o.value === word) === true ? word : field.options?.find((o) => slug(o.label) === slug(word) || o.value === slug(word))?.value ?? word));
@@ -329,7 +339,8 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
         };
       }
       case 'select': {
-        const s = String(value);
+        /* 2026-12-23 — true / false where the choice is yes / no ("public": false). */
+        const s = typeof value === 'boolean' && field.options?.some((o) => o.value === 'yes') === true ? (value ? 'yes' : 'no') : String(value);
         if (field.options === undefined || field.options.some((o) => o.value === s)) return s;
         /* „miękka" statt "soft": wer die Bezeichnung schreibt, meint den Wert. */
         const byLabel = field.options.find((o) => slug(o.label) === slug(s));

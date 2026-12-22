@@ -54,6 +54,7 @@ import { slideImportWarnings } from './slideLint';
 import { interactiveImportWarnings } from './interactiveCheck';
 import { questionDrawingImportWarnings } from './questionDrawingCheck';
 import { kitImportWarnings } from '../pages/motion/scene/kitCheck';
+import { benchKitProblems, drawingsOf, takeKits } from '../importCheck/benchKitCheck';
 import { kitName } from '../pages/motion/scene/kitRefs';
 import { drawingLayoutImportWarnings } from './drawingLayoutImport';
 import { crossImportWarnings } from './worldsImport';
@@ -956,7 +957,8 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
   const docs: ImportPlan['docs'] = [];
   const docLists: [DocKind, unknown][] = [
     /* 2026-12-20 — the kits before all: a graphic, a question, a slide names them. */
-    ['kit', doc.kits],
+    /* 2026-12-22 (KITS, K17) — `{ "take": "electronics" }` puts a copy of the app's original into the world (once; `benchKitCheck.ts`). */
+    ['kit', takeKits(doc.kits, lib.docs('kit').map((e) => e.data as Record<string, unknown>), warnings)],
     /* 2026-11-26 — zuerst die Grafiken: ein Schritt nennt sie beim Namen ("drawing": "@atom"). */
     ['graphic', doc.graphics],
     ['template', doc.templates], ['revision', doc.revisions], ['flow', format === FLOW_FORMAT ? [doc.flow] : doc.flows],
@@ -1239,6 +1241,8 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
   /* 2026-11-05 (Prompt 23, D3) — die Rysunki do poruszania: unbekannte Namen in Ausdrücken, eine Lösung, die ihr Ziel verfehlt. */
   /* 2026-12-20 — the kits themselves: words that do not compile, kinds that come twice, names that belong to a kit of the app. */
   warnings.push(...kitImportWarnings(docs, lib.docs('kit').filter((e) => !docs.some((d) => d.id === e.id)).map((e) => e.data as Record<string, unknown>)));
+  /* 2026-12-22 (KITS, K10) — the kits of the bench read as a bench reads them; worksheets that use a lab (what blocks: `importProblems`). */
+  warnings.push(...benchImportCheck(lib, { docs, entities }).warnings);
   warnings.push(...interactiveImportWarnings({ entities, docs, graphic: (ref) => lib.namedGraphic(ref, false), kit: (name) => lib.kit(name) }));
   /* 2026-12-10 — the pictures of questions (`questionDrawingCheck.ts`): broken JSON, option pictures, layout like a slide, the answer shown as text. */
   warnings.push(...questionDrawingImportWarnings({ entities, docs, kit: (name) => lib.kit(name) }));
@@ -1739,6 +1743,21 @@ function viewKindRefs(data: Readonly<Record<string, unknown>>): { where: string;
  * bleibt, steht als Hinweis da (`kept`). Ein Verweis, den diese Baza nicht kennen kann, weil eine erklärte Quelle noch
  * nicht geladen ist, wird nicht blockiert (`unchecked`).
  */
+/** 2026-12-22 (KITS) — the static check of the bench kits, worksheets with `use` and drawings of one plan (`importCheck/benchKitCheck.ts`). */
+function benchImportCheck(lib: CogitaLibrary, plan: Pick<ImportPlan, 'docs' | 'entities'>, titles?: ReadonlyMap<string, string>): { blocking: readonly string[]; warnings: readonly string[] } {
+  const kits = plan.docs.filter((d) => d.kind === 'kit');
+  if (kits.length === 0 && !plan.docs.some((d) => d.kind === 'worksheet' && typeof d.data.use === 'string') && lib.docs('kit').length === 0) return { blocking: [], warnings: [] };
+  return benchKitProblems({
+    kits: kits.map((d) => ({ id: d.id, data: d.data })),
+    world: lib.docs('kit').filter((e) => !kits.some((d) => d.id === e.id)).map((e) => ({ id: e.id, data: e.data as Record<string, unknown> })),
+    worksheets: plan.docs.filter((d) => d.kind === 'worksheet').map((d) => d.data),
+    drawings: drawingsOf([
+      ...plan.entities.map((e) => ({ title: titles?.get(e.id) || str(e.data.prompt) || str(e.data.name) || e.id, data: e.data })),
+      ...plan.docs.filter((d) => d.kind === 'graphic').map((d) => ({ title: docTitle(d.kind, d.data), data: d.data }))
+    ])
+  });
+}
+
 export function importProblems(lib: CogitaLibrary, plan: ImportPlan, media?: LayerMedia): { blocked: string[]; kept: string[]; unchecked: number } {
   const blocked: string[] = [];
   const kept: string[] = [];
@@ -1796,6 +1815,8 @@ export function importProblems(lib: CogitaLibrary, plan: ImportPlan, media?: Lay
   for (const p of unitIssues(lib, plan.docs, plan.entities)) if (p.error) blocked.push(p.text);
   /* 2026-12-11 (Schichten, D37) — dieselben Regeln wie die Kontrolle der Welt (`layerChecks.ts`): `must` blockiert, der Rest ist ein Hinweis. */
   for (const p of layerProblems(lib, plan, media)) (blocksImport(p) ? blocked : kept).push(p.message);
+  /* 2026-12-22 (KITS) — a circle of kits, a sixth category, a fourth level, an unknown lab, a laboratory that changes how a kit works. */
+  blocked.push(...benchImportCheck(lib, plan, plan.titles).blocking);
   for (const d of plan.docs) {
     if (d.kind !== 'view') continue;
     const title = docTitle(d.kind, d.data);

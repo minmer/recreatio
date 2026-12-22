@@ -1,0 +1,257 @@
+/**
+ * THE KITS OF THE WORKBENCH (2026-12-22, package KITS: `pages/motion/bench/{benchKits,worldKits,kitTrials,labKits,originals}.ts`,
+ * `importCheck/benchKitCheck.ts`) — pure, without a browser:
+ *
+ *   1. reading: the originals as a bench reads them; a foreign tool with every key; keys about rows and screens refused (K8)
+ *   2. nearest wins: defaults and toolbox from the world kit → laboratory → worksheet → task (a task cannot change the toolbox)
+ *   3. circles, a sixth category, a fourth level: notes, and the import stops
+ *   4. a laboratory only narrows: changing how a kit of the world works is refused with a sentence; `limit` narrows ranges and the box
+ *   5. take: copies with `basedOn` and version, their needs first, nothing doubled, `as`; an unknown original named
+ *   6. a newer original is reported (with what changed), never taken over
+ *   7. trials of the originals and of a foreign kit (one that fails says why); undo restores
+ *   8. a change of a world kit: the laboratories that use it are judged again — the unchanged copy solves, the changed one does not
+ *   9. the import check end to end (`check_import`): take, a toolbox with six categories, a worksheet using an unknown lab
+ *
+ *   node scripts/app-bench-kits-check.mjs
+ */
+
+import { useLocale } from './i18n-node.mjs';
+await useLocale('en');
+import { build } from 'esbuild';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const workspace = await mkdtemp(join(tmpdir(), 'app-bench-kits-'));
+const entry = join(workspace, 'entry.tsx');
+const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
+await writeFile(entry, `
+export * from '${app}pages/motion/bench/benchKits';
+export * from '${app}pages/motion/bench/worldKits';
+export * from '${app}pages/motion/bench/kitTrials';
+export * from '${app}pages/motion/bench/labKits';
+export * from '${app}pages/motion/bench/originals';
+export * from '${app}pages/motion/bench/toolRun';
+export { mergeKits } from '${app}pages/motion/scene/kits';
+export { kitDiff } from '${app}pages/motion/scene/kitDiff';
+export { takeKits, benchKitProblems } from '${app}importCheck/benchKitCheck';
+export { checkImport } from '${app}importCheck/registry';
+export { registerMakers } from '${app}cogita/kitReview';
+`);
+await build({
+  entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', nodePaths: [join(process.cwd(), 'node_modules')],
+  banner: { js: "import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);" },
+  outfile: join(workspace, 'entry.mjs'),
+  define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }, loader: { '.css': 'empty' }, logLevel: 'error'
+});
+
+globalThis.BroadcastChannel = undefined;
+let passed = 0;
+const ok = (label) => { passed += 1; console.log(`ok   ${label}`); };
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const codes = (set) => set.notes.map((n) => n.code);
+
+try {
+  const m = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
+  const docsOf = (...data) => data.map((d, i) => ({ id: `k${i}`, data: d }));
+
+  /* -- 1. reading ------------------------------------------------------------------------------------------------------------ */
+  {
+    const text = m.benchKitsOfWorld({ docs: [], sorts: ['text'], lang: 'en' });
+    assert.equal(text.fallback, true, 'a world without bench kits falls back to the originals');
+    assert.deepEqual(text.notes, [], `the originals read without notes: ${JSON.stringify(text.notes)}`);
+    assert.deepEqual(text.toolbox.categories.map((c) => c.id), ['find', 'group', 'connect', 'beside', 'note']);
+    for (const id of ['bench-text#find', 'bench-text#same', 'bench-text#split', 'bench-base#markIn', 'bench-base#give', 'bench-base#noteOn']) assert.ok(text.tools.has(id), id);
+    assert.deepEqual(text.marks.get('bench-base#group').options, ['bench-base#give', 'bench-base#noteOn', 'bench-text#split', 'bench-base#remove']);
+    const scene = m.benchKitsOfWorld({ docs: [], sorts: ['scene'], lang: 'en' });
+    assert.deepEqual(scene.notes, []);
+    assert.deepEqual(scene.toolbox.categories.map((c) => c.id), ['parts', 'group', 'connect', 'beside', 'note']);
+    assert.ok(scene.series.get('E12').includes(2200) && scene.series.get('E12').includes(2700), 'the series E12 over its decades');
+
+    const foreign = {
+      ref: '@lab/own', kind: 'tools',
+      tools: [{
+        id: 'pick', label: { en: 'Pick', de: 'Wählen', pl: 'Wybierz' }, icon: 'hand', on: ['word'], with: ['word'], when: 'a.count > 0',
+        why: { en: 'Touch a word', de: 'Tippe ein Wort an', pl: 'Dotknij słowa' }, keep: false,
+        ask: [{ name: 'size', label: 'Size', choose: [{ id: 'small', label: 'small' }, { id: 'large', label: 'large' }] }],
+        do: [{ mark: 'a', in: 'size' }], say: 'Picked {size}.', row: 2, layout: { grid: true }
+      }, { id: 'odd', do: [{ jump: 'a' }] }]
+    };
+    const read = m.readBenchKits({ kits: [foreign], lookup: () => null, lang: 'de' });
+    const pick = read.tools.get('lab/own#pick');
+    assert.equal(pick.label, 'Wählen');
+    assert.deepEqual([pick.on, pick.with, pick.when, pick.why, pick.keep, pick.say], [['word'], ['word'], 'a.count > 0', 'Tippe ein Wort an', false, 'Picked {size}.']);
+    assert.deepEqual(pick.do, [{ mark: 'a', in: 'size' }]);
+    assert.ok(codes(read).includes('layoutKey') && read.notes.some((n) => n.name.includes('row')), 'a key about rows is refused with a note');
+    assert.ok(codes(read).includes('unknownStep'), 'a step outside the alphabet is named');
+    assert.equal(read.tools.has('lab/own#odd'), false, 'a tool without a step it can do is left out');
+    ok('reading: the originals, a foreign tool with every key in another language, rows and unknown steps refused');
+  }
+
+  /* -- 2. nearest wins ------------------------------------------------------------------------------------------------------- */
+  {
+    const base = clone(m.original('bench-base'));
+    base.defaults = { ...base.defaults, fit: 0.7, slack: 5 };
+    const world = docsOf(base, clone(m.original('bench-text')));
+    const layers = [
+      { level: 'lab', name: 'lab', defaults: { fit: 0.5, trayMax: 0.3 }, toolbox: { categories: [{ id: 'one', label: 'One', nodes: ['bench-text#find'] }] } },
+      { level: 'worksheet', name: 'sheet', defaults: { fit: 0.45 }, toolbox: 'bench-text' },
+      { level: 'task', name: 'task', defaults: { fit: 0.4 }, toolbox: { categories: [{ id: 'x', nodes: [] }] } }
+    ];
+    const all = m.benchKitsOfWorld({ docs: world, kits: ['bench-text'], layers, lang: 'en' });
+    assert.deepEqual([all.defaults.fit, all.defaults.trayMax, all.defaults.slack], [0.4, 0.3, 5], 'task → lab → world kit, each number by itself');
+    assert.equal(all.toolbox.ref, 'bench-text', 'the worksheet chooses the toolbox over the laboratory');
+    assert.ok(codes(all).includes('taskToolbox'), 'a task cannot change the toolbox');
+    const noTask = m.benchKitsOfWorld({ docs: world, kits: ['bench-text'], layers: layers.slice(0, 2), lang: 'en' });
+    assert.equal(noTask.defaults.fit, 0.45);
+    const labOnly = m.benchKitsOfWorld({ docs: world, kits: ['bench-text'], layers: layers.slice(0, 1), lang: 'en' });
+    assert.deepEqual([labOnly.defaults.fit, labOnly.toolbox.categories.map((c) => c.id)], [0.5, ['one']]);
+    const worldOnly = m.benchKitsOfWorld({ docs: world, kits: ['bench-text'], lang: 'en' });
+    assert.equal(worldOnly.defaults.fit, 0.7);
+    const bad = m.benchKitsOfWorld({ docs: world, kits: ['bench-text'], layers: [{ level: 'lab', name: 'lab', defaults: { fit: 7, wobble: 1 } }], lang: 'en' });
+    assert.ok(codes(bad).includes('badDefault') && codes(bad).includes('unknownDefault') && bad.defaults.fit === 0.7);
+    ok('nearest wins: world kit → laboratory → worksheet → task for every default; the toolbox from the worksheet; a task cannot change it');
+  }
+
+  /* -- 3. circles, five categories, three levels --------------------------------------------------------------------------- */
+  {
+    const a = { ref: 'circle-a', kind: 'tools', extend: 'circle-b', tools: [] };
+    const b = { ref: 'circle-b', kind: 'tools', extend: 'circle-a', tools: [] };
+    const six = { ref: 'six', kind: 'toolbox', categories: ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, nodes: ['bench-base#check'] })) };
+    const deep = { ref: 'deep', kind: 'toolbox', categories: [{ id: 'a', nodes: [{ id: 'g1', nodes: [{ id: 'g2', nodes: [{ id: 'g3', nodes: ['bench-base#check', 'bench-base#all'] }] }] }] }] };
+    const world = docsOf(clone(m.original('bench-base')));
+    const lookup = m.worldKitSource([...world, ...docsOf(a, b, six, deep)], false);
+    assert.ok(codes(m.readBenchKits({ kits: [a], lookup })).includes('circle'));
+    const s6 = m.readBenchKits({ kits: [six], lookup });
+    assert.ok(codes(s6).includes('sixCategories') && s6.toolbox.categories.length === 5);
+    assert.ok(codes(m.readBenchKits({ kits: [deep], lookup })).includes('fourthLevel'));
+    const checked = m.benchKitProblems({ kits: docsOf(a, b, six, deep), world });
+    assert.equal(checked.blocking.length, 3, checked.blocking.join(' | '));
+    assert.ok(checked.blocking.some((x) => x.includes('circle')) && checked.blocking.some((x) => x.includes('five categories')) && checked.blocking.some((x) => x.includes('fourth level')));
+    ok('a circle, a sixth category and a fourth level: noted, and the import stops with a sentence each');
+  }
+
+  /* -- 4. a laboratory only narrows --------------------------------------------------------------------------------------- */
+  {
+    const el = { ...clone(m.original('electronics')), ref: 'el', basedOn: { kit: 'electronics', version: m.original('electronics').version } };
+    const world = docsOf(el, clone(m.original('bench-base')));
+    const lookup = m.worldKitSource(world, false);
+    const drawing = (w) => ({ size: [400, 300], elements: [{ type: 'world' }], world: { kits: ['el'], things: [], ...w } });
+    const changed = m.narrowingProblems(drawing({ extend: [{ kind: 'resistor', model: { equations: ['u = 2*R*i'] } }], rules: { transitions: [{ from: 'a' }] } }), lookup, 'Question 1');
+    assert.equal(changed.length, 2, changed.join(' | '));
+    assert.ok(changed[0].startsWith('Question 1: a laboratory may only narrow the kit el'), changed[0]);
+    assert.deepEqual(m.narrowingProblems(drawing({ extend: [{ kind: 'resistor', label: 'R1', can: { turn: false } }], limit: { battery: { U: { max: 9 } } } }), lookup, 'q'), [], 'words, taking abilities away and limit are allowed');
+    assert.deepEqual(m.narrowingProblems({ world: { kits: ['electronics'], rules: { transitions: [{}] } } }, lookup, 'q'), [], 'an old laboratory naming the app kit directly is not concerned');
+    const merged = m.mergeKits({ kits: [el], parts: true, limit: { battery: { U: { min: 3, max: 9 } }, resistor: { R: { max: 1000 } }, parts: ['battery', 'resistor'] } }).world;
+    const u = merged.kinds.find((k) => k.name === 'battery').props.find((p) => p.name === 'U');
+    assert.deepEqual([u.min, u.max], [3, 9], 'the range of a value is narrowed');
+    assert.deepEqual(merged.parts.map((p) => p.kind), ['battery', 'resistor'], 'only the kinds the limit names stay in the box');
+    assert.ok(merged.parts.find((p) => p.kind === 'resistor').values.every((v) => v <= 1000), 'values above the limit leave the box');
+    const wide = m.mergeKits({ kits: [el], limit: { battery: { U: { max: 99 } } } }).world.kinds.find((k) => k.name === 'battery').props.find((p) => p.name === 'U');
+    assert.equal(wide.max, 24, 'a limit never widens');
+    const imported = m.benchKitProblems({ kits: [], world, drawings: [{ where: 'Question 1', drawing: JSON.stringify(drawing({ actions: [{ name: 'melt' }] })) }] });
+    assert.equal(imported.blocking.length, 1, 'the import refuses it');
+    ok('a laboratory only narrows: changes refused with a sentence (also in the import), words and `limit` allowed, a limit never widens');
+  }
+
+  /* -- 5. take ----------------------------------------------------------------------------------------------------------------- */
+  {
+    const first = m.takeOriginals([{ take: 'bench-text' }, { take: 'electronics' }], []);
+    assert.deepEqual(first.take.map((k) => k.ref), ['bench-base', 'bench-text', 'electronics'], 'what a kit needs comes first');
+    assert.deepEqual(first.take.map((k) => k.basedOn.kit), ['bench-base', 'bench-text', 'electronics']);
+    assert.equal(first.take[1].basedOn.version, m.original('bench-text').version);
+    const again = m.takeOriginals([{ take: 'bench-text' }, { take: 'electronics' }], first.take);
+    assert.deepEqual([again.take.length, again.had], [0, ['bench-text', 'electronics']], 'nothing is doubled');
+    const named = m.takeOriginals([{ take: 'bench-text', as: 'my-text' }], first.take.slice(0, 1));
+    assert.deepEqual(named.take.map((k) => [k.ref, k.basedOn.kit]), [['my-text', 'bench-text']], 'a copy under another name; its base is there already');
+    const warnings = [];
+    const list = m.takeKits([{ take: 'nothing-like-it' }, { ref: 'own', kind: 'tools', tools: [] }], [], warnings);
+    assert.deepEqual([list.length, warnings.length], [1, 1]);
+    assert.ok(warnings[0].includes('nothing-like-it') && warnings[0].includes('bench-base'), warnings[0]);
+    const copy = first.take[1];
+    assert.deepEqual(JSON.stringify(m.readBenchKits({ kits: [copy], lookup: m.worldKitSource(docsOf(...first.take), false) }).toolbox.categories.map((c) => c.id)), JSON.stringify(['find', 'group', 'connect', 'beside', 'note']));
+    ok('take: copies with basedOn and version, needs first, nothing doubled, under another name, an unknown original named');
+  }
+
+  /* -- 6. a newer original ------------------------------------------------------------------------------------------------ */
+  {
+    const old = { ...clone(m.original('bench-text')), basedOn: { kit: 'bench-text', version: '2020-01-01' } };
+    old.tools = old.tools.filter((x) => x.id !== 'split');
+    const newer = m.newerOriginals(docsOf(old));
+    assert.equal(newer.length, 1);
+    assert.deepEqual([newer[0].kit, newer[0].was, newer[0].now], ['bench-text', '2020-01-01', m.original('bench-text').version]);
+    assert.ok(newer[0].changes.some((c) => c.key.includes('split')), JSON.stringify(newer[0].changes.map((c) => c.key)));
+    const checked = m.benchKitProblems({ kits: docsOf(old), world: docsOf(clone(m.original('bench-base'))) });
+    assert.ok(checked.warnings.some((w) => w.includes('2020-01-01') && w.includes('Nothing is taken over')), checked.warnings.join(' | '));
+    assert.equal(old.tools.some((x) => x.id === 'split'), false, 'the copy stays as it is');
+    ok('a newer original is reported with what changed, never taken over');
+  }
+
+  /* -- 7. trials ---------------------------------------------------------------------------------------------------------------- */
+  {
+    const lookup = (n) => m.original(n);
+    m.registerMakers(lookup);
+    const all = ['bench-base', 'bench-text', 'bench-scene'].flatMap((n) => m.runKitTrials(m.original(n), lookup, 'en'));
+    assert.ok(all.length >= 4 && all.every((x) => x.ok !== false), JSON.stringify(all.filter((x) => x.ok === false)));
+    assert.deepEqual([...new Set(all.filter((x) => x.ok === true).map((x) => x.sort))].sort(), ['scene', 'text']);
+    const foreign = {
+      ref: 'trialled', kind: 'tools', extend: 'bench-base', tools: [],
+      trials: [
+        { name: 'two groups', on: 'text', do: [{ tool: 'bench-base#markIn', new: 'who' }, { tool: 'bench-base#markIn', new: 'who' }], expect: 'len(groups()) == 2', undo: true },
+        { name: 'wrong', on: 'text', do: [{ tool: 'bench-base#markIn', new: 'who' }], expect: 'members() == 5' },
+        { name: 'no such tool', on: 'text', do: [{ tool: 'fly' }] }
+      ]
+    };
+    const r = m.runKitTrials(foreign, lookup, 'en');
+    assert.deepEqual(r.map((x) => x.ok), [true, false, false]);
+    assert.equal(r[1].why, 'this did not come out: members() == 5');
+    assert.equal(r[2].why, 'no tool is called fly.');
+    const sceneRun = { ref: 'runs', kinds: [], trials: [{ name: 'a scene', on: { world: { kits: ['electronics'], things: [{ id: 'b', kind: 'battery', x: 50, y: 50 }] } }, seconds: 1, expect: 'b.U > 4' }] };
+    const s = m.runKitTrials(sceneRun, lookup, 'en');
+    assert.deepEqual(s.map((x) => x.ok), [true], JSON.stringify(s));
+    ok('trials: the originals pass on text and scene; a foreign kit\'s failing trial says what did not come out; a scene trial runs');
+  }
+
+  /* -- 8. a change of a world kit, replayed --------------------------------------------------------------------------------- */
+  {
+    const blinker = JSON.parse(await readFile(join(process.cwd(), 'scripts/fixtures/scenes/blinker.json'), 'utf8'));
+    const q = clone(blinker.questions[4]);
+    q.drawing.world.kits = ['el'];
+    const el = { ...clone(m.original('electronics')), ref: 'el', basedOn: { kit: 'electronics', version: '1' } };
+    const lookup = m.worldKitSource(docsOf(el), false);
+    const labs = [{ name: 'Blinker', drawing: q.drawing, sceneTask: q.sceneTask, data: q }, { name: 'Other', drawing: { world: { kits: ['electronics'] } }, sceneTask: q.sceneTask }];
+    const same = m.replayWorld(el, labs, lookup);
+    assert.deepEqual(same.map((x) => [x.lab, x.ok]), [['Blinker', true]], JSON.stringify(same));
+    const changed = clone(el);
+    changed.kinds.find((k) => k.name === 'resistor').model.equations = ['(burnt ? i - u/1e9 : u - 10*R*i) = 0'];
+    const broken = m.replayWorld(changed, labs, lookup);
+    assert.deepEqual(broken.map((x) => [x.lab, x.ok]), [['Blinker', false]]);
+    assert.ok(broken[0].why.length > 0, 'it says why');
+    ok('a change of a world kit: the laboratory that uses it is run again — the copy as it was solves, the changed one is named');
+  }
+
+  /* -- 9. the import check end to end --------------------------------------------------------------------------------------- */
+  {
+    const doc = {
+      format: 'recreatio.cogita.course', version: 1,
+      kits: [{ take: 'bench-text' }, { take: 'bench-text' }, { ref: '@lab/box', kind: 'toolbox', extend: 'bench-text', categories: [] }],
+      worksheets: [{ ref: '@ws/one', name: 'One', use: '@lab/nowhere', params: {} }]
+    };
+    const r = await m.checkImport('knowledge-base', doc, {});
+    const texts = r.messages.map((x) => `${x.level}: ${x.text}`);
+    assert.equal(r.ok, false, texts.join('\n'));
+    assert.ok(texts.some((x) => x.startsWith('error: Worksheet') && x.includes('lab/nowhere')), texts.join('\n'));
+    assert.ok(texts.some((x) => x.includes('bench-text is already in this world')), 'the same original twice is taken once');
+    const good = await m.checkImport('knowledge-base', { format: 'recreatio.cogita.course', version: 1, kits: [{ take: 'bench-text' }] }, {});
+    const goodTexts = good.messages.map((x) => `${x.level}: ${x.text}`);
+    assert.equal(good.messages.filter((x) => x.level === 'error').length, 0, goodTexts.join('\n'));
+    assert.ok(good.changes.join(' ').length > 0, 'the copies are planned');
+    ok('the import check: take once, an unknown lab stops the import, the originals pass');
+  }
+
+  console.log(`\napp-bench-kits-check: ${passed} passed`);
+} finally {
+  await rm(workspace, { recursive: true, force: true });
+}

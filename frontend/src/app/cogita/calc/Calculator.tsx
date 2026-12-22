@@ -192,7 +192,7 @@ function AnswerSlot() {
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); a.submit?.(); } else if (e.key === 'Escape') { e.preventDefault(); calcHub.cursorTo('draft'); } e.stopPropagation(); }} />
         {a.unit !== '' && <span className="calc-unit">{a.unit}</span>}
       </span>
-      {a.submit !== null && !a.locked && <button type="button" className="wk-btn wk-btn-small calc-check" onClick={() => a.submit?.()}>{t('calculator.check')}</button>}
+      {a.submit !== null && !a.locked && <button type="button" className="wk-btn wk-btn-small calc-check" onClick={() => a.submit?.()}>{t('calculator.checkAnswer')}</button>}
     </div>
   );
 }
@@ -268,7 +268,7 @@ export function CalcDock({ inSlot = false }: { inSlot?: boolean }) {
           <button type="button" className="calc-tool calc-close" onClick={() => calcHub.close()} aria-label={t('calculator.close')} title={t('calculator.close')}><CalcIcon />×</button>
         </div>
         {v.keysShown && <Keypad />}
-        <DragOverlay dropAnimation={null}>
+        <DragOverlay dropAnimation={null} className="calc-overlay">
           {liftedLine != null ? <span className="calc-chip is-lifted">{fmtValue(v.results.get(liftedLine.id)?.value ?? null, t.lang)}</span> : null}
         </DragOverlay>
       </DndContext>

@@ -1,0 +1,395 @@
+/**
+ * 2026-12-22 — THE TEXT AS AN OBJECT OF THE WORKBENCH (WORKBENCH-ORDER.md §6.5, §6.6, §8; ledger G1–G4, G6–G8, K9, S2/S3 for texts),
+ * without a browser and without a database:
+ *   1. overlap: old kits keep cutting back; a kit with "overlap": true lets groups lie over each other; a group over itself merges
+ *      (links and stones follow the merged piece); a learner's group follows its kind of mark (`MarkKind.overlap`);
+ *   2. old states (stored before overlaps) are read as they were; the author's categories are prepared groups;
+ *   3. the rule presets as expressions give the same words as the engine before (pinned at af4dd6d) on random states;
+ *      a layer with its own expression ("words");
+ *   4. the object: kinds at a place, options (kit → category → mark kind), properties, every step (mark with fields, connect across
+ *      two objects over one run, remove — also the "give" pair —, write, set a.split / a.words / a field, find by expression and by
+ *      form), undo by snapshot/load, members, valuesAt, env (members(), groups(), alike()), reveal, follow to the other object;
+ *   5. the gestures as pure decisions (`classify`, `pinchStep`, `tapAt`) — every case of G1/G2;
+ *   6. the view drawn (server markup): the three zoom levels (overview without words, reading with every word, close with one verse,
+ *      its handles and notes), letters and lines of two groups on one word, "only this one", found, no inline style.
+ *
+ *   node scripts/app-text-object-check.mjs
+ */
+import { useLocale } from './i18n-node.mjs';
+await useLocale('pl');
+import { build } from 'esbuild';
+import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const workspace = await mkdtemp(join(tmpdir(), 'app-text-object-'));
+const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
+const textDir = join(process.cwd(), 'src/app/pages/motion/text');
+const PINNED = 'af4dd6d2c';
+
+/* the engine as it was before overlaps (pinned): its rule layers are the reference for the presets */
+const oldDir = join(workspace, 'old');
+await mkdir(oldDir);
+for (const f of ['textRun.ts', 'textModel.ts']) {
+  await writeFile(join(oldDir, f), execSync(`git show ${PINNED}:frontend/src/app/pages/motion/text/${f}`, { encoding: 'utf8', maxBuffer: 1 << 24 }));
+}
+const oldPlugin = {
+  name: 'old-text',
+  setup(b) {
+    b.onResolve({ filter: /^\.\.?\// }, (args) => {
+      if (dirname(args.importer) !== oldDir) return undefined;
+      if (args.path === './textModel' || args.path === './textRun') return { path: join(oldDir, `${args.path.slice(2)}.ts`) };
+      const base = resolve(textDir, args.path);
+      for (const ext of ['.ts', '.tsx', '/index.ts']) if (existsSync(base + ext)) return { path: base + ext };
+      return { path: `${base}.ts` };
+    });
+  }
+};
+
+const entry = join(workspace, 'entry.tsx');
+await writeFile(entry, `
+export { readTextKit, readTextWorld, presetWords, TEXT_RULE_PRESETS, TEXT_OPTIONS_DEFAULT } from '${app}pages/motion/text/textModel';
+export { TextRun, readTextState } from '${app}pages/motion/text/textRun';
+export { textKitProblems } from '${app}pages/motion/text/textCheck';
+export { TextObject, tapAt, otherEnd, takesWords, readTextAt } from '${app}pages/motion/text/textBench';
+export { classify, pinchStep, GESTURE } from '${app}pages/motion/text/textGestures';
+export { groupTone, ownColours } from '${app}pages/motion/text/textWords';
+export { textObject, textObjects } from '${app}pages/motion/bench/objects/textObject';
+export { TextView } from '${app}pages/motion/text/TextView';
+export { makeRecord, isRecord } from '${app}pages/motion/expr';
+export { TextRun as OldRun } from '${oldDir.replace(/\\/g, '/')}/textRun';
+export { readTextWorld as oldWorld } from '${oldDir.replace(/\\/g, '/')}/textModel';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+export const html = (C, props) => renderToStaticMarkup(createElement(C, props));
+`);
+await build({
+  entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', nodePaths: [join(process.cwd(), 'node_modules')],
+  banner: { js: "import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);" },
+  outfile: join(workspace, 'entry.mjs'), plugins: [oldPlugin],
+  define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }, loader: { '.css': 'empty' }, logLevel: 'error'
+});
+
+globalThis.BroadcastChannel = undefined;
+let passed = 0;
+const ok = (label) => { passed += 1; console.log(`ok   ${label}`); };
+const seeded = (seed) => { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
+
+try {
+  const m = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
+  const F = JSON.parse(await readFile(join(process.cwd(), 'scripts/fixtures/text-lab.json'), 'utf8'));
+  const kit = F.kits[0];
+  const texts = F.questions[0].drawing.world.texts;
+  const world = (k, more = {}) => m.readTextWorld({ textKit: k, texts, ...more });
+  const segsOf = (r) => r.state().segs.map((g) => `${g.cat ?? '-'}:${g.t}${g.a}-${g.b}`).join(' ');
+
+  /* -- 1. overlap -------------------------------------------------------------------------------------------------------- */
+  {
+    const old = new m.TextRun(world(kit));
+    old.mark('lk', 0, 3, 'act'); old.mark('lk', 2, 5, 'quote');
+    assert.equal(segsOf(old), 'act:lk0-1 quote:lk2-5', 'an old kit (no "overlap") cuts the other piece back, as before');
+    const k2 = { ...kit, overlap: true };
+    assert.deepEqual(m.textKitProblems(k2), [], 'overlap: true is a clean kit');
+    assert.ok(m.textKitProblems({ ...kit, overlap: 'yes' }).some((p) => p.includes('overlap')), 'overlap must be true or false');
+    const r = new m.TextRun(world(k2));
+    const a = r.mark('lk', 0, 3, 'act');
+    const q = r.mark('lk', 2, 5, 'quote');
+    assert.equal(segsOf(r), 'act:lk0-3 quote:lk2-5', 'two groups lie over each other');
+    assert.deepEqual(r.segsAt('lk', 2).map((g) => g.cat), ['act', 'quote']);
+    const end = r.mark('iz', 0, 2, null);
+    r.link(q, end, 'citation');
+    const a2 = r.mark('lk', 3, 7, 'act');
+    assert.equal(a2, a, 'a group over itself becomes one piece (the first keeps its id)');
+    assert.equal(segsOf(r).split(' ').filter((s) => s.startsWith('act')).join(' '), 'act:lk0-7');
+    const b = r.mark('lk', 9, 10, 'quote');
+    r.link(b, end, 'mirror');
+    assert.ok(r.resize(b, 4, 10), 'a piece pulled over a piece of its own group');
+    const qs = r.state().segs.filter((g) => g.cat === 'quote');
+    assert.equal(qs.length, 1, 'merged');
+    assert.deepEqual(r.state().links.map((l) => [l.kind, l.a === qs[0].id || l.b === qs[0].id]), [['citation', true], ['mirror', true]], 'links follow the merged piece');
+    /* the null piece (a link's end) lies over a group that allows it */
+    const n0 = r.mark('lk', 1, 1, null);
+    assert.ok(n0 !== null && r.segsAt('lk', 1).length === 2);
+    /* a learner's group follows its kind of mark */
+    const g = new m.TextRun(world(kit));
+    g.setOverlap((cat) => cat === 'free');
+    g.setGroups(() => [{ id: 'free', name: 'Wolne', letter: 'W', kind: 'm' }, { id: 'tight', name: 'Ciasne', letter: 'C', kind: 'n' }]);
+    g.mark('lk', 0, 4, 'free'); g.mark('lk', 3, 6, 'tight');
+    assert.equal(segsOf(g), 'free:lk0-2 tight:lk3-6', 'a group whose kind says "overlap": false cuts back');
+    g.mark('lk', 5, 8, 'free');
+    assert.equal(segsOf(g), 'free:lk0-2 tight:lk3-4 free:lk5-8', 'the other one cuts back too where the one under it may not be overlapped');
+    ok('overlap: old kits cut back; "overlap": true lets groups overlap; a group over itself merges, links follow; learner groups follow their kind');
+  }
+
+  /* -- 2. old states, prepared groups ------------------------------------------------------------------------------------- */
+  {
+    const r = new m.TextRun(world(kit));
+    const stored = { segs: [{ id: 's1', t: 'lk', a: 0, b: 2, cat: 'act', note: '' }, { id: 's2', t: 'lk', a: 3, b: 5, cat: 'quote', note: 'x' }, { id: 's3', t: 'iz', a: 0, b: 1, cat: null, note: '' }],
+      links: [{ id: 'l1', kind: 'citation', a: 's2', b: 's3', n: 1 }], builds: {}, layers: ['repeat'] };
+    r.load(m.readTextState(JSON.parse(JSON.stringify(stored))));
+    assert.deepEqual(JSON.parse(JSON.stringify(r.state())), stored, 'a state stored before overlaps reads back unchanged');
+    const o = m.textObject({ id: 'tx', run: r });
+    assert.deepEqual(o.prepared().map((x) => [x.id, x.name, x.letter, x.prepared]), [['act', 'Czynność', 'A', true], ['quote', 'Cytat', 'C', true], ['hear', 'Słuchacze', 'S', true]]);
+    assert.deepEqual(o.members().map((x) => [x.group, x.at.at.mark, x.at.at.t, x.at.at.a, x.at.at.b]), [['act', 's1', 'lk', 0, 2], ['quote', 's2', 'lk', 3, 5]]);
+    /* an old kit's layers are presets; a layer may carry its own expression */
+    const k = m.readTextKit({ ...kit, ruleLayers: [...kit.ruleLayers, { id: 'long', words: 'len(it.word) >= 9', show: 'underline' }] });
+    assert.equal(k.layers.find((l) => l.id === 'repeat').words, 'it.repeats >= 2');
+    assert.equal(k.layers.find((l) => l.id === 'shared').words, "any(it.links, it.kind == 'citation' && it.shared)");
+    const rl = new m.TextRun(m.readTextWorld({ textKit: { ...kit, ruleLayers: [{ id: 'long', words: 'len(it.word) >= 9', show: 'underline' }] }, texts }));
+    const long = rl.layerWords('long').map((h) => rl.text(h.t).verses.flatMap((v) => v.spans.map(([x, y]) => v.text.slice(x, y)))[h.w]);
+    assert.ok(long.length > 0 && long.every((w) => w.length >= 9), `own expression: ${long.join(' ')}`);
+    assert.ok(m.textKitProblems({ ...kit, ruleLayers: [{ id: 'bad', words: 'it.word ==' }] }).some((p) => p.includes('bad')), 'a layer expression that does not compile is named');
+    assert.ok(m.textKitProblems({ ...kit, ruleLayers: [{ id: 'who', words: 'a.form == it.form' }] }).some((p) => p.includes('"a"') || p.includes('„a”')), 'a layer reading another name is named');
+    ok('old states read unchanged; kit categories are prepared groups; layers: presets and own expressions, their mistakes named');
+  }
+
+  /* -- 3. presets = the engine before ------------------------------------------------------------------------------------ */
+  {
+    const rnd = seeded(20261222);
+    const oldW = m.oldWorld({ textKit: kit, texts });
+    const newW = world(kit);
+    const kitBy = { ...kit, ruleLayers: kit.ruleLayers.map((l) => ({ ...l, id: `${l.id}F`, by: 'form' })).concat(kit.ruleLayers.map((l) => ({ ...l, of: undefined, id: `${l.id}Any` }))) };
+    const oldB = m.oldWorld({ textKit: kitBy, texts });
+    const newB = world(kitBy);
+    let compared = 0;
+    for (let round = 0; round < 60; round += 1) {
+      const pairs = [[new m.OldRun(oldW), new m.TextRun(newW)], [new m.OldRun(oldB), new m.TextRun(newB)]];
+      for (const [o, n] of pairs) {
+        const ids = [];
+        for (let k = 0; k < 6; k += 1) {
+          const t = texts[Math.floor(rnd() * texts.length)];
+          const words = n.text(t.id).words;
+          const a = Math.floor(rnd() * words); const b = Math.min(words - 1, a + Math.floor(rnd() * 6));
+          const cat = [null, 'act', 'quote'][Math.floor(rnd() * 3)];
+          const x = o.mark(t.id, a, b, cat); const y = n.mark(t.id, a, b, cat);
+          assert.equal(x, y, 'the same pieces (a kit without overlap behaves as before)');
+          if (x !== null) ids.push(x);
+        }
+        for (let k = 0; k + 1 < ids.length; k += 2) {
+          const kind = rnd() < 0.7 ? 'citation' : 'mirror';
+          assert.equal(o.link(ids[k], ids[k + 1], kind), n.link(ids[k], ids[k + 1], kind));
+        }
+        assert.deepEqual(JSON.parse(JSON.stringify(n.state())), JSON.parse(JSON.stringify(o.state())));
+        for (const l of n.world.kit.layers) {
+          assert.deepEqual(n.layerWords(l.id).map((h) => `${h.t}${h.w}`), o.layerWords(l.id).map((h) => `${h.t}${h.w}`), `layer ${l.id} (${l.words}) round ${round}`);
+          compared += 1;
+        }
+        for (const l of n.state().links) assert.equal(n.sharedOf(l.id), o.sharedOf(l.id));
+      }
+    }
+    ok(`presets as expressions = the engine of ${PINNED} on 120 random states (${compared} layer results, by headword and as written, with and without "of")`);
+  }
+
+  /* -- 4. the object ---------------------------------------------------------------------------------------------------- */
+  const groups = [
+    { id: 'g1', kind: 'bench-base#group', name: 'Ubodzy', color: 'v2', letter: 'U' },
+    { id: 'g2', kind: 'bench-base#group', name: 'Wolność', color: '#aa3377', letter: 'W' },
+    { id: 'g3', kind: 'strict', name: 'Ścisła', color: 'warn', letter: 'Ś' }
+  ];
+  const marks = new Map([
+    ['bench-base#group', { ref: 'bench-base', id: 'group', label: 'Grupa', takes: ['word', 'phrase', 'verse'], look: {}, named: 'learner', overlap: true, max: 12, fields: [], options: ['give', 'noteOn', 'remove'] }],
+    ['strict', { ref: 'x', id: 'strict', label: 'Ścisła', takes: ['word'], look: {}, named: 'learner', overlap: false, max: 12, fields: [], options: ['remove'] }]
+  ]);
+  const run = new m.TextRun(world(kit));
+  const [L, I, I58] = m.textObjects(run, { prefix: 'tx', groups: () => groups, marks });
+  assert.deepEqual([L.id, I.id, I58.id], ['tx:lk', 'tx:iz', 'tx:iz58']);
+  assert.ok(L.View === m.TextView, 'its view');
+  const A = (o, at) => ({ object: o.id, at });
+  const verse = run.text('lk').verses[2];
+  {
+    assert.deepEqual(L.kindsAt(A(L, { t: 'lk', a: 3, b: 3 })), ['word']);
+    assert.deepEqual(L.kindsAt(A(L, { t: 'lk', a: 3, b: 5 })), ['phrase']);
+    assert.deepEqual(L.kindsAt(A(L, { t: 'lk', a: verse.start, b: verse.start + verse.spans.length - 1 })), ['verse', 'phrase']);
+    assert.deepEqual(L.kindsAt(A(L, { t: 'lk', a: 0, b: 99999 })), []);
+    assert.deepEqual(L.options(A(L, { t: 'lk', a: 3, b: 3 })), ['markIn', 'same', 'noteOn'], 'a word: the defaults');
+    /* mark with fields */
+    assert.ok(L.perform({ mark: 'a', in: 'who', fields: { why: "'ubodzy'" } }, { a: [A(L, { t: 'lk', a: 3, b: 5 })], who: 'g1' }));
+    const s = run.state().segs.find((g) => g.cat === 'g1');
+    assert.deepEqual(s.fields, { why: 'ubodzy' });
+    assert.deepEqual(L.kindsAt(A(L, { mark: s.id })), ['mark', 'bench-base#group']);
+    assert.deepEqual(L.options(A(L, { mark: s.id })), ['give', 'noteOn', 'remove'], 'a mark: the options of its kind of mark');
+    assert.deepEqual(L.valuesAt(A(L, { mark: s.id })).from, 3);
+    assert.equal(L.valuesAt(A(L, { mark: s.id })).words, 3);
+    assert.deepEqual(L.members().map((x) => [x.group, x.at.at.a, x.at.at.b, x.fields?.why]), [['g1', 3, 5, 'ubodzy']]);
+    /* overlap by the kind of mark: g1 and g2 overlap; g3 (overlap false) cuts back */
+    assert.ok(L.perform({ mark: 'a', in: 'who' }, { a: [A(L, { t: 'lk', a: 4, b: 7 })], who: 'g2' }));
+    assert.deepEqual(run.segsAt('lk', 4).map((g) => g.cat).sort(), ['g1', 'g2']);
+    const snap = L.snapshot();
+    assert.ok(L.perform({ mark: 'a', in: 'who' }, { a: [A(L, { t: 'lk', a: 5, b: 5 })], who: 'g3' }));
+    assert.deepEqual(run.segsAt('lk', 5).map((g) => g.cat), ['g3'], 'a strict group lies alone');
+    L.load(snap);
+    assert.deepEqual(run.segsAt('lk', 5).map((g) => g.cat).sort(), ['g1', 'g2'], 'undo by snapshot/load');
+    /* properties, words */
+    const props = L.properties(A(L, { mark: s.id }));
+    assert.equal(props[0].label, 'Ubodzy');
+    assert.ok(L.words(A(L, { mark: s.id })).startsWith('Łk 4,16'));
+    /* connect across two objects over one run; follow */
+    const before = run.state().links.length;
+    assert.ok(L.perform({ connect: ['a', 'b'], as: 'kind' }, { a: [A(L, { mark: s.id })], b: [A(I, { t: 'iz', a: 0, b: 2 })], kind: 'citation' }));
+    assert.equal(run.state().links.length, before + 1);
+    const link = run.state().links.at(-1);
+    const other = m.otherEnd(L, link.id, s.id);
+    assert.equal(other.object, 'tx:iz', 'the other end lies in the other object');
+    let seen = null;
+    const stop = I.onReveal((x) => { seen = x; });
+    I.reveal(other);
+    assert.equal(seen?.kind, 'mark');
+    stop();
+    assert.deepEqual(L.kindsAt(A(L, { link: link.id })), ['link', 'citation']);
+    assert.deepEqual(L.options(A(L, { link: link.id })), ['remove']);
+    /* write */
+    assert.ok(L.perform({ write: 'a', text: 'note' }, { a: [A(L, { mark: s.id })], note: 'ubodzy = cel' }));
+    assert.equal(run.seg(s.id).note, 'ubodzy = cel');
+    /* set: a.words by expression, a.split by a place, a field */
+    assert.ok(L.perform({ set: { 'a.words': '[a.from, a.to + 1]' } }, { a: [A(L, { mark: s.id })] }));
+    assert.deepEqual([run.seg(s.id).a, run.seg(s.id).b], [3, 6]);
+    assert.ok(L.perform({ set: { 'a.split': 'at' } }, { a: [A(L, { mark: s.id })], at: [A(L, { t: 'lk', a: 5, b: 5 })] }));
+    assert.deepEqual(run.state().segs.filter((g) => g.cat === 'g1').map((g) => [g.a, g.b]), [[3, 4], [5, 6]]);
+    assert.ok(L.perform({ set: { 'a.sure': "'tak'" } }, { a: [A(L, { mark: s.id })] }));
+    assert.equal(run.seg(s.id).fields.sure, 'tak');
+    /* remove: words out of the groups, a link, a whole group */
+    assert.ok(L.perform({ remove: 'a' }, { a: [A(L, { link: link.id })] }));
+    assert.equal(run.state().links.length, before);
+    assert.ok(L.perform({ remove: 'a' }, { a: [A(L, { group: 'g2' })] }));
+    assert.equal(run.state().segs.filter((g) => g.cat === 'g2').length, 0);
+    ok('object: kinds, options (default, kind of mark, link), mark with fields, overlap by kind, snapshot/load, connect across objects, follow, write, set, remove');
+  }
+  {
+    /* "give": mark into the other group, then remove from this one — with overlap (a twin takes over) and without (recoloured) */
+    const r = new m.TextRun(world(kit));
+    const [o] = m.textObjects(r, { prefix: 'g', apart: false, groups: () => groups, marks });
+    const s = r.mark('lk', 10, 12, 'g1');
+    const e = r.mark('iz', 0, 1, null);
+    r.link(s, e, 'citation');
+    const give = [{ mark: 'a', in: 'who' }, { remove: 'a' }];
+    const names = { a: [{ object: o.id, at: { mark: s, g: 'g1' } }], who: 'g2' };
+    for (const step of give) assert.ok(o.perform(step, names));
+    assert.deepEqual(r.state().segs.filter((g) => g.t === 'lk').map((g) => [g.cat, g.a, g.b]), [['g2', 10, 12]], 'given: only the other group');
+    const twin = r.state().segs.find((g) => g.cat === 'g2');
+    assert.ok(r.state().links.some((l) => l.a === twin.id || l.b === twin.id), 'the link went over to it');
+    const r2 = new m.TextRun(world(kit));
+    const [o2] = m.textObjects(r2, { prefix: 'h', apart: false });
+    const s2 = r2.mark('lk', 10, 12, 'act');
+    for (const step of give) assert.ok(o2.perform(step, { a: [{ object: o2.id, at: { mark: s2, g: 'act' } }], who: 'quote' }));
+    assert.deepEqual(r2.state().segs.map((g) => [g.id, g.cat]), [[s2, 'quote']], 'an old kit: the piece is recoloured, the remove leaves it');
+    ok('give = mark into the other group + remove: a twin takes the links (overlap), or the piece is recoloured (old kits)');
+  }
+  {
+    /* find */
+    const r = new m.TextRun(world(kit));
+    const [o] = m.textObjects(r, { prefix: 'f', apart: false });
+    const at = (x) => x.at;
+    const ksiege = o.find('księgę').map(at);
+    assert.equal(ksiege.length, 3, `"księgę" three times: ${JSON.stringify(ksiege)}`);
+    assert.deepEqual(o.find('ksi').map(at).length >= 3, true, 'a beginning of one word');
+    const phrase = o.find('rok łaski');
+    assert.ok(phrase.length === 2 && phrase.every((x) => x.at.b - x.at.a === 1) && new Set(phrase.map((x) => x.at.t)).size === 2, 'a phrase gives ranges (Łk 4,19 and Iz 61,2)');
+    const w0 = ksiege[0];
+    const same = o.find('it.form == a.form', { a: [{ object: o.id, at: w0 }] });
+    assert.equal(same.length, 3, 'an expression over it and a');
+    assert.equal(o.find("contains(lower(it.word), lower(q))", { q: 'KSIĘ' }).length >= 3, true, 'the find tool of bench-text');
+    const all = r.world.texts.reduce((n, t) => n + t.words, 0);
+    assert.equal(o.find('1').length, all, '"1" finds every place');
+    assert.deepEqual(o.find('   '), []);
+    /* env: the language of goals sees groups and members */
+    o.learn(groups);
+    r.mark('lk', 0, 2, 'g1');
+    const env = o.env({ groups, members: o.members() });
+    const fn = env.functions;
+    assert.ok(fn.has('members') && fn.has('groups') && fn.has('alike'));
+    const e = r.compileOver("count(members('g1')) == 1 && any(groups(), it.name == 'Ubodzy' && it.members == 1)");
+    assert.ok(!('error' in e), JSON.stringify(e));
+    assert.equal(e.run(env.names), 1);
+    ok('find: by form, by beginning, a phrase, an expression over it and a, "1"; env: members(), groups(), alike()');
+  }
+
+  /* -- 5. gestures ------------------------------------------------------------------------------------------------------- */
+  {
+    const P = (kind, pts, o = {}) => m.classify({ kind, fingers: o.fingers ?? 1, points: pts.map(([x, y, t]) => ({ x, y, t })), ended: o.ended ?? false, marking: o.marking ?? false });
+    assert.equal(P('touch', [[0, 0, 0], [30, 2, 40]], { marking: true }), 'mark', 'a tool that marks: sideways marks');
+    assert.equal(P('touch', [[0, 0, 0], [3, 30, 40]], { marking: true }), 'scroll', 'a tool that marks: up or down scrolls');
+    assert.equal(P('touch', [[0, 0, 0], [30, 2, 40]]), 'scroll', 'without a tool a finger scrolls');
+    assert.equal(P('mouse', [[0, 0, 0], [30, 2, 40]]), 'range', 'without a tool a mouse takes a range');
+    assert.equal(P('mouse', [[0, 0, 0], [30, 30, 40]], { marking: true }), 'mark');
+    assert.equal(P('touch', [[0, 0, 0], [30, 2, 40]], { fingers: 2, marking: true }), 'zoom', 'two fingers always zoom and scroll');
+    assert.equal(P('touch', [[0, 0, 0], [2, 1, 120]], { ended: true }), 'tap');
+    assert.equal(P('touch', [[0, 0, 0], [2, 1, 120]]), 'pending');
+    assert.equal(P('touch', [[0, 0, 0], [1, 1, 500]]), 'hold', 'a long press (an extra way)');
+    assert.equal(P('touch', [[0, 0, 0], [1, 1, 450], [3, 40, 500]]), 'hold', 'a finger that rested, then moved: the range follows it');
+    assert.equal(P('mouse', [[0, 0, 0], [1, 1, 900]], { ended: true }), 'tap', 'a mouse never holds');
+    assert.equal(P('touch', [[0, 0, 0], [24, 18, 40]], { marking: true }), 'mark', 'under 40° from the line: still sideways');
+    assert.equal(P('touch', [[0, 0, 0], [20, 20, 40]], { marking: true }), 'scroll');
+    assert.deepEqual([m.pinchStep(100, 140), m.pinchStep(100, 70), m.pinchStep(100, 110), m.pinchStep(0, 50)], [1, -1, 0, 0]);
+    assert.equal(m.takesWords(['word', 'mark']), true);
+    assert.equal(m.takesWords(['mark']), false);
+    /* what a tap takes */
+    const r = new m.TextRun(world({ ...kit, overlap: true }));
+    const s1 = r.mark('lk', 2, 4, 'act');
+    const s2 = r.mark('lk', 3, 6, 'quote');
+    const tap = (w, o) => { const d = m.tapAt(r, 'x', 'lk', w, { takes: null, group: null, selected: [], ...o }); return [d.act, d.at.at.mark ?? `${d.at.at.a}-${d.at.at.b}`]; };
+    assert.deepEqual(tap(0), ['select', '0-0'], 'nothing in hand, a free word: the word is chosen');
+    assert.deepEqual(tap(3), ['select', s1], 'nothing in hand, a marked word: its piece');
+    assert.deepEqual(tap(3, { selected: [{ object: 'x', at: { mark: s1 } }] }), ['select', s2], 'a tap again: the next piece');
+    assert.deepEqual(tap(3, { selected: [{ object: 'x', at: { mark: s2 } }] }), ['select', '3-3'], 'then the word itself');
+    assert.deepEqual(tap(3, { takes: ['word', 'phrase'], group: 'quote' }), ['select', s2], 'with a group in hand a word of that group chooses its piece');
+    assert.deepEqual(tap(1, { takes: ['word', 'phrase'], group: 'quote' }), ['apply', '1-1'], 'otherwise the tool takes the word');
+    assert.deepEqual(tap(2, { takes: ['mark'] }), ['apply', s1], 'a tool on marks takes the piece');
+    assert.deepEqual(tap(0, { takes: ['mark'] }), ['apply', '0-0'], 'no piece: the word (the bench says why not)');
+    const rv = new m.TextRun(world({ ...kit, unit: 'verse' }));
+    const v0 = rv.text('lk').verses[0];
+    assert.deepEqual(m.tapAt(rv, 'x', 'lk', 2, { takes: ['verse'], group: null, selected: [] }).at.at, { t: 'lk', a: 0, b: v0.spans.length - 1 }, 'a kit by verses: a tap takes the verse');
+    ok('gestures: sideways marks / up-down scrolls with a tool, a finger scrolls / a mouse ranges without, two fingers zoom, tap, hold; what a tap takes');
+  }
+
+  /* -- 6. the view ------------------------------------------------------------------------------------------------------- */
+  {
+    const r = new m.TextRun(world({ ...kit, overlap: true }));
+    const [o, oi] = m.textObjects(r, { prefix: 'v', groups: () => groups, marks });
+    const s1 = r.mark('lk', 2, 6, 'g1');
+    const s2 = r.mark('lk', 4, 9, 'g2');
+    r.note(s1, 'Notatka próbna');
+    const end = r.mark('iz', 0, 1, null);
+    r.link(s2, end, 'citation');
+    const view = (z, more = {}) => ({ groups, members: o.members(), only: null, found: [], zoom: z, layers: [], ghost: null, ...more });
+    const draw = (z, more = {}, props = {}) => m.html(m.TextView, { object: o, view: view(z, more), hand: null, selected: [], locked: false, onApply() {}, onSelect() {}, onDirect() {}, size: { width: 390, height: 600 }, ...props });
+    const words = r.text('lk').words;
+    const reading = draw(1);
+    assert.equal((reading.match(/data-w="/g) ?? []).length, words, 'reading: every word');
+    assert.ok(reading.includes('is-zoom-1'));
+    assert.ok(/tx-letter tx-v2[^>]*>U</.test(reading) && /tx-letter tx-c1[^>]*>W</.test(reading), 'both letters, in their colours (own colour as --txc-1)');
+    assert.ok(reading.includes('is-lane-1'), 'the second group on a lower line');
+    assert.ok(/is-line-solid/.test(reading) && /is-line-double/.test(reading), 'two lines of their own kinds');
+    assert.ok(/data-link="[^"]+" data-from="/.test(reading), 'a link number');
+    assert.ok(!/style="/.test(reading), 'no inline style');
+    const over = draw(0);
+    assert.equal((over.match(/data-w="/g) ?? []).length, 0, 'overview: no words');
+    assert.equal((over.match(/class="txo-row"/g) ?? []).length, r.text('lk').verses.length, 'overview: a row per verse');
+    assert.ok(/txo-cell is-on tx-v2/.test(over) && /is-more/.test(over), 'colour bands, two groups marked');
+    const close = draw(2, {}, { selected: [{ object: o.id, at: { mark: s1 } }] });
+    assert.equal((close.match(/class="tx-v"/g) ?? []).length, 1, 'close: one verse');
+    assert.ok(close.includes('Notatka próbna') && close.includes('txo-piece'), 'close: the pieces and their notes');
+    assert.ok((close.match(/data-hseg="/g) ?? []).length >= 4, 'close: the handles of the pieces');
+    const only = draw(1, { only: 'g1' });
+    assert.ok(only.includes('is-only') && only.includes('is-shown'), 'only this one');
+    const found = draw(1, { found: o.find('księgę') });
+    assert.equal((found.match(/is-found/g) ?? []).length, 3, 'found, marked');
+    assert.ok(/txo-found/.test(found) && found.includes('1 z 3'), 'found: the jump');
+    const marking = draw(1, {}, { hand: { tool: { id: 't', on: ['word'] }, takes: ['word', 'phrase'], group: groups[0] } });
+    assert.ok(marking.includes('is-marking'));
+    const iz = m.html(m.TextView, { object: oi, view: view(1), hand: null, selected: [], locked: true, onApply() {}, onSelect() {}, size: { width: 390, height: 600 } });
+    assert.equal((iz.match(/data-w="/g) ?? []).length, r.text('iz').words, 'the other object: its own text only');
+    assert.ok(!iz.includes('data-vn'), 'locked: no verse buttons');
+    assert.equal(m.groupTone('#aa3377', 1, m.ownColours(['v1', '#aa3377'])), 'c1');
+    assert.equal(m.groupTone('v4', 0, []), 'v4');
+    assert.equal(m.groupTone('accent', 0, []), 'accent');
+    ok('view: reading (every word, two letters and lines), overview (bands, no words), close (one verse, handles, notes), only, found, hand');
+  }
+
+  console.log(`\napp-text-object-check: ${passed} checks passed`);
+} finally {
+  await rm(workspace, { recursive: true, force: true });
+}

@@ -127,6 +127,16 @@ export interface CalcField {
   readonly linked: number | null;
 }
 
+/** The button with the dock beside it (drawn by whichever registrant owns it now). */
+function withDock(button: ReactNode, id: string): ReactNode {
+  return (
+    <>
+      {button}
+      <DockHere id={id} />
+    </>
+  );
+}
+
 export function useCalcField(o: CalcFieldOptions): CalcField {
   const layers = useContext(ScopeContext);
   const id = `f-${useId()}`;
@@ -155,14 +165,14 @@ export function useCalcField(o: CalcFieldOptions): CalcField {
   const openNow = v.open && v.active?.id === id;
   const button = shown ? (
     <button type="button" className={`calc-open${openNow ? ' is-on' : ''}`} data-calc-open="" aria-pressed={openNow}
-      title={t('calculator.open')} aria-label={t('calculator.open')} disabled={false}
+      title={t('calculator.open')} aria-label={t('calculator.open')}
       onClick={() => (openNow ? calcHub.close() : calcHub.open(id))}>
       <CalcIcon /><span className="calc-open-word">{t('calculator.button')}</span>
     </button>
   ) : null;
   return {
     on, decision, linked, cut,
-    button: on ? <>{button}<DockHere id={id} /></> : null,
+    button: on ? withDock(button, id) : null,
     input: on ? { 'data-calc-drop': 'field', 'data-field': id, onFocus: () => calcHub.activate(id) } : {}
   };
 }
@@ -216,25 +226,29 @@ export function CalcValue({ value, unit, children }: { value: number; unit?: str
       <span className="calc-value is-live" onClick={() => { calcHub.open(); calcHub.tap({ value }); }} title={t('calculator.takeValue')}>
         <ValueChip id={id}>{shown}</ValueChip>
       </span>
-      <DragOverlay dropAnimation={null}><span className="calc-chip is-lifted">{shown}</span></DragOverlay>
+      <DragOverlay dropAnimation={null} className="calc-overlay"><span className="calc-chip is-lifted">{shown}</span></DragOverlay>
     </DndContext>
   );
 }
 
-/** THE WAY BESIDE THE SOLUTION: the lines that led to the answer of this question, as they were when it was checked. */
+/** THE WAY BESIDE THE SOLUTION: the lines that led to the answer of this question (each of its gaps: `<key>#<n>`), as they were when it was checked. */
 export function CalcWay({ qkey }: { qkey: string }) {
   const t = useT();
   const v = useCalcHub();
-  const way = v.strip.ways[qkey];
-  if (way === undefined || way.lines.length === 0) return null;
+  const ways = Object.entries(v.strip.ways).filter(([k, w]) => (k === qkey || k.startsWith(`${qkey}#`)) && w.lines.length > 0).sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }));
+  if (ways.length === 0) return null;
   return (
-    <div className="calc-way" data-calc-way={qkey}>
-      <span className="calc-way-head">{t('calculator.way', { n: lineMark(way.n) })}</span>
-      <ol className="calc-way-lines">
-        {way.lines.map((l) => (
-          <li key={l.n} data-calc-way-line={l.n}><span className="calc-n">{lineMark(l.n)}</span> {l.shown} = <strong>{l.value === null ? (l.error ?? '–') : fmtValue(l.value, t.lang)}</strong></li>
-        ))}
-      </ol>
-    </div>
+    <>
+      {ways.map(([k, way]) => (
+        <div key={k} className="calc-way" data-calc-way={k}>
+          <span className="calc-way-head">{t('calculator.way', { n: lineMark(way.n) })}</span>
+          <ol className="calc-way-lines">
+            {way.lines.map((l) => (
+              <li key={l.n} data-calc-way-line={l.n}><span className="calc-n">{lineMark(l.n)}</span> {l.shown} = <strong>{l.value === null ? (l.error ?? '–') : fmtValue(l.value, t.lang)}</strong></li>
+            ))}
+          </ol>
+        </div>
+      ))}
+    </>
   );
 }

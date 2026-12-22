@@ -22,6 +22,7 @@ import { useT } from '../../core/i18n';
 import { TexText } from '../../ui/tex/Tex';
 import { Loading } from '../../ui/Loading';
 import { AnswerInput, answerText, givenText, RichText, Verdict } from '../CardFace';
+import { CalcScope, CalcWay } from '../calc/calcHost';
 import { PromptText } from '../contest/ContestBits';
 import { checkCard } from '../cards';
 import { inScreenOrder, type Card } from '../cardBasics';
@@ -899,7 +900,9 @@ export function LessonPlay({ sessionId, opened, slots, learner, sent, onVote }: 
   /* Eine Frage mit Schlüssel: die Karte zum Beantworten. */
   if (v !== null && v.kind === 'question' && v.q.index === index) {
     const mine = sent.get(index);
+    /* 2026-12-22 (WORKBENCH-ORDER.md §10) — a number slot has the calculator; its lines stay for the whole lesson, on this device. */
     return (
+      <CalcScope level="task" strip={`lesson:${sessionId}`}>
       <LessonFit className="cg-live-screen cg-lesson-student" data={{ 'data-lesson-student': 'question', 'data-lesson-index': index }} watch={`q:${index}:${mine === undefined ? 0 : 1}:${v.reveal === null ? 0 : 1}`}>
         <span className="cg-muted cg-lesson-kicker">{v.q.round > 1 ? t('cogitaLesson.screen.round', { round: v.q.round }) : t('cogitaLesson.screen.vote')}</span>
         {v.q.predict === true && <p className="cg-flow-predict" role="note" data-lesson-predict="">{t('cogitaLearn.words.predictBefore')}</p>}
@@ -920,13 +923,14 @@ export function LessonPlay({ sessionId, opened, slots, learner, sent, onVote }: 
             {mine !== undefined
               ? <AnswerInput card={v.reveal.card} reveal={{ outcome: checkCard(v.reveal.card, mine), given: mine }} onSubmit={() => undefined} autoFocus={false} />
               : <p>{t('cogitaLesson.host.correctIs')} <strong><TexText text={answerText(v.reveal.card)} /></strong></p>}
-            {mine !== undefined && <Verdict card={v.reveal.card} outcome={checkCard(v.reveal.card, mine)} given={mine} />}
+            {mine !== undefined && <Verdict card={v.reveal.card} outcome={checkCard(v.reveal.card, mine)} given={mine} extra={<CalcWay qkey={v.reveal.card.key} />} />}
             <Picked picked={v.reveal.picked} />
             {v.reveal.tally?.heat !== undefined && <LinesHeat card={v.reveal.card} counts={v.reveal.tally.heat} reveal />}
             {v.reveal.tally !== undefined && <TallyBars bars={inScreenOrder(v.reveal.card, v.reveal.tally.bars)} votes={v.reveal.tally.votes} form={v.reveal.card.answer.form} reveal tags={v.reveal.tally.tags} />}
           </section>
         )}
       </LessonFit>
+      </CalcScope>
     );
   }
 

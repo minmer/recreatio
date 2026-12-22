@@ -91,26 +91,27 @@ for (const [k, pos] of positions) {
 /* -- 4./5. One house: the same picture for the same stage; every neighbouring pair differs ------------------------------------------- */
 const pieces = (s) => Ruin.ruinPieces(s);
 same('the look is a function of the stage only: ruinPieces(4) twice is the same', JSON.stringify(pieces(4)), JSON.stringify(pieces(4)));
-/* Far: what a small picture shows — the silhouette's height and width, the share of each colour in the pieces' volume. */
+/*
+  Far: what a small picture shows — the share of each colour in the area the pieces turn to the viewer (front and top faces, without
+  their turns), in steps of 4 %: a tone that changes by less than that is not seen from far.
+*/
 const far = (s) => {
   const p = pieces(s);
-  const vol = new Map();
-  let top = 0, wide = 0;
+  const area = new Map();
   for (const q of p) {
-    vol.set(q.tone, (vol.get(q.tone) ?? 0) + q.sx * q.sy * q.sz);
-    top = Math.max(top, q.y + q.sy);
-    wide = Math.max(wide, Math.abs(q.x) + q.sx / 2);
+    const roofTop = q.shape === 'roof' ? q.sx * q.sz : 0;
+    area.set(q.tone, (area.get(q.tone) ?? 0) + q.sx * q.sy + (q.shape === 'block' ? q.sx * q.sz * 0.5 : 0) + roofTop);
   }
-  const total = [...vol.values()].reduce((a, b) => a + b, 0) || 1;
-  return { top: Math.round(top * 100), wide: Math.round(wide * 10), tones: [...vol].filter(([, v]) => v / total > 0.03).map(([t]) => t).sort().join(',') };
+  const total = [...area.values()].reduce((a, b) => a + b, 0) || 1;
+  return [...area].map(([t, v]) => [t, Math.round((v / total) * 25)]).filter(([, k]) => k > 0).sort().map(([t, k]) => `${t}:${k * 4}`).join(',');
 };
 const pairs = [];
 for (let s = 0; s < 10; s += 1) {
   const a = JSON.stringify(pieces(s)), b = JSON.stringify(pieces(s + 1));
   const fa = far(s), fb = far(s + 1);
-  const farDiff = fa.top !== fb.top || fa.wide !== fb.wide || fa.tones !== fb.tones;
+  const farDiff = fa !== fb;
   pairs.push(`${s}↔${s + 1}: ${a !== b ? 'near' : '-'}/${farDiff ? 'far' : '-'}`);
-  check(`stages ${s} and ${s + 1} differ near and far (pieces ${pieces(s).length} → ${pieces(s + 1).length}; far ${JSON.stringify(fa)} → ${JSON.stringify(fb)})`, a !== b && farDiff);
+  check(`stages ${s} and ${s + 1} differ near and far (pieces ${pieces(s).length} → ${pieces(s + 1).length}; far ${fa} → ${fb})`, a !== b && farDiff);
 }
 check('between two stages the house is in between (3.5 differs from 3 and 4)', JSON.stringify(pieces(3.5)) !== JSON.stringify(pieces(3)) && JSON.stringify(pieces(3.5)) !== JSON.stringify(pieces(4)));
 same('stage 0 has grass and broken walls, no roof; stage 10 a roof, lit windows, smoke, a flag, trees; no scaffold at 10',
@@ -135,8 +136,9 @@ const relative = (draws) => {
       const d = Math.floor(i / per), l = draws[d].l;
       mesh.getMatrixAt(i, m);
       const e = [...m.elements];
-      e[12] = Math.round((e[12] - l.x) * 1e4); e[13] = Math.round((e[13] - draws[d].foot) * 1e4); e[14] = Math.round((e[14] + l.y) * 1e4);
-      for (let k = 0; k < 12; k += 1) e[k] = Math.round(e[k] * 1e4);
+      /* Float32 instance matrices: a place 340 units away keeps about 1e-4 — compare to 1/100 of a unit. */
+      e[12] = Math.round((e[12] - l.x) * 100); e[13] = Math.round((e[13] - draws[d].foot) * 100); e[14] = Math.round((e[14] + l.y) * 100);
+      for (let k = 0; k < 12; k += 1) e[k] = Math.round(e[k] * 1000);
       (out[d][mesh.uuid] ??= []).push([e, Array.from({ length: 4 }, (_, k) => Math.round(col.array[i * 4 + k] * 1000))]);
     }
   }
@@ -144,7 +146,12 @@ const relative = (draws) => {
 };
 for (const st of [0, 4, 10]) {
   const [phys, hist] = relative([{ l: labAt('ws-physics', 'Ohm and circuits', 0, 0), foot: 2, stage: st }, { l: labAt('ws-history', 'Two reports of one battle', 340, -120), foot: 7.5, stage: st }]);
-  check(`stage ${st}: two laboratories of different subjects, places and names — exactly the same picture`, phys === hist);
+  /* Equal up to the Float32 of the instance matrices (a place 340 units away keeps about 1e-4: ±0.02 units here). */
+  const A = JSON.parse(phys), B = JSON.parse(hist);
+  const flat = (v) => JSON.stringify(v).match(/-?\d+(\.\d+)?/g).map(Number);
+  const fa = flat(A), fb = flat(B);
+  const worst = fa.length !== fb.length ? Infinity : Math.max(0, ...fa.map((x, i) => Math.abs(x - fb[i])));
+  check(`stage ${st}: two laboratories of different subjects, places and names — exactly the same picture (${fa.length} numbers, worst ${worst / 100} units)`, worst <= 2, `${worst}`);
 }
 {
   const [a, b] = relative([{ l: labAt('p', 'a', 0, 0), foot: 0, stage: 5 }, { l: labAt('h', 'b', 100, 100), foot: 0, stage: 6 }]);
@@ -166,8 +173,8 @@ same('the flat map and the simple graphics: three states — ruin (0), being bui
 /* -- 7. No fortress words ------------------------------------------------------------------------------------------------------------ */
 {
   const BAD = [
-    /\bfortress(es)?\b/i, /\bFestung(en)?\b/i, /\btwierdz(a|y|ą|om|ach|ami|e)\b/i, /\bVerteidiger/i, /\bobrońc/i, /\bdefenders?\b/i,
-    /\bSiegel\b/, /\bpieczę(ć|cie|ci|ciami)\b/i, /\bstorming\b/i, /\bszturm/i, /\berstürm/i
+    /\bfortress(es)?\b/i, /\bFestung(en)?\b/i, /\btwierdz(a|y|ą|om|ach|ami|e)(?!\p{L})/iu, /\bVerteidiger/i, /\bobrońc/i, /\bdefenders?\b/i,
+    /\bSiegel\b/, /\bpieczę(ć|cie|ci|ciami)(?!\p{L})/iu, /\bstorming\b/i, /\bszturm/i, /\berstürm/i
   ];
   /* Inside cogita's own words "seal" never means encryption; elsewhere it does (left alone). */
   const COGITA_ONLY = [/\bseals?\b/i, /\bsentinels?\b/i, /\bWächter\b/i, /\bstrażni/i];

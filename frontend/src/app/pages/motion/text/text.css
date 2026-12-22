@@ -131,3 +131,75 @@
 .sc-bench.is-land .lv.is-benched .tx.is-columns { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); overflow: visible; padding-block-end: 0; }
 .sc-bench.is-land .lv.is-benched .tx.is-columns .tx-col { display: grid; gap: var(--wk-space-4); align-content: start; min-width: 0; height: var(--sc-obj-h, 60dvh); overflow: hidden auto; overscroll-behavior: contain; padding-inline: var(--wk-space-2); }
 .sc-bench.is-land .lv.is-benched .tx.is-columns .tx-head { margin-inline: 0; padding-inline: 0; }
+
+/* 2026-12-22 — the text on a workbench (TextView.tsx): it fills its place, scrolls up and down only, zooms in three levels */
+.tx-c1 { --tx: var(--txc-1); } .tx-c2 { --tx: var(--txc-2); } .tx-c3 { --tx: var(--txc-3); } .tx-c4 { --tx: var(--txc-4); }
+.tx-c5 { --tx: var(--txc-5); } .tx-c6 { --tx: var(--txc-6); } .tx-c7 { --tx: var(--txc-7); } .tx-c8 { --tx: var(--txc-8); }
+.tx-c9 { --tx: var(--txc-9); } .tx-c10 { --tx: var(--txc-10); } .tx-c11 { --tx: var(--txc-11); } .tx-c12 { --tx: var(--txc-12); }
+.txo { --txo-tap: calc(var(--wk-space-7) - var(--wk-space-1)); position: relative; isolation: isolate; block-size: 100%; box-sizing: border-box; overflow: hidden auto; overscroll-behavior: contain; align-content: start; gap: var(--wk-space-3); padding: var(--wk-space-2) var(--wk-space-4) var(--wk-space-7); }
+.txo:focus-visible { outline-offset: calc(-1 * var(--wk-space-1)); }
+.txo .tx-v { line-height: 2.05; }
+.txo .tx-head { z-index: var(--wk-z-header); }
+/* pieces over each other: the line of a higher lane lies lower, so two groups on one word show two lines */
+.tx-seg.is-lane-1 { padding-block-end: 0.42em; }
+.tx-seg.is-lane-2 { padding-block-end: 0.74em; }
+/* the words being taken: in the colour of the group in hand */
+.tx-w.is-range[class*=' tx-'] { background: color-mix(in srgb, var(--tx) 38%, transparent); box-shadow: inset 0 calc(-1 * var(--wk-space-1) / 2) 0 var(--tx); }
+/* found: a frame of its own (not a colour of a group) */
+.tx-w.is-found { border-radius: var(--wk-radius-xs); outline: 2px dashed var(--wk-warn); outline-offset: 1px; background: var(--wk-warn-soft); }
+/* "only this one": the other groups pale, the words outside them quieter */
+.tx.is-only .tx-seg:not(.is-shown) { background: transparent; border-bottom-color: color-mix(in srgb, var(--tx, var(--wk-line)) 30%, transparent); }
+.tx.is-only .tx-seg:not(.is-shown) > .tx-hold > .tx-letter { opacity: 0.35; }
+.tx.is-only .tx-w { color: var(--wk-ink-2); }
+.tx.is-only .tx-seg.is-shown .tx-w { color: var(--wk-ink); }
+/* a handle lifted by a tap: the next word tapped takes it there */
+.tx-h.is-armed::after { background: var(--wk-warn); transform: scale(1.35); }
+/* a verse number that takes the verse: its finger target is larger than its figure */
+.tx-loc.is-tap { position: relative; cursor: pointer; border-radius: var(--wk-radius-xs); }
+.tx-loc.is-tap::before { content: ''; position: absolute; inset: calc(-1 * var(--wk-space-3)) calc(-1 * var(--wk-space-2)); }
+.tx-loc.is-tap:hover { color: var(--wk-accent); }
+.txo.is-marking { cursor: crosshair; }
+.txo.is-dragging .tx-w { cursor: crosshair; }
+.txo .tx-say { position: sticky; inset-block-end: var(--wk-space-2); z-index: var(--wk-z-header); margin: 0 auto; }
+
+/* the jump between what was found */
+.txo-found { position: sticky; top: 0; z-index: var(--wk-z-header); display: flex; align-items: center; justify-self: center; gap: var(--wk-space-1); width: fit-content; padding: 0 var(--wk-space-1); border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-pill); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); font-size: var(--wk-text-sm); font-weight: 700; }
+.txo-btn { display: inline-grid; place-items: center; flex: none; inline-size: var(--txo-tap); block-size: var(--txo-tap); padding: 0; border: 0; border-radius: var(--wk-radius-pill); background: none; color: var(--wk-ink); cursor: pointer; }
+.txo-btn:hover:not(:disabled) { background: var(--wk-accent-soft); }
+.txo-btn:disabled { opacity: 0.35; cursor: default; }
+.txo-btn:focus-visible, .txo-row:focus-visible, .txo-piece-main:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 1px; }
+
+/* overview: per verse its number, a band of its words in the colours of their groups, and the letters */
+.txo.is-zoom-0 { font-size: var(--wk-text-md); }
+.txo-over { display: grid; gap: calc(var(--wk-space-1) / 2); min-width: 0; }
+.txo-row { display: flex; align-items: center; gap: var(--wk-space-2); inline-size: 100%; min-block-size: var(--txo-tap); padding: var(--wk-space-1); border: 0; border-radius: var(--wk-radius-sm); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.txo-row:hover { background: var(--wk-sunk); }
+.txo-loc { flex: none; min-inline-size: var(--wk-space-6); color: var(--wk-ink-2); font-size: var(--wk-text-xs); font-weight: 700; }
+.txo-cells { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: calc(var(--wk-space-1) / 2); min-width: 0; }
+.txo-cell { inline-size: var(--wk-space-3); block-size: var(--wk-space-3); border-radius: var(--wk-radius-xs); background: var(--wk-line); }
+.txo-cell.is-on { background: var(--tx); }
+.txo-cell.is-on.is-line-dotted, .txo-cell.is-on.is-line-dashed, .txo-cell.is-on.is-line-wavy { background: repeating-linear-gradient(135deg, var(--tx) 0 35%, color-mix(in srgb, var(--tx) 45%, var(--wk-surface)) 35% 50%); }
+.txo-cell.is-on.is-line-double { box-shadow: inset 0 0 0 2px var(--wk-surface); }
+.txo-cell.is-more { box-shadow: inset 0 calc(-1 * var(--wk-space-1)) 0 var(--wk-ink); }
+.txo-cell.is-pale { opacity: 0.3; }
+.txo-cell.is-found { outline: 2px solid var(--wk-warn); outline-offset: 1px; }
+.txo-letters { flex: none; display: inline-flex; gap: calc(var(--wk-space-1) / 2); }
+.txo-letters .tx-letter { margin: 0; }
+
+/* close: one verse, larger, with the handles of all its pieces, and what they hold below */
+.txo.is-zoom-2 .tx-text { font-size: var(--wk-text-xl); }
+.txo.is-zoom-2 .tx-v { line-height: 2.4; }
+.txo-close { display: grid; gap: var(--wk-space-3); min-width: 0; }
+.txo-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-2); border-bottom: 1px solid var(--wk-line); }
+.txo-where { font-size: var(--wk-text-sm); font-weight: 700; color: var(--wk-ink-2); }
+.txo-notes { display: grid; gap: var(--wk-space-2); margin: 0; padding: 0; list-style: none; font-size: var(--wk-text-sm); }
+.txo-none { color: var(--wk-ink-2); }
+.txo-piece { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1); padding: var(--wk-space-1); border: 1px solid var(--wk-line); border-inline-start: var(--wk-space-1) solid var(--tx, var(--wk-line-strong)); border-radius: var(--wk-radius-sm); background: var(--wk-surface); }
+.txo-piece.is-picked { box-shadow: 0 0 0 2px var(--wk-accent); }
+.txo-piece-main { flex: 1 1 12rem; display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1); min-width: 0; min-block-size: var(--txo-tap); padding: 0 var(--wk-space-1); border: 0; border-radius: var(--wk-radius-xs); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.txo-piece-name { font-weight: 700; }
+.txo-piece-words { color: var(--wk-ink-2); overflow-wrap: anywhere; }
+.txo-num { border: 0; cursor: pointer; min-inline-size: var(--txo-tap); block-size: var(--txo-tap); }
+.txo-note, .txo-field { flex: 1 0 100%; margin: 0; padding-inline-start: var(--wk-space-2); overflow-wrap: anywhere; }
+.txo-note .ui-icon { inline-size: 0.9em; block-size: 0.9em; vertical-align: -0.1em; }
+@media (prefers-reduced-motion: reduce) { .tx-h.is-armed::after { transform: none; } }

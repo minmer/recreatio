@@ -1,0 +1,137 @@
+/* i18n-ignore-file — a test fixture: the page of scripts/app-bench-frame-check.mjs. */
+/**
+ * 2026-12-22 — THE FRAME OF THE BENCH, ALONE ON A PAGE: the real controller (`useBench`), the real frame (`Workbench`), the real kits
+ * (`readBenchKits` over the shipped originals) and the real runner (`toolRun.ts`), with two small fake objects (`demoObjects.tsx`).
+ *
+ *   ?lang=pl|en|de   the language
+ *   ?kit=text|scene|program|foreign|from    which toolbox (foreign: a kit of another subject; from: categories that come later)
+ *   ?two=1           a second object shown
+ *   ?tasks=0         no task line
+ */
+import { useMemo, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+
+import { setAppLang } from '../../../src/app/core/i18n';
+import { readBenchKits } from '../../../src/app/pages/motion/bench/benchKits';
+import type { BenchObject, BenchStateV2 } from '../../../src/app/pages/motion/bench/benchTypes';
+import { original } from '../../../src/app/pages/motion/bench/originals';
+import type { TaskLineModel } from '../../../src/app/pages/motion/bench/ui/taskModel';
+import { Workbench } from '../../../src/app/pages/motion/bench/ui/Workbench';
+import { useBench } from '../../../src/app/pages/motion/bench/useBench';
+import { DemoBoard, DemoText } from './demoObjects';
+
+import '../../../src/app/app.css';
+import '../../../src/app/ui/ui.css';
+import './frame.css';
+
+const q = new URLSearchParams(location.search);
+const lang = (q.get('lang') ?? 'pl') as 'pl' | 'en' | 'de';
+const kit = q.get('kit') ?? 'text';
+const two = q.get('two') === '1';
+const withTasks = q.get('tasks') !== '0';
+setAppLang(lang, false);
+
+const L = (en: string, de: string, pl: string) => ({ en, de, pl });
+
+/** A kit of another subject: three categories with their own words, a deep group, and nothing of the base. */
+const FOREIGN = {
+  ref: 'fixture-foreign', name: L('Fixture', 'Fixture', 'Fixture'), version: '2026-12-22',
+  kits: [
+    { kind: 'tools', tools: [
+      { id: 'look', label: L('Look closely', 'Genau ansehen', 'Przyjrzyj się'), icon: 'look', on: ['*'], do: [{ say: L('Seen.', 'Gesehen.', 'Obejrzane.') }] },
+      { id: 'count', label: L('Count the marks', 'Markierungen zählen', 'Policz zaznaczenia'), icon: 'gauge', when: 'members() > 0', why: L('Mark something first.', 'Markiere zuerst etwas.', 'Najpierw coś zaznacz.'), do: [{ say: L('Counted.', 'Gezählt.', 'Policzone.') }] },
+      { id: 'cut', label: L('Cut', 'Schneiden', 'Przetnij'), icon: 'cut', on: ['mark'], when: 'a.words > 1', why: L('One word cannot be cut.', 'Ein Wort lässt sich nicht schneiden.', 'Jednego słowa nie da się przeciąć.'), do: [{ set: { 'a.cut': '1' } }] },
+      { id: 'sew', label: L('Sew', 'Nähen', 'Zszyj'), icon: 'sew', on: ['*'], with: ['*'], do: [{ connect: ['a', 'b'], as: 'seam' }] },
+      { id: 'stitch', label: L('Stitch', 'Heften', 'Fastryguj'), icon: 'sew', on: ['*'], with: ['*'], do: [{ connect: ['a', 'b'], as: 'stitch' }] },
+      { id: 'tag2', label: L('Two marks', 'Zwei Markierungen', 'Dwa zaznaczenia'), icon: 'tag', on: ['word'],
+        ask: [{ name: 'who', label: L('Which group?', 'Welche Gruppe?', 'Która grupa?'), choose: 'groups', new: true }],
+        do: [{ mark: 'a', in: 'who' }, { write: 'a', text: 'who' }] }
+    ] },
+    { kind: 'toolbox', categories: [
+      { id: 'look', label: L('Look', 'Ansehen', 'Patrz'), icon: 'look', nodes: ['look', 'count'] },
+      { id: 'cut', label: L('Cut', 'Schneiden', 'Tnij'), icon: 'cut', nodes: ['cut', 'tag2'] },
+      { id: 'sew', label: L('Sew', 'Nähen', 'Szyj'), icon: 'sew', nodes: [
+        'sew', { id: 'deep', label: L('More seams', 'Mehr Nähte', 'Więcej szwów'), icon: 'link', nodes: ['stitch'] }
+      ] }
+    ] }
+  ]
+};
+
+/** The base kits with a category that comes only from the third task on (`from`). */
+const FROM = {
+  ref: 'fixture-from', name: L('Fixture', 'Fixture', 'Fixture'), version: '2026-12-22', extend: 'bench-text',
+  kits: [{ kind: 'toolbox', extend: 'bench-text', categories: [{ id: 'note', from: 't3' }] }]
+};
+
+const lookup = (name: string) => {
+  const n = name.replace(/^@+/, '').toLowerCase();
+  if (n === 'fixture-foreign') return FOREIGN;
+  if (n === 'fixture-from') return FROM;
+  return original(n);
+};
+
+const PARAS = {
+  en: ['The river runs past the old mill and the miller counts the sacks of grain before the evening bell rings.', 'Two children carry water up the hill while a dog sleeps in the shade of the wall.', 'At night the wind turns and the boats come back to the harbour one after another.'],
+  de: ['Der Fluss fließt an der alten Mühle vorbei, und der Müller zählt die Säcke mit Korn, bevor die Abendglocke läutet.', 'Zwei Kinder tragen Wasser den Hügel hinauf, während ein Hund im Schatten der Mauer schläft.', 'In der Nacht dreht der Wind, und die Boote kehren eines nach dem anderen in den Hafen zurück.'],
+  pl: ['Rzeka płynie obok starego młyna, a młynarz liczy worki ze zbożem, zanim zabrzmi wieczorny dzwon.', 'Dwoje dzieci niesie wodę pod górę, a pies śpi w cieniu muru.', 'W nocy wiatr się odwraca i łodzie wracają do portu jedna po drugiej.']
+};
+
+const NAMES = { text: L('A short text', 'Ein kurzer Text', 'Krótki tekst'), board: L('A board', 'Ein Brett', 'Plansza'), notes: L('Notes', 'Notizen', 'Notatki') };
+
+function makeObjects(): BenchObject[] {
+  const text = new DemoText('text', NAMES.text[lang], PARAS[lang], ['give', 'noteOn', 'split', 'remove'],
+    [{ id: 'cause', label: L('cause', 'Ursache', 'przyczyna')[lang] }, { id: 'same', label: L('same', 'gleich', 'to samo')[lang] }],
+    [{ id: 'people', label: L('People', 'Personen', 'Osoby')[lang] }, { id: 'places', label: L('Places', 'Orte', 'Miejsca')[lang] }]);
+  const board = new DemoBoard('board', NAMES.board[lang], [{ id: 'r', label: 'R', count: 4 }, { id: 'c', label: 'C', count: 2 }, { id: 'l', label: 'L', count: 1 }], ['give', 'remove']);
+  const notes = new DemoText('notes', NAMES.notes[lang], [PARAS[lang][2]!], ['remove'], [], []);
+  return kit === 'scene' || kit === 'program' ? [board, text, notes] : [text, board, notes];
+}
+
+function Page() {
+  const objects = useMemo(makeObjects, []);
+  const kits = useMemo(() => readBenchKits({
+    kits: [kit === 'foreign' ? 'fixture-foreign' : kit === 'from' ? 'fixture-from' : kit === 'scene' ? 'bench-scene' : kit === 'program' ? 'bench-program' : 'bench-text'],
+    lookup, lang
+  }), []);
+  const [current, setCurrent] = useState('t2');
+  const [done, setDone] = useState<string[]>(['t1']);
+  const [stored, setStored] = useState<BenchStateV2 | null>(null);
+  const [said, setSaid] = useState<string[]>([]);
+  const order = ['t1', 't2', 't3'];
+  const bench = useBench({
+    objects, shown: two ? [objects[0]!.id, objects[1]!.id] : [objects[0]!.id],
+    kits, tasks: { order, current, done }, sign: 'frame-demo', state: null, onState: setStored, memory: '',
+    steps: { say: (s) => setSaid((x) => [...x, s]) }
+  });
+  const words = {
+    t1: L('Find the people', 'Finde die Personen', 'Znajdź osoby'), t2: L('Who acts here?', 'Wer handelt hier?', 'Kto tu działa?'), t3: L('Connect cause and effect', 'Verbinde Ursache und Wirkung', 'Połącz przyczynę i skutek')
+  };
+  const model: TaskLineModel = {
+    tasks: [
+      { id: 't1', title: words.t1[lang], text: words.t1[lang], state: done.includes('t1') ? 'done' : 'open' },
+      { id: 't2', title: words.t2[lang], text: L('Mark everyone who does something in the text, each in a group of its own, and give the groups a name.', 'Markiere alle, die im Text etwas tun, jede Person in einer eigenen Gruppe, und gib den Gruppen einen Namen.', 'Zaznacz wszystkich, którzy coś robią w tekście, każdego w osobnej grupie, i nazwij grupy.')[lang], state: done.includes('t2') ? 'done' : 'open', needs: ['t1'],
+        goals: [{ id: 'g1', label: L('At least two groups', 'Mindestens zwei Gruppen', 'Co najmniej dwie grupy')[lang], verdict: bench.groups.length >= 2 ? 'right' : null }, { id: 'g2', label: L('Every group has a member', 'Jede Gruppe hat ein Mitglied', 'Każda grupa ma członka')[lang], verdict: null, grey: true }] },
+      { id: 't3', title: words.t3[lang], text: words.t3[lang], state: done.includes('t2') ? 'open' : 'locked', why: L('first: Who acts here?', 'zuerst: Wer handelt hier?', 'najpierw: Kto tu działa?')[lang], needs: ['t2'] }
+    ],
+    current,
+    works: { ok: Math.min(2, bench.groups.length), all: 3 },
+    brief: L('Read the text and find who acts in it.', 'Lies den Text und finde, wer darin handelt.', 'Przeczytaj tekst i znajdź, kto w nim działa.')[lang],
+    help: () => setSaid((x) => [...x, 'help']),
+    check: () => setSaid((x) => [...x, 'check']),
+    open: (id) => setCurrent(id)
+  };
+  const w = window as unknown as Record<string, unknown>;
+  w.__bench = bench;
+  w.__objects = objects;
+  w.__stored = stored;
+  w.__said = said;
+  w.__kits = kits;
+  w.__setTask = (id: string, doneIds?: string[]) => { setCurrent(id); if (doneIds) setDone(doneIds); };
+  return (
+    <div className="frame-host">
+      <Workbench bench={bench} tasks={withTasks ? model : null} />
+    </div>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(<Page />);

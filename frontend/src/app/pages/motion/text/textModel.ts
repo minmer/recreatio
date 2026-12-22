@@ -63,11 +63,11 @@ export function presetWords(rule: TextRule, min: number, of: string, by: 'form' 
  * order (order §4.2, §6.4). Bare names are tools of the bench's own kits (`bench-text`); a kit's `options` replace them.
  */
 export const TEXT_OPTIONS_DEFAULT: Readonly<Record<TextThing, readonly string[]>> = {
-  mark: ['give', 'note', 'split', 'remove'],
+  mark: ['give', 'noteOn', 'split', 'remove'],
   link: ['remove'],
-  word: ['note'],
-  phrase: ['note'],
-  verse: ['note']
+  word: ['markIn', 'same', 'noteOn'],
+  phrase: ['markIn', 'noteOn'],
+  verse: ['markIn', 'noteOn']
 };
 /** The kinds of things a text has (what `kindsAt` says): pieces of it, a mark (a group's piece), a link. */
 export const TEXT_THINGS = ['word', 'phrase', 'verse', 'mark', 'link'] as const;

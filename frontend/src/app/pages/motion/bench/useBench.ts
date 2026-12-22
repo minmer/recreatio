@@ -23,6 +23,7 @@ import type {
   Address, Ask, BenchGroup, BenchGroupsApi, BenchKitSet, BenchObject, BenchStateV2, BenchSteps, BenchView, Step, ToolContext, ToolOutcome, ToolSpec
 } from './benchTypes';
 import { EMPTY_HAND, escapeLevel, handMemory, handReducer, readHandMemory, sameHeld, withMemory, type HandAction, type HandState, type Held, type Pending } from './hand';
+import { runTool, toolUsable } from './toolRun';
 import { eachTool, EACH_NAME, furthestOf, type EachKind, type TrayEntry } from './ui/trayModel';
 
 /** Runs a tool (package KITS, `toolRun.ts`): the condition, then the steps. */
@@ -30,6 +31,9 @@ export interface BenchRunner {
   usable(tool: ToolSpec, ctx: ToolContext): { readonly ok: boolean; readonly why: string };
   run(tool: ToolSpec, ctx: ToolContext): ToolOutcome;
 }
+
+/** The one runner of kit tools. */
+export const KIT_RUNNER: BenchRunner = { usable: toolUsable, run: runTool };
 
 /** A resource of the shelf that is not an object of the bench (the one who built the bench opens it). */
 export interface ShelfExtra {
@@ -67,7 +71,8 @@ export interface UseBenchOptions {
     readonly calculate?: () => void;
     readonly say?: (text: string) => void;
   };
-  readonly runner: BenchRunner;
+  /** The runner of tools (default: the kits' one, `toolRun.ts`). */
+  readonly runner?: BenchRunner;
   /** Where this device keeps the last tool per category and "recently used" ('' — nowhere). */
   readonly memory?: string;
   /** What a place hands back after a detour (`keep()`): the hand, the panel, the view, exactly as they were. */
@@ -148,7 +153,8 @@ export interface BenchController {
   tapCategory(id: string): void;
   openPanel(panel: BenchPanel | null): void;
   back(): void;
-  takeEntry(entry: TrayEntry): void;
+  /** Take an entry of the tray; `fromHigh`: it came from a high tray, which closes when a tool goes into the hand (T2). */
+  takeEntry(entry: TrayEntry, fromHigh?: boolean): void;
   usableEntry(entry: TrayEntry): { readonly ok: boolean; readonly why: string };
   runOption(name: string): void;
   answer(value: string | number | boolean | readonly Address[]): void;
@@ -198,7 +204,7 @@ export function proposeColor(colors: readonly string[], used: readonly string[])
 export function useBench(o: UseBenchOptions): BenchController {
   const t = useT();
   const [, bump] = useReducer((x: number) => x + 1, 0);
-  const runner = o.runner;
+  const runner = o.runner ?? KIT_RUNNER;
   const opts = useRef(o);
   opts.current = o;
   const objects = useMemo(() => new Map(o.objects.map((x) => [x.id, x] as const)), [o.objects]);
@@ -503,7 +509,7 @@ export function useBench(o: UseBenchOptions): BenchController {
     try { return runner.usable(entry.tool, ctxFor(selection.current, [], {})); } catch { return { ok: true, why: '' }; }
   }, [t]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const takeEntry = useCallback((entry: TrayEntry) => {
+  const takeEntry = useCallback((entry: TrayEntry, fromHigh = false) => {
     const now = panel.current;
     if (entry.kind === 'group') {
       if (now?.kind === 'tray') panel.current = { ...now, path: [...now.path, entry.id] };
@@ -523,6 +529,8 @@ export function useBench(o: UseBenchOptions): BenchController {
     if (toHand) {
       dispatch({ type: 'take', held: entry.held });
       remember();
+      /* a high tray closes when something is taken, so that the object is free again; a low one stays (order §6.2) */
+      if (fromHigh && now?.kind === 'tray') panel.current = null;
       bump();
       return;
     }

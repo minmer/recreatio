@@ -87,7 +87,10 @@ export function toolEnv(ctx: ToolContext, names: Readonly<Record<string, unknown
   return env;
 }
 
-const compiled = (source: string, ctx: ToolContext): Expr | ExprError => compile(source, { lists: true, functions: functionsOf(ctx) });
+/** Every name may be read (the object's, the choices'); with `known` the compiler never answers from its cache, whose entries keep the
+ *  functions of the first object they were compiled for. */
+const ANY_NAME = (): boolean => true;
+const compiled = (source: string, ctx: ToolContext): Expr | ExprError => compile(source, { known: ANY_NAME, lists: true, functions: functionsOf(ctx) });
 /** An expression of a tool, worked out ('' when it does not read). */
 export function toolValue(source: string, ctx: ToolContext, names?: Readonly<Record<string, unknown>>): Val {
   const e = compiled(source, ctx);
@@ -198,7 +201,7 @@ function performers(step: Step, names: Names, ctx: ToolContext): BenchObject[] {
 /** A sentence of a tool (`say`, a `say` step) with its `{expressions}` worked out. */
 function sentence(source: string, ctx: ToolContext, names: Names): string {
   if (source === '') return '';
-  const e = compileText(source, { lists: true, functions: functionsOf(ctx) });
+  const e = compileText(source, { known: ANY_NAME, lists: true, functions: functionsOf(ctx) });
   return isExprError(e) ? source : String(e.run(toolEnv(ctx, names)));
 }
 

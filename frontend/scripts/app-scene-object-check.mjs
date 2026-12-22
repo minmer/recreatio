@@ -1,0 +1,217 @@
+/**
+ * A SCENE AS AN OBJECT OF THE WORKBENCH (2026-12-22, order WB-SCENE, `pages/motion/bench/objects/sceneObject.ts`) — pure, without a
+ * browser. The blinker of the fixture (the fifth question: four empty places), with one wire of a place taken away so that the learner
+ * connects it again:
+ *
+ *   1. what the object is: its steps, what stands at an address (`kindsAt`), its stock, its link kinds, its layers
+ *   2. a resistor out of the box into a place, set to 18 kΩ (a value between two of the box snaps to the nearer), the second one with
+ *      its value given, two capacitors of 47 µF, the wire connected — then run as the task runs: the goal line "blinks about once a
+ *      second" does NOT hold before the wire and holds after it (the line compiled by the object, looking back over the run)
+ *   3. undo as the bench does it: snapshot before, load it back, load the later one again
+ *   4. parts into a group and out of it, a part given to another group, the group functions of a goal line
+ *   5. the options of a resistor read from the data (its box value, a note, back into the box), with and without the bench's kits
+ *   6. properties in the inspector's words, find by expression and by words, a note, turning, back into the box, renew, run
+ *   7. old stored benches: a plain WorldShot and the old `{ sign, shot }` load; the object's own snapshot keeps groups and notes
+ *
+ *   node scripts/app-scene-object-check.mjs
+ */
+
+import { useLocale } from './i18n-node.mjs';
+await useLocale('pl');
+import { build } from 'esbuild';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const workspace = await mkdtemp(join(tmpdir(), 'app-scene-object-'));
+const entry = join(workspace, 'entry.tsx');
+const app = join(process.cwd(), 'src/app/').replace(/\\/g, '/');
+await writeFile(entry, `
+export { drawingOf } from '${app}pages/motion/drawing';
+export { sceneObject, SCENE_TOOL, valueTool } from '${app}pages/motion/bench/objects/sceneObject';
+export { readBenchKits } from '${app}pages/motion/bench/benchKits';
+export { original } from '${app}pages/motion/bench/originals';
+`);
+await build({
+  entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', nodePaths: [join(process.cwd(), 'node_modules')],
+  banner: { js: "import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);" },
+  outfile: join(workspace, 'entry.mjs'),
+  define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }, loader: { '.css': 'empty' }, logLevel: 'error'
+});
+
+globalThis.BroadcastChannel = undefined;
+let passed = 0;
+const ok = (label) => { passed += 1; console.log(`ok   ${label}`); };
+const truthy = (v) => (typeof v === 'number' ? v !== 0 && !Number.isNaN(v) : typeof v === 'string' ? v !== '' : Array.isArray(v) ? v.length > 0 : false);
+
+try {
+  const m = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
+  const blinker = JSON.parse(await readFile(join(process.cwd(), 'scripts/fixtures/scenes/blinker.json'), 'utf8'));
+  const q = blinker.questions[4];
+  const task = q.sceneTask;
+  /* the synthetic variant: the wire to the base of T1 is gone, and the learner may connect */
+  const drawingRaw = JSON.parse(JSON.stringify(q.drawing));
+  drawingRaw.world.things = drawingRaw.world.things.filter((t) => t.id !== 'w14');
+  drawingRaw.world.allow = { ...drawingRaw.world.allow, connect: true };
+  const drawing = m.drawingOf(drawingRaw);
+  assert.ok(drawing?.live?.world?.scene, 'the variant is a scene');
+  const make = (extra = {}) => m.sceneObject({ id: 'scene', name: 'Migacz', drawing, ...extra });
+  const A = (at) => ({ object: 'scene', at });
+  const o = make();
+  assert.ok(o !== null, 'a scene object');
+
+  /* -- 1. what it is ---------------------------------------------------------------------------------------------------- */
+  for (const s of ['insert', 'connect', 'set', 'move', 'remove', 'renew', 'write', 'run', 'mark', 'find', 'show']) assert.ok(o.steps.has(s), `step ${s}`);
+  assert.equal(o.runs, true);
+  assert.deepEqual([...o.kindsAt(A({ part: 's1' }))], ['socket', 'part', 'place']);
+  assert.deepEqual([...o.kindsAt(A({ part: 's1', port: 'b' }))], ['port']);
+  assert.deepEqual([...o.kindsAt(A({ link: 'w21' }))], ['wire', 'link']);
+  assert.deepEqual([...o.kindsAt(A({ point: [100, 100] }))], ['place', 'point']);
+  const stock = o.stock();
+  assert.equal(stock[0].id, 'part:0');
+  assert.equal(stock[1].id, 'part:1');
+  assert.ok(stock[0].label.length > 0 && stock[0].left === null, 'the box of parts has no limit here');
+  assert.deepEqual(o.linkKinds().map((k) => k.id), ['wire']);
+  const layerIds = o.layers().map((l) => l.id);
+  assert.ok(layerIds.includes('readouts') && layerIds.includes('scopes') && layerIds.includes('rc1.through'), `layers: ${layerIds.join(' ')}`);
+  ok('the object: steps, kinds at addresses, stock, link kinds, layers (readouts, scopes, a measurement of a part)');
+
+  /* -- 2. built with the steps of tools, then run as the task runs ------------------------------------------------------- */
+  const goalBefore = o.line(task.goal);
+  assert.ok(goalBefore !== null, 'the goal compiles');
+  assert.equal(o.perform({ insert: 'what', at: 'p' }, { what: 'part:0', p: [A({ part: 's1' })] }), true, 'a resistor into the first place');
+  const r1 = o.lastMade();
+  assert.ok(r1 !== null && typeof r1.at.part === 'string');
+  const r1id = r1.at.part;
+  assert.equal(o.program.world.get(r1id).place?.id, 's1');
+  assert.equal(o.perform({ set: { 'a.R': 'v' } }, { a: [r1], v: 18000 }), true, '18 kΩ');
+  assert.equal(o.program.world.get(r1id).env.R, 18000);
+  assert.equal(o.perform({ set: { 'a.R': 'v' } }, { a: [r1], v: '18400' }), true, 'between two values of the box: the nearer one (which it already has)');
+  assert.equal(o.program.world.get(r1id).env.R, 18000);
+  assert.deepEqual(o.properties(r1)[0].value.replace(/\s/g, ' '), '18 kΩ');
+  /* a place that is no place */
+  assert.equal(o.perform({ insert: 'what', at: 'p' }, { what: 'part:0', p: [A({ part: 'rc1' })] }), false, 'not into a part that is no place');
+  /* onto a free point: only a part that is laid freely (the kit's `drag`); taken back into the box again */
+  const free = o.program.world.kinds.get('resistor').spec.scene?.drag === true;
+  assert.equal(o.perform({ insert: 'what', at: 'p' }, { what: 'part:0', p: [A({ point: [330, 260] })] }), free, 'onto a point as the kit says');
+  if (free) assert.equal(o.perform({ remove: 'a' }, { a: [o.lastMade()] }), true, 'and back into the box');
+  /* into a full place: the part there goes back into the box, as when one drags onto it — and undo brings it back */
+  const swap = JSON.parse(JSON.stringify(o.snapshot()));
+  assert.equal(o.perform({ insert: 'what', at: 'p' }, { what: 'part:0', value: 10000, p: [A({ part: 's1' })] }), true, 'into a full place');
+  assert.equal(o.program.world.get(r1id), undefined, 'the one there went back into the box');
+  o.load(swap);
+  assert.equal(o.program.world.get(r1id)?.env.R, 18000, 'undo brings it back');
+  assert.equal(o.perform({ insert: 'what', at: 'p' }, { what: 'part:0', value: 18000, p: [A({ part: 's2' })] }), true);
+  assert.equal(o.program.world.get(o.lastMade().at.part).env.R, 18000, 'the value chosen with the part');
+  assert.equal(o.perform({ insert: 'what', at: 'p' }, { what: 'part:1', value: 47, p: [A({ part: 's3' })] }), true);
+  assert.equal(o.perform({ insert: 'what', at: 'p' }, { what: 'part:1', value: 47, p: [A({ part: 's4' })] }), true);
+  const run = () => { const line = o.line(task.goal); o.program.runFor(task.run, task.after); return line.run(); };
+  assert.equal(truthy(run()), false, 'without the wire it does not blink');
+  const before = JSON.parse(JSON.stringify(o.snapshot()));
+  assert.equal(o.perform({ connect: ['a', 'b'], as: 'k' }, { a: [A({ part: 'b1', port: 'p' })], b: [A({ part: 't1', port: 'b' })], k: 'wire' }), true, 'the wire connected');
+  assert.equal(o.perform({ connect: ['a', 'b'], as: 'k' }, { a: [A({ part: 't1', port: 'b' })], b: [A({ part: 't1', port: 'b' })], k: 'wire' }), false, 'not a terminal to itself');
+  const after = JSON.parse(JSON.stringify(o.snapshot()));
+  assert.equal(truthy(run()), true, 'the goal line holds after the run');
+  ok('built by steps: insert at a place, set 18 kΩ (snapping to the box), capacitors, connect — the goal "blinks about once a second" holds only with the wire');
+
+  /* -- 3. undo as the bench does it -------------------------------------------------------------------------------------- */
+  const wires = () => o.program.world.ordered().filter((t) => t.ends !== null && ((t.ends[0] === 'b1.p' && t.ends[1] === 't1.b') || (t.ends[1] === 'b1.p' && t.ends[0] === 't1.b'))).length;
+  assert.equal(wires(), 1);
+  o.load(before);
+  assert.equal(wires(), 0, 'undo: the wire is gone');
+  assert.equal(o.program.world.ordered().filter((t) => t.kind.spec.name === 'resistor' && t.place !== null).length, 2, 'undo keeps what came before');
+  assert.equal(truthy(run()), false);
+  o.load(after);
+  assert.equal(wires(), 1, 'redo: the wire is back');
+  assert.equal(truthy(run()), true);
+  ok('undo and redo through snapshot/load; the run judges the state it finds');
+
+  /* -- 4. groups ---------------------------------------------------------------------------------------------------------- */
+  const r2 = A({ part: o.program.world.ordered().find((t) => t.place?.id === 's2').id });
+  assert.equal(o.perform({ mark: 'a', in: 'g' }, { a: [r1, r2], g: 'g1' }), true);
+  assert.deepEqual(o.members().map((x) => `${x.group}:${x.at.at.part}`).sort(), [`g1:${r1id}`, `g1:${r2.at.part}`].sort());
+  assert.deepEqual([...o.kindsAt(A({ part: r1id, group: 'g1' }))], ['mark']);
+  const groups = [{ id: 'g1', kind: 'bench-base#group', name: 'Bazy', color: 'v1', letter: 'B' }, { id: 'g2', kind: 'bench-base#group', name: 'Inne', color: 'v2', letter: 'I' }];
+  o.env({ groups, members: o.members() });
+  assert.equal(o.line('memberCount("Bazy")').run(), 2, 'a goal line counts a group by its name');
+  assert.equal(o.line(`inGroup("${r1id}", "g1")`).run(), 1);
+  assert.equal(o.perform({ mark: 'a', in: 'g' }, { a: [A({ part: r1id, group: 'g1' })], g: 'g2' }), true, 'given to another group');
+  assert.deepEqual(o.members().filter((x) => x.at.at.part === r1id).map((x) => x.group), ['g2']);
+  assert.equal(o.perform({ remove: 'a' }, { a: [A({ part: r1id, group: 'g2' })] }), true, 'out of the group');
+  assert.equal(o.members().some((x) => x.at.at.part === r1id), false);
+  assert.ok(o.program.world.get(r1id) !== undefined, 'the part itself stays');
+  assert.equal(o.perform({ mark: 'a', in: 'g', fields: { why: '"baza"' } }, { a: [r1], g: 'g1' }), true, 'a mark with a field');
+  assert.deepEqual(o.members().find((x) => x.at.at.part === r1id)?.fields, { why: 'baza' });
+  ok('parts into a group and out, given to another group, group functions in a goal line, a field of a mark');
+
+  /* -- 5. options from the data ------------------------------------------------------------------------------------------- */
+  const opts = o.options(r1);
+  assert.equal(opts[0], m.valueTool('resistor', 'R'), `first the value out of the box: ${opts.join(' ')}`);
+  assert.ok(opts.includes(m.SCENE_TOOL.note) && opts.includes(m.SCENE_TOOL.toBox), opts.join(' '));
+  assert.ok(!opts.some((x) => x.endsWith('#value.resistor.x')), 'a position is no value to set');
+  const valueTool = o.tools().find((t) => t.id === m.valueTool('resistor', 'R'));
+  assert.ok(valueTool !== undefined && Array.isArray(valueTool.ask[0].choose) && valueTool.ask[0].choose.some((c) => c.id === '18000'), 'the value tool chooses among the values of the box');
+  assert.deepEqual(valueTool.do, [{ set: { 'a.R': 'v' } }]);
+  assert.deepEqual([...o.options(A({ link: 'w21' }))], [m.SCENE_TOOL.note], 'a locked wire: only a note');
+  /* the bench's kits: options written for a kind win; a name is the kits' own lasting name */
+  const kits = { tools: new Map([['bench-scene#turn', {}], ['bench-base#noteOn', {}], ['mykit#value.resistor.R', {}]]), options: new Map([['capacitor', ['bench-base#noteOn']]]) };
+  const k = make({ kits, start: after });
+  const kr = A({ part: k.program.world.ordered().find((t) => t.place?.id === 's1').id });
+  const kc = A({ part: k.program.world.ordered().find((t) => t.place?.id === 's3').id });
+  assert.equal(k.options(kr)[0], 'mykit#value.resistor.R', 'the value tool by the kits\' name');
+  assert.deepEqual([...k.options(kc)], [m.valueTool('capacitor', 'C'), 'bench-base#noteOn'], 'the options written for a kind, after the value it was chosen with out of the box');
+  /* the bench's own kits as KITS reads them (bench-scene over the electronics kit): every option is a tool there, or this object's own */
+  const real = m.readBenchKits({ kits: ['bench-scene'], lookup: m.original, scenes: [m.original('electronics')] });
+  const rk = make({ kits: real, start: after });
+  const rr = A({ part: rk.program.world.ordered().find((t) => t.place?.id === 's1').id });
+  const own = new Set(rk.tools().map((t) => t.id));
+  const named = rk.options(rr);
+  assert.equal(named[0], m.valueTool('resistor', 'R'));
+  for (const n of named) assert.ok(real.tools.has(n) || own.has(n), `${n}: a tool of the kits or of the object`);
+  assert.ok(named.includes('bench-scene#toBox') && named.includes('bench-base#noteOn'), named.join(' '));
+  ok('options of a resistor from data (box value, note, back into the box); the kits\' options and names win');
+
+  /* -- 6. properties, find, note, turn, box, renew, run ------------------------------------------------------------------ */
+  const props = o.properties(r1);
+  assert.ok(props[0].label.length > 0 && props.some((p) => p.label === 'R' || /R/.test(p.label)), JSON.stringify(props));
+  const found = o.find('it.kind == "resistor" && it.R > 1000').map((a) => a.at.part).sort();
+  assert.deepEqual(found, [r1id, r2.at.part].sort(), 'find by an expression over it');
+  assert.ok(o.find('Rb1').some((a) => a.at.part === 's1'), 'find by words');
+  assert.equal(o.find('it.kind == "nothing"').length, 0);
+  assert.equal(o.perform({ write: 'a', text: 'text' }, { a: [r1], text: 'zmierzyć' }), true);
+  assert.ok(o.properties(r1).some((p) => p.value === 'zmierzyć'), 'the note stands in the properties');
+  assert.equal(o.line(`noteOf("${r1id}")`).run(), 'zmierzyć');
+  const turnable = o.program.world.canTurn(o.program.world.get(r1id));
+  assert.equal(o.perform({ set: { 'a.rot': '(a.rot + 90) % 360' } }, { a: [r1] }), turnable, 'turning as far as the part may turn');
+  assert.equal(o.perform({ run: 'start' }, {}), true);
+  assert.ok(o.program.status === 'running' || o.program.sleeping);
+  assert.equal(o.perform({ run: 'pause' }, {}), true);
+  assert.notEqual(o.program.status, 'running');
+  const kept = JSON.parse(JSON.stringify(o.snapshot()));
+  assert.equal(o.perform({ remove: 'a' }, { a: [r2] }), true, 'back into the box');
+  assert.equal(o.program.world.get(r2.at.part), undefined);
+  assert.equal(o.members().some((x) => x.at.at.part === r2.at.part), false, 'its marks go with it');
+  assert.equal(o.perform({ renew: 'a' }, { a: [r1] }), true, 'renewed');
+  ok('properties, find (expression and words), a note, turning, run and pause, back into the box (its marks go), renew');
+
+  /* -- 7. stored benches -------------------------------------------------------------------------------------------------- */
+  const fresh = make({ start: kept });
+  assert.equal(fresh.program.world.get(r1id)?.env.R, 18000, 'its own snapshot');
+  assert.ok(fresh.members().some((x) => x.at.at.part === r1id), 'with the groups');
+  assert.equal(fresh.line(`noteOf("${r1id}")`).run(), 'zmierzyć', 'with the notes');
+  const plain = { things: kept.things };
+  const old1 = make({ start: plain });
+  assert.equal(old1.program.world.get(r1id)?.env.R, 18000, 'an old WorldShot');
+  assert.equal(old1.members().length, 0);
+  const old2 = make({ start: { sign: 'blinker', shot: plain } });
+  assert.equal(old2.program.world.get(r1id)?.env.R, 18000, 'an old { sign, shot }');
+  const nothing = make({ start: { what: 'else' } });
+  assert.equal(nothing.program.world.ordered().filter((t) => t.kind.spec.name === 'resistor' && t.place !== null).length, 0, 'something unreadable: the scene as written');
+  ok('old stored benches load (WorldShot, { sign, shot }); its own snapshot keeps groups and notes; nonsense gives the scene as written');
+
+  console.log(`\napp-scene-object-check: ${passed} groups passed`);
+} finally {
+  await rm(workspace, { recursive: true, force: true });
+}

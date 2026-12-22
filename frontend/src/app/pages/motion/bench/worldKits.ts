@@ -19,7 +19,6 @@ import { t } from '../../../core/i18n';
 import { isObject, record } from '../../../core/jsonKit';
 import { kitDiff, type KitChange } from '../scene/kitDiff';
 import { kitLookup } from '../scene/kitRefs';
-import { SHIPPED_KITS } from '../scene/kits';
 import { BENCH_KINDS, canon, kitNeeds, kitParts, readBenchKits, type BenchLayer, type KitSource, type ReadKits } from './benchKits';
 import type { StepName } from './benchTypes';
 import { fallbackOriginals, original } from './originals';
@@ -150,11 +149,10 @@ const NARROW_KEYS: ReadonlySet<string> = new Set(['kind', 'label', 'about', 'can
 /** Keys of a world that change how things work. */
 const BEHAVIOUR_KEYS = ['rules', 'actions', 'unit', 'kernel'] as const;
 
-/** The names of the kinds the kits of the world bring (a laboratory may not write them again). */
+/** The names of the kinds the kits of the world bring (a laboratory may not write them again). `lookup`: the world's own kits only. */
 function kindsOfKits(names: readonly string[], lookup: KitSource): Map<string, string> {
   const out = new Map<string, string>();
   for (const n of names) {
-    if (Object.prototype.hasOwnProperty.call(SHIPPED_KITS, n.trim())) continue;
     const kit = lookup(n);
     if (kit === null) continue;
     for (const k of Array.isArray(kit.kinds) ? kit.kinds : []) { const name = text(record(k).name); if (name !== '') out.set(name, n); }
@@ -163,8 +161,9 @@ function kindsOfKits(names: readonly string[], lookup: KitSource): Map<string, s
 }
 
 /**
- * WHAT A LABORATORY'S DRAWING CHANGES ABOUT THE KITS OF ITS WORLD — each a sentence (the import refuses them). A drawing that names
- * only the app's kits directly (the old way) or no kit is not concerned. `limit` is allowed.
+ * WHAT A LABORATORY'S DRAWING CHANGES ABOUT THE KITS OF ITS WORLD — each a sentence (the import refuses them). `lookup` finds the
+ * world's own kits only (`worldKitSource(docs, false)`): a drawing that names the app's kits directly (the old way, no copy in the world)
+ * or no kit is not concerned. `limit` is allowed.
  */
 export function narrowingProblems(drawing: unknown, lookup: KitSource, where: string): string[] {
   let d = drawing;

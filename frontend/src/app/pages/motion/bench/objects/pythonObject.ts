@@ -130,13 +130,14 @@ export function makePythonObject(options: PythonObjectOptions): PythonBenchObjec
       notify();
       return gone.length > 0;
     }
+    if ('run' in step && (step.run === 'pause' || step.run === 'reset')) return true;
     if ('run' in step || 'check' in step) { void runNow(); return true; }
     if ('find' in step) return true;
     return false;
   };
 
   const object: PythonBenchObject = {
-    id, name: options.name, answer, steps: STEPS, runs: false,
+    id, name: options.name, answer, steps: STEPS, runs: true,
     View: options.View ?? PythonView,
     perform,
     kindsAt: (a) => (lineNo(a) !== null ? (typeof a.at.group === 'string' ? ['mark'] : ['line', 'code']) : typeof a.at.case === 'string' ? ['case'] : []),

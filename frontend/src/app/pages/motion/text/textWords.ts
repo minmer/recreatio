@@ -7,6 +7,22 @@ import type { TextRun } from './textRun';
 const COLORS: readonly string[] = ['accent', 'warn', 'danger', 'info', 'ok', 'muted'];
 export const toneOf = (color: string, i: number): string => (COLORS.includes(color) ? color : /^[1-6]$/.test(color) ? `v${color}` : `v${(Math.max(0, i) % 6) + 1}`);
 
+/** How many colours of its own (a CSS colour a group was given) a text's view can draw (`--txc-1` … set from a ref). */
+export const OWN_COLOURS = 12;
+/**
+ * The tone of a GROUP of the bench (`BenchGroup.color`: `v1`…`v6`, a token name, `1`…`6`, or a CSS colour): a `tx-*` class.
+ * A CSS colour takes one of the view's own colours (`c1`…), by its place in `own` (the list of such colours the view sets).
+ */
+export function groupTone(color: string, i: number, own: readonly string[]): string {
+  if (/^v[1-6]$/.test(color)) return color;
+  if (COLORS.includes(color) || /^[1-6]$/.test(color)) return toneOf(color, i);
+  const k = own.indexOf(color);
+  return k >= 0 && k < OWN_COLOURS ? `c${k + 1}` : toneOf('', i);
+}
+/** The CSS colours among the groups' colours (each once, at most `OWN_COLOURS`). */
+export const ownColours = (colors: readonly string[]): string[] =>
+  [...new Set(colors.filter((c) => c !== '' && !/^v[1-6]$/.test(c) && !COLORS.includes(c) && !/^[1-6]$/.test(c) && /^(#[0-9a-f]{3,8}|(rgb|hsl|oklch|lab|color)\([^;{}]*\))$/i.test(c)))].slice(0, OWN_COLOURS);
+
 /** What stands between two words, without the marks that are no text (page marks, footnotes, references). */
 export const between = (s: string): string => s.replace(/\[\^?[^\]\n]{0,40}\]|\{\{[^}\n]*\}\}/g, '');
 

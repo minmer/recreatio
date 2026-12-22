@@ -74,6 +74,7 @@ import { TextLab } from './text/TextLab';
 import { readTextState } from './text/textRun';
 import { SceneScopes } from './scene/SceneScope';
 import { quantityText } from './scene/numbers';
+import { measurablesOf } from './scene/inspect';
 import type { Listeners } from './scene/tools';
 import type { Address, BenchGroup, HandOnObject, ObjectViewProps, Step } from './bench/benchTypes';
 import './scene/scene.css';
@@ -1087,7 +1088,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         return { part, group };
       }
       if (handConnects(h)) {
-        const ref = touch ? nearestPort(x, y) : closest(target, '[data-port]')?.getAttribute('data-port') ?? portAt(x, y);
+        const ref = nearestPort(x, y) ?? (touch ? null : closest(target, '[data-port]')?.getAttribute('data-port') ?? portAt(x, y));
         if (ref !== null) return portAddr(ref);
       }
       const slotEl = closest(target, '[data-slot]');
@@ -1167,7 +1168,12 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       const b = id === '' ? null : boxOf(id);
       const cx = b === null ? view.x + view.w / 2 : b.x + b.w / 2;
       const cy = b === null ? view.y + view.h / 2 : b.y + b.h / 2;
-      const w = level === 1 ? all.w / 2.5 : b === null ? all.w / 5 : Math.min(all.w / 2.5, Math.max(b.w * 3.2, b.h * 3.2 * (all.w / all.h)));
+      /* an area: the scene as high as its place (an upright phone), at least twice as near on a wide one; close: a part three times its size */
+      const r = root.getBoundingClientRect();
+      const fill = r.width > 0 && r.height > 0 ? all.w * (all.h / all.w) / (r.height / r.width) : all.w / 2;
+      const area = Math.max(all.w / 3, Math.min(all.w / 2, fill));
+      const close = b === null ? area / 2 : Math.max(all.w / 10, Math.min(area * 0.6, Math.max(b.w, b.h * (all.w / all.h)) * 3));
+      const w = level === 1 ? area : close;
       flyTo(clampView({ x: cx - w / 2, y: cy - (w * all.h / all.w) / 2, w, h: w * all.h / all.w }), true);
     };
     /* the layer over the scene (`<g class="so-over">`, after everything drawn; not in the minimap) */
@@ -1302,6 +1308,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
             widest = Math.max(widest, typeof el.getComputedTextLength === 'function' ? el.getComputedTextLength() : 0);
           });
           back.setAttribute('width', String(round(widest + px(12))));
+          /* no room on the right inside the picture: on the left of the part */
+          if (x + widest + px(10) > view.x + view.w) g.setAttribute('transform', `translate(${round(Math.max(view.x + px(10), b.x - px(10) - widest - px(6)) - x)} 0)`);
         }
       }
     };
@@ -1329,7 +1337,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         if (fingers.size === 2) {
           /* the second finger: whatever the first one began becomes a pinch (a part not yet moved stays where it is) */
           const g = gesture;
-          if (g !== null && g.kind === 'thing' && g.live) return;
+          if (g !== null && ((g.kind === 'thing' && g.live) || (g.kind === 'obj' && g.drag !== null))) return;
           if (g?.kind === 'wire') { endRubber(); hideLoupe(); }
           gesture = null;
           const [a, b] = [...fingers.values()] as [readonly [number, number], readonly [number, number]];
@@ -1347,7 +1355,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         const touch = event.pointerType !== 'mouse';
         event.preventDefault();
         if (o !== null && !o.locked && h !== null && handConnects(h)) {
-          const ref = touch ? nearestPort(event.clientX, event.clientY) : closest(event.target, '[data-port]')?.getAttribute('data-port') ?? null;
+          const ref = nearestPort(event.clientX, event.clientY) ?? (touch ? null : closest(event.target, '[data-port]')?.getAttribute('data-port') ?? null);
           if (ref !== null) {
             gesture = { kind: 'wire', from: ref, pointer: event.pointerId, x0: event.clientX, y0: event.clientY, moved: false, touch };
             root.setPointerCapture?.(event.pointerId);
@@ -1476,6 +1484,30 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         g.last = [event.clientX, event.clientY];
         return;
       }
+      if (g.kind === 'obj') {
+        if (!g.moved) {
+          if (Math.hypot(event.clientX - g.x0, event.clientY - g.y0) < 6) return;
+          g.moved = true;
+          /* a part dragged with an empty hand moves (one entry of undo of the bench, `onDirect`); else the picture pans */
+          const o = objectRef.current;
+          const t = g.part === null ? undefined : world?.get(g.part);
+          if (o !== null && !o.locked && o.hand === null && o.onDirect !== undefined && t !== undefined && world !== null && world.canDrag(t)) {
+            const shot = o.host.snapshot();
+            if (shop?.gestureStart() === true) { g.drag = { shot }; root.querySelector(`[data-thing="${CSS.escape(t.id)}"]`)?.classList.add('is-held'); }
+          }
+        }
+        if (g.drag !== null && g.part !== null) {
+          const el = root.querySelector(`[data-thing="${CSS.escape(g.part)}"]`);
+          if (el !== null) dragThingTo(g.part, el, ...within(event.clientX, event.clientY));
+          const t = world?.get(g.part);
+          const at = worldAt(event.clientX, event.clientY);
+          if (world !== null) markPlace(t === undefined || at === null ? null : placeAt(world, at[0], at[1], t.kind.spec.name, t));
+          return;
+        }
+        if (zoomed()) panScene(event.clientX - g.last[0], event.clientY - g.last[1]);
+        g.last = [event.clientX, event.clientY];
+        return;
+      }
       if (g.kind === 'wire') {
         if (g.touch) showLoupe(event.clientX, event.clientY);
         if (!g.moved && Math.hypot(event.clientX - g.x0, event.clientY - g.y0) < 6) return;
@@ -1550,10 +1582,53 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         if (event.type === 'pointerup') doubleTap(event.clientX, event.clientY, null);
         return;
       }
+      if (g.kind === 'obj') {
+        const o = objectRef.current;
+        if (g.drag !== null && g.part !== null) {
+          root.querySelector(`[data-thing="${CSS.escape(g.part)}"]`)?.classList.remove('is-held');
+          markPlace(null);
+          const t = world?.get(g.part);
+          const at = event.type === 'pointerup' ? worldAt(event.clientX, event.clientY) : null;
+          const into = t === undefined || at === null || world === null ? null : placeAt(world, at[0], at[1], t.kind.spec.name, t);
+          const to = into !== null ? { part: into.id } : at === null ? null : { point: [Math.round(at[0] * 1000) / 1000, Math.round(at[1] * 1000) / 1000] };
+          /* back to where it stood, then the bench moves it: one entry of undo */
+          o?.host.loadQuiet(g.drag.shot);
+          const part = g.part;
+          if (o !== null && o.onDirect !== undefined && to !== null) o.onDirect(() => o.host.perform({ move: 'a', to: 'b' }, { a: [objAddr({ part })], b: [objAddr(to)] }));
+          changedWorld();
+          return;
+        }
+        if (event.type !== 'pointerup' || g.moved) return;
+        objTap(g.at, event.clientX, event.clientY, g.add);
+        /* twice with an empty hand: closer to the part, or everything again */
+        if (o?.hand == null) doubleTap(event.clientX, event.clientY, g.part);
+        return;
+      }
       if (g.kind === 'wire') {
         endRubber();
         hideLoupe();
         if (event.type !== 'pointerup') return;
+        if (objMode) {
+          const o = objectRef.current;
+          if (o === null) return;
+          if (g.moved) {
+            const to = nearestPort(event.clientX, event.clientY) ?? (g.touch ? null : portAt(event.clientX, event.clientY));
+            if (to === null || to === g.from) return;
+            objFirst = false;
+            markPort(null, 'is-from');
+            o.onApply(objAddr(portAddr(g.from)));
+            (o.onSecond ?? o.onApply)(objAddr(portAddr(to)));
+            return;
+          }
+          if (g.touch && portsCrowded(event.clientX, event.clientY)) {
+            const at = unitAt(view, event.clientX, event.clientY);
+            const w = all.w / 3;
+            flyTo(clampView({ x: at[0] - w / 2, y: at[1] - (w * all.h) / all.w / 2, w, h: (w * all.h) / all.w }), true);
+            return;
+          }
+          objTap(portAddr(g.from), event.clientX, event.clientY, false);
+          return;
+        }
         if (g.moved) {
           const to = g.touch ? nearestPort(event.clientX, event.clientY) : portAt(event.clientX, event.clientY);
           if (to !== null && to !== g.from) joinPorts(g.from, to);
@@ -1596,6 +1671,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
 
     const onWheel = (event: WheelEvent) => {
       if (onBench && scene !== null && (event.ctrlKey || event.metaKey)) { event.preventDefault(); zoomScene(Math.exp(-event.deltaY * 0.0025), event.clientX, event.clientY); return; }
+      /* 2026-12-22 (WB-SCENE) — an object of the new workbench scrolls by itself while it is zoomed in */
+      if (objMode && zoomed()) { event.preventDefault(); panScene(-event.deltaX, -event.deltaY); return; }
       const cam = closest(event.target, '[data-cam]') ?? (built.cameras.length === 1 ? closest(event.target, '[data-thing]') : null);
       /* Ohne Strg rollt die Seite (ein Trackpad zoomt mit Strg von selbst). */
       if (cam === null || !(event.ctrlKey || event.metaKey) || built.cameras.length === 0) return;
@@ -1627,8 +1704,31 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     const typing = (target: EventTarget | null): boolean =>
       target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
+    /*
+     * 2026-12-22 (WB-SCENE) — an object of the new workbench by keyboard: Tab goes from part to part (and a terminal, when a connecting
+     * tool is in the hand), Enter or Space is the tap, Esc lets go of what is chosen; undo, redo and the rest belong to the bench.
+     */
+    const objKey = (event: KeyboardEvent) => {
+      const o = objectRef.current;
+      if (o === null || typing(event.target)) return;
+      if (event.key === 'Escape') { if (o.selected.length > 0) { event.preventDefault(); o.onSelect(null); } return; }
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      const portEl = closest(event.target, '[data-port]');
+      const r = (event.target instanceof Element ? event.target : root).getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      let at: Record<string, unknown> | null = portEl !== null && handConnects(o.hand) ? portAddr(portEl.getAttribute('data-port') ?? '') : objHit(event.target, x, y, false, o.hand);
+      if (at === null && event.target !== root) return;
+      /* a part of the stock in the hand, the stage has the keyboard: the free spot nearest to the middle */
+      if (at === null && handInserts(o.hand)) { const spot = freeSpot(); if (spot !== null) at = { point: [Math.round(spot[0] * 1000) / 1000, Math.round(spot[1] * 1000) / 1000] }; }
+      event.preventDefault();
+      event.stopPropagation();
+      objTap(at, x, y, event.shiftKey);
+    };
+
     /** Mit der Tastatur: Pfeile bewegen einen Griff (ein Ding), Eingabe und Leertaste drücken, Entf entfernt, Strg+Z nimmt zurück. */
     const onKey = (event: KeyboardEvent) => {
+      if (objMode) { objKey(event); return; }
       if (locked) return;
       if (world !== null && (event.ctrlKey || event.metaKey) && !event.altKey && (event.key === 'z' || event.key === 'Z' || event.key === 'y' || event.key === 'Y')) {
         const field = event.target instanceof HTMLElement && (event.target.tagName === 'TEXTAREA' || (event.target.tagName === 'INPUT' && (event.target as HTMLInputElement).type === 'number'));
@@ -1738,6 +1838,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
      * nicht für die Teile eines SVG — darum hier, beim ersten Berühren.
      */
     const onTouchStart = (event: TouchEvent) => {
+      /* an object of the new workbench scrolls and zooms by itself: the page never moves under it */
+      if (objMode) { if (event.cancelable) event.preventDefault(); return; }
       if (locked || !event.cancelable) return;
       const hold = closest(event.target, '[data-thing], [data-drag], [data-slot], [data-field]') !== null || heldRef.current !== null
         || (onBench && scene !== null && (event.touches.length > 1 || zoomed() || (connecting && modeRef.current === 'connect')))
@@ -1747,6 +1849,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
 
     /** Mit der Tastatur zu einem Ding: es ist gewählt. */
     const onFocus = (event: FocusEvent) => {
+      if (objMode) return;
       const thing = closest(event.target, '[data-thing]');
       if (thing === null || world === null || locked || world.selected === thing.dataset.thing) return;
       shop?.select(thing.dataset.thing ?? null);
@@ -1872,6 +1975,9 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       cardDown: onCardDown,
       fit: fitScene,
       ports: showPorts,
+      objSync,
+      objZoom,
+      objChanged,
       predict: predictAct,
       newTask: () => {
         if (!program.newTask()) return;
@@ -1895,6 +2001,10 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     return () => {
       if (raf !== 0) cancelAnimationFrame(raf);
       window.clearTimeout(wordsLater);
+      window.clearTimeout(overLater);
+      offReveal?.();
+      offChange?.();
+      overG?.remove();
       camMemory.current = { program, cams: built.cameras.map((c) => ({ shown: c.shown, at: { ...c.at } })) };
       root.removeEventListener('pointerdown', onDown);
       root.removeEventListener('pointermove', onMove);
@@ -1921,7 +2031,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       engine.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [built, program, still, reduced, clock, locked, start, onProgram, identity, marksKey, graded, checkOutside, benched, bench?.steps]);
+  }, [built, program, still, reduced, clock, locked, start, onProgram, identity, marksKey, graded, checkOutside, benched, bench?.steps, objectMode]);
 
   /* 2026-12-21 — the mode decides whether the ports answer; a hidden tab stops the loop (and the simulation with it) */
   useEffect(() => { engine.current?.ports(); }, [mode, bench?.layout]);
@@ -1992,6 +2102,37 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   useEffect(() => { setPort((p) => (p === null || selected === null || p.split('.')[0] === selected ? p : null)); }, [selected]);
   const chose = bench?.chose;
   useEffect(() => { if (benched && selected !== null) chose?.(); }, [selected, benched, chose]);
+
+  /* -- 2026-12-22 (WB-SCENE) — an object of the new workbench: its props come in, its zoom levels, its measurements --------------- */
+  const objHand = object?.hand ?? null;
+  const objViewProp = object?.view ?? null;
+  const objSelected = object?.selected ?? null;
+  useLayoutEffect(() => { if (objectMode) engine.current?.objSync(); }, [objectMode, built, objHand, objViewProp, objSelected]);
+  const objZoomLevel = object?.view.zoom ?? 0;
+  const zoomSeen = useRef<number | null>(null);
+  useEffect(() => {
+    if (!objectMode) return;
+    /* the first picture shows everything (or where the learner left it); a level chosen later flies there */
+    if (zoomSeen.current !== null || objZoomLevel !== 0) engine.current?.objZoom(objZoomLevel);
+    zoomSeen.current = objZoomLevel;
+  }, [objectMode, objZoomLevel]);
+  const objLayers = (object?.view.layers ?? []).join(' ');
+  useEffect(() => {
+    const scene = program.world?.scene ?? null;
+    if (!objectMode || scene === null) return;
+    /* a measurement switched on (`<part>.<key>`) is a line on the scene's own scopes; switched off, it goes */
+    const want = new Set(objLayers === '' ? [] : objLayers.split(' ').filter((l) => l.includes('.')));
+    let changed = false;
+    for (const s of [...scene.mine]) for (const tr of [...s.traces]) if (!want.has(`${tr.thing}.${tr.key}`)) { scene.dropMine(tr.thing, tr.key); changed = true; }
+    for (const layer of want) {
+      const dot = layer.indexOf('.');
+      const t = program.world?.get(layer.slice(0, dot));
+      const m = t === undefined ? undefined : measurablesOf(scene, t).find((x) => x.key === layer.slice(dot + 1));
+      if (t === undefined || m === undefined || scene.hasMine(t.id, m.key)) continue;
+      if (scene.addMine({ thing: t.id, key: m.key, label: `${program.world?.title(t) ?? t.id} · ${m.label}` }, m.unit)) changed = true;
+    }
+    if (changed) force();
+  }, [objectMode, objLayers, program, worldVersion]);
 
   const sized = (drawing.max === null ? undefined : { '--an-max': `${drawing.max}rem` }) as CSSProperties | undefined;
   /* Der Knopf zum Vermuten: in der Werkstatt einer Welt bei den Werkzeugen, sonst vor der Bedienung — nicht, wenn draussen geprüft wird. */
@@ -2067,6 +2208,32 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       {program.world !== null && <WorldMore program={program} version={worldVersion} locked={locked} onAct={(a) => engine.current?.act(a)} />}
     </div>
   );
+
+  /* 2026-12-22 (WB-SCENE) — an object of the new workbench: the canvas, the layers switched on over it, the scene's own words */
+  if (objectMode && object !== null) {
+    const layersOn = object.view.layers;
+    const scene = program.world?.scene ?? null;
+    const readouts = program.controls.map((c, i) => ({ c, i })).filter((x) => x.c.type === 'readout');
+    const scopesOn = scene !== null && (layersOn.includes('scopes') ? scene.spec.scopes.length > 0 || scene.mine.length > 0 : scene.mine.length > 0);
+    return (
+      <div ref={box} className={`lv is-benched is-object${className === undefined ? '' : ` ${className}`}`} data-so-object={object.host.id}>
+        <div ref={inner} className="lv-in">
+          <svg ref={svg} className="lv-stage" viewBox={`${round(built.box.x)} ${round(built.box.y)} ${round(built.box.w)} ${round(built.box.h)}`} role={drawing.alt === '' ? 'group' : 'img'}
+            aria-label={drawing.alt === '' ? undefined : drawing.alt} tabIndex={0}>
+            {built.defs.length > 0 && <defs>{built.defs}</defs>}
+            <g id={`${prefix}-all`}>{built.nodes}</g>
+          </svg>
+          <div className="so-layers">
+            <div ref={panel} className="so-readouts" hidden={!layersOn.includes('readouts') || readouts.length === 0}>
+              {readouts.map(({ c, i }) => <ControlView key={i} c={c} i={i} program={program} locked onSet={() => undefined} onPress={() => undefined} />)}
+            </div>
+            {scopesOn && scene !== null && <SceneScopes scene={scene} listeners={listeners} />}
+          </div>
+          <p ref={say} className="lv-say so-say" role="status" aria-live="polite" hidden />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div ref={box} className={`lv${program.panel === 'side' ? ' is-side' : ''}${benched ? ` is-benched is-mode-${mode}` : ''}${text === null ? '' : ' is-text'}${className === undefined ? '' : ` ${className}`}`} style={sized}>

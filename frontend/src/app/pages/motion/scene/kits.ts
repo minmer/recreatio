@@ -189,8 +189,10 @@ export function mergeKits(value: unknown): Merged {
     if (had === undefined) { if (kit === '') notes.push({ code: 'noKind', kit, name }); continue; }
     kinds.set(name, extended(had, one));
   }
+  const limit = record(world.limit);
+  for (const name of Object.keys(limit)) if (name !== 'parts' && !kinds.has(name)) notes.push({ code: 'noKind', kit: '', name });
   const done = [...order, ...mine].map((name): Doc => {
-    const k = kinds.get(name)!;
+    const k = limitedKind(kinds.get(name)!, limit[name]);
     const model = isObject(k.model) ? k.model : kernel.type === 'network' || isObject(k.net) ? netModel(k) : null;
     if (model === null) return k;
     const made = withModel(model, models);
@@ -211,15 +213,49 @@ export function mergeKits(value: unknown): Merged {
     const all = [record(world.look)[key], ...kits.map((k) => record(k.kit.look)[key])].flatMap((v) => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]));
     if (all.length > 0) look[key] = all;
   }
-  const { kits: _k, extend: _e, kernel: _n, actions: _a, rules: _r, ...rest } = world;
+  const { kits: _k, extend: _e, kernel: _n, actions: _a, rules: _r, limit: _l, ...rest } = world;
   /* 2026-12-21 — the kits of a text lab ("kind": "text"): what one may do with the texts of the world (`text/textModel.ts`). */
   const textKit = mergeTextKits(kits.map((k) => k.kit));
   return {
     world: {
       ...rest, kinds: done, unit, look, ...(textKit === null ? {} : { textKit }),
-      ...(world.parts === true ? { parts: kits.flatMap((k) => list(k.kit.parts)) } : {}),
+      ...(world.parts === true ? { parts: limitedParts(kits.flatMap((k) => list(k.kit.parts)), limit) } : {}),
       ...(world.time === undefined ? ((t) => (t === undefined ? {} : { time: t }))(kits.map((k) => k.kit.time).find((t) => t !== undefined)) : {})
     },
     notes
   };
+}
+
+/**
+ * 2026-12-22 (KITS, K16) — A LABORATORY ONLY NARROWS: `"limit": { "<kind>": { "<prop>": { "min", "max", "values" }, "edit": [ … ] },
+ * "parts": [ "<kind>", … ] }`. A limit can make a range smaller, take values out, take props out of `can.edit` and kinds out of the box —
+ * never widen anything, never change how a kind works (that is a change of the kit, `bench/worldKits.ts` refuses it).
+ */
+function limitedKind(kind: Doc, raw: unknown): Doc {
+  if (!isObject(raw)) return kind;
+  const props = list(kind.props).map((p0) => {
+    const p = record(p0);
+    const l = record(raw[text(p.name)]);
+    if (Object.keys(l).length === 0) return p0;
+    const min = typeof l.min === 'number' && Number.isFinite(l.min) ? Math.max(l.min, typeof p.min === 'number' ? p.min : -Infinity) : p.min;
+    const max = typeof l.max === 'number' && Number.isFinite(l.max) ? Math.min(l.max, typeof p.max === 'number' ? p.max : Infinity) : p.max;
+    return { ...p, ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) };
+  });
+  const can = record(kind.can);
+  const edit = Array.isArray(raw.edit) && Array.isArray(can.edit) ? can.edit.filter((x) => (raw.edit as unknown[]).includes(x)) : can.edit;
+  return { ...kind, props, ...(isObject(kind.can) ? { can: { ...can, ...(edit === undefined ? {} : { edit }) } } : {}) };
+}
+
+/** The box under a limit: only the kinds named in `parts` (if it says so), only the values inside the limits of their prop. */
+function limitedParts(parts: readonly unknown[], limit: Doc): unknown[] {
+  const only = Array.isArray(limit.parts) ? new Set(limit.parts.filter((x): x is string => typeof x === 'string')) : null;
+  return parts.filter((p) => only === null || only.has(text(record(p).kind))).map((p0) => {
+    const p = record(p0);
+    const l = record(record(limit[text(p.kind)])[text(p.prop)]);
+    if (Object.keys(l).length === 0 || !Array.isArray(p.values)) return p0;
+    const times = Array.isArray(p.times) ? p.times.filter((x): x is number => typeof x === 'number') : [1];
+    const keep = (v: number) => times.some((m) => (typeof l.min !== 'number' || v * m >= l.min) && (typeof l.max !== 'number' || v * m <= l.max))
+      && (!Array.isArray(l.values) || times.some((m) => (l.values as unknown[]).includes(v * m)));
+    return { ...p, values: p.values.filter((v): v is number => typeof v === 'number' && keep(v)) };
+  });
 }

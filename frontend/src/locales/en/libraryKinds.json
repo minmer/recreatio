@@ -399,6 +399,22 @@
     "kind": {
       "label": "Type",
       "says": "Type of point: {list}; omitted — thought"
+    },
+    "short": {
+      "label": "Short label",
+      "says": "At most four words: the card on the board at middle zoom."
+    },
+    "include": {
+      "label": "Building block",
+      "says": "A text marked \"use\": \"block\" taken here in whole; its points count as points of this plan (\"z5/t3\")."
+    },
+    "skip": {
+      "label": "Left out",
+      "says": "Ids of points of the building block this sermon leaves out."
+    },
+    "order": {
+      "label": "Own order",
+      "says": "Ids of points of the building block in the order this sermon takes them."
     }
   },
   "coverageStates": {
@@ -556,6 +572,42 @@
       "parallels": {
         "label": "Parallel things",
         "says": "Other sermons and texts that belong beside this one. Items left out of an import stay."
+      },
+      "use": {
+        "label": "Use",
+        "says": "\"block\": a building block — how I always explain something; sermons include it."
+      },
+      "board": {
+        "label": "Board",
+        "says": "What the author says about the scene drawn from the plan: core, groups, links, pins, ways."
+      },
+      "improve": {
+        "label": "To improve",
+        "says": "Working notes next to points (private unless \"public\": \"yes\")."
+      },
+      "origin": {
+        "label": "Origin",
+        "says": "own, adapted (with \"source\") or quoted (someone else's text kept for reference — never published)."
+      },
+      "source": {
+        "label": "Based on",
+        "says": "For \"adapted\": whose text it reworks (markup, may cite [@key])."
+      },
+      "fiction": {
+        "label": "Fiction",
+        "says": "character (a literary character) or story (a literary story)."
+      },
+      "fictionNote": {
+        "label": "Note for readers",
+        "says": "One line shown to readers, e.g. \"Francesco Romano jest postacią literacką\"."
+      },
+      "lang": {
+        "label": "Language",
+        "says": "\"pl\", \"de\", \"en\" …"
+      },
+      "picture": {
+        "label": "Picture",
+        "says": "Its own picture; without it the picture of its day or structure is shown."
       }
     }
   },
@@ -639,6 +691,10 @@
       "corrections": {
         "label": "Errors and corrections",
         "says": "What was wrong or imprecise in what was said and what is correct — public, shown at its place. Items left out of an import stay."
+      },
+      "lang": {
+        "label": "Language",
+        "says": "\"pl\", \"de\", \"en\" …"
       }
     }
   },
@@ -794,6 +850,10 @@
       "knowledgeProblem": {
         "label": "Knowledge base problem",
         "says": "Why creating or setting up the work's knowledge base failed (set by the app)"
+      },
+      "strands": {
+        "label": "Strands",
+        "says": "The kinds of sections of every day: { \"key\", \"name\", \"description\" }; marked in the text \"## … {strand=key}\"."
       }
     }
   },
@@ -1602,7 +1662,13 @@
     "baptism": "Baptism",
     "jubilee": "Jubilee",
     "conference": "Conference",
-    "other": "Other"
+    "other": "Other",
+    "article": "Article",
+    "devotion": "Devotion",
+    "meditation": "Meditation of the day",
+    "catechesis": "Catechesis",
+    "interview": "Interview",
+    "booklet": "Booklet"
   },
   "audiences": {
     "children": "Children",
@@ -1633,7 +1699,10 @@
     "reading": "Same reading",
     "earlier": "Earlier",
     "later": "Later",
-    "related": "Related"
+    "related": "Related",
+    "basis": "basis of",
+    "derived": "made from",
+    "translation": "translation"
   },
   "correctionKinds": {
     "error": "Error",
@@ -1684,6 +1753,14 @@
     },
     "locator": {
       "says": "Where in the source, e.g. \"p. 23\" — visitors see it with the reference"
+    },
+    "role": {
+      "label": "Role for the day",
+      "says": "meditation, card, picture, youth, article, leaflet, original, draft — shown under \"For this day\"."
+    },
+    "package": {
+      "label": "Path in the package",
+      "says": "The file's path in the ZIP of the import; stays until the file is there."
     }
   },
   "parallelItem": {
@@ -1722,6 +1799,18 @@
     "file": {
       "label": "File",
       "says": "The uploaded recording (uploaded in the app; leave it out in an import)"
+    },
+    "vtt": {
+      "label": "Timed transcript (VTT)",
+      "says": "The WebVTT file beside the recording."
+    },
+    "package": {
+      "label": "Path in the package",
+      "says": "The recording's path in the ZIP of the import (\"2024-12-02.mp3\")."
+    },
+    "vttPackage": {
+      "label": "VTT path in the package",
+      "says": "Without it, a .vtt of the same name beside the recording is taken."
     }
   },
   "correctionItem": {
@@ -1778,6 +1867,10 @@
     "topics": {
       "label": "Topics of the whole",
       "says": "Tags every sermon of this structure has — inherited"
+    },
+    "picture": {
+      "label": "Picture",
+      "says": "The one picture of this series or day: header, card, faded background of its board, cover in print."
     }
   },
   "publication": {
@@ -1819,6 +1912,229 @@
     "file": {
       "label": "File",
       "says": "The public file"
+    }
+  },
+  "companionRoles": {
+    "meditation": "meditation",
+    "card": "card",
+    "picture": "picture",
+    "youth": "materials for young people",
+    "article": "article",
+    "leaflet": "leaflet",
+    "original": "original (PDF)",
+    "draft": "working draft"
+  },
+  "textOrigins": {
+    "own": "own text",
+    "adapted": "adapted",
+    "quoted": "someone else's text, kept for reference"
+  },
+  "fictionKinds": {
+    "character": "literary character",
+    "story": "literary story"
+  },
+  "textUses": {
+    "block": "building block"
+  },
+  "boardLinks": {
+    "returns": "returns to",
+    "leads": "prepares",
+    "contrasts": "contrasts with",
+    "answers": "answers",
+    "illustrates": "illustrates"
+  },
+  "improveKinds": {
+    "unsaid": "meant, not said",
+    "unclear": "not clear enough",
+    "add": "one sentence missing",
+    "image": "image imprecise",
+    "order": "better elsewhere",
+    "slip": "went wrong once"
+  },
+  "improveStates": {
+    "open": "open",
+    "done": "done",
+    "dropped": "dropped"
+  },
+  "stationRoles": {
+    "deacon": "deacon",
+    "vicar": "curate",
+    "pastor": "parish priest",
+    "chaplain": "chaplain",
+    "student": "student",
+    "other": "other"
+  },
+  "read": {
+    "notPoint": "{where}: expected { \"x\": number, \"y\": number }.",
+    "notPins": "{where}: expected an object { \"<id>\": { \"x\", \"y\" } }."
+  },
+  "pictureItem": {
+    "file": {
+      "label": "File",
+      "says": "The uploaded picture (in an import: give \"package\" instead)."
+    },
+    "package": {
+      "label": "Path in the package",
+      "says": "The file's path in the ZIP of the import (\"roraty-2024.jpg\"); stays until the file is there."
+    },
+    "alt": {
+      "label": "Description for screen readers",
+      "says": "What can be seen, in one sentence."
+    },
+    "caption": {
+      "label": "Caption",
+      "says": "Optional line under the picture."
+    },
+    "credit": {
+      "label": "Credit",
+      "says": "Who made it (optional)."
+    },
+    "focus": {
+      "label": "Focal point",
+      "says": "{ \"x\", \"y\" } from 0 to 1: what stays in view when the picture is cut to a wide or narrow header."
+    },
+    "accent": {
+      "label": "Accent colour",
+      "says": "\"#rrggbb\" for headings, lines and chips of the series; empty: taken from the picture."
+    }
+  },
+  "boardGroup": {
+    "title": {
+      "label": "Title",
+      "says": "A movement of the sermon (\"Obraz\", \"Decyzja\")."
+    },
+    "points": {
+      "label": "Points",
+      "says": "Ids of the plan points standing around it; a point stands in one group only."
+    }
+  },
+  "boardLink": {
+    "from": {
+      "label": "From",
+      "says": "Id of a point."
+    },
+    "to": {
+      "label": "To",
+      "says": "Id of a point."
+    },
+    "kind": {
+      "label": "Kind",
+      "says": "returns, leads, contrasts, answers or illustrates."
+    }
+  },
+  "boardWay": {
+    "name": {
+      "label": "Name",
+      "says": "For example \"Lekcja\"."
+    },
+    "points": {
+      "label": "Points",
+      "says": "Ids of points in the order of this way."
+    }
+  },
+  "board": {
+    "core": {
+      "label": "Core sentence",
+      "says": "The one sentence of the sermon, in the middle of the board; empty: the summary."
+    },
+    "groups": {
+      "label": "Groups",
+      "says": "The movements of the sermon with their points; without groups every main point opens one."
+    },
+    "links": {
+      "label": "Links",
+      "says": "Few lines between points, never a mesh."
+    },
+    "pins": {
+      "label": "Pins",
+      "says": "Where the author put cards by hand: { \"<id>\": { \"x\", \"y\" } }."
+    },
+    "ways": {
+      "label": "Own ways",
+      "says": "Ways through the board the author saves, for example for a lesson."
+    }
+  },
+  "improveItem": {
+    "kind": {
+      "label": "Kind",
+      "says": "unsaid, unclear, add, image, order or slip."
+    },
+    "point": {
+      "label": "Point",
+      "says": "Id of the plan point it stands next to."
+    },
+    "after": {
+      "label": "After",
+      "says": "For \"unsaid\": the point after which it belongs."
+    },
+    "text": {
+      "label": "Note",
+      "says": "What is wrong or missing."
+    },
+    "sentence": {
+      "label": "Sentence",
+      "says": "For \"add\": the missing sentence; \"Done\" appends it to the point."
+    },
+    "delivery": {
+      "label": "Delivery",
+      "says": "For \"slip\": in which delivery."
+    },
+    "at": {
+      "label": "Minute",
+      "says": "m:ss in that recording."
+    },
+    "state": {
+      "label": "State",
+      "says": "open, done or dropped."
+    },
+    "public": {
+      "label": "Public",
+      "says": "\"yes\" shows it to readers; working notes stay private."
+    }
+  },
+  "strandItem": {
+    "key": {
+      "label": "Key",
+      "says": "Used in the text as \"## Heading {strand=key}\"."
+    },
+    "name": {
+      "label": "Name",
+      "says": "For example \"Słowa Mszy Świętej\"."
+    },
+    "description": {
+      "label": "Description",
+      "says": "What this kind of section is."
+    }
+  },
+  "station": {
+    "label": "Place of service",
+    "plural": "Places of service",
+    "says": "Where the author served, from when to when; a text without its own place gets the station of its date.",
+    "fields": {
+      "place": {
+        "label": "Place",
+        "says": "For example \"Kraków-Mistrzowice\"."
+      },
+      "parish": {
+        "label": "Parish",
+        "says": "For example \"św. Maksymiliana\"."
+      },
+      "from": {
+        "label": "From",
+        "says": "First day (YYYY-MM-DD)."
+      },
+      "to": {
+        "label": "To",
+        "says": "Last day; empty: until now."
+      },
+      "role": {
+        "label": "Role",
+        "says": "deacon, vicar, pastor, chaplain, student, other — or own words."
+      },
+      "note": {
+        "label": "Note",
+        "says": "Anything else."
+      }
     }
   }
 }

@@ -20,7 +20,7 @@
   "groups": {
     "unnamed": "Grupa {n}",
     "new": "Nowa grupa",
-    "newOf": "Nowa: {kind}",
+    "newOf": "Dodaj: {kind}",
     "name": "Nazwa",
     "letter": "Litera",
     "color": "Kolor",

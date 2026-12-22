@@ -24,6 +24,7 @@ import { textsHeld } from '../pages/motion/text/textSources';
 import { readTextsOf, readTextsOfBase } from './readTexts';
 import { CogitaContext } from './ui';
 import { crossCheckFor, crossUses, incomingLinksFor, incomingText, withWorlds, type CrossCheck } from './worldsImport';
+import { KitReviewSection } from './KitReviewSection';
 
 /** 2026-11-05 (Prompt 24) — was die Prüfung gegen andere Bazy für ein Dokument fand (je Stand der Baza einmal gerechnet). */
 interface CrossFound {
@@ -106,7 +107,7 @@ export function useImportReview(lib: CogitaLibrary, media?: LayerMedia): {
     return { lines: [...changeSummary(changes), ...(extra && changes.length > 0 ? structurePreview(lib, plan, 80, changed) : [])], warnings: [...plan.warnings, ...crossLines] };
   };
   const options = (doc: unknown): ReactNode => (
-    <ImportReview session={session(doc)} decisions={decisionsFor(doc)} onDecisions={(decisions) => setReview({ doc, decisions })}
+    <ImportReview lib={lib} session={session(doc)} decisions={decisionsFor(doc)} onDecisions={(decisions) => setReview({ doc, decisions })}
       incoming={typeof doc === 'object' && doc !== null ? crossDone.current.get(doc)?.incoming ?? '' : ''} />
   );
   const decide = (doc: unknown): ImportPlan => {
@@ -121,7 +122,7 @@ export function useImportReview(lib: CogitaLibrary, media?: LayerMedia): {
   return { preview, options, decide, plan: (doc) => session(doc).plan() };
 }
 
-function ImportReview({ session, decisions, onDecisions, incoming }: { session: ImportSession; decisions: Decisions | null; onDecisions: (d: Decisions) => void; incoming: string }) {
+function ImportReview({ lib, session, decisions, onDecisions, incoming }: { lib: CogitaLibrary; session: ImportSession; decisions: Decisions | null; onDecisions: (d: Decisions) => void; incoming: string }) {
   const t = useT();
   const changes = session.changes();
   const now = decisions ?? defaultDecisions(changes);
@@ -132,6 +133,7 @@ function ImportReview({ session, decisions, onDecisions, incoming }: { session: 
   /* 2026-11-03 — was den Zapis so, wie er jetzt angekreuzt ist, blockieren würde — bevor jemand auf „Zapisz" drückt. */
   const decided = session.decide(now);
   const blocked = 'error' in decided ? [] : decided.blocked;
+  const plan = session.plan();
   if (changes.length === 0) return null;
 
   const set = (ids: readonly string[], on: boolean) => {
@@ -173,6 +175,8 @@ function ImportReview({ session, decisions, onDecisions, incoming }: { session: 
           <MessageList lines={blocked} />
         </div>
       )}
+      {/* 2026-12-22 (KITS, K10/K14/K15) — the kits of the workbench tried: trials, every tool, laboratories with a changed kit. */}
+      {!('error' in plan) && <KitReviewSection lib={lib} plan={plan} />}
 
       {edits.length > 0 && (
         <section className="cg-review-part" aria-label={t('cogitaData.reviewPanel.edits')}>

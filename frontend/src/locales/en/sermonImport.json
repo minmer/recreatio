@@ -1,0 +1,19 @@
+{
+  "unknownPoints": "„{title}”, {where}: no such point in the plan: {list}.",
+  "whereGroup": "group „{group}”",
+  "whereLink": "link {link}",
+  "whereWay": "way „{way}”",
+  "whereNote": "note {note}",
+  "whereCoverage": "coverage of the delivery {date}",
+  "twoGroups": "„{title}”: point {point} stands in two groups of the board — a point belongs to one group.",
+  "linkKind": "„{title}”: unknown kind of link „{kind}” — allowed: {list}.",
+  "noteKind": "„{title}”: unknown kind of note „{kind}” — allowed: {list}.",
+  "notBlock": "„{title}”, point {point}: „{block}” is not a building block (\"use\": \"block\") and is taken whole anyway.",
+  "blockLacks": "„{title}”, point {point}: the block „{block}” has no points {list} (skip / order).",
+  "includeCycle": "Building blocks include each other in a circle: {list}.",
+  "unknownStrand": "„{title}”: strand {list} is not among the strands of „{project}”.",
+  "pictureNoFile": "„{title}”: the picture has neither a file nor a path in the package (\"package\").",
+  "focusOutside": "„{title}”: the picture's focal point ({list}) must lie between 0 and 1.",
+  "quotedPublic": "„{title}” is someone else's text (\"origin\": \"quoted\") and cannot go into the Scriptorium of a public area.",
+  "stationOverlap": "The times of the places of service „{a}” and „{b}” overlap."
+}

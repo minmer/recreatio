@@ -75,7 +75,12 @@ export function usePlaceHost(): PlaceHost | null {
 /** The size of a container (never of the window). */
 export function useBoxSize(ref: RefObject<HTMLElement | null> | HTMLElement | null): { readonly width: number; readonly height: number } {
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const el = ref !== null && 'current' in ref ? ref.current : ref;
+  /* A ref is filled only after the first render: the element is read after every render (and kept while it stays the same). */
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const now = ref !== null && 'current' in ref ? ref.current : ref;
+    if (now !== el) setEl(now);
+  });
   useLayoutEffect(() => {
     if (el === null || typeof ResizeObserver === 'undefined') return undefined;
     const measure = () => { const r = el.getBoundingClientRect(); setSize((s) => (Math.round(r.width) === s.width && Math.round(r.height) === s.height ? s : { width: Math.round(r.width), height: Math.round(r.height) })); };

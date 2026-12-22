@@ -1,0 +1,95 @@
+/*
+ * 2026-12-22 (WB-SCENE) — a scene as an object of the new workbench (`LiveDrawing` with `object`, `sceneObject.ts`): the canvas fills
+ * its place and scrolls and zooms by itself; over it the groups (a ring and a letter), what was found, the places a part may go, the
+ * solution as a ghost, the values of a part close up. Sizes, radii and layers only from the tokens.
+ */
+
+.lv.is-object {
+  /* the colours a bench proposes for groups (`v1` … `v6` of `bench-base`), readable on light and dark paper */
+  --so-v1: #3d74d6;
+  --so-v2: #d9822b;
+  --so-v3: #2e9d6a;
+  --so-v4: #c2417a;
+  --so-v5: #7a5bd1;
+  --so-v6: #8a7a1f;
+  position: relative;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+}
+.lv.is-object > .lv-in { position: relative; display: block; height: 100%; }
+.lv.is-object .lv-stage { width: 100%; height: 100%; touch-action: none; overflow: hidden; outline: none; }
+.lv.is-object .lv-stage:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: -2px; }
+.lv.is-object.is-placing .lv-stage { cursor: crosshair; }
+
+/* what is not in the group shown ("only this one") steps back; a part brought along flashes */
+.lv.is-object .lv-thing.is-pale { opacity: 0.25; }
+.lv.is-object .lv-thing.is-flash { animation: so-flash 0.6s ease-in-out 2; }
+@keyframes so-flash { 50% { opacity: 0.35; } }
+
+.so-over { pointer-events: none; }
+.so-over text { stroke: none; }
+.so-ring { fill: none; stroke: var(--so-c, var(--wk-accent)); stroke-width: 2.4px; vector-effect: non-scaling-stroke; }
+.so-badge { pointer-events: all; cursor: pointer; }
+.so-badge circle { fill: var(--so-c, var(--wk-accent)); stroke: var(--wk-surface); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.so-badge text { fill: #fff; font-weight: 700; text-anchor: middle; }
+.so-lit {
+  fill: color-mix(in srgb, var(--wk-accent) 22%, transparent);
+  stroke: var(--wk-accent);
+  stroke-width: 3px;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+  animation: so-lit 1.6s ease-in-out infinite;
+}
+@keyframes so-lit { 50% { fill: color-mix(in srgb, var(--wk-accent) 36%, transparent); } }
+.lv.is-object [data-slot].is-lit { outline: 2px dashed var(--wk-accent); }
+.so-found { fill: none; stroke: var(--wk-warn); stroke-width: 2.6px; vector-effect: non-scaling-stroke; }
+.so-picked { fill: none; stroke: var(--wk-accent); stroke-width: 2px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.so-note { fill: var(--wk-info); }
+.so-ghost { fill: color-mix(in srgb, var(--wk-info) 10%, transparent); stroke: var(--wk-info); stroke-width: 2.4px; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.so-ghost-line { stroke: var(--wk-info); stroke-width: 3px; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.so-ghost-word { fill: var(--wk-info); font-style: italic; text-anchor: middle; }
+.so-vals-back { fill: var(--wk-surface); stroke: var(--wk-line-strong); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.so-vals text { fill: var(--wk-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .so-lit, .lv.is-object .lv-thing.is-flash { animation: none; }
+}
+
+/* the layers switched on (readouts, scopes) lie at the foot of the canvas; the scene's own words at its top */
+.so-layers {
+  position: absolute;
+  left: var(--wk-space-2);
+  right: var(--wk-space-2);
+  bottom: var(--wk-space-2);
+  display: grid;
+  gap: var(--wk-space-2);
+  max-height: 38%;
+  overflow: auto;
+  pointer-events: none;
+}
+.so-layers > * { pointer-events: auto; }
+.so-layers .sc-scopes { padding: var(--wk-space-1); border-radius: var(--wk-radius-sm); background: color-mix(in srgb, var(--wk-surface) 92%, transparent); box-shadow: var(--wk-shadow-pop); }
+.so-readouts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wk-space-1) var(--wk-space-3);
+  padding: var(--wk-space-1) var(--wk-space-2);
+  border-radius: var(--wk-radius-sm);
+  background: color-mix(in srgb, var(--wk-surface) 92%, transparent);
+  box-shadow: var(--wk-shadow-pop);
+  font-size: var(--wk-text-sm);
+}
+.so-readouts[hidden] { display: none; }
+.lv-say.so-say {
+  position: absolute;
+  top: var(--wk-space-2);
+  left: var(--wk-space-2);
+  max-width: min(28rem, calc(100% - 2 * var(--wk-space-2)));
+  background: color-mix(in srgb, var(--wk-accent) 10%, var(--wk-surface));
+  box-shadow: var(--wk-shadow-pop);
+  pointer-events: none;
+}
+.lv-say.so-say[data-mood="ok"] { background: color-mix(in srgb, var(--wk-ok) 14%, var(--wk-surface)); }
+.lv-say.so-say[data-mood="miss"] { background: color-mix(in srgb, var(--wk-danger) 12%, var(--wk-surface)); }
+.lv-say.so-say[hidden] { display: none; }

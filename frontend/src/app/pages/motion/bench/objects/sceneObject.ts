@@ -25,7 +25,7 @@ import { readShot, type Thing, type WorldShot } from '../../liveThings';
 import { LiveDrawing, type SceneObjectHost } from '../../LiveDrawing';
 import { stateOf } from '../../scene/draw';
 import { measurablesOf, partName, quantityOf } from '../../scene/inspect';
-import { quantityText } from '../../scene/numbers';
+import { quantityText, sigText } from '../../scene/numbers';
 import { placeCard } from '../../scene/task';
 import type { Listeners } from '../../scene/tools';
 import type { ActionSpec } from '../../scene/unitModel';
@@ -98,6 +98,16 @@ const point = (at: Address['at']): readonly [number, number] | null => {
   return Array.isArray(p) && p.length === 2 && p.every((x) => typeof x === 'number' && Number.isFinite(x)) ? [p[0] as number, p[1] as number] : null;
 };
 
+/** Units read in kilo and mega when large ("18 kΩ", "2,2 MΩ"); the rest as the inspector reads them (`numbers.ts`). */
+const BIG: ReadonlySet<string> = new Set(['Ω', 'Hz', 'W', 'J', 'N', 'Pa']);
+export function valueText(value: number, unit: string): string {
+  const u = unit.trim();
+  const a = Math.abs(value);
+  if (!Number.isFinite(value) || a < 1000 || !BIG.has(u)) return quantityText(value, unit);
+  const [k, p] = a >= 1e6 ? [1e6, 'M'] : [1e3, 'k'];
+  return `${sigText(value / k, 3)}\u00a0${p}${u}`;
+}
+
 /** Build the object — `null` when the drawing is no scene with parts (a text lab is `textObject.ts`). */
 export function sceneObject(options: SceneObjectOptions): SceneBenchObject | null {
   const { id, drawing } = options;
@@ -113,7 +123,9 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
   let made: Address | null = null;
   const listeners: Listeners = { current: new Set<() => void>() };
   const reveals = new Set<(at: Address) => void>();
-  const notify = () => { for (const hear of [...listeners.current]) hear(); };
+  /* who hears of a change: the bench (through `subscribe`, at most every 100 ms while it runs) and the canvas (at once, `onChange`) */
+  const changes = new Set<() => void>();
+  const notify = () => { for (const hear of [...changes]) hear(); for (const hear of [...listeners.current]) hear(); };
   const locked = options.locked === true;
 
   /* -- what stands where ----------------------------------------------------------------------------------------------------- */
@@ -133,9 +145,17 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
   const settable = (t: Thing, prop: string): boolean => world.canEdit(t, prop) || boxProp(t)?.prop === prop;
   const damageable = (t: Thing): boolean => (t.kind.spec.scene?.states ?? []).some((s) => s.damage);
   const boxable = (t: Thing): boolean => t.ends === null && world.movable(t) && (t.part !== null || world.fromTray(t));
+  /** A part's name for a learner (the letters of an id say nothing): its own words, else its kind and its place ("Opornik Rb1"), else
+   *  its kind and its number among the parts of that kind ("Opornik 3"). */
   const nameOf = (t: Thing): string => {
+    const label = t.kind.spec.label;
+    if (t.ends !== null) return label;
     const own = partName(scene, t.id);
-    return t.ends !== null ? t.kind.spec.label : own === t.id ? `${t.kind.spec.label} ${t.id}` : own;
+    if (own !== t.id) return own;
+    const place = t.place === null ? t.id : partName(scene, t.place.id);
+    if (t.place !== null && place !== t.place.id) return `${label} ${place}`;
+    const same = world.ordered().filter((x) => x.ends === null && x.kind === t.kind);
+    return same.length <= 1 ? label : `${label} ${same.indexOf(t) + 1}`;
   };
   /** The part as a record for expressions: its values, `rot` (how far it is turned), its words. */
   const recordOf = (t: Thing): Val => {
@@ -176,7 +196,9 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     if (isExprError(made2)) return null;
     const env: Env = Object.create(null) as Env;
     for (const [k, v] of Object.entries(names)) {
-      if (typeof v === 'number' || typeof v === 'string') env[k] = v;
+      if (typeof v === 'number') env[k] = v;
+      /* a choice is written as text ("18000"): a number stays a number */
+      else if (typeof v === 'string') env[k] = v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : v;
       else if (typeof v === 'boolean') env[k] = v ? 1 : 0;
       else {
         const one = addrsOf(v)[0];
@@ -437,7 +459,7 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
   };
   /** The options the kits give a kind (written in its kit, or made by the rule `fromCan` from its `can` and the kit's actions). */
   const declared = (t: Thing): readonly string[] | null => options.kits?.options?.get(t.kind.spec.name) ?? null;
-  /** A value chosen out of the box (`parts[].prop`) is no `can.edit`: its tool is this object's own (`tools()`). */
+  /** The value a part was chosen with out of the box (the scene's `parts[].prop`, not its kind's `can`): offered first, beside any written options. */
   const boxValues = (t: Thing): string[] => { const b = boxProp(t); return b === null || world.canEdit(t, b.prop) ? [] : [resolve(valueTool(t.kind.spec.name, b.prop))]; };
 
   const optionsAt = (a: Address): readonly string[] => {
@@ -464,7 +486,7 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
   /** The main value of a part for its chip: a value one sets, else its caption, else its state. */
   const mainValue = (t: Thing): string => {
     const prop = t.kind.spec.props.find((p) => settable(t, p.name));
-    if (prop !== undefined) return quantityText(toNum(t.env[prop.name]), prop.unit);
+    if (prop !== undefined) return valueText(toNum(t.env[prop.name]), prop.unit);
     const caption = scene.captionOf(t);
     if (caption !== '') return caption.split('\n')[0]!;
     const st = stateOf(scene, t.env.state, word, t);
@@ -509,7 +531,7 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
       const v = scene.readValue(t.id, m.key);
       out.push({ label: m.label, value: Number.isFinite(v) ? quantityText(v, m.unit) : '–' });
     }
-    for (const p of t.kind.spec.props) if (settable(t, p.name)) out.push({ label: p.label || p.name, value: quantityText(toNum(t.env[p.name]), p.unit) });
+    for (const p of t.kind.spec.props) if (settable(t, p.name)) out.push({ label: p.label || p.name, value: valueText(toNum(t.env[p.name]), p.unit) });
     for (const [k, v] of Object.entries(t.data)) if (k !== 'text' && k !== 'key' && k !== 'role') out.push({ label: scene.spec.unit?.labels[k] ?? k, value: v });
     const note = notes.get(t.id);
     if (note !== undefined) out.push({ label: word('object.note'), value: note });
@@ -528,7 +550,8 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     if (group !== '') return word('object.mark', { part: nameOf(t) });
     if (str(at.port) !== '') return word('inspect.port', { part: nameOf(t), port: str(at.port) });
     if (str(at.field) !== '') return `${nameOf(t)} · ${scene.sceneOf(t)?.fields.find((f) => f.name === str(at.field))?.label || str(at.field)}`;
-    return t.ends !== null ? properties(a)[0]?.value === undefined ? nameOf(t) : `${nameOf(t)}: ${properties(a)[0]!.value}` : world.title(t);
+    /* the chip of the bench is these words and the first value ("Opornik Rb1 · 18 kΩ") */
+    return nameOf(t);
   };
 
   /** FIND: an expression over `it` (`it.kind == "resistor" && it.R > 1000`), else words in a part's name, kind or id. */
@@ -608,18 +631,16 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     const out = new Map<string, ToolSpec>();
     for (const k of world.spec.kinds) {
       if (k.scene?.link != null) continue;
-      const kit = kitOf(k.name);
       const fromBox = scene.spec.parts.filter((p) => p.kind === k.name && p.prop !== null);
       for (const p of k.props) {
         const editable = world.spec.allow.edit && k.edit.includes(p.name);
         const values = [...new Set(fromBox.filter((b) => b.prop === p.name).flatMap((b) => b.values))].sort((x, y) => x - y);
         if (!editable && values.length === 0) continue;
         const name = valueTool(k.name, p.name);
-        const had = out.get(name);
         const ask: Ask = editable
           ? { name: 'v', label: p.label || p.name, number: true, unit: p.unit, ...(p.min === null ? {} : { min: Number.isFinite(Number(p.min)) ? Number(p.min) : p.min }), ...(p.max === null ? {} : { max: Number.isFinite(Number(p.max)) ? Number(p.max) : p.max }), ...(p.step === null ? {} : { step: p.step }), value: `a.${p.name}` }
-          : { name: 'v', label: p.label || p.name, choose: values.map((v) => ({ id: String(v), label: quantityText(v, p.unit) })), value: `a.${p.name}` };
-        out.set(name, { id: name, label: p.label || p.name, icon: 'value', on: [k.name], with: null, when: null, why: '', ask: [ask], do: [{ set: { [`a.${p.name}`]: 'v' } }], keep: false, say: '', kit });
+          : { name: 'v', label: p.label || p.name, choose: values.map((v) => ({ id: String(v), label: valueText(v, p.unit) })), value: `a.${p.name}` };
+        out.set(name, { id: name, label: p.label || p.name, icon: 'value', on: [k.name], with: null, when: null, why: '', ask: [ask], do: [{ set: { [`a.${p.name}`]: 'v' } }], keep: false, say: '', kit: 'bench-scene' });
       }
     }
     for (const s of actionSpecs()) {
@@ -688,6 +709,10 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
       return sort === 'card' ? '#card' : null;
     },
     onReveal: (hear) => { reveals.add(hear); return () => { reveals.delete(hear); }; },
+    onChange: (hear) => { changes.add(hear); return () => { changes.delete(hear); }; },
+    snapshot: () => snapshot(),
+    loadQuiet: (state: unknown) => loadState(state),
+    perform: (step, names) => perform(step, names),
     ghostOf: (ghost: unknown) => readShot(typeof ghost === 'object' && ghost !== null && 'shot' in (ghost as object) ? (ghost as { shot: unknown }).shot : ghost)
   };
 
@@ -708,6 +733,15 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     options: optionsAt,
     properties,
     find,
+    /* 2026-12-22 (KITS, WB-KITS-1) — the values of a part as a tool's expressions read them (`a.R`, `a.rot`): its record's numbers and words. */
+    valuesAt: (at: Address): Readonly<Record<string, number | string>> => {
+      const t = at.object === id ? thingAt(at.at) : undefined;
+      if (t === undefined) return {};
+      const r = recordOf(t);
+      const out: Record<string, number | string> = {};
+      if (typeof r === 'object' && r !== null && !Array.isArray(r)) for (const [k, v] of Object.entries((r as { fields: Record<string, Val> }).fields)) if (typeof v === 'number' || typeof v === 'string') out[k] = v;
+      return out;
+    },
     reveal: (at: Address) => { if (at.object === id) for (const hear of [...reveals]) hear(at); },
     stock,
     linkKinds: () => scene.drawKinds().map((k) => ({ id: k, label: world.kinds.get(k)?.spec.label ?? k })),
@@ -717,11 +751,22 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     env,
     snapshot,
     load: (state: unknown) => { loadState(state); notify(); },
-    subscribe: (listener: () => void) => { listeners.current.add(listener); return () => { listeners.current.delete(listener); }; },
+    subscribe: (listener: () => void) => {
+      /* the canvas tells the listeners with every picture while the scene runs: the bench hears it at most every 100 ms */
+      let last = 0;
+      let later = 0;
+      const hear = () => {
+        const now = Date.now();
+        if (now - last >= 100) { last = now; listener(); return; }
+        if (later === 0) later = setTimeout(() => { later = 0; last = Date.now(); listener(); }, 100 - (now - last)) as unknown as number;
+      };
+      listeners.current.add(hear);
+      return () => { listeners.current.delete(hear); if (later !== 0) clearTimeout(later); };
+    },
     View,
     tools,
     line,
     lastMade: () => made,
-    dispose: () => { listeners.current.clear(); reveals.clear(); program.ahead = null; }
+    dispose: () => { listeners.current.clear(); changes.clear(); reveals.clear(); program.ahead = null; }
   };
 }

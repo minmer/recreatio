@@ -520,6 +520,7 @@ export function judge(input: JudgeInput): Judgement {
   };
 
   const state = stateSign(world);
+  const untouched = world.members.length === 0 && lines.length === 0 && (world.links ?? []).length === 0;
   const share = Math.max(0, Math.min(1, defaults.closeShare));
   const judged: LineResult[] = input.lines.map((line) => {
     reads = new Set(); calcRead = null; calcAsked = false;
@@ -528,14 +529,16 @@ export function judge(input: JudgeInput): Judgement {
     const nearly = about && !holds && line.close !== null && ask(line.close);
     const read = [...reads].filter((id) => results.has(id));
     const readTargets = read.map((id) => results.get(id)!);
-    const nothing = (readTargets.length > 0 && readTargets.every((r) => r.group === null)) || (calcAsked && lines.length === 0);
+    /* nothing made that the line reads: its targets unmade, no calculation, or a bench line on a bench where nothing is marked yet */
+    const nothing = (readTargets.length > 0 && readTargets.every((r) => r.group === null)) || (calcAsked && lines.length === 0) || (untouched && usesBench(line.when));
     const touchedNot = readTargets.some((r) => r.touchedNot.length > 0);
     let verdict: Verdict;
     if (!about) verdict = 'notYet';
     else if (line.level === 'never') verdict = holds ? 'wrong' : 'right';
     else if (holds) verdict = touchedNot ? 'close' : 'right';
     else if (nearly) verdict = 'close';
-    else verdict = nothing ? 'notYet' : 'wrong';
+    /* a bonus not got is open, never a fault (order §7.3: no reproach for what was not asked) */
+    else verdict = nothing || line.level === 'bonus' ? 'notYet' : 'wrong';
     const of = line.level === 'never' ? 0 : line.points;
     const points = verdict === 'right' ? of : verdict === 'close' && line.level !== 'never' ? line.closePoints ?? of * share : 0;
     return {
@@ -613,7 +616,7 @@ function lineMessage(l: LineResult, results: ReadonlyMap<string, TargetResult>, 
   let main: string;
   if (l.verdict === 'right') main = label === '' ? t('benchVerdict.line.right') : t('benchVerdict.line.rightLabel', { label });
   else if (l.verdict === 'notYet') main = label === '' ? t('benchVerdict.line.notYet') : t('benchVerdict.line.notYetLabel', { label });
-  else if (r !== null && r.group !== null) main = t('benchVerdict.line.places', { name, found: r.found, all: r.places.length });
+  else if (r !== null && r.group !== null) main = t('benchVerdict.line.places', { name, found: r.found, count: r.places.length });
   else if (l.level === 'never') main = label === '' ? t('benchVerdict.line.never') : t('benchVerdict.line.neverLabel', { label });
   else if (l.verdict === 'close') main = label === '' ? t('benchVerdict.line.close') : t('benchVerdict.line.closeLabel', { label });
   else main = label === '' ? t('benchVerdict.line.wrong') : t('benchVerdict.line.wrongLabel', { label });
@@ -647,7 +650,7 @@ function lineMessage(l: LineResult, results: ReadonlyMap<string, TargetResult>, 
 function calcSentence(d: CalcDiagnosis): string {
   if (d.reason === 'noLines') return t('benchVerdict.calc.noLines');
   if (d.wrongLine > 0) return t('benchVerdict.calc.consequential', { line: d.wrongLine });
-  if (d.steps > 0 && d.right > 0 && d.right < d.steps) return t('benchVerdict.calc.firstRight', { right: d.right, next: d.right + 1 });
+  if (d.steps > 0 && d.right > 0 && d.right < d.steps) return t('benchVerdict.calc.firstRight', { count: d.right, next: d.right + 1 });
   if (d.steps > 0 && d.right === 0) return t('benchVerdict.calc.firstStep');
   return '';
 }

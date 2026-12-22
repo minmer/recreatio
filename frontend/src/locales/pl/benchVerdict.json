@@ -82,10 +82,10 @@
     "allRight": "Wszystko, o co pytano, jest dobrze.",
     "more": "Było tu do zobaczenia coś więcej.",
     "rightCount": {
-      "one": "{count} z {all} jest dobrze.",
-      "few": "{count} z {all} są dobrze.",
-      "many": "{count} z {all} jest dobrze.",
-      "other": "{count} z {all} jest dobrze."
+      "one": "Dobrze: {count} z {all}.",
+      "few": "Dobrze: {count} z {all}.",
+      "many": "Dobrze: {count} z {all}.",
+      "other": "Dobrze: {count} z {all}."
     }
   },
   "goal": {

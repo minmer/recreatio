@@ -46,6 +46,9 @@ import { motionLevel } from '../ui/motion';
 import { later } from '../ui/later';
 import type { Mark, Spacing } from './knowness';
 import { scoreRef } from './scoreColour';
+import { CalcWay, useCalcField } from './calc/calcHost';
+import { BaseCalcScope } from './calc/calcLib';
+import { cardAsksNumber, ownCalcOf } from './calc/calcRule';
 
 /** 2026-11-10 — die Geschichte einer Karte (Kenntnis nach jeder Antwort), erst geladen, wenn man sie öffnet. */
 const CardHistory = later(() => import('./KnowCharts').then((m) => m.CardHistoryChart));
@@ -226,8 +229,19 @@ function DateParts({ parts }: { parts: readonly DatePartMark[] }) {
   );
 }
 
-export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal, onNext, nextLabel, lang: asked0, chosen }: {
+/** 2026-12-22 — the question's name on the thin line between its calculations (`calc/`): its words, short. */
+const cardNameOf = (card: Card): string => {
+  const words = (card.answer.form === 'gap' ? card.answer.shown : card.prompt.map((p) => p.text).join(' ')).replace(/\s+/g, ' ').trim();
+  return words.length > 60 ? `${words.slice(0, 59)}…` : words;
+};
+
+export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal, onNext, nextLabel, lang: asked0, chosen, calc: ownCalc }: {
   card: Card;
+  /**
+   * 2026-12-22 (WORKBENCH-ORDER.md §10.1) — the question's own `"calculator"` as written (true / false / a key set / { keys, also,
+   * constants }); left out: what the card carries, else the rule (a number asked → the calculator is there).
+   */
+  calc?: unknown;
   /** 2026-11-04 (Prompt 15) — die Sprache der Baza, für die Worte am Ergebnis einer Wahl (`choiceMarks.ts`). */
   lang?: Lang;
   disabled?: boolean;
@@ -310,6 +324,16 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
   };
 
   const submit = (given: unknown) => { if (!shut) onSubmit(given); };
+  /*
+    2026-12-22 (WORKBENCH-ORDER.md §10) — THE CALCULATOR beside a field that asks for a number (or wherever the question says so): its
+    results are dragged or tapped into the field, which follows its line until it is checked. Several gaps carry their own fields.
+  */
+  const multiGap = a.form === 'gap' && a.gaps !== undefined && a.pieces !== undefined;
+  const typed = a.form === 'text' || a.form === 'number' || (a.form === 'gap' && !multiGap);
+  const calc = useCalcField({
+    key: card.key, name: card.label ?? cardNameOf(card), own: multiGap ? false : ownCalc ?? ownCalcOf(card), asks: cardAsksNumber(a), lang,
+    text, setText, locked: shut, unit: a.form === 'number' ? a.unit : '', submit: () => submit(text), bare: !typed
+  });
   const tap = (side: 'l' | 'r', at: number) => setPairing((was) => tapPair(was, side, at));
   /* Nach der Prüfung: „Dalej” an der Stelle von „Sprawdź” (oder dort, wo es stünde), gleich im Fokus. */
   /* 2026-11-14 (Eigentümer: „noch immer verrutscht es“) — „Dalej“ bekommt den Fokus, OHNE dass die Seite dorthin rollt (es steht ohnehin im Bild, unten angeheftet). */
@@ -320,7 +344,7 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
     : null;
   const nextRow = next === null ? null : <div className="cg-answer-actions">{next}</div>;
 
-  switch (a.form) {
+  const body = ((): ReactNode => { switch (a.form) {
     case 'text':
     case 'number':
     case 'date':
@@ -329,6 +353,7 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
       if (a.form === 'gap' && a.gaps !== undefined && a.pieces !== undefined) {
         return (
           <GapAnswer key={`${card.key}:${card.fingerprint}`} pieces={a.pieces} gaps={a.gaps} locked={shut} autoFocus={autoFocus}
+            calc={{ key: card.key, name: card.label ?? cardNameOf(card), own: ownCalc ?? ownCalcOf(card), lang }}
             {...(reveal === undefined ? {} : { given: Array.isArray(reveal.given) ? reveal.given.map((g) => (typeof g === 'string' ? g : '')) : [], marks: reveal.outcome.marks ?? [] })}
             onSubmit={submit} action={next} />
         );
@@ -350,8 +375,9 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
             <input ref={field} type="text" className={reveal === undefined ? undefined : reveal.outcome.correct ? 'is-right' : reveal.outcome.near === true || reveal.outcome.correctness > 0.5 ? 'is-near' : 'is-wrong'} inputMode={a.form === 'number' ? 'decimal' : undefined} value={text} disabled={shut}
               placeholder={asked !== null ? t(DATE_HINT[asked]) : a.form === 'number' ? (a.quantity === undefined ? t('cogitaLearnRun.card.number') : t('cogitaLearnRun.card.numberUnit')) : t('cogitaLearnRun.card.answerPlaceholder')}
               aria-label={asked !== null ? t('cogitaLearnRun.card.answerHow', { how: PRECISION_ASK[asked].toLowerCase() }) : t('cogitaLearnRun.card.answer')} aria-invalid={unread || undefined}
-              onChange={(e) => { setText(e.target.value); setUnread(false); }} autoComplete="off" autoCapitalize="off" spellCheck={false} />
+              onChange={(e) => { calc.cut(); setText(e.target.value); setUnread(false); }} autoComplete="off" autoCapitalize="off" spellCheck={false} {...calc.input} />
             {a.form === 'number' && a.unit !== '' && <span>{a.unit}</span>}
+            {calc.button}
             {next ?? <button key="check" type="submit" className="wk-btn" disabled={shut}>{t('cogitaLearnRun.card.check')}</button>}
           </div>
           {/* Wie das Datum gelesen wird — nur, wenn es anders aussieht als getippt („1829 11" → listopad 1829). */}
@@ -512,7 +538,9 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
     case 'span':
       return <ReadingAnswer key={`${card.key}:${card.fingerprint}`} card={card} locked={shut} onSubmit={submit} action={next}
         {...(reveal === undefined ? {} : { reveal: { given: reveal.given, outcome: reveal.outcome } })} />;
-  }
+  } })();
+  /* 2026-12-22 — a question without a number field that still has the calculator (`"calculator": true`): its button under the answer. */
+  return typed || !calc.on ? body : <>{body}<div className="calc-beside">{calc.button}</div></>;
 }
 
 /**
@@ -733,7 +761,11 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
   const t = tFor(L);
   const MW = motionWords(L);
 
+  /* 2026-12-22 — the question's own `"calculator"` (a card made from a question carries its id), inside what the base says. */
+  const ownCalc = ownCalcOf(card) ?? lib?.entity(card.question)?.data.calculator;
+
   return (
+    <BaseCalcScope lib={lib ?? fbCtx?.lib}>
     <section className="cg-face" aria-live="polite" data-card={card.key} data-form={card.answer.form}
       onPointerDownCapture={(e) => { pressed.current = (e.target as Element | null)?.closest?.('button, input, textarea, [role="radio"]') ?? null; }}
       onKeyDownCapture={(e) => { if (e.key === 'Enter' || e.key === ' ') pressed.current = e.target as Element; }}>
@@ -779,7 +811,7 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
         </div>
       )}
       {/* Die Antwort bleibt, wo sie war — gesperrt, mit ihren Marken; „Sprawdź” wird an seiner Stelle „Dalej” (2026-10-31). */}
-      <AnswerInput card={card} autoFocus={autoFocus} lang={L} {...(done === null ? {} : { reveal: done })} onNext={onNext === undefined ? undefined : goNext} nextLabel={nextLabel} onSubmit={(given) => {
+      <AnswerInput card={card} autoFocus={autoFocus} lang={L} calc={ownCalc} {...(done === null ? {} : { reveal: done })} onNext={onNext === undefined ? undefined : goNext} nextLabel={nextLabel} onSubmit={(given) => {
         noteAnswerSource(pressed.current?.isConnected === true ? pressed.current : document.activeElement, card.key);
         const outcome = withHints(checkCard(card, given, rule), hinted, HINT_COST);
         const ms = Date.now() - started;
@@ -793,11 +825,12 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
       )}
       </div>
       <div className="cg-face-after">
-      {done !== null && <Verdict card={card} outcome={done.outcome} given={done.given} lib={lib} showGiven={false} marked />}
+      {done !== null && <Verdict card={card} outcome={done.outcome} given={done.given} lib={lib} showGiven={false} marked extra={<CalcWay qkey={card.key} />} />}
       {/* 2026-12-10 — nach der Antwort ein Kommentar zu dieser Karte (nur wer in der Baza schreibt; dasselbe Fenster wie das Zeichen oben). */}
       {done !== null && <FeedbackButton lib={lib ?? fbCtx?.lib} target={cardTarget(card)} after />}
       {foot}
       </div>
     </section>
+    </BaseCalcScope>
   );
 }

@@ -18,6 +18,9 @@ import type { WorkModel } from '../work/workModel';
 import { litDayOf } from './litDayOf';
 import { publicationsIn, publishStates, type NameOf, type Publication, type PublishState } from './publish';
 import { sermonsIn, structuresOf, type DayOf, type Sermon } from './sermonModel';
+import { isBlock } from './blocks';
+import { stationsIn, type Station } from './stations';
+import type { LibEntry } from '../../library/libraryKinds';
 
 export interface SermonDesk {
   readonly me: Me;
@@ -42,6 +45,11 @@ export interface SermonDesk {
   readonly states: ReadonlyMap<string, PublishState> | null;
   /** Alles in einem Zapis; ein Fehler wird gesagt. */
   readonly save: (inputs: readonly SaveInput[], done?: string) => Promise<boolean>;
+  /** 2026-12-23 — the places of service (the earliest first), the building blocks, and every text of the archive (sermons, articles,
+   * devotions, booklet days, chapters — without blocks). */
+  readonly stations: readonly Station[];
+  readonly blocks: readonly LibEntry[];
+  readonly texts: readonly LibEntry[];
 }
 
 const TARGET = 'recreatio.sermons.target.';
@@ -74,6 +82,12 @@ export function useSermonDesk(me: Me, store: LibraryStore, library: OpenLibrary)
   const byId = useMemo(() => new Map(sermons.map((s) => [s.id, s])), [sermons]);
   const topics = useMemo(() => common([...sermons.flatMap((s) => tagsOf(s.text.data, 'topics')), ...structures.flatMap((m) => tagsOf(m.project.data, 'topics'))]), [sermons, structures]);
   const places = useMemo(() => common(sermons.map((s) => s.where).filter((w) => w !== '')), [sermons]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const stations = useMemo(() => stationsIn(store), [store, revision]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const texts = useMemo(() => store.all().filter((e) => e.kind === 'text' && !isBlock(e)), [store, revision]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const blocks = useMemo(() => store.all().filter((e) => isBlock(e)), [store, revision]);
 
   const targets = useMemo(() => (libraries === undefined ? null : (libraries ?? []).filter((l) => libraryKindOf(l) === 'writing' && l.writes && l.areaPublic === true)), [libraries]);
   const targetStores = useMemo(() => (targets ?? []).map((l) => storeOf(me.ring, l)), [targets, me.ring]);
@@ -111,5 +125,5 @@ export function useSermonDesk(me: Me, store: LibraryStore, library: OpenLibrary)
     }
   }, [store]);
 
-  return { me, store, library, sermons, byId, structures, dayOf, topics, places, lens, nameOf, targets, target: target ?? null, targetStore, setTarget, publications, states, save };
+  return { me, store, library, sermons, byId, structures, dayOf, topics, places, lens, nameOf, targets, target: target ?? null, targetStore, setTarget, publications, states, save, stations, blocks, texts };
 }

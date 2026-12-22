@@ -1,0 +1,19 @@
+{
+  "unknownPoints": "„{title}”, {where}: nie ma takiego punktu w planie: {list}.",
+  "whereGroup": "grupa „{group}”",
+  "whereLink": "połączenie {link}",
+  "whereWay": "droga „{way}”",
+  "whereNote": "notatka {note}",
+  "whereCoverage": "pokrycie wygłoszenia {date}",
+  "twoGroups": "„{title}”: punkt {point} stoi w dwóch grupach tablicy — punkt należy do jednej grupy.",
+  "linkKind": "„{title}”: nieznany rodzaj połączenia „{kind}” — dozwolone: {list}.",
+  "noteKind": "„{title}”: nieznany rodzaj notatki „{kind}” — dozwolone: {list}.",
+  "notBlock": "„{title}”, punkt {point}: „{block}” nie jest klockiem (\"use\": \"block\"), a mimo to jest wzięty w całości.",
+  "blockLacks": "„{title}”, punkt {point}: klocek „{block}” nie ma punktów {list} (skip / order).",
+  "includeCycle": "Klocki włączają się nawzajem w kółko: {list}.",
+  "unknownStrand": "„{title}”: wątku {list} nie ma wśród wątków „{project}”.",
+  "pictureNoFile": "„{title}”: obraz nie ma ani pliku, ani ścieżki w paczce (\"package\").",
+  "focusOutside": "„{title}”: punkt ostrości obrazu ({list}) musi leżeć między 0 a 1.",
+  "quotedPublic": "„{title}” to cudzy tekst (\"origin\": \"quoted\") i nie może trafić do skryptorium obszaru publicznego.",
+  "stationOverlap": "Okresy miejsc posługi „{a}” i „{b}” nakładają się."
+}

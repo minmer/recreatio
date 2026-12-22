@@ -79,6 +79,8 @@ html[data-calc-open] body { padding-bottom: var(--calc-dock-h, 0); }
   border: 1px solid var(--wk-accent); border-radius: var(--wk-radius-pill); background: var(--wk-surface); color: var(--wk-ink);
   font: inherit; font-weight: 600; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
 }
+/* what is carried never hides the target under the finger */
+.calc-overlay, .calc-overlay * { pointer-events: none; }
 .calc-chip.is-lifted { box-shadow: var(--wk-shadow-pop); transform: scale(1.08); background: var(--wk-accent-soft); cursor: grabbing; }
 .calc-error { color: var(--wk-danger); font-size: var(--wk-text-sm); }
 .calc-old { color: var(--wk-muted); font-size: var(--wk-text-sm); animation: calc-fade 2600ms ease-in forwards; }

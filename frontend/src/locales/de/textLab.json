@@ -22,7 +22,13 @@
     "formsList": "forms: „{word}“ braucht eine Liste von Formen: [\"…\", \"…\"]",
     "formOne": "forms: „{form}“ (unter „{word}“) ist nicht ein einziges Wort",
     "formTwice": "forms: „{form}“ steht unter „{a}“ und unter „{b}“ — eine Form gehört zu einem Wort",
-    "formsMore": "forms: und {n} weitere"
+    "formsMore": "forms: und {n} weitere",
+    "overlap": "„overlap“ ist true (Stücke verschiedener Kategorien dürfen übereinander liegen) oder false",
+    "options": "„options“ nennt die angebotenen Werkzeuge je Art von Ding: {things}",
+    "optionsOf": "options: keine Art von Ding „{thing}“ — bekannt: {things}",
+    "optionsList": "„{id}“: „options“ ist eine Liste von Werkzeugnamen",
+    "words": "Ebene „{id}“: der Ausdruck geht nicht — {error}",
+    "wordsReads": "Ebene „{id}“ liest „{name}“ — eine Ebene sieht ein Wort als „it“"
   },
   "loading": "Die Texte werden geholt …",
   "lost": "Diese Texte sind hier nicht lesbar: {texts}. Öffne die Bibliothek, in der sie stehen, oder frag, wer die Aufgabe gemacht hat.",
@@ -55,5 +61,28 @@
   "unstack": "„{words}“ herausnehmen",
   "up": "Nach oben",
   "down": "Nach unten",
-  "byWord": "Formen eines Wortes zählen zusammen."
+  "byWord": "Formen eines Wortes zählen zusammen.",
+  "prop": {
+    "pieces": {
+      "one": "{count} Stück",
+      "other": "{count} Stücke"
+    },
+    "words": "Wörter",
+    "ends": "Enden",
+    "shared": "Gemeinsam"
+  },
+  "view": {
+    "label": "Text {name}: ein Tippen nimmt ein Wort, eine Nummer den Vers; Pfeile gehen von Wort zu Wort, Umschalt nimmt einen Bereich, Eingabe handelt, + und − zoomen",
+    "prev": "Voriger Vers",
+    "next": "Nächster Vers",
+    "pieces": "Was in diesem Vers markiert ist",
+    "nothingHere": "In diesem Vers ist noch nichts markiert.",
+    "noGroup": "Ohne Gruppe",
+    "follow": "Zum anderen Ende der Verbindung {n}",
+    "found": "{at} von {count}",
+    "foundPrev": "Vorige Fundstelle",
+    "foundNext": "Nächste Fundstelle",
+    "armed": "Jetzt das Wort antippen, zu dem dieses Ende soll.",
+    "toVerse": "Ab {loc} lesen"
+  }
 }

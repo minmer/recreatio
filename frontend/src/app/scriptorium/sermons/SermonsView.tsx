@@ -28,7 +28,11 @@ import { WritingEditor } from '../WritingEditor';
 import { CaptureMode } from './CaptureMode';
 import { DescribeMode } from './DescribeMode';
 import { litDayName } from './litDay';
-import { keepMode, keptMode, modeOfTrail, SERMON_MODES, sermonsPath, type SermonMode } from './modes';
+import { keepMode, keptHome, readSermonTrail, SERMON_MODES, sermonPath, sermonsPath, type SermonMode } from './modes';
+import { SermonHome } from './home/SermonHome';
+import { SermonView } from './page/SermonView';
+import { ReviewQueue } from './review/ReviewQueue';
+import { StrandView } from './archive/StrandView';
 import { OrganizeMode } from './OrganizeMode';
 import { uncheckedIn } from './publish';
 import { PublishMode } from './PublishMode';
@@ -38,13 +42,28 @@ import { fold } from './transcript';
 import { useSermonDesk, type SermonDesk } from './useSermonDesk';
 
 export function SermonsView({ me, who, store, library, trail }: { me: Me; who: Who; store: LibraryStore; library: OpenLibrary; trail: readonly string[] }) {
-  const t = useT();
   const desk = useSermonDesk(me, store, library);
-  const asked = modeOfTrail(trail);
-  const [first] = useState<SermonMode>(() => keptMode() ?? (desk.sermons.length === 0 ? 'capture' : 'describe'));
-  const mode = asked ?? first;
-  const chosen = trail[1] ?? '';
-  useEffect(() => { if (asked !== null) keepMode(asked); }, [asked]);
+  const route = readSermonTrail(trail);
+  /* 2026-12-23 — the home, the one sermon page, a strand, the review queue; the five ways of working stay at their addresses. */
+  if (route.kind === 'sermon') return <SermonView desk={desk} me={me} who={who} textId={route.id} view={route.view} point={route.point} delivery={route.delivery} />;
+  if (route.kind === 'review') return <ReviewQueue desk={desk} at={route.at} />;
+  if (route.kind === 'strand') return <StrandPage desk={desk} project={route.project} strand={route.strand} />;
+  if (route.kind === 'home') return <SermonHome desk={desk} entry={route.entry ?? keptHome() ?? 'droga'} arg={route.arg} />;
+  return <Modes desk={desk} me={me} who={who} mode={route.mode} chosen={route.chosen} />;
+}
+
+/** One strand of a booklet, read through. */
+function StrandPage({ desk, project, strand }: { desk: SermonDesk; project: string; strand: string }) {
+  const model = desk.structures.find((m) => m.project.id === project) ?? null;
+  if (model === null) return null;
+  return <StrandView model={model} strand={strand} look={desk.store} hrefOf={(id) => sermonPath(desk.library.libraryId, id)} />;
+}
+
+/** The five ways of working (C56). */
+function Modes({ desk, me, who, mode, chosen }: { desk: SermonDesk; me: Me; who: Who; mode: SermonMode; chosen: string }) {
+  const t = useT();
+  const library = desk.library;
+  useEffect(() => { keepMode(mode); }, [mode]);
 
   const unchecked = useMemo(() => desk.sermons.reduce((n, s) => n + (uncheckedIn(s) > 0 ? 1 : 0), 0), [desk.sermons]);
   const changed = useMemo(() => [...(desk.states?.values() ?? [])].filter((s) => s === 'changed').length, [desk.states]);

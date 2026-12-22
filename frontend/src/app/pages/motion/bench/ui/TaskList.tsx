@@ -5,7 +5,7 @@
  * stay readable, a locked one with its reason. The brief stands on top, the deliverable is the last entry.
  */
 
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { useT } from '../../../../core/i18n';
 import { Icon, type IconName } from '../../../../ui/icons';
@@ -18,6 +18,17 @@ export function TaskList({ model, onClose }: { readonly model: TaskLineModel; re
   const t = useT();
   const [tree, setTree] = useState(false);
   const rows = tree ? taskTree(model.tasks) : model.tasks.map((task) => ({ task, depth: 0 }));
+  /* the present task stands whole in view (its Check and Help too), its title never scrolled away */
+  const body = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const b = body.current;
+    const open = b?.querySelector('[data-bn-task-unfolded]');
+    const row = open?.closest('[data-bn-task]');
+    if (b === null || b === undefined || open === null || open === undefined || row === null || row === undefined) return;
+    const br = b.getBoundingClientRect();
+    const below = open.getBoundingClientRect().bottom - br.bottom;
+    if (below > 0) b.scrollTop += Math.min(below, row.getBoundingClientRect().top - br.top);
+  }, [tree, model.current]);
   return (
     <section className="bn-tasks" aria-label={t('bench.tasks.title')} data-bn-tasks={tree ? 'tree' : 'list'}>
       <div className="bn-tasks-head">
@@ -28,7 +39,7 @@ export function TaskList({ model, onClose }: { readonly model: TaskLineModel; re
         </span>
         <button type="button" className="bn-icon" onClick={onClose} aria-label={t('bench.close')} title={t('bench.close')}><Icon name="down" /></button>
       </div>
-      <div className="bn-tasks-body">
+      <div ref={body} className="bn-tasks-body">
         {model.brief !== undefined && model.brief !== null && model.brief !== '' && <p className="bn-brief" data-bn-brief="">{model.brief}</p>}
         <ol className="bn-task-rows">
           {rows.map(({ task, depth }) => <TaskRow key={task.id} task={task} depth={depth} n={model.tasks.indexOf(task) + 1} now={task.id === model.current} model={model} />)}

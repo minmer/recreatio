@@ -25,6 +25,8 @@ import { useRunRewards } from '../RewardsEditor';
 import { useCtx } from '../ui';
 import { readView } from '../views';
 import { WorldLandscape } from './WorldLandscape';
+import { MapFullLeave, MapStartsFull } from './mapCore';
+import { readWorldTrail } from '../../ui/stage/stageModel';
 import { entriesOf, learnerFactsOf, useOffline, whoseOf, WorldLoading } from './WorldLoading';
 import { NO_FACTS, worldScreenLoadId, type LoadFacts } from './worldLoad';
 import '../follow/follow.css';
@@ -57,13 +59,16 @@ export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryC
   const { live } = useFollowLive();
   const views = lib.docs('view');
   const worlds = views.filter((d) => isWorldView(d.data));
-  const wanted = trail[0];
+  /* 2026-12-22 (STAGE, W16) — the world's own address: the view and a thing in it (`…/swiat/<view>/wieza/<id>`). */
+  const { view: wantedView, focus } = readWorldTrail(trail);
+  const wanted = wantedView ?? undefined;
   const liveHere = live !== null && live.libraryId.toLowerCase() === lib.libraryId.toLowerCase() ? live.areaId : null;
   const id = wanted !== undefined && views.some((d) => d.id === wanted) ? wanted : liveHere !== null ? classViewOf(lib, liveHere) : baseWorldViewOf(lib);
   const doc = id === null ? undefined : views.find((d) => d.id === id);
   const view = useMemo(() => (doc === undefined ? null : readView(doc.data)), [doc?.id, doc?.version]); // eslint-disable-line react-hooks/exhaustive-deps
   const rewards = useRunRewards();
   const world = doc !== undefined && isWorldView(doc.data);
+  const leaveWorld = useMemo(() => () => { window.location.hash = href(); }, [href]);
 
   return (
     <div className="cg cg-world-screen" data-world-screen={id ?? ''}>
@@ -96,8 +101,16 @@ export function WorldScreen({ trail, learner, cards, cardsFailed = false, retryC
         /* 2026-12-19 — the questions are being made, or the map is about to be built: the world's loading layer. */
         <WorldLoading id={loadId} mode="inline" whose={whoseOf(learner)} facts={loadingFacts(cards === null ? 'wait' : 'busy')} retry={loadRetry} />
       ) : (
-        <WorldLandscape key={doc.id} view={view} cards={cards} learner={learner} viewKey={doc.id} rewards={rewards} hosting loadId={loadId}
-          onOpen={(entry) => { window.location.hash = href('wpisy', entry); }} />
+        /*
+          2026-12-22 (WORKBENCH-ORDER.md M5, STAGE) — the world opens on the stage at once (no question, no grey veil); ‹ from the map is
+          the one step out of the world (to the Nauka of the base).
+        */
+        <MapStartsFull.Provider value>
+          <MapFullLeave.Provider value={leaveWorld}>
+            <WorldLandscape key={doc.id} view={view} cards={cards} learner={learner} viewKey={doc.id} rewards={rewards} hosting loadId={loadId} focus={focus}
+              onOpen={(entry) => { window.location.hash = href('wpisy', entry); }} />
+          </MapFullLeave.Provider>
+        </MapStartsFull.Provider>
       )}
     </div>
   );

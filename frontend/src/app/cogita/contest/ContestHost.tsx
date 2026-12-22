@@ -26,6 +26,7 @@ import { fmtDate, useT } from '../../core/i18n';
 import { askText } from '../../ui/dialogs';
 import { Icon } from '../../ui/icons';
 import { Loading } from '../../ui/Loading';
+import { FullFrame } from '../../ui/FullFrame';
 import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
 import { deleteSession, joinSecretFor, loadSessions, openTitle, sessionKeyOf, setSessionState, type Credentials, type SessionRow } from '../live';
@@ -91,10 +92,14 @@ export function ContestTab({ trail, cards, go }: { trail: readonly string[]; car
   if (open !== undefined && rows === null) return <Loading />;
   if (open !== undefined && chosen !== undefined) {
     const title = titles.get(chosen.sessionId) ?? t('contest.tab.untitled');
-    if (!chosen.host) return <MemberPlay session={chosen} onBack={() => go()} />;
-    return trail[1] === 'ekran'
-      ? <ContestScreen session={chosen} cards={cards} />
-      : <ContestPanel session={chosen} title={title} cards={cards} klass={classes.find((c) => c.areaId.toLowerCase() === chosen.areaId.toLowerCase()) ?? null} onBack={() => { go(); setTick((n) => n + 1); }} />;
+    /* 2026-12-22 (STAGE, W9/W17) — a contest is a place of the one stage, opened by its address at once; on the stage without flights (a soft change). */
+    return (
+      <FullFrame title={title} startOpen onExit={() => { go(); setTick((n) => n + 1); }} what="contest" kind="contest">
+        {!chosen.host ? <MemberPlay session={chosen} onBack={() => go()} />
+          : trail[1] === 'ekran' ? <ContestScreen session={chosen} cards={cards} />
+          : <ContestPanel session={chosen} title={title} cards={cards} klass={classes.find((c) => c.areaId.toLowerCase() === chosen.areaId.toLowerCase()) ?? null} onBack={() => { go(); setTick((n) => n + 1); }} />}
+      </FullFrame>
+    );
   }
 
   return (

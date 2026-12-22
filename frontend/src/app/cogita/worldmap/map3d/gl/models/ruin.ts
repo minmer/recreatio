@@ -5,11 +5,12 @@
  * <code>
  *   ruinPieces(stage)   pure: the pieces of the house at a stage (0–10, also between two stages while it is being built: the pieces of
  *                       the next stage grow in, those it removes shrink away) in unit coordinates — footprint about ±1, x east,
- *                       y up, z south (the door faces south)
+ *                       y up, z south (the door faces south); the idea of the owner's sketch
+ *                       (documentation/world-map/labor-ruine-10-etappen.svg): every stage on its own square of ground
  *     0  the ruin: broken walls, rubble, stones and grass everywhere     6  openings for the windows and the door
- *     1  cleared: grass and rubble gone, the stones piled up              7  the beams of the roof
- *     2  the foundation is whole again                                    8  the roof is closed (and its chimney)
- *     3  a scaffold stands                                                9  the scaffold is gone, windows and door are in
+ *     1  cleared, stumps left, plot marked out, stones piled              7  the beams of the roof
+ *     2  a clean new foundation course (wider, paler than 1)              8  the roof is closed (and its chimney)
+ *     3  a scaffold stands on one corner (west, south-west)               9  the scaffold is gone, windows and door are in
  *     4  the walls are half up                                           10  finished: light in the windows, smoke, a flag, trees
  *     5  the walls are up
  *   createRuins(parent, U, tier) → { update(list, pal), dispose() }
@@ -56,10 +57,10 @@ export const HOUSE = { A: 0.56, B: 0.4, T: 0.075, H: 0.42, P: 0.085, R: 0.3, O: 
 interface Opening { readonly at: number; readonly w: number; readonly lo: number; readonly hi: number; readonly door?: boolean }
 /** The openings of each wall (along its length; heights from the foundation's top). */
 const FACES: readonly { readonly axis: 'x' | 'z'; readonly side: 1 | -1; readonly openings: readonly Opening[] }[] = [
-  { axis: 'x', side: 1, openings: [{ at: -0.33, w: 0.14, lo: 0.15, hi: 0.3 }, { at: 0, w: 0.15, lo: 0, hi: 0.27, door: true }, { at: 0.33, w: 0.14, lo: 0.15, hi: 0.3 }] },
-  { axis: 'x', side: -1, openings: [{ at: -0.25, w: 0.14, lo: 0.15, hi: 0.3 }, { at: 0.25, w: 0.14, lo: 0.15, hi: 0.3 }] },
-  { axis: 'z', side: -1, openings: [{ at: 0, w: 0.13, lo: 0.15, hi: 0.3 }] },
-  { axis: 'z', side: 1, openings: [{ at: 0, w: 0.13, lo: 0.15, hi: 0.3 }] }
+  { axis: 'x', side: 1, openings: [{ at: -0.33, w: 0.16, lo: 0.13, hi: 0.31 }, { at: 0, w: 0.16, lo: 0, hi: 0.29, door: true }, { at: 0.33, w: 0.16, lo: 0.13, hi: 0.31 }] },
+  { axis: 'x', side: -1, openings: [{ at: -0.25, w: 0.16, lo: 0.13, hi: 0.31 }, { at: 0.25, w: 0.16, lo: 0.13, hi: 0.31 }] },
+  { axis: 'z', side: -1, openings: [{ at: 0, w: 0.15, lo: 0.13, hi: 0.31 }] },
+  { axis: 'z', side: 1, openings: [{ at: 0, w: 0.15, lo: 0.13, hi: 0.31 }] }
 ];
 
 /** The broken walls of the ruin: face, from, to (along it), height. */
@@ -99,8 +100,10 @@ export function ruinPieces(stage: number): RuinPiece[] {
   const cleared = reach(s, 1), found = reach(s, 2), scaffold = reach(s, 3) * (1 - reach(s, 9));
   const finished = reach(s, 10);
 
-  /* The plot: bare earth once cleared, a lawn when finished. */
-  if (cleared > 0) add('block', 0, -0.004, 0.04, 2.0 * (0.6 + 0.4 * cleared), 0.012, 1.7 * (0.6 + 0.4 * cleared), finished > 0.5 ? 'grass' : 'plot');
+  /* The plot (the owner's sketch: every stage stands on its own square of ground, earth at the sides): overgrown at 0, bare earth
+     once cleared, a lawn again from 9 (as in the sketch; it tells 8 and 9 apart from far away). */
+  add('block', 0, -0.03, 0.04, 2.0, 0.028, 1.7, 'earth');
+  add('block', 0, -0.004, 0.04, 2.0, 0.012, 1.7, cleared < 0.5 || reach(s, 9) > 0.5 ? 'grass' : 'plot');
 
   /*
     0 → 1: the loose tops of the broken walls are taken down (the stumps stay, cleaned, about a third as high), the plot is levelled
@@ -158,15 +161,16 @@ export function ruinPieces(stage: number): RuinPiece[] {
     }
   });
 
-  /* 3 … 9: the scaffold — poles at the corners and the middle of the long walls, two rows of planks, a brace. */
+  /* 3 … 9: the scaffold (as in the sketch: on one corner, not round the house) — along the west wall and the west part of the south
+     wall, poles, two rows of planks, a brace; the door and the east of the house stay free. */
   if (scaffold > 0) {
-    const ox = A + 0.1, oz = B + 0.1, ph = 0.66 * scaffold, pw = 0.03;
-    const poles: [number, number][] = [[-ox, -oz], [ox, -oz], [-ox, oz], [ox, oz], [0, -oz], [0, oz]];
+    const ox = A + 0.1, oz = B + 0.1, ph = 0.66 * scaffold, pw = 0.03, sx = -0.2;
+    const poles: [number, number][] = [[-ox, -oz], [-ox, 0], [-ox, oz], [sx, oz]];
     for (const [x, z] of poles) add('block', x, 0, z, pw, ph, pw, 'wood');
     for (const y of [0.24, 0.46]) {
       if (y > ph) continue;
-      for (const z of [-oz, oz]) add('block', 0, y, z, 2 * ox + 0.04, 0.022, 0.07, 'wood');
-      for (const x of [-ox, ox]) add('block', x, y, 0, 0.07, 0.022, 2 * oz + 0.04, 'wood');
+      add('block', -ox, y, 0, 0.08, 0.022, 2 * oz + 0.04, 'wood');
+      add('block', (sx - ox) / 2, y, oz, sx + ox + 0.04, 0.022, 0.08, 'wood');
     }
     add('block', -ox - 0.005, 0.02, -oz, 0.022, Math.hypot(2 * oz, 0.44) * scaffold, 0.022, 'wood', { tilt: Math.atan2(2 * oz, 0.44) });
   }
@@ -191,6 +195,9 @@ export function ruinPieces(stage: number): RuinPiece[] {
       }
       wallBlock(face, x, hi, 0, wallH, tone);
     });
+    /* 5: the walls closed by a darker ring course on top (from far away the full walls read as a dark outline, the half ones not). */
+    const ring = reach(s, 5);
+    if (ring > 0) FACES.forEach((_, face) => { const [lo, hi] = faceSpan(face); wallBlock(face, lo, hi, wallH, wallH + 0.025 * ring, 'base'); });
     /* The openings' depth: dark until 9, then a window (glass, lit at 10) or the door. */
     if (open > 0) {
       const fill = reach(s, 9);
@@ -224,8 +231,9 @@ export function ruinPieces(stage: number): RuinPiece[] {
       const k = clamp01((beams * (n + 2) - i) / 3), x = -A - O * 0.5 + (i * (2 * A + O)) / (n - 1);
       if (k <= 0) continue;
       for (const side of [-1, 1]) {
-        /* From the eave (outside the wall) up to the ridge: a thin block turned about x. */
-        add('block', x, top, side * run, 0.035, len * k, 0.035, 'wood', { tilt: -side * (Math.PI / 2 - pitch) });
+        /* From the eave (outside the wall) up to the ridge: a thin block turned about x, just under the roof's plane (the roof of 8
+           covers it without stripes). */
+        add('block', x, top - 0.03 * Math.cos(pitch), side * (run - 0.03 * Math.sin(pitch)), 0.035, len * k, 0.035, 'wood', { tilt: -side * (Math.PI / 2 - pitch) });
       }
     }
   }
@@ -242,8 +250,8 @@ export function ruinPieces(stage: number): RuinPiece[] {
       const k = clamp01(finished * 3 - i);
       add('puff', 0.3 + 0.04 * i, top + R * 0.85 + 0.06 + i * 0.1, -0.12 - 0.05 * i, (0.07 + 0.035 * i) * k, (0.06 + 0.03 * i) * k, (0.07 + 0.035 * i) * k, 'smoke', { glow: 0.3 });
     }
-    add('block', -A - O * 0.4, top + R - 0.04, 0, 0.018, 0.3 * finished, 0.018, 'trunk');
-    add('block', -A - O * 0.4 + 0.075, top + R + 0.18 * finished, 0, 0.13 * finished, 0.075 * finished, 0.01, 'cloth', { glow: 0.25 });
+    add('block', -A - O * 0.4, top + R - 0.04, 0, 0.02, 0.38 * finished, 0.02, 'trunk');
+    add('block', -A - O * 0.4 + 0.1, top + R + 0.22 * finished, 0, 0.18 * finished, 0.1 * finished, 0.012, 'cloth', { glow: 0.25 });
     const trees: [number, number, number][] = [[-0.92, -0.3, 1], [0.9, -0.42, 0.85], [-0.84, 0.46, 0.7]];
     for (const [x, z, k] of trees) {
       const g = finished * k;
@@ -276,23 +284,26 @@ function roofGeo(): BufferGeometry {
   return g;
 }
 
+const lum = (c: Rgb): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+
 /** The colour of a tone in this palette. */
 export function toneColour(pal: M3Palette, tone: RuinTone): Rgb {
   const roles = rolesOf(pal), stone = roles[ROLE.stone]!;
   switch (tone) {
     case 'ruin': return mixRgb(mixRgb(stone, pal.ink, 0.12), pal.tree, 0.16);
     case 'stone': return stone;
-    case 'newStone': return mixRgb(stone, pal.surface, 0.22);
+    case 'newStone': return mixRgb(mixRgb(stone, roles[ROLE.sand]!, 0.45), pal.surface, 0.12);
     case 'base': return mixRgb(stone, pal.ink, 0.18);
     case 'earth': return mixRgb(pal.land, pal.trunk, 0.35);
-    case 'plot': return mixRgb(mixRgb(pal.land, pal.sand, 0.55), pal.trunk, 0.12);
+    case 'plot': return mixRgb(mixRgb(pal.land, pal.sand, 0.4), pal.trunk, 0.3);
     case 'line': return mixRgb(pal.surface, [255, 255, 255], 0.4);
     case 'wood': return roles[ROLE.wood]!;
     case 'roof': return roles[ROLE.roof]!;
     case 'grass': return mixRgb(pal.tree, pal.treeLight, 0.45);
     case 'leaf': return pal.tree;
     case 'trunk': return pal.trunk;
-    case 'dark': return mixRgb(pal.ink, [0, 0, 0], 0.35);
+    /* The inside of an opening: always darker than the wall (the ink is light on a dark map). */
+    case 'dark': return mixRgb(lum(pal.ink) < lum(pal.land) ? pal.ink : pal.land, [0, 0, 0], 0.55);
     case 'glass': return mixRgb(pal.ink, pal.sky, 0.55);
     case 'light': return [255, 208, 122];
     case 'cloth': return pal.lit;

@@ -23,6 +23,7 @@ import { MemoryStore } from '../cogita/memoryBase';
 import { CogitaLibrary, type BatchItem } from '../cogita/store';
 import { t } from '../core/i18n';
 import { thrown, type RawCheck } from './check';
+import { calcImportNotes } from '../cogita/calc/calcCheck';
 import { isObject, trimmed as str } from '../core/jsonKit';
 import { blocksImport, layerProblems } from '../cogita/layers/layerChecks';
 import { packageText, syncProblemText, withSyncFiles } from '../cogita/layers/layersImport';
@@ -194,7 +195,9 @@ export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, pac
     Folien, Odcinki), bevor sie plant; was an ihnen nicht stimmt, warnt (Zeile und Grund).
   */
   const synced = packageTexts === undefined ? { course: read.value, problems: [] } : withSyncFiles(read.value, (path) => packageText(packageTexts, path));
-  const baseWarnings = [...baseWarnings0, ...synced.problems.map(syncProblemText)];
+  /* 2026-12-22 (KITS, CALC) — the calculator's advice: key sets with unknown keys, number questions whose keys are missing. */
+  const calc = calcImportNotes(read.value);
+  const baseWarnings = [...baseWarnings0, ...synced.problems.map(syncProblemText), ...calc.advice, ...calc.warnings];
   const session = importSession(lib, synced.course);
   const plan = session.plan();
   if ('error' in plan) return { errors: [plan.error], note };

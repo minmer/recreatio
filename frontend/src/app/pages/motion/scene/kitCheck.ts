@@ -18,6 +18,7 @@ import { Program } from '../liveRun';
 import { inWords, mergeKits, SHIPPED_KITS } from './kits';
 import { kitName } from './kitRefs';
 import { textKitProblems } from '../text/textCheck';
+import { BENCH_KINDS } from '../bench/benchKits';
 
 type Raw = Record<string, unknown>;
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -87,9 +88,14 @@ export function kitImportWarnings(docs: readonly { readonly kind?: string; reado
     const own = text(d.data._ref) || text(d.data.ref);
     const name = kitName(d.data as Raw) || own || '—';
     const others = [...kits.filter((k) => k !== d).map((k) => k.data as Raw), ...base];
-    const found = kitProblems(d.data, others);
+    /* 2026-12-22 (KITS) — a kit of the bench (tools, toolbox, marks …) has no parts to try here: its own check (`importCheck/benchKitCheck.ts`). */
+    const benchOnly = (BENCH_KINDS as readonly string[]).includes(text(d.data.kind))
+      || (text(d.data.kind) === '' && list(d.data.kinds).length === 0 && list(d.data.kits).length > 0 && list(d.data.kits).every((k) => (BENCH_KINDS as readonly string[]).includes(text(record(k).kind))));
+    const found = benchOnly ? [] : kitProblems(d.data, others);
+    /* A copy the import took from the app's originals (`{ "take": … }`) keeps the original's name on purpose. */
+    const taken = text(record(d.data.basedOn).kit).replace(/^@/, '').toLowerCase() === own.replace(/^@/, '').toLowerCase();
     if (own === '') found.unshift(t('pageMotion.kitCheck.noName'));
-    else if (Object.prototype.hasOwnProperty.call(SHIPPED_KITS, own)) found.unshift(t('pageMotion.kitCheck.shippedName', { name: own }));
+    else if (!taken && Object.prototype.hasOwnProperty.call(SHIPPED_KITS, own)) found.unshift(t('pageMotion.kitCheck.shippedName', { name: own }));
     for (const p of found.slice(0, MAX)) out.push(t('pageMotion.kitCheck.line', { kit: name, problem: p }));
     if (found.length > MAX) out.push(t('pageMotion.layout.more', { name, count: found.length - MAX }));
   }

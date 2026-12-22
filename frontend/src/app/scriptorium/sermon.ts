@@ -46,6 +46,13 @@ export interface PlanPoint {
    * (2026-10-23: keine Umstellung mehr).
    */
   readonly note: string;
+  /** 2026-12-23 — at most four words (the board at middle zoom). */
+  readonly short?: string;
+  /** 2026-12-23 — a building block taken here (its text id); its points count as `<this id>/<its point>` (`sermons/blocks.ts`). */
+  readonly include?: string;
+  /** 2026-12-23 — with `include`: points of the block left out, and the block's points in this sermon's order. */
+  readonly skip?: readonly string[];
+  readonly order?: readonly string[];
 }
 
 const POINT_KIND_SET: ReadonlySet<string> = new Set(POINT_KINDS.map((k) => k.value));
@@ -80,14 +87,21 @@ export function planOf(data: EntryData, options: { keepEmpty?: boolean } = {}): 
   for (const [index, item] of itemsOf(data, 'plan').entries()) {
     /* Im Editor bleibt ein leerer Punkt stehen — man hat gerade Enter gedrückt. */
     const text = options.keepEmpty === true ? str(item, 'text') : str(item, 'text').replace(/\s+$/, '');
-    if (text.trim() === '' && options.keepEmpty !== true) continue;
+    /* 2026-12-23 — a point that only takes a building block has no words of its own. */
+    const include = str(item, 'include').trim();
+    if (text.trim() === '' && include === '' && options.keepEmpty !== true) continue;
     let id = str(item, 'id').trim();
     if (id === '' || seen.has(id)) id = `#${index + 1}`;
     seen.add(id);
     const depth = depthOf(Math.min(num(item, 'depth') ?? 0, previous + 1));
     previous = depth;
     const kind = str(item, 'kind');
-    out.push({ id, text, depth, kind: (POINT_KIND_SET.has(kind) ? kind : /^!\[@[^\]]+\]$/.test(text.trim()) ? 'quote' : 'thought') as PointKind, note: str(item, 'note') });
+    const words = (key: string): string[] => (Array.isArray(item[key]) ? (item[key] as unknown[]).filter((w): w is string => typeof w === 'string' && w.trim() !== '').map((w) => w.trim()) : []);
+    const short = str(item, 'short').trim();
+    out.push({
+      id, text, depth, kind: (POINT_KIND_SET.has(kind) ? kind : /^!\[@[^\]]+\]$/.test(text.trim()) ? 'quote' : 'thought') as PointKind, note: str(item, 'note'),
+      ...(short === '' ? {} : { short }), ...(include === '' ? {} : { include, skip: words('skip'), order: words('order') })
+    });
   }
   return out;
 }
@@ -99,7 +113,11 @@ export function pointData(point: PlanPoint): Record<string, unknown> {
     text: point.text,
     ...(point.depth === 0 ? {} : { depth: point.depth }),
     ...(point.kind === 'thought' ? {} : { kind: point.kind }),
-    ...(point.note.trim() === '' ? {} : { note: point.note })
+    ...(point.note.trim() === '' ? {} : { note: point.note }),
+    ...(point.short === undefined || point.short.trim() === '' ? {} : { short: point.short.trim() }),
+    ...(point.include === undefined || point.include === '' ? {} : { include: point.include }),
+    ...(point.skip === undefined || point.skip.length === 0 ? {} : { skip: [...point.skip] }),
+    ...(point.order === undefined || point.order.length === 0 ? {} : { order: [...point.order] })
   };
 }
 

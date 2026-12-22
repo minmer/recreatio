@@ -5,7 +5,7 @@
  *   1. only words count: a span is counted in words, so stops, commas, quotation marks and spaces never matter
  *   2. up to `slack` words too many at each end are free (too few are rule 3's affair)
  *   3. overlap = common words ÷ all words of both (after rule 2); from `fit` on the place is FOUND, from `fit / 2` on CLOSE
- *   4. a piece that is exactly the whole verse(s) a smaller place lies in: found when the kit works by verses or the place is
+ *   4. a piece that is exactly the whole verse(s) a smaller place lies in (more than `slack` words smaller): found when the kit works by verses or the place is
  *      `whole`, else always close ("which words exactly?")
  *   5. touching a `not` place (more than `slack` words of it, or the piece lies wholly in it) — the caller makes the group close
  *   6. what lies outside every place, `also` and `not` is not judged (`verdict.ts`)
@@ -65,9 +65,10 @@ export function comparePlace(place: Span, piece: Span, rule: PlaceRule): PlaceCo
   const missingEnd = Math.max(0, place.b - piece.b);
   const slack = Math.max(0, Math.floor(rule.slack));
   const fit = Math.max(0.01, Math.min(1, rule.fit));
-  /* rule 4: exactly the verse(s) of a place that is smaller than them */
+  /* rule 4: exactly the verse(s) of a place that is smaller than them — by more than the free words (a verse one word longer than its
+     place is a fair selection of it, rule 2) */
   const unit = place.unit ?? null;
-  const wholeUnit = unit !== null && piece.a === unit[0] && piece.b === unit[1] && (place.a !== unit[0] || place.b !== unit[1]);
+  const wholeUnit = unit !== null && piece.a === unit[0] && piece.b === unit[1] && (extraStart > slack || extraEnd > slack);
   const both = common(place, piece);
   const all = spanWords(place) + Math.max(0, extraStart - slack) + Math.max(0, extraEnd - slack);
   const overlap = both / all;

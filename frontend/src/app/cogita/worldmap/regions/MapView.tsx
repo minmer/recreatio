@@ -24,6 +24,7 @@
  */
 
 import { forwardRef, Fragment, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { setLabApproach, useLabApproach } from '../../../ui/stage/stageSettings';
 
 import type { T } from '../../../core/i18n';
 import { useBackStep } from '../../../chat/backStep';
@@ -161,6 +162,13 @@ export interface MapViewProps {
   readonly corner?: ReactNode;
   /** 2026-12-19 — the world's loading layer: what the stage has drawn (`MapStage.onDrawn`). */
   readonly onDrawn?: (s: { readonly canvas: boolean; readonly gpu: 'off' | 'wait' | 'ready' }) => void;
+  /**
+   * 2026-12-22 (STAGE, W3/W6/W7) — go INTO a place of the map (a laboratory's bench, a story, a lesson) on the one stage, over the map;
+   * false when the host cannot (then the old link of the panel is used).
+   */
+  readonly enterItem?: (kind: 'lab' | 'story' | 'lesson', id: string) => boolean;
+  /** 2026-12-22 (RUIN ↔ STAGE seam, L6) — how far each laboratory's building stands (0–10), from the learner; passed to the 3D map. */
+  readonly labStages?: ReadonlyMap<string, number>;
 }
 
 export interface MapChosen { readonly kind: 'place' | 'section' | 'region' | 'story' | 'lab' | 'lesson'; readonly id: string }
@@ -177,6 +185,10 @@ export interface MapViewHandle {
   spot(kind: 'place' | 'section' | 'home', id: string): { readonly x: number; readonly y: number } | null;
   replay(): void;
   fit(): void;
+  /** 2026-12-22 (STAGE, L6) — the calm approach: the camera goes close to a laboratory (or another thing of the map) before it is entered. */
+  approach(kind: 'lab' | 'story' | 'lesson', id: string): void;
+  /** 2026-12-22 (STAGE, W16) — show a thing of the map with its panel (where a place opened by its address lies). */
+  open(kind: 'lab' | 'story' | 'lesson', id: string): void;
 }
 
 /** The region colours (one per top region, in order). */
@@ -627,7 +639,14 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const tourEnd = () => { setTourAt(null); setLegendOpen(null); goTo(oneRegion); if (p.tour !== undefined) keepTourSeen(p.tour.seenKey); };
   /* 2026-12-22 (order A) — no tour by itself: the house holds it; the first touch of the house takes the arrow away. */
   const houseTouched = () => { p.tour?.onArrowGone?.(); };
+  /* 2026-12-22 (STAGE, L6) — the one setting of the approach to a laboratory (this device). */
+  const labWay = useLabApproach();
   useImperativeHandle(handleRef, () => ({
+    approach: (_kind, id) => {
+      const a = island.anchors.get(id);
+      if (a !== undefined) fly(boxAround([[a.x, a.y]], 40));
+    },
+    open: (kind, id) => { if (data.names.has(id)) openItem({ kind, id }); },
     tour: () => tourStep(0),
     show: (kind, id) => {
       if (kind === 'place') { if (map.towers.has(id)) pickTower(id); } else if (kind === 'region') { if (map.nodes.has(id)) goTo(id, true); } else { pickLane(id); pillars.current?.glide('section', id); }
@@ -1169,7 +1188,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     return (
       <>
         <div className="rg-actions">
-          {self === null ? <button type="button" className="wk-btn" disabled data-rg-play="">{t('cogitaRegions.route.play')}</button>
+          {/* 2026-12-22 (STAGE) — on the map: the story or the lesson as a place over the map (the map waits under it). */}
+          {p.enterItem !== undefined ? (
+            <button type="button" className="wk-btn" onClick={() => { if (p.enterItem?.(lesson ? 'lesson' : 'story', id) !== true && self !== null) window.location.hash = self.slice(1); }} data-rg-play={id} data-rg-enter={lesson ? 'lesson' : 'story'}>{t('cogitaRegions.route.play')}</button>
+          ) : self === null ? <button type="button" className="wk-btn" disabled data-rg-play="">{t('cogitaRegions.route.play')}</button>
             : <a className="wk-btn" href={self} data-rg-play={id}>{t('cogitaRegions.route.play')}</a>}
           {leadHref === null ? <button type="button" className="wk-btn wk-btn-line" disabled data-rg-lead-class="">{t('cogitaRegions.route.lead')}</button>
             : <a className="wk-btn wk-btn-line" href={leadHref} data-rg-lead-class={session ?? ''}>{t('cogitaRegions.route.lead')}</a>}
@@ -1307,6 +1329,23 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
             <p className={l.open ? 'rg-state' : 'rg-warnbox'} data-rg-lab-open={l.open ? 'yes' : 'no'}>
               {l.open ? t('cogitaMapView.lab.open') : `${t('cogitaMapView.lab.closed')} · ${t('cogitaMapView.lab.missing', { count: l.missing })}`}
             </p>
+            {/*
+              2026-12-22 (STAGE, L9 + L6) — GOING IN IS ALWAYS POSSIBLE: a missing tower never locks the laboratory; the panel says what
+              would help (the towers it needs that are not conquered yet). The one setting of the approach stands beside it.
+            */}
+            {p.enterItem !== undefined && (
+              <div className="rg-actions rg-lab-way" data-rg-lab-way="">
+                <button type="button" className="wk-btn" onClick={() => { p.enterItem?.('lab', l.id); }} data-rg-lab-enter={l.id}>{t('stage.lab.enter')}</button>
+                <p className="rg-note" data-rg-lab-helps={l.missingTowers.length}>
+                  {l.missingTowers.length > 0 ? t('stage.lab.helps', { list: l.missingTowers.slice(0, 3).map((id) => nameOf(id)).join(', ') }) : t('stage.lab.ready')}
+                  {' '}{t('stage.lab.always')}
+                </p>
+                <label className="rg-lab-approach" title={t('stage.lab.approachSays')}>
+                  <input type="checkbox" checked={labWay === 'approach'} onChange={(e) => setLabApproach(e.currentTarget.checked ? 'approach' : 'soft')} data-rg-lab-approach={labWay} />
+                  <span>{t('stage.lab.approach')}</span>
+                </label>
+              </div>
+            )}
             {l.method !== undefined && <p className="rg-state">{t('cogitaRegions.labPanel.method', { name: l.method })}</p>}
             {l.needs.length > 0 && <>
               <h4>{t('cogitaRegions.labPanel.needs')}</h4>
@@ -1449,7 +1488,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
             compact={p.compact === true} full following={p.following === true} follow={p.follow ?? null} {...(p.onCamera === undefined ? {} : { onCamera: p.onCamera })}
             playback={p.playback ?? null} {...(p.onPlayback === undefined ? {} : { onPlayback: p.onPlayback })} hold={p.hold === true} playAfter={p.playAfter ?? 0}
             tasks={p.tasks ?? null} portals={p.portals ?? null} hiddenLanes={p.hiddenLanes ?? null}
-            onPick={pickTower} onPickLane={pickLane} {...(p.onDrawn === undefined ? {} : { onDrawn: p.onDrawn })}
+            onPick={pickTower} onPickLane={pickLane} {...(p.onDrawn === undefined ? {} : { onDrawn: p.onDrawn })} {...(p.labStages === undefined ? {} : { labStages: p.labStages })}
             towerActions={tower !== null && p.canLearn && p.intercept == null ? { place: tower, buttons: towerButtons(tower) } : null} />
         </div>
 

@@ -25,7 +25,7 @@ import {
 import { originOf } from './libraryCite';
 import { MERGED, mergeEntryData, mergedOf, NOT_SAME, swapId } from './libraryDuplicates';
 import {
-  ALIASES, aliasesOf, entryTitle, fieldRefs, itemsOf, kindOf, mapMarkups, markupsOf, nextAliases, PUBLICATION_KIND, refTarget, storedMarkup, suggestKey, tagsOf, uniqueKey,
+  ALIASES, aliasesOf, entryTitle, fieldRefs, kindOf, recordsOf, mapMarkups, markupsOf, nextAliases, PUBLICATION_KIND, refTarget, storedMarkup, suggestKey, tagsOf, uniqueKey,
   type EntryData, type LibEntry, type Lookup
 } from './libraryKinds';
 import { citedKeys, mapRefTokens } from './libraryMarkup';
@@ -1106,8 +1106,8 @@ export class LibraryStore implements Lookup {
     if (entry === undefined || def === undefined) return [];
     const out: MediaRef[] = [];
     for (const field of def.fields) {
-      const media = field.type === 'items' ? (field.item ?? []).filter((sub) => sub.type === 'media') : [];
-      for (const item of media.length === 0 ? [] : itemsOf(entry.data, field.key)) {
+      const media = field.type === 'items' || field.type === 'object' ? (field.item ?? []).filter((sub) => sub.type === 'media') : [];
+      for (const item of media.length === 0 ? [] : recordsOf(entry.data, field)) {
         for (const sub of media) {
           const ref = mediaOf(item[sub.key]);
           if (ref !== null && (ref.library ?? this.libraryId) === this.libraryId) out.push(ref);
@@ -1143,9 +1143,10 @@ export class LibraryStore implements Lookup {
     }
     const out: EntryData = { ...data };
     for (const field of def.fields) {
-      const media = field.type === 'items' ? (field.item ?? []).filter((sub) => sub.type === 'media') : [];
-      if (media.length === 0 || !Array.isArray(data[field.key])) continue;
-      out[field.key] = itemsOf(data, field.key).map((item) => {
+      const media = field.type === 'items' || field.type === 'object' ? (field.item ?? []).filter((sub) => sub.type === 'media') : [];
+      const one = field.type === 'object';
+      if (media.length === 0 || (one ? recordsOf(data, field).length === 0 : !Array.isArray(data[field.key]))) continue;
+      const copied = recordsOf(data, field).map((item) => {
         let next = item;
         for (const sub of media) {
           const ref = mediaOf(item[sub.key]);
@@ -1154,6 +1155,7 @@ export class LibraryStore implements Lookup {
         }
         return next;
       });
+      out[field.key] = one ? copied[0] : copied;
     }
     return { data: out, made };
   }

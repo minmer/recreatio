@@ -17,6 +17,31 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Keyb
 import { TexText } from '../ui/tex/Tex';
 import { useT } from '../core/i18n';
 import type { GapSlot } from './cardBasics';
+import { useCalcField } from './calc/calcHost';
+import type { CalcLang } from './calc/calcModel';
+import { gapAsksNumber } from './calc/calcRule';
+
+/** 2026-12-22 (WORKBENCH-ORDER.md §10) — the question as the calculator knows it: its key, its name, its own `calculator`. */
+export interface GapCalc { readonly key: string; readonly name: string; readonly own?: unknown; readonly lang: CalcLang }
+
+/** A gap to type into: a number gap takes the calculator's results (and follows its line until it is checked). */
+function GapInput({ slot, i, value, label, state, locked, calc, onChange, onEnter }: {
+  slot: GapSlot; i: number; value: string; label: string; state: string; locked: boolean; calc: GapCalc | undefined;
+  onChange: (v: string) => void; onEnter: () => void;
+}) {
+  const f = useCalcField({
+    key: `${calc?.key ?? ''}#${i + 1}`, name: `${calc?.name ?? ''} · ${label}`, own: calc === undefined ? false : calc.own, asks: gapAsksNumber(slot),
+    lang: calc?.lang ?? 'en', text: value, setText: onChange, locked, button: false, submit: onEnter
+  });
+  return (
+    <>
+      <input type="text" className={`cg-gap-input${state}`} value={value} disabled={locked} aria-label={label}
+        size={Math.max(4, Math.min(24, (slot.accepted[0] ?? '').length + 2))} autoComplete="off" autoCapitalize="off" spellCheck={false}
+        onChange={(e) => { f.cut(); onChange(e.target.value); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onEnter(); } }} {...f.input} />
+      {f.button}
+    </>
+  );
+}
 
 /** Die Möglichkeiten einer Lücke: das richtige Wort und die falschen, gemischt (je Zeigen neu), ohne Doppelte. */
 function optionsOf(slot: GapSlot): string[] {
@@ -100,8 +125,10 @@ function GapChoice({ options, value, onChange, locked, label, state, onEnter }: 
   );
 }
 
-export function GapAnswer({ pieces, gaps, locked, autoFocus = true, given, marks, onSubmit, action }: {
+export function GapAnswer({ pieces, gaps, locked, autoFocus = true, given, marks, onSubmit, action, calc }: {
   pieces: readonly string[];
+  /** 2026-12-22 — the calculator beside the number gaps (`calc/`); without it: none. */
+  calc?: GapCalc;
   gaps: readonly GapSlot[];
   locked: boolean;
   autoFocus?: boolean;
@@ -137,6 +164,12 @@ export function GapAnswer({ pieces, gaps, locked, autoFocus = true, given, marks
     if (after !== undefined) after.focus(); else submit();
   };
   const right = (marks ?? []).filter(Boolean).length;
+  /* 2026-12-22 — ONE button "Calculator" for the whole text (the gaps are its fields): there when a gap asks for a number, or the question says so. */
+  const asks = gaps.some((g) => gapAsksNumber(g));
+  const button = useCalcField({
+    key: calc?.key ?? '', name: calc?.name ?? '', own: calc === undefined ? false : calc.own, asks, lang: calc?.lang ?? 'en', text: '',
+    setText: () => undefined, locked: locked || checked, bare: true
+  }).button;
 
   return (
     <div ref={root} className={`cg-answer cg-gaps${checked ? ' is-checked' : ''}`} data-gaps={gaps.length}>
@@ -154,11 +187,7 @@ export function GapAnswer({ pieces, gaps, locked, autoFocus = true, given, marks
                 <span className="cg-gap" data-gap={i + 1} data-gap-state={m === null ? '' : m ? 'right' : 'wrong'}>
                   {choices != null
                     ? <GapChoice options={choices}value={shown[i] ?? ''} onChange={(v) => set(i, v)} locked={locked || checked} label={label} state={state} onEnter={() => next(i)} />
-                    : (
-                      <input type="text" className={`cg-gap-input${state}`} value={shown[i] ?? ''} disabled={locked || checked} aria-label={label}
-                        size={Math.max(4, Math.min(24, (slot.accepted[0] ?? '').length + 2))} autoComplete="off" autoCapitalize="off" spellCheck={false}
-                        onChange={(e) => set(i, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); next(i); } }} />
-                    )}
+                    : <GapInput slot={slot} i={i} value={shown[i] ?? ''} label={label} state={state} locked={locked || checked} calc={calc} onChange={(v) => set(i, v)} onEnter={() => next(i)} />}
                   {m !== null && <span className="cg-option-mark" aria-label={m ? t('cogitaLearnRun.card.right') : t('cogitaLearnRun.card.wrong')}>{m ? '✓' : '✗'}</span>}
                   {m === false && <span className="cg-gap-fix">{t('cogitaLearnRun.card.rightIs')}<strong><TexText text={slot.accepted[0] ?? ''} /></strong></span>}
                 </span>
@@ -167,13 +196,16 @@ export function GapAnswer({ pieces, gaps, locked, autoFocus = true, given, marks
           );
         })}
       </div>
-      {action ?? (!checked && (
+      {action != null || !checked ? (
         <div className="cg-answer-actions">
-          <button key="check" type="button" className="wk-btn" disabled={locked || filled === 0} onClick={submit}>
-            {filled > 0 && filled < gaps.length ? t('cogitaLearnRun.card.checkSome', { k: filled, n: gaps.length }) : t('cogitaLearnRun.card.check')}
-          </button>
+          {button}
+          {action ?? (
+            <button key="check" type="button" className="wk-btn" disabled={locked || filled === 0} onClick={submit}>
+              {filled > 0 && filled < gaps.length ? t('cogitaLearnRun.card.checkSome', { k: filled, n: gaps.length }) : t('cogitaLearnRun.card.check')}
+            </button>
+          )}
         </div>
-      ))}
+      ) : button}
       {checked && <p className="cg-order-count" data-gaps-count={right}>{t('cogitaLearnRun.gap.right', { right, count: gaps.length })}</p>}
     </div>
   );

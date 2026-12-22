@@ -303,6 +303,28 @@ export class TextRun {
     return this.commit({ ...this.now, segs: this.now.segs.map((x) => (x.id === segId ? (next === null ? { id: x.id, t: x.t, a: x.a, b: x.b, cat: x.cat, note: x.note } : { ...x, fields: next }) : x)) });
   }
 
+  /** A PIECE TAKEN AWAY whole (a piece of no group, a link's end): its links and stones go with it; the author's pieces stay. */
+  removeSeg(segId: string): boolean {
+    const g = this.seg(segId);
+    if (g === undefined) return false;
+    if (this.world.segments.some((x) => x.id === segId)) return g.cat !== null && this.colour(segId, null);
+    return this.commit(this.tidy(this.drop({ ...this.now, segs: this.now.segs.filter((x) => x.id !== segId) }, new Set([segId]))));
+  }
+
+  /**
+   * A MARK GIVEN UP for its twin (a piece of another group on exactly the same words): what it held — its links, its note, its
+   * fields, its stones — goes over to the twin, and it goes.
+   */
+  handOver(from: string, to: string): boolean {
+    const g = this.seg(from);
+    const h = this.seg(to);
+    if (g === undefined || h === undefined || from === to) return false;
+    const note = h.note !== '' ? h.note : g.note;
+    const fields = g.fields === undefined && h.fields === undefined ? undefined : { ...(g.fields ?? {}), ...(h.fields ?? {}) };
+    const segs = this.now.segs.filter((x) => x.id !== from).map((x) => (x.id === to ? { ...x, note, ...(fields === undefined ? {} : { fields }) } : x));
+    return this.commit(this.tidy(this.redirect({ ...this.now, segs }, new Map([[from, to]]))));
+  }
+
   /**
    * PUT A PIECE IN (new — id '' —, longer, shorter, or in another group): what may not lie under it is cut back (without `split`:
    * nothing happens), a piece of its own group that it overlaps becomes one with it. Gives the next state and the piece's id.

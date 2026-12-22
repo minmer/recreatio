@@ -1,0 +1,25 @@
+/* The page of scripts/app-bench-frame-check.mjs: the frame fills the window; two small fake objects. */
+html, body, #root { height: 100%; margin: 0; }
+.frame-host { position: fixed; inset: 0; display: flex; }
+.frame-host > .bn { flex: 1 1 auto; }
+
+.demo-text { --demo-fs: 18px; font-size: var(--demo-fs); line-height: 1.7; padding: 0.75rem 1rem 3rem; height: 100%; overflow: auto; box-sizing: border-box; }
+.demo-p { margin: 0 0 1em; }
+.demo-n { color: var(--wk-muted, #777); margin-right: 0.3em; }
+.demo-w { cursor: pointer; border-radius: 3px; padding: 0 1px; }
+.demo-w.is-pale { opacity: 0.3; }
+.demo-w.is-found { text-decoration: underline 3px; text-decoration-color: #eda100; }
+.demo-w.is-sel { outline: 2px solid currentColor; }
+.demo-letter { display: inline-block; color: #fff; font-size: 0.65em; padding: 0 0.3em; margin-right: 0.15em; border-radius: 3px; vertical-align: 0.2em; }
+.demo-link { font: inherit; font-size: 0.7em; min-width: 1.6em; border-radius: 999px; border: 1px solid currentColor; background: none; margin-left: 0.15em; cursor: pointer; }
+[data-bn-holding] .demo-w, [data-bn-holding] .demo-slot { cursor: crosshair; }
+
+.demo-board { display: grid; gap: 0.5rem; padding: 0.75rem; height: 100%; box-sizing: border-box; overflow: auto; align-content: start; }
+.demo-board.is-cols-6 { grid-template-columns: repeat(6, 1fr); }
+.demo-board.is-cols-4 { grid-template-columns: repeat(4, 1fr); }
+.demo-board.is-cols-3 { grid-template-columns: repeat(3, 1fr); }
+.demo-slot { position: relative; min-height: 4rem; border: 1px dashed #b8ad9c; border-radius: 8px; background: transparent; font: inherit; cursor: pointer; }
+.demo-slot.has-part { border-style: solid; background: #f3f0ea; }
+.demo-slot.is-lit { border-color: #7a5a2e; background: #f1e8da; }
+.demo-slot.is-sel { box-shadow: 0 0 0 2px #2b5a88; }
+.demo-slot .demo-letter { position: absolute; top: 2px; right: 2px; }

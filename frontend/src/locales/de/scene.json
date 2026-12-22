@@ -170,5 +170,14 @@
     "fit": "Alles zeigen",
     "feel": "Vibration und Klick",
     "check": "Prüfen"
+  },
+  "object": {
+    "state": "Zustand",
+    "note": "Notiz",
+    "slot": "Lücke",
+    "point": "Stelle",
+    "mark": "{part} in einer Gruppe",
+    "readouts": "Messwerte",
+    "scopes": "Diagramme"
   }
 }

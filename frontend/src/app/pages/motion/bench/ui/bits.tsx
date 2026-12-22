@@ -14,7 +14,8 @@ const ALIAS: Readonly<Record<string, IconName>> = {
   group: 'users', groups: 'users', swap: 'shuffle', value: 'edit', connect: 'link', find: 'search', beside: 'grid', note: 'compose',
   parts: 'blocks', box: 'blocks', measure: 'chart', split: 'branch', remove: 'trash', only: 'eye', turn: 'refresh', renew: 'refresh',
   calculator: 'table', calculate: 'table', shelf: 'book', open: 'book', take: 'download', write: 'compose', mark: 'bookmark', insert: 'plus',
-  run: 'play', help: 'info', new: 'plus', layer: 'layers', text: 'file', line: 'list', program: 'braces', block: 'blocks'
+  run: 'play', help: 'info', new: 'plus', layer: 'layers', text: 'file', line: 'list', program: 'braces', block: 'blocks',
+  gauge: 'chart', rotate: 'refresh', cut: 'branch', calc: 'table', look: 'eye', sew: 'link', animal: 'star'
 };
 
 export const iconOf = (name: string): IconName => (name in ICON_PATHS ? (name as IconName) : ALIAS[name] ?? 'dots');
@@ -23,8 +24,16 @@ export function KitIcon({ name }: { readonly name: string }) {
   return <Icon name={iconOf(name)} />;
 }
 
-/** A colour of a kit (a design token `--x`, or a CSS colour) as a value for a custom property. */
-export const cssColor = (c: string): string => (c.startsWith('--') ? `var(${c})` : c);
+/** The colour words a kit may use (as the text kit does): the app's tokens, and the series colours v1–v8 (`visuals.css`). */
+const TOKEN_WORDS: ReadonlySet<string> = new Set(['accent', 'info', 'ok', 'warn', 'danger', 'muted', 'ink', 'ink-2']);
+
+/** A colour of a kit (a word like `v1` or `accent`, a custom property `--x`, or a CSS colour) as a value for a custom property. */
+export function cssColor(c: string): string {
+  if (c.startsWith('--')) return `var(${c})`;
+  if (TOKEN_WORDS.has(c)) return `var(--wk-${c})`;
+  const v = /^v([1-8])$/.exec(c);
+  return v !== null ? `var(--vz-${v[1]})` : c;
+}
 
 /** A ref that puts a group's colour into `--bn-c` of the element. */
 export function useColorRef<T extends HTMLElement>(color: string | null): (el: T | null) => void {

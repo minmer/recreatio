@@ -62,7 +62,6 @@
     "editor": "Dein Code",
     "case": "Fall {n}: transform({input}) → {expected}",
     "hidden": "Verdeckter Fall {n}",
-    "allCases": "Alle Fälle bestehen",
     "line": "Zeile {n}: {words}"
   }
 }

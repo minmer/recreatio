@@ -1,0 +1,253 @@
+/* i18n-ignore-file — a test fixture: two small fake objects for the frame of the bench (scripts/app-bench-frame-check.mjs). */
+/**
+ * 2026-12-22 — TWO SMALL FAKE OBJECTS for the frame's harness: a text of numbered paragraphs (words, marks, links, notes) and a board of
+ * places where blocks from a box are put. They implement `BenchObject` honestly but minimally; the real objects are packages TEXT,
+ * SCENE and PROGRAM. Synthetic, neutral content only.
+ */
+import { useEffect, useRef } from 'react';
+
+import type { Address, BenchMember, BenchObject, BenchView, ObjectViewProps, Step, StepName } from '../../../src/app/pages/motion/bench/benchTypes';
+
+type Names = Readonly<Record<string, readonly Address[] | number | string>>;
+const addrs = (v: unknown): Address[] => (Array.isArray(v) ? (v as Address[]) : []);
+const COLOR: Record<string, string> = { v1: '#2a78d6', v2: '#eb6834', v3: '#1baf7a', v4: '#eda100', v5: '#e87ba4', v6: '#008300', accent: '#7a5a2e', info: '#2b5a88', ok: '#2f6b3a', warn: '#8a5600', danger: '#a5361c', muted: '#5b554c' };
+const colorOf = (c: string) => COLOR[c] ?? c;
+
+class Base {
+  listeners = new Set<() => void>();
+  subscribe(l: () => void) { this.listeners.add(l); return () => { this.listeners.delete(l); }; }
+  tell() { for (const l of this.listeners) l(); }
+}
+
+/* -- a text --------------------------------------------------------------------------------------------------------------------------- */
+
+export interface Seg { id: string; group: string; a: number; b: number; note?: string }
+export interface Link { id: string; kind: string; a: Address; b: Address; n: number }
+
+export class DemoText extends Base implements BenchObject {
+  readonly steps: ReadonlySet<StepName> = new Set<StepName>(['mark', 'connect', 'remove', 'write', 'set']);
+  readonly runs = false;
+  readonly tokens: string[];
+  readonly paraStart: number[];
+  segs: Seg[] = [];
+  links: Link[] = [];
+  notes: Record<string, string> = {};
+  n = 0;
+  constructor(readonly id: string, readonly name: string, paragraphs: readonly string[], readonly markOptions: readonly string[], readonly linkWords: { id: string; label: string }[], readonly layerWords: { id: string; label: string }[]) {
+    super();
+    this.tokens = [];
+    this.paraStart = [];
+    for (const p of paragraphs) { this.paraStart.push(this.tokens.length); this.tokens.push(...p.split(/\s+/).filter(Boolean)); }
+  }
+  seg(id: string) { return this.segs.find((s) => s.id === id); }
+  range(at: Address): [number, number] | null {
+    const r = at.at as Record<string, unknown>;
+    if (typeof r.mark === 'string') { const s = this.seg(r.mark); return s === undefined ? null : [s.a, s.b]; }
+    if (typeof r.a === 'number' && typeof r.b === 'number') return [r.a, r.b];
+    return null;
+  }
+  perform(step: Step, names: Names): boolean {
+    if ('mark' in step) {
+      const group = names[step.in];
+      if (typeof group !== 'string') return false;
+      for (const at of addrs(names[step.mark])) {
+        const r = this.range(at);
+        if (r === null) continue;
+        this.segs.push({ id: `s${++this.n}`, group, a: r[0], b: r[1] });
+      }
+      this.tell(); return true;
+    }
+    if ('remove' in step) {
+      for (const at of addrs(names[step.remove])) {
+        const r = at.at as Record<string, unknown>;
+        if (typeof r.mark === 'string') this.segs = this.segs.filter((s) => s.id !== r.mark);
+        else if (typeof r.link === 'string') this.links = this.links.filter((l) => l.id !== r.link);
+        else if (typeof r.a === 'number') this.segs = this.segs.filter((s) => !(s.a === r.a && s.b === r.b));
+      }
+      this.tell(); return true;
+    }
+    if ('write' in step) {
+      const text = names[step.text];
+      for (const at of addrs(names[step.write])) this.notes[JSON.stringify(at.at)] = String(text ?? '');
+      this.tell(); return true;
+    }
+    if ('connect' in step) {
+      const a = addrs(names[step.connect[0]])[0];
+      const b = addrs(names[step.connect[1]])[0];
+      const kind = step.as === undefined ? '' : String(names[step.as] ?? step.as);
+      if (a === undefined || b === undefined) return false;
+      this.links.push({ id: `l${++this.n}`, kind, a, b, n: this.links.length + 1 });
+      this.tell(); return true;
+    }
+    if ('set' in step) return true;
+    return false;
+  }
+  kindsAt(at: Address): readonly string[] {
+    const r = at.at as Record<string, unknown>;
+    if (typeof r.mark === 'string') return this.seg(r.mark) === undefined ? [] : ['mark'];
+    if (typeof r.link === 'string') return ['link'];
+    if (typeof r.a === 'number' && typeof r.b === 'number') return r.a === r.b ? ['word'] : this.paraStart.includes(r.a) ? ['phrase', 'verse'] : ['phrase'];
+    return [];
+  }
+  options(at: Address): readonly string[] { return this.kindsAt(at).includes('mark') ? this.markOptions : []; }
+  properties(at: Address) {
+    const r = this.range(at);
+    if (r === null) return [];
+    return [{ label: '§', value: String(this.paraOf(r[0]) + 1) }, { label: 'words', value: String(r[1] - r[0] + 1) }];
+  }
+  paraOf(i: number) { let p = 0; this.paraStart.forEach((s, k) => { if (i >= s) p = k; }); return p; }
+  find(_query: string, names?: Names): readonly Address[] {
+    const a = addrs(names?.a)[0];
+    const r = a === undefined ? null : this.range(a);
+    const q = _query.includes('a.form') && r !== null ? (this.tokens[r[0]] ?? '').toLowerCase() : String(names?.q ?? '').toLowerCase();
+    return this.tokens.flatMap((w, i) => (q === '' || (_query.includes('a.form') ? w.toLowerCase() === q : w.toLowerCase().includes(q)) ? [{ object: this.id, at: { t: this.id, a: i, b: i } }] : []));
+  }
+  valuesAt(at: Address) { const r = this.range(at); return r === null ? {} : { words: r[1] - r[0] + 1, form: this.tokens[r[0]]!.toLowerCase() }; }
+  reveal(at: Address) {
+    const r = this.range(at);
+    if (r === null) return;
+    document.querySelector(`[data-demo="${this.id}"] [data-w="${r[0]}"]`)?.scrollIntoView({ block: 'center' });
+  }
+  stock() { return []; }
+  linkKinds() { return this.linkWords; }
+  layers() { return this.layerWords; }
+  members(): readonly BenchMember[] { return this.segs.map((s) => ({ group: s.group, at: { object: this.id, at: { t: this.id, a: s.a, b: s.b } } })); }
+  words(at: Address): string {
+    const r = this.range(at);
+    if (r === null) return '';
+    const text = this.tokens.slice(r[0], Math.min(r[1] + 1, r[0] + 3)).join(' ');
+    return `§${this.paraOf(r[0]) + 1}: ${text}${r[1] - r[0] >= 3 ? '…' : ''}`;
+  }
+  env() { return { names: {}, functions: new Map() }; }
+  snapshot() { return { segs: this.segs, links: this.links, notes: this.notes, n: this.n }; }
+  load(s: unknown) {
+    const x = (s ?? {}) as { segs?: Seg[]; links?: Link[]; notes?: Record<string, string>; n?: number };
+    this.segs = [...(x.segs ?? [])]; this.links = [...(x.links ?? [])]; this.notes = { ...(x.notes ?? {}) }; this.n = x.n ?? 0;
+    this.tell();
+  }
+  readonly View = (p: ObjectViewProps) => <TextView {...p} />;
+}
+
+function TextView({ object, view, hand, selected, onApply, onSelect, onFollow, size }: ObjectViewProps) {
+  const o = object as DemoText;
+  const box = useRef<HTMLDivElement | null>(null);
+  const fontPx = [15, 18, 23][view.zoom] ?? 18;
+  useEffect(() => { box.current?.style.setProperty('--demo-fs', `${fontPx}px`); }, [fontPx]);
+  const groupOf = (id: string) => view.groups.find((g) => g.id === id);
+  const selMark = new Set(selected.map((a) => (a.at as { mark?: string }).mark).filter(Boolean));
+  const tap = (i: number) => {
+    const seg = o.segs.find((s) => i >= s.a && i <= s.b);
+    if (hand !== null) { onApply({ object: o.id, at: { t: o.id, a: i, b: i } }); return; }
+    if (seg !== undefined) onSelect({ object: o.id, at: { mark: seg.id } });
+    else onSelect({ object: o.id, at: { t: o.id, a: i, b: i } });
+  };
+  const paras = o.paraStart.map((s, k) => [s, o.paraStart[k + 1] ?? o.tokens.length] as const);
+  return (
+    <div ref={box} className="demo-text" data-demo={o.id} data-demo-w={size.width} data-demo-h={size.height}>
+      {paras.map(([s, e], k) => (
+        <p key={k} className="demo-p">
+          <sup className="demo-n">{k + 1}</sup>
+          {o.tokens.slice(s, e).map((w, j) => {
+            const i = s + j;
+            const segs = o.segs.filter((x) => i >= x.a && i <= x.b);
+            const seg = segs[0];
+            const g = seg === undefined ? undefined : groupOf(seg.group);
+            const pale = view.only !== null && !(seg !== undefined && seg.group === view.only);
+            const found = view.found.some((a) => (a.at as { a?: number }).a === i);
+            const link = o.links.find((l) => (l.a.at as { a?: number }).a === i || (l.b.at as { a?: number }).a === i);
+            return (
+              <span key={i}>
+                <span data-w={i} className={`demo-w${g ? ' is-marked' : ''}${pale ? ' is-pale' : ''}${found ? ' is-found' : ''}${seg && selMark.has(seg.id) ? ' is-sel' : ''}`}
+                  style={g ? { background: `color-mix(in srgb, ${colorOf(g.color)} 28%, transparent)`, borderBottom: `3px solid ${colorOf(g.color)}` } : undefined}
+                  onClick={() => tap(i)}>
+                  {seg !== undefined && seg.a === i && g && <b className="demo-letter" style={{ background: colorOf(g.color) }}>{g.letter}</b>}
+                  {w}
+                </span>
+                {link !== undefined && <button type="button" className="demo-link" onClick={() => onFollow?.((link.a.at as { a?: number }).a === i ? link.b : link.a)}>{link.n}</button>}
+                {' '}
+              </span>
+            );
+          })}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/* -- a board of places for blocks ------------------------------------------------------------------------------------------------------ */
+
+export interface Part { id: string; kind: string; slot: number; value: number }
+
+export class DemoBoard extends Base implements BenchObject {
+  readonly steps: ReadonlySet<StepName> = new Set<StepName>(['insert', 'remove', 'mark', 'write', 'set', 'run', 'connect']);
+  readonly runs = true;
+  parts: Part[] = [];
+  groups: Record<string, string> = {};
+  running = false;
+  n = 0;
+  constructor(readonly id: string, readonly name: string, readonly kinds: { id: string; label: string; count: number }[], readonly partOptions: readonly string[], readonly slots = 12) { super(); }
+  part(id: string) { return this.parts.find((p) => p.id === id); }
+  perform(step: Step, names: Names): boolean {
+    if ('insert' in step) {
+      const kind = String(names[step.insert] ?? '');
+      const at = addrs(names[step.at ?? 'a'])[0];
+      const slot = (at?.at as { slot?: number } | undefined)?.slot;
+      if (typeof slot !== 'number' || this.parts.some((p) => p.slot === slot)) return false;
+      if (this.left(kind) <= 0) return false;
+      this.parts.push({ id: `p${++this.n}`, kind, slot, value: 10 });
+      this.tell(); return true;
+    }
+    if ('remove' in step) { const ids = addrs(names[step.remove]).map((a) => (a.at as { part?: string }).part); this.parts = this.parts.filter((p) => !ids.includes(p.id)); this.tell(); return true; }
+    if ('mark' in step) { for (const a of addrs(names[step.mark])) { const id = (a.at as { part?: string }).part; if (id) this.groups[id] = String(names[step.in]); } this.tell(); return true; }
+    if ('run' in step) { this.running = step.run === 'start'; this.tell(); return true; }
+    if ('write' in step || 'set' in step || 'connect' in step) return true;
+    return false;
+  }
+  left(kind: string) { return (this.kinds.find((k) => k.id === kind)?.count ?? 0) - this.parts.filter((p) => p.kind === kind).length; }
+  kindsAt(at: Address): readonly string[] {
+    const r = at.at as { part?: string; slot?: number };
+    if (r.part !== undefined) { const p = this.part(r.part); return p === undefined ? [] : ['part', p.kind]; }
+    return typeof r.slot === 'number' ? ['place'] : [];
+  }
+  options(at: Address) { return this.kindsAt(at).includes('part') ? this.partOptions : []; }
+  properties(at: Address) { const p = this.part((at.at as { part?: string }).part ?? ''); return p === undefined ? [] : [{ label: 'value', value: `${p.value} u` }, { label: 'place', value: String(p.slot + 1) }]; }
+  find() { return this.parts.map((p) => ({ object: this.id, at: { part: p.id } })); }
+  valuesAt(at: Address) { const p = this.part((at.at as { part?: string }).part ?? ''); return p === undefined ? {} : { value: p.value }; }
+  reveal() { /* all in view */ }
+  stock() { return this.kinds.map((k) => ({ id: k.id, label: k.label, left: this.left(k.id) })); }
+  linkKinds() { return [{ id: 'wire', label: 'wire' }]; }
+  layers() { return [{ id: 'level', label: 'Level' }, { id: 'time', label: 'Time' }]; }
+  members(): readonly BenchMember[] { return Object.entries(this.groups).map(([part, group]) => ({ group, at: { object: this.id, at: { part } } })); }
+  words(at: Address) { const p = this.part((at.at as { part?: string }).part ?? ''); return p === undefined ? `#${((at.at as { slot?: number }).slot ?? 0) + 1}` : `${p.kind.toUpperCase()}${p.id.slice(1)}`; }
+  env() { return { names: {}, functions: new Map() }; }
+  snapshot() { return { parts: this.parts, groups: this.groups, n: this.n }; }
+  load(s: unknown) { const x = (s ?? {}) as { parts?: Part[]; groups?: Record<string, string>; n?: number }; this.parts = [...(x.parts ?? [])]; this.groups = { ...(x.groups ?? {}) }; this.n = x.n ?? 0; this.tell(); }
+  readonly View = (p: ObjectViewProps) => <BoardView {...p} />;
+}
+
+function BoardView({ object, view, hand, selected, onApply, onSelect }: ObjectViewProps) {
+  const o = object as DemoBoard;
+  const sel = new Set(selected.map((a) => (a.at as { part?: string }).part));
+  const cols = view.zoom === 0 ? 6 : view.zoom === 1 ? 4 : 3;
+  return (
+    <div className={`demo-board is-cols-${cols}${o.running ? ' is-running' : ''}`} data-demo={o.id}>
+      {Array.from({ length: o.slots }, (_, slot) => {
+        const p = o.parts.find((x) => x.slot === slot);
+        const g = p === undefined ? undefined : view.groups.find((x) => x.id === o.groups[p.id]);
+        return (
+          <button key={slot} type="button" className={`demo-slot${p ? ' has-part' : ''}${hand !== null && !p ? ' is-lit' : ''}${p && sel.has(p.id) ? ' is-sel' : ''}`} data-slot={slot}
+            style={g ? { outline: `3px solid ${colorOf(g.color)}` } : undefined}
+            onClick={() => {
+              const at: Address = p ? { object: o.id, at: { part: p.id } } : { object: o.id, at: { slot } };
+              if (hand !== null) onApply(at); else onSelect(p ? at : null);
+            }}>
+            {p ? `${p.kind.toUpperCase()}${p.id.slice(1)} · ${p.value}` : ''}
+            {g && <b className="demo-letter" style={{ background: colorOf(g.color) }}>{g.letter}</b>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export const demoView = (v: BenchView) => v;

@@ -15,6 +15,8 @@ import benchBase from './kits/bench-base.json';
 import benchProgram from './kits/bench-program.json';
 import benchScene from './kits/bench-scene.json';
 import benchText from './kits/bench-text.json';
+import checksBase from './kits/checks-base.json';
+import programBase from './kits/program-base.json';
 
 type Raw = Record<string, unknown>;
 
@@ -23,7 +25,9 @@ export const BENCH_ORIGINALS: Readonly<Record<string, Raw>> = {
   'bench-base': benchBase as Raw,
   'bench-text': benchText as Raw,
   'bench-scene': benchScene as Raw,
-  'bench-program': benchProgram as Raw
+  'bench-program': benchProgram as Raw,
+  'checks-base': checksBase as Raw,
+  'program-base': programBase as Raw
 };
 
 const bare = (name: string): string => name.trim().replace(/^@+/, '').toLowerCase();

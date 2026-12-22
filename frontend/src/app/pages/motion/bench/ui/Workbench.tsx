@@ -129,6 +129,10 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
 
   /* -- keys: 1–5 the categories, / the first category's search, X swap, Esc outwards, Ctrl+Z / Ctrl+Y -- */
   const search = useRef<HTMLInputElement | null>(null);
+  /* `/` asks for the search across every tool: the first category's tray shows the field until the tray closes */
+  const [slashCat, setSlashCat] = useState<string | null>(null);
+  const trayNow = panel?.kind === 'tray' ? panel.category : null;
+  useEffect(() => { if (trayNow !== slashCat) setSlashCat(null); }, [trayNow]); // eslint-disable-line react-hooks/exhaustive-deps
   const wantSearch = useRef(false);
   const searchRef = useCallback((el: HTMLInputElement | null) => {
     search.current = el;
@@ -161,6 +165,7 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
       }
       if (e.key === '/' && visible[0] !== undefined) {
         e.preventDefault();
+        setSlashCat(visible[0].id);
         if (!(b.panel?.kind === 'tray' && b.panel.category === visible[0].id)) b.openPanel({ kind: 'tray', category: visible[0].id, path: [] });
         if (search.current !== null) search.current.focus({ preventScroll: true }); else wantSearch.current = true;
         return;
@@ -186,7 +191,6 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
   const trayCat = panel?.kind === 'tray' ? cats.find((c) => c.id === panel.category) ?? null : null;
   const holding = bench.held !== null;
   const beside = size.width > size.height;
-  const panelWidth = Math.min(size.width, layout === 'wide' ? 64 * 16 : size.width) - 16;
 
   const pane = (x: BenchObject, slot: 0 | 1) => (
     <ObjectPane key={x.id} bench={bench} object={x} slot={slot} headerSlot={slot === 0 && layout !== 'wide' ? headerSlot : null} />
@@ -196,7 +200,7 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
 
   let panelBody: ReactNode = null;
   if (panel !== null) {
-    if (panel.kind === 'tray' && trayCat !== null) panelBody = <Tray key={`${trayCat.id}/${panel.path.join('/')}`} bench={bench} category={trayCat} categories={cats.filter(isReached)} path={panel.path} ctx={trayCtx} width={panelWidth} searchRef={searchRef} />;
+    if (panel.kind === 'tray' && trayCat !== null) panelBody = <Tray key={`${trayCat.id}/${panel.path.join('/')}`} bench={bench} category={trayCat} categories={cats.filter(isReached)} path={panel.path} ctx={trayCtx} searchAll={slashCat === trayCat.id} searchRef={searchRef} />;
     else if (panel.kind === 'props') panelBody = <Properties bench={bench} />;
     else if (panel.kind === 'ask') panelBody = <AskRow bench={bench} />;
     else if (panel.kind === 'shelf') panelBody = <Shelf bench={bench} slot={panel.slot} />;
@@ -283,7 +287,7 @@ function ObjectPane({ bench, object, slot, headerSlot }: { readonly bench: Bench
     <div className="bn-head" data-bn-head={object.id}>
       <button type="button" className="bn-name" onClick={() => bench.openPanel(bench.panel?.kind === 'shelf' ? null : { kind: 'shelf', slot })}
         aria-expanded={bench.panel?.kind === 'shelf'} aria-label={t('bench.shelf.of', { name: object.name })} data-bn-name={object.id}>
-        <span className="bn-name-word">{object.name}</span><Icon name="down" />
+        <span className="bn-name-word">{object.name}</span><Icon name="chevron" />
       </button>
       {object.runs && (
         <button type="button" className="bn-icon" onClick={() => bench.toggleRun(object.id)} aria-pressed={bench.running.has(object.id)}

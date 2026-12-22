@@ -1,0 +1,19 @@
+{
+  "unknownPoints": "„{title}“, {where}: kein solcher Punkt im Plan: {list}.",
+  "whereGroup": "Gruppe „{group}“",
+  "whereLink": "Verbindung {link}",
+  "whereWay": "Weg „{way}“",
+  "whereNote": "Notiz {note}",
+  "whereCoverage": "Abdeckung des Wygłoszenie {date}",
+  "twoGroups": "„{title}“: Punkt {point} steht in zwei Gruppen der Tafel — ein Punkt gehört zu einer Gruppe.",
+  "linkKind": "„{title}“: unbekannte Art der Verbindung „{kind}“ — erlaubt: {list}.",
+  "noteKind": "„{title}“: unbekannte Art der Notiz „{kind}“ — erlaubt: {list}.",
+  "notBlock": "„{title}“, Punkt {point}: „{block}“ ist kein Baustein (\"use\": \"block\") und wird trotzdem ganz übernommen.",
+  "blockLacks": "„{title}“, Punkt {point}: der Baustein „{block}“ hat keine Punkte {list} (skip / order).",
+  "includeCycle": "Bausteine übernehmen einander im Kreis: {list}.",
+  "unknownStrand": "„{title}“: Strang {list} ist nicht unter den Strängen von „{project}“.",
+  "pictureNoFile": "„{title}“: das Bild hat weder eine Datei noch einen Pfad im Paket (\"package\").",
+  "focusOutside": "„{title}“: die Bildmitte ({list}) muss zwischen 0 und 1 liegen.",
+  "quotedPublic": "„{title}“ ist ein fremder Text (\"origin\": \"quoted\") und kann nicht in das Skriptorium eines öffentlichen Bereichs.",
+  "stationOverlap": "Die Zeiten der Dienstorte „{a}“ und „{b}“ überschneiden sich."
+}

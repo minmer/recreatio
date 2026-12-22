@@ -77,6 +77,7 @@ function JudgedGoal({ lines, now, checked, state, onCount }: JudgedProps) {
           const v = l.verdict;
           const cls = v === null ? 'is-open' : l.stale ? 'is-stale' : CLASS[v];
           const said = v === null ? t('benchVerdict.goal.notChecked') : t(`benchVerdict.goal.verdict.${v}`);
+          const note = l.stale ? t('benchVerdict.goal.changed') : v === null && !l.live ? t('benchVerdict.goal.notChecked') : l.live ? t('benchVerdict.goal.live') : '';
           return (
             <li key={l.line.id} className={`sc-goal-line ${cls} is-${l.line.level}`} data-sc-goal-line={v ?? 'open'} data-goal-stale={l.stale ? 'yes' : 'no'} data-goal-line={l.line.id}>
               <span className="sc-goal-mark" role="img" aria-label={said}>{v === null ? '○' : MARK[v]}</span>
@@ -85,7 +86,7 @@ function JudgedGoal({ lines, now, checked, state, onCount }: JudgedProps) {
                 <span className="sc-goal-measuring">
                   {l.line.level !== 'must' && <span className="sc-goal-level">{t(`benchVerdict.goal.level.${l.line.level}`)}</span>}
                   {l.of > 0 && <span className="sc-goal-points">{t('benchVerdict.goal.points', { count: l.of })}</span>}
-                  {l.stale ? <span>{t('benchVerdict.goal.changed')}</span> : v === null && !l.live ? <span>{t('benchVerdict.goal.notChecked')}</span> : l.live ? <span>{t('benchVerdict.goal.live')}</span> : null}
+                  {note !== '' && <span>{note}</span>}
                 </span>
               </span>
             </li>

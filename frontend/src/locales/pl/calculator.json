@@ -17,6 +17,7 @@
   "functions": "Funkcje",
   "follows": "Idzie za wierszem {n}, dopóki nie sprawdzisz",
   "answer": "Odpowiedź: {name}",
+  "checkAnswer": "Sprawdź",
   "check": {
     "unsaid": {
       "one": "{count} pytanie prosi o liczbę i nie mówi, czy wolno użyć kalkulatora; ma go.",

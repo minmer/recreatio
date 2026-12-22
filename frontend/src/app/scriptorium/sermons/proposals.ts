@@ -18,12 +18,12 @@ import { ids, itemsOf, str, tagsOf, type EntryData } from '../../library/library
 
 /** Je Art: die Felder, die öffentlich werden und darum eine Prüfung brauchen, und die Listen, deren Punkte einzeln zählen. */
 export const CHECKED_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  text: ['subtitle', 'summary', 'readings', 'kinds', 'audience', 'topics', 'about', 'litDay', 'litCycle', 'konspekt', 'plan', 'body', 'further'],
+  text: ['subtitle', 'summary', 'readings', 'kinds', 'audience', 'topics', 'about', 'litDay', 'litCycle', 'konspekt', 'plan', 'body', 'further', 'board', 'origin', 'source', 'fiction', 'fictionNote', 'lang'],
   delivery: ['summary', 'transcript', 'readings'],
   node: ['intro', 'konspekt', 'readings', 'terms', 'tags'],
   project: ['intro', 'konspekt', 'readings', 'terms', 'kinds', 'topics']
 };
-export const ITEM_LISTS: Readonly<Record<string, readonly string[]>> = { text: ['materials', 'parallels'], delivery: ['corrections'], node: ['materials'], project: ['materials'] };
+export const ITEM_LISTS: Readonly<Record<string, readonly string[]>> = { text: ['materials', 'parallels', 'improve'], delivery: ['corrections'], node: ['materials'], project: ['materials'] };
 
 type Item = Record<string, unknown>;
 const bare = (item: Item): string => JSON.stringify(Object.entries(item).filter(([k, v]) => k !== 'proposed' && k !== 'id' && v !== '' && v !== undefined).sort(([a], [b]) => a.localeCompare(b)));

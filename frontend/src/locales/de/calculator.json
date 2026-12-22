@@ -17,6 +17,7 @@
   "functions": "Funktionen",
   "follows": "Folgt Zeile {n}, bis geprüft wird",
   "answer": "Antwort: {name}",
+  "checkAnswer": "Prüfen",
   "check": {
     "unsaid": {
       "one": "{count} Frage verlangt eine Zahl und sagt nicht, ob ein Rechner erlaubt ist; sie hat einen.",

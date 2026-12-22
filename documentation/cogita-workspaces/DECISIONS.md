@@ -512,3 +512,88 @@ clearly different, so that every step of the share is visible.
 ### WB-0-6 — the final report in English
 The owner said everything can be written in English, so the final report (section 13) is written in English, still in simple words
 and in the order of section 13.
+
+### WB-PROGRAM-1 — The program has its own small alphabet
+A statement does `set` (a target to a value), `wait`, `until`, `repeat` (n / `always`), `if` … `otherwise` … `end`, `say` (`programModel.ts` PROGRAM_STEPS) — control flow must be code like the bench alphabet; everything a learner reads and every value choice is in the `program` kit (`ask` + `do` with expressions over the place names, a target place reads as its value now).
+
+### WB-PROGRAM-2 — The program owns the clock of a run
+A fresh run steps the scene's time in `dt` (default 0.1 s), runs lines until one waits at each step and steps a scene with its own `sim` by `goOn(dt)`; goal lines are compiled with an own `Measures` over records of the parts (`cars.light`), so `happened`, `high`, `since` work whether or not the scene has a clock.
+
+### WB-PROGRAM-3 — Named values of a part are said by the program spec
+The scene's props are plain numbers; `program.named` (by `part.prop` or `kind.prop`) gives the choice words and a colour of a closed palette (red, yellow, green, blue, orange, grey, white) — `liveModel.ts` stays untouched.
+
+### WB-PROGRAM-4 — A block that opens brings its end
+Inserting `repeat`/`if` also inserts the kit's `end` right after it: on a phone nobody has to find and place the end; the shape check still names a lonely or missing end instead of refusing it.
+
+### WB-PROGRAM-5 — “Inserted there” means after the chosen line
+Blocks go after the chosen line (nothing chosen: at the end), so a program is built top-down by tapping one line after the other; the new line becomes the focus.
+
+### WB-PROGRAM-6 — The worker computes the whole run, the page plays it back
+`program.worker.ts` runs the fresh run (trace of the working line and the values, goals over the run); the page only plays the trace in real time and marks the working line. The screen never executes a program, so it cannot freeze; a loop without waiting stops after 500 statements in one instant (`noWait`), a run after `steps` (default 100 000) statements — each with its sentence.
+
+### WB-PROGRAM-7 — Goals over time are judged by the program object
+A goal line like `!happened(cars.light == 2 && walk.light == 1)` needs the whole run, which a bench `env()` of names cannot give; the object judges its goal lines (`report().goals`, `holds(id)` in `env`) after every change, `env().names` carry the values at the end. The verdict package uses that for lines of a program object (NEEDS).
+
+### WB-PROGRAM-8 — Program kits carry trials
+A `program` kit may carry `trials` (table or scene, lines, expected end values, goal lines, a stop); `kitTrials` runs them — the same idea as order §4.5 for scene kits.
+
+### WB-PROGRAM-9 — A program on its own: ProgramEditor
+Until the frame stands, `ProgramEditor.tsx` gives run/pause/step/reset, undo/redo (the object's own history), Blocks, ↑ ↓ ✕ and the goal lines (one of goals and Blocks open at a time); a value place opens a minimal own choice (chips, or a number with − / + and unit) because the frame's `AskRow` does not exist yet — its changes go through `perform({ set })`.
+
+### WB-PROGRAM-10 — A Python question as a bench object
+`pythonObject.ts` uses the editor of `CodeAnswer.tsx` (now exported as `CodeEditor`) and `runCode` unchanged; every visible example is a goal line `case("example-n")`, the hidden cases one line `hidden()`; `runs: true`, so Run in the object header runs the cases; a change of the code makes the last result void.
+
+### WB-PROGRAM-11 — A program kit proves its statements with `runs`, beside the bench's `trials`
+The bench's `trials` (`kitTrials.ts`) work tools synchronously and cannot wait for a run over time, so the trials of WB-PROGRAM-8 are written as `runs` (lines, a table or scene, expected end values, goal lines, a stop) and run by `programRun.kitTrials`; `program-base` is registered in `originals.ts` with one line and is read by the bench kits beside `bench-program`.
+
+### WB-RUIN-1 — One house for every laboratory, wherever it stands
+Free labs, labs on a hub's ring and labs in the station look are all drawn by `map3d/gl/models/ruin.ts` (4 instanced meshes); the lab modules of `hub.ts` and `fortress.ts` are gone. The house faces south and is scaled only by `labSize`, so subject, name and place change nothing.
+
+### WB-RUIN-2 — Model names stay, only the words changed
+`fortressOf`, `FortressState`, `VIA.fortress`, the source `fortress:` and the check code `fortress.noCheck` are kept (play/, existing checks and stored `via` read them); every visible word in en/de/pl and the guides now speaks of a laboratory that is rebuilt.
+
+### WB-RUIN-3 — The highest stage is a learner value `~labstage.<lab>`
+`labStagesFor` reads it as max(kept, computed from the worksheet position), and returns `write` with only the rising keys for `learner.keepModelValues`; the whitelist in `cogita/learn.ts` must name `~labstage.` (CALC owns that file).
+
+### WB-RUIN-4 — `labInfo` of MapStage is deprecated, not removed
+MapView still passes it while STAGE moves to `labStages`; MapStage ignores it. Delete the prop once MapView no longer passes it. `figures.defenders` is still read from settings and draws nothing.
+
+### WB-RUIN-5 — Building plays 750 ms per stage, at most 4.5 s
+M3Anim.setLabs animates only a rise with full motion; reduced or no motion, a lower stage or a new lab snap. The lab part of m3Anim, hub.ts and the 3D/station checks were edited in place because they asserted the removed fortress.
+
+### WB-RUIN-6 — The owner's sketch is followed in the 3D model
+Every stage stands on its own square of ground (green at 0 and from 9, earth 1–8); the scaffold stands on one corner (west and south-west), not round the house. Stage 1 = stumps left, plot marked out with pegs and a line, stones piled; stage 2 = a clean, wider, paler foundation course and no stumps; full walls (5) get a darker ring course so 4 and 5 differ from far.
+
+### WB-RUIN-7 — Every neighbouring pair is checked near and far
+`app-wm-lab-stage-check.mjs` compares the pieces (near) and the tones of the area turned to the viewer in 4 % steps (far) for 0↔1 … 9↔10; the pictures at 95, 380 and 760 units were looked at for the same pairs.
+
+
+### WB-VERDICT-1 — Slack: only words beyond the free ones count; a verse only a slack bigger is no "whole verse"
+Overlap = common words ÷ (the place's words + the words beyond `slack` at each end). A selection that is the whole verse counts as "which words exactly?" (rule 4) only when the verse is more than `slack` words bigger than the place; otherwise a verse one word longer than its place would contradict "1–2 words more → right".
+
+### WB-VERDICT-2 — `CalcLineView.expr` (optional) added to the shared contract
+A consequential error can only be recognised by computing the later lines again with one value replaced; that needs each line as an `expr.ts` expression with its links as `L<n>`. Optional and compatible; without it the check says why it cannot tell (`noFormula`).
+
+### WB-VERDICT-3 — `checks-base` is an original; a task without the world's checks falls back to it
+`readSceneTask` expands `check` uses against the world's `checks` kits (`BenchKitSet.checks`, keyed `<ref>#<id>`, also the bare id); where none is given (a question outside a laboratory, the node checks) the original `checks-base` is used, as WB-0-4 does for old laboratories.
+
+### WB-VERDICT-4 — The verdict of a Check is stored as the learner's own text `~goal:<question>`
+`goalEvent` writes the `VerdictRecord` (per line its verdict, points, bonus, done, state) as a workspace text event; the criteria read the latest with `{ goal, line }`, `{ goal, points }` or `{ goal }`. No new store, no migration; the last Check counts.
+
+### WB-VERDICT-5 — One target split into two groups is counted together, with a kind remark
+A group no target was assigned to whose pieces lie (at least half) in the places of an assigned target is its partner; the places are judged over both, and the message says they may be joined. It is never "wrong", because the content is right.
+
+### WB-VERDICT-6 — A bonus not got is "not yet", never "wrong"; an untouched bench is "not yet" everywhere
+No reproach for what was not asked: a bonus line that does not hold is open, and after everything required is right the Check says only that there was more to see. A bench line on a bench with nothing marked, no links and no calculation is "not yet".
+
+### WB-VERDICT-7 — Default of `live`: judgements wait for Check, measurements tick
+A line that calls a judging function (of a text or a calculation: found, made, segments, words, appears, wrongStep …) is shown from the last Check and goes grey after a change; any other line (a scene's values, `groups()`) ticks by itself. The author's `live` overrides.
+
+### WB-VERDICT-8 — The bench part of an answer: `given.groups`, `given.members`, `given.links`, `given.calc`
+Grading reads them beside `vars`, `world` and `scene` (`readBenchGiven`); an answer without them is judged from the text's coloured segments (a category is a group) and its links, so old answers keep their meaning.
+
+### WB-VERDICT-9 — Places are resolved through the goal function `words(text, loc)`
+`verdict.ts` knows no object: a text place becomes a span of words through the objects' own `words()` function (records with `w`, `loc`, `n`), a member `{ t, a, b }` is words a…b of text t, parts and lines are one unit each. Another object only needs to offer the same function and member form.
+
+### WB-VERDICT-10 — GoalList: props optional, a second, judged mode
+With `lines` (and `now`, `checked`) the checklist shows levels, points, "7 of 8 · +1" and stale lines; without them it is the old measured checklist, unchanged. Existing callers keep working.

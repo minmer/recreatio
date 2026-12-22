@@ -170,5 +170,14 @@
     "fit": "Pokaż wszystko",
     "feel": "Wibracja i klik",
     "check": "Sprawdź"
+  },
+  "object": {
+    "state": "Stan",
+    "note": "Notatka",
+    "slot": "Luka",
+    "point": "Miejsce",
+    "mark": "{part} w grupie",
+    "readouts": "Odczyty",
+    "scopes": "Wykresy"
   }
 }

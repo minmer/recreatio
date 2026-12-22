@@ -32,10 +32,12 @@ export interface StructureContent { readonly v: 1; readonly project: Piece; read
 
 /** DIE LISTE DES ERLAUBTEN, je Art — was hier nicht steht, verlässt das private Skryptorium nie. */
 export const PUBLIC_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  text: ['title', 'subtitle', 'date', 'occasion', 'place', 'readings', 'summary', 'plan', 'body', 'further', 'audio', 'video', 'kinds', 'audience', 'topics', 'about', 'litDay', 'litCycle', 'konspekt', 'materials', 'parallels'],
-  delivery: ['texts', 'date', 'occasion', 'place', 'audience', 'readings', 'audio', 'video', 'duration', 'summary', 'transcript', 'recordings', 'corrections'],
-  node: ['project', 'parent', 'order', 'title', 'text', 'split', 'variant', 'tags', 'intro', 'konspekt', 'readings', 'terms', 'materials'],
-  project: ['projectType', 'title', 'subtitle', 'levels', 'dimensions', 'kinds', 'topics', 'intro', 'konspekt', 'readings', 'terms', 'materials']
+  text: ['title', 'subtitle', 'date', 'occasion', 'place', 'readings', 'summary', 'plan', 'body', 'further', 'audio', 'video', 'kinds', 'audience', 'topics', 'about', 'litDay', 'litCycle', 'konspekt', 'materials', 'parallels',
+    /* 2026-12-23 — the board (without the notes: only those marked public go, below), whose text and in which language, the picture. */
+    'use', 'board', 'improve', 'origin', 'source', 'fiction', 'fictionNote', 'lang', 'picture'],
+  delivery: ['texts', 'date', 'occasion', 'place', 'audience', 'readings', 'audio', 'video', 'duration', 'summary', 'transcript', 'recordings', 'corrections', 'lang'],
+  node: ['project', 'parent', 'order', 'title', 'text', 'split', 'variant', 'tags', 'intro', 'konspekt', 'readings', 'terms', 'materials', 'picture'],
+  project: ['projectType', 'title', 'subtitle', 'levels', 'dimensions', 'kinds', 'topics', 'intro', 'konspekt', 'readings', 'terms', 'materials', 'picture', 'strands', 'lang']
 };
 
 /* Ein Punkt einer Liste reist mit diesen Unterfeldern — die Marke „vorgeschlagen" und Notizen des Vorbereitens nie. */
@@ -66,7 +68,9 @@ export function cleanEntry(entry: LibEntry & { readonly libraryId?: string }, lo
       const was = before.find((b) => b.id === item.id);
       return was === undefined ? [] : [was];
     });
-    if (out.length === 0) delete data[list]; else data[list] = out;
+    /* 2026-12-23 — notes to improve are working notes: only those the author made public travel. */
+    const shown = list === 'improve' ? out.filter((n) => str(n, 'public') === 'yes') : out;
+    if (shown.length === 0) delete data[list]; else data[list] = shown;
   }
   if (entry.kind === 'text' && data.plan !== undefined) data.plan = itemsOf(data, 'plan').map((p) => pick(p, PLAN_FIELDS));
   if (entry.kind === 'delivery' && data.recordings !== undefined) data.recordings = itemsOf(data, 'recordings').map((r) => withHome(r, entry.libraryId));

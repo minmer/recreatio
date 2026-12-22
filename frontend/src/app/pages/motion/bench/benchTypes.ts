@@ -291,6 +291,9 @@ export interface ObjectViewProps {
   /** 2026-12-22 (FRAME) — a change the object's own gesture makes (a handle of a mark pulled): the bench takes the snapshots before,
    *  calls `change` (true: something changed) and makes it ONE entry of undo, like a tool run. Without it the object may not change itself. */
   readonly onDirect?: (change: () => boolean) => void;
+  /** 2026-12-22 (TEXT, WB-TEXT-9) — the object's own gesture asks for a zoom level (two fingers, Ctrl+wheel, a key): the bench keeps
+   *  it as for its ± buttons (`setZoom`). Without it the view keeps its own level until the bench's changes. */
+  readonly onZoom?: (level: 0 | 1 | 2) => void;
   /** The size of the place the object has, in px (never the window). */
   readonly size: { readonly width: number; readonly height: number };
 }
@@ -335,6 +338,9 @@ export interface BenchObject {
   subscribe(listener: () => void): () => void;
   /** Its view on the bench. It fills `size`, scrolls and zooms by itself. */
   readonly View: ComponentType<ObjectViewProps>;
+  /** 2026-12-22 (TEXT, WB-TEXT-9) — groups the author prepared in the object's own kit (a text kit's categories): the bench seeds its
+   *  registry with those it does not have yet. Optional. */
+  prepared?(): readonly BenchGroup[];
   dispose?(): void;
 }
 

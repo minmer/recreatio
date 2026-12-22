@@ -9,7 +9,8 @@
  *      a finished load starts a new session (the second visit), measured phase times;
  *   4. the review offered while loading counts what the map counts: `worldDue` = the union of every tower's `dueOf`, a variant group once.
  * In a browser (headless Edge/Chrome; the real WorldScreen → WorldLandscape on synthetic worlds, `harness/loading.tsx`):
- *   5. phase order in the real path, the gate closed (map inert, no invitation) until all four are done, then open at once;
+ *   5. phase order in the real path, the gate closed (map inert, no invitation) until all four are done, then open at once — and
+ *      never a question how to open the map (2026-12-22, order M5: the world screen opens the map on the stage, no grey veil);
  *   6. the review appears only once the progress and the map are in, with the map's own count (the host's `data-world-due`, the menu's
  *      „Do powtórki (N)") and the run asks exactly that many; loading goes on behind the review (the gate opens during it); answering
  *      and leaving shows the already-loaded map at once (same canvas, no layer) with the answers in it (fewer due);
@@ -136,11 +137,10 @@ if (findBrowser() === null) {
   const samples = JSON.parse(await api.eval('JSON.stringify(window.__lh.gateSamples)'));
   const closed = samples.filter((x) => x[0] === 'closed');
   check('5 while closed the map is inert and nothing invites into it', [closed.length > 0, closed.every((x) => x[1] === true && x[2] === false)], [true, true]);
-  check('5 open: the map is usable at once (not inert), the invitation comes only now', await api.eval(`(() => { const h = document.querySelector('[data-world-gate]'); const box = h.querySelector('.cg-wm-inline'); return [box.hasAttribute('inert'), document.querySelector('[data-world-invite]') !== null]; })()`), [false, true]);
+  check('5 open: the map is usable at once (not inert), on the stage, and no invitation veils it (M5)', await api.eval(`(() => { const h = document.querySelector('[data-world-gate]'); const box = h.querySelector('.cg-wm-inline, .cg-wm-fullview.is-map'); return [box.hasAttribute('inert'), h.closest('[data-stage-layer]')?.dataset.placeKind ?? 'page', document.querySelector('[data-world-invite]') !== null]; })()`), [false, 'map', false]);
   check('5 the layer is gone after its fade', await api.until(`document.querySelector('.cg-wl') === null`, 2000), true);
   await shot('5-open');
   /* 7 — the second visit: the Nauka keeps the questions and the progress; the island is cached. */
-  await api.eval(`document.querySelector('[data-world-invite-choose]')?.closest('[data-world-invite]')?.querySelector('button:last-of-type')?.click()`);
   const before = (await timeline()).length;
   await api.eval('window.__lh.learnerBefore = window.__lh.learner');
   const t0 = await api.eval('Math.round(performance.now() - window.__lh.t0)');
@@ -199,7 +199,7 @@ if (findBrowser() === null) {
   check('6 … only once the map and the progress are in', offer?.phases.filter((p) => /^(world|map|progress):/.test(p)), ['world:done', 'map:done', 'progress:done']);
   check('6 its count is the map’s count (the host’s due)', offer !== null && offer.n > 0 && offer.n === offer.due, true);
   await api.sleep(300);
-  check('6 the review runs, the map stays mounted behind it', await api.eval(`[!!document.querySelector('[data-world-running]'), !!document.querySelector('.cg-wm-behind [data-world-canvas]'), document.querySelector('.cg-wm-behind [data-world-canvas]')?.__harnessMark === 1]`), [true, true, true]);
+  check('6 the review runs as its own place, the map stays mounted under it', await api.eval(`[!!document.querySelector('[data-world-running]'), !!document.querySelector('[data-place-kind="map"] [data-world-canvas]'), document.querySelector('[data-place-kind="map"] [data-world-canvas]')?.__harnessMark === 1]`), [true, true, true]);
   const left = await api.eval(`document.querySelector('.cg-ls-run')?.innerText.match(/Zostało (\\d+)/)?.[1] ?? ''`);
   check('6 the run asks exactly that many', Number(left), offer?.n);
   check('6 a small status says the world still loads', await api.eval(`document.querySelector('[data-world-loading-strip]')?.dataset.worldLoadingStrip ?? 'none'`) !== 'none', true);
@@ -220,7 +220,7 @@ if (findBrowser() === null) {
   await shot('6-review-world-ready');
   await api.eval(`document.querySelector('[data-world-loading-go]').click()`);
   await api.sleep(150);
-  const back = JSON.parse(await api.eval(`JSON.stringify((() => { const h = document.querySelector('[data-world-gate]'); const c = h.querySelector('[data-world-canvas]'); return { running: !!document.querySelector('[data-world-running]'), layer: !!document.querySelector('.cg-wl'), behind: !!document.querySelector('.cg-wm-behind'), same: c?.__harnessMark === 1, due: Number(h.dataset.worldDue), inert: h.querySelector('.cg-wm-inline')?.hasAttribute('inert'), invite: !!document.querySelector('[data-world-invite]') }; })())`));
+  const back = JSON.parse(await api.eval(`JSON.stringify((() => { const h = document.querySelector('[data-world-gate]'); const c = h.querySelector('[data-world-canvas]'); return { running: !!document.querySelector('[data-world-running]'), layer: !!document.querySelector('.cg-wl'), behind: !!document.querySelector('[data-place-kind="review"]'), same: c?.__harnessMark === 1, due: Number(h.dataset.worldDue), inert: h.querySelector('.cg-wm-inline, .cg-wm-fullview.is-map')?.hasAttribute('inert'), invite: !!document.querySelector('[data-world-invite]') }; })())`));
   console.log('     back:', JSON.stringify(back));
   check('6 leaving the review: the map at once, no layer, no question before it, no second load (the same canvas)', [back.running, back.layer, back.behind, back.same, back.inert, back.invite], [false, false, false, true, false, false]);
   check('6 … with the answers in it (fewer due than offered)', back.due < offer.n && back.due >= offer.n - answered - 2, true);
@@ -249,7 +249,7 @@ if (findBrowser() === null) {
   await api.eval('window.__release()');
   check('6b drawn during the review: the status turns to „ready"', await api.until(`document.querySelector('[data-world-loading-strip="ready"]') !== null`, 5000), true);
   await clickEl('[data-world-loading-go]');
-  check('6b … and leaving shows the map without the layer', await api.until(`document.querySelector('.cg-wl') === null && document.querySelector('.cg-wm-inline:not([inert]) [data-world-canvas]') !== null`, 5000), true);
+  check('6b … and leaving shows the map without the layer', await api.until(`document.querySelector('.cg-wl') === null && document.querySelector(':is(.cg-wm-inline, .cg-wm-fullview.is-map):not([inert]) [data-world-canvas]') !== null`, 5000), true);
   await api.open('w=gospels&store=300&cards=300&code=200&learner=300&gfx=simple&hold=1&due=0', 300);
   const spareShown = await api.until(`document.querySelector('[data-world-loading-spare], [data-world-loading-none-due]') !== null`, 60000);
   check('6b nothing due: no review offered, „na zapas" or a note instead', [spareShown, await api.eval(`document.querySelector('[data-world-loading-review]') === null && document.querySelector('[data-world-gate]').dataset.worldDue === '0'`)], [true, true]);

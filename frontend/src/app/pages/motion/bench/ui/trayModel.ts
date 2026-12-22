@@ -159,15 +159,14 @@ export function searchEntries(list: readonly TrayEntry[], query: string): TrayEn
 }
 
 /**
- * LOW or HIGH — decided by the frame from the number and size of the entries (order §6.2), never by a kit: one row of chips that fits
- * the width is low (it stays open while one works); a stock (parts, blocks), a group of tools (a third level) or more than fits one
- * row is high (it closes when something is taken).
+ * LOW or HIGH — decided by the frame from the number and kind of the entries (order §6.2), never by a kit and never by the width of the
+ * screen (turning the phone must not change how a tray behaves, F9). Tools, groups, link kinds and layers up to `searchFrom` entries are
+ * ONE row (it scrolls sideways when it is wider than the screen) and stay open while one works; a stock (parts, blocks), a group of
+ * tools (a third level) or more entries than `searchFrom` are high (several rows, with a search) and close when something is taken.
  */
-export function trayHeight(entries: readonly TrayEntry[], width: number, remPx = 16): 'low' | 'high' {
+export function trayHeight(entries: readonly TrayEntry[], searchFrom = 12): 'low' | 'high' {
   if (entries.some((e) => (e.kind === 'each' && e.each === 'stock') || e.kind === 'group')) return 'high';
-  const chip = (label: string) => (label.length * 0.5 + 3.5) * remPx;
-  const need = entries.reduce((sum, e) => sum + (e.kind === 'heading' ? 0 : e.kind === 'missing' ? chip(e.name) : chip(e.label)) + remPx * 0.25, 0);
-  return need <= Math.max(width, 0) ? 'low' : 'high';
+  return entries.filter((e) => e.kind !== 'heading').length > searchFrom ? 'high' : 'low';
 }
 
 /** The touched things of one object, grouped (a tool runs on the things of the object they came from). */

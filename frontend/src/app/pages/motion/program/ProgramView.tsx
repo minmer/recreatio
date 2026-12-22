@@ -48,11 +48,13 @@ function PlaceChoice({ object, line, place, onDone }: { object: ProgramBenchObje
   const limits = numberLimits(place, line, object.targets);
   const current = line.v[place.name];
   const [text, setText] = useState(typeof current === 'number' ? fmtNum(current) : '');
+  const self = useRef<HTMLDivElement>(null);
+  useEffect(() => { (self.current?.closest('.pg-line') ?? self.current)?.scrollIntoView({ block: 'nearest' }); }, []);
   const addr: Address = { object: object.id, at: { line: line.id } };
   const put = (v: number | string): void => { object.perform({ set: { [`a.${place.name}`]: 'v' } }, { a: [addr], v }); };
   if (choices !== null) {
     return (
-      <div className="pg-choice" role="group" aria-label={place.label} data-pg-choice={place.name}>
+      <div ref={self} className="pg-choice" role="group" aria-label={place.label} data-pg-choice={place.name}>
         {choices.map((c) => (
           <button key={String(c.id)} type="button" className={`pg-chip${c.id === current ? ' is-on' : ''}${c.color === undefined ? '' : ` pg-c-${c.color}`}`}
             aria-pressed={c.id === current} onClick={() => { put(c.id); onDone(); }}>
@@ -71,7 +73,7 @@ function PlaceChoice({ object, line, place, onDone }: { object: ProgramBenchObje
     setText(fmtNum(typeof now === 'number' ? now : v));
   };
   return (
-    <div className="pg-choice" role="group" aria-label={place.label} data-pg-choice={place.name}>
+    <div ref={self} className="pg-choice" role="group" aria-label={place.label} data-pg-choice={place.name}>
       <button type="button" className="pg-chip" aria-label={t('program.choice.less', { step: fmtNum(stepBy) })} onClick={() => nudge(-stepBy)}>−</button>
       <input className="pg-number" inputMode="decimal" value={text} aria-label={place.label} onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') { put(text); onDone(); } if (e.key === 'Escape') onDone(); }} />

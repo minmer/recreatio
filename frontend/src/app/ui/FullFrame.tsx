@@ -22,6 +22,7 @@ import { useT } from '../core/i18n';
 import { Icon } from './icons';
 import { InFullFrame } from './stage/inStage';
 import type { PlaceKind } from './stage/placeTypes';
+import { worldPlaceOf } from './stage/stageModel';
 import { useStagePlace } from './stage/usePlace';
 
 export { InFullFrame };
@@ -48,7 +49,9 @@ export interface FullFrameProps {
   readonly insideName?: string | null;
 }
 
-const KIND_OF: Readonly<Record<string, PlaceKind>> = { episode: 'story', worksheet: 'worksheet', play: 'question', 'play-group': 'question' };
+const KIND_OF: Readonly<Record<string, PlaceKind>> = { episode: 'story', worksheet: 'worksheet', play: 'question', 'play-group': 'question', lesson: 'lesson', contest: 'contest' };
+/** What a tab of the Nauka shows by its own address — opened so, it is full screen at once, and ‹ leads to where it lies in the world (W16/W17). */
+const ROUTED: ReadonlySet<string> = new Set(['episode', 'worksheet', 'lesson']);
 
 export function FullFrame(props: FullFrameProps) {
   const inside = useContext(InFullFrame);
@@ -60,7 +63,9 @@ const hashNow = (): string => (typeof window === 'undefined' ? '' : window.locat
 
 function Frame({ title, children, startOpen = false, onExit, button = false, what, kind, address, inside = null, insideName = null }: FullFrameProps) {
   const t = useT();
-  const [open, setOpen] = useState(startOpen);
+  /* Opened by its own address (`#/…/arkusze/<id>`): the place at once; going out leads into the world, to where it lies. */
+  const [routed] = useState(() => (ROUTED.has(what ?? '') ? worldPlaceOf(hashNow()) : null));
+  const [open, setOpen] = useState(startOpen || routed !== null);
   const exitRef = useRef(onExit);
   exitRef.current = onExit;
   /* Der Inhalt hängt an einem eigenen Knoten, der zwischen Platz und Ort wandert — React zeichnet ihn nie neu. */
@@ -72,9 +77,9 @@ function Frame({ title, children, startOpen = false, onExit, button = false, wha
   });
   const slot = useRef<HTMLDivElement | null>(null);
   const entry = useStagePlace(open ? {
-    kind: kind ?? KIND_OF[what ?? ''] ?? 'worksheet', name: title, address: address ?? hashNow(), inside, insideName,
+    kind: kind ?? KIND_OF[what ?? ''] ?? 'worksheet', name: title, address: address ?? hashNow(), inside: inside ?? routed, insideName,
     look: 'page', cls: 'wk-fullframe', bodyCls: 'wk-fullframe-body',
-    onLeave: () => { setOpen(false); exitRef.current?.(); }
+    onLeave: () => { setOpen(false); if (routed !== null) window.location.hash = routed.slice(1); else exitRef.current?.(); }
   } : null, slot.current);
 
   useLayoutEffect(() => {

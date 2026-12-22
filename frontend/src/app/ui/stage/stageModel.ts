@@ -130,19 +130,32 @@ export function whereOf(trail: readonly TrailPlace[], index: number, kindWord: (
 /** The words of the world's own address (`…/swiat[/<view>]/<word>/<id>`): a thing in the world the map opens at. */
 export const WORLD_WORDS = { tower: 'wieza', lab: 'laboratorium', story: 'opowiesc', lesson: 'lekcja', path: 'droga' } as const;
 export type WorldThing = keyof typeof WORLD_WORDS;
+/** After the id: the thing is only shown where it lies on the map (the way back from a place opened by its own address). */
+export const MAP_WORD = 'mapa';
+/** The Nauka tabs whose things lie in the world. */
+const ROUTE_THING: Readonly<Record<string, WorldThing>> = { odcinki: 'story', arkusze: 'lab', zajecia: 'lesson' };
+
+/** A thing opened by its own address (`#/…/arkusze/<id>`): the address of where it lies in the world (`#/…/swiat/laboratorium/<id>/mapa`). */
+export function worldPlaceOf(hash: string): string | null {
+  const m = /^(#\/.*?)\/(odcinki|arkusze|zajecia)\/([^/?#]+)/.exec(hash);
+  if (m === null) return null;
+  const kind = ROUTE_THING[m[2]!];
+  return kind === undefined ? null : `${m[1]}/swiat/${WORLD_WORDS[kind]}/${m[3]}/${MAP_WORD}`;
+}
 
 /** A thing of the world written in the address of the map: where ‹ leads from a place opened by its own address. */
-export interface WorldFocus { readonly kind: WorldThing; readonly id: string }
+export interface WorldFocus { readonly kind: WorldThing; readonly id: string; /** Only shown on the map (`…/<id>/mapa`: where it lies), not entered. */ readonly show?: boolean }
 
 /** The trail of the world screen (`swiat`, after the tab): the view (if any) and the thing the map opens at. */
 export function readWorldTrail(trail: readonly string[]): { readonly view: string | null; readonly focus: WorldFocus | null } {
   const words = Object.entries(WORLD_WORDS) as [WorldThing, string][];
   const kindAt = (i: number): WorldThing | null => words.find(([, w]) => w === trail[i])?.[0] ?? null;
   const k0 = kindAt(0);
-  if (k0 !== null) return { view: null, focus: trail[1] === undefined || trail[1] === '' ? null : { kind: k0, id: trail[1] } };
+  const at = (kind: WorldThing, id: string | undefined, next: string | undefined): WorldFocus | null => (id === undefined || id === '' ? null : { kind, id, ...(next === MAP_WORD ? { show: true } : {}) });
+  if (k0 !== null) return { view: null, focus: at(k0, trail[1], trail[2]) };
   const view = trail[0] === undefined || trail[0] === '' ? null : trail[0];
   const k1 = kindAt(1);
-  return { view, focus: k1 !== null && trail[2] !== undefined && trail[2] !== '' ? { kind: k1, id: trail[2] } : null };
+  return { view, focus: k1 === null ? null : at(k1, trail[2], trail[3]) };
 }
 
 /** The tail of the world screen's address for a view and a thing in it (without the tab `swiat`). */

@@ -8,7 +8,8 @@
  * Die Navigation („Prowadź mnie tutaj") lebt nur in dieser Sitzung (`wmNav.ts`).
  */
 
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 import { tFor, useT } from '../../core/i18n';
 import { useMe, useWho } from '../../core/me';
@@ -46,7 +47,6 @@ import { FinishShow } from './WorldFinish';
 import { ReadingList } from '../ReadingList';
 import { missedUnits, type ReadAnswer } from '../toReadList';
 import { flightsOf, PLAY_AFTER_MS, WorldFlight, type Flight } from './WorldFlight';
-import { inviteWanted, WorldInvite } from './WorldInvite';
 import { arrowGone, arrowWanted, keepArrowGone, leftSomething } from './regions/tourArrow';
 import { tourSeen } from './regions/tourSeen';
 import { useRunFit } from './wmRunFit';
@@ -80,7 +80,7 @@ import { useMapData } from './regions/useMapData';
 import { EPISODE_POSITION } from '../layers/layers';
 import { askParts, scopeOf } from '../worldScope';
 import { useClassSelect } from './ClassSelect';
-import { MapFullLeave, MapStartsFull, useFullScreen, useFullWorld, useShownWorld } from './mapCore';
+import { MapFullLeave, MapStartsFull, useFullWorld, useShownWorld } from './mapCore';
 import { composeModes } from './mapMode';
 import { useAuthorMode } from './modes/authorMode';
 import { classSelectMode } from './modes/classSelectMode';
@@ -99,7 +99,21 @@ import { allDone, FADE_MS, phasesOf, sessionOf, type LoadFacts } from './worldLo
 import { setGraphicsChoice, useGraphicsChoice } from './wmGraphics';
 import { homeRepeatBelow } from './WorldPanels';
 import { useMotion } from '../../ui/motion';
+import { InFullFrame } from '../../ui/stage/inStage';
+import type { PlaceKind } from '../../ui/stage/placeTypes';
+import { worldTrail, WORLD_WORDS, type WorldFocus, type WorldThing } from '../../ui/stage/stageModel';
+import { labApproach } from '../../ui/stage/stageSettings';
+import { leaveEntry, toggleBrowserFull } from '../../ui/stage/stageStore';
+import { useRegisterPlaces, useStagePlace, type PlaceOpener } from '../../ui/stage/usePlace';
+import { episodesOf } from '../episode/episodeLib';
+import { readClassSession, readWorksheet } from '../layers/layers';
+import { labStagesFor } from './model/labStage';
 import './worldmap.css';
+
+/* 2026-12-22 (STAGE) — the places the world opens on the stage that the map does not need until they are entered. */
+const WorksheetRun = lazy(() => import('../worksheet/WorksheetRun').then((m) => ({ default: m.WorksheetRun })));
+const EpisodePlayer = lazy(() => import('../episode/EpisodePlayer').then((m) => ({ default: m.EpisodePlayer })));
+const Presenter = lazy(() => import('../classSession/Presenter').then((m) => ({ default: m.Presenter })));
 
 /* Wie im Krajobraz: was der Zähler der Punkte über der Karte nicht zeigt (gross / klein). */
 const POINTS_HIDDEN: ReadonlySet<string> = new Set(['streak', 'goal', 'feed']);
@@ -111,7 +125,21 @@ const REPLAY_MS = 20_000;
 type Running =
   | { readonly kind: 'story'; readonly key: string; readonly flow: Flow; readonly jump: { readonly step: string; readonly at: number; readonly exit?: string } | null; readonly fresh?: boolean }
   | { readonly kind: 'cards'; readonly key: string; readonly source: RunSource }
-  | { readonly kind: 'run'; readonly key: string; readonly place: string };
+  | { readonly kind: 'run'; readonly key: string; readonly place: string }
+  /* 2026-12-22 (STAGE, W3/W6/W7) — places of the world entered from the map: a laboratory (its bench), a story, a lesson. */
+  | { readonly kind: 'lab'; readonly key: string; readonly id: string }
+  | { readonly kind: 'episode'; readonly key: string; readonly id: string }
+  | { readonly kind: 'lesson'; readonly key: string; readonly id: string };
+
+/** 2026-12-22 (STAGE) — which kind of place a run is on the stage (the stage's words and its change). */
+const placeOfRun = (r: Running): PlaceKind => {
+  if (r.kind === 'lab') return 'lab';
+  if (r.kind === 'episode') return 'story';
+  if (r.kind === 'lesson') return 'lesson';
+  if (r.kind === 'run') return 'tower';
+  if (r.kind === 'story') return r.key.startsWith('follow:') ? 'lesson' : r.key.startsWith('rgcheck:') ? 'review' : 'path';
+  return r.key.startsWith('review:') ? 'review' : r.key.startsWith('check:') ? 'question' : 'tower';
+};
 
 /* 2026-11-12 (Prompt 25) — dazu ein Wegweiser (mehrere Fragen an einer Stelle) und ein Weg zu einer Frage. */
 /** Die Karte meldet, was gewählt ist (`MapChosen`): ein Turm, ein Weg, ein Gebiet, ein Ding der Schichten, ein Weg zu einer Frage. */
@@ -143,6 +171,11 @@ export interface WorldLandscapeProps {
   readonly hosting?: boolean;
   /** 2026-12-19 — the loading session this map belongs to (the world screen's levels share one: `worldScreenLoadId`); default per view. */
   readonly loadId?: string;
+  /**
+   * 2026-12-22 (STAGE, W16) — a thing of the world written in the address (`…/swiat/<view>/wieza/<id>`): the map opens there, a place
+   * (a laboratory, a story, a lesson) is entered at once — opened by its address, full screen at once; ‹ leads to where it lies.
+   */
+  readonly focus?: WorldFocus | null;
 }
 
 export type MapPick = { readonly kind: 'tower'; readonly id: string } | { readonly kind: 'path'; readonly flow: string };
@@ -156,7 +189,7 @@ const GPU_WAIT_MS = 12_000;
 /** Wie oft „jetzt" neu gilt, solange die Karte offen ist. */
 const CLOCK_MS = 10 * 60 * 1000;
 
-export function WorldLandscape({ view, cards, learner, onOpen, compact = false, viewKey, more, rewards = null, selectFor = null, onPick = null, hosting = false, loadId }: WorldLandscapeProps) {
+export function WorldLandscape({ view, cards, learner, onOpen, compact = false, viewKey, more, rewards = null, selectFor = null, onPick = null, hosting = false, loadId, focus = null }: WorldLandscapeProps) {
   const { lib, writes, name: baseName, me, href, learnerStatus, learnerLoading } = useCtx();
   /* 2026-11-24 (Tryb prowadzony) — auf einer Seite ohne Person im Zusammenhang (die Klassenseite der Lehrerin): das eigene Konto. */
   const ownMe = useMe(useWho());
@@ -209,7 +242,14 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   /* Was gerade läuft (eine Erzählung, Karten, ein Durchgang), und was im Vollbild zu sehen ist. */
   const [running, setRunning] = useState<Running | null>(null);
   const [attacking, setAttacking] = useState(false);
-  const { full, enter: enterFull, exit: exitFull } = useFullScreen();
+  /*
+    2026-12-22 (WORKBENCH-ORDER.md C.2–C.5, W1/W12, STAGE) — THE MAP'S FULL SCREEN IS A PLACE OF THE ONE STAGE (`ui/stage/`): no own fixed
+    layer, no own Esc, no own ×. The map stays mounted all the time: its node only moves between its place on the page and the stage
+    (`mapNode` below); a run, a laboratory, a story are places above it, and the map under them waits where it was.
+  */
+  const [inStage, setInStage] = useState(false);
+  /* What runs as a detour above the run (C.5.7): the run under it stays as it was (the bench, the tool in the hand). */
+  const [detour, setDetour] = useState<Running | null>(null);
   /* Im Vollbild ist jeder Teil ganz zu sehen; unten wechselt man: Karte, Trasa, Punkte, Folie/Fragen (2026-11-10, Eigentümer). */
   const [fullTab, setFullTab] = useState<FullTab>('map');
   /*
@@ -218,7 +258,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     den sie zuletzt zeigte (vorher rechnete jede Antwort die ganze Welt neu, bevor „richtig" zu sehen war). Ist der Teil zu Ende, gilt
     im selben Bild der neue.
   */
-  const covered = attacking || (running !== null && (full === null || fullTab === 'run'));
+  const covered = attacking || running !== null;
   const progress = useProgress(learner, covered);
   const gauge = useMemo(() => (learner === null ? null : learnerGauge(lib, cards, learner)), [lib, lib.revision, cards, learner, progress]); // eslint-disable-line react-hooks/exhaustive-deps
   /* PR A — bis der Dienst Durchgänge speichert, gelten 0 Stufen (`wmFeatures.ts`); kommt seine Antwort, zeichnet es neu. */
@@ -296,6 +336,42 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     painted 2D map, that map is used (the 3D map takes over at the same camera when it is there).
   */
   const loadKey = loadId ?? `${lib.libraryId.toLowerCase()}:${viewKey}`;
+  /* -- 2026-12-22 (STAGE) — the map as a place of the stage; above it the run and a detour ---------------------------------------- */
+  const worldAddress = href('swiat', viewKey);
+  const addressOf = (r: Running): string => {
+    const thing: WorldFocus | null = r.kind === 'lab' ? { kind: 'lab', id: r.id } : r.kind === 'episode' ? { kind: 'story', id: r.id } : r.kind === 'lesson' ? { kind: 'lesson', id: r.id } : r.kind === 'run' ? { kind: 'tower', id: r.place } : null;
+    return thing === null ? worldAddress : href('swiat', ...worldTrail(viewKey, thing));
+  };
+  const runName = (r: Running): string => {
+    if (r.kind === 'story') return r.flow.name ?? r.flow.id;
+    if (r.kind === 'cards') return r.source.title ?? baseName;
+    if (r.kind === 'run') return world.places.get(r.place)?.label ?? r.place;
+    if (r.kind === 'lab') { const d = lib.docs('worksheet').find((x) => x.id === r.id); return d === undefined ? r.id : readWorksheet(d.id, d.data).name; }
+    if (r.kind === 'episode') return episodesOf(lib).find((e) => e.id === r.id)?.name ?? r.id;
+    const d = lib.docs('classsession').find((x) => x.id === r.id);
+    return d === undefined ? r.id : readClassSession(d.id, d.data).name;
+  };
+  const mapEntry = useStagePlace(inStage || running !== null || detour !== null ? {
+    kind: 'map', name: view.name || baseName, address: worldAddress, inside: null, insideName: baseName, look: 'fill', cls: 'cg-wm-place',
+    onLeave: () => { setInStage(false); }
+  } : null);
+  const full: 'screen' | 'page' | null = mapEntry?.body != null ? (typeof document !== 'undefined' && document.fullscreenElement != null ? 'screen' : 'page') : null;
+  const enterFull = (m: 'screen' | 'page') => {
+    setInStage(true);
+    if ((m === 'screen') !== (typeof document !== 'undefined' && document.fullscreenElement != null)) toggleBrowserFull();
+  };
+  const exitFull = () => { if (mapEntry !== null) leaveEntry(mapEntry.key); else setInStage(false); };
+  const runOut = useRef<() => void>(() => undefined);
+  const runEntry = useStagePlace(running === null ? null : {
+    kind: placeOfRun(running), name: runName(running), address: addressOf(running), inside: worldAddress, insideName: view.name || baseName,
+    look: 'fill', cls: 'cg-wm-runlayer', approach: running.kind === 'lab' && labApproach() === 'approach',
+    onLeave: () => runOut.current()
+  });
+  const detourEntry = useStagePlace(detour === null ? null : {
+    kind: placeOfRun(detour), name: runName(detour), address: addressOf(detour), inside: running === null ? worldAddress : addressOf(running), look: 'fill', cls: 'cg-wm-runlayer',
+    onLeave: () => setDetour(null)
+  });
+  useEffect(() => { if (running !== null && !inStage) setInStage(true); }, [running, inStage]);
   const offline = useOffline();
   const motion = useMotion();
   const gfxChoice = useGraphicsChoice();
@@ -660,8 +736,11 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     if (full !== null) { wasFull.current = true; return; }
     if (wasFull.current && leaveFull !== null) { wasFull.current = false; leaveFull(); }
   }, [full, leaveFull]);
-  /* 2026-11-12 — beim Laden die Frage: Vollbild, ganze Seite oder als Teil der Seite (WorldInvite.tsx). */
-  const [invite, setInvite] = useState(() => (following || onPick !== null || startsFull ? false : inviteWanted()));
+  /*
+    2026-12-22 (WORKBENCH-ORDER.md M5, STAGE) — NO GREY VEIL ANY MORE: the question „full screen, whole page or part of the page" over
+    the map (WorldInvite.tsx) is gone. The world screen opens the map on the stage at once (`MapStartsFull`); a map in a page stays
+    a module of the page and grows onto the stage with its ⛶ button.
+  */
   /* Ein Teil im Vollbild füllt den Platz und steht still (wmRunFit.ts). */
   const runViewRef = useRef<HTMLDivElement | null>(null);
   /* Der Teil des Weges, der eben über „Dalej" begann (oben im Teil: „Teil n von m"). */
@@ -670,7 +749,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   /* Woher man in einen Teil des Vollbilds kommt — danach die Richtung, in der er hereinkommt. */
   const lastTab = useRef<FullTab>('map');
   const enterAs = useRef<'zoom' | 'rise' | 'left' | 'right'>('rise');
-  useRunFit(runViewRef, full !== null && running !== null && fullTab === 'run');
+  useRunFit(runViewRef, running !== null && runEntry?.body != null);
   /*
     Beginnt etwas (eine Erzählung, Fragen, ein Durchgang), zeigt das Vollbild es; endet es, der Weg („Dalej") oder die Karte.
     2026-11-10 (Eigentümer) — beim Beginn ein Abzug des Stands, am Ende im Vollbild der Abschluss mit seinen Zahlen (`wmFinish.ts`).
@@ -690,12 +769,14 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   useEffect(() => { if (running !== null) setSheet(null); }, [running]);
   useEffect(() => {
     if (running !== null) {
-      setFullTab('run');
+      setFullTab('map');
       setAskNext(false);
       const part = wayPartNext.current;
       wayPartNext.current = null;
       if (finSnap.current?.snap.key !== running.key) setWayPart(part !== null && Date.now() - part.at < 3000 ? part : null);
       if (finSnap.current?.snap.key === running.key) return;
+      /* A laboratory, a story, a lesson: coming out shows what changed with the map's own playback (no result slide). */
+      if (running.kind === 'lab' || running.kind === 'episode' || running.kind === 'lesson') return;
       const flow = running.kind === 'story' ? running.flow : null;
       finSnap.current = {
         flow,
@@ -726,7 +807,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       if (to !== undefined && world.places.has(to)) showOnMap('place', to);
     }
     /* 2026-11-10 (Eigentümer: „eine vorbereitete Welt") — nach einem Teil im Vollbild die Karte (sie zeigt, was sich änderte), darüber die Seite des Weges. */
-    setFullTab((x) => (x === 'run' ? 'map' : x));
+    setDetour(null);
     const was = finSnap.current;
     finSnap.current = null;
     if (was === null) return;
@@ -980,7 +1061,6 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       paused={tt !== null && finStats.just.length === 0 && (finStats.kind === 'story' || finStats.kind === 'cards')} tower={null}
       auto={!finHasReading} reading={finHasReading ? <ReadingList lib={lib} cards={cards} answers={finReading} learner={learner} /> : null} />
   ) : null;
-  const inviteOn = invite && full === null && running === null && rgData !== null && gateOpen;
   /*
     -- 2026-11-24 — DIE MODI DER KARTE (`mapMode.ts`, `modes/`): wer gerade bestimmt, was die Karte zeigt und was ein Klick tut. -----
     Der Stand des Lernenden lebt hier; was davon auf die Karte geht, sagt `learnerMode`. Jede andere Lage ist ein eigener Modus.
@@ -1020,7 +1100,29 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const forClass = useRef<{ key: string; on: boolean }>({ key: '', on: false });
   if (running?.kind === 'story' && forClass.current.key !== running.key) forClass.current = { key: running.key, on: followHost.lessonLink !== null };
   const backToMap = () => { if (tt !== null) setAskNext(true); setRunning(null); followHost.backOnMap(); };
+  /* The stage's ‹ / Esc / browser Back on the run: the same as its own way back (a skipped step stays skipped). */
+  runOut.current = () => { if (running !== null) backToMap(); };
+  /* 2026-12-22 (STAGE) — a place of the world entered from the map (or opened by its address): the bench, the story, the lesson. */
+  const placeNode = (r: Running, close: () => void): ReactNode => {
+    if (r.kind === 'lab') {
+      const d = lib.docs('worksheet').find((x) => x.id === r.id);
+      return d === undefined ? <p className="wk-note" data-world-running="lab-missing">{t('cogitaWorld.map.empty')}</p>
+        : <div className="cg-ls-run" data-world-running="lab" data-world-running-lab={r.id}><WorksheetRun worksheet={readWorksheet(d.id, d.data)} mode="learn" learner={learner} onClose={close} /></div>;
+    }
+    if (r.kind === 'episode') {
+      const e = episodesOf(lib).find((x) => x.id === r.id);
+      return e === undefined ? null : <div className="cg-ls-run" data-world-running="episode" data-world-running-episode={r.id}><EpisodePlayer episode={e} mode="learn" learner={learner} onClose={close} /></div>;
+    }
+    if (r.kind === 'lesson') {
+      const d = lib.docs('classsession').find((x) => x.id === r.id);
+      return d === undefined ? null : <div className="cg-ls-run" data-world-running="lesson" data-world-running-lesson={r.id}><Presenter session={readClassSession(d.id, d.data)} mode="learn" learner={learner} onClose={close} /></div>;
+    }
+    if (r.kind === 'story') return <div className="cg-ls-run" data-world-running="story" data-world-running-flow={r.flow.id}><FlowPlayer key={r.key} flow={r.flow} content={contentOfLibrary(lib, cards)} learner={learner} onClose={close} backLabel={t('cogitaWorld.panel.mapShort')} jumpTo={r.jump} fresh={r.fresh === true} gate={false} endToClose /></div>;
+    if (r.kind === 'run') return learner === null ? null : <div className="cg-ls-run" data-world-running="run"><WorldRun lib={lib} learner={learner} place={r.place} name={world.places.get(r.place)?.label ?? r.place} cards={cardsOf(state.places.get(r.place)?.cards ?? world.places.get(r.place)?.cards ?? [])} onClose={close} /></div>;
+    return <div className="cg-ls-run" data-world-running={r.key.split(':')[0]}><RevisionRun key={r.key} lib={lib} learner={learner} source={r.source} onClose={close} backToMap={close} onDone={close} doneNow /></div>;
+  };
   const runNode: ReactNode = running === null ? null
+    : running.kind === 'lab' || running.kind === 'episode' || running.kind === 'lesson' ? <Suspense fallback={null}>{placeNode(running, backToMap)}</Suspense>
     : running.kind === 'story' ? (
       /* Die Karte hat die Fahrkarte geprüft: der Spieler sperrt nicht noch einmal (an Umsteigeorten steigt man mitten ein). */
       <div className="cg-ls-run" data-world-running="story" data-world-running-flow={running.flow.id}>
@@ -1034,7 +1136,6 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       </div>
     ) : running.kind === 'cards' ? (
       <div className="cg-ls-run" data-world-running={running.key.split(':')[0]}>
-        <p className="cg-ls-back"><button type="button" className="wk-link-btn" onClick={backToMap} data-world-back="">‹ {t('cogitaWorld.panel.backToMap')}</button></p>
         {/* 2026-11-10 — zu Ende: gleich zurück zur Karte (keine Seite „fertig"). */}
         <RevisionRun key={running.key} lib={lib} learner={learner} source={running.source} onClose={() => { pendingRefresh.current = null; backToMap(); }} backToMap={backToMap} onDone={() => { markRefreshed(); backToMap(); }} doneNow />
       </div>
@@ -1083,6 +1184,82 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   );
 
 
+  /*
+    2026-12-22 (STAGE, W3/W6/W7/W14/W16) — ENTERING A THING OF THE WORLD. A laboratory: the camera goes calmly closer to its building,
+    then the bench grows out of it (ONE setting reduces it to a soft change: `stageSettings.ts`; reduced motion = soft, off = none). A
+    story or a lesson of the map: the same place over the map. An address (`#/…/swiat/<view>/wieza/<id>`, short `tower:<id>`) opens
+    the same place — as a detour above whatever runs (the bench waits as it was), or entered from the map.
+  */
+  const enterThing = (kind: WorldThing, id: string, how: 'enter' | 'detour' = 'enter'): boolean => {
+    const into = (r: Running) => { setNote(null); if (how === 'detour' && running !== null) setDetour(r); else setRunning(r); };
+    const stamp = Date.now();
+    if (kind === 'lab') {
+      if (!lib.docs('worksheet').some((d) => d.id === id)) return false;
+      if (how === 'enter' && running === null && labApproach() === 'approach' && motion === 'full') mapRef.current?.approach('lab', id);
+      into({ kind: 'lab', key: `lab:${id}:${stamp}`, id });
+      return true;
+    }
+    if (kind === 'story') { if (!episodesOf(lib).some((e) => e.id === id)) return false; into({ kind: 'episode', key: `episode:${id}:${stamp}`, id }); return true; }
+    if (kind === 'lesson') { if (!lib.docs('classsession').some((d) => d.id === id)) return false; into({ kind: 'lesson', key: `lesson:${id}:${stamp}`, id }); return true; }
+    if (kind === 'path') {
+      const s = lines.sections.get(id);
+      if (s === undefined) return false;
+      if (how === 'detour' && running !== null) { const given = flowById.get(s.line) ?? findFlow(s.line); if (given === undefined) return false; into({ kind: 'story', key: `story:${given.id}:${stamp}`, flow: resolveFlow(given, findFlow), jump: null }); return true; }
+      travel(id);
+      return true;
+    }
+    const tower = world.places.has(id) ? id : byRef(id);
+    if (tower === null || !world.places.has(tower)) return false;
+    if (how === 'enter' && running === null) { showOnMap('place', tower); return true; }
+    /* Help to a tower (C.5.7): its explanation path (the section leading to it), else its questions to learn. */
+    const way = [...lines.sections.values()].find((x) => x.to === tower);
+    const given = way === undefined ? undefined : flowById.get(way.line) ?? findFlow(way.line);
+    if (given !== undefined) { into({ kind: 'story', key: `story:${given.id}:${stamp}`, flow: resolveFlow(given, findFlow), jump: null }); return true; }
+    const list = cardsOf(state.places.get(tower)?.cards ?? world.places.get(tower)?.cards ?? []);
+    if (list.length === 0) return false;
+    into({ kind: 'cards', key: `learn:${stamp}`, source: { plan: readPlan(list, { mode: 'once', order: 'general', pick: 'next' }), cards, title: nameOf(tower) } });
+    return true;
+  };
+  const enterRef = useRef(enterThing);
+  enterRef.current = enterThing;
+  const opener: PlaceOpener | null = onPick !== null || following ? null : (address, _from, how) => {
+    const short = /^(tower|lab|story|lesson|path):(.+)$/.exec(address);
+    if (short !== null) return enterRef.current(short[1] as WorldThing, short[2]!, how);
+    const base = worldAddress.replace(/\/[^/]*$/, '');
+    if (!address.startsWith(`${base}/`) && address !== base) return false;
+    const tail = address.slice(base.length + 1).split('/').filter((x) => x !== '');
+    const words = Object.entries(WORLD_WORDS) as [WorldThing, string][];
+    const at = tail.findIndex((w) => words.some(([, x]) => x === w));
+    if (at > 0 && tail[0] !== viewKey) return false;
+    if (at < 0) { if (how === 'enter') setInStage(true); return tail.length === 0 || tail[0] === viewKey; }
+    const kind = words.find(([, x]) => x === tail[at])![0];
+    const id = tail[at + 1];
+    return id === undefined ? false : enterRef.current(kind, decodeURIComponent(id), how);
+  };
+  useRegisterPlaces(opener);
+  /* Opened by its address: the thing of the world at once (W16); ‹ leads to where it lies on the map. */
+  const focusKey = focus === null ? '' : `${focus.kind}:${focus.id}:${focus.show === true ? 'show' : 'in'}`;
+  const focusDone = useRef('');
+  useEffect(() => {
+    if (focus === null || focusDone.current === focusKey || !gateOpen) return;
+    focusDone.current = focusKey;
+    setInStage(true);
+    if (focus.show === true && (focus.kind === 'lab' || focus.kind === 'story' || focus.kind === 'lesson')) mapRef.current?.open(focus.kind, focus.id);
+    else if (focus.kind === 'tower') showOnMap('place', world.places.has(focus.id) ? focus.id : byRef(focus.id) ?? focus.id);
+    else if (focus.kind === 'path') showOnMap('section', focus.id);
+    else enterRef.current(focus.kind, focus.id, 'enter');
+  }, [focusKey, gateOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  /*
+    2026-12-22 (RUIN ↔ STAGE seam, L6) — THE LABORATORIES' STAGES: how far each building stands, from the learner's tasks
+    (`model/labStage.ts`); MapView passes them to the 3D map. What rose is kept with the learner (never falls back).
+  */
+  const labsIn = useMemo(() => lib.docs('worksheet').map((d) => { const w = readWorksheet(d.id, d.data); return { id: d.id, tasks: w.phases.flatMap((ph) => ph.tasks.map((tk) => ({ id: tk.id }))) }; }), [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
+  const labStages = useMemo(() => (learner === null || labsIn.length === 0 ? null : labStagesFor({ labs: labsIn, position: (k) => progress?.positions.get(k), values: progress?.values })), [labsIn, progress, learner]);
+  const labWrite = labStages === null ? '' : JSON.stringify(labStages.write);
+  useEffect(() => {
+    if (learner === null || labStages === null || Object.keys(labStages.write).length === 0) return;
+    void learner.keepModelValues(labStages.write).catch(() => undefined);
+  }, [labWrite]); // eslint-disable-line react-hooks/exhaustive-deps
   const learnerM = learnerMode({ lit, goal, wayCard });
   /* Nach Vorrang (der erste zuerst): die Wahl für eine Klasse, der Rundgang, geführt, führend, die Klasse, Schreibende, der Lernende. */
   const mm = composeModes([
@@ -1094,15 +1271,13 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     author,
     learnerM
   ]);
-  /* Was ein Modus unterdrückt, endet: die Frage nach Vollbild oder Seite. */
-  useEffect(() => { if (mm.suppress.invite) setInvite(false); }, [mm.suppress.invite]);
   /*
     2026-12-22 (owner's order, part A) — the map tour never starts by itself; it stands in the house. A NEW person (nothing of theirs in
     this world: no answer, run, position, value — account, link or device) sees an arrow to the house until they touch it or begin
     something (`regions/tourArrow.ts`). Never while a class is led or followed, a lesson path runs, or something else has the map.
   */
   const [arrowOff, setArrowOff] = useState(() => arrowGone(lib.libraryId));
-  const arrowBusy = rgData === null || onPick !== null || invite || sel.active || following || leadingNow || pathMode === 'lesson' || running !== null || mm.suppress.tour || !gateOpen;
+  const arrowBusy = rgData === null || onPick !== null || sel.active || following || leadingNow || pathMode === 'lesson' || running !== null || mm.suppress.tour || !gateOpen;
   const houseArrow = !arrowOff && arrowWanted({ left: leftSomething(progress), loading: learnerLoading != null && (learnerLoading.total === null || learnerLoading.done < learnerLoading.total), hasLearner: learner !== null, tourSeen: tourSeen(scope), arrowGone: false, busy: arrowBusy });
   const arrowAway = useCallback(() => { keepArrowGone(lib.libraryId); setArrowOff(true); }, [lib.libraryId]);
   /* the first thing begun takes the arrow away for good */
@@ -1113,7 +1288,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const tl = loaded;
   const progressIn = learner !== null && model.ready && rgData !== null;
   /* Coming back from such a run shows the map at once: the question how to open it (full screen / page) is not asked then — the menu has both. */
-  const fromLoading = (start: () => void) => { setLoadRun(true); setInvite(false); start(); };
+  const fromLoading = (start: () => void) => { setLoadRun(true); start(); };
   const spare = progressIn && dueAll.count === 0 ? homeRepeatBelow(state, homePool, repeatAt) : [];
   const wayNext = nav !== null && nav.paused !== true ? tt?.upcoming[0] : undefined;
   const loadActions: ReactNode = gateOpen ? null : rgData === null ? (
@@ -1169,8 +1344,22 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const mapBoxRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => { mapBoxRef.current?.toggleAttribute('inert', !gateOpen); });
 
+  /* 2026-12-22 (STAGE, W12) — the map's own node: in its place on the page, or in the map's place on the stage. */
+  const [mapNode] = useState<HTMLDivElement | null>(() => {
+    if (typeof document === 'undefined') return null;
+    const made = document.createElement('div');
+    made.className = 'cg-wm-node';
+    return made;
+  });
+  const mapSlot = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (mapNode === null) return;
+    const target = mapEntry?.body != null ? mapEntry.body : mapSlot.current;
+    if (target !== null && mapNode.parentNode !== target) target.appendChild(mapNode);
+  });
+  useLayoutEffect(() => () => { mapNode?.remove(); }, [mapNode]);
   const host = (body: ReactNode) => (
-    <div ref={hostRef} className={`cg-ls cg-wm-host${loadLayer !== null ? ' is-loading' : ''}${loadStrip !== null ? ' is-behind-load' : ''}${compact ? ' is-compact' : ''}${full !== null ? ` is-full is-${full}` : ''}${mm.hostClass === '' ? '' : ` ${mm.hostClass}`}`} {...mm.hostData} data-world-full-mode={full ?? ''} data-world-view={viewKey} data-world-places={world.places.size} data-world-lines={lines.lines.size} data-world-paths={pathMode}
+    <div ref={hostRef} className={`cg-ls cg-wm-host${loadLayer !== null ? ' is-loading' : ''}${loadStrip !== null ? ' is-behind-load' : ''}${compact ? ' is-compact' : ''}${full !== null ? ` is-full is-${full}${learner !== null && rewards !== null ? ' has-bar' : ''}` : ''}${mm.hostClass === '' ? '' : ` ${mm.hostClass}`}`} {...mm.hostData} data-world-full-mode={full ?? ''} data-world-view={viewKey} data-world-places={world.places.size} data-world-lines={lines.lines.size} data-world-paths={pathMode}
       data-world-island={rgData?.island.hash ?? ''} data-world-levels={eff.levels} data-world-nav={nav?.target ?? ''} data-world-gate={gateOpen ? 'open' : 'closed'} data-world-due={dueAll.count}>
       {body}
       {loadLayer}
@@ -1178,7 +1367,6 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       {finSlide}
       {finSlide === null && pendingFin && <div className="cg-wm-fin is-pending" aria-hidden="true" data-world-finish-pending="" />}
       {contest.modal}
-      {inviteOn && <WorldInvite t={t} compact={compact} onScreen={() => { setInvite(false); enterFull('screen'); }} onPage={() => { setInvite(false); enterFull('page'); }} onStay={() => setInvite(false)} />}
       {flights !== null && <WorldFlight key={flights.id} flights={flights.list} locate={(kind, id) => mapRef.current?.spot(kind, id) ?? null} onDone={() => setFlights(null)} />}
     </div>
   );
@@ -1265,7 +1453,9 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
               tasks={mm.draw.tasks ?? null} portals={portals} hiddenLanes={mm.draw.hiddenLanes ?? null} modeLit={mm.draw.lit ?? null}
               intercept={mm.intercept} onChoose={onChoose} focusOn={following ? focusOn : null} wayRoute={wayRoute}
               {...(resume === undefined ? {} : { initial: resume })}
-              towerExtra={(id) => <WorldsSection data={lib.entry(id)?.data} compact />} corner={fullButtons} onDrawn={onDrawn} />}
+              towerExtra={(id) => <WorldsSection data={lib.entry(id)?.data} compact />} corner={fullButtons} onDrawn={onDrawn}
+              {...(onPick !== null || following ? {} : { enterItem: (kind: 'lab' | 'story' | 'lesson', id: string) => enterThing(kind, id) })}
+              {...(labStages === null ? {} : { labStages: labStages.stages })} />}
           {fullOf !== null && (
             <FullConquerSheet name={nameOf(fullOf)} levels={eff.levels} rules={rules} reached={levels.get(fullOf)?.level ?? 0} perfect={levels.get(fullOf)?.perfect === true} t={t}
               onClose={() => setFullOf(null)} onStart={() => { const id = fullOf; setFullOf(null); act.run(id); }} />
@@ -1343,55 +1533,59 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   /*
     2026-12-18 (r8, Part 1) — DIE KARTE BLEIBT, WENN DER MODUS WECHSELT: eingebettet, ganze Seite, Vollbild — dasselbe Element an derselben
     Stelle (nur seine Klasse ändert sich), darum verliert der Wechsel weder ein offenes Feld noch einen laufenden Angriff.
+    2026-12-22 (STAGE, W12) — the whole map hangs on its own node (`mapNode`) that moves between its place on the page and the stage:
+    React never draws it anew; a run, a laboratory, a story stand as places ABOVE it on the stage (the map under them waits).
   */
-  /* 2026-12-19 — a run started from the loading layer: the map stays mounted behind it (same key, same place: never remounted). */
-  if (full === null && runNode !== null) {
-    return host(loadRun
-      ? <>{loadStrip}{partBanner}{runNode}<div key="map" ref={mapBoxRef} className="cg-wm-inline cg-wm-behind" aria-hidden="true">{mapBody}</div></>
-      : <>{partBanner}{runNode}</>);
-  }
-  if (full === null) return host(<><div key="map" ref={mapBoxRef} className="cg-wm-inline">{mapBody}</div></>);
-
-  /* -- Vollbild: jeder Teil ganz; unten die Leiste zum Wechseln ---------------------------------------------------------- */
-  /* Der Weg ist EIN Teil (Dalej mit der ganzen Trasa darunter) — nicht zwei Reiter. */
-  const tabs: FullTab[] = ['map', ...(learner !== null && rewards !== null ? ['points' as const] : []), ...(runNode !== null ? ['run' as const] : [])];
-  const tab: FullTab = tabs.includes(fullTab) ? fullTab : 'map';
-  /* Wie ein Teil hereinkommt: in einen Teil des Weges hinein (zoom), aus ihm heraus (rise), sonst in der Richtung der Leiste. */
+  const tabs: FullTab[] = ['map', ...(learner !== null && rewards !== null ? ['points' as const] : [])];
+  const tab: FullTab = full !== null && tabs.includes(fullTab) ? fullTab : 'map';
   if (tab !== lastTab.current) {
     const idx = (x: FullTab) => FULL_ORDER.indexOf(x);
-    enterAs.current = tab === 'run' ? 'zoom' : lastTab.current === 'run' ? 'rise' : idx(tab) > idx(lastTab.current) ? 'left' : 'right';
+    enterAs.current = idx(tab) > idx(lastTab.current) ? 'left' : 'right';
     lastTab.current = tab;
   }
   const enter = enterAs.current;
-  const tabLabel = (x: FullTab) => (x === 'map' ? t('cogitaWorld.map.fullMap') : x === 'points' ? t('cogitaWorld.map.fullPoints') : t('cogitaWorld.map.fullRun'));
-  return host(
+  const tabLabel = (x: FullTab) => (x === 'map' ? t('cogitaWorld.map.fullMap') : t('cogitaWorld.map.fullPoints'));
+  const content = host(
     <>
-      <div key="map" ref={mapBoxRef} className={`cg-wm-fullview is-map${loadRun && tab !== 'map' ? ' is-behind' : ''}`} hidden={tab !== 'map' && !loadRun} data-full-view="map" data-enter={tab === 'map' ? enter : undefined}>{mapBody}</div>
-      {runNode !== null && (
-        <div ref={runViewRef} className="cg-wm-fullview is-page is-run" hidden={tab !== 'run'} data-full-view="run" data-enter={tab === 'run' ? enter : undefined}>
-          {loadStrip}
-          {partBanner}
-          <div className="cg-wm-runzoom">{runNode}</div>
-        </div>
-      )}
-      {tab === 'points' && learner !== null && rewards !== null && (
+      <div key="map" ref={mapBoxRef} className={full === null ? 'cg-wm-inline' : 'cg-wm-fullview is-map'} hidden={tab !== 'map'} data-full-view={full === null ? undefined : 'map'} data-enter={full !== null && tab === 'map' ? enter : undefined}>{mapBody}</div>
+      {full !== null && tab === 'points' && learner !== null && rewards !== null && (
         <div className="cg-wm-fullview is-page" data-full-view="points" data-enter={enter}><RewardBoard learner={learner} rules={rewards} rename={rename} shape="full" live={false} /></div>
       )}
-      <nav className="cg-wm-fullbar" aria-label={t('cogitaWorld.map.fullOn')} data-world-fullbar={tab}>
-        {tabs.map((x) => (
-          <button key={x} type="button" className={`cg-wm-fulltab${tab === x ? ' is-on' : ''}`} aria-pressed={tab === x} onClick={() => setFullTab(x)} data-world-fulltab={x}>{tabLabel(x)}</button>
-        ))}
-        <button type="button" className="cg-wm-fulltab is-tool" onClick={() => enterFull(full === 'screen' ? 'page' : 'screen')} title={full === 'screen' ? t('cogitaWorld.map.pageSays') : t('cogitaWorld.map.fullSays')} data-world-fulltab="mode">
-          {full === 'screen' ? '▣' : '⛶'} <span>{full === 'screen' ? t('cogitaWorld.map.pageOn') : t('cogitaWorld.map.fullOn')}</span>
-        </button>
-        <button type="button" className="cg-wm-fulltab is-tool is-exit" onClick={exitFull} title={t('cogitaWorld.map.fullOff')} data-world-fulltab="exit">× <span>{t('cogitaWorld.map.fullOff')}</span></button>
-      </nav>
+      {full !== null && tabs.length > 1 && (
+        <nav className="cg-wm-fullbar" aria-label={t('cogitaWorld.map.fullOn')} data-world-fullbar={tab}>
+          {tabs.map((x) => (
+            <button key={x} type="button" className={`cg-wm-fulltab${tab === x ? ' is-on' : ''}`} aria-pressed={tab === x} onClick={() => setFullTab(x)} data-world-fulltab={x}>{tabLabel(x)}</button>
+          ))}
+        </nav>
+      )}
+    </>
+  );
+  const runPlace: ReactNode = running !== null && runEntry?.body != null ? createPortal(
+    <InFullFrame.Provider value>
+      <div ref={runViewRef} className="cg-wm-runplace cg-wm-fullview is-page is-run" data-full-view="run">
+        {loadStrip}
+        {partBanner}
+        <div className="cg-wm-runzoom">{runNode}</div>
+      </div>
+    </InFullFrame.Provider>, runEntry.body) : null;
+  const detourPlace: ReactNode = detour !== null && detourEntry?.body != null ? createPortal(
+    <InFullFrame.Provider value>
+      <div className="cg-wm-runplace cg-wm-fullview is-page is-run" data-full-view="detour" data-world-detour={detour.kind}>
+        <Suspense fallback={null}>{placeNode(detour, () => { if (detourEntry !== null) leaveEntry(detourEntry.key); })}</Suspense>
+      </div>
+    </InFullFrame.Provider>, detourEntry.body) : null;
+  return (
+    <>
+      {mapNode === null ? content : createPortal(content, mapNode)}
+      {runPlace}
+      {detourPlace}
+      <div ref={mapSlot} className="cg-wm-slot" data-world-slot={full === null ? 'page' : 'stage'} />
     </>
   );
 }
 
 /** Die Teile des Vollbilds (in der Reihenfolge der Leiste). */
-type FullTab = 'map' | 'points' | 'run';
-const FULL_ORDER: readonly FullTab[] = ['map', 'points', 'run'];
+type FullTab = 'map' | 'points';
+const FULL_ORDER: readonly FullTab[] = ['map', 'points'];
 /** Ein Teil des Weges, wie er oben im laufenden Teil steht. */
 interface WayPart { readonly n: number; readonly all: number; readonly kind: PlanStep['kind']; readonly text: string; readonly key: string }
