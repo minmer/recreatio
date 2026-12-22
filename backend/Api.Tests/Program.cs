@@ -153,4 +153,14 @@ await WorldChecksChecks.RunAsync(Check);
 await DrawingChecks.RunAsync(Check);
 await MediaChecks.RunAsync(Check);
 await AreaDeletionChecks.RunAsync(Check);
+/* 2026-12-23 — Phase 0 (documentation/PEOPLE-AND-GROUPS.md §12.2); with a database only when PHASE0_DB names a LocalDB. */
+await RoleActChecks.RunAsync(Check);
+await RightsChecks.RunAsync(Check);
+await EntryChecks.RunAsync(Check);
+await SeatKeyChecks.RunAsync(Check);
+await ReleaseChecks.RunAsync(Check);
+await ClassChecks.RunAsync(Check);
+await CommunityChecks.RunAsync(Check);
+await SessionLinkChecks.RunAsync(Check);
+await ChatDeleteChecks.RunAsync(Check);
 Console.WriteLine($"Passed {checks} chat authorization, scheduling and availability checks.");

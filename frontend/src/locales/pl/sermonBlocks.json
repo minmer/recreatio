@@ -1,0 +1,164 @@
+{
+  "page": {
+    "missing": "Tego klocka już nie ma albo nie ma go w tym Scriptorium.",
+    "allBlocks": "Wszystkie klocki",
+    "usedIn": {
+      "one": "użyty w {count} kazaniu",
+      "few": "użyty w {count} kazaniach",
+      "many": "użyty w {count} kazaniach",
+      "other": "użyty w {count} kazania"
+    },
+    "saidIn": {
+      "one": "powiedziany w {count} wygłoszeniu",
+      "few": "powiedziany w {count} wygłoszeniach",
+      "many": "powiedziany w {count} wygłoszeniach",
+      "other": "powiedziany w {count} wygłoszenia"
+    },
+    "edit": "Edytuj klocek",
+    "points": "Punkty klocka",
+    "noPoints": "Klocek nie ma jeszcze planu.",
+    "emptyPoint": "(pusty punkt)",
+    "saidTimes": {
+      "one": "powiedziany {count}×",
+      "few": "powiedziany {count}×",
+      "many": "powiedziany {count}×",
+      "other": "powiedziany {count}×"
+    },
+    "leftOutTimes": {
+      "one": "pominięty w {count} kazaniu",
+      "few": "pominięty w {count} kazaniach",
+      "many": "pominięty w {count} kazaniach",
+      "other": "pominięty w {count} kazania"
+    },
+    "usage": "Gdzie był użyty",
+    "unused": "Żadne kazanie ani rozdział nie bierze jeszcze tego klocka. W planie: „Użyj klocka\".",
+    "book": "W książce i w innych klockach",
+    "chapterIncludes": "Włączony w:",
+    "madeFrom": "Powstał z:",
+    "basisOf": "Podstawa dla:",
+    "insideBlock": "W klocku:"
+  },
+  "table": {
+    "caption": "Wiersze: teksty, które biorą klocek, i ich wygłoszenia. Kolumny: punkty klocka. Komórka z minutą odtwarza dokładnie ten punkt.",
+    "rows": "Kazanie · wygłoszenie",
+    "saidRow": "Powiedziane",
+    "noDate": "bez daty",
+    "playWhole": "Odtwórz cały klocek w tym wygłoszeniu",
+    "play": "{what} — odtwórz",
+    "taken": "Punkt {no}: wzięty",
+    "takenAt": "Punkt {no}: wzięty jako {place}.",
+    "left": "Punkt {no}: pominięty w tym planie",
+    "wholeLeftOut": "cały klocek pominięty",
+    "leavesOut": {
+      "one": "pomija {count} punkt",
+      "few": "pomija {count} punkty",
+      "many": "pomija {count} punktów",
+      "other": "pomija {count} punktu"
+    },
+    "ownOrder": "własna kolejność",
+    "through": "przez klocek „{block}\"",
+    "cell": {
+      "said": "Punkt {no}: powiedziany w {at}",
+      "short": "Punkt {no}: krótko w {at}",
+      "skipped": "Punkt {no}: pominięty",
+      "open": "Punkt {no}: jeszcze nieoznaczony",
+      "left": "Punkt {no}: pominięty w planie"
+    }
+  },
+  "player": {
+    "label": "Nagranie",
+    "what": "{text}, {date}",
+    "stretch": "punkt {no}, {from}–{to}",
+    "close": "Zamknij odtwarzacz",
+    "cannot": "To wygłoszenie nie ma nagrania, w którym można przeskoczyć."
+  },
+  "plan": {
+    "use": "Użyj klocka",
+    "select": "Zaznacz punkty",
+    "make": "Zrób z tego klocek",
+    "makeFrom": {
+      "one": "Zrób klocek z {count} punktu",
+      "few": "Zrób klocek z {count} punktów",
+      "many": "Zrób klocek z {count} punktów",
+      "other": "Zrób klocek z {count} punktu"
+    },
+    "pick": "Zaznacz punkt {no}",
+    "blockKind": "Klocek",
+    "ownHeading": "Własny nagłówek (inaczej tytuł klocka)",
+    "short": "Krótko",
+    "shortPlaceholder": "najwyżej cztery słowa, na tablicę",
+    "shortLong": "Więcej niż cztery słowa — karta na tablicy pokaże tylko pierwsze.",
+    "missing": "Klocka {block} tu nie ma (usunięty albo w innym Scriptorium).",
+    "change": "Inny klocek",
+    "takesAll": {
+      "one": "bierze jego {count} punkt",
+      "few": "bierze wszystkie {count} punkty",
+      "many": "bierze wszystkie {count} punktów",
+      "other": "bierze wszystkie {count} punktu"
+    },
+    "takesSome": {
+      "one": "bierze {taken} z {count} punktu",
+      "few": "bierze {taken} z {count} punktów",
+      "many": "bierze {taken} z {count} punktów",
+      "other": "bierze {taken} z {count} punktu"
+    },
+    "takeIt": "Weź punkt {no}",
+    "leaveIt": "Pomiń punkt {no}",
+    "earlier": "Punkt {no} wcześniej",
+    "later": "Punkt {no} później",
+    "cycle": "Ten klocek zawiera ten tekst (wprost albo przez inne klocki) — nie może tu stanąć."
+  },
+  "picker": {
+    "title": "Użyj klocka",
+    "search": "Szukaj po tytule, temacie, haśle Cogita…",
+    "close": "Zamknij",
+    "none": "Nie ma jeszcze klocków. Zaznacz punkty planu i „Zrób z tego klocek\".",
+    "nothing": "Żaden klocek nie pasuje.",
+    "points": {
+      "one": "{count} punkt",
+      "few": "{count} punkty",
+      "many": "{count} punktów",
+      "other": "{count} punktu"
+    },
+    "cycle": "zawiera ten tekst — tu niemożliwe"
+  },
+  "make": {
+    "title": "Zrób klocek",
+    "lead": {
+      "one": "{count} punkt przechodzi do nowego klocka; na jego miejscu staje klocek. To, co mówią o nim wygłoszenia, idzie razem z nim.",
+      "few": "{count} punkty przechodzą do nowego klocka; na ich miejscu staje klocek. To, co mówią o nich wygłoszenia, idzie razem z nimi.",
+      "many": "{count} punktów przechodzi do nowego klocka; na ich miejscu staje klocek. To, co mówią o nich wygłoszenia, idzie razem z nimi.",
+      "other": "{count} punktu przechodzi do nowego klocka; na ich miejscu staje klocek. To, co mówią o nich wygłoszenia, idzie razem z nimi."
+    },
+    "name": "Tytuł klocka",
+    "do": "Zrób klocek",
+    "making": "Zapisuję…",
+    "done": {
+      "one": "Klocek gotowy; przeniesiono {count} wygłoszenie.",
+      "few": "Klocek gotowy; przeniesiono {count} wygłoszenia.",
+      "many": "Klocek gotowy; przeniesiono {count} wygłoszeń.",
+      "other": "Klocek gotowy; przeniesiono {count} wygłoszenia."
+    },
+    "failed": "Nie udało się zapisać klocka.",
+    "empty": "Najpierw zaznacz punkty.",
+    "notContiguous": "Zaznaczone punkty muszą stać jeden po drugim (z punktami pod nimi)."
+  },
+  "repeat": {
+    "head": "Już mówione tym słuchaczom:",
+    "noPlace": "miejsce nieznane",
+    "why": {
+      "place": "{date}, {place} (to samo miejsce; punkty {points}) w kazaniu",
+      "structure": "{date}, {place} (ten sam cykl lub rekolekcje; punkty {points}) w kazaniu",
+      "audience": "{date}, {place} (ci sami słuchacze; punkty {points}) w kazaniu"
+    }
+  },
+  "cover": {
+    "said": {
+      "one": "powiedziane {said} z {count} punktu",
+      "few": "powiedziane {said} z {count} punktów",
+      "many": "powiedziane {said} z {count} punktów",
+      "other": "powiedziane {said} z {count} punktu"
+    },
+    "leftOut": "pominięty w planie"
+  }
+}

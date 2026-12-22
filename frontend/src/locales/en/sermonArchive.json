@@ -1,0 +1,77 @@
+{
+  "omitted": {
+    "label": "Omitted",
+    "reason": "reason: {reason}",
+    "source": "Source:"
+  },
+  "latex": {
+    "coverFile": "Cover picture: put the file „{name}” next to this .tex file (without it the cover has no picture)."
+  },
+  "strand": {
+    "days": {
+      "one": "{count} day",
+      "other": "{count} days"
+    },
+    "empty": "No day is written in this strand yet.",
+    "toDay": "Open the whole day: {day}"
+  },
+  "fiction": {
+    "character": "A literary character.",
+    "story": "A literary story."
+  },
+  "room": {
+    "adapted": "adaptation",
+    "adaptedFrom": "after",
+    "readThrough": "Read „{strand}” straight through — {series}",
+    "strands": "Read straight through:",
+    "filter": {
+      "lang": "Language",
+      "strand": "Strand"
+    }
+  },
+  "publish": {
+    "refused": {
+      "one": "{count} text is someone else's (kept for reference) and is never published.",
+      "other": "{count} texts are someone else's (kept for reference) and are never published."
+    },
+    "quoted": "This is someone else's text, kept for reference (origin „quoted”). It is never published as yours. To publish your own reworking, set the origin to „adapted” and name the source.",
+    "quotedShort": "someone else's text — not published",
+    "kind": "Kind of text",
+    "anyKind": "all kinds"
+  },
+  "part": {
+    "lang": "Language",
+    "langHint": "Only texts in this language, e.g. „de”. Empty: all.",
+    "strand": "Strand",
+    "strandHint": "Only the days written in this strand of a booklet (its key, e.g. „slowa-mszy”)."
+  },
+  "fields": {
+    "title": "Origin, fiction, language, picture",
+    "block": "Building block (how I always explain something; sermons include it)",
+    "quotedNote": "Someone else's text, kept for reference: it is never published, and an import into a public Scriptorium refuses it.",
+    "sourceHint": "Whose text it is: author, title, where — or a source [@key].",
+    "inherited": "The picture of „{owner}” is shown. Add one here only if this text needs its own.",
+    "fictionNoteHint": {
+      "character": "e.g. Francesco Romano is a literary character",
+      "story": "e.g. a literary story inspired by a life, not an autobiography"
+    }
+  },
+  "marks": {
+    "title": "Strands and plan points in the text",
+    "headings": "Headings: which strand",
+    "paragraphs": "Paragraphs: which plan point",
+    "strandOf": "Strand of the heading „{heading}”",
+    "noStrand": "— no strand —",
+    "unknown": "{key} (not defined)",
+    "pointOf": "Plan point of the paragraph",
+    "noPoint": "— no point —"
+  },
+  "project": {
+    "picture": "Picture of the series",
+    "strands": "Strands of the days",
+    "noStrands": "None yet. A strand is one kind of section in every day (e.g. „Słowa Mszy Świętej”); mark it in a heading.",
+    "strandName": "Name",
+    "strandKey": "Key",
+    "addStrand": "Add a strand"
+  }
+}

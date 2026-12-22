@@ -1,1 +1,166 @@
-/* 2026-12-23 — sermons: home (see documentation/SCRIPTORIUM.md). */
+/* 2026-12-23 — sermons: home (see documentation/SCRIPTORIUM.md). The one home organised by belonging (scriptorium/sermons/home/):
+   counts, entries, rows with one status mark, the tree of a structure, its grid along and across, calendar, the way, search,
+   the folder of recordings in Zapis, and the note "a series is not a book" in the work view. Accent of a series:
+   var(--sermon-accent, var(--wk-accent)) (AccentScope, sermon-pictures.css). */
+
+.sh-home { display: grid; gap: var(--wk-space-3); min-width: 0; }
+.sh-head { display: flex; flex-wrap: wrap; gap: var(--wk-space-2) var(--wk-space-4); align-items: center; justify-content: space-between; }
+.sh-counts { margin: 0; font-family: var(--wk-font); font-size: var(--wk-text-sm); color: var(--wk-muted); min-width: 0; }
+.sh-count { color: var(--wk-ink); text-decoration: none; border-bottom: 1px dotted var(--wk-line-strong); }
+.sh-count:hover, .sh-count:focus-visible { color: var(--wk-accent); border-bottom-color: var(--wk-accent); }
+.sh-count[data-count="toCheck"] { color: var(--wk-warn); }
+.sh-ways { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); align-items: center; }
+.sh-modes { position: relative; font-family: var(--wk-font); font-size: var(--wk-text-sm); }
+.sh-modes > summary { list-style: none; cursor: pointer; }
+.sh-modes > summary::-webkit-details-marker { display: none; }
+.sh-modes-list { list-style: none; margin: 0; padding: var(--wk-space-2) var(--wk-space-3); display: grid; gap: var(--wk-space-1);
+  position: absolute; right: 0; top: 100%; z-index: var(--wk-z-pop); background: var(--wk-surface); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); box-shadow: var(--wk-shadow-pop); min-width: 11rem; }
+.sh-entries { flex-wrap: wrap; max-width: 100%; }
+.sh-entries .wk-seg-opt { text-decoration: none; }
+.sh-body { display: grid; gap: var(--wk-space-4); min-width: 0; }
+.sh-section { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.sh-sub { margin: 0; font-family: var(--wk-font); font-size: var(--wk-text-md); font-weight: 600; color: var(--sermon-accent, var(--wk-ink)); }
+.sh-crumbs { margin: 0; font-family: var(--wk-font); font-size: var(--wk-text-sm); }
+.sh-crumbs a::before { content: "← "; }
+.sh-facts { margin: 0; font-family: var(--wk-font); font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
+.sh-intro { margin: 0; color: var(--wk-ink-2); }
+.sh-links { margin: 0; display: flex; flex-wrap: wrap; gap: var(--wk-space-2) var(--wk-space-3); align-items: center; font-family: var(--wk-font); font-size: var(--wk-text-sm); }
+
+/* -- A row: title, what it is, one mark -- */
+.sh-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-1); min-width: 0; }
+.sh-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.125rem var(--wk-space-2); align-items: baseline; padding: var(--wk-space-2) var(--wk-space-3);
+  border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); color: var(--wk-ink); text-decoration: none; min-width: 0; }
+.sh-row:hover { border-color: var(--sermon-accent, var(--wk-accent)); }
+.sh-row:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 1px; }
+.sh-row-title { font-family: var(--wk-font); font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.sh-row-label { font-weight: 400; color: var(--sermon-accent, var(--wk-accent)); margin-right: var(--wk-space-2); }
+.sh-row-meta { grid-column: 1; font-family: var(--wk-font); font-size: var(--wk-text-sm); color: var(--wk-muted); min-width: 0; overflow-wrap: anywhere; }
+.sh-row > .sh-mark { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.sh-mark { font-family: var(--wk-font); font-size: var(--wk-text-xs); font-weight: 600; white-space: nowrap; padding: 0.0625rem var(--wk-space-2); border-radius: var(--wk-radius-pill);
+  background: var(--wk-sunk); color: var(--wk-muted); }
+.sh-mark[data-status="check"] { background: var(--wk-warn-soft); color: var(--wk-warn); }
+.sh-mark[data-status="checked"] { background: var(--wk-ok-soft); color: var(--wk-ok); }
+.sh-mark[data-status="public"] { background: var(--wk-info-soft); color: var(--wk-info); }
+
+/* -- Years and months -- */
+.sh-year { border-top: 1px solid var(--wk-line); padding: var(--wk-space-2) 0; }
+.sh-year > summary { cursor: pointer; font-family: var(--wk-font); display: flex; flex-wrap: wrap; gap: var(--wk-space-2); align-items: baseline; }
+.sh-year[open] > summary { margin-bottom: var(--wk-space-2); }
+.sh-year-name { font-weight: 600; }
+.sh-month { display: grid; gap: var(--wk-space-1); margin-bottom: var(--wk-space-3); }
+.sh-month-name { margin: 0; font-family: var(--wk-font); font-size: var(--wk-text-sm); font-weight: 600; color: var(--wk-muted); text-transform: capitalize; }
+.sh-month-name a { color: inherit; }
+
+/* -- Structures and their tree -- */
+.sh-cycles { display: grid; gap: var(--wk-space-5); }
+.sh-structures { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-3); }
+.sh-structure { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-left: 4px solid var(--sermon-accent, var(--wk-accent));
+  border-radius: var(--wk-radius-sm); background: var(--wk-surface); min-width: 0; }
+.sh-structure-head { display: flex; gap: var(--wk-space-3); align-items: center; min-width: 0; }
+.sh-structure-pic { flex: none; line-height: 0; }
+.sh-structure-words { display: grid; gap: 0.125rem; min-width: 0; }
+.sh-structure-title { font-family: var(--wk-font); font-size: var(--wk-text-lg); font-weight: 600; color: var(--sermon-accent, var(--wk-ink)); text-decoration: none; overflow-wrap: anywhere; }
+.sh-structure-title:hover { text-decoration: underline; }
+.sh-tree-fold > summary { cursor: pointer; font-family: var(--wk-font); font-size: var(--wk-text-sm); }
+.sh-tree-fold[open] > summary { margin-bottom: var(--wk-space-2); }
+.sh-tree { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-1); min-width: 0; }
+.sh-tree .sh-tree { padding-left: var(--wk-space-4); border-left: 1px solid var(--wk-line); margin-left: var(--wk-space-2); margin-top: var(--wk-space-1); }
+.sh-tree-node { min-width: 0; }
+.sh-tree-node.is-extra > .sh-row, .sh-tree-node.is-extra > .sh-tree-head { border-style: dashed; }
+.sh-tree-head { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); align-items: baseline; padding: var(--wk-space-1) 0; font-family: var(--wk-font); font-weight: 600; }
+.sh-tree-head.is-free { padding: var(--wk-space-2) var(--wk-space-3); border: 1px dashed var(--wk-line-strong); border-radius: var(--wk-radius-sm); font-weight: 400; }
+.sh-free { font-family: var(--wk-font); font-size: var(--wk-text-xs); font-weight: 600; color: var(--wk-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* -- A structure's page -- */
+.sh-structure-page { display: grid; gap: var(--wk-space-4); min-width: 0; }
+.sh-structure-top { display: grid; gap: var(--wk-space-1); }
+.sh-structure-name { color: var(--sermon-accent, var(--wk-ink)); }
+.sh-grid { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.sh-grid-row { display: grid; grid-template-columns: minmax(7rem, 10rem) repeat(auto-fit, minmax(0, 1fr)); gap: var(--wk-space-2); align-items: stretch; min-width: 0; }
+.sh-grid-row.is-head { font-family: var(--wk-font); font-size: var(--wk-text-sm); font-weight: 600; color: var(--wk-muted); }
+.sh-grid-day { font-family: var(--wk-font); font-size: var(--wk-text-sm); font-weight: 600; color: var(--sermon-accent, var(--wk-ink)); overflow-wrap: anywhere; }
+.sh-grid-cell { min-width: 0; display: grid; }
+.sh-cell { display: grid; gap: 0.125rem; align-content: start; padding: var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface);
+  color: var(--wk-ink); text-decoration: none; min-width: 0; font-family: var(--wk-font); }
+a.sh-cell:hover { border-color: var(--sermon-accent, var(--wk-accent)); }
+.sh-cell.is-free, .sh-cell.is-missing { border-style: dashed; color: var(--wk-muted); background: transparent; font-size: var(--wk-text-sm); }
+.sh-cell-title { font-weight: 600; overflow-wrap: anywhere; }
+.sh-cell-core { font-size: var(--wk-text-sm); color: var(--wk-ink-2); overflow-wrap: anywhere; }
+.sh-cell-meta { font-size: var(--wk-text-xs); color: var(--wk-muted); }
+.sh-cell > .sh-mark { justify-self: start; }
+.sh-along { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
+.sh-along-step, .sh-extra { display: grid; grid-template-columns: minmax(7rem, 10rem) minmax(0, 1fr); gap: var(--wk-space-2); align-items: start; }
+.sh-extras { display: grid; gap: var(--wk-space-2); }
+.sh-strands { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--wk-space-1); }
+/* Narrow: every day a block, each cell with the name of its audience. */
+@media (max-width: 40rem) {
+  .sh-grid-row, .sh-along-step, .sh-extra { grid-template-columns: minmax(0, 1fr); }
+  .sh-grid-row.is-head { display: none; }
+  .sh-grid-row { padding-top: var(--wk-space-2); border-top: 1px solid var(--wk-line); }
+  .sh-grid-cell[data-label]::before { content: attr(data-label); font-family: var(--wk-font); font-size: var(--wk-text-xs); color: var(--wk-muted); }
+}
+
+/* -- Calendar -- */
+.sh-calendar { display: grid; gap: var(--wk-space-3); }
+.sh-years { display: flex; flex-wrap: wrap; gap: var(--wk-space-1); }
+.sh-years .ui-tag { text-decoration: none; }
+.sh-cal-month { display: grid; gap: var(--wk-space-2); }
+.sh-days { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
+.sh-day { display: grid; grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr); gap: var(--wk-space-2) var(--wk-space-3); padding-top: var(--wk-space-2); border-top: 1px solid var(--wk-line); }
+.sh-day-head { margin: 0; display: grid; gap: 0.125rem; font-family: var(--wk-font); }
+.sh-day-date { font-weight: 600; }
+.sh-day-lit { font-size: var(--wk-text-sm); color: var(--wk-muted); }
+.sh-day-items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); min-width: 0; }
+.sh-day-item { display: flex; flex-wrap: wrap; gap: var(--wk-space-1) var(--wk-space-2); align-items: baseline; min-width: 0; }
+.sh-day-item > .sh-row-title { color: var(--wk-ink); }
+.sh-day-deliveries { display: flex; flex-wrap: wrap; gap: var(--wk-space-1); flex-basis: 100%; }
+.sh-day-deliveries .ui-tag, .sh-held-list .ui-tag { text-decoration: none; }
+@media (max-width: 40rem) { .sh-day { grid-template-columns: minmax(0, 1fr); } }
+
+/* -- Droga -- */
+.sh-way { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-4); }
+.sh-station { display: grid; gap: var(--wk-space-2); padding-left: var(--wk-space-4); border-left: 2px solid var(--wk-line-strong); min-width: 0; }
+.sh-station.is-none { border-left-style: dashed; }
+.sh-station-head { display: flex; gap: var(--wk-space-2); align-items: flex-start; margin-left: calc(-1 * var(--wk-space-4) - 0.45rem); }
+.sh-station-dot { flex: none; width: 0.75rem; height: 0.75rem; margin-top: 0.4rem; border-radius: var(--wk-radius-pill); background: var(--wk-accent); border: 2px solid var(--wk-surface); }
+.sh-station.is-none .sh-station-dot { background: var(--wk-line-strong); }
+.sh-station-name { margin: 0; font-family: var(--wk-font); font-size: var(--wk-text-lg); }
+.sh-station-name a { color: var(--wk-ink); text-decoration: none; }
+.sh-station-name a:hover { text-decoration: underline; }
+.sh-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); }
+.sh-card { display: grid; min-width: 0; }
+.sh-card-link { display: grid; gap: var(--wk-space-1); padding: var(--wk-space-2); border: 1px solid var(--wk-line); border-top: 3px solid var(--sermon-accent, var(--wk-accent)); border-radius: var(--wk-radius-sm);
+  background: var(--wk-surface); color: var(--wk-ink); text-decoration: none; min-width: 0; }
+.sh-card-link:hover { border-color: var(--sermon-accent, var(--wk-accent)); }
+.sh-card-title { font-family: var(--wk-font); font-weight: 600; color: var(--sermon-accent, var(--wk-ink)); overflow-wrap: anywhere; }
+
+/* -- Topics, blocks, search -- */
+.sh-topic-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--wk-space-1); }
+.sh-topic-list .ui-tag { text-decoration: none; }
+.sh-topic, .sh-topics, .sh-search, .sh-droga { display: grid; gap: var(--wk-space-3); min-width: 0; }
+.sh-held { display: grid; gap: var(--wk-space-1); }
+.sh-held-list { margin: 0 0 0 var(--wk-space-3); display: flex; flex-wrap: wrap; gap: var(--wk-space-1); align-items: baseline; font-family: var(--wk-font); font-size: var(--wk-text-sm); color: var(--wk-muted); }
+.sh-search-bar { display: flex; gap: var(--wk-space-2); align-items: center; min-width: 0; }
+.sh-search-bar input { flex: 1 1 auto; min-width: 0; }
+.sh-hits { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-1); }
+.sh-hit-where { grid-column: 2; grid-row: 1; font-family: var(--wk-font); font-size: var(--wk-text-xs); color: var(--wk-accent); white-space: nowrap; }
+.sh-hit-snippet { grid-column: 1 / -1; font-size: var(--wk-text-sm); color: var(--wk-ink-2); overflow-wrap: anywhere; }
+
+/* -- The folder of recordings (Zapis) -- */
+.sh-folder { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); min-width: 0; }
+.sh-folder-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
+.sh-folder-row { display: grid; gap: var(--wk-space-1); padding: var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); min-width: 0; }
+.sh-folder-row[data-match="none"] { border-style: dashed; border-color: var(--wk-warn); }
+.sh-folder-row[data-match="choose"] { border-color: var(--wk-warn); }
+.sh-folder-file { margin: 0; display: grid; gap: 0.125rem; min-width: 0; }
+.sh-folder-file .sh-row-title { overflow-wrap: anywhere; }
+.sh-folder-row select { max-width: 100%; }
+.sh-folder-miss { margin: 0; font-family: var(--wk-font); font-size: var(--wk-text-sm); color: var(--wk-warn); }
+.sh-folder-replace { color: var(--wk-danger); }
+
+/* -- A series is not a book (work view, list of works) -- */
+.sh-series-note { display: grid; gap: var(--wk-space-1); margin: var(--wk-space-2) 0; padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-left: 4px solid var(--wk-accent);
+  border-radius: var(--wk-radius-sm); background: var(--wk-surface); }
+.sh-series-note p { margin: 0; }
+.sh-series-list { display: grid; gap: var(--wk-space-2); margin-top: var(--wk-space-5); }
+.sh-series-list > p { margin: 0; }

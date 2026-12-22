@@ -372,6 +372,8 @@ export interface Ticket {
   readonly join: string;
   readonly key: Uint8Array | null;
   readonly epoch: number | null;
+  /** 2026-12-23 — Zawody: der QR zum Wiedereinstieg einer Person (`w`) — dieses Gerät spielt für sie weiter. */
+  readonly rejoin?: string | null;
 }
 
 const TICKETS = 'recreatio:cogita:tickets';
@@ -386,7 +388,8 @@ export function ticketFromAddress(hash: string): Ticket | null {
   if (sessionId === null || join === null) return null;
   const k = params.get('k');
   const e = params.get('e');
-  const ticket: Ticket = { sessionId, join, key: k === null ? null : fromBase64Url(k), epoch: e === null ? null : Number(e) };
+  const w = params.get('w');
+  const ticket: Ticket = { sessionId, join, key: k === null ? null : fromBase64Url(k), epoch: e === null ? null : Number(e), rejoin: w === null || w.length > 128 ? null : w };
   keepTicket(ticket);
   return ticket;
 }
@@ -394,17 +397,17 @@ export function ticketFromAddress(hash: string): Ticket | null {
 export function keepTicket(ticket: Ticket): void {
   try {
     const all = JSON.parse(sessionStorage.getItem(TICKETS) ?? '{}') as Record<string, unknown>;
-    all[ticket.sessionId] = { join: ticket.join, key: ticket.key === null ? null : toBase64Url(ticket.key), epoch: ticket.epoch };
+    all[ticket.sessionId] = { join: ticket.join, key: ticket.key === null ? null : toBase64Url(ticket.key), epoch: ticket.epoch, rejoin: ticket.rejoin ?? null };
     sessionStorage.setItem(TICKETS, JSON.stringify(all));
   } catch { /* nur in diesem Bild */ }
 }
 
 export function ticketOf(sessionId: string): Ticket | null {
   try {
-    const all = JSON.parse(sessionStorage.getItem(TICKETS) ?? '{}') as Record<string, { join?: string; key?: string | null; epoch?: number | null }>;
+    const all = JSON.parse(sessionStorage.getItem(TICKETS) ?? '{}') as Record<string, { join?: string; key?: string | null; epoch?: number | null; rejoin?: string | null }>;
     const one = all[sessionId];
     if (one?.join === undefined) return null;
-    return { sessionId, join: one.join, key: typeof one.key === 'string' ? fromBase64Url(one.key) : null, epoch: typeof one.epoch === 'number' ? one.epoch : null };
+    return { sessionId, join: one.join, key: typeof one.key === 'string' ? fromBase64Url(one.key) : null, epoch: typeof one.epoch === 'number' ? one.epoch : null, rejoin: typeof one.rejoin === 'string' ? one.rejoin : null };
   } catch {
     return null;
   }

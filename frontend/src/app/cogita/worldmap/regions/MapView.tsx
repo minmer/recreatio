@@ -478,11 +478,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     ...(mst === null || mdl === null ? {} : { owner: (id: string) => { const mt = mst.towers.get(id); if (mt === undefined) return 'new' as const; if (mt.conquered) return isFading(mt, mdl.now) ? 'contested' as const : 'held' as const; return mt.levels > 0 && mt.peak >= mt.levels ? 'lost' as const : 'new' as const; } })
   }), [island, map, at, looks, mdl, lens, flow, stageSet, tower, lines, state, mst, order, topIndex, layers, itemKey, data.names, t, lessonIds, extraLanes, p.goal, today, leadFocus, walkerCard?.id, p.canLearn]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { p.onLayer?.(layer, scene); }, [layer, scene]); // eslint-disable-line react-hooks/exhaustive-deps
-  /* A lab's seals for the 3D fortress: the towers it needs, and how many of them are conquered. */
-  const labInfo = useMemo(() => {
-    const m = new Map(layers.labs.map((l) => [l.id, { total: l.needs.length, broken: l.needs.filter((id) => conquered(id)).length }] as const));
-    return (id: string) => m.get(id);
-  }, [layers, state, mst]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* 2026-12-22 (order C.8) — laboratories have no seals any more: the 3D map draws their building from `labStages` (the host's). */
 
   /* -- Moving: the camera glides, nothing is rebuilt ------------------------------------------------------------------------- */
   const goTo = (key: string | null, open = false) => { setAt(key); setTower(null); setLead(false); setPanel(null); setRegionPanel(open && key !== null); setStartPanel(false); setLane(null); setHint(null); };
@@ -1483,7 +1479,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     <div className="rg-map" data-rg-map="" data-rg-regions={map.regions.length} data-rg-sources={map.sources.join(' ')} data-rg-hash={island.hash}>
       <div ref={stageRef} onPointerMove={onStagePointer} onPointerDown={(e) => { kbdTip.current = false; onStagePointer(e); }} onFocus={onStageFocus} onBlur={onStageBlur} className={`rg-stage${narrow ? ' is-narrow' : ' is-wide'}${p.compact === true ? ' is-compact' : ''}`} data-rg-focus={at ?? ''} data-rg-item={itemKey} data-rg-focus-level={level} data-rg-layout={narrow ? 'narrow' : 'wide'}>
         <div className="rg-pillars" data-rg-pillars="" data-rg-towers={map.towers.size}>
-          <MapStage ref={pillars} scene={scene} pillarWidth={p.pillarWidth} heightScale={p.heightScale} t={t} island={island} focusRegion={at} labInfo={labInfo} onShown={setShown}
+          <MapStage ref={pillars} scene={scene} pillarWidth={p.pillarWidth} heightScale={p.heightScale} t={t} island={island} focusRegion={at} onShown={setShown}
             regions={layer} outline={outline} walkerCard={walkerAt} shields={shields} chosen={tower} goal={p.goal} focus={focus} route={route} faint={faint} lit={stageSet ?? p.modeLit ?? null}
             compact={p.compact === true} full following={p.following === true} follow={p.follow ?? null} {...(p.onCamera === undefined ? {} : { onCamera: p.onCamera })}
             playback={p.playback ?? null} {...(p.onPlayback === undefined ? {} : { onPlayback: p.onPlayback })} hold={p.hold === true} playAfter={p.playAfter ?? 0}

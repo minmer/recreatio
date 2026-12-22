@@ -44,6 +44,9 @@ import { OverviewView } from './OverviewView';
 import { ReviewView } from './ReviewView';
 import { SourcesView } from './SourcesView';
 import { standOf } from './workStand';
+import { isSermonStructure } from '../sermons/home/homeModel';
+import { SeriesNote } from '../sermons/home/SeriesNote';
+import { structurePath } from '../sermons/modes';
 
 const MAIN_TABS = ['przeglad', 'czytanie', 'plan'] as const;
 const MORE_TABS = ['przebieg', 'pojecia', 'zrodla', 'kontrola', 'reguly', 'szablony', 'druk', 'ustawienia', 'struktura', 'tabela', 'dane'] as const;
@@ -52,6 +55,9 @@ const REVIEW_ALIASES = ['poziomy'] as const;
 const WORK_TABS = [...MAIN_TABS, ...MORE_TABS, ...REVIEW_ALIASES] as const;
 type WorkTab = (typeof WORK_TABS)[number];
 type MoreTab = (typeof MORE_TABS)[number];
+/** 2026-12-23 — what a series of sermons never shows: the book workflow (review of levels, the plan of accepted parts, the course
+ * of the vocabulary). The structure, table, settings and data stay underneath; the series' own page is in Kazania → Cykle. */
+const BOOK_TABS: readonly string[] = ['przeglad', 'poziomy', 'plan', 'przebieg'];
 
 /** Was jeder Reiter des Werks bekommt. */
 export interface WorkCtx {
@@ -115,8 +121,10 @@ export function WorkView(props: WorkViewProps) {
 function WorkBody({ me, store, library, project, lens, readOnly, setProject, trail, data, uiLang }: WorkViewProps & { uiLang: Lang }) {
   const t = useT();
   const work = useWork(store, project, lens, uiLang);
-  const asked = (WORK_TABS as readonly string[]).includes(trail[0] ?? '') ? trail[0] as WorkTab : 'przeglad';
-  const tab: WorkTab = asked === 'poziomy' ? 'przeglad' : asked;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const series = useMemo(() => isSermonStructure(project.id, store), [project.id, store, store.revision]);
+  const asked = (WORK_TABS as readonly string[]).includes(trail[0] ?? '') ? trail[0] as WorkTab : series ? 'struktura' : 'przeglad';
+  const tab: WorkTab = series && BOOK_TABS.includes(asked) ? 'struktura' : asked === 'poziomy' ? 'przeglad' : asked;
   const [path, setPath] = useRemembered(`scriptorium.work.path.${project.id}`, ALL_PATHS);
   const shownPath = path === ALL_PATHS || work.paths.some((p) => p.key === path) ? path : ALL_PATHS;
   const href = (...rest: string[]) => viewPath('scriptorium', library.libraryId, project.id, ...rest);
@@ -131,8 +139,9 @@ function WorkBody({ me, store, library, project, lens, readOnly, setProject, tra
     <div className="work-view">
       {/* 2026-12-06 — welchen Stand die KI über den Link liest, und „Jetzt für die KI auffrischen". */}
       <AiSnapshotState store={store} writes={!readOnly} />
-      <WorkTabs ctx={ctx} tab={tab} />
-      {tab !== 'przeglad' && <GuideBar ctx={ctx} stand={stand} />}
+      <WorkTabs ctx={ctx} tab={tab} series={series} />
+      {series && <SeriesNote store={store} libraryId={library.libraryId} project={project} />}
+      {tab !== 'przeglad' && !series && <GuideBar ctx={ctx} stand={stand} />}
       <div className="wk-panel work-panel">
         {tab === 'przeglad' ? <ReviewView ctx={ctx} selected={selected} stand={stand} />
           : tab === 'plan' ? (
@@ -159,13 +168,14 @@ function WorkBody({ me, store, library, project, lens, readOnly, setProject, tra
 }
 
 /** Die Reiter: Durchsicht · Lesen · Plan und EIN „Mehr" (ein `<details>`-Menü, mit der Tastatur bedienbar). */
-export function WorkTabs({ ctx, tab: asked }: { ctx: WorkCtx; tab: string }) {
+export function WorkTabs({ ctx, tab: asked, series = false }: { ctx: WorkCtx; tab: string; series?: boolean }) {
   const t = useT();
   const { work, project, href } = ctx;
   const tab: WorkTab = asked === 'poziomy' || !(WORK_TABS as readonly string[]).includes(asked) ? 'przeglad' : asked as WorkTab;
   const counts = countFindings(work.reports.flatMap((r) => r.findings));
   const shown = (one: MoreTab): boolean => {
     if (one === tab) return true;
+    if (series && BOOK_TABS.includes(one)) return false;
     if (one === 'tabela') return work.model.dimensions.length > 0;
     if (one === 'szablony') return work.templates.size > 0 || [...work.model.nodes.values()].some((n) => n.template !== null);
     if (one === 'dane') return work.model.fromOutline || itemsOf(project.data, 'outline').length > 0;
@@ -176,7 +186,8 @@ export function WorkTabs({ ctx, tab: asked }: { ctx: WorkCtx; tab: string }) {
   const inMore = (MORE_TABS as readonly string[]).includes(tab);
   return (
     <nav className="wk-tabs lib-tabs work-tabs" aria-label={t('workUi.tabs.label')}>
-      {MAIN_TABS.map((one) => (
+      {series && <a className="wk-tab" href={structurePath(ctx.library.libraryId, project.id)}>{t('sermonHome.series.tab')}</a>}
+      {MAIN_TABS.filter((one) => !series || !BOOK_TABS.includes(one)).map((one) => (
         <a key={one} className={one === tab ? 'wk-tab wk-tab-on' : 'wk-tab'} href={href(one)} aria-current={one === tab ? 'page' : undefined}>{tabName(one)}</a>
       ))}
       <details className={inMore ? 'work-more is-on' : 'work-more'}>

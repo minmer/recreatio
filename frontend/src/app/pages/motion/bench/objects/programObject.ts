@@ -367,6 +367,8 @@ export function makeProgramObject(options: ProgramObjectOptions): ProgramBenchOb
     find(query) {
       const q = query.trim().toLocaleLowerCase();
       if (q === '') return [];
+      /* 2026-12-22 (KITS, WB-KITS-1) — "1" finds every line, as the contract says (the import check tries the tools on them) */
+      if (q === '1') return state.lines.map((l) => ADDR(id, l.id));
       return state.lines.filter((l) => words(l).toLocaleLowerCase().includes(q) || (l.note ?? '').toLocaleLowerCase().includes(q)).map((l) => ADDR(id, l.id));
     },
     reveal(at) { const l = lineOf(at); if (l !== null) { focused = l; notify(); } },

@@ -104,7 +104,7 @@ import type { PlaceKind } from '../../ui/stage/placeTypes';
 import { worldTrail, WORLD_WORDS, type WorldFocus, type WorldThing } from '../../ui/stage/stageModel';
 import { labApproach } from '../../ui/stage/stageSettings';
 import { leaveEntry, toggleBrowserFull } from '../../ui/stage/stageStore';
-import { useRegisterPlaces, useStagePlace, type PlaceOpener } from '../../ui/stage/usePlace';
+import { useBoxSize, useRegisterPlaces, useStagePlace, type PlaceOpener } from '../../ui/stage/usePlace';
 import { episodesOf } from '../episode/episodeLib';
 import { readClassSession, readWorksheet } from '../layers/layers';
 import { labStagesFor } from './model/labStage';
@@ -179,6 +179,10 @@ export interface WorldLandscapeProps {
 }
 
 export type MapPick = { readonly kind: 'tower'; readonly id: string } | { readonly kind: 'path'; readonly flow: string };
+
+/** 2026-12-22 (STAGE, W18) — below this size of its container a map in a page module is a calm picture with Enter. */
+const MODULE_MIN_W = 300;
+const MODULE_MIN_H = 260;
 
 /** 2026-11-12 (Einstufung) — so viele nie gefragte Karten gutgeschriebener Türme kommen höchstens in eine Wiederholung. */
 const PLACED_PER_RUN = 20;
@@ -1256,6 +1260,14 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const labsIn = useMemo(() => lib.docs('worksheet').map((d) => { const w = readWorksheet(d.id, d.data); return { id: d.id, tasks: w.phases.flatMap((ph) => ph.tasks.map((tk) => ({ id: tk.id }))) }; }), [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   const labStages = useMemo(() => (learner === null || labsIn.length === 0 ? null : labStagesFor({ labs: labsIn, position: (k) => progress?.positions.get(k), values: progress?.values })), [labsIn, progress, learner]);
   const labWrite = labStages === null ? '' : JSON.stringify(labStages.write);
+  /*
+    2026-12-22 (C.6/C.8, coordinator) — A HIGHER STAGE REACHES THE MAP ONLY WHEN THE LEARNER LOOKS AT IT AGAIN: while the bench (or any
+    run, a detour, the result slide) covers the map, it keeps the stages it showed; back on the map the new ones are handed over, so
+    the rubble is cleared away and the scaffold goes up in front of them (MapStage builds stage after stage).
+  */
+  const labShown = useRef<ReadonlyMap<string, number> | null>(null);
+  if (labStages !== null && (labShown.current === null || (mapShown && !playHeld && detour === null))) labShown.current = labStages.stages;
+  const labStagesOnMap = labStages === null ? null : labShown.current;
   useEffect(() => {
     if (learner === null || labStages === null || Object.keys(labStages.write).length === 0) return;
     void learner.keepModelValues(labStages.write).catch(() => undefined);
@@ -1342,7 +1354,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   ) : null;
   /* The map's box: inert while the gate is closed (no pointer, no focus, no keys inside). */
   const mapBoxRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => { mapBoxRef.current?.toggleAttribute('inert', !gateOpen); });
+  /* 2026-12-22 (STAGE) — before paint: the map's node moves onto the stage in the same commit; it is never usable before the gate opens. */
+  useLayoutEffect(() => { mapBoxRef.current?.toggleAttribute('inert', !gateOpen); });
 
   /* 2026-12-22 (STAGE, W12) — the map's own node: in its place on the page, or in the map's place on the stage. */
   const [mapNode] = useState<HTMLDivElement | null>(() => {
@@ -1352,9 +1365,16 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     return made;
   });
   const mapSlot = useRef<HTMLDivElement | null>(null);
+  /*
+    2026-12-22 (STAGE, W18) — IN A SMALL PAGE MODULE (compact, less than 300 × 260 px of its CONTAINER, never the window): a calm picture
+    with one action, Enter; the map stays drawn in its node (the same state) and grows onto the stage from there.
+  */
+  const moduleBox = useBoxSize(compact && full === null ? mapSlot.current?.parentElement ?? null : null);
+  const tight = compact && full === null && moduleBox.width > 0 && (moduleBox.width < MODULE_MIN_W || moduleBox.height < MODULE_MIN_H);
   useLayoutEffect(() => {
     if (mapNode === null) return;
-    const target = mapEntry?.body != null ? mapEntry.body : mapSlot.current;
+    const target = mapEntry?.body != null ? mapEntry.body : tight ? null : mapSlot.current;
+    if (target === null) { mapNode.remove(); return; }
     if (target !== null && mapNode.parentNode !== target) target.appendChild(mapNode);
   });
   useLayoutEffect(() => () => { mapNode?.remove(); }, [mapNode]);
@@ -1455,7 +1475,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
               {...(resume === undefined ? {} : { initial: resume })}
               towerExtra={(id) => <WorldsSection data={lib.entry(id)?.data} compact />} corner={fullButtons} onDrawn={onDrawn}
               {...(onPick !== null || following ? {} : { enterItem: (kind: 'lab' | 'story' | 'lesson', id: string) => enterThing(kind, id) })}
-              {...(labStages === null ? {} : { labStages: labStages.stages })} />}
+              {...(labStagesOnMap === null ? {} : { labStages: labStagesOnMap })} />}
           {fullOf !== null && (
             <FullConquerSheet name={nameOf(fullOf)} levels={eff.levels} rules={rules} reached={levels.get(fullOf)?.level ?? 0} perfect={levels.get(fullOf)?.perfect === true} t={t}
               onClose={() => setFullOf(null)} onStart={() => { const id = fullOf; setFullOf(null); act.run(id); }} />
@@ -1579,7 +1599,16 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       {mapNode === null ? content : createPortal(content, mapNode)}
       {runPlace}
       {detourPlace}
-      <div ref={mapSlot} className="cg-wm-slot" data-world-slot={full === null ? 'page' : 'stage'} />
+      <div ref={mapSlot} className="cg-wm-slot" data-world-slot={full === null ? (tight ? 'still' : 'page') : 'stage'}>
+        {tight && (
+          <div className="wk-place-still" data-place-still="map" data-world-still="">
+            <p className="wk-place-still-kind">{loaded('stage.kind.map')}</p>
+            <p className="wk-place-still-name">{view.name || baseName}</p>
+            <p className="wk-place-still-kind">{t('cogitaWorld.map.places', { count: world.places.size })}</p>
+            <button type="button" className="wk-btn" onClick={() => enterFull('page')} data-place-enter="map">{loaded('stage.enter')}</button>
+          </div>
+        )}
+      </div>
     </>
   );
 }

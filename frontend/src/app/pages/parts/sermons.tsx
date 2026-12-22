@@ -25,6 +25,9 @@ interface SermonsConfig {
   readonly kind: string;
   readonly audience: string;
   readonly topic: string;
+  /** 2026-12-23 — only texts in this language (`de`); only the days written in this strand of a booklet. */
+  readonly lang: string;
+  readonly strand: string;
 }
 
 export const sermonsPart = definePart<SermonsConfig>({
@@ -41,12 +44,15 @@ export const sermonsPart = definePart<SermonsConfig>({
     { key: 'kind', label: 'moduleContent.sermons.kind', kind: 'line', hint: 'moduleContent.sermons.kindHint', optional: true },
     { key: 'audience', label: 'moduleContent.sermons.audience', kind: 'line', hint: 'moduleContent.sermons.audienceHint', optional: true },
     { key: 'topic', label: 'moduleContent.sermons.topic', kind: 'line', hint: 'moduleContent.sermons.topicHint', optional: true },
-    { key: 'series', label: 'moduleContent.sermons.series', kind: 'line', hint: 'moduleContent.sermons.seriesHint', optional: true }
+    { key: 'series', label: 'moduleContent.sermons.series', kind: 'line', hint: 'moduleContent.sermons.seriesHint', optional: true },
+    { key: 'lang', label: 'sermonArchive.part.lang', kind: 'line', hint: 'sermonArchive.part.langHint', optional: true },
+    { key: 'strand', label: 'sermonArchive.part.strand', kind: 'line', hint: 'sermonArchive.part.strandHint', optional: true }
   ],
 
   read: (raw: RawConfig): SermonsConfig => ({
     title: text(raw, 'title'), scriptorium: text(raw, 'scriptorium'), view: text(raw, 'view'), series: text(raw, 'series'),
-    kind: text(raw, 'kind'), audience: text(raw, 'audience'), topic: text(raw, 'topic')
+    kind: text(raw, 'kind'), audience: text(raw, 'audience'), topic: text(raw, 'topic'),
+    lang: text(raw, 'lang'), strand: text(raw, 'strand')
   }),
 
   hasContent: (c) => c.scriptorium !== '',
@@ -60,7 +66,7 @@ export const sermonsPart = definePart<SermonsConfig>({
   View: ({ config, ctx }) => (
     <RoomCard
       library={config.scriptorium} title={config.title} view={config.view}
-      preset={{ kind: config.kind, audience: config.audience, topic: config.topic, series: config.series }}
+      preset={{ kind: config.kind, audience: config.audience, topic: config.topic, series: config.series, lang: config.lang, strand: config.strand }}
       size={ctx.size} whole={ctx.whole === true} prefix={`s${ctx.moduleId.slice(0, 8)}-`}
     />
   )

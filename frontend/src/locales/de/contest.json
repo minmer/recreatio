@@ -655,5 +655,17 @@
   "corrected": {
     "names": "Frage {n}: die Antwort kam verspätet an und ist jetzt gezählt — {names}.",
     "mine": "Frage {n}: deine Antwort ist angekommen und gezählt."
+  },
+  "rejoin": {
+    "button": "Wieder verbinden (QR)",
+    "buttonFor": "QR für {name}",
+    "hint": "Ein QR-Code nur für {name}: ein anderes Gerät spielt als {name} weiter, mit den bisherigen Punkten.",
+    "title": "Wieder dabei: {name}",
+    "says": "Mit dem neuen Gerät scannen — es spielt sofort als {name} weiter, mit allen bisherigen Punkten, ohne einen Namen einzugeben. Der Code gilt einmal und {minutes} Minuten.",
+    "again": "Neuer QR (dieser gilt dann nicht mehr)",
+    "making": "Der QR-Code wird vorbereitet …",
+    "back": "{name} ist wieder dabei.",
+    "joining": "Du spielst als {name} weiter …",
+    "lost": "Dieser QR-Code wurde schon benutzt oder ist zu alt. Tritt mit deinem Namen bei — wer leitet, kann dich mit deinen Punkten verbinden."
   }
 }

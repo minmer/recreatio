@@ -1,0 +1,176 @@
+{
+  "missing": "Tego kazania (już) tu nie ma.",
+  "toHome": "Do wszystkich kazań",
+  "untitled": "Bez tytułu",
+  "fileFailed": "Nie udało się otworzyć pliku.",
+  "box": {
+    "open": "Strona kazania"
+  },
+  "head": {
+    "where": "Gdzie należy",
+    "cycle": "Rok {cycle}",
+    "readings": "Czytania",
+    "tags": "Słuchacze, rodzaje i tematy",
+    "position": "{level} {index} z {count}",
+    "part": "Część",
+    "previous": "Poprzednie",
+    "next": "Następne",
+    "sameDay": "Ten sam dzień dla:"
+  },
+  "konspekt": {
+    "title": "Konspekt",
+    "summary": "W skrócie",
+    "add": "Napisz konspekt"
+  },
+  "delivery": {
+    "title": {
+      "one": "{count} wygłoszenie",
+      "few": "{count} wygłoszenia",
+      "many": "{count} wygłoszeń",
+      "other": "{count} wygłoszeń"
+    },
+    "none": "Jeszcze nie wygłoszone — nie ma wpisanego wygłoszenia.",
+    "add": "Dodaj wygłoszenie",
+    "noDate": "bez daty",
+    "numbered": "{name} ({n})",
+    "derived": "{place} (ówczesne miejsce posługi)",
+    "choose": "Posłuchaj tego",
+    "transcript": "Czytaj transkrypt",
+    "corrections": {
+      "one": "{count} poprawka",
+      "few": "{count} poprawki",
+      "many": "{count} poprawek",
+      "other": "{count} poprawek"
+    },
+    "which": "Które wygłoszenie"
+  },
+  "views": {
+    "label": "Widoki kazania",
+    "tafla": "Tafla",
+    "transkrypt": "Transkrypt",
+    "artykul": "Artykuł",
+    "plan": "Plan",
+    "says": {
+      "tafla": "Plan jako tablica: rdzeń w środku, grupy wokół, drogi każdego wygłoszenia.",
+      "transkrypt": "Co zostało powiedziane, z czasami; zaznaczony punkt, o którym jest mowa.",
+      "artykul": "Kazanie przepisane jako tekst do czytania, akapit po punkcie.",
+      "plan": "Punkty, a przy każdym wygłoszeniu: czy, kiedy i w jakiej kolejności padły."
+    }
+  },
+  "now": {
+    "pause": "Pauza"
+  },
+  "plan": {
+    "legend": "▶ odtwarza dokładnie ten punkt w tym wygłoszeniu · #n jego miejsce w kolejności mówienia · ↺ powiedziane gdzie indziej niż w planie",
+    "choose": "Wybierz punkt {number}",
+    "cells": "W wygłoszeniach",
+    "block": "klocek",
+    "skipped": "pominięte",
+    "unmarked": "nieoznaczone",
+    "short": "krótko",
+    "moved": "przesunięte",
+    "movedSays": "Powiedziane w innym miejscu, niż jest w planie.",
+    "spoken": "Powiedziane jako {n}.",
+    "playStretch": "Odtwórz {delivery} od {from} do {to}",
+    "empty": "Jeszcze nie ma planu.",
+    "emptyRecorded": "Jeszcze nie ma planu — nagranie i transkrypt są wyżej. Plan można napisać w każdej chwili.",
+    "emptyPublic": "To kazanie nie ma planu."
+  },
+  "transcript": {
+    "empty": "To wygłoszenie nie ma jeszcze transkryptu.",
+    "playFrom": "Odtwórz od {time}",
+    "correction": "Poprawka"
+  },
+  "article": {
+    "empty": "Jeszcze nie ma artykułu — treść tekstu jest pusta.",
+    "emptyPublic": "To kazanie nie ma wersji pisanej.",
+    "unmarked": "Żaden akapit nie wskazuje jeszcze swojego punktu ({point=z3} na początku)."
+  },
+  "panel": {
+    "label": "Wybrany punkt",
+    "close": "Zamknij",
+    "article": "W artykule",
+    "fromBlock": "Z klocka",
+    "usedIn": {
+      "one": "użyty w {count} kazaniu",
+      "few": "użyty w {count} kazaniach",
+      "many": "użyty w {count} kazaniach",
+      "other": "użyty w {count} kazaniach"
+    },
+    "notes": "Do poprawki"
+  },
+  "materials": {
+    "title": "Materiały"
+  },
+  "parallels": {
+    "title": "Powiązane",
+    "earlier": "wcześniej, do tego samego czytania",
+    "later": "później, do tego samego czytania"
+  },
+  "companions": {
+    "title": "Na ten dzień",
+    "ofDay": "dnia",
+    "ofWhole": "całości"
+  },
+  "shared": {
+    "title": "Części wspólne",
+    "whole": "Wspólne dla całości",
+    "part": "Wspólne dla tej części",
+    "edit": "edytuj tam, gdzie jest",
+    "materials": {
+      "one": "{count} wspólny materiał",
+      "few": "{count} wspólne materiały",
+      "many": "{count} wspólnych materiałów",
+      "other": "{count} wspólnych materiałów"
+    },
+    "blocks": "Klocki, które bierze"
+  },
+  "prepared": {
+    "title": "Przygotowany plan i tekst",
+    "points": {
+      "one": "{count} punkt",
+      "few": "{count} punkty",
+      "many": "{count} punktów",
+      "other": "{count} punktów"
+    },
+    "words": {
+      "one": "{count} słowo",
+      "few": "{count} słowa",
+      "many": "{count} słów",
+      "other": "{count} słów"
+    },
+    "none": "Nic nie przygotowano na piśmie.",
+    "write": "Pisz plan i tekst",
+    "describe": "Opis",
+    "publish": "Publikacja"
+  },
+  "facts": {
+    "adapted": "Opracowanie",
+    "source": "Na podstawie:",
+    "quoted": "Cudzy tekst",
+    "quotedSays": "zachowany do wglądu — nigdy nie publikowany.",
+    "fiction": {
+      "character": "Postać literacka",
+      "story": "Opowiadanie literackie"
+    },
+    "lang": "Język:"
+  },
+  "edit": {
+    "openPage": "Otwórz stronę kazania",
+    "facts": "Czyj tekst, jaki język",
+    "origin": "Pochodzenie",
+    "originOwn": "tekst własny",
+    "quotedSays": "Tekst tylko do wglądu: nigdy nie zostanie opublikowany.",
+    "source": "Na podstawie",
+    "sourcePlaceholder": "Czyj tekst opracowuje — może cytować [@klucz]",
+    "fiction": "Fikcja",
+    "fictionNone": "nie fikcja",
+    "fictionNote": "Linijka dla czytelników",
+    "fictionNotePlaceholder": "np. „Francesco Romano jest postacią literacką”",
+    "lang": "Język",
+    "langNone": "jak struktura",
+    "deliveryLangPlaceholder": "jak tekst",
+    "block": "Ten tekst jest klockiem (kazania go włączają)",
+    "role": "rola na ten dzień"
+  }
+}

@@ -15,7 +15,7 @@
 
 import { t } from '../../../core/i18n';
 import { isObject } from '../../../core/jsonKit';
-import { compile, compileText, isExprError, makeRecord, newEnv, toNum, truth, type Env, type Expr, type ExprError, type KitFunction, type Val } from '../expr';
+import { compile, compileText, isExprError, makeRecord, newEnv, toNum, truth, type Env, type KitFunction, type Val } from '../expr';
 import { BENCH_STEPS, stepName, stepTargets } from './alphabet';
 import type { Address, Ask, BenchObject, Step, ToolContext, ToolOutcome, ToolSpec } from './benchTypes';
 
@@ -90,7 +90,7 @@ export function toolEnv(ctx: ToolContext, names: Readonly<Record<string, unknown
 /** Every name may be read (the object's, the choices'); with `known` the compiler never answers from its cache, whose entries keep the
  *  functions of the first object they were compiled for. */
 const ANY_NAME = (): boolean => true;
-const compiled = (source: string, ctx: ToolContext): Expr | ExprError => compile(source, { known: ANY_NAME, lists: true, functions: functionsOf(ctx) });
+const compiled = (source: string, ctx: ToolContext): ReturnType<typeof compile> => compile(source, { known: ANY_NAME, lists: true, functions: functionsOf(ctx) });
 /** An expression of a tool, worked out ('' when it does not read). */
 export function toolValue(source: string, ctx: ToolContext, names?: Readonly<Record<string, unknown>>): Val {
   const e = compiled(source, ctx);

@@ -8,7 +8,7 @@
  * - the HANDLES of a chosen piece (two, pulled or tapped): the change goes through `onDirect` — one entry of undo;
  * - THREE ZOOM LEVELS: overview (verse numbers and the colour bands of the groups), reading (≥ 17 px), close (one verse with the
  *   handles of all its pieces and their notes); never scrolling sideways;
- * - what the bench shows: "only this one" (the rest pale), what was found (with a jump from place to place), the layers, a
+ * - what the bench shows: "only this one" (the rest pale), what was found (the bench jumps between them: `reveal`), the layers, a
  *   solution laid over the work (`ghost`), the colour of the hand while a drag marks.
  */
 
@@ -55,6 +55,11 @@ function wordUnder(x: number, y: number, t: string | null): { readonly t: string
   const sec = w?.closest<HTMLElement>('[data-tx]');
   if (w != null && sec != null && (t === null || sec.dataset.tx === t)) return { t: sec.dataset.tx!, w: Number(w.dataset.w) };
   return null;
+}
+
+/** Keep the pointer on the view while it marks or pulls a handle (a pointer that is no longer down cannot be kept). */
+function capture(e: ReactPointerEvent<HTMLDivElement>) {
+  try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* not down anymore */ }
 }
 
 /** What an element of the view is (the target of a pointer). */
@@ -140,21 +145,17 @@ export function TextView(props: Props) {
 
   const found = useMemo(() => {
     const out = new Map<string, Set<number>>();
-    const list: { t: string; a: number; b: number }[] = [];
     for (const f of view.found) {
       if (f.object !== object.id) continue;
       const x = readTextAt(f.at);
       const r = x?.kind === 'range' ? x : x?.kind === 'mark' ? run.seg(x.mark) : undefined;
       if (r === undefined || r === null) continue;
-      list.push({ t: r.t, a: r.a, b: r.b });
       const set = out.get(r.t) ?? new Set<number>();
       for (let w = r.a; w <= r.b; w += 1) set.add(w);
       out.set(r.t, set);
     }
-    return { words: out, list };
+    return out;
   }, [view.found, object.id, run, state]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [foundAt, setFoundAt] = useState(0);
-  useEffect(() => setFoundAt(0), [found]);
 
   const layerMarks = useMemo(() => {
     const on = new Set([...view.layers, ...state.layers]);
@@ -209,14 +210,6 @@ export function TextView(props: Props) {
     else if (x.kind === 'mark') { const g = run.seg(x.mark); if (g !== undefined) show(g.t, g.a, [g.id]); }
     else if (x.kind === 'link') { const l = run.state().links.find((y) => y.id === x.link); const g = l === undefined ? undefined : run.seg(l.a); if (g !== undefined && l !== undefined) show(g.t, g.a, [l.a, l.b]); }
   }), [host, run, zoom]); // eslint-disable-line react-hooks/exhaustive-deps
-  const jump = (by: number) => {
-    const n = found.list.length;
-    if (n === 0) return;
-    const k = (((foundAt + by) % n) + n) % n;
-    setFoundAt(k);
-    const f = found.list[k]!;
-    show(f.t, f.a, []);
-  };
 
   /* -- acting ---------------------------------------------------------------------------------------------------------------- */
   const at = (x: Readonly<Record<string, unknown>>): Address => ({ object: object.id, at: x });
@@ -291,7 +284,7 @@ export function TextView(props: Props) {
     const g: Gest = { id: e.pointerId, kind, start, points: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }], decided: null, timer: 0, marking };
     gest.current = g;
     if (start.on === 'h') {
-      e.currentTarget.setPointerCapture?.(e.pointerId);
+      capture(e);
       e.preventDefault();
     }
     if (start.on === 'w' && kind === 'touch' && !locked) {
@@ -326,7 +319,7 @@ export function TextView(props: Props) {
           if (locked) { endGesture(); return; }
           window.clearTimeout(g.timer);
           g.decided = d;
-          e.currentTarget.setPointerCapture?.(e.pointerId);
+          capture(e);
           setDrag({ t: g.start.t, a: g.start.w, b: g.start.w });
         }
       } else if (Math.hypot(e.clientX - g.points[0]!.x, e.clientY - g.points[0]!.y) > GESTURE.slop) { endGesture(); return; }
@@ -452,13 +445,13 @@ export function TextView(props: Props) {
     <TextSection key={text.id} run={run} text={text} look={look} range={shownRange?.t === text.id ? shownRange : null}
       rangeTone={drag !== null ? handTone : ''} rangeHandles={!locked && drag === null && range !== null}
       handles={handles} armed={armed === null ? null : { seg: armed.seg, end: armed.end }} layerMarks={layerMarks}
-      ghost={ghostRun === null ? undefined : ghost} cursor={cursor} picked={picked} flash={flash} found={found.words.get(text.id)}
+      ghost={ghostRun === null ? undefined : ghost} cursor={cursor} picked={picked} flash={flash} found={found.get(text.id)}
       only={view.only} locked={locked} verses={verses} head={verses === undefined && host.texts.length > 1} linkTitle={linkTitle}
       noteLabel={t('textLab.note')} verseButtons />
   );
 
   let body: ReactNode;
-  if (zoom === 0) body = host.texts.map((text) => <Overview key={text.id} text={text} run={run} look={look} only={view.only} found={found.words.get(text.id)} many={host.texts.length > 1}
+  if (zoom === 0) body = host.texts.map((text) => <Overview key={text.id} text={text} run={run} look={look} only={view.only} found={found.get(text.id)} many={host.texts.length > 1}
     onOpen={(vi) => { setFocus({ t: text.id, vi }); const v = text.verses[vi]; if (v !== undefined) pendingBring.current = { t: text.id, w: v.start }; zoomTo(1); }} />);
   else if (zoom === 2 && focused !== null) {
     const text = run.text(focused.t)!;
@@ -508,18 +501,10 @@ export function TextView(props: Props) {
     );
   } else body = host.texts.map((text) => <Fragment key={text.id}>{section(text)}</Fragment>);
 
-  const n = found.list.length;
   const cls = ['tx', 'txo', `is-zoom-${zoom}`, ...(locked ? ['is-locked'] : []), ...(view.only !== null ? ['is-only'] : []), ...(marking ? ['is-marking'] : []), ...(drag !== null ? ['is-dragging'] : [])].join(' ');
   return (
     <div ref={rootRef} className={cls} tabIndex={0} role="group" aria-label={t('textLab.view.label', { name: object.name })}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onKeyDown={key} data-txo={object.id}>
-      {n > 0 && (
-        <div className="txo-found" role="status">
-          <button type="button" className="txo-btn" onClick={() => jump(-1)} aria-label={t('textLab.view.foundPrev')} title={t('textLab.view.foundPrev')}><Icon name="up" /></button>
-          <span>{t('textLab.view.found', { at: Math.min(foundAt + 1, n), count: n })}</span>
-          <button type="button" className="txo-btn" onClick={() => jump(1)} aria-label={t('textLab.view.foundNext')} title={t('textLab.view.foundNext')}><Icon name="down" /></button>
-        </div>
-      )}
       {armed !== null && <p className="tx-say">{t('textLab.view.armed')}</p>}
       {body}
     </div>

@@ -54,6 +54,8 @@
 /* The places: one layer each, the outermost at the bottom; the shown one on top. */
 .wk-stage-places { position: relative; min-height: 0; overflow: hidden; contain: strict; }
 .wk-stage-layer { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); background: var(--wk-ground); }
+/* 2026-12-23 — the old full frame (`.wk-fullframe { height: 100dvh }`) stood under no header; as a layer under the stage head it takes the place it is given, else its bottom (the controls of a game, the tabs of a worksheet) hangs below the window. */
+.wk-stage-layer.wk-fullframe { height: auto; }
 .wk-stage-layer[data-ready='0'] { visibility: hidden; }
 .wk-stage-layer[data-under='rest'] { visibility: hidden; }
 .wk-stage-layer[data-stage-moving] { will-change: clip-path, opacity; box-shadow: 0 0 0 1px var(--wk-line), 0 18px 48px rgb(0 0 0 / 0.18); }

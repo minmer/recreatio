@@ -242,7 +242,8 @@ if (findBrowser() === null) {
   await api.sleep(400);
   check('6b during the review the status names the phase that still loads', await strip(), 'draw');
   await shot('6-review-while-loading');
-  await clickEl('.cg-wm-host .wk-link-btn, [data-world-running] .wk-link-btn');
+  /* 2026-12-22 (order C.5) — the one Back of the stage leaves the review (its own „‹ do mapy" is gone). */
+  await clickEl('[data-stage-back]');
   check('6b leaving early: back at the loading layer, the gate still closed, the review offered again', await api.until(offerShown, 5000), true);
   await clickEl('[data-world-loading-review]');
   await api.sleep(300);

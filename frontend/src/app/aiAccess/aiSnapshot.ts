@@ -22,7 +22,8 @@
  *     setup?:  { course, cards: { total, questions, templates: [{ ref, name, kinds, source?, cards, entries, problems? }] }, readers? }
  *     texts?:  [{ id, work, workTitle?, workKey?, scheme, edition, pageSeries?, parts: [{ key, label, order, first?, last?, pages?,
  *                 blocks: [{ type, level?, loc?, at?, pages?, text }] }] }],
- *     sermons?: SermonBrief          nur ein Skryptorium (2026-12-20): Kazania, Strukturen, Veröffentlichtes (`scriptorium/sermons/sermonBrief.ts`)
+ *     sermons?: SermonBrief          nur ein Skryptorium (2026-12-20): Kazania, Strukturen, Veröffentlichtes (`scriptorium/sermons/sermonBrief.ts`);
+ *                                    2026-12-23 dazu writings, projects, stations, blocks (get_writings, get_block_usage)
  *     works?:  [WorkBrief] }      nur ein Skryptorium (2026-11-15): je Werk mit Knoten (`scriptorium/work/workBrief.ts`)
  * </code>
  * 2026-11-15 — `works`: je Projekt mit Struktur das Werk, wie die App es sieht — Regelbuch, Baum, Dimensionen, Wege,

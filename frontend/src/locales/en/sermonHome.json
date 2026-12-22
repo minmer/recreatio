@@ -1,0 +1,329 @@
+{
+  "entries": {
+    "label": "Ways into the archive",
+    "droga": "Way",
+    "kalendarz": "Calendar",
+    "cykle": "Series",
+    "tematy": "Topics",
+    "bloki": "Blocks",
+    "szukaj": "Search",
+    "says": {
+      "droga": "By places of service: what was said and written where",
+      "kalendarz": "By date: year, month, day",
+      "cykle": "Series and retreats as a tree, then the single sermons",
+      "tematy": "Topics and knowledge entries with what uses them",
+      "bloki": "Building blocks, the most used first",
+      "szukaj": "Titles, summaries, plans, transcripts"
+    }
+  },
+  "ways": {
+    "label": "Work on the sermons",
+    "review": {
+      "one": "Check: {count} item",
+      "other": "Check: {count} items"
+    },
+    "reviewNone": "Nothing to check",
+    "modes": "Ways of working",
+    "home": "Overview"
+  },
+  "counts": {
+    "sermons": {
+      "one": "{count} sermon",
+      "other": "{count} sermons"
+    },
+    "deliveries": {
+      "one": "{count} delivery",
+      "other": "{count} deliveries"
+    },
+    "structures": {
+      "one": "{count} series",
+      "other": "{count} series"
+    },
+    "unrecorded": {
+      "one": "{count} without recording",
+      "other": "{count} without recording"
+    },
+    "toCheck": {
+      "one": "{count} to check",
+      "other": "{count} to check"
+    },
+    "public": {
+      "one": "{count} public",
+      "other": "{count} public"
+    },
+    "others": {
+      "one": "{count} other text",
+      "other": "{count} other texts"
+    },
+    "texts": {
+      "one": "{count} text",
+      "other": "{count} texts"
+    },
+    "blocks": {
+      "one": "{count} building block",
+      "other": "{count} building blocks"
+    }
+  },
+  "status": {
+    "check": "to check",
+    "checked": "checked",
+    "public": "public",
+    "says": {
+      "check": "An import proposed something here that you have not checked yet",
+      "checked": "Everything checked; not public",
+      "public": "A public edition exists"
+    }
+  },
+  "row": {
+    "noDate": "no date",
+    "deliveries": {
+      "one": "held {count}×",
+      "other": "held {count}×"
+    },
+    "derivedPlace": "{place} (place of service)"
+  },
+  "tree": {
+    "show": "Show the tree",
+    "part": "Part",
+    "numbered": "{level} {index}",
+    "numberedTitle": "{level} {index}: {title}",
+    "extra": "{title} ({audience})",
+    "free": "free",
+    "unreadable": "(not readable)"
+  },
+  "facts": {
+    "places": {
+      "one": "{filled} of {count} place filled",
+      "other": "{filled} of {count} places filled"
+    },
+    "free": {
+      "one": "{count} free",
+      "other": "{count} free"
+    },
+    "recorded": {
+      "one": "{count} of {total} recorded",
+      "other": "{count} of {total} recorded"
+    },
+    "toCheck": {
+      "one": "{count} to check",
+      "other": "{count} to check"
+    },
+    "public": {
+      "one": "{count} public",
+      "other": "{count} public"
+    },
+    "dates": "{from} – {to}"
+  },
+  "types": {
+    "retreat": "retreat",
+    "roraty": "Roraty",
+    "series": "series"
+  },
+  "cycles": {
+    "none": "No series yet.",
+    "make": "Make one in Organise",
+    "singles": "Single sermons",
+    "noSingles": "Every sermon stands in a series.",
+    "others": "Other texts",
+    "noKind": "without kind"
+  },
+  "grid": {
+    "label": "The series at a glance",
+    "across": "Days and audiences",
+    "along": "In order",
+    "none": "—",
+    "extras": "Besides the days"
+  },
+  "structure": {
+    "review": {
+      "one": "Check {count} proposal",
+      "other": "Check {count} proposals"
+    },
+    "organize": "Places and shared parts",
+    "nodes": "Structure (details)",
+    "strands": "Strands read through",
+    "board": "Board of the series"
+  },
+  "calendar": {
+    "years": "Years",
+    "none": "Nothing with a date yet.",
+    "all": "all",
+    "kind": "Kind",
+    "audience": "Audience",
+    "structure": "Series",
+    "topic": "Topic",
+    "wholeYear": "The whole year {year}",
+    "emptyYear": "Nothing in this year (with these filters).",
+    "inMonth": {
+      "one": "{count} entry",
+      "other": "{count} entries"
+    },
+    "delivery": "delivery"
+  },
+  "droga": {
+    "noStations": "No places of service yet — add them (kind \"Place of service\") and everything without its own place finds its station by date.",
+    "addStation": "Add a place of service",
+    "noStation": "Without a place of service",
+    "since": "since {from}",
+    "span": "{from}–{to}",
+    "count": {
+      "one": "{count} item",
+      "other": "{count} items"
+    },
+    "texts": "Articles, devotions and other texts",
+    "guest": "Said elsewhere (guest)"
+  },
+  "topics": {
+    "none": "No topics yet.",
+    "entry": "(knowledge entry)",
+    "uses": {
+      "one": "{count}",
+      "other": "{count}"
+    },
+    "sermons": "Sermons",
+    "held": {
+      "one": "held {count}×:",
+      "other": "held {count}×:"
+    }
+  },
+  "blocks": {
+    "none": "No building blocks yet. In the plan editor, \"Make a block from this\" turns points into one.",
+    "unused": "not used yet",
+    "used": {
+      "one": "used in {count} text",
+      "other": "used in {count} texts"
+    }
+  },
+  "search": {
+    "label": "Search the archive",
+    "placeholder": "Words from a title, plan or transcript",
+    "go": "Search",
+    "hint": "Search titles, summaries, plan points, texts and transcripts. A hit in a transcript opens the recording at that minute.",
+    "none": "Nothing found.",
+    "everything": "search everything",
+    "atTime": "in the transcript at {time}",
+    "where": {
+      "title": "in the title",
+      "summary": "in the summary",
+      "plan": "in the plan",
+      "body": "in the text",
+      "transcript": "in the transcript"
+    },
+    "list": {
+      "kazania": {
+        "one": "{count} sermon:",
+        "other": "{count} sermons:"
+      },
+      "wygloszenia": {
+        "one": "{count} sermon held at least once:",
+        "other": "{count} sermons held at least once:"
+      },
+      "bez-nagrania": {
+        "one": "{count} sermon without recording:",
+        "other": "{count} sermons without recording:"
+      },
+      "do-sprawdzenia": {
+        "one": "{count} sermon to check:",
+        "other": "{count} sermons to check:"
+      },
+      "publiczne": {
+        "one": "{count} public sermon:",
+        "other": "{count} public sermons:"
+      },
+      "teksty": {
+        "one": "{count} other text:",
+        "other": "{count} other texts:"
+      }
+    }
+  },
+  "review": {
+    "title": "To check",
+    "back": "Back to the sermons",
+    "nothing": "Nothing left to check: every proposal is checked, every delivery is marked.",
+    "left": {
+      "one": "{count} item left",
+      "other": "{count} items left"
+    },
+    "done": {
+      "one": "{count} done now",
+      "other": "{count} done now"
+    },
+    "progress": "Progress of this sitting",
+    "where": {
+      "one": "Where: {count} place",
+      "other": "Where: {count} places"
+    },
+    "leftIn": {
+      "one": "{count} left in {where}",
+      "other": "{count} left in {where}"
+    },
+    "step": "Step through the queue",
+    "prev": "◀ Previous",
+    "next": "Next ▶",
+    "stop": "{n} of {count}",
+    "proposals": {
+      "one": "{count} proposal",
+      "other": "{count} proposals"
+    },
+    "acceptSermon": "All of this sermon checked",
+    "acceptStructure": "All of the series checked",
+    "accepted": "Checked.",
+    "check": "Checked",
+    "item": "one item of {list}",
+    "text": "the text",
+    "project": "the whole series",
+    "node": "part “{title}”",
+    "delivery": "delivery {when}",
+    "work": "Still to do",
+    "noCoverage": "has a recording or transcript, but no marks which plan points were said",
+    "markPlan": "Mark on the plan",
+    "openNote": "Open on the board"
+  },
+  "folder": {
+    "title": "A whole folder of recordings",
+    "lead": "Files named by date and time (2026-06-07_1109_Tr1.mp3 or 070626_110947_Tr1.mp3) go to the delivery held at that time; a .vtt of the same name goes with its recording. You see the matching before anything is saved.",
+    "choose": "Choose a folder…",
+    "ignored": {
+      "one": "{count} file is neither a recording nor a transcript and is left out.",
+      "other": "{count} files are neither recordings nor transcripts and are left out."
+    },
+    "noAudio": "No recordings in this folder.",
+    "noStamp": "no date in the name",
+    "withVtt": "with VTT",
+    "noMatch": "No delivery on this date.",
+    "goesTo": "Goes to",
+    "chooseOne": {
+      "one": "{count} fits — choose",
+      "other": "{count} fit — choose"
+    },
+    "none": "— not this time —",
+    "replace": "This delivery has a recording already: replace it",
+    "open": "open",
+    "without": {
+      "one": "{count} delivery of these days got no file:",
+      "other": "{count} deliveries of these days got no file:"
+    },
+    "unmatched": {
+      "one": "{count} file found no delivery.",
+      "other": "{count} files found no delivery."
+    },
+    "asNew": "Add them below as new sermons",
+    "uploading": "Uploading {n} of {total}…",
+    "save": {
+      "one": "Save {count} recording",
+      "other": "Save {count} recordings"
+    },
+    "done": {
+      "one": "{count} recording saved.",
+      "other": "{count} recordings saved."
+    }
+  },
+  "series": {
+    "label": "A series of sermons",
+    "says": "a series of sermons, not a book: it has places, recordings and checks — no levels to accept.",
+    "open": "Open the series in Sermons",
+    "tab": "Series",
+    "listTitle": "Sermon series",
+    "listSays": "Series and retreats are not books; they live under Sermons → Series."
+  }
+}

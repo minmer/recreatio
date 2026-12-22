@@ -47,7 +47,10 @@
   "fallback": {
     "text": "bench-text",
     "scene": "bench-scene",
-    "program": "bench-program"
+    "program": [
+      "bench-program",
+      "program-base"
+    ]
   },
   "kits": [
     {
@@ -542,6 +545,38 @@
           }
         ]
       }
+    },
+    "program": {
+      "name": "program",
+      "table": [
+        {
+          "name": "x",
+          "value": 0
+        },
+        {
+          "name": "y",
+          "value": 0
+        }
+      ],
+      "lines": [
+        {
+          "id": "l1",
+          "st": "program-base#set",
+          "v": {
+            "target": "x",
+            "value": 1
+          }
+        },
+        {
+          "id": "l2",
+          "st": "program-base#set",
+          "v": {
+            "target": "y",
+            "value": 2
+          }
+        }
+      ],
+      "seconds": 5
     }
   }
 }

@@ -9,7 +9,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useT } from '../../core/i18n';
 import { WorkspaceError } from '../../core/session';
 import {
-  AUDIENCES, CORRECTION_KINDS, ids, itemsOf, LIT_CYCLES, MATERIAL_KINDS, PARALLEL_KINDS, SERMON_KINDS, str, tagsOf, TERM_KINDS, type EntryData
+  AUDIENCES, COMPANION_ROLES, CORRECTION_KINDS, FICTION_KINDS, ids, itemsOf, LIT_CYCLES, MATERIAL_KINDS, PARALLEL_KINDS, SERMON_KINDS, str, tagsOf, TERM_KINDS, TEXT_ORIGINS, WORK_LANGS, type EntryData
 } from '../../library/libraryKinds';
 import { useEntryDraft } from '../../library/entryDraft';
 import type { Entry, LibraryStore } from '../../library/libraryStore';
@@ -220,6 +220,46 @@ const Choice = ({ value, options, label, readOnly, onChange }: { value: string; 
   </select>
 );
 
+/** The known choices, and an own word that stands in the data (kept as written). */
+const withOwn = (options: readonly { readonly value: string; readonly label: string }[], value: string): { value: string; label: string }[] =>
+  [...options.map((o) => ({ value: o.value, label: o.label })), ...(value !== '' && !options.some((o) => o.value === value) ? [{ value, label: value }] : [])];
+
+/**
+ * 2026-12-23 — WHOSE TEXT, WHICH LANGUAGE, HOW TRUE (`textFacts.ts`), and whether the text is a building block: origin (with its
+ * source when adapted), fiction (with the line readers see), language. A `quoted` text is never published.
+ */
+export function TextFactsFields({ data, set, readOnly, store }: { data: EntryData; set: SetData; readOnly: boolean; store: LibraryStore }) {
+  const t = useT();
+  const origin = str(data, 'origin');
+  const fiction = str(data, 'fiction');
+  const lang = str(data, 'lang');
+  return (
+    <div className="lib-fields sm-facts-fields" data-sermon-edit="facts">
+      <label className="wk-field"><span>{t('sermonPage.edit.origin')}</span>
+        <Choice value={origin === 'own' ? '' : origin} options={TEXT_ORIGINS.filter((o) => o.value !== 'own')} label={t('sermonPage.edit.originOwn')} readOnly={readOnly} onChange={(v) => set({ origin: v === 'own' ? '' : v })} />
+      </label>
+      {origin === 'quoted' && <p className="wk-note">{t('sermonPage.edit.quotedSays')}</p>}
+      {(origin === 'adapted' || str(data, 'source') !== '') && (
+        <div className="wk-field"><span>{t('sermonPage.edit.source')}</span>
+          <WritingArea store={store} value={str(data, 'source')} readOnly={readOnly} min={60} placeholder={t('sermonPage.edit.sourcePlaceholder')} onChange={(v) => set({ source: v })} />
+        </div>
+      )}
+      <label className="wk-field"><span>{t('sermonPage.edit.fiction')}</span>
+        <Choice value={fiction} options={FICTION_KINDS} label={t('sermonPage.edit.fictionNone')} readOnly={readOnly} onChange={(v) => set({ fiction: v })} />
+      </label>
+      {(fiction !== '' || str(data, 'fictionNote') !== '') && (
+        <label className="wk-field"><span>{t('sermonPage.edit.fictionNote')}</span>
+          <input value={str(data, 'fictionNote')} disabled={readOnly} placeholder={t('sermonPage.edit.fictionNotePlaceholder')} onChange={(e) => set({ fictionNote: e.target.value })} />
+        </label>
+      )}
+      <label className="wk-field"><span>{t('sermonPage.edit.lang')}</span>
+        <Choice value={lang} options={withOwn(WORK_LANGS, lang)} label={t('sermonPage.edit.langNone')} readOnly={readOnly} onChange={(v) => set({ lang: v })} />
+      </label>
+      <label className="wk-check"><input type="checkbox" checked={str(data, 'use') === 'block'} disabled={readOnly} onChange={(e) => set({ use: e.target.checked ? 'block' : '' })} /> {t('sermonPage.edit.block')}</label>
+    </div>
+  );
+}
+
 const SOURCES: readonly string[] = ['work', 'quote'];
 const TEXTS: readonly string[] = ['text'];
 
@@ -237,6 +277,8 @@ export function MaterialsEditor({ desk, data, set, commit, readOnly }: { desk: S
               <div className="sm-item-line">
                 <Choice value={kind} options={MATERIAL_KINDS} label={t('sermons.material.kind')} readOnly={readOnly} onChange={(v) => list.change(i, { kind: v })} />
                 <input value={str(m, 'label')} disabled={readOnly} placeholder={file?.name ?? t('sermons.material.label')} aria-label={t('sermons.material.label')} onChange={(e) => list.change(i, { label: e.target.value })} />
+                {/* 2026-12-23 — what it is for the day („Na ten dzień"); an own word stays as written */}
+                <Choice value={str(m, 'role')} options={withOwn(COMPANION_ROLES, str(m, 'role'))} label={t('sermonPage.edit.role')} readOnly={readOnly} onChange={(v) => list.change(i, { role: v })} />
               </div>
               {(kind === 'source' || kind === 'text') && (
                 <RefPicker store={desk.store} kinds={kind === 'source' ? SOURCES : TEXTS} value={ids(m, 'ref')} multiple={false} busy={readOnly} canMake={false} onChange={(next) => list.change(i, { ref: next[0] ?? '' })} />

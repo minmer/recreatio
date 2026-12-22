@@ -33,6 +33,7 @@
   ],
   "trials": [
     { "name": { "en": "A statement inserted goes back with undo", "de": "Eine eingefügte Anweisung geht mit Rückgängig zurück", "pl": "Wstawiona instrukcja wraca przy cofnięciu" },
-      "on": "program", "do": [{ "tool": "block" }], "undo": true }
+      "on": "program", "kits": ["program-base"], "do": [{ "tool": "block", "choose": { "what": "program-base#wait" } }],
+      "expect": "lines == 3 && uses('wait') == 1", "undo": true }
   ]
 }

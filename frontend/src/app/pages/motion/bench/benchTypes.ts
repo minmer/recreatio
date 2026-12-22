@@ -294,6 +294,10 @@ export interface ObjectViewProps {
   /** 2026-12-22 (TEXT, WB-TEXT-9) — the object's own gesture asks for a zoom level (two fingers, Ctrl+wheel, a key): the bench keeps
    *  it as for its ± buttons (`setZoom`). Without it the view keeps its own level until the bench's changes. */
   readonly onZoom?: (level: 0 | 1 | 2) => void;
+  /** 2026-12-22 (FRAME, WB-FRAME-11) — a choice the object's own view offers on one of its things (a value place of a program line):
+   *  the bench selects `at`, asks the tool's `ask` in its one ask row and runs the tool with the kits' runner — ONE entry of undo.
+   *  The tool is the object's, never stored or offered in the toolbox. Optional. */
+  readonly onAsk?: (at: Address, tool: ToolSpec) => void;
   /** The size of the place the object has, in px (never the window). */
   readonly size: { readonly width: number; readonly height: number };
 }
@@ -335,6 +339,9 @@ export interface BenchObject {
   load(state: unknown): void;
   /** Does it run in time (run/pause in its header)? */
   readonly runs: boolean;
+  /** 2026-12-22 (FRAME, WB-FRAME-12) — does it run NOW (a run that ends by itself shows ▶ again; a run a tool started shows ⏸)?
+   *  Optional: without it the header shows what its own button did last. */
+  running?(): boolean;
   subscribe(listener: () => void): () => void;
   /** Its view on the bench. It fills `size`, scrolls and zooms by itself. */
   readonly View: ComponentType<ObjectViewProps>;

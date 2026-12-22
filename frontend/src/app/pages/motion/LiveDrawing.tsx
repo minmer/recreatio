@@ -67,7 +67,8 @@ import { SceneInspector } from './scene/SceneInspector';
 import { PartCard } from './scene/PartCard';
 import { readMine, useBench, writeMine } from './scene/benchContext';
 import { heldOf, partnerAt, placeAt, type Held, type SceneTool } from './scene/tools';
-import { applyStepClasses, cameraAt, stepsAround, thingBox } from './scene/steps';
+import { applyStepClasses, cameraAt, stepsAround, thingBox, wayStepsOf } from './scene/steps';
+import { appearsAt, levelAt, type WaySpec } from './scene/sceneLook';
 import { ease, flightMs, lastCamera, lerpBox, rememberCamera, sameBox, type Box } from './scene/camera';
 import { placeCard } from './scene/task';
 import { TextLab } from './text/TextLab';
@@ -159,9 +160,32 @@ export interface LiveDrawingProps {
   readonly program?: Program | null;
   /** 2026-12-22 (WB-SCENE) — an object of the new workbench: the canvas only, the hand decides what a tap means. */
   readonly object?: SceneObjectMode | null;
+  /*
+   * 2026-12-23 — A HOST ABOVE A SCENE (a board, `scriptorium/sermons/board/boardScene.ts`): all optional, without them nothing changes.
+   */
+  /** The viewer zooms and pans without a workbench: pinch, Ctrl+wheel, a finger pans when zoomed in, double tap, the minimap (also `world.roam`). */
+  readonly roam?: boolean;
+  /** The ways drawn (`world.ways` by id, at most two — the first A, the second B); `undefined`/`null`: those with `on`. */
+  readonly ways?: readonly string[] | null;
+  /** A way played as the steps: one step per station, the camera flies from one to the next (`null`: the scene's own steps). */
+  readonly play?: string | null;
+  /** The step shown, set by the host (`null`/`undefined`: the drawing's own ◀ ▶). */
+  readonly step?: number | null;
+  /** The viewer asked for another step (◀ ▶, a station of the played way). */
+  readonly onStep?: (i: number) => void;
+  /** A thing was tapped (`null`: the empty stage). */
+  readonly onThing?: (id: string | null) => void;
+  /** A thing was dragged and let go (or moved by the arrow keys) — where it stands now, in the scene's units; the host keeps it. */
+  readonly onPin?: (id: string, at: { readonly x: number; readonly y: number }) => void;
+  /** A station of a way was tapped (its index in the way). */
+  readonly onStation?: (way: string, index: number) => void;
+  /** Words per thing that become classes `is-tone-<word>` (hi, dim, half, ghost, note, chosen …: `scene.css`). */
+  readonly tones?: Readonly<Record<string, string>> | null;
+  /** Only the canvas: no panel under it (the host has its own). */
+  readonly bare?: boolean;
 }
 
-export function LiveDrawing({ drawing, identity, still = false, className, fixed = null, seed = null, onProgram, onProblems, start = false, locked = false, replay = null, checkOutside = false, onGoal, marks, graded = false, inspectOnly = false, startFrom = null, onWorld, ghost = null, program: given = null, object = null }: LiveDrawingProps) {
+export function LiveDrawing({ drawing, identity, still = false, className, fixed = null, seed = null, onProgram, onProblems, start = false, locked = false, replay = null, checkOutside = false, onGoal, marks, graded = false, inspectOnly = false, startFrom = null, onWorld, ghost = null, program: given = null, object = null, roam = false, ways = null, play = null, step = null, onStep, onThing, onPin, onStation, tones = null, bare = false }: LiveDrawingProps) {
   const goalSaid = useRef(onGoal);
   goalSaid.current = onGoal;
   const svg = useRef<SVGSVGElement | null>(null);
@@ -215,6 +239,9 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   const objectRef = useRef(object);
   objectRef.current = object;
   const objView = useRef<Box | null>(null);
+  /* a part of the object held by the learner's finger: until it is let go the frame is not built anew (it would drop the gesture) */
+  const objHeld = useRef(false);
+  const heldVersion = useRef(0);
   const ownListeners = useRef(new Set<() => void>());
   const listeners = object?.host.listeners ?? ownListeners;
   const marksKey = (marks ?? []).join(' ');
@@ -241,6 +268,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   }, [program, still]);
   /* Der Bau der Welt — ändert er sich (ein Ding mehr, eines weniger), wird das Gerüst neu gebaut. */
   const worldVersion = program.world?.version ?? 0;
+  if (!objHeld.current) heldVersion.current = worldVersion;
   const selected = program.world?.selected ?? null;
   const chosenThing = selected === null ? undefined : program.world?.get(selected);
   const removable = !still && !locked && program.world?.scene != null && chosenThing !== undefined && program.world.canRemove(chosenThing);
@@ -254,7 +282,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   const built = useMemo(
     () => buildDrawing(drawing, program, prefix, still),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [program, prefix, still, worldVersion]
+    [program, prefix, still, heldVersion.current]
   );
 
   useMotionPlan(svg, built.plan, still || reduced, phase);
@@ -654,7 +682,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       sync.world(changed);
       if (changed.has('held')) sync.predict();
       if (changed.has('#world')) sync.marks();
-      if (scene !== null && changed.size > 0) for (const hear of listeners.current) hear();
+      /* (an object of the new workbench being dragged tells nobody until it is let go: the bench must not draw it anew meanwhile) */
+      if (scene !== null && changed.size > 0 && !objHeld.current) for (const hear of listeners.current) hear();
       syncSaid();
       placeCross();
       /* what lies over the parts follows them (while something runs or is dragged: at most every 100 ms) */
@@ -1283,7 +1312,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
           const pad = px(4 + i * 3.5);
           const ring = ringAround(b, pad, 'so-ring', overG, px(7));
           ring.style.setProperty('--so-c', groupColor(g.color));
-          const badge = svgEl('g', { class: 'so-badge', 'data-so-badge': `${part}|${g.id}`, role: 'button', 'aria-label': `${g.name} · ${world.get(part) === undefined ? part : world.title(world.get(part)!)}` }, overG);
+          const badge = svgEl('g', { class: 'so-badge', 'data-so-badge': `${part}|${g.id}`, role: 'button', 'aria-label': tIn(lang, 'scene.object.of', { part: g.name, what: world.get(part) === undefined ? part : world.title(world.get(part)!) }) }, overG);
           badge.style.setProperty('--so-c', groupColor(g.color));
           const r = px(10);
           const cx = b.x - pad + r * 0.4 + i * r * 2.2;
@@ -1304,7 +1333,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
           const back = svgEl('rect', { x: x - px(6), y: b.y - px(4), width: px(10), height: fs * 1.45 * rows.length + px(8), rx: px(6), class: 'so-vals-back' }, g);
           let widest = 0;
           rows.forEach((row, i) => {
-            const el = label(x, b.y + fs * 1.1 + i * fs * 1.45, row.value === '' ? row.label : `${row.label} · ${row.value}`, '', fs, g) as SVGTextElement;
+            const el = label(x, b.y + fs * 1.1 + i * fs * 1.45, row.value === '' ? row.label : tIn(lang, 'scene.object.of', { part: row.label, what: row.value }), '', fs, g) as SVGTextElement;
             widest = Math.max(widest, typeof el.getComputedTextLength === 'function' ? el.getComputedTextLength() : 0);
           });
           back.setAttribute('width', String(round(widest + px(12))));
@@ -1493,7 +1522,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
           const t = g.part === null ? undefined : world?.get(g.part);
           if (o !== null && !o.locked && o.hand === null && o.onDirect !== undefined && t !== undefined && world !== null && world.canDrag(t)) {
             const shot = o.host.snapshot();
-            if (shop?.gestureStart() === true) { g.drag = { shot }; root.querySelector(`[data-thing="${CSS.escape(t.id)}"]`)?.classList.add('is-held'); }
+            if (shop?.gestureStart() === true) { g.drag = { shot }; objHeld.current = true; root.querySelector(`[data-thing="${CSS.escape(t.id)}"]`)?.classList.add('is-held'); }
           }
         }
         if (g.drag !== null && g.part !== null) {
@@ -1585,6 +1614,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       if (g.kind === 'obj') {
         const o = objectRef.current;
         if (g.drag !== null && g.part !== null) {
+          objHeld.current = false;
           root.querySelector(`[data-thing="${CSS.escape(g.part)}"]`)?.classList.remove('is-held');
           markPlace(null);
           const t = world?.get(g.part);
@@ -2006,6 +2036,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       offChange?.();
       overG?.remove();
       camMemory.current = { program, cams: built.cameras.map((c) => ({ shown: c.shown, at: { ...c.at } })) };
+      objHeld.current = false;
       root.removeEventListener('pointerdown', onDown);
       root.removeEventListener('pointermove', onMove);
       root.removeEventListener('pointerup', onUp);
@@ -2129,10 +2160,10 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       const t = program.world?.get(layer.slice(0, dot));
       const m = t === undefined ? undefined : measurablesOf(scene, t).find((x) => x.key === layer.slice(dot + 1));
       if (t === undefined || m === undefined || scene.hasMine(t.id, m.key)) continue;
-      if (scene.addMine({ thing: t.id, key: m.key, label: `${program.world?.title(t) ?? t.id} · ${m.label}` }, m.unit)) changed = true;
+      if (scene.addMine({ thing: t.id, key: m.key, label: tIn(lang, 'scene.object.of', { part: program.world?.title(t) ?? t.id, what: m.label }) }, m.unit)) changed = true;
     }
     if (changed) force();
-  }, [objectMode, objLayers, program, worldVersion]);
+  }, [lang, objectMode, objLayers, program, worldVersion]);
 
   const sized = (drawing.max === null ? undefined : { '--an-max': `${drawing.max}rem` }) as CSSProperties | undefined;
   /* Der Knopf zum Vermuten: in der Werkstatt einer Welt bei den Werkzeugen, sonst vor der Bedienung — nicht, wenn draussen geprüft wird. */

@@ -11,6 +11,11 @@
  * </code>
  *
  * Die Fussnoten zählen über alles hinweg in genau dieser Reihenfolge (`countNotes` vor dem Zeichnen).
+ *
+ * 2026-12-23 — the same four views as the workspace page (Tafla, Transkrypt, Artykuł, Plan; `page/SermonViews.tsx`) without the
+ * author's layers (no notes to improve, no proposals); the picture of its series as header; origin and fiction as one line under
+ * the title. The page holds ONE player (`PlayerBusContext`); the views follow it. The transcript, the plan and the body now live
+ * in the views (each with its own footnotes); the page counts the rest.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -22,14 +27,22 @@ import { parseMarkup, type Block } from '../../library/libraryMarkup';
 import { Blocks, countNotes, MarkupLinks, NoteList, Segs, type MarkupLinkTo, type Notes } from '../../library/markupView';
 import { mediaOf } from '../../library/music';
 import { toast } from '../../ui/dialogs';
-import { dateWords, planOf, secondsOf, timeText } from '../sermon';
+import { dateWords, secondsOf, timeText } from '../sermon';
 import { OpenedEntry } from '../TextArticle';
-import { PlanSection } from '../SermonParts';
+import { flatPlan } from './blocks';
+import { TaflaView } from './board/TaflaView';
 import { litDayName } from './litDay';
+import type { SermonViewKind } from './modes';
+import { deliveryAt, defaultView, pointRows } from './page/pageModel';
+import { usePageBus } from './page/pagePlayer';
+import { ArticleView, deliveryNames, Markup, NowBar, PlanView, PointPanel, TranscriptView, useArticle, ViewTabs } from './page/SermonViews';
+import { TextFactsLine } from './page/TextFacts';
+import { pictureOfText } from './picture';
+import { AccentScope, SeriesPicture } from './pictures/SeriesPicture';
+import { PlayerBusContext } from './playerBus';
 import type { Room, RoomFilter } from './room';
-import { SermonPlayer, tracksOf, usePlayer, type OpenFile } from './SermonPlayer';
-import { aroundOf, audienceLabel, correctionsOf, kindLabel, sameReading, sharedAt, variantName, type Correction, type Sermon, type SharedPart } from './sermonModel';
-import { placeOf, segmentsOf } from './transcript';
+import { SermonPlayer, tracksOf, type OpenFile } from './SermonPlayer';
+import { aroundOf, audienceLabel, correctionsOf, kindLabel, sameReading, sharedAt, variantName, type Sermon, type SharedPart } from './sermonModel';
 
 type MediaRef = NonNullable<ReturnType<typeof mediaOf>>;
 
@@ -49,7 +62,7 @@ const titleOf = (id: string | null | undefined, room: Room): string => (id === n
 /** „6:12" aus einer Adresse oder Sekunden. */
 export const momentOf = (raw: string | null): number | null => (raw === null || raw === '' ? null : /^\d+$/.test(raw) ? Number(raw) : secondsOf(raw));
 
-export function SermonPage({ sermon, room, openFile, ways, prefix, deliveryId = null, startAt = null, heading = 'h2' }: {
+export function SermonPage({ sermon, room, openFile, ways, prefix, deliveryId = null, startAt = null, heading = 'h2', view = null, point = null, onWhere }: {
   sermon: Sermon;
   room: Room;
   openFile: OpenFile;
@@ -58,15 +71,21 @@ export function SermonPage({ sermon, room, openFile, ways, prefix, deliveryId = 
   deliveryId?: string | null;
   startAt?: number | null;
   heading?: 'h1' | 'h2';
+  /** 2026-12-23 — the view and the chosen point, when the page that holds this one keeps them (else kept here). */
+  view?: SermonViewKind | null;
+  point?: string | null;
+  onWhere?: (where: { readonly view: SermonViewKind; readonly point: string | null }) => void;
 }) {
   const t = useT();
   const { look } = room;
   const revision = look.revision ?? 0;
   const d = sermon.text.data;
   const delivery = sermon.deliveries.find((x) => x.id === deliveryId) ?? sermon.main;
-  const said = delivery?.data ?? d;
   const file = useCallback((ref: MediaRef) => openFile(room.fileOf(ref)), [openFile, room]);
-  const player = usePlayer(said);
+  const choose = useCallback((id: string) => ways.delivery(id), [ways]);
+  const pb = usePageBus(sermon.deliveries, delivery?.id ?? null, choose, d);
+  const said = pb.delivery?.data ?? d;
+  const player = pb.player;
   const [time, setTime] = useState<number | null>(startAt);
   const [opened, setOpened] = useState<LibEntry | null>(null);
   useEffect(() => { setOpened(null); }, [sermon.id]);
@@ -80,6 +99,27 @@ export function SermonPage({ sermon, room, openFile, ways, prefix, deliveryId = 
     asked.current = key;
     seekTo(startAt);
   }, [sermon.id, startAt, hosted, seekTo]);
+  const onTime = useCallback((s: number) => { pb.onTime(s); setTime(s); }, [pb]);
+
+  /* 2026-12-23 — the four views on the point ids: the chosen view and point (kept by the holder when it says so). */
+  const [ownView, setOwnView] = useState<SermonViewKind | null>(null);
+  const [ownPoint, setOwnPoint] = useState<string | null>(null);
+  useEffect(() => { setOwnView(null); setOwnPoint(null); }, [sermon.id]);
+  const shown: SermonViewKind = view ?? ownView ?? (startAt !== null ? 'transkrypt' : defaultView(sermon.text, sermon.deliveries));
+  const chosen = point ?? ownPoint;
+  const setView = (v: SermonViewKind) => { setOwnView(v); onWhere?.({ view: v, point: chosen }); };
+  const setPoint = useCallback((p: string | null) => { setOwnPoint(p); onWhere?.({ view: shown, point: p }); }, [onWhere, shown]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const flat = useMemo(() => flatPlan(sermon.text, look, { keepSkipped: true }), [sermon.text, look, revision]);
+  const dels = useMemo(() => { const order = flat.map((p) => p.id); return sermon.deliveries.map((x) => deliveryAt(x, order)); }, [flat, sermon.deliveries]);
+  const rows = useMemo(() => pointRows(flat, dels), [flat, dels]);
+  const rowMap = useMemo(() => new Map(rows.map((r) => [r.point.id, r])), [rows]);
+  const names = useMemo(() => deliveryNames(sermon.deliveries, t), [sermon.deliveries, t]);
+  const art = useArticle(str(d, 'body'), look);
+  const current = dels.find((x) => x.delivery.id === pb.delivery?.id) ?? null;
+  const row = chosen === null ? undefined : rowMap.get(chosen);
+  const picture = pictureOfText(sermon.text, sermon.places, look);
+  const noHref = useCallback(() => null, []);
 
   const shared = useMemo(() => {
     const seen = new Set<string>();
@@ -87,28 +127,25 @@ export function SermonPage({ sermon, room, openFile, ways, prefix, deliveryId = 
   }, [sermon, look]);
   const corrections = useMemo(() => correctionsOf(said), [said]);
 
-  /* EINMAL gelesen: die Fussnoten hängen an genau diesen Bäumen — in der Reihenfolge der Seite. */
-  const parsed = useMemo(() => {
-    const segments = segmentsOf(str(said, 'transcript'));
-    return {
-      segments, transcript: segments.map((s) => parseMarkup(s.text)), konspekt: parseMarkup(str(d, 'konspekt')), corrections: corrections.map((c) => parseMarkup(c.right)),
-      shared: shared.map((s) => ({ part: s, intro: parseMarkup(s.intro), konspekt: parseMarkup(s.konspekt), terms: s.terms.map((x) => parseMarkup(x.says)), materials: s.materials.map((m) => parseMarkup(str(m, 'note'))) })),
-      materials: itemsOf(d, 'materials').map((m) => parseMarkup(str(m, 'note'))),
-      plan: planOf(d).map((point) => ({ point, blocks: parseMarkup(point.text) })), body: parseMarkup(str(d, 'body')), further: parseMarkup(str(d, 'further'))
-    };
-  }, [said, d, corrections, shared]);
+  /* EINMAL gelesen: die Fussnoten hängen an genau diesen Bäumen — in der Reihenfolge der Seite (Transkript, Plan und Treść
+     zählen in ihren Ansichten). */
+  const parsed = useMemo(() => ({
+    konspekt: parseMarkup(str(d, 'konspekt')), corrections: corrections.map((c) => parseMarkup(c.right)),
+    shared: shared.map((s) => ({ part: s, intro: parseMarkup(s.intro), konspekt: parseMarkup(s.konspekt), terms: s.terms.map((x) => parseMarkup(x.says)), materials: s.materials.map((m) => parseMarkup(str(m, 'note'))) })),
+    materials: itemsOf(d, 'materials').map((m) => parseMarkup(str(m, 'note'))),
+    further: parseMarkup(str(d, 'further'))
+  }), [d, corrections, shared]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const notes = useMemo(() => countNotes([
-    ...parsed.transcript, parsed.konspekt, ...parsed.corrections, ...parsed.shared.flatMap((s) => [s.intro, s.konspekt, ...s.terms, ...s.materials]),
-    ...parsed.materials, ...parsed.plan.map((p) => p.blocks), parsed.body, parsed.further
+    parsed.konspekt, ...parsed.corrections, ...parsed.shared.flatMap((s) => [s.intro, s.konspekt, ...s.terms, ...s.materials]),
+    ...parsed.materials, parsed.further
   ], look), [parsed, look, revision]);
   const sources = useMemo(() => {
     const named = [...itemsOf(d, 'materials'), ...shared.flatMap((s) => s.materials)].flatMap((m) => ids(m, 'ref')).map((id) => workBehind(look.get(id), look)).filter((w): w is LibEntry => w !== undefined);
-    return bibliography([...notes.works, ...named], look);
+    return bibliography([...notes.works, ...art.notes.works, ...named], look);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notes, look, d, shared, revision]);
+  }, [notes, art, look, d, shared, revision]);
 
-  const placed = useMemo(() => corrections.map((c) => placeOf(c, parsed.segments)), [corrections, parsed]);
   const canJump = hasRecordingHere(said);
   const seek = canJump ? (seconds: number) => { player.seek(seconds); } : undefined;
   const links = useMemo<MarkupLinkTo>(() => ({ open: (e) => { if (e.kind === 'text' && room.has(e.id)) ways.open(e.id); else setOpened(e); } }), [room, ways]);
@@ -121,38 +158,65 @@ export function SermonPage({ sermon, room, openFile, ways, prefix, deliveryId = 
   const day = sermon.litDay === '' ? '' : litDayName(sermon.litDay, sermon.litTitle);
   const draw = (blocks: readonly Block[], numbered: Notes | null = notes): ReactNode => <Blocks blocks={blocks} look={look} notes={numbered} prefix={prefix} />;
   const summary = str(said, 'summary') || str(d, 'summary');
+  const projectLang = sermon.places.map((p) => str(look.get(p.model.project.id)?.data ?? p.model.project.data, 'lang')).find((x) => x !== '') ?? '';
+  const hasViews = rows.length > 0 || dels.some((x) => x.segments.length > 0) || art.chunks.length > 0;
 
   return (
+    <PlayerBusContext.Provider value={pb.bus}>
     <MarkupLinks.Provider value={links}>
+      <AccentScope at={picture}>
       <article className="lib-article sm-page" data-sermon={sermon.id}>
         <header className="lib-article-head">
+          {picture !== null && <SeriesPicture at={picture} size="header" openFile={file} title={sermon.title} />}
           <PlaceLines sermon={sermon} room={room} ways={ways} />
           <H className="lib-title">{sermon.title || t('common.untitled')}</H>
           {str(d, 'subtitle') !== '' && <p className="lib-subtitle">{str(d, 'subtitle')}</p>}
           <p className="lib-meta">{[str(said, 'date') === '' ? '' : dateWords(str(said, 'date'), t.lang), str(said, 'occasion') || sermon.occasion, str(said, 'place') || sermon.where].filter((x) => x !== '').join(' · ')}</p>
           <Marks sermon={sermon} day={day} ways={ways} />
+          <TextFactsLine data={d} look={look} prefix={`${prefix}f-`} fallbackLang={projectLang} />
           {sermon.deliveries.length > 1 && (
             <label className="sm-which">
               <span>{t('sermons.page.which')}</span>
-              <select value={delivery?.id ?? ''} onChange={(e) => ways.delivery(e.target.value)}>
-                {sermon.deliveries.map((x) => <option key={x.id} value={x.id}>{[str(x.data, 'date') === '' ? t('scriptorium.sermon.noDate') : dateWords(str(x.data, 'date'), t.lang), str(x.data, 'place')].filter(Boolean).join(' · ')}</option>)}
+              <select value={pb.delivery?.id ?? ''} onChange={(e) => ways.delivery(e.target.value)}>
+                {sermon.deliveries.map((x) => <option key={x.id} value={x.id}>{[names.get(x.id) ?? '', str(x.data, 'place')].filter(Boolean).join(' · ')}</option>)}
               </select>
             </label>
           )}
         </header>
 
-        {(canJump || parsed.segments.length > 0) && (
+        {canJump && (
           <section className="sm-said" aria-label={t('sermons.page.said')} data-sermon-part="recording">
-            <SermonPlayer data={said} player={player} openFile={file} onTime={setTime} />
+            <SermonPlayer data={said} player={player} openFile={file} onTime={onTime} onPlaying={pb.onPlaying} />
             {ways.link !== undefined && (
               <p className="sm-links">
                 <button type="button" className="wk-link-btn" onClick={() => copy(null)}>{t('sermons.page.copyLink')}</button>
-                {canJump && time !== null && time > 0 && <button type="button" className="wk-link-btn" onClick={() => copy(Math.floor(time))}>{t('sermons.page.copyMoment', { time: timeText(Math.floor(time)) })}</button>}
+                {time !== null && time > 0 && <button type="button" className="wk-link-btn" onClick={() => copy(Math.floor(time))}>{t('sermons.page.copyMoment', { time: timeText(Math.floor(time)) })}</button>}
               </p>
             )}
-            {parsed.segments.length > 0 && (
-              <Transcript segments={parsed.segments} draw={(i) => draw(parsed.transcript[i]!)} corrections={corrections} placed={placed} right={(i) => draw(parsed.corrections[i]!, null)} now={time} onSeek={seek} t={t} />
-            )}
+          </section>
+        )}
+
+        {hasViews && (
+          <section className="sm-part sm-pg-middle" aria-label={t('sermonPage.views.label')} data-sermon-views="">
+            <ViewTabs view={shown} onView={setView} />
+            <NowBar dels={dels} names={names} rows={rowMap} onPoint={setPoint} />
+            <div className={shown === 'tafla' ? 'sm-pg-view is-tafla' : row === undefined ? 'sm-pg-view' : 'sm-pg-view has-panel'}>
+              <div className="sm-pg-view-main">
+                {shown === 'tafla' ? (
+                  <TaflaView text={sermon.text} look={look} deliveries={sermon.deliveries} point={chosen} onPoint={setPoint} author={false} openFile={file} hrefOf={noHref} />
+                ) : shown === 'transkrypt' ? (
+                  <TranscriptView d={current} rows={rowMap} chosen={chosen} onPoint={setPoint} hit={startAt} look={look} prefix={`${prefix}t-`} empty={<p className="wk-empty">{t('sermonPage.transcript.empty')}</p>} />
+                ) : shown === 'artykul' ? (
+                  <ArticleView art={art} rows={rowMap} dels={dels} chosen={chosen} onPoint={setPoint} look={look} prefix={`${prefix}a-`} empty={<p className="wk-empty">{t('sermonPage.article.emptyPublic')}</p>} />
+                ) : (
+                  <PlanView rows={rows} dels={dels} names={names} chosen={chosen} onPoint={setPoint} drawPoint={(r) => <Markup source={r.point.text} look={look} prefix={`${prefix}p-${r.point.id}-`} />}
+                    empty={<p className="wk-empty">{t('sermonPage.plan.emptyPublic')}</p>} />
+                )}
+              </div>
+              {shown !== 'tafla' && row !== undefined && (
+                <PointPanel row={row} dels={dels} names={names} art={art} notes={null} block={null} onClose={() => setPoint(null)} />
+              )}
+            </div>
           </section>
         )}
 
@@ -199,14 +263,7 @@ export function SermonPage({ sermon, room, openFile, ways, prefix, deliveryId = 
 
         <Parallels sermon={sermon} room={room} ways={ways} />
 
-        {(parsed.plan.length > 0 || parsed.body.length > 0 || parsed.further.length > 0) && (
-          <details className="sm-part sm-prepared" data-sermon-part="prepared" open={parsed.segments.length === 0 && !canJump}>
-            <summary className="lib-section">{t('sermons.page.prepared')}</summary>
-            {parsed.plan.length > 0 && <PlanSection points={parsed.plan} look={look} notes={notes} prefix={prefix} delivery={null} />}
-            {parsed.body.length > 0 && <div className="lib-body">{draw(parsed.body)}</div>}
-            {parsed.further.length > 0 && <div className="lib-further">{draw(parsed.further)}</div>}
-          </details>
-        )}
+        {parsed.further.length > 0 && <section className="sm-part lib-further" data-sermon-part="further">{draw(parsed.further)}</section>}
 
         {opened !== null && <OpenedEntry entry={opened} look={look} prefix={`${prefix}op-`} onClose={() => setOpened(null)} />}
         <NoteList notes={notes} prefix={prefix} />
@@ -222,7 +279,9 @@ export function SermonPage({ sermon, room, openFile, ways, prefix, deliveryId = 
         )}
         <MoveBar sermon={sermon} room={room} ways={ways} />
       </article>
+      </AccentScope>
     </MarkupLinks.Provider>
+    </PlayerBusContext.Provider>
   );
 }
 
@@ -257,53 +316,6 @@ function Marks({ sermon, day, ways }: { sermon: Sermon; day: string; ways: Sermo
       {sermon.kinds.map((k) => mark(`k-${k}`, kindLabel(k), { kind: k }))}
       {sermon.audience.map((k) => mark(`a-${k}`, audienceLabel(k), { audience: k }))}
       {sermon.topics.map((k) => mark(`t-${k}`, k, { topic: k.toLowerCase() }))}
-    </div>
-  );
-}
-
-/* -- Transkript -------------------------------------------------------------------------------------------- */
-
-function Transcript({ segments, draw, corrections, placed, right, now, onSeek, t }: {
-  segments: readonly { readonly at: number | null }[];
-  draw: (i: number) => ReactNode;
-  corrections: readonly Correction[];
-  placed: readonly (number | null)[];
-  right: (i: number) => ReactNode;
-  now: number | null;
-  onSeek?: (seconds: number) => void;
-  t: T;
-}) {
-  const box = useRef<HTMLDivElement | null>(null);
-  let current = -1;
-  if (now !== null) segments.forEach((s, i) => { if (s.at !== null && s.at <= now) current = i; });
-  /* Der Absatz, der gerade klingt, bleibt im Fenster des Transkripts — die Seite selbst bewegt sich nie. */
-  useEffect(() => {
-    const el = box.current;
-    const row = el?.querySelector<HTMLElement>('[data-now]');
-    if (el === null || row === null || row === undefined) return;
-    if (row.offsetTop < el.scrollTop || row.offsetTop + row.offsetHeight > el.scrollTop + el.clientHeight) el.scrollTo({ top: Math.max(0, row.offsetTop - 24), behavior: 'smooth' });
-  }, [current]);
-  return (
-    <div className="sm-transcript" data-sermon-part="transcript">
-      <h3 className="lib-section">{t('sermons.page.transcript')}</h3>
-      <div className="sm-transcript-box lib-body" ref={box} tabIndex={0} role="region" aria-label={t('sermons.page.transcript')}>
-        {segments.map((s, i) => (
-          <div key={i} className={i === current ? 'sm-seg is-now' : 'sm-seg'} {...(i === current ? { 'data-now': '' } : {})}>
-            {s.at !== null && (onSeek === undefined ? <span className="lib-mark-time">{timeText(s.at)}</span>
-              : <button type="button" className="lib-mark-time" onClick={() => onSeek(s.at!)} aria-label={t('scriptorium.sermon.playFrom', { time: timeText(s.at) })}>{timeText(s.at)}</button>)}
-            <div className="sm-seg-text">
-              {draw(i)}
-              {corrections.map((c, j) => placed[j] === i && (
-                <aside key={c.id} className="sm-fix" data-sermon-fix={c.id}>
-                  <span className="sm-correction-kind">{t('sermons.page.correction')}</span>
-                  {c.was !== '' && <p className="sm-was">{c.was}</p>}
-                  <div className="sm-right">{right(j)}</div>
-                </aside>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }

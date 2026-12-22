@@ -24,12 +24,12 @@ import { runScriptoriumImport } from '../work/workImport';
 import { EntityPick } from '../work/EntityPick';
 import { EMPTY_KNOWLEDGE } from '../work/workKnowledge';
 import { WritingArea } from '../WritingTools';
-import { CorrectionsEditor, DayFields, MaterialsEditor, ParallelsEditor, Part, RecordingsEditor, TagFields } from './SermonEditors';
+import { CorrectionsEditor, DayFields, MaterialsEditor, ParallelsEditor, Part, RecordingsEditor, TagFields, TextFactsFields } from './SermonEditors';
 import { checkedPatch, uncheckedCount } from './proposals';
 import { sermonPrompt } from './prompt';
 import { sharedAt, positionOf, type Sermon } from './sermonModel';
 import { SermonPlayer, usePlayer, type OpenFile } from './SermonPlayer';
-import { sermonsPath } from './modes';
+import { sermonPath, sermonsPath } from './modes';
 import { segmentsOf, transcriptFrom } from './transcript';
 import type { SermonDesk } from './useSermonDesk';
 
@@ -69,6 +69,7 @@ function Describe({ desk, sermon, deliveryId, onDelivery }: { desk: SermonDesk; 
     <div className="sm-describe" data-sermon-describe={sermon.id}>
       <header className="sm-describe-head">
         <label className="wk-field"><span>{t('common.title')}</span><input className="lib-title-input" value={str(text.data, 'title')} disabled={readOnly} onChange={(e) => text.set({ title: e.target.value })} /></label>
+        <p className="sm-links"><a className="wk-link" href={sermonPath(library.libraryId, sermon.id)}>{t('sermonPage.edit.openPage')}</a></p>
         <p className="lib-meta" role="status">{text.status}{hasSaid && said.status !== text.status ? ` · ${said.status}` : ''}</p>
         {(text.failed ?? said.failed) !== null && <p className="wk-error">{text.failed ?? said.failed}</p>}
         {(text.state === 'stale' || said.state === 'stale') && <p><button type="button" className="wk-btn" onClick={() => { if (text.state === 'stale') text.reloadTheirs(); if (said.state === 'stale') said.reloadTheirs(); }}>{t('scriptorium.editor.loadTheirs')}</button></p>}
@@ -100,6 +101,7 @@ function Describe({ desk, sermon, deliveryId, onDelivery }: { desk: SermonDesk; 
                   <label className="wk-field"><span>{t('common.date')}</span><input type="date" value={str(said.data, 'date')} disabled={readOnly} onChange={(e) => said.set({ date: e.target.value })} /></label>
                   <label className="wk-field"><span>{t('sermons.fields.place')}</span><input value={str(said.data, 'place')} disabled={readOnly} onChange={(e) => said.set({ place: e.target.value })} /></label>
                   <label className="wk-field"><span>{t('sermons.fields.occasion')}</span><input value={str(said.data, 'occasion')} disabled={readOnly} onChange={(e) => said.set({ occasion: e.target.value })} /></label>
+                  <label className="wk-field"><span>{t('sermonPage.edit.lang')}</span><input value={str(said.data, 'lang')} disabled={readOnly} placeholder={t('sermonPage.edit.deliveryLangPlaceholder')} onChange={(e) => said.set({ lang: e.target.value.trim().toLowerCase() })} /></label>
                 </div>
                 <details className="wk-fold" open={itemsOf(said.data, 'recordings').length === 0 && str(said.data, 'audio') === '' && str(said.data, 'video') === ''}>
                   <summary>{t('sermons.describe.files')}</summary>
@@ -132,6 +134,9 @@ function Describe({ desk, sermon, deliveryId, onDelivery }: { desk: SermonDesk; 
             <label className="wk-field"><span>{t('sermons.fields.readings')}</span><input value={str(text.data, 'readings')} disabled={readOnly} placeholder={t('sermons.readings.placeholder')} onChange={(e) => text.set({ readings: e.target.value })} /></label>
             <TagFields desk={desk} data={text.data} set={text.set} readOnly={readOnly} />
             <AboutField desk={desk} data={text.data} set={text.set} readOnly={readOnly} />
+          </Part>
+          <Part title={t('sermonPage.edit.facts')} kind="text" data={text.data} set={text.set} fields={['origin', 'source', 'fiction', 'fictionNote', 'lang']} readOnly={readOnly}>
+            <TextFactsFields data={text.data} set={text.set} readOnly={readOnly} store={store} />
           </Part>
           <section className="sm-edit" data-sermon-edit="materials">
             <h3 className="sm-edit-title">{t('sermons.page.materials')}</h3>

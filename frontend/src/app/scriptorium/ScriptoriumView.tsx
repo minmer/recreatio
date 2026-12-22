@@ -49,9 +49,10 @@ import { runScriptoriumImport } from './work/workImport';
 import type { ScriptoriumImportPlan } from './scriptoriumJson';
 import { useLens } from './lens';
 import { deliveriesOf } from './sermon';
-import { SERMON_TAB } from './sermons/modes';
+import { SERMON_TAB, sermonPath } from './sermons/modes';
+import { SeriesList } from './sermons/home/SeriesNote';
 import { SermonsView } from './sermons/SermonsView';
-import { sermonsIn } from './sermons/sermonModel';
+import { sermonsIn, structuresOf } from './sermons/sermonModel';
 import { WritingEditor } from './WritingEditor';
 import { stepText } from './work/GuideBar';
 import { NewWork } from './work/NewWork';
@@ -243,10 +244,12 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
   const tab = sermons ? SERMON_TAB : first === 'ustawienia' || first === 'json' || first === 'stare' ? first : (TABS.find((one) => one.slug === first)?.slug ?? 'projekty');
   const old = oldEntriesOf(store, knownKind).length;
   const here = (...rest: string[]) => viewPath('scriptorium', library.libraryId, ...rest);
+  /* 2026-12-23 — sermon series are not books: they are counted under Kazania (Cykle), not under the works. */
+  const seriesCount = structuresOf(store).length;
   const tabLink = (one: (typeof TABS)[number]) => (
     <a key={one.slug} className={one.slug === tab ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here(one.slug)}>
       {one.slug === 'projekty' ? t('workOverview.home.works') : one.slug === 'teksty' ? t('workOverview.home.texts') : kindOf(one.kind)!.plural}
-      {' '}<span className="lib-count">{one.slug === 'teksty' ? looseTexts(store.all()).length : store.ofKind(one.kind).length}</span>
+      {' '}<span className="lib-count">{one.slug === 'teksty' ? looseTexts(store.all()).length : one.slug === 'projekty' ? store.ofKind(one.kind).length - seriesCount : store.ofKind(one.kind).length}</span>
     </a>
   );
 
@@ -283,10 +286,14 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
 export function WorksList({ store, library }: { store: LibraryStore; library: OpenLibrary }) {
   const t = useT();
   const revision = store.revision;
-  const rows = useMemo(() => store.ofKind('project').map((p) => workSummary(p, store))
+  /* 2026-12-23 — sermon series (retreat, Roraty, a series) are not books: no "accepted x of y", no "written x of y units"; they
+   * stand below with what they hold and open on their page in Kazania → Cykle. */
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const series = useMemo(() => new Set(structuresOf(store).map((m) => m.project.id)), [store, revision]);
+  const rows = useMemo(() => store.ofKind('project').filter((p) => !series.has(p.id)).map((p) => workSummary(p, store))
     .sort((a, b) => b.lastAt.localeCompare(a.lastAt) || store.title(a.project).localeCompare(store.title(b.project), t.locale)),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [store, revision]);
+  [store, revision, series]);
   const at = (one: WorkSummary, ...rest: string[]) => viewPath('scriptorium', library.libraryId, one.project.id, ...rest);
   return (
     <>
@@ -315,6 +322,7 @@ export function WorksList({ store, library }: { store: LibraryStore; library: Op
           ))}
         </ul>
       )}
+      <SeriesList store={store} libraryId={library.libraryId} />
     </>
   );
 }
@@ -366,6 +374,11 @@ function KindList({ store, library, kind }: { store: LibraryStore; library: Open
   if (kind === 'text' && type !== '') list = list.filter((one) => (type === '-' ? ids(one.data, 'textType').length === 0 : ids(one.data, 'textType').includes(type)));
   list = [...list].sort((a, b) => def.sort(b, store).localeCompare(def.sort(a, store), t.locale) * (kind === 'text' || kind === 'delivery' ? 1 : -1));
   const add = viewPath('scriptorium', library.libraryId, 'nowy', kind, kind === 'text' && type !== '' && type !== '-' ? `textType=${type}` : '');
+  /* 2026-12-23 — a delivery of a sermon opens on its sermon, with this delivery chosen (one row per delivery, its sermon once). */
+  const rowHref = (entry: Entry): string => {
+    const text = kind === 'delivery' && str(entry.data, 'classArea') === '' ? ids(entry.data, 'texts')[0] : undefined;
+    return text !== undefined && store.get(text) !== undefined ? sermonPath(library.libraryId, text, null, null, entry.id) : viewPath('scriptorium', library.libraryId, entry.id);
+  };
 
   return (
     <>
@@ -392,7 +405,7 @@ function KindList({ store, library, kind }: { store: LibraryStore; library: Open
           {list.map((entry) => (
             <li key={entry.id} className={library.writes ? 'has-pick' : undefined}>
               {library.writes && <PickBox checked={picked.has(entry.id)} label={store.title(entry)} onToggle={() => toggle(entry.id)} />}
-              <a className="lib-row" href={viewPath('scriptorium', library.libraryId, entry.id)}>
+              <a className="lib-row" href={rowHref(entry)}>
                 <span className="lib-row-title">{store.title(entry)}</span>
                 <span className="lib-row-meta">{metaOf(entry, store, t)}</span>
               </a>

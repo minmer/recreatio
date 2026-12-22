@@ -11,6 +11,7 @@ import type { SaveInput, LibraryStore } from '../../library/libraryStore';
 import { mediaOf } from '../../library/music';
 import { PUBLICATION_KIND } from '../../library/libraryKinds';
 import { publicationData, type Publication, type PublishPlan } from './publish';
+import { mayPublish } from './textFacts';
 
 type MediaRef = NonNullable<ReturnType<typeof mediaOf>>;
 
@@ -19,6 +20,8 @@ export async function runPublish(plan: PublishPlan, source: LibraryStore, target
   const dropped: string[] = [];
   const inputs: SaveInput[] = [];
   const at = new Date().toISOString();
+  /* 2026-12-23 — the last guard: someone else's text kept for reference (`origin: quoted`) never leaves, whatever built the plan. */
+  if (plan.drafts.some((d) => 'text' in d.content && !mayPublish(d.content.text.data))) throw new WorkspaceError(t('sermonArchive.publish.quoted'));
   try {
     for (const draft of plan.drafts) {
       const had = new Map((publications.get(draft.source)?.files ?? []).map((f) => [f.from, f.file]));

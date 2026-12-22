@@ -655,5 +655,17 @@
   "corrected": {
     "names": "Question {n}: the answer came late and has been counted — {names}.",
     "mine": "Question {n}: your answer has arrived and been counted."
+  },
+  "rejoin": {
+    "button": "Reconnect (QR)",
+    "buttonFor": "QR for {name}",
+    "hint": "A QR code only for {name}: another device continues as {name}, with the points so far.",
+    "title": "Back in the game: {name}",
+    "says": "Scan this with the new device — it continues at once as {name}, with all points so far, without typing a name. The code works once and for {minutes} minutes.",
+    "again": "New QR (this one stops working)",
+    "making": "Preparing the QR code…",
+    "back": "{name} is back in the game.",
+    "joining": "You continue as {name}…",
+    "lost": "This QR code has already been used or is too old. Join with your name — the host can connect you to your points."
   }
 }

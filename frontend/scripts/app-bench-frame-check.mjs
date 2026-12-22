@@ -113,7 +113,7 @@ try {
     await page.setViewport({ width: size[0], height: size[1], mobile: size[0] < 900 });
     await page.navigate(url(params));
     await page.evaluate(HELPERS);
-    await page.evaluate('new Promise((r) => { const go = () => (document.querySelector(".bn-box") && window.__bench ? r() : setTimeout(go, 30)); go(); })');
+    await page.evaluate('new Promise((r, no) => { const end = Date.now() + 20000; const go = () => (document.querySelector(".bn-box") && window.__bench ? r() : Date.now() > end ? no(new Error("the bench did not appear")) : setTimeout(go, 30)); go(); })');
     await page.evaluate('__h.frame()');
   };
   const ev = (src) => page.evaluate(`(async () => { const h = __h; const B = () => window.__bench; ${src} })()`);
@@ -192,6 +192,9 @@ try {
           const r = b.getBoundingClientRect(); if (r.width < 43.5 || r.height < 43.5) small.push((b.dataset ? Object.keys(b.dataset).join(',') : '') + ' ' + Math.round(r.width) + '×' + Math.round(r.height)); } };
         check();
         for (const c of h.qa('.bn-cat')) { if (!h.vis(c)) continue; await h.click(c); check(); await h.click(c); }
+        const name = h.q('.bn-name-word'); if (name.scrollWidth > name.clientWidth + 1) cut.push('name ' + name.textContent);
+        const cycle = h.q('[data-bn-zoom-cycle]');
+        if (cycle) { const seen = []; for (let i = 0; i < 3; i += 1) { await h.click(cycle); seen.push(B().viewOf(B().shown[0]).zoom); } if (seen.join() !== '2,0,1') cut.push('zoom steps ' + seen.join()); }
         return { cut, small: [...new Set(small)], n: h.qa('.bn-cat').length };`);
       ok(r.n >= 3 && r.cut.length === 0, `T11 360 ${lang} ${kit}: ${r.n} category words fit ${r.cut.join(', ')}`);
       ok(r.small.length === 0, `T11 360 ${lang} ${kit}: every target ≥ 44 px ${r.small.join('; ')}`);
@@ -396,6 +399,134 @@ try {
     ok(r !== null && r.typing && r.fieldAbove, `F7 the keyboard does not cover the field (${JSON.stringify(r)})`);
     ok(r !== null && r.objectSeen >= 120, `F7 the object stays visible above the keyboard (${r && Math.round(r.objectSeen)} px)`);
     await shot('pl-390x844-keyboard');
+  }
+
+  /* ---- T4: each category brings back its last tool; "recently used" in a deep tray ---- */
+  await open({ lang: 'en', kit: 'foreign' }, [390, 844]);
+  {
+    const r = await ev(`await h.click('[data-bn-cat="sew"]'); await h.click('[data-bn-entry$="#sew"]');
+      await h.click(h.word(1)); await h.click(h.word(3));
+      const linked = window.__objects[0].links.length;
+      await h.click('[data-bn-cat="look"]'); await h.click('[data-bn-entry$="#look"]');
+      const look = B().hand.held && B().hand.held.tool;
+      await h.click('[data-bn-cat="sew"]');
+      const back = B().hand.held && B().hand.held.tool;
+      const recent = !!h.q('[data-bn-recent] [data-bn-entry$="#sew"]');
+      return { linked, look, back, recent };`);
+    ok(r.linked === 1, `T7 a tool with a second thing connects two words (${r.linked})`);
+    ok(String(r.look).endsWith('#look') && String(r.back).endsWith('#sew'), `T4 a category brings back its last tool (${r.look} → ${r.back})`);
+    ok(r.recent, 'T4 "recently used" stands in front of a deep tray');
+  }
+
+  /* ---- T7, T8: thing first — the touched mark's options from its kind, in the properties; one undo ---- */
+  await open({ lang: 'en', kit: 'text' }, [390, 844]);
+  {
+    const r = await ev(`B().changeGroups((g) => g.add('bench-base#group', 'One')); await h.frame();
+      await h.click('[data-bn-cat="group"]'); await h.click(h.qa('[data-bn-entry]').find((e) => e.querySelector('.bn-swatch')));
+      await h.click(h.word(4));
+      await h.key('Escape'); await h.key('Escape');
+      const members = () => window.__objects[0].members().length;
+      const before = members();
+      await h.click(h.word(4));
+      const chip = !!h.q('[data-bn-props-chip]');
+      await h.click('[data-bn-props-chip]');
+      const options = h.qa('[data-bn-option]').map((e) => e.dataset.bnOption);
+      let remove = h.qa('[data-bn-option]').find((e) => e.dataset.bnOption.endsWith('#remove'));
+      if (!remove && h.q('[data-bn-more-options]')) { await h.click('[data-bn-more-options]'); remove = h.qa('[data-bn-option]').find((e) => e.dataset.bnOption.endsWith('#remove')); }
+      if (remove) await h.click(remove);
+      const after = members();
+      await h.click('[data-bn-undo]');
+      return { before, chip, options, after, undone: members() };`);
+    ok(r.before === 1 && r.chip && r.options.length >= 2, `T8 a touched mark shows its options in the properties (${r.options.join(', ')})`);
+    ok(r.after === 0 && r.undone === 1, `T7 thing first: an option runs on the touched thing, one undo takes it back (${r.after}, ${r.undone})`);
+  }
+
+  /* ---- the real program object (package PROGRAM): run/pause in its header, a value place asked through the bench (one undo),
+   *      its snapshot kept with the bench and laid on it again ---- */
+  await open({ lang: 'pl', kit: 'program' }, [390, 844]);
+  {
+    const r = await ev(`
+      const p = window.__objects[0];
+      await p.settled();
+      const out = {};
+      const run = h.q('[data-bn-run="program"]');
+      out.run = !!run;
+      if (run) {
+        await h.click(run); out.playing = p.playback().playing; out.pressed = h.q('[data-bn-run="program"]').getAttribute('aria-pressed');
+        await h.click('[data-bn-run="program"]'); out.paused = !p.playback().playing; out.pressedAfter = h.q('[data-bn-run="program"]').getAttribute('aria-pressed');
+      }
+      /* a tool in the hand stays there while the object asks */
+      await h.click('[data-bn-cat="' + B().kits.toolbox.categories[0].id + '"]');
+      const take = h.qa('.bn-tray-list [data-bn-entry]').find((e) => e.getAttribute('aria-disabled') !== 'true' && !e.dataset.bnEntry.startsWith('group:'));
+      if (take) await h.click(take);
+      const heldBefore = B().hand.held && B().hand.held.tool;
+      const s2 = () => p.state().lines.find((l) => l.id === 'l2').v.s;
+      out.start = s2();
+      B().onAsk({ object: 'program', at: { line: 'l2' } }, { id: 'place:s', label: 'Sekundy', icon: 'clock', on: [], with: null, when: null, why: '', keep: false, say: '', kit: '',
+        ask: [{ name: 'v', label: 'Sekundy', number: true, unit: 's', min: 0, max: 600, step: 0.5, value: s2() }], do: [{ set: { 'a.s': 'v' } }] });
+      await h.frame();
+      out.askOpen = !!h.q('[data-bn-ask]') && h.panels() === 1;
+      out.shownValue = h.q('[data-bn-number]') && h.q('[data-bn-number]').value;
+      await h.click('[data-bn-more]');
+      await h.click('[data-bn-number-ok]');
+      out.after = s2(); out.askClosed = !h.q('[data-bn-ask]'); out.canUndo = B().canUndo;
+      out.heldKept = (B().hand.held && B().hand.held.tool) === heldBefore; out.heldBefore = heldBefore;
+      out.recent = B().hand.recent.some((x) => x.tool.startsWith('ask:'));
+      out.stored = !!window.__stored && JSON.stringify(window.__stored.objects.program) === JSON.stringify(p.snapshot());
+      const kept = JSON.parse(JSON.stringify(window.__stored));
+      await h.click('[data-bn-undo]'); out.undone = s2();
+      await h.click('[data-bn-redo]'); out.redone = s2();
+      p.load(null); await h.frame(); out.forgot = s2();
+      const state = window.__readBenchState(kept, kept.sign, 'program');
+      window.__restore(state); await h.frame(); await h.frame();
+      out.restored = s2();
+      return out;`);
+    ok(r.run && r.playing === true && r.pressed === 'true' && r.paused && r.pressedAfter === 'false', `P2 a program that runs has run/pause in its header (${JSON.stringify([r.playing, r.pressed, r.paused, r.pressedAfter])})`);
+    ok(r.askOpen && r.shownValue !== null && String(r.shownValue).startsWith(String(r.start).replace('.', ',')), `P4 a value place is asked in the bench's one ask row, starting at its value ("${r.shownValue}" for ${r.start})`);
+    ok(r.after === r.start + 0.5 && r.askClosed && r.canUndo, `P4 the answer is set by the runner (${r.start} → ${r.after})`);
+    ok(r.undone === r.start && r.redone === r.after, `T10 one undo of the bench takes the asked value back (${r.undone}), redo again (${r.redone})`);
+    ok(r.heldKept && !r.recent && r.heldBefore !== null, 'T5 the tool in the hand stays, and the object\'s own choice never stands in "recently used"');
+    ok(r.stored && r.forgot !== r.after && r.restored === r.after, `Z1 the program's snapshot is kept with the bench (v2) and laid on it again (${r.forgot} → ${r.restored})`);
+    await shot('pl-390x844-program');
+  }
+
+  /* ---- a run that ends by itself shows ▶ again (`running()`) ---- */
+  await open({ lang: 'en', kit: 'scene' }, [390, 844]);
+  {
+    const r = await ev(`await h.click('[data-bn-run="board"]');
+      const on = h.q('[data-bn-run="board"]').getAttribute('aria-pressed');
+      await new Promise((res) => setTimeout(res, 700)); await h.frame();
+      const off = h.q('[data-bn-run="board"]').getAttribute('aria-pressed');
+      await h.click('[data-bn-run="board"]'); const again = h.q('[data-bn-run="board"]').getAttribute('aria-pressed');
+      /* a value asked with an expression over the touched thing (\`a.value\`, as a kit writes it) */
+      await h.click('[data-bn-run="board"]');
+      window.__objects[0].perform({ insert: 'k', at: 'a' }, { k: 'r', a: [{ object: 'board', at: { slot: 0 } }] }); await h.frame();
+      const part = window.__objects[0].parts[0].id;
+      B().onAsk({ object: 'board', at: { part } }, { id: 'value', label: 'Value', icon: 'gauge', on: [], with: null, when: null, why: '', keep: false, say: '', kit: '',
+        ask: [{ name: 'v', label: 'Value', number: true, unit: 'u', min: 0, max: 100, step: 1, value: 'a.value' }], do: [{ set: { 'a.value': 'v' } }] });
+      await h.frame();
+      const shown = h.q('[data-bn-number]') && h.q('[data-bn-number]').value;
+      await h.click('[data-bn-more]'); await h.click('[data-bn-number-ok]');
+      return { on, off, again, shown, value: window.__objects[0].parts[0].value };`);
+    ok(r.on === 'true' && r.off === 'false' && r.again === 'true', `P2 the header follows the object: ⏸ while it runs, ▶ when it stopped by itself (${JSON.stringify([r.on, r.off, r.again])})`);
+    ok(r.shown === '10 u' && r.value === 11, `T8 a number asked starts at the thing's value worked out by the kits (\`a.value\`: "${r.shown}"), + and set: ${r.value}`);
+  }
+
+  /* ---- groups the author prepared stand in the registry from the start; a zoom asked by the object's own gesture ---- */
+  await open({ lang: 'en', kit: 'text', prepared: '1' }, [390, 844]);
+  {
+    const r = await ev(`const g = B().groups.find((x) => x.id === 'cat-people');
+      await h.click('[data-bn-cat="group"]');
+      const entry = !!h.qa('[data-bn-entry]').find((e) => e.textContent.includes(g ? g.name : '???'));
+      if (entry) await h.click(h.qa('[data-bn-entry]').find((e) => e.textContent.includes(g.name)));
+      await h.click(h.word(2));
+      const marked = window.__objects[0].members().some((m) => m.group === 'cat-people');
+      const z0 = B().viewOf('text').zoom;
+      h.q('[data-demo="text"]').dispatchEvent(new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true })); await h.frame();
+      return { prepared: g ? g.prepared === true : false, entry, marked, z0, z1: B().viewOf('text').zoom, undoFirst: B().canUndo };`);
+    ok(r.prepared && r.entry, 'S1 a group the author prepared in the object\'s kit stands in the registry and in the Group tray from the start');
+    ok(r.marked, 'T7 the prepared group marks like any other (its kind unknown to the kits: the first kind of mark)');
+    ok(r.z0 === 1 && r.z1 === 2, `S3 the object's own gesture asks the bench for a zoom level (${r.z0} → ${r.z1})`);
   }
 
   /* ---- 3. the stored state (benchStore.tsx) in node, bundled ---- */

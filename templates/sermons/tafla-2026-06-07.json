@@ -1,0 +1,128 @@
+{
+  "format": "recreatio/scriptorium",
+  "version": 1,
+  "about": "Test case of the board (Tafla, 2026-12-23): one sermon with a plan of 17 points and two deliveries with coverage. The plan words are made up for the test; ids, times and the board are the owner's case of 7 June 2026.",
+  "entries": [
+    {
+      "kind": "text",
+      "id": "01a2981a-dba9-757a-8d1b-b3df00473607",
+      "key": "kazanie-2026-06-07",
+      "data": {
+        "title": "Pozłacani czy ze złota",
+        "date": "2026-06-07",
+        "readings": "Oz 6,3-6; Mt 9,9-13",
+        "kinds": ["sunday"],
+        "audience": ["adults"],
+        "topics": ["świętość", "nawrócenie"],
+        "summary": "Świętość nie jest warstwą na wierzchu, lecz przemianą od środka.",
+        "plan": [
+          { "id": "z1", "text": "Kielich pozłacany i kielich ze złota", "short": "Dwa kielichy" },
+          { "id": "z1a", "text": "Z daleka wyglądają tak samo", "depth": 1, "kind": "example" },
+          { "id": "z2", "text": "Pozłota ściera się przy pierwszym użyciu", "short": "Pozłota się ściera" },
+          { "id": "z2a", "text": "Łaska przenika do głębi", "depth": 1, "short": "Łaska do głębi" },
+          { "id": "z3", "text": "Świadkowie, którzy byli ze złota", "short": "Świadkowie" },
+          { "id": "z3a", "text": "Ich życie było jak kielich na ołtarzu", "depth": 1, "kind": "example" },
+          { "id": "z4", "text": "Miłości chcę, nie ofiary (Oz 6,6)", "kind": "quote", "short": "Ozeasz" },
+          { "id": "z4a", "text": "Ofiara bez miłości jest tylko pozłotą", "depth": 1 },
+          { "id": "z5", "text": "Historia o owocu, który dojrzewa od środka", "kind": "example", "short": "Owoc od środka" },
+          { "id": "z5a", "text": "Asceza, która nie jest celem", "depth": 1 },
+          { "id": "z6", "text": "Świętość w zwykłej pracy", "kind": "quote", "short": "Zwykła praca" },
+          { "id": "z7", "text": "Ćwiczenie na ten tydzień", "kind": "application", "short": "Ćwiczenie" },
+          { "id": "z7a", "text": "Jedna rzecz zrobiona z miłości, nie na pokaz", "depth": 1, "kind": "application" },
+          { "id": "z8", "text": "Powrót do kielicha: ze złota, nie pozłacani", "short": "Powrót do kielicha" },
+          { "id": "z9", "text": "Moje własne wyznanie", "short": "Wyznanie" },
+          { "id": "z10", "text": "Mateusz wstaje od komory celnej", "kind": "quote", "short": "Mateusz wstaje" },
+          { "id": "z11", "text": "Pytanie na wyjście: z czego jestem?", "kind": "question", "short": "Z czego jestem?" }
+        ],
+        "board": {
+          "core": "Świętość, która przenika do głębi — a nie pozłota",
+          "groups": [
+            { "id": "g1", "title": "Obraz", "points": ["z1", "z1a", "z2", "z2a", "z8"] },
+            { "id": "g2", "title": "Świadkowie", "points": ["z3", "z3a"] },
+            { "id": "g3", "title": "Słowo", "points": ["z4", "z4a"] },
+            { "id": "g4", "title": "Ćwiczenie", "points": ["z5", "z5a", "z6", "z7", "z7a"] },
+            { "id": "g5", "title": "Decyzja", "points": ["z9", "z10", "z11"] }
+          ],
+          "links": [
+            { "id": "l1", "from": "z8", "to": "z1", "kind": "returns" },
+            { "id": "l2", "from": "z3a", "to": "z1", "kind": "returns" },
+            { "id": "l3", "from": "z4", "to": "z5", "kind": "answers" },
+            { "id": "l4", "from": "z5", "to": "z4a", "kind": "illustrates" },
+            { "id": "l5", "from": "z7", "to": "z8", "kind": "leads" },
+            { "id": "l6", "from": "z9", "to": "z3", "kind": "returns" }
+          ]
+        },
+        "improve": [
+          { "id": "i1", "kind": "image", "point": "z8", "text": "Pozłota z natury nie przenika metalu — obraz końcowy miesza „pozłacany” i „ze złota”.", "sentence": "Łaska nie jest kolejną warstwą — ona przemienia sam metal, aż jesteśmy ze złota.", "state": "open", "public": false },
+          { "id": "i2", "kind": "add", "point": "z4", "text": "11.00: Ozeasz bez cytatu i bez odpowiedzi na nieporozumienie „to Bóg niczego nie chce”.", "sentence": "Bóg nie chce ofiary bez miłości — ale miłość zawsze coś ofiaruje.", "delivery": "01a2981a-dba9-7124-9f31-2ef88c604b2c", "at": "2:54", "state": "open", "public": false },
+          { "id": "i3", "kind": "unsaid", "point": "z10", "text": "Mateusz wstał od komory celnej — zostawił właśnie pieniądze, czyli to, co trzymało bogatego młodzieńca. W żadnej Mszy nie padło wprost.", "state": "open", "public": false },
+          { "id": "i4", "kind": "order", "point": "z2a", "text": "11.00: „łaska przenika do głębi” dopiero w 6:23 — słuchacz długo nie ma obrazu przeciwnego do pozłoty.", "delivery": "01a2981a-dba9-7124-9f31-2ef88c604b2c", "at": "6:23", "state": "open", "public": false },
+          { "id": "i5", "kind": "slip", "point": "z5a", "text": "11.00: zdanie o ascezie urywa się i powtarza.", "delivery": "01a2981a-dba9-7124-9f31-2ef88c604b2c", "at": "4:44", "state": "open", "public": false },
+          { "id": "i6", "kind": "unclear", "point": "z3", "text": "Nie pada, kim byli beatyfikowani męczennicy salezjańscy — jedno zdanie kontekstu.", "state": "open", "public": false },
+          { "id": "i7", "kind": "add", "point": "z11", "text": "12.30 na końcu: Bóg ma wobec nas cierpliwość — dobra myśl, nie ma jej w planie.", "delivery": "01a2981a-dba9-7163-a63b-78c3ae0129a9", "at": "8:12", "state": "open", "public": false }
+        ]
+      }
+    },
+    {
+      "kind": "delivery",
+      "id": "01a2981a-dba9-7124-9f31-2ef88c604b2c",
+      "data": {
+        "texts": ["@kazanie-2026-06-07"],
+        "date": "2026-06-07",
+        "occasion": "Msza 11.00",
+        "duration": "8:10",
+        "coverage": [
+          { "point": "z1", "state": "said", "at": "0:15" },
+          { "point": "z1a", "state": "said", "at": "0:50" },
+          { "point": "z2", "state": "said", "at": "1:30" },
+          { "point": "z3", "state": "said", "at": "2:05" },
+          { "point": "z3a", "state": "short", "at": "2:30" },
+          { "point": "z4", "state": "short", "at": "2:54" },
+          { "point": "z4a", "state": "said", "at": "3:30" },
+          { "point": "z5", "state": "said", "at": "4:00" },
+          { "point": "z5a", "state": "said", "at": "4:44" },
+          { "point": "z6", "state": "skipped" },
+          { "point": "z7", "state": "said", "at": "5:20" },
+          { "point": "z7a", "state": "said", "at": "5:50" },
+          { "point": "z2a", "state": "said", "at": "6:23" },
+          { "point": "z8", "state": "said", "at": "6:50" },
+          { "point": "z9", "state": "said", "at": "7:10" },
+          { "point": "z10", "state": "short", "at": "7:30" },
+          { "point": "z11", "state": "said", "at": "7:50" }
+        ],
+        "transcript": "[0:15] Kielich na ołtarzu…\n\n[0:50] Z daleka oba błyszczą tak samo…\n\n[1:30] Pozłota ściera się szybko…\n\n[2:05] Świadkowie…\n\n[2:54] Prorok Ozeasz…\n\n[4:00] Opowiem historię o owocu…\n\n[5:20] Ćwiczenie na ten tydzień…\n\n[6:23] Łaska przenika do głębi…\n\n[6:50] Wróćmy do kielicha…\n\n[7:10] Powiem coś o sobie…\n\n[7:50] Z czego jestem?"
+      }
+    },
+    {
+      "kind": "delivery",
+      "id": "01a2981a-dba9-7163-a63b-78c3ae0129a9",
+      "data": {
+        "texts": ["@kazanie-2026-06-07"],
+        "date": "2026-06-07",
+        "occasion": "Msza 12.30",
+        "duration": "8:38",
+        "coverage": [
+          { "point": "z1", "state": "said", "at": "0:15" },
+          { "point": "z1a", "state": "said", "at": "0:45" },
+          { "point": "z2", "state": "said", "at": "1:20" },
+          { "point": "z2a", "state": "said", "at": "1:50" },
+          { "point": "z3", "state": "said", "at": "2:20" },
+          { "point": "z3a", "state": "said", "at": "2:50" },
+          { "point": "z5", "state": "said", "at": "3:15" },
+          { "point": "z5a", "state": "short", "at": "3:50" },
+          { "point": "z6", "state": "said", "at": "4:20" },
+          { "point": "z7", "state": "said", "at": "4:50" },
+          { "point": "z7a", "state": "said", "at": "5:15" },
+          { "point": "z4", "state": "said", "at": "5:40" },
+          { "point": "z4a", "state": "said", "at": "6:10" },
+          { "point": "z8", "state": "said", "at": "6:40" },
+          { "point": "z10", "state": "said", "at": "7:05" },
+          { "point": "z9", "state": "said", "at": "7:35" },
+          { "point": "z11", "state": "said", "at": "8:00" }
+        ],
+        "added": [{ "text": "Bóg ma wobec nas cierpliwość.", "at": "8:12", "after": "z11" }],
+        "transcript": "[0:15] Kielich na ołtarzu…\n\n[1:50] Łaska przenika do głębi…\n\n[3:15] Opowiem historię o owocu…\n\n[4:20] Świętość w zwykłej pracy…\n\n[5:40] Prorok Ozeasz…\n\n[6:40] Wróćmy do kielicha…\n\n[7:05] Mateusz wstaje…\n\n[7:35] Powiem coś o sobie…\n\n[8:12] Bóg ma wobec nas cierpliwość."
+      }
+    }
+  ]
+}

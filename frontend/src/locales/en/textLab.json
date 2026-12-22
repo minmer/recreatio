@@ -79,9 +79,6 @@
     "nothingHere": "Nothing marked in this verse yet.",
     "noGroup": "Without a group",
     "follow": "Go to the other end of link {n}",
-    "found": "{at} of {count}",
-    "foundPrev": "Previous place found",
-    "foundNext": "Next place found",
     "armed": "Now tap the word where this end should go.",
     "toVerse": "Read from {loc}"
   }

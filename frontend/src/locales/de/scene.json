@@ -178,6 +178,9 @@
     "point": "Stelle",
     "mark": "{part} in einer Gruppe",
     "readouts": "Messwerte",
-    "scopes": "Diagramme"
+    "scopes": "Diagramme",
+    "of": "{part} · {what}",
+    "nth": "{kind} {n}",
+    "at": "{kind} {place}"
   }
 }

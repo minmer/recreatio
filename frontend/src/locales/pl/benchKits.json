@@ -107,7 +107,9 @@
     "badExpect": "nie da się odczytać oczekiwania: {error}",
     "expectMissed": "to nie wyszło: {expect}",
     "noScene": "nie udało się zbudować sceny.",
-    "labBroken": "rozwiązanie już nie osiąga celu."
+    "labBroken": "rozwiązanie już nie osiąga celu.",
+    "noRuns": "przebiegów zestawu rodzaju \"{kind}\" nie da się tu uruchomić.",
+    "unknownKit": "próba czyta zestaw {name}, którego nie ma w tym świecie."
   },
   "dialog": {
     "title": "Zestawy stołu roboczego, wypróbowane",

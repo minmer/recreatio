@@ -19,7 +19,10 @@ import { bibliography, citeSegs, newCiteState, originOf, personShort, refLabel, 
 import { typeLines } from './textTypes';
 import { ids, isSource, markupsOf, outline, ownTitle, refTarget, str, textTypeName, type LibEntry, type Lookup } from '../library/libraryKinds';
 import { parseInline, parseMarkup, walkBlocks, type Block, type Inline } from '../library/libraryMarkup';
-import { planOf, type PlanPoint } from './sermon';
+import { type PlanPoint } from './sermon';
+import { flatPlan } from './sermons/blocks';
+import { pictureOfText, readPicture, type Picture, type PictureAt } from './sermons/picture';
+import { placesOf, type SermonLook } from './sermons/sermonModel';
 
 /** Was in LaTeX eine Bedeutung hat, entschärft — und die Typografie, die TeX selbst nicht errät. */
 export function latexEscape(text: string): string {
@@ -112,7 +115,10 @@ export function blocks(list: readonly Block[], ctx: Ctx, depth: 0 | 1): string {
   const out: string[] = [];
   for (const b of list) {
     switch (b.t) {
-      case 'p': out.push(inlines(b.c, ctx)); break;
+      /* 2026-12-23 — a paragraph that is only a point marker (`{point=z3}`) prints nothing. */
+      case 'p': if (b.c.length > 0) out.push(inlines(b.c, ctx)); break;
+      /* 2026-12-23 — an omitted passage: a small framed note with what is left out, why, and where it comes from. */
+      case 'omitted': out.push(omittedLatex(b, ctx, depth)); break;
       case 'h': {
         const level = Math.min(2, (b.level === 2 ? 0 : 1) + depth);
         out.push(`${SECTION[level]}{${inlines(b.c, ctx, true)}}`);
@@ -156,6 +162,70 @@ export function blocks(list: readonly Block[], ctx: Ctx, depth: 0 | 1): string {
     }
   }
   return out.join('\n\n');
+}
+
+/** 2026-12-23 — `::: pominięte {źródło="@…" powód="…"}` printed: label, reason, the description, the source by its name. */
+function omittedLatex(b: Extract<Block, { t: 'omitted' }>, ctx: Ctx, depth: 0 | 1): string {
+  const target = b.source === '' ? undefined : refTarget(ctx.look, b.source);
+  const work = workBehind(target, ctx.look);
+  if (work !== undefined) ctx.works.push(work);
+  const source = b.source !== '' ? latexEscape(target === undefined ? b.source : refLabel(target.id, '', ctx.look)) : latexEscape(b.sourceText);
+  const head = `\\textsc{${latexEscape(t('sermonArchive.omitted.label'))}}${b.reason === '' ? '' : ` --- ${latexEscape(t('sermonArchive.omitted.reason', { reason: b.reason }))}`}`;
+  const inner = blocks(b.c, ctx, depth);
+  return [
+    '\\begin{quote}\\small',
+    `\\noindent ${head}${inner === '' ? '' : `\\par\\noindent ${inner}`}`,
+    source === '' ? '' : `\\par\\noindent\\emph{${latexEscape(t('sermonArchive.omitted.source'))}} ${source}`,
+    '\\end{quote}'
+  ].filter((s) => s !== '').join('\n');
+}
+
+/* -- 2026-12-23: the cover with the series picture ------------------------------------------------------------------------ */
+
+/** The file name the cover expects next to the `.tex` (the package path, else the uploaded name), as plain ASCII. */
+export function coverFileName(p: Picture): string {
+  const raw = p.package !== '' ? (p.package.split('/').pop() ?? '') : p.file?.name ?? '';
+  const ext = (/\.(jpe?g|png|pdf)$/i.exec(raw)?.[0] ?? (p.file?.mime === 'image/png' ? '.png' : '.jpg')).toLowerCase();
+  const base = raw.replace(/\.[^.]+$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[łŁ]/g, 'l')
+    .replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  return `${base || 'okladka'}${ext}`; // i18n-ignore — file name
+}
+
+/**
+ * A COVER: the picture of the series (when its file lies next to the `.tex` — `\IfFileExists`, so the document still compiles
+ * without it), title, subtitle, the structure, author and date; caption and credit small below. `null` picture: `\maketitle`.
+ */
+export function coverLatex(at: PictureAt | null, title: string, subtitle: string, over: string, author: string, date: string): string {
+  if (at === null) return '\\maketitle';
+  const p = at.picture;
+  const file = coverFileName(p);
+  const under = [p.caption, p.credit].filter((s) => s !== '').map(latexEscape).join(' · ');
+  return [
+    `% ${t('sermonArchive.latex.coverFile', { name: file })}`,
+    '\\begin{titlepage}',
+    '\\centering',
+    `\\IfFileExists{${file}}{\\includegraphics[width=\\textwidth,height=0.55\\textheight,keepaspectratio]{${file}}\\par\\vspace{1.5em}}{}`,
+    `{\\Huge\\bfseries ${latexEscape(title)}\\par}`,
+    subtitle === '' ? '' : `\\vspace{0.6em}{\\Large ${latexEscape(subtitle)}\\par}`,
+    over === '' ? '' : `\\vspace{0.6em}{\\large\\emph{${latexEscape(over)}}\\par}`,
+    '\\vfill',
+    author === '' ? '' : `{\\large ${latexEscape(author)}\\par}`,
+    date === '' ? '' : `{${latexEscape(date)}\\par}`,
+    under === '' ? '' : `\\vspace{1em}{\\footnotesize ${under}\\par}`,
+    '\\end{titlepage}'
+  ].filter((s) => s !== '').join('\n');
+}
+
+/** The picture of a structure (project) itself. */
+function projectPicture(project: LibEntry): PictureAt | null {
+  const picture = readPicture(project.data);
+  return picture === null ? null : { picture, owner: project.id, level: 'project' };
+}
+
+/** The picture a text shows (own, its day, its structure) — the places come from the store when it lists its entries. */
+function pictureFor(entry: LibEntry, look: Lookup): PictureAt | null {
+  const places = typeof (look as Partial<SermonLook>).all === 'function' ? placesOf(entry.id, look as SermonLook) : [];
+  return pictureOfText(entry, places, look);
 }
 
 /** Eine Zelle einer Aussage: Text im Zapis, Verweise als ihr Name mit Stelle. */
@@ -202,6 +272,8 @@ export const PREAMBLE = (kind: 'article' | 'book') => [
   `\\usepackage[${BABEL[appLang()]}]{babel}`,
   '\\usepackage{amsmath,amssymb}',
   '\\usepackage{microtype}',
+  /* 2026-12-23 — the cover picture (`coverLatex`). */
+  '\\usepackage{graphicx}',
   '\\usepackage[hidelinks]{hyperref}',
   '\\usepackage{enumitem}',
   '\\setlist{itemsep=0.2em}',
@@ -242,10 +314,16 @@ export function planLatex(points: readonly PlanPoint[], ctx: Ctx): string {
   return out.join('\n');
 }
 
+/** 2026-12-23 — the plan with its building blocks opened (`flatPlan`), as plan points for `planLatex`. */
+export function inlinedPlan(entry: LibEntry, look: Lookup): PlanPoint[] {
+  return flatPlan(entry, look).map((p) => ({ id: p.id, text: p.text, depth: p.depth, kind: p.kind === 'block' ? 'thought' : p.kind, note: '' }));
+}
+
 /** Ein Text im Körper — für einen eigenen Artikel oder als Kapitel eines Buches. */
 function textBody(entry: LibEntry, ctx: Ctx, depth: 0 | 1): string {
   const d = entry.data;
-  const points = planOf(d);
+  /* 2026-12-23 — building blocks inlined: the block's points stand under the point that takes it, its skip and order kept. */
+  const points = inlinedPlan(entry, ctx.look);
   const plan = points.length === 0 ? '' : `${depth === 0 ? '\\section*' : '\\subsection*'}{${latexEscape(t('scriptorium.sermon.plan'))}}\n${planLatex(points, ctx)}\n\n`;
   const body = plan + blocks(parseMarkup(str(d, 'body')), ctx, depth);
   const further = str(d, 'further').trim() === '' ? ''
@@ -270,6 +348,9 @@ export function textToLatex(entry: LibEntry, look: Lookup, options: { author?: s
   const ctx: Ctx = { look, state: newCiteState(), works: [] };
   const project = look.get(ids(d, 'project')[0] ?? '');
   const body = textBody(entry, ctx, 0);
+  /* 2026-12-23 — with a picture of its own or of its series: a cover with it (`coverLatex`). */
+  const picture = pictureFor(entry, look);
+  const over = project !== undefined ? str(project.data, 'title') : picture?.level === 'project' ? str(look.get(picture.owner)?.data ?? {}, 'title') : '';
 
   return [
     PREAMBLE('article'),
@@ -279,8 +360,8 @@ export function textToLatex(entry: LibEntry, look: Lookup, options: { author?: s
     `\\date{${latexEscape(str(d, 'date'))}}`,
     '',
     '\\begin{document}',
-    '\\maketitle',
-    project !== undefined ? `\\begin{center}\\emph{${latexEscape(str(project.data, 'title'))}}\\end{center}` : '',
+    coverLatex(picture, str(d, 'title') || t('common.untitled'), str(d, 'subtitle'), over, options.author ?? '', str(d, 'date')),
+    picture === null && project !== undefined ? `\\begin{center}\\emph{${latexEscape(str(project.data, 'title'))}}\\end{center}` : '',
     metaLine(d, look),
     '',
     body,
@@ -328,7 +409,8 @@ export function projectToLatex(project: LibEntry, look: Lookup, options: { autho
     '\\date{}',
     '',
     '\\begin{document}',
-    '\\maketitle',
+    /* 2026-12-23 — the structure's picture as the cover of the book. */
+    coverLatex(projectPicture(project), str(d, 'title') || t('scriptorium.archive.project'), str(d, 'subtitle'), '', options.author ?? '', ''),
     str(d, 'description') === '' ? '' : `\\begin{abstract}\n${latexEscape(str(d, 'description'))}\n\\end{abstract}`,
     '\\tableofcontents',
     '',
@@ -349,7 +431,7 @@ export function projectToLatex(project: LibEntry, look: Lookup, options: { autho
 export function planToLatex(entry: LibEntry, look: Lookup): string {
   const d = entry.data;
   const ctx: Ctx = { look, state: newCiteState(), works: [] };
-  const points = planOf(d);
+  const points = inlinedPlan(entry, look);
   return [
     PREAMBLE('article').replace('[11pt,a4paper', '[14pt,a4paper').replace('{article}', '{extarticle}'),
     '\\usepackage[margin=2cm]{geometry}',

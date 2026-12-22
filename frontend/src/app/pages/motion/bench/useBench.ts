@@ -23,8 +23,8 @@ import type {
   Address, Ask, BenchGroup, BenchGroupsApi, BenchKitSet, BenchObject, BenchStateV2, BenchSteps, BenchView, Step, ToolContext, ToolOutcome, ToolSpec
 } from './benchTypes';
 import { EMPTY_HAND, escapeLevel, handMemory, handReducer, readHandMemory, sameHeld, withMemory, type HandAction, type HandState, type Held, type Pending } from './hand';
-import { runTool, toolUsable } from './toolRun';
-import { eachTool, EACH_NAME, furthestOf, type EachKind, type TrayEntry } from './ui/trayModel';
+import { askViews, runTool, toolUsable, type AskView } from './toolRun';
+import { eachTool, EACH_NAME, furthestOf, takesOf, type EachKind, type TrayEntry } from './ui/trayModel';
 
 /** Runs a tool (package KITS, `toolRun.ts`): the condition, then the steps. */
 export interface BenchRunner {
@@ -117,6 +117,8 @@ interface UndoEntry {
 }
 
 const UNDO_MAX = 100;
+/** The names of the tools an object's view hands over (`onAsk`): never a kit's (a lasting name has no `ask:`), never remembered. */
+const ASK_TOOL = 'ask:';
 const ZOOM_START = 1;
 
 export interface BenchController {
@@ -146,7 +148,7 @@ export interface BenchController {
   readonly foundAt: number;
   readonly layers: readonly string[];
   /** The pending ask, as the AskRow draws it. */
-  readonly asking: { readonly tool: ToolSpec; readonly ask: Ask; readonly index: number; readonly of: number } | null;
+  readonly asking: { readonly tool: ToolSpec; readonly ask: Ask; readonly index: number; readonly of: number; readonly view: AskView | null } | null;
   readonly waitingSecond: boolean;
   props(): PropsView | null;
   /* actions */
@@ -166,6 +168,8 @@ export interface BenchController {
   onSecond(at: Address): void;
   onFollow(at: Address): void;
   onDirect(change: () => boolean): void;
+  /** A choice the object's view offers on one of its things: asked in the ask row, run by the runner, ONE entry of undo (WB-FRAME-11). */
+  onAsk(at: Address, tool: ToolSpec): void;
   swap(): void;
   drop(): void;
   escape(): boolean;
@@ -232,6 +236,7 @@ export function useBench(o: UseBenchOptions): BenchController {
   const running = useRef<Set<string>>(new Set());
   const done = useRef<readonly string[]>([]);
   const initial = useRef<Map<string, string>>(new Map());
+  const adhoc = useRef<Map<string, ToolSpec>>(new Map());
 
   const dispatch = useCallback((a: HandAction) => { hand.current = handReducer(hand.current, a); }, []);
 
@@ -252,24 +257,40 @@ export function useBench(o: UseBenchOptions): BenchController {
   for (const x of o.objects) if (!initial.current.has(x.id)) initial.current.set(x.id, snap(x));
   const sign = o.sign ?? '';
   const loaded = useRef<string | null>(null);
+  /* the groups the author prepared in an object's own kit (a text kit's categories) stand in the registry from the start (no undo) */
+  const seedPrepared = (): boolean => {
+    const have = new Set(registry.current.map((g) => g.id));
+    const add: BenchGroup[] = [];
+    for (const x of objectsRef.current.values()) {
+      let list: readonly BenchGroup[] = [];
+      try { list = x.prepared?.() ?? []; } catch { list = []; }
+      for (const g of list) if (!have.has(g.id)) { have.add(g.id); add.push({ ...g, prepared: true }); }
+    }
+    if (add.length === 0) return false;
+    registry.current = [...registry.current, ...add].slice(0, 64);
+    return true;
+  };
   useEffect(() => {
     const s = opts.current.state ?? null;
     if (loaded.current === sign) return;
     loaded.current = sign;
-    if (s === null || s.v !== 2 || s.sign !== sign) return;
-    for (const [id, shot] of Object.entries(s.objects)) {
-      const x = objectsRef.current.get(id);
-      if (x !== undefined && shot !== undefined && shot !== null) { try { x.load(shot); } catch { /* stays as written */ } }
+    if (s !== null && s.v === 2 && s.sign === sign) {
+      for (const [id, shot] of Object.entries(s.objects)) {
+        const x = objectsRef.current.get(id);
+        if (x !== undefined && shot !== undefined && shot !== null) { try { x.load(shot); } catch { /* stays as written */ } }
+      }
+      registry.current = s.groups.slice(0, 64);
+      done.current = s.done ?? [];
+      past.current = []; future.current = [];
     }
-    registry.current = s.groups.slice(0, 64);
-    done.current = s.done ?? [];
-    past.current = []; future.current = [];
+    seedPrepared();
     bump();
-  }, [sign]);
+  }, [sign]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* objects change by themselves (a running scene): draw again */
   useEffect(() => {
     const offs = o.objects.map((x) => x.subscribe(() => bump()));
+    if (loaded.current !== null && seedPrepared()) bump();
     return () => { for (const off of offs) off(); };
   }, [o.objects]);
   /* shown objects that are gone: out */
@@ -413,13 +434,14 @@ export function useBench(o: UseBenchOptions): BenchController {
 
   /* -- which tool a held name stands for (an `each` entry is a tool of the frame, bound to its value) -- */
   const resolve = (held: Held): ToolSpec | null => {
+    if (held.tool.startsWith(ASK_TOOL)) return adhoc.current.get(held.tool) ?? null;
     if (held.tool.startsWith('each:')) {
       const each = held.tool.slice(5) as EachKind;
       const id = held.bound?.[EACH_NAME[each]] ?? '';
       const all = [...objectsRef.current.values()];
       if (each === 'groups') {
         const g = registry.current.find((x) => x.id === id);
-        return g === undefined ? null : eachTool('groups', g.name, 'group', opts.current.kits.marks.get(g.kind)?.takes ?? []);
+        return g === undefined ? null : eachTool('groups', g.name, 'group', takesOf(opts.current.kits, g.kind));
       }
       const list = each === 'linkKinds' ? all.flatMap((x) => x.linkKinds()) : each === 'layers' ? all.flatMap((x) => x.layers()) : all.flatMap((x) => x.stock());
       const it = list.find((x) => x.id === id);
@@ -445,7 +467,7 @@ export function useBench(o: UseBenchOptions): BenchController {
       return false;
     }
     const changed = record(before, groupsBefore);
-    dispatch({ type: 'used', held: p.held });
+    if (!p.held.tool.startsWith(ASK_TOOL)) dispatch({ type: 'used', held: p.held });
     if (!tool.keep && sameHeld(hand.current.held, p.held)) dispatch({ type: 'drop' });
     remember();
     if (out.say !== '') say(out.say);
@@ -619,6 +641,15 @@ export function useBench(o: UseBenchOptions): BenchController {
     bump();
   }, [save]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const onAsk = useCallback((at: Address, tool: ToolSpec) => {
+    if (!objectsRef.current.has(at.object)) return;
+    const name = `${ASK_TOOL}${at.object}|${tool.id}`;
+    adhoc.current.set(name, { ...tool, keep: false });
+    if (hand.current.pending !== null) { dispatch({ type: 'end' }); backToPanel(); }
+    selection.current = [at];
+    start({ tool: name, category: '', bound: null }, [at]);
+  }, [dispatch]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const runOption = useCallback((name: string) => {
     const tool = opts.current.kits.tools.get(name);
     if (tool === undefined) { say(t('bench.why.gone')); return; }
@@ -659,11 +690,16 @@ export function useBench(o: UseBenchOptions): BenchController {
   const toggleRun = useCallback((id: string) => {
     const x = objectsRef.current.get(id);
     if (x === undefined || !x.runs) return;
-    const on = running.current.has(id);
+    const on = isRunning(x);
     const step: Step = { run: on ? 'pause' : 'start' };
     if (x.perform(step, {})) { if (on) running.current.delete(id); else running.current.add(id); }
     bump();
   }, []);
+  /* -- what runs: the object's own word when it has one (a run that ends by itself), else what its button did last -- */
+  function isRunning(x: BenchObject): boolean {
+    if (typeof x.running === 'function') { try { return x.running(); } catch { return false; } }
+    return running.current.has(x.id);
+  }
   const clearView = useCallback(() => { only.current = null; found.current = []; foundAt.current = 0; bump(); }, []);
   const stepFound = useCallback((by: -1 | 1) => {
     const n = found.current.length;
@@ -683,7 +719,8 @@ export function useBench(o: UseBenchOptions): BenchController {
     const groupsBefore = registry.current;
     for (const [id, text] of initial.current) { const x = objectsRef.current.get(id); if (x !== undefined) loadInto(x, text); }
     registry.current = [];
-    dispatch({ type: 'forget', gone: (h) => h.bound !== null && h.bound[EACH_NAME.groups] !== undefined });
+    seedPrepared();
+    dispatch({ type: 'forget', gone: (h) => h.bound !== null && h.bound[EACH_NAME.groups] !== undefined && !registry.current.some((g) => g.id === h.bound![EACH_NAME.groups]) });
     only.current = null; found.current = []; selection.current = [];
     if (record(before, groupsBefore)) save();
     bump();
@@ -699,7 +736,12 @@ export function useBench(o: UseBenchOptions): BenchController {
   const heldGroup = h?.bound?.[EACH_NAME.groups] === undefined ? null : registry.current.find((g) => g.id === h.bound![EACH_NAME.groups]) ?? null;
   const p = hand.current.pending;
   const pTool = p === null ? null : resolve(p.held);
-  const asking = p !== null && p.wait === 'ask' && pTool !== null && pTool.ask[p.ask] !== undefined ? { tool: pTool, ask: pTool.ask[p.ask]!, index: p.ask, of: pTool.ask.length } : null;
+  /* what the pending choice offers now, worked out by the kits (limits and first values may be expressions: `a.r`) */
+  let askView: AskView | null = null;
+  if (p !== null && p.wait === 'ask' && pTool !== null && pTool.ask[p.ask] !== undefined) {
+    try { askView = askViews(pTool, ctxFor(p.a, p.b, p.choices))[p.ask] ?? null; } catch { askView = null; }
+  }
+  const asking = p !== null && p.wait === 'ask' && pTool !== null && pTool.ask[p.ask] !== undefined ? { tool: pTool, ask: pTool.ask[p.ask]!, index: p.ask, of: pTool.ask.length, view: askView } : null;
 
   const props = useCallback((): PropsView | null => {
     const sel = selection.current;
@@ -731,9 +773,9 @@ export function useBench(o: UseBenchOptions): BenchController {
       held: h, tool: heldTool, label: heldGroup?.name ?? heldTool.label, letter: heldGroup?.letter ?? (heldTool.label.trim()[0] ?? '?').toLocaleUpperCase(), color: heldGroup?.color ?? null, group: heldGroup
     },
     selection: selection.current, panel: panel.current, message: message.current, canUndo: past.current.length > 0, canRedo: future.current.length > 0,
-    running: running.current, furthest: furthestOf(tasks.order, tasks.current, [...tasks.done, ...done.current]), tasks, shelf: o.shelf ?? [], done: done.current,
+    running: new Set([...objects.values()].filter((x) => x.runs && isRunning(x)).map((x) => x.id)), furthest: furthestOf(tasks.order, tasks.current, [...tasks.done, ...done.current]), tasks, shelf: o.shelf ?? [], done: done.current,
     viewOf, only: only.current, found: found.current, foundAt: foundAt.current, layers: layers.current, asking, waitingSecond: p !== null && p.wait === 'second',
-    props, tapCategory, openPanel, back, takeEntry, usableEntry, runOption, answer, newGroup, changeGroups, onApply, onSelect, onSecond, onFollow, onDirect, swap, drop, escape,
+    props, tapCategory, openPanel, back, takeEntry, usableEntry, runOption, answer, newGroup, changeGroups, onApply, onSelect, onSecond, onFollow, onDirect, onAsk, swap, drop, escape,
     undo, redo, zoom, setZoom, lay, closeSecond, setSplit, toggleRun, clearView, stepFound, setDone, clear, say, keep
   };
 }

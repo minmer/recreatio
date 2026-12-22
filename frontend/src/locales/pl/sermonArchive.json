@@ -1,0 +1,81 @@
+{
+  "omitted": {
+    "label": "Pominięte",
+    "reason": "powód: {reason}",
+    "source": "Źródło:"
+  },
+  "latex": {
+    "coverFile": "Obraz okładki: połóż plik „{name}” obok tego pliku .tex (bez niego okładka będzie bez obrazu)."
+  },
+  "strand": {
+    "days": {
+      "one": "{count} dzień",
+      "few": "{count} dni",
+      "many": "{count} dni",
+      "other": "{count} dni"
+    },
+    "empty": "Żaden dzień nie jest jeszcze napisany w tym wątku.",
+    "toDay": "Otwórz cały dzień: {day}"
+  },
+  "fiction": {
+    "character": "Postać literacka.",
+    "story": "Opowiadanie literackie."
+  },
+  "room": {
+    "adapted": "adaptacja",
+    "adaptedFrom": "na podstawie:",
+    "readThrough": "Czytaj „{strand}” w całości — {series}",
+    "strands": "Czytaj w całości:",
+    "filter": {
+      "lang": "Język",
+      "strand": "Wątek"
+    }
+  },
+  "publish": {
+    "refused": {
+      "one": "{count} tekst jest cudzy (do wglądu) i nigdy nie jest publikowany.",
+      "few": "{count} teksty są cudze (do wglądu) i nigdy nie są publikowane.",
+      "many": "{count} tekstów jest cudzych (do wglądu) i nigdy nie są publikowane.",
+      "other": "{count} teksty są cudze (do wglądu) i nigdy nie są publikowane."
+    },
+    "quoted": "To cudzy tekst, zachowany do wglądu (pochodzenie „quoted”). Nigdy nie jest publikowany jako Twój. Żeby opublikować własne opracowanie, ustaw pochodzenie „adapted” i podaj źródło.",
+    "quotedShort": "cudzy tekst — bez publikacji",
+    "kind": "Rodzaj tekstu",
+    "anyKind": "wszystkie rodzaje"
+  },
+  "part": {
+    "lang": "Język",
+    "langHint": "Tylko teksty w tym języku, np. „de”. Puste: wszystkie.",
+    "strand": "Wątek",
+    "strandHint": "Tylko dni napisane w tym wątku książeczki (jego klucz, np. „slowa-mszy”)."
+  },
+  "fields": {
+    "title": "Pochodzenie, fikcja, język, obraz",
+    "block": "Klocek (jak zawsze coś tłumaczę; kazania go włączają)",
+    "quotedNote": "Cudzy tekst do wglądu: nigdy nie jest publikowany, a import do publicznego Skryptorium go odrzuca.",
+    "sourceHint": "Czyj to tekst: autor, tytuł, gdzie — albo źródło [@klucz].",
+    "inherited": "Widać obraz „{owner}”. Dodaj tu własny tylko wtedy, gdy ten tekst go potrzebuje.",
+    "fictionNoteHint": {
+      "character": "np. Francesco Romano jest postacią literacką",
+      "story": "np. opowiadanie literackie inspirowane życiem, nie autobiografia"
+    }
+  },
+  "marks": {
+    "title": "Wątki i punkty planu w tekście",
+    "headings": "Nagłówki: który wątek",
+    "paragraphs": "Akapity: który punkt planu",
+    "strandOf": "Wątek nagłówka „{heading}”",
+    "noStrand": "— bez wątku —",
+    "unknown": "{key} (nieokreślony)",
+    "pointOf": "Punkt planu akapitu",
+    "noPoint": "— bez punktu —"
+  },
+  "project": {
+    "picture": "Obraz serii",
+    "strands": "Wątki dni",
+    "noStrands": "Jeszcze żadnych. Wątek to jeden rodzaj części w każdym dniu (np. „Słowa Mszy Świętej”); zaznacza się go w nagłówku.",
+    "strandName": "Nazwa",
+    "strandKey": "Klucz",
+    "addStrand": "Dodaj wątek"
+  }
+}

@@ -63,6 +63,8 @@
 .bn-zoom { display: inline-flex; align-items: center; }
 .bn-zoom-dots { display: inline-flex; gap: var(--wk-space-1); padding: 0 var(--wk-space-1); }
 .bn-zoom-dot { width: var(--wk-space-2); height: var(--wk-space-2); border-radius: var(--wk-radius-pill); border: 1px solid var(--wk-line-strong); }
+.bn-head.is-dotless .bn-zoom .bn-zoom-dots { display: none; }
+.bn-zoom-cycle .bn-zoom-dots { padding: 0; }
 .bn-zoom-dot.is-on { background: var(--wk-ink-2); border-color: var(--wk-ink-2); }
 
 /* -- a button of the frame: 44 px, an icon -- */

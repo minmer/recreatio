@@ -685,5 +685,17 @@
   "corrected": {
     "names": "Pytanie {n}: odpowiedź dotarła z opóźnieniem i została policzona — {names}.",
     "mine": "Pytanie {n}: Twoja odpowiedź dotarła i została policzona."
+  },
+  "rejoin": {
+    "button": "Połącz ponownie (QR)",
+    "buttonFor": "QR dla: {name}",
+    "hint": "Kod QR tylko dla: {name} — inne urządzenie gra dalej jako ta osoba, z dotychczasowymi punktami.",
+    "title": "Powrót do gry: {name}",
+    "says": "Zeskanuj nowym urządzeniem — od razu gra dalej jako {name}, ze wszystkimi punktami, bez wpisywania imienia. Kod działa raz i przez {minutes} minut.",
+    "again": "Nowy QR (ten przestanie działać)",
+    "making": "Przygotowuję kod QR…",
+    "back": "{name} znów jest w grze.",
+    "joining": "Grasz dalej jako {name}…",
+    "lost": "Ten kod QR został już użyty albo jest za stary. Dołącz ze swoim imieniem — prowadzący może połączyć cię z twoimi punktami."
   }
 }

@@ -61,6 +61,7 @@ function LineRow({ line, n, editing, picked }: { line: CalcLine; n: number; edit
   return (
     <li className={`calc-line${editing ? ' is-editing' : ''}${picked ? ' is-picked' : ''}${r?.error != null ? ' is-error' : ''}`} data-calc-line={n} aria-current={picked || undefined}>
       <span className="calc-n" aria-hidden>{lineMark(n)}</span>
+      <span className="calc-body">
       {line.name !== undefined && <span className="calc-name">{line.name}</span>}
       <span className="calc-expr" role="button" tabIndex={-1} aria-label={t('calculator.editLine', { n })} onClick={() => calcHub.edit(line.id)}>
         <span className="calc-gap" data-calc-drop="line" data-line={line.id} data-k={0} />
@@ -82,6 +83,7 @@ function LineRow({ line, n, editing, picked }: { line: CalcLine; n: number; edit
         ? <ResultChip lineId={line.id}>{fmtValue(r.value, lang)}</ResultChip>
         : <span className="calc-error" role="note">{r?.error == null ? '–' : errorWords(r.error, lang)}</span>}
       {old !== undefined && <s className="calc-old" data-calc-old={n}>{old}</s>}
+      </span>
       <button type="button" className="calc-more" aria-expanded={menu} aria-label={t('calculator.lineMenu', { n })} onClick={() => setMenu((x) => !x)}>⋯</button>
       {r?.reading != null && <span className="calc-reading" data-calc-reading={n}>{r.reading}</span>}
       {menu && (
@@ -235,7 +237,7 @@ export function CalcDock({ inSlot = false }: { inSlot?: boolean }) {
   const liftedLine = lifted === null ? null : lines.find((l) => l.id === lifted);
   return (
     <section ref={root} className={`calc-dock${inSlot ? ' is-slot' : ''}${v.keysShown ? '' : ' is-folded'}${v.dragging ? ' is-dragging' : ''}`} data-calc-dock="" aria-label={t('calculator.title')} onKeyDown={onKey}>
-      <DndContext sensors={sensors} {...events} onDragStart={(e) => { setLifted(String(e.active.id).slice(5)); events.onDragStart(); }}
+      <DndContext sensors={sensors} {...events} onDragStart={(e) => { setLifted(String(e.active.id).slice(5)); events.onDragStart(e); }}
         onDragEnd={(e) => { setLifted(null); events.onDragEnd(e); }} onDragCancel={() => { setLifted(null); events.onDragCancel(); }}>
         <AnswerSlot />
         <div ref={paper} className="calc-paper" tabIndex={0} data-calc-drop="dock" data-calc-paper="" role="application" aria-label={t('calculator.paper')}>

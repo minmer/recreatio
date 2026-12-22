@@ -1,0 +1,140 @@
+{
+  "page": {
+    "missing": "This building block no longer exists, or it is not in this Scriptorium.",
+    "allBlocks": "All building blocks",
+    "usedIn": {
+      "one": "used in {count} sermon",
+      "other": "used in {count} sermons"
+    },
+    "saidIn": {
+      "one": "said in {count} delivery",
+      "other": "said in {count} deliveries"
+    },
+    "edit": "Edit the block",
+    "points": "Points of the block",
+    "noPoints": "The block has no plan yet.",
+    "emptyPoint": "(empty point)",
+    "saidTimes": {
+      "one": "said {count}×",
+      "other": "said {count}×"
+    },
+    "leftOutTimes": {
+      "one": "left out in {count} sermon",
+      "other": "left out in {count} sermons"
+    },
+    "usage": "Where it was used",
+    "unused": "No sermon and no chapter includes this block yet. In a plan: „Use a block\".",
+    "book": "In the book and in other blocks",
+    "chapterIncludes": "Included in:",
+    "madeFrom": "Made from:",
+    "basisOf": "Basis of:",
+    "insideBlock": "Inside the block:"
+  },
+  "table": {
+    "caption": "Rows: the texts that include the block and their deliveries. Columns: the points of the block. A cell with a minute plays exactly that point.",
+    "rows": "Sermon · delivery",
+    "saidRow": "Said",
+    "noDate": "no date",
+    "playWhole": "Play the whole block in this delivery",
+    "play": "{what} — play",
+    "taken": "Point {no}: taken",
+    "takenAt": "Point {no}: taken as number {place}",
+    "left": "Point {no}: left out by this plan",
+    "wholeLeftOut": "the whole block is left out",
+    "leavesOut": {
+      "one": "leaves out {count} point",
+      "other": "leaves out {count} points"
+    },
+    "ownOrder": "own order",
+    "through": "through the block „{block}\"",
+    "cell": {
+      "said": "Point {no}: said at {at}",
+      "short": "Point {no}: said briefly at {at}",
+      "skipped": "Point {no}: skipped",
+      "open": "Point {no}: not marked yet",
+      "left": "Point {no}: left out by the plan"
+    }
+  },
+  "player": {
+    "label": "Recording",
+    "what": "{text}, {date}",
+    "stretch": "point {no}, {from}–{to}",
+    "close": "Close the player",
+    "cannot": "This delivery has no recording to jump in."
+  },
+  "plan": {
+    "use": "Use a block",
+    "select": "Select points",
+    "make": "Make a block from this",
+    "makeFrom": {
+      "one": "Make a block from {count} point",
+      "other": "Make a block from {count} points"
+    },
+    "pick": "Choose point {no}",
+    "blockKind": "Block",
+    "ownHeading": "Own heading (else the title of the block)",
+    "short": "Short",
+    "shortPlaceholder": "at most four words, for the board",
+    "shortLong": "More than four words — the card on the board shows only the first ones.",
+    "missing": "The building block {block} is not here (deleted, or in another Scriptorium).",
+    "change": "Another block",
+    "takesAll": {
+      "one": "takes its {count} point",
+      "other": "takes all {count} points"
+    },
+    "takesSome": {
+      "one": "takes {taken} of {count} point",
+      "other": "takes {taken} of {count} points"
+    },
+    "takeIt": "Take point {no}",
+    "leaveIt": "Leave out point {no}",
+    "earlier": "Point {no} earlier",
+    "later": "Point {no} later",
+    "cycle": "This block includes this text (directly or through other blocks) — it cannot be taken here."
+  },
+  "picker": {
+    "title": "Use a building block",
+    "search": "Search by title, topic, Cogita entry…",
+    "close": "Close",
+    "none": "There are no building blocks yet. Select points of a plan and „Make a block from this\".",
+    "nothing": "No block matches.",
+    "points": {
+      "one": "{count} point",
+      "other": "{count} points"
+    },
+    "cycle": "includes this text — not possible here"
+  },
+  "make": {
+    "title": "Make a building block",
+    "lead": {
+      "one": "{count} point moves into the new block; an include of the block takes its place. What the deliveries say about it moves with it.",
+      "other": "{count} points move into the new block; an include of the block takes their place. What the deliveries say about them moves with them."
+    },
+    "name": "Title of the block",
+    "do": "Make the block",
+    "making": "Saving…",
+    "done": {
+      "one": "The block is made; {count} delivery was moved along.",
+      "other": "The block is made; {count} deliveries were moved along."
+    },
+    "failed": "The block could not be saved.",
+    "empty": "Choose the points first.",
+    "notContiguous": "The chosen points must stand one after another (with the points below them)."
+  },
+  "repeat": {
+    "head": "Already said to these listeners:",
+    "noPlace": "place unknown",
+    "why": {
+      "place": "{date}, {place} (the same place; points {points}) in",
+      "structure": "{date}, {place} (the same series or retreat; points {points}) in",
+      "audience": "{date}, {place} (the same listeners; points {points}) in"
+    }
+  },
+  "cover": {
+    "said": {
+      "one": "{said} of {count} point said",
+      "other": "{said} of {count} points said"
+    },
+    "leftOut": "left out in the plan"
+  }
+}

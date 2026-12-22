@@ -15,8 +15,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useT, type T } from '../../core/i18n';
-import { AUDIENCES, itemsOf, SERMON_KINDS, str } from '../../library/libraryKinds';
-import { excerpt } from '../../library/libraryMarkup';
+import { refLabel } from '../../library/libraryCite';
+import { AUDIENCES, itemsOf, refTarget, SERMON_KINDS, str } from '../../library/libraryKinds';
+import { excerpt, parseMarkup, walkBlocks, type Inline } from '../../library/libraryMarkup';
+import { StrandView } from './archive/StrandView';
+import { pictureOfPlace, readPicture } from './picture';
+import { AccentScope, SeriesPicture } from './pictures/SeriesPicture';
+import { strandsOf } from './strands';
+import { fictionOf, originOf } from './textFacts';
 import { usePageLibrary } from '../../library/libraryOpen';
 import type { PartSize } from '../../pages/part';
 import { toast } from '../../ui/dialogs';
@@ -27,8 +33,8 @@ import { dateWords } from '../sermon';
 import { litDayName } from './litDay';
 import { publicationsIn } from './publish';
 import {
-  choicesFor, FILTER_PARAMS, filterSermons, groupSermons, NO_FILTER, roomOf, ROOM_VIEWS, seasonOfGroup, viewOf, viewWord,
-  type Group, type Room, type RoomFilter, type RoomView
+  ARCHIVE_KINDS, choicesFor, FILTER_PARAMS, filterSermons, groupSermons, langName, langOfSermon, NO_FILTER, roomOf, ROOM_VIEWS, seasonOfGroup, strandName,
+  structuresWithStrand, viewOf, viewWord, type Group, type Room, type RoomFilter, type RoomView
 } from './room';
 import { momentOf, SermonPage, type SermonWays } from './SermonPage';
 import { audienceLabel, hasRecording, kindLabel, positionOf, variantName, type Sermon } from './sermonModel';
@@ -81,7 +87,11 @@ function useWhere(): [Where, (patch: Partial<Where>) => void] {
 }
 
 /** Was die Seite fest wählt (im Seiteneditor) — der Besucher filtert darin weiter. */
-export interface RoomPreset { readonly kind: string; readonly audience: string; readonly topic: string; readonly series: string }
+export interface RoomPreset {
+  readonly kind: string; readonly audience: string; readonly topic: string; readonly series: string;
+  /** 2026-12-23 — only texts in this language (`de`), only days written in this strand. */
+  readonly lang?: string; readonly strand?: string;
+}
 
 export function RoomCard({ library, title, view, preset, size, whole = false, prefix }: {
   library: string;
@@ -101,10 +111,10 @@ export function RoomCard({ library, title, view, preset, size, whole = false, pr
     /* Im Seiteneditor schreibt man Worte: „Roraty“ wie „roraty“, eine Struktur nach ihrem Titel. */
     const value = (list: readonly { readonly value: string; readonly label: string }[], word: string) => list.find((o) => sameWord(o.value, word) || sameWord(o.label, word))?.value ?? word.trim();
     const series = all.structures.find((m) => m.project.id === preset.series || sameWord(str(m.project.data, 'title'), preset.series))?.project.id ?? preset.series;
-    const kept = filterSermons(all.sermons, { ...NO_FILTER, kind: value(SERMON_KINDS, preset.kind), audience: value(AUDIENCES, preset.audience), topic: preset.topic, series });
+    const kept = filterSermons(all.sermons, { ...NO_FILTER, kind: value(SERMON_KINDS, preset.kind), audience: value(AUDIENCES, preset.audience), topic: preset.topic, series, lang: (preset.lang ?? '').trim().toLowerCase(), strand: (preset.strand ?? '').trim() });
     return kept.length === all.sermons.length ? all : { ...all, sermons: kept };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store, revision, library, preset.kind, preset.audience, preset.topic, preset.series]);
+  }, [store, revision, library, preset.kind, preset.audience, preset.topic, preset.series, preset.lang, preset.strand]);
   const openFile = useCallback<OpenFile>((ref) => (store === null ? Promise.resolve(null) : store.openFile(ref)), [store]);
   const big = whole || size.height === 'tall';
 
@@ -130,13 +140,16 @@ function RoomView({ room, title, initial, openFile, size, big, prefix }: { room:
     link: (at) => `${window.location.origin}${addressOf({ ...readWhere(), moment: at })}`
   }), [go, toTop]);
 
+  /* 2026-12-23 — the picture of a series lives in the public room: its file is the edition's copy. */
+  const roomFile = useCallback<OpenFile>((ref) => openFile(room.fileOf(ref)), [openFile, room]);
+
   if (where.open !== null) {
     const sermon = room.sermons.find((s) => s.id === where.open);
     return (
       <div className="sm-room" ref={top}>
         <button type="button" className="wk-link-btn" onClick={() => { go({ open: null, moment: null, delivery: null }); toTop(); }}>{t('sermons.room.back')}</button>
         {sermon === undefined ? <p className="wk-note">{t('sermons.room.gone')}</p>
-          : <SermonPage key={sermon.id} sermon={sermon} room={room} openFile={openFile} ways={ways} prefix={prefix} deliveryId={where.delivery} startAt={where.moment} />}
+          : <><TextFacts sermon={sermon} room={room} /><SermonPage key={sermon.id} sermon={sermon} room={room} openFile={openFile} ways={ways} prefix={prefix} deliveryId={where.delivery} startAt={where.moment} /></>}
       </div>
     );
   }
@@ -145,21 +158,54 @@ function RoomView({ room, title, initial, openFile, size, big, prefix }: { room:
     return (
       <div className="sm-room" ref={top}>
         <Head title={title} />
-        {rows.length === 0 ? <p className="wk-card-text">{t('sermons.room.empty')}</p> : <ul className="sm-list">{rows.map((s) => <Row key={s.id} sermon={s} lead={size.height !== 'strip' && size.width !== 'narrow'} onOpen={ways.open} />)}</ul>}
+        {rows.length === 0 ? <p className="wk-card-text">{t('sermons.room.empty')}</p> : <ul className="sm-list">{rows.map((s) => <Row key={s.id} sermon={s} lead={size.height !== 'strip' && size.width !== 'narrow'} onOpen={ways.open} openFile={roomFile} />)}</ul>}
       </div>
     );
   }
   return (
     <div className="sm-room" ref={top}>
       <Head title={title} />
-      <Browse room={room} where={where} initial={initial} go={go} ways={ways} />
+      <Browse room={room} where={where} initial={initial} go={go} ways={ways} openFile={roomFile} prefix={prefix} />
+    </div>
+  );
+}
+
+/* -- 2026-12-23: whose text, how true ------------------------------------------------------------------------------ */
+
+/** The `source` of an adapted text in one line: its words, a cited source by its name and place. */
+function sourceWords(source: string, look: Room['look']): string {
+  const inline = (list: readonly Inline[]): string => list.map((x) => (x.t === 'text' ? x.v : x.t === 'br' ? ' '
+    : x.t === 'cite' ? x.items.map((i) => refLabel(refTarget(look, i.key)?.id ?? i.key, i.locator, look)).join('; ')
+    : x.t === 'math' ? x.tex : 'c' in x ? inline(x.c) : '')).join('');
+  const parts: string[] = [];
+  walkBlocks(parseMarkup(source), (b) => { if (b.t === 'p' || b.t === 'h') parts.push(inline(b.c)); }, () => undefined);
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+/** Above an opened text: „adaptacja" with whose text it reworks, and the line about fiction. Nothing for an own, true text. */
+function TextFacts({ sermon, room }: { sermon: Sermon; room: Room }) {
+  const t = useT();
+  const d = sermon.text.data;
+  const fiction = fictionOf(d);
+  const adapted = originOf(d) === 'adapted';
+  if (fiction === null && !adapted) return null;
+  const source = str(d, 'source').trim();
+  return (
+    <div className="sa-facts" data-text-facts="">
+      {adapted && (
+        <p className="sa-adapted-line">
+          <span className="sa-adapted">{t('sermonArchive.room.adapted')}</span>
+          {source !== '' && <span className="lib-meta"> {t('sermonArchive.room.adaptedFrom')} {sourceWords(source, room.look)}</span>}
+        </p>
+      )}
+      {fiction !== null && <p className="sa-fiction">{fiction.note || t(`sermonArchive.fiction.${fiction.kind}`)}</p>}
     </div>
   );
 }
 
 /* -- Die Liste ---------------------------------------------------------------------------------------------- */
 
-function Browse({ room, where, initial, go, ways }: { room: Room; where: Where; initial: RoomView; go: (patch: Partial<Where>) => void; ways: SermonWays }) {
+function Browse({ room, where, initial, go, ways, openFile, prefix }: { room: Room; where: Where; initial: RoomView; go: (patch: Partial<Where>) => void; ways: SermonWays; openFile: OpenFile; prefix: string }) {
   const t = useT();
   const view = where.view ?? initial;
   const f = where.filter;
@@ -171,6 +217,9 @@ function Browse({ room, where, initial, go, ways }: { room: Room; where: Where; 
   const active = (Object.keys(f) as (keyof RoomFilter)[]).filter((k) => f[k] !== '');
 
   const series = f.series === '' ? undefined : room.structures.find((m) => m.project.id === f.series);
+  /* 2026-12-23 — a strand chosen: read it straight through a structure (the whole story, every „Słowa Mszy"). */
+  const strandHomes = useMemo(() => (f.strand === '' ? [] : structuresWithStrand(room, f.strand)), [room, f.strand]);
+  const reading = f.strand !== '' && series !== undefined && strandHomes.includes(series);
   let left = shown;
   const pages = groups.flatMap((g) => { if (left <= 0) return []; const take = g.sermons.slice(0, left); left -= take.length; return [{ ...g, sermons: take }]; });
 
@@ -183,16 +232,18 @@ function Browse({ room, where, initial, go, ways }: { room: Room; where: Where; 
       <details className="sm-filters" open={active.some((k) => k !== 'query' && k !== 'bible') || undefined}>
         <summary>{t('sermons.room.filters')}</summary>
         <div className="lib-filters">
-          {(['day', 'cycle', 'kind', 'audience', 'series', 'topic'] as const).map((key) => {
-            const list = choicesFor(room.sermons, f, key);
+          {(['day', 'cycle', 'kind', 'audience', 'series', 'topic', 'lang', 'strand'] as const).map((key) => {
+            const list = choicesFor(room.sermons, f, key, room.structures);
             if (list.length === 0 && f[key] === '') return null;
+            /* 2026-12-23 — one language only is no choice. */
+            if (key === 'lang' && list.length < 2 && f.lang === '') return null;
             return (
               <label key={key} className="lib-filter">
-                <span>{t(`sermons.room.filter.${key}`)}</span>
+                <span>{key === 'lang' || key === 'strand' ? t(`sermonArchive.room.filter.${key}`) : t(`sermons.room.filter.${key}`)}</span>
                 <select value={f[key]} onChange={(e) => set({ [key]: e.target.value })}>
                   <option value="">{t('sermons.room.any')}</option>
                   {list.map((c) => <option key={c.value} value={c.value}>{c.label || t('common.untitled')} ({c.count})</option>)}
-                  {f[key] !== '' && !list.some((c) => c.value === f[key]) && <option value={f[key]}>{wordOf(key, f[key])}</option>}
+                  {f[key] !== '' && !list.some((c) => c.value === f[key]) && <option value={f[key]}>{wordOf(key, f[key], room)}</option>}
                 </select>
               </label>
             );
@@ -207,14 +258,24 @@ function Browse({ room, where, initial, go, ways }: { room: Room; where: Where; 
         {active.length > 0 && <> · <button type="button" className="wk-link-btn" onClick={() => go({ filter: NO_FILTER })}>{t('sermons.room.clear')}</button>{' '}
           <button type="button" className="wk-link-btn" onClick={() => { const href = window.location.href; void navigator.clipboard?.writeText(href).then(() => toast(t('sermons.page.linkCopied'), { kind: 'ok' }), () => toast(href)); }}>{t('sermons.room.copyList')}</button></>}
       </p>
+      {f.strand !== '' && !reading && strandHomes.length > 0 && (
+        <p className="sa-strand-ways" data-strand-ways="">
+          {strandHomes.map((m) => (
+            <button key={m.project.id} type="button" className="wk-btn wk-btn-line wk-btn-small" onClick={() => go({ filter: { ...f, series: m.project.id } })}>
+              {t('sermonArchive.room.readThrough', { strand: strandName(f.strand, room.structures), series: str(m.project.data, 'title') || t('common.untitled') })}
+            </button>
+          ))}
+        </p>
+      )}
       {rows.length === 0 && <p className="wk-card-text">{room.sermons.length === 0 ? t('sermons.room.empty') : t('sermons.room.none')}</p>}
-      {series !== undefined ? <Series model={series} room={room} rows={rows} onOpen={ways.open} open />
+      {reading && series !== undefined ? <StrandView model={series} strand={f.strand} look={room.look} hrefOf={(id) => addressOf({ ...where, open: id, moment: null, delivery: null })} prefix={`${prefix}st-`} />
+        : series !== undefined ? <Series model={series} room={room} rows={rows} onOpen={ways.open} openFile={openFile} open onStrand={(id, key) => go({ filter: { ...f, series: id, strand: key } })} />
         : pages.map((g, i) => (
           <section key={g.key || '-'} className="sm-group">
             {view === 'year' && g.key !== '' && seasonOfGroup(g) !== (i === 0 ? '' : seasonOfGroup(pages[i - 1]!)) && <h3 className="sm-season">{t(`sermons.seasons.${seasonOfGroup(g)}`)}</h3>}
             {view === 'series' && g.model !== undefined
-              ? <Series model={g.model} room={room} rows={g.sermons} onOpen={ways.open} onWhole={() => ways.filter({ series: g.key })} />
-              : <><h4 className="sm-group-title">{g.key === '' ? t(`sermons.room.without.${view}`) : g.title}</h4><ul className="sm-list">{g.sermons.map((s) => <Row key={s.id} sermon={s} lead onOpen={ways.open} day={view !== 'year'} />)}</ul></>}
+              ? <Series model={g.model} room={room} rows={g.sermons} onOpen={ways.open} openFile={openFile} onWhole={() => ways.filter({ series: g.key })} />
+              : <><h4 className="sm-group-title">{g.key === '' ? t(`sermons.room.without.${view}`) : g.title}</h4><ul className="sm-list">{g.sermons.map((s) => <Row key={s.id} sermon={s} lead onOpen={ways.open} day={view !== 'year'} openFile={openFile} />)}</ul></>}
           </section>
         ))}
       {series === undefined && groups.reduce((n, g) => n + g.sermons.length, 0) > shown && <p><button type="button" className="wk-btn wk-btn-quiet" onClick={() => setShown((n) => n + PAGE)}>{t('sermons.room.more')}</button></p>}
@@ -222,28 +283,53 @@ function Browse({ room, where, initial, go, ways }: { room: Room; where: Where; 
   );
 }
 
-const wordOf = (key: keyof RoomFilter, value: string): string => (key === 'kind' ? kindLabel(value) : key === 'audience' ? audienceLabel(value) : key === 'day' ? litDayName(value) : value);
+const wordOf = (key: keyof RoomFilter, value: string, room: Room): string => (key === 'kind' ? kindLabel(value) : key === 'audience' ? audienceLabel(value) : key === 'day' ? litDayName(value)
+  : key === 'lang' ? langName(value) : key === 'strand' ? strandName(value, room.structures) : value);
 
 const metaOf = (s: Sermon, t: T, day: boolean): string => [
   s.date === '' ? '' : dateWords(s.date, t.lang), day && s.litDay !== '' ? litDayName(s.litDay, s.litTitle) : '', s.readings, s.occasion
 ].filter((x) => x !== '').join(' · ');
 
-export function Row({ sermon: s, lead, onOpen, day = true, name = '' }: { sermon: Sermon; lead: boolean; onOpen: (id: string) => void; day?: boolean; name?: string }) {
+export function Row({ sermon: s, lead, onOpen, day = true, name = '', openFile }: { sermon: Sermon; lead: boolean; onOpen: (id: string) => void; day?: boolean; name?: string; openFile?: OpenFile }) {
   const t = useT();
   const says = lead ? excerpt(inOneLine(str(s.text.data, 'konspekt') || str(s.text.data, 'summary') || str(s.main?.data ?? {}, 'summary')), 180) : '';
+  /* 2026-12-23 — the rest of the archive: its kind, „adaptacja", the language when it is not the reader's, the line about fiction. */
+  const kinds = s.kinds.filter((k) => ARCHIVE_KINDS.includes(k)).map(kindLabel);
+  const lang = langOfSermon(s);
+  const fiction = fictionOf(s.text.data);
+  /* Only a picture of its own: the series' picture stands once on the series, not on twenty rows. */
+  const own = readPicture(s.text.data);
   return (
     <li>
-      <button type="button" className="sm-row" onClick={() => onOpen(s.id)} data-sermon-row={s.id}>
+      <button type="button" className={own !== null && openFile !== undefined ? 'sm-row has-thumb' : 'sm-row'} onClick={() => onOpen(s.id)} data-sermon-row={s.id}>
+        {own !== null && openFile !== undefined && <span className="sa-row-thumb"><SeriesPicture at={{ picture: own, owner: s.id, level: 'text' }} size="thumb" openFile={openFile} /></span>}
         <span className="sm-row-title">{name !== '' && <span className="sm-row-name">{name}</span>}{s.title || t('common.untitled')}</span>
-        <span className="lib-meta">{[metaOf(s, t, day), s.deliveries.some(hasRecording) ? t('sermons.room.recorded') : ''].filter((x) => x !== '').join(' · ')}</span>
+        <span className="lib-meta">{[metaOf(s, t, day), ...kinds, lang !== '' && lang !== t.lang ? langName(lang) : '', s.deliveries.some(hasRecording) ? t('sermons.room.recorded') : ''].filter((x) => x !== '').join(' · ')}
+          {originOf(s.text.data) === 'adapted' && <> <span className="sa-adapted" data-adapted="">{t('sermonArchive.room.adapted')}</span></>}
+        </span>
+        {fiction !== null && <span className="sa-fiction">{fiction.note || t(`sermonArchive.fiction.${fiction.kind}`)}</span>}
         {says !== '' && <span className="sm-row-lead">{says}</span>}
       </button>
     </li>
   );
 }
 
+/** 2026-12-23 — the strands of a booklet, each one tap from being read straight through. */
+function StrandLinks({ strands, onPick }: { strands: readonly { readonly key: string; readonly name: string }[]; onPick: (key: string) => void }) {
+  const t = useT();
+  return (
+    <p className="sa-strand-ways" data-strand-links="">
+      <span className="lib-meta">{t('sermonArchive.room.strands')}</span>{' '}
+      {strands.map((s) => <button key={s.key} type="button" className="ui-tag" onClick={() => onPick(s.key)}>{s.name || s.key}</button>)}
+    </p>
+  );
+}
+
 /** Eine Struktur: ihr Anfang, und ihre Kazania dort, wo sie stehen — Tag für Tag, je Tag nebeneinander die Hörer. */
-function Series({ model, room, rows, onOpen, onWhole, open = false }: { model: WorkModel; room: Room; rows: Group['sermons']; onOpen: (id: string) => void; onWhole?: () => void; open?: boolean }) {
+function Series({ model, room, rows, onOpen, onWhole, open = false, openFile, onStrand }: {
+  model: WorkModel; room: Room; rows: Group['sermons']; onOpen: (id: string) => void; onWhole?: () => void; open?: boolean; openFile: OpenFile;
+  onStrand?: (series: string, strand: string) => void;
+}) {
   const t = useT();
   const p = model.project.data;
   const byId = new Map(rows.map((s) => [s.id, s]));
@@ -265,13 +351,20 @@ function Series({ model, room, rows, onOpen, onWhole, open = false }: { model: W
     );
   };
   const says = excerpt(inOneLine(str(p, 'intro') || str(p, 'konspekt')), open ? 600 : 220);
+  /* 2026-12-23 — the ONE picture of the series as its card, its accent on the headings. */
+  const picture = pictureOfPlace({ model, path: [] }, room.look);
+  const strands = strandsOf(p).filter((s) => structuresWithStrand(room, s.key).includes(model));
   return (
-    <section className="sm-series" data-sermon-series={model.project.id}>
-      <h3 className="sm-group-title">{onWhole === undefined ? str(p, 'title') : <button type="button" className="sm-way" onClick={onWhole}>{str(p, 'title') || t('common.untitled')}</button>}</h3>
-      {str(p, 'subtitle') !== '' && <p className="lib-subtitle">{str(p, 'subtitle')}</p>}
-      {says !== '' && <p className="sm-row-lead">{says}</p>}
-      {open && itemsOf(p, 'terms').length > 0 && <p className="lib-meta">{itemsOf(p, 'terms').map((x) => str(x, 'term')).filter(Boolean).join(' · ')}</p>}
-      <ul className="sm-list">{model.roots.map(draw)}</ul>
-    </section>
+    <AccentScope at={picture}>
+      <section className={picture === null ? 'sm-series' : 'sm-series has-picture'} data-sermon-series={model.project.id}>
+        {picture !== null && <div className="sa-series-picture"><SeriesPicture at={picture} size="card" openFile={openFile} title={str(p, 'title')} /></div>}
+        <h3 className="sm-group-title">{onWhole === undefined ? str(p, 'title') : <button type="button" className="sm-way" onClick={onWhole}>{str(p, 'title') || t('common.untitled')}</button>}</h3>
+        {str(p, 'subtitle') !== '' && <p className="lib-subtitle">{str(p, 'subtitle')}</p>}
+        {says !== '' && <p className="sm-row-lead">{says}</p>}
+        {open && itemsOf(p, 'terms').length > 0 && <p className="lib-meta">{itemsOf(p, 'terms').map((x) => str(x, 'term')).filter(Boolean).join(' · ')}</p>}
+        {open && strands.length > 0 && onStrand !== undefined && <StrandLinks strands={strands} onPick={(key) => onStrand(model.project.id, key)} />}
+        <ul className="sm-list">{model.roots.map(draw)}</ul>
+      </section>
+    </AccentScope>
   );
 }

@@ -7,6 +7,8 @@
  *   ?kit=text|scene|program|foreign|from    which toolbox (foreign: a kit of another subject; from: categories that come later)
  *   ?two=1           a second object shown
  *   ?tasks=0         no task line
+ *   ?prepared=1      the text brings a group its author prepared
+ * kit=program puts the REAL program object (package PROGRAM) on the bench, its runs made here (no worker).
  */
 import { useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -14,7 +16,10 @@ import { createRoot } from 'react-dom/client';
 import { setAppLang } from '../../../src/app/core/i18n';
 import { readBenchKits } from '../../../src/app/pages/motion/bench/benchKits';
 import type { BenchObject, BenchStateV2 } from '../../../src/app/pages/motion/bench/benchTypes';
+import { makeProgramObject } from '../../../src/app/pages/motion/bench/objects/programObject';
 import { original } from '../../../src/app/pages/motion/bench/originals';
+import { runProgram } from '../../../src/app/pages/motion/program/programRun';
+import { readBenchState } from '../../../src/app/cogita/benchStore';
 import type { TaskLineModel } from '../../../src/app/pages/motion/bench/ui/taskModel';
 import { Workbench } from '../../../src/app/pages/motion/bench/ui/Workbench';
 import { useBench } from '../../../src/app/pages/motion/bench/useBench';
@@ -29,6 +34,7 @@ const lang = (q.get('lang') ?? 'pl') as 'pl' | 'en' | 'de';
 const kit = q.get('kit') ?? 'text';
 const two = q.get('two') === '1';
 const withTasks = q.get('tasks') !== '0';
+const prepared = q.get('prepared') === '1';
 setAppLang(lang, false);
 
 const L = (en: string, de: string, pl: string) => ({ en, de, pl });
@@ -78,21 +84,41 @@ const PARAS = {
 
 const NAMES = { text: L('A short text', 'Ein kurzer Text', 'Krótki tekst'), board: L('A board', 'Ein Brett', 'Plansza'), notes: L('Notes', 'Notizen', 'Notatki') };
 
+const KITS = readBenchKits({
+  kits: kit === 'foreign' ? ['fixture-foreign'] : kit === 'from' ? ['fixture-from'] : kit === 'scene' ? ['bench-scene'] : kit === 'program' ? ['bench-program', 'program-base'] : ['bench-text'],
+  lookup, lang
+});
+
+/** A small program over a table (no scene): set x, wait, set x again. */
+const PROGRAM = {
+  table: [{ name: 'x', value: 0 }], seconds: 6,
+  lines: [
+    { id: 'l1', st: 'program-base#set', v: { target: 'x', value: 1 } },
+    { id: 'l2', st: 'program-base#wait', v: { s: 2 } },
+    { id: 'l3', st: 'program-base#set', v: { target: 'x', value: 2 } }
+  ]
+};
+
 function makeObjects(): BenchObject[] {
-  const text = new DemoText('text', NAMES.text[lang], PARAS[lang], ['give', 'noteOn', 'split', 'remove'],
+  const text = new DemoText('text', NAMES.text[lang], PARAS[lang], ['bench-base#give', 'bench-base#noteOn', 'bench-text#split', 'bench-base#remove'],
     [{ id: 'cause', label: L('cause', 'Ursache', 'przyczyna')[lang] }, { id: 'same', label: L('same', 'gleich', 'to samo')[lang] }],
     [{ id: 'people', label: L('People', 'Personen', 'Osoby')[lang] }, { id: 'places', label: L('Places', 'Orte', 'Miejsca')[lang] }]);
   const board = new DemoBoard('board', NAMES.board[lang], [{ id: 'r', label: 'R', count: 4 }, { id: 'c', label: 'C', count: 2 }, { id: 'l', label: 'L', count: 1 }], ['give', 'remove']);
   const notes = new DemoText('notes', NAMES.notes[lang], [PARAS[lang][2]!], ['remove'], [], []);
-  return kit === 'scene' || kit === 'program' ? [board, text, notes] : [text, board, notes];
+  if (prepared) text.preparedGroups = [{ id: 'cat-people', kind: '', name: L('People', 'Personen', 'Osoby')[lang], color: 'v3', letter: 'O' }];
+  if (kit === 'program') {
+    const program = makeProgramObject({ id: 'program', name: L('Program', 'Programm', 'Program')[lang], spec: PROGRAM, statements: KITS.statements, lang, delay: 0, run: async (input) => runProgram(input) });
+    return [program, text, notes];
+  }
+  return kit === 'scene' ? [board, text, notes] : [text, board, notes];
 }
 
 function Page() {
   const objects = useMemo(makeObjects, []);
-  const kits = useMemo(() => readBenchKits({
-    kits: [kit === 'foreign' ? 'fixture-foreign' : kit === 'from' ? 'fixture-from' : kit === 'scene' ? 'bench-scene' : kit === 'program' ? 'bench-program' : 'bench-text'],
-    lookup, lang
-  }), []);
+  const kits = KITS;
+  /* `__restore(state)`: lay a stored bench on it again (a new sign: the controller loads a state when its sign changes) */
+  const [sign, setSign] = useState('frame-demo');
+  const [given, setGiven] = useState<BenchStateV2 | null>(null);
   const [current, setCurrent] = useState('t2');
   const [done, setDone] = useState<string[]>(['t1']);
   const [stored, setStored] = useState<BenchStateV2 | null>(null);
@@ -100,7 +126,7 @@ function Page() {
   const order = ['t1', 't2', 't3'];
   const bench = useBench({
     objects, shown: two ? [objects[0]!.id, objects[1]!.id] : [objects[0]!.id],
-    kits, tasks: { order, current, done }, sign: 'frame-demo', state: null, onState: setStored, memory: '',
+    kits, tasks: { order, current, done }, sign, state: given, onState: setStored, memory: '',
     steps: { say: (s) => setSaid((x) => [...x, s]) }
   });
   const words = {
@@ -127,6 +153,8 @@ function Page() {
   w.__said = said;
   w.__kits = kits;
   w.__setTask = (id: string, doneIds?: string[]) => { setCurrent(id); if (doneIds) setDone(doneIds); };
+  w.__readBenchState = readBenchState;
+  w.__restore = (state: BenchStateV2) => { const next = `${sign}+`; setGiven({ ...state, sign: next }); setSign(next); };
   return (
     <div className="frame-host">
       <Workbench bench={bench} tasks={withTasks ? model : null} />

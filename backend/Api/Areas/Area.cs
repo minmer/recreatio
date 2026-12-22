@@ -77,6 +77,9 @@ public static partial class Area
         /* 0137 — die Einrichtung einer Wspólnota (versiegelt je Bereich), ihr Verlauf, und das Umhängen. */
         MapSetup(app);
 
+        /* 2026-12-23 — Phase 0: der Vergleich alt ↔ neu, bevor die alte Seite geht (Area.MoveCheck.cs). */
+        MapMoveCheck(app);
+
         /*
          * ÖFFENTLICH, und das ist der ganze Punkt. Wer einen veröffentlichten
          * Epochenschlüssel holt, braucht kein Konto — sonst wäre „öffentlich"

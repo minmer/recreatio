@@ -187,8 +187,10 @@ try {
   assert.equal(o.perform({ set: { 'a.rot': '(a.rot + 90) % 360' } }, { a: [r1] }), turnable, 'turning as far as the part may turn');
   assert.equal(o.perform({ run: 'start' }, {}), true);
   assert.ok(o.program.status === 'running' || o.program.sleeping);
+  assert.equal(o.running(), true, 'the bench sees it run');
   assert.equal(o.perform({ run: 'pause' }, {}), true);
   assert.notEqual(o.program.status, 'running');
+  assert.equal(o.running(), false, 'the bench sees it stand');
   const kept = JSON.parse(JSON.stringify(o.snapshot()));
   assert.equal(o.perform({ remove: 'a' }, { a: [r2] }), true, 'back into the box');
   assert.equal(o.program.world.get(r2.at.part), undefined);

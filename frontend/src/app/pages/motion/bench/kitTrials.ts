@@ -3,10 +3,13 @@
  *
  * <code>
  *   trials    a kit carries small trials with what must come out; they run when it is brought in or changed:
- *               { "name", "on": <object>, "do": [ { "tool", "at"?, "b"?, "choose"?, "new"?, "again"? } ], "undo"?: true, "expect"?: "<expr>" }
+ *               { "name", "on": <object>, "do": [ { "tool", "at"?, "b"?, "choose"?, "new"?, "again"? } ], "undo"?: true, "expect"?: "<expr>",
+ *                 "kits"?: [<kits read beside this one for the trial, e.g. the statements of "program-base">] }
  *             "on": a sort of object ("text", "scene", "program", "any": every sort there is a maker for) — its small sample object —
  *             or { "<sort>": <that object written out> }. A scene kit's trial runs its scene instead:
  *               { "name", "on": { "drawing" | "world": … }, "seconds": 3, "expect": "<goal>" }   (`scene/trial.ts`)
+ *             A part of a kind that must wait for a run (a program's `runs`) is run by the package that owns that kind, registered
+ *             with `registerKitRuns` (`program`: `programRun.kitTrials`); without one its runs are "not tried".
  *   tries     the import check in the browser tries EVERY tool of a laboratory's toolbox and options on its objects: does it find a
  *             place to work on, can each choice be made, do the steps run, does undo bring everything back?
  *   replay    a kit of the world is changed: its trials, then every `solved` of the laboratories of this world that use it, with the
@@ -20,10 +23,12 @@ import { t } from '../../../core/i18n';
 import { isObject, record } from '../../../core/jsonKit';
 import { drawingOf } from '../drawing';
 import { compile, isExprError, isList, isRecord, makeRecord, newEnv, truth, type KitFunction, type Val } from '../expr';
+import { kitLang } from '../scene/contentLang';
 import { withKits } from '../scene/kitRefs';
 import { inWords } from '../scene/kits';
+import { readSolved } from '../scene/solved';
 import { readTrial, tryScene } from '../scene/trial';
-import { canon, findNamed, readBenchKits, type KitSource, type ReadKits } from './benchKits';
+import { canon, findNamed, kitParts, readBenchKits, type KitSource, type ReadKits } from './benchKits';
 import { original } from './originals';
 import type { Address, BenchGroup, BenchGroupsApi, BenchObject, BenchSteps, BenchView, ToolContext, ToolSpec } from './benchTypes';
 import { askViews, isAddresses, runTool, toolUsable } from './toolRun';
@@ -43,6 +48,13 @@ const MAKERS = new Map<string, ObjectMaker>();
 export function registerObjectMaker(sort: string, maker: ObjectMaker): void { MAKERS.set(sort, maker); }
 export const objectSorts = (): string[] => [...MAKERS.keys()];
 export const makerOf = (sort: string): ObjectMaker | undefined => MAKERS.get(sort);
+
+/** The runs of a kit part of one kind, as written (with its `ref`), by the package that owns the kind: one `{ name, ok, why }` each. */
+export type KitRuns = (part: Readonly<Record<string, unknown>>, lang: string) => readonly { readonly name: string; readonly ok: boolean; readonly why: string }[];
+const RUNS = new Map<string, KitRuns>();
+
+/** A package whose kits carry runs that wait for a run (a program's `runs`) registers who runs them. */
+export function registerKitRuns(kind: string, runs: KitRuns): void { RUNS.set(kind, runs); }
 
 /**
  * The small sample object of a sort: written in a kit (`"samples": { "<sort>": … }` — the world's first, then the original base), else
@@ -112,16 +124,26 @@ const viewOf = (groups: readonly BenchGroup[], objects: readonly BenchObject[]):
 /** Everything on the bench as it is (to see that undo brings it back). */
 const stateOf = (objects: readonly BenchObject[], groups: { snapshot(): BenchGroup[] }): string => JSON.stringify({ o: objects.map((o) => o.snapshot()), g: groups.snapshot() });
 
-/** Every place an object can find (`"1"`: everything; `"it"`: every thing whose record is there) and its marks, once each. */
+/** Every place an object can find, and its marks, once each. */
 export function everyPlace(o: BenchObject): Address[] {
   const seen = new Set<string>();
   const out: Address[] = [];
-  for (const q of ['1', 'it']) {
+  const add = (at: Address) => { const k = JSON.stringify(at); if (!seen.has(k)) { seen.add(k); out.push(at); } };
+  /* "1" is every place (the contract); "it == it" every thing whose record is there, for an object that reads it */
+  for (const q of ['1', 'it == it']) {
     let hits: readonly Address[] = [];
     try { hits = o.find(q); } catch { hits = []; }
-    for (const at of hits) { const k = JSON.stringify(at); if (!seen.has(k)) { seen.add(k); out.push(at); } }
+    hits.forEach(add);
   }
-  for (const m of o.members()) { const k = JSON.stringify(m.at); if (!seen.has(k)) { seen.add(k); out.push(m.at); } }
+  const kindsOf = (at: Address): readonly string[] => { try { return o.kindsAt(at); } catch { return []; } };
+  for (const m of o.members()) {
+    add(m.at);
+    /* the mark itself: a text's member is it; a scene's or a program's is the place, and the mark is that place with its group */
+    if (!kindsOf(m.at).includes('mark')) {
+      const mark: Address = { object: m.at.object, at: { ...m.at.at, group: m.group } };
+      if (kindsOf(mark).includes('mark')) add(mark);
+    }
+  }
   return out;
 }
 
@@ -157,8 +179,8 @@ function autoChoices(tool: ToolSpec, ctx: ToolContext, groups: BenchGroupsApi, m
     const name = v.ask.name;
     const want = givenChoice(given[name], object);
     if (want !== undefined) { choices[name] = want; continue; }
-    /* a choice among groups when there is none yet: the try makes one, as a learner would */
-    if (fresh.includes(name) || (v.ask.choose === 'groups' && (v.options?.length ?? 0) === 0)) { choices[name] = groups.add(markKind, `${t('benchKits.trial.group')} ${groups.list().length + 1}`).id; continue; }
+    /* a choice among groups that may make a new one, or when there is none yet: the try makes one, as a learner would */
+    if (fresh.includes(name) || (v.ask.choose === 'groups' && (v.ask.new === true || (v.options?.length ?? 0) === 0))) { choices[name] = groups.add(markKind, `${t('benchKits.trial.group')} ${groups.list().length + 1}`).id; continue; }
     if (v.options !== null) {
       const first = v.options.find((o) => o.left === undefined || o.left === null || o.left > 0);
       if (first === undefined) return { choices, missing: v.ask.label };
@@ -193,6 +215,8 @@ const ownTools = (o: BenchObject): readonly ToolSpec[] => {
 
 /** At most so many places are asked for their options (a long text has thousands of words; the options repeat). */
 const OPTION_PLACES = 60;
+/** At most so many places are tried for one tool until it works at one. */
+const PLACES_TRIED = 4;
 
 /**
  * TRY EVERY TOOL (K10, in the browser and in the checks): on the laboratory's objects, each tool once — a place it can work on, its
@@ -219,10 +243,11 @@ export function tryTools(kits: ReadKits, objects: readonly BenchObject[]): ToolT
 
   /* one mark first (the tools on marks need one); it stays for all tries and goes at the end */
   for (const marker of [...names.map((n) => tools.get(n)), ...tools.values()].filter((x): x is ToolSpec => x !== undefined && x.do.length > 0 && 'mark' in x.do[0]! && x.on.length > 0)) {
-    const at = placesFor(marker, objects, (a) => ctxFor(a))[0];
+    const [at, second] = placesFor(marker, objects, (a) => ctxFor(a));
     if (at === undefined) continue;
-    const { choices } = autoChoices(marker, ctxFor([at]), groups, mark, null, {}, [], shelf);
-    if (runTool(marker, ctxFor([at], [], choices)).ok) break;
+    const b = marker.with === null || second === undefined ? [] : [second];
+    const { choices } = autoChoices(marker, ctxFor([at], b), groups, mark, null, {}, [], shelf);
+    if (runTool(marker, ctxFor([at], b, choices)).ok) break;
   }
   const out = names.flatMap((name): ToolTry[] => {
     const tool = tools.get(name);
@@ -234,18 +259,29 @@ export function tryTools(kits: ReadKits, objects: readonly BenchObject[]): ToolT
     const restore = () => { objects.forEach((o, i) => o.load(snaps[i])); groups.load(groupsBefore); };
     const places = tool.on.length > 0 ? placesFor(tool, objects, (a) => ctxFor(a)) : null;
     if (places !== null && places.length === 0) { restore(); return [{ ...base, places: 0, choices: false, ran: false, undo: true, why: t('benchKits.trial.nowhere') }]; }
-    const a = places === null ? [] : [places[0]!];
-    const others = (tool.with !== null ? objects.flatMap(everyPlace) : places ?? [])
-      .filter((x) => JSON.stringify(x) !== JSON.stringify(a[0]));
-    const b = tool.with === null ? [] : others.filter((x) => toolUsable({ ...tool, on: tool.with ?? [] }, ctxFor([x])).ok).slice(0, 1);
-    const usable = toolUsable(tool, ctxFor(a, b));
-    if (!usable.ok) { restore(); return [{ ...base, places: places?.length ?? null, choices: false, ran: false, undo: true, why: usable.why }]; }
-    const { choices, missing } = autoChoices(tool, ctxFor(a, b), groups, mark, others[0] ?? null, {}, [], shelf);
-    if (missing !== '') { restore(); return [{ ...base, places: places?.length ?? null, choices: false, ran: false, undo: true, why: t('benchKits.trial.noChoice', { label: missing }) }]; }
-    const ran = runTool(tool, ctxFor(a, b, choices));
-    restore();
-    const undo = stateOf(objects, groups) === before;
-    return [{ ...base, places: places?.length ?? null, choices: true, ran: ran.ok, undo, why: ran.ok ? (undo ? '' : t('benchKits.trial.undoFailed')) : ran.why }];
+    const count = places?.length ?? null;
+    /* at one place: the second thing, the choices, the steps, then undo */
+    const tryAt = (a: readonly Address[]): ToolTry => {
+      const others = (tool.with !== null ? objects.flatMap(everyPlace) : places ?? [])
+        .filter((x) => JSON.stringify(x) !== JSON.stringify(a[0]));
+      const b = tool.with === null ? [] : others.filter((x) => toolUsable({ ...tool, on: tool.with ?? [] }, ctxFor([x])).ok).slice(0, 1);
+      const usable = toolUsable(tool, ctxFor(a, b));
+      if (!usable.ok) { restore(); return { ...base, places: count, choices: false, ran: false, undo: true, why: usable.why }; }
+      const { choices, missing } = autoChoices(tool, ctxFor(a, b), groups, mark, others[0] ?? null, {}, [], shelf);
+      if (missing !== '') { restore(); return { ...base, places: count, choices: false, ran: false, undo: true, why: t('benchKits.trial.noChoice', { label: missing }) }; }
+      const ran = runTool(tool, ctxFor(a, b, choices));
+      restore();
+      const undo = stateOf(objects, groups) === before;
+      return { ...base, places: count, choices: true, ran: ran.ok, undo, why: ran.ok ? (undo ? '' : t('benchKits.trial.undoFailed')) : ran.why };
+    };
+    /* a place where it works: the first few are tried (a line at the top cannot move up, the next one can) — the first refusal is told */
+    let told: ToolTry | null = null;
+    for (const a of places === null ? [[]] : places.slice(0, PLACES_TRIED).map((p) => [p])) {
+      const one = tryAt(a);
+      if (one.ran) return [one];
+      told ??= one;
+    }
+    return [told!];
   });
   objects.forEach((o, i) => o.load(first[i]));
   return out;
@@ -342,17 +378,39 @@ function sceneTrial(trial: Raw, kit: Raw, lookup: KitSource): TrialResult {
   return { kit: ref, name, sort: '', ok: true, why: '' };
 }
 
-/** THE TRIALS OF ONE KIT DOCUMENT, with the world's other kits (`lookup`). */
+/** The runs of the parts of a document that wait for a run (`registerKitRuns`), on the parts as written. */
+function partRuns(doc: Raw, lang: string): TrialResult[] {
+  const out: TrialResult[] = [];
+  for (const p of kitParts(doc)) {
+    if (!Array.isArray(p.data.runs) || p.data.runs.length === 0) continue;
+    const runs = RUNS.get(p.kind);
+    if (runs === undefined) { out.push({ kit: p.ref, name: '', sort: p.kind, ok: null, why: t('benchKits.trial.noRuns', { kind: p.kind }) }); continue; }
+    const own = [p.data.ref, doc.ref, doc._ref].find((x): x is string => typeof x === 'string' && x.trim() !== '') ?? p.ref;
+    for (const r of runs({ ...p.data, kind: p.kind, ref: own }, lang)) out.push({ kit: p.ref, name: r.name, sort: p.kind, ok: r.ok, why: r.why });
+  }
+  return out;
+}
+
+/** THE TRIALS OF ONE KIT DOCUMENT, with the world's other kits (`lookup`); then the runs of its parts that wait for a run. */
 export function runKitTrials(doc: Raw, lookup: KitSource, lang?: string): TrialResult[] {
   const kit = inWords(doc, lang) as Raw;
   const ref = canon(kit.ref ?? kit._ref);
+  const out: TrialResult[] = partRuns(doc, lang ?? kitLang());
   const trials = (Array.isArray(kit.trials) ? kit.trials : []).filter(isObject).slice(0, 24);
-  if (trials.length === 0) return [];
-  const kits = readBenchKits({ kits: [kit], lookup: (n) => (canon(n) === ref ? kit : lookup(n)), ...(lang === undefined ? {} : { lang }) });
-  const out: TrialResult[] = [];
+  if (trials.length === 0) return out;
+  const own = (n: string) => (canon(n) === ref ? kit : lookup(n));
+  const read = (beside: readonly string[]): ReadKits => readBenchKits({ kits: [kit, ...beside], lookup: own, ...(lang === undefined ? {} : { lang }) });
+  const kitsOf = new Map<string, ReadKits>([['', read([])]]);
   for (const trial of trials) {
     const on = record(trial.on);
     if (trial.do === undefined && (isObject(on.drawing) || isObject(on.world))) { out.push(sceneTrial(trial, kit, lookup)); continue; }
+    /* the kits a trial reads beside this one (the statements of a program …): each must be there */
+    const beside = (Array.isArray(trial.kits) ? trial.kits : typeof trial.kits === 'string' ? [trial.kits] : []).filter((x): x is string => typeof x === 'string' && x.trim() !== '');
+    const absent = beside.find((n) => !isObject(own(n)));
+    if (absent !== undefined) { out.push({ kit: ref, name: typeof trial.name === 'string' ? trial.name : '', sort: '', ok: false, why: t('benchKits.trial.unknownKit', { name: absent }) }); continue; }
+    const key = beside.map(canon).join(' ');
+    if (!kitsOf.has(key)) kitsOf.set(key, read(beside));
+    const kits = kitsOf.get(key)!;
     for (const { sort, object, why } of objectsFor(trial.on, kits)) {
       if (object === null) { out.push({ kit: ref, name: typeof trial.name === 'string' ? trial.name : '', sort, ok: null, why: why || t('benchKits.trial.noObject') }); continue; }
       try { out.push(benchTrial(trial, ref, kits, sort, object)); } finally { object.dispose?.(); }
@@ -391,7 +449,8 @@ const sceneJudge: LabJudge = (lab, put) => {
   const raw = typeof lab.drawing === 'string' ? (() => { try { return JSON.parse(lab.drawing) as unknown; } catch { return null; } })() : lab.drawing;
   const live = drawingOf(put(raw)).live;
   const goal = typeof task.goal === 'string' ? task.goal : null;
-  const ask = readTrial(task.trial ?? task.run ?? 3, { goal, solved: task.solved as never, run: typeof task.run === 'number' ? task.run : 3, after: 0 });
+  const solved = readSolved(task.solved);
+  const ask = readTrial({ seconds: task.run, after: task.after }, { goal, solved, run: typeof task.run === 'number' ? task.run : 3, after: typeof task.after === 'number' ? task.after : 0 });
   if (live === null || ask === null) return { ok: false, why: t('benchKits.trial.noScene') };
   const report = tryScene(live, {}, ask, 6000);
   const ok = report !== null && report.reachable !== false;

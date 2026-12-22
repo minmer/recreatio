@@ -61,9 +61,17 @@ type TextColor = (typeof TEXT_COLORS)[number];
 export const isTextColor = (c: string): c is TextColor => (TEXT_COLORS as readonly string[]).includes(c);
 const SPAN_ATTR = /^\{((?:\s*\.[A-Za-z][A-Za-z0-9_-]*)+)\s*\}/;
 
+/**
+ * 2026-12-23 — ATTRIBUTES IN BRACES (`scriptorium/sermons/strands.ts`): a heading may end with `{strand=slowa-mszy}`, a paragraph
+ * may begin with `{point=z3}` (the plan point it belongs to — the Artykuł view). They are never shown as words; the drawing keeps
+ * them as `data-*` attributes. Same syntax as `headingAttrs` / `leadingAttrs` there (repeated here: the library cannot import the
+ * Scriptorium; `app-sermon-archive-check.mjs` compares both).
+ */
+export type MarkupAttrs = Readonly<Record<string, string>>;
+
 export type Block =
-  | { readonly t: 'p'; readonly c: readonly Inline[] }
-  | { readonly t: 'h'; readonly level: 2 | 3 | 4; readonly c: readonly Inline[] }
+  | { readonly t: 'p'; readonly c: readonly Inline[]; readonly attrs?: MarkupAttrs }
+  | { readonly t: 'h'; readonly level: 2 | 3 | 4; readonly c: readonly Inline[]; readonly attrs?: MarkupAttrs }
   | { readonly t: 'quote'; readonly c: readonly Block[] }
   /** `start` (2026-12-06): the written number of the first item of a numbered list when it is not 1 (`<ol start>`). */
   | { readonly t: 'list'; readonly ordered: boolean; readonly items: readonly (readonly Inline[])[]; readonly start?: number }
@@ -71,6 +79,13 @@ export type Block =
   | { readonly t: 'hr' }
   /** 2026-11-05 (Prompt 23, D10) — zum Aufklappen (ein langer Beweis): `::: details Beweisidee` … `:::`. */
   | { readonly t: 'details'; readonly summary: readonly Inline[]; readonly c: readonly Block[] }
+  /**
+   * 2026-12-23 — AN OMITTED PASSAGE: `::: pominięte {źródło="@klucz" powód="prawa autorskie"}` … `:::` (also `omitted` /
+   * `ausgelassen`, `source` / `quelle`, `reason` / `grund`). Inside stands what was left out in a few words („Tekst piosenki o
+   * ciszy", or only the reference of a Bible text in a copyrighted translation) — never the text itself. `source`: a key or id of
+   * the entry it comes from; `sourceText`: a source named in words. Drawn the same everywhere, printed in LaTeX, counted by checks.
+   */
+  | { readonly t: 'omitted'; readonly source: string; readonly sourceText: string; readonly reason: string; readonly c: readonly Block[] }
   /**
    * 2026-11-16 — ein umzäunter Block: `lang` nach den Backticks, `info` der Rest der Zeile, `body` unverändert. Eine Grafik
    * (`visual.ts`: chart, plot, diagram, tree, timeline, auch ihre polnischen Namen) oder Code.
@@ -301,6 +316,64 @@ export function markdownNotesAcross(texts: readonly string[]): string[] {
   return stripped.map((text) => text.replace(/\[\^([^\]\s]+)\](?!:)/g, (all, id: string) => (defs.has(id) ? `^[${defs.get(id)}]` : all)).replace(/\n+$/, ''));
 }
 
+/* -- 2026-12-23: attributes and omitted passages ------------------------------------------------------------------------ */
+
+const ATTR_PAIR = /([\p{L}\w-]+)=(?:"([^"]*)"|([^\s{}"]+))/gu;
+const ATTRS_AT_END = /\s*\{((?:[\p{L}\w-]+=(?:"[^"]*"|[^\s{}"]+)\s*)+)\}\s*$/u;
+const ATTRS_AT_START = /^\{((?:[\p{L}\w-]+=(?:"[^"]*"|[^\s{}"]+)\s*)+)\}\s*/u;
+
+/** `strand=slowa-mszy point="z3"` → { strand: 'slowa-mszy', point: 'z3' }. */
+export function markupAttrs(body: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const m of body.matchAll(ATTR_PAIR)) out[m[1]!.toLowerCase()] = m[2] ?? m[3] ?? '';
+  return out;
+}
+
+/** A heading's words without its trailing `{…}`, and the attributes. */
+export function splitHeadingAttrs(line: string): { readonly text: string; readonly attrs: Record<string, string> | null } {
+  const m = ATTRS_AT_END.exec(line);
+  return m === null ? { text: line, attrs: null } : { text: line.slice(0, m.index).trimEnd(), attrs: markupAttrs(m[1]!) };
+}
+
+/** A paragraph's words without its leading `{…}`, and the attributes. */
+export function splitLeadingAttrs(paragraph: string): { readonly text: string; readonly attrs: Record<string, string> | null } {
+  const m = ATTRS_AT_START.exec(paragraph);
+  return m === null ? { text: paragraph, attrs: null } : { text: paragraph.slice(m[0].length), attrs: markupAttrs(m[1]!) };
+}
+
+/** The opening line of an omitted passage, in the three languages of the app. */
+const OMIT_OPEN = /^:::\s*(?:pominięte|pominiete|omitted|ausgelassen)(?![\p{L}\w])(?:\s*\{([^}]*)\})?\s*$/iu;
+/** Any opening line of a block with `:::` (they nest). */
+const FOLD_OPEN = /^:::\s*(?:details|pominięte|pominiete|omitted|ausgelassen)(?![\p{L}\w])/iu;
+const SOURCE_WORDS: readonly string[] = ['źródło', 'zrodlo', 'source', 'quelle'];
+const REASON_WORDS: readonly string[] = ['powód', 'powod', 'reason', 'grund'];
+const SOURCE_KEY = new RegExp(`^@(${KEY})$`);
+/** The source token in the opening line (`źródło="@klucz"`), for `mapRefTokens`. */
+const OMIT_SOURCE = new RegExp(`((?:źródło|zrodlo|source|quelle)=(?:"@|@))(${KEY})`, 'giu');
+
+function omittedHead(attrsText: string): { source: string; sourceText: string; reason: string } {
+  const attrs = markupAttrs(attrsText);
+  const pick = (words: readonly string[]): string => (words.map((w) => attrs[w]).find((v) => v !== undefined) ?? '').trim();
+  const said = pick(SOURCE_WORDS);
+  const key = SOURCE_KEY.exec(said);
+  return { source: key === null ? '' : key[1]!, sourceText: key === null ? said : '', reason: pick(REASON_WORDS) };
+}
+
+/** Every omitted passage of a text (for checks and counts): where from, why, and what it says it leaves out. */
+export function omissionsIn(source: string): { readonly source: string; readonly sourceText: string; readonly reason: string; readonly text: string }[] {
+  if (!source.includes(':::')) return [];
+  const out: { source: string; sourceText: string; reason: string; text: string }[] = [];
+  walkBlocks(parseMarkup(source), (b) => { if (b.t === 'omitted') out.push({ source: b.source, sourceText: b.sourceText, reason: b.reason, text: plainOfBlocks(b.c) }); }, () => undefined);
+  return out;
+}
+
+/** The words of parsed blocks (for `omissionsIn`). */
+function plainOfBlocks(list: readonly Block[]): string {
+  const parts: string[] = [];
+  walkBlocks(list, (b) => { if (b.t === 'p' || b.t === 'h') parts.push(b.c.map((x) => (x.t === 'text' ? x.v : x.t === 'br' ? ' ' : '')).join('')); }, () => undefined);
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
+}
+
 export function parseMarkup(source0: string): Block[] {
   const source = source0.includes('[^') ? markdownNotesAcross([source0])[0] : source0;
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
@@ -316,16 +389,24 @@ export function parseMarkup(source0: string): Block[] {
   let gap = false;
   let quote: string[] | null = null;
   /* 2026-11-05 (Prompt 23, D10) — ein Block zum Aufklappen, bis zu seinem `:::` (auch ineinander). */
-  let fold: { summary: string; lines: string[]; depth: number } | null = null;
+  /* 2026-12-23 — or an omitted passage (`::: pominięte {…}`). */
+  let fold: { kind: 'details' | 'omitted'; summary: string; attrs: string; lines: string[]; depth: number } | null = null;
   /* 2026-11-16 — ein Zaun (Grafik oder Code) bis zu seinem schliessenden Zaun; dazwischen wird nichts gelesen. */
   let fence: { mark: string; lang: string; info: string; lines: string[] } | null = null;
   /* 2026-11-16 — die Zeilen einer Tabelle. */
   let table: string[] | null = null;
 
   const endParagraph = () => {
-    if (paragraph.length > 0) blocks.push({ t: 'p', c: parseInline(paragraph.join('\n').trim()) });
+    if (paragraph.length > 0) {
+      /* 2026-12-23 — `{point=z3}` at the start: the plan point of the paragraph, not words. */
+      const { text, attrs } = splitLeadingAttrs(paragraph.join('\n').trim());
+      blocks.push({ t: 'p', c: parseInline(text.trim()), ...(attrs === null ? {} : { attrs }) });
+    }
     paragraph = [];
   };
+  const foldBlock = (f: { kind: 'details' | 'omitted'; summary: string; attrs: string; lines: string[] }): Block => (f.kind === 'details'
+    ? { t: 'details', summary: parseInline(f.summary), c: parseMarkup(f.lines.join('\n')) }
+    : { t: 'omitted', ...omittedHead(f.attrs), c: parseMarkup(f.lines.join('\n')) });
   const endList = () => {
     if (list !== null) blocks.push({ t: 'list', ordered: list.ordered, items: list.items.map((one) => parseInline(one.trim())), ...(list.ordered && list.start !== 1 ? { start: list.start } : {}) });
     list = null;
@@ -375,16 +456,18 @@ export function parseMarkup(source0: string): Block[] {
     }
 
     if (fold !== null) {
-      if (/^:::\s*details\b/.test(line.trim())) fold.depth += 1;
+      if (FOLD_OPEN.test(line.trim())) fold.depth += 1;
       else if (line.trim() === ':::') {
-        if (fold.depth === 0) { blocks.push({ t: 'details', summary: parseInline(fold.summary), c: parseMarkup(fold.lines.join('\n')) }); fold = null; continue; }
+        if (fold.depth === 0) { blocks.push(foldBlock(fold)); fold = null; continue; }
         fold.depth -= 1;
       }
       fold.lines.push(raw);
       continue;
     }
     const opens = /^:::\s*details(?:\s+(.*))?$/.exec(line.trim());
-    if (opens !== null) { endAll(); fold = { summary: (opens[1] ?? '').trim(), lines: [], depth: 0 }; continue; }
+    if (opens !== null) { endAll(); fold = { kind: 'details', summary: (opens[1] ?? '').trim(), attrs: '', lines: [], depth: 0 }; continue; }
+    const omits = OMIT_OPEN.exec(line.trim());
+    if (omits !== null) { endAll(); fold = { kind: 'omitted', summary: '', attrs: omits[1] ?? '', lines: [], depth: 0 }; continue; }
 
     if (quote !== null) {
       if (line.startsWith('>')) { quote.push(line.replace(/^>\s?/, '')); continue; }
@@ -404,7 +487,9 @@ export function parseMarkup(source0: string): Block[] {
     const heading = /^(#{1,3})\s+(.+)$/.exec(line);
     if (heading !== null) {
       endAll();
-      blocks.push({ t: 'h', level: heading[1].length >= 3 ? 3 : 2, c: parseInline(heading[2].trim()) });
+      /* 2026-12-23 — `## Słowa Mszy Świętej {strand=slowa-mszy}`: the strand is not part of the heading's words. */
+      const { text, attrs } = splitHeadingAttrs(heading[2].trim());
+      blocks.push({ t: 'h', level: heading[1].length >= 3 ? 3 : 2, c: parseInline(text), ...(attrs === null ? {} : { attrs }) });
       continue;
     }
 
@@ -440,7 +525,7 @@ export function parseMarkup(source0: string): Block[] {
   endAll();
   /* Ein Zaun ohne Ende reicht bis zum Schluss des Textes (so sieht es aus, während man tippt). */
   if (fence !== null) { const f: { lang: string; info: string; lines: string[] } = fence; blocks.push({ t: 'fence', lang: f.lang, info: f.info, body: f.lines.join('\n') }); }
-  if (fold !== null) { const f: { summary: string; lines: string[] } = fold; blocks.push({ t: 'details', summary: parseInline(f.summary), c: parseMarkup(f.lines.join('\n')) }); }
+  if (fold !== null) blocks.push(foldBlock(fold));
   return blocks;
 }
 
@@ -471,7 +556,7 @@ export function listRestarts(source: string): { readonly last: number; readonly 
         continue;
       }
       prev = null;
-      if (b.t === 'quote' || b.t === 'details') walk(b.c);
+      if (b.t === 'quote' || b.t === 'details' || b.t === 'omitted') walk(b.c);
     }
   };
   walk(parseMarkup(source));
@@ -493,6 +578,7 @@ export function walkBlocks(blocks: readonly Block[], onBlock: (b: Block) => void
     else if (block.t === 'list') block.items.forEach((item) => walkInline(item, onInline));
     else if (block.t === 'quote') walkBlocks(block.c, onBlock, onInline);
     else if (block.t === 'details') { walkInline(block.summary, onInline); walkBlocks(block.c, onBlock, onInline); }
+    else if (block.t === 'omitted') walkBlocks(block.c, onBlock, onInline);
     else if (block.t === 'table') for (const row of [...(block.head === null ? [] : [block.head]), ...block.rows]) for (const cell of row) walkInline(cell, onInline);
   }
 }
@@ -502,7 +588,7 @@ export function citedKeys(...sources: readonly string[]): string[] {
   const keys: string[] = [];
   for (const source of sources) {
     walkBlocks(parseMarkup(source),
-      (b) => { if (b.t === 'embed') keys.push(b.key); },
+      (b) => { if (b.t === 'embed') keys.push(b.key); else if (b.t === 'omitted' && b.source !== '') keys.push(b.source); },
       (i) => { if (i.t === 'cite') keys.push(...i.items.map((one) => one.key)); else if (i.t === 'ref') keys.push(i.key); });
   }
   return [...new Set(keys)];
@@ -517,7 +603,7 @@ export function markupRefs(source: string): { readonly key: string; readonly loc
   const out = new Map<string, { key: string; locator: string }>();
   const add = (key: string, locator: string) => { const id = `${key}\u0000${locator}`; if (!out.has(id)) out.set(id, { key, locator }); };
   walkBlocks(parseMarkup(source),
-    (b) => { if (b.t === 'embed') add(b.key, b.locator); },
+    (b) => { if (b.t === 'embed') add(b.key, b.locator); else if (b.t === 'omitted' && b.source !== '') add(b.source, ''); },
     (i) => { if (i.t === 'cite') for (const one of i.items) add(one.key, one.locator); else if (i.t === 'ref') add(i.key, ''); });
   return [...out.values()];
 }
@@ -587,6 +673,20 @@ export function mapRefTokens(source: string, map: (token: string) => string): st
       if (to !== token) edits.push({ at: i + 1 + m.index + m[1].length + m[2].length + 1, length: token.length, to });
     }
   }
+  /* 2026-12-23 — the source of an omitted passage: `::: pominięte {źródło="@klucz"}`. */
+  if (source.includes(':::')) {
+    let offset = 0;
+    for (const line of source.split('\n')) {
+      if (OMIT_OPEN.test(line.trim())) {
+        for (const m of line.matchAll(OMIT_SOURCE)) {
+          const token = m[2]!;
+          const to = map(token);
+          if (to !== token) edits.push({ at: offset + m.index! + m[1]!.length, length: token.length, to });
+        }
+      }
+      offset += line.length + 1;
+    }
+  }
   let out = source;
   for (const e of edits.sort((a, b) => b.at - a.at)) out = out.slice(0, e.at) + e.to + out.slice(e.at + e.length);
   return out;
@@ -617,6 +717,8 @@ export function plainText(source: string, headings = true, tex: TexMode = 'plain
       else if (b.t === 'list') parts.push(...b.items.map(inline));
       else if (b.t === 'quote') blocks(b.c);
       else if (b.t === 'details') { parts.push(inline(b.summary)); blocks(b.c); }
+      /* 2026-12-23 — an omitted passage: what it says it leaves out. */
+      else if (b.t === 'omitted') blocks(b.c);
       /* 2026-11-16 — eine Tabelle Zeile für Zeile; eine Grafik als ihr Inhalt in Worten; Code, wie er ist. */
       else if (b.t === 'table') { for (const row of [...(b.head === null ? [] : [b.head]), ...b.rows]) parts.push(row.map(inline).join(' | ')); }
       else if (b.t === 'fence') parts.push(visualKindOf(b.lang) !== null ? visualPlain(b.lang, b.info, b.body) : b.body);

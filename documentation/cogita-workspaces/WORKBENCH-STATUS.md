@@ -19,17 +19,17 @@ open row. Checked by `frontend/scripts/app-bench-ledger-check.mjs`.
 
 | No. | Requirement | State | Where | Proof | Note |
 | --- | --- | --- | --- | --- | --- |
-| L1 | No fortress, no seals, no defenders, in picture and words, in three languages, in guides and checks | open | | | |
-| L2 | All laboratories look exactly the same; nothing of their content is shown on the map | open | | | |
-| L3 | Stages 0 to 10 as in C.8, by the share of finished tasks; the first task reaches stage 1 at least | open | | | |
-| L4 | Stage 10 only when everything is done; several stages are built one after the other | open | | | |
-| L5 | What has been built never decays | open | | | |
+| L1 | No fortress, no seals, no defenders, in picture and words, in three languages, in guides and checks | partly | locales worldChecks/cogitaRegions/cogitaMap3d/cogitaDataFormat (en/de/pl), map3d/gl/models/ruin.ts (fortress.ts deleted), templates/cogita guides | app-wm-lab-stage-check 39/0 (locale scan: 0 words); `pictures/RUIN/stages-near.png` | no word left in locales and guides, no fortress drawn; left: dead label code in Map3D.tsx, defenders still computed in rgDraw/rgView, title of app-world-model-check; code names fortressOf/VIA.fortress kept for stored data (WB-RUIN-2) |
+| L2 | All laboratories look exactly the same; nothing of their content is shown on the map | done | map3d/gl/models/ruin.ts, m3FromRegions.ts | app-wm-lab-stage-check 39/0 (two labs of different subjects, same picture at 0/4/10) | one house everywhere, scaled only by labSize, faces south |
+| L3 | Stages 0 to 10 as in C.8, by the share of finished tasks; the first task reaches stage 1 at least | done | worldmap/model/labStage.ts | app-wm-lab-stage-check 39/0 (sections 1-2) | weighted tenths rounded down; first finished task at least 1; zero weights count tasks |
+| L4 | Stage 10 only when everything is done; several stages are built one after the other | done | model/labStage.ts, map3d/m3Anim.ts | app-wm-lab-stage-check 39/0 | 10 only when all done; 750 ms per stage, at most 4.5 s, reduced motion jumps |
+| L5 | What has been built never decays | partly | model/labStage.ts (max of kept and computed, value ~labstage.<lab>) | app-wm-lab-stage-check 39/0 (section 3) | never decays in the model; left: learn.ts keepModelValues must keep ~labstage. or the server copy drops it |
 | L6 | Going in: calm approach, then the bench; one setting reduces it to a soft change | open | | | |
-| L7 | The logic gives only a number; the look can be exchanged | open | | | |
-| L8 | Flat map and weak graphics: symbol with three states; drawing stays cheap | open | | | |
+| L7 | The logic gives only a number; the look can be exchanged | done | model/labStage.ts (number) vs map3d/gl/models/ruin.ts (look) | app-wm-lab-stage-check 39/0 | the logic gives only a number |
+| L8 | Flat map and weak graphics: symbol with three states; drawing stays cheap | done | worldmap/labMark.ts, WorldPillars.tsx, map3d/gl/models/ruin.ts | app-wm-lab-stage-check 39/0 (at most 4 meshes for 40 labs, none without labs); `pictures/RUIN/symbol-2d.png` | flat symbol in three states; real WebGL render: 67 calls without labs, 72 with 11 labs |
 | L9 | Paths from the towers it needs; going in always possible | open | | | |
-| L10 | Stored data stays readable, the rank counts as before, the concept is amended | open | | | |
-| L11 | A picture of all eleven stages, near and far, stands first in the report | open | | | |
+| L10 | Stored data stays readable, the rank counts as before, the concept is amended | done | model/evidence.ts (via fortress: read), model/ranks.ts unchanged, documentation/cogita-world-concept.md (amendment 2026-12-22) | app-world-model-check 135/0; app-wm-lab-stage-check 39/0 | noticed: the running map never passed labs to useWorldModel (also before), so Meister does not ask for labs there; see final report |
+| L11 | A picture of all eleven stages, near and far, stands first in the report | done | documentation/cogita-workspaces/pictures/RUIN | `pictures/RUIN/stages-near.png`, `pictures/RUIN/stages-far.png`, `pictures/RUIN/stages-farther.png`, `pictures/RUIN/owner-sketch.png` | every neighbouring pair checked near and far; weakest from far: 9 and 10 |
 
 ## W · World
 
@@ -179,11 +179,11 @@ open row. Checked by `frontend/scripts/app-bench-ledger-check.mjs`.
 
 | No. | Requirement | State | Where | Proof | Note |
 | --- | --- | --- | --- | --- | --- |
-| P1 | Program as an object with lines from a kit | open | | | |
-| P2 | Controls things in a scene, in its time, with a limit | open | | | |
-| P3 | Checked by the goal language; ticks itself | open | | | |
-| P4 | Usable by tapping on a phone | open | | | |
-| P5 | Python questions on the bench | open | | | |
+| P1 | Program as an object with lines from a kit | done | pages/motion/program/programModel.ts, bench/kits/program-base.json, bench/originals.ts | app-program-check 13/0 (sections 1, 13) | statements described like tools: words, places, ask, do; en/de/pl |
+| P2 | Controls things in a scene, in its time, with a limit | partly | pages/motion/program/programRun.ts, program.worker.ts, programClient.ts, ProgramView.tsx | app-program-check 13/0 (sections 2, 3, 5); `pictures/PROGRAM/phone-three.png`, `pictures/PROGRAM/phone-stopped.png` | sets parts of its scene or a small table, step by step in a worker, stops with a sentence; open: playing values into a scene object lying beside it on the same bench |
+| P3 | Checked by the goal language; ticks itself | done | pages/motion/program/programRun.ts, objects/programObject.ts | app-program-check 13/0 (section 2); `pictures/PROGRAM/phone-three.png` | fresh run after every change, latest wins; lines over time (never both green, at least 5 s) |
+| P4 | Usable by tapping on a phone | done | objects/programObject.ts, ProgramView.tsx, ProgramEditor.tsx | app-program-check 13/0 (section 4); `pictures/PROGRAM/phone-blocks.png`, `pictures/PROGRAM/land-blocks.png`, `pictures/PROGRAM/narrow-blocks.png`, `pictures/PROGRAM/desk-blocks.png` | insert/move/remove/set by tapping; groups, notes, links, find; no overflow at 360 px |
+| P5 | Python questions on the bench | partly | objects/pythonObject.ts, PythonView.tsx, cogita/CodeAnswer.tsx (CodeEditor) | app-program-check 13/0 (section 6); `pictures/PROGRAM/phone-python.png` | cases are goal lines ticking from the unchanged runner; open: mounting on the real bench of a question (W10 package) |
 
 ## Z · Around it
 

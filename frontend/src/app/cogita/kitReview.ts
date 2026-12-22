@@ -15,12 +15,13 @@
 import { drawingOf } from '../pages/motion/drawing';
 import { kitParts, type KitSource, type ReadKits } from '../pages/motion/bench/benchKits';
 import type { BenchObject } from '../pages/motion/bench/benchTypes';
-import { makerOf, namesKit, objectSorts, registerObjectMaker, replayWorld, runKitTrials, sampleOf, tryTools, type LabReplay, type ToolTry, type TrialResult, type WorldLab } from '../pages/motion/bench/kitTrials';
+import { makerOf, namesKit, objectSorts, registerKitRuns, registerObjectMaker, replayWorld, runKitTrials, sampleOf, tryTools, type LabReplay, type ToolTry, type TrialResult, type WorldLab } from '../pages/motion/bench/kitTrials';
 import { expandWorksheet, usesLab } from '../pages/motion/bench/labKits';
 import { makeProgramObject } from '../pages/motion/bench/objects/programObject';
 import { sceneObject } from '../pages/motion/bench/objects/sceneObject';
 import { textObject } from '../pages/motion/bench/objects/textObject';
 import { Program } from '../pages/motion/liveRun';
+import { kitTrials as programRuns } from '../pages/motion/program/programRun';
 import { benchKitsOfWorld, isBenchKit, worldKitSource, type WorldKitDoc } from '../pages/motion/bench/worldKits';
 import { withKits } from '../pages/motion/scene/kitRefs';
 import { drawingReport } from './interactiveCheck';
@@ -41,7 +42,7 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** The makers of the objects this app has, with the world's kits put into a scene's drawing (`lookup`). */
+/** The makers of the objects this app has, with the world's kits put into a scene's drawing (`lookup`); who runs a program kit's `runs`. */
 export function registerMakers(lookup: KitSource): void {
   registerObjectMaker('scene', {
     make: (spec, kits) => {
@@ -61,6 +62,7 @@ export function registerMakers(lookup: KitSource): void {
   registerObjectMaker('program', {
     make: (spec, kits) => makeProgramObject({ id: 'program', name: text(isObj(spec) ? spec.name : '') || 'program', spec: isObj(spec) && isObj(spec.program) ? spec.program : spec, statements: kits.statements, delay: 0 })
   });
+  registerKitRuns('program', programRuns);
 }
 
 /** The objects of a bench: one per entry (`{ name, sort, … }`), made by the maker of its sort. */
@@ -125,7 +127,7 @@ export function reviewKits(lib: CogitaLibrary, plan: ImportPlan): KitReview {
     const kits = benchKitsOfWorld({ docs: after, kits: [lab === undefined ? d.data : (typeof lab.data.toolbox === 'string' ? lab.data.toolbox : d.data), ...list(lab?.data.kits)] });
     const sorts = lab === undefined ? [] : list(lab.data.params).map((p) => text(isObj(p) ? p.type : '')).filter((x) => makerOf(x) !== undefined);
     const objects = samplesFor(sorts, kits);
-    try { tries.push({ where: text(lab?.ref) || text(d.data.ref) || d.id, tries: tryTools(kits, objects) }); } finally { dispose(objects); }
+    try { tries.push({ where: text(lab?.ref) || text(d.data.ref) || d.id || '—', tries: tryTools(kits, objects) }); } finally { dispose(objects); }
   }
 
   /* K15 — a kit of the world that changes: the laboratory questions of the base that use it, judged again */

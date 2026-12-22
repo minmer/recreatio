@@ -70,11 +70,13 @@ export function usePlayer(data: EntryData): PlayerHandle {
   return useMemo(() => ({ media, seek, now, wanted, clear }), [seek, now, wanted, clear]);
 }
 
-export function SermonPlayer({ data, player, openFile, onTime }: {
+export function SermonPlayer({ data, player, openFile, onTime, onPlaying }: {
   data: EntryData;
   player: PlayerHandle;
   openFile: OpenFile;
   onTime?: (seconds: number) => void;
+  /** 2026-12-23 — the lead recording started or stopped (the page's `PlayerBus` follows it). */
+  onPlaying?: (playing: boolean) => void;
 }) {
   const t = useT();
   const tracks = tracksOf(data);
@@ -89,8 +91,8 @@ export function SermonPlayer({ data, player, openFile, onTime }: {
           <div key={x.key} className="sm-track">
             {x.label !== '' && <span className="sm-track-label">{x.label}</span>}
             {x.file !== null
-              ? <FilePlayer key={x.file.file} file={x.file} video={x.kind === 'video'} openFile={openFile} media={ref} start={first ? player.wanted : null} onStarted={player.clear} onTime={first ? onTime : undefined} />
-              : <UrlPlayer url={x.url} kind={x.kind} media={ref} onTime={first ? onTime : undefined} />}
+              ? <FilePlayer key={x.file.file} file={x.file} video={x.kind === 'video'} openFile={openFile} media={ref} start={first ? player.wanted : null} onStarted={player.clear} onTime={first ? onTime : undefined} onPlaying={first ? onPlaying : undefined} />
+              : <UrlPlayer url={x.url} kind={x.kind} media={ref} onTime={first ? onTime : undefined} onPlaying={first ? onPlaying : undefined} />}
           </div>
         );
       })}
@@ -99,19 +101,24 @@ export function SermonPlayer({ data, player, openFile, onTime }: {
   );
 }
 
-function UrlPlayer({ url, kind, media, onTime }: { url: string; kind: 'audio' | 'video'; media?: MutableRefObject<HTMLMediaElement | null>; onTime?: (seconds: number) => void }) {
+function UrlPlayer({ url, kind, media, onTime, onPlaying }: { url: string; kind: 'audio' | 'video'; media?: MutableRefObject<HTMLMediaElement | null>; onTime?: (seconds: number) => void; onPlaying?: (playing: boolean) => void }) {
   useEffect(() => {
     const el = media?.current;
-    if (el === null || el === undefined || onTime === undefined) return undefined;
-    const tick = () => onTime(el.currentTime);
+    if (el === null || el === undefined || (onTime === undefined && onPlaying === undefined)) return undefined;
+    const tick = () => onTime?.(el.currentTime);
+    const on = () => onPlaying?.(true);
+    const off = () => onPlaying?.(false);
     el.addEventListener('timeupdate', tick);
-    return () => el.removeEventListener('timeupdate', tick);
-  }, [media, onTime, url]);
+    el.addEventListener('play', on);
+    el.addEventListener('pause', off);
+    el.addEventListener('ended', off);
+    return () => { el.removeEventListener('timeupdate', tick); el.removeEventListener('play', on); el.removeEventListener('pause', off); el.removeEventListener('ended', off); };
+  }, [media, onTime, onPlaying, url]);
   return <MediaPlayer url={url} kind={kind} media={media} />;
 }
 
 /** Eine versiegelte Datei: geholt auf ein Tippen (ein Nagranie hat leicht 30 MB), dann spielt sie und springt. */
-function FilePlayer({ file, video, openFile, media, start, onStarted, onTime }: {
+function FilePlayer({ file, video, openFile, media, start, onStarted, onTime, onPlaying }: {
   file: MediaRef;
   video: boolean;
   openFile: OpenFile;
@@ -119,6 +126,7 @@ function FilePlayer({ file, video, openFile, media, start, onStarted, onTime }: 
   start: number | null;
   onStarted: () => void;
   onTime?: (seconds: number) => void;
+  onPlaying?: (playing: boolean) => void;
 }) {
   const t = useT();
   const [url, setUrl] = useState<string | null>(null);
@@ -153,7 +161,10 @@ function FilePlayer({ file, video, openFile, media, start, onStarted, onTime }: 
       at.current = null;
       void el.play().catch(() => undefined);
     },
-    onTimeUpdate: (e: { currentTarget: HTMLMediaElement }) => onTime?.(e.currentTarget.currentTime)
+    onTimeUpdate: (e: { currentTarget: HTMLMediaElement }) => onTime?.(e.currentTarget.currentTime),
+    onPlay: () => onPlaying?.(true),
+    onPause: () => onPlaying?.(false),
+    onEnded: () => onPlaying?.(false)
   };
   const keep = (el: HTMLMediaElement | null) => { if (media !== undefined) media.current = el; };
   return video ? <video ref={keep} className="lib-video" {...shared} /> : <audio ref={keep} className="lib-audio" {...shared} />;

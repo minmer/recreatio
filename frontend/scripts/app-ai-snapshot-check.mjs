@@ -172,6 +172,54 @@ try {
   const writing = m.snapshotDoc(parts, 'S', 'now');
   ok(Array.isArray(writing.works) && writing.works.length === 2, 'the Scriptorium snapshot carries the work (nodes, stages, notes)');
   eq([writing.sermons.sermons.length, writing.sermons.structures.length, writing.sermons.published.length, writing.entries.some((e) => e.kind === 'publication')], [1, 1, 1, false], 'the Scriptorium snapshot carries the sermons (get_sermons); a public edition is not an entry to propose on');
+  /* == 5. The whole archive (2026-12-23): writings, projects, stations, blocks (get_writings, get_block_usage) ============== */
+  {
+    const A = (n) => U(700 + n);
+    const archive = [
+      { id: A(1), kind: 'station', key: 'mistrzowice', data: { place: 'Kraków-Mistrzowice', parish: 'św. Maksymiliana', from: '2018-08', to: '2021-06', role: 'vicar' } },
+      { id: A(2), kind: 'station', key: 'dabie', data: { place: 'Dąbie', from: '2021-07', to: '2022-06', role: 'vicar' } },
+      { id: A(3), kind: 'station', key: 'gosc', data: { place: 'Gość', from: '2021-06-01', to: '2021-08-01', role: 'other' } },
+      { id: A(10), kind: 'project', key: 'ksiazeczka', data: { title: 'Książeczka', projectType: 'book', lang: 'pl', strands: [{ key: 'slowa-mszy', name: 'Słowa Mszy' }, { key: 'teresa', name: 'Opowieść' }], picture: { package: 'roraty-2024.jpg', alt: 'Obraz', focus: { x: 0.3, y: 0.5 } } } },
+      { id: A(11), kind: 'node', data: { project: A(10), order: 1, title: 'Dzień 1', text: A(20), materials: [{ id: 'm1', kind: 'text', role: 'card', label: 'Karta', ref: A(22) }] } },
+      { id: A(20), kind: 'text', key: 'dzien-1', data: { title: 'Dzień 1', body: '## Słowa {strand=slowa-mszy}\nA.\n\n## Opowieść {strand=teresa}\nB.', fiction: 'story', fictionNote: 'Opowiadanie literackie', improve: [{ id: 'i1', kind: 'add', point: 'z1', state: 'open' }, { id: 'i2', kind: 'add', point: 'z1', state: 'done' }] } },
+      { id: A(21), kind: 'text', key: 'rekopis-2019', data: { title: 'Rękopis', date: '2019-05-12', kinds: ['sunday'], lang: 'pl', summary: 'x'.repeat(400) } },
+      { id: A(22), kind: 'text', key: 'cudzy', data: { title: 'Żywot', origin: 'quoted', source: 'Żywot św. X, wyd. 1990', lang: 'de' } },
+      { id: A(30), kind: 'text', key: 'mango', data: { title: 'Historia o mango', use: 'block', topics: ['cierpliwość'], plan: [{ id: 't1', text: 'Drzewo', depth: 0 }, { id: 't2', text: 'Czekanie', depth: 0 }, { id: 't3', text: 'Owoc', depth: 0 }] } },
+      { id: A(40), kind: 'text', key: 'k-2026', data: { title: 'Pozłacani', date: '2026-06-07', kinds: ['sunday'], audience: ['adults'], place: 'Zielonki', plan: [{ id: 'z1', text: 'Wstęp', depth: 0 }, { id: 'z5', include: A(30), skip: ['t3'], depth: 0 }] } },
+      { id: A(41), kind: 'delivery', data: { texts: [A(40)], date: '2026-06-07', place: 'Zielonki', duration: '8:10', coverage: [{ point: 'z1', state: 'said', at: '0:00' }, { point: 'z5/t1', state: 'said', at: '4:00' }, { point: 'z5/t2', state: 'skipped' }] } },
+      { id: A(42), kind: 'text', key: 'k-2020', data: { title: 'Dawniej', date: '2020-03-01', kinds: ['sunday'], audience: ['youth'], plan: [{ id: 'p1', include: A(30), depth: 0 }] } },
+      { id: A(43), kind: 'delivery', data: { texts: [A(42)], date: '2020-03-01', coverage: [{ point: 'p1/t1', state: 'short', at: '1:00' }] } },
+      { id: A(44), kind: 'text', key: 'k-2026b', data: { title: 'Drugi raz', date: '2026-07-05', kinds: ['sunday'], place: 'Zielonki', plan: [{ id: 'y1', include: A(30), depth: 0 }] } }
+    ];
+    const look = { ...store('ARCH', archive), backlinks: (id) => archive.filter((e) => e.id !== id && JSON.stringify(e.data).includes(id)) };
+    const doc = m.snapshotDoc([{ store: look, kind: 'writing', name: 'Archiwum' }], 'ARCH', 'now');
+    const brief = doc.sermons;
+    const w = (id) => brief.writings.find((x) => x.id === id);
+    ok(brief.writings.length === 6 && w(A(30)) === undefined, 'writings: every text of the Scriptorium except building blocks (sermons, booklet days, manuscripts, quoted texts)');
+    eq([w(A(21)).place, w(A(21)).placeDerived, w(A(21)).station.id], ['Kraków-Mistrzowice', true, A(1)], 'writings: a 2019 manuscript without place gets Mistrzowice from its date — marked as derived');
+    eq([w(A(40)).place, w(A(40)).placeDerived], ['Zielonki', undefined], 'writings: an explicit place wins and is not derived');
+    eq([w(A(20)).strands, w(A(20)).fiction, w(A(20)).fictionNote, w(A(20)).lang, w(A(20)).sermon], [['slowa-mszy', 'teresa'], 'story', 'Opowiadanie literackie', 'pl', undefined], 'writings: strands from the headings, fiction with its note, lang from the project');
+    eq(w(A(20)).picture, { level: 'project', of: A(10), package: 'roraty-2024.jpg', alt: 'Obraz' }, 'writings: the picture comes from the project and is still only a package path');
+    eq([w(A(20)).in[0].project, w(A(20)).in[0].node, w(A(20)).counts.improveOpen], [A(10), A(11), 1], 'writings: the place in the booklet and the count of open notes (only a count)');
+    eq(w(A(20)).companions, [{ role: 'card', label: 'Karta', text: A(22), at: 'node' }], 'writings: companions of the day with their role');
+    eq([w(A(22)).origin, w(A(22)).source, w(A(22)).lang], ['quoted', 'Żywot św. X, wyd. 1990', 'de'], 'writings: a quoted text says so, with its source');
+    ok(w(A(21)).summary.length <= 300 && w(A(21)).sermon === true, 'writings: summaries are cut (the snapshot stays bounded)');
+    eq(w(A(40)).includes, [A(30)], 'writings: the blocks a sermon includes');
+    eq(brief.projects.find((p) => p.id === A(10)).strands.map((s) => s.key), ['slowa-mszy', 'teresa'], 'projects: the strands of a booklet');
+    eq(brief.stations.map((s) => [s.id, s.writings ?? 0]), [[A(1), 2], [A(3), 0], [A(2), 0]], 'stations: the earliest first, each with the writings that fall into it');
+    ok(brief.stationOverlaps.some(([a, b]) => [a, b].includes(A(3))), 'stations: overlapping times are named');
+    const b = brief.blocks[0];
+    eq([b.id, b.usedIn, b.deliveries, b.points.map((p) => p.id)], [A(30), 3, 2, ['t1', 't2', 't3']], 'blocks: a block with its points and how often it is used and said');
+    const use = b.uses.find((u) => u.text === A(40));
+    eq([use.point, use.skip, use.place], ['z5', ['t3'], 'Zielonki'], 'blocks: a use names the include point and what it skips');
+    eq(use.deliveries[0].points, [{ point: 't1', state: 'said', from: 240, to: 490, n: 2 }, { point: 't2', state: 'skipped' }, { point: 't3', state: 'planSkipped' }], 'blocks: per delivery each block point said with its stretch, skipped, or left out by the plan');
+    eq(b.uses.find((u) => u.text === A(42)).deliveries[0].points[0], { point: 't1', state: 'short', from: 60, n: 1 }, 'blocks: said briefly from 1:00 (open end without a duration)');
+    eq(b.uses.find((u) => u.text === A(42)).place, 'Kraków-Mistrzowice', 'blocks: a use without place takes its station');
+    ok(b.repeats.some((r) => r.same === 'place' && r.texts.includes(A(40)) && r.texts.includes(A(44))), 'blocks: two sermons that took the block in the same place are a repeat');
+    ok(!b.repeats.some((r) => r.texts.includes(A(42)) && r.same === 'place'), 'blocks: another place is no repeat');
+    eq(brief.sermons.map((s) => s.id).sort(), [A(21), A(40), A(42), A(44)].sort(), 'sermons stay as they were: blocks and booklet days are not sermons');
+  }
+
   const file = join(process.cwd(), 'scripts', 'ai-snapshot-shape.json');
   const stored = JSON.parse(await readFile(file, 'utf8').catch(() => '{}'));
   if (process.argv.includes('--update-shape')) {

@@ -30,16 +30,21 @@ export function kitLookup(kits: readonly { readonly id?: string; readonly data: 
 /** What of the document goes into the scene: its name, and (2026-12-21) its sources — the card of a part shows them. */
 function kitOf(data: Raw, name: string): Raw {
   const { _ref, _owner, _part, ...rest } = data;
-  return { ...rest, ref: typeof _ref === 'string' && _ref !== '' ? _ref : bare(name) };
+  /* 2026-12-22 (KITS) — its own lasting name when it has one (a kit found by its title keeps its own name, not the title) */
+  const own = typeof rest.ref === 'string' ? bare(rest.ref) : '';
+  return { ...rest, ref: typeof _ref === 'string' && _ref !== '' ? _ref : own !== '' ? own : bare(name) };
 }
 
 function world(value: Raw, lookup: KitLookup): Raw {
   const asked = Array.isArray(value.kits) ? value.kits : value.kits === undefined ? [] : [value.kits];
   let changed = false;
   const kits = asked.map((k) => {
-    if (typeof k !== 'string' || Object.prototype.hasOwnProperty.call(SHIPPED_KITS, k.trim())) return k;
+    if (typeof k !== 'string') return k;
     const kit = lookup(k);
     if (kit === null) return k;
+    /* 2026-12-22 (KITS, K13/K17) — a name of the app's kits stays the app's, unless the world holds a copy under that very name (`take`):
+       then the world's copy is used — the originals are only copied, never read past the world. */
+    if (Object.prototype.hasOwnProperty.call(SHIPPED_KITS, k.trim()) && bare(String(kit.ref ?? '')) !== bare(k)) return k;
     changed = true;
     return kit;
   });

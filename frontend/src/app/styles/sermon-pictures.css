@@ -1,1 +1,149 @@
-/* 2026-12-23 — sermons: pictures (see documentation/SCRIPTORIUM.md). */
+/* 2026-12-23 — sermons: pictures (see documentation/SCRIPTORIUM.md). The picture of a series (scriptorium/sermons/pictures/),
+   its accent, and the package import (PackagePanel). */
+
+/* -- The accent of a series: AccentScope sets the pair (light / dark), the mode chooses. Without one: the app's accent. -- */
+:where(.sp-accent) { display: contents; }
+.sp-accent { --sermon-accent: var(--sermon-accent-light, var(--wk-accent)); }
+:root[data-mode="dark"] .sp-accent { --sermon-accent: var(--sermon-accent-dark, var(--wk-accent)); }
+
+/* -- The picture -- */
+.sp-pic {
+  --sermon-accent: var(--sermon-accent-light, var(--wk-accent));
+  margin: 0;
+  display: grid;
+  gap: var(--wk-space-2);
+  min-width: 0;
+}
+:root[data-mode="dark"] .sp-pic { --sermon-accent: var(--sermon-accent-dark, var(--wk-accent)); }
+
+.sp-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--wk-radius-lg);
+  background: var(--wk-soft);
+  min-width: 0;
+}
+.sp-frame > img,
+.sp-frame > .sp-wait,
+.sp-frame > .sp-empty { display: block; width: 100%; height: 100%; }
+.sp-frame > img { object-fit: cover; object-position: var(--sp-pos, 50% 50%); }
+
+/* Wide on a desktop, narrower (taller) on a phone — the same focal point stays in view. */
+.sp-pic[data-size="header"] .sp-frame { aspect-ratio: 16 / 5; max-height: 18rem; }
+.sp-pic[data-size="card"] .sp-frame { aspect-ratio: 16 / 10; border-radius: var(--wk-radius-sm); }
+.sp-pic[data-size="thumb"] { display: inline-grid; gap: 0; }
+.sp-pic[data-size="thumb"] .sp-frame { width: 3rem; height: 3rem; border-radius: var(--wk-radius-sm); }
+@media (max-width: 40rem) {
+  .sp-pic[data-size="header"] .sp-frame { aspect-ratio: 16 / 9; border-radius: var(--wk-radius-sm); }
+}
+
+.sp-wait,
+.sp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wk-space-1);
+  padding: var(--wk-space-3);
+  color: var(--wk-muted);
+  font-size: var(--wk-text-sm);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.sp-frame > .sp-wait,
+.sp-frame > .sp-empty { display: flex; }
+.sp-empty { border: 2px dashed var(--wk-line); border-radius: inherit; min-height: 7rem; }
+.sp-pic[data-size="thumb"] .sp-wait { padding: 0; }
+
+/* The author: one click sets the focal point; the marker shows where it is. */
+.sp-frame[data-focus-set] { cursor: crosshair; }
+.sp-frame[data-focus-set]:focus-visible { outline: 3px solid var(--wk-accent); outline-offset: 2px; }
+.sp-mark {
+  position: absolute;
+  left: var(--sp-x, 50%);
+  top: var(--sp-y, 50%);
+  width: 1.4rem;
+  height: 1.4rem;
+  transform: translate(-50%, -50%);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.55), inset 0 0 0 2px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+.sp-pic[data-drop] .sp-frame { outline: 3px dashed var(--wk-accent); outline-offset: -3px; }
+
+.sp-caption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wk-space-1) var(--wk-space-3);
+  color: var(--wk-muted);
+  font-size: var(--wk-text-sm);
+}
+.sp-credit { font-size: var(--wk-text-xs); }
+
+.sp-tools { display: grid; gap: var(--wk-space-2); }
+.sp-tools .wk-actions { margin: 0; }
+.sp-level,
+.sp-tip { margin: 0; color: var(--wk-muted); font-size: var(--wk-text-xs); }
+
+.sp-accent-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); }
+.sp-accent-tools .wk-note { flex-basis: 100%; margin: 0; }
+.sp-color { display: inline-flex; align-items: center; gap: var(--wk-space-2); font-size: var(--wk-text-sm); }
+.sp-color input[type="color"] { width: 2.75rem; height: 2rem; padding: 0; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-xs); background: none; }
+.sp-swatches { display: inline-flex; gap: var(--wk-space-1); }
+.sp-swatch {
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--wk-line);
+  border-radius: 999px;
+  font-size: var(--wk-text-sm);
+  font-weight: 600;
+}
+/* The two surfaces of the modes (styles/base.css --wk-surface), whatever mode is on now. */
+.sp-swatch[data-on="light"] { background: #ffffff; color: var(--sermon-accent-light, var(--wk-accent)); }
+.sp-swatch[data-on="dark"] { background: #1f1c16; color: var(--sermon-accent-dark, var(--wk-accent)); }
+
+/* -- Faded behind a board (the board is position: relative; its content stands above) -- */
+.sp-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.13;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 100%);
+}
+.sp-bg > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--sp-pos, 50% 50%); filter: saturate(0.85); }
+:root[data-mode="dark"] .sp-bg { opacity: 0.2; }
+
+/* -- A drop target around anything (a structure in Porządek) -- */
+.sp-drop { position: relative; border-radius: var(--wk-radius-sm); }
+.sp-drop[data-drop] { outline: 2px dashed var(--wk-accent); outline-offset: 2px; }
+.sp-drop[data-busy] { opacity: 0.7; }
+.sp-drop-say { margin: var(--wk-space-1) 0 0; color: var(--wk-accent); font-size: var(--wk-text-sm); }
+
+/* -- The package import (beside „Import / eksport") -- */
+.sp-pack-body { display: grid; gap: var(--wk-space-3); padding-top: var(--wk-space-2); min-width: 0; }
+.sp-pack-lead,
+.sp-pack-say { margin: 0; color: var(--wk-muted); font-size: var(--wk-text-sm); }
+.sp-pack-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wk-space-2) var(--wk-space-3);
+  padding: var(--wk-space-4);
+  border: 2px dashed var(--wk-line);
+  border-radius: var(--wk-radius-sm);
+  color: var(--wk-muted);
+  font-size: var(--wk-text-sm);
+}
+.sp-pack-drop[data-drop] { border-color: var(--wk-accent); color: var(--wk-ink); background: var(--wk-soft); }
+.sp-pack-plan { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.sp-pack-facts { margin: 0; padding: 0; list-style: none; }
+.sp-pack-list { display: grid; gap: var(--wk-space-1); min-width: 0; }
+.sp-pack-list > summary { cursor: pointer; font-weight: 600; font-size: var(--wk-text-sm); }
+.sp-pack-list ul,
+.sp-pack-lines { margin: 0; padding-left: var(--wk-space-5); display: grid; gap: var(--wk-space-1); font-size: var(--wk-text-sm); }
+.sp-pack-path { overflow-wrap: anywhere; font-size: var(--wk-text-xs); }
+.sp-pack-where { color: var(--wk-muted); }
+.sp-pack-big { display: grid; gap: var(--wk-space-1); }
+.sp-pack-big .wk-field input { width: 100%; }

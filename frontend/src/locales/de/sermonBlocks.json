@@ -1,0 +1,140 @@
+{
+  "page": {
+    "missing": "Diesen Baustein gibt es nicht mehr, oder er steht nicht in diesem Skriptorium.",
+    "allBlocks": "Alle Bausteine",
+    "usedIn": {
+      "one": "in {count} Predigt verwendet",
+      "other": "in {count} Predigten verwendet"
+    },
+    "saidIn": {
+      "one": "in {count} Vortrag gesagt",
+      "other": "in {count} Vorträgen gesagt"
+    },
+    "edit": "Baustein bearbeiten",
+    "points": "Punkte des Bausteins",
+    "noPoints": "Der Baustein hat noch keinen Plan.",
+    "emptyPoint": "(leerer Punkt)",
+    "saidTimes": {
+      "one": "{count}× gesagt",
+      "other": "{count}× gesagt"
+    },
+    "leftOutTimes": {
+      "one": "in {count} Predigt ausgelassen",
+      "other": "in {count} Predigten ausgelassen"
+    },
+    "usage": "Wo er verwendet wurde",
+    "unused": "Noch keine Predigt und kein Kapitel nimmt diesen Baustein. Im Plan: „Baustein verwenden\".",
+    "book": "Im Buch und in anderen Bausteinen",
+    "chapterIncludes": "Aufgenommen in:",
+    "madeFrom": "Entstanden aus:",
+    "basisOf": "Grundlage für:",
+    "insideBlock": "Im Baustein:"
+  },
+  "table": {
+    "caption": "Zeilen: die Texte, die den Baustein aufnehmen, und ihre Vorträge. Spalten: die Punkte des Bausteins. Eine Zelle mit Minute spielt genau diesen Punkt.",
+    "rows": "Predigt · Vortrag",
+    "saidRow": "Gesagt",
+    "noDate": "ohne Datum",
+    "playWhole": "Den ganzen Baustein in diesem Vortrag abspielen",
+    "play": "{what} — abspielen",
+    "taken": "Punkt {no}: übernommen",
+    "takenAt": "Punkt {no}: als Nummer {place} übernommen",
+    "left": "Punkt {no}: von diesem Plan ausgelassen",
+    "wholeLeftOut": "der ganze Baustein ist ausgelassen",
+    "leavesOut": {
+      "one": "lässt {count} Punkt aus",
+      "other": "lässt {count} Punkte aus"
+    },
+    "ownOrder": "eigene Reihenfolge",
+    "through": "über den Baustein „{block}\"",
+    "cell": {
+      "said": "Punkt {no}: gesagt bei {at}",
+      "short": "Punkt {no}: kurz gesagt bei {at}",
+      "skipped": "Punkt {no}: ausgelassen",
+      "open": "Punkt {no}: noch nicht markiert",
+      "left": "Punkt {no}: vom Plan ausgelassen"
+    }
+  },
+  "player": {
+    "label": "Aufnahme",
+    "what": "{text}, {date}",
+    "stretch": "Punkt {no}, {from}–{to}",
+    "close": "Player schliessen",
+    "cannot": "Dieser Vortrag hat keine Aufnahme, in der man springen kann."
+  },
+  "plan": {
+    "use": "Baustein verwenden",
+    "select": "Punkte wählen",
+    "make": "Daraus einen Baustein machen",
+    "makeFrom": {
+      "one": "Baustein aus {count} Punkt machen",
+      "other": "Baustein aus {count} Punkten machen"
+    },
+    "pick": "Punkt {no} wählen",
+    "blockKind": "Baustein",
+    "ownHeading": "Eigene Überschrift (sonst der Titel des Bausteins)",
+    "short": "Kurz",
+    "shortPlaceholder": "höchstens vier Wörter, für die Tafel",
+    "shortLong": "Mehr als vier Wörter — die Karte auf der Tafel zeigt nur die ersten.",
+    "missing": "Der Baustein {block} ist nicht da (gelöscht oder in einem anderen Skriptorium).",
+    "change": "Anderer Baustein",
+    "takesAll": {
+      "one": "nimmt seinen {count} Punkt",
+      "other": "nimmt alle {count} Punkte"
+    },
+    "takesSome": {
+      "one": "nimmt {taken} von {count} Punkt",
+      "other": "nimmt {taken} von {count} Punkten"
+    },
+    "takeIt": "Punkt {no} übernehmen",
+    "leaveIt": "Punkt {no} auslassen",
+    "earlier": "Punkt {no} früher",
+    "later": "Punkt {no} später",
+    "cycle": "Dieser Baustein nimmt diesen Text auf (direkt oder über andere Bausteine) — er kann hier nicht stehen."
+  },
+  "picker": {
+    "title": "Einen Baustein verwenden",
+    "search": "Suchen nach Titel, Thema, Cogita-Eintrag…",
+    "close": "Schliessen",
+    "none": "Es gibt noch keine Bausteine. Punkte eines Plans wählen und „Daraus einen Baustein machen\".",
+    "nothing": "Kein Baustein passt.",
+    "points": {
+      "one": "{count} Punkt",
+      "other": "{count} Punkte"
+    },
+    "cycle": "nimmt diesen Text auf — hier nicht möglich"
+  },
+  "make": {
+    "title": "Einen Baustein machen",
+    "lead": {
+      "one": "{count} Punkt kommt in den neuen Baustein; an seiner Stelle steht der Baustein. Was die Vorträge über ihn sagen, zieht mit.",
+      "other": "{count} Punkte kommen in den neuen Baustein; an ihrer Stelle steht der Baustein. Was die Vorträge über sie sagen, zieht mit."
+    },
+    "name": "Titel des Bausteins",
+    "do": "Baustein machen",
+    "making": "Wird gespeichert…",
+    "done": {
+      "one": "Der Baustein ist gemacht; {count} Vortrag zog mit.",
+      "other": "Der Baustein ist gemacht; {count} Vorträge zogen mit."
+    },
+    "failed": "Der Baustein konnte nicht gespeichert werden.",
+    "empty": "Zuerst die Punkte wählen.",
+    "notContiguous": "Die gewählten Punkte müssen aufeinander folgen (mit den Punkten darunter)."
+  },
+  "repeat": {
+    "head": "Diesen Zuhörern schon gesagt:",
+    "noPlace": "Ort unbekannt",
+    "why": {
+      "place": "{date}, {place} (derselbe Ort; Punkte {points}) in",
+      "structure": "{date}, {place} (dieselbe Reihe oder Exerzitien; Punkte {points}) in",
+      "audience": "{date}, {place} (dieselben Zuhörer; Punkte {points}) in"
+    }
+  },
+  "cover": {
+    "said": {
+      "one": "{said} von {count} Punkt gesagt",
+      "other": "{said} von {count} Punkten gesagt"
+    },
+    "leftOut": "im Plan ausgelassen"
+  }
+}

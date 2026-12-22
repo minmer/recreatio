@@ -13,7 +13,8 @@
  *      replayed through the grader, with the three warnings;
  *   5. R11 the calculator's lines: an intermediate result, a consequential error recognised, or the reason why not;
  *   6. the whole way through the real grader (`checkInteractive`): a text-lab question with targets graded line by line, its `solved`
- *      at the full score, a half answer partly; an old goal (`[{ when, label }]`) graded exactly as before; the checklist drawn.
+ *      at the full score, a half answer partly; an old goal (`[{ when, label }]`) graded exactly as before; the checklist drawn;
+ *   7. (WB-PROGRAM-7) goal lines over time on a program object are taken from its own run, never from the values at the end.
  *
  *   node scripts/app-goal-verdict-check.mjs
  */
@@ -21,7 +22,7 @@ import { useLocale } from './i18n-node.mjs';
 const store = await useLocale('en');
 import { build } from 'esbuild';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -44,6 +45,8 @@ export { checkInteractive, interactiveSpec } from '${app}cogita/interactive';
 export { readCondition, conditionJson, readWorkspace } from '${app}cogita/workspace/workspace';
 export { evaluateCriteria, goalHolds, goalEvent, goalRecord } from '${app}cogita/workspace/workspaceEvidence';
 export { readWorkspaceState } from '${app}cogita/workspace/workspaceState';
+export { makeProgramObject } from '${app}pages/motion/bench/objects/programObject';
+export { runProgram } from '${app}pages/motion/program/programRun';
 export { createElement } from 'react';
 export { renderToStaticMarkup } from 'react-dom/server';
 `);
@@ -416,6 +419,46 @@ try {
   assert.deepEqual([m.checkInteractive(oldSpec, { vars: {}, world: oldSol.world, scene: oldSol.scene }).correctness, m.checkInteractive(oldSpec, { vars: {}, world: untouched.worldSnapshot(), scene: { tapped: null, cards: {} } }).correctness], [1, 0]);
   assert.equal(m.judgeAnswer(old, live, {}, {}), null);
   ok('the real grader: targets graded line by line (solved 1, a half answer 2/7, untouched ✗); the bench part of an answer read; an old goal graded as before');
+
+  /* -- 7. goal lines over time on a program object (WB-PROGRAM-7) ------------------------------------------------------------- */
+  {
+    const kit = JSON.parse(await readFile(join(process.cwd(), 'src/app/pages/motion/bench/kits/program-base.json'), 'utf8'));
+    const lines = G.readGoalLines([
+      { id: 'reached', when: 'happened(x == 3)', label: 'x reached 3', points: 2 },
+      { id: 'over', when: 'happened(x > 5)', level: 'never', label: 'x above 5' },
+      { id: 'end', when: 'x == 0', label: 'x back at 0' },
+      { id: 'marked', when: 'count(groups()) >= 1', level: 'bonus', label: 'a line marked' }
+    ]);
+    const spec = (high) => ({
+      table: [{ name: 'x', label: 'X (test)', value: 0, min: 0, max: 10 }], seconds: 6,
+      lines: [{ id: 'l1', st: 'program-base#set', v: { target: 'x', value: high } }, { id: 'l2', st: 'program-base#wait', v: { s: 2 } }, { id: 'l3', st: 'program-base#set', v: { target: 'x', value: 0 } }]
+    });
+    const object = (high) => m.makeProgramObject({ id: 'prog', name: 'Program', spec: spec(high), statements: [kit], lang: 'en', run: async (input) => m.runProgram(input), delay: 0 });
+    const handed = V.ownGoalsOf(lines);
+    assert.deepEqual(handed.map((g) => g.id), ['reached', 'over', 'end'], 'a line with a bench function stays with the verdict');
+    const o = object(3);
+    o.setGoals(handed);
+    const r = await o.settled();
+    assert.deepEqual(r.goals.map((g) => [g.id, g.holds]), [['reached', true], ['over', false], ['end', true]]);
+    assert.ok(V.isOwnRunner(o) && !V.isOwnRunner(run), 'known by its shape alone');
+    const env = o.env({ groups: [], members: [] });
+    const programWorld = (obj, own) => ({ groups: [], members: [], names: obj.env({ groups: [], members: [] }).names, functions: obj.env({ groups: [], members: [] }).functions, ...(own ? { ownRuns: [V.ownRunOf(obj)] } : {}) });
+    const endOnly = V.judge({ lines, targets: [], world: programWorld(o, false) });
+    assert.equal(line(endOnly, 'reached').verdict, 'wrong', 'the values at the end cannot say "happened" — this is what WB-PROGRAM-7 is about');
+    assert.equal(env.names.x, 0);
+    const overRun = V.judge({ lines, targets: [], world: programWorld(o, true) });
+    assert.deepEqual(overRun.lines.map((l) => [l.id, l.verdict]), [['reached', 'right'], ['over', 'right'], ['end', 'right'], ['marked', 'notYet']]);
+    assert.deepEqual([overRun.score, overRun.done], [{ points: 3, of: 3, bonus: 0, bonusOf: 1 }, true]);
+    const o7 = object(7);
+    o7.setGoals(handed);
+    await o7.settled();
+    const tooHigh = V.judge({ lines, targets: [], world: programWorld(o7, true) });
+    assert.deepEqual([line(tooHigh, 'reached').verdict, line(tooHigh, 'over').verdict, tooHigh.done], ['wrong', 'wrong', false]);
+    assert.equal(checkOf(tooHigh, V.NO_CHECK, { lines, targets: [] }).message.line, 'over', 'the `never` that happened is said first');
+    assert.notEqual(tooHigh.state, overRun.state, 'another run, another state: a verdict of the old one goes grey');
+    o.dispose(); o7.dispose();
+  }
+  ok('WB-PROGRAM-7 goal lines over time on a program object ("never above 5", "reached 3") taken from its own run (`ownRuns`), not from the values at the end; bench lines stay with the verdict');
 } catch (e) {
   console.error(e);
   process.exitCode = 1;

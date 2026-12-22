@@ -19,7 +19,7 @@ import { createPortal } from 'react-dom';
 import { InFullFrame } from './inStage';
 import { useMotion } from '../motion';
 import type { PlaceHost, PlaceKind, PlaceResult, WorldPoint } from './placeTypes';
-import { leaveEntry, openEntry, stageBack, stageEntries, subscribeStage, type EntryHandle, type StageSpec } from './stageStore';
+import { leaveEntry, openEntry, stageBack, stageEntries, stageOwnSlot, subscribeStage, type EntryHandle, type StageSpec } from './stageStore';
 
 type FromLike = Element | WorldPoint | null | undefined;
 
@@ -122,6 +122,16 @@ export function useStageTrail(): PlaceHost['trail'] {
 export function useStageOpen(): boolean {
   const entries = useSyncExternalStore(subscribeStage, stageEntries, stageEntries);
   return entries.some((e) => e.ready);
+}
+
+/**
+ * W15 — WHAT BELONGS TO THE LEARNER goes along, always in the same spot: the right end of the stage's header (the calculator, the
+ * notebook, the sound). Rendered there while a stage is open; else nothing (the owner shows it in its page as before).
+ */
+export function StageOwn({ children }: { children: ReactNode }) {
+  const entries = useSyncExternalStore(subscribeStage, stageEntries, stageEntries);
+  const slot = entries.length > 0 ? stageOwnSlot() : null;
+  return slot === null ? null : createPortal(children, slot);
 }
 
 /* -- Addresses ------------------------------------------------------------------------------------------------------------------ */

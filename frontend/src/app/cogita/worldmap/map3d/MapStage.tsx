@@ -49,11 +49,6 @@ export type StageProps = Omit<PillarsProps, 'palette' | 'light' | 'onLight' | 'p
   readonly focusRegion: string | null;
   /** The open card of a story walker (3D only): kept over the walker's head. */
   readonly walkerCard?: WalkerCardAt | null;
-  /**
-   * @deprecated 2026-12-22 (order C.8): laboratories have no seals any more — read by nothing; the map gives `labStages` (in
-   * `PillarsProps`). Kept only until MapView stops passing it.
-   */
-  readonly labInfo?: (id: string) => { readonly total: number; readonly broken: number } | undefined;
   /** What the picture shows now (the legend hides the figure rows when no figures are drawn). */
   readonly onShown?: (s: { readonly renderer: 'gpu' | 'canvas'; readonly figures: boolean }) => void;
   /** Round 3 part B: the shields of the attack running now (the station look draws them). */
@@ -69,8 +64,7 @@ const wmDebug = (): boolean => typeof location !== 'undefined' && /[?&]wmdebug=1
 const EMPTY_MS = 2000;
 
 export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p, ref) {
-  const { t, island, focusRegion, labInfo: _noSeals, onShown, shields, onDrawn, ...pillarProps } = p;
-  void _noSeals;
+  const { t, island, focusRegion, onShown, shields, onDrawn, ...pillarProps } = p;
   const motion = useMotion();
 
   /* -- The light: one palette for both maps (the day's phase by the clock, repainted only when its key changes) ---------------- */

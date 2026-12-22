@@ -178,6 +178,9 @@
     "point": "Miejsce",
     "mark": "{part} w grupie",
     "readouts": "Odczyty",
-    "scopes": "Wykresy"
+    "scopes": "Wykresy",
+    "of": "{part} · {what}",
+    "nth": "{kind} {n}",
+    "at": "{kind} {place}"
   }
 }

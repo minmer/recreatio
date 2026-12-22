@@ -15,11 +15,15 @@ import { anyOverlap, bibleKey, formatSpan, parseBible } from '../../library/bibl
 import { ids, itemsOf, str, type LibEntry, type Lookup } from '../../library/libraryKinds';
 import { mediaOf } from '../../library/music';
 import { plainText } from '../../library/libraryMarkup';
+import { appLang } from '../../core/i18n';
 import { litDayName, litOrder, litSeasonOf } from './litDay';
 import type { Publication } from './publish';
 import { fold } from './transcript';
 import { audienceLabel, kindLabel, sermonOf, structuresOf, type Sermon, type SermonLook } from './sermonModel';
 import type { WorkModel } from '../work/workModel';
+import { isBlock } from './blocks';
+import { strandKeysIn, strandsOf } from './strands';
+import { langOf, mayPublish } from './textFacts';
 
 type MediaRef = NonNullable<ReturnType<typeof mediaOf>>;
 
@@ -46,6 +50,8 @@ export function roomOf(publications: readonly Publication[], outside: Lookup | n
     for (const x of c.cites) cites.set(x.id, x as LibEntry);
     for (const f of p.files) files.set(f.from, { ...f.file, library: f.file.library ?? p.libraryId });
   }
+  /* 2026-12-23 — the building blocks a sermon takes travel with it (`SermonContent.blocks`): readable, never listed or opened. */
+  for (const p of publications) if ('text' in p.content) for (const x of p.content.blocks ?? []) if (!entries.has(x.id)) entries.set(x.id, x as LibEntry);
   const all = [...entries.values()];
   const look: SermonLook = {
     get: (id) => entries.get(id) ?? outside?.get(id) ?? cites.get(id),
@@ -56,8 +62,48 @@ export function roomOf(publications: readonly Publication[], outside: Lookup | n
     texts: (id) => outside?.texts?.(id) ?? [],
     ...(outside?.heavy === undefined ? {} : { heavy: (id: string) => outside.heavy!(id) })
   };
-  const sermons = all.filter((e) => e.kind === 'text').map((e) => sermonOf(e, look)).sort((a, b) => (b.date || '0').localeCompare(a.date || '0') || a.title.localeCompare(b.title));
-  return { look, sermons, structures: structuresOf(look), has: (id) => entries.get(id)?.kind === 'text', fileOf: (ref) => files.get(ref.file) ?? ref };
+  /* 2026-12-23 — every kind of text (articles, devotions, booklet days …), never a block, never someone else's quoted text. */
+  const readable = (e: LibEntry | undefined): boolean => e !== undefined && e.kind === 'text' && !isBlock(e) && mayPublish(e.data);
+  const sermons = all.filter(readable).map((e) => sermonOf(e, look)).sort((a, b) => (b.date || '0').localeCompare(a.date || '0') || a.title.localeCompare(b.title));
+  /* Every published structure — also a booklet whose days are not sermons. */
+  const structures = new Map(structuresOf(look).map((m) => [m.project.id, m]));
+  for (const s of sermons) for (const place of s.places) if (!structures.has(place.model.project.id)) structures.set(place.model.project.id, place.model);
+  return { look, sermons, structures: [...structures.values()], has: (id) => readable(entries.get(id)), fileOf: (ref) => files.get(ref.file) ?? ref };
+}
+
+/* -- 2026-12-23: the whole archive — language, strands, origin, fiction ------------------------------------------------------- */
+
+/** The kinds of the rest of an author's archive (not sermons): their label stands on the row. */
+export const ARCHIVE_KINDS: readonly string[] = ['article', 'devotion', 'meditation', 'catechesis', 'interview', 'booklet'];
+
+/** The language of a text: its own, else that of its structure. */
+export function langOfSermon(s: Sermon): string {
+  return langOf(s.text.data, s.places.map((p) => str(p.model.project.data, 'lang')).find((l) => l.trim() !== '') ?? '');
+}
+
+/** The strands its text is written in (`## … {strand=key}`). */
+const strandWords = new WeakMap<LibEntry, readonly string[]>();
+export function strandsOfSermon(s: Sermon): readonly string[] {
+  let found = strandWords.get(s.text);
+  if (found === undefined) { found = strandKeysIn(str(s.text.data, 'body')); strandWords.set(s.text, found); }
+  return found;
+}
+
+/** The name of a strand as a structure of this room names it — else its key. */
+export function strandName(key: string, structures: readonly WorkModel[]): string {
+  for (const m of structures) { const one = strandsOf(m.project.data).find((x) => x.key === key); if (one !== undefined && one.name !== '') return one.name; }
+  return key;
+}
+
+/** A language code in words of the app („polski", „Deutsch" → in the app's language). */
+export function langName(code: string): string {
+  if (code === '') return '';
+  try { return new Intl.DisplayNames([appLang()], { type: 'language' }).of(code) ?? code; } catch { return code; }
+}
+
+/** The structures of the room that have days written in this strand. */
+export function structuresWithStrand(room: Room, key: string): WorkModel[] {
+  return room.structures.filter((m) => [...m.nodes.values()].some((n) => n.text !== null && room.has(n.text) && strandKeysIn(str(room.look.get(n.text)?.data ?? {}, 'body')).includes(key)));
 }
 
 /* -- Filter und Adresse ---------------------------------------------------------------------------------------- */
@@ -78,9 +124,12 @@ export interface RoomFilter {
   readonly bible: string;
   readonly series: string;
   readonly query: string;
+  /** 2026-12-23 — the language (`?lg=de`) and a strand of the booklets (`?lr=slowa-mszy`). */
+  readonly lang: string;
+  readonly strand: string;
 }
-export const NO_FILTER: RoomFilter = { kind: '', audience: '', topic: '', day: '', cycle: '', bible: '', series: '', query: '' };
-export const FILTER_PARAMS: Readonly<Record<keyof RoomFilter, string>> = { kind: 'lk', audience: 'la', topic: 'lt', day: 'ld', cycle: 'lc', bible: 'lb', series: 'ls', query: 'lq' };
+export const NO_FILTER: RoomFilter = { kind: '', audience: '', topic: '', day: '', cycle: '', bible: '', series: '', query: '', lang: '', strand: '' };
+export const FILTER_PARAMS: Readonly<Record<keyof RoomFilter, string>> = { kind: 'lk', audience: 'la', topic: 'lt', day: 'ld', cycle: 'lc', bible: 'lb', series: 'ls', query: 'lq', lang: 'lg', strand: 'lr' };
 
 /** Die Worte eines Kazanie zum Suchen — einmal gefaltet. */
 const words = new WeakMap<LibEntry, string>();
@@ -109,13 +158,14 @@ export function filterSermons(list: readonly Sermon[], f: RoomFilter, skip?: key
     && (on('topic') === '' || s.topics.some((x) => same(x, f.topic))) && (on('day') === '' || s.litDay === f.day) && (on('cycle') === '' || s.litCycle === f.cycle)
     && (on('series') === '' || s.places.some((p) => p.model.project.id === f.series))
     && (on('bible') === '' || (spans.length > 0 ? anyOverlap(s.spans, spans) : searchText(s).includes(fold(f.bible))))
+    && (on('lang') === '' || same(langOfSermon(s), f.lang)) && (on('strand') === '' || strandsOfSermon(s).includes(f.strand))
     && query.every((w) => searchText(s).includes(w)));
 }
 
 export interface Choice { readonly value: string; readonly label: string; readonly count: number }
 
 /** Was man in einem Filter wählen kann, mit der Zahl, die übrig bliebe. */
-export function choicesFor(list: readonly Sermon[], f: RoomFilter, key: 'kind' | 'audience' | 'topic' | 'day' | 'cycle' | 'series'): Choice[] {
+export function choicesFor(list: readonly Sermon[], f: RoomFilter, key: 'kind' | 'audience' | 'topic' | 'day' | 'cycle' | 'series' | 'lang' | 'strand', structures: readonly WorkModel[] = []): Choice[] {
   const rows = filterSermons(list, f, key);
   const out = new Map<string, { label: string; count: number; sort: string }>();
   const add = (value: string, label: string, sort = label) => {
@@ -130,6 +180,8 @@ export function choicesFor(list: readonly Sermon[], f: RoomFilter, key: 'kind' |
     else if (key === 'topic') s.topics.forEach((k) => add(k, k));
     else if (key === 'day') add(s.litDay, litDayName(s.litDay, s.litTitle), String(Math.round(litOrder(s.litDay) * 10)).padStart(7, '0'));
     else if (key === 'cycle') add(s.litCycle, s.litCycle);
+    else if (key === 'lang') add(langOfSermon(s), langName(langOfSermon(s)));
+    else if (key === 'strand') strandsOfSermon(s).forEach((k) => add(k, strandName(k, structures.length > 0 ? structures : s.places.map((p) => p.model))));
     else new Set(s.places.map((p) => p.model)).forEach((m) => add(m.project.id, str(m.project.data, 'title')));
   }
   return [...out].map(([value, v]) => ({ value, label: v.label, count: v.count, sort: v.sort })).sort((a, b) => a.sort.localeCompare(b.sort)).map(({ value, label, count }) => ({ value, label, count }));

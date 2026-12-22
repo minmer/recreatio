@@ -33,6 +33,7 @@ import { numberText } from './visual';
 import { Unit, type UnitIssue, type UnitPart, type UnitStep } from './unit';
 import type { KindScene, LookMap, WorldScene } from './model';
 import type { StateWordSpec, Tone } from './unitModel';
+import { wordsAt, type ThingLook, type ZoomLevel } from './sceneLook';
 
 /** A port where it stands now (drawing or world units, like the element's x, y). */
 export interface PortAt {
@@ -102,6 +103,36 @@ export type LookKey = 'flow' | 'color' | 'width' | 'number';
 /** How many rounds a change may go through the parts (a fuse that burns changes what flows, which lets a lamp go out …). */
 const ROUNDS = 24;
 
+/**
+ * 2026-12-23 — WORDS INTO A BOX: the largest size up to `max` at which the words, broken into lines, fit `w` × `h`; below `min`
+ * the last line that fits ends with "…".
+ */
+export function fitWords(all: string, w: number, h: number, max: number, min: number): { readonly lines: readonly string[]; readonly size: number } {
+  const words = all.split(/\s+/).filter((x) => x !== '');
+  if (words.length === 0) return { lines: [], size: max };
+  const wrap = (size: number): string[] => {
+    const out: string[] = [];
+    let line = '';
+    for (const word of words) {
+      const longer = line === '' ? word : `${line} ${word}`;
+      if (line !== '' && textWidth(longer, size, 600) > w) { out.push(line); line = word; } else line = longer;
+    }
+    if (line !== '') out.push(line);
+    return out;
+  };
+  const fits = (lines: readonly string[], size: number) => lines.length * size * 1.12 <= h + 1e-6 && lines.every((l) => textWidth(l, size, 600) <= w + 1e-6);
+  for (let size = max; size >= min; size *= 0.92) {
+    const lines = wrap(size);
+    if (fits(lines, size)) return { lines, size };
+  }
+  const lines = wrap(min);
+  const room = Math.max(1, Math.floor(h / (min * 1.12)));
+  if (lines.length <= room) return { lines, size: min };
+  const kept = lines.slice(0, room);
+  kept[room - 1] = `${kept[room - 1]!.replace(/\s*\S*$/, '')}…`;
+  return { lines: kept, size: min };
+}
+
 export class SceneRun {
   /** Elements that stand where the author or the learner put them (the layout goes around them). */
   readonly pinned = new Set<string>();
@@ -151,6 +182,8 @@ export class SceneRun {
   private dirty = true;
   /** 2026-12-21 — nobody sees it (the worker that solves ahead): nothing is placed, no connection gets its way. */
   blind = false;
+  /** 2026-12-23 — the zoom level the camera shows now (`world.zoom`; the drawing sets it) — `null`: no levels, every text as written. */
+  level: ZoomLevel | null = null;
   private changes = 0;
 
   constructor(
@@ -187,6 +220,21 @@ export class SceneRun {
   /** What the document says about a thing (`undefined`: the learner made it). */
   specOf(id: string): WorldSpec['things'][number] | undefined {
     return this.world.spec.things.find((t) => t.id === id);
+  }
+
+  /** 2026-12-23 — what a thing says about its look (words per level, a second line, a picture) — `null`: nothing. */
+  lookOf(t: Thing): ThingLook | null {
+    return this.specOf(t.id)?.scene?.look ?? null;
+  }
+
+  /** 2026-12-23 — the faded picture behind the whole scene: not laid out, not touched. */
+  isBackdrop(t: Thing): boolean {
+    return t.ends === null && this.sceneOf(t)?.picture != null && this.lookOf(t)?.background === true;
+  }
+
+  /** 2026-12-23 — the words of a thing at the zoom level shown now. */
+  levelText(t: Thing): string {
+    return wordsAt(this.lookOf(t), this.level, this.textOf(t));
   }
 
   /* -- what is what ------------------------------------------------------------------------------------------------ */
@@ -328,7 +376,7 @@ export class SceneRun {
 
   /** The font size of scene words (drawing units): at least 11 px at 330 px drawing width. */
   fontSize(): number {
-    return Math.max(11.5 * this.px, 1);
+    return Math.max(11.5 * this.px * (this.spec.zoom?.words ?? 1), 1);
   }
 
   /** The box of an element (its card, or its kind's `box`). */
@@ -339,6 +387,9 @@ export class SceneRun {
     if (placed?.rect !== undefined) return [placed.rect.w, placed.rect.h];
     if (t.kind.spec.shapes.length > 0) return this.quarters(t) % 2 === 1 ? [box[1], box[0]] : box;
     const fs = this.fontSize();
+    /* 2026-12-23 — a box measured in words: the same at every zoom level, whatever it says there */
+    const em = sc?.look?.em ?? null;
+    if (em !== null) return [em[0] * fs, em[1] * fs];
     /* A place with ports turned upright stands upright, as the part in it will. */
     if (sc?.slot != null && this.quarters(t) % 2 === 1) return [box[1], box[0]];
     const w = Math.max(box[0], this.textOf(t).length * fs * 0.56 + fs * 1.4);
@@ -352,6 +403,14 @@ export class SceneRun {
   /** The words of a card as they fit on it: on one line, else on two, else smaller. */
   cardWords(t: Thing): { readonly lines: readonly string[]; readonly size: number } {
     const fs = this.fontSize();
+    /* 2026-12-23 — a kind with a look: its words of this level, wrapped into its box (a line of `sub` keeps its room) */
+    const look = this.sceneOf(t)?.look ?? null;
+    if (look !== null) {
+      const [w, h] = this.sizeOf(t);
+      const sub = this.lookOf(t)?.sub ?? '';
+      const icon = look.icon === '' ? 0 : fs * 0.9;
+      return fitWords(this.levelText(t), w - fs * 0.7 - icon, h - fs * (sub === '' ? 0.5 : 1.45), fs * look.words, fs * 0.3);
+    }
     const all = this.textOf(t);
     const [w, h] = this.sizeOf(t);
     const room = w - fs * 0.5;
@@ -484,7 +543,7 @@ export class SceneRun {
   /** Where every element stands (layout) and where every connection runs — written into the things. */
   place(): void {
     if (this.blind) { this.dirty = false; return; }
-    const els = this.elements().filter((t) => t.place === null);
+    const els = this.elements().filter((t) => t.place === null && !this.isBackdrop(t));
     const ordered = this.ordered();
     const nodes: LayoutNode[] = els.map((t, i) => {
       const [w, h] = this.sizeOf(t);

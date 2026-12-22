@@ -153,9 +153,9 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     const own = partName(scene, t.id);
     if (own !== t.id) return own;
     const place = t.place === null ? t.id : partName(scene, t.place.id);
-    if (t.place !== null && place !== t.place.id) return `${label} ${place}`;
+    if (t.place !== null && place !== t.place.id) return word('object.at', { kind: label, place });
     const same = world.ordered().filter((x) => x.ends === null && x.kind === t.kind);
-    return same.length <= 1 ? label : `${label} ${same.indexOf(t) + 1}`;
+    return same.length <= 1 ? label : word('object.nth', { kind: label, n: same.indexOf(t) + 1 });
   };
   /** The part as a record for expressions: its values, `rot` (how far it is turned), its words. */
   const recordOf = (t: Thing): Val => {
@@ -505,7 +505,7 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     const field = str(at.field);
     if (field !== '') {
       const f = scene.sceneOf(t)?.fields.find((x) => x.name === field);
-      return [{ label: `${nameOf(t)} · ${f?.label || field}`, value: t.written[field] ?? '' }];
+      return [{ label: word('object.of', { part: nameOf(t), what: f?.label || field }), value: t.written[field] ?? '' }];
     }
     const port = str(at.port);
     if (port !== '') {
@@ -522,7 +522,7 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     }
     const out: { label: string; value: string }[] = [];
     if (t.ends !== null) {
-      const ends = t.ends.map((e) => { const x = world.get(e.split('.')[0] ?? ''); return x === undefined ? e : `${nameOf(x)}${e.includes('.') ? ` · ${e.split('.')[1]}` : ''}`; });
+      const ends = t.ends.map((e) => { const x = world.get(e.split('.')[0] ?? ''); return x === undefined ? e : e.includes('.') ? word('object.of', { part: nameOf(x), what: e.split('.')[1] ?? '' }) : nameOf(x); });
       out.push({ label: nameOf(t), value: ends.join(' – ') });
     } else out.push({ label: nameOf(t), value: mainValue(t) });
     const st = stateOf(scene, t.env.state, word, t);
@@ -549,7 +549,7 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     const group = str(at.group);
     if (group !== '') return word('object.mark', { part: nameOf(t) });
     if (str(at.port) !== '') return word('inspect.port', { part: nameOf(t), port: str(at.port) });
-    if (str(at.field) !== '') return `${nameOf(t)} · ${scene.sceneOf(t)?.fields.find((f) => f.name === str(at.field))?.label || str(at.field)}`;
+    if (str(at.field) !== '') return word('object.of', { part: nameOf(t), what: scene.sceneOf(t)?.fields.find((f) => f.name === str(at.field))?.label || str(at.field) });
     /* the chip of the bench is these words and the first value ("Opornik Rb1 · 18 kΩ") */
     return nameOf(t);
   };
@@ -582,7 +582,7 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     const out: { id: string; label: string }[] = [];
     if (program.controls.some((c) => c.type === 'readout')) out.push({ id: 'readouts', label: word('object.readouts') });
     if (scene.spec.scopes.length > 0) out.push({ id: 'scopes', label: word('object.scopes') });
-    for (const t of scene.elements()) for (const m of measurablesOf(scene, t)) out.push({ id: `${t.id}.${m.key}`, label: `${nameOf(t)} · ${m.label}` }); // i18n-ignore — two names of the kit joined
+    for (const t of scene.elements()) for (const m of measurablesOf(scene, t)) out.push({ id: `${t.id}.${m.key}`, label: word('object.of', { part: nameOf(t), what: m.label }) });
     return out;
   };
 
@@ -767,6 +767,8 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     tools,
     line,
     lastMade: () => made,
+    /* the header of the bench shows ⏸ while the scene runs, also when a tool started it or a task's run ends by itself */
+    running: () => program.sim !== null && (program.status === 'running' || program.sleeping),
     dispose: () => { listeners.current.clear(); changes.clear(); reveals.clear(); program.ahead = null; }
   };
 }

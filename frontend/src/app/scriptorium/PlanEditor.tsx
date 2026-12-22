@@ -15,24 +15,39 @@
  * Quelle steht im Punkt (`[@klucz, s. 12]`) — dieselben Wähler wie in der
  * Treść. Jeder Punkt behält seine Kennung, wohin er auch wandert: die
  * Wygłoszenia sagen über sie, was gesagt wurde und was nicht.
+ *
+ * 2026-12-23 — building blocks (`sermons/blockPage/PlanBlocks.tsx`, model `sermons/blockUsage.ts`): an include point takes a
+ * block — each of its points taken or left out, its top points in this sermon's order —, „use a block" inserts one after the
+ * point in focus (a cycle is refused), „select points" + „make a block" move a run of points into a new block and leave an
+ * include in their place (coverage, notes and board move with them), `short` labels a point for the board, and the repeat
+ * warning stands under the include it concerns.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
 import { useT } from '../core/i18n';
+import { newId } from '../core/ids';
+import { WorkspaceError } from '../core/session';
+import { toast } from '../ui/dialogs';
 import { JsonPanel } from '../ui/JsonPanel';
+/* 2026-12-23 — building blocks: include points, „use a block", „make a block from this", the repeat warning. */
+import { cycleWith, insertInclude, listenersOfText, makeBlock, pickRun, repeatsFor } from './sermons/blockUsage';
+import { BlockPicker, IncludeBox, MakeBlockPanel, ShortField } from './sermons/blockPage/PlanBlocks';
+import { stationsIn } from './sermons/stations';
 import { patchFromDoc } from '../library/libraryJson';
 import { exportScriptorium, SCRIPTORIUM_SPEC } from './scriptoriumJson';
 import { POINT_KINDS, refTarget, str, type EntryData, type LibEntry } from '../library/libraryKinds';
 import type { LibraryStore } from '../library/libraryStore';
 import { QuoteFigure } from '../library/LibraryText';
 import { CitePicker } from './WritingTools';
-import { embedOf, newPointId, planFromText, planOf, planPrompt, pointData, pointNumbers, type PlanPoint } from './sermon';
+import { embedOf, newPointId, planFromText, planOf, planPrompt, pointData, pointLine, pointNumbers, type PlanPoint } from './sermon';
 import { BasePicker } from '../library/BasePicker';
 
 /** Ein Punkt — das Feld wächst mit seinem Text. */
-function PointText({ point, readOnly, register, onFocus, onChange, onKey }: {
+function PointText({ point, readOnly, register, onFocus, onChange, onKey, hint }: {
   point: PlanPoint;
+  /** 2026-12-23 — another placeholder (an include point: its own heading, else the block's title). */
+  hint?: string;
   readOnly: boolean;
   register: (el: HTMLTextAreaElement | null) => void;
   onFocus: () => void;
@@ -57,7 +72,7 @@ function PointText({ point, readOnly, register, onFocus, onChange, onKey }: {
       spellCheck
       lang="pl"
       aria-label={t('scriptorium.plan.point')}
-      placeholder={point.depth === 0 ? t('scriptorium.plan.mainPlaceholder') : t('scriptorium.plan.subPlaceholder')}
+      placeholder={hint ?? (point.depth === 0 ? t('scriptorium.plan.mainPlaceholder') : t('scriptorium.plan.subPlaceholder'))}
       onFocus={onFocus}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={onKey}
@@ -81,8 +96,25 @@ export function PlanEditor({ store, text, data, set, readOnly }: {
   const [caret, setCaret] = useState<{ id: string; at: number } | null>(null);
   const [picker, setPicker] = useState<'cite' | 'embed' | 'base' | null>(null);
   const [paste, setPaste] = useState('');
+  /* 2026-12-23 — blocks: the picker (a new include, or another block for an include), the chosen points, making a block */
+  const [blockPick, setBlockPick] = useState<{ readonly change: string | null } | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<readonly string[]>([]);
+  const [making, setMaking] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const write = (next: readonly PlanPoint[]) => set({ plan: next.map(pointData) });
+
+  /* the repeat warning: blocks this text takes, already said to the same listeners (recomputed when the includes change) */
+  const includeSig = JSON.stringify(points.filter((p) => p.include !== undefined).map((p) => [p.id, p.include, p.skip, p.order]));
+  const revision = store.revision;
+  const repeats = useMemo(() => {
+    if (includeSig === '[]') return [];
+    const live = { ...text, data };
+    const stations = stationsIn(store);
+    return repeatsFor(live, listenersOfText(live, store, stations, new Date().toISOString().slice(0, 10)), store, { stations });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [includeSig, revision, text.id]);
   const freshId = (also: ReadonlySet<string> = new Set()) => newPointId((id) => also.has(id) || points.some((p) => p.id === id));
 
   /* Punkte ohne Kennung (aus einem alten Import) bekommen einmal eine echte. */
@@ -164,7 +196,7 @@ export function PlanEditor({ store, text, data, set, readOnly }: {
       shift(at, e.shiftKey ? -1 : 1);
     } else if (e.key === 'Escape') {
       el.blur();
-    } else if (e.key === 'Backspace' && p.text === '' && points.length > 1) {
+    } else if (e.key === 'Backspace' && p.text === '' && p.include === undefined && points.length > 1) {
       e.preventDefault();
       remove(at);
     } else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
@@ -228,6 +260,41 @@ export function PlanEditor({ store, text, data, set, readOnly }: {
     embedBelow(key, 'quote');
   };
 
+  /* 2026-12-23 — „use a block": an include after the point in focus (and the points below it), or another block for an include */
+  const pickBlock = (block: LibEntry) => {
+    const change = blockPick?.change ?? null;
+    const next = change === null
+      ? insertInclude(points, index, block.id, freshId())
+      : points.map((p) => (p.id === change ? { ...p, include: block.id, skip: [], order: [] } : p));
+    if (cycleWith(text.id, next, store) !== null) { toast(t('sermonBlocks.plan.cycle'), { kind: 'error' }); return; }
+    write(next);
+    setBlockPick(null);
+  };
+
+  /* „make a block from this": the chosen points (or the one in focus, with the points below it) */
+  const chosen = picked.length > 0 ? picked : focused === null ? [] : [focused];
+  const run = pickRun(points, chosen);
+  const runPoints = typeof run === 'string' ? [] : points.slice(run.from, run.to + 1);
+  const makeIt = async (title: string) => {
+    const blockId = newId();
+    const made = makeBlock({ ...text, data }, chosen, blockId, store, { title });
+    if (typeof made === 'string') return;
+    setBusy(true);
+    try {
+      await store.saveAll([{ id: blockId, kind: 'text', data: made.block }, ...made.deliveries.map((d) => ({ id: d.id, kind: 'delivery', data: d.data }))]);
+      set(made.textPatch);
+      setMaking(false);
+      setSelecting(false);
+      setPicked([]);
+      toast(t('sermonBlocks.make.done', { count: made.deliveries.length }), { kind: 'ok' });
+    } catch (e) {
+      toast(e instanceof WorkspaceError ? e.message : t('sermonBlocks.make.failed'), { kind: 'error' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const togglePick = (id: string) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
+
   const pasted = planFromText(paste);
 
   return (
@@ -238,6 +305,17 @@ export function PlanEditor({ store, text, data, set, readOnly }: {
           <button type="button" className={picker === 'embed' ? 'is-on' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => setPicker(picker === 'embed' ? null : 'embed')}>{t('scriptorium.plan.quote')}</button>
           {/* 2026-10-22 (Schritt 11) — ein Słowo verlinken, einen Widok als eigenen Punkt einbetten (er lebt mit der Baza). */}
           <button type="button" className={picker === 'base' ? 'is-on' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => setPicker(picker === 'base' ? null : 'base')}>{t('scriptorium.plan.fromBase')}</button>
+          {/* 2026-12-23 — building blocks */}
+          <button type="button" className={blockPick !== null && blockPick.change === null ? 'is-on' : ''} data-use-block="" onMouseDown={(e) => e.preventDefault()}
+            onClick={() => { setBlockPick(blockPick === null ? { change: null } : null); setMaking(false); }}>{t('sermonBlocks.plan.use')}</button>
+          {points.length > 0 && (
+            <button type="button" className={selecting ? 'is-on' : ''} aria-pressed={selecting} data-select-points="" onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { setSelecting(!selecting); setPicked([]); }}>{t('sermonBlocks.plan.select')}</button>
+          )}
+          {chosen.length > 0 && (
+            <button type="button" className={making ? 'is-on' : ''} data-make-block-open="" onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { setMaking(!making); setBlockPick(null); }}>{picked.length > 0 ? t('sermonBlocks.plan.makeFrom', { count: runPoints.length }) : t('sermonBlocks.plan.make')}</button>
+          )}
           {index >= 0 && (
             <>
               <button type="button" title={t('scriptorium.plan.upTitle')} aria-label={t('scriptorium.plan.up')} onMouseDown={(e) => e.preventDefault()} onClick={() => shift(index, -1)}>←</button>
@@ -255,6 +333,15 @@ export function PlanEditor({ store, text, data, set, readOnly }: {
           onLink={(id, name) => { link(id, name); setPicker(null); }}
           onEmbed={(id) => { embedView(id); setPicker(null); }}
         />
+      )}
+      {blockPick !== null && !readOnly && (
+        <BlockPicker store={store} text={text} after={blockPick.change === null ? index : -1}
+          plan={blockPick.change === null ? points : points.filter((p) => p.id !== blockPick.change)}
+          onPick={pickBlock} onClose={() => setBlockPick(null)} />
+      )}
+      {making && !readOnly && chosen.length > 0 && (
+        <MakeBlockPanel key={chosen.join(' ')} count={runPoints.length} first={runPoints[0] === undefined ? '' : pointLine(runPoints[0].text, store, 120)}
+          problem={typeof run === 'string' ? run : null} busy={busy} onMake={(title) => void makeIt(title)} onClose={() => setMaking(false)} />
       )}
       {picker !== null && picker !== 'base' && (
         <CitePicker
@@ -275,20 +362,40 @@ export function PlanEditor({ store, text, data, set, readOnly }: {
           {points.map((p, at) => {
             const quote = embedOf(p.text);
             const quoteEntry = quote === null ? undefined : refTarget(store, quote);
+            const inPick = selecting && runPoints.includes(p);
             return (
-              <li key={p.id} className={`lib-plan-edit-row is-d${p.depth}${focused === p.id ? ' is-focus' : ''}`}>
-                <span className="lib-point-no">{numbers.get(p.id)}</span>
-                <select className="lib-plan-kind" value={p.kind} disabled={readOnly} aria-label={t('scriptorium.plan.kind')} onChange={(e) => update(p.id, { kind: e.target.value as PlanPoint['kind'] })}>
-                  {POINT_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
-                </select>
+              <li key={p.id} className={`lib-plan-edit-row is-d${p.depth}${focused === p.id ? ' is-focus' : ''}`} data-plan-point={p.id}
+                data-include={p.include === undefined ? undefined : p.include} data-picked={inPick ? '' : undefined}>
+                {selecting ? (
+                  <label className="lib-point-no sb-pick">
+                    <input type="checkbox" checked={picked.includes(p.id)} onChange={() => togglePick(p.id)} aria-label={t('sermonBlocks.plan.pick', { no: numbers.get(p.id) ?? '' })} />
+                    {numbers.get(p.id)}
+                  </label>
+                ) : <span className="lib-point-no">{numbers.get(p.id)}</span>}
+                {p.include !== undefined
+                  ? <span className="lib-plan-kind sb-include-kind">{t('sermonBlocks.plan.blockKind')}</span>
+                  : (
+                    <select className="lib-plan-kind" value={p.kind} disabled={readOnly} aria-label={t('scriptorium.plan.kind')} onChange={(e) => update(p.id, { kind: e.target.value as PlanPoint['kind'] })}>
+                      {POINT_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+                    </select>
+                  )}
                 <div className="lib-plan-edit-body">
                   <PointText
-                    point={p} readOnly={readOnly}
+                    point={p} readOnly={readOnly} hint={p.include === undefined ? undefined : t('sermonBlocks.plan.ownHeading')}
                     register={(el) => { if (el === null) areas.current.delete(p.id); else areas.current.set(p.id, el); }}
                     onFocus={() => setFocused(p.id)}
                     onChange={(value) => update(p.id, { text: value })}
                     onKey={(e) => onKey(e, at)}
                   />
+                  {/* 2026-12-23 — a short label (≤ 4 words) for the board, shown on the point in focus or once set */}
+                  {(focused === p.id || (p.short ?? '') !== '') && (
+                    <ShortField value={p.short ?? ''} readOnly={readOnly} onFocus={() => setFocused(p.id)} onChange={(short) => update(p.id, { short })} />
+                  )}
+                  {p.include !== undefined && (
+                    <IncludeBox point={p} store={store} readOnly={readOnly} update={(patch) => update(p.id, patch)}
+                      onChange={() => { setFocused(p.id); setBlockPick({ change: p.id }); setMaking(false); }}
+                      repeats={repeats.filter((r) => r.via === p.id || r.via.startsWith(`${p.id}/`))} />
+                  )}
                   {quoteEntry !== undefined && quoteEntry.kind === 'quote' && <QuoteFigure entry={quoteEntry} look={store} />}
                   {quote !== null && quoteEntry === undefined && <p className="lib-missing">{t('scriptorium.plan.missingQuote', { key: quote })}</p>}
                 </div>

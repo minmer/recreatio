@@ -1,0 +1,55 @@
+{
+  "format": "recreatio/scriptorium",
+  "version": 1,
+  "name": "Droga: stations of service (test case C57)",
+  "about": "The places of service as the owner listed them (years only; the day boundaries are made up). Texts are made-up short examples. Check: the 2019 manuscript without place shows Kraków-Mistrzowice as derived.",
+  "entries": [
+    { "kind": "station", "key": "skawina", "data": { "place": "Skawina", "from": "2017-06-01", "to": "2018-06-30", "role": "deacon" } },
+    { "kind": "station", "key": "mistrzowice", "data": { "place": "Kraków-Mistrzowice", "parish": "św. Maksymilian", "from": "2018-07-01", "to": "2021-06-30", "role": "vicar" } },
+    { "kind": "station", "key": "dabie", "data": { "place": "Dąbie", "from": "2021-07-01", "to": "2022-06-30", "role": "vicar" } },
+    { "kind": "station", "key": "zielonki", "data": { "place": "Zielonki", "from": "2022-07-01", "to": "2025-06-30", "role": "vicar" } },
+    { "kind": "station", "key": "pradnik", "data": { "place": "Kraków-Prądnik Czerwony", "parish": "św. Jan Chrzciciel", "from": "2025-07-01", "to": "2026-06-30", "role": "vicar" } },
+    { "kind": "station", "key": "grzegorzki", "data": { "place": "Grzegórzki", "from": "2026-07-01", "role": "vicar" } },
+    {
+      "kind": "text",
+      "key": "rekopis-2019-03-10",
+      "data": {
+        "title": "Pustynia nie jest pusta",
+        "date": "2019-03-10",
+        "kinds": ["sunday"],
+        "audience": ["adults"],
+        "summary": "Rękopis bez miejsca — miejsce wynika ze stacji.",
+        "konspekt": "1. Pustynia z bliska\n2. Kuszenie w trzech słowach\n3. Gdzie jest moja pustynia"
+      }
+    },
+    {
+      "kind": "text",
+      "key": "artykul-2023-adwent",
+      "data": {
+        "title": "Czekanie, które coś robi",
+        "date": "2023-12-01",
+        "kinds": ["article"],
+        "origin": "own",
+        "lang": "pl",
+        "summary": "Krótki artykuł do gazetki parafialnej."
+      }
+    },
+    {
+      "kind": "text",
+      "key": "rozwazanie-2026-04-03",
+      "data": {
+        "title": "Stacja przy drodze",
+        "date": "2026-04-03",
+        "kinds": ["devotion"],
+        "origin": "adapted",
+        "source": "Na podstawie własnych notatek z rekolekcji (przykład).",
+        "summary": "Droga krzyżowa, czternaście stacji w planie.",
+        "plan": [
+          { "id": "s1", "text": "Jezus na śmierć skazany", "short": "I" },
+          { "id": "s2", "text": "Jezus bierze krzyż", "short": "II" },
+          { "id": "s3", "text": "Pierwszy upadek", "short": "III" }
+        ]
+      }
+    }
+  ]
+}

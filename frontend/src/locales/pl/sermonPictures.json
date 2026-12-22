@@ -1,0 +1,144 @@
+{
+  "package": {
+    "originalLabel": "Oryginał (PDF)",
+    "where": "„{title}” · {field}: {path}",
+    "missing": "Brak pliku w paczce: {where}",
+    "tooBig": "{where} — {mb} MB to więcej niż {limit} MB; plik nie zostanie zapisany. Podaj zamiast niego adres w sieci albo podziel nagranie.",
+    "tooBigAddress": "{where} — {mb} MB to więcej niż {limit} MB; zamiast pliku będzie adres {address}.",
+    "unused": "Żaden wpis nie wskazuje pliku {path}.",
+    "loosePdf": "{path}: PDF, którego nie wskazuje żaden wpis, a żaden projekt dokumentu nie może go przyjąć. Wskaż go w materiałach projektu albo włóż do folderu nazwanego kluczem projektu.",
+    "toUpload": {
+      "one": "{count} plik do zapisania ({mb} MB)",
+      "few": "{count} pliki do zapisania ({mb} MB)",
+      "many": "{count} plików do zapisania ({mb} MB)",
+      "other": "{count} pliku do zapisania ({mb} MB)"
+    },
+    "kept": {
+      "one": "{count} plik jest już zapisany i zostaje",
+      "few": "{count} pliki są już zapisane i zostają",
+      "many": "{count} plików jest już zapisanych i zostaje",
+      "other": "{count} pliku jest już zapisane i zostaje"
+    },
+    "paired": "{vtt} to transkrypcja z czasami do {media}",
+    "transcript": "Transkrypcja „{title}” zostanie odczytana z {vtt}",
+    "pdf": "{path} staje się materiałem „{project}” (oryginał PDF)",
+    "errors": {
+      "noDoc": "Paczka nie ma pliku scriptorium.json na górnym poziomie.",
+      "notJson": "scriptorium.json nie jest poprawnym JSON-em.",
+      "notZip": "Ten plik nie jest paczką ZIP.",
+      "zip64": "Paczka jest za duża (ponad 4 GB, ZIP64). Podziel ją na kilka paczek.",
+      "method": "Ta przeglądarka nie potrafi rozpakować paczki. Spakuj ją bez kompresji albo użyj innej przeglądarki.",
+      "broken": "Nie da się odczytać paczki."
+    },
+    "summary": "Paczka: JSON razem z plikami (ZIP)",
+    "lead": "ZIP z plikiem scriptorium.json i plikami, które wskazuje: \"package\": \"ścieżka/w/zip\" przy każdym pliku (nagrania, materiały, obraz). Plik .vtt obok .mp3 o tej samej nazwie to jego transkrypcja z czasami; PDF, którego nikt nie wskazuje, staje się materiałem swojego projektu. Tę samą paczkę można później zaimportować jeszcze raz z kolejnymi plikami: zapisane zostaje, brakujące dochodzi. Pliki powyżej {limit} MB nie są zapisywane — podaj zamiast nich adres w sieci.",
+    "dropHere": "Upuść tu ZIP (albo scriptorium.json z plikami)",
+    "choose": "Wybierz paczkę…",
+    "readOnly": "To Scriptorium możesz tylko czytać; import wymaga prawa zapisu.",
+    "starting": "Przygotowanie…",
+    "uploading": "Zapisywanie pliku {n} z {total}: {path}",
+    "stillMissing": "Wciąż brakuje: {path} („{title}”) — zaimportuj paczkę jeszcze raz z tym plikiem.",
+    "notStored": "Nie zapisano (za duży, {mb} MB): {path}",
+    "stored": {
+      "one": "Zapisano {count} plik",
+      "few": "Zapisano {count} pliki",
+      "many": "Zapisano {count} plików",
+      "other": "Zapisano {count} pliku"
+    },
+    "nothingSaved": "Nic nie zostało zapisane: {reason}",
+    "planLabel": "Co zrobi paczka",
+    "opened": "Paczka {name}",
+    "files": {
+      "one": "{count} plik · {mb} MB",
+      "few": "{count} pliki · {mb} MB",
+      "many": "{count} plików · {mb} MB",
+      "other": "{count} pliku · {mb} MB"
+    },
+    "uploadCount": {
+      "one": "{count} do zapisania",
+      "few": "{count} do zapisania",
+      "many": "{count} do zapisania",
+      "other": "{count} do zapisania"
+    },
+    "keptCount": {
+      "one": "{count} już zapisany",
+      "few": "{count} już zapisane",
+      "many": "{count} już zapisanych",
+      "other": "{count} już zapisanego"
+    },
+    "missingCount": {
+      "one": "brak {count}",
+      "few": "brak {count}",
+      "many": "brak {count}",
+      "other": "brak {count}"
+    },
+    "unusedCount": {
+      "one": "{count} niewskazany",
+      "few": "{count} niewskazane",
+      "many": "{count} niewskazanych",
+      "other": "{count} niewskazanego"
+    },
+    "tooBigCount": {
+      "one": "{count} za duży",
+      "few": "{count} za duże",
+      "many": "{count} za dużych",
+      "other": "{count} za dużego"
+    },
+    "missingHead": {
+      "one": "{count} plik jest wskazany, ale nie ma go w paczce",
+      "few": "{count} pliki są wskazane, ale nie ma ich w paczce",
+      "many": "{count} plików jest wskazanych, ale nie ma ich w paczce",
+      "other": "{count} pliku jest wskazane, ale nie ma go w paczce"
+    },
+    "missingSay": "Wpisy zostaną zapisane bez nich; zaimportuj tę samą paczkę jeszcze raz z tymi plikami, a zostaną dołączone.",
+    "unusedHead": {
+      "one": "{count} pliku z paczki nie wskazuje żaden wpis",
+      "few": "{count} plików z paczki nie wskazuje żaden wpis",
+      "many": "{count} plików z paczki nie wskazuje żaden wpis",
+      "other": "{count} pliku z paczki nie wskazuje żaden wpis"
+    },
+    "unusedSay": "Nie zostaną zapisane. Wskaż je przez \"package\" w scriptorium.json.",
+    "tooBigHead": "Większe niż {limit} MB",
+    "tooBigSay": "Te pliki nie zostaną zapisane. Podaj adres, pod którym można je usłyszeć lub zobaczyć (YouTube, twoja strona), albo podziel je i zaimportuj jeszcze raz.",
+    "size": "{mb} MB",
+    "address": "Adres w sieci zamiast pliku",
+    "addressPlaceholder": "https://…",
+    "changes": "Co się zmieni",
+    "import": "Importuj paczkę",
+    "cancel": "Wybierz inną",
+    "imported": "Paczka zaimportowana."
+  },
+  "picture": {
+    "notImage": "{name} nie jest obrazem.",
+    "tooBig": "Obraz jest większy niż {mb} MB.",
+    "uploadFailed": "Nie udało się zapisać obrazu.",
+    "dropImage": "Upuść plik obrazu (JPG, PNG, WebP).",
+    "uploading": "Zapisywanie obrazu…",
+    "empty": "Jeszcze bez obrazu — upuść go tutaj albo wybierz.",
+    "alt": "Obraz cyklu",
+    "waits": "Obraz czeka na plik: {path}",
+    "unreadable": "Nie udało się otworzyć obrazu.",
+    "focusLabel": "Ustaw punkt, który zostaje w kadrze (teraz {x} % w poziomie, {y} % w pionie) — kliknij albo użyj strzałek",
+    "focusHint": "Kliknij w obraz tam, gdzie jest najważniejsze: ten punkt zostanie w kadrze na szerokim ekranie i na telefonie.",
+    "credit": "Obraz: {credit}",
+    "level": {
+      "text": "Własny obraz tego tekstu",
+      "node": "Obraz tego dnia",
+      "project": "Obraz całego cyklu"
+    },
+    "choose": "Wybierz obraz…",
+    "replace": "Inny obraz…",
+    "removeAsk": "Usunąć obraz?",
+    "remove": "Usuń obraz",
+    "dropHere": "Upuść obraz, aby go dołączyć"
+  },
+  "accent": {
+    "label": "Kolor akcentu",
+    "fromPicture": "Weź z obrazu",
+    "clear": "Bez akcentu",
+    "ratio": "Kontrast {ratio} : 1",
+    "light": "Jasny",
+    "dark": "Ciemny",
+    "noneFound": "Obraz nie ma wyraźnego koloru; wybierz go sam."
+  }
+}

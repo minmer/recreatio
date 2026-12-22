@@ -1,0 +1,164 @@
+{
+  "missing": "Dieses Kazanie ist (nicht mehr) hier.",
+  "toHome": "Zu allen Kazania",
+  "untitled": "Ohne Titel",
+  "fileFailed": "Die Datei konnte nicht geöffnet werden.",
+  "box": {
+    "open": "Seite des Kazanie"
+  },
+  "head": {
+    "where": "Wohin es gehört",
+    "cycle": "Lesejahr {cycle}",
+    "readings": "Lesungen",
+    "tags": "Hörer, Arten und Themen",
+    "position": "{level} {index} von {count}",
+    "part": "Teil",
+    "previous": "Davor",
+    "next": "Danach",
+    "sameDay": "Derselbe Tag für:"
+  },
+  "konspekt": {
+    "title": "Konspekt",
+    "summary": "Kurz gesagt",
+    "add": "Konspekt schreiben"
+  },
+  "delivery": {
+    "title": {
+      "one": "{count} Wygłoszenie",
+      "other": "{count} Wygłoszenia"
+    },
+    "none": "Noch nicht gehalten — kein Wygłoszenie ist eingetragen.",
+    "add": "Wygłoszenie hinzufügen",
+    "noDate": "ohne Datum",
+    "numbered": "{name} ({n})",
+    "derived": "{place} (damaliger Dienstort)",
+    "choose": "Dieses anhören",
+    "transcript": "Transkript lesen",
+    "corrections": {
+      "one": "{count} Berichtigung",
+      "other": "{count} Berichtigungen"
+    },
+    "which": "Welches Wygłoszenie"
+  },
+  "views": {
+    "label": "Ansichten des Kazanie",
+    "tafla": "Tafel",
+    "transkrypt": "Transkript",
+    "artykul": "Artikel",
+    "plan": "Plan",
+    "says": {
+      "tafla": "Der Plan als Tafel: der Kern in der Mitte, Gruppen darum, die Wege jedes Wygłoszenie.",
+      "transkrypt": "Was gesagt wurde, mit Zeiten; der gesprochene Punkt ist markiert.",
+      "artykul": "Das Kazanie als Lesetext, Absatz für Punkt.",
+      "plan": "Die Punkte und je Wygłoszenie, ob, wann und in welcher Reihenfolge er gesagt wurde."
+    }
+  },
+  "now": {
+    "pause": "Pause"
+  },
+  "plan": {
+    "legend": "▶ spielt genau diesen Punkt in jenem Wygłoszenie · #n seine Stelle in der gesprochenen Reihenfolge · ↺ anderswo gesagt als geplant",
+    "choose": "Punkt {number} wählen",
+    "cells": "In den Wygłoszenia",
+    "block": "Baustein",
+    "skipped": "ausgelassen",
+    "unmarked": "nicht markiert",
+    "short": "kurz",
+    "moved": "verschoben",
+    "movedSays": "An anderer Stelle gesagt, als der Plan ihn hat.",
+    "spoken": "Als {n}. gesagt",
+    "playStretch": "{delivery} von {from} bis {to} abspielen",
+    "empty": "Noch kein Plan.",
+    "emptyRecorded": "Noch kein Plan — die Aufnahme und ihr Transkript stehen oben. Ein Plan kann jederzeit geschrieben werden.",
+    "emptyPublic": "Dieses Kazanie hat keinen Plan."
+  },
+  "transcript": {
+    "empty": "Dieses Wygłoszenie hat noch kein Transkript.",
+    "playFrom": "Ab {time} abspielen",
+    "correction": "Berichtigung"
+  },
+  "article": {
+    "empty": "Noch kein Artikel — der Text ist leer.",
+    "emptyPublic": "Von diesem Kazanie gibt es keine geschriebene Fassung.",
+    "unmarked": "Noch kein Absatz nennt seinen Punkt ({point=z3} an seinem Anfang)."
+  },
+  "panel": {
+    "label": "Der gewählte Punkt",
+    "close": "Schliessen",
+    "article": "Im Artikel",
+    "fromBlock": "Aus dem Baustein",
+    "usedIn": {
+      "one": "in {count} Kazanie gebraucht",
+      "other": "in {count} Kazania gebraucht"
+    },
+    "notes": "Zu verbessern"
+  },
+  "materials": {
+    "title": "Materialien"
+  },
+  "parallels": {
+    "title": "Gehört dazu",
+    "earlier": "früher, zur selben Lesung",
+    "later": "später, zur selben Lesung"
+  },
+  "companions": {
+    "title": "Für diesen Tag",
+    "ofDay": "des Tages",
+    "ofWhole": "des Ganzen"
+  },
+  "shared": {
+    "title": "Gemeinsame Teile",
+    "whole": "Gemeinsam für das Ganze",
+    "part": "Gemeinsam für diesen Teil",
+    "edit": "dort ändern, wo es steht",
+    "materials": {
+      "one": "{count} gemeinsames Material",
+      "other": "{count} gemeinsame Materialien"
+    },
+    "blocks": "Bausteine, die es übernimmt"
+  },
+  "prepared": {
+    "title": "Vorbereiteter Plan und Text",
+    "points": {
+      "one": "{count} Punkt",
+      "other": "{count} Punkte"
+    },
+    "words": {
+      "one": "{count} Wort",
+      "other": "{count} Wörter"
+    },
+    "none": "Nichts schriftlich vorbereitet.",
+    "write": "Plan und Text schreiben",
+    "describe": "Beschreiben",
+    "publish": "Veröffentlichen"
+  },
+  "facts": {
+    "adapted": "Bearbeitung",
+    "source": "Nach:",
+    "quoted": "Fremder Text",
+    "quotedSays": "zum Nachschlagen aufbewahrt — wird nie veröffentlicht.",
+    "fiction": {
+      "character": "Literarische Figur",
+      "story": "Literarische Erzählung"
+    },
+    "lang": "Sprache:"
+  },
+  "edit": {
+    "openPage": "Seite des Kazanie öffnen",
+    "facts": "Wessen Text, welche Sprache",
+    "origin": "Herkunft",
+    "originOwn": "eigener Text",
+    "quotedSays": "Ein Text nur zum Nachschlagen: er wird nie veröffentlicht.",
+    "source": "Vorlage",
+    "sourcePlaceholder": "Wessen Text bearbeitet wird — darf [@key] zitieren",
+    "fiction": "Fiktion",
+    "fictionNone": "keine Fiktion",
+    "fictionNote": "Zeile für die Leser",
+    "fictionNotePlaceholder": "z. B. „Francesco Romano ist eine literarische Figur\"",
+    "lang": "Sprache",
+    "langNone": "wie die Struktur",
+    "deliveryLangPlaceholder": "wie der Text",
+    "block": "Dieser Text ist ein Baustein (Kazania übernehmen ihn)",
+    "role": "Rolle für den Tag"
+  }
+}

@@ -60,6 +60,7 @@ export { classify, pinchStep, GESTURE } from '${app}pages/motion/text/textGestur
 export { groupTone, ownColours } from '${app}pages/motion/text/textWords';
 export { textObject, textObjects } from '${app}pages/motion/bench/objects/textObject';
 export { TextView } from '${app}pages/motion/text/TextView';
+export { TextLab } from '${app}pages/motion/text/TextLab';
 export { makeRecord, isRecord } from '${app}pages/motion/expr';
 export { TextRun as OldRun } from '${oldDir.replace(/\\/g, '/')}/textRun';
 export { readTextWorld as oldWorld } from '${oldDir.replace(/\\/g, '/')}/textModel';
@@ -377,7 +378,6 @@ try {
     assert.ok(only.includes('is-only') && only.includes('is-shown'), 'only this one');
     const found = draw(1, { found: o.find('księgę') });
     assert.equal((found.match(/is-found/g) ?? []).length, 3, 'found, marked');
-    assert.ok(/txo-found/.test(found) && found.includes('1 z 3'), 'found: the jump');
     const marking = draw(1, {}, { hand: { tool: { id: 't', on: ['word'] }, takes: ['word', 'phrase'], group: groups[0] } });
     assert.ok(marking.includes('is-marking'));
     const iz = m.html(m.TextView, { object: oi, view: view(1), hand: null, selected: [], locked: true, onApply() {}, onSelect() {}, size: { width: 390, height: 600 } });
@@ -386,7 +386,11 @@ try {
     assert.equal(m.groupTone('#aa3377', 1, m.ownColours(['v1', '#aa3377'])), 'c1');
     assert.equal(m.groupTone('v4', 0, []), 'v4');
     assert.equal(m.groupTone('accent', 0, []), 'accent');
-    ok('view: reading (every word, two letters and lines), overview (bands, no words), close (one verse, handles, notes), only, found, hand');
+    /* the text lab of slides draws with the same drawing */
+    const lab = m.html(m.TextLab, { run: r, locked: false, onReset() {} });
+    assert.equal((lab.match(/data-w="/g) ?? []).length, r.world.texts.reduce((n, x) => n + x.words, 0), 'the text lab: every word of every text');
+    assert.ok(lab.includes('is-lane-1') && /data-link=/.test(lab) && !/style="/.test(lab), 'the text lab: lanes, link numbers, no inline style');
+    ok('view: reading (every word, two letters and lines), overview (bands, no words), close (one verse, handles, notes), only, found, hand; the text lab shares the drawing');
   }
 
   console.log(`\napp-text-object-check: ${passed} checks passed`);

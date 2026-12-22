@@ -26,6 +26,7 @@ import { storedHomes } from './storedTexts';
 import { checkTex } from '../ui/tex/katexCore';
 import { planQuotes, type QuoteBase } from '../library/libraryQuotes';
 import { planScriptoriumImport } from '../scriptorium/scriptoriumJson';
+import { packageLines, packageWarnings, preparePackage } from '../scriptorium/sermons/package';
 import { candidateOf, planCombinedImport, splitKnowledge } from '../scriptorium/work/combinedImport';
 import { readTemplate, templateError, type WorkTemplateDoc } from '../scriptorium/work/workTemplate';
 import { MemoryStore } from '../cogita/memoryBase';
@@ -165,9 +166,15 @@ export const checkLibrary = (doc: unknown): RawCheck => {
   return planned(NOTE_EMPTY(), () => planLibraryImport(read.value, NO_ENTRIES));
 };
 
-export const checkScriptorium = async (doc: unknown, base?: KnowledgeSnapshot): Promise<RawCheck> => {
+export const checkScriptorium = async (doc: unknown, base?: KnowledgeSnapshot, packageFiles?: readonly string[], packageTexts?: ReadonlyMap<string, string>): Promise<RawCheck> => {
   const read = readDoc(doc);
   if ('error' in read) return { errors: [read.error] };
+  /* 2026-12-23 — a ZIP package (`scriptorium.json` + files, `sermons/package.ts`): the files it names, missing, unused. */
+  if (packageFiles !== undefined) {
+    const pack = preparePackage(read.value, packageFiles.map((path) => ({ path, size: 0 })), packageTexts === undefined ? {} : { texts: packageTexts });
+    const out = await checkScriptorium(pack.doc, base);
+    return { ...out, changes: [...(out.changes ?? []), ...packageLines(pack.report)], warnings: [...(out.warnings ?? []), ...packageWarnings(pack.report)] };
+  }
   /*
    * 2026-12-06 (C49) — EIN DOKUMENT MIT DEM ABSCHNITT `knowledge` (`work/combinedImport.ts`): beide Teile in einem Plan — das
    * Wissen gegen die genannte Baza (ihre Abschrift, wenn der Dienst sie mitgibt), sonst gegen eine leere.

@@ -1,0 +1,122 @@
+{
+  "package": {
+    "originalLabel": "Original (PDF)",
+    "where": "„{title}” · {field}: {path}",
+    "missing": "Datei fehlt im Paket: {where}",
+    "tooBig": "{where} — {mb} MB sind mehr als {limit} MB; die Datei wird nicht gespeichert. Gib stattdessen eine Webadresse an oder teile die Aufnahme.",
+    "tooBigAddress": "{where} — {mb} MB sind mehr als {limit} MB; an ihrer Stelle steht die Webadresse {address}.",
+    "unused": "Kein Eintrag nennt die Datei {path}.",
+    "loosePdf": "{path}: ein PDF, das kein Eintrag nennt, und kein Projekt des Dokuments kann es nehmen. Nenne es in den Materialien eines Projekts oder lege es in einen Ordner mit dem Schlüssel des Projekts.",
+    "toUpload": {
+      "one": "{count} Datei zu speichern ({mb} MB)",
+      "other": "{count} Dateien zu speichern ({mb} MB)"
+    },
+    "kept": {
+      "one": "{count} Datei ist schon gespeichert und bleibt",
+      "other": "{count} Dateien sind schon gespeichert und bleiben"
+    },
+    "paired": "{vtt} ist das Transkript mit Zeiten zu {media}",
+    "transcript": "Das Transkript von „{title}” wird aus {vtt} gelesen",
+    "pdf": "{path} wird Material von „{project}” (Original-PDF)",
+    "errors": {
+      "noDoc": "Das Paket hat oben kein scriptorium.json.",
+      "notJson": "scriptorium.json ist kein gültiges JSON.",
+      "notZip": "Diese Datei ist kein ZIP-Paket.",
+      "zip64": "Das Paket ist zu gross (über 4 GB, ZIP64). Teile es in mehrere Pakete.",
+      "method": "Dieser Browser kann das Paket nicht entpacken. Packe es ohne Kompression oder nimm einen anderen Browser.",
+      "broken": "Das Paket lässt sich nicht lesen."
+    },
+    "summary": "Paket: das JSON mit seinen Dateien (ZIP)",
+    "lead": "Ein ZIP mit scriptorium.json und den Dateien, die es nennt: \"package\": \"pfad/im/zip\" an jeder Datei (Aufnahmen, Materialien, Bild). Eine .vtt neben einer gleichnamigen .mp3 ist ihr Transkript mit Zeiten; ein PDF, das niemand nennt, wird Material seines Projekts. Dasselbe Paket später mit mehr Dateien noch einmal: Gespeichertes bleibt, Fehlendes kommt dazu. Dateien über {limit} MB werden nicht gespeichert — gib stattdessen eine Webadresse an.",
+    "dropHere": "ZIP hier ablegen (oder scriptorium.json mit seinen Dateien)",
+    "choose": "Paket wählen…",
+    "readOnly": "Du kannst dieses Skriptorium nur lesen; zum Importieren braucht es das Recht zu schreiben.",
+    "starting": "Vorbereitung…",
+    "uploading": "Datei {n} von {total} wird gespeichert: {path}",
+    "stillMissing": "Fehlt noch: {path} („{title}”) — importiere das Paket mit dieser Datei noch einmal.",
+    "notStored": "Nicht gespeichert (zu gross, {mb} MB): {path}",
+    "stored": {
+      "one": "{count} Datei gespeichert",
+      "other": "{count} Dateien gespeichert"
+    },
+    "nothingSaved": "Nichts wurde gespeichert: {reason}",
+    "planLabel": "Was das Paket tun würde",
+    "opened": "Paket {name}",
+    "files": {
+      "one": "{count} Datei · {mb} MB",
+      "other": "{count} Dateien · {mb} MB"
+    },
+    "uploadCount": {
+      "one": "{count} zu speichern",
+      "other": "{count} zu speichern"
+    },
+    "keptCount": {
+      "one": "{count} schon gespeichert",
+      "other": "{count} schon gespeichert"
+    },
+    "missingCount": {
+      "one": "{count} fehlt",
+      "other": "{count} fehlen"
+    },
+    "unusedCount": {
+      "one": "{count} nirgends genannt",
+      "other": "{count} nirgends genannt"
+    },
+    "tooBigCount": {
+      "one": "{count} zu gross",
+      "other": "{count} zu gross"
+    },
+    "missingHead": {
+      "one": "{count} Datei ist genannt, aber nicht im Paket",
+      "other": "{count} Dateien sind genannt, aber nicht im Paket"
+    },
+    "missingSay": "Die Einträge werden ohne sie gespeichert; importiere dasselbe Paket mit diesen Dateien noch einmal, dann kommen sie dazu.",
+    "unusedHead": {
+      "one": "{count} Datei des Pakets wird nirgends genannt",
+      "other": "{count} Dateien des Pakets werden nirgends genannt"
+    },
+    "unusedSay": "Sie werden nicht gespeichert. Nenne sie mit \"package\" in scriptorium.json.",
+    "tooBigHead": "Grösser als {limit} MB",
+    "tooBigSay": "Diese Dateien werden nicht gespeichert. Gib die Webadresse an, unter der man sie hört oder sieht (YouTube, deine Seite), oder teile sie und importiere noch einmal.",
+    "size": "{mb} MB",
+    "address": "Webadresse stattdessen",
+    "addressPlaceholder": "https://…",
+    "changes": "Was sich ändern würde",
+    "import": "Paket importieren",
+    "cancel": "Ein anderes wählen",
+    "imported": "Paket importiert."
+  },
+  "picture": {
+    "notImage": "{name} ist kein Bild.",
+    "tooBig": "Das Bild ist grösser als {mb} MB.",
+    "uploadFailed": "Das Bild konnte nicht gespeichert werden.",
+    "dropImage": "Lege eine Bilddatei ab (JPG, PNG, WebP).",
+    "uploading": "Bild wird gespeichert…",
+    "empty": "Noch kein Bild — hier ablegen oder wählen.",
+    "alt": "Bild der Reihe",
+    "waits": "Das Bild wartet auf seine Datei: {path}",
+    "unreadable": "Das Bild liess sich nicht öffnen.",
+    "focusLabel": "Den Punkt setzen, der sichtbar bleibt (jetzt {x} % quer, {y} % hinab) — klicken oder Pfeiltasten",
+    "focusHint": "Klicke ins Bild, wo es darauf ankommt: dieser Punkt bleibt auf breitem Bildschirm und auf dem Telefon sichtbar.",
+    "credit": "Bild: {credit}",
+    "level": {
+      "text": "Eigenes Bild dieses Textes",
+      "node": "Bild dieses Tages",
+      "project": "Bild der ganzen Reihe"
+    },
+    "choose": "Bild wählen…",
+    "replace": "Anderes Bild…",
+    "removeAsk": "Das Bild entfernen?",
+    "remove": "Bild entfernen",
+    "dropHere": "Bild ablegen, um es anzuhängen"
+  },
+  "accent": {
+    "label": "Akzentfarbe",
+    "fromPicture": "Aus dem Bild nehmen",
+    "clear": "Kein Akzent",
+    "ratio": "Kontrast {ratio} : 1",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "noneFound": "Das Bild hat keine deutliche Farbe; wähle eine."
+  }
+}

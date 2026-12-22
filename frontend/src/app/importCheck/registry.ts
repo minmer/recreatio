@@ -55,7 +55,8 @@ export const CHECKERS: Readonly<Record<string, Checker>> = {
   quotes: checkQuotes,
   liturgy: checkLiturgy,
   /* 2026-12-06 (C49) — mit dem Abschnitt `knowledge`: gegen die genannte Baza (`collection`), sonst eine leere. */
-  scriptorium: (doc, ctx) => checkScriptorium(doc, ctx.base),
+  /* 2026-12-23 — with a ZIP package (`scriptorium.json` + files): the files it names that are missing, and those nobody names. */
+  scriptorium: (doc, ctx) => checkScriptorium(doc, ctx.base, ctx.packageFiles, ctx.packageTexts),
   /* Der Plan eines Textes kommt als Dokument „scriptorium" zurück. */
   'text-plan': (doc) => checkScriptorium(doc),
   /* 2026-12-06 (C49) — eine Vorlage eines Werks; die fertigen heissen `example-work-<key>`. */

@@ -298,6 +298,23 @@ export interface Entrant {
   readonly member: string | null;
   /** Vom Dienst bestätigt — nur dann führt die Leinwand ein zweites Gerät von selbst mit der Person zusammen. */
   readonly memberVerified: boolean;
+  /** 2026-12-23 — kam mit dem QR zum Wiedereinstieg: sein Geheimnis (versiegelt für den Gastgeber, `rejoins`); sonst `null`. */
+  readonly rejoin: string | null;
+}
+
+/**
+ * 2026-12-23 (Eigentümer: „jemanden leicht wieder verbinden") — DER QR ZUM WIEDEREINSTIEG für EINE Person: der Gastgeber legt ein
+ * Geheimnis fest und nennt im Strom nur seinen Abdruck (`rejoin`: plain {participant, hash}, body {name}). Wer mit dem QR beitritt,
+ * schickt das Geheimnis versiegelt für den Gastgeber; die Leinwand prüft es und führt das Gerät mit der Person zusammen (`alias` mit
+ * `rejoin`: dem Abdruck — damit ist das Angebot verbraucht). Je Person gilt nur das neueste; es gilt einmal.
+ */
+export interface RejoinOffer {
+  readonly participant: string;
+  readonly hash: string;
+  readonly name: string;
+  readonly seq: number;
+  readonly at: number;
+  readonly used: boolean;
 }
 
 /** Die Person der Klasse eines Beitritts: bestätigt (Absender) vor genannt (versiegelt); ein späterer Beitritt ohne beides behält sie. */
@@ -474,6 +491,8 @@ export interface ContestState {
   readonly corrections: readonly Correction[];
   /** 2026-12-06 — jedes Gerät, das ein `alias` je nannte (`memberAliases` lässt es in Ruhe). */
   readonly touched: ReadonlySet<string>;
+  /** 2026-12-23 — je Person das neueste Angebot zum Wiedereinstieg. */
+  readonly rejoins: ReadonlyMap<string, RejoinOffer>;
   /** 2026-12-07 — DER AUFRUF VOR DEM START (`call`): seit wann, bis wann höchstens gewartet wird (Dienstzeit); `null`: keiner. */
   readonly call: { readonly at: number; readonly until: number; /** How many questions the store has when it is whole. */ readonly total: number } | null;
   /** Wer den Aufruf bestätigte (Personen) — das Gerät hat die Zawody offen und ist bereit. */
@@ -598,9 +617,12 @@ export function readContest(events: readonly Ev[]): ContestState {
   const alias = new Map<string, string>();
   /* 2026-12-06 — jedes Gerät, das der Gastgeber je zuordnete oder löste (eine Zusammenführung von selbst wiederholt das nie). */
   const touched = new Set<string>();
+  const usedOffers = new Set<string>();
+  const rejoins = new Map<string, RejoinOffer>();
   for (const e of ordered) {
     const p = isObject(e.plain) ? e.plain : null;
     if (e.kind === 'alias' && p !== null && typeof p.from === 'string') touched.add(p.from);
+    if (e.kind === 'alias' && p !== null && typeof p.rejoin === 'string') usedOffers.add(p.rejoin);
     /* `to` gleich `from`: die Zusammenführung wird gelöst (das Gerät steht wieder für sich). */
     if (e.kind === 'alias' && p !== null && typeof p.from === 'string' && typeof p.to === 'string') { if (p.from === p.to) alias.delete(p.from); else alias.set(p.from, p.to); }
   }
@@ -634,6 +656,7 @@ export function readContest(events: readonly Ev[]): ContestState {
           id: p.participant, name, team, publicKey: str(p.publicKey, had?.publicKey ?? ''), hasKey: p.hasKey === true || (had?.hasKey ?? false),
           seq: had?.seq ?? e.seq, rtt: typeof p.rtt === 'number' ? p.rtt : had?.rtt ?? null, kicked: had?.kicked ?? false,
           mergedInto: into === p.participant ? null : into,
+          rejoin: b !== null && typeof b.rejoin === 'string' && b.rejoin.length <= 128 ? b.rejoin : had?.rejoin ?? null,
           ...memberOfJoin(e.author, b, had)
         });
         break;
@@ -652,6 +675,9 @@ export function readContest(events: readonly Ev[]): ContestState {
       case 'ready': if (p !== null && typeof p.participant === 'string' && typeof p.hold === 'number') { if (hold !== null && hold.seq === p.hold) hold.acks.add(person(p.participant)); break; }
         if (p !== null && typeof p.participant === 'string' && call !== null) ready.add(person(p.participant)); break;
       case 'qr': if (p !== null && typeof p.show === 'boolean') qr = p.show; break;
+      case 'rejoin': if (p !== null && typeof p.participant === 'string' && typeof p.hash === 'string' && p.hash.length >= 32) {
+        rejoins.set(p.participant, { participant: p.participant, hash: p.hash, name: b !== null && typeof b.name === 'string' ? b.name.slice(0, 60) : '', seq: e.seq, at: e.at, used: usedOffers.has(p.hash) });
+      } break;
       case 'grant': if (p !== null && typeof p.participant === 'string') granted.add(p.participant); break;
       /* 2026-12-07 — DER VORRAT: alle Karten (ganz, mit Antworten — die Geräte sind vertrauenswürdig) schon beim Aufruf; live geht
          dann nur noch der Moment (Frage i ab `startsAt`, Aufdecken i mit den Ergebnissen). */
@@ -718,8 +744,32 @@ export function readContest(events: readonly Ev[]): ContestState {
   }
   const current = questions.length === 0 ? null : questions[questions.length - 1]!;
   return { config, decider, beat, entrants, granted, questions, current, timers, reveals, answers, answered, race, marks, scores, final, cmds, lastSeq, pauses, paused: pauses.length > 0 && pauses[pauses.length - 1]!.to === null, qr,
-    aliases: new Map([...alias.keys()].map((k) => [k, person(k)] as const).filter(([k, v]) => k !== v)), removed, touched, call, ready, deck, hold, corrections };
+    aliases: new Map([...alias.keys()].map((k) => [k, person(k)] as const).filter(([k, v]) => k !== v)), removed, touched, rejoins, call, ready, deck, hold, corrections };
 }
+
+/** So lange gilt ein QR zum Wiedereinstieg (ms, Dienstzeit). */
+export const REJOIN_FOR = 30 * 60_000;
+
+/** Das Angebot, das jetzt gilt: das neueste der Person, nicht verbraucht, nicht zu alt, die Person noch dabei. */
+export function openRejoin(s: ContestState, participant: string, now: number): RejoinOffer | null {
+  const o = s.rejoins.get(participant);
+  const who = s.entrants.get(participant);
+  if (o === undefined || o.used || now - o.at > REJOIN_FOR || s.removed.has(participant) || who?.kicked === true || (who !== undefined && who.mergedInto !== null)) return null;
+  return o;
+}
+
+/** Zu einem Abdruck: das offene Angebot (das neue Gerät sucht damit, für wen es weiterspielt). */
+export function rejoinByHash(s: ContestState, hash: string, now: number): RejoinOffer | null {
+  for (const o of s.rejoins.values()) if (o.hash === hash) return openRejoin(s, o.participant, now);
+  return null;
+}
+
+/**
+ * Die Geräte, die mit einem QR zum Wiedereinstieg kamen und noch für sich stehen — die Leinwand prüft ihr Geheimnis gegen den Abdruck
+ * (`useDecider`). Ein Gerät, das der Gastgeber schon einmal zuordnete oder löste, bleibt, wie er es wollte.
+ */
+export const rejoinCandidates = (s: ContestState): Entrant[] =>
+  [...s.entrants.values()].filter((e) => e.rejoin !== null && e.mergedInto === null && !e.kicked && !s.touched.has(e.id)).sort((a, b) => a.seq - b.seq);
 
 /**
  * 2026-12-06 — DIESELBE PERSON DER KLASSE AUF EINEM ZWEITEN GERÄT: die Leinwand führt es von selbst mit dem Gerät zusammen, mit dem

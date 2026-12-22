@@ -1,0 +1,206 @@
+/**
+ * A WHOLE FOLDER OF RECORDINGS AT ONCE (2026-12-23) — the author's script cuts the sermons out of the recorder's files and names
+ * them by date, time and track. Each file goes to the delivery held on that date at that time. Pure; the screen is
+ * `CaptureMode.tsx` (FolderMatch).
+ *
+ * <code>
+ *   2026-06-07_1109_Tr1.mp3       date 2026-06-07, 11:09, track Tr1
+ *   070626_110947_Tr1.mp3         the recorder's own name: 07.06.26, 11:09:47, track Tr1
+ *   2026-06-07_1109_Tr1.vtt       the timed transcript beside it (same name) — goes with the recording
+ * </code>
+ *
+ * The time of a delivery: a recording already named like that (`label` "070626_110947_Tr1"), else the time in its occasion
+ * ("Msza 11.00", "o 10:30"). A file goes to the delivery of its date whose time is nearest within the Mass window (from 15
+ * minutes before the Mass begins until 90 minutes after — a sermon is said after the Gospel); with no time known, the one
+ * delivery of that date. Two deliveries that fit equally: the file is offered to both and the author chooses.
+ */
+
+import { itemsOf, str, type EntryData, type LibEntry } from '../../../library/libraryKinds';
+
+/** What counts of a file — `File` in the browser, a plain object in the check. */
+export interface NamedFile { readonly name: string }
+
+export interface Stamp {
+  /** YYYY-MM-DD. */
+  readonly date: string;
+  /** Minutes after midnight; `null`: no time in the name. */
+  readonly minute: number | null;
+  /** "Tr1", or ''. */
+  readonly track: string;
+}
+
+const real = (y: number, m: number, d: number): string => {
+  const at = new Date(Date.UTC(y, m - 1, d));
+  return y >= 1950 && y <= 2100 && at.getUTCFullYear() === y && at.getUTCMonth() === m - 1 && at.getUTCDate() === d
+    ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '';
+};
+const minuteOf = (h: number, m: number): number | null => (h >= 0 && h < 24 && m >= 0 && m < 60 ? h * 60 + m : null);
+
+const LONG = /(?<!\d)(\d{4})-(\d{2})-(\d{2})[_ T.-]?(?:(\d{2})[.:h]?(\d{2})(?:[.:]?(\d{2}))?)?(?!\d)/u;
+const COMPACT = /(?<!\d)(\d{4})(\d{2})(\d{2})[_ T-](\d{2})(\d{2})(\d{2})?(?!\d)/u;
+/** The recorder: ddmmyy_hhmmss. */
+const RECORDER = /(?<!\d)(\d{2})(\d{2})(\d{2})[_ -](\d{2})(\d{2})(\d{2})(?!\d)/u;
+const TRACK = /(?:^|[_ .-])(tr(?:ack)?\s*\d{1,2})(?=$|[_ .-])/iu;
+
+/** Date, time and track in a file or recording name; `null`: no date in it. */
+export function stampOf(name: string): Stamp | null {
+  const base = name.replace(/\.[a-z0-9]{2,4}$/iu, '');
+  const trackHit = TRACK.exec(base);
+  const track = trackHit === null ? '' : trackHit[1]!.replace(/\s+/gu, '').replace(/^track/iu, 'Tr').replace(/^tr/iu, 'Tr');
+  let m = LONG.exec(base);
+  if (m !== null) {
+    const date = real(Number(m[1]), Number(m[2]), Number(m[3]));
+    if (date !== '') return { date, minute: m[4] === undefined ? null : minuteOf(Number(m[4]), Number(m[5])), track };
+  }
+  m = COMPACT.exec(base);
+  if (m !== null) {
+    const date = real(Number(m[1]), Number(m[2]), Number(m[3]));
+    if (date !== '') return { date, minute: minuteOf(Number(m[4]), Number(m[5])), track };
+  }
+  m = RECORDER.exec(base);
+  if (m !== null) {
+    const date = real(2000 + Number(m[3]), Number(m[2]), Number(m[1]));
+    if (date !== '') return { date, minute: minuteOf(Number(m[4]), Number(m[5])), track };
+  }
+  return null;
+}
+
+/** "Msza 11.00", "o 10:30", "18h" → minutes; the first time in the words. */
+export function timeInWords(words: string): number | null {
+  const m = /(?<![\d.,:])([01]?\d|2[0-3])[.:h](\d{2})(?![\d])/u.exec(words) ?? /(?<![\d.,:])([01]?\d|2[0-3])\s?h(?![\w])/u.exec(words);
+  return m === null ? null : minuteOf(Number(m[1]), Number(m[2] ?? 0));
+}
+
+export interface DeliveryTime {
+  readonly minute: number | null;
+  /** `true`: from the name of a recording (the second it began), `false`: from the occasion (when the Mass began). */
+  readonly exact: boolean;
+}
+
+/** When a delivery was held: from a recording named by the recorder, else from its occasion. */
+export function deliveryTime(data: EntryData): DeliveryTime {
+  for (const r of itemsOf(data, 'recordings')) {
+    const file = r.file as { name?: unknown } | undefined;
+    for (const name of [str(r, 'label'), typeof file?.name === 'string' ? file.name : '']) {
+      const s = name === '' ? null : stampOf(name);
+      if (s !== null && s.minute !== null) return { minute: s.minute, exact: true };
+    }
+  }
+  return { minute: timeInWords(str(data, 'occasion')), exact: false };
+}
+
+/** The Mass window: from 15 minutes before it begins to 90 minutes after; a recording's own time: 3 minutes either way. */
+export const BEFORE = 15;
+export const AFTER = 90;
+const EXACT = 3;
+
+export type MatchHow = 'time' | 'date' | 'choose' | 'none';
+
+export interface FileMatch<F extends NamedFile> {
+  readonly file: F;
+  /** The timed transcript beside it (same name, `.vtt`). */
+  readonly vtt: F | null;
+  readonly stamp: Stamp | null;
+  /** The delivery it goes to; `null`: none (yet). */
+  readonly delivery: string | null;
+  /** Every delivery that fits, the best first — two or more with `how: 'choose'`. */
+  readonly candidates: readonly string[];
+  readonly how: MatchHow;
+  /** The delivery has a recording already: it is replaced only when the author says so. */
+  readonly replaces: boolean;
+}
+
+export interface FolderMatch<F extends NamedFile> {
+  readonly files: readonly FileMatch<F>[];
+  /** Deliveries on the folder's dates that got no file. */
+  readonly without: readonly string[];
+  /** Files that are neither a recording nor its transcript. */
+  readonly ignored: readonly F[];
+}
+
+const AUDIO = /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|mp4|webm)$/iu;
+const VTT = /\.vtt$/iu;
+const stem = (name: string): string => name.replace(/\.[a-z0-9]{2,4}$/iu, '').toLowerCase();
+
+const hasRecordingData = (data: EntryData): boolean => itemsOf(data, 'recordings').some((r) => r.file !== undefined && r.file !== null && r.file !== '');
+
+/**
+ * MATCH A FOLDER to the deliveries (any order of files; deliveries of sermons only — lessons in classes are left out by the
+ * caller). Each delivery gets at most one file per track; a second file of the same time with another track goes with it.
+ */
+export function matchFolder<F extends NamedFile>(files: readonly F[], deliveries: readonly LibEntry[]): FolderMatch<F> {
+  const vtts = new Map(files.filter((f) => VTT.test(f.name)).map((f) => [stem(f.name), f]));
+  const media = files.filter((f) => AUDIO.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));
+  const ignored = files.filter((f) => !AUDIO.test(f.name) && !VTT.test(f.name));
+  const byDate = new Map<string, LibEntry[]>();
+  for (const d of deliveries) {
+    const date = str(d.data, 'date').slice(0, 10);
+    if (date !== '') byDate.set(date, [...(byDate.get(date) ?? []), d]);
+  }
+  const taken = new Set<string>();
+  const out: FileMatch<F>[] = media.map((file) => {
+    const stamp = stampOf(file.name);
+    const vtt = vtts.get(stem(file.name)) ?? null;
+    const none: FileMatch<F> = { file, vtt, stamp, delivery: null, candidates: [], how: 'none', replaces: false };
+    if (stamp === null) return none;
+    const day = byDate.get(stamp.date) ?? [];
+    if (day.length === 0) return none;
+    const timed = day.map((d) => ({ d, at: deliveryTime(d.data) }));
+    if (stamp.minute !== null && timed.some((x) => x.at.minute !== null)) {
+      const fit = timed.flatMap(({ d, at }) => {
+        if (at.minute === null) return [];
+        const diff = stamp.minute! - at.minute;
+        const ok = at.exact ? Math.abs(diff) <= EXACT : diff >= -BEFORE && diff <= AFTER;
+        /* Distance: a Mass that began before the file counts as nearer than one that begins after it. */
+        return ok ? [{ d, far: at.exact ? Math.abs(diff) / 10 : diff >= 0 ? diff : -diff * 4 }] : [];
+      }).sort((a, b) => a.far - b.far);
+      if (fit.length === 0) return none;
+      const candidates = fit.map((x) => x.d.id);
+      const tie = fit.length > 1 && Math.abs(fit[0]!.far - fit[1]!.far) < 1;
+      return tie ? { ...none, candidates, how: 'choose' } : { ...none, delivery: fit[0]!.d.id, candidates, how: 'time' };
+    }
+    const candidates = day.map((d) => d.id);
+    return day.length === 1 ? { ...none, delivery: day[0]!.id, candidates, how: 'date' } : { ...none, candidates, how: 'choose' };
+  }).map((m) => {
+    if (m.delivery === null) return m;
+    /* One file per track and delivery: a second one of the same track is offered, not taken. */
+    const key = `${m.delivery}|${m.stamp?.track ?? ''}`;
+    if (taken.has(key)) return { ...m, delivery: null, how: 'choose' as const };
+    taken.add(key);
+    return m;
+  }).map((m) => {
+    const d = m.delivery === null ? undefined : deliveries.find((x) => x.id === m.delivery);
+    return d === undefined ? m : { ...m, replaces: hasRecordingData(d.data) };
+  });
+  const dates = new Set(out.flatMap((m) => (m.stamp === null ? [] : [m.stamp.date])));
+  const got = new Set(out.flatMap((m) => (m.delivery === null ? [] : [m.delivery])));
+  const without = deliveries.filter((d) => dates.has(str(d.data, 'date').slice(0, 10)) && !got.has(d.id)).map((d) => d.id);
+  return { files: out, without, ignored };
+}
+
+/** The author's choice for a file: another delivery (or none). */
+export function chooseDelivery<F extends NamedFile>(m: FileMatch<F>, delivery: string | null, deliveries: readonly LibEntry[]): FileMatch<F> {
+  const d = delivery === null ? undefined : deliveries.find((x) => x.id === delivery);
+  return { ...m, delivery: d?.id ?? null, replaces: d === undefined ? false : hasRecordingData(d.data) };
+}
+
+/**
+ * THE NEW RECORDINGS OF A DELIVERY: `replace` — the recording of the same track (or, without one, the first) gives way; else
+ * the file comes beside the others. The label is the file's name without its ending (as the recorder named it).
+ */
+export function recordingsWith(data: EntryData, add: { readonly name: string; readonly file: unknown; readonly vtt?: unknown }, replace: boolean): Record<string, unknown>[] {
+  const list = itemsOf(data, 'recordings');
+  const label = add.name.replace(/\.[a-z0-9]{2,4}$/iu, '');
+  const track = stampOf(add.name)?.track ?? '';
+  const item = (id: string): Record<string, unknown> => ({ id, label, file: add.file, ...(add.vtt === undefined || add.vtt === null ? {} : { vtt: add.vtt }) });
+  if (replace && list.length > 0) {
+    const at = Math.max(0, list.findIndex((r) => track !== '' && (stampOf(str(r, 'label'))?.track ?? '') === track));
+    return list.map((r, i) => (i === at ? item(str(r, 'id') || `n${i + 1}`) : r));
+  }
+  let n = list.length + 1;
+  while (list.some((r) => r.id === `n${n}`)) n += 1;
+  return [...list, item(`n${n}`)];
+}
+
+/** "11:09" for minutes after midnight. */
+export const clockOf = (minute: number | null): string => (minute === null ? '' : `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`);

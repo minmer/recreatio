@@ -85,9 +85,6 @@
     "nothingHere": "W tym wersecie nic jeszcze nie zaznaczono.",
     "noGroup": "Bez grupy",
     "follow": "Do drugiego końca połączenia {n}",
-    "found": "{at} z {count}",
-    "foundPrev": "Poprzednie znalezione miejsce",
-    "foundNext": "Następne znalezione miejsce",
     "armed": "Teraz dotknij słowa, do którego ma przejść ten koniec.",
     "toVerse": "Czytaj od {loc}"
   }

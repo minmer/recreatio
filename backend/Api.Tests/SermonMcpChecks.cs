@@ -35,6 +35,10 @@ internal static class SermonMcpChecks
         check(AiMcpTools.SermonsOf([mine], null, null, null, null, 0, 1).NextOffset == 1 && AiMcpTools.SermonsOf([mine], null, null, null, null, 1, 1).NextOffset is null, "get_sermons: pages end");
         check(Fails(() => AiMcpTools.SermonsOf([open], null, null, null, null, 0, 1), "not_found") && Fails(() => AiMcpTools.SermonsOf([mine], null, "brak", null, null, 0, 1), "not_found"), "get_sermons: says when there is nothing");
         check(AiMcp.Instructions.Contains("get_sermons") && string.Join("\n", ImportFormats.Find("scriptorium")!.Parts).Contains("get_sermons"), "get_sermons: the instructions and the import format lead to it");
+        /* 2026-12-23 — the old snapshot (without the archive) keeps every row as it was. */
+        check(all.Sermons.OfType<JsonObject>().All(s => s["placeDerived"] is null && s["origin"] is null), "get_sermons: a snapshot without the archive gives the rows as before");
+        /* 2026-12-23 — the whole archive: get_writings, get_block_usage (WritingMcpChecks.cs). */
+        WritingMcpChecks.Run(check);
     }
 
     private static bool Fails(Action action, string code)

@@ -20,13 +20,19 @@ import { markupRefs } from '../../library/libraryMarkup';
 import { mediaOf } from '../../library/music';
 import type { WorkModel, WorkNode } from '../work/workModel';
 import { ITEM_LISTS, uncheckedCount, uncheckedOf } from './proposals';
-import { hasRecording, placesOf, seqOf, sermonOf, structuresOf, type DayOf, type Sermon, type SermonLook } from './sermonModel';
+import { hasRecording, isSermon, placesOf, seqOf, sermonOf, structuresOf, type DayOf, type Sermon, type SermonLook } from './sermonModel';
+import { BLOCK_USE, flatPlan, isBlock } from './blocks';
+import { mayPublish } from './textFacts';
 
 type MediaRef = NonNullable<ReturnType<typeof mediaOf>>;
 interface Piece { readonly id: string; readonly kind: string; readonly data: EntryData }
 
-/** Was ein Kazanie öffentlich ist. */
-export interface SermonContent { readonly v: 1; readonly text: Piece; readonly deliveries: readonly Piece[]; readonly cites: readonly Piece[] }
+/**
+ * Was ein Kazanie öffentlich ist. 2026-12-23 — any text of the archive (article, devotion, booklet day …), never a `quoted` one;
+ * `blocks`: the building blocks its plan takes, as far as the plan shows them (title and points — not the block's own body, notes or
+ * links), so the public plan and board open them exactly as the author's do. A block is never published on its own.
+ */
+export interface SermonContent { readonly v: 1; readonly text: Piece; readonly deliveries: readonly Piece[]; readonly cites: readonly Piece[]; readonly blocks?: readonly Piece[] }
 /** Was eine Struktur öffentlich ist. */
 export interface StructureContent { readonly v: 1; readonly project: Piece; readonly nodes: readonly Piece[]; readonly cites: readonly Piece[] }
 
@@ -41,15 +47,19 @@ export const PUBLIC_FIELDS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /* Ein Punkt einer Liste reist mit diesen Unterfeldern — die Marke „vorgeschlagen" und Notizen des Vorbereitens nie. */
-const PLAN_FIELDS = ['id', 'text', 'depth', 'kind'];
+const PLAN_FIELDS = ['id', 'text', 'depth', 'kind',
+  /* 2026-12-23 — the short label of the board, and a building block taken here with what this sermon leaves out and reorders. */
+  'short', 'include', 'skip', 'order'];
 
 const pick = (data: EntryData, keys: readonly string[]): EntryData => Object.fromEntries(keys.flatMap((k) => (data[k] === undefined || data[k] === '' ? [] : [[k, data[k]]])));
 
 /** Eine Datei mit der Bibliothek, in der sie liegt — sonst wüsste die Fassung nicht, woraus sie kopiert wird. */
-const withHome = (item: Record<string, unknown>, library: string | undefined): Record<string, unknown> => {
-  const file = mediaOf(item.file);
-  return file === null ? item : { ...item, file: { ...file, library: file.library ?? library } };
+const withHome = (item: Record<string, unknown>, library: string | undefined, ...more: readonly string[]): Record<string, unknown> => {
+  const out: Record<string, unknown> = { ...item };
+  for (const key of ['file', ...more]) { const file = mediaOf(item[key]); if (file !== null) out[key] = { ...file, library: file.library ?? library }; }
+  return out;
 };
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /**
  * EIN EINTRAG, WIE ER HINAUS DARF: erlaubte Felder; was die KI geändert und niemand geprüft hat, fehlt — oder bleibt, wie es
@@ -73,7 +83,9 @@ export function cleanEntry(entry: LibEntry & { readonly libraryId?: string }, lo
     if (shown.length === 0) delete data[list]; else data[list] = shown;
   }
   if (entry.kind === 'text' && data.plan !== undefined) data.plan = itemsOf(data, 'plan').map((p) => pick(p, PLAN_FIELDS));
-  if (entry.kind === 'delivery' && data.recordings !== undefined) data.recordings = itemsOf(data, 'recordings').map((r) => withHome(r, entry.libraryId));
+  if (entry.kind === 'delivery' && data.recordings !== undefined) data.recordings = itemsOf(data, 'recordings').map((r) => withHome(r, entry.libraryId, 'vtt'));
+  /* 2026-12-23 — the picture of a text, day or structure travels with its file (copied like a recording). */
+  if (isObject(data.picture)) data.picture = withHome(data.picture, entry.libraryId);
   return { id: entry.id, kind: entry.kind, data };
 }
 
@@ -132,14 +144,41 @@ const piece = (e: LibEntry, data: EntryData = e.data): Piece => ({ id: e.id, kin
 /** Ein Kazanie, fertig zum Lesen ohne Skryptorium daneben. 'open' = 'publicLook' des privaten. */
 export function sermonContent(textId: string, open: SermonLook, dayOf: DayOf, nameOf: NameOf): SermonContent | null {
   const text = open.get(textId);
-  if (text === undefined || text.kind !== 'text') return null;
+  /* 2026-12-23 — someone else's text kept for reference is never published; a building block only inside a sermon. */
+  if (text === undefined || text.kind !== 'text' || !mayPublish(text.data) || isBlock(text)) return null;
   const s = sermonOf(text, open, dayOf);
   const { about: _about, ...rest } = text.data;
   const topics = tagsOf({ v: [...s.topics, ...ids(text.data, 'about').map((id) => nameOf(id) ?? '')] }, 'v');
   const data: EntryData = pick({ ...rest, kinds: s.kinds, audience: s.audience, topics, litDay: s.litDay, litCycle: s.litCycle, litTitle: s.litTitle }, [...PUBLIC_FIELDS.text!, 'litTitle']);
   for (const key of ['kinds', 'audience', 'topics']) if ((data[key] as readonly string[]).length === 0) delete data[key];
+  const blocks = blocksAlong(text, open);
+  if (data.plan !== undefined) data.plan = itemsOf(data, 'plan').map((p) => closedInclude(p, blocks, open));
   const deliveries = s.deliveries.map((d) => piece(d, { ...d.data, texts: [text.id] }));
-  return { v: 1, text: piece(text, data), deliveries, cites: citesOf([text, ...s.deliveries], open) };
+  return { v: 1, text: piece(text, data), deliveries, cites: citesOf([text, ...s.deliveries, ...blocks], open), ...(blocks.length === 0 ? {} : { blocks: blocks.map(blockPiece) }) };
+}
+
+/* -- 2026-12-23: building blocks along ------------------------------------------------------------------------------------- */
+
+/** The blocks a text's plan takes (also blocks inside blocks), each once, that may be shown (not `quoted`). */
+function blocksAlong(text: LibEntry, open: SermonLook): LibEntry[] {
+  const out = new Map<string, LibEntry>();
+  for (const p of flatPlan(text, open, { keepSkipped: false })) {
+    if (p.include === null || out.has(p.include)) continue;
+    const block = open.get(p.include);
+    if (block !== undefined && mayPublish(block.data)) out.set(block.id, block);
+  }
+  return [...out.values()];
+}
+
+/** What of a block goes along: its title, language and the points of its plan (already the public plan fields). */
+const blockPiece = (block: LibEntry): Piece => piece(block, pick({ ...pick(block.data, ['title', 'lang', 'plan']), use: BLOCK_USE }, ['title', 'lang', 'plan', 'use']));
+
+/** An include of a block that does not go along (someone else's text) stays a point with the block's title, without the include. */
+function closedInclude(point: Record<string, unknown>, along: readonly LibEntry[], open: SermonLook): Record<string, unknown> {
+  const target = str(point, 'include');
+  if (target === '' || along.some((b) => b.id === target)) return point;
+  const { include: _i, skip: _s, order: _o, ...rest } = point;
+  return str(rest, 'text').trim() === '' ? { ...rest, text: str(open.get(target)?.data ?? {}, 'title') } : rest;
 }
 
 /** Die Struktur, so weit sie öffentlich ist: die Wege zu ihren veröffentlichten Kazania, jeder Knoten mit seiner Zahl im Ganzen. */
@@ -172,7 +211,12 @@ export function structureContent(model: WorkModel, open: SermonLook, published: 
 export function filesIn(content: SermonContent | StructureContent): MediaRef[] {
   const pieces = 'text' in content ? [content.text, ...content.deliveries] : [content.project, ...content.nodes];
   const out = new Map<string, MediaRef>();
-  for (const p of pieces) for (const list of ['materials', 'recordings']) for (const item of itemsOf(p.data, list)) { const f = mediaOf(item.file); if (f !== null) out.set(f.file, f); }
+  const add = (value: unknown) => { const f = mediaOf(value); if (f !== null) out.set(f.file, f); };
+  for (const p of pieces) {
+    for (const list of ['materials', 'recordings']) for (const item of itemsOf(p.data, list)) { add(item.file); add(item.vtt); }
+    /* 2026-12-23 — the picture of the text, the day or the structure, and the timed transcript beside a recording. */
+    if (isObject(p.data.picture)) add(p.data.picture.file);
+  }
   return [...out.values()];
 }
 
@@ -240,6 +284,8 @@ export type Missing = 'recording' | 'konspekt' | 'kinds' | 'audience' | 'day' | 
 /** Was einem Kazanie noch fehlt. Nichts davon verbietet das Veröffentlichen — Ungeprüftes bleibt nur einfach weg. */
 export function missingIn(s: Sermon, look: SermonLook): Missing[] {
   const d = s.text.data;
+  /* 2026-12-23 — an article, a devotion, a booklet day: what a sermon lacks (recording, day, readings) is no gap there. */
+  if (!isSermon(s.text, look)) return uncheckedIn(s, look) > 0 ? ['unchecked'] : [];
   const onDay = s.kinds.length === 0 || s.kinds.some((k) => ['sunday', 'weekday', 'feast', 'roraty'].includes(k));
   return [
     ...(s.deliveries.some((x) => hasRecording(x) || str(x.data, 'transcript') !== '') || str(d, 'body') !== '' || str(d, 'audio') !== '' || str(d, 'video') !== '' ? [] : ['recording' as const]),
@@ -267,7 +313,8 @@ export interface PublishWish {
 
 /** Eine Fassung, die gespeichert wird: wohin (bestehend oder neu), und welche Dateien sie braucht. */
 export interface PublishDraft { readonly id: string | null; readonly of: 'text' | 'project'; readonly source: string; readonly title: string; readonly date: string; readonly content: SermonContent | StructureContent; readonly files: readonly MediaRef[] }
-export interface PublishPlan { readonly drafts: readonly PublishDraft[]; readonly remove: readonly string[]; readonly uploads: readonly MediaRef[] }
+/** `refused`: texts asked for that are never published (`refusal`), 2026-12-23. */
+export interface PublishPlan { readonly drafts: readonly PublishDraft[]; readonly remove: readonly string[]; readonly uploads: readonly MediaRef[]; readonly refused: readonly string[] }
 
 /**
  * WAS EIN VERÖFFENTLICHEN ÄNDERT: die gewählten Kazania und jede Struktur, zu der eines von ihnen gehört — ein später
@@ -275,8 +322,15 @@ export interface PublishPlan { readonly drafts: readonly PublishDraft[]; readonl
  */
 export function planPublish(wish: PublishWish, look: SermonLook, publications: ReadonlyMap<string, Publication>, dayOf: DayOf, nameOf: NameOf): PublishPlan {
   const open = publicLook(look, previousFrom(publications));
-  const gone = new Set(wish.withdraw ?? []);
-  const now = new Set([...[...publications.values()].filter((p) => p.of === 'text').map((p) => p.source), ...wish.publish].filter((id) => !gone.has(id)));
+  /*
+    2026-12-23 — someone else's text kept for reference (`origin: quoted`) is never published: asked for, it is refused (with the
+    reason, `refusal`); one that is public from before it was marked so is taken out at the next publishing.
+  */
+  const quoted = (id: string): boolean => { const e = look.get(id); return e !== undefined && e.kind === 'text' && !mayPublish(e.data); };
+  const refused = [...new Set(wish.publish)].filter(quoted);
+  const stale = [...publications.values()].filter((p) => p.of === 'text' && quoted(p.source)).map((p) => p.source);
+  const gone = new Set([...(wish.withdraw ?? []), ...stale]);
+  const now = new Set([...[...publications.values()].filter((p) => p.of === 'text').map((p) => p.source), ...wish.publish].filter((id) => !gone.has(id) && !quoted(id)));
   const touched = new Set(wish.structures ?? []);
   for (const id of [...wish.publish, ...gone]) for (const place of placesOf(id, open)) touched.add(place.model.project.id);
 
@@ -286,12 +340,12 @@ export function planPublish(wish: PublishWish, look: SermonLook, publications: R
     drafts.push({ id: publications.get(source)?.entry.id ?? null, of, source, title, date, content, files: filesIn(content) });
 
   for (const id of new Set(wish.publish)) {
-    if (gone.has(id)) continue;
+    if (gone.has(id) || quoted(id)) continue;
     const content = sermonContent(id, open, dayOf, nameOf);
     if (content === null) continue;
     put('text', id, str(content.text.data, 'title'), str(content.deliveries[0]?.data ?? {}, 'date') || str(content.text.data, 'date'), content);
   }
-  for (const model of structuresOf(open)) {
+  for (const model of modelsAround(open, [...now, ...gone])) {
     if (!touched.has(model.project.id)) continue;
     const content = structureContent(model, open, (text) => now.has(text));
     const was = publications.get(model.project.id);
@@ -300,7 +354,22 @@ export function planPublish(wish: PublishWish, look: SermonLook, publications: R
   }
   const have = new Set([...publications.values()].flatMap((p) => p.files.map((f) => `${p.source}:${f.from}`)));
   const uploads = drafts.flatMap((d) => d.files.filter((f) => !have.has(`${d.source}:${f.file}`)));
-  return { drafts, remove, uploads };
+  return { drafts, remove, uploads, refused };
+}
+
+/**
+ * 2026-12-23 — the structures around these texts: every sermon structure, and every other structure one of them stands in (a
+ * booklet whose days are not sermons, the liturgy book) — any text of the archive can be published with its way to it.
+ */
+function modelsAround(open: SermonLook, textIds: readonly string[]): WorkModel[] {
+  const out = new Map(structuresOf(open).map((m) => [m.project.id, m]));
+  for (const id of textIds) for (const place of placesOf(id, open)) if (!out.has(place.model.project.id)) out.set(place.model.project.id, place.model);
+  return [...out.values()];
+}
+
+/** Why a text cannot be published — `null` when it can (`quoted`: someone else's text, kept for reference). */
+export function refusal(text: LibEntry | undefined): 'quoted' | null {
+  return text !== undefined && text.kind === 'text' && !mayPublish(text.data) ? 'quoted' : null;
 }
 
 /** Der Eintrag, der gespeichert wird. 'files': die öffentliche Kopie je Originaldatei. */
@@ -322,7 +391,7 @@ export function publishStates(look: SermonLook, publications: ReadonlyMap<string
     const content = sermonContent(p.source, open, dayOf, nameOf);
     out.set(p.source, content !== null && sigOf(content) === p.sig ? 'public' : 'changed');
   }
-  for (const model of structuresOf(open)) {
+  for (const model of modelsAround(open, [...publications.values()].filter((p) => p.of === 'text').map((p) => p.source))) {
     const p = publications.get(model.project.id);
     if (p === undefined) continue;
     const content = structureContent(model, open, isOpen);

@@ -79,9 +79,6 @@
     "nothingHere": "In diesem Vers ist noch nichts markiert.",
     "noGroup": "Ohne Gruppe",
     "follow": "Zum anderen Ende der Verbindung {n}",
-    "found": "{at} von {count}",
-    "foundPrev": "Vorige Fundstelle",
-    "foundNext": "Nächste Fundstelle",
     "armed": "Jetzt das Wort antippen, zu dem dieses Ende soll.",
     "toVerse": "Ab {loc} lesen"
   }

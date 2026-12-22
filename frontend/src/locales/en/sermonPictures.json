@@ -1,0 +1,122 @@
+{
+  "package": {
+    "originalLabel": "Original (PDF)",
+    "where": "„{title}” · {field}: {path}",
+    "missing": "File missing in the package: {where}",
+    "tooBig": "{where} — {mb} MB is more than {limit} MB and is not stored. Give a web address instead, or split the recording.",
+    "tooBigAddress": "{where} — {mb} MB is more than {limit} MB; the web address {address} stands in its place.",
+    "unused": "No entry names the file {path}.",
+    "loosePdf": "{path}: a PDF no entry names, and no project of the document can take it. Name it in a project's materials, or put it in a folder named like the project's key.",
+    "toUpload": {
+      "one": "{count} file to store ({mb} MB)",
+      "other": "{count} files to store ({mb} MB)"
+    },
+    "kept": {
+      "one": "{count} file is already stored and stays",
+      "other": "{count} files are already stored and stay"
+    },
+    "paired": "{vtt} is the timed transcript of {media}",
+    "transcript": "The transcript of „{title}” is read from {vtt}",
+    "pdf": "{path} becomes a material of „{project}” (original PDF)",
+    "errors": {
+      "noDoc": "The package has no scriptorium.json at its top level.",
+      "notJson": "scriptorium.json is not valid JSON.",
+      "notZip": "This file is not a ZIP package.",
+      "zip64": "The package is too large (over 4 GB, ZIP64). Split it into several packages.",
+      "method": "This browser cannot unpack the package. Pack it without compression, or use another browser.",
+      "broken": "The package cannot be read."
+    },
+    "summary": "Package: the JSON with its files (ZIP)",
+    "lead": "A ZIP with scriptorium.json and the files it names: \"package\": \"path/in/zip\" on any file (recordings, materials, picture). A .vtt beside an .mp3 of the same name is its timed transcript; a PDF nobody names becomes a material of its project. Import the same package again later with more files: what is stored stays, what was missing is attached. Files over {limit} MB are not stored — give a web address instead.",
+    "dropHere": "Drop the ZIP here (or scriptorium.json with its files)",
+    "choose": "Choose package…",
+    "readOnly": "You can only read this Scriptorium; importing needs the right to write.",
+    "starting": "Preparing…",
+    "uploading": "Storing file {n} of {total}: {path}",
+    "stillMissing": "Still missing: {path} („{title}”) — import the package again with this file.",
+    "notStored": "Not stored (too large, {mb} MB): {path}",
+    "stored": {
+      "one": "{count} file stored",
+      "other": "{count} files stored"
+    },
+    "nothingSaved": "Nothing was saved: {reason}",
+    "planLabel": "What the package would do",
+    "opened": "Package {name}",
+    "files": {
+      "one": "{count} file · {mb} MB",
+      "other": "{count} files · {mb} MB"
+    },
+    "uploadCount": {
+      "one": "{count} to store",
+      "other": "{count} to store"
+    },
+    "keptCount": {
+      "one": "{count} already stored",
+      "other": "{count} already stored"
+    },
+    "missingCount": {
+      "one": "{count} missing",
+      "other": "{count} missing"
+    },
+    "unusedCount": {
+      "one": "{count} named nowhere",
+      "other": "{count} named nowhere"
+    },
+    "tooBigCount": {
+      "one": "{count} too large",
+      "other": "{count} too large"
+    },
+    "missingHead": {
+      "one": "{count} file is named but not in the package",
+      "other": "{count} files are named but not in the package"
+    },
+    "missingSay": "The entries are saved without them; import the same package again with these files and they are attached.",
+    "unusedHead": {
+      "one": "{count} file of the package is named nowhere",
+      "other": "{count} files of the package are named nowhere"
+    },
+    "unusedSay": "They are not stored. Name them with \"package\" in scriptorium.json.",
+    "tooBigHead": "Larger than {limit} MB",
+    "tooBigSay": "These files are not stored. Give the web address where they can be heard or seen (YouTube, your page), or split them and import again.",
+    "size": "{mb} MB",
+    "address": "Web address instead",
+    "addressPlaceholder": "https://…",
+    "changes": "What would change",
+    "import": "Import package",
+    "cancel": "Choose another",
+    "imported": "Package imported."
+  },
+  "picture": {
+    "notImage": "{name} is not a picture.",
+    "tooBig": "The picture is larger than {mb} MB.",
+    "uploadFailed": "The picture could not be stored.",
+    "dropImage": "Drop a picture file (JPG, PNG, WebP).",
+    "uploading": "Storing the picture…",
+    "empty": "No picture yet — drop one here or choose it.",
+    "alt": "Picture of the series",
+    "waits": "The picture waits for its file: {path}",
+    "unreadable": "The picture could not be opened.",
+    "focusLabel": "Set the point that stays in view (now {x} % across, {y} % down) — click, or arrow keys",
+    "focusHint": "Click the picture where it matters: that point stays in view on a wide screen and on a phone.",
+    "credit": "Picture: {credit}",
+    "level": {
+      "text": "Own picture of this text",
+      "node": "Picture of this day",
+      "project": "Picture of the whole series"
+    },
+    "choose": "Choose picture…",
+    "replace": "Another picture…",
+    "removeAsk": "Remove the picture?",
+    "remove": "Remove picture",
+    "dropHere": "Drop the picture to attach it"
+  },
+  "accent": {
+    "label": "Accent colour",
+    "fromPicture": "Take from the picture",
+    "clear": "No accent",
+    "ratio": "Contrast {ratio} : 1",
+    "light": "Light",
+    "dark": "Dark",
+    "noneFound": "The picture has no clear colour; pick one."
+  }
+}

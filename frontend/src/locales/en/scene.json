@@ -178,6 +178,9 @@
     "point": "Place",
     "mark": "{part} in a group",
     "readouts": "Readings",
-    "scopes": "Graphs"
+    "scopes": "Graphs",
+    "of": "{part} · {what}",
+    "nth": "{kind} {n}",
+    "at": "{kind} {place}"
   }
 }

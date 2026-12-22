@@ -142,9 +142,16 @@ function Verse(p: TextSectionProps & { readonly segs: readonly TextSeg[]; readon
     );
   };
 
+  /* a gap inside the range being taken is part of it (one band, not words apart) */
+  const gap = (i: number): ReactNode => {
+    const w = v.start + i;
+    const inRange = p.range !== null && p.range.t === text.id && p.range.a <= w && w + 1 <= p.range.b && i >= 0 && i + 1 < count;
+    return inRange ? <span key={`g${w}`} className={`tx-gap is-range${p.rangeTone === undefined || p.rangeTone === '' ? '' : ` ${p.rangeTone}`}`}>{gapText(i)}</span> : gapText(i);
+  };
+
   const nodes: ReactNode[] = [];
   runs.forEach((r, ri) => {
-    const inner: ReactNode[] = r.toks.map((tok) => (tok.kind === 'g' ? gapText(tok.i) : word(tok.i, at[tok.i]!)));
+    const inner: ReactNode[] = r.toks.map((tok) => (tok.kind === 'g' ? gap(tok.i) : word(tok.i, at[tok.i]!)));
     if (r.over.length === 0) { nodes.push(...inner); return; }
     const words = r.toks.filter((x): x is Token & { kind: 'w' } => x.kind === 'w');
     const firstW = words.length === 0 ? -1 : v.start + words[0]!.i;

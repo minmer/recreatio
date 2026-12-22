@@ -36,19 +36,37 @@ import { FieldList } from '../library/LibraryFields';
 import { MediaPlayer } from './SermonParts';
 import {
   addedData, countsLine, COVERAGE_SIGN, coverageCounts, coverageData, coverageIndex, coverageOf, deliveryPlan, deliveryPrompt,
-  deliveriesOf, mediaFile, orphanCoverage, planOf, pointLine, pointNumbers, timeText,
-  type AddedItem, type CoverageItem, type CoverageState
+  deliveriesOf, mediaFile, orphanCoverage, pointLine, pointNumbers, timeText,
+  type AddedItem, type CoverageItem, type CoverageState, type PlanPoint
 } from './sermon';
 import { RecordingsEditor } from './sermons/SermonEditors';
 import { recordingsOf } from './sermons/sermonModel';
 import { SermonPlayer, usePlayer, type OpenFile } from './sermons/SermonPlayer';
 import { WritingArea } from './WritingTools';
+/* 2026-12-23 — building blocks: coverage of a block's points one level under its include (`z5/t3`), the repeat warning. */
+import { flatPlan, type FlatPoint } from './sermons/blocks';
+import { listenersOfDelivery, repeatsFor, type Repeat } from './sermons/blockUsage';
+import { RepeatNote } from './sermons/blockPage/PlanBlocks';
+import { outlineNumbers } from './sermons/blockPage/UsageTable';
+import { blockPath } from './sermons/modes';
+import { stationsIn } from './sermons/stations';
 /* 0134 — die Lekcja in einer Klasse hat ihre Gestalt dort, wo auch die Schule sie zeigt. */
 import '../areas/school.css';
 
 /** „Co doszło", wie es im Formular steht — auch eine Zeile ohne Text (man hat sie gerade angelegt). */
 const addedRows = (data: EntryData): AddedItem[] =>
   itemsOf(data, 'added').map((item) => ({ text: str(item, 'text'), at: str(item, 'at'), after: str(item, 'after') }));
+
+/* -- 2026-12-23: the plan with its building blocks opened ------------------------------------------------------------- */
+
+/** Each text of a delivery with its plan, blocks opened (`z5/t3`), points a block's use leaves out kept (marked `skipped`). */
+const flatParts = (entry: LibEntry, store: LibraryStore): { text: LibEntry; points: FlatPoint[] }[] =>
+  deliveryPlan(entry, store).map(({ text }) => ({ text, points: flatPlan(text, store, { keepSkipped: true }) }));
+/** A point of the opened plan as a plan point (for the counts of C56). */
+const asPoint = (p: FlatPoint): PlanPoint => ({ id: p.id, text: p.text, depth: p.depth, kind: p.kind === 'block' ? 'thought' : p.kind, note: '' });
+/** The points coverage speaks about: no include points (their block's points stand for them), no points the plan leaves out. */
+const countable = (points: readonly FlatPoint[]): FlatPoint[] => points.filter((p) => p.kind !== 'block' && !p.skipped);
+const planPoints = (entry: LibEntry, store: LibraryStore): PlanPoint[] => flatParts(entry, store).flatMap((p) => countable(p.points)).map(asPoint);
 
 /* -- Co z planu ------------------------------------------------------------------------------- */
 
@@ -63,16 +81,30 @@ function CoverageEditor({ store, library, entry, data, set, readOnly, now }: {
   now: (() => number | null) | null;
 }) {
   const t = useT();
-  const parts = deliveryPlan(entry, store);
-  const all = parts.flatMap((p) => p.points);
+  /* 2026-12-23 — blocks opened: an include point is a heading, its block's points stand one level deeper (`z5/t3`) */
+  const parts = flatParts(entry, store);
   const coverage = coverageOf(data);
   const index = coverageIndex(coverage);
-  const orphans = orphanCoverage(coverage, all);
+  const shownOf = (points: readonly FlatPoint[]): FlatPoint[] => points.filter((p) => !p.skipped || index.has(p.id));
+  const all = parts.flatMap((p) => countable(p.points)).map(asPoint);
+  const rows = parts.flatMap((p) => shownOf(p.points)).filter((p) => p.kind !== 'block').map(asPoint);
+  const orphans = orphanCoverage(coverage, parts.flatMap((p) => p.points).map(asPoint));
   const counts = countsLine(coverageCounts(all, coverage, addedRows(data).filter((a) => a.text.trim() !== '')));
+  const date = str(data, 'date');
+  const place = str(data, 'place');
+  const audience = str(data, 'audience');
+  const revision = store.revision;
+  /* the repeat warning: blocks of this delivery's texts already said to the same listeners */
+  const repeats = useMemo((): Repeat[] => {
+    const live = { ...entry, data };
+    const stations = stationsIn(store);
+    return parts.flatMap(({ text, points }) => (points.some((p) => p.kind === 'block') ? repeatsFor(text, listenersOfDelivery(live, text, stations), store, { stations }) : []));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry.id, date, place, audience, revision, parts.map((p) => p.text.id).join()]);
 
   /* In der Reihenfolge des Plans gespeichert; Zeilen zu Punkten, die es nicht mehr gibt, bleiben hinten, bis man sie löscht. */
   const write = (byPoint: ReadonlyMap<string, CoverageItem>) => {
-    const ordered = [...all.map((p) => byPoint.get(p.id)), ...orphans.map((o) => byPoint.get(o.point))]
+    const ordered = [...rows.map((p) => byPoint.get(p.id)), ...orphans.map((o) => byPoint.get(o.point))]
       .filter((item): item is CoverageItem => item !== undefined && (item.state !== '' || item.at !== '' || item.note.trim() !== ''));
     set({ coverage: ordered.map(coverageData) });
   };
@@ -100,8 +132,9 @@ function CoverageEditor({ store, library, entry, data, set, readOnly, now }: {
     <section className="lib-cover" aria-label={t('scriptorium.delivery.coverage.label')}>
       <h2 className="wk-h2">{t('scriptorium.delivery.coverage.title')}</h2>
       {counts !== '' && <p className="lib-cover-lead">{counts}</p>}
-      {parts.map(({ text, points }) => {
-        const numbers = pointNumbers(points);
+      {parts.map(({ text, points: opened }) => {
+        const points = shownOf(opened);
+        const numbers = outlineNumbers(points);
         return (
           <div key={text.id} className="lib-cover-text-block">
             {parts.length > 1 && <h3 className="lib-section">{str(text.data, 'title') || t('common.untitled')}</h3>}
@@ -112,12 +145,31 @@ function CoverageEditor({ store, library, entry, data, set, readOnly, now }: {
             ) : (
               <ol className="lib-cover-list">
                 {points.map((p) => {
+                  /* 2026-12-23 — an include point: the block as a heading, its points follow one level deeper */
+                  if (p.kind === 'block') {
+                    const inner = points.filter((x) => x.id.startsWith(`${p.id}/`) && x.kind !== 'block');
+                    const said = inner.filter((x) => { const s = index.get(x.id)?.state ?? ''; return s === 'said' || s === 'short'; }).length;
+                    return (
+                      <li key={p.id} className={`lib-cover-row sb-cover-block is-d${p.depth}`} data-cover-include={p.id}>
+                        <span className="lib-point-no">{numbers.get(p.id)}</span>
+                        <span className="lib-cover-point">
+                          <span className="wk-tag">{t('sermonBlocks.plan.blockKind')}</span>{' '}
+                          {p.include === null ? pointLine(p.text, store, 240) : <a className="wk-link" href={blockPath(library.libraryId, p.include)}>{pointLine(p.text, store, 240) || t('common.untitled')}</a>}
+                          <span className="sb-meta"> — {t('sermonBlocks.cover.said', { said, count: inner.length })}</span>
+                        </span>
+                        <RepeatNote repeats={repeats.filter((r) => r.via === p.id)} libraryId={library.libraryId} />
+                      </li>
+                    );
+                  }
                   const item = index.get(p.id);
                   const state = item?.state ?? '';
                   return (
-                    <li key={p.id} className={`lib-cover-row is-d${p.depth} is-${state === '' ? 'open' : state}`}>
+                    <li key={p.id} className={`lib-cover-row is-d${p.depth} is-${state === '' ? 'open' : state}`} data-cover-point={p.id}>
                       <span className="lib-point-no">{numbers.get(p.id)}</span>
-                      <span className="lib-cover-point">{pointLine(p.text, store, 240) || t('scriptorium.delivery.coverage.emptyPoint')}</span>
+                      <span className="lib-cover-point">
+                        {pointLine(p.text, store, 240) || t('scriptorium.delivery.coverage.emptyPoint')}
+                        {p.skipped && <span className="sb-meta"> — {t('sermonBlocks.cover.leftOut')}</span>}
+                      </span>
                       <span className="wk-seg lib-cover-states" role="group" aria-label={t('scriptorium.delivery.coverage.how')}>
                         {COVERAGE_STATES.map((s) => (
                           <button key={s.value} type="button" disabled={readOnly} aria-pressed={state === s.value}
@@ -174,7 +226,7 @@ function AddedEditor({ store, entry, data, set, readOnly, now }: {
 }) {
   const t = useT();
   const rows = addedRows(data);
-  const points = deliveryPlan(entry, store).flatMap((p) => p.points);
+  const points = planPoints(entry, store);
   const numbers = pointNumbers(points);
   const write = (next: readonly AddedItem[]) => set({ added: next.map(addedData) });
   const change = (at: number, patch: Partial<AddedItem>) => write(rows.map((row, i) => (i === at ? { ...row, ...patch } : row)));
@@ -397,9 +449,9 @@ export function DeliveryForm({ store, library, entry, data, set, commit, readOnl
           preview={(doc) => {
             const found = patchFromDoc(doc, { id: entry.id, kind: 'delivery' }, store, SCRIPTORIUM_SPEC);
             if ('error' in found) return found;
-            const all = deliveryPlan(entry, store).flatMap((p) => p.points);
+            const all = planPoints(entry, store);
             const coverage = coverageOf(found.patch);
-            const unknown = orphanCoverage(coverage, all).length;
+            const unknown = orphanCoverage(coverage, flatParts(entry, store).flatMap((p) => p.points).map(asPoint)).length;
             return {
               lines: [...found.lines, ...(coverage.length > 0 ? [countsLine(coverageCounts(all, coverage, addedRows(found.patch)))] : [])],
               warnings: [...found.warnings, ...(unknown > 0 ? [t('scriptorium.delivery.ai.unknownPoints', { count: unknown })] : [])]
@@ -423,7 +475,7 @@ export function DeliveryForm({ store, library, entry, data, set, commit, readOnl
 export function DeliveriesBox({ store, library, text, readOnly }: { store: LibraryStore; library: OpenLibrary; text: LibEntry; readOnly: boolean }) {
   const t = useT();
   const list = deliveriesOf(text, store);
-  const plan = planOf(text.data);
+  const plan = countable(flatPlan(text, store)).map(asPoint);
   return (
     <section className="lib-box">
       <h2 className="lib-box-h">{t('scriptorium.delivery.box.title')}</h2>

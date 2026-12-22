@@ -48,6 +48,7 @@
 import { isObject, record } from '../../../core/jsonKit';
 import { readTextWorld, type TextWorld } from '../text/textModel';
 import { readSolved, type SolvedSpec } from './deeds';
+import { readKindLook, readPictureLook, readWays, readZoom, type KindLook, type PictureLook, type WaySpec, type ZoomSpec } from './sceneLook';
 import {
   readFields, readModel, readParts, readScopes, readSlot, readStateWords, readTime, readUnit, readWanted, MARK_MODES, said,
   type FieldSpec, type MarkMode, type ModelSpec, type PartSpec, type ScopeSpec, type SlotSpec, type StateWordSpec, type TimeSpec, type Tone, type UnitSpec, type WantedSpec
@@ -104,6 +105,10 @@ export interface KindScene {
   readonly fields: readonly FieldSpec[];
   readonly check: string | null;
   readonly caption: string;
+  /** 2026-12-23 — its shape, tone, icon, size in words, the zoom level it appears at (`sceneLook.ts`) — `null`: as before. */
+  readonly look: KindLook | null;
+  /** 2026-12-23 — an image thing (its `src` on the thing) — `null`: not one. */
+  readonly picture: PictureLook | null;
 }
 
 export interface SpaceSpecRead {
@@ -192,6 +197,10 @@ export interface WorldScene {
   readonly time: TimeSpec | null;
   /** 2026-12-21 — a text lab: the texts of the world and its text kit (`text/textModel.ts`) — `null`/absent: none. */
   readonly text?: TextWorld | null;
+  /** 2026-12-23 — words by zoom level, ordered ways through the things, the reader zooms and pans (`sceneLook.ts`). */
+  readonly zoom?: ZoomSpec | null;
+  readonly ways?: readonly WaySpec[];
+  readonly roam?: boolean;
 }
 
 /* -- tolerant helpers ------------------------------------------------------------------------------------------------- */
@@ -258,8 +267,10 @@ export function readKindScene(one: Record<string, unknown>): KindScene | null {
   const fields = readFields(one.fields);
   const check = exprOf(one.check);
   const caption = said(one.caption, 80);
+  const look = readKindLook(one);
+  const picture = readPictureLook(one);
   if (ports.length === 0 && model === null && states.length === 0 && slot === null && fields.length === 0 && check === null && caption === ''
-    && link === null && can.connect !== true && can.drag !== true && box === null && port === '') return null;
+    && link === null && can.connect !== true && can.drag !== true && box === null && port === '' && look === null && picture === null) return null;
   return {
     ports,
     port: port || 'node',
@@ -268,7 +279,7 @@ export function readKindScene(one: Record<string, unknown>): KindScene | null {
     connect: can.connect === true,
     drag: can.drag === true,
     turn: can.turn === true,
-    model, states, slot, fields, check, caption
+    model, states, slot, fields, check, caption, look, picture
   };
 }
 
@@ -359,11 +370,17 @@ export function readWorldScene(value: Record<string, unknown>): WorldScene | nul
   const scopes = readScopes(value.scopes);
   const time = readTime(value.time);
   const text = readTextWorld(value);
-  const any = text !== null || space !== null || unit !== null || callouts.length + cards.length + history.length + steps.length + parts.length + wanted.length + order.length + scopes.length > 0 || time !== null
+  const zoom = readZoom(value.zoom);
+  const ways = readWays(value.ways);
+  const roam = value.roam === true;
+  const any = text !== null || zoom !== null || ways.length > 0 || roam || space !== null || unit !== null || callouts.length + cards.length + history.length + steps.length + parts.length + wanted.length + order.length + scopes.length > 0 || time !== null
     || look.flow.length + look.color.length + look.width.length + look.number.length > 0;
   if (!any) return null;
   const marks = (MARK_MODES as readonly unknown[]).includes(value.marks) ? value.marks as MarkMode : null;
-  return { space, unit, look, callouts, cards, history, steps, connect: record(value.allow).connect !== false, parts, wanted, order, cyclic: value.cyclic === true, marks, scopes, time, ...(text === null ? {} : { text }) };
+  return {
+    space, unit, look, callouts, cards, history, steps, connect: record(value.allow).connect !== false, parts, wanted, order, cyclic: value.cyclic === true, marks, scopes, time,
+    ...(text === null ? {} : { text }), ...(zoom === null ? {} : { zoom }), ...(ways.length === 0 ? {} : { ways }), ...(roam ? { roam } : {})
+  };
 }
 
 /** The scene step a drawing starts at (`"at"` at the top) — 0 when absent. */

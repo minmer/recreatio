@@ -163,6 +163,17 @@ export function contestLink(sessionId: string, secret: string, key: Uint8Array, 
   return `${base}#/zawody?sesja=${encodeURIComponent(sessionId)}&j=${encodeURIComponent(secret)}&k=${toBase64Url(key)}&e=${epoch}`;
 }
 
+/* -- 2026-12-23: DER QR ZUM WIEDEREINSTIEG (`contestModel.ts` `RejoinOffer`) ---------------------------------------------------- */
+
+/** Ein neues Geheimnis für den QR einer Person (nur im QR und, versiegelt, im Beitritt des neuen Geräts). */
+export const newRejoinToken = (): string => toBase64Url(crypto.getRandomValues(new Uint8Array(18)));
+
+/** Sein Abdruck — der steht offen im Strom. */
+export const rejoinHash = async (token: string): Promise<string> => toBase64Url(await sha256(`rejoin:${token}`));
+
+/** Der Link zum Mitmachen, der zugleich sagt: „du bist wieder diese Person" (`w`). */
+export const rejoinLink = (link: string, token: string): string => `${link}&w=${encodeURIComponent(token)}`;
+
 /** Die offene Hälfte von `meta`: was ein Gerät ohne Schlüssel braucht. */
 export function metaOf(raw: readonly SessionEvent[]): { hostPublic: string; mode: ContestMode; total: number; theme: ContestTheme } | null {
   for (const e of raw) {

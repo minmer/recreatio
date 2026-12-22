@@ -46,6 +46,9 @@ const LAYOUT_KEYS: ReadonlySet<string> = new Set(['row', 'rows', 'column', 'colu
   'width', 'height', 'w', 'h', 'px', 'size', 'screen', 'phone', 'mobile', 'tablet', 'desktop', 'wide', 'narrow', 'layout', 'grid', 'landscape', 'portrait', 'span']);
 /** Inside a laboratory these keys hold material (a drawing, a text): no layout rule there. */
 const MATERIAL_KEYS: ReadonlySet<string> = new Set(['drawing', 'world', 'objects', 'text', 'texts', 'scene', 'targets', 'params', 'samples', 'solved', 'trials']);
+/** Keys whose content the author names (the fields of a mark, the values a step sets, parameters, series, samples, the trials and a
+ *  program's runs with their values): their names are content, never layout (a field may well be called "size", a value "x"). */
+const NAMED_KEYS: ReadonlySet<string> = new Set(['fields', 'set', 'params', 'series', 'samples', 'limit', 'choose', 'trials', 'runs']);
 const CHOOSE_FROM: ReadonlySet<string> = new Set(['groups', 'linkKinds', 'stock', 'shelf']);
 const EACH: ReadonlySet<string> = new Set(['groups', 'linkKinds', 'layers', 'stock']);
 /** Names a step may use as they are written (a literal): a link kind, a place to move to, a resource, a view. */
@@ -143,7 +146,7 @@ export function withoutLayout(value: unknown, path = '', material = false): { re
     if (!isObject(v)) return v;
     const out: Raw = {};
     for (const [k, x] of Object.entries(v)) {
-      if (material && MATERIAL_KEYS.has(k)) { out[k] = x; continue; }
+      if ((material && MATERIAL_KEYS.has(k)) || NAMED_KEYS.has(k)) { out[k] = x; continue; }
       if (LAYOUT_KEYS.has(k)) { refused.push(at === '' ? k : `${at}.${k}`); continue; }
       out[k] = walk(x, at === '' ? k : `${at}.${k}`, deep + 1);
     }
@@ -208,12 +211,15 @@ export function readTool(raw: unknown, kit: string, note: (code: string, name: s
   const where = `${id}`;
   const ask = list(r.ask === undefined ? [] : Array.isArray(r.ask) ? r.ask : [r.ask]).map((a) => readAsk(a, (c, n) => note(c, `${where}: ${n}`))).filter((a): a is Ask => a !== null);
   const steps: Step[] = [];
+  let refused = false;
   for (const s of list(r.do === undefined ? [] : Array.isArray(r.do) ? r.do : [r.do])) {
     const read = readStep(s);
-    if ('problem' in read) { note(read.problem, `${where}: ${read.name}`); continue; }
+    if ('problem' in read) { note(read.problem, `${where}: ${read.name}`); refused = true; continue; }
     steps.push(read.step);
   }
-  if (steps.length === 0) note('toolNoSteps', where);
+  if (steps.length === 0 && !refused) note('toolNoSteps', where);
+  /* a tool with a step that cannot be read would do something other than written: it is left out (the note says why) */
+  if (steps.length === 0 || refused) return null;
   /* the names a step reads: `a`, `b`, a choice, or what an earlier `find` called `as` */
   const known = new Set(['a', 'b', ...ask.map((a) => a.name)]);
   for (const s of steps) {
@@ -411,8 +417,8 @@ export function readBenchKits(input: ReadKitsInput): ReadKits {
   /* 2. the parts, by kit and kind; layout keys refused */
   const parts: KitPart[] = [];
   for (const l of loaded) for (const p of kitParts(l.doc)) {
-    if (p.kind === 'scene' || p.kind === 'text') { parts.push(p); continue; }
-    if (!(BENCH_KINDS as readonly string[]).includes(p.kind)) { noteIn(p.ref)('unknownKind', p.kind); continue; }
+    /* a kind that is not the bench's belongs to an object (the parts of a scene, the categories of a text …): passed on as it is */
+    if (!(BENCH_KINDS as readonly string[]).includes(p.kind)) { parts.push(p); continue; }
     const { value, refused } = withoutLayout(p.data, '', p.kind === 'lab');
     for (const k of refused) noteIn(p.ref)('layoutKey', k);
     parts.push({ ...p, data: value as Raw });
@@ -550,7 +556,7 @@ export function readBenchKits(input: ReadKitsInput): ReadKits {
     }
     options.set(kname, [...new Set(out)]);
   }
-  for (const p of parts.filter((x) => x.kind === 'text')) for (const lk of list(p.data.linkKinds).filter(isObject)) {
+  for (const p of parts.filter((x) => Array.isArray(x.data.linkKinds))) for (const lk of list(p.data.linkKinds).filter(isObject)) {
     const id = text(lk.id);
     if (id === '' || !Array.isArray(lk.options) || options.has(id)) continue;
     options.set(id, strings(lk.options).map((o) => toolByName(o, [p.ref, ...refsOf('tools')]) ?? o));

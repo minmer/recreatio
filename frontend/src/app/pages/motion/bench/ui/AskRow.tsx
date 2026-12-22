@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { fmtDecimal, useT, type Lang } from '../../../../core/i18n';
 import { Icon } from '../../../../ui/icons';
 import type { Ask, BenchGroup } from '../benchTypes';
+import type { AskView } from '../toolRun';
 import type { BenchController } from '../useBench';
 import { Swatch } from './bits';
 import { fold } from './trayModel';
@@ -40,13 +41,18 @@ export function withUnit(v: number, unit: string, lang: Lang): string {
   const [f, p] = PREFIX.find(([x]) => Math.abs(v) >= x * 0.9999) ?? PREFIX[PREFIX.length - 1]!;
   return `${fmtDecimal(Number((v / f).toPrecision(6)), lang)} ${p}${unit}`;
 }
-/** A typed number: a comma or a point, and an SI prefix (`18k`, `4,7 µ`). */
-export function readNumber(text: string): number | null {
-  const m = /^\s*([-+]?\d+(?:[.,]\d+)?(?:e[-+]?\d+)?)\s*([GMkmµunp]?)/i.exec(text.replace(/\u00a0|\u202f/g, ''));
+/**
+ * A typed number: a comma or a point, and an SI prefix (`18k`, `4,7 µ`). The unit is taken off first, so a unit that looks like a
+ * prefix is never read as one (`5 m` with the unit `m` is 5, `5 mm` is 0.005).
+ */
+export function readNumber(text: string, unit = ''): number | null {
+  let s = text.replace(/\u00a0|\u202f/g, '').trim();
+  if (unit !== '' && s.endsWith(unit)) s = s.slice(0, -unit.length).trim();
+  const m = /^([-+]?\d+(?:[.,]\d+)?(?:e[-+]?\d+)?)\s*([GMkmµunp]?)$/i.exec(s);
   if (m === null) return null;
   const n = Number(m[1]!.replace(',', '.'));
   const p = m[2] === 'u' ? 'µ' : m[2] ?? '';
-  const f = PREFIX.find(([, s]) => s === p)?.[0] ?? (p === 'K' ? 1e3 : 1);
+  const f = PREFIX.find(([, mark]) => mark === p)?.[0] ?? (p === 'K' ? 1e3 : 1);
   return Number.isFinite(n) ? n * f : null;
 }
 
@@ -70,15 +76,15 @@ export function AskRow({ bench }: { readonly bench: BenchController }) {
         {a.of > 1 && <span className="bn-ask-n">{t('bench.ask.step', { n: a.index + 1, count: a.of })}</span>}
         <button type="button" className="bn-icon" onClick={() => bench.back()} aria-label={t('bench.ask.cancel')} title={t('bench.ask.cancel')} data-bn-ask-cancel=""><Icon name="x" /></button>
       </div>
-      <AskBody key={`${a.tool.id}:${a.index}`} bench={bench} ask={a.ask} />
+      <AskBody key={`${a.tool.id}:${a.index}`} bench={bench} ask={a.ask} view={a.view} />
     </section>
   );
 }
 
-function AskBody({ bench, ask }: { readonly bench: BenchController; readonly ask: Ask }) {
+function AskBody({ bench, ask, view }: { readonly bench: BenchController; readonly ask: Ask; readonly view: AskView | null }) {
   const t = useT();
   if (ask.choose !== undefined) return <ChooseBody bench={bench} ask={ask} />;
-  if (ask.number === true) return <NumberBody bench={bench} ask={ask} />;
+  if (ask.number === true) return <NumberBody bench={bench} ask={ask} view={view?.number ?? null} />;
   if (ask.text === true) return <TextBody onDone={(v) => bench.answer(v)} label={ask.label} />;
   if (ask.place === true) return <p className="bn-ask-place" role="status" data-bn-ask-place="">{t('bench.say.place')}</p>;
   if (ask.yes === true) {
@@ -125,28 +131,30 @@ function ChooseBody({ bench, ask }: { readonly bench: BenchController; readonly 
   );
 }
 
-function NumberBody({ bench, ask }: { readonly bench: BenchController; readonly ask: Ask }) {
+function NumberBody({ bench, ask, view }: { readonly bench: BenchController; readonly ask: Ask; readonly view: AskView['number'] }) {
   const t = useT();
-  const unit = ask.unit ?? '';
-  const series = ask.from === undefined ? undefined : bench.kits.series?.get(ask.from);
+  /* the kits' view first (its limits and first value may be expressions over the touched thing), else what the ask writes */
+  const unit = view?.unit ?? ask.unit ?? '';
+  const series = view?.series ?? (ask.from === undefined ? undefined : bench.kits.series?.get(ask.from));
   const lim = (x: number | string | undefined): number | null => (typeof x === 'number' ? x : typeof x === 'string' && x.trim() !== '' && Number.isFinite(Number(x)) ? Number(x) : null);
-  const min = lim(ask.min);
-  const max = lim(ask.max);
-  const first = lim(ask.value) ?? min ?? 0;
+  const min = view !== null && Number.isFinite(view.min) ? view.min : lim(ask.min);
+  const max = view !== null && Number.isFinite(view.max) ? view.max : lim(ask.max);
+  const first = view?.value ?? lim(ask.value) ?? min ?? 0;
+  const by = view?.step ?? ask.step ?? 1;
   const [value, setValue] = useState(first);
   const [text, setText] = useState(() => withUnit(first, unit, t.lang));
   const clamp = (v: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v));
-  const step = (by: -1 | 1) => {
-    const next = clamp(series !== undefined && series.length > 0 ? stepSeries(series, value, by) : value + by * (ask.step ?? 1));
+  const step = (dir: -1 | 1) => {
+    const next = clamp(series !== undefined && series !== null && series.length > 0 ? stepSeries(series, value, dir) : value + dir * by);
     setValue(next);
     setText(withUnit(next, unit, t.lang));
   };
-  const typed = readNumber(text);
+  const typed = readNumber(text, unit);
   const ok = typed !== null && (min === null || typed >= min) && (max === null || typed <= max);
   return (
     <div className="bn-ask-row bn-ask-number">
       <button type="button" className="bn-icon" onClick={() => step(-1)} aria-label={t('bench.ask.less')} title={t('bench.ask.less')} data-bn-less=""><Icon name="minus" /></button>
-      <input className="bn-number" inputMode="decimal" value={text} onChange={(e) => { setText(e.currentTarget.value); const v = readNumber(e.currentTarget.value); if (v !== null) setValue(v); }}
+      <input className="bn-number" inputMode="decimal" value={text} onChange={(e) => { setText(e.currentTarget.value); const v = readNumber(e.currentTarget.value, unit); if (v !== null) setValue(v); }}
         onKeyDown={(e) => { if (e.key === 'Enter' && ok && typed !== null) bench.answer(typed); }}
         aria-label={ask.label} aria-invalid={!ok} data-bn-number="" />
       <button type="button" className="bn-icon" onClick={() => step(1)} aria-label={t('bench.ask.more')} title={t('bench.ask.more')} data-bn-more=""><Icon name="plus" /></button>

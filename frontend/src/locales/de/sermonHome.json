@@ -1,0 +1,329 @@
+{
+  "entries": {
+    "label": "Wege ins Archiv",
+    "droga": "Weg",
+    "kalendarz": "Kalender",
+    "cykle": "Reihen",
+    "tematy": "Themen",
+    "bloki": "Bausteine",
+    "szukaj": "Suche",
+    "says": {
+      "droga": "Nach Dienstorten: was wo gesagt und geschrieben wurde",
+      "kalendarz": "Nach Datum: Jahr, Monat, Tag",
+      "cykle": "Reihen und Exerzitien als Baum, dann die einzelnen Predigten",
+      "tematy": "Themen und Wissenseinträge mit dem, was sie verwendet",
+      "bloki": "Bausteine, die meistgenutzten zuerst",
+      "szukaj": "Titel, Zusammenfassungen, Pläne, Transkripte"
+    }
+  },
+  "ways": {
+    "label": "An den Predigten arbeiten",
+    "review": {
+      "one": "Prüfen: {count} Punkt",
+      "other": "Prüfen: {count} Punkte"
+    },
+    "reviewNone": "Nichts zu prüfen",
+    "modes": "Arbeitsweisen",
+    "home": "Übersicht"
+  },
+  "counts": {
+    "sermons": {
+      "one": "{count} Predigt",
+      "other": "{count} Predigten"
+    },
+    "deliveries": {
+      "one": "{count} Mal gehalten",
+      "other": "{count} Mal gehalten"
+    },
+    "structures": {
+      "one": "{count} Reihe",
+      "other": "{count} Reihen"
+    },
+    "unrecorded": {
+      "one": "{count} ohne Aufnahme",
+      "other": "{count} ohne Aufnahme"
+    },
+    "toCheck": {
+      "one": "{count} zu prüfen",
+      "other": "{count} zu prüfen"
+    },
+    "public": {
+      "one": "{count} öffentlich",
+      "other": "{count} öffentlich"
+    },
+    "others": {
+      "one": "{count} anderer Text",
+      "other": "{count} andere Texte"
+    },
+    "texts": {
+      "one": "{count} Text",
+      "other": "{count} Texte"
+    },
+    "blocks": {
+      "one": "{count} Baustein",
+      "other": "{count} Bausteine"
+    }
+  },
+  "status": {
+    "check": "zu prüfen",
+    "checked": "geprüft",
+    "public": "öffentlich",
+    "says": {
+      "check": "Ein Import hat hier etwas vorgeschlagen, das du noch nicht geprüft hast",
+      "checked": "Alles geprüft; nicht öffentlich",
+      "public": "Eine öffentliche Fassung besteht"
+    }
+  },
+  "row": {
+    "noDate": "ohne Datum",
+    "deliveries": {
+      "one": "{count}× gehalten",
+      "other": "{count}× gehalten"
+    },
+    "derivedPlace": "{place} (Dienstort)"
+  },
+  "tree": {
+    "show": "Baum zeigen",
+    "part": "Teil",
+    "numbered": "{level} {index}",
+    "numberedTitle": "{level} {index}: {title}",
+    "extra": "{title} ({audience})",
+    "free": "frei",
+    "unreadable": "(nicht lesbar)"
+  },
+  "facts": {
+    "places": {
+      "one": "{filled} von {count} Platz belegt",
+      "other": "{filled} von {count} Plätzen belegt"
+    },
+    "free": {
+      "one": "{count} frei",
+      "other": "{count} frei"
+    },
+    "recorded": {
+      "one": "{count} von {total} aufgenommen",
+      "other": "{count} von {total} aufgenommen"
+    },
+    "toCheck": {
+      "one": "{count} zu prüfen",
+      "other": "{count} zu prüfen"
+    },
+    "public": {
+      "one": "{count} öffentlich",
+      "other": "{count} öffentlich"
+    },
+    "dates": "{from} – {to}"
+  },
+  "types": {
+    "retreat": "Exerzitien",
+    "roraty": "Rorate",
+    "series": "Reihe"
+  },
+  "cycles": {
+    "none": "Noch keine Reihen.",
+    "make": "Eine in „Ordnen\" anlegen",
+    "singles": "Einzelne Predigten",
+    "noSingles": "Jede Predigt steht in einer Reihe.",
+    "others": "Andere Texte",
+    "noKind": "ohne Art"
+  },
+  "grid": {
+    "label": "Die Reihe auf einen Blick",
+    "across": "Tage und Zuhörer",
+    "along": "Der Reihe nach",
+    "none": "—",
+    "extras": "Neben den Tagen"
+  },
+  "structure": {
+    "review": {
+      "one": "{count} Vorschlag prüfen",
+      "other": "{count} Vorschläge prüfen"
+    },
+    "organize": "Plätze und Gemeinsames",
+    "nodes": "Struktur (Einzelheiten)",
+    "strands": "Stränge durchgelesen",
+    "board": "Tafel der Reihe"
+  },
+  "calendar": {
+    "years": "Jahre",
+    "none": "Noch nichts mit Datum.",
+    "all": "alle",
+    "kind": "Art",
+    "audience": "Zuhörer",
+    "structure": "Reihe",
+    "topic": "Thema",
+    "wholeYear": "Das ganze Jahr {year}",
+    "emptyYear": "Nichts in diesem Jahr (mit diesen Filtern).",
+    "inMonth": {
+      "one": "{count} Eintrag",
+      "other": "{count} Einträge"
+    },
+    "delivery": "gehalten"
+  },
+  "droga": {
+    "noStations": "Noch keine Dienstorte — lege sie an (Art „Dienstort\"), dann findet alles ohne eigenen Ort seinen Dienstort nach dem Datum.",
+    "addStation": "Dienstort anlegen",
+    "noStation": "Ohne Dienstort",
+    "since": "seit {from}",
+    "span": "{from}–{to}",
+    "count": {
+      "one": "{count} Eintrag",
+      "other": "{count} Einträge"
+    },
+    "texts": "Artikel, Andachten und andere Texte",
+    "guest": "Anderswo gehalten (als Gast)"
+  },
+  "topics": {
+    "none": "Noch keine Themen.",
+    "entry": "(Wissenseintrag)",
+    "uses": {
+      "one": "{count}",
+      "other": "{count}"
+    },
+    "sermons": "Predigten",
+    "held": {
+      "one": "{count}× gehalten:",
+      "other": "{count}× gehalten:"
+    }
+  },
+  "blocks": {
+    "none": "Noch keine Bausteine. Im Plan macht „Baustein daraus machen\" aus Punkten einen.",
+    "unused": "noch nicht verwendet",
+    "used": {
+      "one": "in {count} Text verwendet",
+      "other": "in {count} Texten verwendet"
+    }
+  },
+  "search": {
+    "label": "Archiv durchsuchen",
+    "placeholder": "Wörter aus Titel, Plan oder Transkript",
+    "go": "Suchen",
+    "hint": "Sucht in Titeln, Zusammenfassungen, Planpunkten, Texten und Transkripten. Ein Treffer im Transkript öffnet die Aufnahme an dieser Minute.",
+    "none": "Nichts gefunden.",
+    "everything": "alles durchsuchen",
+    "atTime": "im Transkript bei {time}",
+    "where": {
+      "title": "im Titel",
+      "summary": "in der Zusammenfassung",
+      "plan": "im Plan",
+      "body": "im Text",
+      "transcript": "im Transkript"
+    },
+    "list": {
+      "kazania": {
+        "one": "{count} Predigt:",
+        "other": "{count} Predigten:"
+      },
+      "wygloszenia": {
+        "one": "{count} Predigt, mindestens einmal gehalten:",
+        "other": "{count} Predigten, mindestens einmal gehalten:"
+      },
+      "bez-nagrania": {
+        "one": "{count} Predigt ohne Aufnahme:",
+        "other": "{count} Predigten ohne Aufnahme:"
+      },
+      "do-sprawdzenia": {
+        "one": "{count} Predigt zu prüfen:",
+        "other": "{count} Predigten zu prüfen:"
+      },
+      "publiczne": {
+        "one": "{count} öffentliche Predigt:",
+        "other": "{count} öffentliche Predigten:"
+      },
+      "teksty": {
+        "one": "{count} anderer Text:",
+        "other": "{count} andere Texte:"
+      }
+    }
+  },
+  "review": {
+    "title": "Zu prüfen",
+    "back": "Zurück zu den Predigten",
+    "nothing": "Nichts mehr zu prüfen: jeder Vorschlag ist geprüft, jedes Mal ist markiert.",
+    "left": {
+      "one": "{count} Punkt übrig",
+      "other": "{count} Punkte übrig"
+    },
+    "done": {
+      "one": "{count} jetzt erledigt",
+      "other": "{count} jetzt erledigt"
+    },
+    "progress": "Fortschritt dieser Sitzung",
+    "where": {
+      "one": "Wo: {count} Stelle",
+      "other": "Wo: {count} Stellen"
+    },
+    "leftIn": {
+      "one": "{count} übrig in {where}",
+      "other": "{count} übrig in {where}"
+    },
+    "step": "Durch die Liste gehen",
+    "prev": "◀ Vorige",
+    "next": "Nächste ▶",
+    "stop": "{n} von {count}",
+    "proposals": {
+      "one": "{count} Vorschlag",
+      "other": "{count} Vorschläge"
+    },
+    "acceptSermon": "Alles an dieser Predigt geprüft",
+    "acceptStructure": "Alles an der Reihe geprüft",
+    "accepted": "Geprüft.",
+    "check": "Geprüft",
+    "item": "ein Punkt von {list}",
+    "text": "der Text",
+    "project": "die ganze Reihe",
+    "node": "Teil „{title}\"",
+    "delivery": "gehalten {when}",
+    "work": "Noch zu tun",
+    "noCoverage": "hat Aufnahme oder Transkript, aber keine Marken, welche Planpunkte gesagt wurden",
+    "markPlan": "Im Plan markieren",
+    "openNote": "Auf der Tafel öffnen"
+  },
+  "folder": {
+    "title": "Ein ganzer Ordner mit Aufnahmen",
+    "lead": "Dateien mit Datum und Uhrzeit im Namen (2026-06-07_1109_Tr1.mp3 oder 070626_110947_Tr1.mp3) gehen zu dem Mal, das zu dieser Zeit gehalten wurde; eine .vtt gleichen Namens geht mit ihrer Aufnahme. Du siehst die Zuordnung, bevor etwas gespeichert wird.",
+    "choose": "Ordner wählen…",
+    "ignored": {
+      "one": "{count} Datei ist weder Aufnahme noch Transkript und bleibt weg.",
+      "other": "{count} Dateien sind weder Aufnahmen noch Transkripte und bleiben weg."
+    },
+    "noAudio": "Keine Aufnahmen in diesem Ordner.",
+    "noStamp": "kein Datum im Namen",
+    "withVtt": "mit VTT",
+    "noMatch": "Kein Mal an diesem Datum.",
+    "goesTo": "Gehört zu",
+    "chooseOne": {
+      "one": "{count} passt — wähle",
+      "other": "{count} passen — wähle"
+    },
+    "none": "— diesmal nicht —",
+    "replace": "Dieses Mal hat schon eine Aufnahme: ersetzen",
+    "open": "öffnen",
+    "without": {
+      "one": "{count} Mal dieser Tage bekam keine Datei:",
+      "other": "{count} Male dieser Tage bekamen keine Datei:"
+    },
+    "unmatched": {
+      "one": "{count} Datei fand kein Mal.",
+      "other": "{count} Dateien fanden kein Mal."
+    },
+    "asNew": "Unten als neue Predigten aufnehmen",
+    "uploading": "Lade {n} von {total} hoch…",
+    "save": {
+      "one": "{count} Aufnahme speichern",
+      "other": "{count} Aufnahmen speichern"
+    },
+    "done": {
+      "one": "{count} Aufnahme gespeichert.",
+      "other": "{count} Aufnahmen gespeichert."
+    }
+  },
+  "series": {
+    "label": "Eine Predigtreihe",
+    "says": "eine Predigtreihe, kein Buch: sie hat Plätze, Aufnahmen und Prüfungen — keine Ebenen zum Annehmen.",
+    "open": "Reihe in den Predigten öffnen",
+    "tab": "Reihe",
+    "listTitle": "Predigtreihen",
+    "listSays": "Reihen und Exerzitien sind keine Bücher; sie stehen unter Predigten → Reihen."
+  }
+}

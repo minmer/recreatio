@@ -34,7 +34,7 @@ import { joinByCode, keepTicket, loadSession, ticketFromAddress, ticketOf, type 
 import { ChoiceButtons, isChoice, PromptText, QuestionView, RightAnswer, secondsLeft, shownGiven } from './ContestBits';
 import { BadgeChip, CountUp, LiveBoard, Move, PointsParts, Podium, StartCall, Streak, StreakMeter, TimerRing } from './ContestBoard';
 import { BADGES, standings, type Standing } from './contestStandings';
-import { entrantIdOf, entrantPair, entrantSecret, joinedAs, metaOf, openGrant, postAnswers, postEntrant, rememberJoined, useContestStream } from './contestApi';
+import { entrantIdOf, entrantPair, entrantSecret, joinedAs, metaOf, openGrant, postAnswers, postEntrant, rejoinHash, rememberJoined, useContestStream } from './contestApi';
 import { serverNow, useServerClock, useTick } from './clock';
 import { foresee, nextTry } from './contestNet';
 import { Honours } from './CurioList';
@@ -42,7 +42,7 @@ import { StatsPortal } from './ContestPortal';
 import { Corrected } from './ContestHold';
 import { WorthTag } from '../DifficultyTag';
 import { streakValue, type LiveRules } from '../rules';
-import { clockOf, pausedBetween, personOf, phaseOf, raceEnd, rulesFor, startCall, type Reveal, type Tally } from './contestModel';
+import { clockOf, pausedBetween, personOf, phaseOf, raceEnd, rejoinByHash, rulesFor, startCall, type Reveal, type Tally } from './contestModel';
 import './contest.css';
 
 /** Was dieses Gerät zu einer Frage schickte — mit seiner Zeit, damit ein zweiter Versuch dieselbe Zeit meldet. */
@@ -108,8 +108,10 @@ function imageUrls(value: unknown, out = new Set<string>()): Set<string> {
   return out;
 }
 
-export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoined, onState }: {
+export function ContestPlay({ sessionId, cred: given, initialKeys, auto, rejoin = null, onJoined, onState }: {
   sessionId: string; cred: Credentials; initialKeys: ReadonlyMap<number, Uint8Array>; auto?: ContestAuto;
+  /** 2026-12-23 — der QR zum Wiedereinstieg einer Person: dieses Gerät tritt als sie bei, ohne Formular (`RejoinOffer`). */
+  rejoin?: string | null;
   onJoined?: () => void; onState?: (state: SessionRow['state']) => void;
 }) {
   const t = useT();
@@ -193,14 +195,21 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
     }
   }, [stream.raw, me, pair, keys.size, sessionId]);
 
-  const join = async (as: string = name) => {
+  /* 2026-12-23 — mit dem QR einer Person: für wen dieses Gerät weiterspielt (das offene Angebot zum Abdruck des Geheimnisses). */
+  const [rejoinAt, setRejoinAt] = useState<string | null>(null);
+  useEffect(() => { if (rejoin !== null) void rejoinHash(rejoin).then(setRejoinAt); }, [rejoin]);
+  const offer = rejoinAt === null ? null : rejoinByHash(heard, rejoinAt, serverNow());
+  /** Der Strom ist gelesen: fehlt das Angebot jetzt, ist der QR verbraucht oder zu alt. */
+  const rejoinLost = rejoin !== null && rejoinAt !== null && offer === null && heard.config !== null;
+
+  const join = async (as: string = name, back: string | null = null) => {
     if (me === null || pair === null || meta === null) return;
     const n = as.trim().slice(0, 60);
     if (n === '') return;
     setBusy(true);
     setFailed(null);
     try {
-      await postEntrant(sessionId, cred, meta.hostPublic, 'join', { participant: me, publicKey: pair.publicKey, hasKey: keys.size > 0, rtt: clock.rtt }, { name: n, team: team.trim() || null, ...(auto === undefined ? {} : { member: auto.member }) }, auto?.author);
+      await postEntrant(sessionId, cred, meta.hostPublic, 'join', { participant: me, publicKey: pair.publicKey, hasKey: keys.size > 0, rtt: clock.rtt }, { name: n, team: team.trim() || null, ...(auto === undefined ? {} : { member: auto.member }), ...(back === null ? {} : { rejoin: back }) }, auto?.author);
       rememberJoined(slot, n, team.trim() || null);
       setJoined({ name: n, team: team.trim() || null });
       stream.poke();
@@ -218,6 +227,20 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
     autoTried.current = true;
     void join(auto.name.trim() || t('cogitaViewsStats.sess.participant'));
   }, [auto, joined, me, pair, meta !== null]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /*
+   * 2026-12-23 — der QR einer Person: sobald das Angebot gelesen ist, als sie beitreten. Sein Name steht im versiegelten Teil, der einen
+   * Augenblick nach dem offenen geöffnet ist — darauf wird gewartet (höchstens 4 s, dann ohne Namen: die Person bleibt dieselbe).
+   */
+  const rejoinTried = useRef(false);
+  const [rejoinSeen, setRejoinSeen] = useState<number | null>(null);
+  useEffect(() => { if (offer !== null && rejoinSeen === null) setRejoinSeen(Date.now()); }, [offer !== null]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (rejoin === null || offer === null || joined !== null || me === null || pair === null || meta === null || rejoinTried.current) return;
+    if (offer.name.trim() === '' && Date.now() - (rejoinSeen ?? Date.now()) < 4000) return;
+    rejoinTried.current = true;
+    void join(offer.name.trim() || t('contest.someone'), rejoin);
+  });
 
   /**
    * 2026-12-21 — THE POST: every answer the service has not confirmed goes out, with the time it was given and the same number at each
@@ -314,11 +337,20 @@ export function ContestPlay({ sessionId, cred: given, initialKeys, auto, onJoine
       </div>
     );
   }
+  /* 2026-12-23 — mit dem QR einer Person: einen Augenblick, dann ist dieses Gerät sie. */
+  if (joined === null && rejoin !== null && !rejoinLost && failed === null) {
+    return (
+      <div className="ct-theme ct-device" data-ct-theme={theme} data-contest-rejoining="">
+        <div className="ct-wait-block"><h2 className="ct-title">{title}</h2><p className="ct-pulse">{offer === null ? t('contest.play.opening') : t('contest.rejoin.joining', { name: offer.name || t('contest.someone') })}</p></div>
+      </div>
+    );
+  }
   if (joined === null) {
     return (
       <div className="ct-theme ct-device" data-ct-theme={theme}>
         <form className="ct-panel ct-joinform" data-contest-joinform="" onSubmit={(e) => { e.preventDefault(); void join(); }}>
           <h2 className="ct-title">{title}</h2>
+          {rejoinLost && <p className="ct-error" data-contest-rejoin-lost="">{t('contest.rejoin.lost')}</p>}
           <label className="ct-field"><span>{t('contest.play.name')}</span><input value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} autoFocus data-contest-name="" /></label>
           <label className="ct-field"><span>{t('contest.play.team')}</span><input value={team} onChange={(e) => setTeam(e.target.value)} maxLength={40} /></label>
           <button type="submit" className="ct-send" disabled={busy || name.trim() === '' || me === null || pair === null} data-contest-join-btn="">{t('contest.play.join')}</button>
@@ -652,5 +684,5 @@ export function ContestJoinPage() {
     );
   }
   if (ok === null) return <Loading label={t('contest.play.opening')} />;
-  return <ContestPlay sessionId={ticket.sessionId} cred={cred} initialKeys={keys} />;
+  return <ContestPlay sessionId={ticket.sessionId} cred={cred} initialKeys={keys} rejoin={ticket.rejoin ?? null} />;
 }

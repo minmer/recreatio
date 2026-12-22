@@ -1,0 +1,407 @@
+{
+  "entries": {
+    "label": "Drogi do archiwum",
+    "droga": "Droga",
+    "kalendarz": "Kalendarz",
+    "cykle": "Cykle",
+    "tematy": "Tematy",
+    "bloki": "Klocki",
+    "szukaj": "Szukaj",
+    "says": {
+      "droga": "Według miejsc posługi: co gdzie powiedziano i napisano",
+      "kalendarz": "Według daty: rok, miesiąc, dzień",
+      "cykle": "Cykle i rekolekcje jako drzewo, potem pojedyncze kazania",
+      "tematy": "Tematy i hasła wiedzy z tym, co ich używa",
+      "bloki": "Klocki, najczęściej używane najpierw",
+      "szukaj": "Tytuły, streszczenia, plany, transkrypcje"
+    }
+  },
+  "ways": {
+    "label": "Praca nad kazaniami",
+    "review": {
+      "one": "Do sprawdzenia: {count} rzecz",
+      "few": "Do sprawdzenia: {count} rzeczy",
+      "many": "Do sprawdzenia: {count} rzeczy",
+      "other": "Do sprawdzenia: {count} rzeczy"
+    },
+    "reviewNone": "Nic do sprawdzenia",
+    "modes": "Sposoby pracy",
+    "home": "Przegląd"
+  },
+  "counts": {
+    "sermons": {
+      "one": "{count} kazanie",
+      "few": "{count} kazania",
+      "many": "{count} kazań",
+      "other": "{count} kazania"
+    },
+    "deliveries": {
+      "one": "{count} wygłoszenie",
+      "few": "{count} wygłoszenia",
+      "many": "{count} wygłoszeń",
+      "other": "{count} wygłoszenia"
+    },
+    "structures": {
+      "one": "{count} cykl",
+      "few": "{count} cykle",
+      "many": "{count} cykli",
+      "other": "{count} cyklu"
+    },
+    "unrecorded": {
+      "one": "{count} bez nagrania",
+      "few": "{count} bez nagrania",
+      "many": "{count} bez nagrania",
+      "other": "{count} bez nagrania"
+    },
+    "toCheck": {
+      "one": "{count} do sprawdzenia",
+      "few": "{count} do sprawdzenia",
+      "many": "{count} do sprawdzenia",
+      "other": "{count} do sprawdzenia"
+    },
+    "public": {
+      "one": "{count} publiczne",
+      "few": "{count} publiczne",
+      "many": "{count} publicznych",
+      "other": "{count} publicznego"
+    },
+    "others": {
+      "one": "{count} inny tekst",
+      "few": "{count} inne teksty",
+      "many": "{count} innych tekstów",
+      "other": "{count} innego tekstu"
+    },
+    "texts": {
+      "one": "{count} tekst",
+      "few": "{count} teksty",
+      "many": "{count} tekstów",
+      "other": "{count} tekstu"
+    },
+    "blocks": {
+      "one": "{count} klocek",
+      "few": "{count} klocki",
+      "many": "{count} klocków",
+      "other": "{count} klocka"
+    }
+  },
+  "status": {
+    "check": "do sprawdzenia",
+    "checked": "sprawdzone",
+    "public": "publiczne",
+    "says": {
+      "check": "Import zaproponował tu coś, czego jeszcze nie sprawdziłeś",
+      "checked": "Wszystko sprawdzone; niepubliczne",
+      "public": "Istnieje wydanie publiczne"
+    }
+  },
+  "row": {
+    "noDate": "bez daty",
+    "deliveries": {
+      "one": "wygłoszone {count}×",
+      "few": "wygłoszone {count}×",
+      "many": "wygłoszone {count}×",
+      "other": "wygłoszone {count}×"
+    },
+    "derivedPlace": "{place} (miejsce posługi)"
+  },
+  "tree": {
+    "show": "Pokaż drzewo",
+    "part": "Część",
+    "numbered": "{level} {index}",
+    "numberedTitle": "{level} {index}: {title}",
+    "extra": "{title} ({audience})",
+    "free": "wolne",
+    "unreadable": "(nie do odczytania)"
+  },
+  "facts": {
+    "places": {
+      "one": "{filled} z {count} miejsca",
+      "few": "{filled} z {count} miejsc",
+      "many": "{filled} z {count} miejsc",
+      "other": "{filled} z {count} miejsca"
+    },
+    "free": {
+      "one": "{count} wolne",
+      "few": "{count} wolne",
+      "many": "{count} wolnych",
+      "other": "{count} wolnego"
+    },
+    "recorded": {
+      "one": "{count} z {total} nagrane",
+      "few": "{count} z {total} nagrane",
+      "many": "{count} z {total} nagranych",
+      "other": "{count} z {total} nagranego"
+    },
+    "toCheck": {
+      "one": "{count} do sprawdzenia",
+      "few": "{count} do sprawdzenia",
+      "many": "{count} do sprawdzenia",
+      "other": "{count} do sprawdzenia"
+    },
+    "public": {
+      "one": "{count} publiczne",
+      "few": "{count} publiczne",
+      "many": "{count} publicznych",
+      "other": "{count} publicznego"
+    },
+    "dates": "{from} – {to}"
+  },
+  "types": {
+    "retreat": "rekolekcje",
+    "roraty": "roraty",
+    "series": "cykl"
+  },
+  "cycles": {
+    "none": "Nie ma jeszcze cykli.",
+    "make": "Utwórz w Porządku",
+    "singles": "Pojedyncze",
+    "noSingles": "Każde kazanie należy do cyklu.",
+    "others": "Inne teksty",
+    "noKind": "bez rodzaju"
+  },
+  "grid": {
+    "label": "Cykl jednym spojrzeniem",
+    "across": "Dni i słuchacze",
+    "along": "Po kolei",
+    "none": "—",
+    "extras": "Poza dniami"
+  },
+  "structure": {
+    "review": {
+      "one": "Sprawdź {count} propozycję",
+      "few": "Sprawdź {count} propozycje",
+      "many": "Sprawdź {count} propozycji",
+      "other": "Sprawdź {count} propozycji"
+    },
+    "organize": "Miejsca i części wspólne",
+    "nodes": "Struktura (szczegóły)",
+    "strands": "Wątki czytane w całości",
+    "board": "Tablica cyklu"
+  },
+  "calendar": {
+    "years": "Lata",
+    "none": "Nie ma jeszcze nic z datą.",
+    "all": "wszystkie",
+    "kind": "Rodzaj",
+    "audience": "Słuchacze",
+    "structure": "Cykl",
+    "topic": "Temat",
+    "wholeYear": "Cały rok {year}",
+    "emptyYear": "Nic w tym roku (przy tych filtrach).",
+    "inMonth": {
+      "one": "{count} wpis",
+      "few": "{count} wpisy",
+      "many": "{count} wpisów",
+      "other": "{count} wpisu"
+    },
+    "delivery": "wygłoszenie"
+  },
+  "droga": {
+    "noStations": "Nie ma jeszcze miejsc posługi — dodaj je (rodzaj „Miejsce posługi”), a wszystko bez własnego miejsca znajdzie swoje według daty.",
+    "addStation": "Dodaj miejsce posługi",
+    "noStation": "Bez miejsca posługi",
+    "since": "od {from}",
+    "span": "{from}–{to}",
+    "count": {
+      "one": "{count} pozycja",
+      "few": "{count} pozycje",
+      "many": "{count} pozycji",
+      "other": "{count} pozycji"
+    },
+    "texts": "Artykuły, nabożeństwa i inne teksty",
+    "guest": "Wygłoszone gościnnie"
+  },
+  "topics": {
+    "none": "Nie ma jeszcze tematów.",
+    "entry": "(hasło wiedzy)",
+    "uses": {
+      "one": "{count}",
+      "few": "{count}",
+      "many": "{count}",
+      "other": "{count}"
+    },
+    "sermons": "Kazania",
+    "held": {
+      "one": "wygłoszone {count}×:",
+      "few": "wygłoszone {count}×:",
+      "many": "wygłoszone {count}×:",
+      "other": "wygłoszone {count}×:"
+    }
+  },
+  "blocks": {
+    "none": "Nie ma jeszcze klocków. W edytorze planu „Zrób z tego klocek” zamienia punkty w klocek.",
+    "unused": "jeszcze nieużyty",
+    "used": {
+      "one": "użyty w {count} tekście",
+      "few": "użyty w {count} tekstach",
+      "many": "użyty w {count} tekstach",
+      "other": "użyty w {count} tekstu"
+    }
+  },
+  "search": {
+    "label": "Szukaj w archiwum",
+    "placeholder": "Słowa z tytułu, planu lub transkrypcji",
+    "go": "Szukaj",
+    "hint": "Szuka w tytułach, streszczeniach, punktach planu, tekstach i transkrypcjach. Trafienie w transkrypcji otwiera nagranie w tej minucie.",
+    "none": "Nic nie znaleziono.",
+    "everything": "szukaj wszędzie",
+    "atTime": "w transkrypcji w {time}",
+    "where": {
+      "title": "w tytule",
+      "summary": "w streszczeniu",
+      "plan": "w planie",
+      "body": "w treści",
+      "transcript": "w transkrypcji"
+    },
+    "list": {
+      "kazania": {
+        "one": "{count} kazanie:",
+        "few": "{count} kazania:",
+        "many": "{count} kazań:",
+        "other": "{count} kazania:"
+      },
+      "wygloszenia": {
+        "one": "{count} kazanie wygłoszone co najmniej raz:",
+        "few": "{count} kazania wygłoszone co najmniej raz:",
+        "many": "{count} kazań wygłoszonych co najmniej raz:",
+        "other": "{count} kazania wygłoszonego co najmniej raz:"
+      },
+      "bez-nagrania": {
+        "one": "{count} kazanie bez nagrania:",
+        "few": "{count} kazania bez nagrania:",
+        "many": "{count} kazań bez nagrania:",
+        "other": "{count} kazania bez nagrania:"
+      },
+      "do-sprawdzenia": {
+        "one": "{count} kazanie do sprawdzenia:",
+        "few": "{count} kazania do sprawdzenia:",
+        "many": "{count} kazań do sprawdzenia:",
+        "other": "{count} kazania do sprawdzenia:"
+      },
+      "publiczne": {
+        "one": "{count} kazanie publiczne:",
+        "few": "{count} kazania publiczne:",
+        "many": "{count} kazań publicznych:",
+        "other": "{count} kazania publicznego:"
+      },
+      "teksty": {
+        "one": "{count} inny tekst:",
+        "few": "{count} inne teksty:",
+        "many": "{count} innych tekstów:",
+        "other": "{count} innego tekstu:"
+      }
+    }
+  },
+  "review": {
+    "title": "Do sprawdzenia",
+    "back": "Wróć do kazań",
+    "nothing": "Nic nie zostało do sprawdzenia: każda propozycja sprawdzona, każde wygłoszenie oznaczone.",
+    "left": {
+      "one": "Została {count} rzecz",
+      "few": "Zostały {count} rzeczy",
+      "many": "Zostało {count} rzeczy",
+      "other": "Zostało {count} rzeczy"
+    },
+    "done": {
+      "one": "{count} zrobiona teraz",
+      "few": "{count} zrobione teraz",
+      "many": "{count} zrobionych teraz",
+      "other": "{count} zrobionej teraz"
+    },
+    "progress": "Postęp tej sesji",
+    "where": {
+      "one": "Gdzie: {count} miejsce",
+      "few": "Gdzie: {count} miejsca",
+      "many": "Gdzie: {count} miejsc",
+      "other": "Gdzie: {count} miejsca"
+    },
+    "leftIn": {
+      "one": "{count} zostało w: {where}",
+      "few": "{count} zostały w: {where}",
+      "many": "{count} zostało w: {where}",
+      "other": "{count} zostało w: {where}"
+    },
+    "step": "Przechodzenie po kolejce",
+    "prev": "◀ Poprzednie",
+    "next": "Następne ▶",
+    "stop": "{n} z {count}",
+    "proposals": {
+      "one": "{count} propozycja",
+      "few": "{count} propozycje",
+      "many": "{count} propozycji",
+      "other": "{count} propozycji"
+    },
+    "acceptSermon": "Całe kazanie sprawdzone",
+    "acceptStructure": "Cały cykl sprawdzony",
+    "accepted": "Sprawdzone.",
+    "check": "Sprawdzone",
+    "item": "pozycja: {list}",
+    "text": "tekst",
+    "project": "cały cykl",
+    "node": "część „{title}”",
+    "delivery": "wygłoszenie {when}",
+    "work": "Jeszcze do zrobienia",
+    "noCoverage": "ma nagranie lub transkrypcję, ale bez oznaczeń, które punkty planu padły",
+    "markPlan": "Oznacz na planie",
+    "openNote": "Otwórz na tablicy"
+  },
+  "folder": {
+    "title": "Cały folder nagrań",
+    "lead": "Pliki nazwane datą i godziną (2026-06-07_1109_Tr1.mp3 lub 070626_110947_Tr1.mp3) trafiają do wygłoszenia z tej godziny; plik .vtt o tej samej nazwie idzie z nagraniem. Przypisanie widzisz, zanim cokolwiek zostanie zapisane.",
+    "choose": "Wybierz folder…",
+    "ignored": {
+      "one": "{count} plik nie jest nagraniem ani transkrypcją i zostaje pominięty.",
+      "few": "{count} pliki nie są nagraniami ani transkrypcjami i zostają pominięte.",
+      "many": "{count} plików nie jest nagraniami ani transkrypcjami i zostaje pominiętych.",
+      "other": "{count} pliku nie jest nagraniem i zostaje pominięte."
+    },
+    "noAudio": "W tym folderze nie ma nagrań.",
+    "noStamp": "brak daty w nazwie",
+    "withVtt": "z VTT",
+    "noMatch": "Brak wygłoszenia tego dnia.",
+    "goesTo": "Trafia do",
+    "chooseOne": {
+      "one": "{count} pasuje — wybierz",
+      "few": "{count} pasują — wybierz",
+      "many": "{count} pasuje — wybierz",
+      "other": "{count} pasuje — wybierz"
+    },
+    "none": "— tym razem nie —",
+    "replace": "To wygłoszenie ma już nagranie: zastąp je",
+    "open": "otwórz",
+    "without": {
+      "one": "{count} wygłoszenie z tych dni nie dostało pliku:",
+      "few": "{count} wygłoszenia z tych dni nie dostały pliku:",
+      "many": "{count} wygłoszeń z tych dni nie dostało pliku:",
+      "other": "{count} wygłoszenia z tych dni nie dostało pliku:"
+    },
+    "unmatched": {
+      "one": "{count} plik nie znalazł wygłoszenia.",
+      "few": "{count} pliki nie znalazły wygłoszenia.",
+      "many": "{count} plików nie znalazło wygłoszenia.",
+      "other": "{count} pliku nie znalazło wygłoszenia."
+    },
+    "asNew": "Dodaj je poniżej jako nowe kazania",
+    "uploading": "Wysyłanie {n} z {total}…",
+    "save": {
+      "one": "Zapisz {count} nagranie",
+      "few": "Zapisz {count} nagrania",
+      "many": "Zapisz {count} nagrań",
+      "other": "Zapisz {count} nagrania"
+    },
+    "done": {
+      "one": "Zapisano {count} nagranie.",
+      "few": "Zapisano {count} nagrania.",
+      "many": "Zapisano {count} nagrań.",
+      "other": "Zapisano {count} nagrania."
+    }
+  },
+  "series": {
+    "label": "Cykl kazań",
+    "says": "cykl kazań, nie książka: ma miejsca, nagrania i sprawdzenia — bez poziomów do przyjmowania.",
+    "open": "Otwórz cykl w Kazaniach",
+    "tab": "Cykl",
+    "listTitle": "Cykle kazań",
+    "listSays": "Cykle i rekolekcje nie są książkami; są w Kazania → Cykle."
+  }
+}

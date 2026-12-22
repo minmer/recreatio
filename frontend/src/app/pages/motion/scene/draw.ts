@@ -22,6 +22,7 @@ import type { MarkStatus } from './marks';
 import type { SceneRun } from './run';
 import { colorOf, flowLook, FLOW, numberText, rangeOf, widthOf } from './visual';
 import type { Spot } from './wordLayout';
+import type { KindLook } from './sceneLook';
 
 /** Where the scene stands in the drawing: a point of the world → the drawing, and how long a world unit is. */
 export interface ScenePlace {
@@ -182,6 +183,11 @@ export function drawElement(g: Element, scene: SceneRun, t: Thing, place: SceneP
       set(label, 'x', r2(sx)); set(label, 'y', r2(sy)); set(label, 'font-size', r2(fs));
       text(label, own);
     }
+  } else if (card && scene.sceneOf(t)?.picture != null) {
+    /* 2026-12-23 — a picture: the image in its box (cover or contain), at its strength; the scene's backdrop stands behind everything */
+    drawPicture(g, p, scene, t, X, Y, w, h, fs);
+  } else if (card && scene.sceneOf(t)?.look != null) {
+    drawLooked(g, p, scene, t, scene.sceneOf(t)!.look!, X, Y, w, h, fs, colour);
   } else if (card) {
     const rect = p.el('card', 'rect', 'sc-card');
     set(rect, 'x', r2(X - w / 2)); set(rect, 'y', r2(Y - h / 2)); set(rect, 'width', r2(w)); set(rect, 'height', r2(h));
@@ -279,6 +285,114 @@ export function drawElement(g: Element, scene: SceneRun, t: Thing, place: SceneP
   p.end();
 }
 
+/* -- 2026-12-23: a card with a look, a picture ------------------------------------------------------------------------------ */
+
+/**
+ * A CARD WITH A LOOK (`sceneLook.ts`): its shape (a sticky note with a fold, a ghost dashed, a quote with a bar, an island, the core with
+ * a second ring, a story with a band), its tone (a class — the colours stay with the theme), its icon, its words of the zoom level shown
+ * now (wrapped into the box) and a second line (`sub`). Far away a card without words of that level shows its icon large.
+ */
+function drawLooked(g: Element, p: Paper, scene: SceneRun, t: Thing, look: KindLook, X: number, Y: number, w: number, h: number, fs: number, colour: string | null): void {
+  const own = scene.lookOf(t);
+  set(g, 'data-shape', look.shape);
+  set(g, 'data-tone', own?.tone ?? look.tone);
+  const x0 = X - w / 2;
+  const y0 = Y - h / 2;
+  const rx = look.shape === 'pill' ? h / 2 : look.shape === 'island' ? Math.min(h / 2, fs * 1.4) : look.shape === 'note' ? fs * 0.18 : Math.min(h / 2, fs * 0.6);
+  if (look.shape === 'core') {
+    const ring = p.el('ring', 'rect', 'sc-core-ring');
+    const d = fs * 0.4;
+    set(ring, 'x', r2(x0 - d)); set(ring, 'y', r2(y0 - d)); set(ring, 'width', r2(w + 2 * d)); set(ring, 'height', r2(h + 2 * d)); set(ring, 'rx', r2(rx + d));
+  }
+  const rect = p.el('card', 'rect', 'sc-card');
+  set(rect, 'x', r2(x0)); set(rect, 'y', r2(y0)); set(rect, 'width', r2(w)); set(rect, 'height', r2(h)); set(rect, 'rx', r2(rx));
+  css(rect, 'fill', colour);
+  if (look.shape === 'note') {
+    const f = Math.min(w, h) * 0.22;
+    const fold = p.el('fold', 'path', 'sc-fold');
+    set(fold, 'd', `M${r2(x0 + w - f)} ${r2(y0)} L${r2(x0 + w)} ${r2(y0 + f)} L${r2(x0 + w - f)} ${r2(y0 + f)} Z`);
+  }
+  if (look.shape === 'quote') {
+    const bar = p.el('bar', 'rect', 'sc-quote-bar');
+    set(bar, 'x', r2(x0 + fs * 0.22)); set(bar, 'y', r2(y0 + fs * 0.3)); set(bar, 'width', r2(fs * 0.2)); set(bar, 'height', r2(Math.max(1, h - fs * 0.6))); set(bar, 'rx', r2(fs * 0.1));
+  }
+  if (look.shape === 'story') {
+    const band = p.el('band', 'path', 'sc-band');
+    const b = Math.min(h * 0.18, fs * 0.42);
+    set(band, 'd', `M${r2(x0)} ${r2(y0 + rx)} Q${r2(x0)} ${r2(y0)} ${r2(x0 + rx)} ${r2(y0)} L${r2(x0 + w - rx)} ${r2(y0)} Q${r2(x0 + w)} ${r2(y0)} ${r2(x0 + w)} ${r2(y0 + rx)} L${r2(x0 + w)} ${r2(y0 + b)} L${r2(x0)} ${r2(y0 + b)} Z`);
+  }
+  const words = scene.cardWords(t);
+  const sub = scene.level === 'far' ? '' : own?.sub ?? '';
+  const icon = look.icon;
+  if (words.lines.length === 0 && icon !== '') {
+    /* nothing to say at this distance: the icon says what it is */
+    const big = p.el('icon', 'text', 'sc-icon is-big');
+    set(big, 'x', r2(X)); set(big, 'y', r2(Y)); set(big, 'font-size', r2(Math.min(h * 0.62, fs * 1.8 * look.words)));
+    text(big, icon);
+    return;
+  }
+  const shift = icon === '' ? 0 : fs * 0.45;
+  if (icon !== '') {
+    const ic = p.el('icon', 'text', 'sc-icon');
+    set(ic, 'x', r2(x0 + fs * (look.shape === 'quote' ? 0.85 : 0.6))); set(ic, 'y', r2(y0 + fs * 0.72)); set(ic, 'font-size', r2(fs * 0.8));
+    text(ic, icon);
+  }
+  const lift = sub === '' ? 0 : fs * 0.42;
+  words.lines.forEach((line, i) => {
+    const label = p.el(i === 0 ? 'text' : `text${i}`, 'text', 'sc-card-text');
+    set(label, 'x', r2(X + shift)); set(label, 'y', r2(Y - lift + (i - (words.lines.length - 1) / 2) * words.size * 1.12)); set(label, 'font-size', r2(words.size));
+    text(label, line);
+  });
+  if (sub !== '') {
+    const line = p.el('sub', 'text', 'sc-sub');
+    set(line, 'x', r2(X + shift)); set(line, 'y', r2(y0 + h - fs * 0.6)); set(line, 'font-size', r2(fs * 0.72));
+    text(line, sub);
+  }
+}
+
+/** The layer of the backdrop: the first child of the drawing, under everything (one per picture thing). */
+function backdropLayer(g: Element, id: string): Element | null {
+  const root = (g as SVGElement).ownerSVGElement;
+  if (root === null) return null;
+  let layer = root.querySelector(`:scope > g.sc-backdrop[data-of="${CSS.escape(id)}"]`);
+  if (layer === null) {
+    layer = document.createElementNS(NS, 'g');
+    layer.setAttribute('class', 'sc-backdrop');
+    layer.setAttribute('data-of', id);
+    layer.setAttribute('aria-hidden', 'true');
+    root.insertBefore(layer, root.firstChild);
+  }
+  return layer;
+}
+
+/** A PICTURE: in its box, or — `background` — over the whole scene behind everything, faded. */
+function drawPicture(g: Element, p: Paper, scene: SceneRun, t: Thing, X: number, Y: number, w: number, h: number, fs: number): void {
+  const look = scene.lookOf(t);
+  const kind = scene.sceneOf(t)!.picture!;
+  const src = look?.src ?? null;
+  const fit = (look?.fit ?? kind.fit) === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice';
+  const opacity = look?.opacity ?? kind.opacity;
+  if (look?.background === true) {
+    const layer = backdropLayer(g, t.id);
+    if (layer === null) return;
+    let img = layer.querySelector('image');
+    if (img === null) { img = document.createElementNS(NS, 'image'); img.setAttribute('class', 'sc-picture is-backdrop'); layer.appendChild(img); }
+    const box = scene.frameBox;
+    set(img, 'x', r2(box.x)); set(img, 'y', r2(box.y)); set(img, 'width', r2(box.w)); set(img, 'height', r2(box.h));
+    set(img, 'preserveAspectRatio', fit); set(img, 'opacity', r2(opacity));
+    set(img, 'href', src);
+    set(g, 'data-backdrop', '1');
+    return;
+  }
+  const frame = p.el('frame', 'rect', 'sc-card sc-picture-frame');
+  set(frame, 'x', r2(X - w / 2)); set(frame, 'y', r2(Y - h / 2)); set(frame, 'width', r2(w)); set(frame, 'height', r2(h)); set(frame, 'rx', r2(Math.min(h / 2, fs * 0.4)));
+  if (src === null) return;
+  const img = p.el('pic', 'image', 'sc-picture');
+  set(img, 'x', r2(X - w / 2)); set(img, 'y', r2(Y - h / 2)); set(img, 'width', r2(w)); set(img, 'height', r2(h));
+  set(img, 'preserveAspectRatio', fit); set(img, 'opacity', r2(opacity));
+  set(img, 'href', src);
+}
+
 /* -- a connection ----------------------------------------------------------------------------------------------------- */
 
 function pathOf(pts: readonly (readonly [number, number])[]): string {
@@ -317,6 +431,10 @@ export function drawLink(g: Element, scene: SceneRun, l: Thing, place: ScenePlac
   const p = paperOf(g);
   p.begin();
   const sort = scene.sceneOf(l)?.link?.sort ?? 'wire';
+  /* 2026-12-23 — a connection's look: one that only holds the layout together is not drawn; else its line, tone, quietness */
+  const look = scene.sceneOf(l)?.look ?? null;
+  if (look?.hidden === true) { set(g, 'data-hidden', '1'); p.end(); return; }
+  if (look !== null) { set(g, 'data-line', look.line); set(g, 'data-tone', scene.lookOf(l)?.tone ?? look.tone); set(g, 'data-quiet', look.quiet ? '1' : null); }
   const pts = scene.route(l).map(([x, y]) => place.at(x, y));
   if (pts.length < 2) { p.end(); return; }
   const fs = scene.fontSize() * place.k;
@@ -386,6 +504,15 @@ export function drawLink(g: Element, scene: SceneRun, l: Thing, place: ScenePlac
       set(tx, 'x', r2(at[0])); set(tx, 'y', r2(at[1])); set(tx, 'font-size', r2(ws));
       text(tx, words);
     }
+  }
+  /* 2026-12-23 — the icon of its kind in the middle (from the middle zoom level on), so a kind is never told by colour alone */
+  if (look !== null && look.icon !== '' && scene.level !== 'far') {
+    const r = fs * 0.62;
+    const disc = p.el('iconDisc', 'circle', 'sc-link-icon');
+    set(disc, 'cx', r2(m.x)); set(disc, 'cy', r2(m.y)); set(disc, 'r', r2(r));
+    const glyph = p.el('icon', 'text', 'sc-link-glyph');
+    set(glyph, 'x', r2(m.x)); set(glyph, 'y', r2(m.y)); set(glyph, 'font-size', r2(fs * 0.78));
+    text(glyph, look.icon);
   }
   /* moving dots (and, for reduced motion, a still arrow in the middle) */
   const fm = scene.spec.look.flow[scene.lookAt('flow', l)] ?? null;

@@ -53,15 +53,17 @@ export function originalDefaults(): BenchDefaults {
 
 /**
  * THE ORIGINALS A LABORATORY WITHOUT BENCH KITS FALLS BACK TO, by the sort of its objects as the maker of an object names it
- * (`kitTrials.ts` makers): the base says which (`"fallback"`), not the code.
+ * (`kitTrials.ts` makers): the base says which (`"fallback"`: a name or a list of names per sort), not the code.
  */
 export function fallbackOriginals(sorts: readonly string[]): Raw[] {
   const table = (benchBase as Raw).fallback;
   const out: Raw[] = [];
   for (const sort of sorts) {
-    const name = isObject(table) && typeof table[sort] === 'string' ? table[sort] as string : '';
-    const doc = name === '' ? null : original(name);
-    if (doc !== null && !out.includes(doc)) out.push(doc);
+    const named = isObject(table) ? table[sort] : undefined;
+    for (const name of Array.isArray(named) ? named : [named]) {
+      const doc = typeof name === 'string' && name.trim() !== '' ? original(name) : null;
+      if (doc !== null && !out.includes(doc)) out.push(doc);
+    }
   }
   if (!out.includes(benchBase as Raw)) out.push(benchBase as Raw);
   return out;

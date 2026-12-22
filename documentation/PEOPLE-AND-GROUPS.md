@@ -1,14 +1,16 @@
 # People, groups and access — analysis and design
 
 Status: analysis 2026-12-20; the owner's decisions of the same day and a second reading of the code are built in
-(2026-12-21). **Nothing is built and no code was changed**; the plan for Phase 0 (§12.2) waits for approval. Every claim
+(2026-12-21), and so are his decisions of 2026-12-23: one build with checkpoints, two copies for every step that
+touches data (§12.2), helpers accepted (§14.5), session links as the one exception (§14.6). Phase 0 is approved and being
+built (§12.2). Every claim
 is tied to `path:line` (repo-relative). Where a document and the code disagree, the code wins and the place is marked
 **DOC/CODE**. Earlier proposals (the page "Working with many groups") are checked in §8.7.
 
 Contents: 0 In one page · 1 Constraints checked · 2 Answers to the open questions · 3 Doors · 4 Groups ·
 5 People lists · 6 Tasks · 7 Chats and "its people" · 8 The mess · 9 Target as experience · 10 Target as structure
 (designs A–E) · 11 Scenarios · 12 Plan (phases, Phase 0 in detail, Phase 1, migrations, tests, risks) ·
-13 Decisions of the owner · 14 Who may take rights away · 15 The signed record of changes
+13 Decisions of the owner · 14 Who may take rights away (14.6 session links) · 15 The signed record of changes
 
 ---
 
@@ -49,7 +51,9 @@ Details are in §8.1.
 
 It needs small additive migrations and no new cryptography. Key rotation is decided out.
 
-**What I need from you:** approval of the Phase 0 plan (§12.2). The seven questions are answered (§13).
+**State (2026-12-23):** Phase 0 approved for building, testing and going live in the planned order, each production
+step on its own confirmation (§12.2). The seven questions are answered (§13); direct chat deletion is decided (§14.3);
+groups fed from a form field are general (§13.4).
 
 ---
 
@@ -907,15 +911,16 @@ of groups. Both are the same thing technically (BB6), which is the point.
 
 **4. Rollover.**
 - A cohort is a group that keeps its people. Each year:
-  - `groups/rollover.ts` (pure) proposes renames ("7a" → "8a"; "Bierzmowanie 2028: klasa 7 → 8");
-  - it archives the leaving cohort (after the sacrament, or grade 8 leaving);
+  - `groups/rollover.ts` (pure) proposes renames ("7a" → "8a") by the leader's own pattern;
+  - it archives the leaving group when the leader says so;
   - it creates incoming cohorts with their intake form or QR.
 - `groups/RolloverWizard.tsx` shows the preview. It applies with existing endpoints: rename `POST /workspace/area/{id}/name`,
   archive `Profiles.cs`, create.
 - The plan is stored as history in the root's sealed setup history (`Areas/Area.Setup.cs`).
 - Links are untouched because nobody moves. Exceptions use BB8/BB9.
 - Needs B14 fixed (no class name inside sealed names).
-- Bierzmowanie has one form for two grades: the cohort is computed from the field "klasa" and the school year (§13.4).
+- A form that serves several groups feeds them from one of its fields, with a year if wanted (§13.4). Nothing in the
+  code knows a concrete group.
 
 **5. Oaza.**
 - Oaza is a group with roles Koordynator (admin), Animatorzy (write) and Uczestnicy (read). Teams are sub-groups. A
@@ -983,23 +988,60 @@ of groups. Both are the same thing technically (BB6), which is the point.
 
 | Phase | Content | Migration | Done when |
 |---|---|---|---|
-| **0 — Fix now** | S1, S2, S3, S4, S6; every other path on which a non-admin can take access away (§14.3); B1, B2, B3, B5, B6, B7, B8, B14, B16 | **0148** (additive) | §12.2: Api.Tests and LocalDB drives pass, the owner has confirmed each production step |
-| **1 — See and sign** | person window, group window with the persons behind roles, private notes about people, the signed record "role · person · time", Settings → Access and keys | **0149** the record | §12.3: scenarios 1, 2, 7, 9, 10 |
+| **0 — Fix now**, one build | S1, S2, S3, S4, S6; every other path on which a non-admin can take access away (§14.3); B1, B2, B3, B5, B6, B7, B8, B14, B16; limits for session links (§14.6); signed acts on roles kept from day one | **0148** (additive) | §12.2: Api.Tests and LocalDB drives pass, every comparison is equal, the owner has confirmed each production step |
+| **1 — See and sign** | person window, group window with the persons behind roles, private notes about people, the signed record "role · person · time" for pages, blocks, menus and chat, Settings → Access and keys | 0149 only if the record needs more than 0148 gives | §12.3: scenarios 1, 2, 7, 9, 10 |
 | **2 — Acting** | picker, groups made of groups (BB6), channel + "reply in my group", per-seat roles (BB8), Remove from group (§13.2), membership end (BB7), link that stays (BB9) | view `access_role_area`; `access.left_at` | scenarios 3, 5, 6, 8 |
-| **3 — Classes and time** | one class shape, cohort rename wizard (BB10), Bierzmowanie cohorts (§13.4), Teach as the class group window, one word "Zadanie" + "Dyżur" | none | scenario 4, before September 2027 |
+| **3 — Classes and time** | one class shape, cohort rename wizard (BB10), groups fed from a form field (§13.4), Teach as the class group window, one word "Zadanie" + "Dyżur" | none | scenario 4, before September 2027 |
 | 4 — Only if needed | `learn_batch_area`, EC personal links | several | per decision |
 
 Decided out: key cut on leaving (decision 4) and page drafts with approval (decision 5).
 
-Migration numbers: 0147 is taken by the temporary Cogita session (in the working tree on 2026-12-21). The numbers
-here are the next free ones on that day and are fixed when each file is written.
+Migration numbers: 0147 is the temporary Cogita session (committed). The numbers here are the next free ones on
+2026-12-23 and are fixed when each file is written.
 
 ### 12.2 Phase 0 in detail
 
-Five packages. Each one can be deployed and taken back alone. The order matters: the first closes the doors, the
-later ones repair what is behind them.
+**One description, one build** (owner, 2026-12-23). Phase 0 is written and published as one version of the service and
+the site, with one additive migration (0148). P0.1–P0.6 below are parts of that build, not separate releases.
+Checkpoints sit where existing data is touched, and every production step waits for the owner's confirmation.
 
-**P0.1 — Close the doors** (service, plus messages in the browser; no migration, no data moved)
+#### The rule for every step that touches existing data
+
+1. **Beside, never over.** The new is written next to the old. The move changes and deletes nothing old.
+2. **Compared.** A second run in a leader's browser opens the old and the new of every row and compares what they
+   open to: the bytes of a key, or the content of a document. The result goes into `app.move_check`. The next step
+   refuses to start while one row is unequal or not compared.
+3. **The old side stays complete until the owner confirms.** Every old envelope, old document version and old column
+   stays where it was. If the previous version of the app is put back, it finds everything as before.
+4. **Deleting the old side is a step of its own**, after the comparison, on the owner's confirmation. A script does
+   it, and it skips every row that was not compared equal.
+
+How I understood "da bleibt dann für die eine Seite alles": until you confirm, the old side keeps all its data, in
+place and complete, so that it would still work alone. Not a partial backup from which the old state would have to be
+pieced together. That is why the plan no longer needs a separate backup table for envelopes.
+
+Two things are not data and follow their own rule:
+- **An exposed personal link is a key.** When the person's own browser has made the new link (P0.3), the old one ends
+  at once. The person loses nothing, because their device already holds the new one; keeping the old one alive would
+  keep the exposure alive. A link that a leader renews for a guest who did not come back is a production step of its
+  own (step 7 below), because that guest is locked out until they get it.
+- **What people do in the app afterwards** (a leader removes someone, the office deletes an entry) is their own act,
+  not a move. It is signed and kept (P0.2), not doubled.
+
+| Step that touches data | New, beside the old | Compared | Old side until confirmed | Deleted after confirmation |
+|---|---|---|---|---|
+| Class intakes (B5) | a second envelope of the intake key, for the leading role, in the new table `app.intake_holder`. The one envelope in `app.intake` stays (`backend/Api/Sql/0022_seat.sql:249-262`) | the browser opens both and compares the private key | untouched; the previous version reads `app.intake` as before | nothing: the creator keeps their envelope |
+| Link seats (S1) | `access.seat_key_for_intake` filled; the column exists (`Sql/0037:16`) | a second run opens both and compares the seat key | `seat_key_for_area` stays; after P0.1 the service gives it only to admins | `seat_key_for_area` emptied, for seats compared equal |
+| Community roots (S3) | the new root (view + inner envelope) saved as the next version | the leader's browser opens the old and the new version and compares doc and state | the old version stays in `area_setup_history`, marked *kept*, so the trim to 20 versions skips it (`Areas/Area.Setup.cs:132-136`); only admins read that history (`Area.Setup.cs:173`) | the mark is removed and the normal trim applies |
+| Session links (§14.6) | `join_until` set for open sessions that have a link: publishing time + 2 h | nothing to compare: a new column | the old columns untouched | nothing |
+
+One exception to "the previous version finds everything": a community root saved in the new form cannot be read by
+the previous version. Going back means making the kept version current again, by a script that writes it as the next
+version, itself beside and not over. It also brings the leak back.
+
+#### What changes
+
+**P0.1 — Close the doors** (service, plus messages in the browser; no data moved)
 
 | Item | Change | Where |
 |---|---|---|
@@ -1012,34 +1054,40 @@ later ones repair what is behind them.
 
 **P0.2 — Only who leads changes a role or an address** (S2; service and browser together)
 - Every act on a role is signed with that role's sign key (§14.2): row A1 of §14.3, and with the same proof A5, A6 and A9.
+- **The act is kept.** It also carries the signature of the person who did it (decision 5) and is written into the
+  append-only table `app.change` (§15.2), in the same transaction as the act. So "who took this away" has an answer
+  from the first day. Phase 1 adds pages, blocks, menus and chat to the same table.
 - Browser side: `roles/RolePanels.tsx`, `roles/RoleGraph.tsx`, `links/linkAccess.ts`, `communities/communityImport.ts`,
   `roles/rolesJson.ts`, the page's address and audience settings. Buttons the viewer may not use are not shown.
-- Links and holders that people made from a role they do not lead are listed for the role's leader to end.
+- Links and holders that people made from a role they do not lead are listed for the role's leader. Ending them is
+  the leader's own act.
 
-**P0.3 — The keys of link persons** (S1, second half, and B5; migration 0148, data moved in the browser)
-1. **First the intake itself** (B5). A class intake is sealed for a leading role ("Prowadzący", or the teachers' role of
-   the school) that all co-teachers hold. The creator's browser seals it again; the old envelope goes into the backup
-   table. Without this step co-teachers would lose the guests' keys in step 3.
-2. A new link person's seat key is sealed under the **intake public key** of the area. If the area has no intake, no
-   copy for the leaders is made, and creating the link makes one.
-3. A leader's browser re-wraps the existing link seats: open with the area key, seal under the intake, check by
-   opening the result, then one request per seat. In one transaction the service writes the old envelope into
-   `app.key_backup`, stores the new one and empties `seat_key_for_area`. An interrupted run continues where it
-   stopped. The page shows "18 of 23 secured".
-4. The office picks the envelope that is filled, not the one the origin suggests (`officeSeatKey`).
-5. **New personal links.** The person's browser rotates its own link at the next visit (`/seat/{token}/rotate`
+**P0.3 — The keys of link persons** (S1, second half, and B5; data moved in the browser, by the rule above)
+1. **First the intake itself** (B5). A class intake gets a second envelope, for a leading role ("Prowadzący", or the
+   teachers' role of the school) that all co-teachers hold. Without it co-teachers could not open the guests' keys
+   after step 3.
+2. A new link person's seat key is sealed under the **intake public key** of the area, no longer under the area key.
+   An area without an intake gets one when its first link is made, so the rule `ck_access_office_way_in`
+   (`Sql/0037:112-115`) stays as it is.
+3. A leader's browser fills `seat_key_for_intake` for the existing link seats: open with the area key, seal under the
+   intake, open the result to check, one request per seat. An interrupted run continues where it stopped. The page
+   shows "18 of 23 secured".
+4. **The comparison:** a second run opens both envelopes of every seat and writes the result.
+5. The office opens the intake envelope when both are there, not the one the origin suggests (`officeSeatKey`).
+6. **New personal links.** The person's browser rotates its own link at the next visit (`/seat/{token}/rotate`
    exists). Links not rotated after 30 days are listed for the leader, who sends a new one. Not all at once: a new
    link made by the leader kills the old one immediately and would lock guests out.
+7. After every seat is compared equal and the owner has confirmed, `seat_key_for_area` is emptied.
 
-**P0.4 — Communities** (S3, B7)
+**P0.4 — Communities** (S3, B7; data moved in the browser, by the rule above)
 - The root stores `view` as today, and `{doc, state}` in an inner envelope: a random key, wrapped with RSA for the
   leading positions and for the person who saves. Everyone else reads the view and sees nothing else.
-- An existing root is converted by saving it once in a leader's browser. A leader who is added later gets the inner
-  key at the next save.
+- An existing root is converted when a leader saves it once. The old version is kept and compared as in the table
+  above. A leader who is added later gets the inner key at the next save.
 - People are matched only by their stable id or by an explicit choice. Equal names give a warning. When two records
   are merged, the second personal link is either kept or revoked, and the person merging says which.
 
-**P0.5 — Classes and history** (B3, B6, B8, B14, B16)
+**P0.5 — Classes and history** (B3, B6, B8, B14, B16; no data moved)
 - **B3** Answers go to the class of that base the learner is really in: the class page they are on, else the class
   under a school, else the one joined first.
 - **B6** An expired class code says so and offers "Nowy kod QR".
@@ -1051,47 +1099,61 @@ later ones repair what is behind them.
 - **B16** Deleting a class moves each learner's own progress to their own area and drops only the class's key to it.
   Today it is deleted (`Areas/AreaPurge.cs:314`), which breaks decision 4.
 
-**Tests**
+**P0.6 — Session links** (§14.6; the one exception to "only who leads")
+- `join_until` and `join_round` on `app.cogita_session`. The secret is derived with the round, so a new link makes
+  the old one useless.
+- Joining by secret or code is refused after `join_until`. Whoever is in only by the link is out at that moment;
+  members by role or seat stay.
+- The lifetime is chosen per session, from 15 minutes to 4 hours, default 2 hours. The host has "End link". At most
+  20 wrong codes per address in 10 minutes.
+- The temporary session of 0147 stays as it is: it already keeps every limit.
+
+#### Tests
 
 | What | Proves |
 |---|---|
 | Api.Tests `RoleGuardChecks` | the matrix redeemer / member / link leader / role leader × rename, retype, revoke, add, drop, make a link; an old or foreign signature is refused; leaving on one's own works |
+| Api.Tests `ChangeChecks` (role acts) | every act writes one record in its own transaction; a missing role or person signature refuses the act; no way to change or delete a record |
 | Api.Tests `RightsChecks` | each path of §14.3 with write, certify and admin |
-| Api.Tests `SeatKeyChecks` | a reader gets no key and no link; re-wrap writes backup and new envelope together; a repeated run changes nothing; the restore gives back the same bytes |
+| Api.Tests `SeatKeyChecks` | a reader gets no key and no link; filling the intake envelope leaves `seat_key_for_area` byte for byte as it was; a repeated run changes nothing |
+| Api.Tests `MoveChecks` | the next step refuses while a row is unequal or not compared; the deletion script skips such rows; a community root marked *kept* survives 25 later saves |
+| Api.Tests `SessionLinkChecks` | joining by secret and by code stops at `join_until`; 4 hours is the ceiling; a new round makes the old secret useless; a participant sees no code and cannot send host events; tries are limited |
 | Api.Tests `RenewChecks`, `ReleaseChecks`, `EntryDeleteChecks`, `ParentHistoryChecks`, `ClassDeleteChecks` | S6, S4, B2, B8, B16 |
 | A check that no SQL in `backend/Api` uses `STRING_AGG` | B1 cannot return through LocalDB, which knows the function |
-| Frontend checks | choice of the class, matching of people, the office's choice of envelope, the inner envelope of the root |
-| LocalDB drives | a classmate cannot open a guest's seat; a student cannot remove "Uczniowie", neither by revoking nor by dropping the link's hold; a circle member sees no health data; a co-teacher opens progress |
-| **Rehearsal of the move** | the version that is live today creates the seats, classes and communities in a private LocalDB; the new version then migrates and moves them; then the rollback is run and compared byte by byte |
+| Frontend checks | choice of the class, matching of people, the office's choice of envelope, the inner envelope of the root, the comparison |
+| LocalDB drives | a classmate cannot open a guest's seat; a student cannot remove "Uczniowie", neither by revoking nor by dropping the link's hold; a circle member sees no health data; a co-teacher opens progress; a session link ends on time |
+| **Rehearsal** | the version that is live today creates seats, classes, communities and open sessions in a private LocalDB; the new version migrates and moves them; at each checkpoint the previous version is put back and must find everything as before, compared byte by byte with a copy taken before the step; then the deletion step runs and is compared again |
 
-Before each package is handed over: `npm run app:i18n`, `npm --prefix frontend run app:check`, `vite build`,
+If you give me a backup of production, 0148 and the read-only counts also run on that copy, on this machine. The moves
+need leaders' keys, so they are rehearsed on the made-up data only.
+
+Before the build is handed over: `npm run app:i18n`, `npm --prefix frontend run app:check`, `vite build`,
 `dotnet build`, Api.Tests. The local API runs only with `API_CONNECTION` set to LocalDB; the new tests refuse any
 other server, as `AreaDeletionChecks.cs` does.
 
-**Rollback**
+#### Rollback
 
-| Package | Way back |
+| When | Way back |
 |---|---|
-| P0.1, P0.2 | publish the previous service and the previous site; no data was changed |
-| P0.3 | restore the old envelopes (seats and class intakes) from `app.key_backup` with one script, then publish the previous version. Seats made in between keep working for their persons, but the old version cannot open them for the leader until the new one is back. A rotated link stays rotated: the person's device already has the new one |
-| P0.4 | the previous version of the root lies in `area_setup_history` (20 versions); restoring it also restores the leak |
-| P0.5 | publish the previous version. It ignores `parent_since` and counts the ended rows for past dates next to today's parent, which is no worse than now |
+| Before the deletion step | publish the previous service and site. It ignores what 0148 added, and the old side is complete. Three things do not go back by themselves: community roots already saved in the new form (the script above); seats made after publishing have only the intake envelope, so the previous version cannot open them for leaders until the new one is back (the persons are not affected); rotated links stay rotated, because the person's device already has the new one |
+| After the deletion step | the previous version can no longer open the moved seats for leaders. That is why deleting waits for your confirmation, after every comparison is equal |
 
-`app.key_backup` is returned by no endpoint. It is emptied 30 days after the last move, on its own confirmation,
-because it contains exactly the envelopes that S1 exposed.
+#### Production steps, each on its own confirmation
 
-**Production steps, each on its own confirmation**
 1. Read-only counts: areas with link seats under the area key and how many accounts read them; links whose maker does
-   not lead the role they give; community roots and how many accounts read them. One file in
-   `backend/Api/Sql/diagnostics/`, only SELECT.
-2. Publishing P0.1.
-3. Publishing P0.2.
-4. Migration 0148 and publishing P0.3.
-5. Sealing each class intake for its leaders, then re-wrapping the seats, area by area, by a leader: first one small
-   area, then the rest.
-6. Publishing P0.4 and saving each community root once.
-7. Publishing P0.5.
-8. After 30 days: new links for those who did not come back; after the last move, emptying the backup table.
+   not lead the role they give; community roots and how many accounts read them; open sessions with a link. One file
+   in `backend/Api/Sql/diagnostics/`, only SELECT.
+2. Migration 0148. It only adds; the version that is live today runs on it unchanged.
+3. Publishing the build. Checkpoint: the counts again, and a short list tried by hand (a student cannot remove
+   "Uczniowie", a reader gets no seat key, a session link ends on time).
+4. One small area, in a leader's browser: the intake for the leaders, the seats, the community root, then the
+   comparison. Checkpoint: all equal.
+5. The other areas, one by one, each with its comparison. Checkpoint: all equal.
+6. Deleting the old side: `seat_key_for_area` of the compared seats, and the *kept* marks.
+7. After 30 days: new links for guests who did not come back, one by one.
+
+Steps 4 and 5 are done by leaders, with a button in the area's settings, because only their browsers hold the keys.
+Nothing runs by itself.
 
 ### 12.3 Phase 1 — outline
 
@@ -1100,20 +1162,24 @@ because it contains exactly the envelopes that S1 exposed.
 2. **Private notes about people** (decision 1, §13.1): "same person", "not the same", a note, undo. Only their maker
    can open them.
 3. **Group window** (BB5) with the persons behind the roles the viewer leads (decision 3, §13.3).
-4. **The signed record** (decision 5, §15): pages, blocks and chat messages first. "role · person · time" next to each
-   change, for those who may edit.
+4. **The signed record** (decision 5, §15): pages, blocks, menus and chat messages, in the table that Phase 0 starts
+   with the acts on roles. "role · person · time" next to each change, for those who may edit. Chat messages get
+   version 2 of their signed record, with the person inside.
 5. **Settings → Access and keys** behind the group window's gear.
 6. **Written down now, built in Phase 2 and 3:** the "Remove from group" dialog (§13.2), cohorts (§13.4).
+7. **Built in from the decisions of 2026-12-23:** a session link (§14.6) shows up in the group window only as
+   "N people by link, until 18:40", never as members; the rule of two copies (§12.2) holds for any data Phase 1 moves.
+   Phase 1 moves none: the record and the notes are new.
 
 Order inside the phase: 1 → 4 → 3 → 2 → 5. The record comes early because it cannot be filled in afterwards: every
-change made before it exists stays without a person.
+change made before it exists stays without a person. For acts on roles it already runs from Phase 0.
 
 ### 12.4 Migrations and rollback
 
 | Migration | Change | Rollback |
 |---|---|---|
-| 0148 (Phase 0) | table `app.key_backup` (kind: seat or intake, reference, old envelope, old role and epoch, moved at, moved by); the rule `ck_access_office_way_in` (`Sql/0037:112-115`) allows a link seat without a copy for the leaders; column `app.area.parent_since` NULL | the old version runs on the new schema. A script in `diagnostics/` restores the envelopes and then the rule |
-| 0149 (Phase 1) | table `app.change` (§15.2); the person inside the signed message record, version 2 | the old version ignores the table; version-1 records stay valid |
+| 0148 (Phase 0) | only additions. Tables: `app.intake_holder` (area, role, envelope, made at, made by), `app.move_check` (kind, reference, compared at, by, equal), `app.change` (§15.2, a trigger refuses update and delete). Columns, all NULL or with a default: `app.area.parent_since`, `app.area_setup_history.kept`, `app.cogita_session.join_until` and `join_round`. The rule `ck_access_office_way_in` (`Sql/0037:112-115`) stays | the previous version runs on the new schema; nothing old is changed (§12.2) |
+| 0149 (Phase 1), only if needed | more columns for `app.change`, if pages or blocks need them. Version 2 of the message record is Kernel code, not SQL | the previous version ignores them; version-1 records stay valid |
 | Phase 2 | the view `access_role_area` with edge expiry and revoked seats; `access.left_at` NULL | the previous text of the view is kept verbatim in `diagnostics/` |
 
 No table for "same person" is needed any more (decision 1).
@@ -1125,7 +1191,8 @@ Applied migrations are never edited. Every new one is idempotent and recorded wi
 - **Pure checks (`frontend/scripts`):**
   - `app-people-check`: entry refs, notes (same, different, undo), section order, locked vs none.
   - `app-audience-resolve-check`: groups made of groups, de-duplication, leaders only.
-  - `app-rollover-check`: plan from a tree, cohort from grade and school year, preview, exceptions.
+  - `app-rollover-check`: plan from a tree, group from a field value and a year, unclear entries, preview, exceptions;
+    a check that no source file names a concrete group.
   - `app-leave-check`: every route found; nothing of §13.2's "stays theirs" is touched.
 - **Api.Tests:**
   - `WhereChecks`: R1–R7, including that a holder behind a group role never appears.
@@ -1141,7 +1208,7 @@ Applied migrations are never edited. Every new one is idempotent and recorded wi
 |---|---|
 | Someone who invites today cannot after P0.2 | intended (§14.5); the message says who can, and the role's leader can give leading with one click |
 | A browser with an old copy of the app sends no signature | the service answers "refresh the app"; nothing is half-done |
-| Re-wrapping stops in the middle | one transaction per seat, old envelope in the backup, continues where it stopped |
+| Re-wrapping stops in the middle | one request per seat, the old envelope stays in place, the run continues where it stopped |
 | Guests lose their link | rotation by their own browser first; the leader's new link only after 30 days, one by one |
 | The where-call leaks membership | R1–R7, an Api.Tests matrix, one id per GET |
 | Wrong "same person" | never automatic; undo; "different" remembered; private to its maker |
@@ -1149,11 +1216,12 @@ Applied migrations are never edited. Every new one is idempotent and recorded wi
 | Too many areas (groups made of groups) | they live under their maker's top group and are hidden behind their parent; temporary ones end and archive |
 | Role graph cost (`Roles.Store.cs:63-104` loads every role and edge per call) grows with groups | Phase 2 limits graph reads to the caller's closure |
 | Stale offline copies show lost groups | prune per-area copies on refresh |
-| Live data | every move is browser-driven, with a backup table and a LocalDB rehearsal |
+| Live data | every move is browser-driven, beside the old and compared; the old side stays complete until you confirm; rehearsed on LocalDB (§12.2) |
+| A session link outlives its session | `join_until` checked on every call; the ceiling of 4 hours is one constant (§14.6) |
 
 ---
 
-## 13. Decisions of the owner (2026-12-20)
+## 13. Decisions of the owner (2026-12-20 and 2026-12-23)
 
 | # | Question | Decision |
 |---|---|---|
@@ -1162,9 +1230,13 @@ Applied migrations are never edited. Every new one is idempotent and recorded wi
 | 3 | Who leads sees who belongs | Yes, narrowly: only the roles the viewer leads, nothing about other roles |
 | 4 | Leaving | "Nothing new reaches them" is enough. What was given stays with the others; what was kept only for oneself goes with the person. No key cut |
 | 5 | Shared editing | Every editor publishes on save. Every change records **and signs** the role that allowed it and the person who did it |
-| 6 | Bierzmowanie | One form for grades 7 and 8 together, the same form next year |
+| 6 | Groups from a form | One form may serve several groups and stay the same every year. Made general on 2026-12-23: any form feeds groups from a field (+ year), any group rolls over; nothing names a concrete group (§13.4) |
 | 7 | Order | Phase 0 first |
 | + | Rights | Only an admin, the one who leads a role or area, may take rights away from others (§14) |
+| 12-23 | Delivery | One description, one build, with checkpoints. Every step that touches data works with two copies, compares them, and keeps the old side complete until he confirms (§12.2) |
+| 12-23 | Helpers | §14.5 accepted as written |
+| 12-23 | Session links | The one exception: a short link into one live session, made by leaders and helpers (§14.6) |
+| 12-23 | Direct chat | Deleting it removes it only for the one who deletes; for both only when both did. Its own switchable change (§14.3) |
 
 ### 13.1 Private notes about people (decision 1)
 
@@ -1227,25 +1299,31 @@ Applied migrations are never edited. Every new one is idempotent and recorded wi
   otherwise "an account without a name", and can ask for it.
 - Joining should say it: "Prowadzący grupę zobaczą, że do niej należysz."
 
-### 13.4 Bierzmowanie: one form, two cohorts (decision 6)
+### 13.4 Groups fed from a form field, rolled over each year (decision 6, generalised 2026-12-23)
 
-**The cohort comes from the entry, not from `registration.round_key`.** The round key exists only for repeating
-*extensions* of a form (0077 demands `extends_id`), is empty on main entries, and "year" there is a calendar year.
+**The rule (owner, 2026-12-23):** nothing in the code knows a concrete group or community. A form is a form. Every
+piece below is generic and works the same for every form and every group.
 
-- **Field "klasa" + school year of the entry → year of the sacrament.** Grade 7 in 2026/27 → 2028; grade 8 in
-  2026/27 → 2027. Entries from June to August belong to the school year that starts in September; the preview lets you
-  change this.
-- **Sorted once, in a leader's browser.** Answers are sealed, so the service cannot do it. The wizard shows a table
-  (name, grade, entry date → cohort); anything unclear is chosen by hand; then "apply" gives each person the
-  cohort's role.
-- **A cohort is a group with a lasting identity**, "Bierzmowanie 2028". Its shown name carries the grade and is changed
-  each September: "Bierzmowanie 2028 · klasa 7" → "· klasa 8". Its people, chat, calendar and links do not change.
-- **Next year** the same form brings new grade-7 entries. They become the cohort "Bierzmowanie 2029". The form itself is
-  never split, and old entries keep the cohort they have.
+- **Any form can feed groups from one of its fields**: a selection field, or a text field. A year can be combined with
+  it if the leader wants. The tool computes, for every entry, the group it belongs to from that field's value (and the
+  year), in a leader's browser, because answers are sealed and the service cannot read them.
+- **Not from `registration.round_key`.** The round key exists only for repeating *extensions* of a form (0077 demands
+  `extends_id`), is empty on main entries, and "year" there is a calendar year.
+- **The year** is the year of the entry, or the school year (an entry from June to August belongs to the school year
+  that starts in September), as the leader chooses in the tool. An offset can be added ("value 7 in school year
+  2026/27 → group 2028"); it is a number the leader types, not a rule in the code.
+- **Unclear entries:** an entry whose field is empty, or whose value maps to no group, is shown as "unclear", and the
+  leader chooses. Nothing is guessed.
+- **Applied once per run:** the tool shows a table (name, value, year → group), the leader corrects what is unclear,
+  then "apply" gives each person the group's role. New entries of the same form are sorted by the same mapping later.
+- **Any group can be renamed and rolled over each year** ("7a" → "8a"). A group keeps its people, chat, calendar and
+  links; only its shown name changes. The rename rule is the leader's (a pattern with a number that grows), not a
+  list in the code.
 - **Someone who repeats** or comes late is moved alone; their personal link stays.
+- The form itself is never split, and old entries keep the group they have.
 - Needs per-seat roles (BB8), therefore Phase 3 after Phase 2.
-- **To check with you when we get there:** does the form have a field for the grade? If not, one is added and the present
-  80+ entries are sorted by hand once.
+- Example only, from the owner's situation: one form for two grades, the same form every year, with a selection field
+  for the class. That fits the rule without anything special.
 
 ---
 
@@ -1298,8 +1376,8 @@ Chat seat keys are only added, never removed.
 
 **Deleting a direct chat** (`Chat/Chat.Remove.cs:38-76`) can be done by either of the two. It deletes every message for
 both, so the other person loses the copy they received, which goes against decision 4. Proposed: it is removed for the
-one who deletes it, and gone for both only when both did so. This changes behaviour, so it waits for your yes and is
-not in Phase 0.
+one who deletes it, and gone for both only when both did so. **Decided 2026-12-23:** it is removed for the one who deletes it, and gone for
+both only when both did. Built with Phase 0 as its own small change behind a switch, with its own test.
 
 ### 14.4 Where the line is
 
@@ -1309,12 +1387,64 @@ signed record (§15) shows who did it.
 
 ### 14.5 What changes for people who use it today
 
+Accepted as written by the owner on 2026-12-23.
+
 - Helpers with *write* can no longer revoke or re-issue a personal link; an admin does it.
 - Someone who has only *certify* can let people in but not out.
 - Office helpers with *write* can no longer hide or delete an entry through which its person got a role or a mini area.
 - Someone who joined "Organizatorzy" through an ordinary link can no longer invite further organisers, until a leader of
   that role gives them leading.
 - Editors of a page can no longer hand its address on.
+- Leaders and helpers can still invite people into a live session with a link (§14.6).
+
+### 14.6 Session links: the one exception (owner, 2026-12-23)
+
+A leader or helper who opens a live session on a page can still invite people into it with a link or a code. Such a
+link adds access for a few hours and takes none away, so it is outside §14.1. It is **never a role link**: the
+signature of P0.2 is needed for links that give a role, not for these.
+
+**What exists today.** Only the live kinds of Cogita sessions have links: lesson, contest, live, story, game, shared.
+`async`, `sync` and `task` have none (`frontend/src/app/cogita/sessionDraft.ts:57`). I found no other place that invites into a live
+session by link or code: a join code exists only on `app.cogita_session` (`Sql/0109_cogita.sql`).
+- **Hosted sessions** are made by who writes in the area, contests by who reads it
+  (`backend/Api/Cogita/Cogita.Session.cs:272`). The link carries the session, a secret and the session key behind `#`
+  (`frontend/src/app/cogita/live.ts:365-367`); the code has six characters (`Cogita.Session.cs:223, 306`).
+- **The temporary session of 0147** (module `cogita-play`, also without an account) lives a fixed 2 hours. Only the
+  browser that made it can lead it, a new one ends the previous one, and it is deleted after its end
+  (`Cogita/Cogita.Temporary.cs:35, 223, 261, 291-300`).
+
+**What a link gives, checked in the code:** taking part in that one session, nothing else.
+- The key in the link is derived for that session and epoch (`live.ts:139-140`) and opens nothing else of the area.
+- Who comes by link has no role, no seat and no certificate: the service sees a presence without roles
+  (`Cogita.Session.cs:211-212`).
+- They may send only participant events (`Cogita.Session.cs:57`); state, questions and ending belong to the host.
+- The code is shown only to the host (`Cogita.Session.cs:128`).
+- Their answers go to the area's intake. They are given to others and stay there (decision 4).
+
+**Three gaps in hosted sessions.** The temporary session of 0147 has none of them.
+1. **A link has no end.** Joining by secret or code works until the session is *closed* (`Cogita.Session.cs:211`).
+   When its `ends_at` passes, a session only becomes *finished* (`Cogita/Cogita.Game.cs:543-553`). The code is checked
+   against `ends_at` only for temporary sessions (`Cogita.Session.cs:454`).
+2. **A link cannot be ended alone.** Its secret is derived from the session key (`live.ts:250-252`), so only ending
+   the session ends the link.
+3. **Trying codes has no limit** (`Cogita.Session.cs:444-462`). Only making temporary sessions is limited
+   (`Cogita.Temporary.cs:139-148`). Six characters out of 32 give about a billion codes, and every open session is one
+   more hit.
+
+**The limits** (built in P0.6):
+
+| | Limit |
+|---|---|
+| Who makes one | who may host the session, as today: who writes in the area; for contests, who reads it; for the prepared session on a page, whoever reads its base, also without an account (0147) |
+| Lifetime | fixed when the link is made: default 2 hours, chosen per session from 15 minutes to 4 hours. The 4 hours are one constant in the service. A link is never extended; after its end the host can make a new one, with a new secret and code. The temporary session of 0147 keeps its fixed 2 hours |
+| Gives | taking part in that session, while the link lives. No role, no certificate, no seat, no entry into the group, nothing kept in an account |
+| Cannot | make a link, see the code, change or end the session, remove anyone, take anyone's rights |
+| Ends | by itself; earlier by the host's "End link" (the session goes on for its members) or by ending the session. Whoever is in only by the link is out at that moment. Members by role or seat stay |
+| Forwarding | whoever has the link can pass it on while it lives. That cannot be prevented, only limited by the time and by ending it |
+| Trying codes | at most 20 wrong codes per address in 10 minutes |
+
+**How it fits §14.** Making the link adds access for hours inside one session. Ending it, or the session, is "ending a
+session" (§14.4) and stays with the hosts. A participant can take nothing from anyone.
 
 ---
 
@@ -1352,7 +1482,7 @@ the saved content, hash of the previous record, time, signature.
 - **Chat messages** get version 2 of their signed record, with the person inside. Old messages stay valid and are shown
   as today.
 - **Rights are changes too.** Acts on roles and memberships (§14) are written into the same record, so "who took this
-  away" has an answer.
+  away" has an answer. This part is built in Phase 0 (P0.2): the table starts there, with the acts on roles.
 - **What a chain proves, and what not.** It proves order and authorship: nobody, the operator included, can change or
   remove an entry in the middle unnoticed, or forge one without the person's key (S7 is the known limit: the service
   sees what opens the keys at login). It does not stop an operator from cutting off the end; that would need the newest

@@ -39,7 +39,8 @@ import { BoardLegend, LiveBoard, Move, Podium, StartCall, Streak, TimerRing } fr
 import { Honours } from './CurioList';
 import { StatsPortal } from './ContestPortal';
 import { firstCorrect, standings } from './contestStandings';
-import { contestLink, deckOf, postHost, screenTab, useContestStream } from './contestApi';
+import { contestLink, deckOf, newRejoinToken, postHost, rejoinHash, rejoinLink, screenTab, useContestStream } from './contestApi';
+import { RejoinButton, RejoinProvider, type RejoinMade } from './RejoinQr';
 import { serverNow, useServerClock, useTick } from './clock';
 import {
   activeEntrants, clockOf, contestRosterFacts, effectiveReaction, MAX_ENTRANTS, pausedBetween, phaseOf, raceEnd, removedEntrants, startCall, tallyOf, type ContestState, type Entrant, type Phase,
@@ -191,7 +192,15 @@ export function useHostWith(session: SessionRow, keys: ReadonlyMap<number, Uint8
   const [secret, setSecret] = useState<string | null>(null);
   useEffect(() => { if (key === undefined) return; let alive = true; void joinSecretFor(session, key).then((v) => { if (alive) setSecret(v); }, () => undefined); return () => { alive = false; }; }, [session, key]);
   const link = secret !== null && key !== undefined ? contestLink(session.sessionId, secret, key, keyEpoch) : null;
-  return { keys, stream, deck, cardOf, decider, command, host, link, tab };
+  /** 2026-12-23 — der QR zum Wiedereinstieg einer Person (`RejoinQr.tsx`): ein neues Geheimnis, im Strom nur sein Abdruck. */
+  const rejoin = key === undefined || link === null ? null : async (participant: string, name: string): Promise<RejoinMade> => {
+    const token = newRejoinToken();
+    const hash = await rejoinHash(token);
+    await postHost(session.sessionId, key, keyEpoch, [{ kind: 'rejoin', plain: { participant, hash }, body: { name } }], cred);
+    stream.poke();
+    return { link: rejoinLink(link, token), hash };
+  };
+  return { keys, stream, deck, cardOf, decider, command, host, link, tab, rejoin };
 }
 
 /* -- Das Pult --------------------------------------------------------------------------------------------------------------- */
@@ -213,7 +222,7 @@ function ContestPanel({ session, title, cards, klass, onBack }: { session: Sessi
   const { href } = useCtx();
   const clock = useServerClock();
   useTick(500);
-  const { stream, deck, cardOf, decider, command, host, link } = useHost(session, cards, 'panel');
+  const { stream, deck, cardOf, decider, command, host, link, rejoin } = useHost(session, cards, 'panel');
   const { busy, failed, run } = useBusy();
   const [tab, setTab] = useState<PanelTab>('live');
   const s = stream.state;
@@ -236,6 +245,7 @@ function ContestPanel({ session, title, cards, klass, onBack }: { session: Sessi
   const removedCount = removedEntrants(s).length;
 
   return (
+    <RejoinProvider value={{ state: s, make: rejoin }}>
     <div className="cg cg-ct-panel" data-contest-panel={phase}>
       <div className="cg-row-between">
         <span className="cg-row">
@@ -319,6 +329,7 @@ function ContestPanel({ session, title, cards, klass, onBack }: { session: Sessi
         </div>
       )}
     </div>
+    </RejoinProvider>
   );
 }
 
@@ -346,7 +357,7 @@ export function LiveTab({ state: s, deck, cardOf, present, now }: { state: Conte
               return (
                 <tr key={r.participant}>
                   <td>{r.place}</td><td>{r.name || t('contest.someone')}</td>
-                  <td><span className={`cg-ct-dot is-${online}`} aria-hidden="true" />{t(`contest.panel.link.${online}`)}</td>
+                  <td><span className={`cg-ct-dot is-${online}`} aria-hidden="true" />{t(`contest.panel.link.${online}`)}{online !== 'on' && <> <RejoinButton participant={r.participant} name={r.name || t('contest.someone')} /></>}</td>
                   <td className="is-num">{done}/{deck.length}</td><td className="is-num">{right}</td><td className="is-num"><strong>{r.total}</strong></td>
                 </tr>
               );
@@ -394,7 +405,7 @@ export function LiveTab({ state: s, deck, cardOf, present, now }: { state: Conte
                 return (
                   <tr key={p.id} className={a === undefined ? 'is-waiting' : ''} data-contest-live-person={p.id}>
                     <td>{p.name || t('contest.someone')}{p.id === fastest && <span className="cg-ct-first" title={t('contest.board.first')}><Icon name="bolt" /></span>}{sc !== undefined && <Streak count={sc.streak} />}</td>
-                    <td><span className={`cg-ct-dot is-${online}`} aria-hidden="true" /><span className="cg-muted">{t(`contest.panel.link.${online}`)}</span></td>
+                    <td><span className={`cg-ct-dot is-${online}`} aria-hidden="true" /><span className="cg-muted">{t(`contest.panel.link.${online}`)}</span>{online !== 'on' && <> <RejoinButton participant={p.id} name={p.name || t('contest.someone')} /></>}</td>
                     <td>{a !== undefined && card !== undefined ? shownGiven(card, a.given) || '—' : sentNotOpen ? <span className="cg-muted">{t('contest.panel.opening')}</span> : <span className="cg-muted">{t('contest.now.waiting')}</span>}</td>
                     <td>{result !== null ? (result.late ? t('contest.now.late') : result.correct ? <span className="cg-ct-ok"><Icon name="check" /></span> : <span className="cg-ct-bad"><Icon name="x" /></span>)
                       : correct === null ? '' : correct ? <span className="cg-ct-ok"><Icon name="check" /></span> : <span className="cg-ct-bad"><Icon name="x" /></span>}</td>
@@ -484,6 +495,7 @@ export function PeopleTab({ state: s, present, busy, run, host }: {
                           </span>
                         ) : (
                           <>
+                            <RejoinButton participant={p.id} name={p.name || t('contest.someone')} strong={online !== 'on'} />
                             {others.length > 0 && <button type="button" className="wk-link-btn" disabled={busy} onClick={() => { setMerging(p.id); setInto(''); }} data-contest-merge={p.id}>{t('contest.panel.merge')}</button>}
                             <button type="button" className="wk-link-btn" disabled={busy} onClick={async () => { if (await askText(t('contest.panel.kickAsk', { name: p.name || t('contest.someone') }))) void run(() => host('kick', { participant: p.id })); }} data-contest-kick={p.id}>{t('contest.panel.kick')}</button>
                           </>

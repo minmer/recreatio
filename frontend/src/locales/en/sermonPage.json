@@ -1,0 +1,164 @@
+{
+  "missing": "This sermon is not here (any more).",
+  "toHome": "To all sermons",
+  "untitled": "Untitled",
+  "fileFailed": "The file could not be opened.",
+  "box": {
+    "open": "Sermon page"
+  },
+  "head": {
+    "where": "Where it belongs",
+    "cycle": "Year {cycle}",
+    "readings": "Readings",
+    "tags": "Audience, kinds and topics",
+    "position": "{level} {index} of {count}",
+    "part": "Part",
+    "previous": "Previous",
+    "next": "Next",
+    "sameDay": "The same day for:"
+  },
+  "konspekt": {
+    "title": "Outline",
+    "summary": "In short",
+    "add": "Write the outline"
+  },
+  "delivery": {
+    "title": {
+      "one": "{count} delivery",
+      "other": "{count} deliveries"
+    },
+    "none": "Not preached yet — no delivery is recorded.",
+    "add": "Add a delivery",
+    "noDate": "without date",
+    "numbered": "{name} ({n})",
+    "derived": "{place} (place of service at that time)",
+    "choose": "Listen to this one",
+    "transcript": "Read the transcript",
+    "corrections": {
+      "one": "{count} correction",
+      "other": "{count} corrections"
+    },
+    "which": "Which delivery"
+  },
+  "views": {
+    "label": "Views of the sermon",
+    "tafla": "Board",
+    "transkrypt": "Transcript",
+    "artykul": "Article",
+    "plan": "Plan",
+    "says": {
+      "tafla": "The plan as a board: the core in the middle, groups around it, the ways of each delivery.",
+      "transkrypt": "What was said, with times; the point being spoken is marked.",
+      "artykul": "The sermon rewritten as a reading text, paragraph by point.",
+      "plan": "The points, and for each delivery whether, when and in which order it was said."
+    }
+  },
+  "now": {
+    "pause": "Pause"
+  },
+  "plan": {
+    "legend": "▶ plays exactly this point in that delivery · #n its place in the spoken order · ↺ said elsewhere than planned",
+    "choose": "Choose point {number}",
+    "cells": "In the deliveries",
+    "block": "building block",
+    "skipped": "left out",
+    "unmarked": "not marked",
+    "short": "briefly",
+    "moved": "moved",
+    "movedSays": "Said in another place than the plan has it.",
+    "spoken": "Said as number {n}",
+    "playStretch": "Play {delivery} from {from} to {to}",
+    "empty": "No plan yet.",
+    "emptyRecorded": "No plan yet — the recording and its transcript are above. A plan can be written any time.",
+    "emptyPublic": "This sermon has no plan."
+  },
+  "transcript": {
+    "empty": "This delivery has no transcript yet.",
+    "playFrom": "Play from {time}",
+    "correction": "Correction"
+  },
+  "article": {
+    "empty": "No article yet — the body of the text is empty.",
+    "emptyPublic": "There is no written version of this sermon.",
+    "unmarked": "No paragraph names its point yet ({point=z3} at its start)."
+  },
+  "panel": {
+    "label": "The chosen point",
+    "close": "Close",
+    "article": "In the article",
+    "fromBlock": "From the building block",
+    "usedIn": {
+      "one": "used in {count} sermon",
+      "other": "used in {count} sermons"
+    },
+    "notes": "To improve"
+  },
+  "materials": {
+    "title": "Materials"
+  },
+  "parallels": {
+    "title": "Belongs with it",
+    "earlier": "earlier, on the same reading",
+    "later": "later, on the same reading"
+  },
+  "companions": {
+    "title": "For this day",
+    "ofDay": "of the day",
+    "ofWhole": "of the whole"
+  },
+  "shared": {
+    "title": "Shared parts",
+    "whole": "Shared by the whole",
+    "part": "Shared by this part",
+    "edit": "edit where it lives",
+    "materials": {
+      "one": "{count} shared material",
+      "other": "{count} shared materials"
+    },
+    "blocks": "Building blocks it takes"
+  },
+  "prepared": {
+    "title": "Prepared plan and text",
+    "points": {
+      "one": "{count} point",
+      "other": "{count} points"
+    },
+    "words": {
+      "one": "{count} word",
+      "other": "{count} words"
+    },
+    "none": "Nothing prepared in writing.",
+    "write": "Write the plan and text",
+    "describe": "Describe",
+    "publish": "Publish"
+  },
+  "facts": {
+    "adapted": "Adapted",
+    "source": "Based on:",
+    "quoted": "Someone else's text",
+    "quotedSays": "kept for reference — never published.",
+    "fiction": {
+      "character": "Literary character",
+      "story": "Literary story"
+    },
+    "lang": "Language:"
+  },
+  "edit": {
+    "openPage": "Open the sermon page",
+    "facts": "Whose text, which language",
+    "origin": "Origin",
+    "originOwn": "own text",
+    "quotedSays": "A text kept only for reference: it is never published.",
+    "source": "Based on",
+    "sourcePlaceholder": "Whose text it reworks — may cite [@key]",
+    "fiction": "Fiction",
+    "fictionNone": "not fiction",
+    "fictionNote": "Line for readers",
+    "fictionNotePlaceholder": "e.g. \"Francesco Romano is a literary character\"",
+    "lang": "Language",
+    "langNone": "as the structure",
+    "deliveryLangPlaceholder": "as the text",
+    "block": "This text is a building block (sermons include it)",
+    "role": "role for the day"
+  }
+}

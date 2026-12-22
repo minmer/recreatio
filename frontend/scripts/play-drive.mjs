@@ -195,7 +195,7 @@ try {
     await shot(host, 'alone-end');
     await click(host, '[data-play-again]');
     check('alone: once more from the first question', await until(host, 'again', "document.querySelector('[data-play-at=\"0\"]')"), true);
-    await click(host, '[data-fullframe-back]');
+    await click(host, '[data-stage-back]');
 
     /* 2 — die Gruppe */
     await until(host, 'back on the page', "document.querySelector('[data-play-group]') && !document.querySelector('.wk-fullframe')");
@@ -276,10 +276,35 @@ try {
     await new Promise((ok) => setTimeout(ok, 400));
     await shot(host, 'group-phone-lobby');
     check('the host on a phone: nothing over the edge, the controls visible', [await over(host), await host.evaluate("document.querySelector('[data-group-cmd=\"start\"]').getBoundingClientRect().bottom <= innerHeight")], [false, true]);
+    /* 4b — 2026-12-23: Ala's phone is gone; the host opens a QR only for her, a new device scans it and plays on as Ala. */
+    await host.evaluate("[...document.querySelectorAll('.cg-quiz-control button')].find((b) => /People/.test(b.innerText))?.click()");
+    await until(host, 'the people', "document.querySelector('[data-contest-rejoin]')");
+    await click(host, '[data-contest-rejoin]');
+    await until(host, 'the QR for Ala', "document.querySelector('[data-contest-rejoin-qr]')");
+    const back = await attr(host, '[data-contest-rejoin-qr]', 'data-contest-rejoin-qr');
+    await shot(host, 'rejoin-dialog');
+    const third = await browser.newPage({ width: 400, height: 800, mobile: true });
+    pages.push(third);
+    /* Its own address = its own storage: a device that never saw this game. */
+    await third.navigate(back.replace('127.0.0.1', '[::1]'));
+    check('rejoin: the new device is Ala at once, without a form', await until(third, 'the lobby as Ala', "document.querySelector('[data-contest-play=\"lobby\"]') && /Ala/.test(document.body.innerText) && !document.querySelector('[data-contest-name]')", 20000), true);
+    check('rejoin: the host sees that Ala is back; she is still one person, the device under her name', [await until(host, 'back', "document.querySelector('[data-contest-rejoin-dialog=\"back\"]')"), await host.evaluate("/People \\(1\\)/.test(document.querySelector('.cg-quiz-control').innerText) && /Ala plays as Ala/.test(document.body.innerText)")], [true, true]);
+    await shot(host, 'rejoin-back');
+    const fourth = await browser.newPage({ width: 400, height: 800, mobile: true });
+    pages.push(fourth);
+    await fourth.navigate(back);
+    check('rejoin: the same QR a second time is refused — the name form with a note', await until(fourth, 'refused', "document.querySelector('[data-contest-rejoin-lost]') && document.querySelector('[data-contest-name]')", 20000), true);
+    await shot(fourth, 'rejoin-lost');
+    await host.evaluate("[...document.querySelectorAll('[role=dialog] button')].find((b) => /^Close$/.test(b.innerText.trim()))?.click()");
+    await host.evaluate("[...document.querySelectorAll('.cg-quiz-control button')].find((b) => /Screen/.test(b.innerText))?.click()");
     await click(host, '[data-group-cmd="start"]');
     await until(guest, 'question on the phone', "document.querySelector('[data-contest-q=\"0\"] button')", 25000);
     check('the question on the phone of the host: nothing over the edge', await over(host), false);
+    await until(third, 'the question on the new device', "document.querySelector('[data-contest-q=\"0\"] button')", 15000);
+    await clickText(third, '[data-contest-q="0"]', '4');
+    check('rejoin: the answer of the new device counts for Ala', await until(host, 'answered', "/1 of 1/.test(document.querySelector('.cg-quiz-screen')?.innerText ?? '') || document.querySelector('[data-group-play=\"reveal\"]')", 15000), true);
     await shot(host, 'group-phone-question');
+
     await click(host, '[data-contest-pause]');
     await until(host, 'the pause', "document.querySelector('[data-contest-resume]')");
     await shot(host, 'group-phone-pause');
@@ -289,7 +314,7 @@ try {
     await click(host, '[data-group-cmd="end"]');
     await yes(host);
     check('finished early: the result on the screen and on the phone', [await until(host, 'finished', "document.querySelector('[data-group-play=\"finished\"]')"), await until(guest, 'finished on the phone', "/is over/.test(document.body.innerText)")], [true, true]);
-    check('the end on the phone of the host: nothing over the edge, nothing over the way out', [await over(host), await host.evaluate("(() => { const r = [...document.querySelectorAll('.wk-fullframe button')].filter((b) => b.closest('.cg-quiz-group') === null).pop().getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.cg-quiz-group') === null; })()")], [false, true]);
+    check('the end on the phone of the host: nothing over the edge, nothing over the way out', [await over(host), await host.evaluate("(() => { const r = document.querySelector('[data-stage-back]').getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.cg-quiz-group') === null; })()")], [false, true]);
     await shot(host, 'group-phone-end');
     await shot(guest, 'guest-end');
     await click(host, '[data-group-end]');

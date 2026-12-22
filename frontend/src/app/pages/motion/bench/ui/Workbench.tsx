@@ -283,8 +283,19 @@ function ObjectPane({ bench, object, slot, headerSlot }: { readonly bench: Bench
   const hand: HandOnObject | null = held === null ? null : { tool: held.tool, takes: held.tool.on, group: held.group };
   const selected = useMemo(() => bench.selection.filter((a: Address) => a.object === object.id), [bench.selection, object.id]);
   const zoomWord = t(`bench.zoom.level${view.zoom}`);
+  /*
+   * The name stays readable (at least 9 rem) next to its buttons: a header without room leaves the dots between − and + out; one with
+   * still less room has ONE zoom button that steps through the three levels (the level is said in its label).
+   */
+  const [headRef, headSize] = useSize<HTMLDivElement>();
+  const rem = 16;
+  const buttons = (object.runs ? 1 : 0) + (slot === 0 ? 2 : 1) + 2;
+  const free = headSize.width - rem - buttons * 3 * rem;
+  const cycle = headSize.width > 0 && free < 9 * rem;
+  const dotless = headSize.width > 0 && free < 11.25 * rem;
+  const dots = <span className="bn-zoom-dots" aria-hidden="true">{[0, 1, 2].map((z) => <span key={z} className={`bn-zoom-dot${z <= view.zoom ? ' is-on' : ''}`} />)}</span>;
   const header = (
-    <div className="bn-head" data-bn-head={object.id}>
+    <div ref={headRef} className={`bn-head${dotless ? ' is-dotless' : ''}`} data-bn-head={object.id}>
       <button type="button" className="bn-name" onClick={() => bench.openPanel(bench.panel?.kind === 'shelf' ? null : { kind: 'shelf', slot })}
         aria-expanded={bench.panel?.kind === 'shelf'} aria-label={t('bench.shelf.of', { name: object.name })} data-bn-name={object.id}>
         <span className="bn-name-word">{object.name}</span><Icon name="chevron" />
@@ -301,22 +312,30 @@ function ObjectPane({ bench, object, slot, headerSlot }: { readonly bench: Bench
           <button type="button" className="bn-icon" disabled={!bench.canRedo} onClick={bench.redo} aria-label={t('bench.redo')} title={t('bench.redo')} aria-keyshortcuts="Control+Y" data-bn-redo=""><Icon name="redo" /></button>
         </>
       )}
-      <span className="bn-zoom" role="group" aria-label={t('bench.zoom.label', { level: zoomWord })} data-bn-zoom={view.zoom}>
-        <button type="button" className="bn-icon" disabled={view.zoom === 0} onClick={() => bench.zoom(object.id, -1)} aria-label={t('bench.zoom.out')} title={t('bench.zoom.out')} data-bn-zoom-out=""><Icon name="minus" /></button>
-        <span className="bn-zoom-dots" aria-hidden="true">{[0, 1, 2].map((z) => <span key={z} className={`bn-zoom-dot${z <= view.zoom ? ' is-on' : ''}`} />)}</span>
-        <button type="button" className="bn-icon" disabled={view.zoom === 2} onClick={() => bench.zoom(object.id, 1)} aria-label={t('bench.zoom.in')} title={t('bench.zoom.in')} data-bn-zoom-in=""><Icon name="plus" /></button>
-      </span>
+      {cycle ? (
+        <button type="button" className="bn-icon bn-zoom-cycle" onClick={() => bench.setZoom(object.id, ((view.zoom + 1) % 3) as 0 | 1 | 2)}
+          aria-label={t('bench.zoom.label', { level: zoomWord })} title={t('bench.zoom.label', { level: zoomWord })} data-bn-zoom={view.zoom} data-bn-zoom-cycle="">{dots}</button>
+      ) : (
+        <span className="bn-zoom" role="group" aria-label={t('bench.zoom.label', { level: zoomWord })} data-bn-zoom={view.zoom}>
+          <button type="button" className="bn-icon" disabled={view.zoom === 0} onClick={() => bench.zoom(object.id, -1)} aria-label={t('bench.zoom.out')} title={t('bench.zoom.out')} data-bn-zoom-out=""><Icon name="minus" /></button>
+          {dots}
+          <button type="button" className="bn-icon" disabled={view.zoom === 2} onClick={() => bench.zoom(object.id, 1)} aria-label={t('bench.zoom.in')} title={t('bench.zoom.in')} data-bn-zoom-in=""><Icon name="plus" /></button>
+        </span>
+      )}
       {slot === 1 && <button type="button" className="bn-icon" onClick={bench.closeSecond} aria-label={t('bench.shelf.putBack', { name: object.name })} title={t('bench.shelf.putBack', { name: object.name })} data-bn-close-second=""><Icon name="x" /></button>}
     </div>
   );
   const View = object.View;
+  const setZoom = bench.setZoom;
+  const onZoom = useCallback((level: 0 | 1 | 2) => setZoom(object.id, level), [setZoom, object.id]);
   return (
     <div className="bn-object" data-bn-object={object.id}>
       {headerSlot !== null ? createPortal(header, headerSlot) : header}
       <div ref={areaRef} className="bn-area" data-bn-area={object.id}>
         {size.width > 0 && (
           <View object={object} view={view} hand={hand} selected={selected} locked={false}
-            onApply={bench.onApply} onSelect={bench.onSelect} onSecond={bench.onSecond} onFollow={bench.onFollow} onDirect={bench.onDirect} size={size} />
+            onApply={bench.onApply} onSelect={bench.onSelect} onSecond={bench.onSecond} onFollow={bench.onFollow} onDirect={bench.onDirect} onAsk={bench.onAsk}
+            onZoom={onZoom} size={size} />
         )}
       </div>
     </div>

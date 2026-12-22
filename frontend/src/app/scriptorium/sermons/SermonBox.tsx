@@ -4,7 +4,7 @@ import { useT } from '../../core/i18n';
 import type { OpenLibrary } from '../../library/library';
 import { ids } from '../../library/libraryKinds';
 import type { Entry, LibraryStore } from '../../library/libraryStore';
-import { sermonsPath } from './modes';
+import { sermonPath, sermonsPath } from './modes';
 import { uncheckedIn } from './publish';
 import { audienceLabel, isSermon, kindLabel, sermonOf } from './sermonModel';
 
@@ -20,7 +20,7 @@ export function SermonBox({ store, library, entry }: { store: LibraryStore; libr
       <h2 className="wk-h2">{t('sermons.box.title')}</h2>
       <p className="lib-meta">{[...s.kinds.map(kindLabel), ...s.audience.map(audienceLabel), ...s.topics].join(' · ') || t('sermons.missing.kinds')}</p>
       {uncheckedIn(s) > 0 && <p><span className="sm-proposal">{t('sermons.proposal.count', { count: uncheckedIn(s) })}</span></p>}
-      <p><a className="wk-link" href={at('describe')}>{t('sermons.modes.describe')}</a> · <a className="wk-link" href={at('publish')}>{t('sermons.modes.publish')}</a></p>
+      <p><a className="wk-link" href={sermonPath(library.libraryId, text.id)}>{t('sermonPage.box.open')}</a> · <a className="wk-link" href={at('describe')}>{t('sermons.modes.describe')}</a> · <a className="wk-link" href={at('publish')}>{t('sermons.modes.publish')}</a></p>
     </section>
   );
 }

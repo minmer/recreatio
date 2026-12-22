@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef } from 'react';
 
-import type { Address, BenchMember, BenchObject, BenchView, ObjectViewProps, Step, StepName } from '../../../src/app/pages/motion/bench/benchTypes';
+import type { Address, BenchGroup, BenchMember, BenchObject, BenchView, ObjectViewProps, Step, StepName } from '../../../src/app/pages/motion/bench/benchTypes';
 
 type Names = Readonly<Record<string, readonly Address[] | number | string>>;
 const addrs = (v: unknown): Address[] => (Array.isArray(v) ? (v as Address[]) : []);
@@ -33,6 +33,9 @@ export class DemoText extends Base implements BenchObject {
   links: Link[] = [];
   notes: Record<string, string> = {};
   n = 0;
+  /** Groups the author prepared (the frame seeds its registry with them). */
+  preparedGroups: BenchGroup[] = [];
+  prepared(): readonly BenchGroup[] { return this.preparedGroups; }
   constructor(readonly id: string, readonly name: string, paragraphs: readonly string[], readonly markOptions: readonly string[], readonly linkWords: { id: string; label: string }[], readonly layerWords: { id: string; label: string }[]) {
     super();
     this.tokens = [];
@@ -128,7 +131,7 @@ export class DemoText extends Base implements BenchObject {
   readonly View = (p: ObjectViewProps) => <TextView {...p} />;
 }
 
-function TextView({ object, view, hand, selected, onApply, onSelect, onFollow, size }: ObjectViewProps) {
+function TextView({ object, view, hand, selected, onApply, onSelect, onFollow, onZoom, size }: ObjectViewProps) {
   const o = object as DemoText;
   const box = useRef<HTMLDivElement | null>(null);
   const fontPx = [15, 18, 23][view.zoom] ?? 18;
@@ -143,7 +146,8 @@ function TextView({ object, view, hand, selected, onApply, onSelect, onFollow, s
   };
   const paras = o.paraStart.map((s, k) => [s, o.paraStart[k + 1] ?? o.tokens.length] as const);
   return (
-    <div ref={box} className="demo-text" data-demo={o.id} data-demo-w={size.width} data-demo-h={size.height}>
+    <div ref={box} className="demo-text" data-demo={o.id} data-demo-w={size.width} data-demo-h={size.height}
+      onWheel={(e) => { if (e.ctrlKey && onZoom !== undefined) onZoom((e.deltaY < 0 ? Math.min(2, view.zoom + 1) : Math.max(0, view.zoom - 1)) as 0 | 1 | 2); }}>
       {paras.map(([s, e], k) => (
         <p key={k} className="demo-p">
           <sup className="demo-n">{k + 1}</sup>
@@ -183,8 +187,11 @@ export class DemoBoard extends Base implements BenchObject {
   readonly runs = true;
   parts: Part[] = [];
   groups: Record<string, string> = {};
-  running = false;
+  running_ = false;
+  timer: ReturnType<typeof setTimeout> | null = null;
   n = 0;
+  /** It runs for 400 ms and then stops by itself (the header must show ▶ again). */
+  running() { return this.running_; }
   constructor(readonly id: string, readonly name: string, readonly kinds: { id: string; label: string; count: number }[], readonly partOptions: readonly string[], readonly slots = 12) { super(); }
   part(id: string) { return this.parts.find((p) => p.id === id); }
   perform(step: Step, names: Names): boolean {
@@ -199,8 +206,24 @@ export class DemoBoard extends Base implements BenchObject {
     }
     if ('remove' in step) { const ids = addrs(names[step.remove]).map((a) => (a.at as { part?: string }).part); this.parts = this.parts.filter((p) => !ids.includes(p.id)); this.tell(); return true; }
     if ('mark' in step) { for (const a of addrs(names[step.mark])) { const id = (a.at as { part?: string }).part; if (id) this.groups[id] = String(names[step.in]); } this.tell(); return true; }
-    if ('run' in step) { this.running = step.run === 'start'; this.tell(); return true; }
-    if ('write' in step || 'set' in step || 'connect' in step) return true;
+    if ('run' in step) {
+      if (this.timer !== null) clearTimeout(this.timer);
+      this.running_ = step.run === 'start';
+      if (this.running_) this.timer = setTimeout(() => { this.running_ = false; this.timer = null; this.tell(); }, 400);
+      this.tell(); return true;
+    }
+    if ('set' in step) {
+      let any = false;
+      for (const [key, source] of Object.entries(step.set)) {
+        const [who, field] = key.includes('.') ? key.split('.') : ['a', key];
+        const v = Number(names[source as string] ?? source);
+        if (field !== 'value' || !Number.isFinite(v)) continue;
+        for (const a of addrs(names[who!])) { const p = this.part((a.at as { part?: string }).part ?? ''); if (p !== undefined) { p.value = v; any = true; } }
+      }
+      if (any) this.tell();
+      return any;
+    }
+    if ('write' in step || 'connect' in step) return true;
     return false;
   }
   left(kind: string) { return (this.kinds.find((k) => k.id === kind)?.count ?? 0) - this.parts.filter((p) => p.kind === kind).length; }
@@ -230,7 +253,7 @@ function BoardView({ object, view, hand, selected, onApply, onSelect }: ObjectVi
   const sel = new Set(selected.map((a) => (a.at as { part?: string }).part));
   const cols = view.zoom === 0 ? 6 : view.zoom === 1 ? 4 : 3;
   return (
-    <div className={`demo-board is-cols-${cols}${o.running ? ' is-running' : ''}`} data-demo={o.id}>
+    <div className={`demo-board is-cols-${cols}${o.running() ? ' is-running' : ''}`} data-demo={o.id}>
       {Array.from({ length: o.slots }, (_, slot) => {
         const p = o.parts.find((x) => x.slot === slot);
         const g = p === undefined ? undefined : view.groups.find((x) => x.id === o.groups[p.id]);

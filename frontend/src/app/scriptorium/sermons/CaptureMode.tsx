@@ -4,6 +4,8 @@
  * in „Opis" — von Hand oder mit dem Polecenie für die eigene KI.
  *
  * Erst die Dateien (im Browser versiegelt), dann ALLE Kazania in einem Zapis; misslingt er, gehen die Dateien wieder weg.
+ *
+ * 2026-12-23 — above it: a whole folder of recordings to the deliveries that exist (`home/FolderUpload.tsx`).
  */
 
 import { useRef, useState } from 'react';
@@ -26,6 +28,7 @@ import { placeInputs, slotsOf } from './structure';
 import { transcriptFrom } from './transcript';
 import { TagsInput } from '../../ui/TagsInput';
 import type { SermonDesk } from './useSermonDesk';
+import { FolderUpload } from './home/FolderUpload';
 
 interface Row {
   readonly id: string;
@@ -133,6 +136,8 @@ export function CaptureMode({ desk }: { desk: SermonDesk }) {
 
   return (
     <div className="sm-capture">
+      {/* 2026-12-23 — a whole folder of cut recordings, each to the delivery of its date and time. */}
+      <FolderUpload desk={desk} onUnmatched={(files) => void take(files)} />
       <div className={over ? 'sm-drop is-over' : 'sm-drop'} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); void take([...e.dataTransfer.files]); }}>
         <p>{t('sermons.capture.drop')}</p>

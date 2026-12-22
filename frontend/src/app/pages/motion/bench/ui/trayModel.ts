@@ -124,7 +124,7 @@ function eachEntries(each: EachKind, category: string, key: string, c: TrayConte
   });
   switch (each) {
     case 'groups':
-      return c.groups.map((g) => entry(g.id, g.name, 'group', c.kits.marks.get(g.kind)?.takes ?? [], { group: g }));
+      return c.groups.map((g) => entry(g.id, g.name, 'group', takesOf(c.kits, g.kind), { group: g }));
     case 'linkKinds':
       return uniq(c.objects.flatMap((o) => o.linkKinds()), (k) => k.id).map((k) => entry(k.id, k.label, 'link', [], {}));
     case 'layers':
@@ -149,8 +149,14 @@ export function allTools(cats: readonly ToolCategory[], c: TrayContext): TrayEnt
   return out;
 }
 
+/**
+ * What a group's tool takes: its kind of mark's `takes`; a group whose kind no kit knows (a group the author prepared in an object's
+ * own kit) takes what the first kind of mark of the bench takes.
+ */
+export const takesOf = (kits: Pick<BenchKitSet, 'marks'>, kind: string): readonly string[] => (kits.marks.get(kind) ?? kits.marks.values().next().value)?.takes ?? [];
+
 /** Folded for the search: case and diacritics do not matter. */
-export const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/ł/g, 'l');
+export const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\u0142/g, 'l');
 
 export function searchEntries(list: readonly TrayEntry[], query: string): TrayEntry[] {
   const q = fold(query.trim());

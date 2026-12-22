@@ -203,3 +203,14 @@ textarea.sm-transcript-area { width: 100%; box-sizing: border-box; font: inherit
 .sm-move small { color: var(--wk-muted); font-size: var(--wk-text-xs); }
 .sm-move:hover { border-color: var(--wk-accent); }
 .sm-move:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 1px; }
+
+/* -- 2026-12-23: the whole archive in the Lektorium — a picture of its own on a row, the picture card of a series -------------- */
+.sm-row.has-thumb { grid-template-columns: 3.5rem minmax(0, 1fr); column-gap: var(--wk-space-3); }
+.sm-row.has-thumb > :not(.sa-row-thumb) { grid-column: 2; }
+.sa-row-thumb { grid-column: 1; grid-row: 1 / span 4; align-self: start; width: 3.5rem; overflow: hidden; border-radius: var(--wk-radius-xs); }
+.sm-row .sa-fiction { font-size: var(--wk-text-xs); }
+.sm-row .sa-adapted { vertical-align: baseline; }
+.sm-series.has-picture { display: grid; gap: var(--wk-space-2); }
+.sa-series-picture { min-width: 0; max-width: 40rem; overflow: hidden; border-radius: var(--wk-radius-sm); }
+.sm-series.has-picture .sm-group-title { color: var(--accent-light, inherit); }
+:root[data-mode="dark"] .sm-series.has-picture .sm-group-title { color: var(--accent-dark, inherit); }

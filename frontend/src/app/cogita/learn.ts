@@ -1517,10 +1517,11 @@ export class Learner {
   /**
    * 2026-12-18 (world model, `worldmap/model/`) — its stored values: `~rank.`, `~self.`, `~attack.`, `~streak.` keys (the `write` of
    * rankStep / selfRatingWrite / result / streakStep). Any other key is left out; like `keepPlaced`, numbers only, never below 0.
+   * 2026-12-22 — and `~labstage.`: the building stage a laboratory reached (kept so a stage never falls back on another device).
    */
   async keepModelValues(changes: Readonly<Record<string, number>>): Promise<void> {
     const out: Record<string, number> = {};
-    for (const [k, v] of Object.entries(changes)) if (Number.isFinite(v) && ['~rank.', '~self.', '~attack.', '~streak.'].some((p) => k.startsWith(p))) out[k] = Math.max(0, v);
+    for (const [k, v] of Object.entries(changes)) if (Number.isFinite(v) && ['~rank.', '~self.', '~attack.', '~streak.', '~labstage.'].some((p) => k.startsWith(p))) out[k] = Math.max(0, v);
     if (Object.keys(out).length > 0) await this.change(out);
   }
 

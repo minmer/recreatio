@@ -15,11 +15,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
 import { setSessionState, stripCard, type Credentials } from '../live';
-import { grantKey, postHost } from './contestApi';
+import { grantKey, postHost, rejoinHash } from './contestApi';
 import { serverNow } from './clock';
 import { FINAL_WAIT, holdOf, owing, settleLate, settleNow, withSettled } from './contestNet';
 import {
-  activeEntrants, afterReveal, autoDecision, CALL_WAIT, callDecision, commandDecision, leadTime, liveDevices, memberAliases, pausedBetween, raceEnd, rank, revealGrace, roundDeadlineOf, rttsOf, scoreLive, scoreRace, tallyOf,
+  activeEntrants, afterReveal, autoDecision, CALL_WAIT, callDecision, commandDecision, leadTime, liveDevices, memberAliases, openRejoin, rejoinCandidates, pausedBetween, raceEnd, rank, revealGrace, roundDeadlineOf, rttsOf, scoreLive, scoreRace, tallyOf,
   type ContestState, type Decision
 } from './contestModel';
 
@@ -259,6 +259,24 @@ export function useDecider({ sessionId, state, deck, byKey, ready, key, epoch, t
     const merges = memberAliases(state).filter((m) => !done.current.has(`alias:${m.from}`));
     if (merges.length > 0) {
       void once(`aliases:${merges.map((m) => m.from).join(',')}`, () => send(merges.map((m) => ({ kind: 'alias', plain: { from: m.from, to: m.to } }))), merges.map((m) => `alias:${m.from}`));
+      return;
+    }
+
+    /* 1c. 2026-12-23 — mit dem QR zum Wiedereinstieg gekommen: stimmt sein Geheimnis zum offenen Angebot, spielt das Gerät für die Person weiter. */
+    const back = rejoinCandidates(state).filter((e) => !done.current.has(`rejoin:${e.id}`));
+    if (back.length > 0) {
+      void once(`rejoins:${back.map((e) => e.id).join(',')}`, async () => {
+        const list: { kind: string; plain: Record<string, unknown> }[] = [];
+        const taken = new Set<string>();
+        for (const e of back) {
+          const hash = await rejoinHash(e.rejoin!);
+          const offer = [...state.rejoins.values()].find((o) => o.hash === hash);
+          if (offer === undefined || taken.has(hash) || offer.participant === e.id || openRejoin(state, offer.participant, now) === null) continue;
+          taken.add(hash);
+          list.push({ kind: 'alias', plain: { from: e.id, to: offer.participant, rejoin: hash } });
+        }
+        if (list.length > 0) await send(list);
+      }, back.map((e) => `rejoin:${e.id}`));
       return;
     }
 

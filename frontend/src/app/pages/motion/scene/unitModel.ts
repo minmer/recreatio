@@ -28,6 +28,7 @@
 
 import { appLang } from '../../../core/i18n';
 import { isObject, record } from '../../../core/jsonKit';
+import { readThingLook, type ThingLook } from './sceneLook';
 
 export const UNIT_LIMITS = {
   kits: 8, domains: 6, constants: 40, functions: 40, curves: 24, points: 200, models: 40, branches: 4, unknowns: 12, equations: 16,
@@ -203,6 +204,8 @@ export interface ThingScene {
   readonly fields: Readonly<Record<string, ThingField>>;
   /** With `"lock": true`: the part stays as it is — and connections may be docked to it all the same. */
   readonly connect: boolean;
+  /** 2026-12-23 — its words per zoom level, a second line, a picture (`sceneLook.ts`) — absent: as before. */
+  readonly look?: ThingLook | null;
 }
 
 export interface ThingField {
@@ -475,5 +478,7 @@ export function readThingScene(one: Record<string, unknown>): ThingScene | null 
   const accept = acceptOf(one.accept);
   const check = exprText(one.check);
   const connect = one.connect === true;
-  return !tray && !connect && place === null && accept === null && check === null && Object.keys(fields).length === 0 ? null : { tray, place, accept, check, fields, connect };
+  const look = readThingLook(one);
+  if (!tray && !connect && place === null && accept === null && check === null && Object.keys(fields).length === 0 && look === null) return null;
+  return { tray, place, accept, check, fields, connect, ...(look === null ? {} : { look }) };
 }

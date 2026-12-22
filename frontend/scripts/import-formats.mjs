@@ -58,6 +58,8 @@ async function appTexts() {
       `export { sourceTextDescription } from '${app}library/sourceText';`,
       `export { courseDescription, formDescription } from '${app}cogita/json';`,
       `export { scriptoriumDescription } from '${app}scriptorium/scriptoriumJson';`,
+      /* 2026-12-23 — the archive chapter (all kinds of texts, blocks, board, strands, omissions, stations, the ZIP package). */
+      `export { archiveFormatGuide } from '${app}scriptorium/sermons/archiveFormat';`,
       `export { knowledgeSectionDescription } from '${app}scriptorium/work/combinedImport';`,
       `export { pageDescription } from '${app}pages/pageJsonText';`,
       `export { areaDescription } from '${app}areas/areaJsonText';`,
@@ -108,7 +110,10 @@ async function appTexts() {
       knowledge: m.courseDescription(),
       forms: m.formDescription(),
       /* 2026-12-06 (C49) — dazu der Abschnitt `knowledge`: ein Dokument für beide Teile eines Werks (`work/combinedImport.ts`). */
-      scriptorium: `${m.scriptoriumDescription()}
+      /* 2026-12-23 — and the archive chapter, unless the app's own description already carries it. */
+      scriptorium: `${m.scriptoriumDescription()}${m.scriptoriumDescription().includes(m.archiveFormatGuide()) ? '' : `
+
+${m.archiveFormatGuide()}`}
 
 ${m.knowledgeSectionDescription()}`,
       page: m.pageDescription(),

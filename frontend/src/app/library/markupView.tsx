@@ -14,7 +14,7 @@ import { blocksKeyOf, blocksOf, THESIS_LIMIT } from './blocks';
 import { aboutLine, isAnswered, statementOf, statementRole } from './statement';
 import { citeSegs, newCiteState, originOf, refLabel, workBehind, type CiteState, type Seg } from './libraryCite';
 import { isSource, isWithheld, ownTitle, refTarget, str, type LibEntry, type Lookup } from './libraryKinds';
-import { isTextColor, markdownNotesAcross, parseInline, parseMarkup, unreadable, walkBlocks, walkInline, type Block, type Inline } from './libraryMarkup';
+import { isTextColor, markdownNotesAcross, parseInline, parseMarkup, unreadable, walkBlocks, walkInline, type Block, type Inline, type MarkupAttrs } from './libraryMarkup';
 import { later } from '../ui/later';
 import { Glue, glue, Tex } from '../ui/tex/Tex';
 import { texPieces } from '../core/tex';
@@ -421,17 +421,48 @@ export function QuoteBody({ text }: { text: string }) {
   );
 }
 
+/** 2026-12-23 — markup attributes as `data-*` (only plain names; values are text). */
+const dataAttrs = (attrs: MarkupAttrs | undefined): Record<string, string> =>
+  attrs === undefined ? {} : Object.fromEntries(Object.entries(attrs).filter(([k]) => /^[a-z][a-z0-9-]{0,30}$/.test(k)).map(([k, v]) => [`data-${k}`, v]));
+
+/**
+ * 2026-12-23 — AN OMITTED PASSAGE (`::: pominięte {źródło="@…" powód="…"}`): a quiet box „Pominięte" with what was left out,
+ * why, and where it comes from. The same for the author and for readers: inside stands only a description, never the text.
+ */
+function Omitted({ block: b, look, notes, prefix, path }: { block: Extract<Block, { t: 'omitted' }>; look: Lookup; notes: Notes | null; prefix: string; path: ReadonlySet<string> }) {
+  const t = useT();
+  const target = b.source === '' ? undefined : refTarget(look, b.source);
+  const work = workBehind(target, look);
+  const source = b.source === '' ? (b.sourceText === '' ? null : <span className="lib-ref">{b.sourceText}</span>)
+    : target !== undefined && !isSource(target) ? <OwnRef token={b.source} look={look} />
+    : <><span className={target === undefined ? 'lib-ref is-unreadable' : 'lib-ref'}>{target === undefined ? unreadable() : refLabel(target.id, '', look)}</span>{work !== undefined && <TextJump look={look} workId={work.id} locator="" />}</>;
+  return (
+    <aside className="lib-omitted" data-markup-omitted="">
+      <p className="lib-omitted-head">
+        <span className="lib-omitted-label">{t('sermonArchive.omitted.label')}</span>
+        {b.reason !== '' && <span className="lib-omitted-reason">{t('sermonArchive.omitted.reason', { reason: b.reason })}</span>}
+      </p>
+      {b.c.length > 0 && <div className="lib-omitted-body"><Blocks blocks={b.c} look={look} notes={notes} prefix={prefix} path={path} /></div>}
+      {source !== null && <p className="lib-omitted-source">{t('sermonArchive.omitted.source')} {source}</p>}
+    </aside>
+  );
+}
+
 export function Blocks({ blocks, look, notes, prefix, path = new Set() }: { blocks: readonly Block[]; look: Lookup; notes: Notes | null; prefix: string; path?: ReadonlySet<string> }) {
   const t = useT();
   return (
     <>
       {blocks.map((b, i) => {
         switch (b.t) {
-          case 'p': return <p key={i}><Inlines list={b.c} notes={notes} prefix={prefix} look={look} /></p>;
+          /* 2026-12-23 — `{point=z3}` / `{strand=…}` are not words: they stay as data attributes (the Artykuł view, strands). */
+          case 'p': return b.c.length === 0 && b.attrs !== undefined
+            ? <span key={i} className="lib-attr-mark" {...dataAttrs(b.attrs)} />
+            : <p key={i} {...dataAttrs(b.attrs)}><Inlines list={b.c} notes={notes} prefix={prefix} look={look} /></p>;
           case 'h': {
             const H = b.level === 2 ? 'h3' : b.level === 3 ? 'h4' : 'h5';
-            return <H key={i} className="lib-h"><Inlines list={b.c} notes={notes} prefix={prefix} look={look} /></H>;
+            return <H key={i} className="lib-h" {...dataAttrs(b.attrs)}><Inlines list={b.c} notes={notes} prefix={prefix} look={look} /></H>;
           }
+          case 'omitted': return <Omitted key={i} block={b} look={look} notes={notes} prefix={prefix} path={path} />;
           case 'quote': {
             /* 2026-11-05 — die letzte Zeile eines Zitats, die mit „—" beginnt, ist sein Autor: abgesetzt unter dem Zitat. */
             /* Zwei `>`-Zeilen ergeben einen Absatz mit Zeilenumbruch: der Autor ist, was nach dem letzten Umbruch kommt (oder ein eigener letzter Absatz). */

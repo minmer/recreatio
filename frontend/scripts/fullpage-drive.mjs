@@ -172,12 +172,13 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const STATE = (width) => `(() => {
   const root = document.getElementById('root');
   const side = document.querySelector('[data-probe-side]').getBoundingClientRect();
-  const what = (el) => !el ? 'nothing' : el.closest('[data-probe-side]') ? 'sidebar' : el.closest('[data-app-head]') ? 'app-bar' : el.closest('.cg-stage, .wk-fullframe') ? 'full' : 'other';
-  const full = document.querySelector('.cg-stage, .wk-fullframe');
+  const what = (el) => !el ? 'nothing' : el.closest('[data-probe-side]') ? 'sidebar' : el.closest('[data-app-head]') ? 'app-bar' : el.closest('[data-stage-root], .cg-stage, .wk-fullframe') ? 'full' : 'other';
+  /* 2026-12-22 (order C.2/C.3) — the one stage is the frame of every full-screen place. */
+  const full = document.querySelector('[data-stage-root]:not([hidden])');
   const r = full ? full.getBoundingClientRect() : null;
   return JSON.stringify({
     side: side.width > 0 ? what(document.elementFromPoint(side.left + 20, side.top + 150)) : 'none', top: what(document.elementFromPoint(${width} - 30, 8)),
-    full: r === null ? null : [Math.round(r.width), Math.round(r.height)], inBody: full === null ? null : full.parentElement.parentElement === document.body && !root.contains(full),
+    full: r === null ? null : [Math.round(r.width), Math.round(r.height)], inBody: full === null ? null : full.parentElement.parentElement === document.body && !root.contains(full) && full.querySelector('.cg-stage, .wk-fullframe') !== null,
     inert: root.hasAttribute('inert'), hidden: root.getAttribute('aria-hidden'), visibility: getComputedStyle(root).visibility
   });
 })()`;
@@ -350,7 +351,7 @@ try {
     await wait(1200);
     check(`${name}: another way from the list — still only the stage`, await state(), open);
     await shot('stage-episode');
-    await page.evaluate(`document.querySelector('[data-stage-leave]').click()`);
+    await page.evaluate(`document.querySelector('[data-stage-back]').click()`);
     await wait(1000);
     check(`${name}: ‹ — back to the page, the app as before`, await state(), closed);
     check(`${name}: the way left open shows as a small chip`, await ev(`JSON.stringify((() => { const d = document.querySelector('[data-way-dock]'); return d === null ? null : Math.round(d.getBoundingClientRect().height) <= 48; })())`), true);
@@ -361,7 +362,7 @@ try {
     await wait(1400);
     check(`${name}: after a reload — no introduction again, the list as chosen, the LAST opened phase open (this device, no account)`,
       [await ev(`JSON.stringify(document.querySelector('.cg-stage [data-wsp-intro]') !== null)`), await ev(`JSON.stringify(document.querySelector('.cg-stage [data-wsp-view]')?.getAttribute('data-wsp-view') ?? null)`), await ev(OPEN_FOLDS)], [false, 'list', ['phase:p2']]);
-    await page.evaluate(`document.querySelector('[data-stage-x]').click()`);
+    await page.evaluate(`document.querySelector('[data-stage-back]').click()`);
     await wait(800);
 
     /* 8 — der Arbeitsraum im Fluss einer Seite */

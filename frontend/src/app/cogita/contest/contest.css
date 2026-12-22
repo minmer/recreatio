@@ -791,3 +791,9 @@
 .ct-award-people { list-style: none; margin: var(--wk-space-1) 0 0; padding: 0; display: grid; gap: 0.25rem; width: 100%; max-height: 9rem; overflow-y: auto; }
 .ct-award-people > li { padding: 0.25rem 0.6rem; border-radius: var(--wk-radius); background: var(--ct-surface-2); font-weight: 600; overflow-wrap: anywhere; }
 .ct-award-people > li.is-me { outline: 2px solid var(--ct-accent); }
+/* 2026-12-23 — der QR zum Wiedereinstieg einer Person (RejoinQr.tsx). */
+.cg-ct-rejoin { display: grid; gap: var(--wk-space-3); justify-items: center; text-align: center; }
+.cg-ct-rejoin-qr { background: #fff; padding: var(--wk-space-2); border-radius: var(--wk-radius); }
+.cg-ct-rejoin-back { font-size: var(--wk-text-lg); }
+.cg-ct-rejoin-btn { white-space: nowrap; }
+.cg-ct-rejoin-btn .wk-icon { width: 1em; height: 1em; }

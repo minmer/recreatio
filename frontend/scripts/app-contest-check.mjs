@@ -577,6 +577,37 @@ try {
     const kicked = M.readContest([...evs.slice(0, 3), ev('kick', 3, { participant: 'ea' }), { ...join_('ea2', 4, 'Ala'), author: 'p-ala' }]);
     assert.deepEqual(M.memberAliases(kicked), [], 'not into a removed person');
   });
+  check('rejoin QR (2026-12-23): the newest offer per person counts, once, for 30 minutes; only a device with a secret is a candidate', () => {
+    seq = 0;
+    const H1 = 'h'.repeat(43), H2 = 'g'.repeat(43);
+    const evs = [
+      ev('config', 0, null, config(rules())),
+      join_('ea', 1, 'Ala'), join_('eb', 2, 'Bob'),
+      ev('rejoin', 10_000, { participant: 'ea', hash: H1 }, { name: 'Ala' }),
+      ev('rejoin', 11_000, { participant: 'ea', hash: H2 }, { name: 'Ala' }),
+      ev('rejoin', 11_500, { participant: 'eb', hash: 'short' }, { name: 'Bob' }),
+      ev('join', 12_000, { participant: 'ea2', publicKey: 'pk', hasKey: true }, { name: 'Ala', rejoin: 'secret' }),
+      ev('join', 12_100, { participant: 'ex', publicKey: 'pk', hasKey: true }, { name: 'Gość' })
+    ];
+    const s = M.readContest(evs);
+    assert.equal(M.openRejoin(s, 'ea', 12_000)?.hash, H2, 'the newest offer');
+    assert.equal(M.rejoinByHash(s, H1, 12_000), null, 'the older QR no longer works');
+    assert.equal(M.openRejoin(s, 'eb', 12_000), null, 'a hash too short is no offer');
+    assert.equal(M.openRejoin(s, 'ea', 11_000 + M.REJOIN_FOR + 1), null, 'too old');
+    assert.deepEqual(M.rejoinCandidates(s).map((e) => e.id), ['ea2'], 'only the device that brought a secret');
+    assert.equal(s.entrants.get('ea2').rejoin, 'secret');
+    assert.equal(s.entrants.get('ea2').name, 'Ala');
+    assert.equal(M.readContest([ev('rejoin', 10_000, { participant: 'ea', hash: H1 }, null)]).rejoins.get('ea').name, '', 'before its sealed part is opened: no name yet');
+    const used = M.readContest([...evs, ev('alias', 13_000, { from: 'ea2', to: 'ea', rejoin: H2 })]);
+    assert.equal(M.personOf(used, 'ea2'), 'ea', 'the new device plays for Ala');
+    assert.equal(M.openRejoin(used, 'ea', 13_000), null, 'used: once');
+    assert.equal(used.rejoins.get('ea').used, true);
+    assert.deepEqual(M.rejoinCandidates(used), [], 'merged: no longer a candidate');
+    const kicked = M.readContest([...evs, ev('kick', 12_500, { participant: 'ea' })]);
+    assert.equal(M.openRejoin(kicked, 'ea', 13_000), null, 'never for a removed person');
+    const separated = M.readContest([...evs, ev('alias', 13_000, { from: 'ea2', to: 'ea', rejoin: H2 }), ev('alias', 14_000, { from: 'ea2', to: 'ea2' })]);
+    assert.deepEqual(M.rejoinCandidates(separated), [], 'the host separated it: left alone');
+  });
   check('class: roster facts under the class person — joins, connected devices, answers right after the reveal, current question', () => {
     seq = 0;
     const evs = [

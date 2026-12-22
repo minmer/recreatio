@@ -7,6 +7,7 @@
 import { useT } from '../../core/i18n';
 import { Icon } from '../../ui/icons';
 import { holdOf } from './contestNet';
+import { RejoinButton } from './RejoinQr';
 import { activeEntrants, type ContestState } from './contestModel';
 
 type HostAct = (kind: 'pause' | 'resume' | 'hold', plain?: Record<string, unknown>) => Promise<void>;
@@ -36,13 +37,18 @@ export function PauseWait({ state: s, now, present }: { state: ContestState; now
   const t = useT();
   const hold = holdOf(s, now);
   if (hold === null || s.paused) return null;
-  const names = activeEntrants(s).filter((p) => hold.missing.includes(p.id)).map((p) => {
+  const missing = activeEntrants(s).filter((p) => hold.missing.includes(p.id));
+  const cut = (id: string) => (present.get(id) ?? Infinity) > 15_000;
+  const names = missing.map((p) => {
     const name = p.name || t('contest.someone');
-    return (present.get(p.id) ?? Infinity) > 15_000 ? t('contest.pause.noLink', { name }) : name;
+    return cut(p.id) ? t('contest.pause.noLink', { name }) : name;
   });
+  /* 2026-12-23 — wer keine Verbindung hat: gleich hier der QR, mit dem ein anderes Gerät für ihn weiterspielt. */
+  const lost = missing.filter((p) => cut(p.id));
   return (
     <p className={hold.long ? 'wk-warn' : 'wk-note'} role="status" data-contest-hold={`${hold.ready}/${hold.of}`}>
       {t('contest.pause.waiting', { ready: hold.ready, of: hold.of })}{names.length > 0 && <> {t('contest.pause.missing', { names: names.join(', ') })}</>}{hold.long && <> <strong>{t('contest.pause.ask')}</strong></>}
+      {lost.map((p) => <span key={p.id} className="cg-ct-rejoin-inline"> <RejoinButton participant={p.id} name={p.name || t('contest.someone')} label={t('contest.rejoin.buttonFor', { name: p.name || t('contest.someone') })} /></span>)}
     </p>
   );
 }

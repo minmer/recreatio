@@ -31,6 +31,7 @@ import { scriptoriumFormat, SCRIPTORIUM_TAB } from './format';
 import { useLens } from './lens';
 import { OutlineEditor, TextForm } from './TextForm';
 import { SermonBox } from './sermons/SermonBox';
+import { ArchiveProjectFields } from './sermons/archive/ArchiveFields';
 import { TextTypeEditor } from './TextTypeEditor';
 import { TypeFields } from './TypeFields';
 import { LatexBox, LearnBox } from './WritingBoxes';
@@ -165,6 +166,8 @@ function Editor({ me, who, store, library, existing, kind, preset, trail }: {
             <div className="lib-editor-grid">
               <div className="lib-editor-main">
                 <FieldList store={store} kind={kind} data={data} set={set} readOnly={readOnly} skip={['lang', 'latexClass', 'citationStyle']} />
+                {/* 2026-12-23 — the ONE picture of the structure and the strands of its days (a booklet). */}
+                <ArchiveProjectFields store={store} project={live} data={data} set={set} readOnly={readOnly} />
                 <OutlineEditor store={store} library={library} project={saved} value={outline(data)} readOnly={readOnly} onChange={(next) => set({ outline: next })} />
               </div>
               <aside className="lib-editor-side">{side}</aside>

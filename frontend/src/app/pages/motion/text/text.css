@@ -144,7 +144,8 @@
 .tx-seg.is-lane-1 { padding-block-end: 0.42em; }
 .tx-seg.is-lane-2 { padding-block-end: 0.74em; }
 /* the words being taken: in the colour of the group in hand */
-.tx-w.is-range[class*=' tx-'] { background: color-mix(in srgb, var(--tx) 38%, transparent); box-shadow: inset 0 calc(-1 * var(--wk-space-1) / 2) 0 var(--tx); }
+.tx-gap.is-range { background: color-mix(in srgb, var(--wk-accent) 26%, transparent); }
+.tx-w.is-range[class*=' tx-'], .tx-gap.is-range[class*=' tx-'] { background: color-mix(in srgb, var(--tx) 38%, transparent); box-shadow: inset 0 calc(-1 * var(--wk-space-1) / 2) 0 var(--tx); }
 /* found: a frame of its own (not a colour of a group) */
 .tx-w.is-found { border-radius: var(--wk-radius-xs); outline: 2px dashed var(--wk-warn); outline-offset: 1px; background: var(--wk-warn-soft); }
 /* "only this one": the other groups pale, the words outside them quieter */
@@ -162,8 +163,6 @@
 .txo.is-dragging .tx-w { cursor: crosshair; }
 .txo .tx-say { position: sticky; inset-block-end: var(--wk-space-2); z-index: var(--wk-z-header); margin: 0 auto; }
 
-/* the jump between what was found */
-.txo-found { position: sticky; top: 0; z-index: var(--wk-z-header); display: flex; align-items: center; justify-self: center; gap: var(--wk-space-1); width: fit-content; padding: 0 var(--wk-space-1); border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-pill); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); font-size: var(--wk-text-sm); font-weight: 700; }
 .txo-btn { display: inline-grid; place-items: center; flex: none; inline-size: var(--txo-tap); block-size: var(--txo-tap); padding: 0; border: 0; border-radius: var(--wk-radius-pill); background: none; color: var(--wk-ink); cursor: pointer; }
 .txo-btn:hover:not(:disabled) { background: var(--wk-accent-soft); }
 .txo-btn:disabled { opacity: 0.35; cursor: default; }

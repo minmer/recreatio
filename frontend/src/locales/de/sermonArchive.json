@@ -1,0 +1,77 @@
+{
+  "omitted": {
+    "label": "Ausgelassen",
+    "reason": "Grund: {reason}",
+    "source": "Quelle:"
+  },
+  "latex": {
+    "coverFile": "Titelbild: die Datei „{name}“ neben diese .tex-Datei legen (ohne sie bleibt der Umschlag ohne Bild)."
+  },
+  "strand": {
+    "days": {
+      "one": "{count} Tag",
+      "other": "{count} Tage"
+    },
+    "empty": "Noch kein Tag ist in diesem Strang geschrieben.",
+    "toDay": "Den ganzen Tag öffnen: {day}"
+  },
+  "fiction": {
+    "character": "Eine literarische Figur.",
+    "story": "Eine literarische Erzählung."
+  },
+  "room": {
+    "adapted": "Bearbeitung",
+    "adaptedFrom": "nach",
+    "readThrough": "„{strand}“ am Stück lesen — {series}",
+    "strands": "Am Stück lesen:",
+    "filter": {
+      "lang": "Sprache",
+      "strand": "Strang"
+    }
+  },
+  "publish": {
+    "refused": {
+      "one": "{count} Text ist fremd (zum Nachschlagen) und wird nie veröffentlicht.",
+      "other": "{count} Texte sind fremd (zum Nachschlagen) und werden nie veröffentlicht."
+    },
+    "quoted": "Das ist ein fremder Text, zum Nachschlagen aufbewahrt (Herkunft „quoted“). Er wird nie als Ihrer veröffentlicht. Für eine eigene Bearbeitung die Herkunft auf „adapted“ stellen und die Quelle nennen.",
+    "quotedShort": "fremder Text — nicht veröffentlicht",
+    "kind": "Art des Textes",
+    "anyKind": "alle Arten"
+  },
+  "part": {
+    "lang": "Sprache",
+    "langHint": "Nur Texte in dieser Sprache, z. B. „de“. Leer: alle.",
+    "strand": "Strang",
+    "strandHint": "Nur die Tage, die in diesem Strang eines Hefts geschrieben sind (sein Schlüssel, z. B. „slowa-mszy“)."
+  },
+  "fields": {
+    "title": "Herkunft, Fiktion, Sprache, Bild",
+    "block": "Baustein (wie ich etwas immer erkläre; Kazania nehmen ihn auf)",
+    "quotedNote": "Ein fremder Text zum Nachschlagen: er wird nie veröffentlicht, und ein Import in ein öffentliches Skryptorium weist ihn ab.",
+    "sourceHint": "Wessen Text es ist: Autor, Titel, wo — oder eine Quelle [@schluessel].",
+    "inherited": "Gezeigt wird das Bild von „{owner}“. Nur hier eines hinzufügen, wenn dieser Text ein eigenes braucht.",
+    "fictionNoteHint": {
+      "character": "z. B. Francesco Romano ist eine literarische Figur",
+      "story": "z. B. eine literarische Erzählung nach einem Leben, keine Autobiografie"
+    }
+  },
+  "marks": {
+    "title": "Stränge und Punkte des Plans im Text",
+    "headings": "Überschriften: welcher Strang",
+    "paragraphs": "Absätze: welcher Punkt des Plans",
+    "strandOf": "Strang der Überschrift „{heading}“",
+    "noStrand": "— kein Strang —",
+    "unknown": "{key} (nicht festgelegt)",
+    "pointOf": "Punkt des Plans für den Absatz",
+    "noPoint": "— kein Punkt —"
+  },
+  "project": {
+    "picture": "Bild der Reihe",
+    "strands": "Stränge der Tage",
+    "noStrands": "Noch keine. Ein Strang ist eine Art Abschnitt an jedem Tag (z. B. „Worte der Messe“); markiert in einer Überschrift.",
+    "strandName": "Name",
+    "strandKey": "Schlüssel",
+    "addStrand": "Strang hinzufügen"
+  }
+}

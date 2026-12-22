@@ -597,3 +597,215 @@ Grading reads them beside `vars`, `world` and `scene` (`readBenchGiven`); an ans
 
 ### WB-VERDICT-10 — GoalList: props optional, a second, judged mode
 With `lines` (and `now`, `checked`) the checklist shows levels, points, "7 of 8 · +1" and stale lines; without them it is the old measured checklist, unchanged. Existing callers keep working.
+
+
+### WB-STAGE-1 — One stage, one DOM, a separate root for its header
+`ui/stage/stageStore.ts` keeps exactly one stage at the end of `<body>`; places are layers in it, and their owners portal into a layer's body (their React contexts stay). The header (‹, name, where it lies, browser full screen) is a small React root of its own, so no owner draws it twice.
+
+### WB-STAGE-2 — ‹, Esc and the browser's Back are one step
+Each place holds one history step (`chat/backStep.ts` `holdBackStep`); a panel step above it (a level of the map) is closed first (`history.back()`), else the top place leaves to the one under it. Only the map at the bottom leaves the world (`stageModel.backStepOf`).
+
+### WB-STAGE-3 — The world's map is a place, its node moves
+`WorldLandscape` draws the whole map into its own node, which moves between the page and the stage (never redrawn: same canvas, same camera). Runs (stories, questions, conquests), laboratories, episodes and lessons are places above it; a detour is a third place above the run. `useFullScreen` in `mapCore.ts` is no longer used by the map (kept for the old static checks that read it).
+
+### WB-STAGE-4 — No invitation veil (M5)
+`WorldInvite` is no longer shown; the world screen wraps the map in `MapStartsFull`, so it opens on the stage at once, and ‹ from the map goes to the Nauka of the base (`MapFullLeave`). `WorldInvite.tsx` and its `cogitaWorld.invite.*` keys are left in place (not created by STAGE) for the integrator to delete. `app-wm-loading-check` now asserts the absence of the invitation and finds the map under the run on the stage.
+
+### WB-STAGE-5 — The laboratory's approach: one device setting
+`ui/stage/stageSettings.ts` (`rc-lab-approach`: `approach` by default, `soft`) — the toggle stands in the laboratory's panel on the map. Reduced motion always gives the soft change, off gives none.
+
+### WB-STAGE-6 — World addresses
+`…/swiat[/<view>]/<wieza|laboratorium|opowiesc|lekcja|droga>/<id>` opens that thing at once (a tower or a path is shown on the map, a laboratory, story or lesson entered); a trailing `/mapa` only shows it where it lies. Short forms `tower:<id|@ref>`, `lab:<id>`, `story:<id>`, `lesson:<id>`, `path:<section>` are for `stageEnter`/`stageDetour` from inside places. Help to a tower = its explanation path (the section leading to it), else its questions.
+
+### WB-STAGE-7 — Old addresses: same place, ‹ into the world
+`FullFrame` opens episodes, worksheets and lessons at once when the address is their own tab (`odcinki`, `arkusze`, `zajecia`), and ‹ leads to `…/swiat/<word>/<id>/mapa` (`stageModel.worldPlaceOf`). Contests and the class screen are wrapped in `FullFrame` with kinds `contest`/`class` (soft change, no flight).
+
+### WB-STAGE-8 — Targeted edits outside the card's list
+`cogita/PathMap.tsx` (the whole path map is a place; its own Esc removed), `cogita/SlideDrawing.tsx` (the slide's full picture is a place; no automatic browser full screen — the header has the button), `cogita/contest/ContestHost.tsx` and `cogita/classSession/ClassSessionTab.tsx` (entries wrapped in `FullFrame`). `PlaceKind` gained `part` (a part of a page shown whole). Keys `ui.modal.back/backToPage/closeFull` and `cogitaLearn.slide.drawingClose` are now unused.
+
+### WB-STAGE-9 — The first place is measured while invisible
+The stage is laid out but invisible (`data-stage-shown="0"`) until its first place has a picture, so the page stays visible meanwhile (never an empty screen) and the place can be measured.
+
+### WB-FRAME-4 — where the panels unfold
+
+The tray, the properties, an ask, the shelf and the editing of a group take the same place directly above the toolbox (below the task line); the task list unfolds above the task line. One panel at a time; the object keeps `objectMin` of the height (`objectMinCalc` with the calculator), a panel at most `trayMax`, the task list at most half — whatever is smaller.
+
+### WB-FRAME-5 — low or high tray by the number and kind of entries, never by the width
+
+A tray of tools, groups, link kinds and layers with at most `searchFrom` entries is ONE row (it scrolls sideways when wider than the screen) and stays open; a stock, a group of tools or more entries is high and closes when a tool goes into the hand. The width does not decide it, so turning the phone never changes how a tray behaves (F9); in a low row the reason of an unusable tool is said on a tap and stands in its title, not in the row.
+
+### WB-FRAME-6 — colour words of the kits
+
+`v1`–`v8` are the palette of the visuals (`--vz-*`, copied into `.bn` for light and dark), `accent info ok warn danger muted ink` the `--wk-*` tokens, `--x` a custom property; anything else is taken as written. Kits stay free of CSS and themes.
+
+### WB-FRAME-7 — the stored bench of version 2
+
+Kept in the same places as before (device slot `sc-bench:<who>|<scope>|<bench>`, window, the learner's position `bench: {sign, shot}` with the v2 state as `shot`). An old `{sign, shot}` is read as the one object the caller names (`oldObject`), without groups; the old reader `benchOfPosition` ignores a v2 shot, so an old scene never gets a state it cannot read.
+
+### WB-FRAME-8 — the bench knows tasks only as `TaskLineModel`
+
+The frame draws the task line and the task list from a small model (tasks with state, reason, needs, goals; works; brief; result; help/next/check/open) that the one who lays the tasks fills (package WORKSHEET); the controller itself only gets the order, the present and the done tasks (`BenchTasks`) for `from`.
+
+### WB-FRAME-9 — the key `/`
+
+`/` opens the tray of the first category with a search across every tool of the bench (whatever their number), the cursor in the field; the field stays until the tray closes.
+
+### WB-FRAME-10 — a narrow header
+
+Below 26 rem the dots of the zoom are left out of the object's header (− and + stay, the level is still in the label), so the name of the object stays readable on 360 px next to run, undo, redo and zoom.
+
+### WB-TEXT-1 — Old text kits keep cutting back; overlap is opt-in per kit, per kind of mark for learner groups
+A text kit without `"overlap": true` behaves exactly as before (a new piece cuts the others back), so stored benches, goals and solutions stay valid. Groups made on the bench follow their `MarkKind.overlap` (bench-base `group`: true); a group overlapping itself always merges, and links/stones follow the merged piece (`TextRun.clean`/`settle`/`redirect`).
+
+### WB-TEXT-2 — The three rule layers are expression presets; a layer may carry its own `words`
+`TEXT_RULES` stay as names but are expanded by `presetWords` into expressions over a word record `it` (sameForm `it.repeats >= {min}`, sharedWordsAcrossLink `any(it.links, it.kind == '<of>' && it.shared)`, unlinkedWordsInTarget `any(it.links, … it.side == 'target' && !it.shared) && !any(it.links, … it.shared)`; `by: form` uses `repeatsWritten`/`sharedWritten`). `app-text-object-check` proves them equal to the engine of af4dd6d on 120 random states.
+
+### WB-TEXT-3 — Without a tool a mouse drag takes a range, a finger scrolls
+G1 says "without a tool a drag scrolls"; a mouse has its wheel for scrolling, so its drag takes a range (thing first, handles appear). On touch the order holds as written; a long press also takes a range but is never the only way.
+
+### WB-TEXT-4 — Handles by tap: tap a handle, then the word it should go to
+Every chosen piece and every taken range shows two handles; a tap lifts one (`is-armed`, a line says what to do) and the next tapped word moves that end — the tap way beside dragging (G2). At the close zoom all pieces of the verse show their handles. Handle changes go through `onDirect` (one undo entry).
+
+### WB-TEXT-5 — A tap with a group in hand on a word of that group chooses the piece
+With a group in hand, a word already in a piece of the same group selects that piece (its options and handles) instead of marking again; otherwise the tool takes the word. Nothing in hand: a tap cycles through the pieces at the word, then the word itself (`tapAt`, pure, checked).
+
+### WB-TEXT-6 — "give" works as mark + remove through the group remembered in the address
+A mark's address carries `g` (its group when touched). `remove` of a mark whose group already changed does nothing more (old kits recolour in place); with overlap a twin piece on the same words takes over the links, note, fields and stones (`TextRun.handOver`).
+
+### WB-TEXT-7 — Find: an expression over `it`, else plain words
+A query that compiles and reads only `it`, the tool's names and the run's names is evaluated per word; anything else ("księgę", "rok łaski") is a word search by form or headword (one word of ≥ 3 letters also by its beginning), giving ranges for phrases. `"1"` finds every word.
+
+### WB-TEXT-8 — One TextRun behind several objects, one per source
+`textObjects(run, …)` makes one bench object per text over a single run (a WeakMap family), so links go across them, `onFollow` gets the other end in the other object, and each snapshot is the whole shared state (load of either restores both).
+
+### WB-TEXT-9 — Two optional contract additions: `ObjectViewProps.onZoom`, `BenchObject.prepared()`
+A pinch, Ctrl+wheel or +/− inside the text asks the bench for a zoom level (`onZoom`; without it the view keeps its own level until the bench changes it). `prepared()` lists the kit's categories as prepared groups for the registry. Both are optional, nothing else changes.
+
+### WB-TEXT-10 — The found jump belongs to the bench
+The bench already shows "‹ 1 of 3 ›" and reveals each place; the text view only marks found words (dashed frame, overview cells) and brings a revealed place into sight, so there are no two jump controls.
+
+### WB-CALC-1 — Ten significant digits shown; the story's figures are the same numbers rounded
+A result shows 10 significant digits (§10.5), so the story's 439.82 · 87 964.6 · 879.65 appear as 439,8229715 · 87 964,5943 · 879,645943; the check compares them rounded. An answer receives the number exactly as displayed, without grouping and with a plain minus; sigFigs/tolerance judge it as before.
+
+### WB-CALC-2 — Thousands grouped from 10 000 with a narrow space in every language
+The table writes "87 964.6" in English too, so grouping uses U+202F in en/de/pl alike, from five integer digits on; `readNumberText` reads it back (and "12,500" in English as twelve thousand five hundred).
+
+### WB-CALC-3 — A missing closing bracket is closed at the end of the line
+Pocket calculators do it and a learner on a phone rarely types ")" last; a lone ")" without "(" stays an error in words.
+
+### WB-CALC-4 — Per cent: "a ± b %" means a ± a·b/100, "b %" alone b/100, always written out
+As D3 says (`200 + 10 % = 220`), the line shows its reading "200 + 10 % · 200" under it; × and ÷ with % take b/100.
+
+### WB-CALC-5 — Degrees first; trigonometry snapped to exact halves; tan 90° is a domain error
+The strip starts in DEG (shown on its tools row when the key set has angle keys) and stores DEG/RAD per strip; sin 30 is exactly 0.5 and cos 90 exactly 0, so school answers are not 0.49999999.
+
+### WB-CALC-6 — An existing line is written anew and applied on Enter, not per keystroke
+Tapping a line puts it into the writing row; later lines recompute (with the old values crossed out for 2.6 s) when Enter is pressed, so half-typed edits never ripple through linked lines and answers.
+
+### WB-CALC-7 — The calculator levels are decided by rank, not by nesting
+`decideCalc` sorts what is written by level (question, task, lab, worksheet, base) whatever order the hosts nest in; `false` at the nearest written level switches it off, `true` takes the key set named further out (else "school").
+
+### WB-CALC-8 — One hub per page; the dock is drawn by the first registered field or by the stage slot
+`calcHub` is a module-level store; whichever registrant owns it (the stage's `CalcDockSlot` first, else the first field) portals the dock to `document.body`, so it rises from below in a card, a lesson slot, a contest or the stage alike. The answer slot above the strip is a proxy of the active field ("the question shrinks to its answer field").
+
+### WB-CALC-9 — Every drop goes through `[data-calc-drop]` hit-testing at the pointer
+Drags use dnd-kit sensors and overlay only for the lift; where it lands is decided by the element under the tracked pointer (lines, writing row, fields, answer slot, `useCalcDrop` targets), so the strip, the card and other packages need no common DndContext. The pointer is tracked on the window because dnd-kit's delta follows the strip when it auto-scrolls.
+
+### WB-CALC-10 — A typed word is only a function or constant the key set has
+Typing "sin" with the basic set gives the error "„sin" is not a key of this calculator" instead of computing; the import check warns when a solution or `let` needs a key its calculator lacks.
+
+### WB-CALC-11 — Cards do not carry `calculator` yet: CardFace reads it from the question entity
+`ownCalcOf(card)` reads `card.calculator` when cards.ts copies it; until then CardFace falls back to `lib.entity(card.question).data.calculator` (hand-written questions). Generated cards follow the base/lab rule only — named under NEEDS.
+
+### WB-CALC-12 — Strips are kept per scope: `lab:<worksheet>`, else `session:<base>`, `lesson:<session>`
+One strip per laboratory and one per base session; the lesson slot keeps its own strip on the device (its learner has no progress object). With a `CalcKeeper` the strip also goes into the learner's progress as a flow `calc:<scope>` (younger wins, sent after 8 s quiet, at once on checking or leaving), budgeted together with the benches.
+
+### WB-CALC-13 — Several gaps: one button for the text, each number gap is its own field
+The button sits beside "Check"; each typed number gap registers as a field (key `<question>#<n>`) so results drop into it directly and its way is kept per gap; `CalcWay` shows all ways of the question.
+
+### WB-VERDICT-11 — Lines an object judged over its own run come from that run (`VerdictWorld.ownRuns`)
+For WB-PROGRAM-7: a goal line over time on a program ("never both green", "at least 5 s") cannot be answered by the values at the end, so the verdict takes `when` and `close` from the object's own run (`ownRunOf(o)` = `goals()` with `report().goals`, matched by the line's source), then what the bench measured, and only then compiles the line here. verdict.ts recognises such an object by its shape (`isOwnRunner`) and never imports it; `ownGoalsOf(lines)` gives the lines to hand over with `setGoals` (those without bench functions); the run's results are part of the state's sign.
+
+### WB-STAGE-10 — A higher laboratory stage reaches the map only when it is seen
+WorldLandscape keeps the stages the map showed while a run, a detour or the result slide covers it, and hands the new ones over when the map is seen again, so the building grows in front of the learner (C.6). The stages are still stored with the learner at once (never fall back).
+
+### WB-STAGE-11 — No seals: `labInfo` removed
+MapView no longer builds `labInfo`; the deprecated prop is deleted from MapStage (on the integrator's request). Laboratories are drawn only from `labStages`.
+
+### WB-STAGE-12 — A map in a small page module is a calm picture
+A compact map whose CONTAINER is below 300 × 260 px shows the kind, the name, the number of places and Enter; the map stays drawn in its detached node and grows onto the stage from there (W18).
+
+### WB-FRAME-11 — `ObjectViewProps.onAsk`: a choice of the object goes through the bench
+
+New optional prop `onAsk(at, tool)`: the view hands over a ToolSpec it makes for one of its things (a value place of a program line: `ask` number or written list, `do: [{ set: { "a.<place>": "v" } }]`); the bench selects `at`, asks in its one ask row (where the tray was) and runs the tool with the kits' runner, ONE entry of undo. Such tools are named `ask:<object>|<id>`, are never kit tools, never go into "recently used" and leave the tool in the hand alone.
+
+### WB-FRAME-12 — `BenchObject.running()` (new, optional)
+
+The header's run/pause follows the object when it says whether it runs now (a run that ends by itself shows ▶ again, a run started by a tool shows ⏸); without it the header shows what its own button did last. The bench asks again whenever the object tells its listeners.
+
+### WB-FRAME-13 — prepared groups and the zoom of the object's own gesture
+
+Groups from `BenchObject.prepared()` (WB-TEXT-9) are added to the registry when the bench is laid and after `clear()`, without an entry of undo, marked `prepared`; a group whose kind no kit knows takes what the first kind of mark of the bench takes. `onZoom(level)` of the view sets the bench's zoom of that object, as its − and + do.
+
+### WB-FRAME-14 — the ask row draws the kits' view of a choice
+
+A number asked starts at the value the kits work out (`askViews`: limits and first value may be expressions over the touched thing, `a.r`), with their step and series; what the ask writes is only the fallback.
+
+### WB-FRAME-15 — the object's header when it has little room (replaces WB-FRAME-10)
+
+The name keeps at least 9 rem: with less room the dots between − and + go; with still less the zoom is ONE button that steps through the three levels (its label says the level). So run, undo, redo and zoom all stay at 360 px and the name is never cut to a letter.
+
+### WB-SCENE-1 — the scene object draws with LiveDrawing in object mode
+
+`sceneObject()` (`bench/objects/sceneObject.ts`) owns the Program; its `View` is `LiveDrawing` with `program` and `object` given, which then has no box, inspector, tools or bar of its own and sends every tap to the bench. Without `object` LiveDrawing behaves exactly as before (old labs, `SceneBench`, `LabBench`).
+
+### WB-SCENE-2 — options of a part are the kits' lasting names
+
+A kind's `options` from the kits win; without them the object derives them from `can` and the kit `actions` (value tools, turn, `<kit>#<action>`, note, renew when damageable, remove for links, to the box for parts), each resolved to the kits' lasting name (`bench-scene#turn`, `bench-base#noteOn`, …; a bare id matches the same id in any kit). A value chosen from the box (`parts[].prop`) comes first.
+
+### WB-SCENE-3 — `move` may say `as`
+
+The step `move` carries an optional `as` (the name of a kit action, `{ move: a, to: b, as: "rotate" }`); `alphabet.ts` keeps it when reading. Without `as` the object moves the part to `to` as before.
+
+### WB-SCENE-4 — the hand may carry the choices already made
+
+`HandOnObject.choices` (optional) gives the object what the learner already chose for the tool in hand (the kind of stock, a link kind), so the lit places follow the choice; the object reads it when present and lights every possible place otherwise.
+
+### WB-SCENE-5 — the snapshot of a scene is the WorldShot plus the object's own pieces
+
+Snapshot = the WorldShot of the world plus group members (`{ part, group }` marks), notes and laid cards. `load` also takes an old WorldShot and a stored `{ sign, shot }`, so stored benches keep working; anything unreadable loads the scene as written.
+
+### WB-SCENE-6 — a value from the box snaps, the same value is done
+
+Setting a property whose values the box offers snaps to the nearest offered value (as the old inspector did); setting the value a part already has returns true without a change, so a tool never fails on it.
+
+### WB-SCENE-7 — everything through the bench's tools
+
+An empty-hand tap selects (Shift adds), a drag with an empty hand is ONE `onDirect` change (back to the start, then the move), two-thing tools go through `onApply` then `onSecond`, and a tap on a wire whose other end is out of view calls `onFollow` with that end. The object never changes itself otherwise.
+
+### WB-SCENE-8 — layers of a scene
+
+`view.layers` may name `readouts`, `scopes` and measurements `<part>.<key>` (`led1.r0`, `rc1.through`); they are drawn over the canvas in a band of at most 38 % of its height, never beside it, so the size the bench gives stays the size.
+
+### WB-SCENE-9 — three zoom levels of a scene
+
+0 shows the whole scene, 1 the area around the chosen part (a third to a half of the scene), 2 the part itself with its values beside it. Ctrl+wheel and two fingers still zoom freely and the wheel pans while zoomed; the free zoom does not call `onZoom` (snapping to a level would fight the hand).
+
+### WB-SCENE-10 — learner names and short values
+
+A part is named by its own words, else by its place (`Resistor Rb1`), else by its kind and number; values with kΩ/MΩ, kHz, kW … above 1000. The patterns are locale keys (`scene.object.of/nth/at`).
+
+### WB-SCENE-11 — the bench hears a running scene at most every 100 ms
+
+`subscribe` throttles the canvas's per-picture notifications to one per 100 ms; the canvas itself hears at once. While a part is held by the finger nobody is told and the frame is not rebuilt, so a re-render of the bench never drops the gesture.
+
+### WB-SCENE-12 — insert into a full place replaces, a free point only for free kinds
+
+Laying a part into a place that holds one swaps them (the old one returns to the box, one undo entry); a point outside the places is allowed only for kinds the kit lets drag freely, otherwise the object says why and the tool fails.
+
+
+### WB-0-7 — laboratories stand, rise and measure like towers (owner, 2026-12-23)
+The owner: "The ruins of the laboratories should be a similar size like the towers, and they have the same dependencies as the towers,
+so their place should be calculated by their dependencies, and the height the same thing." A laboratory is therefore placed by the
+towers' placement after the towers it needs, stands on its own field at the height of the staircase, and is about as large as a tower;
+it leaves the hub rings. Details: WB-RUIN-8 and following.

@@ -15,6 +15,7 @@
 
 import type { Drawing } from '../drawing';
 import type { CompareSide, StepSpec } from './model';
+import type { WaySpec } from './sceneLook';
 import type { SceneRun } from './run';
 import { ease, focusBox, lerpBox, type Box } from './camera';
 import { toNum } from '../expr';
@@ -60,6 +61,17 @@ export function applyStepClasses(root: Element, scene: SceneRun, step: StepSpec 
   });
   hidden.clear();
   for (const c of scene.spec.callouts) if (!calloutIn(scene, step, c.id)) hidden.add(c.id);
+}
+
+/**
+ * 2026-12-23 — A WAY PLAYED AS STEPS: one step per station, the camera on that thing at the way's zoom, its words (`says`, else the
+ * station's label). Nothing is shown or hidden — the way's line marks where one is.
+ */
+export function wayStepsOf(way: WaySpec): StepSpec[] {
+  return way.points.map((id) => ({
+    show: null, hide: [], highlight: [], focus: [id], zoom: way.zoom, say: way.says[id] ?? way.labels[id] ?? '',
+    compare: null, deeds: null, pace: null, run: null
+  }));
 }
 
 /** Where a thing stands in the drawing (a box) — `null`: not there. */

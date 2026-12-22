@@ -17,6 +17,8 @@
  * Groups are matched to targets BY CONTENT, never by name: the assignment with the best total overlap (exact, ≤ 12 groups); no group
  * serves two targets; a group that lies wholly in a target another group already serves is its PARTNER (one target split in two —
  * counted together, with a kind remark instead of a failure). A verdict belongs to a STATE (`state`): after a change the line is grey.
+ * A line an object judged over its own run (a program's goal lines over time, `ownRuns`) is taken from that run, never asked against
+ * the values at the end.
  */
 
 import { appLang, t } from '../../../core/i18n';
@@ -104,8 +106,58 @@ export interface VerdictWorld {
   readonly piece?: (at: Address) => Span | null;
   /** A line the bench measures itself (a running scene's look-back words): its truth — `null`: ask the expression here. */
   readonly measured?: (source: string) => boolean | null;
-  /** Something else that belongs to the judged state (a scene's built parts): part of the state's sign. */
+  /**
+   * Lines an object judged ITSELF over its own run (WB-PROGRAM-7: a program's goal lines over time — `never both green`, `at least
+   * 5 s` — which the values at the end cannot answer): their `when` and `close` are taken from there (`ownRunOf`).
+   */
+  readonly ownRuns?: readonly OwnRun[];
+  /** Something else that belongs to the judged state (a scene's built parts, the objects' snapshots): part of the state's sign. */
   readonly extra?: string;
+}
+
+/* -- lines an object judges over its own run (WB-PROGRAM-7) ---------------------------------------------------------------------- */
+
+/** A goal line as an object that runs judges it (`ProgramGoal`). */
+export interface OwnGoal { readonly id: string; readonly label?: string; readonly when: string; readonly close: string | null }
+/** What its run said of the line (`GoalResult`): `null` — it could not read it (then the line is asked here). */
+export interface OwnResult { readonly id: string; readonly holds: boolean | null; readonly close: boolean | null }
+export interface OwnRun { readonly goals: readonly OwnGoal[]; readonly results: readonly OwnResult[] }
+
+/** An object that judges goal lines over its own run (a program object: `goals()`, `report()`), by its shape alone. */
+export interface OwnRunner {
+  goals(): readonly OwnGoal[];
+  report(): { readonly goals: readonly OwnResult[] } | null;
+}
+
+export const isOwnRunner = (o: unknown): o is OwnRunner => typeof o === 'object' && o !== null && typeof (o as OwnRunner).goals === 'function' && typeof (o as OwnRunner).report === 'function';
+
+/** What such an object judged in its last run — for `VerdictWorld.ownRuns` (wait for its run first: `settled()`). */
+export const ownRunOf = (o: OwnRunner): OwnRun => ({ goals: o.goals(), results: o.report()?.goals ?? [] });
+
+/**
+ * THE LINES OF A TASK THAT AN OBJECT RUNNING OVER TIME CAN JUDGE (to hand over with `setGoals`): every line whose `when` calls no
+ * function of the bench, with its `close` when that calls none either. The level stays with the verdict (a `never` line is handed
+ * over as written — the verdict makes its truth a fault).
+ */
+export function ownGoalsOf(lines: readonly GoalLine[]): OwnGoal[] {
+  return lines.filter((l) => !usesBench(l.when)).map((l) => ({ id: l.id, label: l.label, when: l.when, close: l.close !== null && !usesBench(l.close) ? l.close : null }));
+}
+
+const sourceKey = (s: string): string => s.replace(/^=\s*/, '').replace(/\s+/g, ' ').trim();
+
+/** A source's truth from the objects' own runs — `null`: none of them judged it. */
+function ownTruth(runs: readonly OwnRun[] | undefined, source: string): boolean | null {
+  if (runs === undefined || runs.length === 0) return null;
+  const key = sourceKey(source);
+  for (const r of runs) {
+    for (const g of r.goals) {
+      const res = r.results.find((x) => x.id === g.id);
+      if (res === undefined) continue;
+      if (sourceKey(g.when) === key && res.holds !== null) return res.holds;
+      if (g.close !== null && sourceKey(g.close) === key && res.close !== null) return res.close;
+    }
+  }
+  return null;
 }
 
 /**
@@ -244,11 +296,12 @@ function hash(s: string): string {
 const sortKeys = (v: unknown): unknown => (Array.isArray(v) ? v.map(sortKeys) : isObj(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v);
 
 /** THE SIGN OF A STATE: the groups, the members, the links, the calculator's values and what else belongs to it — order does not matter. */
-export function stateSign(world: Pick<VerdictWorld, 'groups' | 'members' | 'links' | 'calc' | 'extra'>): string {
+export function stateSign(world: Pick<VerdictWorld, 'groups' | 'members' | 'links' | 'calc' | 'extra' | 'ownRuns'>): string {
   const members = world.members.map((m) => JSON.stringify(sortKeys([m.group, m.at.object, m.at.at, m.fields ?? null]))).sort();
   const links = (world.links ?? []).map((l) => JSON.stringify(sortKeys([l.kind, l.a, l.b]))).sort();
   const calc = (world.calc ?? []).map((l) => `${l.n}:${l.value ?? l.error ?? ''}`);
-  return hash(JSON.stringify([world.groups.map((g) => g.id).sort(), members, links, calc, world.extra ?? '']));
+  const own = (world.ownRuns ?? []).map((r) => r.results.map((g) => [g.id, g.holds, g.close]));
+  return hash(JSON.stringify([world.groups.map((g) => g.id).sort(), members, links, calc, world.extra ?? '', ...(own.length === 0 ? [] : [own])]));
 }
 
 /** Is a verdict older than the state now (the line goes grey, "changed since the last check")? */
@@ -507,6 +560,9 @@ export function judge(input: JudgeInput): Judgement {
   const env = world.names as Env;
   const compiled = new Map<string, Expr | null>();
   const ask = (source: string): boolean => {
+    /* what an object judged over its own run goes first (WB-PROGRAM-7), then what the bench measured, then the expression here */
+    const own = usesBench(source) ? null : ownTruth(world.ownRuns, source);
+    if (own !== null) return own;
     const measured = world.measured?.(source) ?? null;
     if (measured !== null && !usesBench(source)) return measured;
     let e = compiled.get(source);

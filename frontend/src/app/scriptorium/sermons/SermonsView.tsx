@@ -28,7 +28,7 @@ import { WritingEditor } from '../WritingEditor';
 import { CaptureMode } from './CaptureMode';
 import { DescribeMode } from './DescribeMode';
 import { litDayName } from './litDay';
-import { keepMode, keptHome, readSermonTrail, SERMON_MODES, sermonPath, sermonsPath, type SermonMode } from './modes';
+import { homePath, keepMode, keptHome, readSermonTrail, reviewPath, SERMON_MODES, sermonPath, sermonsPath, type SermonMode } from './modes';
 import { SermonHome } from './home/SermonHome';
 import { SermonView } from './page/SermonView';
 import { ReviewQueue } from './review/ReviewQueue';
@@ -37,7 +37,8 @@ import { OrganizeMode } from './OrganizeMode';
 import { uncheckedIn } from './publish';
 import { PublishMode } from './PublishMode';
 import { searchText } from './room';
-import { hasRecording, type Sermon } from './sermonModel';
+import { hasRecording, positionOf, type Sermon } from './sermonModel';
+import { str } from '../../library/libraryKinds';
 import { fold } from './transcript';
 import { useSermonDesk, type SermonDesk } from './useSermonDesk';
 
@@ -72,6 +73,8 @@ function Modes({ desk, me, who, mode, chosen }: { desk: SermonDesk; me: Me; who:
   return (
     <div className="sm-desk" data-sermon-mode={mode}>
       <nav className="wk-seg sm-modes" aria-label={t('sermons.modes.label')}>
+        {/* 2026-12-23 — the home (organised by belonging) is the way in; the five ways of working stay reachable from it and back. */}
+        <a className="wk-seg-opt" href={homePath(library.libraryId, keptHome() ?? 'droga')} data-sermon-home="">{t('sermonHome.ways.home')}</a>
         {SERMON_MODES.map((m) => (
           <a key={m} className={m === mode ? 'wk-seg-opt wk-seg-on' : 'wk-seg-opt'} aria-current={m === mode ? 'page' : undefined} title={t(`sermons.modeSays.${m}`)} href={sermonsPath(library.libraryId, m, m === 'capture' ? '' : chosen)}>
             {t(`sermons.modes.${m}`)}{badge(m) > 0 && <span className="lib-count" title={t(m === 'publish' ? 'sermons.modes.changed' : 'sermons.modes.unchecked')}> {badge(m)}</span>}
@@ -128,8 +131,10 @@ export function WithList({ desk, mode, chosen, extra, children }: { desk: Sermon
                 <a className={s.id === sermon?.id ? 'sm-row is-on' : 'sm-row'} href={at(s.id)} aria-current={s.id === sermon?.id ? 'true' : undefined}>
                   <span className="sm-row-title">{s.title || t('common.untitled')}</span>
                   <span className="lib-meta">{[s.date === '' ? '' : dateWords(s.date, t.lang), s.litDay === '' ? '' : litDayName(s.litDay, s.litTitle), s.deliveries.some(hasRecording) ? t('sermons.room.recorded') : ''].filter(Boolean).join(' · ')}</span>
-                  {uncheckedIn(s) > 0 && <span className="sm-proposal">{t('sermons.proposal.count', { count: uncheckedIn(s) })}</span>}
+                  {/* 2026-12-23 — where it belongs: the structure and the day (the same context as the home). */}
+                  {s.places.length > 0 && <span className="lib-meta">{s.places.map((p) => { const at = positionOf(p, desk.store); return [str(p.model.project.data, 'title'), at === null ? '' : t('sermons.page.position', { level: at.level || t('sermons.page.part'), index: at.index, count: at.count })].filter(Boolean).join(' › '); }).join(' · ')}</span>}
                 </a>
+                {uncheckedIn(s) > 0 && <a className="sm-proposal" href={reviewPath(desk.library.libraryId, s.id)}>{t('sermons.proposal.count', { count: uncheckedIn(s) })}</a>}
               </li>
             ))}
           </ul>

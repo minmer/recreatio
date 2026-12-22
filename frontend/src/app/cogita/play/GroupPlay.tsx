@@ -14,6 +14,7 @@ import { Segment } from '../../ui/Segment';
 import type { Card } from '../cardBasics';
 import { serverNow, useServerClock, useTick } from '../contest/clock';
 import { PeopleTab, ScreenBody, useHostWith, useWakeLock } from '../contest/ContestHost';
+import { RejoinProvider } from '../contest/RejoinQr';
 import { PauseButtons, PauseWait } from '../contest/ContestHold';
 import { activeEntrants, phaseOf, startCall } from '../contest/contestModel';
 import { ContestPlay } from '../contest/ContestPlay';
@@ -42,7 +43,7 @@ export function GroupPlay({ game, pool, making, onNew, onEnd }: {
   useTick(250);
   useWakeLock();
   const keys = useMemo(() => keysOf(game), [game]);
-  const { stream, deck, cardOf, decider, command, host, link } = useHostWith(game.row, keys, pool, 'screen', game.host);
+  const { stream, deck, cardOf, decider, command, host, link, rejoin } = useHostWith(game.row, keys, pool, 'screen', game.host);
   const { busy, failed, run } = useBusy();
   const [side, setSide] = useState<Side>('screen');
   const [joining, setJoining] = useState(false);
@@ -85,6 +86,7 @@ export function GroupPlay({ game, pool, making, onNew, onEnd }: {
   const fresh = async () => { if (phase === 'finished' || people.length === 0 || await askText(t(`${G}.newAsk`))) onNew(); };
 
   return (
+    <RejoinProvider value={{ state: s, make: rejoin }}>
     <div className="cg-quiz-group" data-group-play={phase} data-group-decides={decider.deciding}>
       <div className="cg-quiz-frame"><div className="cg-quiz-stage ct-theme" data-ct-theme={theme}>
         <div className="ct-screen cg-quiz-screen" hidden={side !== 'screen'}>
@@ -119,5 +121,6 @@ export function GroupPlay({ game, pool, making, onNew, onEnd }: {
         {(failed ?? decider.problem ?? (over ? null : stream.failing)) !== null && <p className="wk-error" role="alert">{failed ?? decider.problem ?? stream.failing}</p>}
       </footer>
     </div>
+    </RejoinProvider>
   );
 }

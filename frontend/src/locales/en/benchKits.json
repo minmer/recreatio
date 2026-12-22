@@ -107,7 +107,9 @@
     "badExpect": "the expectation cannot be read: {error}",
     "expectMissed": "this did not come out: {expect}",
     "noScene": "the scene could not be built.",
-    "labBroken": "the solution no longer reaches the goal."
+    "labBroken": "the solution no longer reaches the goal.",
+    "noRuns": "the runs of a kit of the kind \"{kind}\" cannot be run here.",
+    "unknownKit": "the trial reads the kit {name}, which is not in this world."
   },
   "dialog": {
     "title": "Kits of the workbench, tried",
