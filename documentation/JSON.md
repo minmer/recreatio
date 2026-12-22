@@ -163,10 +163,10 @@ What each import may do, in short (the descriptions say it in full):
 - **page module `cogita-choose`** „Wybór nauki” (2026-12-13, COGITA.md „Choosing how to learn on a page”) — flat keys like every
   module: `title`, `library`, `answers`, `rewards` (a `reward` doc; empty: the page's or the base's), and `items` — the ways in
   order, exported as a real JSON list: `"world"`, `"world:@view"`, `"episode:@name"`, `"worksheet:@name"`, `"episode:*"`/`"worksheet:*"`,
-  or `{"item", "title", "text", "role"}`. The first version's keys (`tiles`, `view`, `worldTitle` … `worksheetsText`) still import
+  `"session"` (2026-12-21, a prepared live session with `"settings"` = the keys of `cogita-play`), or `{"item", "title", "text", "role", "settings"}`. The first version's keys (`tiles`, `view`, `worldTitle` … `worksheetsText`) still import
   and are read as ways while `items` is empty. Described by the module itself (`page_format kind=cogita-choose`); check `app-learn-choice-check.mjs`.
-- **page module `cogita-play`** „Prepared live session” (2026-12-21, COGITA.md §10) — `title`, `library`, `revision`, `questions` (list of
-  ids or `"@name"`; before the revision), `count`, `order` (`shuffled`/`fixed`), `modes` (`both`/`alone`/`group`), `mode` (`live`/`race`),
+- **page module `cogita-play`** „Prepared live session” (2026-12-21, COGITA.md §10) — `title`, `library`, `towers` and `questions` (lists of
+  ids or `"@name"`, together; a region's name = all of its towers; both before `revision`), `revision`, `count`, `order` (`shuffled`/`fixed`), `modes` (`both`/`alone`/`group`), `mode` (`live`/`race`),
   `minutes` (race), `theme`, `change` (what the visitor may change: `count`, `seconds`, `order`, `mode`), `rules` (an object as in a
   competition; missing keys come from the default) and the short forms `seconds` and `penalty`, which win over `rules`. Check `app-play-check.mjs`.
 - **knowledge-base whole world and parts** (2026-11-22, A2) — `"wholeWorld": true` in the head of a course: everything

@@ -50,6 +50,10 @@ internal static class CogitaChecks
         check(!Cogita.OffersGroup("cogita-play", Module(baza.ToString(), "alone"), baza), "temporary: a module for one person offers no group");
         check(!Cogita.OffersGroup("cogita-play", Module(Guid.NewGuid().ToString(), "both"), baza), "temporary: another base than the module's is refused");
         check(!Cogita.OffersGroup("text", Module(baza.ToString(), "both"), baza) && !Cogita.OffersGroup("cogita-play", null, baza) && !Cogita.OffersGroup("cogita-play", "x", baza) && !Cogita.OffersGroup("cogita-play", "{}", baza), "temporary: another kind, no settings or broken ones offer nothing");
+        string Ways(string items) => System.Text.Json.JsonSerializer.Serialize(new { library = baza.ToString(), items });
+        check(Cogita.OffersGroup("cogita-choose", Ways("[\"world\",{\"item\":\"session:2\",\"settings\":{\"modes\":\"both\"}}]"), baza) && Cogita.OffersGroup("cogita-choose", Ways("[\"session\"]"), baza) && Cogita.OffersGroup("cogita-choose", Ways("world\nsession"), baza), "temporary: ways of learning with a live session offer a group");
+        check(!Cogita.OffersGroup("cogita-choose", Ways("[\"world\",\"episode:*\",{\"item\":\"session\",\"settings\":{\"modes\":\"alone\"}}]"), baza) && !Cogita.OffersGroup("cogita-choose", Ways("[7,null,\"x\"]"), baza) && !Cogita.OffersGroup("cogita-choose", Ways(""), baza) && !Cogita.OffersGroup("cogita-choose", Module(baza.ToString(), "both"), baza), "temporary: without a session, or with one only for one person, they offer none");
+        check(!Cogita.OffersGroup("cogita-choose", Ways("[\"session\"]"), Guid.NewGuid()), "temporary: ways over another base are refused");
         check(!Cogita.IsParticipantKind("unit-stage")&& !Cogita.IsParticipantKind("unit-look") && !Cogita.IsParticipantKind("unit-wall"), "unit session: stages, look-at-screen and the wall come only from the teacher");
 
         check(Cogita.RulesProblem(rules) is null, "game: good rules pass");

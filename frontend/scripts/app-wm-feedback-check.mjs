@@ -193,7 +193,9 @@ for (const NP of [86, 600]) {
       let last = null;
       for (let r = 0; r < 20000; r += 4) { const x = cxy[0] + dx * r, y = cxy[1] + dy * r; if (Model.groundAt(mI, x, y, amp) > 0.5) last = [x, y]; else if (last !== null && r > 200 && Model.groundAt(mI, x, y, amp) < -2) break; }
       /* Open water beyond (no inlet a few px wide at the far zoom: there the next land is really land). */
-      const open = last !== null && [40, 120, 240, 400].every((q) => Model.groundAt(mI, last[0] + dx * q, last[1] + dy * q, amp) < 0);
+      const open = last !== null && [40, 120, 240, 400].every((q) => Model.groundAt(mI, last[0] + dx * q, last[1] + dy * q, amp) < 0)
+        /* … and solid land behind (no sandbar narrower than a grid step: from afar the first water pixel is its near side). */
+        && [20, 40, 60].every((q) => Model.groundAt(mI, last[0] - dx * q, last[1] - dy * q, amp) > 0);
       if (open) coast.push([last[0], last[1], dx, dy]);
     }
     let off = 0, offBad = 0, inlBad = 0; const why = [];

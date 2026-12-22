@@ -3,13 +3,11 @@
     "label": "Przygotowana sesja na żywo",
     "use": "Przygotowana runda pytań: odwiedzający grają sami albo zapraszają grupę kodem QR — także bez konta.",
     "exTitle": "Szybki quiz",
-    "revision": "Pytania z powtórki",
-    "revisionNone": "wszystkie pytania bazy wiedzy",
-    "questions": "Albo pojedyncze pytania",
-    "questionsNone": "wybierz pytanie",
-    "questionsHint": "Jeśli któreś są wybrane, padną tylko one.",
     "shows": "Przygotowana sesja, pytań: {count}",
     "key": {
+      "towers": "Wieże, z których są pytania: lista trwałych nazw (\"@kurs/wieza\") lub identyfikatorów. Nazwa regionu oznacza wszystkie jego wieże. Przy kilku wieżach pytania dzielą się między nie po równo. Razem z \"questions\"; oba mają pierwszeństwo przed \"revision\".",
+      "questions": "Pojedyncze pytania: lista trwałych nazw lub identyfikatorów — dodawane do pytań z \"towers\".",
+      "revision": "Powtórka, z której są pytania (gdy nie ma ani \"towers\", ani \"questions\"). Bez wszystkich trzech: każde pytanie bazy wiedzy.",
       "count": "Liczba pytań, 1–200 (domyślnie 10).",
       "order": "\"shuffled\" (domyślnie: losowo) albo \"fixed\" — w kolejności powtórki lub wybranych pytań.",
       "modes": "Kto może grać: \"both\" (domyślnie), \"alone\" albo \"group\".",
@@ -45,7 +43,8 @@
       "scoring_byDifficulty": "Punkty zależą od \"difficulty\" pytania (1 = zwykłe): true (domyślnie) albo false.",
       "scoring_byWork": "Punkty zależą od \"time\" pytania (ile to pracy, 1 = zwykłe): true (domyślnie) albo false."
     },
-    "exQuestions": "@pytania/pierwsze,@pytania/drugie"
+    "exQuestions": "@pytania/pierwsze,@pytania/drugie",
+    "exTowers": "@kurs/pierwsza-wieza,@kurs/druga-wieza"
   },
   "edit": {
     "count": "Liczba pytań",
@@ -118,5 +117,50 @@
     "return": "Wróć do gry",
     "overTitle": "Ta gra się skończyła",
     "overSays": "Minęły jej dwie godziny albo została usunięta. Zacznij nową z nowym kodem."
+  },
+  "source": {
+    "label": "Pytania z",
+    "all": "całej bazy wiedzy",
+    "revision": "powtórki",
+    "picked": "wybranych wież i pytań",
+    "whichRevision": "Która powtórka",
+    "chooseRevision": "wybierz powtórkę",
+    "pickBase": "Najpierw wybierz bazę wiedzy.",
+    "nothing": "Zaznacz jedną lub kilka wież — albo rozwiń wieżę i zaznacz pojedyncze pytania.",
+    "towers": {
+      "one": "{count} wieża",
+      "few": "{count} wieże",
+      "many": "{count} wież",
+      "other": "{count} wieży"
+    },
+    "singles": {
+      "one": "{count} pojedyncze pytanie",
+      "few": "{count} pojedyncze pytania",
+      "many": "{count} pojedynczych pytań",
+      "other": "{count} pojedynczego pytania"
+    },
+    "from": {
+      "one": "{count} pytanie do losowania",
+      "few": "{count} pytania do losowania",
+      "many": "{count} pytań do losowania",
+      "other": "{count} pytania do losowania"
+    },
+    "gone": "{ref} już nie istnieje",
+    "search": "Szukaj wież i pytań",
+    "takeAll": "Wszystkie wieże",
+    "takeShown": "Wszystkie pokazane",
+    "takeNone": "Wyczyść wybór",
+    "questions": {
+      "one": "{count} pytanie",
+      "few": "{count} pytania",
+      "many": "{count} pytań",
+      "other": "{count} pytania"
+    },
+    "noRegion": "Pozostałe wieże",
+    "regionCount": "{on} z {count}",
+    "loose": "Pytania bez wieży",
+    "empty": "Ta baza wiedzy nie ma pytań, które może ocenić komputer.",
+    "noHit": "Nic nie znaleziono.",
+    "more": "Nie wszystko jest pokazane. Wyszukaj, aby znaleźć więcej."
   }
 }

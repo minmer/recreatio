@@ -5,8 +5,8 @@
  * <code>
  *   Regeln     die des Besitzers (`rules`, wie bei den Zawody), sonst PLAY_RULES; `seconds` und `penalty` sind die Kurzform für die
  *              zwei häufigsten Zahlen und gehen vor
- *   Fragen     gewählte einzeln, sonst die einer Powtórka, sonst alle der Baza — nur, was der Computer beurteilt; von Fassungen
- *              derselben Frage (`group`) höchstens eine
+ *   Fragen     gewählte Türme und einzeln gewählte zusammen (`playTowers.ts`), sonst die einer Powtórka, sonst alle der Baza — nur, was
+ *              der Computer beurteilt; von Fassungen derselben Frage (`group`) höchstens eine; aus mehreren Türmen gleich viele
  *   allein     dieselben Regeln ohne das, was nur gegen andere Sinn hat (zuerst zu sein)
  * </code>
  */
@@ -98,11 +98,21 @@ export function rulesForPick(config: PlayConfig, pick: PlayPick): LiveRules {
 
 /* -- Die Fragen ------------------------------------------------------------------------------------------------------------ */
 
+/** Woraus eine Sitzung schöpft. */
+export interface PlayPool {
+  readonly cards: readonly Card[];
+  /** Zu welchem gewählten Turm eine Karte zählt (leer: es sind keine Türme gewählt) — `deckOf` nimmt aus jedem gleich viele. */
+  readonly part: ReadonlyMap<string, string>;
+}
+
 /** Alle Fragen, aus denen der Baustein schöpft. `seed`: für Aufgaben, die sich jedes Mal neu rechnen. */
-export async function poolOf(lib: CogitaLibrary, config: Pick<PlayConfig, 'questions' | 'revision'>, seed: string): Promise<readonly Card[]> {
-  if (config.questions.length > 0) return chosenCards((await lib.cards(seed)).cards, config.questions, (ref) => lib.byImportRef(ref, 'entity')?.id);
-  if (config.revision !== '') return ((await planFor(lib, config.revision, null, seed)).plan?.cards ?? []).filter(contestable);
-  return (await lib.cards(seed)).cards.filter(contestable);
+export async function poolOf(lib: CogitaLibrary, config: Pick<PlayConfig, 'towers' | 'questions' | 'revision'>, seed: string): Promise<PlayPool> {
+  if (config.towers.length > 0 || config.questions.length > 0) {
+    const [{ pickedPool }, { cards }] = await Promise.all([import('./playTowers'), lib.cards(seed)]);
+    return pickedPool(lib, cards, config);
+  }
+  const cards = config.revision === '' ? (await lib.cards(seed)).cards : (await planFor(lib, config.revision, null, seed)).plan?.cards ?? [];
+  return { cards: cards.filter(contestable), part: new Map() };
 }
 
 /** Die Karten gewählter Einträge, in der gewählten Folge — ein Eintrag als Kennung oder bleibender Name (`@name`). */
@@ -116,19 +126,35 @@ export function chosenCards(cards: readonly Card[], questions: readonly string[]
   return out;
 }
 
-/** Die Fragen EINER Runde: gemischt (oder in ihrer Folge), von jeder Gruppe von Fassungen eine, so viele wie gewählt. */
-export function deckOf(pool: readonly Card[], pick: Pick<PlayPick, 'count' | 'order'>, random: () => number = Math.random): Card[] {
-  const list = pool.slice();
+/**
+ * Die Fragen EINER Runde: gemischt (oder in ihrer Folge), von jeder Gruppe von Fassungen eine, so viele wie gewählt. Mit mehreren
+ * Türmen reihum aus jedem (die einzeln gewählten Fragen zählen zusammen wie einer): ein grosser Turm verdrängt die kleinen nicht.
+ */
+export function deckOf(pool: PlayPool, pick: Pick<PlayPick, 'count' | 'order'>, random: () => number = Math.random): Card[] {
+  const list = pool.cards.slice();
   if (pick.order === 'shuffled') for (let i = list.length - 1; i > 0; i -= 1) { const j = Math.floor(random() * (i + 1)); [list[i], list[j]] = [list[j]!, list[i]!]; }
+  const wanted = Math.min(pick.count, MAX_QUESTIONS);
+  const lanes = new Map<string, Card[]>();
+  for (const c of list) { const lane = pool.part.get(c.key) ?? ''; const had = lanes.get(lane); if (had === undefined) lanes.set(lane, [c]); else had.push(c); }
   const groups = new Set<string>();
-  const out: Card[] = [];
-  for (const c of list) {
-    if (out.length >= Math.min(pick.count, MAX_QUESTIONS)) break;
-    if (c.group !== undefined) { if (groups.has(c.group)) continue; groups.add(c.group); }
-    out.push(c);
+  const taken = new Set<Card>();
+  const at = new Map<string, number>();
+  for (let more = true; more && taken.size < wanted;) {
+    more = false;
+    for (const [lane, cards] of lanes) {
+      if (taken.size >= wanted) break;
+      let i = at.get(lane) ?? 0;
+      while (i < cards.length && cards[i]!.group !== undefined && groups.has(cards[i]!.group!)) i += 1;
+      at.set(lane, i + 1);
+      const c = cards[i];
+      if (c === undefined) continue;
+      if (c.group !== undefined) groups.add(c.group);
+      taken.add(c);
+      more = true;
+    }
   }
-  return out;
+  return list.filter((c) => taken.has(c));
 }
 
 /** Wie viele verschiedene Fragen es gibt (Fassungen derselben zählen einmal). */
-export const sizeOf = (pool: readonly Card[]): number => deckOf(pool, { count: MAX_QUESTIONS, order: 'fixed' }).length;
+export const sizeOf = (pool: PlayPool): number => deckOf(pool, { count: MAX_QUESTIONS, order: 'fixed' }).length;

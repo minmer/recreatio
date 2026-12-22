@@ -1,7 +1,7 @@
 {
   "part": {
     "label": "Ways of learning",
-    "use": "Maps, stories and worksheets of one knowledge base as ways of learning, in your order — each with its progress and stars, an info button, and full screen.",
+    "use": "Maps, stories, worksheets and live sessions of one knowledge base as ways of learning, in your order — each with its progress and stars, an info button, and full screen.",
     "titleHint": "e.g. How do you want to learn today? (empty: no heading)",
     "rewards": "Points and badges",
     "rewardsNone": "those of the page or of the knowledge base",
@@ -23,22 +23,25 @@
       "other": "The {count} ways as cards with their own sentence, your knowledge of their topics, stars, points and the next suggested way — each opens full screen."
     },
     "key": {
-      "items": "The ways in order (a list). Each is \"world\" (the world map of the base), \"world:@view\", \"episode:@episode\", \"worksheet:@worksheet\" (a lasting name or an id), or \"episode:*\" / \"worksheet:*\" for all of that kind — or an object with \"item\" and its own words. Empty: the world map, all stories and all worksheets.",
-      "item": "Which way: \"world:@view\", \"episode:@name\", \"worksheet:@name\" (\"world\" alone: the base's world map; \"*\": all of the kind).",
+      "items": "The ways in order (a list). Each is \"world\" (the world map of the base), \"world:@view\", \"episode:@episode\", \"worksheet:@worksheet\" (a lasting name or an id), \"session\" (a prepared live session, alone or with a group), or \"episode:*\" / \"worksheet:*\" for all of that kind — or an object with \"item\" and its own words. Empty: the world map, all stories and all worksheets.",
+      "item": "Which way: \"world:@view\", \"episode:@name\", \"worksheet:@name\", \"session\" (\"world\" alone: the base's world map; \"*\": all of the kind).",
       "title": "Own title of the way (empty: its name in the base).",
       "text": "Own sentence under the title (empty: the app's sentence for the kind).",
-      "role": "Own label above the way, e.g. “Listen first” (empty: “Way 1”, “Way 2” …)."
+      "role": "Own label above the way, e.g. “Listen first” (empty: “Way 1”, “Way 2” …).",
+      "settings": "Only for \"session\": its settings, the same as in the module \"cogita-play\" (without \"title\" and \"library\"). Missing: ten questions from the whole knowledge base, alone or with a group."
     }
   },
   "kind": {
     "world": "Map",
     "episode": "Story",
-    "worksheet": "Worksheet"
+    "worksheet": "Worksheet",
+    "session": "Live session"
   },
   "says": {
     "world": "Explore the world tower by tower — you choose where to go.",
     "episode": "Read or listen — questions come along the way.",
-    "worksheet": "Apply what you know, one task after another."
+    "worksheet": "Apply what you know, one task after another.",
+    "session": "Answer questions against the clock — alone or with a group."
   },
   "way": {
     "n": "Way {n}"
@@ -80,14 +83,20 @@
       "one": "{done} of {count} task solved",
       "other": "{done} of {count} tasks solved"
     },
-    "worksheetDone": "All tasks solved"
+    "worksheetDone": "All tasks solved",
+    "session": "{percent}% of its questions known",
+    "sessionNew": {
+      "one": "{count} question · not played yet",
+      "other": "{count} questions · not played yet"
+    }
   },
   "go": {
     "world": "Explore",
     "worldOn": "Explore on",
     "start": "Start",
     "continue": "Continue",
-    "again": "Once more"
+    "again": "Once more",
+    "session": "Play"
   },
   "next": {
     "continue": "continue where you stopped",
@@ -128,12 +137,14 @@
     "what": {
       "world": "A map of the topics: every topic is a tower, and the paths between them show what builds on what. The map is the overview of everything here.",
       "episode": "A story you read or listen to. The topics come up in it as part of what happens.",
-      "worksheet": "A sheet of prepared tasks, as in class: you apply the topics to real problems."
+      "worksheet": "A sheet of prepared tasks, as in class: you apply the topics to real problems.",
+      "session": "A prepared round of questions with a clock and points. The questions come from the topics chosen for it."
     },
     "do": {
       "world": "You choose a tower, answer its questions and conquer it; known towers light up and open the way further. Come back any time — what you forget, the map asks again.",
       "episode": "You go through it step by step; questions come along the way and at checkpoints. If an answer is wrong, you can listen to the part again.",
-      "worksheet": "You solve the tasks one by one; intermediate values are checked one at a time, and hints help when you are stuck."
+      "worksheet": "You solve the tasks one by one; intermediate values are checked one at a time, and hints help when you are stuck.",
+      "session": "You play alone, or invite a group with a QR code. Alone, every answer counts for your knowledge; in a group it is only a game."
     },
     "towersMap": {
       "one": "{count} tower",
@@ -177,7 +188,7 @@
     },
     "noRel": "This way names no topics the others have — it stands on its own.",
     "same": "All answers count for the same knowledge: what you answer in a story or on a worksheet counts for its topics, and the map shows it.",
-    "starsSay": "★ started · ★★ finished (map: half of its questions known) · ★★★ and its topics are known (map: every tower)."
+    "starsSay": "★ started · ★★ finished (map and live session: half of the questions known) · ★★★ and its topics are known (map: every tower)."
   },
   "rel": {
     "world": {
@@ -192,6 +203,10 @@
       "worksheet": {
         "one": "The worksheet “{name}” applies {shared} of the {count} topic of this map.",
         "other": "The worksheet “{name}” applies {shared} of the {count} topics of this map."
+      },
+      "session": {
+        "one": "The live session “{name}” asks about {shared} of the {count} topic of this map.",
+        "other": "The live session “{name}” asks about {shared} of the {count} topics of this map."
       }
     },
     "episode": {
@@ -206,6 +221,10 @@
       "worksheet": {
         "one": "Shares {count} topic with the worksheet “{name}” — there you apply it.",
         "other": "Shares {count} topics with the worksheet “{name}” — there you apply them."
+      },
+      "session": {
+        "one": "Shares {count} topic with the live session “{name}” — there you are asked about it.",
+        "other": "Shares {count} topics with the live session “{name}” — there you are asked about them."
       }
     },
     "worksheet": {
@@ -220,6 +239,10 @@
       "worksheet": {
         "one": "Shares {count} topic with the worksheet “{name}”.",
         "other": "Shares {count} topics with the worksheet “{name}”."
+      },
+      "session": {
+        "one": "Shares {count} topic with the live session “{name}” — there you are asked about it.",
+        "other": "Shares {count} topics with the live session “{name}” — there you are asked about them."
       }
     },
     "groups": {
@@ -229,7 +252,26 @@
     "none": {
       "world": "Has no topic in common with the map “{name}”: it adds something different.",
       "episode": "Has no topic in common with the story “{name}”: it adds something different.",
-      "worksheet": "Has no topic in common with the worksheet “{name}”: it adds something different."
+      "worksheet": "Has no topic in common with the worksheet “{name}”: it adds something different.",
+      "session": "Has no topic in common with the live session “{name}”: it adds something different."
+    },
+    "session": {
+      "world": {
+        "one": "Asks about {shared} of the {count} topic of the map “{name}”.",
+        "other": "Asks about {shared} of the {count} topics of the map “{name}”."
+      },
+      "episode": {
+        "one": "Shares {count} topic with the story “{name}”.",
+        "other": "Shares {count} topics with the story “{name}”."
+      },
+      "worksheet": {
+        "one": "Shares {count} topic with the worksheet “{name}”.",
+        "other": "Shares {count} topics with the worksheet “{name}”."
+      },
+      "session": {
+        "one": "Shares {count} topic with the live session “{name}”.",
+        "other": "Shares {count} topics with the live session “{name}”."
+      }
     }
   },
   "stage": {
@@ -248,7 +290,8 @@
     "title": {
       "world": "Every tower is known!",
       "episode": "Story finished!",
-      "worksheet": "Worksheet solved!"
+      "worksheet": "Worksheet solved!",
+      "session": "You know these questions!"
     },
     "stars": {
       "one": "+{count} star",
@@ -270,9 +313,9 @@
   },
   "edit": {
     "title": "Ways of learning, in this order",
-    "pickBase": "Choose the knowledge base first — then its maps, stories and worksheets.",
+    "pickBase": "Choose the knowledge base first — then its maps, stories, worksheets and live sessions.",
     "fromOld": "This module still has its first settings (three tiles); they are shown as ways. Your first change saves them as this list.",
-    "empty": "No way yet — add a map, a story or a worksheet.",
+    "empty": "No way yet — add a map, a story, a worksheet or a live session.",
     "up": "Move up",
     "down": "Move down",
     "remove": "Remove this way",
@@ -300,7 +343,8 @@
     "add": {
       "world": "Map",
       "episode": "Story",
-      "worksheet": "Worksheet"
+      "worksheet": "Worksheet",
+      "session": "Live session"
     }
   }
 }

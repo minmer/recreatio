@@ -3,13 +3,11 @@
     "label": "Prepared live session",
     "use": "A prepared round of questions: visitors play it alone or invite a group with a QR code — also without an account.",
     "exTitle": "Quick quiz",
-    "revision": "Questions from a revision",
-    "revisionNone": "all questions of the knowledge base",
-    "questions": "Or single questions",
-    "questionsNone": "choose a question",
-    "questionsHint": "If any are chosen, only these are asked.",
     "shows": "Prepared session, {count} questions",
     "key": {
+      "towers": "The towers whose questions are asked: a list of lasting names (\"@course/tower\") or ids. The name of a region stands for all towers in it. With several towers the questions are shared evenly between them. Together with \"questions\"; both go before \"revision\".",
+      "questions": "Single questions, as a list of lasting names or ids — added to the questions of \"towers\".",
+      "revision": "The revision whose questions are asked (when neither \"towers\" nor \"questions\" is given). Without all three: every question of the knowledge base.",
       "count": "Number of questions, 1–200 (default 10).",
       "order": "\"shuffled\" (default) or \"fixed\" — in the order of the revision or of the chosen questions.",
       "modes": "Who may play: \"both\" (default), \"alone\" or \"group\".",
@@ -45,7 +43,8 @@
       "scoring_byDifficulty": "The points follow the \"difficulty\" of a question (1 = ordinary): true (default) or false.",
       "scoring_byWork": "The points follow the \"time\" of a question (how much work it is, 1 = ordinary): true (default) or false."
     },
-    "exQuestions": "@questions/first,@questions/second"
+    "exQuestions": "@questions/first,@questions/second",
+    "exTowers": "@course/first-tower,@course/second-tower"
   },
   "edit": {
     "count": "Number of questions",
@@ -116,5 +115,42 @@
     "return": "Back to the game",
     "overTitle": "This game is over",
     "overSays": "Its two hours have passed or it was erased. Start a new one with a new code."
+  },
+  "source": {
+    "label": "Questions from",
+    "all": "the whole knowledge base",
+    "revision": "a revision",
+    "picked": "chosen towers and questions",
+    "whichRevision": "Which revision",
+    "chooseRevision": "choose a revision",
+    "pickBase": "Choose the knowledge base first.",
+    "nothing": "Tick one or more towers — or open a tower and tick single questions.",
+    "towers": {
+      "one": "{count} tower",
+      "other": "{count} towers"
+    },
+    "singles": {
+      "one": "{count} single question",
+      "other": "{count} single questions"
+    },
+    "from": {
+      "one": "{count} question to draw from",
+      "other": "{count} questions to draw from"
+    },
+    "gone": "{ref} no longer exists",
+    "search": "Search towers and questions",
+    "takeAll": "All towers",
+    "takeShown": "All shown",
+    "takeNone": "Clear choice",
+    "questions": {
+      "one": "{count} question",
+      "other": "{count} questions"
+    },
+    "noRegion": "Other towers",
+    "regionCount": "{on} of {count}",
+    "loose": "Questions without a tower",
+    "empty": "This knowledge base has no questions the computer can judge.",
+    "noHit": "Nothing found.",
+    "more": "Not everything is shown. Search to find more."
   }
 }

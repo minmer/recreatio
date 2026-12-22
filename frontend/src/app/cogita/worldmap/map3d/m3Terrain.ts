@@ -62,6 +62,28 @@ export function coastCharacter(seed: number, spacing: number): (x: number, y: nu
   const nz = noiseOf(seed * 7 + 13, 2.5 * Math.max(20, spacing));
   return (x, y) => smooth(-0.12, 0.12, nz(x, y));
 }
+/**
+ * Owner 2026-12-21 (a high coast stood as a saw-toothed wall): the real distances in the margin, over the grid (two sweeps, chamfer) — from the
+ * water and from the own land — and the share of the way between them, so a height comes down over all the room there is, evenly.
+ */
+export function shoreWays(depth: Float32Array, wide: Float32Array, nx: number, ny: number, step: number): { readonly way: Float32Array; readonly fall: Float32Array } {
+  const n = nx * ny, D = step * Math.SQRT2;
+  const from = (zero: (k: number) => boolean): Float32Array => {
+    const d = new Float32Array(n);
+    for (let k = 0; k < n; k += 1) d[k] = zero(k) ? 0 : 1e9;
+    const take = (k: number, i: number, j: number, di: number, dj: number, w: number) => {
+      const p = i + di, q = j + dj;
+      if (p >= 0 && q >= 0 && p < nx && q < ny && d[q * nx + p]! + w < d[k]!) d[k] = d[q * nx + p]! + w;
+    };
+    for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) { const k = j * nx + i; take(k, i, j, -1, 0, step); take(k, i, j, 0, -1, step); take(k, i, j, -1, -1, D); take(k, i, j, 1, -1, D); }
+    for (let j = ny - 1; j >= 0; j -= 1) for (let i = nx - 1; i >= 0; i -= 1) { const k = j * nx + i; take(k, i, j, 1, 0, step); take(k, i, j, 0, 1, step); take(k, i, j, 1, 1, D); take(k, i, j, -1, 1, D); }
+    return d;
+  };
+  const way = from((k) => !(depth[k]! > 0)), own = from((k) => depth[k]! >= wide[k]!);
+  const fall = new Float32Array(n);
+  for (let k = 0; k < n; k += 1) fall[k] = own[k] === 0 ? 1 : way[k]! / Math.max(step, Math.min(way[k]! + own[k]!, Math.max(wide[k]!, way[k]!)));
+  return { way, fall };
+}
 /** The relief's share at land depth d (from the new coast) with a margin and a coast character s (0 soft … 1 cliff). */
 export function coastMask(d: number, margin: number, s: number, reach = 40): number {
   if (!(margin > 0)) return reliefMask(d, reach);
@@ -77,6 +99,15 @@ export const bankOf = (d: number): number => BANK * smooth(4, 40, d);
  * owner 2026-12-19, screenshot 150).
  */
 export const CLIFF_MAX = 3;
+/**
+ * Owner 2026-12-21 ("a little more space, so that it is not so sharp"): since the ground follows the number of foundations, whole coasts stand
+ * high, and a cliff over one or two grid steps drew a saw-toothed wall there. Only a low coast ends in a cliff now: from LOW_DROP x its
+ * margin on a drop takes more and more of the whole way, from HIGH_DROP on all of it, and the margin itself is at least CLIFF_RUN x the drop —
+ * more room, not a sharper edge. The fields inland keep their height either way.
+ */
+/** Up to this depth (world units) from the water the land depth is a true distance. */
+const SHORE_EVEN = 80;
+export const LOW_DROP = 0.3, HIGH_DROP = 0.75, CLIFF_RUN = 0.6;
 /** Two close pads share one terrace only when their relief differs by less than this (relief units: half a staircase step). */
 export const PAD_SHARE = 0.06;
 /** … and whose footprints leave less than this between them (world units: the same on every grid). */
@@ -138,6 +169,10 @@ export interface LandGrid {
   /** Per vertex: the margin there (world units, >= margin): wider where the coast is soft and high (the slope stays gentle); the old
       coast lies at depth - wide. Absent: margin everywhere. */
   readonly wide?: Float32Array;
+  /** Per vertex of the margin: the real way to the water (world units) and how much of the way from the water to the own land that is
+      (0 … 1; `shoreWays`). `depth` says where the land is, but it is no distance: where the margin widens it runs up to four times faster. */
+  readonly way?: Float32Array;
+  readonly fall?: Float32Array;
 }
 
 export interface Terrain extends LandGrid {
@@ -423,13 +458,22 @@ export function landGridOf(o: {
     for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
       const x = bx[0] + i * step, y = bx[1] + j * step, k = j * nx + i;
       const drop = (reliefSample(o.relief ?? null, x, y, 'h') + BANK) * amp;
-      w0[k] = margin + (1 - ch(x, y)) * clamp(SOFT_RUN * drop - margin, 0, maxW - margin);
+      w0[k] = margin + Math.max((1 - ch(x, y)) * clamp(SOFT_RUN * drop - margin, 0, maxW - margin), clamp(CLIFF_RUN * drop - margin, 0, maxW - margin));
     }
     wide = blur(w0, nx, ny, Math.max(1, Math.round((0.5 * S) / step / 1.6)));
     for (let k = 0; k < n; k += 1) depth[k] = clamp(depth[k]! + wide[k]!, -DEPTH_RANGE, DEPTH_RANGE + maxW);
+    /* Near the water the depth is made a distance again (divided by how fast it runs; the coast line itself stays): where the margin widens
+       quickly the whole beach was squeezed into a third of a grid step and its edge came out as a saw. */
+    const fast = new Float32Array(n).fill(1);
+    for (let j = 1; j < ny - 1; j += 1) for (let i = 1; i < nx - 1; i += 1) {
+      const k = j * nx + i;
+      fast[k] = Math.max(1, Math.hypot(depth[k + 1]! - depth[k - 1]!, depth[k + nx]! - depth[k - nx]!) / (2 * step));
+    }
+    const even = blur(fast, nx, ny, 2);
+    for (let k = 0; k < n; k += 1) { const near = 1 - smooth(SHORE_EVEN * 0.3, SHORE_EVEN, Math.abs(depth[k]!)); depth[k] = depth[k]! * (1 - near + near / even[k]!); }
   }
   for (let k = 0; k < n; k += 1) base[k] = baseHeight(depth[k]!, o.beach);
-  return { x0: bx[0], y0: bx[1], step, nx, ny, beach: o.beach, depth, base, buckets, ms: nowMs() - t0, ...(margin > 0 ? { margin, coastSeed: o.seed ?? 0, wide } : {}) };
+  return { x0: bx[0], y0: bx[1], step, nx, ny, beach: o.beach, depth, base, buckets, ms: nowMs() - t0, ...(margin > 0 ? { margin, coastSeed: o.seed ?? 0, wide } : {}), ...(wide === undefined ? {} : shoreWays(depth, wide, nx, ny, step)) };
 }
 
 /**
@@ -452,20 +496,23 @@ export function terrainOf(g: LandGrid, reliefGrid: M3Relief | null, feetDiscs: r
     /* Where the margin is wider than plain (a soft stretch, or the blurred edge of one) the slope is soft whatever the character says:
        a wide margin never ends in a cliff at the water. */
     const M = g.margin ?? 0, w = g.wide?.[k] ?? M;
-    const sc = coastSharp(g.x0 + i * step, g.y0 + j * step) * (1 - smooth(M * 1.02, M * 1.5, w));
-    const x = g.x0 + i * step, y = g.y0 + j * step, mask = coastMask(d, w, sc, S * RELIEF_REACH);
-    relief[k] = Math.min(reliefSample(reliefGrid, x, y, 'h') * mask, (CLIFF_MAX * Math.max(0, d)) / Math.max(1, reliefGrid?.ampRef ?? 1));
+    const x = g.x0 + i * step, y = g.y0 + j * step, h = reliefSample(reliefGrid, x, y, 'h'), drop = w > 0 ? (h * (reliefGrid?.ampRef ?? 0)) / w : 0;
+    const sc = coastSharp(x, y) * (1 - smooth(M * 1.02, M * 1.5, w)) * (1 - smooth(LOW_DROP, HIGH_DROP, drop)), u = g.fall?.[k] ?? (w > 0 ? clamp(d / w, 0, 1) : 1), mask = coastMask(w > 0 ? u * w : d, w, sc, S * RELIEF_REACH);
+    const way = Math.max(0, Math.min(d, g.way?.[k] ?? d)) / Math.max(1, reliefGrid?.ampRef ?? 1);
+    relief[k] = w > 0 && u >= 1 ? h : Math.min(h * mask, CLIFF_MAX * way);
     massif[k] = reliefGrid === null ? 0 : reliefSample(reliefGrid, x, y, 'm') * mask + bankOf(d);
   }
   /* No needles: a vertex never stands above (or below) all eight of its neighbours — a cape, an islet or a crest one grid step wide. */
-  if (reliefGrid !== null) {
+  if (reliefGrid !== null) for (let turn = 0; turn < 3; turn += 1) {
     const src = relief.slice();
     for (let j = 1; j < ny - 1; j += 1) for (let i = 1; i < nx - 1; i += 1) {
       const k = j * nx + i;
       if (!(depth[k]! > 0)) continue;
-      let lo = Infinity, hi = -Infinity;
-      for (let dj = -nx; dj <= nx; dj += nx) for (let di = -1; di <= 1; di += 1) if (di !== 0 || dj !== 0) { const v = src[k + dj + di]!; if (v < lo) lo = v; if (v > hi) hi = v; }
-      relief[k] = clamp(src[k]!, lo, hi);
+      let lo = Infinity, hi = -Infinity, sum = 0;
+      for (let dj = -nx; dj <= nx; dj += nx) for (let di = -1; di <= 1; di += 1) if (di !== 0 || dj !== 0) { const v = src[k + dj + di]!; sum += v; if (v < lo) lo = v; if (v > hi) hi = v; }
+      /* On the towerless shore an edge is rounded too: hardly above the mean of what lies round it. */
+      if (g.fall !== undefined && g.fall[k]! < 1) hi = Math.min(hi, sum / 8 + (0.15 * step) / Math.max(1, reliefGrid.ampRef));
+      relief[k] = clamp(src[k]!, Math.min(lo, hi), hi);
     }
   }
   const bx: Box = [g.x0, g.y0, g.x0 + (nx - 1) * step, g.y0 + (ny - 1) * step];
@@ -587,12 +634,15 @@ export function finePatchOf(t: Terrain, range: { readonly i0: number; readonly j
   const step = t.step / k, nx = (i1 - i0) * k + 1, ny = (j1 - j0) * k + 1, n = nx * ny;
   const x0 = t.x0 + i0 * t.step, y0 = t.y0 + j0 * t.step;
   const depth = new Float32Array(n), base = new Float32Array(n), wide = t.wide === undefined ? undefined : new Float32Array(n);
+  const way = t.way === undefined ? undefined : new Float32Array(n), fall = t.fall === undefined ? undefined : new Float32Array(n);
   for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) {
     const o = j * nx + i, d = bilinear(t, t.depth, x0 + i * step, y0 + j * step);
     depth[o] = d; base[o] = baseHeight(d, t.beach);
     if (wide !== undefined) wide[o] = bilinear(t, t.wide!, x0 + i * step, y0 + j * step);
+    if (way !== undefined) way[o] = bilinear(t, t.way!, x0 + i * step, y0 + j * step);
+    if (fall !== undefined) fall[o] = bilinear(t, t.fall!, x0 + i * step, y0 + j * step);
   }
-  const g: LandGrid = { x0, y0, step, nx, ny, beach: t.beach, depth, base, buckets: t.buckets, ms: 0, ...(t.margin === undefined ? {} : { margin: t.margin, coastSeed: t.coastSeed ?? 0, wide }) };
+  const g: LandGrid = { x0, y0, step, nx, ny, beach: t.beach, depth, base, buckets: t.buckets, ms: 0, ...(t.margin === undefined ? {} : { margin: t.margin, coastSeed: t.coastSeed ?? 0, wide }), ...(way === undefined || fall === undefined ? {} : { way, fall }) };
   const ft = terrainOf(g, reliefGrid, feet, pads);
   const X1 = x0 + (nx - 1) * step, Y1 = y0 + (ny - 1) * step, seam = t.step * 1.5;
   const mut = ft as unknown as { base: Float32Array; relief: Float32Array; massif: Float32Array; ao: Float32Array; grad: Float32Array; depth: Float32Array; wide?: Float32Array };

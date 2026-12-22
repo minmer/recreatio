@@ -17,6 +17,7 @@ import { serverNow, useServerClock, useTick } from '../../cogita/contest/clock';
 import { readTheme } from '../../cogita/contest/contestModel';
 import { createTemporary, endTemporary, keepGame, keptGame, secondsLeftOf, type TemporaryGame } from '../../cogita/contest/temporary';
 import { NumberField, Choice } from '../../cogita/contest/RulesForm';
+import type { Learner } from '../../cogita/learn';
 import { loadSession } from '../../cogita/live';
 import { usePageBase } from '../../cogita/pageBase';
 import type { CogitaLibrary } from '../../cogita/store';
@@ -47,15 +48,25 @@ const refused = (e: unknown, t: ReturnType<typeof useT>): string => {
 };
 
 /** Der Baustein über einer offenen Baza (auch für den Prüflauf im Browser, `scripts/play-drive.mjs`). */
-export function Play({ lib, config, moduleId }: { lib: CogitaLibrary; config: PlayConfig; moduleId: string }) {
+export function Play({ lib, config, moduleId, slot = '', learner = null }: {
+  lib: CogitaLibrary;
+  config: PlayConfig;
+  /** Der Baustein der Seite — ihn nennt der Dienst, wenn eine Gruppe entsteht. */
+  moduleId: string;
+  /** Mehrere Sitzungen in einem Baustein („Wybór nauki"): welche — jede behält ihr eigenes offenes Spiel. */
+  slot?: string;
+  /** Wer allein spielt, sammelt seine Antworten hier (nur als Weg im „Wybór nauki"; der Baustein allein speichert nichts). */
+  learner?: Learner | null;
+}) {
+  const kept = slot === '' ? moduleId : `${moduleId}:${slot}`;
   const t = useT();
   const V = 'pagePlay.view';
   const [open, setOpen] = useState<'alone' | 'group' | null>(null);
-  const [game, setGame] = useState<TemporaryGame | null>(() => (config.modes === 'alone' ? null : keptGame(moduleId, Date.now())));
+  const [game, setGame] = useState<TemporaryGame | null>(() => (config.modes === 'alone' ? null : keptGame(kept, Date.now())));
   const [making, setMaking] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [wanted, setWanted] = useState<PlayPick | null>(null);
-  const pool = useAsync(() => poolOf(lib, config, ''), [lib, lib.revision, config.revision, config.questions.join()]);
+  const pool = useAsync(() => poolOf(lib, config, ''), [lib, lib.revision, config.revision, config.towers.join(), config.questions.join()]);
   const size = useMemo(() => (pool == null ? 0 : sizeOf(pool)), [pool]);
   const pick = allowed(config, size, wanted ?? pickOf(config, size));
   /* Die Fragen des offenen Spiels: mit seinem Samen — nach dem Neuladen dieselben. */
@@ -65,7 +76,7 @@ export function Play({ lib, config, moduleId }: { lib: CogitaLibrary; config: Pl
   /* Steht die gemerkte noch? (gelöscht, abgelaufen, von einem anderen Tab ersetzt) */
   useEffect(() => {
     if (game === null) return;
-    void loadSession(game.row.sessionId, { host: game.host }).catch((e: unknown) => { if ((e as { status?: unknown } | null)?.status === 404) { keepGame(moduleId, null); setGame(null); } });
+    void loadSession(game.row.sessionId, { host: game.host }).catch((e: unknown) => { if ((e as { status?: unknown } | null)?.status === 404) { keepGame(kept, null); setGame(null); } });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const invite = async () => {
@@ -79,7 +90,7 @@ export function Play({ lib, config, moduleId }: { lib: CogitaLibrary; config: Pl
         moduleId, libraryId: lib.libraryId, title: config.title || t(`${V}.defaultTitle`), mode: pick.mode, rules: rulesForPick(config, pick), theme: readTheme(config.theme),
         cards: cards.map((c) => c.key), raceSeconds: config.minutes * 60, seed, previous: game
       });
-      keepGame(moduleId, made);
+      keepGame(kept, made);
       setGame(made);
       setOpen('group');
     } catch (e) {
@@ -90,7 +101,7 @@ export function Play({ lib, config, moduleId }: { lib: CogitaLibrary; config: Pl
   };
   const end = async () => {
     if (game !== null) await endTemporary(game).catch((e: unknown) => { if ((e as { status?: unknown } | null)?.status !== 404) throw e; });
-    keepGame(moduleId, null);
+    keepGame(kept, null);
     setGame(null);
     setOpen(null);
   };
@@ -121,12 +132,12 @@ export function Play({ lib, config, moduleId }: { lib: CogitaLibrary; config: Pl
       {note !== null && <p className="wk-error" role="alert" data-play-note="">{note}</p>}
       {open === 'alone' && (
         <FullFrame title={title} startOpen onExit={() => setOpen(null)} what="play">
-          <AlonePlay lib={lib} config={config} pick={pick} onExit={() => setOpen(null)} />
+          <AlonePlay lib={lib} config={config} pick={pick} learner={learner} via={`play:${kept}`} onExit={() => setOpen(null)} />
         </FullFrame>
       )}
       {open === 'group' && game !== null && (
         <FullFrame title={title} startOpen onExit={() => setOpen(null)} what="play-group">
-          <GroupPlay key={game.row.sessionId} game={game} pool={gamePool ?? null} making={making} onNew={() => void invite()} onEnd={end} />
+          <GroupPlay key={game.row.sessionId} game={game} pool={gamePool?.cards ?? null} making={making} onNew={() => void invite()} onEnd={end} />
           {note !== null && <p className="wk-error" role="alert">{note}</p>}
         </FullFrame>
       )}

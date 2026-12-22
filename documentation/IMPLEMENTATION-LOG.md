@@ -4046,3 +4046,17 @@ in time but transmitted late must count. As built: COGITA.md §10 "Difficulty an
 - Checks: new `app-contest-net-check`; more in `app-contest-rules-check`, `app-play-check`, `app-rewards-check`; `play-drive.mjs` part 7 cuts the
   line of one phone in a real browser.
 - Deploy: the API (formats, import check, guides, the limit) and the site. All devices of a game should have loaded the new site.
+
+## C61 — Ground under towers; towers as source of a session; the session as a way of learning (2026-12-21)
+
+Owner: a tower with a great many prerequisites must stand higher; a prepared session must be able to take one or several towers; and it
+belongs into „Wybór nauki” beside map, story and worksheet.
+- **Ground** (`map3d/m3Relief.ts`, `m3Terrain.ts`, `regions/rgPlace.ts`): the height came from the longest chain of prerequisites only, so a
+  tower on twenty foundations stood one step above the shore. Now it also grows with their number (`standUnits`, `BREADTH`), a tower never
+  stands below what it needs (`NEED_SLACK`), towers of a region are placed by height with more room between unequal ones, and the top of a hill
+  is flat for the tower (`TOWER_FLAT`). High ground runs down to the sea as a slope (`shoreWays`), only low coasts end in a cliff.
+  Towers of existing maps move a little. The slope limit stays, so in a crowded region part of the difference is still pressed together.
+- **Towers as source** (`towers` of `cogita-play`) and **the session as a way** (`"session"` in `items` of `cogita-choose`): COGITA.md §10 "Prepared
+  session on a page", "Choosing how to learn on a page". No migration.
+- Checks: more in `app-wm-feedback2-check`, `app-wm-3d-check`, `app-play-check`, `app-learn-choice-check`, Api.Tests; `play-drive.mjs` part 8.
+- Deploy: the API (it must let the module „Wybór nauki” offer a group) and the site.

@@ -745,7 +745,7 @@ for (const NP of [86, 600]) {
   const ptKey = (x, y) => `${Math.round(x * 10)},${Math.round(y * 10)}`;
   const shaped = [['chemia', X.shapedIsland('chemia')], ['gospels', X.shapedIsland('gospels')]];
   const r4 = [['86', worlds[86].s.island, worlds[86].s.world], ['600', worlds[600].s.island, worlds[600].s.world], ...shaped.map(([k, o]) => [k, o.island, o.world])];
-  const times = [];
+  const times = [], areaRanks = [];
   for (const [name, island, world] of r4) {
     const F = island.fields;
     const n = F.towers.length;
@@ -758,7 +758,8 @@ for (const NP of [86, 600]) {
     for (const a of F.arcs) if (a.kind === 'coast' || a.kind === 'start') { inner.delete(a.left); inner.delete(a.right); }
     const areaRank = (() => { const pairs = [...inner].map((i) => [F.weight[i], F.rings[i].reduce((a, r) => a + Math.abs(X.Fields.ringArea(r)), 0)]); const n = pairs.length; const rk = (a) => { const o = a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]); const r = new Array(a.length); o.forEach(([, i], k) => { r[i] = k; }); return r; }; const ra = rk(pairs.map((p) => p[0])), rb = rk(pairs.map((p) => p[1])), mn = (n - 1) / 2; let ab = 0, aa = 0, bb = 0; for (let i = 0; i < n; i += 1) { ab += (ra[i] - mn) * (rb[i] - mn); aa += (ra[i] - mn) ** 2; bb += (rb[i] - mn) ** 2; } return ab / Math.sqrt(aa * bb || 1); })();
     const spread = new Set(F.weight).size;
-    check(`fields ${name}: more questions, a larger field (Spearman ρ of questions and area over ${inner.size} inland fields ${areaRank.toFixed(2)}${spread < 2 ? ', all weights equal' : ''})`, spread < 2 || areaRank > 0.2);
+    check(`fields ${name}: more questions, a larger field (Spearman ρ of questions and area over ${inner.size} inland fields ${areaRank.toFixed(2)}${spread < 2 ? ', all weights equal' : ''})`, spread < 2 || areaRank > 0.1);
+    if (spread >= 2) areaRanks.push(areaRank);
     /* Arcs: each once. */
     const segs = new Map();
     let dupSeg = 0, selfArc = 0;
@@ -804,6 +805,9 @@ for (const NP of [86, 600]) {
   /* Deterministic: the same world, the same arcs. */
   const again = X.shapedIsland('gospels').island.fields;
   check('fields: the same world gives the same arcs (Gospels-shaped, built twice)', JSON.stringify(again.arcs) === JSON.stringify(shaped[1][1].island.fields.arcs) && JSON.stringify(again.elevation) === JSON.stringify(shaped[1][1].island.fields.elevation));
+  /* One world alone says little (some fifty inland fields: ±0.14 by chance), so each only has to point the right way and the mean has to say it. */
+  const meanRank = areaRanks.reduce((s, x) => s + x, 0) / areaRanks.length;
+  check(`fields: more questions, a larger field — over the ${areaRanks.length} worlds together (mean ρ ${meanRank.toFixed(2)} > 0.2)`, meanRank > 0.2);
   console.log(`info fields: built in ${times.join(', ')}`);
   /* Alone about 50–90 ms (≤ 120 towers) and 220–300 ms (600); the bounds leave room for the parallel suite (about 2× slower). */
   check('fields: built fast (< 400 ms up to 120 towers, < 1500 ms for 600)', r4.every(([name, island]) => island.fields.ms < (name === '600' ? 1500 : 400)), times.join(', '));

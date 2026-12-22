@@ -10,6 +10,7 @@
  *              Ring = gegangen/gehört (wie in der Liste „Odcinki"); offen = Gruppen, die ein Haltepunkt noch fragen will
  *   worksheet  Türme und Gruppen der Aufgaben und Methoden + die der Fragen des Raums (`questionRefsOf`: Inhalt, alte Stufen, Befunde,
  *              Ergebnis); Ring = erledigte Aufgaben (+ das Ergebnis, wenn es eines gibt)
+ *   session    (2026-12-21) Türme und Gruppen der Fragen, aus denen sie schöpft (`poolOf`, vom Aufrufer gerechnet); Ring = Anteil gekonnter
  *   Kenntnis   je Weg: Anteil gekonnter Einheiten seiner Gruppen (sonst seiner Türme) — der dritte Stern, „gotowe do zastosowania"
  * </code>
  */
@@ -30,7 +31,7 @@ import { DELIVERABLE, questionRefsOf, readWorkspace, tasksOf } from '../workspac
 import { readWorld } from '../worldmap/wmGraph';
 import { placeKindsOf, worldInputOf } from '../worldmap/wmInput';
 import { effectiveWorld, ownWorld } from '../worldmap/wmRuns';
-import { starsOf, type Way, type WayProgress, type WayTopics } from './chooseModel';
+import { MASTERED, starsOf, type Way, type WayProgress, type WayTopics } from './chooseModel';
 
 /** Was von einem Lernenden gebraucht wird (`Learner` hat es; Prüfungen reichen ein kleines Objekt). */
 export interface LearnerView {
@@ -182,11 +183,25 @@ function worldFact(lib: CogitaLibrary, way: Way, index: KnowIndex, values: Reado
   return { way, topics: { towers, groups }, progress, stars: starsOf('world', progress), size: { towers: towers.size, questions: units.length }, towersKnown };
 }
 
+function sessionFact(way: Way, index: KnowIndex, pool: SessionPool | undefined): WayFact {
+  const cards = (pool?.cards ?? []).map((c) => index.byKey.get(c.key)).filter((c): c is Card => c !== undefined);
+  const towers = new Set(cards.flatMap(cardTowers));
+  const groups = new Set(cards.flatMap((c) => (c.group === undefined ? [] : [c.group])));
+  const share = index.share(cards) ?? 0;
+  const done = cards.length > 0 && share >= MASTERED;
+  const progress: WayProgress = { started: cards.some((c) => index.asked(c)), done, share, at: 0, know: cards.length === 0 ? null : share };
+  return { way, topics: { towers, groups }, progress, stars: starsOf('session', progress), size: { towers: towers.size, questions: Math.min(pool?.count ?? 0, oneEach(cards).length) } };
+}
+
+/** Woraus eine Sitzung schöpft und wie viele Fragen eine Runde hat. */
+export interface SessionPool { readonly cards: readonly Card[]; readonly count: number }
+
 /**
  * DIE TATSACHEN JEDES WEGES. `cardSet` null: noch nicht geladen — dann ohne Themen und Kenntnis (die Stellen gelten schon).
+ * `sessions`: je Weg „Sitzung" (sein `key`) ihre Fragen — fehlt er, lädt er noch.
  * Eine Karte wird je Baza-Stand einmal gebaut (der Aufrufer merkt sich das Ergebnis).
  */
-export function factsOf(lib: CogitaLibrary, ways: readonly Way[], cardSet: Pick<CardSet, 'cards' | 'context'> | null, learner: LearnerView | null, now = Date.now()): WayFact[] {
+export function factsOf(lib: CogitaLibrary, ways: readonly Way[], cardSet: Pick<CardSet, 'cards' | 'context'> | null, learner: LearnerView | null, now = Date.now(), sessions: ReadonlyMap<string, SessionPool> = new Map()): WayFact[] {
   const index = new KnowIndex(cardSet?.cards ?? [], cardSet?.context ?? [], learner, now);
   const positions = learner?.progress.positions;
   const needsEpisodes = ways.some((w) => w.kind === 'episode');
@@ -196,6 +211,7 @@ export function factsOf(lib: CogitaLibrary, ways: readonly Way[], cardSet: Pick<
 
   return ways.map((way): WayFact => {
     if (way.kind === 'world') return worldFact(lib, way, index, learner?.progress.values);
+    if (way.kind === 'session') return sessionFact(way, index, sessions.get(way.key));
 
     if (way.kind === 'episode') {
       const e = episodes.get(way.id);

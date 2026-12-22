@@ -128,7 +128,8 @@ export function ChooseStage({ facts, index, leaving, bodyRef, onLeave, onSwitch,
   useEffect(() => {
     if (kind === 'world') return undefined;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || document.fullscreenElement != null) return;
+      /* 2026-12-21 — ein Spiel der Sitzung liegt im eigenen Fenster über der Bühne: Esc gilt nur ihm. */
+      if (e.key !== 'Escape' || document.fullscreenElement != null || document.querySelector('.wk-fullframe') !== null) return;
       const el = e.target instanceof Element ? e.target : null;
       if (el !== null && el.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]:not(.cg-stage)') !== null) return;
       window.setTimeout(() => { if (!e.defaultPrevented) leaveRef.current(); }, 0);

@@ -5,7 +5,7 @@
  * ist und wie es mit den anderen zusammenhängt; so eintauchend wie möglich, in Richtung Spiel".
  *
  * <b>Der Besitzer wählt</b> konkrete Wege in seiner Reihenfolge (`items`, `cogita/choose/chooseModel.ts`): Weltkarten, Odcinki,
- * Arkusze — je mit eigenem Titel, Satz und Rolle. Was die erste Fassung gespeichert hat (`tiles`, `view`, `worldTitle` …), gilt beim
+ * Arkusze und (2026-12-21) vorbereitete Live-Sitzungen — je mit eigenem Titel, Satz und Rolle. Was die erste Fassung gespeichert hat (`tiles`, `view`, `worldTitle` …), gilt beim
  * Lesen als diese Liste; der Editor schreibt `items`, sobald man etwas ändert, und leert die alten Schlüssel.
  *
  * <b>Je Grösse</b> (`chooseViews.tsx`): Streifen — eine Zeile Wege mit Ring; Block — die Wege als grosse Karten (Art, Ring, Sterne,
@@ -18,6 +18,7 @@ import { text, type RawConfig } from '../part';
 import { later } from '../../ui/later';
 import { readWays, waysFromOld, type WaySetting } from '../../cogita/choose/chooseModel';
 import { defineTextPart, field, texts, withTexts } from './partTexts';
+import { cogitaPlayPart } from './play';
 
 export interface ChooseConfig {
   readonly title: string;
@@ -59,8 +60,13 @@ export const chooseRead = (raw: RawConfig): ChooseConfig => {
 const exampleItems = (): string => JSON.stringify([ // i18n-ignore
   { item: 'world:@kurs/mapa', role: t('cogitaChoose.part.exRoleWorld') }, // i18n-ignore
   { item: 'episode:@kurs/sowa', role: t('cogitaChoose.part.exRoleStory'), text: t('cogitaChoose.part.exStoryText') }, // i18n-ignore
-  'worksheet:@kurs/iss' // i18n-ignore
+  'worksheet:@kurs/iss', // i18n-ignore
+  { item: 'session', title: t('pagePlay.part.exTitle'), settings: { towers: t('pagePlay.part.exTowers').split(','), count: 10, seconds: 30, modes: 'both', change: ['count'] } } // i18n-ignore
 ]);
+
+/** Was in `settings` einer Sitzung stehen kann: die Schlüssel des Bausteins `cogita-play`, ohne Titel und Baza. */
+const sessionKeys = (): Record<string, string> => Object.fromEntries(Object.entries(cogitaPlayPart.json.keys)
+  .filter(([k]) => k !== 'title' && k !== 'library').map(([k, says]) => [`[].settings.${k}`, says]));
 
 export const cogitaChoosePart = defineTextPart<ChooseConfig>({
   kind: 'cogita-choose',
@@ -79,7 +85,7 @@ export const cogitaChoosePart = defineTextPart<ChooseConfig>({
       key: 'items', shape: 'json',
       get says() { return t('cogitaChoose.part.key.items'); },
       get inside() {
-        return { '[].item': t('cogitaChoose.part.key.item'), '[].title': t('cogitaChoose.part.key.title'), '[].text': t('cogitaChoose.part.key.text'), '[].role': t('cogitaChoose.part.key.role') };
+        return { '[].item': t('cogitaChoose.part.key.item'), '[].title': t('cogitaChoose.part.key.title'), '[].text': t('cogitaChoose.part.key.text'), '[].role': t('cogitaChoose.part.key.role'), '[].settings': t('cogitaChoose.part.key.settings'), ...sessionKeys() };
       }
     }
   ],

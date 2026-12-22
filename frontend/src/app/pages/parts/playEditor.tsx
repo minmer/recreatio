@@ -1,7 +1,8 @@
 /**
  * 2026-12-21 — DER EDITOR DES BAUSTEINS „VORBEREITETE SITZUNG" (`play.tsx`): wie viele Fragen und in welcher Folge, wer spielen darf, wie
  * gespielt wird (zusammen oder als Rennen, das Aussehen), was der Besucher selbst ändern darf — und die ganzen Regeln, dieselben wie bei
- * den Zawody (`RulesForm.tsx`). Die erste Änderung der Regeln schreibt `rules` und leert die Kurzformen `seconds` und `penalty`.
+ * den Zawody (`RulesForm.tsx`). Woraus gefragt wird — die ganze Baza, eine Powtórka, Türme und einzelne Fragen — wählt `SourcePick.tsx`.
+ * Die erste Änderung der Regeln schreibt `rules` und leert die Kurzformen `seconds` und `penalty`.
  */
 
 import { useMemo } from 'react';
@@ -11,13 +12,14 @@ import { ThemeSample } from '../../cogita/contest/ContestBoard';
 import { CONTEST_THEMES, readTheme } from '../../cogita/contest/contestModel';
 import { Choice, NumberField, RulesForm } from '../../cogita/contest/RulesForm';
 import { PLAY_CHANGES, playRules } from '../../cogita/play/playModel';
+import { SourcePick } from '../../cogita/play/SourcePick';
 import { describeRules } from '../../cogita/rules';
 import type { EditorProps } from '../part';
 import { playRead } from './play';
 import '../../cogita/cogita.css';
 import '../../cogita/play.css';
 
-export function PlayEditor({ raw, onSet, busy }: EditorProps) {
+export function PlayEditor({ raw, onSet, busy }: Pick<EditorProps, 'raw' | 'onSet' | 'busy'>) {
   const t = useT();
   const E = 'pagePlay.edit';
   const c = useMemo(() => playRead(raw), [raw]);
@@ -25,6 +27,7 @@ export function PlayEditor({ raw, onSet, busy }: EditorProps) {
   const theme = readTheme(c.theme);
   return (
     <fieldset className="cg cg-quiz-edit" disabled={busy} data-play-edit="">
+      <SourcePick config={c} busy={busy} onSet={onSet} />
       <div className="cg-ct-grid">
         <NumberField label={t(`${E}.count`)} value={c.count} min={1} max={200} onChange={(n) => onSet({ count: String(n) })} data="play-count" />
         <Choice label={t(`${E}.order`)} value={c.order} onChange={(v) => onSet({ order: v })} data="play-order" options={[{ value: 'shuffled', label: t(`${E}.shuffled`) }, { value: 'fixed', label: t(`${E}.fixed`) }]} />

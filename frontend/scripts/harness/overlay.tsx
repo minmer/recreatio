@@ -28,7 +28,7 @@ import { layersOf, routesInput } from '../../src/app/cogita/worldmap/regions/rgL
 import { lineColours } from '../../src/app/cogita/worldmap/wmColors';
 import { readMapHints } from '../../src/app/cogita/worldmap/regions/rgHints';
 import { storyLines } from '../../src/app/cogita/worldmap/regions/rgLenses';
-import { chemiaHubs, chemiaShaped, fakeLearner, generatedWorld, gospelsShaped, type ChemiaWorld } from '../../src/app/cogita/worldmap/wmFixtures';
+import { broadWorld, chemiaHubs, chemiaShaped, fakeLearner, generatedWorld, gospelsShaped, type ChemiaWorld } from '../../src/app/cogita/worldmap/wmFixtures';
 import { readWorld } from '../../src/app/cogita/worldmap/wmGraph';
 import { linesOf } from '../../src/app/cogita/worldmap/wmLines';
 import { stateOf } from '../../src/app/cogita/worldmap/wmState';
@@ -46,7 +46,7 @@ try { if (q.get('light') !== null) localStorage.setItem('cg-wm-light', q.get('li
 
 /** A generated world with an area hierarchy (for 600 towers). */
 function generated(n: number): ChemiaWorld {
-  const raw = generatedWorld({ places: n, stories: 6, seed: 5 });
+  const raw = (q.get('w') === 'broad' ? broadWorld : generatedWorld)({ places: n, stories: 6, seed: 5 });
   const subs = ['Gazy', 'Woda', 'Kwasy', 'Sole', 'Tlenki', 'Skały', 'Metale', 'Estry', 'Alkohole', 'Białka', 'Cukry', 'Tłuszcze'];
   const areas = [
     { id: 'dz/a', kinds: ['dziedzina'], label: 'Nieorganiczna', refs: [] },

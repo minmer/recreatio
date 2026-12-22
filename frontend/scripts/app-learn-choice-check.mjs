@@ -8,6 +8,7 @@
  *   5. die Tatsachen je Weg aus einer echten Baza (`factsOf`): Türme, Gruppen, Stand je Art, Kenntnis; die Beziehungen und ihre Sätze;
  *   6. gezeichnet (Server) in jeder Grösse — mit und ohne Inhalt, ohne Zugang, fehlende Wege für Schreibende; ⓘ; die Ablage;
  *   7. das ganze Fenster (`ChooseStage`): Leiste, die anderen Wege, verlassen, Inhalt, die Tafel am Ende.
+ *   2026-12-21: die vorbereitete Live-Sitzung als vierter Weg — ihre Einstellungen hin und zurück, ihr Stand, im Fenster, ihre Knöpfe.
  *   2026-12-13 (U): die Karte = Zeichen + Titel + EIN Knopf (▶), alles Weitere nur hinter ⓘ; die Leiste oben nur Zeichen (‹, ☰ als
  *   Liste, ×), ohne Reihe der Wege, ohne Namen/Art/Ring als Text. Im echten Browser: `scripts/fullpage-drive.mjs`.
  *
@@ -30,6 +31,9 @@ export { factsOf, summaryOf } from '${app}cogita/choose/wayFacts';
 export { ChooseStage, WayContent, switchItems } from '${app}cogita/choose/ChooseStage';
 export { cogitaChoosePart, chooseRead } from '${app}pages/parts/choose';
 export { ChooseBody, WayInfoBody, WayInfoActions, relationLines } from '${app}pages/parts/chooseViews';
+export { poolOf } from '${app}cogita/play/playModel';
+export { sessionConfig } from '${app}pages/parts/chooseViews';
+export { Play } from '${app}pages/parts/playViews';
 export { partOf, palette } from '${app}pages/parts/registry';
 export { partSize } from '${app}pages/part';
 export { memoryBase } from '${app}cogita/memoryBase';
@@ -90,7 +94,8 @@ check('the kind is registered and can be added', [part?.kind, M.palette().some((
   check('items "[]": the owner removed every way — none, and not the old default', [M.chooseRead({ items: '[]' }).ways.length, M.chooseRead({ items: '[]' }).fromOld], [0, false]);
   const described = Object.keys(part.json.keys);
   check('every key of the example is described, and the list inside', [Object.keys(part.json.example).every((k) => described.includes(k)), ['items', 'items[].item', 'items[].role', 'title', 'library', 'answers', 'rewards'].every((k) => described.includes(k))], [true, true]);
-  check('the example items name the three kinds', M.readWays(typeof part.json.example.items === 'string' ? part.json.example.items : JSON.stringify(part.json.example.items)).map((w) => w.kind), ['world', 'episode', 'worksheet']);
+  check('the example items name the four kinds', M.readWays(typeof part.json.example.items === 'string' ? part.json.example.items : JSON.stringify(part.json.example.items)).map((w) => w.kind), ['world', 'episode', 'worksheet', 'session']);
+  check('the settings of a session are described key by key, without its title and base', [described.includes('items[].settings.towers'), described.includes('items[].settings.rules.scoring.baseCorrect'), described.includes('items[].settings.library'), described.includes('items[].settings.title')], [true, true, false, false]);
   check('missing: without a base it says so; with one nothing', [typeof part.missing({}) === 'string', part.missing({ library: 'x' })], [true, null]);
   check('hasContent: only with a base', [part.hasContent({}), part.hasContent({ library: 'x' })], [false, true]);
   check('sizes: each says what it shows (strip ≠ block ≠ tall)', new Set(['strip', 'block', 'tall'].map((hh) => part.shows(RAW, M.partSize({ colSpan: 6, rowSpan: hh === 'strip' ? 1 : hh === 'block' ? 3 : 5 })))).size, 3);
@@ -113,6 +118,18 @@ check('readWays: at most 40', M.readWays(JSON.stringify(Array.from({ length: 50 
   check('waysStored: no ways → empty', M.waysStored([]), '');
 }
 check('readTiles: the first version’s order; nothing usable → all three', [M.readTiles('Worksheets;world\nWORLD foo'), M.readTiles('maps')], [['worksheets', 'world'], ['world', 'stories', 'worksheets']]);
+
+/* -- 2b. Die Sitzung als Weg -- */
+{
+  const said = ['session', { item: 'session', title: 'Quiz', settings: { title: 'x', library: 'y', towers: ['@c/t1', '@c/t2'], count: 5, modes: 'alone', change: ['count'], rules: { scoring: { baseCorrect: 200 } }, theme: '' } }, 'contest:finał', 'session'];
+  const ways = M.readWays(JSON.stringify(said));
+  check('a session: several in one module, each with its own name; other words for it', ways.map(M.itemOf), ['session', 'session:2', 'session:finał', 'session:3']);
+  check('its settings: flat like those of the module, without title and base', ways[1].settings, { towers: '@c/t1,@c/t2', count: '5', modes: 'alone', change: 'count', rules: '{"scoring":{"baseCorrect":200}}' });
+  check('stored: lists, numbers and rules readable again; read → stored → read gives the same', [M.wayJson(ways[1]), M.readWays(M.waysStored(ways))], [
+    { item: 'session:2', title: 'Quiz', settings: { towers: ['@c/t1', '@c/t2'], count: 5, modes: 'alone', change: ['count'], rules: { scoring: { baseCorrect: 200 } } } }, ways]);
+  check('a new one gets the next free name', [M.sessionRef([]), M.sessionRef(ways), M.sessionRef([{ kind: 'session', ref: '2' }])], ['', '4', '']);
+  check('settings belong to a session only', M.readWayItem({ item: 'world', settings: { count: 3 } }).settings, undefined);
+}
 
 /* == 3. Eine Baza mit allem ============================================================================================================ */
 const question = (ref, prompt, about, more = {}) => ({ ref, kind: 'question', data: { form: 'one', prompt, options: ['a', 'b'], correct: [0], about, ...more } });
@@ -171,6 +188,7 @@ check('findItem: by @name, by id, "world" alone = the base’s world map (never 
 /* == 4. Sterne und der nächste Weg ===================================================================================================== */
 const P = (o = {}) => ({ started: false, done: false, share: 0, at: 0, know: null, ...o });
 check('starsOf: map — started 1, half its questions 2, every tower 3', [M.starsOf('world', P()), M.starsOf('world', P({ started: true, share: 0.2 })), M.starsOf('world', P({ started: true, share: 0.5 })), M.starsOf('world', P({ started: true, done: true, share: 1 }))], [0, 1, 2, 3]);
+check('starsOf: a live session like the map', [M.starsOf('session', P({ started: true, share: 0.2 })), M.starsOf('session', P({ started: true, share: 0.6 })), M.starsOf('session', P({ started: true, done: true, share: 0.9 }))], [1, 2, 3]);
 check('starsOf: story/worksheet — started 1, done 2, done and topics known 3 (no topics: done = 3)',
   [M.starsOf('episode', P({ started: true })), M.starsOf('episode', P({ started: true, done: true, know: 0.5 })), M.starsOf('episode', P({ started: true, done: true, know: 0.9 })), M.starsOf('worksheet', P({ started: true, done: true }))], [1, 2, 3, 3]);
 {
@@ -182,6 +200,10 @@ check('starsOf: story/worksheet — started 1, done 2, done and topics known 3 (
   check('nextWay: everything started and done, the map not → "review"', M.nextWay([W('episode', { started: true, done: true, know: 1 }), W('world', { started: true, share: 0.7 })]), { index: 1, why: 'review' });
   check('nextWay: all done, one with 2 stars → "improve"; all three stars → null',
     [M.nextWay([W('episode', { started: true, done: true, know: 0.3 })]), M.nextWay([W('episode', { started: true, done: true, know: 1 })])], [{ index: 0, why: 'improve' }, null]);
+  check('nextWay: a live session waits until half of its questions are known, then it is the next; never "continue"', [
+    M.nextWay([W('session', { know: 0.1 }), W('episode')]), M.nextWay([W('session', { know: 0.7 }), W('episode')]), M.nextWay([W('session', { know: 0.1 }), W('world', { started: true, share: 0.2 })]),
+    M.nextWay([W('session', { know: 0 }), W('episode', { started: true, done: true, know: 1 })]), M.nextWay([W('session', { started: true, share: 0.2 }), W('episode', { started: true, at: 3 })])
+  ], [{ index: 1, why: 'start' }, { index: 0, why: 'apply' }, { index: 1, why: 'review' }, { index: 0, why: 'start' }, { index: 1, why: 'continue' }]);
   check('nextWay: skip (the way just finished) is never suggested', M.nextWay([W('episode'), W('worksheet')], 0), { index: 1, why: 'start' });
 }
 {
@@ -243,6 +265,25 @@ const ways = M.resolveWays(M.readWays(JSON.stringify(['world', 'episode:@c/ep/a'
   globalThis.__learner = learner;
 }
 
+/* -- 5b. Die Sitzung: ihre Fragen, ihr Stand, ihre Beziehungen -- */
+{
+  const ws = M.resolveWays(M.readWays(JSON.stringify(['world', { item: 'session', title: 'Quiz', settings: { towers: ['@c/t1', '@c/t2'], count: 1 } }])), catalog).ways;
+  const config = M.sessionConfig(ws[1], 'lib-1');
+  check('its settings as the module "cogita-play" has them, with the title of the way and the base of the module', [ws[1].key, config.title, config.library, config.count, config.towers], ['session:', 'Quiz', 'lib-1', 1, ['@c/t1', '@c/t2']]);
+  const pool = await M.poolOf(lib, config, '');
+  const pools = new Map([[ws[1].key, { cards: pool.cards, count: config.count }]]);
+  const at = (learner) => M.factsOf(lib, ws, cardSet, learner, NOW, pools)[1];
+  const fresh = at(null);
+  check('its towers, its questions per round, new', [fresh.size.towers, fresh.size.questions, fresh.progress.started, fresh.progress.know, fresh.stars], [2, 1, false, 0, 0]);
+  const half = at(fakeLearner({}, [T1]));
+  const full = at(fakeLearner({}, [T1, T2]));
+  check('half of its questions known: 2 stars; all: done, 3 stars', [half.progress.share, half.stars, full.progress.done, full.stars], [0.5, 2, true, 3]);
+  const both = M.factsOf(lib, ws, cardSet, null, NOW, pools);
+  check('relations and the map', [M.relationLines(M.t, both, 1)[0].text, M.relationLines(M.t, both, 0)[0].text], ['Pyta o 2 z 3 tematów mapy „Mapa”.', 'Sesja na żywo „Quiz” pyta o 2 z 3 tematów tej mapy.']);
+  check('still loading (no pool yet): no topics, nothing breaks', M.factsOf(lib, ws, cardSet, null, NOW)[1].topics.towers.size, 0);
+  globalThis.__pools = pools;
+}
+
 /* == 6. Gezeichnet ===================================================================================================================== */
 const ctxValue = (l) => ({ lib: l, name: 'Podgląd', writes: false, keyOf: async () => undefined, keyIn: async () => undefined, sources: [], me: null, who: null, href: () => '#' });
 const size = (colSpan, rowSpan) => M.partSize({ colSpan, rowSpan });
@@ -263,6 +304,8 @@ const body = (l, config, s, more = {}) => draw(h(M.ChooseBody, {
     /title="Odkrywaj"/.test(block), /title="Droga 2"/.test(block), /aria-label="Karta pracy"/.test(block), block.includes('Czytaj albo słuchaj'), count(block, 'data-way-state'), count(block, 'data-way-rel-line'), count(block, 'class="cg-way-why"')
   ], [true, true, true, false, 0, 0, 0]);
   check('block: the next way is marked (its ▶ says why in the tooltip); the overview above as signs and numbers', [/data-way-next="start"/.test(block), /data-choose-next="world:/.test(block), /data-choose-summary="/.test(block), /data-choose-stars="0"/.test(block), /data-choose-next-go="world:/.test(block)], [true, true, true, true, true]);
+  const withSession = draw(h(M.ChooseBody, { config: M.chooseRead({ library: 'lib-1', items: JSON.stringify(['world', { item: 'session', title: 'Quiz', text: 'Zagraj!', settings: { towers: ['@c/t1', '@c/t2'] } }]) }), ctx: { moduleId: 'mod-123456', size: size(6, 3) }, lib, cg: ctxValue(lib), learner: null, cards: cardSet, line: null, sessionPools: globalThis.__pools }));
+  check('a session among the ways: its card with title and sign, "Graj" on its button', [okHtml(withSession), /data-choose="world,session"/.test(withSession), /data-way-kind="session"/.test(withSession), /aria-label="Graj: Quiz"/.test(withSession), /aria-label="Sesja na żywo"/.test(withSession)], ['ok', true, true, true, true]);
   const strip = body(lib, { items: ITEMS }, size(6, 1));
   check('strip: one line of chips (number, sign, title, ring — one per way), no cards, no overview, no label words', [/data-choose-size="strip"/.test(strip), count(strip, 'data-way-open='), count(strip, 'data-way-go='), count(strip, 'data-choose-summary'), count(strip, 'class="cg-way-chip-n"'), count(strip, '>Droga ')], [true, 3, 0, 0, 3, 0]);
   const narrow = body(lib, { items: ITEMS }, size(2, 3));

@@ -1,6 +1,6 @@
 /**
  * 2026-12-21 — ALLEIN SPIELEN (Baustein `cogita-play`): Frage für Frage mit den Regeln des Besitzers, alles in diesem Browser — nichts
- * wird gespeichert. Jede Runde stellt ihre Fragen neu zusammen (neuer Same: Aufgaben mit Zufall rechnen sich neu).
+ * wird gespeichert, ausser als Weg im „Wybór nauki": dort zählt jede Antwort wie jede andere (`learner`). Jede Runde stellt ihre Fragen neu zusammen (neuer Same: Aufgaben mit Zufall rechnen sich neu).
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -10,11 +10,12 @@ import { newId } from '../../core/ids';
 import { Loading } from '../../ui/Loading';
 import type { PlayConfig } from '../../pages/parts/play';
 import type { Card } from '../cardBasics';
-import { AnswerInput, Verdict } from '../CardFace';
+import { AnswerInput, storedGiven, Verdict } from '../CardFace';
 import { checkCard } from '../cards';
 import { PromptText } from '../contest/ContestBits';
 import { PointsParts } from '../contest/ContestBoard';
 import { WorthTag } from '../DifficultyTag';
+import type { Learner } from '../learn';
 import { creditOf, scoreRound, type LiveRules, type Points } from '../rules';
 import type { CogitaLibrary } from '../store';
 import { useAsync } from '../ui';
@@ -22,16 +23,23 @@ import { aloneRules, deckOf, poolOf, rulesForPick, type PlayPick } from './playM
 
 interface Done { readonly card: Card; readonly given: unknown; readonly points: Points }
 
-export function AlonePlay({ lib, config, pick, onExit }: { lib: CogitaLibrary; config: PlayConfig; pick: PlayPick; onExit: () => void }) {
+export function AlonePlay({ lib, config, pick, learner = null, via = 'play', onExit }: { lib: CogitaLibrary; config: PlayConfig; pick: PlayPick; learner?: Learner | null; via?: string; onExit: () => void }) {
   const [round, setRound] = useState(0);
   const cards = useAsync(async () => deckOf(await poolOf(lib, config, newId()), pick), [lib, round]);
   if (cards == null) return <Loading />;
-  return <Round key={round} cards={cards} rules={rulesForPick(config, pick)} raceSeconds={pick.mode === 'race' ? config.minutes * 60 : null} onAgain={() => setRound((n) => n + 1)} onExit={onExit} />;
+  return <Round key={round} cards={cards} rules={rulesForPick(config, pick)} raceSeconds={pick.mode === 'race' ? config.minutes * 60 : null} onAgain={() => setRound((n) => n + 1)} onExit={onExit}
+    {...(learner === null ? {} : { onAnswer: (card, given, correctness, ms) => {
+      learner.record(card, correctness, { via, given: storedGiven(card, given), ms, ...(card.params === undefined ? {} : { params: card.params }), ...(card.seed === undefined ? {} : { seed: card.seed }) });
+    } })} />;
 }
 
 const clock = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-export function Round({ cards, rules, raceSeconds, onAgain, onExit }: { cards: readonly Card[]; rules: LiveRules; raceSeconds: number | null; onAgain: () => void; onExit: () => void }) {
+export function Round({ cards, rules, raceSeconds, onAgain, onExit, onAnswer }: {
+  cards: readonly Card[]; rules: LiveRules; raceSeconds: number | null; onAgain: () => void; onExit: () => void;
+  /** Jede gegebene Antwort (nicht: die Zeit war um). */
+  onAnswer?: (card: Card, given: unknown, correctness: number, ms: number) => void;
+}) {
   const t = useT();
   const V = 'pagePlay.view';
   const [at, setAt] = useState(0);
@@ -55,6 +63,7 @@ export function Round({ cards, rules, raceSeconds, onAgain, onExit }: { cards: r
     const history = done.map((d) => d.points.correct).reverse();
     /* Keine Antwort (die Zeit war um): nichts gewonnen, nichts verloren — wie in der Gruppe. */
     const points = scoreRound(mine, [{ participant: 'me', at: Date.now(), correctness }], started.current, () => history).get('me');
+    if (given !== null) onAnswer?.(card, given, correctness, Date.now() - started.current);
     if (points !== undefined) setShown({ card, given, points: given === null ? { ...points, total: 0 } : points });
   };
   const forward = () => {

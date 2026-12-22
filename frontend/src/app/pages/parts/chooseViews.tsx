@@ -10,6 +10,8 @@
  *              (gemeinsame Türme, aus den Daten), der eigene Stand; „Powtórka" einer gehörten Geschichte
  *   Übersicht  Zeichen und Zahlen: Kenntnis aller Themen (Ring), ★ n/m, ✓ ganze Wege, ▶ der nächste Weg (`nextWay`), Punkte (hoch)
  *   Klick      der Weg im ganzen Fenster (`cogita/choose/ChooseStage.tsx`): oben nur ‹ · ein Wechsel der Wege (Liste) · Bildschirm · ×
+ *   Sitzung    (2026-12-21) eine vorbereitete Fragenrunde (`playViews.tsx`, `Play`): im Fenster die Wahl, allein oder mit einer Gruppe;
+ *              das Spiel öffnet sein eigenes Fenster darüber; was man ALLEIN antwortet, zählt für den Lernenden
  *   verlassen  ein Odcinek / Arkusz bleibt offen (unten ein kleiner Chip „zurück ins Fenster"; der Ton spielt weiter, der Inhalt wird
  *              nie neu gezeichnet — sein Knoten wandert zwischen Fenster und Ablage); die Karte schliesst
  * </code>
@@ -20,8 +22,8 @@ import { createPortal } from 'react-dom';
 
 import { useT, type T } from '../../core/i18n';
 import { answersArea } from '../../cogita/answersTo';
-import { catalogOf, nextWay, relationsOf, resolveWays, WAY_ICON as KIND_ICON, type Active, type NextWhy, type WayKind } from '../../cogita/choose/chooseModel';
-import { factsOf, summaryOf, type LearnerView, type WayFact, type WaysSummary } from '../../cogita/choose/wayFacts';
+import { catalogOf, nextWay, relationsOf, resolveWays, staysOpen, WAY_ICON as KIND_ICON, waysStored, type Active, type NextWhy, type Way, type WayKind } from '../../cogita/choose/chooseModel';
+import { factsOf, summaryOf, type LearnerView, type SessionPool, type WayFact, type WaysSummary } from '../../cogita/choose/wayFacts';
 import type { Learner } from '../../cogita/learn';
 import { usePageBase } from '../../cogita/pageBase';
 import { LearnerLine, usePageLearner } from '../../cogita/pageLearner';
@@ -40,6 +42,7 @@ import { Modal } from '../../ui/Modal';
 import { useMotion } from '../../ui/motion';
 import { isTall, partSize, type PartContext } from '../part';
 import type { ChooseConfig } from './choose';
+import { playRead, type PlayConfig } from './play';
 import { goWord, Stars, stateLine, wayLabel, wayTitle, WayRing } from '../../cogita/choose/WayBits';
 import { EpisodeFactsView } from '../../cogita/episode/EpisodeFactsView';
 import '../../cogita/choose/choose.css';
@@ -47,8 +50,25 @@ import '../../cogita/choose/choose.css';
 export { goWord, Stars, stateLine, wayLabel, wayTitle, WayRing };
 
 const ViewView = later(() => import('./viewViews').then((m) => m.ViewView));
+const Play = later(() => import('./playViews').then((m) => m.Play));
 const ChooseStage = later(() => import('../../cogita/choose/ChooseStage').then((m) => m.ChooseStage), null);
 const WayContent = later(() => import('../../cogita/choose/ChooseStage').then((m) => m.WayContent));
+
+/** Ein Weg „Sitzung" als Einstellung des Bausteins `cogita-play`: sein Titel und die Baza dieses Bausteins. */
+export const sessionConfig = (way: Way, library: string): PlayConfig => playRead({ ...way.setting.settings, title: wayTitle(way), library });
+
+/** Die Sitzung im Fenster: ihr Titel, der Satz des Besitzers, dann allein oder mit einer Gruppe. */
+function SessionWay({ way, library, lib, moduleId, learner }: { way: Way; library: string; lib: CogitaLibrary; moduleId: string; learner: Learner | null }) {
+  const config = useMemo(() => sessionConfig(way, library), [way, library]);
+  const t = useT();
+  return (
+    <div className="cg cg-stage-content cg-way-session" data-choose-full="session" data-choose-full-item={way.id}>
+      <h2 className="wk-card-title">{config.title}</h2>
+      <p>{way.setting.text || t('cogitaChoose.says.session')}</p>
+      <Play lib={lib} config={config} moduleId={moduleId} slot={way.id} learner={learner} />
+    </div>
+  );
+}
 
 /* -- Das Info-Fenster ------------------------------------------------------------------------------------------------------------- */
 
@@ -164,7 +184,7 @@ function useHost(): HTMLDivElement | null {
 }
 
 /** Der Baustein mit gegebener Baza, Karten und Lernendem — so lässt er sich ohne Dienst zeichnen (`app-learn-choice-check.mjs`). */
-export function ChooseBody({ config, ctx, lib, cg, learner, cards, rules = null, line, initial = null, writes }: {
+export function ChooseBody({ config, ctx, lib, cg, learner, cards, rules = null, line, initial = null, writes, sessionPools }: {
   config: ChooseConfig; ctx: PartContext; lib: CogitaLibrary | null | undefined; cg: CogitaCtx | null;
   learner: (Learner | (LearnerView & { subscribe?: (f: () => void) => () => void })) | null;
   cards: Pick<CardSet, 'cards' | 'context'> | null;
@@ -174,6 +194,8 @@ export function ChooseBody({ config, ctx, lib, cg, learner, cards, rules = null,
   initial?: (Active & { readonly stage?: boolean; readonly info?: boolean }) | null;
   /** Wer die Baza schreibt, sieht fehlende Wege gemeldet (Vorgabe: `lib.writes`). */
   writes?: boolean;
+  /** Die Fragen der Sitzungen, schon gerechnet (nur Prüfungen). */
+  sessionPools?: ReadonlyMap<string, SessionPool>;
 }) {
   const t = useT();
   const motion = useMotion();
@@ -187,8 +209,18 @@ export function ChooseBody({ config, ctx, lib, cg, learner, cards, rules = null,
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- neu mit der Baza
   const resolved = useMemo(() => (lib == null ? null : resolveWays(config.ways, catalogOf(lib))), [lib, lib?.revision, config.ways]);
+  /* Woraus die Sitzungen schöpfen — nur gerechnet, wenn es eine gibt. */
+  const sessionWays = resolved?.ways.filter((w) => w.kind === 'session') ?? [];
+  const pools = useAsync(lib == null || cards === null || sessionWays.length === 0 ? null : async () => {
+    const { poolOf } = await import('../../cogita/play/playModel');
+    const one = async (w: Way): Promise<readonly [string, SessionPool]> => {
+      const c = sessionConfig(w, config.library);
+      return [w.key, { cards: (await poolOf(lib, c, '').catch(() => null))?.cards ?? [], count: c.count }];
+    };
+    return new Map(await Promise.all(sessionWays.map(one)));
+  }, [lib, lib?.revision, cards === null, waysStored(sessionWays.map((w) => w.setting))]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- neu mit der Baza, den Karten und jedem Stand des Lernenden (`tick`)
-  const facts = useMemo(() => (lib == null || resolved === null ? null : factsOf(lib, resolved.ways, cards, learner)), [lib, lib?.revision, resolved, cards, learner, tick]);
+  const facts = useMemo(() => (lib == null || resolved === null ? null : factsOf(lib, resolved.ways, cards, learner, undefined, sessionPools ?? pools ?? undefined)), [lib, lib?.revision, resolved, cards, learner, tick, pools]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const summary = useMemo<WaysSummary | null>(() => (facts === null ? null : summaryOf(facts, cards, learner)), [facts, cards, learner, tick]);
 
@@ -210,10 +242,12 @@ export function ChooseBody({ config, ctx, lib, cg, learner, cards, rules = null,
   const activeFact = active === null || facts === null ? undefined : facts.find((f) => f.way.key === active.key);
   useEffect(() => {
     if (activeFact === undefined) { opened.current = null; last.current = null; return; }
+    /* Die Fragen der Sitzung laden (noch einmal): ohne sie sähe ein gekonnter Weg aus, als würde er gerade erst fertig. */
+    if (activeFact.way.kind === 'session' && pools == null && sessionPools === undefined) return;
     if (last.current === null || last.current.way.key !== activeFact.way.key) { opened.current = activeFact; last.current = activeFact; setFinish(null); return; }
     if (!last.current.progress.done && activeFact.progress.done) setFinish({ key: activeFact.way.key, before: opened.current ?? last.current, after: activeFact });
     last.current = activeFact;
-  }, [activeFact]);
+  }, [activeFact]); // eslint-disable-line react-hooks/exhaustive-deps
   /* Das Fenster schon laden, wenn die Hand zu einem Weg geht (nicht mit jeder Seite). */
   const preload = () => { void import('../../cogita/choose/ChooseStage').catch(() => undefined); };
 
@@ -237,8 +271,8 @@ export function ChooseBody({ config, ctx, lib, cg, learner, cards, rules = null,
     setStage(false);
     setLeaving(false);
     setFinish(null);
-    /* Die Karte kehrt nicht in die Ablage zurück: sie hat ihr eigenes Spiel. */
-    setActive((a) => (a === null || facts.find((f) => f.way.key === a.key)?.way.kind === 'world' ? null : a));
+    /* Die Karte und die Sitzung kehren nicht in die Ablage zurück: sie haben ihr eigenes Spiel. */
+    setActive((a) => { const kind = facts.find((f) => f.way.key === a?.key)?.way.kind; return kind !== undefined && !staysOpen(kind) ? null : a; });
   };
   const leave = () => {
     if (!stage || leaving) return;
@@ -260,6 +294,8 @@ export function ChooseBody({ config, ctx, lib, cg, learner, cards, rules = null,
         </div>
       </MapFullLeave.Provider>
     </MapStartsFull.Provider>
+  ) : activeWay.way.kind === 'session' ? (
+    <SessionWay key={activeWay.way.key} way={activeWay.way} library={config.library} lib={lib} moduleId={ctx.moduleId} learner={learner as Learner | null} />
   ) : (
     <InFullFrame.Provider value>
       <WayContent key={`${activeWay.way.key}:${active?.revision === true ? 'r' : ''}`} lib={lib} learner={learner as Learner | null} way={activeWay.way} revision={active?.revision === true} onClose={leave} />
@@ -313,7 +349,7 @@ export function ChooseBody({ config, ctx, lib, cg, learner, cards, rules = null,
 
   const infoIndex = info === null ? -1 : indexOf(info);
   /* Ein offener Weg, solange das Fenster zu ist: ein kleiner Chip (Zeichen, Name, zurück ins Fenster, ×) — der Satz am Zeiger. */
-  const dock = active !== null && !stage && activeWay !== null && activeWay.way.kind !== 'world' && (
+  const dock = active !== null && !stage && activeWay !== null && staysOpen(activeWay.way.kind) && (
     <div className={`cg-ways-dock is-${activeWay.way.kind}`} data-way-dock={activeWay.way.key}>
       <button type="button" className="cg-ways-dock-open" onClick={() => { setStage(true); setLeaving(false); }} aria-label={`${t('cogitaChoose.dock.back')}: ${wayTitle(activeWay.way)}`}
         title={`${wayTitle(activeWay.way)} — ${t('cogitaChoose.dock.says')}`} data-way-dock-open="">

@@ -1,7 +1,7 @@
 {
   "part": {
     "label": "Wybór nauki",
-    "use": "Mapy, opowieści i karty pracy jednej bazy wiedzy jako drogi nauki, w twojej kolejności — każda ze swoim postępem i gwiazdkami, przyciskiem ⓘ i pełnym ekranem.",
+    "use": "Mapy, opowieści, karty pracy i sesje na żywo jednej bazy wiedzy jako drogi nauki, w twojej kolejności — każda ze swoim postępem i gwiazdkami, przyciskiem ⓘ i pełnym ekranem.",
     "titleHint": "np. Jak chcesz się dziś uczyć? (puste: bez nagłówka)",
     "rewards": "Punkty i odznaki",
     "rewardsNone": "te ze strony albo z bazy wiedzy",
@@ -29,22 +29,25 @@
       "other": "{count} drogi jako karty z własnym zdaniem, twoja wiedza o ich tematach, gwiazdki, punkty i proponowana następna droga — każda otwiera się na pełnym ekranie."
     },
     "key": {
-      "items": "Drogi w kolejności (lista). Każda to \"world\" (mapa świata bazy), \"world:@widok\", \"episode:@epizod\", \"worksheet:@karta\" (trwała nazwa albo identyfikator) albo \"episode:*\" / \"worksheet:*\" — wszystkie tego rodzaju; albo obiekt z \"item\" i własnymi słowami. Puste: mapa świata, wszystkie opowieści i wszystkie karty pracy.",
-      "item": "Która droga: \"world:@widok\", \"episode:@nazwa\", \"worksheet:@nazwa\" (samo \"world\": mapa świata bazy; \"*\": wszystkie tego rodzaju).",
+      "items": "Drogi w kolejności (lista). Każda to \"world\" (mapa świata bazy), \"world:@widok\", \"episode:@epizod\", \"worksheet:@karta\" (trwała nazwa albo identyfikator), \"session\" (przygotowana sesja na żywo, samemu lub z grupą) albo \"episode:*\" / \"worksheet:*\" — wszystkie tego rodzaju; albo obiekt z \"item\" i własnymi słowami. Puste: mapa świata, wszystkie opowieści i wszystkie karty pracy.",
+      "item": "Która droga: \"world:@widok\", \"episode:@nazwa\", \"worksheet:@nazwa\", \"session\" (samo \"world\": mapa świata bazy; \"*\": wszystkie tego rodzaju).",
       "title": "Własny tytuł drogi (puste: jej nazwa w bazie).",
       "text": "Własne zdanie pod tytułem (puste: zdanie aplikacji dla rodzaju).",
-      "role": "Własny napis nad drogą, np. „Najpierw posłuchaj” (puste: „Droga 1”, „Droga 2” …)."
+      "role": "Własny napis nad drogą, np. „Najpierw posłuchaj” (puste: „Droga 1”, „Droga 2” …).",
+      "settings": "Tylko przy \"session\": jej ustawienia, te same co w module \"cogita-play\" (bez \"title\" i \"library\"). Gdy ich nie ma: dziesięć pytań z całej bazy wiedzy, samemu albo z grupą."
     }
   },
   "kind": {
     "world": "Mapa",
     "episode": "Opowieść",
-    "worksheet": "Karta pracy"
+    "worksheet": "Karta pracy",
+    "session": "Sesja na żywo"
   },
   "says": {
     "world": "Odkrywaj świat wieża po wieży — ty wybierasz, dokąd iść.",
     "episode": "Czytaj albo słuchaj — pytania przychodzą po drodze.",
-    "worksheet": "Zastosuj to, co wiesz, zadanie po zadaniu."
+    "worksheet": "Zastosuj to, co wiesz, zadanie po zadaniu.",
+    "session": "Odpowiadaj na pytania na czas — samemu albo z grupą."
   },
   "way": {
     "n": "Droga {n}"
@@ -102,14 +105,22 @@
       "many": "rozwiązane zadania: {done} z {count}",
       "other": "rozwiązane zadania: {done} z {count}"
     },
-    "worksheetDone": "Wszystkie zadania rozwiązane"
+    "worksheetDone": "Wszystkie zadania rozwiązane",
+    "session": "znane pytania: {percent}%",
+    "sessionNew": {
+      "one": "{count} pytanie · jeszcze nie grano",
+      "few": "{count} pytania · jeszcze nie grano",
+      "many": "{count} pytań · jeszcze nie grano",
+      "other": "{count} pytania · jeszcze nie grano"
+    }
   },
   "go": {
     "world": "Odkrywaj",
     "worldOn": "Odkrywaj dalej",
     "start": "Zacznij",
     "continue": "Dalej",
-    "again": "Jeszcze raz"
+    "again": "Jeszcze raz",
+    "session": "Graj"
   },
   "next": {
     "continue": "kontynuuj tam, gdzie skończyłeś",
@@ -158,12 +169,14 @@
     "what": {
       "world": "Mapa tematów: każdy temat to wieża, a ścieżki między nimi pokazują, co na czym się opiera. Mapa to przegląd wszystkiego, co tu jest.",
       "episode": "Opowieść do czytania albo słuchania. Tematy pojawiają się w niej jako część tego, co się dzieje.",
-      "worksheet": "Karta z przygotowanymi zadaniami, jak na lekcji: stosujesz tematy do prawdziwych zadań."
+      "worksheet": "Karta z przygotowanymi zadaniami, jak na lekcji: stosujesz tematy do prawdziwych zadań.",
+      "session": "Przygotowana runda pytań z zegarem i punktami. Pytania pochodzą z wybranych do niej tematów."
     },
     "do": {
       "world": "Wybierasz wieżę, odpowiadasz na jej pytania i ją zdobywasz; znane wieże świecą i otwierają dalszą drogę. Wracaj kiedy chcesz — o to, co zapomnisz, mapa zapyta znowu.",
       "episode": "Idziesz przez nią krok po kroku; pytania przychodzą po drodze i w punktach kontrolnych. Po błędnej odpowiedzi możesz posłuchać tej części jeszcze raz.",
-      "worksheet": "Rozwiązujesz zadania po kolei; wartości pośrednie są sprawdzane osobno, a podpowiedzi pomagają, gdy utkniesz."
+      "worksheet": "Rozwiązujesz zadania po kolei; wartości pośrednie są sprawdzane osobno, a podpowiedzi pomagają, gdy utkniesz.",
+      "session": "Grasz samemu albo zapraszasz grupę kodem QR. Gdy grasz samemu, każda odpowiedź liczy się do twojej wiedzy; w grupie to tylko gra."
     },
     "towersMap": {
       "one": "{count} wieża",
@@ -227,7 +240,7 @@
     },
     "noRel": "Ta droga nie wymienia tematów, które mają inne — stoi sama.",
     "same": "Wszystkie odpowiedzi liczą się do tej samej wiedzy: to, na co odpowiesz w opowieści albo na karcie pracy, liczy się do jej tematów, a mapa to pokazuje.",
-    "starsSay": "★ rozpoczęta · ★★ ukończona (mapa: połowa jej pytań znana) · ★★★ i jej tematy są znane (mapa: każda wieża)."
+    "starsSay": "★ rozpoczęta · ★★ ukończona (mapa i sesja na żywo: połowa pytań znana) · ★★★ i jej tematy są znane (mapa: każda wieża)."
   },
   "rel": {
     "world": {
@@ -248,6 +261,12 @@
         "few": "Karta pracy „{name}” stosuje {shared} z {count} tematów tej mapy.",
         "many": "Karta pracy „{name}” stosuje {shared} z {count} tematów tej mapy.",
         "other": "Karta pracy „{name}” stosuje {shared} z {count} tematu tej mapy."
+      },
+      "session": {
+        "one": "Sesja na żywo „{name}” pyta o {shared} z {count} tematu tej mapy.",
+        "few": "Sesja na żywo „{name}” pyta o {shared} z {count} tematów tej mapy.",
+        "many": "Sesja na żywo „{name}” pyta o {shared} z {count} tematów tej mapy.",
+        "other": "Sesja na żywo „{name}” pyta o {shared} z {count} tematu tej mapy."
       }
     },
     "episode": {
@@ -268,6 +287,12 @@
         "few": "Ma {count} wspólne tematy z kartą pracy „{name}” — tam je stosujesz.",
         "many": "Ma {count} wspólnych tematów z kartą pracy „{name}” — tam je stosujesz.",
         "other": "Ma {count} wspólnego tematu z kartą pracy „{name}” — tam je stosujesz."
+      },
+      "session": {
+        "one": "Ma {count} wspólny temat z sesją na żywo „{name}” — tam cię o to zapytają.",
+        "few": "Ma {count} wspólne tematy z sesją na żywo „{name}” — tam cię o to zapytają.",
+        "many": "Ma {count} wspólnych tematów z sesją na żywo „{name}” — tam cię o to zapytają.",
+        "other": "Ma {count} wspólnego tematu z sesją na żywo „{name}” — tam cię o to zapytają."
       }
     },
     "worksheet": {
@@ -288,6 +313,12 @@
         "few": "Ma {count} wspólne tematy z kartą pracy „{name}”.",
         "many": "Ma {count} wspólnych tematów z kartą pracy „{name}”.",
         "other": "Ma {count} wspólnego tematu z kartą pracy „{name}”."
+      },
+      "session": {
+        "one": "Ma {count} wspólny temat z sesją na żywo „{name}” — tam cię o to zapytają.",
+        "few": "Ma {count} wspólne tematy z sesją na żywo „{name}” — tam cię o to zapytają.",
+        "many": "Ma {count} wspólnych tematów z sesją na żywo „{name}” — tam cię o to zapytają.",
+        "other": "Ma {count} wspólnego tematu z sesją na żywo „{name}” — tam cię o to zapytają."
       }
     },
     "groups": {
@@ -299,7 +330,34 @@
     "none": {
       "world": "Nie ma wspólnego tematu z mapą „{name}”: wnosi coś innego.",
       "episode": "Nie ma wspólnego tematu z opowieścią „{name}”: wnosi coś innego.",
-      "worksheet": "Nie ma wspólnego tematu z kartą pracy „{name}”: wnosi coś innego."
+      "worksheet": "Nie ma wspólnego tematu z kartą pracy „{name}”: wnosi coś innego.",
+      "session": "Nie ma wspólnego tematu z sesją na żywo „{name}”: wnosi coś innego."
+    },
+    "session": {
+      "world": {
+        "one": "Pyta o {shared} z {count} tematu mapy „{name}”.",
+        "few": "Pyta o {shared} z {count} tematów mapy „{name}”.",
+        "many": "Pyta o {shared} z {count} tematów mapy „{name}”.",
+        "other": "Pyta o {shared} z {count} tematu mapy „{name}”."
+      },
+      "episode": {
+        "one": "Ma {count} wspólny temat z opowieścią „{name}”.",
+        "few": "Ma {count} wspólne tematy z opowieścią „{name}”.",
+        "many": "Ma {count} wspólnych tematów z opowieścią „{name}”.",
+        "other": "Ma {count} wspólnego tematu z opowieścią „{name}”."
+      },
+      "worksheet": {
+        "one": "Ma {count} wspólny temat z kartą pracy „{name}”.",
+        "few": "Ma {count} wspólne tematy z kartą pracy „{name}”.",
+        "many": "Ma {count} wspólnych tematów z kartą pracy „{name}”.",
+        "other": "Ma {count} wspólnego tematu z kartą pracy „{name}”."
+      },
+      "session": {
+        "one": "Ma {count} wspólny temat z sesją na żywo „{name}”.",
+        "few": "Ma {count} wspólne tematy z sesją na żywo „{name}”.",
+        "many": "Ma {count} wspólnych tematów z sesją na żywo „{name}”.",
+        "other": "Ma {count} wspólnego tematu z sesją na żywo „{name}”."
+      }
     }
   },
   "stage": {
@@ -318,7 +376,8 @@
     "title": {
       "world": "Każda wieża jest znana!",
       "episode": "Opowieść ukończona!",
-      "worksheet": "Karta pracy rozwiązana!"
+      "worksheet": "Karta pracy rozwiązana!",
+      "session": "Znasz te pytania!"
     },
     "stars": {
       "one": "+{count} gwiazdka",
@@ -342,9 +401,9 @@
   },
   "edit": {
     "title": "Drogi nauki, w tej kolejności",
-    "pickBase": "Najpierw wybierz bazę wiedzy — potem jej mapy, opowieści i karty pracy.",
+    "pickBase": "Najpierw wybierz bazę wiedzy — potem jej mapy, opowieści, karty pracy i sesje na żywo.",
     "fromOld": "Ten moduł ma jeszcze pierwsze ustawienia (trzy kafelki); widać je tu jako drogi. Pierwsza zmiana zapisze je jako tę listę.",
-    "empty": "Nie ma jeszcze drogi — dodaj mapę, opowieść albo kartę pracy.",
+    "empty": "Nie ma jeszcze drogi — dodaj mapę, opowieść, kartę pracy albo sesję na żywo.",
     "up": "W górę",
     "down": "W dół",
     "remove": "Usuń tę drogę",
@@ -372,7 +431,8 @@
     "add": {
       "world": "Mapa",
       "episode": "Opowieść",
-      "worksheet": "Karta pracy"
+      "worksheet": "Karta pracy",
+      "session": "Sesja na żywo"
     }
   }
 }

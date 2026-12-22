@@ -3,13 +3,11 @@
     "label": "Vorbereitete Live-Sitzung",
     "use": "Eine vorbereitete Fragenrunde: Besucher spielen allein oder laden mit einem QR-Code eine Gruppe ein — auch ohne Konto.",
     "exTitle": "Schnelles Quiz",
-    "revision": "Fragen einer Wiederholung",
-    "revisionNone": "alle Fragen der Wissensbasis",
-    "questions": "Oder einzelne Fragen",
-    "questionsNone": "Frage wählen",
-    "questionsHint": "Sind welche gewählt, werden nur diese gestellt.",
     "shows": "Vorbereitete Sitzung, {count} Fragen",
     "key": {
+      "towers": "Die Türme, deren Fragen gestellt werden: eine Liste bleibender Namen (\"@kurs/turm\") oder Kennungen. Der Name einer Region steht für alle ihre Türme. Bei mehreren Türmen verteilen sich die Fragen gleichmäßig. Zusammen mit \"questions\"; beide gehen \"revision\" vor.",
+      "questions": "Einzelne Fragen als Liste bleibender Namen oder Kennungen — zusätzlich zu den Fragen aus \"towers\".",
+      "revision": "Die Wiederholung, deren Fragen gestellt werden (wenn weder \"towers\" noch \"questions\" dasteht). Ohne alle drei: jede Frage der Wissensbasis.",
       "count": "Zahl der Fragen, 1–200 (Vorgabe 10).",
       "order": "\"shuffled\" (Vorgabe: gemischt) oder \"fixed\" — in der Folge der Wiederholung oder der gewählten Fragen.",
       "modes": "Wer spielen darf: \"both\" (Vorgabe), \"alone\" oder \"group\".",
@@ -45,7 +43,8 @@
       "scoring_byDifficulty": "Die Punkte richten sich nach der \"difficulty\" der Frage (1 = gewöhnlich): true (Vorgabe) oder false.",
       "scoring_byWork": "Die Punkte richten sich nach dem \"time\" der Frage (wie viel Arbeit sie macht, 1 = gewöhnlich): true (Vorgabe) oder false."
     },
-    "exQuestions": "@fragen/erste,@fragen/zweite"
+    "exQuestions": "@fragen/erste,@fragen/zweite",
+    "exTowers": "@kurs/erster-turm,@kurs/zweiter-turm"
   },
   "edit": {
     "count": "Zahl der Fragen",
@@ -116,5 +115,42 @@
     "return": "Zurück zum Spiel",
     "overTitle": "Dieses Spiel ist vorbei",
     "overSays": "Seine zwei Stunden sind um, oder es wurde gelöscht. Beginne ein neues mit neuem Code."
+  },
+  "source": {
+    "label": "Fragen aus",
+    "all": "der ganzen Wissensbasis",
+    "revision": "einer Wiederholung",
+    "picked": "gewählten Türmen und Fragen",
+    "whichRevision": "Welche Wiederholung",
+    "chooseRevision": "Wiederholung wählen",
+    "pickBase": "Wähle zuerst die Wissensbasis.",
+    "nothing": "Hake einen oder mehrere Türme an — oder klappe einen Turm auf und hake einzelne Fragen an.",
+    "towers": {
+      "one": "{count} Turm",
+      "other": "{count} Türme"
+    },
+    "singles": {
+      "one": "{count} einzelne Frage",
+      "other": "{count} einzelne Fragen"
+    },
+    "from": {
+      "one": "{count} Frage zur Auswahl",
+      "other": "{count} Fragen zur Auswahl"
+    },
+    "gone": "{ref} gibt es nicht mehr",
+    "search": "Türme und Fragen suchen",
+    "takeAll": "Alle Türme",
+    "takeShown": "Alle gezeigten",
+    "takeNone": "Auswahl leeren",
+    "questions": {
+      "one": "{count} Frage",
+      "other": "{count} Fragen"
+    },
+    "noRegion": "Weitere Türme",
+    "regionCount": "{on} von {count}",
+    "loose": "Fragen ohne Turm",
+    "empty": "Diese Wissensbasis hat keine Fragen, die der Computer beurteilen kann.",
+    "noHit": "Nichts gefunden.",
+    "more": "Es wird nicht alles gezeigt. Suche, um mehr zu finden."
   }
 }

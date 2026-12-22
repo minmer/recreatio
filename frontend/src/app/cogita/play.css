@@ -39,3 +39,22 @@
   .cg-quiz-buttons { flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; padding-block: 0.2rem; }
   .cg-quiz-buttons > * { flex: none; white-space: nowrap; }
 }
+
+/* -- Woraus gefragt wird: Türme nach Regionen, aufklappbar bis zur einzelnen Frage -- */
+.cg-quiz-source, .cg-src { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.cg-src-sum { margin: 0; font-weight: 600; }
+.cg-src-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2) var(--wk-space-3); }
+.cg-src-tools > input { flex: 1 1 14rem; min-width: 0; }
+.cg-src-list { max-height: 24rem; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-lg); padding: var(--wk-space-2); }
+.cg-src-list ul, .cg-src-others { list-style: none; margin: 0; padding: 0; }
+.cg-src-list section > ul { padding-inline-start: var(--wk-space-3); }
+.cg-src-list section + section { border-top: 1px solid var(--wk-line); }
+.cg-src-region { display: flex; justify-content: space-between; gap: var(--wk-space-3); width: 100%; padding: var(--wk-space-2) 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: start; cursor: pointer; }
+.cg-src-region:disabled { cursor: default; }
+.cg-src-tower { display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-3); padding-block: var(--wk-space-1); }
+.cg-src-tower > label { min-width: 0; }
+.cg-src-tower > button { flex: none; }
+.cg-src-asks { display: grid; gap: var(--wk-space-1); padding: 0 0 var(--wk-space-2) var(--wk-space-6); }
+.cg-src input[type="checkbox"] { flex: none; width: auto; }
+.cg-src-ask { align-items: flex-start; }
+.cg-src-others { display: flex; flex-wrap: wrap; gap: var(--wk-space-1) var(--wk-space-3); }

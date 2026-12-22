@@ -1,7 +1,8 @@
 /**
  * 2026-12-13 — DER EDITOR DES BAUSTEINS „WYBÓR NAUKI" (`choose.tsx`, `cogita-choose`): die Wege in ihrer Reihenfolge — je Weg die Art,
  * welcher Eintrag der Baza (Weltkarte, Odcinek, Arkusz — gespeichert mit bleibendem Namen, `@name`, wenn er einen hat), eigene Rolle,
- * Titel und Satz; ↑ ↓ × und „+ Mapa / + Opowieść / + Karta pracy". Ein Weg, den es in der Baza nicht mehr gibt, steht gemeldet da.
+ * Titel und Satz; ↑ ↓ × und „+ Mapa / + Opowieść / + Karta pracy / + Sesja". Eine Sitzung (2026-12-21) trägt ihre Einstellungen selbst: aufgeklappt
+ * steht der ganze Editor des Bausteins „Vorbereitete Sitzung" da (Türme und Fragen, Regeln, allein oder Gruppe). Ein Weg, den es in der Baza nicht mehr gibt, steht gemeldet da.
  * Stand der Baustein noch auf den Kacheln der ersten Fassung, zeigt der Editor sie als Wege; die erste Änderung schreibt `items` und
  * leert die alten Schlüssel. Cogita wird erst hier geladen (`openPageBase`), wie bei `PickBaseEntry`.
  */
@@ -11,9 +12,13 @@ import { useEffect, useState } from 'react';
 import { useT } from '../../core/i18n';
 import { Icon } from '../../ui/icons';
 import { Loading } from '../../ui/Loading';
-import { catalogOf, findItem, OLD_KEYS, refFor, resolveWays, waysStored, WAY_ICON as KIND_ICON, WAY_KINDS, type Catalog, type WayKind, type WaySetting } from '../../cogita/choose/chooseModel';
+import { catalogOf, findItem, OLD_KEYS, refFor, resolveWays, sessionRef, waysStored, WAY_ICON as KIND_ICON, WAY_KINDS, type Catalog, type WayKind, type WaySetting } from '../../cogita/choose/chooseModel';
 import type { EditorProps } from '../part';
+import { later } from '../../ui/later';
 import { chooseRead } from './choose';
+import { playRead } from './play';
+
+const PlayEditor = later(() => import('./playEditor').then((m) => m.PlayEditor));
 
 export function ChooseEditor({ raw, onSet, busy }: EditorProps) {
   const t = useT();
@@ -41,6 +46,7 @@ export function ChooseEditor({ raw, onSet, busy }: EditorProps) {
     save(next);
   };
   const add = (kind: WayKind) => {
+    if (kind === 'session') { save([...ways, { kind, ref: sessionRef(ways), title: '', text: '', role: '' }]); return; }
     const list = catalog !== null && catalog !== 'closed' ? catalog[kind].filter((x) => x.forClass !== true) : [];
     const used = new Set(ways.filter((w) => w.kind === kind).map((w) => w.ref));
     const free = list.find((x) => !used.has(refFor(x)) && !used.has(x.id));
@@ -59,8 +65,8 @@ export function ChooseEditor({ raw, onSet, busy }: EditorProps) {
       {ways.length === 0 && <p className="wk-card-muted" data-choose-edit-empty="">{t('cogitaChoose.edit.empty')}</p>}
       <ol className="cg-ways-edit-list">
         {ways.map((w, i) => {
-          const list = catalog[w.kind].filter((x) => x.forClass !== true || x.id === w.ref);
-          const found = w.ref === '' || w.ref === '*' ? undefined : findItem(catalog, w.kind, w.ref);
+          const list = w.kind === 'session' ? [] : catalog[w.kind].filter((x) => x.forClass !== true || x.id === w.ref);
+          const found = w.kind === 'session' || w.ref === '' || w.ref === '*' ? undefined : findItem(catalog, w.kind, w.ref);
           const value = w.ref === '' || w.ref === '*' ? w.ref : found === undefined ? w.ref : refFor(found);
           const gone = missing.get(i);
           return (
@@ -73,6 +79,7 @@ export function ChooseEditor({ raw, onSet, busy }: EditorProps) {
                   <button type="button" className="wk-btn wk-btn-line is-small" disabled={busy} aria-label={t('cogitaChoose.edit.remove')} onClick={() => save(ways.filter((_, j) => j !== i))} data-choose-edit-remove={i}>×</button>
                 </span>
               </div>
+              {w.kind === 'session' ? <SessionSettingsEditor way={w} library={config.library} busy={busy} onChange={(settings) => change(i, { settings })} /> : (
               <label className="wk-field">
                 <span>{t(`cogitaChoose.edit.which.${w.kind}`)}</span>
                 <select value={value} disabled={busy} onChange={(e) => change(i, { ref: e.target.value })}>
@@ -81,6 +88,7 @@ export function ChooseEditor({ raw, onSet, busy }: EditorProps) {
                   {gone === 'gone' && <option value={w.ref}>{t('cogitaChoose.edit.goneOption', { ref: w.ref })}</option>}
                 </select>
               </label>
+              )}
               {gone !== undefined && <p className="wk-error" data-choose-edit-flag={i}>{t(gone === 'gone' ? 'cogitaChoose.edit.gone' : `cogitaChoose.edit.none.${w.kind}`)}</p>}
               <div className="cg-ways-edit-words">
                 <label className="wk-field"><span>{t('cogitaChoose.edit.role')}</span>
@@ -96,11 +104,27 @@ export function ChooseEditor({ raw, onSet, busy }: EditorProps) {
       </ol>
       <div className="wk-actions">
         {WAY_KINDS.map((kind) => (
-          <button key={kind} type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => add(kind)} data-choose-edit-add={kind}>
+          <button key={kind} type="button" className="wk-btn wk-btn-line" title={kind === 'session' ? t('cogitaChoose.says.session') : undefined} disabled={busy} onClick={() => add(kind)} data-choose-edit-add={kind}>
             <Icon name={KIND_ICON[kind]} />{t(`cogitaChoose.edit.add.${kind}`)}
           </button>
         ))}
       </div>
     </section>
+  );
+}
+
+/** Die Einstellungen einer Sitzung: zugeklappt ein Satz (wie viele Fragen, wer spielen darf), aufgeklappt der Editor des Bausteins. */
+function SessionSettingsEditor({ way, library, busy, onChange }: { way: WaySetting; library: string; busy: boolean; onChange: (settings: Readonly<Record<string, string>>) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(way.settings === undefined);
+  const raw = { ...way.settings, library };
+  const c = playRead(raw);
+  return (
+    <div className="cg-ways-edit-session" data-choose-edit-session={way.ref}>
+      <button type="button" className="wk-link-btn" aria-expanded={open} onClick={() => setOpen(!open)} data-choose-edit-session-open="">
+        {t('pagePlay.view.questions', { count: c.count })} · {t(`pagePlay.edit.${c.modes}`)} {open ? '▴' : '▾'}
+      </button>
+      {open && <PlayEditor raw={raw} busy={busy} onSet={(patch) => onChange(Object.fromEntries(Object.entries({ ...way.settings, ...patch }).filter(([, v]) => v !== '')))} />}
+    </div>
   );
 }

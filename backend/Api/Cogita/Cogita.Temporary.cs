@@ -28,6 +28,8 @@ public static partial class Cogita
 {
     public const string HostHeader = "X-Cogita-Host";
     public const string PlayPart = "cogita-play";
+    /// <summary>„Wybór nauki": seine Wege können Sitzungen sein (<c>pages/parts/choose.tsx</c>).</summary>
+    public const string ChoosePart = "cogita-choose";
 
     /// <summary>So lange lebt eine vorübergehende Sitzung.</summary>
     public static readonly TimeSpan TemporaryFor = TimeSpan.FromHours(2);
@@ -59,20 +61,48 @@ public static partial class Cogita
     /// <summary>
     /// BIETET DIESER BAUSTEIN EINE GRUPPE AN — über diese Baza? Ist seine Einstellung versiegelt (eine Seite nur mit Zugang, 0121), kann
     /// der Dienst sie nicht lesen; dann zählt die Art, und dass der Rufer die Baza liest. (geprüft ohne Datenbank)
+    /// 2026-12-21 — auch „Wybór nauki" (<c>cogita-choose</c>): wenn einer seiner Wege eine Sitzung ist, die eine Gruppe zulässt.
     /// </summary>
     public static bool OffersGroup(string kind, string? config, Guid library)
     {
-        if (kind != PlayPart || string.IsNullOrWhiteSpace(config)) return false;
+        if (kind is not (PlayPart or ChoosePart) || string.IsNullOrWhiteSpace(config)) return false;
         try
         {
             using var doc = JsonDocument.Parse(config);
             if (doc.RootElement.ValueKind != JsonValueKind.Object) return false;
             if (!doc.RootElement.TryGetProperty("library", out var l) || l.ValueKind != JsonValueKind.String) return false;
             if (!Guid.TryParse(l.GetString(), out var named) || named != library) return false;
-            return !(doc.RootElement.TryGetProperty("modes", out var m) && m.ValueKind == JsonValueKind.String && m.GetString() == "alone");
+            if (kind == ChoosePart) return doc.RootElement.TryGetProperty("items", out var items) && HasGroupSession(items);
+            return !AloneOnly(doc.RootElement);
         }
         catch (JsonException) { return Page.IsEnvelope(config); }
     }
+
+    private static bool AloneOnly(JsonElement settings) => settings.TryGetProperty("modes", out var m) && m.ValueKind == JsonValueKind.String && m.GetString() == "alone";
+
+    /// <summary>Die Wege von „Wybór nauki" (<c>chooseModel.ts</c>, <c>readWays</c>): eine JSON-Liste, meist als Zeichenkette gespeichert, oder von Hand eine Zeile je Weg.</summary>
+    private static bool HasGroupSession(JsonElement items)
+    {
+        if (items.ValueKind == JsonValueKind.Array) return items.EnumerateArray().Any(IsGroupSession);
+        if (items.ValueKind == JsonValueKind.Object) return IsGroupSession(items);
+        if (items.ValueKind != JsonValueKind.String) return false;
+        var said = items.GetString()!;
+        try
+        {
+            using var list = JsonDocument.Parse(said);
+            return list.RootElement.ValueKind != JsonValueKind.String && HasGroupSession(list.RootElement);
+        }
+        catch (JsonException) { return said.Split([',', '\n']).Any(IsSessionWord); }
+    }
+
+    private static bool IsGroupSession(JsonElement way)
+    {
+        if (way.ValueKind == JsonValueKind.String) return IsSessionWord(way.GetString()!);
+        if (way.ValueKind != JsonValueKind.Object || !way.TryGetProperty("item", out var item) || item.ValueKind != JsonValueKind.String || !IsSessionWord(item.GetString()!)) return false;
+        return !(way.TryGetProperty("settings", out var s) && s.ValueKind == JsonValueKind.Object && AloneOnly(s));
+    }
+
+    private static bool IsSessionWord(string item) => item.Split(':')[0].Trim().ToLowerInvariant() is "session" or "contest" or "live";
 
     /// <summary>Wer an eine vorübergehende Sitzung darf: der Gastgeber mit seinem Geheimnis, wer das Geheimnis des Links oder den Code hat — und nur bis zu ihrem Ende.</summary>
     private static async Task<Presence?> TemporaryPresenceAsync(SqlConnection connection, SessionRow session, Credentials cred, CancellationToken ct)

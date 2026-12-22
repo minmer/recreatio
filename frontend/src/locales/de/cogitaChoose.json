@@ -1,7 +1,7 @@
 {
   "part": {
     "label": "Wege des Lernens",
-    "use": "Karten, Geschichten und Arbeitsblätter einer Wissensbasis als Wege des Lernens, in deiner Reihenfolge — jeder mit Fortschritt und Sternen, einem Info-Knopf und Vollbild.",
+    "use": "Karten, Geschichten, Arbeitsblätter und Live-Sitzungen einer Wissensbasis als Wege des Lernens, in deiner Reihenfolge — jeder mit Fortschritt und Sternen, einem Info-Knopf und Vollbild.",
     "titleHint": "z. B. Wie willst du heute lernen? (leer: keine Überschrift)",
     "rewards": "Punkte und Abzeichen",
     "rewardsNone": "die der Seite oder der Wissensbasis",
@@ -23,22 +23,25 @@
       "other": "Die {count} Wege als Karten mit eigenem Satz, dein Wissen über ihre Themen, Sterne, Punkte und der vorgeschlagene nächste Weg — jeder öffnet im Vollbild."
     },
     "key": {
-      "items": "Die Wege in ihrer Reihenfolge (eine Liste). Jeder ist \"world\" (die Weltkarte der Basis), \"world:@ansicht\", \"episode:@episode\", \"worksheet:@arbeitsblatt\" (ein bleibender Name oder eine Kennung) oder \"episode:*\" / \"worksheet:*\" für alle dieser Art — oder ein Objekt mit \"item\" und eigenen Worten. Leer: die Weltkarte, alle Geschichten und alle Arbeitsblätter.",
-      "item": "Welcher Weg: \"world:@ansicht\", \"episode:@name\", \"worksheet:@name\" (\"world\" allein: die Weltkarte der Basis; \"*\": alle dieser Art).",
+      "items": "Die Wege in ihrer Reihenfolge (eine Liste). Jeder ist \"world\" (die Weltkarte der Basis), \"world:@ansicht\", \"episode:@episode\", \"worksheet:@arbeitsblatt\" (ein bleibender Name oder eine Kennung), \"session\" (eine vorbereitete Live-Sitzung, allein oder mit einer Gruppe) oder \"episode:*\" / \"worksheet:*\" für alle dieser Art — oder ein Objekt mit \"item\" und eigenen Worten. Leer: die Weltkarte, alle Geschichten und alle Arbeitsblätter.",
+      "item": "Welcher Weg: \"world:@ansicht\", \"episode:@name\", \"worksheet:@name\", \"session\" (\"world\" allein: die Weltkarte der Basis; \"*\": alle dieser Art).",
       "title": "Eigener Titel des Weges (leer: sein Name in der Basis).",
       "text": "Eigener Satz unter dem Titel (leer: der Satz der App zur Art).",
-      "role": "Eigene Bezeichnung über dem Weg, z. B. „Erst zuhören“ (leer: „Weg 1“, „Weg 2“ …)."
+      "role": "Eigene Bezeichnung über dem Weg, z. B. „Erst zuhören“ (leer: „Weg 1“, „Weg 2“ …).",
+      "settings": "Nur bei \"session\": ihre Einstellungen, dieselben wie im Modul \"cogita-play\" (ohne \"title\" und \"library\"). Fehlt es: zehn Fragen aus der ganzen Wissensbasis, allein oder mit einer Gruppe."
     }
   },
   "kind": {
     "world": "Karte",
     "episode": "Geschichte",
-    "worksheet": "Arbeitsblatt"
+    "worksheet": "Arbeitsblatt",
+    "session": "Live-Sitzung"
   },
   "says": {
     "world": "Erkunde die Welt Turm für Turm — du wählst, wohin es geht.",
     "episode": "Lies oder hör zu — unterwegs kommen Fragen.",
-    "worksheet": "Wende an, was du weisst, eine Aufgabe nach der anderen."
+    "worksheet": "Wende an, was du weisst, eine Aufgabe nach der anderen.",
+    "session": "Beantworte Fragen gegen die Uhr — allein oder mit einer Gruppe."
   },
   "way": {
     "n": "Weg {n}"
@@ -80,14 +83,20 @@
       "one": "{done} von {count} Aufgabe gelöst",
       "other": "{done} von {count} Aufgaben gelöst"
     },
-    "worksheetDone": "Alle Aufgaben gelöst"
+    "worksheetDone": "Alle Aufgaben gelöst",
+    "session": "{percent} % ihrer Fragen gekonnt",
+    "sessionNew": {
+      "one": "{count} Frage · noch nicht gespielt",
+      "other": "{count} Fragen · noch nicht gespielt"
+    }
   },
   "go": {
     "world": "Erkunden",
     "worldOn": "Weiter erkunden",
     "start": "Starten",
     "continue": "Weiter",
-    "again": "Noch einmal"
+    "again": "Noch einmal",
+    "session": "Spielen"
   },
   "next": {
     "continue": "mach weiter, wo du aufgehört hast",
@@ -128,12 +137,14 @@
     "what": {
       "world": "Eine Karte der Themen: jedes Thema ist ein Turm, und die Wege dazwischen zeigen, was worauf aufbaut. Die Karte ist der Überblick über alles hier.",
       "episode": "Eine Geschichte zum Lesen oder Hören. Die Themen kommen darin als Teil des Geschehens vor.",
-      "worksheet": "Ein Blatt mit vorbereiteten Aufgaben, wie im Unterricht: du wendest die Themen auf echte Aufgaben an."
+      "worksheet": "Ein Blatt mit vorbereiteten Aufgaben, wie im Unterricht: du wendest die Themen auf echte Aufgaben an.",
+      "session": "Eine vorbereitete Fragenrunde mit Uhr und Punkten. Die Fragen kommen aus den dafür gewählten Themen."
     },
     "do": {
       "world": "Du wählst einen Turm, beantwortest seine Fragen und eroberst ihn; gekonnte Türme leuchten und öffnen den Weg weiter. Komm jederzeit zurück — was du vergisst, fragt die Karte wieder.",
       "episode": "Du gehst Schritt für Schritt hindurch; unterwegs und an Haltepunkten kommen Fragen. Bei einer falschen Antwort kannst du den Teil noch einmal hören.",
-      "worksheet": "Du löst die Aufgaben nacheinander; Zwischenwerte werden einzeln geprüft, und Hinweise helfen, wenn du feststeckst."
+      "worksheet": "Du löst die Aufgaben nacheinander; Zwischenwerte werden einzeln geprüft, und Hinweise helfen, wenn du feststeckst.",
+      "session": "Du spielst allein oder lädst eine Gruppe mit einem QR-Code ein. Allein zählt jede Antwort für dein Wissen; in der Gruppe ist es nur ein Spiel."
     },
     "towersMap": {
       "one": "{count} Turm",
@@ -177,7 +188,7 @@
     },
     "noRel": "Dieser Weg nennt keine Themen, die die anderen haben — er steht für sich.",
     "same": "Alle Antworten zählen für dasselbe Wissen: was du in einer Geschichte oder auf einem Arbeitsblatt beantwortest, zählt für seine Themen, und die Karte zeigt es.",
-    "starsSay": "★ begonnen · ★★ beendet (Karte: die Hälfte ihrer Fragen gekonnt) · ★★★ und seine Themen sitzen (Karte: jeder Turm)."
+    "starsSay": "★ begonnen · ★★ beendet (Karte und Live-Sitzung: die Hälfte der Fragen gekonnt) · ★★★ und seine Themen sitzen (Karte: jeder Turm)."
   },
   "rel": {
     "world": {
@@ -192,6 +203,10 @@
       "worksheet": {
         "one": "Das Arbeitsblatt „{name}“ wendet {shared} von dem {count} Thema dieser Karte an.",
         "other": "Das Arbeitsblatt „{name}“ wendet {shared} der {count} Themen dieser Karte an."
+      },
+      "session": {
+        "one": "Die Live-Sitzung „{name}“ fragt nach {shared} von dem {count} Thema dieser Karte.",
+        "other": "Die Live-Sitzung „{name}“ fragt nach {shared} der {count} Themen dieser Karte."
       }
     },
     "episode": {
@@ -206,6 +221,10 @@
       "worksheet": {
         "one": "Teilt {count} Thema mit dem Arbeitsblatt „{name}“ — dort wendest du es an.",
         "other": "Teilt {count} Themen mit dem Arbeitsblatt „{name}“ — dort wendest du sie an."
+      },
+      "session": {
+        "one": "Teilt {count} Thema mit der Live-Sitzung „{name}“ — dort wirst du danach gefragt.",
+        "other": "Teilt {count} Themen mit der Live-Sitzung „{name}“ — dort wirst du danach gefragt."
       }
     },
     "worksheet": {
@@ -220,6 +239,10 @@
       "worksheet": {
         "one": "Teilt {count} Thema mit dem Arbeitsblatt „{name}“.",
         "other": "Teilt {count} Themen mit dem Arbeitsblatt „{name}“."
+      },
+      "session": {
+        "one": "Teilt {count} Thema mit der Live-Sitzung „{name}“ — dort wirst du danach gefragt.",
+        "other": "Teilt {count} Themen mit der Live-Sitzung „{name}“ — dort wirst du danach gefragt."
       }
     },
     "groups": {
@@ -229,7 +252,26 @@
     "none": {
       "world": "Hat kein Thema mit der Karte „{name}“ gemeinsam: es bringt etwas anderes.",
       "episode": "Hat kein Thema mit der Geschichte „{name}“ gemeinsam: es bringt etwas anderes.",
-      "worksheet": "Hat kein Thema mit dem Arbeitsblatt „{name}“ gemeinsam: es bringt etwas anderes."
+      "worksheet": "Hat kein Thema mit dem Arbeitsblatt „{name}“ gemeinsam: es bringt etwas anderes.",
+      "session": "Hat kein Thema mit der Live-Sitzung „{name}“ gemeinsam: es bringt etwas anderes."
+    },
+    "session": {
+      "world": {
+        "one": "Fragt nach {shared} von dem {count} Thema der Karte „{name}“.",
+        "other": "Fragt nach {shared} der {count} Themen der Karte „{name}“."
+      },
+      "episode": {
+        "one": "Teilt {count} Thema mit der Geschichte „{name}“.",
+        "other": "Teilt {count} Themen mit der Geschichte „{name}“."
+      },
+      "worksheet": {
+        "one": "Teilt {count} Thema mit dem Arbeitsblatt „{name}“.",
+        "other": "Teilt {count} Themen mit dem Arbeitsblatt „{name}“."
+      },
+      "session": {
+        "one": "Teilt {count} Thema mit der Live-Sitzung „{name}“.",
+        "other": "Teilt {count} Themen mit der Live-Sitzung „{name}“."
+      }
     }
   },
   "stage": {
@@ -248,7 +290,8 @@
     "title": {
       "world": "Jeder Turm ist gekonnt!",
       "episode": "Geschichte beendet!",
-      "worksheet": "Arbeitsblatt gelöst!"
+      "worksheet": "Arbeitsblatt gelöst!",
+      "session": "Diese Fragen sitzen!"
     },
     "stars": {
       "one": "+{count} Stern",
@@ -270,9 +313,9 @@
   },
   "edit": {
     "title": "Wege des Lernens, in dieser Reihenfolge",
-    "pickBase": "Wähle zuerst die Wissensbasis — dann ihre Karten, Geschichten und Arbeitsblätter.",
+    "pickBase": "Wähle zuerst die Wissensbasis — dann ihre Karten, Geschichten, Arbeitsblätter und Live-Sitzungen.",
     "fromOld": "Dieses Modul hat noch seine ersten Einstellungen (drei Kacheln); sie stehen hier als Wege. Deine erste Änderung speichert sie als diese Liste.",
-    "empty": "Noch kein Weg — füge eine Karte, eine Geschichte oder ein Arbeitsblatt hinzu.",
+    "empty": "Noch kein Weg — füge eine Karte, eine Geschichte, ein Arbeitsblatt oder eine Live-Sitzung hinzu.",
     "up": "Nach oben",
     "down": "Nach unten",
     "remove": "Diesen Weg entfernen",
@@ -300,7 +343,8 @@
     "add": {
       "world": "Karte",
       "episode": "Geschichte",
-      "worksheet": "Arbeitsblatt"
+      "worksheet": "Arbeitsblatt",
+      "session": "Live-Sitzung"
     }
   }
 }

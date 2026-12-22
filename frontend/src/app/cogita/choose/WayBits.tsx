@@ -3,7 +3,7 @@
  * Weges (Rolle, Titel, Stand, Knopf).
  */
 
-import { fmtNumber, useT, type T } from '../../core/i18n';
+import { fmtNumber, t as tApp, useT, type T } from '../../core/i18n';
 import type { Way } from './chooseModel';
 import type { WayFact } from './wayFacts';
 
@@ -37,8 +37,8 @@ export function Stars({ n, from }: { n: number; from?: number }) {
 
 /** „Weg 2" oder die Rolle des Besitzers. */
 export const wayLabel = (t: T, way: Way, i: number): string => way.setting.role || t('cogitaChoose.way.n', { n: i + 1 });
-/** Der Titel: der eigene des Besitzers, sonst der Name in der Baza. */
-export const wayTitle = (way: Way): string => way.setting.title || way.name;
+/** Der Titel: der eigene des Besitzers, sonst der Name in der Baza (eine Sitzung hat keinen: das Wort der Art). */
+export const wayTitle = (way: Way): string => way.setting.title || way.name || tApp(`cogitaChoose.kind.${way.kind}`);
 
 /** Was gerade über den eigenen Stand zu sagen ist (eine Zeile). */
 export function stateLine(t: T, f: WayFact): string {
@@ -47,6 +47,7 @@ export function stateLine(t: T, f: WayFact): string {
   if (f.way.kind === 'world') {
     return !p.started ? t('cogitaChoose.state.worldNew', { count: f.size.towers }) : t('cogitaChoose.state.world', { known: f.towersKnown ?? 0, count: f.size.towers });
   }
+  if (f.way.kind === 'session') return p.started ? t('cogitaChoose.state.session', { percent }) : t('cogitaChoose.state.sessionNew', { count: f.size.questions });
   if (f.way.kind === 'episode') {
     if (!p.started) return f.flow === true ? t('cogitaChoose.state.episodeNewFlow', { count: f.size.steps ?? 0 }) : t('cogitaChoose.state.episodeNew', { count: f.size.segments ?? 0 });
     if (p.done) return t('cogitaChoose.state.episodeDone');
@@ -62,6 +63,7 @@ export function stateLine(t: T, f: WayFact): string {
 export function goWord(t: T, f: WayFact): string {
   const p = f.progress;
   if (f.way.kind === 'world') return p.started ? t('cogitaChoose.go.worldOn') : t('cogitaChoose.go.world');
+  if (f.way.kind === 'session') return t('cogitaChoose.go.session');
   return !p.started ? t('cogitaChoose.go.start') : p.done ? t('cogitaChoose.go.again') : t('cogitaChoose.go.continue');
 }
 

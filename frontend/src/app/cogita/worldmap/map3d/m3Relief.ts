@@ -171,7 +171,7 @@ function boxBlur(src: Float32Array, nx: number, ny: number, r: number): Float32A
  * of cost — so every flat is level, between two flats the ground climbs evenly, and a jump that has no room for its climb becomes a
  * smaller jump instead of a wall or a spike; then the same from above, and the mean of both (the higher field gives half, the lower half). Solved by sweeps until nothing changes; then a light blur.
  */
-export function slopeStrips(h: Float32Array, lab: Int32Array, nx: number, ny: number, cell: number, slope: number, keep: readonly (readonly [number, number, number])[], box: Box, seat: readonly (readonly [number, number])[] = []): Float32Array {
+export function slopeStrips(h: Float32Array, lab: Int32Array, nx: number, ny: number, cell: number, slope: number, keep: readonly (readonly [number, number, number])[], box: Box, seat: readonly (readonly [number, number])[] = [], needs: readonly (readonly number[])[] = []): Float32Array {
   const n = nx * ny;
   const land = new Uint8Array(n);
   for (let k = 0; k < n; k += 1) land[k] = lab[k]! >= 0 || lab[k] === -2 ? 1 : 0;
@@ -189,6 +189,17 @@ export function slopeStrips(h: Float32Array, lab: Int32Array, nx: number, ny: nu
   const L = slope * cell * 0.5;
   const nb = [[-1, 0, 1], [1, 0, 1], [0, -1, 1], [0, 1, 1], [-1, -1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [1, 1, Math.SQRT2]] as const;
   let changed = true;
+  /* Owner 2026-12-21: what a tower needs never stands above it — one more rule of the same kind (a height at most another's), so the solution
+     that keeps it and the slope at once is found by the same sweeps, and the mean of the two solutions below keeps both. */
+  const cellOf = (s: readonly [number, number]): number => Math.max(0, Math.min(ny - 1, Math.round((s[1] - box[1]) / cell))) * nx + Math.max(0, Math.min(nx - 1, Math.round((s[0] - box[0]) / cell)));
+  const links: (readonly [number, number])[] = [];
+  needs.forEach((list, d) => { for (const p of list) if (seat[p] !== undefined && seat[d] !== undefined) links.push([cellOf(seat[p]!), cellOf(seat[d]!)]); });
+  const order = (up: boolean): void => {
+    for (const [p, d] of links) {
+      const low = up ? d : p, high = up ? p : d;
+      if (land[low] === 1 && land[high] === 1 && out[high]! + NEED_SLACK < out[low]! - 1e-6) { out[low] = out[high]! + NEED_SLACK; changed = true; }
+    }
+  };
   const relax = (i: number, j: number): void => {
     const k = j * nx + i;
     if (land[k] === 0) return;
@@ -201,21 +212,22 @@ export function slopeStrips(h: Float32Array, lab: Int32Array, nx: number, ny: nu
       if (v < out[k]! - 1e-6) { out[k] = v; changed = true; }
     }
   };
-  const solve = (): void => {
+  const solve = (up: boolean): void => {
     changed = true;
-    for (let round = 0; changed && round < 24; round += 1) {
+    for (let round = 0; changed && round < 40; round += 1) {
       changed = false;
+      order(up);
       for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) relax(i, j);
       for (let j = ny - 1; j >= 0; j -= 1) for (let i = nx - 1; i >= 0; i -= 1) relax(i, j);
     }
   };
-  solve();
+  solve(false);
   /* Where a jump has no room both sides give way: half way between the highest ground under all fields (above) and the lowest ground
      over all of them — both no steeper than the slope, so their mean is not either. Only lowering pulled whole chains flat and put
      prerequisites above what needs them. */
   const low = out.slice();
   for (let k = 0; k < n; k += 1) out[k] = -h[k]!;
-  solve();
+  solve(true);
   for (let k = 0; k < n; k += 1) out[k] = (low[k]! - out[k]!) / 2;
   /* The lowest fields come back down to the shore plain. */
   if (seat.length > 0) {
@@ -299,6 +311,8 @@ export interface ReliefFields {
   /** Per field: the longest prerequisite chain below it and how many lie below (transitive) — the staircase (absent: elevation). */
   readonly chain?: readonly number[];
   readonly below?: readonly number[];
+  /** Per field: the fields it needs directly (none of them stands above it). */
+  readonly needs?: readonly (readonly number[])[];
   readonly grid: { readonly x0: number; readonly y0: number; readonly step: number; readonly nx: number; readonly ny: number; readonly label: Int32Array };
   readonly spacing: number;
   /** Feedback 2026-12-19 (point 11): what must stand on its own field's flat (x, y, flat radius): seats, hubs, labs, buildings. */
@@ -345,6 +359,8 @@ export const depthUnits = (c: number): number => (c <= DEPTH_SOFT ? c : DEPTH_SO
  */
 export const BREADTH = 0.7;
 export const standUnits = (chain: number, below: number): number => depthUnits(Math.max(chain, Math.pow(Math.max(0, below), BREADTH)));
+/** How far the ground of a tower may stand above one that needs it (one step): to the last bit it would press deep worlds flat. */
+export const NEED_SLACK = 0.12;
 const RELIEFS_BY_FIELDS = new WeakMap<object, Map<string, M3Relief>>();
 
 /**
@@ -401,7 +417,7 @@ export function reliefFromFields(f: ReliefFields, box: Box, hs: number, seed = 0
     h[j * nx + i] = fieldH(l);
     m[j * nx + i] = f.chain !== undefined ? 0 : (f.regionElevation.get(f.leaf[l] ?? '') ?? 0);
   }
-  const terraces = stair ? slopeStrips(h, lab, nx, ny, cell, SLOPE_MAX / ampRefOf(S, hs), f.keep ?? [], box, f.seat) : boxBlur(h, nx, ny, Math.max(1, Math.round((FIELD_BLUR * S) / cell / 0.8)));
+  const terraces = stair ? slopeStrips(h, lab, nx, ny, cell, SLOPE_MAX / ampRefOf(S, hs), f.keep ?? [], box, f.seat, f.needs) : boxBlur(h, nx, ny, Math.max(1, Math.round((FIELD_BLUR * S) / cell / 0.8)));
   /* Everything that stands (towers, hubs, their houses) keeps its height, so close footprints still share theirs. */
   const stand = f.keep !== undefined && f.keep.length > 0 ? f.keep : f.seat ?? [];
   const flow = stair && flowing && stand.length > 0;

@@ -43,7 +43,7 @@ export * as Place from './regions/rgPlace';
 export { createHubs } from './map3d/gl/models/hub';
 export { personSpheres } from './map3d/gl/models/figure';
 export { Group } from 'three';
-import { generatedWorld, fakeLearner, gospelsShaped } from './wmFixtures';
+import { broadWorld, generatedWorld, fakeLearner, gospelsShaped } from './wmFixtures';
 import { readWorld } from './wmGraph';
 import { linesOf } from './wmLines';
 import { stateOf } from './wmState';
@@ -69,8 +69,8 @@ export function gospelsIsland() {
 }
 
 /** The synthetic world of the 3D checks with stories (episodes) through several towers; know: 'none' | 'mixed'. */
-export function synthetic(NP, know, fresh = false) {
-  const raw = generatedWorld({ places: NP, stories: 6, seed: 5 });
+export function synthetic(NP, know, fresh = false, broad = false) {
+  const raw = (broad ? broadWorld : generatedWorld)({ places: NP, stories: 6, seed: 5 });
   const subs = ['Gazy', 'Woda', 'Kwasy', 'Sole', 'Tlenki', 'Skały'];
   const areas = [
     { id: 'dz/nieorg', kinds: ['dziedzina'], label: 'Nieorganiczne', refs: [] },
@@ -463,6 +463,30 @@ for (const NP of [86, 600]) {
     check(`11 · ${NP}: no isolated peak on the island (highest vertex above all its neighbours: ${peakMax.toFixed(1)} units, grid step ${t.step.toFixed(1)})`, peaks === 0);
     check(`149 · ${NP}: no fire mark in the map (${inp.buildings.length} buildings)`, inp.buildings.every((b) => b.kind !== 'campfire' && !b.id.startsWith('~fire')));
   }
+}
+
+/* -- 12 (owner 2026-12-21, screenshot: towers with some twenty prerequisites on flat land) ------------------------------------------- */
+{
+  const S = X.synthetic(86, 'none', true, true), { inp } = S.input3(null);
+  const F = inp.fields, amp = inp.reliefAmp, r = inp.relief;
+  const z = F.seat.map(([x, y]) => Terrain.reliefSample(r, x, y, 'h') * amp);
+  const many = F.towers.map((_, i) => i).filter((i) => F.below[i] >= 14), none = F.towers.map((_, i) => i).filter((i) => F.below[i] === 0);
+  const mean = (l) => l.reduce((s, i) => s + z[i], 0) / l.length;
+  const idx = new Map(F.towers.map((id, i) => [id, i]));
+  const falls = F.towers.flatMap((id, i) => S.needsOf(id).map((n) => z[idx.get(n)] - z[i]));
+  check(`12 · a mixed region: ${many.length} towers with 14 and more prerequisites (longest chain 1) stand ${mean(many).toFixed(0)} units high, ${none.length} foundations ${mean(none).toFixed(0)} (at least 25 between them; it was 12), no prerequisite more than a step above (${Math.max(...falls).toFixed(1)} of ${(X.Relief.STEP_K * amp).toFixed(0)})`,
+    many.length > 10 && mean(many) - mean(none) >= 25 && Math.max(...falls) <= X.Relief.STEP_K * amp * 1.1);
+  /* The coast under high ground: how steeply it climbs from one grid step to the next (world units per unit), over the whole margin. */
+  const t = Model.modelOf(inp, 'desktop', null).terrain, steep = [];
+  for (let j = 1; j < t.ny - 1; j += 1) for (let i = 1; i < t.nx - 1; i += 1) {
+    const k = j * t.nx + i;
+    if (!(t.depth[k] > 0) || t.depth[k] > (t.wide?.[k] ?? t.margin ?? 0)) continue;
+    steep.push((Math.hypot(t.relief[k + 1] - t.relief[k - 1], t.relief[k + t.nx] - t.relief[k - t.nx]) * amp) / (2 * t.step));
+  }
+  steep.sort((a, b) => a - b);
+  const p95 = steep[Math.floor(steep.length * 0.95)], top = steep[steep.length - 1];
+  check(`12 · a high coast comes down as a slope, not as a wall: 95 % of the margin climbs at most ${p95.toFixed(2)} per unit, the steepest single point ${top.toFixed(2)} (grid step ${t.step.toFixed(1)}; it was 2.15 and 4.62)`, p95 <= 1.7 && top <= 4);
+  check('12 · the height of a field: chain or number, whichever says more', X.Relief.standUnits(8, 8) === 8 && X.Relief.standUnits(1, 22) > 8 && X.Relief.standUnits(0, 0) === 0);
 }
 
 /* -- 11: the slope room's price: neighbouring towers' distance and the island's own land (with / without the room) -------------- */

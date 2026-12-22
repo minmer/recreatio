@@ -65,6 +65,8 @@ export interface IslandFields {
   readonly elevation: readonly number[];
   readonly chain: readonly number[];
   readonly below: readonly number[];
+  /** Per field: the fields it needs directly (cycles cut). */
+  readonly needs: readonly (readonly number[])[];
   /** Per region (every level): the mean elevation of its fields. */
   readonly regionElevation: ReadonlyMap<string, number>;
   readonly grid: FieldGrid;
@@ -106,7 +108,7 @@ const r1 = (v: number): number => Math.round(v * 10) / 10;
  * Per tower: the longest prerequisite chain below it (edges) and how many towers lie below it (transitive). A cycle is cut at the
  * edge that closes it (the DFS's back edge), so every remaining prerequisite stands strictly lower. `cycles`: edges cut.
  */
-export function heightOf(towers: readonly { readonly id: string; readonly needs: readonly string[] }[]): { elevation: number[]; chain: number[]; below: number[]; cycles: number } {
+export function heightOf(towers: readonly { readonly id: string; readonly needs: readonly string[] }[]): { elevation: number[]; chain: number[]; below: number[]; needs: number[][]; cycles: number } {
   const n = towers.length;
   const index = new Map(towers.map((t, i) => [t.id, i] as const));
   const needs = towers.map((t) => [...new Set(t.needs.map((x) => index.get(x)).filter((x): x is number => x !== undefined && x !== index.get(t.id)))]);
@@ -149,7 +151,7 @@ export function heightOf(towers: readonly { readonly id: string; readonly needs:
   const below = bits.map((b) => { let c = 0; for (const w of b) c += pop(w); return c; });
   const mc = Math.max(1, ...chain), mb = Math.max(1, ...below);
   const elevation = chain.map((c, i) => 0.5 * (c / mc) + 0.5 * (below[i]! / mb));
-  return { elevation, chain, below, cycles };
+  return { elevation, chain, below, needs: kept, cycles };
 }
 
 /* -- Fields ------------------------------------------------------------------------------------------------------------------------- */
@@ -447,7 +449,7 @@ export function fieldsOf(o: FieldsInput): IslandFields {
   }
   return {
     towers: o.towers.map((t) => t.id), leaf: o.towers.map((t) => t.leaf), seat: o.towers.map((t) => [t.x, t.y] as const), weight: o.towers.map((t) => t.weight),
-    rings, arcs, vertices, elevation: h.elevation, chain: h.chain, below: h.below, regionElevation,
+    rings, arcs, vertices, elevation: h.elevation, chain: h.chain, below: h.below, needs: h.needs, regionElevation,
     grid: { x0, y0, step, nx, ny, label }, spacing: sp,
     stats: { arcs: arcs.length, coast: arcs.filter((a) => a.kind === 'coast').length, junctions, cut, mixed, cycles: h.cycles, splitRegions: split, cells: nx * ny },
     ms: now() - t0

@@ -566,6 +566,17 @@ const GOSPEL_TOPS: readonly { readonly id: string; readonly name: string; readon
  * the one before it), parallels across the gospels (a Mark pericope before its Matthew and Luke parallels), 1 … 8 questions per
  * tower; invented names. SYNTHETIC — never a real course.
  */
+/**
+ * 2026-12-21 — LOW AND HIGH TOWERS MIXED (the owner's screenshot): the generated world with other prerequisites — every even topic is a
+ * foundation, every odd one needs six to twenty-two of them directly. The longest chain is 1, so only the number says how high it stands.
+ */
+export function broadWorld(o: GeneratedOptions): WorldInput {
+  const raw = generatedWorld(o);
+  const at = (id: string): number => (id.startsWith('p') ? Number(id.slice(1)) : Number.NaN);
+  const needs = (i: number): string[] => i % 2 === 0 ? [] : [...new Set(Array.from({ length: 6 + (i % 5) * 4 }, (_, k) => (i * 7 + k * 6) % o.places).map((n) => n - (n % 2)))].map((n) => `p${n}`);
+  return { ...raw, entries: raw.entries.map((e) => (Number.isInteger(at(e.id)) ? { ...e, refs: needs(at(e.id)).map(wymaga) } : e)) };
+}
+
 export function gospelsShaped(seed = 7): ChemiaWorld {
   const r = rng(seed);
   const subs = GOSPEL_TOPS.flatMap((t) => t.subs.map((s) => ({ ...s, top: t.id })));

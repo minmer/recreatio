@@ -7,6 +7,8 @@
 :is(.cg-way, .cg-way-chip, .cg-stage, .cg-ways-dock, .cg-way-info-body, .cg-ways-edit-row, .cg-stage-finish).is-world { --way-c: oklch(0.5 0.12 150); }
 :is(.cg-way, .cg-way-chip, .cg-stage, .cg-ways-dock, .cg-way-info-body, .cg-ways-edit-row, .cg-stage-finish).is-episode { --way-c: oklch(0.5 0.15 300); }
 :is(.cg-way, .cg-way-chip, .cg-stage, .cg-ways-dock, .cg-way-info-body, .cg-ways-edit-row, .cg-stage-finish).is-worksheet { --way-c: oklch(0.5 0.13 245); }
+:is(.cg-way, .cg-way-chip, .cg-stage, .cg-ways-dock, .cg-way-info-body, .cg-ways-edit-row, .cg-stage-finish).is-session { --way-c: oklch(0.5 0.13 40); }
+:root[data-mode='dark'] :is(.cg-way, .cg-way-chip, .cg-stage, .cg-ways-dock, .cg-way-info-body, .cg-ways-edit-row, .cg-stage-finish).is-session { --way-c: oklch(0.8 0.11 50); }
 :root[data-mode='dark'] :is(.cg-way, .cg-way-chip, .cg-stage, .cg-ways-dock, .cg-way-info-body, .cg-ways-edit-row, .cg-stage-finish).is-world { --way-c: oklch(0.8 0.12 150); }
 :root[data-mode='dark'] :is(.cg-way, .cg-way-chip, .cg-stage, .cg-ways-dock, .cg-way-info-body, .cg-ways-edit-row, .cg-stage-finish).is-episode { --way-c: oklch(0.8 0.12 300); }
 :root[data-mode='dark'] :is(.cg-way, .cg-way-chip, .cg-stage, .cg-ways-dock, .cg-way-info-body, .cg-ways-edit-row, .cg-stage-finish).is-worksheet { --way-c: oklch(0.8 0.11 245); }
@@ -320,6 +322,10 @@ html.wk-fullframe-locked .cg-stage { overscroll-behavior: contain; }
 .cg-stage-body.is-world > .cg-way-host, .cg-stage-body.is-world .cg-choose-world { max-width: none; height: 100%; }
 .cg-stage-body .cg-wm-host.is-full { height: 100%; }
 .cg-stage-content { display: grid; gap: var(--wk-space-3); }
+/* Eine vorbereitete Sitzung: ihre Wahl in einer schmalen Spalte; das Spiel öffnet sein eigenes Fenster darüber. */
+.cg-way-session { max-width: 34rem; margin: 0 auto; padding-block: var(--wk-space-6); }
+.cg-ways-edit-session { display: grid; gap: var(--wk-space-2); justify-items: start; }
+.cg-ways-edit-session > .cg-quiz-edit { justify-self: stretch; }
 
 /* Am Ende eines Weges */
 .cg-stage-finish {

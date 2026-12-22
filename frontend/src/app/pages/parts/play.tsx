@@ -13,7 +13,9 @@ export interface PlayConfig {
   readonly title: string;
   readonly library: string;
   readonly revision: string;
-  /** Einzeln gewählte Fragen (Kennung oder `@name`) — sie gehen der Powtórka vor. */
+  /** Gewählte Türme (Kennung oder `@name`; eine Region steht für alle ihre Türme) — mit `questions` zusammen gehen sie der Powtórka vor. */
+  readonly towers: readonly string[];
+  /** Einzeln gewählte Fragen (Kennung oder `@name`). */
   readonly questions: readonly string[];
   readonly count: number;
   readonly order: 'shuffled' | 'fixed';
@@ -45,6 +47,7 @@ export const playRead = (raw: RawConfig): PlayConfig => {
     title: text(raw, 'title'),
     library: text(raw, 'library'),
     revision: text(raw, 'revision'),
+    towers: list(raw, 'towers'),
     questions: list(raw, 'questions'),
     count: num(raw, 'count', 10, 1, 200),
     order: text(raw, 'order') === 'fixed' ? 'fixed' : 'shuffled',
@@ -69,17 +72,16 @@ const extra = (key: string, shape: 'line' | 'json' | 'ids') => ({ key, shape, ge
 export const cogitaPlayPart = defineTextPart<PlayConfig>({
   kind: 'cogita-play',
   example: withTexts({ count: '10', order: 'shuffled', modes: 'both', mode: 'live', theme: 'studio', minutes: '10', seconds: '30', penalty: '500', change: 'count,seconds', rules: exampleRules } as Record<string, string>, texts({
-    title: 'pagePlay.part.exTitle', library: 'moduleDataCogita.ex.base', revision: 'moduleDataCogita.ex.revisionOrEmpty', questions: 'pagePlay.part.exQuestions'
+    title: 'pagePlay.part.exTitle', library: 'moduleDataCogita.ex.base', revision: 'moduleDataCogita.ex.revisionOrEmpty', towers: 'pagePlay.part.exTowers', questions: 'pagePlay.part.exQuestions'
   })),
   box: { colSpan: 6, rowSpan: 3 },
   fields: [
     field({ key: 'title', kind: 'line' }, texts({ label: 'moduleDataCogita.f.heading' })),
-    field({ key: 'library', kind: 'knowledge' }, texts({ label: 'moduleDataCogita.f.fromBase' })),
-    field({ key: 'revision', kind: 'libraryEntry', of: 'library', entryKinds: ['revision'], optional: true }, texts({ label: 'pagePlay.part.revision', none: 'pagePlay.part.revisionNone' })),
-    field({ key: 'questions', kind: 'libraryEntry', of: 'library', entryKinds: ['question'], optional: true, multi: true }, texts({ label: 'pagePlay.part.questions', none: 'pagePlay.part.questionsNone', hint: 'pagePlay.part.questionsHint' }))
+    field({ key: 'library', kind: 'knowledge' }, texts({ label: 'moduleDataCogita.f.fromBase' }))
   ],
+  /* Woher die Fragen kommen, wählt der eigene Editor (`cogita/play/SourcePick.tsx`). */
   extra: [
-    extra('count', 'line'), extra('order', 'line'), extra('modes', 'line'), extra('mode', 'line'), extra('minutes', 'line'), extra('theme', 'line'),
+    extra('towers', 'ids'), extra('questions', 'ids'), extra('revision', 'line'), extra('count', 'line'), extra('order', 'line'), extra('modes', 'line'), extra('mode', 'line'), extra('minutes', 'line'), extra('theme', 'line'),
     extra('change', 'ids'), extra('seconds', 'line'), extra('penalty', 'line'),
     { key: 'rules', shape: 'json', get says() { return t('pagePlay.part.key.rules'); }, get inside() { return ruleKeys(); } }
   ],
