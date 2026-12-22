@@ -76,7 +76,7 @@
 .sh-structure-top { display: grid; gap: var(--wk-space-1); }
 .sh-structure-name { color: var(--sermon-accent, var(--wk-ink)); }
 .sh-grid { display: grid; gap: var(--wk-space-2); min-width: 0; }
-.sh-grid-row { display: grid; grid-template-columns: minmax(7rem, 10rem) repeat(auto-fit, minmax(0, 1fr)); gap: var(--wk-space-2); align-items: stretch; min-width: 0; }
+.sh-grid-row { display: grid; grid-template-columns: minmax(7rem, 10rem); grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--wk-space-2); align-items: stretch; min-width: 0; }
 .sh-grid-row.is-head { font-family: var(--wk-font); font-size: var(--wk-text-sm); font-weight: 600; color: var(--wk-muted); }
 .sh-grid-day { font-family: var(--wk-font); font-size: var(--wk-text-sm); font-weight: 600; color: var(--sermon-accent, var(--wk-ink)); overflow-wrap: anywhere; }
 .sh-grid-cell { min-width: 0; display: grid; }
@@ -94,7 +94,7 @@ a.sh-cell:hover { border-color: var(--sermon-accent, var(--wk-accent)); }
 .sh-strands { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--wk-space-1); }
 /* Narrow: every day a block, each cell with the name of its audience. */
 @media (max-width: 40rem) {
-  .sh-grid-row, .sh-along-step, .sh-extra { grid-template-columns: minmax(0, 1fr); }
+  .sh-grid-row, .sh-along-step, .sh-extra { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; }
   .sh-grid-row.is-head { display: none; }
   .sh-grid-row { padding-top: var(--wk-space-2); border-top: 1px solid var(--wk-line); }
   .sh-grid-cell[data-label]::before { content: attr(data-label); font-family: var(--wk-font); font-size: var(--wk-text-xs); color: var(--wk-muted); }

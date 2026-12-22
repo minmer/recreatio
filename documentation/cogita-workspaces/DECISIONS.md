@@ -809,3 +809,6 @@ The owner: "The ruins of the laboratories should be a similar size like the towe
 so their place should be calculated by their dependencies, and the height the same thing." A laboratory is therefore placed by the
 towers' placement after the towers it needs, stands on its own field at the height of the staircase, and is about as large as a tower;
 it leaves the hub rings. Details: WB-RUIN-8 and following.
+
+### WB-VERDICT-12 — The Check record keeps what was fulfilled (done stays done); this replaces "the last Check counts" of WB-VERDICT-4
+Order §9.1: a done task stays done when the learner builds on and something from before no longer holds. `goalEvent(question, judgement, at, state)` therefore writes `keptRecord(stored, new)`: a line once right stays right (close stays at least close), points and bonus never fall, done stays done; the last task looks at the whole with its own question.

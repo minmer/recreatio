@@ -43,7 +43,7 @@ export { Program } from '${app}pages/motion/liveRun';
 export { readSceneTask, replaySamples, judgeAnswer, readBenchGiven, sampleNoteText, solutionGiven } from '${app}cogita/sceneTask';
 export { checkInteractive, interactiveSpec } from '${app}cogita/interactive';
 export { readCondition, conditionJson, readWorkspace } from '${app}cogita/workspace/workspace';
-export { evaluateCriteria, goalHolds, goalEvent, goalRecord } from '${app}cogita/workspace/workspaceEvidence';
+export { evaluateCriteria, goalHolds, goalEvent, goalRecord, keptRecord } from '${app}cogita/workspace/workspaceEvidence';
 export { readWorkspaceState } from '${app}cogita/workspace/workspaceState';
 export { makeProgramObject } from '${app}pages/motion/bench/objects/programObject';
 export { runProgram } from '${app}pages/motion/program/programRun';
@@ -325,9 +325,16 @@ try {
   assert.deepEqual([rAll.results.map((x) => x.met), rAll.passed, rAll.metWeight], [[true, true, true], true, 4]);
   assert.equal(m.goalHolds(m.goalRecord(stateWith(half), '@x/q'), { line: 'miller', verdict: 'close' }), true, '`verdict: "close"` accepts nearly right');
   assert.equal(m.goalHolds(m.goalRecord(stateWith(half), '@x/q'), { points: 5 }), true, 'half: 1 + 2 + 2 = 5 points');
-  const later = m.readWorkspaceState({ visited: ['t1'], chapters: [m.goalEvent('@x/q', exact, 1000), m.goalEvent('@x/q', half, 2000)] });
-  assert.equal(m.goalRecord(later, '@x/q').points, 5, 'the last Check counts');
-  ok('V9 points reach the criteria: { goal, line } / { goal, points } / { goal } read, written, evaluated with weight, required, score; the last Check counts');
+  /* done stays done (order §9.1): a worse Check after a full one keeps what was fulfilled; a better one raises it */
+  const once = m.readWorkspaceState({ visited: ['t1'], chapters: [m.goalEvent('@x/q', exact, 1000)] });
+  const worse = m.readWorkspaceState({ visited: ['t1'], chapters: [m.goalEvent('@x/q', exact, 1000), m.goalEvent('@x/q', half, 2000, once)] });
+  assert.deepEqual([m.goalRecord(worse, '@x/q').points, m.goalRecord(worse, '@x/q').done, m.goalRecord(worse, '@x/q').lines.miller, m.evaluateCriteria(plan, worse, 't1').passed], [7, true, 'right', true]);
+  const halfFirst = m.readWorkspaceState({ visited: ['t1'], chapters: [m.goalEvent('@x/q', half, 1000)] });
+  const better = m.readWorkspaceState({ visited: ['t1'], chapters: [m.goalEvent('@x/q', half, 1000), m.goalEvent('@x/q', exact, 2000, halfFirst)] });
+  assert.deepEqual([m.goalRecord(better, '@x/q').points, m.goalRecord(better, '@x/q').done], [7, true]);
+  assert.deepEqual(m.keptRecord({ lines: { a: 'right', b: 'close', c: 'close' }, points: 3, of: 4, bonus: 1, done: false, state: 's1' }, { lines: { a: 'wrong', b: 'right', c: 'notYet' }, points: 2, of: 4, bonus: 0, done: false, state: 's2' }),
+    { lines: { a: 'right', b: 'right', c: 'close' }, points: 3, of: 4, bonus: 1, done: false, state: 's2' });
+  ok('V9 points reach the criteria: { goal, line } / { goal, points } / { goal } read, written, evaluated with weight, required, score; done stays done (a worse Check keeps what was fulfilled)');
 
   /* -- 4. V10: a checks kit, samples -------------------------------------------------------------------------------------------------- */
   const loose = m.readSceneTask({ kind: 'build', targets: TARGETS, check: { use: 'every-place', params: { of: 'miller' }, fit: 0.4, slack: 0 } });

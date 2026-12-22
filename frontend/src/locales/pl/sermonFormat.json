@@ -33,7 +33,7 @@
     "characterNote": "Rozmówca jest postacią literacką",
     "quotedTitle": "Żywot świętego (przepisany)",
     "quotedSource": "Dawny żywot, przepisany do wglądu",
-    "bookletBody": "## Słowa Mszy Świętej {strand=slowa-mszy}\n„Pan z wami”.\n\n## Opowieść {strand=opowiesc}\nTego ranka zapaliłam lampę.\n\n::: pominięte {źródło=\"@piesn-o-ciszy\" powód=\"prawa autorskie\"}\nPieśń o ciszy\n:::",
+    "bookletBody": "## Słowa Mszy Świętej {strand=slowa-mszy}\n„Pan z wami”.\n\n## Opowieść {strand=opowiesc}\nTego ranka zapaliłam lampę.\n\n::: pominięte {powód=\"prawa autorskie\"}\nPieśń o ciszy\n:::",
     "articleBody": "{point=z1} Adwent uczy czekać na to, czego jeszcze nie widać.\n\n{point=z5} Ktoś sadzi drzewo mango, choć owoców nie zobaczy."
   }
 }

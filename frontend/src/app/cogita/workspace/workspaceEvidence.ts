@@ -246,13 +246,28 @@ function holds(x: EvalCtx, c: Condition): boolean {
 /** Der eigene Text, unter dem das letzte „Prüfen“ einer Frage auf der Werkbank liegt (der jüngste gilt, über Geräte). */
 export const goalKey = (question: string): string => `~goal:${question}`;
 
-/** Das letzte „Prüfen“ einer Frage auf der Werkbank — `null`: noch keines. */
+/** Was das „Prüfen“ einer Frage auf der Werkbank erreicht hat (`keptRecord`: erfüllt bleibt erfüllt) — `null`: noch keines. */
 export const goalRecord = (state: WorkspaceState, question: string): VerdictRecord | null => readVerdictRecord(state.texts.get(goalKey(question))?.text);
 
-/** Die Zeile beim „Prüfen“ festhalten (die Werkbank ruft es; Punkte und Zeilen erreichen so `weight`, `required`, `minimum`, `score`). */
-export const goalEvent = (question: string, judgement: Judgement, at: number): string => textEvent(goalKey(question), at, JSON.stringify(verdictRecord(judgement)));
+/**
+ * Das „Prüfen“ festhalten (die Werkbank ruft es; Punkte und Zeilen erreichen so `weight`, `required`, `minimum`, `score`). Mit dem Stand
+ * `state` bleibt, was schon erfüllt war (`keptRecord`, order §9.1: done stays done).
+ */
+export const goalEvent = (question: string, judgement: Judgement, at: number, state?: WorkspaceState | null): string =>
+  textEvent(goalKey(question), at, JSON.stringify(keptRecord(state == null ? null : goalRecord(state, question), verdictRecord(judgement))));
 
-/** Gilt eine Bedingung `goal` für das letzte „Prüfen“: die Zeile richtig (oder fast, mit `verdict: close`), genug Punkte, sonst die Aufgabe erfüllt? */
+/**
+ * ERFÜLLT BLEIBT ERFÜLLT (order §9.1): baut der Lernende weiter und gilt etwas von vorher nicht mehr, bleibt die Zeile richtig, die
+ * Punkte fallen nicht, eine erfüllte Aufgabe bleibt erfüllt. Das Ganze sieht die letzte Aufgabe mit ihrer eigenen Frage an.
+ */
+export function keptRecord(before: VerdictRecord | null, now: VerdictRecord): VerdictRecord {
+  if (before === null) return now;
+  const lines: Record<string, VerdictRecord['lines'][string]> = { ...now.lines };
+  for (const [k, v] of Object.entries(before.lines)) if (v === 'right' || (v === 'close' && now.lines[k] !== 'right')) lines[k] = v;
+  return { lines, points: Math.max(before.points, now.points), of: now.of, bonus: Math.max(before.bonus, now.bonus), done: before.done || now.done, state: now.state };
+}
+
+/** Gilt eine Bedingung `goal` für das, was das „Prüfen“ erreicht hat: die Zeile richtig (oder fast, mit `verdict: close`), genug Punkte, sonst die Aufgabe erfüllt? */
 export function goalHolds(record: VerdictRecord | null, c: Pick<Condition, 'line' | 'points' | 'verdict'>): boolean {
   if (record === null) return false;
   if (c.line !== undefined) {

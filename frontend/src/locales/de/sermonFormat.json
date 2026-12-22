@@ -33,7 +33,7 @@
     "characterNote": "Der Gesprächspartner ist eine literarische Figur",
     "quotedTitle": "Leben eines Heiligen (abgeschrieben)",
     "quotedSource": "Eine alte Vita, zur Ansicht abgeschrieben",
-    "bookletBody": "## Worte der Messe {strand=slowa-mszy}\n„Der Herr sei mit euch.\"\n\n## Erzählung {strand=opowiesc}\nAn jenem Morgen zündete ich die Lampe an.\n\n::: ausgelassen {quelle=\"@lied-der-stille\" grund=\"Urheberrecht\"}\nLied der Stille\n:::",
+    "bookletBody": "## Worte der Messe {strand=slowa-mszy}\n„Der Herr sei mit euch.\"\n\n## Erzählung {strand=opowiesc}\nAn jenem Morgen zündete ich die Lampe an.\n\n::: ausgelassen {grund=\"Urheberrecht\"}\nLied der Stille\n:::",
     "articleBody": "{point=z1} Der Advent lehrt, auf das zu warten, was man noch nicht sieht.\n\n{point=z5} Jemand pflanzt einen Mangobaum, obwohl er seine Früchte nicht sehen wird."
   }
 }

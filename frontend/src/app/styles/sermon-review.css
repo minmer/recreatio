@@ -1,1 +1,32 @@
-/* 2026-12-23 — sermons: review (see documentation/SCRIPTORIUM.md). */
+/* 2026-12-23 — sermons: review (see documentation/SCRIPTORIUM.md). The one review queue (scriptorium/sermons/review/): progress,
+   where things are left, ◀ ▶ through the stops, one stop with its proposals (check per field or all at once) and what is
+   still to do (deliveries without coverage, open notes). */
+
+.sr-queue { display: grid; gap: var(--wk-space-3); min-width: 0; }
+.sr-head { display: grid; gap: var(--wk-space-1); }
+.sr-head .wk-h2 { margin: 0; }
+.sr-progress-words { margin: 0; font-family: var(--wk-font); font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
+.sr-progress { width: 100%; height: 0.5rem; accent-color: var(--wk-ok); }
+.sr-groups > summary { cursor: pointer; font-family: var(--wk-font); font-size: var(--wk-text-sm); }
+.sr-group-list { list-style: none; margin: var(--wk-space-2) 0 0; padding: 0; display: grid; gap: var(--wk-space-1); }
+.sr-group { font-family: var(--wk-font); font-size: var(--wk-text-sm); color: var(--wk-ink); }
+.sr-group.is-on { font-weight: 600; color: var(--wk-accent); }
+.sr-step { display: flex; gap: var(--wk-space-2); align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.sr-step .is-off { opacity: 0.45; pointer-events: none; }
+.sr-step-at { font-family: var(--wk-font); font-size: var(--wk-text-sm); color: var(--wk-muted); font-variant-numeric: tabular-nums; }
+.sr-stop { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); min-width: 0; }
+.sr-stop > p { margin: 0; }
+.sr-stop-title { margin: 0; font-family: var(--wk-font); font-size: var(--wk-text-lg); overflow-wrap: anywhere; }
+.sr-stop-title a { color: var(--wk-ink); }
+.sr-acts { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); align-items: center; }
+.sr-tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
+.sr-task { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--wk-space-1) var(--wk-space-2); align-items: start; padding: var(--wk-space-2);
+  border: 1px solid var(--wk-line); border-left: 3px solid var(--wk-warn); border-radius: var(--wk-radius-sm); min-width: 0; }
+.sr-task[data-task="coverage"], .sr-task[data-task="note"] { border-left-color: var(--wk-info); }
+.sr-task-what { grid-column: 1; font-family: var(--wk-font); font-size: var(--wk-text-sm); font-weight: 600; overflow-wrap: anywhere; }
+.sr-task-value { grid-column: 1; font-size: var(--wk-text-sm); color: var(--wk-ink-2); white-space: pre-line; overflow-wrap: anywhere; max-height: 12rem; overflow-y: auto; }
+.sr-task > .wk-btn, .sr-task > .wk-link { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+@media (max-width: 40rem) {
+  .sr-task { grid-template-columns: minmax(0, 1fr); }
+  .sr-task > .wk-btn, .sr-task > .wk-link { grid-column: 1; grid-row: auto; justify-self: start; }
+}

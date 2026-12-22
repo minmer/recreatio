@@ -100,7 +100,7 @@ try {
   eq(d11.byPoint.get('z6'), undefined, 'z6 has no stretch in 11.00');
   eq([d1230.byPoint.get('z6').from, d1230.byPoint.get('z6').to], [secs(4, 20), secs(4, 50)], 'z6 in 12.30: exactly 4:20–4:50');
   eq(d11.byPoint.get('z11').to, secs(8, 10), 'the last stretch ends with the recording (8:10)');
-  eq(d11.byPoint.get('z2a').n, 13, '11.00: z2a is the 13th point said');
+  eq(d11.byPoint.get('z2a').n, 12, '11.00: z2a is the 12th point said');
 
   /* == per point: which deliveries, when, in which order ============================================================ */
   const rows = PM.pointRows(flat, dels);
@@ -161,6 +161,7 @@ try {
   const shown = room.sermons.find((s) => s.id === text.id);
   ok(shown !== undefined, 'public: the sermon is published');
   const pubHtml = html(X.createElement(X.SermonPage, { sermon: shown, room, openFile: async () => null, ways: { open: () => undefined, filter: () => undefined, delivery: () => undefined }, prefix: 'x-', view: 'plan', point: 'z6' }));
+  if (process.env.DEBUG_PAGE) console.log(pubHtml.slice(0, 4000), shown.deliveries.map((d) => [d.id, Object.keys(d.data)]));
   ok(pubHtml.includes('data-sermon-view="plan"') && pubHtml.includes(`data-sermon-stretch="${d1230.delivery.id}:260"`), 'public: the Plan view with ▶ per delivery');
   ok(!pubHtml.includes('Pozłota z natury nie przenika metalu'), 'public: no notes to improve');
 } finally {

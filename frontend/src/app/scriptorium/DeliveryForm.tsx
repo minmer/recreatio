@@ -98,7 +98,7 @@ function CoverageEditor({ store, library, entry, data, set, readOnly, now }: {
   const repeats = useMemo((): Repeat[] => {
     const live = { ...entry, data };
     const stations = stationsIn(store);
-    return parts.flatMap(({ text, points }) => (points.some((p) => p.kind === 'block') ? repeatsFor(text, listenersOfDelivery(live, text, stations), store, { stations }) : []));
+    return parts.flatMap(({ text, points }) => (points.some((p) => p.kind === 'block') ? repeatsFor(text, listenersOfDelivery(live, text, store, stations), store, { stations }) : []));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry.id, date, place, audience, revision, parts.map((p) => p.text.id).join()]);
 

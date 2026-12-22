@@ -41,6 +41,9 @@ export interface SeriesPictureProps {
   readonly className?: string;
 }
 
+type Raw = Record<string, unknown>;
+type Upload = (file: File) => Promise<MediaRef>;
+
 /** The focal point as custom properties (CSS draws with them: `object-position`, the marker). */
 const positioned = (pic: Picture): CSSProperties =>
   ({ '--sp-pos': objectPosition(pic), '--sp-x': `${pic.focus.x * 100}%`, '--sp-y': `${pic.focus.y * 100}%` }) as CSSProperties;
@@ -64,7 +67,7 @@ function useFileUrl(ref: MediaRef | null, openFile: (ref: MediaRef) => Promise<s
 }
 
 /** A new picture file: checked, stored, its colour measured — the new `picture` record. */
-export async function attachPicture(file: File, upload: (file: File) => Promise<MediaRef>, current: Record<string, unknown> | null | undefined, t: T): Promise<Record<string, unknown>> {
+export async function attachPicture(file: File, upload: Upload, current: Raw | null | undefined, t: T): Promise<Raw> {
   if (!file.type.startsWith('image/')) throw new WorkspaceError(t('sermonPictures.picture.notImage', { name: file.name }));
   if (file.size > FILE_LIMIT) throw new WorkspaceError(t('sermonPictures.picture.tooBig', { mb: FILE_LIMIT / 1048576 }));
   const [ref, measured] = await Promise.all([upload(file), accentOfFile(file)]);

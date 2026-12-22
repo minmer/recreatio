@@ -286,19 +286,19 @@ export interface Repeat {
 }
 
 /** The listeners of one delivery. */
-export function listenersOfDelivery(delivery: LibEntry, text: LibEntry, stations: readonly Station[] = []): Listeners {
+export function listenersOfDelivery(delivery: LibEntry, text: LibEntry, look: UsageLook, stations: readonly Station[] = []): Listeners {
   return {
     textId: text.id, deliveryId: delivery.id, date: str(delivery.data, 'date') || str(text.data, 'date'),
-    place: whereOf(delivery.data, stations, { place: str(text.data, 'place'), date: str(text.data, 'date') }).place, audience: audienceOf(delivery.data, text.data)
+    place: whereOf(delivery.data, stations, { place: str(text.data, 'place'), date: str(text.data, 'date') }).place, audience: audienceOf(delivery.data, text, look)
   };
 }
 
 /** The listeners of a planned sermon: its newest delivery if it has one, else its own date and place (else `today`). */
-export function listenersOfText(text: LibEntry, look: Lookup, stations: readonly Station[] = [], today = ''): Listeners {
+export function listenersOfText(text: LibEntry, look: UsageLook, stations: readonly Station[] = [], today = ''): Listeners {
   const newest = deliveriesOf(text, look).find((d) => str(d.data, 'classArea') === '');
-  if (newest !== undefined) return { ...listenersOfDelivery(newest, text, stations), deliveryId: null };
+  if (newest !== undefined) return { ...listenersOfDelivery(newest, text, look, stations), deliveryId: null };
   const date = str(text.data, 'date') || today;
-  return { textId: text.id, deliveryId: null, date, place: whereOf(text.data, stations, { date }).place, audience: wordsOf(text.data, 'audience') };
+  return { textId: text.id, deliveryId: null, date, place: whereOf(text.data, stations, { date }).place, audience: textAudience(text, look) };
 }
 
 const norm = (s: string): string => s.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -540,4 +540,12 @@ export function topOrder(block: LibEntry, order: readonly string[]): string[] {
 }
 
 /** Move one top point of a block up or down in a use's order; the natural order is stored as `[]`. */
-export function moveInOrder(block: LibEntry, order: readonly string[], id: string, by:
+export function moveInOrder(block: LibEntry, order: readonly string[], id: string, by: -1 | 1): string[] {
+  const now = topOrder(block, order);
+  const at = now.indexOf(id);
+  const to = at + by;
+  if (at < 0 || to < 0 || to >= now.length) return [...order];
+  [now[at], now[to]] = [now[to]!, now[at]!];
+  const natural = planOf(block.data).filter((p) => p.depth === 0).map((p) => p.id);
+  return now.every((x, i) => x === natural[i]) ? [] : now;
+}

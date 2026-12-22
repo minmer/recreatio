@@ -233,8 +233,14 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   const worldSaid = useRef(onWorld);
   worldSaid.current = onWorld;
   const inner = useRef<HTMLDivElement | null>(null);
-  const sceneStepNow = useRef(sceneStep);
-  sceneStepNow.current = sceneStep;
+  /* 2026-12-23 — the step a host sets wins over the drawing's own; what the host hears is read when it happens */
+  const stepShown = step ?? sceneStep;
+  const sceneStepNow = useRef(stepShown);
+  sceneStepNow.current = stepShown;
+  const hostSaid = useRef({ onThing, onPin, onStep, onStation, controlled: step !== null });
+  hostSaid.current = { onThing, onPin, onStep, onStation, controlled: step !== null };
+  const waysKey = (ways ?? []).join(' ');
+  const waysAsked = ways !== null;
   /* 2026-12-22 (WB-SCENE) — an object of the new workbench: its props are read when something happens (the drawing is not rebuilt for them) */
   const objectRef = useRef(object);
   objectRef.current = object;
@@ -314,13 +320,18 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
 
     /* -- 2026-12-18 — a scene: steps (what is shown, highlighted), the camera, connecting ------------------------------ */
     const scene = world?.scene ?? null;
-    const sceneSteps = scene?.spec.steps ?? [];
+    /* 2026-12-23 — a way played: its stations are the steps (the scene's own steps wait) */
+    const playedWay = scene === null || play === null ? null : scene.spec.ways?.find((w) => w.id === play) ?? null;
+    const sceneSteps = playedWay !== null ? wayStepsOf(playedWay) : scene?.spec.steps ?? [];
     const markList = marksKey === '' ? [] : marksKey.split(' ');
     const connecting = scene !== null && !locked && !still && scene.drawKinds().length > 0;
     /* 2026-12-21 — on a bench: one finger means one thing; the ports answer only in the mode „connect" (a mouse always) */
     /* 2026-12-22 (WB-SCENE) — an object of the new workbench zooms and pans like a scene on the old one; its ports answer a connecting tool */
     const objMode = objectMode;
     const onBench = benched || objMode;
+    /* 2026-12-23 — a host lets the viewer roam (a board): the view's gestures of a bench, without the bench */
+    const roaming = scene !== null && !still && !onBench && (roam || scene.spec.roam === true);
+    const views = onBench || roaming;
     const showPorts = () => box.current?.classList.toggle('is-connect', connecting && (objMode ? handConnects(objectRef.current?.hand ?? null) : !onBench || modeRef.current === 'connect' || benchRef.current?.layout === 'wide'));
     showPorts();
     const all: Box = built.box;
@@ -330,6 +341,25 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     let viewChanged = () => undefined as void;
     /* 2026-12-22 (WB-SCENE) — what an object of the new workbench draws over its scene (groups, found, places, the ghost) */
     let drawOver = () => undefined as void;
+    /* 2026-12-23 — the ways over a scene (their lines under the things, their numbered stations over them) */
+    let drawWays = () => undefined as void;
+    /* 2026-12-23 — the zoom level shown (`world.zoom`): what each thing says, and what appears only from near */
+    const zoomSpec = scene?.spec.zoom ?? null;
+    const applyAppear = () => {
+      if (scene === null || zoomSpec === null) return;
+      const away = new Set<string>();
+      for (const t of scene.elements()) {
+        const from = scene.lookOf(t)?.appear ?? scene.sceneOf(t)?.look?.appear ?? 'far';
+        if (!appearsAt(from, scene.level)) away.add(t.id);
+      }
+      root.querySelectorAll<SVGElement>('[data-thing]').forEach((g) => {
+        const id = g.dataset.thing ?? '';
+        const t = world?.get(id);
+        const gone = away.has(id) || (t?.ends != null && t.ends.some((e) => away.has(e.split('.')[0]!)));
+        g.classList.toggle('is-away', gone);
+      });
+    };
+    if (scene !== null && zoomSpec !== null) { scene.level = levelAt(zoomSpec, 1); root.setAttribute('data-level', scene.level ?? ''); }
     /*
       2026-12-21 — the words beside the parts keep a size to read while the drawing is zoomed (12 to 17 px on the screen), and are laid
       out anew when that size or the parts change (`scene/wordLayout.ts`). While something runs or is dragged: at most every 80 ms.
@@ -369,7 +399,19 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       root.setAttribute('viewBox', `${round(b.x)} ${round(b.y)} ${round(b.w)} ${round(b.h)}`);
       box.current?.classList.toggle('is-scene-zoomed', !sameBox(b, all));
       if (camKey !== '') rememberCamera(camKey, b);
+      /* 2026-12-23 — nearer or farther: another zoom level — other words, things appear or go */
+      if (scene !== null && zoomSpec !== null) {
+        const level = levelAt(zoomSpec, all.w / Math.max(1e-6, b.w));
+        if (level !== scene.level) {
+          scene.level = level;
+          root.setAttribute('data-level', level ?? '');
+          program.touch('#scene');
+          applyAppear();
+          if (painted) paint();
+        }
+      }
       viewChanged();
+      drawWays();
     };
     const boxOf = (id: string): Box | null => {
       if (scene === null) return null;
@@ -397,12 +439,13 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       const { i } = stepsAround(sceneSteps.length, Math.round(pos));
       const step = i < 0 ? null : sceneSteps[i];
       /* 2026-12-20 — what the teacher does in this step: connects, pours, sets (then the drawing may have other parts). */
-      if (i >= 0 && !locked && program.sceneStep(i) && world !== null && world.version !== shownVersion) { program.settle(); queueMicrotask(() => { syncShape(); wake(); }); }
+      if (i >= 0 && !locked && playedWay === null && program.sceneStep(i) && world !== null && world.version !== shownVersion) { program.settle(); queueMicrotask(() => { syncShape(); wake(); }); }
       applyStepClasses(root, scene, step, built.sceneHidden, markList);
       program.touch('#scene');
       const to = cameraAt(sceneSteps, pos, all, boxOf);
       flyTo(to, fly && i !== shownStep);
       shownStep = i;
+      if (playedWay !== null) drawWays();
     };
     /* -- 2026-12-21 — ON A BENCH the learner zooms and pans the scene: pinch, two fingers, double tap, Ctrl+wheel, „fit" ------- */
     const SCENE_ZOOM = 8;
@@ -451,7 +494,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       flyTo(clampView({ x: b.x + b.w / 2 - w / 2, y: b.y + b.h / 2 - (w * all.h / all.w) / 2, w, h: w * all.h / all.w }), true);
     };
     /* the stage at this zoom: a port is hit within 22 px however small it is drawn; captions too small to read give way to symbols */
-    const minimap = onBench && scene !== null ? document.createElement('div') : null;
+    const minimap = views && scene !== null ? document.createElement('div') : null;
     const minimapView = minimap === null ? null : document.createElementNS('http://www.w3.org/2000/svg', 'rect');
     if (minimap !== null && minimapView !== null) {
       minimap.className = 'sc-minimap';
@@ -475,14 +518,14 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       });
     }
     viewChanged = () => {
-      if (!onBench) return;
+      if (!views) return;
       const s = mapping(view).s;
       box.current?.style.setProperty('--sc-hit-r', `${round(22 / s)}px`);
       /* the words inside a place: a little too small — written larger (12 px on the screen); far too small — left out */
       const k = built.worldPlace?.world === true ? built.worldPlace.scale(env)[0] : 1;
       const fs = scene === null ? 0 : scene.fontSize() * k;
       const px = fs * s;
-      if (scene !== null && s > 0 && root.getBoundingClientRect().width > 0) wordsAt(s * k, scene.fontSize());
+      if (onBench && scene !== null && s > 0 && root.getBoundingClientRect().width > 0) wordsAt(s * k, scene.fontSize());
       box.current?.classList.toggle('is-tiny', fs > 0 && px < 7.5);
       box.current?.classList.toggle('is-small', px >= 7.5 && px < 12);
       box.current?.style.setProperty('--sc-fs', `${round(12.2 / s)}px`);
@@ -493,7 +536,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       }
       if (objMode) drawOver();
     };
-    const watchStage = onBench && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => viewChanged()) : null;
+    const watchStage = (views || (scene?.spec.ways?.length ?? 0) > 0) && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { viewChanged(); drawWays(); }) : null;
     watchStage?.observe(root);
     /** The port nearest to the finger within 28 px (the drawn ports may be small and close together). */
     const nearestPort = (cx: number, cy: number): string | null => {
@@ -686,6 +729,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       if (scene !== null && changed.size > 0 && !objHeld.current) for (const hear of listeners.current) hear();
       syncSaid();
       placeCross();
+      if (changed.size > 0) drawWays();
       /* what lies over the parts follows them (while something runs or is dragged: at most every 100 ms) */
       if (objMode && changed.size > 0) {
         const now = performance.now();
@@ -694,6 +738,97 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     };
     let overAt = 0;
     let overLater = 0;
+
+    /*
+     * -- 2026-12-23 — WAYS OVER A SCENE (`world.ways`): a line from thing to thing in the order of the way (under the things), its
+     * stations numbered (over them; A at a card's upper left corner, B at its lower left one, a second visit beside the first). Two ways
+     * are told apart by line, colour and corner (never colour alone). One way alone: what it leaves out is faded, what it touches briefly
+     * at half strength. Played (`play`): the station of the step shown stands out.
+     */
+    const wayList: readonly WaySpec[] = (() => {
+      const all = scene?.spec.ways ?? [];
+      const asked = waysAsked ? (waysKey === '' ? [] : waysKey.split(' ')) : all.filter((w) => w.on).map((w) => w.id);
+      const ids = playedWay !== null && !asked.includes(playedWay.id) ? [...asked, playedWay.id] : asked;
+      return ids.map((id) => all.find((w) => w.id === id)).filter((w): w is WaySpec => w !== undefined).slice(0, 2);
+    })();
+    const waysLine = wayList.length > 0 ? document.createElementNS(SVG_NS, 'g') : null;
+    const waysTop = wayList.length > 0 ? document.createElementNS(SVG_NS, 'g') : null;
+    if (waysLine !== null && waysTop !== null) {
+      waysLine.setAttribute('class', 'sc-ways');
+      waysLine.setAttribute('aria-hidden', 'true');
+      waysTop.setAttribute('class', 'sc-stations');
+      /* the lines under the things (after a backdrop), the stations over everything */
+      const under = [...root.children].find((c) => c.tagName.toLowerCase() !== 'defs' && !c.classList.contains('sc-backdrop')) ?? null;
+      root.insertBefore(waysLine, under);
+      root.appendChild(waysTop);
+    }
+    const make = (name: string, attrs: Readonly<Record<string, string | number>>, parent: Element): SVGElement => {
+      const el = document.createElementNS(SVG_NS, name);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, typeof v === 'number' ? String(round(v)) : v);
+      parent.appendChild(el);
+      return el;
+    };
+    /** A smooth line through the points (Catmull-Rom as cubic curves). */
+    const smooth = (p: readonly (readonly [number, number])[]): string => {
+      if (p.length < 2) return '';
+      let d = `M${round(p[0]![0])} ${round(p[0]![1])}`;
+      for (let i = 0; i < p.length - 1; i += 1) {
+        const a = p[i - 1] ?? p[i]!;
+        const b = p[i]!;
+        const c = p[i + 1]!;
+        const e = p[i + 2] ?? c;
+        d += ` C${round(b[0] + (c[0] - a[0]) / 6)} ${round(b[1] + (c[1] - a[1]) / 6)} ${round(c[0] - (e[0] - b[0]) / 6)} ${round(c[1] - (e[1] - b[1]) / 6)} ${round(c[0])} ${round(c[1])}`;
+      }
+      return d;
+    };
+    if (waysLine !== null) {
+      drawWays = () => {
+        if (waysTop === null || scene === null) return;
+        while (waysLine.firstChild !== null) waysLine.firstChild.remove();
+        while (waysTop.firstChild !== null) waysTop.firstChild.remove();
+        const s = mapping(view).s || 1;
+        const px = (n: number) => n / s;
+        const r = px(10);
+        const faded = new Set(wayList.length === 1 ? wayList[0]!.faded : []);
+        const half = new Set(wayList.length === 1 ? wayList[0]!.half : []);
+        const now = playedWay === null || shownStep < 0 ? null : playedWay.points[shownStep] ?? null;
+        root.querySelectorAll<SVGElement>('[data-thing]').forEach((g) => {
+          const id = g.dataset.thing ?? '';
+          g.classList.toggle('is-way-faded', faded.has(id));
+          g.classList.toggle('is-way-half', half.has(id));
+          g.classList.toggle('is-station', now === id);
+        });
+        wayList.forEach((way, k) => {
+          const side = k === 0 ? 'a' : 'b';
+          const boxes = way.points.map((id) => boxOf(id));
+          /* two ways side by side: each a little off the middle, so a leg they share shows both */
+          const off = wayList.length > 1 ? (k === 0 ? -1 : 1) * px(3) : 0;
+          const pts = boxes.filter((b): b is Box => b !== null).map((b) => [b.x + b.w / 2 + off, b.y + b.h / 2 + off] as const);
+          make('path', { d: smooth(pts), class: `sc-way is-${side}`, 'vector-effect': 'non-scaling-stroke' }, waysLine);
+          const visits = new Map<string, number>();
+          way.points.forEach((id, i) => {
+            const b = boxes[i];
+            if (b === null || b === undefined) return;
+            const n = visits.get(id) ?? 0;
+            visits.set(id, n + 1);
+            const cx = b.x + r * 0.35 + n * r * 2.3;
+            const cy = k === 0 ? b.y - r * 0.15 : b.y + b.h + r * 0.15;
+            const label = way.labels[id];
+            const g = make('g', {
+              class: `sc-station is-${side}${playedWay?.id === way.id && shownStep === i ? ' is-now' : ''}`, 'data-station': `${way.id}|${i}`, role: 'button', tabindex: '-1',
+              'aria-label': tIn(lang, 'sceneBoard.station', { n: i + 1, way: way.name === '' ? way.id : way.name, what: world?.get(id) === undefined ? id : world.title(world.get(id)!) })
+            }, waysTop);
+            make('circle', { cx, cy, r }, g);
+            const num = make('text', { x: cx, y: cy, 'font-size': px(11) }, g);
+            num.textContent = String(i + 1);
+            if (label !== undefined && label !== '' && n === 0) {
+              const tag = make('text', { x: cx + r * 1.25, y: cy, 'font-size': px(10.5), class: 'sc-station-label' }, g);
+              tag.textContent = label;
+            }
+          });
+        });
+      };
+    }
 
     /* Alles einmal schreiben — vor dem ersten Bild (Layout-Effekt). */
     program.settle();
@@ -711,7 +846,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     sync.marks();
     syncSaid();
     onProgram?.(program);
-    if (scene !== null) { applyScene(clock !== null && sceneSteps.length > 0 ? drawing.at + clock.step() : sceneStepNow.current, true); paint(); }
+    if (scene !== null) { applyScene(clock !== null && sceneSteps.length > 0 ? drawing.at + clock.step() : sceneStepNow.current, true); paint(); applyAppear(); drawWays(); }
 
     let raf = 0;
     let last = 0;
@@ -1359,9 +1494,26 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     const offReveal = objMode ? objectRef.current?.host.onReveal(objReveal) ?? null : null;
     const offChange = objMode ? objectRef.current?.host.onChange(() => objChanged()) ?? null : null;
 
+    /* 2026-12-23 — a host hears a tap on the empty stage (a press there that did not move) */
+    let downEmpty: readonly [number, number] | null = null;
+    /** A station of a way: the host hears it; on the way played it is the step. */
+    const tapStation = (ref: string) => {
+      const bar = ref.lastIndexOf('|');
+      const way = ref.slice(0, bar);
+      const i = Number(ref.slice(bar + 1));
+      if (!Number.isInteger(i)) return;
+      hostSaid.current.onStation?.(way, i);
+      if (playedWay?.id === way) {
+        hostSaid.current.onStep?.(i);
+        if (!hostSaid.current.controlled) setSceneStep(i);
+      }
+    };
     const onDown = (event: PointerEvent) => {
       if (event.button > 0) return;
-      if (onBench && scene !== null) {
+      const station = closest(event.target, '[data-station]');
+      if (station !== null) { event.preventDefault(); event.stopPropagation(); tapStation(station.getAttribute('data-station') ?? ''); return; }
+      downEmpty = closest(event.target, '[data-thing], [data-drag], [data-port], [data-slot], [data-field], [data-tap], [data-cam]') === null ? [event.clientX, event.clientY] : null;
+      if (views && scene !== null) {
         fingers.set(event.pointerId, [event.clientX, event.clientY]);
         if (fingers.size === 2) {
           /* the second finger: whatever the first one began becomes a pinch (a part not yet moved stays where it is) */
@@ -1450,7 +1602,20 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         return;
       }
       /* 2026-12-21 (A3, A7) — only looking: a tap chooses a part for the inspector (its readings, its graphs); nothing moves. */
-      if (locked && thing !== null && world !== null && scene !== null) { event.preventDefault(); act({ type: 'select', id: thing.dataset.thing ?? null }); return; }
+      /* 2026-12-23 — roaming while only looking: the empty stage pans when zoomed in */
+      if (locked && roaming && thing === null && grab === null && zoomed()) {
+        event.preventDefault();
+        gesture = { kind: 'view', pointer: event.pointerId, last: [event.clientX, event.clientY] };
+        root.setPointerCapture?.(event.pointerId);
+        return;
+      }
+      if (locked && thing !== null && world !== null && scene !== null) {
+        event.preventDefault();
+        act({ type: 'select', id: thing.dataset.thing ?? null });
+        hostSaid.current.onThing?.(thing.dataset.thing ?? null);
+        if (roaming) doubleTap(event.clientX, event.clientY, thing.dataset.thing ?? null);
+        return;
+      }
       if (locked) return;
       if (grab !== null) {
         event.preventDefault();
@@ -1463,7 +1628,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         wake();
         return;
       }
-      if (onBench && thing === null && grab === null && zoomed()) {
+      if (views && thing === null && grab === null && zoomed()) {
         event.preventDefault();
         gesture = { kind: 'view', pointer: event.pointerId, last: [event.clientX, event.clientY] };
         root.setPointerCapture?.(event.pointerId);

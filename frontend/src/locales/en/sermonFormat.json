@@ -33,7 +33,7 @@
     "characterNote": "The interviewee is a literary character",
     "quotedTitle": "Life of a saint (copied)",
     "quotedSource": "An old life, copied for reference",
-    "bookletBody": "## Words of the Mass {strand=slowa-mszy}\n\"The Lord be with you.\"\n\n## Story {strand=opowiesc}\nThat morning I lit the lamp.\n\n::: omitted {source=\"@song-of-silence\" reason=\"copyright\"}\nSong of silence\n:::",
+    "bookletBody": "## Words of the Mass {strand=slowa-mszy}\n\"The Lord be with you.\"\n\n## Story {strand=opowiesc}\nThat morning I lit the lamp.\n\n::: omitted {reason=\"copyright\"}\nSong of silence\n:::",
     "articleBody": "{point=z1} Advent teaches us to wait for what cannot be seen yet.\n\n{point=z5} Someone plants a mango tree, although he will not see its fruit."
   }
 }
