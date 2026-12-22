@@ -61,6 +61,9 @@
   --wk-shut-bg: #2c1616;
   --wk-shut-line: #e05252;
   --wk-shut-ink: #fca5a5;
+  --wk-ok-soft: #1a2e20; --wk-danger-soft: #3a1d16;
+  --wk-warn: #e2b153; --wk-warn-soft: #33280f;
+  --wk-info: #8ab6e6; --wk-info-soft: #1a2635;
   --ev-s: 38%;
   --ev-bg-l: 23%;
   --ev-line-l: 62%;
@@ -72,6 +75,9 @@
   --deck-panel: color-mix(in srgb, var(--deck-ground) 84%, transparent);
   --wk-danger: #a5361c;
   --wk-ok: #2f6b3a;
+  --wk-ok-soft: #e6f2e9; --wk-danger-soft: #fbe8e3;
+  --wk-warn: #8a5600; --wk-warn-soft: #fbefd8;
+  --wk-info: #2b5a88; --wk-info-soft: #e6eef8;
 }
 
 /* In der Vorschau des Editors: ein Kasten, nicht das ganze Fenster. */
