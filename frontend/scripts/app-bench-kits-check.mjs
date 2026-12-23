@@ -473,6 +473,15 @@ try {
     assert.ok(st.find((x) => x.tool === 'each:groups:g1').places > 0 && st.find((x) => x.tool.startsWith('each:linkKinds:')).places > 1);
     assert.equal(JSON.stringify(scene.snapshot()), was, 'the scene is as it came');
     scene.dispose?.();
+    /* the cell of the fixtures (a labelling task): its six name cards are tried on the blanks the scene names (WB-SCENE-15) */
+    const cellDoc = JSON.parse(await readFile(join(process.cwd(), 'scripts/fixtures/scenes/cell.json'), 'utf8'));
+    const cell = m.makerOf('scene').make({ drawing: cellDoc.questions[1].drawing }, sk);
+    const cellWas = JSON.stringify(cell.snapshot());
+    const ct = m.tryTools(sk, [cell]).filter((x) => x.tool.startsWith('each:stock:card:'));
+    assert.equal(ct.length, 6, JSON.stringify(ct.map((x) => x.tool)));
+    assert.ok(ct.every((x) => x.why === '' && x.ran && x.undo), JSON.stringify(ct.filter((x) => x.why !== '' || !x.ran)));
+    assert.equal(JSON.stringify(cell.snapshot()), cellWas, 'the cell is as it came');
+    cell.dispose?.();
     /* a text whose own kit offers a link kind and a rule layer: the three entries, in the order of the toolbox */
     const tk = m.benchKitsOfWorld({ docs: [], sorts: ['text'], lang: 'en' });
     const sample = m.sampleOf('text', tk);
@@ -497,7 +506,7 @@ try {
     assert.ok(stock.length === Math.min(12, program.stock().length) && stock.length >= 5, JSON.stringify(pt.map((x) => x.tool)));
     assert.ok(pt.every((x) => x.why === '' && x.ran && x.undo), JSON.stringify(pt.filter((x) => x.why !== '')));
     program.dispose?.();
-    ok('the toolbox\'s `each` entries are tried too: a group, a link kind, a layer and a stock item on a scene, a text kit\'s link kind and rule layer in the order of the toolbox, every statement of a program — each runs and is undone');
+    ok('the toolbox\'s `each` entries are tried too: a group, a link kind, a layer and a stock item on a scene, the six name cards of the cell on its blanks, a text kit\'s link kind and rule layer in the order of the toolbox, every statement of a program — each runs and is undone');
   }
 
   /* -- 15. K15: a changed kit of the world — the samples of the base's questions that use it, before and after ---------------- */

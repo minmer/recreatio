@@ -54,6 +54,12 @@ export interface WorkbenchProps {
   readonly holdPanel?: (close: () => void) => () => void;
   /** The words for a screen reader: what this bench is. */
   readonly label?: string;
+  /**
+   * 2026-12-23 (WORKSHEET F6, WB-WORKSHEET-2) — what rises from the task line for the present task (a question of it, its help, the
+   * notebook, a material): in the place of the task list, while neither the list nor another panel is open; kept mounted while hidden
+   * (a half-typed answer stays). Its frame and look belong to the one who fills it.
+   */
+  readonly rise?: ReactNode;
 }
 
 export type BenchLayoutKind = 'phone' | 'land' | 'wide';
@@ -67,7 +73,7 @@ export function layoutOf(width: number, height: number): BenchLayoutKind {
 
 const isTyping = (el: Element | null): boolean => el instanceof HTMLElement && (el.isContentEditable || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
 
-export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerSlot = null, holdPanel, label }: WorkbenchProps) {
+export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerSlot = null, holdPanel, label, rise = null }: WorkbenchProps) {
   const t = useT();
   const [rootRef, size, root] = useSize<HTMLDivElement>();
   const layout = size.width === 0 ? 'phone' : layoutOf(size.width, size.height);
@@ -273,6 +279,7 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
         {shownMessage !== null && <p className="bn-say" role="status" data-bn-say="">{shownMessage}</p>}
       </div>
       {listOpen && tasks !== null && <div className="bn-list" data-bn-list=""><TaskList model={tasks} onClose={() => bench.openPanel(null)} /></div>}
+      {rise !== null && <div className="bn-rise" data-bn-rise="" hidden={listOpen || (panel !== null && panel.kind !== 'tasks')}>{rise}</div>}
       {tasks !== null && (
         <div ref={line} className="bn-line-wrap">
           <TaskLine model={tasks} open={listOpen} onToggle={() => bench.openPanel(listOpen ? null : { kind: 'tasks' })} calc={calc} />

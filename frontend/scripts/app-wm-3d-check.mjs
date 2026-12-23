@@ -736,7 +736,8 @@ for (const NP of [86, 600]) {
  *   arcs      every arc exists once (no segment in two arcs), every pair of labels that touch on the grid has an arc, and arcs =
  *             touching pairs + the coast (an extra arc only where two fields touch twice)
  *   shared    fills and lines share their vertices: every ring point is a point of an arc, every arc's points are on its sides' rings
- *   height    no field lower than any of its prerequisites (cycles cut, counted); a region's height = the mean of its fields
+ *   height    no field lower than any of its prerequisites (cycles cut, counted), a laboratory's no lower than the towers it needs
+ *             (2026-12-23: its own field after the towers'); a region's height = the mean of its towers' fields
  *   same      the same world gives the same arcs (deterministic)
  *   time      the build of the fields per world (ms)
  * On the 3D model: the fields cover the land, names/buildings/hubs stand in their own region, the ownership fixtures (all new, half,
@@ -754,7 +755,10 @@ for (const NP of [86, 600]) {
     /* Fields. */
     const oneRing = F.rings.filter((r) => r.length === 1).length;
     const seatIn = F.seat.filter((s, i) => F.rings[i].some((r) => ringHas(r, s[0], s[1])) && X.Fields.fieldAt(F, s[0], s[1]) === F.towers[i]).length;
-    check(`fields ${name}: one ring per field (${oneRing}/${n}), every seat inside its own field (${seatIn}/${n}), a field per tower`, oneRing === n && seatIn === n && n === island.pos.size);
+    /* 2026-12-23 (owner: a laboratory stands like a tower): after the towers' fields (`firstLab`) one field per laboratory of the map. */
+    const lab0 = F.firstLab ?? n;
+    const labIds = [...(island.anchors?.values() ?? [])].filter((a) => a.kind === 'lab').map((a) => a.id).sort(), labFields = F.towers.slice(lab0).sort();
+    check(`fields ${name}: one ring per field (${oneRing}/${n}), every seat inside its own field (${seatIn}/${n}), a field per tower and one per laboratory after them (${island.pos.size} + ${n - lab0})`, oneRing === n && seatIn === n && lab0 === island.pos.size && JSON.stringify(labFields) === JSON.stringify(labIds));
     const inner = new Set(F.towers.map((_, i) => i));
     for (const a of F.arcs) if (a.kind === 'coast' || a.kind === 'start') { inner.delete(a.left); inner.delete(a.right); }
     const areaRank = (() => { const pairs = [...inner].map((i) => [F.weight[i], F.rings[i].reduce((a, r) => a + Math.abs(X.Fields.ringArea(r)), 0)]); const n = pairs.length; const rk = (a) => { const o = a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]); const r = new Array(a.length); o.forEach(([, i], k) => { r[i] = k; }); return r; }; const ra = rk(pairs.map((p) => p[0])), rb = rk(pairs.map((p) => p[1])), mn = (n - 1) / 2; let ab = 0, aa = 0, bb = 0; for (let i = 0; i < n; i += 1) { ab += (ra[i] - mn) * (rb[i] - mn); aa += (ra[i] - mn) ** 2; bb += (rb[i] - mn) ** 2; } return ab / Math.sqrt(aa * bb || 1); })();
@@ -800,8 +804,11 @@ for (const NP of [86, 600]) {
     F.towers.forEach((id, i) => { for (const p of world.places.get(id)?.needs ?? []) { const j = idx.get(p); if (j === undefined || j === i) continue; edges += 1; if (F.elevation[i] < F.elevation[j]) lower += 1; } });
     check(`height ${name}: no field lower than its prerequisites (${lower} of ${edges} prerequisites higher than the field that needs them; ${F.stats.cycles} cut in cycles)`, lower <= F.stats.cycles);
     let regBad = 0;
-    for (const [key, h] of F.regionElevation) { const own = F.towers.map((_, i) => i).filter((i) => island.map.nodes.get(F.leaf[i]) !== undefined && (F.leaf[i] === key || X.pathTo(island.map, F.leaf[i]).includes(key))); const mean = own.reduce((a, i) => a + F.elevation[i], 0) / (own.length || 1); if (own.length > 0 && Math.abs(mean - h) > 1e-9) regBad += 1; }
-    check(`height ${name}: a region's height is the mean of its fields (${F.regionElevation.size} regions, ${regBad} off)`, regBad === 0 && F.regionElevation.size > 0);
+    for (const [key, h] of F.regionElevation) { const own = F.towers.map((_, i) => i).filter((i) => i < lab0 && island.map.nodes.get(F.leaf[i]) !== undefined && (F.leaf[i] === key || X.pathTo(island.map, F.leaf[i]).includes(key))); const mean = own.reduce((a, i) => a + F.elevation[i], 0) / (own.length || 1); if (own.length > 0 && Math.abs(mean - h) > 1e-9) regBad += 1; }
+    check(`height ${name}: a region's height is the mean of its towers' fields — a laboratory's never moves it (${F.regionElevation.size} regions, ${regBad} off)`, regBad === 0 && F.regionElevation.size > 0);
+    let labNeeds = 0, labLower = 0;
+    for (let i = lab0; i < n; i += 1) for (const j of F.needs[i] ?? []) { labNeeds += 1; if (F.elevation[i] < F.elevation[j]) labLower += 1; }
+    check(`height ${name}: a laboratory's field is no lower than the towers it needs, as a tower's (${n - lab0} laboratories, ${labLower} of ${labNeeds} needed towers higher)`, labLower === 0);
   }
   /* Deterministic: the same world, the same arcs. */
   const again = X.shapedIsland('gospels').island.fields;
@@ -829,9 +836,9 @@ for (const NP of [86, 600]) {
       if (Terrain.fieldAtRaster(R, x, y) !== null || gl === X.Fields.START) covered += 1;
     }
     check(`cover ${NP}: the fields cover the land the terrain draws (${covered}/${land} land points inside some field or Start, ≥ 98 %)`, covered >= land * 0.98);
-    /* Names, buildings and hubs stand in their own region's fields. */
+    /* Names, buildings and hubs stand in their own region's fields (2026-12-23: a laboratory on its own field, after the towers', in its region). */
     const isl = s.island;
-    const inRegion = (x, y, key) => { const id = X.Fields.fieldAt(isl.fields, x, y); if (id === null) return false; const leaf = isl.map.leafOf.get(id); return leaf === key || X.pathTo(isl.map, leaf).includes(key); };
+    const inRegion = (x, y, key) => { const id = X.Fields.fieldAt(isl.fields, x, y); if (id === null) return false; const leaf = isl.map.leafOf.get(id) ?? isl.fields.leaf[isl.fields.towers.indexOf(id)]; return leaf === key || X.pathTo(isl.map, leaf).includes(key); };
     const spots = [...isl.anchors.values()].filter((a) => a.leaf !== null);
     const spotsIn = spots.filter((a) => inRegion(a.x, a.y, a.leaf)).length;
     const names = [...isl.areas.values()].filter((a) => a.leaf);
@@ -869,7 +876,7 @@ for (const NP of [86, 600]) {
     const v = s.view(worlds[NP].leafKey, null);
     const own4 = ['held', 'contested', 'lost', 'new'];
     const fromLayer = X.map3DInputOf({ island: s.island, layer: { ...v.layer, owner: (id) => own4[(F.towers.indexOf(id)) % 4] }, scene: v.scene, palette: s.palette, heightScale: 1, pillarWidth: 1, focus: worlds[NP].leafKey, chosen: null, goal: null });
-    check(`own ${NP}: the four states come from the view (held / contested / lost / new), one per field, a key for the texture`, fromLayer.own !== undefined && fromLayer.own.state.every((st, i) => st === own4[i % 4]) && fromLayer.own.state.length === F.towers.length && typeof fromLayer.own.key === 'string');
+    check(`own ${NP}: the four states come from the view (held / contested / lost / new), one per tower's field, a laboratory's from its stage (none given: new), a key for the texture`, fromLayer.own !== undefined && fromLayer.own.state.every((st, i) => st === (i < (F.firstLab ?? Infinity) ? own4[i % 4] : 'new')) && fromLayer.own.state.length === F.towers.length && typeof fromLayer.own.key === 'string');
     check(`own ${NP}: without the view's word — conquered held, else new; the plot of a new field = the share of its questions mastered (0–1)`, levels.leaf.own !== undefined && levels.leaf.own.share.every((x, i) => x >= 0 && x <= 1 && (levels.leaf.own.state[i] === 'new' || levels.leaf.own.state[i] === 'lost' || x === 1)));
     /* The texture: built only when what is mine changes — never per frame, never for the same ownership. */
     const b0 = Terrain.ownRasterBuilds();
