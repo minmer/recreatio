@@ -93,7 +93,9 @@ export function mergeBoard(before: unknown, incoming: unknown): Record<string, u
   const out: Record<string, unknown> = { ...before };
   for (const [key, value] of Object.entries(incoming)) {
     if (value === null) { delete out[key]; continue; }
-    if ((key === 'groups' || key === 'links' || key === 'ways') && Array.isArray(value)) out[key] = byId(key, itemsOf(before, key), itemsOf(incoming, key));
+    if (key.endsWith('$')) { delete out[key]; continue; }
+    /* 2026-12-23 — `"groups$": "replace"`: the given list is the whole list (`importFix.ts`) */
+    if ((key === 'groups' || key === 'links' || key === 'ways') && Array.isArray(value)) out[key] = byId(key, incoming[`${key}$`] === 'replace' ? [] : itemsOf(before, key), itemsOf(incoming, key));
     else if (key === 'pins' && isObj(value)) out[key] = { ...(isObj(before.pins) ? before.pins : {}), ...value };
     else out[key] = value;
   }

@@ -13,6 +13,8 @@
  *                                  his way, without an arrow and never orange — posture and stillness say it, so it can be seen from
  *                                  afar, without a mouse and without colours. A click works on both
  *   keepWalkers(prev, next, now)   a man whose story becomes ready (or is lost again) stands up (sits down) where he is: no jump
+ *   legPath, doorOf                2026-12-23 (STORY) — the ground of one leg of her story: beside her way, and off it to the door of a
+ *                                  laboratory that stands beside her way (her way runs through the story's towers only)
  * </code>
  */
 
@@ -38,7 +40,39 @@ export interface M3Walker {
  * runs, she no longer walks to and fro; she stands where its scene is and walks to the next scene in one leg — `from` → `to` (units
  * along her points) from `t0` over `ms`, the camera travelling the same time. Without full motion (or with `ms` 0) she stands at `to`.
  */
-export interface WalkerLead { readonly from: number; readonly to: number; readonly t0: number; readonly ms: number }
+export interface WalkerLead {
+  readonly from: number;
+  readonly to: number;
+  readonly t0: number;
+  readonly ms: number;
+  /**
+   * 2026-12-23 — the ground of the leg (`legPath`): from where she stands, beside her way, and off it to a place beside her way (a
+   * laboratory's door). Given, she walks this line and stands at its end; absent, `from` → `to` along her points as before.
+   */
+  readonly path?: readonly number[];
+}
+
+/** How finely a leg's ground follows her way (world units between two of its points). */
+const LEG_STEP = 12;
+
+/**
+ * 2026-12-23 (STORY) — the ground of one leg: from `here` (where she stands now, also beside her way: no jump), beside her way from
+ * `from` to `to` (as she walks to and fro), then to `off` when the place lies beside her way (a laboratory: her way runs through the
+ * story's towers only) — there she stands at its door.
+ */
+export function legPath(points: readonly number[], here: { readonly x: number; readonly y: number }, from: number, to: number, off: { readonly x: number; readonly y: number } | null): readonly number[] {
+  const L = lengthOf(points), out: number[] = [here.x, here.y];
+  const n = Math.max(1, Math.ceil(Math.abs(to - from) / LEG_STEP));
+  if (L >= 1) for (let i = 1; i <= n; i += 1) { const [x, y] = wayPoint(points, Math.max(0, Math.min(L, from + ((to - from) * i) / n)), L); out.push(x, y); }
+  if (off !== null) out.push(off.x, off.y);
+  return out;
+}
+
+/** Where she stands beside a laboratory: at the side facing the way point `x`, `y`, `r` from its middle (null: the way already passes there). */
+export function doorOf(lab: { readonly x: number; readonly y: number }, x: number, y: number, r: number): { readonly x: number; readonly y: number } | null {
+  const dx = x - lab.x, dy = y - lab.y, d = Math.hypot(dx, dy);
+  return d <= r ? null : { x: lab.x + (dx / d) * r, y: lab.y + (dy / d) * r };
+}
 
 /** How far along a polyline (units) the point nearest to (x, y) lies — where a tower stands on her way. */
 export function alongTo(p: readonly number[], x: number, y: number): number {
@@ -209,6 +243,13 @@ export function keepWalkers(prev: readonly M3Walker[] | undefined, next: readonl
 /** Where a walker is now: ground point, facing (yaw, clockwise from north), the feet's step phase (−1: standing, SITS: sitting). */
 export function walkerAt(w: M3Walker, now: number, motion: M3Motion): { readonly x: number; readonly y: number; readonly yaw: number; readonly step: number } {
   const L = lengthOf(w.points);
+  const P = w.lead?.path;
+  if (w.lead !== undefined && P !== undefined && P.length >= 4) {
+    /* 2026-12-23 (STORY) — the leg's own ground (`legPath`): she walks it and stands at its end, facing where she went. */
+    const { k, walking } = legShare(w.lead, now, motion);
+    const s = lengthOf(P) * k, a = along(P, s);
+    return { x: a.x, y: a.y, yaw: Math.atan2(a.dx, a.dy), step: walking ? (s / WALKER_STRIDE) % 1 : -1 };
+  }
   if (w.lead !== undefined && L >= 1) {
     /* 2026-12-23 (STORY) — she leads her story: at its scene, or on the leg to the next one (facing the way she goes). */
     const { k, walking } = legShare(w.lead, now, motion);

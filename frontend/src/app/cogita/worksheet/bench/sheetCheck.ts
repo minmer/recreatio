@@ -70,19 +70,29 @@ export function cardPart(item: Extract<PlannedItem, { kind: 'question' }>, data:
   if (card == null) return null;
   if (card.answer.form === 'code') return { id: item.key, record: item.question, item, lines: [], targets: [], card, code: true };
   if (card.answer.form !== 'interactive') return null;
-  const spec: InteractiveSpec = data === null ? card.answer : withSceneKits(card.answer, data, kits);
-  const graded = spec === card.answer ? card : { ...card, answer: spec };
+  const graded = gradedCard(card, data, kits);
+  const spec = graded.answer as InteractiveSpec;
   return { id: item.key, record: item.question, item, lines: linesOfTask(spec.sceneTask), targets: spec.sceneTask?.targets ?? [], card: graded, code: false };
 }
 
-/** EVERYTHING A TASK ASKS TO BE FULFILLED ON THE BENCH: its own goal, then its questions answered with the hands, in order. */
-export function taskParts(ws: Workspace, p: WsTaskPlan, kits: SceneKits, dataOf: (question: string) => Readonly<Raw> | null): SheetPart[] {
+/** A lab question's card as its world grades it (the world's constraints and the bench's defaults); the card itself when nothing changes. */
+export function gradedCard(card: Card, data: Readonly<Raw> | null, kits: SceneKits): Card {
+  if (card.answer.form !== 'interactive' || data === null) return card;
+  const spec = withSceneKits(card.answer, data, kits);
+  return spec === card.answer ? card : { ...card, answer: spec };
+}
+
+/**
+ * EVERYTHING A TASK ASKS TO BE FULFILLED ON THE BENCH: its own goal, then its questions answered with the hands, in order. `dataOf`:
+ * the stored data of an entity by its id (the card's entity — a worksheet may name its questions as `@name`).
+ */
+export function taskParts(ws: Workspace, p: WsTaskPlan, kits: SceneKits, dataOf: (entity: string) => Readonly<Raw> | null): SheetPart[] {
   const out: SheetPart[] = [];
   const own = p.task === null ? null : ownPart(ws, p.task, kits);
   if (own !== null) out.push(own);
   for (const item of taskQuestions(p).hands) {
     if (handsOf(item) === null) continue;
-    const part = cardPart(item, dataOf(item.question), kits);
+    const part = cardPart(item, dataOf(item.card?.entity ?? item.question), kits);
     if (part !== null) out.push(part);
   }
   return out;

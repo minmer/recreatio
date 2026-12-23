@@ -280,7 +280,8 @@ export const MAX_LINES = 200;
 export function readLines(raw: unknown): ProgramLine[] {
   const seen = new Set<string>();
   return (Array.isArray(raw) ? raw : []).map(rec).flatMap((x, i): ProgramLine[] => {
-    const st = str(x.st, 160);
+    /* 2026-12-23 — a statement written as a reference ("@lab/lights#on") is its lasting name */
+    const st = str(x.st, 160).replace(/^@/, '');
     if (st === '') return [];
     let id = str(x.id, 40) || `l${i + 1}`;
     while (seen.has(id)) id = `${id}x`;

@@ -63,6 +63,11 @@
   border-top: 1px solid var(--wk-line); background: var(--wk-surface); color: var(--wk-ink-2); font-size: var(--wk-text-sm); min-width: 0; }
 .wk-stage-far > * { min-width: 0; }
 .wk-stage-far .wk-btn { min-height: var(--wk-control-h-sm); }
+/* The quiet rows share one line (how far, and at its end the story's sound at its own width; a third row goes below): on a phone the
+   calculator above them keeps its last keys. Everything else in the dock (the calculator, also inside a slot that only passes it on)
+   spans the whole width. */
+.wk-stage-dock { grid-template-columns: minmax(0, 1fr) auto; }
+.wk-stage-dock > :not(.wk-stage-far), .wk-stage-dock > :not(.wk-stage-far) > * { grid-column: 1 / -1; }
 
 /* The places: one layer each, the outermost at the bottom; the shown one on top. */
 .wk-stage-places { position: relative; min-height: 0; overflow: hidden; contain: strict; }
@@ -102,6 +107,7 @@
   align-content: center;
   justify-items: center;
   gap: var(--wk-space-2);
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
   min-height: 0;

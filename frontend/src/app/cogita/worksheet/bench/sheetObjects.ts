@@ -14,6 +14,7 @@ import { sceneObject } from '../../../pages/motion/bench/objects/sceneObject';
 import { textObject } from '../../../pages/motion/bench/objects/textObject';
 import { makeProgramObject } from '../../../pages/motion/bench/objects/programObject';
 import { makePythonObject, type PythonAnswer, type PythonBenchObject } from '../../../pages/motion/bench/objects/pythonObject';
+import { sceneGivenOf } from '../../sceneTask';
 import type { SheetObject } from './benchSheet';
 
 /** An object as made, with what its questions are graded by. */
@@ -66,14 +67,21 @@ export function givenOf(made: MadeObject): { readonly vars: Readonly<Record<stri
   const p = made.program;
   if (p === null) return { vars: {} };
   const world = p.worldSnapshot();
-  return { vars: p.snapshot(), ...(world === null ? {} : { world }) };
+  /* what a scene task grades besides the world: the tapped part and the cards on callouts */
+  const scene = sceneGivenOf(p);
+  return { vars: p.snapshot(), ...(world === null ? {} : { world }), ...(scene === null ? {} : { scene }) };
 }
 
-/** The code question's answer as `CodeAnswer` gives it (after a run). */
-export async function codeGivenOf(made: MadeObject): Promise<unknown> {
+/**
+ * The code question's answer as `CodeAnswer` gives it (after a run), `given`. Python could not start here: `problem` says why and there
+ * is no answer — said, never counted (as `CodeAnswer` does). `null`: no code question.
+ */
+export async function codeGivenOf(made: MadeObject): Promise<{ readonly given: unknown; readonly problem: string | null } | null> {
   if (made.python === null) return null;
   const r = await made.python.runNow();
-  return { passed: r.passed, total: r.total, status: r.status, error: r.error, results: r.results };
+  if (r.status === 'unavailable') return { given: null, problem: r.error ?? '' };
+  const error = r.error === null ? null : r.error.length > 200 ? `${r.error.slice(0, 199)}…` : r.error;
+  return { given: { passed: r.passed, total: r.total, status: r.status, error, results: r.results }, problem: null };
 }
 
 /** Is this the card of a code question (its answer is the object)? */

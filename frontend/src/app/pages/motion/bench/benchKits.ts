@@ -632,9 +632,12 @@ export function readBenchKits(input: ReadKitsInput): ReadKits {
     const markChain = [ref, ...chain, ...refsOf('marks')].filter((r, i, a) => r !== '' && a.indexOf(r) === i);
     let cats: Raw[] = [];
     const layersOf = (r: string, seen: string[]): Raw[] => (seen.includes(r) ? [] : partsOf(r, 'toolbox').map((p) => p.data));
+    /* 2026-12-23 — `tools` is another word for `nodes`: one word on both sides, so that an extension's own list replaces the original's */
+    const asNodes = (c: Raw): Raw => (c.nodes !== undefined || c.tools === undefined ? c : Object.fromEntries([...Object.entries(c).filter(([k]) => k !== 'tools'), ['nodes', c.tools]]));
     const merge = (data: Raw, seen: string[]): void => {
       for (const base of strings(data.extend)) for (const d of layersOf(canon(base), seen)) merge(d, [...seen, canon(base)]);
-      for (const c of list(data.categories).filter(isObject)) {
+      for (const raw of list(data.categories).filter(isObject)) {
+        const c = asNodes(raw);
         const at = cats.findIndex((x) => text(x.id) === text(c.id));
         if (c.remove === true) { if (at >= 0) cats = cats.filter((_, i) => i !== at); continue; }
         if (at < 0) cats.push(c); else cats[at] = { ...cats[at], ...c };

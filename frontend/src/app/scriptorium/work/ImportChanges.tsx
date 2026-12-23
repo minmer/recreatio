@@ -11,6 +11,8 @@ import { fmtDate, tOr, useT, type T } from '../../core/i18n';
 import { itemsOf, str } from '../../library/libraryKinds';
 import { levelOf, type WorkModel } from './workModel';
 import type { WorkCtx } from './WorkView';
+import { ImportUndo } from '../UndoImportPanel';
+import { importRuns } from '../importUndo';
 
 export interface ChangeLine {
   readonly id: string;
@@ -76,6 +78,8 @@ export function ImportChanges({ ctx }: { ctx: WorkCtx }) {
   const groups = changeGroups(lastImport, model, titleOf);
   if (lastImport === undefined || groups.length === 0) return null;
   const at = str(lastImport.data, 'at');
+  const importId = str(lastImport.data, 'importId');
+  const run = importId === '' || !open ? undefined : importRuns(ctx.store.all()).find((r) => r.importId === importId);
   const when = at === '' || Number.isNaN(new Date(at).getTime()) ? '' : fmtDate(new Date(at), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, t.lang);
   const name = (l: ChangeLine, i: number) => l.title || t('workReview.changes.unnamed', { kind: tOr(`workReview.changes.kindName.${l.kind}`, l.kind, undefined, t.lang), n: i + 1 });
   const fieldNames = (l: ChangeLine) => l.fields.map((f) => tOr(`libraryKinds.${l.kind === 'unittemplate' ? 'unitTemplate' : l.kind}.fields.${f}.label`, f, undefined, t.lang)).join(', ');
@@ -109,6 +113,8 @@ export function ImportChanges({ ctx }: { ctx: WorkCtx }) {
               <ul className="ic-list">{g.lines.slice(0, 300).map(line)}</ul>
             </details>
           ))}
+          {/* 2026-12-23 — the whole import back (`importUndo.ts`): the same panel as in the trash */}
+          {run !== undefined && <ImportUndo store={ctx.store} run={run} writes={ctx.library.writes} />}
         </div>
       )}
     </section>

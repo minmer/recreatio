@@ -924,6 +924,12 @@
           "says": "Ile cyfr znaczących może mieć odpowiedź, [min, max], np. [2, 4] (number); puste: nie sprawdzane"
         },
         {
+          "key": "calculator",
+          "label": "Kalkulator",
+          "type": "json",
+          "says": "Kalkulator obok odpowiedzi: true (klawisze laboratorium albo bazy), false (bez kalkulatora), zestaw klawiszy (\"basic\", \"school\", \"science\") albo { \"keys\", \"also\", \"constants\" }; puste: jest, gdy pytanie pyta o liczbę"
+        },
+        {
           "key": "about",
           "label": "O czym",
           "type": "ref",

@@ -139,5 +139,67 @@
       "mentions": "Odcinek: {name} — dotyka tego tematu",
       "needs": "Odcinek: {name} — wymaga tego tematu"
     }
+  },
+  "bench": {
+    "close": "Zamknij",
+    "object": "Obiekt {n}",
+    "notebook": "Notatnik",
+    "result": "Wynik",
+    "brief": "Zlecenie",
+    "questions": "Pytanie {n} z {count}",
+    "questionsDone": "Wszystkie pytania tego zadania mają odpowiedź.",
+    "nextQuestion": "Następne pytanie",
+    "write": "Pisanie",
+    "writeSays": "Twój tekst zostaje przy tym zadaniu; możesz go później zmienić.",
+    "save": "Zapisz",
+    "saveAgain": "Zapisz ponownie",
+    "read": "Czytanie",
+    "done": "Zrobione.",
+    "readDone": "Przeczytane",
+    "doneTitle": "Gotowe",
+    "checked": "Sprawdzone",
+    "right": "dobrze",
+    "notYet": "jeszcze nie",
+    "offerPlace": "Pokaż, gdzie patrzeć",
+    "nextTask": "Następne zadanie",
+    "help": "Pomoc",
+    "alone": "To zadanie wykonuje się samodzielnie: jest tu tylko pierwszy krok pomocy.",
+    "step": {
+      "place": "Pokaż miejsce",
+      "find": "Szukaj",
+      "hint": "Wskazówka",
+      "show": "Pokaż mi"
+    },
+    "showSays": "Pokazane rozwiązanie liczy się jako zrobione z pomocą.",
+    "moreHint": "Wskazówka {n} z {count}",
+    "ownNotes": "Twoje notatki",
+    "noNotes": "Jeszcze nie ma notatek. Upuść tu wynik z kalkulatora albo napisz notatkę.",
+    "notePlaceholder": "Notatka…",
+    "noteAdd": "Dodaj notatkę",
+    "requires": "Zalecane wcześniej:",
+    "requiresSays": "Możesz mimo to zacząć.",
+    "start": "Zaczynamy",
+    "teach": "Krok po kroku",
+    "leave": "Wróć do świata",
+    "lockedBy": "Najpierw: {list}",
+    "lockedLater": "To zadanie otworzy się później.",
+    "noPlace": "Na razie nie ma tu czego wskazać.",
+    "method": "Metoda: {name}",
+    "tower": "Do wieży „{name}” i z powrotem",
+    "teachWay": "Naucz się tego krok po kroku",
+    "solutionLaid": "Jedno możliwe rozwiązanie leży teraz na stole roboczym.",
+    "line": "Cel {n}",
+    "kind": {
+      "work": "praca",
+      "questions": "pytania",
+      "write": "pisanie",
+      "mixed": "mieszane"
+    }
+  },
+  "labQuestion": {
+    "question": "Pytanie",
+    "start": "Do pracy",
+    "given": "Odpowiedź oddana",
+    "givenSays": "Twoja odpowiedź została oddana."
   }
 }

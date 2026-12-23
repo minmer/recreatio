@@ -1207,7 +1207,10 @@ const WORDFORM_ITEM: readonly LibField[] = [
 export const CHANGE_KINDS = [
   { value: 'new', label: 'libraryKinds.changeKinds.new' },
   { value: 'changed', label: 'libraryKinds.changeKinds.changed' },
-  { value: 'removed', label: 'libraryKinds.changeKinds.removed' }
+  { value: 'removed', label: 'libraryKinds.changeKinds.removed' },
+  /* 2026-12-23 — a delivery attached to another text; a duplicate merged into the original. */
+  { value: 'moved', label: 'libraryKinds.changeKinds.moved' },
+  { value: 'merged', label: 'libraryKinds.changeKinds.merged' }
 ] as const;
 
 const CHANGE_ITEM: readonly LibField[] = [
@@ -1449,7 +1452,11 @@ const IMPORT_LOG: LibKind = {
   fields: [
     { key: 'project', label: 'libraryKinds.importLog.fields.project.label', type: 'ref', to: ['project'], says: 'libraryKinds.importLog.fields.project.says' },
     { key: 'at', label: 'libraryKinds.importLog.fields.at.label', type: 'line', says: 'libraryKinds.importLog.fields.at.says' },
-    { key: 'changes', label: 'libraryKinds.importLog.fields.changes.label', type: 'items', item: CHANGE_ITEM, says: 'libraryKinds.importLog.fields.changes.says' }
+    { key: 'changes', label: 'libraryKinds.importLog.fields.changes.label', type: 'items', item: CHANGE_ITEM, says: 'libraryKinds.importLog.fields.changes.says' },
+    /* 2026-12-23 — one import may write several records (one per work, one for the rest): the same importId; the old values to undo it. */
+    { key: 'importId', label: 'libraryKinds.importLog.fields.importId.label', type: 'line', says: 'libraryKinds.importLog.fields.importId.says' },
+    { key: 'undo', label: 'libraryKinds.importLog.fields.undo.label', type: 'json', says: 'libraryKinds.importLog.fields.undo.says' },
+    { key: 'undoneAt', label: 'libraryKinds.importLog.fields.undoneAt.label', type: 'line', says: 'libraryKinds.importLog.fields.undoneAt.says' }
   ],
   title: (data) => str(data, 'at').slice(0, 16).replace('T', ' ') || t('libraryKinds.importLog.label'),
   sort: (entry) => str(entry.data, 'at'),
@@ -1715,8 +1722,38 @@ export const isWithheld = (entry: LibEntry): boolean => entry.data[WITHHELD] ===
 /** 2026-12-20 — abgeleitet, nicht geschrieben: kein Import, kein Export, keine Abschrift für AI, keine Liste der Texte. */
 export const PUBLICATION_KIND = 'publication';
 
+/**
+ * 2026-12-23 — THE TRASH OF THE SCRIPTORIUM („Kosz", `scriptorium/trash.ts`): an entry an import (or its undo) removed, whole — its
+ * id, kind, key, data and version — and the files it had. Restored, the entry comes back under its own id, so every reference works
+ * again. Its files belong to the trash entry until then: emptying the trash is the only real deletion. Like a publication: made by
+ * the app, never imported or exported, not in the AI copy, not in search.
+ */
+const TRASH: LibKind = {
+  kind: 'trash',
+  label: 'libraryKinds.trash.label',
+  plural: 'libraryKinds.trash.plural',
+  says: 'libraryKinds.trash.says',
+  keyed: false,
+  fields: [
+    { key: 'of', label: 'libraryKinds.trash.fields.of.label', type: 'line', says: 'libraryKinds.trash.fields.of.says' },
+    { key: 'title', label: 'libraryKinds.trash.fields.title.label', type: 'line', says: 'libraryKinds.trash.fields.title.says' },
+    { key: 'removedAt', label: 'libraryKinds.trash.fields.removedAt.label', type: 'line', says: 'libraryKinds.trash.fields.removedAt.says' },
+    { key: 'reason', label: 'libraryKinds.trash.fields.reason.label', type: 'line', says: 'libraryKinds.trash.fields.reason.says' },
+    { key: 'importId', label: 'libraryKinds.trash.fields.importId.label', type: 'line', says: 'libraryKinds.trash.fields.importId.says' },
+    { key: 'mergedInto', label: 'libraryKinds.trash.fields.mergedInto.label', type: 'line', says: 'libraryKinds.trash.fields.mergedInto.says' },
+    { key: 'entry', label: 'libraryKinds.trash.fields.entry.label', type: 'json', says: 'libraryKinds.trash.fields.entry.says' },
+    { key: 'files', label: 'libraryKinds.trash.fields.files.label', type: 'items', item: [
+      { key: 'file', label: 'libraryKinds.trash.fields.file.label', type: 'media', says: 'libraryKinds.trash.fields.file.says' }
+    ], says: 'libraryKinds.trash.fields.files.says' }
+  ],
+  title: (data) => str(data, 'title').trim() || t('libraryKinds.trash.label'),
+  sort: (entry) => str(entry.data, 'removedAt'),
+  example: { data: { of: 'text', title: 'Chleb, który daje życie', removedAt: '2026-12-23T10:00:00Z', reason: 'import' } } // i18n-ignore
+};
+localize([TRASH]);
+
 /** Alle Arten, die diese Fassung kennt — gelesen, zitiert und gezeigt wird über die Teile hinweg. */
-export const KINDS: readonly LibKind[] = [...WRITING_KINDS, PUBLICATION, ...LIBRARY_KINDS, ...LITURGY_KINDS];
+export const KINDS: readonly LibKind[] = [...WRITING_KINDS, PUBLICATION, TRASH, ...LIBRARY_KINDS, ...LITURGY_KINDS];
 
 export const isLibraryKind = (kind: string): boolean => LIBRARY_KINDS.some((k) => k.kind === kind);
 export const isWritingKind = (kind: string): boolean => WRITING_KINDS.some((k) => k.kind === kind);

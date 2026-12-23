@@ -173,12 +173,36 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
   check('labNoPlace: a lab with no tower and no "at"', codes({ labs: [{ ...lab, towers: [], review: [] }] }), ['labNoPlace']);
   check('labNoPlace: silent with "at"', codes({ hints: H.readMapHints({ at: [{ of: 'LAB', tower: 'a' }] }), labs: [{ ...lab, towers: [], review: [] }] }), []);
   check('lessonNoTowers', codes({ lessons: [{ id: 'S', name: 'S', items: [{ id: 'i', label: '', towers: [] }] }] }), ['lessonNoTowers']);
-  check('every check code has a text in en, de and pl', C.VIEW_CHECKS.length, 10);
+  {
+    const texts = await Promise.all(['en', 'de', 'pl'].map(async (l) => JSON.parse(await readFile(`src/locales/${l}/cogitaMapView.json`, 'utf8'))));
+    check('every check code (11, with hubLab since 2026-12-23) has a text in en, de and pl', [C.VIEW_CHECKS.length, C.VIEW_CHECKS.filter((c) => texts.every((j) => typeof j.check?.[c] === 'string' && j.check[c].length > 0)).length], [11, 11]);
+  }
   /* 2026-12-19 (map round 3) — a thing in the hubs of two regions: reported once, at the second listing, the first wins. */
   {
-    const two = region([{ name: 'A', towers: ['a', 'b'], hub: { things: ['LAB'] } }, { name: 'B', towers: ['c'], hub: { things: ['LAB'], intro: 'zz' } }], { labs: [lab] });
+    const two = region([{ name: 'A', towers: ['a', 'b'], hub: { things: ['EP'] } }, { name: 'B', towers: ['c'], hub: { things: ['EP'], intro: 'zz' } }], { episodes: [episode] });
     const hw = byCode(two, 'hubTwice');
-    check('hubTwice: a lab in two hubs → one warning at the second hub, naming the first', [hw.length, hw[0]?.path, /mapHints\.regions\[0\]\.hub\.things\[0\]/.test(hw[0]?.message ?? '')], [1, 'mapHints.regions[1].hub.things[0]', true]);
+    check('hubTwice: an episode in two hubs → one warning at the second hub, naming the first', [hw.length, hw[0]?.path, /mapHints\.regions\[0\]\.hub\.things\[0\]/.test(hw[0]?.message ?? '')], [1, 'mapHints.regions[1].hub.things[0]', true]);
+    /* 2026-12-23 (WB-RUIN-15) — a laboratory never stands at a hub: each listing says where it stands instead, never hubTwice. */
+    const labTwo = region([{ name: 'A', towers: ['a', 'b'], hub: { things: ['LAB'] } }, { name: 'B', towers: ['c'], hub: { things: ['LAB'] } }], { labs: [lab] });
+    check('hubLab: a lab in two hubs → a warning at each listing, where it stands (the region of what it needs), no hubTwice', [byCode(labTwo, 'hubLab').map((w) => w.path), byCode(labTwo, 'hubTwice').length, byCode(labTwo, 'hubLab')[0]?.message], [
+      ['mapHints.regions[0].hub.things[0]', 'mapHints.regions[1].hub.things[0]'], 0,
+      'Map: @LAB is listed in a hub at mapHints.regions[0].hub.things[0] — a laboratory no longer stands at a hub; it stands in the region "A", among the towers it needs (@a).'
+    ]);
+    /* Every way it can stand: its "at"; what it uses (nothing needed); a tie between regions; a tower in no region; nothing at all;
+       more than three towers; nested regions (the top region holding most, there the deepest holding most). */
+    const L = (id, review, towers = review) => ({ id, name: id, towers, review, methods: [] });
+    const wayRaw = { regions: [{ name: 'Top', regions: [{ name: 'S1', towers: ['a'] }, { name: 'S2', towers: ['b', 'c'] }], hub: { things: ['LAB', 'USES', 'TIE', 'LOOSE', 'NONE', 'MANY', 'NEST'] } }, { name: 'Other', towers: ['d', 'e'] }], at: [{ of: 'LAB', tower: 'd' }] };
+    const ways = byCode(C.viewChecks({ ...world, labs: [lab, L('USES', [], ['b', 'c', 'd']), L('TIE', ['a', 'd']), L('LOOSE', ['h']), L('NONE', []), L('MANY', ['a', 'b', 'c', 'h']), L('NEST', ['a', 'b', 'c', 'e'])], hints: H.readMapHints(wayRaw), rawHints: wayRaw, label: (id) => '@' + id }), 'hubLab');
+    check('hubLab: where it stands — its "at"; what it uses; a tie names no region; a tower in no region names none; nothing; "…" after three; nested: the deepest region holding most',
+      ways.map((w) => w.message.slice(w.message.indexOf('; ') + 2)), [
+        'it stands in the region "Other", beside the tower @d (its "at").',
+        'it stands in the region "S2", among the towers it uses (@b, @c, @d).',
+        'it stands among the towers it needs (@a, @d).',
+        'it stands among the towers it needs (@h).',
+        'it has no place: it links no tower of the map and has no "at".',
+        'it stands among the towers it needs (@a, @b, @c, …).',
+        'it stands in the region "S2", among the towers it needs (@a, @b, @c, …).'
+      ]);
     check('hub refs: hub.things must name a placed thing (unknownRef with its path), the intro is not checked without isIntro', byCode(region([{ name: 'A', towers: ['a'], hub: { things: ['nothing'], intro: 'x' } }]), 'unknownRef').map((w) => w.path), ['mapHints.regions[0].hub.things[0]']);
     check('mapHints: hub and look read; unknown hub key and a bad look reported', [
       H.readMapHints({ look: 'Station', regions: [{ name: 'A', towers: ['a'], hub: { things: ['@x', '@x'], intro: '@f' } }] }).look,
@@ -217,7 +241,8 @@ const lab = { id: 'LAB', name: 'Lab', towers: ['a', 'b', 'c'], review: ['a'], me
   {
     const withHub = hintsOf({ ...base, look: 'station', regions: [{ ...base.regions[0], hub: { things: ['@rx/ark/nasycony', '@rx/ep/czajnik'] } }, ...base.regions.slice(1)] });
     const hc = await M.checkKnowledge(withHub);
-    check('import check: a hub with things and look "station" — no error, no warning', [hc.errors ?? [], hc.warnings ?? []], [[], []]);
+    /* 2026-12-23 (WB-RUIN-15): the worksheet listed in the hub stands among its towers — the one warning says where. */
+    check('import check: a hub with things and look "station" — no error; the one warning: the laboratory listed there stands beside its "at" tower in its region', [hc.errors ?? [], (hc.warnings ?? []).length, (hc.warnings ?? []).filter((w) => /mapHints\.regions\[0\]\.hub\.things\[0\] — a laboratory no longer stands at a hub; it stands in the region "Rozpuszczanie", beside the tower .*roztwor-nasycony.* \(its "at"\)\./.test(w)).length], [[], 1, 1]);
     const mh = await M.memoryBase(withHub);
     if ('error' in mh) throw new Error(mh.error);
     const sh = H.readMapHints(mh.lib.settingsEntry()?.data.mapHints);

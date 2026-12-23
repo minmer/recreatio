@@ -131,5 +131,67 @@
       "mentions": "Folge: {name} — berührt es",
       "needs": "Folge: {name} — setzt es voraus"
     }
+  },
+  "bench": {
+    "close": "Schließen",
+    "object": "Objekt {n}",
+    "notebook": "Notizbuch",
+    "result": "Ergebnis",
+    "brief": "Auftrag",
+    "questions": "Frage {n} von {count}",
+    "questionsDone": "Alle Fragen dieser Aufgabe sind beantwortet.",
+    "nextQuestion": "Nächste Frage",
+    "write": "Schreiben",
+    "writeSays": "Dein Text bleibt bei dieser Aufgabe; du kannst ihn später ändern.",
+    "save": "Speichern",
+    "saveAgain": "Erneut speichern",
+    "read": "Lesen",
+    "done": "Erledigt.",
+    "readDone": "Gelesen",
+    "doneTitle": "Geschafft",
+    "checked": "Geprüft",
+    "right": "richtig",
+    "notYet": "noch nicht",
+    "offerPlace": "Zeig mir, wo ich schauen soll",
+    "nextTask": "Nächste Aufgabe",
+    "help": "Hilfe",
+    "alone": "Diese Aufgabe gelingt ohne Hilfe: hier steht nur der erste Schritt.",
+    "step": {
+      "place": "Die Stelle zeigen",
+      "find": "Suchen",
+      "hint": "Ein Hinweis",
+      "show": "Zeig es mir"
+    },
+    "showSays": "Eine gezeigte Lösung zählt als mit Hilfe gemacht.",
+    "moreHint": "Hinweis {n} von {count}",
+    "ownNotes": "Deine Notizen",
+    "noNotes": "Noch keine Notizen. Zieh ein Ergebnis des Rechners hierher oder schreib eine.",
+    "notePlaceholder": "Eine Notiz…",
+    "noteAdd": "Notiz hinzufügen",
+    "requires": "Vorher empfohlen:",
+    "requiresSays": "Du kannst trotzdem anfangen.",
+    "start": "Anfangen",
+    "teach": "Schritt für Schritt",
+    "leave": "Zurück in die Welt",
+    "lockedBy": "Zuerst: {list}",
+    "lockedLater": "Diese Aufgabe öffnet sich später.",
+    "noPlace": "Hier gibt es noch nichts zu zeigen.",
+    "method": "Methode: {name}",
+    "tower": "Zum Turm „{name}“ und zurück",
+    "teachWay": "Es Schritt für Schritt lernen",
+    "solutionLaid": "Eine mögliche Lösung liegt jetzt auf der Werkbank.",
+    "line": "Ziel {n}",
+    "kind": {
+      "work": "Arbeit",
+      "questions": "Fragen",
+      "write": "Schreiben",
+      "mixed": "gemischt"
+    }
+  },
+  "labQuestion": {
+    "question": "Die Frage",
+    "start": "Ans Werk",
+    "given": "Antwort abgegeben",
+    "givenSays": "Deine Antwort ist abgegeben."
   }
 }

@@ -1410,7 +1410,9 @@
   "changeKinds": {
     "new": "nowe",
     "changed": "zmienione",
-    "removed": "usunięte"
+    "removed": "usunięte",
+    "moved": "przeniesione",
+    "merged": "połączone"
   },
   "changeItem": {
     "id": {
@@ -1450,6 +1452,18 @@
       "changes": {
         "label": "Zmiany",
         "says": "Każda { \"id\", \"kind\", \"title\", \"change\", \"fields\" }"
+      },
+      "importId": {
+        "label": "Import",
+        "says": "Ten sam dla wszystkich zapisów jednego importu"
+      },
+      "undo": {
+        "label": "Do cofnięcia",
+        "says": "Dawne wartości tego, co zmienił import, zapisane przez aplikację (cofnięcie w Koszu)"
+      },
+      "undoneAt": {
+        "label": "Cofnięty",
+        "says": "Kiedy import cofnięto"
       }
     }
   },
@@ -2134,6 +2148,49 @@
       "note": {
         "label": "Notatka",
         "says": "Cokolwiek jeszcze."
+      }
+    }
+  },
+  "trash": {
+    "label": "W koszu",
+    "plural": "Kosz",
+    "says": "Wpis usunięty przez import, w całości, z plikami — tworzy go aplikacja, przywracany pod własnym identyfikatorem. Nigdy pisany ręcznie ani przez import.",
+    "fields": {
+      "of": {
+        "label": "Rodzaj",
+        "says": "Rodzaj usuniętego wpisu"
+      },
+      "title": {
+        "label": "Tytuł",
+        "says": "Jego tytuł w chwili usunięcia"
+      },
+      "removedAt": {
+        "label": "Usunięty",
+        "says": "Kiedy go usunięto"
+      },
+      "reason": {
+        "label": "Dlaczego",
+        "says": "\"import\", \"merge\" albo \"undo\""
+      },
+      "importId": {
+        "label": "Import",
+        "says": "Import, który go usunął"
+      },
+      "mergedInto": {
+        "label": "Połączony z",
+        "says": "Tekst, z którym go połączono"
+      },
+      "entry": {
+        "label": "Wpis",
+        "says": "Wpis w całości: identyfikator, rodzaj, klucz, dane, wersja"
+      },
+      "files": {
+        "label": "Pliki",
+        "says": "Jego pliki; usuwane dopiero przy opróżnieniu kosza"
+      },
+      "file": {
+        "label": "Plik",
+        "says": "Jeden plik"
       }
     }
   }

@@ -185,8 +185,11 @@ export interface MapViewHandle {
   spot(kind: 'place' | 'section' | 'home', id: string): { readonly x: number; readonly y: number } | null;
   replay(): void;
   fit(): void;
-  /** 2026-12-22 (STAGE, L6) — the calm approach: the camera goes close to a laboratory (or another thing of the map) before it is entered. */
-  approach(kind: 'lab' | 'story' | 'lesson', id: string): void;
+  /**
+   * 2026-12-22 (STAGE, L6) — the calm approach: the camera goes close to a laboratory (or another thing of the map) before it is entered.
+   * 2026-12-23 (STORY): where the thing lands on the screen (viewport px; the place grows out of it), null when it is not on the map.
+   */
+  approach(kind: 'lab' | 'story' | 'lesson', id: string): { readonly x: number; readonly y: number } | null;
   /**
    * 2026-12-22 (STAGE, W16) — show a thing of the map with its panel (where a place opened by its address lies). 2026-12-23 (STORY,
    * W20) `still`: the panel only — the camera stands where it stands (a story that ended there: the thing offers itself).
@@ -200,7 +203,12 @@ export interface MapViewHandle {
   lead(story: string | null, to: string | null): number;
   skip(): void;
   walkerSpot(story: string): { readonly x: number; readonly y: number } | null;
-  camera(): { readonly x: number; readonly y: number; readonly dist: number; readonly yaw: number; readonly tilt: number } | null;
+  camera(): { readonly x: number; readonly y: number; readonly dist: number; readonly yaw: number; readonly tilt: number; readonly h?: number } | null;
+  /**
+   * 2026-12-23 (Z6, C.5.1 "going out is the same way back", C.5.2 "the map stays where it is") — after a place entered with
+   * `approach`: the camera goes back to where it stood before the approach. Nothing when the map was moved since.
+   */
+  retreat(): void;
 }
 
 /** The region colours (one per top region, in order). */
@@ -313,6 +321,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const narrow = stageW < WIDE_PX;
   const insetNow = useRef<Inset>(NO_INSET);
   const lastFly = useRef<readonly [number, number, number, number] | null>(null);
+  /* 2026-12-23 (Z6) — where the camera stood before an approach (the 3D camera, else the last box of the simple map): `retreat` goes back. */
+  const backOut = useRef<{ readonly cam: ReturnType<MapViewHandle['camera']>; readonly box: readonly [number, number, number, number] | null } | null>(null);
   const reflyTimer = useRef(0);
   const [sheetSt, setSheetSt] = useState<{ readonly key: string; readonly s: SheetState } | null>(null);
   const [playMode, setPlayMode] = useState<PlayMode>('panel');
@@ -503,7 +513,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const boxAround = (pts: readonly (readonly [number, number])[], R: number): readonly [number, number, number, number] =>
     [Math.min(...pts.map((x) => x[0])) - R, Math.min(...pts.map((x) => x[1])) - R, Math.max(...pts.map((x) => x[0])) + R, Math.max(...pts.map((x) => x[1])) + R];
   /* Before the renderer knows its size, the flight waits there and starts at the target. */
-  const fly = (box: readonly [number, number, number, number]) => { lastFly.current = box; pillars.current?.flyTo(box); };
+  const fly = (box: readonly [number, number, number, number]) => { backOut.current = null; lastFly.current = box; pillars.current?.flyTo(box); };
   const flyItem = (it: LayerItem) => {
     const pts: (readonly [number, number])[] = itemTowers(layers, it).flatMap((id) => { const q = island.pos.get(id); return q === undefined ? [] : [q]; });
     const a = island.anchors.get(it.id);
@@ -562,7 +572,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const l = LENS_OF[it.kind];
     setLens(l);
     if (l !== 'map') setChoice((c) => ({ ...c, [l]: it.id }));
-    if (!still) flyItem(it);
+    /* Still: the camera stands; a panel coming up does not fly back to an older box either. */
+    if (!still) flyItem(it); else lastFly.current = null;
   };
   const follow = (pk: Pick) => {
     if (pk.item !== undefined) { openItem(pk.item); return; }
@@ -651,23 +662,39 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const labWay = useLabApproach();
   useImperativeHandle(handleRef, () => ({
     approach: (_kind, id) => {
-      const a = island.anchors.get(id);
-      if (a !== undefined) fly(boxAround([[a.x, a.y]], 40));
+      const a = island.anchors.get(id), el = stageRef.current;
+      if (a === undefined) return null;
+      const before = { cam: pillars.current?.camera() ?? null, box: lastFly.current };
+      fly(boxAround([[a.x, a.y]], 40));
+      backOut.current = before;
+      if (el === null) return null;
+      /* The flight fits its box into the free part of the map (without the panels): the thing lands in its middle. */
+      const r = el.getBoundingClientRect(), I = insetNow.current;
+      return { x: r.left + I.left + (r.width - I.left - I.right) / 2, y: r.top + I.top + (r.height - I.top - I.bottom) / 2 };
     },
     open: (kind, id, still = false) => { if (data.names.has(id)) openItem({ kind, id }, still); },
     tour: () => tourStep(0),
     show: (kind, id) => {
       if (kind === 'place') { if (map.towers.has(id)) pickTower(id); } else if (kind === 'region') { if (map.nodes.has(id)) goTo(id, true); } else { pickLane(id); pillars.current?.glide('section', id); }
     },
-    glide: (kind, id) => { pillars.current?.glide(kind, id); },
+    glide: (kind, id) => { lastFly.current = null; pillars.current?.glide(kind, id); },
     spot: (kind, id) => pillars.current?.spot(kind, id) ?? null,
     replay: () => { pillars.current?.replay(); },
     fit: () => { pillars.current?.fit(); },
-    downTo: (story) => pillars.current?.downTo(story) ?? 0,
-    lead: (story, to) => pillars.current?.lead(story, to) ?? 0,
+    downTo: (story) => { lastFly.current = null; return pillars.current?.downTo(story) ?? 0; },
+    lead: (story, to) => { lastFly.current = null; return pillars.current?.lead(story, to) ?? 0; },
     skip: () => { pillars.current?.skip(); },
     walkerSpot: (story) => pillars.current?.walkerSpot(story) ?? null,
-    camera: () => pillars.current?.camera() ?? null
+    camera: () => pillars.current?.camera() ?? null,
+    retreat: () => {
+      const b = backOut.current;
+      backOut.current = null;
+      if (b === null) return;
+      /* The 3D camera exactly as it stood (a panel coming up again does not fly it anywhere); the simple map: its last box again. */
+      lastFly.current = b.cam !== null ? null : b.box;
+      if (b.cam !== null) pillars.current?.cameraTo(b.cam);
+      else if (b.box !== null) pillars.current?.flyTo(b.box);
+    }
   }));
 
   /* -- Panels --------------------------------------------------------------------------------------------------------------- */
@@ -1012,6 +1039,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         */
         const st = layers.stories.find((x) => x.id === tg.id);
         if (st !== undefined && waitsOf(st) === null && p.enterItem !== undefined) {
+          lastFly.current = null;
           pillars.current?.downTo(tg.id);
           if (p.enterItem('story', tg.id, 'walker')) return;
         }

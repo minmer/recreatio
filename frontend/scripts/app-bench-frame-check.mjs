@@ -34,14 +34,19 @@
  *     more than 16; emptying asks when there is work and is one step of undo; version 2 has places of its own (an old reader never
  *     writes over it, what it built later stands as its one object), the progress keeps them whole, a clock behind still ranks by
  *     the stamp it was kept with
- *   - the check leaves nothing open behind it: it ends by itself, 0 when everything passed, 1 otherwise
+ *   - the task line on a phone (WB-FRAME-29, F4b): Help is its icon alone on a line narrower than 30rem (its word for screen readers,
+ *     44 px), the task gets its room and is cut at a word without a comma before "…" — pl, de, en at 360 px, pl at 390, on its side
+ *     and wide; the cut itself in node
+ *   - the check leaves nothing open behind it: it ends by itself, 0 when everything passed, 1 otherwise; its browser is ended for
+ *     certain first, also one that does not answer and whose id is unknown (WB-FRAME-30, part 3b)
  *
  * SHOTS=<dir> writes the pictures (Polish, 390×844, 844×390, 1280×800, 360×740; the calculator open at 390×844 and 360×740; the question
  * before emptying at 390×844 and 360×740). No browser: FAIL, unless NO_BROWSER=1 (SKIP).
  * VERBOSE=1 prints every check that passed too (with what it measured).
  */
 import { createRequire } from 'node:module';
-import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -137,28 +142,81 @@ if (RealChannel !== undefined) {
 }
 
 /*
- * The browser has ended before anything is counted (part 4). `Browser.close` (mcp/cdp.mjs) waits half a second after asking; on a busy
- * machine the process, its stderr pipe and the DevTools socket can outlive that and were counted as left open. So: its socket closed and
- * its process ended — each bounded; a process that does not end is killed (then its pipe is let go).
+ * The browser has ended before anything is counted (part 4). `Browser.close` (mcp/cdp.mjs) asks (5 s at most), kills what it knows and
+ * waits half a second. On a busy machine (a type check beside it) that was not the end. Seen with VERBOSE: the question went unanswered,
+ * and after waiting for the socket (3 s) and the started process (10 s) and killing that process, socket, process and pipe were all still
+ * open — the browser itself lived on (Edge hands over from the started process; when the browser's own id was not learnt at the start, the
+ * kill of `close()` misses it, and a browser killed alone leaves children that hold the pipe). So:
+ *  - a missing id is asked again right after the start (30 s); the port the browser listens on names it as a last resort;
+ *  - at the end the browser is asked, then its socket must close and the started process end (exit and pipe) — bounded;
+ *  - what still lives is ended with its whole tree (taskkill /T /F on Windows), and only what is surely ours: the browser while its socket
+ *    is open (it is the one listening on that port), the started process while node still holds it (its id cannot be taken by another);
+ *  - a pipe still held after that by a child of a browser already gone is let go; the profile is removed (retried while files are held).
+ * Part 3b proves it on a browser that does not answer and whose id is unknown.
  */
-const until = (ms, wait) => new Promise((done) => {
-  const timer = setTimeout(() => done(false), ms);
-  wait(() => { clearTimeout(timer); done(true); });
-});
-async function closeBrowser(b) {
-  await b.close().catch(() => {});
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const alive = (pid) => {
+  if (pid === null || pid === undefined) return false;
+  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+};
+function endTree(pid) {
+  if (!alive(pid)) return;
+  try {
+    if (process.platform === 'win32') execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    else process.kill(pid, 'SIGKILL');
+  } catch { /* ended meanwhile */ }
+}
+/** Who listens on the DevTools port — the browser itself (Windows: netstat; elsewhere not needed, the started process is the browser). */
+function listenerOf(url) {
+  const port = /:(\d+)\//.exec(String(url ?? ''))?.[1];
+  if (port === undefined || process.platform !== 'win32') return null;
+  try {
+    const out = execFileSync('netstat', ['-ano', '-p', 'TCP'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    /* the state word is in the language of Windows (LISTENING, ABHÖREN, NASŁUCHIWANIE): a listener is known by its empty far end */
+    for (const line of out.split(/\r?\n/)) {
+      const hit = /^\s*TCP\s+127\.0\.0\.1:(\d+)\s+0\.0\.0\.0:0\s+\S+\s+(\d+)\s*$/.exec(line);
+      if (hit !== null && hit[1] === port) return Number(hit[2]);
+    }
+  } catch { /* no netstat */ }
+  return null;
+}
+async function learnBrowserId(b) {
+  if (b.pid !== null) return;
+  try {
+    const info = await b.send('SystemInfo.getProcessInfo', {}, undefined, 30000);
+    b.pid = info.processInfo.find((one) => one.type === 'browser')?.id ?? null;
+  } catch { /* the port names it at the end */ }
+}
+async function closeBrowser(b, patience = 5000) {
+  const from = Date.now();
   const ws = b.ws;
-  if (ws !== undefined && ws.readyState !== 3) {
-    try { ws.close(); } catch { /* closing */ }
-    await until(3000, (done) => ws.addEventListener('close', done, { once: true }));
-  }
   const child = b.child;
-  const gone = () => (child.exitCode !== null || child.signalCode !== null) && (child.stderr === null || child.stderr.destroyed);
-  if (gone()) return;
-  if (!(await until(10000, (done) => child.once('close', done)))) {
-    try { child.kill('SIGKILL'); } catch { /* gone */ }
-    if (!(await until(3000, (done) => child.once('close', done)))) child.stderr?.destroy();
+  const socketClosed = () => ws === undefined || ws.readyState === 3;
+  const exited = () => child.exitCode !== null || child.signalCode !== null;
+  const childEnded = () => exited() && (child.stderr === null || child.stderr.destroyed);
+  const over = () => socketClosed() && childEnded();
+  const waitOver = async (ms) => { const end = Date.now() + ms; while (Date.now() < end && !over()) await sleep(50); };
+  if (!b.closed) await b.send('Browser.close', {}, undefined, patience).catch(() => {});
+  await waitOver(patience);
+  const asked = Date.now() - from;
+  let how = 'by itself';
+  if (!over()) {
+    const pid = socketClosed() ? null : (b.pid ?? listenerOf(ws.url));
+    how = `ended with its tree (socket ${socketClosed() ? 'closed' : `open, browser ${pid ?? 'not found'}`}, started process ${exited() ? 'exited' : 'running'})`;
+    if (pid !== null) endTree(pid);
+    if (!exited()) endTree(child.pid);
+    if (!socketClosed()) { try { ws.close(); } catch { /* closing */ } }
+    await waitOver(patience);
   }
+  if (!childEnded() && exited() && child.stderr !== null && !child.stderr.destroyed) { child.stderr.destroy(); how += ', its pipe let go'; }
+  /* `close()` of cdp is not called: it would kill `b.pid` once more — by now perhaps another process's id */
+  for (let i = 0; i < 10 && existsSync(b.profile); i += 1) {
+    try { rmSync(b.profile, { recursive: true, force: true }); } catch { await sleep(300); }
+  }
+  await sleep(20); /* a handle let go closes on the next turn */
+  const end = { over: over(), how, profile: existsSync(b.profile) ? 'left' : 'removed', socket: socketClosed() ? 'closed' : 'open', started: childEnded() ? 'ended' : 'running' };
+  if (VERBOSE) console.log(`  note  the browser closed: asked and waited ${asked} ms, then ${Date.now() - from - asked} ms more — ${how}; socket ${end.socket}, started process ${end.started}, profile ${end.profile}`);
+  return end;
 }
 
 const work = mkdtempSync(join(tmpdir(), 'bench-frame-'));
@@ -167,6 +225,7 @@ try {
   const html = await buildPage(work);
   const url = (params) => `${pathToFileURL(html).href}?${new URLSearchParams(params)}`;
   browser = await Browser.launch();
+  await learnBrowserId(browser);
   const page = await browser.newPage({ width: 390, height: 844, mobile: true });
   const open = async (params, size = [390, 844]) => {
     await page.setViewport({ width: size[0], height: size[1], mobile: size[0] < 900 });
@@ -237,6 +296,30 @@ try {
       if (panel === 'tray') await shot(`pl-${size.join('x')}-tray`);
       if (panel === 'tasks') await shot(`pl-${size.join('x')}-tasks`);
     }
+  }
+
+  /* ---- F4b: the task gets its room on a narrow line (Help is its icon alone, its word for screen readers) and is cut at a word ---- */
+  for (const [lang, size] of [['pl', [360, 740]], ['pl', [390, 844]], ['de', [360, 740]], ['en', [360, 740]], ['pl', [844, 390]], ['pl', [1280, 800]]]) {
+    await open({ lang, kit: 'text' }, size);
+    const r = await ev(`await h.frame(); await h.frame();
+      const text = h.q('[data-bn-line-text]'); const help = h.q('[data-bn-help]'); const word = help.querySelector('.bn-line-word');
+      const model = window.__model; const full = model.tasks.find((x) => x.id === model.current).text;
+      const shown = text.textContent; const head = shown.endsWith('…') ? shown.slice(0, -1) : shown;
+      const atWord = shown === full || (shown.endsWith('…') && full.startsWith(head) && /^[\\s,;:.!?…–—-]/u.test(full.slice(head.length)) && !/[\\s,;:.!?–—-]$/u.test(head));
+      const fits = text.scrollHeight <= text.clientHeight + 1 && text.scrollWidth <= text.clientWidth + 1;
+      const wrap = h.q('.bn-line-wrap'); const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const narrow = wrap.clientWidth < 30 * rem;
+      const hb = help.getBoundingClientRect(); const wb = word.getBoundingClientRect();
+      const lh = parseFloat(getComputedStyle(text).lineHeight) || 20;
+      return { shown, full, atWord, fits, narrow, room: Math.round(text.getBoundingClientRect().width), lines: Math.round(text.getBoundingClientRect().height / lh),
+        helpWord: word.textContent, wordSeen: wb.width > 1, helpSize: [Math.round(hb.width), Math.round(hb.height)], helpName: help.textContent.trim(),
+        probeEmpty: h.q('.bn-line-probe').textContent === '' };`);
+    const tag = `${lang} ${size.join('×')}`;
+    ok(r.atWord && r.fits && r.probeEmpty, `F4b ${tag}: the task is cut at a word, without a comma before "…", and nothing more is clipped ("${r.shown}")`);
+    ok(r.narrow ? !r.wordSeen : r.wordSeen, `F4b ${tag}: Help ${r.narrow ? 'is its icon alone on a narrow line' : 'shows its word where there is room'} (${r.helpSize.join('×')})`);
+    ok(r.helpName === r.helpWord && r.helpWord.length > 0 && r.helpSize[0] >= 43.5 && r.helpSize[1] >= 43.5, `F4b ${tag}: Help keeps its word for screen readers ("${r.helpName}") and stays a 44 px target`);
+    if (size[0] <= 390) ok(r.room >= 100, `F4b ${tag}: the task gets ${r.room} px (was about 70 at 360 px)`);
+    if (size[0] === 844) ok(r.lines <= 1, `F4b ${tag}: on its side the task is one line (${r.lines})`);
   }
 
   /* ---- T11: the words of the categories fit at 360 px; 44 px targets ---- */
@@ -850,6 +933,29 @@ try {
     ok(r.echo, 'B3 the bench\'s own state coming back is no news: nothing laid on, nothing written, nothing said');
   }
 
+  /* ---- WB-FRAME-27 (the reviewer's 3), as a host keeps it: a younger state kept by another tab reaches the bench, and the change made
+   *      here is kept after it (`deviceBench` + `useKeptBenchState` + `useStoredBenchState` + `useBench`) ---- */
+  await open({ lang: 'pl', kit: 'text', store: '1' }, [390, 844]);
+  {
+    const r = await ev(`
+      const text = () => window.__objects.find((x) => x.id === 'text');
+      const segs = () => text().snapshot().segs.map((s) => s.a + ':' + s.group).join(' ');
+      const slot = 'sc-bench2:fx|ws|frame';
+      const younger = { v: 2, sign: 'frame-demo', at: Date.now() + 1000, objects: { text: { segs: [{ id: 's1', group: 'gA', a: 4, b: 4 }], links: [], notes: {}, n: 1 } },
+        groups: [{ id: 'gA', kind: '', name: 'Alfa', color: 'v1', letter: 'A' }] };
+      localStorage.setItem(slot, JSON.stringify(younger));
+      window.dispatchEvent(new StorageEvent('storage', { key: slot }));
+      await h.frame(); await h.frame();
+      const out = { laid: segs(), undo: B().canUndo };
+      B().onDirect(() => text().perform({ mark: 'a', in: 'g' }, { a: [{ object: 'text', at: { t: 'text', a: 6, b: 6 } }], g: 'gA' }));
+      await new Promise((res) => setTimeout(res, 800));
+      const kept = JSON.parse(localStorage.getItem(slot) || 'null');
+      out.kept = kept === null ? 'none' : kept.objects.text.segs.map((s) => s.a).join() + (kept.at > younger.at ? ' younger' : ' older');
+      return out;`);
+    ok(r.laid === '4:gA' && !r.undo, `B3 a younger state kept by another tab reaches the bench through the store (${r.laid})`);
+    ok(r.kept === '4,6 younger', `B3 the change made here is kept a moment later, after it (${r.kept})`);
+  }
+
   /* ---- WB-FRAME-27 (the reviewer's 9): another sign is another bench — registry, tasks done and undo go; each object's own start ---- */
   await open({ lang: 'pl', kit: 'text' }, [390, 844]);
   {
@@ -934,6 +1040,8 @@ try {
       B().onDirect(() => text().perform({ mark: 'a', in: 'g' }, { a: [{ object: 'text', at: { t: 'text', a: 1, b: 1 } }], g: 'gA' })); await h.frame();
       out.saves = window.__saves();
       window.__asking = B().clear(); await h.frame();
+      /* the question rises in (0.16 s): the picture shows it standing */
+      await new Promise((res) => setTimeout(res, 350));
       const dialog = h.q('.wk-modal');
       out.asked = h.vis(h.q('[data-ask-yes]')); out.title = dialog ? dialog.querySelector('h2').textContent : '';
       out.yesWord = h.q('[data-ask-yes]') ? h.q('[data-ask-yes]').textContent : '';
@@ -964,13 +1072,22 @@ try {
   {
     const out = join(work, 'store.mjs');
     await build({
-      stdin: { contents: `export * from ${lit(join(FE, 'src/app/cogita/benchStore.tsx'))};\nexport { absorb, mergePosition, placesToSend, EMPTY_PROGRESS } from ${lit(join(FE, 'src/app/cogita/learn.ts'))};`, resolveDir: FE, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'error',
+      stdin: { contents: `export * from ${lit(join(FE, 'src/app/cogita/benchStore.tsx'))};\nexport { absorb, mergePosition, placesToSend, EMPTY_PROGRESS } from ${lit(join(FE, 'src/app/cogita/learn.ts'))};\nexport { wordCut } from ${lit(join(FE, 'src/app/pages/motion/bench/ui/taskModel.ts'))};`, resolveDir: FE, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'error',
       jsx: 'automatic', nodePaths: [join(FE, 'node_modules')], loader: { '.json': 'json', '.css': 'empty' },
       define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }), 'process.env.NODE_ENV': '"production"' }
     });
     const mem = new Map();
     globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k), key: (i) => [...mem.keys()][i] ?? null, get length() { return mem.size; }, clear: () => mem.clear() };
     const S = await import(pathToFileURL(out).href);
+    {
+      /* F4b the cut of the task line (ui/taskModel.ts wordCut), with room counted in letters */
+      const room = (n) => (s) => s.length <= n;
+      const task = 'Zaznacz wszystkich, którzy coś robią w tekście, każdego w osobnej grupie, i nazwij grupy.';
+      const cuts = [S.wordCut(task, room(20)), S.wordCut(task, room(29)), S.wordCut(task, room(999)), S.wordCut(task, room(5)), S.wordCut('Połącz\u00a0A i B', room(9)), S.wordCut('Krok 1 — potem dalej', room(9))];
+      ok(cuts[0] === 'Zaznacz wszystkich…' && cuts[1] === 'Zaznacz wszystkich, którzy…', `F4b the task is cut at a word and no comma hangs before "…" (${cuts.slice(0, 2).join(' | ')})`);
+      ok(cuts[2] === task && cuts[3] === task, 'F4b the whole task when it fits; the whole task (for the clamp) when not even its first word fits');
+      ok(cuts[4] === 'Połącz\u00a0A…' && cuts[5] === 'Krok 1…', `F4b a no-break space keeps its words together, a dash does not hang before "…" (${cuts[4]} | ${cuts[5]})`);
+    }
     const v2 = { v: 2, sign: 's1', at: 5, objects: { text: { segs: [1] }, board: { parts: [] } }, groups: [{ id: 'g1', kind: 'k', name: 'A', color: 'v1', letter: 'A' }] };
     ok(JSON.stringify(S.readBenchState(v2, 's1', 'text', 0)) === JSON.stringify(v2), 'Z1 a v2 state is read as it was');
     ok(S.readBenchState(v2, 'other', 'text', 0) === null, 'Z1 a v2 state of another sign is not taken over');
@@ -1075,6 +1192,28 @@ try {
   for (const channel of channels.splice(0)) { try { channel.close(); } catch { /* closed */ } }
   if (RealChannel !== undefined) globalThis.BroadcastChannel = RealChannel;
   try { rmSync(work, { recursive: true, force: true }); } catch { /* temp */ }
+}
+
+/* -- 3b. the browser ends even when it does not answer and its id is unknown (the flake on a busy machine, made on purpose) ------ */
+{
+  let stuck = null;
+  try {
+    stuck = await Browser.launch();
+    const send = stuck.send.bind(stuck);
+    stuck.send = (method, params, sessionId, timeout) => (method === 'Browser.close'
+      ? sleep(100).then(() => { throw new Error('Browser.close: no answer'); })
+      : send(method, params, sessionId, timeout));
+    stuck.pid = null;
+    const end = await closeBrowser(stuck, 2000);
+    stuck = null;
+    ok(end.over && end.profile === 'removed' && end.how.startsWith('ended with its tree'),
+      `a browser that does not answer and whose id is unknown is still ended, with its tree; its socket closed, its process and pipe gone, its profile removed (${end.how}; socket ${end.socket}, started process ${end.started}, profile ${end.profile})`);
+  } catch (e) {
+    fails.push(`3b crashed: ${e?.stack ?? e}`);
+    console.log('  CRASH', e?.stack ?? e);
+  } finally {
+    if (stuck !== null) await closeBrowser(stuck).catch(() => {});
+  }
 }
 
 /* -- 4. nothing stays open: the process ends by itself, 0 when everything passed, 1 otherwise ----------------------------------- */

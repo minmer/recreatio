@@ -101,13 +101,15 @@ import { homeRepeatBelow } from './WorldPanels';
 import { motionLevel, useMotion } from '../../ui/motion';
 import { InFullFrame } from '../../ui/stage/inStage';
 import type { PlaceHost, PlaceKind } from '../../ui/stage/placeTypes';
-import { TRAVEL_MS, worldTrail, WORLD_WORDS, type WorldFocus, type WorldThing } from '../../ui/stage/stageModel';
+import { STEP_MS, TRAVEL_MS, worldTrail, WORLD_WORDS, type WorldFocus, type WorldThing } from '../../ui/stage/stageModel';
 import { labApproach } from '../../ui/stage/stageSettings';
-import { leaveEntry, toggleBrowserFull } from '../../ui/stage/stageStore';
+import { afterStageBack, leaveEntry, toggleBrowserFull } from '../../ui/stage/stageStore';
 import { PlaceHostScope, stageDetour, stageEnter, StageDock, useBoxSize, useRegisterPlaces, useStagePlace, useStageTrail, type PlaceOpener } from '../../ui/stage/usePlace';
 import { CalcDockSlot } from '../calc/calcHost';
 import { episodeFlowOf, episodesOf, walkModelOf } from '../episode/episodeLib';
 import { readClassSession, readWorksheet } from '../layers/layers';
+import { readWorkspace } from '../workspace/workspace';
+import { worldKitSource } from '../../pages/motion/bench/worldKits';
 import { labStagesFor } from './model/labStage';
 import './worldmap.css';
 
@@ -304,7 +306,30 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const isVote = useCallback((via: string) => sessionIds.has(via), [sessionIds]);
   const byRef = useCallback((r: string) => lib.byImportRef(r.startsWith('@') ? r.slice(1) : r, 'entity')?.id ?? null, [lib]);
   const modelRules = useMemo(() => rulesOf({ levels: eff.levels, rules, knownShare: eff.knownShare }), [eff.levels, rules, eff.knownShare]);
-  const model = useWorldModel({ world, lines, cards, map: rgData?.map ?? null, settings: lib.settingsEntry()?.data, lang, learner, byRef, rules: modelRules, isVote, classOnly: isClassOnly, active: rgData !== null, hold: covered });
+  /*
+    2026-12-22 (RUIN ↔ STAGE seam, L6) — THE LABORATORIES' STAGES: how far each building stands, from the learner's tasks
+    (`model/labStage.ts`); MapView passes them to the 3D map. What rose is kept with the learner (never falls back).
+  */
+  /* 2026-12-23 (WORKSHEET's seam) — a worksheet that uses a kit of the world has its tasks only once written out with the world's kits. */
+  const labsIn = useMemo(() => {
+    const kits = worldKitSource(lib.docs('kit').map((d) => ({ id: d.id, data: d.data as Record<string, unknown> })));
+    return lib.docs('worksheet').map((d) => {
+      let w: { readonly phases: readonly { readonly tasks: readonly { readonly id: string; readonly weight?: number }[] }[] };
+      try { w = readWorkspace(d.id, d.data, kits); } catch { w = readWorksheet(d.id, d.data); }
+      /* 2026-12-23 (Z6, GUIDES) — with their weights: the map's stage counts the finished share as the bench does (shareStage). */
+      return { id: d.id, tasks: w.phases.flatMap((ph) => ph.tasks.map((tk) => ({ id: tk.id, ...(tk.weight === undefined ? {} : { weight: tk.weight }) }))) };
+    });
+  }, [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
+  const labStages = useMemo(() => (learner === null || labsIn.length === 0 ? null : labStagesFor({ labs: labsIn, position: (k) => progress?.positions.get(k), values: progress?.values })), [labsIn, progress, learner]);
+  const labWrite = labStages === null ? '' : JSON.stringify(labStages.write);
+  /*
+    2026-12-23 (L10, WB-0-11) — WHAT WAS COUNTED STAYS COUNTED: the rank Meister still asks that the laboratories of the region are finished.
+    Each laboratory goes to the model with the towers it needs and its stage (the progress above is held while the map is covered, so this
+    list is too); `labRegionStates` reads a region like the fortress did: open while any of its labs is below stage 10.
+  */
+  const labsForModel = useMemo(() => (rgData === null || labStages === null ? undefined
+    : rgData.layers.labs.map((l) => ({ id: l.id, needs: l.needs, stage: labStages.stages.get(l.id) ?? 0 }))), [rgData, labStages]);
+  const model = useWorldModel({ world, lines, cards, map: rgData?.map ?? null, settings: lib.settingsEntry()?.data, lang, learner, byRef, rules: modelRules, isVote, classOnly: isClassOnly, active: rgData !== null, hold: covered, ...(labsForModel === undefined ? {} : { labs: labsForModel }) });
   const modelState = model.ready ? model.state : null;
   if (firstBuild.current === null) firstBuild.current = performance.now() - buildT0;
   const unitByKey = useMemo(() => unitMap(cards), [cards]);
@@ -1116,7 +1141,17 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   if (running?.kind === 'story' && forClass.current.key !== running.key) forClass.current = { key: running.key, on: followHost.lessonLink !== null };
   const backToMap = () => { if (tt !== null) setAskNext(true); setRunning(null); followHost.backOnMap(); };
   /* The stage's ‹ / Esc / browser Back on the run: the same as its own way back (a skipped step stays skipped). */
-  runOut.current = () => { if (running !== null) { setDefence(null); backToMap(); } };
+  /*
+    2026-12-23 (Z6, C.5.1 "going out is the same way back") — out of a laboratory: the bench shrinks into its building (STEP_MS), then
+    the camera goes back to where it stood before the approach, while the building takes its new stage. Nothing when it was not approached.
+  */
+  runOut.current = () => {
+    if (running === null) return;
+    const lab = running.kind === 'lab';
+    setDefence(null);
+    backToMap();
+    if (lab) window.setTimeout(() => mapRef.current?.retreat(), STEP_MS);
+  };
   /* 2026-12-22 (STAGE) — a place of the world entered from the map (or opened by its address): the bench, the story, the lesson. */
   /*
     2026-12-23 (STORY, WORKBENCH-ORDER.md C.3/C.6) — A STORY HAPPENS IN THE MAP. Touching her, the camera goes down to her and her story
@@ -1133,8 +1168,10 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     const entry = runEntry;
     if (entry?.give === undefined) { mapRef.current?.lead(story, next.id); return; }
     const timing = legTiming(motionLevel());
+    /* Motion off: nothing moves and nothing gives way — she and the camera are at the next place at once, under the next scene. */
+    if (timing.out === 0 && timing.travel === 0 && timing.in === 0) { mapRef.current?.lead(story, next.id); return; }
     const later = (f: () => void, ms: number) => { legTimers.current.push(window.setTimeout(f, ms)); };
-    let ended = false;
+    let ended = false, led = false;
     const open = () => {
       if (ended) return;
       ended = true;
@@ -1144,12 +1181,13 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       entry.give?.(false, at);
     };
     /* A tap anywhere: the camera and she arrive, the next scene stands (`legSkip`, below). */
-    legSkip.current = () => { mapRef.current?.skip(); open(); };
+    legSkip.current = () => { if (!led) { led = true; mapRef.current?.lead(story, next.id); } mapRef.current?.skip(); open(); };
     entry.give(true, mapRef.current?.walkerSpot(story) ?? null, () => {
       if (ended) return;
       setWalking(true);
       later(() => {
         if (ended) return;
+        led = true;
         const ms = mapRef.current?.lead(story, next.id) ?? 0;
         later(open, Math.min(TRAVEL_MS, Math.max(0, ms)));
       }, !light || timing.soft || timing.out === 0 ? 0 : LIGHT_MS);
@@ -1196,7 +1234,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     her.current = null;
     if (running === null) {
       openFrom.current = null;
-      if (last?.kind === 'lab') mapRef.current?.open('lab', last.id, true);
+      /* Once the history is back from her story's place: else its late step back would take the panel's own step again. */
+      if (last?.kind === 'lab') { const lab = last.id; afterStageBack(() => mapRef.current?.open('lab', lab, true)); }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nur beim Wechsel dessen, was läuft
   }, [running]);
@@ -1311,7 +1350,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     const stamp = Date.now();
     if (kind === 'lab') {
       if (!lib.docs('worksheet').some((d) => d.id === id)) return false;
-      if (how === 'enter' && running === null && labApproach() === 'approach' && motion === 'full') mapRef.current?.approach('lab', id);
+      /* The calm approach (L6): the camera goes close to the building first, the place grows out of it where it lands. */
+      if (how === 'enter' && running === null && labApproach() === 'approach' && motion === 'full') openFrom.current = { at: mapRef.current?.approach('lab', id) ?? null, camera: false };
       into({ kind: 'lab', key: `lab:${id}:${stamp}`, id });
       return true;
     }
@@ -1380,13 +1420,6 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     else if (focus.kind === 'path') showOnMap('section', focus.id);
     else enterRef.current(focus.kind, focus.id, 'enter');
   }, [focusKey, gateOpen]); // eslint-disable-line react-hooks/exhaustive-deps
-  /*
-    2026-12-22 (RUIN ↔ STAGE seam, L6) — THE LABORATORIES' STAGES: how far each building stands, from the learner's tasks
-    (`model/labStage.ts`); MapView passes them to the 3D map. What rose is kept with the learner (never falls back).
-  */
-  const labsIn = useMemo(() => lib.docs('worksheet').map((d) => { const w = readWorksheet(d.id, d.data); return { id: d.id, tasks: w.phases.flatMap((ph) => ph.tasks.map((tk) => ({ id: tk.id }))) }; }), [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
-  const labStages = useMemo(() => (learner === null || labsIn.length === 0 ? null : labStagesFor({ labs: labsIn, position: (k) => progress?.positions.get(k), values: progress?.values })), [labsIn, progress, learner]);
-  const labWrite = labStages === null ? '' : JSON.stringify(labStages.write);
   /*
     2026-12-22 (C.6/C.8, coordinator) — A HIGHER STAGE REACHES THE MAP ONLY WHEN THE LEARNER LOOKS AT IT AGAIN: while the bench (or any
     run, a detour, the result slide) covers the map, it keeps the stages it showed; back on the map the new ones are handed over, so
@@ -1583,6 +1616,12 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
             parts={me !== null && parts.canPick ? { now: parts.label, onPick: () => askParts(lib.libraryId) } : null}
             mapCheck={following || onPick !== null || !writes ? null : { on: mapCheck, toggle: () => setMapCheck((x) => !x) }} />
           {learner !== null && rewards !== null && <RewardBoard learner={learner} rules={rewards} rename={rename} shape="strip" hidden={compact ? POINTS_HIDDEN_SMALL : POINTS_HIDDEN} live={false} hold={held} />}
+          {/* 2026-12-23 (STORY) — in the menu's row: over the map at its top left it stood under the menu's chip of the full screen. */}
+          {replayUntil > 0 && lastPlay.current !== null && (
+            <button type="button" className="cg-wm-replay" onClick={() => mapRef.current?.replay()} data-world-replay="">
+              <svg viewBox="-8 -8 16 16" aria-hidden><path d="M5.2,-2.6 A6,6 0 1 0 6,1.4 M5.2,-2.6 L1.6,-3.2 M5.2,-2.6 L5.8,0.8" /></svg>{MW.replay}
+            </button>
+          )}
         </div>
         {mm.overlay}
         </div>
@@ -1653,11 +1692,6 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
               {gapsNow.checked.size === 0 ? SC.gapsFirst : gapsNow.gaps.size === 0 ? SC.gapsNone : null}
               {fillGaps !== null && <button type="button" className="wk-btn is-small" onClick={fillGaps} data-world-fill="">{SC.fill}</button>}
             </div>
-          )}
-          {replayUntil > 0 && lastPlay.current !== null && (
-            <button type="button" className="cg-wm-replay" onClick={() => mapRef.current?.replay()} data-world-replay="">
-              <svg viewBox="-8 -8 16 16" aria-hidden><path d="M5.2,-2.6 A6,6 0 1 0 6,1.4 M5.2,-2.6 L1.6,-3.2 M5.2,-2.6 L5.8,0.8" /></svg>{MW.replay}
-            </button>
           )}
         </div>
         <div className="cg-wm-sliders">

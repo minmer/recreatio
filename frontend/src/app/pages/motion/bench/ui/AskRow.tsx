@@ -163,8 +163,8 @@ function NumberBody({ bench, tool, ask, view }: { readonly bench: BenchControlle
   };
   const within = (v: number | null): v is number => v !== null && (min === null || v >= min) && (max === null || v <= max);
   /* the calculator beside the field: what it hands over is written here; Enter in its answer slot sets the value (the field's text
-   *  carries its unit, so the calculator is given none to write after it). Its action says what this row says, "Set" — read by the
-   *  calculator once its answer slot takes a word for its action (`submitLabel`, asked of package CALC); until then it says its own. */
+   *  carries its unit, so the calculator is given none to write after it). Its action says what this row says, "Set" (`submitLabel`
+   *  of the calculator's answer slot, package CALC). */
   const field = {
     key: askFieldKey(tool, ask), name: ask.label === '' ? tool.label : ask.label, asks: true, lang: t.lang, text, setText: put, locked: false,
     submit: () => { const v = readNumber(textNow.current, unit); if (within(v)) bench.answer(v); },

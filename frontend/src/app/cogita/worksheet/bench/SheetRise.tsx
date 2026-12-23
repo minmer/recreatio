@@ -39,6 +39,7 @@ import type { RunCtx } from '../run/TaskRun';
 import { itemLog, type ItemLog } from '../run/taskRunModel';
 import type { HelpStep } from './benchSheet';
 import { taskQuestions } from './benchSheet';
+import { RiseFrame } from './RiseFrame';
 import { numbersIn } from './sheetCheck';
 
 export type Rise =
@@ -53,20 +54,6 @@ export type Rise =
   | { readonly kind: 'method'; readonly id: string }
   | { readonly kind: 'notebook' }
   | { readonly kind: 'result' };
-
-/** The frame of what rises: a title, Close, a body that scrolls by itself. */
-function RiseFrame({ title, onClose, what, children }: { readonly title: string; readonly onClose: () => void; readonly what: string; readonly children: ReactNode }) {
-  const t = useT();
-  return (
-    <section className="wsb-rise" aria-label={title} data-wsb-rise={what}>
-      <div className="wsb-rise-head">
-        <span className="wsb-rise-title">{title}</span>
-        <button type="button" className="bn-icon" onClick={onClose} aria-label={t('cogitaWorksheet.bench.close')} title={t('cogitaWorksheet.bench.close')} data-wsb-rise-close=""><Icon name="down" /></button>
-      </div>
-      <div className="wsb-rise-body">{children}</div>
-    </section>
-  );
-}
 
 type QuestionItem = ReturnType<typeof taskQuestions>['asked'][number];
 
@@ -94,12 +81,12 @@ function QuestionsRise({ ctx, task, onAnswer, onClose }: { readonly ctx: RunCtx;
   const n = now === null ? asked.length : asked.indexOf(now) + 1;
   const via = contextVia('worksheet', ctx.whole.ws.id);
   return (
-    <RiseFrame title={t('cogitaWorksheet.bench.questions', { n, count: asked.length })} onClose={onClose} what="questions">
-      {asked.length > 1 && (
-        <ol className="ws-dots" aria-hidden="true">
+    <RiseFrame title={t('cogitaWorksheet.bench.questions', { n, count: asked.length })} onClose={onClose} what="questions"
+      head={asked.length > 1 && (
+        <ol className={`ws-dots ws-purpose-${task.phase?.purpose ?? 'core'}`} aria-hidden="true">
           {asked.map((c) => { const l = log.get(c.key); return <li key={c.key} className={l === undefined ? (c === now ? 'is-now' : '') : l.last === 'wrong' ? 'is-wrong' : 'is-right'} />; })}
         </ol>
-      )}
+      )}>
       {now === null || now.card == null
         ? <p className="ws-finished" role="status" data-wsb-questions-done="">{t('cogitaWorksheet.bench.questionsDone')}</p>
         : (
@@ -117,14 +104,12 @@ function WriteRise({ text, done, onSave, onClose }: { readonly text: string; rea
   const t = useT();
   const [value, setValue] = useState(text);
   return (
-    <RiseFrame title={t('cogitaWorksheet.bench.write')} onClose={onClose} what="write">
+    <RiseFrame title={t('cogitaWorksheet.bench.write')} onClose={onClose} what="write"
+      foot={<button type="button" className="wk-btn" disabled={value.trim() === ''} onClick={() => onSave(value)} data-wsb-write-save="">{done ? t('cogitaWorksheet.bench.saveAgain') : t('cogitaWorksheet.bench.save')}</button>}>
       <label className="wsb-field">
         <span className="cg-muted">{t('cogitaWorksheet.bench.writeSays')}</span>
         <textarea className="wk-input wsb-write" rows={4} value={value} onChange={(e) => setValue(e.target.value)} data-wsb-write="" />
       </label>
-      <div className="wsb-actions">
-        <button type="button" className="wk-btn" disabled={value.trim() === ''} onClick={() => onSave(value)} data-wsb-write-save="">{done ? t('cogitaWorksheet.bench.saveAgain') : t('cogitaWorksheet.bench.save')}</button>
-      </div>
     </RiseFrame>
   );
 }
@@ -136,12 +121,10 @@ function ReadRise({ ctx, task, done, onRead, onClose }: { readonly ctx: RunCtx; 
   const avail = resourceAvailability(ws, ctx.state.done);
   const texts = task.items.filter((c): c is Extract<typeof c, { kind: 'text' }> => c.kind === 'text' && c.text !== '');
   return (
-    <RiseFrame title={t('cogitaWorksheet.bench.read')} onClose={onClose} what="read">
+    <RiseFrame title={t('cogitaWorksheet.bench.read')} onClose={onClose} what="read"
+      foot={done ? <p className="ws-finished" role="status">{t('cogitaWorksheet.bench.done')}</p>
+        : <button type="button" className="wk-btn" onClick={onRead} data-wsb-read-done="">{t('cogitaWorksheet.bench.readDone')}</button>}>
       {texts.map((c) => <div key={c.key} className="wsp-text"><WsMarkup text={withFindings(c.text, ctx.whole, ctx.state, '…')} ws={ws} avail={avail} /></div>)}
-      <div className="wsb-actions">
-        {done ? <p className="ws-finished" role="status">{t('cogitaWorksheet.bench.done')}</p>
-          : <button type="button" className="wk-btn" onClick={onRead} data-wsb-read-done="">{t('cogitaWorksheet.bench.readDone')}</button>}
-      </div>
     </RiseFrame>
   );
 }
@@ -155,8 +138,16 @@ function SaidRise({ message, cards, done, stuck, next, onPlace, onClose }: {
   readonly next: (() => void) | null; readonly onPlace: (() => void) | null; readonly onClose: () => void;
 }) {
   const t = useT();
+  const place = !done && stuck && onPlace !== null;
+  const go = done && next !== null;
   return (
-    <RiseFrame title={done ? t('cogitaWorksheet.bench.doneTitle') : t('cogitaWorksheet.bench.checked')} onClose={onClose} what="said">
+    <RiseFrame title={done ? t('cogitaWorksheet.bench.doneTitle') : t('cogitaWorksheet.bench.checked')} onClose={onClose} what="said"
+      foot={(place || go) && (
+        <>
+          {place && <button type="button" className="wk-link-btn" onClick={onPlace} data-wsb-offer-place="">{t('cogitaWorksheet.bench.offerPlace')}</button>}
+          {go && <button type="button" className="wk-btn" onClick={next} data-wsb-next="">{t('cogitaWorksheet.bench.nextTask')}</button>}
+        </>
+      )}>
       <div className="wsb-said" role="status" data-wsb-said={done ? 'done' : 'open'}>
         {message !== null && message.rightText !== '' && <p className="wsb-said-right">{message.rightText}</p>}
         {message !== null && message.main !== '' && <p className="wsb-said-main">{message.main}</p>}
@@ -172,10 +163,6 @@ function SaidRise({ message, cards, done, stuck, next, onPlace, onClose }: {
           </ul>
         )}
         {done && <p className="ws-finished">{t('cogitaWorksheet.bench.done')}</p>}
-      </div>
-      <div className="wsb-actions">
-        {!done && stuck && onPlace !== null && <button type="button" className="wk-link-btn" onClick={onPlace} data-wsb-offer-place="">{t('cogitaWorksheet.bench.offerPlace')}</button>}
-        {done && next !== null && <button type="button" className="wk-btn" onClick={next} data-wsb-next="">{t('cogitaWorksheet.bench.nextTask')}</button>}
       </div>
     </RiseFrame>
   );
@@ -281,7 +268,8 @@ export function SheetRise(p: SheetRiseProps) {
   switch (rise.kind) {
     case 'intro':
       return (
-        <RiseFrame title={ws.name} onClose={onClose} what="intro">
+        <RiseFrame title={ws.name} onClose={onClose} what="intro"
+          foot={<button type="button" className="wk-btn" onClick={onClose} data-wsb-start="">{t('cogitaWorksheet.bench.start')}</button>}>
           <BriefView ws={ws} />
           {p.requires.length > 0 && (
             <section className="wsb-requires" data-wsb-requires={p.requires.length}>
@@ -290,7 +278,6 @@ export function SheetRise(p: SheetRiseProps) {
               <p className="cg-muted">{t('cogitaWorksheet.bench.requiresSays')}</p>
             </section>
           )}
-          <div className="wsb-actions"><button type="button" className="wk-btn" onClick={onClose} data-wsb-start="">{t('cogitaWorksheet.bench.start')}</button></div>
         </RiseFrame>
       );
     case 'questions':
@@ -338,9 +325,9 @@ export function SheetRise(p: SheetRiseProps) {
       );
     case 'result':
       return (
-        <RiseFrame title={t('cogitaWorksheet.bench.result')} onClose={onClose} what="result">
+        <RiseFrame title={t('cogitaWorksheet.bench.result')} onClose={onClose} what="result"
+          foot={p.leave !== null && <button type="button" className="wk-btn wk-btn-line" onClick={p.leave} data-wsb-leave="">{t('cogitaWorksheet.bench.leave')}</button>}>
           <DeliverableView ctx={ctx} />
-          {p.leave !== null && <div className="wsb-actions"><button type="button" className="wk-btn wk-btn-line" onClick={p.leave} data-wsb-leave="">{t('cogitaWorksheet.bench.leave')}</button></div>}
         </RiseFrame>
       );
   }

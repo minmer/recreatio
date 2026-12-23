@@ -16,11 +16,12 @@
  * </code>
  */
 
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { DndContext, DragOverlay, useDraggable } from '@dnd-kit/core';
 
 import { useT } from '../../core/i18n';
+import { stageDockSlot, stageEntries, subscribeStage } from '../../ui/stage/stageStore';
 import type { Learner } from '../learn';
 import { CalcIcon, useCalcDragEvents, useCalcHub, useCalcSensors } from './calcBits';
 import { calcHub, type CalcDropHandler, type CalcFieldReg } from './calcHub';
@@ -94,11 +95,17 @@ export function CalcKeeper({ learner, who, shown = false, children }: { learner:
 
 /* -- the dock: drawn once ------------------------------------------------------------------------------------------------------- */
 
-/** The registrant that draws the dock does so here (into the stage's slot, else at the end of the page). */
+/**
+ * The registrant that draws the dock does so here: at the end of the page — or, 2026-12-23 (W15), while a stage is open and no host
+ * gave it a slot (a worksheet, an episode, a contest or a class opened full screen from a page module), in the stage's own dock below
+ * every place, so the stage never covers it.
+ */
 function DockHere({ id }: { id: string }) {
   const v = useCalcHub();
+  const staged = useSyncExternalStore(subscribeStage, stageEntries, stageEntries).length > 0;
   if (v.owner !== id) return null;
-  return createPortal(<CalcDock />, document.body);
+  const slot = staged ? stageDockSlot() : null;
+  return slot === null ? createPortal(<CalcDock />, document.body) : createPortal(<div className="calc-slot" data-calc-slot=""><CalcDock inSlot /></div>, slot);
 }
 
 /** W15 — the stage's fixed place for what belongs to the learner: while it is there, the calculator is drawn in it. */
@@ -151,6 +158,45 @@ export interface CalcField {
   readonly linked: number | null;
 }
 
+/** The nearest ancestor that scrolls (a place's body on the stage), else null (the page itself). */
+function scrollerOf(el: Element): HTMLElement | null {
+  for (let e = el.parentElement; e !== null && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+    if (/(auto|scroll|overlay)/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1) return e;
+  }
+  return null;
+}
+
+/**
+ * 2026-12-23 (Z6, seen in the running app) — a field just checked while the calculator is open: its card's "Next" (`data-card-next`)
+ * and verdict (`data-verdict`) are brought into what can be seen — above the strip lying over the page's bottom (a run in a page), or
+ * into the place's body that shrank above the strip (a place of the stage). The "Next" first: it never goes under the bar held at the
+ * top; the verdict comes as far as there is room.
+ */
+function revealChecked(el: Element | null): void {
+  if (el === null) return;
+  const card = el.closest('[data-card]') ?? el.parentElement ?? el;
+  const shown = [card.querySelector('[data-card-next]'), card.querySelector('[data-verdict]')].flatMap((e) => (e === null ? [] : [e.getBoundingClientRect()]));
+  if (shown.length === 0) return;
+  const gap = 8;
+  const doc = document.documentElement;
+  const box = scrollerOf(card);
+  let floor: number, ceil: number;
+  if (box === null) {
+    const dock = doc.hasAttribute('data-calc-open') ? Number.parseFloat(getComputedStyle(doc).getPropertyValue('--calc-dock-h')) || 0 : 0;
+    const bar = document.querySelector('.wk-bar')?.getBoundingClientRect();
+    floor = window.innerHeight - dock - gap;
+    ceil = (bar !== undefined && bar.top <= 1 ? bar.bottom : 0) + gap;
+  } else {
+    const r = box.getBoundingClientRect();
+    floor = Math.min(r.bottom, window.innerHeight) - gap;
+    ceil = Math.max(r.top, 0) + gap;
+  }
+  const low = Math.max(...shown.map((r) => r.bottom));
+  const high = Math.min(...shown.map((r) => r.top));
+  const by = Math.min(low - floor, Math.max(0, high - ceil));
+  if (by > 0) (box ?? window).scrollBy({ top: by });
+}
+
 /** The button with the dock beside it (drawn by whichever registrant owns it now). */
 function withDock(button: ReactNode, id: string): ReactNode {
   return (
@@ -187,6 +233,16 @@ export function useCalcField(o: CalcFieldOptions): CalcField {
   const cut = useCallback(() => calcHub.cut(id), [id]);
   const shown = on && o.button !== false;
   const openNow = v.open && v.active?.id === id;
+  /* 2026-12-23 (Z6) — checked with the calculator open: the verdict and "Next" are brought into view above it (never under it) */
+  const wasLocked = useRef(o.locked);
+  const dockOpen = v.open;
+  useEffect(() => {
+    const was = wasLocked.current;
+    wasLocked.current = o.locked;
+    if (!on || was || !o.locked || !dockOpen) return undefined;
+    const timer = window.setTimeout(() => revealChecked(document.querySelector(`[data-field="${CSS.escape(id)}"]`)), 120);
+    return () => window.clearTimeout(timer);
+  }, [o.locked]); // eslint-disable-line react-hooks/exhaustive-deps -- only when it turns checked
   const button = shown ? (
     <button type="button" className={`calc-open${openNow ? ' is-on' : ''}`} data-calc-open="" aria-pressed={openNow}
       title={t('calculator.open')} aria-label={t('calculator.open')}

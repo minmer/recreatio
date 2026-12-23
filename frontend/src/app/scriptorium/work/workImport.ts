@@ -16,8 +16,23 @@ import { WorkspaceError } from '../../core/session';
 import { saveImport } from '../../library/importSave';
 import { kindOf } from '../../library/libraryKinds';
 import { saveTogether, type LibraryStore } from '../../library/libraryStore';
-import { importLogs, type ScriptoriumImportPlan } from '../scriptoriumJson';
+import { importLogs, planUndoItems, type ScriptoriumImportPlan } from '../scriptoriumJson';
+import { newImportId } from '../importFix';
+import { trashEntriesFor } from '../trash';
 import type { CombinedPlan } from './combinedImport';
+
+/**
+ * 2026-12-23 — WHAT AN IMPORT WRITES BESIDES ITS ENTRIES: a trash entry for everything it removes (its files stay with it,
+ * `keepFiles`), and its records with the old values, so the whole import can be undone (`importUndo.ts`).
+ */
+function sideEntries(store: LibraryStore, planned: ScriptoriumImportPlan) {
+  const at = new Date().toISOString();
+  const importId = newImportId();
+  const trash = trashEntriesFor({ get: (id) => store.get(id), filesOf: (id) => store.filesOf(id), title: (e) => store.title(e) }, planned.remove, { at, importId, mergedInto: planned.mergedInto });
+  const items = planUndoItems(planned, (id) => store.get(id), trash.trashOf);
+  const logs = importLogs(planned.changes, at, { importId, items });
+  return { trash: trash.inputs, trashOf: trash.trashOf, logs };
+}
 
 export async function runScriptoriumImport(store: LibraryStore, planned: ScriptoriumImportPlan | CombinedPlan, stage: (what: string) => void): Promise<{ lines: string[]; warnings: string[] }> {
   const combined = planned as CombinedPlan;
@@ -30,15 +45,15 @@ export async function runScriptoriumImport(store: LibraryStore, planned: Scripto
   /* Der Teil des Skryptorium — mit seinem Protokoll — als Teil desselben Zapis. */
   const scriptoriumLines = [...(combined.scriptoriumLines ?? planned.lines)];
   const drafts = planned.drafts.map((draft) => ({ id: draft.id, kind: draft.kind, ...(draft.key === undefined ? {} : { key: draft.key }), data: draft.data }));
-  const logs = importLogs(planned.changes, new Date().toISOString());
+  const side = sideEntries(store, planned);
   const scriptoriumPart: AlsoSave = {
     store,
-    prepare: (progress) => store.prepareSave([...drafts, ...logs], planned.remove, progress),
+    prepare: (progress) => store.prepareSave([...drafts, ...side.trash, ...side.logs], planned.remove, progress, { keepFiles: true }),
     lines: [
       t('workImport.scriptoriumSaved'),
       t('scriptorium.view.json.saved', { n: drafts.length, total: drafts.length }),
       ...scriptoriumLines,
-      ...(planned.remove.length > 0 ? [t('scriptorium.view.json.removed', { count: planned.remove.length })] : [])
+      ...(planned.remove.length > 0 ? [t('scriptorium.view.json.removed', { count: planned.remove.length }), t('scriptoriumFix.line.inTrash')] : [])
     ]
   };
   const followParts: AlsoSave[] = follows.map((f) => ({
@@ -81,20 +96,18 @@ export async function runScriptoriumImport(store: LibraryStore, planned: Scripto
 async function saveScriptorium(store: LibraryStore, planned: ScriptoriumImportPlan, stage: (what: string) => void): Promise<{ lines: string[]; warnings: string[] }> {
   const warnings = [...planned.warnings];
   const inputs = planned.drafts.map((draft) => ({ id: draft.id, kind: draft.kind, ...(draft.key === undefined ? {} : { key: draft.key }), data: draft.data }));
-  const result = await saveImport(store, inputs, stage, (n, total) => t('scriptorium.view.json.saving', { n, total }), planned.remove);
+  /* 2026-12-23 — the trash entries and the records (with the old values) in the SAME save: removed is never lost, and undoable. */
+  const side = sideEntries(store, planned);
+  const result = await saveImport(store, [...inputs, ...side.trash, ...side.logs], stage, (n, total) => t('scriptorium.view.json.saving', { n, total }), planned.remove, { keepFiles: true, trashOf: side.trashOf });
   warnings.push(...result.warnings);
   for (const miss of result.failed) {
     const draft = planned.drafts.find((d) => d.id === miss.id);
-    warnings.push(t('scriptorium.view.json.saveWarning', { kind: kindOf(draft?.kind ?? '')?.label ?? '', name: String(draft?.data.title ?? draft?.data.name ?? draft?.key ?? ''), reason: miss.error }));
+    if (draft === undefined) { warnings.push(t('scriptorium.view.json.logFailed')); continue; }
+    warnings.push(t('scriptorium.view.json.saveWarning', { kind: kindOf(draft.kind)?.label ?? '', name: String(draft.data.title ?? draft.data.name ?? draft.key ?? ''), reason: miss.error }));
   }
-  /* Das Protokoll — nur, was wirklich gespeichert (oder gelöscht) wurde. */
-  const failed = new Set(result.failed.map((f) => f.id));
-  const logs = importLogs(planned.changes.filter((c) => !failed.has(c.id) && (c.change !== 'removed' || result.removed.includes(c.id))), new Date().toISOString());
-  if (logs.length > 0) {
-    try { await store.saveAll(logs); } catch { warnings.push(t('scriptorium.view.json.logFailed')); }
-  }
-  const lines = [t('scriptorium.view.json.saved', { n: result.done, total: planned.drafts.length }), ...planned.lines];
-  if (result.removed.length > 0) lines.push(t('scriptorium.view.json.removed', { count: result.removed.length }));
+  const failedDrafts = result.failed.filter((f) => planned.drafts.some((d) => d.id === f.id)).length;
+  const lines = [t('scriptorium.view.json.saved', { n: planned.drafts.length - failedDrafts, total: planned.drafts.length }), ...planned.lines];
+  if (result.removed.length > 0) lines.push(t('scriptorium.view.json.removed', { count: result.removed.length }), t('scriptoriumFix.line.inTrash'));
   /*
     2026-12-06 — DIE ABSCHRIFT FÜR AI GLEICH NEU (wie nach einem Import in Cogita): sonst wartete sie auf die Ruhe nach dem
     Schreiben — und in einem eben angelegten Skryptorium entstand sie nie (MCP: entries 0, ready false).

@@ -17,6 +17,7 @@ import { itemLinks } from '../../classSession/sessionModel';
 import { sessionWorldOf } from '../../classSession/sessionWorld';
 import type { CogitaLibrary } from '../../store';
 import { readWorkspace } from '../../workspace/workspace';
+import { worldKitSource } from '../../../pages/motion/bench/worldKits';
 import { worldTags } from '../wmTags';
 import type { Lines, World } from '../wmTypes';
 import { rgInputOf, type RgMap } from './rgBuild';
@@ -63,7 +64,9 @@ export function layerDataOf(lib: CogitaLibrary, world: World, lines: Lines, card
   };
   const docName = new Map<string, string>();
   const episodes = lib.docs('episode').flatMap((d) => { try { const ep = episodeIn(readEpisode(d.id, d.data), tower); docName.set(ep.id, ep.name); return [ep]; } catch { return []; } });
-  const labs = lib.docs('worksheet').flatMap((d) => { try { const lb = labIn(readWorkspace(d.id, d.data), tower); docName.set(lb.id, lb.name); return [lb]; } catch { return []; } });
+  /* 2026-12-23 (WORKSHEET's seam) — a worksheet that uses a kit of the world is written out with the world's kits (its tasks, its towers). */
+  const kits = worldKitSource(lib.docs('kit').map((d) => ({ id: d.id, data: d.data as Record<string, unknown> })));
+  const labs = lib.docs('worksheet').flatMap((d) => { try { const lb = labIn(readWorkspace(d.id, d.data, kits), tower); docName.set(lb.id, lb.name); return [lb]; } catch { return []; } });
   const leadBy = new Map<string, string>();
   const lessons = lib.docs('classsession').flatMap((d) => {
     try {

@@ -8,6 +8,7 @@
  *                   attackable, fading, fortress, self-rating — and the learner values `rankStep` wants stored (`write`)
  *   fortressStates  the fortress views of the labs and the state of the region each belongs to (the lowest region holding all
  *                   its towers)
+ *   labRegionStates 2026-12-23 — the same regions from the laboratories' stages: 'solved' when all of a region stand finished (C.8)
  *   groupCards      group → its cards (variants), for the attack's questions
  * </code>
  */
@@ -19,6 +20,7 @@ import {
   ROOT, type AnswerIn, type FortressIn, type FortressState, type FortressView, type ModelOptions, type ModelState, type ModelWorld,
   type Rank, type RankReading, type RankSettings, type RankView, type SelfRating
 } from '../model';
+import { LAB_STAGES } from '../model/labStage';
 
 /* -- Keeping the state current -------------------------------------------------------------------------------------------------- */
 
@@ -102,6 +104,28 @@ export function fortressStates(world: ModelWorld, state: ModelState, labs: reado
     byRegion.set(k, views[i]!.solved && was !== 'open' ? 'solved' : 'open');
   });
   return { views, byRegion };
+}
+
+/** 2026-12-23 (order C.8) — a laboratory as the ranks read it: the towers it needs and the stage it stands at (kept: never lower). */
+export interface LabRegionIn {
+  readonly id: string;
+  readonly needs: readonly string[];
+  readonly stage: number;
+}
+
+/**
+ * 2026-12-23 (order C.8: "the rank Meister still asks that the laboratories of the region are finished") — the state of every region
+ * that has laboratories, for `readRank`: 'solved' when each of them stands finished (stage 10), else 'open'; a region without one is
+ * absent ('none': Meister needs none there). A laboratory belongs to the lowest region holding every tower it needs, as a fortress
+ * did. The stage never falls back, so a finished laboratory never takes Meister away again.
+ */
+export function labRegionStates(world: ModelWorld, labs: readonly LabRegionIn[]): ReadonlyMap<string, FortressState> {
+  const byRegion = new Map<string, FortressState>();
+  for (const lab of labs) {
+    const k = fortressRegion(world, { id: lab.id, needs: lab.needs, tasks: [] });
+    byRegion.set(k, lab.stage >= LAB_STAGES && byRegion.get(k) !== 'open' ? 'solved' : 'open');
+  }
+  return byRegion;
 }
 
 /* -- Regions --------------------------------------------------------------------------------------------------------------------- */

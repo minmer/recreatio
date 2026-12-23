@@ -222,82 +222,8 @@
 .sc-scope .is-5 { --sc-line: var(--vz-5); }
 .sc-scope .is-6 { --sc-line: var(--vz-6); }
 
-/* -- 2026-12-21 (A1) — THE WORKBENCH (SceneBench.tsx): three columns from 880 px on; below, the scene on top and one sheet -------- */
-.sc-bench { display: grid; gap: var(--wk-space-3); min-width: 0; text-align: start; }
-.sc-bench-mid { display: grid; gap: var(--wk-space-3); align-content: start; min-width: 0; }
-.sc-bench-right { display: grid; gap: var(--wk-space-3); align-content: start; min-width: 0; }
-.sc-bench-parts:empty, .sc-bench-inspect:empty { display: none; }
-.sc-bench .sc-bench-parts[hidden], .sc-bench .sc-bench-goal[hidden], .sc-bench .sc-bench-note[hidden], .sc-bench .sc-bench-steps[hidden], .sc-bench .sc-bench-inspect[hidden] { display: none; }
-.sc-bench.is-wide { grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr) minmax(15rem, 21rem); grid-template-areas: "parts mid right"; align-items: start; }
-.sc-bench.is-wide.no-parts { grid-template-columns: minmax(0, 1fr) minmax(15rem, 21rem); grid-template-areas: "mid right"; }
-.sc-bench.is-wide > .sc-bench-mid { grid-area: mid; }
-.sc-bench.is-wide > .sc-bench-side { display: contents; }
-.sc-bench.is-wide .sc-bench-parts { grid-area: parts; position: sticky; top: var(--wk-space-2); max-height: calc(100dvh - 2 * var(--wk-space-2)); overflow-y: auto; }
-.sc-bench.is-wide .sc-bench-right { grid-area: right; position: sticky; top: var(--wk-space-2); max-height: calc(100dvh - 2 * var(--wk-space-2)); overflow-y: auto; }
-/* a tablet upright: two columns — the object, and beside it the box over the goal and the notebook */
-.sc-bench.is-wide.is-slim { grid-template-columns: minmax(0, 1fr) minmax(14rem, 17rem); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "mid parts" "mid right"; }
-.sc-bench.is-wide.is-slim.no-parts { grid-template-areas: "mid right" "mid right"; }
-.sc-bench.is-wide.is-slim :is(.sc-bench-parts, .sc-bench-right) { position: static; max-height: none; }
-.sc-bench.is-wide .sc-bench-parts .sc-card-row { flex-direction: column; align-items: stretch; }
-.sc-bench.is-wide .sc-bench-parts .sc-part { width: 100%; }
-.sc-bench.is-wide .sc-bench-parts .sc-part > .sc-card-btn { flex: 1 1 auto; justify-content: flex-start; text-align: start; }
-/* the phone upright: the object fills the screen above the sheet (peek / half / full) — the sheet takes room, it never lies over the object */
-.sc-bench.is-phone, .sc-bench.is-land { height: 100dvh; overflow: hidden; }
-.sc-bench.is-phone:not(.is-land) { display: flex; flex-direction: column; gap: 0; }
-.sc-bench.is-phone > .sc-bench-mid { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: block; }
-.sc-bench.is-phone:not(.is-land) > .sc-bench-side {
-  flex: none; height: var(--sc-sheet-h, 50dvh); display: flex; flex-direction: column; min-height: 0;
-  border: 1px solid var(--wk-line-strong); border-bottom: 0; border-radius: var(--wk-radius-lg) var(--wk-radius-lg) 0 0; background: var(--wk-surface); box-shadow: var(--wk-shadow-pop);
-  transition: height 180ms ease;
-}
-@media (prefers-reduced-motion: reduce) { .sc-bench.is-phone > .sc-bench-side { transition: none; } }
-.sc-bench.is-phone .sc-insp-plot > span { display: none; }
-/* the bench of a phone goes from edge to edge (only where the window itself is that small, so the measured layout never flips) */
-@media (max-width: 44.94em), (max-height: 32.44em) and (max-width: 62.44em) {
-  .sc-bench.is-phone { margin-inline: calc(50% - 50vw); }
-  .sc-bench.is-phone .sc-bench-mid .cg-face { padding-inline: 0; border-inline: 0; border-radius: 0; }
-}
-/* the phone on its side: the object left, the tabs in a column on the right */
-.sc-bench.is-land { display: grid; grid-template-columns: minmax(0, 1fr) 18.75rem; grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "mid side" "thumb side"; gap: 0; }
-.sc-bench.is-land > .sc-bench-mid { grid-area: mid; }
-.sc-bench.is-land > .sc-bench-thumb { grid-area: thumb; }
-.sc-bench.is-land > .sc-bench-side { grid-area: side; display: flex; flex-direction: column; min-height: 0; border-inline-start: 1px solid var(--wk-line-strong); background: var(--wk-surface); }
-.sc-bench.is-phone .lv.is-benched .lv-stage { display: block; width: 100%; height: var(--sc-obj-h, 60dvh); max-height: none; background: var(--wk-surface); touch-action: none; }
-/* answered: the scene smaller, the verdict and what comes next under it — and the finger scrolls */
-.sc-bench.is-phone.is-done .lv.is-benched .lv-stage { height: calc(var(--sc-obj-h, 60dvh) * 0.45); touch-action: pan-y; }
-.sc-bench.is-phone .lv.is-benched { max-width: none; margin: 0; }
-.sc-bench-top { flex: none; padding: 0 var(--wk-space-3); touch-action: none; cursor: grab; user-select: none; }
-.sc-bench.is-land .sc-bench-top { cursor: default; padding-top: var(--wk-space-1); }
-.sc-bench-grip { display: block; width: 2.5rem; height: 0.25rem; margin: var(--wk-space-2) auto var(--wk-space-1); border-radius: var(--wk-radius-pill); background: var(--wk-line-strong); }
-.sc-bench-peek { display: flex; align-items: center; gap: var(--wk-space-2); min-height: 1.75rem; font-size: var(--wk-text-sm); color: var(--wk-ink-2); overflow: hidden; }
-.sc-bench-count { flex: none; padding: 0 var(--wk-space-2); border-radius: var(--wk-radius-pill); background: var(--wk-sunk); color: var(--wk-ink); font-weight: 700; font-variant-numeric: tabular-nums; }
-.sc-bench-count.is-done { background: color-mix(in srgb, var(--wk-ok) 20%, var(--wk-surface)); }
-.sc-bench-peek .sc-thumb-check { flex: none; margin-inline-start: auto; }
-.sc-bench-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sc-bench.is-snap-peek .sc-bench-handles { display: none; }
-.sc-bench-body { min-width: 0; }
-.sc-bench.is-phone .sc-bench-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: var(--wk-space-2); align-content: start; padding: var(--wk-space-2) var(--wk-space-3) calc(var(--wk-space-3) + env(safe-area-inset-bottom, 0px)); }
-.sc-bench .sc-bench-body[hidden] { display: none; }
-.sc-bench.is-wide .sc-bench-body { display: contents; }
-.sc-bench-steps { display: grid; gap: var(--wk-space-2); }
-.sc-bench-panel:empty { display: none; }
-.sc-bench-handles { position: sticky; top: 0; z-index: 1; display: flex; gap: 2px; padding: var(--wk-space-1) 0; background: var(--wk-surface); border-bottom: 1px solid var(--wk-line); }
-.sc-bench-handle {
-  flex: 1 1 0; min-width: 0; min-height: 2.75rem; padding: 0 var(--wk-space-2); border: 0; border-radius: var(--wk-radius); background: none;
-  color: var(--wk-ink-2); font: inherit; font-size: var(--wk-text-sm); font-weight: 600; cursor: pointer;
-}
-.sc-bench-handle:hover { color: var(--wk-ink); background: var(--wk-sunk); }
-.sc-bench-handle:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--wk-ring); }
-.sc-bench-handle[aria-selected='true'] { color: var(--wk-ink); background: var(--wk-accent-soft); }
-/* on a bench the check stands in the thumb bar */
-.sc-bench .cg-live > .wk-actions { display: none; }
-
 /* -- the thumb bar: undo, redo, the mode, run/pause, fit, check — every target at least 44 px -- */
 .sc-thumb { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1) var(--wk-space-2); margin-bottom: var(--wk-space-2); }
-.sc-bench-thumb { flex: none; min-width: 0; }
-.sc-bench .lv-panel .lv-tool-group { display: none; }
-.sc-bench.is-phone .sc-thumb.is-extras { padding: 0; border: 0; flex-wrap: wrap; }
-.sc-bench.is-phone .sc-thumb { flex-wrap: nowrap; overflow-x: auto; justify-content: space-between; gap: var(--wk-space-1); margin: 0; padding: var(--wk-space-1) var(--wk-space-2); background: var(--wk-surface); border-top: 1px solid var(--wk-line); scrollbar-width: none; }
 .sc-thumb-group { display: inline-flex; align-items: center; gap: 2px; flex: none; }
 .sc-thumb-group.is-end { margin-inline-start: auto; }
 .sc-thumb-btn {
@@ -316,20 +242,12 @@
 .sc-thumb-pace { min-height: 2.75rem; max-width: 9rem; padding: 0 var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface); color: var(--wk-ink); font: inherit; font-size: var(--wk-text-sm); }
 .sc-thumb-clock { min-width: 3.5rem; font-size: var(--wk-text-sm); font-variant-numeric: tabular-nums; text-align: end; }
 .sc-thumb-check { min-height: 2.75rem; white-space: nowrap; }
-.sc-bench.is-phone .sc-thumb-words { display: none; }
-
-/* 44 px for every control of a bench, with a finger or a mouse (the × at a part is hit 44 px around) */
-.sc-bench :is(.sc-part-ask, .sc-insp-card, .sc-insp-close) { width: 2.75rem; height: 2.75rem; }
-.sc-bench :is(button:not(.sc-x), select, input:not([type='checkbox'], [type='radio'], [type='range'])) { min-height: 2.75rem; min-width: 2.75rem; }
 
 /* -- zoom on a bench: a port is hit 22 px around however small it is drawn; tiny captions give way to the symbols; the mini map -- */
 .lv.is-benched .sc-port-hit { r: var(--sc-hit-r, 11px); }
-/* moving on a phone: a tap means the part, not the terminal beside it (connecting has its own mode) */
-.sc-bench.is-phone .lv.is-mode-move .sc-port-hit { r: calc(var(--sc-hit-r, 11px) * 0.4); }
 /* the words of a place stand inside it; the words beside the parts are laid out anew (`wordLayout.ts`) */
 .lv.is-benched.is-tiny .sc-place-text { display: none; }
 .lv.is-benched.is-small .sc-place-text { font-size: var(--sc-fs); }
-.sc-bench-ask .cg-prompt { margin: 0; text-align: start; font-size: var(--wk-text-md); }
 .sc-minimap { position: absolute; top: var(--wk-space-2); right: var(--wk-space-2); z-index: 3; width: 6.5rem; padding: 2px; border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-sm); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); cursor: pointer; }
 .sc-minimap[hidden] { display: none; }
 .sc-minimap svg { display: block; width: 100%; height: auto; pointer-events: none; }
@@ -337,7 +255,6 @@
 .sc-loupe { position: absolute; z-index: 6; width: 6rem; height: 6rem; overflow: hidden; border: 2px solid var(--wk-accent); border-radius: var(--wk-radius-pill); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); transform: translate(-50%, calc(-100% - 2.25rem)); pointer-events: none; }
 .sc-loupe[hidden] { display: none; }
 .sc-loupe svg { display: block; width: 100%; height: 100%; }
-.sc-bench .cg-face, .sc-bench .cg-face .cg-answer { max-width: none; }
 
 /* the box of parts: one colour per kind (the chart series in their order), always with its name */
 .sc-box.vz { margin: 0; padding: 0; border: 0; background: none; }

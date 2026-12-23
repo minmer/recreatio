@@ -10,7 +10,7 @@ import type { Card } from '../cardBasics';
 import { takenValue, takeReadable } from '../interactive';
 import type { CardLookup } from '../worksheet/worksheetModel';
 import {
-  DELIVERABLE, deliverableItems, readFindingValue, taskItems, type ContentItem, type Finding, type FindingValue, type Workspace, type WsPhase, type WsTask
+  DELIVERABLE, benchWork, deliverableItems, readFindingValue, taskItems, type ContentItem, type Finding, type FindingValue, type Workspace, type WsPhase, type WsTask
 } from './workspace';
 import { LEVEL_OF, type WorkspaceCode, type WorkspaceProblem } from './workspaceGraph';
 
@@ -181,14 +181,15 @@ export function planProblems(plan: WorkspacePlan): WorkspaceProblem[] {
 export function contentProblems(ws: Workspace, formOf: (ref: string) => string | null, takes: (ref: string, take: string) => boolean = () => true): WorkspaceProblem[] {
   const out: WorkspaceProblem[] = [];
   const add = (code: WorkspaceCode, at: string, ids: readonly string[]) => out.push({ code, level: LEVEL_OF[code], at, ids });
-  const tasks: { id: string; items: readonly ContentItem[]; isTask: boolean }[] = [
-    ...ws.phases.flatMap((p) => p.tasks.map((k) => ({ id: k.id, items: taskItems(ws, k), isTask: true }))),
-    ...(ws.deliverable === null ? [] : [{ id: DELIVERABLE, items: deliverableItems(ws), isTask: false }])
+  const tasks: { id: string; items: readonly ContentItem[]; isTask: boolean; work: boolean }[] = [
+    ...ws.phases.flatMap((p) => p.tasks.map((k) => ({ id: k.id, items: taskItems(ws, k), isTask: true, work: benchWork(k) }))),
+    ...(ws.deliverable === null ? [] : [{ id: DELIVERABLE, items: deliverableItems(ws), isTask: false, work: false }])
   ];
   for (const p of tasks) {
     const gone = p.items.flatMap((c) => (c.kind === 'question' && formOf(c.question) === null && !LEGACY_KEY.test(c.key) ? [c.question] : []));
     if (gone.length > 0) add('workspace.questionMissing', p.id, [...new Set(gone)]);
-    if (ws.extended && p.isTask && p.items.length === 0) add('workspace.taskEmpty', p.id, []);
+    /* 2026-12-23 (WORKSHEET §9.2) — work on the bench is content enough */
+    if (ws.extended && p.isTask && p.items.length === 0 && !p.work) add('workspace.taskEmpty', p.id, []);
   }
   for (const f of ws.findings) {
     const allowed = FORMS_OF[f.type];

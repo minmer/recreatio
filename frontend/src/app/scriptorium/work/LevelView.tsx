@@ -7,7 +7,7 @@
 
 import { useT, type T } from '../../core/i18n';
 import { WorkspaceError } from '../../core/session';
-import { JsonPanel } from '../../ui/JsonPanel';
+import { JsonPanel, type JsonPreview } from '../../ui/JsonPanel';
 import { scriptoriumFormat } from '../format';
 import type { ScriptoriumImportPlan } from '../scriptoriumJson';
 import { runScriptoriumImport } from './workImport';
@@ -40,7 +40,7 @@ export function LevelImport({ ctx, node, summary }: { ctx: WorkCtx; node: WorkNo
         description={format.describe}
         preview={(doc) => {
           const planned = format.plan(doc);
-          return 'error' in planned ? planned : { lines: planned.lines, warnings: planned.warnings };
+          return 'error' in planned ? planned : { lines: planned.lines, warnings: planned.warnings, groups: (planned as { groups?: JsonPreview['groups'] }).groups };
         }}
         importLabel={t('workUi.levels.importButton')}
         onImport={async (doc, stage) => {

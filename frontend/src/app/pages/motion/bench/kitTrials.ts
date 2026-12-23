@@ -164,6 +164,8 @@ export interface ToolTry {
   readonly undo: boolean;
   /** What went wrong, in a sentence ('' when everything worked). */
   readonly why: string;
+  /** 2026-12-23 — not tried: the bench starts empty (a text the learner writes) and nothing on it gives the tool a place yet — no fault. */
+  readonly idle?: true;
 }
 
 /** A choice given in a trial: a word or number as it is; an object (an address inside the object, `{ "point": [x, y] }`) as a place. */
@@ -266,10 +268,14 @@ export function tryTools(kits: ReadKits, objects: readonly BenchObject[]): ToolT
   });
   const mark = firstMark(kits);
   const first = objects.map((o) => o.snapshot());
+  /* a bench that starts empty (a text the learner writes) gives no tool a place: such tools are not tried, never "failed" */
+  const bare = objects.every((o) => everyPlace(o).length === 0);
   const names = reachableTools(kits);
   /* an option may name a tool by its bare id (`markIn`): the lasting name it stands for */
   const lasting = (n: string): string => (tools.has(n) ? n : findNamed(tools, n)?.id ?? n);
-  for (const o of objects) for (const at of everyPlace(o).slice(0, OPTION_PLACES)) for (const n of o.options(at).map(lasting)) if (!names.includes(n)) names.push(n);
+  /* 2026-12-23 — what an object offers but this bench has no tool for is left out, as the bench leaves it out (useBench `props`): a
+     scene offers bench-scene's tools whether or not the world takes that kit — no "no tool is called …" for that. */
+  for (const o of objects) for (const at of everyPlace(o).slice(0, OPTION_PLACES)) for (const n of o.options(at).map(lasting)) if (tools.has(n) && !names.includes(n)) names.push(n);
 
   /* one mark first (the tools on marks need one); it stays for all tries and goes at the end */
   for (const marker of [...names.map((n) => tools.get(n)), ...tools.values()].filter((x): x is ToolSpec => x !== undefined && x.do.length > 0 && 'mark' in x.do[0]! && x.on.length > 0)) {
@@ -305,7 +311,8 @@ export function tryTools(kits: ReadKits, objects: readonly BenchObject[]): ToolT
     return told ?? none;
   };
   const same = (x: Address, y: Address | undefined): boolean => JSON.stringify(x) === JSON.stringify(y);
-  const nowhere = (base: Pick<ToolTry, 'tool' | 'label' | 'places'>): ToolTry => ({ ...base, choices: false, ran: false, undo: true, why: t('benchKits.trial.nowhere') });
+  const nowhere = (base: Pick<ToolTry, 'tool' | 'label' | 'places'>): ToolTry =>
+    (bare ? { ...base, choices: false, ran: false, undo: true, why: '', idle: true } : { ...base, choices: false, ran: false, undo: true, why: t('benchKits.trial.nowhere') });
 
   const out = names.map((name): ToolTry => {
     const tool = tools.get(name);

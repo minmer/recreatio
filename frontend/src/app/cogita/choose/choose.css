@@ -17,7 +17,7 @@
 
 /* -- Auf der Seite (2026-12-13 U: Zeichen statt Sätze) ------------------------------------------------------------------------ */
 .cg-ways { display: grid; gap: var(--wk-space-3); min-width: 0; }
-.cg-ways .cg-sr, .cg-stage-rail .cg-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.cg-ways .cg-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .cg-ways-grid { display: grid; gap: var(--wk-space-2); grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); }
 .cg-ways.is-narrow .cg-ways-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr)); }
 
@@ -273,16 +273,7 @@ html.wk-fullframe-locked .cg-stage { overscroll-behavior: contain; }
 @keyframes cg-stage-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes cg-stage-fade-out { from { opacity: 1; } to { opacity: 0; } }
 
-/* Die Leiste (2026-12-13 U): eine schmale Reihe nur aus Zeichen — ‹ links, ☰ Bildschirm × rechts; kein Text, kein Überlauf. */
-.cg-stage > .cg-stage-rail {
-  display: flex;
-  align-items: center;
-  gap: var(--wk-space-1);
-  min-width: 0;
-  margin: 0;
-  padding: calc(var(--wk-space-1) + env(safe-area-inset-top, 0px)) max(var(--wk-space-2), env(safe-area-inset-right, 0px)) var(--wk-space-1) max(var(--wk-space-2), env(safe-area-inset-left, 0px));
-}
-.cg-stage-gap { flex: 1 1 auto; min-width: 0; }
+/* 2026-12-23 — the stage's own rail is gone: the stage's header is the one header (order C.5); its tools stand in it. */
 .cg-stage-switch { display: inline-flex; }
 .cg-stage-tool {
   display: inline-grid;

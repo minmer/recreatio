@@ -45,6 +45,7 @@ Odpowiedź w m/s z tolerancją 1 % (względną); odpowiedź w km/h, równoważna
   "ref": "@fizyka/q-predkosc", "kinds": ["question"],
   "data": {
     "form": "number",
+    "calculator": true,
     "prompt": "Rowerzysta przejechał {s} m w ciągu {t} s. Jaka była jego średnia prędkość?",
     "params": [{"name": "s", "random": [20, 500], "step": 10}, {"name": "t", "random": [2, 60]}],
     "let": [{"name": "v", "value": "s / t"}],
@@ -131,6 +132,7 @@ Losuj **rozwiązanie**, a z niego licz to, co w treści — wtedy odpowiedź jes
 ```json
 {
   "form": "number",
+  "calculator": false,
   "prompt": "Rozwiąż równanie: ${a}x {znak} {bb} = {c}$",
   "params": [{"name": "x", "random": [-9, 9]}, {"name": "a", "random": [2, 9]}, {"name": "b", "random": [-20, 20]}],
   "let": [{"name": "c", "value": "a * x + b"}, {"name": "znak", "value": "b < 0 ? '-' : '+'"}, {"name": "bb", "value": "abs(b)"}],
@@ -145,6 +147,7 @@ Logarytm z wylosowanej podstawy i wykładnika:
 ```json
 {
   "form": "number",
+  "calculator": false,
   "prompt": "Oblicz: $\\log_{ {p} } {w}$",
   "params": [{"name": "p", "values": [2, 3, 5, 10]}, {"name": "k", "random": [2, 5]}],
   "let": [{"name": "w", "value": "p^k"}],

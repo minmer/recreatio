@@ -48,7 +48,8 @@ import { trimmed as str } from '../core/jsonKit';
 import { unitOf } from './variants';
 import { boundQuestionIds, hasCorrectAnswer, layerFindings, type LayerMedia } from './layers/layerChecks';
 import { episodeTowerRefs, readEpisode } from './layers/layers';
-import { readWorkspace, taskItems, tasksOf } from './workspace/workspace';
+import { readWorkspace, taskItems, tasksOf, type WsTask } from './workspace/workspace';
+import { worldKitSource } from '../pages/motion/bench/worldKits';
 import { readModelSettings } from './worldmap/model/settings';
 import { shippedKitsNamed } from '../pages/motion/scene/kitRefs';
 
@@ -591,12 +592,18 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
     }
     if (towers.size === 0) add({ code: 'helper.noTowers', weight: 'should', message: t('worldChecks.helper.noTowers.message', { name: quoted(h.name), count: h.stories.length, found }), fix: t('worldChecks.helper.noTowers.fix'), entity: { id: `helper:${i}`, name: `settings.helpers[${i}]`, label: h.name } });
   });
+  /*
+    2026-12-23 (Z6, GUIDES) — a laboratory is read with the world's kits (a worksheet that uses a kit has its tasks only then), and work
+    on the bench the computer checks (a goal, constraints, criteria) counts as a checked question does (WB-WORKSHEET-22, weltkarte §12).
+  */
+  const kitsOfWorld = worldKitSource(lib.docs('kit').map((e) => ({ id: e.id, data: e.data as Record<string, unknown> })));
+  const computerChecks = (k: WsTask): boolean => k.goal !== undefined || k.check !== undefined || k.criteria !== undefined;
   for (const d of lib.docs('worksheet')) {
     if (!lib.isOwn(d.id)) continue;
-    const ws = readWorkspace(d.id, d.data);
+    const ws = readWorkspace(d.id, d.data, kitsOfWorld);
     const tasks = tasksOf(ws);
     const checked = (id: string): boolean => { const q = byId.get(id) ?? lib.entity(id); return q !== undefined && q.kinds.includes('question') && hasCorrectAnswer(q.data) && str(q.data.group) !== ''; };
-    const loose = tasks.filter((k) => !taskItems(ws, k).some((c) => c.kind === 'question' && checked(c.question)));
+    const loose = tasks.filter((k) => !computerChecks(k) && !taskItems(ws, k).some((c) => c.kind === 'question' && checked(c.question)));
     if (tasks.length > 0 && loose.length === 0) continue;
     const doc = lib.docs('worksheet').find((x) => x.id === d.id);
     const lasting = str(doc?.data._ref);

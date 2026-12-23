@@ -42,6 +42,16 @@
     "storySideNeeded": "Map: in the story \"{name}\" the side tower {side} is needed by {tower} — side knowledge is never a prerequisite; make it required or refreshed.",
     "labNoPlace": "Map: the lab \"{name}\" links no tower and has no \"at\" — it has no place on the map.",
     "lessonNoTowers": "Map: the lesson \"{name}\" links no tower — it does not appear as a route.",
-    "hubTwice": "Map: {thing} is listed again in a hub at {path} — the first hub ({first}) keeps it."
+    "hubTwice": "Map: {thing} is listed again in a hub at {path} — the first hub ({first}) keeps it.",
+    "hubLab": "Map: {thing} is listed in a hub at {path} — a laboratory no longer stands at a hub; {stands}."
+  },
+  "labWhere": {
+    "at": "it stands beside the tower {tower} (its \"at\")",
+    "atIn": "it stands in the region \"{region}\", beside the tower {tower} (its \"at\")",
+    "needs": "it stands among the towers it needs ({towers})",
+    "needsIn": "it stands in the region \"{region}\", among the towers it needs ({towers})",
+    "uses": "it stands among the towers it uses ({towers})",
+    "usesIn": "it stands in the region \"{region}\", among the towers it uses ({towers})",
+    "none": "it has no place: it links no tower of the map and has no \"at\""
   }
 }

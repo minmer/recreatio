@@ -429,13 +429,58 @@ export function openEntry(spec: StageSpec, from?: FromLike): EntryHandle {
   };
 }
 
+/*
+  2026-12-23 (STORY) — AFTER THE STAGE'S STEP BACK. A place that its owner closes takes its step out of the history (`release`: the
+  history goes back a moment later, `chat/backStep.ts`). What opens a level in that moment (the map's panel where her story ended, a
+  level of the map) would lay its own step on top, and the late step back would take THAT one: the panel closes again, the map goes up
+  a level and the camera with it. `afterStageBack` runs its function once the history is back (its popstate; at most BACK_WAIT_MS).
+*/
+const BACK_WAIT_MS = 600;
+let backing = 0;
+let afterBack: (() => void)[] = [];
+
+const stepNow = (): number | undefined => {
+  const s = (window.history.state as { chStep?: unknown } | null)?.chStep;
+  return typeof s === 'number' ? s : undefined;
+};
+
+/** Take the place's step out of the history; when that goes back in the history (it stood on it), wait for it. */
+function releaseStep(e: Live): void {
+  const s = e.step;
+  if (s === null) return;
+  e.step = null;
+  const here = typeof window === 'undefined' ? undefined : stepNow();
+  s.release();
+  if (here === undefined || here < s.step) return;
+  backing += 1;
+  let done = false;
+  const end = () => {
+    if (done) return;
+    done = true;
+    window.removeEventListener('popstate', end);
+    window.clearTimeout(id);
+    backing = Math.max(0, backing - 1);
+    if (backing > 0) return;
+    const list = afterBack;
+    afterBack = [];
+    for (const f of list) f();
+  };
+  const id = window.setTimeout(end, BACK_WAIT_MS);
+  window.addEventListener('popstate', end);
+}
+
+/** Run `f` once the history is back from the places that just closed (at once when none is on its way). */
+export function afterStageBack(f: () => void): void {
+  if (backing === 0) { f(); return; }
+  afterBack.push(f);
+}
+
 /** Gone at once (the owner closed it, or it has gone out). */
 function remove(e: Live): void {
   if (e.gone) return;
   e.gone = true;
   e.anim?.cancel();
-  e.step?.release();
-  e.step = null;
+  releaseStep(e);
   e.layer.remove();
   e.slot.remove();
   S.entries = S.entries.filter((x) => x !== e);
@@ -454,8 +499,7 @@ function remove(e: Live): void {
 function leave(e: Live): void {
   if (e.gone || e.leaving) return;
   e.leaving = true;
-  e.step?.release();
-  e.step = null;
+  releaseStep(e);
   /* The place under it shows itself again, under the one going out. */
   const live = S.entries.filter((x) => !x.gone && x.ready && x !== e);
   for (const x of live) { if (x === live[live.length - 1]) { x.layer.removeAttribute('inert'); x.layer.setAttribute('aria-hidden', 'false'); x.layer.dataset.under = ''; } }

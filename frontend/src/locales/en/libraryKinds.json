@@ -1410,7 +1410,9 @@
   "changeKinds": {
     "new": "new",
     "changed": "changed",
-    "removed": "removed"
+    "removed": "removed",
+    "moved": "moved",
+    "merged": "merged"
   },
   "changeItem": {
     "id": {
@@ -1450,6 +1452,18 @@
       "changes": {
         "label": "Changes",
         "says": "Each { \"id\", \"kind\", \"title\", \"change\", \"fields\" }"
+      },
+      "importId": {
+        "label": "Import",
+        "says": "The same for every record of one import"
+      },
+      "undo": {
+        "label": "To undo",
+        "says": "Old values of what the import changed, made by the app (undo the import in the trash)"
+      },
+      "undoneAt": {
+        "label": "Undone",
+        "says": "When the import was undone"
       }
     }
   },
@@ -2134,6 +2148,49 @@
       "note": {
         "label": "Note",
         "says": "Anything else."
+      }
+    }
+  },
+  "trash": {
+    "label": "In the trash",
+    "plural": "Trash",
+    "says": "An entry an import removed, whole, with its files — made by the app, restored under its own id. Never written by hand or by an import.",
+    "fields": {
+      "of": {
+        "label": "Kind",
+        "says": "The kind of the removed entry"
+      },
+      "title": {
+        "label": "Title",
+        "says": "Its title when it was removed"
+      },
+      "removedAt": {
+        "label": "Removed",
+        "says": "When it was removed"
+      },
+      "reason": {
+        "label": "Why",
+        "says": "\"import\", \"merge\" or \"undo\""
+      },
+      "importId": {
+        "label": "Import",
+        "says": "The import that removed it"
+      },
+      "mergedInto": {
+        "label": "Merged into",
+        "says": "The text it was merged into"
+      },
+      "entry": {
+        "label": "Entry",
+        "says": "The entry whole: id, kind, key, data, version"
+      },
+      "files": {
+        "label": "Files",
+        "says": "Its files; deleted only when the trash is emptied"
+      },
+      "file": {
+        "label": "File",
+        "says": "One file"
       }
     }
   }

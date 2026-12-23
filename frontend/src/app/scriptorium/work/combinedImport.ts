@@ -65,6 +65,10 @@ export interface CombinedContext {
   readonly onlyBase?: boolean;
   /** 2026-12-23 — the Scriptorium lies in a public area (quoted texts are refused). */
   readonly isPublic?: boolean;
+  /** 2026-12-23 — entries with a publication: never removed by an import (`importFix.ts`). */
+  readonly published?: (id: string) => boolean;
+  /** 2026-12-23 — check_import against an empty state. */
+  readonly emptyBase?: boolean;
 }
 
 /** Ein Kurs oder eine Liste von Einträgen (`recreatio.cogita.entities`). */
@@ -244,7 +248,7 @@ function afterPlan(base: ImportBase, plan: ScriptoriumImportPlan): LibEntry[] {
 /** Herein: das Dokument als EIN Plan — der Teil des Wissens, der des Skryptorium und was jeder im anderen mitändert. */
 export function planCombinedImport(doc: unknown, base: ImportBase, ctx: CombinedContext = {}): CombinedPlan | { error: string } {
   const { section, rest } = splitKnowledge(doc);
-  const scriptoriumCtx = { kindRef: ctx.kindRef, entryByName: ctx.entryByName, entryRef: ctx.entryRef, isPublic: ctx.isPublic };
+  const scriptoriumCtx = { kindRef: ctx.kindRef, entryByName: ctx.entryByName, entryRef: ctx.entryRef, isPublic: ctx.isPublic, published: ctx.published, emptyBase: ctx.emptyBase };
   const candidates = ctx.bases?.() ?? [];
 
   /* Der Teil des Wissens (wenn das Dokument ihn trägt). */

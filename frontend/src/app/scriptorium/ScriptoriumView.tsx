@@ -46,6 +46,8 @@ import { OldEntries, oldEntriesOf } from '../library/OldEntries';
 import { SettleBox } from '../library/LibraryView';
 import { scriptoriumFormat } from './format';
 import { runScriptoriumImport } from './work/workImport';
+import { TRASH_KIND } from './trash';
+import { TrashView } from './TrashView';
 import type { ScriptoriumImportPlan } from './scriptoriumJson';
 import { useLens } from './lens';
 import { deliveriesOf } from './sermon';
@@ -61,7 +63,7 @@ import { BalanceBar } from './work/OverviewView';
 import { looseTexts, stepTrail, workSummary, type WorkSummary } from './work/workStand';
 
 /** 2026-12-20 — was hier liegen darf, ohne „alt" zu sein: die Arten des Skryptorium und die Veröffentlichungen (abgeleitet). */
-const knownKind = (kind: string): boolean => isWritingKind(kind) || kind === PUBLICATION_KIND;
+const knownKind = (kind: string): boolean => isWritingKind(kind) || kind === PUBLICATION_KIND || kind === TRASH_KIND;
 
 /** Die Reiter — Wort in der Adresse, Art. */
 /* 2026-12-06 — die Werke zuerst (projekty), dann die losen Texte; alles Weitere steht unter „Werkzeuge". Die Adressen bleiben. */
@@ -242,7 +244,9 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
   if (first === 'nowe-dzielo') return <NewWork me={me} store={store} library={library} preset={trail[1] ?? null} />;
 
   const sermons = first === SERMON_TAB;
-  const tab = sermons ? SERMON_TAB : first === 'ustawienia' || first === 'json' || first === 'stare' ? first : (TABS.find((one) => one.slug === first)?.slug ?? 'projekty');
+  const tab = sermons ? SERMON_TAB : first === 'ustawienia' || first === 'json' || first === 'stare' || first === 'kosz' ? first : (TABS.find((one) => one.slug === first)?.slug ?? 'projekty');
+  /* 2026-12-23 — the trash and the imports that can be undone (`TrashView.tsx`) */
+  const trashCount = store.ofKind(TRASH_KIND).length;
   const old = oldEntriesOf(store, knownKind).length;
   const here = (...rest: string[]) => viewPath('scriptorium', library.libraryId, ...rest);
   /* 2026-12-23 — sermon series are not books: they are counted under Kazania (Cykle), not under the works. */
@@ -265,6 +269,7 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
           <span className="work-tabs-tools-label">{t('workOverview.tabs.tools')}</span>
           {TABS.filter((one) => !MAIN_TABS.some((m) => m.slug === one.slug)).map(tabLink)}
           <a className={tab === 'json' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('json')}>{t('scriptorium.view.tabJson')}</a>
+          <a className={tab === 'kosz' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('kosz')}>{t('scriptoriumFix.trash.tab')}{trashCount > 0 && <> <span className="lib-count">{trashCount}</span></>}</a>
           <a className={tab === 'ustawienia' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('ustawienia')}>{t('common.settings')}</a>
           {(old > 0 || tab === 'stare') && <a className={tab === 'stare' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('stare')}>{t('scriptorium.view.tabOld')} <span className="lib-count">{old}</span></a>}
         </span>
@@ -273,6 +278,7 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
         {sermons ? <SermonsView me={me} who={who} store={store} library={library} trail={trail.slice(1)} />
           : tab === 'ustawienia' ? <Settings me={me} store={store} library={library} areas={areas} onChanged={onChanged} />
           : tab === 'json' ? <ScriptoriumJson me={me} store={store} library={library} />
+          : tab === 'kosz' ? <TrashView store={store} writes={library.writes} />
           : tab === 'stare' ? <OldEntries store={store} known={knownKind} writes={library.writes} where={t('scriptorium.view.oldWhere')} />
           : tab === 'projekty' ? <WorksList store={store} library={library} />
           : <KindList store={store} library={library} kind={TABS.find((one) => one.slug === tab)!.kind} />}
@@ -429,7 +435,7 @@ function ScriptoriumJson({ me, store, library }: { me: Me; store: LibraryStore; 
   const format = scriptoriumFormat(store, library.name, lens, library.areaPublic === true);
   const preview = (doc: unknown): JsonPreview | { error: string } => {
     const planned = format.plan(doc);
-    return 'error' in planned ? planned : { lines: planned.lines, warnings: planned.warnings };
+    return 'error' in planned ? planned : { lines: planned.lines, warnings: planned.warnings, groups: (planned as ScriptoriumImportPlan).groups };
   };
   return (
     <>

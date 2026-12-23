@@ -1,0 +1,179 @@
+{
+  "warn": {
+    "appKind": "Einträge der Art \"{kind}\" macht die App — der Import überspringt sie.",
+    "badOp": "„{token}”: \"{key}\" — neben einer Liste gibt es nur die Anweisung \"replace\".",
+    "removeItemNoId": "„{token}” · {field}: ein Punkt zum Entfernen braucht seine \"id\".",
+    "mergeKind": "„{token}”: nur ein Text lässt sich mit einem anderen zusammenführen (\"mergeInto\").",
+    "mergeTarget": "„{title}” lässt sich nicht mit „{into}” zusammenführen: das ist kein anderer Text dieses Skriptoriums.",
+    "removePublished": "{kind} „{title}” ist veröffentlicht — ein Import entfernt es nie. Zuerst die Veröffentlichung zurückziehen.",
+    "textHasDeliveries": {
+      "one": "„{title}” hat noch {count} Vortrag — im selben Import entfernen oder einem anderen Text zuordnen. Nichts entfernt.",
+      "other": "„{title}” hat noch {count} Vorträge — im selben Import entfernen oder einem anderen Text zuordnen. Nichts entfernt."
+    },
+    "projectHasParts": "„{title}” hat noch Knoten ({nodes}) oder Texte ({texts}) — im selben Import die Knoten entfernen oder die Texte verschieben. Nichts entfernt.",
+    "mentionKept": "„{title}” nennt „{removed}” in seinem Text — die Worte bleiben, wie sie stehen.",
+    "itemsUnknown": "„{token}”: diesen Eintrag gibt es hier nicht — seine Punkte lassen sich weder entfernen noch ersetzen.",
+    "blockPoint": "„{title}”: Punkt {point} gehört zu einem eingebundenen Baustein — er wird nie aus einer Predigt entfernt (\"skip\" am Einbindungspunkt).",
+    "pointUsed": "„{title}”: Punkt {point} wird entfernt, ist aber noch in Gebrauch — {list}.",
+    "replaceKept": {
+      "one": "„{title}” · {field}: {count} Punkt mit dem Urteil des Autors bleibt.",
+      "other": "„{title}” · {field}: {count} Punkte mit dem Urteil des Autors bleiben."
+    }
+  },
+  "use": {
+    "coverage": "Abdeckung des Vortrags „{title}”",
+    "added": "ein Zusatz im Vortrag „{title}”",
+    "block": "„{title}” nimmt ihn aus diesem Baustein (skip oder order)",
+    "notes": "Notizen des Textes",
+    "board": "die Tafel",
+    "marker": "eine Marke im Artikel"
+  },
+  "line": {
+    "alreadyInTrash": "„{title}” liegt schon im Papierkorb.",
+    "alreadyMerged": "„{title}” wurde schon zusammengeführt.",
+    "itemGone": "„{title}” · {field}: {item} ist nicht da (schon entfernt).",
+    "nothing": "Nichts ändert sich — dieses Dokument ist schon importiert.",
+    "inTrash": "Was entfernt wurde, liegt 30 Tage im Papierkorb (Kosz) und lässt sich dort wiederherstellen; der ganze Import lässt sich rückgängig machen."
+  },
+  "group": {
+    "new": {
+      "one": "Neu: {count}",
+      "other": "Neu: {count}"
+    },
+    "changed": {
+      "one": "Geändert: {count}",
+      "other": "Geändert: {count}"
+    },
+    "removed": {
+      "one": "Entfernt: {count}",
+      "other": "Entfernt: {count}"
+    },
+    "moved": {
+      "one": "Verschoben: {count}",
+      "other": "Verschoben: {count}"
+    },
+    "replaced": {
+      "one": "Ersetzte Listen: {count}",
+      "other": "Ersetzte Listen: {count}"
+    }
+  },
+  "preview": {
+    "entry": "{kind} „{title}”",
+    "changed": "{kind} „{title}” — {fields}",
+    "refDangles": "— „{title}” zeigt noch darauf ({fields})",
+    "refCleared": "— geleert in „{title}” ({fields})",
+    "files": {
+      "one": "— {count} Datei geht mit in den Papierkorb",
+      "other": "— {count} Dateien gehen mit in den Papierkorb"
+    },
+    "item": "„{title}” · {field}: „{item}”",
+    "moved": "„{title}” verschoben von {from} zu {to}",
+    "merged": "„{from}” zusammengeführt mit „{into}”: Vorträge {deliveries}, Punkte {items}, andere Verweise {refs}",
+    "replaced": "„{title}” · {field}: {before} → {after} Punkte",
+    "replacedKept": "„{title}” · {field}: {before} → {after} Punkte ({kept} behalten: Urteil des Autors)"
+  },
+  "check": {
+    "judgedInApp": "„{what}” entfernen",
+    "mergeInApp": "„{what}” mit „{into}” zusammenführen",
+    "itemsInApp": "„{what}” · {field}: {list} entfernen",
+    "item": "„{title}” · {field}: {item}",
+    "entry": "{kind} „{title}”",
+    "merged": "„{title}” (zusammengeführt mit „{into}”)",
+    "note": "Ob etwas entfernt werden darf (veröffentlicht, angenommen, ein Text mit Vorträgen, was noch darauf zeigt), lässt sich nur in der App beurteilen, am Archiv des Autors — die Vorschau dort zeigt es."
+  },
+  "trash": {
+    "tab": "Papierkorb",
+    "title": {
+      "one": "Papierkorb: {count} Eintrag",
+      "other": "Papierkorb: {count} Einträge"
+    },
+    "none": "Der Papierkorb ist leer.",
+    "purged": {
+      "one": "{count} Eintrag älter als 30 Tage wurde geleert.",
+      "other": "{count} Einträge älter als 30 Tage wurden geleert."
+    },
+    "reason": {
+      "import": "von einem Import entfernt",
+      "merge": "mit einem anderen zusammengeführt",
+      "undo": "beim Rückgängigmachen zurückgenommen"
+    },
+    "daysLeft": {
+      "one": "noch {count} Tag",
+      "other": "noch {count} Tage"
+    },
+    "files": {
+      "one": "{count} Datei",
+      "other": "{count} Dateien"
+    },
+    "restore": {
+      "one": "Wiederherstellen ({count})",
+      "other": "Wiederherstellen ({count})"
+    },
+    "restored": {
+      "one": "Wiederhergestellt: {count}",
+      "other": "Wiederhergestellt: {count}"
+    },
+    "restoredTaken": "Wiederhergestellt: {count}; {taken} nicht — einen Eintrag mit dieser Kennung gibt es wieder.",
+    "empty": "Papierkorb leeren",
+    "emptyPicked": {
+      "one": "Endgültig löschen ({count})",
+      "other": "Endgültig löschen ({count})"
+    },
+    "emptyAsk": {
+      "one": "{count} Eintrag endgültig löschen?",
+      "other": "{count} Einträge endgültig löschen?"
+    },
+    "emptyBody": "Sie und ihre Dateien sind danach weg; kein Import lässt sich mehr in sie zurücknehmen.",
+    "emptyConfirm": "Endgültig löschen",
+    "emptied": {
+      "one": "Endgültig gelöscht: {count}",
+      "other": "Endgültig gelöscht: {count}"
+    }
+  },
+  "runs": {
+    "title": {
+      "one": "Importe: {count}",
+      "other": "Importe: {count}"
+    },
+    "none": "Noch kein Import zum Rückgängigmachen.",
+    "undone": "rückgängig gemacht",
+    "counts": "neu {created} · geändert {changed} · entfernt {removed} · zusammengeführt {merged}"
+  },
+  "undo": {
+    "button": "Diesen Import rückgängig machen",
+    "busy": "Wird rückgängig gemacht…",
+    "head": "Den Import vom {when} rückgängig machen",
+    "undoneAt": "Schon rückgängig gemacht am {when}.",
+    "restore": {
+      "one": "{count} Eintrag kommt aus dem Papierkorb zurück",
+      "other": "{count} Einträge kommen aus dem Papierkorb zurück"
+    },
+    "write": {
+      "one": "{count} Eintrag bekommt seine alten Werte",
+      "other": "{count} Einträge bekommen ihre alten Werte"
+    },
+    "toTrash": {
+      "one": "{count} vom Import angelegter Eintrag geht in den Papierkorb",
+      "other": "{count} vom Import angelegte Einträge gehen in den Papierkorb"
+    },
+    "unchanged": {
+      "one": "{count} Eintrag ist schon wie vorher",
+      "other": "{count} Einträge sind schon wie vorher"
+    },
+    "trashEmptied": "„{title}” kann nicht zurückkommen: der Papierkorb wurde geleert.",
+    "goneSince": "„{title}” wurde seither entfernt — seine alten Werte werden nicht zurückgeschrieben.",
+    "conflicts": {
+      "one": "Nach dem Import geändert: {count} Eintrag",
+      "other": "Nach dem Import geändert: {count} Einträge"
+    },
+    "fieldsChanged": "— später geändert: {fields}",
+    "createdChanged": "— vom Import angelegt, später geändert",
+    "keepLater": "die spätere Änderung behalten",
+    "takeOld": "den alten Wert nehmen",
+    "keepCreated": "behalten",
+    "trashCreated": "trotzdem in den Papierkorb",
+    "nothing": "Nichts mehr rückgängig zu machen.",
+    "done": "Rückgängig gemacht: {restored} aus dem Papierkorb zurück, {written} mit ihren alten Werten, {trashed} in den Papierkorb."
+  },
+  "guide": "## Korrigieren: entfernen, ersetzen, zusammenführen, rückgängig machen\n\nEin Import korrigiert Fehler so, wie er hinzufügt — mit derselben Vorschau. Nichts wird sofort gelöscht: was ein Import entfernt, liegt 30 Tage im Papierkorb (Kosz) des Skriptoriums, unter seiner eigenen Kennung, mit seinen Dateien; jeder Import lässt sich als Ganzes rückgängig machen.\n\n- Einen Eintrag entfernen: {\"kind\": \"text\", \"id\": \"…\", \"remove\": true} — für text, delivery, project, station, texttype, node, rule, unittemplate. Nie einen veröffentlichten oder vom Autor angenommenen (stattdessen eine Warnung). Ein Text mit Vorträgen wird nur entfernt, wenn derselbe Import sie entfernt oder einem anderen Text zuordnet; ein Projekt nur, wenn derselbe Import seine Knoten entfernt und seine Texte verschiebt. Alles, was noch auf einen entfernten Eintrag zeigt, steht in der Vorschau; mit \"clearRefs\": true neben \"remove\" werden diese Verweise geleert (eine Erwähnung im Text bleibt, wie sie steht).\n- EINEN Punkt einer Liste entfernen: in jeder Liste mit Kennungen {\"id\": \"p81cf9\", \"remove\": true} — materials, parallels, corrections, coverage, added, improve, plan, strands, levels, und in \"board\": groups, links, ways. Eine Liste nur mit solchen Punkten ändert sonst nichts: was gespeichert ist, bleibt, ohne diese Punkte. Ein Punkt des Plans, den Abdeckung, Notizen, die Tafel, Marken im Artikel oder ein anderswo übernommener Baustein noch nutzen, wird mit einer Warnung entfernt, die sie nennt; ein Punkt eines eingebundenen Bausteins (\"z5/t3\") nie.\n- Eine ganze Liste ersetzen: \"<field>$\": \"replace\" daneben, z. B. \"corrections$\": \"replace\" — die gegebene Liste ist die ganze Liste; Punkte mit dem Urteil des Autors (geprüfte Punkte, erledigte Notizen, Abschnitte mit Urteil) bleiben, mit einer Warnung. In \"board\": \"groups$\": \"replace\". Listen, die das Dokument immer ganz gibt (plan, coverage …), werden ohnehin ersetzt.\n- Ein Feld leeren: \"feld\": null.\n- Einen Vortrag verschieben: {\"kind\": \"delivery\", \"id\": \"…\", \"data\": {\"texts\": [\"@anderer\"]}} — die Vorschau sagt „verschoben von X zu Y\".\n- Ein Duplikat zusammenführen: {\"kind\": \"text\", \"id\": \"<duplicate>\", \"mergeInto\": \"@original\"} — seine Vorträge, Materialien, Parallelen und Notizen und jeder Verweis gehen zum Original; das Duplikat geht in den Papierkorb (seine Kennung führt weiter zum Original).\n- Dasselbe Dokument ein zweites Mal ändert nichts; die Vorschau sagt es.\n- In check_import stehen Entfernungen beim Namen; ob sie geschehen dürfen (veröffentlicht, angenommen, Vorträge übrig, Verweise), beurteilt die App am Archiv des Autors."
+}

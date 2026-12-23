@@ -1,0 +1,225 @@
+{
+  "warn": {
+    "appKind": "Wpisy rodzaju \"{kind}\" tworzy aplikacja — import je pomija.",
+    "badOp": "„{token}”: \"{key}\" — obok listy jedyne polecenie to \"replace\".",
+    "removeItemNoId": "„{token}” · {field}: punkt do usunięcia potrzebuje swojego \"id\".",
+    "mergeKind": "„{token}”: połączyć z innym („mergeInto”) można tylko tekst.",
+    "mergeTarget": "„{title}” nie da się połączyć z „{into}”: to nie jest inny tekst tego Skryptorium.",
+    "removePublished": "{kind} „{title}” jest opublikowany — import nigdy go nie usuwa. Najpierw wycofaj publikację.",
+    "textHasDeliveries": {
+      "one": "„{title}” ma jeszcze {count} wygłoszenie — usuń je albo przypnij do innego tekstu w tym samym imporcie. Nic nie usunięto.",
+      "few": "„{title}” ma jeszcze {count} wygłoszenia — usuń je albo przypnij do innego tekstu w tym samym imporcie. Nic nie usunięto.",
+      "many": "„{title}” ma jeszcze {count} wygłoszeń — usuń je albo przypnij do innego tekstu w tym samym imporcie. Nic nie usunięto.",
+      "other": "„{title}” ma jeszcze {count} wygłoszenia — usuń je albo przypnij do innego tekstu w tym samym imporcie. Nic nie usunięto."
+    },
+    "projectHasParts": "„{title}” ma jeszcze węzły ({nodes}) albo teksty ({texts}) — usuń węzły albo przenieś teksty w tym samym imporcie. Nic nie usunięto.",
+    "mentionKept": "„{title}” wymienia „{removed}” w swoim tekście — słowa zostają, jak są.",
+    "itemsUnknown": "„{token}”: nie ma tu takiego wpisu — jego punktów nie da się usunąć ani zastąpić.",
+    "blockPoint": "„{title}”: punkt {point} należy do włączonego bloku — nigdy nie jest usuwany z kazania (użyj \"skip\" przy punkcie włączenia).",
+    "pointUsed": "„{title}”: punkt {point} zostaje usunięty, ale wciąż jest używany — {list}.",
+    "replaceKept": {
+      "one": "„{title}” · {field}: zostaje {count} punkt z decyzją autora.",
+      "few": "„{title}” · {field}: zostają {count} punkty z decyzją autora.",
+      "many": "„{title}” · {field}: zostaje {count} punktów z decyzją autora.",
+      "other": "„{title}” · {field}: zostaje {count} punktu z decyzją autora."
+    }
+  },
+  "use": {
+    "coverage": "pokrycie wygłoszenia „{title}”",
+    "added": "dodatek w wygłoszeniu „{title}”",
+    "block": "„{title}” bierze go z tego bloku (skip albo order)",
+    "notes": "notatki tekstu",
+    "board": "tafla",
+    "marker": "znacznik w artykule"
+  },
+  "line": {
+    "alreadyInTrash": "„{title}” jest już w koszu.",
+    "alreadyMerged": "„{title}” został już połączony.",
+    "itemGone": "„{title}” · {field}: {item} — nie ma go (już usunięty).",
+    "nothing": "Nic się nie zmienia — ten dokument jest już zaimportowany.",
+    "inTrash": "To, co usunięto, leży 30 dni w Koszu i można to tam przywrócić; cały import można cofnąć."
+  },
+  "group": {
+    "new": {
+      "one": "Nowe: {count}",
+      "few": "Nowe: {count}",
+      "many": "Nowe: {count}",
+      "other": "Nowe: {count}"
+    },
+    "changed": {
+      "one": "Zmienione: {count}",
+      "few": "Zmienione: {count}",
+      "many": "Zmienione: {count}",
+      "other": "Zmienione: {count}"
+    },
+    "removed": {
+      "one": "Usunięte: {count}",
+      "few": "Usunięte: {count}",
+      "many": "Usunięte: {count}",
+      "other": "Usunięte: {count}"
+    },
+    "moved": {
+      "one": "Przeniesione: {count}",
+      "few": "Przeniesione: {count}",
+      "many": "Przeniesione: {count}",
+      "other": "Przeniesione: {count}"
+    },
+    "replaced": {
+      "one": "Zastąpione listy: {count}",
+      "few": "Zastąpione listy: {count}",
+      "many": "Zastąpione listy: {count}",
+      "other": "Zastąpione listy: {count}"
+    }
+  },
+  "preview": {
+    "entry": "{kind} „{title}”",
+    "changed": "{kind} „{title}” — {fields}",
+    "refDangles": "— „{title}” wciąż na niego wskazuje ({fields})",
+    "refCleared": "— wyczyszczono w „{title}” ({fields})",
+    "files": {
+      "one": "— {count} plik idzie z nim do kosza",
+      "few": "— {count} pliki idą z nim do kosza",
+      "many": "— {count} plików idzie z nim do kosza",
+      "other": "— {count} pliku idzie z nim do kosza"
+    },
+    "item": "„{title}” · {field}: „{item}”",
+    "moved": "„{title}” przeniesione z {from} do {to}",
+    "merged": "„{from}” połączony z „{into}”: wygłoszenia {deliveries}, punkty {items}, inne odwołania {refs}",
+    "replaced": "„{title}” · {field}: {before} → {after} punktów",
+    "replacedKept": "„{title}” · {field}: {before} → {after} punktów ({kept} zostaje: decyzja autora)"
+  },
+  "check": {
+    "judgedInApp": "usuń „{what}”",
+    "mergeInApp": "połącz „{what}” z „{into}”",
+    "itemsInApp": "„{what}” · {field}: usuń {list}",
+    "item": "„{title}” · {field}: {item}",
+    "entry": "{kind} „{title}”",
+    "merged": "„{title}” (połączony z „{into}”)",
+    "note": "Czy coś wolno usunąć (opublikowane, przyjęte, tekst z wygłoszeniami, co jeszcze na to wskazuje), da się ocenić tylko w aplikacji, na archiwum autora — podgląd tam to pokazuje."
+  },
+  "trash": {
+    "tab": "Kosz",
+    "title": {
+      "one": "Kosz: {count} wpis",
+      "few": "Kosz: {count} wpisy",
+      "many": "Kosz: {count} wpisów",
+      "other": "Kosz: {count} wpisu"
+    },
+    "none": "Kosz jest pusty.",
+    "purged": {
+      "one": "Opróżniono {count} wpis starszy niż 30 dni.",
+      "few": "Opróżniono {count} wpisy starsze niż 30 dni.",
+      "many": "Opróżniono {count} wpisów starszych niż 30 dni.",
+      "other": "Opróżniono {count} wpisu starszego niż 30 dni."
+    },
+    "reason": {
+      "import": "usunięty przez import",
+      "merge": "połączony z innym",
+      "undo": "cofnięty razem z importem"
+    },
+    "daysLeft": {
+      "one": "został {count} dzień",
+      "few": "zostały {count} dni",
+      "many": "zostało {count} dni",
+      "other": "zostało {count} dnia"
+    },
+    "files": {
+      "one": "{count} plik",
+      "few": "{count} pliki",
+      "many": "{count} plików",
+      "other": "{count} pliku"
+    },
+    "restore": {
+      "one": "Przywróć ({count})",
+      "few": "Przywróć ({count})",
+      "many": "Przywróć ({count})",
+      "other": "Przywróć ({count})"
+    },
+    "restored": {
+      "one": "Przywrócono: {count}",
+      "few": "Przywrócono: {count}",
+      "many": "Przywrócono: {count}",
+      "other": "Przywrócono: {count}"
+    },
+    "restoredTaken": "Przywrócono: {count}; {taken} nie — wpis z tym identyfikatorem znów istnieje.",
+    "empty": "Opróżnij kosz",
+    "emptyPicked": {
+      "one": "Usuń na zawsze ({count})",
+      "few": "Usuń na zawsze ({count})",
+      "many": "Usuń na zawsze ({count})",
+      "other": "Usuń na zawsze ({count})"
+    },
+    "emptyAsk": {
+      "one": "Usunąć na zawsze {count} wpis?",
+      "few": "Usunąć na zawsze {count} wpisy?",
+      "many": "Usunąć na zawsze {count} wpisów?",
+      "other": "Usunąć na zawsze {count} wpisu?"
+    },
+    "emptyBody": "Potem nie będzie ich ani ich plików; żadnego importu nie da się już w nie cofnąć.",
+    "emptyConfirm": "Usuń na zawsze",
+    "emptied": {
+      "one": "Usunięto na zawsze: {count}",
+      "few": "Usunięto na zawsze: {count}",
+      "many": "Usunięto na zawsze: {count}",
+      "other": "Usunięto na zawsze: {count}"
+    }
+  },
+  "runs": {
+    "title": {
+      "one": "Importy: {count}",
+      "few": "Importy: {count}",
+      "many": "Importy: {count}",
+      "other": "Importy: {count}"
+    },
+    "none": "Nie ma jeszcze importu do cofnięcia.",
+    "undone": "cofnięty",
+    "counts": "nowe {created} · zmienione {changed} · usunięte {removed} · połączone {merged}"
+  },
+  "undo": {
+    "button": "Cofnij ten import",
+    "busy": "Cofam…",
+    "head": "Cofnij import z {when}",
+    "undoneAt": "Już cofnięty {when}.",
+    "restore": {
+      "one": "{count} wpis wraca z kosza",
+      "few": "{count} wpisy wracają z kosza",
+      "many": "{count} wpisów wraca z kosza",
+      "other": "{count} wpisu wraca z kosza"
+    },
+    "write": {
+      "one": "{count} wpis dostaje dawne wartości",
+      "few": "{count} wpisy dostają dawne wartości",
+      "many": "{count} wpisów dostaje dawne wartości",
+      "other": "{count} wpisu dostaje dawne wartości"
+    },
+    "toTrash": {
+      "one": "{count} wpis utworzony przez import idzie do kosza",
+      "few": "{count} wpisy utworzone przez import idą do kosza",
+      "many": "{count} wpisów utworzonych przez import idzie do kosza",
+      "other": "{count} wpisu utworzonego przez import idzie do kosza"
+    },
+    "unchanged": {
+      "one": "{count} wpis jest już jak przedtem",
+      "few": "{count} wpisy są już jak przedtem",
+      "many": "{count} wpisów jest już jak przedtem",
+      "other": "{count} wpisu jest już jak przedtem"
+    },
+    "trashEmptied": "„{title}” nie może wrócić: kosz został opróżniony.",
+    "goneSince": "„{title}” został od tego czasu usunięty — jego dawne wartości nie wracają.",
+    "conflicts": {
+      "one": "Zmienione po imporcie: {count} wpis",
+      "few": "Zmienione po imporcie: {count} wpisy",
+      "many": "Zmienione po imporcie: {count} wpisów",
+      "other": "Zmienione po imporcie: {count} wpisu"
+    },
+    "fieldsChanged": "— później zmienione: {fields}",
+    "createdChanged": "— utworzony przez import, później zmieniony",
+    "keepLater": "zostaw późniejszą zmianę",
+    "takeOld": "weź dawną wartość",
+    "keepCreated": "zostaw go",
+    "trashCreated": "mimo to do kosza",
+    "nothing": "Nie ma już nic do cofnięcia.",
+    "done": "Cofnięto: {restored} wróciło z kosza, {written} z dawnymi wartościami, {trashed} do kosza."
+  },
+  "guide": "## Poprawianie: usuń, zastąp, połącz, cofnij\n\nImport poprawia błędy tak samo, jak dodaje — z tym samym podglądem. Nic nie znika od razu: to, co import usuwa, leży 30 dni w Koszu Skryptorium, pod własnym identyfikatorem, z plikami; każdy import można cofnąć w całości.\n\n- Usuń wpis: {\"kind\": \"text\", \"id\": \"…\", \"remove\": true} — dla text, delivery, project, station, texttype, node, rule, unittemplate. Nigdy opublikowanego ani przyjętego przez autora (zamiast tego ostrzeżenie). Tekst z wygłoszeniami znika tylko, gdy ten sam import je usuwa albo przypina do innego tekstu; projekt tylko, gdy ten sam import usuwa jego węzły i przenosi teksty. Wszystko, co wciąż wskazuje na usunięty wpis, jest w podglądzie; z \"clearRefs\": true obok \"remove\" te odwołania są czyszczone (wzmianka w tekście zostaje, jak jest).\n- Usuń JEDEN punkt listy: w każdej liście z identyfikatorami {\"id\": \"p81cf9\", \"remove\": true} — materials, parallels, corrections, coverage, added, improve, plan, strands, levels, a w \"board\": groups, links, ways. Lista z samymi takimi punktami nie zmienia nic poza nimi: to, co zapisane, zostaje, bez tych punktów. Punkt planu, którego wciąż używa pokrycie, notatki, tafla, znaczniki w artykule albo blok wzięty gdzie indziej, jest usuwany z ostrzeżeniem, które je wymienia; punkt włączonego bloku (\"z5/t3\") nigdy.\n- Zastąp całą listę: \"<field>$\": \"replace\" obok niej, np. \"corrections$\": \"replace\" — podana lista staje się całą listą; punkty z decyzją autora (sprawdzone, notatki oznaczone jako zrobione, fragmenty z oceną) zostają, z ostrzeżeniem. W \"board\": \"groups$\": \"replace\". Listy, które dokument zawsze podaje w całości (plan, coverage …), i tak są zastępowane.\n- Wyczyść pole: \"pole\": null.\n- Przenieś wygłoszenie: {\"kind\": \"delivery\", \"id\": \"…\", \"data\": {\"texts\": [\"@inny\"]}} — podgląd mówi „przeniesione z X do Y\".\n- Połącz duplikat: {\"kind\": \"text\", \"id\": \"<duplicate>\", \"mergeInto\": \"@oryginał\"} — jego wygłoszenia, materiały, paralele i notatki oraz każde odwołanie przechodzą do oryginału; duplikat idzie do kosza (jego identyfikator dalej prowadzi do oryginału).\n- Ten sam dokument drugi raz nic nie zmienia; podgląd to mówi.\n- W check_import usunięcia są wymienione z nazwy; czy mogą nastąpić (opublikowane, przyjęte, pozostałe wygłoszenia, odwołania), ocenia aplikacja na archiwum autora."
+}

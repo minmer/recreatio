@@ -279,5 +279,29 @@
     "sent": "Gesendet. Die Lehrkraft wählt aus, was gezeigt wird.",
     "taken": "Zurückgenommen. Wurde er schon gezeigt, verschwindet er, sobald die Lehrkraft das nächste Mal „Zu erledigen“ öffnet.",
     "closed": "Die Autoren dieser Basis nehmen noch keine Ergebnisse an."
+  },
+  "labNote": {
+    "noGroup": "Die Laborfrage {name} gehört zu keiner Gruppe: eine richtige Antwort zählt nur für dieses Labor.",
+    "noGroupFix": "Gib ihr eine „group“ mit einer normalen Frage, wenn sie auch für einen Turm zählen soll.",
+    "noBase": "Die Gruppe {group} der Laborfrage {name} hat keine normale Frage: eine richtige Antwort zählt nur für dieses Labor.",
+    "noBaseFix": "Füge der Gruppe eine normale Frage hinzu, wenn die Antwort auch für ihren Turm zählen soll."
+  },
+  "check": {
+    "benchNoAlone": {
+      "message": "{doc}: keine Aufgabe wird allein gelöst („alone“: true) — meist zeigt die letzte, was man ohne Hilfe kann.",
+      "fix": "Markiere die letzte Aufgabe mit „alone“: true."
+    },
+    "layUnknown": {
+      "message": "{doc}: {at} legt Objekte aus, die die Werkbank nicht hat: {list}.",
+      "fix": "Nimm die Namen aus „bench“.„objects“ oder die der Werkbänke ihrer Laborfragen."
+    },
+    "passTooMany": {
+      "message": "{doc}: {at} verlangt {pass} richtige Antworten, hat aber nur {asked} Fragen.",
+      "fix": "Senke „pass“ oder füge Fragen hinzu."
+    },
+    "requiresUnknown": {
+      "message": "{doc}: „requires“ nennt Arbeitsblätter, die diese Basis nicht hat: {list}.",
+      "fix": "Nimm den bleibenden Namen oder die Kennung eines Arbeitsblatts dieser Basis."
+    }
   }
 }

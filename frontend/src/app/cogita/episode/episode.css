@@ -1,6 +1,8 @@
 /* 2026-12-11 — Odcinki (Erzählschicht): Spieler, Haltepunkte, Liste, Editor. Telefon zuerst. */
 
 .cg-ep { max-width: 48rem; }
+/* 2026-12-23 (STORY) — in a place of the stage the story stands in the middle of a wide screen (not pushed to its left edge). */
+.wk-stage-places .cg-ep { margin-inline: auto; }
 .cg-ep-head { display: grid; gap: var(--wk-space-1); }
 .cg-ep-head h2 { margin: 0; font-size: var(--wk-text-lg); }
 .cg-ep-stage { display: grid; gap: var(--wk-space-2); }

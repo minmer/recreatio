@@ -420,6 +420,15 @@ html.cg-wm-locked, html.cg-wm-locked body { overflow: hidden; }
   mit genug Platz steht eine Frage in zwei festen Spalten — links Frage und Antwort, rechts, was danach kommt (rollt in sich).
 */
 .cg-wm-runzoom { zoom: var(--run-zoom, 1); }
+/*
+  2026-12-23 (Z6) — A LABORATORY'S BENCH TAKES THE WHOLE PLACE, as a worksheet opened full screen does (worksheetBench.css): the place
+  does not scroll and leaves no empty band below the bench (the running app showed a third of a phone empty), and the bench is not
+  zoomed with the run (it sizes its own parts by its box). Also as a detour.
+*/
+.cg-wm-runplace:has(> .cg-wm-runzoom > [data-world-running='lab'] > .wsb), .cg-wm-runplace:has(> [data-world-running='lab'] > .wsb) { display: flex; flex-direction: column; overflow: hidden; scrollbar-gutter: auto; padding: 0; }
+.cg-wm-runplace > .cg-wm-runzoom:has(> [data-world-running='lab'] > .wsb) { flex: 1 1 auto; min-height: 0; zoom: 1; }
+.cg-wm-runplace > [data-world-running='lab']:has(> .wsb) { flex: 1 1 auto; min-height: 0; }
+.cg-wm-runzoom > [data-world-running='lab']:has(> .wsb) { height: 100%; }
 .cg-wm-fullview.is-run[data-run-wide] .cg-run-head, .cg-wm-fullview.is-run[data-run-wide] .cg-flow, .cg-wm-fullview.is-run[data-run-wide] .cg-face { max-width: 74rem; }
 .cg-wm-fullview.is-run[data-run-wide] .cg-face { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; column-gap: var(--wk-space-5, 2rem); height: var(--face-h, auto); }
 .cg-wm-fullview.is-run[data-run-wide] .cg-face-main { display: flex; grid-column: 1; grid-row: 1; flex-direction: column; gap: 1rem; min-height: 0; overflow-y: auto; padding-top: var(--main-pad, clamp(1rem, 9vh, 6rem)); }

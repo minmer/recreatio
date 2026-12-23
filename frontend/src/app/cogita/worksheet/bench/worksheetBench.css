@@ -11,6 +11,8 @@
 .wk-full-body:has(> .wk-fullframe-host > .wsb) { overflow: hidden; padding: 0; }
 .wk-fullframe-host:has(> .wsb) { height: 100%; }
 .wk-fullframe-host:has(> .wsb) > .wsb { min-height: 0; }
+/* in the stage the place gives the height — also when the calculator's dock takes the bottom of it (a page keeps a screen high) */
+.wk-stage .wsb, .wk-stage .lqb { min-height: 0; }
 
 /* the slot of the frame (Workbench `rise`) */
 .bn-rise { grid-area: list; display: flex; min-height: 0; max-height: var(--bn-list-max, 50%); overflow: hidden; border-top: 1px solid var(--wk-line-strong); box-shadow: var(--wk-shadow-pop); background: var(--wk-surface); }
@@ -22,7 +24,22 @@
 .wsb-rise-body > * { margin-block: 0; }
 .wsb-rise-body .cg-context-question, .wsb-rise-body .wsp-pane, .wsb-rise-body .ws-task { margin: 0; }
 
-.wsb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); }
+/* beside the title: the dots of the questions; below the body, never scrolled away: the one thing to do next */
+.wsb-rise-head > .ws-dots { flex: 0 1 12rem; min-width: 0; }
+.wsb-rise-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); padding: var(--wk-space-2) var(--wk-space-4); border-top: 1px solid var(--wk-line); }
+.wsb-rise-foot > p { margin: 0; }
+
+/* a phone on its side: the panel is a few lines high (at most half the bench, §5) — the one thing to do next stands in the title row,
+   the body keeps every line left */
+@media (max-height: 30rem) {
+  .wsb-rise { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-rows: auto minmax(0, 1fr); align-items: center; }
+  .wsb-rise-head { display: contents; }
+  .wsb-rise-title { grid-area: 1 / 1; padding-inline-start: var(--wk-space-4); }
+  .wsb-rise-head > .ws-dots { grid-area: 1 / 2; width: min(12rem, 25vw); }
+  .wsb-rise-foot { grid-area: 1 / 3; border-top: 0; padding: 0 var(--wk-space-2); }
+  .wsb-rise-head > .bn-icon { grid-area: 1 / 4; }
+  .wsb-rise-body { grid-area: 2 / 1 / 3 / -1; align-self: stretch; border-top: 1px solid var(--wk-line); padding-top: var(--wk-space-2); }
+}
 .wsb-field { display: flex; flex-direction: column; gap: var(--wk-space-1); }
 .wsb-write { width: 100%; min-height: calc(var(--wk-control-h) * 2); resize: vertical; }
 

@@ -15,7 +15,7 @@ import { newId } from '../../core/ids';
 import { ids, itemsOf, str, type EntryData } from '../../library/libraryKinds';
 import { useEntryDraft } from '../../library/entryDraft';
 import { viewPath } from '../../routes';
-import { JsonPanel } from '../../ui/JsonPanel';
+import { JsonPanel, type JsonPreview } from '../../ui/JsonPanel';
 import { scriptoriumFormat } from '../format';
 import type { ScriptoriumImportPlan } from '../scriptoriumJson';
 import { exportScriptorium } from '../scriptoriumJson';
@@ -238,7 +238,7 @@ export function AiPanel({ desk, sermon, deliveryId }: { desk: SermonDesk; sermon
       summary={t('sermons.ai.summary')} lead={t('sermons.ai.lead')} fileName={`kazanie-${sermon.date || sermon.id.slice(0, 8)}.json`}
       exportDoc={() => exportScriptorium(library.name, [sermon.text, ...sermon.deliveries], store)}
       description={() => sermonPrompt(sermon, delivery, { sermons: desk.sermons, structures: desk.structures, topics: desk.topics, look: store })}
-      preview={(doc) => { const planned = format.plan(doc); return 'error' in planned ? planned : { lines: planned.lines, warnings: planned.warnings }; }}
+      preview={(doc) => { const planned = format.plan(doc); return 'error' in planned ? planned : { lines: planned.lines, warnings: planned.warnings, groups: (planned as { groups?: JsonPreview['groups'] }).groups }; }}
       importLabel={t('sermons.ai.import')}
       onImport={async (doc, stage) => {
         const planned = format.plan(doc);

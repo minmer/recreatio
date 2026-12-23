@@ -4085,10 +4085,11 @@ SCRIPTORIUM.md → "The author's archive".
 
 ## C62 — The workbench: every tool a kit, judged by content, one calculator (2026-12-23)
 
-*Draft (package GUIDES); finished when the wave is done.* Owner's order `cogita-workspaces/WORKBENCH-ORDER.md`, design note
-`cogita-workspaces/WORKBENCH.md`, decisions `cogita-workspaces/DECISIONS.md` (WB-…). Rule: everything on the bench that is not the
-material is a kit; only a short alphabet of steps is code. Format: scene-module-format.md "The scene on the bench"; authors: `guide-kits`
-§12–§15.
+Owner's order `cogita-workspaces/WORKBENCH-ORDER.md`, design note `cogita-workspaces/WORKBENCH.md`, decisions
+`cogita-workspaces/DECISIONS.md` (WB-…), ledger `cogita-workspaces/WORKBENCH-STATUS.md`. Rule: everything on the bench that is not the
+material is a kit; only a short alphabet of steps is code. Format: scene-module-format.md "The workbench …" and "The scene on the
+bench"; authors: `guide-kits` §12–§15, `guide-workspaces` 18, `guide-layers` 5a, `guide-world-map` §9.1 and §11–§12, `guide-good-world`
+1.8a.
 - **Kits of the bench** (`pages/motion/bench/`): kinds `tools`, `toolbox`, `marks`, `checks`, `program`, `lab`, `calculator`
   (`benchKits.ts`), several in one document; the alphabet (`alphabet.ts`) and one runner for every tool (`toolRun.ts`); the originals
   bench-base, bench-text, bench-scene, bench-program, checks-base, program-base and the key sets basic, school, science, copied into a
@@ -4098,16 +4099,88 @@ material is a kit; only a short alphabet of steps is code. Format: scene-module-
   goal lines with `about`, `close`, `level`, `points`, `live`, `say`, checks by name (`"check": {"use"}`), `samples` replayed.
 - **Objects** (`bench/objects/`): a scene, a text (`text/textBench.ts`, `TextView.tsx`), a program (`pages/motion/program/`), Python.
   **The frame** `bench/ui/Workbench.tsx` with the controller `useBench.ts`; **the one stage** `ui/stage/`.
-- **A whole method** (`labKits.ts`): a `lab` kit with `params`; a worksheet says `use` + `params`; task ids stay the lab's.
+- **A whole method** (`labKits.ts`): a `lab` kit with `params`; a worksheet says `use` + `params`, is stored as written and read
+  written out wherever the world is at hand (the worksheet screen, the map); task ids stay the lab's.
+- **One bench per worksheet** (`cogita/worksheet/bench/`: `WorksheetBench.tsx`, `SheetRise.tsx`, `RiseFrame.tsx`, `benchSheet.ts`,
+  `sheetCheck.ts`, `sheetObjects.ts`): the worksheet's own objects (`bench.objects`), then one per bench of its lab questions, then one
+  per code question; the tasks are laid on it and a change of task changes nothing; the six tabs became places on the bench (the brief
+  on top of the task list, materials, methods, notebook and deliverable on the shelf, questions in a panel rising from the task line).
+  Keys `bench`, `requires` (a recommendation with a link), task `kind`, `lay`, `goal`, `check`, `targets`, `write`, `alone`, `pass`,
+  `help`, `calculator` (`workspace/workspace.ts`); Check judges the whole bench and grades the hand questions with the world's
+  constraints, done stays done; help in four steps — place, find, hint (inside a world also the way to the tower and back), show; a
+  task with work on the bench is never empty and never a dead end (`benchWork`); checks `workspace.layUnknown`, `benchNoAlone`,
+  `passTooMany`, `requiresUnknown` (`workspaceGraph.ts`); the learner's bench is one state of version 2 (`benchStore.tsx`), old shots
+  read once; the workshop after the result is its own place (`WorkshopBench.tsx`). `SceneBench.tsx` and `worksheet/run/LabBench.tsx`
+  are deleted.
+- **A laboratory question anywhere is the bench** (`cogita/LabQuestionBench.tsx`, `InteractiveAnswer.tsx`, `CodeAnswer.tsx`): full
+  screen at once with one task; a calm picture only inside a module of a page and where an answer is shown again; a Python question
+  opens on the bench, and when Python cannot start nothing is counted. Questions of a laboratory may be linked with nothing or with a
+  group without a base question: `layer.boundNoGroup` / `boundNoBase` are notes (info) for scope worksheet (`layers/layerChecks.ts`).
 - **The calculator** (`cogita/calc/`): `"calculator"` on a question, task, laboratory, worksheet and in the base's settings; key sets as
   kits of kind `calculator`; the import advises once about number questions that do not say it.
-- **The laboratory on the map**: a ruin rebuilt in ten stages (`worldmap/model/labStage.ts`, `map3d/gl/models/ruin.ts`).
+- **The laboratory on the map**: one house for every laboratory, a ruin rebuilt in stages 0–10 by the share of its finished tasks by
+  their weight (`worldmap/model/labStage.ts`, `map3d/gl/models/ruin.ts`, the flat map's mark in three states `labMark.ts`); the
+  highest stage is kept as the learner value `~labstage.<lab>`; placed after the towers like a tower whose prerequisites are the
+  towers it needs, raised and sized like one, with roads from what it needs (`regions/rgPlace.ts`, `rgFields.ts`, `rgLayers.ts`,
+  `rgDraw.ts`); the highest rank of a region waits for its laboratories at stage 10 (`play/playModel.ts`); a hub no longer seats a
+  laboratory — the import warns (`hubLab`, `regions/rgChecks.ts`); no fortress left in picture or words.
+- **The world on one stage** (`ui/stage/`: `stageStore.ts`, `stageModel.ts`, `usePlace.tsx`, `StageChrome.tsx`, `PlaceModule.tsx`,
+  `stageSettings.ts`): the world screen opens the map on the stage at once (`WorldInvite.tsx` deleted); the map is a place whose node
+  moves and is never redrawn, and everything entered from it is a place above it — a tower's run, a review, a path, a laboratory, a
+  story, a lesson — with a detour (help to a tower) above that. One header (‹, name, where it lies, full screen); ‹, Esc and the
+  browser's Back are one step outwards, panels first; world addresses `…/swiat/<wieza|laboratorium|opowiesc|lekcja|droga>/<id>[/mapa]`.
+  Going into a laboratory is always possible (its panel names what would help): the camera goes calmly closer and the bench grows out
+  of where the building lands, or a soft change by the one device setting `rc-lab-approach` (reduced motion soft, off none); going out,
+  the bench shrinks into the building, the camera goes back, and the building takes its new stage while one looks. A story happens in
+  the map (`worldmap/play/storyWalk.ts`, `map3d/Map3D.tsx` lead, `m3Walkers.ts` legPath/doorOf): touched, the camera goes down to her;
+  each scene stands at the first tower or laboratory its step names; between places the scene gives way into her and she walks with
+  the camera (a tap ends the leg), to a laboratory up to its door; coming out she waits where the story left her. A path glides along
+  its road and ends at its tower; a review is a defence, tower by tower (`defenceOrder`); contest and class only fade, never fly. No
+  "finished" page and no flights to it in the world (`WorldFinish.tsx` is no longer used): what was missed is read at its tower. The
+  dock below the places (`StageDock`) holds the progress, the story's sound and the calculator. A map in a small page module is a calm
+  picture with Enter.
 - **Import**: `importCheck/benchKitCheck.ts` (the same code in the app and in `check_import`); the import dialog runs the kits'
   trials, tries every tool and replays the samples (`cogita/kitReview.ts`, `KitReviewSection.tsx`).
-- **Guides**: `guide-kits` part 13 (every kit kind), 14 (good constraints: right, nearly right, wrong), 15 (one method, two texts); the
-  knowledge-base format describes `"calculator"` and the bench kits; the examples (`scripts/fixtures/regions-example.json`,
-  `layers-sample.json`, `generators.json`, `question-drawings.json`, `templates/cogita/przyklad-{atom,generatory,swiat}.json`) write
-  `"calculator"` on every number question.
-- Checks: `app-bench-check`, `app-bench-kits-check`, `app-bench-frame-check`, `app-bench-ledger-check`, `app-calculator-check`,
-  `app-program-check`, `app-world-stage-check`, `app-wm-lab-stage-check`.
+- **Guides**: `guide-kits` part 13 (every kit kind), 14 (good constraints: right, nearly right, wrong), 15 (one method, two texts);
+  `guide-workspaces` 18 (the worksheet on one bench: every key, help, gates, the four combinations of §9.3, an example proved by the
+  import check); `guide-layers` 5a; `guide-world-map` §9.1 (going in: one stage, the approach, story legs, the defence), §11.2, §11.4,
+  §12 (the ruin in stages by weight, placement and height, going in always, `hubLab`, the map's checks apart from the world's);
+  `guide-good-world` 1.8a; the knowledge-base format describes `"calculator"`, the bench kits, the worksheet bench, the notes and going
+  in; the examples (`scripts/fixtures/regions-example.json`, `layers-sample.json`, `generators.json`, `question-drawings.json`,
+  `templates/cogita/przyklad-{atom,generatory,swiat}.json`, the question examples of the format text, `generatory-AI.md`, the world of
+  `weltkarte-AI.md` §11, and the code examples `LAYERS_EXAMPLE`, `WORKSPACE_EXAMPLE`, `STORY_EXAMPLE`) write `"calculator"` on every
+  number question.
+- **Integration (Z6, against the running app)**: a field checked with the calculator open brings its "Next" and verdict above the
+  strip (`revealAboveDock`, WB-0-15); a review or a flow started from a tab opens on the stage at once (WB-0-16); a history step taken
+  as another is let go takes over its entry (`chat/backStep.ts`, WB-0-17); out of a laboratory the camera goes back to where it stood
+  before going closer (`MapView.retreat`, WB-0-18); the bench fills a laboratory's place (WB-0-19); Master (rank 4) reads the
+  laboratories' stages in the running map (WB-0-11); the map's stage counts the finished share by the tasks' weight as the bench does
+  (`WorldLandscape` labsIn, `shareStage`); the world check reads worksheets with the world's kits and counts bench work the computer
+  checks (`fortress.noCheck`); the bench's Help way names the tower by its label.
+- Checks: `app-bench-check`, `app-bench-kits-check`, `app-bench-frame-check`, `app-bench-tasks-check`, `app-bench-ledger-check`,
+  `app-goal-verdict-check`, `app-calculator-check`, `app-program-check`, `app-world-stage-check`, `app-wm-lab-stage-check`,
+  `app-wm-lab-place-check`, `app-world-story-check`, `app-wm-presentation-check`, `app-wm-loading-check`, `app-world-play-check`,
+  `app-learn-sync-check`, `app-world-checks-check`; the drive `world-stage-drive.mjs` (laboratory and story).
+- Still partly in the ledger: W3, W5, W7, W8, W9, W14, W15, S12, Z5; Z6 (the whole ledger against the running app) open.
 - Deploy: the API (formats, import check bundle) and the site.
+
+## Scriptorium import: remove, replace, merge, trash, undo (2026-12-23)
+
+Owner: the task „Scriptorium import — delete, replace and undo". As built: SCRIPTORIUM.md → JSON → "Correcting by import".
+- **No migration**, no new endpoint. There is a new sealed kind `trash` (not a writing kind, not searched), and
+  `importlog` gains `importId`, `undo` and `undoneAt`. A restore re-saves under the same id with the tombstone's
+  version (`SaveInput.restoreVersion`; the service already resurrects at that version).
+- **Frontend:**
+  - `scriptorium/importFix.ts`: reads the remove / replace / merge operations and applies them after the plan,
+    with the safeguards, the references, the moves and the preview groups.
+  - `trash.ts`, `importUndo.ts` (undo plan with fingerprints and conflicts per field), `TrashView.tsx` (tab
+    „Kosz" with „Importy"), `UndoImportPanel.tsx`.
+  - `scriptoriumJson.ts` (plan, logs, guide), `work/workImport.ts` (trash + logs in the same save).
+  - `library/libraryStore.ts` (`restoreVersion`, `saveAll(…, {keepFiles})`, files of an entry, removing files),
+    `libraryJson.ts` (`"<field>$": "replace"`), `ui/JsonPanel.tsx` (preview groups).
+  - Texts in `locales/*/scriptoriumFix.json`.
+- **MCP:** `check_import` `scriptorium` fills `removals` for all kinds, with a note against the empty state.
+  Still read-only.
+- Checks: new `app-scriptorium-fix-check` (the six cases of the task and more); `app-work-import-check` still
+  passes, with the record without a project written first.
+- Deploy: the API (import check bundle, formats) and the site.

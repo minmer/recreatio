@@ -34,6 +34,8 @@ import { MessageList } from './MessageList';
 export interface JsonPreview {
   readonly lines: readonly string[];
   readonly warnings: readonly string[];
+  /** 2026-12-23 — the preview in named groups (the Scriptorium: new, changed, removed, moved, replaced lists), each folded. */
+  readonly groups?: readonly { readonly key: string; readonly title: string; readonly lines: readonly string[] }[];
 }
 
 /**
@@ -272,6 +274,12 @@ export function JsonPanel({
                 <div className="wk-json-plan" role="status">
                   <p className="wk-json-h">{t('ui.json.changes')}</p>
                   <ul>{plan.lines.map((line, i) => <li key={i}>{line}</li>)}</ul>
+                  {(plan.groups ?? []).map((g) => (
+                    <details key={g.key} className="wk-json-group" open={g.key === 'removed' || g.key === 'moved' || g.key === 'replaced'}>
+                      <summary>{g.title}</summary>
+                      <ul>{g.lines.map((line, i) => <li key={i}>{line}</li>)}</ul>
+                    </details>
+                  ))}
                   {(plan.warnings.length > 0 || repaired !== null) && (
                     <MessageList className="wk-json-warn" lines={[...(repaired === null ? [] : [repaired]), ...plan.warnings]} />
                   )}

@@ -101,7 +101,6 @@ export function SessionLinkPanel({ row, keys, onRow }: { row: LinkRow; keys: Lin
         <LifetimeSelect value={minutes} onChange={setMinutes} label={t('cogitaViewsStats.sess.link.newFor')} data="new" />
         <button type="button" className="wk-btn" disabled={busy} data-sess-link-new="" onClick={make}>{t('cogitaViewsStats.sess.link.new')}</button>
       </div>
-      <p className="wk-hint">{t('cogitaViewsStats.sess.link.hint')}</p>
       {failed !== null && <p className="wk-error">{failed}</p>}
     </div>
   );

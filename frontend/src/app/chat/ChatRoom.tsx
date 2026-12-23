@@ -23,6 +23,7 @@ import { ForwardDialog, useChatExtras } from './ChatExtras';
 import { chatEndpoint, useSeenGate } from './chatFeatures';
 import { Avatar, ChatHeader, type MenuItem } from './ChatKit';
 import { RoomLoading } from './ChatLoading';
+import { Loading } from '../ui/Loading';
 import { ChatLog, type MessageHandlers, type MessageRules, lastEditable, withDelete, withEdit } from './ChatLog';
 import { ChatSettings } from './ChatSettings';
 import { type Me, titleOfArea, useAreas } from './chatShared';
@@ -494,10 +495,10 @@ function RemoveChat({ chatId, title, kind, seats, onClose }: {
   return (
     <Modal title={mode === 'mine' ? t('chat.room.removeAskMine') : t('chat.room.removeAsk')} onClose={onClose}>
       <div className="wk-form" data-remove-chat="" data-remove-mode={mode ?? ''}>
-        {mode === null ? <p className="wk-hint">{t('common.loading')}</p> : mode === 'mine' ? (
+        {mode === null ? <Loading lines={1} label={t('common.loading')} /> : mode === 'mine' ? (
           <>
             <p>{rich(t('chat.room.removeTextMine', { title }), { b: (s, k) => <strong key={k}>{s}</strong> })}</p>
-            <p className="wk-hint">{t('chat.room.removeHintMine')}</p>
+            <p>{t('chat.room.removeHintMine')}</p>
           </>
         ) : (
           <>

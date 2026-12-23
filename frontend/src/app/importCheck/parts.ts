@@ -189,10 +189,24 @@ export const checkScriptorium = async (doc: unknown, base?: KnowledgeSnapshot, p
       return { errors: [thrown(e)] };
     }
     const candidate = candidateOf(lib, base?.name ?? '');
-    return planned(`${NOTE_EMPTY()} ${note}`, () => planCombinedImport(read.value, NO_ENTRIES, { bases: () => [candidate], onlyBase: true }));
+    return withRemovals(planned(`${NOTE_EMPTY()} ${note}`, () => planCombinedImport(read.value, NO_ENTRIES, { bases: () => [candidate], onlyBase: true, emptyBase: true })), read.value);
   }
-  return planned(NOTE_EMPTY(), () => planScriptoriumImport(read.value, NO_ENTRIES));
+  return withRemovals(planned(NOTE_EMPTY(), () => planScriptoriumImport(read.value, NO_ENTRIES, { emptyBase: true })), read.value);
 };
+
+/**
+ * 2026-12-23 — REMOVALS AGAINST AN EMPTY STATE: what the document removes, merges or takes out of a list is listed by name, and the
+ * note says that whether it may be removed (published, accepted, a text that still has deliveries …) is judged in the app.
+ */
+function withRemovals(check: RawCheck, doc: unknown): RawCheck {
+  let removals: string[] = [];
+  try {
+    const plan = planScriptoriumImport(doc, NO_ENTRIES, { emptyBase: true });
+    removals = 'error' in plan ? [] : [...(plan.removalLines ?? [])];
+  } catch { /* the check above reports it */ }
+  if (removals.length === 0) return check;
+  return { ...check, removals, note: `${check.note ?? ''} ${t('scriptoriumFix.check.note')}`.trim() };
+}
 
 /** 2026-12-06 (C49) — eine Vorlage eines Werks (`recreatio/work-template`): gelesen und geprüft wie in der App (`work/workTemplate.ts`). */
 export const checkWorkTemplate = (doc: unknown): RawCheck => {

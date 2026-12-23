@@ -28,14 +28,14 @@ import { M3Anim } from './m3Anim';
 import { NO_INSET, fitCamIn, type InsetRef } from './m3Inset';
 import { PRIO, type LabelCand, type PlacedLabel } from './m3Labels';
 import { detailOf, dprMoving, dprOf, tierWhy, type TierWhy } from './m3Lod';
-import { TOWER_CAP, aimHeight, applyFine, fineWant, groundAt, groundTop, isShore, modelOf, proxiesOf, type M3Model } from './m3Model';
+import { TOWER_CAP, aimHeight, applyFine, fineWant, groundAt, groundTop, isShore, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
 import { occluded, polyDist, rayGround, raycast, SEA_Y, targetKey, waterUnder, type PickIndex } from './m3Pick';
 import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from '../regions/rgOutline';
 
 import { mouseOrbit, twoFinger, twoModeOf, type Finger, type TwoMode } from './m3Gesture';
 import { GLIDE_MS } from './m3Glide';
 import { TRAVEL_MS } from '../../../ui/stage/stageModel';
-import { alongTo, ARROW_NEAR, arrowAt, cardOverWalker, keepWalkers, ledWalkers, SIT_H, WALKER_CLOSE, WALKER_REACH, walkerAt, walkerHeight, walkerPxDistance, walkersShown, type M3Walker, type WalkerCardAt, type WalkerLead } from './m3Walkers';
+import { alongTo, ARROW_NEAR, arrowAt, cardOverWalker, doorOf, keepWalkers, ledWalkers, legPath, lengthOf, SIT_H, WALKER_CLOSE, WALKER_REACH, WALKER_SIDE, walkerAt, walkerHeight, walkerPxDistance, walkersShown, wayPoint, type M3Walker, type WalkerCardAt, type WalkerLead } from './m3Walkers';
 import type {
   Box, M3Badge, M3Button, M3FailReason, M3Level, M3Motion, M3Ready, M3Stats, M3Target, M3Tier, M3Tower, Map3DHandle, Map3DInput, Rgb, ScreenBox
 } from './m3Types';
@@ -150,7 +150,9 @@ export interface Map3DStoryHandle extends Map3DHandle {
   lead(story: string | null, to: string | null): number;
   skip(): void;
   walkerSpot(story: string): { readonly x: number; readonly y: number } | null;
-  camera(): { readonly x: number; readonly y: number; readonly dist: number; readonly yaw: number; readonly tilt: number } | null;
+  camera(): { readonly x: number; readonly y: number; readonly dist: number; readonly yaw: number; readonly tilt: number; readonly h?: number } | null;
+  /** 2026-12-23 (Z6, C.5.1 "going out is the same way back") — fly to a camera read before with `camera()` (a cut without full motion). */
+  cameraTo(c: { readonly x: number; readonly y: number; readonly dist: number; readonly yaw: number; readonly tilt: number; readonly h?: number }): void;
 }
 
 export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(props, ref) {
@@ -844,7 +846,10 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       const end = tw === undefined ? from : alongTo(sw.points, tw.x, tw.y);
       if (tw !== undefined) flyTo([tw.x - STORY_NEAR * 2, tw.y - STORY_NEAR * 2, tw.x + STORY_NEAR * 2, tw.y + STORY_NEAR * 2]);
       const ms = Math.min(STORY_LEG_MAX, flight.current?.ms ?? 0);
-      const lead: WalkerLead = { from, to: end, t0: now, ms };
+      /* A laboratory stands beside her way (it runs through the story's towers only): she steps off it to its door and waits there. */
+      const lab = to === null || m.towers.has(to) ? undefined : m.input.labs.find((l) => l.id === to);
+      const off = lab === undefined ? null : (() => { const [wx, wy] = wayPoint(sw.points, end, lengthOf(sw.points)); return doorOf(lab, wx, wy, labSize(lab).half + WALKER_SIDE / 2); })();
+      const lead: WalkerLead = { from, to: end, t0: now, ms, path: legPath(sw.points, here, from, end, off) };
       led.current = { story, lead };
       if (m.input.walkers !== undefined) model.current = { ...m, input: { ...m.input, walkers: ledWalkers(m.input.walkers, story, lead) } };
       kick();
@@ -862,7 +867,9 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       kick();
     },
     walkerSpot: (story: string) => walkerSpotOf(story),
-    camera: () => { const c = cam.current; return c === null ? null : { x: c.x, y: c.y, dist: c.dist, yaw: c.yaw, tilt: c.tilt }; }
+    /* With its aim height: `cameraTo` with it gives the very same picture (without it the eye would be re-aimed). */
+    camera: () => { const c = cam.current; return c === null ? null : { x: c.x, y: c.y, dist: c.dist, yaw: c.yaw, tilt: c.tilt, ...(c.h === undefined ? {} : { h: c.h }) }; },
+    cameraTo: (c: Cam3) => flyToCam(c)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), []);
 
@@ -1035,7 +1042,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       highlight: () => [...(P.current.highlight ?? [])], following: () => P.current.following === true,
       aim: AIM_H,
       /* 2026-12-23 (STORY) — the people of the stories: who walks, where she stands on the screen, whether she leads her story now. */
-      walkers: () => (model.current?.input.walkers ?? []).map((w) => ({ id: w.id, led: w.lead !== undefined })),
+      walkers: () => (model.current?.input.walkers ?? []).map((w) => { const q = walkerAt(w, performance.now(), motionRef.current); return { id: w.id, led: w.lead !== undefined, x: Math.round(q.x), y: Math.round(q.y) }; }),
       walkerSpot: (id: string) => walkerSpotOf(id)
     };
     return () => { delete g.__m3; };

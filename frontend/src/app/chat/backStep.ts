@@ -14,7 +14,9 @@ import { useEffect, useRef } from 'react';
 
 const steps: number[] = [];
 const closers = new Map<number, () => void>();
-let made = 0;
+/* 2026-12-23 — counted on from the clock: an entry kept from before a reload never carries a higher step than the ones made now (the
+   listener closes what lies above the entry it lands on). */
+let made = Date.now();
 let owed = 0;
 let listening = false;
 
@@ -52,6 +54,17 @@ function drop(step: number): void {
   });
 }
 
+/*
+ * 2026-12-23 (seen in the running app, Z6) — A STEP TAKEN IN THE SAME MOMENT ANOTHER WAS LET GO (one place swapped for another; React's
+ * second mounting in development) finds that one's entry still the current one, with its "back" still owed: it takes the entry over
+ * instead of laying a new one — else the owed "back" would close it at once. What was owed below stays (a Back that changes nothing
+ * later is better than a place that closes as it opens).
+ */
+function mark(step: number): void {
+  const state = { ...(window.history.state as object | null), chStep: step };
+  if (owed > 0) { owed = 0; window.history.replaceState(state, ''); } else window.history.pushState(state, '');
+}
+
 /**
  * 2026-12-22 (die eine Bühne, `ui/stage/`) — dasselbe ohne Komponente: ein Schritt in der Geschichte, bis `release` ihn fortnimmt.
  * Die Bühne legt einen je Ort, so sind ‹, Esc und „zurück" des Browsers derselbe Schritt.
@@ -60,7 +73,7 @@ export function holdBackStep(onClose: () => void): { readonly step: number; read
   if (typeof window === 'undefined') return { step: 0, release: () => undefined };
   listen();
   const step = ++made;
-  window.history.pushState({ ...(window.history.state as object | null), chStep: step }, '');
+  mark(step);
   steps.push(step);
   closers.set(step, onClose);
   let done = false;
@@ -86,7 +99,7 @@ export function useBackStep(onClose: () => void): void {
   useEffect(() => {
     listen();
     const step = ++made;
-    window.history.pushState({ ...(window.history.state as object | null), chStep: step }, '');
+    mark(step);
     steps.push(step);
     closers.set(step, () => close.current());
     return () => {

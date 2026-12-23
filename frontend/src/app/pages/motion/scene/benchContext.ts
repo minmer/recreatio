@@ -2,6 +2,11 @@
  * 2026-12-21 (A1) — what a scene finds of the workbench it stands on (`SceneBench.tsx`): where its box of parts and its inspector go,
  * whether the screen is a phone's, where the learner's own graphs are remembered — and how it tells the bench its program. Kept
  * apart from the bench itself (no runtime imports): a question asks „am I on a bench already?" without loading it.
+ *
+ * 2026-12-23 (WORKSHEET) — `SceneBench.tsx` and `worksheet/run/LabBench.tsx` are gone: a lab question and a worksheet stand on the
+ * workbench (`pages/motion/bench`, `LabQuestionBench.tsx`, `WorksheetBench.tsx`). Nobody provides `SceneBenchContext` any more, so
+ * `useBench()` here is `null` everywhere; what LiveDrawing and TextLab still read of it (and the memory of own graphs, the old shots)
+ * stays until their owners drop it.
  */
 
 import { createContext, useContext, type ReactNode } from 'react';

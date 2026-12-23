@@ -1001,6 +1001,8 @@ Migration numbers: 0147 is the temporary Cogita session (committed). The numbers
 
 ### 12.2 Phase 0 in detail
 
+As built on 2026-12-23, with the production order: §16.
+
 **One description, one build** (owner, 2026-12-23). Phase 0 is written and published as one version of the service and
 the site, with one additive migration (0148). P0.1–P0.6 below are parts of that build, not separate releases.
 Checkpoints sit where existing data is touched, and every production step waits for the owner's confirmation.
@@ -1500,3 +1502,129 @@ the saved content, hash of the previous record, time, signature.
 
 Phase 1 covers pages, blocks, menus and chat. Appointments, tasks, library and Cogita entries follow with the same
 table in Phase 2.
+
+---
+
+## 16. Phase 0 as built (2026-12-23)
+
+What §12.2 planned, as it is in the code. Production steps and hand checks: §16.6.
+
+### 16.1 Database
+
+| Migration | Adds |
+|---|---|
+| `0148_phase0_access.sql` | tables `app.intake_holder`, `app.move_check`, `app.change` with the trigger `app.tr_change_append_only` (refuses every UPDATE and DELETE, error 51480, no switch); columns `app.area.parent_since`, `app.area_setup_history.kept`, `app.cogita_session.join_until` and `join_round`, `app.access.link_renewed_at` |
+| `0149_chat_delete_per_side.sql` | table `app.chat_hidden` (chat, account, time): a direct chat deleted by one side |
+
+Both only add; the version before Phase 0 runs on them unchanged. Run twice, they change nothing.
+
+**Production is a SQL Server older than 2016.** The first 0148 used `SESSION_CONTEXT` for a switch that let area
+deletion remove change records. It failed on production and was rolled back whole, so nothing was applied. Now there
+is no switch: a record that must go is removed by an owner-confirmed script that names `DISABLE TRIGGER`. Change
+records have no foreign key and are not removed when an area or account is deleted; they hold ids, hashes and
+signatures, no names and no content. `EntryChecks` now scans every SQL text in `backend/Api` for what SQL Server before
+2016 lacks (`SESSION_CONTEXT`, `STRING_AGG`, `STRING_SPLIT`, `OPENJSON`, `JSON_VALUE`, `TRIM`, `CREATE OR ALTER`,
+`DROP … IF EXISTS`, `AT TIME ZONE`, `FOR JSON` and more). LocalDB knows all of these, so only the scan finds them.
+
+### 16.2 Signed acts on roles (P0.2)
+
+- **Record** `backend/Kernel/RoleActRecord.cs`, canonical JSON (JCS):
+  `{act, at, byRoleId, kind: "role-act", roleId, signerRoleId, subject, v: 1}`, ids lowercase. Two RSA-PSS SHA-256
+  signatures over the same bytes: the signer role's sign key and the account root's.
+- **Wire** `{act, roleId, subject, at, signerRoleId, signature, byRoleId, bySignature}`, in the body as `act` or, for
+  GET and DELETE, in the header `X-Role-Act` (base64url of the JSON). Browser: `frontend/src/app/roles/roleAct.ts`.
+- **Checked** in `backend/Api/Roles/Roles.Acts.cs`: valid ten minutes either way; `by` must be the caller's account
+  root; the caller must reach the signer; a repeated record is refused (unique `record_sha256`).
+- **Who may sign** (`SignersOf`, l.147): for an ordinary role, only itself. For a link's own role, the role that made
+  the link or a role the link gives. Removing a holder: a signer of the role or of the holder (leaving on one's own).
+- **Acts:** rename, retype, revoke, add-holder, drop-holder, make-link, revoke-link; for page addresses address-open,
+  address-owner, address-alias, address-domain, address-audience (A5, A6); for shared persons person-forget,
+  person-release, person-withdraw (A9).
+- **Kept:** each act is one row of `app.change`, written in the transaction of the act, chained per role
+  (`SHA256(previous ‖ record_sha256)`, starting from 32 zero bytes, `ChainOf` l.162).
+- **For the role's leader:** `GET /workspace/roles/{id}/holders` lists the links and holders made from the role, the
+  newest live invitation per link (`HoldersAsync` l.403); the role panel shows them (`roles/RoleHoldersAll.tsx`).
+- The browser and the service share byte vectors: `frontend/scripts/fixtures/role-act-vectors.json`, read by
+  `app-role-act-check` and by `RoleActChecks`.
+
+### 16.3 The items
+
+| Item | Where | Test |
+|---|---|---|
+| S1 (first half), A3, P0.3 | service `Forms/Seat.cs`, `Seat.Keys.cs` (new: intake holders, fill, renewal), `Seat.Revise.cs`, `Seat.Own.cs`, `Form.Members.cs`, `Form.Virtual.cs`, `Chat/Chat.LinkPerson.cs`, `Forms/Form.Config.cs`; browser `seats/seat.ts`, `seatSecure.ts`, `SeatSecurePanel.tsx` (area settings, admin only), `seatRenew.ts`, `forms/intake.ts` (`openIntakePrivate`), `links/linkPerson.ts`, `links/linkAccess.ts`, `cogita/classes/TeacherConsole.tsx` | `SeatKeyChecks`, `app-seat-secure-check` |
+| S2, A1, A5, A6, A9 | §16.2 | `RoleActChecks` (matrix leader / member / redeemer × every act, chain, append-only) |
+| S3, B7 | `communities/communitySecure.ts`, `communityRoot.ts`, `communityImport.ts`; kept history in `Areas/Area.Setup.cs` | `CommunityChecks`, `app-community-root-check` |
+| B8 | `Areas/Area.Setup.cs` (a move writes `area_parent_ended` and `parent_since`, in the same transaction), `Areas/Controllers.cs` (`ChainSql`: the parent that held at that time) | `CommunityChecks` |
+| S4 | `Identity/Person.cs`, `account/person.ts`, `account/PersonCard.tsx`; a person held directly by two accounts is "own" for neither (`OwnPersonAsync`), so its data changes only with the leader's act; the browser signs whenever it leads (`roles/actRing.ts`) | `ReleaseChecks` |
+| S6 | `Areas/Area.Renew.cs` | `RightsChecks` |
+| A2, A7, A8 | `Areas/Area.Settings.cs`, `Areas/Audience.cs`, `Chat/Chat.Versions.cs`, `Chat/Chat.Features.cs`, `Chat/Chat.Messages.cs` (moderators = admins; certify no longer moderates) | `RightsChecks` |
+| A4, B1, B2 | `Forms/Form.Portal.cs`, `Forms/Form.Office.cs`, `Library/AiMcp.Pages.cs`, `Cogita/Cogita.Events.cs`; refusals shown in the office (`forms/submissions.ts`) | `EntryChecks` |
+| B3, B6, B14, B16 | `cogita/classes/*`, `Areas/AreaPurge.cs` (a learner's own progress moves to their own area) | `ClassChecks`, `AreaDeletionChecks`, `app-class-choice-check` |
+| P0.6 | `Cogita/Cogita.Session.cs` (`JoinCeiling` = 4 h, one constant, l.256; default 120 min; 15–240), `Cogita/CogitaHub.cs` (link-only connections leave at the end), `cogita/SessionLinkPanel.tsx`, `cogita/live.ts` | `SessionLinkChecks`, `app-session-link-check` |
+| Direct chat | `Chat/ChatHidden.cs`, `Chat/Chat.Remove.cs`, `chat/chatHidden.ts`; switch `Chat:DirectDeletePerSide` in `appsettings.json` (missing = on, `false` = deleted for both as before) | `ChatDeleteChecks`, `app-chat-hidden-check` |
+
+### 16.4 Generic only
+
+No Phase 0 code names a concrete group, class, school or community. Every area with link seats, every intake, every
+community root and every session goes through the same path. Groups fed from a form field and the yearly rollover
+are Phase 3 and follow §13.4. Cases that do not fit the general path are reported below, not special-cased.
+
+### 16.5 Open, and found while building
+
+**How P0.3 works as built.**
+- The seat list and the two form lists give the area envelope and the personal link only to the area's admin; the
+  others see "only someone who leads the area…". Renewing or withdrawing a personal link needs admin (A3).
+- A new link seat is sealed under the intake when the area has one; an old browser that sends only the area
+  envelope still works. An admin who makes an area link creates the intake if it is missing.
+- In the area's settings, an admin sees "Keys of personal links": create the intake key, share it with a leading
+  role (second envelope, compared), "Secure the links" (fill, then compare 32 bytes per seat, resumable, "18 of 23
+  links secured"), and live links not renewed for 30 days. Unequal or unopenable seats are listed, never fixed.
+- A person's own browser renews an exposed link once, at the next visit.
+- A seat's office envelope is now written beside the intake envelope, never over it (`Form.Config.cs`).
+- A comparison is accepted only for rows of the area it is recorded in (`Area.MoveCheck.cs`).
+
+**Not built, or only partly.**
+- Contests: the link lifetime is chosen at setup, but the contest host has no "End link / new link" (other sessions have it).
+- Forms office: hide and delete are not hidden when the entry gives access; the service refuses with a clear message.
+- Chat settings have no "Leave" for one's own persons.
+- `classes.ts` `takeApart` still swallows failures (a path nothing calls today).
+
+**Found, not changed (a rule of their own would be needed):**
+- Moving a page address (`/workspace/slug/move`) needs only write.
+- Members of a shared role still write its person values (`SetAsync`); only forget, release and withdraw are guarded.
+- Roles of key layout 0 that are not account roots do not fit the act rule (`by` must be the account root).
+- A link that gives several roles can be ended by a leader of any one of them.
+- Hiding a form entry also takes its person out of the chats that entry gave.
+- Renewing a personal link at the next visit ends the old link on other devices and printed QR codes; the leader
+  re-issues there.
+- A link seat made in an area without an intake keeps the area envelope until an admin creates the intake and
+  secures the links.
+- Issuers of virtual areas who have write but not admin no longer open link seats unless they hold an intake
+  envelope.
+- The service cannot see whether a community root is in the old or the new form (it is sealed); the counts use kept
+  versions and comparisons.
+- Releases that already lie under a public key stay readable until their person withdraws them (counts, section 8).
+- Deleting a direct chat is per account, not per role.
+- On this machine the full Api.Tests need `DOTNET_GCHighMemPercent=63` (hex, 99 %); one run lost a deadlock between
+  parallel checks in `RightsChecks`, the next passed.
+- The style ratchet counts 557 grey hint lines against 553. Phase 0 keeps two of them, where a button is missing
+  and the line says why (`roles/RolePanels.tsx`, `areas/AudienceForms.tsx`); the others came with other work.
+
+### 16.6 Production order
+
+Each step waits for the owner's confirmation. "Counts" means `backend/Api/Sql/diagnostics/p0-counts.sql` run
+against the production database (only SELECT); keep its output beside the step.
+
+| # | Step | Then try by hand |
+|---|---|---|
+| 1 | Counts. Section 0 must say `has_0148 = 1` and `has_0149 = 1`; if not, `migrate --dry-run`, then `migrate` (expect "OK 0148 … OK 0149 … Fertig.") and the counts again | nothing else |
+| 2 | Publish the service from the current `main`; `/session` answers 401 | rename a role you lead (works); as an account that only redeemed a link, remove someone from that role (refused); delete a direct chat with a test partner (gone for you, still there for them; after they delete too, gone for both); start a session link of 15 minutes (after 15 minutes the link and code say it ended, members stay); as a helper with write, open an area's personal links (no link, no renew or withdraw) |
+| 3 | The site from the same `main` (`docs/`) | the same in a fresh tab; a tab still on the old site gets "Ta wersja aplikacji nie podpisuje zmian ról. Odśwież stronę…" on a role change, and nothing is half-done |
+| 4 | One small area, in its leader's browser: Settings → "Keys of personal links": create the intake key if missing, share it with the leading role, "Secure the links" until "N of N links secured"; a community root: "Protect the community's data" → "Secure the data" → "Compare" | Counts: sections 1c, 3 and 4c show equal, nothing unequal; a co-teacher opens a guest's link; a personal link opens on the guest's phone as before |
+| 5 | The other areas, one by one, each with its comparison | Counts after each: no unequal, no "not compared" left in what was done |
+| 6 | With a fresh database backup: `p0-empty-area-envelopes.sql` and `p0-release-kept-roots.sql`, each first as dry run (`@confirm = 0`), then `@confirm = 1` set by hand; `@area` lets one area go first | the counts: `only_intake_envelope` grows by exactly the dry run's number; guests and co-teachers still open their seats; a second run changes nothing |
+| 7 | After 30 days: the "not renewed for 30 days" list in each area's settings; the leader sends new links one by one | the guest opens the new link; the old one says it ended |
+
+Way back before step 6: publish the previous service and site; the old envelopes and versions are all still there. A
+community root saved in the new form goes back with `p0-restore-kept-root.sql` (one area, dry run first). After
+step 6 the previous version cannot open emptied seats for leaders.

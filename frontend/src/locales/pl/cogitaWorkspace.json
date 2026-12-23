@@ -283,5 +283,29 @@
     "sent": "Wysłano. O tym, co będzie pokazane, decyduje nauczyciel.",
     "taken": "Wycofano. Jeśli stół był już pokazany, zniknie, gdy nauczyciel następnym razem otworzy „Do zrobienia”.",
     "closed": "Autorzy tej bazy nie przyjmują jeszcze wyników."
+  },
+  "labNote": {
+    "noGroup": "Pytanie laboratoryjne {name} nie należy do żadnej grupy: dobra odpowiedź liczy się tylko w tym laboratorium.",
+    "noGroupFix": "Daj mu „group” ze zwykłym pytaniem, jeśli ma się liczyć także dla wieży.",
+    "noBase": "Grupa {group} pytania laboratoryjnego {name} nie ma zwykłego pytania: dobra odpowiedź liczy się tylko w tym laboratorium.",
+    "noBaseFix": "Dodaj do grupy zwykłe pytanie, jeśli odpowiedź ma się liczyć także dla jej wieży."
+  },
+  "check": {
+    "benchNoAlone": {
+      "message": "{doc}: żadne zadanie nie jest robione samodzielnie („alone”: true) — zwykle ostatnie pokazuje, co uczący się umie bez pomocy.",
+      "fix": "Oznacz ostatnie zadanie przez „alone”: true."
+    },
+    "layUnknown": {
+      "message": "{doc}: {at} rozkłada obiekty, których nie ma na stole roboczym: {list}.",
+      "fix": "Użyj nazw z „bench”.„objects” albo stołów jego pytań laboratoryjnych."
+    },
+    "passTooMany": {
+      "message": "{doc}: {at} wymaga {pass} dobrych odpowiedzi, a ma tylko {asked} pytań.",
+      "fix": "Zmniejsz „pass” albo dodaj pytania."
+    },
+    "requiresUnknown": {
+      "message": "{doc}: „requires” wskazuje arkusze, których ta baza nie ma: {list}.",
+      "fix": "Użyj trwałej nazwy albo identyfikatora arkusza tej bazy."
+    }
   }
 }

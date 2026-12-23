@@ -49,7 +49,7 @@ export function RoleHoldersAll({ ring, roleId, names, busy, onAct }: {
   return (
     <details className="wk-fold" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open && holders === null) void look(); }}>
       <summary>{t('roles.allHolders.title')}</summary>
-      <p className="wk-hint">{t('roles.allHolders.lede')}</p>
+      <p className="wk-lede">{t('roles.allHolders.lede')}</p>
       {failed !== null && <p className="wk-error">{failed}</p>}
       {holders !== null && holders.length === 0 && <p className="wk-empty">{t('roles.allHolders.none')}</p>}
       {holders !== null && holders.length > 0 && (
@@ -61,8 +61,8 @@ export function RoleHoldersAll({ ring, roleId, names, busy, onAct }: {
               <li className="wk-row" key={`${h.roleId}:${h.edgeKind}`}>
                 <span>
                   {nameOf(h)}
-                  <span className="wk-dot-key" style={{ marginLeft: '.5rem' }}>
-                    <i style={{ background: dot.colour }} />
+                  <span className={`wk-dot-key is-inline is-${dot.kind}`}>
+                    <i />
                     {t(dot.name)}
                   </span>
                   <span className="wk-row-side">

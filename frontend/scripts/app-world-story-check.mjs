@@ -10,7 +10,7 @@
  *   4. a leg: the scene gives way and comes back in ≤ 400 ms each, she travels ≤ 1.2 s with full motion; reduced: soft changes and a
  *      cut; off: nothing moves; a tap ends a leg at once (W19);
  *   5. she leads her story: hers first among the walkers, where a tower lies on her way, the share of a leg by the motion setting,
- *      where she stands half way and at its end;
+ *      where she stands half way and at its end; a laboratory beside her way: she steps off it to its door (no jump after);
  *   6. the stage: a story, lesson or path entered with the camera approaches; contest and class never fly; reduced soft; off none;
  *   7. a defence goes tower by tower in the map's order (what is learnt first comes first), questions of no tower last;
  *   8. the laboratory's stage from its tasks: 0 → 5 → 10, never down, stored only when it rises.
@@ -35,7 +35,7 @@ export { readWorld } from '${app}cogita/worldmap/wmGraph';
 export { linesOf } from '${app}cogita/worldmap/wmLines';
 export * from '${app}cogita/worldmap/play/storyWalk';
 export { episodesOf, episodeFlowOf, walkModelOf } from '${app}cogita/episode/episodeLib';
-export { alongTo, ledWalkers, legShare, walkerAt } from '${app}cogita/worldmap/map3d/m3Walkers';
+export { alongTo, doorOf, ledWalkers, legPath, legShare, walkerAt } from '${app}cogita/worldmap/map3d/m3Walkers';
 export { APPROACH_MS, changeOf, SOFT_MS, STEP_MS, TRAVEL_MS } from '${app}ui/stage/stageModel';
 export { labStagesFor } from '${app}cogita/worldmap/model/labStage';
 export { readWorksheet } from '${app}cogita/layers/layers';
@@ -130,6 +130,15 @@ const roadAt = { 0: [0, 0], 75: [75, 0], 150: [100, 50] };
 const at = (now, motion) => { const p = M.walkerAt(led[0], now, motion); const near = Object.entries(roadAt).filter(([, [x, y]]) => Math.hypot(p.x - x, p.y - y) <= 50).map(([d]) => Number(d)); return [near, p.step === -1 ? 'stands' : 'walks']; };
 check('5 where she is: setting off at the scene, half way along the road, at the next scene standing; reduced: already there',
   [at(5000, 'full'), at(5500, 'full'), at(6000, 'full'), at(5500, 'reduced')], [[[0], 'walks'], [[75], 'walks'], [[150], 'stands'], [[150], 'stands']]);
+/* A laboratory beside her way (her way runs through the towers only): the leg's ground goes from where she stands, beside her way,
+   and off it to the laboratory's door; she stands there, and the next leg starts there (no jump). */
+const door = M.doorOf({ x: 100, y: 220 }, 100, 120, 76);
+const path = M.legPath(pts, { x: 5, y: 7 }, 0, 150, door);
+const offLeg = { ...walker('b'), lead: { from: 0, to: 150, t0: 0, ms: 1000, path } };
+const stand = (now, motion) => { const p = M.walkerAt(offLeg, now, motion); return [Math.round(p.x), Math.round(p.y), p.step === -1 ? 'stands' : 'walks']; };
+check('5 a laboratory beside her way: its door faces her way (null where her way passes it); the leg starts where she stands and ends at the door',
+  [door, M.doorOf({ x: 0, y: 0 }, 50, 0, 76), path.slice(0, 2), path.slice(-2), path.length, stand(0, 'full'), stand(500, 'full')[2], stand(1000, 'full'), stand(10, 'reduced')],
+  [{ x: 100, y: 144 }, null, [5, 7], [100, 144], 2 + 2 * Math.ceil(150 / 12) + 2, [5, 7, 'walks'], 'walks', [100, 144, 'stands'], [100, 144, 'stands']]);
 
 /* == 6. the stage ======================================================================================================================== */
 const ch = (kind, motion, place, opts) => M.changeOf(kind, motion, place, opts);

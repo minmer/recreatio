@@ -1,0 +1,179 @@
+{
+  "warn": {
+    "appKind": "Entries of kind \"{kind}\" are made by the app — the import skips them.",
+    "badOp": "„{token}”: \"{key}\" — the only instruction beside a list is \"replace\".",
+    "removeItemNoId": "„{token}” · {field}: an item to remove needs its \"id\".",
+    "mergeKind": "„{token}”: only a text can be merged into another (\"mergeInto\").",
+    "mergeTarget": "„{title}” cannot be merged into „{into}”: that is not another text of this Scriptorium.",
+    "removePublished": "{kind} „{title}” is published — an import never removes it. Withdraw the publication first.",
+    "textHasDeliveries": {
+      "one": "„{title}” still has {count} delivery — remove it or attach it to another text in the same import. Nothing removed.",
+      "other": "„{title}” still has {count} deliveries — remove them or attach them to another text in the same import. Nothing removed."
+    },
+    "projectHasParts": "„{title}” still has nodes ({nodes}) or texts ({texts}) — remove the nodes or move the texts in the same import. Nothing removed.",
+    "mentionKept": "„{title}” names „{removed}” in its text — the words stay as written.",
+    "itemsUnknown": "„{token}”: no such entry here — its items cannot be removed or replaced.",
+    "blockPoint": "„{title}”: point {point} belongs to an included block — it is never removed from a sermon (use \"skip\" on the include point).",
+    "pointUsed": "„{title}”: point {point} is removed, but it is still used — {list}.",
+    "replaceKept": {
+      "one": "„{title}” · {field}: {count} item with the author's verdict stays.",
+      "other": "„{title}” · {field}: {count} items with the author's verdict stay."
+    }
+  },
+  "use": {
+    "coverage": "coverage of the delivery „{title}”",
+    "added": "an addition in the delivery „{title}”",
+    "block": "„{title}” takes it from this block (skip or order)",
+    "notes": "notes of the text",
+    "board": "the board",
+    "marker": "a marker in the article"
+  },
+  "line": {
+    "alreadyInTrash": "„{title}” is already in the trash.",
+    "alreadyMerged": "„{title}” was already merged.",
+    "itemGone": "„{title}” · {field}: {item} is not there (already removed).",
+    "nothing": "Nothing changes — this document is already imported.",
+    "inTrash": "What was removed is in the trash (Kosz) for 30 days and can be restored there; the whole import can be undone."
+  },
+  "group": {
+    "new": {
+      "one": "New: {count}",
+      "other": "New: {count}"
+    },
+    "changed": {
+      "one": "Changed: {count}",
+      "other": "Changed: {count}"
+    },
+    "removed": {
+      "one": "Removed: {count}",
+      "other": "Removed: {count}"
+    },
+    "moved": {
+      "one": "Moved: {count}",
+      "other": "Moved: {count}"
+    },
+    "replaced": {
+      "one": "Replaced lists: {count}",
+      "other": "Replaced lists: {count}"
+    }
+  },
+  "preview": {
+    "entry": "{kind} „{title}”",
+    "changed": "{kind} „{title}” — {fields}",
+    "refDangles": "— „{title}” still points to it ({fields})",
+    "refCleared": "— cleared in „{title}” ({fields})",
+    "files": {
+      "one": "— {count} file goes to the trash with it",
+      "other": "— {count} files go to the trash with it"
+    },
+    "item": "„{title}” · {field}: „{item}”",
+    "moved": "„{title}” moved from {from} to {to}",
+    "merged": "„{from}” merged into „{into}”: deliveries {deliveries}, items {items}, other references {refs}",
+    "replaced": "„{title}” · {field}: {before} → {after} items",
+    "replacedKept": "„{title}” · {field}: {before} → {after} items ({kept} kept: the author's verdict)"
+  },
+  "check": {
+    "judgedInApp": "remove „{what}”",
+    "mergeInApp": "merge „{what}” into „{into}”",
+    "itemsInApp": "„{what}” · {field}: remove {list}",
+    "item": "„{title}” · {field}: {item}",
+    "entry": "{kind} „{title}”",
+    "merged": "„{title}” (merged into „{into}”)",
+    "note": "Whether something may be removed (published, accepted, a text that still has deliveries, what still points to it) can only be judged in the app, against the author's archive — the preview there lists it."
+  },
+  "trash": {
+    "tab": "Trash",
+    "title": {
+      "one": "Trash: {count} entry",
+      "other": "Trash: {count} entries"
+    },
+    "none": "The trash is empty.",
+    "purged": {
+      "one": "{count} entry older than 30 days was emptied.",
+      "other": "{count} entries older than 30 days were emptied."
+    },
+    "reason": {
+      "import": "removed by an import",
+      "merge": "merged into another",
+      "undo": "taken back by an undo"
+    },
+    "daysLeft": {
+      "one": "{count} day left",
+      "other": "{count} days left"
+    },
+    "files": {
+      "one": "{count} file",
+      "other": "{count} files"
+    },
+    "restore": {
+      "one": "Restore ({count})",
+      "other": "Restore ({count})"
+    },
+    "restored": {
+      "one": "Restored: {count}",
+      "other": "Restored: {count}"
+    },
+    "restoredTaken": "Restored: {count}; {taken} not — an entry with that id exists again.",
+    "empty": "Empty the trash",
+    "emptyPicked": {
+      "one": "Delete for good ({count})",
+      "other": "Delete for good ({count})"
+    },
+    "emptyAsk": {
+      "one": "Delete {count} entry for good?",
+      "other": "Delete {count} entries for good?"
+    },
+    "emptyBody": "They and their files are gone afterwards; no import can be undone into them.",
+    "emptyConfirm": "Delete for good",
+    "emptied": {
+      "one": "Deleted for good: {count}",
+      "other": "Deleted for good: {count}"
+    }
+  },
+  "runs": {
+    "title": {
+      "one": "Imports: {count}",
+      "other": "Imports: {count}"
+    },
+    "none": "No import to undo yet.",
+    "undone": "undone",
+    "counts": "new {created} · changed {changed} · removed {removed} · merged {merged}"
+  },
+  "undo": {
+    "button": "Undo this import",
+    "busy": "Undoing…",
+    "head": "Undo the import of {when}",
+    "undoneAt": "Already undone on {when}.",
+    "restore": {
+      "one": "{count} entry comes back from the trash",
+      "other": "{count} entries come back from the trash"
+    },
+    "write": {
+      "one": "{count} entry gets its old values",
+      "other": "{count} entries get their old values"
+    },
+    "toTrash": {
+      "one": "{count} entry the import created goes to the trash",
+      "other": "{count} entries the import created go to the trash"
+    },
+    "unchanged": {
+      "one": "{count} entry is already as before",
+      "other": "{count} entries are already as before"
+    },
+    "trashEmptied": "„{title}” cannot come back: the trash was emptied.",
+    "goneSince": "„{title}” was removed since — its old values are not written back.",
+    "conflicts": {
+      "one": "Changed after the import: {count} entry",
+      "other": "Changed after the import: {count} entries"
+    },
+    "fieldsChanged": "— changed later: {fields}",
+    "createdChanged": "— created by the import, changed later",
+    "keepLater": "keep the later edit",
+    "takeOld": "take the old value",
+    "keepCreated": "keep it",
+    "trashCreated": "move it to the trash anyway",
+    "nothing": "Nothing left to undo.",
+    "done": "Undone: {restored} back from the trash, {written} with their old values, {trashed} to the trash."
+  },
+  "guide": "## Correcting: remove, replace, merge, undo\n\nAn import corrects mistakes the same way it adds — with the same preview. Nothing is deleted at once: what an import removes goes to the trash (Kosz) of the Scriptorium for 30 days, under its own id, with its files; every import can be undone as a whole.\n\n- Remove an entry: {\"kind\": \"text\", \"id\": \"…\", \"remove\": true} — for text, delivery, project, station, texttype, node, rule, unittemplate. Never a published entry or one the author accepted (a warning instead). A text that still has deliveries is removed only if the same import removes them or attaches them to another text; a project only if its nodes are removed and its texts moved in the same import. Everything that still points to a removed entry is listed in the preview; with \"clearRefs\": true beside \"remove\" those references are cleared (a mention inside a text stays as written).\n- Remove ONE item of a list: inside any list with ids, {\"id\": \"p81cf9\", \"remove\": true} — materials, parallels, corrections, coverage, added, improve, plan, strands, levels, and inside \"board\": groups, links, ways. A list that holds only such items changes nothing else: what is stored stays, without those items. A plan point that coverage, notes, the board, article markers or a block taken elsewhere still use is removed with a warning that lists them; a point of an included block (\"z5/t3\") is never removed from a sermon.\n- Replace a whole list: \"<field>$\": \"replace\" beside it, e.g. \"corrections$\": \"replace\" — the given list becomes the whole list; items with the author's verdict (checked items, notes marked done, passages with a verdict) stay, with a warning. Inside \"board\": \"groups$\": \"replace\". Lists the document always gives whole (plan, coverage …) are replaced anyway.\n- Clear a field: \"field\": null.\n- Move a delivery: {\"kind\": \"delivery\", \"id\": \"…\", \"data\": {\"texts\": [\"@other\"]}} — the preview says \"moved from X to Y\".\n- Merge a duplicate: {\"kind\": \"text\", \"id\": \"<duplicate>\", \"mergeInto\": \"@original\"} — its deliveries, materials, parallels and notes and every reference move to the original; the duplicate goes to the trash (its id still leads to the original).\n- The same document a second time changes nothing; the preview says so.\n- In check_import, removals are listed by name; whether they may happen (published, accepted, deliveries left, references) is judged in the app against the author's archive."
+}

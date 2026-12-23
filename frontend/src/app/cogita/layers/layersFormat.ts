@@ -58,7 +58,7 @@ export const LAYERS_EXAMPLE: Readonly<Record<string, unknown>> = {
     { ref: S_NEWTON, kind: `${P}/k/slajd`, data: { tytul: 'Siła, masa i przyspieszenie', tekst: 'Wypadkowa siła nadaje ciału przyspieszenie: $F = m \\cdot a$. Ta sama siła rozpędza lekkie ciało szybciej niż ciężkie.', o_czym: [T_NEWTON] } },
     { ref: S_ORBITA, kind: `${P}/k/slajd`, data: { tytul: 'Dlaczego stacja nie spada', tekst: 'Stacja spada cały czas — ale leci tak szybko w bok, że Ziemia „ucieka” spod niej. Grawitacja nie znika: zakrzywia tor w okrąg.', o_czym: [T_ORBITA] } },
     question('winda', {
-      form: 'number', prompt: 'Winda o masie 800 kg przyspiesza w górę o 1,5 m/s². Jaka wypadkowa siła na nią działa?', answers: ['1200'], unit: 'N', tolerance: 0.02, relative: true,
+      form: 'number', calculator: 'basic', prompt: 'Winda o masie 800 kg przyspiesza w górę o 1,5 m/s². Jaka wypadkowa siła na nią działa?', answers: ['1200'], unit: 'N', tolerance: 0.02, relative: true,
       explanation: '$F = m \\cdot a = 800 \\cdot 1{,}5 = 1200$ N.', explain: [S_NEWTON], about: [T_NEWTON], group: G_SILA
     }),
     question('wozek', {
@@ -73,7 +73,7 @@ export const LAYERS_EXAMPLE: Readonly<Record<string, unknown>> = {
     }),
     /* Warstwa narracyjna: konkretny przypadek z opowieści — ta sama zasada, inne dane; liczy się dla grupy. */
     question('iss-rakieta', {
-      form: 'number', prompt: 'Rakieta z załogą na ISS ma masę 300 t i tuż po starcie przyspiesza o 5 m/s². Jaka wypadkowa siła na nią działa?', answers: ['1500'], unit: 'kN', tolerance: 0.02, relative: true,
+      form: 'number', calculator: 'basic', prompt: 'Rakieta z załogą na ISS ma masę 300 t i tuż po starcie przyspiesza o 5 m/s². Jaka wypadkowa siła na nią działa?', answers: ['1500'], unit: 'kN', tolerance: 0.02, relative: true,
       explanation: '$F = 300\\,000 \\cdot 5 = 1\\,500\\,000$ N = 1500 kN.', about: [T_NEWTON], group: G_SILA, scope: 'narrative', owner: EP
     }),
     question('iss-silniki', {
@@ -83,11 +83,11 @@ export const LAYERS_EXAMPLE: Readonly<Record<string, unknown>> = {
     }),
     /* Arkusz: kroki pośrednie, wartość końcowa, wzór z klocków, samosprawdzenie — każde pytanie raz, druk i aplikacja czytają te same. */
     question('ark-sila', {
-      form: 'number', prompt: 'Rakieta o masie 300 t przyspiesza o 4 m/s². Jaka wypadkowa siła na nią działa?', answers: ['1200'], unit: 'kN', tolerance: 0.02, relative: true, sigFigs: [2, 4],
+      form: 'number', calculator: 'basic', prompt: 'Rakieta o masie 300 t przyspiesza o 4 m/s². Jaka wypadkowa siła na nią działa?', answers: ['1200'], unit: 'kN', tolerance: 0.02, relative: true, sigFigs: [2, 4],
       about: [T_NEWTON], group: G_SILA, scope: 'worksheet', owner: WS
     }),
     question('ark-przyspieszenie', {
-      form: 'number', prompt: 'Po odrzuceniu zbiorników masa rakiety spada do 200 t, a wypadkowa siła zostaje ta sama (1200 kN). Jakie jest teraz przyspieszenie?', answers: ['6'], unit: 'm/s²', tolerance: 0.05, relative: true, sigFigs: [1, 3],
+      form: 'number', calculator: 'basic', prompt: 'Po odrzuceniu zbiorników masa rakiety spada do 200 t, a wypadkowa siła zostaje ta sama (1200 kN). Jakie jest teraz przyspieszenie?', answers: ['6'], unit: 'm/s²', tolerance: 0.05, relative: true, sigFigs: [1, 3],
       about: [T_NEWTON], group: G_PRZYSP, scope: 'worksheet', owner: WS
     }),
     question('ark-wzor', {
@@ -95,7 +95,7 @@ export const LAYERS_EXAMPLE: Readonly<Record<string, unknown>> = {
       about: [T_NEWTON], group: G_PRZYSP, scope: 'worksheet', owner: WS
     }),
     question('ark-kapsula', {
-      form: 'number', prompt: 'Ta sama siła 1200 kN działałaby na samą kapsułę o masie 12 t. Jakie byłoby przyspieszenie?', answers: ['100'], unit: 'm/s²', tolerance: 0.05, relative: true,
+      form: 'number', calculator: 'basic', prompt: 'Ta sama siła 1200 kN działałaby na samą kapsułę o masie 12 t. Jakie byłoby przyspieszenie?', answers: ['100'], unit: 'm/s²', tolerance: 0.05, relative: true,
       about: [T_NEWTON], group: G_PRZYSP, scope: 'worksheet', owner: WS
     }),
     /* Zajęcia: pytanie klasy oceniane (scope "class") i głosowanie bez dobrej odpowiedzi ("use": "lesson", bez grupy i bez "about"). */

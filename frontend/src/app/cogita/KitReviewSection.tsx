@@ -58,8 +58,9 @@ export function KitReviewSection({ lib, plan }: { lib: CogitaLibrary; plan: Impo
           <summary>{t('benchKits.dialog.triesHead', { where: x.where, count: x.tries.length })}</summary>
           <ul className="cg-review-new">
             {x.tries.map((y) => (
-              <li key={y.tool} data-kit-try={y.why === '' ? 'ok' : 'fail'}>
+              <li key={y.tool} data-kit-try={y.idle === true ? 'idle' : y.why === '' ? 'ok' : 'fail'}>
                 {y.why !== '' ? t('benchKits.dialog.tryFail', { label: y.label, why: y.why })
+                  : y.idle === true ? t('benchKits.dialog.tryIdle', { label: y.label })
                   : y.places === null ? t('benchKits.dialog.tryOkBench', { label: y.label })
                     : t('benchKits.dialog.tryOk', { label: y.label, places: y.places })}
               </li>

@@ -1,6 +1,6 @@
 # The guide: layers — base, narrative, class and worksheets
 
-*Guide `guide-layers` for every AI agent that adds episodes (audio plays, films, stories), worksheets or class sessions to a knowledge world in Recreatio/Cogita, or migrates an existing world to layers. State: 20 December 2026 (stories say what they need and what they introduce; questions in a story are optional; three ways to check after every story; question paths removed). Read `guide-good-world` first (what a good world is); the exact syntax of every key is in the `knowledge-base` format, section "Warstwy" — this guide says what to build and why. A complete importable example: `example-layers`. Since 13 December 2026 an episode can also be played through a flow (4a; writing such a story: `guide-stories` part 12, example `example-story`), and a worksheet can be a problem-solving workspace (5; designing one: `guide-workspaces`, example `example-workspace`).*
+*Guide `guide-layers` for every AI agent that adds episodes (audio plays, films, stories), worksheets or class sessions to a knowledge world in Recreatio/Cogita, or migrates an existing world to layers. State: 20 December 2026 (stories say what they need and what they introduce; questions in a story are optional; three ways to check after every story; question paths removed); 23 December 2026: a question of a laboratory may stand without a group (5a). Read `guide-good-world` first (what a good world is); the exact syntax of every key is in the `knowledge-base` format, section "Warstwy" — this guide says what to build and why. A complete importable example: `example-layers`. Since 13 December 2026 an episode can also be played through a flow (4a; writing such a story: `guide-stories` part 12, example `example-story`), and a worksheet can be a problem-solving workspace (5; designing one: `guide-workspaces`, example `example-workspace`).*
 
 ## 1. One core, several ways through it
 
@@ -24,7 +24,7 @@ A world has **one shared core**: the **towers** (topics, kind "Temat nauki" or t
    - `base` questions behave exactly as before: towers, conquest, revisions, reviews, placement, implied knowledge.
    - **Context-bound** questions (`narrative`, `worksheet`, `class`) are full members of their group: a right or wrong answer counts for the group exactly like an answer to any other member — for the tower, its levels, reviews and implied knowledge.
    - Context-bound questions are **never asked outside their context**: no revision, review, conquest run, spot check, placement test, game, contest or random pick schedules them, and no template makes cards of them. They appear only inside the episode, worksheet or class session that owns them.
-   - A context-bound question **must name its owner** (`"owner": "@episode"`, `"@worksheet"` or `"@session"`, of the kind matching the scope) and **must belong to a group that has at least one `base` member** — so the knowledge it builds can later be reviewed in the base with other data.
+   - A context-bound question **must name its owner** (`"owner": "@episode"`, `"@worksheet"` or `"@session"`, of the kind matching the scope). A narrative or class question **must belong to a group that has at least one `base` member** — so the knowledge it builds can later be reviewed in the base with other data. A question of a worksheet (a laboratory) may also stand without a group, or in a group without a base member: then a right answer counts for that worksheet only, and the checks say so as a note (5a).
 3. **Typical use:** the story asks the concrete case (the rocket, the ISS crew, the named character); the base asks the same principle with other data (a lift instead of a rocket). Credit flows between them through the group.
 4. **Surprises are allowed.** A story question may ask for a prediction first and show the outcome afterwards; it is graded when it has a correct answer. A question with **no correct answer** (a vote, an opinion, `one`/`many` without `correct`, a `predict` step) is a class/lesson-style question and never affects knowledge.
 5. **Listening, reading or watching alone gives no credit.** Only answers do; "heard" is progress information.
@@ -94,8 +94,24 @@ The exact keys: the `knowledge-base` format, section "Episode flows and media on
 - **Phases** (`purpose`: `review`, `core`, `application`) are shown as colours. A typical sheet: one review phase (what the sheet needs), 3–5 core phases, one or two application phases — "Misja ISS" has 7 phases.
 - **Tasks:** `steps` ask the intermediate values one by one (each checked on its own, help targets the failing step), then `final`; `formula` lets the learner build the formula from blocks (`build`) instead of typing it; `hints`; `solution` (prints only in the answer key and is shown after a self-check); `selfCheck: true` (the learner solves on paper, enters only the result, then compares); `space` (answer lines in print).
 - **Grading:** `number` with `unit` (equivalent units and prefixes count), `tolerance` (+ `relative`), `sigFigs` `[min, max]`.
-- Every task links its towers and groups (`towers`, `groups`). Every step question is in a group with a base member.
+- Every task links its towers and groups (`towers`, `groups`). Every step question that should count for a tower is in a group with a base member (5a).
 - **Workspaces (2026-12-13).** Worlds organize knowledge, episodes organize events, **workspaces organize problems, actions, evidence and results**. A worksheet becomes a workspace by optional keys: `brief` (role, objective, context, constraints, success), `resources` (text, Library passages, tables, values, media — some unlocked later by `needs`), `methods` (linked to towers and Library sources), task `needs` / `uses` / `methods` / `content` / `complete` / `weight`, `findings` (verified outputs of tasks — later tasks use the verified value, never the learner's raw input) and a `deliverable`; the assessment (independent / assisted) is computed. An old worksheet is a workspace without these keys and behaves, prints and exports as before. Design: `guide-workspaces`; syntax: `knowledge-base`, section "Workspaces"; example: `example-workspace`. From any task the learner can open **"Teach me how to solve this task"** — a minimal path through the towers the task needs (derived from its towers, groups, methods and questions, prerequisites first), taught by the world's own flows, slides and base questions, never the task's answer; refine per task with `"teach"` (`guide-workspaces` 16).
+
+## 5a. Questions of a laboratory: linked with what, asked where (2026-12-23)
+
+A laboratory — a worksheet on a workbench (`guide-workspaces` 18) — uses the questions of its world and brings its own. Two statements about each question are independent and combine freely: it is **linked** with nothing, a group, a tower or both, and it is **asked** only in this laboratory (`"scope": "worksheet"`, `"owner"` = the worksheet) or also outside (a base question). All four combinations import:
+
+| Example | Linked | Asked | What the checks say |
+|---|---|---|---|
+| "Which part did you exchange?" | nothing | only here | the note `layer.boundNoGroup`: a right answer counts for this laboratory only |
+| "Read the voltage off your circuit" | a group | only here | nothing when its group has a base question; else the note `layer.boundNoBase` (counts here only) |
+| "Build a circuit that blinks" | a group | here and in reviews | nothing — a base question; in a review it opens as the bench with this one task |
+| "What does a capacitor do?" | a tower | everywhere | nothing |
+
+- **A right answer in the laboratory counts for its group and its tower**, also when the question is never asked outside. Without a link it counts for the laboratory only.
+- The two notes have the weight info (`get_world_checks`); `check_import` lists them among its warnings and never blocks. For episodes and class sessions both codes stay must.
+- Any question may be answered on a bench, also one that never belonged to a laboratory: wherever a question answered with the hands is asked, the bench comes with this one task.
+- A task may reuse existing questions of towers and groups as a gate — `"pass"`: how many must be right (`guide-workspaces` 18.6); nothing is written twice.
 
 ## 6. Class sessions in detail (first, small version)
 
@@ -180,8 +196,8 @@ Leave unchanged:
 | `layer.boundNoOwner` | must | a bound question without `owner` | name its episode, worksheet or session |
 | `layer.ownerMismatch` | must | the owner does not exist or is of another kind than the scope | narrative → episode, worksheet → worksheet, class → session |
 | `layer.otherOwner` | must | an episode, worksheet or session names a question bound to another owner | remove it from that list, or change the question's `owner` |
-| `layer.boundNoGroup` | must | a bound question without `group` | put it into the group of its base principle |
-| `layer.boundNoBase` | must | its group has no `base` member | write a base variant with other data (8.3) |
+| `layer.boundNoGroup` | must (info for a question of a worksheet, 5a) | a bound question with a correct answer and without `group` | put it into the group of its base principle — or, in a laboratory, leave it: it counts there only |
+| `layer.boundNoBase` | must (info for a question of a worksheet, 5a) | its group has no `base` member | write a base variant with other data (8.3) — or, in a laboratory, leave it: it counts there only |
 | `layer.markerPastEnd` | must | a marker after the end of the medium (checked only when its file is attached) | correct `at` or the medium |
 | `layer.mediaMissing` / `layer.mediaUnreadable` | must | a referenced medium is not declared at all, or its attached file cannot be read (a declared medium whose file is not attached yet is `layer.mediaNoFile`, info) | declare it in `media` / attach the file again |
 | `layer.linkGone` | must | a link to a tower, group, slide, question or medium that no longer exists | relink or remove the link |
@@ -196,7 +212,7 @@ Leave unchanged:
 ## 10. Checklist
 
 - [ ] The base is good first: towers, variant groups, help after every mistake (`guide-good-world`).
-- [ ] Every bound question has `scope`, `owner` of the right kind, a `group` with a base member, the same `about` as that member.
+- [ ] Every bound question has `scope`, `owner` of the right kind, a `group` with a base member, the same `about` as that member — a laboratory's own question may stand without a group or without a base member, then it counts there only (5a).
 - [ ] No bound question in a base flow or a base `"explain"`.
 - [ ] Every episode says `needs` (`[]` = open to everyone) and `introduces`; every linked group has a base question.
 - [ ] Every segment and marker links its towers, groups and base slides; no marker past the medium's end.

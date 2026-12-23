@@ -10,6 +10,8 @@
  *   ?two=1           a second object shown
  *   ?tasks=0         no task line
  *   ?prepared=1      the text brings a group its author prepared
+ *   ?store=1         the bench is kept as a host keeps it: this device's store (`deviceBench`), written a moment after a change
+ *                    (`useKeptBenchState`) and read again when another tab changes it (`useStoredBenchState`)
  * kit=program puts the REAL program object (package PROGRAM) on the bench, its runs made here (no worker).
  * The bench stands in a laboratory's scope of the REAL calculator (package CALC): its button at the right of the task line, beside every
  * number the bench asks, its dock fixed at the bottom of the page.
@@ -17,7 +19,7 @@
  * sign (`__sign`), lay another bench (`__newBench`), add and take objects (`__addLate`, `__dropObject`, `__addMany`); the real
  * questions of the app (`UiHosts`) ask before the bench is emptied.
  */
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { setAppLang } from '../../../src/app/core/i18n';
@@ -28,7 +30,7 @@ import type { BenchObject, BenchStateV2 } from '../../../src/app/pages/motion/be
 import { makeProgramObject } from '../../../src/app/pages/motion/bench/objects/programObject';
 import { original } from '../../../src/app/pages/motion/bench/originals';
 import { runProgram } from '../../../src/app/pages/motion/program/programRun';
-import { readBenchState } from '../../../src/app/cogita/benchStore';
+import { deviceBench, readBenchState, useKeptBenchState, useStoredBenchState } from '../../../src/app/cogita/benchStore';
 import { CalcButton, CalcScope } from '../../../src/app/cogita/calc/calcHost';
 import { calcHub } from '../../../src/app/cogita/calc/calcHub';
 import type { TaskLineModel } from '../../../src/app/pages/motion/bench/ui/taskModel';
@@ -151,6 +153,8 @@ function makeObjects(variant = 0): BenchObject[] {
 
 /** How often the bench gave its state to be kept. */
 let saves = 0;
+const withStore = q.get('store') === '1';
+const STORE = deviceBench('fx');
 const lateText = (id: string) => new DemoText(id, `Late ${id}`, [PARAS[lang][1]!], ['bench-base#remove'], [], []);
 
 function Page() {
@@ -164,9 +168,12 @@ function Page() {
   const [stored, setStored] = useState<BenchStateV2 | null>(null);
   const [said, setSaid] = useState<string[]>([]);
   const order = ['t1', 't2', 't3'];
+  const keepState = useKeptBenchState(STORE, 'ws', 'frame', sign);
+  const fromStore = useStoredBenchState(STORE, useCallback(() => STORE.readState('ws', 'frame', sign, 'text'), [sign]));
   const bench = useBench({
     objects, shown: two ? [objects[0]!.id, objects[1]!.id] : [objects[0]!.id],
-    kits, tasks: { order, current, done }, sign, state: given, onState: (s) => { saves += 1; setStored(s); }, memory: '',
+    kits, tasks: { order, current, done }, sign, state: withStore ? fromStore : given,
+    onState: (s) => { saves += 1; setStored(s); if (withStore) keepState(s); }, memory: '',
     steps: { say: (s) => setSaid((x) => [...x, s]) }
   });
   const words = {
@@ -187,6 +194,7 @@ function Page() {
     open: (id) => setCurrent(id)
   };
   const w = window as unknown as Record<string, unknown>;
+  w.__model = model;
   w.__bench = bench;
   w.__objects = objects;
   w.__stored = stored;

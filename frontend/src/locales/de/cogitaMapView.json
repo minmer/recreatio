@@ -42,6 +42,16 @@
     "storySideNeeded": "Karte: in der Geschichte „{name}“ braucht {tower} den Nebenturm {side} — Nebenwissen ist nie Voraussetzung; mach ihn vorausgesetzt oder aufgefrischt.",
     "labNoPlace": "Karte: das Labor „{name}“ verlinkt keinen Turm und hat kein „at“ — es hat keinen Platz auf der Karte.",
     "lessonNoTowers": "Karte: die Stunde „{name}“ verlinkt keinen Turm — sie erscheint nicht als Route.",
-    "hubTwice": "Karte: {thing} steht unter {path} in einem weiteren Zentrum — das erste ({first}) behält es."
+    "hubTwice": "Karte: {thing} steht unter {path} in einem weiteren Zentrum — das erste ({first}) behält es.",
+    "hubLab": "Karte: {thing} steht unter {path} in einem Zentrum — ein Labor steht nicht mehr in einem Zentrum; {stands}."
+  },
+  "labWhere": {
+    "at": "es steht neben dem Turm {tower} (sein „at“)",
+    "atIn": "es steht in der Region „{region}“ neben dem Turm {tower} (sein „at“)",
+    "needs": "es steht zwischen den Türmen, die es braucht ({towers})",
+    "needsIn": "es steht in der Region „{region}“ zwischen den Türmen, die es braucht ({towers})",
+    "uses": "es steht zwischen den Türmen, die es nutzt ({towers})",
+    "usesIn": "es steht in der Region „{region}“ zwischen den Türmen, die es nutzt ({towers})",
+    "none": "es hat keinen Platz: es verlinkt keinen Turm der Karte und hat kein „at“"
   }
 }

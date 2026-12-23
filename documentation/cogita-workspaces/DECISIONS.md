@@ -1084,3 +1084,223 @@ The guides say in one sentence where the app stops today (worksheet questions st
 
 ### WB-GUIDES-6 — the guides follow the worksheet bench as it now stands
 When package WORKSHEET laid worksheets on one bench (`worksheet/bench/WorksheetBench.tsx`), wrote out `use` on the screen and gave the calculator the task and laboratory levels, the sentences of WB-GUIDES-5 about what was not on the screen yet were changed to describe that (guide-kits §12, 13.7, 13.8; scene-module-format; the format key s22Calculator).
+
+### WB-FRAME-27 — nothing the learner built is lost: a state handed in later, another sign, objects that come later, emptying
+A review of the paths where the learner's work is stored found ways to lose it in `useBench` and `benchStore.tsx` (its findings 3, 8, 9, 10, 11; 6 is WB-FRAME-28). Decided:
+- **A state handed in later for the same sign is read, not ignored.** While nothing was changed here since the state the bench stands on, a younger one is laid on (silently when nothing was ever done here: the host's state arriving after the first picture). After a change here the younger of the two BY ITS STAMP stays and the other is ONE step of undo away; the learner hears which (`bench.keep.took` / `bench.keep.kept`). The bench then writes again, so the store keeps the younger too and a waiting write of the older work is replaced. Its own state coming back (the same content, or one of its last 8 writes) is no news. Tasks done stay done (union). Whole states, never a mix per object: marks live in the objects and point into the registry, so a mix could leave marks of groups the registry has not.
+- **Stamps.** A change is stamped `max(now, the stamp of the state it stands on + 1, the last stamp + 1)`; `learnerBench.writeState` stamps the kept copy itself with `max(now, progress + 1, device + 1)` (the inner `at` was the writer's `Date.now()`), and a state read from the progress counts with `max(its own, the progress's)`, as `calcOfPosition` does.
+- **Another sign is another bench:** the same objects go back to as written; the registry, the tasks done, undo, the selection, Find, "only this" and a hand bound to a group go. "As written" is kept per object instance (`WeakMap`), so a new object with an old id has its own start (`clear()` laid bench 1's start on reused ids). At the very start nothing goes (a detour hands the view back).
+- **Objects that come later** (a new instance, one laid on later, an id that came with its source) get their stored snapshot once; objects not on the bench now keep theirs when the bench is written. A snapshot an object cannot open stays as it was stored and is written so again, and that object is not changed here (a tool run, a direct change or a group removal that would change it is taken back, with `bench.keep.unread`): work on it could not be kept without losing the stored work. A snapshot that fails keeps what was stored (never `null`). Reading and writing share the limits, `pages/motion/bench/benchLimits.ts` (16 objects — those on the bench first —, ids up to 120, 64 groups, 200 tasks done). `onState` gets a copy.
+- **`clear()` asks first** when there is work (an object not as written, a group of the learner's, work this version cannot open), with the app's own question (`ui/dialogs` `ask`, a red "Empty"); it is one step of undo and says so (`bench.keep.cleared`); it returns `Promise<boolean>` now (`false`: the learner said no). No host calls it yet.
+- **Read again:** `BenchStore.subscribe` (the learner's progress; another tab's `storage` event) and `useStoredBenchState(store, read)` (`read`: the host's own reading, kept stable — with its fallback to older saves, if it has one) give a host the stored state as it follows the progress. A host that hands `state` once still gets all of the above except a state that arrives later.
+Proof: `app-bench-frame-check` B3, B9, B10, B11 (the real controller and frame in a browser; B3 also through `deviceBench` + `useKeptBenchState` + `useStoredBenchState`) and B8 (the store in node).
+
+### WB-FRAME-28 — a bench of version 2 has places of its own; version 1 is read only where version 2 has nothing
+Version 1 and 2 shared the device slot `sc-bench:<who>|<scope>|<bench>` and the progress place `bench:<scope>|<bench>`: a reader of version 1 (a cached tab, an Android shell not yet updated, `InteractiveAnswer`, `LabAfter`) read `null` for a state of version 2, started as written, and its next write replaced the whole state on every device. Teaching the old readers to read version 2 does not reach the copies already out there. So version 2 moved: the device `sc-bench2:<who>|<scope>|<bench>`, the progress `bench:v2|<scope>|<bench>` — an old reader never finds it, so it never writes over it. `readState` reads version 2; only where it has nothing at all (not even an emptied bench: an empty state, or `shot: null`, stands there) it reads what version 1 kept, as the one object `oldObject`, as before. What an old reader built AFTER the state of version 2 (its stamp younger) stands as that one object, the rest of the bench untouched, so it is not hidden either; an old reader's emptying never empties version 2. The progress needs nothing new: `mergePosition` keeps the newer place whole (`bench` included) for every flow, `placesToSend` takes every place with a `bench`, and a batch is read per flow without looking at its name. No host has written a state of version 2 yet, so nothing is moved. Proof: `app-bench-frame-check` B6 (node: the places, an old read and write, an old emptying, merged → sent → read on another device, the fallback, an emptied bench of version 2).
+
+### WB-RUIN-22 — A laboratory carries no state and no defenders on the flat map
+The region layer gives a laboratory no `state` (closed/open/mastered) and no `defenders` any more (`rgView.ts`, `RegionBuilding` in `rgDraw.ts`); `drawMarks` and `drawSatellite` lost their laboratory branches (seals in the warning colour, figures, sentinels) and skip a laboratory — `labMark.ts` draws it from its stage alone, as `WorldPillars` already did; map-check's label case draws them the same way. The dead label code for laboratory names in `Map3D.tsx` is gone (labels are off since 2026-12-19). Model names stay (WB-RUIN-2): `fortressOf`, `FortressState`, `fortressStates`, the via `fortress:`, `fortress.noCheck`, `figures.defenders`.
+
+### WB-RUIN-23 — The import warns when a hub lists a laboratory, and says where it stands
+New view check `hubLab` (`rgChecks.ts`, en/de/pl in `cogitaMapView.json`): every `regions[].hub.things` entry that names a laboratory warns at its path that a laboratory no longer stands at a hub (WB-RUIN-15) and where it stands — beside its "at" tower, else among the towers it needs, else among those it uses, in the region `rgPlace.ts` picks (the top region holding most, there the deepest holding most). The region is named only when the hints give every one of those towers a region and leave no tie (the island breaks ties by heights and keys the check does not know); then the message names the towers. A laboratory never counts for `hubTwice`. map-check cross-checks the named region against the island for the Chemia-like world.
+
+### WB-RUIN-24 — No fortress word left in check titles and guide descriptions
+Check titles and headers say "laboratory" (world-model, world-play, 3D coast/pads, station header); the two guide descriptions in `import-formats.mjs` (guide-good-world, guide-world-map) say "laboratoria" / "laboratorium jako ruina odbudowywana w dziesięciu etapach" instead of the fortress with seals and defenders; `ImportFormats.json` got only those two formats (`--check` green). Where a title names a model field (`f.seals`, `f.defenders`), the code keeps the field.
+
+### WB-FRAME-29 — on a phone the task gets its room, and it is cut at a word
+Held upright, the task line gave the task about 70 px at 360 px ("Zaznacz / wszystki…") and ended in "wszystkich,…" at 390 px; on its side the cut fell inside a word too. Decided: where the task line is narrower than 30rem (a container query on the line, so a bench in a narrow column counts too), Help is its icon alone — its word stays for screen readers and names the button, which stays a 44 px target; Next keeps its word (the one step forward is read). The task is cut at a word: a hidden probe with the same width and clamp (two lines; one on its side) tries beginnings of whole words (`wordCut` in `pages/motion/bench/ui/taskModel.ts`), no comma, colon, full stop or dash hangs before "…", a no-break space binds; measured again when the room or the font changes. When not even the first word fits, the clamp cuts as before. The whole task stays in the button's name and in the task list. The dots and "2 of 3 works" stay beside the task: the chip above it would make the line taller, and the object would pay for it. Proof: `app-bench-frame-check` F4b (browser: pl, de, en at 360 px, pl at 390, 844×390 and 1280×800; node: the cut) and the pictures `pl-360x740-plain`, `pl-390x844-plain`, `pl-844x390-plain`.
+
+### WB-FRAME-30 — a check ends its browser for certain before it counts what is left open
+`Browser.close` (`mcp/cdp.mjs`, not FRAME's) asks for 5 s, kills the id it learnt at the start and waits half a second. Under load (a type check beside it) `app-bench-frame-check` counted the socket, the process and its pipe as left open: the question went unanswered and the browser lived on. So the check asks for a missing id again after the start; at the end it waits, bounded, for the socket to close and the started process to end (exit and pipe), and ends what still lives with its whole tree (`taskkill /T /F`) — only what is surely its own: the browser while its socket is open (by its id, or by the listener on its port; the state word of netstat is in the language of Windows, so a listener is known by its far end `0.0.0.0:0`), the started process while node still holds it. A pipe still held by a child of a browser already gone is let go, the profile removed with retries; cdp's `close()` is not called afterwards (it would kill the learnt id once more, by then perhaps another process's). Proof: part 3b starts a browser that does not answer and whose id is unknown, and ends it; part 4 finds nothing left. Checks with the same flake can take `closeBrowser` over, or `cdp.mjs` can await its child itself.
+
+### WB-0-11 — Meister reads the laboratories' stages, region by region as the fortress did
+Order C.8 keeps "Meister asks that the laboratories of the region are finished", but the running map never gave the ranks any laboratory, so Meister asked for nothing. Decided: a laboratory counts as finished at stage 10 (kept, it never falls back), it belongs to the lowest region holding every tower it needs (as a fortress did), and a region with laboratories gets Meister only when all of them are finished; the fortress's defenders no longer count. Why: the ruin replaced the fortress, so the stage is the one measure of a finished laboratory. Proof: `app-world-play-check` (labRegionStates; a conquered subregion stays Kenner with its laboratory at 9 and is Meister at 10). A held rank still wobbles for its grace days before it drops, as before.
+
+### WB-0-12 — on an empty bench a tool is "not tried", never "failed"
+The import dialog tries every tool on the worksheet's objects as the learner gets them; in a text laboratory the learner writes from nothing, so `split` and its kind found no place and were listed as failures. Decided: when no object of the bench has any place yet, a tool that finds none is shown as not tried (a quiet line, not counted as a fault). Why: an empty start is the lesson's design, not a fault of the kit; on a bench with content "found nothing to work on" stays a failure.
+
+### WB-0-13 — the trial leaves out what an object offers but the bench has no tool for
+A scene offers the tools of `bench-scene` whether or not the world takes that kit; the dialog then said "no tool is called bench-scene#turn". Decided: such offers are left out of the trial, exactly as the bench leaves them out of the touched thing's options. Why: the dialog must judge the bench the learner really gets; options written by the author in marks and kinds are still checked.
+
+### WB-0-14 — in a toolbox `tools` is another word for `nodes` before an extension merges
+A category that extends the original with its own `"tools"` list lost to the original's `"nodes"`, because the merge is shallow. Decided: both words are read as `nodes` before merging, so the extension's own list replaces the original's. Why: the guide teaches `nodes`, but an author who writes `tools` must not silently keep the original list.
+
+### WB-WORKSHEET-1 — Which bench a question stands on lives in `benchSign.ts`
+benchTask/benchOf/benchName/benchWho/benchMemory/shortKey moved out of InteractiveAnswer.tsx (re-exported there, old importers unchanged); `benchTask` also counts an extended scene task. Why: the worksheet bench, the single-question bench and the stores need them without pulling in the old component.
+
+### WB-WORKSHEET-2 — The bench frame got one `rise` slot
+FRAME's Workbench takes `rise?: ReactNode`, the panel that rises from the task line (questions, help, verdict, note, write). Why: F6 asks for one panel at a time above the task line, and the frame must not know what a worksheet puts there.
+
+### WB-WORKSHEET-3 — A question bound to a worksheet without a group (or whose group has no normal question) is a note
+layer.boundNoGroup / boundNoBase keep their codes but get weight info and their own words (cogitaWorkspace.labNote.*) for scope worksheet; stories and classes keep the must. Why: §9.3 allows a laboratory question that counts only in its laboratory; the author should still read why.
+
+### WB-WORKSHEET-4 — A worksheet that uses a method is read written out wherever the world is at hand
+`workspaceOf` passes `worldKitSource` to `readWorkspace`; stored stays `use` + `params`. Why: §4.4 names the lab, never copies it, so a better lab reaches every worksheet.
+
+### WB-WORKSHEET-5 — A gate counts the best answer of each question over all rounds
+`pass: n` is passed when n questions were ever answered right (help included); more than it asks means all. Why: a learner who repeats a round must not lose what was right in the first one.
+
+### WB-WORKSHEET-6 — The bench rules speak only where a bench is written
+benchNoAlone / layUnknown apply to a worksheet with `bench`; passTooMany and requiresUnknown to any; words in cogitaWorkspace.check.*. Why: old laboratories must never meet new rules.
+
+### WB-WORKSHEET-7 — The calculator key of a question has its words in cogitaData.json
+question.label/says.calculator; pytania.json and ksiazka-AI.md regenerated for it. Why: the field list of the format guides is generated from the app's words.
+
+### WB-WORKSHEET-8 — Lab questions sharing one bench lose what one question alone offered
+The shared object drops `offer` and `steps`; a question opened alone (W10) keeps them. Why: on a worksheet bench every tool of the kits is there; one question alone may narrow them.
+
+### WB-WORKSHEET-9 — The worksheet bench is kept as one state of version 2
+Under (worksheet ref or id, `~bench`, sheetSign); without it the old V1 shots of its questions are read once, per object; re-read when the store says so (useStoredBenchState). Why: Z1, nothing the learner built before is lost, nothing is migrated.
+
+### WB-WORKSHEET-10 — Objects are made once per bench sign, with the kits of the first moment
+A later change of kits gives new tools, never new objects. Why: what is built lives in the objects; remaking them would empty the bench.
+
+### WB-WORKSHEET-11 — A lab answer is recorded once per changed bench, never after done
+Check records the graded question for its group and tower only when the bench changed since the last record and the part was not done; marks only for a right Check. Why: pressing Check twice must not count twice, and done stays done.
+
+### WB-WORKSHEET-12 — What a Check reached is recorded under the task for its own goal, under the question ref for a question
+goalEvent(part.record, …): the task id for `goal`/`check`, the question for a lab question. Why: criteria and conditions of §7.5 name either, and two tasks may share a question.
+
+### WB-WORKSHEET-13 — `fresh` and `alone` empty the bench once per task
+The OpenStore remembers that this task started fresh; coming back keeps what was built since. Why: §9.4 asks for an empty start, not for losing work on every visit.
+
+### WB-WORKSHEET-14 — Help in four steps maps to what the bench has
+place = the goal line's place; find = the Find tool with the task's word; hint = hints, methods, the tower (in the world), the way to learn; show = the solution laid out, recorded as help. A step with nothing to offer is left out; alone has the place only. Why: §9.4, and no button without a function.
+
+### WB-WORKSHEET-15 — Check judges the learner's own state
+Before judging, a playing program is paused and every scene shows its own state again (WB-PROGRAM-13). Why: the verdict must never judge what a program displays.
+
+### WB-WORKSHEET-16 — A laboratory question met anywhere opens as the bench (W10)
+Answerable, where the learner is on the card (autoFocus not false) and not inside a page module (.wk-card[data-w]): the stage at once; in a page module a calm picture with Enter; an answer shown again stays the old picture. Check hands one answer to the host, verdict and Next rise on the bench; the host grades with the card read with the world's kits (`onGraded`). Why: no card in between, one task, full screen at once.
+
+### WB-WORKSHEET-17 — Leaving a worksheet bench reports what was built
+Only inside a place host: `built { lab, from, to }` with the stages by RUIN's `shareStage` (task weights). Why: the map raises the ruin by the same rule it uses itself.
+
+### WB-WORKSHEET-18 — A Python code question opens on the bench when it can be answered
+P5: its object is the code; when Python cannot start the bench says so and nothing is counted. Why: an unavailable runtime is not a wrong answer.
+
+### WB-WORKSHEET-19 — The workshop after the result is its own place and its own bench
+Kept under `<scope>|free` as version 2 (the old shot read once). Why: free building must not overwrite the worksheet's bench.
+
+### WB-WORKSHEET-20 — The old bench components are gone
+SceneBench.tsx, LabBench.tsx and the bench part of scene.css deleted; ThumbBar and benchContext stay (LiveDrawing, TextLab and benchStore use them). Why: the order removes the old columns; the rest still has users.
+
+### WB-WORKSHEET-21 — A code run gives `{ given, problem }`
+`codeGivenOf` returns the answer, or `problem` when Python could not start (the error clipped to 200 characters). Why: both benches say the problem instead of counting it.
+
+### WB-WORKSHEET-22 — A task with work on the bench is never empty and never a dead end
+`benchWork` (goal, check, lay, write): `unreachableOf` and `workspace.taskEmpty` no longer treat such a task without content as one that can never be done. Why: the import refused a worksheet whose last task is done alone on the bench.
+
+### WB-WORKSHEET-23 — An object without a name is headed by what it shows
+The labels of its texts, else the drawing's `alt`, before the first task's title or the question. Why: a shared text headed by the first task's title misleads on every other task.
+
+### WB-WORKSHEET-24 — A part reads the stored data of its card's entity
+`taskParts` looks the question up by `card.entity`. Why: a worksheet written out from a method names its questions as @name; the world's constraints must still apply.
+
+### WB-0-15 — A field checked with the calculator open brings its "Next" and verdict above the strip
+In a run inside a page the strip lies over the page's bottom: when a field is checked, `revealAboveDock` (calcHost.tsx) scrolls the card so that "Next" and the verdict stand above it, "Next" never under the bar at the top; the sticky "Next" and browser focus scrolling keep clear of the strip (calc.css). Why: the running app (Z6) showed "Dalej" and the verdict under the strip after checking, so the learner could not go on without closing the calculator, against 10.4.
+
+### WB-WORKSHEET-25 — What a rising panel asks to do next is never scrolled away
+Start, Save, Read, Next task stand in the foot of the panel (RiseFrame `foot`), the dots of the questions beside its title; on a phone on its side (height below 30rem) the foot moves into the title row. Why: the panel is at most half the bench (§5) and on 844 × 390 only a few lines high; the next step must be in sight.
+
+### WB-WORKSHEET-26 — The brief gives way to the calculator
+Opening the calculator closes the brief (seen once; it stays on top of the task list). Why: who calculates has started, and the object keeps its third of the height only without a second panel.
+
+### WB-WORKSHEET-27 — In the stage the bench takes the height its place gives
+A worksheet bench and a lab question bench have no minimum height inside the stage; in the flow of a page they stay a screen high. Why: the calculator's slot takes the bottom of the stage, and a minimum height pushed the task line and half the object under it.
+
+### WB-0-16 — A review or a flow started from a tab opens on the stage at once
+`LearnTab` and `FlowsTab` (CogitaHome.tsx) put RevisionRun and FlowPlayer into a `FullFrame` with `startOpen` (kinds review and path); ‹ leads back to the tab, and the review shows no title of its own (`headless`). Why: C.7 says the tabs are doors into the same stage, and the running app (Z6) showed the review inline in the page.
+
+### WB-0-17 — A history step taken as another is let go takes over its entry
+`chat/backStep.ts` (`mark`): while a "back" is still owed for a step just let go, a new step replaces that history entry instead of pushing one, and nothing more is owed. Why: a place opened while mounting (React's second mounting in development, or one place swapped for another in one commit) was closed at once by the owed "back"; a Back that changes nothing later, in the rare nested case, is better than a place that closes as it opens.
+
+### WB-STORY-1 — A scene stands where its step points
+A step's place is the first laboratory or tower its links name (a shown slide's "about"/ref fields, the step's own "links"); a step that names nothing stays where the one before stood (`worldmap/play/storyWalk.ts`). The author decides with the data already there; no new field.
+
+### WB-STORY-2 — She leads her story; the scene gives way into her
+While her story runs her walker stands at the scene's place and walks one leg to the next (`WalkerLead`, `Map3D.lead`), the camera travelling the same time (≤ TRAVEL_MS); between two places the scene gives way into her and grows back out of the next place (`EntryHandle.give`). Every tap ends a leg (the tap is not also a click); reduced motion: soft changes and a cut; motion off: a cut under the scene, nothing gives way.
+
+### WB-STORY-3 — The stage, extended compatibly
+`EntryHandle.give(away, at, done)` with `data-stage-away` (the layer under it is seen, still inert); `changeOf(…, { camera })`: a story, lesson or path entered with the camera approaches; the dock is a column of rows (`.wk-stage-far`, `StageDockOr`). Nothing existing changed meaning; places that never call `give` behave as before.
+
+### WB-STORY-4 — One header in a place
+Inside a place of the stage (`InFullFrame`) FlowPlayer drops its own ‹ (except back out of a detour inside the story) and crumbs that only repeat the place's name and the slide's title; in a story its walked share in the dock replaces the second count; RevisionRun gets `headless`, WorldRun `placed`; the episode's needs line is not shown in the world. The place's header already says where one is.
+
+### WB-STORY-5 — No "finished" page in the world
+FinishShow and the flights to it are gone from WorldLandscape: the missed answers are read at their tower (`readingAt`), a story's end offers its own questions and then closes to the map, the next thing is offered by the thing (the way card, her, the building). `WorldFinish.tsx`, the `WorldFlight` component and the `.cg-wm-fin*`/`.cg-wm-fly*` rules are now dead but were not deleted (not created by this package); `app-wm-presentation-check` asserts the new truth.
+
+### WB-STORY-6 — Back from a place the camera stands where it stood
+The way's glide to its next step now runs only for a map that opens or a step that changes on the map, never on the way back from a place (C.5.2); a story that ends at a laboratory opens the laboratory's panel without a flight (`MapView.open(kind, id, still)`). The consequences play where they happened; the way card offers the next step.
+
+### WB-STORY-7 — The 3D map rests under a place
+Its calm frames (walkers, gems, pulses) are not drawn while its canvas is invisible under a resting layer; it looks again every 250 ms (`seenCanvas`, `REST_LOOK_MS`). C.5.2 says it rests; in a software renderer the frames piled up into a 7–80 s stall before a leg, on a phone they cost battery.
+
+### WB-STORY-8 — The ?wmdebug=1 readout reads the GL figures once per tick
+Reading them (`getParameter`) makes the GPU finish its frame; per render it stalled every render of the map. Diagnostics only; the figures are at most 500 ms old, and they are not read at all while the readout is hidden (a check that hides it and only uses `__m3` waited seconds for the software GPU twice a second).
+
+### WB-STORY-9 — A review is a defence, tower by tower
+A review over more than one tower goes tower by tower in the map's order (`defenceOrder`: what is learnt first comes first, questions of no tower last): the camera glides to the tower, its questions are asked there, back on the map the colour comes back at that tower (the map's playback) before the next tower; a tap goes on, ‹ ends it.
+
+### WB-STORY-10 — A path is played on its road
+Starting a path the camera glides along its section first and the path grows out of its road (approach); when it ends one stands at its tower (`pathEnd`), the map shows it there.
+
+### WB-STORY-11 — Tower buttons once on a phone
+On a narrow screen the tower's buttons stand in the station sheet only (the floating ones are not drawn there), on a wide screen they float; on a narrow screen the way card's bar is its own row, so the way card and „Zakończ" no longer overlap. Same map look (C.7).
+
+### WB-STORY-12 — The host of a place of the world
+The world's places (run and detour) get `usePlaceHost()` with their size, the trail and `leave(result)`; `leave({ built })` makes the map play the building's new stage on the way back even before the stored stage catches up. RevisionRun keeps the calculator with the learner (`CalcKeeper`), so a tower's run has its strip.
+
+### WB-STORY-13 — The story fixture is Polish on the outside, neutral inside
+`scripts/fixtures/world-story.json`: four towers, Mia's story (her question is a number question with the calculator, W15), a ruin laboratory with a real bench task on the shipped kit "electronics"; English author words, `settings.language` "pl" so the app speaks Polish around them (the base language decides the UI's words in a world). Nothing of a real world.
+
+### WB-STORY-14 — The prerequisite line uses the small text token
+`.rg-prereq` is `var(--wk-text-xs)` (it was 0.85em of the 14 px hint ≈ 12 px, which -xs keeps); the walker card's button `var(--wk-text-lg)`, the bars `var(--wk-radius-pill)`, widths as `--w` set from a ref. Same look, tokens instead.
+
+### WB-STORY-15 — What opens as a place closes waits for the history
+A place closed by its owner takes its step out of the history a moment later (`chat/backStep.ts`); a panel or a map level opened in that moment lost its own step to it (the laboratory's panel closed again, the map went up a level and the camera to the whole island). `ui/stage` `afterStageBack(f)` runs `f` once that step back has come (popstate, at most 600 ms); the world opens the laboratory's panel where her story ended through it.
+
+### WB-STORY-16 — She waits where her story left her; a tap always lands
+When her story's place closes she stays at her last place (still led there) and the camera where it stood: the map's last flight box is forgotten whenever the story (or a glide) moves the camera, so a panel coming up no longer flies back to an old box. A tap during a leg first sends her and the camera to the next place, then ends both at once.
+
+### WB-STORY-17 — The laboratory grows out of where its building lands
+With the calm approach (L6) the camera flies to the building first; `MapView.approach` now returns where the building lands (the middle of the map's free part, where the flight fits its box), and the laboratory's place grows out of that point instead of fading in from nowhere.
+
+### WB-STORY-18 — The consequences play where they happened, without a flight
+The 3D map no longer flies to changed towers that are out of the picture when the playback starts (C.5.2: back from a place the camera stands where it stood; a tower's run happened at that tower, the towers of her story lit up on her way). „Pokaż zmiany" stands in the row of the map's menu: over the map's top left it lay under the menu's chip of the full screen.
+
+### WB-STORY-19 — The dock's quiet rows share one line
+`.wk-stage-dock` has two columns: how far fills the line and the story's sound stands at its end at its own width (a third quiet row goes below); everything else in the dock (the calculator, also through a slot with `display: contents`) spans both. With the calculator open on a phone two quiet lines took its last row of keys.
+
+### WB-STORY-20 — She steps off her way to a laboratory's door
+Her way runs through the story's towers only (the routes of the regions), so a scene at a laboratory left her on her way at the nearest point, sometimes far from the building now that laboratories stand by their needs. A leg now has its own ground (`legPath`): from where she stands, beside her way, then off it to the laboratory's door (`doorOf`, LAB.half + half a step from its middle, facing her way); the next leg starts there, so she never jumps.
+
+### WB-STORY-21 — The map reads a laboratory as its bench writes it out
+`useMapData` (the laboratory's towers) and the laboratories' stages (its tasks) read a worksheet with the world's kits (`worldKitSource`), as `WorkspaceShell` does: a worksheet that uses a kit of the world has its tasks only once written out, so its building would otherwise count none of them.
+
+### WB-0-18 — Out of a laboratory the camera goes back to where it stood before going closer
+MapView remembers the camera (its aim height included) when `approach` flies closer to a building; when the laboratory place closes, `retreat` flies back to exactly that camera once the bench has shrunk into its building (STEP_MS), and a panel coming up again does not move it; the simple map flies back to its last box. Why: the running app (Z6) left the camera at the building's doorstep after stepping out, against C.5.1 ("going out is the same way back") and C.5.2 ("the map stays where it is"); the drive's S8 now checks it.
+
+### WB-0-19 — A laboratory's bench fills its place in the world
+In the world's run place (`.cg-wm-runplace`) a laboratory whose worksheet has a bench lays the bench over the whole place: no page scroll, no padding, no gutter, no run zoom (worldmap.css), as a worksheet opened full screen already did. Why: the running app (Z6) showed the bench a screen high at 1280×800 (the place scrolled) and leaving a third of a phone empty below it, so the object lost the height F3 promises.
+
+### WB-GUIDES-7 — the worksheet bench is taught once in guide-workspaces 18, its keys once in the format
+guide-workspaces 18 says how and why (objects, task keys, Check, the four help steps, alone, gates, requires, the four combinations of §9.3, W10, the workshop); the knowledge-base format (workspaces.s25Labs) only lists the keys with one line of meaning, and guide-layers 5a, guide-kits §12 and scene-module-format point there. Why: one place to keep true, and the format stays the exact syntax.
+
+### WB-GUIDES-8 — the bench example of the guide is the worksheet the import check proved
+The worksheet in guide-workspaces 18.11 is byte for byte the one of a scratch course that imports with exactly the two notes of 18.8 (boundNoGroup, boundNoBase) and nothing else; variants proved layUnknown (error), passTooMany, requiresUnknown, benchNoAlone (warnings) and that a goal-only or lay-only task is neither empty nor unreachable. Why: the guide must not teach what the checks would refuse.
+
+### WB-GUIDES-9 — the §9.3 notes are described as the author meets them
+layer.boundNoGroup / boundNoBase on a worksheet question are info in get_world_checks, but check_import lists them among its warnings; the guides say both, and that they never block. Why: an author reading "info" and seeing a warning would think the guide wrong.
+
+### WB-GUIDES-10 — the format words about laboratories on the map follow RUIN's code, entering is left to STORY
+course.head.s19WorldModel (the ruin in stages 0–10 by the finished share, the highest stage kept, rank 4 at stage 10 for the lowest region holding its needed towers) and s19MapHints (placed like a tower, never at a hub, regionLoose 0.2 per tower, labNoPlace, hubTwice, hubLab) were brought to the code in three languages; "weight" was left out because the map's stored stage counts every task as one (reported). The "needs"/"open" words of entering stay as they were. Why: the format and guide-world-map must say the same thing as the map.
+
+### WB-GUIDES-11 — the map names what replaced the deleted bench files
+In ARCHITECTURE.md the rows that named SceneBench.tsx and worksheet/run/LabBench.tsx now name motion/bench, worksheet/bench/ (each file in one phrase) and LabQuestionBench.tsx; benchContext.ts is described as read only. Why: the map must not point at files that are gone.
+
+### WB-GUIDES-12 — going in is taught once, in guide-world-map §9.1, as the learner sees it
+The one stage, the header and Back, the dock, the laboratory's approach and way out, the story's legs, the path on its road, the defence, contest and class, the help way to a tower and the world addresses stand in one new section §9.1 ("Wejście: jedna scena") under "how the app uses the data"; §11.2, §12, guide-good-world 1.8a, guide-workspaces 18 and the format (one sentence "GOING IN" in course.head.s19MapHints) point there. Why: the author writes nothing for it except one lever — a story step's place is the first tower or laboratory its "links" (or its slide's "about") name — and that lever must be found where the walk is described.
+
+### WB-GUIDES-13 — "needs" and "open" of a laboratory are described as words of its panel, never as a lock
+Since going in is always possible (STAGE L9), the guides and the format say that "needs" places and raises the laboratory and names what would help, and that "open" only decides whether the panel, the hint over the building and the region's description say "open" or "closed · N towers missing". Why: the old words ("towers needed to enter", "when it is open") would make an author hold back a laboratory that the learner can enter anyway.

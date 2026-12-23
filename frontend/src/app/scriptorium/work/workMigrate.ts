@@ -312,7 +312,7 @@ export function planMigration(model: WorkModel, look: WorkLook, knowledge: WorkK
   const keptDuplicates: string[] = [];
   for (const d of duplicates) {
     const pointing = look.all().some((e) => {
-      if (e.id === d.text || e.kind === 'importlog') return false;
+      if (e.id === d.text || e.kind === 'importlog' || e.kind === 'trash') return false;
       const data = patch.get(e.id) ?? e.data;
       return JSON.stringify(data).includes(d.text);
     });

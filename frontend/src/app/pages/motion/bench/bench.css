@@ -142,10 +142,10 @@
 .bn-plus { margin-inline-start: var(--wk-space-1); padding: 0 var(--wk-space-1); border-radius: var(--wk-radius-pill); background: var(--wk-ok-soft); font-size: var(--wk-text-xs); font-weight: 700; }
 
 /* -- the task line -- */
-.bn-line-wrap { grid-area: line; min-width: 0; border-top: 1px solid var(--wk-line); background: var(--wk-surface); }
+.bn-line-wrap { grid-area: line; min-width: 0; border-top: 1px solid var(--wk-line); background: var(--wk-surface); container: bn-line / inline-size; }
 .bn-line { display: flex; align-items: center; gap: var(--wk-space-1); min-height: var(--bn-line); padding: 0 var(--wk-space-2); min-width: 0; }
 .bn-line-task {
-  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--wk-space-2); min-height: var(--bn-target);
+  position: relative; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--wk-space-2); min-height: var(--bn-target);
   padding: 0 var(--wk-space-1); border: 0; border-radius: var(--wk-radius); background: none; color: var(--wk-ink); font: inherit; text-align: start; cursor: pointer;
 }
 .bn-line-task:hover { background: var(--wk-sunk); }
@@ -160,13 +160,20 @@
   flex: 1 1 auto; min-width: 0; font-size: var(--wk-text-sm); line-height: 1.25; overflow: hidden;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
 }
+/* the probe that finds the word to cut at (TaskLine, WB-FRAME-29): the same font, width and clamp as the task, never seen */
+.bn-line-probe { position: absolute; inset-block-start: 0; inset-inline-start: 0; width: var(--bn-probe-w, 100%); visibility: hidden; pointer-events: none; }
 .bn-line-calc { flex: none; display: inline-flex; }
 .bn-line-btn {
-  flex: none; display: inline-flex; align-items: center; gap: var(--wk-space-1); min-height: var(--bn-target); padding: 0 var(--wk-space-3);
+  position: relative; flex: none; display: inline-flex; align-items: center; gap: var(--wk-space-1); min-height: var(--bn-target); padding: 0 var(--wk-space-3);
   border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-pill); background: var(--wk-surface); color: var(--wk-ink); font: inherit;
   font-size: var(--wk-text-sm); font-weight: 600; cursor: pointer; white-space: nowrap;
 }
 .bn-line-btn.is-next { background: var(--wk-accent); border-color: var(--wk-accent); color: var(--wk-on-accent); }
+/* a narrow line (a phone held upright): Help is its icon alone, so the task gets the room; its word stays for screen readers */
+@container bn-line (max-width: 30rem) {
+  .bn-line-btn.is-help { min-width: var(--bn-target); padding: 0; justify-content: center; }
+  .bn-line-btn.is-help .bn-line-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 
 /* -- the panel: tray, properties, a choice, the shelf, a group — directly above the toolbox -- */
 .bn-panel {

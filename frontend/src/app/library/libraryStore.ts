@@ -56,7 +56,15 @@ export interface SaveInput {
   readonly kind: string;
   readonly key?: string;
   readonly data: EntryData;
+  /**
+   * 2026-12-23 — AN ENTRY BACK FROM THE TRASH under its own id: the service keeps a tombstone of it, one version above the version it
+   * had when it was removed. Only for an id this store does not hold.
+   */
+  readonly restoreVersion?: number;
 }
+
+/** 2026-12-23 — what a save does besides writing: `keepFiles` — the files of removed entries stay (they went to the trash with it). */
+export interface SaveOptions { readonly keepFiles?: boolean }
 
 /** 2026-11-03 — ein Eintrag, versiegelt und bereit für einen Zapis (`saveAll`), mit dem, was danach hier steht. */
 interface Prepared {
@@ -481,7 +489,7 @@ export class LibraryStore implements Lookup {
       const index = new Map<string, string>();
       for (const entry of this.entries.values()) {
         /* 2026-10-24 — ein Verzeichnis eines Textes ist kein Fund; im Text sucht der Czytnik. */
-        if (entry.kind === TEXT_KIND || entry.kind === PUBLICATION_KIND) continue;
+        if (entry.kind === TEXT_KIND || entry.kind === PUBLICATION_KIND || entry.kind === 'trash') continue;
         const parts = [this.title(entry), entry.key ?? ''];
         /* 2026-12-20 — Tags: das Wort und, bei einem bekannten, wie es in der Sprache der App heisst. */
         for (const field of kindOf(entry.kind)?.fields ?? []) {
@@ -973,7 +981,8 @@ export class LibraryStore implements Lookup {
     const thin = this.heavyRows.get(id);
     const before: Pick<Entry, 'key' | 'data' | 'version' | 'createdAt' | 'publishedAt' | 'publishedAs'> | undefined = this.entries.get(id) ?? this.heavyOpen.get(id)
       ?? (thin === undefined ? undefined : { data: {}, version: thin.version, createdAt: thin.createdAt, publishedAt: null, publishedAs: null });
-    if (before === undefined && (this.get(id) !== undefined || this.peers().some((p) => p.ownsHeavy(id)))) throw new WorkspaceError(t('libraryData.store.otherLibraryChange'));
+    /* 2026-12-23 — an id that only redirects (a merged duplicate coming back from the trash) is not another library's */
+    if (before === undefined && ((this.get(id) !== undefined && this.redirectOf(id) === undefined) || this.peers().some((p) => p.ownsHeavy(id)))) throw new WorkspaceError(t('libraryData.store.otherLibraryChange'));
     /* 2026-10-22 — im Speicher stehen Kennungen: ein Schlüssel im Zapis, der aufgeht, wird die Kennung seines Eintrags. */
     const data: EntryData = { ...storedMarkup(input.kind, cleanData(input.data, input.kind), this) };
     const key = this.keyFor({ id, kind: input.kind, data }, input.key ?? before?.key, reserved);
@@ -983,7 +992,7 @@ export class LibraryStore implements Lookup {
     if (aliases.length > 0) data[ALIASES] = aliases; else delete data[ALIASES];
     const doc: EntryDoc = { v: 1, id, kind: input.kind, ...(key === undefined ? {} : { key }), data };
     return {
-      row: { entryId: id, kind: input.kind, epoch: newest.epoch, sealed: await sealEntry(newest.key, doc), version: before?.version ?? 0 },
+      row: { entryId: id, kind: input.kind, epoch: newest.epoch, sealed: await sealEntry(newest.key, doc), version: before?.version ?? input.restoreVersion ?? 0 },
       ...(key === undefined ? {} : { key }), data,
       before: before === undefined ? undefined : { createdAt: before.createdAt, publishedAt: before.publishedAt, publishedAs: before.publishedAs }
     };
@@ -1013,9 +1022,9 @@ export class LibraryStore implements Lookup {
    * Bibliothek, zu gross), ist keiner gespeichert: der Fehler nennt jeden Eintrag, der nicht ging (`problems`), und
    * hier ändert sich nichts. Vorher, im Browser: ein Eintrag einer anderen Bibliothek, eine Kennung zweimal, zu viel.
    */
-  async saveAll(inputs: readonly SaveInput[], progress?: (done: number, total: number) => void, remove: readonly string[] = [], sent?: (done: number, total: number) => void): Promise<Entry[]> {
+  async saveAll(inputs: readonly SaveInput[], progress?: (done: number, total: number) => void, remove: readonly string[] = [], sent?: (done: number, total: number) => void, options: SaveOptions = {}): Promise<Entry[]> {
     if (inputs.length === 0 && remove.length === 0) return [];
-    const ready = await this.prepareSave(inputs, remove, progress);
+    const ready = await this.prepareSave(inputs, remove, progress, options);
     let done: Awaited<ReturnType<typeof putEntries>>;
     try {
       done = await putEntries(this.libraryId, ready.rows, ready.gone, sent);
@@ -1031,7 +1040,7 @@ export class LibraryStore implements Lookup {
    * Bibliotheken ihn zusammen senden können (`saveTogether` — ein Werk und seine Baza wiedzy in einer Transaktion).
    * `finish` trägt danach ein, was der Dienst bestätigt hat.
    */
-  async prepareSave(inputs: readonly SaveInput[], remove: readonly string[] = [], progress?: (done: number, total: number) => void): Promise<PreparedSave> {
+  async prepareSave(inputs: readonly SaveInput[], remove: readonly string[] = [], progress?: (done: number, total: number) => void, options: SaveOptions = {}): Promise<PreparedSave> {
     if (inputs.length + remove.length > SAVE_ALL_MAX) throw new WorkspaceError(t('libraryData.store.tooMany', { n: inputs.length + remove.length, max: SAVE_ALL_MAX }));
     /* 2026-11-03 — was derselbe Zapis löscht: nur eigene Einträge, mit dem Stand, den dieser Browser kennt. */
     const gone: { entryId: string; version: number }[] = [];
@@ -1041,7 +1050,9 @@ export class LibraryStore implements Lookup {
       if (inputs.some((x) => x.id === id)) throw new WorkspaceError(t('libraryData.store.saveAndRemove', { id }));
       gone.push({ entryId: id, version });
     }
-    const goneFiles = remove.flatMap((id) => this.ownFiles(this.entries.get(id)));
+    /* 2026-12-23 — a file another entry of this save still names (an entry back from the trash) is never dropped. */
+    const still = new Set(inputs.flatMap((x) => this.ownFiles({ kind: x.kind, data: x.data }).map((f) => f.file)));
+    const goneFiles = options.keepFiles === true ? [] : remove.flatMap((id) => this.ownFiles(this.entries.get(id))).filter((f) => !still.has(f.file));
     const newest = await this.writeKey();
     const reserved = new Set<string>();
     const seen = new Set<string>();
@@ -1087,9 +1098,9 @@ export class LibraryStore implements Lookup {
     return m.libraryWrittenNow(ring, this.areaId, this.libraryId, all);
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string, options: SaveOptions = {}): Promise<void> {
     this.mustBeWhole();
-    const files = this.ownFiles(this.entries.get(id));
+    const files = options.keepFiles === true ? [] : this.ownFiles(this.entries.get(id));
     await removeEntry(this.libraryId, id);
     this.drop(id);
     this.changed();
@@ -1115,6 +1126,17 @@ export class LibraryStore implements Lookup {
       }
     }
     return out;
+  }
+
+  /** 2026-12-23 — the files an entry of this store owns (they go into the trash with it, `scriptorium/trash.ts`). */
+  filesOf(id: string): MediaRef[] {
+    return this.ownFiles(this.entries.get(id));
+  }
+
+  /** 2026-12-23 — files that no entry holds any more (emptying the trash, `scriptorium/TrashView.tsx`). */
+  async removeFiles(files: readonly MediaRef[]): Promise<void> {
+    this.mustBeWhole();
+    await this.dropFiles(files);
   }
 
   private async dropFiles(files: readonly MediaRef[]): Promise<void> {

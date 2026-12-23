@@ -32,6 +32,11 @@
 @keyframes calc-rise { from { transform: translateY(40%); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .calc-dock { animation: none; } }
 html[data-calc-open] body { padding-bottom: var(--calc-dock-h, 0); }
+/* 2026-12-23 (Z6) — while the strip lies over the page's bottom, the card's sticky "Next" sticks above it, never under it, and what the
+   browser scrolls into view (a focused field) comes above it too */
+html[data-calc-open] { scroll-padding-bottom: var(--calc-dock-h, 0); }
+html[data-calc-open] .cg-answer > .cg-answer-actions { bottom: var(--calc-dock-h, 0); }
+html[data-calc-open] .cg-answer .cg-next { bottom: calc(var(--calc-dock-h, 0px) + var(--wk-space-2)); }
 
 /* the answer slot: the question's field directly above the strip */
 .calc-answer-row {

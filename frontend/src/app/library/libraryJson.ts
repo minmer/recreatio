@@ -169,6 +169,7 @@ function itemId(taken: Set<string>): string {
  * replaces, what it leaves out stays, `null` (or an empty list) removes that key. A list of items with `id` merges by id;
  * an item that came without an id takes the stored one whose plain values (title, from/to/kind, name …) are the same, so a
  * second import of the same document adds nothing. A free JSON object (`pins`) merges by its keys.
+ * 2026-12-23 — `"<key>$": "replace"` beside a list (`"groups$": "replace"`): the given list is the whole list.
  */
 export function mergeObjectField(field: LibField, stored: Record<string, unknown>, next: Record<string, unknown>, given: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = { ...stored };
@@ -189,7 +190,7 @@ export function mergeObjectField(field: LibField, stored: Record<string, unknown
         return twin === undefined ? item : { ...item, id: twin.id };
       });
       const ids = new Set(items.map((x) => String(x.id ?? '')));
-      out[sub.key] = [...before.filter((b) => !ids.has(String(b.id ?? ''))), ...items];
+      out[sub.key] = given[`${sub.key}$`] === 'replace' ? items : [...before.filter((b) => !ids.has(String(b.id ?? ''))), ...items];
     } else if (sub.type === 'json' && value !== null && typeof value === 'object' && !Array.isArray(value) && stored[sub.key] !== null && typeof stored[sub.key] === 'object' && !Array.isArray(stored[sub.key])) {
       out[sub.key] = { ...(stored[sub.key] as Record<string, unknown>), ...(value as Record<string, unknown>) };
     } else out[sub.key] = value;
@@ -300,6 +301,8 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
           const given = typeof raw === 'string' ? { [subs.find((s) => s.type === 'markup')?.key ?? 'text']: raw } : record(raw);
           const item: Record<string, unknown> = {};
           for (const [name, one] of Object.entries(given)) {
+            /* 2026-12-23 — `"<key>$": "replace"` is an instruction to the merge (`mergeObjectField`), not a value */
+            if (name.endsWith('$') && one === 'replace' && subs.some((s) => s.key === name.slice(0, -1))) continue;
             const sub = subs.find((s) => s.key === name);
             if (sub === undefined) { unknown.add(name); continue; }
             const next = coerce(sub, one, `${where} · ${name}`);

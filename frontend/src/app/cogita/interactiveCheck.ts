@@ -91,8 +91,8 @@ export function drawingReport(data: Readonly<Record<string, unknown>>, seed = 7)
     } else if (runsScene(spec.sceneTask) && solved === true && checkInteractive(spec, { vars: {} }).correct && !cutOff()) problems.push(t('pageMotion.layout.scene.run.already'));
     /* 2026-12-20 — building: without a solution nobody can say whether it can be reached; without a condition nothing is judged. */
     if (spec.sceneTask.kind === 'build') {
-      /* 2026-12-23 — lines judged on the bench (order §7) check too, also when none of them is left for the scene's own goal. */
-      if (spec.sceneTask.goal === null && spec.sceneTask.lines.length === 0 && program.world?.scene?.marks.any !== true) problems.push(t('cogitaScene.nothingToCheck'));
+      /* 2026-12-23 — lines judged on the bench (order §7) check too, also when none of them is left for the scene's own goal; so do targets alone. */
+      if (spec.sceneTask.goal === null && spec.sceneTask.lines.length === 0 && spec.sceneTask.targets.length === 0 && program.world?.scene?.marks.any !== true) problems.push(t('cogitaScene.nothingToCheck'));
       else if (sol === null) problems.push(t('cogitaScene.noSolution'));
     }
   } else if (spec.sceneTask === undefined && data.sceneTask !== undefined) problems.push(t('cogitaScene.unreadable'));

@@ -48,7 +48,9 @@ export interface StageHandle {
   lead(story: string | null, to: string | null): number;
   skip(): void;
   walkerSpot(story: string): { readonly x: number; readonly y: number } | null;
-  camera(): { readonly x: number; readonly y: number; readonly dist: number; readonly yaw: number; readonly tilt: number } | null;
+  camera(): { readonly x: number; readonly y: number; readonly dist: number; readonly yaw: number; readonly tilt: number; readonly h?: number } | null;
+  /** 2026-12-23 (Z6, C.5.1) — back to a camera read with `camera()` (3D only; the simple map flies back to its box instead). */
+  cameraTo(c: { readonly x: number; readonly y: number; readonly dist: number; readonly yaw: number; readonly tilt: number; readonly h?: number }): void;
 }
 
 export type StageProps = Omit<PillarsProps, 'palette' | 'light' | 'onLight' | 'paused' | 'over' | 'onFit' | 'insetRef'> & {
@@ -149,15 +151,15 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
     if (e.kind === 'start' && playbackNow !== null) {
       const changed = new Set<string>([...playbackNow.fresh, ...playbackNow.before.keys()]);
       setHighlight(changed.size > 0 ? changed : null);
-      /* Out of the picture: the camera goes there (the 2D map's own camera stays — it is paused). */
-      if (readyRef.current && changed.size > 0 && [...changed].some((id) => m3.current?.spot('place', id) == null)) {
-        const pts = [...changed].map((id) => p.scene.byId.get(id)).filter((q) => q !== undefined);
-        if (pts.length > 0) m3.current?.flyTo([Math.min(...pts.map((q) => q.x)) - 120, Math.min(...pts.map((q) => q.y)) - 120, Math.max(...pts.map((q) => q.x)) + 120, Math.max(...pts.map((q) => q.y)) + 120]);
-      }
+      /*
+        2026-12-23 (STORY, WORKBENCH-ORDER.md C.5.2, W20) — no flight to what changed: back from a place the camera stands where it
+        stood and the consequences play where they happened (a tower's run happened at that tower; the towers of her story lit up on
+        her way). What lies out of the picture is seen when the learner goes there.
+      */
     }
     if (e.kind === 'end') setHighlight(null);
     userPlayback?.(e);
-  }, [userPlayback, playbackNow, p.scene]);
+  }, [userPlayback, playbackNow]);
 
   /* -- The 3D input (only while full graphics are wanted); stable under hover re-renders ---------------------------------------- */
   const routeKey = (p.route ?? []).join(' ');
@@ -210,7 +212,8 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
     },
     skip: () => { m3.current?.skip(); },
     walkerSpot: (story) => (readyRef.current ? m3.current?.walkerSpot(story) ?? null : null),
-    camera: () => (readyRef.current ? m3.current?.camera() ?? null : null)
+    camera: () => (readyRef.current ? m3.current?.camera() ?? null : null),
+    cameraTo: (c) => { if (readyRef.current) m3.current?.cameraTo(c); }
   }), [p.scene]);
   const fitBoth = useCallback(() => { pillars.current?.fit(); m3.current?.fit(); }, []);
 
@@ -224,19 +227,22 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
   /* 2026-12-23 (STORY) — the GL figures are read once per tick: reading them makes the GPU finish its frame, and in a software renderer
      that stalled every render of the map (e.g. while a story walks). Between two ticks the readout shows the last ones. */
   const statsAt = useRef<{ readonly tick: number; readonly full: boolean; readonly s: M3Stats | null } | null>(null);
+  /* Only while the readout is seen (a check that hides it and only uses `__m3` must not wait for the GPU twice a second). */
+  const readoutEl = useRef<HTMLDivElement | null>(null);
+  const readoutSeen = useRef(true);
   useEffect(() => {
     if (!debug) return undefined;
-    const id = window.setInterval(() => setTick((x) => x + 1), 500);
+    const id = window.setInterval(() => { const el = readoutEl.current; readoutSeen.current = el === null || el.getClientRects().length > 0; setTick((x) => x + 1); }, 500);
     return () => window.clearInterval(id);
   }, [debug]);
   const yes = (b: boolean) => t(b ? 'cogitaMap3d.debug.yes' : 'cogitaMap3d.debug.no');
   let readout: ReactNode = null;
   if (debug) {
-    if (statsAt.current === null || statsAt.current.tick !== tick || statsAt.current.full !== full) statsAt.current = { tick, full, s: full ? m3.current?.stats() ?? null : null };
+    if (statsAt.current === null || statsAt.current.tick !== tick || statsAt.current.full !== full) statsAt.current = { tick, full, s: !full ? null : readoutSeen.current ? m3.current?.stats() ?? null : statsAt.current?.s ?? null };
     const s: M3Stats | null = statsAt.current.s;
     const canvas = typeof document === 'undefined' ? null : document.querySelector<HTMLCanvasElement>('[data-world-canvas]');
     readout = (
-      <div className="cg-wm-debug" role="status" data-world-debug={live ? 'gpu' : 'canvas'}>
+      <div ref={readoutEl} className="cg-wm-debug" role="status" data-world-debug={live ? 'gpu' : 'canvas'}>
         <strong>{t('cogitaMap3d.debug.title')}</strong>
         <span>{t('cogitaMap3d.debug.mode', { mode: graphics.mode, choice: graphics.choice, renderer: t(`cogitaMap3d.debug.renderer.${live ? 'gpu' : 'canvas'}`) })}</span>
         <span>{t('cogitaMap3d.debug.gl', {

@@ -14,6 +14,7 @@
  * worker (`program.worker.ts`, asked by `programClient.ts`) and in Node (the checks). Pure apart from the scene engine it drives.
  */
 
+import { t } from '../../../core/i18n';
 import { compile, isExprError, makeRecord, newEnv, toNum, truth, type Env, type Expr, type Val } from '../expr';
 import { drawingOf } from '../drawing';
 import { Program } from '../liveRun';
@@ -414,8 +415,12 @@ export function kitTrials(kit: unknown, lang: string): { readonly name: string; 
     const expect = typeof o.expect === 'object' && o.expect !== null ? o.expect as Record<string, unknown> : {};
     const goals = Array.isArray(expect.goal) ? expect.goal as { when?: unknown; holds?: unknown }[] : [];
     const spec = readProgramSpec({ ...o, goal: goals.map((g, k) => ({ id: `t${k + 1}`, when: g.when })) }, lang);
-    const r = runProgram({ spec, statements, lines: readLines(o.lines) });
+    const lines = readLines(o.lines);
+    const r = runProgram({ spec, statements, lines });
     const why: string[] = [];
+    /* 2026-12-23 — a line of a statement the kit does not have is named first (else it only shows as a wrong value at the end) */
+    const own = new Set(statements.map((s) => s.id));
+    for (const name of new Set(lines.map((l) => l.st).filter((st) => !own.has(st)))) why.push(t('benchKits.trial.unknownStatement', { name }));
     const end = typeof expect.end === 'object' && expect.end !== null ? expect.end as Record<string, unknown> : {};
     for (const [k, v] of Object.entries(end)) if (r.end[k] !== v) why.push(`${k} = ${r.end[k]} ≠ ${String(v)}`);
     goals.forEach((g, k) => { if (typeof g.holds === 'boolean' && r.goals[k]?.holds !== g.holds) why.push(`goal ${String(g.when)}: ${String(r.goals[k]?.holds)}`); });

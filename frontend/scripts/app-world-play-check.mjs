@@ -7,7 +7,8 @@
  *      first entry asks the self-rating (until something is met or a rating is stored)
  *   3. ranks with wobble: the held rank stays, `write` stores the start, the grace period drops it; names: the world's own, else null
  *   4. training and situations: derived from the same state (≤ 3, one per kind), training foundation first
- *   5. laboratories: the region of a lab = the lowest holding all its towers; state open/solved per region
+ *   5. laboratories: the region of a lab = the lowest holding all its towers; state open/solved per region; 2026-12-23 (C.8) by
+ *      stage (`labRegionStates`): Meister only with the region's laboratories finished
  *   6. groups → cards
  *
  *   node scripts/app-world-play-check.mjs
@@ -145,6 +146,12 @@ for (const hints of [false, true]) {
   check(`${tag}: laboratory states per region: open while unsolved`, [...fs.byRegion].map(([k, v]) => v).sort(), ['open', 'open']);
   const withFort = P.readRegions({ world: mw, state: empty, ranks: RANKS, values: {}, now: T0, lang: 'pl', fortress: fs.byRegion });
   check(`${tag}: the reading carries the region's laboratory state, others 'none'`, [withFort.get(M.ROOT).fortress, withFort.get(tops[2]).fortress], ['open', 'none']);
+  /* 2026-12-23 (order C.8) — the laboratories' stages decide it: Meister asks that the region's laboratories stand finished (stage 10) */
+  const inRegion = P.fortressRegion(mw, labIn);
+  const byStage = (sIn, sAcross) => P.labRegionStates(mw, [{ id: 'ws/in', needs: labIn.needs, stage: sIn }, { id: 'ws/across', needs: labAcross.needs, stage: sAcross }]);
+  check(`${tag}: laboratories by stage: 10 → solved, below → open, each in its own region`, [byStage(10, 9).get(inRegion), byStage(10, 9).get(M.ROOT), byStage(9, 10).get(inRegion), byStage(10, 10).get(M.ROOT)], ['solved', 'open', 'open', 'solved']);
+  const meister = (stage) => read0(sub, {}, T0 + MIN, { fortress: P.labRegionStates(mw, [{ id: 'ws/here', needs: [towersOfFirst[0]], stage }]) }).get(first).rank;
+  check(`${tag}: Meister of a conquered subregion: its laboratory at 9 keeps it at Kenner, at 10 it is Meister; without one it needs none`, [meister(9), meister(10), r1.get(first).rank], [3, 4, 4]);
 
   /* -- 6. groups → cards ---------------------------------------------------------------------------------------------------- */
   const gc = P.groupCards([{ key: 'a' }, { key: 'b', group: 'g1' }, { key: 'c', group: 'g1' }]);

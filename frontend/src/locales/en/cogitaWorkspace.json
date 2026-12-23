@@ -279,5 +279,29 @@
     "sent": "Sent. The teacher chooses what is shown.",
     "taken": "Taken back. If it was already shown, it disappears when the teacher next opens “To do”.",
     "closed": "The authors of this base do not take results yet."
+  },
+  "labNote": {
+    "noGroup": "The laboratory question {name} belongs to no group: a right answer counts for this laboratory only.",
+    "noGroupFix": "Give it a \"group\" that has a normal question if it should count for a tower too.",
+    "noBase": "The group {group} of the laboratory question {name} has no normal question: a right answer counts for this laboratory only.",
+    "noBaseFix": "Add a normal question to the group if the answer should count for its tower too."
+  },
+  "check": {
+    "benchNoAlone": {
+      "message": "{doc}: no task is done alone (\"alone\": true) — the last task usually shows what the learner can do without help.",
+      "fix": "Mark the last task with \"alone\": true."
+    },
+    "layUnknown": {
+      "message": "{doc}: {at} lays out objects the workbench does not have: {list}.",
+      "fix": "Use the names of \"bench\".\"objects\" or of the benches of its laboratory questions."
+    },
+    "passTooMany": {
+      "message": "{doc}: {at} asks for {pass} right answers but has only {asked} questions.",
+      "fix": "Lower \"pass\" or add questions."
+    },
+    "requiresUnknown": {
+      "message": "{doc}: \"requires\" names worksheets this base does not have: {list}.",
+      "fix": "Use the lasting name or the id of a worksheet of this base."
+    }
   }
 }

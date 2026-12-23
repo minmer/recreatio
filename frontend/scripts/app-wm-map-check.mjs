@@ -1151,6 +1151,16 @@ for (const n of [250, 600]) {
   const hubOfW = isl.hubs.get(keyOf.get('Woda i roztwory'));
   /* 2026-12-23: a laboratory listed in a hub's things stands like a tower all the same; the hub keeps its intro. */
   check('chemia: an explicit hub lists its things and its intro (last slot), fixed order; a laboratory listed there stands in its region like a tower', [hubOfW.slots.map((x) => `${x.kind}:${x.id}`), isl.anchors.get('lab-woda')?.hub ?? null, isl.anchors.get('lab-woda')?.leaf], [['intro:flow-woda'], null, keyOf.get('Woda i roztwory')]);
+  /* 2026-12-23 — the import check `hubLab`: a laboratory listed in a hub is told where it stands instead; the region it names is the
+     island's (each of the eight labs), a tie (the shared worksheet across three groups, the lab across two parts) names none. */
+  {
+    const allHub = { ...rawHints, regions: rawHints.regions.map((g, i) => (i === 0 ? { ...g, hub: { things: labs.map((l) => l.id) } } : g)) };
+    const hw = CK.viewChecks({ ...lin, hints: H.readMapHints(allHub), rawHints: allHub, label: (id) => id }).filter((x) => x.code === 'hubLab');
+    const named = hw.map((x) => [x.ids[0], /in the region "([^"]+)"/.exec(x.message)?.[1] ?? null]);
+    check('import check hubLab: a warning per listing (all labs at a group hub, lab-woda at its own); each named region is the island\'s; a tie names none',
+      [hw.length, named.filter(([, n]) => n !== null).filter(([id, n]) => isl.anchors.get(id)?.leaf !== keyOf.get(n)).map(([id]) => id), [...new Set(named.filter(([, n]) => n === null).map(([id]) => id))].sort()],
+      [labs.length + 1, [], ['ark-wspolny', 'lab-span']]);
+  }
   let inClear = 0, minGap = Infinity;
   for (const h of isl.hubs.values()) for (const p of isl.pos.values()) { const d = Math.hypot(p[0] - h.x, p[1] - h.y); if (d < h.clear - 1) inClear += 1; minGap = Math.min(minGap, d - h.clear); }
   check('chemia: towers keep out of every hub clearing; placement clean (no close pairs, none outside)', [inClear, isl.placement.inClearings, isl.placement.closePairs, isl.placement.outside], [0, 0, 0, 0]);

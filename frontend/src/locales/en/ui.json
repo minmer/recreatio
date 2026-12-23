@@ -15,11 +15,6 @@
       "issue": "Issue"
     }
   },
-  "modal": {
-    "backToPage": "Back to the page",
-    "back": "‹ Back",
-    "closeFull": "Close full screen"
-  },
   "month": {
     "previous": "Previous month",
     "next": "Next month",

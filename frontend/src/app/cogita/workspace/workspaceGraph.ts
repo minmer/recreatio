@@ -13,7 +13,7 @@
 
 import { isObject } from '../../core/jsonKit';
 import {
-  DELIVERABLE, FINDING_STATUSES, RESERVED, deliverableItems, isMaterialRef, readPassageRef, resourcesOf, statusOf, taskItems, tasksOf,
+  DELIVERABLE, FINDING_STATUSES, RESERVED, benchWork, deliverableItems, isMaterialRef, readPassageRef, resourcesOf, statusOf, taskItems, tasksOf,
   type Condition, type Criteria, type Finding, type Prov, type Resource, type Workspace, type WsTask
 } from './workspace';
 
@@ -349,7 +349,8 @@ export function unreachableOf(w: Workspace): Map<string, string[]> {
   const tasks = new Map(tasksOf(w).map((k) => [k.id, k] as const));
   const roots = new Map<string, string[]>();
   for (const c of g.cycles) for (const id of c) roots.set(id, [id]);
-  for (const k of tasks.values()) if (taskItems(w, k).length === 0) roots.set(k.id, [k.id]);
+  /* 2026-12-23 (WORKSHEET §9.2) — a task with work on the bench and no content is done there: not a dead end */
+  for (const k of tasks.values()) if (taskItems(w, k).length === 0 && !benchWork(k)) roots.set(k.id, [k.id]);
   const resources = new Map(resourcesOf(w).map((r) => [r.id, r] as const));
   const dead = new Map<string, Set<string>>(); // Knoten → Ursachen
   /* Ursachen eines Bedarfs: eine tote Aufgabe, ein Befund ohne Aufgabe. */

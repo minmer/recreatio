@@ -15,15 +15,17 @@
  *   storySideNeeded a "story" (side knowledge) tower that a taught or refreshed tower of the same story needs
  *   labNoPlace      a lab (worksheet) with no tower and no "at" (no building)
  *   lessonNoTowers  a class session whose items link no tower (no route)
- *   hubTwice        2026-12-19 — a thing (lab, path, episode, lesson) listed in the hubs of two regions (the first listing wins)
+ *   hubTwice        2026-12-19 — a thing (path, episode, lesson) listed in the hubs of two regions (the first listing wins)
+ *   hubLab          2026-12-23 — a laboratory listed in a hub: it never stands there any more (WB-RUIN-15); the warning says where
+ *                   it stands instead (beside its "at" tower, else among the towers it needs, else among those it uses — `rgPlace.ts`)
  * </code>
  */
 
 import { t } from '../../../core/i18n';
 import { hintRefs, HINT_DEPTH, NO_HINTS, ROLE_KEYS, type HintWant, type MapHints, type RegionHint } from './rgHints';
-import { storyOf, type LayersInput } from './rgLayers';
+import { storyOf, type LabIn, type LayersInput } from './rgLayers';
 
-export const VIEW_CHECKS = ['unknownRef', 'regionEmpty', 'towerTwice', 'regionLoose', 'storyNoTowers', 'storyRoleTwice', 'storySideNeeded', 'labNoPlace', 'lessonNoTowers', 'hubTwice'] as const;
+export const VIEW_CHECKS = ['unknownRef', 'regionEmpty', 'towerTwice', 'regionLoose', 'storyNoTowers', 'storyRoleTwice', 'storySideNeeded', 'labNoPlace', 'lessonNoTowers', 'hubTwice', 'hubLab'] as const;
 export type ViewCheckCode = (typeof VIEW_CHECKS)[number];
 
 export interface ViewWarning {
@@ -81,6 +83,15 @@ const WANT_KEY: Readonly<Record<HintWant, string>> = {
   episode: 'cogitaMapView.want.episode', route: 'cogitaMapView.want.route', worksheet: 'cogitaMapView.want.worksheet', placed: 'cogitaMapView.want.placed', flow: 'cogitaMapView.want.flow'
 };
 
+/** 2026-12-23 — where a laboratory stands, without and with its region named (`hubLab`). */
+const STANDS_KEY = {
+  at: ['cogitaMapView.labWhere.at', 'cogitaMapView.labWhere.atIn'],
+  needs: ['cogitaMapView.labWhere.needs', 'cogitaMapView.labWhere.needsIn'],
+  uses: ['cogitaMapView.labWhere.uses', 'cogitaMapView.labWhere.usesIn']
+} as const;
+/** How many tower names a message lists before "…". */
+const NAMES_SHOWN = 3;
+
 export function viewChecks(input: ViewCheckInput): ViewWarning[] {
   const out: ViewWarning[] = [];
   const hints = input.hints ?? NO_HINTS;
@@ -120,11 +131,50 @@ export function viewChecks(input: ViewCheckInput): ViewWarning[] {
       else add('towerTwice', { tower: name(tw), first: had.path }, [tw], `${n.path}.towers[${j}]`);
     });
   }
-  /* 2026-12-19 — the same thing in the hubs of two regions (the first listing wins, `rgHubs.ts`). */
+  /*
+    2026-12-23 — WHERE A LABORATORY STANDS (`rgPlace.ts`), for the warning `hubLab`: beside its "at" tower; else in the top region
+    holding most of the towers it needs, there in the deepest region holding most; else the same by the towers it uses. The region
+    is named only when the hints give every one of those towers a region and leave no tie (the island settles a tie by heights
+    and keys only it knows); otherwise the message names the towers.
+  */
+  const topNode = (i: number): number => { let k = i; while (nodes[k]!.parent >= 0) k = nodes[k]!.parent; return k; };
+  const most = (ks: readonly number[]): number | null => {
+    const count = new Map<number, number>();
+    for (const k of ks) count.set(k, (count.get(k) ?? 0) + 1);
+    const best = Math.max(...count.values());
+    const won = [...count].filter(([, c]) => c === best);
+    return won.length === 1 ? won[0]![0] : null;
+  };
+  const regionOf = (towers: readonly string[]): string | null => {
+    const at = towers.map((tw) => deepest.get(tw));
+    if (at.length === 0 || at.some((i) => i === undefined)) return null;
+    const leaves = at as number[];
+    const home = most(leaves.map(topNode));
+    const leaf = home === null ? null : most(leaves.filter((i) => topNode(i) === home));
+    return leaf === null ? null : nodes[leaf]!.hint.name;
+  };
+  const listed = (ids: readonly string[]): string => ids.slice(0, NAMES_SHOWN).map(name).join(', ') + (ids.length > NAMES_SHOWN ? ', …' : '');
+  const standsOf = (lab: LabIn): string => {
+    const hint = hints.labs.get(lab.id);
+    const at = hints.at.get(lab.id);
+    const needs = uniq((hint?.needs ?? lab.review).filter(input.isTower));
+    const needSet = new Set(needs);
+    const uses = uniq((hint?.uses ?? lab.towers.filter((tw) => !needSet.has(tw))).filter(input.isTower));
+    const [kind, towers] = at !== undefined && input.isTower(at) ? ['at', [at]] as const : needs.length > 0 ? ['needs', needs] as const : uses.length > 0 ? ['uses', uses] as const : [null, []] as const;
+    if (kind === null) return t('cogitaMapView.labWhere.none');
+    const region = regionOf(towers);
+    const params = { tower: name(towers[0]!), towers: listed(towers) };
+    return region === null ? t(STANDS_KEY[kind][0], params) : t(STANDS_KEY[kind][1], { ...params, region });
+  };
+  const labById = new Map((input.labs ?? []).map((l) => [l.id, l] as const));
+  /* 2026-12-19 — the same thing in the hubs of two regions (the first listing wins, `rgHubs.ts`); 2026-12-23: a laboratory listed in
+     a hub stands among its towers instead, each listing says so (`hubLab`, never `hubTwice`). */
   const hubFirst = new Map<string, string>();
   for (const n of nodes) {
     (n.hint.hub?.things ?? []).forEach((th, j) => {
       const where = `${n.path}.hub.things[${j}]`;
+      const lab = labById.get(th);
+      if (lab !== undefined) { add('hubLab', { thing: name(th), stands: standsOf(lab) }, [th], where); return; }
       const had = hubFirst.get(th);
       if (had === undefined) hubFirst.set(th, where);
       else add('hubTwice', { thing: name(th), first: had }, [th], where);

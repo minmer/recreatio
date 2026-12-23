@@ -46,6 +46,16 @@
     "storySideNeeded": "Mapa: w opowieści „{name}” wieża poboczna {side} jest wymagana przez {tower} — wiedza z opowieści nigdy nie jest wymaganiem; oznacz ją jako wymaganą albo odświeżaną.",
     "labNoPlace": "Mapa: laboratorium „{name}” nie linkuje żadnej wieży i nie ma „at” — nie ma miejsca na mapie.",
     "lessonNoTowers": "Mapa: lekcja „{name}” nie linkuje żadnej wieży — nie pojawia się jako trasa.",
-    "hubTwice": "Mapa: {thing} jest wymienione ponownie w centrum w {path} — zostaje w pierwszym ({first})."
+    "hubTwice": "Mapa: {thing} jest wymienione ponownie w centrum w {path} — zostaje w pierwszym ({first}).",
+    "hubLab": "Mapa: {thing} jest wymienione w centrum w {path} — laboratorium nie stoi już w centrum; {stands}."
+  },
+  "labWhere": {
+    "at": "stoi obok wieży {tower} (jego „at”)",
+    "atIn": "stoi w regionie „{region}”, obok wieży {tower} (jego „at”)",
+    "needs": "stoi wśród wież, których potrzebuje ({towers})",
+    "needsIn": "stoi w regionie „{region}”, wśród wież, których potrzebuje ({towers})",
+    "uses": "stoi wśród wież, z których korzysta ({towers})",
+    "usesIn": "stoi w regionie „{region}”, wśród wież, z których korzysta ({towers})",
+    "none": "nie ma miejsca: nie linkuje żadnej wieży mapy i nie ma „at”"
   }
 }

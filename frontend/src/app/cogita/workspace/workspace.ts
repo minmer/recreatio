@@ -997,6 +997,12 @@ export function taskItems(w: Workspace, task: WsTask): ContentItem[] {
 }
 
 /**
+ * 2026-12-23 (WORKSHEET §9.2) — IS THERE WORK ON THE BENCH IN THIS TASK without any content: goal lines, constraints, objects laid out, a
+ * text to write. Such a task is done on the bench — never "empty" and never a dead end (`unreachableOf`, `workspace.taskEmpty`).
+ */
+export const benchWork = (task: WsTask): boolean => task.goal !== undefined || task.check !== undefined || (task.lay?.length ?? 0) > 0 || task.write === true;
+
+/**
  * 2026-12-23 (WORKSHEET §9.2) — WHAT A TASK ASKS OF THE LEARNER: as written (`kind`), else from what it holds — goal lines, constraints,
  * objects laid out or a question answered with the hands (`labQuestion`: on the bench) are work; other questions are a questionnaire; a
  * text to write is write; several of them: mixed.

@@ -272,6 +272,12 @@ body {
   display: inline-block;
 }
 
+/* Hinter einem Namen in einer Liste (roles/RoleHoldersAll.tsx); die Farben wie DOTS in roles/RoleNode.tsx. */
+.wk-dot-key.is-inline { margin-left: 0.5rem; }
+.wk-dot-key.is-holds i { background: #1d4ed8; }
+.wk-dot-key.is-write i { background: #b3401f; }
+.wk-dot-key.is-read i { background: #0284c7; }
+
 .wk-side {
   display: grid;
   gap: 0.5rem;

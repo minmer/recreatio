@@ -20,7 +20,7 @@ import {
   buildModelWorld, fadingIn, STREAK_N, streakStep, modelInputOf, pathsOf, readModelSettings, situationsOf, trainingOf,
   type FortressIn, type LevelRuleIn, type ModelState, type ModelWorld, type Situation, type StoryOffer, type Training, type WorldModelSettings
 } from '../model';
-import { fortressStates, ModelKeeper, readRegions, writesOf, type AnswerLike, type FortressStates, type RegionReading } from './playModel';
+import { fortressStates, labRegionStates, ModelKeeper, readRegions, writesOf, type AnswerLike, type FortressStates, type LabRegionIn, type RegionReading } from './playModel';
 
 /** What the hook needs of the learner: `Learner` fits (`keepModelValues` is the engine's writer for the `~rank.`/`~self.`/`~attack.`/`~streak.` values). */
 export interface ModelLearner {
@@ -48,6 +48,11 @@ export interface WorldModelInput {
   readonly classOnly?: (card: string) => boolean;
   readonly seen?: (tower: string) => boolean;
   readonly fortresses?: readonly FortressIn[];
+  /**
+   * 2026-12-23 (order C.8) — the laboratories with the towers they need and their stage (kept, never lower): Meister asks that a
+   * region's laboratories stand finished. When given it is what the ranks read (the fortresses' defenders no longer count).
+   */
+  readonly labs?: readonly LabRegionIn[];
   readonly stories?: readonly StoryOffer[];
   /** Compute only while true (default true). */
   readonly active?: boolean;
@@ -121,9 +126,13 @@ export function useWorldModel(i: WorldModelInput): WorldModel {
   const state = useMemo(() => (keeper === null ? null : keeper.sync(answers, now)), [keeper, answers, answers.size, now]);
 
   const fort = useMemo(() => (mw === null || state === null || i.fortresses === undefined ? null : fortressStates(mw, state, i.fortresses)), [mw, state, i.fortresses]);
+  /* 2026-12-23 (C.8) — the laboratories' stages, when the host gives them, decide the regions' "laboratories finished" */
+  const labsKey = i.labs === undefined ? '' : JSON.stringify(i.labs.map((l) => [l.id, l.stage, l.needs]));
+  const labRegions = useMemo(() => (mw === null || i.labs === undefined ? null : labRegionStates(mw, i.labs)), [mw, labsKey]); // eslint-disable-line react-hooks/exhaustive-deps -- by content
+  const fortressBy = labRegions ?? fort?.byRegion ?? null;
   const regions = useMemo(
-    () => (mw === null || state === null ? new Map<string, RegionReading>() : readRegions({ world: mw, state, ranks: ms.ranks, values, now, lang: i.lang, ...(fort === null ? {} : { fortress: fort.byRegion }) })),
-    [mw, state, ms, values, now, i.lang, fort]
+    () => (mw === null || state === null ? new Map<string, RegionReading>() : readRegions({ world: mw, state, ranks: ms.ranks, values, now, lang: i.lang, ...(fortressBy === null ? {} : { fortress: fortressBy }) })),
+    [mw, state, ms, values, now, i.lang, fortressBy]
   );
 
   const ready = mw !== null && state !== null && learner !== null;

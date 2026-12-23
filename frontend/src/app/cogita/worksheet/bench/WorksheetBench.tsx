@@ -26,7 +26,7 @@ import { useT } from '../../../core/i18n';
 import { stageDetour, stageEnter, usePlaceHost, useStageTrail } from '../../../ui/stage/usePlace';
 import { answerSignals } from '../../adaptive';
 import { benchMemory, benchWho } from '../../benchSign';
-import { useBenchStore, useKeptBenchState, type BenchStore } from '../../benchStore';
+import { useBenchStore, useKeptBenchState, useStoredBenchState, type BenchStore } from '../../benchStore';
 import { CalcButton, CalcScope } from '../../calc/calcHost';
 import { calcHub } from '../../calc/calcHub';
 import { calcLinesOf, calcLinesWith, type CalcStrip } from '../../calc/calcModel';
@@ -54,18 +54,20 @@ import {
 } from '../../../pages/motion/bench/verdict';
 import { benchKitsOfWorld } from '../../../pages/motion/bench/worldKits';
 import { drawingOf } from '../../../pages/motion/drawing';
+import { shareStage } from '../../worldmap/model/labStage';
 import { withBenchParts } from '../../../pages/motion/bench/benchKits';
 import type { OpenStore } from '../run/openParts';
 import type { RunCtx } from '../run/TaskRun';
 import { answerEvents, itemLog, withEvents, type WsTab } from '../run/taskRunModel';
 import {
-  firstTask, helpSteps, namesOfDrawing, nextOpen, plainLine, pointOfLine, requiredSheets, SHEET_BENCH, sheetObjects, sheetSign, sheetTaskKind, taskObjects,
+  drawingName, firstTask, helpSteps, namesOfDrawing, nextOpen, plainLine, pointOfLine, requiredSheets, SHEET_BENCH, sheetObjects, sheetSign, sheetTaskKind, taskObjects,
   taskQuestions, taskState, taskWords, findWord, type HelpStep, type SheetObject
 } from './benchSheet';
 import { codeGivenOf, givenOf, makeObject, type MadeObject } from './sheetObjects';
 import { notesOf, NOTE_KEY, objectOf, partDone, partGoals, sceneKitsOf, taskFinished, taskParts, withNote, worksOf, writeKey, type SheetPart } from './sheetCheck';
 import { SheetRise, type CardSaid, type HelpWay, type Rise } from './SheetRise';
 import './worksheetBench.css';
+import { labelOf } from '../../schema';
 
 type Raw = Record<string, unknown>;
 const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -147,7 +149,7 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
   const kitsAtStart = useRef(kits);
   const made = useMemo(() => specs.flatMap((s, i) => {
     const first = ctx.whole.tasks.find((p) => taskObjects(p, specs).includes(s.id))?.task?.title ?? '';
-    const m = makeObject(s, s.name || first || t('cogitaWorksheet.bench.object', { n: i + 1 }), kitsAtStart.current, (d) => lib.withKits(d));
+    const m = makeObject(s, s.name || drawingName(s.raw) || first || t('cogitaWorksheet.bench.object', { n: i + 1 }), kitsAtStart.current, (d) => lib.withKits(d));
     return m === null ? [] : [m];
   }), [sign]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { for (const m of made) { try { m.object.dispose?.(); } catch { /* gone */ } } }, [made]);
@@ -155,7 +157,9 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
   const madeFor = useCallback((question: string): MadeObject | null => made.find((m) => m.spec.questions.includes(question)) ?? null, [made]);
 
   /* -- the learner's bench, kept -- */
-  const stored = useMemo(() => readSheetState(store, scope, sign, specs), [store, scope, sign]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* read again when what is kept may have changed (another device, another tab: WB-FRAME-27) */
+  const readStored = useCallback(() => readSheetState(store, scope, sign, specs), [store, scope, sign]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stored = useStoredBenchState(store, readStored);
   const keepState = useKeptBenchState(store, scope, SHEET_BENCH, sign);
   const [changes, setChanges] = useState(0);
   const onState = useCallback((s: BenchStateV2) => { keepState(s); setChanges((n) => n + 1); }, [keepState]);
@@ -227,14 +231,14 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
     }
   }, [plan?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   /* the lines a scene measures itself: compiled once when the task's lines are set */
-  const measured = useMemo(() => measuredBy(objects.filter(isLineMaker), allLines), [objects, allLines]);
+  const measured = useMemo(() => measuredBy(objects.flatMap((o) => (isLineMaker(o) ? [o] : [])), allLines), [objects, allLines]);
 
   /* -- the world a verdict reads (all objects, the calculator, what is measured, what programs judged of their runs) -- */
   const worldOf = useCallback((b: BenchController): VerdictWorld => {
     const strip = stripNow();
     return {
       ...benchWorld(b), calc: strip === null ? [] : calcLinesOf(strip, t.lang), ...(strip === null ? {} : { recalc: (n: number, v: number) => calcLinesWith(strip, n, v, t.lang) }),
-      measured, ownRuns: objects.filter(isOwnRunner).map(ownRunOf)
+      measured, ownRuns: objects.flatMap((o) => (isOwnRunner(o) ? [ownRunOf(o)] : []))
     };
   }, [measured, objects, t.lang]);
 
@@ -327,7 +331,13 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
       }
       const m = madeFor(part.item.question);
       if (m === null || part.card === null) continue;
-      const given = part.code ? await codeGivenOf(m) : { ...givenOf(m), ...benchGiven(b), ...(strip === null ? {} : { strip }) };
+      let given: unknown = { ...givenOf(m), ...benchGiven(b), ...(strip === null ? {} : { strip }) };
+      if (part.code) {
+        /* Python could not start: said, never counted */
+        const run = await codeGivenOf(m);
+        if (run === null || run.problem !== null) { b.say(run?.problem || t('cogitaLearnRun.code.startFailed')); continue; }
+        given = run.given;
+      }
       const outcome = checkCard(part.card, given);
       outcomes.current.set(part.id, outcome.correct || was);
       cards.push({ id: part.id, label: cardLabel(part.card), right: outcome.correct || was });
@@ -351,7 +361,7 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
     setSaid({ task: p.id, message, cards, stuck });
     b.openPanel(null);
     setRise({ kind: 'said' });
-  }, [plan, ctx.state, ctx.ignoreLocks, avail, partsOf, made, worldOf, kits.defaults, madeFor, record, finishWith, said]);
+  }, [plan, ctx.state, ctx.ignoreLocks, avail, partsOf, made, worldOf, kits.defaults, madeFor, record, finishWith, said, t]);
   doCheckRef.current = () => { void doCheck(); };
 
   /* -- questions in the panel, a text written, a task read -- */
@@ -463,7 +473,8 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
   }, [plan, ws.ref]);
   const ways: HelpWay[] = w === null || w.alone === true ? [] : [
     ...w.methods.flatMap((id) => { const m = ws.methods.find((x) => x.id === id); return m === undefined ? [] : [{ id: `met:${id}`, label: t('cogitaWorksheet.bench.method', { name: m.name }), go: () => setRise({ kind: 'method', id }) }]; }),
-    ...(inWorld ? towers.map((id) => ({ id: `tower:${id}`, label: t('cogitaWorksheet.bench.tower', { name: lib.entity(id)?.data.title as string ?? id }), go: () => stageDetour(`tower:${id}`) })) : []),
+    /* 2026-12-23 (Z6) — the tower by its label (the running app showed its raw id). */
+    ...(inWorld ? towers.map((id) => { const e = lib.entity(id); return { id: `tower:${id}`, label: t('cogitaWorksheet.bench.tower', { name: e === undefined ? id : labelOf(e, lib.look) }), go: () => stageDetour(`tower:${id}`) }; }) : []),
     ...(ctx.mode === 'learn' && ctx.learner !== null ? [{ id: 'teach', label: t('cogitaWorksheet.bench.teachWay'), go: () => setRise({ kind: 'teach' }) }] : [])
   ];
   const solution = w === null || shown !== plan?.id ? null : (
@@ -475,8 +486,10 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
     const hit = lib.docs('worksheet').find((d) => d.id === ref || (typeof d.data.ref === 'string' && d.data.ref.replace(/^@+/, '') === ref.replace(/^@+/, '')));
     return hit === undefined ? null : { id: hit.id, name: typeof hit.data.name === 'string' ? hit.data.name : ref };
   }).map((r) => ({ ref: r.ref, name: r.name, go: r.id === null ? null : inWorld ? () => stageEnter(`lab:${r.id}`) : sheetLink(r.id) })), [ws, lib, inWorld]);
-  const builtFrom = useRef(ctx.state.done.size);
-  const leave = host === null ? null : () => host.leave({ changed: true, built: { lab: ws.id, from: stageOfDone(builtFrom.current, plans.length), to: stageOfDone(ctx.state.done.size, plans.length) } });
+  /* the stages of the building as the map counts them (RUIN's rule: the share of the done tasks by weight) */
+  const builtFrom = useRef(ctx.state.done);
+  const stageOf = (done: ReadonlySet<string>): number => shareStage(plans.map((p) => ({ weight: p.task?.weight ?? 1, done: done.has(p.id) })));
+  const leave = host === null ? null : () => host.leave({ changed: true, built: { lab: ws.id, from: stageOf(builtFrom.current), to: stageOf(ctx.state.done) } });
 
   /* -- the model of the task line -- */
   const kept = plan === null ? null : ctx.state;
@@ -518,6 +531,8 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
     ...ctx, openTask, openTab: (tab: WsTab) => { if (tab === 'notatnik') setRise({ kind: 'notebook' }); else if (tab === 'wynik') setRise({ kind: 'result' }); else if (tab === 'zlecenie') setRise({ kind: 'intro' }); else bench.openPanel(tab === 'zadania' ? { kind: 'tasks' } : { kind: 'shelf', slot: 0 }); },
     toList: () => bench.openPanel({ kind: 'tasks' })
   }), [ctx, openTask]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* the brief gives way to the calculator: who calculates has started (the object keeps its third, §5) */
+  useEffect(() => { if (calcOpen && rise?.kind === 'intro') { introSeen(); setRise(null); } }, [calcOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const riseNode = rise === null ? null : (
     <SheetRise rise={rise} ctx={benchCtx} task={plan} onClose={() => { if (rise.kind === 'intro') introSeen(); setRise(null); }}
@@ -551,13 +566,6 @@ function briefText(ws: Workspace): string | null {
   return s === '' ? null : s.length > 420 ? `${s.slice(0, 419)}…` : s;
 }
 
-/** The stage of a laboratory from its done tasks (as the map's ruins count them: tenths, at least 1, 10 only when all are done). */
-function stageOfDone(done: number, all: number): number {
-  if (all <= 0 || done <= 0) return 0;
-  if (done >= all) return 10;
-  return Math.max(1, Math.min(9, Math.floor((done / all) * 10 + 1e-9)));
-}
-
 /** Another worksheet by its address in this app (the same list of worksheets), `null`: there is no such list here. */
 function sheetLink(id: string): (() => void) | null {
   if (typeof window === 'undefined') return null;
@@ -574,8 +582,10 @@ function addressOf(p: Parameters<ReturnType<typeof wordPlaces>['place']>[0] | nu
     return o === undefined ? null : { object: o.id, at: { part: p.part } };
   }
   const span = wordPlaces(benchWorld(b).functions).place(p);
-  if (span === null || !span.key.startsWith('text:')) return null;
-  const text = span.key.slice(5);
+  /* a span of words is keyed by its text (sort, colon, id) */
+  const colon = span === null ? -1 : span.key.indexOf(':');
+  if (span === null || span.key.slice(0, colon) !== 'text') return null;
+  const text = span.key.slice(colon + 1);
   const o = specs.find((s) => namesOfDrawing(s.raw).texts.includes(text)) ?? specs.find((s) => s.sort === 'text');
   return o === undefined || !made.some((m) => m.spec.id === o.id) ? null : { object: o.id, at: { t: text, a: span.a, b: span.b } };
 }

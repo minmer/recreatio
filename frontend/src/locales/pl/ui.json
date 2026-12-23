@@ -15,11 +15,6 @@
       "issue": "Wystaw"
     }
   },
-  "modal": {
-    "backToPage": "Wróć do strony",
-    "back": "‹ Wróć",
-    "closeFull": "Zamknij pełny ekran"
-  },
   "month": {
     "previous": "Poprzedni miesiąc",
     "next": "Następny miesiąc",

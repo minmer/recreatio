@@ -47,7 +47,7 @@ export const WORKSPACE_EXAMPLE: Readonly<Record<string, unknown>> = {
     { ref: S_PH, kind: `${P}/k/slajd`, data: { tytul: 'Skala pH', tekst: 'pH poniżej 7 — odczyn kwasowy, 7 — obojętny, powyżej 7 — zasadowy. Każdy stopień w dół to dziesięć razy więcej jonów $H^+$.', o_czym: [T_PH] } },
     /* Warstwa podstawowa: w każdej grupie pytanie "base" — to samo z innymi danymi. */
     question('ph-baza', {
-      form: 'number', prompt: 'Pasek wskaźnika w soku z cytryny przybrał kolor czerwony odpowiadający pH 2,4. Zapisz pH.', answers: ['2,4'], tolerance: 0.1,
+      form: 'number', calculator: false, prompt: 'Pasek wskaźnika w soku z cytryny przybrał kolor czerwony odpowiadający pH 2,4. Zapisz pH.', answers: ['2,4'], tolerance: 0.1,
       explain: [S_PH], about: [T_PH], group: G_PH
     }),
     question('odczyn-baza', {
@@ -59,7 +59,7 @@ export const WORKSPACE_EXAMPLE: Readonly<Record<string, unknown>> = {
       feedback: ['Tak — powstaje słaby kwas węglowy.', 'Sól nie zmienia odczynu.', 'Temperatura nie robi z wody kwasu.'], about: [T_PH], group: G_DESZCZ
     }),
     /* Pytania warsztatu: "scope": "worksheet", "owner" = warsztat, każde w grupie z pytaniem "base". */
-    bound('ws-ph', { form: 'number', prompt: 'Odczytaj z pomiaru pH próbki A (deszczówka z beczki).', answers: ['4,2'], tolerance: 0.1, about: [T_PH], group: G_PH }),
+    bound('ws-ph', { form: 'number', calculator: false, prompt: 'Odczytaj z pomiaru pH próbki A (deszczówka z beczki).', answers: ['4,2'], tolerance: 0.1, about: [T_PH], group: G_PH }),
     bound('ws-odczyn', {
       form: 'one', prompt: 'Jaki odczyn ma próbka A?', options: ['kwasowy', 'obojętny', 'zasadowy'], correct: [0],
       feedback: ['Tak.', 'Obojętny ma pH 7.', 'Zasadowy ma pH powyżej 7.'], about: [T_PH], group: G_ODCZYN

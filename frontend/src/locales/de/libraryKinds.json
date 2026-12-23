@@ -1410,7 +1410,9 @@
   "changeKinds": {
     "new": "neu",
     "changed": "geändert",
-    "removed": "gelöscht"
+    "removed": "gelöscht",
+    "moved": "verschoben",
+    "merged": "zusammengeführt"
   },
   "changeItem": {
     "id": {
@@ -1450,6 +1452,18 @@
       "changes": {
         "label": "Änderungen",
         "says": "Je { \"id\", \"kind\", \"title\", \"change\", \"fields\" }"
+      },
+      "importId": {
+        "label": "Import",
+        "says": "Gleich für alle Protokolle eines Imports"
+      },
+      "undo": {
+        "label": "Zum Rückgängigmachen",
+        "says": "Alte Werte dessen, was der Import geändert hat, von der App geschrieben (rückgängig im Papierkorb)"
+      },
+      "undoneAt": {
+        "label": "Rückgängig gemacht",
+        "says": "Wann der Import rückgängig gemacht wurde"
       }
     }
   },
@@ -2134,6 +2148,49 @@
       "note": {
         "label": "Notiz",
         "says": "Alles Weitere."
+      }
+    }
+  },
+  "trash": {
+    "label": "Im Papierkorb",
+    "plural": "Papierkorb",
+    "says": "Ein Eintrag, den ein Import entfernt hat, ganz, mit seinen Dateien — von der App gemacht, unter seiner eigenen Kennung wiederherstellbar. Nie von Hand oder von einem Import geschrieben.",
+    "fields": {
+      "of": {
+        "label": "Art",
+        "says": "Die Art des entfernten Eintrags"
+      },
+      "title": {
+        "label": "Titel",
+        "says": "Sein Titel beim Entfernen"
+      },
+      "removedAt": {
+        "label": "Entfernt",
+        "says": "Wann er entfernt wurde"
+      },
+      "reason": {
+        "label": "Warum",
+        "says": "\"import\", \"merge\" oder \"undo\""
+      },
+      "importId": {
+        "label": "Import",
+        "says": "Der Import, der ihn entfernt hat"
+      },
+      "mergedInto": {
+        "label": "Zusammengeführt mit",
+        "says": "Der Text, mit dem er zusammengeführt wurde"
+      },
+      "entry": {
+        "label": "Eintrag",
+        "says": "Der Eintrag ganz: Kennung, Art, Schlüssel, Daten, Fassung"
+      },
+      "files": {
+        "label": "Dateien",
+        "says": "Seine Dateien; gelöscht erst, wenn der Papierkorb geleert wird"
+      },
+      "file": {
+        "label": "Datei",
+        "says": "Eine Datei"
       }
     }
   }

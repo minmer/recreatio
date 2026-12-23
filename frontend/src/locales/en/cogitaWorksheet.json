@@ -131,5 +131,67 @@
       "mentions": "Episode: {name} — touches it",
       "needs": "Episode: {name} — needs it first"
     }
+  },
+  "bench": {
+    "close": "Close",
+    "object": "Object {n}",
+    "notebook": "Notebook",
+    "result": "Result",
+    "brief": "Brief",
+    "questions": "Question {n} of {count}",
+    "questionsDone": "All questions of this task are answered.",
+    "nextQuestion": "Next question",
+    "write": "Write",
+    "writeSays": "Your text stays with this task; you can change it later.",
+    "save": "Save",
+    "saveAgain": "Save again",
+    "read": "Read",
+    "done": "Done.",
+    "readDone": "I have read it",
+    "doneTitle": "Done",
+    "checked": "Checked",
+    "right": "right",
+    "notYet": "not yet",
+    "offerPlace": "Show me where to look",
+    "nextTask": "Next task",
+    "help": "Help",
+    "alone": "This task is done without help: only the first step is here.",
+    "step": {
+      "place": "Show the place",
+      "find": "Search",
+      "hint": "A hint",
+      "show": "Show me"
+    },
+    "showSays": "A shown solution counts as done with help.",
+    "moreHint": "Hint {n} of {count}",
+    "ownNotes": "Your notes",
+    "noNotes": "No notes yet. Drop a result of the calculator here or write one.",
+    "notePlaceholder": "A note…",
+    "noteAdd": "Add the note",
+    "requires": "Recommended before this one:",
+    "requiresSays": "You can start anyway.",
+    "start": "Start",
+    "teach": "Step by step",
+    "leave": "Back to the world",
+    "lockedBy": "First: {list}",
+    "lockedLater": "This task opens later.",
+    "noPlace": "There is nothing to point at here yet.",
+    "method": "Method: {name}",
+    "tower": "To the tower “{name}” and back",
+    "teachWay": "Learn it step by step",
+    "solutionLaid": "One possible solution now lies on the workbench.",
+    "line": "Goal {n}",
+    "kind": {
+      "work": "work",
+      "questions": "questions",
+      "write": "writing",
+      "mixed": "mixed"
+    }
+  },
+  "labQuestion": {
+    "question": "The question",
+    "start": "Start working",
+    "given": "Answer handed in",
+    "givenSays": "Your answer has been handed in."
   }
 }

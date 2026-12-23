@@ -34,6 +34,8 @@ import { archiveFormatGuide } from './sermons/archiveFormat';
 import { markProposals, mergeProposals } from './sermons/proposals';
 import { sermonDocProblems } from './sermons/docCheck';
 import { anchorPassage, plainUnitsOfBody } from './work/workPassages';
+import { applyFixes, onlyOps, previewGroups, readFixOps, titleOf as fixTitle, type FixResult, type PreviewGroup } from './importFix';
+import { undoItemsOf, type UndoItem } from './importUndo';
 
 export { SCRIPTORIUM_FORMAT };
 export const SCRIPTORIUM_VERSION = 1;
@@ -50,6 +52,10 @@ interface ScriptoriumContext {
   readonly allowEmpty?: boolean;
   /** 2026-12-23 — the Scriptorium lies in a public area: a "quoted" text cannot come in (`sermons/docCheck.ts`). */
   readonly isPublic?: boolean;
+  /** 2026-12-23 — this entry has a publication (never removed by an import, `importFix.ts`). */
+  readonly published?: (id: string) => boolean;
+  /** 2026-12-23 — checked against an empty state (check_import): removals are listed as "judged in the app". */
+  readonly emptyBase?: boolean;
 }
 
 const FIELD_KEY = /^[A-Za-z][A-Za-z0-9_]{0,40}$/;
@@ -209,19 +215,24 @@ export interface ImportChange {
   readonly id: string;
   readonly kind: string;
   readonly title: string;
-  readonly change: 'new' | 'changed' | 'removed';
+  readonly change: 'new' | 'changed' | 'removed' | 'moved' | 'merged';
   readonly fields: readonly string[];
   /** Das Werk, zu dem es gehört (Kennung des Projekts), wenn bekannt. */
   readonly project?: string;
 }
 
 export interface ScriptoriumImportPlan extends LibraryImportPlan {
-  /** Kennungen, die gelöscht werden ({"key": …, "remove": true}). */
+  /** Kennungen, die gelöscht werden ({"key": …, "remove": true}) — 2026-12-23: in den Kosz (`trash.ts`), nie gleich gelöscht. */
   readonly remove: readonly string[];
   readonly changes: readonly ImportChange[];
+  /** 2026-12-23 — the preview in groups: new, changed, removed (with consequences), moved, replaced lists (`importFix.ts`). */
+  readonly groups?: readonly PreviewGroup[];
+  /** 2026-12-23 — every removal by name (check_import `removals`). */
+  readonly removalLines?: readonly string[];
+  /** 2026-12-23 — a duplicate merged into its original: duplicate id → original id. */
+  readonly mergedInto?: ReadonlyMap<string, string>;
+  readonly fix?: FixResult;
 }
-
-const REMOVABLE: ReadonlySet<string> = new Set(['node', 'rule', 'unittemplate']);
 
 /**
  * 2026-12-06 — DER TEXT GEHÖRT ZU SEINEM KNOTEN: ein Knoten im Dokument darf seinen Text gleich mitbringen
@@ -387,29 +398,15 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
     ...(base.own === undefined ? {} : { own: (id: string) => base.own!(id) }),
     ...(base.ownByKey === undefined ? {} : { ownByKey: (key: string) => base.ownByKey!(key) })
   };
-  /* 2026-12-06 — {"kind": "node", "key": …, "remove": true}: löschen (nur Knoten, Regeln, Vorlagen; ein Knoten nur ohne Kinder, die bleiben). */
+  /*
+   * 2026-12-06 — {"kind": "node", "key": …, "remove": true}: löschen. 2026-12-23 — EVERY KIND OF THE ARCHIVE, AND ITEMS, AND MERGES
+   * (`importFix.ts`): the operations leave the document here; what they do is decided after the plain plan (safeguards that need the
+   * whole import: a text keeps its deliveries unless they are removed or moved too). Removed entries go to the trash (`trash.ts`).
+   */
   const rootDoc = isObject(doc) ? doc : {};
   const rawList: unknown[] = Array.isArray(doc) ? doc : Array.isArray(rootDoc.entries) ? rootDoc.entries : [];
-  const removals: LibEntry[] = [];
-  const removeWarnings: string[] = [];
-  const kept = rawList.filter((raw) => {
-    if (!isObject(raw) || raw.remove !== true) return true;
-    const token = typeof raw.id === 'string' && raw.id.trim() !== '' ? raw.id.trim() : typeof raw.key === 'string' ? raw.key.trim().replace(/^@/, '') : '';
-    const hit = token === '' ? undefined : (base.own ?? base.get).call(base, token) ?? (base.ownByKey ?? base.byKey).call(base, token);
-    if (hit === undefined) { removeWarnings.push(t('scriptorium.json.warn.removeUnknown', { token })); return false; }
-    if (!REMOVABLE.has(hit.kind)) { removeWarnings.push(t('scriptorium.json.warn.removeKind', { token })); return false; }
-    /* 2026-12-06 — Angenommenes löscht kein Import (erst „Do usunięcia" oder „Do poprawy" in der App). */
-    if (str(hit.data, 'review') === 'accepted') { removeWarnings.push(t('scriptorium.json.warn.removeAccepted', { title: str(hit.data, 'title') })); return false; }
-    removals.push(hit);
-    return false;
-  });
-  const gone = new Set(removals.map((r) => r.id));
-  const all = (base as Partial<{ all: () => readonly LibEntry[] }>).all?.() ?? [];
-  for (const r of [...removals]) {
-    if (r.kind !== 'node') continue;
-    const stays = all.some((e) => e.kind === 'node' && ids(e.data, 'parent').includes(r.id) && !gone.has(e.id));
-    if (stays) { removeWarnings.push(t('scriptorium.json.warn.removeHasChildren', { title: str(r.data, 'title') })); gone.delete(r.id); }
-  }
+  const ops = readFixOps(rawList);
+  const kept = ops.kept.filter((raw) => !onlyOps(raw, ops.requests));
   /* 2026-12-06 — ein Abschnitt mit `"remove": true` wird gelöscht (nur ohne Urteil des Autors), nicht als Feld gelesen. */
   const removedPassages = new Map<string, Set<string>>();
   const cleaned = kept.map((raw) => stripPassageRemovals(raw, removedPassages));
@@ -426,6 +423,13 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
     : planLibraryImport(lifted, wide, scriptoriumSpec(lifted, wide, ctx));
   if ('error' in first) return first;
   let planned: LibraryImportPlan = first;
+  /* 2026-12-23 — `"<field>$": "replace"`: the given list as read, before what is stored is merged in (`importFix.ts`). */
+  const incoming = new Map<string, Map<string, Record<string, unknown>[]>>();
+  for (const draft of planned.drafts) {
+    const op = ops.requests.items.get(draft.id.toLowerCase()) ?? ops.requests.items.get((draft.key ?? '').toLowerCase());
+    if (op === undefined || op.replace.size === 0) continue;
+    incoming.set(draft.id, new Map([...op.replace].map((field) => [field, itemsOf(draft.data, field).map((i) => ({ ...i }))])));
+  }
   /*
    * 2026-11-16 — DAS GESPRÄCH ÜBER EINEN KNOTEN WIRD ERGÄNZT, NICHT ERSETZT: eine KI schickt ihre Antworten (und darf
    * die Notizen des Autors weglassen); was schon dasteht, bleibt — dieselbe Kennung ersetzt die Notiz.
@@ -442,6 +446,9 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
   const passageWarnings = mergePassages(planned, base, removedPassages);
   /* 2026-12-20 — Materialien, Paralleles, Berichtigungen eines Kazanie: was schon dasteht, bleibt; Neues ist ein Vorschlag. */
   mergeProposals(planned.drafts, base);
+  /* 2026-12-23 — merges, removed items, replaced lists, removed entries with their safeguards, moved deliveries (`importFix.ts`). */
+  const fix = applyFixes(planned, base as ImportBase & { all?: () => readonly LibEntry[] }, ops.requests, incoming, { published: ctx.published, emptyBase: ctx.emptyBase });
+  planned = { ...planned, drafts: fix.drafts, updated: planned.updated + fix.added };
   /* 2026-12-23 — a board or a picture changes key by key: `mergeObjectField` in libraryJson. */
   /*
    * 2026-12-06 — ANGENOMMENES IST GESCHÜTZT. Was der Autor angenommen hat (ein Knoten oder das Ganze mit „review":
@@ -493,31 +500,81 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
     const keys = [...new Set([...Object.keys(before), ...Object.keys(d.data)])].filter((k) => !k.startsWith('_') && k !== 'aiUnchecked' && k !== 'aiFields');
     const fields = d.existing ? keys.filter((k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(d.data[k] ?? null)) : Object.keys(d.data).filter((k) => !k.startsWith('_'));
     const project = projectOf(d.kind, d.data, d.id);
-    return { id: d.id, kind: d.kind, /* 2026-12-06 — ein Mensch liest es: der Titel, der Name, der Wortlaut einer Regel — nie der technische Schlüssel. */ title: String(d.data.title ?? d.data.name ?? (typeof d.data.rule === 'string' ? d.data.rule.slice(0, 120) : '')), change: d.existing ? 'changed' as const : 'new' as const, fields, ...(project === undefined ? {} : { project }) };
+    /* 2026-12-23 — a delivery attached to another text is "moved" (`importFix.ts`). */
+    const moved = fix.moves.some((m) => m.id === d.id);
+    return { id: d.id, kind: d.kind, /* 2026-12-06 — ein Mensch liest es: der Titel, der Name, der Wortlaut einer Regel — nie der technische Schlüssel. */ title: d.kind === 'rule' ? str(d.data, 'rule').slice(0, 120) : String(d.data.title ?? d.data.name ?? '') || fixTitle(d.kind, d.data), change: moved ? 'moved' as const : d.existing ? 'changed' as const : 'new' as const, fields, ...(project === undefined ? {} : { project }) };
   });
-  const remove = [...gone];
-  for (const r of removals) {
-    if (!gone.has(r.id)) continue;
-    const project = projectOf(r.kind, r.data, r.id);
-    changes.push({ id: r.id, kind: r.kind, title: str(r.data, 'title') || str(r.data, 'name') || str(r.data, 'rule').slice(0, 60), change: 'removed', fields: [], ...(project === undefined ? {} : { project }) });
+  const remove = fix.remove;
+  for (const r of fix.removals) {
+    const stored = base.get(r.id);
+    const project = stored === undefined ? undefined : projectOf(r.kind, stored.data, r.id);
+    changes.push({ id: r.id, kind: r.kind, title: r.title, change: r.mergedInto === undefined ? 'removed' : 'merged', fields: [], ...(project === undefined ? {} : { project }) });
   }
+  const nothing = planned.drafts.length === 0 && remove.length === 0;
   return {
     ...planned,
-    lines: remove.length === 0 ? planned.lines : [...planned.lines, t('scriptorium.json.removing', { count: remove.length })],
-    warnings: [...planned.warnings, ...removeWarnings, ...sermonProblems.warnings],
+    lines: [
+      ...planned.lines,
+      ...(remove.length === 0 ? [] : [t('scriptorium.json.removing', { count: remove.length })]),
+      ...fix.lines,
+      /* 2026-12-23 — the same document a second time changes nothing — and says so. */
+      ...(nothing && rawList.length > 0 ? [t('scriptoriumFix.line.nothing')] : [])
+    ],
+    warnings: [...planned.warnings, ...fix.warnings, ...sermonProblems.warnings],
     remove,
-    changes
+    changes,
+    groups: previewGroups(changes, fix),
+    removalLines: fix.removalLines,
+    mergedInto: fix.mergedInto,
+    fix
   };
 }
 
-/** Das Protokoll eines Imports je Werk (Art `importlog`) — was neu ist, was sich geändert hat, was gelöscht wurde. */
-export function importLogs(changes: readonly ImportChange[], at: string): { kind: string; data: Record<string, unknown> }[] {
-  const byProject = new Map<string, ImportChange[]>();
-  for (const c of changes) if (c.project !== undefined && c.kind !== 'importlog') byProject.set(c.project, [...(byProject.get(c.project) ?? []), c]);
-  return [...byProject].map(([project, list]) => ({
-    kind: 'importlog',
-    data: { project, at, changes: list.map((c) => ({ id: c.id, kind: c.kind, title: c.title.slice(0, 120), change: c.change, ...(c.fields.length === 0 ? {} : { fields: c.fields.join(', ') }) })) }
-  }));
+/**
+ * Das Protokoll eines Imports je Werk (Art `importlog`) — was neu ist, was sich geändert hat, was gelöscht wurde.
+ * 2026-12-23 — WITH `undo` (`importUndo.ts`): every record of one import carries the same `importId` and the old values of its part;
+ * what belongs to no work goes into one more record without a project. A part too large for one entry is split into several records.
+ */
+export function importLogs(changes: readonly ImportChange[], at: string, undo?: { readonly importId: string; readonly items: readonly UndoItem[] }): { kind: string; data: Record<string, unknown> }[] {
+  const NONE = '';
+  const projectOf = new Map(changes.map((c) => [c.id, c.project ?? NONE]));
+  const byProject = new Map<string, { changes: ImportChange[]; undo: UndoItem[] }>();
+  const slot = (p: string) => { let s = byProject.get(p); if (s === undefined) { s = { changes: [], undo: [] }; byProject.set(p, s); } return s; };
+  for (const c of changes) {
+    if (c.kind === 'importlog') continue;
+    if (c.project === undefined && undo === undefined) continue;
+    slot(c.project ?? NONE).changes.push(c);
+  }
+  for (const item of undo?.items ?? []) slot(projectOf.get(item.id) ?? NONE).undo.push(item);
+  const out: { kind: string; data: Record<string, unknown> }[] = [];
+  /* about 2.5 MB of old values per record (an entry may hold 4 MB sealed) */
+  const BUDGET = 2_500_000;
+  /* the record without a work first: the newest record of a work stays the last one written (`useWork` shows it) */
+  for (const [project, part] of [...byProject].sort(([a], [b]) => (a === NONE ? 0 : 1) - (b === NONE ? 0 : 1))) {
+    const lines = part.changes.map((c) => ({ id: c.id, kind: c.kind, title: c.title.slice(0, 120), change: c.change, ...(c.fields.length === 0 ? {} : { fields: c.fields.join(', ') }) }));
+    const chunks: UndoItem[][] = [[]];
+    let size = 0;
+    for (const item of part.undo) {
+      const n = JSON.stringify(item).length;
+      if (size + n > BUDGET && chunks[chunks.length - 1]!.length > 0) { chunks.push([]); size = 0; }
+      chunks[chunks.length - 1]!.push(item);
+      size += n;
+    }
+    chunks.forEach((chunk, i) => out.push({
+      kind: 'importlog',
+      data: {
+        ...(project === NONE ? {} : { project }), at,
+        ...(i === 0 ? { changes: lines } : {}),
+        ...(undo === undefined ? {} : { importId: undo.importId, undo: chunk })
+      }
+    }));
+  }
+  return out;
+}
+
+/** 2026-12-23 — what undoing this plan needs (`importUndo.ts`): old values from the store, fingerprints of what the plan writes. */
+export function planUndoItems(plan: ScriptoriumImportPlan, get: (id: string) => LibEntry | undefined, trashOf: ReadonlyMap<string, string>): UndoItem[] {
+  return undoItemsOf(plan.drafts, plan.remove, get, (e) => fixTitle(e.kind, e.data), trashOf, new Set(plan.mergedInto?.keys() ?? []));
 }
 
 /** Hinaus — mit `look` stehen im Zapis die Schlüssel. Nur die Arten des Skryptorium. */
@@ -567,5 +624,5 @@ export function scriptoriumDescription(): string {
     format: SCRIPTORIUM_FORMAT, version: SCRIPTORIUM_VERSION, library: LIBRARY_FORMAT, kinds: kindsDoc(WRITING_KINDS),
     types: TEXT_TYPE_FIELD_TYPES.join(', '), coreKeys: [...CORE_KEYS.keys()].join(', '),
     example: JSON.stringify(textWithType(), null, 2), markup: markupDoc(), bible: bibleDoc()
-  }) + `\n\n${t('sermons.format.guide', { example: JSON.stringify(sermonExample(), null, 2) })}` + `\n\n${archiveFormatGuide()}`;
+  }) + `\n\n${t('sermons.format.guide', { example: JSON.stringify(sermonExample(), null, 2) })}` + `\n\n${archiveFormatGuide()}` + `\n\n${t('scriptoriumFix.guide')}`;
 }

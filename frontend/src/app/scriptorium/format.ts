@@ -10,7 +10,8 @@
 
 import { CogitaLibrary } from '../cogita/store';
 import type { EntryFormat } from '../library/LibraryEntryBoxes';
-import type { LibraryStore } from '../library/libraryStore';
+import { loadedStores, type LibraryStore } from '../library/libraryStore';
+import { PUBLICATION_KIND } from '../library/libraryKinds';
 import { entryByNameIn, entryRefIn, kindRefIn, type ScriptoriumLens } from './lens';
 import { exportScriptorium, scriptoriumDescription } from './scriptoriumJson';
 import { candidateOf, knowledgeSectionDescription, planCombinedImport, type KnowledgeCandidate } from './work/combinedImport';
@@ -40,9 +41,19 @@ function basesIn(lens: ScriptoriumLens | null): () => readonly KnowledgeCandidat
   };
 }
 
+/**
+ * 2026-12-23 — HAS IT A PUBLICATION? Publications lie in the Scriptoria of public areas (`sermons/publish.ts`); every one this browser
+ * has open counts (the sermon desk opens them). An import never removes such an entry.
+ */
+function publishedIn(store: LibraryStore): (id: string) => boolean {
+  const sources = new Set<string>();
+  for (const s of [store, ...loadedStores()]) for (const e of s.ofKind(PUBLICATION_KIND)) if (typeof e.data.source === 'string') sources.add(e.data.source.toLowerCase());
+  return (id) => sources.has(id.toLowerCase());
+}
+
 /** `isPublic` (2026-12-23): the Scriptorium lies in a public area — the import refuses texts of `origin: quoted`. */
 export const scriptoriumFormat = (store: LibraryStore, name: string, lens: ScriptoriumLens | null, isPublic = false): EntryFormat => ({
-  plan: (doc) => planCombinedImport(doc, store, { kindRef: kindRefIn(lens), entryByName: entryByNameIn(lens), entryRef: entryRefIn(lens), bases: basesIn(lens), isPublic }),
+  plan: (doc) => planCombinedImport(doc, store, { kindRef: kindRefIn(lens), entryByName: entryByNameIn(lens), entryRef: entryRefIn(lens), bases: basesIn(lens), isPublic, published: publishedIn(store) }),
   exportDoc: (entries) => exportScriptorium(name, entries, store),
   describe: () => `${scriptoriumDescription()}\n\n${knowledgeSectionDescription()}`
 });

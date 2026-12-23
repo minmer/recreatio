@@ -113,9 +113,12 @@ function MapPic() {
     h('button', { 'data-t-cam': '', onClick: () => setCam(5) }, 'kamera'), h('button', { 'data-t-lab': '', onClick: (e) => stageEnter('lab:l1', e.currentTarget) }, 'laboratorium'),
     h('button', { 'data-t-story': '', onClick: (e) => stageEnter('story:s1', e.currentTarget) }, 'opowieść'));
 }
+/* The bench's state as the calm picture of a narrow module reads it (the same state the live bench has). */
+const benchNow = { tool: 'none', seen: new Set() };
 function Bench() {
-  const [tool, setTool] = useState('none');
+  const [tool, setTool] = useState(benchNow.tool);
   useEffect(() => { mounted('bench'); }, []);
+  useEffect(() => { benchNow.tool = tool; for (const f of benchNow.seen) f(tool); }, [tool]);
   return h('div', { 'data-t-bench': tool, className: 't-fill' }, h('button', { 'data-t-tool': '', onClick: () => setTool('magnes') }, 'magnes'),
     h('button', { 'data-t-help': '', onClick: (e) => stageDetour('tower:t1', e.currentTarget) }, 'Pomoc: wieża'));
 }
@@ -149,8 +152,16 @@ function World() {
     h(StageDock, null, strip > 0 ? h('div', { 'data-t-strip': '', ref: (el) => { if (el) el.style.height = strip + 'px'; } }, 'pasek') : null),
     h('p', { 'data-t-page': '' }, 'Strona pod światem'));
 }
+function Still() {
+  const [tool, setTool] = useState(benchNow.tool);
+  useEffect(() => { benchNow.seen.add(setTool); return () => { benchNow.seen.delete(setTool); }; }, []);
+  return h('div', { 'data-t-still': tool, className: 't-still' },
+    h('svg', { viewBox: '0 0 120 60', width: 120, height: 60, 'aria-hidden': true }, h('rect', { x: 6, y: 18, width: 30, height: 24, rx: 4, fill: 'none', stroke: 'currentColor' }), h('path', { d: 'M36 30 H84', stroke: 'currentColor' }), h('circle', { cx: 98, cy: 30, r: 12, fill: 'none', stroke: 'currentColor' })),
+    h('span', null, tool === 'none' ? 'Ława: pusta' : 'Ława: ' + tool));
+}
 function Module() {
-  return h('div', { 'data-t-box': '', className: 't-box' }, h(PlaceModule, { kind: 'lab', name: 'Laboratorium w module', address: '#/m/lab', inside: null, what: 't', children: () => h(Bench) }));
+  const narrow = q.get('narrow') === '1';
+  return h('div', { 'data-t-box': '', className: narrow ? 't-box t-narrow' : 't-box' }, h(PlaceModule, { kind: 'lab', name: 'Laboratorium w module', address: '#/m/lab', inside: null, what: 't', children: () => h(Bench), ...(narrow ? { still: () => h(Still) } : {}) }));
 }
 const m = q.get('m');
 const route = q.get('route');
@@ -160,7 +171,7 @@ const page = m === 'module' ? h(Module) : m === 'route'
   : h(World);
 createRoot(document.getElementById('root')).render(h('div', { className: 'wk-root wk-app' }, h('main', { className: 'wk-main' }, page)));
 `);
-  await writeFile(join(work, 'extra.css'), '.t-fill { min-height: 200px; display: grid; gap: 8px; align-content: start; padding: 12px; } .t-box { width: 320px; height: 420px; border: 1px solid #999; }');
+  await writeFile(join(work, 'extra.css'), '.t-fill { min-height: 200px; display: grid; gap: 8px; align-content: start; padding: 12px; } .t-box { width: 320px; height: 420px; border: 1px solid #999; } .t-box.t-narrow { width: 230px; height: 230px; } .t-still { display: grid; justify-items: center; gap: 4px; }');
   await build({
     entryPoints: [join(work, 'entry.tsx')], bundle: true, format: 'esm', splitting: true, platform: 'browser', outdir: out, logLevel: 'error',
     nodePaths: [join(process.cwd(), 'node_modules')], jsx: 'automatic', loader: { '.woff2': 'file', '.woff': 'file', '.ttf': 'file', '.png': 'file', '.svg': 'file', '.worker.ts': 'empty' },
@@ -306,6 +317,24 @@ createRoot(document.getElementById('root')).render(h('div', { className: 'wk-roo
       await click(page, '[data-stage-back]');
       await until(page, `document.querySelector('[data-stage-root]') === null`);
       check('B4 back: it shrinks back into the module (the same node, the same state)', await ev(page, `[!!document.querySelector('[data-t-box] [data-place-live]'), document.querySelector('[data-place-live]').__mark, document.querySelector('[data-t-bench]').dataset.tBench]`), [true, 7, 'magnes']);
+      await page.close();
+    }
+    /* B4b (W18) — a module without room (230×230): a calm picture of its real state with one action, Enter; entered it is the live place. */
+    {
+      const page = await open('m=module&narrow=1', { width: 390, height: 844 });
+      const still = await ev(page, `(() => { const m = document.querySelector('[data-place-module]'); const e = document.querySelector('[data-place-enter]'); const r = m.getBoundingClientRect(); return { mode: m.dataset.placeMode, enter: e === null ? null : e.dataset.placeEnter, pic: document.querySelector('[data-t-still]')?.dataset.tStill ?? null, live: !!document.querySelector('[data-t-box] [data-place-live]'), cut: m.scrollWidth > m.clientWidth + 1 || m.scrollHeight > m.clientHeight + 1, fits: Math.round(r.width) <= 230 && Math.round(r.height) <= 230 }; })()`);
+      check('B4b a narrow module: the calm picture of its state and Enter (no live place squeezed in), nothing cut', still, { mode: 'still', enter: '', pic: 'none', live: false, cut: false, fits: true });
+      await shot(page, 'B4-still-390');
+      await click(page, '[data-place-enter]');
+      await settle(page);
+      await page.evaluate(`document.querySelector('[data-stage-layer] [data-t-tool]').click()`);
+      await wait(200);
+      check('B4b Enter: the place full screen, live', [await top(page), await ev(page, `document.querySelector('[data-stage-layer] [data-t-bench]')?.dataset.tBench ?? null`)], ['lab', 'magnes']);
+      await click(page, '[data-stage-back]');
+      await until(page, `document.querySelector('[data-stage-root]') === null`);
+      await wait(200);
+      check('B4b back: the calm picture again, now of the changed state', await ev(page, `[document.querySelector('[data-place-module]').dataset.placeMode, document.querySelector('[data-t-still]')?.dataset.tStill ?? null]`), ['still', 'magnes']);
+      await shot(page, 'B4-still-after-390');
       await page.close();
     }
   } finally {

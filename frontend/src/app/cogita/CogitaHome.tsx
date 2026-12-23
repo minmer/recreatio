@@ -20,7 +20,7 @@
  * dem Wissen, ohne Kopie; eine Karte führt zurück zu ihrem Eintrag.
  */
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { areaKeys } from '../chat/chat';
 import type { OpenLibrary } from '../library/library';
@@ -74,6 +74,8 @@ import type { Card } from './cardBasics';
 import { MenuButton } from '../ui/Menu';
 import { Icon } from '../ui/icons';
 import { Loading } from '../ui/Loading';
+import { FullFrame } from '../ui/FullFrame';
+import type { PlaceKind } from '../ui/stage/placeTypes';
 import { classOfBase } from './classes/classes';
 
 import { TexText } from '../ui/tex/Tex';
@@ -169,7 +171,12 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
   const all = [...tabs, ...more];
   const tab = all.some(([slug]) => slug === trail[0]) ? trail[0]! : tabs[0]![0];
   /* „Ustawienia" gibt es in beiden Teilen — man bleibt, wo man ist. */
-  const go = (...tail: string[]) => { window.location.hash = tail[0] === 'ustawienia' ? viewPath(part, lib.libraryId, ...tail) : href(...tail); };
+  const go = (...tail: string[]) => {
+    const was = window.location.hash;
+    window.location.hash = tail[0] === 'ustawienia' ? viewPath(part, lib.libraryId, ...tail) : href(...tail);
+    /* 2026-12-23 (C.5 Back) — the new entry notes the address it came from: a place opened here leaves the way it came (`leaveTo`). */
+    if (window.location.hash !== was) window.history.replaceState({ ...(window.history.state as object | null), cgFrom: was }, '');
+  };
   /* Karten nur, wo gelernt wird: die Wiedza rechnet keine. */
   /* 2026-11-03 (F) — beim Nachzählen bleiben die alten Karten stehen (nichts fällt kurz auf „Liczenie kart…" zurück). */
   /* 2026-12-19 — `cardsTry`: „Spróbuj ponownie" of the world's loading layer when the questions could not be made. */
@@ -252,11 +259,38 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
   );
 }
 
+/*
+  2026-12-23 (WORKBENCH-ORDER.md C.5 "Back goes one step outwards", C.7 "the tabs are doors into the same stage") — A PLACE OPENED FROM A
+  TAB: on the stage at once. Out of it the way it came: when its entry came from another address (`go` notes `cgFrom`), the history goes
+  back there — no second entry of the tab, and Back afterwards does not open the place again; opened by its own address, `back` takes
+  over its entry. Left because another address came (a link inside it), that address is simply shown.
+*/
+let leaving = false;
+function leaveTo(back: string): void {
+  if (leaving) return;
+  const from = (window.history.state as { cgFrom?: unknown } | null)?.cgFrom;
+  if (typeof from !== 'string' || from === '') { window.location.replace(back); return; }
+  /* Back until the address is another one: below the place's own entry may lie steps it laid before a reload (same address). */
+  leaving = true;
+  const own = window.location.hash;
+  let left = 6;
+  const done = () => { leaving = false; window.removeEventListener('popstate', on); window.clearTimeout(timer); };
+  const on = () => { if (window.location.hash === own && (left -= 1) > 0) window.history.back(); else done(); };
+  const timer = window.setTimeout(done, 3000);
+  window.addEventListener('popstate', on);
+  window.history.back();
+}
+
+function TabPlace({ title, what, kind, back, children }: { title: string; what: string; kind: PlaceKind; back: string; children: ReactNode }) {
+  const [own] = useState(() => (typeof window === 'undefined' ? '' : window.location.hash));
+  return <FullFrame title={title} what={what} kind={kind} startOpen onExit={() => { if (window.location.hash === own) leaveTo(back); }}>{children}</FullFrame>;
+}
+
 /* -- Nauka ------------------------------------------------------------------------------------ */
 
 function LearnTab({ trail, learner, cards, go }: { trail: readonly string[]; learner: Learner | null; cards: readonly Card[] | null; go: (...tail: string[]) => void }) {
   const t = useT();
-  const { lib, writes, who, me } = useCtx();
+  const { lib, writes, who, me, href } = useCtx();
   const { busy, run } = useBusy();
   const revisions = lib.docs('revision');
   const chosen = trail[0];
@@ -276,8 +310,13 @@ function LearnTab({ trail, learner, cards, go }: { trail: readonly string[]; lea
     /* 2026-10-31 — der eigene Lernende dieser Powtórka lädt erst: solange warten, sonst finge der Lauf ohne ihn an. */
     if (storage !== null && holder !== null && own.learner === null && own.failed === null) return <Loading label={t('cogitaViews.home.loadingProgress')} />;
     /* Ob das Konto den Schlüssel hier behält, prüft der Lauf selbst — und sagt es, statt still nichts abzulegen. */
-    return <RevisionRun lib={lib} learner={storage === null ? learner : own.learner} source={source} keep={who !== null && lib.settings().offline.includes(source.revisionId)} onClose={() => go('nauka')}
-      onOpenRevision={(id) => go('nauka', id)} rewards={rewards.on ? rewards.rules : null} />;
+    /* 2026-12-23 (WORKBENCH-ORDER.md C.7, seen in the running app) — this tab is a door into the same stage: the review is a place there at once (one header, one Back), ‹ leads back to the tab. */
+    return (
+      <TabPlace key={source.revisionId} title={source.title} what="review" kind="review" back={href('nauka')}>
+        <RevisionRun lib={lib} learner={storage === null ? learner : own.learner} source={source} keep={who !== null && lib.settings().offline.includes(source.revisionId)} onClose={() => leaveTo(href('nauka'))}
+          onOpenRevision={(id) => go('nauka', id)} rewards={rewards.on ? rewards.rules : null} headless />
+      </TabPlace>
+    );
   }
   const now = Date.now();
   /* 2026-11-09 (Weltkarte, Korrektur 5) — mit Stufen zählen nur Karten eroberter Orte. */
@@ -379,7 +418,7 @@ function AddTab({ trail, go }: { trail: readonly string[]; go: (...tail: string[
 
 function FlowsTab({ trail, learner, cards, go }: { trail: readonly string[]; learner: Learner | null; cards: readonly Card[] | null; go: (...tail: string[]) => void }) {
   const t = useT();
-  const { lib, writes } = useCtx();
+  const { lib, writes, href } = useCtx();
   const entry = trail[0] === undefined ? undefined : lib.docs('flow').find((e) => e.id === trail[0]);
   const flow = useMemo(() => {
     if (entry === undefined) return null;
@@ -394,7 +433,12 @@ function FlowsTab({ trail, learner, cards, go }: { trail: readonly string[]; lea
   if (flow !== null && (trail[1] === 'graj' || !writes)) {
     if (content === null) return <p className="wk-hint">{t('cogitaViews.home.preparing')}</p>;
     /* 2026-11-04 — je Ablauf ein eigener Spieler: von einer Erzählung direkt zur nächsten bleibt nichts vom Stand der vorigen. */
-    return <FlowPlayer key={flow.id} flow={flow} content={content} learner={learner} onClose={() => go(writes ? 'przebiegi' : 'nauka')} backLabel={writes ? t('cogitaViews.tabs.flows') : t('cogitaViews.home.learning')} jumpTo={jump} />;
+    /* 2026-12-23 (C.7) — played from a tab, the flow is a place of the same stage at once (a path); ‹ leads back to the tab. */
+    return (
+      <TabPlace key={flow.id} title={flow.name.trim() === '' ? t('cogitaViews.home.flowDefault') : flow.name} what="flow" kind="path" back={href(writes ? 'przebiegi' : 'nauka')}>
+        <FlowPlayer flow={flow} content={content} learner={learner} onClose={() => leaveTo(href(writes ? 'przebiegi' : 'nauka'))} backLabel={writes ? t('cogitaViews.tabs.flows') : t('cogitaViews.home.learning')} jumpTo={jump} />
+      </TabPlace>
+    );
   }
   if (!writes) {
     return (

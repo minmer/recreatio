@@ -77,3 +77,27 @@ export function taskTree(tasks: readonly TaskLineTask[]): { readonly task: TaskL
   for (const x of tasks) if (!seen.has(x.id)) out.push({ task: x, depth: 0 });
   return out;
 }
+
+/**
+ * The task as far as it fits, cut at a word: the longest beginning of whole words that `fits` (with "…"), without a comma, colon or dash
+ * hanging before the "…" — never "wszystki…" or "wszystkich,…". The whole text when it fits; the whole text again when not even the first
+ * word fits (then the line's own clamp cuts it). Words part only at plain spaces: a no-break space keeps its words together.
+ */
+export function wordCut(text: string, fits: (shown: string) => boolean): string {
+  if (fits(text)) return text;
+  const words = text.split(/[ \t\r\n]+/).filter((w) => w !== '');
+  const cutAt = (k: number): string | null => {
+    const head = words.slice(0, k).join(' ').replace(/[\s,;:.!?…–—-]+$/u, '');
+    return head === '' ? null : `${head}…`;
+  };
+  /* binary search for the most words that fit: `lo` fits (0 = none), everything above `hi` does not */
+  let lo = 0;
+  let hi = words.length - 1;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    const shown = cutAt(mid);
+    if (shown !== null && fits(shown)) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo === 0 ? text : (cutAt(lo) ?? text);
+}

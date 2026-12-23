@@ -24,6 +24,10 @@ import { CASE_MS, caseCount, compactJson, hasHidden, runCode, type CodeCase, typ
 import { Markup } from './ui';
 import './code.css';
 import { clip } from './cardBasics';
+import type { LabAnswerExtras } from './LabQuestionBench';
+import { later } from '../ui/later';
+
+const LabQuestionBench = later(() => import('./LabQuestionBench').then((m) => m.LabQuestionBench));
 
 /**
  * 2026-12-22 — THE EDITOR OF A CODE ANSWER, shared with the Python object of the workbench (`pages/motion/program/PythonView.tsx`):
@@ -56,7 +60,18 @@ const stepText = (step: CodeStep, t: T): string => (step.phase === 'loading'
   ? t('cogitaLearnRun.code.loading')
   : t('cogitaLearnRun.code.checking', { k: Math.min(step.done + 1, step.total), n: step.total }));
 
-export function CodeAnswer({ card, locked, onSubmit, next }: {
+/**
+ * 2026-12-23 (WORKSHEET W10, P5) — A CODE QUESTION LIES ON THE BENCH: answered at its first showing it opens as the workbench with
+ * its code as the object (`makePythonObject` + `PythonView`: the task, the same editor, the cases as goal lines; the runner unchanged).
+ * An answer shown again stays this card.
+ */
+export function CodeAnswer(props: { card: Card; locked: boolean; onSubmit: (given: unknown) => void; next: ReactNode | null } & LabAnswerExtras) {
+  const [onBench] = useState(() => !props.locked && props.card.answer.form === 'code');
+  if (onBench) return <LabQuestionBench {...props} disabled={props.locked} />;
+  return <CodeCard card={props.card} locked={props.locked} onSubmit={props.onSubmit} next={props.next} />;
+}
+
+function CodeCard({ card, locked, onSubmit, next }: {
   card: Card;
   locked: boolean;
   onSubmit: (given: unknown) => void;

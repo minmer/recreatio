@@ -145,6 +145,25 @@ export function sheetObjects(ws: Workspace, plan: WorkspacePlan): SheetObject[] 
   return out;
 }
 
+/**
+ * W10 — THE ONE OBJECT A LAB QUESTION ALONE OPENS AS (a review, a story, a contest): its scene or text as the question writes it (what
+ * it offers stays: one question alone narrows the tools), or its code. The same sign and old place as on a worksheet (Z1). `null`: not
+ * a question for the bench (a scene to set without a task stays a card).
+ */
+export function questionObject(card: Card): SheetObject | null {
+  const a = card.answer;
+  if (a.form === 'code') return { id: 'py1', sort: 'python', name: '', raw: a, sign: `py:${card.question}`, questions: [card.question] };
+  if (a.form !== 'interactive' || !benchTask(a)) return null;
+  const raw = parsed(a.drawing);
+  if (raw === null) return null;
+  const where = benchOf(a.drawing);
+  const bench = benchName(a.drawing);
+  return {
+    id: 'o1', sort: isTextDrawing(raw) ? 'text' : 'scene', name: where.name, raw, sign: where.sign === '' ? `q:${card.question}` : where.sign,
+    ...(bench === '' ? {} : { old: { bench, sign: where.sign } }), questions: [card.question], ...(Object.keys(a.fixed).length === 0 ? {} : { fixed: a.fixed })
+  };
+}
+
 /** THE SIGN OF THE BENCH: its objects and what they are made of. */
 export const sheetSign = (objects: readonly SheetObject[]): string => `wb:${shortKey(JSON.stringify(objects.map((o) => [o.id, o.sort, o.sign])))}`;
 
@@ -248,6 +267,16 @@ export function pointOfLine(when: string, texts: ReadonlySet<string>, parts: Rea
     if (parts.has(m[1]!)) return { part: m[1]! };
   }
   return null;
+}
+
+/**
+ * WHAT AN OBJECT SHOWS, in the author's words, for its header: the labels of a text drawing's texts, else the drawing's `alt` ('' : none
+ * — then the bench names it by its first task or its question).
+ */
+export function drawingName(raw: unknown): string {
+  if (!isObj(raw)) return '';
+  const texts = isObj(raw.world) && Array.isArray(raw.world.texts) ? raw.world.texts.flatMap((x) => (isObj(x) && text(x.label) !== '' ? [text(x.label)] : [])) : [];
+  return texts.length > 0 ? texts.join(' · ') : text(raw.alt);
 }
 
 /** The ids of the texts and parts a drawing has. */

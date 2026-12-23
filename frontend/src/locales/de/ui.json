@@ -15,11 +15,6 @@
       "issue": "Ausstellen"
     }
   },
-  "modal": {
-    "backToPage": "Zurück zur Seite",
-    "back": "‹ Zurück",
-    "closeFull": "Vollbild schließen"
-  },
   "month": {
     "previous": "Voriger Monat",
     "next": "Nächster Monat",

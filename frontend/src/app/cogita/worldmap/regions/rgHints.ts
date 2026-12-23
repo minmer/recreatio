@@ -29,8 +29,10 @@
  *            it uses (default: all other towers it links), the method or skill it trains (default: the names of its "methods"), and
  *            the rule when it is open: "all" (default) | "any" | "always" | a number n (at least n of the needed towers conquered).
  *   regions[].hub  2026-12-19 (map round 3) — the region's hub, a PLACE in the middle of its territory (no prerequisites, never
- *            conquered): { "intro": "@flow", "things": ["@lab", "@path", "@episode", "@lesson"] } — "at" in bulk with the hub as the
- *            place; a thing listed in two hubs stands in the first. Without it every thing goes to a hub by default (`rgHubs.ts`)
+ *            conquered): { "intro": "@flow", "things": ["@path", "@episode", "@lesson"] } — "at" in bulk with the hub as the place;
+ *            a thing listed in two hubs stands in the first. Without it every thing goes to a hub by default (`rgHubs.ts`).
+ *            2026-12-23 (WB-RUIN-15): a laboratory never stands at a hub — listed here it stays among its towers (`rgPlace.ts`), and
+ *            the check `hubLab` says where
  *   look     2026-12-19 — "station" (the abstract research-station look) or absent (today's landscape). Hubs and their clearings
  *            exist only when the world names a hub or a look: a world without either renders exactly as before.
  */
@@ -59,7 +61,7 @@ export interface RegionHint {
   readonly areas: readonly string[];
   /** Regions inside this one (deepest listing wins). */
   readonly regions: readonly RegionHint[];
-  /** 2026-12-19 — the region's hub: what applies to the whole region (labs, episodes, class sessions) and its intro flow. */
+  /** 2026-12-19 — the region's hub: what applies to the whole region (episodes, class sessions; never a laboratory) and its intro flow. */
   readonly hub?: HubHint;
 }
 

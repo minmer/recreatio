@@ -25,6 +25,7 @@ import { MapView } from '../ui/geo/MapView';
 import { DEFAULT_POINT_MAP } from '../ui/geo/mapSpec';
 import { useExplainAhead } from './ahead';
 import { InteractiveAnswer, InteractiveReplay } from './InteractiveAnswer';
+import type { QuestionHints } from './LabQuestionBench';
 import { givenValuesText, solutionText } from './interactive';
 import { datePartText, dateText, fieldText, fieldsOf, labelOf, readDate, richBlocks, type Entity } from './schema';
 import type { CogitaLibrary } from './store';
@@ -240,8 +241,14 @@ const cardNameOf = (card: Card): string => {
   return `${(space >= 16 ? words.slice(0, space) : words.slice(0, 40)).replace(/[\s,;:.!?–—-]+$/u, '')}…`;
 };
 
-export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal, onNext, nextLabel, lang: asked0, chosen, calc: ownCalc }: {
+export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal, onNext, nextLabel, lang: asked0, chosen, calc: ownCalc, onGraded, hints: lead }: {
   card: Card;
+  /**
+   * 2026-12-23 (WORKSHEET W10) — a lab question opens as the bench: it tells by which card its answer is graded (the world's
+   * constraints, `withSceneKits`), and shows the card's hints one after another (`lead`: those of the card around it).
+   */
+  onGraded?: (card: Card) => void;
+  hints?: QuestionHints;
   /**
    * 2026-12-22 (WORKBENCH-ORDER.md §10.1) — the question's own `"calculator"` as written (true / false / a key set / { keys, also,
    * constants }); left out: what the card carries, else the rule (a number asked → the calculator is there).
@@ -349,6 +356,11 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
     ? <button key="next" type="button" className="wk-btn cg-next" ref={focusNext} data-card-next="" onClick={onNext}>{nextLabel ?? t('common.next')}</button>
     : null;
   const nextRow = next === null ? null : <div className="cg-answer-actions">{next}</div>;
+  /* what the bench of a lab question takes from the card around it (W10) */
+  const lab = {
+    ...(reveal === undefined ? {} : { reveal }), ...(onNext === undefined ? {} : { onNext }), ...(nextLabel === undefined ? {} : { nextLabel }),
+    ...(onGraded === undefined ? {} : { onGraded }), ...(lead === undefined ? {} : { hints: lead }), autoFocus
+  };
 
   const body = ((): ReactNode => { switch (a.form) {
     case 'text':
@@ -510,8 +522,8 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
         <button type="button" className="wk-btn" disabled={shut} onClick={() => setFlipped(true)}>{t('cogitaLearnRun.card.showAnswer')}</button>
       );
     case 'code':
-      /* 2026-11-01 — eigene Datei: Beispiele vorher, die Fälle danach als Tabelle (`CodeAnswer.tsx`). */
-      return <div className={`cg-answer${revealed}`}><CodeAnswer key={`${card.key}:${card.fingerprint}`} card={card} locked={shut} onSubmit={submit} next={next} /></div>;
+      /* 2026-11-01 — eigene Datei: Beispiele vorher, die Fälle danach als Tabelle (`CodeAnswer.tsx`); 2026-12-23 (W10) — answered, on the bench. */
+      return <div className={`cg-answer${revealed}`}><CodeAnswer key={`${card.key}:${card.fingerprint}`} card={card} locked={shut} onSubmit={submit} next={next} {...lab} /></div>;
     case 'build':
       /* 2026-11-01 — aus Kacheln bauen, mit der Vorschau darüber (`BuildAnswer.tsx`). */
       return (
@@ -537,7 +549,8 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
         </div>
       );
     case 'interactive':
-      return <div className={`cg-answer${revealed}`}><InteractiveAnswer card={card} disabled={shut} onSubmit={submit} />{nextRow}</div>;
+      /* 2026-12-23 (W10) — a lab task is the bench (`LabQuestionBench.tsx`): full screen at once where the learner is on this card */
+      return <div className={`cg-answer${revealed}`}><InteractiveAnswer key={`${card.key}:${card.fingerprint}`} card={card} disabled={shut} onSubmit={submit} {...lab} />{nextRow}</div>;
     /* 2026-11-22 (Homer-Einheit) — Lektüre: der Abschnitt aus der Bibliothek, Zeilen wählen, zuordnen, ein Mittel finden. */
     case 'lines':
     case 'label':
@@ -732,7 +745,10 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
   /* 2026-11-01 — wie viele Podpowiedzi schon aufgedeckt sind (eine nach der anderen, nur vor der Antwort). */
   const [hinted, setHinted] = useState(0);
   const started = useMemo(() => Date.now(), [card.key, card.fingerprint]);
-  useEffect(() => { setDone(null); setHinted(0); }, [card.key, card.fingerprint]);
+  /* 2026-12-23 (W10) — a lab question's bench says by which card its answer is graded (the world's constraints) */
+  const graded = useRef<Card | null>(null);
+  useEffect(() => { setDone(null); setHinted(0); graded.current = null; }, [card.key, card.fingerprint]);
+  const onGraded = useCallback((c: Card) => { graded.current = c.key === card.key ? c : null; }, [card.key]);
   /*
     2026-12-20 (owner: "performance issues during answering the question") — THE VERDICT FIRST. The right answer is in the card; what took
     long was everything that follows from an answer (progress, evidence for other cards, rewards, the map), done before the verdict was
@@ -817,9 +833,10 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
         </div>
       )}
       {/* Die Antwort bleibt, wo sie war — gesperrt, mit ihren Marken; „Sprawdź” wird an seiner Stelle „Dalej” (2026-10-31). */}
-      <AnswerInput card={card} autoFocus={autoFocus} lang={L} calc={ownCalc} {...(done === null ? {} : { reveal: done })} onNext={onNext === undefined ? undefined : goNext} nextLabel={nextLabel} onSubmit={(given) => {
+      <AnswerInput card={card} autoFocus={autoFocus} lang={L} calc={ownCalc} {...(done === null ? {} : { reveal: done })} onNext={onNext === undefined ? undefined : goNext} nextLabel={nextLabel}
+        onGraded={onGraded} hints={{ all: hints, shown: hinted, more: () => setHinted((n) => Math.min(hints.length, n + 1)) }} onSubmit={(given) => {
         noteAnswerSource(pressed.current?.isConnected === true ? pressed.current : document.activeElement, card.key);
-        const outcome = withHints(checkCard(card, given, rule), hinted, HINT_COST);
+        const outcome = withHints(checkCard(graded.current ?? card, given, rule), hinted, HINT_COST);
         const ms = Date.now() - started;
         setDone({ outcome, given });
         accounting.current = afterPaint(() => onAnswered(outcome, given, ms));
@@ -831,7 +848,7 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
       )}
       </div>
       <div className="cg-face-after">
-      {done !== null && <Verdict card={card} outcome={done.outcome} given={done.given} lib={lib} showGiven={false} marked extra={<CalcWay qkey={card.key} />} />}
+      {done !== null && <Verdict card={graded.current ?? card} outcome={done.outcome} given={done.given} lib={lib} showGiven={false} marked extra={<CalcWay qkey={card.key} />} />}
       {/* 2026-12-10 — nach der Antwort ein Kommentar zu dieser Karte (nur wer in der Baza schreibt; dasselbe Fenster wie das Zeichen oben). */}
       {done !== null && <FeedbackButton lib={lib ?? fbCtx?.lib} target={cardTarget(card)} after />}
       {foot}

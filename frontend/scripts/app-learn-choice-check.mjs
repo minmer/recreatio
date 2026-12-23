@@ -463,9 +463,9 @@ const body = (l, config, s, more = {}) => draw(h(M.ChooseBody, {
   check('CSS: portal hosts at <body>; the toast host above every other (stage, frame, dialogs)',
     [/\.wk-root\.wk-portal\.is-top \{ z-index: var\(--wk-z-toast\); \}/.test(personal), toastZ > hostZ], [true, true]);
   const chooseCss = css('cogita/choose/choose.css');
-  const railRule = chooseCss.match(/\.cg-stage > \.cg-stage-rail \{([^}]*)\}/)?.[1] ?? '';
-  check('CSS: the stage’s rail is its own (`.cg-stage > .cg-stage-rail`), one row that never wraps or scrolls sideways; no old top bar / row of ways',
-    [railRule !== '', /flex-wrap|overflow-x/.test(railRule), /cg-stage-top|cg-stage-ways|cg-stage-way\b/.test(chooseCss)], [true, false, false]);
+  /* 2026-12-23 — the stage's own rail is gone with its rules: the stage's header is the one header (order C.5) */
+  check('CSS: no rail of its own any more (the stage’s header is the one header); no old top bar / row of ways',
+    [/cg-stage-rail|cg-stage-gap/.test(chooseCss), /cg-stage-top|cg-stage-ways|cg-stage-way\b/.test(chooseCss)], [false, false]);
   check('CSS: a worksheet on the stage does not scroll the stage — its own column does (the tab bar below, never over it)',
     /\.cg-stage-body\.is-worksheet \{ padding: 0; overflow: hidden; \}/.test(chooseCss), true);
   const src = (p) => readFileSync(join(process.cwd(), 'src/app', p), 'utf8');

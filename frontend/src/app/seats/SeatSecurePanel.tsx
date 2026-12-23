@@ -155,13 +155,13 @@ export function SeatSecurePanel({ area, ring }: { area: AreaRow; ring: Ring }) {
   return (
     <section aria-labelledby="seat-secure-h" data-seat-secure={areaId}>
       <h2 className="wk-h2" id="seat-secure-h">{t('seats.secure.title')}</h2>
-      <p className="wk-hint">{t('seats.secure.lead')}</p>
+      <p className="wk-lede">{t('seats.secure.lead')}</p>
 
       {intake === null && (
         <div className="wk-note" data-seat-secure-no-intake="">
           <p>{t('seats.secure.noIntake')}</p>
           {creatable.length === 0
-            ? <p className="wk-hint">{t('seats.secure.noLeadingRole')}</p>
+            ? <p>{t('seats.secure.noLeadingRole')}</p>
             : (
               <div className="wk-actions">
                 {creatable.length > 1 && (
@@ -186,7 +186,7 @@ export function SeatSecurePanel({ area, ring }: { area: AreaRow; ring: Ring }) {
           {intake.opened === null
             ? <p className="wk-note" data-seat-secure-intake-closed="">{t('seats.secure.intakeClosed')}</p>
             : (
-              <p className="wk-hint">
+              <p>
                 {t('seats.secure.intakeHeld', {
                   roles: [intake.sealedForRoleId, ...intake.holders.map((h) => h.roleId)].map(roleName).join(', ')
                 })}
@@ -214,7 +214,7 @@ export function SeatSecurePanel({ area, ring }: { area: AreaRow; ring: Ring }) {
       )}
 
       {count.total === 0
-        ? <p className="wk-hint">{t('seats.secure.nothingToSecure')}</p>
+        ? <p>{t('seats.secure.nothingToSecure')}</p>
         : (
           <div className="wk-actions" data-seat-secure-count={`${count.secured}/${count.total}`}>
             <p>{count.secured >= count.total
@@ -231,12 +231,12 @@ export function SeatSecurePanel({ area, ring }: { area: AreaRow; ring: Ring }) {
         )}
 
       {failed !== null && <p className="wk-error">{failed}</p>}
-      {said !== null && <p className="wk-hint">{said}</p>}
+      {said !== null && <p role="status">{said}</p>}
 
       {problems.length > 0 && (
         <div className="wk-note" data-seat-secure-problems={problems.length}>
           <h3 className="wk-h3">{t('seats.secure.problemsTitle')}</h3>
-          <p className="wk-hint">{t('seats.secure.problemsHint')}</p>
+          <p>{t('seats.secure.problemsHint')}</p>
           <ul className="wk-list">
             {problems.map((one) => (
               <li key={one.seatId} data-seat-secure-problem={one.seatId}>
@@ -250,7 +250,7 @@ export function SeatSecurePanel({ area, ring }: { area: AreaRow; ring: Ring }) {
       {stale.length > 0 && (
         <div className="wk-note" data-seat-secure-stale={stale.length}>
           <h3 className="wk-h3">{t('seats.secure.staleTitle')}</h3>
-          <p className="wk-hint">{t('seats.secure.staleHint')}</p>
+          <p>{t('seats.secure.staleHint')}</p>
           <ul className="wk-list">
             {stale.map((row) => (
               <li key={row.seatId} data-seat-secure-stale-seat={row.seatId}>

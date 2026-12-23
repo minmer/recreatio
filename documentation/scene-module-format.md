@@ -91,25 +91,31 @@ and names the scenes it could not try. MCP: `check_drawing` with `run`, `check_i
 
 ## The workbench, the goal in lines, the text kit (2026-12-21)
 
-A task that is built or connected, or has a goal, stands on a **workbench** (`scene/SceneBench.tsx`): the object, the box of parts, the
-goal line by line, the notebook, the inspector. Three layouts, measured from the bench itself: `wide` (three columns; two under 960 px),
-`phone` (the object above a sheet with the snap heights peek / half / full), `land` (a column on the right). The scene finds its places
-through `benchContext.ts`; without a bench (slide, explanation) nothing changes.
+A task that is built or connected, or has a goal, stands on the **workbench** (`pages/motion/bench`, frame `bench/ui/Workbench.tsx`):
+in a worksheet on the one bench of the worksheet (`cogita/worksheet/bench/WorksheetBench.tsx`), anywhere else (a review, a story, a
+contest, a class) the question IS the bench with this one task (`cogita/LabQuestionBench.tsx`), full screen at once. Only inside a module
+of a page (a presentation, slides, a widget) and where an answer is shown again it stands in its place: live when it has room, else a
+calm picture with Enter (`ui/stage/PlaceModule.tsx`). The scene lies there as an object ("The scene on the bench" below); without a
+bench (slide, explanation) nothing changes.
 
 | Where | Key | Meaning |
 | --- | --- | --- |
-| `world` | `"bench": "name"` | which workbench: scenes with one name in one worksheet go on from the learner's own state; without it only the same scene is taken up again |
-| task of a worksheet | `"fresh": true` | the scene starts as written |
+| `world` | `"bench": "name"` | which bench: lab questions of one worksheet with one name (and the same texts) are ONE object on its bench — what the learner built goes on from question to question; without a name only the same scene (the same things) is one object |
+| task of a worksheet | `"fresh": true` | the bench is emptied once when the learner comes to this task (so is it for `"alone": true`); its objects start as written |
 | `sceneTask` | `"goal": [{ "when", "label" }]` | lines joined by "and"; a plain text is cut at its `&&` (`goal.ts`). Graded as before: one condition over a fresh run |
 | kit | `version`, `basedOn: { kit, version }`, `about` (kit and kind) | the lineage (`kitDiff.ts`) and the card of a part (`PartCard.tsx`) |
 | `world` | `"lang"` | the language its kit speaks; else the course's, else the app's (`contentLang.ts`) |
 
-**Bench state** (`cogita/benchStore.tsx`): learner + worksheet + bench name, taken over only when the sign fits (`benchOf`: the
-name, or the things; for a text lab also its texts). At once in `localStorage`; after 8 s of quiet as a place `bench:…` among the learner's
-positions (`learn.ts`, `FlowPosition.bench`), sealed and merged like them — the younger `at` counts, a waiting state never overwrites one
-built elsewhere meanwhile; sent at once when one answers, leaves or puts the phone away. Over 60 kB it stays on the device; shown to a
-class or in the editor it stays in the window. After the deliverable `LabAfter.tsx` lays it over `solved` and opens the workshop —
-the same scene without `allow`, `offer`, `steps`, with the kit's whole box, on a bench of its own.
+**Bench state** (`cogita/benchStore.tsx`, version 2): one state per bench — `{ v: 2, sign, at, objects: { <id>: snapshot }, groups,
+done }`; a worksheet's bench under its scope as `~bench`, a lab question alone on its named bench. Taken over only when the sign fits
+(the bench's objects and what they are made of; for one question `benchOf`: the name, or the things, for a text lab also its texts). At
+once on the device (`sc-bench2:…`); some seconds after the last change as a place `bench:v2|…` among the learner's positions (`learn.ts`),
+sealed and merged like them — the younger stamp counts, a waiting state never overwrites one built elsewhere meanwhile; sent at once when
+one answers or leaves. A state of version 1 is read once as that object (nothing migrated, nothing lost). Over `BENCH_MAX` it stays on the
+device; shown to a class or in the editor it stays in the window. After the deliverable `LabAfter.tsx` lays the learner's bench over
+`solved`; the workshop („Pracownia”, `worksheet/bench/WorkshopBench.tsx`) is the scene of the last lab task without its task — no
+`allow`, `offer`, `steps`, the kit's whole box, no goal, nothing graded — on a bench of its own (`<scope>|free`) that opens as a place of
+its own; ‹ leads back.
 
 **The others' benches** (worksheet `"compare": true`; `benchShare.ts`, `BenchOthers.tsx`, `OfferedBenches.tsx`): a learner offers a state →
 a report without a name, sealed for the intake of the base's area → the author ticks it in *To do* → one document `benchshow` per
@@ -211,7 +217,8 @@ open library through the `SceneRefLook` context instead. Ids of board things:
 A scene can lie on the new workbench as one **object** among others (`pages/motion/bench/objects/sceneObject.ts`). Its engine stays as
 it is (`Program`, `World`, `Workshop`); the object only says, in the words of the bench (`bench/benchTypes.ts`), what can be done with
 it. It lies on the bench of a worksheet (`cogita/worksheet/bench/WorksheetBench.tsx` on the frame `bench/ui/Workbench.tsx` and
-`bench/useBench.ts`) and is tried by the import dialog (`cogita/kitReview.ts`); a lab question outside a worksheet stands on `SceneBench` above. All kit keys with examples: `guide-kits` part 13.
+`bench/useBench.ts`), on the bench a lab question is anywhere else (`cogita/LabQuestionBench.tsx`, one object, one task), and is tried
+by the import dialog (`cogita/kitReview.ts`). All kit keys with examples: `guide-kits` part 13.
 
 | What | The scene |
 | --- | --- |

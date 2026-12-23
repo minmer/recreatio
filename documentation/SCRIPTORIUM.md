@@ -379,6 +379,59 @@ them through `writing` and `writings`. Short layout copy (headlines, notices, ho
   (LIBRARY.md → "An AI reads the three parts"). A text's text type is its second kind there, and the type's fields
   are described like any kind's.
 
+### Correcting by import: remove, replace, merge, trash, undo (2026-12-23)
+
+The import corrects as well as adds (`importFix.ts`, read before the plan; the AI-facing text is
+`scriptoriumFix.guide`, appended to `scriptoriumDescription()`).
+
+- **Remove an entry**: `{"kind","id"|"key","remove":true, "clearRefs"?: true}` for node, rule, unittemplate, text,
+  delivery, project, station and texttype.
+  - Refused with a warning:
+    - a published entry (a `publication` in a loaded store names it, or `publishedAt`);
+    - an accepted entry (`review: accepted` / `acceptedSig`);
+    - a text whose deliveries the same import neither removes nor moves;
+    - a project with nodes or texts;
+    - a node with children.
+  - References to it are listed in the preview. They are cleared only with `clearRefs`; a mention inside text is
+    kept, with a warning.
+- **Remove a list item**: `{"id":"…","remove":true}` inside a list that merges by id. These are materials,
+  parallels, improve, corrections, coverage, added, the plan points, strands, project levels, and the board's
+  groups, links and ways.
+  - A plan point still used by coverage, added, a block's skip/order, notes, the board or a `{point=…}` marker is
+    removed only together with them; otherwise the preview names them.
+  - A point inside an included block is never removed.
+- **Replace a list**: `"<field>$": "replace"` makes the given list the whole list. Verdict items are kept, with a
+  warning: checked corrections and proposals, and node passages with a verdict.
+- **Clear a field**: `null`.
+- **Move**: a delivery whose texts change shows „przeniesione z X do Y".
+- **Merge**: `{"kind":"text","id":"<duplicate>","mergeInto":"@orig"}`.
+  - Every reference to the duplicate is rewritten. Its deliveries, materials, parallels and improve move to the
+    original; notes follow the deliveries.
+  - The duplicate goes to the trash. Its id stays as a redirect (`_merged`), so `store.get` still finds the
+    original.
+- **Preview** (`JsonPanel` groups): „Usunięte", „Przeniesione" and „Zastąpione listy" are open by default, beside
+  „Nowe" and „Zmienione", and each line shows its consequences. A re-import of the same file says it changes
+  nothing.
+- **Trash** (kind `trash`, `trash.ts`, tab „Kosz", `TrashView.tsx`).
+  - Every removed entry is kept whole, with its version and files.
+  - The removal and the trash entry are one save; files are never deleted then (`saveAll(…, {keepFiles})`).
+  - Restore re-saves under the same id with the tombstone's version (`SaveInput.restoreVersion`), so every
+    reference works again.
+  - After 30 days a writer's opening of the Kosz empties it. Emptying is the only real deletion; files still
+    named by a live entry stay.
+- **Undo** (`importUndo.ts`, `UndoImportPanel.tsx`; in „Importy" in the Kosz and under the last import of a work).
+  - Every import writes `importlog` records with an `importId` and `undo`: per entry, created, changed with the old
+    and new value of each field, removed or merged, plus fingerprints. Large imports are split at about 2.5 MB per
+    record.
+  - „Cofnij ten import" works like this:
+    - restores old values;
+    - sends what the import created to the trash;
+    - brings back what it removed or merged.
+  - If a later edit touched the same field, the panel asks per entry: keep the later edit or take the old value.
+  - An undone run is marked `undoneAt`; the undo itself can be restored from the trash.
+- `check_import` (`scriptorium`) fills `removals` for all kinds. Against the empty state of the server it says that
+  removals can only be judged in the app.
+
 ## Files
 
 `frontend/src/app/scriptorium/`: `ScriptoriumView.tsx` (list, tabs, settings), `WritingEditor.tsx`, `TextForm.tsx`,
@@ -403,6 +456,16 @@ Service: `backend/Api/Library/` (kind `writing`, one per area, moves within the 
   50 MB, accent contrast), `app-sermon-home-check` (folder matching, tree, counts, review queue, series not books),
   `app-sermon-archive-check` (omission, attributes, LaTeX cover, strands, quoted refused, Lektorium filters); stations case
   `templates/sermons/droga.json`.
+- `app-scriptorium-fix-check.mjs` (2026-12-23), DB-free with an in-memory archive that keeps versions and tombstones.
+  It covers the six cases of the import-correction task:
+  - remove a correction from a delivery;
+  - remove an empty node;
+  - merge a Zapis duplicate;
+  - replace the coverage list;
+  - undo after a manual edit, both choices;
+  - removing a published text is refused.
+  It also covers `clearRefs`, plan points in use, block points, the trash and its restore, a re-import as a no-op,
+  and `check_import` removals.
 - `app-work-check.mjs` (2026-11-15): the six scenarios of WORK.md — book, catechesis in two dimensions, a split
   sub-part, a cycle of 100 sermons with the MCP context of sermon 37, a scholarly article, old outlines and school
   programs, Zapis marks and the JSON of a work.
