@@ -29,7 +29,7 @@ export { CogitaLibrary } from '${app}cogita/store';
 export { worldChecks } from '${app}cogita/worldChecks';
 export { exportCourse, exportSetup, planImport, importProblems, nameIn } from '${app}cogita/json';
 export { layerProblems, layerFindings, authoredStamp, hasCorrectAnswer } from '${app}cogita/layers/layerChecks';
-export { mediaPackagePath, mediaNeeds, withAttached, withUploaded } from '${app}cogita/layers/layersImport';
+export { mediaPackagePath, mediaNeeds, mediaReplaceable, withAttached, withUploaded } from '${app}cogita/layers/layersImport';
 export { LAYERS_EXAMPLE } from '${app}cogita/layers/layersFormat';
 export { checkKnowledge } from '${app}importCheck/knowledge';
 export { feedbackForAi } from '${app}cogita/feedback';
@@ -154,6 +154,18 @@ try {
     const declined = M.withAttached({ docs: [] }, fresh.docs, () => undefined, (path) => chosen.get(path));
     check('files attached to a declined new media: nothing is uploaded', [declined.plan.docs.length, declined.needs.length], [0, 0]);
     check('import in the same base needs no file (kept from the stored media)', M.mediaNeeds(again.docs, () => undefined).length, 0);
+    /* 2026-12-23 (Eigentümer) — gespeicherte Dateien ERSETZEN: nur mit "replace", nur wo eine Datei gewählt ist. */
+    const stored = up.docs.filter((d) => d.kind === 'media').map((d) => ({ ...d, isNew: false }));
+    const newer = new Map([['media/iss-1.mp3', 'plik-nowy']]);
+    check('replace: a stored media with a chosen file is offered, but kept without "replace"',
+      [M.mediaReplaceable(stored, (path) => newer.get(path)), M.mediaNeeds(stored, (path) => newer.get(path)).filter((n) => n.file !== null).length], [1, 0]);
+    check('replace: with "replace" the chosen file is a need marked replaces; a stored media without a chosen file stays out',
+      M.mediaNeeds(stored, (path) => newer.get(path), true).filter((n) => n.replaces).map((n) => [n.path, n.file]), [['media/iss-1.mp3', 'plik-nowy']]);
+    const swap = M.withAttached({ docs: [] }, stored, (id) => stored.find((d) => d.id === id)?.data, (path) => newer.get(path), true);
+    const swapped = M.withUploaded(swap.plan, new Map([[swap.needs[0].id, { file: { file: 'f-10', type: 'audio', pieced: true, piece: 4194304, pieces: 1 }, mime: 'audio/mpeg', size: 2000, duration: 90 }]]));
+    check('replace: the stored media comes back into the plan and after the upload carries the NEW file and duration',
+      [swap.needs.map((n) => n.file), swapped.docs.map((d) => [d.data.file.file, d.data.duration])], [['plik-nowy'], [['f-10', 90]]]);
+    check('replace off: nothing is uploaded for stored media', M.withAttached({ docs: [] }, stored, (id) => stored.find((d) => d.id === id)?.data, (path) => newer.get(path)).needs.length, 0);
   }
 
   /* == 4. Die kaputte Welt: jede neue Regel ========================================================================================= */

@@ -986,6 +986,8 @@
     "mediaWillSave": "Dołączone pliki do wgrania i zapisania: {count}",
     "mediaOptional": "Pliki są opcjonalne: dołączono {ready} z {count}. JSON zaimportuje się bez nich; dołączone pliki są wgrywane (zaszyfrowane) dopiero przy zapisie.",
     "mediaChosen": "„{name}”: {file}",
+    "mediaReplace": "{count} z dołączonych plików należy do multimediów, które mają już zapisany plik — zastąp te pliki",
+    "mediaReplacing": "„{name}”: {file} — zastąpi zapisany plik",
     "vttChosen": "Czasy {path}: {file}",
     "vttMissing": "Czasy {path} (VTT) — nie dołączono."
   },
