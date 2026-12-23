@@ -126,6 +126,13 @@
     "tryFail": "✗ {label}: {why}",
     "replayHead": "Labore, die den geänderten Baukasten {kit} nutzen ({count})",
     "replayOk": "✓ {lab}: weiterhin gelöst.",
-    "replayFail": "✗ {lab}: geht nicht mehr — {why}"
+    "replayFail": "✗ {lab}: geht nicht mehr — {why}",
+    "samplesHead": "Die Beispiele von {lab}, neu beurteilt ({count})",
+    "samplesOk": "✓ Jedes Beispiel ergibt, was es erwartet, und die Lösung erreicht die volle Punktzahl.",
+    "sampleFail": "✗ {note}",
+    "sampleAdvice": "– {note}",
+    "checkUnknown": "Die Bedingung {name} gibt es in dieser Welt nicht.",
+    "checkParam": "Die Bedingung {name} braucht einen Wert für {param}.",
+    "samplesFailed": "Die Beispiele ließen sich nicht beurteilen: {why}"
   }
 }

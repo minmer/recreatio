@@ -29,6 +29,45 @@ export interface M3Walker {
   readonly waits?: { readonly done: number; readonly total: number };
   /** Where on his to-and-fro he was (units) at this moment, when he last stood up or sat down (absent: his stable phase). */
   readonly from?: { readonly s: number; readonly t: number };
+  /** 2026-12-23 (STORY, C.6) — her story runs: she stands at its scene and walks to the next one in one leg (`walkerAt`). */
+  readonly lead?: WalkerLead;
+}
+
+/**
+ * 2026-12-23 (STORY, WORKBENCH-ORDER.md C.6: "She walks on, I go with her, the road passes under us") — SHE LEADS: while her story
+ * runs, she no longer walks to and fro; she stands where its scene is and walks to the next scene in one leg — `from` → `to` (units
+ * along her points) from `t0` over `ms`, the camera travelling the same time. Without full motion (or with `ms` 0) she stands at `to`.
+ */
+export interface WalkerLead { readonly from: number; readonly to: number; readonly t0: number; readonly ms: number }
+
+/** How far along a polyline (units) the point nearest to (x, y) lies — where a tower stands on her way. */
+export function alongTo(p: readonly number[], x: number, y: number): number {
+  let best = Infinity, at = 0, walked = 0;
+  for (let i = 2; i + 1 < p.length; i += 2) {
+    const ax = p[i - 2]!, ay = p[i - 1]!, bx = p[i]!, by = p[i + 1]!, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, s = Math.sqrt(l2);
+    const u = l2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
+    const d = Math.hypot(ax + u * dx - x, ay + u * dy - y);
+    if (d < best) { best = d; at = walked + u * s; }
+    walked += s;
+  }
+  return p.length >= 2 && p.length < 4 ? 0 : at;
+}
+
+/** The walkers with her lead — hers first, so a crowded view never leaves her out (`walkersShown` keeps the first ones). */
+export function ledWalkers(all: readonly M3Walker[], story: string | null, lead: WalkerLead | null): readonly M3Walker[] {
+  const free = (w: M3Walker): M3Walker => { if (w.lead === undefined) return w; const r: { -readonly [K in keyof M3Walker]?: M3Walker[K] } = { ...w }; delete r.lead; return r as M3Walker; };
+  const plain = all.some((w) => w.lead !== undefined) ? all.map(free) : all;
+  if (story === null || lead === null) return plain;
+  const i = plain.findIndex((w) => w.id === story);
+  if (i < 0) return plain;
+  return [{ ...plain[i]!, lead }, ...plain.slice(0, i), ...plain.slice(i + 1)];
+}
+
+/** How far a leg has come at `now` (0 … 1, eased), and whether she still walks. */
+export function legShare(lead: WalkerLead, now: number, motion: M3Motion): { readonly k: number; readonly walking: boolean } {
+  if (motion !== 'full' || lead.ms <= 0 || now >= lead.t0 + lead.ms) return { k: 1, walking: false };
+  const u = Math.max(0, Math.min(1, (now - lead.t0) / lead.ms));
+  return { k: u < 0.5 ? 2 * u * u : 1 - ((-2 * u + 2) ** 2) / 2, walking: u < 1 };
 }
 
 /** The step phase of a sitting person (`figure.personSpheres`; −1: standing), and his height sitting (share of standing). */
@@ -170,6 +209,14 @@ export function keepWalkers(prev: readonly M3Walker[] | undefined, next: readonl
 /** Where a walker is now: ground point, facing (yaw, clockwise from north), the feet's step phase (−1: standing, SITS: sitting). */
 export function walkerAt(w: M3Walker, now: number, motion: M3Motion): { readonly x: number; readonly y: number; readonly yaw: number; readonly step: number } {
   const L = lengthOf(w.points);
+  if (w.lead !== undefined && L >= 1) {
+    /* 2026-12-23 (STORY) — she leads her story: at its scene, or on the leg to the next one (facing the way she goes). */
+    const { k, walking } = legShare(w.lead, now, motion);
+    const d = Math.max(0, Math.min(L, w.lead.from + (w.lead.to - w.lead.from) * k));
+    const a = along(w.points, d), dir = w.lead.to >= w.lead.from ? 1 : -1;
+    const [x, y] = wayPoint(w.points, d, L);
+    return { x, y, yaw: Math.atan2(a.dx * dir, a.dy * dir), step: walking ? (d / WALKER_STRIDE) % 1 : -1 };
+  }
   if (motion !== 'full' || L < 1) { const b = beside(w.points, 0, L); return { x: w.points[0]! + b[0], y: w.points[1]! + b[1], yaw: 0, step: w.waits !== undefined ? SITS : -1 }; }
   const s = ((gone(w, now, L) % (2 * L)) + 2 * L) % (2 * L);
   const back = s > L, d = back ? 2 * L - s : s;

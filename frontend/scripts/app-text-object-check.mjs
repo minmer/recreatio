@@ -56,6 +56,10 @@ export { readTextKit, readTextWorld, presetWords, TEXT_RULE_PRESETS, TEXT_OPTION
 export { TextRun, readTextState } from '${app}pages/motion/text/textRun';
 export { textKitProblems } from '${app}pages/motion/text/textCheck';
 export { TextObject, tapAt, otherEnd, takesWords, readTextAt } from '${app}pages/motion/text/textBench';
+export { benchGiven, benchWorld } from '${app}pages/motion/bench/useBench';
+export { judge, readTargets } from '${app}pages/motion/bench/verdict';
+export { readGoalLines } from '${app}pages/motion/scene/goal';
+export { readBenchGiven } from '${app}cogita/sceneTask';
 export { classify, pinchStep, GESTURE } from '${app}pages/motion/text/textGestures';
 export { groupTone, ownColours } from '${app}pages/motion/text/textWords';
 export { textObject, textObjects } from '${app}pages/motion/bench/objects/textObject';
@@ -278,6 +282,45 @@ try {
     for (const step of give) assert.ok(o2.perform(step, { a: [{ object: o2.id, at: { mark: s2, g: 'act' } }], who: 'quote' }));
     assert.deepEqual(r2.state().segs.map((g) => [g.id, g.cat]), [[s2, 'quote']], 'an old kit: the piece is recoloured, the remove leaves it');
     ok('give = mark into the other group + remove: a twin takes the links (overlap), or the piece is recoloured (old kits)');
+  }
+  {
+    /* links() (WB-FRAME-24): both ends as addresses, each link once across the objects over one run; linked() and the answer see them */
+    const r = new m.TextRun(world({ ...kit, overlap: true }));
+    const objs = m.textObjects(r, { prefix: 'k', groups: () => groups, marks });
+    const [K, KI, K58] = objs;
+    const lk18 = r.text('lk').verses[2].start;
+    const quote = r.mark('lk', lk18, lk18 + 3, 'g1');
+    const source = r.mark('iz', 0, 3, null);
+    assert.ok(r.link(quote, source, 'citation') !== null);
+    assert.equal(r.link(r.mark('lk', lk18 + 10, lk18 + 11, 'g2'), r.mark('lk', lk18 + 14, lk18 + 15, null), 'mirror') !== null, true);
+    assert.deepEqual(objs.map((o) => o.links().length), [2, 0, 0], 'given by the object that shows the first end, once across the family');
+    const cite = K.links().find((l) => l.kind === 'citation');
+    assert.deepEqual(cite.a, { object: 'k:lk', at: { mark: quote, g: 'g1', t: 'lk', a: lk18, b: lk18 + 3 } });
+    assert.deepEqual(cite.b, { object: 'k:iz', at: { mark: source, g: null, t: 'iz', a: 0, b: 3 } }, 'the other end in the other object');
+    assert.deepEqual(KI.links(), []);
+    /* one object over all texts gives them all */
+    const [all] = m.textObjects(new m.TextRun(world({ ...kit, overlap: true })), { prefix: 'one', apart: false });
+    all.load(K.snapshot());
+    assert.equal(all.links().length, 2);
+    assert.ok(all.links().every((l) => l.a.object === 'one' && l.b.object === 'one'));
+    /* a piece of its own group laid over the quote: the merged piece keeps the link */
+    r.mark('lk', lk18 + 2, lk18 + 5, 'g1');
+    assert.deepEqual(K.links().find((l) => l.kind === 'citation').a.at, { mark: quote, g: 'g1', t: 'lk', a: lk18, b: lk18 + 5 });
+    r.resize(quote, lk18, lk18 + 3);
+    /* the verdict: linked(quote, source, kind) over benchWorld */
+    const bench = { objects: new Map(objs.map((o) => [o.id, o])), groups };
+    const given = m.benchGiven(bench);
+    assert.equal(given.links.length, 2, 'benchGiven: each link once');
+    assert.deepEqual(m.readBenchGiven(JSON.parse(JSON.stringify(given))).links, given.links, 'the answer keeps the links as they were given');
+    const targets = m.readTargets([{ id: 'quote', places: [{ text: 'lk', loc: 'Łk 4,18', words: [1, 4] }] }, { id: 'source', places: [{ text: 'iz', loc: 'Iz 61,1', words: [1, 4] }] }]);
+    const verdictOf = (when) => m.judge({ lines: m.readGoalLines([{ id: 'l', when }]), targets, world: m.benchWorld(bench) }).lines[0].verdict;
+    assert.equal(verdictOf("linked('quote', 'source', 'citation') >= 1"), 'right', 'linked() sees the learner\'s link');
+    assert.equal(verdictOf("linked('source', 'quote') == 1"), 'right', 'either way round, any kind');
+    assert.notEqual(verdictOf("linked('quote', 'source', 'mirror') >= 1"), 'right', 'not of another kind');
+    assert.ok(r.unlink(r.state().links.find((l) => l.kind === 'citation').id));
+    assert.notEqual(verdictOf("linked('quote', 'source') >= 1"), 'right', 'the link taken away: no longer linked');
+    assert.equal(K58.links().length, 0);
+    ok('links(): both ends as addresses (across objects), once across the family; benchGiven, the stored answer and linked() see them');
   }
   {
     /* find */

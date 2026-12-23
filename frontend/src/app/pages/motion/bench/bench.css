@@ -267,6 +267,8 @@
 /* -- the calculator (package CALC): its dock, fixed at the bottom of the page, covers no part of the frame; its button is a target of
    the bench (44 px), an icon in an ask and on a phone, with its word in the task line of a wide screen -- */
 .bn.is-docked { padding-bottom: max(var(--bn-dock, 0px), var(--bn-kb, 0px)); }
+/* while it is open the toolbox waits, and an asked number is the calculator's answer slot: its own row waits too (WB-FRAME-25) */
+.bn.is-calc .bn-box-wrap, .bn-panel.is-in-calc { display: none; }
 .bn .calc-open { min-height: var(--bn-target); min-width: var(--bn-target); justify-content: center; }
 .bn .calc-open-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .bn.is-wide .bn-line-calc .calc-open-word { position: static; width: auto; height: auto; overflow: visible; clip: auto; }

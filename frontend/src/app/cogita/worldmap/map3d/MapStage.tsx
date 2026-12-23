@@ -27,8 +27,8 @@ import { glSupportOnce, reportFrame, useFiguresWanted, useGraphics, type GlFailu
 import type { RgTarget } from '../regions/rgDraw';
 import type { Island } from '../regions/rgIsland';
 import { map3DInputOf } from './m3FromRegions';
-import type { Box, M3FailReason, M3Shield, M3Stats, Map3DHandle, Map3DInput } from './m3Types';
-import { Map3D } from './Map3D';
+import type { Box, M3FailReason, M3Shield, M3Stats, Map3DInput } from './m3Types';
+import { Map3D, type Map3DStoryHandle } from './Map3D';
 import { NO_INSET, type Inset, type InsetRef } from './m3Inset';
 import type { WalkerCardAt } from './m3Walkers';
 
@@ -40,6 +40,15 @@ export interface StageHandle {
   /** r8 Part 1 — how far the host's controls cover the stage's edges (CSS px): flights fit the free part, the tower's buttons stay clear. */
   setInset(inset: Inset): void;
   spot(kind: 'place' | 'section' | 'home', id: string): { readonly x: number; readonly y: number } | null;
+  /**
+   * 2026-12-23 (STORY, C.6) — the story's camera and her (3D only: the person walks on the 3D map; the simple map glides to the tower):
+   * the camera down to her, one leg with her to a scene's tower (its ms), a tap ends what moves, where she stands, the camera now.
+   */
+  downTo(story: string): number;
+  lead(story: string | null, to: string | null): number;
+  skip(): void;
+  walkerSpot(story: string): { readonly x: number; readonly y: number } | null;
+  camera(): { readonly x: number; readonly y: number; readonly dist: number; readonly yaw: number; readonly tilt: number } | null;
 }
 
 export type StageProps = Omit<PillarsProps, 'palette' | 'light' | 'onLight' | 'paused' | 'over' | 'onFit' | 'insetRef'> & {
@@ -101,7 +110,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
   useEffect(() => { if (graphics.notice === 'slow') lastFallback.current = 'slow frames'; }, [graphics.notice]);
 
   const pillars = useRef<PillarsHandle | null>(null);
-  const m3 = useRef<Map3DHandle | null>(null);
+  const m3 = useRef<Map3DStoryHandle | null>(null);
   const lastBox = useRef<Box | null>(null);
   const insetRef = useRef<Inset>(NO_INSET) as InsetRef;
   const cut2d = useRef<SharedCam | null>(null);
@@ -191,7 +200,17 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
       for (let i = 0; i + 1 < lane.points.length; i += 2) { x0 = Math.min(x0, lane.points[i]!); x1 = Math.max(x1, lane.points[i]!); y0 = Math.min(y0, lane.points[i + 1]!); y1 = Math.max(y1, lane.points[i + 1]!); }
       m3.current?.flyTo([x0 - 80, y0 - 80, x1 + 80, y1 + 80]);
     },
-    spot: (kind, id) => (readyRef.current ? m3.current?.spot(kind, id) ?? null : pillars.current?.spot(kind, id) ?? null)
+    spot: (kind, id) => (readyRef.current ? m3.current?.spot(kind, id) ?? null : pillars.current?.spot(kind, id) ?? null),
+    /* 2026-12-23 (STORY) — on the 3D map she leads; on the simple map the camera glides to the scene's tower (no person there). */
+    downTo: (story) => (readyRef.current ? m3.current?.downTo(story) ?? 0 : 0),
+    lead: (story, to) => {
+      if (readyRef.current && m3.current !== null) return m3.current.lead(story, to);
+      if (to !== null) pillars.current?.glide('place', to);
+      return 0;
+    },
+    skip: () => { m3.current?.skip(); },
+    walkerSpot: (story) => (readyRef.current ? m3.current?.walkerSpot(story) ?? null : null),
+    camera: () => (readyRef.current ? m3.current?.camera() ?? null : null)
   }), [p.scene]);
   const fitBoth = useCallback(() => { pillars.current?.fit(); m3.current?.fit(); }, []);
 
@@ -234,7 +253,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
 
   const towerActions = p.towerActions ?? null;
   const towerNode = useMemo(() => (towerActions === null ? null : { place: towerActions.place, node: <TowerButtons buttons={towerActions.buttons} /> }), [towerActions]);
-  const m3Ref = useCallback((h: Map3DHandle | null) => { if (h !== null) mounts.current += 1; m3.current = h; }, []);
+  const m3Ref = useCallback((h: Map3DStoryHandle | null) => { if (h !== null) mounts.current += 1; m3.current = h; }, []);
   const startCut = mounts.current > 0 ? cut2d.current : null;
 
   const over = (

@@ -90,7 +90,8 @@ public static partial class Chat
         if (actor is null) return;
 
         var topics = new List<object>();
-        await using (var cmd = new SqlCommand("""
+        Guid? account = actor.Seat ? null : actor.Principal;
+        await using (var cmd = new SqlCommand($"""
             SELECT t.id, t.title_sealed, t.epoch, t.created_at, t.closed_at, t.last_message_at,
                    t.created_by_role_id, t.created_by_access_id,
                    (SELECT COUNT(*) FROM app.chat_message m WHERE m.topic_id = t.id AND m.deleted_at IS NULL AND m.schedule_state = N'sent'),
@@ -98,10 +99,17 @@ public static partial class Chat
                    (SELECT COUNT(*) FROM app.calendar_item i WHERE i.topic_id = t.id)
             FROM app.topic t
             WHERE t.chat_id = @chat
+              {(account is null ? "" : """
+              /* §14.3 — Themen von vor dem eigenen Löschen, in denen seither nichts kam, sieht dieses Konto nicht mehr. */
+              AND NOT EXISTS (SELECT 1 FROM app.chat_hidden h
+                               WHERE h.chat_id = t.chat_id AND h.account_id = @account AND t.created_at <= h.hidden_at
+                                 AND (t.last_message_at IS NULL OR t.last_message_at <= h.hidden_at))
+              """)}
             ORDER BY CASE WHEN t.closed_at IS NULL THEN 0 ELSE 1 END, COALESCE(t.last_message_at, t.created_at) DESC;
             """, connection))
         {
             cmd.Parameters.AddWithValue("@chat", id);
+            if (account is not null) cmd.Parameters.AddWithValue("@account", account.Value);
             await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
             while (await reader.ReadAsync(ctx.RequestAborted))
             {

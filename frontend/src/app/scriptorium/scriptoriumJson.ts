@@ -30,6 +30,7 @@ import { ids, itemsOf, slug, str, WRITING_KINDS, type LibEntry, type Lookup } fr
 import { CORE_KEYS, TEXT_TYPE_FIELD_TYPES, typeFieldsOf, type TypeField } from './textTypes';
 import { isObject } from '../core/jsonKit';
 import { sermonExample } from './sermons/formatExample';
+import { archiveFormatGuide } from './sermons/archiveFormat';
 import { markProposals, mergeProposals } from './sermons/proposals';
 import { mergeBoard } from './sermons/boardData';
 import { sermonDocProblems } from './sermons/docCheck';
@@ -570,5 +571,5 @@ export function scriptoriumDescription(): string {
     format: SCRIPTORIUM_FORMAT, version: SCRIPTORIUM_VERSION, library: LIBRARY_FORMAT, kinds: kindsDoc(WRITING_KINDS),
     types: TEXT_TYPE_FIELD_TYPES.join(', '), coreKeys: [...CORE_KEYS.keys()].join(', '),
     example: JSON.stringify(textWithType(), null, 2), markup: markupDoc(), bible: bibleDoc()
-  }) + `\n\n${t('sermons.format.guide', { example: JSON.stringify(sermonExample(), null, 2) })}`;
+  }) + `\n\n${t('sermons.format.guide', { example: JSON.stringify(sermonExample(), null, 2) })}` + `\n\n${archiveFormatGuide()}`;
 }

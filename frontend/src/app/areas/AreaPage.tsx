@@ -568,7 +568,8 @@ function AreaChat({ area, ring, busy, onAct }: {
 
   useEffect(() => {
     let alive = true;
-    void loadChats()
+    /* Auch eine für mich gelöschte Rozmowa zu zweit: der Bereich hat sie trotzdem (sonst böte er „Rozmowa beginnen" an, und das scheitert). */
+    void loadChats('service', true)
       .then((found) => { if (alive) setChats(found.chats.filter((c) => c.areaId === area.areaId)); })
       .catch(() => { if (alive) setChats([]); });
     return () => { alive = false; };

@@ -24,9 +24,11 @@
  *   - one registry of groups over several objects: the same name, colour and letter in the text and on the board; renamed, recoloured
  *     and removed from the frame, each one entry of undo (G4, G5)
  *   - the real calculator (package CALC): its button in the task line and beside a number the bench asks; its dock covers nothing of
- *     the frame, the object keeps `objectMinCalc`; its result goes into the field and is set by the runner (R1)
+ *     the frame and takes at most half; while it is open the asked number is its answer slot, the ask's row and the toolbox wait, and
+ *     the object keeps `objectMinCalc` (a third) of the WHOLE height at 390×844 and 360×740; its result is set by the runner (R1)
+ *   - the check leaves nothing open behind it: it ends by itself, 0 when everything passed, 1 otherwise
  *
- * SHOTS=<dir> writes the pictures (Polish, 390×844, 844×390, 1280×800, 360×740). No browser: FAIL, unless NO_BROWSER=1 (SKIP).
+ * SHOTS=<dir> writes the pictures (Polish, 390×844, 844×390, 1280×800, 360×740; the calculator open at 390×844 and 360×740). No browser: FAIL, unless NO_BROWSER=1 (SKIP).
  */
 import { createRequire } from 'node:module';
 import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -106,6 +108,19 @@ if (findBrowser() === null) {
   if (process.env.NO_BROWSER === '1') { console.log('SKIP app-bench-frame-check: no browser found (NO_BROWSER=1)'); process.exit(0); }
   console.error('FAIL app-bench-frame-check: no Edge/Chrome found (BROWSER_EXE), or NO_BROWSER=1 to skip.');
   process.exit(1);
+}
+
+/*
+ * What kept node running after the last check: the store bundled in part 3 pulls in `core/session.ts`, which makes this process a
+ * key giver on import (`keyring.serve` opens a `BroadcastChannel`, and an open channel keeps node alive). Every channel made in this
+ * process is kept here and closed at the end, on failure too; whatever else stays open is named as a failure (part 4).
+ */
+const channels = [];
+const RealChannel = globalThis.BroadcastChannel;
+if (RealChannel !== undefined) {
+  globalThis.BroadcastChannel = class KeptChannel extends RealChannel {
+    constructor(name) { super(name); channels.push(this); }
+  };
 }
 
 const work = mkdtempSync(join(tmpdir(), 'bench-frame-'));
@@ -647,49 +662,79 @@ try {
     ok(r.links.join() === 'seam:text>text' && r.given.join() === '1,1,1', `S6 the links and the answer's bench part: groups, members, links (${r.links}, ${r.given})`);
   }
 
-  /* ---- R1: the real calculator beside a number the bench asks; its dock covers nothing of the frame ---- */
-  await open({ lang: 'pl', kit: 'program' }, [390, 844]);
-  {
+  /* ---- R1: the real calculator for a number the bench asks. While it is open, the asked number is its answer slot (the ask's own
+   *      row waits), the toolbox waits, and on a phone the object keeps a third of the WHOLE height (order §10.4; WB-FRAME-25). Opened
+   *      from the ask's own button at 390×844 and from the task line's while the ask stands at 360×740. ---- */
+  for (const [size, from] of [[[390, 844], 'ask'], [[360, 740], 'line']]) {
+    await open({ lang: 'pl', kit: 'program' }, size);
+    const tag = size.join('×');
     const r = await ev(`const p = window.__objects[0]; await p.settled();
       const out = {};
       out.lineCalc = !!h.q('[data-bn-calc-slot] [data-calc-open]');
       const s2 = () => p.state().lines.find((l) => l.id === 'l2').v.s;
-      out.start = s2();
       B().onAsk({ object: 'program', at: { line: 'l2' } }, { id: 'place:s', label: 'Sekundy', icon: 'clock', on: [], with: null, when: null, why: '', keep: false, say: '', kit: '',
         ask: [{ name: 'v', label: 'Sekundy', number: true, unit: 's', min: 0, max: 600, step: 0.5, value: s2() }], do: [{ set: { 'a.s': 'v' } }] });
       await h.frame();
-      const btn = h.q('[data-bn-ask] [data-calc-open]');
-      out.askCalc = !!btn;
+      out.askCalc = !!h.q('[data-bn-ask] [data-calc-open]');
       const field = h.q('[data-bn-number]');
       out.field = field ? field.dataset.field || '' : '';
+      out.askText = field ? field.value : '';
+      out.boxBefore = h.vis(h.q('.bn-box'));
+      const btn = h.q(${JSON.stringify(from === 'ask' ? '[data-bn-ask] [data-calc-open]' : '[data-bn-calc-slot] [data-calc-open]')});
       if (btn) await h.click(btn);
       await h.frame(); await h.frame();
       const dock = h.q('[data-calc-dock]');
       out.dock = !!dock && h.vis(dock);
       const dr = dock ? dock.getBoundingClientRect() : null;
-      const ask = h.q('[data-bn-ask]') ? h.q('[data-bn-ask]').getBoundingClientRect() : null;
       const x = h.m();
       out.docked = h.q('.bn').classList.contains('is-docked');
-      out.askAbove = dr !== null && ask !== null && ask.bottom <= dr.top + 1;
-      out.share = dr !== null ? x.work.h / Math.max(1, Math.min(x.root.b, dr.top) - x.root.y) : 0;
+      const slot = h.q('.calc-answer-row [data-calc-answer]');
+      out.slot = slot ? slot.value : null;
+      out.slotName = h.q('.calc-answer-row .calc-q') ? h.q('.calc-answer-row .calc-q').textContent : '';
+      out.active = window.__calcHub.view().active?.id ?? '';
+      out.askShown = h.vis(h.q('[data-bn-ask]'));
+      out.boxShown = h.vis(h.q('.bn-box'));
+      out.full = [x.root.h, window.innerHeight];
+      out.share = x.work.h / Math.max(1, x.root.h);
+      out.dockShare = dr !== null ? dr.height / Math.max(1, window.innerHeight) : 1;
+      out.workAbove = dr !== null && x.work.b <= dr.top + 1;
+      out.lineAbove = dr !== null && (x.line === null || x.line.b <= dr.top + 1);
       out.min = B().kits.defaults.objectMinCalc;
-      out.boxAbove = dr !== null && (!h.vis(h.q('.bn-box')) || h.R(h.q('.bn-box')).b <= dr.top + 1);
       return out;`);
-    await shot('pl-390x844-calc');
-    const r2 = await ev(`const p = window.__objects[0]; const s2 = () => p.state().lines.find((l) => l.id === 'l2').v.s;
-      const field = h.q('[data-bn-number]');
-      window.__calcHub.intoField(field.dataset.field, { value: 7.5 }); await h.frame();
-      const text = h.q('[data-bn-number]').value;
-      await h.click('[data-bn-number-ok]');
-      const after = s2(); const canUndo = B().canUndo;
-      window.__calcHub.close(); await h.frame(); await h.frame();
-      return { text, after, canUndo, undocked: !h.q('.bn').classList.contains('is-docked') };`);
-    ok(r.lineCalc, 'R1 the calculator\'s button stands in the task line');
-    ok(r.askCalc && r.field !== '', 'R1 a number the bench asks has the calculator beside it (useCalcField)');
-    ok(r.dock && r.docked && r.askAbove && r.boxAbove, `R1 the dock opens from the bottom and covers nothing of the frame (field above: ${r.askAbove}, toolbox above: ${r.boxAbove})`);
-    ok(r.share >= r.min - 0.005, `F3 with the calculator open the object keeps ${(r.share * 100).toFixed(1)} % of what is seen (≥ ${(r.min * 100).toFixed(1)} %)`);
-    ok(r2.text === '7,5' && r2.after === 7.5 && r2.canUndo, `R1 the calculator's result goes into the field and is set by the runner ("${r2.text}" → ${r2.after})`);
-    ok(r2.undocked, 'R1 the frame takes its height back when the calculator closes');
+    await shot(`pl-${size.join('x')}-calc`);
+    ok(r.lineCalc, `R1 ${tag}: the calculator's button stands in the task line`);
+    ok(r.askCalc && r.field !== '', `R1 ${tag}: a number the bench asks has the calculator beside it (useCalcField)`);
+    ok(r.dock && r.docked && r.workAbove && r.lineAbove, `R1 ${tag}: the dock opens from the bottom and covers nothing of the frame (object above: ${r.workAbove}, task line above: ${r.lineAbove})`);
+    ok(r.dockShare <= 0.5 + 0.005, `R1 ${tag}: the calculator takes at most half of the height (${(r.dockShare * 100).toFixed(1)} %)`);
+    ok(r.active === r.field && r.slot === r.askText && r.slotName === 'Sekundy', `R1 ${tag}: opened from the ${from === 'ask' ? 'ask' : 'task line'}, the asked number is the dock's answer slot ("${r.slotName}" "${r.slot}")`);
+    ok(r.boxBefore && !r.boxShown && !r.askShown, `R1 ${tag}: while it is open the toolbox and the ask's own row wait (toolbox ${r.boxShown}, ask row ${r.askShown})`);
+    ok(Math.abs(r.full[0] - r.full[1]) <= 1 && r.share >= r.min - 0.005, `F3 ${tag}: with the calculator open the object keeps ${(r.share * 100).toFixed(1)} % of the whole height ${r.full[0]} px (≥ ${(r.min * 100).toFixed(1)} %)`);
+    if (from === 'ask') {
+      const r2 = await ev(`const p = window.__objects[0]; const s2 = () => p.state().lines.find((l) => l.id === 'l2').v.s;
+        const field = h.q('[data-bn-number]');
+        window.__calcHub.intoField(field.dataset.field, { value: 7.5 }); await h.frame();
+        const slot = h.q('.calc-answer-row [data-calc-answer]');
+        const text = slot ? slot.value : null;
+        const act = h.q('.calc-answer-row .calc-check');
+        const word = act ? act.textContent : '';
+        if (act) await h.click(act);
+        const after = s2(); const canUndo = B().canUndo; const askGone = B().asking === null;
+        window.__calcHub.close(); await h.frame(); await h.frame();
+        return { text, word, after, canUndo, askGone, undocked: !h.q('.bn').classList.contains('is-docked'), boxBack: h.vis(h.q('.bn-box')) };`);
+      ok(r2.text === '7,5' && r2.after === 7.5 && r2.canUndo && r2.askGone, `R1 ${tag}: the calculator's result is set by the dock's own action, through the runner ("${r2.text}" → ${r2.after})`);
+      ok(r2.undocked && r2.boxBack, `R1 ${tag}: the frame takes its height and its toolbox back when the calculator closes`);
+      /* the dock's action says what the ask's row says once package CALC lets a field name it (`submitLabel`); a note until then */
+      const want = 'Ustaw';
+      if (r2.word.trim() !== want) console.log(`  NOTE R1 the dock's action for a bench value says "${r2.word.trim()}", the ask's row "${want}" (NEED CALC: submitLabel)`);
+      else ok(true, `R1 ${tag}: the dock's action says "${want}", as the ask's row`);
+    } else {
+      const r2 = await ev(`window.__calcHub.close(); await h.frame(); await h.frame();
+        const out = { undocked: !h.q('.bn').classList.contains('is-docked'), askBack: h.vis(h.q('[data-bn-ask]')) && h.vis(h.q('[data-bn-number]')), boxBack: h.vis(h.q('.bn-box')) };
+        B().back(); await h.frame();
+        out.closed = B().asking === null;
+        return out;`);
+      ok(r2.undocked && r2.askBack && r2.boxBack && r2.closed, `R1 ${tag}: closed, the calculator gives the ask its row back and the toolbox comes back`);
+    }
   }
 
   /* ---- 3. the stored state (benchStore.tsx) in node, bundled ---- */
@@ -728,11 +773,23 @@ try {
   console.log('  CRASH', e?.stack ?? e);
 } finally {
   if (browser !== null) await browser.close().catch(() => {});
+  for (const channel of channels.splice(0)) { try { channel.close(); } catch { /* closed */ } }
+  if (RealChannel !== undefined) globalThis.BroadcastChannel = RealChannel;
   try { rmSync(work, { recursive: true, force: true }); } catch { /* temp */ }
 }
 
-if (fails.length > 0) {
-  console.error(`app-bench-frame-check: ${fails.length} failed, ${passed} passed`);
-  process.exit(1);
+/* -- 4. nothing stays open: the process ends by itself, 0 when everything passed, 1 otherwise ----------------------------------- */
+{
+  const stdio = new Set([process.stdin, process.stdout, process.stderr]);
+  const handles = process._getActiveHandles().filter((one) => !stdio.has(one)).map((one) => one?.constructor?.name ?? typeof one);
+  const timers = process.getActiveResourcesInfo().filter((one) => one === 'Timeout' || one === 'Immediate');
+  const left = [...handles, ...timers];
+  ok(left.length === 0, `the check leaves nothing open behind it (${left.length === 0 ? 'nothing' : left.join(', ')})`);
 }
-console.log(`app-bench-frame-check: ${passed} passed`);
+
+const code = fails.length > 0 ? 1 : 0;
+if (code === 1) console.error(`app-bench-frame-check: ${fails.length} failed, ${passed} passed`);
+else console.log(`app-bench-frame-check: ${passed} passed`);
+process.exitCode = code;
+/* Ends by itself when nothing is open; should something new be left open (named above as a failure), it ends anyway. */
+setTimeout(() => process.exit(code), 3000).unref();

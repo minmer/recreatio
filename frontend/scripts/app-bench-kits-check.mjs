@@ -16,6 +16,9 @@
  *      replayed on the laboratory question that uses it (broken → named, harmless → still solves, unchanged → not replayed)
  *  11. what is offered is kit data: a text bench without the text model's defaults; renew for a scene kind that can be damaged; a
  *      value the box offers as a tool stepping through the box's values
+ *  12. V10 in the dialog: the samples of a laboratory question that comes in, replayed through the grader — a mismatch, a solution
+ *      short of the full score and an unknown constraint are named, a target without a nearly right sample is advice
+ *  13. the calculator's one line is ADVICE in the import check (never a warning, never blocking), with its own group and level
  *
  *   node scripts/app-bench-kits-check.mjs
  */
@@ -43,8 +46,11 @@ export { mergeKits } from '${app}pages/motion/scene/kits';
 export { kitDiff } from '${app}pages/motion/scene/kitDiff';
 export { takeKits, benchKitProblems } from '${app}importCheck/benchKitCheck';
 export { checkImport } from '${app}importCheck/registry';
-export { registerMakers, reviewKits } from '${app}cogita/kitReview';
+export { registerMakers, reviewKits, reviewWanted } from '${app}cogita/kitReview';
 export { TEXT_OPTIONS_DEFAULT } from '${app}pages/motion/text/textModel';
+export { checkKnowledge } from '${app}importCheck/knowledge';
+export { finishCheck } from '${app}importCheck/check';
+export { t } from '${app}core/i18n';
 `);
 await build({
   entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', nodePaths: [join(process.cwd(), 'node_modules')],
@@ -319,7 +325,7 @@ try {
     const trialled = { ref: 'trialled', kind: 'tools', extend: 'bench-base', tools: [], trials: [
       { name: 'two groups', on: 'text', do: [{ tool: 'bench-base#markIn', new: 'who' }, { tool: 'bench-base#markIn', new: 'who' }], expect: 'len(groups()) == 2', undo: true }
     ] };
-    const review = (elNow) => m.reviewKits(lib, { docs: [
+    const review = (elNow) => m.reviewKits(lib, { entities: [], docs: [
       { kind: 'kit', id: 'k-el', data: elNow, isNew: false },
       { kind: 'kit', id: 'k-lab', data: labDoc, isNew: true },
       { kind: 'kit', id: 'k-tr', data: trialled, isNew: true },
@@ -380,6 +386,70 @@ try {
     assert.deepEqual([world.tools.get('bench-scene#value.resistor.R').ask[0].min, world.tools.get('bench-scene#value.resistor.R').ask[0].max], [1000, 2200]);
     assert.deepEqual(codes(sk).filter((c) => c === 'badTemplate' || c === 'unknownTool'), []);
     ok('what is offered is kit data: a text bench without the text model\'s defaults (the world\'s own kit first); a scene kind that can be damaged is renewed; a value of the box steps through the box');
+  }
+
+  /* -- 12. V10 in the dialog: the samples of a laboratory question that comes in, replayed through the grader ---------------- */
+  {
+    /* a neutral text written for this check: the smith (three places) and the farmer (two) */
+    const verses = [
+      { loc: 'S 1', text: 'The smith opened the forge at dawn.' },
+      { loc: 'S 2', text: 'A farmer brought his horse to the smith.' },
+      { loc: 'S 3', text: 'The smith shod the horse and the farmer paid.' }
+    ];
+    const targets = {
+      smith: { label: 'Smith', places: [{ id: 's1', text: 'tx', loc: 'S 1', words: [1, 2] }, { id: 's2', text: 'tx', loc: 'S 3', words: [1, 2] }, { id: 's3', text: 'tx', loc: 'S 2', words: [7, 8] }] },
+      farmer: { label: 'Farmer', places: [{ id: 'f1', text: 'tx', loc: 'S 2', words: [1, 2] }, { id: 'f2', text: 'tx', loc: 'S 3', words: [7, 8] }] }
+    };
+    const seg = (loc, words, cat) => ({ text: 'tx', loc, words, cat });
+    const all = [seg('S 1', [1, 2], 'sm'), seg('S 3', [1, 2], 'sm'), seg('S 2', [7, 8], 'sm'), seg('S 2', [1, 2], 'fa'), seg('S 3', [7, 8], 'fa')];
+    const half = [seg('S 1', [1, 2], 'sm')];
+    const task = (over = {}) => ({
+      kind: 'build', targets, goal: [{ id: 'groups', when: 'count(groups()) >= 2', label: 'Two groups' }],
+      check: [{ use: 'every-place', params: { of: 'smith' }, points: 2, id: 'smith' }, { use: 'every-place', params: { of: 'farmer' }, points: 2, id: 'farmer' }],
+      solved: { text: { segments: all } },
+      samples: [{ name: 'exact', text: { segments: all }, expect: { smith: 'right', farmer: 'right' } }, { name: 'half', text: { segments: half }, expect: { smith: 'close', farmer: 'not yet' } }],
+      ...over
+    });
+    const question = (sceneTask) => ({
+      id: 'q-forge', kinds: ['question'], isNew: true,
+      data: { form: 'interactive', prompt: 'Who works at the forge?', drawing: { size: [360, 640], elements: [{ type: 'world' }], world: { texts: [{ id: 'tx', loc: 'S 1-3', label: 'The forge (test)', verses }] } }, sceneTask }
+    });
+    const lib = { docs: () => [], entities: () => [], namedGraphic: () => null, kit: () => null };
+    const review = (q) => m.reviewKits(lib, { docs: [], entities: [q] });
+    assert.equal(m.reviewWanted({ docs: [], entities: [question(task())] }), true, 'a question judged line by line is reviewed');
+    const plain = review(question(task()));
+    assert.deepEqual(plain.samples.map((x) => [x.lab, x.count, x.fails]), [['Who works at the forge?', 2, []]], JSON.stringify(plain.samples));
+    assert.deepEqual(plain.samples[0].advice, [m.t('benchVerdict.samples.noNearSample', { name: 'farmer', detail: '' })], 'a target without a nearly right sample is advice');
+    const wrong = review(question(task({ samples: [{ name: 'half', text: { segments: half }, expect: { smith: 'right' } }] })));
+    assert.ok(wrong.samples[0].fails.includes(m.t('benchVerdict.samples.mismatch', { name: 'half', detail: 'smith: right ≠ close' })), JSON.stringify(wrong.samples));
+    const short = review(question(task({ solved: { text: { segments: half } } })));
+    const shortHead = m.t('benchVerdict.samples.solvedNotFull', { name: 'solved', detail: '' }).split('(')[0].trim();
+    assert.ok(short.samples[0].fails.some((f) => f.startsWith(shortHead)), JSON.stringify(short.samples));
+    const unknown = review(question(task({ check: [{ use: 'nowhere#at-all' }] })));
+    assert.ok(unknown.samples[0].fails.includes(m.t('benchKits.dialog.checkUnknown', { name: 'nowhere#at-all' })), JSON.stringify(unknown.samples));
+    /* an old question (not judged line by line) has no samples to replay: the dialog leaves it alone */
+    const old = question({ kind: 'point', answer: ['r1'] });
+    assert.equal(m.reviewWanted({ docs: [], entities: [old] }), false);
+    assert.deepEqual(review(old).samples, []);
+    ok('V10 in the dialog: the samples of a question that comes in are replayed — a mismatch, a solution short of the full score and an unknown constraint are named; a target without a nearly right sample is advice');
+  }
+
+  /* -- 13. the calculator's one line is advice: never a warning, never blocking ----------------------------------------------- */
+  {
+    const q = (i, data) => ({ kind: 'question', ref: `@kits-advice/q${i}`, data: { prompt: `Question ${i}`, ...data } });
+    const doc = { format: 'recreatio.cogita.course', version: 1, entities: [q(1, { form: 'number', answers: ['12'] }), q(2, { form: 'number', answers: ['3'] })] };
+    const line = m.t('calculator.check.unsaid', { count: 2 });
+    const raw = await m.checkKnowledge(doc);
+    assert.deepEqual(raw.advice, [line], JSON.stringify(raw));
+    assert.equal((raw.warnings ?? []).includes(line), false, 'never a warning');
+    const done = await m.checkImport('knowledge-base', doc, {});
+    assert.deepEqual(done.groups.filter((g) => g.level === 'advice').map((g) => g.text), [line]);
+    assert.equal(done.messages.some((x) => x.level === 'warning' && x.text === line), false);
+    const said = await m.checkKnowledge({ ...doc, entities: doc.entities.map((e) => ({ ...e, data: { ...e.data, calculator: true } })) });
+    assert.equal(said.advice, undefined, 'a question that says it: no advice');
+    const f = m.finishCheck('x', { warnings: ['w'], advice: ['a', 'a'] });
+    assert.deepEqual([f.ok, f.groups.map((g) => [g.level, g.count])], [true, [['warning', 1], ['advice', 2]]]);
+    ok('the calculator\'s one line is advice in the import check: its own level and group, never a warning, never blocking; gone where the question says it');
   }
 
   console.log(`\napp-bench-kits-check: ${passed} passed`);

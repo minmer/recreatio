@@ -55,7 +55,9 @@
     "blocks": "lista bloków (niżej: „Komentarz”)",
     "fields": "lista pól — jak pola rodzaju w Wiedzy",
     "media": "plik wgrany w aplikacji: { \"file\": identyfikator pliku, \"type\": \"audio\" | \"image\" | \"video\" | \"document\", \"name\", \"mime\" } — taki, jaki daje eksport; nowych plików JSON nie wgrywa",
-    "tags": "lista słów (tagów)"
+    "tags": "lista słów (tagów)",
+    "object": "jeden obiekt o polach:",
+    "json": "dowolny JSON (zob. opis pola)"
   },
   "kindsDoc": {
     "example": "Przykład:",

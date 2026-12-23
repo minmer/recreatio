@@ -64,6 +64,9 @@ public static partial class Chat
             /* Welche meiner Rollen hier schreiben duerfen — die Oberflaeche bietet nur sie an. */
             writers = (await HoldingAsync(connection, mine, chat.AreaId, SpeakersOf(chat), ctx.RequestAborted)).Select(Ids.ToText),
             certifiers = (await HoldingAsync(connection, mine, chat.AreaId, ["admin", "certify"], ctx.RequestAborted)).Select(Ids.ToText),
+
+            /* 2026-12-23 (§14.3 A8) — wer moderiert (nur admin; zu zweit niemand): danach richtet die Oberfläche Löschen, Zasady, Anheften. */
+            moderators = chat.Kind == "direct" ? [] : (await HoldingAsync(connection, mine, chat.AreaId, Moderators, ctx.RequestAborted)).Select(Ids.ToText),
             members = members.TryGetValue(chat.AreaId, out var m) ? m : [],
             names = names.TryGetValue(chat.AreaId, out var n) ? n : [],
 
@@ -168,7 +171,8 @@ public static partial class Chat
         await ctx.Response.WriteAsJsonAsync(new
         {
             chatId = Ids.ToText(id),
-            messages = await ReadMessagesAsync(connection, id, before, after, limit, ctx.RequestAborted, changed, beforeId, afterId, topic),
+            messages = await ReadMessagesAsync(connection, id, before, after, limit, ctx.RequestAborted, changed, beforeId, afterId, topic,
+                hiddenFor: seen.Value.Account),
             asOf = now
         });
     }
@@ -179,7 +183,7 @@ public static partial class Chat
     /// </summary>
     private static async Task<List<object>> ReadMessagesAsync(
         SqlConnection connection, Guid id, string? before, string? after, int? limit, CancellationToken ct,
-        string? changed = null, Guid? beforeId = null, Guid? afterId = null, Guid? topic = null)
+        string? changed = null, Guid? beforeId = null, Guid? afterId = null, Guid? topic = null, Guid? hiddenFor = null)
     {
         var take = Math.Clamp(limit ?? 60, 1, 200);
         var hasBefore = DateTimeOffset.TryParse(before, out var b);
@@ -206,10 +210,13 @@ public static partial class Chat
               {(hasBefore ? "AND (created_at < @before OR (created_at = @before AND id < @beforeId))" : "")}
               {(hasAfter ? "AND (created_at > @after OR (created_at = @after AND id > @afterId))" : "")}
               {(hasChanged ? "AND changed_at > @changed" : "")}
+              {(hiddenFor is null ? "" : "AND " + ChatHidden.MessageShown("chat_message", "@hiddenFor"))}
             ORDER BY created_at {(hasAfter || hasChanged ? "ASC" : "DESC")}, id {(hasAfter || hasChanged ? "ASC" : "DESC")};
             """, connection))
         {
             cmd.Parameters.AddWithValue("@chat", id);
+            /* §14.3 — was vor dem eigenen Löschen stand, bekommt dieses Konto nicht mehr (auch kein Browser von vorher). */
+            if (hiddenFor is not null) cmd.Parameters.AddWithValue("@hiddenFor", hiddenFor.Value);
             if (hasBefore) { cmd.Parameters.AddWithValue("@before", b); cmd.Parameters.AddWithValue("@beforeId", (object?)beforeId ?? DBNull.Value); }
             if (hasAfter) { cmd.Parameters.AddWithValue("@after", a); cmd.Parameters.AddWithValue("@afterId", (object?)afterId ?? DBNull.Value); }
             if (hasChanged) cmd.Parameters.AddWithValue("@changed", c);
@@ -668,7 +675,7 @@ public static partial class Chat
          */
         Guid? by = own
             ? author
-            : (await HoldingAsync(connection, mine, chat.AreaId, ["admin", "certify"], ctx.RequestAborted)).FirstOrDefault();
+            : (await HoldingAsync(connection, mine, chat.AreaId, Moderators, ctx.RequestAborted)).FirstOrDefault();
 
         await using var drop = new SqlCommand("""
             UPDATE app.chat_message

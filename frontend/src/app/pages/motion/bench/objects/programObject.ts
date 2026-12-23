@@ -4,12 +4,15 @@
  *
  * <code>
  *   insert   a statement of the stock (`choose: "stock"`) after the chosen line (an opening one brings its `end` along)
- *   set      a value of a place of a line: `{ "set": { "a.s": "s" } }`
+ *   set      a value of a place of a line: `{ "set": { "a.s": "s" } }` (a choice, a number, an id, or an expression: `"a.s + 0.5"`)
  *   move     a line up or down (`to`: -1 / 1, "up" / "down", or a line it goes before)
  *   remove   lines (a line address with `group`: only that mark)
  *   mark     lines into a group of the bench · write  a note on a line · connect  two lines (a link of a kind)
  *   run      start / pause / step / reset — the playback of the last fresh run, the working line marked
  *   find     lines whose words contain the query
+ *
+ * A value place of a line is asked by the bench (`onAsk`: its one ask row, the kits' runner, one entry of undo); `valuesAt` gives a
+ * line's values to a tool's expressions (`value: "a.s"`), `running` says whether the playback goes on (run/pause in the header).
  * </code>
  *
  * After every change the program runs FRESH (in the worker, `programClient.ts`) and the goal lines are judged over that run
@@ -17,11 +20,11 @@
  */
 
 import { appLang, t as tr } from '../../../../core/i18n';
-import type { Address, BenchMember, BenchObject, BenchView, ObjectViewProps, Step, StepName } from '../benchTypes';
+import type { Address, Ask, BenchMember, BenchObject, BenchView, ObjectViewProps, Step, StepName, ToolSpec } from '../benchTypes';
 import type { ComponentType } from 'react';
-import { makeRecord, type Val } from '../../expr';
+import { compile, isExprError, makeRecord, newEnv, type Val } from '../../expr';
 import {
-  lineText, newLine, piecesOf, readProgramKits, readProgramSpec, readProgramState, shapeOf, statementsFrom, MAX_LINES,
+  choicesOf, lineText, newLine, numberLimits, piecesOf, readProgramKits, readProgramSpec, readProgramState, shapeOf, statementsFrom, MAX_LINES,
   type LineShape, type ProgramCondition, type ProgramGoal, type ProgramLine, type ProgramSpec, type ProgramState, type ProgramTarget, type Statement
 } from '../../program/programModel';
 import { makeHost, traceAt, type RunInput, type RunReport, type TraceEntry } from '../../program/programRun';
@@ -63,6 +66,10 @@ export interface ProgramBenchObject extends BenchObject {
   /** The run of the state as it is now (waits for it). */
   settled(): Promise<RunReport>;
   playback(): Playback;
+  /** Does the playback go on now (it stops by itself at the end of the run)? */
+  running(): boolean;
+  /** The choice of one value place of a line as a tool the bench asks (`onAsk`): chips, or a number starting at `a.<place>`. */
+  placeTool(line: string, place: string): ToolSpec | null;
   /** The goal lines judged by the fresh run (the task's, else the spec's). */
   goals(): readonly ProgramGoal[];
   setGoals(goals: readonly ProgramGoal[]): void;
@@ -185,14 +192,64 @@ export function makeProgramObject(options: ProgramObjectOptions): ProgramBenchOb
     return null;
   };
 
-  /** A value put into a place: a target change resets a named value that the new target does not have. */
-  const setPlace = (line: ProgramLine, place: string, value: number | string): ProgramLine => {
+  /** The values of a line as a tool's expressions read them (`a.s`, `a.target`): the values of its places. */
+  const valuesOf = (line: ProgramLine): Record<string, number | string> => {
+    const out: Record<string, number | string> = {};
+    for (const [k, v] of Object.entries(line.v)) if (typeof v === 'number' || typeof v === 'string') out[k] = v;
+    return out;
+  };
+
+  /**
+   * A value of a `set` (an expression of the alphabet, `benchTypes.ts`): a name of the tool (a choice) → its value; a number; a bare
+   * word that names nothing (an id: `cars.light`, a condition) → itself; else the expression over the choices and `a` (the line's
+   * values: `"a.s + 0.5"`). `null`: no value (a list of places).
+   */
+  const valueOf = (names: Readonly<Record<string, readonly Address[] | number | string>>, source: string, line: ProgramLine): number | string | null => {
+    const named = names[source];
+    if (typeof named === 'number' || typeof named === 'string') return named;
+    if (named !== undefined) return null;
+    const s = source.trim();
+    if (s === '') return null;
+    const n = Number(s);
+    if (Number.isFinite(n)) return n;
+    const head = /^[A-Za-z_]\w*/.exec(s)?.[0] ?? '';
+    if (/^[A-Za-z_][\w.]*$/.test(s) && head !== 'a' && names[head] === undefined) return s;
+    const e = compile(s, { lists: true, known: () => true });
+    if (isExprError(e)) return s;
+    const env = newEnv();
+    for (const [k, v] of Object.entries(names)) {
+      if (typeof v === 'number') env[k] = v;
+      /* a choice comes as text ("2.5"): a number stays a number */
+      else if (typeof v === 'string') env[k] = v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : v;
+    }
+    env.a = makeRecord(valuesOf(line));
+    try {
+      const r = e.run(env);
+      if (typeof r === 'number') return Number.isFinite(r) ? r : null;
+      if (typeof r === 'string') return r === '' ? null : r;
+    } catch { /* no value */ }
+    return null;
+  };
+
+  /**
+   * A value put into a place: a number (also a choice written as text, "2,5") in the place's limits, a target, a condition or an entry
+   * of a written list that exists; a target change resets a named value that the new target does not have. `null`: not a value of
+   * this place.
+   */
+  const setPlace = (line: ProgramLine, place: string, value: number | string): ProgramLine | null => {
     const st = statements.get(line.st);
     const p = st?.places.find((x) => x.name === place);
-    if (st === undefined || p === undefined) return line;
+    if (st === undefined || p === undefined) return null;
     let v: number | string = value;
-    if (p.number && typeof v === 'string') { const n = Number(v.replace(',', '.')); if (!Number.isFinite(n)) return line; v = n; }
-    if (typeof v === 'number') { if (p.min !== null) v = Math.max(p.min, v); if (p.max !== null) v = Math.min(p.max, v); }
+    if ((p.number || p.choose === 'values') && typeof v === 'string') { const n = Number(v.trim().replace(',', '.')); if (v.trim() === '' || !Number.isFinite(n)) return null; v = n; }
+    if (p.choose === 'targets' && !targets.some((x) => x.id === v)) return null;
+    if (p.choose === 'conditions' && !spec.conditions.some((x) => x.id === v)) return null;
+    if (Array.isArray(p.choose) && !(p.choose as readonly { id: string }[]).some((x) => x.id === String(v))) return null;
+    if (typeof v === 'number') {
+      const lim = numberLimits(p, line, targets);
+      if (lim.min !== null) v = Math.max(lim.min, v);
+      if (lim.max !== null) v = Math.min(lim.max, v);
+    }
     const next: Record<string, number | string> = { ...line.v, [place]: v };
     if (p.choose === 'targets') {
       for (const q of st.places) {
@@ -201,6 +258,7 @@ export function makeProgramObject(options: ProgramObjectOptions): ProgramBenchOb
         if (target !== undefined && target.values.length > 0 && !target.values.some((x) => x.value === next[q.name])) next[q.name] = target.values[0]!.value;
       }
     }
+    if (Object.keys(next).length === Object.keys(line.v).length && Object.entries(next).every(([k, x]) => line.v[k] === x)) return line;
     return { ...line, v: next };
   };
 
@@ -224,19 +282,27 @@ export function makeProgramObject(options: ProgramObjectOptions): ProgramBenchOb
       return true;
     }
     if ('set' in step) {
+      /* `ok`: a value went into a place (also the value it had: an answer that changes nothing is no failure); `any`: something changed */
+      let ok = false;
       let any = false;
       let lines = [...state.lines];
       for (const [key, source] of Object.entries(step.set)) {
         const dot = key.indexOf('.');
         const who = dot < 0 ? 'a' : key.slice(0, dot);
         const place = dot < 0 ? key : key.slice(dot + 1);
-        const value = scalar(names, source);
-        if (value === null) continue;
         const ids = new Set(linesIn(names, who));
-        lines = lines.map((l) => { if (!ids.has(l.id)) return l; const n = setPlace(l, place, value); if (n !== l) any = true; return n; });
+        lines = lines.map((l) => {
+          if (!ids.has(l.id)) return l;
+          const value = valueOf(names, source, l);
+          const n = value === null ? null : setPlace(l, place, value);
+          if (n === null) return l;
+          ok = true;
+          if (n !== l) any = true;
+          return n;
+        });
       }
       if (any) changed({ ...state, lines });
-      return any;
+      return ok;
     }
     if ('move' in step) {
       const ids = linesIn(names, step.move);
@@ -338,6 +404,33 @@ export function makeProgramObject(options: ProgramObjectOptions): ProgramBenchOb
     id, name: options.name, steps: STEPS, runs: true, spec, statements, targets, conditions: spec.conditions,
     View: options.View ?? ProgramView,
     perform,
+    valuesAt(at) {
+      const l = lineOf(at);
+      const line = l === null || at.object !== id || typeof at.at.group === 'string' ? undefined : state.lines.find((x) => x.id === l);
+      return line === undefined ? {} : valuesOf(line);
+    },
+    running: () => playing,
+    placeTool(lineId, placeName) {
+      const line = state.lines.find((x) => x.id === lineId);
+      const st = line === undefined ? undefined : statements.get(line.st);
+      const p = st?.places.find((x) => x.name === placeName);
+      if (line === undefined || st === undefined || p === undefined) return null;
+      const choices = choicesOf(p, line, targets, spec.conditions);
+      const lim = numberLimits(p, line, targets);
+      const now = line.v[p.name];
+      /* the first value: the line's own, read by the kits' runner through `valuesAt` (`a.s`) */
+      const first = /^[A-Za-z_]\w*$/.test(p.name) ? `a.${p.name}` : typeof now === 'number' ? now : (lim.min ?? 0);
+      const ask: Ask = choices !== null
+        ? { name: 'v', label: p.label, choose: choices.map((c) => ({ id: String(c.id), label: c.label })) }
+        : {
+          name: 'v', label: p.label, number: true, value: first,
+          ...(lim.unit === '' ? {} : { unit: lim.unit }), ...(lim.min === null ? {} : { min: lim.min }), ...(lim.max === null ? {} : { max: lim.max }), ...(lim.step === null ? {} : { step: lim.step })
+        };
+      return {
+        id: `place:${p.name}`, label: p.label, icon: st.icon || 'edit', on: ['line'], with: null, when: null, why: '',
+        ask: [ask], do: [{ set: { [`a.${p.name}`]: 'v' } }], keep: false, say: '', kit: st.kit
+      };
+    },
     kindsAt(at) {
       const l = lineOf(at);
       const line = l === null ? undefined : state.lines.find((x) => x.id === l);

@@ -55,7 +55,9 @@
     "blocks": "list of blocks (below: “Comment”)",
     "fields": "list of fields — like the fields of a kind in Knowledge",
     "media": "a file uploaded in the app: { \"file\": the file's id, \"type\": \"audio\" | \"image\" | \"video\" | \"document\", \"name\", \"mime\" } — as the export gives it; JSON does not upload new files",
-    "tags": "a list of words (tags)"
+    "tags": "a list of words (tags)",
+    "object": "one object with the fields:",
+    "json": "free JSON (see the description of the field)"
   },
   "kindsDoc": {
     "example": "Example:",

@@ -20,8 +20,9 @@
  *  12. round 5: growth disc by disc, battle size, one-line hints (static render), legend rows, chain + the one way + helpers,
  *      relief per tower, ready towers, faint roads, route start signs;
  *  14. round 3 (2026-12-19): worlds without hub / look placed exactly as before (fingerprints), the default hub rule, a synthetic
- *      Chemia-like world (spec §6: 4 groups, 14 regions, 8 labs, a shared worksheet at Start, „Sowa z rysą" at its region's hub,
- *      a lab and a story spanning two parts at their group hub, clearings kept), hubs per level, docking lines, the colour roles
+ *      Chemia-like world (spec §6: 4 groups, 14 regions, 8 labs and a shared worksheet — since 2026-12-23 standing like towers in
+ *      the regions of their needs, never on a hub —, „Sowa z rysą" at its region's hub, a story spanning two parts at their group
+ *      hub, clearings kept), hubs per level, docking lines, the colour roles
  *      (contrast to the ground and between neighbouring roles — measured and reported).
  *
  *   node scripts/app-wm-map-check.mjs
@@ -421,12 +422,9 @@ const layerFor = (o) => V.regionLayerOf({
   regionName: (key) => SH.wrapName(isl.map.nodes.get(key).name ?? `Region ${key}`), sub: (x) => `${x.pct} %`, anchorName: (id) => id, look: looksOf, ready: o.ready ?? (() => false), ...(o.chain === true ? { needsOf: needs250, buildsOf: builds250, begun: () => false } : {}),
   layers: o.layers === false ? null : layers250, item: o.item ?? null, conquered: conq250, ...(o.today === undefined ? {} : { today: o.today })
 });
-/* Round 4: the top region holding most of an item's towers (where the view moves the focus when an item is opened). */
-const homeOf = (item) => {
-  const n = new Map();
-  for (const id of V.itemTowers(layers250, item)) { const r = isl.map.regionOf.get(id); if (r !== undefined) n.set(r, (n.get(r) ?? 0) + 1); }
-  return [...n.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0] ?? null;
-};
+/* Round 4: the top region holding most of an item's towers (where the view moves the focus when an item is opened) — the view's own
+   rule (`homeRegionOf`; 2026-12-23: a laboratory's is the top region it stands in). */
+const homeOf = (item) => V.homeRegionOf(isl.map, layers250, item);
 const leafNodes = leaves(isl.map);
 const bigLeaf = [...leafNodes].sort((a, b) => b.towers.length - a.towers.length)[0];
 const storyLine = LN.storyLines(lines250, w250)[0];
@@ -487,7 +485,9 @@ const choices = [
   const startRoads = isl.roads.filter((r) => r.from === HOME).length + [...lines250.sections.values()].filter((s) => s.from === HOME).length;
   truth('Start: has roads (its own to the entry towers, or flows starting there)', startRoads > 0, `${startRoads} roads`);
   const endOk = (id) => isl.pos.has(id) || id === HOME || isl.anchors.has(id);
-  check('roads: every road from Start / a harbour ends at a real tower', isl.roads.filter((r) => !endOk(r.from) || !isl.pos.has(r.to)).map((r) => r.key), []);
+  /* 2026-12-23 (owner): a laboratory's roads run from every tower it needs to the laboratory (`lab:<lab>:<tower>`). */
+  const toOk = (r) => isl.pos.has(r.to) || (r.key.startsWith('lab:') && isl.pos.has(r.from) && isl.anchors.get(r.to)?.kind === 'lab');
+  check('roads: every road from Start / a harbour ends at a real tower; a laboratory\'s from a tower it needs to the laboratory', isl.roads.filter((r) => !endOk(r.from) || !toOk(r)).map((r) => r.key), []);
   const sectionEnds = [...lines250.sections.values()].flatMap((s) => [V.endTower(lines250, s.from), V.endTower(lines250, s.to)]).filter((id) => !endOk(id));
   check('roads: every flow section ends (through its junctions) at a tower or Start', [...new Set(sectionEnds)], []);
   check('roads: every routed track has both ends placed', isl.geometry.tracks.filter((t) => isl.geometry.positions[t.a] === undefined || isl.geometry.positions[t.b] === undefined).length, 0);
@@ -644,9 +644,10 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
   /* Owner 2026-12-19: hubs in every world — the only symbols at the island are the satellites of the shown hubs (Start's, the top regions'). */
   /* Owner 2026-12-19 (evening, point 3): above a deepest region every tower is small and equal (FLAT); the work heights only inside the
      focused deepest region (was: every tower full at every level). The terrain stays constant (app-wm-3d-check). */
-  check('level 0 (island): towers small and equal, no roads / junctions / free symbols (only hub satellites) / routes / Start roads, nothing but regions and hubs tappable, no tower names', [
-    L0.level, vals(L0, ids250), L0.lanesShown.size, L0.junctionsShown.size, L0.buildings.filter((b) => b.hub === undefined).length, L0.routes.length, L0.roads.length, L0.pickTowers, L0.pickRoads, L0.nameable.size
-  ], [0, [RD.FLAT], 0, 0, 0, 0, 0, null, false, 0]);
+  /* 2026-12-23 (owner): a laboratory stands like a tower — drawn at the island as the towers are, and as little tappable. */
+  check('level 0 (island): towers small and equal, no roads / junctions / free symbols (only hub satellites, and the laboratories standing like towers: not tappable) / routes / Start roads, nothing but regions and hubs tappable, no tower names', [
+    L0.level, vals(L0, ids250), L0.lanesShown.size, L0.junctionsShown.size, L0.buildings.filter((b) => b.hub === undefined && b.kind !== 'lab').length, L0.buildings.filter((b) => b.kind === 'lab').map((b) => `${b.id}:${b.pick}`).sort(), L0.routes.length, L0.roads.length, L0.pickTowers, L0.pickRoads, L0.nameable.size
+  ], [0, [RD.FLAT], 0, 0, 0, ['ws1:false', 'ws2:false', 'ws3:false'], 0, 0, null, false, 0]);
   /* r9: no connectors drawn (the arrows between regions did nothing); the island still computes them. */
   check('level 0: every top region named with a badge, no connector arrows drawn (the island still knows its connectors)', [L0.areas.filter((a) => a.force).map((a) => a.key).sort(), L0.areas.filter((a) => a.force).every((a) => a.badge !== null), L0.connectors.length, isl.connectors.filter((x) => x.parent === null).length > 0], [[...tops].sort(), true, 0, true]);
   const fitS = Math.min(390, 520) / (2 * ext.radius);
@@ -685,9 +686,9 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
   const rParent = isl.map.regions.find((r) => r.children.length > 0);
   const L1 = layerFor({ at: rParent.key });
   const inR = new Set(rParent.towers);
-  check(`level 1 (${rParent.key}, a region of regions): every tower small and equal; its sub-regions named with badges; symbols flat and tappable; towers and roads not`, [
+  check(`level 1 (${rParent.key}, a region of regions): every tower small and equal; its sub-regions named with badges; symbols flat and tappable (a laboratory of another region faded like its towers); towers and roads not`, [
     L1.level, vals(L1, rParent.towers), vals(L1, ids250.filter((id) => !inR.has(id))), L1.areas.filter((a) => a.force).map((a) => a.key).sort(), L1.areas.filter((a) => a.force).every((a) => a.badge !== null),
-    L1.buildings.every((b) => b.pick && !b.low3d), L1.pickTowers, L1.pickRoads, L1.lanesShown.size, L1.nameable.size <= 5
+    L1.buildings.every((b) => !b.low3d && (b.pick || (b.kind === 'lab' && b.dim))), L1.pickTowers, L1.pickRoads, L1.lanesShown.size, L1.nameable.size <= 5
   ], [1, [RD.FLAT], [RD.FLAT], [...rParent.children].sort(), true, true, null, false, 0, true]);
   const L2 = layerFor({ at: bigLeaf.key });
   const sib = new Set(bigLeaf.parent === null ? [] : isl.map.nodes.get(bigLeaf.parent).towers);
@@ -738,9 +739,19 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
   const otherLearner = S.stateOf(w250, lines250, F.fakeLearner({ knowness: {} }), { levels: 3, knownShare: 0.8 });
   const a2 = V.islandAnchors(LY.layersOf({ ...layerIn250, conquered: (id) => otherLearner.places.get(id)?.conquered === true, storyAt: () => ({ part: 's2' }) }));
   check('layout: another learner (conquered, story position) gives the same anchors → the cached island, no build', [IS.islandOf(w250, lines250, inputOf(w250), a2) === isl, IS.islandBuilds() - b0], [true, 0]);
-  const noEdge = V.islandAnchors(LY.layersOf({ ...layerIn250, hints: H.readMapHints({ at: [{ of: 'ws2', tower: 'p90' }] }) }));
+  /* 2026-12-23: the laboratories' hints stay — a laboratory stands like a tower, its needs place it (the case below). */
+  const noEdge = V.islandAnchors(LY.layersOf({ ...layerIn250, hints: { ...H.readMapHints({ at: [{ of: 'ws2', tower: 'p90' }] }), labs: layerIn250.hints.labs } }));
   const i3 = IS.islandOf(w250, lines250, inputOf(w250), noEdge);
   check('layout: other layer hints (a story no longer from the edge) → another hash, built again; towers stay where they were', [i3.hash !== isl.hash, IS.islandBuilds() - b0, [...isl.pos].every(([id, p]) => i3.pos.get(id)[0] === p[0] && i3.pos.get(id)[1] === p[1])], [true, 1, true]);
+  /* 2026-12-23 (owner): a laboratory's needs are structure — another need moves the laboratory and its roads; the towers keep their
+     places but for the little room it makes (it never takes a tower's site and takes most of every push itself). */
+  {
+    const hintsN = { ...layerIn250.hints, labs: new Map([['ws1', { ...layerIn250.hints.labs.get('ws1'), needs: ['p10'] }]]) };
+    const i4 = IS.islandOf(w250, lines250, inputOf(w250), V.islandAnchors(LY.layersOf({ ...layerIn250, hints: hintsN })));
+    const by = [...isl.pos].map(([id, p]) => Math.hypot(i4.pos.get(id)[0] - p[0], i4.pos.get(id)[1] - p[1])).sort((a, b) => a - b);
+    console.log(`info layout: a laboratory's needs changed → ${by.filter((d) => d > 0.05).length} of ${by.length} towers moved (median ${by[by.length >> 1].toFixed(1)}, max ${by[by.length - 1].toFixed(1)})`);
+    check('layout: a laboratory\'s needs changed → another hash, built again; its roads from its new need, in that need\'s region; most towers where they were', [i4.hash !== isl.hash, IS.islandBuilds() - b0, i4.roads.filter((r) => r.key.startsWith('lab:ws1:')).map((r) => r.from), i4.anchors.get('ws1').leaf === isl.map.leafOf.get('p10'), by[by.length >> 1] < 1], [true, 2, ['p10'], true, true]);
+  }
 
   /* Time: the layer model and the overlay of routes and badges. */
   const t0 = performance.now();
@@ -1057,7 +1068,10 @@ for (const n of [250, 600]) {
    * them out; places, anchors, names and roads were re-taken on the round-3 HEAD and are identical after round 4. */
   /* Re-taken 2026-12-19 (part B fixes): hub clearings take sites away only after the blue noise (stability), runs fixed after the final rounds too. */
   /* Re-taken 2026-12-21: the towers of a region stand in the order of their heights (`standUnits`), many needs weigh as two at most. */
-  const before = { '250/7/nohints': '0cb5b6de32f18041', '250/7/hints': 'e278687acf8d04e6', '120/11/nohints': '204469e14361478e', '120/11/hints': '5d783fbdb4b6cb34' };
+  /* Re-taken 2026-12-23 (owner: a laboratory stands like a tower): checked entry by entry against the 2026-12-21 places — without the
+     laboratory all four fingerprints identical; with it only the laboratory moved (off its hub's ring into the region of its needs),
+     its hub slot freed, two roads from its needs added, towers moved by the room it makes (median ≤ 1, at most 70), names unmoved. */
+  const before = { '250/7/nohints': 'dc134fd611f9ae99', '250/7/hints': '37f517e6d3300f85', '120/11/nohints': '7ebc3bc3a20b1399', '120/11/hints': '7159672275bdc315' };
   const got = {};
   for (const [n, seed] of [[250, 7], [120, 11]]) {
     const raw = F.generatedWorld({ places: n, stories: Math.max(4, Math.round(n / 25)), seed });
@@ -1073,10 +1087,11 @@ for (const n of [250, 600]) {
       got[`${n}/${seed}/${h === H.NO_HINTS ? 'nohints' : 'hints'}`] = fp(i);
       const again = fp(IS.islandFresh(w, ln, RG.rgInputOf(w, () => undefined, h), anchors));
       const want = i.map.nodes.size + 1;
-      truth(`hubs everywhere (${n}, ${h === H.NO_HINTS ? 'no hints' : 'hints without hub/look'}): a hub per region + Start, every anchor on a hub, deterministic`, i.hubs.size === want && i.hubs.has('~start') && [...i.anchors.values()].every((a) => a.hub !== undefined) && again === fp(i), `${i.hubs.size}/${want} hubs, ${[...i.anchors.values()].filter((a) => a.hub === undefined).length} free anchors`);
+      /* 2026-12-23 (owner): every anchor on a hub but the laboratories — they stand like towers, never on a hub. */
+      truth(`hubs everywhere (${n}, ${h === H.NO_HINTS ? 'no hints' : 'hints without hub/look'}): a hub per region + Start, every anchor on a hub but the laboratories, deterministic`, i.hubs.size === want && i.hubs.has('~start') && [...i.anchors.values()].every((a) => (a.kind === 'lab') === (a.hub === undefined)) && again === fp(i), `${i.hubs.size}/${want} hubs, ${[...i.anchors.values()].filter((a) => (a.kind === 'lab') !== (a.hub === undefined)).length} anchors against the rule`);
     }
   }
-  check('placement fingerprints (places, anchors, names, roads) as pinned after the order by height (2026-12-21)', got, before);
+  check('placement fingerprints (places, anchors, names, roads) as pinned after the laboratories stand like towers (2026-12-23)', got, before);
 
   /* (b) The default hub of a thing (rgHubs.defaultHub): majority leaf, else the lowest common region, else the world (Start). */
   {
@@ -1128,11 +1143,13 @@ for (const n of [250, 600]) {
   const isl = IS.islandFresh(w, ln, RG.rgInputOf(w, () => undefined, hints), V.islandAnchors(lay));
   const map = isl.map;
   check('chemia: 4 groups, 14 regions; a hub for every region and one for the world (Start)', [map.regions.length, [...map.nodes.values()].filter((n) => n.children.length === 0).length, isl.hubs.size, isl.hubs.get(HB.WORLD_HUB)?.x, isl.hubs.get(HB.WORLD_HUB)?.y, isl.look], [4, 14, 19, isl.home[0], isl.home[1], 'station']);
-  check('chemia: every lab stands on the hub of its region (as listed in spec §6)', labAt.map(([id]) => isl.anchors.get(id)?.hub), labAt.map(([, n]) => keyOf.get(n)));
-  check('chemia: the shared worksheet at the world hub (Start); a lab spanning two parts at their group hub', [isl.anchors.get('ark-wspolny')?.hub, isl.anchors.get('lab-span')?.hub], [HB.WORLD_HUB, 'h:0']);
+  /* 2026-12-23 (owner): a laboratory stands like a tower with its needs — in their region, never on a hub (was: on its region's hub). */
+  check('chemia: every lab stands in the region of its needs (the region listed in spec §6), never on a hub', labAt.map(([id]) => [isl.anchors.get(id)?.leaf, isl.anchors.get(id)?.hub ?? null]), labAt.map(([, n]) => [keyOf.get(n), null]));
+  check('chemia: the shared worksheet (a need in each of three groups) stands in the first of them by key, a lab spanning two parts of a group in one of them; neither on a hub', [isl.anchors.get('ark-wspolny')?.leaf, ['h:0/h:0', 'h:0/h:2'].includes(isl.anchors.get('lab-span')?.leaf), isl.anchors.get('ark-wspolny')?.hub ?? null, isl.anchors.get('lab-span')?.hub ?? null], ['h:0/h:0', true, null, null]);
   check('chemia: „Sowa z rysą" (all five towers in Węgiel i skały) has its gate on that hub; a story across two parts on its group hub', [isl.anchors.get('ep-sowa')?.hub, isl.anchors.get('ep-span')?.hub], [keyOf.get('Węgiel i skały'), 'h:2']);
   const hubOfW = isl.hubs.get(keyOf.get('Woda i roztwory'));
-  check('chemia: an explicit hub lists its thing and its intro (last slot), fixed order', hubOfW.slots.map((x) => `${x.kind}:${x.id}`), ['lab:lab-woda', 'intro:flow-woda']);
+  /* 2026-12-23: a laboratory listed in a hub's things stands like a tower all the same; the hub keeps its intro. */
+  check('chemia: an explicit hub lists its things and its intro (last slot), fixed order; a laboratory listed there stands in its region like a tower', [hubOfW.slots.map((x) => `${x.kind}:${x.id}`), isl.anchors.get('lab-woda')?.hub ?? null, isl.anchors.get('lab-woda')?.leaf], [['intro:flow-woda'], null, keyOf.get('Woda i roztwory')]);
   let inClear = 0, minGap = Infinity;
   for (const h of isl.hubs.values()) for (const p of isl.pos.values()) { const d = Math.hypot(p[0] - h.x, p[1] - h.y); if (d < h.clear - 1) inClear += 1; minGap = Math.min(minGap, d - h.clear); }
   check('chemia: towers keep out of every hub clearing; placement clean (no close pairs, none outside)', [inClear, isl.placement.inClearings, isl.placement.closePairs, isl.placement.outside], [0, 0, 0, 0]);
@@ -1157,7 +1174,7 @@ for (const n of [250, 600]) {
   check('layer: hubs shown — every hub at every level (never hidden); the island: Start most, the group hubs second; a group: itself most, Start and its 3 parts second; a region of towers: itself most (focused, spokes to its towers)', [
     l0.hubs.length === isl.hubs.size && l1.hubs.length === isl.hubs.size && l2.hubs.length === isl.hubs.size, emphOf(l0)[HB.WORLD_HUB], Object.entries(emphOf(l1)).filter(([, e]) => e >= 1).map(([k, e]) => k + ':' + e).sort(), emphOf(l2)[keyOf.get('Węgiel i skały')], l2.hubs.filter((h) => h.focused).map((h) => [h.key, h.spokes.length])
   ], [true, 2, [HB.WORLD_HUB + ':1', 'h:1:2', 'h:1/h:0:1', 'h:1/h:1:1', 'h:1/h:2:1'].sort(), 2, [[keyOf.get('Węgiel i skały'), towersOf.get('Węgiel i skały').length]]]);
-  check('layer: things at a shown hub are satellites at every level (the island: Start\'s and the group hubs\' things)', [l0.buildings.filter((b) => b.hub !== undefined).map((b) => b.id).sort(), l1.buildings.some((b) => b.id === 'lab-woda' && b.hub !== undefined && b.low3d === false)], [['ark-wspolny', 'ep-span', 'lab-span'], true]);
+  check('layer: things at a shown hub are satellites at every level (the island: Start\'s and the group hubs\' things); the laboratories stand like towers at every level, tappable inside the focus (2026-12-23)', [l0.buildings.filter((b) => b.hub !== undefined).map((b) => b.id).sort(), l1.buildings.some((b) => b.id === 'lab-woda' && b.hub === undefined && b.pick && b.low3d === false), l0.buildings.filter((b) => b.kind === 'lab').length, l0.buildings.some((b) => b.kind === 'lab' && b.pick)], [['ep-span'], true, labs.length, false]);
   check('layer: docking lines only for the chosen lab (needs solid, uses dashed)', [l2.docks.length, L0(keyOf.get('Węgiel i skały'), { kind: 'lab', id: 'lab-mineraly' }).docks.map((d) => d.need)], [0, [true, true, false]]);
   check('layer: region tints at most 14 % (GROUP_TINT_MAX), whatever the conquest', l0.areas.every((a) => a.strength <= CO.GROUP_TINT_MAX + 1e-9), true);
 

@@ -305,7 +305,9 @@ public static partial class Notify
                     SELECT scope_id FROM app.certificate
                     WHERE scope_kind = N'area' AND revoked_at IS NULL AND expires_at > @now
                       AND capability IN (N'read', N'write', N'admin')
-                      AND subject_role_id IN ({names}));
+                      AND subject_role_id IN ({names}))
+                  /* §14.3 — eine für sich gelöschte Rozmowa ohne Neues meldet sich nicht. */
+                  AND {ChatHidden.ChatShown("c", "@account")};
                 """, connection);
             cmd.Parameters.AddWithValue("@account", account);
             cmd.Parameters.AddWithValue("@now", now);

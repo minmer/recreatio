@@ -1,0 +1,113 @@
+{
+  "label": "Tafel der Predigt",
+  "saveFailed": "Konnte nicht speichern. Bitte noch einmal.",
+  "undo": "Rückgängig",
+  "undone": "Rückgängig gemacht.",
+  "ways": {
+    "label": "Wege durch die Tafel",
+    "none": "Kein Weg",
+    "compare": "Vergleichen mit",
+    "compareNone": "nichts",
+    "compareSays": "Zwei Wege zugleich: der erste durchgezogen, der zweite gestrichelt.",
+    "play": "Abspielen",
+    "playSays": "Die Kamera fliegt von Station zu Station; ◀ ▶, die Pfeiltasten oder ein Tipp auf eine Station gehen weiter.",
+    "stop": "Beenden",
+    "follow": "Der Aufnahme folgen",
+    "followSays": "Während eine Aufnahme läuft, zeigt die Tafel den Punkt, der gerade gesprochen wird.",
+    "record": "Neuer Weg",
+    "recordSays": "Tippe die Karten in der Reihenfolge des Wegs an.",
+    "recordCount": {
+      "one": "{count} Station",
+      "other": "{count} Stationen"
+    },
+    "recordName": "Name des Wegs",
+    "recordSave": "Weg speichern",
+    "recordUndo": "Letzte Station entfernen",
+    "cancel": "Abbrechen",
+    "newName": "Weg {n}",
+    "remove": "Diesen Weg löschen",
+    "removed": "Der Weg ist gelöscht.",
+    "saved": "Der Weg ist gespeichert."
+  },
+  "layout": {
+    "reset": "Erzeugte Anordnung",
+    "resetSays": "Nimmt alle von Hand gelegten Karten zurück.",
+    "resetDone": "Die Tafel ist neu angeordnet.",
+    "moveHint": "Ziehe eine Karte, um sie zu legen; der Platz bleibt.",
+    "phoneHint": "Karten werden auf einem breiten Bildschirm gelegt."
+  },
+  "notes": {
+    "layer": "Zu verbessern",
+    "layerCount": {
+      "one": "Zu verbessern ({count})",
+      "other": "Zu verbessern ({count})"
+    },
+    "layerSays": "Arbeitsnotizen neben ihren Punkten — nur du siehst sie.",
+    "kinds": "Arten von Notizen",
+    "closed": "Auch erledigte und verworfene",
+    "empty": "Keine Notizen zu zeigen.",
+    "way": "Notizen",
+    "list": "Notizen zum Verbessern",
+    "proposed": "KI-Vorschlag",
+    "public": "öffentlich",
+    "makePublic": "Den Lesern zeigen",
+    "makePrivate": "Privat halten",
+    "playAt": "{delivery} ab {at} abspielen",
+    "point": "bei {point}",
+    "after": "gehört nach {point}",
+    "inBlock": "Dieser Punkt gehört zu einem Baustein: seine Worte ändert man im Baustein.",
+    "state": {
+      "open": "offen",
+      "done": "erledigt",
+      "dropped": "verworfen"
+    },
+    "act": {
+      "point": "In den Plan aufnehmen",
+      "append": "An den Punkt anhängen",
+      "replace": "Worte des Punkts ersetzen",
+      "move": "Nach {point} verschieben",
+      "done": "Erledigt",
+      "drop": "Verwerfen",
+      "reopen": "Wieder öffnen"
+    },
+    "actSays": {
+      "point": "Erledigt, und der Satz wird ein neuer Punkt des Plans.",
+      "append": "Erledigt, und der Satz wird an den Punkt angehängt.",
+      "replace": "Erledigt, und der Punkt sagt stattdessen den Satz.",
+      "move": "Erledigt, und der Punkt rückt im Plan.",
+      "done": "Nur als erledigt markieren; der Plan bleibt."
+    },
+    "toast": {
+      "point": "Als {id} in den Plan aufgenommen.",
+      "append": "An den Punkt angehängt.",
+      "replace": "Die Worte des Punkts sind ersetzt.",
+      "move": "Der Punkt ist verschoben.",
+      "done": "Als erledigt markiert.",
+      "dropped": "Die Notiz ist verworfen.",
+      "open": "Die Notiz ist wieder offen.",
+      "added": "Die Notiz ist hinzugefügt."
+    },
+    "add": {
+      "open": "Notiz hinzufügen",
+      "kind": "Art",
+      "text": "Was falsch ist oder fehlt",
+      "sentence": "Der Satz (optional)",
+      "save": "Hinzufügen",
+      "cancel": "Abbrechen"
+    }
+  },
+  "panel": {
+    "label": "Der gewählte Punkt",
+    "entries": "In den Wissensbasen",
+    "alsoIn": "Derselbe Baustein auch in",
+    "notes": "Notizen zum Verbessern hier",
+    "untitled": "(ohne Titel)"
+  },
+  "structure": {
+    "label": "Tafel der Struktur",
+    "order": "Der Reihe nach",
+    "orderSays": "Eine Linie durch die Predigten in der Reihenfolge der Struktur.",
+    "openSays": "Ein Tipp auf eine Predigt öffnet sie.",
+    "empty": "In dieser Struktur ist noch nichts."
+  }
+}

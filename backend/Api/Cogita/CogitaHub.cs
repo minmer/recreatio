@@ -46,6 +46,9 @@ public sealed class CogitaHub(Db db) : Hub
 
         await Groups.AddToGroupAsync(Context.ConnectionId, All(id), Context.ConnectionAborted);
         if (presence.Host) await Groups.AddToGroupAsync(Context.ConnectionId, Hosts(id), Context.ConnectionAborted);
+
+        /* 2026-12-23 (§14.6) — wer nur mit dem Link da ist, verlässt die Gruppe, wenn der Link endet (Cogita.Session.cs). */
+        if (presence.ByJoin && !presence.Host) Cogita.NoteLinkConnection(id, Context.ConnectionId);
         return new JoinResult(true, presence.Host, presence.Session.State);
     }
 

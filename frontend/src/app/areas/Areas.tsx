@@ -512,7 +512,8 @@ function useChatNames(who: Who, open: boolean, areas: readonly AreaRow[] | null)
     if (!open || me == null || areas === null) return undefined;
     let alive = true;
     void (async () => {
-      const own = (await loadChats()).chats.filter((c) => c.kind === 'direct' || c.kind === 'group');
+      /* Mit den für mich gelöschten: ihr Bereich bleibt in der Liste und braucht seinen Titel. */
+      const own = (await loadChats('service', true)).chats.filter((c) => c.kind === 'direct' || c.kind === 'group');
       const titles = await chatTitles(me, own, areas);
       if (alive) setNames(new Map(own.map((c) => [c.areaId, titles.get(c.chatId) ?? c.areaName])));
     })().catch(() => undefined);

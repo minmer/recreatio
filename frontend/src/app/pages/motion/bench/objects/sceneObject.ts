@@ -258,9 +258,10 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
         const t = thingAt(a.at);
         if (t === undefined || t.ends !== null || t.tray) continue;
         const was = str(a.at.group);
-        /* a mark given to another group: it leaves the old one */
-        if (was !== '' && was !== group) members = members.filter((m) => !(m.part === t.id && m.group === was));
-        if (memberIn(t.id, group)) { if (Object.keys(fields).length > 0) { members = members.map((m) => (m.part === t.id && m.group === group ? { ...m, fields } : m)); any = true; } else any = any || was !== ''; continue; }
+        /* `mark` only puts the part into `group`: a mark it has stays where it is (a tool that gives a mark to another group marks it
+           there and then removes `a`, as `bench-base#give` does). A mark of another group whose part is already in this one is there:
+           done, so the next step may take the old one away; a mark into its own group is nothing to do. */
+        if (memberIn(t.id, group)) { if (Object.keys(fields).length > 0) { members = members.map((m) => (m.part === t.id && m.group === group ? { ...m, fields } : m)); any = true; } else if (was !== '' && was !== group) any = true; continue; }
         members = [...members, { group, part: t.id, ...(Object.keys(fields).length > 0 ? { fields } : {}) }];
         any = true;
       }

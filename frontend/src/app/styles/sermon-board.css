@@ -1,1 +1,93 @@
-/* 2026-12-23 — sermons: board (see documentation/SCRIPTORIUM.md). */
+/* 2026-12-23 — sermons: board (see documentation/SCRIPTORIUM.md). `board/TaflaView.tsx`, `board/StructureBoard.tsx`. */
+
+.tf-tafla { display: grid; gap: var(--wk-space-2); min-width: 0; --tf-accent: var(--sermon-accent, var(--wk-accent)); }
+.tf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); min-width: 0; }
+.tf-ways { display: flex; gap: var(--wk-space-1); min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+.tf-acts, .tf-tools, .tf-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); min-width: 0; }
+.tf-hint { color: var(--wk-ink-2); font-size: var(--wk-text-sm); margin: 0; }
+
+/* chips: ways, kinds of notes */
+.tf-chip {
+  flex: none; display: inline-flex; align-items: center; gap: var(--wk-space-1); min-height: var(--wk-control-h-sm); padding: 0 var(--wk-space-3);
+  border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-pill); background: var(--wk-surface); color: var(--wk-ink);
+  font: inherit; font-size: var(--wk-text-sm); cursor: pointer; white-space: nowrap;
+}
+.tf-chip:hover { background: var(--wk-sunk); }
+.tf-chip:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--wk-ring); }
+.tf-chip[aria-pressed="true"] { border-color: var(--tf-accent); background: var(--wk-accent-soft); font-weight: 600; }
+/* the first way solid in the accent, the second dashed in the warning colour (as the scene draws them) */
+.tf-chip[data-role="a"] { box-shadow: inset 0 -3px 0 var(--tf-accent); }
+.tf-chip[data-role="b"] { border-style: dashed; border-color: var(--wk-warn); }
+.tf-compare select[data-role="b"] { border-style: dashed; border-color: var(--wk-warn); }
+.tf-chip-n { color: var(--wk-ink-2); font-weight: 400; }
+.tf-compare { display: inline-flex; align-items: center; gap: var(--wk-space-1); font-size: var(--wk-text-sm); color: var(--wk-ink-2); min-width: 0; }
+.tf-compare select { min-width: 0; max-width: 12rem; }
+.tf-follow { font-size: var(--wk-text-sm); }
+.tf-closed { font-size: var(--wk-text-sm); }
+
+/* notes by kind: a mark of colour beside the words (never colour alone) */
+.tf-chip[data-kind]::before, .tf-note-kind::before { content: ""; width: 0.6em; height: 0.6em; border-radius: var(--wk-radius-pill); background: var(--tf-kind, var(--wk-warn)); flex: none; }
+.tf-tafla [data-kind="unsaid"] { --tf-kind: var(--wk-ink-2); }
+.tf-tafla [data-kind="unclear"] { --tf-kind: var(--wk-info); }
+.tf-tafla [data-kind="add"] { --tf-kind: var(--wk-ok, var(--wk-accent)); }
+.tf-tafla [data-kind="image"] { --tf-kind: var(--wk-accent); }
+.tf-tafla [data-kind="order"] { --tf-kind: var(--wk-warn); }
+.tf-tafla [data-kind="slip"] { --tf-kind: var(--wk-danger); }
+
+/* recording an own way */
+.tf-take {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); padding: var(--wk-space-2) var(--wk-space-3);
+  border: 1px dashed var(--tf-accent); border-radius: var(--wk-radius-sm); background: var(--wk-accent-soft); font-size: var(--wk-text-sm);
+}
+.tf-take-name { min-width: 0; flex: 1 1 10rem; }
+
+/* the board; the point's panel floats over it (the board keeps its width: its words show by the width) */
+.tf-stage {
+  position: relative; min-width: 0; overflow: hidden; isolation: isolate;
+  border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); background: var(--wk-surface);
+}
+.tf-stage > .sp-bg { z-index: 0; }
+.tf-stage > :not(.sp-bg) { position: relative; z-index: 1; }
+.tf-stage > .tf-float {
+  position: absolute; z-index: 2; top: var(--wk-space-2); left: var(--wk-space-2); width: min(22rem, 42%); max-height: calc(100% - 2 * var(--wk-space-2)); overflow-y: auto;
+  border-radius: var(--wk-radius-sm); box-shadow: var(--wk-shadow-pop); background: var(--wk-surface);
+}
+.tf-float .sm-pg-panel { border-color: var(--tf-accent); }
+.tf-panel { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.tf-panel-part { display: grid; gap: var(--wk-space-1); min-width: 0; padding: 0 var(--wk-space-3); }
+.tf-panel-part:empty { display: none; }
+.tf-links { margin: 0; padding-left: 1.1em; display: grid; gap: var(--wk-space-1); overflow-wrap: anywhere; }
+
+/* the notes */
+.tf-notes { display: grid; gap: var(--wk-space-2); min-width: 0; }
+.tf-note-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); align-items: start; }
+.tf-note {
+  display: grid; gap: var(--wk-space-1); padding: var(--wk-space-2) var(--wk-space-3); min-width: 0;
+  border: 1px solid var(--wk-line); border-left: 4px solid var(--tf-kind, var(--wk-warn)); border-radius: var(--wk-radius-sm); background: var(--wk-surface);
+}
+.tf-note[data-note-state="done"], .tf-note[data-note-state="dropped"] { opacity: 0.72; }
+.tf-note p { margin: 0; overflow-wrap: anywhere; }
+.tf-note-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); font-size: var(--wk-text-sm); }
+.tf-note-kind { display: inline-flex; align-items: center; gap: var(--wk-space-1); font-weight: 600; }
+.tf-note-text { font-size: var(--wk-text-md); }
+.tf-note-sentence { display: block; font-style: italic; color: var(--wk-ink); padding-left: var(--wk-space-2); border-left: 2px solid var(--wk-line-strong); overflow-wrap: anywhere; }
+.tf-note-meta { color: var(--wk-ink-2); font-size: var(--wk-text-sm); }
+.tf-note-acts { display: flex; flex-wrap: wrap; gap: var(--wk-space-1); }
+.tf-note-form { padding: var(--wk-space-2) 0; }
+.tf-note-add { justify-self: start; }
+
+/* a phone: the board upright, the panel of a point a sheet at the bottom */
+.tf-tafla[data-narrow] .tf-bar { display: grid; }
+.tf-sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--wk-z-pop);
+  max-height: 58vh; overflow-y: auto; overscroll-behavior: contain;
+  padding: var(--wk-space-2) var(--wk-space-2) calc(var(--wk-space-2) + env(safe-area-inset-bottom, 0px));
+  background: var(--wk-surface); border-top: 1px solid var(--tf-accent); box-shadow: var(--wk-shadow-pop);
+  border-radius: var(--wk-radius) var(--wk-radius) 0 0;
+}
+.tf-sheet .sm-pg-panel { border: 0; padding: var(--wk-space-2); }
+
+/* the structure */
+.tf-structure .tf-bar { justify-content: space-between; }
+.tf-structure-empty { margin: 0; }
+.tf-float .tf-panel { padding-bottom: var(--wk-space-2); }

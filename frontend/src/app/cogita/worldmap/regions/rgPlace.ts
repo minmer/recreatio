@@ -52,6 +52,8 @@ const W_AXIS = 0.6;
 const K_SPRING = 0.08;
 const K_TETHER = 0.08;
 const FINAL_ROUNDS = 40;
+/** 2026-12-23 — the share of a push between a tower and a laboratory that the laboratory takes (the tower: the rest). */
+const LAB_SHARE = 0.8;
 /*
   Feedback 2026-12-19 (phone, point 11) — ROOM FOR SLOPES: two towers whose fields differ by more than one step of the staircase
   (`standUnits`: chain and number of prerequisites) want SLOPE_GAP more centre distance per extra step, at most SLOPE_CAP — the
@@ -329,7 +331,7 @@ export function placeTowers(input: PlaceInput): PlaceResult {
   {
     const labsIn = n === 0 ? [] : [...(input.labs ?? [])].sort((a, b) => byCode(a.id, b.id));
     const onMap = (ids: readonly string[]): number[] => [...new Set(ids)].map((id) => index.get(id)).filter((i): i is number => i !== undefined).sort((p, q) => p - q);
-    const hAll = heightOf([...list.map((t, i) => ({ id: t.id, needs: towerNeeds[i]!.map((j) => list[j]!.id) })), ...labsIn.map((l) => ({ id: `~lab:${l.id}`, needs: onMap(l.needs).map((j) => list[j]!.id) }))]);
+    const hAll = labsIn.length === 0 ? { chain: [] as number[], below: [] as number[] } : heightOf([...list.map((t, i) => ({ id: t.id, needs: towerNeeds[i]!.map((j) => list[j]!.id) })), ...labsIn.map((l) => ({ id: `~lab:${l.id}`, needs: onMap(l.needs).map((j) => list[j]!.id) }))]);
     const topOf = (leaf: string): string => input.topOf?.get(leaf) ?? leaf;
     const leafBy = (all: readonly number[]): string | null => {
       if (all.length === 0) return null;
@@ -474,7 +476,7 @@ export function placeTowers(input: PlaceInput): PlaceResult {
         }
         if (Number.isFinite(px) && ps > -0.45 * NEAR_D) { put(i, px, py); continue; }
         /* No site left either: the point of the whole region with the most room for its distance (not the farthest from all). */
-        if (best < 0 && Number.isFinite(ax) && as > -0.45 * NEAR_D) { put(i, ax, ay); continue; }
+        if (best < 0 && Number.isFinite(ax)) { put(i, ax, ay); continue; }
       }
       if (best >= 0) { taken[best] = 1; put(i, sx[best]!, sy[best]!); continue; }
       /* No site left (a region too small for its towers): the candidate of the region farthest from every tower placed. */
@@ -541,8 +543,15 @@ export function placeTowers(input: PlaceInput): PlaceResult {
         if (d < 1e-6) { const a = hash01(`rg-sep|${idOf(i)}|${idOf(j)}`) * Math.PI * 2; dx = Math.cos(a); dy = Math.sin(a); d = 1; }
         bad += 1;
         const push = (min - Math.sqrt(d2)) * relax / 2;
-        xs[i] -= (dx / d) * push; ys[i] -= (dy / d) * push;
-        xs[j] += (dx / d) * push; ys[j] += (dy / d) * push;
+        if (j < n) {
+          xs[i] -= (dx / d) * push; ys[i] -= (dy / d) * push;
+          xs[j] += (dx / d) * push; ys[j] += (dy / d) * push;
+        } else {
+          /* A laboratory makes most of the room itself: a tower beside it stays where it was as far as it can. */
+          const a = i < n ? 2 * (1 - LAB_SHARE) : 1, b = 2 - a;
+          xs[i] -= (dx / d) * push * a; ys[i] -= (dy / d) * push * a;
+          xs[j] += (dx / d) * push * b; ys[j] += (dy / d) * push * b;
+        }
       }
     }
     return bad;
@@ -555,7 +564,9 @@ export function placeTowers(input: PlaceInput): PlaceResult {
       const rest = NEAR_D * 1.04;
       if (d <= rest) continue;
       const f = Math.min(6, K_SPRING * (d - rest)) * cool;
-      xs[i] += (dx / d) * f; ys[i] += (dy / d) * f; xs[j] -= (dx / d) * f; ys[j] -= (dy / d) * f;
+      /* A laboratory's spring pulls only the laboratory (its needed tower keeps its place). */
+      if (j < n) { xs[i] += (dx / d) * f; ys[i] += (dy / d) * f; }
+      xs[j] -= (dx / d) * f; ys[j] -= (dy / d) * f;
     }
     for (let i = 0; i < N; i += 1) {
       xs[i] += (hx[i]! - xs[i]!) * K_TETHER; ys[i] += (hy[i]! - ys[i]!) * K_TETHER;

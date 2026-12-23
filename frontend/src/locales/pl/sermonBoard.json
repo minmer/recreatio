@@ -1,0 +1,117 @@
+{
+  "label": "Tafla kazania",
+  "saveFailed": "Nie udało się zapisać. Spróbuj jeszcze raz.",
+  "undo": "Cofnij",
+  "undone": "Cofnięto.",
+  "ways": {
+    "label": "Drogi przez tablicę",
+    "none": "Bez drogi",
+    "compare": "Porównaj z",
+    "compareNone": "niczym",
+    "compareSays": "Dwie drogi naraz: pierwsza ciągła, druga przerywana.",
+    "play": "Odtwórz",
+    "playSays": "Kamera leci od stacji do stacji; ◀ ▶, strzałki lub dotknięcie stacji przesuwają dalej.",
+    "stop": "Zakończ",
+    "follow": "Podążaj za nagraniem",
+    "followSays": "Gdy nagranie gra, tablica pokazuje punkt, który właśnie pada.",
+    "record": "Nowa droga",
+    "recordSays": "Dotykaj kart w kolejności drogi.",
+    "recordCount": {
+      "one": "{count} stacja",
+      "few": "{count} stacje",
+      "many": "{count} stacji",
+      "other": "{count} stacji"
+    },
+    "recordName": "Nazwa drogi",
+    "recordSave": "Zapisz drogę",
+    "recordUndo": "Usuń ostatnią stację",
+    "cancel": "Anuluj",
+    "newName": "Droga {n}",
+    "remove": "Usuń tę drogę",
+    "removed": "Droga usunięta.",
+    "saved": "Droga zapisana."
+  },
+  "layout": {
+    "reset": "Układ wygenerowany",
+    "resetSays": "Usuwa wszystkie ręcznie położone karty.",
+    "resetDone": "Tablica ułożona od nowa.",
+    "moveHint": "Przeciągnij kartę, by ją położyć; miejsce zostaje zapamiętane.",
+    "phoneHint": "Karty układa się na szerokim ekranie."
+  },
+  "notes": {
+    "layer": "Do poprawki",
+    "layerCount": {
+      "one": "Do poprawki ({count})",
+      "few": "Do poprawki ({count})",
+      "many": "Do poprawki ({count})",
+      "other": "Do poprawki ({count})"
+    },
+    "layerSays": "Notatki robocze przy punktach — widzisz je tylko ty.",
+    "kinds": "Rodzaje notatek",
+    "closed": "Także zrobione i porzucone",
+    "empty": "Brak notatek do pokazania.",
+    "way": "Notatki",
+    "list": "Notatki do poprawki",
+    "proposed": "propozycja AI",
+    "public": "publiczna",
+    "makePublic": "Pokaż czytelnikom",
+    "makePrivate": "Zachowaj prywatnie",
+    "playAt": "Odtwórz {delivery} od {at}",
+    "point": "przy {point}",
+    "after": "pasuje po {point}",
+    "inBlock": "Ten punkt należy do klocka: jego słowa zmienia się w klocku.",
+    "state": {
+      "open": "otwarta",
+      "done": "zrobiona",
+      "dropped": "porzucona"
+    },
+    "act": {
+      "point": "Dodaj do planu",
+      "append": "Dopisz do punktu",
+      "replace": "Zastąp słowa punktu",
+      "move": "Przenieś po {point}",
+      "done": "Zrobione",
+      "drop": "Porzuć",
+      "reopen": "Otwórz ponownie"
+    },
+    "actSays": {
+      "point": "Zrobione, a zdanie staje się nowym punktem planu.",
+      "append": "Zrobione, a zdanie zostaje dopisane do punktu.",
+      "replace": "Zrobione, a punkt mówi odtąd to zdanie.",
+      "move": "Zrobione, a punkt przesuwa się w planie.",
+      "done": "Tylko oznacz jako zrobione; plan zostaje."
+    },
+    "toast": {
+      "point": "Dodano do planu jako {id}.",
+      "append": "Dopisano do punktu.",
+      "replace": "Słowa punktu zastąpione.",
+      "move": "Punkt przeniesiony.",
+      "done": "Oznaczono jako zrobione.",
+      "dropped": "Notatka porzucona.",
+      "open": "Notatka znów otwarta.",
+      "added": "Notatka dodana."
+    },
+    "add": {
+      "open": "Dodaj notatkę",
+      "kind": "Rodzaj",
+      "text": "Co jest nie tak lub czego brakuje",
+      "sentence": "Zdanie (opcjonalnie)",
+      "save": "Dodaj",
+      "cancel": "Anuluj"
+    }
+  },
+  "panel": {
+    "label": "Wybrany punkt",
+    "entries": "W bazach wiedzy",
+    "alsoIn": "Ten sam klocek także w",
+    "notes": "Notatki do poprawki tutaj",
+    "untitled": "(bez tytułu)"
+  },
+  "structure": {
+    "label": "Tablica całości",
+    "order": "Po kolei",
+    "orderSays": "Linia przez kazania w kolejności całości.",
+    "openSays": "Dotknięcie kazania je otwiera.",
+    "empty": "W tej całości jeszcze nic nie ma."
+  }
+}

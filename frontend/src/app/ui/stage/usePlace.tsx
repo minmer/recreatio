@@ -144,6 +144,17 @@ export function StageDock({ children }: { children: ReactNode }) {
   return slot === null ? null : createPortal(children, slot);
 }
 
+/**
+ * 2026-12-23 (STORY, W15, C.5.6) — WHAT BELONGS TO THE LEARNER GOES WITH HIM: inside a place of the stage (`InFullFrame`) its children
+ * stand in the stage's own row at the bottom (the same spot in every place: the sound of a story, how far he is); elsewhere where they are.
+ */
+export function StageDockOr({ children }: { children: ReactNode }) {
+  const inPlace = useContext(InFullFrame);
+  const entries = useSyncExternalStore(subscribeStage, stageEntries, stageEntries);
+  const slot = inPlace && entries.length > 0 ? stageDockSlot() : null;
+  return slot === null ? <>{children}</> : createPortal(<div className="wk-stage-far" data-stage-mine="">{children}</div>, slot);
+}
+
 /* -- Addresses ------------------------------------------------------------------------------------------------------------------ */
 
 /** Opens the place of an address on the stage (returns false when it is not its address). */

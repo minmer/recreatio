@@ -51,7 +51,7 @@ export interface StageSpec {
   readonly waitReady?: boolean;
   /** How far the learner is in this place, 0–1 (shown at the learner's own spot); null: nothing to show. */
   readonly progress?: number | null;
-  /** Calm approach before growing (a laboratory, C.8 / L6) — the owner moves the camera meanwhile. */
+  /** Calm approach before growing (a laboratory, C.8 / L6; 2026-12-23 a story or lesson entered by touching its person) — the owner moves the camera meanwhile. */
   readonly approach?: boolean;
   /** Extra classes of the body (today's layers keep their CSS: `wk-fullframe-body`, …). */
   readonly bodyCls?: string;
@@ -79,6 +79,13 @@ export interface EntryHandle {
   ready(): void;
   /** The owner closes it itself (it unmounts, it was left): gone at once — after a stage-led leave it has already gone out. */
   close(): void;
+  /**
+   * 2026-12-23 (STORY, C.3/C.6: "a slide fills the screen and gives way again") — THE PLACE GIVES WAY: it shrinks into `at` (the
+   * person, a tower) and the place under it (the map) is seen and stays mounted, while the place itself stays mounted too (its state,
+   * its Back step); `give(false, at)` grows it out of `at` again. In and out like any place (`changeOf`: STEP_MS, reduced soft, off
+   * none); a tap ends the change. `done` when it has moved.
+   */
+  give?(away: boolean, at?: FromLike, done?: () => void): void;
 }
 
 type FromLike = Element | { readonly x: number; readonly y: number } | null | undefined;
@@ -97,6 +104,8 @@ interface Live {
   fromPt: { readonly x: number; readonly y: number } | null;
   anim: Animation | null;
   shownAt: number;
+  /** 2026-12-23 (STORY) — the place has given way (`give`): the place under it shows. */
+  away: boolean;
 }
 
 interface Frame {
@@ -321,7 +330,7 @@ function show(e: Live): void {
     document.documentElement.classList.add('wk-fullframe-locked', 'wk-stage-open');
   }
   const first = S.entries.filter((x) => !x.gone && x.ready).length === 1;
-  const ch = changeOf('enter', motionLevel(), e.spec.kind, { from: e.fromEl !== null || e.fromPt !== null, labApproach: e.spec.approach === true ? 'approach' : 'soft' });
+  const ch = changeOf('enter', motionLevel(), e.spec.kind, { from: e.fromEl !== null || e.fromPt !== null, labApproach: e.spec.approach === true ? 'approach' : 'soft', camera: e.spec.approach === true });
   const style: ChangeStyle = e.spec.kind === 'lab' && e.spec.approach !== true && ch.style === 'approach' ? 'fade' : ch.style;
   rest(e, false);
   changed();
@@ -346,12 +355,36 @@ function focusBack(f: Frame, tries: number): void {
 function rest(top: Live, settled: boolean): void {
   const live = S.entries.filter((x) => !x.gone && x.ready);
   const i = live.indexOf(top);
+  /* 2026-12-23 (STORY) — a place that has given way lets the one right under it be seen (still inert: a tap skips, it does not act). */
+  const seenUnder = live[live.length - 1]?.away === true ? live.length - 2 : -1;
   live.forEach((x, k) => {
     const under = k < live.length - 1;
     x.layer.toggleAttribute('inert', under);
-    x.layer.setAttribute('aria-hidden', under ? 'true' : 'false');
-    x.layer.dataset.under = under ? (settled && k <= i ? 'rest' : 'show') : '';
+    x.layer.setAttribute('aria-hidden', under && k !== seenUnder ? 'true' : 'false');
+    x.layer.dataset.under = under ? (k === seenUnder ? 'show' : settled && k <= i ? 'rest' : 'show') : '';
   });
+}
+
+/** 2026-12-23 (STORY) — the place gives way into `at` (or grows out of it again); see `EntryHandle.give`. */
+function giveWay(e: Live, away: boolean, at: FromLike, done?: () => void): void {
+  if (e.gone || e.leaving) { done?.(); return; }
+  const pt = at instanceof Element ? null : at ?? null;
+  e.fromEl = at instanceof Element ? at : e.fromEl;
+  e.fromPt = at instanceof Element ? e.fromPt : pt ?? e.fromPt;
+  if (away === e.away) { done?.(); return; }
+  const ch = changeOf(away ? 'leave' : 'enter', motionLevel(), e.spec.kind, { from: at != null });
+  const style: ChangeStyle = ch.style === 'approach' ? 'grow' : ch.style;
+  if (away) {
+    e.away = true;
+    play(e, 'out', style, ch.ms, 0, () => { e.layer.dataset.stageAway = ''; rest(e, true); changed(); done?.(); });
+    return;
+  }
+  e.away = false;
+  delete e.layer.dataset.stageAway;
+  rest(e, false);
+  changed();
+  if (!e.ready) { done?.(); return; }
+  play(e, 'in', style, ch.ms, 0, () => { rest(e, true); done?.(); });
 }
 
 /** Open a place on the stage. `from`: the touched thing (an element or a point); without it the last touch, if it was just now. */
@@ -380,7 +413,7 @@ export function openEntry(spec: StageSpec, from?: FromLike): EntryHandle {
   const touch = S.touch !== null && Date.now() - S.touch.at < 1500 ? { x: S.touch.x, y: S.touch.y } : null;
   const e: Live = {
     key, spec, body, slot, layer, ready: false, leaving: false, gone: false, step: null,
-    fromEl: from instanceof Element ? from : null, fromPt: from instanceof Element ? null : from ?? touch, anim: null, shownAt: 0
+    fromEl: from instanceof Element ? from : null, fromPt: from instanceof Element ? null : from ?? touch, anim: null, shownAt: 0, away: false
   };
   S.entries.push(e);
   /* One step in the history per place: the browser's Back leaves it (the same as ‹ and Esc). */
@@ -391,7 +424,8 @@ export function openEntry(spec: StageSpec, from?: FromLike): EntryHandle {
     key, body, slot,
     update: (more) => { e.spec = { ...e.spec, ...more }; layer.dataset.placeAddress = e.spec.address; changed(); },
     ready: () => show(e),
-    close: () => remove(e)
+    close: () => remove(e),
+    give: (away, at, done) => giveWay(e, away, at, done)
   };
 }
 

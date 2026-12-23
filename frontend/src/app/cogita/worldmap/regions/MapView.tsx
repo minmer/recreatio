@@ -166,7 +166,7 @@ export interface MapViewProps {
    * 2026-12-22 (STAGE, W3/W6/W7) — go INTO a place of the map (a laboratory's bench, a story, a lesson) on the one stage, over the map;
    * false when the host cannot (then the old link of the panel is used).
    */
-  readonly enterItem?: (kind: 'lab' | 'story' | 'lesson', id: string) => boolean;
+  readonly enterItem?: (kind: 'lab' | 'story' | 'lesson', id: string, how?: 'walker') => boolean;
   /** 2026-12-22 (RUIN ↔ STAGE seam, L6) — how far each laboratory's building stands (0–10), from the learner; passed to the 3D map. */
   readonly labStages?: ReadonlyMap<string, number>;
 }
@@ -189,6 +189,15 @@ export interface MapViewHandle {
   approach(kind: 'lab' | 'story' | 'lesson', id: string): void;
   /** 2026-12-22 (STAGE, W16) — show a thing of the map with its panel (where a place opened by its address lies). */
   open(kind: 'lab' | 'story' | 'lesson', id: string): void;
+  /**
+   * 2026-12-23 (STORY, C.6) — the story's camera and her: down to her (ms of the flight), one leg with her to a scene's tower (ms; the
+   * camera travels with her), a tap ends what moves, where she stands on the screen, the camera now (checks).
+   */
+  downTo(story: string): number;
+  lead(story: string | null, to: string | null): number;
+  skip(): void;
+  walkerSpot(story: string): { readonly x: number; readonly y: number } | null;
+  camera(): { readonly x: number; readonly y: number; readonly dist: number; readonly yaw: number; readonly tilt: number } | null;
 }
 
 /** The region colours (one per top region, in order). */
@@ -650,7 +659,12 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     glide: (kind, id) => { pillars.current?.glide(kind, id); },
     spot: (kind, id) => pillars.current?.spot(kind, id) ?? null,
     replay: () => { pillars.current?.replay(); },
-    fit: () => { pillars.current?.fit(); }
+    fit: () => { pillars.current?.fit(); },
+    downTo: (story) => pillars.current?.downTo(story) ?? 0,
+    lead: (story, to) => pillars.current?.lead(story, to) ?? 0,
+    skip: () => { pillars.current?.skip(); },
+    walkerSpot: (story) => pillars.current?.walkerSpot(story) ?? null,
+    camera: () => pillars.current?.camera() ?? null
   }));
 
   /* -- Panels --------------------------------------------------------------------------------------------------------------- */
@@ -987,7 +1001,20 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         return;
       }
       case 'lane': pickLane(tg.id); return;
-      case 'walker': setWalkerCard({ id: tg.id }); return;
+      case 'walker': {
+        /*
+          2026-12-23 (STORY, C.6: "I touch her. The camera goes down to her, she begins to speak") — whose story can be followed goes
+          in at once where the host has a stage: the camera goes down to her, her story grows out of her. Who still waits (sits) keeps
+          his card: it says what is missing.
+        */
+        const st = layers.stories.find((x) => x.id === tg.id);
+        if (st !== undefined && waitsOf(st) === null && p.enterItem !== undefined) {
+          pillars.current?.downTo(tg.id);
+          if (p.enterItem('story', tg.id, 'walker')) return;
+        }
+        setWalkerCard({ id: tg.id });
+        return;
+      }
       case 'start': houseTouched(); setHint(null); setTower(null); setLead(false); setPanel(null); setRegionPanel(false); setLane(null); setStartPanel(true); return;
       case 'ground': if (tg.water === true) goUp(); else groundTap.current(tg.x, tg.y); return;
       default:

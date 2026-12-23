@@ -20,7 +20,8 @@ import { FullFrame, InFullFrame } from '../../ui/FullFrame';
 import { Loading } from '../../ui/Loading';
 import type { Card } from '../cardBasics';
 import { positionFor, type Learner } from '../learn';
-import { contextVia, EPISODE_POSITION, timeText, type Episode } from '../layers/layers';
+import { contextVia, EPISODE_POSITION, timeText, type Episode, type Links } from '../layers/layers';
+import { StageDock } from '../../ui/stage/usePlace';
 import { MediaPlayer, type MediaControls } from '../media/MediaPlayer';
 import { keepOffline, keepStoryOffline, mediaSource, offlineWanted } from '../media/mediaStore';
 import { SlideBody } from '../SlideView';
@@ -60,6 +61,16 @@ export interface EpisodePlayerProps {
   readonly backLabel?: string;
   /** Ein beendetes Odcinek öffnet gleich die Wahl der Fragen (der Knopf „Powtórka" der Liste). */
   readonly revision?: boolean;
+  /**
+   * 2026-12-23 (STORY, C.6) — DIE GESCHICHTE IN DER KARTE: jeder neue Schritt mit dem, was er verlinkt (die Welt stellt die Szene an ihren
+   * Turm, die Kamera reist mit ihr), und das Ende.
+   */
+  readonly onScene?: (e: { readonly step: string | null; readonly links: Links; readonly ended: boolean }) => void;
+  /**
+   * 2026-12-23 (STORY, W13/W15) — in der Welt: keine Seite „fertig" nach dem Ende (die Karte zeigt, was folgt; sie wartet am letzten
+   * Ort), und wie weit der Lernende ist, steht an seinem Platz unten (der Reihe der Bühne).
+   */
+  readonly inWorld?: boolean;
 }
 
 type Sheet =
@@ -68,6 +79,8 @@ type Sheet =
   | { readonly kind: 'end' }
   | { readonly kind: 'question'; readonly ev: TimelineEvent; readonly card: Card }
   | { readonly kind: 'finished' };
+
+const NO_LINKS_HERE: Links = { towers: [], groups: [], slides: [] };
 
 /** Wie weit ein Sprung der Zeit noch „weiterspielen" ist (Sekunden, bei doppelter Geschwindigkeit) — mehr ist ein Springen: nichts dazwischen gilt als gehört. */
 const PLAY_STEP = 6;
@@ -133,7 +146,7 @@ type FlowSheet =
   | { readonly kind: 'end' }
   | { readonly kind: 'finished' };
 
-function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, backLabel, revision = false }: EpisodePlayerProps & { readonly ep: Episode; readonly flow: Flow }) {
+function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, backLabel, revision = false, onScene, inWorld = false }: EpisodePlayerProps & { readonly ep: Episode; readonly flow: Flow }) {
   const t = useT();
   const framed = useContext(InFullFrame);
   const { lib } = useCtx();
@@ -241,6 +254,8 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
     const s: WalkState = { ...stateRef.current, done: true };
     setState(s);
     keep(true);
+    /* 2026-12-23 (STORY, W13) — in the world no page "finished": without questions to offer, the story is left at once (she waits there). */
+    if (inWorld && endOf().length === 0 && onClose !== undefined) { onClose(); return; }
     setSheet({ kind: endOf().length > 0 ? 'end' : 'finished' });
   };
 
@@ -251,6 +266,7 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
     lastRoot.current = e.step ?? prev;
     if (prev !== null && prev !== e.step) touched.current = true;
     let s = walkTo(model, stateRef.current, e.step, e.visited);
+    onScene?.({ step: e.step, links: e.step === null ? NO_LINKS_HERE : model.linksOf(e.step) ?? NO_LINKS_HERE, ended: e.ended });
     const left = leftSteps(prev, e, (a, b) => edges.has(`${a}>${b}`));
     const ending = e.ended || (to !== undefined && left.includes(to));
     /* Mehrere Haltepunkte nach demselben Schritt: zusammen ein Blatt (der Name des ersten). */
@@ -339,14 +355,17 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
     setState(withResult(walkAsked(model, stateRef.current, a.group), a.group, answer.outcome.correctness, stateRef.current.done));
   };
   const offered = sheet?.kind === 'end' ? endOf() : [];
-  const afterAsk = (then: 'resume' | 'finish' | 'stay') => { if (then === 'finish') setSheet({ kind: 'finished' }); else if (then === 'stay') setSheet(null); else resume(); };
+  /* 2026-12-23 (STORY, W13) — after the questions at the end, in the world: out to the map (no page "finished"). */
+  const afterAsk = (then: 'resume' | 'finish' | 'stay') => { if (then === 'finish') { if (inWorld && onClose !== undefined) onClose(); else setSheet({ kind: 'finished' }); } else if (then === 'stay') setSheet(null); else resume(); };
 
   return (
     <div className="cg cg-ep" data-episode-player={ep.id} data-ep-mode="flow" data-ep-flow={flow.id} data-ep-step={state.spot.step ?? ''} data-ep-pending={open.length}>
       {restartOpen && <StoryRestart name={ep.name} onClose={() => setRestartOpen(false)} onRestart={startOver} />}
       <div className="cg-row-between">
         {onClose !== undefined && !framed && <button type="button" className="wk-link-btn" onClick={onClose}>‹ {backLabel ?? t('cogitaLayers.back')}</button>}
-        <span className="cg-muted" data-ep-heard={share}>{t('cogitaEpisode.flow.walked', { percent: share })}</span>
+        {inWorld
+          ? <StageDock><span className="wk-stage-far" data-ep-heard={share}>{t('cogitaEpisode.flow.walked', { percent: share })}</span></StageDock>
+          : <span className="cg-muted" data-ep-heard={share}>{t('cogitaEpisode.flow.walked', { percent: share })}</span>}
       </div>
       {mode === 'learn' && learner === null && <p className="cg-muted">{t('cogitaEpisode.notKept')}</p>}
       {mode === 'learn' && sheet === null && state.walked.length <= 1 && <EpisodeFactsView facts={episodeFacts(lib, ep, flow)} needsOnly />}
@@ -360,7 +379,7 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
         <EndOffer all={offered.length} rest={restOf(offered, state.results).length}
           onAll={() => setSheet({ kind: 'ask', asks: endOf(), then: 'finish' })}
           onRest={() => setSheet({ kind: 'ask', asks: restOf(endOf(), stateRef.current.results), then: 'finish' })}
-          onNone={() => setSheet({ kind: 'finished' })} />
+          onNone={() => { if (inWorld && onClose !== undefined) onClose(); else setSheet({ kind: 'finished' }); }} />
       )}
       {sheet?.kind === 'ask' && (
         <AskRun key={sheet.then} lib={lib} learner={learner} asks={sheet.asks} via={via} record={recording}

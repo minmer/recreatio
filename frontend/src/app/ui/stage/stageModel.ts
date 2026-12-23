@@ -83,10 +83,12 @@ const NO_FLIGHT: ReadonlySet<PlaceKind> = new Set<PlaceKind>(['contest', 'class'
  * How a change of place moves. `approach` (only into a laboratory, only with full motion and the setting on): the camera goes calmly
  * closer, then the bench grows — the setting `soft` makes it the soft change (L6: one setting, no rebuild).
  */
-export function changeOf(kind: ChangeKind, motion: MotionLevel, place: PlaceKind, opts: { readonly from?: boolean; readonly labApproach?: 'approach' | 'soft' } = {}): Change {
+export function changeOf(kind: ChangeKind, motion: MotionLevel, place: PlaceKind, opts: { readonly from?: boolean; readonly labApproach?: 'approach' | 'soft'; readonly camera?: boolean } = {}): Change {
   if (motion === 'off') return { ms: 0, style: 'none' };
   if (motion === 'reduced' || NO_FLIGHT.has(place)) return { ms: SOFT_MS, style: 'fade' };
   if (kind === 'travel') return { ms: TRAVEL_MS, style: 'grow' };
+  /* 2026-12-23 (STORY, C.3/C.6: "I touch her. The camera goes down to her"; a path is walked on its road) — the camera goes there first. */
+  if ((place === 'story' || place === 'lesson' || place === 'path') && kind === 'enter' && opts.camera === true) return { ms: APPROACH_MS + STEP_MS, style: 'approach' };
   if (place === 'lab' && kind === 'enter') return (opts.labApproach ?? 'approach') === 'approach' ? { ms: APPROACH_MS + STEP_MS, style: 'approach' } : { ms: SOFT_MS * 2, style: 'fade' };
   return { ms: STEP_MS, style: opts.from === false ? 'fade' : 'grow' };
 }

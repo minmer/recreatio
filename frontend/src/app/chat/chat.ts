@@ -129,12 +129,21 @@ export interface ChatDetail extends Omit<ChatRow, 'unread' | 'seats' | 'pendingS
   /** Welche meiner Rollen hier schreiben dürfen — und welche hineinlassen. */
   readonly writers: readonly string[];
   readonly certifiers: readonly string[];
+  /**
+   * 2026-12-23 (§14.3 A8) — welche meiner Rollen hier moderieren: nur wer den Bereich führt (admin), zu zweit niemand. Ein Dienst
+   * von vorher schickt es nicht — dann gilt `certifiers` wie bisher (`moderatesIn`).
+   */
+  readonly moderators?: readonly string[];
 
   readonly seats: readonly ChatSeat[];
 
   /** 0080 — nur in der Rozmowa und im Kanał eines Bereichs. */
   readonly forms?: readonly AudienceForm[];
 }
+
+/** Ob ich in dieser Rozmowa moderiere (Nachrichten anderer löschen, Zasady, Anheften) — dieselbe Regel wie der Dienst. */
+export const moderatesIn = (chat: Pick<ChatDetail, 'kind' | 'certifiers' | 'moderators'> | null | undefined): boolean =>
+  chat != null && chat.kind !== 'direct' && (chat.moderators ?? chat.certifiers).length > 0;
 
 export interface SealedMessage {
   readonly messageId: string;
@@ -186,10 +195,13 @@ export interface SealedVersion {
  * `withHidden`: auch sie — für „Nowa rozmowa", die je Paar nur eine kennt und dann die gelöschte wieder öffnet.
  */
 export async function loadChats(from: From = 'service', withHidden = false): Promise<{ chats: readonly ChatRow[] }> {
-  const [got, marks] = await Promise.all([callFrom<{ chats: readonly ChatRow[] }>(from, '/workspace/chats'), hiddenMarks(from)]);
+  /* 2026-12-23 — der Dienst lässt sie selbst weg (auch für Browser von vorher); `hidden=true` bittet um alle. Ein Dienst von vorher überhört es. */
+  const [got, marks] = await Promise.all([
+    callFrom<{ chats: readonly ChatRow[] }>(from, withHidden ? '/workspace/chats?hidden=true' : '/workspace/chats'), hiddenMarks(from)
+  ]);
   const chats = withHidden ? got.chats : got.chats.filter((chat) => shownChat(chat, marks));
   /* 2026-12-20 — eine Rozmowa, die es für mich nicht mehr gibt: auch ihre Abschriften gehen von diesem Gerät. */
-  if (from === 'service' && !wasCopy('/workspace/chats')) void dropKeptExcept('/workspace/chat/', chats.map((one) => one.chatId)).catch(() => undefined);
+  if (from === 'service' && !withHidden && !wasCopy('/workspace/chats')) void dropKeptExcept('/workspace/chat/', chats.map((one) => one.chatId)).catch(() => undefined);
   return { chats: await Promise.all(chats.map(async (chat) => chat.seatId == null ? chat : {
     ...chat,
     seatName: await openSeatName({ seatId: chat.seatId, areaId: chat.seatAreaId, nameSealed: chat.seatNameSealed, nameEpoch: chat.seatNameEpoch })
@@ -746,7 +758,7 @@ export async function startSelfChat(areaId: string, personRoleId: string): Promi
     await createChat({ chatId, areaId, kind: 'self', asRoleId: personRoleId, postingPolicy: 'members' });
     return chatId;
   } catch (e) {
-    const had = (await loadChats().catch(() => ({ chats: [] as readonly ChatRow[] }))).chats.find((c) => c.areaId === areaId);
+    const had = (await loadChats('service', true).catch(() => ({ chats: [] as readonly ChatRow[] }))).chats.find((c) => c.areaId === areaId);
     if (had !== undefined) return had.chatId;
     throw e;
   }

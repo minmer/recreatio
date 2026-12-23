@@ -126,6 +126,13 @@
     "tryFail": "✗ {label}: {why}",
     "replayHead": "Laboratoria, które używają zmienionego zestawu {kit} ({count})",
     "replayOk": "✓ {lab}: nadal rozwiązane.",
-    "replayFail": "✗ {lab}: już nie działa — {why}"
+    "replayFail": "✗ {lab}: już nie działa — {why}",
+    "samplesHead": "Przykłady do {lab}, ocenione ponownie ({count})",
+    "samplesOk": "✓ Każdy przykład daje to, czego oczekuje, a rozwiązanie osiąga pełną liczbę punktów.",
+    "sampleFail": "✗ {note}",
+    "sampleAdvice": "– {note}",
+    "checkUnknown": "Warunku {name} nie ma w tym świecie.",
+    "checkParam": "Warunek {name} potrzebuje wartości dla {param}.",
+    "samplesFailed": "Nie udało się ocenić przykładów: {why}"
   }
 }

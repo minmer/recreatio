@@ -411,9 +411,9 @@ internal static class RoleActChecks
             check((await HoldersAsync(c, r.Id, l)).Status == 403, "holders: the redeemer does not see who holds the role");
             check((await HoldersAsync(b, r.Id, b.Person)).Status == 403, "holders: a member does not either");
             var list = await HoldersAsync(a, r.Id, r);
-            check(list.Status == 200 && list.Body.Contains(Ids.ToText(l.Id)) && list.Body.Contains(Ids.ToText(invitation))
-                  && list.Body.Contains(Ids.ToText(b.Person.Id)),
-                "holders: the leader sees every holder, the link among them with its invitation");
+            check(list.Status == 200 && list.Body.Contains(Ids.ToText(l.Id)) && list.Body.Contains(Ids.ToText(b.Person.Id))
+                  && list.Body.Contains("\"invitationId\"") && !list.Body.Contains(Ids.ToText(second)),
+                "holders: the leader sees every holder, the link among them with its newest live invitation (not the revoked one)");
             check(await CountAsync("SELECT COUNT(*) FROM app.change WHERE thing_id = @r AND act = N'list';", ("@r", r.Id)) == 0,
                 "holders: reading is not recorded");
 

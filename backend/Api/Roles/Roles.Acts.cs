@@ -433,7 +433,9 @@ public static partial class Roles
                                     AND x.to_role_id = i.role_id AND {RoleEdges.Live("x")}))
             FROM app.invitation i
             WHERE i.purpose = N'area-link'
-              AND i.role_id IN (SELECT e.from_role_id FROM app.role_edge e WHERE e.to_role_id = @id AND {RoleEdges.Live("e")});
+              AND i.role_id IN (SELECT e.from_role_id FROM app.role_edge e WHERE e.to_role_id = @id AND {RoleEdges.Live("e")})
+            /* Eine Linkrolle kann mehrere Einladungen haben: gezeigt wird die neueste lebende, sonst die neueste. */
+            ORDER BY CASE WHEN i.revoked_at IS NULL THEN 0 ELSE 1 END, i.created_at DESC;
             """, scope.Connection, scope.Tx))
         {
             cmd.Parameters.AddWithValue("@id", id);
@@ -441,6 +443,7 @@ public static partial class Roles
             while (await reader.ReadAsync(ctx.RequestAborted))
             {
                 var max = reader.GetInt32(8);
+                if (links.ContainsKey(reader.GetGuid(1))) continue;
                 links[reader.GetGuid(1)] = new
                 {
                     invitationId = Ids.ToText(reader.GetGuid(0)),

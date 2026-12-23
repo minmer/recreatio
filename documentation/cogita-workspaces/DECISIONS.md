@@ -926,3 +926,28 @@ criterion that reads the bench (V9).
 ### WB-FRAME-24 — the bench as a verdict reads it: `benchWorld`, `benchGiven`, `BenchObject.links()` (new, optional)
 
 Only the bench holds all objects together, so it gives what a verdict reads, without knowing any object: `benchGiven(bench)` is the bench part of an answer (the registry, every object's members, every object's links: `readBenchGiven` of `sceneTask.ts` reads it back; the host adds the calculator's `strip`), and `benchWorld(bench)` is that plus the names and functions of all objects merged (in the order of the objects: the first name wins) and the objects' snapshots as `extra` (the state's sign). What belongs to a task stays with the one who lays the task (package WORKSHEET): `calc`/`recalc` from the calculator's strip, `measured` made by `measuredBy` when the task's lines are set, `ownRuns` after `setGoals(ownGoalsOf(lines))` and `settled()`, the Check (`judge`, `check`), GoalList and the evidence (`goalEvent`, the done event). An object that draws links gives them in `links()`, both ends as addresses (a text: package TEXT).
+
+### WB-KITS-20 — The calculator's one line is advice, a third level of the import check
+Option (a): `RawCheck.advice` and the level `advice` in the messages and groups of every import check (scripts, the preview MCP's "# Advice", the service's `CheckImportResult.Advice`/`AdviceCount`). It is said after the warnings, never counted as a warning and never blocks (order §10.3: "as advice and not as an error"). The documented examples should still write `calculator` on their number questions; that is the guides package's job.
+
+### WB-KITS-21 — The import dialog replays the samples of every question that comes in
+Each interactive question of the plan whose task is judged line by line is graded again on its samples (`replaySamples`), with the kits and graphics it will have. A mismatch, a solution short of the full score and an unreadable constraint are named, and a target without a nearly right sample is advice. For a changed world kit, the dialog names only the sample notes that are new compared with the kit as it was.
+
+### WB-KITS-22 — The dialog judges samples with the constraints the card uses
+The dialog reads a task the way the card does (`interactiveSpec`, with the original `checks-base`), so it never promises what the learner will not get. Once the bench and the card pass the world's `checks` kits to `readSceneTask`, the dialog must pass them too.
+
+### WB-KITS-23 — The three rule presets stay where TEXT put them
+bench-text names the options for every thing. The presets `sameForm`, `sharedWordsAcrossLink` and `unlinkedWordsInTarget` stay as `TEXT_RULE_PRESETS` in the text model (K9, done by TEXT), because no kit key reads presets and unread data in a kit would be a placeholder.
+
+### WB-KITS-24 — withBenchParts lives in the bench's kit reader
+Whoever makes a text object for a bench passes its drawing through `withBenchParts` (`pages/motion/bench/benchKits.ts`), so the frame can use it without importing the Cogita dialog.
+
+### WB-PROGRAM-12 — On the bench a value place is asked by the bench; a unit is shown once
+On the bench a tap on a value place hands `placeTool(line, place)` to `onAsk` (chips, or a number starting at `a.<place>` read through `valuesAt`), so the one ask row, the kits' runner and the bench's undo serve it; only the program on its own (`ProgramEditor`) keeps the choice under the line. A `set` value is a choice, a number, an id, or an expression over the line (`a.s + 0.5`); a chip answered as text stays a number; and a place that shows its unit (`2 s`) swallows the same unit written after it in the words (`wait {s} s`), because the original's words now end at the place.
+
+### WB-SCENE-13 — a scene opens showing everything, in the bench's group colours
+
+The scene object sets `zoomStart: 0` (WB-FRAME-18), so a circuit opens whole and the learner zooms in from there. Its group rings and letters take the bench's colours through `cssColor` (`v1`–`v8` → `--vz-*` on `.bn`, WB-FRAME-20); its own `--so-v*` are gone, so a group has one colour on a text and on a circuit (outside a bench a ring falls back to the accent).
+
+### WB-TEXT-11 — A text gives each link and each piece once, however many objects stand over its run
+`links()` (WB-FRAME-24) gives both ends as `{ object, at: { mark, g, t, a, b } }`, each end in the object that shows its text; because `benchGiven` reads every object, a link is given only by the object that shows its first end and a piece only by the first object that shows its text, so `linked()` and the stored answer never count anything twice. A link with an end in a text no object shows cannot be addressed and is not given.

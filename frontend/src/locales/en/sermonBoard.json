@@ -1,0 +1,113 @@
+{
+  "label": "Board of the sermon",
+  "saveFailed": "Could not save. Try again.",
+  "undo": "Undo",
+  "undone": "Undone.",
+  "ways": {
+    "label": "Ways through the board",
+    "none": "No way",
+    "compare": "Compare with",
+    "compareNone": "nothing",
+    "compareSays": "Two ways at once: the first solid, the second dashed.",
+    "play": "Play",
+    "playSays": "The camera flies from station to station; ◀ ▶, the arrow keys or a tap on a station move on.",
+    "stop": "Stop",
+    "follow": "Follow the recording",
+    "followSays": "While a recording plays, the board shows the point being spoken.",
+    "record": "New way",
+    "recordSays": "Tap the cards in the order of the way.",
+    "recordCount": {
+      "one": "{count} station",
+      "other": "{count} stations"
+    },
+    "recordName": "Name of the way",
+    "recordSave": "Save the way",
+    "recordUndo": "Remove the last station",
+    "cancel": "Cancel",
+    "newName": "Way {n}",
+    "remove": "Delete this way",
+    "removed": "The way is deleted.",
+    "saved": "The way is saved."
+  },
+  "layout": {
+    "reset": "Generated layout",
+    "resetSays": "Takes away every card placed by hand.",
+    "resetDone": "The board is laid out anew.",
+    "moveHint": "Drag a card to place it; the place is kept.",
+    "phoneHint": "Cards are placed on a wide screen."
+  },
+  "notes": {
+    "layer": "To improve",
+    "layerCount": {
+      "one": "To improve ({count})",
+      "other": "To improve ({count})"
+    },
+    "layerSays": "Working notes beside their points — only you see them.",
+    "kinds": "Kinds of notes",
+    "closed": "Also done and dropped",
+    "empty": "No notes to show.",
+    "way": "Notes",
+    "list": "Notes to improve",
+    "proposed": "AI proposal",
+    "public": "public",
+    "makePublic": "Show to readers",
+    "makePrivate": "Keep private",
+    "playAt": "Play {delivery} from {at}",
+    "point": "at {point}",
+    "after": "belongs after {point}",
+    "inBlock": "This point belongs to a building block: its words are changed in the block.",
+    "state": {
+      "open": "open",
+      "done": "done",
+      "dropped": "dropped"
+    },
+    "act": {
+      "point": "Add to the plan",
+      "append": "Append to the point",
+      "replace": "Replace the point's words",
+      "move": "Move after {point}",
+      "done": "Done",
+      "drop": "Drop",
+      "reopen": "Open again"
+    },
+    "actSays": {
+      "point": "Done, and the sentence becomes a new point of the plan.",
+      "append": "Done, and the sentence is appended to the point.",
+      "replace": "Done, and the point says the sentence instead.",
+      "move": "Done, and the point moves in the plan.",
+      "done": "Only mark it as done; the plan stays."
+    },
+    "toast": {
+      "point": "Added to the plan as {id}.",
+      "append": "Appended to the point.",
+      "replace": "The point's words are replaced.",
+      "move": "The point is moved.",
+      "done": "Marked as done.",
+      "dropped": "The note is dropped.",
+      "open": "The note is open again.",
+      "added": "The note is added."
+    },
+    "add": {
+      "open": "Add a note",
+      "kind": "Kind",
+      "text": "What is wrong or missing",
+      "sentence": "The sentence (optional)",
+      "save": "Add",
+      "cancel": "Cancel"
+    }
+  },
+  "panel": {
+    "label": "The chosen point",
+    "entries": "In the knowledge bases",
+    "alsoIn": "The same building block also in",
+    "notes": "Notes to improve here",
+    "untitled": "(untitled)"
+  },
+  "structure": {
+    "label": "Board of the structure",
+    "order": "In order",
+    "orderSays": "A line through the sermons in the order of the structure.",
+    "openSays": "A tap on a sermon opens it.",
+    "empty": "Nothing in this structure yet."
+  }
+}

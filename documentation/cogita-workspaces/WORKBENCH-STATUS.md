@@ -23,7 +23,7 @@ open row. Checked by `frontend/scripts/app-bench-ledger-check.mjs`.
 | L2 | All laboratories look exactly the same; nothing of their content is shown on the map | done | map3d/gl/models/ruin.ts, m3FromRegions.ts | app-wm-lab-stage-check 39/0 (two labs of different subjects, same picture at 0/4/10) | one house everywhere, scaled only by labSize, faces south |
 | L3 | Stages 0 to 10 as in C.8, by the share of finished tasks; the first task reaches stage 1 at least | done | worldmap/model/labStage.ts | app-wm-lab-stage-check 39/0 (sections 1-2) | weighted tenths rounded down; first finished task at least 1; zero weights count tasks |
 | L4 | Stage 10 only when everything is done; several stages are built one after the other | done | model/labStage.ts, map3d/m3Anim.ts | app-wm-lab-stage-check 39/0 | 10 only when all done; 750 ms per stage, at most 4.5 s, reduced motion jumps |
-| L5 | What has been built never decays | partly | model/labStage.ts (max of kept and computed, value ~labstage.<lab>) | app-wm-lab-stage-check 39/0 (section 3) | never decays in the model; left: learn.ts keepModelValues must keep ~labstage. or the server copy drops it |
+| L5 | What has been built never decays | done | model/labStage.ts (max of kept and computed), cogita/learn.ts keepModelValues (keeps ~labstage.), WorldLandscape.tsx (writes labStages.write) | app-wm-lab-stage-check 39/0 (section 3) | never decays in the model; the learner's writer keeps ~labstage. so the server copy holds it |
 | L6 | Going in: calm approach, then the bench; one setting reduces it to a soft change | partly | ui/stage/stageSettings.ts, regions/MapView.tsx (approach), WorldLandscape.tsx (labShown) | app-world-stage-check 70/0; app-wm-lab-stage-check 39/0 | approach and its setting; a higher stage waits until the learner is back on the map; open: seen with a real laboratory |
 | L7 | The logic gives only a number; the look can be exchanged | done | model/labStage.ts (number) vs map3d/gl/models/ruin.ts (look) | app-wm-lab-stage-check 39/0 | the logic gives only a number |
 | L8 | Flat map and weak graphics: symbol with three states; drawing stays cheap | done | worldmap/labMark.ts, WorldPillars.tsx, map3d/gl/models/ruin.ts | app-wm-lab-stage-check 39/0 (at most 4 meshes for 40 labs, none without labs); `pictures/RUIN/symbol-2d.png` | flat symbol in three states; real WebGL render: 67 calls without labs, 72 with 11 labs |
@@ -60,54 +60,54 @@ open row. Checked by `frontend/scripts/app-bench-ledger-check.mjs`.
 
 | No. | Requirement | State | Where | Proof | Note |
 | --- | --- | --- | --- | --- | --- |
-| F1 | One bench stands, the tasks are laid on it; a change of task changes nothing | open | | | |
-| F2 | Nothing at the side, on no size | open | | | |
-| F3 | Object at least 85 % of the height with the tray closed | open | | | |
-| F4 | Object header, task line, toolbox; phone on its side in one row | open | | | |
+| F1 | One bench stands, the tasks are laid on it; a change of task changes nothing | partly | pages/motion/bench/useBench.ts | app-bench-frame-check 164 passed | the controller: a change of task leaves marks, groups, hand, zoom and objects alone; open: mounted per worksheet (WORKSHEET) |
+| F2 | Nothing at the side, on no size | done | pages/motion/bench/ui/Workbench.tsx, bench.css | app-bench-frame-check 164 passed; `pictures/FRAME/pl-390x844-tray.png`, `pictures/FRAME/pl-1280x800-tasks.png`, `pictures/FRAME/pl-844x390-tasks.png` | nothing beside the object at five sizes with nothing, tray or tasks open |
+| F3 | Object at least 85 % of the height with the tray closed | done | pages/motion/bench/ui/Workbench.tsx (objectMin) | app-bench-frame-check 164 passed; `pictures/FRAME/pl-390x844-plain.png`, `pictures/FRAME/pl-1280x800-plain.png` | 85 % with nothing open; with the calculator open the object must keep a third (being fixed: pl-390x844-calc.png showed 23 %) |
+| F4 | Object header, task line, toolbox; phone on its side in one row | done | pages/motion/bench/ui/Workbench.tsx, TaskLine.tsx, Toolbox.tsx | app-bench-frame-check 164 passed; `pictures/FRAME/pl-844x390-plain.png` | on its side task line and toolbox in one row |
 | F5 | The six tabs have their new places (section 5) | open | | | |
 | F6 | Questions of a task answered in the panel, the object visible above | open | | | |
-| F7 | The keyboard does not cover the field or hide the object completely | open | | | |
-| F8 | Tasks, toolbox and properties unfold from below, one at a time | open | | | |
-| F9 | Nothing changes its place by itself | open | | | |
+| F7 | The keyboard does not cover the field or hide the object completely | done | pages/motion/bench/ui/Workbench.tsx (visualViewport) | app-bench-frame-check 164 passed; `pictures/FRAME/pl-390x844-keyboard.png` | tested with a simulated visualViewport; a real phone keyboard is to be tried in the final pass |
+| F8 | Tasks, toolbox and properties unfold from below, one at a time | done | pages/motion/bench/ui/Workbench.tsx | app-bench-frame-check 164 passed | tasks, toolbox, properties: one at a time, all from below |
+| F9 | Nothing changes its place by itself | done | pages/motion/bench/ui/Toolbox.tsx, Tray.tsx, trayModel.ts | app-bench-frame-check 164 passed | categories and tray entries keep their x |
 
 ## K · Templates
 
 | No. | Requirement | State | Where | Proof | Note |
 | --- | --- | --- | --- | --- | --- |
-| K1 | Kits `tools`, `toolbox`, `marks`, `checks`, `lab`, `program`, and key sets, read from the import | open | | | |
-| K2 | A tool is described: `on`, `with`, `when`, `why`, `ask`, `do`, `keep`, `say` | open | | | |
-| K3 | Only the basic steps are code (4.3) | open | | | |
-| K4 | `options` on marks, links and parts | open | | | |
-| K5 | `use`, `params`, `extend`, `version`, `basedOn`; inside the world named, not copied | open | | | |
-| K6 | Nearest wins: kit of the world → laboratory → worksheet → task | open | | | |
-| K7 | Originals without privilege; a copy under another name behaves the same | open | | | |
-| K8 | No kit says anything about rows, positions or screen sizes | open | | | |
+| K1 | Kits `tools`, `toolbox`, `marks`, `checks`, `lab`, `program`, and key sets, read from the import | done | pages/motion/bench/benchKits.ts, bench/kits/*.json, bench/originals.ts | app-bench-kits-check 13 passed (reading: every kind of kit in one document, also through the import, key sets included) | tools, toolbox, marks, checks, lab, program and the calculator's key sets read from one document |
+| K2 | A tool is described: `on`, `with`, `when`, `why`, `ask`, `do`, `keep`, `say` | done | pages/motion/bench/benchKits.ts, bench/toolRun.ts, bench/alphabet.ts | app-bench-kits-check 13 passed (a foreign tool with every key in another language); app-bench-check 6 passed (foreign tools run, ask and undo in one step) | on/with/when/why/ask/do/keep/say all read and run |
+| K3 | Only the basic steps are code (4.3) | done | pages/motion/bench/alphabet.ts | app-bench-check 6 passed (the source search: 30 files of pages/motion/bench, no subject outside the JSON); app-bench-kits-check 13 passed (unknown steps refused) | only the basic steps are code |
+| K4 | `options` on marks, links and parts | done | bench/kits/bench-text.json (text part with options), bench-scene.json (values, renew) | app-bench-kits-check 13 passed (what is offered is kit data) | options on marks, links and parts come from the kit; the text model's defaults emptied, the world's own kit first |
+| K5 | `use`, `params`, `extend`, `version`, `basedOn`; inside the world named, not copied | done | bench/worldKits.ts, benchKits.ts (withParams, extend) | app-bench-kits-check 13 passed (reading, take); app-lab-kit-check 46/0 | use/params/extend/version/basedOn; inside the world named, not copied |
+| K6 | Nearest wins: kit of the world → laboratory → worksheet → task | done | bench/labKits.ts, benchKits.ts | app-bench-kits-check 13 passed (nearest wins); app-bench-check 6 passed (all 11 defaults set differently by world kit, laboratory and task) | world kit → laboratory → worksheet → task; a task cannot change the toolbox |
+| K7 | Originals without privilege; a copy under another name behaves the same | done | bench/originals.ts, scene/kits.ts (a world copy under a shipped name wins) | app-bench-check 6 passed (originals taken away after the import change nothing; a copy under other names behaves the same) | originals have no privilege |
+| K8 | No kit says anything about rows, positions or screen sizes | done | pages/motion/bench/benchKits.ts | app-bench-kits-check 13 passed (rows refused) | layout keys refused; names authors give are not layout |
 | K9 | `TEXT_RULES` as expressions, old names as presets | done | pages/motion/text/textModel.ts (TEXT_RULE_PRESETS), textRun.ts | app-text-object-check 8/0 (presets equal the old engine on 120 random states); app-text-lab-check 19/0 | old names as presets of expressions |
-| K10 | The import check: names, circles, five categories, three levels, steps, choices; tries the tools in the browser | open | | | |
-| K11 | The five tests in section 12 | open | | | |
-| K12 | A whole method used twice with different material | open | | | |
-| K13 | Templates live in the world, once per world; no new laboratory reads the JSON in the code | open | | | |
-| K14 | A kit carries its trials; they run when it is brought in or changed | open | | | |
-| K15 | A change of a kit replays the laboratories of the world that use it, before it is taken over | open | | | |
-| K16 | A laboratory can only narrow a kit, never change how it works | open | | | |
-| K17 | The import takes originals into the world (`take`), nothing doubled; a newer original is only reported | open | | | |
+| K10 | The import check: names, circles, five categories, three levels, steps, choices; tries the tools in the browser | done | importCheck/benchKitCheck.ts, cogita/kitReview.ts, cogita/KitReviewSection.tsx, importCheck/check.ts (level advice) | app-bench-kits-check 13 passed (circle, sixth category, fourth level; the import check; the dialog's review; the calculator line as advice); app-import-check 111 pass | the dialog section was not yet looked at in the running app (final pass Z6) |
+| K11 | The five tests in section 12 | done | scripts/app-bench-check.mjs | app-bench-check 6 passed | the five tests of section 12 plus the source search |
+| K12 | A whole method used twice with different material | done | bench/labKits.ts, bench/worldKits.ts | app-bench-check 6 passed (one lab kit, two worksheets with other material; a new version reaches both, task ids and progress stay) |  |
+| K13 | Templates live in the world, once per world; no new laboratory reads the JSON in the code | done | bench/worldKits.ts, bench/originals.ts | app-bench-check 6 passed (the source search); app-bench-kits-check 13 passed (take) | templates in the world, once per world; the fallback reads bench-base data, no laboratory reads JSON in the code |
+| K14 | A kit carries its trials; they run when it is brought in or changed | done | bench/kitTrials.ts | app-bench-kits-check 13 passed (trials: the originals pass on text, scene and program; a failing trial says why) | trials run when a kit is brought in or changed |
+| K15 | A change of a kit replays the laboratories of the world that use it, before it is taken over | done | bench/kitTrials.ts (replayWorld), cogita/kitReview.ts | app-bench-kits-check 13 passed (a change of a world kit replays the laboratory that uses it) | sample notes are also compared before/after; that path has no test of its own |
+| K16 | A laboratory can only narrow a kit, never change how it works | done | bench/labKits.ts | app-bench-kits-check 13 passed (a laboratory only narrows) | words and limit allowed, a limit never widens |
+| K17 | The import takes originals into the world (`take`), nothing doubled; a newer original is only reported | done | bench/worldKits.ts, cogita/json.ts (take) | app-bench-kits-check 13 passed (take; a newer original is reported, never taken over) | copies with basedOn and version, needs first, nothing doubled; key sets of the calculator too |
 
 ## T · Toolbox
 
 | No. | Requirement | State | Where | Proof | Note |
 | --- | --- | --- | --- | --- | --- |
-| T1 | Up to five categories, always in the same place, icon and word | open | | | |
-| T2 | Tray: low stays, high closes after taking; at most 40 % | open | | | |
-| T3 | Groups of tools as a third level inside the same tray, with ‹ | open | | | |
-| T4 | Each category remembers its last tool; "recently used" | open | | | |
-| T5 | Back to the previous tool with one tap | open | | | |
-| T6 | The tool in hand is visible in two places | open | | | |
-| T7 | Tool first and thing first, both | partly | bench/objects/sceneObject.ts | app-scene-object-check 7 groups; `pictures/SCENE/frame-phone-chosen.png`, `pictures/SCENE/phone-stock.png`, `pictures/SCENE/phone-connect.png` | scene: a tap with an empty hand chooses the part; with a part in hand only free places light up; connect by two taps; open: the frame's hand (FRAME) |
-| T8 | Options of the touched thing (give to someone else, change the ohms, …) | partly | bench/objects/sceneObject.ts (options), text/textBench.ts (option names) | app-scene-object-check 7 groups (options, with the real electronics kits) | the kind's options from the kits win, else can + actions as data; open: the options row in the frame (FRAME) |
-| T9 | Tools that cannot be used stay visible and say why | open | | | |
-| T10 | Undo and redo for everything; one tool = one step | open | | | |
-| T11 | A tap for every drag, a key for every tap; 44 px; screen reader; words fit on 360 px in three languages | open | | | |
-| T12 | A large toolbox can grow with the tasks (`from`) and has a search | open | | | |
+| T1 | Up to five categories, always in the same place, icon and word | done | pages/motion/bench/ui/Toolbox.tsx | app-bench-frame-check 164 passed; `pictures/FRAME/pl-390x844-plain.png` |  |
+| T2 | Tray: low stays, high closes after taking; at most 40 % | done | pages/motion/bench/ui/Tray.tsx, trayModel.ts | app-bench-frame-check 164 passed; `pictures/FRAME/pl-390x844-tray.png` | low tray stays, high tray closes after taking |
+| T3 | Groups of tools as a third level inside the same tray, with ‹ | done | pages/motion/bench/ui/Tray.tsx | app-bench-frame-check 164 passed | third level with a back arrow |
+| T4 | Each category remembers its last tool; "recently used" | done | pages/motion/bench/hand.ts | app-bench-frame-check 164 passed | last tool per category, recently used |
+| T5 | Back to the previous tool with one tap | done | pages/motion/bench/hand.ts | app-bench-frame-check 164 passed | Esc ladder, X swaps to the previous tool |
+| T6 | The tool in hand is visible in two places | done | pages/motion/bench/ui/HandChip.tsx, Toolbox.tsx | app-bench-frame-check 164 passed | hand in two places and on the cursor; the object gets the bound choices |
+| T7 | Tool first and thing first, both | done | pages/motion/bench/useBench.ts, objects/sceneObject.ts | app-bench-frame-check 164 passed; app-scene-object-check 7 groups; `pictures/SCENE/frame-phone-chosen.png` | tool first and thing first; after laying a part it is chosen |
+| T8 | Options of the touched thing (give to someone else, change the ohms, …) | done | pages/motion/bench/ui/Properties.tsx, useBench.ts (object tools merged) | app-bench-frame-check 164 passed; app-scene-object-check 7 groups | options of the touched thing, including the object's own tools |
+| T9 | Tools that cannot be used stay visible and say why | done | pages/motion/bench/ui/Tray.tsx, toolRun | app-bench-frame-check 164 passed | an unusable tool stays and says why |
+| T10 | Undo and redo for everything; one tool = one step | done | pages/motion/bench/useBench.ts | app-bench-frame-check 164 passed | one undo per tool run |
+| T11 | A tap for every drag, a key for every tap; 44 px; screen reader; words fit on 360 px in three languages | done | pages/motion/bench/bench.css, ui/* | app-bench-frame-check 164 passed; `pictures/FRAME/pl-360x740-plain.png` | 44 px targets, words fit at 360 px in en/de/pl, keys for taps; screen reader labels |
+| T12 | A large toolbox can grow with the tasks (`from`) and has a search | done | pages/motion/bench/ui/Tray.tsx (from, search) | app-bench-frame-check 164 passed | from keeps the place, / opens the search |
 
 ## G · Text and groups
 
@@ -116,11 +116,11 @@ open row. Checked by `frontend/scripts/app-bench-ledger-check.mjs`.
 | G1 | Tap a word, tap a verse number, drag sideways marks, up and down scrolls, two fingers zoom | done | pages/motion/text/TextView.tsx, textGestures.ts, textBench.ts | app-text-object-check 8/0 (gestures); `pictures/TEXT/pl-390x844-drag.png`, `pictures/TEXT/pl-390x844-marked.png` | mouse drag driven in a browser; finger gestures as pure cases, to be tried with touch in the final pass |
 | G2 | Handles; no long press as the only way | done | pages/motion/text/TextView.tsx | app-text-object-check 8/0; `pictures/TEXT/pl-390x844-close.png` | tap a handle, then the word; long press only an extra way |
 | G3 | Overlapping groups | done | pages/motion/text/textRun.ts (overlap per group) | app-text-object-check 8/0 (view reading); `pictures/TEXT/pl-360x740-reading.png` | different groups overlap; a group overlapping itself merges |
-| G4 | The learner makes, names, colours, renames, removes groups | partly | pages/motion/text/textBench.ts, bench/objects/textObject.ts | app-text-object-check 8/0 (object, old states) | object side done (members carry the group, marks drawn from the registry); open: making, naming, colouring, renaming in the bench frame |
-| G5 | Groups across several objects, and on parts and lines | partly | bench/objects/sceneObject.ts (rings and letters on parts), objects/programObject.ts (badges on lines), text/textBench.ts | app-scene-object-check 7 groups; app-program-check 13/0; `pictures/SCENE/land-stock.png`, `pictures/SCENE/phone-only.png` | groups on parts, lines and words, the same mark step; open: one registry across several objects in the frame (FRAME) |
+| G4 | The learner makes, names, colours, renames, removes groups | done | pages/motion/bench/ui/GroupEdit.tsx, useBench.ts, text/textBench.ts | app-bench-frame-check 164 passed; app-text-object-check 8/0 | make, name, colour, rename, remove; each one undo; removing a group never deletes the part |
+| G5 | Groups across several objects, and on parts and lines | done | pages/motion/bench/useBench.ts (one registry), objects/sceneObject.ts, objects/textObject.ts, objects/programObject.ts | app-bench-frame-check 164 passed; app-scene-object-check 7 groups; `pictures/SCENE/land-stock.png` | one registry across text and board: same letter and colour |
 | G6 | Only this one | done | pages/motion/text/TextView.tsx | app-text-object-check 8/0; `pictures/TEXT/pl-390x844-only.png` |  |
 | G7 | Find, with places one can jump to | done | pages/motion/text/textBench.ts (find) | app-text-object-check 8/0 (find); `pictures/TEXT/pl-390x844-found.png` | expression over it, form or headword, phrase; the jump is the bench's pill |
-| G8 | Links and notes | done | pages/motion/text/textBench.ts, TextView.tsx | app-text-object-check 8/0; `pictures/TEXT/pl-1280x800-two.png`, `pictures/TEXT/pl-844x390-two.png` | links numbered across two texts over one run; notes through write |
+| G8 | Links and notes | done | pages/motion/text/textBench.ts (links(), members()), TextView.tsx | app-text-object-check 9 checks passed; `pictures/TEXT/pl-1280x800-two.png`, `pictures/TEXT/pl-844x390-two.png` | links numbered across two texts over one run; notes through write; links() gives each link once to the verdict (linked()) |
 
 ## V · Constraints
 
@@ -135,17 +135,17 @@ open row. Checked by `frontend/scripts/app-bench-ledger-check.mjs`.
 | V7 | Never the words of the solution before the end | done | pages/motion/bench/verdict.ts | app-goal-verdict-check 31/0 (section 2: every message scanned) |  |
 | V8 | Good sentences without any `say`, in three languages | done | locales/{en,de,pl}/benchVerdict.json | app-goal-verdict-check 31/0 (section 2, three languages) |  |
 | V9 | Points reach the criteria | done | cogita/workspace/workspace.ts (Condition goal/line/points/verdict), workspaceEvidence.ts, workspaceGraph.ts | app-goal-verdict-check 31/0 (sections 3 and 10); app-workspace-evidence-check 109/0 | the worksheet check accepts bench goals of the part's questions (integrator's fix in workspaceGraph.ts) |
-| V10 | `samples`; `checks` kits | partly | cogita/sceneTask.ts (replaySamples, sampleNoteText), bench/kits/checks-base.json | app-goal-verdict-check 31/0 (section 4) | samples replayed with three warnings, checks kits by name; open: the import dialog showing the replay (KITS K10) |
+| V10 | `samples`; `checks` kits | done | cogita/sceneTask.ts (replaySamples, sampleNoteText), bench/kits/checks-base.json, cogita/KitReviewSection.tsx | app-goal-verdict-check 31/0 (section 4); app-bench-kits-check 13 passed (V10 in the dialog) | samples replayed in the import dialog; a target without a nearly right sample is advice |
 | V11 | All cases of the table in section 12 | done | frontend/scripts/app-goal-verdict-check.mjs | app-goal-verdict-check 31/0 (section 1) | every row of the constraints table of section 12 |
 
 ## S · Several objects, tasks, help
 
 | No. | Requirement | State | Where | Proof | Note |
 | --- | --- | --- | --- | --- | --- |
-| S1 | Shelf; second object below on a phone, beside on a wide screen; divider | open | | | |
-| S2 | Each scrolls and zooms by itself; a link number brings the other one along | partly | bench/objects/sceneObject.ts, LiveDrawing.tsx (object mode), text/TextView.tsx | app-scene-object-check 7 groups; `pictures/TEXT/pl-844x390-two.png`, `pictures/SCENE/phone-zoom2.png` | scene and text scroll and zoom by themselves, the page never moves; a link number or a wire leaving the view calls onFollow; open: the frame bringing the other object along |
+| S1 | Shelf; second object below on a phone, beside on a wide screen; divider | done | pages/motion/bench/ui/Shelf.tsx, Split.tsx | app-bench-frame-check 164 passed; `pictures/FRAME/pl-390x844-two.png`, `pictures/FRAME/pl-1280x800-two.png` | below on a phone, beside on a wide screen, a divider |
+| S2 | Each scrolls and zooms by itself; a link number brings the other one along | done | pages/motion/bench/ui/Workbench.tsx (onFollow), text/TextView.tsx, objects/sceneObject.ts | app-bench-frame-check 164 passed; app-text-object-check 8/0; app-scene-object-check 7 groups; `pictures/TEXT/pl-844x390-two.png` | each scrolls and zooms by itself; a link number brings the other one along |
 | S3 | Three zoom levels | done | bench/objects/sceneObject.ts, text/TextView.tsx | app-scene-object-check 7 groups; `pictures/SCENE/phone-zoom2.png`, `pictures/TEXT/pl-390x844-overview.png`, `pictures/TEXT/pl-390x844-close.png` | scene: everything, the area around the chosen part, the part with its values; text: overview, reading, close |
-| S4 | Task list over the bench, as list and as tree: done, open, locked with a reason | open | | | |
+| S4 | Task list over the bench, as list and as tree: done, open, locked with a reason | done | pages/motion/bench/ui/TaskList.tsx, taskModel.ts | app-bench-frame-check 164 passed; `pictures/FRAME/pl-390x844-tasklist.png`, `pictures/FRAME/pl-844x390-tasks.png` | list and tree, done/open/locked with a reason; with real worksheets in the WORKSHEET package |
 | S5 | A task can be unfolded: what to do, what is fulfilled, what is missing | open | | | |
 | S6 | Check for a task; what is measured ticks itself; done stays done | partly | pages/motion/bench/verdict.ts, cogita/workspace/workspaceEvidence.ts (keptRecord) | app-goal-verdict-check 31/0 | judging side: check, measured lines tick, done stays done; open: Check of a task mounted in the frame |
 | S7 | Kinds: work, questions, write, and mixed | open | | | |

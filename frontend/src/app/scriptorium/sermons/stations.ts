@@ -24,7 +24,7 @@ export interface Station {
 export function dayOf(date: string, end = false): string {
   const d = date.trim();
   if (/^\d{4}$/.test(d)) return end ? `${d}-12-31` : `${d}-01-01`;
-  if (/^\d{4}-\d{2}$/.test(d)) return end ? `${d}-31` : `${d}-01`;
+  if (/^\d{4}-\d{2}$/.test(d)) return end ? `${d}-${String(new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}` : `${d}-01`;
   return d.slice(0, 10);
 }
 

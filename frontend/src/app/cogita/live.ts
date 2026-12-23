@@ -57,6 +57,12 @@ export interface SessionRow {
   readonly joinable: boolean;
   /** 2026-12-04 — der Hash des Geheimnisses im Link (nur für den Gastgeber): so erkennt jedes Gerät, ob es das Geheimnis aus dem Sitzungsschlüssel ableiten kann. */
   readonly joinHash?: string | null;
+  /**
+   * 2026-12-23 (§14.6) — bis wann Link und Code gelten (nie verlängert; `sessionLink.ts`). Fehlt es, ist es ein Dienst von vorher.
+   * `joinRound` (nur für Gastgeber): die Runde des Geheimnisses — ein neuer Link macht den alten wertlos.
+   */
+  readonly joinUntil?: string | null;
+  readonly joinRound?: number | null;
   readonly endsAt: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -223,6 +229,8 @@ interface NewSession {
   readonly joinLink: boolean;
   readonly joinCode: boolean;
   readonly endsAt?: string | null;
+  /** 2026-12-23 (§14.6) — wie lange Link und Code gelten, 15–240 Minuten; ohne: 2 h (der Dienst setzt die Grenze). */
+  readonly joinMinutes?: number;
 }
 
 /** Eine Sitzung anlegen. Gibt sie zurück — und das Geheimnis des Links (nur hier, nie beim Dienst). */
@@ -236,7 +244,8 @@ export async function createSession(input: NewSession, areaKey: Uint8Array): Pro
       sessionId, areaId: input.areaId, libraryId: input.libraryId, kind: input.kind, epoch: input.epoch,
       titleSealed: await sealTitle(key, sessionId, input.title.trim() || 'Sesja'), hostRoleId: input.hostRoleId,
       pagePath: input.pagePath ?? null, joinHash: secret === null ? null : toBase64Url(await sha256(secret)),
-      joinCode: input.joinCode, endsAt: input.endsAt ?? null
+      joinCode: input.joinCode, endsAt: input.endsAt ?? null,
+      ...(input.joinMinutes === undefined ? {} : { joinMinutes: input.joinMinutes })
     })
   });
   return { session, secret, key };
@@ -253,9 +262,15 @@ export async function joinSecretOfKey(key: Uint8Array, sessionId: string): Promi
 
 /** Das Geheimnis für den Link dieser Sitzung auf diesem Gerät: das gemerkte (ältere Sitzungen), sonst das abgeleitete — wenn sein Hash stimmt. */
 export async function joinSecretFor(row: SessionRow, key: Uint8Array): Promise<string | null> {
-  const kept = secretOf(row.sessionId);
-  if (kept !== null) return kept;
   if (row.joinHash === undefined || row.joinHash === null) return null;
+  /*
+    2026-12-23 (§14.6) — nur ein Geheimnis, dessen Hash stimmt: nach „Nowy link" auf einem anderen Gerät ist das gemerkte alt, und ein
+    alter QR-Code hier wäre schlimmer als keiner. Ab Runde 1 kommt es aus dem Bereichsschlüssel — das kann nur `linkSecretFor`
+    (`sessionLink.ts`) mit diesem Schlüssel; hier gibt es dann nichts.
+  */
+  const kept = secretOf(row.sessionId);
+  if (kept !== null && toBase64Url(await sha256(kept)) === row.joinHash) return kept;
+  if ((row.joinRound ?? 0) > 0) return null;
   const derived = await joinSecretOfKey(key, row.sessionId);
   return toBase64Url(await sha256(derived)) === row.joinHash ? derived : null;
 }

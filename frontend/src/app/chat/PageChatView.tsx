@@ -37,7 +37,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   authorOf, deleteMessage, editMessage, loadVersions, markRead, openVersion, restoreMessage, sendMessage, setMemberName, fixedPolicy,
   type Opened, type SealedMessage, type SealedVersion, type SendOptions
-} from './chat';
+, moderatesIn } from './chat';
 import {
   authorText, chooseSpeaker, isMine, messageAuthor, speakerKey, speakersOf, speakerText, throughRole, type GraphLike
 } from './chatAuthor';
@@ -204,7 +204,7 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
   });
 
   const list = shown ?? [];
-  const moderates = (chat?.certifiers.length ?? 0) > 0 && chat?.kind !== 'direct';
+  const moderates = moderatesIn(chat);
   /* 0080 — in der Rozmowa des Bereichs und im Kanał sagt die Art, wer schreibt. */
   const chrome = useChatChrome({ endpoint, extras, keys: talk, canModerate: moderates && chat != null && !fixedPolicy(chat.kind), onPolicy: () => void look() });
 

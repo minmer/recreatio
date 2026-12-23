@@ -3,11 +3,14 @@
  * same way, in the place of the tray — few entries as chips, many as a list with a search, a number with its unit, its steps and its
  * series (`E12`), a text field, a place to tap, yes/no. One tap finishes it; there is never a dialog. The author only says what is up
  * for choice. A number has the calculator beside it (package CALC, `useCalcField`): its result goes into the field, and Enter in its
- * answer slot sets the value.
+ * answer slot sets the value. While the calculator is open, the asked number IS its answer slot (order §10.4: the question shrinks to
+ * its answer field directly above the strip) — the frame folds this row away until the calculator closes (WB-FRAME-25).
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { useCalcHub } from '../../../../cogita/calc/calcBits';
+import { calcHub } from '../../../../cogita/calc/calcHub';
 import { useCalcField } from '../../../../cogita/calc/calcHost';
 import { fmtDecimal, useT, type Lang } from '../../../../core/i18n';
 import { Icon } from '../../../../ui/icons';
@@ -58,6 +61,12 @@ export function readNumber(text: string, unit = ''): number | null {
   return Number.isFinite(n) ? n * f : null;
 }
 
+/** The calculator's key of an asked number: the frame finds by it whether the open calculator serves this ask. */
+export const askFieldKey = (tool: ToolSpec, ask: Ask): string => `${tool.id}#${ask.name}`;
+
+/** Is this ask a number (what `AskBody` draws as one)? */
+export const asksNumber = (ask: Ask): boolean => ask.choose === undefined && ask.number === true;
+
 /** The next value of a series over its decades (`E12`: 1.0 1.2 1.5 … 8.2 per decade). */
 export function stepSeries(series: readonly number[], v: number, by: -1 | 1): number {
   const base = [...new Set(series.map((x) => x / 10 ** Math.floor(Math.log10(x))))].sort((a, b) => a - b);
@@ -86,7 +95,7 @@ export function AskRow({ bench }: { readonly bench: BenchController }) {
 function AskBody({ bench, tool, ask, view }: { readonly bench: BenchController; readonly tool: ToolSpec; readonly ask: Ask; readonly view: AskView | null }) {
   const t = useT();
   if (ask.choose !== undefined) return <ChooseBody bench={bench} ask={ask} />;
-  if (ask.number === true) return <NumberBody bench={bench} tool={tool} ask={ask} view={view?.number ?? null} />;
+  if (asksNumber(ask)) return <NumberBody bench={bench} tool={tool} ask={ask} view={view?.number ?? null} />;
   if (ask.text === true) return <TextBody onDone={(v) => bench.answer(v)} label={ask.label} />;
   if (ask.place === true) return <p className="bn-ask-place" role="status" data-bn-ask-place="">{t('bench.say.place')}</p>;
   if (ask.yes === true) {
@@ -154,11 +163,18 @@ function NumberBody({ bench, tool, ask, view }: { readonly bench: BenchControlle
   };
   const within = (v: number | null): v is number => v !== null && (min === null || v >= min) && (max === null || v <= max);
   /* the calculator beside the field: what it hands over is written here; Enter in its answer slot sets the value (the field's text
-   *  carries its unit, so the calculator is given none to write after it) */
-  const calc = useCalcField({
-    key: `${tool.id}#${ask.name}`, name: ask.label === '' ? tool.label : ask.label, asks: true, lang: t.lang, text, setText: put, locked: false,
-    submit: () => { const v = readNumber(textNow.current, unit); if (within(v)) bench.answer(v); }
-  });
+   *  carries its unit, so the calculator is given none to write after it). Its action says what this row says, "Set" — read by the
+   *  calculator once its answer slot takes a word for its action (`submitLabel`, asked of package CALC); until then it says its own. */
+  const field = {
+    key: askFieldKey(tool, ask), name: ask.label === '' ? tool.label : ask.label, asks: true, lang: t.lang, text, setText: put, locked: false,
+    submit: () => { const v = readNumber(textNow.current, unit); if (within(v)) bench.answer(v); },
+    submitLabel: t('bench.ask.set')
+  };
+  const calc = useCalcField(field);
+  /* the calculator open while a number is asked: the asked number is its answer slot — when the ask comes, and when it opens */
+  const hubOpen = useCalcHub().open;
+  const fieldId = calc.input['data-field'];
+  useEffect(() => { if (hubOpen && fieldId !== undefined) calcHub.activate(fieldId); }, [hubOpen, fieldId]);
   const clamp = (v: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v));
   const step = (dir: -1 | 1) => {
     const next = clamp(series !== undefined && series !== null && series.length > 0 ? stepSeries(series, value, dir) : value + dir * by);

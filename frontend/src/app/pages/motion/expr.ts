@@ -1166,7 +1166,9 @@ const CACHE = new Map<string, Expr | ExprError>();
  */
 export function compile(source: string, known?: ((name: string) => boolean) | CompileOptions): Expr | ExprError {
   const options: CompileOptions = typeof known === 'function' ? { known } : known ?? {};
-  const key = options.known === undefined && options.kinds === undefined ? `${options.lists === true ? 'L' : ''}:${source}` : null;
+  /* 2026-12-23 — the cache only for plain sources: functions, ports, joints and measure words change what a source means. */
+  const plain = options.known === undefined && options.kinds === undefined && options.functions === undefined && options.ports === undefined && options.joints === undefined && options.measure === undefined;
+  const key = plain ? `${options.lists === true ? 'L' : ''}:${source}` : null;
   if (key !== null) {
     const hit = CACHE.get(key);
     if (hit !== undefined) return hit;

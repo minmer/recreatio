@@ -34,7 +34,8 @@ import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from '../regions/rgOut
 
 import { mouseOrbit, twoFinger, twoModeOf, type Finger, type TwoMode } from './m3Gesture';
 import { GLIDE_MS } from './m3Glide';
-import { ARROW_NEAR, arrowAt, cardOverWalker, keepWalkers, SIT_H, WALKER_CLOSE, WALKER_REACH, walkerAt, walkerHeight, walkerPxDistance, walkersShown, type M3Walker, type WalkerCardAt } from './m3Walkers';
+import { TRAVEL_MS } from '../../../ui/stage/stageModel';
+import { alongTo, ARROW_NEAR, arrowAt, cardOverWalker, keepWalkers, ledWalkers, SIT_H, WALKER_CLOSE, WALKER_REACH, walkerAt, walkerHeight, walkerPxDistance, walkersShown, type M3Walker, type WalkerCardAt, type WalkerLead } from './m3Walkers';
 import type {
   Box, M3Badge, M3Button, M3FailReason, M3Level, M3Motion, M3Ready, M3Stats, M3Target, M3Tier, M3Tower, Map3DHandle, Map3DInput, Rgb, ScreenBox
 } from './m3Types';
@@ -88,6 +89,9 @@ export interface Map3DProps {
 }
 
 const NAME_PX = 13, SUB_PX = 11, TOWER_PX = 11;
+/** 2026-12-23 (STORY) — how close the camera comes to her (world units round her; a tower and its neighbourhood fit), and the longest leg (C.5.4). */
+const STORY_NEAR = 70;
+const STORY_LEG_MAX = TRAVEL_MS;
 /** The row stands this far above its anchor (CSS: translate(-50%, -100% - 1.1rem)). */
 const ACTIONS_GAP = 18;
 const BADGE_W = 40, BADGE_H = 6;
@@ -123,7 +127,21 @@ interface Gesture {
   mode?: TwoMode | null;
 }
 
-export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, ref) {
+/**
+ * 2026-12-23 (STORY, WORKBENCH-ORDER.md C.6) — THE STORY'S CAMERA AND HER: `downTo` — the camera goes down to her (she was touched);
+ * `lead` — her story runs: she stands at the tower of its scene, or walks to the next one while the camera travels with her (one leg,
+ * the flight's time, ≤ ~1 s; a cut without full motion) — returns the leg's ms; `skip` — a tap: the flight and her leg end now;
+ * `walkerSpot` — where she stands on the screen (the scene grows out of her); `camera` — the camera now (checks: back where it stood).
+ */
+export interface Map3DStoryHandle extends Map3DHandle {
+  downTo(story: string): number;
+  lead(story: string | null, to: string | null): number;
+  skip(): void;
+  walkerSpot(story: string): { readonly x: number; readonly y: number } | null;
+  camera(): { readonly x: number; readonly y: number; readonly dist: number; readonly yaw: number; readonly tilt: number } | null;
+}
+
+export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(props, ref) {
   const { input, t, towerActions = null, debug = false, className, following = false } = props;
   const appMotion = useMotion();
   const motion: M3Motion = props.motion ?? appMotion;
@@ -152,6 +170,8 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   const anim = useRef(new M3Anim());
   const cam = useRef<Cam3 | null>(null);
   const flight = useRef<Flight | null>(null);
+  /** 2026-12-23 (STORY) — whose story runs and her leg (kept over a new input: the model's walkers are rebuilt with it). */
+  const led = useRef<{ readonly story: string; readonly lead: WalkerLead } | null>(null);
   const limits = useRef<CamLimits | null>(null);
   const vp = useRef<Viewport & { dpr: number }>({ w: 360, h: 480, dpr: 1 });
   const mats = useRef<CamMatrices | null>(null);
@@ -795,7 +815,52 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
         level: level.current, lost: lostRef.current, lastError: lastError.current, status: status.current,
         connected: glCanvas.current?.isConnected ?? false, backingW: glCanvas.current?.width ?? 0, backingH: glCanvas.current?.height ?? 0
       };
-    }
+    },
+    /* 2026-12-23 (STORY, C.6) — the camera goes down to her, travels with her, a tap ends both. */
+    downTo: (story: string) => {
+      const m = model.current, sw = m?.input.walkers?.find((w) => w.id === story);
+      if (m === null || sw === undefined) return 0;
+      const q = walkerAt(sw, performance.now(), motionRef.current);
+      flyTo([q.x - STORY_NEAR, q.y - STORY_NEAR, q.x + STORY_NEAR, q.y + STORY_NEAR]);
+      return flight.current?.ms ?? 0;
+    },
+    lead: (story: string | null, to: string | null) => {
+      const m = model.current;
+      if (story === null) { led.current = null; if (m !== null && m.input.walkers !== undefined) model.current = { ...m, input: { ...m.input, walkers: ledWalkers(m.input.walkers, null, null) } }; kick(); return 0; }
+      const sw = m?.input.walkers?.find((w) => w.id === story), tw = to === null ? undefined : m?.towers.get(to) ?? m?.input.labs.find((l) => l.id === to);
+      if (m === null || sw === undefined) return 0;
+      const now = performance.now();
+      /* From where she stands now (on her to-and-fro, or the end of her last leg) to the scene's tower — or stays where she is. */
+      const here = walkerAt(sw, now, motionRef.current), from = alongTo(sw.points, here.x, here.y);
+      const end = tw === undefined ? from : alongTo(sw.points, tw.x, tw.y);
+      if (tw !== undefined) flyTo([tw.x - STORY_NEAR * 2, tw.y - STORY_NEAR * 2, tw.x + STORY_NEAR * 2, tw.y + STORY_NEAR * 2]);
+      const ms = Math.min(STORY_LEG_MAX, flight.current?.ms ?? 0);
+      const lead: WalkerLead = { from, to: end, t0: now, ms };
+      led.current = { story, lead };
+      if (m.input.walkers !== undefined) model.current = { ...m, input: { ...m.input, walkers: ledWalkers(m.input.walkers, story, lead) } };
+      kick();
+      return ms;
+    },
+    skip: () => {
+      const f = flight.current, now = performance.now();
+      if (f !== null) { flight.current = null; cam.current = clamp(f.to, now); levelCheck(); }
+      const l = led.current, m = model.current;
+      if (l !== null && l.lead.t0 + l.lead.ms > now) {
+        const lead: WalkerLead = { ...l.lead, ms: 0 };
+        led.current = { story: l.story, lead };
+        if (m !== null && m.input.walkers !== undefined) model.current = { ...m, input: { ...m.input, walkers: ledWalkers(m.input.walkers, l.story, lead) } };
+      }
+      kick();
+    },
+    walkerSpot: (story: string) => {
+      const m = model.current, M = mats.current, st = stage.current, sw = m?.input.walkers?.find((w) => w.id === story);
+      if (m === null || M === null || st === null || sw === undefined) return null;
+      const at = walkerOnScreen(sw, performance.now(), M);
+      if (at.head.w <= 0 || at.foot.w <= 0) return null;
+      const r = st.getBoundingClientRect();
+      return { x: r.left + (at.foot.x + at.head.x) / 2, y: r.top + (at.foot.y + at.head.y) / 2 };
+    },
+    camera: () => { const c = cam.current; return c === null ? null : { x: c.x, y: c.y, dist: c.dist, yaw: c.yaw, tilt: c.tilt }; }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), []);
 
@@ -804,8 +869,8 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
   useEffect(() => {
     const now = performance.now();
     if (model.current === null) measureVp();
-    /* A story that became ready: its man stands up where he sits (never a jump). */
-    const m = modelOf(input.walkers === undefined ? input : { ...input, walkers: keepWalkers(model.current?.input.walkers, input.walkers, now) }, tierRef.current, model.current);
+    /* A story that became ready: its man stands up where he sits (never a jump). 2026-12-23 (STORY): she keeps leading her story. */
+    const m = modelOf(input.walkers === undefined ? input : { ...input, walkers: ledWalkers(keepWalkers(model.current?.input.walkers, input.walkers, now), led.current?.story ?? null, led.current?.lead ?? null) }, tierRef.current, model.current);
     model.current = m;
     proxies.current = null;
     const fc = input.focusBox !== null ? [(input.focusBox[0] + input.focusBox[2]) / 2, (input.focusBox[1] + input.focusBox[3]) / 2] : [(input.box[0] + input.box[2]) / 2, (input.box[1] + input.box[3]) / 2];

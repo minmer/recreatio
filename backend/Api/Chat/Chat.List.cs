@@ -15,7 +15,9 @@ public static partial class Chat
     /// neueste zuerst; mit ihren Mitgliedern (Kennung, Art), den versiegelten
     /// Namen und dem, was ich noch nicht gelesen habe.
     /// </summary>
-    private static async Task ListAsync(HttpContext ctx, Db db)
+    /// <param name="hidden">2026-12-23 (§14.3) — <c>true</c>: auch die für sich gelöschten Rozmowy (für „Nowa rozmowa" und die
+    /// Bereiche, die sie trotzdem haben); sonst fehlen sie.</param>
+    private static async Task ListAsync(HttpContext ctx, Db db, bool? hidden)
     {
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
@@ -68,6 +70,9 @@ public static partial class Chat
                 WHERE scope_kind = N'area' AND revoked_at IS NULL AND expires_at > @now
                   AND capability IN (N'read', N'write', N'admin')
                   AND subject_role_id IN ({names}))
+              /* §14.3 — eine Rozmowa, die dieses Konto für sich löschte und in der seither nichts kam, steht nicht in seiner Liste
+                 (auch nicht für einen Browser von vorher, der das selbst nicht wüsste). */
+              {(hidden == true ? "" : "AND " + ChatHidden.ChatShown("c", "@account"))}
             ORDER BY COALESCE(c.last_message_at, c.created_at) DESC;
             """, connection))
         {

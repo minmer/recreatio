@@ -270,9 +270,18 @@ export async function runCommunityImport(input: {
       const top = Math.max(0, ...(has?.capabilities ?? []).map(rankOf));
       const ours = s.joins.find((x) => x.startsWith(`${j.areaId}|${j.roleId}|`));
       if (has !== undefined && ours !== undefined && ours !== joinMark(j) && top > rankOf(j.level)) {
-        /* Weniger als bisher: erst hinaus, dann mit der neuen Stufe herein. */
-        await dropFromArea(j.areaId, j.roleId);
-        dropped += 1;
+        /*
+          Weniger als bisher: erst hinaus, dann mit der neuen Stufe herein. Hinaus nimmt nur, wer den Bereich führt (§14.3 A2):
+          gelingt es nicht, bleibt die alte Stufe stehen und der Lauf sagt es — statt mitten im Import abzubrechen.
+        */
+        try {
+          await dropFromArea(j.areaId, j.roleId);
+          dropped += 1;
+        } catch (e) {
+          warnings.push(t('communities.run.dropFailed', { why: failure(e) }));
+          keepJoins.push(ours);
+          continue;
+        }
       } else if (has !== undefined && top >= rankOf(j.level)) { keepJoins.push(joinMark(j)); continue; }
       if (role === undefined) { warnings.push(t('communities.run.accessNoRole', { why: j.why })); continue; }
       if (!issuers.has(j.areaId)) issuers.set(j.areaId, await issuerIn(ring, j.areaId));

@@ -9,19 +9,22 @@
  *
  * NOTHING STANDS AT THE SIDE, on no size. Three things unfold from below, one at a time: the task list (over the bench, at most half),
  * the tray of a category and the properties of the touched thing (both in the same place, directly above the toolbox). The object
- * always keeps at least `objectMin` of the height (`objectMinCalc` while the calculator is open). A phone on its side puts the task
- * line and the toolbox into one row. When the keyboard opens (`visualViewport`), only the field being typed into stays above it; the
- * toolbox waits. The frame fills its CONTAINER and asks only its size, never the window's.
+ * always keeps at least `objectMin` of the height. A phone on its side puts the task line and the toolbox into one row. When the
+ * keyboard opens (`visualViewport`), only the field being typed into stays above it; the toolbox waits. While the calculator is open
+ * (its dock over the bottom of the bench, or the stage's slot), the toolbox folds away until it closes, an asked number is the
+ * calculator's answer slot (its row folds away too), and the object keeps `objectMinCalc` of the WHOLE height (order §10.4: at least
+ * a third). The frame fills its CONTAINER and asks only its size, never the window's.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
+import { calcHub } from '../../../../cogita/calc/calcHub';
 import { useT } from '../../../../core/i18n';
 import { Icon } from '../../../../ui/icons';
 import type { Address, BenchObject, HandOnObject, ToolCategory } from '../benchTypes';
 import type { BenchController } from '../useBench';
-import { AskRow, TextBody } from './AskRow';
+import { AskRow, askFieldKey, asksNumber, TextBody } from './AskRow';
 import { useSize } from './bits';
 import { GroupEdit } from './GroupEdit';
 import { HandChip, PropsChip } from './HandChip';
@@ -79,21 +82,32 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
     words: { newGroup: (mark: string) => t('bench.groups.newOf', { kind: mark }) }
   }), [bench.kits, bench.groups, shownObjects, bench.layers, order, bench.furthest, t]);
 
-  /* -- the heights: the object keeps its share of what is seen (above a keyboard, above the calculator's dock); a panel takes at most
-   *    what is left (and at most `trayMax`) -- */
+  /* -- the heights: the object keeps its share — of what is seen above a keyboard, of the whole height while the calculator is open
+   *    (its dock covers the bottom: what is left above it is shared); a panel takes at most what is left (and at most `trayMax`) -- */
   const line = useRef<HTMLDivElement | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
   const [keyboard, setKeyboard] = useState(0);
   const [dock, setDock] = useState(0);
+  const withCalc = calcOpen || dock > 0;
   useLayoutEffect(() => {
     if (root === null || size.height === 0) return;
     const h = Math.max(0, size.height - Math.max(keyboard, dock));
     const bottom = (layout === 'land' ? Math.max(line.current?.offsetHeight ?? 0, box.current?.offsetHeight ?? 0) : (line.current?.offsetHeight ?? 0) + (box.current?.offsetHeight ?? 0));
-    const keep = calcOpen || dock > 0 ? d.objectMinCalc : d.objectMin;
-    const room = Math.max(0, h * (1 - keep) - bottom);
+    const kept = withCalc ? d.objectMinCalc * size.height : d.objectMin * h;
+    const room = Math.max(0, h - kept - bottom);
     root.style.setProperty('--bn-panel-max', `${Math.floor(Math.min(room, h * d.trayMax))}px`);
     root.style.setProperty('--bn-list-max', `${Math.floor(Math.min(room, h * 0.5))}px`);
   });
+
+  /* -- the calculator open for the number being asked: its answer slot is the field, the ask's own row folds away (WB-FRAME-25) -- */
+  const asking = bench.asking;
+  const askKey = panel?.kind === 'ask' && asking !== null && asksNumber(asking.ask) ? askFieldKey(asking.tool, asking.ask) : null;
+  /* only this one yes/no is watched: the bench does not draw again for every key of the calculator */
+  const inCalcNow = useCallback(() => {
+    const v = calcHub.view();
+    return askKey !== null && v.open && v.active !== null && !v.active.bare && v.active.key === askKey;
+  }, [askKey]);
+  const askInCalc = useSyncExternalStore(calcHub.subscribe, inCalcNow, () => false);
 
   /* -- the calculator's dock, fixed at the bottom of the page (when the stage has no slot for it): the frame keeps above it, the
    *    object at least `objectMinCalc` of what is seen (order §10: it opens from the bottom, never beside) -- */
@@ -160,6 +174,8 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
   }, []);
   const benchRef = useRef(bench);
   benchRef.current = bench;
+  const calcRef = useRef(withCalc);
+  calcRef.current = withCalc;
   useEffect(() => {
     if (root === null) return undefined;
     const onKey = (e: KeyboardEvent) => {
@@ -176,6 +192,9 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
       if (mod && !e.altKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); if (e.shiftKey) b.redo(); else b.undo(); return; }
       if (mod && !e.altKey && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); b.redo(); return; }
       if (mod || e.altKey) return;
+      if (e.key === 'x' || e.key === 'X') { e.preventDefault(); b.swap(); return; }
+      /* the toolbox waits while the calculator is open: its keys too */
+      if (calcRef.current) return;
       const visible = b.kits.toolbox.categories.slice(0, 5);
       const n = Number(e.key);
       if (Number.isInteger(n) && n >= 1 && n <= visible.length) {
@@ -188,9 +207,7 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
         setSlashCat(visible[0].id);
         if (!(b.panel?.kind === 'tray' && b.panel.category === visible[0].id)) b.openPanel({ kind: 'tray', category: visible[0].id, path: [] });
         if (search.current !== null) search.current.focus({ preventScroll: true }); else wantSearch.current = true;
-        return;
       }
-      if (e.key === 'x' || e.key === 'X') { e.preventDefault(); b.swap(); }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -243,8 +260,8 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
   const listOpen = panel?.kind === 'tasks' && tasks !== null;
 
   return (
-    <div ref={rootRef} className={`bn is-${layout}${keyboard > 0 ? ' is-typing' : ''}${dock > 0 ? ' is-docked' : ''}${panel !== null && panel.kind !== 'tasks' ? ' has-panel' : ''}`} role="region" aria-label={label ?? t('bench.label')}
-      data-bn-layout={layout} data-bn-panel={panelKind ?? ''} data-bn-holding={holding || undefined}>
+    <div ref={rootRef} className={`bn is-${layout}${keyboard > 0 ? ' is-typing' : ''}${dock > 0 ? ' is-docked' : ''}${withCalc ? ' is-calc' : ''}${panel !== null && panel.kind !== 'tasks' && !askInCalc ? ' has-panel' : ''}`} role="region" aria-label={label ?? t('bench.label')}
+      data-bn-layout={layout} data-bn-panel={panelKind ?? ''} data-bn-holding={holding || undefined} data-bn-calc={withCalc || undefined}>
       <div className="bn-work" data-bn-work="" onPointerDownCapture={() => { if (panelKind === 'tasks' || panelKind === 'shelf') bench.openPanel(null); }}>
         {first !== undefined && <Split beside={beside} share={bench.split} onShare={bench.setSplit} first={pane(first, 0)} second={second === null ? null : pane(second, 1)} />}
         <div className="bn-edge" data-bn-edge="">
@@ -261,7 +278,7 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
           <TaskLine model={tasks} open={listOpen} onToggle={() => bench.openPanel(listOpen ? null : { kind: 'tasks' })} calc={calc} />
         </div>
       )}
-      {panelBody !== null && <div className="bn-panel" data-bn-panel-body={panelKind ?? ''}>{panelBody}</div>}
+      {panelBody !== null && <div className={`bn-panel${askInCalc ? ' is-in-calc' : ''}`} data-bn-panel-body={panelKind ?? ''} data-bn-in-calc={askInCalc || undefined}>{panelBody}</div>}
       <div ref={box} className="bn-box-wrap">
         <Toolbox categories={cats} reached={isReached} open={trayOpen} lit={lit} onTap={bench.tapCategory} />
       </div>

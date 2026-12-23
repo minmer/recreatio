@@ -160,7 +160,8 @@ const dispose = (objects: readonly BenchObject[]) => { for (const o of objects) 
 export function reviewKits(lib: CogitaLibrary, plan: ImportPlan): KitReview {
   const incoming: WorldKitDoc[] = plan.docs.filter((d) => d.kind === 'kit').map((d) => ({ id: d.id, data: d.data }));
   const sheets = plan.docs.filter((d) => d.kind === 'worksheet' && usesLab(d.data));
-  if (incoming.length === 0 && sheets.length === 0) return EMPTY;
+  const judged = plan.entities.filter((e) => e.kinds.includes('question') && judgedByLines(e.data));
+  if (incoming.length === 0 && sheets.length === 0 && judged.length === 0) return EMPTY;
   const ids = new Set(incoming.map((d) => d.id));
   const after: WorldKitDoc[] = [...incoming, ...lib.docs('kit').filter((e) => !ids.has(e.id)).map((e) => ({ id: e.id, data: e.data as Raw }))];
   const lookup = worldKitSource(after);
@@ -193,9 +194,12 @@ export function reviewKits(lib: CogitaLibrary, plan: ImportPlan): KitReview {
     try { tries.push({ where: text(lab?.ref) || text(d.data.ref) || d.id || '—', tries: tryTools(kits, objects) }); } finally { dispose(objects); }
   }
 
-  /* K15 — a kit of the world that changes: the laboratory questions of the base that use it, judged again */
+  /* K15 — a kit of the world that changes: the laboratory questions of the base that use it, judged again — their `solved`, and
+     what their samples say now and did not say with the kit as it was */
   const replays: { kit: string; labs: LabReplay[] }[] = [];
   const questions = lib.entities().filter((e) => e.data.form === 'interactive' && e.data.drawing !== undefined);
+  const asItWas = worldKitSource(lib.docs('kit').map((e) => ({ id: e.id, data: e.data as Raw })));
+  const failsOf = (data: Raw): string[] => (judgedByLines(data) ? [...(sampleReview(data, '')?.fails ?? [])] : []);
   for (const d of plan.docs.filter((x) => x.kind === 'kit' && !x.isNew)) {
     const before = lib.docs('kit').find((e) => e.id === d.id);
     if (before === undefined || JSON.stringify(before.data) === JSON.stringify(d.data)) continue;
@@ -205,11 +209,29 @@ export function reviewKits(lib: CogitaLibrary, plan: ImportPlan): KitReview {
     if (labs.length === 0) continue;
     replays.push({
       kit: ref,
-      labs: replayWorld(d.data, labs, lookup, (lab, put) => {
-        const report = drawingReport(questionWithKits(lab.data ?? {}, put));
-        return { ok: report?.solved ?? null, why: (report?.problems ?? []).join(' ') };
-      })
+      labs: withinRuns(SAMPLES_RUN, () => replayWorld(d.data, labs, lookup, (lab, put) => {
+        const now = questionWithKits(lab.data ?? {}, put);
+        const report = drawingReport(now);
+        const had = new Set(failsOf(questionWithKits(lab.data ?? {}, (x) => withKits(x, asItWas))));
+        const fresh = failsOf(now).filter((f) => !had.has(f));
+        const solved = report?.solved ?? null;
+        const ok = solved === null && !judgedByLines(now) ? null : solved !== false && fresh.length === 0;
+        return { ok, why: [...(report?.problems ?? []), ...fresh].join(' ') };
+      }))
     });
   }
-  return { trials, tries, replays };
+
+  /* V10 — the samples of every laboratory question that comes in, replayed through the grader with the kits and graphics it will have */
+  const graphic = planGraphicLookup(plan.docs, (ref) => lib.namedGraphic(ref, false), (name) => lib.kit(name));
+  const put = planWithKits(plan.docs, (name) => lib.kit(name));
+  const samples = withinRuns(SAMPLES_RUN, () => judged.slice(0, 60).flatMap((e): SampleReview[] => {
+    const lab = shortName(text(e.data.prompt) || e.id);
+    try {
+      const r = sampleReview(questionWithKits(resolveQuestionGraphic(e.data, graphic), put), lab);
+      return r === null ? [] : [r];
+    } catch (err) {
+      return [{ lab, count: 0, fails: [t('benchKits.dialog.samplesFailed', { why: err instanceof Error ? err.message : String(err) })], advice: [] }];
+    }
+  }));
+  return { trials, tries, replays, samples };
 }

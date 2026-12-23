@@ -10,6 +10,8 @@
  *   5. Without a scene the program writes into the small table.
  *   6. A Python question as an object: its cases are goal lines and tick from the runner's results (Python stand-in).
  *   7. The original `program-base` read by the bench kits beside `bench-program`: its statements fill the object's stock.
+ *   8. What the bench asks (FRAME): a value place as a tool through the kits' runner (`placeTool`, `valuesAt`), `running()`,
+ *      and the words of a line never saying a unit twice.
  *
  *   node scripts/app-program-check.mjs
  */
@@ -35,6 +37,8 @@ export { freshRun } from '${app}pages/motion/program/programClient';
 export { t } from '${app}core/i18n';
 export { original } from '${app}pages/motion/bench/originals';
 export { readBenchKits } from '${app}pages/motion/bench/benchKits';
+export { askViews, runTool } from '${app}pages/motion/bench/toolRun';
+export { memoryGroups } from '${app}pages/motion/bench/kitTrials';
 `);
 await build({
   entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', nodePaths: [join(process.cwd(), 'node_modules')],
@@ -311,6 +315,92 @@ try {
     assert.deepEqual(o.state().lines.map((l) => l.st), ['program-base#always', 'program-base#end']);
     o.dispose?.();
     ok('program-base is an original; read through the bench kits beside bench-program, its statements fill the stock of the object');
+  }
+
+  /* 8. what the bench asks of the program (FRAME): its value places through the bench's ask row and the kits' runner, `valuesAt`,
+   *    `running`, and the words of a line never saying a unit twice */
+  {
+    const q = object();
+    await q.settled();
+    const wait = q.state().lines.find((l) => l.id === 'l3');
+    assert.equal(q.lineWords(wait), 'czekaj 4 s', 'the place shows its unit, the words do not repeat it');
+    const en = m.makeProgramObject({ id: 'e', name: 'E', spec: PROGRAM, statements: [kit], lang: 'en', run, delay: 0 });
+    assert.equal(en.lineWords(en.state().lines.find((l) => l.id === 'l3')), 'wait 4 s');
+    en.dispose?.();
+    /* an author's own kit that still writes the unit after the place: shown once */
+    const twice = JSON.parse(JSON.stringify(kit));
+    twice.statements.find((s) => s.id === 'wait').words = { en: 'wait {s} s, then on', pl: 'czekaj {s} s' };
+    const tw = m.makeProgramObject({ id: 't', name: 'T', spec: PROGRAM, statements: [twice], lang: 'en', run, delay: 0 });
+    assert.equal(tw.lineWords(tw.state().lines.find((l) => l.id === 'l3')), 'wait 4 s, then on');
+    tw.dispose?.();
+
+    /* valuesAt: a line's values for a tool's expressions; a mark or another object's address gives nothing */
+    assert.deepEqual(q.valuesAt(A('l3')), { s: 4 });
+    assert.deepEqual(q.valuesAt(A('l2')), { target: 'cars.light', value: 2 });
+    assert.deepEqual(q.valuesAt({ object: 'other', at: { line: 'l3' } }), {});
+    assert.deepEqual(q.valuesAt({ object: 'prog', at: { line: 'l3', group: 'g1' } }), {});
+
+    /* the bench's context for the kits' runner (as FRAME builds it) */
+    const groups = m.memoryGroups(['#b3261e']);
+    const quiet = { open() {}, take() {}, check() {}, calculate() {}, show() {}, say() {} };
+    const ctx = (a, choices = {}) => ({
+      objects: new Map([['prog', q]]), a, b: [], choices, groups, bench: quiet,
+      view: { groups: [], members: [], only: null, found: [], zoom: 1, layers: [], ghost: null }
+    });
+
+    /* a number place: asked as a number starting at the line's value (`a.s`, worked out through valuesAt), set by the runner */
+    const tool = q.placeTool('l3', 's');
+    assert.equal(tool.ask[0].value, 'a.s');
+    const [view] = m.askViews(tool, ctx([A('l3')]));
+    assert.deepEqual([view.number.value, view.number.unit, view.number.min, view.number.max, view.number.step], [4, 's', 0, 600, 0.5]);
+    const out = m.runTool(tool, ctx([A('l3')], { v: 4.5 }));
+    assert.ok(out.ok, out.why);
+    assert.equal(q.state().lines.find((l) => l.id === 'l3').v.s, 4.5);
+    /* the same value again is no failure (and no change) */
+    const same = q.state();
+    assert.ok(m.runTool(tool, ctx([A('l3')], { v: 4.5 })).ok);
+    assert.equal(q.state(), same);
+    /* limits hold: 900 s becomes 600 s */
+    assert.ok(m.runTool(tool, ctx([A('l3')], { v: 900 })).ok);
+    assert.equal(q.state().lines.find((l) => l.id === 'l3').v.s, 600);
+
+    /* a choice: the bench answers with the chip's id as text; the program keeps the number */
+    const value = q.placeTool('l2', 'value');
+    assert.deepEqual(value.ask[0].choose.map((c) => [c.id, c.label]), [['0', 'czerwone'], ['1', 'żółte'], ['2', 'zielone']]);
+    assert.ok(m.runTool(value, ctx([A('l2')], { v: '1' })).ok);
+    assert.equal(q.state().lines.find((l) => l.id === 'l2').v.value, 1);
+    /* the target: a choice of the targets; changing it keeps a value the new target has */
+    const target = q.placeTool('l2', 'target');
+    assert.deepEqual(target.ask[0].choose.map((c) => c.id), ['cars.light', 'walk.light']);
+    assert.ok(m.runTool(target, ctx([A('l2')], { v: 'walk.light' })).ok);
+    assert.deepEqual(q.valuesAt(A('l2')), { target: 'walk.light', value: 1 });
+    /* what is not a value of the place is refused with the runner's sentence, nothing changes */
+    const kept = q.state();
+    const no = m.runTool(target, ctx([A('l2')], { v: 'nowhere' }));
+    assert.equal(no.ok, false);
+    assert.ok(no.why !== '');
+    assert.equal(q.state(), kept);
+    /* a kit's own tool with an expression over the line (`a.s + 0.5`) and a value read by `value: "a.s"` */
+    const more = { id: 'more', label: '−100 s', icon: 'plus', on: ['line'], with: null, when: 'a.s > 100', why: '', ask: [], do: [{ set: { 'a.s': 'a.s - 100' } }], keep: false, say: '{a.s} s', kit: 'test' };
+    assert.ok(m.runTool(more, ctx([A('l3')])).ok);
+    assert.equal(q.state().lines.find((l) => l.id === 'l3').v.s, 500);
+
+    /* running(): on while the playback goes, off when paused and when it ends by itself */
+    await q.settled();
+    assert.equal(q.running(), false);
+    q.perform({ run: 'start' }, {});
+    assert.equal(q.running(), true);
+    q.perform({ run: 'pause' }, {});
+    assert.equal(q.running(), false);
+    const tiny = m.makeProgramObject({ id: 'tiny', name: 'T', spec: { table: [{ name: 'x', value: 0 }], seconds: 1, lines: [{ st: 'program-base#set', v: { target: 'x', value: 1 } }] }, statements: [kit], lang: 'pl', run, delay: 0 });
+    await tiny.settled();
+    tiny.perform({ run: 'start' }, {});
+    assert.equal(tiny.running(), true);
+    await new Promise((res) => setTimeout(res, 1300));
+    assert.equal(tiny.running(), false, 'a run that ended by itself is no longer running');
+    tiny.dispose?.();
+    q.dispose?.();
+    ok('the bench asks a value place through its ask row and the kits\' runner (number from `a.s`, chips as text kept as numbers, limits, refusals); valuesAt, running(); a unit never twice');
   }
 
   console.log(`\n${passed} passed`);

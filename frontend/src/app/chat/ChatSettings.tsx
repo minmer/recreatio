@@ -11,7 +11,7 @@ import { WorkspaceError } from '../core/session';
 import { InviteePicker, KIND, nameOf, useKnown } from '../roles/RolePicker';
 import { viewPath } from '../routes';
 import { askText } from '../ui/dialogs';
-import { type ChatDetail, type ChatRow, type Invitee, addToChat, chatMode, loadChats, setMemberName } from './chat';
+import { type ChatDetail, type ChatRow, type Invitee, addToChat, chatMode, loadChats, setMemberName, moderatesIn } from './chat';
 import type { Me } from './chatShared';
 import { fmtDate, useT } from '../core/i18n';
 import { loadModules, type ModuleRow } from '../modules/module';
@@ -120,7 +120,8 @@ export function ChatSettings({ me, chat, names, keys, onChanged }: {
                 <strong>{nameOf(m.roleId, m.kind, names, me.names)}</strong>
                 <span className="wk-row-side"> · {KIND[m.kind] ?? m.kind} · {m.capabilities.map((c) => (LEVEL[c] !== undefined ? t(LEVEL[c]) : c)).join(', ')}{mine ? ` · ${t('chat.askSetup.isYou')}` : ''}</span>
               </span>
-              {issuer !== null && !mine && chat.kind !== 'direct' && (
+              {/* 2026-12-23 (§14.3 A2) — herausnehmen darf nur, wer den Bereich führt; wer bloß hereinlässt, sieht den Knopf nicht. */}
+              {issuer !== null && !mine && moderatesIn(chat) && (
                 <button type="button" className="wk-link-btn wk-danger" disabled={busy !== null}
                   onClick={async () => {
                     if (!(await askText(t('chat.settings.removeAsk', { name: nameOf(m.roleId, m.kind, names, me.names) })))) return;
@@ -138,7 +139,8 @@ export function ChatSettings({ me, chat, names, keys, onChanged }: {
       {(chat.kind === 'area' || chat.kind === 'channel') && chat.forms !== undefined && (
         <AudienceForms kind="chat" subjectId={chat.chatId} mode={chat.kind === 'channel' ? 'channel' : 'together'} forms={chat.forms}
           byRoleId={chat.members.find((m) => me.ring.has(m.roleId) && (m.capabilities.includes('write') || m.capabilities.includes('admin')))?.roleId ?? null}
-          what={chat.kind === 'channel' ? t('chat.settings.thisChannel') : t('chat.settings.thisChat')} onChanged={onChanged} />
+          what={chat.kind === 'channel' ? t('chat.settings.thisChannel') : t('chat.settings.thisChat')} onChanged={onChanged}
+          mayDetach={moderatesIn(chat)} />
       )}
       {(chat.kind === 'area' || chat.kind === 'channel') && <LinkPeople chat={chat} />}
 

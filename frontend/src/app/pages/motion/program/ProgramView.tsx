@@ -1,7 +1,8 @@
 /**
  * 2026-12-22 — THE PROGRAM ON THE BENCH (order §8.1, story 2.3): lines under each other, indented by their blocks; a tap on a line
- * chooses it (or applies the tool in hand), a tap on a value place opens its choice right under the line (chips, or a number with
- * its unit and steps — nobody types code). The working line of the playback is marked (▶ and a band, never colour alone); a program
+ * chooses it (or applies the tool in hand), a tap on a value place hands its choice to the bench (`onAsk`: the one ask row, the kits'
+ * runner, one entry of undo) — without a bench (the program on its own, `ProgramEditor`) the choice opens right under the line (chips,
+ * or a number with its unit and steps — nobody types code). The working line of the playback is marked (▶ and a band, never colour alone); a program
  * that never waits says so in a sentence above the lines. Groups show as letter badges in their colour, notes as a mark, links as
  * numbers (a tap brings the other end into view). The values the program sets stand above the lines — the small table, or the
  * scene's parts as the program sees them.
@@ -84,7 +85,7 @@ function PlaceChoice({ object, line, place, onDone }: { object: ProgramBenchObje
   );
 }
 
-export function ProgramView({ object: raw, view, hand, selected, locked, onApply, onSelect, size }: ObjectViewProps) {
+export function ProgramView({ object: raw, view, hand, selected, locked, onApply, onSelect, onAsk, size }: ObjectViewProps) {
   const t = useT();
   const object = raw as ProgramBenchObject;
   const [, redraw] = useReducer((x: number) => x + 1, 0);
@@ -114,6 +115,13 @@ export function ProgramView({ object: raw, view, hand, selected, locked, onApply
   const tap = (line: string, add: boolean) => {
     if (locked) return;
     if (hand !== null) onApply(addr(line)); else onSelect(chosen.has(line) && !add ? null : addr(line), add);
+  };
+  /* a value place: the bench asks it (one entry of its undo); on its own the program opens the choice under the line */
+  const askPlace = (line: string, place: string) => {
+    if (locked) return;
+    if (onAsk !== undefined) { const tool = object.placeTool(line, place); if (tool !== null) onAsk(addr(line), tool); return; }
+    setOpen(open?.line === line && open.place === place ? null : { line, place });
+    if (!chosen.has(line)) onSelect(addr(line));
   };
   const values = play.entry?.values ?? report?.end ?? Object.fromEntries(object.targets.map((x) => [x.id, x.start]));
   const stop = stopWords(report, t);
@@ -158,9 +166,9 @@ export function ProgramView({ object: raw, view, hand, selected, locked, onApply
                   {st === undefined ? <span className="pg-text">{t('program.line.unknown', { name: line.st })}</span> : piecesOf(line, st, object.targets, object.conditions, fmtNum).map((x, k) => ('text' in x
                     ? <span key={k} className="pg-text">{x.text}</span>
                     : <button key={k} type="button" className={`pg-place${open?.line === line.id && open.place === x.place.name ? ' is-open' : ''}`} disabled={locked}
-                      aria-expanded={open?.line === line.id && open.place === x.place.name} aria-label={t('program.place', { place: x.place.label, value: x.shown })}
+                      aria-expanded={onAsk === undefined ? open?.line === line.id && open.place === x.place.name : undefined} aria-label={t('program.place', { place: x.place.label, value: x.shown })}
                       data-pg-place={x.place.name}
-                      onClick={() => { setOpen(open?.line === line.id && open.place === x.place.name ? null : { line: line.id, place: x.place.name }); if (!chosen.has(line.id)) onSelect(addr(line.id)); }}>{x.shown}</button>))}
+                      onClick={() => askPlace(line.id, x.place.name)}>{x.shown}</button>))}
                 </span>
                 {groups.map((g) => <Badge key={g.id} group={g} />)}
                 {line.note !== undefined && <span className="pg-note" title={line.note} aria-label={t('program.line.noteSays', { note: line.note })}>✎</span>}

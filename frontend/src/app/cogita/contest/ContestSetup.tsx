@@ -28,6 +28,7 @@ import { areaTemplates, ownNamed, templateData, type RulesTemplate } from '../ru
 import type { CogitaLibrary } from '../store';
 import { myClasses } from '../classes/classes';
 import { draftFor, SessionFields, type ClassChoice } from '../SessionForm';
+import { clampJoinMinutes } from '../sessionLink';
 import { areaOf, titleOf, type SessionDraft } from '../sessionDraft';
 import type { World } from '../worldmap/wmTypes';
 import { createContest } from './contestApi';
@@ -116,7 +117,7 @@ export function ContestSetupModal({ initial, templates, writes, onSaveTemplate, 
   return (
     <Modal title={t(`${S}.title`)} onClose={onClose} wide>
       <form className="cg cg-ct-setup" data-contest-setup="" onSubmit={(e) => { e.preventDefault(); onNext({ ...s, title: titleOf(s.draft, t(`${S}.defaultTitle`)) }); }}>
-        <SessionFields value={s.draft} onChange={(draft) => setS({ ...s, draft })} kinds={['contest']} classes={classes} join="fixed" own={false}
+        <SessionFields value={s.draft} onChange={(draft) => setS({ ...s, draft })} kinds={['contest']} classes={classes} join="fixed" own={false} lifetime
           titleData="contest-title" titlePlaceholder={t(`${S}.defaultTitle`)} />
         <label className="wk-field"><span>{t(`${R}.pick`)}</span>
           <select value={picked} onChange={(e) => pick(e.target.value)} data-contest-template="" disabled={templates === null && list.length === 0}>
@@ -259,7 +260,8 @@ export function useContestPick({ lib, me, world, cards, viewKey, enabled, t, onM
     try {
       const session = await createContest(lib, me, {
         areaId: areaOf(settings.draft), title: settings.title, mode: settings.mode, rules: settings.rules, theme: settings.theme,
-        viewKey, towers: ordered, cards: keys, order, raceSeconds: settings.raceMinutes * 60, deliver: settings.draft.classId !== ''
+        viewKey, towers: ordered, cards: keys, order, raceSeconds: settings.raceMinutes * 60, deliver: settings.draft.classId !== '',
+        joinMinutes: clampJoinMinutes(settings.draft.joinMinutes)
       });
       setStage('off');
       setChosen(new Set());

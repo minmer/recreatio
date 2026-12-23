@@ -36,6 +36,15 @@ internal static class EntryChecks
     /// <summary>Ein Aufruf — mit Klammer. Die Erwähnung in einem Kommentar („kennt STRING_AGG nicht") ist keiner.</summary>
     private static readonly Regex StringAgg = new(@"\bSTRING_AGG\s*\(", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    /// <summary>
+    /// 2026-12-23 — und alles andere, was ein SQL Server vor 2016 nicht kennt: 0148 scheiterte in der Produktion an
+    /// SESSION_CONTEXT („not a recognized built-in function name"), LocalDB hatte es angenommen. THROW (2012) läuft dort
+    /// (0113). Groß geschrieben, wie die SQL hier — so trifft es kein C#-<c>.Trim(</c>.
+    /// </summary>
+    private static readonly Regex Newer = new(
+        @"(?<![.\w])(SESSION_CONTEXT|sp_set_session_context|STRING_SPLIT|OPENJSON|JSON_VALUE|JSON_QUERY|JSON_MODIFY|ISJSON|STRING_ESCAPE|COMPRESS|DECOMPRESS|CONCAT_WS|TRANSLATE|TRIM|GREATEST|LEAST|DATEDIFF_BIG|APPROX_COUNT_DISTINCT|DATE_BUCKET|GENERATE_SERIES|DATETRUNC)\s*\(|CREATE OR ALTER|DROP (TABLE|INDEX|VIEW|PROCEDURE|FUNCTION|TRIGGER|CONSTRAINT|COLUMN) IF EXISTS|AT TIME ZONE|FOR JSON",
+        RegexOptions.Compiled);
+
     /// <summary>Der Ordner über <c>backend/Api</c> — vom Testprogramm aus nach oben, sonst vom Arbeitsordner aus.</summary>
     private static string? RepoRoot()
     {
@@ -74,6 +83,7 @@ internal static class EntryChecks
 
         var api = Path.Combine(root, "backend", "Api");
         var hits = new List<string>();
+        var newer = new List<string>();
         var files = 0;
         foreach (var file in Sources(api))
         {
@@ -82,12 +92,16 @@ internal static class EntryChecks
             for (var i = 0; i < lines.Length; i++)
             {
                 if (StringAgg.IsMatch(lines[i])) hits.Add($"backend/Api/{Path.GetRelativePath(api, file).Replace('\\', '/')}:{i + 1}");
+                if (Newer.IsMatch(lines[i])) newer.Add($"backend/Api/{Path.GetRelativePath(api, file).Replace('\\', '/')}:{i + 1}");
             }
         }
 
         check(files > 100 && hits.Count == 0,
             $"B1: no SQL in backend/Api (*.cs, *.sql) calls STRING_AGG — production SQL Server lacks it, LocalDB would hide it ({files} files scanned"
             + (hits.Count == 0 ? ")" : $"; found at {string.Join(", ", hits)})"));
+        check(files > 100 && newer.Count == 0,
+            "no SQL in backend/Api uses what SQL Server before 2016 lacks (SESSION_CONTEXT, JSON, STRING_SPLIT, TRIM, CREATE OR ALTER, DROP … IF EXISTS …)"
+            + (newer.Count == 0 ? "" : $" — found at {string.Join(", ", newer)}"));
     }
 
     /* -- B1: search ohne Seiten ------------------------------------------------------------------ */

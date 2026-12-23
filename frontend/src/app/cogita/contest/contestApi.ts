@@ -140,6 +140,8 @@ export interface NewContest {
   readonly raceSeconds: number;
   /** Den Plätzen des Bereichs den Schlüssel geben (Zawody für eine Klasse). */
   readonly deliver?: boolean;
+  /** 2026-12-23 (§14.6) — wie lange Link und Code gelten (15–240 Minuten, ohne: 2 h). */
+  readonly joinMinutes?: number;
 }
 
 /**
@@ -154,7 +156,7 @@ export async function createContest(lib: CogitaLibrary, me: Me, input: NewContes
   };
   /* Offen: was ein Gerät ohne Schlüssel zum Beitreten braucht. */
   const meta = { contest: 1, hostPublic: pair.publicKey, mode: input.mode, theme: input.theme, total: input.cards.length, library: lib.libraryId };
-  return createSessionFrom(lib, me, { areaId: input.areaId, kind: 'contest', title: input.title, joinLink: true, joinCode: true, deliver: input.deliver === true }, config, meta);
+  return createSessionFrom(lib, me, { areaId: input.areaId, kind: 'contest', title: input.title, joinLink: true, joinCode: true, deliver: input.deliver === true, joinMinutes: input.joinMinutes }, config, meta);
 }
 
 /** Der Link zum Mitmachen: die Sitzung, das Geheimnis, der Schlüssel (hinter der Raute — der Dienst sieht ihn nie). */

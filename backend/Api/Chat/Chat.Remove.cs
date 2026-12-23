@@ -7,7 +7,7 @@ namespace Api;
 /// 0105 — EINE ROZMOWA LÖSCHEN, für alle, unwiderruflich.
 ///
 /// <para>
-/// <b>Wer darf:</b> wer ihren Bereich führt (admin/certify — dieselben, die
+/// <b>Wer darf:</b> wer ihren Bereich führt (admin — seit Phase 0, §14.3 A8, nicht mehr certify; dieselben, die
 /// Nachrichten anderer zurücknehmen); in einer Rozmowa zu zweit (`direct`),
 /// die keinen Moderator hat, jeder der beiden. Wer nur liest, bekommt 403.
 /// </para>

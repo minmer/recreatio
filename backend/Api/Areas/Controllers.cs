@@ -79,13 +79,24 @@ public static partial class Controllers
 
     /// <summary>
     /// Die Kette eines Bereichs zu einem Zeitpunkt: die Verbindungen von heute, und die,
-    /// die eine Löschung später abgeschnitten hat. Eine Verbindung ändert sich sonst nie.
+    /// die eine Löschung später abgeschnitten hat.
+    ///
+    /// <para>
+    /// 2026-12-23 (B8, Phase 0) — seit ein Bereich umziehen kann, gilt auch die Zeit: die Verbindung von heute erst seit
+    /// <c>area.parent_since</c> (NULL: von vorher — immer), eine beendete nur bis zu ihrem Ende, und von mehreren beendeten
+    /// die, die zu <c>@at</c> als nächste endete. Sonst stand ein umgezogener Bereich für eine vergangene Zeit unter zwei
+    /// Oberbereichen, und welcher Verantwortliche galt, war Zufall.
+    /// </para>
     /// </summary>
     private const string ChainSql = """
         WITH links AS (
-            SELECT a.id AS area_id, a.parent_area_id FROM app.area a WHERE a.parent_area_id IS NOT NULL
+            SELECT a.id AS area_id, a.parent_area_id FROM app.area a
+             WHERE a.parent_area_id IS NOT NULL AND (a.parent_since IS NULL OR a.parent_since <= @at)
             UNION ALL
-            SELECT p.area_id, p.parent_area_id FROM app.area_parent_ended p WHERE p.ended_at > @at
+            SELECT p.area_id, p.parent_area_id FROM app.area_parent_ended p
+             WHERE p.ended_at > @at
+               AND NOT EXISTS (SELECT 1 FROM app.area_parent_ended q
+                                WHERE q.area_id = p.area_id AND q.ended_at > @at AND q.ended_at < p.ended_at)
         ),
         chain AS (
             SELECT CAST(@area AS uniqueidentifier) AS id, 0 AS depth

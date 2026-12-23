@@ -3,7 +3,7 @@
  * `"kind": "program"` kit — words with places for values, and what it does, described like a tool (§4.2), never programmed:
  *
  * <code>
- *   { "id": "wait", "label": { "en": "wait … s" }, "words": { "en": "wait {s} s" }, "icon": "clock",
+ *   { "id": "wait", "label": { "en": "wait … s" }, "words": { "en": "wait {s}" }, "icon": "clock",
  *     "ask": [{ "name": "s", "label": { "en": "Seconds" }, "number": true, "unit": "s", "min": 0, "max": 600, "step": 0.5, "value": 1 }],
  *     "do":  [{ "wait": "s" }] }
  * </code>
@@ -58,7 +58,7 @@ export interface Statement {
   readonly kit: string;
   /** For the stock: „wait … s". */
   readonly label: string;
-  /** For a line: „wait {s} s" — `{name}` is a place. */
+  /** For a line: „wait {s}" — `{name}` is a place; a number place shows its own unit („2 s"), so the words never repeat it. */
   readonly words: string;
   readonly icon: string;
   readonly places: readonly StatementPlace[];
@@ -397,13 +397,30 @@ export function piecesOf(line: ProgramLine, st: Statement, targets: readonly Pro
   const out: WordPiece[] = [];
   const re = /\{([^}]+)\}/g;
   let from = 0;
+  /* the unit a place just showed ("2 s"): words that say it again right after the place ("wait {s} s") do not repeat it */
+  let shownUnit = '';
+  const text = (s: string): void => {
+    let x = s;
+    if (shownUnit !== '') {
+      const esc = shownUnit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      x = x.replace(new RegExp(`^\\s*${esc}(?=$|[\\s.,;:!?)])`), '');
+    }
+    shownUnit = '';
+    if (x !== '') out.push({ text: x });
+  };
   for (let m = re.exec(st.words); m !== null; m = re.exec(st.words)) {
-    if (m.index > from) out.push({ text: st.words.slice(from, m.index) });
+    if (m.index > from) text(st.words.slice(from, m.index));
     const place = st.places.find((p) => p.name === m![1]);
-    out.push(place === undefined ? { text: m[0] } : { place, shown: placeShown(place, line, targets, conditions, fmtNum) });
+    if (place === undefined) { out.push({ text: m[0] }); shownUnit = ''; }
+    else {
+      const shown = placeShown(place, line, targets, conditions, fmtNum);
+      out.push({ place, shown });
+      const unit = numberLimits(place, line, targets).unit;
+      shownUnit = unit !== '' && shown.endsWith(` ${unit}`) ? unit : '';
+    }
     from = m.index + m[0].length;
   }
-  if (from < st.words.length) out.push({ text: st.words.slice(from) });
+  if (from < st.words.length) text(st.words.slice(from));
   /* A place the words forget still shows. */
   for (const p of st.places) if (!out.some((x) => 'place' in x && x.place.name === p.name)) out.push({ text: ' ' }, { place: p, shown: placeShown(p, line, targets, conditions, fmtNum) });
   return out;

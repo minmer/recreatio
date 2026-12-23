@@ -56,6 +56,13 @@
 .wk-full.wk-stage { grid-template-rows: auto minmax(0, 1fr) auto; }
 .wk-stage-dock { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; max-height: 50vh; max-height: 50dvh; }
 .wk-stage-dock:empty { display: none; }
+/* 2026-12-23 (STORY, W15, C.5.6) — what belongs to the learner stands in the dock row at the same spot in every place: how far he is
+   (the way's step, the story's share), the sound of a story, beside the calculator's strip. One quiet line, never covering the place. */
+.wk-stage-dock { grid-auto-rows: auto; }
+.wk-stage-far { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-1) var(--wk-space-2); padding: var(--wk-space-1) var(--wk-space-3);
+  border-top: 1px solid var(--wk-line); background: var(--wk-surface); color: var(--wk-ink-2); font-size: var(--wk-text-sm); min-width: 0; }
+.wk-stage-far > * { min-width: 0; }
+.wk-stage-far .wk-btn { min-height: var(--wk-control-h-sm); }
 
 /* The places: one layer each, the outermost at the bottom; the shown one on top. */
 .wk-stage-places { position: relative; min-height: 0; overflow: hidden; contain: strict; }
@@ -64,6 +71,8 @@
 .wk-stage-layer.wk-fullframe { height: auto; }
 .wk-stage-layer[data-ready='0'] { visibility: hidden; }
 .wk-stage-layer[data-under='rest'] { visibility: hidden; }
+/* 2026-12-23 (STORY, C.6) — a place that has given way (a story between two scenes): the map under it is the picture; the place stays mounted. */
+.wk-stage-layer[data-stage-away] { visibility: hidden; pointer-events: none; }
 .wk-stage-layer[data-stage-moving] { will-change: clip-path, opacity; box-shadow: 0 0 0 1px var(--wk-line), 0 18px 48px rgb(0 0 0 / 0.18); }
 .wk-stage-body { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
 .wk-stage-body.wk-full-body { overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(var(--wk-space-6) + env(safe-area-inset-bottom, 0px)); }

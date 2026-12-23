@@ -228,7 +228,8 @@ export function AskSetup({ raw, onSet, ctx, busy }: EditorProps) {
                   <strong>{a.name}</strong>
                   <span className="wk-row-side"> · {KIND[a.kind] ?? a.kind}{a.leads ? ` · ${t('chat.askSetup.leads')}` : ''}{a.mine ? ` · ${t('chat.askSetup.isYou')}` : ''}</span>
                 </span>
-                {issuer !== null && !a.leads && (
+                {/* 2026-12-23 (§14.3 A2) — herausnehmen darf nur, wer den Bereich führt (admin). */}
+                {issuer !== null && ownArea?.myLevel === 'admin' && !a.leads && (
                   <button type="button" className="wk-link-btn wk-danger" disabled={blocked}
                     onClick={async () => {
                       if (!(await askText(t('chat.askSetup.removeAsk', { name: a.name })))) return;
@@ -289,7 +290,8 @@ export function AskSetup({ raw, onSet, ctx, busy }: EditorProps) {
 
       {areaId === null
         ? <p className="wk-hint">{t('chat.askSetup.formsLater')}</p>
-        : <AudienceForms kind="module" subjectId={moduleId} mode="one" forms={forms} byRoleId={writer} what={t('chat.askSetup.thisModule')} onChanged={() => void look()} />}
+        : <AudienceForms kind="module" subjectId={moduleId} mode="one" forms={forms} byRoleId={writer} what={t('chat.askSetup.thisModule')} onChanged={() => void look()}
+            mayDetach={ownArea?.myLevel === 'admin'} />}
 
       {forms.length === 0 && areaId !== null && <p className="wk-blocker">{t('chat.askSetup.needForm')}</p>}
       {failed !== null && <p className="wk-error">{failed}</p>}

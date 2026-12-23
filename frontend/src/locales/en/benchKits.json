@@ -126,6 +126,13 @@
     "tryFail": "✗ {label}: {why}",
     "replayHead": "Laboratories that use the changed kit {kit} ({count})",
     "replayOk": "✓ {lab}: still solved.",
-    "replayFail": "✗ {lab}: no longer works — {why}"
+    "replayFail": "✗ {lab}: no longer works — {why}",
+    "samplesHead": "The samples of {lab}, judged again ({count})",
+    "samplesOk": "✓ Every sample gives what it expects, and the solution reaches the full score.",
+    "sampleFail": "✗ {note}",
+    "sampleAdvice": "– {note}",
+    "checkUnknown": "The constraint {name} is not in this world.",
+    "checkParam": "The constraint {name} needs a value for {param}.",
+    "samplesFailed": "The samples could not be judged: {why}"
   }
 }

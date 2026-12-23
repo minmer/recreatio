@@ -461,7 +461,7 @@ export async function formats() {
     });
   }
   /* 2026-12-20 — die vier Fälle der Kazania (templates/sermons, aus scripts/sermon-cases.mjs) als ganze Beispiele des Formats „scriptorium". */
-  for (const [key, says] of [['niedziela', 'kazanie tylko z nagrania: transkrypcja, konspekt, sprostowania z czasem, tagi, materiał'], ['rekolekcje', 'rekolekcje 4 dni × 3 grupy i jedno kazanie tylko dla mężczyzn; części wspólne raz przy całości i przy dniu'], ['roraty', 'Roraty: 20 dni jednej historii, postacie i symbole raz'], ['pogrzeb', 'kazanie ogólne z cytatem ze źródła w Bibliotece']]) {
+  for (const [key, says] of [['niedziela', 'kazanie tylko z nagrania: transkrypcja, konspekt, sprostowania z czasem, tagi, materiał'], ['rekolekcje', 'rekolekcje 4 dni × 3 grupy i jedno kazanie tylko dla mężczyzn; części wspólne raz przy całości i przy dniu'], ['roraty', 'Roraty: 20 dni jednej historii, postacie i symbole raz'], ['pogrzeb', 'kazanie ogólne z cytatem ze źródła w Bibliotece'], ['tafla-2026-06-07', 'Tafla: plan 17 punktów, grupy, powiązania, uwagi „Do poprawki”, dwa wygłoszenia z pokryciem (2026-12-23)'], ['droga', 'miejsca posługi (station) i tekst bez miejsca, któremu miejsce wynika ze stacji (2026-12-23)'], ['rodzaje-tekstow', 'zestaw startowy rodzajów tekstów: artykuł, nabożeństwo, rozważanie dnia, katecheza, wywiad, karta (2026-12-23)']]) {
     list.push({
       id: `example-sermon-${key}`, group: 'Skryptorium', title: `Przykład kazań: ${key}`, what: `Gotowy dokument w formacie „scriptorium” — ${says} (treść wymyślona).`,
       where: `Plik templates/sermons/${key}.json; w aplikacji: Skryptorium → „Import / eksport”.`, text: (await readFile(`../templates/sermons/${key}.json`, 'utf8')).replace(/\r\n/g, '\n'), whole: true

@@ -16,7 +16,7 @@ import { nameOf } from '../roles/RolePicker';
 import { viewPath } from '../routes';
 import { later } from '../ui/later';
 import { Modal } from '../ui/Modal';
-import { CHATS_CHANGED, type ChatDetail, type Opened, type SealedMessage, type SealedVersion, type SendOptions, authorOf, deleteMessage, editMessage, fixedPolicy, loadVersions, markRead, openVersion, removeChat, restoreMessage, sendMessage, setMemberName } from './chat';
+import { CHATS_CHANGED, type ChatDetail, type Opened, type SealedMessage, type SealedVersion, type SendOptions, authorOf, deleteMessage, editMessage, fixedPolicy, loadVersions, markRead, moderatesIn, openVersion, removeChat, restoreMessage, sendMessage, setMemberName } from './chat';
 import { authorText, chooseSpeaker, isMine, messageAuthor, speakerKey, speakerText, speakersOf, throughRole } from './chatAuthor';
 import { useChatChrome } from './ChatChrome';
 import { ForwardDialog, useChatExtras } from './ChatExtras';
@@ -126,7 +126,7 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
     return () => window.clearInterval(timer);
   }, [lookTopics]);
 
-  const moderates = chat != null && chat.certifiers.length > 0 && chat.kind !== 'direct';
+  const moderates = moderatesIn(chat);
   /* 0080 — in der Rozmowa des Bereichs und im Kanał sagt die Art, wer schreibt: dort gibt es keine Zasada zum Umstellen. */
   const chrome = useChatChrome({ endpoint, extras, keys: talk, canModerate: moderates && chat != null && !fixedPolicy(chat.kind), onPolicy: () => void lookChat() });
 
