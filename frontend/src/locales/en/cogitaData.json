@@ -1377,7 +1377,9 @@
     "thisBase": "this knowledge base"
   },
   "files": {
-    "tooBig": "A file may be at most {mb} MB."
+    "tooBig": "A file may be at most {mb} MB.",
+    "libraryFull": "This library may hold at most {quota} GB of files; {used} GB are taken. Delete files you no longer need, or ask the administrator for a larger limit.",
+    "diskFull": "The server's disk has no room for this file. The library is not full — please tell the administrator."
   },
   "holders": {
     "loadFailed": "The progress could not be loaded."

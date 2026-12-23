@@ -33,7 +33,6 @@ namespace Api;
 public static partial class Library
 {
     private const long MaxFile = 50L * 1024 * 1024;
-    private const long LibraryQuota = 2L * 1024 * 1024 * 1024;
     private const int MaxVersionsListed = 200;
 
     private static void MapCogita(WebApplication app)
@@ -288,7 +287,7 @@ public static partial class Library
         }
     }
 
-    private static async Task FilesAsync(HttpContext ctx, Db db, Guid id)
+    private static async Task FilesAsync(HttpContext ctx, Db db, IConfiguration config, Guid id)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var caller = await Callers.OfAsync(ctx, db, connection);
@@ -320,7 +319,7 @@ public static partial class Library
             }
         }
 
-        await ctx.Response.WriteAsJsonAsync(new { files, total, quota = LibraryQuota });
+        await ctx.Response.WriteAsJsonAsync(new { files, total, quota = LibraryQuota(config) });
     }
 
     /// <summary>Den Leib der Anfrage als Datei ablegen — genau <paramref name="size"/> Bytes, sonst nichts.</summary>
@@ -348,8 +347,8 @@ public static partial class Library
 
     /// <summary>
     /// EINE DATEI HINAUFLADEN — versiegelt im Browser, die Kennung von dort
-    /// (die AAD nennt sie). Wer schreiben darf; höchstens 50 MB je Datei und
-    /// 2 GB je Bibliothek.
+    /// (die AAD nennt sie). Wer schreiben darf; höchstens 50 MB je Datei, die Quote
+    /// der Bibliothek (Library.Quota.cs) und genug Platz auf dem Datenträger.
     /// </summary>
     private static async Task UploadAsync(HttpContext ctx, Db db, IConfiguration config, Guid id, Guid fileId, int? epoch)
     {
@@ -388,8 +387,10 @@ public static partial class Library
             await reader.ReadAsync(ctx.RequestAborted);
             var exists = reader.GetInt32(0) > 0;
             if (exists) { await reader.CloseAsync(); await Fail(ctx, StatusCodes.Status409Conflict, "Ten plik już jest."); return; }
-            if (used + size > LibraryQuota) { await reader.CloseAsync(); await Fail(ctx, StatusCodes.Status429TooManyRequests, "Biblioteka ma już 2 GB plików."); return; }
+            var quotaBytes = LibraryQuota(config);
+            if (!QuotaFits(used, size, quotaBytes)) { await reader.CloseAsync(); await FailLibraryFull(ctx, quotaBytes, used); return; }
         }
+        if (!DiskRoom(config, size)) { await FailDiskFull(ctx); return; }
 
         Directory.CreateDirectory(FileFolder(config, id));
         var path = SealedPath(config, id, fileId);

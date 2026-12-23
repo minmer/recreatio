@@ -1,5 +1,6 @@
 using Api;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
@@ -28,10 +29,33 @@ internal static class MediaChecks
 
         /* -- Quote ---------------------------------------------------------------------------------------------------------- */
         const long gb = 1024L * 1024 * 1024;
-        check(Library.MediaFits(0, 300L * 1024 * 1024), "quota: 300 MB into an empty library");
-        check(Library.MediaFits(2 * gb - 100, 100) && !Library.MediaFits(2 * gb - 99, 100), "quota: exactly up to 2 GB");
-        check(!Library.MediaFits(0, Library.MaxMediaSealed + 1), "quota: one medium at most 500 MB sealed");
-        check(!Library.MediaFits(0, 0), "quota: an empty medium is refused");
+        static IConfiguration Config(params (string Key, string? Value)[] pairs) =>
+            new ConfigurationBuilder().AddInMemoryCollection(pairs.Select(p => new KeyValuePair<string, string?>(p.Key, p.Value))).Build();
+
+        /* 2026-12-23 — die Quote aus der Konfiguration (Library.Quota.cs): Standard 10 GB, eigene Zahl, ungültig = Standard. */
+        check(Library.LibraryQuota(Config()) == 10 * gb, "quota: default 10 GB without a setting");
+        check(Library.LibraryQuota(Config(("Cogita:LibraryQuotaGb", "25"))) == 25 * gb, "quota: a custom value (25 GB)");
+        check(Library.LibraryQuota(Config(("Cogita:LibraryQuotaGb", "2.5"))) == (long)(2.5 * gb), "quota: a decimal value in invariant culture");
+        check(new[] { "", "abc", "-3", "0", "NaN", "Infinity", "1e9", "10,5" }.All(bad => Library.LibraryQuota(Config(("Cogita:LibraryQuotaGb", bad))) == 10 * gb),
+            "quota: an invalid value (empty, text, negative, zero, NaN, huge, comma) means the default");
+        var quota = Library.LibraryQuota(Config());
+        check(Library.QuotaFits(quota - 100, 100, quota) && !Library.QuotaFits(quota - 99, 100, quota), "quota: exactly up to the configured limit");
+        check(Library.MediaFits(0, 300L * 1024 * 1024, quota), "quota: 300 MB into an empty library");
+        check(Library.MediaFits(quota - 100, 100, quota) && !Library.MediaFits(quota - 99, 100, quota), "quota: a medium exactly up to the limit");
+        check(Library.MediaFits(3 * gb, 400L * 1024 * 1024, quota) && !Library.MediaFits(3 * gb, 400L * 1024 * 1024, 2 * gb), "quota: past the old 2 GB only with the new limit");
+        check(!Library.MediaFits(0, Library.MaxMediaSealed + 1, quota), "quota: one medium at most 500 MB sealed");
+        check(!Library.MediaFits(0, 0, quota), "quota: an empty medium is refused");
+
+        /* -- Den Datenträger schützen ----------------------------------------------------------------------------------------- */
+        check(Library.KeepFree(Config()) == 5 * gb && Library.KeepFree(Config(("Cogita:KeepFreeGb", "12"))) == 12 * gb, "disk: keep 5 GB free by default, or the setting");
+        check(Library.KeepFree(Config(("Cogita:KeepFreeGb", "0"))) == 0 && Library.KeepFree(Config(("Cogita:KeepFreeGb", "-1"))) == 5 * gb, "disk: 0 allowed, an invalid value means the default");
+        check(Library.DiskFits(6 * gb, gb, 5 * gb) && !Library.DiskFits(6 * gb, gb + 1, 5 * gb), "disk: exactly the kept space stays free");
+        check(Library.DiskFits(null, 100 * gb, 5 * gb), "disk: an unmeasurable drive does not refuse");
+        const long mb = 1024L * 1024;
+        check(Library.PartNeeds(96 * mb, 4 * mb) == 104 * mb, "disk: a piece counts itself and the joined file beside the pieces");
+        check(!Library.DiskFits(5 * gb + 100 * mb, Library.PartNeeds(96 * mb, 4 * mb), 5 * gb) && Library.DiskFits(5 * gb + 104 * mb, Library.PartNeeds(96 * mb, 4 * mb), 5 * gb),
+            "disk: the last piece of a 100 MB recording is refused when the join would cut into the kept space");
+        check(Library.FreeBytes(Path.GetTempPath()) is > 0, "disk: the free space of a real drive is measured");
 
         /* -- Stücke ablegen, Lücken finden, zusammensetzen, aufräumen ---------------------------------------------------------- */
         var folder = Path.Combine(Path.GetTempPath(), "rc-media-checks-" + Guid.NewGuid().ToString("N"));

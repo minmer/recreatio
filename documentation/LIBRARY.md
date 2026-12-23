@@ -418,7 +418,7 @@ composer takes them from its piece. Typing a performer that starts like an ensem
 - **Files of a score:** the full score, separate parts, notation files (PDF, images, MusicXML, MIDI), each with what
   it is.
 - Files are uploaded only after the entry is saved, and only for writers. Each file is encrypted in the browser under
-  the area's key, like every entry (`library_file`, up to 50 MB each, 2 GB per library). The list of files is saved
+  the area's key, like every entry (`library_file`, up to 50 MB each; the library limit below). The list of files is saved
   at once with every upload, replacement or removal (`entryDraft.commit`), not after the usual pause: the file is
   already on the server, and a closed tab must not leave it without its entry. A file is opened only when
   someone asks: „▶ Odsłuchaj” plays a track, „Pokaż” shows a PDF or image in place, anything else downloads. A page
@@ -426,6 +426,19 @@ composer takes them from its piece. Typing a performer that starts like an ensem
 - **Files belong to their entry.** They go away when the entry is deleted (also many at once) or when a track is
   removed (after a question that names it). They move with it to another library, sealed again under that area's
   key; this is how a recording becomes public. A track can be replaced and reordered.
+
+**How much a library holds** (2026-12-23, `Library.Quota.cs`):
+- Every library has the same limit, `Cogita:LibraryQuotaGb` in the service's settings. It defaults to 10 GB; a
+  missing or invalid value means the default. Both upload routes (one envelope, media in pieces) and the file list
+  (`quota`) use that one number. The sum of `library_file.size` is counted.
+- The server's drive is protected as well: a file is refused if less than `Cogita:KeepFreeGb` (default 5) would
+  stay free on the drive of `Cogita:FileDirectory`. While pieces are joined, the pieces and the finished file exist
+  side by side, so both are counted, already when a piece arrives. If the free space cannot be measured, nothing is
+  refused for that reason.
+- The two refusals are different: `libraryFull` (429, with `quota` and `used`) and `diskFull` (507). The browser
+  shows them in the app's language (`cogita/files.ts` `spaceRefusal`).
+- The files themselves lie in `Cogita:FileDirectory`, one folder per library. Without that setting they lie in
+  `private-cogita-files` beside the API program. A database backup does not contain them.
 
 **Places in a recording are times** (`locations.ts`, scheme `time`): `1:23`, `1:23–1:45`, `0:45; 2:10–2:30`,
 `1:02:03`, `1:23.5`. A recording reads its places this way by its kind. Like a page, a time belongs to this one

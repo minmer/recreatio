@@ -1377,7 +1377,9 @@
     "thisBase": "diese Wissensbasis"
   },
   "files": {
-    "tooBig": "Eine Datei darf höchstens {mb} MB groß sein."
+    "tooBig": "Eine Datei darf höchstens {mb} MB groß sein.",
+    "libraryFull": "Diese Bibliothek darf höchstens {quota} GB Dateien halten; {used} GB sind belegt. Löschen Sie Dateien, die Sie nicht mehr brauchen, oder bitten Sie die Verwaltung um eine größere Grenze.",
+    "diskFull": "Auf der Festplatte des Servers ist kein Platz für diese Datei. Die Bibliothek ist nicht voll — bitte sagen Sie es der Verwaltung."
   },
   "holders": {
     "loadFailed": "Der Fortschritt ließ sich nicht laden."

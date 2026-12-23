@@ -18,7 +18,7 @@ import { dropFile, keepFile, keptFile, pinFile } from '../core/keptFiles';
 import { heldProofs } from '../links/linkAccess';
 import { API, call, LINKS_HEADER, WorkspaceError } from '../core/session';
 import type { MediaRef, MediaType } from './schema';
-import { t } from '../core/i18n';
+import { appLang, localeOf, t } from '../core/i18n';
 
 const MAX = 50 * 1024 * 1024;
 
@@ -40,6 +40,27 @@ interface FileRow {
 export const loadFiles = (libraryId: string): Promise<{ files: readonly FileRow[]; total: number; quota: number }> =>
   call(`/workspace/library/${encodeURIComponent(libraryId)}/files`);
 
+const GB = 1024 * 1024 * 1024;
+
+/** 2026-12-23 — Bytes in GB, in der Sprache der App („3,2"). */
+export const gbText = (bytes: number): string =>
+  (bytes / GB).toLocaleString(localeOf(appLang()), { maximumFractionDigits: 1, minimumFractionDigits: bytes > 0 && bytes < GB ? 1 : 0 });
+
+/**
+ * 2026-12-23 — EIN NEIN DES DIENSTES WEGEN PLATZ in der Sprache der App (`Library.Quota.cs`): die Bibliothek ist voll — mit ihrer
+ * wirklichen Grenze —, oder der Datenträger des Dienstes. Alles andere bleibt, wie es kam.
+ */
+export function spaceRefusal(error: unknown): unknown {
+  const said = error instanceof WorkspaceError ? error.detail as { code?: unknown; quota?: unknown; used?: unknown } | null : null;
+  if (said?.code === 'libraryFull') {
+    const quota = typeof said.quota === 'number' ? said.quota : 0;
+    const used = typeof said.used === 'number' ? said.used : 0;
+    return new WorkspaceError(t('cogitaData.files.libraryFull', { quota: gbText(quota), used: gbText(used) }), null, said);
+  }
+  if (said?.code === 'diskFull') return new WorkspaceError(t('cogitaData.files.diskFull'), null, said);
+  return error;
+}
+
 /** Eine Datei versiegeln und hinauf — gibt den Verweis zurück, der in ein Feld gehört. */
 export async function uploadFile(libraryId: string, newest: { epoch: number; key: Uint8Array }, file: File): Promise<MediaRef> {
   if (file.size > MAX - 64) throw new WorkspaceError(t('cogitaData.files.tooBig', { mb: 50 }));
@@ -48,7 +69,7 @@ export async function uploadFile(libraryId: string, newest: { epoch: number; key
   const sealed = await seal(newest.key, fileAad(fileId), bytes);
   await call(`/workspace/library/${encodeURIComponent(libraryId)}/file/${encodeURIComponent(fileId)}?epoch=${newest.epoch}`, {
     method: 'PUT', body: new Blob([sealed as BlobPart])
-  }, { 'Content-Type': 'application/octet-stream' });
+  }, { 'Content-Type': 'application/octet-stream' }).catch((e: unknown) => { throw spaceRefusal(e); });
   const mime = file.type || 'application/octet-stream';
   /* 0110 — der Verweis weiss, wo die Datei liegt: eine Baza wiedzy, die diesen Eintrag wiederverwendet, holt sie von dort. */
   return { file: fileId, type: mediaTypeOf(mime), name: file.name.slice(0, 200), mime, library: libraryId };

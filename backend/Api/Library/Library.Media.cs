@@ -18,6 +18,10 @@ namespace Api;
 /// </para>
 ///
 /// <para>
+/// 2026-12-23 — die Quote und der freie Platz auf dem Datenträger: Library.Quota.cs, schon beim Stück geprüft.
+/// </para>
+///
+/// <para>
 /// Der Dienst öffnet nichts: er prüft nur Grössen, das Kennzeichen am Anfang („RCP2") und die Quote. Liegengebliebene Stücke
 /// (kein finish) räumt jedes neue Stück nach einem Tag fort.
 /// </para>
@@ -45,8 +49,17 @@ public static partial class Library
         app.MapPost("/workspace/library/{id:guid}/media/{fileId:guid}/finish", MediaFinishAsync);
     }
 
-    /// <summary>Passt ein Medium noch in die Bibliothek (dieselbe Quote wie jede Datei)?</summary>
-    internal static bool MediaFits(long used, long size) => size > 0 && size <= MaxMediaSealed && used + size <= LibraryQuota;
+    /// <summary>Passt ein Medium noch in die Bibliothek (dieselbe Quote wie jede Datei, Library.Quota.cs)?</summary>
+    internal static bool MediaFits(long used, long size, long quota) => size > 0 && size <= MaxMediaSealed && QuotaFits(used, size, quota);
+
+    private static async Task<long> UsedAsync(SqlConnection connection, SqlTransaction? tx, Guid id, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand(tx is null
+            ? "SELECT COALESCE(SUM(CAST(size AS bigint)), 0) FROM app.library_file WHERE library_id = @library;"
+            : "SELECT COALESCE(SUM(CAST(size AS bigint)), 0) FROM app.library_file WITH (UPDLOCK, HOLDLOCK) WHERE library_id = @library;", connection, tx);
+        cmd.Parameters.AddWithValue("@library", id);
+        return (long)(await cmd.ExecuteScalarAsync(ct) ?? 0L);
+    }
 
     internal static string MediaPartPath(string folder, Guid fileId, int n) =>
         Path.Combine(folder, "media-" + fileId.ToString("N") + ".part-" + n.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -162,11 +175,18 @@ public static partial class Library
         DropMediaParts(folder, null, MediaPartsKept);
 
         var path = MediaPartPath(folder, fileId, n);
-        if (OtherMediaParts(folder, fileId, path) + size > MaxMediaSealed)
+        var others = OtherMediaParts(folder, fileId, path);
+        if (others + size > MaxMediaSealed)
         {
             await Fail(ctx, StatusCodes.Status400BadRequest, "Nagranie może mieć najwyżej 500 MB.");
             return;
         }
+        /* 2026-12-23 — schon beim Stück: passt das Nagranie noch in die Bibliothek, und bleibt auf dem Datenträger genug frei
+           (das Stück, und beim Zusammensetzen die ganze Datei daneben)? Sonst ginge ein langes Hochladen erst am Ende schief. */
+        var quotaBytes = LibraryQuota(config);
+        var used = await UsedAsync(connection, null, id, ctx.RequestAborted);
+        if (!QuotaFits(used, others + size, quotaBytes)) { await FailLibraryFull(ctx, quotaBytes, used); return; }
+        if (!DiskRoom(config, PartNeeds(others, size))) { await FailDiskFull(ctx); return; }
 
         /* Erst ganz, dann unter seinem Namen: ein halb angekommenes Stück zählt nie als da. */
         var temp = path + ".tmp";
@@ -238,14 +258,11 @@ public static partial class Library
         }
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
-        await using (var quota = new SqlCommand("""
-            SELECT COALESCE(SUM(CAST(size AS bigint)), 0) FROM app.library_file WITH (UPDLOCK, HOLDLOCK) WHERE library_id = @library;
-            """, connection, tx))
-        {
-            quota.Parameters.AddWithValue("@library", id);
-            var used = (long)(await quota.ExecuteScalarAsync(ctx.RequestAborted) ?? 0L);
-            if (!MediaFits(used, size)) { await Fail(ctx, StatusCodes.Status429TooManyRequests, "Biblioteka ma już 2 GB plików."); return; }
-        }
+        var quotaBytes = LibraryQuota(config);
+        var used = await UsedAsync(connection, tx, id, ctx.RequestAborted);
+        if (!MediaFits(used, size, quotaBytes)) { await FailLibraryFull(ctx, quotaBytes, used); return; }
+        /* Die Stücke liegen schon auf dem Datenträger; das Zusammensetzen braucht die ganze Datei noch einmal daneben. */
+        if (!DiskRoom(config, size)) { await FailDiskFull(ctx); return; }
 
         var path = SealedPath(config, id, fileId);
         try

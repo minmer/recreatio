@@ -1435,7 +1435,9 @@
     "thisBase": "ta baza wiedzy"
   },
   "files": {
-    "tooBig": "Plik może mieć najwyżej {mb} MB."
+    "tooBig": "Plik może mieć najwyżej {mb} MB.",
+    "libraryFull": "Ta biblioteka może mieć najwyżej {quota} GB plików; zajęte jest {used} GB. Usuń niepotrzebne pliki albo poproś administratora o większy limit.",
+    "diskFull": "Na dysku serwera brakuje miejsca na ten plik. Biblioteka nie jest pełna — daj znać administratorowi."
   },
   "holders": {
     "loadFailed": "Nie udało się wczytać postępów."

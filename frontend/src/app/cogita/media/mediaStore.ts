@@ -19,6 +19,7 @@ import { t } from '../../core/i18n';
 import { newId } from '../../core/ids';
 import { API, call, LINKS_HEADER, Unreachable, WorkspaceError } from '../../core/session';
 import { heldProofs } from '../../links/linkAccess';
+import { spaceRefusal } from '../files';
 import type { MediaDoc, PiecedRef } from '../layers/layers';
 import type { MediaType } from '../schema';
 import type { CogitaLibrary } from '../store';
@@ -187,7 +188,7 @@ async function putPart(libraryId: string, fileId: string, n: number, bytes: Uint
       return;
     } catch (error) {
       /* Nur wenn der Dienst nicht antwortete — ein Nein des Dienstes (Quote, Grösse, Recht) gilt. */
-      if (attempt >= 2 || signal?.aborted === true || !(error instanceof Unreachable)) throw error;
+      if (attempt >= 2 || signal?.aborted === true || !(error instanceof Unreachable)) throw spaceRefusal(error);
       await pause(1000 * (attempt + 1), signal);
     }
   }
@@ -219,7 +220,8 @@ export async function uploadMedia(lib: CogitaLibrary, given: File, onProgress?: 
     await putPart(lib.libraryId, fileId, i + 1, await sealMediaPiece(k, i, pieces, plain), signal);
     onProgress?.(Math.min(file.size, (i + 1) * MEDIA_PIECE), file.size);
   }
-  await call(`${mediaPath(lib.libraryId, fileId)}/finish?epoch=${newest.epoch}&parts=${pieces + 1}`, { method: 'POST', ...(signal === undefined ? {} : { signal }) });
+  await call(`${mediaPath(lib.libraryId, fileId)}/finish?epoch=${newest.epoch}&parts=${pieces + 1}`, { method: 'POST', ...(signal === undefined ? {} : { signal }) })
+    .catch((e: unknown) => { throw spaceRefusal(e); });
   const ref: PiecedRef = {
     file: fileId, type: mediaTypeOf(probe.mime), name, mime: probe.mime, library: lib.libraryId, pieced: true, piece: MEDIA_PIECE, pieces
   };

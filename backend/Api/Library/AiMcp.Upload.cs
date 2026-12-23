@@ -48,7 +48,7 @@ public sealed partial class AiMcpTools
     /// <summary>Ist das eine VTT-Datei (Text–Ton-Zeiten), deren Text die Prüfung braucht?</summary>
     public static bool IsVtt(string path) => path.EndsWith(".vtt", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>So gross darf ein ZIP-Paket sein (Medien eines Kurses; die Bibliothek fasst 2 GB).</summary>
+    /// <summary>So gross darf ein ZIP-Paket sein (Medien eines Kurses; nur im Speicher gelesen — was eine Bibliothek fasst, sagt Library.Quota.cs).</summary>
     public const long MaxPackage = 2L * 1024 * 1024 * 1024;
 
     /// <summary>Nach Geheimnis (für die Adresse) — die Kennung <c>Id</c> nennt <c>check_import</c>.</summary>
