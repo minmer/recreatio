@@ -2,22 +2,26 @@
  * THE WHOLE FOLDER OF RECORDINGS AT ONCE (2026-12-23) — part of Zapis (`CaptureMode.tsx`). The author drops the folder his script
  * made (`2026-06-07_1109_Tr1.mp3`, a `.vtt` beside each); every file is matched to the delivery of the same date and time
  * (`folderMatch.ts`). The matching is shown first: files without a match, deliveries without a file, and an existing recording
- * is replaced only when the author ticks it. Then: the files (sealed in the browser), then ONE save; if it fails, the files go.
+ * is replaced only when the author ticks it.
+ *
+ * 2026-12-23 — a long folder keeps what is finished: before the first upload the files are weighed against the free space of the
+ * library; then each recording is saved as soon as its files are up (`library/uploadRun.ts`). If the run breaks off, what is
+ * saved stays; choosing the folder again continues with the rest — a file already stored at its delivery (`stored`) is not
+ * uploaded twice. Progress in files and in bytes. The run itself: `folderRun.ts`.
  */
 
 import { useMemo, useRef, useState } from 'react';
-
-import { removeFile } from '../../../cogita/files';
+import { spaceNeed, useLibrarySpace } from '../../../library/uploadRun';
 import { fileFits, LIMITS_MB } from '../../../cogita/media/fileLimit';
 import { useT } from '../../../core/i18n';
 import { WorkspaceError } from '../../../core/session';
-import { str, type EntryData, type LibEntry } from '../../../library/libraryKinds';
+import { str, type LibEntry } from '../../../library/libraryKinds';
 import { toast } from '../../../ui/dialogs';
 import { dateWords } from '../../sermon';
-import { patchNode } from '../../work/workModel';
 import { sermonPath } from '../modes';
 import type { SermonDesk } from '../useSermonDesk';
-import { chooseDelivery, clockOf, matchFolder, ownFiles, recordingsWith, replacedIn, type FileMatch } from './folderMatch';
+import { chooseDelivery, clockOf, matchFolder, type FileMatch } from './folderMatch';
+import { bytesOf, FolderStopped, goingOf, runFolder } from './folderRun';
 
 
 export function FolderUpload({ desk, onUnmatched }: { desk: SermonDesk; onUnmatched: (files: readonly File[]) => void }) {
@@ -45,42 +49,27 @@ export function FolderUpload({ desk, onUnmatched }: { desk: SermonDesk; onUnmatc
     if (made.ignored.length > 0) toast(t('sermonHome.folder.ignored', { count: made.ignored.length }));
   };
   const choose = (i: number, delivery: string) => setMatches((was) => (was ?? []).map((m, j) => (j === i ? chooseDelivery(m, delivery === '' ? null : delivery, deliveries) : m)));
-  const going = (matches ?? []).filter((m) => m.delivery !== null && (!m.replaces || replace.has(m.file.name)));
+  const { going, already } = goingOf(matches ?? [], replace);
+  const needs = going.reduce((n, m) => n + bytesOf(m), 0);
+  const space = useLibrarySpace(desk.library.libraryId, matches === null ? 0 : desk.store.revision);
+  const need = space === null || going.length === 0 ? null : spaceNeed(needs, space);
   const tooBig = going.filter((m) => !fileFits(m.file) || (m.vtt !== null && !fileFits(m.vtt)));
 
   const save = async () => {
     setFailed(null);
-    const uploaded: string[] = [];
-    /* The files of the recordings that gave way — removed only after the save went through (as publishRun.ts does). */
-    const replaced: string[] = [];
     try {
-      const datas = new Map<string, EntryData>();
-      let n = 0;
-      for (const m of going) {
-        n += 1;
-        setBusy(t('sermonHome.folder.uploading', { n, total: going.length }));
-        const file = await desk.store.upload(m.file);
-        uploaded.push(file.file);
-        const vtt = m.vtt === null ? null : await desk.store.upload(m.vtt);
-        if (vtt !== null) uploaded.push(vtt.file);
-        const d = desk.store.get(m.delivery!);
-        if (d === undefined) continue;
-        const data = datas.get(d.id) ?? d.data;
-        const old = replace.has(m.file.name) ? replacedIn(data, m.file.name) : null;
-        if (old !== null) replaced.push(...ownFiles(old, desk.library.libraryId));
-        datas.set(d.id, { ...data, recordings: recordingsWith(data, { name: m.file.name, file, vtt }, replace.has(m.file.name)) });
-      }
-      setBusy(t('common.saving'));
-      const inputs = [...datas.entries()].map(([id, data]) => patchNode(desk.store.get(id)!, { recordings: data.recordings }));
-      await desk.store.saveAll(inputs);
-      const left = replaced.filter((f) => !uploaded.includes(f));
-      await Promise.all(left.map((f) => removeFile(desk.library.libraryId, f).catch(() => undefined)));
+      await runFolder(desk.store, desk.library.libraryId, going, replace, setBusy, t('sermons.saveFailed'));
       toast(t('sermonHome.folder.done', { count: going.length }), { kind: 'ok' });
       setMatches(null);
       setWithout([]);
     } catch (e) {
-      await Promise.all(uploaded.map((f) => removeFile(desk.library.libraryId, f).catch(() => undefined)));
-      setFailed(e instanceof WorkspaceError ? e.message : t('sermons.saveFailed'));
+      /* What is saved stays saved: those rows leave the list; choosing the folder again continues with the rest. */
+      const saved = e instanceof FolderStopped ? e.saved : new Set<string>();
+      const cause = e instanceof FolderStopped ? e.cause : e;
+      setMatches((was) => (was ?? []).filter((m) => !saved.has(m.file.name)));
+      setReplace((was) => new Set([...was].filter((name) => !saved.has(name))));
+      const reason = cause instanceof WorkspaceError ? cause.message : t('sermons.saveFailed');
+      setFailed(saved.size === 0 ? reason : t('sermonHome.folder.partly', { count: saved.size, total: going.length, reason }));
     } finally {
       setBusy(null);
     }
@@ -118,7 +107,8 @@ export function FolderUpload({ desk, onUnmatched }: { desk: SermonDesk; onUnmatc
                         </select>
                       </label>
                     )}
-                    {d !== undefined && m.replaces && (
+                    {d !== undefined && m.stored && <p className="lib-meta" data-folder-stored="">{t('sermonHome.folder.stored')}</p>}
+                    {d !== undefined && (m.replaces || m.stored) && (
                       <label className="pe-check sh-folder-replace">
                         <input type="checkbox" checked={replace.has(m.file.name)} onChange={(e) => setReplace((was) => { const next = new Set(was); if (e.target.checked) next.add(m.file.name); else next.delete(m.file.name); return next; })} />
                         <span>{t('sermonHome.folder.replace')}</span>
@@ -141,9 +131,11 @@ export function FolderUpload({ desk, onUnmatched }: { desk: SermonDesk; onUnmatc
               <button type="button" className="wk-link-btn" onClick={() => { onUnmatched(unmatched.map((m) => m.file)); setMatches((was) => (was ?? []).filter((m) => m.delivery !== null)); }}>{t('sermonHome.folder.asNew')}</button></p>
           )}
           {tooBig.length > 0 && <p className="wk-warn">{t('sermons.capture.tooBig', { ...LIMITS_MB, names: tooBig.map((m) => m.file.name).join(', ') })}</p>}
+          {already.length > 0 && <p className="lib-meta" data-folder-already={already.length}>{t('sermonHome.folder.already', { count: already.length })}</p>}
+          {need !== null && <p className={need.fits ? 'lib-meta' : 'wk-warn'} data-space-need={need.fits ? 'fits' : 'short'}>{need.text}</p>}
           {failed !== null && <p className="wk-error">{failed}</p>}
           <div className="wk-actions">
-            <button type="button" className="wk-btn" disabled={busy !== null || going.length === 0 || tooBig.length > 0} onClick={() => void save()} data-folder-save="">{busy ?? t('sermonHome.folder.save', { count: going.length })}</button>
+            <button type="button" className="wk-btn" disabled={busy !== null || going.length === 0 || tooBig.length > 0 || need?.fits === false} onClick={() => void save()} data-folder-save="">{busy ?? t('sermonHome.folder.save', { count: going.length })}</button>
             <button type="button" className="wk-btn wk-btn-line" disabled={busy !== null} onClick={() => { setMatches(null); setWithout([]); }}>{t('common.cancel')}</button>
           </div>
         </>

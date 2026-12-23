@@ -297,5 +297,14 @@
   },
   "merge": {
     "otherKind": "Only entries of the same kind can be merged."
+  },
+  "space": {
+    "gb": "{n} GB",
+    "mb": "{n} MB",
+    "needs": "Needs {needs}, {free} free.",
+    "short": "That is {more} more than the library may still hold — delete files you no longer need, or ask the administrator for a larger limit."
+  },
+  "upload": {
+    "progress": "File {n} of {total} · {done} of {all}"
   }
 }

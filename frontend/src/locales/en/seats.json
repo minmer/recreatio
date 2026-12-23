@@ -95,7 +95,9 @@
     "person": "Person · {id}",
     "hint": "The place's key will be wrapped with this person's key. The service takes no part in this — it gets a ready envelope.",
     "binding": "Assigning…",
-    "bind": "Assign"
+    "bind": "Assign",
+    "ask": "Connect this entry with the account you are signed in to? Then you will find it in your account without the link. Nothing is connected unless you choose to; the link keeps working either way.",
+    "skip": "Not now"
   },
   "page": {
     "opening": "Opening…",

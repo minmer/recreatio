@@ -4,6 +4,7 @@
    Works on SQL Server 2012/2014 and before migration 0148/0149: what needs their tables or columns runs as dynamic SQL
    and says "missing" when they are not there yet. This file is outside the embedded migration directory. */
 SET NOCOUNT ON;
+SET QUOTED_IDENTIFIER ON;   -- section 11 needs it; sqlcmd starts with it off
 
 DECLARE @now datetimeoffset(7) = SYSDATETIMEOFFSET();
 DECLARE @has0148 bit = CASE WHEN OBJECT_ID('app.move_check', 'U') IS NOT NULL AND OBJECT_ID('app.intake_holder', 'U') IS NOT NULL
@@ -88,11 +89,17 @@ ELSE
     GROUP BY s.origin
     ORDER BY s.origin;
 
+    /* Exposed = the seat key lies, or lay, under the area key (Seat.Keys.cs ExposedSeat); only those need a new link.
+       Seats made under the intake key from the start were never readable that way. */
     SELECT N''1d. personal links not renewed for 30 days'' AS section,
            COUNT(*) AS live_seats_with_link,
-           ISNULL(SUM(CASE WHEN COALESCE(s.link_renewed_at, s.created_at) < DATEADD(day, -30, @now) THEN 1 ELSE 0 END), 0) AS not_renewed_30_days,
-           ISNULL(SUM(CASE WHEN s.link_renewed_at IS NOT NULL THEN 1 ELSE 0 END), 0) AS renewed_at_least_once
+           ISNULL(SUM(x.exposed), 0) AS of_them_exposed,
+           ISNULL(SUM(CASE WHEN x.exposed = 1 AND COALESCE(s.link_renewed_at, s.created_at) <= DATEADD(day, -30, @now) THEN 1 ELSE 0 END), 0) AS exposed_not_renewed_30_days,
+           ISNULL(SUM(CASE WHEN x.exposed = 1 AND s.link_renewed_at IS NOT NULL THEN 1 ELSE 0 END), 0) AS exposed_renewed
     FROM app.access s
+    CROSS APPLY (SELECT CASE WHEN s.seat_key_for_area IS NOT NULL
+                               OR EXISTS (SELECT 1 FROM app.move_check mc WHERE mc.kind = N''seat'' AND mc.ref_id = s.id)
+                             THEN 1 ELSE 0 END AS exposed) x
     WHERE s.link_sealed IS NOT NULL
       AND s.revoked_at IS NULL AND s.status = N''active'' AND (s.expires_at IS NULL OR s.expires_at > @now);',
     N'@now datetimeoffset(7)', @now = @now;
@@ -283,5 +290,131 @@ FROM (SELECT e.to_role_id, COUNT(DISTINCT o.id) AS accounts
        WHERE e.edge_kind = N'holds' AND e.revoked_at IS NULL AND (e.expires_at IS NULL OR e.expires_at > @now)
        GROUP BY e.to_role_id
       HAVING COUNT(DISTINCT o.id) > 1) x;
+
+/* -- 10. What is not carried over yet, per area (P0.3, P0.4) --------------------------------------------------------
+   One row for every area where something is left. When steps 4 and 5 are done everywhere, this list is empty; an
+   area that stays listed after its leader used both buttons is a case for the owner, not for a special path.
+     seats_not_secured      seats only under the area key: "Secure the links" has not reached them
+     seats_not_equal        seats with both envelopes whose newest comparison is unequal or missing
+     intake                 missing = seats under the area key, but no intake key yet
+     intake_opens_accounts  accounts that open the intake key (its own role and the roles it was shared with)
+     admin_accounts         accounts with a live admin certificate on the area: today they open every seat through
+                            the area envelope
+     admins_without_intake  of them, those who do not open the intake key: once the area envelope is emptied (step
+                            6) they no longer open the seats. Share the intake key with a leading role they hold first;
+                            p0-empty-area-envelopes.sql skips such an area
+     intake_shared          newest comparison of the shared intake key: equal / unequal / not compared / not shared
+     root                   a community root whose area is older than 0148. "no kept version": still in the old form,
+                            or made in the new form afterwards (the community page shows "Protect the community's
+                            data" only in the first case); "released" = compared equal and released in step 6 */
+IF @has0148 = 0
+    SELECT N'10. left per area' AS section, N'missing: migration 0148 is not applied' AS state;
+ELSE
+    EXEC sp_executesql N'
+    DECLARE @since datetimeoffset(7) = (SELECT MIN(applied_at) FROM app.schema_version WHERE name = N''0148_phase0_access.sql'');
+    WITH cmp AS (
+        SELECT m.kind, m.ref_id, m.area_id, MAX(m.compared_at) AS compared_at,
+               CASE WHEN SUM(CASE WHEN m.equal = 1 THEN 0 ELSE 1 END) = 0 THEN 1 ELSE 0 END AS equal
+        FROM app.move_check m
+        WHERE m.compared_at = (SELECT MAX(z.compared_at) FROM app.move_check z
+                                WHERE z.kind = m.kind AND z.ref_id = m.ref_id AND z.area_id = m.area_id)
+        GROUP BY m.kind, m.ref_id, m.area_id
+    ),
+    seats AS (
+        SELECT s.area_id,
+               SUM(CASE WHEN s.seat_key_for_area IS NOT NULL THEN 1 ELSE 0 END) AS under_area_key,
+               SUM(CASE WHEN s.seat_key_for_area IS NOT NULL AND s.seat_key_for_intake IS NULL THEN 1 ELSE 0 END) AS not_secured,
+               SUM(CASE WHEN s.seat_key_for_area IS NOT NULL AND s.seat_key_for_intake IS NOT NULL AND ISNULL(c.equal, 0) = 0
+                        THEN 1 ELSE 0 END) AS not_equal
+        FROM app.access s
+        LEFT JOIN cmp c ON c.kind = N''seat'' AND c.ref_id = s.id AND c.area_id = s.area_id
+        GROUP BY s.area_id
+    ),
+    openers AS (
+        SELECT i.area_id, h.account_id FROM app.intake i JOIN #held h ON h.role_id = i.sealed_for_role_id
+        UNION
+        SELECT x.area_id, h.account_id FROM app.intake_holder x JOIN #held h ON h.role_id = x.role_id
+    ),
+    admins AS (
+        SELECT DISTINCT c.scope_id AS area_id, h.account_id
+        FROM app.certificate c
+        JOIN #held h ON h.role_id = c.subject_role_id
+        WHERE c.scope_kind = N''area'' AND c.capability = N''admin'' AND c.revoked_at IS NULL AND c.expires_at > @now
+    ),
+    lead AS (
+        SELECT d.area_id, COUNT(*) AS admin_accounts,
+               SUM(CASE WHEN o.account_id IS NULL THEN 1 ELSE 0 END) AS admins_without_intake
+        FROM admins d
+        LEFT JOIN openers o ON o.area_id = d.area_id AND o.account_id = d.account_id
+        GROUP BY d.area_id
+    ),
+    intakes AS (
+        SELECT i.area_id, c.equal AS shared_equal,
+               (SELECT COUNT(*) FROM app.intake_holder x WHERE x.area_id = i.area_id) AS holders,
+               (SELECT COUNT(*) FROM openers o WHERE o.area_id = i.area_id) AS opens_accounts
+        FROM app.intake i
+        LEFT JOIN cmp c ON c.kind = N''intake'' AND c.ref_id = i.area_id AND c.area_id = i.area_id
+    ),
+    roots AS (
+        SELECT s.area_id, c.equal, c.compared_at,
+               (SELECT COUNT(*) FROM app.area_setup_history hx WHERE hx.area_id = s.area_id AND hx.kept = 1) AS kept_rows,
+               (SELECT MAX(hx.created_at) FROM app.area_setup_history hx WHERE hx.area_id = s.area_id AND hx.kept = 1) AS newest_kept
+        FROM app.area_setup s
+        JOIN app.area a ON a.id = s.area_id
+        LEFT JOIN app.area_setup p ON p.area_id = a.parent_area_id
+        LEFT JOIN cmp c ON c.kind = N''community-root'' AND c.ref_id = s.area_id AND c.area_id = s.area_id
+        WHERE p.area_id IS NULL AND (@since IS NULL OR a.created_at < @since)
+    ),
+    per_area AS (
+        SELECT a.id AS area_id, a.name AS area_name,
+               ISNULL(se.not_secured, 0) AS seats_not_secured,
+               ISNULL(se.not_equal, 0) AS seats_not_equal,
+               CASE WHEN it.area_id IS NOT NULL THEN N''there'' WHEN ISNULL(se.under_area_key, 0) > 0 THEN N''missing'' END AS intake,
+               it.opens_accounts AS intake_opens_accounts,
+               ISNULL(ld.admin_accounts, 0) AS admin_accounts,
+               ISNULL(ld.admins_without_intake, 0) AS admins_without_intake,
+               ISNULL(se.under_area_key, 0) AS under_area_key,
+               CASE WHEN it.area_id IS NULL THEN NULL WHEN it.holders = 0 THEN N''not shared''
+                    WHEN it.shared_equal = 1 THEN N''equal'' WHEN it.shared_equal = 0 THEN N''unequal'' ELSE N''not compared'' END AS intake_shared,
+               CASE WHEN r.area_id IS NULL THEN NULL
+                    WHEN r.equal = 0 THEN N''unequal''
+                    WHEN r.kept_rows = 0 AND r.equal IS NULL THEN N''no kept version''
+                    WHEN r.kept_rows = 0 THEN N''released''
+                    WHEN r.equal IS NULL THEN N''kept, not compared''
+                    WHEN r.newest_kept > r.compared_at THEN N''kept again since the comparison''
+                    ELSE N''equal'' END AS root
+        FROM app.area a
+        LEFT JOIN seats se ON se.area_id = a.id
+        LEFT JOIN intakes it ON it.area_id = a.id
+        LEFT JOIN lead ld ON ld.area_id = a.id
+        LEFT JOIN roots r ON r.area_id = a.id
+    )
+    SELECT N''10. left per area'' AS section, area_id, area_name, seats_not_secured, seats_not_equal, intake,
+           intake_opens_accounts, admin_accounts, admins_without_intake, intake_shared, root
+    FROM per_area
+    WHERE seats_not_secured > 0 OR seats_not_equal > 0 OR intake = N''missing''
+       OR (under_area_key > 0 AND admins_without_intake > 0)
+       OR intake_shared IN (N''unequal'', N''not compared'')
+       OR root IN (N''unequal'', N''no kept version'', N''kept, not compared'', N''kept again since the comparison'')
+    ORDER BY area_name;',
+    N'@now datetimeoffset(7)', @now = @now;
+
+/* -- 11. Rows of every table, for before and after ------------------------------------------------------------------
+   Keep this beside each step. A Phase 0 step adds rows and fills or empties columns; it never removes a row. A number
+   lower than before is either what people did meanwhile (an entry, a chat, an area deleted) or something that fell
+   away: look at it before the next step. Exact counts (COUNT_BIG), one table after the other. */
+DECLARE @rows nvarchar(max) = STUFF((
+    SELECT N' UNION ALL SELECT N''' + REPLACE(t.name, N'''', N'''''') + N''', COUNT_BIG(*) FROM app.' + QUOTENAME(t.name)
+    FROM sys.tables t
+    JOIN sys.schemas sc ON sc.schema_id = t.schema_id
+    WHERE sc.name = N'app'
+    ORDER BY t.name
+    FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 11, N'');
+IF @rows IS NOT NULL
+BEGIN
+    SET @rows = N'SELECT N''11. rows per table'' AS section, x.table_name, x.row_count FROM (' + @rows
+              + N') x (table_name, row_count) ORDER BY x.table_name;';
+    EXEC sp_executesql @rows;
+END;
 
 DROP TABLE #held;

@@ -1613,16 +1613,19 @@ are Phase 3 and follow §13.4. Cases that do not fit the general path are report
 ### 16.6 Production order
 
 Each step waits for the owner's confirmation. "Counts" means `backend/Api/Sql/diagnostics/p0-counts.sql` run
-against the production database (only SELECT); keep its output beside the step.
+against the production database (only SELECT); keep its output beside the step. Section 10 lists, per area, what is
+not carried over yet (seats, intake, community root); it is empty when steps 4 and 5 are done everywhere. Section 11
+counts the rows of every table: no Phase 0 step removes a row, so a lower number than at the step before is either
+something people did meanwhile or something that fell away.
 
 | # | Step | Then try by hand |
 |---|---|---|
 | 1 | Counts. Section 0 must say `has_0148 = 1` and `has_0149 = 1`; if not, `migrate --dry-run`, then `migrate` (expect "OK 0148 … OK 0149 … Fertig.") and the counts again | nothing else |
 | 2 | Publish the service from the current `main`; `/session` answers 401 | rename a role you lead (works); as an account that only redeemed a link, remove someone from that role (refused); delete a direct chat with a test partner (gone for you, still there for them; after they delete too, gone for both); start a session link of 15 minutes (after 15 minutes the link and code say it ended, members stay); as a helper with write, open an area's personal links (no link, no renew or withdraw) |
 | 3 | The site from the same `main` (`docs/`) | the same in a fresh tab; a tab still on the old site gets "Ta wersja aplikacji nie podpisuje zmian ról. Odśwież stronę…" on a role change, and nothing is half-done |
-| 4 | One small area, in its leader's browser: Settings → "Keys of personal links": create the intake key if missing, share it with the leading role, "Secure the links" until "N of N links secured"; a community root: "Protect the community's data" → "Secure the data" → "Compare" | Counts: sections 1c, 3 and 4c show equal, nothing unequal; a co-teacher opens a guest's link; a personal link opens on the guest's phone as before |
-| 5 | The other areas, one by one, each with its comparison | Counts after each: no unequal, no "not compared" left in what was done |
-| 6 | With a fresh database backup: `p0-empty-area-envelopes.sql` and `p0-release-kept-roots.sql`, each first as dry run (`@confirm = 0`), then `@confirm = 1` set by hand; `@area` lets one area go first | the counts: `only_intake_envelope` grows by exactly the dry run's number; guests and co-teachers still open their seats; a second run changes nothing |
+| 4 | One small area, in its leader's browser: Settings → "Keys of personal links": create the intake key if missing, share it with the leading role, "Secure the links" until "N of N links secured"; a community root: "Protect the community's data" → "Secure the data" (it compares at once; "Compare" is offered only when that did not finish) | Counts: the area is gone from section 10; sections 1c, 3 and 4c show equal, nothing unequal; section 11 no lower; a co-teacher opens a guest's link; a personal link opens on the guest's phone as before |
+| 5 | The other areas, one by one, each with its comparison | Counts after each: no unequal, no "not compared" left in what was done; after the last area section 10 is empty (what stays is reported, not special-cased) |
+| 6 | With a fresh database backup: `p0-empty-area-envelopes.sql` and `p0-release-kept-roots.sql`, each first as dry run (`@confirm = 0`), then `@confirm = 1` set by hand; `@area` lets one area go first. The seat script skips, and lists, every area where an account with admin on it does not open the intake key (counts section 10, `admins_without_intake`): share the key with a leading role they hold first | the counts: `only_intake_envelope` grows by exactly the dry run's number; section 11 unchanged (a column is emptied, no row goes); guests and co-teachers still open their seats; a second run changes nothing |
 | 7 | After 30 days: the "not renewed for 30 days" list in each area's settings; the leader sends new links one by one | the guest opens the new link; the old one says it ended |
 
 Way back before step 6: publish the previous service and site; the old envelopes and versions are all still there. A

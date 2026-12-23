@@ -256,6 +256,8 @@ let legendShownOnce = false;
 const LEGEND_AUTO_MS = 7000;
 /** At most so many missing towers named on a waiting story's card. */
 const LACKS_SHOWN = 3;
+/** The story's last look at a place (Map3D's STORY_NEAR × 2): the box a panel opened "still" makes room for. */
+const STILL_NEAR = 140;
 
 export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(p, handleRef) {
   const { data, world, lines, state, t, nameOf } = p;
@@ -572,8 +574,13 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const l = LENS_OF[it.kind];
     setLens(l);
     if (l !== 'map') setChoice((c) => ({ ...c, [l]: it.id }));
-    /* Still: the camera stands; a panel coming up does not fly back to an older box either. */
-    if (!still) flyItem(it); else lastFly.current = null;
+    /*
+      Still: the camera stands; a panel coming up does not fly back to an older box either. 2026-12-23 (Z6, C.6 on a phone) — but it
+      makes room for the thing itself (the box of the story's last look at it): a sheet coming up over it moves the camera until the
+      thing stands in the free part. On a phone the half sheet hid the ruin where she waits, and so the building rising when one steps out.
+    */
+    if (!still) flyItem(it);
+    else { const a = island.anchors.get(it.id); lastFly.current = a === undefined ? null : boxAround([[a.x, a.y]], STILL_NEAR); }
   };
   const follow = (pk: Pick) => {
     if (pk.item !== undefined) { openItem(pk.item); return; }

@@ -181,8 +181,8 @@ function storedOf(raw: Json, look: StoredLook | undefined): Pick<LibEntry, 'id' 
   return hit !== undefined && hit.kind === raw.kind ? hit : undefined;
 }
 
-/** The stored data a slot's record lives in: the entry's, or (for a text inside a node) the node's linked text. */
-function storedDataOf(list: unknown[], slot: FileSlot, look: StoredLook | undefined): EntryData | undefined {
+/** The stored entry a slot's record lives in: the entry, or (for a text inside a node) the node's linked text. */
+function storedEntryOf(list: unknown[], slot: FileSlot, look: StoredLook | undefined): Pick<LibEntry, 'id' | 'kind' | 'data'> | undefined {
   const raw = list[slot.entry];
   if (!isObj(raw)) return undefined;
   if (slot.at[2] === 'text' && raw.kind === 'node') {
@@ -190,10 +190,13 @@ function storedDataOf(list: unknown[], slot: FileSlot, look: StoredLook | undefi
     const linked = node === undefined ? undefined : (Array.isArray(node.data.text) ? node.data.text[0] : node.data.text);
     const viaNode = typeof linked === 'string' ? look?.get(linked) : undefined;
     const key = typeof raw.key === 'string' ? `${raw.key.trim().replace(/^@/, '')}-text` : '';
-    return (viaNode ?? (key === '' ? undefined : look?.byKey(key)))?.data;
+    const hit = viaNode ?? (key === '' ? undefined : look?.byKey(key));
+    return hit?.kind === 'text' ? hit : undefined;
   }
-  return storedOf(raw, look)?.data;
+  return storedOf(raw, look);
 }
+
+const storedDataOf = (list: unknown[], slot: FileSlot, look: StoredLook | undefined): EntryData | undefined => storedEntryOf(list, slot, look)?.data;
 
 /** The stored twin of a record: same `id`, else the same path under the same key. */
 function storedTwin(stored: EntryData | undefined, slot: FileSlot, record: Json): Json | undefined {
@@ -371,6 +374,45 @@ export function attachFiles(doc: unknown, done: ReadonlyMap<FileSlot, MediaRef>,
     extra?.(slot, record);
   }
   return copy;
+}
+
+/* -- 2026-12-23: entries first, then file by file ----------------------------------------------------------------------------- */
+
+/**
+ * Every entry of the document that has neither an id nor a key gets a fresh id (`make`), so that it can be found again once it
+ * is saved and its files can be attached to it one by one. Pure; returns a new document.
+ */
+export function withIds(doc: unknown, make: () => string): unknown {
+  const copy: unknown = JSON.parse(JSON.stringify(doc ?? null));
+  for (const raw of entriesOf(copy)) {
+    if (!isObj(raw)) continue;
+    const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+    const key = typeof raw.key === 'string' ? raw.key.trim() : '';
+    if (id === '' && key === '') raw.id = make();
+  }
+  return copy;
+}
+
+/**
+ * ONE FILE INTO ITS SAVED ENTRY (after the entries of the document were saved without their files): the stored entry and record
+ * the slot names — the record by its `id`, else by the same package path — with the file in `slot.sub`. `null`: the entry or
+ * the record is not stored (the caller attaches it with a last import instead). Pure on the look.
+ */
+export function attachStored(
+  doc: unknown, slot: FileSlot, ref: MediaRef, look: StoredLook, extra?: (record: Json) => void
+): { readonly id: string; readonly kind: string; readonly key?: string; readonly data: EntryData } | null {
+  const list = entriesOf(doc);
+  const stored = storedEntryOf(list, slot, look);
+  const record = recordAt(list, slot.at);
+  if (stored === undefined || record === undefined) return null;
+  const twin = storedTwin(stored.data, slot, record);
+  if (twin === undefined) return null;
+  const next: Json = { ...twin, [slot.sub]: { ...ref } };
+  extra?.(next);
+  const value = stored.data[slot.field];
+  const data: EntryData = { ...stored.data, [slot.field]: Array.isArray(value) ? value.map((r) => (r === twin ? next : r)) : next };
+  const key = (stored as { key?: unknown }).key;
+  return { id: stored.id, kind: stored.kind, ...(typeof key === 'string' && key !== '' ? { key } : {}), data };
 }
 
 /* -- The lines a check and the panel show -------------------------------------------------------------------------------- */

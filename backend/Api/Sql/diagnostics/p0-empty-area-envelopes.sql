@@ -2,7 +2,9 @@
    the old envelope of a seat key, `access.seat_key_for_area`, is emptied — and ONLY where
      - the seat also has the new envelope `seat_key_for_intake`, and
      - its NEWEST comparison (app.move_check kind seat, recorded in the seat's own area) is equal: every row at the
-       newest time says equal. A seat compared unequal, or never compared, keeps both envelopes.
+       newest time says equal. A seat compared unequal, or never compared, keeps both envelopes, and
+     - every account with a live admin certificate on the area also opens the intake key. Otherwise the whole area
+       is skipped and listed: emptying would take its seats from that admin.
    After this the previous version of the app can no longer open these seats for leaders (§12.2 "Rollback").
 
    How to run:
@@ -15,6 +17,7 @@
    SQL Server 2012/2014. This file is outside the embedded migration directory and never run by migrate. */
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
+SET QUOTED_IDENTIFIER ON;   -- updates on tables with filtered indexes need it; sqlcmd starts with it off
 
 DECLARE @confirm bit = 0;                -- set to 1 by hand, after reading the dry run
 DECLARE @area uniqueidentifier = NULL;   -- NULL = all areas
@@ -34,6 +37,54 @@ BEGIN
     RETURN;
 END;
 
+/* -- Areas where an admin would lose the seats ----------------------------------------------------------------------
+   An account with a live admin certificate on the area opens every seat today through the area envelope. If it does
+   not also open the intake key (its own role, or a role it was shared with), emptying would take the seats from it.
+   Such an area is skipped as a whole and listed: share the intake key with a leading role those admins hold
+   ("Keys of personal links"), then run this again. The role graph as in p0-counts.sql (holds edges, live). */
+DECLARE @now datetimeoffset(7) = SYSDATETIMEOFFSET();
+IF OBJECT_ID('tempdb..#held') IS NOT NULL DROP TABLE #held;
+CREATE TABLE #held (account_id uniqueidentifier NOT NULL, role_id uniqueidentifier NOT NULL, PRIMARY KEY (account_id, role_id));
+WITH held (account_id, role_id, depth) AS (
+    SELECT a.id, a.person_role_id, 0
+    FROM app.account a
+    JOIN app.role r ON r.id = a.person_role_id AND r.revoked_at IS NULL
+    UNION ALL
+    SELECT h.account_id, e.to_role_id, h.depth + 1
+    FROM held h
+    JOIN app.role_edge e ON e.from_role_id = h.role_id AND e.edge_kind = N'holds'
+                        AND e.revoked_at IS NULL AND (e.expires_at IS NULL OR e.expires_at > @now)
+    JOIN app.role r ON r.id = e.to_role_id AND r.revoked_at IS NULL
+    WHERE h.depth < 32
+)
+INSERT INTO #held (account_id, role_id)
+SELECT DISTINCT account_id, role_id FROM held
+OPTION (MAXRECURSION 33);
+
+IF OBJECT_ID('tempdb..#unsafe') IS NOT NULL DROP TABLE #unsafe;
+SELECT d.area_id, COUNT(*) AS admin_accounts, SUM(CASE WHEN o.account_id IS NULL THEN 1 ELSE 0 END) AS admins_without_intake
+INTO #unsafe
+FROM (SELECT DISTINCT c.scope_id AS area_id, h.account_id
+        FROM app.certificate c
+        JOIN #held h ON h.role_id = c.subject_role_id
+       WHERE c.scope_kind = N'area' AND c.capability = N'admin' AND c.revoked_at IS NULL AND c.expires_at > @now) d
+LEFT JOIN (SELECT i.area_id, h.account_id FROM app.intake i JOIN #held h ON h.role_id = i.sealed_for_role_id
+           UNION
+           SELECT x.area_id, h.account_id FROM app.intake_holder x JOIN #held h ON h.role_id = x.role_id) o
+       ON o.area_id = d.area_id AND o.account_id = d.account_id
+GROUP BY d.area_id
+HAVING SUM(CASE WHEN o.account_id IS NULL THEN 1 ELSE 0 END) > 0;
+DROP TABLE #held;
+
+SELECT N'skipped: an admin does not open the intake key' AS what, u.area_id, a.name AS area_name,
+       u.admin_accounts, u.admins_without_intake,
+       (SELECT COUNT(*) FROM app.access s WHERE s.area_id = u.area_id AND s.seat_key_for_area IS NOT NULL) AS seats_under_area_key
+FROM #unsafe u
+JOIN app.area a ON a.id = u.area_id
+WHERE (@area IS NULL OR u.area_id = @area)
+  AND EXISTS (SELECT 1 FROM app.access s WHERE s.area_id = u.area_id AND s.seat_key_for_area IS NOT NULL)
+ORDER BY a.name;
+
 /* -- Dry run: exactly the rows that would change -------------------------------------------------------------------- */
 IF OBJECT_ID('tempdb..#seats') IS NOT NULL DROP TABLE #seats;
 SELECT s.id, s.area_id, s.origin, s.status, c.compared_at,
@@ -45,6 +96,7 @@ CROSS APPLY (SELECT MAX(m.compared_at) AS compared_at FROM app.move_check m
 WHERE s.seat_key_for_area IS NOT NULL
   AND s.seat_key_for_intake IS NOT NULL
   AND (@area IS NULL OR s.area_id = @area)
+  AND NOT EXISTS (SELECT 1 FROM #unsafe u WHERE u.area_id = s.area_id)
   AND c.compared_at IS NOT NULL
   AND EXISTS (SELECT 1 FROM app.move_check m WHERE m.kind = N'seat' AND m.ref_id = s.id AND m.area_id = s.area_id
                  AND m.compared_at = c.compared_at AND m.equal = 1)
@@ -61,7 +113,12 @@ SELECT N'dry run' AS what,
        (SELECT COUNT(*) FROM #seats) AS seats_to_empty,
        (SELECT COUNT(*) FROM app.access s
          WHERE s.seat_key_for_area IS NOT NULL AND s.seat_key_for_intake IS NOT NULL
-           AND (@area IS NULL OR s.area_id = @area)) - (SELECT COUNT(*) FROM #seats) AS both_envelopes_skipped_not_equal_or_not_compared,
+           AND (@area IS NULL OR s.area_id = @area)
+           AND NOT EXISTS (SELECT 1 FROM #unsafe u WHERE u.area_id = s.area_id)) - (SELECT COUNT(*) FROM #seats) AS both_envelopes_skipped_not_equal_or_not_compared,
+       (SELECT COUNT(*) FROM app.access s
+         WHERE s.seat_key_for_area IS NOT NULL AND s.seat_key_for_intake IS NOT NULL
+           AND (@area IS NULL OR s.area_id = @area)
+           AND EXISTS (SELECT 1 FROM #unsafe u WHERE u.area_id = s.area_id)) AS both_envelopes_skipped_admin_without_intake,
        (SELECT COUNT(*) FROM app.access s
          WHERE s.seat_key_for_area IS NOT NULL AND s.seat_key_for_intake IS NULL
            AND (@area IS NULL OR s.area_id = @area)) AS only_area_envelope_untouched;
@@ -70,6 +127,7 @@ IF @confirm = 0
 BEGIN
     PRINT N'Dry run only. Nothing was changed. Set @confirm = 1 by hand to empty the listed envelopes.';
     DROP TABLE #seats;
+    DROP TABLE #unsafe;
     RETURN;
 END;
 
@@ -105,3 +163,4 @@ END CATCH;
 SELECT N'done' AS what, @changed AS seats_emptied, (SELECT COUNT(*) FROM #seats) AS listed_in_dry_run;
 PRINT N'Emptied seat_key_for_area of ' + CAST(@changed AS nvarchar(12)) + N' seat(s).';
 DROP TABLE #seats;
+DROP TABLE #unsafe;

@@ -95,7 +95,9 @@
     "person": "Person · {id}",
     "hint": "Der Schlüssel des Platzes wird mit dem Schlüssel dieser Person verpackt. Der Dienst ist daran nicht beteiligt — er bekommt einen fertigen Umschlag.",
     "binding": "Wird zugeordnet…",
-    "bind": "Zuordnen"
+    "bind": "Zuordnen",
+    "ask": "Diese Anmeldung mit dem Konto verbinden, mit dem du angemeldet bist? Dann findest du sie auch ohne Link in deinem Konto. Verbunden wird nur, wenn du es wählst; der Link funktioniert so oder so weiter.",
+    "skip": "Nicht jetzt"
   },
   "page": {
     "opening": "Wird geöffnet…",

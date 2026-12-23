@@ -308,7 +308,6 @@
       "other": "{count} files found no delivery."
     },
     "asNew": "Add them below as new sermons",
-    "uploading": "Uploading {n} of {total}…",
     "save": {
       "one": "Save {count} recording",
       "other": "Save {count} recordings"
@@ -316,6 +315,12 @@
     "done": {
       "one": "{count} recording saved.",
       "other": "{count} recordings saved."
+    },
+    "partly": "Saved: {count} of {total} recordings. Then it stopped: {reason} Choose the folder again to continue — what is saved is not uploaded again.",
+    "stored": "Already stored here — not uploaded again.",
+    "already": {
+      "one": "{count} file is already stored at its delivery and is skipped.",
+      "other": "{count} files are already stored at their deliveries and are skipped."
     }
   },
   "series": {

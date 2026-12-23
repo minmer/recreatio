@@ -113,6 +113,11 @@ export interface FileMatch<F extends NamedFile> {
   readonly how: MatchHow;
   /** The delivery has a recording of the same track already (`replacedIn`): it is replaced only when the author says so. */
   readonly replaces: boolean;
+  /**
+   * 2026-12-23 — this very file (by its name) is stored at that delivery already: an earlier run got so far. It is not uploaded
+   * again; only a ticked „replace" sends it once more.
+   */
+  readonly stored: boolean;
 }
 
 export interface FolderMatch<F extends NamedFile> {
@@ -129,6 +134,10 @@ const stem = (name: string): string => name.replace(/\.[a-z0-9]{2,4}$/iu, '').to
 
 const hasFile = (r: Record<string, unknown>): boolean => r.file !== undefined && r.file !== null && r.file !== '';
 const fileName = (r: Record<string, unknown>): string => { const f = r.file as { name?: unknown } | undefined; return typeof f?.name === 'string' ? f.name : ''; };
+
+/** 2026-12-23 — does the delivery hold this file already (a recording whose stored file has that name)? */
+export const storedIn = (data: EntryData, name: string): boolean =>
+  itemsOf(data, 'recordings').some((r) => hasFile(r) && fileName(r).toLowerCase() === name.toLowerCase());
 
 /**
  * THE RECORDING A FILE WOULD REPLACE: the one of the same track (by its label, else its file's name). A file without a track,
@@ -158,7 +167,7 @@ export function matchFolder<F extends NamedFile>(files: readonly F[], deliveries
   const out: FileMatch<F>[] = media.map((file): FileMatch<F> => {
     const stamp = stampOf(file.name);
     const vtt = vtts.get(stem(file.name)) ?? null;
-    const none: FileMatch<F> = { file, vtt, stamp, delivery: null, candidates: [], how: 'none', replaces: false };
+    const none: FileMatch<F> = { file, vtt, stamp, delivery: null, candidates: [], how: 'none', replaces: false, stored: false };
     if (stamp === null) return none;
     const day = byDate.get(stamp.date) ?? [];
     if (day.length === 0) return none;
@@ -191,7 +200,7 @@ export function matchFolder<F extends NamedFile>(files: readonly F[], deliveries
     return m;
   }).map((m) => {
     const d = m.delivery === null ? undefined : deliveries.find((x) => x.id === m.delivery);
-    return d === undefined ? m : { ...m, replaces: replacedIn(d.data, m.file.name) !== null };
+    return d === undefined ? m : { ...m, replaces: replacedIn(d.data, m.file.name) !== null, stored: storedIn(d.data, m.file.name) };
   });
   const dates = new Set(out.flatMap((m) => (m.stamp === null ? [] : [m.stamp.date])));
   const got = new Set(out.flatMap((m) => (m.delivery === null ? [] : [m.delivery])));
@@ -202,7 +211,7 @@ export function matchFolder<F extends NamedFile>(files: readonly F[], deliveries
 /** The author's choice for a file: another delivery (or none). */
 export function chooseDelivery<F extends NamedFile>(m: FileMatch<F>, delivery: string | null, deliveries: readonly LibEntry[]): FileMatch<F> {
   const d = delivery === null ? undefined : deliveries.find((x) => x.id === delivery);
-  return { ...m, delivery: d?.id ?? null, replaces: d === undefined ? false : replacedIn(d.data, m.file.name) !== null };
+  return { ...m, delivery: d?.id ?? null, replaces: d === undefined ? false : replacedIn(d.data, m.file.name) !== null, stored: d === undefined ? false : storedIn(d.data, m.file.name) };
 }
 
 /**

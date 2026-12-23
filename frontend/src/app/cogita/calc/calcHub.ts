@@ -585,3 +585,11 @@ export class CalcHub {
 
 /** The one hub of the page. */
 export const calcHub = new CalcHub();
+
+/**
+ * 2026-12-23 (Z6, seen in the running app) — THE CALCULATOR STANDS OPEN: open, a field served and someone to draw it. Open with no field
+ * left (the question of a story that has ended) draws nothing — then a bench keeps its toolbox and its brief, as if it were closed.
+ */
+export function calcShown(v: HubView): boolean {
+  return v.open && v.active !== null && v.owner !== null;
+}

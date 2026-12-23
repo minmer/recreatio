@@ -34,7 +34,7 @@
     "typeMyself": "— ich trage selbst ein —",
     "noName": "ohne Namen",
     "me": "(ich)",
-    "whomHint": "Die Auswahl füllt die Felder mit Daten, die du schon gespeichert hast — einmal eingegeben und für alle Formulare gemeinsam. Änderst du sie bei dir, ändern sie sich überall. Der Platz, der aus dieser Anmeldung entsteht, gehört dem Gewählten.",
+    "whomHint": "Die Auswahl füllt die Felder mit Daten, die du schon gespeichert hast — einmal eingegeben und für alle Formulare gemeinsam. Änderst du sie bei dir, ändern sie sich überall. Nach dem Absenden wirst du gefragt, ob der Platz aus dieser Anmeldung mit deinem Konto verbunden werden soll.",
     "unreadableAll": "Die Fragen dieses Formulars lassen sich hier nicht lesen",
     "unreadableSome": "Einige Fragen ({count}) lassen sich hier nicht lesen",
     "unreadableWhy": "— sie sind mit dem Schlüssel eines Bereichs versiegelt, den dieser Browser nicht lesen kann.",

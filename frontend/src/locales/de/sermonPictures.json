@@ -32,7 +32,6 @@
     "choose": "Paket wählen…",
     "readOnly": "Du kannst dieses Skriptorium nur lesen; zum Importieren braucht es das Recht zu schreiben.",
     "starting": "Vorbereitung…",
-    "uploading": "Datei {n} von {total} wird gespeichert: {path}",
     "stillMissing": "Fehlt noch: {path} („{title}”) — importiere das Paket mit dieser Datei noch einmal.",
     "notStored": "Nicht gespeichert (zu gross, {mb} MB): {path}",
     "stored": {
@@ -84,7 +83,8 @@
     "changes": "Was sich ändern würde",
     "import": "Paket importieren",
     "cancel": "Ein anderes wählen",
-    "imported": "Paket importiert."
+    "imported": "Paket importiert.",
+    "partly": "Die Einträge sind gespeichert, dazu {count} von {total} Dateien. Dann brach es ab: {reason} Wählen Sie dasselbe Paket noch einmal — nur die fehlenden Dateien werden hochgeladen."
   },
   "picture": {
     "notImage": "{name} ist kein Bild.",

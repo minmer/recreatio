@@ -8,7 +8,7 @@
  * gewöhnliche Stunde mit den Fragen der Zajęcia an (`lessonPartsOf`) — Stimmen und Antworten gehen dann den Weg jeder Stunde.
  */
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../core/i18n';
 import { InFullFrame } from '../../ui/FullFrame';
 import { Loading } from '../../ui/Loading';
@@ -51,6 +51,9 @@ export function Presenter({ session, mode, learner, onClose, onEdit }: Presenter
   const [at, setAt] = useState<PresenterAt>({ item: 0, page: 0 });
   const [screen, setScreen] = useState(false);
   const [classOpen, setClassOpen] = useState(false);
+  /* 2026-12-23 (Z6, C.5 "one header") — in a place of the stage its header says the name and ‹ leads back: neither twice (on the
+   *  projector, without the stage's header, both stay) */
+  const inPlace = useContext(InFullFrame) && !screen;
   const box = useRef<HTMLDivElement | null>(null);
   const n = session.items.length;
   const item = session.items[Math.min(at.item, Math.max(0, n - 1))];
@@ -87,9 +90,9 @@ export function Presenter({ session, mode, learner, onClose, onEdit }: Presenter
     <div ref={box} className={screen ? 'cg-cs-presenter cg-projector' : 'cg-cs-presenter'} data-class-session={session.id} data-cs-mode={mode}
       data-cs-item={item?.id ?? ''} data-cs-page={at.page}>
       <header className="cg-cs-head">
-        <button type="button" className="wk-link-btn" onClick={onClose}>{t('cogitaClassSession.back')}</button>
-        <strong className="cg-cs-title">{session.name}</strong>
-        <span className="cg-muted" data-cs-count="">{n === 0 ? '' : t('cogitaClassSession.present.of', { n: at.item + 1, all: n })}</span>
+        {!inPlace && <button type="button" className="wk-link-btn" onClick={onClose}>{t('cogitaClassSession.back')}</button>}
+        {!inPlace && <strong className="cg-cs-title">{session.name}</strong>}
+        <span className={inPlace ? 'cg-muted cg-cs-title' : 'cg-muted'} data-cs-count="">{n === 0 ? '' : t('cogitaClassSession.present.of', { n: at.item + 1, all: n })}</span>
         <span className="cg-cs-tools">
           {mode === 'present' && writes && me !== null && n > 0 && (
             <button type="button" className="wk-btn wk-btn-line" onClick={() => setClassOpen((v) => !v)} data-cs-start-class="">{t('cogitaClassSession.withClass.start')}</button>

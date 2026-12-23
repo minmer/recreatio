@@ -32,7 +32,6 @@
     "choose": "Choose package…",
     "readOnly": "You can only read this Scriptorium; importing needs the right to write.",
     "starting": "Preparing…",
-    "uploading": "Storing file {n} of {total}: {path}",
     "stillMissing": "Still missing: {path} („{title}”) — import the package again with this file.",
     "notStored": "Not stored (too large, {mb} MB): {path}",
     "stored": {
@@ -84,7 +83,8 @@
     "changes": "What would change",
     "import": "Import package",
     "cancel": "Choose another",
-    "imported": "Package imported."
+    "imported": "Package imported.",
+    "partly": "The entries are saved, and {count} of {total} files. Then it stopped: {reason} Choose the same package again — only the missing files are uploaded."
   },
   "picture": {
     "notImage": "{name} is not a picture.",

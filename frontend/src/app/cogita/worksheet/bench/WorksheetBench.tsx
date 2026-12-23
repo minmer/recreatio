@@ -28,7 +28,7 @@ import { answerSignals } from '../../adaptive';
 import { benchMemory, benchWho } from '../../benchSign';
 import { useBenchStore, useKeptBenchState, useStoredBenchState, type BenchStore } from '../../benchStore';
 import { CalcButton, CalcScope } from '../../calc/calcHost';
-import { calcHub } from '../../calc/calcHub';
+import { calcHub, calcShown } from '../../calc/calcHub';
 import { calcLinesOf, calcLinesWith, type CalcStrip } from '../../calc/calcModel';
 import type { Card } from '../../cardBasics';
 import { checkCard } from '../../cards';
@@ -552,7 +552,7 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
   const introSeen = useCallback(() => { if (open.get('intro') === null) open.put('intro', 'seen'); }, [open]);
 
   /* -- the calculator: the laboratory's strip; the task's own rule (`calculator`), else its first question's -- */
-  const calcOpen = useSyncExternalStore(calcHub.subscribe, () => { const v = calcHub.view(); return v.open && v.owner !== null; }, () => false);
+  const calcOpen = useSyncExternalStore(calcHub.subscribe, () => calcShown(calcHub.view()), () => false);
   const calcOwn = w?.calculator ?? (plan?.items ?? []).map((c) => (c.kind === 'question' ? (c.card as { calculator?: unknown } | undefined)?.calculator : undefined)).find((x) => x !== undefined);
   const benchCtx: RunCtx = useMemo(() => ({
     ...ctx, openTask, openTab: (tab: WsTab) => { if (tab === 'notatnik') setRise({ kind: 'notebook' }); else if (tab === 'wynik') setRise({ kind: 'result' }); else if (tab === 'zlecenie') setRise({ kind: 'intro' }); else bench.openPanel(tab === 'zadania' ? { kind: 'tasks' } : { kind: 'shelf', slot: 0 }); },

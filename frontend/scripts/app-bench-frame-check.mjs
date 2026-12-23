@@ -548,15 +548,19 @@ try {
   await open({ lang: 'en', kit: 'foreign' }, [390, 844]);
   {
     const r = await ev(`await h.click('[data-bn-cat="sew"]'); await h.click('[data-bn-entry$="#sew"]');
-      await h.click(h.word(1)); await h.click(h.word(3));
+      await h.click(h.word(1)); await h.frame(); await h.frame();
+      const asked = h.q('[data-bn-say]')?.textContent ?? '';
+      await h.click(h.word(3)); await h.frame(); await h.frame();
+      const after = h.q('[data-bn-say]')?.textContent ?? '';
       const linked = window.__objects[0].drawn.length;
       await h.click('[data-bn-cat="look"]'); await h.click('[data-bn-entry$="#look"]');
       const look = B().hand.held && B().hand.held.tool;
       await h.click('[data-bn-cat="sew"]');
       const back = B().hand.held && B().hand.held.tool;
       const recent = !!h.q('[data-bn-recent] [data-bn-entry$="#sew"]');
-      return { linked, look, back, recent };`);
+      return { linked, look, back, recent, asked, after };`);
     ok(r.linked === 1, `T7 a tool with a second thing connects two words (${r.linked})`);
+    ok(r.asked !== '' && r.after !== r.asked, `T7 the bench asks for the second thing, and takes it back once it is given (Z6: ${JSON.stringify([r.asked, r.after])})`);
     ok(String(r.look).endsWith('#look') && String(r.back).endsWith('#sew'), `T4 a category brings back its last tool (${r.look} → ${r.back})`);
     ok(r.recent, 'T4 "recently used" stands in front of a deep tray');
   }

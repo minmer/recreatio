@@ -305,5 +305,14 @@
   },
   "merge": {
     "otherKind": "Scalać można tylko wpisy tego samego rodzaju."
+  },
+  "space": {
+    "gb": "{n} GB",
+    "mb": "{n} MB",
+    "needs": "Potrzeba {needs}, wolne {free}.",
+    "short": "To o {more} więcej, niż biblioteka może jeszcze pomieścić — usuń niepotrzebne pliki albo poproś administratora o większy limit."
+  },
+  "upload": {
+    "progress": "Plik {n} z {total} · {done} z {all}"
   }
 }

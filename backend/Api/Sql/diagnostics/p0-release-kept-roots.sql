@@ -17,6 +17,7 @@
    SQL Server 2012/2014. This file is outside the embedded migration directory and never run by migrate. */
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
+SET QUOTED_IDENTIFIER ON;   -- updates on tables with filtered indexes need it; sqlcmd starts with it off
 
 DECLARE @confirm bit = 0;                -- set to 1 by hand, after reading the dry run
 DECLARE @area uniqueidentifier = NULL;   -- NULL = all areas

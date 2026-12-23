@@ -382,7 +382,6 @@
       "other": "{count} pliku nie znalazło wygłoszenia."
     },
     "asNew": "Dodaj je poniżej jako nowe kazania",
-    "uploading": "Wysyłanie {n} z {total}…",
     "save": {
       "one": "Zapisz {count} nagranie",
       "few": "Zapisz {count} nagrania",
@@ -394,6 +393,14 @@
       "few": "Zapisano {count} nagrania.",
       "many": "Zapisano {count} nagrań.",
       "other": "Zapisano {count} nagrania."
+    },
+    "partly": "Zapisano {count} z {total} nagrań. Potem przerwało się: {reason} Wybierz folder jeszcze raz, aby kontynuować — to, co zapisane, nie będzie wgrywane ponownie.",
+    "stored": "Już tu zapisane — nie będzie wgrywane ponownie.",
+    "already": {
+      "one": "{count} plik jest już zapisany przy swoim wygłoszeniu i zostaje pominięty.",
+      "few": "{count} pliki są już zapisane przy swoich wygłoszeniach i zostają pominięte.",
+      "many": "{count} plików jest już zapisanych przy swoich wygłoszeniach i zostaje pominiętych.",
+      "other": "{count} pliku jest już zapisane i zostaje pominięte."
     }
   },
   "series": {

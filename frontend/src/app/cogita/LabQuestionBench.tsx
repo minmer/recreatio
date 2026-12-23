@@ -27,7 +27,7 @@ import { PlaceModule } from '../ui/stage/PlaceModule';
 import { benchMemory, benchWho } from './benchSign';
 import { useBenchStore, useKeptBenchState, useStoredBenchState } from './benchStore';
 import { CalcButton } from './calc/calcHost';
-import { calcHub } from './calc/calcHub';
+import { calcHub, calcShown } from './calc/calcHub';
 import { calcLinesOf, calcLinesWith, type CalcStrip } from './calc/calcModel';
 import { ownCalcOf } from './calc/calcRule';
 import type { Card } from './cardBasics';
@@ -262,7 +262,7 @@ function QuestionBench({ card, spec, disabled, reveal, onSubmit, onNext, nextLab
     check: done || disabled || made === null ? null : () => { void doCheck(); },
     open: () => { if (promptText(card) !== '') setRise('ask'); }
   };
-  const calcOpen = useSyncExternalStore(calcHub.subscribe, () => { const v = calcHub.view(); return v.open && v.owner !== null; }, () => false);
+  const calcOpen = useSyncExternalStore(calcHub.subscribe, () => calcShown(calcHub.view()), () => false);
   const ownCalc = ownCalcOf(card) ?? lib?.entity(card.question)?.data.calculator;
 
   const riseNode = rise === null ? null : rise === 'ask' ? (

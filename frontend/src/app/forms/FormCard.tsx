@@ -28,7 +28,7 @@ import { useEffect, useState } from 'react';
 import { rich, useT } from '../core/i18n';
 import { whoIsThere, WorkspaceError, type Who } from '../core/session';
 import { PEOPLE_TAB, formPath } from '../routes';
-import { bindSeat, seatPath } from '../seats/seat';
+import { seatPath } from '../seats/seat';
 import { filledNow, loadSteps } from '../steps/steps';
 import { Loading } from '../ui/Loading';
 import { ControllerClause } from '../areas/ControllerClause';
@@ -46,19 +46,30 @@ import type { Subject } from './subject';
 import { OwnSubmissions } from './Submission';
 import { submitForm, type Answer } from './submissions';
 import { useFormCard, type FormCardProps } from './useFormCard';
+import { later } from '../ui/later';
+
+/* Das Binden an ein Konto nach dem Absenden — aus dem Bündel der Plätze, erst wenn es gebraucht wird. */
+const BindSeat = later(() => import('../seats/SeatBar').then((m) => m.BindSeat), null);
 
 export function FormCard(props: FormCardProps) {
   const { seat: givenSeat, partId, title, portalUnder: under } = props;
   const {
     account, answers, attached, busy, byId, chosen, claim, failed, fields, forOther, form, landed, layout, leads, link,
     openSeats, outcome, pageDecides, pageRole, pageSeat, person, sent, sentAt, setAnswers, setAttached, setBusy,
-    setChosen, setClaim, setFailed, setForOther, setLanded, setLink, setSent, setSentAt, subject, subjects, whomRing
+    setChosen, setClaim, setFailed, setForOther, setLanded, setLink, setSent, setSentAt, subject, subjects
   } = useFormCard(props);
   const t = useT();
   const b = { b: (s: string, k: number) => <strong key={k}>{s}</strong> };
 
   /* 2026-11-20 — „Dodaj kolejną osobę": unter dem schon ausgefüllten Formular ein leeres, für einen neuen Platz. */
   const [another, setAnother] = useState(false);
+
+  /*
+   * 2026-12-23 — DER EBEN ENTSTANDENE PLATZ, solange sein Schlüssel noch in diesem Tab liegt: unter dem Link die
+   * Frage, ob er mit dem Konto verbunden werden soll (`prefer`: die oben gewählte Person). `null`: keine Frage, oder
+   * „Nie teraz".
+   */
+  const [toBind, setToBind] = useState<{ seatId: string; key: Uint8Array; prefer: string | null } | null>(null);
 
   if (form === undefined) return <Loading label={t('common.loading')} />;
 
@@ -206,6 +217,7 @@ export function FormCard(props: FormCardProps) {
     setLanded(null);
     setAttached(null);
     setFailed(null);
+    setToBind(null);
     setAnother(true);
   };
 
@@ -285,6 +297,14 @@ export function FormCard(props: FormCardProps) {
                 {forOther ? t('forms.card.openTheirPage') : t('forms.card.openMyPage')}
               </a>
             </div>
+
+            {/* 2026-12-23 — angemeldet: fragen, ob der Link mit dem Konto verbunden werden soll; gebunden wird erst auf Antwort. */}
+            {toBind !== null && !forOther && (
+              <BindSeat
+                seat={{ token: link.token, seatId: toBind.seatId, seatKey: toBind.key }}
+                quiet prefer={toBind.prefer} onSkip={() => setToBind(null)}
+              />
+            )}
           </>
         ) : (
           <>
@@ -403,28 +423,18 @@ export function FormCard(props: FormCardProps) {
       });
 
       /*
-       * DER PLATZ GEHÖRT DEM, UM DEN ES GEHT (0038).
+       * DEN PLATZ AN DAS KONTO BINDEN — NUR AUF FRAGE (2026-12-23, Eigentümer).
        *
-       * <b>Genau jetzt, oder nie.</b> Der Platzschlüssel liegt im Speicher
-       * dieses Tabs; danach käme man nur über den Link wieder heran, und der
-       * steht ein einziges Mal da. Verpackt wird unter dem ÖFFENTLICHEN
-       * Schlüssel der Rolle — dafür braucht es kein Geheimnis des Gemeinten.
-       *
-       * <b>Misslingt es, bleibt die Einsendung trotzdem gültig.</b> Sie liegt
-       * beim Dienst, und der Link steht gleich da. Hier abzubrechen hiesse,
-       * einen angenommenen Bogen als Fehlschlag auszugeben.
+       * <b>Jetzt, solange es geht.</b> Der Platzschlüssel liegt im Speicher
+       * dieses Tabs; danach käme man nur über den Link wieder heran. Darum
+       * steht unter dem Link gleich die Frage, ob der Link mit dem Konto
+       * verbunden werden soll (`BindSeat`), die gewählte Person vorgewählt.
+       * Gebunden wird erst auf „Przypisz" — nie von selbst, auch nicht nach
+       * der Wahl „Kogo dotyczy": die füllt nur die Felder.
        */
-      if (forWhom !== null && done.seat !== null && done.link !== null && whomRing !== null) {
-        const role = whomRing.roleOf(forWhom.roleId);
-
-        if (role !== undefined) {
-          try {
-            await bindSeat(done.link.token, done.seat.seatId, done.seat.key, role);
-          } catch {
-            // Der Link steht gleich da; von dort aus geht es auch später.
-          }
-        }
-      }
+      setToBind(done.seat !== null && done.link !== null
+        ? { seatId: done.seat.seatId, key: done.seat.key, prefer: forWhom?.roleId ?? null }
+        : null);
 
       setClaim(done.claim);
       setLink(done.link);

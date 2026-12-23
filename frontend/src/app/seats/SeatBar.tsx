@@ -248,8 +248,20 @@ export function MyLink({ token, under }: { token: string; under?: string | null 
  *
  * Der Platzschlüssel wird in DIESEM Browser unter dem Schlüssel der Person
  * verpackt; der Dienst bekommt die fertige Hülle.
+ *
+ * 2026-12-23 — auch gleich nach dem Absenden (`FormCard`), als FRAGE: „Połączyć
+ * to zgłoszenie z kontem…?" mit „Przypisz" und „Nie teraz" (`onSkip`). Gebunden
+ * wird nur auf die Antwort, nie von selbst (Eigentümer). Dort nur für
+ * Angemeldete (`quiet`) — wer ohne Konto schickt, bekommt den Hinweis erst auf
+ * seiner Seite. `prefer`: die Person (oder Rolle), die oben im Formular gewählt
+ * war — vorgewählt, nicht gebunden.
  */
-export function BindSeat({ seat }: { seat: SeatView }) {
+export function BindSeat({ seat, quiet = false, prefer = null, onSkip }: {
+  seat: Pick<SeatView, 'token' | 'seatId' | 'seatKey'>;
+  quiet?: boolean;
+  prefer?: string | null;
+  onSkip?: () => void;
+}) {
   const [who, setWho] = useState<Who | null | undefined>(undefined);
   const [persons, setPersons] = useState<readonly SealedRole[]>([]);
   const [chosen, setChosen] = useState('');
@@ -272,14 +284,16 @@ export function BindSeat({ seat }: { seat: SeatView }) {
     void keysFor(who)
       .then(({ graph }) => {
         if (!alive) return;
-        const people = graph.roles.filter((r) => r.kind === 'person');
+        const wanted = prefer?.toLowerCase() ?? null;
+        const people = graph.roles.filter((r) => r.kind === 'person' || r.id.toLowerCase() === wanted);
+        const first = people.find((r) => r.id.toLowerCase() === wanted) ?? people[0];
         setPersons(people);
-        setChosen((current) => (current === '' ? (people[0]?.id ?? '') : current));
+        setChosen((current) => (current === '' ? (first?.id ?? '') : current));
       })
       .catch(() => { if (alive) setPersons([]); });
 
     return () => { alive = false; };
-  }, [who]);
+  }, [who, prefer]);
 
   const bind = async () => {
     const person = persons.find((p) => p.id === chosen);
@@ -307,7 +321,7 @@ export function BindSeat({ seat }: { seat: SeatView }) {
   if (seat.seatKey === null || who === undefined) return null;
 
   if (who === null) {
-    return (
+    return quiet ? null : (
       <p className="wk-hint">{t('seats.bind.haveAccount')}</p>
     );
   }
@@ -320,6 +334,7 @@ export function BindSeat({ seat }: { seat: SeatView }) {
 
   return (
     <form className="wk-form" onSubmit={(e) => { e.preventDefault(); void bind(); }}>
+      {onSkip !== undefined && <p className="wk-lede">{t('seats.bind.ask')}</p>}
       <label className="wk-field">
         <span>{t('seats.bind.label')}</span>
         <select value={chosen} onChange={(e) => setChosen(e.target.value)}>
@@ -337,6 +352,9 @@ export function BindSeat({ seat }: { seat: SeatView }) {
         <button type="submit" className="wk-btn" disabled={busy || chosen === ''}>
           {busy ? t('seats.bind.binding') : t('seats.bind.bind')}
         </button>
+        {onSkip !== undefined && (
+          <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={onSkip}>{t('seats.bind.skip')}</button>
+        )}
       </div>
     </form>
   );

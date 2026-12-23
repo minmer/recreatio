@@ -223,7 +223,8 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
   const [shownMessage, setShownMessage] = useState<string | null>(null);
   const msgN = bench.message?.n ?? 0;
   useEffect(() => {
-    if (bench.message === null) return undefined;
+    /* a message taken back (useBench: the second thing no longer awaited) goes at once */
+    if (bench.message === null) { setShownMessage(null); return undefined; }
     setShownMessage(bench.message.text);
     const timer = window.setTimeout(() => setShownMessage(null), 4500);
     return () => window.clearTimeout(timer);

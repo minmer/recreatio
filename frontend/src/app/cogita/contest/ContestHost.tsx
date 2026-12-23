@@ -19,14 +19,14 @@
  */
 
 import { QrCode } from '../../ui/QrCode';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { myEpochKeys } from '../../areas/area';
 import { fmtDate, useT } from '../../core/i18n';
 import { askText } from '../../ui/dialogs';
 import { Icon } from '../../ui/icons';
 import { Loading } from '../../ui/Loading';
-import { FullFrame } from '../../ui/FullFrame';
+import { FullFrame, InFullFrame } from '../../ui/FullFrame';
 import type { Card } from '../cardBasics';
 import { checkCard } from '../cards';
 import { deleteSession, joinSecretFor, loadSessions, openTitle, sessionKeyOf, setSessionState, type Credentials, type SessionRow } from '../live';
@@ -127,9 +127,11 @@ export function ContestTab({ trail, cards, go }: { trail: readonly string[]; car
 function MemberPlay({ session, onBack }: { session: SessionRow; onBack: () => void }) {
   const t = useT();
   const keys = useSessionKeys(session);
+  /* 2026-12-23 (Z6, C.5 "one header") — in a place of the stage its ‹ is the way back: no second one */
+  const inPlace = useContext(InFullFrame);
   return (
     <div className="cg">
-      <button type="button" className="wk-link-btn" onClick={onBack}>{t('contest.back')}</button>
+      {!inPlace && <button type="button" className="wk-link-btn" onClick={onBack}>{t('contest.back')}</button>}
       {keys === null ? <Loading /> : <ContestPlay sessionId={session.sessionId} cred={{}} initialKeys={keys} />}
     </div>
   );
@@ -220,6 +222,8 @@ function classFacts(s: ContestState, present: readonly string[]): RosterFacts {
 function ContestPanel({ session, title, cards, klass, onBack }: { session: SessionRow; title: string; cards: readonly Card[] | null; klass: ClassOf | null; onBack: () => void }) {
   const t = useT();
   const { href } = useCtx();
+  /* 2026-12-23 (Z6, C.5 "one header") — in a place of the stage its header says the name and ‹ leads back: neither twice */
+  const inPlace = useContext(InFullFrame);
   const clock = useServerClock();
   useTick(500);
   const { stream, deck, cardOf, decider, command, host, link, rejoin } = useHost(session, cards, 'panel');
@@ -249,8 +253,8 @@ function ContestPanel({ session, title, cards, klass, onBack }: { session: Sessi
     <div className="cg cg-ct-panel" data-contest-panel={phase}>
       <div className="cg-row-between">
         <span className="cg-row">
-          <button type="button" className="wk-link-btn" onClick={onBack}>{t('contest.back')}</button>
-          <strong>{title}</strong>
+          {!inPlace && <button type="button" className="wk-link-btn" onClick={onBack}>{t('contest.back')}</button>}
+          {!inPlace && <strong>{title}</strong>}
           <span className="cg-tag">{t(`contest.mode.${config.mode}`)}</span>
           <span className="cg-tag">{t(`contest.theme.${config.theme}`)}</span>
           <span className={`cg-tag${stream.realtime ? ' is-ok' : ''}`}>{stream.realtime ? t('contest.panel.realtime') : t('contest.panel.polling')}</span>

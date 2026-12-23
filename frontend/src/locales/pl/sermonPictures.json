@@ -36,7 +36,6 @@
     "choose": "Wybierz paczkę…",
     "readOnly": "To Scriptorium możesz tylko czytać; import wymaga prawa zapisu.",
     "starting": "Przygotowanie…",
-    "uploading": "Zapisywanie pliku {n} z {total}: {path}",
     "stillMissing": "Wciąż brakuje: {path} („{title}”) — zaimportuj paczkę jeszcze raz z tym plikiem.",
     "notStored": "Nie zapisano (za duży, {mb} MB): {path}",
     "stored": {
@@ -106,7 +105,8 @@
     "changes": "Co się zmieni",
     "import": "Importuj paczkę",
     "cancel": "Wybierz inną",
-    "imported": "Paczka zaimportowana."
+    "imported": "Paczka zaimportowana.",
+    "partly": "Wpisy są zapisane, a z plików {count} z {total}. Potem przerwało się: {reason} Wybierz tę samą paczkę jeszcze raz — wgrane zostaną tylko brakujące pliki."
   },
   "picture": {
     "notImage": "{name} nie jest obrazem.",

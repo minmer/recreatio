@@ -16,7 +16,7 @@ import { aad, Field, open, seal } from '../core/crypto';
 import { newId } from '../core/ids';
 import { dropFile, keepFile, keptFile, pinFile } from '../core/keptFiles';
 import { heldProofs } from '../links/linkAccess';
-import { API, call, LINKS_HEADER, WorkspaceError } from '../core/session';
+import { API, call, LINKS_HEADER, Unreachable, WorkspaceError } from '../core/session';
 import type { MediaRef, MediaType } from './schema';
 import { WHOLE_MAX } from './media/fileLimit';
 import { appLang, localeOf, t } from '../core/i18n';
@@ -69,9 +69,22 @@ export async function uploadFile(libraryId: string, newest: { epoch: number; key
   const fileId = newId();
   const bytes = new Uint8Array(await file.arrayBuffer());
   const sealed = await seal(newest.key, fileAad(fileId), bytes);
-  await call(`/workspace/library/${encodeURIComponent(libraryId)}/file/${encodeURIComponent(fileId)}?epoch=${newest.epoch}`, {
-    method: 'PUT', body: new Blob([sealed as BlobPart])
-  }, { 'Content-Type': 'application/octet-stream' }).catch((e: unknown) => { throw spaceRefusal(e); });
+  /*
+   * 2026-12-23 — up to three times when the service did not answer (as the pieces of a long medium, `mediaStore.ts`). The same
+   * id each time: when the first one did arrive, the service says „already there" (409) — then it is there.
+   */
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await call(`/workspace/library/${encodeURIComponent(libraryId)}/file/${encodeURIComponent(fileId)}?epoch=${newest.epoch}`, {
+        method: 'PUT', body: new Blob([sealed as BlobPart])
+      }, { 'Content-Type': 'application/octet-stream' });
+      break;
+    } catch (e) {
+      if (attempt > 1 && (e as { status?: unknown }).status === 409) break;
+      if (attempt >= 3 || !(e instanceof Unreachable)) throw spaceRefusal(e);
+      await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+    }
+  }
   const mime = file.type || 'application/octet-stream';
   /* 0110 — der Verweis weiss, wo die Datei liegt: eine Baza wiedzy, die diesen Eintrag wiederverwendet, holt sie von dort. */
   return { file: fileId, type: mediaTypeOf(mime), name: file.name.slice(0, 200), mime, library: libraryId };

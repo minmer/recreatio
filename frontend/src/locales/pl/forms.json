@@ -34,7 +34,7 @@
     "typeMyself": "— wpiszę sam —",
     "noName": "bez nazwy",
     "me": "(ja)",
-    "whomHint": "Wybranie wypełni pola danymi, które masz już zapisane — raz wpisanymi i wspólnymi dla wszystkich formularzy. Zmienisz je u siebie, zmienią się wszędzie. Miejsce, które powstanie z tego zgłoszenia, będzie należało właśnie do wybranego.",
+    "whomHint": "Wybranie wypełni pola danymi, które masz już zapisane — raz wpisanymi i wspólnymi dla wszystkich formularzy. Zmienisz je u siebie, zmienią się wszędzie. Po wysłaniu zapytamy, czy połączyć miejsce z tego zgłoszenia z Twoim kontem.",
     "unreadableAll": "Pytań tego formularza nie da się tu odczytać",
     "unreadableSome": "Części pytań ({count}) nie da się tu odczytać",
     "unreadableWhy": "— są zapieczętowane kluczem obszaru, którego ta przeglądarka nie czyta.",

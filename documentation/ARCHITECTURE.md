@@ -181,7 +181,7 @@ epoch key ──opens──► everything sealed in the area (names, fields, pag
   `seats/SeatSecurePanel.tsx` in the area's settings; service `Forms/Seat.Keys.cs`). A person's browser renews an
   exposed personal link once (`seats/seatRenew.ts`). Every comparison of old and new goes to `app.move_check`
   (`Areas/Area.MoveCheck.cs`); the owner-confirmed scripts in `backend/Api/Sql/diagnostics/p0-*.sql` act only on
-  rows compared equal ([PEOPLE-AND-GROUPS.md](PEOPLE-AND-GROUPS.md) §16).
+  rows compared equal, and skip an area where an admin would lose its seats ([PEOPLE-AND-GROUPS.md](PEOPLE-AND-GROUPS.md) §16).
 - **Signed acts on roles** (Phase 0). Renaming, retyping, revoking a role, adding or removing a holder, making or
   ending a link, handing on a page address, and changing the data of a shared person carry two signatures: the
   leading role's sign key and the account root's (`Kernel/RoleActRecord.cs`, `roles/roleAct.ts`, service

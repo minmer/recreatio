@@ -34,7 +34,7 @@
     "typeMyself": "— I will type it myself —",
     "noName": "no name",
     "me": "(me)",
-    "whomHint": "Choosing fills the fields with data you have already saved — entered once and shared by all forms. Change them in your own place and they change everywhere. The place created from this entry will belong to the one you chose.",
+    "whomHint": "Choosing fills the fields with data you have already saved — entered once and shared by all forms. Change them in your own place and they change everywhere. After sending you will be asked whether to connect the place created from this entry with your account.",
     "unreadableAll": "The questions of this form cannot be read here",
     "unreadableSome": "Some questions ({count}) cannot be read here",
     "unreadableWhy": "— they are sealed with an area key this browser cannot read.",

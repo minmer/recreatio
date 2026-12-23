@@ -297,5 +297,14 @@
   },
   "merge": {
     "otherKind": "Zusammenführen geht nur bei Einträgen derselben Art."
+  },
+  "space": {
+    "gb": "{n} GB",
+    "mb": "{n} MB",
+    "needs": "Braucht {needs}, frei sind {free}.",
+    "short": "Das sind {more} mehr, als die Bibliothek noch fassen darf — löschen Sie Dateien, die Sie nicht mehr brauchen, oder bitten Sie die Verwaltung um eine größere Grenze."
+  },
+  "upload": {
+    "progress": "Datei {n} von {total} · {done} von {all}"
   }
 }

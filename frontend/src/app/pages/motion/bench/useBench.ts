@@ -338,6 +338,8 @@ export function useBench(o: UseBenchOptions): BenchController {
   const found = useRef<readonly Address[]>([]);
   const foundAt = useRef(0);
   const message = useRef<{ text: string; n: number } | null>(null);
+  /** The message that asks for the second thing (its number): taken back once nothing waits for it. */
+  const waitSaid = useRef<number | null>(null);
   const registry = useRef<readonly BenchGroup[]>([]);
   const actionGroups = useRef<readonly BenchGroup[] | null>(null);
   const past = useRef<UndoEntry[]>([]);
@@ -795,6 +797,7 @@ export function useBench(o: UseBenchOptions): BenchController {
     if (tool.with !== null && p.a.length > 0 && p.b.length === 0) {
       dispatch({ type: 'begin', pending: { ...p, wait: 'second' } });
       say(t('bench.say.second'));
+      waitSaid.current = message.current?.n ?? null;
       bump();
       return;
     }
@@ -1101,6 +1104,14 @@ export function useBench(o: UseBenchOptions): BenchController {
     return { chip, values: sel.length > 1 ? [] : values, options, count: sel.length };
   }, [t]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /*
+    2026-12-23 (Z6) — "Now touch the second thing" is taken back as soon as nothing waits for a second thing (the wire is made, the
+    tool put away): the running app showed it standing for seconds over a circuit that was already closed and working.
+  */
+  if (waitSaid.current !== null && !(p !== null && p.wait === 'second')) {
+    if (message.current?.n === waitSaid.current) message.current = null;
+    waitSaid.current = null;
+  }
   const tasks = o.tasks ?? { order: [], current: null, done: [] };
   return {
     objects, shown: shown.current, split: split.current, kits, groups: registry.current, groupsApi, hand: hand.current,

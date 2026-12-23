@@ -3,17 +3,21 @@
  * ONE ZIP with `scriptorium.json` and its files (or the files themselves, several at once). Before anything is stored the panel
  * shows the plan of the document AND of its files: what will be uploaded, what is already stored (a second import of the same
  * package attaches what was missing, nothing twice), what is missing, what nobody names, what is too large (a web address
- * instead). „Importuj" uploads the files (sealed, `store.upload`), writes their references into the document and saves it in one
- * go (`runScriptoriumImport`); if saving fails, the uploaded files are removed again. Rules: `../package.ts`.
+ * instead). Rules: `../package.ts`.
+ *
+ * 2026-12-23 — „Importuj" keeps what is finished: first the entries of the document in ONE save, without their files
+ * (`runScriptoriumImport`); then file by file — each uploaded (sealed, `store.upload`, long recordings in pieces) and at once
+ * attached to its saved entry (`attachStored`). If the run breaks off, what is saved stays; choosing the same package again
+ * uploads only the files that are still missing. Before the first upload the files are weighed against the free space of the
+ * library; progress in files and bytes (`library/uploadRun.ts`). The run itself: `packageRun.ts`.
  */
 
 import { useMemo, useRef, useState, type DragEvent } from 'react';
 import { LIMITS_MB } from '../../../cogita/media/fileLimit';
+import { newId } from '../../../core/ids';
+import { spaceNeed, useLibrarySpace } from '../../../library/uploadRun';
 
 import { useT } from '../../../core/i18n';
-import { WorkspaceError } from '../../../core/session';
-import type { MediaRef } from '../../../cogita/schema';
-import { removeFile } from '../../../cogita/files';
 import type { LibraryImportPlan } from '../../../library/libraryJson';
 import { kindOf } from '../../../library/libraryKinds';
 import type { LibraryStore } from '../../../library/libraryStore';
@@ -22,10 +26,10 @@ import { MessageList } from '../../../ui/MessageList';
 import type { ScriptoriumImportPlan } from '../../scriptoriumJson';
 import { runScriptoriumImport } from '../../work/workImport';
 import {
-  attachFiles, cleanPath, openPackage, packageErrorText, packageLines, preparePackage, type FileSlot, type OpenPackage
+  cleanPath, openPackage, packageErrorText, packageLines, preparePackage, type FileSlot, type OpenPackage
 } from '../package';
 import { accentOfFile } from './measure';
-import { hexColor } from './pictureTools';
+import { PackageStopped, runPackage } from './packageRun';
 
 export interface PackagePanelProps {
   readonly store: LibraryStore;
@@ -81,36 +85,26 @@ export function PackagePanel({ store, plan, writes }: PackagePanelProps) {
     setFailed(null);
     setDone(null);
     const { report } = current.prepared;
-    const made: MediaRef[] = [];
     setStage(t('sermonPictures.package.starting'));
     try {
-      const stored = new Map<FileSlot, MediaRef>();
-      const accents = new Map<FileSlot, string>();
-      for (const [i, slot] of report.upload.entries()) {
-        setStage(t('sermonPictures.package.uploading', { n: i + 1, total: report.upload.length, path: slot.path }));
-        const file = await pack.take(slot.path);
-        const ref = await store.upload(file);
-        made.push(ref);
-        stored.set(slot, ref);
-        /* A picture brings its colour (the accent), measured once now — unless the document names one. */
-        if (slot.field === 'picture' && slot.sub === 'file') accents.set(slot, await accentOfFile(file));
-      }
-      const doc = attachFiles(current.prepared.doc, stored, (slot, record) => {
-        const measured = accents.get(slot) ?? '';
-        if (measured !== '' && hexColor(String(record.accent ?? '')) === '') record.accent = measured;
+      const result = await runPackage({
+        store, doc: current.prepared.doc, report, plan, newId, take: (path) => pack.take(path), say: setStage, accentOf: accentOfFile,
+        save: (planned) => runScriptoriumImport(store, planned as ScriptoriumImportPlan, setStage)
       });
-      const planned = plan(doc);
-      if ('error' in planned) throw new WorkspaceError(planned.error);
-      const result = await runScriptoriumImport(store, planned as ScriptoriumImportPlan, setStage);
       const left = [
         ...report.missing.map((s) => t('sermonPictures.package.stillMissing', { path: s.path, title: s.title || '—' })),
         ...report.tooBig.filter((s) => s.address === '').map((s) => t('sermonPictures.package.notStored', { path: s.path, mb: mb(s.size) }))
       ];
-      setDone({ lines: [...result.lines, t('sermonPictures.package.stored', { count: made.length })], warnings: [...result.warnings, ...left] });
+      setDone({ lines: [...result.lines, t('sermonPictures.package.stored', { count: result.attached })], warnings: [...result.warnings, ...left] });
       setPack(null);
     } catch (e) {
-      await Promise.all(made.map((ref) => removeFile(store.libraryId, ref.file).catch(() => undefined)));
-      setFailed(t('sermonPictures.package.nothingSaved', { reason: e instanceof Error ? e.message : String(e) }));
+      const stopped = e instanceof PackageStopped ? e : null;
+      const cause = stopped?.cause ?? e;
+      const reason = cause instanceof Error ? cause.message : String(cause);
+      /* The entries (and every file attached so far) stay saved: the same package again uploads only what is missing. */
+      setFailed(stopped?.saved === true
+        ? t('sermonPictures.package.partly', { count: stopped.attached, total: report.upload.length, reason })
+        : t('sermonPictures.package.nothingSaved', { reason }));
     } finally {
       setStage(null);
     }
@@ -126,6 +120,9 @@ export function PackagePanel({ store, plan, writes }: PackagePanelProps) {
   const report = current?.prepared.report ?? null;
   const planned = current?.planned ?? null;
   const total = report === null ? 0 : report.files.reduce((n, f) => n + f.size, 0);
+  const needs = report === null ? 0 : report.upload.reduce((n, s) => n + (report.files.find((f) => cleanPath(f.path) === s.path)?.size ?? 0), 0);
+  const space = useLibrarySpace(store.libraryId, pack === null ? 0 : revision);
+  const need = space === null || report === null || report.upload.length === 0 ? null : spaceNeed(needs, space);
   const working = stage !== null;
 
   return (
@@ -198,10 +195,11 @@ export function PackagePanel({ store, plan, writes }: PackagePanelProps) {
                 {planned.warnings.length > 0 && <MessageList className="wk-json-warn" lines={planned.warnings} />}
               </>
             )}
+            {need !== null && <p className={need.fits ? 'sp-pack-say' : 'wk-warn'} data-space-need={need.fits ? 'fits' : 'short'}>{need.text}</p>}
             {report.loosePdfs.length > 0 && <MessageList className="wk-json-warn" lines={report.loosePdfs.map((path) => t('sermonPictures.package.loosePdf', { path }))} />}
 
             <div className="wk-actions">
-              <button type="button" className="wk-btn" disabled={working || 'error' in planned || !writes} onClick={() => void run()}>{stage ?? t('sermonPictures.package.import')}</button>
+              <button type="button" className="wk-btn" disabled={working || 'error' in planned || !writes || need?.fits === false} onClick={() => void run()}>{stage ?? t('sermonPictures.package.import')}</button>
               <button type="button" className="wk-link-btn" disabled={working} onClick={() => { setPack(null); setFailed(null); }}>{t('sermonPictures.package.cancel')}</button>
             </div>
             {!writes && <p className="sp-pack-say">{t('sermonPictures.package.readOnly')}</p>}

@@ -308,7 +308,6 @@
       "other": "{count} Dateien fanden kein Mal."
     },
     "asNew": "Unten als neue Predigten aufnehmen",
-    "uploading": "Lade {n} von {total} hoch…",
     "save": {
       "one": "{count} Aufnahme speichern",
       "other": "{count} Aufnahmen speichern"
@@ -316,6 +315,12 @@
     "done": {
       "one": "{count} Aufnahme gespeichert.",
       "other": "{count} Aufnahmen gespeichert."
+    },
+    "partly": "Gespeichert: {count} von {total} Aufnahmen. Dann brach es ab: {reason} Wählen Sie den Ordner noch einmal, um fortzufahren — Gespeichertes wird nicht noch einmal hochgeladen.",
+    "stored": "Hier schon gespeichert — wird nicht noch einmal hochgeladen.",
+    "already": {
+      "one": "{count} Datei ist bei ihrem Vortrag schon gespeichert und wird übersprungen.",
+      "other": "{count} Dateien sind bei ihren Vorträgen schon gespeichert und werden übersprungen."
     }
   },
   "series": {

@@ -44,7 +44,7 @@ export * from '${app}cogita/calc/calcEdit';
 export * from '${app}cogita/calc/calcRule';
 export * from '${app}cogita/calc/calcStore';
 export { calcAroundOf, calcImportNotes, keysUsedIn } from '${app}cogita/calc/calcCheck';
-export { CalcHub, calcHub } from '${app}cogita/calc/calcHub';
+export { CalcHub, calcHub, calcShown } from '${app}cogita/calc/calcHub';
 export { CalcDock } from '${app}cogita/calc/Calculator';
 export { keeperOf } from '${app}cogita/calc/calcHost';
 export { mergePosition, placesToSend, CALC_PREFIX } from '${app}cogita/learn';
@@ -762,6 +762,29 @@ const target = (attrs) => ({ getAttribute: (k) => (k in attrs ? String(attrs[k])
   const flows = sent.map((p) => p.flow).sort();
   assert.deepEqual(flows, ['bench:b0', 'bench:b1', 'bench:b2', `${C.CALC_PREFIX}c2`, `${C.CALC_PREFIX}c3`, 'story'].sort(), flows.join(', '));
   ok('4: three benches (165 kB) all go out though four younger strips (140 kB) wait — the strips take the youngest two of their own 100 kB');
+}
+
+/* == 15. Z6 (seen in the running app): open with no field left draws nothing, and a bench counts it as closed ======================== */
+{
+  globalThis.localStorage = storage();
+  const hub = new C.CalcHub();
+  /* the world's slot on the stage, her story's question, the calculator opened on it */
+  const offSlot = hub.slot('slot-world');
+  const q = field(hub, 'her-question', { scope: 'story:q' });
+  hub.open('her-question');
+  assert.equal(C.calcShown(hub.view()), true, 'open on her question: it stands open');
+  /* her story ends: its question goes; the calculator stays open (it goes with the learner), but nothing is drawn */
+  q.off();
+  assert.deepEqual([hub.view().open, hub.view().active, hub.view().owner], [true, null, 'slot-world']);
+  assert.equal(C.renderToStaticMarkup(C.createElement(C.CalcDock, {})), '', 'the dock draws nothing');
+  assert.equal(C.calcShown(hub.view()), false, 'so it does not stand open: a bench keeps its toolbox and its brief');
+  /* a task of the bench that offers the calculator: it stands open again, as the learner left it */
+  const task = field(hub, 'bench-task', { scope: 'lab:ws' });
+  assert.equal(C.calcShown(hub.view()), true, 'a field served again: open as he left it');
+  task.off(); offSlot();
+  assert.equal(C.calcShown(hub.view()), false, 'no slot, no field: nothing draws it');
+  hub.close();
+  ok('15: the calculator left open by a question that is gone draws nothing and counts as closed (a bench keeps its toolbox); a field served again shows it as he left it');
 }
 
 await rm(workspace, { recursive: true, force: true });

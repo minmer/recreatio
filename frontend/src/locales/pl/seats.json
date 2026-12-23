@@ -95,7 +95,9 @@
     "person": "Osoba · {id}",
     "hint": "Klucz miejsca zostanie zapakowany kluczem tej osoby. Usługa nie uczestniczy w tym — dostaje gotową kopertę.",
     "binding": "Przypisywanie…",
-    "bind": "Przypisz"
+    "bind": "Przypisz",
+    "ask": "Połączyć to zgłoszenie z kontem, na którym jesteś zalogowany? Wtedy znajdziesz je na koncie także bez linku. Nic nie zostanie połączone, jeśli tego nie wybierzesz; link działa tak czy inaczej.",
+    "skip": "Nie teraz"
   },
   "page": {
     "opening": "Otwieranie…",
