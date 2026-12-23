@@ -71,19 +71,37 @@ export interface MediaNeed<F> {
   /** "" — das Medium nennt keinen Pfad (es lässt sich nur im Odcinek hochladen). */
   readonly path: string;
   readonly file: F | null;
+  /** 2026-12-23 (Eigentümer) — das Medium hat schon eine gespeicherte Datei; die gewählte ersetzt sie (nur mit `replace`). */
+  readonly replaces: boolean;
 }
 
 /**
  * Was ein Plan an Dateien braucht: jedes Medium, das er speichert und das danach keine Datei hätte (ein vorhandenes behält seine,
  * `mediaIn`). `find(path)`: die gewählte Datei (`packageFile` aus `mediaPackage.ts` — genau unter dem Pfad oder nach dem Dateinamen).
  */
-export function mediaNeeds<F>(docs: readonly { readonly id: string; readonly kind: DocKind; readonly data: Readonly<Record<string, unknown>> }[], find: (path: string, id: string) => F | undefined): MediaNeed<F>[] {
-  return docs.filter((d) => d.kind === 'media' && !isObject(d.data.file)).map((d) => {
+export function mediaNeeds<F>(
+  docs: readonly { readonly id: string; readonly kind: DocKind; readonly data: Readonly<Record<string, unknown>> }[],
+  find: (path: string, id: string) => F | undefined,
+  replace = false
+): MediaNeed<F>[] {
+  return docs.filter((d) => d.kind === 'media').flatMap((d): MediaNeed<F>[] => {
     const path = str(d.data.package);
+    const name = str(d.data.name) || str(d.data._ref) || d.id;
     /* 2026-12-13 (S15) — ohne Pfad: eine Datei, die einzeln an dieses Medium gehängt wurde (nach seiner Kennung). */
-    return { id: d.id, name: str(d.data.name) || str(d.data._ref) || d.id, path, file: find(path, d.id) ?? null };
+    const file = find(path, d.id) ?? null;
+    if (!isObject(d.data.file)) return [{ id: d.id, name, path, file, replaces: false }];
+    /* 2026-12-23 (Eigentümer) — ERSETZEN: ein gespeichertes Medium mit Datei bekommt die gewählte nur, wenn der Besitzer es will. */
+    return replace && file !== null ? [{ id: d.id, name, path, file, replaces: true }] : [];
   });
 }
+
+/**
+ * 2026-12-23 — wie viele Medien MIT gespeicherter Datei eine gewählte Datei hätten (das Angebot „ersetzen" erscheint nur dann).
+ */
+export const mediaReplaceable = <F>(
+  docs: readonly { readonly id: string; readonly kind: DocKind; readonly data: Readonly<Record<string, unknown>> }[],
+  find: (path: string, id: string) => F | undefined
+): number => docs.filter((d) => d.kind === 'media' && isObject(d.data.file) && find(str(d.data.package), d.id) !== undefined).length;
 
 type PlanDoc = { readonly id: string; readonly kind: DocKind; readonly isNew: boolean; readonly data: Record<string, unknown> };
 
@@ -94,9 +112,10 @@ type PlanDoc = { readonly id: string; readonly kind: DocKind; readonly isNew: bo
  * `needs`: was mit gewählter Datei wirklich hochgeht.
  */
 export function withAttached<D extends PlanDoc, P extends { readonly docs: readonly D[] }, F>(
-  decided: P, proposed: readonly D[], stored: (id: string) => Readonly<Record<string, unknown>> | undefined, find: (path: string, id: string) => F | undefined
+  decided: P, proposed: readonly D[], stored: (id: string) => Readonly<Record<string, unknown>> | undefined, find: (path: string, id: string) => F | undefined,
+  replace = false
 ): { plan: P; needs: (MediaNeed<F> & { readonly file: F })[] } {
-  const ready = mediaNeeds(proposed, find).filter((n): n is MediaNeed<F> & { readonly file: F } => n.file !== null);
+  const ready = mediaNeeds(proposed, find, replace).filter((n): n is MediaNeed<F> & { readonly file: F } => n.file !== null);
   const inPlan = new Set(decided.docs.map((d) => d.id));
   const byId = new Map(proposed.map((d) => [d.id, d]));
   const back = ready.flatMap((n) => {

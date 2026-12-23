@@ -940,6 +940,8 @@
     "mediaWillSave": "Angehängte Dateien, die hochgeladen und gespeichert werden: {count}",
     "mediaOptional": "Dateien sind freiwillig: {ready} von {count} angehängt. Das JSON lässt sich ohne sie importieren; Angehängtes wird erst beim Speichern (verschlüsselt) hochgeladen.",
     "mediaChosen": "„{name}“: {file}",
+    "mediaReplace": "{count} der gewählten Dateien gehören zu Medien, die schon eine gespeicherte Datei haben — diese Dateien ersetzen",
+    "mediaReplacing": "„{name}”: {file} — ersetzt die gespeicherte Datei",
     "vttChosen": "Zeiten {path}: {file}",
     "vttMissing": "Zeiten {path} (VTT) — nicht angehängt."
   },
