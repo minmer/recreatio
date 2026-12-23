@@ -142,8 +142,18 @@ export class TextObject implements BenchObject, TextHost {
   private shows(text: string): boolean { return this.texts.some((x) => x.id === text); }
   objectFor(text: string): string | null {
     if (this.shows(text)) return this.id;
+    return this.ownerOf(text);
+  }
+  /** The object of the family that hands a text's pieces and links to the bench (the first that shows it): each one once, however
+   *  many objects stand over the run (`benchGiven` reads them all). */
+  private ownerOf(text: string): string | null {
     for (const [id, texts] of this.family()) if (texts.includes(text)) return id;
     return null;
+  }
+  /** A piece as an address of the object that shows it, with where it lies (`t`, `a`, `b`: what a verdict reads). */
+  private pieceAddress(g: TextSeg): Address | null {
+    const object = this.ownerOf(g.t);
+    return object === null ? null : { object, at: { mark: g.id, g: g.cat, t: g.t, a: g.a, b: g.b } };
   }
   private placesOf(v: Names[string] | undefined): TextAt[] {
     if (!Array.isArray(v)) return [];
@@ -456,11 +466,28 @@ export class TextObject implements BenchObject, TextHost {
   linkKinds() { return this.run.world.kit.linkKinds.filter((k) => this.run.offered('linkKinds', k.id)).map((k) => ({ id: k.id, label: k.label })); }
   layers() { return this.run.world.kit.layers.filter((l) => this.run.offered('layers', l.id)).map((l) => ({ id: l.id, label: l.label })); }
 
-  /** The pieces of the groups in this object's texts. */
+  /** The pieces of the groups in this object's texts (a text two objects show: given by the first of them). */
   members(): readonly BenchMember[] {
-    return this.run.state().segs.filter((g) => g.cat !== null && this.shows(g.t)).map((g) => ({
+    return this.run.state().segs.filter((g) => g.cat !== null && this.ownerOf(g.t) === this.id).map((g) => ({
       group: g.cat!, at: { object: this.id, at: { mark: g.id, g: g.cat, t: g.t, a: g.a, b: g.b } }, ...(g.fields === undefined ? {} : { fields: g.fields })
     }));
+  }
+
+  /**
+   * THE LINKS THE LEARNER DREW (WB-FRAME-24), both ends as addresses — in this object or across, in the object that shows each end — for
+   * a verdict's `linked(a, b, kind)` and the bench's answer (`benchGiven`). Each link once across the objects over this run: the object
+   * that shows its first end gives it. An end in a text no object shows cannot be addressed: such a link is not given.
+   */
+  links(): readonly { readonly kind: string; readonly a: Address; readonly b: Address }[] {
+    const out: { kind: string; a: Address; b: Address }[] = [];
+    for (const l of this.run.state().links) {
+      const ga = this.run.seg(l.a);
+      const gb = this.run.seg(l.b);
+      const a = ga === undefined ? null : this.pieceAddress(ga);
+      const b = gb === undefined ? null : this.pieceAddress(gb);
+      if (a !== null && b !== null && a.object === this.id) out.push({ kind: l.kind, a, b });
+    }
+    return out;
   }
 
   env(view: Pick<BenchView, 'groups' | 'members'>): { readonly names: Readonly<Record<string, unknown>>; readonly functions: ReadonlyMap<string, unknown> } {

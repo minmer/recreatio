@@ -462,16 +462,19 @@ export function placeTowers(input: PlaceInput): PlaceResult {
       */
       if (lab !== null && (best < 0 || bd > (1.6 * NEAR_D) ** 2)) {
         const T = terr.get(leaf)!;
-        let px = NaN, py = NaN, ps = -Infinity;
+        let px = NaN, py = NaN, ps = -Infinity, ax = NaN, ay = NaN, as = -Infinity;
         for (const c of candOf.get(leaf) ?? []) {
+          if (inClearing(c.x, c.y) || !T.holds(c.x, c.y, MARGIN)) continue;
           const dw = Math.hypot(c.x - tx, c.y - ty);
-          if (dw > 2 * NEAR_D || inClearing(c.x, c.y) || !T.holds(c.x, c.y, MARGIN)) continue;
           let room2 = Infinity;
           for (const j of placedGrid.near(c.x, c.y, buf)) room2 = Math.min(room2, Math.hypot(xs[j]! - c.x, ys[j]! - c.y) - minOf(i, j));
           const score = Math.min(room2, FAR_D) - 0.35 * dw;
-          if (score > ps + 1e-9) { ps = score; px = c.x; py = c.y; }
+          if (dw <= 2 * NEAR_D && score > ps + 1e-9) { ps = score; px = c.x; py = c.y; }
+          if (score > as + 1e-9) { as = score; ax = c.x; ay = c.y; }
         }
         if (Number.isFinite(px) && ps > -0.45 * NEAR_D) { put(i, px, py); continue; }
+        /* No site left either: the point of the whole region with the most room for its distance (not the farthest from all). */
+        if (best < 0 && Number.isFinite(ax) && as > -0.45 * NEAR_D) { put(i, ax, ay); continue; }
       }
       if (best >= 0) { taken[best] = 1; put(i, sx[best]!, sy[best]!); continue; }
       /* No site left (a region too small for its towers): the candidate of the region farthest from every tower placed. */

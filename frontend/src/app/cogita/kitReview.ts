@@ -7,7 +7,10 @@
  *   tries     every tool of a laboratory's toolbox and options, on its own objects (a worksheet that uses a lab) or on the samples:
  *             a place to work on, each choice, the steps, undo (`bench/kitTrials.ts` tryTools)
  *   replays   a kit of the world the import changes: every laboratory question of the base that names it is judged again with the
- *             new kit — its `solved` and `samples` (`interactiveCheck.ts` drawingReport) — and what no longer works is named
+ *             new kit — its `solved` (`interactiveCheck.ts` drawingReport) and its `samples` — and what no longer works is named
+ *   samples   (V10) every laboratory question that comes in and is judged line by line: its samples replayed through the grader
+ *             (`sceneTask.ts` replaySamples) — a sample that does not give what it expects, a solution short of the full score and a
+ *             constraint that cannot be read are named; a target without a nearly right sample is advice
  * </code>
  * The objects are made here, by the packages that own them (scene, program); a sort without a maker is "not tried", with the reason.
  */
@@ -24,23 +27,83 @@ import { Program } from '../pages/motion/liveRun';
 import { kitTrials as programRuns } from '../pages/motion/program/programRun';
 import { benchKitsOfWorld, isBenchKit, worldKitSource, type WorldKitDoc } from '../pages/motion/bench/worldKits';
 import { withKits } from '../pages/motion/scene/kitRefs';
+import { withinRuns } from '../pages/motion/scene/clock';
+import { t } from '../core/i18n';
+import { drawingOfText, interactiveSpec } from './interactive';
 import { drawingReport } from './interactiveCheck';
 import type { ImportPlan } from './json';
-import { questionWithKits } from './questionGraphic';
+import { planGraphicLookup, planWithKits, questionWithKits, resolveQuestionGraphic } from './questionGraphic';
+import { readSceneTask, replaySamples, sampleNoteText } from './sceneTask';
 import type { CogitaLibrary } from './store';
 
 type Raw = Record<string, unknown>;
+
+/** V10 — the author's samples of one laboratory question, replayed through the grader. */
+export interface SampleReview {
+  /** The question, by its prompt. */
+  readonly lab: string;
+  /** How many samples its task has. */
+  readonly count: number;
+  /** What is wrong, in words: a sample that does not give what it expects, a solution short of the full score, a constraint not read. */
+  readonly fails: readonly string[];
+  /** Advice, in words: a target without a sample that is only nearly right. */
+  readonly advice: readonly string[];
+}
 
 export interface KitReview {
   readonly trials: readonly TrialResult[];
   readonly tries: readonly { readonly where: string; readonly tries: readonly ToolTry[] }[];
   readonly replays: readonly { readonly kit: string; readonly labs: readonly LabReplay[] }[];
+  readonly samples: readonly SampleReview[];
 }
 
-const EMPTY: KitReview = { trials: [], tries: [], replays: [] };
+const EMPTY: KitReview = { trials: [], tries: [], replays: [], samples: [] };
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** A question judged line by line (its task is `extended`): it has samples to replay, or targets that want some. */
+const judgedByLines = (data: Readonly<Record<string, unknown>>): boolean => data.form === 'interactive' && readSceneTask(data.sceneTask)?.extended === true;
+
+/** Does the dialog review this plan: kits, worksheets that use a lab, questions judged line by line? */
+export function reviewWanted(plan: Pick<ImportPlan, 'docs' | 'entities'>): boolean {
+  return plan.docs.some((d) => d.kind === 'kit' || (d.kind === 'worksheet' && usesLab(d.data))) || plan.entities.some((e) => e.kinds.includes('question') && judgedByLines(e.data));
+}
+
+/** The fixed seed of the import check (`interactiveCheck.ts` drawingReport, seed 7): the same draw of the random values. */
+function seeded(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+/** So long (ms) the samples of one import may compute together (a scene that must run); what does not fit is not replayed. */
+const SAMPLES_RUN = 20_000;
+
+/** A constraint of a task that could not be read (`unknown:<name>`, `param:<name>.<param>`), in words. */
+function problemWords(code: string): string {
+  const at = code.indexOf(':');
+  const what = at < 0 ? code : code.slice(0, at);
+  const rest = at < 0 ? '' : code.slice(at + 1);
+  if (what === 'unknown') return t('benchKits.dialog.checkUnknown', { name: rest });
+  if (what === 'param') { const dot = rest.lastIndexOf('.'); return t('benchKits.dialog.checkParam', { name: dot < 0 ? rest : rest.slice(0, dot), param: dot < 0 ? '' : rest.slice(dot + 1) }); }
+  return code;
+}
+
+/** V10 — one question's samples replayed (its kits and graphic already put in): `null` when it is not judged line by line. */
+function sampleReview(data: Readonly<Record<string, unknown>>, lab: string): SampleReview | null {
+  const spec = interactiveSpec(data, seeded(7));
+  const task = spec?.sceneTask;
+  const drawing = spec === null ? null : drawingOfText(spec.drawing);
+  if (spec === null || task === undefined || !task.extended || drawing === null) return null;
+  const replay = replaySamples(task, drawing.live, spec.fixed);
+  return {
+    lab, count: task.samples.length,
+    fails: [...task.problems.map(problemWords), ...replay.notes.filter((n) => n.code !== 'noNearSample').map(sampleNoteText)],
+    advice: replay.notes.filter((n) => n.code === 'noNearSample').map(sampleNoteText)
+  };
+}
+
+const shortName = (s: string): string => (s.length > 60 ? `${s.slice(0, 59)}…` : s);
 
 /** The makers of the objects this app has, with the world's kits put into a scene's drawing (`lookup`); who runs a program kit's `runs`. */
 export function registerMakers(lookup: KitSource): void {
