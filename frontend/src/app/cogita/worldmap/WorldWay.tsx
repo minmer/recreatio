@@ -255,6 +255,10 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
       /* Dieselbe Zeile wie „Zakończ“ (rechts) und „≡“ (links): die Knöpfe weichen ihnen aus. */
       /* 2026-12-23 (STORY, C6-4) — on a narrow map the bar stands in its own row (regions.css): then nothing to give way to. */
       const found = w.parentElement?.querySelector<HTMLElement>('.cg-wm-stripbar') ?? null;
+      /* 2026-12-23 (Z6, seen at 1280×800) — a short way makes a narrow card: when the go button does not fit beside „≡" and „Zakończ",
+         the bar takes a row of its own (as on a narrow map) instead of lying over the button (worldmap.css `data-world-bar-row`). */
+      const used = found === null ? 0 : [...found.children].reduce((n, c) => n + (c as HTMLElement).offsetWidth + 8, 0);
+      w.parentElement?.toggleAttribute('data-world-bar-row', found !== null && wr.width - used < b0.offsetWidth);
       const bar = found !== null && getComputedStyle(found).position === 'absolute' ? found : null;
       const rightGap = bar === null || bar === undefined ? 0 : [...bar.children].filter((c) => !(c as HTMLElement).classList.contains('cg-wm-stripmore')).reduce((n, c) => n + (c as HTMLElement).offsetWidth + 8, 0);
       const leftGap = (bar?.querySelector<HTMLElement>('.cg-wm-stripmore')?.offsetWidth ?? 0) + 8;

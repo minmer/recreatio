@@ -4156,12 +4156,22 @@ bench"; authors: `guide-kits` §12–§15, `guide-workspaces` 18, `guide-layers`
   before going closer (`MapView.retreat`, WB-0-18); the bench fills a laboratory's place (WB-0-19); Master (rank 4) reads the
   laboratories' stages in the running map (WB-0-11); the map's stage counts the finished share by the tasks' weight as the bench does
   (`WorldLandscape` labsIn, `shareStage`); the world check reads worksheets with the world's kits and counts bench work the computer
-  checks (`fortress.noCheck`); the bench's Help way names the tower by its label.
+  checks (`fortress.noCheck`); the bench's Help way names the tower by its label; a task whose every line is measured is done the
+  moment all of it holds, without Check (`sheetCheck.ts` doneWithoutCheck/allHoldNow, WB-0-20); a panel opened where the camera stands
+  still makes room for its building when a sheet comes up (WB-0-21); the bench takes back "now the second thing" once it is given; the
+  calculator left open by a question that is gone counts as closed, so a bench keeps its toolbox and its brief (`calcShown`, WB-0-22);
+  a contest and a class lesson on the stage keep one header (WB-0-23); in the import dialog a tool whose own condition refuses every
+  place of the sample waits with the kit's sentence instead of failing (`kitTrials.ts` wait, WB-0-24); the way card gives its bar a row
+  of its own when the go button does not fit beside it (`WorldWay.tsx`, `data-world-bar-row`). Driven in the built app on the private
+  test service with new test learners: story C.6 end to end at 390×844 and 1280×800, a path on its road (W5), a contest and a lesson on
+  the stage (W9), the import dialog's kit review (K10) and the text bench with real touch events (G1)
+  (`cogita-workspaces/pictures/Z6/`).
 - Checks: `app-bench-check`, `app-bench-kits-check`, `app-bench-frame-check`, `app-bench-tasks-check`, `app-bench-ledger-check`,
   `app-goal-verdict-check`, `app-calculator-check`, `app-program-check`, `app-world-stage-check`, `app-wm-lab-stage-check`,
   `app-wm-lab-place-check`, `app-world-story-check`, `app-wm-presentation-check`, `app-wm-loading-check`, `app-world-play-check`,
-  `app-learn-sync-check`, `app-world-checks-check`; the drive `world-stage-drive.mjs` (laboratory and story).
-- Still partly in the ledger: W3, W5, W7, W8, W9, W14, W15, S12, Z5; Z6 (the whole ledger against the running app) open.
+  `app-learn-sync-check`, `app-world-checks-check`, `app-way-check`; the drive `world-stage-drive.mjs` (laboratory and story).
+- Still partly in the ledger: W7 (no walk with the teacher), W8 (colour coming back not driven: fading takes days), W15 (no
+  calculator on the bare map, the notebook not in the dock); the other 128 rows done.
 - Deploy: the API (formats, import check bundle) and the site.
 
 ## Scriptorium import: remove, replace, merge, trash, undo (2026-12-23)

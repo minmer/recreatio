@@ -166,6 +166,9 @@ export interface ToolTry {
   readonly why: string;
   /** 2026-12-23 — not tried: the bench starts empty (a text the learner writes) and nothing on it gives the tool a place yet — no fault. */
   readonly idle?: true;
+  /** 2026-12-23 (Z6, WB-0-24) — with `idle`: places of its kind are there, but the tool's own condition (`when`) says no to each of
+   *  them on the sample (Split needs a mark of more than one word; the trial's first mark is one word) — the kit's own sentence, no fault. */
+  readonly wait?: string;
 }
 
 /** A choice given in a trial: a word or number as it is; an object (an address inside the object, `{ "point": [x, y] }`) as a place. */
@@ -319,6 +322,10 @@ export function tryTools(kits: ReadKits, objects: readonly BenchObject[]): ToolT
     if (tool === undefined) return { tool: name, label: name, places: null, choices: false, ran: false, undo: false, why: t('benchKits.trial.unknownTool', { name }) };
     const places = tool.on.length > 0 ? placesFor(tool, objects, (a) => ctxFor(a)) : null;
     const base = { tool: name, label: tool.label, places: places?.length ?? null };
+    /* WB-0-24 — no place passes the tool's own condition, yet places of its kind are there: not tried, with the kit's own sentence */
+    if (places !== null && places.length === 0 && tool.when !== null && placesFor({ ...tool, when: null }, objects, (a) => ctxFor(a)).length > 0) {
+      return { ...base, choices: false, ran: false, undo: true, why: '', idle: true, wait: tool.why || t('benchKits.run.notNow') };
+    }
     /* at one place: the second thing, the choices, the steps, then undo */
     return firstRun((places === null ? [[]] : places.slice(0, PLACES_TRIED).map((p) => [p])).map((a) => () => {
       const others = (tool.with !== null ? objects.flatMap(everyPlace) : places ?? []).filter((x) => !same(x, a[0]));

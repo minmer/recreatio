@@ -126,6 +126,7 @@
     "tryOk": "✓ {label}: znaleziono miejsc: {places}; każdy wybór, kroki i cofnięcie działają.",
     "tryOkBench": "✓ {label}: działa na stole, cofnięcie działa.",
     "tryIdle": "· {label}: nie wypróbowano — stół zaczyna się pusty, nie ma jeszcze nad czym pracować.",
+    "tryWait": "· {label}: nie wypróbowano — {why}",
     "tryFail": "✗ {label}: {why}",
     "replayHead": "Laboratoria, które używają zmienionego zestawu {kit} ({count})",
     "replayOk": "✓ {lab}: nadal rozwiązane.",

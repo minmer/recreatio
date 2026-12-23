@@ -126,6 +126,7 @@
     "tryOk": "✓ {label}: {places} Stellen gefunden, jede Wahl, die Schritte und Rückgängig gehen.",
     "tryOkBench": "✓ {label}: geht auf der Werkbank, Rückgängig geht.",
     "tryIdle": "· {label}: nicht versucht — die Werkbank beginnt leer, es gibt noch nichts zu bearbeiten.",
+    "tryWait": "· {label}: nicht versucht — {why}",
     "tryFail": "✗ {label}: {why}",
     "replayHead": "Labore, die den geänderten Baukasten {kit} nutzen ({count})",
     "replayOk": "✓ {lab}: weiterhin gelöst.",

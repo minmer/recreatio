@@ -612,6 +612,8 @@ html.cg-wm-locked, html.cg-wm-locked body { overflow: hidden; }
 /* Genau eine Zeile: „Zakończ", „≡" und die Knöpfe über dem Schritt haben dieselbe Höhe und Mitte. */
 .cg-wm-nextview.is-card.is-strip > .cg-wm-stripbar { top: 0.2rem; height: 2.6rem; align-items: center; flex-wrap: nowrap; }
 .cg-wm-steppop { top: 0.2rem; height: 2.6rem; }
+/* 2026-12-23 (Z6) — a card too narrow for the go button beside the bar (a short way): the bar in a row of its own (WorldWay). */
+.cg-wm-nextview.is-card.is-strip[data-world-bar-row] > .cg-wm-stripbar { position: static; height: auto; }
 .cg-wm-nextview.is-strip .cg-wm-stripbar .wk-btn, .cg-wm-steppop .wk-btn { height: 2.3rem; padding-block: 0; display: inline-flex; align-items: center; }
 
 /* 2026-11-14 (Eigentümer: „ein Pfeil, der zeigt, wo wirklich zu klicken ist") — der Pfeil des Rundgangs über dem Gezeigten; er wippt. */

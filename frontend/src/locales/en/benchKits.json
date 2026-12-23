@@ -126,6 +126,7 @@
     "tryOk": "✓ {label}: found {places} places, each choice, the steps and undo work.",
     "tryOkBench": "✓ {label}: works on the bench, undo works.",
     "tryIdle": "· {label}: not tried — the bench starts empty, there is nothing to work on yet.",
+    "tryWait": "· {label}: not tried — {why}",
     "tryFail": "✗ {label}: {why}",
     "replayHead": "Laboratories that use the changed kit {kit} ({count})",
     "replayOk": "✓ {lab}: still solved.",

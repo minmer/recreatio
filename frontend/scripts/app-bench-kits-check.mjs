@@ -497,6 +497,12 @@ try {
     /* a text without link kinds or layers: only the group's entry — nothing that is not offered is tried */
     const plain = m.makerOf('text').make(sample, tk);
     assert.deepEqual(m.tryTools(tk, [plain]).filter(isEach).map((x) => x.tool), ['each:groups:g1']);
+    /* WB-0-24 (Z6, seen in the import dialog): on the sample text no tool of the text bench fails — Split needs a mark of more than one
+       word and the trial's first mark is one word: not tried, with the kit's own sentence, never "found nothing to work on" */
+    const every = m.tryTools(tk, [plain]);
+    assert.deepEqual(every.filter((x) => x.why !== '').map((x) => [x.tool, x.why]), [], 'no tool of the text bench fails on the sample');
+    const split = every.find((x) => x.tool.endsWith('#split'));
+    assert.deepEqual([split?.idle, split?.wait, split?.places], [true, 'A piece of one word cannot be split.', 0], JSON.stringify(split));
     plain.dispose?.();
     /* a program: every statement of the blocks is inserted (at the end) and taken back */
     const pk = m.benchKitsOfWorld({ docs: [], sorts: ['program'], lang: 'en' });

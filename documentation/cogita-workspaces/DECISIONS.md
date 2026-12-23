@@ -1293,6 +1293,12 @@ At the end of her story the laboratory's panel opens without moving the camera (
 ### WB-0-22 — The calculator left open by a question that is gone counts as closed until a field is served again
 The learner's calculator stays open when the question it was opened for goes away (it goes with him, C.5), but a bench now asks whether it STANDS open — open, a field served, a place to draw it (`calcShown` in calcHub.ts) — before it folds its toolbox away, takes the 1–5 keys and drops its brief; where a field is served again it stands open as he left it. Why: the running app (Z6) showed the bench of C.6 opening with no toolbox and no brief, because her story's calculator was still "open" with nothing left to draw it.
 
+### WB-0-23 — A contest and a class lesson on the stage keep one header
+Inside a place of the stage (`InFullFrame`) the contest's desk and the member's play (`ContestHost.tsx`) and the lesson's presenter (`classSession/Presenter.tsx`) leave out their own Back and their own name; the presenter on the projector (browser full screen, without the stage's header) keeps both. Why: C.5 says there is one header, and the running app (Z6, W9) showed a second "Back" and the name twice under the stage's ‹ and name.
+
+### WB-0-24 — A tool whose own condition refuses every place of the sample is "not tried", with the kit's own sentence, not a failure
+In the import dialog's tries (`bench/kitTrials.ts` tryTools, `KitReviewSection.tsx`), a tool that has places of its kind on the sample but whose `when` says no at each of them is shown as "· Split: not tried — A piece of one word cannot be split." and is not counted among the failures. Why: in the running app (Z6, K10) every text kit showed "2 things did not work out" because Split needs a mark of more than one word and the trial's first mark is one word — the kit was fine.
+
 ### WB-GUIDES-7 — the worksheet bench is taught once in guide-workspaces 18, its keys once in the format
 guide-workspaces 18 says how and why (objects, task keys, Check, the four help steps, alone, gates, requires, the four combinations of §9.3, W10, the workshop); the knowledge-base format (workspaces.s25Labs) only lists the keys with one line of meaning, and guide-layers 5a, guide-kits §12 and scene-module-format point there. Why: one place to keep true, and the format stays the exact syntax.
 
