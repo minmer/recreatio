@@ -190,7 +190,7 @@ function StructurePage({ desk, model }: { desk: SermonDesk; model: WorkModel }) 
       <a className="sh-cell" href={sermonPath(id, s.id)} data-grid-cell={s.id}>
         <span className="sh-cell-title">{s.title || t('common.untitled')}</span>
         {core !== '' && <span className="sh-cell-core">{core}</span>}
-        <span className="sh-cell-meta">{[s.date === '' ? '' : dateWords(s.date, t.lang), t('sermonHome.row.deliveries', { count: s.deliveries.length })].filter((x) => x !== '').join(' · ')}</span>
+        <span className="sh-cell-meta">{[s.date === '' ? '' : dateWords(s.date, t.lang), s.deliveries.length === 0 ? '' : t('sermonHome.row.deliveries', { count: s.deliveries.length })].filter((x) => x !== '').join(' · ')}</span>
         <StatusMark status={statusOf(s, desk.states)} />
       </a>
     );
@@ -223,7 +223,7 @@ function StructurePage({ desk, model }: { desk: SermonDesk; model: WorkModel }) 
               <div key={r.day.node.id} className="sh-grid-row" role="row" data-grid-row={r.day.node.id}>
                 <span className="sh-grid-day" role="rowheader">{rowLabel(r.day, model, t)}</span>
                 {r.cells.map((c) => <div key={c.audience} className="sh-grid-cell" role="cell" data-label={grid.columns.find((x) => x.key === c.audience)?.name ?? ''}>{cellOf(c.row)}</div>)}
-                {r.beside.map((b) => <div key={b.node.id} className="sh-grid-cell is-beside" role="cell" data-label={rowLabel(b, model, t)}>{cellOf(b)}</div>)}
+                {r.beside.map((b) => <div key={b.node.id} className="sh-grid-cell is-beside" role="cell" data-label={b.free ? '' : rowLabel(b, model, t)}>{cellOf(b)}</div>)}
               </div>
             ))}
           </div>

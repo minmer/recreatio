@@ -97,7 +97,7 @@ a.sh-cell:hover { border-color: var(--sermon-accent, var(--wk-accent)); }
   .sh-grid-row, .sh-along-step, .sh-extra { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; }
   .sh-grid-row.is-head { display: none; }
   .sh-grid-row { padding-top: var(--wk-space-2); border-top: 1px solid var(--wk-line); }
-  .sh-grid-cell[data-label]::before { content: attr(data-label); font-family: var(--wk-font); font-size: var(--wk-text-xs); color: var(--wk-muted); }
+  .sh-grid-cell[data-label]:not([data-label=""])::before { content: attr(data-label); font-family: var(--wk-font); font-size: var(--wk-text-xs); color: var(--wk-muted); }
 }
 
 /* -- Calendar -- */
