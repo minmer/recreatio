@@ -150,7 +150,7 @@ export function TaflaView({ text, look, deliveries, point, onPoint, author, save
   /* -- the scene ----------------------------------------------------------------------------------------------------------- */
   const drawn = useMemo(() => sceneText(text, { kinds: notesOn ? kinds : null, closed, notesWay: notesOn ? t('sermonBoard.notes.way') : null }), [text, notesOn, kinds, closed, t]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const scene = useMemo(() => sermonScene(drawn, look, { author: canPin, pins: scenePins, notes: notesOn ? (closed ? 'all' : 'open') : 'none', deliveries, size }), [drawn, look, revision, canPin, scenePins, notesOn, closed, deliveries, size]);
+  const scene = useMemo(() => sermonScene(drawn, look, { author: canPin, ownNotes: writes, pins: scenePins, notes: notesOn ? (closed ? 'all' : 'open') : 'none', deliveries, size }), [drawn, look, revision, canPin, writes, scenePins, notesOn, closed, deliveries, size]);
   const identity = useMemo(() => placeFreeIdentity(scene, gen), [scene, gen]);
   const shownDrawing = useMemo(() => (notesOn ? notesSeen(scene) : scene.drawing), [notesOn, scene]);
   const names = useMemo(() => deliveryNames(deliveries, t), [deliveries, t]);

@@ -229,7 +229,7 @@ export class CalcHub {
   }
 
   /** What changed goes to the store — never over a strip of a later format (WB-CALC-22). */
-  private keep(strip: CalcStrip, now = false): void {
+  private save(strip: CalcStrip, now = false): void {
     this.touched = true;
     if (!this.v.newer) this.store.write(this.scope, strip, now);
   }
@@ -313,7 +313,7 @@ export class CalcHub {
     this.past = [...this.past.slice(-(HISTORY - 1)), this.v.strip];
     this.future = [];
     this.apply(strip, results, flash, extra);
-    this.keep(strip, keepNow);
+    this.save(strip, keepNow);
   }
 
   private apply(strip: CalcStrip, results: ReadonlyMap<string, LineResult>, flash: Record<string, string>, extra: Partial<HubView>): void {
@@ -341,7 +341,7 @@ export class CalcHub {
     this.future = [this.v.strip, ...this.future].slice(0, HISTORY);
     const strip = { ...prev, at: Math.max(this.now(), this.v.strip.at + 1) };
     this.apply(strip, computeStrip(strip, this.lang()), {}, { editing: null, draft: EMPTY_DRAFT });
-    this.keep(strip);
+    this.save(strip);
   }
   redo(): void {
     const next = this.future[0];
@@ -350,7 +350,7 @@ export class CalcHub {
     this.past = [...this.past, this.v.strip];
     const strip = { ...next, at: Math.max(this.now(), this.v.strip.at + 1) };
     this.apply(strip, computeStrip(strip, this.lang()), {}, { editing: null, draft: EMPTY_DRAFT });
-    this.keep(strip);
+    this.save(strip);
   }
 
   private refusedOr(result: CalcStrip | Refused, extra: Partial<HubView> = {}): boolean {
@@ -538,7 +538,7 @@ export class CalcHub {
     if (way === null) { this.set({ links }); return; }
     const strip: CalcStrip = { ...this.v.strip, ways: { ...this.v.strip.ways, [reg.key]: way }, qs: { ...this.v.strip.qs, [reg.key]: reg.name }, at: Math.max(this.now(), this.v.strip.at + 1) };
     this.set({ links, strip });
-    this.keep(strip, true);
+    this.save(strip, true);
   }
 
   /* -- targets outside ------------------------------------------------------------------------------------------------------- */

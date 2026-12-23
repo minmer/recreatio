@@ -220,7 +220,8 @@ eq(TM.stationsOf(scene, d1100)[11].from, secs('6:23'), 'station 12 of 11.00 star
 /* -- the notes as a way, filtered ------------------------------------------------------------------------------------------ */
 const only = TM.sceneText(text, { kinds: new Set(['add']), closed: false, notesWay: 'Notatki' });
 eq(X.notesOf(only.data).map((n) => n.id), ['i2', 'i7'], 'filter by kind');
-const notesScene = BS.sermonScene(only, store, { deliveries: [d1100, d1230], notes: 'open' });
+const notesScene = BS.sermonScene(only, store, { deliveries: [d1100, d1230], notes: 'open', ownNotes: true });
+ok(BS.wayOf(BS.sermonScene(only, store, { deliveries: [d1100, d1230], notes: 'open' }), 'own', TM.NOTES_WAY)?.points.length !== 2, 'readers see no private note on the board');
 eq(BS.wayOf(notesScene, 'own', TM.NOTES_WAY)?.points, ['note:i2', 'note:i7'], 'a way through the shown notes');
 eq(X.readBoard(text.data).ways, [], '… never stored');
 

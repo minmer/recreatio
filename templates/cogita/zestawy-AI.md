@@ -473,3 +473,285 @@ The frame that draws the kits of part 13 (`bench/ui/Workbench.tsx`) is one colum
 - **Tap works everywhere a drag does**: a part from the box and then its place, port and then port, a colour and then words. Never write "drag" into a prompt; write "put", "connect", "colour".
 - **What the goal talks about must be in the picture** — not off the edge, not only in a slide.
 - Captions are laid out anew at every zoom, 12 px at least and never on top of each other or of a part; seen from far away only the chosen part and the states keep theirs. A part must be known by its form.
+
+## 13. Kits of the workbench
+
+Everything on the workbench that is not the material — what the learner can do, how the tools are sorted, how he marks, what judges, the statements of a program, a whole method, the keys of the calculator — is a kit: a JSON document under `"kits"` of the course, used by its lasting name like the scene kits of parts 2–5 (`pages/motion/bench/benchKits.ts`).
+
+### 13.1 Kinds, names, nearest wins
+
+- **Seven kinds**: `"kind": "tools"` (what can be done), `"toolbox"` (how the tools are sorted), `"marks"` (ways of marking into groups), `"checks"` (constraints by name), `"program"` (statements of a program), `"lab"` (a whole method with open places for the material), `"calculator"` (a key set). A document without `kind` is a scene kit; `"kind": "text"` is the text kit of part 11.
+- **One document, several kinds**: what belongs together stands in one document, `"kits": [ … ]` inside, each with the document's name; a bare id then finds its neighbour (13.2–13.4 fill the three lists):
+
+```json part
+{"kits": [
+  {"take": "bench-text"},
+  {"take": "checks-base"},
+  {"ref": "@lab/reading", "version": 1, "name": {"en": "Reading: persons", "de": "Lesen: Personen", "pl": "Czytanie: osoby"},
+   "kits": [{"kind": "tools", "tools": []}, {"kind": "marks", "marks": []}, {"kind": "toolbox", "extend": "bench-text", "categories": []}]}]}
+```
+
+- **Names**: a tool, a mark, a check, a statement is called `"<kit>#<id>"` — `"lab/reading#forms"`, `"bench-base#give"`. A bare id is looked for in its own kit, then in the kits that kit extends, then in any kit.
+- **The originals** come with the app: `bench-base` (tools `markIn`, `give`, `noteOn`, `notebook`, `remove`, `only`, `all`, `check`, `connect`, `open`, `calculator`; the mark `group`; categories Group · Connect · Beside · Note), `bench-text` (`find`, `same`, `split`; category Find), `bench-scene` (`insert`, `value`, `turn`, `toBox`, `renew`; category Parts), `bench-program` (`block`, `up`, `down`; category Blocks), `checks-base` (`every-place`, `both-ends`, `at-least`, `in-order`, `between-over-time`, `in-calculation`, `calculation-way`), `program-base` (`set`, `wait`, `until`, `repeat`, `always`, `if`, `otherwise`, `end`) and the key sets `basic`, `school`, `science`. A laboratory reads only the kits of its world: `{"take": "bench-text"}` copies an original into the world with `"basedOn"` (and what it names — `bench-text` brings `bench-base`), `{"take": "bench-text", "as": "@my/text"}` under another name; a kit the world already has is never doubled. When the app's original changes later, the import says what changed and takes nothing over by itself. Only a laboratory whose world has no bench kit at all (every one made before the workbench) still reads the originals directly.
+- **`"extend": "bench-base"`** changes the kit of the same kind it names: the same id → changed (the keys written; the others stay), a new id → added, `{"id": "connect", "remove": true}` → gone. A toolbox may also say `"order": ["find", "group", "note"]`. Circles and chains longer than eight are refused.
+- **Nearest wins**: the kits of the world → the laboratory → the worksheet → the task. A task never changes the toolbox: a tool is never taken away while one works.
+- **A laboratory only narrows** the kits of its world: its scene may `limit` (values, parts, what is fixed, hidden, offered) and say in `extend` only `kind`, `label`, `about` and abilities taken away (`"can": {"turn": false}`). A kind written again, `rules`, `actions`, `unit` or `kernel` in a world that has bench kits are refused: the import names them and saves nothing.
+- **Numbers of taste** (`"defaults"`, in any kit, a laboratory, a worksheet or a task): `fit` 0.6, `slack` 2, `closeShare` 0.5, `groupsMax` 12, `trayMax` 0.4, `objectMin` 0.5, `objectMinCalc` 0.33, `optionsShown` 4, `searchFrom` 12, `searchAllFrom` 25, `offerHelpAfter` 3, `help` `["place", "find", "hint", "show"]`, `colors`. A value outside its range is refused with a note.
+- **No layout**: keys such as `row`, `column`, `x`, `width`, `size`, `phone`, `layout` are refused in a kit (the material — drawings, texts, targets — is not concerned).
+
+### 13.2 Tools
+
+A tool is a short sentence of steps. The first works on a word of a text, the second on a part of a scene (a kit of its own):
+
+```json part
+{"kind": "tools", "tools": [
+  {"id": "forms", "label": {"en": "All forms of this word", "de": "Alle Formen dieses Wortes", "pl": "Wszystkie formy tego słowa"}, "icon": "copy",
+   "on": ["word"], "when": "a.repeats > 1", "why": {"en": "This word stands only once.", "de": "Dieses Wort steht nur einmal da.", "pl": "To słowo występuje tylko raz."},
+   "ask": [{"name": "who", "label": {"en": "Which group?", "de": "Welche Gruppe?", "pl": "Która grupa?"}, "choose": "groups", "new": true}],
+   "do": [{"find": "it.lemma == a.lemma", "as": "all"}, {"mark": "all", "in": "who"}],
+   "say": {"en": "Every form of the word is in the group.", "de": "Jede Form des Wortes ist in der Gruppe.", "pl": "Każda forma słowa jest w grupie."}}]}
+```
+
+```json part
+{"ref": "@lab/circuit-tools", "kind": "tools", "tools": [
+  {"id": "ohm", "label": {"en": "Resistance", "de": "Widerstand", "pl": "Opór"}, "icon": "value", "on": ["resistor"],
+   "ask": [{"name": "R", "label": "R", "number": true, "unit": "Ω", "from": "E12", "min": 10, "max": 1000000, "value": "a.R"}],
+   "do": [{"set": {"a.R": "R"}}]}]}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `id`, `label`, `icon` | the lasting name is `<kit>#<id>`; words in three languages |
+| `on` | what it works on: places of a text (`word`, `phrase`, `verse`, `line`), kinds of parts (`resistor`; `part` = any), `mark`, `link`, `"*"` = anything; without `on` it works on the bench itself (Check, the notebook) |
+| `with` | the second thing, when it needs one (`connect`: two places) |
+| `when`, `why` | a condition over `a` (and `b`); while it does not hold the tool stays visible and says `why` |
+| `ask` | the choices, one row for all tools: `"choose"` `"groups"` (with `"new": true` the learner may make one), `"linkKinds"`, `"stock"`, `"shelf"` or a list `[{"id", "label"}]`; `"number"` with `unit`, `min`, `max`, `step`, `from` (a series, `"E12"`), `value` (the first value, an expression); `"text"`; `"place"` (a tap on the object); `"yes"` |
+| `do` | the steps, in order |
+| `keep` | stays in the hand after use; default: yes when its first step marks or connects |
+| `say` | the sentence after use |
+
+**The alphabet** — the only steps there are (`bench/alphabet.ts`); everything else is a kit:
+
+| Step | Does |
+| --- | --- |
+| `{"mark": "a", "in": "who"}` (`"fields": {…}`) | puts the places `a` into the group `who` |
+| `{"connect": ["a", "b"], "as": "kind"}` | a link of a link kind |
+| `{"insert": "part", "at": "where"}` | a thing of the stock at a place |
+| `{"set": {"a.R": "R"}}` | values (expressions) |
+| `{"move": "a", "to": "b", "as": "pour"}` | an action of a scene kit |
+| `{"remove": "a"}`, `{"renew": "a"}` | takes it away; as good as new |
+| `{"write": "a", "text": "text"}` | a note on the thing |
+| `{"run": "start"}` (`pause`, `step`, `reset`) | the object's time |
+| `{"find": "it.lemma == a.lemma", "as": "all"}` (`"in"`) | names what the object finds; `it` is each word or part (the word fields of 11.1) |
+| `{"show": "only", "what": "who"}` (`all`, `layer`, `zoom`) | the view only: never stored, no undo |
+| `{"open": "what"}`, `{"take": "text"}` | lays a thing of the shelf beside; into the notebook |
+| `{"check": true}`, `{"calculate": true}`, `{"say": "…"}` | Check; the calculator; a sentence |
+
+Names in a step: `a` (the touched thing), `b` (the second), the `name` of an `ask`, what an earlier `find` called `as`. A step no object on the bench can perform, an unknown name and an expression that does not compile are named by the import check.
+
+### 13.3 The toolbox
+
+```json part
+{"kind": "toolbox", "extend": "bench-text", "categories": [
+  {"id": "group", "label": {"en": "Persons", "de": "Personen", "pl": "Osoby"}, "icon": "group",
+   "nodes": [{"each": "groups"}, {"new": "person"}, "forms",
+             {"id": "view", "label": {"en": "View", "de": "Ansicht", "pl": "Widok"}, "icon": "eye", "nodes": ["only", "all"]},
+             "check"]}]}
+```
+
+This toolbox keeps `bench-text`'s five categories (Find · Group · Connect · Beside · Note) and changes only Group, which is now called Persons.
+
+- **Categories → groups → tools**: at most five categories and three levels; a sixth category or a fourth level is refused. A category or a group lists its entries under `"nodes"`: a tool by name (`"forms"`, `{"tool": "bench-base#check"}`), a group `{"id", "label", "icon", "nodes"}`, a heading `{"heading": "…"}` (a tray of more than twelve entries needs headings), `{"each": "groups"}` (or `"linkKinds"`, `"layers"`, `"stock"`: one entry per group, link kind, layer, stock item), `{"new": "<mark>"}` ("+ New group" of that kind of mark). A group with only one tool is named.
+- Write `"nodes"`, as the originals do: `"tools"` is read too, but a category that changes one of the kit it extends would keep the original's `"nodes"` over it.
+- `"from": "<task id>"` on a category or a group: it appears from that task on, then stays.
+- The toolbox is chosen by the laboratory or the worksheet (`"toolbox": "<kit>"`, or written there); else the first kit the bench names that has one. Without any, the import says so.
+
+### 13.4 Marks, and what is offered on a touched thing
+
+```json part
+{"kind": "marks", "marks": [
+  {"id": "person", "label": {"en": "Person", "de": "Person", "pl": "Osoba"}, "takes": ["word", "phrase", "verse"],
+   "look": {"fill": true, "badge": "letter"}, "named": "learner", "overlap": true, "max": 8,
+   "fields": [{"name": "sure", "label": {"en": "How sure?", "de": "Wie sicher?", "pl": "Jak pewnie?"},
+               "choose": [{"id": "yes", "label": {"en": "sure", "de": "sicher", "pl": "pewnie"}}, {"id": "no", "label": {"en": "unsure", "de": "unsicher", "pl": "niepewnie"}}]}],
+   "options": ["give", "noteOn", "split", "remove"]}]}
+```
+
+- `takes`: kinds of places or parts (`word`, `phrase`, `verse`, `line`, `resistor`; `part` = any part).
+- `look`: `fill`, `line`, `frame`, `strike`, `badge` (`"letter"` or `"none"`).
+- `named`: `"learner"` — the learner makes and names the groups (the normal case); `"author"` — only the groups the author prepared (the categories of 11.1).
+- `overlap`: different groups may share words; the same group overlapping itself merges. `false` keeps one group per word.
+- `max`: groups of this kind at most (else `groupsMax`). `fields`: what the learner says about each marked place (`choose` or `"text": true`).
+- `options`: the tools offered on a touched mark, in this order — the first `optionsShown` stand, the rest behind *More*; never reordered by use. Kinds of parts, link kinds and categories carry `"options"` the same way (11.1). A kind of part without `options` gets the tools its `can` allows (a value, turn, to the box, renew, remove — the rule `fromCan` of `bench-scene`), and every `action` of a scene kit is a tool of the same name.
+
+### 13.5 Constraints: targets, lines, checks, samples
+
+A task on the bench is judged by **what the learner's groups cover** — never by their names, colours, letters or order.
+
+- **`"targets"`** of the `sceneTask`: `{"<id>": {"label", "places", "also", "not", "fit", "slack", "whole"}}`, up to 24 targets of 60 places. A place is `{"id", "text", "loc", "words": [first, last]}` (words of that verse, counted from 1; stops, commas and spaces never count), `{"part": "<id>"}` or `{"line": "<id>"}`.
+- **How a group meets a target**: each target gets the group that covers it best (an exact assignment over at most twelve groups; no group serves two targets). A place is *found* from `fit` (common words ÷ all words of both; default 0.6) and *nearly* found from half of it; up to `slack` words too many at each end are free (default 2). A piece that is exactly the whole verse a smaller place lies in is found when the target is `"whole": true` (or the kit works by verses), else nearly. Touching a `not` place — more than `slack` of its words, or lying wholly in it — makes the target nearly right and says its `why`. What lies outside every place, `also` and `not` is not judged.
+- **Lines** (6) may read: `groups()`, `members(g)`, `made(t)` (a group was matched to t: 1 or 0), `found(t)`, `nearly(t)`, `places(t)`, `missing(t)`, `groupOf(t)` (that group's name), `ordered(t)`, `linked(a, b, kind)`, and the calculator's `lines()`, `appears(value, tol)`, `wrongStep(…)`.
+- **Checks by name**: `"check": {"use": "every-place", "params": {"of": "son"}, "points": 2}` (or a list; also `fit`, `slack`, `level`, `label`, `id`) puts in a constraint of a `checks` kit. An own one has open places in braces:
+
+```json part
+{"ref": "@lab/checks", "kind": "checks", "checks": [
+  {"id": "most-places", "label": {"en": "Most places of a target", "de": "Die meisten Stellen eines Ziels", "pl": "Większość miejsc celu"},
+   "params": [{"name": "of", "type": "target"}, {"name": "share", "default": 0.75}],
+   "lines": [{"label": {"en": "{of}: most places", "de": "{of}: die meisten Stellen", "pl": "{of}: większość miejsc"},
+              "about": "made('{of}')", "when": "found('{of}') >= ceil(places('{of}') * {share})", "close": "found('{of}') + nearly('{of}') >= 1"}]}]}
+```
+
+- **`"samples"`**: small states with the verdict expected per target or line id — `"right"`, `"close"`, `"wrong"`, `"not yet"`, `"not judged"`. A text state is written like `solved.text`, a scene state as `"world"`. The import dialog replays them and names a sample that does not give what it expects, a target without a sample that is only nearly right, and a `solved` short of the full score.
+- A task whose goal lines all read the bench (targets, `check`) also needs one line that reads the object itself — `"marked"` below; without it the import says "The task has nothing to check".
+
+The whole question — two targets, a line with `about` and `close`, a check by name, the solution and two samples:
+
+```json question
+{"form": "interactive", "prompt": "Who acts in the two lines? Make a group for each one and mark what they do.",
+ "drawing": {"size": [360, 360], "alt": "Two lines about a bakery", "elements": [{"type": "world"}],
+  "world": {"texts": [{"id": "p", "loc": "1-2", "label": "The bakery", "verses": [
+   {"loc": "1", "text": "At five the baker lights the oven."},
+   {"loc": "2", "text": "Her son carries the trays and the cat watches."}]}]}},
+ "sceneTask": {"kind": "build",
+  "targets": {
+   "baker": {"label": "The baker", "places": [{"id": "lights", "text": "p", "loc": "1", "words": [4, 7]}]},
+   "son": {"label": "The son", "places": [{"id": "carries", "text": "p", "loc": "2", "words": [2, 5]}],
+           "not": [{"id": "cat", "text": "p", "loc": "2", "words": [7, 9], "why": "The cat only watches."}]}},
+  "goal": [
+   {"id": "baker", "about": "made('baker')", "when": "found('baker') >= 1", "close": "nearly('baker') >= 1", "label": "The baker and what she does", "points": 2},
+   {"id": "marked", "when": "len(segments(p, '1-2')) >= 2", "label": "Two places are marked"}],
+  "check": {"use": "every-place", "params": {"of": "son"}, "points": 2},
+  "solved": {"text": {"segments": [{"id": "b", "text": "p", "loc": "1", "words": [4, 7], "cat": "g1"}, {"id": "s", "text": "p", "loc": "2", "words": [2, 5], "cat": "g2"}]}},
+  "samples": [
+   {"name": "too short", "text": {"segments": [{"id": "b", "text": "p", "loc": "1", "words": [4, 5], "cat": "g1"}]}, "expect": {"baker": "close", "son": "not yet"}},
+   {"name": "the cat too", "text": {"segments": [{"id": "s", "text": "p", "loc": "2", "words": [2, 9], "cat": "g2"}]}, "expect": {"son": "close"}}]}}
+```
+
+`"cat": "g1"` names a group, not a category: any id; the targets find the groups by what they cover.
+
+### 13.6 A program
+
+```json part
+{"ref": "@lab/lights", "kind": "program", "version": 1, "statements": [
+  {"id": "on", "label": {"en": "switch on", "de": "einschalten", "pl": "włącz"}, "words": {"en": "switch {target} on", "de": "{target} einschalten", "pl": "włącz {target}"}, "icon": "power",
+   "ask": [{"name": "target", "label": {"en": "What", "de": "Was", "pl": "Co"}, "choose": "targets"}], "do": [{"set": "target", "to": "1"}]}],
+ "runs": [{"name": {"en": "The lamp is on at the end", "de": "Am Ende leuchtet die Lampe", "pl": "Na końcu lampa świeci"},
+           "table": [{"name": "lamp", "value": 0}], "lines": [{"st": "lab/lights#on", "v": {"target": "lamp"}}], "seconds": 2, "expect": {"end": {"lamp": 1}}}]}
+```
+
+- A statement is words with places (`{target}`) and what it does, described like a tool: `ask` (`"choose": "targets"`, `"values"` with `"of"`, `"conditions"`, a list, or a number) and `do` in the program's own alphabet — `{"set": "target", "to": "value"}`, `{"wait": "s"}`, `{"until": "<condition>"}`, `{"repeat": "n"}` or `"always"`, `{"if": "<condition>"}`, `{"otherwise": true}`, `{"end": true}`, `{"say": "…"}`. Values and conditions are expressions over the names of the places.
+- `runs` prove the kit: a table of values, lines (`"st"` is the statement's lasting name without `@`, `"v"` its places), `seconds`, and `expect` (`end` values, `goal` lines). The import dialog runs them.
+
+### 13.7 A whole method: `lab`
+
+A `lab` kit holds a method — its tasks, toolbox, kits, defaults and help — with **open places for the material** (`params`). A worksheet names it and fills them (`"use"`, `"params"`); the lab is named, never copied, so a better version reaches every worksheet that uses it. The whole example is part 15.
+
+- `"params"`: `[{"name", "type", "default"}]`. `type`: a thing laid on the bench — `"text"`, `"scene"`, `"program"` (`{"label", "drawing"}`) — or `"targets"` (one target of 13.5), `"value"`, `"number"`, `"words"`, `"list"`.
+- In the lab's words `{main.label}` puts in a value of the material (dotted paths).
+- `"tasks"` (or `"phases"`) keep the lab's ids: progress is kept by them, so a new version of the lab loses nobody's work. Every task needs an `id`, and no two share one. `"lay": ["main"]` says what lies on the bench; `"alone": true` is the last task, on an empty bench, with only the first step of help.
+- Written out, a worksheet that uses a lab is the lab's tasks with the material put in, a bench with the objects of the params, the lab's kits and toolbox, the targets and `"basedOn": {"lab", "version"}`; the worksheet's own keys win.
+- The import check refuses an unknown lab and a kit that is not a lab, and warns about a missing, an unknown or a wrongly sorted parameter; the import dialog writes every such worksheet out and tries its tools on its own objects. The worksheet screen reads only what a worksheet writes itself: it does not write out `use` yet.
+
+### 13.8 The calculator
+
+- `"calculator"` stands on a question, a task, a laboratory, a worksheet or in the base's `settings`: `true` (there; keys from further out, else `school`), `false` (not there), a key set's name (`"science"`, `"@lab/keys"`), or `{"keys": [ … ], "also": [ … ], "constants": [ … ]}`.
+- **Written down, nearest wins**: question → task → laboratory → worksheet → base. Where nothing is written anywhere, a question that asks for a number — form `number`, or a gap whose answer is a number and not a choice — has one with the `school` keys; any other has none. On the screen today the question's own value and the base's `settings` decide; the import check reads all levels.
+- **Key sets**: `basic` (`sq`, `sqrt`), `school` (`sq`, `pow`, `sqrt`, `pct`, `pi`, `sin`, `cos`, `tan`, `log`; degrees), `science` (all twenty: also `cbrt`, `root`, `e`, `asin`, `acos`, `atan`, `ln`, `exp`, `abs`, `fact`, `binom`). An original comes with `{"take": "school"}`; an own one is a kit of kind `calculator` (at most 12 constants, names up to 12 characters, `"angle": "deg"` or `"rad"`):
+
+```json part
+{"ref": "@lab/keys", "kind": "calculator", "name": {"en": "Per cent and roots", "de": "Prozent und Wurzeln", "pl": "Procenty i pierwiastki"},
+ "keys": ["sq", "sqrt", "pct"], "constants": [{"name": "g", "value": 9.81, "unit": "m/s²"}], "angle": "deg"}
+```
+
+- The import check warns about keys no calculator has, a key set that is not there (the `school` keys are used) and keys a `solution` or `let` needs that the calculator in reach lacks (`sqrt(…)`, `^`, `pi` …), and advises once: "N questions ask for a number and do not say whether a calculator is allowed; they have one." Write `"calculator"` on every question that asks for a number.
+
+### 13.9 Proving a kit
+
+- **`"trials"`** in a kit run when it is brought in or changed: `{"name", "on": "text" | "scene" | "program" | "any" | {"<sort>": <object>}, "do": [{"tool", "at", "b", "choose", "new", "again"}], "undo": true, "expect": "<expression>", "kits": [ … ]}` — `bench-base` has `{"on": "any", "do": [{"tool": "markIn", "new": "who"}], "undo": true, "expect": "len(groups()) >= 1"}`. A scene kit's trial runs its scene: `{"on": {"drawing": …}, "seconds": 3, "expect": "<goal>"}`.
+- **The import dialog** (in the browser, before anything is saved) runs the trials, **tries** every tool of a laboratory's toolbox and options on its objects (a place to work on, every choice, the steps, undo), **replays** every laboratory question of the base that names a kit the import changes, and replays the `samples` of 13.5. A sort of object without a maker is "not tried", with the reason — never passed.
+- **The import check** (`check_import`, on the server) stays static and speaks on three levels: **error** — nothing is saved (a sixth category, a fourth level, a circle of `extend`, an unknown lab, a laboratory that changes how its world works); **warning** — saved, but tell the owner (an unknown tool or mark, a step no object performs, a missing parameter, a calculator key the set lacks); **advice** — said once per import (a question that asks for a number without `"calculator"`).
+
+## 14. How to write good constraints
+
+A constraint is fair when every right answer passes and every wrong one is told what is wrong.
+
+- **By content, never by name.** Places in words; the groups, their names, colours and letters are the learner's.
+- **The shortest stretch that says it**: "son carries the trays", not the whole verse. Keep `fit` 0.6 and `slack` 2 unless the exact words are the answer.
+- **A `not` for the likely mistake**, longer than `slack`, with a `why` in the learner's words. `also` for what may stand in the group without counting.
+- **`about`**, so that nothing is wrong before the learner has begun on it; **`close`** for the half-way state; **`never`** only for what is really wrong.
+- **For every target one sample that is only nearly right**, and `solved` at the full score. A check of `checks-base` by name rather than the same line written again.
+
+Three versions of the son of 13.5:
+
+**Right.**
+
+```json part
+{"son": {"label": "The son", "places": [{"id": "carries", "text": "p", "loc": "2", "words": [2, 5]}], "not": [{"id": "cat", "text": "p", "loc": "2", "words": [7, 9], "why": "The cat only watches."}]}}
+```
+
+The place is the shortest stretch that says the deed, the margin is the default, and the likely mistake is a `not` of three words — more than the slack — so whoever marks the cat too is told why.
+
+**Nearly right.**
+
+```json part
+{"son": {"label": "The son", "places": [{"id": "carries", "text": "p", "loc": "2", "words": [2, 5]}], "not": [{"id": "cat", "text": "p", "loc": "2", "words": [8, 9], "why": "The cat only watches."}]}}
+```
+
+Two words lie within the slack: "son carries the trays and the cat watches" never touches them and counts as right — the sample "the cat too" shows it ("expects son: close ≠ right").
+
+**Wrong.**
+
+```json part
+{"id": "named", "when": "groupOf('son') == 'Son'", "label": "The group is called Son"}
+```
+
+It judges the name the learner chose, not what the group covers: "the boy" fails, and so does the author's own solution ("The solution does not reach the full score (5/6)").
+
+## 15. One method, two texts
+
+The method `@demo/deeds` is written once — two tasks, the check `every-place`, the toolbox of `bench-text` — with two open places: `main` (a text) and `deeds` (one target). Two worksheets fill them with two short texts. Nothing else is needed: copy it, change the texts and the places, and the import check and the import dialog say whether it holds.
+
+```json course
+{"format": "recreatio.cogita.course", "version": 1, "name": "One method, two texts",
+ "kits": [
+  {"take": "bench-text"},
+  {"take": "checks-base"},
+  {"ref": "@demo/deeds", "kind": "lab", "version": 1,
+   "name": {"en": "What does the main person do?", "de": "Was tut die Hauptperson?", "pl": "Co robi główna postać?"},
+   "toolbox": "bench-text", "kits": ["bench-text"],
+   "params": [{"name": "main", "type": "text"}, {"name": "deeds", "type": "targets"}],
+   "tasks": [
+    {"id": "deeds", "lay": ["main"], "check": {"use": "every-place", "params": {"of": "deeds"}},
+     "text": {"en": "Who is the main person in {main.label}? Make one group and mark every place where this person acts.",
+              "de": "Wer ist die Hauptperson in {main.label}? Mach eine Gruppe und markiere jede Stelle, an der diese Person handelt.",
+              "pl": "Kto jest główną postacią w {main.label}? Utwórz jedną grupę i zaznacz każde miejsce, w którym ta postać działa."}},
+    {"id": "alone", "alone": true, "lay": ["main"], "check": {"use": "every-place", "params": {"of": "deeds"}},
+     "text": {"en": "Once more on your own: mark every deed of the main person in {main.label}.",
+              "de": "Noch einmal allein: markiere jede Tat der Hauptperson in {main.label}.",
+              "pl": "Jeszcze raz samodzielnie: zaznacz każdy czyn głównej postaci w {main.label}."}}]}],
+ "worksheets": [
+  {"ref": "@demo/ark/bakery", "name": "The bakery", "use": "@demo/deeds",
+   "params": {
+    "main": {"label": "The bakery", "drawing": {"size": [360, 360], "elements": [{"type": "world"}], "world": {"texts": [{"id": "p", "loc": "1-2", "label": "The bakery", "verses": [
+     {"loc": "1", "text": "At five the baker lights the oven."},
+     {"loc": "2", "text": "Then she carries the bread to the shop while the cat watches."}]}]}}},
+    "deeds": {"label": "What the baker does", "places": [
+     {"id": "oven", "text": "p", "loc": "1", "words": [4, 7]},
+     {"id": "bread", "text": "p", "loc": "2", "words": [2, 8]}],
+     "not": [{"id": "cat", "text": "p", "loc": "2", "words": [9, 12], "why": "The cat only watches."}]}}},
+  {"ref": "@demo/ark/harbour", "name": "The harbour", "use": "@demo/deeds",
+   "params": {
+    "main": {"label": "The harbour", "drawing": {"size": [360, 360], "elements": [{"type": "world"}], "world": {"texts": [{"id": "p", "loc": "1-2", "label": "The harbour", "verses": [
+     {"loc": "1", "text": "At dawn the pilot steers the ship past the rocks."},
+     {"loc": "2", "text": "Then he ties the rope while two boys count the boats."}]}]}}},
+    "deeds": {"label": "What the pilot does", "places": [
+     {"id": "ship", "text": "p", "loc": "1", "words": [4, 10]},
+     {"id": "rope", "text": "p", "loc": "2", "words": [2, 5]}],
+     "not": [{"id": "boys", "text": "p", "loc": "2", "words": [6, 11], "why": "The boys only count."}]}}}]
+}
+```
+
+- Each worksheet is eight lines of material; a third text is a third worksheet.
+- Written out, the bakery is the two tasks with "The bakery" put in, the text on the bench, the target `deeds` with its places and its `not`, and `basedOn` with the lab and its version.
+- Version 2 of the method (a third task, a better toolbox) reaches both worksheets at once; the task ids `deeds` and `alone` stay, so nobody loses what was done.
+- The places are chosen like part 14: the shortest stretch that says each deed, and the watcher as a `not` longer than the slack.

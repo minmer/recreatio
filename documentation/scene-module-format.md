@@ -206,6 +206,34 @@ area id; default the page's library), `ways` (up to two way ids to show: `plan`,
 open library through the `SceneRefLook` context instead. Ids of board things:
 `core`, `grp_<group>`, the point id (sanitised), `note:<id>`; `BoardScene.thingOf`/`pointOf` map both ways.
 
+## The scene on the bench (2026-12-22/23)
+
+A scene can lie on the new workbench as one **object** among others (`pages/motion/bench/objects/sceneObject.ts`). Its engine stays as
+it is (`Program`, `World`, `Workshop`); the object only says, in the words of the bench (`bench/benchTypes.ts`), what can be done with
+it. In use today: the import dialog's tries and replays (`cogita/kitReview.ts`) and the bench frame (`bench/ui/Workbench.tsx`,
+`bench/useBench.ts`); the questions of a worksheet still stand on `SceneBench` above. All kit keys with examples: `guide-kits` part 13.
+
+| What | The scene |
+| --- | --- |
+| steps it performs | `insert` (a thing of the stock at a place; into a full place it swaps, one undo; a free point only for kinds the kit lets lie freely) · `connect` · `set` (`a.R`, `a.rot`; a value the box offers snaps to the nearest, the same value is done) · `move` (`"as"`: a kit action) · `remove` (back into the box) · `renew` · `run` · `mark` (a part into a group, with fields; a mark it has never moves) · `write` · `find` (`find("1")` is every place; `it.kind == a.kind`) · `show` · `check` |
+| options of a touched part | the kind's `options` in its kit; else derived by `fromCan` of `bench-scene`: `bench-scene#value.<kind>.<prop>` per editable value (a value from the box first), `bench-scene#turn`, every kit action `<kit>#<action>`, `bench-base#noteOn`, `bench-scene#renew` (damageable), `bench-scene#toBox` (parts), `bench-base#remove` (links) — in the kit's order, never by use |
+| properties | readouts, values and the state in the kit's words; a part is named by its own words, else its place, else kind and number; values with k/M above 1000 |
+| snapshot | the `WorldShot` plus the parts' groups (`{ part, group }`), notes and cards on blank callouts; an old `{ sign, shot }` loads; what today's kit cannot show is kept and written back; a stored `things: []` stays empty |
+| view | `LiveDrawing` in object mode (`object` given): the canvas only — no box, inspector, tools or bar; every tap goes to the bench (an empty hand selects, a drag is one change, a wire whose end is out of view is followed) |
+| zoom | three levels: 0 the whole scene, 1 the area around the chosen part, 2 the part with its values beside it; a scene opens at `zoomStart: 0` (a text at 1); Ctrl+wheel and two fingers zoom freely without snapping |
+| layers | `view.layers` may name `readouts`, `scopes` and measurements `<part>.<key>` (`led1.r0`); drawn over the canvas in a band of at most 38 % of its height |
+| colours | group rings and letters in the bench's colours (`v1`–`v8`), the same as on a text |
+| where to lay | `insertPlaces(stock)`: blank callouts, free places that take the part (else the full ones), one free point for a free thing |
+
+**The value tool is a template**: `bench-scene`'s `value` (`"for": ["edit", "box"]`) becomes one tool per kind and editable value, with
+`{kind}`, `{prop}`, `{label}`, `{unit}`, `{series}`, `{min}`, `{max}` put in; `"series": {"E12": [1, 1.2, …, 8.2]}` steps through
+every decade. Own tools for a scene (`"on": ["resistor"]`) stand in a `tools` kit like any other.
+
+**The goal language over the bench**: a scene task may have `targets` whose places are parts (`{ "part": "r1" }`), constraints by name
+(`"check": { "use": … }`), goal lines with `id, about, when, close, closePoints, level, points, live, say` and `samples` — matched by what
+the groups cover (`bench/verdict.ts`, `bench/places.ts`), never by names. A task whose lines all read the bench also needs one line over
+the scene itself, else the import says "The task has nothing to check". The bench hears a running scene at most every 100 ms.
+
 ## Example (a lamp circuit, page module "animation" or a slide graphic)
 
 ```json

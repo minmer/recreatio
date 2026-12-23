@@ -187,8 +187,11 @@ export interface MapViewHandle {
   fit(): void;
   /** 2026-12-22 (STAGE, L6) — the calm approach: the camera goes close to a laboratory (or another thing of the map) before it is entered. */
   approach(kind: 'lab' | 'story' | 'lesson', id: string): void;
-  /** 2026-12-22 (STAGE, W16) — show a thing of the map with its panel (where a place opened by its address lies). */
-  open(kind: 'lab' | 'story' | 'lesson', id: string): void;
+  /**
+   * 2026-12-22 (STAGE, W16) — show a thing of the map with its panel (where a place opened by its address lies). 2026-12-23 (STORY,
+   * W20) `still`: the panel only — the camera stands where it stands (a story that ended there: the thing offers itself).
+   */
+  open(kind: 'lab' | 'story' | 'lesson', id: string, still?: boolean): void;
   /**
    * 2026-12-23 (STORY, C.6) — the story's camera and her: down to her (ms of the flight), one leg with her to a scene's tower (ms; the
    * camera travels with her), a tap ends what moves, where she stands on the screen, the camera now (checks).
@@ -550,7 +553,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
    * focus moves to the top region holding most of its towers — an item is shown only inside a focused region.
    */
   const homeOf = (it: LayerItem): string | null => homeRegionOf(map, layers, it);
-  const openItem = (it: LayerItem) => {
+  const openItem = (it: LayerItem, still = false) => {
     const towersOf = itemTowers(layers, it);
     const inside = node !== null && towersOf.some((id) => node.towers.includes(id));
     if (!inside) { const home = homeOf(it); if (home !== null && home !== at) { ownFlight.current = true; setAt(home); } }
@@ -559,7 +562,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const l = LENS_OF[it.kind];
     setLens(l);
     if (l !== 'map') setChoice((c) => ({ ...c, [l]: it.id }));
-    flyItem(it);
+    if (!still) flyItem(it);
   };
   const follow = (pk: Pick) => {
     if (pk.item !== undefined) { openItem(pk.item); return; }
@@ -651,7 +654,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       const a = island.anchors.get(id);
       if (a !== undefined) fly(boxAround([[a.x, a.y]], 40));
     },
-    open: (kind, id) => { if (data.names.has(id)) openItem({ kind, id }); },
+    open: (kind, id, still = false) => { if (data.names.has(id)) openItem({ kind, id }, still); },
     tour: () => tourStep(0),
     show: (kind, id) => {
       if (kind === 'place') { if (map.towers.has(id)) pickTower(id); } else if (kind === 'region') { if (map.nodes.has(id)) goTo(id, true); } else { pickLane(id); pillars.current?.glide('section', id); }

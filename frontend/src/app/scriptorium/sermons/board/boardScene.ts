@@ -55,7 +55,9 @@ export interface BoardSceneOpts {
   readonly author?: boolean;
   /** Pins not saved yet, over `board.pins` — by point id, group id or `core`. */
   readonly pins?: Readonly<Record<string, { readonly x: number; readonly y: number }>> | null;
-  /** The notes „Do poprawki" as things beside their points: none (default), only open ones, all — of those only the public ones unless `author`. */
+  /** The author's own view: private notes too, also where moving cards is off (a phone). Default: `author`. */
+  readonly ownNotes?: boolean;
+  /** The notes „Do poprawki" as things beside their points: none (default), only open ones, all — of those only the public ones unless `ownNotes` / `author`. */
   readonly notes?: 'none' | 'open' | 'all';
   /** Its deliveries (default: `sermonDeliveries(text, look)`, in that order). */
   readonly deliveries?: readonly LibEntry[];
@@ -369,7 +371,7 @@ export function sermonScene(text: LibEntry, look: Lookup, opts: BoardSceneOpts =
     for (const n of notesOf(text.data)) {
       if (opts.notes === 'open' && n.state !== 'open') continue;
       /* a note is private unless it is public: only the author sees the others */
-      if (opts.author !== true && !n.public) continue;
+      if ((opts.ownNotes ?? opts.author) !== true && !n.public) continue;
       const id = make(`note_${n.id}`, 'note_');
       thingOf[`note:${n.id}`] = id;
       const words = plain(n.text);

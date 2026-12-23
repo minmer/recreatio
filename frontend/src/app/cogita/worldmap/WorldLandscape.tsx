@@ -923,8 +923,16 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   /* 2026-11-10 (Eigentümer: „die Kamera fährt zum ersten Schritt, dann zum zweiten …") — sobald die Karte zu sehen ist, gleitet sie zum jetzigen Schritt. */
   const nowStep = tt?.upcoming[0];
   const nowKey = nowStep === undefined ? null : stepKey(nowStep);
+  /*
+    2026-12-23 (STORY, W20; WORKBENCH-ORDER.md C.5.2 "the map stays where it is") — back from a place the camera stands where it stood
+    and the consequences play there; the way's next step is offered by the way card, not by a flight. The glide stays for the map that
+    opens and for a step that changes while one is on the map.
+  */
+  const leftMap = useRef(false);
+  useEffect(() => { if (running !== null && !walking) leftMap.current = true; }, [running, walking]);
   useEffect(() => {
     if (!mapShown || walking || nowStep === undefined) return;
+    if (leftMap.current) { leftMap.current = false; return; }
     if (nowStep.kind === 'travel') mapRef.current?.glide('section', nowStep.section); else mapRef.current?.glide('place', nowStep.place);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nur, wenn ein anderer Schritt dran ist oder die Karte wieder zu sehen ist
   }, [nowKey, mapShown]);
@@ -1188,7 +1196,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     her.current = null;
     if (running === null) {
       openFrom.current = null;
-      if (last?.kind === 'lab') mapRef.current?.open('lab', last.id);
+      if (last?.kind === 'lab') mapRef.current?.open('lab', last.id, true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nur beim Wechsel dessen, was läuft
   }, [running]);

@@ -18,7 +18,11 @@
  *      never one of them, never blocking — in all three languages, and against the base it goes into (its settings, worksheets,
  *      key sets), as `check_import` asks against a base;
  *  11. the dock drawn: its action says the field's own word (`submitLabel`: "Ustaw" for a value on the bench, else "Sprawdź"); the
- *      function keys in pages of whole keys (`fnPages`: › ends a full page, ‹ begins the next, every key on exactly one page).
+ *      function keys in pages of whole keys (`fnPages`: › ends a full page, ‹ begins the next, every key on exactly one page);
+ *  12. nothing a learner built is lost: keepers form a stack (the innermost counts, closing it gives the outer store back), learner-less
+ *      strips stay on the device (shown to others apart from the own ones), a strip read from a stale copy is replaced by the newer one
+ *      while nothing was changed, the line being written survives a switch, a strip of a later format is never written over, and the
+ *      strips have their own room in the batch (never pushing a bench out).
  *
  *   node scripts/app-calculator-check.mjs
  */
@@ -42,6 +46,7 @@ export * from '${app}cogita/calc/calcStore';
 export { calcAroundOf, calcImportNotes, keysUsedIn } from '${app}cogita/calc/calcCheck';
 export { CalcHub, calcHub } from '${app}cogita/calc/calcHub';
 export { CalcDock } from '${app}cogita/calc/Calculator';
+export { keeperOf } from '${app}cogita/calc/calcHost';
 export { mergePosition, placesToSend, CALC_PREFIX } from '${app}cogita/learn';
 export { tIn, withLang } from '${app}core/i18n';
 export { useImportReview } from '${app}cogita/ImportReviewPanel';
@@ -614,6 +619,148 @@ const target = (attrs) => ({ getAttribute: (k) => (k in attrs ? String(attrs[k])
     });
   }
   ok('the function keys in pages of whole keys: all when they fit, › and ‹ take a place, every key on exactly one page');
+}
+
+/* == 12. nothing a learner built is lost: where the strips are kept ==================================================================== */
+{
+  /** A learner as `learnerCalc` uses it: its progress, `keepPosition`, and who hears it change; `arrive` = a copy from another device came. */
+  const learnerFake = (had = []) => {
+    const positions = new Map(had.map((p) => [p.flow, p]));
+    const heard = new Set();
+    const tell = () => { for (const fn of [...heard]) fn(); };
+    return {
+      progress: { positions },
+      keepPosition: async (pos) => { positions.set(pos.flow, C.mergePosition(positions.get(pos.flow), pos)); tell(); },
+      sendPositions: async () => undefined,
+      subscribe: (fn) => { heard.add(fn); return () => { heard.delete(fn); }; },
+      arrive: (pos) => { positions.set(pos.flow, pos); tell(); },
+      heard
+    };
+  };
+  const linesOf = (raw) => (raw == null ? null : JSON.parse(raw).lines.length);
+  const toks = (text) => C.readLineText(text, { keys: SCHOOL, constants: [], lang: 'pl' });
+  const stripWith = (texts, at) => texts.reduce((s, x) => C.addLine(s, toks(x), at).strip, C.emptyStrip(at));
+  const draftText = (hub) => hub.view().draft.toks.map((x) => (x.t === 'n' ? x.s : x.t === 'o' ? x.o : x.t === 'r' ? `#${x.id}` : x.t)).join(' ');
+
+  /* (2a, 2b) keepers form a stack: the innermost counts whatever order its effects come in; when it goes, the one around it counts again */
+  const dev = storage();
+  globalThis.localStorage = dev;
+  const L = learnerFake();
+  const hub = new C.CalcHub();
+  const offSheet = hub.useStore(C.learnerCalc(L, 'acc1', 10_000), 1); /* the worksheet's BenchKeeper */
+  const ws = field(hub, 'ws', { scope: 'lab:ws1' });
+  type(hub, '6×7'); enter(hub);
+  /* a FlowPlayer opens inside: passive effects run child-first — its own keeper (depth 3) comes before its BenchKeeper's (depth 2) */
+  const offOwn = hub.useStore(C.shownCalc('acc1'), 3);
+  const offBench = hub.useStore(C.deviceCalc('mid'), 2);
+  const inner = field(hub, 'in', { scope: 'session:base' });
+  hub.activate('in');
+  type(hub, '1+1'); enter(hub);
+  assert.equal(linesOf(dev.getItem('cg-calc:acc1~shown|session:base')), 1, 'the innermost keeper keeps what is written inside');
+  assert.equal(dev.getItem('cg-calc:mid|session:base'), null, 'not the keeper around it, though its effect ran later');
+  /* the FlowPlayer closes: fields first (layout effects), then the keepers, the outer one first */
+  inner.off(); offBench(); offOwn();
+  assert.deepEqual([hub.view().strip.lines.length, value(hub, 1)], [1, 42], 'the worksheet\'s strip again, from the learner\'s store');
+  type(hub, '①+1'); enter(hub);
+  assert.equal(linesOf(dev.getItem('cg-calc:acc1|lab:ws1')), 2, 'later lines go to the learner\'s own strip');
+  assert.equal(dev.getItem('cg-calc:|lab:ws1'), null, 'never to nobody\'s strip on this device');
+  hub.flush();
+  assert.equal(L.progress.positions.get(`${C.CALC_PREFIX}lab:ws1`)?.calc.lines.length, 2, 'and on with the progress');
+  assert.equal(L.progress.positions.get(`${C.CALC_PREFIX}session:base`), undefined, 'a demonstration never becomes the learner\'s own strip');
+  ws.off(); offSheet();
+  ok('2a/2b: keepers form a stack — the innermost counts (effects child-first), closing it gives the worksheet its own store back');
+
+  /* which store a keeper puts in: a learner-less keeper inside one that shows to others shows too — kept on the device, apart */
+  const top = { depth: 0, shown: false };
+  assert.deepEqual(C.keeperOf(top, null, true), { depth: 1, shown: true, kind: 'shown' });
+  assert.deepEqual(C.keeperOf({ depth: 1, shown: true }, null, false), { depth: 2, shown: true, kind: 'shown' }, 'the FlowPlayer\'s own keeper in its BenchKeeper');
+  assert.deepEqual(C.keeperOf({ depth: 1, shown: true }, L, false), { depth: 2, shown: false, kind: 'learner' });
+  assert.deepEqual(C.keeperOf(top, null, false), { depth: 1, shown: false, kind: 'device' });
+  /* a lesson's next part (FlowPlayer keyed anew) or the page loaded again: the strip shown to the class is still there */
+  const again = new C.CalcHub();
+  const offAgain = again.useStore(C.shownCalc('acc1'), 2);
+  const shownField = field(again, 'again', { scope: 'session:base' });
+  assert.equal(again.view().strip.lines.length, 1);
+  shownField.off(); offAgain();
+  ok('2b: learner-less strips are kept on the device (shown to others apart from the own ones) — a remount or reload keeps them');
+
+  /* (3) a strip read from a stale copy: the newer one that comes later replaces it while nothing was changed here */
+  const dev3 = storage();
+  globalThis.localStorage = dev3;
+  dev3.setItem('cg-calc:acc1|lab:s', JSON.stringify(stripWith(['1+1'], 1000)));
+  const L3 = learnerFake();
+  const hub3 = new C.CalcHub();
+  const off3 = hub3.useStore(C.learnerCalc(L3, 'acc1', 10_000), 1);
+  const f3 = field(hub3, 's', { scope: 'lab:s' });
+  assert.equal(hub3.view().strip.lines.length, 1, 'the stale copy of this device');
+  type(hub3, '①×3');
+  L3.arrive({ flow: `${C.CALC_PREFIX}lab:s`, step: 'calc', visited: [], at: 5000, calc: stripWith(['1+1', '2+2'], 5000) });
+  assert.deepEqual(hub3.view().strip.lines.map((l) => C.lineText(l.toks, 'pl', C.numbersOf(hub3.view().strip))), ['1 + 1', '2 + 2'], 'the newer strip replaced it');
+  assert.equal(draftText(hub3), `#${idOf(hub3, 1)} * 3`, 'the line being written stays (its ① is the same line there)');
+  enter(hub3);
+  assert.equal(value(hub3, 3), 6);
+  const mine = hub3.view().strip.at;
+  L3.arrive({ flow: `${C.CALC_PREFIX}lab:s`, step: 'calc', visited: [], at: mine + 60_000, calc: stripWith(['9+9'], mine + 60_000) });
+  assert.equal(hub3.view().strip.lines.length, 3, 'once a line was added here, a copy from elsewhere no longer replaces it');
+  f3.off(); off3();
+  assert.equal(L3.heard.size, 0, 'the hub stops listening when its keeper goes');
+  ok('3: a strip read from a stale copy is replaced by the newer one that came later, while nothing was changed here; the line being written stays');
+
+  /* (14) the line being written stays when the scope changes: a reference to a line that is not there becomes its value */
+  globalThis.localStorage = storage();
+  const hub14 = new C.CalcHub();
+  const one = field(hub14, 'one', { scope: 'session:one' });
+  type(hub14, '1+1'); enter(hub14);
+  type(hub14, '①×3');
+  const two = field(hub14, 'two', { scope: 'session:two' });
+  hub14.activate('two');
+  assert.deepEqual([hub14.view().strip.lines.length, draftText(hub14), hub14.view().preview.value], [0, '2 * 3', 6]);
+  hub14.activate('one');
+  assert.deepEqual([hub14.view().strip.lines.length, draftText(hub14)], [1, '2 * 3']);
+  one.off(); two.off();
+  ok('14: the line being written stays on a switch of scope; ① of the strip left becomes its value (2), as when a line is deleted');
+
+  /* (14) a strip of a later format is never written over: it says so, and what is written now stays in this window */
+  const dev14 = storage();
+  globalThis.localStorage = dev14;
+  const future = JSON.stringify({ v: 2, rows: [{ id: 'a', text: '1+1' }], at: 7 });
+  dev14.setItem('cg-calc:acc1|lab:f', future);
+  const L14 = learnerFake([{ flow: `${C.CALC_PREFIX}lab:g`, step: 'calc', visited: [], at: 50, calc: { v: 2, rows: [] } }]);
+  const hubF = new C.CalcHub();
+  const offF = hubF.useStore(C.learnerCalc(L14, 'acc1', 10_000), 1);
+  const ff = field(hubF, 'f', { scope: 'lab:f' });
+  assert.deepEqual([hubF.view().newer, hubF.view().strip.lines.length], [true, 0]);
+  type(hubF, '2+2'); enter(hubF);
+  assert.equal(hubF.view().strip.lines.length, 1, 'what is written now is there in this window');
+  assert.equal(dev14.getItem('cg-calc:acc1|lab:f'), future, 'the device copy of the later format is untouched');
+  const fg = field(hubF, 'g', { scope: 'lab:g' });
+  hubF.activate('g');
+  assert.equal(hubF.view().newer, true, 'the progress holds a strip of a later format');
+  type(hubF, '3+3'); enter(hubF); hubF.flush();
+  assert.equal(L14.progress.positions.get(`${C.CALC_PREFIX}lab:g`).calc.v, 2, 'nothing sent over it');
+  assert.equal(dev14.getItem('cg-calc:acc1|lab:g'), null);
+  /* the stores refuse on their own too */
+  C.deviceCalc('acc1').write('lab:f', stripWith(['5+5'], 99));
+  assert.equal(dev14.getItem('cg-calc:acc1|lab:f'), future);
+  ff.off(); fg.off(); offF();
+  /* the dock says so (the one hub of the page, drawn) */
+  const shared = C.calcHub;
+  const offShared = shared.useStore(C.deviceCalc('acc1'), 1);
+  const offDock = shared.register({ id: 'dock-f', key: 'k-f', name: 'Liczba', keys: SCHOOL, scope: 'lab:f', lang: 'pl', text: '', locked: false, unit: '', bare: false, setText: () => undefined, submit: null });
+  shared.open('dock-f');
+  const html = C.renderToStaticMarkup(C.createElement(C.CalcDock, {}));
+  assert.match(html, /<p class="calc-newer" role="note" data-calc-newer="">Te obliczenia zapisała nowsza wersja aplikacji\./);
+  shared.close(); offDock(); offShared();
+  ok('14: a strip of a later format is never written over (device, progress, the stores themselves); the dock says so in words');
+
+  /* (4) the strips have a room of their own: young strips never push a bench out of the batch */
+  const benchAt = (i, at) => ({ flow: `bench:b${i}`, step: 'bench', visited: [], at, bench: { sign: 's', shot: 'x'.repeat(55_000) } });
+  const stripAt = (i, at) => ({ flow: `${C.CALC_PREFIX}c${i}`, step: 'calc', visited: [], at, calc: { v: 1, lines: [], seq: 1, deg: true, at, qs: { pad: 'y'.repeat(35_000) }, ways: {} } });
+  const plain = { flow: 'story', step: 'a', visited: ['a'], at: 1 };
+  const sent = C.placesToSend([benchAt(0, 100), benchAt(1, 101), benchAt(2, 102), stripAt(0, 200), stripAt(1, 201), stripAt(2, 202), stripAt(3, 203), plain]);
+  const flows = sent.map((p) => p.flow).sort();
+  assert.deepEqual(flows, ['bench:b0', 'bench:b1', 'bench:b2', `${C.CALC_PREFIX}c2`, `${C.CALC_PREFIX}c3`, 'story'].sort(), flows.join(', '));
+  ok('4: three benches (165 kB) all go out though four younger strips (140 kB) wait — the strips take the youngest two of their own 100 kB');
 }
 
 await rm(workspace, { recursive: true, force: true });

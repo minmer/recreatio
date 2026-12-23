@@ -2141,6 +2141,7 @@ ${t('cogitaDataFormat.question.body.s20Interactive')}
 ${t('cogitaDataFormat.question.body.s21Scene')}
 ${t('cogitaDataFormat.question.body.s18Time')}
 ${t('cogitaDataFormat.question.body.s18Difficulty')}
+${t('cogitaDataFormat.question.body.s22Calculator')}
 ${t('cogitaDataFormat.question.body.s13Code')}
 ${t('cogitaDataFormat.question.body.s14Generate')}
 ${t('cogitaDataFormat.question.body.s15')}
@@ -2282,6 +2283,7 @@ ${t('cogitaDataFormat.course.main.s30Roads')}
 ${t('cogitaDataFormat.course.main.s30PathsFor')}
 ${t('cogitaDataFormat.course.main.s30Graphics')}
 ${t('cogitaDataFormat.course.main.s31Kits')}
+${t('cogitaDataFormat.course.main.s31Bench')}
 ${t('cogitaDataFormat.course.main.s30Units')}
 ${t('cogitaDataFormat.course.main.s31Goals')}
 ${t('cogitaDataFormat.course.main.s32Id')}

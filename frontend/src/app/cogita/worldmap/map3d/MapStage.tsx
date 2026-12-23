@@ -220,7 +220,10 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
   const on2dCamera = useCallback((k: SharedCam) => { cut2d.current = k; userCamera?.(k); }, [userCamera]);
 
   /* -- The diagnostics readout (`?wmdebug=1`) ------------------------------------------------------------------------------- */
-  const [, setTick] = useState(0);
+  const [tick, setTick] = useState(0);
+  /* 2026-12-23 (STORY) — the GL figures are read once per tick: reading them makes the GPU finish its frame, and in a software renderer
+     that stalled every render of the map (e.g. while a story walks). Between two ticks the readout shows the last ones. */
+  const statsAt = useRef<{ readonly tick: number; readonly full: boolean; readonly s: M3Stats | null } | null>(null);
   useEffect(() => {
     if (!debug) return undefined;
     const id = window.setInterval(() => setTick((x) => x + 1), 500);
@@ -229,7 +232,8 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
   const yes = (b: boolean) => t(b ? 'cogitaMap3d.debug.yes' : 'cogitaMap3d.debug.no');
   let readout: ReactNode = null;
   if (debug) {
-    const s: M3Stats | null = full ? m3.current?.stats() ?? null : null;
+    if (statsAt.current === null || statsAt.current.tick !== tick || statsAt.current.full !== full) statsAt.current = { tick, full, s: full ? m3.current?.stats() ?? null : null };
+    const s: M3Stats | null = statsAt.current.s;
     const canvas = typeof document === 'undefined' ? null : document.querySelector<HTMLCanvasElement>('[data-world-canvas]');
     readout = (
       <div className="cg-wm-debug" role="status" data-world-debug={live ? 'gpu' : 'canvas'}>
