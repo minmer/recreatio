@@ -9,7 +9,8 @@
  *                ws:s|<befund>|<ms>|<r|w|p|o>|<eingabe>     eingereicht (r richtig, w falsch, p teils, o ohne Schlüssel)
  *                ws:m|<aufgabe>|<stück>|<ms>|<i|a|w>         eine Frage beantwortet: selbständig / mit Hilfe / falsch
  *                ws:h|<aufgabe>|<n>                          so viele Hinweise der Aufgabe aufgedeckt
- *                ws:x|<schlüssel>|<ms>|<text>                ein eigener Text (das Ergebnis `~deliverable`, Notizen)
+ *                ws:x|<schlüssel>|<ms>|<text>                ein eigener Text (das Ergebnis `~deliverable`, Notizen); `~goal:<frage>`, was
+ *                                                            ein „Prüfen“ auf der Werkbank erreichte: alle Abschriften vereinigt, nie schwächer
  *                ws:d|<aufgabe>                              erledigt — wie `visited`, aber vereinigt (`visited` nimmt beim Zusammenführen
  *                                                            die jüngere Stelle; zwei Geräte ohne Netz verlören sonst eine Aufgabe)
  * </code>
@@ -18,6 +19,7 @@
  */
 
 import { sigText } from '../../pages/motion/scene/numbers';
+import { mergedRecord, type RecordCopy } from '../../pages/motion/bench/verdict';
 import type { FlowPosition } from '../learn';
 import { DELIVERABLE, readFindingValue, type Finding, type FindingValue } from './workspace';
 import { findingReady, resolveNeed, taskAvailability, type Availability } from './workspaceGraph';
@@ -39,6 +41,8 @@ const MARK_OF: Readonly<Record<string, Mark>> = { i: 'independent', a: 'assisted
 /** So lang darf eine Eingabe im Heft sein (wie `AnswerRecord.given`), ein eigener Text (Bericht). */
 export const SUBMIT_MAX = 400;
 export const TEXT_MAX = 4000;
+/** 2026-12-23 (WB-VERDICT-15) — the own texts under which a Check on the bench keeps its record (`workspaceEvidence.ts` `goalKey`). */
+export const GOAL_TEXT = '~goal:';
 
 const clean = (s: string, max: number): string => s.replace(/\r\n?/g, '\n').slice(0, max);
 
@@ -111,6 +115,7 @@ export function readWorkspaceState(position: FlowPosition | undefined): Workspac
   const marks = new Map<string, ItemMarks>();
   const hints = new Map<string, number>();
   const texts = new Map<string, { text: string; at: number }>();
+  const records = new Map<string, RecordCopy[]>();
   const tries = new Map<string, { at: number; mark: Mark }[]>();
   const done = new Set(position?.visited ?? []);
   for (const line of position?.chapters ?? []) {
@@ -138,9 +143,23 @@ export function readWorkspaceState(position: FlowPosition | undefined): Workspac
     } else if (kind === 'x' && parts.length >= 4) {
       const at = Number(parts[2]);
       if (!Number.isFinite(at)) continue;
-      const had = texts.get(parts[1]!);
-      if (had === undefined || had.at <= at) texts.set(parts[1]!, { text: parts.slice(3).join('|'), at });
+      const key = parts[1]!;
+      const text = parts.slice(3).join('|');
+      if (key.startsWith(GOAL_TEXT)) {
+        const copies = records.get(key);
+        if (copies === undefined) records.set(key, [{ text, at }]); else copies.push({ text, at });
+        continue;
+      }
+      const had = texts.get(key);
+      if (had === undefined || had.at <= at) texts.set(key, { text, at });
     }
+  }
+  /* 2026-12-23 (WB-VERDICT-15) — the records of a Check meet here from every device and every Check: merged (`mergedRecord`), never
+     the youngest alone, so a stale device's weaker Check cannot undo what another one reached; a copy that cannot be read never
+     replaces a readable one (none readable: the youngest, which reads as no record). */
+  for (const [key, copies] of records) {
+    const merged = mergedRecord(copies);
+    texts.set(key, merged === null ? copies.reduce((a, b) => (b.at >= a.at ? b : a)) : { text: JSON.stringify(merged.record), at: merged.at });
   }
   for (const [key, list] of tries) {
     const sorted = list.slice().sort((a, b) => a.at - b.at);

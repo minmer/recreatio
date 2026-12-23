@@ -148,6 +148,7 @@
     "seatUnknown": "This place is not among your areas.",
     "noPassword": "Without the password the link cannot be opened.",
     "seatNoKey": "There is no key for this place.",
+    "onlyAdmin": "Only someone who leads the area can open this personal link, send it again, renew or withdraw it.",
     "revokedNoSend": "This person's link is withdrawn — there is nothing to send.",
     "questionRemoved": "question removed",
     "renewAsk": "Issue a new link? The current one will stop working — including the one this person already has.",

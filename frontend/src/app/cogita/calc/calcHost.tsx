@@ -6,7 +6,7 @@
  * <code>
  *   CalcScope     what a host writes: `calculator` of a task, a laboratory, a worksheet, the settings of a base (by LEVEL — the nearest
  *                 wins, `calcRule.ts`), the strip it keeps (`lab:<worksheet>`, `session:<base>`) and where its key sets are found
- *   CalcKeeper    the learner whose progress keeps the strip (without one: this device)
+ *   CalcKeeper    the learner whose progress keeps the strip (without one: this device); the innermost keeper mounted counts
  *   useCalcField  the button "Calculator" beside the field, the field as a drop target, the link to a line, the way kept at checking
  *   CalcButton    the same button without a field of its own (package FRAME: the right end of the task line)
  *   CalcDockSlot  the stage's fixed place for what belongs to the learner (W15): the calculator is drawn there while it exists
@@ -26,7 +26,7 @@ import { CalcIcon, useCalcDragEvents, useCalcHub, useCalcSensors } from './calcB
 import { calcHub, type CalcDropHandler, type CalcFieldReg } from './calcHub';
 import { fmtValue, lineMark, type CalcLang } from './calcModel';
 import { decideCalc, type CalcDecision, type CalcLayer, type CalcLevel, type KeySetLookup } from './calcRule';
-import { deviceCalc, learnerCalc, windowCalc } from './calcStore';
+import { deviceCalc, learnerCalc, shownCalc } from './calcStore';
 import { CalcDock } from './Calculator';
 import './calc.css';
 
@@ -57,9 +57,31 @@ const stripOf = (layers: readonly ScopeLayer[]): string =>
 
 const lookupOf = (layers: readonly ScopeLayer[]): KeySetLookup | undefined => layers.find((l) => l.keySets !== undefined)?.keySets;
 
-/** The learner whose progress keeps the strips inside (without one: this device; `shown` to a class: this window only). */
+/** What a keeper tells the keepers inside it: how many keepers are around them, and whether it shows to others. */
+export interface KeeperAround {
+  readonly depth: number;
+  readonly shown: boolean;
+}
+
+const KeeperContext = createContext<KeeperAround>({ depth: 0, shown: false });
+
+/**
+ * 2026-12-23 (WB-CALC-18/19) — WHICH STORE A KEEPER PUTS IN: the learner's progress; without a learner this device — apart from the
+ * person's own strips when it shows to others (a class, a preview), and so does a learner-less keeper inside one that shows to others
+ * (the FlowPlayer's own keeper inside its `BenchKeeper`). One level deeper than the keeper around it: the innermost counts.
+ */
+export function keeperOf(around: KeeperAround, learner: unknown, shown: boolean): KeeperAround & { readonly kind: 'learner' | 'device' | 'shown' } {
+  const show = shown || (learner === null && around.shown);
+  return { depth: around.depth + 1, shown: show, kind: show ? 'shown' : learner === null ? 'device' : 'learner' };
+}
+
+/** The learner whose progress keeps the strips inside (without one: this device; `shown` to others: this device, apart from the own strips). */
 export function CalcKeeper({ learner, who, shown = false, children }: { learner: Learner | null; who: string; shown?: boolean; children: ReactNode }) {
-  useEffect(() => calcHub.useStore(shown ? windowCalc() : learner === null ? deviceCalc(who) : learnerCalc(learner, who)), [learner, who, shown]);
+  const around = useContext(KeeperContext);
+  const k = keeperOf(around, learner, shown);
+  const inside = useMemo<KeeperAround>(() => ({ depth: k.depth, shown: k.shown }), [k.depth, k.shown]);
+  useEffect(() => calcHub.useStore(k.kind === 'shown' ? shownCalc(who) : k.kind === 'device' || learner === null ? deviceCalc(who) : learnerCalc(learner, who), k.depth),
+    [learner, who, k.kind, k.depth]);
   useEffect(() => {
     const out = () => calcHub.flush();
     const hidden = () => { if (document.visibilityState === 'hidden') out(); };
@@ -67,7 +89,7 @@ export function CalcKeeper({ learner, who, shown = false, children }: { learner:
     document.addEventListener('visibilitychange', hidden);
     return () => { window.removeEventListener('pagehide', out); document.removeEventListener('visibilitychange', hidden); };
   }, []);
-  return <>{children}</>;
+  return <KeeperContext.Provider value={inside}>{children}</KeeperContext.Provider>;
 }
 
 /* -- the dock: drawn once ------------------------------------------------------------------------------------------------------- */

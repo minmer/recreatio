@@ -113,6 +113,7 @@ html[data-calc-open] body { padding-bottom: var(--calc-dock-h, 0); }
 .calc-placeholder { color: var(--wk-muted); font-size: var(--wk-text-sm); }
 .calc-preview { margin-left: auto; color: var(--wk-muted); }
 /* the one sentence (a refused circle) stays in sight at the foot of the paper, however it is scrolled */
+.calc-newer { margin: 0 0 var(--wk-space-1); padding: var(--wk-space-1) var(--wk-space-2); border-left: 3px solid var(--wk-warn); background: var(--wk-warn-soft); color: var(--wk-ink); font-size: var(--wk-text-sm); }
 .calc-say { position: sticky; bottom: 0; margin: var(--wk-space-1) 0 0; padding: var(--wk-space-1) var(--wk-space-2); background: var(--wk-surface); border-top: 1px solid var(--wk-line); color: var(--wk-warn); font-size: var(--wk-text-sm); }
 
 /* lit targets while a result is dragged */

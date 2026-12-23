@@ -2,7 +2,7 @@
   "format": "recreatio.cogita.course",
   "version": 1,
   "name": "Obwód na stole (świat testowy)",
-  "description": "Synthetic, neutral world of the story-in-the-map drive (scripts/world-stage-drive.mjs part C.6, scripts/app-world-story-check.mjs): four towers in a row (Voltage, Current, Resistor, Capacitor — Capacitor with two slides), a path to every tower, a story with a person (three scenes and one question, the last scene at a ruined laboratory on her way) and the laboratory itself. Nothing of a real world.",
+  "description": "Synthetic, neutral world of the story-in-the-map drive (scripts/world-stage-drive.mjs part C.6, scripts/app-world-story-check.mjs): four towers in a row (Voltage, Current, Resistor, Capacitor — Capacitor with two slides), a path to every tower, a story with a person (three scenes and one question, the last scene at a ruined laboratory on her way) and the laboratory itself: a bench task (the shipped kit electronics: close the circuit, the capacitor charges) and a plain question. Nothing of a real world.",
   "kinds": [
     { "ref": "@wst/k/topic", "name": "Temat", "label": "{nazwa}", "fields": [
       { "key": "nazwa", "label": "Nazwa", "type": "line" },
@@ -49,7 +49,7 @@
     { "ref": "@wst/q/resistor", "kinds": ["question"], "data": { "form": "one", "prompt": "What does a resistor do?", "options": ["Holds the current back", "Makes new charge", "Stores light"], "correct": [0], "explain": ["@wst/s/resistor"], "about": ["@wst/t/resistor"], "core": true } },
     { "ref": "@wst/q/capacitor", "kinds": ["question"], "data": { "form": "one", "prompt": "What is a capacitor made of?", "options": ["Two plates with a gap", "One long wire", "A small lamp"], "correct": [0], "explain": ["@wst/s/capacitor-1"], "about": ["@wst/t/capacitor"], "group": "wst/capacitor", "core": true } },
     { "ref": "@wst/q/n-current", "kinds": ["question"], "data": { "form": "one", "prompt": "Mia: \"What flows through the wire?\"", "options": ["Charge", "Air", "Light"], "correct": [0], "feedback": ["Yes — charge.", "Air stays outside the wire.", "Light is not what flows here."], "about": ["@wst/t/current"], "group": "wst/current", "scope": "narrative", "owner": "@wst/ep" } },
-    { "ref": "@wst/q/ws-plates", "kinds": ["question"], "data": { "form": "one", "prompt": "How many plates does the capacitor need?", "options": ["Two", "One", "Five"], "correct": [0], "group": "wst/capacitor", "scope": "worksheet", "owner": "@wst/lab" } },
+    { "ref": "@wst/q/ws-circuit", "kinds": ["question"], "data": { "form": "interactive", "prompt": "Close the circuit so the capacitor charges.", "drawing": { "size": [360, 240], "alt": "A battery, a resistor and a capacitor on the bench", "elements": [{ "type": "world" }], "world": { "kits": ["electronics"], "things": [{ "id": "bat", "kind": "battery", "x": 50, "y": 120, "turn": 270, "lock": true, "connect": true }, { "id": "r1", "kind": "resistor", "x": 180, "y": 50, "set": { "R": 10000 }, "lock": true }, { "id": "c1", "kind": "capacitor", "x": 300, "y": 120, "turn": 90, "set": { "C": 100 }, "lock": true, "connect": true }, { "id": "w1", "kind": "wire", "a": "bat.plus", "b": "r1.a" }, { "id": "w2", "kind": "wire", "a": "r1.b", "b": "c1.plus" }] } }, "sceneTask": { "kind": "build", "run": 3, "goal": "max(c1.uc) > 2", "solved": { "connect": [{ "kind": "wire", "a": "c1.minus", "b": "bat.minus" }] } }, "scope": "worksheet", "owner": "@wst/lab" } },
     { "ref": "@wst/q/ws-fill", "kinds": ["question"], "data": { "form": "one", "prompt": "What gathers on the plates?", "options": ["Charge", "Dust", "Water"], "correct": [0], "group": "wst/capacitor", "scope": "worksheet", "owner": "@wst/lab" } }
   ],
   "flows": [
@@ -126,7 +126,7 @@
     { "ref": "@wst/lab", "name": "The old workshop", "subject": "fizyka", "story": "A ruined workshop by the road; it can be built again, task by task.",
       "phases": [
         { "id": "p1", "name": "Rebuild", "purpose": "core", "tasks": [
-          { "id": "t1", "title": "Two plates", "text": "Set two plates facing each other.", "towers": ["@wst/t/resistor", "@wst/t/capacitor"], "groups": ["wst/capacitor"], "steps": [], "final": "@wst/q/ws-plates" },
+          { "id": "t1", "title": "Close the circuit", "text": "One wire is missing between the capacitor and the battery.", "towers": ["@wst/t/resistor", "@wst/t/capacitor"], "groups": ["wst/capacitor"], "steps": [], "final": "@wst/q/ws-circuit" },
           { "id": "t2", "title": "Fill it up", "text": "Let the charge gather on the plates.", "towers": ["@wst/t/capacitor"], "groups": ["wst/capacitor"], "steps": [], "final": "@wst/q/ws-fill" }
         ] }
       ] }

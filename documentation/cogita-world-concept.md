@@ -169,3 +169,7 @@ that fall, storming or a flag that flies, this amendment holds.)*
   as before by the question groups of their tasks; stored data stays readable (`via: "fortress:…"` is still read as the laboratory's
   answers). Only the picture and the words change. B8's "storming directly is always possible" now reads: **going in is always
   possible**; a tower that is still missing makes the path to the building overgrown, and the panel says what would help.
+- **2026-12-23 (owner): it stands, rises and measures like a tower.** Its place follows its `needs` as a tower's with the same
+  prerequisites would (in the region where most of them stand, after them and as near as towers stand; without `needs` like a tower
+  without prerequisites), its ground rises as such a tower's field, it is about a tower's size, and roads lead to it from the towers it
+  needs. It has no ground of its own: the stones and the house stand on the map's grass, with only a soft shadow under them.

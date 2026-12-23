@@ -701,7 +701,16 @@ function readView(raw: unknown): CalcLineView | null {
   };
 }
 
-/** A strip as stored — tolerant: what cannot be read is left out; `null` when it is no strip at all. */
+/**
+ * 2026-12-23 — a strip kept in a LATER format than this app reads (a newer app wrote it, `v` > 1): `readStrip` cannot read it, and
+ * nothing here ever writes over it (`CalcStore.newer`) — the calculator says so and keeps what is written now in this window only.
+ */
+export const stripIsNewer = (raw: unknown): boolean => isObj(raw) && typeof raw.v === 'number' && raw.v > 1;
+
+/** Two lines with the same tokens (the same line, read again from another copy). */
+export const sameToks = (a: readonly CalcTok[], b: readonly CalcTok[]): boolean => a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
+
+/** A strip as stored — tolerant: what cannot be read is left out; `null` when it is no strip at all (or one of a later format). */
 export function readStrip(raw: unknown): CalcStrip | null {
   if (!isObj(raw) || raw.v !== 1 || !Array.isArray(raw.lines)) return null;
   const seen = new Set<string>();
@@ -734,7 +743,8 @@ const WAYS_MAX = 40;
 
 /**
  * A strip made small enough to keep: the oldest ways first, then the oldest lines (where they are used, their value stays as a
- * plain number), and the names of questions no line names any more.
+ * plain number), and the names of questions no line names any more. Silently — the screen keeps the whole strip until it is read
+ * again (WB-CALC-22).
  */
 export function fitStrip(strip: CalcStrip, max = STRIP_MAX): CalcStrip {
   let s = strip;

@@ -21,7 +21,7 @@ import { appLang, tIn } from '../../../../core/i18n';
 import { compile, isExprError, makeRecord, toNum, type Env, type KitFunction, type Val } from '../../expr';
 import type { Drawing } from '../../drawing';
 import { Program } from '../../liveRun';
-import { readShot, type Thing, type WorldShot } from '../../liveThings';
+import { readShot, type Thing, type ThingShot, type WorldShot } from '../../liveThings';
 import { LiveDrawing, type SceneObjectHost } from '../../LiveDrawing';
 import { stateOf } from '../../scene/draw';
 import { measurablesOf, partName, quantityOf } from '../../scene/inspect';
@@ -717,15 +717,45 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
 
   /* -- stored state ---------------------------------------------------------------------------------------------------------- */
 
+  /*
+   * WHAT IS STORED BUT CANNOT BE SHOWN (WB-SCENE-16) — a thing of a kind today's kits do not have, a connection whose end is such a
+   * thing, more than the world takes, a value its kind no longer knows, and the groups, notes and name cards of those: kept as they
+   * came and written back with every snapshot, so that a kit that knows them again shows them. Nothing the learner made is lost
+   * because a kit changed.
+   */
+  let unshown: { things: ThingShot[]; props: Map<string, { readonly thing: Thing; readonly values: Readonly<Record<string, number>> }>; members: PartMember[]; notes: Map<string, string>; cards: Map<string, string> } =
+    { things: [], props: new Map(), members: [], notes: new Map(), cards: new Map() };
+
   const snapshot = (): SceneSnapshot => {
     const shot = ownWorld ?? program.worldSnapshot() ?? { things: [] };
     const here = new Set(world.ordered().map((t) => t.id));
     const kept = members.filter((m) => here.has(m.part));
+    /* a kept thing whose id a new thing took meanwhile goes back under a free one (only a connection can meet that: ids are per kind) */
+    const taken = new Set([...here, ...shot.things.map((t) => t.id)]);
+    for (const [i, t] of unshown.things.entries()) {
+      if (!taken.has(t.id)) { taken.add(t.id); continue; }
+      let n = 2;
+      while (taken.has(`${t.id}~${n}`)) n += 1;
+      const id = `${t.id}~${n}`;
+      taken.add(id);
+      const note = unshown.notes.get(t.id);
+      if (note !== undefined) { unshown.notes.delete(t.id); unshown.notes.set(id, note); }
+      unshown.members = unshown.members.map((m) => (m.part === t.id ? { ...m, part: id } : m));
+      unshown.things[i] = { ...t, id };
+    }
+    const things = unshown.props.size === 0 ? shot.things : shot.things.map((t) => {
+      const extra = unshown.props.get(t.id);
+      return extra === undefined || world.get(t.id) !== extra.thing ? t : { ...t, props: { ...Object.fromEntries(Object.entries(extra.values).filter(([k]) => !(k in t.props))), ...t.props } };
+    });
+    const allMembers = [...kept.map((m) => ({ ...m })), ...unshown.members.filter((m) => !here.has(m.part))];
+    const allNotes = { ...Object.fromEntries([...unshown.notes].filter(([k]) => !here.has(k))), ...Object.fromEntries(notes) };
+    const allCards = { ...Object.fromEntries([...unshown.cards].filter(([slot]) => !scene.cards.has(slot))), ...Object.fromEntries(scene.cards) };
     return {
       ...shot,
-      ...(kept.length === 0 ? {} : { members: kept.map((m) => ({ ...m })) }),
-      ...(notes.size === 0 ? {} : { notes: Object.fromEntries(notes) }),
-      ...(scene.cards.size === 0 ? {} : { cards: Object.fromEntries(scene.cards) })
+      things: [...things, ...unshown.things],
+      ...(allMembers.length === 0 ? {} : { members: allMembers }),
+      ...(Object.keys(allNotes).length === 0 ? {} : { notes: allNotes }),
+      ...(Object.keys(allCards).length === 0 ? {} : { cards: allCards })
     };
   };
 
@@ -735,24 +765,46 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     ownWorld = null;
     const raw = typeof state === 'object' && state !== null && !Array.isArray(state) && typeof (state as { sign?: unknown }).sign === 'string' && typeof (state as { shot?: unknown }).shot === 'object'
       ? (state as { shot: unknown }).shot : state;
-    const shot = readShot(raw) ?? world.initialShot();
+    const read = readShot(raw);
+    /* "nothing stored" is not "stored empty": a scene the learner emptied stays empty (on load, on undo, after a tool that failed) */
+    const listed = Array.isArray(raw) ? raw : typeof raw === 'object' && raw !== null && Array.isArray((raw as { things?: unknown }).things) ? (raw as { things: unknown[] }).things : null;
+    const shot = read ?? (listed !== null && listed.length === 0 ? { things: [] } : world.initialShot());
     shop.load(shot);
     const r = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
     const here = new Set(world.ordered().map((t) => t.id));
-    members = (Array.isArray(r.members) ? r.members : []).slice(0, 400).flatMap((m): PartMember[] => {
-      if (typeof m !== 'object' || m === null) return [];
+    /* what was stored and cannot be shown now is kept as it came (WB-SCENE-16) */
+    const extra = new Map<string, { readonly thing: Thing; readonly values: Readonly<Record<string, number>> }>();
+    for (const t of read?.things ?? []) {
+      const now = here.has(t.id) ? world.get(t.id) : undefined;
+      if (now === undefined || now.kind.spec.name !== t.kind) continue;
+      const own = Object.fromEntries(Object.entries(t.props).filter(([k]) => !now.kind.props.has(k)));
+      if (Object.keys(own).length > 0) extra.set(t.id, { thing: now, values: own });
+    }
+    const away = new Set<string>();
+    unshown = { things: (read?.things ?? []).filter((t) => { if (here.has(t.id) || away.has(t.id)) return false; away.add(t.id); return true; }), props: extra, members: [], notes: new Map(), cards: new Map() };
+    members = [];
+    for (const m of (Array.isArray(r.members) ? r.members : []).slice(0, 400)) {
+      if (typeof m !== 'object' || m === null) continue;
       const o = m as Record<string, unknown>;
       const group = str(o.group).slice(0, 64);
       const part = str(o.part).slice(0, 32);
-      if (group === '' || !here.has(part)) return [];
+      if (group === '' || part === '') continue;
       const fields = typeof o.fields === 'object' && o.fields !== null && !Array.isArray(o.fields)
         ? Object.fromEntries(Object.entries(o.fields as Record<string, unknown>).slice(0, 12).filter((e): e is [string, string] => typeof e[1] === 'string').map(([k, v]) => [k.slice(0, 32), v.slice(0, 200)])) : null;
-      return [{ group, part, ...(fields === null || Object.keys(fields).length === 0 ? {} : { fields }) }];
-    });
+      const one: PartMember = { group, part, ...(fields === null || Object.keys(fields).length === 0 ? {} : { fields }) };
+      if (here.has(part)) members.push(one);
+      else if (away.has(part)) unshown.members.push(one);
+    }
     notes.clear();
-    if (typeof r.notes === 'object' && r.notes !== null && !Array.isArray(r.notes)) for (const [k, v] of Object.entries(r.notes as Record<string, unknown>).slice(0, 200)) if (typeof v === 'string' && here.has(k)) notes.set(k, v.slice(0, 400));
+    if (typeof r.notes === 'object' && r.notes !== null && !Array.isArray(r.notes)) for (const [k, v] of Object.entries(r.notes as Record<string, unknown>).slice(0, 200)) {
+      if (typeof v !== 'string') continue;
+      if (here.has(k)) notes.set(k, v.slice(0, 400));
+      else if (away.has(k)) unshown.notes.set(k, v.slice(0, 400));
+    }
     scene.cards.clear();
-    if (typeof r.cards === 'object' && r.cards !== null && !Array.isArray(r.cards)) for (const [slot, card] of Object.entries(r.cards as Record<string, unknown>)) if (typeof card === 'string') placeCard(program, card, slot);
+    if (typeof r.cards === 'object' && r.cards !== null && !Array.isArray(r.cards)) for (const [slot, card] of Object.entries(r.cards as Record<string, unknown>).slice(0, 200)) {
+      if (typeof card === 'string' && !placeCard(program, card, slot)) unshown.cards.set(slot.slice(0, 64), card.slice(0, 64));
+    }
     program.touch('#cards');
     program.settle();
   };

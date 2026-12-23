@@ -38,6 +38,8 @@ import { ManagedBy } from '../communities/ManagedBy';
 const AiAccessPanel = later(() => import('../aiAccess/AiAccessPanel').then((m) => m.AiAccessPanel));
 /* 0133 — der ganze Bereich als JSON (für eine KI): auch für einen Bereich, der noch keinen Rodzaj hat. */
 const AreaJsonPanel = later(() => import('./AreaJsonPanel').then((m) => m.AreaJsonPanel));
+/* 2026-12-23 — Phase 0, P0.3: die Schlüssel der persönlichen Links (Annahme, Plätze sichern, alte Links) — nur admin. */
+const SeatSecurePanel = later(() => import('../seats/SeatSecurePanel').then((m) => m.SeatSecurePanel));
 
 /** 2026-10-22 — bis wann eine Mitgliedschaft gilt; erneuert wird von selbst, ein Jahr vorher. */
 function Until({ iso }: { iso: string | null }) {
@@ -329,6 +331,8 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
             <h2 className="wk-h2" id="area-chat-h">{t('areas.page.chat')}</h2>
             <p className="wk-lede"><AreaChat area={area} ring={ring} busy={busy} onAct={onAct} /></p>
           </section>
+
+          {area.personal !== true && area.myLevel === 'admin' && ring !== null && <SeatSecurePanel area={area} ring={ring} />}
 
           <details className="wk-fold">
             <summary>{t('areas.page.keys')}</summary>

@@ -271,4 +271,17 @@ WHERE e.key_public IS NOT NULL
 GROUP BY r.field
 ORDER BY r.field;
 
+/* -- 9. Persons held directly by two or more accounts (A9): no longer "own" for any of them. Releasing, forgetting
+   or withdrawing their data now needs the signature of whoever leads the person (Person.OwnPersonAsync). --------- */
+SELECT N'9. persons held by two or more accounts' AS section,
+       COUNT(*) AS persons,
+       ISNULL(SUM(x.accounts), 0) AS holding_accounts
+FROM (SELECT e.to_role_id, COUNT(DISTINCT o.id) AS accounts
+        FROM app.role_edge e
+        JOIN app.account o ON o.person_role_id = e.from_role_id
+        JOIN app.role r ON r.id = e.to_role_id AND r.kind = N'person' AND r.revoked_at IS NULL
+       WHERE e.edge_kind = N'holds' AND e.revoked_at IS NULL AND (e.expires_at IS NULL OR e.expires_at > @now)
+       GROUP BY e.to_role_id
+      HAVING COUNT(DISTINCT o.id) > 1) x;
+
 DROP TABLE #held;

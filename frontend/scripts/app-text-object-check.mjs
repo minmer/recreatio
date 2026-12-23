@@ -390,6 +390,16 @@ try {
     assert.deepEqual(again[0].snapshot(), built);
     /* one object alone keeps its own run */
     assert.deepEqual(o2.snapshot(), JSON.parse(JSON.stringify(r2.state())));
+    /* leaving: an object takes out only its own place in the family — made again under the same ids, the new ones keep theirs */
+    const r6 = new m.TextRun(m.readTextWorld(authored));
+    const old6 = m.textObjects(r6, { prefix: 'd' });
+    old6[0].load(built);
+    const new6 = m.textObjects(r6, { prefix: 'd' });
+    for (const o of old6) o.dispose();
+    assert.deepEqual(new6.map((o) => o.snapshot()), [built, { keptBy: 'd:lk' }, { keptBy: 'd:lk' }], 'objects of an earlier making, gone, take nothing with them');
+    assert.ok(new6[0].members().length === 2 && new6[0].links().length === 1, 'the new first still hands its pieces and links');
+    new6[0].dispose();
+    assert.deepEqual(new6.slice(1).map((o) => o.snapshot()), [built, { keptBy: 'd:iz' }], 'the first gone: the next keeps the run, still once');
     ok('stored states: an old text-lab bench keeps everything; junk gives the start; an empty state stays empty; a family stores the run once');
   }
   {

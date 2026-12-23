@@ -70,6 +70,7 @@
     "gone": "Deinen Platz gibt es nicht — der Link wurde vielleicht zurückgezogen, durch einen neuen ersetzt oder ist abgelaufen. Wenn du einen neuen Link bekommen hast (z. B. per SMS), öffne ihn.",
     "locked": "Der Schlüssel aus dem Link passt nicht zu diesem Platz. Prüfe, ob der Link beim Kopieren abgeschnitten wurde.",
     "replaced": "<b>Gespeichert. Dein Link ist jetzt neu</b> — der vorige funktioniert nicht mehr, falls er an eine falsche Nummer ging. Auf diesem Gerät musst du nichts tun; auf anderen öffne den neuen Link.",
+    "renewed": "<b>Dein Link ist jetzt neu</b> — der vorige funktioniert nicht mehr, damit niemand, der ihn früher gesehen hat, ihn benutzen kann. Auf diesem Gerät musst du nichts tun; auf anderen öffne den neuen Link.",
     "worksUntil": "Der Link gilt bis {date}."
   },
   "zone": {
@@ -120,6 +121,46 @@
   "entryN": "Anmeldung {n}",
   "extension": "Ergänzung",
   "openFailed": "Konnte nicht geöffnet werden.",
+  "secure": {
+    "title": "Schlüssel der persönlichen Links",
+    "lead": "Persönliche Links lagen unter dem Schlüssel des Bereichs — jeder, der den Bereich liest, konnte sie öffnen. Neue liegen unter dem Annahmeschlüssel des Bereichs, den nur hat, wer den Bereich leitet. Hier bekommen die bestehenden Links diesen Schlüssel dazu, und es wird geprüft, dass beide dasselbe öffnen — der alte bleibt, bis diese Prüfung gleich ist.",
+    "noIntake": "Dieser Bereich hat noch keinen Annahmeschlüssel. Bis dahin liegen auch neue persönliche Links noch unter dem Schlüssel des Bereichs.",
+    "noLeadingRole": "Um ihn anzulegen, brauchst du eine Rolle, die diesen Bereich leitet (nicht dein Konto selbst).",
+    "createAs": "Versiegelt für",
+    "createIntake": "Annahmeschlüssel anlegen",
+    "creating": "Der Schlüssel entsteht — ein paar Sekunden…",
+    "intakeClosed": "Dein Browser kann den Annahmeschlüssel dieses Bereichs nicht öffnen. Bitte jemanden, der den Bereich leitet, ihn mit einer deiner Rollen zu teilen.",
+    "intakeHeld": "Der Annahmeschlüssel öffnet sich für: {roles}",
+    "intakeUnequal": "Die letzte Prüfung eines geteilten Annahmeschlüssels fand einen Unterschied. Nichts wurde geändert; der ursprüngliche Schlüssel gilt weiter.",
+    "share": "Annahmeschlüssel mit {role} teilen",
+    "sharing": "Wird geteilt…",
+    "shared": "Geteilt — der neue Umschlag öffnet denselben Schlüssel.",
+    "sharedUnequal": "Geteilt, aber der neue Umschlag öffnet nicht denselben Schlüssel. Nichts wurde geändert; der ursprüngliche Schlüssel gilt weiter.",
+    "nothingToSecure": "Hier muss kein persönlicher Link gesichert werden.",
+    "allSecured": "Alle persönlichen Links sind gesichert.",
+    "secured": {
+      "one": "{secured} von {count} Link gesichert",
+      "other": "{secured} von {count} Links gesichert"
+    },
+    "start": "Links sichern",
+    "continue": "Weiter",
+    "running": "Wird gesichert… {done} von {count}",
+    "done": "Fertig: {filled} geschrieben, {compared} geprüft.",
+    "problemsTitle": "Nicht gesichert",
+    "problemsHint": "Hier wurde nichts geändert — der alte Schlüssel bleibt. Wer ältere Schlüssel des Bereichs hat, kann sie vielleicht öffnen.",
+    "note": {
+      "area": "der Schlüssel des Bereichs öffnet ihn hier nicht",
+      "intake": "der Annahmeschlüssel öffnet ihn nicht",
+      "differ": "die beiden Schlüssel sind verschieden",
+      "write": "der Dienst hat ihn nicht angenommen"
+    },
+    "staleTitle": "Links, die seit 30 Tagen nicht erneuert wurden",
+    "staleHint": "Diese Links waren unter dem Schlüssel des Bereichs lesbar. Der Browser der Person macht beim nächsten Besuch selbst einen neuen; du kannst auch aus der Personenliste des Formulars einen neuen Link schicken.",
+    "staleSince": "unverändert seit {date}",
+    "unnamed": "Person ohne lesbaren Namen",
+    "unnamedRole": "Rolle ohne lesbaren Namen",
+    "failed": "Das hat nicht geklappt."
+  },
   "newMessages": {
     "one": "{count} neue Nachricht",
     "other": "{count} neue Nachrichten"

@@ -92,6 +92,7 @@ import { isSlideEntity, slideQuestionIds } from './slideLib';
 import { slideWords } from './slideWords';
 import { Loading } from '../ui/Loading';
 import { TexText } from '../ui/tex/Tex';
+import { InFullFrame } from '../ui/stage/inStage';
 import { episodeBindingsOf, episodesOfFlow, type StoryPlay } from './story/storyCore';
 import { useStepsAhead } from './ahead';
 import { StoryRestart, resetStoryPosition } from './story/StoryRestart';
@@ -426,6 +427,8 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   */
   const [crossRun, setCrossRun] = useState<{ readonly world: CogitaLibrary; readonly name: string; readonly flowId: string; readonly step: string } | null>(null);
   const crossTrail = useContext(CrossCrumbs);
+  /* 2026-12-23 (STORY, W4) — inside a place of the stage (or another whole screen) its header is THE header: see `head`. */
+  const framed = useContext(InFullFrame);
   const flowFacts = (ref: string): FlowFacts | undefined => {
     const target = flowOf(ref);
     if (target === undefined) return undefined;
@@ -1792,10 +1795,16 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
     return { label: W.progressOf(count.done, count.total), share: count.total === 0 ? 0 : count.done / count.total, review: false };
   })();
   const slideData = (() => { const raw = typeof current.config.of === 'string' ? current.config.of : ''; const id = raw === '' ? null : content.resolve?.(raw) ?? raw; return id === null || cg === null ? null : cg.lib.entity(id)?.data ?? null; })();
+  /*
+    2026-12-23 (STORY, W4 "one header for all") — in a place of the stage the place's header already says where he is and leads back:
+    the player's own "‹" (unless it leads back out of a detour inside the story) and the crumbs that only repeat the story and the slide's
+    own title stay away; in a story its walked share stands in the dock row, so the second count goes too (a review part keeps its own).
+  */
+  const quietHead = (crumbs: readonly StoryCrumb[]): readonly StoryCrumb[] => (framed && crumbs.length <= 2 && crumbs.every((c) => c.run === undefined) ? [] : crumbs);
   const head = (crumbs: readonly StoryCrumb[], live = false) => (
     <>
-      <StoryHead W={W} back={backTarget} crumbs={crumbs} menu={menu} tools={<>{live && storyStage.bar}<ReadingMenu text={textSize} extras={live ? storyStage.extras : null} /></>}
-        {...(pathNow.total > 0 || progress.review ? { progress } : {})} />
+      <StoryHead W={W} back={framed && !inDetour ? null : backTarget} crumbs={quietHead(crumbs)} menu={menu} tools={<>{live && storyStage.bar}<ReadingMenu text={textSize} extras={live ? storyStage.extras : null} /></>}
+        {...((pathNow.total > 0 && !(framed && story !== undefined)) || progress.review ? { progress } : {})} />
       {mediaOpen && mediaHere !== null && cg !== null && (
         <Modal title={t('cogitaStory.handMedia.menu')} onClose={() => setMediaOpen(false)}>
           <StepMediaSheet key={`${running.id}:${current.id}`} lib={cg.lib} flowId={running.id} step={current} slide={slideData}

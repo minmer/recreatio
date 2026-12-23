@@ -6,8 +6,9 @@
  *
  * 2026-12-23 — TYPING GOES THROUGH THE BENCH: what the learner types stands in the editor at once (`type`, `text`), and becomes the
  * object's code — its stored state — by `commit`: the view does it through the bench (`onDirect`: ONE entry of undo, saved by the
- * bench) after a pause in typing, when the field is left, when the page is hidden and when the view goes (`typingOn`). Every step the
- * object performs commits first, so a run runs what stands in the editor.
+ * bench) after a pause in typing, when the field is left, a tap lands elsewhere, the page is hidden and the view goes
+ * (`program/typing.ts`). A run runs what stands in the editor; the steps never commit (a tool undone as a whole would take the typing
+ * with it), and loading the same state again keeps what is being typed.
  */
 
 import { t as tr } from '../../../../core/i18n';
@@ -57,7 +58,7 @@ export interface PythonBenchObject extends BenchObject {
   type(code: string): void;
   /** Is something typed that is not yet the object's code? */
   pending(): boolean;
-  /** What was typed becomes the object's code (true: the code changed). On a bench only through `onDirect` (`typingOn`). */
+  /** What was typed becomes the object's code (true: the code changed). On a bench only through `onDirect` (`program/typing.ts`). */
   commit(): boolean;
   /** The cases as goal lines (the same language as the bench's goals: `case("example-1")`, `hidden()`). */
   goalLines(): readonly ProgramGoal[];

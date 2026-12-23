@@ -17,7 +17,10 @@
  *   7. (WB-PROGRAM-7) goal lines over time on a program object are taken from its own run, never from the values at the end;
  *   8. a scene object computes its lines itself (`line(when)`, compiled before it runs: period, max, happened; its group functions);
  *   9. the calculator's own lines (`calcLinesOf`) computed again by the calculator (`calcLinesWith`): a consequential error, also in an
- *      answer that keeps the strip; a wrong last step is no consequential error.
+ *      answer that keeps the strip; a wrong last step is no consequential error;
+ *  10. V9 in the worksheet's own check (`workspaceGraph.ts`);
+ *  11. (WB-VERDICT-15) where records of a Check meet: all copies merged on reading (two devices, either order, the same moment), an
+ *      unreadable copy never replaces a readable one, a long record shortened before it is written (never cut inside its JSON).
  *
  *   node scripts/app-goal-verdict-check.mjs
  */
@@ -48,7 +51,8 @@ export { checkInteractive, interactiveSpec } from '${app}cogita/interactive';
 export { readCondition, conditionJson, readWorkspace } from '${app}cogita/workspace/workspace';
 export { evaluateCriteria, goalHolds, goalEvent, goalRecord, keptRecord } from '${app}cogita/workspace/workspaceEvidence';
 export { validateWorkspace, EVIDENCE_CODES } from '${app}cogita/workspace/workspaceGraph';
-export { readWorkspaceState } from '${app}cogita/workspace/workspaceState';
+export { readWorkspaceState, textEvent, TEXT_MAX, GOAL_TEXT } from '${app}cogita/workspace/workspaceState';
+export { mergePosition } from '${app}cogita/learn';
 export { makeProgramObject } from '${app}pages/motion/bench/objects/programObject';
 export { runProgram } from '${app}pages/motion/program/programRun';
 export { sceneObject } from '${app}pages/motion/bench/objects/sceneObject';
@@ -564,6 +568,84 @@ try {
     assert.deepEqual(codes([{ name: 'stray', line: 'x' }, { name: 'zero', goal: q, points: 0 }]), ['workspace.criterionInvalid@t-g:stray,zero']);
   }
   ok('V9 the worksheet check: bench goals of the part\'s questions are valid criteria ({goal}, {goal,line}, {goal,points}, verdict close); an unknown goal question is unknown; line or points without goal, or points 0, are invalid');
+
+  /* 11. WB-VERDICT-15 — where records of a Check meet (learner data): every copy is merged where the place is read, whichever device
+         wrote it and whichever came first; an unreadable copy never replaces a readable one; a record too long for an own text is made
+         shorter before it is written, never cut inside its JSON. */
+  {
+    const Q = '@x/q';
+    const place = (chapters, at) => ({ flow: 'worksheet:ws', step: 't1', visited: ['t1'], at, chapters });
+    const textOf = (event) => event.split('|').slice(3).join('|');
+    /* device A checks the full answer; device B never saw that Check (stale) and checks a half answer later */
+    const a = place([m.goalEvent(Q, exact, 1000)], 1000);
+    const b = place([m.goalEvent(Q, half, 2000, m.readWorkspaceState(undefined))], 2000);
+    const bAlone = m.goalRecord(m.readWorkspaceState(b), Q);
+    assert.deepEqual([bAlone.lines.miller === 'right', bAlone.done], [false, false], 'B\'s own Check is the weaker one');
+    const ab = m.readWorkspaceState(m.mergePosition(a, b));
+    const ba = m.readWorkspaceState(m.mergePosition(b, a));
+    const rec = m.goalRecord(ab, Q);
+    assert.deepEqual([rec.lines.miller, rec.points, rec.done, m.evaluateCriteria(plan, ab, 't1').passed], ['right', 7, true, true], JSON.stringify(rec));
+    assert.deepEqual(m.goalRecord(ba, Q), rec, 'the same record whichever place came first');
+    /* two copies written at the same moment: the same record in either order */
+    const tieA = m.goalEvent(Q, exact, 1000);
+    const tieB = m.goalEvent(Q, half, 1000);
+    assert.deepEqual(m.goalRecord(m.readWorkspaceState(place([tieA, tieB], 1000)), Q), m.goalRecord(m.readWorkspaceState(place([tieB, tieA], 1000)), Q));
+    /* B, now with A's copy, checks again: the copy it writes keeps what A reached by itself */
+    const again = m.V.readVerdictRecord(textOf(m.goalEvent(Q, half, 3000, ab)));
+    assert.deepEqual([again.lines.miller, again.points, again.done], ['right', 7, true]);
+    /* an unreadable copy (a record cut inside, as before 2026-12-23), even the youngest, never replaces a readable one; alone it is no record */
+    const broken = `ws:x|${m.GOAL_TEXT}${Q}|5000|{"lines":{"miller":"ri`;
+    assert.deepEqual(m.goalRecord(m.readWorkspaceState(place([...a.chapters, broken], 5000)), Q), m.goalRecord(m.readWorkspaceState(a), Q));
+    assert.equal(m.goalRecord(m.readWorkspaceState(place([broken], 5000)), Q), null);
+    /* any other own text: the youngest, as before */
+    const notes = (list) => m.readWorkspaceState(place(list, 2000)).texts.get('~deliverable').text;
+    const first = m.textEvent('~deliverable', 1000, 'first');
+    const second = m.textEvent('~deliverable', 2000, 'second');
+    assert.deepEqual([notes([first, second]), notes([second, first])], ['second', 'second']);
+
+    /* too long: what no criterion reads goes first (lines neither right nor close), then the state, then close lines, last right lines —
+       each from the end; the result always fits and always reads */
+    const lines = {};
+    for (let i = 0; i < 40; i += 1) lines[`right-${i}`] = 'right';
+    for (let i = 0; i < 40; i += 1) lines[`close-${i}`] = 'close';
+    for (let i = 0; i < 40; i += 1) lines[`other-${i}`] = i % 2 === 0 ? 'wrong' : 'notYet';
+    const big = { lines, points: 12.5, of: 80, bonus: 1, done: false, state: 'abcdef12' };
+    const full = JSON.stringify(big);
+    const kinds = (text) => {
+      assert.doesNotThrow(() => JSON.parse(text), text.slice(-40));
+      const r = m.V.readVerdictRecord(text);
+      const n = (v) => Object.values(r.lines).filter((x) => (v === 'other' ? x !== 'right' && x !== 'close' : x === v)).length;
+      return [n('right'), n('close'), n('other'), r.state, r.points, r.of, r.bonus, r.done];
+    };
+    const at = (max) => { const text = m.V.recordText(big, max); assert.ok(text.length <= max, `${text.length} > ${max}`); return text; };
+    assert.equal(m.V.recordText(big, full.length), full, 'what fits stays as it is');
+    assert.deepEqual(kinds(at(full.length - 1)), [40, 40, 39, 'abcdef12', 12.5, 80, 1, false]);
+    assert.equal(m.V.readVerdictRecord(at(full.length - 1)).lines['other-39'], undefined, 'from the end');
+    const noOther = JSON.stringify({ ...big, lines: Object.fromEntries(Object.entries(lines).filter(([k]) => !k.startsWith('other'))) });
+    assert.deepEqual(kinds(at(noOther.length)), [40, 40, 0, 'abcdef12', 12.5, 80, 1, false]);
+    assert.deepEqual(kinds(at(noOther.length - 1)), [40, 40, 0, '', 12.5, 80, 1, false], 'then the state');
+    const fewer = m.V.readVerdictRecord(at(noOther.length - 120));
+    assert.deepEqual([Object.values(fewer.lines).filter((v) => v === 'right').length, fewer.lines['close-0'], fewer.lines['close-39']], [40, 'close', undefined], 'then close lines from the end');
+    const least = m.V.readVerdictRecord(at(300));
+    assert.deepEqual([least.lines['right-0'], least.lines['right-39'], least.points, least.of, least.bonus, least.done], ['right', undefined, 12.5, 80, 1, false], 'right lines last, points always stay');
+
+    /* through the place: three Checks (other devices) with right lines of their own lie there; the merged record is longer than an own
+       text may be. The next Check writes a copy that fits and reads (its own lines first); read together nothing is lost. */
+    const copies = [1, 2, 3].map((k) => m.textEvent(`${m.GOAL_TEXT}${Q}`, 100 * k, JSON.stringify({
+      lines: Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`seen-${k}-${String(i).padStart(3, '0')}`, 'right'])), points: k, of: 8, bonus: 0, done: false, state: `s${k}`
+    })));
+    assert.ok(copies.every((c) => textOf(c).length < m.TEXT_MAX), 'each copy alone fits');
+    const three = m.readWorkspaceState(place(copies, 300));
+    assert.ok(JSON.stringify(m.goalRecord(three, Q)).length > m.TEXT_MAX, 'together longer than an own text');
+    const next = m.goalEvent(Q, exact, 400, three);
+    assert.ok(textOf(next).length <= m.TEXT_MAX && m.V.readVerdictRecord(textOf(next)) !== null, `the copy written fits and reads (${textOf(next).length})`);
+    const own = exact.lines.filter((l) => l.verdict === 'right' || l.verdict === 'close');
+    assert.ok(own.length >= 2, JSON.stringify(exact.lines.map((l) => [l.id, l.verdict])));
+    assert.deepEqual(own.map((l) => m.V.readVerdictRecord(textOf(next)).lines[l.id]), own.map((l) => l.verdict), 'the Check\'s own lines first (seen lines dropped from the end)');
+    const allTogether = m.goalRecord(m.readWorkspaceState(place([...copies, next], 400)), Q);
+    assert.deepEqual([Object.keys(allTogether.lines).filter((k) => k.startsWith('seen-')).length, allTogether.lines.miller, allTogether.points, allTogether.done], [300, 'right', 7, true]);
+  }
+  ok('WB-VERDICT-15 records meet: a stale device\'s weaker Check never undoes another\'s (either order, also at the same moment); an unreadable copy never replaces a readable one; other own texts: the youngest; a long record is shortened before (others → state → close → right, from the end), never cut, and nothing is lost when read together');
 } catch (e) {
   console.error(e);
   process.exitCode = 1;

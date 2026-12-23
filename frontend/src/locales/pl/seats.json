@@ -70,6 +70,7 @@
     "gone": "Twojego miejsca nie ma — link mógł zostać wycofany, zastąpiony nowym albo stracić ważność. Jeśli dostałeś nowy link (np. SMS-em), otwórz go.",
     "locked": "Klucz z linku nie pasuje do tego miejsca. Sprawdź, czy link nie urwał się przy kopiowaniu.",
     "replaced": "<b>Zapisano. Twój link jest teraz nowy</b> — poprzedni przestał działać, na wypadek gdyby trafił pod zły numer. Na tym urządzeniu nic nie musisz robić; na innych otwórz nowy link.",
+    "renewed": "<b>Twój link jest teraz nowy</b> — poprzedni przestał działać, żeby nikt, kto go wcześniej widział, nie mógł go użyć. Na tym urządzeniu nic nie musisz robić; na innych otwórz nowy link.",
     "worksUntil": "Link działa do {date}."
   },
   "zone": {
@@ -120,6 +121,48 @@
   "entryN": "Zgłoszenie {n}",
   "extension": "Uzupełnienie",
   "openFailed": "Nie udało się otworzyć.",
+  "secure": {
+    "title": "Klucze linków osobistych",
+    "lead": "Linki osobiste były zapieczętowane kluczem obszaru — każdy, kto czyta obszar, mógł je otworzyć. Nowe są zapieczętowane kluczem przyjmowania obszaru, który mają tylko prowadzący. Tutaj istniejące linki dostają ten klucz dodatkowo i sprawdza się, że oba otwierają to samo — stary zostaje, dopóki to sprawdzenie nie wyjdzie równe.",
+    "noIntake": "Ten obszar nie ma jeszcze klucza przyjmowania. Do tego czasu także nowe linki osobiste są zapieczętowane kluczem obszaru.",
+    "noLeadingRole": "Aby go utworzyć, potrzebujesz roli, która prowadzi ten obszar (nie samego konta).",
+    "createAs": "Zapieczętowany dla",
+    "createIntake": "Utwórz klucz przyjmowania",
+    "creating": "Tworzenie klucza — kilka sekund…",
+    "intakeClosed": "Twoja przeglądarka nie otworzy klucza przyjmowania tego obszaru. Poproś kogoś, kto prowadzi obszar, żeby udostępnił go jednej z Twoich ról.",
+    "intakeHeld": "Klucz przyjmowania otwiera się dla: {roles}",
+    "intakeUnequal": "Ostatnie sprawdzenie udostępnionego klucza przyjmowania wykazało różnicę. Nic nie zmieniono; pierwotny klucz działa dalej.",
+    "share": "Udostępnij klucz przyjmowania roli {role}",
+    "sharing": "Udostępnianie…",
+    "shared": "Udostępniono — nowa koperta otwiera ten sam klucz.",
+    "sharedUnequal": "Udostępniono, ale nowa koperta nie otwiera tego samego klucza. Nic nie zmieniono; pierwotny klucz działa dalej.",
+    "nothingToSecure": "Żaden link osobisty nie wymaga tu zabezpieczenia.",
+    "allSecured": "Wszystkie linki osobiste są zabezpieczone.",
+    "secured": {
+      "one": "Zabezpieczono {secured} z {count} linku",
+      "few": "Zabezpieczono {secured} z {count} linków",
+      "many": "Zabezpieczono {secured} z {count} linków",
+      "other": "Zabezpieczono {secured} z {count} linków"
+    },
+    "start": "Zabezpiecz linki",
+    "continue": "Dalej",
+    "running": "Zabezpieczanie… {done} z {count}",
+    "done": "Gotowe: zapisano {filled}, sprawdzono {compared}.",
+    "problemsTitle": "Niezabezpieczone",
+    "problemsHint": "Przy nich nic nie zmieniono — stary klucz zostaje. Ktoś, kto ma starsze klucze obszaru, może je otworzyć.",
+    "note": {
+      "area": "klucz obszaru go tu nie otwiera",
+      "intake": "klucz przyjmowania go nie otwiera",
+      "differ": "oba klucze są różne",
+      "write": "usługa go nie przyjęła"
+    },
+    "staleTitle": "Linki nieodnowione od 30 dni",
+    "staleHint": "Te linki dało się odczytać kluczem obszaru. Przeglądarka tej osoby sama zrobi nowy przy następnej wizycie; możesz też wysłać nowy link z listy osób formularza.",
+    "staleSince": "bez zmian od {date}",
+    "unnamed": "Osoba bez czytelnego imienia",
+    "unnamedRole": "rola bez czytelnej nazwy",
+    "failed": "Nie udało się."
+  },
   "newMessages": {
     "one": "{count} nowa wiadomość",
     "few": "{count} nowe wiadomości",

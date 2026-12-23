@@ -70,6 +70,7 @@
     "gone": "Your place doesn't exist — the link may have been withdrawn, replaced by a new one or expired. If you received a new link (e.g. by text message), open it.",
     "locked": "The key from the link doesn't fit this place. Check that the link wasn't cut off while copying.",
     "replaced": "<b>Saved. Your link is now new</b> — the previous one stopped working, in case it reached a wrong number. On this device you don't need to do anything; on others open the new link.",
+    "renewed": "<b>Your link is now new</b> — the previous one stopped working, so nobody who saw it earlier can use it. On this device you don't need to do anything; on others open the new link.",
     "worksUntil": "The link works until {date}."
   },
   "zone": {
@@ -120,6 +121,46 @@
   "entryN": "Submission {n}",
   "extension": "Supplement",
   "openFailed": "Could not open.",
+  "secure": {
+    "title": "Keys of personal links",
+    "lead": "Personal links used to be sealed under the area key, so everyone who reads the area could open them. New ones are sealed under the area's intake key, which only those who lead the area hold. Here you add that key to the existing links and check that both open the same — the old key stays until that check is equal.",
+    "noIntake": "This area has no intake key yet. Until it has one, new personal links are still sealed under the area key.",
+    "noLeadingRole": "To create it you need a role that leads this area (not your account itself).",
+    "createAs": "Sealed for",
+    "createIntake": "Create intake key",
+    "creating": "Creating the key — a few seconds…",
+    "intakeClosed": "Your browser cannot open this area's intake key. Ask someone who leads the area to share it with a role you hold.",
+    "intakeHeld": "The intake key opens for: {roles}",
+    "intakeUnequal": "The last check of a shared intake key found a difference. Nothing was changed; the original key still works.",
+    "share": "Share the intake key with {role}",
+    "sharing": "Sharing…",
+    "shared": "Shared — the new envelope opens the same key.",
+    "sharedUnequal": "Shared, but the new envelope does not open the same key. Nothing was changed; the original key still works.",
+    "nothingToSecure": "No personal links here need securing.",
+    "allSecured": "All personal links are secured.",
+    "secured": {
+      "one": "{secured} of {count} link secured",
+      "other": "{secured} of {count} links secured"
+    },
+    "start": "Secure the links",
+    "continue": "Continue",
+    "running": "Securing… {done} of {count}",
+    "done": "Done: {filled} written, {compared} checked.",
+    "problemsTitle": "Not secured",
+    "problemsHint": "Nothing was changed for these — the old key stays. Someone who holds older keys of the area may be able to open them.",
+    "note": {
+      "area": "the area key does not open it here",
+      "intake": "the intake key does not open it",
+      "differ": "the two keys differ",
+      "write": "the service did not take it"
+    },
+    "staleTitle": "Links not renewed for 30 days",
+    "staleHint": "These links could be read under the area key. The person's own browser makes a new link at the next visit; you can also send a new link from the form's list of people.",
+    "staleSince": "unchanged since {date}",
+    "unnamed": "Person without a readable name",
+    "unnamedRole": "role without a readable name",
+    "failed": "That did not work."
+  },
   "newMessages": {
     "one": "{count} new message",
     "other": "{count} new messages"

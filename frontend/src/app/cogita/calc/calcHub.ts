@@ -11,14 +11,15 @@
  *                    onto a number or a result (replaces it), into an answer field (it follows its line until it is checked; typing
  *                    into it cuts the link), into anything that took `useCalcDrop` (the notebook, a part on the bench)
  *   a change         every line is computed again; the values that changed show their old value crossed out for a moment
- *   kept             at once on the device and with the learner's progress (`calcStore.ts`); a checked answer keeps its way
+ *   kept             at once on the device and with the learner's progress (`calcStore.ts`) — of the innermost keeper mounted; a
+ *                    checked answer keeps its way; a younger strip kept elsewhere replaces one nothing was changed in yet
  * </code>
  */
 
 import { appLang } from '../../core/i18n';
 import {
   addLine, answerText, circleIn, computeDraft, computeStrip, deleteLine, emptyStrip, fmtValue, insertLink, isRefused, keepNumber, putNumber,
-  renameLine, replaceWithLink, setLine, wayTo, type CalcLang, type CalcStrip, type CalcTok, type LineResult, type Refused
+  renameLine, replaceWithLink, sameToks, setLine, wayTo, type CalcLang, type CalcStrip, type CalcTok, type LineResult, type Refused
 } from './calcModel';
 import { backspace, draftOf, EMPTY_DRAFT, keyInput, keyTok, setCursor, typeDecimal, typeDigit, typeOp, typeTok, type CalcKey, type Draft, type EditContext } from './calcEdit';
 import type { CalcKeySet } from './calcRule';
@@ -80,6 +81,29 @@ export interface HubView {
   /** Which registrant draws the dock (the stage's slot first, else the first field). */
   readonly owner: string | null;
   readonly dragging: boolean;
+  /** 2026-12-23 — a strip of a later format is kept for this scope (a newer app wrote it): it cannot be read here, and what is written now
+   *  stays in this window (the calculator says so). */
+  readonly newer: boolean;
+}
+
+/** A keeper mounted now (`CalcKeeper`): its store, how many keepers are around it, when it came. */
+interface Keeping { readonly store: CalcStore; readonly depth: number; readonly seq: number }
+
+/**
+ * The line being written, carried into another strip: a reference to a line that is not the same line there becomes its value (a plain
+ * number in full, as when a line is deleted), or goes when it has none.
+ */
+function carried(d: Draft, same: (id: string) => boolean, results: ReadonlyMap<string, LineResult>): Draft {
+  if (d.toks.every((x) => x.t !== 'r' || same(x.id))) return d;
+  const toks: CalcTok[] = [];
+  let at = d.at;
+  d.toks.forEach((x, i) => {
+    if (x.t !== 'r' || same(x.id)) { toks.push(x); return; }
+    const v = results.get(x.id)?.value;
+    if (v != null) toks.push({ t: 'n', s: String(v) });
+    else if (i < d.at) at -= 1;
+  });
+  return { toks, at };
 }
 
 const FLASH_MS = 2600;
@@ -91,7 +115,14 @@ export class CalcHub {
   private order: string[] = [];
   private slots: string[] = [];
   private externals = new Map<Element, CalcDropHandler>();
-  private store: CalcStore = deviceCalc('');
+  /** Where the strips go without a keeper: this device, for nobody in particular. */
+  private readonly alone: CalcStore = deviceCalc('');
+  private store: CalcStore = this.alone;
+  private keepers: Keeping[] = [];
+  private keeperSeq = 0;
+  private unwatch: (() => void) | null = null;
+  /** Something was changed here since the strip was read: a younger copy kept elsewhere no longer replaces it. */
+  private touched = false;
   private scope = 'session';
   private past: CalcStrip[] = [];
   private future: CalcStrip[] = [];
@@ -102,7 +133,7 @@ export class CalcHub {
     const strip = emptyStrip();
     this.v = {
       open: false, keysShown: true, strip, results: new Map(), draft: EMPTY_DRAFT, editing: null, preview: { value: null, error: null }, cursorIn: 'draft',
-      pick: null, active: null, flash: {}, say: null, links: new Map(), canUndo: false, canRedo: false, owner: null, dragging: false
+      pick: null, active: null, flash: {}, say: null, links: new Map(), canUndo: false, canRedo: false, owner: null, dragging: false, newer: false
     };
   }
 
@@ -118,21 +149,89 @@ export class CalcHub {
 
   /* -- where it is kept ------------------------------------------------------------------------------------------------------ */
 
-  /** The learner's store (`CalcKeeper`); without one, this device. */
-  useStore(store: CalcStore): () => void {
-    this.store.flush();
-    this.store = store;
-    this.load(this.scope, true);
-    return () => { if (this.store === store) { store.flush(); this.store = deviceCalc(''); this.load(this.scope, true); } };
+  /**
+   * 2026-12-23 (WB-CALC-18) — A KEEPER IS MOUNTED (`CalcKeeper`): its store keeps the strips. Keepers form a stack: the INNERMOST one
+   * mounted counts (`depth`: how many keepers are around it — passive effects run child-first, so the order they come in says
+   * nothing), of the same depth the latest; when it goes, the one around it counts again. Without any: this device, for nobody.
+   */
+  useStore(store: CalcStore, depth = 0): () => void {
+    this.keeperSeq += 1;
+    const keeping: Keeping = { store, depth, seq: this.keeperSeq };
+    this.keepers.push(keeping);
+    this.storeNow();
+    return () => { this.keepers = this.keepers.filter((k) => k !== keeping); this.storeNow(); };
   }
 
+  private storeNow(): void {
+    let top: Keeping | null = null;
+    for (const k of this.keepers) if (top === null || k.depth > top.depth || (k.depth === top.depth && k.seq > top.seq)) top = k;
+    const store = top?.store ?? this.alone;
+    if (store === this.store) return;
+    this.store.flush();
+    this.unwatch?.();
+    this.store = store;
+    this.unwatch = store.watch?.(() => this.refresh()) ?? null;
+    this.load(this.scope, true);
+  }
+
+  /** The strip of `scope`, read from the store now (another scope, another store). What is being written stays (WB-CALC-20). */
   private load(scope: string, force = false): void {
     if (scope === this.scope && !force) return;
+    const again = scope === this.scope;
     this.scope = scope;
+    this.touched = false;
+    const newer = this.store.newer?.(scope) ?? false;
     const strip = this.store.read(scope) ?? emptyStrip();
+    /* the same strip once more (a keeper came or went, the copy is the same): nothing changes, not even what can be undone */
+    if (again && strip.at === this.v.strip.at && JSON.stringify(strip.lines) === JSON.stringify(this.v.strip.lines)) {
+      if (newer !== this.v.newer) this.set({ newer });
+      return;
+    }
     this.past = [];
     this.future = [];
-    this.set({ strip, results: computeStrip(strip, this.lang()), draft: EMPTY_DRAFT, editing: null, pick: null, flash: {}, say: null, links: new Map(), canUndo: false, canRedo: false });
+    this.take(strip, newer);
+  }
+
+  /**
+   * Another strip in the place of this one. The line being written stays (a reference in it to a line that is not the same line there
+   * becomes its value); a line being written anew, and a field following a line, only while it is the same line there.
+   */
+  private take(strip: CalcStrip, newer: boolean): void {
+    const was = new Map(this.v.strip.lines.map((l) => [l.id, l]));
+    const same = (id: string): boolean => {
+      const a = was.get(id);
+      const b = strip.lines.find((l) => l.id === id);
+      return a !== undefined && b !== undefined && sameToks(a.toks, b.toks);
+    };
+    const results = computeStrip(strip, this.lang());
+    const draft = carried(this.v.draft, same, this.v.results);
+    const editing = this.v.editing !== null && same(this.v.editing) ? this.v.editing : null;
+    const links = new Map([...this.v.links].filter(([, line]) => same(line)));
+    this.set({
+      strip, results, draft, editing, preview: this.previewOf(draft, results, strip), pick: null, flash: {}, say: null, links,
+      canUndo: this.past.length > 0, canRedo: this.future.length > 0, newer
+    });
+    this.follow();
+  }
+
+  /**
+   * 2026-12-23 (WB-CALC-20) — SOMETHING KEPT CHANGED ELSEWHERE (the learner's progress came from the service, another tab wrote): while
+   * nothing was changed here since the strip was read, a younger strip kept there replaces it — a strip read from a stale copy is never
+   * the base of a change that would then win over the newer one.
+   */
+  private refresh(): void {
+    const newer = this.store.newer?.(this.scope) ?? false;
+    if (newer !== this.v.newer) this.set({ newer });
+    if (this.touched) return;
+    const strip = this.store.read(this.scope);
+    if (strip === null || strip.at <= this.v.strip.at) return;
+    this.take(strip, newer);
+  }
+
+  /** What changed goes to the store — never over a strip of a later format (WB-CALC-22). */
+  private keep(strip: CalcStrip, now = false): void {
+    this.touched = true;
+    if (!this.v.newer) this.store.write(this.scope, strip, now);
   }
 
   flush(): void { this.store.flush(); }
@@ -214,7 +313,7 @@ export class CalcHub {
     this.past = [...this.past.slice(-(HISTORY - 1)), this.v.strip];
     this.future = [];
     this.apply(strip, results, flash, extra);
-    this.store.write(this.scope, strip, keepNow);
+    this.keep(strip, keepNow);
   }
 
   private apply(strip: CalcStrip, results: ReadonlyMap<string, LineResult>, flash: Record<string, string>, extra: Partial<HubView>): void {
@@ -242,7 +341,7 @@ export class CalcHub {
     this.future = [this.v.strip, ...this.future].slice(0, HISTORY);
     const strip = { ...prev, at: Math.max(this.now(), this.v.strip.at + 1) };
     this.apply(strip, computeStrip(strip, this.lang()), {}, { editing: null, draft: EMPTY_DRAFT });
-    this.store.write(this.scope, strip);
+    this.keep(strip);
   }
   redo(): void {
     const next = this.future[0];
@@ -251,7 +350,7 @@ export class CalcHub {
     this.past = [...this.past, this.v.strip];
     const strip = { ...next, at: Math.max(this.now(), this.v.strip.at + 1) };
     this.apply(strip, computeStrip(strip, this.lang()), {}, { editing: null, draft: EMPTY_DRAFT });
-    this.store.write(this.scope, strip);
+    this.keep(strip);
   }
 
   private refusedOr(result: CalcStrip | Refused, extra: Partial<HubView> = {}): boolean {
@@ -439,7 +538,7 @@ export class CalcHub {
     if (way === null) { this.set({ links }); return; }
     const strip: CalcStrip = { ...this.v.strip, ways: { ...this.v.strip.ways, [reg.key]: way }, qs: { ...this.v.strip.qs, [reg.key]: reg.name }, at: Math.max(this.now(), this.v.strip.at + 1) };
     this.set({ links, strip });
-    this.store.write(this.scope, strip, true);
+    this.keep(strip, true);
   }
 
   /* -- targets outside ------------------------------------------------------------------------------------------------------- */

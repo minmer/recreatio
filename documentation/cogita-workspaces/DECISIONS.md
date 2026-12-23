@@ -1022,3 +1022,29 @@ On phones up to 50rem tall the keys are 2.125rem and the paper at least 3.5rem, 
 
 ### WB-0-10 — A laboratory's stage only rises across devices
 Learner values are otherwise last-writer-wins; `~labstage.` now merges by maximum in learn.ts (withChanges, adoptQueued) and a device that holds a higher stage than the service sends it again, because order C.8 says what has been built never decays (app-learn-sync-check 46 pass, two new cases).
+
+### WB-RUIN-18 — No ground of its own: the map's grass round and between the stones
+Following WB-0-9, `ruin.ts` has no plot plate at any stage (the two blocks of earth and lawn are gone, with their tones); the foundation from stage 2 is the house's footprint (walls + `FOOT_LIP` 0.012 a side, was 0.04), the field under it is the relief's own grass, and only a soft contact shadow of about a tower's size (`LAB.half` × 0.85 ≈ 46, was the whole pad × 1.1) lies under it. Stage 8 and 9 still differ from far without the lawn (the scaffold goes, the windows fill); the flat map's ring is line art without fill.
+
+### WB-RUIN-19 — The 3D check knows a laboratory's field
+app-wm-3d-check now expects one field per tower and one per laboratory after them (`firstLab`), a region's height as the mean of its towers' fields only (a laboratory never moves it), a laboratory's field no lower than the towers it needs, a laboratory's own field in its region, and a laboratory field's ownership from its stage (the view's word only for towers); every non-laboratory expectation is unchanged.
+
+### WB-RUIN-20 — A plate is checked, not only looked at
+app-wm-lab-stage-check: no flat piece on the ground wider than the walls plus two hundredths at any stage in tenths, the same over the instanced mesh of eleven laboratories, and the pieces cover at most half the plot from above at 0–1; the station base re-taken entry by entry (only the ruin's block count, 90 → 84 for three laboratories).
+
+### WB-VERDICT-15 — Copies of a Check's record are merged where they are read; a record is shortened before it is written
+Every Check on every device leaves a copy under `~goal:<question>`, and the place keeps them all; `readWorkspaceState` merges them (`mergedRecord`: oldest first through `keptRecord`, ties by their text, an unreadable copy passed over), so a stale device's weaker Check never undoes another device's right lines, points or done. `goalEvent` writes `recordText(…, TEXT_MAX)`: when too long it drops first the lines neither right nor close, then the state sign, then close lines, then right lines (each from the end), never cutting inside the JSON, and read together with the older copies nothing is lost.
+
+### WB-RUIN-21 — WB-RUIN-6's square of ground is withdrawn
+The square of ground under every stage (green at 0 and from 9, earth 1–8) of WB-RUIN-6 gives way to WB-0-9 and WB-RUIN-18; the rest of WB-RUIN-6 holds (the sketch's stages, the scaffold on one corner), and the concept's amendment of 2026-12-22 gains a dated bullet (2026-12-23) for place, height, size and ground.
+
+### WB-SCENE-15 — an object names where a thing of its stock can be laid
+
+`BenchObject.insertPlaces?(stockId)` (optional): a scene gives a name card's blank callouts (the empty ones; all full: the others), the free places that take a part (none free: the full ones, laying there replaces) and one free point for a thing that may lie freely, a thing of its box, or a scene without places. The import check tries a stock item there first (`kitTrials.ts`), and the hand lights the same places, so the bench never builds an object's addresses; `find("1")` stays the things of the scene.
+
+### WB-SCENE-16 — a changed kit loses nothing a learner stored; a scene stored empty stays empty
+
+What a stored scene holds but today's kits cannot show (a thing of a kind the kit no longer has, a connection to it, more than the world takes, a value its kind no longer knows, and their groups, notes and name cards) is kept as it came and written back with every snapshot, so a kit that knows it again shows it again. A stored `things: []` is a scene the learner emptied: it loads empty (also on undo and after a tool that failed); only nothing stored, or nothing readable, gives the scene as written.
+
+### WB-TEXT-12 — An old text-lab bench is read whole; a family stores its run once
+A text lab of version 1 stored `{ sign, shot: { things: [], text } }`, and `benchStore` hands the whole shot to the one object: `TextObject.load` now reads `text` out of such a shot (`textStateOf`), so every mark, link, note, build and layer comes back. `readTextState` gives `null` for a value with none of `segs`, `links`, `builds`, `layers`, so junk falls back to the author's start (with the author's pieces), while a real empty state (or one with only some of those keys) stays as it is. Several objects over one run (one per source) no longer store the run each: the first object of the family keeps the whole state in its snapshot, the others store `{ keptBy: <its id> }`, and loading such a reference does nothing (the keeper loads the run). Undo and clear stay right because only the keeper's snapshot changes. Every object still loads a whole state, so benches stored before (a full copy in every object) still read, in any order. `textObjects` starts a new family each time it makes objects, and an object that leaves (`dispose`) takes out only its own place, so objects made again under the same ids keep theirs. A family can only lose its keeper if a source text goes away, and then `benchOf` gives the lab a new sign anyway, because the sign counts the texts.

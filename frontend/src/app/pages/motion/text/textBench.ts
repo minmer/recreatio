@@ -99,6 +99,8 @@ export class TextObject implements BenchObject, TextHost {
   private readonly marks: ReadonlyMap<string, MarkKind>;
   private seen: readonly BenchGroup[] = [];
   private readonly reveals = new Set<(at: TextAt) => void>();
+  /** Its entry in the family (the texts it shows): leaving, it takes out only this one. */
+  private readonly entry: readonly string[];
 
   constructor(o: TextObjectOptions) {
     this.id = o.id;
@@ -110,7 +112,8 @@ export class TextObject implements BenchObject, TextHost {
     this.marks = o.marks ?? new Map();
     let family = FAMILY.get(o.run);
     if (family === undefined) { family = new Map(); FAMILY.set(o.run, family); }
-    family.set(this.id, this.texts.map((x) => x.id));
+    this.entry = this.texts.map((x) => x.id);
+    family.set(this.id, this.entry);
     /* a group of the bench lies over others as its kind of mark says; the kit's own categories as the kit says */
     o.run.setOverlap((cat) => this.overlapOf(cat));
     o.run.setGroups(() => this.groupsKnown());
@@ -526,7 +529,9 @@ export class TextObject implements BenchObject, TextHost {
   subscribe(listener: () => void): () => void { return this.run.subscribe(listener); }
   dispose(): void {
     this.reveals.clear();
-    FAMILY.get(this.run)?.delete(this.id);
+    /* only its own entry: an object made again under the same id (or in a family started since) stays where it is */
+    const family = FAMILY.get(this.run);
+    if (family?.get(this.id) === this.entry) family.delete(this.id);
   }
 }
 

@@ -148,6 +148,7 @@
     "seatUnknown": "Dieser Platz gehört zu keinem deiner Bereiche.",
     "noPassword": "Ohne Passwort lässt sich der Link nicht öffnen.",
     "seatNoKey": "Für diesen Platz gibt es keinen Schlüssel.",
+    "onlyAdmin": "Diesen persönlichen Link öffnet, schickt erneut, erneuert oder zieht nur zurück, wer den Bereich leitet.",
     "revokedNoSend": "Der Link dieser Person ist zurückgezogen — es gibt nichts zu senden.",
     "questionRemoved": "Frage entfernt",
     "renewAsk": "Neuen Link ausstellen? Der jetzige funktioniert dann nicht mehr — auch der, den diese Person schon hat.",

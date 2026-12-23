@@ -148,6 +148,7 @@
     "seatUnknown": "Tego miejsca nie ma wśród Twoich obszarów.",
     "noPassword": "Bez hasła nie da się otworzyć linku.",
     "seatNoKey": "Do tego miejsca nie ma klucza.",
+    "onlyAdmin": "Ten link osobisty otwiera, wysyła ponownie, odnawia lub wycofuje tylko ten, kto prowadzi obszar.",
     "revokedNoSend": "Link tej osoby jest wycofany — nie ma czego wysłać.",
     "questionRemoved": "pytanie usunięte",
     "renewAsk": "Wystawić nowy link? Obecny przestanie działać — także ten, który ta osoba już ma.",

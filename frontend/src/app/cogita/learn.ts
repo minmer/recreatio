@@ -147,17 +147,24 @@ export interface FlowPosition {
 export const BENCH_PREFIX = 'bench:';
 export const BENCH_MAX = 60_000;
 const BENCHES_MAX = 180_000;
-/** 2026-12-22 — the places of the calculator's strips (`calc/calcStore.ts`), how large one may be; they share the room of the benches. */
+/**
+ * 2026-12-22 — the places of the calculator's strips (`calc/calcStore.ts`), how large one may be. 2026-12-23 (WB-CALC-21): a room of
+ * their own beside the benches' — a strip never pushes a bench out (the benches keep the whole room they had before strips existed).
+ */
 export const CALC_PREFIX = 'calc:';
 export const CALC_MAX = 40_000;
+const CALCS_MAX = 100_000;
 
-/** The places as they go out: every one — of the benches and strips the youngest, as many as fit. */
+/** The places as they go out: every one — of the benches the youngest as many as fit their room, of the strips the same in theirs. */
 export function placesToSend(places: readonly FlowPosition[]): FlowPosition[] {
-  let room = BENCHES_MAX;
-  const big = (p: FlowPosition): unknown => p.bench ?? p.calc;
-  const benches = places.filter((p) => big(p) !== undefined).sort((a, b) => b.at - a.at).filter((p) => { room -= JSON.stringify(big(p)).length + 200; return room >= 0; });
-  const stay = new Set(benches);
-  return places.filter((p) => big(p) === undefined || stay.has(p)).map((p) => (p.visited.length > 400 ? { ...p, visited: p.visited.slice(-400) } : p));
+  const youngest = (of: (p: FlowPosition) => unknown, max: number): ReadonlySet<FlowPosition> => {
+    let room = max;
+    return new Set(places.filter((p) => of(p) !== undefined).sort((a, b) => b.at - a.at).filter((p) => { room -= JSON.stringify(of(p)).length + 200; return room >= 0; }));
+  };
+  const benches = youngest((p) => p.bench, BENCHES_MAX);
+  const strips = youngest((p) => (p.bench === undefined ? p.calc : undefined), CALCS_MAX);
+  return places.filter((p) => (p.bench === undefined && p.calc === undefined) || benches.has(p) || strips.has(p))
+    .map((p) => (p.visited.length > 400 ? { ...p, visited: p.visited.slice(-400) } : p));
 }
 
 /** Die Stelle eines Ablaufs: unter seiner Kennung — sonst unter seinem bleibenden Namen (ein neu eingespielter Ablauf). */

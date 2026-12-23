@@ -269,6 +269,65 @@ try {
     ok('where a thing of the stock can be laid: a part\'s free places, every name card\'s blanks (the cell, six cards), a free point for a thing of the box');
   }
 
+  /* -- 9. a kit that changed (WB-SCENE-16): nothing stored is lost; a scene stored empty stays empty ------------------------ */
+  {
+    /* the learner's work with the kit of today: a resistor, and a capacitor in a group with a note */
+    const w = make();
+    assert.equal(w.perform({ insert: 'w', at: 'p' }, { w: 'part:0', value: 18000, p: [A({ part: 's1' })] }), true);
+    assert.equal(w.perform({ insert: 'w', at: 'p' }, { w: 'part:1', value: 47, p: [A({ part: 's3' })] }), true);
+    const cap = w.lastMade();
+    assert.equal(w.perform({ mark: 'a', in: 'g' }, { a: [cap], g: 'g1' }), true);
+    assert.equal(w.perform({ write: 'a', text: 't' }, { a: [cap], t: 'sprawdzić' }), true);
+    assert.equal(w.perform({ connect: ['a', 'b'] }, { a: [A({ part: cap.at.part, port: 'plus' })], b: [A({ part: 'b1', port: 'p' })] }), true, 'a wire of its own to the capacitor');
+    const wire = w.program.world.ordered().find((t) => t.ends !== null && t.ends.some((x) => x.startsWith(`${cap.at.part}.`)));
+    assert.ok(wire !== undefined);
+    const stored = JSON.parse(JSON.stringify(w.snapshot()));
+    const capShot = stored.things.find((t) => t.id === cap.at.part);
+    assert.ok(capShot !== undefined && capShot.kind === 'capacitor');
+    /* a later version of the kit without the capacitor: it cannot be shown — loaded, worked on, saved */
+    const kitDoc = JSON.parse(await readFile(join(process.cwd(), 'src/app/pages/motion/scene/kits/electronics.json'), 'utf8'));
+    const without = JSON.parse(JSON.stringify(drawingRaw));
+    without.world.kits = [{ ...kitDoc, ref: 'electronics', kinds: kitDoc.kinds.filter((k) => k.name !== 'capacitor') }];
+    const v2 = m.sceneObject({ id: 'scene', name: 'Migacz', drawing: m.drawingOf(without) });
+    assert.equal(v2.program.world.kinds.has('capacitor'), false, 'the kit of tomorrow has no capacitor');
+    v2.load(stored);
+    assert.equal(v2.program.world.get(cap.at.part), undefined, 'the capacitor cannot be shown');
+    assert.equal(v2.program.world.get(wire.id), undefined, 'nor the wire to it');
+    const rv = v2.program.world.ordered().find((t) => t.place?.id === 's1');
+    assert.ok(rv !== undefined, 'the resistor can');
+    assert.equal(v2.members().some((x) => x.at.at.part === cap.at.part), false, 'its group is not on the bench');
+    assert.equal(v2.perform({ set: { 'a.R': '22000' } }, { a: [A({ part: rv.id })] }), true, 'the learner goes on working');
+    const saved = JSON.parse(JSON.stringify(v2.snapshot()));
+    assert.deepEqual(saved.things.find((t) => t.id === cap.at.part), capShot, 'the capacitor is written back as it came');
+    assert.deepEqual(saved.things.find((t) => t.id === wire.id), stored.things.find((t) => t.id === wire.id), 'and the wire to it');
+    assert.ok(saved.members?.some((x) => x.part === cap.at.part && x.group === 'g1') && saved.notes?.[cap.at.part] === 'sprawdzić', 'with its group and its note');
+    const again = m.sceneObject({ id: 'scene', name: 'Migacz', drawing: m.drawingOf(without), start: saved });
+    assert.deepEqual(JSON.parse(JSON.stringify(again.snapshot())).things.find((t) => t.id === cap.at.part), capShot, 'and again after one more load');
+    /* the kit as it was: the capacitor is back in its place, in its group, with its note — and the change made meanwhile stays */
+    const v3 = make();
+    v3.load(saved);
+    const back = v3.program.world.get(cap.at.part);
+    assert.ok(back !== undefined && back.place?.id === 's3', 'the capacitor is back in its place');
+    assert.equal(back.env.C, capShot.props.C, 'with its value');
+    assert.deepEqual([...(v3.program.world.get(wire.id)?.ends ?? [])], [...wire.ends], 'the wire to it is back');
+    assert.ok(v3.members().some((x) => x.group === 'g1' && x.at.at.part === cap.at.part), 'in its group');
+    assert.equal(v3.line(`noteOf("${cap.at.part}")`).run(), 'sprawdzić', 'with its note');
+    assert.equal(v3.program.world.get(rv.id)?.env.R, 22000, 'and what was changed meanwhile stays');
+    /* a scene the learner emptied stays empty: loaded, and after undo (a snapshot loaded back); nothing stored: the scene as written */
+    const e = make();
+    const written = e.program.world.ordered().length;
+    assert.ok(written > 0);
+    e.load({ things: [] });
+    assert.equal(e.program.world.ordered().length, 0, 'stored empty: empty');
+    const s0 = e.snapshot();
+    assert.deepEqual(s0.things, []);
+    e.load(s0);
+    assert.equal(e.program.world.ordered().length, 0, 'after undo still empty');
+    assert.equal(make({ start: s0 }).program.world.ordered().length, 0, 'and when the bench opens again');
+    assert.equal(make({ start: { what: 'else' } }).program.world.ordered().length, written, 'nothing stored: the scene as written');
+    ok('a kit that changed: a part it cannot show and a wire to it are kept and written back, and with the kit again they are back (place, value, group, note); a scene stored empty stays empty');
+  }
+
   console.log(`\napp-scene-object-check: ${passed} groups passed`);
 } finally {
   await rm(workspace, { recursive: true, force: true });

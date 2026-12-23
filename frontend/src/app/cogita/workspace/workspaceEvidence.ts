@@ -16,8 +16,8 @@ import type { FlowPosition } from '../learn';
 import { DELIVERABLE, deliverableItems, statusOf, taskItems, tasksOf, type Condition, type Criteria, type Finding, type Workspace } from './workspace';
 import { assemblyPool, assemblySections, conditionsOf, criteriaOwners, resolveFrom, resourceAvailability, type FromRef } from './workspaceGraph';
 import type { WorkspacePlan } from './workspacePlan';
-import { nextPosition, textEvent, verifiedValue, type WorkspaceState } from './workspaceState';
-import { readVerdictRecord, verdictRecord, type Judgement, type VerdictRecord } from '../../pages/motion/bench/verdict';
+import { GOAL_TEXT, nextPosition, TEXT_MAX, textEvent, verifiedValue, type WorkspaceState } from './workspaceState';
+import { keptRecord, readVerdictRecord, recordText, verdictRecord, type Judgement, type VerdictRecord } from '../../pages/motion/bench/verdict';
 
 /* -- Herkunft ----------------------------------------------------------------------------------------------------------- */
 
@@ -243,29 +243,25 @@ function holds(x: EvalCtx, c: Condition): boolean {
 
 /* -- 2026-12-22 (order §7.5): what was done on the bench reaches the criteria -------------------------------------------------------- */
 
-/** Der eigene Text, unter dem das letzte „Prüfen“ einer Frage auf der Werkbank liegt (der jüngste gilt, über Geräte). */
-export const goalKey = (question: string): string => `~goal:${question}`;
+/**
+ * Der eigene Text, unter dem das „Prüfen“ einer Frage auf der Werkbank liegt. Jedes Prüfen auf jedem Gerät hinterlässt eine Abschrift;
+ * `readWorkspaceState` vereinigt sie alle (`mergedRecord`, WB-VERDICT-15) — nie gilt die jüngste allein.
+ */
+export const goalKey = (question: string): string => `${GOAL_TEXT}${question}`;
 
-/** Was das „Prüfen“ einer Frage auf der Werkbank erreicht hat (`keptRecord`: erfüllt bleibt erfüllt) — `null`: noch keines. */
+/** Was das „Prüfen“ einer Frage auf der Werkbank erreicht hat (alle Abschriften, erfüllt bleibt erfüllt) — `null`: noch keines. */
 export const goalRecord = (state: WorkspaceState, question: string): VerdictRecord | null => readVerdictRecord(state.texts.get(goalKey(question))?.text);
 
 /**
  * Das „Prüfen“ festhalten (die Werkbank ruft es; Punkte und Zeilen erreichen so `weight`, `required`, `minimum`, `score`). Mit dem Stand
- * `state` bleibt, was schon erfüllt war (`keptRecord`, order §9.1: done stays done).
+ * `state` bleibt, was schon erfüllt war (`keptRecord`, order §9.1: done stays done). Der Text passt immer in einen eigenen Text
+ * (`recordText`: vorher gekürzt, was am wenigsten zählt — nie mitten im JSON abgeschnitten).
  */
 export const goalEvent = (question: string, judgement: Judgement, at: number, state?: WorkspaceState | null): string =>
-  textEvent(goalKey(question), at, JSON.stringify(keptRecord(state == null ? null : goalRecord(state, question), verdictRecord(judgement))));
+  textEvent(goalKey(question), at, recordText(keptRecord(state == null ? null : goalRecord(state, question), verdictRecord(judgement)), TEXT_MAX));
 
-/**
- * ERFÜLLT BLEIBT ERFÜLLT (order §9.1): baut der Lernende weiter und gilt etwas von vorher nicht mehr, bleibt die Zeile richtig, die
- * Punkte fallen nicht, eine erfüllte Aufgabe bleibt erfüllt. Das Ganze sieht die letzte Aufgabe mit ihrer eigenen Frage an.
- */
-export function keptRecord(before: VerdictRecord | null, now: VerdictRecord): VerdictRecord {
-  if (before === null) return now;
-  const lines: Record<string, VerdictRecord['lines'][string]> = { ...now.lines };
-  for (const [k, v] of Object.entries(before.lines)) if (v === 'right' || (v === 'close' && now.lines[k] !== 'right')) lines[k] = v;
-  return { lines, points: Math.max(before.points, now.points), of: now.of, bonus: Math.max(before.bonus, now.bonus), done: before.done || now.done, state: now.state };
-}
+/** ERFÜLLT BLEIBT ERFÜLLT (order §9.1) — `keptRecord` steht bei den Aufzeichnungen (`bench/verdict.ts`); hier wie bisher zu haben. */
+export { keptRecord };
 
 /** Gilt eine Bedingung `goal` für das, was das „Prüfen“ erreicht hat: die Zeile richtig (oder fast, mit `verdict: close`), genug Punkte, sonst die Aufgabe erfüllt? */
 export function goalHolds(record: VerdictRecord | null, c: Pick<Condition, 'line' | 'points' | 'verdict'>): boolean {

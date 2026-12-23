@@ -1,0 +1,4 @@
+/* The page of the typing section of scripts/app-program-check.mjs: the bench fills the window. */
+html, body, #root { height: 100%; margin: 0; }
+.py-host { position: fixed; inset: 0; display: flex; }
+.py-host > .bn { flex: 1 1 auto; }

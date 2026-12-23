@@ -1001,6 +1001,75 @@ export function readVerdictRecord(raw: unknown): VerdictRecord | null {
   return { lines, points: num(v.points) ?? 0, of: num(v.of) ?? 0, bonus: num(v.bonus) ?? 0, done: v.done === true, state: str(v.state, 40) };
 }
 
+/**
+ * TWO RECORDS OF ONE QUESTION MEET (order §9.1, "done stays done"): a Check after a change, a second device, a copy read twice. What
+ * was reached stays — a line once right stays right, close stays at least close, the points and the bonus are the larger, done stays
+ * done; how many points there are (`of`) and the state the record belongs to come from the younger one (`now`).
+ */
+export function keptRecord(before: VerdictRecord | null, now: VerdictRecord): VerdictRecord {
+  if (before === null) return now;
+  const lines: Record<string, Verdict> = { ...now.lines };
+  for (const [k, v] of Object.entries(before.lines)) if (v === 'right' || (v === 'close' && now.lines[k] !== 'right')) lines[k] = v;
+  return { lines, points: Math.max(before.points, now.points), of: now.of, bonus: Math.max(before.bonus, now.bonus), done: before.done || now.done, state: now.state };
+}
+
+/** One copy of a record as it lies in the learner's place (`ws:x|~goal:<question>|<ms>|<text>`, `workspaceState.ts`). */
+export interface RecordCopy {
+  readonly text: string;
+  readonly at: number;
+}
+
+/**
+ * ALL COPIES OF ONE RECORD TOGETHER (WB-VERDICT-15) — every Check on every device leaves one, and the place keeps them all (`chapters`
+ * only grow). They are merged oldest first through `keptRecord`, ties in the order of their text, so every device gets the same record
+ * whatever arrived first, and a stale device's weaker Check never undoes what another one reached. A copy that cannot be read is
+ * passed over: it never replaces a readable one. `null`: none can be read.
+ */
+export function mergedRecord(copies: readonly RecordCopy[]): { readonly record: VerdictRecord; readonly at: number } | null {
+  const sorted = copies.slice().sort((a, b) => a.at - b.at || (a.text < b.text ? -1 : a.text > b.text ? 1 : 0));
+  let record: VerdictRecord | null = null;
+  let at = 0;
+  for (const c of sorted) {
+    const r = readVerdictRecord(c.text);
+    if (r === null) continue;
+    record = keptRecord(record, r);
+    at = c.at;
+  }
+  return record === null ? null : { record, at };
+}
+
+/**
+ * A RECORD AS A TEXT OF AT MOST `max` CHARACTERS (WB-VERDICT-15) — an own text of a workspace is kept up to `TEXT_MAX` and cut behind
+ * it, so the record is made shorter before, never cut inside its JSON. First goes what no criterion reads: the lines neither right nor
+ * close (a missing line is "not right"); then the state sign (it only greys the checklist); then the close lines (only `verdict:
+ * "close"` reads them); last the right lines. Each from the end, where the lines that only earlier Checks had stand. The points, the
+ * bonus and done always stay (they alone are far below any limit used).
+ */
+export function recordText(r: VerdictRecord, max: number): string {
+  const entries = Object.entries(r.lines);
+  const STATE = -1;
+  const rank = (v: Verdict): number => (v === 'right' ? 2 : v === 'close' ? 1 : 0);
+  const ranked = (k: number): number[] => entries.flatMap(([, v], i) => (rank(v) === k ? [i] : [])).reverse();
+  const order = [...ranked(0), STATE, ...ranked(1), ...ranked(2)];
+  const text = (dropped: number): string => {
+    const gone = new Set(order.slice(0, dropped));
+    return JSON.stringify({
+      lines: Object.fromEntries(entries.filter((_, i) => !gone.has(i))), points: r.points, of: r.of, bonus: r.bonus, done: r.done,
+      ...(gone.has(STATE) ? {} : { state: r.state })
+    });
+  };
+  const all = text(0);
+  if (all.length <= max) return all;
+  /* dropping more never makes it longer: the fewest that make it fit */
+  let lo = 1;
+  let hi = order.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (text(mid).length <= max) hi = mid; else lo = mid + 1;
+  }
+  return text(lo);
+}
+
 /* -- what a checklist shows (GoalList) ----------------------------------------------------------------------------------------------- */
 
 export interface ShownLine {

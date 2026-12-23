@@ -368,7 +368,8 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
           : <span className="cg-muted" data-ep-heard={share}>{t('cogitaEpisode.flow.walked', { percent: share })}</span>}
       </div>
       {mode === 'learn' && learner === null && <p className="cg-muted">{t('cogitaEpisode.notKept')}</p>}
-      {mode === 'learn' && sheet === null && state.walked.length <= 1 && <EpisodeFactsView facts={episodeFacts(lib, ep, flow)} needsOnly />}
+      {/* 2026-12-23 (STORY, W6) — in the world the story begins with her on the map; what it needs is said there (locks, the way). */}
+      {mode === 'learn' && sheet === null && state.walked.length <= 1 && !inWorld && <EpisodeFactsView facts={episodeFacts(lib, ep, flow)} needsOnly />}
 
       {sheet?.kind === 'offer' && (
         <CheckpointOffer kind={sheet.offer} {...(sheet.name === undefined ? {} : { name: sheet.name })} carried={sheet.carried.length} fresh={sheet.fresh.length}

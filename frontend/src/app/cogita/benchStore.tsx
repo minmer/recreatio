@@ -22,10 +22,17 @@
  *
  * The calculator's strips (package CALC) are kept by the same learner in the same places: `BenchKeeper` holds a `CalcKeeper` with the
  * same learner, the same `who` and the same `shown`, so that every place that keeps benches keeps the calculations of its laboratories.
+ *
+ * 2026-12-23 (FRAME, WB-FRAME-28) — VERSION 2 HAS PLACES OF ITS OWN: the device `sc-bench2:<who>|<scope>|<bench>`, the progress
+ * `bench:v2|<scope>|<bench>`. A reader of today's version (a cached tab, an Android shell not yet updated, `InteractiveAnswer`) never
+ * finds a state of version 2 — so it can never start from nothing and write over it. Version 1 is read only where version 2 has nothing
+ * at all (not even an emptied bench): then the old shot is the one object `oldObject`. Every state carries the stamp it is kept with
+ * (`max(now, the progress's stamp + 1)`), and a state read from the progress counts with `max(its own, the progress's)` (WB-FRAME-27).
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 
+import { BENCH_LIMITS } from '../pages/motion/bench/benchLimits';
 import type { BenchGroup, BenchStateV2 } from '../pages/motion/bench/benchTypes';
 import { readShot, type WorldShot } from '../pages/motion/liveThings';
 import { CalcKeeper } from './calc/calcHost';
@@ -52,6 +59,10 @@ export interface BenchStore {
 }
 
 const place = (scope: string, bench: string): string => `${scope}|${bench}`;
+/** The place of a bench of version 2 in the learner's progress (version 1: `bench:<scope>|<bench>`). */
+const placeV2 = (scope: string, bench: string): string => `${BENCH_PREFIX}v2|${place(scope, bench)}`;
+/** The place of a bench of version 1 in the learner's progress. */
+const placeV1 = (scope: string, bench: string): string => `${BENCH_PREFIX}${place(scope, bench)}`;
 
 /* -- version 2: reading (nothing trusted), and the old state as one object ----------------------------------------------------------- */
 
@@ -59,7 +70,7 @@ const str = (v: unknown, max: number): string | null => (typeof v === 'string' &
 
 function readGroups(raw: unknown): BenchGroup[] {
   if (!Array.isArray(raw)) return [];
-  return raw.slice(0, 64).flatMap((g): BenchGroup[] => {
+  return raw.slice(0, BENCH_LIMITS.groups).flatMap((g): BenchGroup[] => {
     if (typeof g !== 'object' || g === null) return [];
     const r = g as Record<string, unknown>;
     const id = str(r.id, 64); const kind = str(r.kind, 200); const name = str(r.name, 120); const color = str(r.color, 64); const letter = str(r.letter, 4);
@@ -78,8 +89,8 @@ export function readBenchState(raw: unknown, sign: string, oldObject: string, at
   if (r.v === 2) {
     if (r.sign !== sign || typeof r.objects !== 'object' || r.objects === null || Array.isArray(r.objects)) return null;
     const objects: Record<string, unknown> = {};
-    for (const [id, shot] of Object.entries(r.objects as Record<string, unknown>).slice(0, 16)) if (id.length <= 120) objects[id] = shot;
-    const done = Array.isArray(r.done) ? r.done.filter((x): x is string => typeof x === 'string' && x.length <= 120).slice(0, 200) : [];
+    for (const [id, shot] of Object.entries(r.objects as Record<string, unknown>).slice(0, BENCH_LIMITS.objects)) if (id.length <= BENCH_LIMITS.id) objects[id] = shot;
+    const done = Array.isArray(r.done) ? r.done.filter((x): x is string => typeof x === 'string' && x.length <= BENCH_LIMITS.id).slice(0, BENCH_LIMITS.done) : [];
     return { v: 2, sign, at: typeof r.at === 'number' && Number.isFinite(r.at) ? r.at : at, objects, groups: readGroups(r.groups), ...(done.length === 0 ? {} : { done }) };
   }
   if (r.sign !== sign) return null;
@@ -87,27 +98,46 @@ export function readBenchState(raw: unknown, sign: string, oldObject: string, at
   return shot === null ? null : { v: 2, sign, at: typeof r.at === 'number' && Number.isFinite(r.at) ? r.at : at, objects: { [oldObject]: shot }, groups: [] };
 }
 
-/** The bench in a place of the learner (version 2, or an old shot as one object) — `null`: none, or of another bench. */
+/**
+ * The bench in a place of the learner (version 2, or an old shot as one object) — `null`: none, or of another bench. It counts with the
+ * stamp it was kept with: the younger of its own and the place's (a writer whose clock is behind still ranks by when it was kept).
+ */
 export function benchStateOfPosition(pos: FlowPosition | undefined, sign: string, oldObject: string): BenchStateV2 | null {
   const raw = pos?.bench;
   if (pos === undefined || raw === undefined || raw.sign !== sign || raw.shot === null || raw.shot === undefined) return null;
   const shot = raw.shot as { v?: unknown };
-  return typeof shot === 'object' && shot.v === 2 ? readBenchState(shot, sign, oldObject, pos.at) : readBenchState({ sign, shot: raw.shot }, sign, oldObject, pos.at);
+  const s = typeof shot === 'object' && shot.v === 2 ? readBenchState(shot, sign, oldObject, pos.at) : readBenchState({ sign, shot: raw.shot }, sign, oldObject, pos.at);
+  return s === null ? null : { ...s, at: Math.max(s.at, pos.at) };
 }
 
-const slot = (key: string): string => `sc-bench:${key}`;
+/** An emptied bench (forgotten): stands where it was, so that nothing older comes back in its place. */
+const emptied = (sign: string, at: number): BenchStateV2 => ({ v: 2, sign, at, objects: {}, groups: [] });
 
-function readDevice(key: string, sign: string, oldObject: string): BenchStateV2 | null {
-  if (key === '') return null;
-  try { return readBenchState(JSON.parse(localStorage.getItem(slot(key)) ?? 'null'), sign, oldObject); } catch { return null; }
+/** When the progress says this bench was emptied (`shot: null`), and when. */
+function emptiedAt(pos: FlowPosition | undefined, sign: string): number | null {
+  return pos !== undefined && pos.bench !== undefined && pos.bench.sign === sign && pos.bench.shot === null ? pos.at : null;
 }
 
-function writeDevice(key: string, state: BenchStateV2 | null): void {
+/** The younger of two (`null`: none) — the device's one when both are as young. */
+const younger = (here: BenchStateV2 | null, there: BenchStateV2 | null): BenchStateV2 | null =>
+  there !== null && (here === null || there.at > here.at) ? there : here;
+
+const slotV1 = (key: string): string => `sc-bench:${key}`;
+const slotV2 = (key: string): string => `sc-bench2:${key}`;
+
+function readSlot(slotKey: string, sign: string, oldObject: string): BenchStateV2 | null {
+  try { return readBenchState(JSON.parse(localStorage.getItem(slotKey) ?? 'null'), sign, oldObject); } catch { return null; }
+}
+
+/** Version 2 on this device; else (only then) what version 1 left there, as one object. */
+function readDevice(key: string, sign: string, oldObject: string): { readonly v2: BenchStateV2 | null; readonly v1: BenchStateV2 | null } {
+  if (key === '') return { v2: null, v1: null };
+  return { v2: readSlot(slotV2(key), sign, oldObject), v1: readSlot(slotV1(key), sign, oldObject) };
+}
+
+function writeDevice(key: string, sign: string, state: BenchStateV2 | null, at: number): void {
   if (key === '') return;
-  try {
-    if (state === null) localStorage.removeItem(slot(key));
-    else localStorage.setItem(slot(key), JSON.stringify(state));
-  } catch { /* only for now */ }
+  try { localStorage.setItem(slotV2(key), JSON.stringify(state ?? emptied(sign, at))); } catch { /* only for now */ }
 }
 
 /* -- the places ------------------------------------------------------------------------------------------------------------------------ */
@@ -117,8 +147,9 @@ export function deviceBench(who: string): BenchStore {
   return {
     read: (scope, bench, sign) => readBenchShot(`${who}|${place(scope, bench)}`, sign),
     write: (scope, bench, sign, shot) => writeBenchShot(`${who}|${place(scope, bench)}`, sign, shot),
-    readState: (scope, bench, sign, oldObject) => readDevice(`${who}|${place(scope, bench)}`, sign, oldObject),
-    writeState: (scope, bench, _sign, state) => writeDevice(`${who}|${place(scope, bench)}`, state),
+    /* version 2 — or, only where it has nothing for this bench, what version 1 kept */
+    readState: (scope, bench, sign, oldObject) => { const d = readDevice(`${who}|${place(scope, bench)}`, sign, oldObject); return d.v2 ?? d.v1; },
+    writeState: (scope, bench, sign, state) => writeDevice(`${who}|${place(scope, bench)}`, sign, state, state?.at ?? Date.now()),
     flush: () => undefined
   };
 }
@@ -159,16 +190,15 @@ type Keeps = Pick<Learner, 'progress' | 'keepPosition'> & Partial<Pick<Learner, 
 /** The device and the learner's progress: the younger state counts; what this device has and the progress has not goes there. */
 export function learnerBench(learner: Keeps, who: string, quiet = QUIET): BenchStore {
   const device = deviceBench(who);
-  /* `shot`: an old shot, or a whole state of version 2 — kept in the progress the same way */
+  /* by the place in the progress (`bench:<scope>|<bench>`: an old shot; `bench:v2|<scope>|<bench>`: a whole state of version 2) */
   const waits = new Map<string, { readonly sign: string; readonly shot: unknown; readonly at: number }>();
   let timer: ReturnType<typeof setTimeout> | null = null;
   /* kept with the progress, not yet asked to go out */
   let dirty = false;
   const keep = () => {
     if (timer !== null) { clearTimeout(timer); timer = null; }
-    for (const [key, w] of [...waits]) {
-      waits.delete(key);
-      const flow = `${BENCH_PREFIX}${key}`;
+    for (const [flow, w] of [...waits]) {
+      waits.delete(flow);
       const had = learner.progress.positions.get(flow);
       const bench = { sign: w.sign, shot: w.shot };
       const text = JSON.stringify(bench);
@@ -185,9 +215,10 @@ export function learnerBench(learner: Keeps, who: string, quiet = QUIET): BenchS
     dirty = false;
     void learner.sendPositions?.().catch(() => undefined);
   };
-  const wait = (scope: string, bench: string, sign: string, shot: unknown, now: boolean) => {
-    /* what is built now follows what is kept — also when this device's clock is behind */
-    waits.set(place(scope, bench), { sign, shot, at: Math.max(Date.now(), (learner.progress.positions.get(`${BENCH_PREFIX}${place(scope, bench)}`)?.at ?? 0) + 1) });
+  /* what is built now follows what is kept — also when this device's clock is behind (`also`: a stamp this device already gave) */
+  const stampFor = (flow: string, also = 0): number => Math.max(Date.now(), (learner.progress.positions.get(flow)?.at ?? 0) + 1, also + 1);
+  const wait = (flow: string, sign: string, shot: unknown, at: number, now: boolean) => {
+    waits.set(flow, { sign, shot, at });
     if (now) { flush(); return; }
     if (timer !== null) clearTimeout(timer);
     timer = setTimeout(keep, quiet);
@@ -196,7 +227,7 @@ export function learnerBench(learner: Keeps, who: string, quiet = QUIET): BenchS
   return {
     read: (scope, bench, sign) => {
       const here = device.read(scope, bench, sign);
-      const pos = learner.progress.positions.get(`${BENCH_PREFIX}${place(scope, bench)}`);
+      const pos = learner.progress.positions.get(placeV1(scope, bench));
       const there = benchOfPosition(pos, sign);
       /* emptied elsewhere after this device last built */
       if (there === null && here !== null && pos?.bench?.sign === sign && pos.at > here.at) return null;
@@ -204,20 +235,32 @@ export function learnerBench(learner: Keeps, who: string, quiet = QUIET): BenchS
     },
     write: (scope, bench, sign, shot, now = false) => {
       device.write(scope, bench, sign, shot);
-      wait(scope, bench, sign, shot, now);
+      const flow = placeV1(scope, bench);
+      wait(flow, sign, shot, stampFor(flow), now);
     },
     readState: (scope, bench, sign, oldObject) => {
-      const here = device.readState(scope, bench, sign, oldObject);
-      const pos = learner.progress.positions.get(`${BENCH_PREFIX}${place(scope, bench)}`);
+      const d = readDevice(`${who}|${place(scope, bench)}`, sign, oldObject);
+      const pos = learner.progress.positions.get(placeV2(scope, bench));
       const there = benchStateOfPosition(pos, sign, oldObject);
-      if (there === null && here !== null && pos?.bench?.sign === sign && pos.at > here.at) return null;
-      return there !== null && (here === null || there.at > here.at) ? there : here;
+      const gone = emptiedAt(pos, sign);
+      if (d.v2 !== null || there !== null || gone !== null) {
+        const best = younger(d.v2, there);
+        /* emptied elsewhere after this device last built */
+        return gone !== null && (best === null || gone > best.at) ? emptied(sign, gone) : best;
+      }
+      /* version 2 has nothing for this bench: what version 1 kept, as one object (as before) */
+      const pos1 = learner.progress.positions.get(placeV1(scope, bench));
+      const best1 = younger(d.v1, benchStateOfPosition(pos1, sign, oldObject));
+      const gone1 = emptiedAt(pos1, sign);
+      return gone1 !== null && best1 !== null && gone1 > best1.at ? null : best1;
     },
     writeState: (scope, bench, sign, state, now = false) => {
-      const at = Date.now();
+      const flow = placeV2(scope, bench);
+      const key = `${who}|${place(scope, bench)}`;
+      const at = stampFor(flow, readDevice(key, sign, '').v2?.at ?? 0);
       const stamped = state === null ? null : { ...state, sign, at };
-      device.writeState(scope, bench, sign, stamped);
-      wait(scope, bench, sign, stamped, now);
+      writeDevice(key, sign, stamped, at);
+      wait(flow, sign, stamped, at, now);
     },
     flush
   };

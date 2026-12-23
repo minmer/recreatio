@@ -33,6 +33,7 @@
   "showKeys": "Klawisze",
   "moreKeys": "Więcej klawiszy funkcji",
   "prevKeys": "Poprzednie klawisze funkcji",
+  "newer": "Te obliczenia zapisała nowsza wersja aplikacji. Wczytaj stronę ponownie, aby je zobaczyć; to, co teraz tu zapiszesz, nie zostanie zachowane.",
   "angleSays": "Kąty w stopniach (DEG) albo radianach (RAD) — dotknij, by zmienić",
   "deg": "DEG",
   "rad": "RAD",

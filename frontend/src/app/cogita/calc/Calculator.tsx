@@ -360,6 +360,7 @@ export function CalcDock({ inSlot = false }: { inSlot?: boolean }) {
         onDragEnd={(e) => { setLifted(null); events.onDragEnd(e); }} onDragCancel={() => { setLifted(null); events.onDragCancel(); }}>
         <AnswerSlot />
         <div ref={paper} className="calc-paper" tabIndex={0} data-calc-drop="dock" data-calc-paper="" role="application" aria-label={t('calculator.paper')}>
+          {v.newer && <p className="calc-newer" role="note" data-calc-newer="">{t('calculator.newer')}</p>}
           <ol className="calc-lines">
             {lines.map((line, i) => {
               const sep = line.q !== undefined && line.q !== lastQ ? v.strip.qs[line.q] : undefined;
