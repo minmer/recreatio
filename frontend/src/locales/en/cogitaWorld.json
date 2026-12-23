@@ -382,16 +382,6 @@
     "pros": "For:",
     "cons": "Against:"
   },
-  "invite": {
-    "title": "How do you want to open the world map?",
-    "says": "The map needs room: on the whole screen you see the whole world and every change after a step.",
-    "screen": "Full screen",
-    "screenSays": "The whole screen, without anything else — Esc goes back",
-    "page": "Full page",
-    "pageSays": "The map fills the browser window",
-    "best": "Recommended",
-    "stay": "Keep it as a part of the page"
-  },
   "paths": {
     "modeSelfSays": "The paths for learning alone — as your students see them on their own.",
     "modeLessonSays": "The paths for teaching — only visible while you teach (and to the class that follows you)."

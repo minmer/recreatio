@@ -426,16 +426,6 @@
     "pros": "Za:",
     "cons": "Przeciw:"
   },
-  "invite": {
-    "title": "Jak chcesz otworzyć mapę świata?",
-    "says": "Mapa potrzebuje miejsca: na pełnym ekranie widzisz cały świat i każdą zmianę po kroku.",
-    "screen": "Pełny ekran",
-    "screenSays": "Cały ekran, bez niczego innego — Esc wraca",
-    "page": "Cała strona",
-    "pageSays": "Mapa wypełnia okno przeglądarki",
-    "best": "Zalecane",
-    "stay": "Zostaw jako część strony"
-  },
   "paths": {
     "modeSelfSays": "Ścieżki do nauki w pojedynkę — tak, jak uczniowie widzą je sami.",
     "modeLessonSays": "Ścieżki do lekcji — widoczne tylko, gdy uczysz (i dla klasy, która za tobą podąża)."

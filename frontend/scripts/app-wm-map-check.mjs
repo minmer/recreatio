@@ -1070,7 +1070,7 @@ for (const n of [250, 600]) {
   /* Re-taken 2026-12-21: the towers of a region stand in the order of their heights (`standUnits`), many needs weigh as two at most. */
   /* Re-taken 2026-12-23 (owner: a laboratory stands like a tower): checked entry by entry against the 2026-12-21 places — without the
      laboratory all four fingerprints identical; with it only the laboratory moved (off its hub's ring into the region of its needs),
-     its hub slot freed, two roads from its needs added, towers moved by the room it makes (median ≤ 1, at most 70), names unmoved. */
+     its hub slot freed, two roads from its needs added, at most 17 of the towers moved by the room it makes (by 70 at most), names unmoved. */
   const before = { '250/7/nohints': 'dc134fd611f9ae99', '250/7/hints': '37f517e6d3300f85', '120/11/nohints': '7ebc3bc3a20b1399', '120/11/hints': '7159672275bdc315' };
   const got = {};
   for (const [n, seed] of [[250, 7], [120, 11]]) {

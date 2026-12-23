@@ -12,6 +12,7 @@
  *   7. The original `program-base` read by the bench kits beside `bench-program`: its statements fill the object's stock.
  *   8. What the bench asks (FRAME): a value place as a tool through the kits' runner (`placeTool`, `valuesAt`), `running()`,
  *      and the words of a line never saying a unit twice.
+ *   9. A program drives the scene lying beside it (WB-PROGRAM-13): two lamps as a real scene object, the program beside it.
  *
  *   node scripts/app-program-check.mjs
  */
@@ -39,6 +40,8 @@ export { original } from '${app}pages/motion/bench/originals';
 export { readBenchKits } from '${app}pages/motion/bench/benchKits';
 export { askViews, runTool } from '${app}pages/motion/bench/toolRun';
 export { memoryGroups } from '${app}pages/motion/bench/kitTrials';
+export { sceneObject } from '${app}pages/motion/bench/objects/sceneObject';
+export { drawingOf } from '${app}pages/motion/drawing';
 `);
 await build({
   entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', nodePaths: [join(process.cwd(), 'node_modules')],
@@ -90,6 +93,40 @@ export const PROGRAM = {
     { id: 'l7', st: 'program-base#wait', v: { s: 3 } },
     { id: 'l8', st: 'program-base#set', v: { target: 'walk.light', value: 0 } },
     { id: 'l9', st: 'program-base#end' }
+  ]
+};
+
+/** Two lamps as a scene of their own (synthetic): a lamp lights while its value `on` is 1; the learner may switch it (`can.edit`). */
+export const LAMPS = {
+  size: [320, 140], alt: 'Dwie lampy', elements: [{ type: 'world' }],
+  world: {
+    space: { kind: 'free' },
+    kinds: [{
+      name: 'lamp', label: 'Lampa', box: [44, 44], can: { edit: ['on'] },
+      props: [{ name: 'on', label: 'świeci', value: 0, min: 0, max: 1, step: 1 }],
+      shapes: [{ type: 'circle', x: '=x', y: '=y', r: 18, fill: "=on > 0 ? 'warn' : 'muted/25'", stroke: 'ink', width: 2 }]
+    }],
+    things: [{ id: 'red', kind: 'lamp', text: 'Lampa czerwona', x: 80, y: 70 }, { id: 'green', kind: 'lamp', text: 'Lampa zielona', x: 240, y: 70 }]
+  }
+};
+const ONOFF = [{ value: 0, label: { en: 'off', de: 'aus', pl: 'zgaszona' }, color: 'grey' }, { value: 1, label: { en: 'on', de: 'an', pl: 'świeci' }, color: 'yellow' }];
+/** A program with neither a scene nor a table of its own: it drives the lamps lying beside it — one after the other, never both. */
+export const BLINK = {
+  named: { 'lamp.on': ONOFF },
+  goal: [
+    { id: 'both', when: 'happened(red.on == 1) && happened(green.on == 1)', label: { en: 'Both lamps light', pl: 'Obie lampy zaświecą' } },
+    { id: 'apart', when: '!happened(red.on == 1 && green.on == 1)', label: { en: 'Never both at once', pl: 'Nigdy obie naraz' } }
+  ],
+  seconds: 8,
+  lines: [
+    { id: 'l1', st: 'program-base#always' },
+    { id: 'l2', st: 'program-base#set', v: { target: 'red.on', value: 1 } },
+    { id: 'l3', st: 'program-base#wait', v: { s: 1 } },
+    { id: 'l4', st: 'program-base#set', v: { target: 'red.on', value: 0 } },
+    { id: 'l5', st: 'program-base#set', v: { target: 'green.on', value: 1 } },
+    { id: 'l6', st: 'program-base#wait', v: { s: 1 } },
+    { id: 'l7', st: 'program-base#set', v: { target: 'green.on', value: 0 } },
+    { id: 'l8', st: 'program-base#end' }
   ]
 };
 
@@ -401,6 +438,99 @@ try {
     tiny.dispose?.();
     q.dispose?.();
     ok('the bench asks a value place through its ask row and the kits\' runner (number from `a.s`, chips as text kept as numbers, limits, refusals); valuesAt, running(); a unit never twice');
+  }
+
+  /* 9. a program drives the scene lying beside it on the bench (WB-PROGRAM-13): its targets are that scene's parts, its fresh run
+   *    starts from the scene as the learner built it (also across the worker's border: a structured copy), the goal lines are judged
+   *    over the scene's parts, a change of the scene runs it afresh, the playback is shown on the scene and never becomes its work */
+  {
+    const scene = m.sceneObject({ id: 'lamps', name: 'Lampy', drawing: m.drawingOf(LAMPS) });
+    assert.ok(scene !== null && typeof scene.driven === 'function' && scene.driven() !== null, 'a scene may be driven');
+    /* the fresh runs, counted; each gets a structured copy of what it is given, as across the worker's border */
+    let runs = 0;
+    const across = async (input) => { runs += 1; return m.runProgram(structuredClone(input)); };
+    /* a scene tells its listeners of a change at most every 100 ms */
+    const quiet = () => new Promise((res) => setTimeout(res, 160));
+    const p = m.makeProgramObject({ id: 'blink', name: 'Program', spec: BLINK, statements: [kit], lang: 'pl', run: across, delay: 0 });
+    /* alone: no scene, no table of its own — nothing to drive yet */
+    assert.deepEqual(p.targets, []);
+    /* the bench tells it what lies beside it (useBench, when the objects change) */
+    const text = { id: 'notes', name: 'Notatki', driven: () => null };
+    p.beside([text, scene]);
+    assert.deepEqual(p.targets.map((x) => [x.id, x.label, x.values.map((v) => v.label), x.start]),
+      [['red.on', 'Lampa czerwona', ['zgaszona', 'świeci'], 0], ['green.on', 'Lampa zielona', ['zgaszona', 'świeci'], 0]]);
+    assert.equal(p.lineWords(p.state().lines[1]), 'ustaw Lampa czerwona na świeci');
+    const r = await p.settled();
+    assert.equal(r.stopped, null);
+    assert.deepEqual(r.goals.map((g) => [g.id, g.holds]), [['both', true], ['apart', true]], JSON.stringify(r.goals));
+    assert.deepEqual(m.traceAt(r.trace, 0.5).values, { 'red.on': 1, 'green.on': 0 });
+    assert.deepEqual(m.traceAt(r.trace, 1.5).values, { 'red.on': 0, 'green.on': 1 });
+    assert.equal(m.traceAt(r.trace, 1.5).line, 5, 'the working line while the green lamp lights: line 6');
+    /* the fresh run drove a copy: the scene stands as the learner built it */
+    const own = JSON.stringify(scene.snapshot());
+    assert.equal(scene.valuesAt({ object: 'lamps', at: { part: 'green' } }).on, 0);
+
+    /* the playback is shown on the scene's own parts (its view draws them), never as the learner's work */
+    assert.equal(p.perform({ run: 'step' }, {}), true);
+    assert.equal(p.playback().clock, 1);
+    assert.equal(scene.valuesAt({ object: 'lamps', at: { part: 'green' } }).on, 1, 'the green lamp lights in the scene');
+    assert.equal(scene.valuesAt({ object: 'lamps', at: { part: 'red' } }).on, 0);
+    assert.equal(JSON.stringify(scene.snapshot()), own, 'what is shown is not in the scene\'s snapshot');
+    assert.equal(p.pending(), false, 'showing is no change of the scene: no new run');
+    assert.deepEqual(scene.driven().parts().map((x) => x.value), [0, 0], 'the parts\' own values');
+    p.perform({ run: 'reset' }, {});
+    assert.equal(scene.valuesAt({ object: 'lamps', at: { part: 'green' } }).on, 0, 'reset: the scene shows its own state again');
+    p.perform({ run: 'start' }, {});
+    assert.equal(p.running(), true);
+    assert.equal(scene.valuesAt({ object: 'lamps', at: { part: 'red' } }).on, 1, 'the playback starts: the red lamp lights');
+    p.perform({ run: 'pause' }, {});
+
+    /* the learner changes the scene (the green lamp on from the start): what was shown goes back first, then the change; the program
+       sees the scene as it is now and runs afresh — the green lamp is already on when the red one lights: "never both" fails */
+    const green = { object: 'lamps', at: { part: 'green' } };
+    const before = runs;
+    assert.equal(scene.perform({ set: { 'a.on': 'v' } }, { a: [green], v: 1 }), true);
+    await quiet();
+    assert.equal(scene.valuesAt({ object: 'lamps', at: { part: 'red' } }).on, 0, 'the shown red lamp went back');
+    assert.equal(p.running(), false, 'a change of the scene stops the playback');
+    await p.settled();
+    assert.equal(runs, before + 1, 'a change of the scene runs the program afresh, once');
+    assert.equal(p.targets.find((x) => x.id === 'green.on').start, 1);
+    const r2 = await p.settled();
+    assert.deepEqual(r2.goals.map((g) => [g.id, g.holds]), [['both', true], ['apart', false]], JSON.stringify(r2.goals));
+    assert.equal(JSON.parse(JSON.stringify(scene.snapshot())).things.find((t) => t.id === 'green').props.on, 1, 'the learner\'s change is the scene\'s');
+    /* and back: the program judges the scene as it is again */
+    assert.equal(scene.perform({ set: { 'a.on': 'v' } }, { a: [green], v: 0 }), true);
+    await quiet();
+    assert.deepEqual((await p.settled()).goals.map((g) => g.holds), [true, true]);
+    assert.equal(runs, before + 2);
+    /* showing the playback on the scene is no change of it: no run */
+    p.perform({ run: 'step' }, {});
+    await quiet();
+    await p.settled();
+    assert.equal(runs, before + 2, 'the playback shown on the scene runs nothing');
+    p.perform({ run: 'reset' }, {});
+    await quiet();
+
+    /* only the controls the author names; a scene picked by name when several lie beside */
+    const only = m.makeProgramObject({ id: 'only', name: 'P', spec: { ...BLINK, controls: ['green.on'], drive: 'Lampy' }, statements: [kit], lang: 'pl', run, delay: 0 });
+    only.beside([text, scene]);
+    assert.deepEqual(only.targets.map((x) => x.id), ['green.on']);
+    only.dispose?.();
+    /* a program with a table of its own never drives a scene beside it */
+    const table = m.makeProgramObject({ id: 'tab', name: 'T', spec: { table: [{ name: 'x', value: 0 }] }, statements: [kit], lang: 'pl', run, delay: 0 });
+    table.beside([scene]);
+    assert.deepEqual(table.targets.map((x) => x.id), ['x']);
+    table.dispose?.();
+
+    /* the bench lets go (`[]`): shown values go back, the program has no scene again */
+    p.perform({ run: 'step' }, {});
+    p.beside([]);
+    assert.equal(scene.valuesAt({ object: 'lamps', at: { part: 'green' } }).on, 0);
+    assert.deepEqual(p.targets, []);
+    p.dispose?.();
+    scene.dispose?.();
+    ok('a program drives the scene lying beside it: targets from its parts, goal lines judged over them, a change of the scene runs afresh, the playback shown on the scene but never its work');
   }
 
   console.log(`\n${passed} passed`);

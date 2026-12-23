@@ -382,16 +382,6 @@
     "pros": "Dafür:",
     "cons": "Dagegen:"
   },
-  "invite": {
-    "title": "Wie möchtest du die Weltkarte öffnen?",
-    "says": "Die Karte braucht Platz: im Vollbild siehst du die ganze Welt und jede Änderung nach einem Schritt.",
-    "screen": "Vollbild",
-    "screenSays": "Der ganze Bildschirm, ohne alles andere — Esc führt zurück",
-    "page": "Ganze Seite",
-    "pageSays": "Die Karte füllt das Fenster des Browsers",
-    "best": "Empfohlen",
-    "stay": "Als Teil der Seite lassen"
-  },
   "paths": {
     "modeSelfSays": "Die Pfade für das Lernen allein — wie deine Schüler sie selbst sehen.",
     "modeLessonSays": "Die Pfade für den Unterricht — nur sichtbar, während du unterrichtest (und für die Klasse, die dir folgt)."
