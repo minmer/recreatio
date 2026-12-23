@@ -23,7 +23,7 @@ import type { MediaRef } from '../../../cogita/schema';
 import { ask } from '../../../ui/dialogs';
 import { Icon } from '../../../ui/icons';
 import { accentPair, contrast, DARK_BG, LIGHT_BG, objectPosition, rgbOf, type Picture, type PictureAt } from '../picture';
-import { FILE_LIMIT } from '../package';
+import { WHOLE_MAX } from '../../../cogita/media/fileLimit';
 import { accentOfFile, accentOfImage } from './measure';
 import { focusByKey, focusFromClick, hexColor, pictureWith, pictureWithFile, rawOf } from './pictureTools';
 
@@ -69,7 +69,7 @@ function useFileUrl(ref: MediaRef | null, openFile: (ref: MediaRef) => Promise<s
 /** A new picture file: checked, stored, its colour measured — the new `picture` record. */
 export async function attachPicture(file: File, upload: Upload, current: Raw | null | undefined, t: T): Promise<Raw> {
   if (!file.type.startsWith('image/')) throw new WorkspaceError(t('sermonPictures.picture.notImage', { name: file.name }));
-  if (file.size > FILE_LIMIT) throw new WorkspaceError(t('sermonPictures.picture.tooBig', { mb: FILE_LIMIT / 1048576 }));
+  if (file.size > WHOLE_MAX) throw new WorkspaceError(t('sermonPictures.picture.tooBig', { mb: WHOLE_MAX / 1048576 }));
   const [ref, measured] = await Promise.all([upload(file), accentOfFile(file)]);
   return pictureWithFile(current, ref, measured);
 }

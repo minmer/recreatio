@@ -8,6 +8,7 @@
 import { useMemo, useRef, useState } from 'react';
 
 import { removeFile } from '../../../cogita/files';
+import { fileFits, LIMITS_MB } from '../../../cogita/media/fileLimit';
 import { useT } from '../../../core/i18n';
 import { WorkspaceError } from '../../../core/session';
 import { str, type EntryData, type LibEntry } from '../../../library/libraryKinds';
@@ -18,7 +19,6 @@ import { sermonPath } from '../modes';
 import type { SermonDesk } from '../useSermonDesk';
 import { chooseDelivery, clockOf, matchFolder, ownFiles, recordingsWith, replacedIn, type FileMatch } from './folderMatch';
 
-const LIMIT = 50 * 1024 * 1024;
 
 export function FolderUpload({ desk, onUnmatched }: { desk: SermonDesk; onUnmatched: (files: readonly File[]) => void }) {
   const t = useT();
@@ -46,7 +46,7 @@ export function FolderUpload({ desk, onUnmatched }: { desk: SermonDesk; onUnmatc
   };
   const choose = (i: number, delivery: string) => setMatches((was) => (was ?? []).map((m, j) => (j === i ? chooseDelivery(m, delivery === '' ? null : delivery, deliveries) : m)));
   const going = (matches ?? []).filter((m) => m.delivery !== null && (!m.replaces || replace.has(m.file.name)));
-  const tooBig = going.filter((m) => m.file.size > LIMIT || (m.vtt?.size ?? 0) > LIMIT);
+  const tooBig = going.filter((m) => !fileFits(m.file) || (m.vtt !== null && !fileFits(m.vtt)));
 
   const save = async () => {
     setFailed(null);
@@ -140,7 +140,7 @@ export function FolderUpload({ desk, onUnmatched }: { desk: SermonDesk; onUnmatc
             <p className="sh-folder-miss">{t('sermonHome.folder.unmatched', { count: unmatched.length })}{' '}
               <button type="button" className="wk-link-btn" onClick={() => { onUnmatched(unmatched.map((m) => m.file)); setMatches((was) => (was ?? []).filter((m) => m.delivery !== null)); }}>{t('sermonHome.folder.asNew')}</button></p>
           )}
-          {tooBig.length > 0 && <p className="wk-warn">{t('sermons.capture.tooBig', { names: tooBig.map((m) => m.file.name).join(', ') })}</p>}
+          {tooBig.length > 0 && <p className="wk-warn">{t('sermons.capture.tooBig', { ...LIMITS_MB, names: tooBig.map((m) => m.file.name).join(', ') })}</p>}
           {failed !== null && <p className="wk-error">{failed}</p>}
           <div className="wk-actions">
             <button type="button" className="wk-btn" disabled={busy !== null || going.length === 0 || tooBig.length > 0} onClick={() => void save()} data-folder-save="">{busy ?? t('sermonHome.folder.save', { count: going.length })}</button>

@@ -78,7 +78,7 @@
     "drop": "Upuść tu nagrania i transkrypcje",
     "choose": "Wybierz pliki",
     "blank": "Bez pliku",
-    "hint": "Pliki o tej samej nazwie należą do siebie (nagranie i transkrypcja). Data jest odczytywana z nazwy. Do 50 MB na plik — dłuższe nagranie umieść gdzie indziej i wklej adres.",
+    "hint": "Pliki o tej samej nazwie należą do siebie (nagranie i transkrypcja). Data jest odczytywana z nazwy. Nagrania do {media} MB każde, inne pliki do {whole} MB — większy plik umieść gdzie indziej i wklej adres.",
     "noFiles": "bez pliku",
     "fileDate": "Data pliku — sprawdź.",
     "slot": "Miejsce w rekolekcjach lub cyklu",
@@ -91,7 +91,7 @@
       "other": "Transkrypcja: {count} słowa"
     },
     "url": "Adres nagrania",
-    "tooBig": "Większe niż 50 MB: {names}. Umieść gdzie indziej i wklej adres.",
+    "tooBig": "Za duże (nagrania do {media} MB, inne pliki do {whole} MB): {names}. Umieść gdzie indziej i wklej adres.",
     "skipped": {
       "one": "{count} plik nie jest nagraniem ani transkrypcją — pominięty.",
       "few": "{count} pliki nie są nagraniami ani transkrypcjami — pominięte.",

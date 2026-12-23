@@ -9,6 +9,7 @@
  */
 
 import { useRef, useState } from 'react';
+import { fileFits, LIMITS_MB } from '../../cogita/media/fileLimit';
 
 import { removeFile } from '../../cogita/files';
 import { newId } from '../../core/ids';
@@ -49,8 +50,6 @@ interface Row {
   readonly slot: string;
 }
 
-/** 50 MB je Datei (`cogita/files.ts`) — grössere gehen als Adresse. */
-const LIMIT = 50 * 1024 * 1024;
 
 export function CaptureMode({ desk }: { desk: SermonDesk }) {
   const t = useT();
@@ -84,7 +83,7 @@ export function CaptureMode({ desk }: { desk: SermonDesk }) {
     setRows((was) => [...was, ...made]);
   };
   const change = (id: string, patch: Partial<Row>) => setRows((was) => was.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-  const tooBig = rows.flatMap((r) => r.media.filter((f) => f.size > LIMIT));
+  const tooBig = rows.flatMap((r) => r.media.filter((f) => !fileFits(f)));
   const blank = rows.some((r) => r.media.length === 0 && r.transcript.trim() === '' && r.url.trim() === '' && r.title.trim() === '');
 
   const save = async () => {
@@ -146,7 +145,7 @@ export function CaptureMode({ desk }: { desk: SermonDesk }) {
           <button type="button" className="wk-btn" disabled={busy !== null} onClick={() => input.current?.click()}>{t('sermons.capture.choose')}</button>
           <button type="button" className="wk-btn wk-btn-line" disabled={busy !== null} onClick={() => { setSaved([]); setRows((was) => [...was, empty(new Date().toLocaleDateString('sv-SE'))]); }}>{t('sermons.capture.blank')}</button>
         </div>
-        <small>{t('sermons.capture.hint')}</small>
+        <small>{t('sermons.capture.hint', LIMITS_MB)}</small>
       </div>
 
       {rows.length > 0 && (
@@ -186,7 +185,7 @@ export function CaptureMode({ desk }: { desk: SermonDesk }) {
         </ol>
       )}
       <datalist id="sm-places">{desk.places.map((p) => <option key={p} value={p} />)}</datalist>
-      {tooBig.length > 0 && <p className="wk-warn">{t('sermons.capture.tooBig', { names: tooBig.map((f) => f.name).join(', ') })}</p>}
+      {tooBig.length > 0 && <p className="wk-warn">{t('sermons.capture.tooBig', { ...LIMITS_MB, names: tooBig.map((f) => f.name).join(', ') })}</p>}
       {failed !== null && <p className="wk-error">{failed}</p>}
       {rows.length > 0 && (
         <div className="wk-actions">

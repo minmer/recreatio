@@ -118,7 +118,7 @@ Code: `scriptorium/sermons/`. The tab **Kazania** of a Scriptorium is one worksp
 
 | part | where it lives |
 |---|---|
-| recording | `delivery.recordings` — files (`{id, label, file}`, sealed, ≤ 50 MB each) — or `audio` / `video` addresses |
+| recording | `delivery.recordings` — files (`{id, label, file}`, sealed; audio/video up to 500 MB in pieces, a VTT up to 50 MB) — or `audio` / `video` addresses |
 | transcript | `delivery.transcript`; a paragraph may begin with its time, `[12:30] …`. Pasted SRT / VTT becomes such paragraphs (`transcript.ts`) |
 | Konspekt | `text.konspekt` (markup) |
 | corrections | `delivery.corrections`: `{id, at, quote, was, right, kind}` — `quote` finds the words in the transcript, `at` the moment; kinds `error` / `imprecise` / `slip` |
@@ -293,7 +293,17 @@ mode (`--wk-soft`, so also on surface and ground). One click sets the focal poin
 on any file field (`"<sub>Package"` for a media sub-field, e.g. `vttPackage`); `x.vtt` beside `x.mp3` becomes the
 transcript when there is none; a PDF no entry names becomes a material „Oryginał (PDF)" (role `original`) of its project
 (folder or file name = project key, else the only project); missing and unused files are listed; a re-import takes over
-stored files by id or path (nothing twice); files over 50 MB need a web address instead.
+stored files by id or path (nothing twice); a recording over 500 MB or another file over 50 MB needs a web address instead.
+
+**Long recordings** (2026-12-23, `cogita/media/fileLimit.ts`): the limit of a file comes from ONE function. Audio and video
+over 50 MB go up in pieces (`LibraryStore.upload` → `mediaStore.ts` `uploadPieces`, 4 MiB each, up to 500 MB, each piece
+retried); everything else stays one envelope up to 50 MB. The reference keeps `pieced`, `piece` and `pieces` through saving,
+export, import and the import check. `LibraryStore.openFile` plays such a file through the service worker in ranges, so a
+jump fetches only the pieces at that point. This also works for readers without an account, through the public sealed copy.
+`SermonPlayer` releases the stream when it closes (`releaseSource`). `LibraryStore.fileBlob` opens it piece by piece for
+copying (`carryFiles`) and publishing (`publishRun.ts`), and the copy is sealed again in pieces. Deleting is the same for
+both kinds: one `library_file` row. Recordings in pieces are not kept on the device; they play only online. Check:
+`app-library-long-media-check`.
 
 **Stations** (kind `station`: place, parish, from, to, role, note, picture): a text or delivery without `place` gets the
 station of its date, shown as derived, never stored (`stations.ts`). Overlaps are a warning.

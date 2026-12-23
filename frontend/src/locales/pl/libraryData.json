@@ -89,7 +89,7 @@
     "filesTitle": "Pliki nut",
     "tracksHint": "„Głos albo instrument” — ścieżki, które brzmią razem (każda osobno: sopran, alt, organy…); „Całe nagranie” — gotowa całość, słuchana sama. Można dodać kilka plików naraz: nazwa pliku podpowie, czyj to głos.",
     "filesHint": "Partytura, osobne głosy, zapis nutowy (PDF, obraz, MusicXML, MIDI).",
-    "encrypted": "Pliki są szyfrowane w przeglądarce, do 50 MB każdy.",
+    "encrypted": "Pliki są szyfrowane w przeglądarce: nagrania do {media} MB każde, inne pliki do {whole} MB.",
     "noTracks": "Nie ma jeszcze żadnej ścieżki.",
     "noFiles": "Nie ma jeszcze żadnego pliku.",
     "voiceLabel": "Głos albo instrument",

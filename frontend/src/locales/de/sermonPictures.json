@@ -27,7 +27,7 @@
       "broken": "Das Paket lässt sich nicht lesen."
     },
     "summary": "Paket: das JSON mit seinen Dateien (ZIP)",
-    "lead": "Ein ZIP mit scriptorium.json und den Dateien, die es nennt: \"package\": \"pfad/im/zip\" an jeder Datei (Aufnahmen, Materialien, Bild). Eine .vtt neben einer gleichnamigen .mp3 ist ihr Transkript mit Zeiten; ein PDF, das niemand nennt, wird Material seines Projekts. Dasselbe Paket später mit mehr Dateien noch einmal: Gespeichertes bleibt, Fehlendes kommt dazu. Dateien über {limit} MB werden nicht gespeichert — gib stattdessen eine Webadresse an.",
+    "lead": "Ein ZIP mit scriptorium.json und den Dateien, die es nennt: \"package\": \"pfad/im/zip\" an jeder Datei (Aufnahmen, Materialien, Bild). Eine .vtt neben einer gleichnamigen .mp3 ist ihr Transkript mit Zeiten; ein PDF, das niemand nennt, wird Material seines Projekts. Dasselbe Paket später mit mehr Dateien noch einmal: Gespeichertes bleibt, Fehlendes kommt dazu. Aufnahmen (Ton, Video) werden bis {media} MB je Datei gespeichert, andere Dateien bis {whole} MB; eine größere Datei wird nicht gespeichert — gib stattdessen eine Webadresse an.",
     "dropHere": "ZIP hier ablegen (oder scriptorium.json mit seinen Dateien)",
     "choose": "Paket wählen…",
     "readOnly": "Du kannst dieses Skriptorium nur lesen; zum Importieren braucht es das Recht zu schreiben.",
@@ -76,7 +76,7 @@
       "other": "{count} Dateien des Pakets werden nirgends genannt"
     },
     "unusedSay": "Sie werden nicht gespeichert. Nenne sie mit \"package\" in scriptorium.json.",
-    "tooBigHead": "Grösser als {limit} MB",
+    "tooBigHead": "Zu groß zum Speichern (Aufnahmen über {media} MB, andere Dateien über {whole} MB)",
     "tooBigSay": "Diese Dateien werden nicht gespeichert. Gib die Webadresse an, unter der man sie hört oder sieht (YouTube, deine Seite), oder teile sie und importiere noch einmal.",
     "size": "{mb} MB",
     "address": "Webadresse stattdessen",

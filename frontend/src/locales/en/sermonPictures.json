@@ -27,7 +27,7 @@
       "broken": "The package cannot be read."
     },
     "summary": "Package: the JSON with its files (ZIP)",
-    "lead": "A ZIP with scriptorium.json and the files it names: \"package\": \"path/in/zip\" on any file (recordings, materials, picture). A .vtt beside an .mp3 of the same name is its timed transcript; a PDF nobody names becomes a material of its project. Import the same package again later with more files: what is stored stays, what was missing is attached. Files over {limit} MB are not stored — give a web address instead.",
+    "lead": "A ZIP with scriptorium.json and the files it names: \"package\": \"path/in/zip\" on any file (recordings, materials, picture). A .vtt beside an .mp3 of the same name is its timed transcript; a PDF nobody names becomes a material of its project. Import the same package again later with more files: what is stored stays, what was missing is attached. Recordings (audio, video) are stored up to {media} MB each, other files up to {whole} MB; a larger file is not stored — give a web address instead.",
     "dropHere": "Drop the ZIP here (or scriptorium.json with its files)",
     "choose": "Choose package…",
     "readOnly": "You can only read this Scriptorium; importing needs the right to write.",
@@ -76,7 +76,7 @@
       "other": "{count} files of the package are named nowhere"
     },
     "unusedSay": "They are not stored. Name them with \"package\" in scriptorium.json.",
-    "tooBigHead": "Larger than {limit} MB",
+    "tooBigHead": "Too large to store (recordings over {media} MB, other files over {whole} MB)",
     "tooBigSay": "These files are not stored. Give the web address where they can be heard or seen (YouTube, your page), or split them and import again.",
     "size": "{mb} MB",
     "address": "Web address instead",

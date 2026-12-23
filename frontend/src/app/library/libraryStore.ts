@@ -32,6 +32,7 @@ import { citedKeys, mapRefTokens } from './libraryMarkup';
 import { HEAVY_KINDS, TEXT_KIND } from './sourceText';
 import { keepsKey, whoNow, WorkspaceError } from '../core/session';
 import { fileUrl, removeFile, uploadFile } from '../cogita/files';
+import { fileFits, goesPieced, isPiecedRef, limitMb } from '../cogita/media/fileLimit';
 import type { MediaRef } from '../cogita/schema';
 import { mediaOf } from './music';
 import { openVersion, type VersionRow } from '../cogita/versions';
@@ -617,16 +618,58 @@ export class LibraryStore implements Lookup {
    * 2026-10-26 (Muzyka) — EINE DATEI IN DIESE BIBLIOTHEK: im Browser versiegelt unter dem jüngsten Schlüssel
    * des Bereichs, wie in Nauka (`cogita/files.ts`); zurück kommt der Verweis, der in ein Feld gehört.
    */
-  async upload(file: File): Promise<MediaRef> {
-    return uploadFile(this.libraryId, await this.writeKey(), file);
+  /*
+   * 2026-12-23 — Ton und Film über 50 MB gehen in Stücken hinauf (`cogita/media/mediaStore.ts` `uploadPieces`, bis 500 MB); der
+   * Verweis trägt dann `pieced`, `piece`, `pieces`. Alles andere bleibt EINE Hülle bis 50 MB (`cogita/media/fileLimit.ts`).
+   * `onProgress(bytes, alle)`; `signal` bricht ab.
+   */
+  async upload(file: File, onProgress?: (done: number, total: number) => void, signal?: AbortSignal): Promise<MediaRef> {
+    if (!fileFits(file)) throw new WorkspaceError(t('cogitaData.files.tooBig', { mb: limitMb(file) }));
+    const newest = await this.writeKey();
+    if (goesPieced(file)) {
+      const { uploadPieces } = await import('../cogita/media/mediaStore');
+      return uploadPieces(this.libraryId, newest, file, onProgress, signal);
+    }
+    signal?.throwIfAborted();
+    const ref = await uploadFile(this.libraryId, newest, file);
+    onProgress?.(file.size, file.size);
+    return ref;
   }
 
-  /** … und eine öffnen, als `blob:`-Adresse — liegt sie in einer Nachbarbibliothek, mit deren Schlüssel. */
-  openFile(ref: MediaRef): Promise<string | null> {
+  /** Wo eine Datei liegt und mit welchen Schlüsseln sie sich öffnet — in einer Nachbarbibliothek mit deren. */
+  private fileHome(ref: MediaRef): { owner: string; keyOf: (epoch: number) => Promise<Uint8Array | undefined> } | null {
     const owner = ref.library ?? this.libraryId;
     const home: LibraryStore | undefined = owner === this.libraryId ? this : this.peers().find((p) => p.libraryId === owner);
-    if (home === undefined) return Promise.resolve(null);
-    return fileUrl(owner, ref, async (epoch) => (await home.keysFor([epoch])).get(epoch));
+    if (home === undefined) return null;
+    return { owner, keyOf: async (epoch) => (await home.keysFor([epoch])).get(epoch) };
+  }
+
+  /**
+   * … und eine öffnen, als Adresse für `<img>`, `<audio>`, `<video>` oder einen Download. Eine Datei in Stücken spielt über den
+   * Service Worker in Bereichen (springen holt nur die Stücke an der Stelle); wer sie nicht mehr braucht, gibt sie mit
+   * `releaseSource(url)` frei (`mediaStore.ts`).
+   */
+  openFile(ref: MediaRef): Promise<string | null> {
+    const home = this.fileHome(ref);
+    if (home === null) return Promise.resolve(null);
+    if (isPiecedRef(ref)) {
+      return import('../cogita/media/mediaStore')
+        .then((m) => m.piecedSource(home.owner, ref, home.keyOf))
+        .then((s) => s?.url ?? null, () => null);
+    }
+    return fileUrl(home.owner, ref, home.keyOf);
+  }
+
+  /** 2026-12-23 — die ganze Datei geöffnet (Kopieren, Veröffentlichen): eine in Stücken Stück für Stück; `null`: sie öffnet sich nicht. */
+  async fileBlob(ref: MediaRef): Promise<Blob | null> {
+    const home = this.fileHome(ref);
+    if (home === null) return null;
+    if (isPiecedRef(ref)) {
+      const { piecedBlob } = await import('../cogita/media/mediaStore');
+      return piecedBlob(home.owner, ref, home.keyOf).catch(() => null);
+    }
+    const url = await fileUrl(home.owner, ref, home.keyOf);
+    return url === null ? null : (await fetch(url)).blob();
   }
 
   /** Ob dieser Speicher eine Abschrift auf dem Gerät halten darf — nur der eines Kontos, und nur bei `kept`. */
@@ -1152,9 +1195,8 @@ export class LibraryStore implements Lookup {
     const moved = new Map<string, MediaRef>();
     try {
       for (const ref of own) {
-        const url = await this.openFile(ref);
-        if (url === null) throw new WorkspaceError(t('libraryData.store.fileUnopenable', { name: ref.name ?? t('libraryData.music.file') }));
-        const blob = await (await fetch(url)).blob();
+        const blob = await this.fileBlob(ref);
+        if (blob === null) throw new WorkspaceError(t('libraryData.store.fileUnopenable', { name: ref.name ?? t('libraryData.music.file') }));
         const copy = await target.upload(new File([blob], ref.name ?? 'plik', { type: ref.mime ?? blob.type }));
         made.push(copy);
         moved.set(ref.file, copy);

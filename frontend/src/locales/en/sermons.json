@@ -74,7 +74,7 @@
     "drop": "Drop recordings and transcripts here",
     "choose": "Choose files",
     "blank": "Without a file",
-    "hint": "Files with the same name belong together (a recording and its transcript). The date is read from the name. Up to 50 MB for each file — put a longer recording elsewhere and paste its address.",
+    "hint": "Files with the same name belong together (a recording and its transcript). The date is read from the name. Recordings up to {media} MB each, other files up to {whole} MB — put a larger file elsewhere and paste its address.",
     "noFiles": "no file",
     "fileDate": "Date of the file — check it.",
     "slot": "Place in a retreat or series",
@@ -85,7 +85,7 @@
       "other": "Transcript: {count} words"
     },
     "url": "Address of the recording",
-    "tooBig": "Larger than 50 MB: {names}. Put it elsewhere and paste its address.",
+    "tooBig": "Too large (recordings up to {media} MB, other files up to {whole} MB): {names}. Put it elsewhere and paste its address.",
     "skipped": {
       "one": "{count} file is neither a recording nor a transcript — skipped.",
       "other": "{count} files are neither recordings nor transcripts — skipped."

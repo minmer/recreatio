@@ -31,7 +31,7 @@
       "broken": "Nie da się odczytać paczki."
     },
     "summary": "Paczka: JSON razem z plikami (ZIP)",
-    "lead": "ZIP z plikiem scriptorium.json i plikami, które wskazuje: \"package\": \"ścieżka/w/zip\" przy każdym pliku (nagrania, materiały, obraz). Plik .vtt obok .mp3 o tej samej nazwie to jego transkrypcja z czasami; PDF, którego nikt nie wskazuje, staje się materiałem swojego projektu. Tę samą paczkę można później zaimportować jeszcze raz z kolejnymi plikami: zapisane zostaje, brakujące dochodzi. Pliki powyżej {limit} MB nie są zapisywane — podaj zamiast nich adres w sieci.",
+    "lead": "ZIP z plikiem scriptorium.json i plikami, które wskazuje: \"package\": \"ścieżka/w/zip\" przy każdym pliku (nagrania, materiały, obraz). Plik .vtt obok .mp3 o tej samej nazwie to jego transkrypcja z czasami; PDF, którego nikt nie wskazuje, staje się materiałem swojego projektu. Tę samą paczkę można później zaimportować jeszcze raz z kolejnymi plikami: zapisane zostaje, brakujące dochodzi. Nagrania (dźwięk, wideo) są zapisywane do {media} MB każde, inne pliki do {whole} MB; większy plik nie zostanie zapisany — podaj zamiast niego adres w sieci.",
     "dropHere": "Upuść tu ZIP (albo scriptorium.json z plikami)",
     "choose": "Wybierz paczkę…",
     "readOnly": "To Scriptorium możesz tylko czytać; import wymaga prawa zapisu.",
@@ -98,7 +98,7 @@
       "other": "{count} pliku z paczki nie jest nigdzie wskazane"
     },
     "unusedSay": "Nie zostaną zapisane. Wskaż je przez \"package\" w scriptorium.json.",
-    "tooBigHead": "Większe niż {limit} MB",
+    "tooBigHead": "Za duże, by je zapisać (nagrania powyżej {media} MB, inne pliki powyżej {whole} MB)",
     "tooBigSay": "Te pliki nie zostaną zapisane. Podaj adres, pod którym można je usłyszeć lub zobaczyć (YouTube, twoja strona), albo podziel je i zaimportuj jeszcze raz.",
     "size": "{mb} MB",
     "address": "Adres w sieci zamiast pliku",

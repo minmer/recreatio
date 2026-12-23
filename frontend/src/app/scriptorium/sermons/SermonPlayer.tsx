@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 
+import { isPiecedRef } from '../../cogita/media/fileLimit';
 import { useT } from '../../core/i18n';
 import { str, type EntryData } from '../../library/libraryKinds';
 import { mediaOf } from '../../library/music';
@@ -137,6 +138,15 @@ function FilePlayer({ file, video, openFile, media, start, onStarted, onTime, on
     setState('loading');
     openFile(file).then((found) => { if (found === null) setState('failed'); else { setUrl(found); setState('idle'); } }, () => setState('failed'));
   }, [file, openFile]);
+  /*
+   * 2026-12-23 — ein langes Nagranie (in Stücken) spielt über den Service Worker in Bereichen: springen holt nur die Stücke an der
+   * Stelle. Schliesst der Spieler, wird der Strom freigegeben.
+   */
+  const pieced = isPiecedRef(file);
+  useEffect(() => {
+    if (url === null || !pieced) return undefined;
+    return () => { void import('../../cogita/media/mediaStore').then((m) => m.releaseSource(url), () => undefined); };
+  }, [url, pieced]);
   useEffect(() => {
     if (start === null || url !== null || state === 'loading') return;
     load(start);

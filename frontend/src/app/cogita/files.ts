@@ -18,9 +18,11 @@ import { dropFile, keepFile, keptFile, pinFile } from '../core/keptFiles';
 import { heldProofs } from '../links/linkAccess';
 import { API, call, LINKS_HEADER, WorkspaceError } from '../core/session';
 import type { MediaRef, MediaType } from './schema';
+import { WHOLE_MAX } from './media/fileLimit';
 import { appLang, localeOf, t } from '../core/i18n';
 
-const MAX = 50 * 1024 * 1024;
+/* 2026-12-23 — die Grenze einer Hülle steht an EINER Stelle (`media/fileLimit.ts`); längere Medien gehen in Stücken (`LibraryStore.upload`). */
+const MAX = WHOLE_MAX;
 
 const fileAad = (fileId: string) => aad('library', 'file', fileId, Field.LibraryFile, 1);
 

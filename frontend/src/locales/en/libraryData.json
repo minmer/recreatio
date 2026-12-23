@@ -89,7 +89,7 @@
     "filesTitle": "Sheet music files",
     "tracksHint": "“Voice or instrument” — tracks that sound together (each separately: soprano, alto, organ…); “Whole recording” — a finished whole, heard on its own. You can add several files at once: the file name suggests whose voice it is.",
     "filesHint": "Full score, separate parts, notation (PDF, image, MusicXML, MIDI).",
-    "encrypted": "Files are encrypted in the browser, up to 50 MB each.",
+    "encrypted": "Files are encrypted in the browser: recordings up to {media} MB each, other files up to {whole} MB.",
     "noTracks": "There is no track yet.",
     "noFiles": "There is no file yet.",
     "voiceLabel": "Voice or instrument",

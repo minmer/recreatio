@@ -30,9 +30,9 @@ export async function runPublish(plan: PublishPlan, source: LibraryStore, target
         const old = had.get(ref.file);
         if (old !== undefined) { files.push({ from: ref.file, file: old }); had.delete(ref.file); continue; }
         /* Jede Fassung hat ihre eigene Kopie: gelöscht wird eine Datei mit dem Eintrag, dem sie gehört. */
-        const url = await source.openFile(ref);
-        if (url === null) throw new WorkspaceError(t('sermons.publish.fileClosed', { name: ref.name ?? '' }));
-        const blob = await (await fetch(url)).blob();
+        /* 2026-12-23 — eine Datei in Stücken (ein langes Nagranie) wird Stück für Stück geöffnet und drüben wieder in Stücken versiegelt. */
+        const blob = await source.fileBlob(ref);
+        if (blob === null) throw new WorkspaceError(t('sermons.publish.fileClosed', { name: ref.name ?? '' }));
         const copy = await target.upload(new File([blob], ref.name ?? 'plik', { type: ref.mime ?? blob.type })); // i18n-ignore
         made.push(copy);
         files.push({ from: ref.file, file: copy });

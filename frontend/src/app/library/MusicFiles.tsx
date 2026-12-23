@@ -10,6 +10,7 @@
  */
 
 import { useEffect, useId, useState } from 'react';
+import { LIMITS_MB } from '../cogita/media/fileLimit';
 
 import { removeFile } from '../cogita/files';
 import type { MediaRef } from '../cogita/schema';
@@ -170,7 +171,7 @@ export function MusicFiles({ store, data, set, commit, readOnly, which }: {
       <h2 className="lib-box-h">{tracks ? t('libraryData.music.tracksTitle') : t('libraryData.music.filesTitle')}{items.length > 0 && <span className="lib-count"> {items.length}</span>}</h2>
       <p className="wk-hint">
         {tracks ? t('libraryData.music.tracksHint') : t('libraryData.music.filesHint')}
-        {' '}{t('libraryData.music.encrypted')}
+        {' '}{t('libraryData.music.encrypted', LIMITS_MB)}
       </p>
       {items.length === 0 && <p className="wk-empty">{tracks ? t('libraryData.music.noTracks') : t('libraryData.music.noFiles')}</p>}
       {items.length > 0 && (

@@ -8,6 +8,7 @@
  */
 
 import { useMemo, useRef, useState, type DragEvent } from 'react';
+import { LIMITS_MB } from '../../../cogita/media/fileLimit';
 
 import { useT } from '../../../core/i18n';
 import { WorkspaceError } from '../../../core/session';
@@ -21,7 +22,7 @@ import { MessageList } from '../../../ui/MessageList';
 import type { ScriptoriumImportPlan } from '../../scriptoriumJson';
 import { runScriptoriumImport } from '../../work/workImport';
 import {
-  attachFiles, cleanPath, FILE_LIMIT, openPackage, packageErrorText, packageLines, preparePackage, type FileSlot, type OpenPackage
+  attachFiles, cleanPath, openPackage, packageErrorText, packageLines, preparePackage, type FileSlot, type OpenPackage
 } from '../package';
 import { accentOfFile } from './measure';
 import { hexColor } from './pictureTools';
@@ -131,7 +132,7 @@ export function PackagePanel({ store, plan, writes }: PackagePanelProps) {
     <details className="wk-fold sp-pack" open={pack !== null || done !== null || undefined}>
       <summary>{t('sermonPictures.package.summary')}</summary>
       <div className="sp-pack-body">
-        <p className="sp-pack-lead">{t('sermonPictures.package.lead', { limit: FILE_LIMIT / 1048576 })}</p>
+        <p className="sp-pack-lead">{t('sermonPictures.package.lead', LIMITS_MB)}</p>
         <div
           className="sp-pack-drop" data-drop={drag || undefined}
           onDragOver={(e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); setDrag(true); } }}
@@ -173,7 +174,7 @@ export function PackagePanel({ store, plan, writes }: PackagePanelProps) {
             )}
             {report.tooBig.length > 0 && (
               <div className="sp-pack-list" data-too-big="">
-                <p className="wk-json-h">{t('sermonPictures.package.tooBigHead', { limit: FILE_LIMIT / 1048576 })}</p>
+                <p className="wk-json-h">{t('sermonPictures.package.tooBigHead', LIMITS_MB)}</p>
                 <p className="sp-pack-say">{t('sermonPictures.package.tooBigSay')}</p>
                 <ul>
                   {report.tooBig.map((s) => (

@@ -32,6 +32,9 @@ import { mapRefTokens } from './libraryMarkup';
 import { kindOf, LIBRARY_KINDS, outline, slug, type EntryData, type LibEntry, type LibField, type LibKind, ALIASES, aliasesOf, mapMarkups, shownMarkup, tagsOf, type Lookup } from './libraryKinds';
 import { record } from '../core/jsonKit';
 
+/** A positive whole number (the piece size and count of a file in pieces). */
+const wholeNumber = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x > 0;
+
 export const LIBRARY_FORMAT = 'recreatio/library';
 
 /**
@@ -371,7 +374,9 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
           file: o.file, type,
           ...(typeof o.name === 'string' && o.name.trim() !== '' ? { name: o.name.slice(0, 200) } : {}),
           ...(typeof o.mime === 'string' && o.mime.trim() !== '' ? { mime: o.mime } : {}),
-          ...(typeof o.library === 'string' && isUuid(o.library) ? { library: o.library } : {})
+          ...(typeof o.library === 'string' && isUuid(o.library) ? { library: o.library } : {}),
+          /* 2026-12-23 — a file in pieces (a long recording, `cogita/media/fileLimit.ts`) keeps how it is stored, or it cannot be opened. */
+          ...(o.pieced === true && wholeNumber(o.piece) && wholeNumber(o.pieces) ? { pieced: true, piece: o.piece, pieces: o.pieces } : {})
         };
       }
       case 'select': {

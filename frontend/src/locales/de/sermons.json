@@ -74,7 +74,7 @@
     "drop": "Aufnahmen und Transkripte hierher ziehen",
     "choose": "Dateien wählen",
     "blank": "Ohne Datei",
-    "hint": "Dateien mit gleichem Namen gehören zusammen (Aufnahme und Transkript). Das Datum wird aus dem Namen gelesen. Bis 50 MB pro Datei — eine längere Aufnahme anderswo ablegen und die Adresse einfügen.",
+    "hint": "Dateien mit gleichem Namen gehören zusammen (Aufnahme und Transkript). Das Datum wird aus dem Namen gelesen. Aufnahmen bis {media} MB je Datei, andere Dateien bis {whole} MB — eine größere Datei anderswo ablegen und die Adresse einfügen.",
     "noFiles": "keine Datei",
     "fileDate": "Datum der Datei — bitte prüfen.",
     "slot": "Platz in Exerzitien oder Reihe",
@@ -85,7 +85,7 @@
       "other": "Transkript: {count} Wörter"
     },
     "url": "Adresse der Aufnahme",
-    "tooBig": "Größer als 50 MB: {names}. Anderswo ablegen und die Adresse einfügen.",
+    "tooBig": "Zu groß (Aufnahmen bis {media} MB, andere Dateien bis {whole} MB): {names}. Anderswo ablegen und die Adresse einfügen.",
     "skipped": {
       "one": "{count} Datei ist weder Aufnahme noch Transkript — übergangen.",
       "other": "{count} Dateien sind weder Aufnahmen noch Transkripte — übergangen."

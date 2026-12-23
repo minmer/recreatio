@@ -22,11 +22,10 @@ import type { MediaRef } from '../../cogita/schema';
 import { zipData, zipEntries, ZipError, type ZipEntry } from '../../cogita/media/zipRead';
 import { kindOf, slug, str, type EntryData, type LibEntry } from '../../library/libraryKinds';
 import { transcriptFrom } from './transcript';
+import { fileLimit } from '../../cogita/media/fileLimit';
 
 /** The document inside the ZIP. */
 export const PACKAGE_DOC = 'scriptorium.json';
-/** What one stored file may weigh (the library's limit, `cogita/files.ts`). */
-export const FILE_LIMIT = 50 * 1024 * 1024;
 
 type Json = Record<string, unknown>;
 const isObj = (x: unknown): x is Json => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -151,7 +150,7 @@ export interface PackageReport {
   /** Paths named but not in the package (and not stored yet). */
   readonly missing: readonly FileSlot[];
   /** Named files over the limit — not uploaded; `address` when the author gave a web address instead. */
-  readonly tooBig: readonly (FileSlot & { readonly size: number; readonly address: string })[];
+  readonly tooBig: readonly (FileSlot & { readonly size: number; readonly address: string; readonly limit: number })[];
   /** Files of the package nobody names. */
   readonly unused: readonly string[];
   /** `x.vtt` found beside `x.mp3`. */
@@ -322,16 +321,18 @@ export function preparePackage(doc: unknown, files: readonly PackFile[], options
   const upload: FileSlot[] = [];
   const kept: FileSlot[] = [];
   const missing: FileSlot[] = [];
-  const tooBig: (FileSlot & { size: number; address: string })[] = [];
+  /* 2026-12-23 — the limit of THIS file (`cogita/media/fileLimit.ts`): recordings in pieces up to 500 MB, the rest 50 MB. */
+  const tooBig: (FileSlot & { size: number; address: string; limit: number })[] = [];
   for (const slot of slots) {
     const found = findPath(paths, slot.path);
     if (found !== undefined) used.add(found);
     if (slot.attached) { kept.push(slot); continue; }
     if (found === undefined) { missing.push(slot); continue; }
     const size = sizeOf.get(found) ?? 0;
-    if (size > FILE_LIMIT) {
+    const limit = fileLimit({ name: found, type: mimeOfPath(found) });
+    if (size > limit) {
       const address = (options.addresses?.get(found) ?? options.addresses?.get(slot.path) ?? '').trim();
-      tooBig.push({ ...slot, size, address });
+      tooBig.push({ ...slot, size, address, limit });
       if (address !== '') giveAddress(list, slot, address);
       continue;
     }
@@ -380,7 +381,7 @@ const where = (s: FileSlot): string => t('sermonPictures.package.where', { title
 export function packageWarnings(report: PackageReport): string[] {
   return [
     ...report.missing.map((s) => t('sermonPictures.package.missing', { where: where(s) })),
-    ...report.tooBig.map((s) => t(s.address === '' ? 'sermonPictures.package.tooBig' : 'sermonPictures.package.tooBigAddress', { where: where(s), mb: Math.round(s.size / 1048576), limit: FILE_LIMIT / 1048576, address: s.address })),
+    ...report.tooBig.map((s) => t(s.address === '' ? 'sermonPictures.package.tooBig' : 'sermonPictures.package.tooBigAddress', { where: where(s), mb: Math.round(s.size / 1048576), limit: Math.round(s.limit / 1048576), address: s.address })),
     ...report.unused.map((path) => t('sermonPictures.package.unused', { path })),
     ...report.loosePdfs.map((path) => t('sermonPictures.package.loosePdf', { path }))
   ];

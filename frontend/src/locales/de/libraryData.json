@@ -89,7 +89,7 @@
     "filesTitle": "Notendateien",
     "tracksHint": "„Stimme oder Instrument“ — Spuren, die zusammen klingen (jede einzeln: Sopran, Alt, Orgel…); „Ganze Aufnahme“ — ein fertiges Ganzes, allein gehört. Du kannst mehrere Dateien auf einmal hinzufügen: der Dateiname verrät, wessen Stimme es ist.",
     "filesHint": "Partitur, einzelne Stimmen, Notensatz (PDF, Bild, MusicXML, MIDI).",
-    "encrypted": "Dateien werden im Browser verschlüsselt, bis 50 MB je Datei.",
+    "encrypted": "Dateien werden im Browser verschlüsselt: Aufnahmen bis {media} MB je Datei, andere Dateien bis {whole} MB.",
     "noTracks": "Noch keine Spur.",
     "noFiles": "Noch keine Datei.",
     "voiceLabel": "Stimme oder Instrument",

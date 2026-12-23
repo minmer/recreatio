@@ -4,7 +4,7 @@
  *
  *   package     scriptorium.json + picture + mp3 + vtt + PDF in one ZIP; the plan; "package" on file fields; x.vtt beside x.mp3 →
  *               the recording's vtt and the delivery's timed transcript; an unnamed PDF → a material of its project („Oryginał (PDF)");
- *               missing and unused files; a second import attaches what was missing and duplicates nothing; > 50 MB → a warning
+ *               missing and unused files; a second import attaches what was missing and duplicates nothing; a recording > 500 MB or another file > 50 MB → a warning
  *               and a web address in its place
  *   check       check_import "scriptorium" with the package's file names (importCheck/registry.ts)
  *   picture     accentPair reads ≥ 4.5 : 1 on the surfaces of both modes; one click → the focal point; SeriesPicture draws
@@ -178,14 +178,18 @@ try {
   const third = PK.preparePackage(doc, (await PK.openPackage([await zipOf(true)])).files, { look: { get: (id) => store.own(id), byKey: (k) => store.ownByKey(k) } });
   eq([third.report.upload.length, third.report.kept.length, third.report.missing.length], [0, 5, 0], 'a third import: everything is stored, nothing to upload');
 
-  /* == Too large ================================================================================================================ */
-  const big = pack.files.map((f) => (f.path.endsWith('.mp3') ? { ...f, size: 60 * 1024 * 1024 } : f));
+  /* == Too large (2026-12-23: a recording up to 500 MB goes in pieces; a PDF or picture over 50 MB does not) ======================== */
+  const long = pack.files.map((f) => (f.path.endsWith('.mp3') ? { ...f, size: 60 * 1024 * 1024 } : f));
+  const fine = PK.preparePackage(doc, long, { texts: pack.texts });
+  ok(fine.report.tooBig.length === 0 && fine.report.upload.some((s) => s.path.endsWith('.mp3')), '60 MB recording: uploaded (in pieces), not too large');
+  const big = pack.files.map((f) => (f.path.endsWith('.mp3') ? { ...f, size: 600 * 1024 * 1024 } : f.path.endsWith('.pdf') ? { ...f, size: 60 * 1024 * 1024 } : f));
   const heavy = PK.preparePackage(doc, big, { texts: pack.texts });
-  eq(heavy.report.tooBig.map((s) => s.path), ['audio/2024-12-02.mp3'], '> 50 MB: listed as too large');
-  ok(!heavy.report.upload.some((s) => s.path.endsWith('.mp3')), '> 50 MB: not uploaded');
-  ok(PK.packageWarnings(heavy.report).some((w) => w.includes('60 MB') && w.includes('50 MB')), '> 50 MB: a warning that says how large');
+  eq(heavy.report.tooBig.map((s) => s.path).sort(), ['audio/2024-12-02.mp3', ...heavy.report.tooBig.filter((s) => s.path.endsWith('.pdf')).map((s) => s.path)].sort(), '> 500 MB recording: listed as too large');
+  ok(!heavy.report.upload.some((s) => s.path.endsWith('.mp3')), '> 500 MB recording: not uploaded');
+  ok(PK.packageWarnings(heavy.report).some((w) => w.includes('600 MB') && w.includes('500 MB')), '> 500 MB: a warning that says how large and the recording limit');
+  ok(heavy.report.tooBig.filter((s) => s.path.endsWith('.pdf')).every((s) => PK.packageWarnings(heavy.report).some((w) => w.includes(s.path) && w.includes('50 MB'))), '> 50 MB PDF: its warning names the 50 MB limit');
   const addressed = PK.preparePackage(doc, big, { texts: pack.texts, addresses: new Map([['audio/2024-12-02.mp3', 'https://example.org/roraty-1.mp3']]) });
-  eq(addressed.doc.entries.find((e) => e.kind === 'delivery').data.audio, 'https://example.org/roraty-1.mp3', '> 50 MB: the web address goes into the delivery\'s audio');
+  eq(addressed.doc.entries.find((e) => e.kind === 'delivery').data.audio, 'https://example.org/roraty-1.mp3', 'too large: the web address goes into the delivery\'s audio');
 
   /* == check_import with the package's file names ================================================================================= */
   const checked = await X.checkImport('scriptorium', doc, { packageFiles: pack.files.map((f) => f.path) });
