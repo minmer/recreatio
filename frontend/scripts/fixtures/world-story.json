@@ -44,9 +44,9 @@
     { "ref": "@wst/s/scene-2", "kinds": ["@wst/k/slide"], "data": { "tytul": "The wire gets warm", "tekst": "Mia joins the wire to the battery. Something flows through it.", "o_czym": ["@wst/t/current"] } },
     { "ref": "@wst/s/now-you", "kinds": ["@wst/k/slide"], "data": { "tytul": "The old workshop", "tekst": "Mia stops at the ruined workshop by the road. Now you." } },
 
-    { "ref": "@wst/q/voltage", "kinds": ["question"], "data": { "form": "one", "prompt": "What pushes the charge around a circuit?", "options": ["Voltage", "Colour", "Weight"], "correct": [0], "explain": ["@wst/s/voltage"], "about": ["@wst/t/voltage"], "group": "wst/voltage", "core": true } },
+    { "ref": "@wst/q/voltage", "kinds": ["question"], "data": { "form": "one", "prompt": "What pushes the charge around a circuit?", "options": ["Voltage", "Colour", "Weight"], "correct": [0], "explain": ["@wst/s/voltage"], "about": ["@wst/t/voltage"], "core": true } },
     { "ref": "@wst/q/current", "kinds": ["question"], "data": { "form": "one", "prompt": "What is current?", "options": ["Charge passing each second", "The length of the wire", "The colour of the wire"], "correct": [0], "explain": ["@wst/s/current"], "about": ["@wst/t/current"], "group": "wst/current", "core": true } },
-    { "ref": "@wst/q/resistor", "kinds": ["question"], "data": { "form": "one", "prompt": "What does a resistor do?", "options": ["Holds the current back", "Makes new charge", "Stores light"], "correct": [0], "explain": ["@wst/s/resistor"], "about": ["@wst/t/resistor"], "group": "wst/resistor", "core": true } },
+    { "ref": "@wst/q/resistor", "kinds": ["question"], "data": { "form": "one", "prompt": "What does a resistor do?", "options": ["Holds the current back", "Makes new charge", "Stores light"], "correct": [0], "explain": ["@wst/s/resistor"], "about": ["@wst/t/resistor"], "core": true } },
     { "ref": "@wst/q/capacitor", "kinds": ["question"], "data": { "form": "one", "prompt": "What is a capacitor made of?", "options": ["Two plates with a gap", "One long wire", "A small lamp"], "correct": [0], "explain": ["@wst/s/capacitor-1"], "about": ["@wst/t/capacitor"], "group": "wst/capacitor", "core": true } },
     { "ref": "@wst/q/n-current", "kinds": ["question"], "data": { "form": "one", "prompt": "Mia: \"What flows through the wire?\"", "options": ["Charge", "Air", "Light"], "correct": [0], "feedback": ["Yes — charge.", "Air stays outside the wire.", "Light is not what flows here."], "about": ["@wst/t/current"], "group": "wst/current", "scope": "narrative", "owner": "@wst/ep" } },
     { "ref": "@wst/q/ws-plates", "kinds": ["question"], "data": { "form": "one", "prompt": "How many plates does the capacitor need?", "options": ["Two", "One", "Five"], "correct": [0], "group": "wst/capacitor", "scope": "worksheet", "owner": "@wst/lab" } },
@@ -115,6 +115,7 @@
         { "id": "e5", "from": "sc3", "out": "next", "to": "end", "in": "in" }
       ] } }
   ],
+  "settings": [{ "language": "pl" }],
   "views": [
     { "ref": "@wst/map", "name": "Obwód (świat testowy)", "mode": "landscape", "steps": [{ "type": "source.kind", "config": { "kind": "@wst/k/topic" } }], "landscape": { "style": "world" } }
   ],

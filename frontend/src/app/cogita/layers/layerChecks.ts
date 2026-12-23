@@ -45,7 +45,7 @@ import { flowHasStory, storyIssues } from './storyChecks';
 import {
   DELIVERABLE, deliverableItems, legacyItems, readWorkspace, taskItems, tasksOf, type ContentItem, type Workspace
 } from '../workspace/workspace';
-import { materialProblems, validateWorkspace, type WorkspaceLevel, type WorkspaceProblem } from '../workspace/workspaceGraph';
+import { benchProblems, materialProblems, validateWorkspace, type WorkspaceLevel, type WorkspaceProblem } from '../workspace/workspaceGraph';
 import { contentProblems } from '../workspace/workspacePlan';
 import { labProblems, materialLookupFrom, picturesOf } from '../workspace/workspaceLab';
 import { teachBaseOf, teachFlowOf, teachProblems, type TeachBase } from '../workspace/teach';
@@ -642,6 +642,13 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
       put(p.code, p.level, t(`worldChecks.${p.code}.${key}`, { doc, at: place(p.at), list, type }));
     }
 
+    /* 2026-12-23 (WORKSHEET §9) — the rules of a bench (`benchProblems`): the task done alone, what a task lays out, a gate, what is recommended before. */
+    const sheets = materialLookupFrom(() => state.docs('worksheet'));
+    for (const p of benchProblems(ws, (ref) => sheets(ref) !== null)) {
+      const short = p.code.slice('workspace.'.length);
+      const message = t(`cogitaWorkspace.check.${short}.message`, { doc, at: place(p.at), list: listOf(p.ids.map((x) => quoted(x)), 8), pass: p.ids[0] ?? '', asked: p.ids[1] ?? '' });
+      out.push({ code: p.code, weight: p.level, message, fix: t(`cogitaWorkspace.check.${short}.fix`), ids: [ws.id], entity: me });
+    }
     /* 2026-12-13 (L9) — Aussagen, gemeinsames Material, Bilder (`labProblems`, dieselbe Umsetzung wie im Editor); Material über alle Arkusze der Baza. */
     for (const p of labProblems(ws, { formOf, lookup: materialLookupFrom(() => state.docs('worksheet')) })) {
       put(p.code, p.level, t(`worldChecks.${p.code}.message`, { doc, at: place(p.at), list: listOf(p.ids.map((x) => quoted(x)), 8) }));

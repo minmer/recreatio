@@ -324,6 +324,10 @@ export interface BenchObject {
   reveal(at: Address): void;
   /** The stock of things one can insert (parts of a box, blocks of a program), for `choose: "stock"`. */
   stock(): readonly { readonly id: string; readonly label: string; readonly icon?: string; readonly left: number | null }[];
+  /** 2026-12-23 (SCENE, WB-SCENE-15) — where a thing of its stock can be laid without a touch (a name card's blank callouts, the free
+   *  places that take a part, a free point): the import check tries a stock item there; the bench never builds an object's addresses.
+   *  Optional: without it a stock item is tried with nothing touched and at the places `find("1")` gives. */
+  insertPlaces?(stockId: string): readonly Address[];
   /** The link kinds it knows, for `choose: "linkKinds"`. */
   linkKinds(): readonly { readonly id: string; readonly label: string }[];
   /** The rule layers / measurements it can show. */

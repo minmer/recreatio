@@ -215,6 +215,15 @@ try {
     await phone.suspend('t:q1', true);
     await laptop.suspend('t:q2', true);
     check('1 suspensions from two devices: both kept', [...(await reload()).progress.suspended].sort(), ['t:q1', 't:q2']);
+
+    /* 2026-12-23 (order C.8) — a laboratory's stage only rises: a stale device's lower stage never replaces a higher one. */
+    const tablet = await learner(await device('tablet'));
+    await laptop.keepModelValues({ '~labstage.lab-a': 6 });
+    await tablet.keepModelValues({ '~labstage.lab-a': 4, '~labstage.lab-b': 2 });
+    const stages = await reload();
+    check('1 lab stages across devices: the stale tablet\'s 4 does not replace the laptop\'s 6; its own new lab counts', [stages.progress.values['~labstage.lab-a'], stages.progress.values['~labstage.lab-b'], tablet.progress.values['~labstage.lab-a']], [6, 2, 6]);
+    await laptop.keepModelValues({ '~labstage.lab-b': 1 });
+    check('1 lab stages: a lower stage written later is not taken either', (await reload()).progress.values['~labstage.lab-b'], 2);
   }
 
   /* ══ 1b. Ohne Konto: die Ablage dieses Browsers ═════════════════════════════════════════════════════════════ */

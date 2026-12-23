@@ -27,7 +27,7 @@ import { bindSeat } from './seat';
 import { FirstOpen } from './FirstOpen';
 import { useSeatStates, type SeatView } from './seatContext';
 import { SeatChatSections } from '../chat/SeatChatView';
-import { freshSeat, linkTo, seatsExactly, wasReplaced } from './seatKeep';
+import { freshSeat, linkTo, seatsExactly, wasReplaced, whyReplaced } from './seatKeep';
 import { whoIsThere, WorkspaceError, type Who } from '../core/session';
 import { SeatSteps } from '../steps/StepList';
 import { OwnSubmissions } from '../forms/Submission';
@@ -92,7 +92,7 @@ export function SeatBar({ path }: { path: string }) {
       */}
       {here !== null && wasReplaced(here.token) && (
         <div className="wk-note">
-          <p>{rich(t('seats.bar.replaced'), bold)}</p>
+          <p>{rich(t(whyReplaced() === 'renewed' ? 'seats.bar.renewed' : 'seats.bar.replaced'), bold)}</p>
           <MyLink token={here.token} under={here.under} />
         </div>
       )}

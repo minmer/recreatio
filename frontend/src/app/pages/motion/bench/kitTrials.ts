@@ -348,8 +348,10 @@ export function tryTools(kits: ReadKits, objects: readonly BenchObject[]): ToolT
     const owner = objects.find((o) => o.stock().some((s) => s.id === boundOf(e))) ?? objects[0];
     if (owner === undefined) { out.push(nowhere({ tool: name, label, places: 0 })); continue; }
     const kindsOf = (at: Address): readonly string[] => { try { return owner.kindsAt(at); } catch { return []; } };
-    const own = everyPlace(owner);
-    const places = [...own.filter((at) => kindsOf(at).includes('place')), ...own.filter((at) => !kindsOf(at).includes('place'))].slice(0, PLACES_TRIED);
+    /* the places the object names for this item first (WB-SCENE-15: a name card's blanks, a free point — never built here) */
+    const named = ((): readonly Address[] => { try { return owner.insertPlaces?.(boundOf(e)) ?? []; } catch { return []; } })();
+    const own = [...named, ...everyPlace(owner).filter((at) => !named.some((x) => same(x, at)))];
+    const places = [...named, ...own.slice(named.length).filter((at) => kindsOf(at).includes('place')), ...own.slice(named.length).filter((at) => !kindsOf(at).includes('place'))].slice(0, PLACES_TRIED);
     const itself = objects.find((o) => o.steps.has('insert')) === owner;
     out.push(firstRun([
       ...(itself ? [() => attempt(tool, { tool: name, label, places: null }, [], [], null, bound)] : []),

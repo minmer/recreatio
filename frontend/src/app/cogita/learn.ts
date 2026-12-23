@@ -761,6 +761,12 @@ function dropWaiting(key: string, sent: Waiting): void {
   writeWaiting(key, { values, suspend });
 }
 
+/**
+ * 2026-12-23 (order C.8: "What has been built stays built") — the building stage of a laboratory (`~labstage.<lab>`, written by
+ * `keepModelValues`) only ever rises, wherever it comes from: a stale device's lower stage never replaces a higher one.
+ */
+const LAB_STAGE_PREFIX = '~labstage.';
+
 /** Änderungen auf einen Stand: `null` löscht; das Datum eines Abzeichens (`~award.…`) bleibt das früheste, woher es auch kommt. */
 function withChanges(p: Progress, values: Readonly<Record<string, number | null>>, suspend: Readonly<Record<string, boolean>>): Progress {
   const valueKeys = Object.keys(values);
@@ -772,7 +778,8 @@ function withChanges(p: Progress, values: Readonly<Record<string, number | null>
     for (const [k, v] of Object.entries(values)) {
       if (v === null) { delete next[k]; continue; }
       const had = next[k];
-      next[k] = k.startsWith(AWARD_PREFIX) && had !== undefined && Number.isFinite(had) ? Math.min(had, v) : v;
+      const known = had !== undefined && Number.isFinite(had);
+      next[k] = known && k.startsWith(AWARD_PREFIX) ? Math.min(had, v) : known && k.startsWith(LAB_STAGE_PREFIX) ? Math.max(had, v) : v;
     }
     nextValues = next;
   }
@@ -1225,16 +1232,24 @@ export class Learner {
     }
     const values: Record<string, number> = {};
     const suspend: Record<string, boolean> = {};
+    /* 2026-12-23 — a laboratory's stage the service holds lower than this device: sent again, so that it rises there too. */
+    const higher: Record<string, number> = {};
     if (batch.kind === 'values' && isObject(body.values)) {
       for (const [k, v] of Object.entries(body.values)) {
         if (typeof v !== 'number' || !Number.isFinite(v)) continue;
         const had = this.progress.values[k];
+        if (k.startsWith(LAB_STAGE_PREFIX)) {
+          if (had === undefined || v > had) values[k] = v;
+          else if (pulled && v < had) higher[k] = had;
+          continue;
+        }
         if (had !== v && (had === undefined || newer || (k.startsWith(AWARD_PREFIX) && v < had))) values[k] = v;
       }
     }
     if (batch.kind === 'suspend' && newer && Array.isArray(body.suspended)) {
       for (const k of body.suspended) if (typeof k === 'string' && !this.progress.suspended.has(k)) suspend[k] = true;
     }
+    if (pulled && Object.keys(higher).length > 0) addWaiting(this.waitKey(), higher, {}, Date.now());
     if (pulled) addWaiting(this.waitKey(), values, suspend, idTime(batch.batchId) || Date.now());
     this.progress = withChanges(this.progress, values, suspend);
   }

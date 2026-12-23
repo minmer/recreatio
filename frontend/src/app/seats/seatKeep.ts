@@ -383,5 +383,13 @@ export const underOf = (token: string): string | null =>
  */
 let replaced: string | null = null;
 
-export const markReplaced = (token: string): void => { replaced = token; };
+/**
+ * 2026-12-23 (P0.3 Schritt 6) — WARUM er neu ist: nach einer Berichtigung (`saved`, 0046) oder weil der Browser ihn
+ * beim Besuch erneuert hat (`renewed`, `seatRenew`). Die Seite sagt es dann mit anderen Worten.
+ */
+export type ReplacedWhy = 'saved' | 'renewed';
+let replacedWhy: ReplacedWhy = 'saved';
+
+export const markReplaced = (token: string, why: ReplacedWhy = 'saved'): void => { replaced = token; replacedWhy = why; };
 export const wasReplaced = (token: string): boolean => replaced === token;
+export const whyReplaced = (): ReplacedWhy => replacedWhy;

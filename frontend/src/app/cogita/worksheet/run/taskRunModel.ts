@@ -174,6 +174,16 @@ export function runView(items: readonly PlannedItem[], log: ReadonlyMap<string, 
   return { entries, current, complete: current === null && !afterHeld && answered === asked, asked, answered };
 }
 
+/**
+ * 2026-12-23 (WORKSHEET §9.2) — A GATE (`"pass": n`): open once n of its questions were answered right (the best answer of each counts,
+ * with help too); more than it asks: all of them.
+ */
+export function gatePassed(items: readonly PlannedItem[], log: ReadonlyMap<string, ItemLog>, pass: number): boolean {
+  const asked = items.filter(isAsked);
+  const right = asked.filter((c) => { const l = log.get(c.key); return l !== undefined && l.best !== 'wrong'; }).length;
+  return asked.length > 0 && right >= Math.min(Math.max(1, pass), asked.length);
+}
+
 /** Wie der Lauf ausging (über die letzte Antwort je Frage): alle richtig · einige · keine · nichts beantwortet. */
 export function runVerdict(items: readonly PlannedItem[], log: ReadonlyMap<string, ItemLog>): 'right' | 'partly' | 'wrong' | 'open' {
   const got = items.filter(isAsked).map((c) => log.get(c.key)).filter((l): l is ItemLog => l !== undefined);
@@ -239,7 +249,9 @@ export function positionAfterAnswer(whole: WorkspacePlan, had: FlowPosition | un
   const after = withEvents(had, WORKSPACE_POSITION(whole.ws.id), events, a.now);
   const view = runView(a.items, itemLog(after, a.task, a.since), { complete: p?.complete ?? 'answered' });
   /* Das Ergebnis schliesst erst das Abgeben (`handIn`); eine Aufgabe schliesst ihre letzte Antwort. */
-  const finished = a.task !== DELIVERABLE && view.complete;
+  /* 2026-12-23 (WORKSHEET §9.2) — a gate (`pass`) is open after so many right answers, over all its rounds. */
+  const pass = p?.task?.pass;
+  const finished = a.task !== DELIVERABLE && (pass === undefined ? view.complete : gatePassed(a.items, itemLog(after, a.task), pass));
   return nextPosition(whole, had, { events, now: a.now, ...(finished ? { finished: a.task } : {}), ...(a.ref === undefined ? {} : { ref: a.ref }) });
 }
 

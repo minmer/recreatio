@@ -57,7 +57,7 @@ import { NextView, PartIcon, StepSheet } from './WorldWay';
 import { lineColours } from './wmColors';
 import { outerStep } from './wmLines';
 import type { FinishSnap } from './wmFinish';
-import { defenceOrder, legTiming, samePlace, sceneOf, type DefenceStop, type ScenePlace } from './play/storyWalk';
+import { defenceOrder, legTiming, pathEnd, samePlace, sceneOf, type DefenceStop, type ScenePlace } from './play/storyWalk';
 import { directAfter, followPlan, keepNav, keepQuiet, keepRefreshed, keptNav, keptQuiet, keptRefreshed, refreshedNow, REVIEW_QUIET, stepKey, withoutSkipped, type NavSession, type Timetable } from './wmNav';
 import { routeFocus } from './wmFocus';
 import { PLACED_PREFIX } from './wmPlacement';
@@ -106,7 +106,7 @@ import { labApproach } from '../../ui/stage/stageSettings';
 import { leaveEntry, toggleBrowserFull } from '../../ui/stage/stageStore';
 import { PlaceHostScope, stageDetour, stageEnter, StageDock, useBoxSize, useRegisterPlaces, useStagePlace, useStageTrail, type PlaceOpener } from '../../ui/stage/usePlace';
 import { CalcDockSlot } from '../calc/calcHost';
-import { episodesOf } from '../episode/episodeLib';
+import { episodeFlowOf, episodesOf, walkModelOf } from '../episode/episodeLib';
 import { readClassSession, readWorksheet } from '../layers/layers';
 import { labStagesFor } from './model/labStage';
 import './worldmap.css';
@@ -840,9 +840,11 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     */
     const went = lastTravel.current;
     lastTravel.current = null;
-    if (went !== null && tt === null) {
-      const to = lines.sections.get(went)?.to;
-      if (to !== undefined && world.places.has(to)) showOnMap('place', to);
+    const wentOn = went === null ? undefined : lines.sections.get(went);
+    if (wentOn !== undefined && tt === null) {
+      /* 2026-12-23 (STORY, W5) — a path ends at its tower: one stands there (`play/storyWalk.pathEnd`). */
+      const end = pathEnd(wentOn);
+      if (world.places.has(end.id)) showOnMap('place', end.id);
     }
     /* 2026-11-10 (Eigentümer: „eine vorbereitete Welt") — nach einem Teil im Vollbild die Karte (sie zeigt, was sich änderte), darüber die Seite des Weges. */
     setDetour(null);
@@ -1116,9 +1118,9 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     A tap ends a leg at once; reduced motion: soft changes and a cut; off: none. Coming out, she waits where her story left her.
   */
   const labIdSet = useMemo(() => new Set(lib.docs('worksheet').map((d) => d.id)), [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
-  const her = useRef<{ readonly story: string; readonly at: ScenePlace | null } | null>(null);
+  const her = useRef<{ readonly story: string; readonly at: ScenePlace | null; readonly asked: boolean } | null>(null);
   const clearLeg = () => { for (const id of legTimers.current) window.clearTimeout(id); legTimers.current = []; legSkip.current = null; };
-  const walkLeg = (story: string, next: ScenePlace) => {
+  const walkLeg = (story: string, next: ScenePlace, light: boolean) => {
     clearLeg();
     const entry = runEntry;
     if (entry?.give === undefined) { mapRef.current?.lead(story, next.id); return; }
@@ -1142,21 +1144,22 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
         if (ended) return;
         const ms = mapRef.current?.lead(story, next.id) ?? 0;
         later(open, Math.min(TRAVEL_MS, Math.max(0, ms)));
-      }, timing.soft || timing.out === 0 ? 0 : LIGHT_MS);
+      }, !light || timing.soft || timing.out === 0 ? 0 : LIGHT_MS);
     });
   };
   const sceneFor = (story: string) => (e: { readonly step: string | null; readonly links: Links; readonly ended: boolean }) => {
     const next = sceneOf(e.links, (id) => world.places.has(id), (id) => labIdSet.has(id));
+    const asked = e.links.groups.length > 0;
     const was = her.current;
     if (was === null || was.story !== story) {
-      /* The first scene opens where she was touched; under it she goes to its place (nothing of that is seen). */
-      her.current = { story, at: next };
+      /* Opened from a list or a panel: under the first scene she goes to its place (nothing of that is seen). */
+      her.current = { story, at: next, asked };
       if (next !== null) mapRef.current?.lead(story, next.id);
       return;
     }
-    if (next === null || samePlace(was.at, next)) return;
-    her.current = { story, at: next };
-    walkLeg(story, next);
+    if (next === null || samePlace(was.at, next)) { if (asked && !was.asked) her.current = { ...was, asked }; return; }
+    her.current = { story, at: next, asked };
+    walkLeg(story, next, was.asked);
   };
   /* A tap ends what moves between two places (a leg of a story, the pause of a defence) — and is then not also a click. */
   useEffect(() => {
@@ -1305,9 +1308,18 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       return true;
     }
     if (kind === 'story') {
-      if (!episodesOf(lib).some((e) => e.id === id)) return false;
-      /* 2026-12-23 (STORY, C.6) — touched on the map: the camera has gone down to her (MapView), her story grows out of her. */
-      if (walker && how === 'enter' && running === null) openFrom.current = { at: null, camera: motionLevel() === 'full' };
+      const ep = episodesOf(lib).find((e) => e.id === id);
+      if (ep === undefined) return false;
+      /*
+        2026-12-23 (STORY, C.6) — TOUCHED ON THE MAP: the camera goes down to her (MapView) and travels with her to her story's first
+        place (≤ TRAVEL_MS), and the first scene grows there (the stage's calm approach meanwhile; reduced motion: a soft change).
+      */
+      if (walker && how === 'enter' && running === null) {
+        const flow = episodeFlowOf(lib, ep);
+        const first = flow === null || flow.start === null ? null : sceneOf(walkModelOf(lib, ep, flow).linksOf(flow.start), (x) => world.places.has(x), (x) => labIdSet.has(x));
+        if (first !== null) { her.current = { story: id, at: first, asked: false }; mapRef.current?.lead(id, first.id); }
+        openFrom.current = { at: null, camera: motionLevel() === 'full' };
+      }
       into({ kind: 'episode', key: `episode:${id}:${stamp}`, id });
       return true;
     }

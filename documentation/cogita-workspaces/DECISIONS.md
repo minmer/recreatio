@@ -1007,3 +1007,18 @@ A program with neither a scene nor a table of its own takes, through `beside(oth
 
 ### WB-0-9 — The ground under a laboratory is the map's grass (owner, 2026-12-23)
 The owner wrote: "I'm not sure about the ground. Maybe it would be better to make it transparent. So that the grass is visible." No opaque plate under a laboratory at any stage; the stones and the building stand on the map's own grass, the foundation is only the building's footprint.
+
+### WB-CALC-14 — The function keys stay whole: equal columns, a further page behind ›
+The function keys stand in equal columns as wide as the widest face needs (at least 2rem), as many as the row holds — one row on a phone, two on a wide screen — and what does not fit waits on a further page behind › (‹ back), so no key is ever cut at the edge, every key is one tap away, and the dock keeps its height (a second row would have pushed the last row of the pad out of the half of a 360×740 screen; a scrolling row could stop in the middle of a key).
+
+### WB-CALC-15 — The slot names its field in whole words; its action says the field's own word
+The answer slot's name takes the room its whole name needs (the field beside it gives way first) and wraps; what two lines do not hold ends after the last whole word with "…", and a question's name is cut after a whole word at about 40 characters. The slot's action says what the field's own row says (`submitLabel`: "Ustaw" for a value on the bench), "Sprawdź" otherwise.
+
+### WB-CALC-16 — The import dialog says the calculator's advice quietly, against the base it goes into
+The app's import dialog (`useImportReview`) asks `calcImportNotes` as `check_import` does: its warnings stand with the plan's, its advice stands grey under them and never blocks. Both, and the server's check, judge the document against the base it goes into — its settings (kept key by key when the document's settings are silent), its worksheets and its key sets — so the line is never said where the base already decides.
+
+### WB-CALC-17 — On a low phone the keys are a little smaller; a lower screen scrolls the dock
+On phones up to 50rem tall the keys are 2.125rem and the paper at least 3.5rem, so the whole pad stays inside the half of a 360×740 screen; a screen lower still scrolls the dock rather than hiding its last keys.
+
+### WB-0-10 — A laboratory's stage only rises across devices
+Learner values are otherwise last-writer-wins; `~labstage.` now merges by maximum in learn.ts (withChanges, adoptQueued) and a device that holds a higher stage than the service sends it again, because order C.8 says what has been built never decays (app-learn-sync-check 46 pass, two new cases).

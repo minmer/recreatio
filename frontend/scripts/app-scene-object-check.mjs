@@ -227,6 +227,46 @@ try {
   assert.equal(nothing.program.world.ordered().filter((t) => t.kind.spec.name === 'resistor' && t.place !== null).length, 0, 'something unreadable: the scene as written');
   ok('old stored benches load (WorldShot, { sign, shot }); its own snapshot keeps groups and notes; nonsense gives the scene as written');
 
+  /* -- 8. where a thing of the stock can be laid (WB-SCENE-15): named by the object, never built outside ------------------- */
+  {
+    /* the blinker: a resistor into the free places that take it; a capacitor not into a resistor's place */
+    const b = make();
+    const forR = b.insertPlaces('part:0').map((a) => a.at.part);
+    assert.deepEqual(forR.sort(), ['s1', 's2'], `the places of a resistor: ${forR}`);
+    assert.deepEqual(b.insertPlaces('part:1').map((a) => a.at.part).sort(), ['s3', 's4'], 'the places of a capacitor');
+    assert.equal(b.perform({ insert: 'w', at: 'p' }, { w: 'part:0', value: 18000, p: [b.insertPlaces('part:0')[0]] }), true, 'laid at the first place named');
+    assert.equal(b.insertPlaces('part:0').length, 1, 'that place is taken now');
+    assert.equal(b.insertPlaces('part:9').length, 0, 'nothing for what is not in the box');
+    /* the cell: six name cards on six blank callouts — every card has a place, laying fills one, the last card finds the last blank */
+    const cellDoc = JSON.parse(await readFile(join(process.cwd(), 'scripts/fixtures/scenes/cell.json'), 'utf8'));
+    const cell = m.sceneObject({ id: 'cell', name: 'Komórka', drawing: m.drawingOf(cellDoc.questions[1].drawing) });
+    const cards = cell.stock().filter((s) => s.id.startsWith('card:'));
+    assert.equal(cards.length, 6, cards.map((c) => c.id).join(' '));
+    assert.equal(cell.find('1').some((a) => 'slot' in a.at), false, '"1" stays the things of the scene');
+    for (const [i, c] of cards.entries()) {
+      const places = cell.insertPlaces(c.id);
+      assert.equal(places.length, 6 - i, `${c.id}: the empty blanks (${places.length})`);
+      assert.ok(places.every((p) => typeof p.at.slot === 'string' && cell.kindsAt(p).includes('slot')));
+      assert.equal(cell.perform({ insert: 'w', at: 'p' }, { w: c.id, p: [places[0]] }), true, `${c.id} on a blank`);
+    }
+    assert.equal(cell.stock().filter((s) => s.id.startsWith('card:')).length, 0, 'every card laid');
+    /* one blank emptied again: a card finds just that one */
+    const full = Object.keys(cell.snapshot().cards ?? {});
+    assert.equal(full.length, 6);
+    assert.equal(cell.perform({ remove: 'a' }, { a: [{ object: 'cell', at: { slot: full[0] } }] }), true);
+    assert.deepEqual(cell.insertPlaces(cards[0].id).map((p) => p.at.slot), [full[0]], 'the one blank left empty');
+    /* a free scene (the gifts on a board): what lies in its box goes onto one free point, and lies there */
+    const giftsDoc = JSON.parse(await readFile(join(process.cwd(), 'scripts/fixtures/scenes/gifts.json'), 'utf8'));
+    const gifts = m.sceneObject({ id: 'gifts', name: 'Prezenty', drawing: m.drawingOf(giftsDoc.questions[0].drawing) });
+    const tray = gifts.stock().find((s) => s.id.startsWith('tray:'));
+    assert.ok(tray !== undefined, gifts.stock().map((s) => s.id).join(' '));
+    const spot = gifts.insertPlaces(tray.id);
+    assert.ok(spot.length >= 1 && Array.isArray(spot.at(-1).at.point), JSON.stringify(spot));
+    assert.equal(gifts.perform({ insert: 'w', at: 'p' }, { w: tray.id, p: [spot.at(-1)] }), true, 'a thing of the box laid on the free point');
+    assert.equal(gifts.program.world.get(tray.id.slice(5))?.tray, false, 'out of the box');
+    ok('where a thing of the stock can be laid: a part\'s free places, every name card\'s blanks (the cell, six cards), a free point for a thing of the box');
+  }
+
   console.log(`\napp-scene-object-check: ${passed} groups passed`);
 } finally {
   await rm(workspace, { recursive: true, force: true });

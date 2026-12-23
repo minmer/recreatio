@@ -418,6 +418,55 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     return true;
   };
 
+  /** A free point of the scene for a thing laid without a touch: the middle of its frame, else the nearest spot no part covers. */
+  const freePoint = (): readonly [number, number] => {
+    const box = scene.frameBox;
+    const mid: readonly [number, number] = [box.x + box.w / 2, box.y + box.h / 2];
+    const step = Math.max(1, Math.min(box.w, box.h) / 9);
+    const taken = scene.elements().map((t) => ({ x: toNum(t.env.x), y: toNum(t.env.y), size: scene.sizeOf(t) }));
+    const free = (x: number, y: number) => taken.every((o) => Math.abs(o.x - x) > o.size[0] / 2 + step * 0.8 || Math.abs(o.y - y) > o.size[1] / 2 + step * 0.8);
+    for (let ring = 0; ring <= 4; ring += 1) for (let i = -ring; i <= ring; i += 1) for (let j = -ring; j <= ring; j += 1) {
+      if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue;
+      const x = mid[0] + i * step;
+      const y = mid[1] + j * step;
+      if (free(x, y)) return [Math.round(x * 1000) / 1000, Math.round(y * 1000) / 1000];
+    }
+    return mid;
+  };
+
+  /**
+   * WHERE A THING OF THE STOCK CAN BE LAID (WB-SCENE-15) — the places the hand lights and the import check tries it at, so that nobody
+   * outside builds a scene's addresses: a name card on the blank callouts (the empty ones; when all are full, the others — it takes
+   * their place), a part or a thing of the box into the free places that take its kind (when none is free, the full ones — laying there
+   * replaces), and one free point for a thing that may lie freely, for a thing of the box, and in a scene without places.
+   */
+  const insertPlaces = (stockId: string): readonly Address[] => {
+    const colon = stockId.indexOf(':');
+    const sort = colon < 0 ? 'part' : stockId.slice(0, colon);
+    const key = colon < 0 ? stockId : stockId.slice(colon + 1);
+    const at = (where: Record<string, unknown>): Address => ({ object: id, at: where });
+    if (sort === 'card') {
+      if (!scene.spec.cards.some((c) => c.id === key)) return [];
+      const blanks = scene.spec.callouts.filter((c) => c.blank);
+      const empty = blanks.filter((c) => !scene.cards.has(c.id));
+      return (empty.length > 0 ? empty : blanks.filter((c) => scene.cards.get(c.id) !== key)).map((c) => at({ slot: c.id }));
+    }
+    const lying = sort === 'tray' ? world.get(key) : undefined;
+    if (sort === 'tray' && lying?.tray !== true) return [];
+    const index = Number(key);
+    if (sort === 'part' && (!Number.isInteger(index) || scene.spec.parts[index] === undefined || world.left(index) <= 0)) return [];
+    if (sort !== 'part' && sort !== 'tray') return [];
+    const kind = lying !== undefined ? lying.kind.spec.name : scene.spec.parts[index]!.kind;
+    const takes = scene.elements().filter((t) => {
+      const slot = scene.sceneOf(t)?.slot ?? null;
+      return slot !== null && t.lock !== true && (slot.accepts.length === 0 || slot.accepts.includes(kind));
+    });
+    const empty = takes.filter((t) => t.contents.length === 0);
+    const places = (empty.length > 0 ? empty : takes).map((t) => at({ part: t.id }));
+    const free = world.kinds.get(kind)?.spec.scene?.drag === true;
+    return free || lying !== undefined || !hasPlaces() ? [...places, at({ point: freePoint() })] : places;
+  };
+
   /** A part to another place: into a place, onto a point, or onto a partner (the kit's action between the two). */
   const moveOne = (t: Thing, to: Address | null, named: string | null, names: Readonly<Record<string, unknown>>): boolean => {
     const actions = world.actions;
@@ -720,8 +769,8 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
       return { id: key, kind: t.kind.spec.name, label: props.length === 1 ? nameOf(t) : word('object.of', { part: nameOf(t), what: p.label || p.name }), unit: p.unit, min: numOrNull(p.min), max: numOrNull(p.max), step: p.step, value: shownFrom.get(key) ?? toNum(t.env[p.name]) };
     });
   });
-  /** The values a program's playback shows on the parts, given back. */
-  function unshow(): void {
+  /** The values a program's playback shows on the parts, given back (`perform` calls it, later than this is made). */
+  const unshow = (): void => {
     if (ownWorld === null && shownFrom.size === 0) return;
     const back = [...shownFrom];
     shownFrom.clear();
@@ -733,7 +782,7 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
       if (t !== undefined && world.setProp(t, key.slice(dot + 1), v, 'rule')) any = true;
     }
     if (any) { program.settle(); notify(); }
-  }
+  };
   const drivenApi: DrivenObject = {
     parts: valueParts,
     drawing: () => ({ live: drawing.live, shot: ownWorld ?? program.worldSnapshot() ?? { things: [] } }),
@@ -773,6 +822,7 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     snapshot: () => snapshot(),
     loadQuiet: (state: unknown) => loadState(state),
     perform: (step, names) => perform(step, names),
+    insertPlaces: (stockId: string) => insertPlaces(stockId),
     ghostOf: (ghost: unknown) => readShot(typeof ghost === 'object' && ghost !== null && 'shot' in (ghost as object) ? (ghost as { shot: unknown }).shot : ghost)
   };
 
@@ -804,6 +854,7 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     },
     reveal: (at: Address) => { if (at.object === id) for (const hear of [...reveals]) hear(at); },
     stock,
+    insertPlaces,
     linkKinds: () => scene.drawKinds().map((k) => ({ id: k, label: world.kinds.get(k)?.spec.label ?? k })),
     layers,
     members: benchMembers,

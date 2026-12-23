@@ -104,6 +104,8 @@ export interface SceneObjectHost {
   properties(at: Address): readonly { readonly label: string; readonly value: string }[];
   /** The kind of a thing of the stock (`part:0` → `resistor`; a name card: `#card`). */
   stockKind(stockId: string): string | null;
+  /** Where a thing of the stock can be laid (WB-SCENE-15): the places that light up while it is in the hand. */
+  insertPlaces(stockId: string): readonly Address[];
   onReveal(hear: (at: Address) => void): () => void;
   ghostOf(ghost: unknown): WorldShot | null;
   /** Its stored state, and back without telling anyone (a drag goes back before the bench makes it one entry of undo). */
@@ -1269,6 +1271,13 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       for (const v of Object.values(h.choices ?? {})) { const k = host?.stockKind(String(v)) ?? null; if (k !== null) return k; }
       return null;
     };
+    /** The thing of the stock in the hand (`part:1`, `card:c2`), when the hand says which. */
+    const heldStockOf = (h: HandOnObject | null): string | null => {
+      if (!handInserts(h) || h === null) return null;
+      const host = objectRef.current?.host;
+      for (const v of Object.values(h.choices ?? {})) if ((host?.stockKind(String(v)) ?? null) !== null) return String(v);
+      return null;
+    };
     /** What is under the finger for this hand: a group's letter, a terminal, a blank of a callout, a field, a part, a connection. */
     const objHit = (target: EventTarget | null, x: number, y: number, touch: boolean, h: HandOnObject | null): Record<string, unknown> | null => {
       const badge = closest(target, '[data-so-badge]');
@@ -1403,11 +1412,14 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       const inserting = handInserts(h) && !o.locked;
       const kind = heldKindOf(h);
       box.current?.classList.toggle('is-placing', inserting && (kind === null ? scene.spec.parts.some((p) => world.kinds.get(p.kind)?.spec.scene?.drag === true) : world.kinds.get(kind)?.spec.scene?.drag === true));
-      root.querySelectorAll<SVGElement>('[data-slot]').forEach((el) => el.classList.toggle('is-lit', inserting && (kind === null || kind === '#card') && scene.spec.cards.length > 0 && !scene.cards.has(el.getAttribute('data-slot') ?? '')));
+      /* the object names them for the thing in the hand (WB-SCENE-15); a hand that does not say which: every free place and blank */
+      const stockId = inserting ? heldStockOf(h) : null;
+      const named = stockId === null ? null : new Set(o.host.insertPlaces(stockId).map((a) => JSON.stringify(a.at)));
+      root.querySelectorAll<SVGElement>('[data-slot]').forEach((el) => el.classList.toggle('is-lit', inserting && (named !== null ? named.has(JSON.stringify({ slot: el.getAttribute('data-slot') ?? '' })) : (kind === null || kind === '#card') && scene.spec.cards.length > 0 && !scene.cards.has(el.getAttribute('data-slot') ?? ''))));
       if (inserting && kind !== '#card') {
         for (const t of scene.elements()) {
           const slot = scene.sceneOf(t)?.slot ?? null;
-          if (slot === null || t.lock === true || t.contents.length > 0 || (kind !== null && slot.accepts.length > 0 && !slot.accepts.includes(kind))) continue;
+          if (named !== null ? !named.has(JSON.stringify({ part: t.id })) : slot === null || t.lock === true || t.contents.length > 0 || (kind !== null && slot.accepts.length > 0 && !slot.accepts.includes(kind))) continue;
           const b = boxOf(t.id);
           if (b !== null) ringAround(b, px(3), 'so-lit', overG, px(6));
         }
