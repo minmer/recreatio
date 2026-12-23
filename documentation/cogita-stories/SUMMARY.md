@@ -96,7 +96,7 @@ SVGs, attaching files in the import review, a real ZIP with VTTs through `start_
 ## Open points
 
 - Switching to listen mode in the middle of a video-only slide does not start the video (it autoplays only when it loads; P7-3).
-- A slide with markup has no karaoke at all (P7-2); karaoke that keeps formatting would need span placement inside the parsed markup.
+- A slide with markup other than bold and italics has no karaoke (P7-2); bold and italics read along and keep their formatting (P7-2a, 2026-12-23).
 - `SNAPSHOT_FORMAT` not raised (P7-4): `cards.episodeMedia` appears in a base's AI snapshot at its next rebuild.
 - `example-story` now names the short syntax example; the older course `przyklad-opowiesc.json` is `example-story-unit` (P5).
 - No synthetic speech by design; the demo WAV is a tone. „Sowa z rysą” is written by the owner's agent (S14).

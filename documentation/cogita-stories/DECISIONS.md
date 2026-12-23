@@ -232,6 +232,14 @@ Every judgement call made while building SPEC.md. Append; re-read before writing
   breaks) gates `karaokePieces`; a slide or `line` bubble with any markup (bold, italics, colour, $TeX$, link, reference, footnote,
   heading, list, quote, fence, table) renders through `Markup` as before, without highlighting and without tap-to-play; listen mode
   still plays and advances. P2-7's stripping of `**`/`__`/`#` is therefore no longer reached for such slides (`plainPiece` kept).
+- **P7-2a (2026-12-23, owner). Karaoke also with bold and italics.** Conversation slides write each line as `**Maja:** …`, so P7-2
+  switched karaoke off for every podcast slide although the sync (inline or from `syncFile`) was stored. `listenModel.ts`
+  `isKaraokeMarkup` now gates `karaokePieces`: paragraphs of text, line breaks, `**bold**` and `*italic*`/`_italic_` (nested too).
+  `emphasisOf` marks bold/italic per character by the same rules as `parseMarkup` (per paragraph; a lone `*` or `snake_case` stays
+  text), `piecesRuns` cuts that into runs per piece, and `Karaoke.tsx` renders them as `<strong>`/`<em>` with the markers hidden — so a
+  span may begin or end inside a bold stretch and the formatting is kept. The speaker label lies between spans (letters-only matching
+  skips it) and stays bold, unhighlighted. Every other markup still turns karaoke off as in P7-2. `isPlainMarkup` and `plainPiece` kept
+  for callers; `Karaoke.tsx` no longer uses `plainPiece`.
 - **P7-3. A video-only slide advances in listen mode.** `listenModel.ts` `videoEndAction`: a show/line/expand/opening/scene step
   without a clip whose `video` has a file starts the video by itself in listen mode (`MediaPlayer autoPlay`, read at load) and goes
   on over `next` after its end + the episode pause; questions/choices wait as always; read mode never advances; a step with audio
