@@ -1257,19 +1257,26 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     return () => { window.clearTimeout(id); if (legSkip.current !== null) legSkip.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- der nächste Turm, wenn der letzte zu Ende ist
   }, [defence, running]);
+  /*
+    2026-12-23 (Z6) — A PLACE'S DOCUMENT IS READ ONCE PER STATE OF THE BASE. Read anew at each render, the story's player got a new
+    episode each time, saved her place each time, and that save rendered the world again: a loop at frame rate (the map drew under the
+    story, her walk stalled). The players guard against it as well (`EpisodePlayer`).
+  */
+  const placeDocs = useMemo(() => new Map<string, unknown>(), [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
+  const placeDoc = <T,>(key: string, read: () => T): T => { if (!placeDocs.has(key)) placeDocs.set(key, read()); return placeDocs.get(key) as T; };
   const placeNode = (r: Running, close: () => void, main = true): ReactNode => {
     if (r.kind === 'lab') {
       const d = lib.docs('worksheet').find((x) => x.id === r.id);
       return d === undefined ? <p className="wk-note" data-world-running="lab-missing">{t('cogitaWorld.map.empty')}</p>
-        : <div className="cg-ls-run" data-world-running="lab" data-world-running-lab={r.id}><WorksheetRun worksheet={readWorksheet(d.id, d.data)} mode="learn" learner={learner} onClose={close} /></div>;
+        : <div className="cg-ls-run" data-world-running="lab" data-world-running-lab={r.id}><WorksheetRun worksheet={placeDoc(`worksheet:${d.id}`, () => readWorksheet(d.id, d.data))} mode="learn" learner={learner} onClose={close} /></div>;
     }
     if (r.kind === 'episode') {
-      const e = episodesOf(lib).find((x) => x.id === r.id);
+      const e = placeDoc(`episode:${r.id}`, () => episodesOf(lib).find((x) => x.id === r.id));
       return e === undefined ? null : <div className="cg-ls-run" data-world-running="episode" data-world-running-episode={r.id}><EpisodePlayer episode={e} mode="learn" learner={learner} onClose={close} {...(main ? { inWorld: true, onScene: sceneFor(e.id) } : {})} /></div>;
     }
     if (r.kind === 'lesson') {
       const d = lib.docs('classsession').find((x) => x.id === r.id);
-      return d === undefined ? null : <div className="cg-ls-run" data-world-running="lesson" data-world-running-lesson={r.id}><Presenter session={readClassSession(d.id, d.data)} mode="learn" learner={learner} onClose={close} /></div>;
+      return d === undefined ? null : <div className="cg-ls-run" data-world-running="lesson" data-world-running-lesson={r.id}><Presenter session={placeDoc(`session:${d.id}`, () => readClassSession(d.id, d.data))} mode="learn" learner={learner} onClose={close} /></div>;
     }
     if (r.kind === 'story') return <div className="cg-ls-run" data-world-running="story" data-world-running-flow={r.flow.id}><FlowPlayer key={r.key} flow={r.flow} content={contentOfLibrary(lib, cards)} learner={learner} onClose={close} backLabel={t('cogitaWorld.panel.mapShort')} jumpTo={r.jump} fresh={r.fresh === true} gate={false} endToClose /></div>;
     if (r.kind === 'run') return learner === null ? null : <div className="cg-ls-run" data-world-running="run"><WorldRun lib={lib} learner={learner} place={r.place} name={world.places.get(r.place)?.label ?? r.place} cards={cardsOf(state.places.get(r.place)?.cards ?? world.places.get(r.place)?.cards ?? [])} onClose={close} placed /></div>;

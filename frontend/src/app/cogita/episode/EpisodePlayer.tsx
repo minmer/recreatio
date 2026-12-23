@@ -217,7 +217,15 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
     void learner!.keepPosition(pos).catch(() => undefined);
   }, [recording, learner, model]);
   useEffect(() => { keep(false); }, [state, keep]);
-  useEffect(() => () => keep(true), [keep]);
+  /*
+    2026-12-23 (Z6) — the forced save on leaving runs on leaving only (the newest `keep` through a ref). With `[keep]` as its dependency
+    it ran whenever `keep` changed: a host that hands a new episode object at each render (a new model, a new `keep`) got a save at
+    each render, the save told the learner, and the learner's listeners rendered the host again — a loop at frame rate that kept the
+    world's map drawing under the story and wrote the place ninety times a second.
+  */
+  const keepNow = useRef(keep);
+  keepNow.current = keep;
+  useEffect(() => () => keepNow.current(true), []);
 
   /* -- Was gefragt werden kann ---------------------------------------------------------------------------------------------- */
   const asksOf = useCallback((groups: readonly string[]) => asksFor(lib, cards, bound, groups, ep.id, recording ? learner : null), [lib, cards, bound, ep.id, recording, learner]);
@@ -494,7 +502,10 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
     void learner!.keepPosition(pos).catch(() => undefined);
   }, [recording, learner, tl]);
   useEffect(() => { keep(false); }, [state, keep]);
-  useEffect(() => () => keep(true), [keep]);
+  /* 2026-12-23 (Z6) — on leaving only, as in the flow player above (a new `keep` at each render must not save at each render). */
+  const keepNow = useRef(keep);
+  keepNow.current = keep;
+  useEffect(() => () => keepNow.current(true), []);
 
   /* -- Was gefragt werden kann ---------------------------------------------------------------------------------------------- */
   const asksOf = useCallback((groups: readonly string[]) => asksFor(lib, cards, bound, groups, ep.id, recording ? learner : null), [lib, cards, bound, ep.id, recording, learner]);

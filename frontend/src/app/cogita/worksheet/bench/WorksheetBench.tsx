@@ -64,7 +64,7 @@ import {
   taskQuestions, taskState, taskWords, findWord, type HelpStep, type SheetObject
 } from './benchSheet';
 import { codeGivenOf, givenOf, makeObject, type MadeObject } from './sheetObjects';
-import { notesOf, NOTE_KEY, objectOf, partDone, partGoals, sceneKitsOf, taskFinished, taskParts, withNote, worksOf, writeKey, type SheetPart } from './sheetCheck';
+import { allHoldNow, doneWithoutCheck, notesOf, NOTE_KEY, objectOf, partDone, partGoals, sceneKitsOf, taskFinished, taskParts, withNote, worksOf, writeKey, type SheetPart } from './sheetCheck';
 import { SheetRise, type CardSaid, type HelpWay, type Rise } from './SheetRise';
 import './worksheetBench.css';
 import { labelOf } from '../../schema';
@@ -293,24 +293,44 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
     });
   }, [lib, via]);
 
-  const doCheck = useCallback(async () => {
+  /*
+    2026-12-23 (Z6, WB-0-20) — `quiet`: the task is all measured and all of it holds now (`doneWithoutCheck`, `allHoldNow`; stories 2.2
+    and C.6: "I did not press Check"). The same Check, unasked: nothing is stopped, nothing rises, and nothing at all is written unless
+    every part and every question of the task is right at this moment — once per task.
+  */
+  const quietDone = useRef(new Set<string>());
+  const doCheck = useCallback(async (quiet = false) => {
     const p = plan;
     const b = benchRef.current;
     if (p === null || p.task === null || b === null) return;
     if (taskState(p.id, ctx.state.done, avail, ctx.ignoreLocks) === 'locked') return;
     const ps = partsOf(p);
     if (ps.length === 0) {
-      setRise(taskQuestions(p).asked.length > 0 ? { kind: 'questions' } : p.task.write === true ? { kind: 'write' } : { kind: 'read' });
+      if (!quiet) setRise(taskQuestions(p).asked.length > 0 ? { kind: 'questions' } : p.task.write === true ? { kind: 'write' } : { kind: 'read' });
       return;
     }
-    for (const m of made) if (m.python !== null && m.python.pending()) b.onDirect(() => m.python!.commit());
-    /* what a program's playback shows on a scene is not judged: the playback stops and the scene gives back its own state first */
-    for (const m of made) if (m.spec.sort === 'program' && b.running.has(m.spec.id)) b.toggleRun(m.spec.id);
-    for (const m of made) { try { m.object.driven?.()?.show(null); } catch { /* not driven */ } }
-    for (const m of made) { const o = m.object as unknown as { settled?: () => Promise<unknown> }; if (isOwnRunner(m.object) && typeof o.settled === 'function') { try { await o.settled(); } catch { /* as it stands */ } } }
+    if (!quiet) {
+      for (const m of made) if (m.python !== null && m.python.pending()) b.onDirect(() => m.python!.commit());
+      /* what a program's playback shows on a scene is not judged: the playback stops and the scene gives back its own state first */
+      for (const m of made) if (m.spec.sort === 'program' && b.running.has(m.spec.id)) b.toggleRun(m.spec.id);
+      for (const m of made) { try { m.object.driven?.()?.show(null); } catch { /* not driven */ } }
+      for (const m of made) { const o = m.object as unknown as { settled?: () => Promise<unknown> }; if (isOwnRunner(m.object) && typeof o.settled === 'function') { try { await o.settled(); } catch { /* as it stands */ } } }
+    }
     const world = worldOf(b);
     const now = Date.now();
     const strip = stripNow();
+    if (quiet) {
+      if (!doneWithoutCheck(p, ps) || quietDone.current.has(p.id)) return;
+      const holds = new Map<string, Judgement>();
+      for (const part of ps) { try { holds.set(part.id, judge({ lines: part.lines, targets: part.targets, world, defaults: kits.defaults })); } catch { return; } }
+      if (!allHoldNow(ps, holds)) return;
+      for (const part of ps) {
+        if (part.item === null || part.card === null || partDone(part, p.id, ctx.state)) continue;
+        const m = madeFor(part.item.question);
+        if (m !== null && !checkCard(part.card, { ...givenOf(m), ...benchGiven(b), ...(strip === null ? {} : { strip }) }).correct) return;
+      }
+      quietDone.current.add(p.id);
+    }
     const events: string[] = [];
     const cards: CardSaid[] = [];
     const hints = ctx.state.hints.get(p.id) ?? 0;
@@ -349,6 +369,8 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
       if (outcome.correct && !was) events.push(...answerEvents({ task: p.id, item: part.item, outcome, given, now, taskHints: hints, helped: helped.current.has(p.id) }));
     }
     const done = finishWith(p, events, now, ps) || ctx.state.done.has(p.id);
+    /* done by itself: the dot fills and the line offers the next task (story 2.1); what an earlier Check said, if it stands open, says done */
+    if (quiet) { if (said?.task === p.id) setSaid({ task: p.id, message: null, cards, stuck: 0 }); return; }
     let message: CheckMessage | null = null;
     if (open1 !== null) {
       const r = check(memories.current.get(open1.part.id) ?? NO_CHECK, open1.j, open1.part.lines, open1.part.targets);
@@ -363,6 +385,11 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
     setRise({ kind: 'said' });
   }, [plan, ctx.state, ctx.ignoreLocks, avail, partsOf, made, worldOf, kits.defaults, madeFor, record, finishWith, said, t]);
   doCheckRef.current = () => { void doCheck(); };
+  /* WB-0-20 — what is all measured is done the moment it all holds (the live judgement of now, never while a program's playback runs) */
+  useEffect(() => {
+    if (plan === null || live === null || live.task !== plan.id || driving || ctx.state.done.has(plan.id)) return;
+    if (doneWithoutCheck(plan, parts) && allHoldNow(parts, live.j)) void doCheck(true);
+  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* -- questions in the panel, a text written, a task read -- */
   const onAnswer = useCallback((item: Parameters<typeof answerEvents>[0]['item'], a: ContextAnswer) => {

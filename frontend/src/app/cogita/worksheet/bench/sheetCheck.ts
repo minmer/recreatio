@@ -16,7 +16,7 @@ import type { Card } from '../../cardBasics';
 import { withSceneKits, type InteractiveSpec, type SceneKits } from '../../interactive';
 import { readSceneTask, type SceneTaskSpec } from '../../sceneTask';
 import type { GoalLine, Verdict } from '../../../pages/motion/bench/benchTypes';
-import { readGoalLines } from '../../../pages/motion/scene/goal';
+import { isLive, readGoalLines } from '../../../pages/motion/scene/goal';
 import { shownLines, type Judgement, type ReadTarget } from '../../../pages/motion/bench/verdict';
 import type { TaskLineGoal } from '../../../pages/motion/bench/ui/taskModel';
 import type { Workspace, WsTask } from '../../workspace/workspace';
@@ -143,6 +143,28 @@ export function taskFinished(p: WsTaskPlan, parts: readonly SheetPart[], state: 
     if (!ok) return false;
   }
   return !wantsText || written;
+}
+
+/**
+ * 2026-12-23 (Z6, WB-0-20; WORKBENCH-ORDER.md stories 2.1, 2.2 and C.6) — DONE WITHOUT CHECK. "The LEDs begin to blink, and the line
+ * ticks itself … I did not press Check": a task whose every line is measured (`live`, §7.3) needs no Check — what §9.1 leaves to Check
+ * is a judgement, and such a task has none. Not so a task that asks questions in the panel, wants a text written, runs code, or has a
+ * single line that judges (a text, a calculation): it waits for Check.
+ */
+export function doneWithoutCheck(p: WsTaskPlan, parts: readonly SheetPart[]): boolean {
+  if (p.task === null || p.task.write === true || parts.length === 0 || taskQuestions(p).asked.length > 0) return false;
+  return parts.every((x) => !x.code && x.lines.length > 0 && x.lines.every(isLive));
+}
+
+/**
+ * Does everything hold now: every part judged and done, every line right, a `never` line not wrong — a bonus too, so that finishing by
+ * itself never cuts the learner short of it (while one is open, Check stays his).
+ */
+export function allHoldNow(parts: readonly SheetPart[], now: ReadonlyMap<string, Judgement>): boolean {
+  return parts.length > 0 && parts.every((x) => {
+    const j = now.get(x.id);
+    return j !== undefined && j.done && j.lines.every((l) => (l.level === 'never' ? l.verdict !== 'wrong' : l.verdict === 'right'));
+  });
 }
 
 /** The key of the text a writing task keeps (`textEvent`). */
