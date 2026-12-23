@@ -77,21 +77,29 @@ export function makePythonObject(options: PythonObjectOptions): PythonBenchObjec
   const { id, answer } = options;
   const tests = answer.tests ?? [];
   let state: PyState = { v: 1, code: answer.starter, marks: [], notes: {} };
-  /* typed since the last commit (null: nothing) — shown in the editor, never stored before it is committed */
+  /* typed since the last commit (null: nothing) — shown in the editor and run, stored only once it is committed */
   let typed: string | null = null;
   let last: PythonRun | null = null;
+  /* the code the last run ran: its results stand while the editor shows that code */
+  let ran: string | null = null;
   let going: Promise<PythonRun> | null = null;
   const listeners = new Set<() => void>();
   const notify = (): void => { for (const l of [...listeners]) l(); };
   const text = (): string => typed ?? state.code;
   const lines = (): string[] => text().split('\n');
+  const type = (code: string): void => {
+    if (code === text()) return;
+    typed = code === state.code ? null : code;
+    if (code !== ran) last = null;
+    notify();
+  };
   const commit = (): boolean => {
     if (typed === null) return false;
     const next = typed;
     typed = null;
     if (next === state.code) return false;
     state = { ...state, code: next };
-    last = null;
+    if (next !== ran) last = null;
     notify();
     return true;
   };
@@ -103,11 +111,12 @@ export function makePythonObject(options: PythonObjectOptions): PythonBenchObjec
 
   const runNow = (): Promise<PythonRun> => {
     if (going !== null) return going;
-    const code = state.code;
+    /* what stands in the editor runs (typed or not yet committed: a run never waits for a pause in typing) */
+    const code = text();
     going = runCode({ createInput: answer.createInput, reference: answer.reference, learner: code, cases: answer.cases, seed: options.seed ?? 7, tests }, undefined, options.line)
       .then((r) => {
         const out: PythonRun = { passed: r.passed, total: r.total, status: r.status, error: r.error, results: r.results };
-        if (state.code === code) last = out;
+        if (text() === code) { last = out; ran = code; }
         return out;
       })
       .finally(() => { going = null; notify(); });
