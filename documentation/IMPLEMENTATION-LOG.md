@@ -4081,3 +4081,33 @@ SCRIPTORIUM.md → "The author's archive".
   `app-library-check`, `app-sermon-check`; Api.Tests `WritingMcpChecks`. Cases: `templates/sermons/tafla-2026-06-07.json`,
   `droga.json`, `rodzaje-tekstow.json`.
 - Deploy: the API (MCP tools, formats, import check bundle) and the site.
+
+
+## C62 — The workbench: every tool a kit, judged by content, one calculator (2026-12-23)
+
+*Draft (package GUIDES); finished when the wave is done.* Owner's order `cogita-workspaces/WORKBENCH-ORDER.md`, design note
+`cogita-workspaces/WORKBENCH.md`, decisions `cogita-workspaces/DECISIONS.md` (WB-…). Rule: everything on the bench that is not the
+material is a kit; only a short alphabet of steps is code. Format: scene-module-format.md "The scene on the bench"; authors: `guide-kits`
+§12–§15.
+- **Kits of the bench** (`pages/motion/bench/`): kinds `tools`, `toolbox`, `marks`, `checks`, `program`, `lab`, `calculator`
+  (`benchKits.ts`), several in one document; the alphabet (`alphabet.ts`) and one runner for every tool (`toolRun.ts`); the originals
+  bench-base, bench-text, bench-scene, bench-program, checks-base, program-base and the key sets basic, school, science, copied into a
+  world with `{"take": …}` (`originals.ts`, `worldKits.ts`); nearest wins world → laboratory → worksheet → task; a laboratory only
+  narrows the kits of its world.
+- **Judged by content** (`places.ts`, `verdict.ts`): targets with places in words (`fit`, `slack`, `also`, `not` with `why`, `whole`),
+  goal lines with `about`, `close`, `level`, `points`, `live`, `say`, checks by name (`"check": {"use"}`), `samples` replayed.
+- **Objects** (`bench/objects/`): a scene, a text (`text/textBench.ts`, `TextView.tsx`), a program (`pages/motion/program/`), Python.
+  **The frame** `bench/ui/Workbench.tsx` with the controller `useBench.ts`; **the one stage** `ui/stage/`.
+- **A whole method** (`labKits.ts`): a `lab` kit with `params`; a worksheet says `use` + `params`; task ids stay the lab's.
+- **The calculator** (`cogita/calc/`): `"calculator"` on a question, task, laboratory, worksheet and in the base's settings; key sets as
+  kits of kind `calculator`; the import advises once about number questions that do not say it.
+- **The laboratory on the map**: a ruin rebuilt in ten stages (`worldmap/model/labStage.ts`, `map3d/gl/models/ruin.ts`).
+- **Import**: `importCheck/benchKitCheck.ts` (the same code in the app and in `check_import`); the import dialog runs the kits'
+  trials, tries every tool and replays the samples (`cogita/kitReview.ts`, `KitReviewSection.tsx`).
+- **Guides**: `guide-kits` part 13 (every kit kind), 14 (good constraints: right, nearly right, wrong), 15 (one method, two texts); the
+  knowledge-base format describes `"calculator"` and the bench kits; the examples (`scripts/fixtures/regions-example.json`,
+  `layers-sample.json`, `generators.json`, `question-drawings.json`, `templates/cogita/przyklad-{atom,generatory,swiat}.json`) write
+  `"calculator"` on every number question.
+- Checks: `app-bench-check`, `app-bench-kits-check`, `app-bench-frame-check`, `app-bench-ledger-check`, `app-calculator-check`,
+  `app-program-check`, `app-world-stage-check`, `app-wm-lab-stage-check`.
+- Deploy: the API (formats, import check bundle) and the site.
