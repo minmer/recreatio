@@ -74,7 +74,8 @@ export function planWorkspace(ws: Workspace, look: CardLookup, phase?: string): 
       n += 1;
       const { items, missing } = planItems(taskItems(ws, task), look);
       /* Wie bisher: lösbar, wenn eine Frage eine Karte hat; neu: ein Inhalt ganz ohne Fragen ist zum Lesen da. */
-      const answerable = hasCard(items) || (task.content.length > 0 && !items.some(isQuestion));
+      /* 2026-12-23 (WORKSHEET §9.2) — a task on the bench is answered there: goal lines or constraints (work), a text to write (write). */
+      const answerable = hasCard(items) || (task.content.length > 0 && !items.some(isQuestion)) || task.goal !== undefined || task.check !== undefined || task.write === true;
       if (phase === undefined || p.id === phase) tasks.push({ id: task.id, task, phase: p, n, items, missing, answerable, complete: task.complete, weight: task.weight });
     }
   }

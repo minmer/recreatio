@@ -996,6 +996,22 @@ export function taskItems(w: Workspace, task: WsTask): ContentItem[] {
   });
 }
 
+/**
+ * 2026-12-23 (WORKSHEET §9.2) — WHAT A TASK ASKS OF THE LEARNER: as written (`kind`), else from what it holds — goal lines, constraints,
+ * objects laid out or a question answered with the hands (`labQuestion`: on the bench) are work; other questions are a questionnaire; a
+ * text to write is write; several of them: mixed.
+ */
+export function taskKind(w: Workspace, task: WsTask, labQuestion?: (ref: string) => boolean): TaskKind {
+  if (task.kind !== undefined) return task.kind;
+  const asked = taskItems(w, task).flatMap((c) => (c.kind === 'question' ? [c.question] : []));
+  const lab = asked.filter((q) => labQuestion?.(q) === true).length;
+  const work = task.goal !== undefined || task.check !== undefined || (task.lay?.length ?? 0) > 0 || lab > 0;
+  const questions = asked.length > lab;
+  const write = task.write === true;
+  const n = [work, questions, write].filter((x) => x).length;
+  return n > 1 ? 'mixed' : work ? 'work' : write ? 'write' : 'questions';
+}
+
 /** Der Inhalt des Ergebnisses (dieselbe Regel ohne alte Stufen). */
 export function deliverableItems(w: Workspace): ContentItem[] {
   return w.deliverable === null ? [] : [...w.deliverable.content];
