@@ -16,7 +16,9 @@
  *   9. what package VERDICT reads (`calcLinesOf`, `calcLinesWith`);
  *  10. the import dialog of the app (`useImportReview`, drawn as the dialog draws it): the same advice, quiet under the warnings —
  *      never one of them, never blocking — in all three languages, and against the base it goes into (its settings, worksheets,
- *      key sets), as `check_import` asks against a base.
+ *      key sets), as `check_import` asks against a base;
+ *  11. the dock drawn: its action says the field's own word (`submitLabel`: "Ustaw" for a value on the bench, else "Sprawdź"); the
+ *      function keys in pages of whole keys (`fnPages`: › ends a full page, ‹ begins the next, every key on exactly one page).
  *
  *   node scripts/app-calculator-check.mjs
  */
@@ -38,7 +40,8 @@ export * from '${app}cogita/calc/calcEdit';
 export * from '${app}cogita/calc/calcRule';
 export * from '${app}cogita/calc/calcStore';
 export { calcAroundOf, calcImportNotes, keysUsedIn } from '${app}cogita/calc/calcCheck';
-export { CalcHub } from '${app}cogita/calc/calcHub';
+export { CalcHub, calcHub } from '${app}cogita/calc/calcHub';
+export { CalcDock } from '${app}cogita/calc/Calculator';
 export { mergePosition, placesToSend, CALC_PREFIX } from '${app}cogita/learn';
 export { tIn, withLang } from '${app}core/i18n';
 export { useImportReview } from '${app}cogita/ImportReviewPanel';
@@ -570,6 +573,47 @@ const target = (attrs) => ({ getAttribute: (k) => (k in attrs ? String(attrs[k])
   assert.equal(against.advice, undefined, JSON.stringify(against.advice));
   assert.ok(!(against.warnings ?? []).includes(line.pl));
   ok('check_import: the same line on an empty base; against a base whose settings say it — none');
+}
+
+/* == 11. the dock drawn: the action's word, the function keys in pages ================================================================ */
+{
+  globalThis.localStorage = storage();
+  const hub = C.calcHub;
+  let set = null;
+  const reg = (id, label) => ({
+    id, key: `k-${id}`, name: 'Sekundy', keys: SCHOOL, scope: 'session:dock', lang: 'pl', text: '2 s', locked: false, unit: '', bare: false,
+    setText: () => undefined, submit: () => { set = id; }, ...(label === undefined ? {} : { submitLabel: label })
+  });
+  const action = () => {
+    const html = C.renderToStaticMarkup(C.createElement(C.CalcDock, {}));
+    return /<button type="button" class="wk-btn wk-btn-small calc-check">([^<]*)<\/button>/.exec(html)?.[1] ?? null;
+  };
+  const offA = hub.register(reg('bench', 'Ustaw'));
+  hub.open('bench');
+  assert.equal(action(), 'Ustaw', 'a value on the bench: its row says "Ustaw", the dock says it too');
+  hub.update(reg('bench', 'Setzen'));
+  assert.equal(action(), 'Setzen', 'a new word reaches the dock while it is open');
+  hub.view().active.submit();
+  assert.equal(set, 'bench');
+  const offB = hub.register(reg('card'));
+  hub.activate('card');
+  assert.equal(action(), 'Sprawdź', 'a question says nothing: "Sprawdź"');
+  hub.close(); offA(); offB();
+  ok('the dock\'s action says the field\'s own word: "Ustaw" for a value on the bench (and a new word at once), "Sprawdź" for a question');
+
+  /* pages of whole keys: everything when it fits; otherwise › ends a page, ‹ begins the next; every key on exactly one page */
+  assert.deepEqual(C.fnPages(10, 10), [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]]);
+  assert.deepEqual(C.fnPages(10, 9), [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9]]);
+  assert.deepEqual(C.fnPages(2, 8), [[0, 1]]);
+  for (const [count, slots] of [[21, 6], [21, 7], [21, 12], [10, 3], [13, 4], [40, 5]]) {
+    const pages = C.fnPages(count, slots);
+    assert.deepEqual(pages.flat(), Array.from({ length: count }, (_, i) => i), `${count} in ${slots}: each key once, in order`);
+    pages.forEach((p, i) => {
+      const places = p.length + (i > 0 ? 1 : 0) + (i < pages.length - 1 ? 1 : 0);
+      assert.ok(p.length > 0 && places <= slots, `${count} in ${slots}, page ${i + 1}: ${p.length} keys and its arrows in ${slots} places`);
+    });
+  }
+  ok('the function keys in pages of whole keys: all when they fit, › and ‹ take a place, every key on exactly one page');
 }
 
 await rm(workspace, { recursive: true, force: true });

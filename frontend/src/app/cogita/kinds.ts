@@ -281,6 +281,8 @@ export const QUESTION: KindDef = {
     qf('owner', 'line'),
     /* 2026-12-11 — Zahl: wie viele gültige Ziffern gelten, [min, max] (D17, `check.ts`). */
     qf('sigFigs', 'json', { when: { field: 'form', values: ['number'] } }),
+    /* 2026-12-23 (WORKSHEET R1, order §10.3) — the calculator of the question: true / false / a key set / { keys, also, constants }; empty: the rule (a number asked → there). */
+    qf('calculator', 'json'),
     qf('about', 'ref', { multi: true }, undefined, true),
     qf('needs', 'ref', { multi: true, prerequisite: 'up' }, undefined, true)
   ]

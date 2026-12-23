@@ -141,7 +141,9 @@
     },
     "failed": "Nie udało się zapisać klocka.",
     "empty": "Najpierw zaznacz punkty.",
-    "notContiguous": "Zaznaczone punkty muszą stać jeden po drugim (z punktami pod nimi)."
+    "notContiguous": "Zaznaczone punkty muszą stać jeden po drugim (z punktami pod nimi).",
+    "used": "Inne teksty biorą ten tekst jako klocek: przeniesienie jego punktów przesunęłoby to, co mówią ich wygłoszenia. Zrób klocek z kazania, które go używa, albo skopiuj punkty.",
+    "unsaved": "Najpierw zapisz tekst — klocek można zrobić tylko z zapisanego tekstu."
   },
   "repeat": {
     "head": "Już mówione tym słuchaczom:",

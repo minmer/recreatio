@@ -286,8 +286,8 @@ scene-module-format.md).
 **One picture per series** (`picture.ts`, `pictures/`): field `picture` {file | package, alt, caption, credit, focus
 {x,y} 0–1, accent} on project, node, text, station; text → deepest node → project. Shown as the header of the structure
 page and of each sermon page, cards in Droga / Cykle / Lektorium, the faded background of both boards, the LaTeX cover.
-The accent is taken from the picture or picked, then darkened / lightened until it reads ≥ 4.5:1 on the light ground and
-the dark surface. One click sets the focal point; an image dropped on a structure in Porządek attaches it.
+The accent is taken from the picture or picked, then darkened / lightened until it reads ≥ 4.5:1 on the hardest ground of each
+mode (`--wk-soft`, so also on surface and ground). One click sets the focal point; an image dropped on a structure in Porządek attaches it.
 
 **Package import** (`package.ts`, `pictures/PackagePanel.tsx`): a ZIP with `scriptorium.json` + files; `"package": "path"`
 on any file field (`"<sub>Package"` for a media sub-field, e.g. `vttPackage`); `x.vtt` beside `x.mp3` becomes the

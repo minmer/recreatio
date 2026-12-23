@@ -231,7 +231,7 @@ function SharedHere({ desk, sermon }: { desk: SermonDesk; sermon: Sermon }) {
 export function AiPanel({ desk, sermon, deliveryId }: { desk: SermonDesk; sermon: Sermon; deliveryId: string | null }) {
   const t = useT();
   const { store, library } = desk;
-  const format = scriptoriumFormat(store, library.name, desk.lens);
+  const format = scriptoriumFormat(store, library.name, desk.lens, library.areaPublic === true);
   const delivery = sermon.deliveries.find((d) => d.id === deliveryId) ?? null;
   return (
     <JsonPanel

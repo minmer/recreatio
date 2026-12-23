@@ -7,7 +7,8 @@
  *   3. several new stages are built one after the other (`buildSteps`); the finished tasks are read as `readWorkspaceState` reads them
  *   4. two laboratories of different subjects with the same share → exactly the same picture (the 3D kit's instances relative to the
  *      lab, and the flat map's state); every neighbouring pair of stages differs, near and far
- *   5. the look is a function of the stage only (`ruinPieces`); the flat map's three states
+ *   5. the look is a function of the stage only (`ruinPieces`); the flat map's three states; 5b. no ground of its own (2026-12-23):
+ *      no plate under the house at any stage (in the pieces and in the instanced mesh), the grass shows between the stones
  *   6. draw calls: all laboratories together (40 labs, every stage) in at most 4 instanced meshes (the fortress took 6)
  *   7. no fortress, seal or defender word in any locale value (en, de, pl)
  *
@@ -25,6 +26,7 @@ const WM = resolve('src/app/cogita/worldmap');
 const entry = `
 export * as S from './model/labStage';
 export * as Ruin from './map3d/gl/models/ruin';
+export { LAB } from './map3d/m3Model';
 export { lightUniforms } from './map3d/gl/m3Kit';
 export { readWorkspaceState } from '../workspace/workspaceState';
 export { Group, Matrix4, Vector3 } from 'three';
@@ -159,6 +161,38 @@ for (const st of [0, 4, 10]) {
   check('different stages give different pictures (5 vs 6)', a !== b);
 }
 same('the flat map and the simple graphics: three states — ruin (0), being built (1–9), finished (10)', [0, 1, 5, 9, 10].map(S.labLookOf), ['ruin', 'building', 'building', 'building', 'finished']);
+
+/* -- 5b. No ground of its own (2026-12-23, owner: "make it transparent, so that the grass is visible") ------------------------------- */
+{
+  const { A, B, P } = Ruin.HOUSE;
+  /* A plate: a flat block (lower than a fifth of its smaller side) on the ground, wider than the walls plus two hundredths a side. */
+  const fw = 2 * A + 0.04, fd = 2 * B + 0.04;
+  const plate = (sx, sy, sz, y) => sy < 0.2 * Math.min(sx, sz) && y < P + 0.05 && (sx > fw + 1e-9 || sz > fd + 1e-9);
+  const found = [];
+  for (let k = 0; k <= 100; k += 1) for (const q of pieces(k / 10)) if (q.shape === 'block' && plate(q.sx, q.sy, q.sz, q.y)) found.push(`${k / 10}:${q.tone} ${q.sx.toFixed(2)}×${q.sz.toFixed(2)}`);
+  const foot = pieces(2).filter((q) => q.tone === 'newStone').map((q) => `${q.sx.toFixed(3)}×${q.sz.toFixed(3)}`);
+  check(`no plate under the house at any stage (0 … 10 in tenths): no flat piece on the ground wider than the walls (${(2 * A).toFixed(2)} × ${(2 * B).toFixed(2)}) and two hundredths a side; the foundation of 2 is the footprint (${foot.join(', ')}, lip ${Ruin.FOOT_LIP})`, found.length === 0 && foot.length === 1, found.slice(0, 6).join(' · '));
+  /* Seen from above, the plot is mostly the map's own ground while the ruin lies there (the sum of the pieces' footprints: overlaps twice). */
+  const plot = 4 * Ruin.PLOT.X * Ruin.PLOT.Z;
+  const cover = [0, 0.5, 1].map((s) => pieces(s).reduce((a, q) => a + (q.shape === 'cone' || q.shape === 'puff' ? (Math.PI / 4) * q.sx * q.sz : q.sx * q.sz), 0) / plot);
+  check(`the grass shows between the stones: at 0, ½ and 1 the pieces cover at most half the plot seen from above (${cover.map((c) => `${Math.round(c * 100)} %`).join(', ')})`, cover.every((c) => c <= 0.5));
+  /* The same in the instanced mesh the map draws: eleven laboratories, one per stage, at different places and heights. */
+  const draws = Array.from({ length: 11 }, (_, i) => ({ l: labAt(`g${i}`, `Lab ${i}`, -700 + i * 140, (i % 4) * 140), foot: 3 + i * 1.5, stage: i }));
+  kit.update(draws, PAL);
+  /* The blocks' mesh: the unit box has a top corner at (½, 1, ½) — the cone, the roof and the puff have none. */
+  const isBox = (g) => { const p = g.getAttribute('position'); for (let i = 0; i < p.count; i += 1) if (Math.abs(p.getX(i) - 0.5) < 1e-6 && Math.abs(p.getY(i) - 1) < 1e-6 && Math.abs(p.getZ(i) - 0.5) < 1e-6) return true; return false; };
+  const blocks = kit.group.children.find((mm) => mm.count > 0 && isBox(mm.geometry));
+  const m = new X.Matrix4(), half = X.LAB.half;
+  let plates = 0, seen = 0;
+  for (let i = 0; i < (blocks?.count ?? 0); i += 1) {
+    blocks.getMatrixAt(i, m);
+    const e = m.elements, sx = Math.hypot(e[0], e[1], e[2]), sy = Math.hypot(e[4], e[5], e[6]), sz = Math.hypot(e[8], e[9], e[10]);
+    const d = draws.reduce((b, dd) => (Math.hypot(dd.l.x - e[12], -dd.l.y - e[14]) < Math.hypot(b.l.x - e[12], -b.l.y - e[14]) ? dd : b));
+    seen += 1;
+    if (plate(sx / half, sy / half, sz / half, (e[13] - d.foot) / half)) plates += 1;
+  }
+  check(`no ground quad in the ruin mesh: eleven laboratories at stages 0 … 10, ${seen} block instances, none a plate under a house (${plates})`, blocks !== undefined && seen > 0 && plates === 0);
+}
 
 /* -- 6. Draw calls --------------------------------------------------------------------------------------------------------------------- */
 {

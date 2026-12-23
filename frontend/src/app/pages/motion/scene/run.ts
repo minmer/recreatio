@@ -558,6 +558,11 @@ export class SceneRun {
     });
     const free = new Set(els.map((t) => t.id));
     const edges: LayoutEdge[] = this.links().filter((l) => l.ends!.every((e) => free.has(e.split('.')[0]))).map((l) => ({ id: l.id, a: l.ends![0].split('.')[0], b: l.ends![1].split('.')[0] }));
+    /* 2026-12-23 — `data.home`: the id of the thing it stands beside — an unseen connection for the layout only (a ring of a radial board) */
+    for (const t of els) {
+      const home = t.data.home;
+      if (typeof home === 'string' && home !== t.id && free.has(home)) edges.push({ id: `~home:${t.id}`, a: home, b: t.id });
+    }
     let result: LayoutResult;
     try {
       result = layoutScene(this.space(), nodes, edges, this.layout ?? undefined);

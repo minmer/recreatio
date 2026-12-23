@@ -29,6 +29,8 @@
   },
   "foldKeys": "Hide keys",
   "showKeys": "Keys",
+  "moreKeys": "More function keys",
+  "prevKeys": "The function keys before",
   "angleSays": "Angles in degrees (DEG) or radians (RAD) — tap to change",
   "deg": "DEG",
   "rad": "RAD",

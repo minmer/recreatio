@@ -195,7 +195,8 @@ export function MakeBlockPanel({ count, first, problem, busy, onMake, onClose }:
   /** How many points (with the ones below them) would move. */
   count: number;
   first: string;
-  problem: MakeBlockError | null;
+  /** `unsaved`: the text was never saved yet. */
+  problem: MakeBlockError | 'unsaved' | null;
   busy: boolean;
   onMake: (title: string) => void;
   onClose: () => void;

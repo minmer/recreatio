@@ -269,6 +269,7 @@
    ],
    "data": {
     "form": "number",
+    "calculator": true,
     "prompt": "Rowerzysta przejechał {s} m w ciągu {t} s. Jaka była jego średnia prędkość?",
     "params": [
      {
@@ -465,6 +466,7 @@
    ],
    "data": {
     "form": "number",
+    "calculator": false,
     "prompt": "Rozwiąż równanie: ${a}x {znak} {bb} = {c}$",
     "params": [
      {
@@ -523,6 +525,7 @@
    ],
    "data": {
     "form": "number",
+    "calculator": false,
     "prompt": "Oblicz: $\\log_{ {p} } {w}$",
     "params": [
      {

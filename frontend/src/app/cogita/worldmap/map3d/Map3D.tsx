@@ -801,6 +801,15 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     return { x: r.left + p.x, y: r.top + p.y };
   };
 
+  /* 2026-12-23 (STORY) — where she stands on the screen (viewport px, the middle of her figure); null: not on the map or not in view. */
+  const walkerSpotOf = (story: string): { readonly x: number; readonly y: number } | null => {
+    const m = model.current, M = mats.current, st = stage.current, sw = m?.input.walkers?.find((w) => w.id === story);
+    if (m === null || M === null || st === null || sw === undefined) return null;
+    const at = walkerOnScreen(sw, performance.now(), M);
+    if (at.head.w <= 0 || at.foot.w <= 0) return null;
+    const r = st.getBoundingClientRect();
+    return { x: r.left + (at.foot.x + at.head.x) / 2, y: r.top + (at.foot.y + at.head.y) / 2 };
+  };
   useImperativeHandle(ref, () => ({
     flyTo,
     spot,
@@ -852,14 +861,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       }
       kick();
     },
-    walkerSpot: (story: string) => {
-      const m = model.current, M = mats.current, st = stage.current, sw = m?.input.walkers?.find((w) => w.id === story);
-      if (m === null || M === null || st === null || sw === undefined) return null;
-      const at = walkerOnScreen(sw, performance.now(), M);
-      if (at.head.w <= 0 || at.foot.w <= 0) return null;
-      const r = st.getBoundingClientRect();
-      return { x: r.left + (at.foot.x + at.head.x) / 2, y: r.top + (at.foot.y + at.head.y) / 2 };
-    },
+    walkerSpot: (story: string) => walkerSpotOf(story),
     camera: () => { const c = cam.current; return c === null ? null : { x: c.x, y: c.y, dist: c.dist, yaw: c.yaw, tilt: c.tilt }; }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), []);
@@ -1031,7 +1033,10 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       flyTo: (b: Box) => flyTo(b), compass: () => { const c = cam.current; if (c !== null) flyToCam(compassOf(c)); },
       busy: () => flight.current !== null || anim.current.busy(performance.now()),
       highlight: () => [...(P.current.highlight ?? [])], following: () => P.current.following === true,
-      aim: AIM_H
+      aim: AIM_H,
+      /* 2026-12-23 (STORY) — the people of the stories: who walks, where she stands on the screen, whether she leads her story now. */
+      walkers: () => (model.current?.input.walkers ?? []).map((w) => ({ id: w.id, led: w.lead !== undefined })),
+      walkerSpot: (id: string) => walkerSpotOf(id)
     };
     return () => { delete g.__m3; };
   });

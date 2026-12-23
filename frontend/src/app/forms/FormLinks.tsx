@@ -13,14 +13,14 @@ import type { Ring } from '../core/keys';
 import { fmtDate, useT } from '../core/i18n';
 import { WorkspaceError } from '../core/session';
 import { viewPath } from '../routes';
-import { type Link, type SeatRow, loadSeats, officeSeatKey, relinkSeat, revokeSeat, seatPath } from '../seats/seat';
+import { type Link, type SeatRow, loadSeats, mayManageLink, officeSeatKey, relinkSeat, revokeSeat, seatKeyMiss, seatPath } from '../seats/seat';
 import { type CheckAnswer, checkText, openLink } from '../seats/seatCheck';
 import { askText } from '../ui/dialogs';
 import { numbersOf } from './entryDesk';
 import { KIND_LABEL, type OpenField, fullNameOf, setLinkCheck } from './form';
 import { type ValueCheck } from './valueCheck';
 import { reviseAsOffice } from './revisions';
-import { loadIntake, loadPublicIntake, openIntakeKey } from './intake';
+import { loadPublicIntake, openIntakePrivate } from './intake';
 import { joinPhones, splitPhones, withPhone } from './phone';
 
 /**
@@ -271,14 +271,16 @@ export function useSeatLinks(
 
     if (area === undefined) {
       const epochs = await myEpochKeys(ring, one.areaId).catch(() => new Map<number, Uint8Array>());
-      const intake = await loadIntake(one.areaId).then((i) => openIntakeKey(i, ring)).catch(() => undefined);
+      /* 2026-12-23 (Phase 0, B5) — der eigene Umschlag der Annahme oder ein zweiter für eine Rolle dieses Bundes. */
+      const intake = (await openIntakePrivate(one.areaId, ring).catch(() => null)) ?? undefined;
       area = { epochs, intake };
       areaKeys.current.set(one.areaId, area);
     }
 
-    const areaKey = area.epochs.get(one.row.epoch) ?? [...area.epochs.values()].pop() ?? new Uint8Array(32);
+    const areaKey = area.epochs.get(one.row.epoch) ?? [...area.epochs.values()].pop() ?? null;
     const opened = await officeSeatKey(one.row, areaKey, area.intake);
-    if (opened === null) throw new WorkspaceError(t('forms.links.seatNoKey'));
+    /* 2026-12-23 (S1) — den Umschlag unter dem Bereich bekommt nur, wer ihn führt: das sagt die Zeile, statt zu scheitern. */
+    if (opened === null) throw new WorkspaceError(seatKeyMiss(one.row) === 'onlyAdmin' ? t('forms.links.onlyAdmin') : t('forms.links.seatNoKey'));
 
     seatKeys.current.set(seatId, opened);
     return opened;
@@ -324,6 +326,8 @@ export function useSeatLinks(
       if (url !== null) return url;
     }
 
+    /* 2026-12-23 (A3) — einen neuen Link stellt nur aus, wer den Bereich führt; der Dienst lehnte es ohnehin ab. */
+    if (!mayManageLink(one.row)) throw new WorkspaceError(t('forms.links.onlyAdmin'));
     return renew(seatId, check);
   }, [peek, renew, t]);
 
@@ -487,6 +491,9 @@ export function SendPanel({
     );
   }
 
+  /* 2026-12-23 (Phase 0, S1/A3) — den persönlichen Link lesen, neu ausstellen und zurücknehmen kann nur, wer den Bereich führt. */
+  const manages = row === undefined || mayManageLink(row);
+
   return (
     <div className="wk-form">
       <h4 className="wk-h3">{t('forms.links.title')}</h4>
@@ -494,8 +501,8 @@ export function SendPanel({
       {url === undefined ? (
         <p className="wk-hint">{t('forms.links.opening')}</p>
       ) : url === null ? (
-        <p className="wk-hint">
-          {t('forms.links.old')}
+        <p className="wk-hint" data-link-admin-only={manages ? undefined : 'yes'}>
+          {manages ? t('forms.links.old') : t('forms.links.onlyAdmin')}
         </p>
       ) : (
         <div className="wk-link-row">
@@ -525,18 +532,20 @@ export function SendPanel({
         </p>
       )}
 
-      <div className="wk-actions">
-        <button type="button" className="wk-link-btn" disabled={busy} onClick={() => void renew()}>
-          {busy ? t('forms.links.issuing') : url === null ? t('forms.links.issue') : t('forms.links.issueNew')}
-        </button>
-        <button
-          type="button" className="wk-link-btn wk-danger" disabled={busy}
-          title={t('forms.links.withdrawTitle')}
-          onClick={() => void withdraw()}
-        >
-          {t('forms.links.withdraw')}
-        </button>
-      </div>
+      {manages && (
+        <div className="wk-actions">
+          <button type="button" className="wk-link-btn" disabled={busy} onClick={() => void renew()}>
+            {busy ? t('forms.links.issuing') : url === null ? t('forms.links.issue') : t('forms.links.issueNew')}
+          </button>
+          <button
+            type="button" className="wk-link-btn wk-danger" disabled={busy}
+            title={t('forms.links.withdrawTitle')}
+            onClick={() => void withdraw()}
+          >
+            {t('forms.links.withdraw')}
+          </button>
+        </div>
+      )}
 
       {/*
         DER VERWAISTE WERT — und was dagegen zu tun ist. Er lässt sich lesen

@@ -276,7 +276,8 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     for (const l of inp.labs) {
       const foot = groundAt(model, l.x, l.y, amp);
       rds.push({ l, foot, dimK: g1(`l:${l.id}`, l.dim ? 1 : 0), stage: anim.labStageAt(l.id, now) });
-      blobList.push({ x: l.x, y: l.y, foot, r: labSize(l).flat * 1.1, colour: shadow, a: 0.18, halo: false });
+      /* 2026-12-23 (owner: no plate, the grass visible): only a soft contact shadow round the house, about a tower's (1.6 × its radius). */
+      blobList.push({ x: l.x, y: l.y, foot, r: labSize(l).half * 0.85, colour: shadow, a: 0.2, halo: false });
     }
     ruins.update(rds, pal);
     /* Buildings on a hub's ring (and the station's gates and signs) are satellites; Start, huts and the rest as before. */

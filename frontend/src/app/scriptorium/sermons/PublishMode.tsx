@@ -84,7 +84,11 @@ export function PublishMode({ desk, chosen }: { desk: SermonDesk; chosen: string
 
   const sermon = byAny.get(chosen);
   const rows = all.filter((s) => (show === 'all' || stateOf(s.id) === show) && (kind === '' || s.kinds.includes(kind)));
+  /* Picked to publish: never someone else's text. Picked to withdraw: anything public — also a text marked quoted after it went out. */
   const on = [...picked].filter((id) => byAny.has(id) && refusal(byAny.get(id)!.text) === null);
+  const outPicked = [...picked].filter((id) => byAny.has(id) && stateOf(id) !== 'private');
+  /* 2026-12-23 — someone else's texts that are still public (marked quoted after publishing): loud, and one click to take them out. */
+  const stillPublic = all.filter((s) => refusal(s.text) !== null && stateOf(s.id) !== 'private').map((s) => s.id);
 
   return (
     <div className="sm-publish" data-sermon-publish={target?.libraryId ?? ''}>
@@ -103,6 +107,12 @@ export function PublishMode({ desk, chosen }: { desk: SermonDesk; chosen: string
       {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
       {busy !== null && <p className="wk-note" role="status">{busy}</p>}
       {target !== null && states === null && <Loading label={t('sermons.publish.counting')} lines={1} />}
+      {stillPublic.length > 0 && (
+        <div className="wk-warn" role="alert" data-publish-still-public={stillPublic.length}>
+          <p>{t('sermonArchive.publish.stillPublic', { count: stillPublic.length })}</p>
+          {desk.library.writes && <button type="button" className="wk-btn wk-btn-small" disabled={!ready || busy !== null} onClick={() => void withdraw(stillPublic)} data-publish-withdraw-quoted="">{t('sermonArchive.publish.withdrawQuoted', { count: stillPublic.length })}</button>}
+        </div>
+      )}
 
       {sermon !== undefined ? <Preview desk={desk} sermon={sermon} state={stateOf(sermon.id)} ready={ready && busy === null} onPublish={() => void run({ publish: [sermon.id] })} onWithdraw={() => void withdraw([sermon.id])} /> : (
         <>
@@ -126,10 +136,10 @@ export function PublishMode({ desk, chosen }: { desk: SermonDesk; chosen: string
                   {kinds.map((k) => <option key={k} value={k}>{kindLabel(k)} ({all.filter((x) => x.kinds.includes(k)).length})</option>)}
                 </select>
               )}
-              {on.length > 0 && desk.library.writes && (
+              {(on.length > 0 || outPicked.length > 0) && desk.library.writes && (
                 <>
-                  <button type="button" className="wk-btn" disabled={!ready || busy !== null} onClick={() => void run({ publish: on })} data-publish-picked="">{t('sermons.publish.publishPicked', { count: on.length })}</button>
-                  {on.some((id) => stateOf(id) !== 'private') && <button type="button" className="wk-link-btn lib-danger-link" disabled={!ready || busy !== null} onClick={() => void withdraw(on.filter((id) => stateOf(id) !== 'private'))}>{t('sermons.publish.withdraw')}</button>}
+                  {on.length > 0 && <button type="button" className="wk-btn" disabled={!ready || busy !== null} onClick={() => void run({ publish: on })} data-publish-picked="">{t('sermons.publish.publishPicked', { count: on.length })}</button>}
+                  {outPicked.length > 0 && <button type="button" className="wk-link-btn lib-danger-link" disabled={!ready || busy !== null} onClick={() => void withdraw(outPicked)} data-publish-withdraw-picked="">{t('sermons.publish.withdraw')}</button>}
                 </>
               )}
             </div>
@@ -137,15 +147,19 @@ export function PublishMode({ desk, chosen }: { desk: SermonDesk; chosen: string
               <ul className="sm-table-rows">
                 {rows.map((s) => {
                   const refused = refusal(s.text) !== null;
+                  /* someone else's text: only to be taken out, and only while it is still public */
+                  const locked = refused && stateOf(s.id) === 'private';
                   return (
                     <li key={s.id} className={picked.has(s.id) ? 'is-picked' : undefined} data-publish-row={s.id}>
-                      <input type="checkbox" checked={picked.has(s.id) && !refused} disabled={refused} aria-label={s.title || t('common.untitled')} title={refused ? t('sermonArchive.publish.quoted') : undefined}
+                      <input type="checkbox" checked={picked.has(s.id) && !locked} disabled={locked} aria-label={s.title || t('common.untitled')} title={refused ? t('sermonArchive.publish.quoted') : undefined}
                         onChange={() => setPicked((was) => { const next = new Set(was); if (!next.delete(s.id)) next.add(s.id); return next; })} />
                       <div>
                         <a className="sm-row-title" href={sermonsPath(desk.library.libraryId, 'publish', s.id)}>{s.title || t('common.untitled')}</a>
                         <span className="lib-meta"> {[s.date === '' ? '' : dateWords(s.date, t.lang), ...s.kinds.filter((k) => ARCHIVE_KINDS.includes(k)).map(kindLabel)].filter(Boolean).join(' · ')}</span>
                         <p className="ui-tags is-still">
-                          {refused ? <span className="sa-refused" data-publish-refused="">{t('sermonArchive.publish.quotedShort')}</span> : <StateMark state={stateOf(s.id)} />}
+                          {refused && <span className="sa-refused" data-publish-refused="">{t('sermonArchive.publish.quotedShort')}</span>}
+                          {(!refused || stateOf(s.id) !== 'private') && <StateMark state={stateOf(s.id)} />}
+                          {refused && stateOf(s.id) !== 'private' && desk.library.writes && <button type="button" className="wk-link-btn lib-danger-link" disabled={!ready || busy !== null} onClick={() => void withdraw([s.id])} data-publish-withdraw-one="">{t('sermons.publish.withdraw')}</button>}
                           {!refused && missingIn(s, desk.store).map((m) => <span key={m} className="sm-missing">{t(`sermons.missing.${m}`)}</span>)}
                         </p>
                       </div>
@@ -172,6 +186,8 @@ function StructureRow({ desk, byAny, model, on, stateOf, ready, run, withdraw }:
   /* 2026-12-23 — every text of the structure that may be published (never someone else's quoted text). */
   const all = [...new Set([...model.nodes.values()].flatMap((n) => (n.text !== null && byAny.has(n.text) && refusal(byAny.get(n.text)!.text) === null ? [n.text] : [])))];
   const open = all.filter((id) => stateOf(id) !== 'private');
+  /* someone else's texts of the structure still public (marked quoted after publishing): taken out with the rest */
+  const stuck = [...new Set([...model.nodes.values()].flatMap((n) => (n.text !== null && byAny.has(n.text) && refusal(byAny.get(n.text)!.text) !== null && stateOf(n.text) !== 'private' ? [n.text] : [])))];
   const changed = stateOf(model.project.id) === 'changed' || all.some((id) => stateOf(id) === 'changed');
   const unchecked = all.reduce((n, id) => n + uncheckedIn(byAny.get(id)!), 0);
   return (
@@ -187,7 +203,7 @@ function StructureRow({ desk, byAny, model, on, stateOf, ready, run, withdraw }:
           <p className="wk-actions">
             {open.length < all.length && <button type="button" className="wk-btn wk-btn-small" disabled={!ready} onClick={() => void run({ publish: all, structures: [model.project.id] })} data-publish-whole="">{t('sermons.publish.whole', { count: all.length })}</button>}
             {open.length > 0 && changed && <button type="button" className="wk-btn wk-btn-line wk-btn-small" disabled={!ready} onClick={() => void run({ publish: open, structures: [model.project.id] })}>{t('sermons.publish.refresh')}</button>}
-            {open.length > 0 && <button type="button" className="wk-link-btn lib-danger-link" disabled={!ready} onClick={() => void withdraw(open)}>{t('sermons.publish.withdraw')}</button>}
+            {open.length + stuck.length > 0 && <button type="button" className="wk-link-btn lib-danger-link" disabled={!ready} onClick={() => void withdraw([...open, ...stuck])}>{t('sermons.publish.withdraw')}</button>}
           </p>
         )}
       </div>
@@ -226,6 +242,7 @@ function Preview({ desk, sermon, state, ready, onPublish, onWithdraw }: { desk: 
         <div className="wk-actions">
           <a className="wk-link" href={sermonsPath(libraryId, 'publish')}>{t('sermons.list.back')}</a>
           <span className="sa-refused" data-publish-refused="">{t('sermonArchive.publish.quotedShort')}</span>
+          {state !== 'private' && <StateMark state={state} />}
           {desk.library.writes && state !== 'private' && <button type="button" className="wk-link-btn lib-danger-link" disabled={!ready} onClick={onWithdraw}>{t('sermons.publish.withdraw')}</button>}
         </div>
         <p className="wk-warn" role="note">{t('sermonArchive.publish.quoted')}</p>

@@ -8,7 +8,7 @@
  * keinen Namen; er nimmt nur die Hüllen (`/workspace/seats/names`).
  */
 
-import { loadIntake, openIntakeKey } from '../forms/intake';
+import { openIntakePrivate } from '../forms/intake';
 import type { Ring } from '../core/keys';
 import { nameKey, nameText, openSeatName, openWith, sealName, seatNameAad, seatOwnNameAad, writeKey } from '../core/names';
 import { call } from '../core/session';
@@ -38,14 +38,12 @@ async function sealChecked(key: Uint8Array, a: Parameters<typeof sealName>[1], t
  * sich selbst angemeldet hat) oder über den Bereich (von der Kanzlei, aus einem Link).
  */
 function seatKeys(ring: Ring) {
-  const intake = keyed(async (areaId) => openIntakeKey(await loadIntake(areaId), ring));
+  /* 2026-12-23 (Phase 0) — der eigene Umschlag der Annahme oder ein zweiter (B5); nach den Umschlägen der Zeile, nicht nach ihrer Herkunft. */
+  const intake = keyed(async (areaId) => openIntakePrivate(areaId, ring));
   return async (seat: Pick<SeatRow, 'seatId' | 'origin' | 'seatKeyForArea' | 'seatKeyForIntake' | 'epoch'> & { areaId: string }): Promise<Uint8Array | null> => {
-    if (seat.origin === 'self') {
-      const intakePrivate = await intake(seat.areaId);
-      return intakePrivate === null ? null : officeSeatKey(seat, new Uint8Array(0), intakePrivate).catch(() => null);
-    }
-    const areaKey = await nameKey(seat.areaId, seat.epoch).catch(() => undefined);
-    return areaKey === undefined ? null : officeSeatKey(seat, areaKey).catch(() => null);
+    const intakePrivate = seat.seatKeyForIntake === null ? null : await intake(seat.areaId);
+    const areaKey = seat.seatKeyForArea === null ? undefined : await nameKey(seat.areaId, seat.epoch).catch(() => undefined);
+    return officeSeatKey(seat, areaKey ?? null, intakePrivate).catch(() => null);
   };
 }
 

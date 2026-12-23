@@ -23,7 +23,7 @@ export function StageChip({ stage, t }: { stage: Stage; t: T }) {
 export function LevelImport({ ctx, node, summary }: { ctx: WorkCtx; node: WorkNode | undefined; summary?: string }) {
   const t = useT();
   const { store, library, lens, work } = ctx;
-  const format = scriptoriumFormat(store, library.name, lens);
+  const format = scriptoriumFormat(store, library.name, lens, library.areaPublic === true);
   const entries = () => {
     const nodes = node === undefined ? work.model.roots : [node, ...node.children];
     const out = nodes.map((n) => store.get(n.id)).filter((e) => e !== undefined);

@@ -25,18 +25,17 @@ export async function ringForActs(given?: Ring | null): Promise<Ring> {
 }
 
 /**
- * A9 (Phase 0) — die Handlung an den Angaben einer Rolle. Die EIGENE Person (die das Konto selbst hält) braucht keine:
- * dann `undefined`, und ebenso, wenn dieser Bund die Rolle nicht führt — der Dienst sagt dann selbst, warum nicht.
+ * A9 (Phase 0) — die Handlung an den Angaben einer Rolle: unterschrieben, sobald dieser Bund die Rolle führt. Ob es die
+ * EIGENE Person ist, entscheidet der Dienst (eigen ist sie nur, wenn kein anderes Konto sie selbst hält — das sieht
+ * der Browser nicht); dort wird die Handlung dann nicht gebraucht und nicht geprüft. Führt der Bund die Rolle nicht:
+ * `undefined`, und der Dienst sagt selbst, warum nicht.
  */
 export async function personAct(roleId: string, act: RoleActKind, subject: string): Promise<RoleAct | undefined> {
   try {
     const who = whoNow();
     if (who === null) return undefined;
-    const { ring, graph } = await keysFor(who);
-    if (ring === null) return undefined;
-    const own = graph.roles.some((r) => r.id === roleId && r.kind === 'person')
-      && graph.edges.some((e) => e.fromRoleId === graph.personRoleId && e.toRoleId === roleId && e.edgeKind === 'holds');
-    if (own || actSigner(ring, roleId) === null) return undefined;
+    const { ring } = await keysFor(who);
+    if (ring === null || actSigner(ring, roleId) === null) return undefined;
     return await signAct(ring, act, roleId, subject);
   } catch {
     return undefined;

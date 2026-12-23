@@ -690,7 +690,8 @@ public static partial class Form
         var missing = new List<object>();
         await using (var cmd = new SqlCommand($"""
             SELECT TOP {MaxPlanRows} g.id, s.id, s.area_id, s.epoch, s.origin, s.seat_key_for_intake, s.seat_key_for_area,
-                   CASE WHEN s.id IS NOT NULL AND {OpensSeat(names)} THEN 1 ELSE 0 END
+                   CASE WHEN s.id IS NOT NULL AND {OpensSeat(names)} THEN 1 ELSE 0 END,
+                   CASE WHEN s.id IS NOT NULL AND {Seat.AdminOfSeat(names)} THEN 1 ELSE 0 END
             FROM app.registration g
             LEFT JOIN app.access s ON s.id = g.access_id AND s.revoked_at IS NULL
             WHERE g.part_id = @module AND g.base_id IS NULL AND g.withdrawn_at IS NULL AND g.is_hidden = 0
@@ -708,7 +709,7 @@ public static partial class Form
                 missing.Add(new
                 {
                     registrationId = Ids.ToText(reader.GetGuid(0)),
-                    seat = reader.IsDBNull(1) ? null : SeatEnvelope(reader, 1, reader.GetInt32(7) == 1)
+                    seat = reader.IsDBNull(1) ? null : SeatEnvelope(reader, 1, reader.GetInt32(7) == 1, reader.GetInt32(8) == 1)
                 });
             }
         }
@@ -780,7 +781,8 @@ public static partial class Form
             await using var cmd = new SqlCommand($"""
                 SELECT TOP {MaxPlanRows} ai.area_id, ai.registration_id, a.current_epoch,
                        s.id, s.area_id, s.epoch, s.origin, s.seat_key_for_intake, s.seat_key_for_area,
-                       CASE WHEN {OpensSeat(names)} THEN 1 ELSE 0 END
+                       CASE WHEN {OpensSeat(names)} THEN 1 ELSE 0 END,
+                       CASE WHEN {Seat.AdminOfSeat(names)} THEN 1 ELSE 0 END
                 FROM app.area_instance ai
                 JOIN app.area a ON a.id = ai.area_id
                 JOIN app.registration g ON g.id = ai.registration_id
@@ -798,7 +800,7 @@ public static partial class Form
                 var area = reader.GetGuid(0);
                 Note(area, reader.GetGuid(1), reader.GetInt32(2));
                 var entry = behind[area];
-                behind[area] = entry with { Seat = SeatEnvelope(reader, 3, reader.GetInt32(9) == 1) };
+                behind[area] = entry with { Seat = SeatEnvelope(reader, 3, reader.GetInt32(9) == 1, reader.GetInt32(10) == 1) };
             }
         }
 
@@ -829,15 +831,18 @@ public static partial class Form
         });
     }
 
-    /// <summary>Ein Platz, wie der Browser ihn braucht, um seinen Schlüssel zu öffnen (wie <c>MembersAsync</c> ihn schickt).</summary>
-    private static object SeatEnvelope(SqlDataReader reader, int at, bool opens) => new
+    /// <summary>
+    /// Ein Platz, wie der Browser ihn braucht, um seinen Schlüssel zu öffnen (wie <c>MembersAsync</c> ihn schickt).
+    /// 2026-12-23 (Phase 0, S1): den Umschlag unter dem Bereich nur, wer den Bereich des Platzes führt (<paramref name="admin"/>).
+    /// </summary>
+    private static object SeatEnvelope(SqlDataReader reader, int at, bool opens, bool admin) => new
     {
         seatId = Ids.ToText(reader.GetGuid(at)),
         areaId = Ids.ToText(reader.GetGuid(at + 1)),
         epoch = reader.GetInt32(at + 2),
         origin = reader.GetString(at + 3),
         seatKeyForIntake = opens && !reader.IsDBNull(at + 4) ? Base64Url.Encode((byte[])reader[at + 4]) : null,
-        seatKeyForArea = opens && !reader.IsDBNull(at + 5) ? Base64Url.Encode((byte[])reader[at + 5]) : null,
+        seatKeyForArea = opens && admin && !reader.IsDBNull(at + 5) ? Base64Url.Encode((byte[])reader[at + 5]) : null,
         opens
     };
 

@@ -8,7 +8,8 @@
  * </code>
  * Line art in the map's ink, like its other marks. 2026-12-23 (owner: "a similar size like the towers"): as large as a tower on the
  * screen (its full radius at the view's scale), at its own place among the towers (`rgPlace.ts`). Where the 3D map shows the house
- * up close (level 2, its own region: `low3d`) it stands upright; elsewhere it lies on a disc of a tower's size on the ground.
+ * up close (level 2, its own region: `low3d`) it stands upright; elsewhere it lies in a ring of a tower's size on the ground — line
+ * art only (2026-12-23, owner: no plate under a laboratory; the map shows through the ring).
  * The stage comes from `model/labStage.ts` (the logic gives only a number); this file only draws.
  */
 
@@ -88,13 +89,12 @@ export function drawLabMarks(ctx: CanvasRenderingContext2D, v: View, labs: reado
       out.push({ id: b.id, box: [x - q * 1.3 - 2, y - q * 2.3 - 2, x + q * 1.35 + 2, y + 3], pick: b.pick });
       continue;
     }
-    /* Elsewhere a flat mark on the ground: a disc of a tower's size with the glyph. */
+    /* Elsewhere a flat mark on the ground: a ring of a tower's size (line art, no fill: the map shows through) with the glyph. */
     const R = Math.max(6.5, Math.min(36, tr));
     ctx.save();
     ctx.setLineDash([]); ctx.lineWidth = 1.4;
     ctx.strokeStyle = rgbCss(b.dim ? mix(pal.land, inkOn(pal), 0.45) : inkOn(pal));
-    ctx.fillStyle = rgbCss(b.dim ? mix(pal.land, pal.surface, 0.4) : pal.surface);
-    ctx.beginPath(); ctx.ellipse(x, y, R + 1.5, (R + 1.5) * Math.max(0.55, v.fore), 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(x, y, R + 1.5, (R + 1.5) * Math.max(0.55, v.fore), 0, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
     drawLabGlyph(ctx, x, y + R * 0.07, R * 0.54, look, pal, b.dim);
     out.push({ id: b.id, box: [x - R - 3, y - R - 3, x + R + 3, y + R + 3], pick: b.pick });

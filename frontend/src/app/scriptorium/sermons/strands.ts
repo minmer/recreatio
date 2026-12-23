@@ -13,14 +13,20 @@ export interface Strand { readonly key: string; readonly name: string; readonly 
 export const strandsOf = (project: EntryData): Strand[] =>
   itemsOf(project, 'strands').map((s) => ({ key: str(s, 'key').trim(), name: str(s, 'name').trim(), description: str(s, 'description').trim() })).filter((s) => s.key !== '');
 
-/** `{strand=slowa-mszy point=z3}` at the end of a heading (or the start of a paragraph): the words without it, and its attributes. */
-const ATTRS_END = /\s*\{((?:[\p{L}\w-]+=(?:"[^"]*"|[^\s{}"]+)\s*)+)\}\s*$/u;
-const ATTRS_START = /^\{((?:[\p{L}\w-]+=(?:"[^"]*"|[^\s{}"]+)\s*)+)\}\s*/u;
-const PAIR = /([\p{L}\w-]+)=(?:"([^"]*)"|([^\s{}"]+))/gu;
+/**
+ * `{strand=slowa-mszy point=z3}` at the end of a heading (or the start of a paragraph): the words without it, and its attributes.
+ * Only the keys the archive uses (strand, point) and plain values (letters, digits, - _ /) — `{x=1, y=2} jest …` stays words, as
+ * in the markup reader (libraryMarkup.ts). Keys are read in lower case.
+ */
+const KEY = '(?:strand|point)';
+const VALUE = '(?:"[^"]*"|[\\p{L}\\p{N}_\\-/]+)';
+const ATTRS_END = new RegExp(`\\s*\\{((?:${KEY}=${VALUE}\\s*)+)\\}\\s*$`, 'iu');
+const ATTRS_START = new RegExp(`^\\{((?:${KEY}=${VALUE}\\s*)+)\\}\\s*`, 'iu');
+const PAIR = new RegExp(`(${KEY})=(?:"([^"]*)"|([\\p{L}\\p{N}_\\-/]+))`, 'giu');
 
 export function attrsOf(body: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const m of body.matchAll(PAIR)) out[m[1]!] = m[2] ?? m[3] ?? '';
+  for (const m of body.matchAll(PAIR)) out[m[1]!.toLowerCase()] = m[2] ?? m[3] ?? '';
   return out;
 }
 
@@ -44,22 +50,41 @@ export interface Section {
   readonly markup: string;
 }
 
-/** The sections of a text marked with a strand, in their order. */
+/**
+ * The sections of a text marked with a strand, in their order. A section runs to the next heading of the same or a higher
+ * level; a deeper heading with its own strand is a section of its own and is left out of the outer one (so a read-through
+ * never shows the same words twice). Headings inside a fenced block (``` or ~~~) are not headings.
+ */
 export function sectionsOf(markup: string): Section[] {
   const lines = markup.split('\n');
-  const out: Section[] = [];
-  let open: { strand: string; heading: string; level: number; from: number } | null = null;
-  const close = (to: number) => { if (open !== null) out.push({ strand: open.strand, heading: open.heading, level: open.level, markup: lines.slice(open.from, to).join('\n').trim() }); open = null; };
+  type Open = { strand: string; heading: string; level: number; from: number; to: number; inner: [number, number][] };
+  const done: Open[] = [];
+  const stack: Open[] = [];
+  let fence: string | null = null;
+  const closeTo = (level: number, at: number) => {
+    while (stack.length > 0 && stack[stack.length - 1]!.level >= level) {
+      const s = stack.pop()!;
+      s.to = at;
+      done.push(s);
+      if (stack.length > 0) stack[stack.length - 1]!.inner.push([s.from - 1, s.to]);
+    }
+  };
   lines.forEach((line, i) => {
+    const f = /^\s*(```|~~~)/.exec(line);
+    if (f !== null) { fence = fence === null ? f[1]! : fence === f[1] ? null : fence; return; }
+    if (fence !== null) return;
     const m = /^(#{1,6})\s+(.*)$/.exec(line);
     if (m === null) return;
     const level = m[1]!.length;
-    if (open !== null && level <= open.level) close(i);
+    closeTo(level, i);
     const { text, attrs } = headingAttrs(m[2]!);
-    if (attrs.strand !== undefined && attrs.strand !== '') open = { strand: attrs.strand, heading: text, level, from: i + 1 };
+    if (attrs.strand !== undefined && attrs.strand !== '') stack.push({ strand: attrs.strand, heading: text, level, from: i + 1, to: lines.length, inner: [] });
   });
-  close(lines.length);
-  return out;
+  closeTo(0, lines.length);
+  return done.sort((a, b) => a.from - b.from).map((s) => ({
+    strand: s.strand, heading: s.heading, level: s.level,
+    markup: lines.slice(s.from, s.to).filter((_l, k) => !s.inner.some(([x, y]) => s.from + k >= x && s.from + k < y)).join('\n').trim()
+  }));
 }
 
 /** Every strand key used in a text's markup. */

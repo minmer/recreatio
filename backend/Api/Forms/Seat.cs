@@ -83,6 +83,9 @@ public static partial class Seat
 
         /* 0099 — zu einem Termin: będę / nie wiem / nie będę, die Funktion, und (wenn er es selbst einträgt) da gewesen. */
         app.MapPost("/seat/{token}/presence", OwnPresenceAsync);
+
+        /* 2026-12-23 — Phase 0, P0.3: die zweiten Umschläge der Annahme, der Platz unter der Annahme (Seat.Keys.cs). */
+        MapKeys(app);
     }
 
     /*
@@ -111,6 +114,15 @@ public static partial class Seat
     /// Platzschluessel zu oeffnen, und den Epochenschluessel fuer die interne
     /// Notiz. Beides geht versiegelt hinaus — geoeffnet wird im Browser.
     /// </para>
+    ///
+    /// <para>
+    /// <b>2026-12-23 (Phase 0, S1):</b> <c>seat_key_for_area</c> und den versiegelten
+    /// Link bekommt nur, wer den Bereich FÜHRT (admin). Den Epochenschlüssel hält jeder
+    /// Leser — mit dem Umschlag hätte jeder Leser jeden Platz geöffnet, den Link darin
+    /// gelesen und als der Mensch auftreten können. Alle anderen bekommen <c>null</c>
+    /// und <c>admin = false</c>; der Rest der Zeile bleibt, wie er war. Der Umschlag
+    /// unter der Annahme bleibt für alle Leser: öffnen kann ihn nur, wer sie hält.
+    /// </para>
     /// </summary>
     private static async Task ListAsync(HttpContext ctx, Db db, Guid id)
     {
@@ -125,17 +137,20 @@ public static partial class Seat
             return;
         }
 
+        var admin = await Area.MayAsync(connection, who.Value.AccountId, id, Capability.Admin, ctx.RequestAborted);
+        var now = DateTimeOffset.UtcNow;
+
         /*
-         * BEIDE Wege der Kanzlei stehen hier (0027), und genau EINER ist je
-         * Zeile gefuellt:
+         * BEIDE Wege der Kanzlei stehen hier (0027):
          *
-         *   seat_key_for_area     das Amt hat den Platz ausgestellt
-         *   seat_key_for_intake   jemand hat sich selbst angemeldet
+         *   seat_key_for_area     das Amt hat den Platz ausgestellt, oder eine Person aus einem Link
+         *   seat_key_for_intake   jemand hat sich selbst angemeldet — und seit Phase 0 (P0.3)
+         *                         auch jeder Platz, den eine Leitung unter die Annahme gelegt hat
          *
-         * `origin` sagt welcher, damit die Oberflaeche nicht aus „welche Spalte
-         * ist leer" darauf schliessen muss.
+         * Seit Phase 0 können BEIDE gefüllt sein; der Browser nimmt dann die Annahme
+         * (`officeSeatKey`). `origin` sagt weiter, woher der Platz kommt.
          */
-        await using var cmd = new SqlCommand("""
+        await using var cmd = new SqlCommand($"""
             SELECT a.id, a.seat_key_for_area, a.epoch,
                    a.status, a.view_count, a.created_at, a.expires_at, a.revoked_at,
                    (SELECT COUNT(*) FROM app.access_holder h
@@ -153,7 +168,11 @@ public static partial class Seat
                    a.link_sealed, a.verify_fields, a.verified_at,
                    CAST(CASE WHEN a.verify_hash IS NULL THEN 0 ELSE 1 END AS bit) AS asks,
                    a.verify_failures,
-                   a.name_sealed, a.name_epoch, a.own_name_sealed
+                   a.name_sealed, a.name_epoch, a.own_name_sealed,
+
+                   /* 2026-12-23 — Phase 0, P0.3: wann der Link zuletzt neu wurde, und ob der Schlüssel je unter dem Bereich lag. */
+                   a.link_renewed_at,
+                   CAST(CASE WHEN {ExposedSeat("a")} THEN 1 ELSE 0 END AS bit) AS exposed
             FROM app.access a
             WHERE a.area_id = @area
             ORDER BY a.created_at DESC;
@@ -166,6 +185,14 @@ public static partial class Seat
         await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
         while (await reader.ReadAsync(ctx.RequestAborted))
         {
+            var (forArea, link) = ForCaller(admin,
+                reader.IsDBNull(1) ? null : (byte[])reader[1],
+                reader.IsDBNull(12) ? null : (byte[])reader[12]);
+            var createdAt = reader.GetDateTimeOffset(5);
+            DateTimeOffset? expiresAt = reader.IsDBNull(6) ? null : reader.GetDateTimeOffset(6);
+            DateTimeOffset? renewedAt = reader.IsDBNull(20) ? null : reader.GetDateTimeOffset(20);
+            var live = reader.GetString(3) == "active" && reader.IsDBNull(7) && (expiresAt is null || expiresAt > now);
+
             seats.Add(new
             {
                 seatId = Ids.ToText(reader.GetGuid(0)),
@@ -176,30 +203,37 @@ public static partial class Seat
 
                 /* In einem jawny Bereich gibt es keine Kopie unter seinem Schlüssel: dann die eigene, an die die Kanzlei über den Platzschlüssel kommt. */
                 ownNameSealed = Names.B64(reader, 19),
-                seatKeyForArea = reader.IsDBNull(1) ? null : Base64Url.Encode((byte[])reader[1]),
+
+                /* 2026-12-23 (S1) — nur für wer den Bereich führt; sonst null. */
+                seatKeyForArea = forArea is null ? null : Base64Url.Encode(forArea),
                 seatKeyForIntake = reader.IsDBNull(9) ? null : Base64Url.Encode((byte[])reader[9]),
                 origin = reader.GetString(10),
                 under = reader.IsDBNull(11) ? null : reader.GetString(11),
                 epoch = reader.GetInt32(2),
                 status = reader.GetString(3),
                 viewCount = reader.GetInt32(4),
-                createdAt = reader.GetDateTimeOffset(5),
-                expiresAt = reader.IsDBNull(6) ? (DateTimeOffset?)null : reader.GetDateTimeOffset(6),
+                createdAt,
+                expiresAt,
                 revokedAt = reader.IsDBNull(7) ? (DateTimeOffset?)null : reader.GetDateTimeOffset(7),
                 holders = reader.GetInt32(8),
 
-                /* 0046 — der Link, versiegelt unter dem Platzschluessel, und ob er beim ersten Oeffnen fragt. */
-                linkSealed = reader.IsDBNull(12) ? null : Base64Url.Encode((byte[])reader[12]),
+                /* 0046 — der Link, versiegelt unter dem Platzschluessel, und ob er beim ersten Oeffnen fragt. 2026-12-23 (S1): nur für admin. */
+                linkSealed = link is null ? null : Base64Url.Encode(link),
                 verifyFields = reader.IsDBNull(13) ? null : reader.GetString(13),
                 verifiedAt = reader.IsDBNull(14) ? (DateTimeOffset?)null : reader.GetDateTimeOffset(14),
                 asks = reader.GetBoolean(15),
 
                 /* Zu viele falsche Antworten: der Link ist zu, nur ein neuer hilft. */
-                locked = reader.GetInt32(16) >= MaxVerifyFailures
+                locked = reader.GetInt32(16) >= MaxVerifyFailures,
+
+                /* 2026-12-23 — P0.3, Schritt 6: zuletzt erneuert, und ob er in die Liste „seit 30 Tagen nicht erneuert" gehört. */
+                linkRenewedAt = renewedAt,
+                linkStale = LinkStale(live, reader.GetBoolean(21), createdAt, renewedAt, now)
             });
         }
 
-        await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), seats });
+        /* `admin`: ob dieser Rufer den Bereich führt — dann darf er Links lesen, neu ausstellen und zurücknehmen (A3). */
+        await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), admin, seats });
     }
 
 /* -- Gemeinsames -------------------------------------------------------- */

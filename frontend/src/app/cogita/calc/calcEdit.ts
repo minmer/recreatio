@@ -24,6 +24,24 @@ export const ANGLE_KEYS: ReadonlySet<CalcKey> = new Set(['sin', 'cos', 'tan', 'a
 /** Functions of two numbers: the separator key is there as soon as one of them is. */
 export const TWO_KEYS: ReadonlySet<CalcKey> = new Set(['root', 'binom', 'log']);
 
+/**
+ * 2026-12-23 — THE FUNCTION KEYS IN PAGES OF WHOLE KEYS (WB-CALC-14): `count` keys in rows of `slots` places. All of them when they fit;
+ * otherwise the first page ends with › and every later one begins with ‹ (each takes a place). The indices of the keys of each page.
+ */
+export function fnPages(count: number, slots: number): number[][] {
+  const n = Math.max(3, Math.floor(slots));
+  const range = (from: number, len: number): number[] => Array.from({ length: len }, (_, i) => from + i);
+  if (count <= n) return [range(0, Math.max(0, count))];
+  const pages: number[][] = [];
+  for (let at = 0; at < count;) {
+    const room = n - (pages.length === 0 ? 0 : 1);
+    const take = count - at <= room ? count - at : room - 1;
+    pages.push(range(at, take));
+    at += take;
+  }
+  return pages;
+}
+
 /** A constant of the question or of a key set (`g` = 9.81 m/s²). */
 export interface CalcConstant {
   readonly name: string;

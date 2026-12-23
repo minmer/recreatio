@@ -8,7 +8,7 @@
  *   "library"   the Scriptorium library to read it from (a page names it; inside the Scriptorium the open library is used)
  *   "ways"      ["plan", "d1"] — the ways drawn (at most two: A and B); "plan", "article", "d1" … (deliveries in order), "own_…"
  *   "play"      a way played as steps (◀ ▶ under the board, the camera flies station to station)
- *   "notes"     "open" | "all" — the notes „Do poprawki" beside their points (only who may read the text sees them anyway)
+ *   "notes"     "open" | "all" — the notes „Do poprawki" beside their points — public notes only (a reference never shows private ones)
  * </code>
  * Readers see what their access to that library lets them read; a text they cannot read shows a short notice, never an error.
  * Pure reading here; `SceneRefView` draws it (written with `createElement`, so this stays one file next to `boardScene.ts`).

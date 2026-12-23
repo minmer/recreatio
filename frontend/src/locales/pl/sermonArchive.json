@@ -40,7 +40,19 @@
     "quoted": "To cudzy tekst, zachowany do wglądu (pochodzenie „quoted”). Nigdy nie jest publikowany jako Twój. Żeby opublikować własne opracowanie, ustaw pochodzenie „adapted” i podaj źródło.",
     "quotedShort": "cudzy tekst — bez publikacji",
     "kind": "Rodzaj tekstu",
-    "anyKind": "wszystkie rodzaje"
+    "anyKind": "wszystkie rodzaje",
+    "stillPublic": {
+      "one": "{count} tekst oznaczony jako cudzy (quoted) jest jeszcze publiczny. Wycofaj go teraz — najpóźniej zniknie przy następnej publikacji.",
+      "few": "{count} teksty oznaczone jako cudze (quoted) są jeszcze publiczne. Wycofaj je teraz — najpóźniej znikną przy następnej publikacji.",
+      "many": "{count} tekstów oznaczonych jako cudze (quoted) jest jeszcze publicznych. Wycofaj je teraz — najpóźniej znikną przy następnej publikacji.",
+      "other": "{count} teksty oznaczone jako cudze (quoted) są jeszcze publiczne. Wycofaj je teraz — najpóźniej znikną przy następnej publikacji."
+    },
+    "withdrawQuoted": {
+      "one": "Wycofaj go",
+      "few": "Wycofaj {count}",
+      "many": "Wycofaj {count}",
+      "other": "Wycofaj {count}"
+    }
   },
   "part": {
     "lang": "Język",

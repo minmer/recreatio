@@ -1267,9 +1267,18 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     return {
       key: `place:${id}`, panel: 'station', attrs: { 'data-rg-station': id }, title: nameOf(id),
       badge: <span className="rg-badge" data-rg-look={look}>{t(`cogitaRegions.look.${look}`)}</span>,
-      peek: btns.length === 0 ? undefined : (
+      /*
+        2026-12-23 (STORY, C6-4 "calm on a phone") — A TOWER'S BUTTONS STAND ONCE: on a narrow map in the sheet at the bottom (in reach of
+        the thumb; the buttons over the tower are then left out), on a wide one over the tower (the panel keeps its name and state).
+        The same button either way (its data, its preview of the way on hover).
+      */
+      peek: btns.length === 0 || !narrow ? undefined : (
         <div className="rg-actions rg-peek-actions">
-          {btns.map((b) => <button key={b.key} type="button" className={`wk-btn${b.line === true ? ' wk-btn-line' : ''}${b.small === true ? ' is-small' : ''}`} title={b.title} onClick={b.onClick} data-rg-action={b.key}>{b.label}</button>)}
+          {btns.map((b) => (
+            <button key={b.key} type="button" className={`wk-btn${b.line === true ? ' wk-btn-line' : ''}${b.small === true ? ' is-small' : ''}`} title={b.title}
+              onClick={() => { b.peek?.(false); b.onClick(); }} onPointerEnter={() => b.peek?.(true)} onPointerLeave={() => b.peek?.(false)} onFocus={() => b.peek?.(true)} onBlur={() => b.peek?.(false)}
+              data-rg-action={b.key} {...Object.fromEntries(Object.entries(b.data ?? {}).map(([k, v]) => [`data-${k}`, v]))}>{b.label}</button>
+          ))}
         </div>
       ),
       body: (
@@ -1514,7 +1523,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
             playback={p.playback ?? null} {...(p.onPlayback === undefined ? {} : { onPlayback: p.onPlayback })} hold={p.hold === true} playAfter={p.playAfter ?? 0}
             tasks={p.tasks ?? null} portals={p.portals ?? null} hiddenLanes={p.hiddenLanes ?? null}
             onPick={pickTower} onPickLane={pickLane} {...(p.onDrawn === undefined ? {} : { onDrawn: p.onDrawn })} {...(p.labStages === undefined ? {} : { labStages: p.labStages })}
-            towerActions={tower !== null && p.canLearn && p.intercept == null ? { place: tower, buttons: towerButtons(tower) } : null} />
+            towerActions={tower !== null && p.canLearn && p.intercept == null && !(narrow && spec?.key === `place:${tower}`) ? { place: tower, buttons: towerButtons(tower) } : null} />
         </div>
 
         {/* r8 Part 1: the top bar — the way back (breadcrumb), then the situations, the layer, the legend and the host's buttons. */}

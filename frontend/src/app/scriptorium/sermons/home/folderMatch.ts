@@ -42,11 +42,16 @@ const COMPACT = /(?<!\d)(\d{4})(\d{2})(\d{2})[_ T-](\d{2})(\d{2})(\d{2})?(?!\d)/
 const RECORDER = /(?<!\d)(\d{2})(\d{2})(\d{2})[_ -](\d{2})(\d{2})(\d{2})(?!\d)/u;
 const TRACK = /(?:^|[_ .-])(tr(?:ack)?\s*\d{1,2})(?=$|[_ .-])/iu;
 
+/** The track in a file or recording name ("Tr1"), or ''. */
+export function trackOf(name: string): string {
+  const hit = TRACK.exec(name.replace(/\.[a-z0-9]{2,4}$/iu, ''));
+  return hit === null ? '' : hit[1]!.replace(/\s+/gu, '').replace(/^track/iu, 'Tr').replace(/^tr/iu, 'Tr');
+}
+
 /** Date, time and track in a file or recording name; `null`: no date in it. */
 export function stampOf(name: string): Stamp | null {
   const base = name.replace(/\.[a-z0-9]{2,4}$/iu, '');
-  const trackHit = TRACK.exec(base);
-  const track = trackHit === null ? '' : trackHit[1]!.replace(/\s+/gu, '').replace(/^track/iu, 'Tr').replace(/^tr/iu, 'Tr');
+  const track = trackOf(base);
   let m = LONG.exec(base);
   if (m !== null) {
     const date = real(Number(m[1]), Number(m[2]), Number(m[3]));
@@ -106,7 +111,7 @@ export interface FileMatch<F extends NamedFile> {
   /** Every delivery that fits, the best first — two or more with `how: 'choose'`. */
   readonly candidates: readonly string[];
   readonly how: MatchHow;
-  /** The delivery has a recording already: it is replaced only when the author says so. */
+  /** The delivery has a recording of the same track already (`replacedIn`): it is replaced only when the author says so. */
   readonly replaces: boolean;
 }
 
@@ -122,7 +127,19 @@ const AUDIO = /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|mp4|webm)$/iu;
 const VTT = /\.vtt$/iu;
 const stem = (name: string): string => name.replace(/\.[a-z0-9]{2,4}$/iu, '').toLowerCase();
 
-const hasRecordingData = (data: EntryData): boolean => itemsOf(data, 'recordings').some((r) => r.file !== undefined && r.file !== null && r.file !== '');
+const hasFile = (r: Record<string, unknown>): boolean => r.file !== undefined && r.file !== null && r.file !== '';
+const fileName = (r: Record<string, unknown>): string => { const f = r.file as { name?: unknown } | undefined; return typeof f?.name === 'string' ? f.name : ''; };
+
+/**
+ * THE RECORDING A FILE WOULD REPLACE: the one of the same track (by its label, else its file's name). A file without a track,
+ * or a track the delivery does not have yet, replaces nothing — it comes beside the others. So Tr1 and Tr2 of one Mass never
+ * push each other out.
+ */
+export function replacedIn(data: EntryData, name: string): Record<string, unknown> | null {
+  const track = trackOf(name);
+  if (track === '') return null;
+  return itemsOf(data, 'recordings').find((r) => hasFile(r) && (trackOf(str(r, 'label')) || trackOf(fileName(r))) === track) ?? null;
+}
 
 /**
  * MATCH A FOLDER to the deliveries (any order of files; deliveries of sermons only — lessons in classes are left out by the
@@ -154,7 +171,11 @@ export function matchFolder<F extends NamedFile>(files: readonly F[], deliveries
         /* Distance: a Mass that began before the file counts as nearer than one that begins after it. */
         return ok ? [{ d, far: at.exact ? Math.abs(diff) / 10 : diff >= 0 ? diff : -diff * 4 }] : [];
       }).sort((a, b) => a.far - b.far);
-      if (fit.length === 0) return none;
+      if (fit.length === 0) {
+        /* No timed delivery fits: the deliveries of that day without a time are still open (one: it; several: choose). */
+        const open = timed.filter((x) => x.at.minute === null).map((x) => x.d.id);
+        return open.length === 0 ? none : open.length === 1 ? { ...none, delivery: open[0]!, candidates: open, how: 'date' } : { ...none, candidates: open, how: 'choose' };
+      }
       const candidates = fit.map((x) => x.d.id);
       const tie = fit.length > 1 && Math.abs(fit[0]!.far - fit[1]!.far) < 1;
       return tie ? { ...none, candidates, how: 'choose' } : { ...none, delivery: fit[0]!.d.id, candidates, how: 'time' };
@@ -170,7 +191,7 @@ export function matchFolder<F extends NamedFile>(files: readonly F[], deliveries
     return m;
   }).map((m) => {
     const d = m.delivery === null ? undefined : deliveries.find((x) => x.id === m.delivery);
-    return d === undefined ? m : { ...m, replaces: hasRecordingData(d.data) };
+    return d === undefined ? m : { ...m, replaces: replacedIn(d.data, m.file.name) !== null };
   });
   const dates = new Set(out.flatMap((m) => (m.stamp === null ? [] : [m.stamp.date])));
   const got = new Set(out.flatMap((m) => (m.delivery === null ? [] : [m.delivery])));
@@ -181,25 +202,33 @@ export function matchFolder<F extends NamedFile>(files: readonly F[], deliveries
 /** The author's choice for a file: another delivery (or none). */
 export function chooseDelivery<F extends NamedFile>(m: FileMatch<F>, delivery: string | null, deliveries: readonly LibEntry[]): FileMatch<F> {
   const d = delivery === null ? undefined : deliveries.find((x) => x.id === delivery);
-  return { ...m, delivery: d?.id ?? null, replaces: d === undefined ? false : hasRecordingData(d.data) };
+  return { ...m, delivery: d?.id ?? null, replaces: d === undefined ? false : replacedIn(d.data, m.file.name) !== null };
 }
 
 /**
- * THE NEW RECORDINGS OF A DELIVERY: `replace` — the recording of the same track (or, without one, the first) gives way; else
- * the file comes beside the others. The label is the file's name without its ending (as the recorder named it).
+ * THE NEW RECORDINGS OF A DELIVERY: `replace` — the recording of the same track (`replacedIn`) gives way, its id stays; with
+ * none of that track (or `replace` false) the file comes beside the others. Apply the files of one delivery one after another. The label is the file's name without its ending (as the recorder named it).
  */
 export function recordingsWith(data: EntryData, add: { readonly name: string; readonly file: unknown; readonly vtt?: unknown }, replace: boolean): Record<string, unknown>[] {
   const list = itemsOf(data, 'recordings');
   const label = add.name.replace(/\.[a-z0-9]{2,4}$/iu, '');
-  const track = stampOf(add.name)?.track ?? '';
   const item = (id: string): Record<string, unknown> => ({ id, label, file: add.file, ...(add.vtt === undefined || add.vtt === null ? {} : { vtt: add.vtt }) });
-  if (replace && list.length > 0) {
-    const at = Math.max(0, list.findIndex((r) => track !== '' && (stampOf(str(r, 'label'))?.track ?? '') === track));
+  const old = replace ? replacedIn(data, add.name) : null;
+  if (old !== null) {
+    const at = list.indexOf(old);
     return list.map((r, i) => (i === at ? item(str(r, 'id') || `n${i + 1}`) : r));
   }
   let n = list.length + 1;
   while (list.some((r) => r.id === `n${n}`)) n += 1;
   return [...list, item(`n${n}`)];
+}
+
+/** The stored files of a recording (its sound and its VTT) that belong to this library — what to remove once it gave way. */
+export function ownFiles(recording: Record<string, unknown>, libraryId: string): string[] {
+  return [recording.file, recording.vtt].flatMap((ref) => {
+    const r = ref as { file?: unknown; library?: unknown } | null | undefined;
+    return r !== null && typeof r === 'object' && typeof r.file === 'string' && r.file !== '' && (r.library === undefined || r.library === libraryId) ? [r.file] : [];
+  });
 }
 
 /** "11:09" for minutes after midnight. */

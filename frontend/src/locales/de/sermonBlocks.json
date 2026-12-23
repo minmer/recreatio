@@ -119,7 +119,9 @@
     },
     "failed": "Der Baustein konnte nicht gespeichert werden.",
     "empty": "Zuerst die Punkte wählen.",
-    "notContiguous": "Die gewählten Punkte müssen aufeinander folgen (mit den Punkten darunter)."
+    "notContiguous": "Die gewählten Punkte müssen aufeinander folgen (mit den Punkten darunter).",
+    "used": "Andere Texte nehmen diesen als Baustein auf: seine Punkte zu verschieben, verschöbe, was ihre Vorträge sagen. Den Baustein aus der Predigt machen, die ihn verwendet, oder die Punkte kopieren.",
+    "unsaved": "Zuerst den Text speichern — ein Baustein entsteht nur aus einem gespeicherten Text."
   },
   "repeat": {
     "head": "Diesen Zuhörern schon gesagt:",

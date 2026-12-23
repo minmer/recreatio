@@ -31,7 +31,7 @@ import type { Ring, SealedRole } from '../core/keys';
 import { checkFor, sealLink, type CheckAnswer, type SeatChallenge } from './seatCheck';
 import type { SeatFormSealed } from '../steps/steps';
 import { pageLink } from './seatKeep';
-import { loadIntake, openIntakeKey } from '../forms/intake';
+import { openIntakePrivate } from '../forms/intake';
 import { nameKey, openSeatName, openWith, ringOrNull, seatOwnNameAad } from '../core/names';
 import { call } from '../core/session';
 
@@ -163,7 +163,7 @@ export interface SeatRow {
   readonly ownNameSealed?: string | null;
 
   /**
-   * Der Weg der Kanzlei zum Platzschlüssel — GENAU EINER je Zeile (0027).
+   * Der Weg der Kanzlei zum Platzschlüssel (0027).
    *
    * <code>
    *   origin 'office'   seat_key_for_area     unter dem Epochenschlüssel
@@ -173,6 +173,10 @@ export interface SeatRow {
    * Der zweite Fall ist die Selbstanmeldung: dort liegt der Epochenschlüssel
    * offen (sonst wäre das Formular nicht lesbar gewesen), und unter ihm zu
    * versiegeln schützte nichts.
+   *
+   * 2026-12-23 (Phase 0, P0.3) — ein Platz kann BEIDE haben (der alte unter dem
+   * Bereich, der neue unter der Annahme), und `seatKeyForArea` kommt nur an wer den
+   * Bereich führt (sonst `null`). Ein neuer Platz aus einem Link liegt nur unter der Annahme.
    */
   readonly seatKeyForArea: string | null;
   readonly seatKeyForIntake: string | null;
@@ -206,7 +210,21 @@ export interface SeatRow {
 
   /** Zu viele falsche Antworten — der Link ist zu; nur ein neuer hilft. */
   readonly locked: boolean;
+
+  /**
+   * 2026-12-23 (Phase 0, S1/A3) — führt dieser Rufer den Bereich des Platzes? Nur dann kamen `seatKeyForArea` und
+   * `linkSealed`, und nur dann darf er den Link neu ausstellen oder zurücknehmen. `undefined`: ein Dienst von vorher
+   * (er gab beides jedem Leser und liess Schreibende den Link ändern) — dann gilt, was er schickt.
+   */
+  readonly mayManage?: boolean;
+  /** Wann der Link zuletzt neu wurde (vom Menschen selbst oder der Leitung) — `null`: nie seit Phase 0. */
+  readonly linkRenewedAt?: string | null;
+  /** Lag der Schlüssel unter dem Bereich und ist der Link seit 30 Tagen nicht erneuert? Dann steht er in der Liste der Leitung. */
+  readonly linkStale?: boolean;
 }
+
+/** 2026-12-23 — darf dieser Rufer den Link dieses Platzes neu ausstellen oder zurücknehmen (A3)? Ein Dienst von vorher: ja. */
+export const mayManageLink = (row: Pick<SeatRow, 'mayManage'>): boolean => row.mayManage !== false;
 
 /**
  * Die Plätze eines Bereichs — mit geöffneten Namen (0097): die Kopie unter dem
@@ -214,23 +232,23 @@ export interface SeatRow {
  * an die die Kanzlei über ihre Annahme kommt. `only`: nur diese Plätze (Kennungen klein
  * geschrieben) — ein Name ohne Kopie für die Kanzlei kostet je Platz eine RSA-Operation.
  */
-export async function loadSeats(areaId: string, only?: ReadonlySet<string>): Promise<{ seats: readonly SeatRow[] }> {
-  const got = await call<{ seats: readonly SeatRow[] }>(`/workspace/area/${encodeURIComponent(areaId)}/seats`);
+export async function loadSeats(areaId: string, only?: ReadonlySet<string>): Promise<{ seats: readonly SeatRow[]; admin?: boolean }> {
+  const got = await loadSeatRows(areaId);
   let intake: Promise<Uint8Array | null> | null = null;
   const intakeKey = () => (intake ??= (async () => {
     const ring = await ringOrNull();
-    return ring === null ? null : openIntakeKey(await loadIntake(areaId), ring);
+    return ring === null ? null : openIntakePrivate(areaId, ring);
   })().catch(() => null));
 
   return {
+    admin: got.admin,
     seats: await Promise.all(got.seats.filter((row) => only === undefined || only.has(row.seatId.toLowerCase())).map(async (row) => {
       let name = await openSeatName({ ...row, areaId });
       if (name === null && row.ownNameSealed != null) {
-        const areaKey = row.origin === 'self' ? undefined : await nameKey(areaId, row.epoch).catch(() => undefined);
-        const intakePrivate = row.origin === 'self' ? await intakeKey() : null;
-        const seatKey = row.origin === 'self'
-          ? (intakePrivate === null ? null : await officeSeatKey(row, new Uint8Array(0), intakePrivate))
-          : (areaKey === undefined ? null : await officeSeatKey(row, areaKey));
+        /* 2026-12-23 — nach den Umschlägen, die die Zeile hat: die Annahme zuerst, dann der Bereich (`officeSeatKey`). */
+        const intakePrivate = row.seatKeyForIntake === null ? null : await intakeKey();
+        const areaKey = row.seatKeyForArea === null ? undefined : await nameKey(areaId, row.epoch).catch(() => undefined);
+        const seatKey = await officeSeatKey(row, areaKey ?? null, intakePrivate);
         if (seatKey !== null) name = await openWith(seatKey, seatOwnNameAad(row.seatId), row.ownNameSealed);
       }
       return { ...row, recipientName: name };
@@ -239,29 +257,54 @@ export async function loadSeats(areaId: string, only?: ReadonlySet<string>): Pro
 }
 
 /**
- * Den Platzschlüssel aus der Kanzleihülle holen — der EINE Weg, den diese Zeile
- * hat.
+ * 2026-12-23 — DIE ZEILEN, WIE DER DIENST SIE SCHICKT, ohne Namen zu öffnen (für den Lauf „Klucze miejsc", `seatSecure.ts`).
+ * `mayManage` steht danach an jeder Zeile; ein Dienst von vorher schickt `admin` nicht — dann bleibt es offen.
+ */
+export async function loadSeatRows(areaId: string): Promise<{ seats: readonly SeatRow[]; admin?: boolean }> {
+  const got = await call<{ seats: readonly SeatRow[]; admin?: boolean }>(`/workspace/area/${encodeURIComponent(areaId)}/seats`);
+  return {
+    admin: got.admin,
+    seats: got.seats.map((row) => (got.admin === undefined ? row : { ...row, mayManage: got.admin }))
+  };
+}
+
+/**
+ * Den Platzschlüssel aus der Kanzleihülle holen.
  *
- * <b>Die Zeile sagt, welcher.</b> Aus „welches Feld ist gefüllt" darauf zu
- * schliessen ginge auch und wäre der Schluss statt der Angabe: wer eine dritte
- * Art Platz baut, müsste den Schluss mitpflegen.
+ * <b>2026-12-23 (Phase 0, P0.3 Schritt 5): nach den Umschlägen, nicht nach der
+ * Herkunft.</b> Ein Platz kann jetzt beide haben — den alten unter dem Bereich
+ * und den neuen unter der Annahme. Dann gilt der unter der Annahme; der unter dem
+ * Bereich nur, wenn dieser Bund die Annahme nicht öffnet (oder der neue nicht
+ * aufgeht — ungleiche Plätze findet der Vergleich, hier wird nichts „repariert").
+ * Den unter dem Bereich bekommt seit Phase 0 nur, wer den Bereich führt.
  *
  * `null` statt eines Fehlers: ein einzelner Platz, der nicht aufgeht — eine
- * alte Epoche, ein fehlender Annahmeschlüssel — darf die Liste nicht leeren.
+ * alte Epoche, ein fehlender Annahmeschlüssel, kein admin — darf die Liste nicht leeren.
  */
 export async function officeSeatKey(
-  row: Pick<SeatRow, 'seatId' | 'origin' | 'seatKeyForIntake' | 'seatKeyForArea'>, areaKey: Uint8Array, intakePrivate?: Uint8Array
+  row: Pick<SeatRow, 'seatId' | 'seatKeyForIntake' | 'seatKeyForArea'> & { readonly origin?: SeatRow['origin'] },
+  areaKey: Uint8Array | null, intakePrivate?: Uint8Array | null
 ): Promise<Uint8Array | null> {
   const label = seatAad(row.seatId);
 
-  if (row.origin === 'self') {
-    if (intakePrivate === undefined || row.seatKeyForIntake === null) return null;
-    return quietly(() => unwrapKey(intakePrivate, label, fromBase64Url(row.seatKeyForIntake!)));
+  if (row.seatKeyForIntake !== null && intakePrivate != null) {
+    const viaIntake = await quietly(() => unwrapKey(intakePrivate, label, fromBase64Url(row.seatKeyForIntake!)));
+    if (viaIntake !== null) return viaIntake;
   }
 
-  if (row.seatKeyForArea === null) return null;
+  if (row.seatKeyForArea === null || areaKey === null || areaKey.length === 0) return null;
   return quietly(() => open(areaKey, label, fromBase64Url(row.seatKeyForArea!)));
 }
+
+/** Welcher Grund, wenn der Platzschlüssel nicht aufgeht — für eine klare Zeile statt eines Absturzes. */
+export type SeatKeyMiss = 'onlyAdmin' | 'noKey';
+
+/**
+ * 2026-12-23 — WARUM EIN PLATZ NICHT AUFGEHT: kam kein Umschlag, den dieser Bund öffnen könnte, weil der unter dem
+ * Bereich nur an wer ihn führt geht (S1), dann `onlyAdmin`; sonst `noKey` (alte Epoche, Annahme nicht gehalten).
+ */
+export const seatKeyMiss = (row: Pick<SeatRow, 'seatKeyForIntake' | 'seatKeyForArea'> & Pick<Partial<SeatRow>, 'mayManage'>): SeatKeyMiss =>
+  row.seatKeyForArea === null && row.mayManage === false ? 'onlyAdmin' : 'noKey';
 
 /**
  * Einen NEUEN Link auf denselben Platz — zum Verschicken.

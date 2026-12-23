@@ -40,8 +40,9 @@ function basesIn(lens: ScriptoriumLens | null): () => readonly KnowledgeCandidat
   };
 }
 
-export const scriptoriumFormat = (store: LibraryStore, name: string, lens: ScriptoriumLens | null): EntryFormat => ({
-  plan: (doc) => planCombinedImport(doc, store, { kindRef: kindRefIn(lens), entryByName: entryByNameIn(lens), entryRef: entryRefIn(lens), bases: basesIn(lens) }),
+/** `isPublic` (2026-12-23): the Scriptorium lies in a public area — the import refuses texts of `origin: quoted`. */
+export const scriptoriumFormat = (store: LibraryStore, name: string, lens: ScriptoriumLens | null, isPublic = false): EntryFormat => ({
+  plan: (doc) => planCombinedImport(doc, store, { kindRef: kindRefIn(lens), entryByName: entryByNameIn(lens), entryRef: entryRefIn(lens), bases: basesIn(lens), isPublic }),
   exportDoc: (entries) => exportScriptorium(name, entries, store),
   describe: () => `${scriptoriumDescription()}\n\n${knowledgeSectionDescription()}`
 });

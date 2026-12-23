@@ -15,9 +15,12 @@
 
 /* -- the dock --------------------------------------------------------------------------------------------------------------------- */
 .calc-dock {
+  /* the function keys: how many rows of them before a page behind ›, and the narrowest a key may be (WB-CALC-14) */
+  --calc-fn-rows: 1; --calc-fn-min: 2rem;
   position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; z-index: calc(var(--wk-z-dialog) + 1);
   width: min(100%, 46rem); max-height: 50dvh;
-  display: flex; flex-direction: column; overflow: hidden;
+  /* a screen too low for all of it scrolls the dock rather than hiding its last keys */
+  display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
   font-family: var(--wk-font); font-size: var(--wk-text-md); line-height: 1.4;
   background: var(--wk-surface); color: var(--wk-ink);
   border: 1px solid var(--wk-line-strong); border-bottom: 0; border-radius: var(--wk-radius-lg) var(--wk-radius-lg) 0 0;
@@ -36,9 +39,14 @@ html[data-calc-open] body { padding-bottom: var(--calc-dock-h, 0); }
   border-bottom: 1px solid var(--wk-line); min-height: var(--wk-control-h); flex: 0 0 auto;
 }
 .calc-answer-row.is-bare { min-height: 0; padding-block: var(--wk-space-1); }
-.calc-q { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--wk-text-sm); color: var(--wk-muted); }
+/* the name in whole words (`SlotName`): its box is as wide as the whole name on one line, or the room left when the field beside it
+   has given way; the name wraps in it, two lines at most — what does not fit ends after a whole word with "…" */
+.calc-q-box { position: relative; flex: 0 1 auto; min-width: 0; font-size: var(--wk-text-sm); line-height: 1.25; color: var(--wk-muted); }
+.calc-q-size { display: block; height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; }
+.calc-q { display: block; overflow-wrap: anywhere; }
+.calc-q-probe { position: absolute; left: 0; right: 0; top: 0; visibility: hidden; pointer-events: none; overflow-wrap: anywhere; }
 .calc-answer {
-  display: inline-flex; align-items: center; gap: var(--wk-space-1); flex: 1 1 9rem; max-width: 16rem; min-width: 8rem;
+  display: inline-flex; align-items: center; gap: var(--wk-space-1); flex: 1 1 8rem; max-width: 16rem; min-width: 7rem;
   border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-sm); padding: 0 var(--wk-space-2); background: var(--wk-ground);
 }
 .calc-answer input { flex: 1 1 auto; min-width: 0; width: 100%; border: 0; background: transparent; color: inherit; font: inherit; font-variant-numeric: tabular-nums; min-height: var(--wk-control-h-sm); outline: none; }
@@ -127,8 +135,15 @@ html[data-calc-open] body { padding-bottom: var(--calc-dock-h, 0); }
 .calc-tool:disabled { opacity: 0.4; cursor: default; }
 .calc-angle { font-weight: 700; letter-spacing: 0.04em; }
 .calc-keys { flex: 0 0 auto; padding: 0 var(--wk-space-2) var(--wk-space-2); display: flex; flex-direction: column; gap: var(--wk-space-1); }
-.calc-fns { flex: 0 0 auto; display: flex; gap: var(--wk-space-1); overflow-x: auto; scrollbar-width: none; padding-top: var(--wk-space-1); }
-.calc-fns::-webkit-scrollbar { display: none; }
+/* the function keys in equal columns, as many as fit whole (`FnRow` measures the widest face and sets --calc-fn-per) */
+.calc-fns {
+  position: relative; flex: 0 0 auto; display: grid; grid-template-columns: repeat(var(--calc-fn-per, 8), minmax(0, 1fr));
+  gap: var(--wk-space-1); padding-top: var(--wk-space-1);
+}
+.calc-fn-probe { position: absolute; left: 0; top: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; display: flex; }
+.calc-fn-probe > span { flex: 0 0 auto; box-sizing: border-box; min-width: var(--calc-fn-min); border: 1px solid transparent; }
+.calc-fn-probe > span, .calc-key.is-fn { padding: 0 calc(var(--wk-space-1) / 2); font-size: var(--wk-text-md); white-space: nowrap; }
+.calc-fn-page { color: var(--wk-accent); font-weight: 700; }
 .calc-pad { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--wk-space-1); }
 .calc-key {
   min-height: 2.5rem; min-width: 2.5rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm);
@@ -136,35 +151,35 @@ html[data-calc-open] body { padding-bottom: var(--calc-dock-h, 0); }
 }
 .calc-key:active { background: var(--wk-accent-soft); }
 .calc-key.is-op { background: var(--wk-sunk); }
-.calc-key.is-fn { flex: 0 0 auto; padding: 0 var(--wk-space-2); font-size: var(--wk-text-md); background: var(--wk-sunk); }
+.calc-key.is-fn { min-width: 0; overflow: hidden; background: var(--wk-sunk); }
+.calc-key.calc-fn-page { background: var(--wk-surface); border-color: var(--wk-line-strong); }
 .calc-key.is-go { background: var(--wk-accent); color: var(--wk-on-accent); border-color: var(--wk-accent); }
 .calc-key.is-wide { grid-column: span 2; }
 
-/* a phone: smaller keys, so that the paper keeps room for some lines */
+/* a phone: smaller keys, so that the paper keeps room for some lines; a low phone (360×740) smaller still — the last row of keys
+   stays inside the half of the screen */
 @media (max-width: 47.99rem) { .calc-key { min-height: 2.25rem; } .calc-tool { min-height: 2rem; } }
+@media (max-width: 47.99rem) and (max-height: 50rem) { .calc-key { min-height: 2.125rem; } .calc-paper { min-height: 3.5rem; } }
 
-/* a wide screen: the keys beside the paper, inside the dock (the dock itself still rises from below) */
+/* a wide screen: the keys beside the paper, inside the dock (the dock itself still rises from below); room for two rows of functions */
 @media (min-width: 48rem) {
-  .calc-dock:not(.is-folded) { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(50dvh, 26rem); }
+  .calc-dock:not(.is-folded) { --calc-fn-rows: 2; display: grid; grid-template-columns: minmax(0, 1fr) 19rem; grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(50dvh, 26rem); }
   .calc-dock:not(.is-folded) .calc-answer-row { grid-column: 1 / -1; }
   .calc-dock:not(.is-folded) .calc-paper { grid-column: 1; grid-row: 2; }
   .calc-dock:not(.is-folded) .calc-tools { grid-column: 1; grid-row: 3; }
   .calc-dock:not(.is-folded) .calc-keys { grid-column: 2; grid-row: 2 / 4; border-left: 1px solid var(--wk-line); padding-top: var(--wk-space-1); }
-  .calc-dock:not(.is-folded) .calc-fns { flex-wrap: wrap; overflow: visible; }
   .calc-dock .calc-key { min-height: 2.5rem; }
 }
 
 /* a phone held across (or any low window): the keys in two long rows beside the paper, nothing below the half of the screen */
 @media (min-width: 40rem) and (max-height: 30rem) {
-  .calc-dock:not(.is-folded) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .calc-dock:not(.is-folded) { --calc-fn-rows: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto minmax(0, 1fr) auto; }
   .calc-dock:not(.is-folded) .calc-answer-row { grid-column: 1 / -1; }
   .calc-dock:not(.is-folded) .calc-paper { grid-column: 1; grid-row: 2; min-height: 0; }
   .calc-dock:not(.is-folded) .calc-tools { grid-column: 1; grid-row: 3; }
   .calc-dock:not(.is-folded) .calc-keys { grid-column: 2; grid-row: 2 / 4; border-left: 1px solid var(--wk-line); padding-top: var(--wk-space-1); }
-  .calc-dock:not(.is-folded) .calc-fns { flex-wrap: nowrap; overflow-x: auto; }
   .calc-pad { grid-template-columns: repeat(10, minmax(0, 1fr)); }
   .calc-dock .calc-key { min-height: 2.25rem; min-width: 0; font-size: var(--wk-text-md); }
-  .calc-key.is-fn { min-width: 2.5rem; }
 }
 
 /* the slot of the stage */

@@ -112,7 +112,7 @@ eq(pointOf(add.data, 'z4b').depth, 1, 'add: one level under z4');
 eq(pointOf(add.data, 'z4b').text, noteOf(data, 'i2').sentence, 'add: the sentence is the point');
 eq(groupOf(add.data, 'z4b').points, ['z4', 'z4a', 'z4b'], 'add: joins z4\'s group, after z4a');
 eq(noteOf(add.data, 'i2').state, 'done', 'add: the note is done');
-eq(TM.undoNote(add.data, data), data, 'add: undo gives everything back');
+eq(TM.undoNote(add.data, data, add, 'i2'), data, 'add: undo gives everything back');
 
 /* unsaid: i3 at z10 (no after) — a point under z10 with the note's words */
 const uns = TM.applyNote(data, 'i3', 'done');
@@ -132,7 +132,7 @@ eq([unc.change, pointOf(unc.data, 'z3').text], ['append', 'Świadkowie, którzy 
 /* image: i1 at z8 → the words replaced */
 const img = TM.applyNote(data, 'i1', 'done');
 eq([img.change, pointOf(img.data, 'z8').text, pointOf(img.data, 'z8').short], ['replace', noteOf(data, 'i1').sentence, 'Powrót do kielicha'], 'image: the words replaced, the short label kept');
-eq(TM.undoNote(img.data, data), data, 'image: undo');
+eq(TM.undoNote(img.data, data, img, 'i1'), data, 'image: undo');
 
 /* order: i4 has no `after` → only done; with after z5: z2a moves after z5a on z5's level and into „Ćwiczenie" */
 const ord0 = TM.applyNote(data, 'i4', 'done');
@@ -146,7 +146,7 @@ eq(pointOf(ord.data, 'z2a').depth, 0, 'order: on z5\'s level');
 eq([groupOf(ord.data, 'z2a').id, groupOf(ord.data, 'z2a').points.indexOf('z2a')], ['g4', 2], 'order: in „Ćwiczenie" after z5a');
 ok(!groupOf(ord.data, 'z2a').points.includes('z1') && !X.readBoard(ord.data).groups[0].points.includes('z2a'), 'order: out of „Obraz"');
 ok(ord.data.improve.find((n) => n.id === 'x3').proposed === undefined, 'acting on a proposed note checks it');
-eq(TM.undoNote(ord.data, withOrder), withOrder, 'order: undo gives plan, groups and notes back');
+eq(TM.undoNote(ord.data, withOrder, ord, 'x3'), withOrder, 'order: undo gives plan, groups and notes back');
 /* order into its own subtree: no move */
 const own = withNote(data, { id: 'x4', kind: 'order', point: 'z1', after: 'z1a', text: '…', state: 'open' });
 eq(TM.noteChangeOf(noteOf(own, 'x4'), own), null, 'order after a point under itself: no move');
@@ -161,8 +161,22 @@ const onlyDone = TM.applyNote(data, 'i2', 'done', false);
 eq([onlyDone.change, X.planOf(onlyDone.data)], [null, X.planOf(data)], '"only done": the plan stays');
 /* undo after something else changed meanwhile (pins): the pins stay */
 const later = TM.withPins(add.data, { z1: { x: 100, y: 120 } });
-const undone = TM.undoNote(later, data);
+const undone = TM.undoNote(later, data, add, 'i2');
 eq([X.planOf(undone), X.readBoard(undone).groups, X.readBoard(undone).pins.z1], [X.planOf(data), X.readBoard(data).groups, { x: 100, y: 120 }], 'undo keeps what changed since');
+/* two notes acted on, then „Cofnij" of the FIRST: only its own change goes back, the second stays */
+const first = TM.applyNote(data, 'i1', 'done');                 /* z8's words replaced */
+const second = TM.applyNote(first.data, 'i2', 'done');          /* z4b added */
+const back1 = TM.undoNote(second.data, data, first, 'i1');
+eq([pointOf(back1, 'z8').text, noteOf(back1, 'i1').state], [pointOf(data, 'z8').text, 'open'], 'undo of i1 after i2: z8 and i1 back');
+eq([pointOf(back1, 'z4b')?.text, noteOf(back1, 'i2').state, groupOf(back1, 'z4b')?.id], [noteOf(data, 'i2').sentence, 'done', 'g3'], '… and i2\'s point and state stay');
+const back2 = TM.undoNote(second.data, first.data, second, 'i2');
+eq([pointOf(back2, 'z4b'), groupOf(back2, 'z4a').points, noteOf(back2, 'i2').state, pointOf(back2, 'z8').text], [undefined, ['z4', 'z4a'], 'open', noteOf(data, 'i1').sentence], 'undo of i2 after i1: only z4b goes');
+/* the words edited since: no undo of the replacement (the caller says so) */
+const edited = { ...second.data, plan: second.data.plan.map((p) => (p.id === 'z8' ? { ...p, text: 'Nowe słowa' } : p)) };
+eq(TM.undoNote(edited, data, first, 'i1'), null, 'replaced words edited since: undo refused');
+/* a move undone only while the plan is as the move left it */
+const ordThen = TM.applyNote(ord.data, 'i2', 'done');
+eq(TM.undoNote(ordThen.data, withOrder, ord, 'x3'), null, 'a move after which the plan changed: undo refused');
 /* a point of a building block: words are never changed from the sermon */
 const blockNote = { id: 'b', kind: 'image', point: 'z5/t2', text: '', sentence: 'x', after: '', delivery: '', at: '', state: 'open', public: false, proposed: false };
 eq(TM.noteChangeOf(blockNote, data), null, 'image on a block point: no change (z5 is no include here, nor is the point own)');

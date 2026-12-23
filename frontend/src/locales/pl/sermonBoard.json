@@ -113,5 +113,6 @@
     "orderSays": "Linia przez kazania w kolejności całości.",
     "openSays": "Dotknięcie kazania je otwiera.",
     "empty": "W tej całości jeszcze nic nie ma."
-  }
+  },
+  "undoStale": "Nie da się już cofnąć: plan zmienił się od tego czasu."
 }

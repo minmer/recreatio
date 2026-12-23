@@ -135,7 +135,7 @@ function Editor({ me, who, store, library, existing, kind, preset, trail }: {
       {saved !== undefined && <Relations store={store} library={library} entry={saved} />}
       {saved !== undefined && (kind === 'text' || kind === 'project') && <LatexBox store={store} entry={live} />}
       {saved !== undefined && kind === 'text' && <LearnBox library={library} entry={saved} />}
-      {!readOnly || saved !== undefined ? <EntryJson store={store} entry={saved ?? live} isNew={saved === undefined} format={scriptoriumFormat(store, library.name, lens)} home={(made) => here(made)} /> : null}
+      {!readOnly || saved !== undefined ? <EntryJson store={store} entry={saved ?? live} isNew={saved === undefined} format={scriptoriumFormat(store, library.name, lens, library.areaPublic === true)} home={(made) => here(made)} /> : null}
       {saved !== undefined && !readOnly && <DeleteBox store={store} entry={saved} back={here(SCRIPTORIUM_TAB[kind] ?? '')} />}
     </>
   );

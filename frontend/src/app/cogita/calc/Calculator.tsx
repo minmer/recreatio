@@ -8,23 +8,27 @@
  *   the paper     every line with its number ①, the line, = its result (a chip: drag it, or tap it — it goes where the cursor is),
  *                 errors in words at their line, the old value crossed out for a moment after a change, the per cent written out;
  *                 a thin line names the question between the calculations; tap a line to write it anew
- *   the keys      what the question needs (the key set), the digits and the four signs; they fold away (only the paper remains)
+ *   the keys      what the question needs (the key set), the digits and the four signs; they fold away (only the paper remains);
+ *                 the function keys always whole, what the row cannot hold on a further page behind ›
  *   a keyboard    typing works (`*`, `/`, `^`, `sqrt`); ↑ ↓ choose a line, Enter puts its result at the cursor; Esc steps back
  * </code>
  */
 
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { DndContext, DragOverlay, useDraggable } from '@dnd-kit/core';
 
 import { useT } from '../../core/i18n';
 import { calcHub, type PadKey } from './calcHub';
 import { errorWords, fmtValue, lineMark, numbersOf, tokText, type CalcLang, type CalcLine, type CalcTok } from './calcModel';
-import { ANGLE_KEYS, TWO_KEYS, type CalcKey } from './calcEdit';
+import { ANGLE_KEYS, fnPages, TWO_KEYS, type CalcKey } from './calcEdit';
 import { keysInOrder } from './calcRule';
 import { CalcIcon, useCalcDragEvents, useCalcHub, useCalcSensors } from './calcBits';
 
 /** How a key is written on its face (math, the same in every language — except the functions, which `calculator.fn.*` name). */
 const FACE: Readonly<Partial<Record<CalcKey, string>>> = { sq: 'x²', pow: 'xʸ', sqrt: '√', cbrt: '∛', root: 'ⁿ√', pct: '%', pi: 'π', e: 'e', fact: 'n!' };
+
+/** Measured before the picture is painted; on a server (the checks draw it in node) after it. */
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 function ResultChip({ lineId, children }: { lineId: string; children: ReactNode }) {
   const t = useT();
@@ -138,6 +142,73 @@ function Key({ label, aria, k, wide = false, tone }: { label: string; aria?: str
   );
 }
 
+/** A function key as its row lays it out: its face (measured) and the key. */
+interface FnItem {
+  readonly id: string;
+  readonly face: string;
+  readonly el: ReactElement;
+}
+
+/** ‹ and › of the function keys' row: the page before, the page after. */
+function PageKey({ dir, onClick }: { dir: 'back' | 'more'; onClick: () => void }) {
+  const t = useT();
+  const word = dir === 'more' ? t('calculator.moreKeys') : t('calculator.prevKeys');
+  return (
+    <button type="button" className={`calc-key is-fn calc-fn-page is-${dir}`} aria-label={word} title={word} data-calc-fn-page={dir}
+      onPointerDown={(e) => e.preventDefault()} onClick={onClick}>
+      {dir === 'more' ? '›' : '‹'}
+    </button>
+  );
+}
+
+/**
+ * 2026-12-23 — THE FUNCTION KEYS, WHOLE (WB-CALC-14): equal columns, each as wide as the widest face needs (at least `--calc-fn-min`),
+ * as many as the row holds, in `--calc-fn-rows` rows; what does not fit waits on a further page behind › (‹ back). Never a key cut at
+ * the edge, every key reachable.
+ */
+function FnRow({ fns }: { fns: readonly FnItem[] }) {
+  const t = useT();
+  const row = useRef<HTMLDivElement | null>(null);
+  const probe = useRef<HTMLSpanElement | null>(null);
+  const [slots, setSlots] = useState(fns.length);
+  const [page, setPage] = useState(0);
+  const sig = fns.map((f) => `${f.id}=${f.face}`).join('|');
+  useIsoLayoutEffect(() => {
+    const el = row.current;
+    const pr = probe.current;
+    if (el === null || pr === null) return undefined;
+    let alive = true;
+    const measure = () => {
+      if (!alive) return;
+      const cs = getComputedStyle(el);
+      const gap = parseFloat(cs.columnGap) || 0;
+      const width = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+      const widest = Math.max(1, ...[...pr.children].map((c) => c.getBoundingClientRect().width));
+      const per = Math.max(3, Math.floor((width + gap) / (widest + gap)));
+      const rows = Math.max(1, parseInt(cs.getPropertyValue('--calc-fn-rows'), 10) || 1);
+      el.style.setProperty('--calc-fn-per', String(per));
+      setSlots(per * rows);
+    };
+    measure();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    ro?.observe(el);
+    ro?.observe(pr);
+    void document.fonts?.ready.then(measure);
+    return () => { alive = false; ro?.disconnect(); };
+  }, [sig]);
+  useEffect(() => setPage(0), [sig]);
+  const pages = fnPages(fns.length, slots);
+  const at = Math.min(page, pages.length - 1);
+  return (
+    <div ref={row} className="calc-fns" role="group" aria-label={t('calculator.functions')} data-calc-fns={`${at + 1}/${pages.length}`}>
+      {at > 0 && <PageKey dir="back" onClick={() => setPage(at - 1)} />}
+      {(pages[at] ?? []).map((i) => fns[i]!.el)}
+      {at < pages.length - 1 && <PageKey dir="more" onClick={() => setPage(at + 1)} />}
+      <span ref={probe} className="calc-fn-probe" aria-hidden>{fns.map((f) => <span key={f.id}>{f.face}</span>)}</span>
+    </div>
+  );
+}
+
 function Keypad() {
   const t = useT();
   const v = useCalcHub();
@@ -147,15 +218,17 @@ function Keypad() {
   const sep = t.lang === 'en' ? ',' : ';';
   const two = own.some((k) => TWO_KEYS.has(k));
   const face = (k: CalcKey): string => FACE[k] ?? t(`calculator.fn.${k}`);
+  const fns: FnItem[] = [
+    ...own.map((k) => ({ id: k, face: face(k), el: <Key key={k} label={face(k)} aria={t(`calculator.keyName.${k}`)} k={{ key: k }} tone="fn" /> })),
+    ...(two ? [{ id: 'sep', face: sep, el: <Key key="sep" label={sep} aria={t('calculator.keyName.sep')} k={{ op: ';' }} tone="fn" /> }] : []),
+    ...(keys?.constants ?? []).map((c) => ({
+      id: `c:${c.name}`, face: c.name,
+      el: <Key key={`c:${c.name}`} label={c.name} aria={c.unit === undefined ? c.name : `${c.name} = ${fmtValue(c.value, t.lang)} ${c.unit}`} k={{ constant: c.name }} tone="fn" />
+    }))
+  ];
   return (
     <div className="calc-keys" data-calc-keys="">
-      {(own.length > 0 || (keys?.constants.length ?? 0) > 0) && (
-        <div className="calc-fns" role="group" aria-label={t('calculator.functions')}>
-          {own.map((k) => <Key key={k} label={face(k)} aria={t(`calculator.keyName.${k}`)} k={{ key: k }} tone="fn" />)}
-          {two && <Key label={sep} aria={t('calculator.keyName.sep')} k={{ op: ';' }} tone="fn" />}
-          {keys?.constants.map((c) => <Key key={c.name} label={c.name} aria={c.unit === undefined ? c.name : `${c.name} = ${fmtValue(c.value, t.lang)} ${c.unit}`} k={{ constant: c.name }} tone="fn" />)}
-        </div>
-      )}
+      {fns.length > 0 && <FnRow fns={fns} />}
       <div className="calc-pad">
         {['7', '8', '9'].map((d) => <Key key={d} label={d} k={{ digit: d }} />)}
         <Key label="(" aria={t('calculator.keyName.open')} k={{ op: '(' }} tone="op" />
@@ -175,17 +248,61 @@ function Keypad() {
   );
 }
 
+/**
+ * 2026-12-23 — THE NAME OF THE FIELD SERVED, IN WHOLE WORDS (WB-CALC-15): it takes the room its whole name would (the field beside it
+ * gives way first); what two lines of that room do not hold ends after the last whole word, with "…" — never "Sek…" or "rzuci…".
+ */
+function SlotName({ name }: { name: string }) {
+  const box = useRef<HTMLSpanElement | null>(null);
+  const probe = useRef<HTMLSpanElement | null>(null);
+  const [shown, setShown] = useState(name);
+  useIsoLayoutEffect(() => {
+    const el = box.current;
+    const pr = probe.current;
+    if (el === null || pr === null) return undefined;
+    const fit = () => {
+      if (el.clientWidth <= 0) return;
+      const most = 2 * (parseFloat(getComputedStyle(pr).lineHeight) || 18) + 1;
+      const fits = (text: string): boolean => { pr.textContent = text; return pr.scrollHeight <= most; };
+      const words = name.split(' ');
+      let best = words.length;
+      if (!fits(name)) {
+        let lo = 1;
+        let hi = words.length - 1;
+        best = 1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          if (fits(`${words.slice(0, mid).join(' ')}…`)) { best = mid; lo = mid + 1; } else hi = mid - 1;
+        }
+      }
+      pr.textContent = '';
+      setShown(best === words.length ? name : `${words.slice(0, best).join(' ').replace(/[\s,;:.!?–—-]+$/u, '')}…`);
+    };
+    fit();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [name]);
+  return (
+    <span ref={box} className="calc-q-box">
+      <span className="calc-q-size" aria-hidden>{name}</span>
+      <span className="calc-q" title={name}>{shown}</span>
+      <span ref={probe} className="calc-q-probe" aria-hidden />
+    </span>
+  );
+}
+
 /** The answer field of the question served, directly above the strip. */
 function AnswerSlot() {
   const t = useT();
   const v = useCalcHub();
   const a = v.active;
-  if (a === null || a.bare) return <div className="calc-answer-row is-bare"><span className="calc-q" title={a?.name ?? ''}>{a?.name ?? ''}</span></div>;
+  if (a === null || a.bare) return <div className="calc-answer-row is-bare"><SlotName name={a?.name ?? ''} /></div>;
   const linkedTo = v.links.get(a.id);
   const n = linkedTo === undefined ? 0 : v.strip.lines.findIndex((l) => l.id === linkedTo) + 1;
   return (
     <div className="calc-answer-row">
-      <span className="calc-q" title={a.name}>{a.name}</span>
+      <SlotName name={a.name} />
       <span className={`calc-answer${v.cursorIn === 'answer' ? ' is-cursor' : ''}${n > 0 ? ' is-linked' : ''}`} data-calc-drop="answer">
         {n > 0 && <span className="calc-n calc-link-mark" title={t('calculator.follows', { n: lineMark(n) })}>{lineMark(n)}</span>}
         <input value={a.text} disabled={a.locked} inputMode={v.keysShown ? 'none' : 'decimal'} aria-label={t('calculator.answer', { name: a.name })} data-calc-answer=""

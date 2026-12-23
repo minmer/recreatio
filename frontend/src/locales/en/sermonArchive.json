@@ -36,7 +36,15 @@
     "quoted": "This is someone else's text, kept for reference (origin „quoted”). It is never published as yours. To publish your own reworking, set the origin to „adapted” and name the source.",
     "quotedShort": "someone else's text — not published",
     "kind": "Kind of text",
-    "anyKind": "all kinds"
+    "anyKind": "all kinds",
+    "stillPublic": {
+      "one": "{count} text marked as someone else's (quoted) is still public. Take it out now — it is withdrawn at the latest with the next publishing.",
+      "other": "{count} texts marked as someone else's (quoted) are still public. Take them out now — they are withdrawn at the latest with the next publishing."
+    },
+    "withdrawQuoted": {
+      "one": "Withdraw it",
+      "other": "Withdraw all {count}"
+    }
   },
   "part": {
     "lang": "Language",

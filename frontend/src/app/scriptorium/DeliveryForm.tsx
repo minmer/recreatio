@@ -40,7 +40,7 @@ import { FieldList } from '../library/LibraryFields';
 import { MediaPlayer } from './SermonParts';
 import {
   addedData, countsLine, COVERAGE_SIGN, coverageCounts, coverageData, coverageIndex, coverageOf, deliveryPlan, deliveryPrompt,
-  deliveriesOf, mediaFile, orphanCoverage, pointLine, pointNumbers, timeText,
+  deliveriesOf, mediaFile, pointLine, pointNumbers, timeText,
   type AddedItem, type CoverageItem, type CoverageState, type PlanPoint
 } from './sermon';
 import { RecordingsEditor } from './sermons/SermonEditors';
@@ -49,7 +49,7 @@ import { SermonPlayer, usePlayer, type OpenFile } from './sermons/SermonPlayer';
 import { WritingArea } from './WritingTools';
 /* 2026-12-23 — building blocks: coverage of a block's points one level under its include (`z5/t3`), the repeat warning. */
 import { flatPlan, type FlatPoint } from './sermons/blocks';
-import { listenersOfDelivery, repeatsFor, type Repeat } from './sermons/blockUsage';
+import { coverageLayout, listenersOfDelivery, repeatsFor, type Repeat } from './sermons/blockUsage';
 import { RepeatNote } from './sermons/blockPage/PlanBlocks';
 import { outlineNumbers } from './sermons/blockPage/UsageTable';
 import { blockPath } from './sermons/modes';
@@ -91,8 +91,10 @@ function CoverageEditor({ store, library, entry, data, set, readOnly, now }: {
   const index = coverageIndex(coverage);
   const shownOf = (points: readonly FlatPoint[]): FlatPoint[] => points.filter((p) => !p.skipped || index.has(p.id));
   const all = parts.flatMap((p) => countable(p.points)).map(asPoint);
-  const rows = parts.flatMap((p) => shownOf(p.points)).filter((p) => p.kind !== 'block').map(asPoint);
-  const orphans = orphanCoverage(coverage, parts.flatMap((p) => p.points).map(asPoint));
+  /* rows to mark, and coverage naming no row (an include point's own id too: shown and kept as unknown, never dropped) */
+  const layout = coverageLayout(parts.flatMap((p) => p.points), coverage);
+  const rows = layout.rows.map(asPoint);
+  const orphans = layout.orphans;
   const counts = countsLine(coverageCounts(all, coverage, addedRows(data).filter((a) => a.text.trim() !== '')));
   const date = str(data, 'date');
   const place = str(data, 'place');
@@ -455,7 +457,7 @@ export function DeliveryForm({ store, library, entry, data, set, commit, readOnl
             if ('error' in found) return found;
             const all = planPoints(entry, store);
             const coverage = coverageOf(found.patch);
-            const unknown = orphanCoverage(coverage, flatParts(entry, store).flatMap((p) => p.points).map(asPoint)).length;
+            const unknown = coverageLayout(flatParts(entry, store).flatMap((p) => p.points), coverage).orphans.length;
             return {
               lines: [...found.lines, ...(coverage.length > 0 ? [countsLine(coverageCounts(all, coverage, addedRows(found.patch)))] : [])],
               warnings: [...found.warnings, ...(unknown > 0 ? [t('scriptorium.delivery.ai.unknownPoints', { count: unknown })] : [])]

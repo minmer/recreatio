@@ -10,6 +10,7 @@ import { fmtDate, useT } from '../core/i18n';
 import { WorkspaceError } from '../core/session';
 import { formPath } from '../routes';
 import { checkText } from '../seats/seatCheck';
+import { mayManageLink } from '../seats/seat';
 import { PersonSteps } from '../steps/StepList';
 import { bookingTagClass, bookingTags, progressOf } from '../steps/steps';
 import { askText } from '../ui/dialogs';
@@ -183,7 +184,8 @@ export function People({
   const willRenew = rows.filter((r) => {
     if (r.s.seatId === null) return false;
     const row = links.rows.get(r.s.seatId);
-    if (row === undefined || row.revokedAt !== null) return false;
+    /* 2026-12-23 (A3) — einen neuen Link stellt nur aus, wer den Bereich führt; für die anderen wird hier nichts erneuert. */
+    if (row === undefined || row.revokedAt !== null || !mayManageLink(row)) return false;
 
     const wantsQuestion = checkOf(r.values, fields).some((c) => checkText(c.kind, c.value) !== '');
     return row.linkSealed === null || row.locked || (wantsQuestion && !row.asks);

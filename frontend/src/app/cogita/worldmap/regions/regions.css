@@ -179,6 +179,12 @@
 /* The way card of a running navigation: above the sheet (or beside the card), never under it. */
 .rg-under { position: absolute; z-index: 5; left: var(--wk-space-2); right: calc(var(--rg-dock-r) + var(--wk-space-2)); bottom: calc(var(--rg-dock-b) + var(--wk-space-2)); display: flex; justify-content: center; pointer-events: none; }
 .rg-under > * { pointer-events: auto; max-width: 100%; }
+/*
+  2026-12-23 (STORY, C6-4 "calm on a phone") — on a narrow map the way card takes the whole width above the sheet, and its bar („≡ …
+  Zakończ") stands in a row of its own above the steps: the buttons of the next step never lie under it (WorldWay places them freely).
+*/
+.rg-stage.is-narrow .rg-under > .cg-wm-waycard { flex: 1 1 auto; min-width: 0; }
+.rg-stage.is-narrow .rg-under .cg-wm-nextview.is-card.is-strip > .cg-wm-stripbar { position: static; height: auto; }
 .rg-map .rg-under .cg-wm-waybar, .cg-wm-host.is-full .rg-under .cg-wm-waybar { position: static; transform: none; margin: 0; box-shadow: var(--wk-shadow-pop); }
 .rg-map .rg-under .cg-wm-waycard, .cg-wm-host.is-full .rg-under .cg-wm-waycard { margin: 0; max-height: 40%; border-width: 1px; border-radius: var(--wk-radius); box-shadow: var(--wk-shadow-pop); }
 

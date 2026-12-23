@@ -15,5 +15,6 @@
   "pictureNoFile": "„{title}”: the picture has neither a file nor a path in the package (\"package\").",
   "focusOutside": "„{title}”: the picture's focal point ({list}) must lie between 0 and 1.",
   "quotedPublic": "„{title}” is someone else's text (\"origin\": \"quoted\") and cannot go into the Scriptorium of a public area.",
-  "stationOverlap": "The times of the places of service „{a}” and „{b}” overlap."
+  "stationOverlap": "The times of the places of service „{a}” and „{b}” overlap.",
+  "coverageOnInclude": "„{title}” ({date}): coverage names the point that takes a building block ({list}) — give the block's points instead (e.g. z5/t3)."
 }

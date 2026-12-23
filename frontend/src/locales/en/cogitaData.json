@@ -458,7 +458,8 @@
       "spans": "Right ranges",
       "scope": "Context",
       "owner": "Owner (episode, worksheet, session)",
-      "sigFigs": "Significant figures"
+      "sigFigs": "Significant figures",
+      "calculator": "Calculator"
     },
     "says": {
       "prompt": "The question text; for “True or false” — the statement, for a flashcard — its front, for a gap — the text with the gap [[word]] (several gaps: each on its own). Formulas: $…$ inline, $$…$$ on their own",
@@ -523,7 +524,8 @@
       "spans": "The ranges that count as found, e.g. \"12-15; 30-31\" (form span)",
       "scope": "Where the question is asked: base (default) — everywhere, like every question so far; narrative, worksheet or class — only inside the episode, worksheet or class session named in “Owner”. A bound question counts for its group like any other variant, but reviews, conquest, placement and spot checks never ask it; its group needs at least one base question.",
       "owner": "The episode, worksheet or class session that asks this question (its id; in JSON its @name) — required when the context is not base, and of the matching kind.",
-      "sigFigs": "How many significant figures the answer may have, [min, max], e.g. [2, 4] (number); empty: not checked"
+      "sigFigs": "How many significant figures the answer may have, [min, max], e.g. [2, 4] (number); empty: not checked",
+      "calculator": "The calculator beside the answer: true (the keys of the laboratory or the base), false (none), a key set (\"basic\", \"school\", \"science\") or { \"keys\", \"also\", \"constants\" }; empty: there when a number is asked"
     },
     "inverse": {
       "about": "questions",

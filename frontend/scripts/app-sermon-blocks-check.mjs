@@ -216,6 +216,41 @@ assert.deepEqual(BU.cycleWith('B1', BU.insertInclude(blockPlan, -1, 'B2', 'loop'
 assert.deepEqual(BU.moveInOrder(get('B1'), [], 't3', -1), ['t3', 't1']);
 assert.deepEqual(BU.moveInOrder(get('B1'), ['t3', 't1'], 't3', 1), [], 'the natural order is stored as []');
 
+/* -- review fixes (2026-12-23) ---------------------------------------------------------------------------------------------- */
+
+/* (4) a block others include cannot be cut: their coverage (y4/t3) and skips would point at the wrong points */
+const usedStore = storeOf([
+  { id: 'BB', kind: 'text', data: { title: 'B', use: 'block', plan: [P('t1', 'jeden'), P('t3', 'trzy', { note: 'stara notatka' }), P('t3a', 'pod trzy', { depth: 1 })] } },
+  { id: 'U', kind: 'text', data: { title: 'U', plan: [P('y4', '', { include: 'BB', skip: ['t3a'] })] } },
+  { id: 'UD', kind: 'delivery', data: { texts: ['U'], coverage: [cov('y4/t3', 'said', '1:00')] } }]);
+assert.equal(BU.makeBlock(usedStore.get('BB'), ['t3'], 'NB3', usedStore), 'used', 'make-a-block on a used block is refused');
+assert.deepEqual(BU.includersOfText('BB', usedStore).map((e) => e.id), ['U']);
+/* … and a free one keeps every field of its points (pointData: the old note too) */
+const free = storeOf([usedStore.get('BB')]);
+const freeMade = BU.makeBlock(free.get('BB'), ['t3'], 'NB3', free);
+assert.equal(freeMade.block.plan[0].note, 'stara notatka', 'the new block keeps the point\'s note');
+assert.deepEqual(freeMade.textPatch.plan.map((p) => Object.keys(p).sort().join()), ['id,text', 'id,include,text'], 'the text\'s plan is stored as plan data (no empty fields)');
+
+/* (5) coverage on an include point's own id is an unknown row (kept), not a row and not dropped */
+const s1flat = BL.flatPlan(get('S1'), look, { keepSkipped: true });
+const lay = BU.coverageLayout(s1flat, [cov('z5', 'said', '1:00'), cov('z5/t1', 'said', '1:10'), cov('z5/t2', 'said', '2:00')]);
+assert.deepEqual(lay.orphans.map((c) => c.point), ['z5'], 'z5 (the include itself) is unknown');
+assert.deepEqual(lay.rows.map((p) => p.id), ['a1', 'z5/t1', 'z5/t2', 'z5/t3', 'a2'], 'a left-out point with coverage shows; the include is a heading');
+assert.deepEqual(BU.coverageLayout(s1flat, []).rows.map((p) => p.id), ['a1', 'z5/t1', 'z5/t3', 'a2']);
+
+/* (8) one save: the block, the text with its new plan, the moved deliveries */
+const saves = BU.makeBlockSaves(text, made, 'NB');
+assert.deepEqual(saves.map((x) => [x.id, x.kind]), [['NB', 'text'], ['M', 'text'], ['MD1', 'delivery']]);
+assert.deepEqual(saves[1].data.plan.map((p) => p.id), ['z4', 'z5', 'z6']);
+assert.equal(saves[1].data.plan[1].include, 'NB');
+
+/* (9) another block for an include: a new id, so old coverage z5/t1 does not count for the new block's t1 */
+const swapped = BU.changeInclude(X.planOf(get('S1').data), 'z5', 'B2x', 'z5n');
+assert.deepEqual(swapped.map((p) => [p.id, p.include ?? null, (p.skip ?? []).length]), [['a1', null, 0], ['z5n', 'B2x', 0], ['a2', null, 0]]);
+const swapStore = storeOf([{ ...get('S1'), data: { ...get('S1').data, plan: swapped } }, { id: 'B2x', kind: 'text', data: { title: 'Inny', use: 'block', plan: [P('t1', 'inne t1')] } }]);
+const swapLay = BU.coverageLayout(BL.flatPlan(swapStore.get('S1'), swapStore, { keepSkipped: true }), [cov('z5/t1', 'said', '1:10')]);
+assert.deepEqual(swapLay.orphans.map((c) => c.point), ['z5/t1'], 'old coverage of the replaced block is unknown, not the new block\'s t1');
+
 /* -- the block page draws ------------------------------------------------------------------------------------------------- */
 
 const sermons = X.sermonsIn(look);

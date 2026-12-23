@@ -511,3 +511,5 @@
 .lv-thing.is-tone-note .sc-card { stroke: color-mix(in srgb, var(--wk-warn) 70%, var(--wk-line-strong)); stroke-width: 2.4px; }
 .lv-thing.is-tone-chosen .sc-card { stroke: var(--wk-accent); stroke-width: 3.4px; }
 .lv-thing.is-tone-chosen .sc-core-ring { stroke: var(--wk-accent); }
+/* 2026-12-23 — a roaming scene only looked at: one finger on a thing or a station scrolls the page until the scene is zoomed in */
+.lv.is-looking:not(.is-scene-zoomed) .lv-thing, .lv.is-looking:not(.is-scene-zoomed) .sc-station { touch-action: pan-x pan-y; }

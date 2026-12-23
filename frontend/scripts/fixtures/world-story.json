@@ -1,0 +1,133 @@
+{
+  "format": "recreatio.cogita.course",
+  "version": 1,
+  "name": "Obwód na stole (świat testowy)",
+  "description": "Synthetic, neutral world of the story-in-the-map drive (scripts/world-stage-drive.mjs part C.6, scripts/app-world-story-check.mjs): four towers in a row (Voltage, Current, Resistor, Capacitor — Capacitor with two slides), a path to every tower, a story with a person (three scenes and one question, the last scene at a ruined laboratory on her way) and the laboratory itself. Nothing of a real world.",
+  "kinds": [
+    { "ref": "@wst/k/topic", "name": "Temat", "label": "{nazwa}", "fields": [
+      { "key": "nazwa", "label": "Nazwa", "type": "line" },
+      { "key": "wymaga", "label": "Wymaga", "type": "ref", "to": ["@wst/k/topic"], "multi": true, "prerequisite": "up" }
+    ] },
+    { "ref": "@wst/k/slide", "name": "Slajd", "label": "{tytul}", "fields": [
+      { "key": "tytul", "label": "Tytuł", "type": "line" },
+      { "key": "tekst", "label": "Tekst", "type": "markup" },
+      { "key": "o_czym", "label": "O czym", "type": "ref", "to": ["@wst/k/topic"], "multi": true }
+    ] },
+    { "ref": "@wst/k/unit", "name": "Jednostka", "label": "{nazwa}", "fields": [
+      { "key": "nazwa", "label": "Nazwa", "type": "line" },
+      { "key": "wymaga", "label": "Wymaga", "type": "ref", "to": ["@wst/k/topic"], "multi": true, "prerequisite": "up" }
+    ] },
+    { "ref": "@wst/k/person", "name": "Postać", "label": "{imie}", "fields": [
+      { "key": "imie", "label": "Imię", "type": "line" },
+      { "key": "opis", "label": "Opis", "type": "markup" }
+    ] }
+  ],
+  "entities": [
+    { "ref": "@wst/t/voltage", "kinds": ["@wst/k/topic"], "data": { "nazwa": "Voltage" } },
+    { "ref": "@wst/t/current", "kinds": ["@wst/k/topic"], "data": { "nazwa": "Current", "wymaga": ["@wst/t/voltage"] } },
+    { "ref": "@wst/t/resistor", "kinds": ["@wst/k/topic"], "data": { "nazwa": "Resistor", "wymaga": ["@wst/t/current"] } },
+    { "ref": "@wst/t/capacitor", "kinds": ["@wst/k/topic"], "data": { "nazwa": "Capacitor", "wymaga": ["@wst/t/resistor"] } },
+
+    { "ref": "@wst/u/voltage", "kinds": ["@wst/k/unit"], "data": { "nazwa": "Path to Voltage" } },
+    { "ref": "@wst/u/current", "kinds": ["@wst/k/unit"], "data": { "nazwa": "Path to Current", "wymaga": ["@wst/t/voltage"] } },
+    { "ref": "@wst/u/resistor", "kinds": ["@wst/k/unit"], "data": { "nazwa": "Path to Resistor", "wymaga": ["@wst/t/current"] } },
+    { "ref": "@wst/u/capacitor", "kinds": ["@wst/k/unit"], "data": { "nazwa": "Path to Capacitor", "wymaga": ["@wst/t/resistor"] } },
+
+    { "ref": "@wst/s/voltage", "kinds": ["@wst/k/slide"], "data": { "tytul": "Voltage", "tekst": "Voltage pushes the charge around the circuit.", "o_czym": ["@wst/t/voltage"] } },
+    { "ref": "@wst/s/current", "kinds": ["@wst/k/slide"], "data": { "tytul": "Current", "tekst": "Current is how much charge passes each second.", "o_czym": ["@wst/t/current"] } },
+    { "ref": "@wst/s/resistor", "kinds": ["@wst/k/slide"], "data": { "tytul": "Resistor", "tekst": "A resistor holds the current back.", "o_czym": ["@wst/t/resistor"] } },
+    { "ref": "@wst/s/capacitor-1", "kinds": ["@wst/k/slide"], "data": { "tytul": "Capacitor: two plates", "tekst": "A capacitor is two plates with a small gap between them.", "o_czym": ["@wst/t/capacitor"] } },
+    { "ref": "@wst/s/capacitor-2", "kinds": ["@wst/k/slide"], "data": { "tytul": "Capacitor: it fills up", "tekst": "Charge gathers on the plates until the capacitor is full.", "o_czym": ["@wst/t/capacitor"] } },
+
+    { "ref": "@wst/p/mia", "kinds": ["@wst/k/person"], "data": { "imie": "Mia", "opis": "Curious; asks one question at a time." } },
+    { "ref": "@wst/s/scene-1", "kinds": ["@wst/k/slide"], "data": { "tytul": "A battery on the table", "tekst": "Mia finds a battery on the table. \"It pushes,\" she says.", "o_czym": ["@wst/t/voltage"] } },
+    { "ref": "@wst/s/scene-2", "kinds": ["@wst/k/slide"], "data": { "tytul": "The wire gets warm", "tekst": "Mia joins the wire to the battery. Something flows through it.", "o_czym": ["@wst/t/current"] } },
+    { "ref": "@wst/s/now-you", "kinds": ["@wst/k/slide"], "data": { "tytul": "The old workshop", "tekst": "Mia stops at the ruined workshop by the road. Now you." } },
+
+    { "ref": "@wst/q/voltage", "kinds": ["question"], "data": { "form": "one", "prompt": "What pushes the charge around a circuit?", "options": ["Voltage", "Colour", "Weight"], "correct": [0], "explain": ["@wst/s/voltage"], "about": ["@wst/t/voltage"], "group": "wst/voltage", "core": true } },
+    { "ref": "@wst/q/current", "kinds": ["question"], "data": { "form": "one", "prompt": "What is current?", "options": ["Charge passing each second", "The length of the wire", "The colour of the wire"], "correct": [0], "explain": ["@wst/s/current"], "about": ["@wst/t/current"], "group": "wst/current", "core": true } },
+    { "ref": "@wst/q/resistor", "kinds": ["question"], "data": { "form": "one", "prompt": "What does a resistor do?", "options": ["Holds the current back", "Makes new charge", "Stores light"], "correct": [0], "explain": ["@wst/s/resistor"], "about": ["@wst/t/resistor"], "group": "wst/resistor", "core": true } },
+    { "ref": "@wst/q/capacitor", "kinds": ["question"], "data": { "form": "one", "prompt": "What is a capacitor made of?", "options": ["Two plates with a gap", "One long wire", "A small lamp"], "correct": [0], "explain": ["@wst/s/capacitor-1"], "about": ["@wst/t/capacitor"], "group": "wst/capacitor", "core": true } },
+    { "ref": "@wst/q/n-current", "kinds": ["question"], "data": { "form": "one", "prompt": "Mia: \"What flows through the wire?\"", "options": ["Charge", "Air", "Light"], "correct": [0], "feedback": ["Yes — charge.", "Air stays outside the wire.", "Light is not what flows here."], "about": ["@wst/t/current"], "group": "wst/current", "scope": "narrative", "owner": "@wst/ep" } },
+    { "ref": "@wst/q/ws-plates", "kinds": ["question"], "data": { "form": "one", "prompt": "How many plates does the capacitor need?", "options": ["Two", "One", "Five"], "correct": [0], "group": "wst/capacitor", "scope": "worksheet", "owner": "@wst/lab" } },
+    { "ref": "@wst/q/ws-fill", "kinds": ["question"], "data": { "form": "one", "prompt": "What gathers on the plates?", "options": ["Charge", "Dust", "Water"], "correct": [0], "group": "wst/capacitor", "scope": "worksheet", "owner": "@wst/lab" } }
+  ],
+  "flows": [
+    { "ref": "@wst/f/voltage", "name": "Voltage", "look": "reading", "unit": "@wst/u/voltage", "start": "s1", "graph": {
+      "nodes": [
+        { "id": "s1", "type": "show", "config": { "of": "@wst/s/voltage" } },
+        { "id": "q1", "type": "question", "config": { "of": "@wst/q/voltage" } },
+        { "id": "end", "type": "end", "config": {} }
+      ],
+      "edges": [
+        { "id": "e1", "from": "s1", "out": "next", "to": "q1", "in": "in" },
+        { "id": "e2", "from": "q1", "out": "right", "to": "end", "in": "in" },
+        { "id": "e3", "from": "q1", "out": "wrong", "to": "end", "in": "in" }
+      ] } },
+    { "ref": "@wst/f/current", "name": "Current", "look": "reading", "unit": "@wst/u/current", "start": "s1", "graph": {
+      "nodes": [
+        { "id": "s1", "type": "show", "config": { "of": "@wst/s/current" } },
+        { "id": "q1", "type": "question", "config": { "of": "@wst/q/current" } },
+        { "id": "end", "type": "end", "config": {} }
+      ],
+      "edges": [
+        { "id": "e1", "from": "s1", "out": "next", "to": "q1", "in": "in" },
+        { "id": "e2", "from": "q1", "out": "right", "to": "end", "in": "in" },
+        { "id": "e3", "from": "q1", "out": "wrong", "to": "end", "in": "in" }
+      ] } },
+    { "ref": "@wst/f/resistor", "name": "Resistor", "look": "reading", "unit": "@wst/u/resistor", "start": "s1", "graph": {
+      "nodes": [
+        { "id": "s1", "type": "show", "config": { "of": "@wst/s/resistor" } },
+        { "id": "q1", "type": "question", "config": { "of": "@wst/q/resistor" } },
+        { "id": "end", "type": "end", "config": {} }
+      ],
+      "edges": [
+        { "id": "e1", "from": "s1", "out": "next", "to": "q1", "in": "in" },
+        { "id": "e2", "from": "q1", "out": "right", "to": "end", "in": "in" },
+        { "id": "e3", "from": "q1", "out": "wrong", "to": "end", "in": "in" }
+      ] } },
+    { "ref": "@wst/f/capacitor", "name": "Capacitor", "look": "reading", "unit": "@wst/u/capacitor", "start": "s1", "graph": {
+      "nodes": [
+        { "id": "s1", "type": "show", "config": { "of": "@wst/s/capacitor-1" } },
+        { "id": "s2", "type": "show", "config": { "of": "@wst/s/capacitor-2" } },
+        { "id": "q1", "type": "question", "config": { "of": "@wst/q/capacitor" } },
+        { "id": "end", "type": "end", "config": {} }
+      ],
+      "edges": [
+        { "id": "e1", "from": "s1", "out": "next", "to": "s2", "in": "in" },
+        { "id": "e2", "from": "s2", "out": "next", "to": "q1", "in": "in" },
+        { "id": "e3", "from": "q1", "out": "right", "to": "end", "in": "in" },
+        { "id": "e4", "from": "q1", "out": "wrong", "to": "end", "in": "in" }
+      ] } },
+    { "ref": "@wst/f/story", "name": "Mia's circuit", "use": "episode", "look": "dialogue", "start": "sc1", "graph": {
+      "nodes": [
+        { "id": "sc1", "type": "show", "config": { "of": "@wst/s/scene-1", "speaker": "@wst/p/mia" } },
+        { "id": "sc2", "type": "show", "config": { "of": "@wst/s/scene-2", "speaker": "@wst/p/mia" } },
+        { "id": "q1", "type": "question", "config": { "of": "@wst/q/n-current", "speaker": "@wst/p/mia" } },
+        { "id": "sc3", "type": "show", "config": { "of": "@wst/s/now-you", "speaker": "@wst/p/mia", "links": { "towers": ["@wst/lab"] } } },
+        { "id": "end", "type": "end", "config": {} }
+      ],
+      "edges": [
+        { "id": "e1", "from": "sc1", "out": "next", "to": "sc2", "in": "in" },
+        { "id": "e2", "from": "sc2", "out": "next", "to": "q1", "in": "in" },
+        { "id": "e3", "from": "q1", "out": "right", "to": "sc3", "in": "in" },
+        { "id": "e4", "from": "q1", "out": "wrong", "to": "sc3", "in": "in" },
+        { "id": "e5", "from": "sc3", "out": "next", "to": "end", "in": "in" }
+      ] } }
+  ],
+  "views": [
+    { "ref": "@wst/map", "name": "Obwód (świat testowy)", "mode": "landscape", "steps": [{ "type": "source.kind", "config": { "kind": "@wst/k/topic" } }], "landscape": { "style": "world" } }
+  ],
+  "episodes": [
+    { "ref": "@wst/ep", "name": "Mia's circuit", "kind": "story", "flow": "@wst/f/story", "towers": ["@wst/t/voltage", "@wst/t/current", "@wst/t/resistor"], "needs": [], "introduces": ["@wst/t/voltage", "@wst/t/current"] }
+  ],
+  "worksheets": [
+    { "ref": "@wst/lab", "name": "The old workshop", "subject": "fizyka", "story": "A ruined workshop by the road; it can be built again, task by task.",
+      "phases": [
+        { "id": "p1", "name": "Rebuild", "purpose": "core", "tasks": [
+          { "id": "t1", "title": "Two plates", "text": "Set two plates facing each other.", "towers": ["@wst/t/resistor", "@wst/t/capacitor"], "groups": ["wst/capacitor"], "steps": [], "final": "@wst/q/ws-plates" },
+          { "id": "t2", "title": "Fill it up", "text": "Let the charge gather on the plates.", "towers": ["@wst/t/capacitor"], "groups": ["wst/capacitor"], "steps": [], "final": "@wst/q/ws-fill" }
+        ] }
+      ] }
+  ]
+}

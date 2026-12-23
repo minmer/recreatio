@@ -229,10 +229,15 @@ function DateParts({ parts }: { parts: readonly DatePartMark[] }) {
   );
 }
 
-/** 2026-12-22 — the question's name on the thin line between its calculations (`calc/`): its words, short. */
+/**
+ * 2026-12-22 — the question's name on the thin line between its calculations (`calc/`): its words, short.
+ * 2026-12-23 — at most about 40 characters, ended after a whole word (two lines of the answer slot at 360 px; never "rzuci…").
+ */
 const cardNameOf = (card: Card): string => {
   const words = (card.answer.form === 'gap' ? card.answer.shown : card.prompt.map((p) => p.text).join(' ')).replace(/\s+/g, ' ').trim();
-  return words.length > 60 ? `${words.slice(0, 59)}…` : words;
+  if (words.length <= 40) return words;
+  const space = words.slice(0, 41).lastIndexOf(' ');
+  return `${(space >= 16 ? words.slice(0, space) : words.slice(0, 40)).replace(/[\s,;:.!?–—-]+$/u, '')}…`;
 };
 
 export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal, onNext, nextLabel, lang: asked0, chosen, calc: ownCalc }: {
@@ -300,7 +305,8 @@ export function AnswerInput({ card, disabled, onSubmit, autoFocus = true, reveal
   useEffect(() => {
     setText(''); setUnread(false); setMany(new Set()); setOrder(view.start); setPairing(NO_PAIRS); setFlipped(false);
     setPoint(null);
-    if (autoFocus) window.setTimeout(() => field.current?.focus(), 30);
+    /* 2026-12-23 (WORKSHEET) — the field takes the focus without scrolling the page (a bench, a stage: the object stays where it is). */
+    if (autoFocus) window.setTimeout(() => field.current?.focus({ preventScroll: true }), 30);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card.key, card.fingerprint]);
   /* 2026-11-01 — nach der Antwort: der Satz zu einer Möglichkeit, unter der gewählten und unter jeder richtigen (✓/✗, nie nur Farbe). */

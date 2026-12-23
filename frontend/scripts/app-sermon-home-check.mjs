@@ -96,7 +96,7 @@ try {
 
   const del = (id, data) => ({ id, kind: 'delivery', data: { date: '2026-06-07', ...data } });
   const d11 = del('d11', { occasion: 'Msza 11.00' });
-  const d1230 = del('d1230', { occasion: 'Msza 12.30', recordings: [{ id: 'n1', label: 'stare', file: { file: 'f0', type: 'audio/mpeg', name: 'stare.mp3' } }] });
+  const d1230 = del('d1230', { occasion: 'Msza 12.30', recordings: [{ id: 'n1', label: 'stare_Tr1', file: { file: 'f0', type: 'audio/mpeg', name: 'stare_Tr1.mp3' } }] });
   const d18 = del('d18', { date: '2026-06-08', occasion: 'Msza 18.00' });
   const f = (name) => ({ name });
   const m = FM.matchFolder([f('2026-06-07_1109_Tr1.mp3'), f('2026-06-07_1109_Tr1.vtt'), f('070626_123512_Tr1.mp3'), f('2026-06-09_1000_Tr1.mp3'), f('notatki.txt')], [d11, d1230, d18]);
@@ -114,7 +114,26 @@ try {
   const near = FM.matchFolder([f('2026-06-07_1120_Tr1.mp3')], [d11, del('d1130', { occasion: 'Msza 11.30' })]);
   eq([near.files[0].delivery, near.files[0].candidates], ['d11', ['d11', 'd1130']], 'folder: of two Masses that fit, the one that began before the file wins');
   const exact = FM.matchFolder([f('2026-06-07_1109_Tr2.mp3')], [del('dx', { occasion: 'Msza', recordings: [{ id: 'n1', label: '070626_110947_Tr1', file: { file: 'f1' } }] }), d1230]);
-  eq([exact.files[0].delivery, exact.files[0].replaces], ['dx', true], 'folder: a delivery whose recording carries the recorder\'s name is matched by that time');
+  eq([exact.files[0].delivery, exact.files[0].replaces], ['dx', false], 'folder: a delivery whose recording carries the recorder\'s name is matched by that time; Tr2 does not replace its Tr1');
+  /* Two tracks of one Mass: Tr1 replaces the old Tr1, Tr2 comes beside it — applied one after the other, nothing pushed out. */
+  const tracks = del('dt', { occasion: 'Msza 11.00', recordings: [{ id: 'n1', label: '070626_110947_Tr1', file: { file: 'old1', name: '070626_110947_Tr1.mp3' }, vtt: { file: 'old1v' } }] });
+  const both = FM.matchFolder([f('2026-06-07_1109_Tr1.mp3'), f('2026-06-07_1109_Tr2.mp3')], [tracks]);
+  eq(both.files.map((x) => [x.file.name, x.delivery, x.replaces]), [['2026-06-07_1109_Tr1.mp3', 'dt', true], ['2026-06-07_1109_Tr2.mp3', 'dt', false]], 'folder: Tr1 and Tr2 of one Mass — only Tr1 replaces (the old Tr1)');
+  let applied = tracks.data;
+  const gone = [];
+  for (const [name, file] of [['2026-06-07_1109_Tr1.mp3', 'new1'], ['2026-06-07_1109_Tr2.mp3', 'new2']]) {
+    const old = FM.replacedIn(applied, name);
+    if (old !== null) gone.push(...FM.ownFiles(old, 'MINE'));
+    applied = { ...applied, recordings: FM.recordingsWith(applied, { name, file: { file } }, true) };
+  }
+  eq([applied.recordings.map((r) => [r.id, r.label, r.file.file]), gone], [[['n1', '2026-06-07_1109_Tr1', 'new1'], ['n2', '2026-06-07_1109_Tr2', 'new2']], ['old1', 'old1v']], 'folder: in sequence — the new Tr1 in place of the old (its id kept), Tr2 beside it; the old sound and VTT to remove after the save');
+  eq([FM.replacedIn(tracks.data, '2026-06-07_1109.mp3'), FM.ownFiles({ file: { file: 'x', library: 'OTHER' } }, 'MINE')], [null, []], 'folder: a file without a track replaces nothing; another library\'s file is never removed');
+  /* A timed and an untimed delivery on one day: an evening file goes to the untimed one. */
+  const morning = del('d9', { occasion: 'Msza 9.00' }), evening = del('dw', { occasion: 'Msza wieczorna' });
+  const late = FM.matchFolder([f('2026-06-07_1805_Tr1.mp3')], [morning, evening]);
+  eq([late.files[0].delivery, late.files[0].how, late.without], ['dw', 'date', ['d9']], 'folder: no timed Mass fits 18:05 — the one untimed delivery of the day takes it');
+  const late2 = FM.matchFolder([f('2026-06-07_1805_Tr1.mp3')], [morning, evening, del('dk', { occasion: 'Nabożeństwo' })]);
+  eq([late2.files[0].delivery, late2.files[0].how, late2.files[0].candidates], [null, 'choose', ['dw', 'dk']], 'folder: two untimed deliveries — the author chooses');
   const byDate = FM.matchFolder([f('2026-06-08_0930.mp3')], [del('only', { date: '2026-06-08' })]);
   eq([byDate.files[0].delivery, byDate.files[0].how], ['only', 'date'], 'folder: no time known — the one delivery of that date');
   eq(FM.recordingsWith(d1230.data, { name: '070626_123512_Tr1.mp3', file: { file: 'f9' } }, true).map((r) => [r.id, r.label, r.file.file]), [['n1', '070626_123512_Tr1', 'f9']], 'folder: replace — the old recording gives way, its id stays');

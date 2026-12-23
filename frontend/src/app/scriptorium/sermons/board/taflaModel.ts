@@ -4,7 +4,7 @@
  * a phone, the step that follows the recording, the Cogita entries of a point.
  *
  * <code>
- *   "Done" with a plan change (one click, undo restores plan, notes and groups as they were):
+ *   "Done" with a plan change (one click, undo takes back only that note and its own change — `undoNote`):
  *     add      with a sentence    a new point after its point (one level deeper, after the points already under it) with the
  *                                 sentence; it joins its point's group
  *     unsaid   always             a new point with the sentence (else the note's words): after `after` on its level, or under
@@ -172,17 +172,53 @@ export function applyNote(data: EntryData, noteId: string, state: NoteState, pla
   return { data: out, change, added };
 }
 
-/** UNDO of a note acted on: the plan, the notes and the board's groups as they were `before`; everything else as it is now. */
-export function undoNote(current: EntryData, before: EntryData): EntryData {
+const isBoard = (x: unknown): x is Raw => typeof x === 'object' && x !== null && !Array.isArray(x);
+const noteKey = (n: Raw, i: number): string => str(n, 'id') || `i${i + 1}`;
+const groupsOf = (data: EntryData): unknown => (isBoard(data.board) ? data.board.groups : undefined);
+const same = (x: unknown, y: unknown): boolean => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
+
+/**
+ * UNDO of ONE note acted on (`done` = what `applyNote` gave, `before` = the data it was applied to), on the data as it is NOW:
+ * only that note goes back to what it was, and only its plan change is taken back — a new point is taken out (plan and groups),
+ * appended / replaced words go back while the point still says what the change made it say, a move goes back while plan and
+ * groups are still as the move left them. Everything done since stays. `null`: the change cannot be taken back any more (the
+ * point was edited since, or the plan moved on after a move).
+ */
+export function undoNote(current: EntryData, before: EntryData, done: NoteResult, noteId: string): EntryData | null {
   const out: Raw = { ...current };
-  for (const key of ['plan', 'improve'] as const) {
-    if (before[key] === undefined) delete out[key]; else out[key] = before[key];
+  const was = itemsOf(before, 'improve').find((n, i) => noteKey(n, i) === noteId);
+  if (was !== undefined) {
+    const now = itemsOf(current, 'improve');
+    out.improve = now.some((n, i) => noteKey(n, i) === noteId) ? now.map((n, i) => (noteKey(n, i) === noteId ? was : n)) : [...now, was];
   }
-  const was = before.board;
-  const now = current.board;
-  if (typeof now === 'object' && now !== null && !Array.isArray(now)) {
-    const groups = typeof was === 'object' && was !== null && !Array.isArray(was) ? (was as Raw).groups : undefined;
-    const board: Raw = { ...(now as Raw) };
+  if (done.change === null) return out;
+  const plan = itemsOf(current, 'plan');
+  if (done.change === 'point') {
+    const added = done.added;
+    if (added === null) return out;
+    out.plan = plan.filter((p) => idOfItem(p) !== added);
+    if (isBoard(current.board) && Array.isArray(current.board.groups)) {
+      out.board = { ...current.board, groups: itemsOf(current.board, 'groups').map((g) => ({ ...g, points: (Array.isArray(g.points) ? g.points : []).filter((p) => p !== added) })) };
+    }
+    return out;
+  }
+  if (done.change === 'append' || done.change === 'replace') {
+    const note = notesOf(before).find((n) => n.id === noteId);
+    if (note === undefined) return null;
+    const id = ownAnchor(note.point);
+    const made = itemsOf(done.data, 'plan').find((p) => idOfItem(p) === id);
+    const old = itemsOf(before, 'plan').find((p) => idOfItem(p) === id);
+    const at = plan.findIndex((p) => idOfItem(p) === id);
+    if (made === undefined || old === undefined || at < 0 || str(plan[at]!, 'text') !== str(made, 'text')) return null;
+    out.plan = plan.map((p, i) => (i === at ? { ...p, text: str(old, 'text') } : p));
+    return out;
+  }
+  /* a move: only while nothing in the plan or the groups changed since */
+  if (!same(current.plan, done.data.plan) || !same(groupsOf(current), groupsOf(done.data))) return null;
+  if (before.plan === undefined) delete out.plan; else out.plan = before.plan;
+  if (isBoard(current.board)) {
+    const board: Raw = { ...current.board };
+    const groups = groupsOf(before);
     if (groups === undefined) delete board.groups; else board.groups = groups;
     out.board = board;
   }
@@ -245,6 +281,18 @@ export function addWay(data: EntryData, name: string, points: readonly string[])
   const id = `w${n}`;
   const board = mergeBoard(data.board, { ways: [{ id, name: name.trim(), points: [...points] }] });
   return { data: { ...data, board }, id };
+}
+
+/** The stored record of an own way (to put it back after a delete), or `null`. */
+export function wayItem(data: EntryData, id: string): Raw | null {
+  return isBoard(data.board) ? itemsOf(data.board, 'ways').find((w) => str(w, 'id') === id) ?? null : null;
+}
+
+/** An own way put back (an undo of its delete); the other ways as they are now. */
+export function restoreWay(data: EntryData, way: Raw): EntryData {
+  const board: Raw = isBoard(data.board) ? data.board : {};
+  const ways = itemsOf(board, 'ways').filter((w) => str(w, 'id') !== str(way, 'id'));
+  return { ...data, board: { ...board, ways: [...ways, way] } };
 }
 
 export function removeWay(data: EntryData, id: string): EntryData {

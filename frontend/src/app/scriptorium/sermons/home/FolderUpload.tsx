@@ -16,7 +16,7 @@ import { dateWords } from '../../sermon';
 import { patchNode } from '../../work/workModel';
 import { sermonPath } from '../modes';
 import type { SermonDesk } from '../useSermonDesk';
-import { chooseDelivery, clockOf, matchFolder, recordingsWith, type FileMatch } from './folderMatch';
+import { chooseDelivery, clockOf, matchFolder, ownFiles, recordingsWith, replacedIn, type FileMatch } from './folderMatch';
 
 const LIMIT = 50 * 1024 * 1024;
 
@@ -51,6 +51,8 @@ export function FolderUpload({ desk, onUnmatched }: { desk: SermonDesk; onUnmatc
   const save = async () => {
     setFailed(null);
     const uploaded: string[] = [];
+    /* The files of the recordings that gave way — removed only after the save went through (as publishRun.ts does). */
+    const replaced: string[] = [];
     try {
       const datas = new Map<string, EntryData>();
       let n = 0;
@@ -64,11 +66,15 @@ export function FolderUpload({ desk, onUnmatched }: { desk: SermonDesk; onUnmatc
         const d = desk.store.get(m.delivery!);
         if (d === undefined) continue;
         const data = datas.get(d.id) ?? d.data;
+        const old = replace.has(m.file.name) ? replacedIn(data, m.file.name) : null;
+        if (old !== null) replaced.push(...ownFiles(old, desk.library.libraryId));
         datas.set(d.id, { ...data, recordings: recordingsWith(data, { name: m.file.name, file, vtt }, replace.has(m.file.name)) });
       }
       setBusy(t('common.saving'));
       const inputs = [...datas.entries()].map(([id, data]) => patchNode(desk.store.get(id)!, { recordings: data.recordings }));
       await desk.store.saveAll(inputs);
+      const left = replaced.filter((f) => !uploaded.includes(f));
+      await Promise.all(left.map((f) => removeFile(desk.library.libraryId, f).catch(() => undefined)));
       toast(t('sermonHome.folder.done', { count: going.length }), { kind: 'ok' });
       setMatches(null);
       setWithout([]);

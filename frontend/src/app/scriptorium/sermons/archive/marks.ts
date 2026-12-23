@@ -4,7 +4,12 @@
  * reader never sees them as words (`libraryMarkup.ts`). Pure: line numbers in, new body out; other attributes stay as they were.
  */
 
-import { attrsOf, headingAttrs, leadingAttrs } from '../strands';
+import { splitHeadingAttrs, splitLeadingAttrs } from '../../../library/libraryMarkup';
+import { attrsOf } from '../strands';
+
+/* The same reading as the reader's (libraryMarkup): only known marks with clean values are attributes. */
+const headingAttrs = (line: string) => { const r = splitHeadingAttrs(line); return { text: r.text, attrs: r.attrs ?? {} }; };
+const leadingAttrs = (paragraph: string) => { const r = splitLeadingAttrs(paragraph); return { text: r.text, attrs: r.attrs ?? {} }; };
 
 export interface HeadingLine { readonly line: number; readonly level: number; readonly text: string; readonly strand: string }
 export interface ParagraphLine { readonly line: number; readonly text: string; readonly point: string }

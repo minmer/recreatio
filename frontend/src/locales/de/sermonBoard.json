@@ -109,5 +109,6 @@
     "orderSays": "Eine Linie durch die Predigten in der Reihenfolge der Struktur.",
     "openSays": "Ein Tipp auf eine Predigt öffnet sie.",
     "empty": "In dieser Struktur ist noch nichts."
-  }
+  },
+  "undoStale": "Nicht mehr rückgängig zu machen: der Plan hat sich seitdem geändert."
 }

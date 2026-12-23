@@ -31,7 +31,7 @@ import { WorkspaceError } from '../core/session';
 import { toast } from '../ui/dialogs';
 import { JsonPanel } from '../ui/JsonPanel';
 /* 2026-12-23 — building blocks: include points, „use a block", „make a block from this", the repeat warning. */
-import { cycleWith, insertInclude, listenersOfText, makeBlock, pickRun, repeatsFor } from './sermons/blockUsage';
+import { changeInclude, cycleWith, includersOfText, insertInclude, listenersOfText, makeBlock, makeBlockSaves, pickRun, repeatsFor } from './sermons/blockUsage';
 import { BlockPicker, IncludeBox, MakeBlockPanel, ShortField } from './sermons/blockPage/PlanBlocks';
 import { stationsIn } from './sermons/stations';
 import { patchFromDoc } from '../library/libraryJson';
@@ -265,7 +265,7 @@ export function PlanEditor({ store, text, data, set, readOnly }: {
     const change = blockPick?.change ?? null;
     const next = change === null
       ? insertInclude(points, index, block.id, freshId())
-      : points.map((p) => (p.id === change ? { ...p, include: block.id, skip: [], order: [] } : p));
+      : changeInclude(points, change, block.id, freshId());
     if (cycleWith(text.id, next, store) !== null) { toast(t('sermonBlocks.plan.cycle'), { kind: 'error' }); return; }
     write(next);
     setBlockPick(null);
@@ -275,13 +275,17 @@ export function PlanEditor({ store, text, data, set, readOnly }: {
   const chosen = picked.length > 0 ? picked : focused === null ? [] : [focused];
   const run = pickRun(points, chosen);
   const runPoints = typeof run === 'string' ? [] : points.slice(run.from, run.to + 1);
+  /* never on a draft that was never saved (the deliveries and the block must name a text that exists), nor on a block others take */
+  const makeProblem = typeof run === 'string' ? run : store.get(text.id) === undefined ? 'unsaved' as const : includersOfText(text.id, store).length > 0 ? 'used' as const : null;
   const makeIt = async (title: string) => {
     const blockId = newId();
-    const made = makeBlock({ ...text, data }, chosen, blockId, store, { title });
-    if (typeof made === 'string') return;
+    const live = { ...text, data };
+    const made = makeBlock(live, chosen, blockId, store, { title });
+    if (typeof made === 'string' || store.get(text.id) === undefined) return;
     setBusy(true);
     try {
-      await store.saveAll([{ id: blockId, kind: 'text', data: made.block }, ...made.deliveries.map((d) => ({ id: d.id, kind: 'delivery', data: d.data }))]);
+      /* the block, the text with its new plan and the moved deliveries in ONE save; then the draft follows */
+      await store.saveAll(makeBlockSaves(live, made, blockId));
       set(made.textPatch);
       setMaking(false);
       setSelecting(false);
@@ -341,7 +345,7 @@ export function PlanEditor({ store, text, data, set, readOnly }: {
       )}
       {making && !readOnly && chosen.length > 0 && (
         <MakeBlockPanel key={chosen.join(' ')} count={runPoints.length} first={runPoints[0] === undefined ? '' : pointLine(runPoints[0].text, store, 120)}
-          problem={typeof run === 'string' ? run : null} busy={busy} onMake={(title) => void makeIt(title)} onClose={() => setMaking(false)} />
+          problem={makeProblem} busy={busy} onMake={(title) => void makeIt(title)} onClose={() => setMaking(false)} />
       )}
       {picker !== null && picker !== 'base' && (
         <CitePicker

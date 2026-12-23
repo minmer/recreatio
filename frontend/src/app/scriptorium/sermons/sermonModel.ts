@@ -249,8 +249,19 @@ export function sermonsIn(look: SermonLook, dayOf: DayOf = noDay): Sermon[] {
 }
 
 /** Die Strukturen mit Kazania: so genannte und jede, in der eines steht. */
+/** 2026-12-23 — kinds of texts that are written, not preached: a project holding only these is no sermon structure. */
+export const WRITTEN_TEXT_KINDS: ReadonlySet<string> = new Set(['article', 'devotion', 'meditation', 'catechesis', 'interview', 'booklet']);
+/** Projects that are books whatever their chapters are (a chapter once given as a talk keeps the book a book). */
+const BOOK_PROJECTS: ReadonlySet<string> = new Set(['book', 'article', 'collection', 'program']);
+const preached = (text: LibEntry, look: SermonLook): boolean => {
+  if (!isSermon(text, look)) return false;
+  const kinds = tagsOf(text.data, 'kinds');
+  return kinds.length === 0 || kinds.some((k) => !WRITTEN_TEXT_KINDS.has(k));
+};
+
 export function structuresOf(look: SermonLook): WorkModel[] {
-  return structuresIn(look).list.filter((m) => isSermonProject(m.project) || [...m.nodes.values()].some((n) => n.text !== null && (() => { const x = look.get(n.text!); return x !== undefined && isSermon(x, look); })()));
+  return structuresIn(look).list.filter((m) => isSermonProject(m.project)
+    || (!BOOK_PROJECTS.has(str(m.project.data, 'projectType')) && [...m.nodes.values()].some((n) => n.text !== null && (() => { const x = look.get(n.text!); return x !== undefined && preached(x, look); })())));
 }
 
 /* -- Nachbarn in der Struktur --------------------------------------------------------------------------- */

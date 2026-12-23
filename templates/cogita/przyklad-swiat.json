@@ -739,6 +739,7 @@
    ],
    "data": {
     "form": "number",
+    "calculator": true,
     "prompt": "Samochód przejechał {s} m w ciągu {t} s. Jaka była jego średnia prędkość?",
     "params": [
      {

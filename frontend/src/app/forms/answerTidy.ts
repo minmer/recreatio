@@ -15,11 +15,11 @@ import { loadAreas, myEpochKeys } from '../areas/area';
 import type { OpenField } from './form';
 import type { Submission } from './submissions';
 import { reviseAsOffice } from './revisions';
-import { loadIntake, loadPublicIntake, openIntakeKey } from './intake';
+import { loadPublicIntake, openIntakePrivate } from './intake';
 import type { Ring } from '../core/keys';
 import { tidyPhones } from './phone';
 import { normalizeAddressLines } from '../registry/postal';
-import { loadSeats, officeSeatKey, type SeatRow } from '../seats/seat';
+import { loadSeats, officeSeatKey, seatKeyMiss, type SeatRow } from '../seats/seat';
 import { fromBase64Url } from '../core/crypto';
 import { t } from '../core/i18n';
 import { WorkspaceError } from '../core/session';
@@ -98,10 +98,12 @@ export function seatKeyFinder(ring: Ring): (seatId: string) => Promise<{ key: Ui
   return async (seatId) => {
     const hit = (await all()).find((one) => one.row.seatId === seatId);
     if (hit === undefined) throw new WorkspaceError(t('forms.links.seatUnknown'));
-    const areaKey = (await myEpochKeys(ring, hit.areaId)).get(hit.epoch);
-    const intake = hit.row.origin === 'self' ? await openIntakeKey(await loadIntake(hit.areaId), ring) : undefined;
-    const key = await officeSeatKey(hit.row, areaKey ?? new Uint8Array(32), intake);
-    if (key === null) throw new WorkspaceError(t('forms.links.seatNoKey'));
+    /* 2026-12-23 (Phase 0) — nach den Umschlägen der Zeile: die Annahme (auch ein zweiter Umschlag), dann der Bereich. */
+    const epochs = hit.row.seatKeyForArea === null ? null : await myEpochKeys(ring, hit.areaId).catch(() => new Map<number, Uint8Array>());
+    const areaKey = epochs === null ? null : epochs.get(hit.row.epoch) ?? epochs.get(hit.epoch) ?? null;
+    const intake = hit.row.seatKeyForIntake === null ? null : await openIntakePrivate(hit.areaId, ring);
+    const key = await officeSeatKey(hit.row, areaKey, intake);
+    if (key === null) throw new WorkspaceError(seatKeyMiss(hit.row) === 'onlyAdmin' ? t('forms.links.onlyAdmin') : t('forms.links.seatNoKey'));
     return { key, under: hit.row.under };
   };
 }

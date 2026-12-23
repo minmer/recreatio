@@ -157,10 +157,13 @@ public static partial class Seat
         await using var cmd = new SqlCommand("""
             UPDATE app.access
                SET token_sha256 = @token, seat_key_sealed = @forLink,
-                   link_sealed = COALESCE(@linkSealed, link_sealed), view_count = 0
+                   link_sealed = COALESCE(@linkSealed, link_sealed), view_count = 0,
+                   link_renewed_at = @now
              WHERE id = @id;
             """, connection);
 
+        /* 2026-12-23 — Phase 0, P0.3 Schritt 6: der Mensch hat seinen Link selbst erneuert; die Liste der Leitung nennt ihn nicht mehr. */
+        cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
         cmd.Parameters.AddWithValue("@token", tokenHash);
         cmd.Parameters.AddBlob("@forLink", forLink);
         cmd.Parameters.AddBlob("@linkSealed", linkSealed.Length == 0 ? null : linkSealed);
@@ -168,6 +171,33 @@ public static partial class Seat
         await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
 
         await ctx.Response.WriteAsJsonAsync(new { seatId = Ids.ToText(seat.Value.Id), rotated = true });
+    }
+
+    /// <summary>
+    /// 2026-12-23 — Phase 0, P0.3 Schritt 6: MUSS DIESER LINK NEU? Ja, wenn der Schlüssel des Platzes je unter dem
+    /// Bereich lag (jeder Leser konnte den Link lesen) und der Link seitdem nie erneuert wurde. Der Browser des Menschen
+    /// fragt beim nächsten Besuch und erneuert ihn dann selbst (<c>/rotate</c>) — der alte endet sofort, sein Gerät hat
+    /// den neuen. Ein Dienst von vorher kennt die Frage nicht; dann bleibt alles, wie es ist.
+    /// </summary>
+    private static async Task RenewalAsync(HttpContext ctx, Db db, string token)
+    {
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+
+        var seat = await LiveSeatAsync(connection, token, gated: true, ctx.RequestAborted);
+        if (seat is null)
+        {
+            await Fail(ctx, StatusCodes.Status404NotFound, "Tego miejsca nie ma.");
+            return;
+        }
+
+        await using var cmd = new SqlCommand($"""
+            SELECT CAST(CASE WHEN {ExposedSeat("a")} AND a.link_renewed_at IS NULL THEN 1 ELSE 0 END AS bit)
+            FROM app.access a WHERE a.id = @id;
+            """, connection);
+        cmd.Parameters.AddWithValue("@id", seat.Value.Id);
+        var due = await cmd.ExecuteScalarAsync(ctx.RequestAborted) is true;
+
+        await ctx.Response.WriteAsJsonAsync(new { seatId = Ids.ToText(seat.Value.Id), due });
     }
 
     /// <summary>0095 — wie der Link heisst, durch den eine Person da ist; ohne Namen: „Link".</summary>

@@ -31,6 +31,7 @@ export * as SR from '${S}strands';
 export * as PU from '${S}publish';
 export * as RO from '${S}room';
 export * as MK from '${S}archive/marks';
+export { PublishMode } from '${S}PublishMode';
 export { StrandView } from '${S}archive/StrandView';
 export { litDayOf } from '${S}litDayOf';
 export { planScriptoriumImport } from '${app}scriptorium/scriptoriumJson';
@@ -78,6 +79,7 @@ function storeOf(libraryId, outside = null) {
 const html = (element) => X.renderToStaticMarkup(element);
 const blocksHtml = (source, look) => html(X.createElement(MV.Blocks, { blocks: LM.parseMarkup(source), look, notes: null, prefix: 'x-' }));
 const dayOf = (date) => X.litDayOf(date);
+const itemsOfPlan = (data) => (Array.isArray(data.plan) ? data.plan : []);
 const nameOf = () => null;
 
 try {
@@ -117,10 +119,10 @@ try {
 
   /* == Markup: attributes are data, not words =========================================================================== */
   {
-    const md = '## Słowa Mszy {strand=slowa-mszy}\n\n{point=z3} Akapit z punktem.\n\n### Bez {strand="a b" extra=1}\n\n{point=z4}\n\nZwykły akapit {nie=atrybut} w środku.';
+    const md = '## Słowa Mszy {strand=slowa-mszy}\n\n{point=z3} Akapit z punktem.\n\n### Bez {strand="a b" point=p-1}\n\n{point=z4}\n\nZwykły akapit {nie=atrybut} w środku.';
     const parsed = LM.parseMarkup(md);
     const h = parsed.filter((b) => b.t === 'h');
-    eq(h.map((b) => [JSON.stringify(b.c).includes('{strand'), b.attrs]), [[false, { strand: 'slowa-mszy' }], [false, { strand: 'a b', extra: '1' }]], 'attrs: heading attributes taken off the words, kept as data');
+    eq(h.map((b) => [JSON.stringify(b.c).includes('{strand'), b.attrs]), [[false, { strand: 'slowa-mszy' }], [false, { strand: 'a b', point: 'p-1' }]], 'attrs: heading attributes taken off the words, kept as data');
     const p = parsed.filter((b) => b.t === 'p');
     eq(p[0].attrs, { point: 'z3' }, 'attrs: a leading paragraph marker is data');
     ok(!JSON.stringify(p[0].c).includes('{point'), 'attrs: … and not words');
@@ -130,9 +132,17 @@ try {
     eq(SR.headingAttrs('Słowa Mszy {strand=slowa-mszy}'), { text: 'Słowa Mszy', attrs: { strand: 'slowa-mszy' } }, 'attrs: the same reading as strands.ts (heading)');
     eq([LM.splitHeadingAttrs('Słowa Mszy {strand=slowa-mszy}').text, LM.splitLeadingAttrs('{point=z3} A').text, LM.splitLeadingAttrs('{point=z3} A').attrs], ['Słowa Mszy', 'A', { point: 'z3' }], 'attrs: … and the paragraph');
     const shown = blocksHtml(md, library);
-    ok(shown.includes('data-strand="slowa-mszy"') && shown.includes('data-point="z3"') && shown.includes('data-extra="1"'), 'attrs: drawn as data-* attributes');
+    ok(shown.includes('data-strand="slowa-mszy"') && shown.includes('data-point="z3"') && shown.includes('data-point="p-1"'), 'attrs: drawn as data-* attributes');
     ok(!shown.includes('{strand') && !shown.includes('{point'), 'attrs: never drawn as words');
     ok(!blocksHtml('{onclick=alert(1)} A', library).includes(' onclick='), 'attrs: no event handler through a marker');
+    /* the shared parser (questions, notes, textbooks): only the known marks with clean values are attributes, the rest stays words */
+    for (const words of ['{x=1, y=2} jest rozwiązaniem układu.', '{point=z3.} Kropka w wartości.', '{class=x} Obcy klucz.', '{point=z1, strand=a} Przecinek.', '{onclick=alert(1)} A']) {
+      const [b] = LM.parseMarkup(words);
+      ok(b.attrs === undefined && LM.plainText(words) === words, `attrs: "${words}" stays words`);
+    }
+    for (const words of ['## Tytuł {id=x}', '## Wynik {x=1}', '## Koniec {strand=a.}']) ok(LM.plainText(words).includes(words.slice(3)) && LM.parseMarkup(words)[0].attrs === undefined, `attrs: heading "${words}" stays words`);
+    eq(MK.paragraphLines('{x=1, y=2} jest rozwiązaniem.').map((p) => [p.point, p.text]), [['', '{x=1, y=2} jest rozwiązaniem.']], 'attrs: the marks editor reads them the same way');
+    eq(MK.setParagraphPoint('{x=1, y=2} jest rozwiązaniem.', 0, 'z9'), '{point=z9} {x=1, y=2} jest rozwiązaniem.', 'attrs: … and keeps the words when setting a point');
   }
 
   /* == A booklet: strands, blocks, quoted, adapted, fiction ============================================================== */
@@ -235,6 +245,21 @@ try {
     ok(pubs.some((p) => 'project' in p.content && p.content.project.id === 'P'), 'publish: the booklet goes out as a structure');
     /* a text marked quoted after it went out is taken out at the next publishing */
     mine.put([{ id: 'T3', kind: 'text', data: { ...mine.get('T3').data, origin: 'quoted' } }]);
+    /* until then the author sees it, loud, and can take it out at once */
+    {
+      const pubs0 = PU.publicationsIn([open]);
+      const states = PU.publishStates(mine, pubs0, dayOf, nameOf);
+      ok(states.get('T3') !== undefined && states.get('T3') !== 'private', 'publish: a public text now quoted is not private yet');
+      const sermons = SM.sermonsIn(mine, dayOf);
+      const where = { libraryId: 'OPEN', name: 'Publiczne', areaRuleAt: '2026-01-01' };
+      const desk = { me: { ring: null }, store: mine, library: { libraryId: 'MINE', areaId: 'area', name: 'Moje', writes: true }, sermons, byId: new Map(sermons.map((x) => [x.id, x])), structures: SM.structuresOf(mine), dayOf, topics: [], places: [], lens: null, nameOf, targets: [where], target: where, targetStore: open, setTarget: () => undefined, publications: pubs0, states, save: async () => true, texts: mine.list.filter((e) => e.kind === 'text' && e.data.use !== 'block'), blocks: [], stations: [] };
+      const shownMode = html(X.createElement(X.PublishMode, { desk, chosen: '' }));
+      ok(shownMode.includes('data-publish-still-public="1"') && shownMode.includes('data-publish-withdraw-quoted'), 'publish: a notice at the top — one someone else\'s text is still public — with one withdraw');
+      const row = shownMode.slice(shownMode.indexOf('data-publish-row="T3"'), shownMode.indexOf('</li>', shownMode.indexOf('data-publish-row="T3"')));
+      ok(row.includes('data-publish-refused') && row.includes('data-publish-state=') && row.includes('data-publish-withdraw-one') && !/<input[^>]*disabled/.test(row), 'publish: its row shows its state, a withdraw, and can be picked');
+      const qrow = shownMode.slice(shownMode.indexOf('data-publish-row="Q"'), shownMode.indexOf('</li>', shownMode.indexOf('data-publish-row="Q"')));
+      ok(/<input[^>]*disabled/.test(qrow) && !qrow.includes('data-publish-withdraw-one'), 'publish: a quoted text never public stays locked');
+    }
     const again = publish({ publish: ['T1'] });
     ok(again.remove.length >= 1 && ![...PU.publicationsIn([open]).values()].some((p) => 'text' in p.content && p.content.text.id === 'T3'), 'publish: a public text now quoted is withdrawn');
     mine.put([{ id: 'T3', kind: 'text', data: { ...mine.get('T3').data, origin: '' } }]);
@@ -260,6 +285,21 @@ try {
     eq([RO.FILTER_PARAMS.lang, RO.FILTER_PARAMS.strand], ['lg', 'lr'], 'room: the address keys');
   }
 
+  /* == A block inside a block: someone else's stays home, also when nested ================================================ */
+  {
+    mine.put([
+      { id: 'B4', kind: 'text', data: { title: 'Ukryty klocek', use: 'block', plan: [{ id: 'v1', text: 'Ukryte', depth: 0 }] } },
+      { id: 'QB2', kind: 'text', data: { title: 'Cudzy klocek', use: 'block', origin: 'quoted', plan: [{ id: 'w1', text: 'Cudze', depth: 0 }, { id: 'w2', text: '', include: 'B4' }] } },
+      { id: 'B2', kind: 'text', data: { title: 'Nasz klocek', use: 'block', plan: [{ id: 'u1', text: 'Słowo', depth: 0 }, { id: 'u2', text: '', include: 'QB2' }] } },
+      { id: 'A2', kind: 'text', data: { title: 'Drugi artykuł', kinds: ['article'], plan: [{ id: 'z1', text: '', include: 'B2' }] } }
+    ]);
+    const content = PU.sermonContent('A2', mine, dayOf, nameOf);
+    eq((content.blocks ?? []).map((b) => b.id), ['B2'], 'blocks: only the own block goes along, not the quoted one inside it nor what that one takes');
+    const u2 = itemsOfPlan(content.blocks[0].data).find((p) => p.id === 'u2');
+    ok(u2 !== undefined && u2.include === undefined && u2.text === 'Cudzy klocek', 'blocks: inside a block going along, the include of a quoted block is closed to its title');
+    ok(!JSON.stringify(content).includes('QB2') && !JSON.stringify(content).includes('B4'), 'blocks: no id of a block that stays home anywhere in the edition');
+  }
+
   /* == The starter set of text types ======================================================================================= */
   {
     const doc = JSON.parse(await readFile(join(process.cwd(), '..', 'templates', 'sermons', 'rodzaje-tekstow.json'), 'utf8'));
@@ -268,6 +308,34 @@ try {
     ok(!('error' in plan), `text types: the starter set plans (${plan.error ?? ''})`);
     eq(plan.warnings, [], 'text types: no warnings');
     eq(plan.drafts.filter((d) => d.kind === 'texttype').length, doc.entries.length, 'text types: every entry is a text type');
+  }
+
+  /* == Import changes a picture and a board key by key; node texts are checked too (coordinator, review fixes 2026-12-23) == */
+  {
+    const store = storeOf('MERGE');
+    const file = { file: '11111111-1111-4111-8111-111111111111', type: 'image', name: 'a.jpg' };
+    store.put([{ id: 'T1', kind: 'text', key: 'kaz', data: {
+      title: 'Kazanie', kinds: ['sunday'], plan: [{ id: 'z1', text: 'A' }, { id: 'z2', text: 'B' }],
+      picture: { file, alt: 'Alt', accent: '#336699' },
+      board: { core: 'Rdzeń', groups: [{ id: 'g1', title: 'Obraz', points: ['z1'] }], links: [{ id: 'l1', from: 'z1', to: 'z2', kind: 'leads' }], pins: { z1: { x: 1, y: 2 } } }
+    } }]);
+    const planOne = (data) => { const p = X.planScriptoriumImport({ format: 'recreatio/scriptorium', version: 1, entries: [{ kind: 'text', key: 'kaz', data }] }, store); assert.ok(!('error' in p), p.error); return p.drafts.find((d) => d.id === 'T1').data; };
+    const pic = planOne({ picture: { caption: 'Nowy podpis' } }).picture;
+    eq([pic.file?.file, pic.alt, pic.accent, pic.caption], [file.file, 'Alt', '#336699', 'Nowy podpis'], 'import: a partial picture keeps file, alt and accent');
+    eq(planOne({ picture: { alt: null } }).picture.alt, undefined, 'import: null removes one key of a picture');
+    eq(planOne({ board: { links: null } }).board.links, undefined, 'import: null removes the links of a board');
+    eq(planOne({ board: { links: null } }).board.groups.length, 1, 'import: … and leaves the groups');
+    { const p = X.planScriptoriumImport({ format: 'recreatio/scriptorium', version: 1, entries: [{ kind: 'text', key: 'kaz', data: { board: {} } }] }, store); ok(!('error' in p) && !p.drafts.some((d) => d.id === 'T1' && d.data.board?.core !== 'Rdzeń'), 'import: an empty board changes nothing'); }
+    const twice = planOne({ board: { groups: [{ title: 'Obraz', points: ['z1', 'z2'] }], links: [{ from: 'z1', to: 'z2', kind: 'leads' }] } }).board;
+    eq([twice.groups.length, twice.links.length, twice.groups[0].points], [1, 1, ['z1', 'z2']], 'import: groups and links without id find their stored twin');
+    eq(planOne({ board: { pins: { z2: { x: 5, y: 6 } } } }).board.pins, { z1: { x: 1, y: 2 }, z2: { x: 5, y: 6 } }, 'import: pins merge by thing');
+    const two = X.planScriptoriumImport({ format: 'recreatio/scriptorium', version: 1, entries: [{ kind: 'text', key: 'kaz', data: { board: { groups: [{ id: 'g2', title: 'Inna', points: ['z1'] }] } } }] }, store);
+    ok('error' in two, 'import: a point in a stored group and a new group is an error');
+    const nodeDoc = { format: 'recreatio/scriptorium', version: 1, entries: [
+      { kind: 'project', key: 'pr', data: { title: 'Cykl', projectType: 'series' } },
+      { kind: 'node', key: 'pr-d1', data: { project: '@pr', title: 'Dzień 1', text: { title: 'W węźle', plan: [{ id: 'z1', text: 'A' }], board: { links: [{ from: 'z1', to: 'z1', kind: 'nonsense' }] } } } }
+    ] };
+    ok('error' in X.planScriptoriumImport(nodeDoc, storeOf('NODE')), 'import: a text written inside a node is checked too');
   }
 
   /* == The C57 cases import cleanly; a manuscript without place gets its station (coordinator, 2026-12-23) ============== */

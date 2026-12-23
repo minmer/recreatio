@@ -109,5 +109,6 @@
     "orderSays": "A line through the sermons in the order of the structure.",
     "openSays": "A tap on a sermon opens it.",
     "empty": "Nothing in this structure yet."
-  }
+  },
+  "undoStale": "Cannot undo any more: the plan has changed since."
 }

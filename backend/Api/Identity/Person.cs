@@ -579,13 +579,36 @@ public static class Person
     /// §14.3 A9 (Phase 0) — wer die Angaben einer Rolle LÖSCHEN, FREIGEBEN oder ZURÜCKZIEHEN darf: die eigene Person
     /// (die das Konto selbst hält) immer; eine geteilte Rolle — ein Amt, eine Gruppe, eine Person unter einer Rolle —
     /// nur, wer sie führt, bewiesen mit ihrer Unterschrift. Vorher genügte es, dazuzugehören.
+    ///
+    /// <para>
+    /// <b>Eigen heißt: dieses Konto ALLEIN.</b> Hält noch ein anderes Konto dieselbe Person selbst (Tiefe 1 auch dort),
+    /// ist sie geteilt — sonst gäbe das zweite Konto ihre Angaben frei, ohne sie zu führen (<paramref name="heldByAnotherAccount"/>).
+    /// </para>
     /// </summary>
-    internal static bool IsOwnPerson(IEnumerable<Workspace.RoleRow> mine, Guid roleId) =>
-        mine.Any(r => r.Id == roleId && r.Kind == "person" && r.Depth == 1);
+    internal static bool IsOwnPerson(IEnumerable<Workspace.RoleRow> mine, Guid roleId, bool heldByAnotherAccount = false) =>
+        !heldByAnotherAccount && mine.Any(r => r.Id == roleId && r.Kind == "person" && r.Depth == 1);
 
-    /// <summary>Vor der Transaktion zu fragen: <see cref="Workspace.RolesOfAsync"/> läuft ohne sie.</summary>
-    private static async Task<bool> OwnPersonAsync(SqlConnection connection, Guid accountId, Guid roleId, CancellationToken ct) =>
-        IsOwnPerson(await Workspace.RolesOfAsync(connection, accountId, ct), roleId);
+    /// <summary>
+    /// Vor der Transaktion zu fragen: <see cref="Workspace.RolesOfAsync"/> läuft ohne sie. Erst wenn das Konto die
+    /// Person selbst hält, die zweite Frage: hält sie die Wurzel eines ANDEREN Kontos über eine lebende Kante?
+    /// </summary>
+    private static async Task<bool> OwnPersonAsync(SqlConnection connection, Guid accountId, Guid roleId, CancellationToken ct)
+    {
+        var mine = await Workspace.RolesOfAsync(connection, accountId, ct);
+        if (!IsOwnPerson(mine, roleId)) return false;
+
+        await using var cmd = new SqlCommand($"""
+            SELECT COUNT(*)
+            FROM app.role_edge e
+            JOIN app.account o ON o.person_role_id = e.from_role_id
+            JOIN app.role r    ON r.id = e.from_role_id AND r.revoked_at IS NULL
+            WHERE e.to_role_id = @role AND e.edge_kind = N'holds' AND {RoleEdges.Live("e")}
+              AND o.id <> @account;
+            """, connection);
+        cmd.Parameters.AddWithValue("@role", roleId);
+        cmd.Parameters.AddWithValue("@account", accountId);
+        return IsOwnPerson(mine, roleId, (int)(await cmd.ExecuteScalarAsync(ct))! > 0);
+    }
 
     private static async Task<bool> OwnOrLeadsAsync(
         HttpContext ctx, SqlConnection connection, SqlTransaction tx, Guid accountId, Guid roleId, bool own,

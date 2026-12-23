@@ -154,7 +154,7 @@ export function sermonContent(textId: string, open: SermonLook, dayOf: DayOf, na
   const blocks = blocksAlong(text, open);
   if (data.plan !== undefined) data.plan = itemsOf(data, 'plan').map((p) => closedInclude(p, blocks, open));
   const deliveries = s.deliveries.map((d) => piece(d, { ...d.data, texts: [text.id] }));
-  return { v: 1, text: piece(text, data), deliveries, cites: citesOf([text, ...s.deliveries, ...blocks], open), ...(blocks.length === 0 ? {} : { blocks: blocks.map(blockPiece) }) };
+  return { v: 1, text: piece(text, data), deliveries, cites: citesOf([text, ...s.deliveries, ...blocks], open), ...(blocks.length === 0 ? {} : { blocks: blocks.map((b) => blockPiece(b, blocks, open)) }) };
 }
 
 /* -- 2026-12-23: building blocks along ------------------------------------------------------------------------------------- */
@@ -163,15 +163,20 @@ export function sermonContent(textId: string, open: SermonLook, dayOf: DayOf, na
 function blocksAlong(text: LibEntry, open: SermonLook): LibEntry[] {
   const out = new Map<string, LibEntry>();
   for (const p of flatPlan(text, open, { keepSkipped: false })) {
-    if (p.include === null || out.has(p.include)) continue;
+    /* only through blocks that go along: a block inside someone else's block stays home with it */
+    if (p.include === null || out.has(p.include) || (p.block !== null && !out.has(p.block.id))) continue;
     const block = open.get(p.include);
     if (block !== undefined && mayPublish(block.data)) out.set(block.id, block);
   }
   return [...out.values()];
 }
 
-/** What of a block goes along: its title, language and the points of its plan (already the public plan fields). */
-const blockPiece = (block: LibEntry): Piece => piece(block, pick({ ...pick(block.data, ['title', 'lang', 'plan']), use: BLOCK_USE }, ['title', 'lang', 'plan', 'use']));
+/** What of a block goes along: its title, language and the points of its plan — an include of a block that stays home closed, as in the text. */
+function blockPiece(block: LibEntry, along: readonly LibEntry[], open: SermonLook): Piece {
+  const data = pick({ ...pick(block.data, ['title', 'lang', 'plan']), use: BLOCK_USE }, ['title', 'lang', 'plan', 'use']);
+  if (data.plan !== undefined) data.plan = itemsOf(data, 'plan').map((p) => closedInclude(p, along, open));
+  return piece(block, data);
+}
 
 /** An include of a block that does not go along (someone else's text) stays a point with the block's title, without the include. */
 function closedInclude(point: Record<string, unknown>, along: readonly LibEntry[], open: SermonLook): Record<string, unknown> {

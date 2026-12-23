@@ -119,7 +119,9 @@
     },
     "failed": "The block could not be saved.",
     "empty": "Choose the points first.",
-    "notContiguous": "The chosen points must stand one after another (with the points below them)."
+    "notContiguous": "The chosen points must stand one after another (with the points below them).",
+    "used": "Other texts include this one as a block: moving its points would shift what their deliveries say. Make the block from the sermon that uses it, or copy the points.",
+    "unsaved": "Save the text first — a block can only be made from a saved text."
   },
   "repeat": {
     "head": "Already said to these listeners:",

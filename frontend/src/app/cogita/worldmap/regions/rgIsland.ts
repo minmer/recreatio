@@ -380,7 +380,7 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
   const anchorOut = placeAnchors(map, anchors.filter((a) => a.kind !== 'lab' && plan?.of.has(a.id) !== true), (id) => { const [q, r] = id.split(',').map(Number) as [number, number]; const [x, y] = xy(q, r); return clear(x, y) < SPOT_CLEAR; }, reserved, cellPath, towerAt, (x, y) => clear(x * S, y * S), relaxedOK);
   const spots = new Map<string, AnchorSpot>();
   for (const [id, a] of anchorOut) spots.set(id, { ...a, x: r1(a.x * S), y: r1(a.y * S) });
-  /* 2026-12-23: every laboratory at its own place; one no tower of the map relates to stands next to Start (as before). */
+  /* 2026-12-23: every laboratory at its own place (one no tower of the map relates to: in the region nearest Start); next to Start only on a map without towers. */
   const depthOf2 = (id: string): number => depthOf.get(id) ?? 0;
   for (const a of [...labAnchors].sort((x, y) => byCode(x.id, y.id))) {
     const p = placed.labs.get(a.id);

@@ -131,7 +131,7 @@ export interface PlaceResult {
   readonly outside: number;
   /** 2026-12-19 — towers left inside a hub clearing (0 on every tested world). */
   readonly inClearings: number;
-  /** 2026-12-23 — every laboratory's place (world units) and deepest region; labs no tower of the map relates to are absent. */
+  /** 2026-12-23 — every laboratory's place (world units) and deepest region (one no tower of the map relates to: the region nearest Start). */
   readonly labs: Map<string, [number, number]>;
   readonly labLeaf: Map<string, string>;
   /** What the laboratories' hard pass could not fix (0 on every tested world), as for the towers. */

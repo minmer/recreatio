@@ -242,6 +242,9 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   hostSaid.current = { onThing, onPin, onStep, onStation, controlled: step !== null };
   const waysKey = (ways ?? []).join(' ');
   const waysAsked = ways !== null;
+  /* the ways shown are read when they are drawn: choosing others redraws only them (the camera stays) */
+  const waysNow = useRef({ key: waysKey, asked: waysAsked });
+  waysNow.current = { key: waysKey, asked: waysAsked };
   /* 2026-12-22 (WB-SCENE) — an object of the new workbench: its props are read when something happens (the drawing is not rebuilt for them) */
   const objectRef = useRef(object);
   objectRef.current = object;
@@ -306,6 +309,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     fit: () => void; ports: () => void; aim: (held: Held) => void;
     /* 2026-12-22 (WB-SCENE) — the object's props changed (hand, view, selection); a zoom level; the scene changed by a tool */
     objSync: () => void; objZoom: (level: 0 | 1 | 2) => void; objChanged: () => void;
+    /* 2026-12-23 — other ways chosen: only they are drawn again */
+    ways: () => void;
   } | null>(null);
 
   useLayoutEffect(() => {
@@ -335,6 +340,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     /* 2026-12-23 — a host lets the viewer roam (a board): the view's gestures of a bench, without the bench */
     const roaming = scene !== null && !still && !onBench && (roam || scene.spec.roam === true);
     const views = onBench || roaming;
+    /* 2026-12-23 — only looked at: one finger on a thing scrolls the page unless the scene is zoomed in (scene.css) */
+    box.current?.classList.toggle('is-looking', locked && roaming);
     const showPorts = () => box.current?.classList.toggle('is-connect', connecting && (objMode ? handConnects(objectRef.current?.hand ?? null) : !onBench || modeRef.current === 'connect' || benchRef.current?.layout === 'wide'));
     showPorts();
     const all: Box = built.box;
@@ -445,8 +452,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       if (i >= 0 && !locked && playedWay === null && program.sceneStep(i) && world !== null && world.version !== shownVersion) { program.settle(); queueMicrotask(() => { syncShape(); wake(); }); }
       applyStepClasses(root, scene, step, built.sceneHidden, markList);
       program.touch('#scene');
-      const to = cameraAt(sceneSteps, pos, all, boxOf);
-      flyTo(to, fly && i !== shownStep);
+      /* 2026-12-23 — no steps: the camera stays where the reader (or the last view of this scene) left it */
+      if (sceneSteps.length > 0) flyTo(cameraAt(sceneSteps, pos, all, boxOf), fly && i !== shownStep);
       shownStep = i;
       if (playedWay !== null) drawWays();
     };
@@ -748,14 +755,17 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
      * are told apart by line, colour and corner (never colour alone). One way alone: what it leaves out is faded, what it touches briefly
      * at half strength. Played (`play`): the station of the step shown stands out.
      */
-    const wayList: readonly WaySpec[] = (() => {
+    const pickWays = (): readonly WaySpec[] => {
       const all = scene?.spec.ways ?? [];
-      const asked = waysAsked ? (waysKey === '' ? [] : waysKey.split(' ')) : all.filter((w) => w.on).map((w) => w.id);
+      const { key, asked: given } = waysNow.current;
+      const asked = given ? (key === '' ? [] : key.split(' ')) : all.filter((w) => w.on).map((w) => w.id);
       const ids = playedWay !== null && !asked.includes(playedWay.id) ? [...asked, playedWay.id] : asked;
       return ids.map((id) => all.find((w) => w.id === id)).filter((w): w is WaySpec => w !== undefined).slice(0, 2);
-    })();
-    const waysLine = wayList.length > 0 ? document.createElementNS(SVG_NS, 'g') : null;
-    const waysTop = wayList.length > 0 ? document.createElementNS(SVG_NS, 'g') : null;
+    };
+    let wayList = pickWays();
+    const hasWays = (scene?.spec.ways?.length ?? 0) > 0;
+    const waysLine = hasWays ? document.createElementNS(SVG_NS, 'g') : null;
+    const waysTop = hasWays ? document.createElementNS(SVG_NS, 'g') : null;
     if (waysLine !== null && waysTop !== null) {
       waysLine.setAttribute('class', 'sc-ways');
       waysLine.setAttribute('aria-hidden', 'true');
@@ -872,6 +882,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       | { readonly kind: 'pan'; readonly cam: number; readonly pointer: number; last: readonly [number, number] }
       | { readonly kind: 'wire'; readonly from: string; readonly pointer: number; readonly x0: number; readonly y0: number; moved: boolean; readonly touch: boolean }
       | { readonly kind: 'view'; readonly pointer: number; last: readonly [number, number] }
+      /* 2026-12-23 — a finger on a thing of a roaming scene only looked at: a tap when it lets go without moving, else a pan */
+      | { readonly kind: 'look'; readonly id: string; readonly station: string | null; readonly pointer: number; readonly x0: number; readonly y0: number; last: readonly [number, number]; moved: boolean }
       /* 2026-12-22 (WB-SCENE) — a finger on an object of the new workbench: a tap (the hand decides), a pan, or a part dragged */
       | { readonly kind: 'obj'; readonly pointer: number; readonly x0: number; readonly y0: number; readonly at: Record<string, unknown> | null; readonly add: boolean; readonly part: string | null; moved: boolean; last: readonly [number, number]; drag: { readonly shot: unknown } | null };
     let gesture: Gesture | null = null;
@@ -1530,7 +1542,15 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     const onDown = (event: PointerEvent) => {
       if (event.button > 0) return;
       const station = closest(event.target, '[data-station]');
-      if (station !== null) { event.preventDefault(); event.stopPropagation(); tapStation(station.getAttribute('data-station') ?? ''); return; }
+      /* a station is stepped to on letting go without moving (a swipe over it pans or scrolls) */
+      if (station !== null) {
+        if (event.pointerType === 'mouse') event.preventDefault();
+        event.stopPropagation();
+        if (views && scene !== null) fingers.set(event.pointerId, [event.clientX, event.clientY]);
+        gesture = { kind: 'look', id: '', station: station.getAttribute('data-station') ?? '', pointer: event.pointerId, x0: event.clientX, y0: event.clientY, last: [event.clientX, event.clientY], moved: false };
+        root.setPointerCapture?.(event.pointerId);
+        return;
+      }
       downEmpty = closest(event.target, '[data-thing], [data-drag], [data-port], [data-slot], [data-field], [data-tap], [data-cam]') === null ? [event.clientX, event.clientY] : null;
       if (views && scene !== null) {
         fingers.set(event.pointerId, [event.clientX, event.clientY]);
@@ -1628,6 +1648,13 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         root.setPointerCapture?.(event.pointerId);
         return;
       }
+      /* 2026-12-23 — roaming while only looking: a thing is chosen on letting go (a press that moves pans, a second finger pinches) */
+      if (locked && roaming && thing !== null && world !== null && scene !== null) {
+        if (event.pointerType === 'mouse') event.preventDefault();
+        gesture = { kind: 'look', id: thing.dataset.thing ?? '', station: null, pointer: event.pointerId, x0: event.clientX, y0: event.clientY, last: [event.clientX, event.clientY], moved: false };
+        root.setPointerCapture?.(event.pointerId);
+        return;
+      }
       if (locked && thing !== null && world !== null && scene !== null) {
         event.preventDefault();
         act({ type: 'select', id: thing.dataset.thing ?? null });
@@ -1694,6 +1721,13 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       event.preventDefault();
       if (g.kind === 'view') {
         panScene(event.clientX - g.last[0], event.clientY - g.last[1]);
+        g.last = [event.clientX, event.clientY];
+        return;
+      }
+      if (g.kind === 'look') {
+        if (!g.moved && Math.hypot(event.clientX - g.x0, event.clientY - g.y0) < 6) return;
+        g.moved = true;
+        if (zoomed()) panScene(event.clientX - g.last[0], event.clientY - g.last[1]);
         g.last = [event.clientX, event.clientY];
         return;
       }
@@ -1797,6 +1831,14 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       root.releasePointerCapture?.(event.pointerId);
       if (g.kind === 'view') {
         if (event.type === 'pointerup') doubleTap(event.clientX, event.clientY, null);
+        return;
+      }
+      if (g.kind === 'look') {
+        if (event.type !== 'pointerup' || g.moved || wasPinch || fingers.size > 0) return;
+        if (g.station !== null) { tapStation(g.station); return; }
+        act({ type: 'select', id: g.id === '' ? null : g.id });
+        hostSaid.current.onThing?.(g.id === '' ? null : g.id);
+        doubleTap(event.clientX, event.clientY, g.id === '' ? null : g.id);
         return;
       }
       if (g.kind === 'obj') {
@@ -2065,6 +2107,9 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       /* an object of the new workbench scrolls and zooms by itself: the page never moves under it */
       if (objMode) { if (event.cancelable) event.preventDefault(); return; }
       if ((locked && !roaming) || !event.cancelable) return;
+      /* 2026-12-23 — a roaming scene only looked at: the page scrolls under one finger unless the scene is zoomed in */
+      if (locked) { if (event.touches.length > 1 || zoomed()) event.preventDefault(); return; }
+      if (closest(event.target, '[data-station]') !== null && !zoomed() && event.touches.length === 1) return;
       const hold = closest(event.target, '[data-thing], [data-drag], [data-slot], [data-field], [data-station]') !== null || heldRef.current !== null
         || (views && scene !== null && (event.touches.length > 1 || zoomed() || (connecting && modeRef.current === 'connect')))
         || (closest(event.target, '[data-cam]') !== null && (event.touches.length > 1 || built.cameras.some((c) => c.at.z > 1.001)));
@@ -2178,6 +2223,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     engine.current = {
       wake,
       aim,
+      ways: () => { wayList = pickWays(); drawWays(); },
       visible: (on) => {
         visible = on;
         if (on) {
@@ -2258,7 +2304,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       engine.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [built, program, still, reduced, clock, locked, start, onProgram, identity, marksKey, graded, checkOutside, benched, bench?.steps, objectMode, roam, play, waysKey, waysAsked]);
+  }, [built, program, still, reduced, clock, locked, start, onProgram, identity, marksKey, graded, checkOutside, benched, bench?.steps, objectMode, roam, play]);
+  useEffect(() => { engine.current?.ways(); }, [waysKey, waysAsked]);
 
   /* 2026-12-21 — the mode decides whether the ports answer; a hidden tab stops the loop (and the simulation with it) */
   useEffect(() => { engine.current?.ports(); }, [mode, bench?.layout]);

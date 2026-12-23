@@ -5,8 +5,8 @@
  * <code>
  *   layer.boundNoOwner      must    gebundene Frage ohne Besitzer (oder ihr Besitzer ist fort)
  *   layer.ownerMismatch     must    der Besitzer ist von der falschen Art (narrative → Odcinek, worksheet → Arkusz, class → Zajęcia)
- *   layer.boundNoGroup      must    gebundene Frage mit richtiger Antwort ohne Gruppe
- *   layer.boundNoBase       must    ihre Gruppe hat keine Basisfassung
+ *   layer.boundNoGroup      must    gebundene Frage mit richtiger Antwort ohne Gruppe (eine Frage eines Labors/Arkusz: info, S9)
+ *   layer.boundNoBase       must    ihre Gruppe hat keine Basisfassung (eine Frage eines Labors/Arkusz: info, S9)
  *   layer.otherOwner        must    ein Odcinek / Arkusz / Zajęcia nennt eine Frage, die an einen anderen Besitzer gebunden ist
  *   layer.markerPastEnd     must    eine Marke, ein Haltepunkt, eine Frage oder ein Kapitel liegt hinter dem Ende des Mediums
  *   layer.mediaMissing      must    ein Medium fehlt (kein Dokument, keine Datei, ein Segment ohne Datei, ein Odcinek ohne Ton/Bild)
@@ -382,8 +382,19 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
       add('layer.ownerMismatch', 'must', t('worldChecks.layer.ownerMismatch.message', { name, scope: q.scope, owner: docTitle(ownerKind, q.owner!), want: DOC_LABEL[ownerKindOf(q.scope)] }), [q.id, q.owner!, ...groupIds], me);
     }
     if (!hasCorrectAnswer(q.data)) continue;
-    if (q.group === undefined) add('layer.boundNoGroup', 'must', t('worldChecks.layer.boundNoGroup.message', { name }), [q.id], me);
-    else if ((state.groups.get(q.group)?.base.length ?? 0) === 0) add('layer.boundNoBase', 'must', t('worldChecks.layer.boundNoBase.message', { name, group: quoted(q.group) }), [q.id, `group:${q.group}`], me);
+    /*
+      2026-12-23 (WORKSHEET S9, order §9.3) — A QUESTION OF A LABORATORY (bound to a worksheet) may be linked with nothing or with a group
+      that has no normal question: then it counts only in its laboratory, or its group cannot be reviewed outside. Said as a note (same
+      codes, weight info), never a must; stories and classes keep their rules.
+    */
+    const lab = q.scope === 'worksheet';
+    if (q.group === undefined) {
+      if (lab) out.push({ code: 'layer.boundNoGroup', weight: 'info', message: t('cogitaWorkspace.labNote.noGroup', { name }), fix: t('cogitaWorkspace.labNote.noGroupFix'), ids: [q.id], entity: me });
+      else add('layer.boundNoGroup', 'must', t('worldChecks.layer.boundNoGroup.message', { name }), [q.id], me);
+    } else if ((state.groups.get(q.group)?.base.length ?? 0) === 0) {
+      if (lab) out.push({ code: 'layer.boundNoBase', weight: 'info', message: t('cogitaWorkspace.labNote.noBase', { name, group: quoted(q.group) }), fix: t('cogitaWorkspace.labNote.noBaseFix'), ids: [q.id, `group:${q.group}`], entity: me });
+      else add('layer.boundNoBase', 'must', t('worldChecks.layer.boundNoBase.message', { name, group: quoted(q.group) }), [q.id, `group:${q.group}`], me);
+    }
   }
 
   /*

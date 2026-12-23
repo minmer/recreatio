@@ -6,10 +6,12 @@
  *   ruinPieces(stage)   pure: the pieces of the house at a stage (0–10, also between two stages while it is being built: the pieces of
  *                       the next stage grow in, those it removes shrink away) in unit coordinates — footprint about ±1, x east,
  *                       y up, z south (the door faces south); the idea of the owner's sketch
- *                       (documentation/world-map/labor-ruine-10-etappen.svg): every stage on its own square of ground
+ *                       (documentation/world-map/labor-ruine-10-etappen.svg). 2026-12-23 (owner: "make it transparent, so that the
+ *                       grass is visible"): NO GROUND OF ITS OWN at any stage — no plate under the site; the map's grass shows round
+ *                       and between the stones, and from 2 on the foundation is only the house's footprint under its walls
  *     0  the ruin: broken walls, rubble, stones and grass everywhere     6  openings for the windows and the door
  *     1  cleared, stumps left, plot marked out, stones piled              7  the beams of the roof
- *     2  a clean new foundation course (wider, paler than 1)              8  the roof is closed (and its chimney)
+ *     2  a clean new foundation course (paler than 1)                     8  the roof is closed (and its chimney)
  *     3  a scaffold stands on one corner (west, south-west)               9  the scaffold is gone, windows and door are in
  *     4  the walls are half up                                           10  finished: light in the windows, smoke, a flag, trees
  *     5  the walls are up
@@ -31,7 +33,7 @@ import { Inst, ROLE, at, kitMaterial, merged, mixRgb, rgb01, rolesOf, type Light
 /** The unit shapes: a box (base at 0), a gable roof (ridge along x, apex at 1), a cone (base at 0), a puff (a ball resting on 0). */
 export type RuinShape = 'block' | 'roof' | 'cone' | 'puff';
 /** What colour a piece takes from the palette. */
-export type RuinTone = 'ruin' | 'stone' | 'newStone' | 'base' | 'earth' | 'plot' | 'line' | 'wood' | 'roof' | 'grass' | 'leaf' | 'trunk' | 'dark' | 'glass' | 'light' | 'cloth' | 'smoke';
+export type RuinTone = 'ruin' | 'stone' | 'newStone' | 'base' | 'line' | 'wood' | 'roof' | 'grass' | 'leaf' | 'trunk' | 'dark' | 'glass' | 'light' | 'cloth' | 'smoke';
 
 export interface RuinPiece {
   readonly shape: RuinShape;
@@ -58,8 +60,11 @@ const fixed = (i: number): number => { const h = Math.sin(i * 12.9898 + 4.1414) 
  * flat pad (`LAB.flat`), never on a neighbour's slope.
  */
 export const HOUSE = { A: 0.56, B: 0.4, T: 0.075, H: 0.6, P: 0.085, R: 0.46, O: 0.07 } as const;
-/** The plot: half width, half depth, its shift to the south (the door's side). */
+/** The plot: half width, half depth, its shift to the south (the door's side) — where the rubble and the grass of the ruin lie. It has
+    no ground of its own (2026-12-23): the map's grass is its ground. */
 export const PLOT = { X: 0.76, Z: 0.6, S: 0.04 } as const;
+/** 2026-12-23 — how far the foundation course reaches beyond the walls (each side): the house's own footprint, never a plate. */
+export const FOOT_LIP = 0.012;
 
 interface Opening { readonly at: number; readonly w: number; readonly lo: number; readonly hi: number; readonly door?: boolean }
 /** The openings of each wall (along its length; heights from the foundation's top). */
@@ -107,15 +112,13 @@ export function ruinPieces(stage: number): RuinPiece[] {
   const cleared = reach(s, 1), found = reach(s, 2), scaffold = reach(s, 3) * (1 - reach(s, 9));
   const finished = reach(s, 10);
 
-  /* The plot (the owner's sketch: every stage stands on its own square of ground, earth at the sides): overgrown at 0, bare earth
-     once cleared, a lawn again from 9 (as in the sketch; it tells 8 and 9 apart from far away). */
-  add('block', 0, -0.03, PLOT.S, 2 * PLOT.X, 0.028, 2 * PLOT.Z, 'earth');
-  add('block', 0, -0.004, PLOT.S, 2 * PLOT.X, 0.012, 2 * PLOT.Z, cleared < 0.5 || reach(s, 9) > 0.5 ? 'grass' : 'plot');
+  /* 2026-12-23 (owner: "make it transparent, so that the grass is visible"): no plot of ground under the house at any stage (it was
+     a square slab: overgrown, bare earth, a lawn) — the map's own grass is the ground; only a soft contact shadow lies under it (`m3Gl`). */
 
   /*
-    0 → 1: the loose tops of the broken walls are taken down (the stumps stay, cleaned, about a third as high), the plot is levelled
-    and marked out with pegs and a line; 2: the stumps are gone and a clean new foundation course lies on the plot — wider and paler
-    than the old stones, so that 1 and 2 differ from far away too.
+    0 → 1: the loose tops of the broken walls are taken down (the stumps stay, cleaned, about a third as high), the plot is marked out
+    with pegs and a line; 2: the stumps are gone and a clean new foundation course lies where the walls will stand — the house's own
+    footprint, a solid and paler block where 1 had thin dark stumps, so that 1 and 2 differ from far away too.
   */
   if (found < 1) {
     BROKEN.forEach(([face, a, b, h]) => {
@@ -136,7 +139,7 @@ export function ruinPieces(stage: number): RuinPiece[] {
     }
   }
   if (found > 0) {
-    const F = P, wx = (2 * A + 0.08) * (0.8 + 0.2 * found), wz = (2 * B + 0.08) * (0.8 + 0.2 * found);
+    const F = P, wx = (2 * A + 2 * FOOT_LIP) * (0.8 + 0.2 * found), wz = (2 * B + 2 * FOOT_LIP) * (0.8 + 0.2 * found);
     add('block', 0, -0.02, 0, wx, (F + 0.02) * found, wz, 'newStone');
     /* Its course of stones: a darker joint line round it. */
     add('block', 0, -0.02 + (F + 0.02) * found * 0.45, 0, wx + 0.006, 0.01 * found, wz + 0.006, 'base');
@@ -301,8 +304,6 @@ export function toneColour(pal: M3Palette, tone: RuinTone): Rgb {
     case 'stone': return stone;
     case 'newStone': return mixRgb(mixRgb(stone, roles[ROLE.sand]!, 0.45), pal.surface, 0.12);
     case 'base': return mixRgb(stone, pal.ink, 0.18);
-    case 'earth': return mixRgb(pal.land, pal.trunk, 0.35);
-    case 'plot': return mixRgb(mixRgb(pal.land, pal.sand, 0.4), pal.trunk, 0.3);
     case 'line': return mixRgb(pal.surface, [255, 255, 255], 0.4);
     case 'wood': return roles[ROLE.wood]!;
     case 'roof': return roles[ROLE.roof]!;

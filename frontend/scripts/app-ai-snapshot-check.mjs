@@ -220,6 +220,18 @@ try {
     eq(b.repeats, [{ text: A(44), earlier: A(40), delivery: A(41), date: '2026-06-07', place: 'Zielonki', why: 'place', points: ['t1'] }], 'blocks: the repeat warning (repeatsFor): the later sermon at the same place repeats what the earlier delivery said');
     ok(!b.repeats.some((r) => r.text === A(42) || r.earlier === A(42)), 'blocks: another place and other listeners are no repeat');
     eq(brief.sermons.map((s) => s.id).sort(), [A(21), A(40), A(42), A(44)].sort(), 'sermons stay as they were: blocks and booklet days are not sermons');
+    eq([brief.writingsTotal, brief.blocksTotal, brief.truncated], [6, 1, false], 'archive: the totals, nothing cut');
+    eq(brief.writings.slice(0, 4).map((x) => x.id), [A(44), A(40), A(42), A(21)], 'writings: the newest first (a cut keeps the recent archive)');
+
+    /* A block taken by more sermons than the bound: the uses are cut, the snapshot says so, the counts stay whole. */
+    const many = Array.from({ length: 105 }, (_, i) => ({ id: U(900 + i), kind: 'text', key: `k-${i}`, data: { title: `K${i}`, date: `2025-01-${String(1 + (i % 28)).padStart(2, '0')}`, plan: [{ id: 'a1', include: A(30), depth: 0 }] } }));
+    const big = [archive.find((e) => e.id === A(30)), { id: A(31), kind: 'text', key: 'rzadki', data: { title: 'Rzadki', use: 'block', plan: [{ id: 'r1', text: 'R', depth: 0 }] } }, ...many];
+    const bigLook = { ...store('BIG', big), backlinks: () => [] };
+    const bigBrief = m.snapshotDoc([{ store: bigLook, kind: 'writing', name: 'Duże' }], 'BIG', 'now').sermons;
+    const mango = bigBrief.blocks[0];
+    eq([mango.id, mango.usedIn, mango.uses.length, mango.usesTotal, bigBrief.blocks[1].id, bigBrief.blocksTotal, bigBrief.writingsTotal, bigBrief.truncated],
+      [A(30), 105, 100, 105, A(31), 2, 105, true], 'archive: the most used block first; its uses cut to the bound with usesTotal and truncated = true');
+    ok(JSON.stringify(bigBrief).length < 4_500_000, 'archive: the archive part stays within its byte budget');
   }
 
   const file = join(process.cwd(), 'scripts', 'ai-snapshot-shape.json');

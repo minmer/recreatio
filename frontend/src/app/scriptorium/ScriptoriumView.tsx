@@ -426,7 +426,7 @@ function ScriptoriumJson({ me, store, library }: { me: Me; store: LibraryStore; 
   const t = useT();
   const [kinds, setKinds] = useState<readonly string[]>(WRITING_KINDS.map((k) => k.kind));
   const lens = useLens(me, store);
-  const format = scriptoriumFormat(store, library.name, lens);
+  const format = scriptoriumFormat(store, library.name, lens, library.areaPublic === true);
   const preview = (doc: unknown): JsonPreview | { error: string } => {
     const planned = format.plan(doc);
     return 'error' in planned ? planned : { lines: planned.lines, warnings: planned.warnings };

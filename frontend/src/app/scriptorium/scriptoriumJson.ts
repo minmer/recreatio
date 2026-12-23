@@ -32,7 +32,6 @@ import { isObject } from '../core/jsonKit';
 import { sermonExample } from './sermons/formatExample';
 import { archiveFormatGuide } from './sermons/archiveFormat';
 import { markProposals, mergeProposals } from './sermons/proposals';
-import { mergeBoard } from './sermons/boardData';
 import { sermonDocProblems } from './sermons/docCheck';
 import { anchorPassage, plainUnitsOfBody } from './work/workPassages';
 
@@ -404,9 +403,6 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
     removals.push(hit);
     return false;
   });
-  /* 2026-12-23 — boards, notes, blocks, strands, pictures, places of service: errors stop the import (sermons/docCheck.ts). */
-  const sermonProblems = sermonDocProblems(kept, base as ImportBase & { all?: () => readonly LibEntry[] }, { isPublic: ctx.isPublic });
-  if (sermonProblems.errors.length > 0) return { error: sermonProblems.errors.join('\n') };
   const gone = new Set(removals.map((r) => r.id));
   const all = (base as Partial<{ all: () => readonly LibEntry[] }>).all?.() ?? [];
   for (const r of [...removals]) {
@@ -418,6 +414,11 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
   const removedPassages = new Map<string, Set<string>>();
   const cleaned = kept.map((raw) => stripPassageRemovals(raw, removedPassages));
   const lifted = liftTexts(Array.isArray(doc) ? cleaned : { ...rootDoc, entries: cleaned }, base);
+  /* 2026-12-23 — boards, notes, blocks, strands, pictures, places of service: errors stop the import (sermons/docCheck.ts) — also
+   * for texts written inside a node, so after they are lifted out. */
+  const liftedEntries = Array.isArray(lifted) ? lifted : (lifted as { entries?: unknown }).entries;
+  const sermonProblems = sermonDocProblems(Array.isArray(liftedEntries) ? liftedEntries : kept, base as ImportBase & { all?: () => readonly LibEntry[] }, { isPublic: ctx.isPublic });
+  if (sermonProblems.errors.length > 0) return { error: sermonProblems.errors.join('\n') };
   /* Ein Dokument, das nur löscht, ist ein Import ohne Einträge. */
   const onlyRemoves = kept.length === 0 && (rawList.length > 0 || (ctx.allowEmpty === true && (Array.isArray(doc) || Array.isArray(rootDoc.entries))));
   const first: LibraryImportPlan | { error: string } = onlyRemoves
@@ -441,12 +442,7 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
   const passageWarnings = mergePassages(planned, base, removedPassages);
   /* 2026-12-20 — Materialien, Paralleles, Berichtigungen eines Kazanie: was schon dasteht, bleibt; Neues ist ein Vorschlag. */
   mergeProposals(planned.drafts, base);
-  /* 2026-12-23 — a board changes key by key (groups, links, ways by id; pins by thing); what the import leaves out stays. */
-  for (const draft of planned.drafts) {
-    if (draft.kind !== 'text' || !draft.existing || draft.data.board === undefined) continue;
-    const merged = mergeBoard(base.get(draft.id)?.data.board, draft.data.board);
-    if (merged === undefined) delete (draft.data as Record<string, unknown>).board; else (draft.data as Record<string, unknown>).board = merged;
-  }
+  /* 2026-12-23 — a board or a picture changes key by key: `mergeObjectField` in libraryJson. */
   /*
    * 2026-12-06 — ANGENOMMENES IST GESCHÜTZT. Was der Autor angenommen hat (ein Knoten oder das Ganze mit „review":
    * "accepted"), ändert kein Import mehr: seine Beschreibung bleibt, wie sie angenommen wurde. Offen bleiben nur das

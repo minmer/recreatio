@@ -15,5 +15,6 @@
   "pictureNoFile": "„{title}“: das Bild hat weder eine Datei noch einen Pfad im Paket (\"package\").",
   "focusOutside": "„{title}“: die Bildmitte ({list}) muss zwischen 0 und 1 liegen.",
   "quotedPublic": "„{title}“ ist ein fremder Text (\"origin\": \"quoted\") und kann nicht in das Skriptorium eines öffentlichen Bereichs.",
-  "stationOverlap": "Die Zeiten der Dienstorte „{a}“ und „{b}“ überschneiden sich."
+  "stationOverlap": "Die Zeiten der Dienstorte „{a}“ und „{b}“ überschneiden sich.",
+  "coverageOnInclude": "„{title}” ({date}): die Abdeckung nennt den Punkt, der einen Baustein aufnimmt ({list}) — nenne die Punkte des Bausteins (z. B. z5/t3)."
 }

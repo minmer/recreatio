@@ -164,6 +164,39 @@ function itemId(taken: Set<string>): string {
   }
 }
 
+/**
+ * 2026-12-23 — AN `object` FIELD (a picture, a board) CHANGES KEY BY KEY over the stored record: what the import names
+ * replaces, what it leaves out stays, `null` (or an empty list) removes that key. A list of items with `id` merges by id;
+ * an item that came without an id takes the stored one whose plain values (title, from/to/kind, name …) are the same, so a
+ * second import of the same document adds nothing. A free JSON object (`pins`) merges by its keys.
+ */
+export function mergeObjectField(field: LibField, stored: Record<string, unknown>, next: Record<string, unknown>, given: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...stored };
+  for (const sub of field.item ?? []) {
+    const raw = given[sub.key];
+    if (!(sub.key in given)) continue;
+    if (raw === null || (Array.isArray(raw) && raw.length === 0)) { delete out[sub.key]; continue; }
+    if (!(sub.key in next)) continue;
+    const value = next[sub.key];
+    if (sub.type === 'items' && Array.isArray(value) && (sub.item ?? []).some((s) => s.key === 'id')) {
+      const before = Array.isArray(stored[sub.key]) ? (stored[sub.key] as unknown[]).map(record) : [];
+      const rawItems = Array.isArray(raw) ? raw.map(record) : [];
+      const plain = (sub.item ?? []).filter((s) => s.key !== 'id' && (s.type === 'line' || s.type === 'select' || s.type === 'ref'));
+      const same = (a: Record<string, unknown>, b: Record<string, unknown>) => plain.length > 0 && plain.every((s) => String(a[s.key] ?? '') === String(b[s.key] ?? ''));
+      const items = (value as unknown[]).map(record).map((item, i) => {
+        const hadId = typeof rawItems[i]?.id === 'string' && String(rawItems[i]!.id).trim() !== '';
+        const twin = hadId ? undefined : before.find((b) => same(b, item));
+        return twin === undefined ? item : { ...item, id: twin.id };
+      });
+      const ids = new Set(items.map((x) => String(x.id ?? '')));
+      out[sub.key] = [...before.filter((b) => !ids.has(String(b.id ?? ''))), ...items];
+    } else if (sub.type === 'json' && value !== null && typeof value === 'object' && !Array.isArray(value) && stored[sub.key] !== null && typeof stored[sub.key] === 'object' && !Array.isArray(stored[sub.key])) {
+      out[sub.key] = { ...(stored[sub.key] as Record<string, unknown>), ...(value as Record<string, unknown>) };
+    } else out[sub.key] = value;
+  }
+  return out;
+}
+
 export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSpec = LIBRARY_SPEC): LibraryImportPlan | { error: string } {
   const root = record(doc);
   const list: unknown[] = Array.isArray(doc) ? doc
@@ -380,6 +413,14 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
         continue;
       }
       if (field === undefined) { warnings.push(t('libraryData.import.unknownField', { where })); continue; }
+      /* 2026-12-23 — ONE record (a picture, a board) changes key by key over what is stored; `null` removes the whole field or one key. */
+      if (field.type === 'object' && value !== null) {
+        const next = coerce(field, value, where);
+        const merged = mergeObjectField(field, record(data[name]), next === null ? {} : record(next), record(value));
+        if (next === null && Object.keys(record(value)).every((k) => record(value)[k] !== null)) warnings.push(t('libraryData.import.objectEmpty', { where }));
+        if (Object.keys(merged).length === 0) delete data[name]; else data[name] = merged;
+        continue;
+      }
       const next = coerce(field, value, where);
       if (next === null || next === '' || (Array.isArray(next) && next.length === 0 && field.type !== 'outline')) delete data[name];
       else data[name] = next;

@@ -1,6 +1,6 @@
 # The guide: kits and laboratories — how to write a kit, a scene, a lab task
 
-*Guide `guide-kits` for every AI agent that prepares interactive scenes in Recreatio/Cogita: circuits, solutions, concept maps, tables on the board, anything with parts. State: 21 December 2026. The seventeen textbook forms and their spaces are in `guide-visuals` §10; how to design a laboratory is in `guide-workspaces`; this guide says how the parts behave, how a learner builds with them and how it is judged. Every complete example below is run by the app's own checks — copy it and change it.*
+*Guide `guide-kits` for every AI agent that prepares interactive scenes in Recreatio/Cogita: circuits, solutions, concept maps, tables on the board, texts, programs, anything with parts — and the workbench they lie on. State: 23 December 2026. The seventeen textbook forms and their spaces are in `guide-visuals` §10; how to design a laboratory is in `guide-workspaces`; this guide says how the parts behave, how a learner builds with them, which tools he has and how it is judged. Every complete example below is run by the app's own checks — copy it and change it.*
 
 ## 1. The idea
 
@@ -15,6 +15,8 @@ Three levels of writing:
 | **task** | when the learner's work is right | `"sceneTask"` of a question, `accept`/`check`/`wanted` on the elements |
 
 The same scene serves twice: in a **story** the teacher shows (steps that do something, time that runs), in a **laboratory** the learner builds and tries. Nothing in the kit changes.
+
+**The workbench is written the same way** (since 22 December 2026): the tools in the learner's hand, the toolbox, the marks he makes, the constraints that judge, the statements of a program, a whole method used again with other material, the keys of the calculator — all kits, part 13. Only a short alphabet of steps is code.
 
 **Who answers?** That is the difference between a lab and a story with questions. In a story the learner chooses an answer and a key judges it. In a lab the learner acts on an object that stays, and the **object** answers — by equations, by limits, by counted words. So a lab has five things: an object of parts that stays for the whole worksheet; a few handgrips, the same in every subject; a kit that answers; goals about the state of the object, reached in many ways; and a trace — the thing built, compared at the end with one possible solution. **If a task can only be written as "the right answer is X", it belongs in a tower, not in a lab.**
 
@@ -281,6 +283,9 @@ On a slide: `{"type": "show", "config": {"drawing": {"graphic": "@lab/pouring", 
 
 - The answer is judged by a **fresh run**: the parts as good as new, what the learner built, `run` seconds from the beginning; what looks back counts from `after` on. Then the `goal` must hold **and** every element with a condition must be right. Without `goal` the elements decide alone (a concept map).
 - **The goal in lines**: `"goal": [{"when": "between(period(led1.i), 0.8, 1.2)", "label": "blinks about once a second"}, {"when": "!happened(any(things, damaged))", "label": "nothing burns"}]` — all must hold. Each line stands on the workbench and says ✓, ✗ or "measuring…" while the learner works; write a `label` for every one.
+- **A line may say more** (`goal.ts`, `bench/verdict.ts`): `id`; `about` — when it applies at all (before that it is *not yet*); `close` — a looser condition, *nearly right*, worth `closePoints` or half of `points`; `level` — `must` (the default: needed to be done), `should` (counts, never blocks), `bonus` (can be got, never in the denominator: "7 of 8" and "+1" beside it), `never` (if it holds, something is wrong; it blocks); `points` (default 1); `live` — ticks by itself while one works (default: yes for what is measured, no for judgements of a text or a calculation — those wait for *Check*); `say` — help in steps, from vague to concrete: `[{"text": "…"}, {"place": {"text": "lk", "loc": "Łk 4,28"}}]`, up to six. A line without the new keys is a `must` with one point.
+- **Check** says one thing at a time: a `never` that holds, then the first `must`, then `should` — and first what is already right. The next step of `say` comes only after the learner has changed something; pressing Check again on the same state gives the same answer, and a line goes grey when the state changed since it was judged. Without any `say` the app's own sentences speak ("two words too many at the beginning", "one place is still missing"); the words of the solution never appear before the end.
+- Groups and places of a text, constraints by name, samples: **13.5**; how to write them well: **part 14**. A question that asks for a number says whether the calculator is there: **13.8**.
 - **The bench stays.** Within one worksheet the scenes with the same `"world": {"bench": "blinker"}` are one workbench: what the learner built in one task is there in the next. So use the same ids and the same fixed parts in all of them. A task of the worksheet with `"fresh": true` starts as written. Without a name only the same scene is taken up again.
 - A goal is a condition on computed values — never on positions, ids of the learner's parts or the author's one solution. Ask for a range (`between`), allow every way to get there, and forbid damage with `!happened(any(things, damaged))`.
 - `solved` is needed: the explanation shows it beside the learner's version with the differences marked, and the checks prove that the goal can be reached. Parts the learner adds get their id here only.
@@ -356,6 +361,8 @@ Taken from datasheets and checked there: LED curve and limits (Vishay TLHR5400),
 - The box holds what the task needs and a few tempting wrong values.
 - Every colour comes with a word or a form; words at least 12 px on a phone (330 px); one action per task (§12).
 - `check_drawing` with `run`: no problems on a phone, the numbers are what a calculation says.
+- Places with a margin, judged by content (part 14); every target has a sample that is only nearly right; `solved` reaches the full score.
+- Every question that asks for a number says `"calculator"` (13.8); the import check then gives no advice.
 
 ## 11. A text as the object: the text kit
 
@@ -379,9 +386,11 @@ The text is laid on the workbench like a circuit: it stays for the whole workshe
 |---|---|
 | `unit` | what one tap takes: `word` or the whole `verse` (a block of the text with its place) |
 | `split` | may the learner cut segments (default yes); a new colour over an old one then cuts it back |
-| `categories` | what one may colour with. `color` a colour of the app (`accent`, `info`, `warn`, `danger`, `ok`), `letter` the badge, `line` the line under the words (`solid`, `double`, `dotted`, `dashed`, `wavy`): never colour alone. At most 12 — three are better |
+| `categories` | what one may colour with. `color` a colour of the app (`accent`, `info`, `warn`, `danger`, `ok`), `letter` the badge, `line` the line under the words (`solid`, `double`, `dotted`, `dashed`, `wavy`): never colour alone. At most 12 — three are better. A category is a group the author prepared; groups the learner makes and names himself come from a `marks` kit (13.4) |
 | `linkKinds` | connections between two segments, also of two texts; each gets a number shown on both sides. `noShared`: what a link says that shares no word — it is **flagged, not refused**; a note on a side answers it |
-| `ruleLayers` | `sameForm` (a word form that occurs at least `min` times in one text) · `sharedWordsAcrossLink` (words both sides of a link have) · `unlinkedWordsInTarget` (words of the linked places that no link takes up). `of`: only links of this kind. `show`: `underline`, `mixColor`, `strike`. They compare words; with a dictionary (`forms`, below) the forms of one word count as one. `"by": "form"`: this layer compares as written all the same |
+| `ruleLayers` | `sameForm` (a word form that occurs at least `min` times in one text) · `sharedWordsAcrossLink` (words both sides of a link have) · `unlinkedWordsInTarget` (words of the linked places that no link takes up). `of`: only links of this kind. `show`: `underline`, `mixColor`, `strike`. They compare words; with a dictionary (`forms`, below) the forms of one word count as one. `"by": "form"`: this layer compares as written all the same. The three are presets of one language: a layer may give `"words": "<expression over a word>"` instead of `rule` — `"it.repeats >= 3"`, `"any(it.links, it.kind == 'source' && it.shared)"`. A word has `text loc n word form lemma repeats repeatsWritten groups group marks links` (each link `id kind n side shared sharedWritten`) |
+| `overlap` | `true`: pieces of different groups may lie over each other; without it a new piece cuts the others back |
+| `options` | what is offered on a touched thing of the text, by tool name: `{"mark": ["give", "noteOn", "split", "remove"], "link": ["remove"], "word": ["markIn", "same", "noteOn"]}` (also `phrase`, `verse`; these are the defaults). A category or a link kind may carry its own `options` |
 | `forms` | the dictionary of this kit: `{"bell": ["bells"], "rise": ["rises", "rose", "risen"]}` — a headword and the forms that count as the same word. Also written in the scene (`"world": {"forms": …}`) for the words of its own texts; it goes before the kit's |
 | `structures` | `concentric`: one stone on top, below it pairs — the tower; with `pairLink` the learner must also have linked each pair with this kind. `list`: levels in order, an outline |
 | `readouts` | a value of a structure out of `levels`, `stones`, `pairs`, `top`, `mirrored`, `wordsCovered`, `wordsInRange` |
@@ -412,7 +421,7 @@ The same language as for a circuit. In `count`, `all`, `filter` the element is `
 - `all(links('source'), it.shared > 0 || it.noted)`
 - `tower.coverage == 1 && tower.mirrored && contains(tower.top, 'source')` — `top` holds the colour and the kinds of link of the top stone.
 
-Findings `take` from it like from a circuit: `"take": "count(omitted)"`, `"take": "tower.levels"`. `solved` and the `do` of a step say what is done as data: `"text": {"segments": […], "links": [["q", "i61", "source"]], "builds": {"tower": [["q"], ["a", "b"]]}, "layers": ["omitted"]}` (levels from the top down; the ids are those given to the segments here).
+Findings `take` from it like from a circuit: `"take": "count(omitted)"`, `"take": "tower.levels"`. `solved` and the `do` of a step say what is done as data: `"text": {"segments": […], "links": [["q", "i61", "source"]], "builds": {"tower": [["q"], ["a", "b"]]}, "layers": ["omitted"]}` (levels from the top down; the ids are those given to the segments here). A segment's `cat` names its group: a category of the kit or, where the learner makes the groups, any group id (`"g1"`) — the constraints of 13.5 match groups by what they cover, never by their name.
 
 ### 11.4 A whole example
 
@@ -450,11 +459,16 @@ Limits: 4 texts, 200 places and 4 000 words together, 400 segments, 120 links, 1
 
 ## 12. A lab on a phone
 
-Most learners open the lab on a phone: the object fills the screen, a sheet below holds *Parts · Goal · Notebook · Steps*, a bar for the thumb undo, mode, run and check. The app does the layout; the author decides whether it is a pleasure:
+Most learners open the lab on a phone. A question of a worksheet stands on the scene's workbench (`scene/SceneBench.tsx`): the object fills the screen, a sheet below holds *Parts · Goal · Notebook · Steps*, a bar for the thumb holds undo, mode, run and check.
+
+The frame that draws the kits of part 13 (`bench/ui/Workbench.tsx`) is one column on every size, from the top: the object's **header** (its name ▾ opens the shelf with what can be laid beside it; run, undo, redo, zoom), the **object** (with its header at least 85 % of the height while nothing is unfolded), the **task line** (dots, "2 of 3 works", the task, the calculator, Help or Next) and the **toolbox** (up to five categories, icon and word). Nothing stands at the side: the task list, the tray of a category and the properties of the touched thing unfold from below, one at a time, and the object keeps at least `objectMin` of the height (`objectMinCalc` while the calculator is open). On a phone on its side the task line and the toolbox share one row; a second object lies below the first on an upright phone, beside it on a wide screen. A tray of one row (groups, link kinds, a find field) stays open while one works; a tray of several rows (parts, blocks) closes when something is taken. Nothing moves by itself.
+
+**The author never writes rows, positions or screen sizes** — the app does the layout; the author decides whether it is a pleasure:
 
 - **One action per task.** "Put in the resistor" — not "put in the resistor, change the capacitor and read the period". The sentence of the task fits in two lines.
 - **Few parts, large places.** At most about twelve parts in sight, places at least 44 units apart in a scene 360 wide, terminals of neighbours not closer than 30. Draw upright or square; a scene twice as wide as high is small on a phone.
 - **A short box.** Three to six tiles with the values that matter; `offer` and `parts` unlock what this task needs.
+- **Few tools.** Five categories at most, each with the tools this laboratory needs; a category can wait for its task (`"from": "<task id>"`). An unusable tool stays visible and says why (`why`).
 - **Every line of the goal has a `label`** in the learner's words — without one the condition itself stands there. Two to four lines; they tick off one by one.
 - **Tap works everywhere a drag does**: a part from the box and then its place, port and then port, a colour and then words. Never write "drag" into a prompt; write "put", "connect", "colour".
 - **What the goal talks about must be in the picture** — not off the edge, not only in a slide.

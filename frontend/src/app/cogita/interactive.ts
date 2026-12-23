@@ -42,6 +42,7 @@ import { t } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
 import { readGoal } from '../pages/motion/scene/goal';
 import { applySceneGiven, gradeBuild, gradeSceneTask, readSceneGiven, readSceneTask, runsScene, sceneGivenText, sceneTaskText, solutionGiven, type SceneTaskSpec } from './sceneTask';
+import type { VerdictDefaults } from '../pages/motion/bench/verdict';
 
 export interface InteractiveSpec {
   readonly form: 'interactive';
@@ -114,21 +115,50 @@ export function readSolution(value: unknown): Record<string, string> | null {
 }
 
 /**
+ * 2026-12-23 (WORKSHEET W10; KITS) — THE WORLD'S OWN CONSTRAINTS AND THE BENCH'S DEFAULTS for the task of a scene: the `checks` kits of
+ * the world by lasting name (`ReadKits.checks`) and fit/slack/closeShare (`ReadKits.defaults`). Left out: the original `checks-base` and
+ * the fallback defaults (a question read where no bench of its world is known).
+ */
+export interface SceneKits {
+  readonly checks?: ReadonlyMap<string, Readonly<Record<string, unknown>>>;
+  readonly defaults?: VerdictDefaults;
+}
+
+/** The task of the scene and the goal asked by the question, read as `interactiveSpec` reads them. */
+function sceneTaskOf(data: Readonly<Record<string, unknown>>, kits?: SceneKits): { readonly sceneTask: SceneTaskSpec | null; readonly goal: string | null } {
+  const task = readSceneTask(data.sceneTask, kits?.checks, kits?.defaults);
+  const asked = typeof data.goal === 'string' && data.goal.trim() !== '' ? data.goal.trim().replace(/^=\s*/, '') : null;
+  /* 2026-12-20 — what a scene must DO is asked after a run from the beginning (`gradeBuild`), never as a rule while the learner builds. */
+  const sceneTask = task !== null && runsScene(task) && task.goal === null && asked !== null ? { ...task, goal: asked, goalParts: readGoal(asked).parts } : task;
+  const goal = runsScene(sceneTask) ? null : asked ?? sceneTask?.goal ?? null;
+  return { sceneTask, goal };
+}
+
+/**
+ * 2026-12-23 (W10) — THE CARD READ AGAIN WITH THE KITS OF ITS WORLD: a card is built without the bench of its world (a review, a story),
+ * so a constraint the world names (`"check": { "use": "@world/…" }`) is unknown there. The bench a lab question opens as reads the
+ * question's task again with the world's `checks` kits and the bench's defaults; everything else of the card stays (its drawn values,
+ * its drawing — `sceneTask` and `goal` are never filled with parameters).
+ */
+export function withSceneKits(spec: InteractiveSpec, data: Readonly<Record<string, unknown>>, kits: SceneKits): InteractiveSpec {
+  if (spec.sceneTask === undefined) return spec;
+  const { sceneTask, goal } = sceneTaskOf(data, kits);
+  if (sceneTask === null) return spec;
+  return { ...spec, goal, sceneTask };
+}
+
+/**
  * DIE KARTE AUS DER FRAGE: das Bild (als Text), das Ziel, der gezogene Zufall
  * (`rng` — der Same der Karte), die Lösung. `null`: kein brauchbares Bild.
  * Gezogen wird wie auf einer Seite (die Bedingungen der Aufgabe gelten) —
  * und festgehalten: Werte beim Namen, Dinge als `ding.eigenschaft`.
  */
-export function interactiveSpec(data: Readonly<Record<string, unknown>>, rng: () => number): InteractiveSpec | null {
+export function interactiveSpec(data: Readonly<Record<string, unknown>>, rng: () => number, kits?: SceneKits): InteractiveSpec | null {
   const text = typeof data.drawing === 'string' ? data.drawing.trim() : isObject(data.drawing) ? JSON.stringify(data.drawing) : '';
   const drawing = drawingOfText(text);
   if (drawing === null) return null;
   const fixed = new Program(drawing.live, { random: rng }).drawn();
-  const task = readSceneTask(data.sceneTask);
-  const asked = typeof data.goal === 'string' && data.goal.trim() !== '' ? data.goal.trim().replace(/^=\s*/, '') : null;
-  /* 2026-12-20 — what a scene must DO is asked after a run from the beginning (`gradeBuild`), never as a rule while the learner builds. */
-  const sceneTask = task !== null && runsScene(task) && task.goal === null && asked !== null ? { ...task, goal: asked, goalParts: readGoal(asked).parts } : task;
-  const goal = runsScene(sceneTask) ? null : asked ?? sceneTask?.goal ?? null;
+  const { sceneTask, goal } = sceneTaskOf(data, kits);
   const own = readSolution(data.solution);
   const solve = drawing.live?.task?.solve ?? {};
   /* 2026-11-05 (Prompt 23, D2) — Ziele nacheinander und wann gewertet wird. */

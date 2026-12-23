@@ -31,6 +31,8 @@
   },
   "foldKeys": "Schowaj klawisze",
   "showKeys": "Klawisze",
+  "moreKeys": "Więcej klawiszy funkcji",
+  "prevKeys": "Poprzednie klawisze funkcji",
   "angleSays": "Kąty w stopniach (DEG) albo radianach (RAD) — dotknij, by zmienić",
   "deg": "DEG",
   "rad": "RAD",

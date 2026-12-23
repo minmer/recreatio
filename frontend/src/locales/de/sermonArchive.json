@@ -36,7 +36,15 @@
     "quoted": "Das ist ein fremder Text, zum Nachschlagen aufbewahrt (Herkunft „quoted“). Er wird nie als Ihrer veröffentlicht. Für eine eigene Bearbeitung die Herkunft auf „adapted“ stellen und die Quelle nennen.",
     "quotedShort": "fremder Text — nicht veröffentlicht",
     "kind": "Art des Textes",
-    "anyKind": "alle Arten"
+    "anyKind": "alle Arten",
+    "stillPublic": {
+      "one": "{count} als fremd markierter Text (quoted) ist noch öffentlich. Jetzt zurückziehen — spätestens beim nächsten Veröffentlichen geschieht es von selbst.",
+      "other": "{count} als fremd markierte Texte (quoted) sind noch öffentlich. Jetzt zurückziehen — spätestens beim nächsten Veröffentlichen geschieht es von selbst."
+    },
+    "withdrawQuoted": {
+      "one": "Zurückziehen",
+      "other": "Alle {count} zurückziehen"
+    }
   },
   "part": {
     "lang": "Sprache",

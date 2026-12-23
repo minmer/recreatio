@@ -384,7 +384,9 @@ function expectHolds(source: string, objects: readonly BenchObject[], groups: Be
   }
   functions.set('groups', { min: 0, max: 0, live: true, run: () => groups.list().map((g) => g.name) as Val[] });
   functions.set('members', { min: 0, max: 0, live: true, run: () => objects.reduce((n, o) => n + o.members().length, 0) });
-  const e = compile(source, { known: () => true, lists: true, functions }); // `known`: never from the cache (it keeps the first functions)
+  /* every name is the objects' own (a program's variable `e` or `max` is that variable, not the constant or the function); with
+     functions given, `compile` never takes the source from its cache (expr.ts, 2026-12-23) */
+  const e = compile(source, { known: () => true, lists: true, functions });
   if (isExprError(e)) return e.error;
   return truth(e.run(Object.assign(env, { bench: makeRecord({ objects: objects.length }) })));
 }

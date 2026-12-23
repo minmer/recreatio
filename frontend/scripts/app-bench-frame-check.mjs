@@ -754,10 +754,9 @@ try {
         return { text, word, after, canUndo, askGone, undocked: !h.q('.bn').classList.contains('is-docked'), boxBack: h.vis(h.q('.bn-box')) };`);
       ok(r2.text === '7,5' && r2.after === 7.5 && r2.canUndo && r2.askGone, `R1 ${tag}: the calculator's result is set by the dock's own action, through the runner ("${r2.text}" → ${r2.after})`);
       ok(r2.undocked && r2.boxBack, `R1 ${tag}: the frame takes its height and its toolbox back when the calculator closes`);
-      /* the dock's action says what the ask's row says once package CALC lets a field name it (`submitLabel`); a note until then */
+      /* the dock's action says what the ask's row says: the field names it (`submitLabel`, package CALC, 2026-12-23) */
       const want = 'Ustaw';
-      if (r2.word.trim() !== want) console.log(`  NOTE R1 the dock's action for a bench value says "${r2.word.trim()}", the ask's row "${want}" (NEED CALC: submitLabel)`);
-      else ok(true, `R1 ${tag}: the dock's action says "${want}", as the ask's row`);
+      ok(r2.word.trim() === want, `R1 ${tag}: the dock's action says "${r2.word.trim()}", as the ask's row ("${want}")`);
     } else {
       const r2 = await ev(`window.__calcHub.close(); await h.frame(); await h.frame();
         const out = { undocked: !h.q('.bn').classList.contains('is-docked'), askBack: h.vis(h.q('[data-bn-ask]')) && h.vis(h.q('[data-bn-number]')), boxBack: h.vis(h.q('.bn-box')) };

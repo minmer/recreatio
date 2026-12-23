@@ -8,6 +8,7 @@
       "kinds": ["question"],
       "data": {
         "form": "number",
+        "calculator": "basic",
         "prompt": "Na punkt działają dwie siły jak na rysunku: F₁ = 3 N w prawo i F₂ = 4 N w górę. Ile wynosi siła wypadkowa?",
         "answers": ["5"],
         "unit": "N",
@@ -32,6 +33,7 @@
       "kinds": ["question"],
       "data": {
         "form": "number",
+        "calculator": true,
         "prompt": "Siła F = {F} N działa pod kątem α = {a}° do osi x (rysunek). Ile wynosi jej składowa x? Zaokrąglij do 0,1 N.",
         "params": [{ "name": "F", "random": [4, 9] }, { "name": "a", "random": [20, 70], "step": 5 }],
         "let": [{ "name": "fx", "value": "F*cos(rad(a))" }],

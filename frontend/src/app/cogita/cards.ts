@@ -728,9 +728,14 @@ export function questionCard(entity: Entity, seed = '', world?: GenWorld): Card 
     ...(explanation === '' ? {} : { explanation }),
     ...(feedback === undefined ? {} : { feedback }),
     ...(params === undefined ? {} : { params }),
-    ...(drawn === null ? {} : { seed })
+    ...(drawn === null ? {} : { seed }),
+    /* 2026-12-23 (WORKSHEET R1) — the question's own calculator as written (`calcRule.ts` `ownCalcOf`): on the card, so a review, a story and a bench show the same keys. */
+    ...calculatorOf(d)
   };
 }
+
+/** The question's `"calculator"` (true / false / a key set / { keys, also, constants }) as the card carries it — nothing when it is not written. */
+const calculatorOf = (d: Readonly<Record<string, unknown>>): object => (d.calculator === undefined || d.calculator === null ? {} : { calculator: d.calculator });
 
 /**
  * 2026-11-03 — WARUM EINE FRAGE MIT GENERATOR KEINE KARTE GIBT (für den Autor: Do zrobienia, der Editor, die Vorschau

@@ -90,10 +90,10 @@ export function contrast(a: Rgb, b: Rgb): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
-/** The hardest ground the accent stands on in each mode (styles/base.css): light = `--wk-ground` #f7f5f1 (darker than
- *  the white surface), dark = `--wk-surface` #1f1c16 (lighter than the ground). Readable there = readable on both. */
-export const LIGHT_BG: Rgb = [247, 245, 241];
-export const DARK_BG: Rgb = [31, 28, 22];
+/** The hardest ground the accent stands on in each mode (styles/base.css): light = `--wk-soft` #efebe3 (darker than ground
+ *  and surface), dark = `--wk-soft` #272319 (lighter than surface and ground). Readable there = readable on all of them. */
+export const LIGHT_BG: Rgb = [239, 235, 227];
+export const DARK_BG: Rgb = [39, 35, 25];
 
 /** Mix towards black (`t` < 0) or white (`t` > 0). */
 const mix = ([r, g, b]: Rgb, t: number): Rgb => (t < 0 ? [r * (1 + t), g * (1 + t), b * (1 + t)] : [r + (255 - r) * t, g + (255 - g) * t, b + (255 - b) * t]);

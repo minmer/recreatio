@@ -17,7 +17,7 @@ import type { ImportBase } from '../../library/libraryJson';
 import { itemsOf, str, type EntryData, type LibEntry, type Lookup } from '../../library/libraryKinds';
 import { planOf } from '../sermon';
 import { flatPlan, includeCycle, isBlock } from './blocks';
-import { LINK_KINDS, NOTE_KINDS } from './boardData';
+import { LINK_KINDS, mergeBoard, NOTE_KINDS } from './boardData';
 import { readStation, stationName, stationOverlaps } from './stations';
 import { strandKeysIn, strandsOf } from './strands';
 
@@ -36,7 +36,12 @@ function lookOver(list: readonly Record<string, unknown>[], base: ImportBase & {
     const id = typeof raw.id === 'string' && raw.id.trim() !== '' ? raw.id.trim() : '';
     const key = tokenOf(raw.key);
     const stored = (id === '' ? undefined : base.get(id)) ?? (key === '' ? undefined : base.byKey(key));
-    const data: EntryData = { ...(stored?.kind === kind ? stored.data : {}), ...(isObj(raw.data) ? raw.data : {}) };
+    const before = stored?.kind === kind ? stored.data : {};
+    const given = isObj(raw.data) ? raw.data : {};
+    const data: EntryData = { ...before, ...given };
+    /* a board and a picture change key by key (libraryJson mergeObjectField): check what the import will leave */
+    if (isObj(given.board)) { const merged = mergeBoard(before.board, given.board); if (merged === undefined) delete (data as Record<string, unknown>).board; else (data as Record<string, unknown>).board = merged; }
+    if (isObj(given.picture) && isObj(before.picture)) (data as Record<string, unknown>).picture = { ...before.picture, ...given.picture };
     mine.push({ id: stored?.id ?? (id || (key === '' ? `#${i + 1}` : `@${key}`)), kind, key: key || stored?.key, data } as LibEntry);
   });
   const find = (token: string): LibEntry | undefined => {
@@ -133,7 +138,14 @@ export function sermonDocProblems(list: readonly unknown[], base: ImportBase & {
     if (e.kind === 'delivery') {
       const texts = Array.isArray(d.texts) ? d.texts : [];
       const text = look.get(typeof texts[0] === 'string' ? texts[0] : '');
-      if (text !== undefined) unknown(text, t('sermonImport.whereCoverage', { date: str(d, 'date') }), itemsOf(d, 'coverage').map((c) => str(c, 'point').trim()));
+      if (text !== undefined) {
+        const said = itemsOf(d, 'coverage').map((c) => str(c, 'point').trim());
+        unknown(text, t('sermonImport.whereCoverage', { date: str(d, 'date') }), said);
+        /* an include point has no words of its own: its coverage is per block point (`z5/t3`) */
+        const includes = new Set(flatPlan(text, look, { keepSkipped: true }).filter((p) => p.kind === 'block').map((p) => p.id));
+        const onInclude = said.filter((id) => includes.has(id));
+        if (onInclude.length > 0) warnings.push(t('sermonImport.coverageOnInclude', { title: titleOf(text), date: str(d, 'date'), list: onInclude.join(', ') }));
+      }
     }
   }
   /* -- places of service -- */

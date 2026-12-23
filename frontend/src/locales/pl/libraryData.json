@@ -29,7 +29,8 @@
     "unknownValue": "{where}: nieznana wartość „{value}”.",
     "unknownField": "{where}: nieznane pole — pominięte.",
     "lostRef": "{kind} „{title}”: w tekście „@{token}” nie wskazuje żadnego wpisu — zostaje, jak jest.",
-    "counts": "Nowe: {created}, zmienione: {updated}, bez zmian: {unchanged}."
+    "counts": "Nowe: {created}, zmienione: {updated}, bez zmian: {unchanged}.",
+    "objectEmpty": "{where}: nic użytecznego — zostaje bez zmian."
   },
   "patch": {
     "otherFormat": "Inny format: „{given}”, a tu przyjmowany jest \"{format}\".",

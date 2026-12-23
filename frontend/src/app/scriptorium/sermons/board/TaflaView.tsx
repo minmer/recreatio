@@ -39,7 +39,7 @@ import { sermonScene, tonesFor, wayOf, type BoardSceneWay } from './boardScene';
 import { SceneRefLook } from './sceneRef';
 import { NoteAdd, NoteList, type NoteAct } from './TaflaNotes';
 import {
-  addNote, addWay, applyNote, followAt, LANDSCAPE, notePublic, notesSeen, NOTES_WAY, pinsIn, placeFreeIdentity, pointEntries, PHONE, removeWay, sceneText,
+  addNote, addWay, applyNote, restoreWay, wayItem, type NoteResult, followAt, LANDSCAPE, notePublic, notesSeen, NOTES_WAY, pinsIn, placeFreeIdentity, pointEntries, PHONE, removeWay, sceneText,
   stationsOf, undoNote, withPins
 } from './taflaModel';
 
@@ -75,25 +75,56 @@ export function TaflaView({ text, look, deliveries, point, onPoint, author, save
   const canPin = writes && !narrow;
   const revision = look.revision ?? 0;
 
-  /* the latest text (an undo after other saves works on what is there now) */
+  /*
+   * ONE WRITE QUEUE: every change is an updater of the text's data, applied to the newest data only after the save before it
+   * settled (a dragged card and a note acted on within a moment never overwrite each other). `head` is the newest data: the
+   * text as given, or what this board saved last (until the given text changes).
+   */
   const latest = useRef(text);
   latest.current = text;
+  const head = useRef<{ prop: EntryData; data: EntryData }>({ prop: text.data, data: text.data });
+  if (head.current.prop !== text.data) head.current = { prop: text.data, data: text.data };
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const [busy, setBusy] = useState(false);
-  const write = useCallback(async (data: EntryData): Promise<boolean> => {
-    if (save === undefined) return false;
-    const e = latest.current;
-    setBusy(true);
-    try {
-      const ok = await save([{ id: e.id, kind: e.kind, ...(e.key === undefined ? {} : { key: e.key }), data }]);
-      if (!ok) toast(t('sermonBoard.saveFailed'), { kind: 'error' });
-      return ok;
-    } finally { setBusy(false); }
+  /** Queues a change; `update` returns the new data, or `null` (nothing to save). Resolves `true` once saved. */
+  const write = useCallback((update: (data: EntryData) => EntryData | null): Promise<boolean> => {
+    const run = queue.current.then(async () => {
+      if (save === undefined) return false;
+      const data = update(head.current.data);
+      if (data === null) return false;
+      const e = latest.current;
+      setBusy(true);
+      try {
+        const ok = await save([{ id: e.id, kind: e.kind, ...(e.key === undefined ? {} : { key: e.key }), data }]);
+        if (ok) head.current = { prop: head.current.prop, data };
+        else toast(t('sermonBoard.saveFailed'), { kind: 'error' });
+        return ok;
+      } catch {
+        toast(t('sermonBoard.saveFailed'), { kind: 'error' });
+        return false;
+      } finally { setBusy(false); }
+    });
+    queue.current = run.catch(() => false);
+    return run;
   }, [save, t]);
-  /** A change with „Cofnij" in its toast: `undo` makes the data back from what is there then. */
-  const withUndo = useCallback(async (data: EntryData, said: string, undo: (now: EntryData) => EntryData, after?: () => void): Promise<boolean> => {
-    if (!(await write(data))) return false;
+  /**
+   * A change with „Cofnij" in its toast. `change` makes the new data (and remembers what it needs to be undone); `undo` makes the
+   * data back from what is there THEN — `null`: it cannot be undone any more (said in a toast).
+   */
+  const withUndo = useCallback(async (change: (data: EntryData) => EntryData | null, said: () => string, undo: (now: EntryData) => EntryData | null, after?: () => void): Promise<boolean> => {
+    if (!(await write(change))) return false;
     after?.();
-    toast(said, { action: { label: t('sermonBoard.undo'), run: () => { void write(undo(latest.current.data)).then((ok) => { if (ok) { after?.(); toast(t('sermonBoard.undone')); } }); } } });
+    toast(said(), {
+      action: {
+        label: t('sermonBoard.undo'),
+        run: () => {
+          let stale = false;
+          void write((now) => { const back = undo(now); if (back === null) stale = true; return back; }).then((ok) => {
+            if (ok) { after?.(); toast(t('sermonBoard.undone')); } else if (stale) toast(t('sermonBoard.undoStale'), { kind: 'error' });
+          });
+        }
+      }
+    });
     return true;
   }, [write, t]);
 
@@ -219,30 +250,36 @@ export function TaflaView({ text, look, deliveries, point, onPoint, author, save
       pinTimer.current = null;
       const sent = pendingRef.current;
       if (Object.keys(sent).length === 0) return;
-      void write(withPins(latest.current.data, sent)).then((ok) => {
+      void write((d) => withPins(d, sent)).then((ok) => {
         if (ok) setPending((p) => Object.fromEntries(Object.entries(p).filter(([k, v]) => sent[k] !== v)));
       });
     }, PIN_REST);
   };
   const resetLayout = () => {
-    const before = readBoard(latest.current.data).pins;
+    if (pinTimer.current !== null) { window.clearTimeout(pinTimer.current); pinTimer.current = null; }
     setPending({});
-    void withUndo(withPins(latest.current.data, null), t('sermonBoard.layout.resetDone'), (cur) => withPins(withPins(cur, null), before), () => setGen((g) => g + 1));
+    let before: Pins = {};
+    void withUndo((d) => { before = { ...readBoard(d).pins }; return withPins(d, null); }, () => t('sermonBoard.layout.resetDone'),
+      (cur) => withPins(withPins(cur, null), before), () => setGen((g) => g + 1));
   };
 
   /* -- notes acted on ----------------------------------------------------------------------------------------------------------- */
   const onAct = (act: NoteAct) => {
-    const before = latest.current.data;
-    if (act.type === 'public') { void write(notePublic(before, act.note.id, act.shown)); return; }
-    const done = applyNote(before, act.note.id, act.state, act.plan);
-    const said = done.change === null
-      ? t(act.state === 'done' ? 'sermonBoard.notes.toast.done' : act.state === 'dropped' ? 'sermonBoard.notes.toast.dropped' : 'sermonBoard.notes.toast.open')
-      : t(`sermonBoard.notes.toast.${done.change}`, { id: done.added ?? '' });
-    void withUndo(done.data, said, (cur) => undoNote(cur, before));
+    if (act.type === 'public') { void write((d) => notePublic(d, act.note.id, act.shown)); return; }
+    let before: EntryData = {};
+    let done: NoteResult | null = null;
+    void withUndo(
+      (d) => { before = d; done = applyNote(d, act.note.id, act.state, act.plan); return done.data; },
+      () => (done === null || done.change === null
+        ? t(act.state === 'done' ? 'sermonBoard.notes.toast.done' : act.state === 'dropped' ? 'sermonBoard.notes.toast.dropped' : 'sermonBoard.notes.toast.open')
+        : t(`sermonBoard.notes.toast.${done.change}`, { id: done.added ?? '' })),
+      (cur) => (done === null ? null : undoNote(cur, before, done, act.note.id))
+    );
   };
   const onAddNote = async (n: { kind: string; text: string; sentence: string }): Promise<boolean> => {
     if (point === null) return false;
-    const ok = await write(addNote(latest.current.data, { kind: n.kind, point, text: n.text, sentence: n.sentence }));
+    const at = point;
+    const ok = await write((d) => addNote(d, { kind: n.kind, point: at, text: n.text, sentence: n.sentence }));
     if (ok) toast(t('sermonBoard.notes.toast.added'));
     return ok;
   };
@@ -250,21 +287,17 @@ export function TaflaView({ text, look, deliveries, point, onPoint, author, save
   /* -- own ways --------------------------------------------------------------------------------------------------------------- */
   const saveWay = async () => {
     if (taking === null || taking.length === 0) return;
-    const ownCount = readBoard(latest.current.data).ways.length;
-    const made = addWay(latest.current.data, wayName0.trim() || t('sermonBoard.ways.newName', { n: ownCount + 1 }), taking);
-    if (await write(made.data)) { setTaking(null); setWayName0(''); toast(t('sermonBoard.ways.saved')); }
+    const stations = taking;
+    const name = wayName0.trim();
+    if (await write((d) => addWay(d, name || t('sermonBoard.ways.newName', { n: readBoard(d).ways.length + 1 }), stations).data)) { setTaking(null); setWayName0(''); toast(t('sermonBoard.ways.saved')); }
   };
   const ownOfA = a === null ? undefined : ways.find((w) => w.id === a && w.kind === 'own');
   const deleteWay = () => {
     if (ownOfA?.of == null) return;
     const id = ownOfA.of;
-    const before = latest.current.data;
+    let removed: Record<string, unknown> | null = null;
     setFirst(null);
-    void withUndo(removeWay(before, id), t('sermonBoard.ways.removed'), (cur) => {
-      const was = (before.board as { ways?: unknown } | undefined)?.ways;
-      const board = typeof cur.board === 'object' && cur.board !== null ? cur.board as Record<string, unknown> : {};
-      return { ...cur, board: { ...board, ways: was } };
-    });
+    void withUndo((d) => { removed = wayItem(d, id); return removeWay(d, id); }, () => t('sermonBoard.ways.removed'), (cur) => (removed === null ? null : restoreWay(cur, removed)));
   };
 
   /* -- what is drawn -------------------------------------------------------------------------------------------------------- */

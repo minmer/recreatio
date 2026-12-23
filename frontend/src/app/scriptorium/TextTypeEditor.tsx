@@ -118,7 +118,7 @@ export function TextTypeEditor({ me, store, library, existing }: { me: Me; store
             }} />
           )}
           {saved !== undefined && <AreaBox store={store} library={library} entry={saved} readOnly={readOnly} />}
-          {saved !== undefined && <EntryJson store={store} entry={saved} isNew={false} format={scriptoriumFormat(store, library.name, lens)} home={(made) => here(made)} />}
+          {saved !== undefined && <EntryJson store={store} entry={saved} isNew={false} format={scriptoriumFormat(store, library.name, lens, library.areaPublic === true)} home={(made) => here(made)} />}
           {saved !== undefined && !readOnly && <DeleteBox store={store} entry={saved} back={here(SCRIPTORIUM_TAB.texttype)} />}
         </aside>
       </div>

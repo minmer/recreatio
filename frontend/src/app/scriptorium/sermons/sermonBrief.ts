@@ -14,7 +14,7 @@ import { ids, itemsOf, PUBLICATION_KIND, str, tagsOf, type LibEntry } from '../.
 import { planOf } from '../sermon';
 import { readWork, type WorkModel } from '../work/workModel';
 import { isBlock } from './blocks';
-import { blockUsage, derivationsOf, listenersOfText, repeatsFor } from './blockUsage';
+import { blockUsage, derivationsOf, listenersOfText, repeatsFor, usedIn } from './blockUsage';
 import { notesOf } from './boardData';
 import { companionsOf } from './companions';
 import { litDayName } from './litDay';
@@ -45,12 +45,36 @@ export interface SermonBrief {
   readonly stationOverlaps?: readonly (readonly [string, string])[];
   /** 2026-12-23 (MCP `get_block_usage`) — building blocks with every sermon that includes them and what each delivery said. */
   readonly blocks?: readonly Json[];
+  /** How many writings / blocks the Scriptorium has — more than the lists hold when the archive was cut to its budget. */
+  readonly writingsTotal?: number;
+  readonly blocksTotal?: number;
+  /** Something was cut to the bounds (`BRIEF_LIMITS`): a list, or a long list inside a writing or block. */
+  readonly truncated?: boolean;
 }
 
 /* -- 2026-12-23: the whole archive (writings, projects, stations, blocks) ---------------------------------------------------- */
 
 /** Bounds of the archive part: the snapshot stays small whatever the archive holds (texts are read in full with get_entry). */
-export const BRIEF_LIMITS = { writings: 3000, summary: 300, source: 300, point: 160, blocks: 500, uses: 200, deliveries: 20, repeats: 30, companions: 12, projects: 500 } as const;
+export const BRIEF_LIMITS = {
+  writings: 3000, summary: 300, source: 300, point: 160, blocks: 500, uses: 100, deliveries: 10, points: 60, repeats: 30, companions: 12, places: 12, refs: 40, strands: 40, projects: 500,
+  /** JSON characters for the writings and for the blocks: about 4 MB together, far below the 32 MiB a snapshot may have. */
+  writingsBytes: 2_000_000, blocksBytes: 2_000_000
+} as const;
+
+/** Whether anything was cut — the snapshot says so (`truncated`), and the MCP result note tells the AI. */
+interface Cut { cut: boolean }
+const capped = <T,>(list: readonly T[], n: number, c: Cut): T[] => { if (list.length > n) c.cut = true; return list.slice(0, n); };
+/** Rows in order until the JSON budget is spent: the first rows (newest, most used) are the ones kept. */
+function withinBudget(rows: Iterable<Json>, bytes: number, c: Cut): Json[] {
+  const out: Json[] = [];
+  let used = 0;
+  for (const row of rows) {
+    used += JSON.stringify(row).length + 1;
+    if (used > bytes) { c.cut = true; break; }
+    out.push(row);
+  }
+  return out;
+}
 
 /** Like `said`, but a 0 (a stretch from the first second) stays. */
 const kept = (o: Json): Json => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== '' && v !== null));
@@ -67,9 +91,15 @@ const placeDoc = (p: Place, look: SermonLook): Json => {
 };
 
 /** Every writing (text that is not a block) with the facts the archive shows: place or station, origin, fiction, lang, strands, picture. */
-function writingsOf(look: SermonLook, stations: readonly Station[], updated: (e: LibEntry) => string): Json[] {
-  const texts = look.all().filter((e) => e.kind === 'text' && !isBlock(e)).slice(0, BRIEF_LIMITS.writings);
-  return texts.map((text) => {
+function writingsOf(look: SermonLook, stations: readonly Station[], updated: (e: LibEntry) => string, c: Cut): { rows: Json[]; total: number } {
+  /* The newest first (own date, else the newest delivery's), so a cut keeps the recent archive. */
+  const dated = look.all().filter((e) => e.kind === 'text' && !isBlock(e)).map((text) => ({
+    text, date: str(text.data, 'date') || sermonDeliveries(text, look).map((d) => str(d.data, 'date')).sort().pop() || '', at: updated(text)
+  })).sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at) || a.text.id.localeCompare(b.text.id));
+  const texts = capped(dated, BRIEF_LIMITS.writings, c).map((x) => x.text);
+  const rows = function* (): Generator<Json> { for (const text of texts) yield writingOf(text); };
+  return { rows: withinBudget(rows(), BRIEF_LIMITS.writingsBytes, c), total: dated.length };
+  function writingOf(text: LibEntry): Json {
     const d = text.data;
     const places = placesOf(text.id, look);
     const deliveries = sermonDeliveries(text, look);
@@ -89,21 +119,21 @@ function writingsOf(look: SermonLook, stations: readonly Station[], updated: (e:
       origin: origin === 'own' ? '' : origin, source: origin === 'own' ? '' : cut(str(d, 'source'), BRIEF_LIMITS.source),
       fiction: fiction?.kind, fictionNote: fiction?.note, lang: langOf(d, structureLang),
       project: project === undefined ? undefined : { id: project.id, title: str(project.data, 'title') },
-      in: places.map((p) => placeDoc(p, look)),
-      strands: strandKeysIn(str(d, 'body')), picture: pictureAtDoc(pictureOfText(text, places, look)),
+      in: capped(places, BRIEF_LIMITS.places, c).map((p) => placeDoc(p, look)),
+      strands: capped(strandKeysIn(str(d, 'body')), BRIEF_LIMITS.strands, c), picture: pictureAtDoc(pictureOfText(text, places, look)),
       summary: cut(str(d, 'summary'), BRIEF_LIMITS.summary),
-      companions: companionsOf(text, places[0] ?? null, look).slice(0, BRIEF_LIMITS.companions).map((c) => said({ role: c.role, label: c.label, text: c.textId ?? '', url: c.url, file: c.file !== null, at: c.ownerLevel })),
-      parallels: itemsOf(d, 'parallels').flatMap((p) => ids(p, 'ref').map((ref) => said({ ref, relation: str(p, 'relation') }))),
-      includes: [...new Set(planOf(d).flatMap((p) => (p.include === undefined ? [] : [p.include])))],
+      companions: capped(companionsOf(text, places[0] ?? null, look), BRIEF_LIMITS.companions, c).map((m) => said({ role: m.role, label: m.label, text: m.textId ?? '', url: m.url, file: m.file !== null, at: m.ownerLevel })),
+      parallels: capped(itemsOf(d, 'parallels').flatMap((p) => ids(p, 'ref').map((ref) => said({ ref, relation: str(p, 'relation') }))), BRIEF_LIMITS.refs, c),
+      includes: capped([...new Set(planOf(d).flatMap((p) => (p.include === undefined ? [] : [p.include])))], BRIEF_LIMITS.refs, c),
       counts: said({ planPoints: planOf(d).length, bodyWords: wordsOf(str(d, 'body')), deliveries: deliveries.length, materials: itemsOf(d, 'materials').length, improveOpen: notes.filter((n) => n.state === 'open').length }),
       updatedAt: [text, ...deliveries].map(updated).sort().pop()
     });
-  });
+  }
 }
 
 /** Every project with what a writing filter names: type, lang, strands, picture, how many texts stand in it. */
-function projectsOf(look: SermonLook): Json[] {
-  return look.all().filter((e) => e.kind === 'project').slice(0, BRIEF_LIMITS.projects).map((project) => {
+function projectsOf(look: SermonLook, c: Cut): Json[] {
+  return capped(look.all().filter((e) => e.kind === 'project'), BRIEF_LIMITS.projects, c).map((project) => {
     const model = readWork(project, look);
     const placed = new Set([...model.nodes.values()].flatMap((n) => (n.text === null ? [] : [n.text])));
     for (const e of look.all()) if (e.kind === 'text' && str(e.data, 'project') === project.id) placed.add(e.id);
@@ -121,11 +151,20 @@ function projectsOf(look: SermonLook): Json[] {
  * warning (`repeatsFor`) — an earlier delivery of another text said the same points to the same listeners (deliveries of one
  * sermon and audience variants of one day are not repeats). `derivations`: texts it grew from (basis) or into (derived).
  */
-function blocksOf(look: SermonLook, stations: readonly Station[]): Json[] {
-  const blocks = look.all().filter((e) => isBlock(e)).slice(0, BRIEF_LIMITS.blocks);
-  return blocks.map((block) => {
+function blocksOf(look: SermonLook, stations: readonly Station[], c: Cut): { rows: Json[]; total: number } {
+  /* The most used first (the cheap count of the Bloki list), so a cut keeps the blocks that matter. */
+  const counts = usedIn(look);
+  const all = look.all().filter((e) => isBlock(e))
+    .sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) || str(a.data, 'title').localeCompare(str(b.data, 'title')) || a.id.localeCompare(b.id));
+  const blocks = capped(all, BRIEF_LIMITS.blocks, c);
+  const rows = function* (): Generator<Json> { for (const block of blocks) yield blockOf(block); };
+  return { rows: withinBudget(rows(), BRIEF_LIMITS.blocksBytes, c), total: all.length };
+  function blockOf(block: LibEntry): Json {
     const usage = blockUsage(block, look, stations);
-    const uses = usage.uses.slice(0, BRIEF_LIMITS.uses).map((u) => {
+    /* The first points of the block (with them the cells of every delivery); the rest is counted, and read with get_entry. */
+    const columns = capped(usage.columns, BRIEF_LIMITS.points, c);
+    const shownPoint = new Set(columns.map((col) => col.id));
+    const uses = capped(usage.uses, BRIEF_LIMITS.uses, c).map((u) => {
       const sermon = u.inBlock || !isSermon(u.text, look) ? null : sermonOf(u.text, look);
       const place = sermon?.places[0] ?? placesOf(u.text.id, look)[0];
       /* Deliveries come newest first; the place of the text is its own, else its newest delivery's, else the station's. */
@@ -136,11 +175,11 @@ function blocksOf(look: SermonLook, stations: readonly Station[]): Json[] {
         through: u.through?.id ?? '', inBlock: u.inBlock, leftOut: u.leftOut, sermon: sermon !== null,
         place: where.place, placeDerived: where.derived, audience: sermon?.audience ?? [], in: place === undefined ? undefined : placeDoc(place, look),
         skip: u.skip, order: u.order,
-        deliveries: u.deliveries.slice(0, BRIEF_LIMITS.deliveries).map((d) => said({
+        deliveries: capped(u.deliveries, BRIEF_LIMITS.deliveries, c).map((d) => said({
           id: d.delivery.id, date: d.date, time: str(d.delivery.data, 'time'), occasion: str(d.delivery.data, 'occasion'), place: d.place, audience: d.audience,
           lang: langOf(d.delivery.data), said: d.said,
           whole: d.whole === null ? undefined : kept({ from: d.whole.from, to: d.whole.to ?? undefined }),
-          points: d.cells.map((c) => kept({ point: c.column, state: c.state, at: c.at, from: c.stretch?.from, to: c.stretch?.to ?? undefined, n: c.spoken ?? undefined }))
+          points: d.cells.filter((cell) => shownPoint.has(cell.column)).map((cell) => kept({ point: cell.column, state: cell.state, at: cell.at, from: cell.stretch?.from, to: cell.stretch?.to ?? undefined, n: cell.spoken ?? undefined }))
         }))
       });
     });
@@ -160,12 +199,13 @@ function blocksOf(look: SermonLook, stations: readonly Station[]): Json[] {
     return said({
       id: block.id, key: block.key, title: str(block.data, 'title'), summary: cut(str(block.data, 'summary'), BRIEF_LIMITS.summary), topics: tagsOf(block.data, 'topics'),
       about: ids(block.data, 'about'), lang: langOf(block.data),
-      points: usage.columns.map((c) => said({ id: c.id, text: cut(c.short || c.text, BRIEF_LIMITS.point), depth: c.depth, said: usage.saidTimes.get(c.id) ?? 0 })),
-      usedIn: usage.texts, deliveries: usage.deliveries, uses, repeats,
-      derivations: derivationsOf(block, look).map((d) => ({ text: d.text.id, title: str(d.text.data, 'title'), relation: d.relation })),
+      points: columns.map((col) => said({ id: col.id, text: cut(col.short || col.text, BRIEF_LIMITS.point), depth: col.depth, said: usage.saidTimes.get(col.id) ?? 0 })),
+      pointsTotal: usage.columns.length > columns.length ? usage.columns.length : undefined,
+      usedIn: usage.texts, deliveries: usage.deliveries, uses, usesTotal: usage.uses.length > uses.length ? usage.uses.length : undefined, repeats,
+      derivations: capped(derivationsOf(block, look), BRIEF_LIMITS.refs, c).map((d) => ({ text: d.text.id, title: str(d.text.data, 'title'), relation: d.relation })),
       lastUsed: dates.sort().pop()
     });
-  }).sort((a, b) => Number(b.usedIn ?? 0) - Number(a.usedIn ?? 0) || String(a.title ?? '').localeCompare(String(b.title ?? '')));
+  }
 }
 
 /** The places of service, each with how many writings fall into it (by its own place or derived from the date). */
@@ -197,12 +237,14 @@ export function sermonBrief(look: SermonLook, dayOf: DayOf, nameOf: (id: string)
   const updated = (e: LibEntry): string => { const at = (e as { updatedAt?: unknown }).updatedAt; return typeof at === 'string' ? at : ''; };
   /* 2026-12-23 — the whole archive: every writing, the projects, places of service and building blocks. */
   const stations = stationsIn(look);
-  const writings = writingsOf(look, stations, updated);
-  const blocks = blocksOf(look, stations);
+  const c: Cut = { cut: false };
+  const { rows: writings, total: writingsTotal } = writingsOf(look, stations, updated, c);
+  const { rows: blocks, total: blocksTotal } = blocksOf(look, stations, c);
   if (sermons.length === 0 && structures.length === 0 && published.length === 0 && writings.length === 0 && blocks.length === 0 && stations.length === 0) return null;
   const archive = {
-    writings, projects: projectsOf(look), stations: stationsDoc(stations, writings), blocks,
-    ...(stations.length < 2 ? {} : (() => { const o = stationOverlaps(stations).map(([a, b]) => [a.id, b.id] as const); return o.length === 0 ? {} : { stationOverlaps: o }; })())
+    writings, writingsTotal, projects: projectsOf(look, c), stations: stationsDoc(stations, writings), blocks, blocksTotal,
+    ...(stations.length < 2 ? {} : (() => { const o = stationOverlaps(stations).map(([a, b]) => [a.id, b.id] as const); return o.length === 0 ? {} : { stationOverlaps: o }; })()),
+    truncated: c.cut
   };
   const where = (p: Place): Json => {
     const at = positionOf(p, look);

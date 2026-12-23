@@ -90,6 +90,22 @@ internal static class WritingMcpChecks
         check(mango.Note.Contains("left (left out") && mango.Note.Contains("repeats"), "get_block_usage: the note explains the cells and repeats");
         check(AiMcpTools.BlockUsageOf([old], null, null, null, 0, 50) is { Total: 0 } none && none.Note.Contains("before building blocks"), "get_block_usage: an old snapshot says it has no blocks yet");
 
+        /* The public Scriptorium of a new snapshot carries empty archive lists — and its published copies as writings: never "ambiguous". */
+        var openNew = Part("Publiczne", """{ "sermons": [], "structures": [], "vocabulary": {}, "published": [{ "of": "text", "source": "d1", "title": "Dzień 1", "at": "2026-12-20T10:00:00Z" }], "writings": [{ "id": "pub1", "title": "Dzień 1" }], "projects": [], "stations": [], "blocks": [], "writingsTotal": 1, "blocksTotal": 0, "truncated": false }""");
+        check(AiMcpTools.BlockUsageOf([openNew, archive], null, null, null, 0, 50).Collection == "Archiwum" && AiMcpTools.WritingsOf([openNew, archive], null, null, null, null, null, null, null, 0, 50).Collection == "Archiwum",
+            "get_block_usage / get_writings: the Scriptorium with blocks and own writings is chosen; the public one with empty lists is no second candidate");
+        var plain = Part("Bez bloków", """{ "sermons": [], "structures": [], "vocabulary": {}, "published": [], "writings": [{ "id": "w1", "title": "Tekst" }], "blocks": [], "writingsTotal": 1, "blocksTotal": 0, "truncated": false }""");
+        check(AiMcpTools.BlockUsageOf([openNew, plain], null, null, null, 0, 50) is { Collection: "Bez bloków", Total: 0 }, "get_block_usage: when no Scriptorium has blocks, the own one answers (with none), not the public one");
+        check(AiMcpTools.BlockUsageOf([openNew], "Publiczne", null, null, 0, 50).Collection == "Publiczne", "get_block_usage: a named Scriptorium is taken as asked");
+
+        /* A cut archive says so. */
+        var cut = Part("Duże", """{ "sermons": [], "structures": [], "vocabulary": {}, "published": [], "writings": [{ "id": "w1", "title": "Tekst", "date": "2026-01-01" }], "writingsTotal": 4000, "blocks": [{ "id": "b9", "key": "duzy", "title": "Duży", "points": [], "usedIn": 150, "deliveries": 150, "uses": [{ "text": "w1", "date": "2026-01-01" }], "usesTotal": 150, "repeats": [] }], "blocksTotal": 700, "truncated": true }""");
+        var cutWritings = AiMcpTools.WritingsOf([cut], null, null, null, null, null, null, null, 0, 50);
+        var cutList = AiMcpTools.BlockUsageOf([cut], null, null, null, 0, 50);
+        var cutBlock = AiMcpTools.BlockUsageOf([cut], null, "duzy", null, 0, 50);
+        check(cutWritings.Note.Contains("1 of 4000 writings") && cutList.Note.Contains("1 of 700 building blocks") && cutBlock.Note.Contains("1 of the 150 uses")
+            && !all.Note.Contains("size budget") && !mango.Note.Contains("size budget"), "get_writings / get_block_usage: a snapshot cut to its budget says how much it holds; a whole one says nothing");
+
         /* get_sermons gains the archive's facts per sermon and stays as it was otherwise. */
         var sermons = AiMcpTools.SermonsOf([archive], null, null, null, null, 0, 50);
         var k20 = sermons.Sermons.OfType<JsonObject>().Single(s => Id(s) == "k20");

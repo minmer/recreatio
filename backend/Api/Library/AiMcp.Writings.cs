@@ -50,21 +50,46 @@ public sealed partial class AiMcpTools
         if (S(o, "updatedAt") is string updated && string.CompareOrdinal(updated, p.At) > 0) o["editedSincePublished"] = true;
     }
 
-    /// <summary>The one Scriptorium whose archive is asked for (by id or name; alone when only one holds anything).</summary>
-    private static (AiAccess.Snapshot Part, JsonObject Brief, List<(AiAccess.Snapshot Part, JsonObject Brief)> All) ArchiveOf(IReadOnlyList<AiAccess.Snapshot> parts, string? collection, Func<JsonObject, bool> holds, string what)
+    /// <summary>
+    /// The one Scriptorium whose archive is asked for: by id or name, else the one that holds it. <paramref name="tiers"/> go from
+    /// the strongest claim (e.g. non-empty <c>blocks</c>) to the weakest (an old snapshot with only sermons); the first tier any
+    /// Scriptorium meets decides, and within it the own Scriptoria come before the public one (the holder of <c>published</c>), so
+    /// the public Scriptorium in the same access — every new snapshot carries empty archive lists — never makes it ambiguous.
+    /// </summary>
+    private static (AiAccess.Snapshot Part, JsonObject Brief, List<(AiAccess.Snapshot Part, JsonObject Brief)> All) ArchiveOf(IReadOnlyList<AiAccess.Snapshot> parts, string? collection, string what, params Func<JsonObject, bool>[] tiers)
     {
         var all = parts.Select(p => (Part: p, Brief: SermonBriefOf(p))).Where(x => x.Brief is not null).Select(x => (x.Part, Brief: x.Brief!)).ToList();
-        var own = all.Where(x => holds(x.Brief)).ToList();
+        var pool = all.Where(x => tiers.Any(t => t(x.Brief))).ToList();
         if (!string.IsNullOrWhiteSpace(collection))
         {
             var wanted = collection.Trim();
-            own = own.Where(x => string.Equals(Ids.ToText(x.Part.LibraryId), wanted, StringComparison.OrdinalIgnoreCase) || AiAccess.Fold(x.Part.Name) == AiAccess.Fold(wanted)).ToList();
+            pool = pool.Where(x => string.Equals(Ids.ToText(x.Part.LibraryId), wanted, StringComparison.OrdinalIgnoreCase) || AiAccess.Fold(x.Part.Name) == AiAccess.Fold(wanted)).ToList();
         }
-        if (own.Count == 0)
+        if (pool.Count == 0)
             throw new McpException($"not_found: no shared Scriptorium here holds {what}. See list_collections; a snapshot is rebuilt right after an import and when the owner opens the Scriptorium in Recreatio.");
+        var own = pool;
+        foreach (var tier in tiers)
+        {
+            var meet = pool.Where(x => tier(x.Brief)).ToList();
+            if (meet.Count == 0) continue;
+            var notPublic = meet.Where(x => Arr(x.Brief, "published").Count == 0).ToList();
+            own = notPublic.Count > 0 ? notPublic : meet;
+            break;
+        }
         if (own.Count > 1)
             throw new McpException($"ambiguous: several Scriptoria hold {what} — give collection: {string.Join(", ", own.Select(x => $"„{x.Part.Name}” ({Ids.ToText(x.Part.LibraryId)})"))}.");
         return (own[0].Part, own[0].Brief, all);
+    }
+
+    /// <summary>The snapshot's own word on what it left out (a big archive is cut to a budget in the browser).</summary>
+    private static string CutNote(JsonObject doc, string list, string totalKey, string what)
+    {
+        var total = doc[totalKey] is JsonValue v && v.TryGetValue<int>(out var n) ? n : (int?)null;
+        var cutHere = total is int t && t > Arr(doc, list).Count;
+        if (!cutHere && !Flag(doc, "truncated")) return "";
+        return cutHere
+            ? $"The snapshot holds {Arr(doc, list).Count} of {total} {what} (cut to a size budget: the newest / most used first) — Total counts only those held; find the rest with search_entries. "
+            : "The snapshot cut some long lists (uses, deliveries, points, places) to a size budget — read the texts themselves with get_entry. ";
     }
 
     private static IEnumerable<string> Words(JsonObject o, string key) => Arr(o, key).Select(x => x is JsonValue v && v.TryGetValue<string>(out var s) ? s : null).OfType<string>();
@@ -106,7 +131,7 @@ public sealed partial class AiMcpTools
     /// <summary>Every writing of a Scriptorium, filtered — pure, so it can be checked.</summary>
     public static WritingsResult WritingsOf(IReadOnlyList<AiAccess.Snapshot> parts, string? collection, string? kind, string? project, string? strand, string? lang, string? origin, string? query, int offset, int limit)
     {
-        var (from, doc, all) = ArchiveOf(parts, collection, b => Arr(b, "writings").Count > 0 || Arr(b, "sermons").Count > 0, "writings");
+        var (from, doc, all) = ArchiveOf(parts, collection, "writings", b => Arr(b, "writings").Count > 0, b => Arr(b, "sermons").Count > 0);
         var (published, holders) = PublishedOf(all);
         var writings = WritingsIn(doc, out var old);
         var projects = Arr(doc, "projects").OfType<JsonObject>().ToList();
@@ -153,6 +178,7 @@ public sealed partial class AiMcpTools
             new JsonArray(Arr(doc, "stations").OfType<JsonObject>().Select(s => (JsonNode)Clone(s)).ToArray()), overlaps, kinds, holders > 0,
             (from.Current ? "" : "The snapshot is older than the Scriptorium — say so before relying on it. ") +
             (old ? "This snapshot is from before the whole archive (2026-12-23): only sermons are listed, without stations, strands or origin — ask the owner to open the Scriptorium in Recreatio so it is rebuilt. " : "") +
+            CutNote(doc, "writings", "writingsTotal", "writings") +
             "A writing without its own place shows the place of service (station) of its date with placeDerived = true — derived, never stored; to set it, send \"place\" on the text or delivery. " +
             "origin: own (left out), adapted (his reworking; source says of what) or quoted (someone else's text kept for reference — never published, never propose publishing it). " +
             "fiction + fictionNote: the line readers see („… jest postacią literacką”). strands: the {strand=key} headings of the body; projects[].strands names them. " +
@@ -164,10 +190,11 @@ public sealed partial class AiMcpTools
     /// <summary>The building blocks of a Scriptorium, or one with its uses — pure, so it can be checked.</summary>
     public static BlockUsageResult BlockUsageOf(IReadOnlyList<AiAccess.Snapshot> parts, string? collection, string? block, string? query, int offset, int limit)
     {
-        var (from, doc, _) = ArchiveOf(parts, collection, b => b["blocks"] is JsonArray || Arr(b, "writings").Count > 0 || Arr(b, "sermons").Count > 0, "building blocks");
+        var (from, doc, _) = ArchiveOf(parts, collection, "building blocks", b => Arr(b, "blocks").Count > 0, b => Arr(b, "writings").Count > 0 || Arr(b, "sermons").Count > 0);
         var blocks = Arr(doc, "blocks").OfType<JsonObject>().ToList();
         var head = (from.Current ? "" : "The snapshot is older than the Scriptorium — say so before relying on it. ") +
-            (doc["blocks"] is JsonArray ? "" : "This snapshot is from before building blocks (2026-12-23) — ask the owner to open the Scriptorium in Recreatio so it is rebuilt. ");
+            (doc["blocks"] is JsonArray ? "" : "This snapshot is from before building blocks (2026-12-23) — ask the owner to open the Scriptorium in Recreatio so it is rebuilt. ") +
+            CutNote(doc, "blocks", "blocksTotal", "building blocks");
         limit = Math.Clamp(limit, 1, 200);
 
         if (string.IsNullOrWhiteSpace(block))
@@ -206,8 +233,10 @@ public sealed partial class AiMcpTools
         foreach (var u in uses.Skip(offset).Take(limit)) shown.Add(u.DeepClone());
         chosen["uses"] = shown;
         int? more = offset + shown.Count < uses.Count ? offset + shown.Count : null;
+        var usesTotal = hits[0]["usesTotal"] is JsonValue ut && ut.TryGetValue<int>(out var nt) ? nt : uses.Count;
+        var usesCut = usesTotal > uses.Count ? $"The snapshot holds {uses.Count} of the {usesTotal} uses of this block (cut to a size budget; usedIn and deliveries on the block count all). " : "";
         return new(Ids.ToText(from.LibraryId), from.Name, from.MadeAt, from.Current, uses.Count, offset, more, [], chosen,
-            head + "uses: one row per sermon (text) that includes this block, the oldest first — point = its include point in that sermon (\"z2/z5\" when it comes through another block, through = that block), skip = block points it leaves out, order = its own order, inBlock = the user is itself a block, leftOut = the whole include is skipped by an outer use. " +
+            head + usesCut + "uses: one row per sermon (text) that includes this block, the oldest first — point = its include point in that sermon (\"z2/z5\" when it comes through another block, through = that block), skip = block points it leaves out, order = its own order, inBlock = the user is itself a block, leftOut = the whole include is skipped by an outer use. " +
             "deliveries[].points: one cell per block point (point = the id inside the block): state said | short | skipped (in that delivery) | left (left out by the sermon's plan) | open (taken, but no coverage recorded); at = the minute as written, from/to = the stretch in seconds of that delivery's recording (to missing = until the end), n = its place among the block's points in the spoken order; said = how many block points it said; whole = from the first to the end of the last spoken block point. points[].said (on the block) = how many deliveries said that point. " +
             "repeats: the app's repeat warning — text took the block and an earlier delivery (delivery, date, place) of another text (earlier) already said these points to the same listeners: why = place (same place, audiences fit), structure (the same retreat or series at another step) or audience (place unknown, same audience); within 12 months, inside one structure always; deliveries of one sermon and audience variants of one day are not repeats. derivations: texts the block grew from (basis) or into (derived). " +
             "To propose a new block from repeated passages, or to change what a sermon takes, write a „scriptorium” import (get_import_format scriptorium): the block as a text with \"use\": \"block\" and a plan, the sermon's point with include/skip/order. Read the block's or a sermon's full text with get_entry.");

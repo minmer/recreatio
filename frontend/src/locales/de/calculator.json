@@ -29,6 +29,8 @@
   },
   "foldKeys": "Tasten ausblenden",
   "showKeys": "Tasten",
+  "moreKeys": "Weitere Funktionstasten",
+  "prevKeys": "Die Funktionstasten davor",
   "angleSays": "Winkel in Grad (DEG) oder Bogenmaß (RAD) — tippen zum Wechseln",
   "deg": "DEG",
   "rad": "RAD",

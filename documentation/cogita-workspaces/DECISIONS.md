@@ -968,3 +968,42 @@ Measured in app-bench-frame-check at 390×844 and 360×740. The word of the slot
 ### WB-FRAME-26 — the bench runs the kits of its world
 
 The frame takes the kits it is given (`UseBenchOptions.kits`) and hands them to every run (`ToolContext.kits`, with the objects' own tools beside them, WB-FRAME-16); it never reads an original of the app itself. For a laboratory in a world the host gives `benchKitsOfWorld(…)` (worldKits.ts, package KITS): the world's copies, found by their lasting names; the originals only for a world without any bench kit. Making the objects from the world (`withBenchParts`) and mounting the bench per worksheet stay with package WORKSHEET. Proof: the fixture's `kit=world` — a world whose copy of `bench-text` writes `same` anew (other words, only the touched word, a sentence after it) — runs the world's `same`: one word marked, where the original marks every "the".
+
+### WB-KITS-25 — The dialog tries the toolbox's `each` entries as the tray makes them
+`tryTools` (bench/kitTrials.ts) takes the entries of every `each` node from the frame's own tray model (`allTools`/`eachTool`, bench/ui/trayModel.ts) and runs each with its bound value, as `useBench` does: a group's at the places its kind takes, a link kind between two places, a layer on the bench, a stock item first with nothing touched (where the step lands on its own object), then at that object's places; at most 12 entries of one kind, every try undone. A scene's name card needs a blank callout and a thing lying in the box of a free scene needs a point, and no object names either through `find("1")`, so their tries say they could not be laid (NEEDS SCENE) — the bench does not build scene addresses itself.
+
+### WB-RUIN-8 — A laboratory goes through the towers' placement, once every tower stands
+`rgPlace.placeTowers` takes `labs` (needs, uses, `at`): the towers choose their sites exactly as without laboratories, then each laboratory, in prerequisite order on its region's axis after its needs, takes the free site nearest the mean of its needs (uses pull half, `at` four times) — where the region is full there, the point nearest that wish with the most room — and the same springs, settle and final rounds keep NEAR_D to its needs, FAR_D to every other body.
+
+### WB-RUIN-9 — The towers keep their places as far as they can
+A laboratory takes 80 % of every push between it and a tower, its springs pull only itself and it never takes a site a tower would take; a world without laboratories is placed bit for bit as before (the four pinned worlds without their lab: identical fingerprints), with them a few towers move a little (map check: at most 19 of 250, most not at all).
+
+### WB-RUIN-10 — A laboratory's region: the top region of most of its needs, there the deepest of most
+Ties: the key at the top, the most advanced need inside; no needs: the same by what it uses; neither: the region nearest Start; `at` wins. The view's `homeRegionOf` counts the same towers for a laboratory (`at`, else its needs on the map, else its uses), so opening it focuses the region it stands in.
+
+### WB-RUIN-11 — Its field is a tower's field
+`rgFields` appends the laboratories after the towers (`firstLab`) with their needs: chain 1 + the longest of theirs, below = all of theirs, at `standUnits` on the towers' staircase with the towers' own scale (`belowMax` over towers only), so no tower's field changes; the house's pad (`LAB.flat` 55) lies flat.
+
+### WB-RUIN-12 — Roads from what it needs, overgrown until conquered
+Roads `lab:<lab>:<tower>` are routed by the classic track router from every needed tower to the laboratory (a fixed node `~lab:<id>` of the geometry); drawn inside the focused region, dotted and faded (3D: a dotted ribbon) while that tower is not conquered, never at the island level.
+
+### WB-RUIN-13 — One size, a tower's size
+`m3Model.LAB = { half: 54, flat: 55, top: 1.5 }` for every laboratory (`M3Lab.big`/`hub` replaced by `named`): walls 60.5 against a tower's width 56, the finished house's top 80 against the median new learner's tower at work height 87.6 (ridge 62 within the middle half); the house is taller (wall 0.6, roof 0.46) and its plot (`PLOT`, 82 × 65) lies inside the pad; the 2D mark has a tower's radius.
+
+### WB-RUIN-14 — Drawn like the towers at every level
+A laboratory is drawn at every level (faded outside the focus), tapped where towers are (not at the island, inside the focused region) and named inside the focused deepest region; its field counts as held from stage 10, before as new.
+
+### WB-RUIN-15 — `hub.things` no longer seats a laboratory
+A laboratory listed in a region's `hub.things` stands like a tower all the same; the hub keeps stories, lessons and its intro (guide `weltkarte-AI.md` §11.2 says so; an import-check warning is left to the import check's owner).
+
+### WB-RUIN-16 — Its plot keeps out of a hub's clearing as far as a tower's disc
+Its centre keeps a tower's radius more (`LAB_CLEAR` = PLACE_R) out of a hub's clearing than a tower's centre, so the house never stands against the hub's wall (seen on the pictures, fixed).
+
+### WB-RUIN-17 — Pinned checks re-taken only after entry-by-entry comparison
+`app-wm-map-check` placement fingerprints and `app-wm-station-base.json` (s86 and s600 only) were re-taken: only the laboratory's anchor, hub slot, roads, field, ruin pieces, the trees around it and tower positions differ (heights, discs and conquest unchanged); chemia and gospels identical.
+
+### WB-PROGRAM-13 — A program drives the scene lying beside it on the same bench
+A program with neither a scene nor a table of its own takes, through `beside(others)` (called by `useBench` whenever the objects change), the first object whose `driven()` is not null — or the one its spec names in `drive` — and from then on its targets are that scene's parts (`parts()`), its fresh run starts from a plain copy of the scene as the learner built it (`drawing()`, also across the worker's border) and runs again when the program or the scene changes, and its playback is shown on the scene through `show(values)` — drawn in the scene's own view, never the learner's work (no undo, not in its snapshot, given back by `show(null)` before any change of the learner).
+
+### WB-0-9 — The ground under a laboratory is the map's grass (owner, 2026-12-23)
+The owner wrote: "I'm not sure about the ground. Maybe it would be better to make it transparent. So that the grass is visible." No opaque plate under a laboratory at any stage; the stones and the building stand on the map's own grass, the foundation is only the building's footprint.

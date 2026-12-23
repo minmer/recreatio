@@ -165,7 +165,7 @@ export function readThingLook(one: Record<string, unknown>): ThingLook | null {
 export function readZoom(v: unknown): ZoomSpec | null {
   if (!isObject(v)) return null;
   const middle = Math.max(1, Math.min(20, finite(v.middle) ?? 1.6));
-  return { middle, near: Math.max(middle, Math.min(40, finite(v.near) ?? middle * 2)), words: Math.max(0.1, Math.min(1, finite(v.words) ?? 1)) };
+  return { middle, near: Math.max(middle, Math.min(40, finite(v.near) ?? middle * 2)), words: Math.max(0.03, Math.min(1, finite(v.words) ?? 1)) };
 }
 
 export function readWays(v: unknown): WaySpec[] {
@@ -179,7 +179,7 @@ export function readWays(v: unknown): WaySpec[] {
     seen.add(id);
     return [{
       id, name: said(w.name, 80), points, labels: map(w.labels, 80, LOOK_LIMITS.label), says: map(w.says, 80, LOOK_LIMITS.say),
-      faded: ids(w.faded), half: ids(w.half), on: w.on === true, zoom: Math.max(1, Math.min(12, finite(w.zoom) ?? 3.2))
+      faded: ids(w.faded), half: ids(w.half), on: w.on === true, zoom: Math.max(1, Math.min(40, finite(w.zoom) ?? 3.2))
     }];
   });
 }

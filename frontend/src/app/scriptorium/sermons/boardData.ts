@@ -69,9 +69,18 @@ export const notesOf = (data: EntryData | undefined): ImproveNote[] => itemsOf(d
   };
 });
 
-const byId = (before: readonly Record<string, unknown>[], incoming: readonly Record<string, unknown>[]): Record<string, unknown>[] => {
-  const ids = new Set(incoming.map((x) => str(x, 'id')).filter((id) => id !== ''));
-  return [...before.filter((x) => !ids.has(str(x, 'id'))), ...incoming];
+/** What names an item that came without an id (the same rule as the import's `mergeObjectField`). */
+const PLAIN: Readonly<Record<string, readonly string[]>> = { groups: ['title'], links: ['from', 'to', 'kind'], ways: ['name'] };
+
+const byId = (key: string, before: readonly Record<string, unknown>[], incoming: readonly Record<string, unknown>[]): Record<string, unknown>[] => {
+  const plain = PLAIN[key] ?? [];
+  const named = incoming.map((x) => {
+    if (str(x, 'id') !== '') return x;
+    const twin = before.find((b) => plain.length > 0 && plain.every((k) => str(b, k) === str(x, k)));
+    return twin === undefined ? x : { ...x, id: str(twin, 'id') };
+  });
+  const ids = new Set(named.map((x) => str(x, 'id')).filter((id) => id !== ''));
+  return [...before.filter((x) => !ids.has(str(x, 'id'))), ...named];
 };
 
 /**
@@ -84,7 +93,7 @@ export function mergeBoard(before: unknown, incoming: unknown): Record<string, u
   const out: Record<string, unknown> = { ...before };
   for (const [key, value] of Object.entries(incoming)) {
     if (value === null) { delete out[key]; continue; }
-    if ((key === 'groups' || key === 'links' || key === 'ways') && Array.isArray(value)) out[key] = byId(itemsOf(before, key), itemsOf(incoming, key));
+    if ((key === 'groups' || key === 'links' || key === 'ways') && Array.isArray(value)) out[key] = byId(key, itemsOf(before, key), itemsOf(incoming, key));
     else if (key === 'pins' && isObj(value)) out[key] = { ...(isObj(before.pins) ? before.pins : {}), ...value };
     else out[key] = value;
   }

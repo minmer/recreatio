@@ -120,9 +120,10 @@ try {
   eq(links.map((l) => [scene.pointOf[l.a], scene.pointOf[l.b], l.kind]), [
     ['z8', 'z1', 'returns'], ['z3a', 'z1', 'returns'], ['z4', 'z5', 'answers'], ['z5', 'z4a', 'illustrates'], ['z7', 'z8', 'leads'], ['z9', 'z3', 'returns']
   ], 'the six links of their kinds');
-  const ins = things.filter((t) => t.kind === 'in');
-  eq(ins.length, 5 + 17, 'every group hangs on the core, every point on its group (unseen)');
-  const groupOfPoint = (p) => scene.pointOf[ins.find((l) => l.a === scene.thingOf[p]).b];
+  eq(things.filter((t) => t.kind === 'in').length, 0, 'no unseen connections (they would eat the world’s limit)');
+  eq(things.filter((t) => t.data?.home !== undefined).length, 5 + 17, 'every group stands beside the core, every point beside its group (data.home)');
+  eq(byId(scene).get(scene.groups[0]).data.home, scene.thingOf.core, 'a group’s home is the core');
+  const groupOfPoint = (p) => scene.pointOf[byId(scene).get(scene.thingOf[p]).data.home];
   eq(['z1', 'z3a', 'z4a', 'z7a', 'z11'].map(groupOfPoint), ['g1', 'g2', 'g3', 'g4', 'g5'], 'points lie on their groups');
   const z4 = byId(scene).get(scene.thingOf.z4);
   eq([z4.levels.far, z4.levels.middle, z4.levels.near, z4.sub], ['', 'Ozeasz', 'Miłości chcę, nie ofiary', 'Oz 6,6'], 'a quotation: icon far, short words, the words near, its reference under it');
@@ -194,8 +195,13 @@ try {
   eq(scene.doc.world.allow.drag, false, 'readers may not');
 
   /* the notes „Do poprawki” as things beside their points */
-  const noted = BS.sermonScene(text, store, { notes: 'open', deliveries: [d1100, d1230] });
-  eq(thingsOf(noted).filter((t) => t.kind === 'note' || t.kind === 'unsaid').length, 7, 'seven open notes as things');
+  const noteThings = (sc) => thingsOf(sc).filter((t) => t.kind === 'note' || t.kind === 'unsaid');
+  eq(noteThings(BS.sermonScene(text, store, { notes: 'all' })).length, 0, 'a reader sees no private note');
+  const noted = BS.sermonScene(text, store, { notes: 'open', deliveries: [d1100, d1230], author: true });
+  eq(noteThings(noted).length, 7, 'the author: seven open notes as things');
+  const oneOpen = { ...text, data: { ...text.data, improve: text.data.improve.map((n, i) => (i === 0 ? { ...n, public: 'yes' } : n)) } };
+  eq(noteThings(BS.sermonScene(oneOpen, store, { notes: 'all' })).map((t) => t.data.note), [text.data.improve[0].id], 'a reader sees the public note only');
+  eq(byId(noted).get(noted.thingOf[`note:${text.data.improve[0].id}`]).data.home, noted.thingOf[text.data.improve[0].point], 'a note stands beside its point');
   eq(thingsOf(noted).find((t) => t.data?.note === 'i3').kind, 'unsaid', 'the note „unsaid” is a ghost');
   const notedProblems = sceneProblems(noted.doc);
   eq(notedProblems, [], `the scene check finds nothing with notes:\n  ${show(notedProblems)}`);
@@ -224,9 +230,45 @@ try {
   eq(X.sceneRefOfText(JSON.stringify({ scene: { structure: '@roraty-2026' } }))?.kind, 'structure', 'a reference in a drawing’s text');
   eq(X.sceneRefOfText('{"size":[10,10]}'), null, 'a drawing is no reference');
   const viaRef = X.sceneOfRef(ref, store);
-  ok(viaRef !== null && thingsOf(viaRef).some((t) => t.kind === 'note'), 'the reference makes the board (with its notes)');
+  ok(viaRef !== null && thingsOf(viaRef).some((t) => t.kind === 'core'), 'the reference makes the board');
+  eq(noteThings(viaRef), [], 'a reference never shows private notes');
   eq(X.sceneOfRef({ ...ref, ref: '@nope' }, store), null, 'a reference to nothing gives nothing');
   eq(X.sceneOfRef({ ...ref, ref: text.id }, store)?.identity, viaRef.identity, 'by id as by key');
+
+  /* == big plans: the world's limit (120 things, connections included) ======================================================= */
+  for (const n of [60, 100]) {
+    const ids = Array.from({ length: n }, (_, i) => `p${i + 1}`);
+    const big = { ...text, data: {
+      ...text.data, body: '', improve: [],
+      plan: ids.map((id, i) => ({ id, text: `Punkt numer ${i + 1} tej próby`, short: `Punkt ${i + 1}` })),
+      board: { core: 'Rdzeń próby', groups: Array.from({ length: 6 }, (_, g) => ({ id: `g${g + 1}`, title: `Grupa ${g + 1}`, points: ids.filter((_, i) => i % 6 === g) })),
+        links: ids.slice(1).filter((_, i) => i % 3 === 0).map((id, i) => ({ id: `l${i}`, from: id, to: ids[0], kind: 'leads' })),
+        ways: [{ id: 'all', name: 'Wszystko', points: [...ids].reverse() }] }
+    } };
+    const sc = BS.sermonScene(big, store, { deliveries: [] });
+    const all = thingsOf(sc);
+    const cards = all.filter((t) => t.a === undefined);
+    const lk = all.filter((t) => t.a !== undefined);
+    ok(all.length <= 120, `${n} points: within the world's limit (${all.length})`);
+    eq(cards.filter((t) => t.kind === 'thought').length, n, `${n} points: every point is a card`);
+    eq(sc.drawing.live.world.things.length, all.length, `${n} points: the world reads every thing`);
+    ok(lk.every((l) => cards.some((c) => c.id === l.a) && cards.some((c) => c.id === l.b)), `${n} points: no connection to a card that is not there`);
+    eq(lk.length, Math.min(big.data.board.links.length, 120 - cards.length), `${n} points: the connections fill what is left`);
+    for (const w of sc.ways) {
+      const drawn = sc.doc.world.ways.find((x) => x.id === w.id);
+      eq(drawn.points.length, w.points.length, `${n} points: way ${w.id} has as many stations drawn as for the host`);
+      eq(drawn.points, w.points.map((p) => sc.thingOf[p]), `${n} points: way ${w.id} step for step`);
+    }
+    eq(sc.ways.map((w) => [w.id, w.points.length]), [['plan', n], ['own_all', n]], `${n} points: plan and own way through all`);
+    const bigProblems = sceneProblems(sc.doc);
+    eq(bigProblems, [], `${n} points: the scene check finds nothing (words ${sc.doc.world.zoom.words}):\n  ${show(bigProblems)}`);
+    const prog = new X.Program(sc.drawing.live, {});
+    prog.world.scene.frame({ x: 0, y: 0, w: sc.drawing.w, h: sc.drawing.h }, sc.drawing.w / 330);
+    prog.settle();
+    const c = prog.world.get(sc.thingOf.core).env;
+    ok(Math.abs(c.x - sc.drawing.w / 2) < 1 && Math.abs(c.y - sc.drawing.h / 2) < 1, `${n} points: the core still stands in the middle`);
+    if (verbose) console.log(`  ${n} points: ${cards.length} cards, ${lk.length} connections, words ${sc.doc.world.zoom.words}; problems: ${sceneProblems(sc.doc).map((p) => p.code).join(', ') || 'none'}`);
+  }
 
   /* == the C56 templates ================================================================================================== */
   const drogaStore = await imported('droga.json');

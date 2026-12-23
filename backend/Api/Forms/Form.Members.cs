@@ -94,12 +94,17 @@ public static partial class Form
     /// Ob die Rollen <c>{roles}</c> den Platz <c>s</c> öffnen können — als SQL.
     /// Wer sich selbst angemeldet hat, liegt unter dem Annahmeschlüssel seines
     /// Bereichs (die Amtsrolle); wen das Amt ausgestellt hat, unter dessen Epoche.
+    ///
+    /// <para>
+    /// 2026-12-23 (Phase 0, S1/P0.3): nach den UMSCHLÄGEN, die der Platz wirklich hat,
+    /// nicht nach seiner Herkunft — unter der Annahme öffnet ihn, wer einen ihrer
+    /// Umschläge hält (den ersten oder einen zweiten, 0148); unter dem Bereich nur noch,
+    /// wer ihn führt (admin): den Umschlag bekommt sonst niemand mehr (<c>Seat.ForCaller</c>).
+    /// </para>
     /// </summary>
     internal static string OpensSeat(string roles) => $"""
-        ((s.origin = N'self' AND EXISTS (SELECT 1 FROM app.intake i WHERE i.area_id = s.area_id AND i.sealed_for_role_id IN ({roles})))
-         OR (s.origin <> N'self' AND EXISTS (SELECT 1 FROM app.certificate ce
-               WHERE ce.scope_kind = N'area' AND ce.scope_id = s.area_id AND ce.revoked_at IS NULL AND ce.expires_at > @now
-                 AND ce.capability IN (N'read', N'write', N'admin') AND ce.subject_role_id IN ({roles}))))
+        ((s.seat_key_for_intake IS NOT NULL AND {Seat.HoldsIntakeOfSeat(roles)})
+         OR (s.seat_key_for_area IS NOT NULL AND {Seat.AdminOfSeat(roles)}))
         """;
 
     /// <summary>Eine Zeile von <c>access_role</c> (Alias <c>ar</c>), deren Platz (<c>s</c>) lebt und deren Einsendung (falls über ein Formular) auch.</summary>
@@ -173,7 +178,9 @@ public static partial class Form
         {
             var names = string.Join(", ", mine.Select((_, i) => $"@m{i}"));
             await using var cmd = new SqlCommand($"""
-                SELECT TOP {MaxKeysAtOnce} s.id, s.area_id, s.epoch, s.origin, s.seat_key_for_intake, s.seat_key_for_area,
+                SELECT TOP {MaxKeysAtOnce} s.id, s.area_id, s.epoch, s.origin, s.seat_key_for_intake,
+                       /* 2026-12-23 (S1) — der Umschlag unter dem Bereich nur für wer ihn führt. */
+                       CASE WHEN {Seat.AdminOfSeat(names)} THEN s.seat_key_for_area END,
                        s.name_sealed, s.name_epoch
                 FROM app.access_role ar JOIN app.access s ON s.id = ar.access_id
                 WHERE ar.role_id = @role AND ar.key_sealed IS NULL

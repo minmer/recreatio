@@ -100,11 +100,11 @@ import { setGraphicsChoice, useGraphicsChoice } from './wmGraphics';
 import { homeRepeatBelow } from './WorldPanels';
 import { motionLevel, useMotion } from '../../ui/motion';
 import { InFullFrame } from '../../ui/stage/inStage';
-import type { PlaceKind } from '../../ui/stage/placeTypes';
+import type { PlaceHost, PlaceKind } from '../../ui/stage/placeTypes';
 import { TRAVEL_MS, worldTrail, WORLD_WORDS, type WorldFocus, type WorldThing } from '../../ui/stage/stageModel';
 import { labApproach } from '../../ui/stage/stageSettings';
 import { leaveEntry, toggleBrowserFull } from '../../ui/stage/stageStore';
-import { StageDock, useBoxSize, useRegisterPlaces, useStagePlace, type PlaceOpener } from '../../ui/stage/usePlace';
+import { PlaceHostScope, stageDetour, stageEnter, StageDock, useBoxSize, useRegisterPlaces, useStagePlace, useStageTrail, type PlaceOpener } from '../../ui/stage/usePlace';
 import { CalcDockSlot } from '../calc/calcHost';
 import { episodesOf } from '../episode/episodeLib';
 import { readClassSession, readWorksheet } from '../layers/layers';
@@ -800,6 +800,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const [defence, setDefence] = useState<Defence | null>(null);
   const legTimers = useRef<number[]>([]);
   const legSkip = useRef<(() => void) | null>(null);
+  /* 2026-12-23 (STORY) — a laboratory left with a result (`PlaceResult.built`): its new stage, played on the map when it is back. */
+  const builtNow = useRef<{ readonly lab: string; readonly from: number; readonly to: number } | null>(null);
 
   useEffect(() => { if (running !== null) setSheet(null); }, [running]);
   useEffect(() => {
@@ -1170,13 +1172,21 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     window.addEventListener('pointerdown', tap, true);
     return () => window.removeEventListener('pointerdown', tap, true);
   }, []);
-  /* The story's place closed: no leg goes on (she waits at her last place); the next story starts afresh. */
+  /*
+    The story's place closed: no leg goes on (she waits at her last place); the next story starts afresh. Did her story end at a
+    laboratory ("Now you." — the author's words in its last scene), the laboratory's own panel stands open where she waits: going
+    closer is entering it (its stage address, `lab:<id>`), as from anywhere on the map.
+  */
   useEffect(() => {
     if (running?.kind === 'episode') return;
+    const last = her.current?.at ?? null;
     clearLeg();
     setWalking(false);
     her.current = null;
-    if (running === null) openFrom.current = null;
+    if (running === null) {
+      openFrom.current = null;
+      if (last?.kind === 'lab') mapRef.current?.open('lab', last.id);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nur beim Wechsel dessen, was läuft
   }, [running]);
   /* The defence: the next tower after the colour came back at the last one (a tap goes on at once); ‹ or Zakończ ends it. */
@@ -1363,7 +1373,12 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     the rubble is cleared away and the scaffold goes up in front of them (MapStage builds stage after stage).
   */
   const labShown = useRef<ReadonlyMap<string, number> | null>(null);
-  if (labStages !== null && (labShown.current === null || (mapShown && !playHeld && detour === null))) labShown.current = labStages.stages;
+  if (labStages !== null && (labShown.current === null || (mapShown && !playHeld && detour === null))) {
+    /* What the bench said it built counts at once, even before the learner's stored lines say so (the stage only ever rises). */
+    const b = builtNow.current;
+    labShown.current = b === null || (labStages.stages.get(b.lab) ?? 0) >= b.to ? labStages.stages : new Map([...labStages.stages, [b.lab, b.to] as const]);
+    if (mapShown) builtNow.current = null;
+  }
   const labStagesOnMap = labStages === null ? null : labShown.current;
   useEffect(() => {
     if (learner === null || labStages === null || Object.keys(labStages.write).length === 0) return;
@@ -1475,6 +1490,22 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     if (target !== null && mapNode.parentNode !== target) target.appendChild(mapNode);
   });
   useLayoutEffect(() => () => { mapNode?.remove(); }, [mapNode]);
+  /*
+    2026-12-23 (STORY; the seam with WORKSHEET) — THE HOST OF A PLACE OF THE WORLD (`usePlaceHost()` inside it): the size of its
+    container, the stage's trail, and leaving with a result — a laboratory that was built on (`built`) plays its new stage where it
+    stands as soon as the map is back (the camera stays where it stood).
+  */
+  const runSize = useBoxSize(runEntry?.body ?? null);
+  const detourSize = useBoxSize(detourEntry?.body ?? null);
+  const stageTrailNow = useStageTrail();
+  const hostOf = (size: PlaceHost['size'], out: () => void): PlaceHost => ({
+    size, mode: 'stage', motion, trail: stageTrailNow,
+    enter: (address, from) => { stageEnter(address, from); },
+    leave: (result) => { if (result?.built !== undefined) builtNow.current = result.built; out(); },
+    detour: (address) => { stageDetour(address); }
+  });
+  const runHost = useMemo(() => hostOf(runSize, () => runOut.current()), [runSize, motion, stageTrailNow]); // eslint-disable-line react-hooks/exhaustive-deps
+  const detourHost = useMemo(() => hostOf(detourSize, () => { if (detourEntry !== null) leaveEntry(detourEntry.key); }), [detourSize, motion, stageTrailNow, detourEntry]); // eslint-disable-line react-hooks/exhaustive-deps
   const host = (body: ReactNode) => (
     <div ref={hostRef} className={`cg-ls cg-wm-host${loadLayer !== null ? ' is-loading' : ''}${loadStrip !== null ? ' is-behind-load' : ''}${compact ? ' is-compact' : ''}${full !== null ? ` is-full is-${full}${learner !== null && rewards !== null ? ' has-bar' : ''}` : ''}${mm.hostClass === '' ? '' : ` ${mm.hostClass}`}`} {...mm.hostData} data-world-full-mode={full ?? ''} data-world-view={viewKey} data-world-places={world.places.size} data-world-lines={lines.lines.size} data-world-paths={pathMode}
       data-world-island={rgData?.island.hash ?? ''} data-world-levels={eff.levels} data-world-nav={nav?.target ?? ''} data-world-gate={gateOpen ? 'open' : 'closed'} data-world-due={dueAll.count}>
@@ -1678,13 +1709,13 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     <InFullFrame.Provider value>
       <div ref={runViewRef} className="cg-wm-runplace cg-wm-fullview is-page is-run" data-full-view="run">
         {loadStrip}
-        <div className="cg-wm-runzoom">{runNode}</div>
+        <PlaceHostScope host={runHost}><div className="cg-wm-runzoom">{runNode}</div></PlaceHostScope>
       </div>
     </InFullFrame.Provider>, runEntry.body) : null;
   const detourPlace: ReactNode = detour !== null && detourEntry?.body != null ? createPortal(
     <InFullFrame.Provider value>
       <div className="cg-wm-runplace cg-wm-fullview is-page is-run" data-full-view="detour" data-world-detour={detour.kind}>
-        <Suspense fallback={null}>{placeNode(detour, () => { if (detourEntry !== null) leaveEntry(detourEntry.key); }, false)}</Suspense>
+        <PlaceHostScope host={detourHost}><Suspense fallback={null}>{placeNode(detour, () => { if (detourEntry !== null) leaveEntry(detourEntry.key); }, false)}</Suspense></PlaceHostScope>
       </div>
     </InFullFrame.Provider>, detourEntry.body) : null;
   return (

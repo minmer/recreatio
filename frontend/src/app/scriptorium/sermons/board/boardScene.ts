@@ -9,7 +9,7 @@
  *             an island and the points under it lie on it)
  *   points    on the second ring, by their kind (thought, quote, example, question, application, block); far away an icon, at
  *             the middle level their `short` words, near the whole point; a quotation's reference („Oz 6,6") as the second line
- *   links     `board.links` by their kind (returns, leads, contrasts, answers, illustrates); `in` holds the rings together, unseen
+ *   links     `board.links` by their kind (returns, leads, contrasts, answers, illustrates); every card names its home (`data.home`: group, point, core) — the rings, without connections
  *   ways      the plan, each delivery in spoken order (its minutes at the stations; what it left out faded, what it said briefly
  *             at half strength), the article (order of the `{point=…}` markers in the body), own ways (`board.ways`)
  *   pins      `board.pins`, and over them the host's own (`opts.pins`, not saved yet) — by point id, group id or `core`
@@ -38,6 +38,7 @@ import { plainText } from '../../../library/libraryMarkup';
 import { drawingOf, type Drawing } from '../../../pages/motion/drawing';
 import { layoutScene, type LayoutEdge, type LayoutNode } from '../../../pages/motion/scene/layout';
 import sermonKit from '../../../pages/motion/scene/kits/sermon.json';
+import { LIVE_LIMITS } from '../../../pages/motion/liveModel';
 import { timeText } from '../../sermon';
 import { allNodes, type WorkModel, type WorkNode } from '../../work/workModel';
 import { flatPlan, type FlatPoint } from '../blocks';
@@ -54,7 +55,7 @@ export interface BoardSceneOpts {
   readonly author?: boolean;
   /** Pins not saved yet, over `board.pins` — by point id, group id or `core`. */
   readonly pins?: Readonly<Record<string, { readonly x: number; readonly y: number }>> | null;
-  /** The notes „Do poprawki" as things beside their points: none (default), only open ones, all. */
+  /** The notes „Do poprawki" as things beside their points: none (default), only open ones, all — of those only the public ones unless `author`. */
   readonly notes?: 'none' | 'open' | 'all';
   /** Its deliveries (default: `sermonDeliveries(text, look)`, in that order). */
   readonly deliveries?: readonly LibEntry[];
@@ -100,7 +101,8 @@ export interface BoardScene {
 const ID = /^[\p{L}_][\p{L}\p{N}_-]{0,31}$/u;
 const KINDS_OF_POINT: ReadonlySet<string> = new Set(['thought', 'quote', 'example', 'question', 'application', 'block']);
 const LINK_KINDS: ReadonlySet<string> = new Set(['returns', 'leads', 'contrasts', 'answers', 'illustrates']);
-const LIMIT = { things: 118, text: 120, level: 400, sub: 60, label: 40, say: 300, ways: 12 } as const;
+/* things: the world's own limit (cards and connections together, the backdrop too) */
+const LIMIT = { things: LIVE_LIMITS.things, text: 120, level: 400, sub: 60, label: 40, say: 300, ways: 12 } as const;
 
 /** Ids of a scene from any words: unique, at most 32 characters, starting with a letter or `_`. */
 function idMaker(): (want: string, prefix: string) => string {
@@ -181,7 +183,10 @@ function fitScale(items: readonly Item[], size: readonly [number, number]): { re
     if (it.data?.role === 'centre') node.role = 'centre';
     return node;
   });
+  const ids = new Set(els.map((it) => it.id));
   const edges: LayoutEdge[] = items.filter((it) => it.a !== undefined && it.b !== undefined).map((it) => ({ id: it.id, a: it.a!, b: it.b! }));
+  /* `data.home`: the unseen connection to what a thing stands beside (as `run.ts` places it) */
+  for (const it of els) { const home = it.data?.home; if (home !== undefined && home !== it.id && ids.has(home)) edges.push({ id: `~home:${it.id}`, a: home, b: it.id }); }
   const gap = fs * 0.7;
   const box = { x: 0, y: 0, w: W, h: H };
   const laid = layoutScene({ kind: 'radial', box, gap }, nodes, edges);
@@ -194,7 +199,7 @@ function fitScale(items: readonly Item[], size: readonly [number, number]): { re
     ey = Math.max(ey, Math.abs(p.y - H / 2) + (n.h ?? 0) / 2);
   }
   const pad = 16 * (W / 330);
-  const words = Math.max(0.1, Math.min(1, (W / 2 - pad) / ex, (H / 2 - pad) / ey));
+  const words = Math.max(0.03, Math.min(1, (W / 2 - pad) / ex, (H / 2 - pad) / ey));
   return { words: Math.floor(words * 1000) / 1000, gap: gap * words };
 }
 
@@ -208,10 +213,29 @@ const zoomFor = (words: number) => {
   return { middle: Math.round(middle * 100) / 100, near: Math.round(near * 100) / 100, words };
 };
 
+/** Every card with a home gets it as `data.home` (in place). */
+function homed(items: Item[], homes: ReadonlyMap<string, string>): void {
+  for (let i = 0; i < items.length; i += 1) {
+    const it = items[i]!;
+    const home = homes.get(it.id);
+    if (home !== undefined && it.a === undefined) items[i] = { ...it, data: { ...(it.data ?? {}), home } };
+  }
+}
+
 /** The built board as a drawing. */
 function sceneOf(b: Built, on: readonly string[]): BoardScene {
-  const { words, gap } = fitScale(b.items, b.size);
-  const things = b.items.slice(0, LIMIT.things).map((it) => {
+  /*
+   * The world holds at most LIMIT.things things, connections included: first the cards (core, groups, points, notes — in that
+   * order), then the connections between cards that are kept. A thing stands beside its home through `data.home`, which costs nothing.
+   */
+  const backdrop = b.background != null && b.background.src.trim() !== '';
+  const room = LIMIT.things - (backdrop ? 1 : 0);
+  const cards = b.items.filter((it) => it.a === undefined).slice(0, room);
+  const cardIds = new Set(cards.map((it) => it.id));
+  const links = b.items.filter((it) => it.a !== undefined && cardIds.has(it.a) && cardIds.has(it.b ?? '')).slice(0, room - cards.length);
+  const chosen = [...cards, ...links];
+  const { words, gap } = fitScale(chosen, b.size);
+  const things = chosen.map((it) => {
     const one: Record<string, unknown> = { id: it.id, kind: it.kind, text: cut(it.text, LIMIT.text) };
     if (it.a !== undefined) { one.a = it.a; one.b = it.b; }
     if (it.levels !== undefined) one.levels = it.levels;
@@ -220,16 +244,19 @@ function sceneOf(b: Built, on: readonly string[]): BoardScene {
     if (it.pin !== undefined) { one.x = Math.round(it.pin.x * 10) / 10; one.y = Math.round(it.pin.y * 10) / 10; }
     return one;
   });
-  if (b.background != null && b.background.src.trim() !== '') {
-    things.unshift({ id: '_backdrop', kind: 'picture', text: '', src: b.background.src.trim(), background: true, opacity: Math.max(0, Math.min(1, b.background.opacity ?? 0.18)) });
+  if (backdrop) {
+    things.unshift({ id: '_backdrop', kind: 'picture', text: '', src: b.background!.src.trim(), background: true, opacity: Math.max(0, Math.min(1, b.background!.opacity ?? 0.18)) });
   }
   const kept = new Set(things.map((x) => String(x.id)));
   const zoom = zoomFor(words);
   /* a way played stops near enough to read the whole point */
-  const wayZoom = Math.round(Math.min(12, Math.max(3, zoom.near * 1.1)) * 100) / 100;
-  const ways = b.ways.slice(0, LIMIT.ways).map((w): Record<string, unknown> => ({
-    ...w.spec, zoom: wayZoom, points: (w.spec.points as string[]).filter((id) => kept.has(id)), on: on.includes(w.way.id)
-  })).filter((w) => (w.points as string[]).length > 0);
+  const wayZoom = Math.round(Math.min(40, Math.max(3, zoom.near * 1.1)) * 100) / 100;
+  /* a way's stations: only kept things — the host's way (point ids) and the drawn one (thing ids) stay the same length, step for step */
+  const keptPoint = (p: string): boolean => kept.has(b.thingOf[p] ?? '');
+  const hostWays = b.ways.slice(0, LIMIT.ways).map((w) => ({ ...w.way, points: w.way.points.filter(keptPoint) })).filter((w) => w.points.length > 0);
+  const ways = hostWays.map((w): Record<string, unknown> => ({
+    ...b.ways.find((x) => x.way.id === w.id)!.spec, zoom: wayZoom, points: w.points.map((p) => b.thingOf[p]!), on: on.includes(w.id)
+  }));
   const doc: Record<string, unknown> = {
     size: [b.size[0], b.size[1]],
     alt: b.alt,
@@ -247,14 +274,13 @@ function sceneOf(b: Built, on: readonly string[]): BoardScene {
   const thingOf: Record<string, string> = {};
   const pointOf: Record<string, string> = {};
   for (const [point, id] of Object.entries(b.thingOf)) if (kept.has(id)) { thingOf[point] = id; pointOf[id] = point; }
-  const wayIds = new Set(ways.map((w) => String(w.id)));
   return {
     doc,
     drawing: drawingOf(doc),
     identity: `board:${hashOf(JSON.stringify(doc))}`,
     thingOf,
     pointOf,
-    ways: b.ways.map((w) => w.way).filter((w) => wayIds.has(w.id)),
+    ways: hostWays,
     groups: b.items.filter((it) => it.kind === 'group' && kept.has(it.id)).map((it) => it.id)
   };
 }
@@ -342,6 +368,8 @@ export function sermonScene(text: LibEntry, look: Lookup, opts: BoardSceneOpts =
   if (opts.notes === 'open' || opts.notes === 'all') {
     for (const n of notesOf(text.data)) {
       if (opts.notes === 'open' && n.state !== 'open') continue;
+      /* a note is private unless it is public: only the author sees the others */
+      if (opts.author !== true && !n.public) continue;
       const id = make(`note_${n.id}`, 'note_');
       thingOf[`note:${n.id}`] = id;
       const words = plain(n.text);
@@ -357,11 +385,14 @@ export function sermonScene(text: LibEntry, look: Lookup, opts: BoardSceneOpts =
     if (a === undefined || b === undefined || a === b) continue;
     items.push({ id: make(`lk_${l.id}`, 'lk_'), kind: LINK_KINDS.has(l.kind) ? l.kind : 'leads', text: '', a, b, data: { link: cut(l.id, 120) } });
   }
-  for (const g of groupItems) items.push({ id: make(`in_${g.id}`, 'in_'), kind: 'in', text: '', a: g.id, b: core });
+  /* where each card stands: groups beside the core, points beside their group, notes beside their point (`data.home`) */
+  const homeOf = new Map<string, string>();
+  for (const g of groupItems) homeOf.set(g.id, core);
   for (const [key, home] of groupOf) {
     const id = thingOf[key];
-    if (id !== undefined && id !== home) items.push({ id: make(`in_${id}`, 'in_'), kind: 'in', text: '', a: id, b: home });
+    if (id !== undefined && id !== home) homeOf.set(id, home);
   }
+  homed(items, homeOf);
   /* the ways */
   const ways: Built['ways'] = [];
   const planIds = points.map((p) => thingOf[p.id]).filter((x): x is string => x !== undefined);
@@ -435,14 +466,14 @@ export function structureScene(model: WorkModel, look: Lookup, opts: StructureSc
     const own = n.text === null ? undefined : look.get(n.text);
     return (n.title.trim() || (own === undefined ? '' : str(own.data, 'title').trim()) || n.id);
   };
-  const links: Item[] = [];
+  const homes = new Map<string, string>();
   const order: string[] = [];
   for (const top of model.roots) {
     const g = make(`grp_${top.id}`, 'grp_');
     thingOf[top.id] = g;
     const words = cut(wordsOf(top), LIMIT.level);
     items.push({ id: g, kind: 'group', text: cut(words, LIMIT.text), levels: { far: words, middle: words, near: words }, data: { node: cut(top.id, 120) }, ...(pins[top.id] === undefined ? {} : { pin: pins[top.id] }) });
-    links.push({ id: make(`in_${g}`, 'in_'), kind: 'in', text: '', a: g, b: core });
+    homes.set(g, core);
     if (top.text !== null) order.push(g);
     const below = allNodes({ ...model, roots: top.children });
     for (const n of below) {
@@ -459,11 +490,11 @@ export function structureScene(model: WorkModel, look: Lookup, opts: StructureSc
         data: { node: cut(n.id, 120), ...(n.text === null ? {} : { text: cut(n.text, 120) }) },
         ...(pins[n.id] === undefined ? {} : { pin: pins[n.id] })
       });
-      links.push({ id: make(`in_${id}`, 'in_'), kind: 'in', text: '', a: id, b: g });
+      homes.set(id, g);
       if (n.text !== null) order.push(id);
     }
   }
-  items.push(...links);
+  homed(items, homes);
   const pointOf = Object.fromEntries(Object.entries(thingOf).map(([k, v]) => [v, k]));
   const ways: Built['ways'] = order.length < 2 ? [] : [{
     spec: { id: 'order', name: t('sceneBoard.way.order'), points: order, zoom: 3 },

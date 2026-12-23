@@ -253,7 +253,9 @@ export function NextView({ tt, ctx, rules, just, onGo, onMap, onEnd, onPrepare, 
       const cx = lr.left + lr.width / 2 - wr.left;
       b0.style.visibility = cx < 0 || cx > wr.width ? 'hidden' : 'visible';
       /* Dieselbe Zeile wie „Zakończ“ (rechts) und „≡“ (links): die Knöpfe weichen ihnen aus. */
-      const bar = w.parentElement?.querySelector<HTMLElement>('.cg-wm-stripbar');
+      /* 2026-12-23 (STORY, C6-4) — on a narrow map the bar stands in its own row (regions.css): then nothing to give way to. */
+      const found = w.parentElement?.querySelector<HTMLElement>('.cg-wm-stripbar') ?? null;
+      const bar = found !== null && getComputedStyle(found).position === 'absolute' ? found : null;
       const rightGap = bar === null || bar === undefined ? 0 : [...bar.children].filter((c) => !(c as HTMLElement).classList.contains('cg-wm-stripmore')).reduce((n, c) => n + (c as HTMLElement).offsetWidth + 8, 0);
       const leftGap = (bar?.querySelector<HTMLElement>('.cg-wm-stripmore')?.offsetWidth ?? 0) + 8;
       const half = b0.offsetWidth / 2;

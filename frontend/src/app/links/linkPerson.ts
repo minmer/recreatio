@@ -10,7 +10,8 @@
  *
  * <code>
  *   Platzschlüssel ──► unter dem Link des Platzes      (dieser Browser)
- *                  ──► unter dem Schlüssel des Bereichs (die Kanzlei)
+ *                  ──► unter der Annahme des Bereichs   (die Kanzlei; 2026-12-23, Phase 0 — wo es eine gibt)
+ *                  ──► unter dem Schlüssel des Bereichs (die Kanzlei; ohne Annahme, und für einen Dienst von vorher)
  *   Linkrolle      ──► unter dem Platzschlüssel         (der Platz liest, was der Link liest)
  * </code>
  *
@@ -19,7 +20,8 @@
  * und keine zweite angelegt (`personFor`).
  */
 
-import { KEY_SIZE, seal, sha256, toBase64Url } from '../core/crypto';
+import { fromBase64Url, KEY_SIZE, seal, sha256, toBase64Url, wrapKey } from '../core/crypto';
+import { loadPublicIntake } from '../forms/intake';
 import { newId } from '../core/ids';
 import { heldLinkKeys, heldProofs, linkSecrets } from './linkAccess';
 import { heldLinks } from './linkKeep';
@@ -154,6 +156,14 @@ export async function createLinkPerson(
   const seatKey = crypto.getRandomValues(new Uint8Array(KEY_SIZE));
   const label = seatAad(seatId);
 
+  /*
+   * 2026-12-23 — Phase 0, P0.3 Schritt 2: für die Kanzlei unter der ANNAHME des Bereichs (öffentliche Hälfte, ohne
+   * Konto zu holen) — den Epochenschlüssel hält jeder Leser (S1). Der Umschlag unter dem Bereich geht weiter mit: ein
+   * Dienst von vorher braucht ihn; der neue verwirft ihn, sobald der unter der Annahme taugt (`Seat.LinkSeatEnvelopes`).
+   * Ohne Annahme bleibt es beim Bereich, bis eine Leitung sie anlegt („Klucze miejsc").
+   */
+  const intakePublic = await loadPublicIntake(chat.areaId).then((i) => fromBase64Url(i.publicKey), () => null);
+
   const done = await call<{ seatId: string; areaId: string; via: string }>('/links/person', {
     method: 'POST',
     credentials: 'omit',
@@ -165,6 +175,7 @@ export async function createLinkPerson(
       tokenSha256: toBase64Url(await sha256(own.token)),
       seatKeySealed: toBase64Url(await seal(linkKey, label, seatKey)),
       seatKeyForArea: toBase64Url(await seal(areaKey, label, seatKey)),
+      seatKeyForIntake: intakePublic === null ? null : toBase64Url(await wrapKey(intakePublic, label, seatKey)),
       linkSealed: await sealLink(seatId, seatKey, own),
       roleKeySealed: role === undefined ? null : toBase64Url(await seal(seatKey, seatRoleAad(seatId, role.roleId), role.roleKey)),
       /* 0097 — der Name, versiegelt: für die anderen (Bereichsschlüssel) und für ihn selbst (Platzschlüssel). */

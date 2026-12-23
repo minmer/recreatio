@@ -20,7 +20,7 @@
 
 import { myEpochKeys } from '../areas/area';
 import { aad, Field, fromBase64Url, open, seal, toBase64Url } from '../core/crypto';
-import { loadIntake, openIntakeKey } from '../forms/intake';
+import { openIntakePrivate } from '../forms/intake';
 import type { Ring } from '../core/keys';
 import type { LinkArea } from '../links/linkAccess';
 import { rememberSeatAreaKeys, walkBundle, type RoleBundle } from './roleBundle';
@@ -32,8 +32,9 @@ export interface WaitingSeat {
   readonly seatId: string;
   readonly areaId: string;
   readonly epoch: number;
-  readonly origin: 'self' | 'office';
+  readonly origin: 'self' | 'office' | 'link';
   readonly seatKeyForIntake: string | null;
+  /** 2026-12-23 (S1) — nur für wer den Bereich des Platzes führt; sonst `null`. */
   readonly seatKeyForArea: string | null;
   /** 0097 — geöffnet von `loadFormMembers` (versiegelt unter dem Schlüssel seines Bereichs). */
   readonly recipientName: string | null;
@@ -129,12 +130,13 @@ export type SeatEnvelope = Pick<WaitingSeat, 'seatId' | 'areaId' | 'epoch' | 'or
  * nur EINMAL holen. `null`: dieser Bund öffnet den Platz nicht.
  */
 export function seatOpener(ring: Ring): (seat: SeatEnvelope) => Promise<Uint8Array | null> {
-  const intakes = new Map<string, Promise<Uint8Array | undefined>>();
+  const intakes = new Map<string, Promise<Uint8Array | null>>();
   const epochs = new Map<string, Promise<Map<number, Uint8Array>>>();
+  /* 2026-12-23 (Phase 0, B5) — der eigene Umschlag der Annahme oder ein zweiter für eine Rolle dieses Bundes. */
   const intakeOf = (areaId: string) => {
     let found = intakes.get(areaId);
     if (found === undefined) {
-      found = loadIntake(areaId).then((one) => openIntakeKey(one, ring)).catch(() => undefined);
+      found = openIntakePrivate(areaId, ring).catch(() => null);
       intakes.set(areaId, found);
     }
     return found;
@@ -147,9 +149,10 @@ export function seatOpener(ring: Ring): (seat: SeatEnvelope) => Promise<Uint8Arr
     }
     return found;
   };
-  return async (seat) => seat.origin === 'self'
-    ? officeSeatKey(seat, new Uint8Array(32), await intakeOf(seat.areaId))
-    : officeSeatKey(seat, (await epochsOf(seat.areaId)).get(seat.epoch) ?? new Uint8Array(32));
+  /* 2026-12-23 (P0.3 Schritt 5) — nach den Umschlägen der Zeile: die Annahme zuerst, der Bereich danach (`officeSeatKey`). */
+  return async (seat) => officeSeatKey(seat,
+    seat.seatKeyForArea === null ? null : (await epochsOf(seat.areaId)).get(seat.epoch) ?? null,
+    seat.seatKeyForIntake === null ? null : await intakeOf(seat.areaId));
 }
 
 /**

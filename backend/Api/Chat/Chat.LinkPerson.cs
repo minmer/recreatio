@@ -25,6 +25,11 @@ namespace Api;
 /// des Bereichs (für die Kanzlei) — und den Schlüssel der Linkrolle unter dem
 /// Platzschlüssel.
 /// </para>
+///
+/// <para>
+/// <b>2026-12-23 (Phase 0, P0.3):</b> für die Kanzlei unter der ANNAHME des Bereichs,
+/// wo es eine gibt — den Epochenschlüssel hält jeder Leser (S1). Siehe <c>Seat.Keys.cs</c>.
+/// </para>
 /// </summary>
 public static partial class Chat
 {
@@ -53,7 +58,9 @@ public static partial class Chat
     public sealed record LinkPersonRequest(
         string? Proof, string? AreaId, int Epoch, string? SeatId, string? TokenSha256, string? SeatKeySealed,
         string? SeatKeyForArea, string? LinkSealed, string? RoleKeySealed,
-        string? UnderPath = null, string? NameSealed = null, int? NameEpoch = null, string? OwnNameSealed = null);
+        string? UnderPath = null, string? NameSealed = null, int? NameEpoch = null, string? OwnNameSealed = null,
+        /* 2026-12-23 — Phase 0, P0.3: der Platzschlüssel unter der öffentlichen Hälfte der Annahme (RSA-OAEP, wie bei der Selbstanmeldung). */
+        string? SeatKeyForIntake = null);
 
     public sealed record SeatNameRequest(string? OwnNameSealed, string? NameSealed = null, int? NameEpoch = null);
 
@@ -253,8 +260,22 @@ public static partial class Chat
         if (!Base64Url.TryDecode(body.Proof ?? string.Empty, out var proof) || proof.Length != 32
             || !Guid.TryParse(body.AreaId, out var areaId) || !Guid.TryParse(body.SeatId, out var seatId) || body.Epoch < 1
             || !Base64Url.TryDecode(body.TokenSha256 ?? string.Empty, out var tokenHash) || tokenHash.Length != 32
-            || !Base64Url.TryDecode(body.SeatKeySealed ?? string.Empty, out var forLink) || forLink.Length is 0 or > 4096
-            || !Base64Url.TryDecode(body.SeatKeyForArea ?? string.Empty, out var forArea) || forArea.Length is 0 or > 4096)
+            || !Base64Url.TryDecode(body.SeatKeySealed ?? string.Empty, out var forLink) || forLink.Length is 0 or > 4096)
+        {
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelne dane osoby.");
+            return;
+        }
+
+        /*
+         * 2026-12-23 — Phase 0, P0.3 Schritt 2: der Platzschlüssel unter der ANNAHME des Bereichs (`SeatKeyForIntake`),
+         * nicht mehr unter seinem Epochenschlüssel — den hält jeder Leser (S1). Ein Browser von vorher schickt nur den
+         * Umschlag unter dem Bereich; der gilt weiter. Welcher bleibt, sagt `Seat.LinkSeatEnvelopes`.
+         */
+        var forArea = string.IsNullOrWhiteSpace(body.SeatKeyForArea) ? null : Seat.Envelope(body.SeatKeyForArea);
+        var forIntake = string.IsNullOrWhiteSpace(body.SeatKeyForIntake) ? null : Seat.Envelope(body.SeatKeyForIntake);
+        if ((forArea is null && !string.IsNullOrWhiteSpace(body.SeatKeyForArea))
+            || (forIntake is null && !string.IsNullOrWhiteSpace(body.SeatKeyForIntake))
+            || (forArea is null && forIntake is null))
         {
             await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelne dane osoby.");
             return;
@@ -311,6 +332,15 @@ public static partial class Chat
             return;
         }
 
+        var envelopes = Seat.LinkSeatEnvelopes(forArea, forIntake,
+            forIntake is not null && await Intake.PublicKeyAsync(connection, areaId, ctx.RequestAborted) is not null);
+        if (envelopes is null)
+        {
+            /* Nur ein Umschlag unter einer Annahme, die es nicht (mehr) gibt — den öffnete niemand. */
+            await Fail(ctx, StatusCodes.Status409Conflict, "Ten obszar nie ma klucza przyjmowania — odśwież stronę i spróbuj jeszcze raz.");
+            return;
+        }
+
         var now = DateTimeOffset.UtcNow;
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
@@ -319,9 +349,9 @@ public static partial class Chat
             await using (var insert = new SqlCommand("""
                 INSERT INTO app.access
                     (id, area_id, token_sha256, seat_key_sealed, epoch, name_sealed, name_epoch, own_name_sealed,
-                     origin, created_by_role_id, created_at, seat_key_for_area, link_sealed, invitation_id)
+                     origin, created_by_role_id, created_at, seat_key_for_area, seat_key_for_intake, link_sealed, invitation_id)
                 VALUES (@id, @area, @token, @forLink, @epoch, @named, @namedEpoch, @ownName,
-                        N'link', @role, @now, @forArea, @linkSealed, @link);
+                        N'link', @role, @now, @forArea, @forIntake, @linkSealed, @link);
 
                 INSERT INTO app.access_role (access_id, role_id, module_id, key_sealed, granted_at, sealed_at, sealed_by_role_id)
                 VALUES (@id, @role, NULL, @roleKey, @now,
@@ -339,7 +369,8 @@ public static partial class Chat
                 insert.Parameters.AddBlob("@ownName", ownName);
                 insert.Parameters.AddWithValue("@role", link.RoleId);
                 insert.Parameters.AddWithValue("@now", now);
-                insert.Parameters.AddBlob("@forArea", forArea);
+                insert.Parameters.AddBlob("@forArea", envelopes.Value.ForArea);
+                insert.Parameters.AddBlob("@forIntake", envelopes.Value.ForIntake);
                 insert.Parameters.AddBlob("@linkSealed", linkSealed);
                 insert.Parameters.AddWithValue("@link", link.InvitationId);
                 insert.Parameters.AddBlob("@roleKey", roleKey);

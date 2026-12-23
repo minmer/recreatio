@@ -458,7 +458,8 @@
       "spans": "Richtige Bereiche",
       "scope": "Kontext",
       "owner": "Besitzer (Episode, Arbeitsblatt, Stunde)",
-      "sigFigs": "Gültige Ziffern"
+      "sigFigs": "Gültige Ziffern",
+      "calculator": "Rechner"
     },
     "says": {
       "prompt": "Text der Frage; bei „Wahr oder falsch“ — die Aussage, bei einer Karteikarte — ihre Vorderseite, bei einer Lücke — der Text mit der Lücke [[Wort]] (mehrere Lücken: jede einzeln). Formeln: $…$ im Satz, $$…$$ abgesetzt",
@@ -523,7 +524,8 @@
       "spans": "Die Bereiche, die als gefunden zählen, z. B. \"12-15; 30-31\" (Art span)",
       "scope": "Wo die Frage gestellt wird: base (Vorgabe) — überall, wie jede bisherige Frage; narrative, worksheet oder class — nur in der Episode, dem Arbeitsblatt oder der Unterrichtsstunde unter „Besitzer“. Eine gebundene Frage zählt für ihre Gruppe wie jede andere Fassung, aber Wiederholungen, Eroberung, Einstufung und Stichproben stellen sie nie; ihre Gruppe braucht mindestens eine Frage der Basis.",
       "owner": "Die Episode, das Arbeitsblatt oder die Unterrichtsstunde, die diese Frage stellt (ihre Kennung; im JSON ihr @name) — nötig, wenn der Kontext nicht base ist, und von der passenden Art.",
-      "sigFigs": "Wie viele gültige Ziffern die Antwort haben darf, [min, max], z. B. [2, 4] (number); leer: nicht geprüft"
+      "sigFigs": "Wie viele gültige Ziffern die Antwort haben darf, [min, max], z. B. [2, 4] (number); leer: nicht geprüft",
+      "calculator": "Der Rechner neben der Antwort: true (die Tasten des Labors oder der Baza), false (keiner), ein Tastensatz (\"basic\", \"school\", \"science\") oder { \"keys\", \"also\", \"constants\" }; leer: da, wenn eine Zahl gefragt ist"
     },
     "inverse": {
       "about": "Fragen",

@@ -63,6 +63,13 @@ public static partial class Area
             return;
         }
 
+        var refs = body.Results!.Select(r => Guid.Parse(r.RefId!)).Distinct().ToArray();
+        if (!await RefsOfAreaAsync(connection, id, body.Kind!, refs, ctx.RequestAborted))
+        {
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Porównanie dotyczy tylko tego obszaru.");
+            return;
+        }
+
         Guid? by = mine.Where(r => r.IsPersonal).Select(r => (Guid?)r.Id).FirstOrDefault();
         var now = DateTimeOffset.UtcNow;
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
@@ -84,6 +91,22 @@ public static partial class Area
         }
         await tx.CommitAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(await MoveStateAsync(connection, id, body.Kind!, ctx.RequestAborted));
+    }
+
+    /// <summary>
+    /// Ob jede Zeile zu DIESEM Bereich gehört — ein Vergleich wird nur für den Bereich festgehalten, den man führt:
+    /// <c>seat</c> = ein Platz (<c>app.access</c>) dieses Bereichs; <c>intake</c> und <c>community-root</c> = der
+    /// Bereich selbst (eine Annahme und eine Wurzel je Bereich). Die Skripte in <c>Sql/diagnostics/</c> verlassen sich darauf.
+    /// </summary>
+    internal static async Task<bool> RefsOfAreaAsync(SqlConnection connection, Guid areaId, string kind, Guid[] refs, CancellationToken ct)
+    {
+        if (kind != "seat") return refs.All(r => r == areaId);
+        var names = refs.Select((_, i) => "@r" + i).ToArray();
+        await using var cmd = new SqlCommand(
+            $"SELECT COUNT(*) FROM app.access WHERE area_id = @area AND id IN ({string.Join(", ", names)});", connection);
+        cmd.Parameters.AddWithValue("@area", areaId);
+        for (var i = 0; i < refs.Length; i++) cmd.Parameters.AddWithValue(names[i], refs[i]);
+        return (int)(await cmd.ExecuteScalarAsync(ct))! == refs.Length;
     }
 
     private static async Task MoveCheckStateAsync(HttpContext ctx, Db db, Guid id, string? kind)

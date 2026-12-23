@@ -28,12 +28,14 @@
  * every delivery of the text, the text's improvement notes (`point`, `after`). The board keeps the head on the island:
  * groups, links, pins and ways that named `z5` still name `z5` (the island now), the others take `z5/X`; points that are
  * now inside the island leave their groups. Article paragraphs marked `{point=z5}` stay on `z5`, others become `{point=z5/X}`.
- * The block records where it came from: `parallels: [{ ref: <text>, relation: "derived" }]`.
+ * The block records where it came from: `parallels: [{ ref: <text>, relation: "derived" }]`. Refused on a text other texts
+ * include (their coverage `y4/t3` and skips would shift); the editor saves block, text and deliveries in one save
+ * (`makeBlockSaves`). Another block for an include gets a new include id (`changeInclude`): old coverage shows as unknown.
  */
 
 import { tIn } from '../../core/i18n';
 import { AUDIENCES, itemsOf, str, tagsOf, type EntryData, type LibEntry, type Lookup } from '../../library/libraryKinds';
-import { coverageOf, deliveriesOf, planOf, type CoverageItem, type PlanPoint } from '../sermon';
+import { coverageOf, deliveriesOf, planOf, pointData, type CoverageItem, type PlanPoint } from '../sermon';
 import { flatPlan, includeCycle, isBlock, joinId, PATH_SEP, type FlatPoint } from './blocks';
 import { placeAudience, placesOf, sermonDeliveries, stepOf, type SermonLook } from './sermonModel';
 import { whereOf, type Station } from './stations';
@@ -382,7 +384,13 @@ export function repeatsFor(text: LibEntry, listeners: Listeners, look: UsageLook
 
 /* -- Make a block from this ---------------------------------------------------------------------------------------------- */
 
-export type MakeBlockError = 'empty' | 'notContiguous';
+/** `used`: the text is itself included by other texts — moving its points would shift their coverage and skips (refused). */
+export type MakeBlockError = 'empty' | 'notContiguous' | 'used';
+
+/** The texts whose plan includes this text directly (an include may still be written as `@key`). */
+export function includersOfText(textId: string, look: Lookup & { all(): readonly LibEntry[] }): LibEntry[] {
+  return look.all().filter((e) => e.kind === 'text' && e.id !== textId && planOf(e.data).some((p) => p.include !== undefined && (p.include === textId || resolveText(look, p.include)?.id === textId)));
+}
 
 export interface MadeBlock {
   /** The new block's data (save it with `blockId`). */
@@ -431,10 +439,12 @@ function moveBodyMarks(body: string, move: (id: string) => string): string {
  * „MAKE A BLOCK FROM THIS" (see the file's head for the ids). `text.data` is the text as it stands in the editor; `blockId` the
  * id the new block will be saved with; `look` finds the text's deliveries.
  */
-export function makeBlock(text: LibEntry, pick: readonly string[], blockId: string, look: Lookup, options: { readonly title?: string } = {}): MadeBlock | MakeBlockError {
+export function makeBlock(text: LibEntry, pick: readonly string[], blockId: string, look: Lookup & { all(): readonly LibEntry[] }, options: { readonly title?: string } = {}): MadeBlock | MakeBlockError {
   const plan = planOf(text.data, { keepEmpty: true });
   const run = pickRun(plan, pick);
   if (typeof run === 'string') return run;
+  /* a block other texts include: their coverage (`y4/t3`) and skips would point at the wrong points — refused */
+  if (includersOfText(text.id, look).length > 0) return 'used';
   const taken = plan.slice(run.from, run.to + 1);
   const base = Math.min(...taken.map((p) => p.depth));
   const head = taken[0]!;
@@ -447,14 +457,11 @@ export function makeBlock(text: LibEntry, pick: readonly string[], blockId: stri
   const title = (options.title ?? '').trim() || head.text.replace(/\s+/g, ' ').trim().slice(0, 120);
   const block: EntryData = {
     title, use: 'block',
-    plan: taken.map((p) => ({ ...p, depth: Math.max(0, p.depth - base) as 0 | 1 | 2 })).map((p) => Object.fromEntries(Object.entries({
-      id: p.id, text: p.text, ...(p.depth === 0 ? {} : { depth: p.depth }), ...(p.kind === 'thought' ? {} : { kind: p.kind }), ...(p.short === undefined ? {} : { short: p.short }),
-      ...(p.include === undefined ? {} : { include: p.include, ...(p.skip?.length ? { skip: [...p.skip] } : {}), ...(p.order?.length ? { order: [...p.order] } : {}) })
-    }))),
+    plan: taken.map((p) => pointData({ ...p, depth: Math.max(0, p.depth - base) as 0 | 1 | 2 })),
     parallels: [{ id: 'r1', ref: text.id, relation: 'derived' }]
   };
 
-  const textPatch: Record<string, unknown> = { plan: nextPlan };
+  const textPatch: Record<string, unknown> = { plan: nextPlan.map(pointData) };
   /* the board: the head stays on the island; points now inside it leave their groups */
   const raw = text.data.board;
   if (raw !== null && typeof raw === 'object' && !Array.isArray(raw)) {
@@ -513,6 +520,18 @@ export function makeBlock(text: LibEntry, pick: readonly string[], blockId: stri
   return { block, plan: nextPlan, include, moved, textPatch, deliveries };
 }
 
+/**
+ * What „make a block" saves, in ONE save: the new block, the text with its new plan (not only the editor's draft — the deliveries
+ * already name `z5/X`, so the text must say the same at the same moment), and the moved deliveries.
+ */
+export function makeBlockSaves(text: LibEntry, made: MadeBlock, blockId: string): { readonly id: string; readonly kind: string; readonly data: EntryData }[] {
+  return [
+    { id: blockId, kind: 'text', data: made.block },
+    { id: text.id, kind: text.kind, data: { ...text.data, ...made.textPatch } },
+    ...made.deliveries.map((d) => ({ id: d.id, kind: 'delivery', data: d.data }))
+  ];
+}
+
 /* -- Use a block --------------------------------------------------------------------------------------------------------- */
 
 /** „Use a block": an include point after the point at `after` and the points below it (or at the end), at that point's depth. */
@@ -521,6 +540,26 @@ export function insertInclude(plan: readonly PlanPoint[], after: number, blockId
   const depth = after < 0 || after >= plan.length ? 0 : plan[after]!.depth;
   const point: PlanPoint = { id, text: '', depth, kind: 'thought', note: '', include: blockId, skip: [], order: [] };
   return [...plan.slice(0, at), point, ...plan.slice(at)];
+}
+
+/**
+ * Another block for an include point: the point gets a NEW id, so coverage written for the old block (`z5/t1`) does not count
+ * for the new block's `t1` — those rows show as unknown points in the delivery until removed.
+ */
+export function changeInclude(plan: readonly PlanPoint[], id: string, blockId: string, freshId: string): PlanPoint[] {
+  return plan.map((p) => (p.id === id ? { ...p, id: freshId, include: blockId, skip: [], order: [] } : p));
+}
+
+/**
+ * A delivery's coverage against the opened plan of its texts: the rows to mark (include points are headings, not rows; a point the
+ * plan leaves out only when it has coverage) and the coverage items naming no row — an include point's own id included, so it is
+ * shown (and kept) as unknown instead of being dropped by the next write.
+ */
+export function coverageLayout(points: readonly FlatPoint[], coverage: readonly CoverageItem[]): { rows: FlatPoint[]; orphans: CoverageItem[] } {
+  const named = new Set(coverage.map((c) => c.point));
+  const rows = points.filter((p) => p.kind !== 'block' && (!p.skipped || named.has(p.id)));
+  const known = new Set(points.filter((p) => p.kind !== 'block').map((p) => p.id));
+  return { rows, orphans: coverage.filter((c) => !known.has(c.point)) };
 }
 
 /** Would this text, with this plan, include itself (directly or through blocks)? The chain of texts, or `null`. */

@@ -54,6 +54,7 @@
       "ref": "@gen/q/predkosc", "kinds": ["question"],
       "data": {
         "form": "number",
+        "calculator": true,
         "prompt": "Samochód przejechał {s} m w czasie {t} s. Jaka była jego średnia prędkość?",
         "params": [{ "name": "s", "random": [20, 500], "step": 10 }, { "name": "t", "random": [2, 60] }],
         "let": [{ "name": "v", "value": "s / t" }],
@@ -116,6 +117,7 @@
       "ref": "@gen/q/rownanie", "kinds": ["question"],
       "data": {
         "form": "number",
+        "calculator": false,
         "prompt": "Rozwiąż równanie: ${a}x {b < 0 ? '-' : '+'} {abs(b)} = {c}$",
         "params": [{ "name": "x", "random": [-9, 9] }, { "name": "a", "random": [2, 9] }, { "name": "b", "random": [-20, 20] }],
         "let": [{ "name": "c", "value": "a * x + b" }],
@@ -129,6 +131,7 @@
       "ref": "@gen/q/logarytm", "kinds": ["question"],
       "data": {
         "form": "number",
+        "calculator": false,
         "prompt": "Oblicz $\\log_{{b}} {p}$.",
         "params": [{ "name": "b", "values": [2, 3, 5, 10] }, { "name": "k", "random": [2, 5] }],
         "let": [{ "name": "p", "value": "b ^ k" }],

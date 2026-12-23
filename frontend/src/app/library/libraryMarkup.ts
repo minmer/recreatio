@@ -319,8 +319,14 @@ export function markdownNotesAcross(texts: readonly string[]): string[] {
 /* -- 2026-12-23: attributes and omitted passages ------------------------------------------------------------------------ */
 
 const ATTR_PAIR = /([\p{L}\w-]+)=(?:"([^"]*)"|([^\s{}"]+))/gu;
-const ATTRS_AT_END = /\s*\{((?:[\p{L}\w-]+=(?:"[^"]*"|[^\s{}"]+)\s*)+)\}\s*$/u;
-const ATTRS_AT_START = /^\{((?:[\p{L}\w-]+=(?:"[^"]*"|[^\s{}"]+)\s*)+)\}\s*/u;
+/*
+  Only the known marks are attributes — `strand` on a heading, `point` (and `strand`) before a paragraph — with clean values (a
+  quoted text, or letters, digits, `_` and `-`). Anything else in braces stays words: `{x=1, y=2} jest rozwiązaniem` in a question.
+*/
+const MARK_PAIR = '(?:point|strand)=(?:"[^"\\n]*"|[\\p{L}\\p{N}_-]+)';
+const MARK_LIST = `${MARK_PAIR}(?:\\s+${MARK_PAIR})*`;
+const ATTRS_AT_END = new RegExp(`\\s*\\{\\s*(${MARK_LIST})\\s*\\}\\s*$`, 'u');
+const ATTRS_AT_START = new RegExp(`^\\{\\s*(${MARK_LIST})\\s*\\}\\s*`, 'u');
 
 /** `strand=slowa-mszy point="z3"` → { strand: 'slowa-mszy', point: 'z3' }. */
 export function markupAttrs(body: string): Record<string, string> {

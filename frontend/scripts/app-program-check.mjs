@@ -104,7 +104,7 @@ export const LAMPS = {
     kinds: [{
       name: 'lamp', label: 'Lampa', box: [44, 44], can: { edit: ['on'] },
       props: [{ name: 'on', label: 'świeci', value: 0, min: 0, max: 1, step: 1 }],
-      shapes: [{ type: 'circle', x: '=x', y: '=y', r: 18, fill: "=on > 0 ? 'warn' : 'muted/25'", stroke: 'ink', width: 2 }]
+      shapes: [{ type: 'circle', x: '=x', y: '=y', r: 18, fill: "=on > 0 ? 'gold' : 'muted/25'", stroke: 'ink', width: 2 }]
     }],
     things: [{ id: 'red', kind: 'lamp', text: 'Lampa czerwona', x: 80, y: 70 }, { id: 'green', kind: 'lamp', text: 'Lampa zielona', x: 240, y: 70 }]
   }

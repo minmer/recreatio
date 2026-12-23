@@ -158,8 +158,7 @@ without them draws as before. Read in `scene/sceneLook.ts`, drawn in `draw.ts`/`
 **A kind's look** (`kinds[].look`, scene kinds): `shape` `card|pill|note|ghost|quote|island|core|story`, `tone`
 `plain|accent|info|ok|warn|danger|muted`, `icon` (one sign, drawn big where a card has no words), `em` `[w, h]` (the size in
 text heights), `words` (its text size against the usual), `appear` `far|middle|near` (drawn only from that level on). For
-connections: `line` `solid|dashed|dotted`, `quiet: true` (thin, pale), `hidden: true` (kept for the layout, never drawn — a radial
-board keeps its rings through hidden `in` links). The connection's kit `icon` stands in a disc in its middle (not at `far`).
+connections: `line` `solid|dashed|dotted`, `quiet: true` (thin, pale), `hidden: true` (kept for the layout, never drawn). The connection's kit `icon` stands in a disc in its middle (not at `far`).
 
 **Pictures:** a kind with `"picture": { "fit": "cover"|"contain", "opacity": 0.25 }` draws an image thing; the thing gives `src`
 (as an image of a drawing: `/…`, `https://…`, `page-image:…`, `blob:` or an image data URL; anything else draws nothing), and may override `fit`/`opacity`. `"background": true`
@@ -167,7 +166,8 @@ on such a thing makes it the faded background of the whole scene (out of the lay
 
 **Thing keys:** `levels: { far, middle, near }` — its words at each zoom level (`""` = no words there, the icon stands instead; a
 missing `near` falls back to `middle`, any other missing level to `text`); `sub` — a small second line (hidden at `far`); `appear` — as on the
-kind, for this thing; `tone` — one of the tones above.
+kind, for this thing; `tone` — one of the tones above. `data.home`: the id of the thing it stands beside — the layout treats it as an unseen
+connection (the rings of a radial board) without spending one of the world's things.
 
 **Zoom levels:** `world.zoom: { "middle": 1.6, "near": 3.2, "words": 0.5 }`. `words` makes all words of the scene smaller at the whole
 view (a scene made to be zoomed into). `middle`/`near` are the zoom from which that level shows, counted **as on a screen where the
@@ -193,13 +193,15 @@ unlocked scene with `allow.drag` — the host stores the place as the thing's `x
 
 **The kit `sermon`:** kinds `core` (the centre, `data.role: "centre"`), `group` (an island), `thought`, `quote`, `example`, `question`,
 `application`, `unsaid`, `note` (from `middle` on), `block`, `picture`; links `returns`, `leads`, `contrasts`, `answers`,
-`illustrates` and the hidden `in` (membership). Space `radial`. Calm in light and dark mode.
+`illustrates` and the hidden `in` (kept for own boards; the generated board uses `data.home` instead). Space `radial`. Calm in
+light and dark mode. A generated board holds at most 120 things (the world's limit): first the cards, then the connections between
+kept cards; its words go down to 0.03 so that about a hundred points still fit.
 
 **A scene by reference:** wherever a drawing is read on a page module `animation`, a slide graphic or a Cogita slide, the value
 `{ "scene": { "sermon": "@key" } }` (or `"structure": "@key"`) draws the board of that sermon / structure from the Scriptorium
 instead of an own drawing — the same board as in the app, built from the sermon when it is shown. Keys: `library` (the Scriptorium's
 area id; default the page's library), `ways` (up to two way ids to show: `plan`, `d1`, `d2` … the deliveries in order of time,
-`article`, `own_<id>`), `play` (a way played as steps), `notes` (`"none"` default, `"open"`, `"all"`). Read in
+`article`, `own_<id>`), `play` (a way played as steps), `notes` (`"none"` default, `"open"`, `"all"` — public notes only; private notes are shown to the author in the Scriptorium, never through a reference). Read in
 `scriptorium/sermons/board/sceneRef.ts`; a reader whose library cannot be opened sees a short message instead, a missing key „missing"; the Scriptorium's own views may give the
 open library through the `SceneRefLook` context instead. Ids of board things:
 `core`, `grp_<group>`, the point id (sanitised), `note:<id>`; `BoardScene.thingOf`/`pointOf` map both ways.

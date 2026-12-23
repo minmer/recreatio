@@ -404,13 +404,8 @@ public static partial class Seat
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
-        var area = await AreaOfAsync(connection, id, ctx.RequestAborted);
-        if (area is null || !await Area.MayAsync(connection, who.Value.AccountId, area.Value,
-                Capability.Write, ctx.RequestAborted))
-        {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego miejsca nie ma.");
-            return;
-        }
+        /* 2026-12-23 — Phase 0, A3 (PEOPLE-AND-GROUPS.md §14.3): ein neuer Link nimmt dem Menschen den alten — das tut, wer den Bereich führt. */
+        if (!await MayManageLinkAsync(ctx, connection, who.Value.AccountId, id)) return;
 
         /*
          * Ein zurueckgezogener Platz bekommt keinen neuen Link. Sonst waere das
@@ -432,10 +427,12 @@ public static partial class Seat
                SET token_sha256 = @token, seat_key_sealed = @forLink, view_count = 0,
                    link_sealed = @linkSealed,
                    verify_hash = @verifyHash, verify_fields = @verifyFields,
-                   verified_at = NULL, verify_failures = 0
+                   verified_at = NULL, verify_failures = 0,
+                   link_renewed_at = @now
              WHERE id = @id AND revoked_at IS NULL AND status = N'active';
             """, connection);
 
+        cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
         cmd.Parameters.AddWithValue("@token", tokenHash);
         cmd.Parameters.AddBlob("@forLink", forLink);
         cmd.Parameters.AddBlob("@linkSealed", linkSealed.Length == 0 ? null : linkSealed);
@@ -471,13 +468,8 @@ public static partial class Seat
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
-        var area = await AreaOfAsync(connection, id, ctx.RequestAborted);
-        if (area is null || !await Area.MayAsync(connection, who.Value.AccountId, area.Value,
-                Capability.Write, ctx.RequestAborted))
-        {
-            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego miejsca nie ma.");
-            return;
-        }
+        /* 2026-12-23 — Phase 0, A3: den Link zurücknehmen nimmt dem Menschen den Zugang — das tut, wer den Bereich führt. */
+        if (!await MayManageLinkAsync(ctx, connection, who.Value.AccountId, id)) return;
 
         await using var cmd = new SqlCommand(
             "UPDATE app.access SET status = N'revoked', revoked_at = @now WHERE id = @id AND revoked_at IS NULL;",

@@ -15,5 +15,6 @@
   "pictureNoFile": "„{title}”: obraz nie ma ani pliku, ani ścieżki w paczce (\"package\").",
   "focusOutside": "„{title}”: punkt ostrości obrazu ({list}) musi leżeć między 0 a 1.",
   "quotedPublic": "„{title}” to cudzy tekst (\"origin\": \"quoted\") i nie może trafić do skryptorium obszaru publicznego.",
-  "stationOverlap": "Okresy miejsc posługi „{a}” i „{b}” nakładają się."
+  "stationOverlap": "Okresy miejsc posługi „{a}” i „{b}” nakładają się.",
+  "coverageOnInclude": "„{title}” ({date}): pokrycie wskazuje punkt, który bierze klocek ({list}) — podaj punkty klocka (np. z5/t3)."
 }
