@@ -164,12 +164,37 @@ const edge = (from, out, to) => ({ id: `${from}-${out}`, from, out, to, in: 'in'
   /* P7 — Mitlesen nur bei schlichtem Text: jede Auszeichnung → null (die Folie wie bisher, mit ihrer Auszeichnung, ohne Mitlesen). */
   const spans1 = [{ text: 'Klasa stoi w Jaskini Łokietka' }];
   const rich = {
-    bold: 'Klasa stoi w **Jaskini** Łokietka.', italics: 'Klasa stoi w *Jaskini* Łokietka.', tex: 'Klasa stoi w Jaskini Łokietka $x^2$.',
+    tex: 'Klasa stoi w Jaskini Łokietka $x^2$.',
     fence: 'Klasa stoi w Jaskini Łokietka.\n\n```\nkod\n```', table: 'Klasa stoi w Jaskini Łokietka.\n\n| a | b |\n|---|---|\n| 1 | 2 |',
     link: 'Klasa stoi w [Jaskini](https://example.org) Łokietka.', heading: '## Klasa stoi w Jaskini Łokietka', list: '- Klasa stoi w Jaskini Łokietka.'
   };
-  check('karaoke off when the slide text has markup (bold, italics, TeX, fence, table, link, heading, list)',
+  check('karaoke off when the slide text has markup it cannot keep (TeX, fence, table, link, heading, list)',
     Object.fromEntries(Object.entries(rich).map(([k, v]) => [k, M.karaokePieces(v, spans1)])), Object.fromEntries(Object.keys(rich).map((k) => [k, null])));
+  /* 2026-12-23 (Eigentümer) — fett und kursiv lesen mit und behalten ihre Auszeichnung (Gesprächsfolien „**Maja:** …"). */
+  check('karaoke on with bold and italics',
+    [M.karaokePieces('Klasa stoi w **Jaskini** Łokietka.', spans1)?.map((p) => p.span), M.karaokePieces('Klasa stoi w *Jaskini* Łokietka.', spans1)?.map((p) => p.span)],
+    [[0, -1], [0, -1]]);
+  check('isKaraokeMarkup: plain, bold, italics, nested yes — TeX, link, list no',
+    [M.isKaraokeMarkup('Jeden.\n\nDwa.'), M.isKaraokeMarkup('**Maja:** Ala *ma* kota'), M.isKaraokeMarkup('**a *b* c**'), M.isKaraokeMarkup('$x$'), M.isKaraokeMarkup('[a](https://x.org)'), M.isKaraokeMarkup('- a')],
+    [true, true, true, false, false, false]);
+  {
+    const talk = '**Maja:** Wtorek, siedemnasty września. Rano.\n\n**Ola:** I co się z nim stało?\n\n**Lektor:** „Z łapankami *oswoiliśmy* się.”';
+    const said = [{ t: [0, 3], text: 'Wtorek, siedemnasty września. Rano.' }, { t: [3, 5], text: 'I co się z nim stało?' }, { t: [5, 8], text: '„Z łapankami oswoiliśmy się.”' }];
+    const pieces = M.karaokePieces(talk, said);
+    const runs = M.piecesRuns(pieces);
+    check('a conversation slide: every line matched, the speaker between the spans',
+      pieces.map((p) => [p.span, p.text]),
+      [[-1, '**Maja:** '], [0, 'Wtorek, siedemnasty września. Rano'], [-1, '.\n\n**Ola:** '], [1, 'I co się z nim stało'], [-1, '?\n\n**Lektor:** „'], [2, 'Z łapankami *oswoiliśmy* się'], [-1, '.”']]);
+    check('a conversation slide: the speaker stays bold, the stars are gone, italics kept inside a span',
+      runs.map((r) => r.map((x) => `${x.bold ? 'B:' : ''}${x.italic ? 'I:' : ''}${x.text}`)),
+      [['B:Maja:', ' '], ['Wtorek, siedemnasty września. Rano'], ['.\n\n', 'B:Ola:', ' '], ['I co się z nim stało'], ['?\n\n', 'B:Lektor:', ' „'], ['Z łapankami ', 'I:oswoiliśmy', ' się'], ['.”']]);
+    check('emphasis: a span cut inside a bold stretch keeps it bold on both sides',
+      M.piecesRuns([{ text: 'Ala **ma ', span: 0 }, { text: 'kota**.', span: 1 }]).map((r) => r.map((x) => `${x.bold ? 'B:' : ''}${x.text}`)),
+      [['Ala ', 'B:ma '], ['B:kota', '.']]);
+    check('emphasis: a lone star or snake_case stays text, bold never crosses a blank line',
+      [M.piecesRuns([{ text: '2 * 3 = 6, snake_case_name', span: 0 }])[0].map((x) => x.text).join(''), M.piecesRuns([{ text: '**a\n\nb**', span: 0 }])[0].map((x) => `${x.bold ? 'B:' : ''}${x.text}`)],
+      ['2 * 3 = 6, snake_case_name', ['**a\n\nb**']]);
+  }
   check('isPlainMarkup: plain paragraphs and line breaks are plain, markup is not',
     [M.isPlainMarkup('Jeden.\nDwa.\n\nTrzy, cztery!'), M.isPlainMarkup('Ala **ma** kota'), M.isPlainMarkup('$x$')], [true, false, false]);
   /* P7 — eine Folie nur mit Film: beim Hören nach seinem Ende (+ Pause) weiter; mit Ton, beim Lesen, ohne Datei, an einer Frage: warten. */
@@ -236,8 +261,9 @@ const edge = (from, out, to) => ({ id: `${from}-${out}`, from, out, to, in: 'in'
   check('a flow with step audio: the toolbar (read | listen), karaoke spans instead of plain text, the speaker above the step',
     [sound.includes('data-story-stage="read"'), sound.includes('data-story-mode-listen'), (sound.match(/data-karaoke-span="/g) ?? []).length, sound.includes('data-story-speaker'), sound.includes('Jan')], [true, true, 2, true, true]);
   const rich = draw(flowOf('@l/f/rich'));
-  check('P7: a slide with markup (bold) and sync: the toolbar, but no karaoke — the text keeps its markup',
-    [rich.includes('data-story-stage="read"'), /cg-karaoke|data-karaoke-span/.test(rich), rich.includes('<strong>Jaskini</strong>')], [true, false, true]);
+  /* 2026-12-23 (Eigentümer) — fett liest jetzt mit und bleibt fett. */
+  check('a slide with bold and sync: the toolbar and karaoke — the bold stays bold',
+    [rich.includes('data-story-stage="read"'), /data-karaoke-span/.test(rich), rich.includes('<strong>Jaskini</strong>'), rich.includes('**')], [true, true, true, false]);
   const episode = draw(flowOf('@l/f/plain'), { story: { episode: 'ep-x', mode: 'listen' } });
   check('an episode (story prop) always gets the toolbar, starting in the host\'s mode; in listen mode a silent step says it waits',
     [episode.includes('data-story-stage="listen"'), episode.includes('data-story-no-audio')], [true, true]);

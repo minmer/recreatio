@@ -10,9 +10,12 @@
  *                 answer — Frage (auch Vorhersage), Wahl, Kapitel, Przegląd, Einstufung, Abstecher: der Ausschnitt, dann wartet er
  *                 tap    — kein Ausschnitt: der Text steht da und wartet auf „Dalej" (keine künstliche Stimme)
  *   musicAt       die Musik eines Weges ("music" setzt, "music": null hört auf, fehlt: weiter)
- *   karaokePieces der Text der Folie in Stücke: gesprochene Spannen (mit ihrem Index) und Text dazwischen — nur bei SCHLICHTEM Text
- *                 (`isPlainMarkup`): mit Auszeichnung (fett, kursiv, $TeX$, Zäune, Tabellen, Links, Listen, Überschriften …) zeigt der
- *                 Spieler die Folie wie bisher, ohne Mitlesen (P7: das Mitlesen würde die Auszeichnung wegwerfen)
+ *   karaokePieces der Text der Folie in Stücke: gesprochene Spannen (mit ihrem Index) und Text dazwischen — bei Text, den das Mitlesen
+ *                 treu zeigen kann (`isKaraokeMarkup`: Absätze aus Text, Zeilenumbrüchen, **fett** und *kursiv* — 2026-12-23, Eigentümer:
+ *                 Gesprächsfolien „**Maja:** …" sollen mitlesen); mit anderer Auszeichnung ($TeX$, Zäune, Tabellen, Links, Listen,
+ *                 Überschriften …) zeigt der Spieler die Folie wie bisher, ohne Mitlesen (P7: das Mitlesen würde sie wegwerfen)
+ *   emphasisOf    fett/kursiv je Zeichen des Textes (die Zeichen `**`, `*`, `_` selbst verborgen) — damit ein Stück seine Auszeichnung
+ *                 behält, auch wenn eine Spanne mitten in einer fetten Stelle beginnt oder endet
  * </code>
  */
 
@@ -226,7 +229,7 @@ export interface KaraokePiece {
  * (dann zeigt der Spieler die Folie wie bisher — nicht gefundene Spannen hält das Spielen nie auf).
  */
 export function karaokePieces(text: string, spans: readonly Pick<SyncSpan, 'text'>[]): KaraokePiece[] | null {
-  if (spans.length === 0 || text.trim() === '' || !isPlainMarkup(text)) return null;
+  if (spans.length === 0 || text.trim() === '' || !isKaraokeMarkup(text)) return null;
   const m = matchSync(text, spans);
   if (m.matched.length === 0) return null;
   const out: KaraokePiece[] = [];
@@ -250,6 +253,102 @@ const plainBlock = (b: Block): boolean => b.t === 'p' && b.c.every(plainInline);
  */
 export function isPlainMarkup(text: string): boolean {
   try { return parseMarkup(text).every(plainBlock); } catch { return false; }
+}
+
+const emphasisInline = (i: Inline): boolean => i.t === 'text' || i.t === 'br' || ((i.t === 'b' || i.t === 'i') && i.c.every(emphasisInline));
+const emphasisBlock = (b: Block): boolean => b.t === 'p' && b.c.every(emphasisInline);
+
+/**
+ * 2026-12-23 (Eigentümer) — KANN DAS MITLESEN DIESEN TEXT TREU ZEIGEN? Wie `isPlainMarkup`, dazu **fett** und *kursiv* (auch
+ * verschachtelt): die zeigt das Mitlesen mit (`emphasisOf`). So lesen Gesprächsfolien mit, deren Absätze mit „**Maja:**" beginnen.
+ * Alles andere (TeX, Link, Verweis, Fussnote, Farbe, Überschrift, Liste, Zitat, Zaun, Tabelle …) → `false`: die Folie bleibt wie bisher.
+ */
+export function isKaraokeMarkup(text: string): boolean {
+  try { return parseMarkup(text).every(emphasisBlock); } catch { return false; }
+}
+
+/** Auszeichnung eines Zeichens beim Mitlesen: 0 schlicht, `BOLD`, `ITALIC` (auch beide); `HIDDEN`: ein Zeichen der Auszeichnung selbst. */
+export const BOLD = 1;
+export const ITALIC = 2;
+export const HIDDEN = 4;
+
+const wordChar = (c: string | undefined): boolean => c !== undefined && /[\p{L}\p{N}]/u.test(c);
+
+/**
+ * FETT UND KURSIV JE ZEICHEN — nach denselben Regeln wie der Leser `parseMarkup` (`**…**` fett, `*…*` und `_…_` kursiv, `_` nicht mitten
+ * im Wort, ein schliessendes Zeichen nie nach einem Leerzeichen), je Absatz (eine Auszeichnung reicht nie über eine Leerzeile).
+ * Ein Zeichen ohne Partner bleibt Text, wie im Leser.
+ */
+export function emphasisOf(text: string): number[] {
+  const out: number[] = new Array<number>(text.length).fill(0);
+  const scan = (from: number, to: number, flags: number): void => {
+    let i = from;
+    while (i < to) {
+      const c = text[i];
+      if (c === '*' && text[i + 1] === '*') {
+        const end = text.indexOf('**', i + 2);
+        if (end > i + 2 && end + 2 <= to) {
+          out[i] = out[i + 1] = out[end] = out[end + 1] = HIDDEN;
+          scan(i + 2, end, flags | BOLD);
+          i = end + 2;
+          continue;
+        }
+      }
+      if ((c === '*' || (c === '_' && !wordChar(text[i - 1]))) && i + 1 < to && text[i + 1] !== ' ') {
+        let end = i + 1;
+        while ((end = text.indexOf(c, end)) !== -1 && end < to && (text[end - 1] === ' ' || (c === '_' && wordChar(text[end + 1])))) end += 1;
+        if (end > i + 1 && end !== -1 && end < to) {
+          out[i] = out[end] = HIDDEN;
+          scan(i + 1, end, flags | ITALIC);
+          i = end + 1;
+          continue;
+        }
+      }
+      out[i] = flags;
+      i += 1;
+    }
+  };
+  const para = /\n[ \t]*\n/g;
+  let at = 0;
+  for (let m = para.exec(text); ; m = para.exec(text)) {
+    const end = m === null ? text.length : m.index;
+    scan(at, end, 0);
+    if (m === null) break;
+    for (let k = m.index; k < m.index + m[0].length; k += 1) out[k] = 0;
+    at = m.index + m[0].length;
+  }
+  return out;
+}
+
+/** Ein Lauf gleich ausgezeichneter Zeichen eines Stücks (die Zeichen der Auszeichnung selbst fehlen). */
+export interface EmphasisRun {
+  readonly text: string;
+  readonly bold: boolean;
+  readonly italic: boolean;
+}
+
+/** Die Läufe jedes Stücks (`pieces` in der Reihenfolge des Textes, wie `karaokePieces` sie gibt). */
+export function piecesRuns(pieces: readonly KaraokePiece[]): EmphasisRun[][] {
+  const whole = pieces.map((p) => p.text).join('');
+  const marks = emphasisOf(whole);
+  const out: EmphasisRun[][] = [];
+  let at = 0;
+  for (const p of pieces) {
+    const runs: EmphasisRun[] = [];
+    let buf = '';
+    let flag = -1;
+    const flush = () => { if (buf !== '') runs.push({ text: buf, bold: (flag & BOLD) !== 0, italic: (flag & ITALIC) !== 0 }); buf = ''; };
+    for (let k = 0; k < p.text.length; k += 1) {
+      const f = marks[at + k]!;
+      if (f === HIDDEN) continue;
+      if (f !== flag) { flush(); flag = f; }
+      buf += p.text[k];
+    }
+    flush();
+    out.push(runs);
+    at += p.text.length;
+  }
+  return out;
 }
 
 /** Die Spanne, die zur Sekunde läuft (relativ zum Ausschnitt) — `-1`: keine. */

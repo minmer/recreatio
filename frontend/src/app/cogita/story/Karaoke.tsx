@@ -8,7 +8,7 @@
 import { useEffect, useRef, useSyncExternalStore, type KeyboardEvent } from 'react';
 
 import { useT } from '../../core/i18n';
-import { liveSpan, plainPiece, type KaraokePiece } from './listenModel';
+import { liveSpan, piecesRuns, type EmphasisRun, type KaraokePiece } from './listenModel';
 import type { SyncSpan } from './sync';
 
 /** Was die Uhr weiss: die Sekunde im Ausschnitt und für welchen Schritt (`live`: sein Schlüssel; `null`: nichts geladen). */
@@ -35,6 +35,16 @@ export function createStageClock(): StageClock {
 
 /** Die Sekunde der Uhr in einem Bauteil. */
 export const useStageTime = (clock: StageClock): StageTime => useSyncExternalStore(clock.subscribe, clock.get, clock.get);
+
+/** Ein Stück mit seiner Auszeichnung (fett, kursiv) — 2026-12-23: das Mitlesen behält sie. */
+const Runs = ({ runs }: { readonly runs: readonly EmphasisRun[] }) => (
+  <>
+    {runs.map((r, k) => {
+      const inner = r.italic ? <em>{r.text}</em> : r.text;
+      return <span key={k}>{r.bold ? <strong>{inner}</strong> : inner}</span>;
+    })}
+  </>
+);
 
 export function Karaoke({ pieces, sync, clock, liveKey, follow, onTap }: {
   readonly pieces: readonly KaraokePiece[];
@@ -64,14 +74,15 @@ export function Karaoke({ pieces, sync, clock, liveKey, follow, onTap }: {
     onTap(span);
   };
   const hint = t('cogitaStory.karaoke.playFrom');
+  const runs = piecesRuns(pieces);
   return (
     <div ref={box} className="cg-karaoke" data-karaoke={sync.length} data-karaoke-live={live}>
       {pieces.map((p, i) => (p.span < 0
-        ? <span key={i}>{plainPiece(p.text)}</span>
+        ? <span key={i}><Runs runs={runs[i]!} /></span>
         : (
           <span key={i} role="button" tabIndex={0} title={hint} className={`cg-karaoke-span${p.span === live ? ' is-live' : ''}`}
             {...(p.span === live ? { 'aria-current': 'true' as const } : {})} data-karaoke-span={p.span} onClick={() => onTap(p.span)} onKeyDown={key(p.span)}>
-            {plainPiece(p.text)}
+            <Runs runs={runs[i]!} />
           </span>
         )))}
     </div>
