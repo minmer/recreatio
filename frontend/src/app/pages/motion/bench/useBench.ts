@@ -14,12 +14,22 @@
  *
  * The bench knows no object, no subject and no tool: tools come from kits and are run by the runner (package KITS, `toolRun.ts`); the
  * steps of the bench itself (`open`, `take`, `check`, `calculate`, `show`, `say`) are done here or handed to the one who built it.
+ *
+ * 2026-12-23 (WB-FRAME-27) — NOTHING THE LEARNER BUILT IS LOST. A state handed in later for the same bench (the host's, read after the
+ * first picture; a younger one from another device) is laid on when nothing was changed here since; after a change here the younger
+ * of the two by its stamp stays and the other is ONE step of undo away, and the learner is told. Its own state coming back is no news.
+ * Another sign is another bench: the work on the objects, the registry, the tasks done and undo all go. An object that comes later
+ * gets its stored snapshot; objects not on the bench now keep theirs when it is written; a snapshot this version cannot open stays
+ * as it was stored (and that object is not changed here); no more is written than a store reads (`benchLimits.ts`). Every state
+ * carries a stamp younger than the one it stands on. `clear()` asks first when there is work, and is one step of undo.
  */
 
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 
 import { useT } from '../../../core/i18n';
+import { ask } from '../../../ui/dialogs';
 import type { KitFunction, Val } from '../expr';
+import { BENCH_LIMITS } from './benchLimits';
 import type {
   Address, Ask, BenchGroup, BenchGroupsApi, BenchKitSet, BenchMember, BenchObject, BenchStateV2, BenchSteps, BenchView, Step, ToolContext, ToolOutcome, ToolSpec
 } from './benchTypes';
@@ -66,9 +76,13 @@ export interface UseBenchOptions {
   readonly tasks?: BenchTasks;
   /** Which bench it is: a stored state is only taken over by the same sign. */
   readonly sign?: string;
-  /** The learner's stored state (`benchStore.tsx`, read once at the start and whenever the sign changes). */
+  /**
+   * The learner's stored state (`benchStore.tsx`): taken at the start and whenever the sign changes — and whenever another one is handed
+   * in for the same sign (`useStoredBenchState` reads it again when the learner's progress changes): a younger one is laid on, its own
+   * one coming back is no news (WB-FRAME-27).
+   */
   readonly state?: BenchStateV2 | null;
-  /** Keep the state (after every change of the learner's work). */
+  /** Keep the state (after every change of the learner's work): a copy, stamped younger than the state it stands on. */
   readonly onState?: (state: BenchStateV2) => void;
   /** The steps of the bench that belong to the one who built it. */
   readonly steps?: {
@@ -135,6 +149,38 @@ const UNDO_MAX = 100;
 const ASK_TOOL = 'ask:';
 const ZOOM_START = 1;
 
+/** What the bench knows of its stored state (WB-FRAME-27). */
+interface Keeping {
+  /** The stamp of the stored state the bench stands on (0: none). */
+  base: number;
+  /** The stamp of the newest change made here since then (`null`: none — nothing here waits to be written). */
+  changed: number | null;
+  /** The last stamp given here: each change is younger than the one before it and than the state it stands on. */
+  last: number;
+  /** id → the snapshot as stored (text) — also of objects not on the bench now, which are written with it again. */
+  stored: Map<string, string>;
+  /** The objects whose stored snapshot this version cannot open: written as stored, and not changed here. */
+  unread: Set<string>;
+  /** Prints of the states written here last: one of them coming back is no news. */
+  mine: string[];
+  /** The state last handed in. */
+  seen: BenchStateV2 | null;
+  /** The objects that got their stored snapshot (or had none to get). */
+  loaded: WeakSet<BenchObject>;
+}
+
+const freshKeeping = (seen: BenchStateV2 | null): Keeping => ({ base: 0, changed: null, last: 0, stored: new Map(), unread: new Set(), mine: [], seen, loaded: new WeakSet() });
+const MINE_MAX = 8;
+
+/** What a state holds, without its stamp: the snapshots by id, the registry, the tasks done. */
+function printOf(texts: ReadonlyMap<string, string>, groups: readonly BenchGroup[], doneIds: readonly string[]): string {
+  return JSON.stringify([
+    [...texts].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    groups.map((g) => [g.id, g.kind, g.name, g.color, g.letter, g.prepared === true]),
+    [...doneIds].sort()
+  ]);
+}
+
 export interface BenchController {
   readonly objects: ReadonlyMap<string, BenchObject>;
   readonly shown: readonly string[];
@@ -200,7 +246,8 @@ export interface BenchController {
   clearView(): void;
   stepFound(by: -1 | 1): void;
   setDone(ids: readonly string[]): void;
-  clear(): void;
+  /** Empty the bench (a task with `"fresh": true`): asks first when there is work; ONE step of undo. `false`: the learner said no. */
+  clear(): Promise<boolean>;
   say(text: string): void;
   keep(): BenchKept;
 }
@@ -297,7 +344,9 @@ export function useBench(o: UseBenchOptions): BenchController {
   const future = useRef<UndoEntry[]>([]);
   const running = useRef<Set<string>>(new Set());
   const done = useRef<readonly string[]>([]);
-  const initial = useRef<Map<string, string>>(new Map());
+  /* as written, per object: a new one with the id of an old one has its own (WB-FRAME-27) */
+  const initial = useRef(new WeakMap<BenchObject, string>());
+  const keeping = useRef<Keeping>(freshKeeping(null));
   const adhoc = useRef<Map<string, ToolSpec>>(new Map());
 
   const dispatch = useCallback((a: HandAction) => { hand.current = handReducer(hand.current, a); }, []);
@@ -316,45 +365,51 @@ export function useBench(o: UseBenchOptions): BenchController {
   /* -- the objects as written (for `clear`), then the learner's state -- */
   const snap = (x: BenchObject): string => { try { return JSON.stringify(x.snapshot() ?? null); } catch { return 'null'; } };
   const loadInto = (x: BenchObject, text: string): void => { try { x.load(JSON.parse(text)); } catch { /* a broken snapshot stays out */ } };
-  for (const x of o.objects) if (!initial.current.has(x.id)) initial.current.set(x.id, snap(x));
+  /* taken when an object is first seen, before anything is laid on it */
+  for (const x of o.objects) if (!initial.current.has(x)) initial.current.set(x, snap(x));
   const sign = o.sign ?? '';
   const loaded = useRef<string | null>(null);
   /* the groups the author prepared in an object's own kit (a text kit's categories) stand in the registry from the start (no undo) */
-  const seedPrepared = (): boolean => {
-    const have = new Set(registry.current.map((g) => g.id));
+  const withPrepared = (list: readonly BenchGroup[]): readonly BenchGroup[] => {
+    const have = new Set(list.map((g) => g.id));
     const add: BenchGroup[] = [];
     for (const x of objectsRef.current.values()) {
-      let list: readonly BenchGroup[] = [];
-      try { list = x.prepared?.() ?? []; } catch { list = []; }
-      for (const g of list) if (!have.has(g.id)) { have.add(g.id); add.push({ ...g, prepared: true }); }
+      let mine: readonly BenchGroup[] = [];
+      try { mine = x.prepared?.() ?? []; } catch { mine = []; }
+      for (const g of mine) if (!have.has(g.id)) { have.add(g.id); add.push({ ...g, prepared: true }); }
     }
-    if (add.length === 0) return false;
-    registry.current = [...registry.current, ...add].slice(0, 64);
+    return add.length === 0 ? list : [...list, ...add].slice(0, BENCH_LIMITS.groups);
+  };
+  const seedPrepared = (): boolean => {
+    const next = withPrepared(registry.current);
+    if (next === registry.current) return false;
+    registry.current = next;
     return true;
   };
+  /* the learner's state: another sign is another bench; for the same sign a state handed in later (WB-FRAME-27) */
   useEffect(() => {
-    const s = opts.current.state ?? null;
-    if (loaded.current === sign) return;
-    loaded.current = sign;
-    if (s !== null && s.v === 2 && s.sign === sign) {
-      for (const [id, shot] of Object.entries(s.objects)) {
-        const x = objectsRef.current.get(id);
-        if (x !== undefined && shot !== undefined && shot !== null) { try { x.load(shot); } catch { /* stays as written */ } }
-      }
-      registry.current = s.groups.slice(0, 64);
-      done.current = s.done ?? [];
-      past.current = []; future.current = [];
+    const s = o.state ?? null;
+    if (loaded.current !== sign) {
+      const first = loaded.current === null;
+      loaded.current = sign;
+      takeFresh(s, first);
+      bump();
+      return;
     }
-    seedPrepared();
+    if (s === null || s === keeping.current.seen) return;
+    arrive(s);
     bump();
-  }, [sign]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sign, o.state]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* objects change by themselves (a running scene): draw again */
+  /* objects change by themselves (a running scene): draw again; an object that comes later gets its stored snapshot */
   useEffect(() => {
     const offs = o.objects.map((x) => x.subscribe(() => bump()));
-    if (loaded.current !== null && seedPrepared()) bump();
+    if (loaded.current !== null) {
+      const late = loadLate();
+      if (seedPrepared() || late) bump();
+    }
     return () => { for (const off of offs) off(); };
-  }, [o.objects]);
+  }, [o.objects]); // eslint-disable-line react-hooks/exhaustive-deps
   /* 2026-12-23 (PROGRAM, WB-PROGRAM-13) — each object hears which others lie beside it (a program drives a scene there); `[]`: let go */
   useEffect(() => {
     for (const x of o.objects) { try { x.beside?.(o.objects.filter((y) => y !== x)); } catch { /* not this one */ } }
@@ -364,17 +419,52 @@ export function useBench(o: UseBenchOptions): BenchController {
   const shownNow = shown.current.filter((id) => objects.has(id));
   if (shownNow.length !== shown.current.length) shown.current = shownNow.length > 0 ? shownNow : o.objects.slice(0, 1).map((x) => x.id);
 
+  /* -- writing (WB-FRAME-27) -- */
+  /** A stamp for a change made here: now — and younger than the state the bench stands on and than the change before (a clock behind). */
+  const stamp = (): number => {
+    const k = keeping.current;
+    k.last = Math.max(Date.now(), k.base + 1, k.last + 1);
+    return k.last;
+  };
+  /**
+   * The bench as it is written: the objects on it first — one this version cannot open, or whose snapshot fails, as it was stored —
+   * then what is kept of objects that are not on it now; never more than a store reads (`BENCH_LIMITS`).
+   */
+  const gather = (): Map<string, string> => {
+    const k = keeping.current;
+    const texts = new Map<string, string>();
+    for (const [id, x] of objectsRef.current) {
+      if (texts.size >= BENCH_LIMITS.objects) break;
+      if (id.length > BENCH_LIMITS.id) continue;
+      let text: string | null = k.stored.get(id) ?? null;
+      if (!k.unread.has(id)) { try { text = JSON.stringify(x.snapshot() ?? null); } catch { /* the stored one stays */ } }
+      if (text !== null) texts.set(id, text);
+    }
+    for (const [id, text] of k.stored) {
+      if (texts.size >= BENCH_LIMITS.objects) break;
+      if (!objectsRef.current.has(id) && id.length <= BENCH_LIMITS.id && text !== 'null') texts.set(id, text);
+    }
+    return texts;
+  };
+  const groupsOut = (): readonly BenchGroup[] => registry.current.slice(0, BENCH_LIMITS.groups);
+  const doneOut = (): readonly string[] => done.current.filter((id) => id.length <= BENCH_LIMITS.id).slice(0, BENCH_LIMITS.done);
+  const printNow = (): string => printOf(gather(), groupsOut(), doneOut());
+
   const save = useCallback(() => {
+    const k = keeping.current;
+    const texts = gather();
+    const groups = groupsOut();
+    const doneIds = doneOut();
+    k.stored = texts;
+    k.changed = stamp();
+    k.mine = [...k.mine, printOf(texts, groups, doneIds)].slice(-MINE_MAX);
     const put = opts.current.onState;
     if (put === undefined) return;
-    const state: BenchStateV2 = {
-      v: 2, sign: opts.current.sign ?? '', at: Date.now(),
-      objects: Object.fromEntries([...objectsRef.current].map(([id, x]) => { try { return [id, x.snapshot()]; } catch { return [id, null]; } })),
-      groups: registry.current,
-      ...(done.current.length === 0 ? {} : { done: done.current })
-    };
-    put(state);
-  }, []);
+    /* a copy: what is handed on never changes with the objects afterwards */
+    const objects: Record<string, unknown> = {};
+    for (const [id, text] of texts) objects[id] = JSON.parse(text) as unknown;
+    put({ v: 2, sign: opts.current.sign ?? '', at: k.changed, objects, groups, ...(doneIds.length === 0 ? {} : { done: doneIds }) });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const say = useCallback((text: string) => {
     if (text === '') return;
@@ -424,7 +514,8 @@ export function useBench(o: UseBenchOptions): BenchController {
     return true;
   };
   const apply = (states: ReadonlyMap<string, string>, groups: readonly BenchGroup[]) => {
-    for (const [id, text] of states) { const x = objectsRef.current.get(id); if (x !== undefined) loadInto(x, text); }
+    /* an object whose stored work this version cannot open stays as it is (that work is kept as stored) */
+    for (const [id, text] of states) { const x = objectsRef.current.get(id); if (x !== undefined && !keeping.current.unread.has(id)) loadInto(x, text); }
     registry.current = groups;
     const known = new Set(groups.map((g) => g.id));
     dispatch({ type: 'forget', gone: (h) => h.bound !== null && h.bound[EACH_NAME.groups] !== undefined && !known.has(h.bound[EACH_NAME.groups]!) });
@@ -447,6 +538,137 @@ export function useBench(o: UseBenchOptions): BenchController {
     apply(e.after, e.groupsAfter);
     save(); bump();
   }, [save]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* -- what is kept: laid on, come later, handed in again (WB-FRAME-27) -- */
+  /** Lay a stored snapshot on an object. One this version cannot open stays as it was stored, the object as written — the learner hears it once. */
+  const takeInto = (x: BenchObject, text: string): boolean => {
+    const k = keeping.current;
+    try {
+      x.load(JSON.parse(text));
+      k.unread.delete(x.id);
+      return true;
+    } catch {
+      const was = initial.current.get(x);
+      if (was !== undefined) loadInto(x, was);
+      if (!k.unread.has(x.id)) say(t('bench.keep.unread', { name: x.name }));
+      k.unread.add(x.id);
+      return false;
+    }
+  };
+  /** An object gets its stored snapshot once — one that comes later too (a new instance, one laid on later, an id that came with its source). */
+  const loadStored = (x: BenchObject): boolean => {
+    const k = keeping.current;
+    if (k.loaded.has(x)) return false;
+    k.loaded.add(x);
+    const text = k.stored.get(x.id);
+    return text !== undefined && text !== 'null' && takeInto(x, text);
+  };
+  const loadLate = (): boolean => {
+    let any = false;
+    for (const x of objectsRef.current.values()) if (loadStored(x)) any = true;
+    return any;
+  };
+  /** An object whose stored work this version cannot open, changed by what was just done (it is not changed here). */
+  const unreadTouched = (before: ReadonlyMap<string, string>): BenchObject | null => {
+    for (const id of keeping.current.unread) {
+      const x = objectsRef.current.get(id);
+      if (x !== undefined && before.has(id) && before.get(id) !== snap(x)) return x;
+    }
+    return null;
+  };
+  /**
+   * Another bench (another sign): what belonged to the one before goes — the work on the objects, the registry, the tasks done, undo —
+   * and this one's stored state is laid on. The view stays, but nothing that pointed into the work before. At the start nothing goes
+   * (a detour hands the view back, `restore`).
+   */
+  const takeFresh = (s: BenchStateV2 | null, first: boolean) => {
+    keeping.current = freshKeeping(s);
+    const k = keeping.current;
+    if (!first) {
+      for (const x of objectsRef.current.values()) { const was = initial.current.get(x); if (was !== undefined && snap(x) !== was) loadInto(x, was); }
+      past.current = []; future.current = []; actionGroups.current = null;
+      selection.current = []; found.current = []; foundAt.current = 0; only.current = null;
+      if (hand.current.pending !== null) { dispatch({ type: 'end' }); backToPanel(); }
+      dispatch({ type: 'forget', gone: (h) => h.bound !== null && h.bound[EACH_NAME.groups] !== undefined });
+      if (panel.current?.kind === 'props' || panel.current?.kind === 'group' || panel.current?.kind === 'newGroup') panel.current = null;
+    }
+    registry.current = [];
+    done.current = [];
+    if (s !== null && s.v === 2 && s.sign === sign) {
+      for (const [id, shot] of Object.entries(s.objects)) if (id.length <= BENCH_LIMITS.id && shot !== null && shot !== undefined) k.stored.set(id, JSON.stringify(shot));
+      registry.current = s.groups.slice(0, BENCH_LIMITS.groups);
+      done.current = [...new Set(s.done ?? [])];
+      k.base = s.at;
+    }
+    loadLate();
+    seedPrepared();
+  };
+  /**
+   * A state handed in later for this bench: the same as the bench, or one it wrote itself, is no news; one not younger than what the
+   * bench stands on is not either. A younger one is laid on when nothing was changed here since; after a change here the younger of the
+   * two by its stamp stays, and the other is ONE step of undo away (the learner is told). The tasks done stay done either way.
+   */
+  const arrive = (s: BenchStateV2) => {
+    const k = keeping.current;
+    k.seen = s;
+    if (s.v !== 2 || s.sign !== sign) return;
+    loadLate();
+    const theirs = new Map<string, string>();
+    for (const [id, shot] of Object.entries(s.objects)) if (id.length <= BENCH_LIMITS.id) theirs.set(id, JSON.stringify(shot ?? null));
+    const print = printOf(theirs, s.groups, s.done ?? []);
+    if (print === printNow()) { k.base = Math.max(k.base, s.at); k.changed = null; return; }
+    if (k.mine.includes(print)) { k.base = Math.max(k.base, s.at); return; }
+    if (s.at <= k.base) return;
+    k.base = s.at;
+    const before = snapshotAll();
+    const groupsBefore = registry.current;
+    const theirDone = new Set(s.done ?? []);
+    done.current = [...new Set([...done.current, ...theirDone])];
+    const known = (id: string) => { const there = theirs.get(id); return there !== undefined && there !== 'null'; };
+    if (k.changed === null || s.at > k.changed) {
+      /* theirs is the younger: laid on; what was here is one step of undo (none when nothing was ever done here) */
+      const waits = k.changed !== null;
+      for (const [id, text] of theirs) if (text !== 'null' && !objectsRef.current.has(id)) k.stored.set(id, text);
+      for (const x of objectsRef.current.values()) {
+        const text = theirs.get(x.id);
+        /* an object theirs knows nothing of stays as it is here */
+        if (text === undefined || text === 'null') continue;
+        k.stored.set(x.id, text);
+        if (k.unread.has(x.id) || text !== before.get(x.id)) takeInto(x, text);
+      }
+      apply(new Map(), withPrepared(s.groups.slice(0, BENCH_LIMITS.groups)));
+      if (hand.current.pending !== null) { dispatch({ type: 'end' }); backToPanel(); }
+      selection.current = []; found.current = []; foundAt.current = 0;
+      if (panel.current?.kind === 'props' || panel.current?.kind === 'group') panel.current = null;
+      k.changed = null;
+      if ((past.current.length > 0 || future.current.length > 0) && record(before, groupsBefore)) say(t('bench.keep.took'));
+      /* written anew: a write of the older work may still wait; and what was here that theirs has not (work on an object it does not
+       *  know, an object kept from before, a task done) must not be lost */
+      const extra = [...objectsRef.current.values()].some((x) => !known(x.id) && snap(x) !== initial.current.get(x))
+        || [...k.stored.keys()].some((id) => !objectsRef.current.has(id) && !known(id))
+        || done.current.some((id) => !theirDone.has(id));
+      if (waits || extra) save();
+      return;
+    }
+    /* the work here is the younger: it stays; theirs is one step of undo away */
+    for (const [id, text] of theirs) if (text !== 'null' && !objectsRef.current.has(id) && !k.stored.has(id)) k.stored.set(id, text);
+    const b = new Map<string, string>();
+    const a = new Map<string, string>();
+    for (const [id, here] of before) {
+      const there = theirs.get(id);
+      if (there === undefined || there === 'null' || there === here || k.unread.has(id)) continue;
+      b.set(id, there);
+      a.set(id, here);
+    }
+    const groupsTheirs = withPrepared(s.groups.slice(0, BENCH_LIMITS.groups));
+    if (b.size > 0 || !groupsEqual(groupsTheirs, registry.current)) {
+      past.current = [...past.current, { before: b, after: a, groupsBefore: groupsTheirs, groupsAfter: registry.current }].slice(-UNDO_MAX);
+      future.current = [];
+      say(t('bench.keep.kept'));
+    }
+    /* written again, after theirs: the store keeps the younger as well */
+    save();
+  };
 
   /* -- the view -- */
   /* the level an object opens at is its own (a circuit: everything; a text: reading), until the learner changes it (WB-FRAME-18) */
@@ -545,6 +767,8 @@ export function useBench(o: UseBenchOptions): BenchController {
       say(out.why || t('bench.why.notHere'));
       return false;
     }
+    const locked = unreadTouched(before);
+    if (locked !== null) { apply(before, groupsBefore); say(t('bench.keep.unread', { name: locked.name })); return false; }
     const changed = record(before, groupsBefore);
     /* thing first after laying something: the thing just made is touched (its properties and options at once, WB-FRAME-17) */
     if (changed && tool.do.some((s) => 'insert' in s)) {
@@ -666,6 +890,8 @@ export function useBench(o: UseBenchOptions): BenchController {
     const before = snapshotAll();
     const groupsBefore = registry.current;
     try { fn(groupsApi); } catch (e) { say(e instanceof Error ? e.message : ''); }
+    const locked = unreadTouched(before);
+    if (locked !== null) { apply(before, groupsBefore); say(t('bench.keep.unread', { name: locked.name })); bump(); return; }
     if (record(before, groupsBefore)) save();
     const now = panel.current;
     if (now?.kind === 'group' && !registry.current.some((g) => g.id === now.id)) panel.current = null;
@@ -721,9 +947,11 @@ export function useBench(o: UseBenchOptions): BenchController {
     let did = false;
     try { did = change(); } catch { did = false; }
     if (!did) { apply(before, registry.current); return; }
+    const locked = unreadTouched(before);
+    if (locked !== null) { apply(before, registry.current); say(t('bench.keep.unread', { name: locked.name })); bump(); return; }
     if (record(before, registry.current)) save();
     bump();
-  }, [save]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [save, say, t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onAsk = useCallback((at: Address, tool: ToolSpec) => {
     if (!objectsRef.current.has(at.object)) return;
@@ -798,17 +1026,28 @@ export function useBench(o: UseBenchOptions): BenchController {
     done.current = next;
     save(); bump();
   }, [save]);
-  const clear = useCallback(() => {
+  /* emptying: asked first when there is work (an object not as written, a group of the learner's, work this version cannot open);
+   *  ONE step of undo, and the learner hears that undo brings it back (WB-FRAME-27) */
+  const clear = useCallback(async (): Promise<boolean> => {
+    const k = keeping.current;
+    const unread = k.unread.size > 0;
+    const work = unread || registry.current.some((g) => g.prepared !== true)
+      || [...objectsRef.current.values()].some((x) => { const was = initial.current.get(x); return was !== undefined && snap(x) !== was; });
+    if (work && !(await ask({ title: t('bench.keep.clearTitle'), body: t('bench.keep.clearBody'), confirm: t('bench.keep.clearYes'), danger: true }))) return false;
     const before = snapshotAll();
     const groupsBefore = registry.current;
-    for (const [id, text] of initial.current) { const x = objectsRef.current.get(id); if (x !== undefined) loadInto(x, text); }
+    k.unread.clear();
+    for (const x of objectsRef.current.values()) { const was = initial.current.get(x); if (was !== undefined) loadInto(x, was); }
     registry.current = [];
     seedPrepared();
     dispatch({ type: 'forget', gone: (h) => h.bound !== null && h.bound[EACH_NAME.groups] !== undefined && !registry.current.some((g) => g.id === h.bound![EACH_NAME.groups]) });
+    if (hand.current.pending !== null) { dispatch({ type: 'end' }); backToPanel(); }
     only.current = null; found.current = []; selection.current = [];
-    if (record(before, groupsBefore)) save();
+    const changed = record(before, groupsBefore);
+    if (changed || unread) { save(); say(t('bench.keep.cleared')); }
     bump();
-  }, [dispatch, save]); // eslint-disable-line react-hooks/exhaustive-deps
+    return true;
+  }, [dispatch, save, say, t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const keep = useCallback((): BenchKept => ({
     hand: hand.current, shown: shown.current, split: split.current, panel: panel.current, selection: selection.current, zoom: zoomOf.current, only: only.current, layers: layers.current
