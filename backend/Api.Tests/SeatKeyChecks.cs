@@ -477,10 +477,12 @@ internal static class SeatKeyChecks
                 VALUES (NEWID(), @l, @tok, @b, @by, @now, DATEADD(day, 30, @now), N'area-link', N'read', N'holds', 1000000);
                 """, ("@l", linkRole.Id), ("@tok", SHA256.HashData(proof)), ("@b", new byte[64]), ("@by", admin.Person.Id), ("@now", now));
 
+            string said = "";
             async Task<(int Status, byte[]? ForArea, byte[]? ForIntake)> PersonAsync(Guid area, byte[]? forArea, byte[]? forIntake, string? raw = null)
             {
                 var body = LinkPerson(proof, area, forArea, raw ?? (forIntake is null ? null : Base64Url.Encode(forIntake)));
                 var got = await CallAsync(typeof(Chat), "LinkPersonAsync", null, body);
+                said = $"{got.Status} {got.Text}";
                 if (got.Status != 200) return (got.Status, null, null);
                 var seat = Guid.Parse(body.SeatId!);
                 return (200, await ColumnAsync(seat, "seat_key_for_area"), await ColumnAsync(seat, "seat_key_for_intake"));
@@ -489,7 +491,7 @@ internal static class SeatKeyChecks
             byte[] personArea = Bytes(60), personIntake = Bytes(512);
             var fresh = await PersonAsync(areaA, personArea, personIntake);
             check(fresh.Status == 200 && fresh.ForArea is null && fresh.ForIntake?.SequenceEqual(personIntake) == true,
-                "link seat: new browser + intake -> only seat_key_for_intake, no area envelope");
+                $"link seat: new browser + intake -> only seat_key_for_intake, no area envelope ({said})");
             var old = await PersonAsync(areaA, personArea, null);
             check(old.Status == 200 && old.ForArea?.SequenceEqual(personArea) == true && old.ForIntake is null, "link seat: an old browser (area only) keeps working");
             var noIntake = await PersonAsync(areaB, personArea, personIntake);
