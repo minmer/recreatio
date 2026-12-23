@@ -45,7 +45,7 @@ import { addHolder, createRoleWithKeys, signEdge } from '../roles/roles';
 import { actSigner, actSubject, signAct } from '../roles/roleAct';
 import { ringHere } from '../core/ringOf';
 import { call, WorkspaceError } from '../core/session';
-import type { Controller } from '../forms/intake';
+import { createIntake, loadPublicIntake, type Controller } from '../forms/intake';
 import { t, texts, tIn, type Lang } from '../core/i18n';
 
 export type LinkLevel = 'read' | 'write' | 'admin';
@@ -199,6 +199,17 @@ export async function issuerIn(ring: Ring, areaId: string): Promise<string | nul
 }
 
 /**
+ * Die Annahme eines Bereichs, wenn er noch keine hat (P0.3). Misslingt es — wer nur bestätigt und nicht führt, darf
+ * keine anlegen; eine, die es inzwischen gibt, weist der Dienst ab —, entsteht der Link trotzdem: Plätze liegen dann
+ * unter dem Schlüssel des Bereichs, bis jemand, der ihn führt, sie in den Einstellungen sichert (`SeatSecurePanel`).
+ */
+async function ensureIntake(ring: Ring, areaId: string, roleId: string, progress: (step: string) => void): Promise<void> {
+  if (await loadPublicIntake(areaId).then(() => true, () => false)) return;
+  progress(t('links.progress.intake'));
+  await createIntake(ring, areaId, roleId).catch(() => undefined);
+}
+
+/**
  * EINEN LINK ANLEGEN. Das dauert: die Linkrolle braucht zwei RSA-4096-Paare
  * (wie jede Rolle), und jeder Bereich je Epoche eine Zuteilung.
  */
@@ -259,6 +270,13 @@ export async function createLink(
     await joinArea(ring, areaId, { id: role.id, kind: 'role', wrapPublicKey: role.wrapPublicKey },
       issuers.get(areaId)!, capability);
   }
+
+  /*
+   * 2026-12-23 (Phase 0, P0.3) — wer über den Link als Person ohne Konto kommt, bekommt einen Platz, und dessen
+   * Schlüssel liegt unter der ANNAHME des Bereichs, nicht unter seinem Schlüssel. Hat ein Bereich noch keine, legt sie
+   * hier an, wer ihn führt — für die Rolle, mit der er aufnimmt. Für jeden Bereich gleich.
+   */
+  for (const { areaId } of areas) await ensureIntake(ring, areaId, issuers.get(areaId)!, progress);
 
   /* 0091 — die Linkrolle HÄLT die gewählten Rollen: unterschrieben in ihrem Namen, mit dem eben entstandenen Schlüssel. */
   const withLink = ring.withRole(role.role, role.roleKey, role.signKey);

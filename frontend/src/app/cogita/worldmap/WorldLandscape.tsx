@@ -1185,7 +1185,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   }, []);
   /*
     The story's place closed: no leg goes on (she waits at her last place); the next story starts afresh. Did her story end at a
-    laboratory ("Now you." — the author's words in its last scene), the laboratory's own panel stands open where she waits: going
+    laboratory (its last scene, in the author's words, calls the learner in), the laboratory's own panel stands open where she waits: going
     closer is entering it (its stage address, `lab:<id>`), as from anywhere on the map.
   */
   useEffect(() => {

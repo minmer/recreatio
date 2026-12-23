@@ -459,9 +459,9 @@ Limits: 4 texts, 200 places and 4 000 words together, 400 segments, 120 links, 1
 
 ## 12. A lab on a phone
 
-Most learners open the lab on a phone. A question of a worksheet stands on the scene's workbench (`scene/SceneBench.tsx`): the object fills the screen, a sheet below holds *Parts · Goal · Notebook · Steps*, a bar for the thumb holds undo, mode, run and check.
+Most learners open the lab on a phone. A worksheet that works on a bench — it writes `bench`, a task has goal lines, a `check` or `lay`, or a question is answered with the hands — stands on ONE workbench for the whole worksheet (`worksheet/bench/WorksheetBench.tsx`): the six tabs are gone, the brief stands on top of the task list, materials and methods lie on the shelf, the other questions of a task rise from the task line one at a time. A lab question outside a worksheet (a review, a story) stands on the scene's workbench (`scene/SceneBench.tsx`): the object fills the screen, a sheet below holds *Parts · Goal · Notebook · Steps*, a bar for the thumb holds undo, mode, run and check.
 
-The frame that draws the kits of part 13 (`bench/ui/Workbench.tsx` — built, but not yet where the questions of a worksheet stand) is one column on every size, from the top: the object's **header** (its name ▾ opens the shelf with what can be laid beside it; run, undo, redo, zoom), the **object** (with its header at least 85 % of the height while nothing is unfolded), the **task line** (dots, "2 of 3 works", the task, the calculator, Help or Next) and the **toolbox** (up to five categories, icon and word). Nothing stands at the side: the task list, the tray of a category and the properties of the touched thing unfold from below, one at a time, and the object keeps at least `objectMin` of the height (`objectMinCalc` while the calculator is open). On a phone on its side the task line and the toolbox share one row; a second object lies below the first on an upright phone, beside it on a wide screen. A tray of one row (groups, link kinds, a find field) stays open while one works; a tray of several rows (parts, blocks) closes when something is taken. Nothing moves by itself.
+The frame that draws the kits of part 13 (`bench/ui/Workbench.tsx`) is one column on every size, from the top: the object's **header** (its name ▾ opens the shelf with what can be laid beside it; run, undo, redo, zoom), the **object** (with its header at least 85 % of the height while nothing is unfolded), the **task line** (dots, "2 of 3 works", the task, the calculator, Help or Next) and the **toolbox** (up to five categories, icon and word). Nothing stands at the side: the task list, the tray of a category and the properties of the touched thing unfold from below, one at a time, and the object keeps at least `objectMin` of the height (`objectMinCalc` while the calculator is open). On a phone on its side the task line and the toolbox share one row; a second object lies below the first on an upright phone, beside it on a wide screen. A tray of one row (groups, link kinds, a find field) stays open while one works; a tray of several rows (parts, blocks) closes when something is taken. Nothing moves by itself.
 
 **The author never writes rows, positions or screen sizes** — the app does the layout; the author decides whether it is a pleasure:
 
@@ -650,12 +650,12 @@ A `lab` kit holds a method — its tasks, toolbox, kits, defaults and help — w
 - In the lab's words `{main.label}` puts in a value of the material (dotted paths).
 - `"tasks"` (or `"phases"`) keep the lab's ids: progress is kept by them, so a new version of the lab loses nobody's work. Every task needs an `id`, and no two share one. `"lay": ["main"]` says what lies on the bench; `"alone": true` is the last task, on an empty bench, with only the first step of help.
 - Written out, a worksheet that uses a lab is the lab's tasks with the material put in, a bench with the objects of the params, the lab's kits and toolbox, the targets and `"basedOn": {"lab", "version"}`; the worksheet's own keys win.
-- The import check refuses an unknown lab and a kit that is not a lab, and warns about a missing, an unknown or a wrongly sorted parameter; the import dialog writes every such worksheet out and tries its tools on its own objects. The worksheet screen reads only what a worksheet writes itself: it does not write out `use` yet.
+- The import check refuses an unknown lab and a kit that is not a lab, and warns about a missing, an unknown or a wrongly sorted parameter; the import dialog writes every such worksheet out and tries its tools on its own objects, and the worksheet screen writes it out the same way with the kits of the base.
 
 ### 13.8 The calculator
 
 - `"calculator"` stands on a question, a task, a laboratory, a worksheet or in the base's `settings`: `true` (there; keys from further out, else `school`), `false` (not there), a key set's name (`"science"`, `"@lab/keys"`), or `{"keys": [ … ], "also": [ … ], "constants": [ … ]}`.
-- **Written down, nearest wins**: question → task → laboratory → worksheet → base. Where nothing is written anywhere, a question that asks for a number — form `number`, or a gap whose answer is a number and not a choice — has one with the `school` keys; any other has none. On the screen today the question's own value and the base's `settings` decide; the import check reads all levels.
+- **Written down, nearest wins**: question → task → laboratory → worksheet → base. Where nothing is written anywhere, a question that asks for a number — form `number`, or a gap whose answer is a number and not a choice — has one with the `school` keys; any other has none.
 - **Key sets**: `basic` (`sq`, `sqrt`), `school` (`sq`, `pow`, `sqrt`, `pct`, `pi`, `sin`, `cos`, `tan`, `log`; degrees), `science` (all twenty: also `cbrt`, `root`, `e`, `asin`, `acos`, `atan`, `ln`, `exp`, `abs`, `fact`, `binom`). An original comes with `{"take": "school"}`; an own one is a kit of kind `calculator` (at most 12 constants, names up to 12 characters, `"angle": "deg"` or `"rad"`):
 
 ```json part
@@ -722,13 +722,13 @@ The method `@demo/deeds` is written once — two tasks, the check `every-place`,
    "params": [{"name": "main", "type": "text"}, {"name": "deeds", "type": "targets"}],
    "tasks": [
     {"id": "deeds", "lay": ["main"], "check": {"use": "every-place", "params": {"of": "deeds"}},
-     "text": {"en": "Who is the main person in {main.label}? Make one group and mark every place where this person acts.",
-              "de": "Wer ist die Hauptperson in {main.label}? Mach eine Gruppe und markiere jede Stelle, an der diese Person handelt.",
-              "pl": "Kto jest główną postacią w {main.label}? Utwórz jedną grupę i zaznacz każde miejsce, w którym ta postać działa."}},
+     "text": {"en": "{main.label}: who is the main person? Make one group and mark every place where this person acts.",
+              "de": "{main.label}: Wer ist die Hauptperson? Mach eine Gruppe und markiere jede Stelle, an der diese Person handelt.",
+              "pl": "{main.label}: kto jest główną postacią? Utwórz jedną grupę i zaznacz każde miejsce, w którym ta postać działa."}},
     {"id": "alone", "alone": true, "lay": ["main"], "check": {"use": "every-place", "params": {"of": "deeds"}},
-     "text": {"en": "Once more on your own: mark every deed of the main person in {main.label}.",
-              "de": "Noch einmal allein: markiere jede Tat der Hauptperson in {main.label}.",
-              "pl": "Jeszcze raz samodzielnie: zaznacz każdy czyn głównej postaci w {main.label}."}}]}],
+     "text": {"en": "{main.label}, once more on your own: mark every deed of the main person.",
+              "de": "{main.label}, noch einmal allein: markiere jede Tat der Hauptperson.",
+              "pl": "{main.label}, jeszcze raz samodzielnie: zaznacz każdy czyn głównej postaci."}}]}],
  "worksheets": [
   {"ref": "@demo/ark/bakery", "name": "The bakery", "use": "@demo/deeds",
    "params": {

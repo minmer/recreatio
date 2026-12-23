@@ -210,8 +210,8 @@ open library through the `SceneRefLook` context instead. Ids of board things:
 
 A scene can lie on the new workbench as one **object** among others (`pages/motion/bench/objects/sceneObject.ts`). Its engine stays as
 it is (`Program`, `World`, `Workshop`); the object only says, in the words of the bench (`bench/benchTypes.ts`), what can be done with
-it. In use today: the import dialog's tries and replays (`cogita/kitReview.ts`) and the bench frame (`bench/ui/Workbench.tsx`,
-`bench/useBench.ts`); the questions of a worksheet still stand on `SceneBench` above. All kit keys with examples: `guide-kits` part 13.
+it. It lies on the bench of a worksheet (`cogita/worksheet/bench/WorksheetBench.tsx` on the frame `bench/ui/Workbench.tsx` and
+`bench/useBench.ts`) and is tried by the import dialog (`cogita/kitReview.ts`); a lab question outside a worksheet stands on `SceneBench` above. All kit keys with examples: `guide-kits` part 13.
 
 | What | The scene |
 | --- | --- |

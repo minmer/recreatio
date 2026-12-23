@@ -27,9 +27,17 @@
  *     the frame and takes at most half; while it is open the asked number is its answer slot, the ask's row and the toolbox wait, and
  *     the object keeps `objectMinCalc` (a third) of the WHOLE height at 390×844 and 360×740; its result is set by the runner (R1)
  *   - the kits of a world (`benchKitsOfWorld`, package KITS): a tool of the world's copy of a kit runs, not the app's original
+ *   - nothing the learner built is lost (WB-FRAME-27/28, B3–B11): a state handed in later is laid on when nothing was done here; after
+ *     a change the younger stays and the other is one step of undo away; its own state coming back is no news; another sign empties
+ *     the registry, the tasks done and undo and lays each object's own start; objects that come later get their snapshot, objects not
+ *     on the bench keep theirs, a snapshot that cannot be opened stays as stored (its object not changed), one that fails too, never
+ *     more than 16; emptying asks when there is work and is one step of undo; version 2 has places of its own (an old reader never
+ *     writes over it, what it built later stands as its one object), the progress keeps them whole, a clock behind still ranks by
+ *     the stamp it was kept with
  *   - the check leaves nothing open behind it: it ends by itself, 0 when everything passed, 1 otherwise
  *
- * SHOTS=<dir> writes the pictures (Polish, 390×844, 844×390, 1280×800, 360×740; the calculator open at 390×844 and 360×740). No browser: FAIL, unless NO_BROWSER=1 (SKIP).
+ * SHOTS=<dir> writes the pictures (Polish, 390×844, 844×390, 1280×800, 360×740; the calculator open at 390×844 and 360×740; the question
+ * before emptying at 390×844 and 360×740). No browser: FAIL, unless NO_BROWSER=1 (SKIP).
  * VERBOSE=1 prints every check that passed too (with what it measured).
  */
 import { createRequire } from 'node:module';
@@ -126,6 +134,31 @@ if (RealChannel !== undefined) {
   globalThis.BroadcastChannel = class KeptChannel extends RealChannel {
     constructor(name) { super(name); channels.push(this); }
   };
+}
+
+/*
+ * The browser has ended before anything is counted (part 4). `Browser.close` (mcp/cdp.mjs) waits half a second after asking; on a busy
+ * machine the process, its stderr pipe and the DevTools socket can outlive that and were counted as left open. So: its socket closed and
+ * its process ended — each bounded; a process that does not end is killed (then its pipe is let go).
+ */
+const until = (ms, wait) => new Promise((done) => {
+  const timer = setTimeout(() => done(false), ms);
+  wait(() => { clearTimeout(timer); done(true); });
+});
+async function closeBrowser(b) {
+  await b.close().catch(() => {});
+  const ws = b.ws;
+  if (ws !== undefined && ws.readyState !== 3) {
+    try { ws.close(); } catch { /* closing */ }
+    await until(3000, (done) => ws.addEventListener('close', done, { once: true }));
+  }
+  const child = b.child;
+  const gone = () => (child.exitCode !== null || child.signalCode !== null) && (child.stderr === null || child.stderr.destroyed);
+  if (gone()) return;
+  if (!(await until(10000, (done) => child.once('close', done)))) {
+    try { child.kill('SIGKILL'); } catch { /* gone */ }
+    if (!(await until(3000, (done) => child.once('close', done)))) child.stderr?.destroy();
+  }
 }
 
 const work = mkdtempSync(join(tmpdir(), 'bench-frame-'));
@@ -767,11 +800,171 @@ try {
     }
   }
 
+  /* ---- WB-FRAME-27 (the reviewer's 3): a state handed in later for the same bench — laid on when nothing was done here; after a
+   *      change the younger stays and the other is ONE step of undo away (the learner told); the bench's own state back is no news ---- */
+  await open({ lang: 'pl', kit: 'text' }, [390, 844]);
+  {
+    const r = await ev(`
+      const out = {};
+      const text = () => window.__objects.find((x) => x.id === 'text');
+      const segs = () => text().snapshot().segs.map((s) => s.a + ':' + s.group).join(' ');
+      const ids = () => B().groups.map((g) => g.id).join();
+      const gA = { id: 'gA', kind: '', name: 'Alfa', color: 'v1', letter: 'A' };
+      const gB = { id: 'gB', kind: '', name: 'Beta', color: 'v2', letter: 'B' };
+      const seg = (n, a, g) => ({ id: 's' + n, group: g, a: a, b: a });
+      const state = (at, list, groups) => ({ v: 2, sign: 'frame-demo', at: at, objects: { text: { segs: list, links: [], notes: {}, n: list.length } }, groups: groups });
+      const mark = (a, g) => B().onDirect(() => text().perform({ mark: 'a', in: 'g' }, { a: [{ object: 'text', at: { t: 'text', a: a, b: a } }], g: g }));
+      const said = () => (B().message ? B().message.n : 0);
+      const n0 = said();
+      window.__arrive(state(1000, [seg(1, 0, 'gA')], [gA])); await h.frame();
+      out.late = segs(); out.lateGroups = ids(); out.lateUndo = B().canUndo; out.lateSaid = said() !== n0;
+      mark(2, 'gA'); await h.frame();
+      out.mine = segs(); out.mineAt = window.__stored.at;
+      const mineState = JSON.parse(JSON.stringify(window.__stored));
+      const far = Date.now() + 60000;
+      window.__arrive(state(far, [seg(1, 0, 'gA'), seg(2, 3, 'gB'), seg(3, 5, 'gB')], [gA, gB])); await h.frame();
+      out.took = segs(); out.tookGroups = ids(); out.tookSaid = B().message ? B().message.text : '';
+      out.tookStored = window.__stored.objects.text.segs.length; out.tookAt = window.__stored.at > far;
+      const n1 = said();
+      window.__arrive({ ...mineState, at: far + 100 }); await h.frame();
+      out.ownOld = segs() === out.took && said() === n1;
+      await h.click('[data-bn-undo]'); out.tookUndo = segs(); out.tookUndoGroups = ids();
+      await h.click('[data-bn-redo]'); out.tookRedo = segs();
+      mark(7, 'gB'); await h.frame();
+      const ours = segs(); const oursAt = window.__stored.at;
+      window.__arrive(state(oursAt, [seg(9, 9, 'gA')], [gA])); await h.frame();
+      out.kept = segs() === ours; out.keptSaid = B().message ? B().message.text : ''; out.keptAgain = window.__stored.at > oursAt;
+      await h.click('[data-bn-undo]'); out.keptUndo = segs(); out.keptUndoGroups = ids();
+      await h.click('[data-bn-redo]'); out.keptRedo = segs() === ours;
+      const saves = window.__saves(); const n2 = said();
+      window.__arrive({ ...window.__stored, at: window.__stored.at + 5 }); await h.frame();
+      out.echo = segs() === ours && window.__saves() === saves && said() === n2;
+      return out;`);
+    ok(r.late === '0:gA' && r.lateGroups === 'gA' && !r.lateUndo && !r.lateSaid, `B3 a state handed in after the first picture is laid on when nothing was done here: no step of undo, nothing said (${r.late})`);
+    ok(r.mine === '0:gA 2:gA' && r.mineAt > 1000, `B3 a change here is stamped after the state it stands on (${r.mineAt})`);
+    ok(r.took === '0:gA 3:gB 5:gB' && r.tookGroups === 'gA,gB' && /nowsza/.test(r.tookSaid) && r.tookStored === 3 && r.tookAt, `B3 a younger state from another device is laid on and written anew after it; the learner is told ("${r.tookSaid}")`);
+    ok(r.ownOld, 'B3 one of the bench\'s own earlier states coming back (a store that lags) is no news');
+    ok(r.tookUndo === '0:gA 2:gA' && r.tookUndoGroups === 'gA' && r.tookRedo === '0:gA 3:gB 5:gB', `B3 the work that was here is ONE step of undo away (${r.tookUndo}); redo lays the younger on again`);
+    ok(r.kept && /starsza/.test(r.keptSaid) && r.keptAgain, `B3 an older state after a change here: the work here stays and is written again after it ("${r.keptSaid}")`);
+    ok(r.keptUndo === '9:gA' && r.keptUndoGroups === 'gA' && r.keptRedo, `B3 the older one is ONE step of undo away (${r.keptUndo}); redo brings the work here back`);
+    ok(r.echo, 'B3 the bench\'s own state coming back is no news: nothing laid on, nothing written, nothing said');
+  }
+
+  /* ---- WB-FRAME-27 (the reviewer's 9): another sign is another bench — registry, tasks done and undo go; each object's own start ---- */
+  await open({ lang: 'pl', kit: 'text' }, [390, 844]);
+  {
+    const r = await ev(`
+      const out = {};
+      const text = () => window.__objects.find((x) => x.id === 'text');
+      const mark = (a, g) => B().onDirect(() => text().perform({ mark: 'a', in: 'g' }, { a: [{ object: 'text', at: { t: 'text', a: a, b: a } }], g: g }));
+      const now = () => [B().groups.length, B().done.length, B().canUndo, text().snapshot().segs.length].join();
+      const g = B().newGroup('', 'Alfa', ''); await h.frame();
+      mark(1, g.id); B().setDone(['t2']); await h.frame();
+      out.before = now();
+      window.__sign('frame-other', null); await h.frame(); await h.frame();
+      out.same = now();
+      mark(2, 'x'); await h.frame();
+      window.__newBench('frame-third', 1); await h.frame(); await h.frame();
+      out.fresh = now();
+      mark(4, 'y'); await h.frame();
+      const asking = B().clear(); await h.frame();
+      const yes = h.q('[data-ask-yes]'); out.asked = !!yes;
+      if (yes) await h.click(yes);
+      out.cleared = await asking;
+      out.afterClear = text().snapshot().segs.map((s) => s.a).join();
+      return out;`);
+    ok(r.before === '1,1,true,1', `B9 the first bench has a group, a task done, undo and a mark (${r.before})`);
+    ok(r.same === '0,0,false,0', `B9 another sign with nothing stored: the work on the same objects, the registry, the tasks done and undo all go (${r.same})`);
+    ok(r.fresh === '0,0,false,1', `B9 new objects of another bench start as THEY are written, with nothing of the first bench (${r.fresh})`);
+    ok(r.asked && r.cleared === true && r.afterClear === '0', `B9 emptying lays the new objects' own start on them, not the first bench's (${r.afterClear})`);
+  }
+
+  /* ---- WB-FRAME-27 (the reviewer's 10): objects that come later, objects not on the bench, a snapshot that cannot be opened or fails,
+   *      never more than a store reads ---- */
+  await open({ lang: 'pl', kit: 'text' }, [390, 844]);
+  {
+    const r = await ev(`
+      const out = {};
+      const get = (id) => window.__objects.find((x) => x.id === id);
+      const mark = (id, a, g) => B().onDirect(() => get(id).perform({ mark: 'a', in: 'g' }, { a: [{ object: id, at: { t: id, a: a, b: a } }], g: g }));
+      const seg = (n, a, g) => ({ id: 's' + n, group: g, a: a, b: a });
+      const shot = (list) => ({ segs: list, links: [], notes: {}, n: list.length });
+      const said = () => (B().message ? B().message.n : 0);
+      window.__arrive({ v: 2, sign: 'frame-demo', at: 1000, objects: { text: shot([seg(1, 0, 'gA')]), late: shot([seg(1, 2, 'gA')]), notes: { format: 'future', lines: 3 } },
+        groups: [{ id: 'gA', kind: '', name: 'Alfa', color: 'v1', letter: 'A' }] });
+      await h.frame();
+      out.unreadSaid = B().message ? B().message.text : '';
+      window.__addLate('late'); await h.frame(); await h.frame();
+      out.late = get('late') ? get('late').snapshot().segs.map((s) => s.a).join() : 'none';
+      const n0 = said();
+      mark('notes', 0, 'gA'); await h.frame();
+      out.notesKept = get('notes').snapshot().segs.length === 0 && said() > n0 && /nie da się otworzyć/.test(B().message.text);
+      mark('text', 4, 'gA'); await h.frame();
+      out.notesStored = JSON.stringify(window.__stored.objects.notes);
+      window.__dropObject('late'); await h.frame();
+      mark('text', 6, 'gA'); await h.frame();
+      out.ghost = window.__stored.objects.late ? window.__stored.objects.late.segs.map((s) => s.a).join() : 'gone';
+      const was = JSON.stringify(window.__stored.objects.text);
+      get('text').failSnapshot = true;
+      B().setDone(['t3']); await h.frame();
+      out.failKept = JSON.stringify(window.__stored.objects.text) === was && (window.__stored.done || []).includes('t3');
+      get('text').failSnapshot = false;
+      window.__addMany(20); await h.frame(); await h.frame();
+      mark('text', 8, 'gA'); await h.frame();
+      const ids = Object.keys(window.__stored.objects);
+      out.many = ids.length; out.first = ids.slice(0, 3).join();
+      return out;`);
+    ok(/Notatki/.test(r.unreadSaid) && /nie da się otworzyć/.test(r.unreadSaid), `B10 a stored snapshot this version cannot open: the learner hears it ("${r.unreadSaid}")`);
+    ok(r.late === '2', `B10 an object that comes later gets its stored snapshot (${r.late})`);
+    ok(r.notesKept, 'B10 work on an object whose stored snapshot cannot be opened is not done here (and the learner hears why)');
+    ok(r.notesStored === JSON.stringify({ format: 'future', lines: 3 }), `B10 that snapshot is written again as it was stored (${r.notesStored})`);
+    ok(r.ghost === '2', `B10 an object not on the bench now keeps what was stored of it when the bench is written (${r.ghost})`);
+    ok(r.failKept, 'B10 a snapshot that fails: what was stored of the object stays (never null)');
+    ok(r.many === 16 && r.first === 'text,board,notes', `B10 never more objects written than a store reads (${r.many}), those on the bench first (${r.first})`);
+  }
+
+  /* ---- WB-FRAME-27 (the reviewer's 11): emptying asks first when there is work, and is ONE step of undo ---- */
+  for (const size of [[390, 844], [360, 740]]) {
+    await open({ lang: 'pl', kit: 'text' }, size);
+    const tag = `${size[0]}x${size[1]}`;
+    const r = await ev(`
+      const out = {};
+      const text = () => window.__objects.find((x) => x.id === 'text');
+      out.emptyNoAsk = (await B().clear()) === true && !h.q('[data-ask-yes]');
+      B().onDirect(() => text().perform({ mark: 'a', in: 'g' }, { a: [{ object: 'text', at: { t: 'text', a: 1, b: 1 } }], g: 'gA' })); await h.frame();
+      out.saves = window.__saves();
+      window.__asking = B().clear(); await h.frame();
+      const dialog = h.q('.wk-modal');
+      out.asked = h.vis(h.q('[data-ask-yes]')); out.title = dialog ? dialog.querySelector('h2').textContent : '';
+      out.yesWord = h.q('[data-ask-yes]') ? h.q('[data-ask-yes]').textContent : '';
+      out.fits = !!dialog && h.R(dialog).x >= 0 && h.R(dialog).r <= innerWidth + 0.5;
+      return out;`);
+    await shot(`pl-${tag}-clear-ask`);
+    const r2 = await ev(`
+      const out = {};
+      const text = () => window.__objects.find((x) => x.id === 'text');
+      const no = h.qa('.wk-modal .wk-btn').find((b) => !b.hasAttribute('data-ask-yes'));
+      if (no) await h.click(no);
+      out.no = (await window.__asking) === false && text().snapshot().segs.length === 1 && window.__saves() === ${r.saves ?? -1};
+      window.__asking = B().clear(); await h.frame();
+      await h.click('[data-ask-yes]');
+      out.yes = (await window.__asking) === true && text().snapshot().segs.length === 0 && B().canUndo && window.__stored.objects.text.segs.length === 0;
+      out.said = B().message ? B().message.text : '';
+      await h.click('[data-bn-undo]');
+      out.undone = text().snapshot().segs.length === 1 && window.__stored.objects.text.segs.length === 1;
+      return out;`);
+    ok(r.emptyNoAsk, `B11 ${tag}: an empty bench is emptied without a question`);
+    ok(r.asked && r.title === 'Wyczyścić stół roboczy?' && r.yesWord === 'Wyczyść' && r.fits, `B11 ${tag}: with work on it the learner is asked first ("${r.title}" / "${r.yesWord}"), the question fits the screen`);
+    ok(r2.no, `B11 ${tag}: "no" keeps everything, nothing written`);
+    ok(r2.yes && /Cofnij/.test(r2.said), `B11 ${tag}: "yes" empties it as ONE step of undo, written, and says so ("${r2.said}")`);
+    ok(r2.undone, `B11 ${tag}: undo brings the work back, written again`);
+  }
+
   /* ---- 3. the stored state (benchStore.tsx) in node, bundled ---- */
   {
     const out = join(work, 'store.mjs');
     await build({
-      stdin: { contents: `export * from ${lit(join(FE, 'src/app/cogita/benchStore.tsx'))};`, resolveDir: FE, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'error',
+      stdin: { contents: `export * from ${lit(join(FE, 'src/app/cogita/benchStore.tsx'))};\nexport { absorb, mergePosition, placesToSend, EMPTY_PROGRESS } from ${lit(join(FE, 'src/app/cogita/learn.ts'))};`, resolveDir: FE, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'error',
       jsx: 'automatic', nodePaths: [join(FE, 'node_modules')], loader: { '.json': 'json', '.css': 'empty' },
       define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }), 'process.env.NODE_ENV': '"production"' }
     });
@@ -797,12 +990,88 @@ try {
     const win = S.windowBench();
     win.writeState('ws', 'lab', 's1', v2);
     ok(win.readState('ws', 'lab', 's1', 'text')?.groups.length === 1 && win.readState('ws', 'lab', 'zz', 'text') === null, 'Z1 a window keeps v2 per sign');
+
+    /* a learner as the store sees it: positions merged as `learn.ts` merges them, listeners told */
+    const fakeLearner = () => {
+      const listeners = new Set();
+      const L = {
+        progress: { ...S.EMPTY_PROGRESS, positions: new Map() }, sent: 0,
+        keepPosition: async (p) => { L.progress = S.absorb(L.progress, { kind: 'position', positions: [p] }); for (const l of listeners) l(); },
+        sendPositions: async () => { L.sent += 1; },
+        subscribe: (l) => { listeners.add(l); return () => { listeners.delete(l); }; }
+      };
+      return L;
+    };
+    const realNow = Date.now;
+
+    /* WB-FRAME-28 (the reviewer's 6): version 2 has places of its own — an old reader never finds it, so it never writes over it */
+    {
+      mem.clear();
+      const L = fakeLearner();
+      const st = S.learnerBench(L, 'w6');
+      const r1 = { id: 'r1', kind: 'r', props: { x: 1 } };
+      const r9 = { id: 'r9', kind: 'r', props: { x: 9 } };
+      try { Date.now = () => realNow() - 5000; st.writeState('ws', 'lab', 's6', { v: 2, sign: 's6', at: 1, objects: { scene: { things: [r1] }, text: { segs: [1] } }, groups: [] }, true); } finally { Date.now = realNow; }
+      const flows = [...L.progress.positions.keys()];
+      ok(flows.includes('bench:v2|ws|lab') && !flows.includes('bench:ws|lab') && mem.has('sc-bench2:w6|ws|lab') && !mem.has('sc-bench:w6|ws|lab'),
+        `B6 a state of version 2 has places of its own, apart from version 1's (${flows.join(', ')})`);
+      ok(st.read('ws', 'lab', 's6') === null, 'B6 a reader of version 1 (a cached tab, an old shell, InteractiveAnswer) finds nothing there: it never takes it for its own');
+      st.write('ws', 'lab', 's6', { things: [r9] }, true);
+      const mixed = st.readState('ws', 'lab', 's6', 'scene');
+      ok(mixed?.objects.text?.segs?.[0] === 1 && mixed.objects.scene.things[0].id === 'r9',
+        'B6 what an old reader built later never replaces the state of version 2: it stands as its one object, the rest untouched');
+      st.write('ws', 'lab', 's6', null, true);
+      const after = st.readState('ws', 'lab', 's6', 'scene');
+      ok(after?.objects.text?.segs?.[0] === 1 && after.objects.scene.things[0].id === 'r1', 'B6 an old reader that empties its bench never empties the state of version 2');
+      const pos = L.progress.positions.get('bench:v2|ws|lab');
+      const merged = S.mergePosition({ flow: pos.flow, step: 'bench', visited: [], at: pos.at - 1 }, pos);
+      const sent = S.placesToSend([...L.progress.positions.values()]);
+      const other = S.absorb({ ...S.EMPTY_PROGRESS, positions: new Map() }, { kind: 'position', positions: JSON.parse(JSON.stringify(sent)) });
+      ok(merged.bench?.shot?.v === 2 && sent.some((p) => p.flow === 'bench:v2|ws|lab') && other.positions.get('bench:v2|ws|lab')?.bench?.shot?.objects?.text?.segs?.[0] === 1,
+        'B6 the learner\'s progress keeps the place of version 2 whole: merged, sent and read on another device');
+      const L2 = fakeLearner();
+      const st2 = S.learnerBench(L2, 'w6b');
+      st2.write('ws', 'lab', 's6', { things: [r1] }, true);
+      ok(st2.readState('ws', 'lab', 's6', 'scene')?.objects.scene.things[0].id === 'r1', 'B6 where version 2 has nothing, what version 1 kept is read as one object');
+      st2.writeState('ws', 'lab', 's6', null, true);
+      const gone = st2.readState('ws', 'lab', 's6', 'scene');
+      ok(gone !== null && Object.keys(gone.objects).length === 0, 'B6 an emptied bench of version 2 stays empty: the older state of version 1 does not come back in its place');
+    }
+
+    /* WB-FRAME-27 (the reviewer's 8): a state counts with the stamp it was kept with — a writer whose clock is behind still ranks by it */
+    {
+      mem.clear();
+      const inner = S.benchStateOfPosition({ flow: 'f', step: 'bench', visited: [], at: 500, bench: { sign: 's8', shot: { v: 2, sign: 's8', at: 7, objects: {}, groups: [] } } }, 's8', 'x');
+      ok(inner?.at === 500, `B8 a state in the progress counts with the progress's stamp when its own is older (${inner?.at})`);
+      const LA = fakeLearner();
+      const LB = fakeLearner();
+      const A = S.learnerBench(LA, 'a8');
+      const Bd = S.learnerBench(LB, 'b8');
+      const P = realNow() - 300000;
+      try {
+        Date.now = () => P;
+        A.writeState('ws', 'lab', 's8', { v: 2, sign: 's8', at: P, objects: { text: { n: 1 } }, groups: [] }, true);
+        LB.progress = S.absorb(LB.progress, { kind: 'position', positions: [...LA.progress.positions.values()] });
+        /* B's clock is an hour behind */
+        Date.now = () => realNow() - 3600000;
+        Bd.writeState('ws', 'lab', 's8', { v: 2, sign: 's8', at: Date.now(), objects: { text: { n: 2 } }, groups: [] }, true);
+      } finally { Date.now = realNow; }
+      LA.progress = S.absorb(LA.progress, { kind: 'position', positions: [...LB.progress.positions.values()] });
+      const seen = A.readState('ws', 'lab', 's8', 'text');
+      ok(seen?.objects.text.n === 2 && seen.at > P, `B8 a fresh state from a device whose clock is behind is stamped after what it had seen and counts as the younger (+${(seen?.at ?? 0) - P} ms)`);
+      let told = 0;
+      const off = A.subscribe(() => { told += 1; });
+      void LA.keepPosition({ flow: 'other', step: 'x', visited: [], at: realNow() });
+      off();
+      void LA.keepPosition({ flow: 'other', step: 'y', visited: [], at: realNow() + 1 });
+      ok(told === 1, 'B3 the store tells when the learner\'s progress changes, so the stored state is read again (useStoredBenchState)');
+    }
   }
 } catch (e) {
   fails.push(`crashed: ${e?.stack ?? e}`);
   console.log('  CRASH', e?.stack ?? e);
 } finally {
-  if (browser !== null) await browser.close().catch(() => {});
+  if (browser !== null) await closeBrowser(browser);
   for (const channel of channels.splice(0)) { try { channel.close(); } catch { /* closed */ } }
   if (RealChannel !== undefined) globalThis.BroadcastChannel = RealChannel;
   try { rmSync(work, { recursive: true, force: true }); } catch { /* temp */ }

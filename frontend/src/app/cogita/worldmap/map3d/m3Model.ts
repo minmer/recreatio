@@ -5,8 +5,8 @@
  * <code>
  *   cached     the land grid and the region raster per layout hash and tier; the relief/AO per relief key; the rest per input
  *   sizes      every model's footprint and height live here (`LAB`, `BUILDING`, `TOWER_CAP`), the GL builders read them
- *   proxies    towers: upright cylinders (foot on the terrain at the current relief, top = foot + height + cap); fortresses and
- *              buildings: upright boxes; only things with `pick`
+ *   proxies    towers: upright cylinders (foot on the terrain at the current relief, top = foot + height + cap); laboratories
+ *              and buildings: upright boxes; only things with `pick`
  * </code>
  */
 
@@ -25,7 +25,7 @@ export const TOWER_CAP = 0.8;
  * 2026-12-23 (owner: "the ruins of the laboratories should be a similar size like the towers") — ONE size for every laboratory, at every
  * level: `half` world units per unit of the house (`gl/models/ruin.ts`: walls 1.12 wide, ridge 1.145 high), so its walls are about a
  * tower's width (2 R = 56) and its ridge about the height of a new learner's ordinary tower; `flat` the radius of ground its pad keeps
- * flat (the plot's corners and the stones beside it), `top` its highest point (units, the flag at 10). Was a fortress kit in three sizes.
+ * flat (the plot's corners and the stones beside it), `top` its highest point (units, the flag at 10). Replaces the old kit of three sizes (WB-RUIN-1).
  */
 export const LAB = { half: 54, flat: 55, top: 1.5 } as const;
 /** Small buildings: half-size and height. */
@@ -67,7 +67,7 @@ export interface M3Model {
   /** The island's largest side (far plane, limits). */
   readonly span: number;
   readonly towers: ReadonlyMap<string, M3Tower>;
-  /** Trees that do not stand on a tower, fortress or building (x, y, size). */
+  /** Trees that do not stand on a tower, laboratory or building (x, y, size). */
   readonly trees: readonly Disc[];
   /** Highest relief value (0 … ~1) on the grid. */
   readonly reliefMax: number;
@@ -81,7 +81,7 @@ export interface M3Model {
 
 const keyOfRelief = (i: Map3DInput): string => (i.relief === null ? '' : i.relief.key);
 
-/** The feet the AO darkens (towers, fortresses, buildings). */
+/** The feet the AO darkens (towers, laboratories, buildings). */
 function feetOf(i: Map3DInput): Disc[] {
   const out: Disc[] = [];
   for (const t of i.towers) out.push([t.x, t.y, t.r]);
@@ -92,7 +92,7 @@ function feetOf(i: Map3DInput): Disc[] {
 }
 
 /**
- * r8 Part 3 — the pads: a footprint (a tower's own radius, a fortress's corners, a building's corners), a flat radius that covers
+ * r8 Part 3 — the pads: a footprint (a tower's own radius, a laboratory's corners, a building's corners), a flat radius that covers
  * the footprint plus one grid triangle (so the footprint is flat on the mesh itself) and a radius where it has blended into the land.
  * Owner 2026-12-20 ("the area on the tower's height should have the tower's own radius"): the triangle's share is at most PAD_EDGE of the
  * footprint. Only a grid too coarse for that (seen from far: a step under 7 px) may lie a pixel off; close up the fine patch is exact.
@@ -133,7 +133,7 @@ function padKey(i: Map3DInput): string {
   return h.toString(36);
 }
 
-/** Trees clear of every footprint (towers r + 6, fortresses, buildings). */
+/** Trees clear of every footprint (towers r + 6, laboratories, buildings). */
 function treesOf(i: Map3DInput, g: LandGrid): Disc[] {
   const feet = feetOf(i);
   const cell = 64;

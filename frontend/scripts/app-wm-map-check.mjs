@@ -42,7 +42,7 @@ const entries = {
   graph: `${W}wmGraph.ts`, lines: `${W}wmLines.ts`, state: `${W}wmState.ts`, fx: `${W}wmFixtures.ts`,
   island: `${W}regions/rgIsland.ts`, view: `${W}regions/rgView.ts`, draw: `${W}regions/rgDraw.ts`, sceneOf: `${W}wmScene.ts`, geom: `${W}wmGeometry.ts`, wisl: `${W}wmIsland.ts`, cam: `${W}wmCamera.ts`,
   layers: `${W}regions/rgLayers.ts`, checks: `${W}regions/rgChecks.ts`, effort: `${W}regions/rgEffort.ts`,
-  hubs: `${W}regions/rgHubs.ts`, colors: `${W}wmColors.ts`
+  hubs: `${W}regions/rgHubs.ts`, colors: `${W}wmColors.ts`, labMark: `${W}labMark.ts`
 };
 await build({
   entryPoints: entries, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' },
@@ -50,7 +50,7 @@ await build({
 });
 globalThis.BroadcastChannel = undefined;
 const load = (n) => import(pathToFileURL(join(workspace, `${n}.js`)).href);
-const [SH, H, RG, LN, SC, G, L, S, F, IS, V, RD, SN, GE, WI, CAM, LY, CK, EF, HB, CO] = await Promise.all(Object.keys(entries).map(load));
+const [SH, H, RG, LN, SC, G, L, S, F, IS, V, RD, SN, GE, WI, CAM, LY, CK, EF, HB, CO, LM] = await Promise.all(Object.keys(entries).map(load));
 
 let failed = 0;
 let passed = 0;
@@ -560,7 +560,8 @@ const camAt = (cx, cy, s) => CAM.viewOf({ cx, cy, s, rot: -20, fore: Math.sin((5
     const layer = layerFor({ at: s >= 0.6 && item === null ? bigLeaf.key : item === null ? null : homeOf(item), item });
     const names = RD.planNames(ctx, v, layer, 390, 520);
     const shownArea = new Map(layer.areas.map((a) => [a.key, RD.nameShown(a, v.s)]));
-    const bld = RD.drawMarks(ctx, v, layer, shownArea, ink, 390, 520);
+    /* As `WorldPillars` draws them: the layer's marks, and the laboratories from their stage (`labMark.ts`; drawMarks skips them). */
+    const bld = [...RD.drawMarks(ctx, v, layer, shownArea, ink, 390, 520), ...LM.drawLabMarks(ctx, v, layer.buildings.filter((b) => b.kind === 'lab'), undefined, ink, 390, 520)];
     for (let i = 0; i < names.length; i += 1) for (let j = i + 1; j < names.length; j += 1) if (meets(names[i].box, names[j].box)) overlapNames += 1;
     const cands = [];
     for (const [id, p] of isl.pos) { const [x, y] = CAM.toScr(v, p[0], p[1], 20); if (layer.nameable.has(id) && x > 0 && y > 0 && x < 390 && y < 520 && 28 * s >= 12) cands.push({ id, box: [x - 30, y - 9, x + 30, y + 9] }); }

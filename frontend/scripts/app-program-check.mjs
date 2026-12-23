@@ -50,12 +50,17 @@ export { sceneObject } from '${app}pages/motion/bench/objects/sceneObject';
 export { drawingOf } from '${app}pages/motion/drawing';
 export { typingOn } from '${app}pages/motion/program/typing';
 `);
-await build({
-  entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', nodePaths: [join(process.cwd(), 'node_modules')],
-  banner: { js: "import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);" },
-  outfile: join(workspace, 'entry.mjs'),
-  define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }, loader: { '.css': 'empty' }, logLevel: 'error'
-});
+try {
+  await build({
+    entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', nodePaths: [join(process.cwd(), 'node_modules')],
+    banner: { js: "import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);" },
+    outfile: join(workspace, 'entry.mjs'),
+    define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }, loader: { '.css': 'empty' }, logLevel: 'error'
+  });
+} catch (e) {
+  await rm(workspace, { recursive: true, force: true });
+  throw e;
+}
 
 globalThis.BroadcastChannel = undefined;
 let passed = 0;

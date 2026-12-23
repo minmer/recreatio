@@ -13,11 +13,15 @@
  * kit=program puts the REAL program object (package PROGRAM) on the bench, its runs made here (no worker).
  * The bench stands in a laboratory's scope of the REAL calculator (package CALC): its button at the right of the task line, beside every
  * number the bench asks, its dock fixed at the bottom of the page.
+ * 2026-12-23 (WB-FRAME-27) — the objects are the page's state, so that the check can hand in a state later (`__arrive`), change the
+ * sign (`__sign`), lay another bench (`__newBench`), add and take objects (`__addLate`, `__dropObject`, `__addMany`); the real
+ * questions of the app (`UiHosts`) ask before the bench is emptied.
  */
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { setAppLang } from '../../../src/app/core/i18n';
+import { UiHosts } from '../../../src/app/ui/dialogs';
 import { readBenchKits } from '../../../src/app/pages/motion/bench/benchKits';
 import { benchKitsOfWorld, takeOriginals } from '../../../src/app/pages/motion/bench/worldKits';
 import type { BenchObject, BenchStateV2 } from '../../../src/app/pages/motion/bench/benchTypes';
@@ -127,10 +131,12 @@ const PROGRAM = {
   ]
 };
 
-function makeObjects(): BenchObject[] {
+/** `variant` 1: another bench whose text comes with a mark of its author (its own start, as written). */
+function makeObjects(variant = 0): BenchObject[] {
   const text = new DemoText('text', NAMES.text[lang], PARAS[lang], ['bench-base#give', 'bench-base#noteOn', 'bench-text#split', 'bench-base#remove'],
     [{ id: 'cause', label: L('cause', 'Ursache', 'przyczyna')[lang] }, { id: 'same', label: L('same', 'gleich', 'to samo')[lang] }],
     [{ id: 'people', label: L('People', 'Personen', 'Osoby')[lang] }, { id: 'places', label: L('Places', 'Orte', 'Miejsca')[lang] }]);
+  if (variant === 1) { text.segs = [{ id: 's1', group: 'pre', a: 0, b: 0 }]; text.n = 1; }
   const board = new DemoBoard('board', NAMES.board[lang], [{ id: 'r', label: 'R', count: 4 }, { id: 'c', label: 'C', count: 2 }, { id: 'l', label: 'L', count: 1 }],
     ['bench-base#remove', 'demo-board#value.r.value', 'demo-board#move']);
   board.words_ = { value: L('Value from the box', 'Wert aus der Kiste', 'Wartość z pudełka')[lang], valueAsk: L('Value', 'Wert', 'Wartość')[lang], move: L('Move', 'Verschieben', 'Przesuń')[lang], where: L('Where to?', 'Wohin?', 'Dokąd?')[lang] };
@@ -143,8 +149,12 @@ function makeObjects(): BenchObject[] {
   return kit === 'scene' ? [board, text, notes] : [text, board, notes];
 }
 
+/** How often the bench gave its state to be kept. */
+let saves = 0;
+const lateText = (id: string) => new DemoText(id, `Late ${id}`, [PARAS[lang][1]!], ['bench-base#remove'], [], []);
+
 function Page() {
-  const objects = useMemo(makeObjects, []);
+  const [objects, setObjects] = useState<BenchObject[]>(() => makeObjects(0));
   const kits = KITS;
   /* `__restore(state)`: lay a stored bench on it again (a new sign: the controller loads a state when its sign changes) */
   const [sign, setSign] = useState('frame-demo');
@@ -156,7 +166,7 @@ function Page() {
   const order = ['t1', 't2', 't3'];
   const bench = useBench({
     objects, shown: two ? [objects[0]!.id, objects[1]!.id] : [objects[0]!.id],
-    kits, tasks: { order, current, done }, sign, state: given, onState: setStored, memory: '',
+    kits, tasks: { order, current, done }, sign, state: given, onState: (s) => { saves += 1; setStored(s); }, memory: '',
     steps: { say: (s) => setSaid((x) => [...x, s]) }
   });
   const words = {
@@ -186,6 +196,14 @@ function Page() {
   w.__setTask = (id: string, doneIds?: string[]) => { setCurrent(id); if (doneIds) setDone(doneIds); };
   w.__readBenchState = readBenchState;
   w.__restore = (state: BenchStateV2) => { const next = `${sign}+`; setGiven({ ...state, sign: next }); setSign(next); };
+  /* WB-FRAME-27: a state handed in later for the same bench; another sign; another bench with new objects; objects added and taken */
+  w.__arrive = (state: BenchStateV2) => setGiven(state);
+  w.__sign = (next: string, state: BenchStateV2 | null) => { setGiven(state); setSign(next); };
+  w.__newBench = (next: string, variant: number) => { setObjects(makeObjects(variant)); setGiven(null); setSign(next); };
+  w.__addLate = (id: string) => setObjects((xs) => [...xs, lateText(id)]);
+  w.__dropObject = (id: string) => setObjects((xs) => xs.filter((x) => x.id !== id));
+  w.__addMany = (n: number) => setObjects((xs) => [...xs, ...Array.from({ length: n }, (_, i) => lateText(`m${i + 1}`))]);
+  w.__saves = () => saves;
   w.__calcHub = calcHub;
   w.__verdict = { benchWorld, benchGiven, judge, stateSign, readGoalLines };
   const task = model.tasks.find((x) => x.id === current);
@@ -194,6 +212,7 @@ function Page() {
       <CalcScope level="lab" calculator strip="lab:frame-demo">
         <Workbench bench={bench} tasks={withTasks ? model : null} calc={<CalcButton asks name={task?.title ?? ''} qkey={`frame-demo#${current}`} />} />
       </CalcScope>
+      <UiHosts />
     </div>
   );
 }

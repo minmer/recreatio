@@ -1,0 +1,66 @@
+/* 2026-12-23 (WORKSHEET F1, F5, F6) — A WORKSHEET ON ONE BENCH (WorksheetBench.tsx) and what rises from its task line (SheetRise.tsx).
+   Only --wk-* tokens. The bench fills its container: a place of the stage whole, a page a screen high. What rises stands where the task
+   list stands (grid area `list` of the frame), never beside the object, at most what the frame leaves (--bn-list-max). */
+
+.wsb { display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; min-height: min(40rem, calc(100dvh - var(--wk-space-8))); }
+.wsb-bench { flex: 1 1 auto; display: flex; min-height: 0; min-width: 0; }
+.wsb-bench > .bn { flex: 1 1 auto; }
+.wsb > .wsp-preview-bar { flex: none; }
+
+/* in a place of the stage (a worksheet opened full screen, a laboratory of the world) the bench takes the whole body */
+.wk-full-body:has(> .wk-fullframe-host > .wsb) { overflow: hidden; padding: 0; }
+.wk-fullframe-host:has(> .wsb) { height: 100%; }
+.wk-fullframe-host:has(> .wsb) > .wsb { min-height: 0; }
+
+/* the slot of the frame (Workbench `rise`) */
+.bn-rise { grid-area: list; display: flex; min-height: 0; max-height: var(--bn-list-max, 50%); overflow: hidden; border-top: 1px solid var(--wk-line-strong); box-shadow: var(--wk-shadow-pop); background: var(--wk-surface); }
+.bn-rise[hidden] { display: none; }
+.wsb-rise { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; width: 100%; max-width: var(--bn-panel-w); margin: 0 auto; }
+.wsb-rise-head { display: flex; align-items: center; gap: var(--wk-space-2); min-height: var(--wk-control-h); padding: 0 var(--wk-space-1) 0 var(--wk-space-4); border-bottom: 1px solid var(--wk-line); }
+.wsb-rise-title { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wsb-rise-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--wk-space-3) var(--wk-space-4) var(--wk-space-4); display: flex; flex-direction: column; gap: var(--wk-space-3); }
+.wsb-rise-body > * { margin-block: 0; }
+.wsb-rise-body .cg-context-question, .wsb-rise-body .wsp-pane, .wsb-rise-body .ws-task { margin: 0; }
+
+.wsb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); }
+.wsb-field { display: flex; flex-direction: column; gap: var(--wk-space-1); }
+.wsb-write { width: 100%; min-height: calc(var(--wk-control-h) * 2); resize: vertical; }
+
+/* what the last Check found */
+.wsb-said { display: flex; flex-direction: column; gap: var(--wk-space-2); }
+.wsb-said > p { margin: 0; }
+.wsb-said-right { color: var(--wk-ink-2); }
+.wsb-said-main { font-weight: 600; }
+.wsb-said-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--wk-space-1); }
+.wsb-said-cards li { display: flex; align-items: flex-start; gap: var(--wk-space-2); }
+.wsb-said-cards li.is-right .ui-icon { color: var(--wk-accent); }
+.wsb-said-cards li.is-wrong .ui-icon { color: var(--wk-warn); }
+
+/* the steps of help */
+.wsb-help { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--wk-space-3); }
+.wsb-help-step { display: flex; align-items: flex-start; gap: var(--wk-space-3); }
+.wsb-help-n { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--wk-space-6); height: var(--wk-space-6); border-radius: var(--wk-radius-pill); background: var(--wk-sunk); color: var(--wk-ink-2); font-size: var(--wk-text-sm); }
+.wsb-help-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--wk-space-1); }
+.wsb-help-main > p { margin: 0; }
+.wsb-help-label { font-weight: 600; }
+.wsb-solution { display: flex; flex-direction: column; gap: var(--wk-space-1); padding: var(--wk-space-2) var(--wk-space-3); border-radius: var(--wk-radius-sm); background: var(--wk-sunk); }
+.wsb-solution > p { margin: 0; }
+
+/* the learner's own notes (numbers the calculator takes, results dropped in) */
+.wsb-notes { display: flex; flex-direction: column; gap: var(--wk-space-2); }
+.wsb-notes h4 { margin: 0; }
+.wsb-notes ul { margin: 0; padding-inline-start: var(--wk-space-5); display: flex; flex-direction: column; gap: var(--wk-space-1); }
+.wsb-note-add { display: flex; gap: var(--wk-space-2); align-items: center; padding: var(--wk-space-1); border-radius: var(--wk-radius-sm); }
+.wsb-note-add > .wk-input { flex: 1 1 auto; min-width: 0; }
+.wsb-note-add[data-calc-drop].is-target, .wsb-note-add[data-calc-drop][data-calc-over] { box-shadow: 0 0 0 2px var(--wk-ring); }
+
+.wsb-requires { display: flex; flex-direction: column; gap: var(--wk-space-1); padding: var(--wk-space-2) var(--wk-space-3); border-radius: var(--wk-radius-sm); background: var(--wk-info-soft); }
+.wsb-requires > p, .wsb-requires ul { margin: 0; }
+
+/* a lab question opens as the bench (LabQuestionBench.tsx): one task, full screen at once; in a small page module a calm picture */
+.lqb { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: min(36rem, calc(100dvh - var(--wk-space-8))); min-width: 0; }
+.lqb > .bn { flex: 1 1 auto; }
+.wk-stage-body:has(> .lqb), .wk-stage-body:has(> .wk-place-live > .lqb) { overflow: hidden; }
+.lqb-still { display: flex; flex-direction: column; gap: var(--wk-space-2); align-items: flex-start; padding: var(--wk-space-3) var(--wk-space-4); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); }
+.lqb-still > p { margin: 0; }
+.lqb-answered { display: flex; flex-direction: column; gap: var(--wk-space-2); }

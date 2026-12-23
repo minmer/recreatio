@@ -6,12 +6,13 @@
  *   2. towers: level from fresh evidence (75 % / 90 %), conquered, validUntil, fading → faded, peak
  *   3. incremental recompute: one answer touches only its tower (+ its direct prerequisites when its own evidence changed) and the
  *      regions above (counted); the incremental state equals a full rebuild; `advance` touches only towers past validUntil
- *   4. ranks at 24 / 25 / 59 / 60 / 89 / 90 %, with and without a fortress; core towers; grace period of a wobbling rank
+ *   4. ranks at 24 / 25 / 59 / 60 / 89 / 90 %, with and without a laboratory; core towers; grace period of a wobbling rank
  *   5. attack: 12–20 questions in regions of 10, 86 and 600 towers; one question per sub-region first; timer × `time` (= the
  *      contest's `timedRules`), late answers, speed bonus; honest result; prediction stored, never counted; self-rating start height
  *   6. battle: size before it starts, one level down after a wrong answer, a won battle conquers the tower
  *   7. situations ≤ 3, one per kind, consistent with the region state, deterministic; training ordered foundation first
- *   8. settings reader (defaults, problems, refs); fortress seals / defenders; traps; friendly streak; the adapter from the world
+ *   8. settings reader (defaults, problems, refs); a laboratory's needed towers and question groups (`fortressOf`: the code
+ *      keeps its old name, WB-RUIN-2); traps; friendly streak; the adapter from the world
  *
  *   node scripts/app-world-model-check.mjs
  */
@@ -205,8 +206,8 @@ const g10 = generated(10, 3), g86 = generated(86, 5), g600 = generated(600, 7);
     const st = M.buildModel(flat, spec.slice(0, k).map(([id]) => ans(`g/${id}/0`, T0, 1, 'rev')), T0 + MIN);
     return M.readRank(flat, st, 'R', M.DEFAULT_MODEL_SETTINGS.ranks, fortress).rank;
   };
-  check('ranks: 24 / 25 / 59 / 60 / 89 / 90 % without a fortress → 1 2 2 3 3 4', [24, 25, 59, 60, 89, 90].map((k) => rankAt(k, 'none')), [1, 2, 2, 3, 3, 4]);
-  check('ranks: with a fortress — 90 % and open → 3; solved → 4; 89 % solved → 3', [rankAt(90, 'open'), rankAt(90, 'solved'), rankAt(89, 'solved')], [3, 4, 3]);
+  check('ranks: 24 / 25 / 59 / 60 / 89 / 90 % without a laboratory → 1 2 2 3 3 4', [24, 25, 59, 60, 89, 90].map((k) => rankAt(k, 'none')), [1, 2, 2, 3, 3, 4]);
+  check('ranks: with a laboratory — 90 % and open → 3; solved → 4; 89 % solved → 3', [rankAt(90, 'open'), rankAt(90, 'solved'), rankAt(89, 'solved')], [3, 4, 3]);
   /* Effort: a tower with two groups weighs double. */
   const heavy = hand([['big', [], 2], ['s1', [], 1], ['s2', [], 1]], { regions: [{ key: 'R', parent: null, towers: ['big', 's1', 's2'] }] });
   const hs = M.buildModel(heavy, [ans('g/big/0', T0, 1, 'rev'), ans('g/big/1', T0, 1, 'rev')], T0 + MIN);
@@ -402,7 +403,7 @@ function play(s, knows, ms = 4000) {
   check('training: each tower with its explanation paths', [...tr.paths.keys()], tr.towers);
 }
 
-/* == 8. Settings, fortress, traps, streak ======================================================================================= */
+/* == 8. Settings, laboratory, traps, streak ==================================================================================== */
 {
   const d = M.readModelSettings(undefined);
   check('settings: defaults', [d.value.ranks.thresholds, d.value.ranks.graceDays, d.value.figures, d.problems], [[25, 60, 90], 7, { knights: true, defenders: true }, []]);
@@ -420,11 +421,11 @@ function play(s, knows, ms = 4000) {
   const mw = hand([['A', [], 2], ['B', [], 2], ['C', ['A', 'B'], 2]]);
   const st = M.buildModel(mw, [...allRight(mw, 'A', T0), ans('g/C/0', T0, 1, 'worksheet:lab1')], T0 + MIN);
   const f = M.fortressOf(mw, st, { id: 'lab1', needs: ['A', 'B'], tasks: [{ id: 'k1', groups: ['g/A/0', 'g/C/0'] }, { id: 'k2', groups: ['g/B/1'] }, { id: 'k3', groups: [] }] });
-  check('fortress: a seal per needed tower (broken when conquered)', f.seals, [{ tower: 'A', broken: true }, { tower: 'B', broken: false }]);
-  check('fortress: a defender per question group of a task; conquered towers send none; beaten by fresh evidence', f.defenders.map((x) => [x.task, x.group, x.tower, x.beaten]), [['k1', 'g/C/0', 'C', true], ['k2', 'g/B/1', 'B', false]]);
-  check('fortress: walls stand while a seal is whole; not solved while a defender stands → rank state open', [f.wallsDown, f.solved, f.state], [false, false, 'open']);
+  check('laboratory: one entry per needed tower (done when conquered)', f.seals, [{ tower: 'A', broken: true }, { tower: 'B', broken: false }]);
+  check('laboratory: one entry per question group of a task unless all its towers are conquered (named by its first tower not conquered); done by fresh evidence', f.defenders.map((x) => [x.task, x.group, x.tower, x.beaten]), [['k1', 'g/C/0', 'C', true], ['k2', 'g/B/1', 'B', false]]);
+  check('laboratory: a needed tower not conquered; not solved while a group is open → rank state open', [f.wallsDown, f.solved, f.state], [false, false, 'open']);
   const st2 = M.applyAnswers(mw, st, [ans('g/B/1', T0 + 2 * MIN, 1, 'fortress:lab1:x')]);
-  check('fortress: storming wins → solved', M.fortressOf(mw, st2, { id: 'lab1', needs: ['A', 'B'], tasks: [{ id: 'k1', groups: ['g/A/0', 'g/C/0'] }, { id: 'k2', groups: ['g/B/1'] }] }).state, 'solved');
+  check('laboratory: a right answer in it (via fortress:…, the old name kept) → solved', M.fortressOf(mw, st2, { id: 'lab1', needs: ['A', 'B'], tasks: [{ id: 'k1', groups: ['g/A/0', 'g/C/0'] }, { id: 'k2', groups: ['g/B/1'] }] }).state, 'solved');
 }
 {
   const can = (tag) => new Set(tag === 'sign' ? ['g1', 'g2'] : ['g3']);

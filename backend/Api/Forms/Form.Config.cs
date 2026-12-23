@@ -140,13 +140,18 @@ public static partial class Form
                 }
 
                 /*
+                 * 2026-12-23 (Phase 0, P0.3): die Huelle fuer das Amt kommt NEBEN die der Annahme, nie
+                 * darueber — vorher wurde `seat_key_for_intake` hier geleert. Nach dem Leeren von
+                 * `seat_key_for_area` (Schritt 7) bliebe sonst nur diese Huelle, und die liest niemand.
+                 */
+                /*
                  * NUR die Plaetze DIESES Bausteins. Ohne die Verbindung ueber
                  * `registration` liesse sich von hier aus ein fremder Platz
                  * umschreiben — mit einer Huelle, die der Absender gewaehlt hat.
                  */
                 await using var cmd = new SqlCommand("""
                     UPDATE a
-                       SET a.seat_key_for_office = @blob, a.seat_key_for_intake = NULL
+                       SET a.seat_key_for_office = @blob
                       FROM app.access a
                      WHERE a.id = @seat
                        AND EXISTS (SELECT 1 FROM app.registration r

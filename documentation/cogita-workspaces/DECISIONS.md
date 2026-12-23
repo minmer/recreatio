@@ -1081,3 +1081,6 @@ Right: a `not` of three words (more than the slack) — the sample "the cat too"
 
 ### WB-GUIDES-5 — what is not on the screen yet is said once, as the present state
 The guides say in one sentence where the app stops today (worksheet questions still on `SceneBench`, a worksheet's `use` written out only by the import check and dialog, the calculator's lab and worksheet levels read only by the import check) instead of describing a plan; phase 2 reads those places again.
+
+### WB-GUIDES-6 — the guides follow the worksheet bench as it now stands
+When package WORKSHEET laid worksheets on one bench (`worksheet/bench/WorksheetBench.tsx`), wrote out `use` on the screen and gave the calculator the task and laboratory levels, the sentences of WB-GUIDES-5 about what was not on the screen yet were changed to describe that (guide-kits §12, 13.7, 13.8; scene-module-format; the format key s22Calculator).

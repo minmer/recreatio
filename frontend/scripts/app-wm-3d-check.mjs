@@ -586,7 +586,7 @@ for (const NP of [86, 600]) {
       if (!higher) summits += 1;
     }
     check(`relief ${NP}: one landscape, not a dome per tower — ${summits} of ${m.input.towers.length} towers stand on a local top (≤ 60 %)`, summits <= m.input.towers.length * 0.6);
-    /* Pads: around every tower, fortress and building the ground is flat over its flat radius at every amplitude (nothing tilts or floats). */
+    /* Pads: around every tower, laboratory and building the ground is flat over its flat radius at every amplitude (nothing tilts or floats). */
     let worst = 0;
     for (const p of Model.padsOf(m.input, T.step)) for (const a of [0, amp * 0.3, amp, amp * 1.3]) {
       const c = Terrain.heightAt(T, p[0], p[1], a);
@@ -666,7 +666,7 @@ for (const NP of [86, 600]) {
     console.log(`info coast ${NP}: longest straight run (tangent within 15°) ${now.longest.toFixed(0)} = ${(now.longest / sp).toFixed(2)} tower spacings (round-3 land ${(old.longest / sp).toFixed(2)}); measured in ${(performance.now() - tb).toFixed(0)} ms`);
     check(`coast ${NP}: no straight coast run longer than 3 tower spacings (the towerless margin rounds bays and capes; was 2 before it) (${(now.longest / sp).toFixed(2)})`, now.longest <= 3 * sp);
     const kept = Model.padsOf(m.input, T.step).every((p) => Terrain.landDepth(m.grid, p[0], p[1]) >= p[4] + m.input.beach * 0.9);
-    check(`coast ${NP}: every tower, fortress and building keeps its footprint and the beach on land`, kept);
+    check(`coast ${NP}: every tower, laboratory and building keeps its footprint and the beach on land`, kept);
     const opts = { box: m.input.box, land: m.input.land, beach: m.input.beach, target: Lod.terrainTarget('desktop'), smooth: 0.4 * m.input.relief.spacing, seed: Relief.seedOf(m.input.hash), keep: [], ...Model.softOf(m.input) };
     const g1 = Terrain.landGridOf(opts), g2 = Terrain.landGridOf(opts);
     check(`coast ${NP}: the same island gives the same coast (seeded by its hash)`, g1.depth.length === g2.depth.length && g1.depth.every((v, k) => v === g2.depth[k]));

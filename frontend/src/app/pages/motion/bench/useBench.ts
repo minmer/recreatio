@@ -513,9 +513,10 @@ export function useBench(o: UseBenchOptions): BenchController {
     future.current = [];
     return true;
   };
-  const apply = (states: ReadonlyMap<string, string>, groups: readonly BenchGroup[]) => {
-    /* an object whose stored work this version cannot open stays as it is (that work is kept as stored) */
-    for (const [id, text] of states) { const x = objectsRef.current.get(id); if (x !== undefined && !keeping.current.unread.has(id)) loadInto(x, text); }
+  /* `stepping`: a step of undo or redo — an object whose stored work this version cannot open stays as it is (that work is kept as
+   *  stored); taking back what was just done takes back everything */
+  const apply = (states: ReadonlyMap<string, string>, groups: readonly BenchGroup[], stepping = false) => {
+    for (const [id, text] of states) { const x = objectsRef.current.get(id); if (x !== undefined && !(stepping && keeping.current.unread.has(id))) loadInto(x, text); }
     registry.current = groups;
     const known = new Set(groups.map((g) => g.id));
     dispatch({ type: 'forget', gone: (h) => h.bound !== null && h.bound[EACH_NAME.groups] !== undefined && !known.has(h.bound[EACH_NAME.groups]!) });
@@ -526,7 +527,7 @@ export function useBench(o: UseBenchOptions): BenchController {
     if (e === undefined) return;
     past.current = past.current.slice(0, -1);
     future.current = [...future.current, e];
-    apply(e.before, e.groupsBefore);
+    apply(e.before, e.groupsBefore, true);
     dispatch({ type: 'end' });
     save(); bump();
   }, [save, dispatch]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -535,7 +536,7 @@ export function useBench(o: UseBenchOptions): BenchController {
     if (e === undefined) return;
     future.current = future.current.slice(0, -1);
     past.current = [...past.current, e];
-    apply(e.after, e.groupsAfter);
+    apply(e.after, e.groupsAfter, true);
     save(); bump();
   }, [save]); // eslint-disable-line react-hooks/exhaustive-deps
 

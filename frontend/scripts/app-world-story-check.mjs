@@ -64,7 +64,7 @@ const ids = new Map();
 for (const e of lib.store.all()) { const r = e.data?._ref; if (typeof r === 'string' && r !== '') ids.set(`@${r}`, e.id); }
 const id = (ref) => ids.get(ref) ?? `?${ref}`;
 const refOf = new Map([...ids].map(([r, i]) => [i, r]));
-const { cards } = await lib.cards('world-story');
+const { cards, context } = await lib.cards('world-story');
 const view = lib.docs('view').find((d) => d.data?.landscape?.style === 'world');
 const input = M.worldInputOf(lib, cards, { placeKinds: view === undefined ? [] : M.placeKindsOf(view.data) });
 const world = M.readWorld(input);
@@ -72,9 +72,9 @@ const towers = ['@wst/t/voltage', '@wst/t/current', '@wst/t/resistor', '@wst/t/c
 check('1 four towers, in the order they are learnt (Voltage → Current → Resistor → Capacitor)', world.order.map((x) => refOf.get(x) ?? x), towers);
 const labDoc = lib.docs('worksheet')[0];
 const labId = labDoc?.id ?? '?lab';
-const bench = cards.find((c) => c.answer?.form === 'interactive');
+const bench = context.find((c) => c.answer?.form === 'interactive');
 check('1 the ruin laboratory: one worksheet, a bench task on the shipped kit (build: close the circuit) beside a plain question',
-  [lib.docs('worksheet').length, bench?.answer?.sceneTask?.kind ?? null, (bench?.answer?.drawing ?? '').includes('"electronics"'), M.readWorksheet(labId, labDoc?.data).phases.flatMap((p) => p.tasks.map((t) => t.title))],
+  [lib.docs('worksheet').length, bench?.answer?.sceneTask?.kind ?? null, JSON.stringify(bench?.answer ?? {}).includes('electronics'), M.readWorksheet(labId, labDoc?.data).phases.flatMap((p) => p.tasks.map((t) => t.title))],
   [1, 'build', true, ['Close the circuit', 'Fill it up']]);
 
 /* == 2. a path on its road ============================================================================================================== */
@@ -125,9 +125,11 @@ check('5 her story closed: nobody leads any more', M.ledWalkers(led, null, null)
 check('5 the share of a leg: half way at half time (full motion), at once without full motion',
   [M.legShare(lead, 5500, 'full'), M.legShare(lead, 6000, 'full'), M.legShare(lead, 5100, 'reduced'), M.legShare(lead, 5100, 'off')],
   [{ k: 0.5, walking: true }, { k: 1, walking: false }, { k: 1, walking: false }, { k: 1, walking: false }]);
-const at = (now, motion) => { const p = M.walkerAt(led[0], now, motion); return [Math.round(p.x), Math.round(p.y), p.step === -1 ? 'stands' : 'walks']; };
-check('5 where she is: at the scene, half way on the road, at the next scene (standing); reduced: already there',
-  [at(4000, 'full'), at(5500, 'full'), at(7000, 'full'), at(5500, 'reduced')], [[0, 0, 'stands'], [75, 0, 'walks'], [100, 50, 'stands'], [100, 50, 'stands']]);
+/* She walks BESIDE the road (WALKER_SIDE, 44 units): near the road's point at that distance, far from the other two. */
+const roadAt = { 0: [0, 0], 75: [75, 0], 150: [100, 50] };
+const at = (now, motion) => { const p = M.walkerAt(led[0], now, motion); const near = Object.entries(roadAt).filter(([, [x, y]]) => Math.hypot(p.x - x, p.y - y) <= 50).map(([d]) => Number(d)); return [near, p.step === -1 ? 'stands' : 'walks']; };
+check('5 where she is: setting off at the scene, half way along the road, at the next scene standing; reduced: already there',
+  [at(5000, 'full'), at(5500, 'full'), at(6000, 'full'), at(5500, 'reduced')], [[[0], 'walks'], [[75], 'walks'], [[150], 'stands'], [[150], 'stands']]);
 
 /* == 6. the stage ======================================================================================================================== */
 const ch = (kind, motion, place, opts) => M.changeOf(kind, motion, place, opts);

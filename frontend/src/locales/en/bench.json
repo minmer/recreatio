@@ -118,5 +118,14 @@
     "level2": "close up",
     "out": "Zoom out",
     "in": "Zoom in"
+  },
+  "keep": {
+    "clearTitle": "Empty the workbench?",
+    "clearBody": "What is built, marked and connected on it goes away. Undo brings it back while this page stays open.",
+    "clearYes": "Empty",
+    "cleared": "The workbench is empty again. Undo brings back what was on it.",
+    "took": "Newer work on this bench came in and is shown now. Undo brings back what was here.",
+    "kept": "Older work on this bench came in; what is here is newer and stays. Undo shows the older one.",
+    "unread": "The saved work on “{name}” cannot be opened in this version of the app. It stays as it was saved and is not changed here; load the page anew to go on with it."
   }
 }

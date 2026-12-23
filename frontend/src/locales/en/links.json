@@ -64,6 +64,7 @@
     "keys": "Computing the link keys…",
     "areas": "Opening the areas for the link…",
     "role": "Connecting the link with the role…",
+    "intake": "Creating the area’s intake key for people who come without an account…",
     "seal": "Sealing the link…"
   },
   "needPassword": "Enter your password first.",

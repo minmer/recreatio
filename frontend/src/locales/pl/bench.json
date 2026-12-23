@@ -118,5 +118,14 @@
     "level2": "z bliska",
     "out": "Pomniejsz",
     "in": "Powiększ"
+  },
+  "keep": {
+    "clearTitle": "Wyczyścić stół roboczy?",
+    "clearBody": "Zniknie to, co jest na nim zbudowane, zaznaczone i połączone. „Cofnij” przywraca to, dopóki ta strona jest otwarta.",
+    "clearYes": "Wyczyść",
+    "cleared": "Stół jest znowu pusty. „Cofnij” przywraca to, co na nim było.",
+    "took": "Przyszła nowsza praca z tego stołu i jest teraz pokazana. „Cofnij” przywraca to, co było tutaj.",
+    "kept": "Przyszła starsza praca z tego stołu; to, co jest tutaj, jest nowsze i zostaje. „Cofnij” pokaże starszą.",
+    "unread": "Zapisanej pracy w „{name}” nie da się otworzyć w tej wersji aplikacji. Zostaje taka, jak ją zapisano, i nie jest tu zmieniana; wczytaj stronę od nowa, aby pracować dalej."
   }
 }

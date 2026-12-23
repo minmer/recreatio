@@ -30,7 +30,7 @@
  * (`max(now, the progress's stamp + 1)`), and a state read from the progress counts with `max(its own, the progress's)` (WB-FRAME-27).
  */
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { BENCH_LIMITS } from '../pages/motion/bench/benchLimits';
 import type { BenchGroup, BenchStateV2 } from '../pages/motion/bench/benchTypes';
@@ -56,6 +56,8 @@ export interface BenchStore {
   writeState(scope: string, bench: string, sign: string, state: BenchStateV2 | null, now?: boolean): void;
   /** What waits goes out. */
   flush(): void;
+  /** 2026-12-23 (WB-FRAME-27) — told when what is kept may have changed (the learner's progress, another tab); a state is read again. */
+  subscribe?(listener: () => void): () => void;
 }
 
 const place = (scope: string, bench: string): string => `${scope}|${bench}`;
@@ -140,6 +142,26 @@ function writeDevice(key: string, sign: string, state: BenchStateV2 | null, at: 
   try { localStorage.setItem(slotV2(key), JSON.stringify(state ?? emptied(sign, at))); } catch { /* only for now */ }
 }
 
+/**
+ * A state of version 2 — and what a reader of version 1 built on this bench AFTER it (a cached tab, an old shell): that shot is the one
+ * object `oldObject`, the younger by its stamp (nothing it built is hidden; nothing else of the bench is touched). Where version 2 has
+ * nothing, what version 1 kept is the bench. An emptying by version 1 never empties version 2.
+ */
+function withLaterV1(v2: BenchStateV2 | null, v1: BenchStateV2 | null, oldObject: string): BenchStateV2 | null {
+  if (v2 === null) return v1;
+  if (v1 === null || oldObject === '' || v1.at <= v2.at) return v2;
+  const shot = v1.objects[oldObject];
+  return shot === undefined || shot === null ? v2 : { ...v2, at: v1.at, objects: { ...v2.objects, [oldObject]: shot } };
+}
+
+/** Another tab of this browser changed a bench of version 2. */
+function hearDevice(listener: () => void): () => void {
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return () => undefined;
+  const heard = (e: StorageEvent) => { if (e.key === null || e.key.startsWith('sc-bench2:')) listener(); };
+  window.addEventListener('storage', heard);
+  return () => window.removeEventListener('storage', heard);
+}
+
 /* -- the places ------------------------------------------------------------------------------------------------------------------------ */
 
 /** Only this browser: per learner (`who`: a short key of the account or the seat; '' — nobody). */
@@ -147,10 +169,11 @@ export function deviceBench(who: string): BenchStore {
   return {
     read: (scope, bench, sign) => readBenchShot(`${who}|${place(scope, bench)}`, sign),
     write: (scope, bench, sign, shot) => writeBenchShot(`${who}|${place(scope, bench)}`, sign, shot),
-    /* version 2 — or, only where it has nothing for this bench, what version 1 kept */
-    readState: (scope, bench, sign, oldObject) => { const d = readDevice(`${who}|${place(scope, bench)}`, sign, oldObject); return d.v2 ?? d.v1; },
+    /* version 2 — or, only where it has nothing for this bench, what version 1 kept; a younger old shot as its one object */
+    readState: (scope, bench, sign, oldObject) => { const d = readDevice(`${who}|${place(scope, bench)}`, sign, oldObject); return withLaterV1(d.v2, d.v1, oldObject); },
     writeState: (scope, bench, sign, state) => writeDevice(`${who}|${place(scope, bench)}`, sign, state, state?.at ?? Date.now()),
-    flush: () => undefined
+    flush: () => undefined,
+    subscribe: hearDevice
   };
 }
 
@@ -185,7 +208,7 @@ export function benchOfPosition(pos: FlowPosition | undefined, sign?: string): B
 /** So long (ms) after the last change it goes into the learner's progress. */
 const QUIET = 8000;
 
-type Keeps = Pick<Learner, 'progress' | 'keepPosition'> & Partial<Pick<Learner, 'sendPositions'>>;
+type Keeps = Pick<Learner, 'progress' | 'keepPosition'> & Partial<Pick<Learner, 'sendPositions' | 'subscribe'>>;
 
 /** The device and the learner's progress: the younger state counts; what this device has and the progress has not goes there. */
 export function learnerBench(learner: Keeps, who: string, quiet = QUIET): BenchStore {
@@ -240,29 +263,33 @@ export function learnerBench(learner: Keeps, who: string, quiet = QUIET): BenchS
     },
     readState: (scope, bench, sign, oldObject) => {
       const d = readDevice(`${who}|${place(scope, bench)}`, sign, oldObject);
-      const pos = learner.progress.positions.get(placeV2(scope, bench));
-      const there = benchStateOfPosition(pos, sign, oldObject);
-      const gone = emptiedAt(pos, sign);
-      if (d.v2 !== null || there !== null || gone !== null) {
-        const best = younger(d.v2, there);
-        /* emptied elsewhere after this device last built */
-        return gone !== null && (best === null || gone > best.at) ? emptied(sign, gone) : best;
-      }
-      /* version 2 has nothing for this bench: what version 1 kept, as one object (as before) */
+      /* what version 1 kept: on this device or in the progress, the younger; emptied after it: none */
       const pos1 = learner.progress.positions.get(placeV1(scope, bench));
       const best1 = younger(d.v1, benchStateOfPosition(pos1, sign, oldObject));
       const gone1 = emptiedAt(pos1, sign);
-      return gone1 !== null && best1 !== null && gone1 > best1.at ? null : best1;
+      const v1 = gone1 !== null && best1 !== null && gone1 > best1.at ? null : best1;
+      const pos = learner.progress.positions.get(placeV2(scope, bench));
+      const there = benchStateOfPosition(pos, sign, oldObject);
+      const gone = emptiedAt(pos, sign);
+      /* version 2 has nothing for this bench: what version 1 kept, as one object (as before) */
+      if (d.v2 === null && there === null && gone === null) return v1;
+      const best = younger(d.v2, there);
+      /* emptied elsewhere after this device last built */
+      return withLaterV1(gone !== null && (best === null || gone > best.at) ? emptied(sign, gone) : best, v1, oldObject);
     },
     writeState: (scope, bench, sign, state, now = false) => {
       const flow = placeV2(scope, bench);
       const key = `${who}|${place(scope, bench)}`;
-      const at = stampFor(flow, readDevice(key, sign, '').v2?.at ?? 0);
+      const at = stampFor(flow, key === '' ? 0 : readSlot(slotV2(key), sign, '')?.at ?? 0);
       const stamped = state === null ? null : { ...state, sign, at };
       writeDevice(key, sign, stamped, at);
       wait(flow, sign, stamped, at, now);
     },
-    flush
+    flush,
+    subscribe: (listener) => {
+      const offs = [hearDevice(listener), learner.subscribe?.(listener) ?? (() => undefined)];
+      return () => { for (const off of offs) off(); };
+    }
   };
 }
 
@@ -324,6 +351,24 @@ export function useKeptBenchState(store: BenchStore, scope: string, bench: strin
     };
     waits.current = { timer: window.setTimeout(() => out(false), PAUSE), out };
   }, []);
+}
+
+/**
+ * 2026-12-23 (WB-FRAME-27) — THE STORED STATE OF A BENCH, READ AGAIN whenever what is kept may have changed: the learner's progress (a
+ * younger state from another device arrives a while after the page opened) or another tab. Hand it to `useBench` as `state`: the bench
+ * lays a younger one on when nothing was changed there since, else keeps the younger of the two with the other one step of undo away.
+ */
+export function useStoredBenchState(store: BenchStore, scope: string, bench: string, sign: string, oldObject: string): BenchStateV2 | null {
+  const read = useCallback(() => store.readState(scope, bench, sign, oldObject), [store, scope, bench, sign, oldObject]);
+  const [state, setState] = useState<BenchStateV2 | null>(read);
+  useEffect(() => {
+    /* the same one again (its sign and stamp): no news */
+    const same = (a: BenchStateV2 | null, b: BenchStateV2 | null) => a === b || (a !== null && b !== null && a.sign === b.sign && a.at === b.at);
+    const again = () => setState((was) => { const now = read(); return same(was, now) ? was : now; });
+    again();
+    return store.subscribe?.(again);
+  }, [store, read]);
+  return state;
 }
 
 /** The benches inside belong to this learner; without one: to this device — or, shown to others (`shown`), only to this window. What waits goes out when one leaves. */

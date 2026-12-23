@@ -1,12 +1,13 @@
 /**
- * 2026-12-18 — THE PLAY SIDE OF THE WORLD MODEL (`worldmap/play/playModel.ts`: ModelKeeper, readRegions, fortressStates, groupCards)
+ * 2026-12-18 — THE PLAY SIDE OF THE WORLD MODEL (`worldmap/play/playModel.ts`: ModelKeeper, readRegions, the laboratories' states
+ *   (`fortressStates`, the old name kept: WB-RUIN-2), groupCards)
  * on the Chemia-shaped synthetic fixture (86 towers, 3 regions, 11 subregions), with and without mapHints:
  *   1. the keeper: one build, then only new answers applied; equals a full rebuild; a removed answer → a rebuild; advance fades
  *   2. readings: every region at every level, the three parts sum to 1, attackable = unconquered towers whose prerequisites hold,
  *      first entry asks the self-rating (until something is met or a rating is stored)
  *   3. ranks with wobble: the held rank stays, `write` stores the start, the grace period drops it; names: the world's own, else null
  *   4. training and situations: derived from the same state (≤ 3, one per kind), training foundation first
- *   5. fortresses: the region of a lab = the lowest holding all its towers; state open/solved per region
+ *   5. laboratories: the region of a lab = the lowest holding all its towers; state open/solved per region
  *   6. groups → cards
  *
  *   node scripts/app-world-play-check.mjs
@@ -135,15 +136,15 @@ for (const hints of [false, true]) {
   const rf = read0(fading, {}, T0 + DAY + 20 * MIN);
   truth(`${tag}: a fading tower shows in the reading and in the defence situation`, rf.get(first).fading > 0 || M.fadingIn(mw, fading, first, T0 + 25 * DAY).length > 0);
 
-  /* -- 5. fortresses -------------------------------------------------------------------------------------------------------- */
+  /* -- 5. laboratories ----------------------------------------------------------------------------------------------------- */
   const a = mw.regions.get(first).towers, b = mw.regions.get(tops[1]).towers;
   const labIn = { id: 'ws/in', needs: [a[0], a[1]], tasks: [{ id: 't1', groups: [mw.towers.get(a[0]).groups[0]] }] };
   const labAcross = { id: 'ws/across', needs: [a[0], b[0]], tasks: [{ id: 't1', groups: [mw.towers.get(b[0]).groups[0]] }] };
   check(`${tag}: a lab's region = the lowest region holding all its towers`, [P.fortressRegion(mw, labIn), P.fortressRegion(mw, labAcross), P.fortressRegion(mw, { id: 'x', needs: [], tasks: [] })], [mw.towers.get(a[0]).path.filter((k) => mw.towers.get(a[1]).path.includes(k)).pop(), M.ROOT, M.ROOT]);
   const fs = P.fortressStates(mw, empty, [labIn, labAcross]);
-  check(`${tag}: fortress states per region: open while unsolved`, [...fs.byRegion].map(([k, v]) => v).sort(), ['open', 'open']);
+  check(`${tag}: laboratory states per region: open while unsolved`, [...fs.byRegion].map(([k, v]) => v).sort(), ['open', 'open']);
   const withFort = P.readRegions({ world: mw, state: empty, ranks: RANKS, values: {}, now: T0, lang: 'pl', fortress: fs.byRegion });
-  check(`${tag}: the reading carries the region's fortress state, others 'none'`, [withFort.get(M.ROOT).fortress, withFort.get(tops[2]).fortress], ['open', 'none']);
+  check(`${tag}: the reading carries the region's laboratory state, others 'none'`, [withFort.get(M.ROOT).fortress, withFort.get(tops[2]).fortress], ['open', 'none']);
 
   /* -- 6. groups → cards ---------------------------------------------------------------------------------------------------- */
   const gc = P.groupCards([{ key: 'a' }, { key: 'b', group: 'g1' }, { key: 'c', group: 'g1' }]);

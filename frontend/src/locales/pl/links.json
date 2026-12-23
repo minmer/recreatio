@@ -64,6 +64,7 @@
     "keys": "Liczenie kluczy linku…",
     "areas": "Otwieranie obszarów dla linku…",
     "role": "Łączenie linku z rolą…",
+    "intake": "Tworzenie klucza przyjęć obszaru dla osób bez konta…",
     "seal": "Pieczętowanie linku…"
   },
   "needPassword": "Najpierw podaj hasło.",

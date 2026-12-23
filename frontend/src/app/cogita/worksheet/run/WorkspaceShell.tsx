@@ -26,7 +26,10 @@ import { worksheetJson, type Worksheet } from '../../layers/layers';
 import type { CogitaLibrary } from '../../store';
 import { useCtx } from '../../ui';
 import { BenchKeeper } from '../../benchStore';
-import { benchWho } from '../../InteractiveAnswer';
+import { benchWho } from '../../benchSign';
+import { later } from '../../../ui/later';
+import { worldKitSource } from '../../../pages/motion/bench/worldKits';
+import { usesBench } from '../bench/benchSheet';
 import { briefOf, readWorkspace, resourcesOf, type Workspace } from '../../workspace/workspace';
 import { resourceAvailability, type Availability } from '../../workspace/workspaceGraph';
 import { readWorkspaceState, workspaceProgress, WORKSPACE_POSITION } from '../../workspace/workspaceState';
@@ -48,6 +51,9 @@ import { TaskRun, type RunCtx } from './TaskRun';
 import { HOME, recordsTo, WS_TABS, type RunAt, type WsTab } from './taskRunModel';
 import './workspace.css';
 
+/* 2026-12-23 (WORKSHEET F1, F5) — a worksheet that stands on a bench: the bench comes when it is shown (it is large) */
+const WorksheetBench = later(() => import('../bench/WorksheetBench').then((m) => m.WorksheetBench));
+
 export interface WorkspaceShellProps {
   readonly worksheet: Worksheet;
   readonly phase?: string;
@@ -66,7 +72,9 @@ export function workspaceOf(lib: Pick<CogitaLibrary, 'docs'>, sheet: Worksheet):
   const lookup = materialLookupFrom(() => lib.docs('worksheet'));
   if ('extended' in sheet) return withMaterials(sheet as Workspace, lookup);
   const doc = lib.docs('worksheet').find((d) => d.id === sheet.id);
-  const ws = doc === undefined ? readWorkspace(sheet.id, worksheetJson(sheet)) : readWorkspace(doc.id, doc.data);
+  /* 2026-12-23 (WORKSHEET, WB-WORKSHEET-4) — a worksheet that uses a laboratory ("use": "@lab/…") is read written out with the world's kits */
+  const kits = worldKitSource(lib.docs('kit').map((d) => ({ id: d.id, data: d.data as Record<string, unknown> })));
+  const ws = doc === undefined ? readWorkspace(sheet.id, worksheetJson(sheet), kits) : readWorkspace(doc.id, doc.data, kits);
   return withMaterials(ws.ref === undefined && sheet.ref !== undefined ? { ...ws, ref: sheet.ref } : ws, lookup);
 }
 
@@ -179,6 +187,24 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
   /* Nicht im Vortrag (der Leiter führt) und nicht, wenn nur eine Phase gezeigt wird. */
   const showIntro = intro && !introSeen && mode !== 'present' && phase === undefined && tab === 'zadania' && current === undefined;
   const resAvail = ignoreLocks ? NONE : resourceAvailability(ws, state.done);
+  const previewBar = mode !== 'preview' ? null : (
+    <div className="wsp-preview-bar" role="group" aria-label={t('cogitaWorkspace.preview.bar')} data-wsp-preview="">
+      <span>{t('cogitaWorkspace.preview.bar')}</span>
+      <button type="button" className="wk-btn wk-btn-line" aria-pressed={reveal} onClick={() => setReveal((x) => !x)} data-wsp-reveal="">{reveal ? t('cogitaWorkspace.preview.locks') : t('cogitaWorkspace.preview.reveal')}</button>
+      <button type="button" className="wk-btn wk-btn-line" onClick={() => { setLocal(undefined); setLocalAt(HOME); setIntroSeen(false); if (onAt !== undefined) onAt(HOME); }} data-wsp-reset="">{t('cogitaWorkspace.preview.reset')}</button>
+    </div>
+  );
+
+  /* 2026-12-23 (WORKSHEET F1, F5) — A WORKSHEET ON A BENCH: the six tabs go while the bench stands — the brief on top of the task list,
+     the tasks in the task line, materials and methods on the shelf, the notebook and the deliverable from it (WorksheetBench.tsx). A
+     worksheet without a bench keeps this shell. */
+  if (usesBench(ws, whole)) {
+    return (
+      <OpenStoreContext.Provider value={store}><BenchKeeper learner={keep ? learner : null} who={benchWho(who?.accountId ?? seat ?? '')} shown={mode !== 'learn'}>
+        <WorksheetBench ctx={ctx} open={store} task={routed?.tab === 'zadania' ? routed.task : null} bar={previewBar} />
+      </BenchKeeper></OpenStoreContext.Provider>
+    );
+  }
 
   return (
     <OpenStoreContext.Provider value={store}><BenchKeeper learner={keep ? learner : null} who={benchWho(who?.accountId ?? seat ?? '')} shown={mode !== 'learn'}>
@@ -189,13 +215,7 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
           {current !== undefined
             ? <button type="button" className="wk-link-btn ws-back" onClick={ctx.toList}>← {ws.name}</button>
             : back}
-          {mode === 'preview' && (
-            <div className="wsp-preview-bar" role="group" aria-label={t('cogitaWorkspace.preview.bar')} data-wsp-preview="">
-              <span>{t('cogitaWorkspace.preview.bar')}</span>
-              <button type="button" className="wk-btn wk-btn-line" aria-pressed={reveal} onClick={() => setReveal((x) => !x)} data-wsp-reveal="">{reveal ? t('cogitaWorkspace.preview.locks') : t('cogitaWorkspace.preview.reveal')}</button>
-              <button type="button" className="wk-btn wk-btn-line" onClick={() => { setLocal(undefined); setLocalAt(HOME); setIntroSeen(false); if (onAt !== undefined) onAt(HOME); }} data-wsp-reset="">{t('cogitaWorkspace.preview.reset')}</button>
-            </div>
-          )}
+          {previewBar}
           <div className="wsp-body">
             {showIntro && <IntroView ws={ws} seen={false} onStart={startIntro} />}
             {!showIntro && tab === 'zadania' && (current !== undefined

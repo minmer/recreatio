@@ -6,8 +6,8 @@
  *      after the owner reversed "hubs only when asked" and made heights constant — both change every world by design);
  *   2. hubs: per level the hubs the layer shows, each with its plaza, rings and core; satellites in the fixed slot order (labs, stories,
  *      paths, lessons, intro last) on the ring, labs on a hub the same house as every lab (2026-12-22, order C.8); hubs are picked where their region is a unit;
- *   3. station: no tree, figure, flag or fortress mesh at any level; hexagonal towers; sentinels and orbs instead of figures;
- *      traces only at 0 / 45 / 90 degrees; the light variant inverts the lightness of the ground;
+ *   3. station: no tree or figure mesh at any level, laboratories the same house as everywhere; hexagonal towers; sentinels and
+ *      orbs instead of figures; traces only at 0 / 45 / 90 degrees; the light variant inverts the lightness of the ground;
  *   4. the triangle budget (300 000) holds with hubs at every level, desktop and phone, and the 600-tower world;
  *   5. the shield of an attack: N segments, a right answer breaks one (cyan shards), a wrong one flickers red and re-forms, a hint amber;
  *      the last one breaking makes the top ring solid;

@@ -118,5 +118,14 @@
     "level2": "Nah",
     "out": "Verkleinern",
     "in": "Vergrößern"
+  },
+  "keep": {
+    "clearTitle": "Die Werkbank leeren?",
+    "clearBody": "Was darauf gebaut, markiert und verbunden ist, verschwindet. „Rückgängig“ holt es zurück, solange diese Seite offen bleibt.",
+    "clearYes": "Leeren",
+    "cleared": "Die Werkbank ist wieder leer. „Rückgängig“ holt zurück, was darauf war.",
+    "took": "Neuere Arbeit an dieser Werkbank ist angekommen und wird jetzt gezeigt. „Rückgängig“ holt zurück, was hier war.",
+    "kept": "Ältere Arbeit an dieser Werkbank ist angekommen; was hier ist, ist neuer und bleibt. „Rückgängig“ zeigt die ältere.",
+    "unread": "Die gespeicherte Arbeit an „{name}“ lässt sich in dieser Version der App nicht öffnen. Sie bleibt, wie sie gespeichert wurde, und wird hier nicht verändert; lade die Seite neu, um daran weiterzuarbeiten."
   }
 }

@@ -11,8 +11,8 @@
  *   names    the regions named at this level (`force`: top regions at the island, the sub-regions of a focused region) with their
  *            badge (three shares summing to 100 and the situation symbols); neighbouring top regions quieter when there is room
  *   heights  per tower a target factor (flat · medium · full) that the renderer animates (rgEffort growMs / staggerMs, disc by disc)
- *   marks    one connector per pair of neighbouring regions named at this level; the layer symbols of the focus lying flat (house,
- *            flag, board), labs as low buildings at level 2; Start's roads at level 2; the routes and the stops
+ *   marks    one connector per pair of neighbouring regions named at this level; the layer symbols of the focus lying flat (flag,
+ *            board; a laboratory is `labMark.ts`'s, from its stage); Start's roads at level 2; the routes and the stops
  * </code>
  * Opaque colours only (mixed with the land), like the rest of the map.
  */
@@ -96,7 +96,7 @@ export interface RegionLayer {
   /** Edges on the outline of the focused region (indices into `edges`). */
   readonly focusEdges: ReadonlySet<number>;
   readonly connectors: readonly RegionConnectorMark[];
-  /** Layer symbols shown at this focus level (`pick`: tappable here; `low3d`: a lab as a small low building, level 2 only). */
+  /** Layer symbols shown at this focus level (`pick`: tappable here; `low3d`: a laboratory upright, level 2 in its own region only). */
   readonly buildings: readonly RegionBuilding[];
   /** Start's roads, the harbours', and (2026-12-23) a laboratory's from each tower it needs — `overgrown` while that tower is not conquered. */
   readonly roads: readonly { readonly key: string; readonly points: readonly number[]; readonly overgrown?: boolean }[];
@@ -221,15 +221,14 @@ export const sameTarget = (a: RgTarget | null, b: RgTarget | null): boolean => {
   }
 };
 
-/** A layer symbol shown at this level (`pick`: tappable here; `low3d`: a lab as a small low building, level 2 only). */
+/**
+ * A layer symbol shown at this level (`pick`: tappable here; `low3d`: a laboratory upright, level 2 in its own region only). A
+ * laboratory carries nothing more: `labMark.ts` draws it from its stage (2026-12-23, ledger L1 — no state, no defenders).
+ */
 export type RegionBuilding = AnchorSpot & {
   readonly name: string; readonly dim: boolean; readonly pick: boolean; readonly low3d: boolean;
-  /** Round 5: a lab closed (seals unbroken), open, or mastered (every tested tower conquered). */
-  readonly state?: 'closed' | 'open' | 'mastered';
   /** Round 5: a route's start flag in the route's colour. */
   readonly colour?: Rgb;
-  /** Round 5: a lab's defenders (one per tested tower not conquered: begun → half, untouched → hollow). */
-  readonly defenders?: readonly HelperState[];
 };
 
 /** Round 5 — a chosen tower's foundation on the map. */
@@ -691,7 +690,7 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, v: View, layer: Region
   return { count: n, signs, lines };
 }
 
-/** Connectors at the shown level, buildings, gates and harbours; returns where buildings stand on the screen (for taps, names). */
+/** Connectors at the shown level, buildings (not laboratories: `labMark.ts`), gates and harbours; returns where they stand on the screen (for taps, names). */
 export function drawMarks(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, shownArea: ReadonlyMap<string, number>, pal: MapPalette, w: number, h: number, conns: { key: string; x: number; y: number; r: number }[] = []): { readonly id: string; readonly box: ScreenBox; readonly pick: boolean }[] {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
   /*
@@ -721,6 +720,8 @@ export function drawMarks(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
   }
   const out: { id: string; box: ScreenBox; pick: boolean }[] = [];
   for (const b of layer.buildings) {
+    /* A laboratory is `labMark.ts`'s, drawn from its stage alone (2026-12-23, ledger L1; `WorldPillars` hands this layer without them). */
+    if (b.kind === 'lab') continue;
     const [x, y] = toScr(v, b.x, b.y, 0);
     if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
     /* 2026-12-19: a thing standing at a hub is a satellite on its ring (its shape says its kind). */
@@ -728,36 +729,14 @@ export function drawMarks(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
     const ink = rgbCss(b.dim ? mix(pal.land, inkOn(pal), 0.45) : inkOn(pal));
     const fill = rgbCss(b.dim ? mix(pal.land, pal.surface, 0.4) : pal.surface);
     ctx.lineWidth = 1.4; ctx.strokeStyle = ink; ctx.fillStyle = fill;
-    if (b.low3d) {
-      /* Level 2: a lab as a small LOW building (always lower than a tower: at most 1.1 × its width). */
-      const s = Math.max(5, Math.min(11, 12 * v.s));
-      ctx.beginPath();
-      ctx.moveTo(x - s, y); ctx.lineTo(x - s, y - s * 0.6); ctx.lineTo(x, y - s * 1.1); ctx.lineTo(x + s, y - s * 0.6); ctx.lineTo(x + s, y); ctx.closePath();
-      ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x - s * 0.25, y); ctx.lineTo(x - s * 0.25, y - s * 0.4); ctx.lineTo(x + s * 0.25, y - s * 0.4); ctx.lineTo(x + s * 0.25, y); ctx.stroke();
-      /* Round 5: its seals (closed: the door in the warning colour) and its defenders in front of it (the same figures as helpers). */
-      if (b.state === 'closed') { ctx.fillStyle = rgbCss(WARN); ctx.fillRect(x - s * 0.25, y - s * 0.4, s * 0.5, s * 0.4); }
-      const def = b.defenders ?? [];
-      const shown = def.slice(0, 8);
-      shown.forEach((st, i) => drawFigure(ctx, x + (i - (shown.length - 1) / 2) * 9, y + 10, 4.2, st, WARN, pal));
-      if (def.length > shown.length) { ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = rgbCss(inkOn(pal)); ctx.fillText(`+${def.length - shown.length}`, x + s + 12, y + 4); }
-      out.push({ id: b.id, box: [x - s - 2, y - s * 1.1 - 2, x + s + 2, y + 3], pick: b.pick });
-      continue;
-    }
-    /* Levels 1–2 otherwise: a FLAT symbol lying on the ground — a disc with the icon (house = lab,
-       flag = start of an episode, board = start of a lesson). Nothing stands up, nothing hides a tower. */
+    /* Levels 1–2 otherwise: a FLAT symbol lying on the ground — a disc with the icon (flag = start of an
+       episode, board = start of a lesson). Nothing stands up, nothing hides a tower. */
     const R = 8.5;
     ctx.beginPath(); ctx.ellipse(x, y, R + 1.5, (R + 1.5) * Math.max(0.55, v.fore), 0, 0, Math.PI * 2);
     ctx.fillStyle = fill; ctx.fill(); ctx.stroke();
     const q = 4.2, cy = y;
     ctx.beginPath(); ctx.lineWidth = 1.5;
-    if (b.kind === 'lab') {
-      ctx.moveTo(x - q, cy + q * 0.8); ctx.lineTo(x - q, cy - q * 0.1); ctx.lineTo(x, cy - q); ctx.lineTo(x + q, cy - q * 0.1); ctx.lineTo(x + q, cy + q * 0.8); ctx.closePath();
-      /* Round 5: closed (seals unbroken) in the warning colour, open as an outline, mastered filled bright. */
-      if (b.state === 'closed') { ctx.fillStyle = rgbCss(b.dim ? mix(WARN, pal.land, 0.5) : WARN); ctx.fill(); }
-      else if (b.state === 'mastered') { ctx.fillStyle = rgbCss(b.dim ? mix(pal.lit, pal.land, 0.5) : pal.lit); ctx.fill(); }
-      ctx.stroke();
-    } else if (b.kind === 'lesson') {
+    if (b.kind === 'lesson') {
       ctx.rect(x - q, cy - q * 0.8, 2 * q, q * 1.3); ctx.moveTo(x - q * 0.5, cy + q * 0.5); ctx.lineTo(x - q * 0.8, cy + q); ctx.moveTo(x + q * 0.5, cy + q * 0.5); ctx.lineTo(x + q * 0.8, cy + q); ctx.stroke();
     } else {
       ctx.moveTo(x - q * 0.6, cy + q); ctx.lineTo(x - q * 0.6, cy - q); ctx.lineTo(x + q, cy - q * 0.5); ctx.lineTo(x - q * 0.6, cy); ctx.stroke();
@@ -822,8 +801,8 @@ export const stopBoxes = (v: View, layer: RegionLayer): ScreenBox[] => layer.sto
 /* -- Round 5: figures, the foundation of a chosen tower, the terrain of effort ------------------------------------------------- */
 
 /**
- * ONE KIND OF FIGURE for helpers (towers sending help to a chosen tower) and defenders (a lab's, from the towers it tests): a small
- * pawn — full (conquered), half (begun) or hollow (untouched) — in `colour` (helpers bright, defenders in the warning colour).
+ * THE FIGURE of a helper (a tower sending help to a chosen tower): a small pawn — full (conquered), half (begun) or hollow
+ * (untouched) — in `colour`.
  */
 export function drawFigure(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, state: HelperState, colour: Rgb, pal: Pick<MapPalette, 'land' | 'surface'>, alpha = 1): void {
   const ink = rgbCss(mix(inkOn(pal), pal.land, 1 - alpha)), fill = rgbCss(mix(colour, pal.land, 1 - alpha)), empty = rgbCss(mix(pal.surface, pal.land, 1 - alpha));
@@ -990,13 +969,6 @@ export const roleOn = (role: Role, pal: Pick<MapPalette, 'land'>): Rgb => roleCo
 /** A colour given in the dark variant (a role's), shown on this light. */
 export const darkOn = (c: Rgb, pal: Pick<MapPalette, 'land'>): Rgb => (lightLand(pal) ? invertLightness(c) : c);
 
-/** A regular polygon path (screen px), the first corner at the top. */
-function polygon(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, n: number, rot = -Math.PI / 2, squash = 1): void {
-  ctx.beginPath();
-  for (let k = 0; k < n; k += 1) { const a = rot + (2 * Math.PI * k) / n; const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r * squash; if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
-  ctx.closePath();
-}
-
 /**
  * The hubs: the satellites' ring, the plinth in its rank's shape (outline + concentric tiers, `hubShape.ts`), progress ring (conquered knowledge-bright, met dim, never touched structure), core brightening with
  * conquest, the intro as a small ring, spokes to the region's towers while focused. Returns where each tappable hub stands on screen.
@@ -1060,25 +1032,13 @@ export function drawHubs(ctx: CanvasRenderingContext2D, v: View, layer: RegionLa
   return out;
 }
 
-/** A satellite on a hub's ring: lab = hexagon, story = gate, path = diamond, lesson = square board; closed labs carry sentinels. */
+/** A satellite on a hub's ring: story = gate, lesson = square board (a laboratory never stands at a hub: WB-RUIN-15). */
 export function drawSatellite(ctx: CanvasRenderingContext2D, b: RegionBuilding, x: number, y: number, pal: MapPalette): ScreenBox {
   const s = 6.5;
   const fade = (c: Rgb) => (b.dim ? mix(c, pal.land, 0.55) : c);
   const ink = rgbCss(fade(inkOn(pal)));
   ctx.setLineDash([]); ctx.lineWidth = 1.4; ctx.strokeStyle = ink;
-  if (b.kind === 'lab') {
-    polygon(ctx, x, y, s, 6, 0);
-    const fill = b.state === 'closed' ? roleOn('obstacle', pal) : b.state === 'mastered' ? roleOn('knowledge', pal) : pal.surface;
-    ctx.fillStyle = rgbCss(fade(fill)); ctx.fill(); ctx.stroke();
-    if (b.state === 'open') { polygon(ctx, x, y, s * 0.45, 6, 0); ctx.strokeStyle = rgbCss(fade(roleOn('knowledge', pal))); ctx.stroke(); }
-    /* Sentinels: one small red hexagon per tested tower not conquered, on the ring beside the lab. */
-    const n = Math.min(6, b.defenders?.length ?? 0);
-    for (let i = 0; i < n; i += 1) {
-      const a = Math.PI / 2 + (i - (n - 1) / 2) * 0.55;
-      polygon(ctx, x + Math.cos(a) * (s + 5), y + Math.sin(a) * (s + 5), 2.6, 6, 0);
-      ctx.fillStyle = rgbCss(fade(roleOn('obstacle', pal))); ctx.fill();
-    }
-  } else if (b.kind === 'story') {
+  if (b.kind === 'story') {
     const c = b.colour ?? roleOn('story', pal);
     ctx.beginPath(); ctx.moveTo(x - s, y + s * 0.8); ctx.lineTo(x - s, y - s * 0.2); ctx.arc(x, y - s * 0.2, s, Math.PI, 0); ctx.lineTo(x + s, y + s * 0.8);
     ctx.lineWidth = 3; ctx.strokeStyle = rgbCss(fade(c)); ctx.stroke();

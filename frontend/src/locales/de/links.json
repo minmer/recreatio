@@ -64,6 +64,7 @@
     "keys": "Schlüssel des Links werden berechnet…",
     "areas": "Bereiche werden für den Link geöffnet…",
     "role": "Link wird mit der Rolle verbunden…",
+    "intake": "Der Annahmeschlüssel des Bereichs für Personen ohne Konto wird angelegt…",
     "seal": "Link wird versiegelt…"
   },
   "needPassword": "Gib zuerst dein Passwort ein.",

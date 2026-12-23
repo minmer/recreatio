@@ -174,7 +174,19 @@ epoch key ──opens──► everything sealed in the area (names, fields, pag
 - **Answers.** Each value has its own key. A public submission wraps it for the intake public key (RSA); the first
   time the office opens it, the browser re-seals it under the office role key and the RSA envelope goes (0037).
 - **Seats.** A person's place has a seat key; the link carries a secret that opens it. The office reaches seats
-  through the intake.
+  through the intake: `seat_key_for_intake`, opened with the intake's own envelope or a second one for a leading
+  role (`app.intake_holder`, `forms/intake.ts` `openIntakePrivate`). Older link seats also lie under the area key
+  (`seat_key_for_area`); since Phase 0 the service hands that envelope and the personal link only to the area's
+  admin, and a leader's browser copies those seats under the intake and compares both (`seats/seatSecure.ts`,
+  `seats/SeatSecurePanel.tsx` in the area's settings; service `Forms/Seat.Keys.cs`). A person's browser renews an
+  exposed personal link once (`seats/seatRenew.ts`). Every comparison of old and new goes to `app.move_check`
+  (`Areas/Area.MoveCheck.cs`); the owner-confirmed scripts in `backend/Api/Sql/diagnostics/p0-*.sql` act only on
+  rows compared equal ([PEOPLE-AND-GROUPS.md](PEOPLE-AND-GROUPS.md) §16).
+- **Signed acts on roles** (Phase 0). Renaming, retyping, revoking a role, adding or removing a holder, making or
+  ending a link, handing on a page address, and changing the data of a shared person carry two signatures: the
+  leading role's sign key and the account root's (`Kernel/RoleActRecord.cs`, `roles/roleAct.ts`, service
+  `Roles/Roles.Acts.cs`). Each act is a row of the append-only chain `app.change` (0148; a trigger refuses update
+  and delete). Who merely belongs to a role, or redeemed a link, takes nothing away from others.
 - **Names** of forms and people are sealed (0097); public areas publish their epoch key, so public pages are
   readable by anyone and sealed all the same.
 - **Links** are roles: the link role's keys are sealed under a key derived from the secret in the link; the service

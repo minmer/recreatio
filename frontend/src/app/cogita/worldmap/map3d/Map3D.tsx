@@ -8,7 +8,7 @@
  *   camera      one perspective camera (`m3Camera`): flights (cut with reduced motion), gestures (1 finger / left mouse pan, wheel /
  *               pinch zoom, right mouse / Ctrl+drag / 2-finger twist and drag: turn and tilt), always within its limits; never stored
  *   frames      on demand: only while a flight, a gesture, an animation or the first frame needs one (idle = no frames)
- *   picking     the map's order: region name boxes → fortresses/buildings/towers (CPU raycast against proxies; touch: the
+ *   picking     the map's order: region name boxes → laboratories/buildings/towers (CPU raycast against proxies; touch: the
  *               nearest tower top within reach) → connectors → routes/lanes (projected) → the ground. Hover is announced once per
  *               thing; a tap on touch is `touch` (the host shows the hint first), a mouse click `click`
  *   r7 phase 2  the host (`MapStage`) mounts it over the simple map: a followed camera (`follow`, no gestures), the own camera as a
@@ -28,7 +28,7 @@ import { M3Anim } from './m3Anim';
 import { NO_INSET, fitCamIn, type InsetRef } from './m3Inset';
 import { PRIO, type LabelCand, type PlacedLabel } from './m3Labels';
 import { detailOf, dprMoving, dprOf, tierWhy, type TierWhy } from './m3Lod';
-import { TOWER_CAP, aimHeight, applyFine, fineWant, groundAt, groundTop, isShore, labSize, modelOf, proxiesOf, type M3Model } from './m3Model';
+import { TOWER_CAP, aimHeight, applyFine, fineWant, groundAt, groundTop, isShore, modelOf, proxiesOf, type M3Model } from './m3Model';
 import { occluded, polyDist, rayGround, raycast, SEA_Y, targetKey, waterUnder, type PickIndex } from './m3Pick';
 import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from '../regions/rgOutline';
 
@@ -69,7 +69,7 @@ export interface Map3DProps {
   readonly onCamera?: (cut: CutCam) => void;
   /** The time between two chained frames while something moves (never compile time or the first frames): the slow-frames signal. */
   readonly onFrameTime?: (ms: number, now: number) => void;
-  /** Figures (helpers walking to the chosen tower, a fortress's defenders); false: never drawn (B10). Default true. */
+  /** Figures (helpers walking to the chosen tower); false: never drawn (B10). Default true. */
   readonly figures?: boolean;
   /** Towers glowing for a while (the playback of what changed). */
   readonly highlight?: ReadonlySet<string> | null;
@@ -91,6 +91,18 @@ export interface Map3DProps {
 const NAME_PX = 13, SUB_PX = 11, TOWER_PX = 11;
 /** 2026-12-23 (STORY) — how close the camera comes to her (world units round her; a tower and its neighbourhood fit), and the longest leg (C.5.4). */
 const STORY_NEAR = 70;
+/**
+ * 2026-12-23 (STORY; WORKBENCH-ORDER.md C.5.2 "it stays mounted and rests while one is inside") — how often a map under a place looks
+ * whether it is seen again (ms): meanwhile its calm frames (walkers, gems, pulses) are not drawn at all.
+ */
+const REST_LOOK_MS = 250;
+/** Is the map's canvas seen — not under a resting layer of the stage (`visibility: hidden`), not in a hidden page? */
+function seenCanvas(c: HTMLCanvasElement | null): boolean {
+  if (c === null) return true;
+  const v = c as HTMLCanvasElement & { checkVisibility?: (o?: { readonly visibilityProperty?: boolean; readonly checkVisibilityCSS?: boolean }) => boolean };
+  if (typeof v.checkVisibility === 'function') return v.checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true });
+  return typeof getComputedStyle !== 'function' || getComputedStyle(c).visibility !== 'hidden';
+}
 const STORY_LEG_MAX = TRAVEL_MS;
 /** The row stands this far above its anchor (CSS: translate(-50%, -100% - 1.1rem)). */
 const ACTIONS_GAP = 18;
@@ -408,6 +420,8 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       pulseTimer.current = 0;
       if (raf.current !== 0 || gesture.current !== null || flight.current !== null || status.current !== 'ready' || sharpTimer.current !== 0) return;
       if (typeof document !== 'undefined' && document.hidden) return;
+      /* Under a place of the stage: nothing is drawn (a software renderer would pile frames up); looked at again in a moment. */
+      if (!seenCanvas(glCanvas.current)) { pulseTimer.current = window.setTimeout(schedulePulse, REST_LOOK_MS); return; }
       raf.current = requestAnimationFrame((now) => { raf.current = 0; drawFrame(now, false, true); schedulePulse(); });
     }, travel ? 33 : walkers || anim.current.walking(performance.now()) ? (tierRef.current === 'phone' ? 66 : 40) : gems ? (tierRef.current === 'phone' ? 100 : 66) : 160);
   }
@@ -495,20 +509,6 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       cands.push({ key, prio: prio + (tw.namePrio ?? 0) * 0.01, x: p.x, y: p.y, lift: 6, variants: [{ w, h: TOWER_PX + 5 }], roam: false, hidden, dimHidden: false, budgeted: prio >= PRIO.attackable });
       targets.set(key, { kind: 'tower', id: tw.id });
       texts.set(key, { lines: [tw.label], sub: '', px: TOWER_PX, badge: null, dim: tw.dim });
-    }
-    /* Fortress and building names (close up). */
-    if (inp.level >= 2) {
-      for (const l of inp.labs) {
-        if (!l.named || l.name.length === 0) continue;
-        const top = groundAt(m, l.x, l.y, amp) + labSize(l).half * 1.2;
-        const p = projectGround(M, v, l.x, l.y, top);
-        if (p.w <= 0) continue;
-        const key = `l:${l.id}`;
-        const w = measure(ctx, l.name, TOWER_PX, false) + 8;
-        cands.push({ key, prio: PRIO.rest, x: p.x, y: p.y, lift: 6, variants: [{ w, h: TOWER_PX + 5 }], roam: false, hidden: false, dimHidden: false, budgeted: true });
-        targets.set(key, { kind: 'building', id: l.id });
-        texts.set(key, { lines: [l.name], sub: '', px: TOWER_PX, badge: null, dim: l.dim });
-      }
     }
     const obstacles: ScreenBox[] = [];
     const cb = compassBtn.current?.getBoundingClientRect(), sb = stage.current?.getBoundingClientRect();

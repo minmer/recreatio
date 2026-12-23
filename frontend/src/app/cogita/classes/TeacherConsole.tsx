@@ -26,7 +26,8 @@ import { fmtDate, useT } from '../../core/i18n';
 import { WorkspaceError } from '../../core/session';
 import { loadLinks } from '../../links/linkAccess';
 import { viewPath } from '../../routes';
-import { loadSeats, officeSeatKey, relinkSeat, revokeSeat, type SeatRow } from '../../seats/seat';
+import { openIntakePrivate } from '../../forms/intake';
+import { loadSeats, mayManageLink, officeSeatKey, relinkSeat, revokeSeat, seatKeyMiss, type SeatRow } from '../../seats/seat';
 import { openLink } from '../../seats/seatCheck';
 import { pageLink } from '../../seats/seatKeep';
 import { ask } from '../../ui/dialogs';
@@ -370,13 +371,20 @@ function ClassStudents({ klass, onChanged }: { klass: ClassOf; onChanged: () => 
   const [problem, setProblem] = useState<string | null>(null);
   const aim = classAim(klass.areaId, lib.libraryId);
 
-  /* Der Platzschlüssel — mit dem Schlüssel des Bereichs der Klasse, den die Lehrerin hält. */
+  /*
+   * Der Platzschlüssel. 2026-12-23 (Phase 0, P0.3): zuerst über die Annahme der Klasse — die eigene Hülle oder die
+   * zweite für die führende Rolle (`openIntakePrivate`), so öffnen auch Mitlehrende —, sonst mit dem Schlüssel des
+   * Bereichs, den der Dienst nur noch dem gibt, der die Klasse führt.
+   */
+  const intake = useRef<{ readonly areaId: string; readonly key: Promise<Uint8Array | null> } | null>(null);
   const seatKey = useCallback(async (row: SeatRow): Promise<Uint8Array> => {
     if (me === null) throw new WorkspaceError(t('cogitaClass.roster.noKey'));
-    const epochs = await myEpochKeys(me.ring, klass.areaId);
-    const areaKey = epochs.get(row.epoch) ?? [...epochs.values()].pop();
-    const key = areaKey === undefined ? null : await officeSeatKey(row, areaKey);
-    if (key === null) throw new WorkspaceError(t('cogitaClass.roster.noKey'));
+    if (intake.current?.areaId !== klass.areaId) intake.current = { areaId: klass.areaId, key: openIntakePrivate(klass.areaId, me.ring).catch(() => null) };
+    const intakeKey = await intake.current.key;
+    const epochs = await myEpochKeys(me.ring, klass.areaId).catch(() => new Map<number, Uint8Array>());
+    const areaKey = epochs.get(row.epoch) ?? [...epochs.values()].pop() ?? null;
+    const key = await officeSeatKey(row, areaKey, intakeKey);
+    if (key === null) throw new WorkspaceError(seatKeyMiss(row) === 'onlyAdmin' ? t('forms.links.onlyAdmin') : t('cogitaClass.roster.noKey'));
     return key;
   }, [me, klass.areaId, t]);
 
@@ -434,8 +442,9 @@ function ClassStudents({ klass, onChanged }: { klass: ClassOf; onChanged: () => 
               {s.kind === 'seat' && (
                 <div className="wk-actions">
                   <button type="button" className="wk-btn wk-btn-line" disabled={busy !== null} onClick={() => reveal(s)} data-class-student-link={s.seat!.seatId}><Icon name="eye" />{t('cogitaClass.roster.show')}</button>
-                  <button type="button" className="wk-btn wk-btn-line" disabled={busy !== null} onClick={() => relink(s)} data-class-student-relink={s.seat!.seatId}><Icon name="refresh" />{t('cogitaClass.roster.relink')}</button>
-                  <button type="button" className="wk-btn wk-btn-line" disabled={busy !== null} onClick={() => remove(s)} data-class-student-remove={s.seat!.seatId}><Icon name="trash" />{t('cogitaClass.roster.remove')}</button>
+                  {/* 2026-12-23 (§14.3 A3): einen Link erneuern oder beenden darf nur, wer die Klasse führt. */}
+                  {mayManageLink(s.seat!) && <button type="button" className="wk-btn wk-btn-line" disabled={busy !== null} onClick={() => relink(s)} data-class-student-relink={s.seat!.seatId}><Icon name="refresh" />{t('cogitaClass.roster.relink')}</button>}
+                  {mayManageLink(s.seat!) && <button type="button" className="wk-btn wk-btn-line" disabled={busy !== null} onClick={() => remove(s)} data-class-student-remove={s.seat!.seatId}><Icon name="trash" />{t('cogitaClass.roster.remove')}</button>}
                 </div>
               )}
               {s.kind === 'account' && <p className="cl-note">{t('cogitaClass.roster.accountSays')}</p>}

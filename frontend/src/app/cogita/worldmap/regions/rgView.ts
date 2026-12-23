@@ -430,13 +430,9 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
     const dim = !mine || (item !== null ? item.id !== s.id : (lensKind !== null && kind !== lensKind && !(lensKind === 'story' && kind === 'lesson')) || lens === 'stage');
     /* `low3d`: its name and its full 2D drawing — inside the focused deepest region, where the towers stand at their work height. */
     const low3d = !onHub && level === 2 && mine && s.kind === 'lab';
-    /* Round 5: a lab's state and defenders (one per tested tower not conquered), a route start in its route's colour. */
-    const lab = s.kind === 'lab' ? layers?.labs.find((l) => l.id === s.id) : undefined;
-    const extra: { state?: RegionBuilding['state']; defenders?: RegionBuilding['defenders']; colour?: RegionBuilding['colour'] } = {};
-    if (lab !== undefined) {
-      extra.state = !lab.open ? 'closed' : lab.uses.length > 0 && lab.uses.every((t) => o.conquered(t)) ? 'mastered' : 'open';
-      if (low3d || onHub) extra.defenders = lab.uses.filter((t) => !o.conquered(t)).map((t): HelperState => helperOf(false, begun(t)));
-    }
+    /* A story's start in its route's colour. 2026-12-23 (ledger L1): a laboratory carries no state and no defenders here — it is
+       drawn from its stage alone (`labMark.ts`, `ruin.ts`). */
+    const extra: { colour?: RegionBuilding['colour'] } = {};
     if (s.kind === 'story' && layers !== null && layers.stories.some((x) => x.id === s.id)) extra.colour = storyColour(layers, s.id);
     /* A laboratory at the island is tapped as the towers are: not at all (the regions and hubs take the taps there). */
     return [{ ...s, kind, name: o.anchorName(s.id), dim, pick: onHub || (mine && level > 0), low3d, ...extra }];

@@ -124,10 +124,17 @@ export class DemoText extends Base implements BenchObject {
     return `§${this.paraOf(r[0]) + 1}: ${text}${r[1] - r[0] >= 3 ? '…' : ''}`;
   }
   env() { return { names: { words: this.tokens.length }, functions: new Map() }; }
-  snapshot() { return { segs: this.segs, links: this.drawn, notes: this.notes, n: this.n }; }
+  /** The check makes its snapshot fail (WB-FRAME-27: what was stored of it stays). */
+  failSnapshot = false;
+  snapshot() {
+    if (this.failSnapshot) throw new Error('the snapshot fails');
+    return { segs: this.segs, links: this.drawn, notes: this.notes, n: this.n };
+  }
   /** The links drawn, for a verdict's `linked()` and the answer. */
   links() { return this.drawn.map((l) => ({ kind: l.kind, a: l.a, b: l.b })); }
   load(s: unknown) {
+    /* a snapshot of a newer version of this object: it cannot be opened here (WB-FRAME-27) */
+    if (typeof s === 'object' && s !== null && (s as { format?: unknown }).format === 'future') throw new Error('a newer format');
     const x = (s ?? {}) as { segs?: Seg[]; links?: Link[]; notes?: Record<string, string>; n?: number };
     this.segs = [...(x.segs ?? [])]; this.drawn = [...(x.links ?? [])]; this.notes = { ...(x.notes ?? {}) }; this.n = x.n ?? 0;
     this.tell();

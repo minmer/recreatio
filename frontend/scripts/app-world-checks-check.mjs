@@ -116,7 +116,7 @@ const world = {
     }
   ],
   /* 2026-12-06 — dazu ein Pfad zum Selbstlernen, wie der Leitfaden ihn will: Eröffnung (choice mit of + hold), die Aufgabe „predict", Hilfe nach einem Fehler. */
-  /* 2026-12-18 — Weltmodell: eine Helfergruppe, deren Geschichte keinen Turm verlinkt; eine Festung mit einer Aufgabe ohne prüfbare Frage. */
+  /* 2026-12-18 — Weltmodell: eine Helfergruppe, deren Geschichte keinen Turm verlinkt; ein Labor mit einer Aufgabe ohne prüfbare Frage (Code fortress.noCheck, alter Name). */
   episodes: [{ ref: '@w2/ep/pusty', name: 'Pusty odcinek', kind: 'story', segments: [{ id: 's1', name: 'Nic', text: 'Bez wież.' }] }],
   worksheets: [{ ref: '@w2/ark', name: 'Ark', phases: [{ id: 'p1', name: 'Faza', tasks: [{ id: 't1', title: 'Zadanie bez pytania', text: 'Opisz.' }] }] }],
   settings: [{ helpers: [{ name: 'Sowa', stories: ['@w2/ep/pusty'] }] }],
