@@ -142,7 +142,7 @@ export function makePythonObject(options: PythonObjectOptions): PythonBenchObjec
       const text = scalar(step.text);
       if (text === null) return false;
       const where = at(step.write);
-      if (where.length === 0) { state = { ...state, code: String(text) }; last = null; notify(); return true; }
+      if (where.length === 0) { state = { ...state, code: String(text) }; typed = null; last = null; notify(); return true; }
       const notes = { ...state.notes };
       for (const n of where) { if (String(text).trim() === '') delete notes[n]; else notes[n] = String(text).slice(0, 400); }
       state = { ...state, notes };
@@ -200,14 +200,22 @@ export function makePythonObject(options: PythonObjectOptions): PythonBenchObjec
     snapshot: () => JSON.parse(JSON.stringify(state)) as PyState,
     load(raw) {
       const o = typeof raw === 'object' && raw !== null ? raw as Partial<PyState> : {};
-      state = { v: 1, code: typeof o.code === 'string' ? o.code : answer.starter, marks: Array.isArray(o.marks) ? o.marks.filter((m) => typeof m?.group === 'string' && typeof m.line === 'number') : [], notes: typeof o.notes === 'object' && o.notes !== null ? { ...o.notes } : {} };
+      const next: PyState = { v: 1, code: typeof o.code === 'string' ? o.code : answer.starter, marks: Array.isArray(o.marks) ? o.marks.filter((m) => typeof m?.group === 'string' && typeof m.line === 'number') : [], notes: typeof o.notes === 'object' && o.notes !== null ? { ...o.notes } : {} };
+      /* the same state again (the bench undoes a failed tool as a whole): what is being typed stays */
+      if (JSON.stringify(next) === JSON.stringify(state)) return;
+      state = next;
+      typed = null;
       last = null;
+      ran = null;
       notify();
     },
     subscribe(l) { listeners.add(l); return () => { listeners.delete(l); }; },
     dispose() { listeners.clear(); },
     code: () => state.code,
-    setCode(code) { if (code === state.code) return; state = { ...state, code }; last = null; notify(); },
+    text,
+    type,
+    pending: () => typed !== null,
+    commit,
     goalLines,
     last: () => last,
     running: () => going !== null,
