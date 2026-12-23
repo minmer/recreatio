@@ -102,26 +102,7 @@ public static partial class Chat
         }
 
         var now = DateTimeOffset.UtcNow;
-        var gone = true;
-        var files = new List<Guid>();
-        var messages = 0;
-        await using (var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted))
-        {
-            try
-            {
-                if (mode == ChatHidden.Mine)
-                    gone = await ChatHidden.HideAsync(connection, tx, chat.Id, chat.AreaId, account, mine, now, ctx.RequestAborted);
-                if (gone)
-                    (files, messages) = await PurgeAsync(connection, tx, chat.Id, ctx.RequestAborted);
-
-                await tx.CommitAsync(ctx.RequestAborted);
-            }
-            catch
-            {
-                await tx.RollbackAsync(CancellationToken.None);
-                throw;
-            }
-        }
+        var (gone, files, messages) = await RemoveRowsAsync(connection, chat.Id, chat.AreaId, mode, account, mine, now, ctx.RequestAborted);
 
         /* Die Dateien erst nach dem Commit — eine Zeile ohne Datei wäre schlimmer als eine Datei ohne Zeile. */
         DropFiles(config, files);
@@ -132,6 +113,36 @@ public static partial class Chat
             chatId = Ids.ToText(chat.Id), removed = true, mode, gone, messages, files = files.Count,
             hiddenAt = mode == ChatHidden.Mine ? now : (DateTimeOffset?)null
         });
+    }
+
+    /// <summary>
+    /// Was in der Datenbank geschieht, in einer Transaktion: <c>mine</c> — für dieses Konto verbergen und, hat danach
+    /// niemand mehr etwas darin, ganz löschen; <c>all</c> — ganz löschen. Die Dateien der Anhänge löscht der Aufrufer
+    /// nach dem Commit.
+    /// </summary>
+    internal static async Task<(bool Gone, List<Guid> Files, int Messages)> RemoveRowsAsync(SqlConnection connection, Guid chatId, Guid areaId,
+        string mode, Guid account, IReadOnlyList<Guid> mine, DateTimeOffset now, CancellationToken ct)
+    {
+        var gone = true;
+        var files = new List<Guid>();
+        var messages = 0;
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+        try
+        {
+            if (mode == ChatHidden.Mine)
+                gone = await ChatHidden.HideAsync(connection, tx, chatId, areaId, account, mine, now, ct);
+            if (gone)
+                (files, messages) = await PurgeAsync(connection, tx, chatId, ct);
+
+            await tx.CommitAsync(ct);
+        }
+        catch
+        {
+            await tx.RollbackAsync(CancellationToken.None);
+            throw;
+        }
+
+        return (gone, files, messages);
     }
 
     /// <summary>Die Dateien gelöschter Anhänge — nach bestem Vermögen.</summary>

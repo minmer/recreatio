@@ -13,6 +13,10 @@
  * </code>
  *
  * Gespeichert wird von selbst, wie jeder Eintrag (`LibraryEditor.tsx`).
+ *
+ * 2026-12-23 — building blocks: „Co z planu" opens the blocks a text includes — the include point is a heading (a link to the
+ * block's page, „said 2 of 3"), the block's points stand one level deeper with coverage ids `z5/t3`; a point the plan leaves
+ * out shows only when it has coverage. Under the heading: the repeat warning (`sermons/blockUsage.ts`).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';

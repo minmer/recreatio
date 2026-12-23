@@ -50,7 +50,7 @@ public static partial class Form
 
     /// <summary>Was gesagt wird, wenn ein Helfer eine Einsendung fortnehmen will, ueber die ihr Mensch Zugang hat (A4).</summary>
     internal const string GivesAccessWords =
-        "Przez to zgłoszenie jego osoba dostała rolę albo własny obszar. Ukryć je albo usunąć może tylko administrator obszaru formularza.";
+        "Osoba z tego zgłoszenia dostała przez nie rolę albo własny obszar. Ukryć je albo usunąć może tylko administrator obszaru formularza.";
 
     /// <summary>
     /// Die Regel von <see cref="MayTendAsync"/> ohne Anfrage: <c>null</c> heisst
