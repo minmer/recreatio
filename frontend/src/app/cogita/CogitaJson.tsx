@@ -15,7 +15,7 @@ import { scriptoriaOf, worksFollowing, type LinkedScriptorium } from '../scripto
 import { feedbackExport, feedbackOf } from './feedback';
 import { useImportReview } from './ImportReviewPanel';
 import { packageFile, packageText as packageFileText } from './media/mediaPackage';
-import { mediaNeeds, packageText, syncFilesOf, syncProblemText, withAttached, withSyncFiles, withUploaded, type MediaNeed } from './layers/layersImport';
+import { mediaNeeds, mediaReplaceable, packageText, syncFilesOf, syncProblemText, withAttached, withSyncFiles, withUploaded, type MediaNeed } from './layers/layersImport';
 import type { LayerMedia } from './layers/layerChecks';
 import { useCtx } from './ui';
 
@@ -65,13 +65,17 @@ function FeedbackExport({ file }: { readonly file: string }) {
  * ("syncFile") lässt sich hier einzeln anhängen (oder mehrere auf einmal, nach dem Dateinamen zugeordnet; oder ein ZIP oben). Ohne Datei
  * bleibt das Medium erklärt (Hinweis `story.mediaNoFile`) — ein späterer Import desselben JSON mit Dateien füllt es an derselben Stelle.
  */
-function MediaFiles({ needs, vtts, onAdd }: {
+function MediaFiles({ needs, vtts, onAdd, replaceable, replace, onReplace }: {
   readonly needs: readonly MediaNeed<File>[];
   readonly vtts: readonly { readonly path: string; readonly file: File | null }[];
   readonly onAdd: (files: ReadonlyMap<string, File>) => void;
+  /** 2026-12-23 (Eigentümer) — gespeicherte Medien, zu denen eine Datei gewählt ist: sie lassen sich ersetzen. */
+  readonly replaceable: number;
+  readonly replace: boolean;
+  readonly onReplace: (on: boolean) => void;
 }) {
   const t = useT();
-  if (needs.length === 0 && vtts.length === 0) return null;
+  if (needs.length === 0 && vtts.length === 0 && replaceable === 0) return null;
   const ready = needs.filter((n) => n.file !== null).length + vtts.filter((v) => v.file !== null).length;
   const count = needs.length + vtts.length;
   const attach = (key: string, accept: string) => (
@@ -91,7 +95,7 @@ function MediaFiles({ needs, vtts, onAdd }: {
       <ul>
         {needs.map((n) => (
           <li key={n.id}>
-            {n.file !== null ? t('cogitaData.json.mediaChosen', { name: n.name, file: n.file.name })
+            {n.file !== null ? t(n.replaces ? 'cogitaData.json.mediaReplacing' : 'cogitaData.json.mediaChosen', { name: n.name, file: n.file.name })
               : n.path === '' ? t('cogitaData.json.mediaNoPath', { name: n.name }) : t('cogitaData.json.mediaMissing', { name: n.name, path: n.path })}
             {' '}{attach(n.path === '' ? n.id : n.path, 'audio/*,video/*,image/*')}
           </li>
@@ -103,6 +107,12 @@ function MediaFiles({ needs, vtts, onAdd }: {
           </li>
         ))}
       </ul>
+      {replaceable > 0 && (
+        <label className="wk-check" data-media-replace={replaceable}>
+          <input type="checkbox" checked={replace} onChange={(e) => onReplace(e.target.checked)} />
+          {' '}{t('cogitaData.json.mediaReplace', { count: replaceable })}
+        </label>
+      )}
       <label className="wk-link-btn">
         {t('cogitaData.json.mediaPick')}
         <input type="file" multiple accept="audio/*,video/*,image/*,.vtt,text/vtt" hidden onChange={(e) => {
@@ -129,6 +139,8 @@ export function CogitaJson() {
    * "package" (genau oder nach dem Dateinamen). Gewählte gelten der Prüfung als da; hochgeladen wird erst beim Speichern, nach der Durchsicht.
    */
   const [files, setFiles] = useState<ReadonlyMap<string, File>>(new Map());
+  /* 2026-12-23 (Eigentümer) — gewählte Dateien ERSETZEN die schon gespeicherten Dateien gleichnamiger Medien (sonst bleiben die alten). */
+  const [replace, setReplace] = useState(false);
   const chosen: LayerMedia = { get: (key) => (packageFile(files, key) === undefined ? undefined : 'ok') };
   const review = useImportReview(lib, chosen);
   /*
@@ -160,12 +172,16 @@ export function CogitaJson() {
   const fileOf = (path: string, id: string): File | undefined => (path === '' ? undefined : packageFile(files, path)) ?? files.get(id);
   const needsOf = (doc: unknown): MediaNeed<File>[] => {
     const plan = review.plan(docOf(doc));
-    return 'error' in plan ? [] : mediaNeeds(plan.docs, fileOf);
+    return 'error' in plan ? [] : mediaNeeds(plan.docs, fileOf, replace);
+  };
+  const replaceableOf = (doc: unknown): number => {
+    const plan = review.plan(docOf(doc));
+    return 'error' in plan ? 0 : mediaReplaceable(plan.docs, fileOf);
   };
   /* 2026-12-19 — das Angenommene samt den Medien, die schon gespeichert sind und jetzt nur ihre Datei bekommen. */
   const attachedTo = (decided: ImportPlan, doc: unknown) => {
     const proposed = review.plan(doc);
-    return withAttached(decided, 'error' in proposed ? decided.docs : proposed.docs, (id) => lib.entry(id)?.data, fileOf);
+    return withAttached(decided, 'error' in proposed ? decided.docs : proposed.docs, (id) => lib.entry(id)?.data, fileOf, replace);
   };
   const vttsOf = (doc: unknown) => syncFilesOf(doc).map((path) => ({ path, file: packageFile(files, path) ?? null }));
   const [packing, setPacking] = useState<string | null>(null);
@@ -207,7 +223,7 @@ export function CogitaJson() {
           if (follow.lines.length === 0 && follow.blocked.length === 0) return shown;
           return { lines: [...shown.lines, ...follow.lines], warnings: [...follow.blocked.map((b) => t('workLinked.blocked', { text: b })), ...shown.warnings] };
         }}
-        options={(doc) => <>{writes && <MediaFiles needs={needsOf(doc)} vtts={vttsOf(doc)} onAdd={(more) => setFiles(new Map([...files, ...more]))} />}{review.options(docOf(doc))}</>}
+        options={(doc) => <>{writes && <MediaFiles needs={needsOf(doc)} vtts={vttsOf(doc)} onAdd={(more) => setFiles(new Map([...files, ...more]))} replaceable={replaceableOf(doc)} replace={replace} onReplace={setReplace} />}{review.options(docOf(doc))}</>}
         load={{
           accept: '.zip,application/zip',
           read: async (picked) => {

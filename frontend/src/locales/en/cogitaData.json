@@ -938,6 +938,8 @@
     "mediaWillSave": "Attached files to upload and save: {count}",
     "mediaOptional": "Files are optional: {ready} of {count} attached. The JSON imports without them; attached files are uploaded (encrypted) only when you save.",
     "mediaChosen": "„{name}”: {file}",
+    "mediaReplace": "{count} of the chosen files belong to media that already have a stored file — replace those files",
+    "mediaReplacing": "„{name}”: {file} — replaces the stored file",
     "vttChosen": "Timing {path}: {file}",
     "vttMissing": "Timing {path} (VTT) — not attached."
   },
