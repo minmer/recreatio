@@ -15,7 +15,8 @@
  * `a.to`, `a.note`, `a.group`, any other name = a field of the mark) · find (an expression over a word `it`, or plain words) · show.
  *
  * Several objects may stand over ONE run (one per text: Luke above, Isaiah below): links go across them, `onFollow` brings the
- * other one to the other end. Their snapshots are the same state.
+ * other one to the other end. Their snapshots are the same state. What the bench reads for a verdict comes once across them: a piece
+ * from the first object that shows its text (`members`), a link from the one that shows its first end (`links`, WB-FRAME-24).
  */
 
 import { t } from '../../../core/i18n';
