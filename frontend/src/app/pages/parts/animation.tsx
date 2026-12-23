@@ -95,6 +95,8 @@ function docOf(raw: RawConfig): Record<string, unknown> {
   }
   out.symbols = parsed(raw.symbols, []);
   out.elements = parsed(raw.elements, []);
+  const scene = sceneRefIn(raw);
+  if (scene !== null) out.scene = scene;
   return out;
 }
 
@@ -147,7 +149,9 @@ function AnimationEditor({ raw, onSet, busy }: EditorProps) {
       vars: json('vars'), let: json('let'), sim: json('sim'), controls: json('controls'), rules: json('rules'), world: json('world'), predict: json('predict'), task: json('task'),
       panel: typeof value.panel === 'string' ? value.panel : '',
       ...(typeof value.alt === 'string' ? { alt: value.alt } : {}),
-      ...(typeof value.max === 'number' ? { max: String(value.max) } : {})
+      ...(typeof value.max === 'number' ? { max: String(value.max) } : {}),
+      /* 2026-12-23 — a board by reference stays (empty: none) */
+      scene: typeof value.scene === 'object' && value.scene !== null && !Array.isArray(value.scene) ? JSON.stringify(value.scene) : ''
     };
     onSet(next);
     setSaid(t('moduleContent.animation.accepted', { sum: sum(next, t) }));
@@ -570,6 +574,8 @@ export const animationPart = definePart<Config>({
     { key: 'size', shape: 'json', says: 'moduleContent.animation.key.size' },
     { key: 'max', shape: 'json', says: 'moduleContent.animation.key.max' },
     { key: 'panel', shape: 'line', says: 'moduleContent.animation.key.panel' },
+    /* 2026-12-23 — a generated board instead of a drawing (`scriptorium/sermons/board/sceneRef.ts`) */
+    { key: 'scene', shape: 'json', says: 'sceneBoard.ref.key' },
     { key: 'vars', shape: 'json', says: 'moduleContent.animation.key.vars', inside: LIVE_DOCS.vars },
     { key: 'let', shape: 'json', says: 'moduleContent.animation.key.let', inside: LIVE_DOCS.let },
     { key: 'sim', shape: 'json', says: 'moduleContent.animation.key.sim', inside: LIVE_DOCS.sim },
@@ -601,8 +607,8 @@ export const animationPart = definePart<Config>({
   ],
 
   read,
-  hasContent: (c) => readDrawing(c.raw).elements.length > 0,
-  missing: (c) => (readDrawing(c.raw).elements.length === 0 ? t('moduleContent.animation.missing') : null),
+  hasContent: (c) => readDrawing(c.raw).elements.length > 0 || sceneRefIn(c.raw) !== null,
+  missing: (c) => (readDrawing(c.raw).elements.length === 0 && sceneRefIn(c.raw) === null ? t('moduleContent.animation.missing') : null),
   shows: (c, size) => size.height === 'strip'
     ? t('moduleContent.animation.showsStrip', { sum: sum(c.raw) })
     : t(readDrawing(c.raw).live === null ? 'moduleContent.animation.showsMoving' : 'moduleContent.animation.showsLive', { sum: sum(c.raw) }),
