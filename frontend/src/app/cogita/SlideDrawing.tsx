@@ -40,6 +40,17 @@ import { useStagePlace } from '../ui/stage/usePlace';
 import './slideDrawing.css';
 
 const Live = later(() => import('../pages/motion/LiveDrawing').then((m) => m.LiveDrawing));
+/* 2026-12-23 — a generated board by reference: "drawing": { "scene": { "sermon": "@key", "library": "…" } } (`sceneRef.ts`) */
+const SceneRefLater = later(() => import('../scriptorium/sermons/board/sceneRef').then((m) => m.SceneRefView));
+function sceneRefOf(text: string): Record<string, unknown> | null {
+  try {
+    const v = JSON.parse(text) as unknown;
+    const s = typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>).scene : null;
+    return typeof s === 'object' && s !== null && !Array.isArray(s) ? v as Record<string, unknown> : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Der Text des Bildes aus der Einstellung des Schrittes (und dem gezeigten Eintrag) — `null`: keines. */
 export function slideDrawingText(value: unknown, entity: PublicEntity | null): string | null {
@@ -170,19 +181,20 @@ interface SlidePairProps {
 
 function SlidePair({ text, identity, children, broken, continued = false, graphic = null, at = 'below' }: SlidePairProps) {
   const drawing = useMemo(() => (text === null ? null : drawingOfText(text)), [text]);
+  const sceneRef = useMemo(() => (text === null ? null : sceneRefOf(text)), [text]);
   const [pair, setPair] = useState<HTMLDivElement | null>(null);
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const [full, setFull] = useState(false);
-  useStageFit(pair, drawing !== null && !full);
+  useStageFit(pair, (drawing !== null || sceneRef !== null) && !full);
 
   if (text === null) return <>{children}</>;
   return (
-    <div ref={setPair} className={`cg-slide-pair${continued ? ' is-continued' : ''}${at === 'above' ? ' is-above' : ''}`} data-slide-drawing={drawing === null ? 'broken' : 'ok'}
+    <div ref={setPair} className={`cg-slide-pair${continued ? ' is-continued' : ''}${at === 'above' ? ' is-above' : ''}`} data-slide-drawing={drawing === null && sceneRef === null ? 'broken' : 'ok'}
       data-slide-graphic={graphic ?? ''} data-slide-continued={continued ? '1' : '0'} data-slide-at={at}>
       <div className="cg-slide-pair-grid">
         <div className="cg-slide-pair-text"><NotesSlot.Provider value={slot}>{children}</NotesSlot.Provider></div>
         <figure className="cg-slide-pair-drawing">
-          {drawing === null ? <p className="wk-note">{broken}</p> : <FullDrawing drawing={drawing} identity={identity} onFull={setFull} />}
+          {sceneRef !== null ? <SceneRefLater value={sceneRef} /> : drawing === null ? <p className="wk-note">{broken}</p> : <FullDrawing drawing={drawing} identity={identity} onFull={setFull} />}
         </figure>
       </div>
       <div ref={setSlot} className="cg-slide-pair-notes" />

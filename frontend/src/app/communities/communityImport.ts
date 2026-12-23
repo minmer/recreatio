@@ -13,10 +13,15 @@
  *
  * Was entsteht, wird nach jedem Schritt gemerkt: bricht ein späterer ab, trifft der nächste Import es
  * wieder, statt es zu verdoppeln.
+ *
+ * 2026-12-23 — Phase 0: die Wurzel wird in der neuen Form gespeichert (P0.4, `communityRoot.ts`); liegt sie noch in
+ * der alten, wird sie zuerst gesichert (umgewandelt, verglichen — `communitySecure.ts`), und bei „ungleich" geht
+ * nichts weiter. Menschen werden nur durch ihren Schlüssel oder ausdrücklich zusammengelegt (B7); der Link des zweiten
+ * bleibt oder endet, wie gewählt.
  */
 
 import { createArea, dropFromArea, joinArea, loadAreas, loadMembers, renameArea, type AreaRow } from '../areas/area';
-import { DEFAULT_AREA_IMPORT, readAreaDocument } from '../areas/areaJson';
+import { DEFAULT_AREA_IMPORT, freeKey, readAreaDocument } from '../areas/areaJson';
 import { runAreaImport } from '../areas/areaImport';
 import { loadImportKeys } from '../areas/profile';
 import { t } from '../core/i18n';
@@ -25,10 +30,22 @@ import { forgetKeys, keysFor } from '../core/ringOf';
 import { WorkspaceError, type Who } from '../core/session';
 import { createLink, issuerIn, loadLinks, revokeLink } from '../links/linkAccess';
 import { addHolder } from '../roles/roles';
-import { councilOf, flatten, positionsOf, rankOf, withAutoSubgroups, type CommunityDoc, type Unit } from './community';
+import { councilOf, flatten, positionsOf, rankOf, withAutoSubgroups, type CommunityDoc, type Person, type Unit } from './community';
 import { addressOf, compileCouncil, compileUnit, desiredAccess, joinMark, linkLabel, personRoles, roleKey, unitView } from './communityCompile';
+import { mergePersons } from './communityEdit';
 import { EMPTY_STATE, type LinkMark, type StoredCommunity } from './communityJson';
-import { loadSetup, saveSetup, setParent } from './communityStore';
+import { secureRoot, type Compared } from './communitySecure';
+import { loadRootCheck, loadSetup, readersFor, saveRoot, saveSetup, setParent } from './communityStore';
+
+/** Warum es nach dem Sichern der Wurzel nicht weitergeht — in Worten. */
+export function stopWords(c: Compared): string {
+  switch (c.outcome) {
+    case 'unequal': return t('communities.root.unequalStop', { note: c.note ?? '—' });
+    case 'cannot': return t(c.why === 'closed' ? 'communities.root.cannotClosed' : 'communities.root.cannotGone');
+    case 'serviceOld': return t('communities.root.serviceOld');
+    default: return t('communities.root.notCompared');
+  }
+}
 
 const failure = (e: unknown): string => (e instanceof Error ? e.message : t('communities.run.failedWord')).replace(/[.\s]+$/, '');
 
@@ -94,13 +111,37 @@ export async function runCommunityImport(input: {
   let rootAreaId = input.rootAreaId;
   let version = 0;
   let before: Pick<StoredCommunity, 'doc' | 'state'> | null = input.seed ?? null;
+  /* P0.4 — die neue Form der Wurzel (innerer Umschlag), sobald der Dienst die vorige Fassung behalten kann. */
+  let sealed = false;
   if (rootAreaId !== null) {
-    const row = await loadSetup(ring, rootAreaId);
+    let row = await loadSetup(ring, rootAreaId);
     if (row.missing) throw new WorkspaceError(t('communities.migrationMissing'));
     if (row.unreadable) throw new WorkspaceError(t('communities.run.unreadable'));
     if (row.stored?.kind === 'unit') throw new WorkspaceError(t('communities.run.isUnit', { name: row.stored.view.community.name }));
+    /* Wer den inneren Umschlag nicht öffnet, kennt die Wspólnota nicht — und legte sie sonst neu an. */
+    if (row.stored?.kind === 'root') throw new WorkspaceError(t('communities.root.closed'));
+    if (row.form === 'old' && row.keeps) {
+      /* Die allgemeine Regel: zuerst umwandeln und vergleichen; erst wenn alt und neu gleich sind, geht es weiter. */
+      stage(t('communities.root.securing'));
+      const secured = await secureRoot(ring, person, rootAreaId);
+      if (secured.outcome !== 'equal') throw new WorkspaceError(stopWords(secured));
+      row = await loadSetup(ring, rootAreaId);
+      if (row.stored?.kind !== 'community') throw new WorkspaceError(t('communities.root.closed'));
+    } else if (row.form === 'sealed') {
+      const check = await loadRootCheck(rootAreaId).catch(() => null);
+      const id = rootAreaId.toLowerCase();
+      const bad = check?.unequal.find((x) => x.refId.toLowerCase() === id);
+      if (bad !== undefined) throw new WorkspaceError(t('communities.root.unequalStop', { note: bad.note ?? '—' }));
+      if (check !== null && !check.equal.some((x) => x.toLowerCase() === id)) {
+        /* Umgewandelt, aber noch nicht verglichen (abgebrochen?): jetzt vergleichen. */
+        const compared = await secureRoot(ring, person, rootAreaId);
+        if (compared.outcome === 'unequal') throw new WorkspaceError(stopWords(compared));
+        if (compared.outcome === 'cannot') warnings.push(stopWords(compared));
+      }
+    }
     if (row.stored?.kind === 'community') before = row.stored;
     version = row.version;
+    sealed = row.form === 'sealed' || (row.form === 'none' && row.keeps);
   }
   const doc = carryOver(before?.doc ?? null, input.doc);
   const full = activePlaces(withAutoSubgroups(doc));
@@ -110,7 +151,8 @@ export async function runCommunityImport(input: {
     roles: { ...(before?.state.roles ?? EMPTY_STATE.roles) } as Record<string, string>,
     links: { ...(before?.state.links ?? EMPTY_STATE.links) } as Record<string, LinkMark>,
     joins: [...(before?.state.joins ?? [])],
-    holds: [...(before?.state.holds ?? [])]
+    holds: [...(before?.state.holds ?? [])],
+    others: Object.fromEntries(Object.entries(before?.state.others ?? {}).map(([k, v]) => [k, [...v]])) as Record<string, LinkMark[]>
   };
   if (rootAreaId !== null && s.units[full.unit.key] === undefined) s.units[full.unit.key] = rootAreaId;
 
@@ -157,10 +199,16 @@ export async function runCommunityImport(input: {
   await refresh();
   areas = (await loadAreas()).areas;
 
+  /* Eine neue Wurzel: gleich in der neuen Form, wenn der Dienst sie kennt. */
+  if (input.rootAreaId === null) sealed = (await loadSetup(ring, rootAreaId).catch(() => null))?.keeps === true;
+  /* Die Wurzel speichern — in der neuen Form mit dem inneren Schlüssel für die, die sie jetzt führen. */
+  const saveTheRoot = async (stored: StoredCommunity): Promise<number> => saveRoot(ring, rootAreaId!, stored, version,
+    sealed ? { sealed: true, readers: await readersFor(ring, person, rootAreaId!, doc, s) } : { sealed: false });
+
   /* Zwischendurch merken — bricht etwas ab, kennt der nächste Import die Bereiche. */
   const remember = async (): Promise<void> => {
     const stored: StoredCommunity = { kind: 'community', doc, state: s, view: unitView(full, s, full.unit.key, rootAreaId!, null) };
-    version = await saveSetup(ring, rootAreaId!, stored, version, null);
+    version = await saveTheRoot(stored);
   };
   try { await remember(); } catch (e) { warnings.push(t('communities.run.stateNotSaved', { why: failure(e) })); }
 

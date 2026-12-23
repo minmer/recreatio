@@ -221,6 +221,7 @@
     "unlinkAsk": "Detach “{name}” from the course?",
     "unlinkModules": "Its modules will disappear from the course's main page.",
     "unlinkRole": "The role “{role}” will stop reading the area “{name}”.",
+    "unlinkRoleStays": "The role “{role}” keeps reading the area “{name}” — only whoever leads that area can take it out.",
     "unlinkStays": "The base, its entries and progress stay as they are — also in other courses that use it.",
     "unlinking": "Detaching the base…",
     "unlinked": "“{name}” is no longer in the course.",

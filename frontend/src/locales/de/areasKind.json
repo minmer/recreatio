@@ -221,6 +221,7 @@
     "unlinkAsk": "„{name}“ vom Kurs lösen?",
     "unlinkModules": "Ihre Module verschwinden von der Hauptseite des Kurses.",
     "unlinkRole": "Die Rolle „{role}“ liest den Bereich „{name}“ nicht mehr.",
+    "unlinkRoleStays": "Die Rolle „{role}“ liest den Bereich „{name}“ weiter — herausnehmen kann sie nur, wer diesen Bereich leitet.",
     "unlinkStays": "Die Basis, ihre Einträge und Fortschritte bleiben, wie sie sind — auch in anderen Kursen, die sie nutzen.",
     "unlinking": "Basis wird gelöst…",
     "unlinked": "„{name}“ ist nicht mehr im Kurs.",

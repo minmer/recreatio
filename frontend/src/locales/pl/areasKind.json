@@ -227,6 +227,7 @@
     "unlinkAsk": "Odłączyć „{name}” od kursu?",
     "unlinkModules": "Jej moduły znikną ze strony głównej kursu.",
     "unlinkRole": "Rola „{role}” przestanie czytać obszar „{name}”.",
+    "unlinkRoleStays": "Rola „{role}” dalej czyta obszar „{name}” — usunąć ją może tylko ten, kto prowadzi tamten obszar.",
     "unlinkStays": "Baza, jej wpisy i postępy zostają, jak są — także w innych kursach, które z niej korzystają.",
     "unlinking": "Odłączanie bazy…",
     "unlinked": "„{name}” nie jest już w kursie.",

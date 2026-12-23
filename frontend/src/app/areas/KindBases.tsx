@@ -77,12 +77,20 @@ function BaseRow({ ctx, base }: { ctx: Ctx; base: CourseBase }) {
   ].filter((x): x is string => x !== null);
   const unlink = async () => {
     const remaining = ctx.world.bases.filter((b) => b.libraryId !== base.libraryId && b.row !== null).map((b) => b.row!);
-    const closes = row !== null && learners !== null && ctx.world.learnersIn.has(row.areaId) && closesArea(ctx.area.areaId, row, remaining);
+    const wouldClose = row !== null && learners !== null && ctx.world.learnersIn.has(row.areaId) && closesArea(ctx.area.areaId, row, remaining);
+    /*
+     * 2026-12-23 — Phase 0 (§14.3 A2): die Uczący się aus dem Bereich der Baza nimmt nur, wer DIESEN Bereich führt
+     * (admin) — certify lässt hinein, nicht hinaus. Sonst bleibt ihr Lesen, und die Rückfrage sagt es.
+     */
+    const leadsBase = row !== null && ctx.areas.find((a) => a.areaId.toLowerCase() === row.areaId.toLowerCase())?.myLevel === 'admin';
+    const closes = wouldClose && leadsBase;
     const yes = await ask({
       title: t('areasKind.course.unlinkAsk', { name }),
       body: [
         base.parts.length > 0 ? t('areasKind.course.unlinkModules') : null,
-        closes && row !== null ? t('areasKind.course.unlinkRole', { role: readersOf(ctx.profile.kind).label, name: nameOf(ctx, row.areaId) }) : null,
+        !wouldClose || row === null ? null
+          : closes ? t('areasKind.course.unlinkRole', { role: readersOf(ctx.profile.kind).label, name: nameOf(ctx, row.areaId) })
+          : t('areasKind.course.unlinkRoleStays', { role: readersOf(ctx.profile.kind).label, name: nameOf(ctx, row.areaId) }),
         t('areasKind.course.unlinkStays')
       ].filter((x) => x !== null).join(' '),
       confirm: t('areas.audience.detach')

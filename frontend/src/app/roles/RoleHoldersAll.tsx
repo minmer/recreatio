@@ -47,7 +47,7 @@ export function RoleHoldersAll({ ring, roleId, names, busy, onAct }: {
   const holding = holders?.filter((h) => h.edgeKind === 'holds').length ?? 0;
 
   return (
-    <details className="wk-details" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open && holders === null) void look(); }}>
+    <details className="wk-fold" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open && holders === null) void look(); }}>
       <summary>{t('roles.allHolders.title')}</summary>
       <p className="wk-hint">{t('roles.allHolders.lede')}</p>
       {failed !== null && <p className="wk-error">{failed}</p>}
