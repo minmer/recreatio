@@ -170,6 +170,8 @@ export interface PrepareOptions {
   readonly texts?: ReadonlyMap<string, string>;
   /** A web address for a file too large to store (path → url). */
   readonly addresses?: ReadonlyMap<string, string>;
+  /** 2026-12-23 — ids for the entries without id and key (`packageIds`), so their stored twins are found as well. */
+  readonly ids?: (index: number) => string;
 }
 
 /** The stored entry an entry of the document changes (by id, else by key) — as the import resolves it. */
@@ -242,7 +244,7 @@ const projectSlug = (raw: Json): string[] => {
  * files too large — and the report of what is there, what is missing, what nobody names. Pure; the document is not changed.
  */
 export function preparePackage(doc: unknown, files: readonly PackFile[], options: PrepareOptions = {}): { doc: unknown; report: PackageReport } {
-  const copy: unknown = JSON.parse(JSON.stringify(doc ?? null));
+  const copy: unknown = options.ids === undefined ? JSON.parse(JSON.stringify(doc ?? null)) : withIds(doc, options.ids);
   const list = entriesOf(copy);
   const paths = files.map((f) => cleanPath(f.path)).filter((p) => p !== '' && p.toLowerCase() !== PACKAGE_DOC);
   const sizeOf = new Map(files.map((f) => [cleanPath(f.path), f.size]));
@@ -379,18 +381,58 @@ export function attachFiles(doc: unknown, done: ReadonlyMap<FileSlot, MediaRef>,
 /* -- 2026-12-23: entries first, then file by file ----------------------------------------------------------------------------- */
 
 /**
- * Every entry of the document that has neither an id nor a key gets a fresh id (`make`), so that it can be found again once it
- * is saved and its files can be attached to it one by one. Pure; returns a new document.
+ * Every entry of the document that has neither an id nor a key gets an id (`idOf`, by its place in the document), so that it
+ * can be found again once it is saved and its files can be attached to it one by one. Pure; returns a new document.
  */
-export function withIds(doc: unknown, make: () => string): unknown {
+export function withIds(doc: unknown, idOf: (index: number) => string): unknown {
   const copy: unknown = JSON.parse(JSON.stringify(doc ?? null));
-  for (const raw of entriesOf(copy)) {
+  for (const [i, raw] of entriesOf(copy).entries()) {
     if (!isObj(raw)) continue;
     const id = typeof raw.id === 'string' ? raw.id.trim() : '';
     const key = typeof raw.key === 'string' ? raw.key.trim() : '';
-    if (id === '' && key === '') raw.id = make();
+    if (id === '' && key === '') raw.id = idOf(i);
   }
   return copy;
+}
+
+/** 128 bits from a text, the same every time (cyrb128 — not a secret, only a name). */
+function bits128(text: string): Uint8Array {
+  let h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
+  for (let i = 0; i < text.length; i++) {
+    const k = text.charCodeAt(i);
+    h1 = h2 ^ Math.imul(h1 ^ k, 597399067);
+    h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
+    h3 = h4 ^ Math.imul(h3 ^ k, 951274213);
+    h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
+  }
+  h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);
+  h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
+  h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213);
+  h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179);
+  h1 ^= h2 ^ h3 ^ h4; h2 ^= h1; h3 ^= h1; h4 ^= h1;
+  const out = new Uint8Array(16);
+  new DataView(out.buffer).setUint32(0, h1 >>> 0);
+  new DataView(out.buffer).setUint32(4, h2 >>> 0);
+  new DataView(out.buffer).setUint32(8, h3 >>> 0);
+  new DataView(out.buffer).setUint32(12, h4 >>> 0);
+  return out;
+}
+
+/**
+ * THE IDS OF ENTRIES WITHOUT ID AND KEY, THE SAME FOR THE SAME PACKAGE: from the library, the place in the document and the entry
+ * as the package has it (`source` — the document as read, before `preparePackage`). So a run that broke off after the entries
+ * were saved finds them again when the same package is chosen once more — instead of saving them a second time. Shaped as the
+ * ids of `core/ids.ts` (lower case, version 7, variant 10).
+ */
+export function packageIds(libraryId: string, source: unknown): (index: number) => string {
+  const list = entriesOf(source);
+  return (index) => {
+    const b = bits128(`${libraryId}|${index}|${JSON.stringify(list[index] ?? null)}`);
+    b[6] = 0x70 | (b[6] & 0x0f);
+    b[8] = 0x80 | (b[8] & 0x3f);
+    const s = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+    return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`;
+  };
 }
 
 /**

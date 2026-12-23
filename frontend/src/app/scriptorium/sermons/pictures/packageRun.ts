@@ -2,7 +2,7 @@
  * 2026-12-23 — „IMPORTUJ" OF A PACKAGE KEEPS WHAT IS FINISHED (`PackagePanel.tsx`): first the entries of the document in ONE
  * save, without their files; then file by file — each uploaded and at once attached to its saved entry (`attachStored`).
  * If the run breaks off, the entries and every file attached so far stay (`PackageStopped`); the same package again finds
- * them stored (`preparePackage` keeps what is there) and uploads only the files still missing. A file whose entry or record
+ * them stored (`preparePackage` keeps what is there; an entry without id and key by `packageIds`) and uploads only the files still missing. A file whose entry or record
  * cannot be found among the saved entries goes in with one last import, as before.
  */
 
@@ -13,7 +13,7 @@ import type { LibraryImportPlan } from '../../../library/libraryJson';
 import type { LibEntry } from '../../../library/libraryKinds';
 import type { SaveInput } from '../../../library/libraryStore';
 import { progressText, retrying } from '../../../library/uploadRun';
-import { attachFiles, attachStored, cleanPath, withIds, type FileSlot, type PackageReport } from '../package';
+import { attachFiles, attachStored, cleanPath, packageIds, withIds, type FileSlot, type PackageReport } from '../package';
 import { hexColor } from './pictureTools';
 
 /** What the run needs of the library store. */
@@ -27,15 +27,15 @@ export interface PackageStore {
 
 export interface PackageRun {
   readonly store: PackageStore;
-  /** The prepared package (`preparePackage`): its document and its report. */
+  /** The prepared package (`preparePackage`): its document and its report; `source`: the document as read from the package. */
   readonly doc: unknown;
+  readonly source: unknown;
   readonly report: PackageReport;
   /** The Scriptorium's planner, and the import that saves a plan (`runScriptoriumImport`). */
   readonly plan: (doc: unknown) => LibraryImportPlan | { error: string };
   readonly save: (plan: LibraryImportPlan) => Promise<{ lines: string[]; warnings: string[] }>;
   readonly take: (path: string) => Promise<File>;
   readonly say: (line: string) => void;
-  readonly newId: () => string;
   /** A picture's colour, measured once on upload (`accentOfFile`). */
   readonly accentOf?: (file: File) => Promise<string>;
   readonly remove?: (libraryId: string, fileId: string) => Promise<unknown>;
@@ -53,8 +53,8 @@ export async function runPackage(run: PackageRun): Promise<{ lines: string[]; wa
   let saved = false;
   let attached = 0;
   try {
-    /* 1. The entries, in one save, without their files (an entry without id and key gets one, so its files find it). */
-    const ready = withIds(run.doc, run.newId);
+    /* 1. The entries, in one save, without their files (an entry without id and key gets one — the same for the same package). */
+    const ready = withIds(run.doc, packageIds(store.libraryId, run.source));
     const first = run.plan(ready);
     if ('error' in first) throw new WorkspaceError(first.error);
     const result = await run.save(first);

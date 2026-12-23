@@ -248,6 +248,20 @@ Mass time comes from the occasion („Msza 11.00"); window 15 min before to 90 m
 without a match and deliveries without a file are listed; an existing recording is replaced only after confirmation
 (same recording id). `.vtt` goes with its recording.
 
+**Long uploads keep what is finished** (2026-12-23, `library/uploadRun.ts`, `home/folderRun.ts`, `pictures/packageRun.ts`):
+- Before the first upload the chosen files are weighed against the free space of the library (`loadFiles` → `total`,
+  `quota`): „Needs 3.2 GB, 1.9 GB free." If they do not fit, the button stays off.
+- Progress is shown in files and in bytes. A request that did not reach the service is tried again, at most three times
+  (`retrying`; one envelope again with the same id, where 409 means it arrived). A no of the service stands.
+- Folder: each recording is saved at its delivery as soon as its files are up. If the run stops, what is saved stays and
+  only the files of the failed recording are removed. Choosing the folder again skips the files already stored at their
+  delivery (`stored`, by file name) unless the author ticks them.
+- Package: first all entries in one save without their files, then file by file, each attached to its saved entry at once
+  (`attachStored`). An entry without id and key gets an id from the library, its place and its content (`packageIds`), so
+  the same package again finds it instead of saving it twice. Choosing the same package again uploads only the missing
+  files. Attaching uses plain saves, so undoing the package import may then report later changes.
+- Check: `app-library-resume-upload-check`.
+
 **One sermon page** (`page/`, `kazania/kazanie/<text>/<view>/<point>/<delivery>`, `-` for an empty step): header (series
 picture, breadcrumbs structure › day › audience, previous / next, the same day for others) → Konspekt → deliveries
 (place, or the station's place marked as derived) → four views **Tafla, Transkrypt, Artykuł, Plan** that keep the chosen

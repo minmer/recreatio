@@ -7,8 +7,9 @@
  *               one envelope sent again with the same id — 409 „already there" means it arrived
  *   folder      three recordings; the save of the second is refused → the first stays saved, only the second's files are
  *               removed; the folder chosen again: the first is „already stored" and skipped, the rest is uploaded — nothing twice
- *   package     the entries first in one save, then file by file; the run breaks off at the second file → the entries and the
- *               first file stay; the same package again uploads only the missing files, no entry twice
+ *   package     the entries first in one save, then file by file; the run breaks off at the fourth file → the entries and three
+ *               files stay (also at an entry without id and key: packageIds); the same package again uploads only the missing
+ *               file, no entry twice
  *
  *   node scripts/app-library-resume-upload-check.mjs
  */
@@ -206,16 +207,14 @@ try {
     ])], 'roraty-2024.zip', { type: 'application/zip' });
 
     const store = storeOf();
-    let ids = 0;
     const plan = (d) => X.planScriptoriumImport(d, store);
     const runOf = async (say = () => undefined) => {
       const pack = await PK.openPackage([zip]);
-      const prepared = PK.preparePackage(pack.doc, pack.files, { look: { get: (id) => store.own(id), byKey: (k) => store.ownByKey(k) }, texts: pack.texts });
+      const prepared = PK.preparePackage(pack.doc, pack.files, { look: { get: (id) => store.own(id), byKey: (k) => store.ownByKey(k) }, texts: pack.texts, ids: PK.packageIds(LIB, pack.doc) });
       return {
         prepared,
         go: () => PR.runPackage({
-          store, doc: prepared.doc, report: prepared.report, plan, take: (p) => pack.take(p), say, remove: removeSpy(store),
-          newId: () => `01a0f4c1-0000-7be5-bdfc-${String(++ids).padStart(12, '0')}`,
+          store, doc: prepared.doc, source: pack.doc, report: prepared.report, plan, take: (p) => pack.take(p), say, remove: removeSpy(store),
           save: async (p) => { store.put(p.drafts.map((d) => ({ id: d.id, kind: d.kind, key: d.key, data: d.data })), p.remove); return { lines: [...p.lines], warnings: [...p.warnings] }; }
         })
       };
@@ -224,26 +223,30 @@ try {
     const one = await runOf();
     const paths = one.prepared.report.upload.map((s) => s.path);
     eq([...paths].sort(), ['audio/2024-12-02.mp3', 'audio/2024-12-02.vtt', 'karty/karta-01.png', 'roraty-2024.jpg'], 'package: four files to upload');
-    /* The second upload is refused (the disk is full) — after the entries and the first file were saved. */
-    store.failUpload.push(null, new X.WorkspaceError('disk full'));
+    /* The fourth upload (the VTT) is refused (the disk is full) — after the entries and three files were saved, the recording of the delivery without a key among them. */
+    store.failUpload.push(null, null, null, new X.WorkspaceError('disk full'));
     const said = [];
     const runOne = await runOf((l) => said.push(l));
     const stopped = await caught(runOne.go());
-    ok(stopped instanceof PR.PackageStopped && stopped.saved === true && stopped.attached === 1 && stopped.cause?.message === 'disk full', 'package: stopped after the entries and one file');
+    ok(stopped instanceof PR.PackageStopped && stopped.saved === true && stopped.attached === 3 && stopped.cause?.message === 'disk full', 'package: stopped after the entries and three files');
     eq(store.list.map((e) => e.kind).sort(), ['delivery', 'node', 'project', 'text'], 'package: every entry is saved — in one save, before any file');
     const stored = (path) => store.list.some((e) => JSON.stringify(e.data).includes(`"name":"${path.split('/').pop()}"`));
-    eq(paths.map(stored), [true, false, false, false], 'package: the first file is attached to its saved entry at once, the others are not');
-    eq(store.uploads, [paths[0].split('/').pop()], 'package: one file uploaded');
-    ok(said.some((l) => l.startsWith('File 1 of 4')) && said.some((l) => l.startsWith('File 2 of 4')), 'package: progress in files');
+    eq(paths.map(stored), [true, true, true, false], 'package: each file is attached to its saved entry at once, the refused one is not');
+    const ids = PK.packageIds(LIB, doc);
+    ok(ids(3) === ids(3) && ids(3) !== ids(2) && ids(3) !== PK.packageIds('01a0f4c1-0000-7be5-bdfc-000000000000', doc)(3) && /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(ids(3)),
+      'package: an entry without id and key gets the same id for the same package and library (shaped as core/ids.ts)');
+    eq(store.list.find((e) => e.kind === 'delivery').id, ids(3), 'package: the delivery without a key is saved under that id');
+    eq(store.uploads, paths.slice(0, 3).map((p) => p.split('/').pop()), 'package: three files uploaded');
+    ok(said.some((l) => l.startsWith('File 1 of 4')) && said.some((l) => l.startsWith('File 4 of 4')), 'package: progress in files');
 
-    /* The same package again: the entries are found, the first file is kept, only the three missing go. */
+    /* The same package again: the entries are found (also the one without a key), three files are kept, only the VTT goes. */
     const two = await runOf();
-    eq(two.prepared.report.upload.map((s) => s.path), paths.slice(1), 'package again: only the missing files are planned for upload');
-    eq(two.prepared.report.kept.length, 1, 'package again: the attached file is kept');
+    eq(two.prepared.report.upload.map((s) => s.path), paths.slice(3), 'package again: only the missing file is planned for upload');
+    eq(two.prepared.report.kept.length, 3, 'package again: the attached files are kept');
     store.uploads.length = 0;
     const done = await two.go();
-    eq(done.attached, 3, 'package again: three files attached');
-    eq(store.uploads, paths.slice(1).map((p) => p.split('/').pop()), 'package again: nothing uploaded twice');
+    eq(done.attached, 1, 'package again: one file attached');
+    eq(store.uploads, paths.slice(3).map((p) => p.split('/').pop()), 'package again: nothing uploaded twice');
     eq(store.list.map((e) => e.kind).sort(), ['delivery', 'node', 'project', 'text'], 'package again: no entry twice');
     eq(paths.map(stored), [true, true, true, true], 'package again: every file is attached');
     const delivery = store.list.find((e) => e.kind === 'delivery');

@@ -14,7 +14,6 @@
 
 import { useMemo, useRef, useState, type DragEvent } from 'react';
 import { LIMITS_MB } from '../../../cogita/media/fileLimit';
-import { newId } from '../../../core/ids';
 import { spaceNeed, useLibrarySpace } from '../../../library/uploadRun';
 
 import { useT } from '../../../core/i18n';
@@ -26,7 +25,7 @@ import { MessageList } from '../../../ui/MessageList';
 import type { ScriptoriumImportPlan } from '../../scriptoriumJson';
 import { runScriptoriumImport } from '../../work/workImport';
 import {
-  cleanPath, openPackage, packageErrorText, packageLines, preparePackage, type FileSlot, type OpenPackage
+  cleanPath, openPackage, packageErrorText, packageIds, packageLines, preparePackage, type FileSlot, type OpenPackage
 } from '../package';
 import { accentOfFile } from './measure';
 import { PackageStopped, runPackage } from './packageRun';
@@ -64,7 +63,7 @@ export function PackagePanel({ store, plan, writes }: PackagePanelProps) {
   const current = useMemo(() => {
     if (pack === null) return null;
     if (stage !== null && last.current !== null) return last.current;
-    const prepared = preparePackage(pack.doc, pack.files, { look, texts: pack.texts, addresses });
+    const prepared = preparePackage(pack.doc, pack.files, { look, texts: pack.texts, addresses, ids: packageIds(store.libraryId, pack.doc) });
     let planned: LibraryImportPlan | { error: string };
     try { planned = plan(prepared.doc); } catch (e) { planned = { error: e instanceof Error ? e.message : String(e) }; }
     return (last.current = { prepared, planned });
@@ -88,7 +87,7 @@ export function PackagePanel({ store, plan, writes }: PackagePanelProps) {
     setStage(t('sermonPictures.package.starting'));
     try {
       const result = await runPackage({
-        store, doc: current.prepared.doc, report, plan, newId, take: (path) => pack.take(path), say: setStage, accentOf: accentOfFile,
+        store, doc: current.prepared.doc, source: pack.doc, report, plan, take: (path) => pack.take(path), say: setStage, accentOf: accentOfFile,
         save: (planned) => runScriptoriumImport(store, planned as ScriptoriumImportPlan, setStage)
       });
       const left = [

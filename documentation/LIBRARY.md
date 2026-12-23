@@ -440,6 +440,8 @@ composer takes them from its piece. Typing a performer that starts like an ensem
   shows them in the app's language (`cogita/files.ts` `spaceRefusal`).
 - The files themselves lie in `Cogita:FileDirectory`, one folder per library. Without that setting they lie in
   `private-cogita-files` beside the API program. A database backup does not contain them.
+- The Scriptorium's folder and package uploads weigh the files against the free space first and keep what is
+  finished when a long run stops (SCRIPTORIUM.md, „Long uploads keep what is finished").
 
 **Places in a recording are times** (`locations.ts`, scheme `time`): `1:23`, `1:23–1:45`, `0:45; 2:10–2:30`,
 `1:02:03`, `1:23.5`. A recording reads its places this way by its kind. Like a page, a time belongs to this one

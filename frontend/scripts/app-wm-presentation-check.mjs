@@ -176,7 +176,8 @@ for (const theme of ['light', 'dark']) {
   /* 2026-12-23 (order C.3/C.5, W13, STORY) — no page "finished" any more: the map plays at once what changed, where it changed; what was missed stays at its tower. */
   check('W13: no finish page — the map is held only for the frame in which a part ends, then plays; what was missed is read at its tower', [has(ls, '<FinishShow'), has(ls, 'const playHeld = pendingFin;'), has(ls, 'towerExtra={(id) => <>{readingAt(id)}')], [false, true, true]);
   /* 2026-11-10 (Eigentümer): der Weg Schritt für Schritt unten auf der Karte, nicht in einem eigenen Reiter; nach jedem Teil die Karte mit dem Weg darüber. */
-  check('the way: after every part the map with the way at its bottom (the step celebrated); never a tab of its own (full screen: the guide card first)', [has(ls, 'runOut.current = () => { if (running !== null) { setDefence(null); backToMap(); } };'), has(ls, '<div className="cg-wm-waycard" data-world-next-page="">'), has(ls, 'const playHeld = pendingFin;'), has(css, '.cg-wm-host.is-full > :not(.cg-wm-fullview):not(.cg-wm-fullbar):not(.cg-wm-fin)')], [true, true, true, true]);
+  /* 2026-12-23 (Z6, WB-0-18) — the way out of a run is still the map with its way; out of a laboratory the camera then goes back too. */
+  check('the way: after every part the map with the way at its bottom (the step celebrated); never a tab of its own (full screen: the guide card first)', [/runOut\.current = \(\) => \{\s*if \(running === null\) return;[\s\S]{0,80}setDefence\(null\);\s*backToMap\(\);/.test(ls), has(ls, '<div className="cg-wm-waycard" data-world-next-page="">'), has(ls, 'const playHeld = pendingFin;'), has(css, '.cg-wm-host.is-full > :not(.cg-wm-fullview):not(.cg-wm-fullbar):not(.cg-wm-fin)')], [true, true, true, true]);
 }
 
 /* -- Namen erst nah; Höhe; die Gestalt des Widoku ---------------------------------------------------------------------------- */
