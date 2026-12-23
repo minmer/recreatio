@@ -15,6 +15,7 @@ import { callFrom, type From } from '../core/copies';
 import { newId } from '../core/ids';
 import type { Ring, SealedGrant, SealedRole } from '../core/keys';
 import { call } from '../core/session';
+import { actHeader, actSubject, signAct } from './roleAct';
 
 export interface RoleEdge {
   readonly id: string;
@@ -285,6 +286,9 @@ export async function addHolder(
 
   const edge = await signEdge(ring, holder.id, roleId, edgeKind);
 
+  /* §14.2 — die Kante unterschreibt der Halter, die Aufnahme der, der die Rolle FÜHRT. */
+  const act = await signAct(ring, 'add-holder', roleId, actSubject.add(holder.id, edgeKind, edge.id));
+
   return call<{ id: string }>(`/workspace/roles/${encodeURIComponent(roleId)}/holders`, {
     method: 'POST',
     body: JSON.stringify({
@@ -292,33 +296,77 @@ export async function addHolder(
       grantSealedBlob: toBase64Url(grantSealedBlob),
       edge,
       edgeKind,
-      signGrantSealedBlob
+      signGrantSealedBlob,
+      act
     })
   });
 }
 
-/** Ohne `edgeKind` fällt jede Verbindung; mit ihm genau dieser eine Punkt. */
-export const dropHolder = (
-  roleId: string, holderRoleId: string, edgeKind?: EdgeKind
-): Promise<{ ok: boolean }> =>
-  call<{ ok: boolean }>(
+/**
+ * Ohne `edgeKind` fällt jede Verbindung; mit ihm genau dieser eine Punkt.
+ *
+ * §14.2 — unterschreibt, wer die Rolle führt ODER wer den Halter führt: gehen darf man immer selbst.
+ */
+export async function dropHolder(
+  ring: Ring, roleId: string, holderRoleId: string, edgeKind?: EdgeKind
+): Promise<{ ok: boolean }> {
+  const act = await signAct(ring, 'drop-holder', roleId, actSubject.drop(holderRoleId, edgeKind), [roleId, holderRoleId]);
+  return call<{ ok: boolean }>(
     `/workspace/roles/${encodeURIComponent(roleId)}/holders/${encodeURIComponent(holderRoleId)}`
       + (edgeKind === undefined ? '' : `?kind=${encodeURIComponent(edgeKind)}`),
-    { method: 'DELETE' });
+    { method: 'DELETE' }, actHeader(act));
+}
 
 /** Umbenennen. Der Name geht fertig versiegelt hinaus — der Dienst liest ihn nie. */
 export async function renameRole(ring: Ring, roleId: string, name: string): Promise<{ ok: boolean }> {
+  const displayNameSealed = await ring.sealName(roleId, name);
+  const act = await signAct(ring, 'rename', roleId, await actSubject.name(displayNameSealed));
   return call<{ ok: boolean }>(`/workspace/roles/${encodeURIComponent(roleId)}/name`, {
     method: 'POST',
-    body: JSON.stringify({ displayNameSealed: await ring.sealName(roleId, name) })
+    body: JSON.stringify({ displayNameSealed, act })
   });
 }
 
-export const retypeRole = (roleId: string, kind: 'role' | 'group'): Promise<{ ok: boolean }> =>
-  call<{ ok: boolean }>(`/workspace/roles/${encodeURIComponent(roleId)}/kind`, {
+export async function retypeRole(ring: Ring, roleId: string, kind: 'role' | 'group'): Promise<{ ok: boolean }> {
+  const act = await signAct(ring, 'retype', roleId, actSubject.kind(kind));
+  return call<{ ok: boolean }>(`/workspace/roles/${encodeURIComponent(roleId)}/kind`, {
     method: 'POST',
-    body: JSON.stringify({ kind })
+    body: JSON.stringify({ kind, act })
   });
+}
 
-export const revokeRole = (roleId: string): Promise<{ ok: boolean }> =>
-  call<{ ok: boolean }>(`/workspace/roles/${encodeURIComponent(roleId)}`, { method: 'DELETE' });
+export async function revokeRole(ring: Ring, roleId: string): Promise<{ ok: boolean }> {
+  const act = await signAct(ring, 'revoke', roleId, actSubject.revoke);
+  return call<{ ok: boolean }>(`/workspace/roles/${encodeURIComponent(roleId)}`, { method: 'DELETE' }, actHeader(act));
+}
+
+/** §14.2 — ein Halter, wie ihn der Führende sieht: auch wer über einen Link kam, den jemand anderes machte. */
+export interface HolderOfRole {
+  readonly roleId: string;
+  readonly kind: 'account' | 'person' | 'role' | 'group' | null;
+  readonly edgeKind: EdgeKind;
+  readonly since: string;
+  /** Hält er auch den Signierschlüssel — führt er sie? */
+  readonly lead: boolean;
+  /** Erreicht ihn dieser Bund (dann ist sein Name lesbar)? */
+  readonly yours: boolean;
+  /** Ist der Halter die Rolle eines Links: der Link. */
+  readonly link: {
+    readonly invitationId: string;
+    readonly label: string | null;
+    readonly capability: string | null;
+    readonly createdAt: string;
+    readonly expiresAt: string;
+    readonly revokedAt: string | null;
+    readonly used: number;
+    readonly maxUses: number | null;
+    readonly byYou: boolean;
+    readonly joined: number;
+  } | null;
+}
+
+/** Alle, die eine Rolle halten — nur für den, der sie führt (der Dienst prüft die Unterschrift im Kopf). */
+export async function loadHoldersOf(ring: Ring, roleId: string): Promise<{ holders: readonly HolderOfRole[] }> {
+  const act = await signAct(ring, 'list', roleId, actSubject.list);
+  return call(`/workspace/roles/${encodeURIComponent(roleId)}/holders`, {}, actHeader(act));
+}

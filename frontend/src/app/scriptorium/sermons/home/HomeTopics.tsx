@@ -38,8 +38,8 @@ export function HomeTopics({ desk, items, topic }: { desk: SermonDesk; items: re
       </div>
     );
   }
-  const sermons = chosen.items.filter((i) => i.sermon !== null);
-  const others = chosen.items.filter((i) => i.sermon === null);
+  const sermons = chosen.items.filter((i) => i.preached);
+  const others = chosen.items.filter((i) => !i.preached);
   return (
     <div className="sh-topic">
       <p className="sh-crumbs"><a className="wk-link" href={homePath(id, 'tematy')}>{t('sermonHome.entries.tematy')}</a></p>

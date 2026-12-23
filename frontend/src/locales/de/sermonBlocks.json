@@ -19,8 +19,8 @@
       "other": "{count}× gesagt"
     },
     "leftOutTimes": {
-      "one": "in {count} Predigt ausgelassen",
-      "other": "in {count} Predigten ausgelassen"
+      "one": "{count}× ausgelassen",
+      "other": "{count}× ausgelassen"
     },
     "usage": "Wo er verwendet wurde",
     "unused": "Noch keine Predigt und kein Kapitel nimmt diesen Baustein. Im Plan: „Baustein verwenden\".",

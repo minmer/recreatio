@@ -35,7 +35,9 @@ public static partial class Cogita
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         /* 2026-11-25 — im Raum (LiveRoom.cs): die Prüfung gilt 20 s, jeder Abruf ist ein Herzschlag. */
-        var presence = await LiveRoom.PresenceAsync(ctx, db, connection, id, CredentialsOf(ctx));
+        var cred = CredentialsOf(ctx);
+        /* 2026-12-23 (§14.6) — wer allein mit dem Link da ist, ist mit seinem Ende draußen, auch während der 20 s des Raums. */
+        var presence = StillIn(await LiveRoom.PresenceAsync(ctx, db, connection, id, cred), cred);
         if (presence is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiej sesji nie ma."); return; }
         /* 2026-12-02 — in Zawody zählt die Kennung aus dem Geheimnis des Geräts (niemand meldet sich als ein anderer an). */
         if (presence.Session.State is "running" or "paused" or "lobby") LiveRoom.Mark(id, presence, EntrantOf(ctx) ?? LiveRoom.ParticipantOf(ctx));
@@ -293,12 +295,26 @@ public static partial class Cogita
         }
 
         if (state is "finished" or "closed") LiveRoom.Close(id);
+        /* 2026-12-23 (§14.6) — geschlossen: auch wer allein mit dem Link im Hub ist, geht. */
+        if (state == "closed") await DropLinkConnectionsAsync(hub, id, ctx.RequestAborted);
         var now = await SessionAsync(connection, id, ctx.RequestAborted);
         try { await hub.Clients.Group(CogitaHub.All(id)).SendAsync("state", Told(now!, false), ctx.RequestAborted); } catch (Exception) { }
         await ctx.Response.WriteAsJsonAsync(Told(now!, true));
     }
 
     /* -- Schlüssel für Plätze (wie in der Rozmowa) ----------------------------------------------- */
+
+    /// <summary>
+    /// Die lebenden Plätze des Bereichs mit Identität, und die Epochen, für die sie den Schlüssel der Sitzung schon haben (durch Komma).
+    /// 2026-12-23 (B1) — <c>FOR XML PATH</c> statt <c>STRING_AGG</c>: der SQL Server der Produktion kennt die Funktion nicht (LocalDB schon).
+    /// </summary>
+    internal static readonly string SeatEpochsSql = $"""
+        SELECT TOP 2000 s.id, i.wrap_public_key,
+               STUFF((SELECT N',' + CAST(k.epoch AS nvarchar(12)) FROM app.cogita_session_key k WHERE k.session_id = @session AND k.access_id = s.id
+                      FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 1, N'')
+        FROM app.access s JOIN app.seat_identity i ON i.access_id = s.id
+        WHERE s.area_id = @area AND {Audience.LiveSeat("s")};
+        """;
 
     /// <summary>Plätze des Bereichs mit Identität, denen der Schlüssel einer Epoche noch fehlt.</summary>
     private static async Task SessionSeatsAsync(HttpContext ctx, Db db, Guid id)
@@ -314,12 +330,7 @@ public static partial class Cogita
         }
 
         var seats = new List<object>();
-        await using (var cmd = new SqlCommand($"""
-            SELECT TOP 2000 s.id, i.wrap_public_key,
-                   (SELECT STRING_AGG(CAST(k.epoch AS nvarchar(12)), ',') FROM app.cogita_session_key k WHERE k.session_id = @session AND k.access_id = s.id)
-            FROM app.access s JOIN app.seat_identity i ON i.access_id = s.id
-            WHERE s.area_id = @area AND {Audience.LiveSeat("s")};
-            """, connection))
+        await using (var cmd = new SqlCommand(SeatEpochsSql, connection))
         {
             cmd.Parameters.AddWithValue("@session", id);
             cmd.Parameters.AddWithValue("@area", session.AreaId);

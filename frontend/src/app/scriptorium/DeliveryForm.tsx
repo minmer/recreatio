@@ -157,7 +157,7 @@ function CoverageEditor({ store, library, entry, data, set, readOnly, now }: {
                           {p.include === null ? pointLine(p.text, store, 240) : <a className="wk-link" href={blockPath(library.libraryId, p.include)}>{pointLine(p.text, store, 240) || t('common.untitled')}</a>}
                           <span className="sb-meta"> — {t('sermonBlocks.cover.said', { said, count: inner.length })}</span>
                         </span>
-                        <RepeatNote repeats={repeats.filter((r) => r.via === p.id)} libraryId={library.libraryId} />
+                        <RepeatNote repeats={repeats.filter((r) => r.via === p.id)} libraryId={library.libraryId} numbers={(r) => r.points.map((id) => numbers.get(`${r.via}/${id}`) ?? id).join(', ')} />
                       </li>
                     );
                   }

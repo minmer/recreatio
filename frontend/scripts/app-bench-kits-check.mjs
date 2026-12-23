@@ -12,6 +12,8 @@
  *      package); every tool of a program bench tried on the sample
  *   8. a change of a world kit: the laboratories that use it are judged again — the unchanged copy solves, the changed one does not
  *   9. the import check end to end (`check_import`): take, a toolbox with six categories, a worksheet using an unknown lab
+ *  10. the import dialog's review (`cogita/kitReview.ts`): trials, every tool tried on a worksheet's own objects, a changed world kit
+ *      replayed on the laboratory question that uses it (broken → named, harmless → still solves, unchanged → not replayed)
  *
  *   node scripts/app-bench-kits-check.mjs
  */
@@ -39,7 +41,7 @@ export { mergeKits } from '${app}pages/motion/scene/kits';
 export { kitDiff } from '${app}pages/motion/scene/kitDiff';
 export { takeKits, benchKitProblems } from '${app}importCheck/benchKitCheck';
 export { checkImport } from '${app}importCheck/registry';
-export { registerMakers } from '${app}cogita/kitReview';
+export { registerMakers, reviewKits } from '${app}cogita/kitReview';
 `);
 await build({
   entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', nodePaths: [join(process.cwd(), 'node_modules')],
@@ -88,7 +90,23 @@ try {
     assert.ok(codes(read).includes('layoutKey') && read.notes.some((n) => n.name.includes('row')), 'a key about rows is refused with a note');
     assert.ok(codes(read).includes('unknownStep'), 'a step outside the alphabet is named');
     assert.equal(read.tools.has('lab/own#odd'), false, 'a tool without a step it can do is left out');
-    ok('reading: the originals, a foreign tool with every key in another language, rows and unknown steps refused');
+    /* every kind of bench kit in one document, as an import brings it */
+    const every = { ref: 'every', version: '1', kits: [
+      { kind: 'tools', tools: [{ id: 'tap', label: 'Tap', on: ['word'], ask: [{ name: 'who', label: 'Who?', choose: 'groups', new: true }], do: [{ mark: 'a', in: 'who' }] }] },
+      { kind: 'toolbox', categories: [{ id: 'main', label: 'Main', nodes: ['tap', { each: 'groups' }] }] },
+      { kind: 'marks', marks: [{ id: 'who', label: 'Who', takes: ['word'], options: ['tap'] }] },
+      { kind: 'checks', checks: [{ id: 'some', label: 'Something marked', lines: [{ label: 'marked', when: 'members() > 0' }] }] },
+      { kind: 'program', statements: [{ id: 'beep', label: 'beep', words: 'beep' }] },
+      { ref: 'every-keys', kind: 'calculator', keys: ['7', '8', '+', '='] },
+      { kind: 'lab', name: 'A lab', toolbox: 'every', kits: ['every'], params: [{ name: 'main', type: 'text' }], tasks: [{ id: 't1', text: 'Mark who acts in {main.label}.' }] }
+    ] };
+    const all = m.readBenchKits({ kits: [every], lookup: (n) => m.original(n), lang: 'en' });
+    assert.ok(all.tools.has('every#tap') && all.marks.has('every#who') && all.checks.has('every#some') && all.statements.has('every#beep'), JSON.stringify(all.notes));
+    assert.deepEqual([all.toolbox.categories.map((c) => c.id), all.labs.has('every'), all.keySets.has('every-keys')], [['main'], true, true]);
+    assert.deepEqual(all.marks.get('every#who').options, ['every#tap'], 'a bare name in the same kit is its lasting name');
+    const imported = await m.checkImport('knowledge-base', { format: 'recreatio.cogita.course', version: 1, kits: [every] }, {});
+    assert.equal(imported.messages.filter((x) => x.level === 'error').length, 0, imported.messages.map((x) => x.text).join('\n'));
+    ok('reading: the originals, a foreign tool with every key in another language, rows and unknown steps refused; every kind of kit in one document, also through the import');
   }
 
   /* -- 2. nearest wins ------------------------------------------------------------------------------------------------------- */
@@ -275,6 +293,44 @@ try {
     assert.equal(good.messages.filter((x) => x.level === 'error').length, 0, goodTexts.join('\n'));
     assert.ok(good.changes.join(' ').length > 0, 'the copies are planned');
     ok('the import check: take once, an unknown lab stops the import, the originals pass');
+  }
+
+  /* -- 10. the import dialog's review in the browser (`cogita/kitReview.ts`, drawn by KitReviewSection) ---------------------- */
+  {
+    const blinker = JSON.parse(await readFile(join(process.cwd(), 'scripts/fixtures/scenes/blinker.json'), 'utf8'));
+    const q = clone(blinker.questions[4]);
+    q.drawing.world.kits = ['el'];
+    const el = { ...clone(m.original('electronics')), ref: 'el', basedOn: { kit: 'electronics', version: '1' } };
+    const taken = m.takeOriginals([{ take: 'bench-text' }], []).take;
+    const world = [{ id: 'k-el', data: el }, ...taken.map((d, i) => ({ id: `k-t${i}`, data: d }))];
+    const lib = { docs: (kind) => (kind === 'kit' ? world : []), entities: () => [{ id: 'q-blinker', data: q }] };
+    const textOf = (label, line) => ({ label, drawing: { size: [480, 320], elements: [{ type: 'world' }], world: { texts: [{ id: 'main', loc: '1', label, verses: [{ loc: '1', text: line }] }] } } });
+    const labDoc = { ref: 'lab/compare', kind: 'lab', version: '1', name: 'Who acts?', toolbox: 'bench-text', kits: ['bench-text'], params: [{ name: 'main', type: 'text' }], tasks: [{ id: 'who', text: 'Who acts in {main.label}?' }] };
+    const sheet = { ref: 'ws/bells', name: 'Bells', use: 'lab/compare', params: { main: textOf('The bells', 'The bell rang and the boy ran.') } };
+    const trialled = { ref: 'trialled', kind: 'tools', extend: 'bench-base', tools: [], trials: [
+      { name: 'two groups', on: 'text', do: [{ tool: 'bench-base#markIn', new: 'who' }, { tool: 'bench-base#markIn', new: 'who' }], expect: 'len(groups()) == 2', undo: true }
+    ] };
+    const review = (elNow) => m.reviewKits(lib, { docs: [
+      { kind: 'kit', id: 'k-el', data: elNow, isNew: false },
+      { kind: 'kit', id: 'k-lab', data: labDoc, isNew: true },
+      { kind: 'kit', id: 'k-tr', data: trialled, isNew: true },
+      { kind: 'worksheet', id: 'w-bells', data: sheet, isNew: true }
+    ] });
+    const broken = clone(el);
+    broken.kinds.find((k) => k.name === 'resistor').model.equations = ['(burnt ? i - u/1e9 : u - 10*R*i) = 0'];
+    const r = review(broken);
+    assert.deepEqual(r.trials.filter((x) => x.kit === 'trialled').map((x) => x.ok), [true], JSON.stringify(r.trials));
+    const bells = r.tries.find((x) => x.where === 'Bells');
+    assert.ok(bells !== undefined && bells.tries.length >= 8, JSON.stringify(r.tries.map((x) => x.where)));
+    assert.ok(bells.tries.filter((x) => x.ran && x.undo).length >= 7, JSON.stringify(bells.tries.filter((x) => !x.ran)));
+    assert.ok(bells.tries.every((x) => x.undo), 'every try is undone');
+    assert.equal(r.tries.some((x) => x.where === 'lab/compare'), false, 'a lab tried on its worksheet is not tried again on the samples');
+    assert.deepEqual(r.replays.map((x) => [x.kit, x.labs.map((l) => l.ok)]), [['el', [false]]], JSON.stringify(r.replays));
+    assert.ok(r.replays[0].labs[0].lab.startsWith('Wybierz z pudełka'), 'the laboratory is named by its question');
+    const harmless = { ...clone(el), about: 'a new sentence about the kit' };
+    assert.deepEqual(review(harmless).replays.map((x) => [x.kit, x.labs.map((l) => l.ok)]), [['el', [true]]], 'a change that breaks nothing: the laboratory still solves');
+    assert.deepEqual(review(clone(el)).replays, [], 'an unchanged kit is not replayed');
+    ok('the import dialog\'s review: trials of the kits that come in, every tool tried on a worksheet\'s own text, a changed world kit replayed on the question that uses it');
   }
 
   console.log(`\napp-bench-kits-check: ${passed} passed`);

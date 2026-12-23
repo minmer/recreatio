@@ -12,8 +12,9 @@ import { type Who, WorkspaceError } from '../core/session';
 import { AccessLinks } from '../links/AccessLinks';
 import { ShareButton } from '../links/Share';
 import { type Called, namesInArea } from '../roles/called';
-import type { RoleGraphData } from '../roles/roles';
+import { personsOf, type RoleGraphData } from '../roles/roles';
 import { viewPath } from '../routes';
+import { ask } from '../ui/dialogs';
 import { later } from '../ui/later';
 import { Loading } from '../ui/Loading';
 import { PageHeader } from '../ui/PageHeader';
@@ -223,6 +224,14 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
 
   const mine = area.myLevel === 'admin';
 
+  /*
+   * 2026-12-23 — Phase 0 (§14.3 A2), dieselbe Regel wie `Area.MayDrop` im Dienst: einen ANDEREN nimmt nur hinaus,
+   * wer den Bereich führt (admin) — wer nur aufnehmen darf (certify), lässt herein, nicht hinaus. Die EIGENE Person
+   * (eine, die das Konto selbst hält: `personsOf`) kann jeder herausnehmen. Den letzten Führenden niemand.
+   */
+  const ownPersons = new Set(graph === null ? [] : personsOf(graph).map((p) => p.id));
+  const leaders = (members ?? []).filter((m) => m.capabilities.includes('admin')).length;
+
   return (
     <>
       {/*
@@ -389,7 +398,26 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
                     <Until iso={memberUntil(m.expires)} />
                   </span>
 
-                  {area.mayCertify && (
+                  {m.capabilities.includes('admin') && leaders <= 1 ? (
+                    (mine || ownPersons.has(m.roleId)) && (
+                      <span className="wk-tag" title={t('areas.page.lastLeaderTitle')}>{t('areas.page.lastLeader')}</span>
+                    )
+                  ) : ownPersons.has(m.roleId) ? (
+                    <button
+                      type="button" className="wk-link-btn" disabled={busy}
+                      onClick={async () => {
+                        if (!(await ask({ title: t('areas.page.leaveTitle', { name: area.name }), body: t('areas.page.leaveBody'),
+                          confirm: t('areas.page.leave'), danger: true }))) return;
+                        void onAct(t('areas.page.leaving'), async () => {
+                          const out = await dropFromArea(area.areaId, m.roleId);
+                          setNote(out.note);
+                          setMembers((was) => (was ?? []).filter((x) => x.roleId !== m.roleId));
+                        });
+                      }}
+                    >
+                      {t('areas.page.leave')}
+                    </button>
+                  ) : mine && (
                     <button
                       type="button" className="wk-link-btn" disabled={busy}
                       onClick={() => void onAct(t('areas.page.removing'), async () => {

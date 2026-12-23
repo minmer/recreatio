@@ -66,7 +66,7 @@ export function HomeCalendar({ desk, items, at }: { desk: SermonDesk; items: rea
                     {d.entries.map((e) => (
                       <li key={e.item.id} className="sh-day-item">
                         <a className="sh-row-title" href={itemHref(id, e.item)}>{e.item.title || t('common.untitled')}</a>
-                        <span className="sh-row-meta">{[...(e.item.sermon === null ? e.item.kinds.map(kindLabel) : []), ...e.item.audience.map(audienceLabel), placeWords(desk, e.item, t)].filter((x) => x !== '').join(' · ')}</span>
+                        <span className="sh-row-meta">{[...(!e.item.preached ? e.item.kinds.map(kindLabel) : []), ...e.item.audience.map(audienceLabel), placeWords(desk, e.item, t)].filter((x) => x !== '').join(' · ')}</span>
                         {e.item.sermon !== null && <StatusMark status={statusOf(e.item.sermon, desk.states)} />}
                         {e.deliveries.length > 0 && (
                           <span className="sh-day-deliveries">

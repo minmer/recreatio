@@ -51,11 +51,28 @@ public sealed partial class AiMcpTools
         "To change a page, prepare a page JSON (get_import_format page) for the user to import in the page editor.";
 
     /// <summary>Ein Bereich der Freigabe, mit Namen (der Name steht offen da, wie in der Liste der Bereiche).</summary>
-    private sealed record PageArea(Guid Id, string Name);
+    internal sealed record PageArea(Guid Id, string Name);
 
     /// <summary>Eine Adresse, wie die Liste sie braucht.</summary>
-    private sealed record PageRow(Guid Id, string Path, string? Title, string? Lead, DateTimeOffset? UpdatedAt, string Mode, bool Sealed,
+    internal sealed record PageRow(Guid Id, string Path, string? Title, string? Lead, DateTimeOffset? UpdatedAt, string Mode, bool Sealed,
         List<Guid> Bound, Guid Area, string Access);
+
+    /// <summary>
+    /// 2026-12-23 (B1, PEOPLE-AND-GROUPS.md §2.6) — DIE BEREICHE, AN DIE EINE SEITE (<c>s</c>) GEBUNDEN IST, durch Kommas.
+    ///
+    /// <para>
+    /// <b>`FOR XML PATH` und nicht die neuere Funktion zum Aneinanderhaengen</b>: der Server der Produktion kennt sie
+    /// nicht (wie <c>Module.cs</c>), und so scheiterten <c>list_pages</c>, <c>get_page</c> und <c>search</c> dort —
+    /// LocalDB kennt sie, darum fiel es hier nie auf. Eine Kennung hat nur Ziffern, Buchstaben und Striche: nichts zu
+    /// entschaerfen, und <c>.value()</c> macht ohnehin rueckgaengig, was der Umweg ueber XML verschluesselt.
+    /// <c>STUFF</c> nimmt das erste Komma; ohne Bindung bleibt es <c>NULL</c>. Api.Tests vergleicht den Text mit dem
+    /// der alten Abfrage.
+    /// </para>
+    /// </summary>
+    internal const string BoundAreasSql = """
+        STUFF((SELECT N',' + CONVERT(nvarchar(36), w.area_id) FROM app.slug_area w WHERE w.slug_id = s.id
+                 FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 1, N'')
+        """;
 
     /// <summary>Die Bereiche der Links dieses Aufrufs — nur die, die gerade gelten (wie <see cref="AiAccess.LinkWorksAsync"/>).</summary>
     private static async Task<List<PageArea>> PageAreasAsync(IHttpContextAccessor http, SqlConnection connection, IConfiguration config, CancellationToken ct)
@@ -93,7 +110,7 @@ public sealed partial class AiMcpTools
     /// DIE SEITEN DIESER BEREICHE — eine Abfrage über das Register, entschieden hier: gebunden an einen der Bereiche,
     /// oder öffentlich und der nächste verantwortliche Bereich ist einer von ihnen.
     /// </summary>
-    private static async Task<List<PageRow>> PagesOfAsync(SqlConnection connection, IReadOnlyList<PageArea> areas, CancellationToken ct)
+    internal static async Task<List<PageRow>> PagesOfAsync(SqlConnection connection, IReadOnlyList<PageArea> areas, CancellationToken ct)
     {
         var mine = areas.Select(a => a.Id).ToHashSet();
         var sealColumn = await Page.SealReadyAsync(connection, ct) ? "s.page_seal" : "CAST(NULL AS nvarchar(max))";
@@ -108,7 +125,7 @@ public sealed partial class AiMcpTools
         var rows = new List<PageRow>();
         await using (var cmd = new SqlCommand($"""
             SELECT s.id, s.path, p.title, p.lead, p.updated_at, s.page_mode, {sealColumn},
-                   (SELECT STRING_AGG(CONVERT(nvarchar(36), w.area_id), ',') FROM app.slug_area w WHERE w.slug_id = s.id)
+                   {BoundAreasSql}
             FROM app.slug s
             LEFT JOIN app.slug_page p ON p.slug_id = s.id
             WHERE s.alias_of IS NULL AND s.claimed_by_role_id IS NOT NULL
@@ -410,15 +427,44 @@ public sealed partial class AiMcpTools
     {
         var words = PageWords(query);
         if (words.Count == 0 || max <= 0) return [];
-        try
+        var ctx = http.HttpContext;
+        return await PagesOrNothingAsync(async () =>
         {
             await using var connection = await db.OpenAsync(ct);
             var areas = await PageAreasAsync(http, connection, config, ct);
             var rows = await PagesOfAsync(connection, areas, ct);
             return rows.Where(r => !r.Sealed && words.All(Fold($"{r.Path} {r.Title} {r.Lead}").Contains)).Take(max)
                 .Select(r => new DocHit($"page:{(r.Path == Slug.Home ? "/" : r.Path)}", $"{r.Title ?? r.Path} (strona)", PageUrl(config, r.Path))).ToList();
+        }, ctx?.RequestServices?.GetService<ILogger<AiMcpTools>>(), ctx?.TraceIdentifier, ct);
+    }
+
+    /// <summary>
+    /// 2026-12-23 (B1) — DIE SEITEN SIND EIN TEIL VON <c>search</c>, NICHT SEINE BEDINGUNG. Vorher fing hier nur
+    /// <see cref="McpException"/> (keine Seiten freigegeben); jede andere Ausnahme — die Abfrage, die die Produktion nicht
+    /// kannte — nahm die Einträge und Textstellen mit, und <c>search</c> antwortete gar nicht. Jetzt: ohne Seiten
+    /// freigegeben still leer; scheitert sonst etwas, steht es im Protokoll (mit der Kennung der Anfrage, nie die Suche
+    /// selbst — sie kann Namen tragen), und die übrigen Treffer kommen trotzdem. Nur ein Abbruch der Anfrage geht weiter.
+    /// </summary>
+    internal static async Task<List<DocHit>> PagesOrNothingAsync(
+        Func<Task<List<DocHit>>> pages, ILogger? log, string? traceId, CancellationToken ct)
+    {
+        try
+        {
+            return await pages();
         }
-        catch (McpException) { return []; }
+        catch (McpException)
+        {
+            return [];
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception e)
+        {
+            log?.LogError(e, "MCP search: pages left out after a failure. TraceId: {TraceId}", traceId ?? "unknown");
+            return [];
+        }
     }
 
     /// <summary>Für <c>fetch</c>: eine Seite (<c>page:&lt;path&gt;</c>) als lesbarer Text — Titel, Vorspann, dann jeder Baustein.</summary>

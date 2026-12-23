@@ -27,7 +27,7 @@ export function itemMeta(item: ArchiveItem, t: T, extra: readonly string[] = [])
   return [
     item.date === '' ? t('sermonHome.row.noDate') : dateWords(item.date, t.lang),
     s !== null && s.litDay !== '' ? litDayName(s.litDay, s.litTitle, t.lang) : '',
-    ...(s === null ? item.kinds.map(kindLabel) : []),
+    ...(!item.preached ? item.kinds.map(kindLabel) : []),
     ...item.audience.map(audienceLabel),
     s !== null && s.deliveries.length > 0 ? t('sermonHome.row.deliveries', { count: s.deliveries.length }) : '',
     ...extra

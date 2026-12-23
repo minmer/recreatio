@@ -25,10 +25,10 @@
       "other": "powiedziany {count}×"
     },
     "leftOutTimes": {
-      "one": "pominięty w {count} kazaniu",
-      "few": "pominięty w {count} kazaniach",
-      "many": "pominięty w {count} kazaniach",
-      "other": "pominięty w {count} kazania"
+      "one": "pominięty {count}×",
+      "few": "pominięty {count}×",
+      "many": "pominięty {count}×",
+      "other": "pominięty {count}×"
     },
     "usage": "Gdzie był użyty",
     "unused": "Żadne kazanie ani rozdział nie bierze jeszcze tego klocka. W planie: „Użyj klocka\".",

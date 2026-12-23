@@ -248,6 +248,40 @@ public static class Audience
     public sealed record LinkRequest(string ModuleId, bool Linked, string? ByRoleId = null);
 
     /// <summary>
+    /// 2026-12-23 — Phase 0 (PEOPLE-AND-GROUPS.md §14.3 A7): ANHÄNGEN gibt Menschen etwas — das darf, wer im Bereich
+    /// des Dings schreibt (und das Formular sieht). ABHÄNGEN nimmt allen, die über das Formular dabei sind, das Ding
+    /// (die Rozmowa, „Napisz do nas") — das darf nur, wer den Bereich führt (admin). Vorher genügte write.
+    /// </summary>
+    internal const Capability AttachNeeds = Capability.Write;
+    internal const Capability DetachNeeds = Capability.Admin;
+
+    internal enum UnlinkOutcome { Done, Unchanged, NotFound, NotAdmin }
+
+    /// <summary>
+    /// Ein Formular von einem Ding abhängen — der Kern ohne HTTP, auch für die Prüfungen (Api.Tests RightsChecks).
+    /// Wer im Bereich nicht einmal schreibt, bekommt wie bisher „gibt es nicht"; wer schreibt, aber nicht führt, ein
+    /// klares Nein.
+    /// </summary>
+    internal static async Task<UnlinkOutcome> UnlinkOfAsync(
+        SqlConnection connection, Guid accountId, string kind, Guid id, Guid moduleId, CancellationToken ct)
+    {
+        if (!Subjects.ContainsKey(kind)) return UnlinkOutcome.NotFound;
+        var areaId = await AreaOfAsync(connection, kind, id, ct);
+        if (areaId is null) return UnlinkOutcome.NotFound;
+
+        var caller = new Caller(accountId, await Workspace.RolesOfAsync(connection, accountId, ct));
+        if (!await Area.MayAsync(connection, caller, areaId.Value, AttachNeeds, ct)) return UnlinkOutcome.NotFound;
+        if (!await Area.MayAsync(connection, caller, areaId.Value, DetachNeeds, ct)) return UnlinkOutcome.NotAdmin;
+
+        await using var drop = new SqlCommand(
+            "DELETE FROM app.audience_form WHERE subject_kind = @kind AND subject_id = @id AND module_id = @module;", connection);
+        drop.Parameters.AddWithValue("@kind", kind);
+        drop.Parameters.AddWithValue("@id", id);
+        drop.Parameters.AddWithValue("@module", moduleId);
+        return await drop.ExecuteNonQueryAsync(ct) > 0 ? UnlinkOutcome.Done : UnlinkOutcome.Unchanged;
+    }
+
+    /// <summary>
     /// EIN FORMULAR AN EIN DING HÄNGEN — oder wieder ab. Wer es ausgefüllt hat,
     /// gehört dann zu dessen Menschen.
     ///
@@ -255,8 +289,8 @@ public static class Audience
     /// <b>Zwei Seiten müssen einverstanden sein.</b> Wer im Bereich des Dings
     /// schreibt — und wer das Formular sieht: wer seinen Bereich oder einen der
     /// Bereiche seiner Fragen lesen darf. Sonst holte sich jeder, der irgendwo
-    /// schreibt, die Menschen eines fremden Formulars. Abhängen darf, wer im
-    /// Bereich schreibt.
+    /// schreibt, die Menschen eines fremden Formulars. Abhängen darf (seit
+    /// 2026-12-23, §14.3 A7), wer den Bereich führt (<see cref="UnlinkOfAsync"/>).
     /// </para>
     /// </summary>
     private static async Task LinkAsync(HttpContext ctx, Db db, string kind, Guid id, LinkRequest body)
@@ -271,6 +305,26 @@ public static class Audience
         }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
+
+        if (!body.Linked)
+        {
+            var outcome = await UnlinkOfAsync(connection, who.Value.AccountId, kind, id, moduleId, ctx.RequestAborted);
+            if (outcome == UnlinkOutcome.NotFound)
+            {
+                // „Gibt es nicht" und „darfst du nicht" sehen gleich aus — wie beim Anhängen.
+                await Fail(ctx, StatusCodes.Status404NotFound, "Formularze dołącza ktoś, kto pisze w obszarze tej rzeczy.");
+                return;
+            }
+            if (outcome == UnlinkOutcome.NotAdmin)
+            {
+                await Fail(ctx, StatusCodes.Status403Forbidden,
+                    "Formularz odłącza tylko ten, kto prowadzi obszar — odłączenie zabiera dostęp wszystkim, którzy są tu przez ten formularz.");
+                return;
+            }
+            await ctx.Response.WriteAsJsonAsync(new { kind, id = Ids.ToText(id), moduleId = Ids.ToText(moduleId), linked = false, changed = outcome == UnlinkOutcome.Done });
+            return;
+        }
+
         var areaId = await AreaOfAsync(connection, kind, id, ctx.RequestAborted);
 
         /* Die Rollen dieses Kontos, die im Bereich schreiben — eine davon hängt an. */
@@ -295,18 +349,6 @@ public static class Audience
         {
             // „Gibt es nicht" und „darfst du nicht" sehen gleich aus.
             await Fail(ctx, StatusCodes.Status404NotFound, "Formularze dołącza ktoś, kto pisze w obszarze tej rzeczy.");
-            return;
-        }
-
-        if (!body.Linked)
-        {
-            await using var drop = new SqlCommand(
-                "DELETE FROM app.audience_form WHERE subject_kind = @kind AND subject_id = @id AND module_id = @module;", connection);
-            drop.Parameters.AddWithValue("@kind", kind);
-            drop.Parameters.AddWithValue("@id", id);
-            drop.Parameters.AddWithValue("@module", moduleId);
-            var gone = await drop.ExecuteNonQueryAsync(ctx.RequestAborted);
-            await ctx.Response.WriteAsJsonAsync(new { kind, id = Ids.ToText(id), moduleId = Ids.ToText(moduleId), linked = false, changed = gone > 0 });
             return;
         }
 

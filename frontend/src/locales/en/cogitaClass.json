@@ -20,6 +20,7 @@
     "toProgress": "Students' progress",
     "noCode": "To join, scan the QR code your teacher shows.",
     "codeDead": "This code no longer works. Ask your teacher for a new one.",
+    "codeExpired": "This QR code has expired. Ask your teacher for a new code.",
     "haveAccount": "Already in this class with an account? <a>Sign in</a>.",
     "wholeBase": "Everything in this base",
     "liveNow": "A lesson is on now",
@@ -113,10 +114,18 @@
     "open": "Open joining again",
     "progress": "Students' progress",
     "notYours": "This code was made by someone else — only they can show it. A new code works for you too.",
+    "deadTag": {
+      "expired": "code expired",
+      "revoked": "code withdrawn",
+      "used": "code used up"
+    },
+    "codeExpired": "This class's QR code expired on {date} — nobody new can join with it. Everyone who already joined stays in the class. Make a new code to let students join again.",
+    "codeRevoked": "This class's QR code was withdrawn — nobody new can join with it. Everyone who already joined stays in the class. Make a new code to let students join again.",
     "lessonHint": "A lesson: plan it here („Plan a lesson\": start, target, parts) or start it on the map — switch to “I'm leading” and choose “Lead here” on a tower.",
     "delete": "Delete class",
     "deleteAsk": "Delete the class “{name}”?",
     "deleteSays": "The class is deleted for good: the join code stops working, the students ({count}) lose access to the class and to its knowledge base, and everything in the class goes with it — also the students' answers stored in the class ({answers}), its lessons and sessions. The knowledge base itself stays, and the students keep their accounts. This cannot be undone.",
+    "deleteSaysKeeps": "The class is deleted for good: the join code stops working, the students ({count}) lose access to the class and to its knowledge base, and its lessons and sessions disappear. Students with an account keep their own progress ({kept}) — the class only loses access to it. People without an account lose their personal link and their answers ({answers}). The knowledge base itself stays. This cannot be undone.",
     "deleteSaysOld": "This server cannot delete a class yet, so it is only taken apart: the join code stops working, the students ({count}) lose access to the class and to what it opened, and the class disappears from this list. Their answers stay stored but are no longer shown here."
   },
   "qr": {

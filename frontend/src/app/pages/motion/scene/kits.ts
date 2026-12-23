@@ -28,11 +28,12 @@ import electronics from './kits/electronics.json';
 import heat from './kits/heat.json';
 import network from './kits/network.json';
 import solutions from './kits/solutions.json';
+import sermon from './kits/sermon.json';
 
 type Doc = Record<string, unknown>;
 
 /** The kits that come with the app, by name. */
-export const SHIPPED_KITS: Readonly<Record<string, Doc>> = { board, concepts, electronics, heat, network, solutions };
+export const SHIPPED_KITS: Readonly<Record<string, Doc>> = { board, concepts, electronics, heat, network, sermon, solutions };
 
 export interface KitNote {
   readonly code: 'unknown' | 'twice' | 'noKind' | 'noModel';

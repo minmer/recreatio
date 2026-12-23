@@ -9,7 +9,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useT } from '../../core/i18n';
 import { WorkspaceError } from '../../core/session';
 import { settleLibrary } from '../../library/library';
-import { str } from '../../library/libraryKinds';
+import { str, type LibEntry } from '../../library/libraryKinds';
 import { viewPath } from '../../routes';
 import { ask, toast } from '../../ui/dialogs';
 import { Loading } from '../../ui/Loading';
@@ -38,8 +38,9 @@ export function PublishMode({ desk, chosen }: { desk: SermonDesk; chosen: string
   const ready = states !== null && target !== null && targetStore !== null && targetStore.loaded;
 
   /* 2026-12-23 — every text of the archive (sermons, articles, devotions, booklet days), the newest first; blocks only inside sermons. */
-  const all = useMemo(() => desk.texts.map((e) => desk.byId.get(e.id) ?? sermonOf(e, desk.store, desk.dayOf))
-    .sort((a, b) => (b.date || '0').localeCompare(a.date || '0') || a.title.localeCompare(b.title)), [desk.texts, desk.byId, desk.store, desk.dayOf]);
+  /* A desk made without `texts` (older callers, the checks) lists its sermons. */
+  const all = useMemo(() => (desk.texts as readonly LibEntry[] | undefined)?.map((e) => desk.byId.get(e.id) ?? sermonOf(e, desk.store, desk.dayOf))
+    .sort((a, b) => (b.date || '0').localeCompare(a.date || '0') || a.title.localeCompare(b.title)) ?? desk.sermons, [desk.texts, desk.sermons, desk.byId, desk.store, desk.dayOf]);
   const byAny = useMemo(() => new Map(all.map((s) => [s.id, s])), [all]);
   const structures = useMemo(() => {
     const out = new Map(desk.structures.map((m) => [m.project.id, m]));

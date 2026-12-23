@@ -391,7 +391,7 @@ function partRuns(doc: Raw, lang: string): TrialResult[] {
   return out;
 }
 
-/** THE TRIALS OF ONE KIT DOCUMENT, with the world's other kits (`lookup`); then the runs of its parts that wait for a run. */
+/** THE TRIALS OF ONE KIT DOCUMENT, with the world's other kits (`lookup`): first the runs of its parts that wait for a run, then its trials. */
 export function runKitTrials(doc: Raw, lookup: KitSource, lang?: string): TrialResult[] {
   const kit = inWords(doc, lang) as Raw;
   const ref = canon(kit.ref ?? kit._ref);

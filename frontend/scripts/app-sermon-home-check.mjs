@@ -51,7 +51,6 @@ await build({
   outfile: join(workspace, 'entry.mjs'), define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }, loader: { '.css': 'empty' }, logLevel: 'error'
 });
 globalThis.BroadcastChannel = undefined;
-globalThis.window ??= { location: { hash: '' }, localStorage: { getItem: () => null, setItem: () => undefined }, addEventListener: () => undefined, removeEventListener: () => undefined };
 const X = await import(pathToFileURL(join(workspace, 'entry.mjs')).href);
 const { FM, HM, RM, SM, PR, LO } = X;
 
@@ -164,11 +163,12 @@ try {
   /* == Counts ==================================================================================================== */
   const items = HM.archiveItems(sermons, mine.list.filter((e) => e.kind === 'text' && e.data.use !== 'block'), mine);
   const counts = HM.homeCounts(items, structures, null, 1);
-  eq([counts.sermons, counts.structures, counts.others, counts.blocks], [sermons.length, 2, 1, 1], 'counts: sermons, series, other texts, blocks');
+  eq([counts.sermons, counts.structures, counts.others, counts.blocks], [sermons.length - 1, 2, 1, 1], 'counts: sermons (an article is not one), series, other texts, blocks');
   eq(counts.deliveries, sermons.reduce((n, s) => n + s.deliveries.length, 0), 'counts: deliveries are the deliveries of the sermons');
+  ok(items.find((i) => i.id === 'art-2025').preached === false && items.find((i) => i.id === 'manu-2019').preached, 'archive: an article is a text of the archive, not a sermon');
   eq([HM.itemsFor('bez-nagrania', items, null).length, HM.itemsFor('kazania', items, null).length, HM.itemsFor('teksty', items, null).length], [counts.unrecorded, counts.sermons, counts.others], 'counts: each number is the length of its list');
   ok(before.toCheck > 0 && counts.toCheck === 0, 'counts: "to check" falls when checked');
-  ok(items.some((i) => i.id === 'art-2025' && i.sermon === null) && !items.some((i) => i.id === 'blk'), 'archive: an article is in the home; a building block is not a text of the archive');
+  ok(items.some((i) => i.id === 'art-2025') && !items.some((i) => i.id === 'blk'), 'archive: an article is in the home; a building block is not a text of the archive');
 
   /* == The tree and the grid ======================================================================================= */
   const rModel = structures.find((x) => x.project.id === retreat.id);
@@ -177,14 +177,14 @@ try {
   eq(tree[1].children.map((c) => [c.variant, c.sermon?.title]), [['children', 'Zgubiony — dzieci'], ['youth', 'Zgubiony — młodzież'], ['adults', 'Zgubiony — dorośli']], 'tree: day 2 → audience → sermon');
   eq(tree[5].audience, ['men'], 'tree: the extra sermon keeps its audience');
   const grid = HM.structureGrid(rModel, tree);
-  eq([grid.shape, grid.columns.map((c) => c.key), grid.rows.length, grid.extras.length, grid.rows[4].cells.map((c) => c.row)], ['across', ['children', 'youth', 'adults'], 5, 1, [null, null, null]], 'grid: days across audiences; the free day is three empty cells');
+  eq([grid.shape, grid.columns.map((c) => c.key), grid.rows.length, grid.extras.length, grid.rows[4].cells.length, grid.rows[4].beside.map((b) => b.free)], ['across', ['children', 'youth', 'adults'], 5, 1, 0, [true]], 'grid: days across audiences; the free day is one free place');
   const facts = HM.structureFacts(rModel, mine, byId, null);
   eq([facts.places, facts.filled, facts.free], [14, 13, 1], 'facts: 13 of 14 places filled, 1 free');
   const roraty = structures.find((x) => x.project.key === 'roraty-2026');
   eq([HM.structureGrid(roraty, HM.structureTree(roraty, mine, byId)).shape, HM.structureGrid(roraty, HM.structureTree(roraty, mine, byId)).rows.length], ['along', 20], 'grid: Roraty along, 20 days');
   const singles = HM.singles(items);
   ok(singles.some((i) => i.id === 'manu-2019') && singles.every((i) => i.structures.length === 0), 'tree: the single sermons are those in no structure');
-  eq(HM.byYearMonth(singles).map((y) => y.year).slice(-1), ['2019'], 'tree: singles by year, the newest first');
+  eq(HM.byYearMonth(singles).map((y) => y.year).slice(-2), ['2019', ''], 'tree: singles by year, the newest first, those without a date last');
 
   /* == Calendar ==================================================================================================== */
   const june = HM.calendarOf(items).find((x) => x.month === '2026-06');
@@ -233,12 +233,12 @@ try {
   for (const [entryName, arg] of [['droga', []], ['kalendarz', ['2026']], ['kalendarz', ['2026-06']], ['cykle', []], ['cykle', [retreat.id]], ['cykle', [roraty.project.id]], ['tematy', []], ['tematy', ['wspólnota']], ['bloki', []], ['szukaj', ['Ozeasz']], ['szukaj', ['-', 'bez-nagrania']]]) {
     const out = html(X.createElement(X.SermonHome, { desk, entry: entryName, arg }));
     ok(out.includes(`data-home-entry="${entryName}"`) && !/sermonHome\.[a-z]/.test(words(out)), `drawing: ${entryName}/${arg.join('/')} draws, every word found`);
-    if (entryName === 'cykle' && arg[0] === retreat.id) ok(out.includes('data-grid="across"') && (out.match(/data-grid-cell=/g) ?? []).length === 12 && out.includes('wolne'), 'drawing: the retreat page — 12 sermons in the grid, the free day free');
+    if (entryName === 'cykle' && arg[0] === retreat.id) ok(out.includes('data-grid="across"') && (out.match(/data-grid-cell=/g) ?? []).length === 13 && out.includes('wolne'), 'drawing: the retreat page — 12 sermons in the grid and the one for men, the free day free');
     if (entryName === 'kalendarz' && arg[0] === '2026-06') ok((out.match(/data-cal-delivery=/g) ?? []).length === 2, 'drawing: the calendar of June shows both deliveries of 7 June');
     if (entryName === 'droga') ok(out.includes('data-station="st1"') && out.includes('data-station="st2"'), 'drawing: the way shows the stations');
   }
   const home = html(X.createElement(X.SermonHome, { desk, entry: 'cykle', arg: [] }));
-  ok(home.includes('data-count="sermons"') && home.includes(`${sermons.length} kaza`), 'drawing: the counts say what they count');
+  ok(home.includes('data-count="sermons"') && home.includes(`${sermons.length - 1} kaza`), 'drawing: the counts say what they count');
   const review = html(X.createElement(X.ReviewQueue, { desk, at: '' }));
   ok(review.includes('data-review-left="7"') && review.includes('Zostało 7 rzeczy') && !/sermonHome\.[a-z]/.test(words(review)), 'drawing: the review queue with its progress');
 

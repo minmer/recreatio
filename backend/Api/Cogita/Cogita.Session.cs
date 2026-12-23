@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Kernel;
@@ -78,6 +79,9 @@ public static partial class Cogita
         app.MapGet("/cogita/session/{id:guid}/events", EventsAsync);
         app.MapPost("/cogita/session/{id:guid}/events", PostEventsAsync);
         app.MapPost("/cogita/session/{id:guid}/state", StateAsync);
+        /* 2026-12-23 (P0.6, §14.6) — der Gastgeber beendet den Link oder macht einen neuen (Cogita.Session.cs, unten). */
+        app.MapPost("/cogita/session/{id:guid}/link/end", EndLinkAsync);
+        app.MapPost("/cogita/session/{id:guid}/link/new", NewLinkAsync);
 
         /* 2026-12-02 (0146) — Zawody: die Uhr des Dienstes. */
         MapContest(app);
@@ -87,14 +91,16 @@ public static partial class Cogita
 
     /* -- Die Sitzung ---------------------------------------------------------------------------- */
 
+    /// <summary>2026-12-23 (0148, §14.6) — dazu <c>JoinUntil</c> (das Ende von Link und Code, nicht der Sitzung) und <c>JoinRound</c> (die Runde des Geheimnisses).</summary>
     internal sealed record SessionRow(
         Guid Id, Guid AreaId, Guid? LibraryId, string Kind, string State, int Epoch, byte[]? Title, Guid? HostRoleId,
         string? PagePath, byte[]? JoinHash, string? JoinCode, DateTimeOffset? EndsAt,
-        DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? StartedAt, DateTimeOffset? ClosedAt);
+        DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? StartedAt, DateTimeOffset? ClosedAt,
+        DateTimeOffset? JoinUntil = null, int JoinRound = 0);
 
     private const string SessionColumns = """
         id, area_id, library_id, kind, state, epoch, title_sealed, host_role_id, page_path, join_sha256, join_code, ends_at,
-        created_at, updated_at, started_at, closed_at
+        created_at, updated_at, started_at, closed_at, join_until, join_round
         """;
 
     private static SessionRow ReadSession(SqlDataReader r) => new(
@@ -102,7 +108,8 @@ public static partial class Cogita
         r.IsDBNull(6) ? null : (byte[])r[6], r.IsDBNull(7) ? null : r.GetGuid(7), r.IsDBNull(8) ? null : r.GetString(8),
         r.IsDBNull(9) ? null : (byte[])r[9], r.IsDBNull(10) ? null : r.GetString(10),
         r.IsDBNull(11) ? null : r.GetDateTimeOffset(11),
-        r.GetDateTimeOffset(12), r.GetDateTimeOffset(13), r.IsDBNull(14) ? null : r.GetDateTimeOffset(14), r.IsDBNull(15) ? null : r.GetDateTimeOffset(15));
+        r.GetDateTimeOffset(12), r.GetDateTimeOffset(13), r.IsDBNull(14) ? null : r.GetDateTimeOffset(14), r.IsDBNull(15) ? null : r.GetDateTimeOffset(15),
+        r.IsDBNull(16) ? null : r.GetDateTimeOffset(16), r.GetInt32(17));
 
     internal static async Task<SessionRow?> SessionAsync(SqlConnection connection, Guid id, CancellationToken ct)
     {
@@ -112,7 +119,7 @@ public static partial class Cogita
         return await reader.ReadAsync(ct) ? ReadSession(reader) : null;
     }
 
-    private static object Told(SessionRow s, bool host) => new
+    internal static object Told(SessionRow s, bool host) => new
     {
         sessionId = Ids.ToText(s.Id),
         areaId = Ids.ToText(s.AreaId),
@@ -129,6 +136,9 @@ public static partial class Cogita
         joinable = s.JoinHash is not null || s.JoinCode is not null,
         /* 2026-12-04 — der Hash (nicht das Geheimnis) für den Gastgeber: jedes seiner Geräte erkennt daran, ob es das Geheimnis aus dem Sitzungsschlüssel ableiten kann. */
         joinHash = host && s.JoinHash is not null ? Base64Url.Encode(s.JoinHash) : null,
+        /* 2026-12-23 (§14.6) — bis wann Link und Code gelten (null: kein Link, oder eine Sitzung von vorher, bis der Takt ihr ein Ende gibt); die Runde, aus der jedes Gerät des Gastgebers das Geheimnis ableitet. */
+        joinUntil = s.JoinUntil,
+        joinRound = host ? s.JoinRound : (int?)null,
         endsAt = s.EndsAt,
         createdAt = s.CreatedAt,
         updatedAt = s.UpdatedAt,
@@ -184,6 +194,22 @@ public static partial class Cogita
         return CryptographicOperations.FixedTimeEquals(hash, s.JoinHash);
     }
 
+    /// <summary>
+    /// 2026-12-23 (§14.6) — LEBT DER LINK (und der Code)? Bis <c>join_until</c>. Eine vorübergehende Sitzung (0147) hat ihr eigenes,
+    /// festes Ende (<see cref="Over"/>); eine Sitzung ohne <c>join_until</c> (vom Dienst davor) lebt, bis der Takt ihr eines gibt.
+    /// </summary>
+    internal static bool JoinOpen(SessionRow s, DateTimeOffset now) => s.HostRoleId is null || s.JoinUntil is null || s.JoinUntil > now;
+
+    /// <summary>Darf man mit diesem Geheimnis (oder Code) jetzt hinein?</summary>
+    internal static bool JoinAdmits(SessionRow s, string? join, DateTimeOffset now) => s.State != "closed" && JoinOpen(s, now) && JoinMatches(s, join);
+
+    /// <summary>
+    /// Der Raum prüft dieselben Ausweise nur alle 20 s (<see cref="LiveRoom"/>), die Zeile der Sitzung aber immer frisch: wer allein mit
+    /// dem Link da ist, ist mit seinem Ende draußen — gleich, auch nach „Nowy link" (das alte Geheimnis passt nicht mehr).
+    /// </summary>
+    internal static Presence? StillIn(Presence? p, Credentials cred) =>
+        p is { ByJoin: true } && !JoinAdmits(p.Session, cred.Join, DateTimeOffset.UtcNow) ? null : p;
+
     internal static async Task<Presence?> PresenceAsync(HttpContext ctx, Db db, SqlConnection connection, Guid id, Credentials cred)
     {
         var ct = ctx.RequestAborted;
@@ -208,7 +234,8 @@ public static partial class Cogita
                 return new Presence(session, false, null, [], seat.Value.Id, false);
         }
 
-        if (session.State != "closed" && JoinMatches(session, cred.Join))
+        /* 2026-12-23 (§14.6) — Geheimnis und Code nur bis zum Ende des Links; Mitglieder (Rolle, Platz) oben bleiben. */
+        if (JoinAdmits(session, cred.Join, DateTimeOffset.UtcNow))
             return new Presence(session, false, null, [], null, true);
 
         return null;
@@ -216,11 +243,36 @@ public static partial class Cogita
 
     /* -- Anlegen und finden --------------------------------------------------------------------- */
 
+    /// <summary>2026-12-23 (§14.6) — <c>JoinMinutes</c>: wie lange Link und Code leben (15–240, ohne Angabe 120).</summary>
     public sealed record SessionRequest(
         string? SessionId, string? AreaId, string? LibraryId, string? Kind, int Epoch, string? TitleSealed, string? HostRoleId,
-        string? PagePath, string? JoinHash, bool JoinCode, DateTimeOffset? EndsAt);
+        string? PagePath, string? JoinHash, bool JoinCode, DateTimeOffset? EndsAt, int? JoinMinutes = null);
 
     private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    /* -- Die Zeit des Links (§14.6, Eigentümer 2026-12-23) --------------------------------------- */
+
+    /// <summary>So lange lebt ein Link (und ein Code) einer geführten Sitzung HÖCHSTENS — die eine Grenze; nie verlängert.</summary>
+    public static readonly TimeSpan JoinCeiling = TimeSpan.FromHours(4);
+    /// <summary>So kurz mindestens.</summary>
+    public const int MinJoinMinutes = 15;
+    /// <summary>Ohne Wahl — und für die Sitzungen von vorher, wenn der Takt ihnen ein Ende gibt.</summary>
+    public const int DefaultJoinMinutes = 120;
+
+    /// <summary>Die gewählte Zeit in Minuten, in die Grenzen gelegt (geprüft ohne Datenbank, <c>Api.Tests/SessionLinkChecks.cs</c>).</summary>
+    public static int JoinMinutes(int? asked) => asked is not { } m ? DefaultJoinMinutes : Math.Clamp(m, MinJoinMinutes, (int)JoinCeiling.TotalMinutes);
+
+    /// <summary>Das Ende eines Links, der jetzt entsteht.</summary>
+    public static DateTimeOffset JoinUntilFrom(DateTimeOffset now, int? asked) => now + TimeSpan.FromMinutes(JoinMinutes(asked));
+
+    /// <summary>
+    /// Woraus der Browser das Geheimnis einer Runde ableitet (HKDF-SHA-256, 24 Bytes, Base64url; der Dienst kennt nur den Abdruck):
+    /// Runde 0 genau wie bisher aus dem Sitzungsschlüssel — jede weitere aus dem Bereichsschlüssel der Epoche der Sitzung, denn den
+    /// Sitzungsschlüssel trägt jeder Link hinter der Raute (<c>k=</c>): wer den alten Link hat, könnte sonst den neuen ausrechnen.
+    /// (<c>frontend/src/app/cogita/sessionLink.ts</c>; geprüft in <c>SessionLinkChecks</c> und <c>app-session-link-check.mjs</c>.)
+    /// </summary>
+    public static string JoinInfo(string sessionIdText, int round) =>
+        round <= 0 ? $"recreatio:v1:cogita-session-join:{sessionIdText}" : $"recreatio:v1:cogita-session-join:{sessionIdText}:{round}";
 
     /// <summary>
     /// EINE SITZUNG ANLEGEN — wer im Bereich schreibt, mit einer seiner Rollen
@@ -300,15 +352,18 @@ public static partial class Cogita
             }
         }
 
+        /* 2026-12-23 (§14.6) — Link und Code leben ab jetzt so lange, wie gewählt (höchstens 4 h), nie länger. */
+        DateTimeOffset? joinUntil = joinHash is not null || body.JoinCode ? JoinUntilFrom(DateTimeOffset.UtcNow, body.JoinMinutes) : null;
         string? code = null;
         for (var attempt = 0; attempt < 10; attempt++)
         {
             code = body.JoinCode ? RandomNumberGenerator.GetString(CodeAlphabet, 6) : null;
             await using var insert = new SqlCommand("""
                 INSERT INTO app.cogita_session
-                    (id, area_id, library_id, kind, state, epoch, title_sealed, host_role_id, page_path, join_sha256, join_code, ends_at, created_at, updated_at)
-                VALUES (@id, @area, @library, @kind, N'lobby', @epoch, @title, @host, @page, @hash, @code, @ends, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET());
+                    (id, area_id, library_id, kind, state, epoch, title_sealed, host_role_id, page_path, join_sha256, join_code, ends_at, created_at, updated_at, join_until)
+                VALUES (@id, @area, @library, @kind, N'lobby', @epoch, @title, @host, @page, @hash, @code, @ends, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), @joinUntil);
                 """, connection);
+            insert.Parameters.Add("@joinUntil", System.Data.SqlDbType.DateTimeOffset).Value = (object?)joinUntil ?? DBNull.Value;
             insert.Parameters.AddWithValue("@id", id);
             insert.Parameters.AddWithValue("@area", areaId);
             insert.Parameters.Add("@library", System.Data.SqlDbType.UniqueIdentifier).Value = Guid.TryParse(body.LibraryId, out var lib) ? lib : DBNull.Value;
@@ -449,21 +504,65 @@ public static partial class Cogita
             await Fail(ctx, StatusCodes.Status400BadRequest, "Kod ma sześć znaków.");
             return;
         }
-        await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        SessionRow? session = null;
-        await using (var cmd = new SqlCommand($"SELECT {SessionColumns} FROM app.cogita_session WHERE join_code = @code AND state <> N'closed' AND (host_role_id IS NOT NULL OR ends_at > SYSDATETIMEOFFSET());", connection))
+        /* 2026-12-23 (§14.6) — höchstens 20 falsche Codes je Adresse in zehn Minuten; ein Versuch zählt, bis er sich als richtig erweist. */
+        var who = ctx.Connection.RemoteIpAddress?.ToString() ?? "?";
+        var now = DateTime.UtcNow;
+        if (!TakeCodeTry(who, now))
         {
-            cmd.Parameters.AddWithValue("@code", code);
-            await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
-            if (await reader.ReadAsync(ctx.RequestAborted)) session = ReadSession(reader);
+            ctx.Response.Headers.RetryAfter = ((int)Math.Ceiling((CodeTriesWait(who, now) ?? WrongCodeWindow).TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            await Fail(ctx, StatusCodes.Status429TooManyRequests, "Za dużo błędnych kodów — spróbuj za kilka minut.");
+            return;
         }
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        var session = await SessionByCodeAsync(connection, code, ctx.RequestAborted);
         if (session is null)
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "Nie ma sesji z takim kodem.");
             return;
         }
+        GiveBackCodeTry(who);
+        if (!JoinOpen(session, DateTimeOffset.UtcNow))
+        {
+            await Fail(ctx, StatusCodes.Status410Gone, "Ten kod już nie działa — poproś prowadzącego o nowy.");
+            return;
+        }
         await ctx.Response.WriteAsJsonAsync(new { session = Told(session, false), join = $"code:{code}" });
     }
+
+    /// <summary>Die Sitzung zu einem Code — offen (nicht geschlossen; eine vorübergehende vor ihrem Ende). Ob der Code noch lebt, sagt <see cref="JoinOpen"/>.</summary>
+    internal static async Task<SessionRow?> SessionByCodeAsync(SqlConnection connection, string code, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand($"SELECT {SessionColumns} FROM app.cogita_session WHERE join_code = @code AND state <> N'closed' AND (host_role_id IS NOT NULL OR ends_at > SYSDATETIMEOFFSET());", connection);
+        cmd.Parameters.AddWithValue("@code", code);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        return await reader.ReadAsync(ct) ? ReadSession(reader) : null;
+    }
+
+    /* -- Codes raten (§14.6): höchstens 20 falsche je Adresse in zehn Minuten, im Speicher wie TooOften ------------------------- */
+
+    private const int MaxWrongCodes = 20;
+    private static readonly TimeSpan WrongCodeWindow = TimeSpan.FromMinutes(10);
+    private static readonly ConcurrentDictionary<string, (DateTime Window, int Count)> CodeTries = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Einen Versuch nehmen — <c>false</c>: diese Adresse hat ihre 20 falschen schon. Gezählt wird VOR der Abfrage (sonst kämen viele
+    /// gleichzeitige Versuche alle durch); ein richtiger Code gibt seinen zurück (<see cref="GiveBackCodeTry"/>). (geprüft ohne Datenbank)
+    /// </summary>
+    internal static bool TakeCodeTry(string who, DateTime now)
+    {
+        var taken = CodeTries.AddOrUpdate(who, (now, 1), (_, was) => now - was.Window >= WrongCodeWindow ? (now, 1) : (was.Window, Math.Min(was.Count, MaxWrongCodes) + 1));
+        if (CodeTries.Count > 10_000)
+            foreach (var old in CodeTries.Where(p => now - p.Value.Window >= WrongCodeWindow).ToList()) CodeTries.TryRemove(old.Key, out _);
+        return taken.Count <= MaxWrongCodes;
+    }
+
+    /// <summary>Der Code war richtig: sein Versuch zählt nicht als falsch.</summary>
+    internal static void GiveBackCodeTry(string who) =>
+        CodeTries.AddOrUpdate(who, (DateTime.UtcNow, 0), (_, was) => (was.Window, Math.Max(0, Math.Min(was.Count, MaxWrongCodes + 1) - 1)));
+
+    /// <summary>Wie lange diese Adresse noch warten muss — <c>null</c>: gar nicht.</summary>
+    internal static TimeSpan? CodeTriesWait(string who, DateTime now) =>
+        CodeTries.TryGetValue(who, out var was) && now - was.Window < WrongCodeWindow && was.Count >= MaxWrongCodes ? was.Window + WrongCodeWindow - now : null;
 
     /// <summary>Die Sitzung, für wen auch immer dabei ist — dazu, ob er sie führt, und für einen Platz seine Schlüssel.</summary>
     private static async Task OneSessionAsync(HttpContext ctx, Db db, Guid id)
@@ -513,5 +612,168 @@ public static partial class Cogita
             """, connection);
         cmd.Parameters.AddWithValue("@id", id);
         await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    /* -- Der Link einer geführten Sitzung: beenden, neu (P0.6, §14.6) ---------------------------------------------------------- */
+
+    /// <summary><c>Round</c>: die neue Runde (die jetzige + 1) — aus ihr leitet der Browser das Geheimnis ab, dessen Abdruck <c>JoinHash</c> ist.</summary>
+    public sealed record NewLinkRequest(int Round, string? JoinHash, int? JoinMinutes);
+
+    /// <summary>Wer am Link etwas tut: ein Gastgeber einer geführten, nicht geschlossenen Sitzung, die einen Link oder Code hat. Sonst schon geantwortet, <c>null</c>.</summary>
+    private static async Task<Presence?> LinkHostAsync(HttpContext ctx, Db db, SqlConnection connection, Guid id)
+    {
+        var presence = await PresenceAsync(ctx, db, connection, id, CredentialsOf(ctx));
+        if (presence is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiej sesji nie ma."); return null; }
+        if (!presence.Host) { await Fail(ctx, StatusCodes.Status403Forbidden, "Link zmienia gospodarz."); return null; }
+        /* 0147 — die vorübergehende Sitzung bleibt, wie sie ist: zwei feste Stunden, eine neue ersetzt sie. */
+        if (presence.Session.HostRoleId is null) { await Fail(ctx, StatusCodes.Status409Conflict, "Ta sesja ma stały czas — nowa zastępuje poprzednią."); return null; }
+        if (presence.Session.State == "closed") { await Fail(ctx, StatusCodes.Status409Conflict, "Ta sesja jest zamknięta."); return null; }
+        if (presence.Session.JoinHash is null && presence.Session.JoinCode is null) { await Fail(ctx, StatusCodes.Status409Conflict, "Ta sesja nie ma linku ani kodu."); return null; }
+        return presence;
+    }
+
+    /// <summary>
+    /// „ZAKOŃCZ LINK" — Link und Code enden jetzt. Die Sitzung geht für ihre Mitglieder (Rolle, Platz) weiter; wer allein mit dem
+    /// Link da ist, ist draußen (der nächste Abruf: 404; im Hub gleich). Ein zweites Mal ändert nichts.
+    /// </summary>
+    private static async Task EndLinkAsync(HttpContext ctx, Db db, IHubContext<CogitaHub> hub, Guid id)
+    {
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        if (await LinkHostAsync(ctx, db, connection, id) is null) return;
+        await EndLinkRowAsync(connection, id, DateTimeOffset.UtcNow, ctx.RequestAborted);
+        await LinkChangedAsync(ctx, connection, hub, id);
+    }
+
+    /// <summary>Das Ende des Links auf jetzt — nur, wenn er noch lebt (nie später als gesetzt). <c>true</c>: er lebte.</summary>
+    internal static async Task<bool> EndLinkRowAsync(SqlConnection connection, Guid id, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            UPDATE app.cogita_session SET join_until = @now, updated_at = @now
+            WHERE id = @id AND host_role_id IS NOT NULL AND (join_sha256 IS NOT NULL OR join_code IS NOT NULL)
+              AND (join_until IS NULL OR join_until > @now);
+            """, connection);
+        cmd.Parameters.AddWithValue("@id", id);
+        cmd.Parameters.AddWithValue("@now", now);
+        return await cmd.ExecuteNonQueryAsync(ct) > 0;
+    }
+
+    /// <summary>
+    /// „NOWY LINK" — die nächste Runde: ein neues Geheimnis (sein Abdruck aus dem Browser), ein neuer Code (hatte sie einen), ein neues
+    /// Ende: jetzt + die gewählte Zeit, höchstens 4 h. Das alte Geheimnis und der alte Code passen nicht mehr; wer mit ihnen da war, ist draußen.
+    /// </summary>
+    private static async Task NewLinkAsync(HttpContext ctx, Db db, IHubContext<CogitaHub> hub, Guid id, NewLinkRequest body)
+    {
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        var presence = await LinkHostAsync(ctx, db, connection, id);
+        if (presence is null) return;
+        var s = presence.Session;
+        byte[]? hash = null;
+        if (s.JoinHash is not null && (!Blob(body.JoinHash, 32, out hash) || hash.Length != 32 || CryptographicOperations.FixedTimeEquals(hash, s.JoinHash)))
+        {
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny klucz nowego linku.");
+            return;
+        }
+        if (!await NewLinkRowAsync(connection, s, body.Round, hash, body.JoinMinutes, DateTimeOffset.UtcNow, ctx.RequestAborted))
+        {
+            await Fail(ctx, StatusCodes.Status409Conflict, "Link tej sesji właśnie się zmienił — odśwież.");
+            return;
+        }
+        await LinkChangedAsync(ctx, connection, hub, id);
+    }
+
+    /// <summary>
+    /// Die nächste Runde schreiben — nur aus der Runde davor (zwei Geräte zugleich: eines gewinnt, das andere liest neu). <c>hash</c>:
+    /// der neue Abdruck, wenn die Sitzung einen Link hat; ein Code wird neu gewürfelt, wenn sie einen hat. <c>false</c>: falsche Runde.
+    /// </summary>
+    internal static async Task<bool> NewLinkRowAsync(SqlConnection connection, SessionRow s, int round, byte[]? hash, int? minutes, DateTimeOffset now, CancellationToken ct)
+    {
+        if (round != s.JoinRound + 1 || (s.JoinHash is not null && hash is not { Length: 32 })) return false;
+        for (var attempt = 0; ; attempt++)
+        {
+            await using var cmd = new SqlCommand("""
+                UPDATE app.cogita_session
+                   SET join_round = @round, join_sha256 = @hash, join_code = @code, join_until = @until, updated_at = @now
+                 WHERE id = @id AND join_round = @was AND host_role_id IS NOT NULL;
+                """, connection);
+            cmd.Parameters.AddWithValue("@id", s.Id);
+            cmd.Parameters.AddWithValue("@round", round);
+            cmd.Parameters.AddWithValue("@was", s.JoinRound);
+            cmd.Parameters.Add("@hash", System.Data.SqlDbType.VarBinary, 32).Value = s.JoinHash is null ? DBNull.Value : (object)hash!;
+            cmd.Parameters.Add("@code", System.Data.SqlDbType.NVarChar, 16).Value = s.JoinCode is null ? DBNull.Value : (object)RandomNumberGenerator.GetString(CodeAlphabet, 6);
+            cmd.Parameters.AddWithValue("@until", JoinUntilFrom(now, minutes));
+            cmd.Parameters.AddWithValue("@now", now);
+            try { return await cmd.ExecuteNonQueryAsync(ct) > 0; }
+            catch (SqlException e) when (e.Number is 2601 or 2627 && attempt < 9) { /* Der Code war schon vergeben — noch einmal. */ }
+        }
+    }
+
+    /// <summary>Nach dem Ende oder der neuen Runde: wer nur mit dem Link im Hub ist, geht hinaus; alle Geräte der Gastgeber hören die neue Zeile.</summary>
+    private static async Task LinkChangedAsync(HttpContext ctx, SqlConnection connection, IHubContext<CogitaHub> hub, Guid id)
+    {
+        await DropLinkConnectionsAsync(hub, id, ctx.RequestAborted);
+        var now = await SessionAsync(connection, id, ctx.RequestAborted);
+        if (now is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiej sesji nie ma."); return; }
+        try { await hub.Clients.Group(CogitaHub.Hosts(id)).SendAsync("state", Told(now, true), ctx.RequestAborted); } catch (Exception) { /* niemand verbunden */ }
+        await ctx.Response.WriteAsJsonAsync(Told(now, true));
+    }
+
+    /// <summary>
+    /// DER TAKT (<c>Cogita.Game.cs</c>, jede Minute): Sitzungen mit Link oder Code ohne Ende — vom Dienst davor angelegt, oder sie liefen
+    /// beim Ausrollen — bekommen jetzt + 2 h. So bricht nichts, was läuft, auf einmal ab. Nicht die vorübergehenden (0147), nicht die geschlossenen.
+    /// </summary>
+    internal static async Task<int> GiveLinksAnEndAsync(SqlConnection connection, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            UPDATE app.cogita_session SET join_until = @until
+            WHERE join_until IS NULL AND host_role_id IS NOT NULL AND (join_sha256 IS NOT NULL OR join_code IS NOT NULL) AND state <> N'closed';
+            """, connection);
+        cmd.Parameters.AddWithValue("@until", JoinUntilFrom(now, DefaultJoinMinutes));
+        return await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    /* -- Wer im Hub allein mit dem Link da ist ---------------------------------------------------------------------------------- */
+
+    /// <summary>Je Sitzung die Verbindungen des Hubs, die allein mit dem Link (Geheimnis oder Code) hineinkamen — im Speicher, wie der Raum.</summary>
+    private static readonly ConcurrentDictionary<Guid, ConcurrentDictionary<string, byte>> LinkConnections = new();
+
+    /// <summary>Hat der Takt etwas nachzusehen?</summary>
+    internal static bool HasLinkConnections => !LinkConnections.IsEmpty;
+
+    /// <summary>Der Hub meldet eine Verbindung, die allein mit dem Link hineinkam (<c>CogitaHub.EnterAsync</c>).</summary>
+    internal static void NoteLinkConnection(Guid session, string connectionId) =>
+        LinkConnections.GetOrAdd(session, _ => new ConcurrentDictionary<string, byte>(StringComparer.Ordinal))[connectionId] = 0;
+
+    /// <summary>Der Link ist um: diese Verbindungen verlassen die Gruppe der Sitzung — sie hören nichts mehr, und ein neues <c>Join</c> wird abgewiesen.</summary>
+    internal static async Task DropLinkConnectionsAsync(IHubContext<CogitaHub> hub, Guid session, CancellationToken ct)
+    {
+        if (!LinkConnections.TryRemove(session, out var connections)) return;
+        foreach (var connection in connections.Keys)
+        {
+            try { await hub.Groups.RemoveFromGroupAsync(connection, CogitaHub.All(session), ct); }
+            catch (Exception) { /* schon fort */ }
+        }
+    }
+
+    /// <summary>
+    /// DER TAKT (alle 5 s): bei Sitzungen mit solchen Verbindungen nachsehen, ob ihr Link inzwischen von selbst um ist — oder die Sitzung
+    /// zu, gelöscht, vorbei. Dann gehen sie hinaus.
+    /// </summary>
+    internal static async Task SweepLinkConnectionsAsync(SqlConnection connection, IHubContext<CogitaHub> hub, CancellationToken ct)
+    {
+        var all = LinkConnections.Keys.ToList();
+        var now = DateTimeOffset.UtcNow;
+        for (var at = 0; at < all.Count; at += 500)
+        {
+            var ids = all.Skip(at).Take(500).ToList();
+            var rows = new Dictionary<Guid, SessionRow>();
+            await using (var cmd = new SqlCommand($"SELECT {SessionColumns} FROM app.cogita_session WHERE id IN ({string.Join(", ", ids.Select((_, i) => $"@s{i}"))});", connection))
+            {
+                for (var i = 0; i < ids.Count; i++) cmd.Parameters.AddWithValue($"@s{i}", ids[i]);
+                await using var reader = await cmd.ExecuteReaderAsync(ct);
+                while (await reader.ReadAsync(ct)) { var row = ReadSession(reader); rows[row.Id] = row; }
+            }
+            foreach (var id in ids)
+                if (!rows.TryGetValue(id, out var s) || s.State == "closed" || Over(s) || !JoinOpen(s, now)) await DropLinkConnectionsAsync(hub, id, ct);
+        }
     }
 }

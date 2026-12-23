@@ -448,7 +448,7 @@ try {
   await click(one, '[data-group-end]');
   await yes(one);
   await until(one, 'erased', "!document.querySelector('.wk-fullframe') && document.querySelector('.cg-stage')");
-  await click(one, '[data-stage-x]');
+  await click(one, '[data-stage-back]');
   check('way: closed, nothing stays open below', await until(one, 'the page', "!document.querySelector('.cg-stage') && !document.querySelector('[data-way-dock]')"), true);
   check('way: started now — its state on the card', /%/.test(await one.evaluate("document.querySelector('[data-way=\"session:\"] .cg-way-foot').title")), true);
 

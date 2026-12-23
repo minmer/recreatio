@@ -214,16 +214,13 @@ public static partial class Roles
             return;
         }
 
-        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        /* §14.2 — und nur, wer die Rolle FÜHRT: die Handlung trägt ihre Unterschrift (Roles.Acts.cs). */
+        await using var scope = await BeginActAsync(ctx, db);
+        if (scope is null) return;
 
-        var person = await PersonRoleAsync(connection, null, who.Value.AccountId, ctx.RequestAborted);
-        if (person is null) { await Fail(ctx, StatusCodes.Status403Forbidden, "Nie masz jeszcze roli osobistej."); return; }
-
-        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
-
-        var (roles, edges) = await GraphAsync(connection, tx, ctx.RequestAborted);
+        var (connection, tx, person, roles, edges, reachable) =
+            (scope.Connection, scope.Tx, (Guid?)scope.Person, scope.Roles, scope.Edges, scope.Reachable);
         var links = Held(edges);
-        var reachable = RoleGraph.Reachable(person.Value, links);
 
         var holder = roles.FirstOrDefault(r => r.Id == holderId);
 
@@ -290,6 +287,16 @@ public static partial class Roles
             return;
         }
 
+        /*
+         * §14.2 — DIE KANTE UNTERSCHREIBT DER HALTER, DIE AUFNAHME DER, DER DIE ROLLE FÜHRT. Vorher genügte die erste:
+         * wer eine Rolle über einen Link „Członek" erreichte, konnte aus ihr den nächsten Link machen.
+         */
+        if (!await ActAsync(ctx, scope, body.Act, "add-holder", id, ActSubject.Add(holderId, edgeKind, edgeId),
+                await SignersForAsync(scope, ctx.RequestAborted, id)))
+        {
+            return;
+        }
+
         await InsertEdgeAsync(connection, tx, edgeId, holderId, id, holderId, createdAt,
             Base64Url.Decode(body.Edge.Signature), edgeKind, ctx.RequestAborted);
         await InsertGrantAsync(connection, tx, holderId, id, Base64Url.Decode(body.GrantSealedBlob),
@@ -338,20 +345,21 @@ public static partial class Roles
             return;
         }
 
-        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        /*
+         * §14.2 — ABNEHMEN DARF, WER DIE ROLLE FÜHRT, ODER WER DEN HALTER FÜHRT (gehen darf man immer selbst).
+         * Vorher genügte es, beide zu erreichen: ein Schüler nahm so den Klassenlink aus „Uczniowie", und alle, die
+         * über den Code kamen, waren draußen. Den Halter selbst muss der Führende NICHT erreichen — er nimmt auch
+         * heraus, was jemand anderes über einen eigenen Link hineinbrachte.
+         */
+        await using var scope = await BeginActAsync(ctx, db);
+        if (scope is null) return;
 
-        var person = await PersonRoleAsync(connection, null, who.Value.AccountId, ctx.RequestAborted);
-        if (person is null) { await Fail(ctx, StatusCodes.Status403Forbidden, "Nie masz jeszcze roli osobistej."); return; }
+        var (connection, tx, edges) = (scope.Connection, scope.Tx, scope.Edges);
 
-        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
-
-        var (_, edges) = await GraphAsync(connection, tx, ctx.RequestAborted);
-        var reachable = RoleGraph.Reachable(person.Value, Held(edges));
-
-        if (!reachable.Contains(id) || !reachable.Contains(holderId))
+        if (!edges.Any(e => e.From == holderId && e.To == id && (kind is null || e.Kind == kind)))
         {
             await tx.RollbackAsync(ctx.RequestAborted);
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Ta rola nie jest Twoja.");
+            await Fail(ctx, StatusCodes.Status404NotFound, "Takiego powiązania nie ma.");
             return;
         }
 
@@ -373,6 +381,12 @@ public static partial class Roles
             await tx.RollbackAsync(ctx.RequestAborted);
             await Fail(ctx, StatusCodes.Status409Conflict,
                 "To ostatni, kto trzyma tę rolę — bez niego nikt jej już nie otworzy. Usuń rolę zamiast tego.");
+            return;
+        }
+
+        if (!await ActAsync(ctx, scope, ActOfHeader(ctx), "drop-holder", id, ActSubject.Drop(holderId, kind),
+                await SignersForAsync(scope, ctx.RequestAborted, id, holderId)))
+        {
             return;
         }
 
@@ -442,21 +456,32 @@ public static partial class Roles
             return;
         }
 
-        await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        if (!await MayTouchAsync(ctx, db, connection, id)) return;
+        /* §14.2 — wer die Rolle FÜHRT; wer sie über einen Link bloß erreicht, benennt sie nicht um. */
+        await using var scope = await BeginActAsync(ctx, db);
+        if (scope is null) return;
+
+        var sealedName = Base64Url.Decode(body.DisplayNameSealed);
+        if (!await ActAsync(ctx, scope, body.Act, "rename", id, ActSubject.Name(sealedName),
+                await SignersForAsync(scope, ctx.RequestAborted, id)))
+        {
+            return;
+        }
 
         await using var cmd = new SqlCommand(
-            "UPDATE app.role SET display_name_sealed = @name WHERE id = @id AND revoked_at IS NULL;", connection);
+            "UPDATE app.role SET display_name_sealed = @name WHERE id = @id AND revoked_at IS NULL;",
+            scope.Connection, scope.Tx);
 
-        cmd.Parameters.AddWithValue("@name", Base64Url.Decode(body.DisplayNameSealed));
+        cmd.Parameters.AddWithValue("@name", sealedName);
         cmd.Parameters.AddWithValue("@id", id);
 
         if (await cmd.ExecuteNonQueryAsync(ctx.RequestAborted) == 0)
         {
+            await scope.Tx.RollbackAsync(ctx.RequestAborted);
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiej roli nie ma.");
             return;
         }
 
+        await scope.Tx.CommitAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { ok = true });
     }
 
@@ -482,12 +507,18 @@ public static partial class Roles
             return;
         }
 
-        await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        if (!await MayTouchAsync(ctx, db, connection, id)) return;
+        await using var scope = await BeginActAsync(ctx, db);
+        if (scope is null) return;
+
+        if (!await ActAsync(ctx, scope, body.Act, "retype", id, ActSubject.Kind(kind),
+                await SignersForAsync(scope, ctx.RequestAborted, id)))
+        {
+            return;
+        }
 
         await using var cmd = new SqlCommand(
             "UPDATE app.role SET kind = @kind WHERE id = @id AND kind IN (N'role', N'group') AND revoked_at IS NULL;",
-            connection);
+            scope.Connection, scope.Tx);
 
         cmd.Parameters.AddWithValue("@kind", kind);
         cmd.Parameters.AddWithValue("@id", id);
@@ -496,10 +527,12 @@ public static partial class Roles
         {
             // Gilt fuer JEDE Person und fuer das Konto: aus einem Menschen wird
             // keine Gruppe, und aus dem Schluesselbund kein Amt.
+            await scope.Tx.RollbackAsync(ctx.RequestAborted);
             await Fail(ctx, StatusCodes.Status409Conflict, "Osoby ani konta nie da się przetypować.");
             return;
         }
 
+        await scope.Tx.CommitAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { ok = true, kind });
     }
 
@@ -524,26 +557,31 @@ public static partial class Roles
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
-        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        await using var scope = await BeginActAsync(ctx, db);
+        if (scope is null) return;
 
-        var person = await PersonRoleAsync(connection, null, who.Value.AccountId, ctx.RequestAborted);
-        if (person is null) { await Fail(ctx, StatusCodes.Status403Forbidden, "Nie masz jeszcze roli osobistej."); return; }
-
-        if (id == person.Value)
+        if (id == scope.Person)
         {
+            await scope.Tx.RollbackAsync(ctx.RequestAborted);
             await Fail(ctx, StatusCodes.Status409Conflict,
                 "To konto — na nim wiszą wszystkie Twoje osoby.");
             return;
         }
 
-        if (!await MayTouchAsync(ctx, db, connection, id)) return;
+        /* §14.2 — wer die Rolle FÜHRT (bei einer Linkrolle: wer den Link anlegte oder eine der Rollen führt, die er gibt). */
+        if (!await ActAsync(ctx, scope, ActOfHeader(ctx), "revoke", id, ActSubject.Revoke,
+                await SignersForAsync(scope, ctx.RequestAborted, id)))
+        {
+            return;
+        }
 
         await using (var holds = new SqlCommand(
-            "SELECT TOP 1 path FROM app.slug WHERE claimed_by_role_id = @id;", connection))
+            "SELECT TOP 1 path FROM app.slug WHERE claimed_by_role_id = @id;", scope.Connection, scope.Tx))
         {
             holds.Parameters.AddWithValue("@id", id);
             if (await holds.ExecuteScalarAsync(ctx.RequestAborted) is string path)
             {
+                await scope.Tx.RollbackAsync(ctx.RequestAborted);
                 await Fail(ctx, StatusCodes.Status409Conflict,
                     $"Ta rola prowadzi adres „{path}”. Najpierw przekaż go komuś innemu.");
                 return;
@@ -554,12 +592,13 @@ public static partial class Roles
             UPDATE app.role      SET revoked_at   = @now WHERE id = @id AND revoked_at IS NULL;
             UPDATE app.role_edge SET revoked_at   = @now WHERE (from_role_id = @id OR to_role_id = @id) AND revoked_at IS NULL;
             UPDATE app.key_grant SET destroyed_at = @now WHERE (role_id = @id OR key_ref = @id) AND destroyed_at IS NULL;
-            """, connection);
+            """, scope.Connection, scope.Tx);
 
         cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
         cmd.Parameters.AddWithValue("@id", id);
         await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
 
+        await scope.Tx.CommitAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { ok = true });
     }
 }

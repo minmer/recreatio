@@ -423,20 +423,7 @@ public static partial class Cogita
         if (mine.Count == 0) { await ctx.Response.WriteAsJsonAsync(new { now = DateTimeOffset.UtcNow, forArea = false, batches = Array.Empty<object>(), more = false, next = (string?)null }); return; }
 
         var names = string.Join(", ", mine.Select((_, i) => $"@r{i}"));
-        await using var cmd = new SqlCommand($"""
-            SELECT SYSDATETIMEOFFSET();
-            SELECT TOP ({OwnPage + 1}) id, library_id, area_id, holder_role_id, holder_access_id, kind, sealed, key_for_holder, created_at{(await Schema.LearnEpochAsync(connection, ctx.RequestAborted) ? ", area_epoch" : "")}
-            FROM app.learn_batch
-            WHERE holder_role_id IN ({names})
-              {(library is null ? "" : "AND library_id = @library")}
-              {(from is null ? "" : "AND created_at >= @since")}
-              {AfterSql(cursor)}
-            ORDER BY created_at, id;
-            """, connection);
-        for (var i = 0; i < mine.Count; i++) cmd.Parameters.AddWithValue($"@r{i}", mine[i]);
-        if (library is not null) cmd.Parameters.AddWithValue("@library", library.Value);
-        if (from is not null) cmd.Parameters.AddWithValue("@since", from.Value);
-        AddAfter(cmd, cursor);
+        await using var cmd = OwnBatchesCommand(connection, mine, library, from, cursor, await Schema.LearnEpochAsync(connection, ctx.RequestAborted));
         /*
          * 2026-11-05 — WIE VIELE ES SIND (nur auf der ersten Seite): der Browser zeigt beim Laden der eigenen Fortschritte einen
          * Kreis „120 z 480" statt eines blossen Wartens. Dieselben Bedingungen wie die Abfrage, ohne Seite.
@@ -456,6 +443,58 @@ public static partial class Cogita
             total = Convert.ToInt32(await count.ExecuteScalarAsync(ctx.RequestAborted));
         }
         await WriteBatchesAsync(ctx, cmd, forArea: false, OwnPage, total);
+    }
+
+    /// <summary>
+    /// DIE EIGENE LISTE — gefragt wird NUR nach dem Halter (den Personen des Kontos), nie nach dem Bereich, in dem ein Stapel
+    /// liegt: so bleibt der eigene Fortschritt lesbar, wo immer er liegt (2026-12-23, P0.5 B16: auch nachdem seine Klasse
+    /// gelöscht wurde, <see cref="AreaPurge.KeptBatch"/>). Erst die Zeit der Datenbank, dann eine Seite nach (created_at, id).
+    /// Eigene Methode, damit Api.Tests genau diese Abfrage fährt.
+    /// </summary>
+    internal static SqlCommand OwnBatchesCommand(
+        SqlConnection connection, IReadOnlyList<Guid> mine, Guid? library, DateTimeOffset? from, (DateTimeOffset At, Guid Id)? cursor, bool epoch)
+    {
+        var names = string.Join(", ", mine.Select((_, i) => $"@r{i}"));
+        var cmd = new SqlCommand($"""
+            SELECT SYSDATETIMEOFFSET();
+            SELECT TOP ({OwnPage + 1}) id, library_id, area_id, holder_role_id, holder_access_id, kind, sealed, key_for_holder, created_at{(epoch ? ", area_epoch" : "")}
+            FROM app.learn_batch
+            WHERE holder_role_id IN ({names})
+              {(library is null ? "" : "AND library_id = @library")}
+              {(from is null ? "" : "AND created_at >= @since")}
+              {AfterSql(cursor)}
+            ORDER BY created_at, id;
+            """, connection);
+        for (var i = 0; i < mine.Count; i++) cmd.Parameters.AddWithValue($"@r{i}", mine[i]);
+        if (library is not null) cmd.Parameters.AddWithValue("@library", library.Value);
+        if (from is not null) cmd.Parameters.AddWithValue("@since", from.Value);
+        AddAfter(cmd, cursor);
+        return cmd;
+    }
+
+    /// <summary>
+    /// WAS EIN BEREICH VON SEINEN LERNENDEN SIEHT — nur Stapel mit einem Schlüssel für ihn (<c>key_for_area</c>); was ein
+    /// Lernender nur für sich behielt, steht hier nicht. Eigene Methode, damit Api.Tests genau diese Abfrage fährt.
+    /// </summary>
+    internal static SqlCommand AreaBatchesCommand(
+        SqlConnection connection, IReadOnlyList<Guid> areas, Guid? library, DateTimeOffset? from, (DateTimeOffset At, Guid Id)? cursor, bool epoch)
+    {
+        var inAreas = string.Join(", ", areas.Select((_, i) => $"@a{i}"));
+        var cmd = new SqlCommand($"""
+            SELECT SYSDATETIMEOFFSET();
+            SELECT TOP ({AreaPage + 1}) id, library_id, area_id, holder_role_id, holder_access_id, kind, sealed, key_for_area, created_at{(epoch ? ", area_epoch" : "")}
+            FROM app.learn_batch
+            WHERE area_id IN ({inAreas}) AND key_for_area IS NOT NULL AND kind NOT IN (N'flags', N'counts')
+              {(library is null ? "" : "AND library_id = @library")}
+              {(from is null ? "" : "AND created_at >= @since")}
+              {AfterSql(cursor)}
+            ORDER BY created_at, id;
+            """, connection);
+        for (var i = 0; i < areas.Count; i++) cmd.Parameters.AddWithValue($"@a{i}", areas[i]);
+        if (library is not null) cmd.Parameters.AddWithValue("@library", library.Value);
+        if (from is not null) cmd.Parameters.AddWithValue("@since", from.Value);
+        AddAfter(cmd, cursor);
+        return cmd;
     }
 
     /// <summary>
@@ -497,22 +536,7 @@ public static partial class Cogita
                 if (await Area.MayAsync(connection, new Caller(who.Value.AccountId, mine), one, Capability.Read, ctx.RequestAborted)) areas.Add(one);
         }
         var epoch = await Schema.LearnEpochAsync(connection, ctx.RequestAborted);
-        var inAreas = string.Join(", ", areas.Select((_, i) => $"@a{i}"));
-
-        await using var cmd = new SqlCommand($"""
-            SELECT SYSDATETIMEOFFSET();
-            SELECT TOP ({AreaPage + 1}) id, library_id, area_id, holder_role_id, holder_access_id, kind, sealed, key_for_area, created_at{(epoch ? ", area_epoch" : "")}
-            FROM app.learn_batch
-            WHERE area_id IN ({inAreas}) AND key_for_area IS NOT NULL AND kind NOT IN (N'flags', N'counts')
-              {(library is null ? "" : "AND library_id = @library")}
-              {(from is null ? "" : "AND created_at >= @since")}
-              {AfterSql(cursor)}
-            ORDER BY created_at, id;
-            """, connection);
-        for (var i = 0; i < areas.Count; i++) cmd.Parameters.AddWithValue($"@a{i}", areas[i]);
-        if (library is not null) cmd.Parameters.AddWithValue("@library", library.Value);
-        if (from is not null) cmd.Parameters.AddWithValue("@since", from.Value);
-        AddAfter(cmd, cursor);
+        await using var cmd = AreaBatchesCommand(connection, areas, library, from, cursor, epoch);
         await WriteBatchesAsync(ctx, cmd, forArea: true, AreaPage);
     }
 

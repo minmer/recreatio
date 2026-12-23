@@ -277,6 +277,12 @@ export interface Person {
   readonly pair?: string;
   /** Entfernt: ihr Link hört auf zu funktionieren. */
   readonly remove?: boolean;
+  /**
+   * 2026-12-23 — B7: mit einer anderen Person zusammengelegt (ausdrücklich, nie nach dem Namen). Ihre Plätze sind bei
+   * `into`; ihr Link bleibt als weiterer Link dieser Person (`keep`) oder endet (`revoke`) — so, wie wer zusammenlegte,
+   * es wählte. Immer zusammen mit `remove`.
+   */
+  readonly merged?: { readonly into: string; readonly link: 'keep' | 'revoke' };
 }
 
 export interface CommunityDoc {

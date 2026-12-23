@@ -69,7 +69,7 @@ function CyclesList({ desk, items }: { desk: SermonDesk; items: readonly Archive
   const loose = useMemo(() => byYearMonth(singles(items)), [items]);
   const others = useMemo(() => {
     const map = new Map<string, ArchiveItem[]>();
-    for (const i of items) if (i.sermon === null && i.structures.length === 0) { const k = i.kinds[0] ?? ''; map.set(k, [...(map.get(k) ?? []), i]); }
+    for (const i of items) if (!i.preached && i.structures.length === 0) { const k = i.kinds[0] ?? ''; map.set(k, [...(map.get(k) ?? []), i]); }
     return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [items]);
   const openFile = useCallback((ref: MediaRef) => desk.store.openFile(ref), [desk.store]);
@@ -147,7 +147,7 @@ export function Tree({ desk, model, rows }: { desk: SermonDesk; model: WorkModel
       {rows.map((r) => (
         <li key={r.node.id} className={r.extra ? 'sh-tree-node is-extra' : 'sh-tree-node'} data-tree-node={r.node.id}>
           {r.sermon !== null ? (
-            <ItemRow desk={desk} item={{ id: r.sermon.id, entry: r.sermon.text, sermon: r.sermon, title: r.sermon.title, date: r.sermon.date, kinds: r.sermon.kinds, topics: r.sermon.topics, audience: r.sermon.audience, structures: [model.project.id] }} label={rowLabel(r, model, t)} />
+            <ItemRow desk={desk} item={{ id: r.sermon.id, entry: r.sermon.text, sermon: r.sermon, title: r.sermon.title, date: r.sermon.date, kinds: r.sermon.kinds, topics: r.sermon.topics, audience: r.sermon.audience, structures: [model.project.id], preached: true }} label={rowLabel(r, model, t)} />
           ) : r.textId !== null ? (
             <a className="sh-row" href={viewPath('scriptorium', desk.library.libraryId, r.textId)}><span className="sh-row-title"><span className="sh-row-label">{rowLabel(r, model, t)}</span>{desk.store.get(r.textId) === undefined ? t('sermonHome.tree.unreadable') : desk.store.title(desk.store.get(r.textId) as LibEntry)}</span></a>
           ) : (

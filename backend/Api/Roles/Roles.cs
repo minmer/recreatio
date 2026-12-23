@@ -114,6 +114,9 @@ public static partial class Roles
         app.MapDelete("/workspace/roles/{id:guid}/holders/{holderId:guid}", DropHolderAsync);
         app.MapDelete("/workspace/roles/{id:guid}", RevokeAsync);
 
+        /* §14.2 (Phase 0) — wer die Rolle hält, auch über fremde Links: nur für den, der sie führt (Roles.Acts.cs). */
+        app.MapGet("/workspace/roles/{id:guid}/holders", HoldersAsync);
+
         /* 0065 — Links mit Zugang zu Bereichen (Roles.Invites.cs). */
         MapInvites(app);
 
@@ -160,9 +163,12 @@ public static partial class Roles
         /// unterschreiben koennen. Wer liest oder schreibt, bekommt ihn nicht —
         /// das ist der ganze Unterschied zwischen den Stufen.
         /// </summary>
-        string? SignGrantSealedBlob = null);
-    public sealed record NameRequest(string DisplayNameSealed);
-    public sealed record KindRequest(string Kind);
+        string? SignGrantSealedBlob = null,
+
+        /* §14.2 — die Handlung, unterschrieben von dem, der die Rolle führt (Roles.Acts.cs). */
+        RoleActProof? Act = null);
+    public sealed record NameRequest(string DisplayNameSealed, RoleActProof? Act = null);
+    public sealed record KindRequest(string Kind, RoleActProof? Act = null);
 
     /* -- Anzeigen ----------------------------------------------------------- */
 
@@ -206,6 +212,10 @@ public static partial class Roles
         var mine = roles.Where(r => reachable.Contains(r.Id)).ToList();
         var grants = await GrantsAsync(connection, mine.Select(r => r.Id).ToList(), ctx.RequestAborted);
 
+        /* §14.2 — wer für eine Rolle unterschreiben darf; der Browser wählt daraus, was er führt (roleAct.ts). */
+        var creators = await LinkCreatorsAsync(connection, null, ctx.RequestAborted);
+        var held = Held(edges);
+
         await ctx.Response.WriteAsJsonAsync(new
         {
             personRoleId = Ids.ToText(person.Value),
@@ -222,7 +232,10 @@ public static partial class Roles
                 signPrivateSealed = r.SignPrivateSealed is null ? null : Base64Url.Encode(r.SignPrivateSealed),
 
                 /* 0 = ein Schluessel oeffnet alles (vor 0034), 1 = getrennt. */
-                keyLayout = r.KeyLayout
+                keyLayout = r.KeyLayout,
+
+                /* §14.2 — wessen Unterschrift eine Handlung an DIESER Rolle braucht (eine davon genügt). */
+                actSigners = SignersOf(r.Id, creators, held).Select(Ids.ToText)
             }),
             edges = edges
                 .Where(e => reachable.Contains(e.From) && reachable.Contains(e.To))

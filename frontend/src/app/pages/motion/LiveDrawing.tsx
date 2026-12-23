@@ -2261,7 +2261,27 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   }, [phase]);
 
   /* 2026-12-18 — another step of a scene (own navigation): show it, the camera flies */
-  useEffect(() => { if (clock === null || (program.world?.scene?.spec.steps.length ?? 0) === 0) engine.current?.sceneStep(sceneStep, true); }, [sceneStep, clock, program]);
+  useEffect(() => { if (clock === null || (program.world?.scene?.spec.steps.length ?? 0) === 0) engine.current?.sceneStep(stepShown, true); }, [stepShown, clock, program]);
+  /* 2026-12-23 — another way played: from its first station (unless the host says where) */
+  const playSeen = useRef(play);
+  useEffect(() => {
+    if (playSeen.current === play) return;
+    playSeen.current = play;
+    if (step === null) setSceneStep(play === null ? drawing.at : 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [play]);
+  /* 2026-12-23 — the host's words per thing as classes (`is-tone-hi`, `is-tone-dim` …) — the drawing is not rebuilt for them */
+  const tonesKey = tones === null ? '' : JSON.stringify(tones);
+  useLayoutEffect(() => {
+    const root = svg.current;
+    if (root === null) return;
+    const want: Readonly<Record<string, string>> = tonesKey === '' ? {} : JSON.parse(tonesKey) as Record<string, string>;
+    root.querySelectorAll<SVGElement>('[data-thing]').forEach((g) => {
+      const words = (want[g.dataset.thing ?? ''] ?? '').split(/\s+/).filter((w) => /^[a-z][a-z0-9-]{0,23}$/.test(w));
+      for (const c of [...g.classList]) if (c.startsWith('is-tone-') && !words.includes(c.slice(8))) g.classList.remove(c);
+      for (const w of words) g.classList.add(`is-tone-${w}`);
+    });
+  }, [tonesKey, built]);
 
   /* Ein anderes Ding gewählt: die Werkstatt ist neu gebaut — ihre Werte schreiben. */
   useLayoutEffect(() => { engine.current?.refresh(); }, [selected]);
@@ -2392,7 +2412,16 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       onTool={(a) => engine.current?.tool(a)} onFit={() => engine.current?.fit()} check={bench.check} compact={bench.phone} />
   ) : null;
   const panelHost = benched ? bench.steps : null;
-  const showPanel = !still && (program.controls.length > 0 || program.world !== null || program.predict !== null || program.hasGoal()
+  /* 2026-12-23 — a way played: its stations are the steps of the panel; a step asked for goes to the host (and is shown unless the host sets it) */
+  const playedWay = play === null ? null : program.world?.scene?.spec.ways?.find((w) => w.id === play) ?? null;
+  const shownSteps = playedWay === null ? undefined : wayStepsOf(playedWay);
+  const stepCount = shownSteps?.length ?? program.world?.scene?.spec.steps.length ?? 1;
+  const stepTo = (i: number) => {
+    const n = Math.max(0, Math.min(stepCount - 1, i));
+    onStep?.(n);
+    if (step === null) setSceneStep(n);
+  };
+  const showPanel = !still && !bare && (program.controls.length > 0 || program.world !== null || program.predict !== null || program.hasGoal()
     || drawing.live?.rules.some((r) => r.say !== '') === true || drawing.live?.sim?.events.some((e) => e.say !== '') === true);
 
   const panelView = (
@@ -2420,7 +2449,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       )}
       {program.world?.scene != null && (
         <ScenePanel program={program} drawing={drawing} version={worldVersion} selected={selected} locked={locked}
-          step={sceneStep} ownNav={clock === null} onStep={(i) => setSceneStep(Math.max(0, Math.min((program.world?.scene?.spec.steps.length ?? 1) - 1, i)))}
+          step={stepShown} steps={shownSteps} ownNav={clock === null} onStep={stepTo}
           card={heldOf(held)?.what === 'card' ? heldOf(held)!.id : null} onCard={(id) => setHeld(id === null ? null : `card:${id}`)} onKind={(k) => engine.current?.setKind(k)} listeners={listeners}
           side={(d, key) => <LiveDrawing key={key} drawing={d} identity={`${identity}#${key}`} still className="sc-side" />} />
       )}

@@ -44,6 +44,12 @@ export interface SealedRole {
    * 1 = das Unterschreiben hängt an einem eigenen Schlüssel.
    */
   readonly keyLayout: 0 | 1;
+
+  /**
+   * §14.2 (Phase 0) — wessen Unterschrift eine Handlung an dieser Rolle braucht: sie selbst, bei einer Linkrolle wer
+   * den Link anlegte und die Rollen, die er gibt (`roles/roleAct.ts`). Ein Dienst von vorher schickt es nicht.
+   */
+  readonly actSigners?: readonly string[];
 }
 
 export interface SealedGrant {
@@ -224,6 +230,17 @@ export class Ring {
 
   /** Hält dieser Bund den Schlüssel dieser Rolle? */
   has = (roleId: string): boolean => this.keys.has(roleId);
+
+  /**
+   * §14.2 — die Wurzel des Kontos, dessen Bund das ist: sie unterschreibt jede Handlung an einer Rolle mit (wer es
+   * tat). `null`: ein Bund ohne Konto (die Links eines Browsers, `ofRoles`).
+   */
+  root(): string | null {
+    for (const role of this.roles.values()) {
+      if (role.isPersonal && this.keys.has(role.id)) return role.id;
+    }
+    return null;
+  }
 
   /**
    * Die Rolle selbst — für das, was an ihrer ÖFFENTLICHEN Hälfte hängt.

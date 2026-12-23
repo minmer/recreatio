@@ -20,7 +20,7 @@
 .sb-point[data-depth="1"] { margin-left: 1.25rem; }
 .sb-point[data-depth="2"] { margin-left: 2.5rem; }
 .sb-point[data-depth="0"] .sb-point-text { font-weight: 600; }
-.sb-point-text { min-width: 0; overflow-wrap: anywhere; }
+.sb-point-text { min-width: 0; overflow-wrap: break-word; }
 .sb-point-facts { display: flex; flex-wrap: wrap; gap: var(--wk-space-1); justify-content: flex-end; }
 
 .sb-links { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
@@ -87,6 +87,7 @@ button.sb-cell-in:focus-visible { outline: 2px solid var(--wk-accent); outline-o
 .sb-include-point[data-depth="2"] { margin-left: 2.5rem; }
 .sb-include-point[data-off] .sb-point-text { color: var(--wk-muted); text-decoration: line-through; }
 .sb-take { display: flex; align-items: flex-start; gap: var(--wk-space-2); flex: 1 1 auto; min-width: 0; cursor: pointer; }
+.sb-take .sb-point-text { flex: 1 1 auto; }
 .sb-take input { margin-top: 0.2rem; flex: none; }
 .sb-move { display: inline-flex; gap: var(--wk-space-1); flex: none; }
 .sb-move .wk-icon-btn { min-height: 0; }

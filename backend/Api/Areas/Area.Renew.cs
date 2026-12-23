@@ -13,7 +13,8 @@ namespace Api;
 /// Zertifikat neu, sobald es ein Jahr alt ist — es gilt zwei Jahre
 /// (<see cref="MaxLife"/>), es bleibt also immer ein Jahr Vorlauf. Erneuert
 /// wird nur, was noch besteht: eine Rolle, deren Zertifikat nicht
-/// zurückgenommen ist und deren Schlüssel nicht vernichtet ist. Wer
+/// zurückgenommen und (2026-12-23, S6) nicht abgelaufen ist und deren
+/// Schlüssel nicht vernichtet ist. Wer
 /// hinausgenommen wurde (<c>drop</c> nimmt alle ihre Zertifikate zurück),
 /// kommt so nicht wieder herein; wer niemanden mehr hat, der ihn erneuert,
 /// läuft aus — das ist der Sinn des Ablaufs.
@@ -35,21 +36,74 @@ public static partial class Area
     private const int MaxRenewals = 200;
 
     /// <summary>
-    /// SQL: die Mitgliedschaften (Rolle × Stufe) eines Bereichs <c>{area}</c>,
-    /// deren jüngstes nicht zurückgenommenes Zertifikat vor <c>@due</c> endet —
-    /// und deren Rolle den Schlüssel noch hat.
+    /// SQL: die LEBENDEN Mitgliedschaften (Rolle × Stufe) eines Bereichs <c>{area}</c> — mit einem Zertifikat, das
+    /// nicht zurückgenommen und NICHT ABGELAUFEN ist, einer lebenden Rolle, die den Schlüssel noch hat — und bis wann
+    /// die späteste gilt. Braucht <c>@now</c>.
+    ///
+    /// <para>
+    /// <b>2026-12-23 — Phase 0 (PEOPLE-AND-GROUPS.md §8.1 S6):</b> vorher zählte auch ein abgelaufenes Zertifikat, und
+    /// die Erneuerung schrieb es neu. Wer durch den Ablauf hinausging — weil niemand mehr erneuert hat —, kam so mit dem
+    /// nächsten Browser eines Aufnehmenden zurück. Abgelaufen ist wie hinausgenommen: es bleibt aus. Wer so jemanden
+    /// wieder haben will, lässt ihn neu herein (<c>grant</c>), mit seinem Wissen.
+    /// </para>
+    /// </summary>
+    internal static string LiveMemberships(string area) => $"""
+        SELECT c.subject_role_id, c.capability, MAX(c.expires_at) AS until
+        FROM app.certificate c
+        JOIN app.role r ON r.id = c.subject_role_id AND r.revoked_at IS NULL
+        WHERE c.scope_kind = N'area' AND c.scope_id = {area}
+          AND c.revoked_at IS NULL AND c.expires_at > @now
+          AND EXISTS (SELECT 1 FROM app.key_grant g
+                       WHERE g.key_kind = N'epoch' AND g.key_ref = c.scope_id
+                         AND g.role_id = c.subject_role_id AND g.destroyed_at IS NULL)
+        GROUP BY c.subject_role_id, c.capability
+        """;
+
+    /// <summary>
+    /// SQL: die lebenden Mitgliedschaften (<see cref="LiveMemberships"/>), deren späteste Gültigkeit vor <c>@due</c>
+    /// endet — was zu erneuern ist. Braucht <c>@now</c> und <c>@due</c> (auch die Glocke, Notify.cs).
     /// </summary>
     internal static string DueMemberships(string area) => $"""
         SELECT c.subject_role_id, c.capability
         FROM app.certificate c
         JOIN app.role r ON r.id = c.subject_role_id AND r.revoked_at IS NULL
-        WHERE c.scope_kind = N'area' AND c.scope_id = {area} AND c.revoked_at IS NULL
+        WHERE c.scope_kind = N'area' AND c.scope_id = {area}
+          AND c.revoked_at IS NULL AND c.expires_at > @now
           AND EXISTS (SELECT 1 FROM app.key_grant g
                        WHERE g.key_kind = N'epoch' AND g.key_ref = c.scope_id
                          AND g.role_id = c.subject_role_id AND g.destroyed_at IS NULL)
         GROUP BY c.subject_role_id, c.capability
         HAVING MAX(c.expires_at) < @due
         """;
+
+    /// <summary>Was in diesem Bereich fällig ist (Rolle × Stufe) — nur Lebendes (S6).</summary>
+    internal static async Task<List<(Guid Role, string Capability)>> DueOfAsync(
+        SqlConnection connection, Guid areaId, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand(DueMemberships("@area") + ";", connection);
+        cmd.Parameters.AddWithValue("@area", areaId);
+        cmd.Parameters.AddWithValue("@now", now);
+        cmd.Parameters.AddWithValue("@due", now + RenewBefore);
+
+        var due = new List<(Guid, string)>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) due.Add((reader.GetGuid(0), reader.GetString(1)));
+        return due;
+    }
+
+    /// <summary>Die lebenden Mitgliedschaften dieses Bereichs, je mit dem Ende der spätesten (S6).</summary>
+    internal static async Task<Dictionary<(Guid Role, string Capability), DateTimeOffset>> LiveOfAsync(
+        SqlConnection connection, Guid areaId, DateTimeOffset now, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand(LiveMemberships("@area") + ";", connection);
+        cmd.Parameters.AddWithValue("@area", areaId);
+        cmd.Parameters.AddWithValue("@now", now);
+
+        var live = new Dictionary<(Guid, string), DateTimeOffset>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) live[(reader.GetGuid(0), reader.GetString(1))] = reader.GetDateTimeOffset(2);
+        return live;
+    }
 
     public sealed record RenewItem(string RoleId, Proof Certificate);
 
@@ -93,20 +147,97 @@ public static partial class Area
             return;
         }
 
-        await using var cmd = new SqlCommand(DueMemberships("@area") + ";", connection);
-        cmd.Parameters.AddWithValue("@area", id);
-        cmd.Parameters.AddWithValue("@due", DateTimeOffset.UtcNow + RenewBefore);
-
-        var due = new List<object>();
-        await using (var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted))
-        {
-            while (await reader.ReadAsync(ctx.RequestAborted))
-            {
-                due.Add(new { roleId = Ids.ToText(reader.GetGuid(0)), capability = reader.GetString(1) });
-            }
-        }
+        var due = (await DueOfAsync(connection, id, DateTimeOffset.UtcNow, ctx.RequestAborted))
+            .Select(d => (object)new { roleId = Ids.ToText(d.Role), capability = d.Capability })
+            .ToList();
 
         await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), issuerRoleId = Ids.ToText(issuers[0]), due });
+    }
+
+    /// <summary>Was beim Erneuern herauskommt: <c>Status</c> 200 mit den Zahlen, sonst der Fehler, wie ihn die Antwort trägt.</summary>
+    internal sealed record RenewOutcome(int Status, string? Error, int Renewed = 0, int Skipped = 0);
+
+    /// <summary>Der Kern von <see cref="RenewAsync"/>, ohne HTTP — auch für die Prüfungen (Api.Tests RightsChecks).</summary>
+    internal static async Task<RenewOutcome> RenewOfAsync(
+        SqlConnection connection, Guid accountId, Guid id, Guid issuerId, IReadOnlyList<RenewItem> items, CancellationToken ct)
+    {
+        var mine = (await Workspace.RolesOfAsync(connection, accountId, ct)).Select(r => r.Id).ToList();
+
+        /* DARF: die unterschreibende Rolle ist meine und darf hier aufnehmen — wie beim Hereinlassen. */
+        if (!(await CertifyingRolesAsync(connection, mine, id, ct)).Contains(issuerId))
+            return new(StatusCodes.Status403Forbidden, "Tu nikomu nie przedłużasz dostępu.");
+
+        var issuerKey = await PublicSignKeyAsync(connection, issuerId, ct);
+        if (issuerKey is null) return new(StatusCodes.Status404NotFound, "Takiej roli nie ma.");
+
+        var now = DateTimeOffset.UtcNow;
+
+        /*
+         * Was hier noch besteht — und was ein anderer Browser eben schon erneuert hat. S6: nur LEBENDES
+         * (LiveMemberships); ein abgelaufenes Zertifikat steht hier nicht und wird nicht neu geschrieben.
+         */
+        var live = await LiveOfAsync(connection, id, now, ct);
+        var fresh = live.Where(p => p.Value >= now + RenewBefore).Select(p => p.Key).ToHashSet();
+
+        var accepted = new List<(CertificateRecord Record, byte[] Signature)>();
+        var skipped = 0;
+        foreach (var item in items)
+        {
+            if (!Guid.TryParse(item.RoleId, out var subjectId)
+                || !Guid.TryParse(item.Certificate?.Id ?? string.Empty, out var certificateId)
+                || !Capabilities.TryParse(item.Certificate!.Capability, out var capability))
+                return new(StatusCodes.Status400BadRequest, "Nieczytelne zaświadczenie.");
+
+            var line = (subjectId, Capabilities.ToText(capability));
+            /* Nur Bestehendes: wer hinausgenommen wurde oder abgelaufen ist, kommt so nicht zurück. */
+            if (!live.ContainsKey(line))
+                return new(StatusCodes.Status409Conflict, "Ta rola nie ma już tego dostępu — przedłużyć można tylko to, co trwa (to, co wygasło, zostaje wygasłe).");
+
+            var issuedAt = DateTimeOffset.FromUnixTimeSeconds(item.Certificate.IssuedAt);
+            var expiresAt = DateTimeOffset.FromUnixTimeSeconds(item.Certificate.ExpiresAt);
+            if (issuedAt > now + ClockSlack || issuedAt < now - ClockSlack || expiresAt <= issuedAt || expiresAt > now + MaxLife)
+                return new(StatusCodes.Status400BadRequest, "Data albo ważność zaświadczenia się nie zgadza.");
+
+            byte[] signature;
+            try { signature = Base64Url.Decode(item.Certificate.Signature ?? string.Empty); }
+            catch (FormatException) { return new(StatusCodes.Status400BadRequest, "Nieczytelny podpis."); }
+
+            var record = new CertificateRecord
+            {
+                Id = certificateId,
+                SubjectRoleId = subjectId,
+                ScopeKind = ScopeKind.Area,
+                ScopeId = id,
+                Capability = capability,
+                IssuedByRoleId = issuerId,
+                IssuedUtc = issuedAt,
+                ExpiresUtc = expiresAt
+            };
+            if (!Verify(record, issuerKey, signature))
+                return new(StatusCodes.Status400BadRequest, "Podpis się nie zgadza.");
+
+            /* Erst prüfen, dann überspringen: ein falsches Zertifikat wird nie still übergangen. */
+            if (fresh.Contains(line)) { skipped += 1; continue; }
+            accepted.Add((record, signature));
+            fresh.Add(line);
+        }
+
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+        try
+        {
+            foreach (var (record, signature) in accepted)
+            {
+                await InsertCertificateAsync(connection, tx, record, signature, ct);
+            }
+            await tx.CommitAsync(ct);
+        }
+        catch
+        {
+            await tx.RollbackAsync(ct);
+            throw;
+        }
+
+        return new(StatusCodes.Status200OK, null, accepted.Count, skipped);
     }
 
     private static async Task RenewAsync(HttpContext ctx, Db db, Guid id, RenewRequest body)
@@ -122,111 +253,13 @@ public static partial class Area
         }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var mine = (await Workspace.RolesOfAsync(connection, who.Value.AccountId, ctx.RequestAborted)).Select(r => r.Id).ToList();
-
-        /* DARF: die unterschreibende Rolle ist meine und darf hier aufnehmen — wie beim Hereinlassen. */
-        if (!(await CertifyingRolesAsync(connection, mine, id, ctx.RequestAborted)).Contains(issuerId))
+        var outcome = await RenewOfAsync(connection, who.Value.AccountId, id, issuerId, items, ctx.RequestAborted);
+        if (outcome.Error is not null)
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Tu nikomu nie przedłużasz dostępu.");
+            await Fail(ctx, outcome.Status, outcome.Error);
             return;
         }
 
-        var issuerKey = await PublicSignKeyAsync(connection, issuerId, ctx.RequestAborted);
-        if (issuerKey is null) { await Fail(ctx, StatusCodes.Status404NotFound, "Takiej roli nie ma."); return; }
-
-        var now = DateTimeOffset.UtcNow;
-
-        /* Was hier noch besteht — und was ein anderer Browser eben schon erneuert hat. */
-        var open = new HashSet<(Guid, string)>();
-        var fresh = new HashSet<(Guid, string)>();
-        await using (var cmd = new SqlCommand("""
-            SELECT c.subject_role_id, c.capability, MAX(c.expires_at)
-            FROM app.certificate c
-            WHERE c.scope_kind = N'area' AND c.scope_id = @area AND c.revoked_at IS NULL
-              AND EXISTS (SELECT 1 FROM app.key_grant g
-                           WHERE g.key_kind = N'epoch' AND g.key_ref = c.scope_id
-                             AND g.role_id = c.subject_role_id AND g.destroyed_at IS NULL)
-            GROUP BY c.subject_role_id, c.capability;
-            """, connection))
-        {
-            cmd.Parameters.AddWithValue("@area", id);
-            await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
-            while (await reader.ReadAsync(ctx.RequestAborted))
-            {
-                var line = (reader.GetGuid(0), reader.GetString(1));
-                open.Add(line);
-                if (reader.GetDateTimeOffset(2) >= now + RenewBefore) fresh.Add(line);
-            }
-        }
-
-        var accepted = new List<(CertificateRecord Record, byte[] Signature)>();
-        var skipped = 0;
-        foreach (var item in items)
-        {
-            if (!Guid.TryParse(item.RoleId, out var subjectId)
-                || !Guid.TryParse(item.Certificate?.Id ?? string.Empty, out var certificateId)
-                || !Capabilities.TryParse(item.Certificate!.Capability, out var capability))
-            {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelne zaświadczenie.");
-                return;
-            }
-
-            var line = (subjectId, Capabilities.ToText(capability));
-            /* Nur Bestehendes: wer hinausgenommen wurde, kommt so nicht zurück. */
-            if (!open.Contains(line))
-            {
-                await Fail(ctx, StatusCodes.Status409Conflict, "Ta rola nie ma już tego dostępu — przedłużyć można tylko to, co trwa.");
-                return;
-            }
-            var issuedAt = DateTimeOffset.FromUnixTimeSeconds(item.Certificate.IssuedAt);
-            var expiresAt = DateTimeOffset.FromUnixTimeSeconds(item.Certificate.ExpiresAt);
-            if (issuedAt > now + ClockSlack || issuedAt < now - ClockSlack || expiresAt <= issuedAt || expiresAt > now + MaxLife)
-            {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Data albo ważność zaświadczenia się nie zgadza.");
-                return;
-            }
-
-            byte[] signature;
-            try { signature = Base64Url.Decode(item.Certificate.Signature ?? string.Empty); }
-            catch (FormatException) { await Fail(ctx, StatusCodes.Status400BadRequest, "Nieczytelny podpis."); return; }
-
-            var record = new CertificateRecord
-            {
-                Id = certificateId,
-                SubjectRoleId = subjectId,
-                ScopeKind = ScopeKind.Area,
-                ScopeId = id,
-                Capability = capability,
-                IssuedByRoleId = issuerId,
-                IssuedUtc = issuedAt,
-                ExpiresUtc = expiresAt
-            };
-            if (!Verify(record, issuerKey, signature))
-            {
-                await Fail(ctx, StatusCodes.Status400BadRequest, "Podpis się nie zgadza.");
-                return;
-            }
-            /* Erst prüfen, dann überspringen: ein falsches Zertifikat wird nie still übergangen. */
-            if (fresh.Contains(line)) { skipped += 1; continue; }
-            accepted.Add((record, signature));
-            fresh.Add(line);
-        }
-
-        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
-        try
-        {
-            foreach (var (record, signature) in accepted)
-            {
-                await InsertCertificateAsync(connection, tx, record, signature, ctx.RequestAborted);
-            }
-            await tx.CommitAsync(ctx.RequestAborted);
-        }
-        catch
-        {
-            await tx.RollbackAsync(ctx.RequestAborted);
-            throw;
-        }
-
-        await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), renewed = accepted.Count, skipped });
+        await ctx.Response.WriteAsJsonAsync(new { areaId = Ids.ToText(id), renewed = outcome.Renewed, skipped = outcome.Skipped });
     }
 }

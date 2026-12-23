@@ -45,7 +45,6 @@
     "circle": "zestawy wskazują na siebie w kółko ({name}).",
     "tooDeep": "zestawy rozszerzają się nawzajem zbyt głęboko ({name}).",
     "unknownKit": "w tym świecie nie ma zestawu {name} (dołącz go albo weź oryginał przez \"take\").",
-    "unknownKind": "nieznany rodzaj zestawu \"{name}\".",
     "layoutKey": "\"{name}\" mówi o wierszach, miejscach albo rozmiarach ekranu; zestaw nigdy tego nie mówi (pominięte).",
     "toolNoId": "narzędzie bez \"id\" ({name}).",
     "askNoName": "wybór bez \"name\" ({name}).",

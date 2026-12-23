@@ -17,7 +17,7 @@ import { loadModules, type ModuleRow } from '../modules/module';
 import { WorkspaceError } from '../core/session';
 import { askText } from '../ui/dialogs';
 
-export function AudienceForms({ kind, subjectId, mode, forms, byRoleId, what, onChanged }: {
+export function AudienceForms({ kind, subjectId, mode, forms, byRoleId, mayDetach, what, onChanged }: {
   /** Woran die Formulare hängen — wie der Dienst es kennt (`chat`). */
   kind: string;
   subjectId: string;
@@ -26,6 +26,13 @@ export function AudienceForms({ kind, subjectId, mode, forms, byRoleId, what, on
 
   /** Meine Rolle, die im Bereich schreibt — ohne sie wird nur gezeigt. */
   byRoleId: string | null;
+
+  /**
+   * 2026-12-23 — Phase 0 (§14.3 A7): ABHÄNGEN darf nur, wer den Bereich des Dings führt (admin) — es nimmt allen,
+   * die über das Formular dabei sind, das Ding. `false`: kein „Odłącz", dafür ein Satz. Ohne Angabe wie bisher
+   * (wer schreibt, sieht den Knopf; der Dienst sagt dann selbst, wer abhängt).
+   */
+  mayDetach?: boolean;
 
   /** Wie das Ding im Satz heisst: „ten kanał", „tę rozmowę". */
   what: string;
@@ -80,7 +87,7 @@ export function AudienceForms({ kind, subjectId, mode, forms, byRoleId, what, on
                   {f.areaName !== null ? ` · ${f.areaName}` : ''} · {t('areas.audience.people', { count: f.people })}
                 </span>
               </span>
-              {byRoleId !== null && (
+              {byRoleId !== null && mayDetach !== false && (
                 <button type="button" className="wk-link-btn wk-danger" disabled={busy}
                   onClick={async () => {
                     if (!(await askText(t('areas.audience.detachAsk', { name: f.name, what })))) return;
@@ -93,6 +100,7 @@ export function AudienceForms({ kind, subjectId, mode, forms, byRoleId, what, on
           ))}
         </ul>
       )}
+      {forms.length > 0 && byRoleId !== null && mayDetach === false && <p className="wk-hint">{t('areas.audience.detachNeedsAdmin')}</p>}
 
       {byRoleId === null
         ? <p className="wk-hint">{t('areas.audience.needsWrite')}</p>

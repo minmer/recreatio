@@ -110,21 +110,81 @@ export const setPlaces = (doc: CommunityDoc, personKey: string, places: readonly
 export const removePerson = (doc: CommunityDoc, personKey: string, remove = true): CommunityDoc =>
   ({ ...doc, persons: doc.persons.map((p) => {
     if (p.key !== personKey) return p;
-    const { remove: _r, ...rest } = p;
+    const { remove: _r, merged: _m, ...rest } = p;
     return remove ? { ...rest, remove: true } : rest;
   }) });
 
-/** Viele Namen auf einmal (eine Zeile je Person) auf eine Position — „najpierw grupą”. */
-export function addPeople(doc: CommunityDoc, unitKey: string, positionKey: string, names: string): CommunityDoc {
+/** Was `addPeople` dazu sagt: neue Einträge mit gleichem (oder fast gleichem) Namen wie vorhandene, und unbekannte „@schlüssel". */
+export interface AddedPeople {
+  readonly doc: CommunityDoc;
+  /** Ein neuer Eintrag, dessen Name schon vorkommt — es bleibt ein eigener Mensch, bis jemand ausdrücklich zusammenlegt. */
+  readonly alike: readonly { readonly added: string; readonly name: string; readonly existing: readonly string[] }[];
+  /** „@schlüssel", den es nicht gibt — übergangen. */
+  readonly unknown: readonly string[];
+}
+
+/**
+ * Viele Namen auf einmal (eine Zeile je Person) auf eine Position — „najpierw grupą”.
+ *
+ * 2026-12-23 — B7: eine Zeile ist ein NEUER Mensch, auch wenn sein Name schon vorkommt (das gibt nur einen Hinweis,
+ * `alike`). Einen vorhandenen meint nur „@schlüssel" — die ausdrückliche Wahl.
+ */
+export function addPeople(doc: CommunityDoc, unitKey: string, positionKey: string, names: string): AddedPeople {
   let out = doc;
+  const alike: { added: string; name: string; existing: string[] }[] = [];
+  const unknown: string[] = [];
+  const place = { unit: unitKey, position: positionKey };
   for (const line of names.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '')) {
-    const key = slug(line);
-    const had = out.persons.find((p) => p.key === key && p.name === line);
-    if (had !== undefined) {
-      if (!had.places.some((pl) => pl.unit === unitKey && pl.position === positionKey)) out = setPlaces(out, had.key, [...had.places, { unit: unitKey, position: positionKey }]);
-    } else out = upsertPerson(out, { name: line.slice(0, 120), places: [{ unit: unitKey, position: positionKey }] });
+    if (line.startsWith('@')) {
+      const had = out.persons.find((p) => p.key === line.slice(1) && p.remove !== true);
+      if (had === undefined) { unknown.push(line); continue; }
+      if (!had.places.some((pl) => pl.unit === unitKey && pl.position === positionKey)) out = setPlaces(out, had.key, [...had.places, place]);
+      continue;
+    }
+    const name = line.slice(0, 120);
+    const existing = out.persons.filter((p) => p.remove !== true && slug(p.name) === slug(name)).map((p) => p.key);
+    const key = freeKey(slug(name), new Set(out.persons.map((p) => p.key)), 40);
+    out = upsertPerson(out, { key, name, places: [place] });
+    if (existing.length > 0) alike.push({ added: key, name, existing });
   }
-  return out;
+  return { doc: out, alike, unknown };
+}
+
+/**
+ * Gleiche oder fast gleiche Namen (derselbe Schlüssel aus dem Namen: „Wójcik" / „Wojcik") unter verschiedenen
+ * Einträgen — nur ein Hinweis; ob es derselbe Mensch ist, sagt der Mensch (`mergePersons`).
+ */
+export function sameNames(doc: CommunityDoc): { readonly name: string; readonly keys: readonly string[] }[] {
+  const groups = new Map<string, Person[]>();
+  for (const p of doc.persons) {
+    if (p.remove === true || p.name.trim() === '') continue;
+    const k = slug(p.name);
+    groups.set(k, [...(groups.get(k) ?? []), p]);
+  }
+  return [...groups.values()].filter((g) => g.length > 1).map((g) => ({ name: g[0].name, keys: g.map((p) => p.key) }));
+}
+
+/**
+ * B7 — ZWEI EINTRÄGE DESSELBEN MENSCHEN ZUSAMMENLEGEN, ausdrücklich: `from` geht in `into` auf (Plätze dazu, Felder
+ * von `into` gehen vor). `link`: was mit dem persönlichen Link von `from` geschieht — `keep` (bleibt als weiterer Link
+ * derselben Person) oder `revoke` (endet beim Speichern). `null`: `from` war noch nie gespeichert (kein Link, keine
+ * Spur) — dann verschwindet der Eintrag ganz.
+ */
+export function mergePersons(doc: CommunityDoc, into: string, from: string, link: 'keep' | 'revoke' | null): CommunityDoc {
+  const a = doc.persons.find((p) => p.key === into && p.remove !== true);
+  const b = doc.persons.find((p) => p.key === from);
+  if (a === undefined || b === undefined || into === from) return doc;
+  const places = [...a.places];
+  for (const pl of b.places) if (!places.some((x) => x.unit === pl.unit && x.position === pl.position)) places.push(pl);
+  const fields = { ...(b.fields ?? {}), ...(a.fields ?? {}) };
+  const merged: Person = { ...a, places, ...(Object.keys(fields).length === 0 ? {} : { fields }), ...(a.pair === undefined && b.pair !== undefined && b.pair !== into ? { pair: b.pair } : {}) };
+  const persons: Person[] = [];
+  for (const p of doc.persons) {
+    if (p.key === into) persons.push(merged);
+    else if (p.key === from) { if (link !== null) persons.push({ key: b.key, name: b.name, places: [], remove: true, merged: { into, link } }); }
+    else persons.push(p.pair === from ? { ...p, pair: into } : p);
+  }
+  return { ...doc, persons };
 }
 
 /** Ob ein Entwurf gegenüber dem Gespeicherten Änderungen hat (für den Knopf). */

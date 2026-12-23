@@ -92,10 +92,10 @@
     },
     "missingSay": "Wpisy zostaną zapisane bez nich; zaimportuj tę samą paczkę jeszcze raz z tymi plikami, a zostaną dołączone.",
     "unusedHead": {
-      "one": "{count} pliku z paczki nie wskazuje żaden wpis",
-      "few": "{count} plików z paczki nie wskazuje żaden wpis",
-      "many": "{count} plików z paczki nie wskazuje żaden wpis",
-      "other": "{count} pliku z paczki nie wskazuje żaden wpis"
+      "one": "{count} plik z paczki nie jest nigdzie wskazany",
+      "few": "{count} pliki z paczki nie są nigdzie wskazane",
+      "many": "{count} plików z paczki nie jest nigdzie wskazanych",
+      "other": "{count} pliku z paczki nie jest nigdzie wskazane"
     },
     "unusedSay": "Nie zostaną zapisane. Wskaż je przez \"package\" w scriptorium.json.",
     "tooBigHead": "Większe niż {limit} MB",

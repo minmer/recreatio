@@ -38,9 +38,9 @@ import { Loading } from '../../ui/Loading';
 import { PasswordInput } from '../../ui/PasswordInput';
 import { usePageBase } from '../pageBase';
 import { loadSessions, type SessionRow } from '../live';
-import { classAim, classIdOf, classWorldEmpty, keyboardInset } from './classModel';
+import { bareGuestName, classAim, classIdOf, classWorldEmpty, keyboardInset } from './classModel';
 import { classOnly, classViewOf } from './subWorld';
-import { forgetClasses, forgetJoined, joinedJust, markJoined, myClasses } from './classes';
+import { forgetClasses, forgetJoined, joinedJust, markClassHere, markJoined, myClasses } from './classes';
 import { chooseShell } from './shellChoice';
 import './classes.css';
 import { FollowGate } from '../follow/FollowScreen';
@@ -169,7 +169,10 @@ function ClassHere({ where, who, onWho }: { where: Where; who: Who | null; onWho
     return (
       <div className="cl-page wk-narrow">
         <h1 className="wk-h1">{title}</h1>
-        <p className="wk-lede">{link === null ? t('cogitaClass.page.noCode') : t('cogitaClass.page.codeDead')}</p>
+        {/* 2026-12-23 — P0.5 (B6): ein abgelaufener Code sagt es so — die Lehrerin macht mit „Nowy kod QR" einen neuen. */}
+        <p className="wk-lede" data-class-code={link === null ? 'none' : link.info.state ?? ''}>
+          {link === null ? t('cogitaClass.page.noCode') : link.info.state === 'expired' ? t('cogitaClass.page.codeExpired') : t('cogitaClass.page.codeDead')}
+        </p>
         {who === null && <p>{rich(t('cogitaClass.page.haveAccount'), { a: (s) => <a className="wk-link" href={viewPath('learn')}>{s}</a> })}</p>}
       </div>
     );
@@ -484,7 +487,11 @@ function AsGuest({ where, link, className, hold }: { where: Where; link: HeldCla
     setBusy(true);
     setFailed(null);
     hold(true);
-    void createLinkPerson({ areaId: where.areaId, invitationId: link.info.invitationId, linkRoleId: link.info.roleId }, given, surname, aim, { group: className })
+    /*
+      2026-12-23 — P0.5 (B14): der versiegelte Name ist NUR der Name — ohne die Klasse in Klammern (sie stimmte nach einem Umbenennen
+      oder einem neuen Schuljahr nicht mehr). Welche Klasse, zeigt die Seite aus dem Bereich.
+    */
+    void createLinkPerson({ areaId: where.areaId, invitationId: link.info.invitationId, linkRoleId: link.info.roleId }, given, surname, aim)
       .then((person) => { markJoined(where.areaId); setMade(`${window.location.origin}${window.location.pathname}${pageLink(aim, person.token, person.keyText)}`); })
       .catch((err: unknown) => { hold(false); setFailed(err instanceof WorkspaceError ? err.message : t('cogitaClass.join.failed')); })
       .finally(() => setBusy(false));
@@ -559,7 +566,8 @@ function useSeatHereNow(asSeat: boolean, areaId: string): { readonly name: strin
   if (!asSeat) return null;
   const chosen = person?.chosen ?? null;
   if (chosen?.kind !== 'seat') return { name: '', klass: null, loading: true };
-  return { name: chosen.name, klass: chosen.seat.sharedAreas.find((a) => a.areaId.toLowerCase() === areaId)?.name ?? null, loading: false };
+  /* 2026-12-23 — P0.5 (B14): ein alter Name nennt die Klasse in Klammern; die Klasse steht schon im Titel (aus dem Bereich). */
+  return { name: bareGuestName(chosen.name), klass: chosen.seat.sharedAreas.find((a) => a.areaId.toLowerCase() === areaId)?.name ?? null, loading: false };
 }
 
 function ClassLearnBody({ where, title: known, who, asSeat, onAsMe }: { where: Where; title: string | null; who: Who | null; asSeat: boolean; onAsMe?: () => void }) {
@@ -576,6 +584,11 @@ function ClassLearnBody({ where, title: known, who, asSeat, onAsMe }: { where: W
   /* 2026-12-06 — eben beigetreten: einmal gesagt, dass man drin ist (das Ende des QR-Wegs, nicht eine stumme Karte). */
   const [joined, setJoined] = useState(() => joinedJust(where.areaId));
   useEffect(() => { forgetJoined(where.areaId); }, [where.areaId]);
+  /*
+    2026-12-23 — P0.5 (B3): ein Konto lernt hier in DIESER Klasse — auch wenn es von hier in die Nauka derselben Baza geht, gehen die
+    Antworten hierher (sonst in die erste nach dem Namen). Ein Gast (Platz) schickt ohnehin über seinen Platz.
+  */
+  useEffect(() => { if (who !== null && !asSeat) markClassHere(where.libraryId, where.areaId); }, [who, asSeat, where.libraryId, where.areaId]);
   /*
     2026-12-06 — die Lehrerin hat noch nichts gewählt (eine neue Klasse sieht zuerst nichts): sagen, worauf man wartet, und die Baza
     still neu lesen, bis die Wahl da ist — dann erscheint die Karte von selbst.

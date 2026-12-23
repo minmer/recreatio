@@ -20,6 +20,7 @@
     "toProgress": "Postępy uczniów",
     "noCode": "Aby dołączyć, zeskanuj kod QR, który pokazuje nauczyciel.",
     "codeDead": "Ten kod już nie działa. Poproś nauczyciela o nowy.",
+    "codeExpired": "Ten kod QR wygasł. Poproś nauczyciela o nowy kod.",
     "haveAccount": "Masz już konto w tej klasie? <a>Zaloguj się</a>.",
     "wholeBase": "Wszystko w tej bazie",
     "liveNow": "Trwa lekcja",
@@ -115,10 +116,18 @@
     "open": "Otwórz znowu dołączanie",
     "progress": "Postępy uczniów",
     "notYours": "Ten kod utworzył ktoś inny — tylko ta osoba może go pokazać. Nowy kod zadziała też dla Ciebie.",
+    "deadTag": {
+      "expired": "kod wygasł",
+      "revoked": "kod wycofany",
+      "used": "kod wykorzystany"
+    },
+    "codeExpired": "Kod QR tej klasy wygasł {date} — nikt nowy już z nim nie dołączy. Kto już dołączył, zostaje w klasie. Utwórz nowy kod, aby znów przyjmować uczniów.",
+    "codeRevoked": "Kod QR tej klasy został wycofany — nikt nowy już z nim nie dołączy. Kto już dołączył, zostaje w klasie. Utwórz nowy kod, aby znów przyjmować uczniów.",
     "lessonHint": "Lekcja: zaplanuj ją tutaj („Zaplanuj lekcję”: początek, cel, części) albo zacznij na mapie — przełącz na „Prowadzę” i wybierz „Prowadź tutaj” przy wieży.",
     "delete": "Usuń klasę",
     "deleteAsk": "Usunąć klasę „{name}”?",
     "deleteSays": "Klasa zostanie usunięta na zawsze: kod dołączania przestaje działać, uczniowie ({count}) tracą dostęp do klasy i do jej bazy wiedzy, a wszystko, co jest w klasie, znika razem z nią — także zapisane w klasie odpowiedzi uczniów ({answers}), jej lekcje i sesje. Sama baza wiedzy zostaje, a uczniowie zachowują swoje konta. Tego nie da się cofnąć.",
+    "deleteSaysKeeps": "Klasa zostanie usunięta na zawsze: kod dołączania przestaje działać, uczniowie ({count}) tracą dostęp do klasy i do jej bazy wiedzy, a jej lekcje i sesje znikają. Uczniowie z kontem zachowują swoje postępy ({kept}) — klasa traci tylko dostęp do nich. Osoby bez konta tracą swój osobisty link i swoje odpowiedzi ({answers}). Sama baza wiedzy zostaje. Tego nie da się cofnąć.",
     "deleteSaysOld": "Ten serwer nie umie jeszcze usunąć klasy, więc zostanie ona tylko rozebrana: kod dołączania przestaje działać, uczniowie ({count}) tracą dostęp do klasy i do tego, co otwierała, a klasa znika z tej listy. Ich odpowiedzi zostają zapisane, ale nie są tu już pokazywane."
   },
   "qr": {

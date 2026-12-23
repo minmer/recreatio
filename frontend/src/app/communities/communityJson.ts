@@ -9,6 +9,7 @@
  * „dieses ändern" — ein Dokument aus einer anderen Wspólnota legt alles neu an.
  */
 
+import { freeKey } from '../areas/areaJson';
 import { describe, keyLines, pretty, textNode, type JsonNode } from '../core/jsonTree';
 import { PROFILE_KINDS, type ProfileKind } from '../areas/profile';
 import { t } from '../core/i18n';
@@ -53,6 +54,11 @@ export interface CommunityState {
   readonly joins: readonly string[];
   /** Halten unter Positionen: "hält|gehalten" — die Leitung hält die übrigen Positionen ihrer Einheit. */
   readonly holds: readonly string[];
+  /**
+   * 2026-12-23 — B7: weitere Links einer Person, die beim Zusammenlegen zweier Einträge BEHALTEN wurden (wer
+   * zusammenlegte, hat es so gewählt). Sie enden mit der Person, und sobald ihre Rollen nicht mehr alle zur Person gehören.
+   */
+  readonly others?: Readonly<Record<string, readonly LinkMark[]>>;
 }
 
 export const EMPTY_STATE: CommunityState = { units: {}, councils: {}, roles: {}, links: {}, joins: [], holds: [] };
@@ -62,7 +68,11 @@ export interface UnitView {
   readonly community: { readonly areaId: string; readonly name: string };
   readonly unit: { readonly key: string; readonly name: string; readonly areaId: string };
   readonly positions: readonly { readonly key: string; readonly name: string; readonly rights: string; readonly roleId: string | null }[];
-  readonly people: readonly { readonly name: string; readonly linkRoleId: string | null; readonly positions: readonly string[] }[];
+  readonly people: readonly {
+    readonly name: string; readonly linkRoleId: string | null; readonly positions: readonly string[];
+    /** B7 — behaltene weitere Links derselben Person (ihre Rollen): auch an ihnen erkennt sich der Mensch. */
+    readonly links?: readonly string[];
+  }[];
   /** Die Seite für die Menschen der Einheit (Adresse ohne #/), sonst die öffentliche. */
   readonly home: string | null;
   readonly updatedAt: string;
@@ -80,7 +90,16 @@ interface StoredUnit {
   readonly view: UnitView;
 }
 
-export type Stored = StoredCommunity | StoredUnit;
+/**
+ * 2026-12-23 — P0.4: eine Wurzel in der neuen Form, deren inneren Umschlag dieser Browser NICHT öffnet (er führt
+ * sie nicht): nur `view`. Die geöffnete neue Form ist wieder eine `StoredCommunity` (`communityStore.ts`).
+ */
+export interface StoredRoot {
+  readonly kind: 'root';
+  readonly view: UnitView;
+}
+
+export type Stored = StoredCommunity | StoredUnit | StoredRoot;
 
 /* -- Lesen --------------------------------------------------------------------------- */
 
@@ -281,12 +300,30 @@ export function readCommunity(value: unknown): { doc: CommunityDoc; warnings: st
   }
   for (const b of blueprints) for (const p of b.positions ?? []) if (!positions.some((x) => x.key === p)) warnings.push(t('communitiesJson.read.blueprintNoPosition', { key: b.key, position: p }));
 
-  /* Personen — zuerst als Gruppe ("people" in der Einheit), dann einzeln. */
+  /*
+   * Personen — zuerst einzeln ("persons"), dann als Gruppe ("people" in der Einheit).
+   *
+   * 2026-12-23 — B7: DERSELBE MENSCH NUR DURCH SEINEN SCHLÜSSEL. Ein ausdrücklicher "key" (oder "@schlüssel" in
+   * "people") ist die Kennung: zweimal derselbe heisst derselbe Mensch. Ein Schlüssel, der nur aus dem Namen folgt,
+   * kennt niemanden: trifft er einen schon vergebenen, ist es ein weiterer Mensch mit eigenem Schlüssel — gleiche oder
+   * ähnliche Namen („Wójcik" / „Wojcik") ergeben nur einen Hinweis.
+   */
   const persons: Person[] = [];
-  const add = (one: Person) => {
+  /* Ausdrückliche Schlüssel aus "persons" sind vergeben, bevor ein Name einen Schlüssel bekommt. */
+  const reserved = new Map<string, string>();
+  for (const raw of list(value.persons)) { const r = record(raw); if (KEY.test(str(r.key))) reserved.set(str(r.key), str(r.name)); }
+  const add = (one: Person, explicit: boolean) => {
     const was = persons.findIndex((p) => p.key === one.key);
+    if (!explicit && (was >= 0 || reserved.has(one.key))) {
+      const other = was >= 0 ? persons[was].name : reserved.get(one.key) ?? '';
+      const key = freeKey(one.key, new Set([...reserved.keys(), ...persons.map((p) => p.key)]), 40);
+      warnings.push(t(other === one.name ? 'communitiesJson.read.personSameName' : 'communitiesJson.read.personSameKey', { name: one.name, other, key: one.key, as: key }));
+      persons.push({ ...one, key });
+      return;
+    }
     if (was < 0) { persons.push(one); return; }
     const old = persons[was];
+    if (one.name !== '' && old.name !== '' && one.name !== old.name) warnings.push(t('communitiesJson.read.personTwoNames', { key: one.key, name: old.name, other: one.name }));
     const places = [...old.places];
     for (const pl of one.places) if (!places.some((x) => x.unit === pl.unit && x.position === pl.position)) places.push(pl);
     persons[was] = { ...old, ...one, places, fields: { ...(old.fields ?? {}), ...(one.fields ?? {}) } };
@@ -317,7 +354,7 @@ export function readCommunity(value: unknown): { doc: CommunityDoc; warnings: st
       ...(Object.keys(f).length === 0 ? {} : { fields: f }),
       ...(str(r.pair) === '' ? {} : { pair: str(r.pair) }),
       ...(r.remove === true ? { remove: true } : {})
-    });
+    }, str(r.key) !== '');
   }
   for (const s of shorthand) {
     if (!positions.some((x) => x.key === s.position)) { warnings.push(t('communitiesJson.read.peopleNoPosition', { unit: s.unit, position: s.position })); continue; }
@@ -325,7 +362,7 @@ export function readCommunity(value: unknown): { doc: CommunityDoc; warnings: st
       const ref = said.startsWith('@') ? said.slice(1) : null;
       const key = ref ?? slug(said);
       if (ref !== null && !persons.some((p) => p.key === ref)) { warnings.push(t('communitiesJson.read.peopleNoPerson', { unit: s.unit, name: said })); continue; }
-      add({ key, name: ref === null ? said.slice(0, 120) : persons.find((p) => p.key === ref)!.name, places: [{ unit: s.unit, position: s.position }] });
+      add({ key, name: ref === null ? said.slice(0, 120) : persons.find((p) => p.key === ref)!.name, places: [{ unit: s.unit, position: s.position }] }, ref !== null);
     }
   }
   for (const p of persons) if (p.pair !== undefined && !persons.some((o) => o.key === p.pair)) warnings.push(t('communitiesJson.read.personNoPair', { key: p.key, pair: p.pair }));

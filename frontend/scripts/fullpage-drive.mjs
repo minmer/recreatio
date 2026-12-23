@@ -268,8 +268,9 @@ try {
     await wait(1400);
     const open = { side: mobile ? 'none' : 'full', top: 'full', full: [width, height], inBody: true, inert: true, hidden: 'true', visibility: 'hidden' };
     check(`${name}: a way opened — the stage over the whole window, in the portal at <body>, the app inert and invisible`, await state(), open);
-    const rail = await ev(`(() => { const r = document.querySelector('.cg-stage-rail'); const b = r.getBoundingClientRect(); return JSON.stringify({ h: b.height <= 56, over: r.scrollWidth > r.clientWidth + 1, text: (() => { const c = r.cloneNode(true); c.querySelectorAll('.cg-sr').forEach((x) => x.remove()); return (c.textContent || '').trim(); })(), buttons: r.querySelectorAll('button').length }); })()`);
-    check(`${name}: the stage top is one slim row of signs (‹ ☰ ⛶? ×), no text, no overflow`, [rail.h, rail.over, rail.text, rail.buttons >= 3 && rail.buttons <= 4], [true, false, '', true]);
+    /* 2026-12-22 (order C.5.9) — the one header of the stage: ‹, the name (and where it lies), the ways' ☰, ⛶ — one slim row. */
+    const rail = await ev(`(() => { const r = document.querySelector('[data-stage-head]'); const b = r.getBoundingClientRect(); return JSON.stringify({ h: b.height <= 64, over: r.scrollWidth > r.clientWidth + 1, name: (r.querySelector('[data-stage-name]')?.textContent || '').trim().length > 0, buttons: r.querySelectorAll('button').length }); })()`);
+    check(`${name}: the stage top is the one header (‹, the name, ☰, ⛶) in one slim row, no overflow`, [rail.h, rail.over, rail.name, rail.buttons >= 3 && rail.buttons <= 4], [true, false, true, true]);
     check(`${name}: stage — nothing runs over the right edge`, await ev(OVERFLOW('.cg-stage')), { page: false, out: [] });
     check(`${name}: inside the stage the workspace has no own „‹ back to the page"`, await ev(`JSON.stringify(document.querySelectorAll('.cg-stage [data-wsp-back]').length)`), 0);
     /* 9 — Labore (L1–L9): erst die Einführung, dann die Karte; jeder Reiter oben ganz zu sehen, bis zum Ende zu rollen */
@@ -395,7 +396,7 @@ try {
     const framed = await ev(BAR);
     check(`${name}: the same workspace „Pełny ekran" — a column, the bar its own row at the bottom, covering nothing`, [framed.bottom === framed.H, framed.covered, framed.position], [true, [], 'static']);
     await shot('route-frame');
-    await page.evaluate(`document.querySelector('[data-fullframe-back]').click()`);
+    await page.evaluate(`document.querySelector('[data-stage-back]').click()`);
     await wait(500);
 
     /* 3 — FullFrame allein */
@@ -404,7 +405,7 @@ try {
     await page.evaluate(`document.querySelector('[data-fullframe-open]').click()`);
     await wait(700);
     check(`${name}: FullFrame (the player's/worksheet's own button) — the same`, await state(), open);
-    check(`${name}: FullFrame — the focus on its ‹`, await page.evaluate(`document.activeElement.hasAttribute('data-fullframe-back')`), true);
+    check(`${name}: FullFrame — the focus on its ‹`, await page.evaluate(`document.activeElement.hasAttribute('data-stage-back')`), true);
     await page.evaluate(`document.getElementById('openmodal').click()`);
     await wait(400);
     check(`${name}: a dialog opened inside lies above it`, await page.evaluate(`(() => { const m = document.getElementById('inmodal'); const r = m.getBoundingClientRect(); return m.contains(document.elementFromPoint(r.left + 5, r.top + 5)); })()`), true);
@@ -413,7 +414,7 @@ try {
     await page.evaluate(`document.getElementById('toast').click()`);
     await wait(400);
     check(`${name}: a toast from inside lies above it (and outside #root)`, await page.evaluate(`(() => { const m = document.querySelector('.ui-toast'); const r = m.getBoundingClientRect(); return [m.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)), document.getElementById('root').contains(m)]; })()`), [true, false]);
-    await page.evaluate(`document.querySelector('[data-fullframe-back]').click()`);
+    await page.evaluate(`document.querySelector('[data-stage-back]').click()`);
     await wait(500);
     check(`${name}: FullFrame ‹ — the app as before`, await state(), closed);
     await page.close();

@@ -1,0 +1,82 @@
+{
+  "ref": "sermon",
+  "name": { "en": "Sermon board", "de": "Predigttafel", "pl": "Tafla kazania" },
+  "version": "2026-12-23",
+  "about": {
+    "en": "The points of a sermon laid out around its core: groups as islands, the points on them, connections that say how one point stands to another (returns to, leads to, contrasts with, answers, illustrates). Calm cards with an icon per kind; far away only the icons and the groups, nearer the short words, near the whole point. Made for `scriptorium/sermons/board/boardScene.ts`, usable for any board of thoughts.",
+    "de": "Die Punkte einer Predigt um ihren Kern gelegt: Gruppen als Inseln, die Punkte darauf, Verbindungen, die sagen, wie ein Punkt zum anderen steht (kehrt zurück zu, führt zu, steht gegen, antwortet auf, veranschaulicht). Ruhige Karten mit einem Zeichen je Art; von weitem nur die Zeichen und die Gruppen, näher die kurzen Worte, ganz nah der ganze Punkt. Gemacht für `scriptorium/sermons/board/boardScene.ts`, brauchbar für jede Tafel von Gedanken.",
+    "pl": "Punkty kazania ułożone wokół jego rdzenia: grupy jako wyspy, punkty na nich, połączenia, które mówią, jak jeden punkt ma się do drugiego (wraca do, prowadzi do, przeciwstawia się, odpowiada na, ilustruje). Spokojne karty ze znakiem dla każdego rodzaju; z daleka tylko znaki i grupy, bliżej krótkie słowa, z bliska cały punkt. Zrobione dla `scriptorium/sermons/board/boardScene.ts`, przydatne dla każdej tablicy myśli."
+  },
+  "sources": [],
+  "kinds": [
+    {
+      "name": "core", "label": { "en": "Core", "de": "Kern", "pl": "Rdzeń" }, "box": [180, 60], "can": { "drag": true },
+      "look": { "shape": "core", "tone": "accent", "icon": "✦", "em": [17, 5.2], "words": 1.25 }
+    },
+    {
+      "name": "group", "label": { "en": "Group", "de": "Gruppe", "pl": "Grupa" }, "box": [120, 40], "can": { "drag": true },
+      "look": { "shape": "island", "tone": "plain", "icon": "", "em": [10, 3], "words": 1.15 }
+    },
+    {
+      "name": "thought", "label": { "en": "Point", "de": "Punkt", "pl": "Punkt" }, "box": [120, 40], "can": { "drag": true },
+      "look": { "shape": "card", "tone": "plain", "icon": "¶", "em": [12, 3.8] }
+    },
+    {
+      "name": "quote", "label": { "en": "Quotation", "de": "Zitat", "pl": "Cytat" }, "box": [120, 40], "can": { "drag": true },
+      "look": { "shape": "quote", "tone": "info", "icon": "❝", "em": [12, 3.8] }
+    },
+    {
+      "name": "example", "label": { "en": "Example", "de": "Beispiel", "pl": "Przykład" }, "box": [120, 40], "can": { "drag": true },
+      "look": { "shape": "card", "tone": "ok", "icon": "◆", "em": [12, 3.8] }
+    },
+    {
+      "name": "question", "label": { "en": "Question", "de": "Frage", "pl": "Pytanie" }, "box": [120, 40], "can": { "drag": true },
+      "look": { "shape": "pill", "tone": "warn", "icon": "?", "em": [12, 3.8] }
+    },
+    {
+      "name": "application", "label": { "en": "Application", "de": "Anwendung", "pl": "Zastosowanie" }, "box": [120, 40], "can": { "drag": true },
+      "look": { "shape": "card", "tone": "accent", "icon": "➜", "em": [12, 3.8] }
+    },
+    {
+      "name": "unsaid", "label": { "en": "Not said", "de": "Nicht gesagt", "pl": "Niewypowiedziane" }, "box": [120, 40], "can": { "drag": true },
+      "look": { "shape": "ghost", "tone": "muted", "icon": "…", "em": [12, 3.8] }
+    },
+    {
+      "name": "note", "label": { "en": "Note", "de": "Notiz", "pl": "Notatka" }, "box": [110, 40], "can": { "drag": true },
+      "look": { "shape": "note", "tone": "warn", "icon": "✎", "em": [11, 3.6], "appear": "middle" }
+    },
+    {
+      "name": "block", "label": { "en": "Block", "de": "Baustein", "pl": "Blok" }, "box": [120, 40], "can": { "drag": true },
+      "look": { "shape": "story", "tone": "muted", "icon": "▦", "em": [12, 3.8] }
+    },
+    {
+      "name": "picture", "label": { "en": "Picture", "de": "Bild", "pl": "Obraz" }, "box": [160, 100], "can": { "drag": true },
+      "picture": { "fit": "cover", "opacity": 1 },
+      "look": { "shape": "card", "tone": "plain", "icon": "", "em": [14, 9] }
+    },
+    {
+      "name": "returns", "label": { "en": "returns to", "de": "kehrt zurück zu", "pl": "wraca do" }, "link": { "sort": "arrow" },
+      "look": { "line": "dashed", "tone": "accent", "icon": "↺" }
+    },
+    {
+      "name": "leads", "label": { "en": "leads to", "de": "führt zu", "pl": "prowadzi do" }, "link": { "sort": "arrow" },
+      "look": { "line": "solid", "tone": "plain", "icon": "→" }
+    },
+    {
+      "name": "contrasts", "label": { "en": "contrasts with", "de": "steht gegen", "pl": "przeciwstawia się" }, "link": { "sort": "relation" },
+      "look": { "line": "dotted", "tone": "danger", "icon": "⇄" }
+    },
+    {
+      "name": "answers", "label": { "en": "answers", "de": "antwortet auf", "pl": "odpowiada na" }, "link": { "sort": "arrow" },
+      "look": { "line": "solid", "tone": "ok", "icon": "✓" }
+    },
+    {
+      "name": "illustrates", "label": { "en": "illustrates", "de": "veranschaulicht", "pl": "ilustruje" }, "link": { "sort": "arrow" },
+      "look": { "line": "dashed", "tone": "info", "icon": "◇" }
+    },
+    {
+      "name": "in", "label": { "en": "belongs to", "de": "gehört zu", "pl": "należy do" }, "link": { "sort": "relation" },
+      "look": { "hidden": true }
+    }
+  ]
+}

@@ -15,6 +15,7 @@ import type { Program } from '../liveRun';
 import { stateOf } from './draw';
 import { SceneScopes } from './SceneScope';
 import { compareDrawing } from './steps';
+import type { StepSpec } from './model';
 import { useFresh, type Listeners } from './tools';
 import { numberText } from './visual';
 
@@ -29,6 +30,8 @@ export interface ScenePanelProps {
   /** Own navigation (not in a presentation, which moves the steps itself). */
   readonly ownNav: boolean;
   readonly onStep: (i: number) => void;
+  /** 2026-12-23 — the steps shown, when not the scene's own (a way played: one step per station). */
+  readonly steps?: readonly StepSpec[];
   /** The card the learner holds (tapped in the tray, to put on a slot). */
   readonly card: string | null;
   readonly onCard: (id: string | null) => void;
@@ -61,7 +64,7 @@ function Spark({ points }: { readonly points: readonly { at: number; v: number }
   );
 }
 
-export function ScenePanel({ program, drawing, version, locked, step, ownNav, onStep, card, onCard, onKind, listeners, side }: ScenePanelProps) {
+export function ScenePanel({ program, drawing, version, locked, step, ownNav, onStep, steps: own, card, onCard, onKind, listeners, side }: ScenePanelProps) {
   const t = useT();
   useFresh(listeners);
   void version;
@@ -70,7 +73,7 @@ export function ScenePanel({ program, drawing, version, locked, step, ownNav, on
   const scene = world?.scene ?? null;
   if (world === null || scene === null) return null;
   const spec = scene.spec;
-  const steps = spec.steps;
+  const steps = own ?? spec.steps;
   const now = steps[step] ?? null;
   const word = (key: string) => t(`scene.${key}`);
 

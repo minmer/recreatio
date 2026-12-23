@@ -223,9 +223,20 @@ public static partial class Form
         /* 0098 — was jeder zu den Aufgaben gesagt hat, und an welchen Tagen er sie getan hat. */
         var taskState = rows.Count == 0 ? [] : await TasksOfAsync(connection, theseIds, Bind, ctx.RequestAborted);
 
+        /*
+         * A4 (2026-12-23) — welche Einsendungen ihrem Menschen Zugang geben, und
+         * ob dieser Mensch sie fortnehmen darf (admin am Bereich des Formulars).
+         * Nur dazu, damit der Browser Knoepfe nicht anbietet, die der Dienst
+         * ablehnt; entschieden wird beim Ausblenden und Loeschen.
+         */
+        var giving = rows.Count == 0 ? [] : await GivingAccessAsync(connection, theseIds, Bind, ctx.RequestAborted);
+        var leadsForm = await LeadsSheetAsync(connection, who.Value.AccountId, sheet,
+            fields.Select(f => f.AreaId).Distinct().ToList(), ctx.RequestAborted);
+
         await ctx.Response.WriteAsJsonAsync(new
         {
             partId = Ids.ToText(id),
+            leadsForm,
             registrations = rows.Select(r => new
             {
                 registrationId = Ids.ToText(r.Id),
@@ -243,6 +254,9 @@ public static partial class Form
                 submittedAt = r.At,
                 withdrawnAt = r.Gone,
                 hidden = r.Hidden,
+
+                /* A4 — eine Rolle des Formulars oder ein Kleinbereich hängt an ihr: fortnehmen nur mit `leadsForm`. */
+                givesAccess = giving.Contains(r.Id),
 
                 /* Der Mensch hat seine GANZE Einsendung durchgesehen und bestaetigt (0046). */
                 confirmedAt = r.Confirmed,
@@ -270,12 +284,19 @@ public static partial class Form
     /// jemanden, der um Loeschung bittet, genau falsch. Dafuer steht
     /// <see cref="RemoveAsync"/> daneben.
     /// </para>
+    ///
+    /// <para>
+    /// <b>A4 (2026-12-23):</b> Ausblenden beendet die Rollen, die der Mensch
+    /// ueber das Formular hat (<see cref="LiveMember"/>) — gibt die Einsendung
+    /// Zugang, blendet sie deshalb nur aus, wer den Bereich des Formulars
+    /// fuehrt. Zurueckholen nimmt niemandem etwas und bleibt beim Schreiben.
+    /// </para>
     /// </summary>
     private static async Task HideAsync(HttpContext ctx, Db db, Guid id, HideRequest body)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
-        if (!await MayTendAsync(ctx, db, connection, id)) return;
+        if (!await MayTendAsync(ctx, db, connection, id, takesAway: body.Hidden)) return;
 
         await using var cmd = new SqlCommand(
             "UPDATE app.registration SET is_hidden = @hidden WHERE id = @id;", connection);
@@ -308,30 +329,171 @@ public static partial class Form
     /// die Nachricht der Kanzlei und den gemeinsamen Kalender. Sein Portal
     /// zeigt danach kein „Twoje zgłoszenie" mehr — was zutrifft.
     /// </para>
+    ///
+    /// <para>
+    /// <b>A4 (2026-12-23):</b> gibt die Einsendung Zugang (eine Rolle des
+    /// Formulars, ein Kleinbereich), loescht sie nur, wer den Bereich des
+    /// Formulars fuehrt (<see cref="MayTendAsync"/>).
+    /// </para>
+    ///
+    /// <para>
+    /// <b>B2 (2026-12-23): DIE KLEINBEREICHE GEHEN MIT</b> (<see cref="RemoveEntryAsync"/>).
+    /// Vorher scheiterte das Loeschen an <c>area_instance</c> (kein Fremdschluessel mit Kaskade).
+    /// </para>
     /// </summary>
-    private static async Task RemoveAsync(HttpContext ctx, Db db, Guid id)
+    private static async Task RemoveAsync(HttpContext ctx, Db db, IConfiguration config, Guid id)
     {
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
-        if (!await MayTendAsync(ctx, db, connection, id)) return;
+        if (!await MayTendAsync(ctx, db, connection, id, takesAway: true)) return;
 
-        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        var left = new AreaPurge.Leftovers();
+        var outcome = await RemoveEntryAsync(connection, id, DateTimeOffset.UtcNow, left, ctx.RequestAborted);
+
+        if (outcome.Blocked is not null)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status409Conflict;
+            await ctx.Response.WriteAsJsonAsync(new { error = AreaInTheWay, code = "entryAreaBlocked", areas = outcome.Blocked });
+            return;
+        }
+
+        /* Die Dateien der Kleinbereiche erst nach dem Commit (wie beim Loeschen eines Bereichs). */
+        AreaPurge.DropFiles(config, left);
+
+        await ctx.Response.WriteAsJsonAsync(new
+        {
+            registrationId = Ids.ToText(id),
+            removed = true,
+            values = outcome.Values,
+            areas = outcome.Areas
+        });
+    }
+
+    /// <summary>Was gesagt wird, wenn ein Kleinbereich der Einsendung nicht mitgehen kann, ohne anderes zu treffen.</summary>
+    internal const string AreaInTheWay =
+        "Tego zgłoszenia nie można teraz usunąć: obszar tej osoby ma podobszary albo jest używany gdzie indziej. Najpierw je przenieś albo usuń.";
+
+    /// <summary>
+    /// Wie das Loeschen ausging: <c>Blocked</c> <c>null</c> heisst geloescht;
+    /// sonst je Kleinbereich, was im Weg steht (die Codes von <see cref="AreaDeletion"/>).
+    /// </summary>
+    internal sealed record RemoveOutcome(int Values, int Areas, List<object>? Blocked);
+
+    /// <summary>
+    /// B2 — EINE EINSENDUNG LOESCHEN, ihre Kleinbereiche zuerst, in EINER Transaktion.
+    ///
+    /// <para>
+    /// <b>Die Kleinbereiche</b> (<c>area_instance</c> der Einsendung und ihrer
+    /// Ergaenzungen) gehen durch dieselbe Reinigung wie ein geloeschter Bereich
+    /// (<see cref="AreaPurge.AreasAsync"/>, mit den virtuellen Bereichen der
+    /// Formulare darin und deren Kleinbereichen). Vorher fragt die Analyse des
+    /// Bereichsloeschens (<see cref="AreaDeletion.AnalyseAsync"/>) jeden von ihnen:
+    /// hat er Unterbereiche, steht er fuer Seiten gerade, versiegeln fremde
+    /// Formulare fuer ihn, wird seine Baza anderswo benutzt — dann geht nichts,
+    /// denn es traefe andere Bereiche. Dass er ein Kleinbereich ist, sperrt hier
+    /// nicht: genau darum geht er ja mit.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>Keine Rollen werden Grabsteine</b> (<c>#doomed</c> bleibt leer): die
+    /// Rollen eines Kleinbereichs sind die seiner Regel, und die leben weiter.
+    /// Dateien gibt der Rufer nach dem Commit frei (<paramref name="left"/>).
+    /// </para>
+    /// </summary>
+    internal static async Task<RemoveOutcome> RemoveEntryAsync(
+        SqlConnection connection, Guid id, DateTimeOffset now, AreaPurge.Leftovers left, CancellationToken ct)
+    {
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
 
         try
         {
+            var areas = 0;
+
+            if (await Schema.VirtualAreasAsync(connection, ct, tx))
+            {
+                var instances = new List<Guid>();
+                await using (var cmd = new SqlCommand("""
+                    SELECT DISTINCT ai.area_id FROM app.area_instance ai WITH (UPDLOCK, HOLDLOCK)
+                     WHERE ai.registration_id = @id
+                        OR ai.registration_id IN (SELECT id FROM app.registration WHERE base_id = @id);
+                    """, connection, tx))
+                {
+                    cmd.Parameters.AddWithValue("@id", id);
+                    await using var reader = await cmd.ExecuteReaderAsync(ct);
+                    while (await reader.ReadAsync(ct)) instances.Add(reader.GetGuid(0));
+                }
+
+                if (instances.Count > 0)
+                {
+                    await AreaPurge.PrepareAsync(connection, tx, ct);
+
+                    var dead = new HashSet<Guid>();
+                    var blocked = new List<object>();
+
+                    foreach (var area in instances)
+                    {
+                        var plan = await AreaDeletion.AnalyseAsync(connection, tx, area, now, ct);
+                        if (plan is null) continue;
+
+                        var reasons = plan.Blockers.Where(b => b.Code != "instance").ToList();
+                        if (reasons.Count > 0)
+                        {
+                            blocked.Add(new
+                            {
+                                areaId = Ids.ToText(area),
+                                name = plan.Name,
+                                blockers = reasons.Select(b => new { code = b.Code, detail = b.Detail })
+                            });
+                        }
+
+                        await using var cmd = new SqlCommand("SELECT id FROM #dead;", connection, tx);
+                        await using var reader = await cmd.ExecuteReaderAsync(ct);
+                        while (await reader.ReadAsync(ct)) dead.Add(reader.GetGuid(0));
+                    }
+
+                    if (blocked.Count > 0)
+                    {
+                        await tx.RollbackAsync(ct);
+                        return new RemoveOutcome(0, 0, blocked);
+                    }
+
+                    /* Alle zusammen in #dead; keine Rolle in #doomed (die Analyse hat dort gesammelt). */
+                    await using (var cmd = new SqlCommand("DELETE FROM #dead; DELETE FROM #doomed;", connection, tx))
+                    {
+                        await cmd.ExecuteNonQueryAsync(ct);
+                    }
+
+                    foreach (var chunk in dead.Chunk(500))
+                    {
+                        var names = string.Join(", ", chunk.Select((_, i) => $"(@d{i})"));
+                        await using var cmd = new SqlCommand($"INSERT INTO #dead (id) VALUES {names};", connection, tx);
+                        for (var i = 0; i < chunk.Length; i++) cmd.Parameters.AddWithValue($"@d{i}", chunk[i]);
+                        await cmd.ExecuteNonQueryAsync(ct);
+                    }
+
+                    await AreaPurge.AreasAsync(connection, tx, now, left, ct);
+                    areas = dead.Count;
+                }
+            }
+
             int values;
 
             /*
              * MIT IHREN ERWEITERUNGEN (0047): was der Koordinator oder der
              * Mensch zu dieser Einsendung ergänzt hat, gehört zu ihr und geht
-             * mit ihr — samt allem, was daran abgehakt war.
+             * mit ihr — samt allem, was daran abgehakt war (2026-12-23: auch
+             * das, was zu den Aufgaben einer Ergaenzung gesagt wurde — sonst
+             * hielt deren Fremdschluessel das Loeschen auf).
              */
             await using (var cmd = new SqlCommand("""
                 DELETE FROM app.step_mark WHERE registration_id = @id
                     OR registration_id IN (SELECT id FROM app.registration WHERE base_id = @id);
-                DELETE FROM app.task_answer WHERE registration_id = @id;
-                DELETE FROM app.task_day WHERE registration_id = @id;
-                DELETE FROM app.task_presence WHERE registration_id = @id;
+                DELETE FROM app.task_answer WHERE registration_id = @id
+                    OR registration_id IN (SELECT id FROM app.registration WHERE base_id = @id);
+                DELETE FROM app.task_day WHERE registration_id = @id
+                    OR registration_id IN (SELECT id FROM app.registration WHERE base_id = @id);
+                DELETE FROM app.task_presence WHERE registration_id = @id
+                    OR registration_id IN (SELECT id FROM app.registration WHERE base_id = @id);
                 DELETE FROM app.value_check
                  WHERE registration_id = @id
                     OR registration_id IN (SELECT id FROM app.registration WHERE base_id = @id);
@@ -342,7 +504,7 @@ public static partial class Form
                 """, connection, tx))
             {
                 cmd.Parameters.AddWithValue("@id", id);
-                values = (int)(await cmd.ExecuteScalarAsync(ctx.RequestAborted) ?? 0);
+                values = (int)(await cmd.ExecuteScalarAsync(ct) ?? 0);
             }
 
             await using (var cmd = new SqlCommand("""
@@ -351,21 +513,16 @@ public static partial class Form
                 """, connection, tx))
             {
                 cmd.Parameters.AddWithValue("@id", id);
-                await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
+                await cmd.ExecuteNonQueryAsync(ct);
             }
 
-            await tx.CommitAsync(ctx.RequestAborted);
-
-            await ctx.Response.WriteAsJsonAsync(new
-            {
-                registrationId = Ids.ToText(id),
-                removed = true,
-                values
-            });
+            await tx.CommitAsync(ct);
+            return new RemoveOutcome(values, areas, null);
         }
         catch
         {
-            await tx.RollbackAsync(ctx.RequestAborted);
+            /* Hat der Server sie schon zurueckgerollt (XACT_ABORT in der Reinigung), gibt es nichts mehr zu tun. */
+            if (tx.Connection is not null) await tx.RollbackAsync(ct);
             throw;
         }
     }

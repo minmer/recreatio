@@ -94,7 +94,7 @@ const pathKeyOf = (sub: string): string => (sub === 'file' ? 'package' : `${sub}
 const entriesOf = (doc: unknown): unknown[] => (Array.isArray(doc) ? doc : isObj(doc) && Array.isArray(doc.entries) ? doc.entries : []);
 
 const titleOf = (raw: Json, data: Json): string =>
-  str(data, 'title').trim() || str(data, 'name').trim() || str(data, 'place').trim() || (typeof raw.key === 'string' ? raw.key : '') || str(data, 'date');
+  str(data, 'title').trim() || str(data, 'name').trim() || str(data, 'place').trim() || str(data, 'date').trim() || (typeof raw.key === 'string' ? raw.key : '');
 
 /** The records of one entry's data that have media sub-fields with a path key. */
 function recordSlots(kind: string, data: Json, at: readonly (string | number)[], entry: number, title: string, out: FileSlot[]): void {

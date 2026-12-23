@@ -59,7 +59,10 @@ public static partial class Roles
         string? TokenSealed = null,
 
         /* 0073 — wo der Link aufgeht (der Weg hinter `#/`). */
-        string? Aim = null);
+        string? Aim = null,
+
+        /* §14.2 — „make-link", unterschrieben für die Linkrolle (Roles.Acts.cs). */
+        RoleActProof? Act = null);
 
     public sealed record AimRequest(string? Aim);
 
@@ -68,7 +71,7 @@ public static partial class Roles
     public sealed record RedeemRequest(
         string? Proof, string? HolderRoleId, EdgeProof? Edge, string? GrantSealedBlob, string? SignGrantSealedBlob);
 
-    public sealed record RevokeInviteRequest(bool DropMembers);
+    public sealed record RevokeInviteRequest(bool DropMembers, RoleActProof? Act = null);
 
     /// <summary>Was an einem Antrag auf einen Link nicht stimmt — oder <c>null</c>.</summary>
     public static string? CheckInvite(InviteRequest body)
@@ -105,15 +108,25 @@ public static partial class Roles
         var id = Guid.Parse(body.InvitationId!);
         var roleId = Guid.Parse(body.RoleId!);
 
-        await using var connection = await db.OpenAsync(ctx.RequestAborted);
-
-        /* Wie LedAsync — aber der Graph wird nur einmal geladen: unten braucht es seine Kanten noch einmal. */
-        var person = await PersonRoleAsync(connection, null, who.Value.AccountId, ctx.RequestAborted);
-        var (_, edges) = await GraphAsync(connection, null, ctx.RequestAborted);
-        var led = person is null ? [] : RoleGraph.Reachable(person.Value, Held(edges));
-        if (person is null || !led.Contains(roleId))
+        /* Wie LedAsync — aber in EINER Transaktion mit der Handlung (§14.2), und der Graph wird nur einmal geladen. */
+        await using var scope = await BeginActAsync(ctx, db);
+        if (scope is null) return;
+        var (connection, person, edges, led) = (scope.Connection, (Guid?)scope.Person, scope.Edges, scope.Reachable);
+        if (!led.Contains(roleId))
         {
+            await scope.Tx.RollbackAsync(ctx.RequestAborted);
             await Fail(ctx, StatusCodes.Status403Forbidden, "Link może dawać tylko rolę, którą prowadzisz.");
+            return;
+        }
+
+        /*
+         * §14.2 — EINEN LINK AUS EINER ROLLE MACHEN darf nur, wer die Linkrolle führt: beim ersten Link die Linkrolle
+         * selbst (sie ist eben im Browser entstanden), danach wer den Link anlegte oder eine der Rollen führt, die er
+         * gibt. Wer einen Link bloß einlöste, hält den Schlüssel der Linkrolle auch — und macht daraus keinen zweiten.
+         */
+        if (!await ActAsync(ctx, scope, body.Act, "make-link", roleId, ActSubject.Invite(id),
+                await SignersForAsync(scope, ctx.RequestAborted, roleId)))
+        {
             return;
         }
 
@@ -126,7 +139,7 @@ public static partial class Roles
                 (id, role_id, token_sha256, sealed_role_key, label, max_uses, used_count,
                  created_by_role_id, created_at, expires_at, edge_kind, capability, purpose, token_sealed, aim)
             VALUES (@id, @role, @token, @sealed, @label, @max, 0, @by, @now, @expires, N'holds', @cap, N'area-link', @tokenSealed, @aim);
-            """, connection);
+            """, connection, scope.Tx);
         insert.Parameters.Add("@aim", System.Data.SqlDbType.NVarChar, HeldLinks.MaxAim).Value =
             (object?)HeldLinks.NormaliseAim(body.Aim).Aim ?? DBNull.Value;
         var now = DateTimeOffset.UtcNow;
@@ -149,10 +162,12 @@ public static partial class Roles
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
+            await scope.Tx.RollbackAsync(ctx.RequestAborted);
             await Fail(ctx, StatusCodes.Status409Conflict, "Ten link już jest.");
             return;
         }
 
+        await scope.Tx.CommitAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { invitationId = Ids.ToText(id) });
     }
 
@@ -603,26 +618,35 @@ public static partial class Roles
         var who = await Auth.WhoAsync(ctx, db);
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
-        await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var led = await LedAsync(connection, who.Value.AccountId, ctx.RequestAborted);
+        await using var scope = await BeginActAsync(ctx, db);
+        if (scope is null) return;
+        var (connection, tx) = (scope.Connection, scope.Tx);
 
         Guid? role = null;
-        Guid by = Guid.Empty;
-        await using (var cmd = new SqlCommand("SELECT role_id, created_by_role_id FROM app.invitation WHERE id = @id AND purpose = N'area-link';", connection))
+        await using (var cmd = new SqlCommand("SELECT role_id FROM app.invitation WHERE id = @id AND purpose = N'area-link';", connection, tx))
         {
             cmd.Parameters.AddWithValue("@id", id);
-            await using var reader = await cmd.ExecuteReaderAsync(ctx.RequestAborted);
-            if (await reader.ReadAsync(ctx.RequestAborted)) { role = reader.GetGuid(0); by = reader.GetGuid(1); }
+            if (await cmd.ExecuteScalarAsync(ctx.RequestAborted) is Guid found) role = found;
         }
 
-        /* Zurückziehen darf, wer ihn angelegt hat — nicht, wer über ihn hereinkam (der führt die Linkrolle auch). */
-        if (role is null || !led.Contains(by))
+        if (role is null)
         {
+            await tx.RollbackAsync(ctx.RequestAborted);
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiego linku nie ma.");
             return;
         }
 
-        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        /*
+         * Zurückziehen darf, wer ihn angelegt hat — nicht, wer über ihn hereinkam (der führt die Linkrolle auch).
+         * §14.2: bewiesen durch die Unterschrift, nicht durch Erreichen; und auch, wer eine Rolle führt, die der Link
+         * gibt — er beendet einen Link, den jemand anderes aus SEINER Rolle machte.
+         */
+        if (!await ActAsync(ctx, scope, body.Act, "revoke-link", role.Value, ActSubject.RevokeInvite(id, body.DropMembers),
+                await SignersForAsync(scope, ctx.RequestAborted, role.Value)))
+        {
+            return;
+        }
+
         var now = DateTimeOffset.UtcNow;
         await using (var cmd = new SqlCommand("UPDATE app.invitation SET revoked_at = COALESCE(revoked_at, @now) WHERE id = @id;", connection, tx))
         {

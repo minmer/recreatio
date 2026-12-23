@@ -368,7 +368,7 @@ export function PlanEditor({ store, text, data, set, readOnly }: {
                 data-include={p.include === undefined ? undefined : p.include} data-picked={inPick ? '' : undefined}>
                 {selecting ? (
                   <label className="lib-point-no sb-pick">
-                    <input type="checkbox" checked={picked.includes(p.id)} onChange={() => togglePick(p.id)} aria-label={t('sermonBlocks.plan.pick', { no: numbers.get(p.id) ?? '' })} />
+                    <input type="checkbox" checked={inPick} disabled={inPick && !picked.includes(p.id)} onChange={() => togglePick(p.id)} aria-label={t('sermonBlocks.plan.pick', { no: numbers.get(p.id) ?? '' })} />
                     {numbers.get(p.id)}
                   </label>
                 ) : <span className="lib-point-no">{numbers.get(p.id)}</span>}

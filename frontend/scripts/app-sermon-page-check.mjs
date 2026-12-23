@@ -169,8 +169,8 @@ try {
   const preHtml = html(X.createElement(X.SermonPage, { sermon: SM.sermonOf(text, mine), room: preview, openFile: async () => null, ways, prefix: 'x-', view: 'plan', point: 'z6' }));
   ok(preHtml.includes(`data-sermon-stretch="${d1230.delivery.id}:260"`) && !preHtml.includes(`data-sermon-stretch="${d11.delivery.id}:260"`), 'public view: z6 plays only in 12.30');
   ok(!preHtml.includes('Pozłota z natury nie przenika metalu') && !preHtml.includes('data-sermon-proposal'), 'public view: no notes, no proposals');
-  const parts = [...html(X.createElement(X.SermonPage, { sermon: SM.sermonOf(text, mine), room: preview, openFile: async () => null, ways, prefix: 'x-', deliveryId: d11.delivery.id, view: 'transkrypt' })).matchAll(/data-sermon-part="([^"]+)"/g)].map((m) => m[1]);
-  eq(parts.slice(0, 2), ['transcript', 'konspekt'], 'public: the views stand right under the player (C56 order: transcript, then Konspekt)');
+  const pubParts = [...html(X.createElement(X.SermonPage, { sermon: SM.sermonOf(text, mine), room: preview, openFile: async () => null, ways, prefix: 'x-', deliveryId: d11.delivery.id, view: 'transkrypt' })).matchAll(/data-sermon-part="([^"]+)"/g)].map((m) => m[1]);
+  eq(pubParts.slice(0, 2), ['transcript', 'konspekt'], 'public: the views stand right under the player (C56 order: transcript, then Konspekt)');
 } finally {
   await rm(workspace, { recursive: true, force: true });
 }

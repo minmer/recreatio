@@ -12,7 +12,8 @@ namespace Api;
 ///                alle ohne Kaskade): Kalender, Termine, Dinge, Gespräche, Aufgaben, Bibliotheken mit Einträgen
 ///                und Antworten, Cogita-Sitzungen, Adressen, das Telefon, Formulare mit Einsendungen, Plätze,
 ///                Seiten nur dieser Bereiche (geleert), Zertifikate, Schlüssel, Epochen — zuletzt die Zeilen
-///                in app.area. Wer geradestand (0129), endet sichtbar, nichts davon wird gelöscht.
+///                in app.area. Wer geradestand (0129), endet sichtbar, nichts davon wird gelöscht. Der eigene
+///                Fortschritt eines Lernenden, der bleibt, zieht in seinen eigenen Bereich um (<see cref="KeptBatch"/>).
 ///   RolesAsync   was die Rollen in #doomed anderswo hinterlassen — sie werden Grabsteine (die Zeile bleibt,
 ///                widerrufen, ohne private Schlüssel und Namen), ihre Kanten, Zuteilungen, Zertifikate und Links
 ///                gehen, ihre Nachrichten werden geleert.
@@ -59,6 +60,30 @@ internal static class AreaPurge
 
     /// <summary>Der Text der beiden Schritte — Api.Tests prüft, dass jede Tabelle mit einem Fremdschlüssel auf einen Bereich darin vorkommt.</summary>
     internal static string Text => Areas + Roles;
+
+    /// <summary>
+    /// 2026-12-23 — P0.5 (B16, Entscheidung 4: „was jemand nur für sich behielt, bleibt seins") — EIN STAPEL, DER BLEIBT
+    /// (Bedingung über <c>b</c> = <c>app.learn_batch</c>; braucht <c>#dead</c>, <c>#doomed</c>, <c>#libs</c>). Ein Lernender,
+    /// der in einem sterbenden Bereich lernte (einer Klasse, einem Kurs), verliert seinen eigenen Fortschritt nicht: der
+    /// Stapel ist für ihn selbst versiegelt (<c>key_for_holder</c>, sein RSA- oder P-256-Schlüssel), unabhängig vom Bereich.
+    /// Er bleibt, wenn
+    /// <code>
+    ///   der Bereich stirbt, die Baza nicht           (stirbt die Baza, gibt es nichts mehr, worauf er sich bezieht)
+    ///   er eine Person hat, die bleibt               (ein Konto; nie eine Person eines gelöschten Kontos)
+    ///   oder einen Platz, der bleibt                 (ein Platz eines anderen Bereichs; die Plätze DES Bereichs gehen mit ihm —
+    ///                                                 ohne Platz öffnet niemand mehr den Schlüssel, auch der Mensch nicht)
+    ///   und kein Hinweis an die Autoren ist          (flags, counts gehören der Baza, nicht dem Lernenden)
+    /// </code>
+    /// Die Vorschau des Löschens zählt mit derselben Bedingung (<c>AreaDeletion</c>), was bleibt.
+    /// </summary>
+    internal const string KeptBatch = """
+        (b.area_id IN (SELECT id FROM #dead)
+         AND b.library_id NOT IN (SELECT id FROM #libs)
+         AND b.kind NOT IN (N'flags', N'counts')
+         AND ((b.holder_role_id IS NOT NULL AND b.holder_role_id NOT IN (SELECT id FROM #doomed))
+              OR (b.holder_access_id IS NOT NULL
+                  AND b.holder_access_id NOT IN (SELECT x.id FROM app.access x WHERE x.area_id IN (SELECT id FROM #dead)))))
+        """;
 
     /// <summary>Die Bereiche in <c>#dead</c> löschen, mit allem, was an ihnen hängt.</summary>
     internal static async Task AreasAsync(SqlConnection connection, SqlTransaction tx, DateTimeOffset now, Leftovers left, CancellationToken ct)
@@ -143,9 +168,10 @@ internal static class AreaPurge
     /// Die sterbenden Bereiche — in der Reihenfolge der Fremdschlüssel (alle ohne Kaskade). Gibt aus: die Anhänge der
     /// Gespräche, die Bibliotheken, die Bereiche mit Telefon-Dateien, die Bilder geleerter Seiten.
     /// </summary>
-    private const string Areas = """
+    private const string Areas = $"""
         SET XACT_ABORT ON;
 
+        CREATE TABLE #keep (id uniqueidentifier PRIMARY KEY, area_id uniqueidentifier NOT NULL);
         CREATE TABLE #cals (id uniqueidentifier PRIMARY KEY);
         CREATE TABLE #items (id uniqueidentifier PRIMARY KEY);
         CREATE TABLE #mods (id uniqueidentifier PRIMARY KEY);
@@ -311,6 +337,29 @@ internal static class AreaPurge
         DELETE FROM app.cogita_session_event WHERE session_id IN (SELECT id FROM app.cogita_session WHERE area_id IN (SELECT id FROM #dead));
         DELETE FROM app.cogita_session       WHERE area_id IN (SELECT id FROM #dead);
         UPDATE app.cogita_session SET library_id = NULL WHERE library_id IN (SELECT id FROM #libs);
+        -- 2026-12-23 — P0.5 (B16, Entscheidung 4): DER EIGENE FORTSCHRITT BLEIBT BEIM LERNENDEN ({nameof(KeptBatch)}).
+        -- Er zieht um, ohne neu versiegelt zu werden: in den eigenen Bereich der Person, sonst (noch keiner) in den Bereich
+        -- der Baza — wie der Browser ohne eigenen Bereich auch schickt (answersTo.ts) —, ein Platz in seinen Bereich. Nur der
+        -- Schlüssel für den sterbenden Bereich (key_for_area, area_epoch) geht: seine Przyjęcia und Epochen gibt es danach
+        -- nicht mehr, und niemand anderes soll den Stapel an seinem neuen Ort öffnen. Die eigene Liste fragt nur nach dem
+        -- Halter (Cogita.OwnBatchesCommand), sie findet ihn dort wie vorher.
+        INSERT INTO #keep (id, area_id)
+        SELECT z.id, z.dest FROM (
+            SELECT b.id, COALESCE(
+                       (SELECT TOP 1 p.id FROM app.area p
+                         WHERE b.holder_role_id IS NOT NULL AND p.personal_role_id = b.holder_role_id AND p.id NOT IN (SELECT id FROM #dead)),
+                       (SELECT x.area_id FROM app.access x
+                         WHERE x.id = b.holder_access_id AND x.area_id NOT IN (SELECT id FROM #dead)),
+                       (SELECT l.area_id FROM app.library l
+                         WHERE l.id = b.library_id AND l.area_id NOT IN (SELECT id FROM #dead))) AS dest
+              FROM app.learn_batch b
+             WHERE {KeptBatch}) z
+         WHERE z.dest IS NOT NULL;
+        UPDATE b SET b.area_id = k.area_id, b.key_for_area = NULL
+          FROM app.learn_batch b JOIN #keep k ON k.id = b.id;
+        IF COL_LENGTH('app.learn_batch', 'area_epoch') IS NOT NULL
+            EXEC sp_executesql N'UPDATE app.learn_batch SET area_epoch = NULL WHERE id IN (SELECT id FROM #keep);';
+        -- Was nicht bleibt: Stapel gelöschter Personen und der Plätze des Bereichs, Hinweise, alles zu einer sterbenden Baza.
         DELETE FROM app.learn_batch WHERE area_id IN (SELECT id FROM #dead) OR library_id IN (SELECT id FROM #libs);
         DELETE FROM app.learn_due   WHERE library_id IN (SELECT id FROM #libs);
         DELETE FROM app.library_entry_version WHERE entry_id IN (SELECT id FROM app.library_entry WHERE library_id IN (SELECT id FROM #libs));

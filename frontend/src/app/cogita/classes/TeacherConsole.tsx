@@ -37,7 +37,7 @@ import type { Card } from '../cardBasics';
 import { loadSessions, SESSION_KIND_LABEL, type SessionRow } from '../live';
 import { CLASS_SESSION_KINDS } from './classSessionModel';
 import { useAsync, useCtx } from '../ui';
-import { classAim, classWorldEmpty, qrNextTab, type ClassOf } from './classModel';
+import { bareGuestName, classAim, classWorldEmpty, qrNextTab, type ClassOf } from './classModel';
 import { classDeletion, classJoinLink, classOpening, closeJoining, createClass, deleteClass, moveClassUnderBase, myClasses, renewJoinLink, type ClassStage } from './classes';
 import { blockerLines } from '../../areas/areaDeletionText';
 import { FollowBar } from '../follow/FollowBar';
@@ -160,6 +160,8 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
   const { me, href, lib } = useCtx();
   const [count, setCount] = useState<number | null>(null);
   const [url, setUrl] = useState<string | null | undefined>(undefined);
+  /* 2026-12-23 — P0.5 (B6): der Code ist tot (abgelaufen oder zurückgenommen) — dann kein QR-Code, sondern „Nowy kod QR". */
+  const [dead, setDead] = useState<{ readonly state: 'expired' | 'revoked' | 'used'; readonly until: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(aim?.tab ?? 'students');
@@ -179,6 +181,7 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
     void classJoinLink(me, klass).then(async (link) => {
       if (!alive) return;
       setUrl(link?.url ?? null);
+      setDead(link === null || link.state === 'active' ? null : { state: link.state, until: link.row.expiresAt });
       const n = await studentsIn(klass, link?.row.redeemed.filter((r) => r.active).length ?? 0);
       if (alive) setCount(n);
     }, () => { if (alive) setUrl(null); });
@@ -191,25 +194,29 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
   };
   const renew = () => {
     if (me === null) return;
-    void ask({ title: t('cogitaClass.card.renewAsk'), body: t('cogitaClass.card.renewSays'), confirm: t('cogitaClass.card.renew') }).then((yes) => {
-      if (yes) act(async () => { const fresh = await renewJoinLink(me, klass); onShow(fresh); });
-    });
+    const make = () => act(async () => { const fresh = await renewJoinLink(me, klass); setDead(null); onShow(fresh); });
+    /* Ein toter Code hört nicht erst auf — nichts zu fragen. */
+    if (dead !== null) { make(); return; }
+    void ask({ title: t('cogitaClass.card.renewAsk'), body: t('cogitaClass.card.renewSays'), confirm: t('cogitaClass.card.renew') }).then((yes) => { if (yes) make(); });
   };
   const close = () => {
     void ask({ title: t('cogitaClass.card.closeAsk'), body: t('cogitaClass.card.closeSays'), confirm: t('cogitaClass.card.close'), danger: true }).then((yes) => { if (yes) act(() => closeJoining(klass)); });
   };
-  /* 2026-12-06 — die Klasse löschen (Zugang weg, nicht mehr in der Liste; die Antworten bleiben gespeichert). */
+  /* 2026-12-06 — die Klasse löschen (Zugang weg, nicht mehr in der Liste). */
   const remove = () => {
     /*
       2026-12-06 — erst fragen, wie gelöscht würde: der Dienst löscht den Bereich der Klasse ganz (die Bestätigung nennt die
       Antworten der Schüler darin); ein älterer Dienst kennt das nicht (404) — dann nur auseinandernehmen, und das steht da.
+      2026-12-23 — P0.5 (B16): ein Dienst, der den eigenen Fortschritt der Schüler mit Konto behält (Entscheidung 4), zählt ihn
+      als `keptAnswers`; dann sagt die Frage das. Ohne die Zahl (ein älterer Dienst) bleibt der Satz, dass sie mitgehen.
     */
     setFailed(null);
     void classDeletion(klass).then((how) => {
       if (how.kind === 'delete' && !how.plan.mayDelete) { setFailed(blockerLines(t, how.plan).join(' ')); return; }
-      const body = how.kind === 'delete'
-        ? t('cogitaClass.card.deleteSays', { count: count ?? 0, answers: how.plan.counts.answers ?? 0 })
-        : t('cogitaClass.card.deleteSaysOld', { count: count ?? 0 });
+      const kept = how.kind === 'delete' ? how.plan.counts.keptAnswers : undefined;
+      const body = how.kind !== 'delete' ? t('cogitaClass.card.deleteSaysOld', { count: count ?? 0 })
+        : typeof kept === 'number' ? t('cogitaClass.card.deleteSaysKeeps', { count: count ?? 0, kept, answers: how.plan.counts.answers ?? 0 })
+        : t('cogitaClass.card.deleteSays', { count: count ?? 0, answers: how.plan.counts.answers ?? 0 });
       void ask({ title: t('cogitaClass.card.deleteAsk', { name: klass.name }), body, confirm: t('cogitaClass.card.delete'), danger: true })
         .then((yes) => { if (yes) act(() => deleteClass(klass, lib.areaId, how)); });
     }, (err: unknown) => setFailed(err instanceof WorkspaceError ? err.message : t('cogitaClass.err.failed')));
@@ -237,11 +244,11 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
         <span className="cl-card-ic" aria-hidden="true"><Icon name="users" /></span>
         <span className="cl-card-text">
           <strong>{klass.name}</strong>
-          <span>{count === null ? t('cogitaClass.card.counting') : t('cogitaClass.card.students', { count })}{klass.joinInvitationId === null ? ` · ${t('cogitaClass.card.closed')}` : ''}</span>
+          <span>{count === null ? t('cogitaClass.card.counting') : t('cogitaClass.card.students', { count })}{klass.joinInvitationId === null ? ` · ${t('cogitaClass.card.closed')}` : dead !== null ? ` · ${t(`cogitaClass.card.deadTag.${dead.state}`)}` : ''}</span>
         </span>
         <MenuButton label={t('cogitaClass.card.more')} items={[
           { label: t('cogitaClass.card.renew'), icon: 'refresh', onSelect: renew },
-          klass.joinInvitationId !== null && { label: t('cogitaClass.card.close'), icon: 'lock', onSelect: close },
+          klass.joinInvitationId !== null && dead === null && { label: t('cogitaClass.card.close'), icon: 'lock', onSelect: close },
           { label: t('cogitaClass.card.asStudent'), icon: 'eye', onSelect: () => { window.location.hash = `/${classAim(klass.areaId, lib.libraryId)}`; } },
           { label: t('cogitaClass.card.area'), icon: 'area', onSelect: () => { window.location.hash = viewPath('areas', klass.areaId).slice(1); } },
           { label: t('cogitaClass.card.delete'), icon: 'trash', onSelect: remove, danger: true }
@@ -261,10 +268,13 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
         <button type="button" className={open ? 'wk-btn' : 'wk-btn wk-btn-line'} aria-expanded={open} onClick={() => onOpen(!open)} data-class-manage={klass.areaId}>
           <Icon name="settings" />{open ? t('cogitaClass.console.hide') : t('cogitaClass.console.manage')}
         </button>
-        {klass.joinInvitationId !== null && (
+        {klass.joinInvitationId !== null && dead === null && (
           <button type="button" className="wk-btn wk-btn-line" disabled={url === undefined || url === null || busy} onClick={() => { if (url) onShow(url); }} data-class-qr={klass.areaId}>
             <Icon name="grid" />{t('cogitaClass.card.showQr')}
           </button>
+        )}
+        {klass.joinInvitationId !== null && dead !== null && (
+          <button type="button" className="wk-btn" disabled={busy} onClick={renew} data-class-qr-renew={klass.areaId}><Icon name="refresh" />{t('cogitaClass.card.renew')}</button>
         )}
         {klass.joinInvitationId === null && <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={renew}>{t('cogitaClass.card.open')}</button>}
         {/* 2026-11-24 (Tryb prowadzony) — die Klasse sieht, was ich zeige, bis ich es beende (der QR-Code hier wird nicht gezeigt). */}
@@ -275,7 +285,8 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
         <a className="wk-btn wk-btn-line" href={href('klasy', klass.areaId, 'plan')} data-class-plan={klass.areaId}><Icon name="flow" />{t('cogitaLesson.plan.cardButton')}</a>
         {lib.docs('unit').length > 0 && <a className="wk-btn wk-btn-line" href={href('klasy', klass.areaId, 'jednostki')} data-class-units={klass.areaId}><Icon name="list" />{t('cogitaUnit.start.cardButton')}</a>}
       </div>
-      {url === null && klass.joinInvitationId !== null && <p className="cl-note">{t('cogitaClass.card.notYours')}</p>}
+      {dead !== null && klass.joinInvitationId !== null && <DeadCode dead={dead} />}
+      {url === null && dead === null && klass.joinInvitationId !== null && <p className="cl-note">{t('cogitaClass.card.notYours')}</p>}
       {failed !== null && <p className="wk-error">{failed}</p>}
       {open && (
         <div className="cl-console" data-class-console-of={klass.areaId}>
@@ -288,7 +299,7 @@ function ClassCard({ klass, open, onOpen, onShow, onChanged, slots, aim }: {
           </div>
           <div className="cl-tabbody" role="tabpanel" data-class-console-panel={tab}>
             {tab === 'students' && <ClassStudents klass={klass} onChanged={onChanged} />}
-            {tab === 'join' && <ClassJoin klass={klass} url={url} count={count} busy={busy} onShow={onShow} onRenew={renew} onClose={close} />}
+            {tab === 'join' && <ClassJoin klass={klass} url={url} dead={dead} count={count} busy={busy} onShow={onShow} onRenew={renew} onClose={close} />}
             {tab === 'world' && slots.world?.(klass)}
             {tab === 'explore' && slots.explore?.(klass)}
             {tab === 'lessons' && <ClassLessons klass={klass} />}
@@ -333,7 +344,8 @@ export function useStudents(klass: ClassOf, tick: number): { readonly list: read
         const names = new Map<string, string>();
         try { for (const [role, n] of await openNames(await areaKeys(me.ring, klass.areaId), klass.areaId, (await loadAreaNames(klass.areaId)).names)) names.set(role.toLowerCase(), n); } catch { /* ohne Namen */ }
         const out: Student[] = [
-          ...seats.map((s): Student => ({ key: `s:${s.seatId}`, kind: 'seat', name: s.recipientName ?? t('cogitaClass.roster.unnamed'), joined: s.createdAt, seat: s })),
+          /* 2026-12-23 — P0.5 (B14): ein alter Name trägt die Klasse in Klammern — die Liste IST die Klasse, gezeigt wird nur der Name. */
+          ...seats.map((s): Student => ({ key: `s:${s.seatId}`, kind: 'seat', name: s.recipientName == null ? t('cogitaClass.roster.unnamed') : bareGuestName(s.recipientName), joined: s.createdAt, seat: s })),
           ...[...redeemed].map(([roleId, at]): Student => ({ key: `r:${roleId}`, kind: 'account', name: names.get(roleId.toLowerCase()) ?? t('cogitaClass.roster.account', { id: roleId.slice(-4) }), joined: at }))
         ].sort((a, b) => a.name.localeCompare(b.name, 'pl'));
         if (alive) { setList(out); setFailed(null); }
@@ -455,18 +467,32 @@ function PersonalLink({ url, fresh, name, onClose }: { url: string; fresh: boole
 
 /* -- Dołączanie, Lekcje, Postępy -------------------------------------------------------------------------------------- */
 
-function ClassJoin({ klass, url, count, busy, onShow, onRenew, onClose }: {
-  klass: ClassOf; url: string | null | undefined; count: number | null; busy: boolean; onShow: (url: string) => void; onRenew: () => void; onClose: () => void;
+/** 2026-12-23 — P0.5 (B6): der Code dieser Klasse gilt nicht mehr — seit wann, und dass, wer drin ist, bleibt. */
+function DeadCode({ dead }: { dead: { readonly state: 'expired' | 'revoked' | 'used'; readonly until: string } }) {
+  const t = useT();
+  return (
+    <p className="wk-warn" role="status" data-class-code-dead={dead.state}>
+      {dead.state === 'expired'
+        ? t('cogitaClass.card.codeExpired', { date: fmtDate(new Date(dead.until), { dateStyle: 'medium' }, t.lang) })
+        : t('cogitaClass.card.codeRevoked')}
+    </p>
+  );
+}
+
+function ClassJoin({ klass, url, dead, count, busy, onShow, onRenew, onClose }: {
+  klass: ClassOf; url: string | null | undefined; dead: { readonly state: 'expired' | 'revoked' | 'used'; readonly until: string } | null;
+  count: number | null; busy: boolean; onShow: (url: string) => void; onRenew: () => void; onClose: () => void;
 }) {
   const t = useT();
   return (
     <div className="cl-join" data-class-join-tab="">
-      <p className="cl-note">{klass.joinInvitationId === null ? t('cogitaClass.console.joinClosed') : t('cogitaClass.console.joinOpen', { count: count ?? 0 })}</p>
+      {dead !== null && klass.joinInvitationId !== null ? <DeadCode dead={dead} />
+        : <p className="cl-note">{klass.joinInvitationId === null ? t('cogitaClass.console.joinClosed') : t('cogitaClass.console.joinOpen', { count: count ?? 0 })}</p>}
       {url !== null && url !== undefined && <div className="cl-own-qr"><QrCode value={url} size={180} marginSize={2} /></div>}
       <div className="wk-actions">
         {url !== null && url !== undefined && <button type="button" className="wk-btn" onClick={() => onShow(url)}><Icon name="fit" />{t('cogitaClass.card.showQr')}</button>}
         <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={onRenew}><Icon name="refresh" />{klass.joinInvitationId === null ? t('cogitaClass.card.open') : t('cogitaClass.card.renew')}</button>
-        {klass.joinInvitationId !== null && <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={onClose}><Icon name="lock" />{t('cogitaClass.card.close')}</button>}
+        {klass.joinInvitationId !== null && dead === null && <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={onClose}><Icon name="lock" />{t('cogitaClass.card.close')}</button>}
       </div>
     </div>
   );

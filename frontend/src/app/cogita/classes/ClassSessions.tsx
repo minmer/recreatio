@@ -44,6 +44,7 @@ import {
 import { usePageBase } from '../pageBase';
 import type { CogitaLibrary } from '../store';
 import { myClasses } from './classes';
+import { bareGuestName } from './classModel';
 import { markClassMember } from './classMember';
 import './classes.css';
 import { AUTO_OPEN_KINDS, classSessionsOf, type ClassSessionShow } from './classSessionModel';
@@ -118,7 +119,8 @@ function useTaker(who: Who | null, aim: string | null): Taker | null {
   const seat = person?.chosen?.kind === 'seat' ? person.chosen.seat : null;
   const kept = seat === null && who === null && aim !== null ? seatsExactly(aim)[0] ?? null : null;
   const asSeat = seat !== null || kept !== null;
-  const seatName = person?.chosen?.name ?? '';
+  /* 2026-12-23 — P0.5 (B14): in der Sitzung der Klasse nur der Name — ein alter Name trug die Klasse in Klammern. */
+  const seatName = bareGuestName(person?.chosen?.name ?? '');
   const [pass, setPass] = useState<SeatPass | null>(null);
   useEffect(() => {
     let alive = true;

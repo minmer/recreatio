@@ -192,7 +192,7 @@ export function AccessLinks({ ring, self, areas, focusAreaId, busy, onAct }: {
                   await look();
                 })}
                 onRevoke={(drop) => onAct(drop ? t('links.busy.revokeAll') : t('links.busy.revoke'), async () => {
-                  await revokeLink(row.invitationId, drop);
+                  await revokeLink(row.invitationId, drop, ring, row.roleId);
                   await look();
                 })} />
             ))}
@@ -205,7 +205,7 @@ export function AccessLinks({ ring, self, areas, focusAreaId, busy, onAct }: {
           <ul className="wk-link-list">
             {closed.map((row) => (
               <LinkItem key={row.invitationId} row={row} ring={ring} busy={busy}
-                onRevoke={(drop) => onAct(t('links.busy.takeAccess'), async () => { await revokeLink(row.invitationId, drop); await look(); })} />
+                onRevoke={(drop) => onAct(t('links.busy.takeAccess'), async () => { await revokeLink(row.invitationId, drop, ring, row.roleId); await look(); })} />
             ))}
           </ul>
         </details>

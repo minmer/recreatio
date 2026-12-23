@@ -53,18 +53,25 @@ export interface ArchiveItem {
   readonly audience: readonly string[];
   /** The structures it stands in. */
   readonly structures: readonly string[];
+  /** Preached (a sermon, a conference …) — not an article, meditation, devotion, catechesis, interview or booklet day. */
+  readonly preached: boolean;
 }
+
+/** The kinds of the rest of an archive: a text with only these kinds is not counted as a sermon. */
+export const WRITTEN_KINDS: ReadonlySet<string> = new Set(['article', 'devotion', 'meditation', 'catechesis', 'interview', 'booklet']);
+const preachedKinds = (kinds: readonly string[]): boolean => kinds.length === 0 || kinds.some((k) => !WRITTEN_KINDS.has(k));
 
 export function archiveItems(sermons: readonly Sermon[], texts: readonly LibEntry[], look: SermonLook): ArchiveItem[] {
   const seen = new Set(sermons.map((s) => s.id));
   const out: ArchiveItem[] = sermons.map((s) => ({
-    id: s.id, entry: s.text, sermon: s, title: s.title, date: s.date, kinds: s.kinds, topics: s.topics, audience: s.audience, structures: s.places.map((p) => p.model.project.id)
+    id: s.id, entry: s.text, sermon: s, title: s.title, date: s.date, kinds: s.kinds, topics: s.topics, audience: s.audience, structures: s.places.map((p) => p.model.project.id),
+    preached: preachedKinds(s.kinds)
   }));
   for (const e of texts) {
     if (seen.has(e.id) || isBlock(e)) continue;
     out.push({
       id: e.id, entry: e, sermon: null, title: str(e.data, 'title').trim(), date: str(e.data, 'date').slice(0, 10), kinds: tagsOf(e.data, 'kinds'),
-      topics: tagsOf(e.data, 'topics'), audience: tagsOf(e.data, 'audience'), structures: placesOf(e.id, look).map((p) => p.model.project.id)
+      topics: tagsOf(e.data, 'topics'), audience: tagsOf(e.data, 'audience'), structures: placesOf(e.id, look).map((p) => p.model.project.id), preached: false
     });
   }
   return out.sort((a, b) => (b.date || '0').localeCompare(a.date || '0') || a.title.localeCompare(b.title));
@@ -91,7 +98,7 @@ export interface HomeCounts {
 const recorded = (s: Sermon): boolean => s.deliveries.some(hasRecording);
 
 export function homeCounts(items: readonly ArchiveItem[], structures: readonly WorkModel[], states: States, blocks: number): HomeCounts {
-  const sermons = items.flatMap((i) => (i.sermon === null ? [] : [i.sermon]));
+  const sermons = items.flatMap((i) => (i.sermon === null || !i.preached ? [] : [i.sermon]));
   return {
     sermons: sermons.length, deliveries: sermons.reduce((n, s) => n + s.deliveries.length, 0), structures: structures.length,
     unrecorded: sermons.filter((s) => !recorded(s)).length, toCheck: sermons.filter((s) => statusOf(s, states) === 'check').length,
@@ -102,12 +109,12 @@ export function homeCounts(items: readonly ArchiveItem[], structures: readonly W
 /** The items a count stands for. */
 export function itemsFor(filter: CountFilter, items: readonly ArchiveItem[], states: States): ArchiveItem[] {
   switch (filter) {
-    case 'kazania': return items.filter((i) => i.sermon !== null);
-    case 'wygloszenia': return items.filter((i) => (i.sermon?.deliveries.length ?? 0) > 0);
-    case 'bez-nagrania': return items.filter((i) => i.sermon !== null && !recorded(i.sermon));
-    case 'do-sprawdzenia': return items.filter((i) => i.sermon !== null && statusOf(i.sermon, states) === 'check');
-    case 'publiczne': return items.filter((i) => i.sermon !== null && statusOf(i.sermon, states) === 'public');
-    case 'teksty': return items.filter((i) => i.sermon === null);
+    case 'kazania': return items.filter((i) => i.sermon !== null && i.preached);
+    case 'wygloszenia': return items.filter((i) => i.preached && (i.sermon?.deliveries.length ?? 0) > 0);
+    case 'bez-nagrania': return items.filter((i) => i.sermon !== null && i.preached && !recorded(i.sermon));
+    case 'do-sprawdzenia': return items.filter((i) => i.sermon !== null && i.preached && statusOf(i.sermon, states) === 'check');
+    case 'publiczne': return items.filter((i) => i.sermon !== null && i.preached && statusOf(i.sermon, states) === 'public');
+    case 'teksty': return items.filter((i) => !i.preached);
   }
 }
 
@@ -221,6 +228,8 @@ export function structureGrid(model: WorkModel, tree: readonly TreeRow[]): Struc
   const extras = tree.filter((r) => r.extra);
   const rows: GridRow[] = days.map((day) => {
     if (!split) return { day, cells: [{ row: day.children.length === 0 ? day : day.children.find((c) => c.textId !== null) ?? day, audience: '' }], beside: [] };
+    /* A day without its audiences yet (a free day): one free place beside the columns. */
+    if (day.children.length === 0) return { day, cells: [], beside: [day] };
     const cells = columns.map((c) => ({ row: day.children.find((x) => x.variant === c.key) ?? null, audience: c.key }));
     return { day, cells, beside: day.children.filter((x) => x.variant === '' || !columns.some((c) => c.key === x.variant)) };
   });
@@ -247,7 +256,7 @@ export function byYearMonth(items: readonly ArchiveItem[]): YearGroup[] {
 }
 
 /** Sermons in no structure. */
-export const singles = (items: readonly ArchiveItem[]): ArchiveItem[] => items.filter((i) => i.sermon !== null && i.structures.length === 0);
+export const singles = (items: readonly ArchiveItem[]): ArchiveItem[] => items.filter((i) => i.preached && i.structures.length === 0);
 
 /* -- Calendar ----------------------------------------------------------------------------------------------------------------- */
 
@@ -369,9 +378,9 @@ export function drogaOf(stations: readonly Station[], items: readonly ArchiveIte
     const own = (i: ArchiveItem): boolean => { const w = placeOfItem(i, stations); return w.derived || w.place === '' || station === null || sameWord(w.place, station.place); };
     return {
       station, structures: (structuresAt.get(station) ?? []).sort((a, b) => firstOf(a).localeCompare(firstOf(b))),
-      sermons: byYearMonth(mine.filter((i) => i.sermon !== null && i.structures.length === 0 && own(i))),
-      texts: mine.filter((i) => i.sermon === null && i.structures.length === 0),
-      guest: mine.filter((i) => i.sermon !== null && i.structures.length === 0 && !own(i))
+      sermons: byYearMonth(mine.filter((i) => i.preached && i.structures.length === 0 && own(i))),
+      texts: mine.filter((i) => !i.preached && i.structures.length === 0),
+      guest: mine.filter((i) => i.preached && i.structures.length === 0 && !own(i))
     };
   });
   return parts.filter((p) => p.station !== null || p.structures.length + p.sermons.length + p.texts.length + p.guest.length > 0);

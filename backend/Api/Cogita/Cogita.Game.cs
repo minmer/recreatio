@@ -472,6 +472,7 @@ public sealed class CogitaClock(Db db, IHubContext<CogitaHub> hub, ILogger<Cogit
         {
             try
             {
+                await LinkEndsAsync(stoppingToken);
                 await TickAsync(stoppingToken);
                 if (round++ % 12 == 0) await ExpireAsync(stoppingToken);
             }
@@ -539,12 +540,29 @@ public sealed class CogitaClock(Db db, IHubContext<CogitaHub> hub, ILogger<Cogit
         }
     }
 
+    /// <summary>
+    /// 2026-12-23 (§14.6) — jede Runde: wer allein mit dem Link im Hub ist, geht, sobald der Link um ist. Ohne solche Verbindungen
+    /// fragt der Takt die Datenbank gar nicht; ein Fehler hier hält die Spiele nicht auf.
+    /// </summary>
+    private async Task LinkEndsAsync(CancellationToken ct)
+    {
+        if (!Cogita.HasLinkConnections) return;
+        try
+        {
+            await using var connection = await db.OpenAsync(ct);
+            await Cogita.SweepLinkConnectionsAsync(connection, hub, ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException) { log.LogDebug(e, "Cogita link sweep failed."); }
+    }
+
     /// <summary>Sitzungen ohne festen Takt enden zu ihrer Frist; ein Spiel nimmt dabei Positionen und Stand mit.</summary>
     private async Task ExpireAsync(CancellationToken ct)
     {
         await using var connection = await db.OpenAsync(ct);
         /* 0147 — vorübergehende Sitzungen enden nicht, sie gehen. */
         await Cogita.SweepTemporaryAsync(connection, ct);
+        /* 2026-12-23 (§14.6) — Links ohne Ende (vom Dienst davor, oder sie liefen beim Ausrollen) bekommen eines: jetzt + 2 h. */
+        await Cogita.GiveLinksAnEndAsync(connection, DateTimeOffset.UtcNow, ct);
         await using var cmd = new SqlCommand("""
             DECLARE @ended TABLE (id uniqueidentifier);
             UPDATE app.cogita_session SET state = N'finished', closed_at = COALESCE(closed_at, SYSDATETIMEOFFSET()), updated_at = SYSDATETIMEOFFSET()

@@ -100,6 +100,7 @@ public static partial class Chat
         await using var c = await db.OpenAsync(ctx.RequestAborted);
         var actor = await ActorAsync(ctx, db, c, id);
         if (actor is null) return;
+        /* 2026-12-23 — Phase 0 (§14.3 A8): die Zasady nehmen Menschen das Schreiben — nur wer den Bereich führt (admin, nicht mehr certify). */
         if (!actor.Moderates) { await Fail(ctx, 403, "Tylko prowadzący zmienia zasady rozmowy."); return; }
         if (body.PostingPolicy is not ("members" or "writers")) { await Fail(ctx, 400, "Nieznana zasada."); return; }
         /* 0080 — in der Rozmowa des Bereichs schreiben alle, im Kanał die Schreibenden: das sagt die Art, nicht eine Zasada. */

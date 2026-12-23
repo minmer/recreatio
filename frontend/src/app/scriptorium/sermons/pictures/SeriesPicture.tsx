@@ -144,7 +144,7 @@ export function SeriesPicture({ at, size, openFile, onSet, title, upload, owner,
 
   const showCaption = size !== 'thumb' && pic !== null && (pic.caption !== '' || pic.credit !== '');
   return (
-    <figure className={cls('sp-pic', className)} data-size={size} data-author={author || undefined} data-drop={drag || undefined} style={vars} {...drop}>
+    <figure className={cls('sp-pic', className)} data-size={size} data-author={author || undefined} data-drop={drag || undefined} data-empty={pic === null || undefined} style={vars} {...drop}>
       {author && pic !== null && pic.file !== null && url !== null && url !== 'failed' ? (
         <div
           className="sp-frame" role="button" tabIndex={0} data-focus-set=""

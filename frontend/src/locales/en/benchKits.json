@@ -45,7 +45,6 @@
     "circle": "the kits name each other in a circle ({name}).",
     "tooDeep": "kits extend each other too deeply ({name}).",
     "unknownKit": "the kit {name} is not in this world (bring it in, or take the original with \"take\").",
-    "unknownKind": "unknown kind of kit \"{name}\".",
     "layoutKey": "\"{name}\" is about rows, places or screen sizes; a kit never says that (left out).",
     "toolNoId": "a tool without \"id\" ({name}).",
     "askNoName": "a choice without \"name\" ({name}).",

@@ -42,6 +42,8 @@ import { heldLinks, linkGeneration, linkHref, nameLink } from './linkKeep';
 import { newId } from '../core/ids';
 import type { Ring, SealedRole } from '../core/keys';
 import { addHolder, createRoleWithKeys, signEdge } from '../roles/roles';
+import { actSigner, actSubject, signAct } from '../roles/roleAct';
+import { ringHere } from '../core/ringOf';
 import { call, WorkspaceError } from '../core/session';
 import type { Controller } from '../forms/intake';
 import { t, texts, tIn, type Lang } from '../core/i18n';
@@ -168,11 +170,23 @@ export const loadLinks = (): Promise<{ invites: readonly LinkRow[] }> => call('/
 
 export const showLink = (lookup: string): Promise<LinkInfo> => call(`/invite/${encodeURIComponent(lookup)}`);
 
-export const revokeLink = (invitationId: string, dropMembers: boolean): Promise<{ revoked: boolean; dropped: boolean }> =>
-  call(`/workspace/invite/${encodeURIComponent(invitationId)}/revoke`, {
+/**
+ * Einen Link zurückziehen — §14.2: unterschrieben von dem, der ihn anlegte, oder von dem, der eine Rolle führt, die
+ * er gibt. `ring` und `roleId` (die Linkrolle) dürfen fehlen: dann der Bund dieses Tabs und die eigene Liste der Links.
+ */
+export async function revokeLink(
+  invitationId: string, dropMembers: boolean, ring: Ring | null = ringHere(), roleId?: string
+): Promise<{ revoked: boolean; dropped: boolean }> {
+  if (ring === null) throw new WorkspaceError(t('roles.act.noAccount'));
+  const linkRole = roleId ?? (await loadLinks()).invites.find((row) => row.invitationId === invitationId)?.roleId;
+  if (linkRole === undefined) throw new WorkspaceError(t('roles.act.notLeader'));
+
+  const act = await signAct(ring, 'revoke-link', linkRole, actSubject.revokeInvite(invitationId, dropMembers));
+  return call(`/workspace/invite/${encodeURIComponent(invitationId)}/revoke`, {
     method: 'POST',
-    body: JSON.stringify({ dropMembers })
+    body: JSON.stringify({ dropMembers, act })
   });
+}
 
 /**
  * Wer in einem Bereich hineinlassen darf — eine meiner Rollen mit `admin`
@@ -231,6 +245,8 @@ export async function createLink(
   }
   for (const { roleId, lead } of roles) {
     if (!ring.has(roleId)) throw new WorkspaceError(t('links.error.notYourRole'));
+    /* §14.2 — einen Link aus einer Rolle macht nur, wer sie FÜHRT; wer bloß dazugehört, lädt niemanden weiter ein. */
+    if (actSigner(ring, roleId) === null) throw new WorkspaceError(t('links.error.notLeaderOf'));
     if (lead && !ring.maySign(roleId)) throw new WorkspaceError(t('links.error.notLeader'));
   }
 
@@ -245,8 +261,8 @@ export async function createLink(
   }
 
   /* 0091 — die Linkrolle HÄLT die gewählten Rollen: unterschrieben in ihrem Namen, mit dem eben entstandenen Schlüssel. */
+  const withLink = ring.withRole(role.role, role.roleKey, role.signKey);
   if (roles.length > 0) {
-    const withLink = ring.withRole(role.role, role.roleKey, role.signKey);
     for (const { roleId, lead } of roles) {
       progress(t('links.progress.role'));
       await addHolder(withLink, roleId, role.role, 'holds', lead);
@@ -265,6 +281,9 @@ export async function createLink(
 
   const tokenSealed = await seal(role.roleKey, tokenAad(invitationId), new TextEncoder().encode(token));
 
+  /* §14.2 — „make-link", unterschrieben mit dem Schlüssel der eben entstandenen Linkrolle (und der eigenen Wurzel). */
+  const act = await signAct(withLink, 'make-link', role.id, actSubject.invite(invitationId));
+
   await call('/workspace/invites', {
     method: 'POST',
     body: JSON.stringify({
@@ -277,7 +296,8 @@ export async function createLink(
       maxUses: what.once ? 1 : what.maxUses ?? null,
       expiresDays: what.expiresDays,
       capability: strongest,
-      aim: what.aim ?? null
+      aim: what.aim ?? null,
+      act
     })
   });
 

@@ -69,9 +69,25 @@ public static partial class Chat
             reader.IsDBNull(8) ? null : reader.GetGuid(8));
     }
 
-    /// <summary>Wer in einer Rozmowa (nicht zu zweit) moderiert — admin oder certify im Bereich.</summary>
+    /// <summary>
+    /// Wer in einer Rozmowa (nicht zu zweit) moderiert: wer ihren Bereich FÜHRT (admin). Moderieren heisst hier: die
+    /// Zasady ändern (<c>PolicyAsync</c>), Nachrichten anderer löschen und zurückholen, die Fassungen einer gelöschten
+    /// sehen, anheften, Tematy ordnen — und eine Rozmowa löschen (Chat.Remove.cs fragt dasselbe).
+    ///
+    /// <para>
+    /// <b>2026-12-23 — Phase 0 (PEOPLE-AND-GROUPS.md §14.3 A8):</b> vorher genügte auch <c>certify</c>. Wer nur
+    /// aufnehmen darf, lässt Menschen herein; die Worte anderer zu nehmen oder die Zasady zu ändern nimmt ihnen etwas,
+    /// und das tut nur, wer führt (§14.1). Die eigene Nachricht löscht und holt jeder Verfasser weiter selbst zurück.
+    /// </para>
+    /// </summary>
+    internal static readonly string[] Moderators = ["admin"];
+
     private static async Task<bool> ModeratesAsync(SqlConnection connection, ChatRow chat, List<Guid> mine, CancellationToken ct) =>
-        chat.Kind != "direct" && (await HoldingAsync(connection, mine, chat.AreaId, ["admin", "certify"], ct)).Count > 0;
+        chat.Kind != "direct" && (await HoldingAsync(connection, mine, chat.AreaId, Moderators, ct)).Count > 0;
+
+    /// <summary>Dieselbe Frage über die Kennung der Rozmowa — für die Prüfungen (Api.Tests RightsChecks). Keine Rozmowa: nein.</summary>
+    internal static async Task<bool> ModeratesAsync(SqlConnection connection, Guid chatId, List<Guid> mine, CancellationToken ct) =>
+        await ChatOfAsync(connection, chatId, ct) is { } chat && await ModeratesAsync(connection, chat, mine, ct);
 
     /* ======================================================================
        BEARBEITEN

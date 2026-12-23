@@ -29,7 +29,7 @@
 .sp-frame > img { object-fit: cover; object-position: var(--sp-pos, 50% 50%); }
 
 /* Wide on a desktop, narrower (taller) on a phone — the same focal point stays in view. */
-.sp-pic[data-size="header"] .sp-frame { aspect-ratio: 16 / 5; max-height: 18rem; }
+.sp-pic[data-size="header"] .sp-frame { width: 100%; aspect-ratio: 16 / 5; max-height: 18rem; }
 .sp-pic[data-size="card"] .sp-frame { aspect-ratio: 16 / 10; border-radius: var(--wk-radius-sm); }
 .sp-pic[data-size="thumb"] { display: inline-grid; gap: 0; }
 .sp-pic[data-size="thumb"] .sp-frame { width: 3rem; height: 3rem; border-radius: var(--wk-radius-sm); }
@@ -54,6 +54,8 @@
 .sp-frame > .sp-empty { display: flex; }
 .sp-empty { border: 2px dashed var(--wk-line); border-radius: inherit; min-height: 7rem; }
 .sp-pic[data-size="thumb"] .sp-wait { padding: 0; }
+/* No picture yet (the author's drop zone): as high as its words, not as a picture. */
+.sp-pic[data-empty] .sp-frame { aspect-ratio: auto; }
 
 /* The author: one click sets the focal point; the marker shows where it is. */
 .sp-frame[data-focus-set] { cursor: crosshair; }

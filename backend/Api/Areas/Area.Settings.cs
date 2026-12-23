@@ -229,8 +229,153 @@ public static partial class Area
 
     public sealed record DropRequest(string RoleId);
 
+    /// <summary>2026-12-23 — Phase 0 (§14.3 A2): was beim Hinausnehmen herauskommt.</summary>
+    internal enum DropOutcome { Dropped, NotAllowed, LastAdmin }
+
+    /// <summary>
+    /// 2026-12-23 — Phase 0 (PEOPLE-AND-GROUPS.md §14.1, §14.3 A2): DARF DIESER RUFER DIESE ROLLE HINAUSNEHMEN?
+    ///
+    /// <code>
+    ///   eine andere Rolle      nur wer den Bereich FÜHRT (admin). certify lässt hinein, nicht hinaus —
+    ///                          auch nicht einen, der führt
+    ///   die eigene Person      immer (<see cref="IsOwnRole"/>): hinausgehen darf jeder selbst
+    ///   der letzte Führende    nie, auch nicht er selbst: ohne admin bliebe niemand, der hineinlässt,
+    ///                          umbenennt, die Rechte ordnet oder den Bereich löscht
+    /// </code>
+    ///
+    /// <para>
+    /// Zuerst das Dürfen, dann der letzte Führende: wer gar nicht darf, erfährt auch nicht, wer hier führt.
+    /// <paramref name="otherAdmins"/> zählt die ANDEREN lebenden Rollen mit einem lebenden <c>admin</c> hier.
+    /// </para>
+    /// </summary>
+    internal static DropOutcome MayDrop(bool callerAdmin, bool own, bool targetAdmin, int otherAdmins)
+    {
+        if (!own && !callerAdmin) return DropOutcome.NotAllowed;
+        if (targetAdmin && otherAdmins <= 0) return DropOutcome.LastAdmin;
+        return DropOutcome.Dropped;
+    }
+
+    /// <summary>
+    /// 2026-12-23 — DIE EIGENE ROLLE, genau: eine PERSON (<c>kind = 'person'</c>), die das Konto des Rufers SELBST
+    /// hält — Tiefe 1 in <see cref="Workspace.RolesOfAsync"/>, eine Kante <c>holds</c> unmittelbar von seiner Wurzel
+    /// (im Browser: <c>personsOf(graph)</c>).
+    ///
+    /// <para>
+    /// <b>Nicht die eigene:</b> eine Gruppe oder ein Amt, das er nur mitträgt — auch wenn er es als einziger hält. Es
+    /// steht für eine Aufgabe, nicht für ihn: wer es aus dem Bereich nimmt, nimmt es jedem, der es trägt oder später
+    /// trägt, und das ist eine Handlung an der Rolle (§14.2), kein Hinausgehen. Ebensowenig eine Person unter einer
+    /// solchen Rolle (Tiefe ≥ 2, etwa ein Mitglied unter „Wspólnota"), die Rolle eines Links und das Konto selbst
+    /// (es hält nie ein Zertifikat, 0040). Wer aus so einer Rolle gehen will, verlässt die ROLLE, nicht den Bereich.
+    /// </para>
+    /// </summary>
+    internal static bool IsOwnRole(IEnumerable<Workspace.RoleRow> mine, Guid roleId) =>
+        mine.Any(r => r.Id == roleId && r.Depth == 1 && r.Kind == "person");
+
+    /// <summary>
+    /// Der Kern von <see cref="DropAsync"/>, ohne HTTP — auch für die Prüfungen (Api.Tests RightsChecks).
+    /// <c>Own</c>: die Rolle war die eigene Person (für die Antwort an den letzten Führenden).
+    /// </summary>
+    internal static async Task<(DropOutcome Outcome, bool Own)> DropOfAsync(
+        SqlConnection connection, Guid accountId, Guid areaId, Guid subjectId, CancellationToken ct)
+    {
+        var mine = await Workspace.RolesOfAsync(connection, accountId, ct);
+        var own = IsOwnRole(mine, subjectId);
+        var callerAdmin = await MayAsync(connection, mine, areaId, Capability.Admin, ct);
+
+        /* Die erste Regel von MayDrop schon hier: wer nicht darf, bekommt keine Sperre und keine Zählung. */
+        if (!own && !callerAdmin) return (DropOutcome.NotAllowed, own);
+
+        /*
+         * 0120 — ein virtueller Bereich ist die Regel seiner Kleinbereiche: wer
+         * hier hinausgeht, geht auch aus jedem Kleinbereich darin hinaus. Die
+         * Browser der Leiter haben die Zertifikate dort nach dieser Regel
+         * geschrieben; zurücknehmen kann sie der Dienst selbst.
+         */
+        var instances = await Schema.VirtualAreasAsync(connection, ct)
+            ? """
+
+                UPDATE app.certificate SET revoked_at = @now
+                WHERE scope_kind = N'area' AND subject_role_id = @role AND revoked_at IS NULL
+                  AND scope_id IN (SELECT ai.area_id FROM app.area_instance ai WHERE ai.virtual_area_id = @area);
+
+                UPDATE app.key_grant SET destroyed_at = @now
+                WHERE key_kind = N'epoch' AND role_id = @role AND destroyed_at IS NULL
+                  AND key_ref IN (SELECT ai.area_id FROM app.area_instance ai WHERE ai.virtual_area_id = @area);
+                """
+            : string.Empty;
+
+        var now = DateTimeOffset.UtcNow;
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+
+        try
+        {
+            /*
+             * WER HIER NOCH FÜHRT — in derselben Transaktion, hinter der Sperre der Bereichszeile: zwei Führende,
+             * die einander zugleich hinausnehmen, zählen nacheinander, und der zweite sieht, dass er der letzte ist.
+             * Gezählt wird wie in der Liste der Mitglieder: lebende Rollen mit lebendem admin.
+             */
+            var admins = new List<Guid>();
+            await using (var cmd = new SqlCommand("""
+                SELECT id FROM app.area WITH (UPDLOCK, ROWLOCK) WHERE id = @area;
+
+                SELECT DISTINCT c.subject_role_id
+                FROM app.certificate c
+                JOIN app.role r ON r.id = c.subject_role_id AND r.revoked_at IS NULL
+                WHERE c.scope_kind = N'area' AND c.scope_id = @area AND c.capability = N'admin'
+                  AND c.revoked_at IS NULL AND c.expires_at > @now;
+                """, connection, tx))
+            {
+                cmd.Parameters.AddWithValue("@area", areaId);
+                cmd.Parameters.AddWithValue("@now", now);
+                await using var reader = await cmd.ExecuteReaderAsync(ct);
+                while (await reader.ReadAsync(ct)) { /* die Sperre */ }
+                await reader.NextResultAsync(ct);
+                while (await reader.ReadAsync(ct)) admins.Add(reader.GetGuid(0));
+            }
+
+            var verdict = MayDrop(callerAdmin, own, admins.Contains(subjectId), admins.Count(a => a != subjectId));
+            if (verdict != DropOutcome.Dropped)
+            {
+                await tx.RollbackAsync(ct);
+                return (verdict, own);
+            }
+
+            await using (var cmd = new SqlCommand($"""
+                UPDATE app.certificate SET revoked_at = @now
+                WHERE scope_kind = N'area' AND scope_id = @area
+                  AND subject_role_id = @role AND revoked_at IS NULL;
+
+                UPDATE app.key_grant SET destroyed_at = @now
+                WHERE key_kind = N'epoch' AND key_ref = @area
+                  AND role_id = @role AND destroyed_at IS NULL;
+                {instances}
+                """, connection, tx))
+            {
+                cmd.Parameters.AddWithValue("@now", now);
+                cmd.Parameters.AddWithValue("@area", areaId);
+                cmd.Parameters.AddWithValue("@role", subjectId);
+                await cmd.ExecuteNonQueryAsync(ct);
+            }
+
+            await tx.CommitAsync(ct);
+        }
+        catch
+        {
+            await tx.RollbackAsync(ct);
+            throw;
+        }
+
+        return (DropOutcome.Dropped, own);
+    }
+
     /// <summary>
     /// Eine Rolle wieder hinausnehmen.
+    ///
+    /// <para>
+    /// <b>Wer darf</b> (2026-12-23, Phase 0, §14.3 A2): eine andere Rolle nimmt nur hinaus, wer den Bereich führt
+    /// (admin) — vorher genügte certify, auch gegen einen, der führt. Die eigene Person nimmt jeder selbst hinaus. Den
+    /// letzten Führenden niemand, auch nicht er selbst (<see cref="MayDrop"/>).
+    /// </para>
     ///
     /// <para>
     /// <b>Nur dieser Bereich.</b> Wer innen noch steht, bleibt dort: jeder
@@ -258,58 +403,21 @@ public static partial class Area
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
 
-        if (!await MayAsync(connection, who.Value.AccountId, id, Capability.Certify, ctx.RequestAborted))
+        var (outcome, own) = await DropOfAsync(connection, who.Value.AccountId, id, subjectId, ctx.RequestAborted);
+
+        if (outcome == DropOutcome.NotAllowed)
         {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Tu nikogo nie wypuszczasz.");
+            await Fail(ctx, StatusCodes.Status403Forbidden,
+                "Kogoś innego z obszaru usuwa tylko ten, kto go prowadzi. Sam odejść możesz zawsze.");
             return;
         }
 
-        /*
-         * 0120 — ein virtueller Bereich ist die Regel seiner Kleinbereiche: wer
-         * hier hinausgeht, geht auch aus jedem Kleinbereich darin hinaus. Die
-         * Browser der Leiter haben die Zertifikate dort nach dieser Regel
-         * geschrieben; zurücknehmen kann sie der Dienst selbst.
-         */
-        var instances = await Schema.VirtualAreasAsync(connection, ctx.RequestAborted)
-            ? """
-
-                UPDATE app.certificate SET revoked_at = @now
-                WHERE scope_kind = N'area' AND subject_role_id = @role AND revoked_at IS NULL
-                  AND scope_id IN (SELECT ai.area_id FROM app.area_instance ai WHERE ai.virtual_area_id = @area);
-
-                UPDATE app.key_grant SET destroyed_at = @now
-                WHERE key_kind = N'epoch' AND role_id = @role AND destroyed_at IS NULL
-                  AND key_ref IN (SELECT ai.area_id FROM app.area_instance ai WHERE ai.virtual_area_id = @area);
-                """
-            : string.Empty;
-
-        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
-
-        try
+        if (outcome == DropOutcome.LastAdmin)
         {
-            await using (var cmd = new SqlCommand($"""
-                UPDATE app.certificate SET revoked_at = @now
-                WHERE scope_kind = N'area' AND scope_id = @area
-                  AND subject_role_id = @role AND revoked_at IS NULL;
-
-                UPDATE app.key_grant SET destroyed_at = @now
-                WHERE key_kind = N'epoch' AND key_ref = @area
-                  AND role_id = @role AND destroyed_at IS NULL;
-                {instances}
-                """, connection, tx))
-            {
-                cmd.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
-                cmd.Parameters.AddWithValue("@area", id);
-                cmd.Parameters.AddWithValue("@role", subjectId);
-                await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
-            }
-
-            await tx.CommitAsync(ctx.RequestAborted);
-        }
-        catch
-        {
-            await tx.RollbackAsync(ctx.RequestAborted);
-            throw;
+            await Fail(ctx, StatusCodes.Status409Conflict, own
+                ? "Prowadzisz ten obszar jako ostatni — nie możesz z niego odejść. Najpierw daj prowadzenie komuś innemu albo usuń obszar."
+                : "To ostatni prowadzący ten obszar — obszar nie może zostać bez prowadzącego.");
+            return;
         }
 
         await ctx.Response.WriteAsJsonAsync(new

@@ -296,10 +296,14 @@ export function unitView(doc: CommunityDoc, state: CommunityState, unitKey: stri
     community: { areaId: rootAreaId, name: doc.name },
     unit: { key: unitKey, name: flat.unit.name, areaId: state.units[unitKey] ?? '' },
     positions: ps.map((p) => ({ key: p.key, name: p.name, rights: p.rights, roleId: state.roles[roleKey(unitKey, p.key)] ?? null })),
-    people: doc.persons.filter((p) => p.remove !== true && p.places.some((pl) => pl.unit === unitKey)).map((p) => ({
-      name: p.name, linkRoleId: state.links[p.key]?.linkRoleId ?? null,
-      positions: p.places.filter((pl) => pl.unit === unitKey).map((pl) => pl.position)
-    })),
+    people: doc.persons.filter((p) => p.remove !== true && p.places.some((pl) => pl.unit === unitKey)).map((p) => {
+      const others = (state.others?.[p.key] ?? []).map((o) => o.linkRoleId).filter((id) => id !== '');
+      return {
+        name: p.name, linkRoleId: state.links[p.key]?.linkRoleId ?? null,
+        positions: p.places.filter((pl) => pl.unit === unitKey).map((pl) => pl.position),
+        ...(others.length === 0 ? {} : { links: others })
+      };
+    }),
     home,
     updatedAt: now.toISOString()
   };
@@ -362,10 +366,23 @@ export function planLines(doc: CommunityDoc, before: Extract<Stored, { kind: 'co
     const compiled = compileUnit(doc, f, new Date(), state?.roles ?? {});
     out.push({ kind: 'area', text: t('communities.plan.area', { name: u.name, says: compiled.says.filter((s) => !s.startsWith('role:')).join('; ') || t('communities.plan.forUsPage') }) });
   }
+  const nameOfPerson = (key: string) => doc.persons.find((x) => x.key === key)?.name ?? key;
   for (const p of doc.persons) {
     const mark = state?.links[p.key];
-    if (p.remove === true) { if (mark !== undefined) out.push({ kind: 'person', text: t('communities.plan.linkStops', { name: p.name }) }); continue; }
+    const wasRemoved = before?.doc.persons.find((x) => x.key === p.key)?.remove === true;
+    if (p.remove === true) {
+      /* B7 — zusammengelegt: der Link bleibt bei der anderen Person, oder er endet — wie gewählt. */
+      if (p.merged !== undefined && !wasRemoved) out.push({ kind: 'person', text: t(mark !== undefined && p.merged.link === 'keep' ? 'communities.plan.mergedKeep' : mark !== undefined ? 'communities.plan.mergedRevoke' : 'communities.plan.merged', { name: p.name, into: nameOfPerson(p.merged.into) }) });
+      else if (mark !== undefined) out.push({ kind: 'person', text: t('communities.plan.linkStops', { name: p.name }) });
+      continue;
+    }
     if (p.places.length === 0) { out.push({ kind: 'warn', text: t('communities.plan.noPlace', { name: p.name }) }); continue; }
+    /* B7 — gleiche Kennung, anderer Name: derselbe Mensch (die Kennung zählt) — gesagt, damit niemand verwechselt wird. */
+    const stored = before?.doc.persons.find((x) => x.key === p.key);
+    if (stored !== undefined && stored.name !== p.name && stored.remove !== true) out.push({ kind: 'warn', text: t('communities.plan.sameKeyOtherName', { name: p.name, was: stored.name, key: p.key }) });
+    /* Gleicher Name, andere Kennung: zwei Menschen — nur ein Hinweis. */
+    const twin = before?.doc.persons.find((x) => x.key !== p.key && x.remove !== true && slug(x.name) === slug(p.name));
+    if (twin !== undefined && stored === undefined) out.push({ kind: 'warn', text: t('communities.plan.sameNameOtherKey', { name: p.name, key: twin.key }) });
     if (mark === undefined) { out.push({ kind: 'person', text: t('communities.plan.newLink', { name: p.name }) }); continue; }
     const wasPerson = before?.doc.persons.find((x) => x.key === p.key);
     const same = wasPerson !== undefined && wasPerson.places.length === p.places.length

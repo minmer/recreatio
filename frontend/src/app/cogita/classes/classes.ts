@@ -18,7 +18,7 @@ import { setParent } from '../../communities/communityStore';
 import { AREA_DELETED_EVENT, createArea, deleteArea, deletionUnknown, dropFromArea, loadAreaDeletion, loadAreas, type AreaDeletionPlan, type AreaRow } from '../../areas/area';
 import { blockerLines } from '../../areas/areaDeletionText';
 import { baseKey } from '../../areas/courseBases';
-import { loadImportKeys, saveImportKeys, saveProfile, setArchived, type ImportKey } from '../../areas/profile';
+import { loadImportKeys, loadPublicProfile, saveImportKeys, saveProfile, setArchived, type ImportKey } from '../../areas/profile';
 import { areaKeys, setMemberName } from '../../chat/chat';
 import type { From } from '../../core/copies';
 import { t } from '../../core/i18n';
@@ -26,9 +26,10 @@ import type { Me } from '../../core/me';
 import { forgetKeys, keysFor } from '../../core/ringOf';
 import { whoIsThere, WorkspaceError } from '../../core/session';
 import { createIntake, loadIntake } from '../../forms/intake';
-import { createLink, issuerIn, linkUrlOf, loadLinks, revokeLink, type LinkRow } from '../../links/linkAccess';
+import { createLink, issuerIn, linkState, linkUrlOf, loadLinks, revokeLink, type LinkRow } from '../../links/linkAccess';
 import { createCommonRole } from '../../roles/commonRole';
-import { classAim, CLASS_JOIN, CLASS_STUDENTS, classesIn, type ClassOf } from './classModel';
+import { personsOf } from '../../roles/roles';
+import { chooseClass, classAim, CLASS_JOIN, CLASS_STUDENTS, classesIn, joinedSince, type ClassOf } from './classModel';
 
 /** Die Baza, für die eine Klasse entsteht. */
 interface ClassBase {
@@ -100,7 +101,7 @@ export async function myClasses(lead: boolean, libraryId?: string, fresh = false
   if (from === 'kept') {
     /* 2026-12-20 — was dieses Gerät davon behielt, sofort (wirft `NotKept`, wenn ihm etwas fehlt: dann sagt es der Dienst). */
     const here = (await loadAreas('kept')).areas.filter(mine);
-    return classesIn(await Promise.all(here.map(async (a) => ({ areaId: a.areaId, name: a.name, keys: (await loadImportKeys(a.areaId, 'kept')).keys }))), libraryId);
+    return classesIn(await Promise.all(here.map(async (a) => ({ areaId: a.areaId, name: a.name, keys: (await loadImportKeys(a.areaId, 'kept')).keys, parentAreaId: a.parentAreaId }))), libraryId);
   }
   /*
     2026-12-06 (Eigentümer: „alte Klassen sind sichtbar, neu angelegte nicht") — ALLE Bereiche, nicht die ersten 60 nach dem Namen: wer
@@ -112,16 +113,73 @@ export async function myClasses(lead: boolean, libraryId?: string, fresh = false
   for (let i = 0; i < rows.length; i += LOOK_AT) {
     keyed.push(...await Promise.all(rows.slice(i, i + LOOK_AT).map(async (a) => ({ area: a, keys: await keysOf(a.areaId, fresh && (classSeen.has(a.areaId) || !keysOnce.has(a.areaId))) }))));
   }
-  const found = classesIn(keyed.map(({ area, keys }) => ({ areaId: area.areaId, name: area.name, keys })), libraryId);
+  const found = classesIn(keyed.map(({ area, keys }) => ({ areaId: area.areaId, name: area.name, keys, parentAreaId: area.parentAreaId })), libraryId);
   for (const c of found) classSeen.add(c.areaId);
   return found;
 }
 
+/*
+  2026-12-23 — P0.5 (B3) — DIE KLASSE, AUF DEREN SEITE MAN GERADE IST: die Seite der Klasse merkt sich je Baza, welche Klasse zuletzt
+  in diesem Tab offen war (`sessionStorage` — ein anderer Tab, eine andere Klasse). Geht man von dort in die Nauka derselben Baza
+  („Twoje postępy", „Wszystko w tej bazie", eine Sitzung), gehen die Antworten weiter in diese Klasse.
+*/
+const HERE = 'recreatio:cogita:class-here:';
+
+/** Die Seite dieser Klasse ist offen (ein Schüler lernt dort). */
+export function markClassHere(libraryId: string, areaId: string): void {
+  try { sessionStorage.setItem(HERE + libraryId.toLowerCase(), areaId.toLowerCase()); } catch { /* ohne Speicher: dann nicht */ }
+}
+
+const classHere = (libraryId: string): string | null => {
+  try { return sessionStorage.getItem(HERE + libraryId.toLowerCase()); } catch { return null; }
+};
+
+/*
+  Liegt die Klasse in einer Schule? Die Art des Bereichs darüber sagt die öffentliche Wizytówka (`/area/{id}/profile`, ohne Zugang zum
+  Bereich der Schule — ein Schüler liest ihn meist nicht). Gemerkt für den Tab; ohne Netz zählt, was schon bekannt ist.
+*/
+const schoolOnce = new Map<string, Promise<boolean>>();
+const schoolKnown = new Map<string, boolean>();
+function isSchool(areaId: string, from: From): Promise<boolean> {
+  const id = areaId.toLowerCase();
+  if (from === 'kept') return Promise.resolve(schoolKnown.get(id) ?? false);
+  let found = schoolOnce.get(id);
+  if (found === undefined) {
+    found = loadPublicProfile(id).then((p) => p.kind === 'school', () => false).then((yes) => { schoolKnown.set(id, yes); return yes; });
+    schoolOnce.set(id, found);
+  }
+  return found;
+}
+
+/** Seit wann ich in jeder dieser Klassen bin (über die Rolle ihrer Uczniowie) — leer, wenn der Rollenbaum nicht zu haben ist. */
+async function joinTimes(list: readonly ClassOf[], from: From): Promise<Map<string, number | null>> {
+  const out = new Map<string, number | null>();
+  try {
+    const who = await whoIsThere();
+    if (who === null) return out;
+    const { graph } = await keysFor(who, from);
+    const roots = graph.personRoleId === null ? personsOf(graph).map((p) => p.id) : [graph.personRoleId];
+    for (const c of list) out.set(c.areaId, c.studentsRoleId === null ? null : joinedSince(graph.edges, roots, c.studentsRoleId));
+  } catch { /* ohne Rollenbaum: nach Schule und Name */ }
+  return out;
+}
+
 /**
- * Die Klasse, in der ich (als Schüler) mit dieser Baza lerne — dorthin gehen meine Antworten. `null`: keine.
+ * Die Klasse, in der ich (als Schüler) mit dieser Baza lerne — dorthin gehen meine Antworten. `null`: keine. Sind es mehrere:
+ * die Seite, auf der ich bin, sonst eine Klasse in einer Schule, sonst die, der ich zuerst beitrat (`chooseClass`).
  */
 export async function classOfBase(libraryId: string, from: From = 'service'): Promise<string | null> {
-  return (await myClasses(false, libraryId, false, from))[0]?.areaId ?? null;
+  const list = await myClasses(false, libraryId, false, from);
+  if (list.length <= 1) return list[0]?.areaId ?? null;
+  const here = classHere(libraryId);
+  const [schools, joined] = await Promise.all([
+    Promise.all(list.map((c) => (c.parentAreaId == null ? Promise.resolve(false) : isSchool(c.parentAreaId, from)))),
+    joinTimes(list, from)
+  ]);
+  return chooseClass(list.map((c, i) => ({
+    areaId: c.areaId, name: c.name, here: here !== null && c.areaId.toLowerCase() === here,
+    underSchool: schools[i]!, joinedAt: joined.get(c.areaId) ?? null
+  })));
 }
 
 /* -- Anlegen ---------------------------------------------------------------------------------------------------------- */
@@ -195,6 +253,11 @@ interface ClassJoinLink {
   readonly row: LinkRow;
   /** `null`: der Link lässt sich hier nicht mehr zeigen (eine andere Person hat ihn angelegt). */
   readonly url: string | null;
+  /**
+   * 2026-12-23 — P0.5 (B6): gilt der Code noch? `expired` (ein Jahr um) oder `revoked` (anderswo zurückgenommen): dann zeigt die
+   * Konsole keinen QR-Code mehr, sondern sagt es und bietet „Nowy kod QR" (vorher stand der tote Code weiter zum Zeigen da).
+   */
+  readonly state: 'active' | 'expired' | 'revoked' | 'used';
 }
 
 /** Der Link zum Beitreten, wie ihn die Lehrerin zeigt — mit der Zahl derer, die beigetreten sind. */
@@ -203,9 +266,12 @@ export async function classJoinLink(me: Me, klass: ClassOf): Promise<ClassJoinLi
   const { invites } = await loadLinks();
   const row = invites.find((r) => r.invitationId.toLowerCase() === klass.joinInvitationId!.toLowerCase());
   if (row === undefined) return null;
+  const state = linkState(row);
+  /* Ein toter Code wird nicht mehr geöffnet — es gibt nichts zu zeigen. */
+  if (state !== 'active') return { row, url: null, state };
   /* Der Bund dieser Ansicht kann älter sein als der Link (eben angelegt): dann der jetzige. */
   const url = await linkUrlOf(me.ring, row) ?? await ringNow().then((ring) => (ring === null ? null : linkUrlOf(ring, row)), () => null);
-  return { row, url };
+  return { row, url, state };
 }
 
 const ringNow = async () => { const who = await whoIsThere(); return who === null ? null : (await keysFor(who)).ring; };

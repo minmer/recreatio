@@ -20,6 +20,7 @@
     "toProgress": "Fortschritt der Schüler",
     "noCode": "Zum Beitreten scanne den QR-Code, den die Lehrkraft zeigt.",
     "codeDead": "Dieser Code gilt nicht mehr. Bitte die Lehrkraft um einen neuen.",
+    "codeExpired": "Dieser QR-Code ist abgelaufen. Bitte die Lehrkraft um einen neuen Code.",
     "haveAccount": "Schon mit einem Konto in dieser Klasse? <a>Melde dich an</a>.",
     "wholeBase": "Alles in dieser Baza",
     "liveNow": "Gerade läuft eine Stunde",
@@ -113,10 +114,18 @@
     "open": "Beitreten wieder öffnen",
     "progress": "Fortschritt der Schüler",
     "notYours": "Diesen Code hat jemand anderes gemacht — nur diese Person kann ihn zeigen. Ein neuer Code geht auch für dich.",
+    "deadTag": {
+      "expired": "Code abgelaufen",
+      "revoked": "Code zurückgenommen",
+      "used": "Code aufgebraucht"
+    },
+    "codeExpired": "Der QR-Code dieser Klasse ist am {date} abgelaufen — niemand Neues kann damit beitreten. Wer schon beigetreten ist, bleibt in der Klasse. Mach einen neuen Code, damit wieder Schüler beitreten können.",
+    "codeRevoked": "Der QR-Code dieser Klasse wurde zurückgenommen — niemand Neues kann damit beitreten. Wer schon beigetreten ist, bleibt in der Klasse. Mach einen neuen Code, damit wieder Schüler beitreten können.",
     "lessonHint": "Eine Stunde: hier planen („Stunde planen“: Anfang, Ziel, Teile) oder auf der Karte beginnen — auf „Ich leite“ umschalten und an einem Turm „Hier leiten“ wählen.",
     "delete": "Klasse löschen",
     "deleteAsk": "Die Klasse „{name}“ löschen?",
     "deleteSays": "Die Klasse wird endgültig gelöscht: Der Code zum Beitreten gilt nicht mehr, die Schüler ({count}) verlieren den Zugang zur Klasse und zu ihrer Wissensbasis, und alles in der Klasse geht mit — auch die in der Klasse gespeicherten Antworten der Schüler ({answers}), ihre Lektionen und Sitzungen. Die Wissensbasis selbst bleibt, und die Schüler behalten ihre Konten. Das lässt sich nicht rückgängig machen.",
+    "deleteSaysKeeps": "Die Klasse wird endgültig gelöscht: Der Code zum Beitreten gilt nicht mehr, die Schüler ({count}) verlieren den Zugang zur Klasse und zu ihrer Wissensbasis, und ihre Lektionen und Sitzungen verschwinden. Schüler mit Konto behalten ihren eigenen Fortschritt ({kept}) — nur die Klasse verliert den Zugang dazu. Personen ohne Konto verlieren ihren persönlichen Link und ihre Antworten ({answers}). Die Wissensbasis selbst bleibt. Das lässt sich nicht rückgängig machen.",
     "deleteSaysOld": "Dieser Server kann eine Klasse noch nicht löschen, darum wird sie nur auseinandergenommen: Der Code zum Beitreten gilt nicht mehr, die Schüler ({count}) verlieren den Zugang zur Klasse und zu dem, was sie öffnete, und die Klasse verschwindet aus dieser Liste. Ihre Antworten bleiben gespeichert, werden hier aber nicht mehr gezeigt."
   },
   "qr": {

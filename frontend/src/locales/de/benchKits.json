@@ -45,7 +45,6 @@
     "circle": "die Baukästen nennen einander im Kreis ({name}).",
     "tooDeep": "Baukästen erweitern einander zu tief ({name}).",
     "unknownKit": "den Baukasten {name} gibt es in dieser Welt nicht (bring ihn mit oder nimm das Original mit \"take\").",
-    "unknownKind": "unbekannte Art von Baukasten \"{name}\".",
     "layoutKey": "\"{name}\" handelt von Zeilen, Plätzen oder Bildschirmgrößen; das sagt ein Baukasten nie (weggelassen).",
     "toolNoId": "ein Werkzeug ohne \"id\" ({name}).",
     "askNoName": "eine Wahl ohne \"name\" ({name}).",

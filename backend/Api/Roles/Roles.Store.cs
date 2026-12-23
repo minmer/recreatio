@@ -9,47 +9,11 @@ public static partial class Roles
 {
     /* -- Gemeinsames -------------------------------------------------------- */
 
-    /// <summary>Erreicht dieser Mensch die Rolle? Sonst gibt es sie für ihn nicht.</summary>
-    private static async Task<bool> MayTouchAsync(HttpContext ctx, Db db, SqlConnection connection, Guid roleId)
-    {
-        var who = await Auth.WhoAsync(ctx, db);
-        if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return false; }
-
-        var person = await PersonRoleAsync(connection, null, who.Value.AccountId, ctx.RequestAborted);
-        if (person is null)
-        {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Nie masz jeszcze roli osobistej.");
-            return false;
-        }
-
-        var (_, edges) = await GraphAsync(connection, null, ctx.RequestAborted);
-        var reachable = RoleGraph.Reachable(person.Value, Held(edges));
-
-        if (!reachable.Contains(roleId))
-        {
-            await Fail(ctx, StatusCodes.Status403Forbidden, "Ta rola nie jest Twoja.");
-            return false;
-        }
-
-        /*
-         * 0065 — DIE ROLLE EINES LINKS führt auch, wer ihn eingelöst hat (sonst
-         * gälten ihre Zertifikate für ihn nicht). Umbenennen, umtypen oder
-         * zurücknehmen darf sie trotzdem nur, wer den Link angelegt hat — sonst
-         * nähme der Erste, der ihn einlöst, allen anderen den Zugang.
-         */
-        await using (var link = new SqlCommand(
-            "SELECT TOP 1 created_by_role_id FROM app.invitation WHERE role_id = @id AND purpose = N'area-link';", connection))
-        {
-            link.Parameters.AddWithValue("@id", roleId);
-            if (await link.ExecuteScalarAsync(ctx.RequestAborted) is Guid creator && !reachable.Contains(creator))
-            {
-                await Fail(ctx, StatusCodes.Status403Forbidden, "Tą rolą zarządza ten, kto utworzył link.");
-                return false;
-            }
-        }
-
-        return true;
-    }
+    /*
+     * MayTouchAsync („erreicht dieser Mensch die Rolle?") stand hier und war die ganze Befugnis für Umbenennen,
+     * Umtypen und Zurücknehmen. Seit Phase 0 (§14.2) braucht jede Handlung die Unterschrift dessen, der die Rolle
+     * führt — Roles.Acts.cs. Die Regel für Linkrollen (nur, wer den Link anlegte) steht dort in SignersOf.
+     */
 
     private static async Task<Guid?> PersonRoleAsync(
         SqlConnection connection, SqlTransaction? tx, Guid accountId, CancellationToken ct)

@@ -812,3 +812,42 @@ it leaves the hub rings. Details: WB-RUIN-8 and following.
 
 ### WB-VERDICT-12 — The Check record keeps what was fulfilled (done stays done); this replaces "the last Check counts" of WB-VERDICT-4
 Order §9.1: a done task stays done when the learner builds on and something from before no longer holds. `goalEvent(question, judgement, at, state)` therefore writes `keptRecord(stored, new)`: a line once right stays right (close stays at least close), points and bonus never fall, done stays done; the last task looks at the whole with its own question.
+
+### WB-KITS-1 — What the bench contract gained for the kits
+`find(query, names?)` may read the tool's names, and `"1"` finds every place (the import check tries the tools on them); `valuesAt?(at)` gives the values a tool's expressions read (`a.R`); `ToolContext.kits` and `BenchKitSet.options/series/keySets` carry what the kits say. Two small edits outside KITS follow it: `valuesAt` in `sceneObject.ts`, and `"1"` = every line in `programObject.ts` `find`.
+
+### WB-KITS-2 — Trials are kit data; the objects come from makers, runs from runners
+A trial is `{ name, on, do: [{ tool, at, b, choose, new, again }], expect, undo, kits }`. Its objects come from a maker registered for each sort by the package that owns it (`registerObjectMaker`), and their small samples are kit data (`samples.<sort>`, from the world first, then bench-base). Runs that must wait for a run (a program's `runs`) go to a runner registered for each kind (`registerKitRuns`, program: `programRun.kitTrials`). Without a maker or a runner a trial is "not tried" with the reason, never passed.
+
+### WB-KITS-3 — A trial may read other kits beside its own
+`"kits": ["program-base"]` in a trial reads those kits for it, so the `bench-program` trial has statements in its stock. If a named kit is missing, the trial fails with a sentence.
+
+### WB-KITS-4 — How the import dialog tries every tool
+Every reachable tool is tried: the toolbox at any depth, the options of marks and kinds, and what the objects offer at up to 60 places. Each is tried at up to 4 places until it works (a top line cannot move up, the next one can), and the first refusal is reported. Before the tries one mark is made. The mark of a scene or a program is the member's place with its group (that is how their `kindsAt` says `mark`).
+
+### WB-KITS-5 — A laboratory only narrows, and only where the world has bench kits
+K16 refuses a lab that changes how a kit works only when the world has bench kits or copies with `basedOn`, so old worlds keep working. `limit` may narrow min/max, `can.edit` and the values in the box (`limit.parts`), and it never widens them.
+
+### WB-KITS-6 — An extended mark keeps its farthest lasting name
+A mark kind redefined under the same id in a kit that extends another keeps the lasting name of the farthest kit (`bench-base#group`). Groups stored under it therefore keep their kind.
+
+### WB-KITS-7 — A tool with a refused step is left out; other kinds pass through
+A tool with a step outside the alphabet, or with no step at all, is left out with a note rather than offered half-working. A kit kind the bench does not read (a scene's parts, a text's categories) passes to its object as it is, so the `unknownKind` note is gone.
+
+### WB-KITS-8 — A world copy under a shipped name wins
+If a world kit's `ref` is exactly the name of a shipped kit (a copy taken with `take`), `withKits` uses it in place of the shipped kit, and `kitOf` keeps the document's own ref. Without this the copy was ignored.
+
+### WB-KITS-9 — Names the author gives are never layout
+The content of `fields`, `set`, `params`, `series`, `samples`, `limit`, `choose`, `trials` and `runs` is never checked against the layout keys (K8): a field may be called `size`, a program value `x`. In a toolbox, `tools` is accepted as another name for `nodes`.
+
+### WB-KITS-10 — Expressions with bound functions skip the compile cache
+The cache key of `expr.ts` `compile` ignores `functions`, so the second object would get the first object's functions. Every compile that binds functions (toolRun, kitTrials, benchKits) therefore passes `known: () => true`. The cache itself is left to its owner.
+
+### WB-KITS-11 — Defaults and the fallback are data in bench-base
+Where no world kit gives a default, the original's number holds (noted `noDefaults`). A lab without any bench kit falls back to the originals that `bench-base.fallback` names for each sort, as a name or a list: text → bench-text, scene → bench-scene, program → bench-program + program-base.
+
+### WB-KITS-12 — Giving is marking, then removing
+`give` = `mark a in who` then `remove a`: marking a mark into another group adds a second mark (text, program), and removing takes the old one away. The scene object moves the mark already when it is marked (its own check 4), so `give` fails on scenes. The import dialog reports this, and it is left to SCENE.
+
+### WB-KITS-13 — The calculator's import notes are part of the knowledge check
+`checkKnowledge` (`importCheck/knowledge.ts`) adds `calcImportNotes` (advice and warnings) to the base warnings, so missing keys of a key set are named on the server as well.

@@ -19,8 +19,8 @@
       "other": "said {count}×"
     },
     "leftOutTimes": {
-      "one": "left out in {count} sermon",
-      "other": "left out in {count} sermons"
+      "one": "left out {count}×",
+      "other": "left out {count}×"
     },
     "usage": "Where it was used",
     "unused": "No sermon and no chapter includes this block yet. In a plan: „Use a block\".",
