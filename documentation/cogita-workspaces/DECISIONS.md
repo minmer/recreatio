@@ -1066,3 +1066,18 @@ Stores tell the hub when something kept may have changed (`watch`: the learner's
 
 ### WB-CALC-22 — A strip of a later format is never written over; a strip over 40 kB is made smaller silently
 A kept strip with `v` > 1 (a newer app wrote it) cannot be read here: the hub writes nothing for that scope (the device and learner stores refuse too), keeps what is written now in the window and says so above the lines. `fitStrip` drops the oldest ways, then the oldest lines (their values stay as numbers where used) without telling the learner, because the screen keeps the whole strip until the page is loaded again.
+
+### WB-GUIDES-1 — bench kits stand in the guide as ```json part, whole examples as ```json course
+The guide check reads every ```json kit block as a scene kit (`kitProblems` says `noKinds` for a bench kind), so bench kits are fragments; the question of 13.5 is a ```json question (run by app-scene-guide-check) and the method of part 15 a ```json course, proved by the import check (0 errors, 0 warnings, 0 advice) and the import dialog.
+
+### WB-GUIDES-2 — the guide teaches `"nodes"` in a toolbox
+`benchKits.ts` reads `nodes ?? tools`, and a category that changes one of the kit it extends is merged key by key, so an own `"tools"` list loses to the original's `"nodes"`; the guide writes `"nodes"` (as the originals do) and says why in one line.
+
+### WB-GUIDES-3 — the three constraint examples are proved, not argued
+Right: a `not` of three words (more than the slack) — the sample "the cat too" is close. Nearly right: the same `not` of two words, which `places.ts` rule 5 never touches, so the dialog says "expects son: close ≠ right". Wrong: a line on `groupOf(…)` names, which even the author's solution fails (5/6).
+
+### WB-GUIDES-4 — which `"calculator"` the examples write
+`true` where a quantity is computed (speeds, concentrations, forces, lift and rocket tasks), `false` where the number is counted or found by thinking (electrons, Z, neutrons, the root of an equation, a logarithm by hand), `"basic"` for the resultant force that needs only squares and roots.
+
+### WB-GUIDES-5 — what is not on the screen yet is said once, as the present state
+The guides say in one sentence where the app stops today (worksheet questions still on `SceneBench`, a worksheet's `use` written out only by the import check and dialog, the calculator's lab and worksheet levels read only by the import check) instead of describing a plan; phase 2 reads those places again.

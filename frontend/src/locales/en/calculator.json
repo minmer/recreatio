@@ -53,7 +53,8 @@
   },
   "say": {
     "circle": "Not possible: that line already uses this one, so they would go round in a circle.",
-    "self": "Not possible: a line cannot use its own result."
+    "self": "Not possible: a line cannot use its own result.",
+    "notKept": "Not kept: a newer version of the app keeps these calculations — reload the page."
   },
   "keyName": {
     "sq": "square",

@@ -29,12 +29,15 @@ using Microsoft.Extensions.DependencyInjection;
 /// </summary>
 internal static class SeatKeyChecks
 {
-    public static async Task RunAsync(Action<bool, string> check)
+    public static async Task RunAsync(Action<bool, string> outer)
     {
+        var n = 0;
+        void check(bool condition, string message) { outer(condition, message); n++; }
+
         Pure(check);
 
         var connection = Phase0Db.Connection("SeatKeyChecks");
-        if (connection is null) return;
+        if (connection is null) { Console.WriteLine($"SeatKeyChecks: {n} checks passed (without database)."); return; }
 
         /* Db liest API_CONNECTION zuerst — für diesen Lauf ist es die geprüfte LocalDB, nie etwas anderes. */
         var before = Environment.GetEnvironmentVariable("API_CONNECTION");
@@ -47,6 +50,7 @@ internal static class SeatKeyChecks
         {
             Environment.SetEnvironmentVariable("API_CONNECTION", before);
         }
+        Console.WriteLine($"SeatKeyChecks: {n} checks passed (with database).");
     }
 
     /* -- Ohne Datenbank ------------------------------------------------------------------------------------------ */
@@ -271,7 +275,8 @@ internal static class SeatKeyChecks
         private Chat.LinkPersonRequest LinkPerson(byte[] proof, Guid area, byte[]? forArea, string? forIntake) =>
             new(Base64Url.Encode(proof), Ids.ToText(area), 1, Ids.ToText(Guid.NewGuid()), Base64Url.Encode(Bytes(32)),
                 Base64Url.Encode(Blob), forArea is null ? null : Base64Url.Encode(forArea), Base64Url.Encode(Blob), null,
-                NameSealed: Base64Url.Encode(Blob), NameEpoch: 1, OwnNameSealed: Base64Url.Encode(Blob),
+                /* Ein versiegelter Name hat mindestens 49 Bytes (Names.MinSealed). */
+                NameSealed: Base64Url.Encode(Bytes(80)), NameEpoch: 1, OwnNameSealed: Base64Url.Encode(Bytes(80)),
                 SeatKeyForIntake: forIntake);
 
         public async Task RunAsync()
@@ -493,10 +498,10 @@ internal static class SeatKeyChecks
             check(fresh.Status == 200 && fresh.ForArea is null && fresh.ForIntake?.SequenceEqual(personIntake) == true,
                 $"link seat: new browser + intake -> only seat_key_for_intake, no area envelope ({said})");
             var old = await PersonAsync(areaA, personArea, null);
-            check(old.Status == 200 && old.ForArea?.SequenceEqual(personArea) == true && old.ForIntake is null, "link seat: an old browser (area only) keeps working");
+            check(old.Status == 200 && old.ForArea?.SequenceEqual(personArea) == true && old.ForIntake is null, $"link seat: an old browser (area only) keeps working ({said})");
             var noIntake = await PersonAsync(areaB, personArea, personIntake);
             check(noIntake.Status == 200 && noIntake.ForArea?.SequenceEqual(personArea) == true && noIntake.ForIntake is null,
-                "link seat: an area without intake keeps the area envelope");
+                $"link seat: an area without intake keeps the area envelope ({said})");
             check((await PersonAsync(areaB, null, personIntake)).Status == 409, "link seat: only an intake envelope where there is no intake -> 409");
             check((await PersonAsync(areaA, personArea, null, raw: "***")).Status == 400, "link seat: an unreadable intake envelope -> 400");
         }

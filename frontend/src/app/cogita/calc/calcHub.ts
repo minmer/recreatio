@@ -228,10 +228,11 @@ export class CalcHub {
     this.take(strip, newer);
   }
 
-  /** What changed goes to the store — never over a strip of a later format (WB-CALC-22). */
+  /** What changed goes to the store — never over a strip of a later format (WB-CALC-22): then one sentence says it is not kept. */
   private save(strip: CalcStrip, now = false): void {
     this.touched = true;
-    if (!this.v.newer) this.store.write(this.scope, strip, now);
+    if (this.v.newer) { this.set({ say: 'calculator.say.notKept' }); return; }
+    this.store.write(this.scope, strip, now);
   }
 
   flush(): void { this.store.flush(); }

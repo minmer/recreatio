@@ -732,6 +732,7 @@ const target = (attrs) => ({ getAttribute: (k) => (k in attrs ? String(attrs[k])
   assert.deepEqual([hubF.view().newer, hubF.view().strip.lines.length], [true, 0]);
   type(hubF, '2+2'); enter(hubF);
   assert.equal(hubF.view().strip.lines.length, 1, 'what is written now is there in this window');
+  assert.equal(hubF.view().say, 'calculator.say.notKept', 'and one sentence says it is not kept');
   assert.equal(dev14.getItem('cg-calc:acc1|lab:f'), future, 'the device copy of the later format is untouched');
   const fg = field(hubF, 'g', { scope: 'lab:g' });
   hubF.activate('g');

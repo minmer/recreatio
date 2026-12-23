@@ -53,7 +53,8 @@
   },
   "say": {
     "circle": "Nicht möglich: Jene Zeile verwendet schon diese, sie würden im Kreis laufen.",
-    "self": "Nicht möglich: Eine Zeile kann ihr eigenes Ergebnis nicht verwenden."
+    "self": "Nicht möglich: Eine Zeile kann ihr eigenes Ergebnis nicht verwenden.",
+    "notKept": "Nicht behalten: Diese Rechnungen führt eine neuere Version der App — lade die Seite neu."
   },
   "keyName": {
     "sq": "Quadrat",

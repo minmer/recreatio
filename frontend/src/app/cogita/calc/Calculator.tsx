@@ -330,7 +330,9 @@ export function CalcDock({ inSlot = false }: { inSlot?: boolean }) {
   const lines = v.strip.lines;
 
   /* the newest line stays in view; the strip takes the focus when it opens (a keyboard types into it at once) */
-  useEffect(() => { if (open) paper.current?.scrollTo({ top: paper.current.scrollHeight }); }, [open, lines.length, v.draft.toks.length]);
+  /* (a strip of a later format: its note first, until something is written) */
+  const noteFirst = v.newer && lines.length === 0 && v.draft.toks.length === 0;
+  useEffect(() => { if (open) paper.current?.scrollTo({ top: noteFirst ? 0 : paper.current.scrollHeight }); }, [open, lines.length, v.draft.toks.length, noteFirst]);
   useEffect(() => { if (open) paper.current?.focus({ preventScroll: true }); }, [open]);
   /* what lies under it can scroll above it: the page knows its height while it is open */
   useEffect(() => {

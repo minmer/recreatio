@@ -55,7 +55,8 @@
   },
   "say": {
     "circle": "Nie da się: tamten wiersz już używa tego, kręciłyby się w kółko.",
-    "self": "Nie da się: wiersz nie może użyć własnego wyniku."
+    "self": "Nie da się: wiersz nie może użyć własnego wyniku.",
+    "notKept": "Nie zachowano: te obliczenia prowadzi nowsza wersja aplikacji — wczytaj stronę ponownie."
   },
   "keyName": {
     "sq": "kwadrat",
