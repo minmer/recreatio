@@ -53,13 +53,14 @@ const oldPlugin = {
 const entry = join(workspace, 'entry.tsx');
 await writeFile(entry, `
 export { readTextKit, readTextWorld, presetWords, TEXT_RULE_PRESETS, TEXT_OPTIONS_DEFAULT } from '${app}pages/motion/text/textModel';
-export { TextRun, readTextState } from '${app}pages/motion/text/textRun';
+export { TextRun, readTextState, textStateOf } from '${app}pages/motion/text/textRun';
 export { textKitProblems } from '${app}pages/motion/text/textCheck';
 export { TextObject, tapAt, otherEnd, takesWords, readTextAt } from '${app}pages/motion/text/textBench';
 export { benchGiven, benchWorld } from '${app}pages/motion/bench/useBench';
 export { judge, readTargets } from '${app}pages/motion/bench/verdict';
 export { readGoalLines } from '${app}pages/motion/scene/goal';
 export { readBenchGiven } from '${app}cogita/sceneTask';
+export { readBenchState } from '${app}cogita/benchStore';
 export { classify, pinchStep, GESTURE } from '${app}pages/motion/text/textGestures';
 export { groupTone, ownColours } from '${app}pages/motion/text/textWords';
 export { textObject, textObjects } from '${app}pages/motion/bench/objects/textObject';
@@ -321,6 +322,75 @@ try {
     assert.notEqual(verdictOf("linked('quote', 'source') >= 1"), 'right', 'the link taken away: no longer linked');
     assert.equal(K58.links().length, 0);
     ok('links(): both ends as addresses (across objects), once across the family; benchGiven, the stored answer and linked() see them');
+  }
+  {
+    /* stored states: an old text-lab bench (version 1) read as one object keeps everything; junk gives the author's start; an empty
+       state stays empty; a family keeps the run once (the first object), the others say who keeps it; old forms stay readable */
+    const authored = { textKit: kit, texts, structures: F.questions[0].drawing.world.structures, segments: [{ id: 'auth', text: 'lk', loc: 'Łk 4,16', words: [1, 2], cat: 'act' }] };
+    const r1 = new m.TextRun(m.readTextWorld(authored));
+    const q = r1.mark('lk', 20, 24, 'quote');
+    const e = r1.mark('iz', 0, 3, null);
+    assert.ok(r1.link(q, e, 'citation') !== null);
+    assert.ok(r1.note(q, 'z Izajasza'));
+    assert.ok(r1.stack('tower', q) && r1.stack('tower', 'auth'));
+    assert.ok(r1.layer('repeat', true));
+    const built = JSON.parse(JSON.stringify(r1.state()));
+    assert.ok(built.segs.length === 3 && built.links.length === 1 && built.builds.tower.length === 2 && built.layers.length === 1, JSON.stringify(built));
+    /* version 1 as a text lab stored it (liveRun.worldSnapshot): { sign, shot: { things: [], text } } */
+    const v1 = m.readBenchState(JSON.parse(JSON.stringify({ sign: 'lab', shot: { things: [], text: built }, at: 5 })), 'lab', 'tx');
+    assert.ok(v1 !== null && v1.v === 2 && v1.objects.tx !== undefined, 'benchStore reads the old shot as one object');
+    const r2 = new m.TextRun(m.readTextWorld(authored));
+    const [o2] = m.textObjects(r2, { prefix: 'tx', apart: false });
+    o2.load(v1.objects.tx);
+    assert.deepEqual(JSON.parse(JSON.stringify(r2.state())), built, 'an old text-lab bench: every mark, link, note, build and layer kept');
+    assert.deepEqual(m.textStateOf({ things: [], text: built }), m.readTextState(built));
+    /* junk gives the author's start (with the author's piece), never an empty text; a real empty state stays empty */
+    const start = JSON.parse(JSON.stringify(new m.TextRun(m.readTextWorld(authored)).state()));
+    assert.ok(start.segs.some((g) => g.id === 'auth'), "the start has the author's piece");
+    for (const junk of [{ foo: 1 }, { things: [] }, { things: [{ id: 'a', kind: 'b' }] }, { text: 7 }, 'segs', 42, null, []]) {
+      o2.load(junk);
+      assert.deepEqual(JSON.parse(JSON.stringify(r2.state())), start, `junk ${JSON.stringify(junk)}: the author's start`);
+    }
+    assert.equal(m.readTextState({ foo: 1 }), null);
+    assert.equal(m.readTextState({ things: [], text: built }), null, 'a wrapped shot is no state by itself');
+    o2.load({ segs: [], links: [], builds: {}, layers: [] });
+    assert.deepEqual(JSON.parse(JSON.stringify(r2.state())), { segs: [], links: [], builds: {}, layers: [] }, 'a real empty state stays empty');
+    o2.load(built);
+    o2.load({ segs: [] });
+    assert.equal(r2.state().segs.length, 0, 'a state with only some of its keys is a state');
+    /* a family keeps the run once */
+    const r3 = new m.TextRun(m.readTextWorld(authored));
+    const fam = m.textObjects(r3, { prefix: 'f' });
+    fam[0].load(built);
+    const snaps = fam.map((o) => o.snapshot());
+    assert.deepEqual(snaps[0], built, 'the first keeps the whole state');
+    assert.deepEqual(snaps.slice(1), [{ keptBy: 'f:lk' }, { keptBy: 'f:lk' }], 'the others say who keeps it');
+    const size = JSON.stringify(snaps).length;
+    assert.ok(size < JSON.stringify(built).length + 80, `stored once (${size} characters for three objects)`);
+    /* as the bench stores and loads it (in any order), and undo (snapshots of all, then loads of all) */
+    const stored = JSON.parse(JSON.stringify(Object.fromEntries(fam.map((o, i) => [o.id, snaps[i]]))));
+    const r4 = new m.TextRun(m.readTextWorld(authored));
+    const fam4 = m.textObjects(r4, { prefix: 'f' });
+    for (const o of [...fam4].reverse()) o.load(stored[o.id]);
+    assert.deepEqual(JSON.parse(JSON.stringify(r4.state())), built, 'loaded back, the references in any order');
+    const before = fam4.map((o) => JSON.stringify(o.snapshot()));
+    r4.mark('lk', 40, 41, 'act');
+    assert.notDeepEqual(JSON.parse(JSON.stringify(r4.state())), built);
+    assert.deepEqual(fam4.slice(1).map((o, i) => JSON.stringify(o.snapshot()) === before[i + 1]), [true, true], 'only the keeper changes (one undo entry holds the state once)');
+    fam4.forEach((o, i) => o.load(JSON.parse(before[i])));
+    assert.deepEqual(JSON.parse(JSON.stringify(r4.state())), built, 'undo by the bench: the keeper restores, the references wait');
+    /* a state of before (every object a whole copy) is read as it is */
+    const r5 = new m.TextRun(m.readTextWorld(authored));
+    const fam5 = m.textObjects(r5, { prefix: 'f' });
+    for (const o of fam5) o.load(JSON.parse(JSON.stringify(built)));
+    assert.deepEqual(JSON.parse(JSON.stringify(r5.state())), built, 'whole copies in every object (stored before) still read');
+    /* objects made again over the same run: the new ones keep it, not those of the earlier making */
+    const again = m.textObjects(r5, { prefix: 'g' });
+    assert.deepEqual(again.map((o) => o.snapshot()).slice(1), [{ keptBy: 'g:lk' }, { keptBy: 'g:lk' }]);
+    assert.deepEqual(again[0].snapshot(), built);
+    /* one object alone keeps its own run */
+    assert.deepEqual(o2.snapshot(), JSON.parse(JSON.stringify(r2.state())));
+    ok('stored states: an old text-lab bench keeps everything; junk gives the start; an empty state stays empty; a family stores the run once');
   }
   {
     /* find */

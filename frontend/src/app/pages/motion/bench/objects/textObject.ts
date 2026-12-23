@@ -4,11 +4,12 @@
  * stays free of any subject.
  *
  * Several objects may stand over ONE run (one per source, one above the other or side by side): their links go across them, a tap
- * on a link number brings the other one to the other end, and they share one state (each snapshot is the whole of it).
+ * on a link number brings the other one to the other end, and they share one state: the first keeps it in its snapshot, the others
+ * say who keeps it, so a bench stores the state once.
  */
 
 import type { BenchGroup, MarkKind } from '../benchTypes';
-import { TextObject, type TextObjectOptions } from '../../text/textBench';
+import { startFamily, TextObject, type TextObjectOptions } from '../../text/textBench';
 import type { TextRun } from '../../text/textRun';
 import { TextView } from '../../text/TextView';
 
@@ -33,6 +34,8 @@ export interface TextObjectsOptions {
 export function textObjects(run: TextRun, o: TextObjectsOptions): TextObject[] {
   const ids = run.world.texts.map((x) => x.id);
   const apart = (o.apart ?? true) && ids.length > 1;
+  /* made together: a family of their own, the first keeps the run (objects of an earlier making keep nothing) */
+  startFamily(run);
   const base = { run, ...(o.groups === undefined ? {} : { groups: o.groups }), ...(o.marks === undefined ? {} : { marks: o.marks }) };
   return apart ? ids.map((id) => textObject({ ...base, id: `${o.prefix}:${id}`, texts: [id] })) : [textObject({ ...base, id: o.prefix })];
 }

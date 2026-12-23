@@ -90,8 +90,8 @@ ELSE
 
     SELECT N''1d. personal links not renewed for 30 days'' AS section,
            COUNT(*) AS live_seats_with_link,
-           SUM(CASE WHEN COALESCE(s.link_renewed_at, s.created_at) < DATEADD(day, -30, @now) THEN 1 ELSE 0 END) AS not_renewed_30_days,
-           SUM(CASE WHEN s.link_renewed_at IS NOT NULL THEN 1 ELSE 0 END) AS renewed_at_least_once
+           ISNULL(SUM(CASE WHEN COALESCE(s.link_renewed_at, s.created_at) < DATEADD(day, -30, @now) THEN 1 ELSE 0 END), 0) AS not_renewed_30_days,
+           ISNULL(SUM(CASE WHEN s.link_renewed_at IS NOT NULL THEN 1 ELSE 0 END), 0) AS renewed_at_least_once
     FROM app.access s
     WHERE s.link_sealed IS NOT NULL
       AND s.revoked_at IS NULL AND s.status = N''active'' AND (s.expires_at IS NULL OR s.expires_at > @now);',
@@ -140,11 +140,11 @@ ELSE
     EXEC sp_executesql N'
     SELECT N''3. intakes'' AS section,
            COUNT(*) AS intakes,
-           SUM(CASE WHEN h.holders > 0 THEN 1 ELSE 0 END) AS with_intake_holder,
-           SUM(CASE WHEN h.holders = 0 THEN 1 ELSE 0 END) AS without_intake_holder,
-           SUM(CASE WHEN h.holders > 0 AND c.equal = 1 THEN 1 ELSE 0 END) AS holder_compared_equal,
-           SUM(CASE WHEN h.holders > 0 AND c.equal = 0 THEN 1 ELSE 0 END) AS holder_compared_unequal,
-           SUM(CASE WHEN h.holders > 0 AND c.equal IS NULL THEN 1 ELSE 0 END) AS holder_not_compared
+           ISNULL(SUM(CASE WHEN h.holders > 0 THEN 1 ELSE 0 END), 0) AS with_intake_holder,
+           ISNULL(SUM(CASE WHEN h.holders = 0 THEN 1 ELSE 0 END), 0) AS without_intake_holder,
+           ISNULL(SUM(CASE WHEN h.holders > 0 AND c.equal = 1 THEN 1 ELSE 0 END), 0) AS holder_compared_equal,
+           ISNULL(SUM(CASE WHEN h.holders > 0 AND c.equal = 0 THEN 1 ELSE 0 END), 0) AS holder_compared_unequal,
+           ISNULL(SUM(CASE WHEN h.holders > 0 AND c.equal IS NULL THEN 1 ELSE 0 END), 0) AS holder_not_compared
     FROM app.intake i
     CROSS APPLY (SELECT COUNT(*) AS holders FROM app.intake_holder x WHERE x.area_id = i.area_id) h
     OUTER APPLY (
@@ -187,14 +187,17 @@ ELSE
     EXEC sp_executesql N'
     SELECT N''4c. kept roots and their comparison'' AS section,
            COUNT(*) AS areas_with_kept_version,
-           SUM(x.kept_rows) AS kept_history_rows,
-           SUM(CASE WHEN c.equal = 1 THEN 1 ELSE 0 END) AS compared_equal,
-           SUM(CASE WHEN c.equal = 0 THEN 1 ELSE 0 END) AS compared_unequal,
-           SUM(CASE WHEN c.equal IS NULL THEN 1 ELSE 0 END) AS not_compared
-    FROM (SELECT area_id, COUNT(*) AS kept_rows FROM app.area_setup_history WHERE kept = 1 GROUP BY area_id) x
+           ISNULL(SUM(x.kept_rows), 0) AS kept_history_rows,
+           ISNULL(SUM(CASE WHEN c.equal = 1 AND x.newest_kept <= c.compared_at THEN 1 ELSE 0 END), 0) AS compared_equal,
+           ISNULL(SUM(CASE WHEN c.equal = 1 AND x.newest_kept > c.compared_at THEN 1 ELSE 0 END), 0) AS equal_but_kept_again_since,
+           ISNULL(SUM(CASE WHEN c.equal = 0 THEN 1 ELSE 0 END), 0) AS compared_unequal,
+           ISNULL(SUM(CASE WHEN c.equal IS NULL THEN 1 ELSE 0 END), 0) AS not_compared
+    FROM (SELECT area_id, COUNT(*) AS kept_rows, MAX(created_at) AS newest_kept
+            FROM app.area_setup_history WHERE kept = 1 GROUP BY area_id) x
     OUTER APPLY (
         SELECT CASE WHEN COUNT(*) = 0 THEN NULL
-                    WHEN SUM(CASE WHEN m.equal = 1 THEN 0 ELSE 1 END) = 0 THEN 1 ELSE 0 END AS equal
+                    WHEN SUM(CASE WHEN m.equal = 1 THEN 0 ELSE 1 END) = 0 THEN 1 ELSE 0 END AS equal,
+               MAX(m.compared_at) AS compared_at
         FROM app.move_check m
         WHERE m.kind = N''community-root'' AND m.ref_id = x.area_id AND m.area_id = x.area_id
           AND m.compared_at = (SELECT MAX(z.compared_at) FROM app.move_check z

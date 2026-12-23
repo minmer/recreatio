@@ -310,6 +310,14 @@ try {
     eq(plan.drafts.filter((d) => d.kind === 'texttype').length, doc.entries.length, 'text types: every entry is a text type');
   }
 
+  /* == A point inside a building block is a marker too (z5/t3), in the reader and in the strand parser ================ */
+  {
+    const p = LM.parseMarkup('{point=z5/t3} Słowa z klocka.')[0];
+    eq([p.attrs?.point, JSON.stringify(p.c).includes('point=')], ['z5/t3', false], 'markup: {point=z5/t3} is a marker, not words');
+    eq(SR.leadingAttrs('{point=z5/t3} Słowa').attrs.point, 'z5/t3', 'strands: the same marker');
+    eq(SR.leadingAttrs('{x=1, y=2} jest').attrs, {}, 'strands: other braces stay words');
+  }
+
   /* == Import changes a picture and a board key by key; node texts are checked too (coordinator, review fixes 2026-12-23) == */
   {
     const store = storeOf('MERGE');

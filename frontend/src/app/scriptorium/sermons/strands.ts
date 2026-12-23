@@ -20,9 +20,9 @@ export const strandsOf = (project: EntryData): Strand[] =>
  */
 const KEY = '(?:strand|point)';
 const VALUE = '(?:"[^"]*"|[\\p{L}\\p{N}_\\-/]+)';
-const ATTRS_END = new RegExp(`\\s*\\{((?:${KEY}=${VALUE}\\s*)+)\\}\\s*$`, 'iu');
-const ATTRS_START = new RegExp(`^\\{((?:${KEY}=${VALUE}\\s*)+)\\}\\s*`, 'iu');
-const PAIR = new RegExp(`(${KEY})=(?:"([^"]*)"|([\\p{L}\\p{N}_\\-/]+))`, 'giu');
+const ATTRS_END = new RegExp(`\\s*\\{((?:${KEY}=${VALUE}\\s*)+)\\}\\s*$`, 'u');
+const ATTRS_START = new RegExp(`^\\{((?:${KEY}=${VALUE}\\s*)+)\\}\\s*`, 'u');
+const PAIR = new RegExp(`(${KEY})=(?:"([^"]*)"|([\\p{L}\\p{N}_\\-/]+))`, 'gu');
 
 export function attrsOf(body: string): Record<string, string> {
   const out: Record<string, string> = {};

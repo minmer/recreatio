@@ -3,6 +3,11 @@
  * editor of `CodeAnswer.tsx`), its cases as the GOAL LINES — every visible example one line „transform(x) → y", the hidden cases one
  * line together. The runner stays as it is (`cogita/python.ts`, `runCode`): `run` and `check` hand it the code, the lines tick from
  * its results. Lines of code can be grouped and noted like words (`{ "line": <n> }`, from 1).
+ *
+ * 2026-12-23 — TYPING GOES THROUGH THE BENCH: what the learner types stands in the editor at once (`type`, `text`), and becomes the
+ * object's code — its stored state — by `commit`: the view does it through the bench (`onDirect`: ONE entry of undo, saved by the
+ * bench) after a pause in typing, when the field is left, when the page is hidden and when the view goes (`typingOn`). Every step the
+ * object performs commits first, so a run runs what stands in the editor.
  */
 
 import { t as tr } from '../../../../core/i18n';
@@ -44,8 +49,16 @@ export interface PythonObjectOptions {
 
 export interface PythonBenchObject extends BenchObject {
   readonly answer: PythonAnswer;
+  /** The object's code (what is stored and what runs). */
   code(): string;
-  setCode(code: string): void;
+  /** What the editor shows: the code typed since the last commit, else the object's code. */
+  text(): string;
+  /** The learner types: it stands in the editor at once, the object's code it becomes only by `commit`. */
+  type(code: string): void;
+  /** Is something typed that is not yet the object's code? */
+  pending(): boolean;
+  /** What was typed becomes the object's code (true: the code changed). On a bench only through `onDirect` (`typingOn`). */
+  commit(): boolean;
   /** The cases as goal lines (the same language as the bench's goals: `case("example-1")`, `hidden()`). */
   goalLines(): readonly ProgramGoal[];
   /** The last run (`null`: not run since the code changed) and whether one is going on. */
@@ -64,11 +77,24 @@ export function makePythonObject(options: PythonObjectOptions): PythonBenchObjec
   const { id, answer } = options;
   const tests = answer.tests ?? [];
   let state: PyState = { v: 1, code: answer.starter, marks: [], notes: {} };
+  /* typed since the last commit (null: nothing) — shown in the editor, never stored before it is committed */
+  let typed: string | null = null;
   let last: PythonRun | null = null;
   let going: Promise<PythonRun> | null = null;
   const listeners = new Set<() => void>();
   const notify = (): void => { for (const l of [...listeners]) l(); };
-  const lines = (): string[] => state.code.split('\n');
+  const text = (): string => typed ?? state.code;
+  const lines = (): string[] => text().split('\n');
+  const commit = (): boolean => {
+    if (typed === null) return false;
+    const next = typed;
+    typed = null;
+    if (next === state.code) return false;
+    state = { ...state, code: next };
+    last = null;
+    notify();
+    return true;
+  };
 
   const goalLines = (): ProgramGoal[] => [
     ...tests.map((x, i): ProgramGoal => ({ id: `example-${i + 1}`, label: tr('program.python.case', { n: i + 1, input: compactJson(x.input, 60), expected: compactJson(x.output, 60) }), when: `case("example-${i + 1}")`, close: null })),

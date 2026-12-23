@@ -24,7 +24,7 @@ import { isExprError, isList, isRecord, makeRecord, newEnv, toNum, truth, type E
 import { wordForm, wordsOf } from '../../../library/words';
 import type { Address, BenchGroup, BenchMember, BenchObject, BenchView, MarkKind, Step, StepName } from '../bench/benchTypes';
 import { segmentAddress, verseOf, wordAt, type TextSource, type TextThing } from './textModel';
-import { readTextState, type TextRun, type TextSeg, type TextState } from './textRun';
+import { textStateOf, type TextRun, type TextSeg, type TextState } from './textRun';
 
 export type TextAt =
   | { readonly kind: 'range'; readonly t: string; readonly a: number; readonly b: number }
@@ -46,8 +46,17 @@ export function readTextAt(at: unknown): TextAt | null {
   return null;
 }
 
-/** The objects that stand over one run, and which texts each shows (links go across them). */
+/**
+ * The objects that stand over one run, and which texts each shows (links go across them). The first of them KEEPS the run in its
+ * snapshot; the others' snapshots only say who keeps it (`{ keptBy }`), so a bench stores the run once, not once per object.
+ */
 const FAMILY = new WeakMap<TextRun, Map<string, readonly string[]>>();
+
+/** Objects made together over a run start a family of their own: those of an earlier making (not on any bench now) keep nothing. */
+export function startFamily(run: TextRun): void { FAMILY.delete(run); }
+
+/** The snapshot of an object whose run another object keeps: who keeps it (`null`: it is no such snapshot). */
+const keptBy = (v: unknown): string | null => (isObj(v) && typeof v.keptBy === 'string' && Object.keys(v).length === 1 ? v.keptBy : null);
 
 export interface TextObjectOptions {
   readonly id: string;
@@ -498,8 +507,22 @@ export class TextObject implements BenchObject, TextHost {
     return { names, functions: this.run.functions() };
   }
 
-  snapshot(): unknown { return JSON.parse(JSON.stringify(this.run.state())) as TextState; }
-  load(state: unknown): void { this.run.load(readTextState(state)); }
+  /** Which object of the family keeps the run in its snapshot (the first). */
+  private keeper(): string { const first = this.family().keys().next(); return first.done === true ? this.id : first.value; }
+  /** The whole state — kept by the first object of the family; the others say who keeps it. */
+  snapshot(): unknown {
+    const keeper = this.keeper();
+    return keeper === this.id ? JSON.parse(JSON.stringify(this.run.state())) as TextState : { keptBy: keeper };
+  }
+  /**
+   * A stored state back: the state (also one every object of a family kept before WB-TEXT-12), an old shot of a text lab (version 1,
+   * `{ things, text }`: its text), or a reference to the object that keeps the run (nothing to do here: that one loads it). What is no
+   * state at all gives the author's start, never an empty text.
+   */
+  load(state: unknown): void {
+    if (keptBy(state) !== null) return;
+    this.run.load(textStateOf(state));
+  }
   subscribe(listener: () => void): () => void { return this.run.subscribe(listener); }
   dispose(): void {
     this.reveals.clear();

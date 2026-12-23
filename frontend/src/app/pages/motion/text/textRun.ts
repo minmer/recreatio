@@ -59,9 +59,13 @@ const EMPTY: TextState = { segs: [], links: [], builds: {}, layers: [] };
 const str = (v: unknown, max = 60): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** A text state out of an answer or a step (tolerant: what does not fit falls away). */
+/**
+ * A text state out of an answer or a step (tolerant: what does not fit falls away). `null` for what is no text state at all — a value
+ * with none of `segs`, `links`, `builds`, `layers` (junk, or a shot that wraps one): the run then starts from the author's start
+ * instead of an empty state. A real empty state (`{ segs: [], … }`) stays empty.
+ */
 export function readTextState(v: unknown): TextState | null {
-  if (!isObj(v)) return null;
+  if (!isObj(v) || !('segs' in v || 'links' in v || 'builds' in v || 'layers' in v)) return null;
   const segs = (Array.isArray(v.segs) ? v.segs : []).slice(0, TEXT_LIMITS.segments).flatMap((x): TextSeg[] => {
     if (!isObj(x) || typeof x.a !== 'number' || typeof x.b !== 'number' || str(x.id) === '' || str(x.t) === '') return [];
     const fields = readFields(x.fields);
@@ -72,6 +76,15 @@ export function readTextState(v: unknown): TextState | null {
   if (isObj(v.builds)) for (const [k, lv] of Object.entries(v.builds).slice(0, TEXT_LIMITS.structures)) if (Array.isArray(lv)) builds[k] = lv.slice(0, TEXT_LIMITS.levels).map((l) => (Array.isArray(l) ? l.map((x) => str(x, 40)).filter((x) => x !== '').slice(0, 4) : [])).filter((l) => l.length > 0);
   const layers = (Array.isArray(v.layers) ? v.layers : []).map((x) => str(x, 40)).filter((x) => x !== '').slice(0, TEXT_LIMITS.layers);
   return { segs, links, builds, layers };
+}
+
+/**
+ * A text state as a bench hands it back: the state itself, or an old shot of a text lab (version 1, `{ things: [], text: <state> }`,
+ * which `benchStore.readBenchState` keeps whole as the one object of an old bench) — its `text`. `null`: nothing usable (the start).
+ */
+export function textStateOf(v: unknown): TextState | null {
+  if (isObj(v) && !('segs' in v || 'links' in v || 'builds' in v || 'layers' in v) && ('text' in v || 'things' in v)) return readTextState(v.text);
+  return readTextState(v);
 }
 
 /** A mark's own fields: up to eight names with short words (null: none). */

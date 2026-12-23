@@ -68,7 +68,7 @@ END;
 
 SELECT N'dry run' AS what, COALESCE(@curVersion, 0) + 1 AS new_version, @pickEpoch AS new_epoch,
        CASE WHEN @curVersion IS NULL THEN N'no current version: only the kept one is written'
-            ELSE N'current version goes to history, kept version becomes the next' END AS plan;
+            ELSE N'current version goes to history, kept version becomes the next' END AS what_happens;
 
 IF @confirm = 0
 BEGIN
