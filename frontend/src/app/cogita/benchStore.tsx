@@ -357,9 +357,9 @@ export function useKeptBenchState(store: BenchStore, scope: string, bench: strin
  * 2026-12-23 (WB-FRAME-27) — THE STORED STATE OF A BENCH, READ AGAIN whenever what is kept may have changed: the learner's progress (a
  * younger state from another device arrives a while after the page opened) or another tab. Hand it to `useBench` as `state`: the bench
  * lays a younger one on when nothing was changed there since, else keeps the younger of the two with the other one step of undo away.
+ * `read`: how this bench is read (kept stable by the host, `useCallback`), e.g. `() => store.readState(scope, bench, sign, oldObject)`.
  */
-export function useStoredBenchState(store: BenchStore, scope: string, bench: string, sign: string, oldObject: string): BenchStateV2 | null {
-  const read = useCallback(() => store.readState(scope, bench, sign, oldObject), [store, scope, bench, sign, oldObject]);
+export function useStoredBenchState(store: BenchStore, read: () => BenchStateV2 | null): BenchStateV2 | null {
   const [state, setState] = useState<BenchStateV2 | null>(read);
   useEffect(() => {
     /* the same one again (its sign and stamp): no news */
