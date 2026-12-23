@@ -229,13 +229,15 @@ try {
 
   /* -- 8. where a thing of the stock can be laid (WB-SCENE-15): named by the object, never built outside ------------------- */
   {
-    /* the blinker: a resistor into the free places that take it; a capacitor not into a resistor's place */
+    /* the blinker: a part into the free places (its four take any part), and onto a free point only when its kind may lie freely */
     const b = make();
-    const forR = b.insertPlaces('part:0').map((a) => a.at.part);
-    assert.deepEqual(forR.sort(), ['s1', 's2'], `the places of a resistor: ${forR}`);
-    assert.deepEqual(b.insertPlaces('part:1').map((a) => a.at.part).sort(), ['s3', 's4'], 'the places of a capacitor');
+    const placesOf = (stockId) => b.insertPlaces(stockId).map((x) => x.at.part ?? 'point');
+    const lies = (kind) => b.program.world.kinds.get(kind)?.spec.scene?.drag === true;
+    assert.deepEqual(placesOf('part:0'), ['s1', 's2', 's3', 's4', ...(lies('resistor') ? ['point'] : [])], 'the places of a resistor');
+    assert.deepEqual(placesOf('part:1'), ['s1', 's2', 's3', 's4', ...(lies('capacitor') ? ['point'] : [])], 'the places of a capacitor');
     assert.equal(b.perform({ insert: 'w', at: 'p' }, { w: 'part:0', value: 18000, p: [b.insertPlaces('part:0')[0]] }), true, 'laid at the first place named');
-    assert.equal(b.insertPlaces('part:0').length, 1, 'that place is taken now');
+    assert.deepEqual(placesOf('part:0').filter((x) => x !== 'point'), ['s2', 's3', 's4'], 'that place is taken now');
+    for (const x of b.insertPlaces('part:1')) { const c = make(); assert.equal(c.perform({ insert: 'w', at: 'p' }, { w: 'part:1', value: 47, p: [x] }), true, `a capacitor at ${JSON.stringify(x.at)}`); }
     assert.equal(b.insertPlaces('part:9').length, 0, 'nothing for what is not in the box');
     /* the cell: six name cards on six blank callouts — every card has a place, laying fills one, the last card finds the last blank */
     const cellDoc = JSON.parse(await readFile(join(process.cwd(), 'scripts/fixtures/scenes/cell.json'), 'utf8'));

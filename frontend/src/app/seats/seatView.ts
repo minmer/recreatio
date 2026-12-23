@@ -26,6 +26,7 @@ import type { SeatView } from './seatContext';
 import { openSteps, type SeatForm } from '../steps/steps';
 import { rememberSeatAreaKeys } from '../roles/roleBundle';
 import { recall, remember } from './seatKeep';
+import { renewWhenDue } from './seatRenew';
 import { t } from '../core/i18n';
 import { WorkspaceError } from '../core/session';
 
@@ -129,6 +130,9 @@ export function useSeat(token: string, keyText: string | null): Opened {
 
         /* Er geht auf — also ist er der richtige, und er darf bleiben. */
         remember(token, held);
+
+        /* P0.3 Schritt 6 — lag sein Schlüssel je unter dem Bereich, macht der Browser einmal einen neuen Link. */
+        void renewWhenDue(token, found.seatId, key);
       } catch {
         if (stale()) return;
         setSeatKey(null);

@@ -16,7 +16,7 @@
 
 import { fromBase64Url } from '../core/crypto';
 import { call } from '../core/session';
-import { rotateSeat } from './seat';
+import { rotateSeat, seatPath } from './seat';
 import { loadSeatChats, seatIdentity } from './seatChat';
 import { announceSeats, forget, heldSeats, keyTextOf, markReplaced, remember, underOf } from './seatKeep';
 
@@ -63,15 +63,16 @@ export async function renewWhenDue(token: string, seatId: string, seatKey: Uint8
 
   remember(next.token, fromBase64Url(next.key), under);
   forget(token);
-  markReplaced(next.token);
+  markReplaced(next.token, 'renewed');
   asked.add(next.token);
 
   /*
-   * Die eigene Ansicht trägt das Token im Pfad (`#/seat/<token>`) — dann dorthin, ohne Schlüssel in der Adresse (er
-   * liegt schon im Browser, `remember`); sonst lesen die Seiten ihre Plätze neu (`SEATS_EVENT`).
+   * Steht der alte Token in der Adresse, dann über die Adresse, wie jeder Link (wie nach einer Berichtigung,
+   * `Submission`): sie legt den neuen Schlüssel ab, räumt auf und öffnet dieselbe Seite neu. Sonst lesen die Seiten,
+   * auf denen der Platz gilt, ihre Plätze neu (`SEATS_EVENT`).
    */
   if (typeof window !== 'undefined' && window.location.hash.includes(encodeURIComponent(token))) {
-    window.location.hash = `#/seat/${encodeURIComponent(next.token)}`;
+    window.location.hash = seatPath(next, under);
   }
   announceSeats();
   return next.token;
