@@ -8,6 +8,10 @@
  *
  * <b>Den Namen tippen</b> — gegen den falschen Knopf. Danach geht es zum übergeordneten Bereich (oder zur Liste), und
  * die Listen der Bereiche werden neu geholt.
+ *
+ * <b>Mit allen Unterbereichen</b> (2026-12-23): stehen Unterbereiche im Weg, bietet ein Häkchen an, sie mitzunehmen —
+ * die Vorschau kommt dann neu, für alles darunter. Der Dienst lässt das nur zu, wenn niemand sonst in einen von ihnen
+ * hineinkommt (andere Konten, Links, Menschen mit persönlichem Link); sonst nennt er sie.
  */
 
 import { useEffect, useState } from 'react';
@@ -36,24 +40,43 @@ export function AreaDelete({ who, area, onAct }: {
   const [roleNames, setRoleNames] = useState<ReadonlyMap<string, string>>(new Map());
   const [typed, setTyped] = useState('');
   const [letGo, setLetGo] = useState(false);
+  const [withChildren, setWithChildren] = useState(false);
+  /* Einmal gesehen, dass Unterbereiche im Weg stehen — das Häkchen bleibt dann, auch während die Vorschau neu lädt. */
+  const [hasChildren, setHasChildren] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
+  /* Beim Öffnen: alles von vorn (auch ohne Unterbereiche). */
+  useEffect(() => {
+    if (!open) return undefined;
+    let alive = true;
+    setTyped('');
+    setLetGo(false);
+    setWithChildren(false);
+    setHasChildren(false);
+    void myRoleNames(who).then((found) => { if (alive) setRoleNames(found); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [open, who]);
+
+  /* Die Vorschau — neu, sobald das Häkchen „mit Unterbereichen" wechselt. */
   useEffect(() => {
     if (!open) return undefined;
     let alive = true;
     setPlan(null);
     setFailed(null);
-    setTyped('');
-    setLetGo(false);
-    void loadAreaDeletion(area.areaId)
-      .then((found) => { if (alive) setPlan(found); })
+    void loadAreaDeletion(area.areaId, withChildren)
+      .then((found) => {
+        if (!alive) return;
+        setPlan(found);
+        if (found.blockers.some((b) => b.code === 'children')) setHasChildren(true);
+      })
       .catch((e: unknown) => { if (alive) setFailed(e instanceof WorkspaceError && e.detail !== null ? e.message : t('areasDelete.modal.checkFailed')); });
-    void myRoleNames(who).then((found) => { if (alive) setRoleNames(found); }).catch(() => undefined);
     return () => { alive = false; };
-  }, [open, area.areaId, who, t]);
+  }, [open, withChildren, area.areaId, t]);
 
   const uses = plan?.blockers.find((b) => b.overridable) ?? null;
+  /* Das Häkchen, solange es gesetzt ist, oder wenn Unterbereiche im Weg stehen. */
+  const offerChildren = withChildren || hasChildren;
   const ready = plan !== null && plan.mayDelete && (!plan.needsLetGo || letGo)
     && typed.trim().toLowerCase() === plan.name.trim().toLowerCase() && !busy;
 
@@ -62,7 +85,7 @@ export function AreaDelete({ who, area, onAct }: {
     setBusy(true);
     setFailed(null);
     try {
-      await deleteArea(area.areaId, typed.trim(), letGo);
+      await deleteArea(area.areaId, typed.trim(), letGo, withChildren);
     } catch (e) {
       setFailed(e instanceof WorkspaceError ? e.message : t('areasDelete.modal.failed'));
       setBusy(false);
@@ -98,6 +121,16 @@ export function AreaDelete({ who, area, onAct }: {
             <div className="wk-note wk-delete-warn" role="alert" data-area-delete-blocked="">
               <p><strong>{t('areasDelete.modal.cannot')}</strong></p>
               <ul>{blockerLines(t, plan).map((line) => <li key={line}>{line}</li>)}</ul>
+            </div>
+          )}
+
+          {offerChildren && (
+            <div className="wk-note" data-area-delete-children="">
+              <label className="wk-check">
+                <input type="checkbox" checked={withChildren} disabled={busy} onChange={(e) => setWithChildren(e.target.checked)} data-area-delete-with-children="" />
+                <span>{t('areasDelete.modal.withChildren')}</span>
+              </label>
+              <p>{t('areasDelete.modal.withChildrenHint')}</p>
             </div>
           )}
 

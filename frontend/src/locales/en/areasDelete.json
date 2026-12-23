@@ -17,6 +17,8 @@
     "controllers": "Data controllers based here are closed (their history stays): {names}",
     "stays": "People keep their accounts; other areas and their content stay.",
     "letGo": "Delete these too, although they are used elsewhere",
+    "withChildren": "Delete it together with all areas inside it",
+    "withChildrenHint": "The areas inside it, however deep they go, disappear with it — with everything in them. This is possible only if no one but you has access to them.",
     "typeName": "Type the name of the area — <b>{name}</b> — to confirm",
     "go": "Delete for good",
     "working": "Deleting…",
@@ -24,6 +26,7 @@
     "noUndo": "This cannot be undone."
   },
   "count": {
+    "subAreas": { "one": "{count} area inside it, with everything in it", "other": "{count} areas inside it, with everything in them" },
     "instances": { "one": "{count} area inside it that belongs to a form entry", "other": "{count} areas inside it that belong to form entries" },
     "members": { "one": "access of {count} member", "other": "access of {count} members" },
     "seats": { "one": "{count} person with a link or entry (their place here)", "other": "{count} people with a link or entry (their places here)" },
@@ -53,6 +56,8 @@
     "virtualArea": "This area is the rule of a form (“areas of persons”). Remove it in that form's settings.",
     "instance": "This area belongs to one form entry. It goes when the entry or its form is deleted.",
     "children": "Areas inside it: {areas}. Delete them or move them elsewhere first.",
+    "othersInside": "Others also have access to these areas inside it: {areas}. Take their access away first or move those areas elsewhere.",
+    "childKept": "These areas inside it are never deleted together with another one — a private area or a conversation between two people: {areas}.",
     "controller": "The data controller {name} is based here, and other areas rely on it: {areas}. Give them another data controller first.",
     "pages": "This area answers for public pages that stay: {pages}. Choose another responsible area in the page editor first.",
     "foreignForms": "Forms of other areas keep questions sealed for this area ({areas}). Change those forms first.",
@@ -68,5 +73,11 @@
     "answers": { "one": "{count} saved set of answers outside", "other": "{count} saved sets of answers outside" },
     "sessions": { "one": "{count} session outside", "other": "{count} sessions outside" },
     "references": { "one": "{count} reference from another library", "other": "{count} references from other libraries" }
+  },
+  "others": {
+    "area": "{name} ({who})",
+    "accounts": { "one": "{count} other account", "other": "{count} other accounts" },
+    "links": { "one": "{count} access link", "other": "{count} access links" },
+    "seats": { "one": "{count} person with a personal link", "other": "{count} people with a personal link" }
   }
 }

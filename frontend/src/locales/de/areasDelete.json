@@ -17,6 +17,8 @@
     "controllers": "Verantwortliche für die Daten mit Sitz hier werden geschlossen (ihre Geschichte bleibt): {names}",
     "stays": "Die Menschen behalten ihre Konten; andere Bereiche und ihr Inhalt bleiben.",
     "letGo": "Auch diese löschen, obwohl sie anderswo benutzt werden",
+    "withChildren": "Zusammen mit allen Bereichen darin löschen",
+    "withChildrenHint": "Die Bereiche darin, so tief sie gehen, verschwinden mit ihm — mit allem, was in ihnen liegt. Das geht nur, wenn niemand außer dir Zugang zu ihnen hat.",
     "typeName": "Zur Bestätigung den Namen des Bereichs eingeben — <b>{name}</b>",
     "go": "Endgültig löschen",
     "working": "Lösche…",
@@ -24,6 +26,7 @@
     "noUndo": "Das lässt sich nicht rückgängig machen."
   },
   "count": {
+    "subAreas": { "one": "{count} Bereich darin, mit allem, was in ihm liegt", "other": "{count} Bereiche darin, mit allem, was in ihnen liegt" },
     "instances": { "one": "{count} Bereich darin, der zu einer Einsendung gehört", "other": "{count} Bereiche darin, die zu Einsendungen gehören" },
     "members": { "one": "der Zugang von {count} Mitglied", "other": "der Zugang von {count} Mitgliedern" },
     "seats": { "one": "{count} Person mit Link oder Einsendung (ihr Platz hier)", "other": "{count} Personen mit Link oder Einsendung (ihre Plätze hier)" },
@@ -53,6 +56,8 @@
     "virtualArea": "Dieser Bereich ist die Regel eines Formulars („Bereiche der Personen“). Entferne ihn in den Einstellungen des Formulars.",
     "instance": "Dieser Bereich gehört zu einer Einsendung. Er geht, wenn die Einsendung oder ihr Formular gelöscht wird.",
     "children": "Bereiche darin: {areas}. Lösche sie zuerst oder hänge sie woandershin.",
+    "othersInside": "Zu diesen Bereichen darin haben auch andere Zugang: {areas}. Nimm ihnen zuerst den Zugang oder hänge diese Bereiche woandershin.",
+    "childKept": "Diese Bereiche darin werden nie zusammen mit einem anderen gelöscht — ein privater Bereich oder ein Gespräch zu zweit: {areas}.",
     "controller": "Der Verantwortliche für die Daten {name} hat hier seinen Sitz, und andere Bereiche hängen an ihm: {areas}. Gib ihnen zuerst einen anderen.",
     "pages": "Dieser Bereich steht für öffentliche Seiten gerade, die bleiben: {pages}. Wähle zuerst im Seiteneditor einen anderen verantwortlichen Bereich.",
     "foreignForms": "Formulare anderer Bereiche versiegeln Fragen für diesen Bereich ({areas}). Ändere zuerst diese Formulare.",
@@ -68,5 +73,11 @@
     "answers": { "one": "{count} gespeicherter Satz Antworten außerhalb", "other": "{count} gespeicherte Sätze Antworten außerhalb" },
     "sessions": { "one": "{count} Sitzung außerhalb", "other": "{count} Sitzungen außerhalb" },
     "references": { "one": "{count} Verweis aus einer anderen Bibliothek", "other": "{count} Verweise aus anderen Bibliotheken" }
+  },
+  "others": {
+    "area": "{name} ({who})",
+    "accounts": { "one": "{count} anderes Konto", "other": "{count} andere Konten" },
+    "links": { "one": "{count} Zugangslink", "other": "{count} Zugangslinks" },
+    "seats": { "one": "{count} Person mit persönlichem Link", "other": "{count} Personen mit persönlichem Link" }
   }
 }

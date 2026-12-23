@@ -7,9 +7,18 @@ namespace Api;
 /// 2026-12-06 (Eigentümer: „das Löschen des Bereichs selbst") — EINEN BEREICH LÖSCHEN.
 ///
 /// <code>
-///   GET  /workspace/area/{id}/delete    Vorschau: darf ich, was ginge mit, was steht im Weg
-///   POST /workspace/area/{id}/delete    { confirm: "&lt;Name des Bereichs&gt;", letGoUses?: true } — in EINER Transaktion
+///   GET  /workspace/area/{id}/delete    Vorschau: darf ich, was ginge mit, was steht im Weg (?withChildren=1: mit Unterbereichen)
+///   POST /workspace/area/{id}/delete    { confirm: "&lt;Name des Bereichs&gt;", letGoUses?: true, withChildren?: true } — in EINER Transaktion
 /// </code>
+///
+/// <para><b>Mit allen Unterbereichen</b> (2026-12-23, Eigentümer: „ein Bereich mit allen Unterbereichen — wenn niemand
+/// sonst Zugang hat"): <c>withChildren</c> nimmt jeden Bereich darunter mit, so tief es geht, samt allem, was in ihm
+/// liegt. Nur, wenn in KEINEM dieser Unterbereiche jemand anderer hineinkommt (<c>othersInside</c>, nennt sie): kein
+/// anderes Konto mit einem gültigen Zertifikat dort (über welche gehaltene Rolle auch immer), kein Link, der noch
+/// hineinführt, kein lebender Platz (ein Mensch mit persönlichem Link) dort oder mit einer Rolle, die dort liest.
+/// Ein privater Bereich oder eine Rozmowa zu zweit darunter geht nie mit (<c>childKept</c>). Für den Bereich selbst
+/// gilt, was immer galt: wer ihn führt, entscheidet, seine Mitglieder werden gezählt. Die Kleinbereiche der Formulare
+/// sind keine Unterbereiche in diesem Sinn — sie gehen wie immer mit ihrem Formular.</para>
 ///
 /// <para><b>Wer.</b> Wer den Bereich FÜHRT: eine eigene Rolle mit einem gültigen <c>admin</c>-Zertifikat am Bereich
 /// (<see cref="Controllers.AdminRolesAsync"/>, wie Archivieren und der Administrator danych). Sonst 404 — wie bei
@@ -59,7 +68,7 @@ public static class AreaDeletion
         app.MapPost("/workspace/area/{id:guid}/delete", DeleteAsync);
     }
 
-    public sealed record DeleteRequest(string? Confirm, bool? LetGoUses);
+    public sealed record DeleteRequest(string? Confirm, bool? LetGoUses, bool? WithChildren = null);
 
     /// <summary>Was im Weg steht — oder was nur mit Zustimmung mitgeht (<c>Overridable</c>).</summary>
     internal sealed record Blocker(string Code, object? Detail = null, bool Overridable = false);
@@ -72,7 +81,8 @@ public static class AreaDeletion
         List<string> Roles,
         List<string> EmptiedPages,
         List<string> UnboundPages,
-        List<string> Controllers)
+        List<string> Controllers,
+        bool WithChildren = false)
     {
         public bool Blocked => Blockers.Any(b => !b.Overridable);
         public bool NeedsLetGo => Blockers.Any(b => b.Overridable);
@@ -87,7 +97,8 @@ public static class AreaDeletion
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var mine = await MineAsync(connection, who.Value.AccountId, ctx.RequestAborted);
-        var plan = await PreviewOfAsync(connection, mine, id, ctx.RequestAborted);
+        var withChildren = ctx.Request.Query["withChildren"].ToString() is "1" or "true";
+        var plan = await PreviewOfAsync(connection, mine, id, ctx.RequestAborted, who.Value.AccountId, withChildren);
         if (plan is null)
         {
             await Fail(ctx, StatusCodes.Status404NotFound, "notAdmin", NotYours);
@@ -98,18 +109,23 @@ public static class AreaDeletion
 
     private const string NotYours = "Takiego obszaru nie ma albo go nie prowadzisz.";
 
-    /// <summary>Die Vorschau für diese Rollen — <c>null</c>: keine führt den Bereich (oder es gibt ihn nicht).</summary>
-    internal static async Task<Plan?> PreviewOfAsync(SqlConnection connection, List<Guid> mine, Guid id, CancellationToken ct)
+    /// <summary>
+    /// Die Vorschau für diese Rollen — <c>null</c>: keine führt den Bereich (oder es gibt ihn nicht). <paramref name="account"/>:
+    /// wer fragt — mit <paramref name="withChildren"/> zählt jedes ANDERE Konto als „jemand anderer" (ohne: jedes).
+    /// </summary>
+    internal static async Task<Plan?> PreviewOfAsync(
+        SqlConnection connection, List<Guid> mine, Guid id, CancellationToken ct, Guid? account = null, bool withChildren = false)
     {
         if (!await LeadsAsync(connection, null, mine, id, ct)) return null;
         await AreaPurge.PrepareAsync(connection, null, ct);
-        return await AnalyseAsync(connection, null, id, DateTimeOffset.UtcNow, ct);
+        return await AnalyseAsync(connection, null, id, DateTimeOffset.UtcNow, ct, withChildren, account);
     }
 
     internal static object Json(Guid id, Plan plan) => new
     {
         areaId = Ids.ToText(id),
         name = plan.Name,
+        withChildren = plan.WithChildren,
         mayDelete = !plan.Blocked,
         needsLetGo = plan.NeedsLetGo,
         blockers = plan.Blockers.Select(b => new { code = b.Code, detail = b.Detail, overridable = b.Overridable }),
@@ -132,7 +148,8 @@ public static class AreaDeletion
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var mine = await MineAsync(connection, who.Value.AccountId, ctx.RequestAborted);
-        var outcome = await DeleteOfAsync(connection, mine, id, body.Confirm, body.LetGoUses == true, ctx.RequestAborted);
+        var outcome = await DeleteOfAsync(connection, mine, id, body.Confirm, body.LetGoUses == true, ctx.RequestAborted,
+            who.Value.AccountId, body.WithChildren == true);
 
         switch (outcome.Code)
         {
@@ -161,7 +178,8 @@ public static class AreaDeletion
     /// Zustimmung?), löschen. Die Dateien geht der Rufer nach dem Commit an (<see cref="AreaPurge.DropFiles"/>).
     /// </summary>
     internal static async Task<Outcome> DeleteOfAsync(
-        SqlConnection connection, List<Guid> mine, Guid id, string? confirm, bool letGoUses, CancellationToken ct)
+        SqlConnection connection, List<Guid> mine, Guid id, string? confirm, bool letGoUses, CancellationToken ct,
+        Guid? account = null, bool withChildren = false)
     {
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
 
@@ -176,7 +194,7 @@ public static class AreaDeletion
 
         var now = DateTimeOffset.UtcNow;
         await AreaPurge.PrepareAsync(connection, tx, ct);
-        var plan = await AnalyseAsync(connection, tx, id, now, ct);
+        var plan = await AnalyseAsync(connection, tx, id, now, ct, withChildren, account);
         if (plan is null) return new Outcome("notAdmin", null, null);
         if (!ConfirmMatches(confirm, plan.Name)) return new Outcome("confirm", plan, null);
         if (plan.Blocked) return new Outcome("blocked", plan, null);
@@ -206,18 +224,22 @@ public static class AreaDeletion
     /// Füllt <c>#dead</c> (der Bereich und seine eigenen Kleinbereiche) und <c>#doomed</c> (Rollen nur für sie) und
     /// zählt. Schreibt nichts ausser den Arbeitstabellen — die Vorschau und das Löschen sehen dasselbe.
     /// </summary>
-    internal static async Task<Plan?> AnalyseAsync(SqlConnection connection, SqlTransaction? tx, Guid areaId, DateTimeOffset now, CancellationToken ct)
+    internal static async Task<Plan?> AnalyseAsync(
+        SqlConnection connection, SqlTransaction? tx, Guid areaId, DateTimeOffset now, CancellationToken ct,
+        bool withChildren = false, Guid? account = null)
     {
         await using (var fill = new SqlCommand(Fill, connection, tx) { CommandTimeout = 60 })
         {
             fill.Parameters.AddWithValue("@area", areaId);
             fill.Parameters.AddWithValue("@now", now);
+            fill.Parameters.AddWithValue("@children", withChildren);
             await fill.ExecuteNonQueryAsync(ct);
         }
 
         await using var cmd = new SqlCommand(Look, connection, tx) { CommandTimeout = 60 };
         cmd.Parameters.AddWithValue("@area", areaId);
         cmd.Parameters.AddWithValue("@now", now);
+        cmd.Parameters.AddWithValue("@me", (object?)account ?? DBNull.Value);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
 
         if (!await reader.ReadAsync(ct)) return null;
@@ -232,6 +254,21 @@ public static class AreaDeletion
         await reader.NextResultAsync(ct);
         while (await reader.ReadAsync(ct)) children.Add(new { id = Ids.ToText(reader.GetGuid(0)), name = reader.GetString(1) });
         if (children.Count > 0) blockers.Add(new Blocker("children", children));
+
+        /* Mit Unterbereichen: wer ausser mir hineinkommt, und welche nie mitgehen. Ohne: keine Zeile. */
+        var others = new List<object>();
+        var kept = new List<object>();
+        await reader.NextResultAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            var (sub, subName) = (Ids.ToText(reader.GetGuid(0)), reader.GetString(1));
+            int accounts = reader.GetInt32(2), links = reader.GetInt32(3), seats = reader.GetInt32(4);
+            if (accounts + links + seats > 0) others.Add(new { id = sub, name = subName, accounts, links, seats });
+            if (reader.GetInt32(5) == 1) kept.Add(new { id = sub, name = subName, reason = "personal" });
+            else if (reader.GetInt32(6) == 1) kept.Add(new { id = sub, name = subName, reason = "conversation" });
+        }
+        if (others.Count > 0) blockers.Add(new Blocker("othersInside", others));
+        if (kept.Count > 0) blockers.Add(new Blocker("childKept", kept));
 
         var held = new List<(string Controller, string Area)>();
         await reader.NextResultAsync(ct);
@@ -285,7 +322,7 @@ public static class AreaDeletion
         await reader.NextResultAsync(ct);
         while (await reader.ReadAsync(ct)) controllers.Add(reader.GetString(0));
 
-        return new Plan(name, blockers, counts, roles, emptied, unbound, controllers);
+        return new Plan(name, blockers, counts, roles, emptied, unbound, controllers, withChildren);
     }
 
     /// <summary>Was eine Rolle anderswo trägt — dann bleibt sie, auch wenn sie hier entstand.</summary>
@@ -306,7 +343,10 @@ public static class AreaDeletion
         AND NOT EXISTS (SELECT 1 FROM app.area_import_key o WHERE o.item_kind = N'role' AND o.ref_id = r.id AND o.area_id NOT IN (SELECT id FROM #dead))
         """;
 
-    /// <summary>Die Arbeitstabellen füllen: der Bereich, seine Kleinbereiche, die Rollen nur für sie.</summary>
+    /// <summary>
+    /// Die Arbeitstabellen füllen: der Bereich, seine Kleinbereiche, die Rollen nur für sie — mit <c>@children</c> auch
+    /// jeder Bereich darunter (und deren Kleinbereiche).
+    /// </summary>
     private const string Fill = $"""
         SET NOCOUNT ON;
         DELETE FROM #dead;
@@ -315,6 +355,7 @@ public static class AreaDeletion
         INSERT INTO #dead (id) SELECT id FROM app.area WHERE id = @area;
 
         -- 0120: die virtuellen Bereiche seiner Formulare und deren Kleinbereiche — so tief sie gehen.
+        -- 2026-12-23: mit @children auch die Unterbereiche, so tief sie gehen (ein Kreis endet, wo nichts mehr dazukommt).
         WHILE 1 = 1
         BEGIN
             INSERT INTO #dead (id)
@@ -323,7 +364,10 @@ public static class AreaDeletion
                AND v.area_id NOT IN (SELECT id FROM #dead)
             UNION
             SELECT i.area_id FROM app.area_instance i
-             WHERE i.virtual_area_id IN (SELECT id FROM #dead) AND i.area_id NOT IN (SELECT id FROM #dead);
+             WHERE i.virtual_area_id IN (SELECT id FROM #dead) AND i.area_id NOT IN (SELECT id FROM #dead)
+            UNION
+            SELECT a.id FROM app.area a
+             WHERE @children = 1 AND a.parent_area_id IN (SELECT id FROM #dead) AND a.id NOT IN (SELECT id FROM #dead);
             IF @@ROWCOUNT = 0 BREAK;
         END
 
@@ -376,6 +420,36 @@ public static class AreaDeletion
          WHERE area_id IN (SELECT id FROM #dead)
             OR seat_id IN (SELECT id FROM app.access WHERE area_id IN (SELECT id FROM #dead));
 
+        -- 2026-12-23 — die Unterbereiche, die mitgehen (nur mit @children): was in #dead liegt, ausser dem Bereich selbst
+        -- und den Kleinbereichen von Formularen (die gehen wie immer mit ihrem Formular, ohne diese Prüfung).
+        CREATE TABLE #subs (id uniqueidentifier PRIMARY KEY);
+        INSERT INTO #subs (id)
+        SELECT d.id FROM #dead d
+         WHERE d.id <> @area
+           AND NOT EXISTS (SELECT 1 FROM app.virtual_area v JOIN app.module m ON m.id = v.module_id
+                            WHERE v.area_id = d.id AND m.area_id IN (SELECT id FROM #dead))
+           AND NOT EXISTS (SELECT 1 FROM app.area_instance i WHERE i.area_id = d.id AND i.virtual_area_id IN (SELECT id FROM #dead));
+
+        -- Wer in einen Unterbereich hineinkommt: jede Rolle mit einem gültigen Zertifikat dort, und jede, die sie hält —
+        -- nach oben, bis zu den Konten, Links und Plätzen.
+        CREATE TABLE #reach (role_id uniqueidentifier NOT NULL, area_id uniqueidentifier NOT NULL, PRIMARY KEY (role_id, area_id));
+        WITH up (role_id, area_id, depth) AS (
+            SELECT c.subject_role_id, c.scope_id, 0
+              FROM app.certificate c
+              JOIN app.role r ON r.id = c.subject_role_id AND r.revoked_at IS NULL
+             WHERE c.scope_kind = N'area' AND c.scope_id IN (SELECT id FROM #subs)
+               AND c.revoked_at IS NULL AND c.expires_at > @now
+            UNION ALL
+            SELECT e.from_role_id, u.area_id, u.depth + 1
+              FROM up u
+              JOIN app.role_edge e ON e.to_role_id = u.role_id AND e.edge_kind = N'holds' AND {RoleEdges.Live("e")}
+              JOIN app.role r ON r.id = e.from_role_id AND r.revoked_at IS NULL
+             WHERE u.depth < {RoleGraph.MaxDepth}
+        )
+        INSERT INTO #reach (role_id, area_id)
+        SELECT DISTINCT role_id, area_id FROM up
+        OPTION (MAXRECURSION {RoleGraph.MaxDepth + 1});
+
         -- 1. der Bereich und was ihn unlöschbar macht
         SELECT a.name,
                CASE WHEN a.personal_role_id IS NOT NULL THEN 1 ELSE 0 END,
@@ -388,6 +462,26 @@ public static class AreaDeletion
         SELECT id, name FROM app.area
          WHERE parent_area_id IN (SELECT id FROM #dead) AND id NOT IN (SELECT id FROM #dead)
          ORDER BY name;
+
+        -- 2b. die Unterbereiche, die mitgingen: andere Konten, Links, die noch hineinführen, lebende Plätze — und ob einer
+        --     nie mitgeht (privat, Rozmowa zu zweit)
+        SELECT s.id, a.name,
+               (SELECT COUNT(DISTINCT ac.id) FROM app.account ac JOIN #reach r ON r.role_id = ac.person_role_id
+                 WHERE r.area_id = s.id AND (@me IS NULL OR ac.id <> @me)),
+               (SELECT COUNT(*) FROM app.invitation iv
+                  JOIN #reach r ON r.role_id = iv.role_id
+                  JOIN app.role lr ON lr.id = iv.role_id AND lr.revoked_at IS NULL
+                 WHERE r.area_id = s.id AND iv.revoked_at IS NULL AND iv.expires_at > @now AND iv.used_count < iv.max_uses),
+               (SELECT COUNT(*) FROM app.access x
+                 WHERE x.revoked_at IS NULL AND x.status = N'active' AND (x.expires_at IS NULL OR x.expires_at > @now)
+                   AND (x.area_id = s.id
+                        OR EXISTS (SELECT 1 FROM app.access_role ar JOIN #reach r ON r.role_id = ar.role_id
+                                    WHERE ar.access_id = x.id AND r.area_id = s.id))),
+               CASE WHEN a.personal_role_id IS NOT NULL THEN 1 ELSE 0 END,
+               CASE WHEN EXISTS (SELECT 1 FROM app.chat c WHERE c.area_id = s.id AND c.kind = N'direct') THEN 1 ELSE 0 END
+          FROM #subs s
+          JOIN app.area a ON a.id = s.id
+         ORDER BY a.name;
 
         -- 3. Administratorzy danych mit Heimat hier, an denen andere Bereiche hängen
         SELECT v.name, a.name
@@ -430,7 +524,8 @@ public static class AreaDeletion
 
         -- 8. was mitgeht
         SELECT
-            (SELECT COUNT(*) - 1 FROM #dead) AS instances,
+            (SELECT COUNT(*) FROM #dead WHERE id <> @area AND id NOT IN (SELECT id FROM #subs)) AS instances,
+            (SELECT COUNT(*) FROM #subs) AS subAreas,
             (SELECT COUNT(DISTINCT subject_role_id) FROM app.certificate
               WHERE scope_kind = N'area' AND scope_id = @area AND revoked_at IS NULL AND expires_at > @now) AS members,
             (SELECT COUNT(*) FROM app.access WHERE area_id IN (SELECT id FROM #dead) AND revoked_at IS NULL) AS seats,

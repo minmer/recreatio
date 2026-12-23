@@ -306,8 +306,25 @@ internal static class AreaDeletionChecks
             /* -- Der Bereich X, nachdem der Unterbereich umgehängt ist -------------------------------- */
 
             await ExecAsync("UPDATE app.area SET parent_area_id = NULL WHERE id = @y;", ("@y", y));
+
+            /* 2026-12-23 (Phase 0) — eine Wurzel mit behaltener alter Fassung, eine geteilte Annahme und die Vergleiche. */
+            await ExecAsync("""
+                INSERT INTO app.area_setup (area_id, epoch, sealed_blob, version, role_id, updated_at) VALUES (@x, 1, @b, 2, @t, @now);
+                INSERT INTO app.area_setup_history (id, area_id, epoch, sealed_blob, version, created_at, kept) VALUES (NEWID(), @x, 1, @b, 1, @now, 1);
+                INSERT INTO app.intake (area_id, public_key, private_key_sealed, sealed_for_role_id, created_at) VALUES (@x, @b, @b, @t, @now);
+                INSERT INTO app.intake_holder (area_id, role_id, private_key_sealed, made_at, made_by_role_id) VALUES (@x, @a, @b, @now, @t);
+                INSERT INTO app.move_check (id, kind, ref_id, area_id, compared_at, compared_by_role_id, equal)
+                VALUES (NEWID(), N'community-root', @x, @x, @now, @t, 1), (NEWID(), N'intake', @x, @x, @now, @t, 1), (NEWID(), N'seat', NEWID(), @x, @now, @t, 1);
+                """, ("@x", x), ("@b", Blob), ("@t", t.Person), ("@a", a.Person), ("@now", now));
+
             await using (var db = await OpenAsync())
                 check((await AreaDeletion.DeleteOfAsync(db, Mine(t.Root, t.Person), x, $"Oaza {stamp}", false, default)).Code is null, "area: deleted once the child is moved out");
+            check(await CountAsync("SELECT COUNT(*) FROM app.area_setup WHERE area_id = @x;", ("@x", x)) == 0
+                && await CountAsync("SELECT COUNT(*) FROM app.area_setup_history WHERE area_id = @x;", ("@x", x)) == 0
+                && await CountAsync("SELECT COUNT(*) FROM app.intake WHERE area_id = @x;", ("@x", x)) == 0
+                && await CountAsync("SELECT COUNT(*) FROM app.intake_holder WHERE area_id = @x;", ("@x", x)) == 0
+                && await CountAsync("SELECT COUNT(*) FROM app.move_check WHERE area_id = @x;", ("@x", x)) == 0,
+                "area: its community setup with the kept version, the shared intake key and the comparisons go with it");
             check(await CountAsync("SELECT COUNT(*) FROM app.area WHERE id = @x;", ("@x", x)) == 0
                 && await CountAsync("SELECT COUNT(*) FROM app.module WHERE id = @m;", ("@m", form)) == 0
                 && await CountAsync("SELECT COUNT(*) FROM app.registration WHERE part_id = @m;", ("@m", form)) == 0
@@ -327,6 +344,8 @@ internal static class AreaDeletionChecks
             check(await CountAsync("SELECT COUNT(*) FROM app.area WHERE id IN (@k, @y, @p);", ("@k", k), ("@y", y), ("@p", personal)) == 3
                 && await CountAsync("SELECT COUNT(*) FROM app.certificate WHERE scope_id = @k;", ("@k", k)) == 2,
                 "area: other areas are untouched");
+
+            await WithChildrenAsync(t, o);
 
             /* -- Das Konto des Schülers (dieselbe Reinigung) ------------------------------------------ */
 
@@ -349,6 +368,114 @@ internal static class AreaDeletionChecks
                 && await CountAsync("SELECT COUNT(*) FROM app.area WHERE id = @k;", ("@k", k)) == 1
                 && await CountAsync("SELECT COUNT(*) FROM app.certificate WHERE scope_id = @k;", ("@k", k)) == 1,
                 "account deletion: the person is a tombstone; the shared area stays, only its certificate went");
+        }
+
+        /// <summary>
+        /// 2026-12-23 — MIT ALLEN UNTERBEREICHEN: W (T führt) mit W1, W2 ⊃ W2a, W3 und einem Formular mit Kleinbereichen.
+        /// Erst steht jeder im Weg, der ausser T hineinkommt — ein anderes Konto, ein Link, ein Mensch mit Platz —, und
+        /// ein privater Bereich darunter geht nie mit; ist das alles weg, geht der ganze Baum in einem Zug.
+        /// </summary>
+        private async Task WithChildrenAsync((Guid Account, Guid Root, Guid Person) t, (Guid Account, Guid Root, Guid Person) o)
+        {
+            var w = await AreaAsync($"Drzewo {stamp}");
+            await MemberAsync(t.Person, w, "admin", t.Person);
+            await MemberAsync(o.Person, w, "read", t.Person);
+            var w1 = await AreaAsync($"Drzewo-1 {stamp}", w);
+            await MemberAsync(t.Person, w1, "admin", t.Person);
+            var w2 = await AreaAsync($"Drzewo-2 {stamp}", w);
+            var w2a = await AreaAsync($"Drzewo-2a {stamp}", w2);
+            await MemberAsync(t.Person, w2a, "read", t.Person);
+            var w3 = await AreaAsync($"Drzewo-3 {stamp}", w);
+            await MemberAsync(t.Person, w3, "admin", t.Person);
+            await MemberAsync(o.Person, w3, "read", t.Person);
+            var w4 = await AreaAsync($"Drzewo-4 {stamp}", w, personal: await RoleAsync("person"));
+            await MemberAsync(t.Person, w4, "admin", t.Person);
+
+            /* Ein Formular in W mit einem virtuellen Bereich und dem Kleinbereich einer Einsendung, in dem O liest — kein Unterbereich. */
+            var form = Guid.NewGuid();
+            var registration = Guid.NewGuid();
+            var v = await AreaAsync($"Drzewo-v {stamp}", w);
+            var mini = await AreaAsync($"Drzewo-mini {stamp}", v);
+            await ExecAsync("""
+                INSERT INTO app.module (id, kind, created_at, area_id) VALUES (@m, N'form', @now, @w);
+                INSERT INTO app.registration (id, part_id, submitted_at, role_id) VALUES (@r, @m, @now, @o);
+                INSERT INTO app.virtual_area (area_id, module_id, submitter_level, position, created_by_role_id, created_at) VALUES (@v, @m, N'write', 0, @t, @now);
+                INSERT INTO app.area_instance (area_id, virtual_area_id, registration_id, created_by_role_id, created_at) VALUES (@mini, @v, @r, @t, @now);
+                """, ("@m", form), ("@r", registration), ("@w", w), ("@v", v), ("@mini", mini), ("@o", o.Person), ("@t", t.Person), ("@now", now));
+            await MemberAsync(o.Person, mini, "write", t.Person);
+
+            async Task<AreaDeletion.Plan?> LookAsync(bool children)
+            {
+                await using var db = await OpenAsync();
+                return await AreaDeletion.PreviewOfAsync(db, Mine(t.Root, t.Person), w, default, t.Account, children);
+            }
+            async Task<AreaDeletion.Outcome> GoAsync()
+            {
+                await using var db = await OpenAsync();
+                return await AreaDeletion.DeleteOfAsync(db, Mine(t.Root, t.Person), w, $"drzewo {stamp}", false, default, t.Account, withChildren: true);
+            }
+            string OthersIn(AreaDeletion.Plan p) => System.Text.Json.JsonSerializer.Serialize(p.Blockers.FirstOrDefault(b => b.Code == "othersInside")?.Detail);
+
+            var plain = await LookAsync(false);
+            check(plain is { Blocked: true } && plain.Blockers.Any(b => b.Code == "children") && plain.Counts["subAreas"] == 0,
+                "with children: without the tick, areas inside still block (and none are counted)");
+
+            var first = await LookAsync(true);
+            check(first is { Blocked: true, WithChildren: true } && first.Blockers.All(b => b.Code != "children"),
+                "with children: the areas inside no longer block as such");
+            check(first!.Blockers.Any(b => b.Code == "childKept") && first.Counts["subAreas"] == 5 && first.Counts["instances"] == 2,
+                "with children: a private area inside never goes along; five areas inside, the form's two small areas counted apart");
+            var others = OthersIn(first);
+            check(others.Contains($"Drzewo-3 {stamp}") && others.Contains("\"accounts\":1") && !others.Contains("Drzewo-v") && !others.Contains("Drzewo-mini")
+                && !others.Contains($"Drzewo-1 {stamp}"),
+                "with children: another account inside one of them blocks and is named; the main area's members and the form's small areas do not count");
+            check((await GoAsync()).Code == "blocked" && await CountAsync("SELECT COUNT(*) FROM app.area WHERE id IN (@w, @a, @b, @c);", ("@w", w), ("@a", w1), ("@b", w2a), ("@c", w3)) == 4,
+                "with children: refused while someone else is inside, nothing changed");
+
+            /* Der private Bereich kommt heraus, O verliert W3 — nun führt ein Link (über eine Rolle, die W3 liest) hinein. */
+            await ExecAsync("UPDATE app.area SET parent_area_id = NULL WHERE id = @x;", ("@x", w4));
+            await ExecAsync("UPDATE app.certificate SET revoked_at = @now WHERE scope_id = @x AND subject_role_id = @o;", ("@x", w3), ("@o", o.Person), ("@now", now));
+            var linkRole = await RoleAsync("role");
+            await MemberAsync(linkRole, w3, "read", t.Person);
+            var invitation = Guid.NewGuid();
+            await ExecAsync("""
+                INSERT INTO app.invitation (id, role_id, token_sha256, sealed_role_key, created_by_role_id, created_at, expires_at, purpose)
+                VALUES (@id, @l, @tok, @b, @by, @now, DATEADD(day, 30, @now), N'area-link');
+                """, ("@id", invitation), ("@l", linkRole), ("@tok", Guid.NewGuid().ToByteArray().Concat(Guid.NewGuid().ToByteArray()).ToArray()), ("@b", Blob), ("@by", t.Person), ("@now", now));
+            var second = await LookAsync(true);
+            check(second is { Blocked: true } && second.Blockers.All(b => b.Code != "childKept") && OthersIn(second).Contains("\"links\":1") && OthersIn(second).Contains("\"accounts\":0"),
+                "with children: a live link into an area inside blocks too");
+
+            /* Der Link ist zurückgenommen — nun ein Mensch mit persönlichem Link (ein Platz) in W2a. */
+            await ExecAsync("UPDATE app.invitation SET revoked_at = @now WHERE id = @id;", ("@id", invitation), ("@now", now));
+            var seat = Guid.NewGuid();
+            await ExecAsync("""
+                INSERT INTO app.access (id, area_id, token_sha256, seat_key_sealed, epoch, created_at, seat_key_for_area)
+                VALUES (@id, @area, @tok, @b, 1, @now, @b);
+                """, ("@id", seat), ("@area", w2a), ("@tok", Guid.NewGuid().ToByteArray().Concat(Guid.NewGuid().ToByteArray()).ToArray()), ("@b", Blob), ("@now", now));
+            var third = await LookAsync(true);
+            check(third is { Blocked: true } && OthersIn(third).Contains($"Drzewo-2a {stamp}") && OthersIn(third).Contains("\"seats\":1"),
+                "with children: a person with a personal link in an area inside blocks too");
+
+            /* Der Platz ist zurückgenommen: niemand ausser T kommt hinein — der ganze Baum geht. */
+            await ExecAsync("UPDATE app.access SET revoked_at = @now WHERE id = @id;", ("@id", seat), ("@now", now));
+            var fourth = await LookAsync(true);
+            check(fourth is { Blocked: false } && fourth.Counts["subAreas"] == 4,
+                "with children: with no one else inside, it may go — four areas inside");
+            await using (var db = await OpenAsync())
+                check((await AreaDeletion.DeleteOfAsync(db, Mine(t.Root, t.Person), w, $"drzewo {stamp}", false, default, t.Account)).Code == "blocked",
+                    "with children: without the tick the same request is still refused");
+            check((await GoAsync()).Code is null, "with children: deleted with the tick");
+            check(await CountAsync("SELECT COUNT(*) FROM app.area WHERE id IN (@w, @a, @b, @c, @d, @v, @m);",
+                    ("@w", w), ("@a", w1), ("@b", w2), ("@c", w2a), ("@d", w3), ("@v", v), ("@m", mini)) == 0
+                && await CountAsync("SELECT COUNT(*) FROM app.certificate WHERE scope_id IN (@a, @c, @d);", ("@a", w1), ("@c", w2a), ("@d", w3)) == 0
+                && await CountAsync("SELECT COUNT(*) FROM app.access WHERE id = @s;", ("@s", seat)) == 0
+                && await CountAsync("SELECT COUNT(*) FROM app.module WHERE id = @m;", ("@m", form)) == 0,
+                "with children: the whole tree is gone — areas, certificates, the seat, the form");
+            check(await CountAsync("SELECT COUNT(*) FROM app.area WHERE id = @p AND parent_area_id IS NULL;", ("@p", w4)) == 1
+                && await CountAsync("SELECT COUNT(*) FROM app.role WHERE id = @l AND revoked_at IS NOT NULL;", ("@l", linkRole)) == 1
+                && await CountAsync("SELECT COUNT(*) FROM app.role WHERE id IN (@t, @o) AND revoked_at IS NULL;", ("@t", t.Person), ("@o", o.Person)) == 2,
+                "with children: the private area moved out stays; the link role that existed only there is a tombstone; persons stay");
         }
 
         /// <summary>Jede Tabelle mit einem Fremdschlüssel (ohne Kaskade) auf einen Bereich oder auf das, was in ihm liegt, steht in der Reinigung.</summary>

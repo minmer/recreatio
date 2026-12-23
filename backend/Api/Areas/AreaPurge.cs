@@ -494,6 +494,8 @@ internal static class AreaPurge
          WHERE form_group_id IN (SELECT id FROM app.form_group WHERE area_id IN (SELECT id FROM #dead));
         DELETE FROM app.form_group       WHERE area_id IN (SELECT id FROM #dead);
         DELETE FROM app.intake           WHERE area_id IN (SELECT id FROM #dead);
+        -- 2026-12-23 (Phase 0) — die Vergleiche der beiden Kopien (Plätze, Annahme, Wurzel) gehören ihrem Bereich; ohne ihn belegen sie nichts.
+        IF OBJECT_ID('app.move_check', 'U') IS NOT NULL DELETE FROM app.move_check WHERE area_id IN (SELECT id FROM #dead);
         DELETE FROM app.person_release   WHERE area_id IN (SELECT id FROM #dead);
         DELETE FROM app.area_member_name WHERE area_id IN (SELECT id FROM #dead);
         DELETE FROM app.area_controller  WHERE area_id IN (SELECT id FROM #dead);

@@ -12,7 +12,7 @@ import type { AreaDeletionBlocker, AreaDeletionPlan } from './area';
 
 /** Was mitgeht — in dieser Reihenfolge, nur was es gibt. `otherModules`: Bausteine ausser Formularen. */
 const GOES = [
-  'instances', 'members', 'seats', 'forms', 'submissions', 'otherModules', 'chats', 'messages', 'attachments', 'calendars', 'items', 'tasks',
+  'subAreas', 'instances', 'members', 'seats', 'forms', 'submissions', 'otherModules', 'chats', 'messages', 'attachments', 'calendars', 'items', 'tasks',
   'libraries', 'knowledgeBases', 'scriptoria', 'entries', 'files', 'answers', 'sessions', 'roles', 'links', 'placedElsewhere'
 ] as const;
 
@@ -36,6 +36,17 @@ export function blockerText(t: Say, blocker: AreaDeletionBlocker): string {
     case 'virtualArea': return t('areasDelete.blocker.virtualArea');
     case 'instance': return t('areasDelete.blocker.instance');
     case 'children': return t('areasDelete.blocker.children', { areas: names(blocker.detail) });
+    /* 2026-12-23 — mit Unterbereichen: je Unterbereich, wer ausser mir hineinkommt; und welche nie mitgehen. */
+    case 'othersInside': {
+      const list = Array.isArray(blocker.detail) ? blocker.detail as { name: string; accounts: number; links: number; seats: number }[] : [];
+      const who = (one: (typeof list)[number]) => [
+        one.accounts > 0 ? t('areasDelete.others.accounts', { count: one.accounts }) : null,
+        one.links > 0 ? t('areasDelete.others.links', { count: one.links }) : null,
+        one.seats > 0 ? t('areasDelete.others.seats', { count: one.seats }) : null
+      ].filter((x): x is string => x !== null).join(', ');
+      return t('areasDelete.blocker.othersInside', { areas: list.map((one) => t('areasDelete.others.area', { name: one.name, who: who(one) })).join('; ') });
+    }
+    case 'childKept': return t('areasDelete.blocker.childKept', { areas: names(blocker.detail) });
     case 'controller': {
       const list = Array.isArray(blocker.detail) ? blocker.detail as { name: string; areas: string[] }[] : [];
       return list.map((c) => t('areasDelete.blocker.controller', { name: c.name, areas: names(c.areas) })).join(' ');

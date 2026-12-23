@@ -515,7 +515,7 @@ export const dropFromArea = (
 
 /** Was im Weg steht (`overridable`: geht nur mit ausdrücklicher Zustimmung mit) — `code` wie im Dienst (AreaDeletion.cs). */
 export interface AreaDeletionBlocker {
-  readonly code: 'personal' | 'conversation' | 'virtualArea' | 'instance' | 'children' | 'controller' | 'pages' | 'foreignForms' | 'seatEntries' | 'uses' | string;
+  readonly code: 'personal' | 'conversation' | 'virtualArea' | 'instance' | 'children' | 'othersInside' | 'childKept' | 'controller' | 'pages' | 'foreignForms' | 'seatEntries' | 'uses' | string;
   readonly detail: unknown;
   readonly overridable: boolean;
 }
@@ -524,11 +524,13 @@ export interface AreaDeletionBlocker {
 export interface AreaDeletionPlan {
   readonly areaId: string;
   readonly name: string;
+  /** 2026-12-23 — die Vorschau nimmt alle Unterbereiche mit (nur, wenn niemand sonst in sie hineinkommt: `othersInside`). */
+  readonly withChildren?: boolean;
   readonly mayDelete: boolean;
   /** Eine Baza oder Bibliothek wird anderswo benutzt: löschen nur mit `letGoUses`. */
   readonly needsLetGo: boolean;
   readonly blockers: readonly AreaDeletionBlocker[];
-  /** instances, members, seats, roles, links, emptiedPages, unboundPages, placedElsewhere, forms, modules, submissions, chats, messages, attachments, calendars, items, tasks, libraries, knowledgeBases, scriptoria, entries, files, answers, sessions */
+  /** instances, subAreas, members, seats, roles, links, emptiedPages, unboundPages, placedElsewhere, forms, modules, submissions, chats, messages, attachments, calendars, items, tasks, libraries, knowledgeBases, scriptoria, entries, files, answers, sessions */
   readonly counts: Readonly<Record<string, number>>;
   /** Rollen, die es nur für diesen Bereich gab — sie werden Grabsteine. */
   readonly roles: readonly string[];
@@ -541,17 +543,21 @@ export interface AreaDeletionPlan {
 /** Nach dem Löschen eines Bereichs — wer Listen von Bereichen zwischenspeichert, vergisst sie (`detail`: die Kennung). */
 export const AREA_DELETED_EVENT = 'recreatio:area-deleted';
 
-export const loadAreaDeletion = (areaId: string): Promise<AreaDeletionPlan> =>
-  call(`/workspace/area/${encodeURIComponent(areaId)}/delete`);
+/** `withChildren`: die Vorschau für den Bereich MIT allen Unterbereichen (2026-12-23). */
+export const loadAreaDeletion = (areaId: string, withChildren = false): Promise<AreaDeletionPlan> =>
+  call(`/workspace/area/${encodeURIComponent(areaId)}/delete${withChildren ? '?withChildren=1' : ''}`);
 
 /**
  * Den Bereich LÖSCHEN — mit allem, was in ihm liegt, in einer Transaktion des Dienstes. `confirm`: sein Name, getippt.
- * `letGoUses`: auch wenn seine Bazy anderswo benutzt werden. Danach vergessen die Listen ihn (`AREA_DELETED_EVENT`).
+ * `letGoUses`: auch wenn seine Bazy anderswo benutzt werden. `withChildren`: mit allen Unterbereichen, wenn niemand
+ * sonst in sie hineinkommt. Danach vergessen die Listen ihn (`AREA_DELETED_EVENT`).
  */
-export async function deleteArea(areaId: string, confirm: string, letGoUses = false): Promise<{ ok: boolean; removed: Readonly<Record<string, number>> }> {
+export async function deleteArea(
+  areaId: string, confirm: string, letGoUses = false, withChildren = false
+): Promise<{ ok: boolean; removed: Readonly<Record<string, number>> }> {
   const done = await call<{ ok: boolean; removed: Readonly<Record<string, number>> }>(`/workspace/area/${encodeURIComponent(areaId)}/delete`, {
     method: 'POST',
-    body: JSON.stringify({ confirm, letGoUses })
+    body: JSON.stringify({ confirm, letGoUses, withChildren })
   });
   window.dispatchEvent(new CustomEvent(AREA_DELETED_EVENT, { detail: areaId }));
   return done;
