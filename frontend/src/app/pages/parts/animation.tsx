@@ -62,6 +62,9 @@ function AnimationView({ raw, strip, moduleId }: { raw: RawConfig; strip: boolea
   /* 2026-11-03 (G) — ein Ziel des Bildes (eine Regel mit "goal": true) zählt in einer Erzählung wie eine richtige Antwort. */
   const onGoal = useStoryGoal(raw.question ?? '', aboutOf(raw.about), moduleId, raw.alt ?? t('moduleContent.animation.drawing'));
   const drawing = useMemo(() => readDrawing(raw), [identity]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* 2026-12-23 — a board by reference (`{ "scene": { "sermon": "@key", "library": "…" } }`, `scriptorium/sermons/board/sceneRef.ts`) */
+  const sceneSpec = sceneRefIn(raw);
+  if (sceneSpec !== null) return <div className={`an${strip ? ' is-strip' : ''}`}><SceneRefLater value={sceneSpec} still={strip} /></div>;
   if (drawing.elements.length === 0) return <p className="wk-card-muted">{t('moduleContent.animation.empty')}</p>;
   const sized = (drawing.max === null ? undefined : { '--an-max': `${drawing.max}rem` }) as CSSProperties | undefined;
   return (
@@ -74,6 +77,13 @@ function AnimationView({ raw, strip, moduleId }: { raw: RawConfig; strip: boolea
 const parsed = (text: string | undefined, fallback: unknown): unknown => {
   try { return text === undefined || text.trim() === '' ? fallback : JSON.parse(text) as unknown; } catch { return fallback; }
 };
+
+/** 2026-12-23 — the board a module names (`scene`), read when it is shown; `null`: none. */
+const SceneRefLater = later(() => import('../../scriptorium/sermons/board/sceneRef').then((m) => m.SceneRefView));
+function sceneRefIn(raw: RawConfig): Record<string, unknown> | null {
+  const v = parsed(raw.scene, null);
+  return typeof v === 'object' && v !== null && !Array.isArray(v) && (typeof (v as Record<string, unknown>).sermon === 'string' || typeof (v as Record<string, unknown>).structure === 'string') ? v as Record<string, unknown> : null;
+}
 
 /** Der Rysunek als ein Dokument — so steht er im Editor (und so schreibt ihn eine KI). */
 function docOf(raw: RawConfig): Record<string, unknown> {

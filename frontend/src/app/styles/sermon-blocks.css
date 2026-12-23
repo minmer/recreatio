@@ -40,7 +40,6 @@
 .sb-colhead .sb-no { display: block; color: var(--wk-ink); }
 .sb-short { display: block; max-width: 7rem; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: var(--wk-muted); font-size: var(--wk-text-xs); }
 .sb-use-row .sb-rowhead, .sb-use-row td { background: var(--wk-soft); }
-.sb-use-row .sb-rowhead { display: table-cell; }
 .sb-use-title { font-weight: 600; overflow-wrap: anywhere; }
 .sb-rowhead .sb-meta { display: block; font-size: var(--wk-text-xs); overflow-wrap: anywhere; }
 .sb-delivery-head { display: flex; align-items: center; gap: var(--wk-space-1); }

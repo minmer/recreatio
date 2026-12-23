@@ -80,13 +80,18 @@ export function sceneOfRef(spec: SceneRef, look: Lookup & Partial<WorkLook>): Bo
 /** Where a board by reference finds its texts when the reference names no library (the Scriptorium gives its open store). */
 export const SceneRefLook = createContext<(Lookup & Partial<WorkLook>) | null>(null);
 
-/** A board by reference, drawn: the generated scene, readers can zoom, pan, tap; a way may be played. */
-export function SceneRefView({ spec, still = false }: { readonly spec: SceneRef; readonly still?: boolean }): ReactElement {
+/**
+ * A board by reference, drawn: the generated scene, readers can zoom, pan, tap; a way may be played. `value` is the document
+ * (`{ "scene": {…} }` or the inner object). Load it lazily (`later(() => import('…/sceneRef').then((m) => m.SceneRefView))`):
+ * it brings the sermon model and the scene engine.
+ */
+export function SceneRefView({ value, still = false }: { readonly value: unknown; readonly still?: boolean }): ReactElement {
+  const spec = useMemo(() => readSceneRef(value) ?? { kind: 'sermon' as const, ref: '', library: null, ways: null, play: null, notes: 'none' as const }, [JSON.stringify(value ?? null)]); // eslint-disable-line react-hooks/exhaustive-deps
   const given = useContext(SceneRefLook);
   const page = usePageLibrary(given !== null ? null : spec.library);
   const look = given ?? page.store;
   const key = JSON.stringify(spec);
-  const scene = useMemo(() => (look === null ? null : sceneOfRef(spec, look)), [look, page.revision, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const scene = useMemo(() => (look === null || spec.ref === '' ? null : sceneOfRef(spec, look)), [look, page.revision, key]); // eslint-disable-line react-hooks/exhaustive-deps
   if (scene === null) {
     const waiting = given === null && spec.library !== null && page.state === 'loading';
     return createElement('p', { className: 'wk-note', role: 'status' }, t(waiting ? 'sceneBoard.ref.loading' : spec.library === null && given === null ? 'sceneBoard.ref.noLibrary' : 'sceneBoard.ref.missing'));

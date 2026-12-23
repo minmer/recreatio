@@ -738,7 +738,7 @@ export function liveRolesOps(start: Ring, graph: RoleGraphData): RolesOps {
       return made.id;
     },
     rename: async (roleId, name) => { await renameRole(ring, roleId, name); },
-    retype: async (roleId, kind) => { await retypeRole(roleId, kind); },
+    retype: async (roleId, kind) => { await retypeRole(ring, roleId, kind); },
     hold: async (roleId, holderId, level, sign) => { await addHolder(ring, roleId, roleOf(holderId), level, sign); }
   };
 }

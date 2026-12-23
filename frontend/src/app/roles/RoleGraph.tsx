@@ -34,6 +34,7 @@ import { MenuButton } from '../ui/Menu';
 import { Modal } from '../ui/Modal';
 import { PageHeader } from '../ui/PageHeader';
 import { DOTS, NODE_TYPES, type NodeData } from './RoleNode';
+import { mayAct } from './roleAct';
 import { AccountPanel, Panel } from './RolePanels';
 
 /* 2026-10-29 — die Rollen als JSON (`rolesJson.ts`): erst geladen, wenn der Dialog aufgeht. */
@@ -336,6 +337,9 @@ export function RoleGraph({ who }: { who: Who }) {
     const from = data.roles.find((r) => r.id === c.source);
     const to = data.roles.find((r) => r.id === c.target);
     if (from === undefined || to === undefined || to.isPersonal) return false;
+
+    /* §14.2 — weitergeben, was man FÜHRT; der Dienst lehnt das andere ab, also lässt es sich gar nicht erst ziehen. */
+    if (ring !== null && !mayAct(ring, to.id)) return false;
 
     return !from.isPersonal || (to.kind === 'person' && c.sourceHandle === 'out-holds');
   };
