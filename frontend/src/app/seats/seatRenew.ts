@@ -71,4 +71,8 @@ export async function renewWhenDue(token: string, seatId: string, seatKey: Uint8
    * liegt schon im Browser, `remember`); sonst lesen die Seiten ihre Plätze neu (`SEATS_EVENT`).
    */
   if (typeof window !== 'undefined' && window.location.hash.includes(encodeURIComponent(token))) {
-    
+    window.location.hash = `#/seat/${encodeURIComponent(next.token)}`;
+  }
+  announceSeats();
+  return next.token;
+}

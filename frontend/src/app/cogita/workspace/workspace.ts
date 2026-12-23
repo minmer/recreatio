@@ -11,6 +11,9 @@
  *   Befunde     findings: was eine Aufgabe ergibt (Zahl + Einheit, Text, Wahl, Beleg, Schluss) — geprüft wird mit der Frage, weiter
  *               gegeben wird der GEPRÜFTE Wert (`workspaceState.ts`), nie die Eingabe
  *   Ergebnis    deliverable: was am Ende steht (Fragen, Befunde, ein eigener Text, eine Musterlösung)
+ *   Werkbank    2026-12-23 (WORKSHEET, WORKBENCH-ORDER.md §9) — "bench" (die Objekte, Kits, Werkzeugkasten, Schichten), "use" + "params"
+ *               (ein Labor der Welt, ausgeschrieben von `expandWorksheet`), "requires" (Empfehlung), "targets", "calculator"; je Aufgabe
+ *               "kind" (work / questions / write / mixed), "lay", "goal", "check", "targets", "alone", "pass", "help", "calculator", "write"
  * </code>
  * Ein alter Arkusz IST ein Arbeitsraum: `readWorkspace` liest ihn genau wie `readWorksheet` (dieselben Phasen, Aufgaben, Stufen), und
  * `workspaceJson` schreibt ihn genau wie `worksheetJson` — neue Schlüssel erscheinen nur, wenn sie gesetzt sind.
@@ -18,6 +21,8 @@
 
 import { isObject } from '../../core/jsonKit';
 import { readWorksheet, worksheetJson, type Phase, type SharedValue, type Worksheet, type WorksheetTask } from '../layers/layers';
+import type { KitSource } from '../../pages/motion/bench/benchKits';
+import { expandWorksheet, usesLab, type LabNote } from '../../pages/motion/bench/labKits';
 
 /* -- Bausteine ---------------------------------------------------------------------------------------------------------- */
 
@@ -526,7 +531,34 @@ export interface WsTask extends WorksheetTask {
   readonly image?: Picture;
   /** 2026-12-21 — a lab task whose scene starts as written, not from the learner's own bench (`"fresh": true`). */
   readonly fresh?: boolean;
+  /*
+   * 2026-12-23 (WORKSHEET, order §9) — A TASK ON THE BENCH. Every key only when written (an old worksheet writes none of them).
+   */
+  /** What the learner does (§9.2); left out: as the task shows (`taskKind`). */
+  readonly kind?: TaskKind;
+  /** The objects of the bench this task lays out (their names in `bench.objects`); the first one is shown first. */
+  readonly lay?: readonly string[];
+  /** The goal lines of the task (a text joined by && or a list of { when, label, level, points }), as written. */
+  readonly goal?: unknown;
+  /** Constraints by name (`{ "use": …, "params": … }` or a list), as written. */
+  readonly check?: unknown;
+  /** The places the goal lines and checks speak of, as written (the worksheet's own `targets` stand under them). */
+  readonly targets?: Readonly<Record<string, unknown>>;
+  /** §9.4 — done alone: starts fresh, no help beyond the place. */
+  readonly alone?: true;
+  /** §9.2 — a gate: how many of its questions must be right (default all). */
+  readonly pass?: number;
+  /** §9.4 — the help of this task as written (`{ "find": "a word" }` opens Find with it). */
+  readonly help?: Readonly<Record<string, unknown>>;
+  /** §10.3 — the calculator of this task (true / false / a key set / { keys, also, constants }). */
+  readonly calculator?: unknown;
+  /** §9.2 — the learner writes an observation, a reason, a result into the notebook. */
+  readonly write?: true;
 }
+
+/** §9.2 — the kinds of tasks. */
+export const TASK_KINDS = ['work', 'questions', 'write', 'mixed'] as const;
+export type TaskKind = (typeof TASK_KINDS)[number];
 
 export interface Orientation {
   readonly known?: string;
@@ -608,6 +640,16 @@ export interface Workspace extends Worksheet {
   readonly deliverable: Deliverable | null;
   /** Trägt das Dokument einen der neuen Schlüssel? (Sonst ist es ein Arkusz wie bisher.) */
   readonly extended: boolean;
+  /** 2026-12-23 (WORKSHEET F1) — the bench as written (objects, kits, toolbox, layers, defaults); a lab's bench when it uses one. */
+  readonly bench?: Readonly<Record<string, unknown>>;
+  /** S14 — worksheets recommended before this one ("@x/ark/other"): a recommendation with a link, never a wall. */
+  readonly requires?: readonly string[];
+  /** The places the checks speak of (`targets`), as written. */
+  readonly targets?: Readonly<Record<string, unknown>>;
+  /** §10.3 — the calculator of the worksheet. */
+  readonly calculator?: unknown;
+  /** The lab it uses: its name, the document as stored (written back unchanged), what the expansion said; `expanded`: written out. */
+  readonly use?: { readonly lab: string; readonly stored: Readonly<Record<string, unknown>>; readonly notes: readonly LabNote[]; readonly expanded: boolean };
 }
 
 /* -- Lesen -------------------------------------------------------------------------------------------------------------- */
@@ -755,15 +797,51 @@ function deliverableExtras(raw: Record<string, unknown>): Partial<Pick<Deliverab
   return { ...(criteria === undefined ? {} : { criteria }), ...(sections === undefined ? {} : { sections }), ...(raw.pick === true ? { pick: true as const } : {}), ...(pool.length === 0 ? {} : { pool }) };
 }
 
-const NEW_TOP = ['brief', 'resources', 'methods', 'findings', 'deliverable'] as const;
-const NEW_TASK = ['needs', 'uses', 'methods', 'content', 'complete', 'weight', 'criteria', 'orient', 'image', 'fresh'] as const;
+const NEW_TOP = ['brief', 'resources', 'methods', 'findings', 'deliverable', 'bench', 'requires', 'targets', 'calculator', 'use'] as const;
+const NEW_TASK = ['needs', 'uses', 'methods', 'content', 'complete', 'weight', 'criteria', 'orient', 'image', 'fresh',
+  'kind', 'lay', 'goal', 'check', 'targets', 'alone', 'pass', 'help', 'calculator', 'write'] as const;
+
+/** 2026-12-23 — the keys of a task on the bench, read (only what is written). */
+function benchTaskKeys(o: Record<string, unknown>): Partial<Pick<WsTask, 'kind' | 'lay' | 'goal' | 'check' | 'targets' | 'alone' | 'pass' | 'help' | 'calculator' | 'write'>> {
+  const kind = (TASK_KINDS as readonly string[]).includes(text(o.kind)) ? text(o.kind) as TaskKind : undefined;
+  const lay = strings(o.lay);
+  const pass = finite(o.pass);
+  const goal = typeof o.goal === 'string' ? (o.goal.trim() === '' ? undefined : o.goal) : Array.isArray(o.goal) || isObject(o.goal) ? o.goal : undefined;
+  return {
+    ...(kind === undefined ? {} : { kind }), ...(lay.length === 0 ? {} : { lay }), ...(goal === undefined ? {} : { goal }),
+    ...(o.check === undefined || o.check === null ? {} : { check: o.check }), ...(isObject(o.targets) ? { targets: o.targets } : {}),
+    ...(o.alone === true ? { alone: true as const } : {}), ...(pass === null ? {} : { pass: Math.max(0, Math.round(pass)) }),
+    ...(isObject(o.help) ? { help: o.help } : {}), ...(o.calculator === undefined || o.calculator === null ? {} : { calculator: o.calculator }),
+    ...(o.write === true ? { write: true as const } : {})
+  };
+}
+
+/** 2026-12-23 — the keys of a task on the bench, as they are stored (only what is set). */
+const benchTaskJson = (k: WsTask): Record<string, unknown> => ({
+  ...(k.kind === undefined ? {} : { kind: k.kind }), ...(k.lay === undefined ? {} : { lay: [...k.lay] }), ...(k.goal === undefined ? {} : { goal: k.goal }),
+  ...(k.check === undefined ? {} : { check: k.check }), ...(k.targets === undefined ? {} : { targets: k.targets }), ...(k.alone === true ? { alone: true } : {}),
+  ...(k.pass === undefined ? {} : { pass: k.pass }), ...(k.help === undefined ? {} : { help: k.help }), ...(k.calculator === undefined ? {} : { calculator: k.calculator }),
+  ...(k.write === true ? { write: true } : {})
+});
+
+/**
+ * 2026-12-23 (WORKSHEET, order §4.4) — A WORKSHEET THAT USES A LAB, WRITTEN OUT: the lab's tasks with the material put in, the bench, the
+ * targets (`expandWorksheet`). `lookup`: the world's kits (`worldKitSource`); without it, or when the lab is not there, the worksheet is
+ * read as it stands. For everyone who reads worksheets with the world at hand (the run, the map's laboratories, the checks).
+ */
+export function writtenOut(data: unknown, lookup?: KitSource): { readonly data: unknown; readonly notes: readonly LabNote[]; readonly expanded: boolean } {
+  if (lookup === undefined || !usesLab(data)) return { data, notes: [], expanded: false };
+  const x = expandWorksheet(data, lookup);
+  return x.sheet === null ? { data, notes: x.notes, expanded: false } : { data: x.sheet, notes: x.notes, expanded: true };
+}
 
 /**
  * EIN ARBEITSRAUM AUS DEM GESPEICHERTEN — ein alter Arkusz genauso wie ein neuer. Was `readWorksheet` liest, bleibt Stück für Stück
  * dasselbe (Kennungen, Reihenfolge, Vorgaben); die neuen Schlüssel kommen dazu (fehlen sie: leer).
  */
-export function readWorkspace(id: string, data: unknown): Workspace {
-  const d = isObject(data) ? data : {};
+export function readWorkspace(id: string, data: unknown, lookup?: KitSource): Workspace {
+  const out = writtenOut(data, lookup);
+  const d = isObject(out.data) ? out.data : {};
   const sheet = readWorksheet(id, d);
   const rawPhases = list(d.phases);
   let extended = NEW_TOP.some((k) => d[k] !== undefined);
@@ -784,7 +862,8 @@ export function readWorkspace(id: string, data: unknown): Workspace {
           ...task, needs: strings(o.needs), uses: strings(o.uses), methods: strings(o.methods), content: readContent(o.content),
           complete: o.complete === 'correct' ? 'correct' : 'answered', weight: weight === null ? 1 : Math.max(0, weight),
           ...(criteria === undefined ? {} : { criteria }), ...(teach === undefined ? {} : { teach }),
-          ...(orient === undefined ? {} : { orient }), ...(image === undefined ? {} : { image }), ...(o.fresh === true ? { fresh: true } : {})
+          ...(orient === undefined ? {} : { orient }), ...(image === undefined ? {} : { image }), ...(o.fresh === true ? { fresh: true } : {}),
+          ...benchTaskKeys(o)
         };
       })
     };
@@ -793,7 +872,14 @@ export function readWorkspace(id: string, data: unknown): Workspace {
   const resources = readResources(d.resources, taken);
   const methods = readMethods(d.methods, new Set());
   const findings = readFindings(d.findings, new Set());
-  return { ...sheet, phases, brief: readBrief(d.brief), resources, methods, findings, deliverable: readDeliverable(d.deliverable), extended };
+  const requires = strings(d.requires);
+  const stored = isObject(data) ? data : {};
+  return {
+    ...sheet, phases, brief: readBrief(d.brief), resources, methods, findings, deliverable: readDeliverable(d.deliverable), extended,
+    ...(isObject(d.bench) ? { bench: d.bench } : {}), ...(requires.length === 0 ? {} : { requires }), ...(isObject(d.targets) ? { targets: d.targets } : {}),
+    ...(d.calculator === undefined || d.calculator === null ? {} : { calculator: d.calculator }),
+    ...(usesLab(stored) ? { use: { lab: text(stored.use), stored, notes: out.notes, expanded: out.expanded } } : {})
+  };
 }
 
 /**
@@ -801,6 +887,8 @@ export function readWorkspace(id: string, data: unknown): Workspace {
  * also genau das, was er war; `readWorkspace(id, workspaceJson(w))` ergibt `w` (ohne `ref`, `authored`).
  */
 export function workspaceJson(w: Workspace): Record<string, unknown> {
+  /* 2026-12-23 — a worksheet that uses a lab is stored as it was written (`use`, `params`): the lab is named, never copied in */
+  if (w.use !== undefined) return { ...w.use.stored };
   const base = worksheetJson(w);
   const phases = (base.phases as Record<string, unknown>[]).map((p, i) => ({
     ...p,
@@ -813,7 +901,8 @@ export function workspaceJson(w: Workspace): Record<string, unknown> {
         ...(task.criteria === undefined ? {} : { criteria: criteriaJson(task.criteria) }),
         ...(task.teach === undefined ? {} : { teach: teachJson(task.teach) }),
         ...(task.orient === undefined ? {} : { orient: orientJson(task.orient) }),
-        ...(task.image === undefined ? {} : { image: task.image.ref, ...(task.image.alt === undefined ? {} : { alt: task.image.alt }) })
+        ...(task.image === undefined ? {} : { image: task.image.ref, ...(task.image.alt === undefined ? {} : { alt: task.image.alt }) }),
+        ...benchTaskJson(task)
       };
     })
   }));
@@ -854,7 +943,9 @@ export function workspaceJson(w: Workspace): Record<string, unknown> {
       ...(d.write ? { write: true } : {}), ...(d.model === undefined ? {} : { model: d.model }), ...(d.space === 10 ? {} : { space: d.space }),
       ...(d.criteria === undefined ? {} : { criteria: criteriaJson(d.criteria) }), ...(d.sections === undefined ? {} : { sections: d.sections.map(sectionJson) }),
       ...(d.pick === true ? { pick: true } : {}), ...(d.pool === undefined ? {} : { pool: [...d.pool] })
-    } })
+    } }),
+    ...(w.bench === undefined ? {} : { bench: w.bench }), ...(w.requires === undefined ? {} : { requires: [...w.requires] }),
+    ...(w.targets === undefined ? {} : { targets: w.targets }), ...(w.calculator === undefined ? {} : { calculator: w.calculator })
   };
 }
 
