@@ -46,7 +46,15 @@ public static partial class Roles
     public static readonly TimeSpan ActWindow = TimeSpan.FromMinutes(10);
 
     public static readonly string[] ActKinds =
-        ["rename", "retype", "revoke", "add-holder", "drop-holder", "make-link", "revoke-link", "list"];
+    [
+        "rename", "retype", "revoke", "add-holder", "drop-holder", "make-link", "revoke-link", "list",
+
+        /* A5/A6 — eine Adresse übergeben, darunter öffnen, ein Alias, eine Domain, ein Bereich weniger im Publikum. */
+        "address-open", "address-owner", "address-alias", "address-domain", "address-audience",
+
+        /* A9 — Angaben einer GETEILTEN Rolle (nicht der eigenen Person) löschen, freigeben, zurückziehen. */
+        "person-forget", "person-release", "person-withdraw"
+    ];
 
     /// <summary>Was ein Browser von vorher bekommt: er unterschreibt nichts, und das soll er klar hören.</summary>
     public const string ActMissing =
@@ -72,6 +80,21 @@ public static partial class Roles
         public static string RevokeInvite(Guid invitationId, bool dropMembers) =>
             $"invite:{Ids.ToText(invitationId)}:{(dropMembers ? 1 : 0)}";
         public const string List = "holders";
+
+        public static string AddressOpen(string path, Guid roleId) => $"open:{path}:{Ids.ToText(roleId)}";
+        public static string AddressOwner(string path, Guid roleId) => $"owner:{path}:{Ids.ToText(roleId)}";
+        public static string AddressAlias(string path, string target, Guid roleId) =>
+            $"alias:{path}:{target}:{Ids.ToText(roleId)}";
+        public static string AddressDomain(string path, string? host) => $"domain:{path}:{host ?? "-"}";
+
+        /// <summary>Die Bereiche NACH der Änderung, sortiert — so passt die Unterschrift genau zu dieser Liste.</summary>
+        public static string AddressAudience(string path, IEnumerable<Guid> areas) =>
+            $"audience:{path}:{string.Join(',', areas.Select(Ids.ToText).Order(StringComparer.Ordinal))}";
+
+        public static string PersonForget(string field) => "forget:" + field;
+        public static string PersonRelease(string field, Guid areaId, int epoch) =>
+            $"release:{field}:{Ids.ToText(areaId)}:{epoch}";
+        public static string PersonWithdraw(string field, Guid areaId) => $"withdraw:{field}:{Ids.ToText(areaId)}";
     }
 
     /// <summary>Die Handlung aus dem Kopf <see cref="ActHeader"/> — <c>null</c>, wenn keiner da oder er unlesbar ist.</summary>
@@ -337,6 +360,37 @@ public static partial class Roles
             return false;
         }
         return true;
+    }
+
+    /// <summary>
+    /// Für Stellen außerhalb der Rollen (Adressen, Angaben einer geteilten Rolle): beweist die Handlung, dass der
+    /// Aufrufer <paramref name="roleId"/> FÜHRT, und schreibt sie in DERSELBEN Transaktion in die Kette dieser Rolle.
+    /// <c>false</c>: abgelehnt, Antwort geschrieben — der Aufrufer rollt zurück.
+    /// </summary>
+    internal static async Task<bool> ProveAsync(
+        HttpContext ctx, SqlConnection connection, SqlTransaction tx, Guid accountId,
+        RoleActProof? proof, string act, Guid roleId, string subject)
+    {
+        var ct = ctx.RequestAborted;
+        var person = await PersonRoleAsync(connection, tx, accountId, ct);
+        if (person is null)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Nie masz jeszcze roli osobistej.");
+            return false;
+        }
+
+        var (roles, edges) = await GraphAsync(connection, tx, ct);
+
+        /* Nicht freigeben: Verbindung und Transaktion gehören dem Aufrufer. */
+        var scope = new ActScope
+        {
+            Connection = connection, Tx = tx, Person = person.Value, Roles = roles, Edges = edges,
+            Reachable = RoleGraph.Reachable(person.Value, Held(edges))
+        };
+
+        var verified = await VerifyActAsync(ctx, scope, proof, act, roleId, subject,
+            await SignersForAsync(scope, ct, roleId));
+        return verified is not null && await RecordActAsync(ctx, scope, verified, roleId);
     }
 
     /* -- Wer eine Rolle hält: für den, der sie führt ------------------------------------------------------------ */

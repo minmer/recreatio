@@ -61,7 +61,7 @@ public sealed partial class AiMcpTools
 
     [McpServerTool(Name = "start_upload", Title = "Adres do wysłania dużego dokumentu", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false, UseStructuredContent = true)]
     [Description("For a LARGE JSON document (more than ~100 kB) that check_import should check: returns a one-time address. Send the file there with an HTTP POST from a shell — e.g. curl -X POST --data-binary @world.json \"<url>\" (add -H \"Content-Encoding: gzip\" for a gzipped file) — then call check_import with format and upload (this id) and WITHOUT document. Valid 30 minutes, for this connection only, used once by check_import; the address itself is the permission (no Authorization header). Nothing is saved in Recreatio. If the POST is blocked (a cloud session without access to the API host) or there is no shell: give the owner BrowserUrl — a page of the app where they choose the file in their browser and it is sent to the same address; then check_import(format, upload) as above. Or send the document in parts through check_import itself (part/of/upload: 2…500 parts, any size each, up to " + "32 MiB in total). " +
-        "A ZIP PACKAGE works too (a knowledge base with media, guide-layers: course.json at the top + the media files at the paths of media[].package, up to 2 GB): POST the .zip the same way (curl -X POST --data-binary @course.zip \"<url>\") or let the owner choose it at BrowserUrl; check_import then checks course.json and reports every media file the package lacks. Only course.json and the list of file names are read — the media are encrypted and stored only when the owner imports the ZIP in the app.")]
+        "A ZIP PACKAGE works too (a knowledge base with media, guide-layers: course.json at the top + the media files at the paths of media[].package; a Scriptorium archive: scriptorium.json at the top + recordings, .vtt, pictures and PDFs at the paths of their \"package\" fields — get_import_format scriptorium; up to 2 GB): POST the .zip the same way (curl -X POST --data-binary @course.zip \"<url>\") or let the owner choose it at BrowserUrl; check_import then checks the document and reports every file the package lacks. Only the document and the list of file names are read — the media are encrypted and stored only when the owner imports the ZIP in the app.")]
     public static StartUploadResult StartUpload(IHttpContextAccessor http)
     {
         var ctx = http.HttpContext ?? throw new McpException("unauthorized: brak kontekstu żądania.");
@@ -129,13 +129,15 @@ public sealed partial class AiMcpTools
             using var archive = new ZipArchive(zip, ZipArchiveMode.Read, leaveOpen: true);
             var entries = archive.Entries.Where(e => !e.FullName.EndsWith('/') && !e.FullName.EndsWith('\\')).ToList();
             var top = entries.Where(e => !PackagePath(e.FullName).Contains('/')).ToList();
+            /* 2026-12-23 — a Scriptorium package names its document scriptorium.json (scriptorium/sermons/package.ts). */
             var course = top.FirstOrDefault(e => string.Equals(PackagePath(e.FullName), "course.json", StringComparison.OrdinalIgnoreCase))
+                ?? top.FirstOrDefault(e => string.Equals(PackagePath(e.FullName), "scriptorium.json", StringComparison.OrdinalIgnoreCase))
                 ?? (top.Count(e => e.FullName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) == 1 ? top.First(e => e.FullName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) : null);
-            if (course is null) return (null, [], "The ZIP package has no course.json at its top level — put the course document there as course.json.");
-            if (course.Length > 4L * ImportCheck.MaxDocument) return (null, [], $"course.json has more than {ImportCheck.MaxDocument} characters.");
+            if (course is null) return (null, [], "The ZIP package has no course.json (a knowledge base) or scriptorium.json (a Scriptorium) at its top level — put the document there under that name.");
+            if (course.Length > 4L * ImportCheck.MaxDocument) return (null, [], $"{PackagePath(course.FullName)} has more than {ImportCheck.MaxDocument} characters.");
             string text;
             using (var reader = new StreamReader(course.Open(), Encoding.UTF8)) text = reader.ReadToEnd().TrimStart((char)0xFEFF);
-            if (text.Length > ImportCheck.MaxDocument) return (null, [], $"course.json has more than {ImportCheck.MaxDocument} characters.");
+            if (text.Length > ImportCheck.MaxDocument) return (null, [], $"{PackagePath(course.FullName)} has more than {ImportCheck.MaxDocument} characters.");
             var files = entries.Where(e => e != course).Select(e => new PackageFile(PackagePath(e.FullName), e.Length, IsVtt(e.FullName) && e.Length <= MaxVtt ? ReadText(e) : null)).ToList();
             return (text, files, null);
         }
@@ -256,7 +258,8 @@ public sealed partial class AiMcpTools
         var warningCount = result.WarningCount + warnings.Sum(g => g.Count);
         var ok = result.Ok && errors.Count == 0;
         var summary = (ok ? "OK — the import would go through" : $"BLOCKED — {errorCount} error(s) stop the import") +
-            $"; {result.ChangesTotal} change line(s), {result.RemovalsTotal} removal(s), {warningCount} warning(s). Nothing was written.";
+            $"; {result.ChangesTotal} change line(s), {result.RemovalsTotal} removal(s), {warningCount} warning(s)" +
+            (result.AdviceCount > 0 ? $", {result.AdviceCount} advice (not warnings)" : "") + ". Nothing was written.";
         var note = $"ZIP package: course.json checked, {files.Count} other file(s) listed (paths and sizes only — the media are never read here; they are encrypted and stored when the owner imports the ZIP in the app). {result.Note}".TrimEnd();
         return result with { Ok = ok, Summary = summary, Note = note, ErrorCount = errorCount, Errors = [.. result.Errors, .. errors], WarningCount = warningCount, Warnings = [.. result.Warnings, .. warnings] };
     }
@@ -318,10 +321,10 @@ public sealed partial class AiMcpTools
         file.Position = 0;
         var (course, files, error) = ReadPackage(file);
         if (course is null) return Results.Json(new { error = "invalid_package", message = error }, statusCode: 400);
-        if (course.Trim().Length == 0) return Results.Json(new { error = "empty", message = "course.json is empty." }, statusCode: 400);
+        if (course.Trim().Length == 0) return Results.Json(new { error = "empty", message = "The document of the package (course.json / scriptorium.json) is empty." }, statusCode: 400);
         slot.Text = course;
         slot.Package = files;
-        return Results.Json(new { ok = true, upload = slot.Id, characters = course.Length, package = true, files = files.Count, next = $"check_import(format, upload: \"{slot.Id}\") without document — it checks course.json and lists media the package lacks" });
+        return Results.Json(new { ok = true, upload = slot.Id, characters = course.Length, package = true, files = files.Count, next = $"check_import(format, upload: \"{slot.Id}\") without document — it checks the package document (course.json or scriptorium.json) and lists the files it lacks" });
     }
 
     /// <summary>Zuerst die schon gelesenen Bytes, dann der Rest des Körpers.</summary>

@@ -479,9 +479,8 @@ export const Map3D = forwardRef<Map3DHandle, Map3DProps>(function Map3D(props, r
     /* Fortress and building names (close up). */
     if (inp.level >= 2) {
       for (const l of inp.labs) {
-        if (!l.big || l.name.length === 0) continue;
-        const s = labSize(l);
-        const top = groundAt(m, l.x, l.y, amp) + s.hill + s.wall * 1.6;
+        if (!l.named || l.name.length === 0) continue;
+        const top = groundAt(m, l.x, l.y, amp) + labSize(l).half * 1.2;
         const p = projectGround(M, v, l.x, l.y, top);
         if (p.w <= 0) continue;
         const key = `l:${l.id}`;

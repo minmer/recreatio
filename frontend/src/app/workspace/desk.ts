@@ -7,7 +7,9 @@
  */
 
 import { callFrom, type From } from '../core/copies';
-import { call } from '../core/session';
+import { call, WorkspaceError } from '../core/session';
+import { addressAct, addressLeader, normalPath, ringForActs } from '../roles/actRing';
+import { signAct } from '../roles/roleAct';
 import type { PageSealInfo } from '../pages/pageSeal';
 
 /** Eine Rolle dieses Kontos. Der Anzeigename ist versiegelt — hier steht die Art. */
@@ -160,13 +162,26 @@ export const claimSlug = (path: string, code: string, roleId: string): Promise<C
  * Kein Code, weil nichts zu vergeben ist: die Zeile ist von Anfang an vergeben,
  * an eine Rolle, die das Ziel schon führt.
  */
-export const declareAlias = (
+export async function declareAlias(
   path: string, target: string, roleId: string
-): Promise<Claimed & { readonly aliasOf: string }> =>
-  call<Claimed & { readonly aliasOf: string }>('/workspace/alias', {
+): Promise<Claimed & { readonly aliasOf: string }> {
+  /*
+   * A5 (Phase 0) — unterschrieben für die Rolle, die das ZIEL führt, und für die des Elternpfads, wenn es eine
+   * andere ist. Der Dienst prüft die zweite nur dann.
+   */
+  const subject = `alias:${normalPath(path)}:${normalPath(target)}:${roleId.toLowerCase()}`;
+  const parent = normalPath(path).split('/').slice(0, -1).join('/');
+  /* Auch die Startadresse ('') ist ein Elternpfad — der Dienst fragt sie genauso. */
+  const [onTarget, onParent] = await Promise.all([addressLeader(target), addressLeader(parent)]);
+  const ring = onTarget === null ? null : await ringForActs();
+  const act = ring === null || onTarget === null ? undefined : await signAct(ring, 'address-alias', onTarget.roleId, subject);
+  const parentAct = ring === null || onParent === null || onParent.roleId === onTarget?.roleId ? undefined
+    : await signAct(ring, 'address-alias', onParent.roleId, subject);
+  return call<Claimed & { readonly aliasOf: string }>('/workspace/alias', {
     method: 'POST',
-    body: JSON.stringify({ path, target, roleId })
+    body: JSON.stringify({ path, target, roleId, act, parentAct })
   });
+}
 
 /**
  * Eine Unteradresse umhängen — mitsamt allem darunter.
@@ -184,15 +199,27 @@ export const moveSlug = (
   });
 
 /** WER EINE SEITE ÖFFNEN DARF — die Bereiche (0051). Leer macht sie öffentlich. */
-export const setPageAreas = (path: string, areaIds: readonly string[]): Promise<{ path: string; areaIds: string[] }> =>
-  call('/workspace/slug/areas', {
+export async function setPageAreas(path: string, areaIds: readonly string[]): Promise<{ path: string; areaIds: string[] }> {
+  /*
+   * A6 (Phase 0) — FÄLLT EIN BEREICH WEG, braucht es die Unterschrift der Rolle, die die Adresse führt. Wer sie nicht
+   * führt, schickt keine: Hinzufügen darf jeder, der hier schreibt, und das Wegnehmen lehnt der Dienst mit Grund ab.
+   */
+  const ids = [...new Set(areaIds.map((id) => id.toLowerCase()))].sort();
+  const act = await addressAct(path, 'address-audience', (l) => `audience:${l.path}:${ids.join(',')}`)
+    .catch((e: unknown) => { if (e instanceof WorkspaceError) return undefined; throw e; });
+  return call('/workspace/slug/areas', {
     method: 'POST',
-    body: JSON.stringify({ path, areaIds })
+    body: JSON.stringify({ path, areaIds, act })
   });
+}
 
 /** Eine eigene Domain anhängen — oder sie abnehmen (`host` = `null`). */
-export const bindDomain = (path: string, host: string | null): Promise<{ path: string; host: string | null }> =>
-  call('/workspace/domain', {
+export async function bindDomain(path: string, host: string | null): Promise<{ path: string; host: string | null }> {
+  /* A5 (Phase 0) — ein Name für die Adresse: unterschrieben für die Rolle, die sie führt. */
+  const name = (host ?? '').trim().toLowerCase();
+  const act = await addressAct(path, 'address-domain', (l) => `domain:${l.path}:${name === '' || name === '-' ? '-' : name}`);
+  return call('/workspace/domain', {
     method: 'POST',
-    body: JSON.stringify({ path, host })
+    body: JSON.stringify({ path, host, act })
   });
+}

@@ -501,15 +501,15 @@ function StageTop({ media, lib, entity, look, title, stepKey, autoPlay, onVideoE
     <div className="cg-stage-top" data-story-top="">
       {who !== null && (
         <div className="cg-stage-speaker" data-story-speaker={who.id}>
-          <span className="cg-stage-face" aria-hidden>
-            {portraitDoc !== null ? <MediaImage media={portraitDoc} alt={name} /> : portraitField !== undefined ? <MediaView media={portraitField} /> : name.slice(0, 1)}
+          <span className="cg-stage-face" aria-hidden={portraitDoc === null}>
+            {portraitDoc !== null ? <MediaImage media={portraitDoc} alt={name} zoom /> : portraitField !== undefined ? <MediaView media={portraitField} /> : name.slice(0, 1)}
           </span>
           <strong className="cg-stage-name">{name}</strong>
         </div>
       )}
       {image && (
         <figure className="cg-stage-figure" data-story-image={media.image}>
-          <MediaImage media={imageFound} alt={alt} className="cg-stage-image" />
+          <MediaImage media={imageFound} alt={alt} className="cg-stage-image" zoom />
         </figure>
       )}
       {video !== null && (

@@ -212,11 +212,13 @@ try {
     eq([b.id, b.usedIn, b.deliveries, b.points.map((p) => p.id)], [A(30), 3, 2, ['t1', 't2', 't3']], 'blocks: a block with its points and how often it is used and said');
     const use = b.uses.find((u) => u.text === A(40));
     eq([use.point, use.skip, use.place], ['z5', ['t3'], 'Zielonki'], 'blocks: a use names the include point and what it skips');
-    eq(use.deliveries[0].points, [{ point: 't1', state: 'said', from: 240, to: 490, n: 2 }, { point: 't2', state: 'skipped' }, { point: 't3', state: 'planSkipped' }], 'blocks: per delivery each block point said with its stretch, skipped, or left out by the plan');
-    eq(b.uses.find((u) => u.text === A(42)).deliveries[0].points[0], { point: 't1', state: 'short', from: 60, n: 1 }, 'blocks: said briefly from 1:00 (open end without a duration)');
+    eq(use.deliveries[0].points, [{ point: 't1', state: 'said', at: '4:00', from: 240, to: 490, n: 1 }, { point: 't2', state: 'skipped' }, { point: 't3', state: 'left' }], 'blocks: per delivery each block point said with its stretch (blockUsage.ts), skipped, or left out by the plan');
+    eq(b.points.map((p) => p.said ?? 0), [2, 0, 0], 'blocks: per point how many deliveries said it');
+    eq(b.uses.find((u) => u.text === A(42)).deliveries[0].points[0], { point: 't1', state: 'short', at: '1:00', from: 60, n: 1 }, 'blocks: said briefly from 1:00 (open end without a duration)');
+    eq(b.uses.find((u) => u.text === A(42)).deliveries[0].points[1].state, 'open', 'blocks: a point without coverage is open');
     eq(b.uses.find((u) => u.text === A(42)).place, 'Kraków-Mistrzowice', 'blocks: a use without place takes its station');
-    ok(b.repeats.some((r) => r.same === 'place' && r.texts.includes(A(40)) && r.texts.includes(A(44))), 'blocks: two sermons that took the block in the same place are a repeat');
-    ok(!b.repeats.some((r) => r.texts.includes(A(42)) && r.same === 'place'), 'blocks: another place is no repeat');
+    eq(b.repeats, [{ text: A(44), earlier: A(40), delivery: A(41), date: '2026-06-07', place: 'Zielonki', why: 'place', points: ['t1'] }], 'blocks: the repeat warning (repeatsFor): the later sermon at the same place repeats what the earlier delivery said');
+    ok(!b.repeats.some((r) => r.text === A(42) || r.earlier === A(42)), 'blocks: another place and other listeners are no repeat');
     eq(brief.sermons.map((s) => s.id).sort(), [A(21), A(40), A(42), A(44)].sort(), 'sermons stay as they were: blocks and booklet days are not sermons');
   }
 

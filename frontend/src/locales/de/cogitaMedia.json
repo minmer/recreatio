@@ -54,6 +54,7 @@
   },
   "image": {
     "missing": "Bild fehlt",
-    "loading": "Das Bild wird geladen…"
+    "loading": "Das Bild wird geladen…",
+    "enlarge": "Auf dem ganzen Bildschirm öffnen — zoomen mit dem Rad, zwei Fingern oder Doppeltipp"
   }
 }

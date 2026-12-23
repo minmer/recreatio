@@ -18,6 +18,7 @@
 
 import { isObject, record } from '../../../core/jsonKit';
 import { canon, withParams, type KitSource } from './benchKits';
+import { versionText } from './originals';
 
 type Raw = Record<string, unknown>;
 
@@ -117,7 +118,7 @@ export function expandWorksheet(sheet: unknown, lookup: KitSource): ExpandedWork
     phases: fill(phases),
     bench: fill(bench),
     ...(Object.keys(targets).length === 0 ? {} : { targets }),
-    basedOn: { lab: labRef, ...(typeof (lab.version ?? doc.version) === 'string' ? { version: lab.version ?? doc.version } : {}) },
+    basedOn: { lab: labRef, ...(versionText(lab.version ?? doc.version) === '' ? {} : { version: versionText(lab.version ?? doc.version) }) },
     ...own
   };
   return { sheet: out, notes };

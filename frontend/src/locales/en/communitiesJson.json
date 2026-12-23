@@ -41,6 +41,9 @@
     "peopleNoPosition": "Unit “{unit}”: \"people\" — there is no position “{position}”; skipped.",
     "peopleNoPerson": "Unit “{unit}”: person “{name}” is not in \"persons\" — skipped.",
     "personNoPair": "Person “{key}”: partner “{pair}” is not in \"persons\".",
+    "personSameName": "Person “{name}”: the name is already there (key \"{key}\") — taken as a separate person with the key \"{as}\". If it is the same person, give both the same \"key\" or write \"@{key}\".",
+    "personSameKey": "Person “{name}”: the key \"{key}\" made from the name is already taken by “{other}” — taken as a separate person with the key \"{as}\".",
+    "personTwoNames": "Person \"{key}\": two names under one key (“{name}”, “{other}”) — taken as one person, the key decides.",
     "pagesBy": "{where}: \"pagesBy.{key}\" is the key of a position, optionally with \"^\" in front (the unit above) — skipped."
   },
   "desc": {

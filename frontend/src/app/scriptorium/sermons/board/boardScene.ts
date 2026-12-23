@@ -198,10 +198,14 @@ function fitScale(items: readonly Item[], size: readonly [number, number]): { re
   return { words: Math.floor(words * 1000) / 1000, gap: gap * words };
 }
 
-/** The zoom levels for words of this size: the middle words once they can be read, the whole points a little nearer. */
+/**
+ * The zoom levels for words of this size. The zoom counts as on a screen where the whole board is 330 px wide (the app
+ * multiplies by the shown width / 330): the short words from about 8 px of card text (a desktop shows them at the whole view), the whole points from about 12.5 px.
+ */
 const zoomFor = (words: number) => {
-  const middle = Math.max(1.25, Math.min(8, 0.42 / words));
-  return { middle: Math.round(middle * 100) / 100, near: Math.round(Math.max(middle * 1.5, Math.min(16, 0.78 / words)) * 100) / 100, words };
+  const middle = Math.max(1.25, Math.min(20, 0.7 / words));
+  const near = Math.max(middle * 1.3, Math.min(40, 1.1 / words));
+  return { middle: Math.round(middle * 100) / 100, near: Math.round(near * 100) / 100, words };
 };
 
 /** The built board as a drawing. */
@@ -220,8 +224,11 @@ function sceneOf(b: Built, on: readonly string[]): BoardScene {
     things.unshift({ id: '_backdrop', kind: 'picture', text: '', src: b.background.src.trim(), background: true, opacity: Math.max(0, Math.min(1, b.background.opacity ?? 0.18)) });
   }
   const kept = new Set(things.map((x) => String(x.id)));
-  const ways = b.ways.slice(0, LIMIT.ways).map((w) => ({
-    ...w.spec, points: (w.spec.points as string[]).filter((id) => kept.has(id)), on: on.includes(w.way.id)
+  const zoom = zoomFor(words);
+  /* a way played stops near enough to read the whole point */
+  const wayZoom = Math.round(Math.min(12, Math.max(3, zoom.near * 1.1)) * 100) / 100;
+  const ways = b.ways.slice(0, LIMIT.ways).map((w): Record<string, unknown> => ({
+    ...w.spec, zoom: wayZoom, points: (w.spec.points as string[]).filter((id) => kept.has(id)), on: on.includes(w.way.id)
   })).filter((w) => (w.points as string[]).length > 0);
   const doc: Record<string, unknown> = {
     size: [b.size[0], b.size[1]],
@@ -230,7 +237,7 @@ function sceneOf(b: Built, on: readonly string[]): BoardScene {
     world: {
       kits: [BOARD_KIT],
       space: { kind: 'radial', gap: Math.round(gap * 10) / 10 },
-      zoom: zoomFor(words),
+      zoom,
       roam: true,
       allow: { add: false, remove: false, copy: false, edit: false, drag: b.author, connect: false },
       ways,

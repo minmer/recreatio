@@ -50,6 +50,7 @@
 .sh-month { display: grid; gap: var(--wk-space-1); margin-bottom: var(--wk-space-3); }
 .sh-month-name { margin: 0; font-family: var(--wk-font); font-size: var(--wk-text-sm); font-weight: 600; color: var(--wk-muted); text-transform: capitalize; }
 .sh-month-name a { color: inherit; }
+.sh-month-name .lib-meta { text-transform: none; font-weight: 400; }
 
 /* -- Structures and their tree -- */
 .sh-cycles { display: grid; gap: var(--wk-space-5); }

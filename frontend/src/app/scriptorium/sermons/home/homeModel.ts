@@ -17,7 +17,8 @@
 import { AUDIENCES, ids, itemsOf, str, tagsOf, type EntryData, type LibEntry, type Lookup } from '../../../library/libraryKinds';
 import { coverageOf, planOf, secondsOf } from '../../sermon';
 import type { WorkLook, WorkModel, WorkNode } from '../../work/workModel';
-import { includersOf, isBlock } from '../blocks';
+import { usedIn, type UsageLook } from '../blockUsage';
+import { isBlock } from '../blocks';
 import { notesOf } from '../boardData';
 import { uncheckedCount } from '../proposals';
 import { uncheckedIn, type PublishState } from '../publish';
@@ -340,12 +341,13 @@ export const topicOf = (topics: readonly Topic[], key: string): Topic | undefine
 
 /* -- Blocks ----------------------------------------------------------------------------------------------------------------------- */
 
-export interface BlockUse { readonly block: LibEntry; readonly users: readonly LibEntry[] }
+export interface BlockUse { readonly block: LibEntry; /** How many texts include it (`usedIn`, blockUsage.ts). */ readonly count: number }
 
 /** The building blocks with the texts that include them, the most used first. */
-export function blockUses(blocks: readonly LibEntry[], look: SermonLook & { readonly backlinks?: (id: string) => readonly LibEntry[] }): BlockUse[] {
-  return blocks.map((block) => ({ block, users: includersOf(block.id, look) }))
-    .sort((a, b) => b.users.length - a.users.length || str(a.block.data, 'title').localeCompare(str(b.block.data, 'title')));
+export function blockUses(blocks: readonly LibEntry[], look: UsageLook): BlockUse[] {
+  const used = usedIn(look);
+  return blocks.map((block) => ({ block, count: used.get(block.id) ?? 0 }))
+    .sort((a, b) => b.count - a.count || str(a.block.data, 'title').localeCompare(str(b.block.data, 'title')));
 }
 
 /* -- The way (Droga) ------------------------------------------------------------------------------------------------------------- */

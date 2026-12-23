@@ -24,7 +24,7 @@
  * Grading replays `given.world` through the world's rules (`new Program(live, { replay })`), then reads the state.
  */
 
-import { t } from '../core/i18n';
+import { appLang, t } from '../core/i18n';
 import { isObject } from '../core/jsonKit';
 import { truth, type Expr, type KitFunction } from '../pages/motion/expr';
 import { Program } from '../pages/motion/liveRun';
@@ -32,6 +32,7 @@ import type { Live } from '../pages/motion/liveModel';
 import { readShot, type ThingShot, type WorldShot } from '../pages/motion/liveThings';
 import type { Address, BenchGroup, BenchMember, CalcLineView, GoalLine } from '../pages/motion/bench/benchTypes';
 import checksBase from '../pages/motion/bench/kits/checks-base.json';
+import { calcLinesOf, calcLinesWith, readStrip, type CalcStrip } from './calc/calcModel';
 import {
   checksOf, expandCheck, judge, readCheckUses, readSamples, readTargets, sampleNotes, VERDICT_FALLBACK,
   type BenchLink, type CheckUse, type Judgement, type ReadTarget, type Sample, type SampleNote, type VerdictDefaults, type VerdictWorld
@@ -289,11 +290,13 @@ export interface BenchGiven {
   readonly members: readonly BenchMember[];
   readonly links: readonly BenchLink[] | null;
   readonly calc: readonly CalcLineView[];
+  /** The calculator's strip as kept with the answer (`given.strip`): its lines, and computed again with one value replaced (R11). */
+  readonly strip: CalcStrip | null;
 }
 
 const isAddress = (v: unknown): v is Address => isObject(v) && typeof v.object === 'string' && isObject(v.at);
 
-/** The bench part of an answer (`given.groups`, `given.members`, `given.links`, `given.calc`) — `null`: none of it. */
+/** The bench part of an answer (`given.groups`, `given.members`, `given.links`, `given.calc` or `given.strip`) — `null`: none of it. */
 export function readBenchGiven(given: unknown): BenchGiven | null {
   if (!isObject(given)) return null;
   const groups = (Array.isArray(given.groups) ? given.groups : []).slice(0, 24).flatMap((g): BenchGroup[] => (isObject(g) && str(g.id, 40) !== ''
@@ -301,10 +304,11 @@ export function readBenchGiven(given: unknown): BenchGiven | null {
   const members = (Array.isArray(given.members) ? given.members : []).slice(0, 800).flatMap((m): BenchMember[] => (isObject(m) && str(m.group, 40) !== '' && isAddress(m.at)
     ? [{ group: str(m.group, 40), at: m.at, ...(isObject(m.fields) ? { fields: Object.fromEntries(Object.entries(m.fields).filter(([, v]) => typeof v === 'string')) as Record<string, string> } : {}) }] : []));
   const links = Array.isArray(given.links) ? given.links.slice(0, 240).flatMap((l): BenchLink[] => (isObject(l) && isAddress(l.a) && isAddress(l.b) ? [{ kind: str(l.kind, 40), a: l.a, b: l.b }] : [])) : null;
-  const calc = (Array.isArray(given.calc) ? given.calc : []).slice(0, 200).flatMap((l): CalcLineView[] => (isObject(l) && typeof l.n === 'number'
+  const strip = readStrip(given.strip);
+  const calc = strip !== null ? calcLinesOf(strip, appLang()) : (Array.isArray(given.calc) ? given.calc : []).slice(0, 200).flatMap((l): CalcLineView[] => (isObject(l) && typeof l.n === 'number'
     ? [{ n: l.n, name: str(l.name, 80), shown: str(l.shown, 400), value: typeof l.value === 'number' && Number.isFinite(l.value) ? l.value : null, error: str(l.error, 200) || null,
       uses: Array.isArray(l.uses) ? l.uses.filter((u): u is number => typeof u === 'number') : [], ...(typeof l.expr === 'string' ? { expr: l.expr.slice(0, 600) } : {}) }] : []));
-  return groups.length === 0 && members.length === 0 && links === null && calc.length === 0 ? null : { groups, members, links, calc };
+  return groups.length === 0 && members.length === 0 && links === null && calc.length === 0 && strip === null ? null : { groups, members, links, calc, strip };
 }
 
 /** The lines (when, close, about) a run answers by itself, compiled on the program before it runs (what looks back follows the run). */
@@ -321,17 +325,21 @@ function measuredLines(task: SceneTaskSpec, program: Program): Map<string, Expr 
 function verdictWorld(program: Program, bench: BenchGiven | null, measured: ReadonlyMap<string, Expr | null>, replay: WorldShot | null): VerdictWorld {
   const text = program.text;
   const segs = text?.state().segs ?? [];
-  const at = (id: string): Address | null => { const g = segs.find((s) => s.id === id); return g === undefined ? null : { object: 'text', at: { t: g.t, a: g.a, b: g.b, mark: g.id } }; };
+  const at = (id: string): Address | null => { const g = segs.find((s) => s.id === id); return g === undefined ? null : { object: 'text', at: { mark: g.id, g: g.cat, t: g.t, a: g.a, b: g.b } }; };
   const members: BenchMember[] = bench !== null && bench.members.length > 0 ? [...bench.members]
-    : segs.flatMap((g) => (g.cat === null ? [] : [{ group: g.cat, at: { object: 'text', at: { t: g.t, a: g.a, b: g.b, mark: g.id } }, ...(g.fields === undefined ? {} : { fields: g.fields }) }]));
+    : segs.flatMap((g) => (g.cat === null ? [] : [{ group: g.cat, at: { object: 'text', at: { mark: g.id, g: g.cat, t: g.t, a: g.a, b: g.b } }, ...(g.fields === undefined ? {} : { fields: g.fields }) }]));
   const prepared = text?.world.kit.categories ?? [];
   const groups: BenchGroup[] = bench !== null && bench.groups.length > 0 ? [...bench.groups]
     : [...new Set(members.map((m) => m.group))].map((id) => { const c = prepared.find((x) => x.id === id); return { id, kind: '', name: c?.label ?? id, color: c?.color ?? '', letter: c?.letter ?? '', prepared: c !== undefined }; });
+  /* the text names the groups as the bench does (its own `groups()` goes first in a line) */
+  text?.setGroups(() => groups.map((g) => ({ id: g.id, name: g.name, letter: g.letter, kind: g.kind })));
   const links: BenchLink[] = bench?.links != null ? [...bench.links]
     : (text?.state().links ?? []).flatMap((l) => { const a = at(l.a); const b = at(l.b); return a === null || b === null ? [] : [{ kind: l.kind, a, b }]; });
   const functions: ReadonlyMap<string, KitFunction> = text?.functions() ?? new Map();
+  const strip = bench?.strip ?? null;
   return {
     groups, members, links, names: program.env, functions, calc: bench?.calc ?? [], byUnit: text?.world.kit.unit === 'verse',
+    ...(strip === null ? {} : { recalc: (n: number, value: number) => calcLinesWith(strip, n, value, appLang()) }),
     measured: (source) => { const e = measured.get(source); return e == null ? null : truth(e.run(program.env)); },
     extra: JSON.stringify((replay?.things ?? []).map((th) => [th.id, th.kind, th.props])).slice(0, 4000)
   };

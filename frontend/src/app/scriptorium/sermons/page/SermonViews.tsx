@@ -271,7 +271,7 @@ export function useArticle(body: string, look: Lookup): Article {
  * ARTYKUŁ — the body as a reading text; each paragraph belongs to the point its marker names (`{point=z3}`); a click on a paragraph
  * chooses its point; the chosen point's paragraphs (and the one being spoken) are marked.
  */
-export function ArticleView({ art, rows, dels, chosen, onPoint, look, prefix, empty }: {
+export function ArticleView({ art, rows, dels, chosen, onPoint, look, prefix, empty, author = false }: {
   art: Article;
   rows: ReadonlyMap<string, PointRow>;
   dels: readonly DeliveryAt[];
@@ -280,6 +280,8 @@ export function ArticleView({ art, rows, dels, chosen, onPoint, look, prefix, em
   look: Lookup;
   prefix: string;
   empty: ReactNode;
+  /** The author sees the hint how to mark paragraphs; readers never. */
+  author?: boolean;
 }) {
   const t = useT();
   const now = usePlayerNow();
@@ -297,7 +299,7 @@ export function ArticleView({ art, rows, dels, chosen, onPoint, look, prefix, em
   const marked = art.chunks.some((c) => c.point !== null);
   return (
     <div className="sm-pg-article lib-body" ref={box} data-sermon-part="article-view">
-      {!marked && <p className="sm-pg-legend">{t('sermonPage.article.unmarked')}</p>}
+      {!marked && author && <p className="sm-pg-legend">{t('sermonPage.article.unmarked')}</p>}
       {art.chunks.map((c, i) => {
         const tree = art.trees[i]!;
         if (c.heading) return <Blocks key={i} blocks={tree} look={look} notes={art.notes} prefix={prefix} />;

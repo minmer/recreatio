@@ -276,7 +276,7 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     for (const l of inp.labs) {
       const foot = groundAt(model, l.x, l.y, amp);
       rds.push({ l, foot, dimK: g1(`l:${l.id}`, l.dim ? 1 : 0), stage: anim.labStageAt(l.id, now) });
-      blobList.push({ x: l.x, y: l.y, foot, r: labSize(l).half * 1.6, colour: shadow, a: 0.18, halo: false });
+      blobList.push({ x: l.x, y: l.y, foot, r: labSize(l).flat * 1.1, colour: shadow, a: 0.18, halo: false });
     }
     ruins.update(rds, pal);
     /* Buildings on a hub's ring (and the station's gates and signs) are satellites; Start, huts and the rest as before. */

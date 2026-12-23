@@ -186,7 +186,7 @@ function omittedLatex(b: Extract<Block, { t: 'omitted' }>, ctx: Ctx, depth: 0 | 
 export function coverFileName(p: Picture): string {
   const raw = p.package !== '' ? (p.package.split('/').pop() ?? '') : p.file?.name ?? '';
   const ext = (/\.(jpe?g|png|pdf)$/i.exec(raw)?.[0] ?? (p.file?.mime === 'image/png' ? '.png' : '.jpg')).toLowerCase();
-  const base = raw.replace(/\.[^.]+$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[łŁ]/g, 'l')
+  const base = raw.replace(/\.[^.]+$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[łŁ]/g, 'l') // i18n-ignore — ASCII file name
     .replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
   return `${base || 'okladka'}${ext}`; // i18n-ignore — file name
 }

@@ -679,7 +679,12 @@
     "removeAlsoOther": " — także dla drugiej osoby",
     "removeAlsoSeats": " — także dla osób z linkiem ({count})",
     "removeSelfHint": "Zostaje Twój prywatny obszar. Zadania i terminy utworzone z notatek zostają — bez odnośnika do nich.",
-    "removeHint": "Zostaje obszar rozmowy i jego uczestnicy — można w nim później zacząć nową rozmowę. Zadania i terminy utworzone z wiadomości zostają, bez odnośnika do rozmowy."
+    "removeHint": "Zostaje obszar rozmowy i jego uczestnicy — można w nim później zacząć nową rozmowę. Zadania i terminy utworzone z wiadomości zostają, bez odnośnika do rozmowy.",
+    "removeAskMine": "Usunąć rozmowę u siebie?",
+    "removeTextMine": "<b>{title}</b> zniknie u Ciebie: dotychczasowe wiadomości, pliki i tematy. Druga osoba zachowuje swoją kopię — chyba że też ją usunęła; wtedy rozmowa znika na dobre.",
+    "removeHintMine": "Jeśli druga osoba napisze znowu, rozmowa wróci do Ciebie — tylko z nowymi wiadomościami. Zadania i terminy utworzone z wiadomości zostają.",
+    "removeMine": "Usuń u mnie",
+    "removeChanged": "Właśnie zmieniło się, co tutaj robi usuwanie — przeczytaj tekst jeszcze raz i potwierdź."
   },
   "seat": {
     "titleGroup": "Rozmowa: {area}",

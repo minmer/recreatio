@@ -42,6 +42,7 @@ import { areaKeysPath } from '../areas/area';
 import { forgetNameKeys, openFormNames, openSeatName } from '../core/names';
 import { call, WorkspaceError } from '../core/session';
 import { t } from '../core/i18n';
+import { hiddenMarks, knownMarks, noteHidden, shownChat, shownMessages, type HiddenMarks, type RemovalMode } from './chatHidden';
 
 export type ChatKind = 'area' | 'channel' | 'group' | 'direct' | 'self' | 'seat';
 
@@ -178,12 +179,18 @@ export interface SealedVersion {
 
 /* -- Der Dienst ------------------------------------------------------------ */
 
-/** Die Rozmowy — 0097: der Name des Menschen einer Rozmowa mit einem Platz kommt versiegelt und wird hier geöffnet. */
-export async function loadChats(from: From = 'service'): Promise<{ chats: readonly ChatRow[] }> {
-  const got = await callFrom<{ chats: readonly ChatRow[] }>(from, '/workspace/chats');
+/**
+ * Die Rozmowy — 0097: der Name des Menschen einer Rozmowa mit einem Platz kommt versiegelt und wird hier geöffnet.
+ *
+ * 2026-12-23 — ohne die, die ich zu zweit für mich gelöscht habe und in denen seither nichts kam (`chatHidden.ts`);
+ * `withHidden`: auch sie — für „Nowa rozmowa", die je Paar nur eine kennt und dann die gelöschte wieder öffnet.
+ */
+export async function loadChats(from: From = 'service', withHidden = false): Promise<{ chats: readonly ChatRow[] }> {
+  const [got, marks] = await Promise.all([callFrom<{ chats: readonly ChatRow[] }>(from, '/workspace/chats'), hiddenMarks(from)]);
+  const chats = withHidden ? got.chats : got.chats.filter((chat) => shownChat(chat, marks));
   /* 2026-12-20 — eine Rozmowa, die es für mich nicht mehr gibt: auch ihre Abschriften gehen von diesem Gerät. */
-  if (from === 'service' && !wasCopy('/workspace/chats')) void dropKeptExcept('/workspace/chat/', got.chats.map((one) => one.chatId)).catch(() => undefined);
-  return { chats: await Promise.all(got.chats.map(async (chat) => chat.seatId == null ? chat : {
+  if (from === 'service' && !wasCopy('/workspace/chats')) void dropKeptExcept('/workspace/chat/', chats.map((one) => one.chatId)).catch(() => undefined);
+  return { chats: await Promise.all(chats.map(async (chat) => chat.seatId == null ? chat : {
     ...chat,
     seatName: await openSeatName({ seatId: chat.seatId, areaId: chat.seatAreaId, nameSealed: chat.seatNameSealed, nameEpoch: chat.seatNameEpoch })
   })) };
@@ -203,12 +210,25 @@ export const chatPath = (chatId: string): string => `/workspace/chat/${encodeURI
 export const loadChat = async (chatId: string, from: From = 'service'): Promise<ChatDetail> =>
   openChatNames(await callFrom<ChatDetail>(from, chatPath(chatId)));
 
+/**
+ * 2026-12-23 — ohne das, was vor meinem Löschen (zu zweit, nur für mich) geschrieben war (`chatHidden.ts`). Die letzte Seite
+ * — so geht eine Rozmowa auf — fragt nach den Marken; die Seiten danach nehmen die, die schon da sind.
+ */
+async function withoutHidden<P extends { readonly messages: readonly SealedMessage[] }>(chatId: string, marksOf: Promise<HiddenMarks>, page: Promise<P>): Promise<P> {
+  const [got, marks] = await Promise.all([page, marksOf]);
+  return marks.has(chatId) ? { ...got, messages: shownMessages(chatId, got.messages, marks) } : got;
+}
+
 /** 2026-12-20 — die letzte Seite der Nachrichten: die eine, von der dieses Gerät eine Abschrift hält. */
 export const lastMessages = (chatId: string, from: From = 'service'): Promise<{ messages: readonly SealedMessage[]; asOf?: string }> =>
-  callFrom(from, `${chatPath(chatId)}/messages`);
+  withoutHidden(chatId, hiddenMarks(from), callFrom<{ messages: readonly SealedMessage[]; asOf?: string }>(from, `${chatPath(chatId)}/messages`));
 
 export const loadMessages = (
   chatId: string, page: { before?: string; after?: string; changed?: string; beforeId?: string; afterId?: string; limit?: number } = {}
+): Promise<{ messages: readonly SealedMessage[]; asOf?: string }> => withoutHidden(chatId, knownMarks(), pageOfMessages(chatId, page));
+
+const pageOfMessages = (
+  chatId: string, page: { before?: string; after?: string; changed?: string; beforeId?: string; afterId?: string; limit?: number }
 ): Promise<{ messages: readonly SealedMessage[]; asOf?: string }> => {
   const q = new URLSearchParams();
   /* 2026-10-29 — der Export einer Rozmowa (`ChatJsonDialog`) holt grössere Seiten (der Dienst nimmt bis 200). */
@@ -227,9 +247,16 @@ export const loadMessages = (
  * 0105 — DIE ROZMOWA LÖSCHEN, für alle und unwiderruflich: Nachrichten,
  * Dateien, Tematy. Der Bereich bleibt, Aufgaben und Termine aus der Rozmowa
  * auch (ohne den Verweis). Darf, wer ihren Bereich führt — zu zweit: jeder der beiden.
+ *
+ * 2026-12-23 — ZU ZWEIT NUR FÜR MICH (`chatHidden.ts`): `expect` ist, was das Fenster versprochen hat (`removalOf`); sagt
+ * der Dienst etwas anderes, lehnt er ab (409, `verdict`: was er täte) — nie still das andere.
  */
-export const removeChat = (chatId: string): Promise<{ removed: boolean; messages: number; files: number }> =>
-  call(`/workspace/chat/${encodeURIComponent(chatId)}`, { method: 'DELETE' });
+export async function removeChat(chatId: string, expect: RemovalMode): Promise<{ removed: boolean; mode?: RemovalMode; hiddenAt?: string | null; gone?: boolean; messages: number; files: number }> {
+  const done = await call<{ removed: boolean; mode?: RemovalMode; hiddenAt?: string | null; gone?: boolean; messages: number; files: number }>(
+    `/workspace/chat/${encodeURIComponent(chatId)}?expect=${expect}`, { method: 'DELETE' });
+  if (done.mode === 'mine' && typeof done.hiddenAt === 'string' && done.gone !== true) noteHidden(chatId, done.hiddenAt);
+  return done;
+}
 
 /** 0105 — die Liste der Rozmowy liest neu (eine wurde gelöscht). */
 export const CHATS_CHANGED = 'rc:chats-changed';

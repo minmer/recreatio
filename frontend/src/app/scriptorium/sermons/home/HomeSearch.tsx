@@ -10,6 +10,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useT } from '../../../core/i18n';
 import { timeText } from '../../sermon';
 import { homePath, sermonPath } from '../modes';
+import { withMoment } from '../page/pageModel';
 import type { SermonDesk } from '../useSermonDesk';
 import { itemHref, ItemRow } from './HomeBits';
 import { isCountFilter, itemsFor, searchArchive, type ArchiveItem, type SearchHit } from './homeModel';
@@ -17,7 +18,8 @@ import { isCountFilter, itemsFor, searchArchive, type ArchiveItem, type SearchHi
 /** The address of a hit: a transcript hit with its delivery, point and second. */
 export function hitHref(libraryId: string, hit: SearchHit): string {
   if (hit.where !== 'transcript' || hit.delivery === null || hit.item.sermon === null) return itemHref(libraryId, hit.item);
-  return `${sermonPath(libraryId, hit.item.id, 'transkrypt', hit.point === '' ? null : hit.point, hit.delivery)}${hit.at === null ? '' : `?t=${hit.at}`}`;
+  /* The sermon page (C) reads `?t=`: opens Transkrypt, scrolls there and starts the player (`page/pageModel.ts`). */
+  return withMoment(sermonPath(libraryId, hit.item.id, 'transkrypt', null, hit.delivery), hit.at);
 }
 
 export function HomeSearch({ desk, items, words, filter }: { desk: SermonDesk; items: readonly ArchiveItem[]; words: string; filter: string }) {

@@ -21,6 +21,7 @@ import { patchNode, type WorkModel, type WorkNode } from '../work/workModel';
 import { litDayName } from './litDay';
 import { sermonsPath } from './modes';
 import { checkedPatch, uncheckedCount } from './proposals';
+import { PictureDrop } from './pictures/SeriesPicture';
 import { missingIn, uncheckedIn, type Missing } from './publish';
 import { searchText } from './room';
 import { SharedForm, usedWords } from './SermonEditors';
@@ -54,10 +55,18 @@ function Structures({ desk, current }: { desk: SermonDesk; current: WorkModel | 
         {desk.structures.map((m) => {
           const slots = slotsOf(m);
           const free = slots.filter((s) => s.node.text === null).length;
-          return (
+          const tag = (
             <a key={m.project.id} className={m.project.id === current?.project.id ? 'ui-tag is-on' : 'ui-tag'} href={sermonsPath(id, 'organize', m.project.id === current?.project.id ? '' : m.project.id)} aria-current={m.project.id === current?.project.id ? 'true' : undefined}>
               {str(m.project.data, 'title') || t('common.untitled')} <small>{slots.length - free}/{slots.length}</small>
             </a>
+          );
+          /* 2026-12-23 — a picture dropped on a structure's row becomes the series' picture (`pictures/SeriesPicture.tsx`). */
+          const own = desk.store.own(m.project.id);
+          if (!desk.library.writes || own === undefined) return tag;
+          return (
+            <PictureDrop key={m.project.id} upload={(f) => desk.store.upload(f)} current={m.project.data.picture} onPicture={(picture) => void desk.save([patchNode(own, { picture })])}>
+              {tag}
+            </PictureDrop>
           );
         })}
         {desk.library.writes && <button type="button" className="wk-btn wk-btn-line wk-btn-small" onClick={() => setMaking(!making)} aria-expanded={making}>{t('sermons.organize.new')}</button>}

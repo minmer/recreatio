@@ -15,12 +15,13 @@
  * wäre nicht mehr die Freigabe EINER Angabe.
  */
 
-import { loadPublicKey, myEpochKeys } from '../areas/area';
+import { myEpochKeys } from '../areas/area';
 import { aad, Field, fromBase64Url, openText, sealText, toBase64Url, type FieldName } from '../core/crypto';
 import { callFrom, type From } from '../core/copies';
 import type { Ring } from '../core/keys';
-import { call } from '../core/session';
-import { texts } from '../core/i18n';
+import { call, WorkspaceError } from '../core/session';
+import { personAct } from '../roles/actRing';
+import { t, texts } from '../core/i18n';
 
 /** Dieselben sieben wie `ck_person_value_field` und `Person.Fields`. */
 export const PERSON_FIELDS =
@@ -82,6 +83,8 @@ export interface Release {
   readonly areaName: string;
   readonly epoch: number;
   readonly releasedAt: string;
+  /** S4 (Phase 0) — liegt sie unter einem JAWNEN Schlüssel (jeder kann sie lesen)? Ein Dienst von vorher schickt es nicht. */
+  readonly underPublicKey?: boolean;
 }
 
 interface Mine {
@@ -189,28 +192,29 @@ export async function setValue(
   return { refreshed, couldNot };
 }
 
-/** Der eigene Epochenschlüssel, sonst der offengelegte, sonst gar keiner. */
+/**
+ * Der eigene Epochenschlüssel — und KEIN anderer.
+ *
+ * S4 (Phase 0): vorher ging es hier auf den offengelegten Schlüssel des Bereichs zurück. Was darunter liegt, liest
+ * jeder; eine Telefonnummer wäre damit veröffentlicht, nicht berichtigt. Der Dienst lehnt das jetzt auch ab.
+ */
 async function epochKeyOf(ring: Ring, where: Stale): Promise<Uint8Array> {
   const held = (await myEpochKeys(ring, where.areaId)).get(where.epoch);
   if (held !== undefined) return held;
-
-  const open = await loadPublicKey(where.areaId);
-
-  if (open.epoch !== where.epoch) {
-    throw new Error('Jawny klucz jest z innej epoki.');
-  }
-
-  return fromBase64Url(open.key);
+  throw new WorkspaceError(t('account.card.noAreaKey'));
 }
 
 /** Löschen — mitsamt allen Freigaben, denn sie hängen daran. */
-export const forgetValue = (
+export async function forgetValue(
   roleId: string, field: PersonField
-): Promise<{ forgotten: boolean; withdrawn: number }> =>
-  call(`/workspace/person/${encodeURIComponent(roleId)}/forget`, {
+): Promise<{ forgotten: boolean; withdrawn: number }> {
+  /* A9 — eine geteilte Rolle: unterschrieben von dem, der sie führt (die eigene Person braucht es nicht). */
+  const act = await personAct(roleId, 'person-forget', `forget:${field}`);
+  return call(`/workspace/person/${encodeURIComponent(roleId)}/forget`, {
     method: 'POST',
-    body: JSON.stringify({ field })
+    body: JSON.stringify({ field, act })
   });
+}
 
 /* -- Freigeben -------------------------------------------------------------- */
 
@@ -226,11 +230,12 @@ export async function releaseValue(
   to: { areaId: string; areaKey: Uint8Array; epoch: number }
 ): Promise<void> {
   const sealed = await sealText(to.areaKey, releaseAad(roleId, field), value.trim());
+  const act = await personAct(roleId, 'person-release', `release:${field}:${to.areaId.toLowerCase()}:${to.epoch}`);
 
   await call(`/workspace/person/${encodeURIComponent(roleId)}/release`, {
     method: 'POST',
     body: JSON.stringify({
-      field, areaId: to.areaId, epoch: to.epoch, sealed: toBase64Url(sealed)
+      field, areaId: to.areaId, epoch: to.epoch, sealed: toBase64Url(sealed), act
     })
   });
 }
@@ -242,13 +247,15 @@ export async function releaseValue(
  * selbst mit, und die Oberfläche gibt es weiter, statt mehr zu versprechen, als
  * die Sache hergibt.
  */
-export const withdrawValue = (
+export async function withdrawValue(
   roleId: string, field: PersonField, areaId: string
-): Promise<{ withdrawn: boolean; note: string }> =>
-  call(`/workspace/person/${encodeURIComponent(roleId)}/withdraw`, {
+): Promise<{ withdrawn: boolean; note: string }> {
+  const act = await personAct(roleId, 'person-withdraw', `withdraw:${field}:${areaId.toLowerCase()}`);
+  return call(`/workspace/person/${encodeURIComponent(roleId)}/withdraw`, {
     method: 'POST',
-    body: JSON.stringify({ field, areaId })
+    body: JSON.stringify({ field, areaId, act })
   });
+}
 
 /* -- Was ein Bereich bekommen hat ------------------------------------------- */
 

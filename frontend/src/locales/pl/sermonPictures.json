@@ -130,7 +130,13 @@
     "replace": "Inny obraz…",
     "removeAsk": "Usunąć obraz?",
     "remove": "Usuń obraz",
-    "dropHere": "Upuść obraz, aby go dołączyć"
+    "dropHere": "Upuść obraz, aby go dołączyć",
+    "replaceShared": {
+      "project": "Zmień obraz cyklu…",
+      "node": "Zmień obraz dnia…",
+      "text": "Zmień obraz…"
+    },
+    "ownHere": "Własny obraz tutaj…"
   },
   "accent": {
     "label": "Kolor akcentu",

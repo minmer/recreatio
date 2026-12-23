@@ -108,6 +108,7 @@ interface Frame {
   readonly own: HTMLDivElement;
   readonly tools: HTMLDivElement;
   readonly places: HTMLDivElement;
+  readonly dock: HTMLDivElement;
   readonly react: Root | null;
   release: (() => void) | null;
 }
@@ -116,6 +117,8 @@ const S: { entries: Live[]; frame: Frame | null; version: number; touch: { x: nu
   entries: [], frame: null, version: 0, touch: null, listening: false
 };
 const listeners = new Set<() => void>();
+/** How many frames the first place waits for the header's ‹ to take the focus (about two seconds). */
+const FOCUS_TRIES = 120;
 let made = 0;
 let snapshot: readonly StageEntry[] = [];
 
@@ -165,6 +168,11 @@ export function stageOwnSlot(): HTMLDivElement | null {
   return S.frame?.own ?? null;
 }
 
+/** W15 — what belongs to the learner and needs room (the calculator's strip): the same spot below every place, the places shrink above it; null without a stage. */
+export function stageDockSlot(): HTMLDivElement | null {
+  return S.frame?.dock ?? null;
+}
+
 /** The trail for the header and the checks. */
 export function stageTrail(): TrailPlace[] {
   return S.entries.filter((e) => !e.gone).map((e) => ({ key: e.key, kind: e.spec.kind, name: e.spec.name, address: e.spec.address, inside: e.spec.inside, panels: e.step === null ? [] : Array.from({ length: stepsAbove(e.step.step) }, (_, i) => `h${i}`) }));
@@ -206,7 +214,10 @@ function makeFrame(): Frame {
   const places = document.createElement('div');
   places.className = 'wk-stage-places';
   places.dataset.stagePlaces = '';
-  root.append(head, places);
+  const dock = document.createElement('div');
+  dock.className = 'wk-stage-dock';
+  dock.dataset.stageDock = '';
+  root.append(head, places, dock);
   host.append(root);
   document.body.appendChild(host);
   /* A tap skips a change that is moving (C.5.4: every tap skips it). */
@@ -216,7 +227,7 @@ function makeFrame(): Frame {
     react = createRoot(chrome);
     void import('./StageChrome').then((m) => { react?.render(createElement(m.StageChrome, { tools })); }, () => undefined);
   } catch { react = null; }
-  return { host, root, head, chrome, slots, own, tools, places, react, release: null };
+  return { host, root, head, chrome, slots, own, tools, places, dock, react, release: null };
 }
 
 function dropFrame(): void {
@@ -314,8 +325,21 @@ function show(e: Live): void {
   const style: ChangeStyle = e.spec.kind === 'lab' && e.spec.approach !== true && ch.style === 'approach' ? 'fade' : ch.style;
   rest(e, false);
   changed();
-  if (first) f?.root.querySelector<HTMLButtonElement>('[data-stage-back]')?.focus({ preventScroll: true });
+  if (first && f !== null) focusBack(f, 0);
   play(e, 'in', style, ch.ms, style === 'approach' ? ch.ms - 380 : 0, () => rest(e, true));
+}
+
+/**
+ * The first place: the focus goes to ‹ (a keyboard leaves at once). The header comes from its own lazily loaded root, so ‹ may stand a
+ * few frames later; the focus is taken only while it is still outside the stage (a field the place focused itself keeps it).
+ */
+function focusBack(f: Frame, tries: number): void {
+  if (S.frame !== f) return;
+  const at = document.activeElement;
+  if (at !== null && at !== document.body && f.root.contains(at)) return;
+  const back = f.root.querySelector<HTMLButtonElement>('[data-stage-back]');
+  if (back !== null) { back.focus({ preventScroll: true }); return; }
+  if (tries < FOCUS_TRIES) window.requestAnimationFrame(() => focusBack(f, tries + 1));
 }
 
 /** The layers under the shown one rest (invisible, inert) once it has fully come in; during a change they stay visible. */

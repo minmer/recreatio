@@ -23,7 +23,8 @@ export function ManagedBy({ areaId, ring }: { areaId: string; ring: Ring | null 
   if (stored === null) return null;
   const v = stored.view;
   const root = v.community.areaId;
-  const isRoot = stored.kind === 'community';
+  /* Die Wurzel — in der alten Form, oder in der neuen (auch wenn dieser Browser ihren inneren Umschlag nicht öffnet). */
+  const isRoot = stored.kind === 'community' || stored.kind === 'root';
   const href = viewPath('wspolnoty', root, ...(isRoot ? [] : ['jednostka', v.unit.key]));
   return (
     <p className="wk-cm-managed" data-managed-by={root}>

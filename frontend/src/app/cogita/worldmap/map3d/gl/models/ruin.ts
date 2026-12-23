@@ -51,16 +51,23 @@ const reach = (s: number, k: number): number => ease(clamp01(s - (k - 1)));
 /** A fixed sequence of numbers (the same for every laboratory: nothing depends on where it stands). */
 const fixed = (i: number): number => { const h = Math.sin(i * 12.9898 + 4.1414) * 43758.5453; return h - Math.floor(h); };
 
-/** The house: half width (x), half depth (z), wall thickness, wall height, foundation height, roof height, eaves. */
-export const HOUSE = { A: 0.56, B: 0.4, T: 0.075, H: 0.42, P: 0.085, R: 0.3, O: 0.07 } as const;
+/**
+ * The house: half width (x), half depth (z), wall thickness, wall height, foundation height, roof height, eaves. 2026-12-23 (owner: "a
+ * similar size like the towers"): walls and roof raised (0.42 → 0.6, 0.3 → 0.46) — with `LAB.half` world units per unit its walls are
+ * a tower's width and its ridge (P + H + R = 1.145) an ordinary tower's height; the plot (`PLOT`) hugs it: its corners stay inside the
+ * flat pad (`LAB.flat`), never on a neighbour's slope.
+ */
+export const HOUSE = { A: 0.56, B: 0.4, T: 0.075, H: 0.6, P: 0.085, R: 0.46, O: 0.07 } as const;
+/** The plot: half width, half depth, its shift to the south (the door's side). */
+export const PLOT = { X: 0.76, Z: 0.6, S: 0.04 } as const;
 
 interface Opening { readonly at: number; readonly w: number; readonly lo: number; readonly hi: number; readonly door?: boolean }
 /** The openings of each wall (along its length; heights from the foundation's top). */
 const FACES: readonly { readonly axis: 'x' | 'z'; readonly side: 1 | -1; readonly openings: readonly Opening[] }[] = [
-  { axis: 'x', side: 1, openings: [{ at: -0.33, w: 0.16, lo: 0.13, hi: 0.31 }, { at: 0, w: 0.16, lo: 0, hi: 0.29, door: true }, { at: 0.33, w: 0.16, lo: 0.13, hi: 0.31 }] },
-  { axis: 'x', side: -1, openings: [{ at: -0.25, w: 0.16, lo: 0.13, hi: 0.31 }, { at: 0.25, w: 0.16, lo: 0.13, hi: 0.31 }] },
-  { axis: 'z', side: -1, openings: [{ at: 0, w: 0.15, lo: 0.13, hi: 0.31 }] },
-  { axis: 'z', side: 1, openings: [{ at: 0, w: 0.15, lo: 0.13, hi: 0.31 }] }
+  { axis: 'x', side: 1, openings: [{ at: -0.33, w: 0.16, lo: 0.16, hi: 0.44 }, { at: 0, w: 0.16, lo: 0, hi: 0.4, door: true }, { at: 0.33, w: 0.16, lo: 0.16, hi: 0.44 }] },
+  { axis: 'x', side: -1, openings: [{ at: -0.25, w: 0.16, lo: 0.16, hi: 0.44 }, { at: 0.25, w: 0.16, lo: 0.16, hi: 0.44 }] },
+  { axis: 'z', side: -1, openings: [{ at: 0, w: 0.15, lo: 0.16, hi: 0.44 }] },
+  { axis: 'z', side: 1, openings: [{ at: 0, w: 0.15, lo: 0.16, hi: 0.44 }] }
 ];
 
 /** The broken walls of the ruin: face, from, to (along it), height. */
@@ -73,7 +80,7 @@ const BROKEN: readonly (readonly [number, number, number, number])[] = [
 
 /** The stone piles: where, how big (blocks per side of the lowest layer), the stage at which they are used up. */
 const PILES: readonly { readonly x: number; readonly z: number; readonly n: number; readonly gone: number }[] = [
-  { x: 0.86, z: 0.3, n: 3, gone: 9 }, { x: 0.88, z: -0.28, n: 3, gone: 5 }, { x: -0.9, z: 0.32, n: 2, gone: 4 }
+  { x: 0.8, z: 0.3, n: 3, gone: 9 }, { x: 0.8, z: -0.26, n: 3, gone: 5 }, { x: -0.3, z: -0.6, n: 2, gone: 4 }
 ];
 
 /**
@@ -102,8 +109,8 @@ export function ruinPieces(stage: number): RuinPiece[] {
 
   /* The plot (the owner's sketch: every stage stands on its own square of ground, earth at the sides): overgrown at 0, bare earth
      once cleared, a lawn again from 9 (as in the sketch; it tells 8 and 9 apart from far away). */
-  add('block', 0, -0.03, 0.04, 2.0, 0.028, 1.7, 'earth');
-  add('block', 0, -0.004, 0.04, 2.0, 0.012, 1.7, cleared < 0.5 || reach(s, 9) > 0.5 ? 'grass' : 'plot');
+  add('block', 0, -0.03, PLOT.S, 2 * PLOT.X, 0.028, 2 * PLOT.Z, 'earth');
+  add('block', 0, -0.004, PLOT.S, 2 * PLOT.X, 0.012, 2 * PLOT.Z, cleared < 0.5 || reach(s, 9) > 0.5 ? 'grass' : 'plot');
 
   /*
     0 → 1: the loose tops of the broken walls are taken down (the stumps stay, cleaned, about a third as high), the plot is levelled
@@ -140,10 +147,10 @@ export function ruinPieces(stage: number): RuinPiece[] {
   if (wild > 0) {
     for (let i = 0; i < 14; i += 1) {
       const r = 0.25 + 0.7 * fixed(i), a = fixed(i + 40) * Math.PI * 2, sz = 0.06 + 0.07 * fixed(i + 80);
-      add('block', Math.cos(a) * r * 0.95, -0.01, Math.sin(a) * r * 0.75, sz * 1.3 * wild, sz * 0.75 * wild, sz * wild, 'ruin', { yaw: fixed(i + 120) * 3, tilt: (fixed(i + 160) - 0.5) * 0.9, roll: (fixed(i + 200) - 0.5) * 0.7 });
+      add('block', Math.cos(a) * r * PLOT.X, -0.01, PLOT.S + Math.sin(a) * r * (PLOT.Z - 0.08), sz * 1.3 * wild, sz * 0.75 * wild, sz * wild, 'ruin', { yaw: fixed(i + 120) * 3, tilt: (fixed(i + 160) - 0.5) * 0.9, roll: (fixed(i + 200) - 0.5) * 0.7 });
     }
     for (let i = 0; i < 24; i += 1) {
-      const x = (fixed(i + 300) * 2 - 1) * 0.95, z = (fixed(i + 340) * 2 - 1) * 0.72, h = (0.07 + 0.09 * fixed(i + 380)) * wild;
+      const x = (fixed(i + 300) * 2 - 1) * (PLOT.X - 0.05), z = PLOT.S + (fixed(i + 340) * 2 - 1) * (PLOT.Z - 0.08), h = (0.07 + 0.09 * fixed(i + 380)) * wild;
       add('cone', x, -0.01, z, 0.07 + 0.05 * fixed(i + 420), h, 0.07 + 0.05 * fixed(i + 460), 'grass', { yaw: fixed(i) * 3 });
     }
   }
@@ -164,15 +171,15 @@ export function ruinPieces(stage: number): RuinPiece[] {
   /* 3 … 9: the scaffold (as in the sketch: on one corner, not round the house) — along the west wall and the west part of the south
      wall, poles, two rows of planks, a brace; the door and the east of the house stay free. */
   if (scaffold > 0) {
-    const ox = A + 0.1, oz = B + 0.1, ph = 0.66 * scaffold, pw = 0.03, sx = -0.2;
+    const ox = A + 0.1, oz = B + 0.1, ph = (H + 0.2) * scaffold, pw = 0.03, sx = -0.2;
     const poles: [number, number][] = [[-ox, -oz], [-ox, 0], [-ox, oz], [sx, oz]];
     for (const [x, z] of poles) add('block', x, 0, z, pw, ph, pw, 'wood');
-    for (const y of [0.24, 0.46]) {
+    for (const y of [0.3, 0.62]) {
       if (y > ph) continue;
       add('block', -ox, y, 0, 0.08, 0.022, 2 * oz + 0.04, 'wood');
       add('block', (sx - ox) / 2, y, oz, sx + ox + 0.04, 0.022, 0.08, 'wood');
     }
-    add('block', -ox - 0.005, 0.02, -oz, 0.022, Math.hypot(2 * oz, 0.44) * scaffold, 0.022, 'wood', { tilt: Math.atan2(2 * oz, 0.44) });
+    add('block', -ox - 0.005, 0.02, -oz, 0.022, Math.hypot(2 * oz, 0.6) * scaffold, 0.022, 'wood', { tilt: Math.atan2(2 * oz, 0.6) });
   }
 
   /* 4: the walls half up, 5: up; 6: the openings appear in them (they grow from nothing). */
@@ -252,7 +259,7 @@ export function ruinPieces(stage: number): RuinPiece[] {
     }
     add('block', -A - O * 0.4, top + R - 0.04, 0, 0.02, 0.38 * finished, 0.02, 'trunk');
     add('block', -A - O * 0.4 + 0.1, top + R + 0.22 * finished, 0, 0.18 * finished, 0.1 * finished, 0.012, 'cloth', { glow: 0.25 });
-    const trees: [number, number, number][] = [[-0.92, -0.3, 1], [0.9, -0.42, 0.85], [-0.84, 0.46, 0.7]];
+    const trees: [number, number, number][] = [[-0.95, -0.34, 1], [0.97, -0.46, 0.85], [-0.9, 0.5, 0.7]];
     for (const [x, z, k] of trees) {
       const g = finished * k;
       add('block', x, 0, z, 0.035, 0.12 * g, 0.035, 'trunk');

@@ -33,7 +33,12 @@
     "jsonSummary": "Neue Gemeinschaft aus JSON (z. B. von einer KI vorbereitet)",
     "jsonLead": "Ein Dokument „recreatio/community“ legt eine ganze Gemeinschaft auf einmal an. Die Beschreibung des Formats und Beispiele (Schule, Hauskirche, Jugendgruppe, Turnus, Chor, Lerngruppe) stehen unten — dieselbe Beschreibung kennt der KI-Assistent über MCP.",
     "create": "Gemeinschaft anlegen",
-    "madeLine": "Gemeinschaft: {url}"
+    "madeLine": "Gemeinschaft: {url}",
+    "sameNamesNote": "Manche Namen kommen mehrmals vor. Sie bleiben verschiedene Personen, außer du wählst anders:",
+    "sameNameLine": "„{name}“: {from} → {into}",
+    "sameNameTwo": "zwei verschiedene Personen",
+    "sameNameKeep": "dieselbe Person — zweiten Link behalten",
+    "sameNameRevoke": "dieselbe Person — zweiten Link beenden"
   },
   "result": {
     "newLinks": "Neue Links — kopiere sie jetzt (später: Reiter „Personen“)",
@@ -84,7 +89,23 @@
     "restore": "Wiederherstellen",
     "takeOff": "Entfernen",
     "newPlaceFor": "Neuer Platz: {name}",
-    "addPlace": "+ Platz…"
+    "addPlace": "+ Platz…",
+    "namesHint": "Jede Zeile ist eine neue Person, auch wenn der Name schon da ist. Um jemandem, der schon in der Gemeinschaft ist, einen Platz zu geben, schreib @ und den Schlüssel (z. B. @anna-nowak).",
+    "unknownKey": "{key}: diese Person gibt es nicht — übersprungen.",
+    "alikeAdded": "„{name}“ ist schon in der Gemeinschaft — als eigene Person hinzugefügt.",
+    "useExisting": "Es ist {key} — diesen Eintrag nehmen",
+    "twinsTitle": "Gleiche Namen",
+    "twinsNote": "Einträge mit gleichem (oder fast gleichem) Namen sind verschiedene Personen, bis du etwas anderes sagst.",
+    "twinsLine": "„{name}“: {keys}",
+    "twinsMerge": "Dieselbe Person: {from} mit {into} zusammenführen",
+    "mergeAsk": "„{from}“ mit „{into}“ zusammenführen? Die Plätze von „{from}“ gehen an „{into}“.",
+    "mergeKeep": "Zusammenführen — Link von „{name}“ behalten",
+    "mergeRevoke": "Zusammenführen — Link von „{name}“ beenden",
+    "mergeNoLink": "Zusammenführen",
+    "mergedInto": "zusammengeführt mit „{name}“",
+    "mergeInto": "„{name}“ zusammenführen mit…",
+    "personOption": "{name} ({key})",
+    "moreLinks": { "one": "+ {count} behaltener Link", "other": "+ {count} behaltene Links" }
   },
   "staffing": {
     "none": "Keine Position sagt, wie viele gebraucht werden. Trag unter „Einheit“ → Schritt 3 → Position → „Mehr“ „Benötigte Personen“ ein, oder im JSON \"per\" (z. B. ein Animator auf 4 Teilnehmende).",
@@ -97,7 +118,30 @@
     "none": "Noch keine früheren Versionen.",
     "version": "{at} · Version {version}",
     "restore": "Diese Version wiederherstellen",
-    "unreadable": "nicht zu öffnen"
+    "unreadable": "nicht zu öffnen",
+    "kept": "aufbewahrt (alte Form)"
+  },
+  "root": {
+    "title": "Daten der Gemeinschaft schützen",
+    "oldNote": "Heute öffnet jeder persönliche Link alle Daten dieser Gemeinschaft, auch die Felder, die nur die Leitung sehen soll (Gesundheit, Ernährung, Eltern, Geburtsdatum). Sichern speichert sie einmal in einer neuen Form, die nur die Leitung öffnet, bewahrt die vorige Version auf und vergleicht beide. Nichts wird gelöscht.",
+    "secure": "Daten sichern",
+    "working": "Läuft…",
+    "securing": "Daten der Gemeinschaft werden gesichert…",
+    "uncheckedNote": "Die Daten sind in der neuen Form, aber die alte und die neue Version wurden noch nicht verglichen.",
+    "compare": "Vergleichen",
+    "compareAgain": "Noch einmal vergleichen",
+    "equal": "Die alte und die neue Version sind gleich. Ab jetzt öffnet nur die Leitung die Daten; die alte Version bleibt aufbewahrt, bis der Eigentümer bestätigt.",
+    "securedNote": "Gesichert: nur die Leitung öffnet die Daten der Gemeinschaft. Die als „aufbewahrt“ markierte Version ist die alte Form; sie bleibt, bis der Eigentümer bestätigt.",
+    "unequalStop": "Die alte und die neue Version unterscheiden sich (bei {note}). Es geschieht nichts weiter und nichts wurde gelöscht — sag dem Administrator Bescheid.",
+    "cannotClosed": "Die gesicherte Version lässt sich mit diesem Konto nicht öffnen — vergleiche sie vom Konto einer Leitung aus.",
+    "cannotGone": "Die beim Sichern geschriebene Version ist nicht mehr da und kann nicht verglichen werden. Die alte Version bleibt aufbewahrt.",
+    "serviceOld": "Der Dienst kann die vorige Version noch nicht aufbewahren (Migration 0148). Bis dahin bleibt die Gemeinschaft in der alten Form.",
+    "notCompared": "Der Vergleich wurde nicht abgeschlossen — es geschah nichts weiter.",
+    "notKept": "Der Dienst hat die neue Version gespeichert, aber das Aufbewahren der vorigen nicht bestätigt. Hier aufhören und dem Administrator Bescheid sagen — die vorige Version steht noch im Verlauf.",
+    "noReaders": "Niemand, für den die Daten der Gemeinschaft versiegelt werden könnten — die speichernde Person fehlt.",
+    "closed": "Nur die Leitung dieser Gemeinschaft öffnet ihre Daten, und dieses Konto nicht. Sie öffnen sich für dich nach dem nächsten Speichern durch eine Leitung.",
+    "closedView": "„{name}“: nur die Leitung der Gemeinschaft öffnet ihre Personen und Einstellungen. Du bekommst Zugang mit dem nächsten Speichern durch eine Leitung.",
+    "closedRow": "nur ihre Leitung öffnet sie — Zugang mit dem nächsten Speichern durch eine Leitung"
   },
   "managed": {
     "root": "Gemeinschaft <link>„{name}“</link> — Einheiten, Positionen, Personen und Einstellungen. Manuelle Änderungen an Rollen, Seiten und Gesprächen hier kann das nächste Speichern der Gemeinschaft überschreiben.",
@@ -241,6 +285,7 @@
     "stageLink": "Link: {name}…",
     "oldRevokeFailed": "{name}: Der alte Link wurde nicht zurückgenommen ({why}).",
     "linksLine": "Persönliche Links: neu — {fresh}, erneuert — {renewed}, zurückgenommen — {revoked}.",
+    "linksKept": { "one": "{count} Link eines zusammengeführten Eintrags behalten.", "other": "{count} Links zusammengeführter Einträge behalten." },
     "stageSave": "Speichern…",
     "notSaved": "Die Gemeinschaft wurde nicht gespeichert ({why}).",
     "viewNotSaved": "„{name}“: Ansicht der Einheit nicht gespeichert ({why})."
@@ -628,6 +673,11 @@
     "newLink": "{name}: neuer persönlicher Link.",
     "placesChanged": "{name}: Plätze geändert — NEUER Link, der alte hört auf zu funktionieren.",
     "personMissing": "{name}: nicht im Dokument — bleibt unverändert (entfernen: \"remove\": true).",
-    "unitMissing": "„{name}“: nicht im Dokument — bleibt unverändert (auflösen: \"remove\": true)."
+    "unitMissing": "„{name}“: nicht im Dokument — bleibt unverändert (auflösen: \"remove\": true).",
+    "merged": "{name}: zusammengeführt mit „{into}“.",
+    "mergedKeep": "{name}: zusammengeführt mit „{into}“ — der Link bleibt, als weiterer Link von „{into}“.",
+    "mergedRevoke": "{name}: zusammengeführt mit „{into}“ — der Link hört auf zu gelten.",
+    "sameKeyOtherName": "{name}: derselbe Schlüssel wie „{was}“ ({key}) — als dieselbe Person unter dem neuen Namen gespeichert. Ist es jemand anderes, gib einen anderen \"key\".",
+    "sameNameOtherKey": "{name}: jemand mit diesem Namen ist schon in der Gemeinschaft ({key}) — als eigene Person hinzugefügt. Ist es dieselbe Person, schreib \"@{key}\" oder \"key\": \"{key}\"."
   }
 }

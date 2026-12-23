@@ -21,8 +21,13 @@ import { rasterSize, terrainTarget } from './m3Lod';
 
 /** The cap over a tower's body (world units). */
 export const TOWER_CAP = 0.8;
-/** A fortress: the full kit (big) and the small marker — half-size of the footprint, wall height, hill height. */
-export const LAB = { big: { half: 26, wall: 9, hill: 5, tower: 4.2 }, small: { half: 11, wall: 5, hill: 2.5, tower: 2 }, hub: { half: 6.5, wall: 7, hill: 0.4, tower: 1.8 } } as const;
+/**
+ * 2026-12-23 (owner: "the ruins of the laboratories should be a similar size like the towers") — ONE size for every laboratory, at every
+ * level: `half` world units per unit of the house (`gl/models/ruin.ts`: walls 1.12 wide, ridge 1.145 high), so its walls are about a
+ * tower's width (2 R = 56) and its ridge about the height of a new learner's ordinary tower; `flat` the radius of ground its pad keeps
+ * flat (the plot's corners and the stones beside it), `top` its highest point (units, the flag at 10). Was a fortress kit in three sizes.
+ */
+export const LAB = { half: 54, flat: 55, top: 1.5 } as const;
 /** Small buildings: half-size and height. */
 export const BUILDING: Readonly<Record<M3Building['kind'], { readonly half: number; readonly h: number }>> = {
   start: { half: 9, h: 16 }, story: { half: 8, h: 14 }, lesson: { half: 8, h: 11 }, station: { half: 6, h: 9 }
@@ -80,7 +85,7 @@ const keyOfRelief = (i: Map3DInput): string => (i.relief === null ? '' : i.relie
 function feetOf(i: Map3DInput): Disc[] {
   const out: Disc[] = [];
   for (const t of i.towers) out.push([t.x, t.y, t.r]);
-  for (const l of i.labs) out.push([l.x, l.y, labSize(l).half * 1.2]);
+  for (const l of i.labs) out.push([l.x, l.y, LAB.flat]);
   for (const b of i.buildings) out.push([b.x, b.y, buildingSize(b).half]);
   for (const h of i.hubs) out.push([h.x, h.y, hubPlaza(h)]);
   return out;
@@ -97,14 +102,19 @@ export const PAD_EDGE = 0.2, PAD_SOFT = 1.9;
 export function padsOf(i: Map3DInput, step: number): Pad[] {
   const out: Pad[] = [];
   const pad = (x: number, y: number, foot: number, extra: number) => { const flat = foot + Math.max(extra, Math.min(step * 1.42 + 1, foot * PAD_EDGE)); out.push([x, y, flat, flat + PAD_SOFT * foot, foot]); };
+  /* 2026-12-23: a laboratory's plot flat to its corners, blended into the land over a tower's width (as a tower's pad, not wider). */
+  const labPad = (x: number, y: number) => { const flat = LAB.flat + Math.min(step * 1.42 + 1, 6); out.push([x, y, flat, flat + PAD_SOFT * 28, LAB.flat]); };
   for (const t of i.towers) pad(t.x, t.y, t.r, 0);
   /* Owner 2026-12-19: the island's own pads (every hub and thing, at every focus) — the ground is the same at every level. */
   if (i.padsAt !== undefined) {
     const bigHouse = Math.max(...Object.values(BUILDING).map((b) => b.half));
-    for (const p of i.padsAt) pad(p.x, p.y, p.kind === 'hub' ? (p.r ?? 0) + 4 : p.kind === 'sat' ? Math.max(SATELLITE.half, LAB.hub.half) * 1.45 : p.kind === 'lab' ? LAB.big.half * 1.45 : bigHouse * 1.45, p.kind === 'hub' || p.kind === 'lab' ? 3 : 2);
+    for (const p of i.padsAt) {
+      if (p.kind === 'lab') { labPad(p.x, p.y); continue; }
+      pad(p.x, p.y, p.kind === 'hub' ? (p.r ?? 0) + 4 : p.kind === 'sat' ? Math.max(SATELLITE.half, 6.5) * 1.45 : bigHouse * 1.45, p.kind === 'hub' ? 3 : 2);
+    }
     return out;
   }
-  for (const l of i.labs) { const s = labSize(l); pad(l.x, l.y, s.half * 1.45, 3); }
+  for (const l of i.labs) labPad(l.x, l.y);
   for (const b of i.buildings) { pad(b.x, b.y, buildingSize(b).half * 1.45, 2); }
   /* Round 3 part B: a hub's plaza is flat. */
   for (const h of i.hubs) pad(h.x, h.y, hubPlaza(h), 3);
@@ -116,7 +126,7 @@ function padKey(i: Map3DInput): string {
   let h = i.towers.length * 7919 + i.labs.length * 104729;
   const add = (x: number, y: number, r: number) => { h = (h * 31 + Math.round(x) * 7 + Math.round(y) * 13 + Math.round(r * 10)) % 2147483647; };
   for (const t of i.towers) add(t.x, t.y, t.r);
-  for (const l of i.labs) add(l.x, l.y, l.big ? 2 : 1);
+  for (const l of i.labs) add(l.x, l.y, LAB.flat);
   for (const b of i.buildings) add(b.x, b.y, buildingSize(b).half);
   for (const hb of i.hubs) add(hb.x, hb.y, hubPlaza(hb));
   for (const p of i.padsAt ?? []) add(p.x, p.y, p.kind.length + (p.r ?? 0));
@@ -205,8 +215,8 @@ export const aimHeight = (m: M3Model, x: number, y: number, amp: number): number
 /** The highest the ground reaches at `amp` (rays start below it). */
 export const groundTop = (m: M3Model, amp: number): number => m.terrain.baseMax + m.reliefMax * amp + m.terrain.massifMax * massifAmp(amp, m.terrain.ampRef) + 1;
 
-/** A lab's footprint size. */
-export const labSize = (l: Pick<M3Lab, 'big' | 'hub'>) => (l.hub !== undefined ? LAB.hub : l.big ? LAB.big : LAB.small);
+/** A laboratory's size (2026-12-23: one for all — `LAB`). */
+export const labSize = (_l?: Pick<M3Lab, 'id'>): typeof LAB => LAB;
 
 /**
  * The picking proxies at this moment: tower heights from `heightOf` (the animation), feet on the terrain at `amp`. Only what can be
@@ -223,11 +233,11 @@ export function proxiesOf(m: M3Model, heightOf: (t: M3Tower) => number, amp: num
     items.push({ kind: 'cyl', target: { kind: 'tower', id: t.id }, x: t.x, y: t.y, r: t.r, h0: foot - 2, h1: top });
   }
   for (const l of m.input.labs) {
-    const s = labSize(l);
     const foot = groundAt(m, l.x, l.y, amp);
-    hMax = Math.max(hMax, foot + s.hill + s.wall + 8);
+    hMax = Math.max(hMax, foot + LAB.half * LAB.top);
     if (!l.pick) continue;
-    items.push({ kind: 'box', target: { kind: 'building', id: l.id }, x: l.x, y: l.y, hx: s.half, hy: s.half, h0: foot - 2, h1: foot + s.hill + s.wall + s.tower });
+    /* The house (walls and roof), not the plot: a tap beside it reaches the ground or a tower. */
+    items.push({ kind: 'box', target: { kind: 'building', id: l.id }, x: l.x, y: l.y, hx: LAB.half * 0.66, hy: LAB.half * 0.5, h0: foot - 2, h1: foot + LAB.half * 1.16 });
   }
   for (const b of m.input.buildings) {
     const s = buildingSize(b);

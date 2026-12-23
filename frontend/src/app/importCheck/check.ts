@@ -7,7 +7,8 @@
 import type { SceneRuns } from '../cogita/sceneRuns';
 import { groupMessages, type MessageGroup } from '../core/messageGroups';
 
-type CheckLevel = 'error' | 'warning';
+/** 2026-12-23 (WB-KITS-20) — `advice`: said, never counted as a warning and never blocking (the calculator's one line, order §10.3). */
+type CheckLevel = 'error' | 'warning' | 'advice';
 
 interface CheckMessage {
   readonly level: CheckLevel;
@@ -22,6 +23,8 @@ export interface RawCheck {
   readonly removals?: readonly string[];
   readonly errors?: readonly string[];
   readonly warnings?: readonly string[];
+  /** 2026-12-23 — advice: a hint for the author, after the warnings; it never counts as a warning. */
+  readonly advice?: readonly string[];
   /** Wogegen geprüft wurde (leerer Stand, die Abschrift einer Baza …) — ein Satz. */
   readonly note?: string;
   /** 2026-12-20 — the scenes of the document, run for so many seconds (only when asked: "run"). */
@@ -52,10 +55,15 @@ const clean = (list: readonly string[] | undefined): string[] => (list ?? []).fi
 export function finishCheck(format: string, raw: RawCheck): ImportCheck {
   const errors = clean(raw.errors);
   const warnings = clean(raw.warnings);
-  const messages: CheckMessage[] = [...errors.map((text) => ({ level: 'error' as const, text })), ...warnings.map((text) => ({ level: 'warning' as const, text }))];
+  const advice = clean(raw.advice);
+  const messages: CheckMessage[] = [
+    ...errors.map((text) => ({ level: 'error' as const, text })), ...warnings.map((text) => ({ level: 'warning' as const, text })),
+    ...advice.map((text) => ({ level: 'advice' as const, text }))
+  ];
   const groups: CheckGroup[] = [
     ...groupMessages(errors).map((g) => ({ ...g, level: 'error' as const })),
-    ...groupMessages(warnings).map((g) => ({ ...g, level: 'warning' as const }))
+    ...groupMessages(warnings).map((g) => ({ ...g, level: 'warning' as const })),
+    ...groupMessages(advice).map((g) => ({ ...g, level: 'advice' as const }))
   ];
   return {
     format, ok: errors.length === 0, changes: clean(raw.changes), removals: clean(raw.removals), messages, groups,

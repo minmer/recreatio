@@ -32,7 +32,8 @@ export function NewChat({ me }: { me: Me }) {
   const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
-    void loadChats().then((found) => setChats(found.chats)).catch(() => setChats([]));
+    /* 2026-12-23 — auch die zu zweit für mich gelöschten: je Paar gibt es eine, und „Nowa rozmowa" öffnet sie wieder (leer für mich). */
+    void loadChats('service', true).then((found) => setChats(found.chats)).catch(() => setChats([]));
     void loadAreas().then((found) => setAreas(found.areas)).catch(() => setAreas([]));
   }, []);
 

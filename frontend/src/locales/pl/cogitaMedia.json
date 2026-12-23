@@ -54,6 +54,7 @@
   },
   "image": {
     "missing": "Brak obrazu",
-    "loading": "Wczytywanie obrazu…"
+    "loading": "Wczytywanie obrazu…",
+    "enlarge": "Otwórz na pełnym ekranie — powiększ kółkiem, dwoma palcami lub podwójnym stuknięciem"
   }
 }

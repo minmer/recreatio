@@ -109,7 +109,11 @@
 .cg-flow-round.is-forward b { width: 3.5rem; }
 .cg-flow-word { display: inline-flex; align-items: baseline; gap: 0.5rem; max-width: 0; overflow: hidden; opacity: 0; transition: max-width 0.22s ease, opacity 0.18s ease, padding 0.22s ease; }
 .cg-flow-left { font-weight: 400; font-variant-numeric: tabular-nums; opacity: 0.85; }
+.cg-flow-count { font-size: var(--story-base-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cg-flow-round b:has(.cg-flow-count) .cg-flow-arrow { display: none; }
 @media (hover: hover) {
+  .cg-flow-round:hover b:has(.cg-flow-count) .cg-flow-arrow { display: inline; }
+  .cg-flow-round:hover .cg-flow-count { display: none; }
   .cg-flow-round:hover > .wk-btn { box-shadow: 0 4px 16px rgb(0 0 0 / 0.2); }
   .cg-flow-round:hover .cg-flow-word { max-width: 18rem; opacity: 1; }
   .cg-flow-round:hover .cg-flow-forward .cg-flow-word { padding-left: 1.25rem; }

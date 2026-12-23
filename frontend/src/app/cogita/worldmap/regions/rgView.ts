@@ -421,11 +421,14 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
   });
   const buildings: RegionBuilding[] = [...island.anchors.values()].flatMap((s) => {
     const onHub = s.hub !== undefined;
-    if (onHub ? !hubKeys.has(s.hub!) : level === 0) return [];
-    const mine = onHub ? s.hub === WORLD_HUB || under(s.hub!) || path.includes(s.hub!) : underKey(s.leaf, at);
-    if (!onHub && !mine && !underKey(s.leaf, siblings)) return [];
+    /* 2026-12-23 (owner): a laboratory stands like a tower — drawn at every level, as the towers; faded outside the focus. */
+    const asTower = s.kind === 'lab' && !onHub;
+    if (!asTower && (onHub ? !hubKeys.has(s.hub!) : level === 0)) return [];
+    const mine = onHub ? s.hub === WORLD_HUB || under(s.hub!) || path.includes(s.hub!) : asTower && at === null ? true : underKey(s.leaf, at);
+    if (!onHub && !asTower && !mine && !underKey(s.leaf, siblings)) return [];
     const kind = s.kind === 'story' && lessonIds.has(s.id) ? 'lesson' as const : s.kind;
     const dim = !mine || (item !== null ? item.id !== s.id : (lensKind !== null && kind !== lensKind && !(lensKind === 'story' && kind === 'lesson')) || lens === 'stage');
+    /* `low3d`: its name and its full 2D drawing — inside the focused deepest region, where the towers stand at their work height. */
     const low3d = !onHub && level === 2 && mine && s.kind === 'lab';
     /* Round 5: a lab's state and defenders (one per tested tower not conquered), a route start in its route's colour. */
     const lab = s.kind === 'lab' ? layers?.labs.find((l) => l.id === s.id) : undefined;
@@ -435,7 +438,8 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
       if (low3d || onHub) extra.defenders = lab.uses.filter((t) => !o.conquered(t)).map((t): HelperState => helperOf(false, begun(t)));
     }
     if (s.kind === 'story' && layers !== null && layers.stories.some((x) => x.id === s.id)) extra.colour = storyColour(layers, s.id);
-    return [{ ...s, kind, name: o.anchorName(s.id), dim, pick: mine || onHub, low3d, ...extra }];
+    /* A laboratory at the island is tapped as the towers are: not at all (the regions and hubs take the taps there). */
+    return [{ ...s, kind, name: o.anchorName(s.id), dim, pick: onHub || (mine && level > 0), low3d, ...extra }];
   });
   /* Routes: none at the island; through the focused region one thin line per story and lesson; the chosen one strong. */
   const told: LayerItem | null = o.told == null ? null : { kind: 'story', id: o.told };
@@ -484,7 +488,8 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
   /* r9: no connectors (the arrows between neighbouring regions did nothing when tapped and only cluttered the borders); the island
      still knows them (`island.connectors`), the map no longer draws them. */
   const connectors: RegionLayer['connectors'] = [];
-  const roads = level === 0 ? [] : island.roads.map((r) => ({ key: r.key, points: r.points }));
+  /* 2026-12-23 (ledger L9): a laboratory's road from a tower it needs is overgrown while that tower is not conquered. */
+  const roads = level === 0 ? [] : island.roads.map((r) => ({ key: r.key, points: r.points, ...(r.key.startsWith('lab:') && !o.conquered(r.from) ? { overgrown: true } : {}) }));
   return {
     areas, edges: island.edges, focusEdges, connectors, buildings, roads, routes, stops, dimmed, wanderers: everyRoute.filter((rt) => rt.kind === 'story').map((rt) => {
       const st = o.noLearner === true ? undefined : layers?.stories.find((x) => x.id === rt.id), waits = st === undefined ? null : storyWaits(st);
@@ -512,10 +517,17 @@ export function docksOf(island: Island, layers: MapLayers | null, item: LayerIte
   return [...to(lab.needs, true), ...to(lab.uses, false)];
 }
 
-/** Round 4 — the top region holding most of an item's towers (where the view moves the focus when the item is opened). */
+/**
+ * Round 4 — the top region holding most of an item's towers (where the view moves the focus when the item is opened). 2026-12-23: a
+ * laboratory's is the top region it stands in (`rgPlace`: its `at` tower's, else by its needed towers on the map, else by the used).
+ */
 export function homeRegionOf(map: RgMap, layers: MapLayers | null, item: LayerItem): string | null {
   const count = new Map<string, number>();
-  for (const id of itemTowers(layers, item)) { const r = map.regionOf.get(id); if (r !== undefined) count.set(r, (count.get(r) ?? 0) + 1); }
+  const lab = item.kind === 'lab' ? layers?.labs.find((l) => l.id === item.id) : undefined;
+  const onMap = (ids: readonly string[]): readonly string[] => ids.filter((id) => map.regionOf.has(id));
+  const at = lab?.anchor.kind === 'at' ? onMap([lab.anchor.tower]) : [];
+  const towers = lab === undefined ? itemTowers(layers, item) : at.length > 0 ? at : onMap(lab.needs).length > 0 ? onMap(lab.needs) : lab.uses;
+  for (const id of towers) { const r = map.regionOf.get(id); if (r !== undefined) count.set(r, (count.get(r) ?? 0) + 1); }
   return [...count.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0] ?? null;
 }
 

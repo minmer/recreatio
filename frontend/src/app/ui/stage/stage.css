@@ -8,8 +8,9 @@
 .wk-stage[hidden] { display: none; }
 .wk-stage[data-stage-shown='0'] { visibility: hidden; pointer-events: none; }
 
-/* One header for all (C.5.9): ‹, the name, below it small where it lies; the place's slot; the learner's own spot; the browser's full screen. */
-.wk-stage-head {
+/* One header for all (C.5.9): ‹, the name, below it small where it lies; the place's slot; the learner's own spot; the browser's full screen.
+   Two classes: ui/ui.css comes AFTER the views (mount.tsx), so `.wk-full-head` alone would give it its wider padding (8 px more). */
+.wk-full-head.wk-stage-head {
   position: relative;
   display: flex;
   align-items: center;
@@ -50,6 +51,11 @@
 .wk-stage-own { display: flex; align-items: center; gap: var(--wk-space-1); flex: 0 0 auto; }
 .wk-stage-own:empty { display: none; }
 .wk-stage-tools { display: flex; align-items: center; gap: var(--wk-space-1); flex: 0 0 auto; }
+/* What belongs to the learner and needs room (W15, the calculator's strip): its own row below every place — the places shrink above it,
+   nothing is covered; at most half of the height (order §10: "on a phone the calculator takes at most half"). Closed it has no height. */
+.wk-full.wk-stage { grid-template-rows: auto minmax(0, 1fr) auto; }
+.wk-stage-dock { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; max-height: 50vh; max-height: 50dvh; }
+.wk-stage-dock:empty { display: none; }
 
 /* The places: one layer each, the outermost at the bottom; the shown one on top. */
 .wk-stage-places { position: relative; min-height: 0; overflow: hidden; contain: strict; }
@@ -65,7 +71,6 @@
 
 /* Today's full-screen layers, now places: they no longer stand fixed over everything — the stage is their frame. */
 .wk-stage .cg-stage { position: relative; inset: auto; z-index: auto; height: 100%; animation: none; }
-.wk-stage .cg-stage > .cg-stage-rail { display: none; }
 .wk-stage .cg-stage { grid-template-rows: minmax(0, 1fr); }
 .wk-stage .wk-fullframe-body > .wk-fullframe-host { max-width: 64rem; margin: 0 auto; }
 .wk-stage .cg-wm-host.is-full { position: relative; inset: auto; z-index: auto; height: 100%; }

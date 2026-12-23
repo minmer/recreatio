@@ -14,6 +14,8 @@
  *   9. the import check end to end (`check_import`): take, a toolbox with six categories, a worksheet using an unknown lab
  *  10. the import dialog's review (`cogita/kitReview.ts`): trials, every tool tried on a worksheet's own objects, a changed world kit
  *      replayed on the laboratory question that uses it (broken → named, harmless → still solves, unchanged → not replayed)
+ *  11. what is offered is kit data: a text bench without the text model's defaults; renew for a scene kind that can be damaged; a
+ *      value the box offers as a tool stepping through the box's values
  *
  *   node scripts/app-bench-kits-check.mjs
  */
@@ -42,6 +44,7 @@ export { kitDiff } from '${app}pages/motion/scene/kitDiff';
 export { takeKits, benchKitProblems } from '${app}importCheck/benchKitCheck';
 export { checkImport } from '${app}importCheck/registry';
 export { registerMakers, reviewKits } from '${app}cogita/kitReview';
+export { TEXT_OPTIONS_DEFAULT } from '${app}pages/motion/text/textModel';
 `);
 await build({
   entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', nodePaths: [join(process.cwd(), 'node_modules')],
@@ -192,7 +195,13 @@ try {
     assert.ok(warnings[0].includes('nothing-like-it') && warnings[0].includes('bench-base'), warnings[0]);
     const copy = first.take[1];
     assert.deepEqual(JSON.stringify(m.readBenchKits({ kits: [copy], lookup: m.worldKitSource(docsOf(...first.take), false) }).toolbox.categories.map((c) => c.id)), JSON.stringify(['find', 'group', 'connect', 'beside', 'note']));
-    ok('take: copies with basedOn and version, needs first, nothing doubled, under another name, an unknown original named');
+    /* the calculator's key sets are originals too (package CALC): taken as a copy, read as a key set of the world */
+    const keys = m.takeOriginals([{ take: 'school' }], []);
+    assert.deepEqual(keys.take.map((k) => [k.ref, k.kind, k.basedOn.kit, k.basedOn.version]), [['school', 'calculator', 'school', String(m.original('school').version)]]);
+    assert.ok(m.readBenchKits({ kits: keys.take, lookup: () => null }).keySets.has('school'), 'the copy is the key set of the world');
+    const keyImport = await m.checkImport('knowledge-base', { format: 'recreatio.cogita.course', version: 1, kits: [{ take: 'school' }] }, {});
+    assert.equal(keyImport.messages.filter((x) => x.level === 'error').length, 0, keyImport.messages.map((x) => x.text).join('\n'));
+    ok('take: copies with basedOn and version, needs first, nothing doubled, under another name, an unknown original named; a key set of the calculator too');
   }
 
   /* -- 6. a newer original ------------------------------------------------------------------------------------------------ */
@@ -331,6 +340,46 @@ try {
     assert.deepEqual(review(harmless).replays.map((x) => [x.kit, x.labs.map((l) => l.ok)]), [['el', [true]]], 'a change that breaks nothing: the laboratory still solves');
     assert.deepEqual(review(clone(el)).replays, [], 'an unchanged kit is not replayed');
     ok('the import dialog\'s review: trials of the kits that come in, every tool tried on a worksheet\'s own text, a changed world kit replayed on the question that uses it');
+  }
+
+  /* -- 11. what is offered on the things of the objects is kit data -------------------------------------------------------- */
+  {
+    const lookup = (n) => m.original(n);
+    m.registerMakers(lookup);
+    /* a text bench offers what bench-text says (its `text` part), never the text model's defaults — emptied here */
+    const saved = { ...m.TEXT_OPTIONS_DEFAULT };
+    for (const k of Object.keys(saved)) m.TEXT_OPTIONS_DEFAULT[k] = [];
+    try {
+      const tk = m.benchKitsOfWorld({ docs: [], sorts: ['text'], lang: 'en' });
+      const sample = m.sampleOf('text', tk);
+      const look = (o) => { const at = (a, b) => ({ object: o.id, at: { t: 'one', a, b } }); return [o.options(at(0, 0)), o.options(at(0, 1)), o.options(at(0, 7))]; };
+      const plain = m.makerOf('text').make(sample, tk);
+      assert.deepEqual(look(plain), [['markIn', 'same', 'noteOn'], ['markIn', 'noteOn'], ['markIn', 'noteOn']], 'a word, a piece, a verse');
+      plain.dispose?.();
+      const ownKit = { ref: 'own-text', kind: 'text', options: { word: ['noteOn'] } };
+      const owned = m.makerOf('text').make({ ...sample, world: { ...sample.world, kits: [ownKit] } }, tk);
+      assert.deepEqual(look(owned), [['noteOn'], ['markIn', 'noteOn'], ['markIn', 'noteOn']], 'the world\'s own text kit names first, the bench fills in the rest');
+      owned.dispose?.();
+    } finally { Object.assign(m.TEXT_OPTIONS_DEFAULT, saved); }
+    /* a scene: a kind that can be damaged is renewed; a value the box offers is a tool that steps through the values of the box */
+    const sk = m.readBenchKits({ kits: ['bench-scene', 'electronics'], lookup, lang: 'en' });
+    for (const kind of ['resistor', 'capacitor', 'led', 'lamp', 'transistor']) assert.ok(sk.options.get(kind).includes('bench-scene#renew'), `${kind}: ${sk.options.get(kind)}`);
+    for (const kind of ['battery', 'switch', 'coil']) assert.ok(!sk.options.get(kind).includes('bench-scene#renew'), `${kind}: ${sk.options.get(kind)}`);
+    assert.deepEqual(sk.options.get('resistor'), ['bench-scene#turn', 'bench-base#noteOn', 'bench-scene#renew', 'bench-scene#toBox']);
+    const rv = sk.tools.get('bench-scene#value.resistor.R');
+    assert.ok(rv !== undefined && rv.on.includes('resistor') && rv.ask[0].from === 'box_resistor_R' && rv.ask[0].unit === 'Ω', JSON.stringify(rv));
+    assert.deepEqual(rv.do, [{ set: { 'a.R': 'v' } }]);
+    assert.deepEqual(sk.series.get('box_resistor_R').slice(0, 4), [10, 12, 15, 18]);
+    assert.equal(sk.series.get('box_resistor_R').length, 60, '12 values × 5 factors');
+    assert.equal(sk.tools.has('bench-scene#value.battery.U'), true, 'a value its can.edit sets keeps its own tool');
+    assert.equal(sk.tools.get('bench-scene#value.battery.U').ask[0].from, undefined);
+    assert.deepEqual(sk.tools.get('bench-scene#value.battery.U').do, [{ set: { 'a.U': 'v' } }], 'a parameter in a key is filled in too');
+    assert.equal(sk.tools.get('bench-scene#value.battery.U').ask[0].value, 'a.U');
+    const world =m.readBenchKits({ kits: ['bench-scene', 'electronics'], lookup, lang: 'en', scenes: [{ kinds: [], parts: [{ kind: 'resistor', prop: 'R', values: [10, 22], times: [100] }] }] });
+    assert.deepEqual(world.series.get('box_resistor_R'), [1000, 2200], 'the box of the scene world wins over the kit\'s');
+    assert.deepEqual([world.tools.get('bench-scene#value.resistor.R').ask[0].min, world.tools.get('bench-scene#value.resistor.R').ask[0].max], [1000, 2200]);
+    assert.deepEqual(codes(sk).filter((c) => c === 'badTemplate' || c === 'unknownTool'), []);
+    ok('what is offered is kit data: a text bench without the text model\'s defaults (the world\'s own kit first); a scene kind that can be damaged is renewed; a value of the box steps through the box');
   }
 
   console.log(`\napp-bench-kits-check: ${passed} passed`);

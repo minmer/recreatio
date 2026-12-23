@@ -39,7 +39,12 @@
     "jsonSummary": "Nowa wspólnota z JSON (np. przygotowana przez AI)",
     "jsonLead": "Dokument „recreatio/community” zakłada całą wspólnotę naraz. Opis formatu i przykłady (szkoła, Domowy Kościół, oaza, turnus, chór, grupa nauki) są niżej — ten sam opis zna asystent AI przez MCP.",
     "create": "Utwórz wspólnotę",
-    "madeLine": "Wspólnota: {url}"
+    "madeLine": "Wspólnota: {url}",
+    "sameNamesNote": "Niektóre imiona i nazwiska występują więcej niż raz. Zostają różnymi osobami, chyba że wybierzesz inaczej:",
+    "sameNameLine": "„{name}”: {from} → {into}",
+    "sameNameTwo": "dwie różne osoby",
+    "sameNameKeep": "ta sama osoba — drugi link zostaje",
+    "sameNameRevoke": "ta sama osoba — drugi link przestaje działać"
   },
   "result": {
     "newLinks": "Nowe linki — skopiuj je teraz (później: zakładka „Osoby”)",
@@ -90,7 +95,28 @@
     "restore": "Przywróć",
     "takeOff": "Zdejmij",
     "newPlaceFor": "Nowe miejsce: {name}",
-    "addPlace": "+ miejsce…"
+    "addPlace": "+ miejsce…",
+    "namesHint": "Każdy wiersz to nowa osoba, nawet jeśli takie imię już jest. Żeby dać miejsce komuś, kto już jest we wspólnocie, napisz @ i jego klucz (np. @anna-nowak).",
+    "unknownKey": "{key}: nie ma takiej osoby — pominięto.",
+    "alikeAdded": "„{name}” już jest we wspólnocie — dodano jako osobną osobę.",
+    "useExisting": "To {key} — użyj tego wpisu",
+    "twinsTitle": "Te same imiona",
+    "twinsNote": "Wpisy o tym samym (lub prawie tym samym) imieniu i nazwisku to różne osoby, dopóki nie powiesz inaczej.",
+    "twinsLine": "„{name}”: {keys}",
+    "twinsMerge": "Ta sama osoba: połącz {from} z {into}",
+    "mergeAsk": "Połączyć „{from}” z „{into}”? Miejsca „{from}” przejdą do „{into}”.",
+    "mergeKeep": "Połącz — link „{name}” zostaje",
+    "mergeRevoke": "Połącz — link „{name}” przestaje działać",
+    "mergeNoLink": "Połącz",
+    "mergedInto": "połączono z „{name}”",
+    "mergeInto": "Połącz „{name}” z…",
+    "personOption": "{name} ({key})",
+    "moreLinks": {
+      "one": "+ {count} zachowany link",
+      "few": "+ {count} zachowane linki",
+      "many": "+ {count} zachowanych linków",
+      "other": "+ {count} zachowanego linku"
+    }
   },
   "staffing": {
     "none": "Żadna pozycja nie mówi, ilu potrzeba. W „Jednostka” → krok 3 → pozycja → „Więcej” wpisz „Potrzeba osób”, albo w JSON \"per\" (np. animator na 4 uczestników).",
@@ -103,7 +129,30 @@
     "none": "Jeszcze bez wcześniejszych wersji.",
     "version": "{at} · wersja {version}",
     "restore": "Przywróć tę wersję",
-    "unreadable": "nie do otwarcia"
+    "unreadable": "nie do otwarcia",
+    "kept": "zachowana (stara forma)"
+  },
+  "root": {
+    "title": "Ochrona danych wspólnoty",
+    "oldNote": "Dziś każdy osobisty link otwiera wszystkie dane tej wspólnoty, także pola, które powinni widzieć tylko prowadzący (zdrowie, dieta, rodzice, data urodzenia). Zabezpieczenie zapisuje je raz w nowej formie, którą otwierają tylko prowadzący, zachowuje poprzednią wersję i porównuje obie. Nic nie jest usuwane.",
+    "secure": "Zabezpiecz dane",
+    "working": "Trwa…",
+    "securing": "Zabezpieczanie danych wspólnoty…",
+    "uncheckedNote": "Dane są w nowej formie, ale stara i nowa wersja nie zostały jeszcze porównane.",
+    "compare": "Porównaj",
+    "compareAgain": "Porównaj jeszcze raz",
+    "equal": "Stara i nowa wersja są takie same. Od teraz dane otwierają tylko prowadzący; stara wersja zostaje zachowana, dopóki właściciel nie potwierdzi.",
+    "securedNote": "Zabezpieczone: dane wspólnoty otwierają tylko prowadzący. Wersja oznaczona „zachowana” to stara forma; zostaje, dopóki właściciel nie potwierdzi.",
+    "unequalStop": "Stara i nowa wersja się różnią (w {note}). Nic więcej się nie dzieje i nic nie zostało usunięte — daj znać administratorowi.",
+    "cannotClosed": "Zabezpieczonej wersji nie da się otworzyć tym kontem — porównaj ją z konta prowadzącego.",
+    "cannotGone": "Wersji zapisanej przy zabezpieczaniu już nie ma, więc nie da się jej porównać. Stara wersja zostaje zachowana.",
+    "serviceOld": "Usługa nie umie jeszcze zachować poprzedniej wersji (migracja 0148). Do tego czasu wspólnota zostaje w starej formie.",
+    "notCompared": "Porównanie się nie skończyło — nic więcej nie zrobiono.",
+    "notKept": "Usługa zapisała nową wersję, ale nie potwierdziła zachowania poprzedniej. Zatrzymaj się tutaj i daj znać administratorowi — poprzednia wersja jest jeszcze w historii.",
+    "noReaders": "Nie ma dla kogo zapieczętować danych wspólnoty — brak osoby zapisującej.",
+    "closed": "Dane tej wspólnoty otwierają tylko jej prowadzący, a to konto nie. Otworzą się dla ciebie po najbliższym zapisie przez prowadzącego.",
+    "closedView": "„{name}”: osoby i ustawienia wspólnoty otwierają tylko jej prowadzący. Dostęp dostaniesz przy najbliższym zapisie przez prowadzącego.",
+    "closedRow": "otwierają ją tylko prowadzący — dostęp przy najbliższym zapisie przez prowadzącego"
   },
   "managed": {
     "root": "Wspólnota <link>„{name}”</link> — jednostki, pozycje, osoby i ustawienia. Ręczne zmiany ról, stron i rozmów tutaj następny zapis wspólnoty może nadpisać.",
@@ -247,6 +296,12 @@
     "stageLink": "Link: {name}…",
     "oldRevokeFailed": "{name}: stary link nie został cofnięty ({why}).",
     "linksLine": "Osobiste linki: nowe — {fresh}, odnowione — {renewed}, cofnięte — {revoked}.",
+    "linksKept": {
+      "one": "Zachowano {count} link połączonego wpisu.",
+      "few": "Zachowano {count} linki połączonych wpisów.",
+      "many": "Zachowano {count} linków połączonych wpisów.",
+      "other": "Zachowano {count} linku połączonych wpisów."
+    },
     "stageSave": "Zapisywanie…",
     "notSaved": "Nie zapisano wspólnoty ({why}).",
     "viewNotSaved": "„{name}”: widok jednostki nie zapisany ({why})."
@@ -636,6 +691,11 @@
     "newLink": "{name}: nowy osobisty link.",
     "placesChanged": "{name}: miejsca się zmieniły — NOWY link, stary przestaje działać.",
     "personMissing": "{name}: nie ma w dokumencie — zostaje bez zmian (usunąć: \"remove\": true).",
-    "unitMissing": "„{name}”: nie ma w dokumencie — zostaje bez zmian (rozwiązać: \"remove\": true)."
+    "unitMissing": "„{name}”: nie ma w dokumencie — zostaje bez zmian (rozwiązać: \"remove\": true).",
+    "merged": "{name}: połączono z „{into}”.",
+    "mergedKeep": "{name}: połączono z „{into}” — link zostaje, jako kolejny link „{into}”.",
+    "mergedRevoke": "{name}: połączono z „{into}” — link przestaje działać.",
+    "sameKeyOtherName": "{name}: ten sam klucz co „{was}” ({key}) — zapisano jako tę samą osobę pod nowym imieniem. Jeśli to ktoś inny, nadaj mu inny \"key\".",
+    "sameNameOtherKey": "{name}: ktoś o tym imieniu już jest we wspólnocie ({key}) — dodano jako osobną osobę. Jeśli to ta sama osoba, napisz \"@{key}\" albo \"key\": \"{key}\"."
   }
 }

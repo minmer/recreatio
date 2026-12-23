@@ -41,6 +41,9 @@
     "peopleNoPosition": "Jednostka „{unit}”: \"people\" — pozycji „{position}” nie ma; pominięte.",
     "peopleNoPerson": "Jednostka „{unit}”: osoby „{name}” nie ma w \"persons\" — pominięta.",
     "personNoPair": "Osoba „{key}”: pary „{pair}” nie ma w \"persons\".",
+    "personSameName": "Osoba „{name}”: takie imię już jest (klucz \"{key}\") — przyjęto jako osobną osobę z kluczem \"{as}\". Jeśli to ta sama osoba, daj obu ten sam \"key\" albo napisz \"@{key}\".",
+    "personSameKey": "Osoba „{name}”: klucz \"{key}\" utworzony z imienia ma już „{other}” — przyjęto jako osobną osobę z kluczem \"{as}\".",
+    "personTwoNames": "Osoba \"{key}\": dwa imiona pod jednym kluczem („{name}”, „{other}”) — przyjęto jako jedną osobę, decyduje klucz.",
     "pagesBy": "{where}: \"pagesBy.{key}\" to klucz pozycji, ewentualnie z \"^\" na początku (jednostka wyżej) — pominięte."
   },
   "desc": {

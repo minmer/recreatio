@@ -21,7 +21,6 @@
   },
   "room": {
     "adapted": "Bearbeitung",
-    "adaptedFrom": "nach",
     "readThrough": "„{strand}“ am Stück lesen — {series}",
     "strands": "Am Stück lesen:",
     "filter": {

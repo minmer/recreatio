@@ -115,6 +115,12 @@
     "whoGot": "Wer es bekommen hat",
     "nobody": "Niemand.",
     "withdrawing": "Wird zurückgezogen…",
+    "noAreaKey": "Du hältst den Schlüssel dieses Bereichs nicht — die Angabe wurde dort nicht freigegeben.",
+    "underPublic": "für alle lesbar: der Schlüssel dieses Bereichs ist öffentlich — zurückziehen",
+    "publicWarn": {
+      "one": "{count} Abschrift für alle lesbar",
+      "other": "{count} Abschriften für alle lesbar"
+    },
     "withdraw": "Zurückziehen",
     "shareTo": "Mit einem Bereich teilen",
     "sharing": "Wird geteilt…",

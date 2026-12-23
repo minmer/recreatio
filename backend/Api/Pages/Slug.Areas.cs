@@ -6,7 +6,11 @@ namespace Api;
 /// <summary>Wer eine Seite sehen darf (Bereiche), eine Adresse verschieben.</summary>
 public static partial class Slug
 {
-    public sealed record AreasRequest(string Path, IReadOnlyList<string>? AreaIds);
+    public sealed record AreasRequest(
+        string Path, IReadOnlyList<string>? AreaIds,
+
+        /* A6 (Phase 0) — nur wenn ein Bereich WEGFÄLLT: unterschrieben von der Rolle, die die Adresse führt. */
+        Roles.RoleActProof? Act = null);
 
     /// <summary>
     /// WER DIESE SEITE OEFFNEN DARF — die Bereiche, an die sie gebunden ist
@@ -101,6 +105,27 @@ public static partial class Slug
         }
 
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+
+        /*
+         * A6 — EINEN BEREICH HERAUSNEHMEN nimmt dessen Lesern die Seite: das darf, wer die Adresse FÜHRT (die
+         * Unterschrift ihrer Rolle). Hinzufügen bleibt bei allen, die hier schreiben.
+         */
+        var before = new List<Guid>();
+        await using (var had = new SqlCommand("SELECT area_id FROM app.slug_area WHERE slug_id = @slug;", connection, tx))
+        {
+            had.Parameters.AddWithValue("@slug", slugId);
+            await using var reader = await had.ExecuteReaderAsync(ctx.RequestAborted);
+            while (await reader.ReadAsync(ctx.RequestAborted)) before.Add(reader.GetGuid(0));
+        }
+        if (before.Any(area => !areas.Contains(area))
+            && (grip.OwnerRoleId is null
+                || !await Roles.ProveAsync(ctx, connection, tx, who.Value.AccountId, body.Act, "address-audience",
+                    grip.OwnerRoleId.Value, Roles.ActSubject.AddressAudience(path, areas))))
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            if (!ctx.Response.HasStarted) await Fail(ctx, StatusCodes.Status403Forbidden, "Tego adresu nie prowadzisz.");
+            return;
+        }
 
         try
         {

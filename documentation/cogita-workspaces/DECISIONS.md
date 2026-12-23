@@ -851,3 +851,78 @@ Where no world kit gives a default, the original's number holds (noted `noDefaul
 
 ### WB-KITS-13 — The calculator's import notes are part of the knowledge check
 `checkKnowledge` (`importCheck/knowledge.ts`) adds `calcImportNotes` (advice and warnings) to the base warnings, so missing keys of a key set are named on the server as well.
+
+### WB-VERDICT-13 — Consequential errors are recomputed by the calculator itself (`VerdictWorld.recalc` = `calcLinesWith`)
+CALC gives the lines (`calcLinesOf`) and computes them again with one line's value replaced (`calcLinesWith`), so the verdict takes that as `recalc` (an answer that keeps `given.strip` is graded the same way); the optional `CalcLineView.expr` (WB-VERDICT-2) stays only as a fallback. The replaced line itself never counts as "what follows": a wrong last step is no consequential error, the message says how many steps were right.
+
+### WB-VERDICT-14 — The objects' own `groups()` and `members(g)` go first in a goal line; a scene's lines are compiled by the scene
+A text's `members(g)` gives its segment records, a scene's gives part ids (`contains(members("A"), "r1")`): authors write for these, so the verdict's generic versions only stand where no object has them. Lines without bench functions on a scene are compiled once by the scene (`measuredBy(makers, lines)` over `line(when)`) before it runs on, so period, max and happened follow its run.
+
+### WB-STAGE-13 — The calculator's strip has its own row below the places (W15)
+The stage has a third row, `[data-stage-dock]` (`StageDock` in `usePlace.tsx`), for what belongs to the learner and needs room: the places shrink above it, so nothing is covered, at most half of the height, and it stays in a detour; the header's own spot (`StageOwn`) is for small things. `ui/` never imports Cogita, so the world (`WorldLandscape`) and the ways of „Wybór nauki" (`ChooseStage`) render `<StageDock><CalcDockSlot/></StageDock>`; a frame opened from a page module without them still gets the fixed dock of CALC.
+
+### WB-STAGE-14 — `CalcKeeper` in the FlowPlayer without `shown`
+The FlowPlayer keeps the strip with the learner's progress; without a learner (a lesson, a preview, a class following) it stays on this device, as WB-CALC-12 decided for the lesson slot — `shown` (this window only) would have lost a lesson's strip on reload.
+
+### WB-STAGE-15 — The header is styled with two classes; the first focus waits for it
+`ui/ui.css` comes after the views (`mount.tsx`), so `.wk-full-head` alone gave the stage's header 8 px more padding (61 instead of 53 px on a phone); the rule is `.wk-full-head.wk-stage-head`. The header comes from its own lazily loaded root, so the first place waits up to ~2 s for ‹ to take the focus and never takes it from a field the place focused itself.
+
+### WB-FRAME-16 — `BenchObject.tools()` (new, optional): an object's own tools beside the kits'
+
+A scene reads tools from its kit's data (a value of a kind, also the values chosen from the box; its actions). The bench adds every tool an object gives in `tools()` whose lasting name the kits do not have to the kits' tools (`useBench` → `bench.kits`, the same set the runner gets): the kits' own tool always wins, so an author's kit can change any of them. They are offered where the object names them (`options`), never in the toolbox unless a toolbox names them.
+
+### WB-FRAME-17 — `BenchObject.lastMade()` (new, optional): the thing just laid is touched
+
+After a tool whose steps insert something has run, the bench touches what the object that changed made last: thing first, its chip, properties and options at once (the order: "first the thing, then what one does with it"). A tool that stays in the hand stays there.
+
+### WB-FRAME-18 — each object opens at its own zoom level (`BenchObject.zoomStart`, new, optional)
+
+The three levels mean different things per object (§8: text overview · reading · close; circuit everything · area · part), so the level an object opens at is the object's: a circuit at 0 (everything), a text at 1 (reading, also the default when an object says nothing). The learner's level then stays the learner's. A scene should set `zoomStart: 0` (one line in `sceneObject.ts`, package SCENE).
+
+### WB-FRAME-19 — the tool is the hand on the object while a place or a second thing is asked
+
+`bench.handOn` is what the objects get as `hand`: the tool held — or, while the tool that runs waits for a place (`ask.place`) or for its second thing, that tool, also when it was started from the properties with nothing in the hand. `HandOnObject.choices` carries what it is bound to (the stock item, the link kind, a choice already made), so the object lights only where THAT may go. The cursor over the object changes in both cases.
+
+### WB-FRAME-20 — one set of group colours
+
+The frame sets the series colours `--vz-1` … `--vz-8` (light and dark) on `.bn`, the same as the charts of the markup; `cssColor(word)` (`bench/ui/bits.tsx`) turns every colour word of a kit (`v3`, `accent`, `--x`, a CSS colour) into the value to draw. Every object drawn inside the bench uses these, so one group looks the same in a text, on a board and in the hand (G5). The text already does (`.tx-v1 { --tx: var(--vz-1) }`); the scene's own `--so-v1` … `--so-v6` should become `var(--vz-1)` … (package SCENE).
+
+### WB-FRAME-21 — the calculator on the bench
+
+A number the bench asks (`AskRow`) is a field of the calculator (`useCalcField`, key `<tool>#<ask>`): its button beside the field, its result written into the field, Enter in its answer slot sets the value — through the runner, one entry of undo. The task line keeps the slot (`Workbench calc`) where the host puts `CalcButton`, before Help or Next (§5). While the dock stands fixed at the bottom of the page (no slot of the stage), the frame keeps above it what it covers (`html[data-calc-open]`, `--calc-dock-h`): nothing of the frame lies under it, and the object keeps `objectMinCalc` of what is seen. In the bench the calculator's button is a 44 px target, an icon except in the task line of a wide screen. `BenchKeeper` holds a `CalcKeeper` with the same learner, `who` and `shown`, so the strips are kept wherever benches are.
+
+### WB-FRAME-22 — correction to WB-FRAME-17
+
+The words in quotation marks in WB-FRAME-17 are not the order's. The order says (§6, Thing first): touch a word, a mark, a link, a part or a line; where the tray opens, its properties appear: its values and its options. That is what the bench does with the thing just laid.
+
+### WB-FRAME-23 — a group removed takes only its marks
+
+When the learner removes a group, the bench asks every object to `remove` the group's members with the group named in each address (`{ ...member.at, group }`). The scene and the program read an address with `group` as "only this membership" (a part, a line stays); a text's member address is its mark, which goes. Without the group a scene would have put the part back into the box and a program would have lost the line. One entry of undo with the registry, as before.
+
+### WB-KITS-14 — A program kit's runs go to the program's own runner
+A program kit's `runs` are run by `programRun.kitTrials`, registered for the kind `program` in kitReview. The bench-program trial reads `program-base` beside it, and bench-base has `samples.program` and the fallback `program → [bench-program, program-base]`, so the trial and the tries have statements to work on.
+
+### WB-KITS-15 — A text bench offers what bench-text names
+bench-text has a `text` part with `options` for each thing (mark: give, noteOn, split, remove; link: remove; word: markIn, same, noteOn; phrase and verse: markIn, noteOn), so nothing on a text bench depends on the text model's defaults. The bench kits' text parts reach a text object after the world's own text kits (`withBenchParts`), so the world's own options win for each thing.
+
+### WB-KITS-16 — The calculator's key sets are originals
+The shipped key sets (`SHIPPED_KEY_SET_DOCS`) can be taken like any other original (`{"take": "school"}`), with `basedOn` and the version. Key sets write their version as a number, so `versionText` turns a version into text wherever `basedOn` or a newer original is compared.
+
+### WB-KITS-17 — The box's values are tools; renew what can be damaged
+One template in bench-scene, `"for": ["edit", "box"]`, makes the tool `value.<kind>.<prop>` both for a value that `can.edit` sets and for a value the box offers. A box value steps through the series `box_<kind>_<prop>` (the box of a scene world before the kit's), and parameters are filled into keys too (`"a.{prop}"`). `fromCan` gives `renew` to the kinds that have a damage state; a box value is never a kind-wide option, because the scene object offers it for each part that came out of the box.
+
+### WB-KITS-18 — A text part beside the bench kinds is checked as a text kit
+In `kitCheck`, a document of bench kinds may also have a `text` part (as bench-text does), and that part is checked by `textKitProblems`. A part that only names options does not count as empty.
+
+### WB-KITS-19 — The changed originals are dated 2026-12-23
+bench-base, bench-text, bench-scene and bench-program now have the version 2026-12-23. A copy taken earlier is therefore reported as having a newer original (K17), and the copy itself is never changed.
+
+
+### WB-0-8 — the worksheet check knows bench goals
+`workspaceGraph.ts` counts a `goal` condition as a condition and reports a goal naming no question of the part as unknown; `line`,
+`points` or `verdict` without `goal`, and points of 0 or less, are invalid — otherwise the import check would have blocked every
+criterion that reads the bench (V9).
+
+### WB-FRAME-24 — the bench as a verdict reads it: `benchWorld`, `benchGiven`, `BenchObject.links()` (new, optional)
+
+Only the bench holds all objects together, so it gives what a verdict reads, without knowing any object: `benchGiven(bench)` is the bench part of an answer (the registry, every object's members, every object's links: `readBenchGiven` of `sceneTask.ts` reads it back; the host adds the calculator's `strip`), and `benchWorld(bench)` is that plus the names and functions of all objects merged (in the order of the objects: the first name wins) and the objects' snapshots as `extra` (the state's sign). What belongs to a task stays with the one who lays the task (package WORKSHEET): `calc`/`recalc` from the calculator's strip, `measured` made by `measuredBy` when the task's lines are set, `ownRuns` after `setGoals(ownGoalsOf(lines))` and `settled()`, the Check (`judge`, `check`), GoalList and the evidence (`goalEvent`, the done event). An object that draws links gives them in `links()`, both ends as addresses (a text: package TEXT).

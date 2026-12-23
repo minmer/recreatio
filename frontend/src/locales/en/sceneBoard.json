@@ -1,0 +1,23 @@
+{
+  "core": "The core",
+  "other": "Other",
+  "alt": "Board of the sermon „{title}”",
+  "structureAlt": "Board of „{title}”",
+  "station": "Station {n} of the way „{way}”: {what}",
+  "way": {
+    "plan": "Plan",
+    "article": "Article",
+    "order": "In order",
+    "delivery": "Delivery {n}",
+    "say": "{at} — {what}"
+  },
+  "ref": {
+    "key": "A generated board instead of a drawing: { \"sermon\": \"@key\" or a text id, \"library\": \"<library id>\", \"ways\": [\"plan\", \"d1\"], \"play\": \"plan\", \"notes\": \"open\" } — or \"structure\" for a retreat, roraty or a series.",
+    "loading": "Loading the board…",
+    "missing": "This board cannot be shown here: its text is not in this library, or you may not read it.",
+    "noLibrary": "This board names no library („library”) to read it from."
+  },
+  "check": {
+    "wayUnknown": "The way „{way}” passes {id}, which the scene does not have (the station is left out)."
+  }
+}

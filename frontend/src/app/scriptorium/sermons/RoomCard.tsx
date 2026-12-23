@@ -15,9 +15,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useT, type T } from '../../core/i18n';
-import { refLabel } from '../../library/libraryCite';
-import { AUDIENCES, itemsOf, refTarget, SERMON_KINDS, str } from '../../library/libraryKinds';
-import { excerpt, parseMarkup, walkBlocks, type Inline } from '../../library/libraryMarkup';
+import { AUDIENCES, itemsOf, SERMON_KINDS, str } from '../../library/libraryKinds';
+import { excerpt } from '../../library/libraryMarkup';
 import { StrandView } from './archive/StrandView';
 import { pictureOfPlace, readPicture } from './picture';
 import { AccentScope, SeriesPicture } from './pictures/SeriesPicture';
@@ -149,7 +148,7 @@ function RoomView({ room, title, initial, openFile, size, big, prefix }: { room:
       <div className="sm-room" ref={top}>
         <button type="button" className="wk-link-btn" onClick={() => { go({ open: null, moment: null, delivery: null }); toTop(); }}>{t('sermons.room.back')}</button>
         {sermon === undefined ? <p className="wk-note">{t('sermons.room.gone')}</p>
-          : <><TextFacts sermon={sermon} room={room} /><SermonPage key={sermon.id} sermon={sermon} room={room} openFile={openFile} ways={ways} prefix={prefix} deliveryId={where.delivery} startAt={where.moment} /></>}
+          : <SermonPage key={sermon.id} sermon={sermon} room={room} openFile={openFile} ways={ways} prefix={prefix} deliveryId={where.delivery} startAt={where.moment} />}
       </div>
     );
   }
@@ -166,39 +165,6 @@ function RoomView({ room, title, initial, openFile, size, big, prefix }: { room:
     <div className="sm-room" ref={top}>
       <Head title={title} />
       <Browse room={room} where={where} initial={initial} go={go} ways={ways} openFile={roomFile} prefix={prefix} />
-    </div>
-  );
-}
-
-/* -- 2026-12-23: whose text, how true ------------------------------------------------------------------------------ */
-
-/** The `source` of an adapted text in one line: its words, a cited source by its name and place. */
-function sourceWords(source: string, look: Room['look']): string {
-  const inline = (list: readonly Inline[]): string => list.map((x) => (x.t === 'text' ? x.v : x.t === 'br' ? ' '
-    : x.t === 'cite' ? x.items.map((i) => refLabel(refTarget(look, i.key)?.id ?? i.key, i.locator, look)).join('; ')
-    : x.t === 'math' ? x.tex : 'c' in x ? inline(x.c) : '')).join('');
-  const parts: string[] = [];
-  walkBlocks(parseMarkup(source), (b) => { if (b.t === 'p' || b.t === 'h') parts.push(inline(b.c)); }, () => undefined);
-  return parts.join(' ').replace(/\s+/g, ' ').trim();
-}
-
-/** Above an opened text: „adaptacja" with whose text it reworks, and the line about fiction. Nothing for an own, true text. */
-function TextFacts({ sermon, room }: { sermon: Sermon; room: Room }) {
-  const t = useT();
-  const d = sermon.text.data;
-  const fiction = fictionOf(d);
-  const adapted = originOf(d) === 'adapted';
-  if (fiction === null && !adapted) return null;
-  const source = str(d, 'source').trim();
-  return (
-    <div className="sa-facts" data-text-facts="">
-      {adapted && (
-        <p className="sa-adapted-line">
-          <span className="sa-adapted">{t('sermonArchive.room.adapted')}</span>
-          {source !== '' && <span className="lib-meta"> {t('sermonArchive.room.adaptedFrom')} {sourceWords(source, room.look)}</span>}
-        </p>
-      )}
-      {fiction !== null && <p className="sa-fiction">{fiction.note || t(`sermonArchive.fiction.${fiction.kind}`)}</p>}
     </div>
   );
 }

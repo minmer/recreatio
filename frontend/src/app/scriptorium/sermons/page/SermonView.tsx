@@ -150,7 +150,7 @@ function Page({ desk, sermon, view, point, delivery }: { desk: SermonDesk; sermo
                     <TranscriptView d={current} rows={rowMap} chosen={chosen} onPoint={choosePoint} hit={hit} look={store} prefix="spg-t-" empty={empty(t('sermonPage.transcript.empty'), false)} />
                   </>
                 ) : shown === 'artykul' ? (
-                  <ArticleView art={art} rows={rowMap} dels={dels} chosen={chosen} onPoint={choosePoint} look={store} prefix="spg-a-" empty={empty(t('sermonPage.article.empty'), true)} />
+                  <ArticleView art={art} rows={rowMap} dels={dels} chosen={chosen} onPoint={choosePoint} look={store} prefix="spg-a-" author={author} empty={empty(t('sermonPage.article.empty'), true)} />
                 ) : (
                   <PlanView rows={rows} dels={dels} names={names} chosen={chosen} onPoint={choosePoint} drawPoint={(r) => <Markup source={r.point.text} look={store} prefix={`spg-p-${r.point.id}-`} />}
                     empty={empty(sermon.deliveries.length > 0 ? t('sermonPage.plan.emptyRecorded') : t('sermonPage.plan.empty'), true)} />

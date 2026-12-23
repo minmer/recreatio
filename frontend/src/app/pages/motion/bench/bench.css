@@ -208,6 +208,10 @@
   border-radius: var(--wk-radius); background: var(--wk-surface); color: var(--wk-ink); font: inherit; font-size: var(--wk-text-md);
 }
 .bn-number { flex: 0 1 9rem; text-align: center; font-variant-numeric: tabular-nums; }
+/* a number stays in ONE row with its steps, Set and the calculator (the field gives way); why it cannot be set stands below */
+.bn-ask-number { flex-wrap: nowrap; }
+.bn-ask-number .bn-number { flex: 1 1 4rem; min-width: 3.5rem; }
+.bn-ask-why { margin: 0; padding: 0 var(--wk-space-3); font-size: var(--wk-text-xs); color: var(--wk-muted); }
 .bn-letter { flex: 0 0 var(--bn-target); padding: 0; text-align: center; text-transform: uppercase; }
 .bn-search:focus-visible, .bn-text:focus-visible, .bn-number:focus-visible, .bn-letter:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--wk-ring); border-color: var(--wk-accent); }
 .bn-number[aria-invalid='true'] { border-color: var(--wk-warn); }
@@ -259,6 +263,14 @@
 /* -- the keyboard is open: only the field stays above it, the toolbox waits -- */
 .bn.is-typing { padding-bottom: var(--bn-kb, 0px); }
 .bn.is-typing .bn-line-wrap, .bn.is-typing .bn-box-wrap, .bn.is-typing .bn-list { display: none; }
+
+/* -- the calculator (package CALC): its dock, fixed at the bottom of the page, covers no part of the frame; its button is a target of
+   the bench (44 px), an icon in an ask and on a phone, with its word in the task line of a wide screen -- */
+.bn.is-docked { padding-bottom: max(var(--bn-dock, 0px), var(--bn-kb, 0px)); }
+.bn .calc-open { min-height: var(--bn-target); min-width: var(--bn-target); justify-content: center; }
+.bn .calc-open-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.bn.is-wide .bn-line-calc .calc-open-word { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+.bn-line-calc .calc-open { border-radius: var(--wk-radius-pill); }
 
 @media (prefers-reduced-motion: no-preference) {
   .bn-panel, .bn-list { animation: bn-rise 140ms ease-out; }

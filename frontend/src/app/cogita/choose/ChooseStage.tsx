@@ -28,8 +28,9 @@ import type { MenuItem } from '../../chat/ChatKit';
 import { usePortal } from '../../ui/Modal';
 import type { PlaceKind } from '../../ui/stage/placeTypes';
 import { leaveEntry } from '../../ui/stage/stageStore';
-import { useStagePlace } from '../../ui/stage/usePlace';
+import { StageDock, useStagePlace } from '../../ui/stage/usePlace';
 import { useMotion } from '../../ui/motion';
+import { CalcDockSlot } from '../calc/calcHost';
 import { EpisodePlayer } from '../episode/EpisodePlayer';
 import { episodesOf } from '../episode/episodeLib';
 import { readWorksheet } from '../layers/layers';
@@ -135,6 +136,8 @@ export function ChooseStage({ facts, index, leaving, bodyRef, onLeave, onSwitch,
   return (
     <>
       {createPortal(stage, entry.body)}
+      {/* W15 — the calculator's strip goes along, below the place in the stage's own row (the world brings its own). */}
+      <StageDock><CalcDockSlot /></StageDock>
       {facts.length > 1 && entry.slot !== null && createPortal(
         <span className="cg-stage-switch" data-stage-ways={facts.length}>
           <MenuButton label={t('cogitaChoose.stage.ways')} icon="list" className="cg-stage-tool" items={switchItems(t, facts, index, onSwitch)} />

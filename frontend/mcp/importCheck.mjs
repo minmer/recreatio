@@ -29,6 +29,8 @@ export async function checkImportText(repo, { format, doc, lang = 'pl' }) {
   const r = JSON.parse(await ctx.recreatioImportCheck(JSON.stringify({ format, lang: language, document: doc }), dicts));
   const errors = r.groups.filter((g) => g.level === 'error');
   const warnings = r.groups.filter((g) => g.level === 'warning');
+  /* 2026-12-23 (WB-KITS-20) — advice: a hint, never counted as a warning (the calculator's one line). */
+  const advice = r.groups.filter((g) => g.level === 'advice');
   const count = (list) => list.reduce((n, g) => n + g.count, 0);
   const group = (g) => `- ${g.text}${g.count > 1 ? ` (×${g.count})` : ''}${g.examples.length > 1 ? `\n${g.examples.slice(0, 12).map((x) => `    · ${x}`).join('\n')}` : ''}`;
   const lines = [
@@ -37,7 +39,8 @@ export async function checkImportText(repo, { format, doc, lang = 'pl' }) {
     '', '# Changes', ...(r.changes.length === 0 ? ['(none)'] : r.changes.slice(0, 200)), ...(r.changes.length > 200 ? [`… and ${r.changes.length - 200} more`] : []),
     ...(r.removals.length === 0 ? [] : ['', `# Removals (${r.removals.length})`, ...r.removals.slice(0, 200)]),
     '', `# Errors (${count(errors)})`, ...(errors.length === 0 ? ['(none)'] : errors.map(group)),
-    '', `# Warnings (${count(warnings)})`, ...(warnings.length === 0 ? ['(none)'] : warnings.map(group))
+    '', `# Warnings (${count(warnings)})`, ...(warnings.length === 0 ? ['(none)'] : warnings.map(group)),
+    ...(advice.length === 0 ? [] : ['', `# Advice (${count(advice)}, not warnings)`, ...advice.map(group)])
   ];
   return { result: r, text: lines.join('\n') };
 }

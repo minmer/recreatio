@@ -97,14 +97,15 @@ export interface VerdictWorld {
   /** The names and functions of the objects (merged `env()`); a text gives `words(text, loc)`, which places a target's words. */
   readonly names: Readonly<Record<string, Val>>;
   readonly functions: ReadonlyMap<string, KitFunction>;
-  /** The calculator's lines (`lines()`, `appears`, `wrongStep`). */
+  /** The calculator's lines (`lines()`, `appears`, `wrongStep`), and the calculator computing them again with one value replaced. */
   readonly calc?: readonly CalcLineView[];
+  readonly recalc?: Recalc;
   /** The kit works by verses: a whole verse around a place counts as found. */
   readonly byUnit?: boolean;
   /** Where a place / a piece lies (default: `wordPlaces` — words through `words()`, parts and lines by their id). */
   readonly place?: (p: TargetPlace) => Span | null;
   readonly piece?: (at: Address) => Span | null;
-  /** A line the bench measures itself (a running scene's look-back words): its truth — `null`: ask the expression here. */
+  /** A line the bench measures itself (a running scene's look-back words, `measuredBy`): its truth — `null`: ask the expression here. */
   readonly measured?: (source: string) => boolean | null;
   /**
    * Lines an object judged ITSELF over its own run (WB-PROGRAM-7: a program's goal lines over time — `never both green`, `at least
@@ -118,7 +119,7 @@ export interface VerdictWorld {
 /* -- lines an object judges over its own run (WB-PROGRAM-7) ---------------------------------------------------------------------- */
 
 /** A goal line as an object that runs judges it (`ProgramGoal`). */
-export interface OwnGoal { readonly id: string; readonly label?: string; readonly when: string; readonly close: string | null }
+export interface OwnGoal { readonly id: string; readonly label: string; readonly when: string; readonly close: string | null }
 /** What its run said of the line (`GoalResult`): `null` — it could not read it (then the line is asked here). */
 export interface OwnResult { readonly id: string; readonly holds: boolean | null; readonly close: boolean | null }
 export interface OwnRun { readonly goals: readonly OwnGoal[]; readonly results: readonly OwnResult[] }
@@ -141,6 +142,35 @@ export const ownRunOf = (o: OwnRunner): OwnRun => ({ goals: o.goals(), results: 
  */
 export function ownGoalsOf(lines: readonly GoalLine[]): OwnGoal[] {
   return lines.filter((l) => !usesBench(l.when)).map((l) => ({ id: l.id, label: l.label, when: l.when, close: l.close !== null && !usesBench(l.close) ? l.close : null }));
+}
+
+/* -- lines a running scene computes itself (its look-back words, its group functions) --------------------------------------------- */
+
+/** An object that computes a goal line itself (a scene: `period`, `max`, `happened` over its running time) — by its shape alone. */
+export interface LineMaker { line(when: string): { readonly run: () => Val } | null }
+
+export const isLineMaker = (o: unknown): o is LineMaker => typeof o === 'object' && o !== null && typeof (o as LineMaker).line === 'function';
+
+/**
+ * THE LINES A SCENE MEASURES ITSELF, as `VerdictWorld.measured`: every `when`, `close` and `about` without a function of the bench is
+ * compiled ONCE, now, by the first object that can (`line(when)`) — so that what looks back follows the scene's run from here on;
+ * call it when the lines are set, before the scene runs on, and keep it. A line no object can compile is asked by the verdict.
+ */
+export function measuredBy(makers: readonly LineMaker[], lines: readonly GoalLine[]): (source: string) => boolean | null {
+  const compiled = new Map<string, () => Val>();
+  for (const l of lines) for (const source of [l.when, l.close, l.about]) {
+    if (source === null || compiled.has(source) || usesBench(source)) continue;
+    for (const maker of makers) {
+      let made: { readonly run: () => Val } | null = null;
+      try { made = maker.line(source); } catch { made = null; }
+      if (made !== null) { compiled.set(source, made.run); break; }
+    }
+  }
+  return (source) => {
+    const run = compiled.get(source);
+    if (run === undefined) return null;
+    try { return truth(run()); } catch { return null; }
+  };
 }
 
 const sourceKey = (s: string): string => s.replace(/^=\s*/, '').replace(/\s+/g, ' ').trim();
@@ -385,11 +415,26 @@ function recompute(lines: readonly CalcLineView[], line: number, value: number):
   return changed;
 }
 
+/** The lines computed again by the calculator itself with line `n` given `value` (`calcLinesWith`, cogita/calc/calcModel.ts). */
+export type Recalc = (n: number, value: number) => readonly CalcLineView[];
+
+/** What changed when line `n` was given another value: the lines (other than `n`) whose value is now another one. */
+function changedBy(before: readonly CalcLineView[], after: readonly CalcLineView[], n: number): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const l of after) {
+    if (l.n === n || l.value === null || !Number.isFinite(l.value)) continue;
+    const was = before.find((x) => x.n === l.n)?.value ?? null;
+    if (was === null || Math.abs(was - l.value) > 1e-12 * Math.max(1, Math.abs(l.value))) out.set(l.n, l.value);
+  }
+  return out;
+}
+
 /**
  * A CHAIN OF STEPS in the calculation (the last is the result): how many steps from the first appear, and — when one is missing —
- * the one line which, given the right value, makes everything after it right (a consequential error: only that step was wrong).
+ * the one line which, given the right value, makes everything AFTER it right (a consequential error: only that step was wrong; the
+ * line itself never counts as what follows). The lines are computed again by the calculator (`recalc`), else by their `expr`.
  */
-export function calcChain(lines: readonly CalcLineView[], steps: readonly number[], tol: number | null = null): CalcDiagnosis {
+export function calcChain(lines: readonly CalcLineView[], steps: readonly number[], tol: number | null = null, recalc?: Recalc): CalcDiagnosis {
   const n = steps.length;
   if (lines.length === 0) return { right: 0, steps: n, wrongLine: -1, reason: 'noLines' };
   let right = 0;
@@ -401,9 +446,9 @@ export function calcChain(lines: readonly CalcLineView[], steps: readonly number
   for (const l of lines) {
     /* the right value put into this line: does the result then follow (in this line or one that uses it)? */
     if (l.value !== null && near(l.value, expected, tol)) continue;
-    const changed = recompute(lines, l.n, expected);
+    const changed = recalc !== undefined ? changedBy(lines, recalc(l.n, expected), l.n) : recompute(lines, l.n, expected);
     if (changed === null) { formula = false; continue; }
-    if ([...changed.values()].some((v) => Number.isFinite(v) && near(v, result, tol))) return { right, steps: n, wrongLine: l.n, reason: '' };
+    if ([...changed].some(([k, v]) => k !== l.n && Number.isFinite(v) && near(v, result, tol))) return { right, steps: n, wrongLine: l.n, reason: '' };
   }
   return { right, steps: n, wrongLine: -1, reason: formula ? 'notFound' : 'noFormula' };
 }
@@ -551,12 +596,15 @@ export function judge(input: JudgeInput): Judgement {
     ['wrongStep', { min: 1, max: 16, live: true, run: (args) => {
       calcAsked = true;
       const steps = args.flatMap((a) => (isList(a) ? a : [a])).map((a) => toNum(a)).filter((x) => Number.isFinite(x));
-      const d = calcChain(lines, steps);
+      const d = calcChain(lines, steps, null, world.recalc);
       calcRead = d;
       return d.wrongLine;
     } }]
   ]);
-  const functions = new Map<string, KitFunction>([...world.functions, ...bench]);
+  /* the objects' own `groups()` and `members(g)` go first (a text's records, a scene's parts — what their authors write for); the
+     bench's stand where no object has them; every other function of the bench is the bench's */
+  const functions = new Map<string, KitFunction>(world.functions);
+  for (const [name, f] of bench) if (!((name === 'groups' || name === 'members') && functions.has(name))) functions.set(name, f);
   const env = world.names as Env;
   const compiled = new Map<string, Expr | null>();
   const ask = (source: string): boolean => {

@@ -366,17 +366,30 @@ const body = (l, config, s, more = {}) => draw(h(M.ChooseBody, {
     rules: null, learner: null, inline: more.inline ?? h('p', { 'data-inline': '' }, 'treść')
   })));
   const s = stage(2);
-  check('stage: no render error, a dialog for the open way', [okHtml(s), new RegExp(`data-choose-stage="worksheet:${WS}"`).test(s), /role="dialog"/.test(s)], ['ok', true, true]);
-  const rail = s.slice(s.indexOf('data-stage-rail'), s.indexOf('data-stage-body'));
-  check('stage top: only signs — ‹, the switcher (one button), ×; the name only for screen readers; no kind/label/ring/stars, no row of ways', [
-    count(rail, 'data-stage-leave='), count(rail, 'data-stage-x='), /<h2[^>]*class="cg-stage-name cg-sr"[^>]*>Skały wokół nas</.test(rail), rail.includes('Karta pracy'), rail.includes('Droga 3'), count(rail, 'data-way-ring'), count(rail, 'data-way-stars'), count(rail, 'data-stage-way='), count(rail, 'aria-haspopup="menu"')
-  ], [1, 1, true, false, false, 0, 0, 0, 1]);
+  /* 2026-12-23 (STAGE, order C.5.9) — the way is a place of the ONE stage (`ui/stage/`): the dialog, ‹, the name (below it where it
+     lies) and ⛶ are the stage's, one header for every place; the way's own rail and its × are gone; its switcher stands in the place's
+     slot of that header. Without a DOM no stage exists, so the header is read from its source; the real browser checks it in
+     fullpage-drive.mjs (6) and app-world-stage-check.mjs. */
+  const { readFileSync: readSrc } = await import('node:fs');
+  const srcOf = (p) => readSrc(join(process.cwd(), 'src/app', p), 'utf8');
+  const wayStageSrc = srcOf('cogita/choose/ChooseStage.tsx');
+  const chromeSrc = srcOf('ui/stage/StageChrome.tsx');
+  const storeSrc = srcOf('ui/stage/stageStore.ts');
+  check('stage: no render error, the open way as the body of its place; the dialog is the one stage (role dialog, aria-modal), no own rail', [
+    okHtml(s), new RegExp(`data-choose-stage="worksheet:${WS}"`).test(s), /role="dialog"/.test(s), s.includes('data-stage-rail'),
+    /root\.setAttribute\('role', 'dialog'\)/.test(storeSrc) && /root\.setAttribute\('aria-modal', 'true'\)/.test(storeSrc)
+  ], ['ok', true, false, false, true]);
+  check('stage top: only signs — the stage’s ‹ and name (where it lies below), the way’s switcher (one menu button, only with several ways) in the place’s slot; no ×, no kind/label/ring/stars, no row of ways', [
+    count(chromeSrc, 'data-stage-back='), /<h2 id="wk-stage-name"[^>]*data-stage-name=/.test(chromeSrc), /data-stage-where=/.test(chromeSrc),
+    /facts\.length > 1 && entry\.slot !== null && createPortal\(\s*<span className="cg-stage-switch" data-stage-ways=\{facts\.length\}>\s*<MenuButton /.test(wayStageSrc),
+    count(wayStageSrc, '<MenuButton'), /entry\.slot\s*\)/.test(wayStageSrc), /data-stage-x|data-stage-leave|data-way-ring|data-way-stars|data-stage-way=/.test(wayStageSrc + chromeSrc)
+  ], [1, true, true, true, 1, true, false]);
   const switched = [];
   const items = M.switchItems(M.t, g, 2, (key) => switched.push(key));
   items[2].onSelect();
   items[0].onSelect();
   check('stage switcher list: every way (number · title, kind sign), the open one checked; choosing another switches', [
-    /data-stage-ways="4"/.test(s), items.length, items[2].label, items.filter((x) => x.checked).length, items[2].checked, items.map((x) => x.icon), switched
+    /data-stage-ways=\{facts\.length\}/.test(wayStageSrc), items.length, items[2].label, items.filter((x) => x.checked).length, items[2].checked, items.map((x) => x.icon), switched
   ], [true, 4, '3 · Skały wokół nas', 1, true, ['map', 'book', 'task', 'book'], [g[0].way.key]]);
   check('stage body: the content inside, the kind as class (theme colour)', [/data-stage-body=""/.test(s), s.includes('data-inline'), /class="cg-stage is-worksheet"/.test(s)], [true, true, true]);
   const single = draw(h(M.ChooseStage, { facts: [g[0]], index: 0, leaving: false, bodyRef: () => undefined, onLeave: () => undefined, onSwitch: () => undefined, finish: null, onFinishClose: () => undefined, rules: null, learner: null, inline: null }));
@@ -456,9 +469,11 @@ const body = (l, config, s, more = {}) => draw(h(M.ChooseBody, {
   check('CSS: a worksheet on the stage does not scroll the stage — its own column does (the tab bar below, never over it)',
     /\.cg-stage-body\.is-worksheet \{ padding: 0; overflow: hidden; \}/.test(chooseCss), true);
   const src = (p) => readFileSync(join(process.cwd(), 'src/app', p), 'utf8');
-  check('stage and frame hold the full page and go through the portal at <body>; toasts too',
-    [/holdFullPage\(\)/.test(src('cogita/choose/ChooseStage.tsx')), /createPortal\(stage, portal\)/.test(src('cogita/choose/ChooseStage.tsx')),
-      /holdFullPage\(\)/.test(src('ui/FullFrame.tsx')), /usePortal\(true\)/.test(src('ui/dialogs.tsx')), /useFullPage\(true\)/.test(src('ui/Modal.tsx'))], [true, true, true, true, true]);
+  /* 2026-12-23 (STAGE) — the ONE stage holds the full page (`stageStore.ts`) and hangs at <body>; the way, the frame and a dialog's full window are its places. */
+  check('the stage holds the full page and hangs at <body>; the way, the frame and a dialog’s full window are its places; toasts at <body> too',
+    [/holdFullPage\(\)/.test(src('ui/stage/stageStore.ts')), /document\.body\.appendChild\(host\)/.test(src('ui/stage/stageStore.ts')),
+      /useStagePlace\(/.test(src('cogita/choose/ChooseStage.tsx')) && /createPortal\(stage, entry\.body\)/.test(src('cogita/choose/ChooseStage.tsx')),
+      /useStagePlace\(/.test(src('ui/FullFrame.tsx')), /usePortal\(true\)/.test(src('ui/dialogs.tsx')), /useStagePlace\(/.test(src('ui/Modal.tsx'))], [true, true, true, true, true, true]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

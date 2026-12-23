@@ -98,7 +98,8 @@ export interface RegionLayer {
   readonly connectors: readonly RegionConnectorMark[];
   /** Layer symbols shown at this focus level (`pick`: tappable here; `low3d`: a lab as a small low building, level 2 only). */
   readonly buildings: readonly RegionBuilding[];
-  readonly roads: readonly { readonly key: string; readonly points: readonly number[] }[];
+  /** Start's roads, the harbours', and (2026-12-23) a laboratory's from each tower it needs — `overgrown` while that tower is not conquered. */
+  readonly roads: readonly { readonly key: string; readonly points: readonly number[]; readonly overgrown?: boolean }[];
   /** Routes of the layers (stories, lessons): quiet, or strong when chosen. Each from a real thing to real towers. */
   readonly routes: readonly RouteMark[];
   /** Every story's way at every level, drawn or not: the 3D map's story walkers go along them. */
@@ -622,10 +623,11 @@ export function drawBorders(ctx: CanvasRenderingContext2D, v: View, layer: Regio
 export function drawRoads(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, pal: MapPalette): void {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
   if (layer.roads.length > 0) {
-    const p = new Path2D();
-    for (const r of layer.roads) screenPath(p, v, r.points);
-    /* Round 5: roads are background — as faint as the self-study roads. */
+    const p = new Path2D(), wild = new Path2D();
+    for (const r of layer.roads) screenPath(r.overgrown === true ? wild : p, v, r.points);
+    /* Round 5: roads are background — as faint as the self-study roads. An overgrown one: dotted, in the land's own green. */
     ctx.strokeStyle = rgbCss(mix(pal.land, inkOn(pal), 0.2)); ctx.lineWidth = 1; ctx.stroke(p);
+    ctx.setLineDash([1.5, 3]); ctx.strokeStyle = rgbCss(mix(pal.land, inkOn(pal), 0.12)); ctx.lineWidth = 1.4; ctx.stroke(wild); ctx.setLineDash([]);
   }
 }
 

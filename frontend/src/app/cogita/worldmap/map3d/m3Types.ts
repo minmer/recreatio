@@ -149,10 +149,8 @@ export interface M3Lab {
   readonly stage: number;
   readonly dim: boolean;
   readonly pick: boolean;
-  /** The full kit (level 2, its own region); otherwise a small low marker. */
-  readonly big: boolean;
-  /** 2026-12-19 — the hub it stands at (a module on that hub's ring); absent: free-standing. */
-  readonly hub?: string;
+  /** Its name is shown (level 2, its own region — as the towers' names). 2026-12-23: one size at every level, never at a hub. */
+  readonly named: boolean;
 }
 
 /** Small buildings: Start, the gate or harbour of a route, a lesson's board, stations. */
@@ -358,6 +356,8 @@ export interface M3Fields {
   readonly regionElevation: ReadonlyMap<string, number>;
   readonly grid: { readonly x0: number; readonly y0: number; readonly step: number; readonly nx: number; readonly ny: number; readonly label: Int32Array };
   readonly spacing: number;
+  /** 2026-12-23 — from this field on the fields are laboratories' (`towers` names the laboratory); absent: none. */
+  readonly firstLab?: number;
 }
 
 /** Ownership of a field: held · contested (needs revision) · lost (was mine) · not won yet. */

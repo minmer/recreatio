@@ -18,12 +18,15 @@
  *   borders    every edge between two deepest regions (or a region and the sea) as one smoothed piece; its depth says which level
  *              of the hierarchy it separates. Fills (rings per deepest region) are made of the same pieces, so fill and line meet
  *   names      one anchor per region: the cell deepest inside it, at least NAME_CLEAR from every tower
- *   anchors    `LayerAnchor` → a fixed `AnchorSpot`: labs and lessons as buildings on a free inner cell near `at` (or the centre of
- *              their towers), SPOT_CLEAR from every tower, never on a name anchor or another building; stories as
+ *   anchors    `LayerAnchor` → a fixed `AnchorSpot`: lessons as buildings on a free inner cell near `at` (or the centre of
+ *              their towers), SPOT_CLEAR from every tower and laboratory, never on a name anchor or another building; stories as
  *              a gate — a harbour on the coast when their first tower is near it, else on a free cell nearest the first tower
+ *   labs       2026-12-23 (owner) — a laboratory stands where a tower with the same prerequisites would stand (`rgPlace.ts`, after
+ *              every tower, never moving one), with its own field as high as such a tower's (`rgFields.ts`) and a road from every
+ *              tower it needs (`lab:<lab>:<tower>`, the classic track router); never at a hub
  *   hubs       2026-12-19 (every world with regions, `rgHubs.ts`): every region's hub in a clearing in the middle of
- *              its territory (towers keep out), a group's where its parts meet, the world's at Start; the things of a hub stand on its
- *              ring (no free-standing anchor), the region's name on a plate below it
+ *              its territory (towers keep out), a group's where its parts meet, the world's at Start; the things of a hub (stories,
+ *              lessons — no laboratory since 2026-12-23) stand on its ring (no free-standing anchor), the region's name on a plate below it
  * </code>
  */
 
@@ -180,11 +183,13 @@ export interface Island {
    */
   readonly fields: IslandFields;
   readonly connectors: readonly IslandConnector[];
-  /** Roads that are not flows: Start → entry towers, harbours → their first tower. */
+  /** Roads that are not flows: Start → entry towers, harbours → their first tower; 2026-12-23: `lab:<lab>:<tower>` from every tower a laboratory needs to it. */
   readonly roads: readonly { readonly key: string; readonly from: string; readonly to: string; readonly points: readonly number[] }[];
   readonly box: readonly [number, number, number, number];
   /** r8 — what the placement could not satisfy (0 and 0 on every tested world): pairs too close, towers outside / too near a border. */
-  readonly placement: { readonly sites: number; readonly fallback: number; readonly closePairs: number; readonly outside: number; readonly inClearings: number };
+  readonly placement: { readonly sites: number; readonly fallback: number; readonly closePairs: number; readonly outside: number; readonly inClearings: number;
+    /** 2026-12-23 — the same for the laboratories (placed after the towers, `rgPlace.ts`). */
+    readonly labs: { readonly fallback: number; readonly closePairs: number; readonly outside: number; readonly inClearings: number } };
   readonly ms: { readonly regions: number; readonly layout: number; readonly place: number; readonly geometry: number; readonly fields: number; readonly total: number };
 }
 
@@ -243,6 +248,9 @@ const now = (): number => (typeof performance !== 'undefined' ? performance.now(
 const byCode = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const r1 = (v: number): number => Math.round(v * 10) / 10;
 const START_CELL = cellId(0, 0);
+/** 2026-12-23 — a laboratory's node in the classic geometry (its roads from the towers it needs). */
+export const LAB_NODE = '~lab:';
+const labNode = (id: string): string => `${LAB_NODE}${id}`;
 /** r8 — a region's name stands at least this far from every tower (world units); a building or gate at least this far. */
 export const NAME_CLEAR = 2.5 * TOWER_R;
 export const SPOT_CLEAR = TOWER_R + BUILDING_R + 1.2 * TOWER_R;
@@ -318,7 +326,9 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
 
   /* -- 2026-12-19: hubs in EVERY world with regions (owner, reversing "only when asked") — places and clearings before the towers -- */
   const hubs = new Map<string, IslandHub>();
-  const plan = map.nodes.size > 0 ? hubPlanOf({ nodes: map.nodes, leafOf: map.leafOf, hints: input.hints, anchors }) : null;
+  /* 2026-12-23 (owner): a laboratory stands where a tower with the same prerequisites would stand — never at a hub (below). */
+  const labAnchors = anchors.filter((a) => a.kind === 'lab');
+  const plan = map.nodes.size > 0 ? hubPlanOf({ nodes: map.nodes, leafOf: map.leafOf, hints: input.hints, anchors: anchors.filter((a) => a.kind !== 'lab') }) : null;
   if (plan !== null) hubsOf(map, plan, nodeCells, (k) => deepest(k, () => 0), xy, home, hubs);
   const clearings = [...hubs.values()].map((h) => ({ x: h.x, y: h.y, r: h.clear }));
 
@@ -334,11 +344,17 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
   const placed = placeTowers({
     towers: [...map.towers.values()].map((t) => ({ id: t.id, leaf: t.leaf, depth: depthOf.get(t.id) ?? 0 })),
     edges: map.edges, leaves, cellR: CELL * S * 0.95, ...(previous === undefined ? {} : { previous }), ...(clearings.length === 0 ? {} : { clearings }),
+    /* 2026-12-23: the laboratories after every tower, by what they need (`core`); what they only use pulls softly, `at` pins. */
+    ...(labAnchors.length === 0 ? {} : {
+      labs: labAnchors.map((a) => ({ id: a.id, needs: a.core ?? [], uses: a.towers.filter((t) => !(a.core ?? []).includes(t)), ...(a.at === undefined ? {} : { at: a.at }) })),
+      topOf: new Map([...map.towers.values()].map((t) => [t.leaf, map.regionOf.get(t.id) ?? t.leaf] as const))
+    }),
     /* Checks measure the slope room against the old placement (`globalThis.__rgSlopes = false`, its own cache key). */
     ...(noSlopes() ? { slopes: false } : {})
   });
   const pos: Map<string, readonly [number, number]> = placed.pos;
-  const clear = clearanceOf(pos);
+  /* Names, buildings and gates keep clear of the laboratories as of the towers (a laboratory stands like a tower). */
+  const clear = clearanceOf(new Map<string, readonly [number, number]>([...pos, ...placed.labs]));
   /** A tower's place in hex units (anchors are placed in hex units, then scaled). */
   const towerAt = (id: string): readonly [number, number] => { const p = pos.get(id)!; return [p[0] / S, p[1] / S]; };
   const tPlaced = now();
@@ -361,9 +377,18 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
     for (const [k, c] of nameAt) { if (hubs.has(k)) continue; const [nx, ny] = xy(c[0], c[1]); if (Math.hypot(nx - X, ny - Y) < CELL * S) return false; }
     return true;
   };
-  const anchorOut = placeAnchors(map, anchors.filter((a) => plan?.of.has(a.id) !== true), (id) => { const [q, r] = id.split(',').map(Number) as [number, number]; const [x, y] = xy(q, r); return clear(x, y) < SPOT_CLEAR; }, reserved, cellPath, towerAt, (x, y) => clear(x * S, y * S), relaxedOK);
+  const anchorOut = placeAnchors(map, anchors.filter((a) => a.kind !== 'lab' && plan?.of.has(a.id) !== true), (id) => { const [q, r] = id.split(',').map(Number) as [number, number]; const [x, y] = xy(q, r); return clear(x, y) < SPOT_CLEAR; }, reserved, cellPath, towerAt, (x, y) => clear(x * S, y * S), relaxedOK);
   const spots = new Map<string, AnchorSpot>();
   for (const [id, a] of anchorOut) spots.set(id, { ...a, x: r1(a.x * S), y: r1(a.y * S) });
+  /* 2026-12-23: every laboratory at its own place; one no tower of the map relates to stands next to Start (as before). */
+  const depthOf2 = (id: string): number => depthOf.get(id) ?? 0;
+  for (const a of [...labAnchors].sort((x, y) => byCode(x.id, y.id))) {
+    const p = placed.labs.get(a.id);
+    const needOn = (a.core ?? []).filter((t) => map.towers.has(t));
+    const tower = a.at !== undefined && map.towers.has(a.at) ? a.at : [...needOn].sort((x, y) => depthOf2(y) - depthOf2(x) || byCode(x, y))[0] ?? a.towers.find((t) => map.towers.has(t)) ?? null;
+    if (p !== undefined) spots.set(a.id, { id: a.id, kind: 'lab', form: 'building', x: p[0], y: p[1], tower, leaf: placed.labLeaf.get(a.id) ?? null });
+    else spots.set(a.id, { id: a.id, kind: 'lab', form: 'building', x: r1(map.start[0] * S), y: r1((map.start[1] + CELL * 1.2) * S), tower: null, leaf: null });
+  }
   for (const h of hubs.values()) for (const sl of h.slots) {
     if (sl.kind === 'intro') continue;
     const a = anchors.find((x) => x.id === sl.id)!;
@@ -385,9 +410,17 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
   const gi = geometryInputOf(world, lines);
   const fixedAt: Record<string, readonly [number, number]> = { [HOME_ID]: home };
   for (const [id, p] of pos) fixedAt[id] = p;
+  /* 2026-12-23 (ledger L9): from every tower a laboratory builds on, a road leads to it — routed by the same track router as the flows. */
+  const labRoads: (readonly [string, string])[] = [];
+  for (const a of [...labAnchors].sort((x, y) => byCode(x.id, y.id))) {
+    const p = placed.labs.get(a.id);
+    if (p === undefined) continue;
+    fixedAt[labNode(a.id)] = p;
+    for (const t of [...new Set(a.core ?? [])].filter((x) => pos.has(x)).sort(byCode)) labRoads.push([t, labNode(a.id)]);
+  }
   const geometry = geometryOf({
-    ...gi, places: gi.places.filter((p) => pos.has(p.id)).map((p) => ({ id: p.id })), blocks: [],
-    sections: [...gi.sections, ...startTo.map((id) => [HOME_ID, id] as const)], sectionLines: [...(gi.sectionLines ?? []), ...startTo.map(() => '~start')],
+    ...gi, places: [...gi.places.filter((p) => pos.has(p.id)).map((p) => ({ id: p.id })), ...[...placed.labs.keys()].sort(byCode).map((id) => ({ id: labNode(id) }))], blocks: [],
+    sections: [...gi.sections, ...startTo.map((id) => [HOME_ID, id] as const), ...labRoads], sectionLines: [...(gi.sectionLines ?? []), ...startTo.map(() => '~start'), ...labRoads.map(() => '~lab')],
     previous: fixedAt, mode: 'stable'
   });
   const t3 = now();
@@ -399,6 +432,14 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
     const pts = [...tr.points];
     if (tr.a !== HOME_ID) { const rev: number[] = []; for (let i = pts.length - 2; i >= 0; i -= 2) rev.push(pts[i]!, pts[i + 1]!); roads.push({ key: `start:${id}`, from: HOME_ID, to: id, points: rev }); }
     else roads.push({ key: `start:${id}`, from: HOME_ID, to: id, points: pts });
+  }
+  for (const [t, node] of labRoads) {
+    const tr = trackOf(t, node);
+    if (tr === undefined) continue;
+    const pts = [...tr.points];
+    const id = node.slice(LAB_NODE.length);
+    if (tr.a !== t) { const rev: number[] = []; for (let i = pts.length - 2; i >= 0; i -= 2) rev.push(pts[i]!, pts[i + 1]!); roads.push({ key: `lab:${id}:${t}`, from: t, to: id, points: rev }); }
+    else roads.push({ key: `lab:${id}:${t}`, from: t, to: id, points: pts });
   }
   for (const a of spots.values()) {
     if (a.form !== 'harbour' || a.tower === null) continue;
@@ -433,7 +474,7 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
     for (const id of add) { solid.add(id); const [q, r] = id.split(',').map(Number) as [number, number]; const [x, y] = xy(q, r); territory.push({ x, y, r: CELL * S }); }
   }
   const ground: IslandInput = {
-    places: [...[...pos.values()].map(([x, y]) => ({ x, y, r: TOWER_R })), ...[...spots.values()].map((a) => ({ x: a.x, y: a.y, r: BUILDING_R })), ...[...hubs.values()].map((h) => ({ x: h.x, y: h.y, r: h.ring }))],
+    places: [...[...pos.values()].map(([x, y]) => ({ x, y, r: TOWER_R })), ...[...spots.values()].map((a) => ({ x: a.x, y: a.y, r: a.kind === 'lab' && a.leaf !== null ? TOWER_R : BUILDING_R })), ...[...hubs.values()].map((h) => ({ x: h.x, y: h.y, r: h.ring }))],
     home: { x: home[0], y: home[1], r: geometry.radii[HOME_ID] ?? TOWER_R * 0.85 },
     tracks: [...geometry.tracks.map((t) => ({ points: t.points })), ...roads.filter((r) => r.key.startsWith('harbour:')).map((r) => ({ points: r.points }))],
     territory
@@ -447,6 +488,8 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
   const pathOf = (leaf: string): string[] => { let p = paths.get(leaf); if (p === undefined) { p = pathTo(map, leaf); paths.set(leaf, p); } return p; };
   const fields = fieldsOf({
     towers: input.towers.filter((t) => map.towers.has(t.id) && pos.has(t.id)).map((t) => ({ id: t.id, leaf: map.towers.get(t.id)!.leaf, x: pos.get(t.id)![0], y: pos.get(t.id)![1], weight: qOf.get(t.id) ?? 1, needs: t.needs })),
+    /* 2026-12-23: every laboratory its own field, as high as a tower's with the same prerequisites (after the towers' fields). */
+    labs: [...placed.labs].sort((a, b) => byCode(a[0], b[0])).map(([id, p]) => ({ id, leaf: placed.labLeaf.get(id)!, x: p[0], y: p[1], needs: labAnchors.find((a) => a.id === id)?.core ?? [] })),
     home, land: territory.map((c) => [c.x, c.y, c.r * 1.25] as const), pathOf, seed: warpSeed(shape), towerR: TOWER_R,
     /* The 3D coast's own warp (m3Model.softOf: the same seed, the cell spacing): the fields reach the land it draws. */
     coast: { at: coastWarp.at, reach: 1.4 * coastWarp.spacing, pad: 0.6 * coastWarp.spacing },
@@ -497,7 +540,7 @@ function buildIsland(hash: string, world: World, lines: Lines, input: RgInput, a
   const t4 = now();
   return {
     hash, shape, map, scale: S, pos, home, geometry, ground, anchors: spots, hubs, ...(input.hints.look === undefined ? {} : { look: input.hints.look }), areas, edges, fields, connectors, roads, box,
-    placement: { sites: placed.sites, fallback: placed.fallback, closePairs: placed.closePairs, outside: placed.outside, inClearings: placed.inClearings },
+    placement: { sites: placed.sites, fallback: placed.fallback, closePairs: placed.closePairs, outside: placed.outside, inClearings: placed.inClearings, labs: placed.labStats },
     ms: { regions: map.ms.regions, layout: map.ms.layout + (t2 - t1) - (tPlaced - tp), place: placed.ms, geometry: t3 - t2, fields: tFields, total: t4 - t0 }
   };
 }

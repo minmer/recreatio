@@ -27,9 +27,11 @@ import { TogetherFields } from './lesson/TogetherFields';
 import { NEW_RULES, PRESETS, readRules, type LiveRules } from './rules';
 import { createSessionFrom } from './sessionCore';
 import {
-  areaOf, DEFAULT_PRESET, draftProblem, endsOf, FORM_KINDS, joinable, joinOf, newDraft, pickClass, plainConfig, titleOf, usesFlow, usesRevision, usesRules, usesUntil,
+  areaOf, DEFAULT_PRESET, draftProblem, endsOf, FORM_KINDS, joinable, joinOf, linkMinutesOf, newDraft, pickClass, plainConfig, titleOf, usesFlow, usesRevision, usesRules, usesUntil,
   type SessionDraft
 } from './sessionDraft';
+import { clampJoinMinutes } from './sessionLink';
+import { LifetimeSelect } from './SessionLinkPanel';
 import type { CogitaLibrary } from './store';
 import { useBusy, useCtx } from './ui';
 
@@ -55,9 +57,10 @@ export async function createFromDraft(lib: CogitaLibrary, me: Me, d: SessionDraf
   if (wrong !== null) throw new Error(problem(wrong));
   const title = titleOf(d, fallbackTitle);
   /* 2026-11-22 (Part B) — eine Stunde: dieselbe Sitzung, angelegt wie vom Turm aus (`lesson/lessonApi.ts`). */
-  if (d.kind === 'lesson') return createLesson(lib, me, { areaId: areaOf(d), title, parts: [{ flow: d.flow }], together: d.together ?? NEW_TOGETHER });
+  /* 2026-12-23 (§14.6) — eine Stunde hat immer Link und Code: ihre Zeit gilt auch ohne Häkchen. */
+  if (d.kind === 'lesson') return createLesson(lib, me, { areaId: areaOf(d), title, parts: [{ flow: d.flow }], together: d.together ?? NEW_TOGETHER, joinMinutes: clampJoinMinutes(d.joinMinutes) });
   const { config, meta } = plainConfig(d, rulesOf(lib, d), title, lib.libraryId);
-  const row = await createSessionFrom(lib, me, { areaId: areaOf(d), kind: d.kind, title, ...joinOf(d), endsAt: endsOf(d), deliver: d.classId !== '' }, config, meta);
+  const row = await createSessionFrom(lib, me, { areaId: areaOf(d), kind: d.kind, title, ...joinOf(d), endsAt: endsOf(d), deliver: d.classId !== '', joinMinutes: linkMinutesOf(d) }, config, meta);
   return row.sessionId;
 }
 
@@ -67,7 +70,7 @@ export async function createFromDraft(lib: CogitaLibrary, me: Me, d: SessionDraf
  * Zawody, Stunde) oder keins (Zadanie); `later`: sofort oder später; `own`: die Felder der Art hier zeigen (sonst bringt sie der
  * Aufrufer als `children`).
  */
-export function SessionFields({ value: d, onChange, kinds, classes, areas, needClass = false, join, later = false, own = true, titleData = 'sess-title', titlePlaceholder, children }: {
+export function SessionFields({ value: d, onChange, kinds, classes, areas, needClass = false, join, later = false, own = true, lifetime = false, titleData = 'sess-title', titlePlaceholder, children }: {
   value: SessionDraft;
   onChange: (d: SessionDraft) => void;
   kinds: readonly SessionKind[];
@@ -77,6 +80,8 @@ export function SessionFields({ value: d, onChange, kinds, classes, areas, needC
   join: 'choose' | 'fixed' | 'none';
   later?: boolean;
   own?: boolean;
+  /** 2026-12-23 (§14.6) — bei `join="fixed"`: die Zeit des Links wählen lassen (der Aufrufer gibt `joinMinutes` beim Anlegen weiter). Bei `choose` immer. */
+  lifetime?: boolean;
   titleData?: string;
   titlePlaceholder?: string;
   children?: ReactNode;
@@ -87,6 +92,13 @@ export function SessionFields({ value: d, onChange, kinds, classes, areas, needC
   const klass = classes.find((c) => c.areaId.toLowerCase() === d.classId) ?? null;
   const fixedClass = needClass && classes.length === 1 ? classes[0]! : null;
   const titleMark = { [`data-${titleData}`]: '' };
+  /* 2026-12-23 (§14.6) — wie lange Link und Code leben: wo es sie gibt (eine Stunde hat beide immer). */
+  const lifeChoice = (
+    <>
+      <LifetimeSelect value={d.joinMinutes} onChange={(joinMinutes) => set({ joinMinutes })} label={t('cogitaViewsStats.sess.link.lifetime')} />
+      <p className="cg-muted">{t('cogitaViewsStats.sess.link.lifetimeHint')}</p>
+    </>
+  );
   return (
     <div className="cg cg-sess-fields" data-sess-fields={d.kind}>
       {kinds.length > 1 && (
@@ -123,9 +135,11 @@ export function SessionFields({ value: d, onChange, kinds, classes, areas, needC
             <label className="pe-check"><input type="checkbox" checked={d.link} onChange={(e) => set({ link: e.target.checked })} /><span>{t('cogitaViewsStats.sess.qrLink')}</span></label>
             <label className="pe-check"><input type="checkbox" checked={d.code} onChange={(e) => set({ code: e.target.checked })} /><span>{t('cogitaViewsStats.sess.typedCode')}</span></label>
           </div>
+          {(d.link || d.code || d.kind === 'lesson') && lifeChoice}
         </fieldset>
       )}
       {join === 'fixed' && <p className="cg-muted" data-sess-join="fixed">{klass !== null ? t('cogitaViewsStats.sess.form.fixedJoinClass') : t('cogitaViewsStats.sess.form.fixedJoin')}</p>}
+      {join === 'fixed' && lifetime && lifeChoice}
       {(join === 'none' || (join === 'choose' && !joinable(d.kind))) && klass !== null && <p className="cg-muted" data-sess-join="class">{t('cogitaViewsStats.sess.form.classJoins')}</p>}
       {later && (
         <label className="wk-field"><span>{t('cogitaViewsStats.sess.form.start')}</span>

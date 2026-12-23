@@ -195,12 +195,14 @@ export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, pac
     Folien, Odcinki), bevor sie plant; was an ihnen nicht stimmt, warnt (Zeile und Grund).
   */
   const synced = packageTexts === undefined ? { course: read.value, problems: [] } : withSyncFiles(read.value, (path) => packageText(packageTexts, path));
-  /* 2026-12-22 (KITS, CALC) — the calculator's advice: key sets with unknown keys, number questions whose keys are missing. */
+  /* 2026-12-22 (KITS, CALC) — the calculator: warnings (key sets with unknown keys, number questions whose keys are missing) and, as
+     ADVICE that never counts as a warning (WB-KITS-20), the one line for the number questions where nothing is written. */
   const calc = calcImportNotes(read.value);
-  const baseWarnings = [...baseWarnings0, ...synced.problems.map(syncProblemText), ...calc.advice, ...calc.warnings];
+  const baseWarnings = [...baseWarnings0, ...synced.problems.map(syncProblemText), ...calc.warnings];
+  const advice = calc.advice.length === 0 ? {} : { advice: calc.advice };
   const session = importSession(lib, synced.course);
   const plan = session.plan();
-  if ('error' in plan) return { errors: [plan.error], note };
+  if ('error' in plan) return { errors: [plan.error], note, ...advice };
   const changes = session.changes();
   const decidedFirst = session.decide(acceptAll(changes));
   /*
@@ -226,9 +228,9 @@ export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, pac
     ...(changes.length === 0 ? [] : structurePreview(lib, plan, 80, changed))
   ];
   const removals = changes.filter((c) => c.remove === true).map((c) => (c.afterText === '' ? c.title : t('importCheck.removal', { title: c.title, what: c.afterText })));
-  if ('error' in decided) return { changes: lines, removals, errors: [decided.error], warnings: [...baseWarnings, ...plan.warnings], note };
+  if ('error' in decided) return { changes: lines, removals, errors: [decided.error], warnings: [...baseWarnings, ...plan.warnings], note, ...advice };
   return {
-    changes: lines, removals, note, ...(run === undefined ? {} : { runs: sceneRunsOf(plan, run, (ref) => lib.namedGraphic(ref, false), (name) => lib.kit(name)) }),
+    changes: lines, removals, note, ...advice, ...(run === undefined ? {} : { runs: sceneRunsOf(plan, run, (ref) => lib.namedGraphic(ref, false), (name) => lib.kit(name)) }),
     errors: [...decided.invalid, ...decided.blocked],
     /* 2026-11-22 (I6) — erledigte Uwagi sind vorgeschlagen angenommen: sie zählen nicht zu den Änderungen, die abgewählt beginnen. */
     warnings: [...baseWarnings, ...plan.warnings, ...decided.kept, ...(edits.filter((c) => c.resolves !== true).length > 0 ? [t('importCheck.editsUnticked', { count: edits.filter((c) => c.resolves !== true).length })] : [])]

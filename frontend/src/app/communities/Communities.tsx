@@ -19,8 +19,9 @@ import { Loading } from '../ui/Loading';
 import { PageHeader } from '../ui/PageHeader';
 import { slug, unitsOf } from './community';
 import { planLines } from './communityCompile';
+import { sameNames } from './communityEdit';
 import { COMMUNITY_JSON, readCommunity, type StoredCommunity } from './communityJson';
-import { mergeCommunities, runCommunityImport } from './communityImport';
+import { mergeCommunities, runCommunityImport, type MergeChoice } from './communityImport';
 import { loadSetup } from './communityStore';
 import { RunDialog } from './CommunityRun';
 import { CommunityView, type CommunityTab } from './CommunityView';
@@ -50,11 +51,15 @@ function List({ who, ring }: { who: Who; ring: Ring }) {
   const t = useT();
   useCrumbs([]);
   const [rows, setRows] = useState<readonly Row[] | null>(null);
+  /* P0.4 — Wurzeln in der neuen Form, die dieses Konto führt, aber (noch) nicht öffnet. */
+  const [closed, setClosed] = useState<readonly { areaId: string; name: string }[]>([]);
   const [failed, setFailed] = useState<string | null>(null);
   const [pick, setPick] = useState<ReadonlySet<string>>(new Set());
   const [topName, setTopName] = useState('');
   const [merging, setMerging] = useState(false);
   const [made, setMade] = useState<string | null>(null);
+  /* B7 — „derselbe Mensch?" je Paar gleicher Namen: nichts gewählt = zwei Menschen. */
+  const [same, setSame] = useState<Readonly<Record<string, MergeChoice['link']>>>({});
 
   useEffect(() => {
     let alive = true;
@@ -63,16 +68,18 @@ function List({ who, ring }: { who: Who; ring: Ring }) {
         const { areas } = await loadAreas();
         const mine = areas.filter((a) => a.myLevel === 'admin' && a.personal !== true);
         const found: Row[] = [];
+        const shut: { areaId: string; name: string }[] = [];
         /* Je Bereich ein Blick — sechs auf einmal. */
         for (let i = 0; i < mine.length; i += 6) {
           const got = await Promise.all(mine.slice(i, i + 6).map(async (a) => {
             const row = await loadSetup(ring, a.areaId).catch(() => null);
             if (row?.missing) throw new WorkspaceError(t('communities.migrationMissing'));
+            if (row?.stored?.kind === 'root') shut.push({ areaId: a.areaId, name: row.stored.view.community.name });
             return row?.stored?.kind === 'community' ? { areaId: a.areaId, stored: row.stored } : null;
           }));
           for (const g of got) if (g !== null) found.push(g);
         }
-        if (alive) setRows(found);
+        if (alive) { setRows(found); setClosed(shut); }
       } catch (e) {
         if (alive) setFailed(e instanceof WorkspaceError ? e.message : t('communities.list.loadFailed'));
       }
@@ -81,8 +88,12 @@ function List({ who, ring }: { who: Who; ring: Ring }) {
   }, [ring]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const chosen = (rows ?? []).filter((r) => pick.has(r.areaId));
-  const merged = merging && chosen.length >= 2 && topName.trim() !== ''
-    ? mergeCommunities(chosen.map((r) => r.stored), { key: slug(topName), name: topName.trim(), kind: 'organisation' }) : null;
+  const top = { key: slug(topName), name: topName.trim(), kind: 'organisation' as const };
+  const raw = chosen.length >= 2 && topName.trim() !== '' ? mergeCommunities(chosen.map((r) => r.stored), top) : null;
+  /* Gleiche Namen über die Teile hinweg: ein Hinweis mit der Wahl, sonst bleiben es zwei Menschen. */
+  const pairs = raw === null ? [] : sameNames(raw.doc).flatMap((g) => g.keys.slice(1).map((from) => ({ into: g.keys[0], from, name: g.name })));
+  const choices: MergeChoice[] = pairs.flatMap((p) => (same[`${p.into}|${p.from}`] === undefined ? [] : [{ into: p.into, from: p.from, link: same[`${p.into}|${p.from}`] }]));
+  const merged = merging && raw !== null ? mergeCommunities(chosen.map((r) => r.stored), top, choices) : null;
 
   return (
     <div className="wk-cm" data-communities="">
@@ -103,11 +114,46 @@ function List({ who, ring }: { who: Who; ring: Ring }) {
           </ul>
         )
       )}
+      {closed.length > 0 && (
+        <ul className="wk-cm-list" data-cm-closed="">
+          {closed.map((c) => (
+            <li key={c.areaId}>
+              <strong>{c.name}</strong>
+              <span className="wk-cm-meta">{t('communities.root.closedRow')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {chosen.length >= 2 && (
         <div className="wk-cm-box" data-cm-merge="">
           <h2 className="wk-h3">{t('communities.list.mergeTitle')}</h2>
           <p className="wk-note">{t('communities.list.mergeNote')}</p>
           <label className="wk-field"><span>{t('communities.list.topName')}</span><input value={topName} placeholder={t('communities.list.topNamePlaceholder')} onChange={(e) => setTopName(e.target.value)} /></label>
+          {pairs.length > 0 && (
+            <div data-cm-merge-same="">
+              <p className="wk-note">{t('communities.list.sameNamesNote')}</p>
+              <ul className="wk-cm-warn">
+                {pairs.map((p) => {
+                  const k = `${p.into}|${p.from}`;
+                  return (
+                    <li key={k}>
+                      <label className="wk-field"><span>{t('communities.list.sameNameLine', { name: p.name, into: p.into, from: p.from })}</span>
+                        <select value={same[k] ?? ''} onChange={(e) => setSame((was) => {
+                          const next = { ...was };
+                          if (e.target.value === 'keep' || e.target.value === 'revoke') next[k] = e.target.value; else delete next[k];
+                          return next;
+                        })}>
+                          <option value="">{t('communities.list.sameNameTwo')}</option>
+                          <option value="keep">{t('communities.list.sameNameKeep')}</option>
+                          <option value="revoke">{t('communities.list.sameNameRevoke')}</option>
+                        </select>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
           <button type="button" className="wk-btn" disabled={topName.trim() === ''} onClick={() => setMerging(true)}>{t('communities.list.seePlan')}</button>
         </div>
       )}

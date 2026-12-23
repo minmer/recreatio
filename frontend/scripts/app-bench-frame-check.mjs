@@ -19,6 +19,12 @@
  *   - the task list over the bench, at most half its height, as list and as tree, a locked task says why (S4)
  *   - unusable tools stay visible and say why (T9)
  *   - the stored state of a bench (benchStore.tsx): v2 kept per bench, an old `{sign, shot}` read as one object, the old API intact
+ *   - an object's own tools (`tools()`) beside the kits' (a name of the kits stays theirs), the thing just laid is touched (`lastMade`),
+ *     the tool is the hand on the object while a place is asked (with what it is bound to), each object opens at its own zoom level
+ *   - one registry of groups over several objects: the same name, colour and letter in the text and on the board; renamed, recoloured
+ *     and removed from the frame, each one entry of undo (G4, G5)
+ *   - the real calculator (package CALC): its button in the task line and beside a number the bench asks; its dock covers nothing of
+ *     the frame, the object keeps `objectMinCalc`; its result goes into the field and is set by the runner (R1)
  *
  * SHOTS=<dir> writes the pictures (Polish, 390×844, 844×390, 1280×800, 360×740). No browser: FAIL, unless NO_BROWSER=1 (SKIP).
  */
@@ -194,7 +200,8 @@ try {
         for (const c of h.qa('.bn-cat')) { if (!h.vis(c)) continue; await h.click(c); check(); await h.click(c); }
         const name = h.q('.bn-name-word'); if (name.scrollWidth > name.clientWidth + 1) cut.push('name ' + name.textContent);
         const cycle = h.q('[data-bn-zoom-cycle]');
-        if (cycle) { const seen = []; for (let i = 0; i < 3; i += 1) { await h.click(cycle); seen.push(B().viewOf(B().shown[0]).zoom); } if (seen.join() !== '2,0,1') cut.push('zoom steps ' + seen.join()); }
+        if (cycle) { const z0 = B().viewOf(B().shown[0]).zoom; const seen = []; for (let i = 0; i < 3; i += 1) { await h.click(cycle); seen.push(B().viewOf(B().shown[0]).zoom); }
+          const want = [1, 2, 3].map((k) => (z0 + k) % 3).join(); if (seen.join() !== want) cut.push('zoom steps ' + seen.join() + ' from ' + z0); }
         return { cut, small: [...new Set(small)], n: h.qa('.bn-cat').length };`);
       ok(r.n >= 3 && r.cut.length === 0, `T11 360 ${lang} ${kit}: ${r.n} category words fit ${r.cut.join(', ')}`);
       ok(r.small.length === 0, `T11 360 ${lang} ${kit}: every target ≥ 44 px ${r.small.join('; ')}`);
@@ -406,7 +413,7 @@ try {
   {
     const r = await ev(`await h.click('[data-bn-cat="sew"]'); await h.click('[data-bn-entry$="#sew"]');
       await h.click(h.word(1)); await h.click(h.word(3));
-      const linked = window.__objects[0].links.length;
+      const linked = window.__objects[0].drawn.length;
       await h.click('[data-bn-cat="look"]'); await h.click('[data-bn-entry$="#look"]');
       const look = B().hand.held && B().hand.held.tool;
       await h.click('[data-bn-cat="sew"]');
@@ -527,6 +534,162 @@ try {
     ok(r.prepared && r.entry, 'S1 a group the author prepared in the object\'s kit stands in the registry and in the Group tray from the start');
     ok(r.marked, 'T7 the prepared group marks like any other (its kind unknown to the kits: the first kind of mark)');
     ok(r.z0 === 1 && r.z1 === 2, `S3 the object's own gesture asks the bench for a zoom level (${r.z0} → ${r.z1})`);
+  }
+
+  /* ---- an object's own tools, the thing just laid, the hand while a place is asked, the zoom an object opens at (SCENE's needs) ---- */
+  await open({ lang: 'en', kit: 'scene' }, [390, 844]);
+  {
+    const r = await ev(`const out = {};
+      out.zoomBoard = B().viewOf('board').zoom; out.zoomText = B().viewOf('text').zoom;
+      await h.click('[data-bn-cat="parts"]');
+      const item = h.qa('[data-bn-entry="each:stock"]').find((e) => e.textContent.includes('R'));
+      await h.click(item);
+      out.choices = h.q('[data-demo="board"]').dataset.demoChoices;
+      await h.click('[data-demo="board"] [data-slot="2"]');
+      out.made = B().selection.map((a) => a.at.part).join(',');
+      out.chip = h.q('[data-bn-props-chip]') ? h.q('[data-bn-props-chip]').textContent : null;
+      const options = async () => { if (!h.q('[data-bn-props]')) await h.click('[data-bn-props-chip]'); if (h.q('[data-bn-more-options]')) await h.click('[data-bn-more-options]'); return h.qa('[data-bn-option]').map((e) => e.dataset.bnOption); };
+      out.options = await options();
+      const rm = h.qa('[data-bn-option]').find((e) => e.dataset.bnOption === 'bench-base#remove');
+      out.removeLabel = rm ? rm.textContent : '';
+      await h.click('[data-bn-option="demo-board#value.r.value"]');
+      out.asked = h.q('[data-bn-ask]') ? h.qa('[data-bn-choice]').length : 0;
+      await h.click('[data-bn-choice="22"]');
+      const part = () => window.__objects[0].parts.find((p) => p.id === out.made);
+      out.value = part().value;
+      B().onSelect({ object: 'board', at: { part: out.made } }); await h.frame();
+      await options();
+      await h.click('[data-bn-option="demo-board#move"]');
+      out.placeAsk = !!h.q('[data-bn-ask-place]'); out.heldNone = B().hand.held === null; out.handOn = B().handOn ? B().handOn.tool.id : null;
+      out.lit = h.qa('[data-demo="board"] .demo-slot.is-lit').length;
+      out.cursor = getComputedStyle(h.q('[data-bn-area="board"]')).cursor;
+      await h.click('[data-demo="board"] [data-slot="5"]');
+      out.slot = part().slot; out.askGone = !h.q('[data-bn-ask]'); out.handAfter = B().handOn;
+      await h.click('[data-bn-undo]');
+      out.undone = part().slot;
+      return out;`);
+    ok(r.zoomBoard === 0 && r.zoomText === 1, `S3 each object opens at its own level (board ${r.zoomBoard}, text ${r.zoomText})`);
+    ok(r.choices === 'r', `T6 the object hears what the tool in the hand is bound to ("${r.choices}")`);
+    ok(r.made === 'p1' && r.chip !== null && r.chip.includes('R1'), `T7 thing first after laying a part: the part just made is touched (${r.made}, "${r.chip}")`);
+    ok(r.options.includes('demo-board#value.r.value') && r.options.includes('demo-board#move'), `T8 the object's own tools stand in its properties (${r.options.join(', ')})`);
+    ok(r.removeLabel !== '' && !r.removeLabel.includes('NOT THE KITS'), `T8 a name the kits have stays the kits' tool ("${r.removeLabel}")`);
+    ok(r.asked === 3 && r.value === 22, `T8 a value from the box is asked and set by the runner (${r.asked} choices → ${r.value})`);
+    ok(r.placeAsk && r.heldNone && r.handOn === 'demo-board#move' && r.lit > 0 && r.cursor === 'crosshair', `T6 while a place is asked the tool is the hand on the object (${r.handOn}, ${r.lit} places lit, ${r.cursor})`);
+    ok(r.slot === 5 && r.askGone && r.handAfter === null && r.undone === 2, `T10 the part goes to the place tapped (${r.slot}), one undo takes it back (${r.undone})`);
+  }
+
+  /* ---- G4, G5: one registry over several objects; renamed, recoloured, removed from the frame ---- */
+  await open({ lang: 'pl', kit: 'text', two: '1' }, [390, 844]);
+  {
+    const r = await ev(`const out = {};
+      window.__objects[1].perform({ insert: 'k', at: 'a' }, { k: 'r', a: [{ object: 'board', at: { slot: 0 } }] }); await h.frame();
+      B().changeGroups((g) => g.add('bench-base#group', 'Rzeka')); await h.frame();
+      const g = B().groups[B().groups.length - 1];
+      await h.click('[data-bn-cat="group"]');
+      await h.click(h.qa('[data-bn-entry]').find((e) => e.textContent.includes('Rzeka')));
+      await h.click(h.word(1));
+      await h.click('[data-demo="board"] [data-slot="0"]');
+      const looks = () => {
+        const sw = h.q('[data-bn-hand] .bn-swatch');
+        return { letters: h.qa('[data-bn-object] .demo-letter').map((e) => [e.closest('[data-demo]').dataset.demo, e.textContent, getComputedStyle(e).backgroundColor]),
+          swatch: sw ? [sw.textContent, getComputedStyle(sw).backgroundColor] : null };
+      };
+      out.objects = [...new Set(B().viewOf('text').members.filter((m) => m.group === g.id).map((m) => m.at.object))].sort().join(',');
+      out.before = looks();
+      await h.click('[data-bn-group-edit]');
+      out.panel = !!h.q('[data-bn-group-panel]');
+      const type = (sel, v) => { const el = h.q(sel); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };
+      type('[data-bn-group-name]', 'Młyn'); type('[data-bn-group-letter]', 'M'); await h.frame();
+      await h.click('[data-bn-group-save]');
+      out.renamed = B().groups.find((x) => x.id === g.id);
+      out.afterName = looks();
+      await h.click('[data-bn-color="v4"]');
+      out.recoloured = B().groups.find((x) => x.id === g.id).color;
+      out.afterColour = looks();
+      await h.click('[data-bn-undo]');
+      out.colourUndone = B().groups.find((x) => x.id === g.id).color;
+      await h.click('[data-bn-group-edit]');
+      await h.click('[data-bn-group-remove]');
+      out.removed = { groups: B().groups.some((x) => x.id === g.id), members: window.__objects[0].members().length + window.__objects[1].members().length, held: B().hand.held, parts: window.__objects[1].parts.length, words: window.__objects[0].tokens.length };
+      await h.click('[data-bn-undo]');
+      out.back = { groups: B().groups.some((x) => x.id === g.id), members: window.__objects[0].members().length + window.__objects[1].members().length };
+      return out;`);
+    const same = (l) => l.letters.length === 2 && l.swatch !== null && l.letters.every(([, letter, colour]) => letter === l.swatch[0] && colour === l.swatch[1]);
+    ok(r.objects === 'board,text', `G5 one group has members in two objects (${r.objects})`);
+    ok(same(r.before), `G5 the same letter and colour in the text, on the board and in the hand (${JSON.stringify(r.before)})`);
+    ok(r.panel && r.renamed.name === 'Młyn' && r.renamed.letter === 'M' && same(r.afterName) && r.afterName.swatch[0] === 'M', `G4 renamed with a new letter from the frame, in every object (${JSON.stringify(r.afterName.letters)})`);
+    ok(r.recoloured === 'v4' && same(r.afterColour) && r.afterColour.swatch[1] !== r.before.swatch[1] && r.colourUndone !== 'v4', `G4 recoloured in every object, one undo takes it back (${r.recoloured} → ${r.colourUndone})`);
+    ok(!r.removed.groups && r.removed.members === 0 && r.removed.held === null && r.removed.parts === 1 && r.back.groups && r.back.members === 2, `G4 removed with its marks in both objects (never the part they were on), one undo brings all back (${JSON.stringify(r.removed)} / ${JSON.stringify(r.back)})`);
+  }
+
+  /* ---- the bench as a verdict reads it (benchWorld, benchGiven): what is judged at a Check, and the state's sign ---- */
+  await open({ lang: 'en', kit: 'foreign', two: '1' }, [390, 844]);
+  {
+    const r = await ev(`const V = window.__verdict; const out = {};
+      const lines = V.readGoalLines([{ id: 'g1', label: 'A part', when: 'parts >= 1' }, { id: 'g2', label: 'A group', when: 'len(groups()) >= 1' }]);
+      const judged = () => { const w = V.benchWorld(B()); const j = V.judge({ lines, targets: [], world: { ...w, calc: [] } }); return { sign: V.stateSign({ ...w, calc: [] }), verdicts: j.lines.map((l) => l.verdict), w }; };
+      const first = judged();
+      out.first = first.verdicts; out.names = [first.w.names.words, first.w.names.parts];
+      window.__objects[1].perform({ insert: 'k', at: 'a' }, { k: 'r', a: [{ object: 'board', at: { slot: 0 } }] }); await h.frame();
+      B().changeGroups((g) => g.add('bench-base#group', 'One')); await h.frame();
+      window.__objects[0].perform({ mark: 'a', in: 'g' }, { a: [{ object: 'text', at: { t: 'text', a: 5, b: 5 } }], g: B().groups[0].id });
+      await h.click('[data-bn-cat="sew"]'); await h.click('[data-bn-entry$="#sew"]');
+      await h.click(h.word(1)); await h.click(h.word(3));
+      const second = judged();
+      out.second = second.verdicts; out.changed = second.sign !== first.sign; out.same = judged().sign === second.sign;
+      out.links = second.w.links.map((l) => l.kind + ':' + l.a.object + '>' + l.b.object);
+      const given = V.benchGiven(B());
+      out.given = [given.groups.length, given.members.length, given.links.length];
+      return out;`);
+    ok(r.names[0] > 0 && r.names[1] === 0, `S6 the objects' names merged for a goal line, the first object's name first (words ${r.names[0]}, parts ${r.names[1]})`);
+    ok(r.first.every((v) => v !== 'right') && r.second.every((v) => v === 'right'), `S6 goal lines judged on the live bench (${r.first} → ${r.second})`);
+    ok(r.changed && r.same, 'S6 the state\'s sign follows every change of the bench and stays while nothing changes (a verdict goes grey after a change)');
+    ok(r.links.join() === 'seam:text>text' && r.given.join() === '1,1,1', `S6 the links and the answer's bench part: groups, members, links (${r.links}, ${r.given})`);
+  }
+
+  /* ---- R1: the real calculator beside a number the bench asks; its dock covers nothing of the frame ---- */
+  await open({ lang: 'pl', kit: 'program' }, [390, 844]);
+  {
+    const r = await ev(`const p = window.__objects[0]; await p.settled();
+      const out = {};
+      out.lineCalc = !!h.q('[data-bn-calc-slot] [data-calc-open]');
+      const s2 = () => p.state().lines.find((l) => l.id === 'l2').v.s;
+      out.start = s2();
+      B().onAsk({ object: 'program', at: { line: 'l2' } }, { id: 'place:s', label: 'Sekundy', icon: 'clock', on: [], with: null, when: null, why: '', keep: false, say: '', kit: '',
+        ask: [{ name: 'v', label: 'Sekundy', number: true, unit: 's', min: 0, max: 600, step: 0.5, value: s2() }], do: [{ set: { 'a.s': 'v' } }] });
+      await h.frame();
+      const btn = h.q('[data-bn-ask] [data-calc-open]');
+      out.askCalc = !!btn;
+      const field = h.q('[data-bn-number]');
+      out.field = field ? field.dataset.field || '' : '';
+      if (btn) await h.click(btn);
+      await h.frame(); await h.frame();
+      const dock = h.q('[data-calc-dock]');
+      out.dock = !!dock && h.vis(dock);
+      const dr = dock ? dock.getBoundingClientRect() : null;
+      const ask = h.q('[data-bn-ask]') ? h.q('[data-bn-ask]').getBoundingClientRect() : null;
+      const x = h.m();
+      out.docked = h.q('.bn').classList.contains('is-docked');
+      out.askAbove = dr !== null && ask !== null && ask.bottom <= dr.top + 1;
+      out.share = dr !== null ? x.work.h / Math.max(1, Math.min(x.root.b, dr.top) - x.root.y) : 0;
+      out.min = B().kits.defaults.objectMinCalc;
+      out.boxAbove = dr !== null && (!h.vis(h.q('.bn-box')) || h.R(h.q('.bn-box')).b <= dr.top + 1);
+      return out;`);
+    await shot('pl-390x844-calc');
+    const r2 = await ev(`const p = window.__objects[0]; const s2 = () => p.state().lines.find((l) => l.id === 'l2').v.s;
+      const field = h.q('[data-bn-number]');
+      window.__calcHub.intoField(field.dataset.field, { value: 7.5 }); await h.frame();
+      const text = h.q('[data-bn-number]').value;
+      await h.click('[data-bn-number-ok]');
+      const after = s2(); const canUndo = B().canUndo;
+      window.__calcHub.close(); await h.frame(); await h.frame();
+      return { text, after, canUndo, undocked: !h.q('.bn').classList.contains('is-docked') };`);
+    ok(r.lineCalc, 'R1 the calculator\'s button stands in the task line');
+    ok(r.askCalc && r.field !== '', 'R1 a number the bench asks has the calculator beside it (useCalcField)');
+    ok(r.dock && r.docked && r.askAbove && r.boxAbove, `R1 the dock opens from the bottom and covers nothing of the frame (field above: ${r.askAbove}, toolbox above: ${r.boxAbove})`);
+    ok(r.share >= r.min - 0.005, `F3 with the calculator open the object keeps ${(r.share * 100).toFixed(1)} % of what is seen (≥ ${(r.min * 100).toFixed(1)} %)`);
+    ok(r2.text === '7,5' && r2.after === 7.5 && r2.canUndo, `R1 the calculator's result goes into the field and is set by the runner ("${r2.text}" → ${r2.after})`);
+    ok(r2.undocked, 'R1 the frame takes its height back when the calculator closes');
   }
 
   /* ---- 3. the stored state (benchStore.tsx) in node, bundled ---- */

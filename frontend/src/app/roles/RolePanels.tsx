@@ -9,6 +9,8 @@ import type { Who } from '../core/session';
 import { useT } from '../core/i18n';
 import { DOTS, KIND_NAME } from './RoleNode';
 import { type EdgeKind, type NewKind, type RoleEdge, createRole, dropHolder, renameRole, retypeRole, revokeRole } from './roles';
+import { mayAct } from './roleAct';
+import { RoleHoldersAll } from './RoleHoldersAll';
 
 /* -- Was man mit einer Rolle tun kann ---------------------------------------
  *
@@ -34,6 +36,12 @@ export function Panel({ role, ring, name, holders, names, busy, onAct }: {
   const mine = ring !== null && ring.has(role.id);
   const label = (id: string) => names.get(id) ?? t('roles.graph.sealed');
 
+  /*
+   * §14.2 — WAS DIE ROLLE ÄNDERT, steht nur für den da, der sie FÜHRT (ihren Signierschlüssel hält). Wer sie über
+   * einen Link „Członek" erreicht, sieht sie offen — aber keinen Knopf, den der Dienst ablehnen würde.
+   */
+  const leads = mayAct(ring, role.id);
+
   return (
     <>
       <h2 className="wk-h2">{name ?? (mine ? t('roles.graph.noName') : t('roles.graph.sealed'))}</h2>
@@ -45,11 +53,13 @@ export function Panel({ role, ring, name, holders, names, busy, onAct }: {
         </p>
       )}
 
+      {mine && !leads && <p className="wk-hint">{t('roles.act.memberOnly')}</p>}
+
       {mine && (
         <>
           {/* Umbenennen wirkt rückwirkend: der Name liegt an der Rolle, nicht
               als Kopie in allem, was sie je getan hat. */}
-          <form
+          {leads && <form
             className="wk-form"
             onSubmit={(e) => {
               e.preventDefault();
@@ -66,14 +76,14 @@ export function Panel({ role, ring, name, holders, names, busy, onAct }: {
               <button type="submit" className="wk-btn" disabled={busy || draft.trim() === ''}>{t('roles.panel.rename')}</button>
             </div>
             <p className="wk-hint">{t('roles.panel.renameHint')}</p>
-          </form>
+          </form>}
 
-          {role.kind !== 'person' && (
+          {leads && role.kind !== 'person' && (
             <div className="wk-actions">
               <button
                 type="button" className="wk-btn" disabled={busy}
                 onClick={() => void onAct(t('roles.panel.retyping'),
-                  () => retypeRole(role.id, role.kind === 'role' ? 'group' : 'role'))}
+                  () => retypeRole(ring!, role.id, role.kind === 'role' ? 'group' : 'role'))}
               >
                 {role.kind === 'role' ? t('roles.panel.toGroup') : t('roles.panel.toRole')}
               </button>
@@ -105,11 +115,11 @@ export function Panel({ role, ring, name, holders, names, busy, onAct }: {
                     </span>
                   </span>
 
-                  {!last && (
+                  {!last && ring !== null && mayAct(ring, role.id, edge.fromRoleId) && (
                     <button
                       type="button" className="wk-link-btn" disabled={busy}
                       onClick={() => void onAct(t('roles.panel.taking', { name: t(dot.name) }),
-                        () => dropHolder(role.id, edge.fromRoleId, edge.edgeKind as EdgeKind))}
+                        () => dropHolder(ring, role.id, edge.fromRoleId, edge.edgeKind as EdgeKind))}
                     >
                       {t('roles.panel.take')}
                     </button>
@@ -118,6 +128,10 @@ export function Panel({ role, ring, name, holders, names, busy, onAct }: {
               );
             })}
           </ul>
+
+          {leads && ring !== null && !role.isPersonal && (
+            <RoleHoldersAll ring={ring} roleId={role.id} names={names} busy={busy} onAct={onAct} />
+          )}
 
           {/* Anlegen: die gewählte Rolle HÄLT die neue. Ohne Halter gäbe es eine
               Rolle, deren Schlüssel niemand hat. */}
@@ -166,11 +180,11 @@ export function Panel({ role, ring, name, holders, names, busy, onAct }: {
             </p>
           </form>
 
-          {!role.isPersonal && (
+          {leads && !role.isPersonal && (
             <div className="wk-actions">
               <button
                 type="button" className="wk-link-btn" disabled={busy}
-                onClick={() => void onAct(t('roles.panel.removing'), () => revokeRole(role.id))}
+                onClick={() => void onAct(t('roles.panel.removing'), () => revokeRole(ring!, role.id))}
               >
                 {t('roles.panel.remove')}
               </button>

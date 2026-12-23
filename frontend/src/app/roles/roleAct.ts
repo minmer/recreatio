@@ -20,7 +20,11 @@ import type { Ring } from '../core/keys';
 import { WorkspaceError } from '../core/session';
 
 export type RoleActKind =
-  | 'rename' | 'retype' | 'revoke' | 'add-holder' | 'drop-holder' | 'make-link' | 'revoke-link' | 'list';
+  | 'rename' | 'retype' | 'revoke' | 'add-holder' | 'drop-holder' | 'make-link' | 'revoke-link' | 'list'
+  /* A5/A6 — eine Adresse übergeben, darunter öffnen, ein Alias, eine Domain, ein Bereich weniger im Publikum. */
+  | 'address-open' | 'address-owner' | 'address-alias' | 'address-domain' | 'address-audience'
+  /* A9 — Angaben einer GETEILTEN Rolle löschen, freigeben, zurückziehen. */
+  | 'person-forget' | 'person-release' | 'person-withdraw';
 
 /** Wie sie hinausgeht — im Körper als `act`, bei DELETE und GET im Kopf `X-Role-Act`. */
 export interface RoleAct {
@@ -36,16 +40,16 @@ export interface RoleAct {
 
 export const ACT_HEADER = 'X-Role-Act';
 
-/** Die Bytes, die beide unterschreiben. */
+/** Die Bytes, die beide unterschreiben — Kennungen klein, wie `Ids.ToText` sie schreibt, woher sie auch kommen. */
 export const actValue = (a: {
   act: RoleActKind; roleId: string; subject: string; at: number; signerRoleId: string; byRoleId: string;
 }): Canon => O({
   act: S(a.act),
   at: I(a.at),
-  byRoleId: S(a.byRoleId),
+  byRoleId: S(a.byRoleId.toLowerCase()),
   kind: S('role-act'),
-  roleId: S(a.roleId),
-  signerRoleId: S(a.signerRoleId),
+  roleId: S(a.roleId.toLowerCase()),
+  signerRoleId: S(a.signerRoleId.toLowerCase()),
   subject: S(a.subject),
   v: I(1)
 });
@@ -58,10 +62,12 @@ export const actSubject = {
     `name:${hex(await sha256Bytes(fromBase64Url(displayNameSealed)))}`,
   kind: (kind: string): string => `kind:${kind}`,
   revoke: 'revoke',
-  add: (holderRoleId: string, edgeKind: string, edgeId: string): string => `holder:${holderRoleId}:${edgeKind}:${edgeId}`,
-  drop: (holderRoleId: string, edgeKind?: string): string => `holder:${holderRoleId}:${edgeKind ?? '*'}`,
-  invite: (invitationId: string): string => `invite:${invitationId}`,
-  revokeInvite: (invitationId: string, dropMembers: boolean): string => `invite:${invitationId}:${dropMembers ? 1 : 0}`,
+  add: (holderRoleId: string, edgeKind: string, edgeId: string): string =>
+    `holder:${holderRoleId.toLowerCase()}:${edgeKind}:${edgeId.toLowerCase()}`,
+  drop: (holderRoleId: string, edgeKind?: string): string => `holder:${holderRoleId.toLowerCase()}:${edgeKind ?? '*'}`,
+  invite: (invitationId: string): string => `invite:${invitationId.toLowerCase()}`,
+  revokeInvite: (invitationId: string, dropMembers: boolean): string =>
+    `invite:${invitationId.toLowerCase()}:${dropMembers ? 1 : 0}`,
   list: 'holders'
 } as const;
 

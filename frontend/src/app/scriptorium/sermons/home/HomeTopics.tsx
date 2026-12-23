@@ -44,7 +44,7 @@ export function HomeTopics({ desk, items, topic }: { desk: SermonDesk; items: re
     <div className="sh-topic">
       <p className="sh-crumbs"><a className="wk-link" href={homePath(id, 'tematy')}>{t('sermonHome.entries.tematy')}</a></p>
       <h2 className="wk-h2">{topicName(desk, chosen.key, t('sermonHome.topics.entry'))}</h2>
-      <p className="sh-facts">{[t('sermonHome.counts.sermons', { count: sermons.length }), chosen.blocks.length > 0 ? t('sermonHome.counts.blocks', { count: chosen.blocks.length }) : '', others.length > 0 ? t('sermonHome.counts.others', { count: others.length }) : ''].filter((x) => x !== '').join(' · ')}</p>
+      <p className="sh-facts">{[sermons.length > 0 ? t('sermonHome.counts.sermons', { count: sermons.length }) : '', chosen.blocks.length > 0 ? t('sermonHome.counts.blocks', { count: chosen.blocks.length }) : '', others.length > 0 ? t('sermonHome.counts.others', { count: others.length }) : ''].filter((x) => x !== '').join(' · ')}</p>
       {chosen.blocks.length > 0 && (
         <section className="sh-section" aria-label={t('sermonHome.entries.bloki')}>
           <h3 className="sh-sub">{t('sermonHome.entries.bloki')}</h3>
@@ -92,7 +92,7 @@ export function HomeBlocks({ desk }: { desk: SermonDesk }) {
         <li key={u.block.id}>
           <a className="sh-row" href={blockPath(id, u.block.id)} data-home-block={u.block.id}>
             <span className="sh-row-title">{str(u.block.data, 'title') || t('common.untitled')}</span>
-            <span className="sh-row-meta">{[u.users.length === 0 ? t('sermonHome.blocks.unused') : t('sermonHome.blocks.used', { count: u.users.length }), str(u.block.data, 'summary').trim()].filter((x) => x !== '').join(' · ')}</span>
+            <span className="sh-row-meta">{[u.count === 0 ? t('sermonHome.blocks.unused') : t('sermonHome.blocks.used', { count: u.count }), str(u.block.data, 'summary').trim()].filter((x) => x !== '').join(' · ')}</span>
           </a>
         </li>
       ))}

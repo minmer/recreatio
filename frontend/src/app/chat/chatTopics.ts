@@ -9,6 +9,7 @@
  */
 
 import { areaKeys, newestKey } from './chat';
+import { chatOfEndpoint, hiddenMarks, shownTopics } from './chatHidden';
 import { aad, Field, fromBase64Url, openText, sealText, toBase64Url } from '../core/crypto';
 import { callFrom, type From } from '../core/copies';
 import { newId } from '../core/ids';
@@ -37,8 +38,15 @@ export interface Topic extends Omit<TopicRow, 'titleSealed'> {
 
 const topicAad = (topicId: string) => aad('chat', 'topic', topicId, Field.TopicTitle, 1);
 
-/** `endpoint`: `chatEndpoint(chatId)` — oder für den Platz `chatEndpoint(chatId, token)`. */
-export const loadTopics = (endpoint: string, from: From = 'service'): Promise<{ topics: readonly TopicRow[] }> => callFrom(from, `${endpoint}/topics`);
+/**
+ * `endpoint`: `chatEndpoint(chatId)` — oder für den Platz `chatEndpoint(chatId, token)`. 2026-12-23 — ohne die Themen aus
+ * der Zeit, bevor ich die Rozmowa (zu zweit, nur für mich) gelöscht habe (`chatHidden.ts`).
+ */
+export async function loadTopics(endpoint: string, from: From = 'service'): Promise<{ topics: readonly TopicRow[] }> {
+  const chatId = chatOfEndpoint(endpoint);
+  const [got, marks] = await Promise.all([callFrom<{ topics: readonly TopicRow[] }>(from, `${endpoint}/topics`), chatId === null ? null : hiddenMarks(from)]);
+  return chatId === null || marks === null || !marks.has(chatId) ? got : { ...got, topics: shownTopics(chatId, got.topics, marks) };
+}
 
 export async function openTopics(keys: ReadonlyMap<number, Uint8Array>, rows: readonly TopicRow[]): Promise<Topic[]> {
   const out: Topic[] = [];

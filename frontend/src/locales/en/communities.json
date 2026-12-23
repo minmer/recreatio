@@ -33,7 +33,12 @@
     "jsonSummary": "New community from JSON (e.g. prepared by AI)",
     "jsonLead": "A “recreatio/community” document sets up a whole community at once. The format description and examples (school, Domestic Church, youth group, retreat session, choir, learning group) are below — the AI assistant knows the same description through MCP.",
     "create": "Create community",
-    "madeLine": "Community: {url}"
+    "madeLine": "Community: {url}",
+    "sameNamesNote": "Some names appear more than once. They stay different people unless you choose otherwise:",
+    "sameNameLine": "“{name}”: {from} → {into}",
+    "sameNameTwo": "two different people",
+    "sameNameKeep": "the same person — keep the second link",
+    "sameNameRevoke": "the same person — end the second link"
   },
   "result": {
     "newLinks": "New links — copy them now (later: the “People” tab)",
@@ -84,7 +89,23 @@
     "restore": "Restore",
     "takeOff": "Remove",
     "newPlaceFor": "New place: {name}",
-    "addPlace": "+ place…"
+    "addPlace": "+ place…",
+    "namesHint": "Every line is a new person, even if the name is already there. To give a place to someone who is already in the community, write @ and their key (e.g. @anna-nowak).",
+    "unknownKey": "{key}: there is no such person — skipped.",
+    "alikeAdded": "“{name}” is already in the community — added as a separate person.",
+    "useExisting": "It is {key} — use that entry",
+    "twinsTitle": "Same names",
+    "twinsNote": "Entries with the same (or almost the same) name are different people until you say otherwise.",
+    "twinsLine": "“{name}”: {keys}",
+    "twinsMerge": "Same person: merge {from} into {into}",
+    "mergeAsk": "Merge “{from}” into “{into}”? The places of “{from}” go to “{into}”.",
+    "mergeKeep": "Merge — keep the link of “{name}”",
+    "mergeRevoke": "Merge — end the link of “{name}”",
+    "mergeNoLink": "Merge",
+    "mergedInto": "merged into “{name}”",
+    "mergeInto": "Merge “{name}” into…",
+    "personOption": "{name} ({key})",
+    "moreLinks": { "one": "+ {count} kept link", "other": "+ {count} kept links" }
   },
   "staffing": {
     "none": "No position says how many are needed. In “Unit” → step 3 → position → “More”, enter “People needed”, or in JSON \"per\" (e.g. one animator per 4 participants).",
@@ -97,7 +118,30 @@
     "none": "No earlier versions yet.",
     "version": "{at} · version {version}",
     "restore": "Restore this version",
-    "unreadable": "cannot be opened"
+    "unreadable": "cannot be opened",
+    "kept": "kept (old form)"
+  },
+  "root": {
+    "title": "Protect the community's data",
+    "oldNote": "Today every personal link opens all data of this community, including the fields only leaders should see (health, diet, parents, birth date). Securing saves it once in a new form that only its leaders open, keeps the previous version and compares both. Nothing is deleted.",
+    "secure": "Secure the data",
+    "working": "Working…",
+    "securing": "Securing the community's data…",
+    "uncheckedNote": "The data is in the new form, but the old and the new version have not been compared yet.",
+    "compare": "Compare",
+    "compareAgain": "Compare again",
+    "equal": "The old and the new version are the same. From now on only the leaders open the data; the old version stays kept until the owner confirms.",
+    "securedNote": "Secured: only the leaders open the community's data. The version marked “kept” is the old form; it stays until the owner confirms.",
+    "unequalStop": "The old and the new version differ (at {note}). Nothing more is done and nothing was deleted — tell the administrator.",
+    "cannotClosed": "The secured version cannot be opened with this account — compare it from a leader's account.",
+    "cannotGone": "The version written when securing is no longer there, so it cannot be compared. The old version stays kept.",
+    "serviceOld": "The service cannot keep the previous version yet (migration 0148). Until then the community stays in the old form.",
+    "notCompared": "The comparison did not finish — nothing more was done.",
+    "notKept": "The service saved the new version but did not confirm keeping the previous one. Stop here and tell the administrator — the previous version is still in the history.",
+    "noReaders": "Nobody to seal the community's data for — the person saving is missing.",
+    "closed": "Only the leaders of this community open its data, and this account cannot. It opens for you after the next save by a leader.",
+    "closedView": "“{name}”: only the community's leaders open its people and settings. You get access with the next save by a leader.",
+    "closedRow": "only its leaders open it — you get access with the next save by a leader"
   },
   "managed": {
     "root": "Community <link>“{name}”</link> — units, positions, people and settings. Manual changes to roles, pages and chats here may be overwritten by the next save of the community.",
@@ -241,6 +285,7 @@
     "stageLink": "Link: {name}…",
     "oldRevokeFailed": "{name}: the old link was not revoked ({why}).",
     "linksLine": "Personal links: new — {fresh}, renewed — {renewed}, revoked — {revoked}.",
+    "linksKept": { "one": "{count} link of a merged entry kept.", "other": "{count} links of merged entries kept." },
     "stageSave": "Saving…",
     "notSaved": "The community was not saved ({why}).",
     "viewNotSaved": "“{name}”: the unit view was not saved ({why})."
@@ -628,6 +673,11 @@
     "newLink": "{name}: new personal link.",
     "placesChanged": "{name}: places changed — NEW link, the old one stops working.",
     "personMissing": "{name}: not in the document — stays unchanged (to remove: \"remove\": true).",
-    "unitMissing": "“{name}”: not in the document — stays unchanged (to dissolve: \"remove\": true)."
+    "unitMissing": "“{name}”: not in the document — stays unchanged (to dissolve: \"remove\": true).",
+    "merged": "{name}: merged into “{into}”.",
+    "mergedKeep": "{name}: merged into “{into}” — the link stays, as a further link of “{into}”.",
+    "mergedRevoke": "{name}: merged into “{into}” — the link stops working.",
+    "sameKeyOtherName": "{name}: the same key as “{was}” ({key}) — saved as the same person under the new name. If it is someone else, give them a different \"key\".",
+    "sameNameOtherKey": "{name}: someone with this name is already in the community ({key}) — added as a separate person. If it is the same person, write \"@{key}\" or \"key\": \"{key}\"."
   }
 }

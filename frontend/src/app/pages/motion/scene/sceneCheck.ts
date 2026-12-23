@@ -224,6 +224,12 @@ export function sceneStepProblems(scene: SceneRun): SceneProblem[] {
       }
     }
   });
+  /* 2026-12-23 — a way's station names nothing (it is left out when drawn) */
+  (scene.spec.ways ?? []).forEach((w, i) => {
+    for (const id of new Set(w.points)) {
+      if (!known.has(id)) out.push({ code: 'scene.step.unknown', a: id, at: t('pageMotion.layout.atStart'), paths: [`world.ways[${i}].points`, id], message: t('sceneBoard.check.wayUnknown', { way: w.name === '' ? w.id : w.name, id }) });
+    }
+  });
   return out;
 }
 
@@ -369,7 +375,8 @@ function textProblems(scene: SceneRun, drawing: { readonly w: number; readonly h
 
 /** Text under 11 px at 330 px drawing width — once per kind of text. */
 function smallProblems(scene: SceneRun, drawing: { readonly w: number }, helpers: SceneHelpers): SceneProblem[] {
-  const fs = scene.fontSize();
+  /* 2026-12-23 — a scene with zoom levels is made to be zoomed into: its words count where they are read whole (the near level) */
+  const fs = scene.fontSize() * (scene.spec.zoom?.near ?? 1);
   const k = 330 / Math.max(1, drawing.w);
   const kinds: [string, number, boolean][] = [
     ['card', fs, true], ['callout', fs, scene.spec.callouts.length > 0],

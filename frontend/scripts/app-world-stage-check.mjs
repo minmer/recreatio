@@ -16,6 +16,8 @@
  *   B6 reduced motion / off: soft / no change; everything still reachable
  *   B7 a story running and the bench entered from it: the story waits; after leaving the bench it goes on at the same place
  *   B8 old addresses of an episode, a worksheet, a lesson: the same place on the stage
+ *   B9 what belongs to the learner and needs room (W15, the calculator's strip): its own row below every place — nothing while empty,
+ *      the places shrink above it (nothing covered), at most half of the height, still there in a detour; the focus starts on ‹
  *
  *   node scripts/app-world-stage-check.mjs [shots-dir]      (NO_BROWSER=1: only the pure part)
  */
@@ -78,7 +80,7 @@ if (process.env.NO_BROWSER !== '1') {
 import { createElement as h, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { useRegisterPlaces, useStagePlace, stageEnter, stageDetour } from '${app}ui/stage/usePlace';
+import { StageDock, useRegisterPlaces, useStagePlace, stageEnter, stageDetour } from '${app}ui/stage/usePlace';
 import { PlaceModule } from '${app}ui/stage/PlaceModule';
 import { stagesInDocument } from '${app}ui/stage/stageStore';
 import { FullFrame } from '${app}ui/FullFrame';
@@ -128,6 +130,9 @@ function World() {
   const [inMap, setInMap] = useState(true);
   const [run, setRun] = useState(null);
   const [over, setOver] = useState(null);
+  /* B9 — a strip of the given height in the stage's dock (the calculator's place, W15) */
+  const [strip, setStrip] = useState(0);
+  T.strip = setStrip;
   const mapE = useStagePlace(inMap ? { kind: 'map', name: 'Świat próbny', address: '#/w/swiat', inside: null, look: 'fill', onLeave: () => { T.left.push('map'); setInMap(false); } } : null);
   const runE = useStagePlace(run === null ? null : { kind: run, name: run === 'lab' ? 'Laboratorium (ruina)' : 'Opowieść', address: '#/w/swiat/' + run, inside: '#/w/swiat', look: 'fill', approach: run === 'lab', onLeave: () => { T.left.push(run); setRun(null); } });
   const overE = useStagePlace(over === null ? null : { kind: over, name: over === 'tower' ? 'Wieża pomocy' : 'Laboratorium', address: '#/w/swiat/' + over, inside: '#/w/swiat/' + run, look: 'fill', onLeave: () => { T.left.push(over); setOver(null); } });
@@ -141,6 +146,7 @@ function World() {
     mapE?.body ? createPortal(h(MapPic), mapE.body) : null,
     runE?.body ? createPortal(run === 'lab' ? h(Bench) : h(Story), runE.body) : null,
     overE?.body ? createPortal(over === 'tower' ? h(Tower) : h(Bench), overE.body) : null,
+    h(StageDock, null, strip > 0 ? h('div', { 'data-t-strip': '', ref: (el) => { if (el) el.style.height = strip + 'px'; } }, 'pasek') : null),
     h('p', { 'data-t-page': '' }, 'Strona pod światem'));
 }
 function Module() {
@@ -241,6 +247,36 @@ createRoot(document.getElementById('root')).render(h('div', { className: 'wk-roo
       await until(page, `document.querySelector('[data-stage-root]') === null`);
       check(`B2 ${tag} Back from the map: out of the world (the page), and only from there`, await ev(page, `[window.__t.left, document.querySelector('[data-stage-root]') === null, !!document.querySelector('[data-t-page]')]`), [['tower', 'lab', 'lab', 'story', 'map'], true, true]);
       check(`B5 ${tag} at every frame (${await ev(page, 'window.__t.samples')} frames): exactly one stage, never an empty screen`, await ev(page, 'window.__t.bad.slice(0, 3)'), []);
+      await page.close();
+    }
+
+    /* B9 — the dock row (W15) and the first focus. */
+    {
+      const page = await open('m=world');
+      await settle(page);
+      check('B2 the stage opened: the focus is on ‹ (a keyboard leaves at once)', await until(page, `document.activeElement?.hasAttribute('data-stage-back') === true`, 2500), true);
+      const rows = `(() => { const d = document.querySelector('[data-stage-dock]').getBoundingClientRect(); const p = document.querySelector('[data-stage-places]').getBoundingClientRect(); const t = document.querySelector('[data-t-strip]'); const r = t ? t.getBoundingClientRect() : null; return { dock: Math.round(d.height), placesBottom: Math.round(p.bottom), dockTop: Math.round(d.top), dockBottom: Math.round(d.bottom), H: innerHeight, strip: r ? [Math.round(r.top), Math.round(r.bottom)] : null }; })()`;
+      const empty = await ev(page, rows);
+      check('B9 nothing in the dock: no height, the place reaches the bottom', [empty.dock, empty.placesBottom], [0, empty.H]);
+      await page.evaluate('window.__t.strip(300)');
+      await wait(150);
+      const some = await ev(page, rows);
+      check('B9 a strip of 300 px: its own row at the bottom, the place shrinks above it (nothing covered)', [some.dock, some.placesBottom === some.dockTop, some.dockBottom, some.strip !== null && some.strip[0] >= some.dockTop && some.strip[1] <= some.H], [300, true, some.H, true]);
+      await click(page, '[data-t-lab]');
+      await settle(page);
+      await click(page, '[data-t-help]');
+      await settle(page);
+      await wait(500);
+      const along = await ev(page, rows);
+      check('B9 it goes along: in the detour (map → bench → tower) the strip stands in the same place', [await top(page), along.dock, along.dockTop, along.strip !== null], ['tower', 300, some.dockTop, true]);
+      await shot(page, 'B9-dock-390');
+      await page.evaluate('window.__t.strip(2000)');
+      await wait(150);
+      const tall = await ev(page, rows);
+      check('B9 never more than half of the height', [tall.dock <= Math.ceil(tall.H / 2), tall.placesBottom === tall.dockTop], [true, true]);
+      await page.evaluate('window.__t.strip(0)');
+      await wait(150);
+      check('B9 closed again: no height', (await ev(page, rows)).dock, 0);
       await page.close();
     }
 

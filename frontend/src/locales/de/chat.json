@@ -651,7 +651,12 @@
     "removeAlsoOther": " — auch für die andere Person",
     "removeAlsoSeats": " — auch für Personen mit Link ({count})",
     "removeSelfHint": "Dein privater Bereich bleibt. Aufgaben und Termine aus Notizen bleiben — ohne Verweis darauf.",
-    "removeHint": "Der Bereich des Chats und seine Teilnehmenden bleiben — darin kann später ein neuer Chat beginnen. Aufgaben und Termine aus Nachrichten bleiben, ohne Verweis auf den Chat."
+    "removeHint": "Der Bereich des Chats und seine Teilnehmenden bleiben — darin kann später ein neuer Chat beginnen. Aufgaben und Termine aus Nachrichten bleiben, ohne Verweis auf den Chat.",
+    "removeAskMine": "Den Chat für dich löschen?",
+    "removeTextMine": "<b>{title}</b> verschwindet für dich: die bisherigen Nachrichten, Dateien und Themen. Die andere Person behält ihre Kopie — es sei denn, sie hat ihn auch gelöscht; dann ist der Chat endgültig weg.",
+    "removeHintMine": "Schreibt die andere Person wieder, kommt der Chat für dich zurück — nur mit den neuen Nachrichten. Aufgaben und Termine aus Nachrichten bleiben.",
+    "removeMine": "Für mich löschen",
+    "removeChanged": "Was das Löschen hier bewirkt, hat sich gerade geändert — bitte lies den Text noch einmal und bestätige."
   },
   "seat": {
     "titleGroup": "Chat: {area}",

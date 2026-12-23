@@ -89,9 +89,14 @@ export function kitImportWarnings(docs: readonly { readonly kind?: string; reado
     const name = kitName(d.data as Raw) || own || '—';
     const others = [...kits.filter((k) => k !== d).map((k) => k.data as Raw), ...base];
     /* 2026-12-22 (KITS) — a kit of the bench (tools, toolbox, marks …) has no parts to try here: its own check (`importCheck/benchKitCheck.ts`). */
-    const benchOnly = (BENCH_KINDS as readonly string[]).includes(text(d.data.kind))
-      || (text(d.data.kind) === '' && list(d.data.kinds).length === 0 && list(d.data.kits).length > 0 && list(d.data.kits).every((k) => (BENCH_KINDS as readonly string[]).includes(text(record(k).kind))));
-    const found = benchOnly ? [] : kitProblems(d.data, others);
+    const inner = list(d.data.kits).filter(isObject);
+    const benchDoc = text(d.data.kind) === '' && list(d.data.kinds).length === 0 && inner.length > 0
+      && inner.every((k) => (BENCH_KINDS as readonly string[]).includes(text(k.kind)) || k.kind === 'text');
+    const benchOnly = (BENCH_KINDS as readonly string[]).includes(text(d.data.kind)) || benchDoc;
+    /* 2026-12-23 (KITS) — a text part beside the bench's kinds (`bench-text`) is checked as a text kit; one that only says what is
+       offered on the things of a text (`options`) is not "empty". */
+    const found = !benchOnly ? kitProblems(d.data, others)
+      : inner.filter((k) => k.kind === 'text').flatMap((k) => textKitProblems(k).filter((p) => !isObject(k.options) || p !== t('textLab.check.empty')));
     /* A copy the import took from the app's originals (`{ "take": … }`) keeps the original's name on purpose. */
     const taken = text(record(d.data.basedOn).kit).replace(/^@/, '').toLowerCase() === own.replace(/^@/, '').toLowerCase();
     if (own === '') found.unshift(t('pageMotion.kitCheck.noName'));

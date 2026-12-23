@@ -9,7 +9,7 @@
  * Dienst von gestern bleibt alles in der alten Form, wie bisher.
  */
 
-import { aad, Field, fromBase64Url, open, seal, toBase64Url } from '../core/crypto';
+import { fromBase64Url, toBase64Url } from '../core/crypto';
 import { t } from '../core/i18n';
 import type { Ring, SealedRole } from '../core/keys';
 import { call } from '../core/session';
@@ -17,14 +17,11 @@ import { loadMembers, myEpochKeys } from '../areas/area';
 import { heldAreaKey } from '../links/linkAccess';
 import type { CommunityDoc } from './community';
 import type { CommunityState, Stored, StoredCommunity } from './communityJson';
-import { isWireRoot, openInner, ringOpener, rootReaders, sealInner, type Reader, type WireRoot } from './communityRoot';
+import { openSetupValue, readSetupValue, ringOpener, rootReaders, sealInner, sealSetupValue, type Reader, type SetupForm, type WireRoot } from './communityRoot';
 
-const setupAad = (areaId: string) => aad('area', 'setup', areaId, Field.AreaSetup, 1);
+export type { SetupForm } from './communityRoot';
 
 interface SealedSetup { readonly epoch: number; readonly sealed: string; readonly version: number; readonly updatedAt: string }
-
-/** In welcher Form das Dokument liegt: keines, die alte Wurzel, die neue Wurzel, eine Einheit. */
-export type SetupForm = 'none' | 'old' | 'sealed' | 'unit';
 
 interface SetupRow {
   readonly stored: Stored | null; readonly version: number; readonly updatedAt: string | null; readonly missing: boolean; readonly unreadable: boolean;
@@ -51,18 +48,11 @@ async function keyFor(ring: Ring | null, areaId: string, epoch: number): Promise
 async function openSealed(ring: Ring | null, areaId: string, s: SealedSetup): Promise<{ readonly stored: Stored | null; readonly form: SetupForm }> {
   const key = await keyFor(ring, areaId, s.epoch);
   if (key === null) return { stored: null, form: 'none' };
-  let raw: unknown;
-  try {
-    raw = JSON.parse(new TextDecoder().decode(await open(key, setupAad(areaId), fromBase64Url(s.sealed))));
-  } catch {
-    return { stored: null, form: 'none' };
-  }
-  if (isWireRoot(raw)) {
-    const body = await openInner(areaId, raw.inner, ringOpener(ring));
-    return { form: 'sealed', stored: body === null ? { kind: 'root', view: raw.view } : { kind: 'community', doc: body.doc, state: body.state, view: raw.view } };
-  }
-  const stored = raw as Stored;
-  return { stored, form: stored?.kind === 'unit' ? 'unit' : 'old' };
+  let blob: Uint8Array;
+  try { blob = fromBase64Url(s.sealed); } catch { return { stored: null, form: 'none' }; }
+  const raw = await openSetupValue(key, areaId, blob);
+  if (raw === undefined) return { stored: null, form: 'none' };
+  return readSetupValue(areaId, raw, ringOpener(ring));
 }
 
 /** Das Dokument eines Bereichs — `stored: null`, wenn es keines gibt (oder es nicht aufgeht: `unreadable`). */
@@ -78,7 +68,7 @@ async function post(ring: Ring, areaId: string, value: Stored | WireRoot, versio
   const keys = await myEpochKeys(ring, areaId);
   if (keys.size === 0) throw new Error(t('communities.noAreaKey'));
   const epoch = Math.max(...keys.keys());
-  const sealed = await seal(keys.get(epoch)!, setupAad(areaId), new TextEncoder().encode(JSON.stringify(value)));
+  const sealed = await sealSetupValue(keys.get(epoch)!, areaId, value);
   const answer = await call<{ version: number; kept?: boolean }>(`/workspace/area/${encodeURIComponent(areaId)}/setup`, {
     method: 'POST', body: JSON.stringify({ epoch, sealed: toBase64Url(sealed), version, roleId, ...(keepPrevious ? { keepPrevious: true } : {}) })
   });

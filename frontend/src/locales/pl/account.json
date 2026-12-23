@@ -117,6 +117,14 @@
     "whoGot": "Kto to dostał",
     "nobody": "Nikt.",
     "withdrawing": "Wycofywanie…",
+    "noAreaKey": "Nie masz klucza tego obszaru — tam tego pola nie udostępniono.",
+    "underPublic": "każdy może to przeczytać: klucz tego obszaru jest jawny — wycofaj",
+    "publicWarn": {
+      "one": "{count} kopia jawna dla wszystkich",
+      "few": "{count} kopie jawne dla wszystkich",
+      "many": "{count} kopii jawnych dla wszystkich",
+      "other": "{count} kopii jawnej dla wszystkich"
+    },
     "withdraw": "Wycofaj",
     "shareTo": "Udostępnij obszarowi",
     "sharing": "Udostępnianie…",

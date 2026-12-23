@@ -296,7 +296,8 @@ export function MediaViewer({ items, start, onClose, onShow }: {
   return createPortal(
     /* Im Portal, aber im Baum von React unter der Nachricht: nichts davon darf bis zu ihr steigen (sonst markierte langes Drücken sie). */
     <div className="ch-viewer" role="dialog" aria-modal="true" aria-label={item.name}
-      onClick={halt} onPointerDown={halt} onPointerUp={halt} onPointerMove={halt} onContextMenu={(e) => { e.preventDefault(); halt(e); }} onKeyDown={halt}>
+      onClick={halt} onPointerDown={halt} onPointerUp={halt} onPointerMove={halt} onContextMenu={(e) => { e.preventDefault(); halt(e); }} onKeyDown={halt}
+      onTouchStart={halt} onTouchMove={halt} onTouchEnd={halt}>
       <div ref={stage} className="ch-viewer-stage" data-zoomed={zoomed} data-kind={item.kind}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}>
         {body}
@@ -329,10 +330,13 @@ export function MediaViewer({ items, start, onClose, onShow }: {
       )}
 
       <div className="ch-viewer-foot">
-        <span className="ch-viewer-who">
-          <strong>{item.who}</strong>
-          <small>{when}</small>
-        </span>
+        {/* 2026-12-23 — ein Bild ohne Absender (eine Folie einer Geschichte): weder wer noch wann. */}
+        {item.who !== '' && (
+          <span className="ch-viewer-who">
+            <strong>{item.who}</strong>
+            <small>{when}</small>
+          </span>
+        )}
         {onShow !== undefined && (
           <button type="button" className="ch-viewer-btn ch-viewer-show" onClick={() => onShow(item)}>
             <Icon name="chat" />{t('chat.viewer.show')}

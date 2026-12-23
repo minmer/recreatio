@@ -64,7 +64,7 @@ export function ArchiveFields({ store, entry, data, set, readOnly }: { store: Li
           <input value={str(data, 'lang')} disabled={readOnly} list="sa-langs" inputMode="text" autoCapitalize="none" placeholder={langHere} onChange={(e) => set({ lang: e.target.value.trim().toLowerCase() })} data-archive-field="lang" />
           <datalist id="sa-langs">{LANGS.map((l) => <option key={l} value={l} />)}</datalist>
         </label>
-        <label className="wk-field lib-field sa-check">
+        <label className="wk-check sa-check">
           <input type="checkbox" checked={str(data, 'use') === 'block'} disabled={readOnly} onChange={(e) => set({ use: e.target.checked ? 'block' : '' })} data-archive-field="use" />
           <span>{t('sermonArchive.fields.block')}</span>
         </label>
@@ -99,9 +99,9 @@ export function ArchiveFields({ store, entry, data, set, readOnly }: { store: Li
 
 /** The strands this text may use: of the structures it stands in and of its project. */
 function strandsFor(store: LibraryStore, entry: LibEntry, data: EntryData): Strand[] {
-  const projects = [...placesOf(entry.id, store).map((p) => store.get(p.model.project.id) ?? p.model.project), ...ids(data, 'project').map((id) => store.get(id)).filter((e): e is LibEntry => e !== undefined)];
+  const projects = [...placesOf(entry.id, store).map((p) => store.get(p.model.project.id) ?? p.model.project), ...ids(data, 'project').map((id) => store.get(id))];
   const out = new Map<string, Strand>();
-  for (const p of projects) for (const s of strandsOf(p.data)) if (!out.has(s.key)) out.set(s.key, s);
+  for (const p of projects) if (p !== undefined) for (const s of strandsOf(p.data)) if (!out.has(s.key)) out.set(s.key, s);
   return [...out.values()];
 }
 

@@ -651,7 +651,12 @@
     "removeAlsoOther": " — also for the other person",
     "removeAlsoSeats": " — also for people with a link ({count})",
     "removeSelfHint": "Your private area stays. Tasks and appointments created from notes stay — without a link to them.",
-    "removeHint": "The chat's area and its participants stay — a new chat can be started in it later. Tasks and appointments created from messages stay, without a link to the chat."
+    "removeHint": "The chat's area and its participants stay — a new chat can be started in it later. Tasks and appointments created from messages stay, without a link to the chat.",
+    "removeAskMine": "Delete the chat for you?",
+    "removeTextMine": "<b>{title}</b> will disappear for you: the messages, files and topics so far. The other person keeps their copy — unless they have deleted it too; then the chat is gone for good.",
+    "removeHintMine": "If the other person writes again, the chat comes back for you — with the new messages only. Tasks and appointments created from messages stay.",
+    "removeMine": "Delete for me",
+    "removeChanged": "What deleting does here has just changed — please read the text again and confirm."
   },
   "seat": {
     "titleGroup": "Chat: {area}",

@@ -79,21 +79,41 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
     words: { newGroup: (mark: string) => t('bench.groups.newOf', { kind: mark }) }
   }), [bench.kits, bench.groups, shownObjects, bench.layers, order, bench.furthest, t]);
 
-  /* -- the heights: the object keeps its share; a panel takes at most what is left (and at most `trayMax`) -- */
+  /* -- the heights: the object keeps its share of what is seen (above a keyboard, above the calculator's dock); a panel takes at most
+   *    what is left (and at most `trayMax`) -- */
   const line = useRef<HTMLDivElement | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
+  const [keyboard, setKeyboard] = useState(0);
+  const [dock, setDock] = useState(0);
   useLayoutEffect(() => {
     if (root === null || size.height === 0) return;
-    const h = size.height;
+    const h = Math.max(0, size.height - Math.max(keyboard, dock));
     const bottom = (layout === 'land' ? Math.max(line.current?.offsetHeight ?? 0, box.current?.offsetHeight ?? 0) : (line.current?.offsetHeight ?? 0) + (box.current?.offsetHeight ?? 0));
-    const keep = calcOpen ? d.objectMinCalc : d.objectMin;
+    const keep = calcOpen || dock > 0 ? d.objectMinCalc : d.objectMin;
     const room = Math.max(0, h * (1 - keep) - bottom);
     root.style.setProperty('--bn-panel-max', `${Math.floor(Math.min(room, h * d.trayMax))}px`);
     root.style.setProperty('--bn-list-max', `${Math.floor(Math.min(room, h * 0.5))}px`);
   });
 
+  /* -- the calculator's dock, fixed at the bottom of the page (when the stage has no slot for it): the frame keeps above it, the
+   *    object at least `objectMinCalc` of what is seen (order §10: it opens from the bottom, never beside) -- */
+  useEffect(() => {
+    if (root === null || typeof MutationObserver === 'undefined') return undefined;
+    const doc = document.documentElement;
+    const look = () => {
+      const tall = doc.hasAttribute('data-calc-open') ? parseFloat(doc.style.getPropertyValue('--calc-dock-h')) || 0 : 0;
+      const r = root.getBoundingClientRect();
+      setDock(tall > 0 ? Math.max(0, Math.round(r.bottom - (window.innerHeight - tall))) : 0);
+    };
+    look();
+    const watch = new MutationObserver(look);
+    watch.observe(doc, { attributes: true, attributeFilter: ['data-calc-open', 'style'] });
+    window.addEventListener('resize', look);
+    return () => { watch.disconnect(); window.removeEventListener('resize', look); };
+  }, [root]);
+  useLayoutEffect(() => { root?.style.setProperty('--bn-dock', `${dock}px`); }, [root, dock]);
+
   /* -- the keyboard of a phone: only the field stays above it, the toolbox waits -- */
-  const [keyboard, setKeyboard] = useState(0);
   useEffect(() => {
     const vv = typeof window === 'undefined' ? null : window.visualViewport;
     if (vv === null || vv === undefined || root === null) return undefined;
@@ -189,7 +209,8 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
   const lit = bench.held?.held.category ?? null;
   const trayOpen = panel?.kind === 'tray' ? panel.category : null;
   const trayCat = panel?.kind === 'tray' ? cats.find((c) => c.id === panel.category) ?? null : null;
-  const holding = bench.held !== null;
+  /* the cursor over the object changes while a tool is on it (held, or asking for a place) */
+  const holding = bench.handOn !== null;
   const beside = size.width > size.height;
 
   const pane = (x: BenchObject, slot: 0 | 1) => (
@@ -222,7 +243,7 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
   const listOpen = panel?.kind === 'tasks' && tasks !== null;
 
   return (
-    <div ref={rootRef} className={`bn is-${layout}${keyboard > 0 ? ' is-typing' : ''}${panel !== null && panel.kind !== 'tasks' ? ' has-panel' : ''}`} role="region" aria-label={label ?? t('bench.label')}
+    <div ref={rootRef} className={`bn is-${layout}${keyboard > 0 ? ' is-typing' : ''}${dock > 0 ? ' is-docked' : ''}${panel !== null && panel.kind !== 'tasks' ? ' has-panel' : ''}`} role="region" aria-label={label ?? t('bench.label')}
       data-bn-layout={layout} data-bn-panel={panelKind ?? ''} data-bn-holding={holding || undefined}>
       <div className="bn-work" data-bn-work="" onPointerDownCapture={() => { if (panelKind === 'tasks' || panelKind === 'shelf') bench.openPanel(null); }}>
         {first !== undefined && <Split beside={beside} share={bench.split} onShare={bench.setSplit} first={pane(first, 0)} second={second === null ? null : pane(second, 1)} />}
@@ -279,8 +300,9 @@ function ObjectPane({ bench, object, slot, headerSlot }: { readonly bench: Bench
   const t = useT();
   const [areaRef, size] = useSize<HTMLDivElement>();
   const view = bench.viewOf(object.id);
-  const held = bench.held;
-  const hand: HandOnObject | null = held === null ? null : { tool: held.tool, takes: held.tool.on, group: held.group };
+  /* the tool on the object: the one held, or the one asking for a place or a second thing — with what it is bound to (WB-FRAME-19) */
+  const on = bench.handOn;
+  const hand: HandOnObject | null = on === null ? null : { tool: on.tool, takes: on.tool.on, group: on.group, ...(on.choices === null ? {} : { choices: on.choices }) };
   const selected = useMemo(() => bench.selection.filter((a: Address) => a.object === object.id), [bench.selection, object.id]);
   const zoomWord = t(`bench.zoom.level${view.zoom}`);
   /*

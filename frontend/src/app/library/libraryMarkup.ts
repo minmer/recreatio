@@ -345,11 +345,11 @@ export function splitLeadingAttrs(paragraph: string): { readonly text: string; r
 const OMIT_OPEN = /^:::\s*(?:pominięte|pominiete|omitted|ausgelassen)(?![\p{L}\w])(?:\s*\{([^}]*)\})?\s*$/iu;
 /** Any opening line of a block with `:::` (they nest). */
 const FOLD_OPEN = /^:::\s*(?:details|pominięte|pominiete|omitted|ausgelassen)(?![\p{L}\w])/iu;
-const SOURCE_WORDS: readonly string[] = ['źródło', 'zrodlo', 'source', 'quelle'];
-const REASON_WORDS: readonly string[] = ['powód', 'powod', 'reason', 'grund'];
+const SOURCE_WORDS: readonly string[] = ['źródło', 'zrodlo', 'source', 'quelle']; // i18n-ignore — markup words in every language
+const REASON_WORDS: readonly string[] = ['powód', 'powod', 'reason', 'grund']; // i18n-ignore — markup words in every language
 const SOURCE_KEY = new RegExp(`^@(${KEY})$`);
 /** The source token in the opening line (`źródło="@klucz"`), for `mapRefTokens`. */
-const OMIT_SOURCE = new RegExp(`((?:źródło|zrodlo|source|quelle)=(?:"@|@))(${KEY})`, 'giu');
+const OMIT_SOURCE = new RegExp(`((?:źródło|zrodlo|source|quelle)=(?:"@|@))(${KEY})`, 'giu'); // i18n-ignore — markup words
 
 function omittedHead(attrsText: string): { source: string; sourceText: string; reason: string } {
   const attrs = markupAttrs(attrsText);

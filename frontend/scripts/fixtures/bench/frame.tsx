@@ -9,6 +9,8 @@
  *   ?tasks=0         no task line
  *   ?prepared=1      the text brings a group its author prepared
  * kit=program puts the REAL program object (package PROGRAM) on the bench, its runs made here (no worker).
+ * The bench stands in a laboratory's scope of the REAL calculator (package CALC): its button at the right of the task line, beside every
+ * number the bench asks, its dock fixed at the bottom of the page.
  */
 import { useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -20,9 +22,13 @@ import { makeProgramObject } from '../../../src/app/pages/motion/bench/objects/p
 import { original } from '../../../src/app/pages/motion/bench/originals';
 import { runProgram } from '../../../src/app/pages/motion/program/programRun';
 import { readBenchState } from '../../../src/app/cogita/benchStore';
+import { CalcButton, CalcScope } from '../../../src/app/cogita/calc/calcHost';
+import { calcHub } from '../../../src/app/cogita/calc/calcHub';
 import type { TaskLineModel } from '../../../src/app/pages/motion/bench/ui/taskModel';
 import { Workbench } from '../../../src/app/pages/motion/bench/ui/Workbench';
-import { useBench } from '../../../src/app/pages/motion/bench/useBench';
+import { benchGiven, benchWorld, useBench } from '../../../src/app/pages/motion/bench/useBench';
+import { judge, stateSign } from '../../../src/app/pages/motion/bench/verdict';
+import { readGoalLines } from '../../../src/app/pages/motion/scene/goal';
 import { DemoBoard, DemoText } from './demoObjects';
 
 import '../../../src/app/app.css';
@@ -103,7 +109,9 @@ function makeObjects(): BenchObject[] {
   const text = new DemoText('text', NAMES.text[lang], PARAS[lang], ['bench-base#give', 'bench-base#noteOn', 'bench-text#split', 'bench-base#remove'],
     [{ id: 'cause', label: L('cause', 'Ursache', 'przyczyna')[lang] }, { id: 'same', label: L('same', 'gleich', 'to samo')[lang] }],
     [{ id: 'people', label: L('People', 'Personen', 'Osoby')[lang] }, { id: 'places', label: L('Places', 'Orte', 'Miejsca')[lang] }]);
-  const board = new DemoBoard('board', NAMES.board[lang], [{ id: 'r', label: 'R', count: 4 }, { id: 'c', label: 'C', count: 2 }, { id: 'l', label: 'L', count: 1 }], ['give', 'remove']);
+  const board = new DemoBoard('board', NAMES.board[lang], [{ id: 'r', label: 'R', count: 4 }, { id: 'c', label: 'C', count: 2 }, { id: 'l', label: 'L', count: 1 }],
+    ['bench-base#remove', 'demo-board#value.r.value', 'demo-board#move']);
+  board.words_ = { value: L('Value from the box', 'Wert aus der Kiste', 'Wartość z pudełka')[lang], valueAsk: L('Value', 'Wert', 'Wartość')[lang], move: L('Move', 'Verschieben', 'Przesuń')[lang], where: L('Where to?', 'Wohin?', 'Dokąd?')[lang] };
   const notes = new DemoText('notes', NAMES.notes[lang], [PARAS[lang][2]!], ['remove'], [], []);
   if (prepared) text.preparedGroups = [{ id: 'cat-people', kind: '', name: L('People', 'Personen', 'Osoby')[lang], color: 'v3', letter: 'O' }];
   if (kit === 'program') {
@@ -155,9 +163,14 @@ function Page() {
   w.__setTask = (id: string, doneIds?: string[]) => { setCurrent(id); if (doneIds) setDone(doneIds); };
   w.__readBenchState = readBenchState;
   w.__restore = (state: BenchStateV2) => { const next = `${sign}+`; setGiven({ ...state, sign: next }); setSign(next); };
+  w.__calcHub = calcHub;
+  w.__verdict = { benchWorld, benchGiven, judge, stateSign, readGoalLines };
+  const task = model.tasks.find((x) => x.id === current);
   return (
     <div className="frame-host">
-      <Workbench bench={bench} tasks={withTasks ? model : null} />
+      <CalcScope level="lab" calculator strip="lab:frame-demo">
+        <Workbench bench={bench} tasks={withTasks ? model : null} calc={<CalcButton asks name={task?.title ?? ''} qkey={`frame-demo#${current}`} />} />
+      </CalcScope>
     </div>
   );
 }

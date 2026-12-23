@@ -10,7 +10,11 @@ public static partial class Slug
 {
     /* -- Zweite Wege zu einer Adresse, die man führt ------------------------- */
 
-    public sealed record AliasRequest(string Path, string Target, string RoleId);
+    public sealed record AliasRequest(
+        string Path, string Target, string RoleId,
+
+        /* A5 (Phase 0) — unterschrieben von der Rolle, die das ZIEL führt; führt eine andere den Elternpfad, auch von ihr. */
+        Roles.RoleActProof? Act = null, Roles.RoleActProof? ParentAct = null);
 
     /// <summary>
     /// Einen Alias erklären — aus dem Browser.
@@ -127,6 +131,27 @@ public static partial class Slug
             return;
         }
 
+        /*
+         * A5 — ein zweiter Weg auf eine Seite, an eine Rolle von sich: das ist Weitergeben, nicht Bearbeiten. Es
+         * braucht die Unterschrift der Rolle, die das Ziel führt — und die des Elternpfads, wenn ihn eine andere führt.
+         */
+        if (onTarget.OwnerRoleId is not Guid targetLeader || onParent.OwnerRoleId is not Guid parentLeader)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Tego adresu nie prowadzisz.");
+            return;
+        }
+
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        var subject = Roles.ActSubject.AddressAlias(path, target, roleId);
+        if (!await Roles.ProveAsync(ctx, connection, tx, who.Value.AccountId, body.Act, "address-alias", targetLeader, subject)
+            || (parentLeader != targetLeader
+                && !await Roles.ProveAsync(ctx, connection, tx, who.Value.AccountId, body.ParentAct, "address-alias",
+                    parentLeader, subject)))
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            return;
+        }
+
         var now = DateTimeOffset.UtcNow;
 
         await using var insert = new SqlCommand("""
@@ -134,7 +159,7 @@ public static partial class Slug
                 (id, path, claim_code_sha256, alias_of, claimed_by_role_id, claimed_by_account_id,
                  claimed_at, created_at)
             VALUES (@id, @path, NULL, @alias, @role, @account, @now, @now);
-            """, connection);
+            """, connection, tx);
 
         insert.Parameters.AddWithValue("@id", Ids.NewId());
         insert.Parameters.AddWithValue("@path", path);
@@ -149,10 +174,12 @@ public static partial class Slug
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
+            await tx.RollbackAsync(ctx.RequestAborted);
             await Fail(ctx, StatusCodes.Status409Conflict, "Ten adres już istnieje.");
             return;
         }
 
+        await tx.CommitAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new
         {
             path,
@@ -162,7 +189,7 @@ public static partial class Slug
         });
     }
 
-    public sealed record DomainRequest(string Path, string? Host);
+    public sealed record DomainRequest(string Path, string? Host, Roles.RoleActProof? Act = null);
 
     /// <summary>
     /// Eine eigene Domain an eine Adresse hängen, die man führt — oder sie
@@ -220,8 +247,17 @@ public static partial class Slug
             return;
         }
 
+        /* A5 — ein Name für die Adresse ist ihr zweiter Weg: nur wer sie führt (die Unterschrift ihrer Rolle). */
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        if (!await Roles.ProveAsync(ctx, connection, tx, who.Value.AccountId, body.Act, "address-domain",
+                grip.OwnerRoleId.Value, Roles.ActSubject.AddressDomain(path, clear ? null : host)))
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            return;
+        }
+
         await using var cmd = new SqlCommand(
-            "UPDATE app.slug SET host = @host WHERE path = @path;", connection);
+            "UPDATE app.slug SET host = @host WHERE path = @path;", connection, tx);
 
         cmd.Parameters.AddWithValue("@host", clear ? DBNull.Value : host);
         cmd.Parameters.AddWithValue("@path", path);
@@ -230,16 +266,19 @@ public static partial class Slug
         {
             if (await cmd.ExecuteNonQueryAsync(ctx.RequestAborted) == 0)
             {
+                await tx.RollbackAsync(ctx.RequestAborted);
                 await Fail(ctx, StatusCodes.Status404NotFound, "Tego adresu nie ma w rejestrze.");
                 return;
             }
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
+            await tx.RollbackAsync(ctx.RequestAborted);
             await Fail(ctx, StatusCodes.Status409Conflict, "Ta domena wskazuje już inny adres.");
             return;
         }
 
+        await tx.CommitAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { path, host = clear ? null : host });
     }
 }

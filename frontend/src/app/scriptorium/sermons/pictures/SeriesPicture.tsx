@@ -85,10 +85,16 @@ export function SeriesPicture({ at, size, openFile, onSet, title, upload, owner,
   const [failed, setFailed] = useState<string | null>(null);
   const chooser = useRef<HTMLInputElement>(null);
 
-  const author = onSet !== undefined && (size === 'header' || size === 'card');
+  const aim = useRef<'shown' | 'own'>('shown');
+
+  /* The author: every size but the background; the full tools only on a header or a card (a thumb takes a drop or a click). */
+  const author = onSet !== undefined && size !== 'background';
+  const tools = author && size !== 'thumb';
+  /* The shown picture is inherited (the series', the day's): it may be changed there, or this place gets its own. */
+  const inherited = at !== null && owner !== undefined && at.owner !== owner;
   const target = at?.owner ?? owner;
-  const canFile = author && upload !== undefined && target !== undefined;
-  if (pic === null && !canFile) return null;
+  const canFile = author && upload !== undefined && (target !== undefined || owner !== undefined);
+  if (pic === null && !(author && owner !== undefined)) return null;
 
   const alt = pic?.alt || title || '';
   if (size === 'background') {
@@ -102,16 +108,21 @@ export function SeriesPicture({ at, size, openFile, onSet, title, upload, owner,
 
   const set = (picture: Record<string, unknown> | null) => { if (onSet !== undefined && target !== undefined) onSet(target, picture); };
   const raw = pic === null ? null : rawOf(pic);
-  const take = async (file: File | undefined) => {
+  /* 'own': a new picture of this place (`owner`), else the shown one (`at.owner`) gets the new file. */
+  const take = async (file: File | undefined, to: 'shown' | 'own') => {
     if (file === undefined || upload === undefined) return;
     setBusy(true);
     setFailed(null);
-    try { set(await attachPicture(file, upload, raw, t)); } catch (e) { setFailed(e instanceof WorkspaceError ? e.message : t('sermonPictures.picture.uploadFailed')); } finally { setBusy(false); }
+    try {
+      const own = to === 'own' || pic === null;
+      const next = await attachPicture(file, upload, own ? null : raw, t);
+      if (own && owner !== undefined && onSet !== undefined) onSet(owner, next); else set(next);
+    } catch (e) { setFailed(e instanceof WorkspaceError ? e.message : t('sermonPictures.picture.uploadFailed')); } finally { setBusy(false); }
   };
   const drop = canFile ? {
     onDragOver: (e: DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); setDrag(true); },
     onDragLeave: () => setDrag(false),
-    onDrop: (e: DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); setDrag(false); const f = imageIn(e); if (f === undefined) setFailed(t('sermonPictures.picture.dropImage')); else void take(f); }
+    onDrop: (e: DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); setDrag(false); const f = imageIn(e); if (f === undefined) setFailed(t('sermonPictures.picture.dropImage')); else void take(f, inherited ? 'own' : 'shown'); }
   } : {};
   const pair = pic !== null && pic.accent !== '' ? accentPair(pic.accent) : null;
   const vars = {
@@ -126,11 +137,18 @@ export function SeriesPicture({ at, size, openFile, onSet, title, upload, owner,
   };
 
   const waits = pic !== null && pic.file === null;
+  const choose = (to: 'shown' | 'own') => { aim.current = to; chooser.current?.click(); };
   const frame = pic === null ? (
-    <div className="sp-empty">
-      <Icon name="image" />
-      <span>{busy ? t('sermonPictures.picture.uploading') : t('sermonPictures.picture.empty')}</span>
-    </div>
+    size === 'thumb' ? (
+      <button type="button" className="sp-empty" disabled={busy || !canFile} aria-label={t('sermonPictures.picture.choose')} title={t('sermonPictures.picture.empty')} onClick={() => choose('own')}>
+        <Icon name="image" />
+      </button>
+    ) : (
+      <div className="sp-empty">
+        <Icon name="image" />
+        <span>{busy ? t('sermonPictures.picture.uploading') : t('sermonPictures.picture.empty')}</span>
+      </div>
+    )
   ) : waits || url === 'failed' ? (
     <div className="sp-wait" role="img" aria-label={alt || t('sermonPictures.picture.alt')}>
       <Icon name="image" />
@@ -145,7 +163,8 @@ export function SeriesPicture({ at, size, openFile, onSet, title, upload, owner,
   const showCaption = size !== 'thumb' && pic !== null && (pic.caption !== '' || pic.credit !== '');
   return (
     <figure className={cls('sp-pic', className)} data-size={size} data-author={author || undefined} data-drop={drag || undefined} data-empty={pic === null || undefined} style={vars} {...drop}>
-      {author && pic !== null && pic.file !== null && url !== null && url !== 'failed' ? (
+      {canFile && <input ref={chooser} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void take(f, aim.current); }} />}
+      {tools && pic !== null && pic.file !== null && url !== null && url !== 'failed' ? (
         <div
           className="sp-frame" role="button" tabIndex={0} data-focus-set=""
           aria-label={t('sermonPictures.picture.focusLabel', { x: Math.round(pic.focus.x * 100), y: Math.round(pic.focus.y * 100) })}
@@ -163,20 +182,20 @@ export function SeriesPicture({ at, size, openFile, onSet, title, upload, owner,
           {pic.credit !== '' && <span className="sp-credit">{t('sermonPictures.picture.credit', { credit: pic.credit })}</span>}
         </figcaption>
       )}
-      {author && (
+      {tools && (
         <div className="sp-tools">
           {at !== null && <p className="sp-level">{t(`sermonPictures.picture.level.${at.level}`)}</p>}
           {pic !== null && pic.file !== null && <p className="sp-tip">{t('sermonPictures.picture.focusHint')}</p>}
           <div className="wk-actions">
             {canFile && (
-              <>
-                <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => chooser.current?.click()}>
-                  {busy ? t('sermonPictures.picture.uploading') : pic === null ? t('sermonPictures.picture.choose') : t('sermonPictures.picture.replace')}
-                </button>
-                <input ref={chooser} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void take(f); }} />
-              </>
+              <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => choose('shown')}>
+                {busy ? t('sermonPictures.picture.uploading') : pic === null ? t('sermonPictures.picture.choose') : inherited ? t(`sermonPictures.picture.replaceShared.${at?.level ?? 'project'}`) : t('sermonPictures.picture.replace')}
+              </button>
             )}
-            {pic !== null && raw !== null && (
+            {canFile && inherited && (
+              <button type="button" className="wk-btn wk-btn-line" disabled={busy} onClick={() => choose('own')}>{t('sermonPictures.picture.ownHere')}</button>
+            )}
+            {pic !== null && raw !== null && !inherited && (
               <button type="button" className="wk-link-btn" disabled={busy} onClick={() => {
                 void ask({ title: t('sermonPictures.picture.removeAsk'), confirm: t('sermonPictures.picture.remove'), danger: true }).then((yes) => { if (yes) set(null); });
               }}>{t('sermonPictures.picture.remove')}</button>

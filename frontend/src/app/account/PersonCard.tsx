@@ -161,6 +161,10 @@ function ValueRow({ field, value, releases, areas, ring, busy, onAct, onSaid, ro
         <span className="wk-row-side">
           {value === null ? ` · ${t('account.card.empty')}` : ` · ${value}`}
           {releases.length > 0 && ` · ${t('account.card.shared', { count: releases.length })}`}
+          {/* S4 (Phase 0) — was unter einem jawnen Schlüssel liegt, liest jeder: es steht hier, nicht erst beim Aufklappen. */}
+          {releases.some((r) => r.underPublicKey === true) && (
+            <strong className="wk-error">{` · ${t('account.card.publicWarn', { count: releases.filter((r) => r.underPublicKey === true).length })}`}</strong>
+          )}
         </span>
 
         {open && (
@@ -217,6 +221,7 @@ function ValueRow({ field, value, releases, areas, ring, busy, onAct, onSaid, ro
                 {releases.map((r) => (
                   <li key={r.areaId}>
                     {r.areaName}
+                    {r.underPublicKey === true && <strong className="wk-error">{` · ${t('account.card.underPublic')}`}</strong>}
                     {' · '}
                     <button
                       type="button" className="wk-link-btn" disabled={busy}

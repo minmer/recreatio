@@ -67,9 +67,11 @@ export function applyStepClasses(root: Element, scene: SceneRun, step: StepSpec 
  * 2026-12-23 — A WAY PLAYED AS STEPS: one step per station, the camera on that thing at the way's zoom, its words (`says`, else the
  * station's label). Nothing is shown or hidden — the way's line marks where one is.
  */
-export function wayStepsOf(way: WaySpec): StepSpec[] {
+export function wayStepsOf(way: WaySpec, screen = 1): StepSpec[] {
+  /* the way's zoom counts as on a screen where the whole drawing is 330 px wide (`screen` = shown width / 330) */
+  const zoom = Math.max(1, way.zoom / Math.max(0.25, screen));
   return way.points.map((id) => ({
-    show: null, hide: [], highlight: [], focus: [id], zoom: way.zoom, say: way.says[id] ?? way.labels[id] ?? '',
+    show: null, hide: [], highlight: [], focus: [id], zoom, say: way.says[id] ?? way.labels[id] ?? '',
     compare: null, deeds: null, pace: null, run: null
   }));
 }

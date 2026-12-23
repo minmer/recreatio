@@ -6,7 +6,7 @@
  */
 
 import { isObject } from '../../../core/jsonKit';
-import { original } from '../bench/originals';
+import { original, versionText } from '../bench/originals';
 import { inWords } from './kits';
 
 type Raw = Record<string, unknown>;
@@ -103,7 +103,7 @@ export function kitLineage(copy: Raw): { readonly kit: string; readonly was: str
   /* 2026-12-22 (KITS) — the app's originals: the scene kits and the bench kits (`bench/originals.ts`). */
   const app = name === '' ? null : original(name);
   if (app === null) return null;
-  const was = text(based!.version);
-  const now = text(app.version);
+  const was = versionText(based!.version);
+  const now = versionText(app.version);
   return { kit: name, was, now, app, changed: was !== now };
 }

@@ -22,7 +22,7 @@ import { t } from '../core/i18n';
 import type { Ring } from '../core/keys';
 import { positionsOf, type CommunityDoc } from './community';
 import { roleKey } from './communityCompile';
-import type { CommunityState, UnitView } from './communityJson';
+import type { CommunityState, Stored, UnitView } from './communityJson';
 
 export const INNER_VERSION = 1;
 
@@ -111,6 +111,51 @@ export const ringOpener = (ring: Ring | null): Opener => async (roleId) => {
 export const isWireRoot = (value: unknown): value is WireRoot =>
   value !== null && typeof value === 'object' && (value as { kind?: unknown }).kind === 'root'
   && typeof (value as { view?: unknown }).view === 'object' && typeof (value as { inner?: unknown }).inner === 'object';
+
+/** In welcher Form das Dokument liegt: keines, die alte Wurzel, die neue Wurzel, eine Einheit. */
+export type SetupForm = 'none' | 'old' | 'sealed' | 'unit';
+
+/*
+ * DIE ÄUSSERE HÜLLE unter dem Epochenschlüssel: Fassung 1 für die alte Form und die Einheiten, Fassung 2 für die neue
+ * Wurzel. Ein Browser von gestern öffnet nur Fassung 1 — die neue Wurzel ist für ihn „nicht zu öffnen", und sein Import
+ * hält an, bevor er etwas anlegt (sonst hielte er die Wurzel für leer und legte alle Einheiten und Links ein zweites Mal an).
+ */
+const OUTER_OLD = 1;
+const OUTER_ROOT = 2;
+const setupAad = (areaId: string, version: number) => aad('area', 'setup', areaId, Field.AreaSetup, version);
+
+/** Versiegeln, wie es auf dem Dienst liegt — die neue Wurzel in Fassung 2, alles andere in Fassung 1. */
+export const sealSetupValue = (key: Uint8Array, areaId: string, value: unknown): Promise<Uint8Array> =>
+  seal(key, setupAad(areaId, isWireRoot(value) ? OUTER_ROOT : OUTER_OLD), utf8.encode(JSON.stringify(value)));
+
+/** Öffnen — beide Fassungen; `undefined`: geht mit diesem Schlüssel nicht auf (oder Fassung 2 ohne neue Wurzel darin). */
+export async function openSetupValue(key: Uint8Array, areaId: string, blob: Uint8Array): Promise<unknown> {
+  for (const version of [OUTER_OLD, OUTER_ROOT]) {
+    let plain: Uint8Array;
+    try { plain = await open(key, setupAad(areaId, version), blob); } catch { continue; }
+    try {
+      const raw: unknown = JSON.parse(new TextDecoder().decode(plain));
+      return version === OUTER_ROOT && !isWireRoot(raw) ? undefined : raw;
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Was unter dem Epochenschlüssel lag, als Dokument — beide Formen der Wurzel und die Einheit. Die neue Wurzel ohne
+ * passende Hülle: nur ihre `view` (`kind: "root"`); die alte Form liest sich, wie sie ist.
+ */
+export async function readSetupValue(areaId: string, raw: unknown, opener: Opener): Promise<{ readonly stored: Stored | null; readonly form: SetupForm }> {
+  if (raw === null || typeof raw !== 'object') return { stored: null, form: 'none' };
+  if (isWireRoot(raw)) {
+    const body = await openInner(areaId, raw.inner, opener);
+    return { form: 'sealed', stored: body === null ? { kind: 'root', view: raw.view } : { kind: 'community', doc: body.doc, state: body.state, view: raw.view } };
+  }
+  const stored = raw as Stored;
+  return { stored, form: stored.kind === 'unit' ? 'unit' : 'old' };
+}
 
 /**
  * WER DEN INNEREN SCHLÜSSEL BEKOMMT: wer speichert, die leitenden Positionen der Wurzel (Rechte „lead" in der obersten

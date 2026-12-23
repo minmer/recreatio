@@ -38,10 +38,10 @@ internal static class WritingMcpChecks
             { "id": "b1", "key": "mango", "title": "Historia o mango", "topics": ["cierpliwość"], "points": [{ "id": "t1", "text": "Drzewo" }, { "id": "t2", "text": "Czekanie" }, { "id": "t3", "text": "Owoc" }], "usedIn": 2, "deliveries": 2,
               "uses": [
                 { "text": "k26", "title": "Pozłacani", "date": "2026-06-07", "point": "z5", "skip": ["t3"], "place": "Zielonki",
-                  "deliveries": [{ "id": "dl1", "date": "2026-06-07", "points": [{ "point": "t1", "state": "said", "from": 240, "to": 490, "n": 2 }, { "point": "t2", "state": "skipped" }, { "point": "t3", "state": "planSkipped" }] }] },
+                  "deliveries": [{ "id": "dl1", "date": "2026-06-07", "points": [{ "point": "t1", "state": "said", "from": 240, "to": 490, "n": 2 }, { "point": "t2", "state": "skipped" }, { "point": "t3", "state": "left" }] }] },
                 { "text": "k20", "title": "Dawniej", "date": "2020-03-01", "point": "p1", "place": "Kraków-Mistrzowice", "placeDerived": true,
                   "deliveries": [{ "id": "dl2", "date": "2020-03-01", "points": [{ "point": "t1", "state": "short", "from": 60, "n": 1 }] }] } ],
-              "repeats": [], "lastUsed": "2026-06-07" },
+              "repeats": [{ "text": "k26", "earlier": "k20", "delivery": "dl2", "date": "2020-03-01", "place": "Kraków-Mistrzowice", "why": "audience", "points": ["t1"] }], "lastUsed": "2026-06-07" },
             { "id": "b2", "key": "kielich", "title": "Pozłacany kielich", "points": [{ "id": "t1", "text": "Kielich" }], "usedIn": 0, "uses": [], "repeats": [] } ] }
         """);
         var open = Part("Publiczne", """{ "sermons": [], "structures": [], "vocabulary": {}, "published": [{ "of": "text", "source": "d1", "title": "Dzień 1", "at": "2026-12-20T10:00:00Z" }] }""");
@@ -78,15 +78,16 @@ internal static class WritingMcpChecks
         var list = AiMcpTools.BlockUsageOf([archive], null, null, null, 0, 50);
         check(list.Total == 2 && list.Block is null && Id(list.Blocks[0]) == "b1" && list.Blocks[0]!["points"]!.GetValue<int>() == 3 && list.Blocks[0]!["usedIn"]!.GetValue<int>() == 2, "get_block_usage: all blocks, the most used first, with counts");
         check(AiMcpTools.BlockUsageOf([archive], null, null, "kielich", 0, 50).Total == 1, "get_block_usage: words find a block");
+        check(list.Blocks[0]!["repeats"]!.GetValue<int>() == 1 && AiMcpTools.BlockUsageOf([archive], null, "mango", null, 0, 50).Block!["repeats"]![0]!["why"]!.GetValue<string>() == "audience", "get_block_usage: the list counts repeat warnings, the block gives them with their reason");
         var mango = AiMcpTools.BlockUsageOf([archive], null, "@mango", null, 0, 50);
         var uses = (JsonArray)mango.Block!["uses"]!;
         check(mango.Total == 2 && uses[0]!["text"]!.GetValue<string>() == "k20" && uses[1]!["skip"]![0]!.GetValue<string>() == "t3", "get_block_usage: a block by @key, its uses the oldest first with what they skip");
         var cells = (JsonArray)uses[1]!["deliveries"]![0]!["points"]!;
-        check(cells[0]!["from"]!.GetValue<int>() == 240 && cells[1]!["state"]!.GetValue<string>() == "skipped" && cells[2]!["state"]!.GetValue<string>() == "planSkipped", "get_block_usage: per delivery each point said with its stretch, skipped, or left out by the plan");
+        check(cells[0]!["from"]!.GetValue<int>() == 240 && cells[1]!["state"]!.GetValue<string>() == "skipped" && cells[2]!["state"]!.GetValue<string>() == "left", "get_block_usage: per delivery each point said with its stretch, skipped, or left out by the plan");
         check(AiMcpTools.BlockUsageOf([archive], null, "b1", null, 0, 50).Total == 2 && AiMcpTools.BlockUsageOf([archive], null, "historia o", null, 0, 50).Total == 2, "get_block_usage: also by id and by part of the title");
         check(AiMcpTools.BlockUsageOf([archive], null, "mango", null, 0, 1).NextOffset == 1, "get_block_usage: uses come in pages");
         check(Fails(() => AiMcpTools.BlockUsageOf([archive], null, "brak", null, 0, 1), "not_found"), "get_block_usage: a missing block says so and names the blocks");
-        check(mango.Note.Contains("planSkipped") && mango.Note.Contains("repeats"), "get_block_usage: the note explains the cells and repeats");
+        check(mango.Note.Contains("left (left out") && mango.Note.Contains("repeats"), "get_block_usage: the note explains the cells and repeats");
         check(AiMcpTools.BlockUsageOf([old], null, null, null, 0, 50) is { Total: 0 } none && none.Note.Contains("before building blocks"), "get_block_usage: an old snapshot says it has no blocks yet");
 
         /* get_sermons gains the archive's facts per sermon and stays as it was otherwise. */
@@ -95,6 +96,17 @@ internal static class WritingMcpChecks
         check(sermons.Total == 2 && k20["placeDerived"]!.GetValue<bool>() && k20["place"]!.GetValue<string>() == "Kraków-Mistrzowice" && k20["includes"]![0]!.GetValue<string>() == "b1", "get_sermons: a sermon without place shows the station of its date, marked as derived, and its blocks");
         check(AiMcp.Instructions.Contains("get_writings") && AiMcp.Instructions.Contains("get_block_usage"), "the instructions lead to get_writings and get_block_usage");
         var format = string.Join("\n", ImportFormats.Find("scriptorium")!.Parts);
+        /* A Scriptorium package: scriptorium.json is the document, every other file is listed (paths and sizes). */
+        var zip = new MemoryStream();
+        using (var archiveZip = new System.IO.Compression.ZipArchive(zip, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using (var w = new StreamWriter(archiveZip.CreateEntry("scriptorium.json").Open())) w.Write("""{ "format": "recreatio/scriptorium", "version": 1, "entries": [] }""");
+            using (var w = new StreamWriter(archiveZip.CreateEntry("roraty/2024-12-06.mp3").Open())) w.Write("mp3");
+            using (var w = new StreamWriter(archiveZip.CreateEntry("roraty/2024-12-06.vtt").Open())) w.Write("WEBVTT");
+        }
+        zip.Position = 0;
+        var (packDoc, packFiles, packError) = AiMcpTools.ReadPackage(zip);
+        check(packError is null && packDoc!.Contains("recreatio/scriptorium") && packFiles.Count == 2 && packFiles.Any(f => f.Path == "roraty/2024-12-06.vtt" && f.Text == "WEBVTT"), "a ZIP with scriptorium.json is a Scriptorium package: its document and its files (.vtt read)");
         check(format.Contains("scriptorium.json") && format.Contains("pominięte") && format.Contains("{strand=") && format.Contains("z5/t3"), "the scriptorium import format documents the package, the omission block, strands and block point ids");
     }
 

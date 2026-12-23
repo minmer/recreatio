@@ -11,7 +11,7 @@ import { useCallback, useMemo } from 'react';
 import { useT } from '../../../core/i18n';
 import { str, type LibEntry } from '../../../library/libraryKinds';
 import { viewPath } from '../../../routes';
-import { pointLine } from '../../sermon';
+import { pointLine, timeText } from '../../sermon';
 import { blockUsage, derivationsOf, type BlockUse } from '../blockUsage';
 import { blockPath, homePath, sermonPath } from '../modes';
 import { PlayerBusContext } from '../playerBus';
@@ -20,7 +20,6 @@ import { SermonPlayer, type OpenFile } from '../SermonPlayer';
 import type { SermonDesk } from '../useSermonDesk';
 import { useBlockPlayer } from './blockPlayer';
 import { outlineNumbers, shortDate, UsageTable } from './UsageTable';
-import { timeText } from '../../sermon';
 
 export function BlockPage({ desk, blockId }: { desk: SermonDesk; blockId: string }) {
   const t = useT();

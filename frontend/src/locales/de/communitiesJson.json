@@ -41,6 +41,9 @@
     "peopleNoPosition": "Einheit „{unit}“: \"people\" — Position „{position}“ gibt es nicht; übersprungen.",
     "peopleNoPerson": "Einheit „{unit}“: Person „{name}“ steht nicht in \"persons\" — übersprungen.",
     "personNoPair": "Person „{key}“: Partner „{pair}“ steht nicht in \"persons\".",
+    "personSameName": "Person „{name}“: der Name ist schon da (Schlüssel \"{key}\") — als eigene Person mit dem Schlüssel \"{as}\" übernommen. Ist es dieselbe Person, gib beiden denselben \"key\" oder schreib \"@{key}\".",
+    "personSameKey": "Person „{name}“: der aus dem Namen gebildete Schlüssel \"{key}\" gehört schon „{other}“ — als eigene Person mit dem Schlüssel \"{as}\" übernommen.",
+    "personTwoNames": "Person \"{key}\": zwei Namen unter einem Schlüssel („{name}“, „{other}“) — als eine Person übernommen, der Schlüssel entscheidet.",
     "pagesBy": "{where}: \"pagesBy.{key}\" ist der Schlüssel einer Position, wahlweise mit \"^\" davor (die Einheit darüber) — übergangen."
   },
   "desc": {

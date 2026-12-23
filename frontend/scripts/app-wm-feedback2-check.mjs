@@ -273,7 +273,7 @@ for (const NP of [86, 600]) {
     const g = new X.Group();
     const kit = X.createHubs(g, { uSun: { value: [0, 1, 0] } }, 'desktop');
     const R = inp.roles;
-    kit.update(inp.hubs.map((h) => ({ h, foot: 0 })), [], [], () => 0, inp.palette, R, false, 1.3);
+    kit.update(inp.hubs.map((h) => ({ h, foot: 0 })), [], () => 0, inp.palette, R, false, 1.3);
     /* The gem: the octahedron 0 … 1 high, 0.62 wide (the satellites' diamond is taller than wide on its own scale, 0.62 … 1.24). */
     let gems = -1;
     kit.group.traverse((o) => { if (!o.isInstancedMesh || o.geometry.attributes.position.count !== 24) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; if (Math.abs(b.min.y) < 1e-6 && Math.abs(b.max.y - 1) < 1e-6 && Math.abs(b.max.x - 0.62) < 1e-6) gems = o.count; });

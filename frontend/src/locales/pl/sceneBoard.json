@@ -1,0 +1,23 @@
+{
+  "core": "Rdzeń",
+  "other": "Inne",
+  "alt": "Tafla kazania „{title}”",
+  "structureAlt": "Tafla: „{title}”",
+  "station": "Przystanek {n} drogi „{way}”: {what}",
+  "way": {
+    "plan": "Plan",
+    "article": "Artykuł",
+    "order": "Po kolei",
+    "delivery": "Wygłoszenie {n}",
+    "say": "{at} — {what}"
+  },
+  "ref": {
+    "key": "Wygenerowana tafla zamiast rysunku: { \"sermon\": \"@klucz\" albo identyfikator tekstu, \"library\": \"<identyfikator biblioteki>\", \"ways\": [\"plan\", \"d1\"], \"play\": \"plan\", \"notes\": \"open\" } — albo \"structure\" dla rekolekcji, roratów lub cyklu.",
+    "loading": "Wczytuję taflę…",
+    "missing": "Tej tafli nie da się tu pokazać: jej tekstu nie ma w tej bibliotece albo nie możesz go czytać.",
+    "noLibrary": "Ta tafla nie podaje biblioteki („library”), z której ma być czytana."
+  },
+  "check": {
+    "wayUnknown": "Droga „{way}” prowadzi przez {id}, którego nie ma w scenie (przystanek zostanie pominięty)."
+  }
+}

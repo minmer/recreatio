@@ -20,6 +20,7 @@ import { pillarHeight } from '../wmState';
 import { FLAT, inkOn, tintOf, type RegionLayer } from '../regions/rgDraw';
 import { REST_C } from './m3Own';
 import { reliefFromFields, seedOf, TOWER_FLAT, type ReliefFields } from './m3Relief';
+import { LAB } from './m3Model';
 import { walkersOf } from './m3Walkers';
 import { HUB_WALL, wallBars, wallOf } from './m3Wall';
 import { SCALE, TOWER_R, type Island } from '../regions/rgIsland';
@@ -386,7 +387,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   for (const b of layer.buildings) {
     if (b.kind === 'lab') {
       /* 2026-12-22 (order C.8): every laboratory the same house; only its stage (what the learner has rebuilt) differs. */
-      labs.push({ id: b.id, x: b.x, y: b.y, name: b.name, stage: clampStage(o.labStages?.get(b.id) ?? 0), dim: b.dim, pick: b.pick, big: b.low3d, ...(b.hub === undefined ? {} : { hub: b.hub }) });
+      labs.push({ id: b.id, x: b.x, y: b.y, name: b.name, stage: clampStage(o.labStages?.get(b.id) ?? 0), dim: b.dim, pick: b.pick, named: b.low3d });
       continue;
     }
     const kind = b.kind === 'lesson' ? 'lesson' : 'story';
@@ -420,7 +421,8 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
      one orange — quiet ones earthy, a chosen way strong, a story's way fully; the station keeps its role colours. */
   const orange = (c: Rgb, k: number): Rgb => (station ? c : mix(c, PATH_ORANGE, k));
   const faintInk = orange(mix(pal.land, roles.structure, 0.85), 0.65);
-  for (const r of layer.roads) ribbons.push({ key: `road:${r.key}`, kind: 'road', points: r.points, colour: faintInk, width: 3.2, style: 'solid', strength: calm, casing: false, rank: 0, target: null });
+  /* 2026-12-23 (ledger L9): a laboratory's road from a tower not yet conquered is overgrown — dotted, nearly the land's colour. */
+  for (const r of layer.roads) ribbons.push({ key: `road:${r.key}`, kind: 'road', points: r.points, colour: r.overgrown === true ? mix(pal.land, faintInk, 0.45) : faintInk, width: r.overgrown === true ? 2.6 : 3.2, style: r.overgrown === true ? 'dot' : 'solid', strength: calm, casing: false, rank: 0, target: null });
   if (layer.level > 0) {
     for (const l of scene.lanes) {
       const strong = l.sections.some((s) => strongSet.has(s));
@@ -489,7 +491,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   /* Owner 2026-12-19: ONE amplitude per world, the same for every focus and zoom (was ampOf(ampRef, level): calmer hills and a higher
      massif at the island). Station: the whole relief scaled down (reference and amplitude together: low, quiet). */
   const relief = relief0 === null || !station ? relief0 : { ...relief0, ampRef: relief0.ampRef * STATION_RELIEF };
-  const ownership = F === undefined ? undefined : ownOf(F, scene, layer.owner);
+  const ownership = F === undefined ? undefined : ownOf(F, scene, layer.owner, o.labStages);
   const box: Box = o.island.box;
   const focusBox = o.focus === null ? null : boxes.get(o.focus) ?? null;
   /* Point 9: a walker per story with towers in this view — the focused region and about half its size round it, what the camera
@@ -526,9 +528,11 @@ const KEPT = new WeakMap<object, ReliefFields>();
 function keptFields(F: M3Fields, island: FromRegions['island']): ReliefFields {
   let k = KEPT.get(F);
   if (k === undefined) {
-    const keep: [number, number, number][] = F.seat.map((p) => [p[0], p[1], TOWER_R * TOWER_FLAT]);
+    /* 2026-12-23: a laboratory's seat keeps its whole plot flat (one size, `LAB.flat`), a tower's its own disc. */
+    const lab0 = F.firstLab ?? Infinity;
+    const keep: [number, number, number][] = F.seat.map((p, i) => [p[0], p[1], i >= lab0 ? LAB.flat : TOWER_R * TOWER_FLAT]);
     for (const h of island.hubs?.values() ?? []) keep.push([h.x, h.y, h.ring + 26]);
-    for (const a of island.anchors?.values() ?? []) keep.push([a.x, a.y, 34]);
+    for (const a of island.anchors?.values() ?? []) keep.push([a.x, a.y, a.kind === 'lab' && a.hub === undefined ? LAB.flat : 34]);
     k = { ...F, keep };
     KEPT.set(F, k);
   }
@@ -546,8 +550,12 @@ function reliefBoxOf(scene: Scene, spacing: number): Box {
  * held / contested = needs revision / lost = was mine / new), else the classic state (conquered → held, with cards due → contested).
  * The plot before conquest = the share of the tower's own questions mastered (in twentieths, so a tiny change rebuilds nothing).
  */
-export function ownOf(F: M3Fields, scene: Scene, owner: ((id: string) => M3OwnState) | undefined): M3Own {
-  const state: M3OwnState[] = F.towers.map((id) => {
+export function ownOf(F: M3Fields, scene: Scene, owner: ((id: string) => M3OwnState) | undefined, labStages?: ReadonlyMap<string, number>): M3Own {
+  /* 2026-12-23: a laboratory's field is held once the house is finished; before, its plot is the share of the ten stages rebuilt. */
+  const lab0 = F.firstLab ?? Infinity;
+  const stageOf = (i: number): number => clampStage(labStages?.get(F.towers[i]!) ?? 0);
+  const state: M3OwnState[] = F.towers.map((id, i) => {
+    if (i >= lab0) return stageOf(i) >= 10 ? 'held' : 'new';
     const w = owner?.(id);
     if (w !== undefined) return w;
     const p = scene.byId.get(id);
@@ -555,6 +563,7 @@ export function ownOf(F: M3Fields, scene: Scene, owner: ((id: string) => M3OwnSt
   });
   const share = F.towers.map((id, i) => {
     if (state[i] === 'held' || state[i] === 'contested') return 1;
+    if (i >= lab0) return Math.round((stageOf(i) / 10) * 20) / 20;
     const p = scene.byId.get(id);
     if (p === undefined) return 0;
     const k = p.knowledge, all = k.known + k.learning + k.faded;

@@ -82,6 +82,7 @@ import { reviewCards } from './reviewRound';
 import { RevisionRun, type RunSource } from './RevisionRun';
 import { backDepths, backTo, decideBy, detourIn, enterAt, graphSig, insideOf, positionFits, resumeInside, startRun, stepRun, type RunStep, type StoryFinished, type StoryRun } from './runningStory';
 import { BenchKeeper } from './benchStore';
+import { CalcKeeper } from './calc/calcHost';
 import { benchWho } from './InteractiveAnswer';
 import { directStartLock, learnerGauge, OPEN_LOCK, storyAround } from './storyLock';
 import { storyWork } from './storyNext';
@@ -299,9 +300,12 @@ export function FlowPlayer(props: FlowPlayerProps) {
           if (forget) resetStoryPosition(learner, props.flow);
           setReplay({ id: props.flow.id, keep: !forget });
         }} />
-      /* 2026-12-21 — a lab in a story keeps its bench with the learner; led for others, only in this window */
+      /* 2026-12-21 — a lab in a story keeps its bench with the learner; led for others, only in this window.
+         2026-12-23 (W15) — the calculator's strip goes with the learner's progress; without a learner (a lesson, a preview) it stays on this device. */
       : <BenchKeeper learner={learner} who={benchWho(cogita?.who?.accountId ?? cogita?.seat ?? '')} shown={learner === null}>
-          <FlowPlayerIn {...props} content={content} fresh={props.fresh === true && !choice?.cancel} preservePosition={props.preservePosition ?? choice?.keep ?? false} />
+          <CalcKeeper learner={learner} who={benchWho(cogita?.who?.accountId ?? cogita?.seat ?? '')}>
+            <FlowPlayerIn {...props} content={content} fresh={props.fresh === true && !choice?.cancel} preservePosition={props.preservePosition ?? choice?.keep ?? false} />
+          </CalcKeeper>
         </BenchKeeper>}
   </LangScope>;
 }

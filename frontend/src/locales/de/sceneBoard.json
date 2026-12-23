@@ -1,0 +1,23 @@
+{
+  "core": "Der Kern",
+  "other": "Andere",
+  "alt": "Tafel der Predigt „{title}“",
+  "structureAlt": "Tafel von „{title}“",
+  "station": "Station {n} des Weges „{way}“: {what}",
+  "way": {
+    "plan": "Plan",
+    "article": "Artikel",
+    "order": "Der Reihe nach",
+    "delivery": "Vortrag {n}",
+    "say": "{at} — {what}"
+  },
+  "ref": {
+    "key": "Eine erzeugte Tafel statt einer Zeichnung: { \"sermon\": \"@key\" oder die Kennung eines Textes, \"library\": \"<Kennung der Bibliothek>\", \"ways\": [\"plan\", \"d1\"], \"play\": \"plan\", \"notes\": \"open\" } — oder \"structure\" für Exerzitien, Roraty oder eine Reihe.",
+    "loading": "Die Tafel wird geladen…",
+    "missing": "Diese Tafel kann hier nicht gezeigt werden: Ihr Text steht nicht in dieser Bibliothek, oder du darfst ihn nicht lesen.",
+    "noLibrary": "Diese Tafel nennt keine Bibliothek („library“), aus der sie gelesen wird."
+  },
+  "check": {
+    "wayUnknown": "Der Weg „{way}“ führt über {id}, das es in der Szene nicht gibt (die Station fällt weg)."
+  }
+}

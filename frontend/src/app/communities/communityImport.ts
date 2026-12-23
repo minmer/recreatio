@@ -306,20 +306,48 @@ export async function runCommunityImport(input: {
   await refresh();
 
   /* -- 4. Personen: ein Link je Person ------------------------------------------------- */
-  let fresh = 0, renewed = 0, revoked = 0;
+  let fresh = 0, renewed = 0, revoked = 0, kept = 0;
   const created = new Map<string, string>();
+  /* Behaltene weitere Links (B7): die, die `keep` nicht hält, enden. */
+  const revokeOthers = async (p: Person, keep: (m: LinkMark) => boolean): Promise<void> => {
+    const left: LinkMark[] = [];
+    for (const o of s.others[p.key] ?? []) {
+      if (keep(o)) { left.push(o); continue; }
+      try { await revokeLink(o.invitationId, true); revoked += 1; } catch (e) { warnings.push(t('communities.run.revokeFailed', { name: p.name, why: failure(e) })); left.push(o); }
+    }
+    if (left.length === 0) delete s.others[p.key]; else s.others[p.key] = left;
+  };
+  const stays = (key: string) => full.persons.some((x) => x.key === key && x.remove !== true && x.places.length > 0);
+  /* Zuerst, wer geht oder in einem anderen Eintrag aufgeht — dann die übrigen. */
   for (const p of full.persons) {
+    if (p.remove !== true && p.places.length > 0) continue;
     const mark = s.links[p.key];
-    if (p.remove === true || p.places.length === 0) {
-      if (mark !== undefined) {
-        try { await revokeLink(mark.invitationId, true); revoked += 1; delete s.links[p.key]; } catch (e) { warnings.push(t('communities.run.revokeFailed', { name: p.name, why: failure(e) })); }
-      }
+    if (p.remove === true && p.merged?.link === 'keep' && stays(p.merged.into)) {
+      /* B7 — zusammengelegt, Link behalten: er bleibt, als weiterer Link der Person, in der dieser Eintrag aufging. */
+      const into = p.merged.into;
+      const moving = [...(mark === undefined ? [] : [mark]), ...(s.others[p.key] ?? [])];
+      if (moving.length > 0) { s.others[into] = [...(s.others[into] ?? []), ...moving]; kept += moving.length; }
+      delete s.others[p.key];
+      delete s.links[p.key];
       continue;
     }
+    if (mark !== undefined) {
+      try { await revokeLink(mark.invitationId, true); revoked += 1; delete s.links[p.key]; } catch (e) { warnings.push(t('communities.run.revokeFailed', { name: p.name, why: failure(e) })); }
+    }
+    await revokeOthers(p, () => false);
+  }
+  for (const p of full.persons) {
+    if (p.remove === true || p.places.length === 0) continue;
+    const mark = s.links[p.key];
     const want = personRoles(full, s, p.key);
     if (want.length === 0) { warnings.push(t('communities.run.noRoles', { name: p.name })); continue; }
     const ids = want.map((w) => w.roleId);
-    if (mark !== undefined && mark.roles.join(',') === ids.join(',') && !(input.renew ?? []).includes(p.key)) continue;
+    const renewing = (input.renew ?? []).includes(p.key);
+    if (mark !== undefined && mark.roles.join(',') === ids.join(',') && !renewing) {
+      /* Ein behaltener Link, dessen Rollen die Person nicht mehr alle hat, endet. */
+      await revokeOthers(p, (o) => o.roles.every((r) => ids.includes(r)));
+      continue;
+    }
     const missing = want.filter((w) => !ring.has(w.roleId) || (w.lead && !ring.maySign(w.roleId)));
     if (missing.length > 0) { warnings.push(t('communities.run.notAllRoles', { name: p.name })); continue; }
     try {
@@ -332,6 +360,8 @@ export async function runCommunityImport(input: {
         try { await revokeLink(mark.invitationId, true); } catch (e) { warnings.push(t('communities.run.oldRevokeFailed', { name: p.name, why: failure(e) })); }
         renewed += 1;
       } else fresh += 1;
+      /* Ein neuer Link auf Wunsch: auch behaltene enden. Sonst bleiben sie, solange ihre Rollen alle noch zur Person gehören. */
+      await revokeOthers(p, (o) => !renewing && o.roles.every((r) => ids.includes(r)));
     } catch (e) {
       warnings.push(`${p.name}: ${failure(e)}.`);
     }
@@ -346,6 +376,7 @@ export async function runCommunityImport(input: {
     } catch { /* ohne Rolle des Links — die Begrüssung nennt dann keinen Namen */ }
   }
   lines.push(t('communities.run.linksLine', { fresh, renewed, revoked }));
+  if (kept > 0) lines.push(t('communities.run.linksKept', { count: kept }));
 
   /* -- 5. Merken: das Ganze in der Wurzel, das Eigene in jeder Einheit --------------------- */
   stage(t('communities.run.stageSave'));
@@ -373,7 +404,7 @@ export async function runCommunityImport(input: {
   /* Die Wurzel selbst: ihre Startseite steht erst jetzt fest. */
   try {
     const stored: StoredCommunity = { kind: 'community', doc, state: s, view: unitView(full, s, full.unit.key, root, homes.get(full.unit.key) ?? null) };
-    version = await saveSetup(ring, root, stored, version, null);
+    version = await saveTheRoot(stored);
   } catch (e) { warnings.push(t('communities.run.notSaved', { why: failure(e) })); }
 
   /* Der Bund kennt die eben entstandenen Linkrollen sonst nicht („Kopiuj link“ bliebe leer bis zum Neuladen). */
@@ -383,13 +414,21 @@ export async function runCommunityImport(input: {
 
 /* -- Zusammenlegen: mehrere Wspólnoty unter eine neue Einheit ------------------------------------ */
 
+/** B7 — ausdrücklich: `from` ist derselbe Mensch wie `into` (Schlüssel im zusammengelegten Dokument); sein Link bleibt oder endet. */
+export interface MergeChoice { readonly into: string; readonly from: string; readonly link: 'keep' | 'revoke' }
+
 /**
  * Zwei Rejony unter eine Diözese: die Wurzeln werden Einheiten der neuen, alles andere bleibt, wie es
  * ist (Bereiche, Rollen, Links). Doppelte Schlüssel der zweiten bekommen ein Präfix.
+ *
+ * 2026-12-23 — B7: Personen zweier Teile werden NIE nach Namen oder Schlüssel zusammengelegt — derselbe Schlüssel in
+ * zwei Teilen sind zwei Menschen (der zweite bekommt ein Präfix, sein Link bleibt seiner). Wer weiss, dass es derselbe
+ * Mensch ist, sagt es mit `same` (gleiche Namen findet `sameNames` als Hinweis), und dabei, ob der Link des zweiten
+ * bleibt oder endet.
  */
-export function mergeCommunities(parts: readonly Pick<StoredCommunity, 'doc' | 'state'>[], top: { key: string; name: string; kind: Unit['kind'] }): Pick<StoredCommunity, 'doc' | 'state'> {
-  const state: { units: Record<string, string>; councils: Record<string, string>; roles: Record<string, string>; links: Record<string, LinkMark>; joins: string[]; holds: string[] } =
-    { units: {}, councils: {}, roles: {}, links: {}, joins: [], holds: [] };
+export function mergeCommunities(parts: readonly Pick<StoredCommunity, 'doc' | 'state'>[], top: { key: string; name: string; kind: Unit['kind'] }, same: readonly MergeChoice[] = []): Pick<StoredCommunity, 'doc' | 'state'> {
+  const state: { units: Record<string, string>; councils: Record<string, string>; roles: Record<string, string>; links: Record<string, LinkMark>; joins: string[]; holds: string[]; others: Record<string, readonly LinkMark[]> } =
+    { units: {}, councils: {}, roles: {}, links: {}, joins: [], holds: [], others: {} };
   const units: Unit[] = [];
   const positions: CommunityDoc['positions'][number][] = [];
   const fields: CommunityDoc['fields'][number][] = [];
@@ -412,22 +451,29 @@ export function mergeCommunities(parts: readonly Pick<StoredCommunity, 'doc' | '
     for (const p of part.doc.positions) if (!positions.some((x) => x.key === p.key)) positions.push(p);
     for (const f of part.doc.fields) if (!fields.some((x) => x.key === f.key)) fields.push(f);
     for (const b of part.doc.blueprints) if (!blueprints.some((x) => x.key === b.key)) blueprints.push(b);
+    /* Jeder Mensch dieses Teils bleibt ein eigener Eintrag; ein schon vergebener Schlüssel bekommt das Präfix. */
+    const who = new Map<string, string>();
     for (const p of part.doc.persons) {
+      const taken = new Set([...persons.map((x) => x.key), ...who.values()]);
+      who.set(p.key, taken.has(p.key) ? freeKey(`${prefix}-${p.key}`.slice(0, 40), taken, 40) : p.key);
+    }
+    for (const p of part.doc.persons) {
+      const key = who.get(p.key)!;
       const places = p.places.map((pl) => ({ unit: rename.get(pl.unit) ?? pl.unit, position: pl.position }));
-      const same = persons.findIndex((x) => x.key === p.key);
-      if (same >= 0 && persons[same].name === p.name) persons[same] = { ...persons[same], places: [...persons[same].places, ...places] };
-      else {
-        const key = same >= 0 ? `${prefix}-${p.key}`.slice(0, 40) : p.key;
-        persons.push({ ...p, key, places });
-        const mark = part.state.links[p.key];
-        if (mark !== undefined) state.links[key] = mark;
-      }
+      persons.push({
+        ...p, key, places,
+        ...(p.pair === undefined ? {} : { pair: who.get(p.pair) ?? p.pair }),
+        ...(p.merged === undefined ? {} : { merged: { ...p.merged, into: who.get(p.merged.into) ?? p.merged.into } })
+      });
+      const mark = part.state.links[p.key];
+      if (mark !== undefined) state.links[key] = mark;
+      const more = part.state.others?.[p.key];
+      if (more !== undefined && more.length > 0) state.others[key] = more;
     }
     state.joins.push(...part.state.joins);
     state.holds.push(...part.state.holds);
   }
-  return {
-    doc: { name: top.name, positions, fields, blueprints, unit: { key: top.key, name: top.name, kind: top.kind, units }, persons },
-    state
-  };
+  let doc: CommunityDoc = { name: top.name, positions, fields, blueprints, unit: { key: top.key, name: top.name, kind: top.kind, units }, persons };
+  for (const c of same) doc = mergePersons(doc, c.into, c.from, c.link);
+  return { doc, state };
 }

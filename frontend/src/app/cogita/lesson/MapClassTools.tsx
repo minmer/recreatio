@@ -206,7 +206,7 @@ function LeadDialog({ lib, me, area, areas, target, href, onClose }: { lib: Cogi
     setFailed(null);
     try {
       const parts = ordered.filter((f) => picked.includes(f.flow)).map((f): LessonPart => ({ flow: f.flow, ...(f.start === undefined ? {} : { start: f.start }) }));
-      const id = await createLesson(lib, me, { areaId: areaOf(draft), title: draft.title.trim() || target.name, parts, showVotes, together });
+      const id = await createLesson(lib, me, { areaId: areaOf(draft), title: draft.title.trim() || target.name, parts, showVotes, together, joinMinutes: draft.joinMinutes });
       window.location.hash = href('sesje', id).replace(/^#/, '');
       onClose();
     } catch (e) {
@@ -219,7 +219,7 @@ function LeadDialog({ lib, me, area, areas, target, href, onClose }: { lib: Cogi
     <div className="cg-class-dialog" role="dialog" aria-label={t('cogitaLesson.lead.title')} data-class-lead-dialog="">
       <h3>{t('cogitaLesson.lead.title')}</h3>
       <p className="cg-muted">{t('cogitaLesson.lead.says', { name: target.name, area: where.name })}</p>
-      <SessionFields value={draft} onChange={setDraft} kinds={['lesson']} classes={areas} needClass join="fixed" own={false} titlePlaceholder={target.name} />
+      <SessionFields value={draft} onChange={setDraft} kinds={['lesson']} classes={areas} needClass join="fixed" lifetime own={false} titlePlaceholder={target.name} />
       <fieldset>
         <legend>{t('cogitaLesson.lead.trails')}</legend>
         {ordered.map((f) => (

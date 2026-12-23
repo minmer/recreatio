@@ -149,3 +149,8 @@
 .sp-pack-where { color: var(--wk-muted); }
 .sp-pack-big { display: grid; gap: var(--wk-space-1); }
 .sp-pack-big .wk-field input { width: 100%; }
+
+/* A thumb without a picture: the tile itself chooses one (author). */
+button.sp-empty { font: inherit; background: none; cursor: pointer; }
+button.sp-empty:disabled { cursor: default; }
+.sp-pic[data-size="thumb"] .sp-empty { min-height: 0; padding: 0; border-width: 1px; }

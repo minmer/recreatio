@@ -46,7 +46,7 @@ A drawing with `world.kits` is read in three moves; after the first nobody knows
 1. **Put together.** `kitRefs.ts` replaces a name `"@ref"` by the kit document of the base or page (so a card, a slide, a class
    or a contest carries its kits with it); `kits.ts` merges the scene's own words, the kits in their order and their
    `extend` into one world. The shipped kits are the JSON documents `scene/kits/*.json` — `electronics`, `heat`, `solutions`,
-   `concepts`, `board`, `network`; they use the same keys as an own kit, stand in MCP as `kit-<name>` and can be read and
+   `concepts`, `board`, `network`, `sermon` (2026-12-23); they use the same keys as an own kit, stand in MCP as `kit-<name>` and can be read and
    copied in the app (base → graphics → kits, `cogita/KitsList.tsx`).
 2. **Read.** `unitModel.ts` (domains, models, states, slots, fields, parts, scopes, time) and `model.ts`; `curves.ts` makes
    data tables and formulas into functions of the expression language.
@@ -149,6 +149,60 @@ layers and `shared` compare by it unless a layer says `"by": "form"`; `words()` 
 on the service `AiMcp.LabTexts.cs` finds the texts a document names, takes the blocks of their places out of the collections of this
 access and hands them to the script as `labTexts` (`cogita/labTexts.ts` makes verses of them with the same code). What cannot be read is
 named with its reason (`cogitaScene.textsAway`), the solution is then not judged.
+
+## Zoom levels, pictures, ways, the host (2026-12-23)
+
+Made for boards (the sermon board „Tafla", `scriptorium/sermons/board/boardScene.ts`) but generic; every key is optional and a scene
+without them draws as before. Read in `scene/sceneLook.ts`, drawn in `draw.ts`/`scene.css`, run in `LiveDrawing.tsx`.
+
+**A kind's look** (`kinds[].look`, scene kinds): `shape` `card|pill|note|ghost|quote|island|core|story`, `tone`
+`plain|accent|info|ok|warn|danger|muted`, `icon` (one sign, drawn big where a card has no words), `em` `[w, h]` (the size in
+text heights), `words` (its text size against the usual), `appear` `far|middle|near` (drawn only from that level on). For
+connections: `line` `solid|dashed|dotted`, `quiet: true` (thin, pale), `hidden: true` (kept for the layout, never drawn — a radial
+board keeps its rings through hidden `in` links). The connection's kit `icon` stands in a disc in its middle (not at `far`).
+
+**Pictures:** a kind with `"picture": { "fit": "cover"|"contain", "opacity": 0.25 }` draws an image thing; the thing gives `src`
+(as an image of a drawing: `/…`, `https://…`, `page-image:…`, `blob:` or an image data URL; anything else draws nothing), and may override `fit`/`opacity`. `"background": true`
+on such a thing makes it the faded background of the whole scene (out of the layout, under everything).
+
+**Thing keys:** `levels: { far, middle, near }` — its words at each zoom level (`""` = no words there, the icon stands instead; a
+missing `near` falls back to `middle`, any other missing level to `text`); `sub` — a small second line (hidden at `far`); `appear` — as on the
+kind, for this thing; `tone` — one of the tones above.
+
+**Zoom levels:** `world.zoom: { "middle": 1.6, "near": 3.2, "words": 0.5 }`. `words` makes all words of the scene smaller at the whole
+view (a scene made to be zoomed into). `middle`/`near` are the zoom from which that level shows, counted **as on a screen where the
+whole drawing is 330 px wide**: the app multiplies the camera zoom by the shown width / 330, so a desktop reaches the middle words
+sooner than a phone and the words are always about the same size on the screen when they change. The check
+(`scene.text.small`) measures the words of such a scene at the `near` level. The svg carries `data-level`; things whose level has not
+come yet get `is-away`.
+
+**Ways:** `world.ways: [{ "id", "name", "points": [thing ids, in order, repeats allowed], "labels": { id: "6:23" }, "says": { id: "…" },
+"faded": [ids], "half": [ids], "on": true, "zoom": 3.2 }]` — a line through the things (Catmull-Rom, under them) with numbered stations
+(over them). Two ways shown at once are compared: A solid in the accent, B dashed in the warning colour, stations at opposite
+corners. With one way shown, `faded` things (not on it, e.g. not spoken) fade and `half` ones are half strong. A way **played** is a
+sequence of steps — one per station, the camera on it at the way's `zoom` (same 330 px rule), the step's words its `says`, else its
+label; the stations become buttons. Unknown ids are `scene.step.unknown` at `world.ways[i].points`.
+
+`world.roam: true` lets the reader zoom and pan a locked scene (pinch, Ctrl+wheel, double tap, drag on the empty) like a bench.
+
+**The host of a `LiveDrawing`** (all optional): `roam` (as `world.roam`), `ways` (ids shown; `null` = those with `on`), `play`
+(a way played as the steps, `null` = the scene's own steps), `step` + `onStep(i)` (the step from outside — controlled when `step` is
+given), `onThing(id | null)` (a tap on a thing / on the empty), `onPin(id, {x, y})` (a thing dragged or moved by arrows in an
+unlocked scene with `allow.drag` — the host stores the place as the thing's `x`/`y`, which pins it), `onStation(way, index)`,
+`tones` (`{ thingId: "hi"|"dim"|"half"|"ghost"|"note"|"chosen"|… }` → class `is-tone-<word>` on the thing), `bare` (no step panel).
+
+**The kit `sermon`:** kinds `core` (the centre, `data.role: "centre"`), `group` (an island), `thought`, `quote`, `example`, `question`,
+`application`, `unsaid`, `note` (from `middle` on), `block`, `picture`; links `returns`, `leads`, `contrasts`, `answers`,
+`illustrates` and the hidden `in` (membership). Space `radial`. Calm in light and dark mode.
+
+**A scene by reference:** wherever a drawing is read on a page module `animation`, a slide graphic or a Cogita slide, the value
+`{ "scene": { "sermon": "@key" } }` (or `"structure": "@key"`) draws the board of that sermon / structure from the Scriptorium
+instead of an own drawing — the same board as in the app, built from the sermon when it is shown. Keys: `library` (the Scriptorium's
+area id; default the page's library), `ways` (up to two way ids to show: `plan`, `d1`, `d2` … the deliveries in order of time,
+`article`, `own_<id>`), `play` (a way played as steps), `notes` (`"none"` default, `"open"`, `"all"`). Read in
+`scriptorium/sermons/board/sceneRef.ts`; a reader whose library cannot be opened sees a short message instead, a missing key „missing"; the Scriptorium's own views may give the
+open library through the `SceneRefLook` context instead. Ids of board things:
+`core`, `grp_<group>`, the point id (sanitised), `note:<id>`; `BoardScene.thingOf`/`pointOf` map both ways.
 
 ## Example (a lamp circuit, page module "animation" or a slide graphic)
 

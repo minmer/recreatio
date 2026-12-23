@@ -21,7 +21,7 @@ import { kitDiff, type KitChange } from '../scene/kitDiff';
 import { kitLookup } from '../scene/kitRefs';
 import { BENCH_KINDS, canon, kitNeeds, kitParts, readBenchKits, type BenchLayer, type KitSource, type ReadKits } from './benchKits';
 import type { StepName } from './benchTypes';
-import { fallbackOriginals, original } from './originals';
+import { fallbackOriginals, original, versionText } from './originals';
 
 type Raw = Record<string, unknown>;
 /** A kit document of the world: its id (a doc of kind `kit`) and its data. */
@@ -63,7 +63,7 @@ export function takeOriginals(wanted: readonly Raw[], world: readonly Raw[]): Ta
     if (doc === null) { unknown.push(name); return; }
     for (const need of kitNeeds(doc)) add(need, '', [...stack, n]);
     const copy = JSON.parse(JSON.stringify(doc)) as Raw;
-    take.push({ ...copy, ref: as === '' ? text(doc.ref) || n : as, basedOn: { kit: n, version: text(doc.version) } });
+    take.push({ ...copy, ref: as === '' ? text(doc.ref) || n : as, basedOn: { kit: n, version: versionText(doc.version) } });
     have.add(into);
     copied.add(n);
   };
@@ -134,8 +134,8 @@ export function newerOriginals(docs: readonly WorldKitDoc[]): NewerOriginal[] {
     const name = canon(based.kit);
     const app = name === '' ? null : original(name);
     if (app === null) continue;
-    const was = text(based.version);
-    const now = text(app.version);
+    const was = versionText(based.version);
+    const now = versionText(app.version);
     if (was === now) continue;
     out.push({ kit: refOf(d.data) || name, original: name, was, now, changes: kitDiff(d.data, app) });
   }

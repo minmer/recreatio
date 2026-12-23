@@ -33,6 +33,8 @@ interface NewLesson {
   readonly plan?: unknown;
   /** 2026-12-21 — Uhr und Weitergehen (`together.ts`). */
   readonly together?: Together;
+  /** 2026-12-23 (§14.6) — wie lange Link und Code der Stunde leben (15–240 Minuten); fehlt: 2 h. */
+  readonly joinMinutes?: number;
 }
 
 const configOf = (input: NewLesson) => ({
@@ -43,7 +45,7 @@ const configOf = (input: NewLesson) => ({
 
 /** Eine Stunde anlegen — gibt ihre Kennung zurück (der Leiter öffnet sie gleich). */
 export async function createLesson(lib: CogitaLibrary, me: Me, input: NewLesson): Promise<string> {
-  const session = await createSessionFrom(lib, me, { areaId: input.areaId, kind: 'lesson', title: input.title, joinLink: true, joinCode: true }, configOf(input),
+  const session = await createSessionFrom(lib, me, { areaId: input.areaId, kind: 'lesson', title: input.title, joinLink: true, joinCode: true, joinMinutes: input.joinMinutes }, configOf(input),
     { flow: input.parts.find(isFlowPart)?.flow ?? null, library: lib.libraryId, lesson: true });
   return session.sessionId;
 }

@@ -51,6 +51,7 @@ import { useLens } from './lens';
 import { deliveriesOf } from './sermon';
 import { SERMON_TAB, sermonPath } from './sermons/modes';
 import { SeriesList } from './sermons/home/SeriesNote';
+import { PackagePanel } from './sermons/pictures/PackagePanel';
 import { SermonsView } from './sermons/SermonsView';
 import { sermonsIn, structuresOf } from './sermons/sermonModel';
 import { WritingEditor } from './WritingEditor';
@@ -457,6 +458,8 @@ function ScriptoriumJson({ me, store, library }: { me: Me; store: LibraryStore; 
           return runScriptoriumImport(store, planned as ScriptoriumImportPlan, stage);
         }}
       />
+      {/* 2026-12-23 — a package (ZIP: the JSON with its recordings, transcripts and pictures), same plan as above. */}
+      <PackagePanel store={store} plan={format.plan} writes={library.writes} />
     </>
   );
 }

@@ -31,10 +31,12 @@ import { readGame, startGame } from './game';
 import { GameHost, GamePlay } from './GamePanel';
 import { intakeOf, type Learner } from './learn';
 import {
-  carriedSecret, deleteSession, deliverSessionKeys, JOIN_SECRET_KIND, joinLink, joinSecretFor, loadSessions, openTitle, postEvents, secretToCarry,
+  deleteSession, deliverSessionKeys, JOIN_SECRET_KIND, joinLink, loadSessions, openTitle, postEvents, secretOf, secretToCarry,
   sealForIntake, sealForSession, sessionKeyOf, SESSION_KIND_LABEL, setSessionState, stripCard,
   type Credentials, type SessionEvent, type SessionRow
 } from './live';
+import { hostRowOf, linkRound, linkSecretFor, type LinkRow } from './sessionLink';
+import { SessionLinkPanel, useLinkLives } from './SessionLinkPanel';
 import { bodies, lastOf, plains, useEvents, type Opened } from './sessionEvents';
 import { deckCards, deckKeysOf, DECK_KIND, hostTab, LEAD_KIND, leadOf, leadsHere } from './hostSync';
 import { isPlanSession } from './lesson/lessonApi';
@@ -179,6 +181,8 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
   const t = useT();
   const { lib, me, href } = useCtx();
   const [keys, setKeys] = useState<ReadonlyMap<number, Uint8Array>>(new Map());
+  /* 2026-12-23 (§14.6) — die Schlüssel des Bereichs: aus dem der Epoche der Sitzung kommt das Geheimnis jedes neuen Links (`sessionLink.ts`). */
+  const [areaKeys, setAreaKeys] = useState<ReadonlyMap<number, Uint8Array>>(new Map());
   const [intakeKey, setIntakeKey] = useState<Uint8Array | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const { busy, failed, run } = useBusy();
@@ -192,6 +196,7 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
       const area = await myEpochKeys(me.ring, session.areaId);
       const out = new Map<number, Uint8Array>();
       for (const [epoch, key] of area) out.set(epoch, await sessionKeyOf(key, session.sessionId, epoch));
+      setAreaKeys(area);
       setKeys(out);
       void deliverSessionKeys(session.sessionId, out, session.hostRoleId ?? '').catch(() => undefined);
       try { setIntakeKey(await openIntakeKey(await loadIntake(session.areaId), me.ring)); }
@@ -233,6 +238,15 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
     poke();
   }, [epoch, session.sessionId, poke]);
 
+  /*
+    2026-12-23 (§14.6) — DIE ZEILE, WIE DER GASTGEBER SIE SIEHT: nach „Zakończ link"/„Nowy link" (hier oder auf einem anderen Gerät)
+    die neueste — mit Runde, Code und Ende. Der Hub schickt nach einer Zustandsänderung allen eine Zeile ohne sie; die zählt nicht.
+  */
+  const [made, setMade] = useState<LinkRow | null>(null);
+  const linkRow: LinkRow = hostRowOf<LinkRow>([made, fresh, session]) ?? session;
+  const linkLives = useLinkLives(linkRow);
+  const areaKey = areaKeys.get(linkRow.epoch) ?? null;
+
   /* 2026-12-04 — das Geheimnis kommt aus dem Sitzungsschlüssel: QR und Link auch auf jedem anderen Gerät der Verwaltung. */
   const [secret, setSecret] = useState<string | null>(null);
   /* 2026-12-06 — eine ältere Sitzung: das gemerkte Geheimnis geht einmal versiegelt in den Strom, die anderen Geräte nehmen es von dort. */
@@ -242,16 +256,20 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
     if (key === undefined) return undefined;
     let alive = true;
     void (async () => {
-      const v = (await joinSecretFor(session, key)) ?? (await carriedSecret(session, carried));
+      /* 2026-12-23 — das Geheimnis der Runde (Runde 0 wie bisher), sonst das gemerkte oder weitergegebene — immer nur, wenn sein Abdruck stimmt. */
+      const v = await linkSecretFor(linkRow, { session: key, area: areaKey }, [secretOf(session.sessionId), carried]);
       if (alive) setSecret(v);
-      if (!ready || carried !== undefined || gaveSecret.current || screen) return;
+      /* Weitergegeben wird nur das zufällige Geheimnis einer älteren Sitzung (Runde 0) — nie das einer neuen Runde. */
+      if (!ready || carried !== undefined || gaveSecret.current || screen || linkRound(linkRow) > 0) return;
       const give = await secretToCarry(session, key);
       if (give !== null && alive) { gaveSecret.current = true; await post(JOIN_SECRET_KIND, { secret: give }); }
     })().catch(() => undefined);
     return () => { alive = false; };
-  }, [session, key, carried, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [session, key, areaKey, linkRow.joinHash, linkRow.joinRound, carried, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const page = session.pagePath ?? lib.settings().joinPage ?? null;
-  const link = secret !== null && key !== undefined && page !== null ? joinLink(page, session.sessionId, secret, key, epoch) : null;
+  /* Nach dem Ende des Links zeigt die Seite weder QR noch Code — sie würden niemanden mehr hineinlassen. */
+  const link = linkLives && secret !== null && key !== undefined && page !== null ? joinLink(page, session.sessionId, secret, key, epoch) : null;
+  const shownCode = linkLives ? linkRow.joinCode : null;
 
   const head = (
     <div className="cg-row-between">
@@ -273,21 +291,23 @@ function SessionHost({ session, klass, title, screen, onBack }: { session: Sessi
     /* 2026-11-22 (Homer) — die Leinwand („…/ekran") füllt den ganzen Bildschirm: ohne Leiste, Kopf und Reiter des Arbeitsbereichs. */
     <div className={screen ? 'cg-live cg-projector' : 'cg-live'} data-projector={screen ? '' : undefined}>
       {!screen && head}
-      {!screen && (session.joinCode !== null || link !== null) && (
+      {!screen && (shownCode !== null || link !== null) && (
         <div className="cg-row">
-          {session.joinCode !== null && <div className="cg-card"><span className="cg-muted">{t('cogitaViewsStats.sess.codeLabel')}</span><span className="cg-live-code">{session.joinCode}</span></div>}
+          {shownCode !== null && <div className="cg-card"><span className="cg-muted">{t('cogitaViewsStats.sess.codeLabel')}</span><span className="cg-live-code">{shownCode}</span></div>}
           {link !== null && <div className="cg-card"><span className="cg-muted">{t('cogitaViewsStats.sess.keyLink')}</span><div className="cg-qr"><QrCode value={link} size={150} /></div><button type="button" className="wk-link-btn" onClick={() => void navigator.clipboard?.writeText(link)}>{t('cogitaViewsStats.sess.copyLink')}</button></div>}
-          {link === null && secret !== null && <p className="wk-hint">{t('cogitaViewsStats.sess.joinPageHint')}</p>}
+          {link === null && secret !== null && linkLives && <p className="wk-hint">{t('cogitaViewsStats.sess.joinPageHint')}</p>}
         </div>
       )}
-      {!screen && session.state !== 'closed' && session.state !== 'finished' && <PlanInCalendar session={session} title={title} link={link} />}
+      {/* 2026-12-23 (§14.6) — bis wann Link und Code gelten, „Zakończ link", „Nowy link". */}
+      {!screen && <SessionLinkPanel row={linkRow} keys={key === undefined ? null : { session: key, area: areaKey }} onRow={setMade} />}
+      {!screen && session.state !== 'closed' && session.state !== 'finished' && <PlanInCalendar session={linkRow} title={title} link={link} />}
       {problem !== null && !screen && <p className="wk-warn">{problem}</p>}
       {failed !== null && <p className="wk-error">{failed}</p>}
       {klass !== null && !screen && <ClassRoster klass={klass} live={session.kind === 'live'} facts={sessionRosterFacts(session.kind, opened, pulse)} />}
       {config === null ? <Loading label={t('cogitaViewsStats.sess.loading')} />
         : session.kind === 'live' ? <LiveHost session={session} config={config} opened={opened} raw={raw} ready={ready} post={post} claimLead={claimLead} screen={screen} />
         : followCfg !== null ? <FollowScreen session={fresh ?? session} opened={opened} slots={plains<Slot>(raw, 'slot')} sent={NO_SENT} onVote={null} projector={screen} />
-        : unit !== null ? (screen ? <UnitScreen session={fresh ?? session} config={unit} opened={opened} link={link} code={session.joinCode} /> : <UnitHost session={fresh ?? session} config={unit} opened={opened} send={send} ready={ready} />)
+        : unit !== null ? (screen ? <UnitScreen session={fresh ?? session} config={unit} opened={opened} link={link} code={shownCode} /> : <UnitHost session={fresh ?? session} config={unit} opened={opened} send={send} ready={ready} />)
         : session.kind === 'lesson' ? (screen ? <LessonScreen opened={opened} title={title} /> : <LessonHost session={session} opened={opened} send={send} ready={ready} leading={leadsHere(raw, hostTab(), screen)} onLead={claimLead} />)
         : session.kind === 'task' ? <TaskHost session={session} config={config} />
         : session.kind === 'game' ? <GameHostPanel session={session} config={config} raw={raw} />

@@ -271,6 +271,27 @@
     "pick": "Klicke auf eine Rolle, um zu sehen, was du mit ihr tun kannst.",
     "jsonTitle": "Rollen — Import und Export (JSON)"
   },
+  "act": {
+    "notLeader": "Das kann nur, wer diese Rolle leitet.",
+    "noAccount": "Melde dich mit deinem Konto an, um Rollen zu ändern.",
+    "memberOnly": "Du gehörst zu dieser Rolle, leitest sie aber nicht — umbenennen, weitergeben oder jemanden herausnehmen kann nur, wer sie leitet."
+  },
+  "allHolders": {
+    "title": "Alle, die diese Rolle halten — auch über Links anderer",
+    "lede": "Auch die Links, die jemand anderes aus dieser Rolle gemacht hat, und wer über sie hereinkam. Einen herauszunehmen ist deine eigene, unterschriebene Handlung.",
+    "none": "Sonst hält niemand diese Rolle.",
+    "link": "Link „{label}“ vom {date}",
+    "noLabel": "ohne Namen",
+    "since": "seit {date}",
+    "leads": "leitet sie",
+    "joined": {
+      "one": "{count} Person beigetreten",
+      "other": "{count} Personen beigetreten"
+    },
+    "byOther": "von jemand anderem angelegt",
+    "taking": "Wird herausgenommen…",
+    "takeLink": "Link aus dieser Rolle nehmen"
+  },
   "panel": {
     "closed": "Diese Rolle hast du nicht offen — du siehst, dass es sie gibt, aber nicht ihren Namen und nicht ihr Inneres.",
     "renaming": "Wird umbenannt…",

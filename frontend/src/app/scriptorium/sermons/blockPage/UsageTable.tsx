@@ -8,7 +8,7 @@
 import { fmtDate, useT, type Lang } from '../../../core/i18n';
 import type { Lookup, LibEntry } from '../../../library/libraryKinds';
 import { str } from '../../../library/libraryKinds';
-import { COVERAGE_SIGN, pointLine, timeText } from '../../sermon';
+import { COVERAGE_SIGN, pointLine } from '../../sermon';
 import { audienceLabel } from '../sermonModel';
 import type { BlockColumn, BlockUsage, BlockUse, DeliveryRow, UsageCell } from '../blockUsage';
 import { usePlayerNow } from '../playerBus';

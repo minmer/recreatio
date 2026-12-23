@@ -19,11 +19,13 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 
 import { useT } from '../../../core/i18n';
+import type { KitFunction, Val } from '../expr';
 import type {
-  Address, Ask, BenchGroup, BenchGroupsApi, BenchKitSet, BenchObject, BenchStateV2, BenchSteps, BenchView, Step, ToolContext, ToolOutcome, ToolSpec
+  Address, Ask, BenchGroup, BenchGroupsApi, BenchKitSet, BenchMember, BenchObject, BenchStateV2, BenchSteps, BenchView, Step, ToolContext, ToolOutcome, ToolSpec
 } from './benchTypes';
 import { EMPTY_HAND, escapeLevel, handMemory, handReducer, readHandMemory, sameHeld, withMemory, type HandAction, type HandState, type Held, type Pending } from './hand';
 import { askViews, runTool, toolUsable, type AskView } from './toolRun';
+import type { BenchLink, VerdictWorld } from './verdict';
 import { eachTool, EACH_NAME, furthestOf, takesOf, type EachKind, type TrayEntry } from './ui/trayModel';
 
 /** Runs a tool (package KITS, `toolRun.ts`): the condition, then the steps. */
@@ -109,6 +111,13 @@ export interface PropsView {
   readonly count: number;
 }
 
+/** The tool on the objects: what it is, what it is bound to (`each`: the group, the link kind, the stock item), its group. */
+export interface HandOn {
+  readonly tool: ToolSpec;
+  readonly choices: Readonly<Record<string, string>> | null;
+  readonly group: BenchGroup | null;
+}
+
 interface UndoEntry {
   readonly before: ReadonlyMap<string, string>;
   readonly after: ReadonlyMap<string, string>;
@@ -131,6 +140,8 @@ export interface BenchController {
   readonly hand: HandState;
   /** The tool in the hand as the frame draws it: its label, letter and colour (a group's), its category. */
   readonly held: { readonly held: Held; readonly tool: ToolSpec; readonly label: string; readonly letter: string; readonly color: string | null; readonly group: BenchGroup | null } | null;
+  /** The tool the objects draw as the hand: the one held, or the one asking for a place or a second thing (WB-FRAME-19). */
+  readonly handOn: HandOn | null;
   readonly selection: readonly Address[];
   readonly panel: BenchPanel | null;
   readonly message: { readonly text: string; readonly n: number } | null;
@@ -205,6 +216,40 @@ export function proposeColor(colors: readonly string[], used: readonly string[])
   return free ?? colors[used.length % Math.max(1, colors.length)] ?? 'currentColor';
 }
 
+/* -- the bench as a verdict reads it (WB-FRAME-24) ---------------------------------------------------------------------------------- */
+
+const readAll = <T>(objects: Iterable<BenchObject>, read: (x: BenchObject) => readonly T[]): T[] =>
+  [...objects].flatMap((x) => { try { return [...read(x)]; } catch { return []; } });
+
+/** The bench part of an answer (`readBenchGiven` of `sceneTask.ts`): the registry, every object's members, the links. The host adds
+ *  the calculator's strip (`strip`). */
+export function benchGiven(bench: Pick<BenchController, 'objects' | 'groups'>): { readonly groups: readonly BenchGroup[]; readonly members: readonly BenchMember[]; readonly links: readonly BenchLink[] } {
+  const all = [...bench.objects.values()];
+  return { groups: bench.groups, members: readAll(all, (x) => x.members()), links: readAll(all, (x) => x.links?.() ?? []) };
+}
+
+/**
+ * THE BENCH AS A VERDICT READS IT (`verdict.ts` `VerdictWorld`): the registry, every object's members and links, the names and functions
+ * of all objects merged (the first object's name wins), and the objects' snapshots as what else belongs to the state (its sign). The
+ * host adds what belongs to the task: `calc`/`recalc` (the calculator's strip), `measured` (`measuredBy`, made when the task's lines
+ * were set) and `ownRuns` (objects that judge their own run, after `setGoals(ownGoalsOf(lines))` and `settled()`).
+ */
+export function benchWorld(bench: Pick<BenchController, 'objects' | 'groups'>): Pick<VerdictWorld, 'groups' | 'members' | 'links' | 'names' | 'functions' | 'extra'> {
+  const all = [...bench.objects.values()];
+  const given = benchGiven(bench);
+  const names: Record<string, Val> = {};
+  const functions = new Map<string, KitFunction>();
+  for (const x of all) {
+    let env: ReturnType<BenchObject['env']> | null = null;
+    try { env = x.env({ groups: bench.groups, members: given.members }); } catch { env = null; }
+    if (env === null) continue;
+    for (const [k, v] of Object.entries(env.names)) if (!(k in names)) names[k] = v as Val;
+    for (const [k, fn] of env.functions) if (!functions.has(k)) functions.set(k, fn as KitFunction);
+  }
+  const extra = JSON.stringify(all.map((x) => { try { return [x.id, x.snapshot() ?? null]; } catch { return [x.id, null]; } }));
+  return { ...given, names, functions, extra };
+}
+
 export function useBench(o: UseBenchOptions): BenchController {
   const t = useT();
   const [, bump] = useReducer((x: number) => x + 1, 0);
@@ -214,6 +259,18 @@ export function useBench(o: UseBenchOptions): BenchController {
   const objects = useMemo(() => new Map(o.objects.map((x) => [x.id, x] as const)), [o.objects]);
   const objectsRef = useRef(objects);
   objectsRef.current = objects;
+  /* the kits' tools, and those an object reads from its own data (a scene's values and actions) that the kits do not name (WB-FRAME-16) */
+  const kits = useMemo<BenchKitSet>(() => {
+    const extra = new Map<string, ToolSpec>();
+    for (const x of o.objects) {
+      let list: readonly ToolSpec[] = [];
+      try { list = x.tools?.() ?? []; } catch { list = []; }
+      for (const tool of list) if (!o.kits.tools.has(tool.id) && !extra.has(tool.id)) extra.set(tool.id, tool);
+    }
+    return extra.size === 0 ? o.kits : { ...o.kits, tools: new Map([...o.kits.tools, ...extra]) };
+  }, [o.kits, o.objects]);
+  const kitsRef = useRef(kits);
+  kitsRef.current = kits;
 
   /* -- the state (refs: handlers read it at once; `bump` draws it) -- */
   const restore = o.restore ?? null;
@@ -320,7 +377,7 @@ export function useBench(o: UseBenchOptions): BenchController {
   const groupsApi = useMemo<BenchGroupsApi>(() => ({
     list: () => registry.current,
     add: (kind, name) => {
-      const d = opts.current.kits.defaults;
+      const d = kitsRef.current.defaults;
       if (registry.current.length >= d.groupsMax) throw new Error(t('bench.why.groupsFull', { max: d.groupsMax }));
       const used = new Set(registry.current.map((g) => g.letter));
       let n = registry.current.length + 1;
@@ -332,9 +389,10 @@ export function useBench(o: UseBenchOptions): BenchController {
     rename: (id, name) => { registry.current = registry.current.map((g) => (g.id === id && name.trim() !== '' ? { ...g, name: name.trim().slice(0, 60) } : g)); },
     recolor: (id, color, letter) => { registry.current = registry.current.map((g) => (g.id === id ? { ...g, color, ...(letter === undefined || letter.trim() === '' ? {} : { letter: letter.trim().slice(0, 2).toLocaleUpperCase() }) } : g)); },
     remove: (id) => {
-      /* its marks go with it, in every object that can remove (one entry of undo with the registry) */
+      /* its marks go with it, in every object that can remove (one entry of undo with the registry) — each address says the group, so
+       *  that only the mark goes, never the thing it is on (a part of a scene, a line of a program: WB-FRAME-23) */
       for (const x of objectsRef.current.values()) {
-        const mine = x.members().filter((m) => m.group === id).map((m) => m.at);
+        const mine = x.members().filter((m) => m.group === id).map((m): Address => ({ object: m.at.object, at: { ...m.at.at, group: id } }));
         if (mine.length > 0 && x.steps.has('remove')) x.perform({ remove: 'a' }, { a: mine });
       }
       registry.current = registry.current.filter((g) => g.id !== id);
@@ -381,7 +439,8 @@ export function useBench(o: UseBenchOptions): BenchController {
   }, [save]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* -- the view -- */
-  const zoomLevel = (id: string): 0 | 1 | 2 => zoomOf.current[id] ?? ZOOM_START;
+  /* the level an object opens at is its own (a circuit: everything; a text: reading), until the learner changes it (WB-FRAME-18) */
+  const zoomLevel = (id: string): 0 | 1 | 2 => zoomOf.current[id] ?? objectsRef.current.get(id)?.zoomStart ?? ZOOM_START;
   const viewOf = useCallback((id: string): BenchView => {
     const members = [...objectsRef.current.values()].flatMap((x) => x.members());
     return { groups: registry.current, members, only: only.current, found: found.current.filter((a) => a.object === id), zoom: zoomLevel(id), layers: layers.current, ghost: null };
@@ -429,7 +488,7 @@ export function useBench(o: UseBenchOptions): BenchController {
   }), [lay, say]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ctxFor = (a: readonly Address[], b: readonly Address[], choices: Pending['choices']): ToolContext => ({
-    objects: objectsRef.current, a, b, choices, groups: groupsApi, view: viewOf(a[0]?.object ?? shown.current[0] ?? ''), bench: benchSteps, kits: opts.current.kits
+    objects: objectsRef.current, a, b, choices, groups: groupsApi, view: viewOf(a[0]?.object ?? shown.current[0] ?? ''), bench: benchSteps, kits: kitsRef.current
   });
 
   /* -- which tool a held name stands for (an `each` entry is a tool of the frame, bound to its value) -- */
@@ -441,13 +500,23 @@ export function useBench(o: UseBenchOptions): BenchController {
       const all = [...objectsRef.current.values()];
       if (each === 'groups') {
         const g = registry.current.find((x) => x.id === id);
-        return g === undefined ? null : eachTool('groups', g.name, 'group', takesOf(opts.current.kits, g.kind));
+        return g === undefined ? null : eachTool('groups', g.name, 'group', takesOf(kitsRef.current, g.kind));
       }
       const list = each === 'linkKinds' ? all.flatMap((x) => x.linkKinds()) : each === 'layers' ? all.flatMap((x) => x.layers()) : all.flatMap((x) => x.stock());
       const it = list.find((x) => x.id === id);
       return it === undefined ? null : eachTool(each, it.label, each === 'linkKinds' ? 'link' : each === 'layers' ? 'layers' : 'blocks', []);
     }
-    return opts.current.kits.tools.get(held.tool) ?? null;
+    return kitsRef.current.tools.get(held.tool) ?? null;
+  };
+
+  /** What an object that changed in this entry of undo made last (`lastMade`). */
+  const madeIn = (e: UndoEntry | undefined): Address | null => {
+    for (const id of e === undefined ? [] : [...e.after.keys()]) {
+      let made: Address | null = null;
+      try { made = objectsRef.current.get(id)?.lastMade?.() ?? null; } catch { made = null; }
+      if (made !== null) return made;
+    }
+    return null;
   };
 
   /* -- running a tool: (the second thing) → the choices → the steps, ONE entry of undo -- */
@@ -467,6 +536,11 @@ export function useBench(o: UseBenchOptions): BenchController {
       return false;
     }
     const changed = record(before, groupsBefore);
+    /* thing first after laying something: the thing just made is touched (its properties and options at once, WB-FRAME-17) */
+    if (changed && tool.do.some((s) => 'insert' in s)) {
+      const made = madeIn(past.current[past.current.length - 1]);
+      if (made !== null) selection.current = [made];
+    }
     if (!p.held.tool.startsWith(ASK_TOOL)) dispatch({ type: 'used', held: p.held });
     if (!tool.keep && sameHeld(hand.current.held, p.held)) dispatch({ type: 'drop' });
     remember();
@@ -524,7 +598,7 @@ export function useBench(o: UseBenchOptions): BenchController {
 
   const usableEntry = useCallback((entry: TrayEntry): { ok: boolean; why: string } => {
     if (entry.kind === 'each' && entry.left !== null && entry.left <= 0) return { ok: false, why: t('bench.why.noneLeft') };
-    if (entry.kind === 'new') return registry.current.length >= opts.current.kits.defaults.groupsMax ? { ok: false, why: t('bench.why.groupsFull', { max: opts.current.kits.defaults.groupsMax }) } : { ok: true, why: '' };
+    if (entry.kind === 'new') return registry.current.length >= kitsRef.current.defaults.groupsMax ? { ok: false, why: t('bench.why.groupsFull', { max: kitsRef.current.defaults.groupsMax }) } : { ok: true, why: '' };
     if (entry.kind !== 'tool') return { ok: true, why: '' };
     /* a tool that runs on the bench itself is asked now; a tool for the hand when it is applied */
     if (entry.tool.on.length > 0 || entry.tool.with !== null) return { ok: true, why: '' };
@@ -651,7 +725,7 @@ export function useBench(o: UseBenchOptions): BenchController {
   }, [dispatch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const runOption = useCallback((name: string) => {
-    const tool = opts.current.kits.tools.get(name);
+    const tool = kitsRef.current.tools.get(name);
     if (tool === undefined) { say(t('bench.why.gone')); return; }
     start({ tool: name, category: '', bound: null }, selection.current);
   }, [say, t]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -742,6 +816,16 @@ export function useBench(o: UseBenchOptions): BenchController {
     try { askView = askViews(pTool, ctxFor(p.a, p.b, p.choices))[p.ask] ?? null; } catch { askView = null; }
   }
   const asking = p !== null && p.wait === 'ask' && pTool !== null && pTool.ask[p.ask] !== undefined ? { tool: pTool, ask: pTool.ask[p.ask]!, index: p.ask, of: pTool.ask.length, view: askView } : null;
+  /* the tool as the hand on the objects: the one held — or, while a place or the second thing is asked, the one asking, with the
+   *  choices made so far (the stock item, the link kind), so that the object lights where THAT may go (WB-FRAME-19) */
+  const onObject = p !== null && pTool !== null && (p.wait === 'second' || pTool.ask[p.ask]?.place === true);
+  let handOn: HandOn | null = null;
+  if (onObject && p !== null && pTool !== null) {
+    const choices: Record<string, string> = {};
+    for (const [k, v] of Object.entries(p.choices)) if (typeof v === 'string') choices[k] = v; else if (typeof v === 'number') choices[k] = String(v);
+    const gid = choices[EACH_NAME.groups];
+    handOn = { tool: pTool, choices, group: gid === undefined ? null : registry.current.find((g) => g.id === gid) ?? null };
+  } else if (h !== null && heldTool !== null) handOn = { tool: heldTool, choices: h.bound, group: heldGroup };
 
   const props = useCallback((): PropsView | null => {
     const sel = selection.current;
@@ -755,7 +839,7 @@ export function useBench(o: UseBenchOptions): BenchController {
     const lists = sel.map((a) => { try { return objectsRef.current.get(a.object)?.options(a) ?? []; } catch { return []; } });
     const common = (lists[0] ?? []).filter((n) => lists.every((l) => l.includes(n)));
     const options = common.flatMap((name) => {
-      const tool = opts.current.kits.tools.get(name);
+      const tool = kitsRef.current.tools.get(name);
       if (tool === undefined) return [];
       let can = { ok: true, why: '' };
       try { can = runner.usable(tool, ctxFor(sel, [], {})); } catch { /* asked when used */ }
@@ -769,10 +853,11 @@ export function useBench(o: UseBenchOptions): BenchController {
 
   const tasks = o.tasks ?? { order: [], current: null, done: [] };
   return {
-    objects, shown: shown.current, split: split.current, kits: o.kits, groups: registry.current, groupsApi, hand: hand.current,
+    objects, shown: shown.current, split: split.current, kits, groups: registry.current, groupsApi, hand: hand.current,
     held: h === null || heldTool === null ? null : {
       held: h, tool: heldTool, label: heldGroup?.name ?? heldTool.label, letter: heldGroup?.letter ?? (heldTool.label.trim()[0] ?? '?').toLocaleUpperCase(), color: heldGroup?.color ?? null, group: heldGroup
     },
+    handOn,
     selection: selection.current, panel: panel.current, message: message.current, canUndo: past.current.length > 0, canRedo: future.current.length > 0,
     running: new Set([...objects.values()].filter((x) => x.runs && isRunning(x)).map((x) => x.id)), furthest: furthestOf(tasks.order, tasks.current, [...tasks.done, ...done.current]), tasks, shelf: o.shelf ?? [], done: done.current,
     viewOf, only: only.current, found: found.current, foundAt: foundAt.current, layers: layers.current, asking, waitingSecond: p !== null && p.wait === 'second',

@@ -23,7 +23,6 @@
   },
   "room": {
     "adapted": "adaptacja",
-    "adaptedFrom": "na podstawie:",
     "readThrough": "Czytaj „{strand}” w całości — {series}",
     "strands": "Czytaj w całości:",
     "filter": {

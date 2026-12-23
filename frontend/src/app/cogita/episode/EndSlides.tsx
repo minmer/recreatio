@@ -52,7 +52,7 @@ export function EndSlides({ lib, slides }: { readonly lib: CogitaLibrary; readon
         return (
           <article key={s.id} className="cg-card cg-ep-slide" data-ep-end-slide={s.id} {...(s.place === undefined ? {} : { 'data-ep-slide-place': s.place })}>
             <h3>{name}</h3>
-            {s.image !== undefined && <MediaImage media={s.image.media} alt={s.image.alt} />}
+            {s.image !== undefined && <MediaImage media={s.image.media} alt={s.image.alt} zoom />}
             {s.text !== undefined && <Markup text={s.text} lib={lib} />}
             <EntityView entity={publicEntity(lib, e)} />
             {s.clip !== undefined && <Fragment clip={s.clip} title={name} />}

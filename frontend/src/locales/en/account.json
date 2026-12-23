@@ -115,6 +115,12 @@
     "whoGot": "Who got it",
     "nobody": "Nobody.",
     "withdrawing": "Withdrawing…",
+    "noAreaKey": "You do not hold this area’s key — the field was not shared there.",
+    "underPublic": "readable by anyone: this area’s key is public — withdraw it",
+    "publicWarn": {
+      "one": "{count} copy readable by anyone",
+      "other": "{count} copies readable by anyone"
+    },
     "withdraw": "Withdraw",
     "shareTo": "Share with an area",
     "sharing": "Sharing…",

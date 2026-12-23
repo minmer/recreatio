@@ -2,14 +2,16 @@
  * 2026-12-22 — THE ONE DRAWER OF EVERY CHOICE (order §4.2 `ask`, §6.4; ledger T7, T8): whatever a tool asks, it is drawn here, always the
  * same way, in the place of the tray — few entries as chips, many as a list with a search, a number with its unit, its steps and its
  * series (`E12`), a text field, a place to tap, yes/no. One tap finishes it; there is never a dialog. The author only says what is up
- * for choice.
+ * for choice. A number has the calculator beside it (package CALC, `useCalcField`): its result goes into the field, and Enter in its
+ * answer slot sets the value.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { useCalcField } from '../../../../cogita/calc/calcHost';
 import { fmtDecimal, useT, type Lang } from '../../../../core/i18n';
 import { Icon } from '../../../../ui/icons';
-import type { Ask, BenchGroup } from '../benchTypes';
+import type { Ask, BenchGroup, ToolSpec } from '../benchTypes';
 import type { AskView } from '../toolRun';
 import type { BenchController } from '../useBench';
 import { Swatch } from './bits';
@@ -76,15 +78,15 @@ export function AskRow({ bench }: { readonly bench: BenchController }) {
         {a.of > 1 && <span className="bn-ask-n">{t('bench.ask.step', { n: a.index + 1, count: a.of })}</span>}
         <button type="button" className="bn-icon" onClick={() => bench.back()} aria-label={t('bench.ask.cancel')} title={t('bench.ask.cancel')} data-bn-ask-cancel=""><Icon name="x" /></button>
       </div>
-      <AskBody key={`${a.tool.id}:${a.index}`} bench={bench} ask={a.ask} view={a.view} />
+      <AskBody key={`${a.tool.id}:${a.index}`} bench={bench} tool={a.tool} ask={a.ask} view={a.view} />
     </section>
   );
 }
 
-function AskBody({ bench, ask, view }: { readonly bench: BenchController; readonly ask: Ask; readonly view: AskView | null }) {
+function AskBody({ bench, tool, ask, view }: { readonly bench: BenchController; readonly tool: ToolSpec; readonly ask: Ask; readonly view: AskView | null }) {
   const t = useT();
   if (ask.choose !== undefined) return <ChooseBody bench={bench} ask={ask} />;
-  if (ask.number === true) return <NumberBody bench={bench} ask={ask} view={view?.number ?? null} />;
+  if (ask.number === true) return <NumberBody bench={bench} tool={tool} ask={ask} view={view?.number ?? null} />;
   if (ask.text === true) return <TextBody onDone={(v) => bench.answer(v)} label={ask.label} />;
   if (ask.place === true) return <p className="bn-ask-place" role="status" data-bn-ask-place="">{t('bench.say.place')}</p>;
   if (ask.yes === true) {
@@ -131,7 +133,7 @@ function ChooseBody({ bench, ask }: { readonly bench: BenchController; readonly 
   );
 }
 
-function NumberBody({ bench, ask, view }: { readonly bench: BenchController; readonly ask: Ask; readonly view: AskView['number'] }) {
+function NumberBody({ bench, tool, ask, view }: { readonly bench: BenchController; readonly tool: ToolSpec; readonly ask: Ask; readonly view: AskView['number'] }) {
   const t = useT();
   /* the kits' view first (its limits and first value may be expressions over the touched thing), else what the ask writes */
   const unit = view?.unit ?? ask.unit ?? '';
@@ -142,27 +144,44 @@ function NumberBody({ bench, ask, view }: { readonly bench: BenchController; rea
   const first = view?.value ?? lim(ask.value) ?? min ?? 0;
   const by = view?.step ?? ask.step ?? 1;
   const [value, setValue] = useState(first);
-  const [text, setText] = useState(() => withUnit(first, unit, t.lang));
+  const [text, setTextNow] = useState(() => withUnit(first, unit, t.lang));
+  const textNow = useRef(text);
+  const put = (s: string) => {
+    textNow.current = s;
+    setTextNow(s);
+    const v = readNumber(s, unit);
+    if (v !== null) setValue(v);
+  };
+  const within = (v: number | null): v is number => v !== null && (min === null || v >= min) && (max === null || v <= max);
+  /* the calculator beside the field: what it hands over is written here; Enter in its answer slot sets the value (the field's text
+   *  carries its unit, so the calculator is given none to write after it) */
+  const calc = useCalcField({
+    key: `${tool.id}#${ask.name}`, name: ask.label === '' ? tool.label : ask.label, asks: true, lang: t.lang, text, setText: put, locked: false,
+    submit: () => { const v = readNumber(textNow.current, unit); if (within(v)) bench.answer(v); }
+  });
   const clamp = (v: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, v));
   const step = (dir: -1 | 1) => {
     const next = clamp(series !== undefined && series !== null && series.length > 0 ? stepSeries(series, value, dir) : value + dir * by);
-    setValue(next);
-    setText(withUnit(next, unit, t.lang));
+    calc.cut();
+    put(withUnit(next, unit, t.lang));
   };
   const typed = readNumber(text, unit);
-  const ok = typed !== null && (min === null || typed >= min) && (max === null || typed <= max);
+  const ok = within(typed);
   return (
+    <>
     <div className="bn-ask-row bn-ask-number">
       <button type="button" className="bn-icon" onClick={() => step(-1)} aria-label={t('bench.ask.less')} title={t('bench.ask.less')} data-bn-less=""><Icon name="minus" /></button>
-      <input className="bn-number" inputMode="decimal" value={text} onChange={(e) => { setText(e.currentTarget.value); const v = readNumber(e.currentTarget.value, unit); if (v !== null) setValue(v); }}
+      <input className="bn-number" inputMode="decimal" {...calc.input} value={text} onChange={(e) => { calc.cut(); put(e.currentTarget.value); }}
         onKeyDown={(e) => { if (e.key === 'Enter' && ok && typed !== null) bench.answer(typed); }}
         aria-label={ask.label} aria-invalid={!ok} data-bn-number="" />
       <button type="button" className="bn-icon" onClick={() => step(1)} aria-label={t('bench.ask.more')} title={t('bench.ask.more')} data-bn-more=""><Icon name="plus" /></button>
-      <button type="button" className="bn-chip is-go" disabled={!ok} onClick={() => { if (typed !== null) bench.answer(typed); }} data-bn-number-ok="">
+      <button type="button" className="bn-chip is-go" disabled={!ok} onClick={() => { if (ok && typed !== null) bench.answer(typed); }} data-bn-number-ok="">
         <Icon name="check" /><span className="bn-chip-word">{t('bench.ask.set')}</span>
       </button>
-      {!ok && <span className="bn-chip-why" role="status">{min !== null && max !== null ? t('bench.ask.between', { min: withUnit(min, unit, t.lang), max: withUnit(max, unit, t.lang) }) : t('bench.ask.aNumber')}</span>}
+      {calc.button}
     </div>
+    {!ok && <p className="bn-ask-why" role="status" data-bn-ask-why="">{min !== null && max !== null ? t('bench.ask.between', { min: withUnit(min, unit, t.lang), max: withUnit(max, unit, t.lang) }) : t('bench.ask.aNumber')}</p>}
+    </>
   );
 }
 

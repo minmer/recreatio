@@ -8,7 +8,7 @@ import { areaKeys, setMemberName } from '../chat/chat';
 import { newId } from '../core/ids';
 import type { Ring, SealedRole } from '../core/keys';
 import { t as tApp } from '../core/i18n';
-import { call, WorkspaceError, type Who } from '../core/session';
+import { WorkspaceError, type Who } from '../core/session';
 import { writeFormContent } from '../forms/formJson';
 import { createIntake, loadIntake } from '../forms/intake';
 import { moveQuestions } from '../forms/questionsArea';
@@ -18,6 +18,7 @@ import { createModule } from '../modules/module';
 import { savePage } from '../pages/page';
 import { createCommonRole } from '../roles/commonRole';
 import { loadMembers, type AreaRow } from './area';
+import { openSubpage } from './access';
 import { setPageController } from './controllers';
 import { addToPage, failure, type NewPart } from './kindBase';
 import { defaultPublishArea } from './profile';
@@ -49,7 +50,7 @@ export async function createSubpage(input: {
   readonly path: string; readonly roleId: string; readonly areaId: string | null;
   readonly title: string; readonly lead: string | null; readonly parts: readonly NewPart[];
 }): Promise<{ note: string | null }> {
-  await call('/workspace/subpage', { method: 'POST', body: JSON.stringify({ path: input.path, roleId: input.roleId }) });
+  await openSubpage(input.path, input.roleId);
   let note: string | null = null;
   if (input.areaId !== null) {
     try {

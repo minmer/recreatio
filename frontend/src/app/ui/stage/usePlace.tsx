@@ -19,7 +19,7 @@ import { createPortal } from 'react-dom';
 import { InFullFrame } from './inStage';
 import { useMotion } from '../motion';
 import type { PlaceHost, PlaceKind, PlaceResult, WorldPoint } from './placeTypes';
-import { leaveEntry, openEntry, stageBack, stageEntries, stageOwnSlot, subscribeStage, type EntryHandle, type StageSpec } from './stageStore';
+import { leaveEntry, openEntry, stageBack, stageDockSlot, stageEntries, stageOwnSlot, subscribeStage, type EntryHandle, type StageSpec } from './stageStore';
 
 type FromLike = Element | WorldPoint | null | undefined;
 
@@ -131,6 +131,16 @@ export function useStageOpen(): boolean {
 export function StageOwn({ children }: { children: ReactNode }) {
   const entries = useSyncExternalStore(subscribeStage, stageEntries, stageEntries);
   const slot = entries.length > 0 ? stageOwnSlot() : null;
+  return slot === null ? null : createPortal(children, slot);
+}
+
+/**
+ * W15 — what belongs to the learner AND NEEDS ROOM (the calculator's strip) stands below every place of the stage, always there: the
+ * places shrink above it, so it covers nothing; at most half of the height. Rendered there while a stage is open; else nothing.
+ */
+export function StageDock({ children }: { children: ReactNode }) {
+  const entries = useSyncExternalStore(subscribeStage, stageEntries, stageEntries);
+  const slot = entries.length > 0 ? stageDockSlot() : null;
   return slot === null ? null : createPortal(children, slot);
 }
 

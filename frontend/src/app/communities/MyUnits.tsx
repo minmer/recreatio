@@ -64,7 +64,8 @@ export function MyUnits() {
       for (const [areaId, info] of byArea) {
         const row = await loadSetup(null, areaId).catch(() => null);
         const view = row?.stored?.view ?? null;
-        const mine = view?.people.find((p) => p.linkRoleId !== null && linkRoles.has(p.linkRoleId));
+        /* Der eigene Link — oder ein behaltener weiterer Link derselben Person (B7). */
+        const mine = view?.people.find((p) => (p.linkRoleId !== null && linkRoles.has(p.linkRoleId)) || (p.links ?? []).some((id) => linkRoles.has(id)));
         if (mine !== undefined && name === null) name = mine.name;
         const holding = view?.positions.filter((p) => p.roleId !== null && roleIds.has(p.roleId)).map((p) => p.key) ?? [];
         let fresh = 0;

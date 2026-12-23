@@ -253,8 +253,8 @@ internal static class AreaDeletionChecks
             await using (var db = await OpenAsync())
             {
                 var p = await AreaDeletion.PreviewOfAsync(db, Mine(t.Root, t.Person), c, default);
-                check(p is { Blocked: false, NeedsLetGo: false } && p.Roles.Count == 2 && p.Counts["links"] == 1 && p.Counts["answers"] == 1,
-                    "class: deletable; the students role and the link role go, one link, the students' answers");
+                check(p is { Blocked: false, NeedsLetGo: false } && p.Roles.Count == 2 && p.Counts["links"] == 1 && p.Counts["answers"] == 0 && p.Counts["keptAnswers"] == 1,
+                    "class: deletable; the students role and the link role go, one link; the student's own answers are kept");
             }
             await using (var db = await OpenAsync())
                 check((await AreaDeletion.DeleteOfAsync(db, Mine(t.Root, t.Person), c, "Klasa", false, default)).Code == "confirm", "class: a wrong name does not delete");
@@ -273,9 +273,10 @@ internal static class AreaDeletionChecks
             check(await CountAsync("SELECT COUNT(*) FROM app.invitation WHERE id = @i;", ("@i", invitation)) == 0, "class: the join link is gone");
             check(await CountAsync("SELECT COUNT(*) FROM app.area WHERE id = @b;", ("@b", b)) == 1
                 && await CountAsync("SELECT COUNT(*) FROM app.library WHERE id = @l;", ("@l", lib)) == 1
-                && await CountAsync("SELECT COUNT(*) FROM app.learn_batch WHERE area_id = @b;", ("@b", b)) == 1
+                && await CountAsync("SELECT COUNT(*) FROM app.learn_batch WHERE area_id = @b AND holder_role_id = @t;", ("@b", b), ("@t", t.Person)) == 1
+                && await CountAsync("SELECT COUNT(*) FROM app.learn_batch WHERE area_id = @b AND holder_role_id = @a AND key_for_area IS NULL;", ("@b", b), ("@a", a.Person)) == 1
                 && await CountAsync("SELECT COUNT(*) FROM app.certificate WHERE subject_role_id = @t AND scope_id = @b AND capability = N'admin';", ("@t", t.Person), ("@b", b)) == 1,
-                "class: the base area, its base and its answers stay; the teacher still leads it");
+                "class: the base area, its base and its answers stay, the student's answer moved next to the base; the teacher still leads it");
             check(await CountAsync("SELECT COUNT(*) FROM app.role WHERE id IN (@t, @a) AND revoked_at IS NULL;", ("@t", t.Person), ("@a", a.Person)) == 2,
                 "class: persons are never touched");
 

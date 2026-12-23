@@ -6,8 +6,9 @@
  *   building    the walls with a scaffold beside them, the roof only dashed (stages 1–9)
  *   finished    the whole house: walls, a roof, a lit window and a small flag (stage 10)
  * </code>
- * Line art in the map's ink, like its other marks. Where the 3D map shows the house up close (level 2, its own region: `low3d`) it
- * stands upright and a little larger; elsewhere it lies on a small disc on the ground, like every mark there (it hides no tower).
+ * Line art in the map's ink, like its other marks. 2026-12-23 (owner: "a similar size like the towers"): as large as a tower on the
+ * screen (its full radius at the view's scale), at its own place among the towers (`rgPlace.ts`). Where the 3D map shows the house
+ * up close (level 2, its own region: `low3d`) it stands upright; elsewhere it lies on a disc of a tower's size on the ground.
  * The stage comes from `model/labStage.ts` (the logic gives only a number); this file only draws.
  */
 
@@ -16,6 +17,7 @@ import { toScr, type View } from './wmCamera';
 import type { MapPalette } from './wmDaylight';
 import { inkOn, type RegionBuilding, type ScreenBox } from './regions/rgDraw';
 import { labLookOf, type LabLook } from './model/labStage';
+import { PLACE_R } from './regions/rgPlace';
 
 const ROOF: Rgb = [168, 84, 58];
 const WINDOW: Rgb = [255, 208, 122];
@@ -74,24 +76,27 @@ export function drawLabMarks(ctx: CanvasRenderingContext2D, v: View, labs: reado
   for (const b of labs) {
     if (b.kind !== 'lab') continue;
     const [x, y] = toScr(v, b.x, b.y, 0);
-    if (x < -24 || y < -24 || x > w + 24 || y > h + 24) continue;
+    /* A tower's full radius on the screen (readable however far the view is). */
+    const tr = PLACE_R * v.s;
+    const edge = Math.max(24, 2.4 * tr);
+    if (x < -edge || y < -edge || x > w + edge || y > h + edge) continue;
     const look = labLookOf(stages?.get(b.id) ?? 0);
     if (b.low3d) {
-      /* Level 2, its own region: upright and a little larger (never higher than a tower is wide). */
-      const q = Math.max(5, Math.min(11, 12 * v.s));
+      /* Level 2, its own region: upright, as wide as a tower. */
+      const q = Math.max(5, Math.min(44, tr * 0.95));
       drawLabGlyph(ctx, x, y - q * 0.8, q, look, pal, b.dim);
       out.push({ id: b.id, box: [x - q * 1.3 - 2, y - q * 2.3 - 2, x + q * 1.35 + 2, y + 3], pick: b.pick });
       continue;
     }
-    /* Elsewhere a flat mark on the ground: a disc with the small glyph. */
-    const R = 8.5;
+    /* Elsewhere a flat mark on the ground: a disc of a tower's size with the glyph. */
+    const R = Math.max(6.5, Math.min(36, tr));
     ctx.save();
     ctx.setLineDash([]); ctx.lineWidth = 1.4;
     ctx.strokeStyle = rgbCss(b.dim ? mix(pal.land, inkOn(pal), 0.45) : inkOn(pal));
     ctx.fillStyle = rgbCss(b.dim ? mix(pal.land, pal.surface, 0.4) : pal.surface);
     ctx.beginPath(); ctx.ellipse(x, y, R + 1.5, (R + 1.5) * Math.max(0.55, v.fore), 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.restore();
-    drawLabGlyph(ctx, x, y + 0.6, 4.6, look, pal, b.dim);
+    drawLabGlyph(ctx, x, y + R * 0.07, R * 0.54, look, pal, b.dim);
     out.push({ id: b.id, box: [x - R - 3, y - R - 3, x + R + 3, y + R + 3], pick: b.pick });
   }
   return out;

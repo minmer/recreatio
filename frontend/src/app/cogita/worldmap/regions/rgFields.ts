@@ -19,6 +19,10 @@
  *   height     elevation = ½ · longest prerequisite chain below / the longest + ½ · transitive prerequisites / the most: the same
  *              for every learner; a field is never lower than any of its prerequisites (cycles are cut where found). A region's
  *              elevation is the mean of its fields
+ *   labs       2026-12-23 (owner: "the height the same thing") — every laboratory has its own field after the towers' (`firstLab`): a seat
+ *              of weight 0 in the same power diagram, its height from its needed towers exactly as a tower's with the same
+ *              prerequisites (chain = 1 + the longest of theirs, below = all of theirs). The scales stay the towers' (`belowMax`, the
+ *              elevation's maxima, the spacing, the mean weight): a laboratory never raises or lowers a tower's field
  * </code>
  */
 
@@ -67,8 +71,12 @@ export interface IslandFields {
   readonly below: readonly number[];
   /** Per field: the fields it needs directly (cycles cut). */
   readonly needs: readonly (readonly number[])[];
-  /** Per region (every level): the mean elevation of its fields. */
+  /** Per region (every level): the mean elevation of its fields (towers only). */
   readonly regionElevation: ReadonlyMap<string, number>;
+  /** 2026-12-23 — the fields from this index on are laboratories' (`towers` then names a laboratory); absent: none. */
+  readonly firstLab?: number;
+  /** 2026-12-23 — the most transitive prerequisites of any tower: the staircase's scale (a laboratory never changes it). */
+  readonly belowMax?: number;
   readonly grid: FieldGrid;
   readonly spacing: number;
   readonly stats: {
@@ -81,6 +89,8 @@ export interface IslandFields {
 export interface FieldsInput {
   /** In the world's order (foundations first). */
   readonly towers: readonly { readonly id: string; readonly leaf: string; readonly x: number; readonly y: number; readonly weight: number; readonly needs: readonly string[] }[];
+  /** 2026-12-23 — laboratories: a field each after the towers', `needs` the towers they build on (absent: none). */
+  readonly labs?: readonly { readonly id: string; readonly leaf: string; readonly x: number; readonly y: number; readonly needs: readonly string[] }[];
   readonly home: readonly [number, number];
   /** The land the fields may cover: discs (x, y, r). */
   readonly land: readonly (readonly [number, number, number])[];
@@ -183,14 +193,17 @@ export function fieldsOf(o: FieldsInput): IslandFields {
   const sp = Math.max(2.4 * o.towerR, spacingOf(o.towers.map((t) => ({ x: t.x, y: t.y }))));
   /* Power weights from the number of questions. */
   const mean = n === 0 ? 1 : Math.max(1e-9, o.towers.reduce((s, t) => s + Math.max(1, t.weight), 0) / n);
-  const sites: Site[] = o.towers.map((t, i) => ({ x: t.x, y: t.y, w: WEIGHT_K * sp * sp * Math.max(-0.5, Math.min(0.5, 0.5 * Math.log2(Math.max(1, t.weight) / mean))), pad: PAD_K * o.towerR, label: i }));
+  /* 2026-12-23: the laboratories after the towers (labels n …), weight 0; spacing and mean stay the towers'. */
+  const all = [...o.towers, ...(o.labs ?? []).map((l) => ({ ...l, weight: 1 }))];
+  const N = all.length;
+  const sites: Site[] = all.map((t, i) => ({ x: t.x, y: t.y, w: i < n ? WEIGHT_K * sp * sp * Math.max(-0.5, Math.min(0.5, 0.5 * Math.log2(Math.max(1, t.weight) / mean))) : 0, pad: PAD_K * o.towerR, label: i }));
   sites.push({ x: o.home[0], y: o.home[1], w: -0.6 * sp * sp, pad: 0.85 * o.towerR, label: START });
   const B = new Buckets<Site>(sp * 1.5);
   for (const s of sites) B.add(s);
   const padB = new Buckets<Site>(sp);
   for (const s of sites) padB.add(s, s.pad);
   type Disc = { readonly x: number; readonly y: number; readonly r: number };
-  const discs: Disc[] = [...o.land.map(([x, y, r]) => ({ x, y, r })), ...o.towers.map((t) => ({ x: t.x, y: t.y, r: o.towerR + 70 })), { x: o.home[0], y: o.home[1], r: o.towerR + 70 }];
+  const discs: Disc[] = [...o.land.map(([x, y, r]) => ({ x, y, r })), ...all.map((t) => ({ x: t.x, y: t.y, r: o.towerR + 70 })), { x: o.home[0], y: o.home[1], r: o.towerR + 70 }];
   const maxR = Math.max(1, ...discs.map((d) => d.r));
   const D = new Buckets<Disc>(Math.max(maxR, sp));
   for (const d of discs) D.add(d, d.r);
@@ -221,9 +234,9 @@ export function fieldsOf(o: FieldsInput): IslandFields {
   if (area / (step * step) > 900_000) step = Math.sqrt(area / 900_000);
   /* The hubs' discs: each with the sites of its one deepest region. Evening 2026-12-19: one grid step wider than asked (the
      grid's borders and `fieldAt` are as fine as a step), and the deeper region's disc first (a parent's disc never takes a child's hub). */
-  const leafOfLabel = (l: number): string | null => (l >= 0 ? o.towers[l]!.leaf : null);
+  const leafOfLabel = (l: number): string | null => (l >= 0 ? all[l]!.leaf : null);
   const hubDiscs = (o.clearings ?? []).flatMap((c) => {
-    const inRegion = sites.filter((st) => st.label >= 0 && o.pathOf(o.towers[st.label]!.leaf).includes(c.region));
+    const inRegion = sites.filter((st) => st.label >= 0 && o.pathOf(all[st.label]!.leaf).includes(c.region));
     if (inRegion.length === 0) return [];
     const [qx, qy] = warped(c.x, c.y);
     let best = inRegion[0]!, bs = Infinity;
@@ -297,7 +310,7 @@ export function fieldsOf(o: FieldsInput): IslandFields {
   for (let k = 0; k < nx * ny; k += 1) if (label[k] === -3) label[k] = SEA;
 
   /* -- Crossings: where two labels meet on a grid edge (bisection on what decides between them) ------------------------------- */
-  const siteOf = (l: number): Site | undefined => (l === START ? sites[n] : l >= 0 ? sites[l] : undefined);
+  const siteOf = (l: number): Site | undefined => (l === START ? sites[N] : l >= 0 ? sites[l] : undefined);
   const crossT = (ax: number, ay: number, bx: number, by: number, la: number, lb: number): number => {
     let f: (x: number, y: number) => number;
     const sa = siteOf(la), sb = siteOf(lb);
@@ -403,7 +416,7 @@ export function fieldsOf(o: FieldsInput): IslandFields {
   for (let s = 0; s < S; s += 1) if (used[s] === 0) walk(su[s]!, s);
 
   /* Kinds and depths; the arc smoothed and simplified as one piece (its ends fixed). */
-  const leafOf = (l: number): string | null => (l >= 0 ? o.towers[l]!.leaf : null);
+  const leafOf = (l: number): string | null => (l >= 0 ? all[l]!.leaf : null);
   const kindOf = (a: number, b: number): { kind: ArcKind; depth: number } => {
     if (a === SEA || b === SEA) return { kind: 'coast', depth: -1 };
     if (a === START || b === START) return { kind: 'start', depth: -1 };
@@ -431,25 +444,29 @@ export function fieldsOf(o: FieldsInput): IslandFields {
   /* -- Rings of fields and of label sets: the arcs bounding the set, the set on their left, walked vertex to vertex ------------ */
   const byLabel = new Map<number, number[]>();
   arcs.forEach((a, i) => { for (const l of [a.left, a.right]) { const L = byLabel.get(l) ?? []; L.push(i); byLabel.set(l, L); } });
-  const rings: number[][][] = o.towers.map((_, f) => ringsOf(arcs, byLabel.get(f) ?? [], (l) => l === f));
+  const rings: number[][][] = all.map((_, f) => ringsOf(arcs, byLabel.get(f) ?? [], (l) => l === f));
   const vertices: [number, number][] = vx.map((x, i) => [r1(x), r1(vy[i]!)]);
 
   /* -- Heights -------------------------------------------------------------------------------------------------------------------- */
-  const h = heightOf(o.towers);
+  /* The towers' heights are those of the towers alone (a laboratory is nobody's prerequisite); the scales are the towers'. */
+  const h = heightOf(all);
+  const mc = Math.max(1, ...h.chain.slice(0, n)), mb = Math.max(1, ...h.below.slice(0, n));
+  const elevation = h.chain.map((c, i) => Math.min(1, 0.5 * (c / mc) + 0.5 * (h.below[i]! / mb)));
   const sum = new Map<string, [number, number]>();
-  o.towers.forEach((t, i) => { for (const k of o.pathOf(t.leaf)) { const s = sum.get(k) ?? [0, 0]; s[0] += h.elevation[i]!; s[1] += 1; sum.set(k, s); } });
+  o.towers.forEach((t, i) => { for (const k of o.pathOf(t.leaf)) { const s = sum.get(k) ?? [0, 0]; s[0] += elevation[i]!; s[1] += 1; sum.set(k, s); } });
   const regionElevation = new Map([...sum].map(([k, [a, c]]) => [k, a / c] as const));
   /* Regions whose territory falls apart (more than one ring of their fields' union, holes aside). */
   let split = 0;
-  const leaves = [...new Set(o.towers.map((t) => t.leaf))].sort();
+  const leaves = [...new Set(all.map((t) => t.leaf))].sort();
   for (const lf of leaves) {
-    const mine = new Set(o.towers.map((t, i) => (t.leaf === lf ? i : -9)).filter((i) => i >= 0));
+    const mine = new Set(all.map((t, i) => (t.leaf === lf ? i : -9)).filter((i) => i >= 0));
     const outer = ringsOf(arcs, [...mine].flatMap((f) => byLabel.get(f) ?? []), (l) => mine.has(l)).filter((r) => ringArea(r) > 0);
     if (outer.length > 1) split += 1;
   }
   return {
-    towers: o.towers.map((t) => t.id), leaf: o.towers.map((t) => t.leaf), seat: o.towers.map((t) => [t.x, t.y] as const), weight: o.towers.map((t) => t.weight),
-    rings, arcs, vertices, elevation: h.elevation, chain: h.chain, below: h.below, needs: h.needs, regionElevation,
+    towers: all.map((t) => t.id), leaf: all.map((t) => t.leaf), seat: all.map((t) => [t.x, t.y] as const), weight: all.map((t) => t.weight),
+    rings, arcs, vertices, elevation, chain: h.chain, below: h.below, needs: h.needs, regionElevation,
+    ...(N > n ? { firstLab: n, belowMax: mb } : {}),
     grid: { x0, y0, step, nx, ny, label }, spacing: sp,
     stats: { arcs: arcs.length, coast: arcs.filter((a) => a.kind === 'coast').length, junctions, cut, mixed, cycles: h.cycles, splitRegions: split, cells: nx * ny },
     ms: now() - t0

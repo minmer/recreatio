@@ -322,7 +322,9 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     const scene = world?.scene ?? null;
     /* 2026-12-23 — a way played: its stations are the steps (the scene's own steps wait) */
     const playedWay = scene === null || play === null ? null : scene.spec.ways?.find((w) => w.id === play) ?? null;
-    const sceneSteps = playedWay !== null ? wayStepsOf(playedWay) : scene?.spec.steps ?? [];
+    /* 2026-12-23 — the zoom levels and a way's camera count as on a screen where the whole drawing is 330 px wide */
+    const screenK = (): number => { const w = root.getBoundingClientRect().width; return w > 0 ? Math.max(0.25, Math.min(8, w / 330)) : 1; };
+    const sceneSteps = playedWay !== null ? wayStepsOf(playedWay, screenK()) : scene?.spec.steps ?? [];
     const markList = marksKey === '' ? [] : marksKey.split(' ');
     const connecting = scene !== null && !locked && !still && scene.drawKinds().length > 0;
     /* 2026-12-21 — on a bench: one finger means one thing; the ports answer only in the mode „connect" (a mouse always) */
@@ -359,7 +361,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         g.classList.toggle('is-away', gone);
       });
     };
-    if (scene !== null && zoomSpec !== null) { scene.level = levelAt(zoomSpec, 1); root.setAttribute('data-level', scene.level ?? ''); }
+    if (scene !== null && zoomSpec !== null) { scene.level = levelAt(zoomSpec, screenK()); root.setAttribute('data-level', scene.level ?? ''); }
     /*
       2026-12-21 — the words beside the parts keep a size to read while the drawing is zoomed (12 to 17 px on the screen), and are laid
       out anew when that size or the parts change (`scene/wordLayout.ts`). While something runs or is dragged: at most every 80 ms.
@@ -401,7 +403,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       if (camKey !== '') rememberCamera(camKey, b);
       /* 2026-12-23 — nearer or farther: another zoom level — other words, things appear or go */
       if (scene !== null && zoomSpec !== null) {
-        const level = levelAt(zoomSpec, all.w / Math.max(1e-6, b.w));
+        const level = levelAt(zoomSpec, (all.w / Math.max(1e-6, b.w)) * screenK());
         if (level !== scene.level) {
           scene.level = level;
           root.setAttribute('data-level', level ?? '');
@@ -448,7 +450,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       if (playedWay !== null) drawWays();
     };
     /* -- 2026-12-21 — ON A BENCH the learner zooms and pans the scene: pinch, two fingers, double tap, Ctrl+wheel, „fit" ------- */
-    const SCENE_ZOOM = 8;
+    const SCENE_ZOOM = Math.max(8, (zoomSpec?.near ?? 0) * 1.25);
     const clampView = (b: Box): Box => {
       const w = Math.max(all.w / SCENE_ZOOM, Math.min(all.w, b.w));
       const h = w * (all.h / all.w);
@@ -536,7 +538,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       }
       if (objMode) drawOver();
     };
-    const watchStage = (views || (scene?.spec.ways?.length ?? 0) > 0) && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { viewChanged(); drawWays(); }) : null;
+    const watchStage = (views || (scene?.spec.ways?.length ?? 0) > 0 || zoomSpec !== null) && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (zoomSpec !== null) setView(view); else { viewChanged(); drawWays(); } }) : null;
     watchStage?.observe(root);
     /** The port nearest to the finger within 28 px (the drawn ports may be small and close together). */
     const nearestPort = (cx: number, cy: number): string | null => {
@@ -790,7 +792,12 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         while (waysTop.firstChild !== null) waysTop.firstChild.remove();
         const s = mapping(view).s || 1;
         const px = (n: number) => n / s;
-        const r = px(10);
+        /* the stations as big as the things allow on the screen (10 px, smaller on a crowded phone view; then without minutes) */
+        const heights = wayList.flatMap((w) => w.points.map((id) => boxOf(id)?.h ?? 0)).filter((x) => x > 0).sort((a, b) => a - b);
+        const thingPx = heights.length === 0 ? 40 : heights[Math.floor(heights.length / 2)]! * s;
+        const rPx = Math.max(4.5, Math.min(10, thingPx * 0.4));
+        const r = px(rPx);
+        const withLabels = rPx >= 8;
         const faded = new Set(wayList.length === 1 ? wayList[0]!.faded : []);
         const half = new Set(wayList.length === 1 ? wayList[0]!.half : []);
         const now = playedWay === null || shownStep < 0 ? null : playedWay.points[shownStep] ?? null;
@@ -823,9 +830,9 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
               'aria-label': tIn(lang, 'sceneBoard.station', { n: i + 1, way: way.name === '' ? way.id : way.name, what: world?.get(id) === undefined ? id : world.title(world.get(id)!) })
             }, waysTop);
             make('circle', { cx, cy, r }, g);
-            const num = make('text', { x: cx, y: cy, 'font-size': px(11) }, g);
+            const num = make('text', { x: cx, y: cy, 'font-size': px(rPx * 1.1) }, g);
             num.textContent = String(i + 1);
-            if (label !== undefined && label !== '' && n === 0) {
+            if (withLabels && label !== undefined && label !== '' && n === 0) {
               const tag = make('text', { x: cx + r * 1.25, y: cy, 'font-size': px(10.5), class: 'sc-station-label' }, g);
               tag.textContent = label;
             }

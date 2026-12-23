@@ -9,6 +9,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { loadAreas, type AreaRow } from '../areas/area';
 import { fmtDate, useT } from '../core/i18n';
 import type { Ring } from '../core/keys';
+import { keysFor } from '../core/ringOf';
 import { WorkspaceError, type Who } from '../core/session';
 import { linkUrlOf, loadLinks, type LinkRow } from '../links/linkAccess';
 import { viewPath } from '../routes';
@@ -18,9 +19,10 @@ import { Loading } from '../ui/Loading';
 import { PageHeader } from '../ui/PageHeader';
 import { flatten, findUnit, positionsOf, staffing, unitsOf, type CommunityDoc } from './community';
 import { planLines } from './communityCompile';
-import { addPeople, changed, moveUnit, removePerson, removeUnit, setPlaces, upsertPerson } from './communityEdit';
+import { addPeople, changed, mergePersons, moveUnit, removePerson, removeUnit, sameNames, setPlaces, upsertPerson, type AddedPeople } from './communityEdit';
 import { COMMUNITY_JSON, exportCommunity, readCommunity, type StoredCommunity } from './communityJson';
-import { runCommunityImport } from './communityImport';
+import { runCommunityImport, stopWords } from './communityImport';
+import { rootStand, secureRoot, type Compared, type RootStand } from './communitySecure';
 import { loadHistory, loadSetup, type HistoryEntry } from './communityStore';
 import { RunDialog } from './CommunityRun';
 import { StructureList } from './StructureList';
@@ -44,6 +46,7 @@ export function CommunityView({ who, ring, areaId, tab, unitKey }: { who: Who; r
   const [areas, setAreas] = useState<readonly AreaRow[]>([]);
   const [planning, setPlanning] = useState<{ renew?: readonly string[] } | null>(null);
   const [asList, setAsList] = useState(narrow());
+  const [stand, setStand] = useState<RootStand | null>(null);
 
   const reload = async () => {
     try {
@@ -51,10 +54,13 @@ export function CommunityView({ who, ring, areaId, tab, unitKey }: { who: Who; r
       setAreas(list.areas);
       if (row.missing) { setFailed(t('communities.migrationMissing')); return; }
       if (row.stored?.kind === 'unit') { window.location.hash = viewPath('wspolnoty', row.stored.view.community.areaId); return; }
+      /* P0.4 — die Wurzel in der neuen Form, deren inneren Umschlag dieses Konto nicht öffnet. */
+      if (row.stored?.kind === 'root') { setFailed(t('communities.root.closedView', { name: row.stored.view.community.name })); return; }
       if (row.stored?.kind !== 'community') { setFailed(row.unreadable ? t('communities.view.unreadable') : t('communities.view.notCommunity')); return; }
       setStored(row.stored);
       setDraft(row.stored.doc);
       setFailed(null);
+      void rootStand(ring, areaId).then(setStand, () => setStand(null));
     } catch (e) {
       setFailed(e instanceof WorkspaceError ? e.message : t('communities.view.loadFailed'));
     }
@@ -88,6 +94,7 @@ export function CommunityView({ who, ring, areaId, tab, unitKey }: { who: Who; r
           <button type="button" className="wk-btn wk-btn-line" onClick={() => setDraft(stored.doc)}>{t('communities.view.discard')}</button>
         </div>
       )}
+      {stand !== null && <SecureBox who={who} ring={ring} areaId={areaId} stand={stand} onDone={() => void reload()} />}
 
       {tab === 'struktura' && (
         <>
@@ -145,7 +152,7 @@ export function CommunityView({ who, ring, areaId, tab, unitKey }: { who: Who; r
         />
       )}
 
-      {tab === 'historia' && <History ring={ring} areaId={areaId} onRestore={(doc) => { setDraft(doc); go('struktura'); }} />}
+      {tab === 'historia' && <History ring={ring} areaId={areaId} stand={stand} onRestore={(doc) => { setDraft(doc); go('struktura'); }} />}
 
       {planning !== null && (
         <RunDialog who={who} rootAreaId={areaId} doc={draft} renew={planning.renew}
@@ -167,13 +174,26 @@ function People({ doc, stored, ring, onChange, onRenew }: { doc: CommunityDoc; s
   const [names, setNames] = useState('');
   const [links, setLinks] = useState<readonly LinkRow[]>([]);
   const [copied, setCopied] = useState<string | null>(null);
+  /* B7 — was das Hinzufügen bemerkte, und ein Zusammenlegen, das noch bestätigt wird. */
+  const [added, setAdded] = useState<Pick<AddedPeople, 'alike' | 'unknown'> | null>(null);
+  const [pending, setPending] = useState<{ into: string; from: string } | null>(null);
   useEffect(() => { void loadLinks().then((r) => setLinks(r.invites), () => setLinks([])); }, [stored]);
   const pos = position !== '' ? position : ps(unit)[0]?.key ?? '';
   const unitName = (key: string) => flatten(doc.unit).find((f) => f.unit.key === key)?.unit.name ?? key;
   const posName = (key: string) => doc.positions.find((p) => p.key === key)?.name ?? key;
+  const personName = (key: string) => doc.persons.find((p) => p.key === key)?.name ?? key;
   const copy = async (row: LinkRow) => {
     const url = await linkUrlOf(ring, row);
     if (url !== null) { await navigator.clipboard?.writeText(url); setCopied(row.invitationId); }
+  };
+  const twins = sameNames(doc);
+  const active = doc.persons.filter((x) => x.remove !== true);
+  /* Ein gespeicherter Eintrag hinterlässt Spuren (Link, Verlauf): er wird als zusammengelegt markiert, sonst verschwindet er. */
+  const merge = (into: string, from: string, link: 'keep' | 'revoke') => {
+    const known = stored.doc.persons.some((x) => x.key === from) || stored.state.links[from] !== undefined;
+    onChange(mergePersons(doc, into, from, known ? link : null));
+    setPending(null);
+    setAdded((was) => (was === null ? null : { ...was, alike: was.alike.filter((a) => a.added !== from) }));
   };
   return (
     <div className="wk-cm-people">
@@ -188,20 +208,80 @@ function People({ doc, stored, ring, onChange, onRenew }: { doc: CommunityDoc; s
           </label>
         </div>
         <label className="wk-field"><span>{t('communities.people.namesLabel')}</span><textarea rows={4} value={names} onChange={(e) => setNames(e.target.value)} data-cm-names="" /></label>
-        <button type="button" className="wk-btn wk-btn-line" disabled={names.trim() === '' || pos === ''} onClick={() => { onChange(addPeople(doc, unit, pos, names)); setNames(''); }}>{t('common.add')}</button>
+        <p className="wk-note">{t('communities.people.namesHint')}</p>
+        <button type="button" className="wk-btn wk-btn-line" disabled={names.trim() === '' || pos === ''} onClick={() => {
+          const result = addPeople(doc, unit, pos, names);
+          onChange(result.doc);
+          setAdded(result.alike.length > 0 || result.unknown.length > 0 ? { alike: result.alike, unknown: result.unknown } : null);
+          setNames('');
+        }}>{t('common.add')}</button>
+        {added !== null && (
+          <ul className="wk-cm-warn" data-cm-alike="">
+            {added.unknown.map((u) => <li key={u}>{t('communities.people.unknownKey', { key: u })}</li>)}
+            {added.alike.map((a) => (
+              <li key={a.added}>
+                {t('communities.people.alikeAdded', { name: a.name })}
+                {a.existing.map((k) => (
+                  <button key={k} type="button" className="wk-link-btn" onClick={() => merge(k, a.added, 'revoke')}>{t('communities.people.useExisting', { key: k })}</button>
+                ))}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
+      {twins.length > 0 && (
+        <div className="wk-cm-box" data-cm-twins="">
+          <h3 className="wk-h3">{t('communities.people.twinsTitle')}</h3>
+          <p className="wk-note">{t('communities.people.twinsNote')}</p>
+          <ul className="wk-cm-warn">
+            {twins.map((g) => (
+              <li key={g.keys.join('|')}>
+                {t('communities.people.twinsLine', { name: g.name, keys: g.keys.join(', ') })}
+                {g.keys.slice(1).map((k) => <button key={k} type="button" className="wk-link-btn" onClick={() => setPending({ into: g.keys[0], from: k })}>{t('communities.people.twinsMerge', { from: k, into: g.keys[0] })}</button>)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {pending !== null && (
+        <div className="wk-cm-box" data-cm-merge-person="">
+          <p>{t('communities.people.mergeAsk', { from: personName(pending.from), into: personName(pending.into) })}</p>
+          {stored.state.links[pending.from] !== undefined || (stored.state.others?.[pending.from] ?? []).length > 0 ? (
+            <div className="wk-actions">
+              <button type="button" className="wk-btn wk-btn-line" onClick={() => merge(pending.into, pending.from, 'keep')}>{t('communities.people.mergeKeep', { name: personName(pending.from) })}</button>
+              <button type="button" className="wk-btn wk-btn-line" onClick={() => merge(pending.into, pending.from, 'revoke')}>{t('communities.people.mergeRevoke', { name: personName(pending.from) })}</button>
+              <button type="button" className="wk-link-btn" onClick={() => setPending(null)}>{t('common.cancel')}</button>
+            </div>
+          ) : (
+            <div className="wk-actions">
+              <button type="button" className="wk-btn wk-btn-line" onClick={() => merge(pending.into, pending.from, 'revoke')}>{t('communities.people.mergeNoLink')}</button>
+              <button type="button" className="wk-link-btn" onClick={() => setPending(null)}>{t('common.cancel')}</button>
+            </div>
+          )}
+        </div>
+      )}
       <ul className="wk-cm-person-list">
         {doc.persons.map((p) => {
           const mark = stored.state.links[p.key];
           const row = mark === undefined ? undefined : links.find((l) => l.invitationId === mark.invitationId);
+          const more = stored.state.others?.[p.key]?.length ?? 0;
           return (
             <li key={p.key} className={p.remove ? 'is-removed' : undefined} data-person={p.key}>
               <div className="wk-cm-person-head">
                 <input className="wk-cm-person-name" value={p.name} aria-label={t('communities.people.fullName')} onChange={(e) => onChange(upsertPerson(doc, { ...p, name: e.target.value }))} />
                 <span className="wk-cm-meta">{row === undefined ? (mark === undefined ? t('communities.people.linkAfterSave') : t('communities.people.linkNotYours')) : row.revokedAt ? t('communities.people.linkRevoked') : t('communities.people.linkUntil', { date: row.expiresAt.slice(0, 10) })}</span>
+                {more > 0 && <span className="wk-cm-meta">{t('communities.people.moreLinks', { count: more })}</span>}
                 {row !== undefined && row.revokedAt === null && <button type="button" className="wk-btn wk-btn-line wk-btn-small" onClick={() => void copy(row).catch(() => undefined)}>{copied === row.invitationId ? t('common.copied') : t('communities.people.copyLink')}</button>}
                 {mark !== undefined && !p.remove && <button type="button" className="wk-link-btn" onClick={() => onRenew(p.key)}>{t('communities.people.newLink')}</button>}
-                <button type="button" className="wk-link-btn" onClick={() => onChange(removePerson(doc, p.key, p.remove !== true))}>{p.remove ? t('communities.people.restore') : t('common.remove')}</button>
+                {p.merged !== undefined
+                  ? <span className="wk-tag">{t('communities.people.mergedInto', { name: personName(p.merged.into) })}</span>
+                  : <button type="button" className="wk-link-btn" onClick={() => onChange(removePerson(doc, p.key, p.remove !== true))}>{p.remove ? t('communities.people.restore') : t('common.remove')}</button>}
+                {p.remove !== true && active.length > 1 && (
+                  <select aria-label={t('communities.people.mergeInto', { name: p.name })} value="" onChange={(e) => { if (e.target.value !== '') setPending({ into: e.target.value, from: p.key }); }}>
+                    <option value="">{t('communities.people.mergeInto', { name: p.name })}</option>
+                    {active.filter((x) => x.key !== p.key).map((x) => <option key={x.key} value={x.key}>{t('communities.people.personOption', { name: x.name, key: x.key })}</option>)}
+                  </select>
+                )}
               </div>
               <div className="wk-cm-chips">
                 {p.places.map((pl, i) => (
@@ -248,17 +328,20 @@ function Staffing({ doc }: { doc: CommunityDoc }) {
 
 /* -- Historia -------------------------------------------------------------------------------------- */
 
-function History({ ring, areaId, onRestore }: { ring: Ring; areaId: string; onRestore: (doc: CommunityDoc) => void }) {
+function History({ ring, areaId, stand, onRestore }: { ring: Ring; areaId: string; stand: RootStand | null; onRestore: (doc: CommunityDoc) => void }) {
   const t = useT();
   const [entries, setEntries] = useState<readonly HistoryEntry[] | null>(null);
   useEffect(() => { void loadHistory(ring, areaId).then(setEntries, () => setEntries([])); }, [ring, areaId]);
   if (entries === null) return <Loading />;
   if (entries.length === 0) return <p className="wk-note">{t('communities.history.none')}</p>;
   return (
-    <ul className="wk-cm-history">
+    <>
+      {stand?.kind === 'equal' && <p className="wk-note" data-cm-secured="">{t('communities.root.securedNote')}</p>}
+      <ul className="wk-cm-history">
       {entries.map((h) => (
-        <li key={h.id}>
+        <li key={h.id} data-kept={h.kept ? '' : undefined}>
           <span>{t('communities.history.version', { at: fmtDate(new Date(h.at), { dateStyle: 'short', timeStyle: 'medium' }, t.lang), version: h.version })}</span>
+          {h.kept && <span className="wk-tag">{t('communities.history.kept')}</span>}
           {h.stored?.kind === 'community' ? (
             <>
               <span className="wk-cm-meta">{t('communities.count.units', { count: unitsOf(h.stored.doc).length })} · {t('communities.count.persons', { count: h.stored.doc.persons.length })}</span>
@@ -267,6 +350,63 @@ function History({ ring, areaId, onRestore }: { ring: Ring; areaId: string; onRe
           ) : <span className="wk-cm-meta">{t('communities.history.unreadable')}</span>}
         </li>
       ))}
-    </ul>
+      </ul>
+    </>
+  );
+}
+
+/* -- Die Wurzel sichern (Phase 0, P0.4) ---------------------------------------------------------------- */
+
+/**
+ * „ZABEZPIECZ KORZEŃ" — derselbe Schritt für jede Wspólnota: umwandeln, vergleichen, festhalten (`communitySecure.ts`).
+ * Ungleich: gezeigt, und hier ist Schluss; gelöscht wird nichts.
+ */
+function SecureBox({ who, ring, areaId, stand, onDone }: { who: Who; ring: Ring; areaId: string; stand: RootStand; onDone: () => void }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [result, setResult] = useState<Compared | null>(null);
+  if (result === null && (stand.kind === 'equal' || stand.kind === 'fresh' || stand.kind === 'none')) return null;
+  const run = async () => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      const held = await keysFor(who);
+      const mine = held.ring ?? ring;
+      const person = held.graph.roles.find((r) => r.kind === 'person' && mine.maySign(r.id));
+      if (person === undefined) throw new WorkspaceError(t('communities.run.noPerson'));
+      const r = await secureRoot(mine, person, areaId);
+      setResult(r);
+      onDone();
+    } catch (e) {
+      setFailed(e instanceof Error ? e.message : t('common.failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const button = (label: string) => <button type="button" className="wk-btn" disabled={busy} onClick={() => void run()} data-cm-secure-run="">{busy ? t('communities.root.working') : label}</button>;
+  return (
+    <div className="wk-cm-box" data-cm-secure={result?.outcome ?? stand.kind}>
+      <h3 className="wk-h3">{t('communities.root.title')}</h3>
+      {result !== null ? (
+        <p className={result.outcome === 'equal' ? 'wk-note' : 'wk-error'}>{result.outcome === 'equal' ? t('communities.root.equal') : stopWords(result)}</p>
+      ) : stand.kind === 'old' ? (
+        <>
+          <p className="wk-note">{t('communities.root.oldNote')}</p>
+          {stand.keeps ? button(t('communities.root.secure')) : <p className="wk-note">{t('communities.root.serviceOld')}</p>}
+        </>
+      ) : stand.kind === 'unchecked' ? (
+        <>
+          <p className="wk-note">{t('communities.root.uncheckedNote')}</p>
+          {button(t('communities.root.compare'))}
+        </>
+      ) : stand.kind === 'unequal' ? (
+        <>
+          <p className="wk-error">{t('communities.root.unequalStop', { note: stand.note ?? '—' })}</p>
+          {button(t('communities.root.compareAgain'))}
+        </>
+      ) : null}
+      {failed && <p className="wk-error">{failed}</p>}
+    </div>
   );
 }

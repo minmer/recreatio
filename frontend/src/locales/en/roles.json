@@ -271,6 +271,27 @@
     "pick": "Click a role to see what you can do with it.",
     "jsonTitle": "Roles — import and export (JSON)"
   },
+  "act": {
+    "notLeader": "Only someone who leads this role can do this.",
+    "noAccount": "Sign in with your account to change roles.",
+    "memberOnly": "You belong to this role but do not lead it — only someone who leads it can rename it, hand it on or remove anyone."
+  },
+  "allHolders": {
+    "title": "Everyone who holds this role — also through links of others",
+    "lede": "Also the links someone else made from this role, and who came in through them. Taking one out is your own signed act.",
+    "none": "Nobody else holds this role.",
+    "link": "Link “{label}” from {date}",
+    "noLabel": "without a name",
+    "since": "since {date}",
+    "leads": "leads it",
+    "joined": {
+      "one": "{count} person joined",
+      "other": "{count} people joined"
+    },
+    "byOther": "made by someone else",
+    "taking": "Taking out…",
+    "takeLink": "Take the link out of this role"
+  },
   "panel": {
     "closed": "You do not have this role open — you see that it exists, but not its name or its inside.",
     "renaming": "Renaming…",

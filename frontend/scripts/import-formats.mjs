@@ -366,7 +366,9 @@ export async function formats() {
     solutions: 'Zlewki z kwasem, zasadą, kwasem octowym i solą (w mmol), pH, zobojętnianie z ogrzewaniem, trzy wskaźniki; czynności: przelej, trzy krople, opróżnij.',
     concepts: 'Pojęcia, karty, miejsca na karty, wydarzenia z polem na datę i połączenie „potem” z regułą: ile lat, miesięcy i dni później.',
     board: 'Tabela z nagłówkami, polami i kartami ze słowami, liczniki w kolumnach.',
-    network: 'Same zachowania (źródło, opornik, żarówka, wyłącznik, mierniki) dla rodzajów rysowanych samemu — to, co dawniej mówiło "net".'
+    network: 'Same zachowania (źródło, opornik, żarówka, wyłącznik, mierniki) dla rodzajów rysowanych samemu — to, co dawniej mówiło "net".',
+    /* 2026-12-23 — the board of a sermon („Tafla”): generated from the plan, never stored; the kit holds its kinds and look. */
+    sermon: 'Tafla kazania: zdanie główne, grupy, karty punktów planu (myśl, cytat, przykład, pytanie, zastosowanie), niewypowiedziane i notatki, wyspa klocka, obraz serii; połączenia returns, leads, contrasts, answers, illustrates. Scenę tablicy aplikacja generuje z planu tekstu ("board" mówi tylko, co dodał autor).'
   };
   for (const [name, says] of Object.entries(KIT_WHAT)) {
     const text = (await readFile(`src/app/pages/motion/scene/kits/${name}.json`, 'utf8')).replace(/\r\n/g, '\n');

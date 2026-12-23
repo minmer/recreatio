@@ -14,6 +14,7 @@
 
 import { I, O, S, type Canon } from '../core/canonical';
 import { call } from '../core/session';
+import { addressAct } from '../roles/actRing';
 
 type Capability = 'read' | 'write' | 'admin' | 'certify';
 
@@ -65,9 +66,14 @@ export const certificateValue = (c: {
   subjectRoleId: S(c.subjectRoleId)
 });
 
-/** 2026-11-05 — eine Adresse, die ich führe, einer anderen eigenen Rolle geben (`POST /workspace/slug/owner`). */
-export const giveAddress = (path: string, roleId: string): Promise<{ path: string; roleId: string }> =>
-  call<{ path: string; roleId: string }>('/workspace/slug/owner', { method: 'POST', body: JSON.stringify({ path, roleId }) });
+/**
+ * 2026-11-05 — eine Adresse, die ich führe, einer anderen eigenen Rolle geben (`POST /workspace/slug/owner`).
+ * A5 (Phase 0): unterschrieben für die Rolle, die sie führt — wer bloß dazugehört, gibt die Adresse nicht weiter.
+ */
+export async function giveAddress(path: string, roleId: string): Promise<{ path: string; roleId: string }> {
+  const act = await addressAct(path, 'address-owner', (l) => `owner:${l.path}:${roleId.toLowerCase()}`);
+  return call<{ path: string; roleId: string }>('/workspace/slug/owner', { method: 'POST', body: JSON.stringify({ path, roleId, act }) });
+}
 
 /**
  * Eine Unterseite öffnen.
@@ -76,10 +82,13 @@ export const giveAddress = (path: string, roleId: string): Promise<{ path: strin
  * Geheimnis, das man sich selbst schickt, ist Umstand ohne Gewinn. Die Rolle
  * muss eine eigene sein; fremden Rollen gibt man Zugang mit einem Zertifikat.
  */
-export const openSubpage = (
+export async function openSubpage(
   path: string, roleId: string, note?: string
-): Promise<{ path: string; roleId: string; claimedAt: string }> =>
-  call<{ path: string; roleId: string; claimedAt: string }>('/workspace/subpage', {
+): Promise<{ path: string; roleId: string; claimedAt: string }> {
+  /* A5 — eine Unterseite an eine eigene Rolle ist ein Stück der Adresse: unterschrieben für die, die sie führt. */
+  const act = await addressAct(path, 'address-open', (l) => `open:${l.path}:${roleId.toLowerCase()}`);
+  return call<{ path: string; roleId: string; claimedAt: string }>('/workspace/subpage', {
     method: 'POST',
-    body: JSON.stringify({ path, roleId, note: note ?? null })
+    body: JSON.stringify({ path, roleId, note: note ?? null, act })
   });
+}

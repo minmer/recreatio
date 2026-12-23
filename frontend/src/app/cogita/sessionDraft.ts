@@ -19,6 +19,7 @@
 
 import { readTogether, type Together } from './lesson/together';
 import type { SessionKind } from './live';
+import { clampJoinMinutes, readJoinMinutes } from './sessionLink';
 
 /** Die Arten, die das Formular der Sitzungen anbietet (Zawody, Zadanie, die geführte Stunde und Einheiten haben ihren eigenen Eingang). */
 export const FORM_KINDS = ['live', 'lesson', 'async', 'sync', 'story', 'game'] as const;
@@ -39,6 +40,8 @@ export interface SessionDraft {
   readonly rules: string;
   /** 2026-12-21 — bei einer Stunde: Uhr und Weitergehen (`lesson/together.ts`); fehlt: die Vorgabe. */
   readonly together?: Together;
+  /** 2026-12-23 (§14.6) — wie lange Link und Code leben, in Minuten (`sessionLink.ts` `JOIN_MINUTES`); fehlt: 2 h. */
+  readonly joinMinutes?: number;
 }
 
 /** Die Vorlage der Regeln, wenn keine gewählt ist (wie bisher im Formular). */
@@ -72,6 +75,12 @@ export const areaOf = (d: SessionDraft): string => (d.classId !== '' ? d.classId
 /** Was der Dienst bekommt: Link und Code — nur, wo die Art es kennt. */
 export function joinOf(d: SessionDraft): { readonly joinLink: boolean; readonly joinCode: boolean } {
   return joinable(d.kind) ? { joinLink: d.link, joinCode: d.code } : { joinLink: false, joinCode: false };
+}
+
+/** 2026-12-23 (§14.6) — wie lange Link und Code leben (Minuten, 15–240, ohne Wahl 120) — nur, wo es einen Link oder Code gibt. */
+export function linkMinutesOf(d: SessionDraft): number | undefined {
+  const j = joinOf(d);
+  return j.joinLink || j.joinCode ? clampJoinMinutes(d.joinMinutes) : undefined;
 }
 
 /** Die Frist (ISO) — nur, wo die Art eine kennt. `toIso` rechnet die Zeit des Geräts um (im Browser `new Date(x).toISOString()`). */
@@ -113,8 +122,10 @@ export function readDraft(raw: unknown): SessionDraft | null {
   const kind = KINDS.find((k) => k === o.kind);
   if (kind === undefined) return null;
   const together = readTogether(o.together);
+  const joinMinutes = readJoinMinutes(o.joinMinutes);
   return {
     ...(together === undefined ? {} : { together }),
+    ...(joinMinutes === undefined ? {} : { joinMinutes }),
     kind, title: str(o.title).slice(0, 120), classId: str(o.classId).toLowerCase(), areaId: str(o.areaId),
     link: o.link === true, code: o.code === true, start: o.start === 'later' ? 'later' : 'now', until: str(o.until),
     revision: str(o.revision), flow: str(o.flow), rules: str(o.rules) || DEFAULT_PRESET
@@ -135,5 +146,6 @@ export function draftJson(d: SessionDraft): Record<string, unknown> {
   if (d.flow !== '') out.flow = d.flow;
   if (d.rules !== DEFAULT_PRESET) out.rules = d.rules;
   if (d.kind === 'lesson' && d.together !== undefined) out.together = d.together;
+  if (d.joinMinutes !== undefined && readJoinMinutes(d.joinMinutes) !== undefined) out.joinMinutes = d.joinMinutes;
   return out;
 }

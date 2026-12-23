@@ -27,7 +27,7 @@ import { OBJECT_STEPS, readStep, stepExpressions, stepName, stepNamesRead } from
 import type {
   Ask, BenchDefaults, BenchKitSet, MarkField, MarkKind, Step, StepName, ToolCategory, ToolNode, Toolbox, ToolSpec
 } from './benchTypes';
-import { originalDefaults } from './originals';
+import { originalDefaults, versionText } from './originals';
 
 type Raw = Record<string, unknown>;
 
@@ -104,6 +104,20 @@ export function kitParts(doc: Raw): KitPart[] {
   return out;
 }
 
+/**
+ * The parts of one kind that the bench's kits carry for an object (`bench-text`'s `text` part: what is offered on the words, pieces,
+ * verses, marks and links of a text), put into a drawing's world after its own kits: the world's own text kit names first, and what
+ * it leaves out comes from the bench's kits — never from the text model's defaults. Whoever makes a text object for a bench passes
+ * its drawing through this (the import dialog's maker in `cogita/kitReview.ts` does).
+ */
+export function withBenchParts(raw: unknown, kits: Pick<ReadKits, 'docs'>, kind: string): unknown {
+  if (!isObject(raw) || !isObject(raw.world)) return raw;
+  const parts = kits.docs.flatMap((d) => kitParts(d).filter((p) => p.kind === kind).map((p) => ({ ...p.data, ref: p.ref })));
+  if (parts.length === 0) return raw;
+  const own = Array.isArray(raw.world.kits) ? raw.world.kits : raw.world.kits === undefined ? [] : [raw.world.kits];
+  return { ...raw, world: { ...raw.world, kits: [...own, ...parts] } };
+}
+
 /** The kits a document names itself (what it extends, what it uses): they come before it. */
 export function kitNeeds(doc: Raw): string[] {
   const out: string[] = [];
@@ -116,7 +130,8 @@ export function kitNeeds(doc: Raw): string[] {
   return out.filter((n) => n !== '' && n !== canon(doc.ref ?? doc._ref));
 }
 
-/** `{name}` and `{name.key}` in every string of a value, from the parameters (a whole string `{name}` takes the value itself). */
+/** `{name}` and `{name.key}` in every string of a value, keys included (`"set": {"a.{prop}": "v"}`), from the parameters (a whole
+    string `{name}` takes the value itself; a key always stays a string). */
 export function withParams(value: unknown, params: Readonly<Record<string, unknown>>): unknown {
   const look = (path: string): unknown => {
     const [head, ...rest] = path.split('.');
@@ -124,14 +139,15 @@ export function withParams(value: unknown, params: Readonly<Record<string, unkno
     for (const k of rest) v = isObject(v) ? v[k] : undefined;
     return v;
   };
+  const inText = (s: string): string => s.replace(/\{([\w.]+)\}/g, (m, p: string) => { const x = look(p); return typeof x === 'string' || typeof x === 'number' ? String(x) : m; });
   const walk = (v: unknown): unknown => {
     if (typeof v === 'string') {
       const whole = /^\{([\w.]+)\}$/.exec(v);
       if (whole !== null && look(whole[1]!) !== undefined) return look(whole[1]!);
-      return v.replace(/\{([\w.]+)\}/g, (m, p: string) => { const x = look(p); return typeof x === 'string' || typeof x === 'number' ? String(x) : m; });
+      return inText(v);
     }
     if (Array.isArray(v)) return v.map(walk);
-    if (isObject(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+    if (isObject(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [inText(k), walk(x)]));
     return v;
   };
   return walk(value);
@@ -404,7 +420,7 @@ export function readBenchKits(input: ReadKitsInput): ReadKits {
     const use = text(doc.use);
     if (use !== '' && byRef.has(canon(use))) {
       const { use: _u, params, ...own } = doc;
-      made = { ...record(withParams(byRef.get(canon(use)), record(params))), ...own, basedOn: doc.basedOn ?? { kit: canon(use), version: text(byRef.get(canon(use))!.version) } };
+      made = { ...record(withParams(byRef.get(canon(use)), record(params))), ...own, basedOn: doc.basedOn ?? { kit: canon(use), version: versionText(byRef.get(canon(use))!.version) } };
       if (ref !== '') made = { ...made, ref: doc.ref ?? doc._ref };
     }
     const words = inWords(made, lang) as Raw;
@@ -458,33 +474,61 @@ export function readBenchKits(input: ReadKitsInput): ReadKits {
   let fromCan: { ref: string; rule: Raw[] } | null = null;
   for (const ref of refsOf('tools')) {
     for (const raw of entriesOf(ref, 'tools', 'tools')) {
-      if (text(raw.for) !== '') { templates.push({ ref, raw }); continue; }
+      if (text(raw.for) !== '' || Array.isArray(raw.for)) { templates.push({ ref, raw }); continue; }
       put(readTool(raw, ref, noteIn(ref)));
     }
     for (const p of partsOf(ref, 'tools')) if (Array.isArray(p.data.fromCan)) fromCan = { ref, rule: p.data.fromCan.filter(isObject) };
   }
-  const sceneKits: { ref: string; kinds: Raw[]; actions: Raw[] }[] = [
-    ...parts.filter((p) => p.kind === 'scene').map((p) => ({ ref: p.ref || 'scene', kinds: list(p.data.kinds).filter(isObject), actions: list(p.data.actions).filter(isObject) })),
+  const sceneKits: { ref: string; kinds: Raw[]; actions: Raw[]; box: Raw[]; world: boolean }[] = [
+    ...parts.filter((p) => p.kind === 'scene').map((p) => ({ ref: p.ref || 'scene', kinds: list(p.data.kinds).filter(isObject), actions: list(p.data.actions).filter(isObject), box: list(p.data.parts).filter(isObject), world: false })),
     ...(input.scenes ?? []).filter(isObject).map((s) => {
       const w = inWords(s, lang) as Raw;
-      return { ref: canon(w.ref) || 'scene', kinds: list(w.kinds).filter(isObject), actions: [...list(w.actions), ...list(record(w.unit).actions)].filter(isObject) };
+      return { ref: canon(w.ref) || 'scene', kinds: list(w.kinds).filter(isObject), actions: [...list(w.actions), ...list(record(w.unit).actions)].filter(isObject), box: list(w.parts).filter(isObject), world: true };
     })
   ];
   for (const s of sceneKits) for (const a of s.actions) put(actionTool(a, s.ref, noteIn(s.ref)));
-  /* a template ("for": "edit") becomes one tool per kind and value it may set */
+  /* the values a box offers for a kind's value (`parts: [{ "kind", "prop", "values", "times" }]`): the boxes of the scene worlds on
+     the bench, else those of the kits — every value times every factor, in order */
+  const boxValues = (kname: string, prop: string): number[] => {
+    const fits = (s: { box: Raw[] }) => s.box.filter((b) => text(b.kind) === kname && text(b.prop) === prop);
+    const worlds = sceneKits.filter((s) => s.world).flatMap(fits);
+    const out = new Set<number>();
+    for (const b of worlds.length > 0 ? worlds : sceneKits.flatMap(fits)) {
+      const times = list(b.times).filter((x): x is number => typeof x === 'number' && Number.isFinite(x));
+      for (const v of list(b.values)) if (typeof v === 'number' && Number.isFinite(v)) for (const f of times.length === 0 ? [1] : times) out.add(Number((v * f).toPrecision(12)));
+    }
+    return [...out].sort((x, y) => x - y);
+  };
+  /* a template becomes one tool per kind and value: "for": "edit" — a value its `can.edit` lets one set; "for": "box" — a value the
+     box offers (and `can.edit` does not), stepped through as the series `box_<kind>_<prop>` (the parameter `series`, empty for
+     "edit"); "for": ["edit", "box"] both, under one name `<id>.<kind>.<prop>` (two entries of one id in a kit are one entry) */
   const editTools = new Map<string, string[]>();
+  const boxSeries = new Map<string, number[]>();
+  const fromTemplate = new Set<string>();
   for (const tpl of templates) {
-    if (text(tpl.raw.for) !== 'edit') { noteIn(tpl.ref)('badTemplate', text(tpl.raw.id)); continue; }
-    for (const s of sceneKits) for (const kind of s.kinds) {
+    const fors = Array.isArray(tpl.raw.for) ? strings(tpl.raw.for) : [text(tpl.raw.for)];
+    if (fors.length === 0 || fors.some((w) => w !== 'edit' && w !== 'box')) { noteIn(tpl.ref)('badTemplate', text(tpl.raw.id)); continue; }
+    for (const what of [...new Set(fors)]) for (const s of sceneKits) for (const kind of s.kinds) {
       const kname = text(kind.name);
-      for (const prop of strings(record(kind.can).edit)) {
+      const edit = strings(record(kind.can).edit);
+      const props = what === 'edit' ? edit
+        : [...new Set(sceneKits.flatMap((x) => x.box).filter((b) => text(b.kind) === kname).map((b) => text(b.prop)))].filter((p) => p !== '' && !edit.includes(p));
+      for (const prop of props) {
+        const values = what === 'box' ? boxValues(kname, prop) : [];
+        if (what === 'box' && values.length === 0) continue;
+        const series = what === 'box' ? `box_${kname}_${prop}`.replace(/\W/g, '_') : '';
         const spec = list(kind.props).filter(isObject).find((p) => text(p.name) === prop) ?? {};
-        const params = { kind: kname, prop, label: text(spec.label) || prop, unit: text(spec.unit), min: typeof spec.min === 'number' ? spec.min : '', max: typeof spec.max === 'number' ? spec.max : '' };
-        const made = record(withParams(tpl.raw, params));
-        const tool = readTool({ ...made, id: `${text(tpl.raw.id)}.${kname}.${prop}`, for: undefined }, tpl.ref, noteIn(tpl.ref));
+        const params = {
+          kind: kname, prop, label: text(spec.label) || prop, unit: text(spec.unit), series,
+          min: what === 'box' ? values[0]! : typeof spec.min === 'number' ? spec.min : '', max: what === 'box' ? values[values.length - 1]! : typeof spec.max === 'number' ? spec.max : ''
+        };
+        const filled = record(withParams(tpl.raw, params));
+        const tool = readTool({ ...filled, id: `${text(tpl.raw.id)}.${kname}.${prop}`, for: undefined }, tpl.ref, noteIn(tpl.ref));
         if (tool === null) continue;
-        put(tool);
-        editTools.set(kname, [...(editTools.get(kname) ?? []), tool.id]);
+        /* a tool the kits write out under that name wins; of the filled ones the last (a scene world's kinds, with its `limit`) */
+        if (!tools.has(tool.id) || fromTemplate.has(tool.id)) { put(tool); fromTemplate.add(tool.id); }
+        if (what === 'box') boxSeries.set(series, values);
+        else if (!(editTools.get(kname) ?? []).includes(tool.id)) editTools.set(kname, [...(editTools.get(kname) ?? []), tool.id]);
       }
     }
   }
@@ -544,9 +588,12 @@ export function readBenchKits(input: ReadKitsInput): ReadKits {
     if (fromCan === null) continue;
     const can = record(kind.can);
     const isLink = isObject(kind.link);
+    /* a kind that can be damaged: one of its states says `damage` (a burnt resistor is renewed) */
+    const damage = [...list(kind.states), ...list(record(kind.scene).states)].some((x) => isObject(x) && x.damage === true);
     const out: string[] = [];
     for (const rule of fromCan.rule) {
       if (typeof rule.link === 'boolean' && rule.link !== isLink) continue;
+      if (typeof rule.damage === 'boolean' && rule.damage !== damage) continue;
       if (rule.actions === true) { for (const a of s.actions) if (strings(a.on).includes(kname)) { const hit = toolByName(`${s.ref}#${text(a.name)}`, chain); if (hit !== null) out.push(hit); } continue; }
       const c = text(rule.can);
       if (c === 'edit') { out.push(...(editTools.get(kname) ?? [])); continue; }
@@ -657,6 +704,8 @@ export function readBenchKits(input: ReadKitsInput): ReadKits {
     const values = list(v).filter((x): x is number => typeof x === 'number');
     if (/^[A-Za-z_]\w*$/.test(name) && values.length > 0) series.set(name, seriesValues(values)); else noteIn(canon(l.doc.ref))('badSeries', name);
   }
+  /* the values of the boxes, for the tools filled from a "box" template (a series of the same name in a kit wins) */
+  for (const [name, values] of boxSeries) if (!series.has(name)) series.set(name, values);
 
   return { toolbox, tools, marks, defaults, checks, statements, notes, options, series, keySets, labs, docs: loaded.map((l) => l.doc) };
 }

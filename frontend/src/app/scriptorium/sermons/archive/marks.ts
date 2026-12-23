@@ -73,7 +73,7 @@ export function setParagraphPoint(body: string, line: number, point: string): st
   if (was === undefined) return body;
   const { text, attrs } = leadingAttrs(was);
   const next = attrsText({ ...attrs, point });
-  lines[line] = next === '' ? text : `${next} ${text}`;
+  lines[line] = next === '' ? text : `${next} ${text}`; // i18n-ignore — markup
   return lines.join('\n');
 }
 

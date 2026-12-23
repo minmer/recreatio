@@ -138,7 +138,7 @@ export function matchFolder<F extends NamedFile>(files: readonly F[], deliveries
     if (date !== '') byDate.set(date, [...(byDate.get(date) ?? []), d]);
   }
   const taken = new Set<string>();
-  const out: FileMatch<F>[] = media.map((file) => {
+  const out: FileMatch<F>[] = media.map((file): FileMatch<F> => {
     const stamp = stampOf(file.name);
     const vtt = vtts.get(stem(file.name)) ?? null;
     const none: FileMatch<F> = { file, vtt, stamp, delivery: null, candidates: [], how: 'none', replaces: false };

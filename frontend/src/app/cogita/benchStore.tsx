@@ -19,12 +19,16 @@
  * progress it stands where the old shot stood (`bench: { sign, shot: <the state> }`). An old `{ sign, shot }` is READ as one object
  * (`readState(…, oldObject)`): nothing is migrated and nothing the learner built is lost. The old `read`/`write` stay for the benches of
  * today until they are switched; they never take a state of version 2 for theirs.
+ *
+ * The calculator's strips (package CALC) are kept by the same learner in the same places: `BenchKeeper` holds a `CalcKeeper` with the
+ * same learner, the same `who` and the same `shown`, so that every place that keeps benches keeps the calculations of its laboratories.
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 
 import type { BenchGroup, BenchStateV2 } from '../pages/motion/bench/benchTypes';
 import { readShot, type WorldShot } from '../pages/motion/liveThings';
+import { CalcKeeper } from './calc/calcHost';
 import { readBenchShot, writeBenchShot } from '../pages/motion/scene/benchContext';
 import { BENCH_MAX, BENCH_PREFIX, type FlowPosition, type Learner } from './learn';
 
@@ -290,5 +294,5 @@ export function BenchKeeper({ learner, who, shown = false, children }: { learner
     document.addEventListener('visibilitychange', hidden);
     return () => { window.removeEventListener('pagehide', out); document.removeEventListener('visibilitychange', hidden); out(); };
   }, [store]);
-  return <BenchStoreContext.Provider value={store}>{children}</BenchStoreContext.Provider>;
+  return <BenchStoreContext.Provider value={store}><CalcKeeper learner={learner} who={who} shown={shown}>{children}</CalcKeeper></BenchStoreContext.Provider>;
 }

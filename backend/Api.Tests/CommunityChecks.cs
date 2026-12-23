@@ -26,7 +26,9 @@ internal static class CommunityChecks
 
         var connection = Phase0Db.Connection("CommunityChecks");
         if (connection is null) return;
-        await new Scenario(connection, check).RunAsync();
+        var count = 0;
+        await new Scenario(connection, (ok, what) => { check(ok, what); count++; }).RunAsync();
+        Console.WriteLine($"CommunityChecks: {count} checks passed (with database).");
     }
 
     private sealed class Scenario(string connectionString, Action<bool, string> check)
@@ -216,7 +218,9 @@ internal static class CommunityChecks
                 var today = await ProposedChainAsync(conn, c, DateTimeOffset.UtcNow);
                 check(today == y, "parent history: with parent_since the chain of today leads to the controller of P2 (proposed Controllers.ChainSql)");
                 var current = (await Controllers.OfAreaAsync(conn, c, CancellationToken.None, before))?.Id;
-                Console.WriteLine($"CommunityChecks: Controllers.OfAreaAsync for yesterday gives {(current == x ? "P1 (right)" : current == y ? "P2 (WRONG: ChainSql ignores parent_since)" : "nothing")}.");
+                var nearest = await TodaysChainCandidatesAsync(conn, c, before);
+                Console.WriteLine($"CommunityChecks: Controllers.OfAreaAsync for yesterday gives {(current == x ? "P1" : current == y ? "P2" : "nothing")}; "
+                    + $"today's ChainSql finds {nearest} controllers at the nearest level ({(nearest > 1 ? "ambiguous: the current link has no time filter" : "unambiguous")}).");
             }
 
             /* Nach aussen und wieder hinein: jede Verbindung endet einmal. */
@@ -224,6 +228,33 @@ internal static class CommunityChecks
             check(outside is { Status: 200, Changed: true } && await CountAsync("SELECT COUNT(*) FROM app.area_parent_ended WHERE area_id = @c AND parent_area_id = @p2;", ("@c", c), ("@p2", p2)) == 1
                 && await ScalarAsync("SELECT parent_area_id FROM app.area WHERE id = @c;", ("@c", c)) is null,
                 "parent history: moving to the top ends the link to P2");
+        }
+
+        /// <summary>Wie viele Datensätze die Kette von heute (Controllers.ChainSql, abgeschrieben) auf der nächsten Stufe findet — mehr als einer: zufällig, welcher gilt.</summary>
+        private static async Task<int> TodaysChainCandidatesAsync(SqlConnection connection, Guid area, DateTimeOffset at)
+        {
+            await using var cmd = new SqlCommand("""
+                WITH links AS (
+                    SELECT a.id AS area_id, a.parent_area_id FROM app.area a WHERE a.parent_area_id IS NOT NULL
+                    UNION ALL
+                    SELECT p.area_id, p.parent_area_id FROM app.area_parent_ended p WHERE p.ended_at > @at
+                ),
+                chain AS (
+                    SELECT CAST(@area AS uniqueidentifier) AS id, 0 AS depth
+                    UNION ALL
+                    SELECT l.parent_area_id, c.depth + 1 FROM chain c JOIN links l ON l.area_id = c.id WHERE c.depth < 16
+                ),
+                found AS (
+                    SELECT ch.depth, x.controller_id FROM chain ch
+                    JOIN app.controller_attachment x ON x.area_id = ch.id AND x.live_from <= @at
+                         AND (x.state = N'live' OR (x.state = N'ended' AND x.ended_at > @at))
+                )
+                SELECT COUNT(DISTINCT controller_id) FROM found WHERE depth = (SELECT MIN(depth) FROM found)
+                OPTION (MAXRECURSION 20);
+                """, connection);
+            cmd.Parameters.AddWithValue("@area", area);
+            cmd.Parameters.AddWithValue("@at", at);
+            return (int)(await cmd.ExecuteScalarAsync())!;
         }
 
         /// <summary>Die Kette von Controllers.cs mit dem Vorschlag dieses Pakets: die heutige Verbindung gilt erst seit parent_since, eine beendete nur bis zu ihrem Ende.</summary>

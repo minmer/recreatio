@@ -204,9 +204,9 @@ try {
   const hits = HM.searchArchive('Ozeasz', items);
   const tHit = hits.find((h) => h.where === 'transcript' && h.at === 174);
   ok(tHit !== undefined && tHit.point === 'z4', 'search: a transcript hit at 2:54, where point z4 is spoken');
-  ok(X.hitHref('MINE', tHit).includes('/transkrypt/z4/') && X.hitHref('MINE', tHit).endsWith('?t=174'), 'search: it opens Transkrypt with the delivery, the point and the second');
+  ok(tHit.point === 'z4' && X.hitHref('MINE', tHit).includes('/transkrypt/') && X.hitHref('MINE', tHit).includes(tHit.delivery) && X.hitHref('MINE', tHit).endsWith('?t=174'), 'search: the hit knows its point; it opens Transkrypt of that delivery at that second (withMoment)');
   ok(HM.searchArchive('Koinonii', items).some((h) => h.item.id === 'art-2025'), 'search: other texts are found too');
-  eq(HM.blockUses(mine.list.filter((e) => e.data.use === 'block'), mine)[0].users.length, 0, 'blocks: "used in N"');
+  eq(HM.blockUses(mine.list.filter((e) => e.data.use === 'block'), mine)[0].count, 0, 'blocks: "used in N"');
   const topics = HM.topicsOf(items, []);
   ok(topics.some((x) => x.key === 'wspólnota' && x.items.length === 1), 'topics: with what uses them');
 

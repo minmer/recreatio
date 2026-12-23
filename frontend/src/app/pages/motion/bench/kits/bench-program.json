@@ -1,7 +1,7 @@
 {
   "ref": "bench-program",
   "name": { "en": "Workbench for programs", "de": "Werkbank für Programme", "pl": "Stół roboczy do programów" },
-  "version": "2026-12-22",
+  "version": "2026-12-23",
   "about": {
     "en": "The toolbox of a program: Blocks first (insert a statement at the chosen line, move a line up or down), then the four categories of the base. Lines are grouped, noted and connected like words.",
     "de": "Der Werkzeugkasten eines Programms: zuerst Bausteine (eine Anweisung an der gewählten Zeile einfügen, eine Zeile nach oben oder unten schieben), dann die vier Kategorien der Grundlage. Zeilen werden gruppiert, notiert und verbunden wie Wörter.",

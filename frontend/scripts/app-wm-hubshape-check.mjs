@@ -169,7 +169,7 @@ for (const [depth, hintDepth, fan, towers] of [[2, 2, 3, 90], [5, 4, 2, 600]]) {
     const { Group } = await import('three');
     const parent = new Group();
     const kit = X.createHubs(parent, mkU(), 'desktop');
-    kit.update(inp.hubs.map((h) => ({ h, foot: 0 })), [], [], () => 0, { land: [90, 110, 90], floor: [20, 30, 40], surface: [240, 240, 240] }, { ground: [10, 20, 30], structure: [60, 70, 80], knowledge: [40, 200, 230], obstacle: [200, 40, 40], path: [200, 200, 200], klass: [120, 80, 200], choice: [255, 194, 74] }, false);
+    kit.update(inp.hubs.map((h) => ({ h, foot: 0 })), [], () => 0, { land: [90, 110, 90], floor: [20, 30, 40], surface: [240, 240, 240] }, { ground: [10, 20, 30], structure: [60, 70, 80], knowledge: [40, 200, 230], obstacle: [200, 40, 40], path: [200, 200, 200], klass: [120, 80, 200], choice: [255, 194, 74] }, false);
     const want = new Map();
     for (const h of inp.hubs) { const s = X.HS.hubShape(h.rank); want.set(s.key, (want.get(s.key) ?? 0) + s.rings); }
     const counts = new Map();

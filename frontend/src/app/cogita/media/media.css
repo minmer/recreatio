@@ -92,6 +92,9 @@
   border-radius: var(--wk-radius-xs);
 }
 
+/* 2026-12-23 — ein Bild, das sich über dem ganzen Bildschirm öffnet. */
+.cg-media-image.is-zoomable { cursor: zoom-in; }
+.cg-media-image.is-zoomable:focus-visible { outline: 2px solid var(--wk-focus, currentColor); outline-offset: 2px; }
 .cg-media-image.is-loading {
   min-height: 6rem;
   background: var(--wk-line);

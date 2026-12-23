@@ -104,7 +104,8 @@ import type { PlaceKind } from '../../ui/stage/placeTypes';
 import { worldTrail, WORLD_WORDS, type WorldFocus, type WorldThing } from '../../ui/stage/stageModel';
 import { labApproach } from '../../ui/stage/stageSettings';
 import { leaveEntry, toggleBrowserFull } from '../../ui/stage/stageStore';
-import { useBoxSize, useRegisterPlaces, useStagePlace, type PlaceOpener } from '../../ui/stage/usePlace';
+import { StageDock, useBoxSize, useRegisterPlaces, useStagePlace, type PlaceOpener } from '../../ui/stage/usePlace';
+import { CalcDockSlot } from '../calc/calcHost';
 import { episodesOf } from '../episode/episodeLib';
 import { readClassSession, readWorksheet } from '../layers/layers';
 import { labStagesFor } from './model/labStage';
@@ -1599,6 +1600,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       {mapNode === null ? content : createPortal(content, mapNode)}
       {runPlace}
       {detourPlace}
+      {/* W15 — the calculator's strip goes along: below every place of the world, in the stage's own row (nothing while closed). */}
+      <StageDock><CalcDockSlot /></StageDock>
       <div ref={mapSlot} className="cg-wm-slot" data-world-slot={full === null ? (tight ? 'still' : 'page') : 'stage'}>
         {tight && (
           <div className="wk-place-still" data-place-still="map" data-world-still="">

@@ -1,7 +1,7 @@
 {
   "ref": "bench-text",
   "name": { "en": "Workbench for texts", "de": "Werkbank für Texte", "pl": "Stół roboczy do tekstów" },
-  "version": "2026-12-22",
+  "version": "2026-12-23",
   "about": {
     "en": "The toolbox of a text: Find first (the find field, the rule layers, all the same words), then the four categories of the base. A mark of a text may be split.",
     "de": "Der Werkzeugkasten eines Textes: zuerst Suchen (das Suchfeld, die Regelebenen, alle gleichen Wörter), dann die vier Kategorien der Grundlage. Eine Markierung im Text lässt sich teilen.",
@@ -24,6 +24,16 @@
           "ask": [{ "name": "at", "label": { "en": "Where? Tap the first word of the second part.", "de": "Wo? Tippe auf das erste Wort des zweiten Teils.", "pl": "Gdzie? Stuknij pierwsze słowo drugiej części." }, "place": true }],
           "do": [{ "set": { "a.split": "at" } }] }
       ]
+    },
+    {
+      "kind": "text",
+      "options": {
+        "mark": ["give", "noteOn", "split", "remove"],
+        "link": ["remove"],
+        "word": ["markIn", "same", "noteOn"],
+        "phrase": ["markIn", "noteOn"],
+        "verse": ["markIn", "noteOn"]
+      }
     },
     {
       "kind": "marks", "extend": "bench-base",

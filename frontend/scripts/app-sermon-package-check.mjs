@@ -238,6 +238,14 @@ try {
   ok(authorView.includes('type="color"') && authorView.includes('accept="image/*"'), 'author: accent colour and a picture file to choose');
   ok(X.renderToStaticMarkup(X.createElement(X.SeriesPicture, { at: null, size: 'card', openFile: async () => null, onSet: () => undefined, upload: async () => null, owner: 'proj' })).includes('sp-empty'), 'author: no picture yet → a drop zone');
   eq(X.renderToStaticMarkup(X.createElement(X.SeriesPicture, { at: null, size: 'header', openFile: async () => null })), '', 'no picture, no author: nothing');
+  const empty = (size, extra = {}) => X.renderToStaticMarkup(X.createElement(X.SeriesPicture, { at: null, size, openFile: async () => null, onSet: () => undefined, owner: 'text1', ...extra }));
+  for (const size of ['header', 'card', 'thumb']) ok(empty(size).includes('sp-empty'), `author, no picture (own or inherited), size ${size}: the empty tile`);
+  ok(empty('thumb', { upload: async () => null }).includes('<button') && empty('thumb', { upload: async () => null }).includes('accept="image/*"'), 'author, thumb: the empty tile chooses a picture');
+  eq(empty('background'), '', 'author, background: never an empty tile');
+  const inheritedView = html({ size: 'header', onSet: () => undefined, upload: async () => null, owner: 'text1' });
+  ok(inheritedView.includes('Zmień obraz cyklu') && inheritedView.includes('Własny obraz tutaj'), 'inherited picture: change the series picture, or an own picture here');
+  ok(!inheritedView.includes('Usuń obraz'), 'inherited picture: the series picture is not removed from a sermon');
+  ok(html({ size: 'header', onSet: () => undefined, upload: async () => null, owner: 'proj' }).includes('Usuń obraz'), 'own picture: it can be removed');
   const scope = X.renderToStaticMarkup(X.createElement(X.AccentScope, { at }, 'x'));
   const pair = PI.accentPair('#123456');
   ok(scope.includes(`--sermon-accent-light:${pair.light}`) && scope.includes(`--sermon-accent-dark:${pair.dark}`), 'AccentScope: the pair for light and dark mode');

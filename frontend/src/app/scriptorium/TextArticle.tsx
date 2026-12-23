@@ -25,9 +25,10 @@ import { parseMarkup } from '../library/libraryMarkup';
 import { QuoteFigure } from '../library/LibraryText';
 import { blocksKeyOf } from '../library/blocks';
 import { Blocks, countNotes, MarkupLinks, NoteList, Segs, StatementCard } from '../library/markupView';
-import { dateWords, deliveriesOf, mediaFile, planOf, timeLink } from './sermon';
+import { dateWords, deliveriesOf, mediaFile, timeLink } from './sermon';
 import { DeliveriesSection, MediaPlayer, PlanSection } from './SermonParts';
 import { typeLines } from './textTypes';
+import { flatPlan } from './sermons/blocks';
 
 export function TextArticle({ entry, look, prefix = '', heading = 'h2', hrefOf, compact = false, delivery = null, onDelivery }: {
   entry: LibEntry;
@@ -47,7 +48,11 @@ export function TextArticle({ entry, look, prefix = '', heading = 'h2', hrefOf, 
   const t = useT();
   const d = entry.data;
   /* Gelesen EINMAL: die Fussnoten hängen an genau diesen Bäumen — erst der Plan, dann die Treść. */
-  const plan = useMemo(() => planOf(d).map((point) => ({ point, blocks: parseMarkup(point.text) })), [d]);
+  /* 2026-12-23 — through the building blocks: an include point shows its block's title, the block's points one level deeper. */
+  const plan = useMemo(() => flatPlan(entry, look).map((p) => {
+    const point = { id: p.id, text: p.text, depth: p.depth, kind: p.kind === 'block' ? ('thought' as const) : p.kind, note: '' };
+    return { point, blocks: parseMarkup(point.text) };
+  }), [entry, look]);
   const body = useMemo(() => parseMarkup(str(d, 'body')), [d]);
   const further = useMemo(() => parseMarkup(str(d, 'further')), [d]);
   /* 2026-10-23 — neu gerechnet, wenn eine Quelle nachkommt (die Bibliothek eines Textes des Skryptorium lädt auf einer Seite später). */

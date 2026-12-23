@@ -108,7 +108,13 @@
     "replace": "Another picture…",
     "removeAsk": "Remove the picture?",
     "remove": "Remove picture",
-    "dropHere": "Drop the picture to attach it"
+    "dropHere": "Drop the picture to attach it",
+    "replaceShared": {
+      "project": "Change the series picture…",
+      "node": "Change the picture of the day…",
+      "text": "Change the picture…"
+    },
+    "ownHere": "Own picture here…"
   },
   "accent": {
     "label": "Accent colour",

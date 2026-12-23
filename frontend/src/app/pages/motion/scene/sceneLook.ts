@@ -11,10 +11,12 @@
  *   thing   "levels": { "far": "…", "middle": "…", "near": "…" }           — its words at each zoom level ("" = none there)
  *           "sub": "Oz 6,6"   a small second line    "appear": "middle"   drawn only from that level on    "tone": "warn"
  *           "src", "fit", "opacity", "background": true                   — a picture; as the faded background of the whole scene
- *   world   "zoom": { "middle": 1.6, "near": 3.2, "words": 0.5 }          — the levels by camera zoom (1 = the whole drawing) and the
- *                                                                           size of the words at the whole view (1 = as always)
+ *   world   "zoom": { "middle": 1.6, "near": 3.2, "words": 0.5 }          — the levels by zoom, counted as on a screen where the whole
+ *                                                                           drawing is 330 px wide (1 = the whole drawing on a phone;
+ *                                                                           the app multiplies the camera zoom by the shown width / 330),
+ *                                                                           and the size of the words at the whole view (1 = as always)
  *           "ways": [{ "id", "name", "points": [ids], "labels": { id: "0:15" }, "says": { id: "…" }, "faded": [ids], "half": [ids],
- *                      "on": true, "zoom": 3.2 }]                          — ordered lines through things, numbered stations
+ *                      "on": true, "zoom": 3.2 }]                          — ordered lines through things, numbered stations (zoom as above)
  *           "roam": true                                                   — the reader zooms and pans (pinch, Ctrl+wheel, double tap)
  * </code>
  */
@@ -77,7 +79,7 @@ export interface ThingLook {
 }
 
 export interface ZoomSpec {
-  /** From this camera zoom on (1 = the whole drawing) the middle level, from `near` the near one. */
+  /** From this zoom on the middle level, from `near` the near one — counted as on a screen where the whole drawing is 330 px wide. */
   readonly middle: number;
   readonly near: number;
   /** The scene's words at the whole view against the usual size (a scene made to be zoomed into has smaller ones). */
@@ -182,7 +184,7 @@ export function readWays(v: unknown): WaySpec[] {
   });
 }
 
-/** The zoom level at a camera zoom (1 = the whole drawing). */
+/** The zoom level at a zoom `z` (camera zoom × shown width / 330). */
 export function levelAt(zoom: ZoomSpec | null, z: number): ZoomLevel | null {
   if (zoom === null) return null;
   return z >= zoom.near - 1e-6 ? 'near' : z >= zoom.middle - 1e-6 ? 'middle' : 'far';

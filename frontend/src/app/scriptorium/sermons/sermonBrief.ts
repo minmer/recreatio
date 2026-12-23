@@ -11,19 +11,19 @@
  */
 
 import { ids, itemsOf, PUBLICATION_KIND, str, tagsOf, type LibEntry } from '../../library/libraryKinds';
-import { coverageOf, planOf } from '../sermon';
+import { planOf } from '../sermon';
 import { readWork, type WorkModel } from '../work/workModel';
-import { flatPlan, isBlock } from './blocks';
+import { isBlock } from './blocks';
+import { blockUsage, derivationsOf, listenersOfText, repeatsFor } from './blockUsage';
 import { notesOf } from './boardData';
 import { companionsOf } from './companions';
 import { litDayName } from './litDay';
 import { pictureOfText, readPicture, type Picture, type PictureAt } from './picture';
 import { uncheckedOf } from './proposals';
 import { missingIn } from './publish';
-import { correctionsOf, hasRecording, isSermon, placesOf, positionOf, sermonDeliveries, sermonOf, sermonsIn, sharedAt, stepOf, structuresOf, variantName, type DayOf, type Place, type SermonLook, type SharedPart } from './sermonModel';
+import { correctionsOf, hasRecording, isSermon, placesOf, positionOf, sermonDeliveries, sermonOf, sermonsIn, sharedAt, structuresOf, variantName, type DayOf, type Place, type SermonLook, type SharedPart } from './sermonModel';
 import { stationName, stationOverlaps, stationsIn, whereOf, type Station } from './stations';
 import { strandKeysIn, strandsOf } from './strands';
-import { stretchesOf } from './stretch';
 import { slotsOf } from './structure';
 import { fictionOf, langOf, originOf } from './textFacts';
 
@@ -115,73 +115,55 @@ function projectsOf(look: SermonLook): Json[] {
 }
 
 /**
- * A BLOCK WITH ITS USES — per sermon that includes it (directly or through another block): the include point, what it skips and
- * reorders; per delivery of that sermon: every point of the block as said / short / skipped with its stretch in seconds
- * (stretch.ts), or `planSkipped` when the sermon leaves it out. `repeats`: two sermons that took it for the same place or audience
- * (deliveries of one sermon and audience variants of one day are not repeats).
+ * A BLOCK WITH ITS USES, from the app's own table (`blockUsage.ts`, the same as the block page): per text that includes it (also
+ * through another block) the include point, what it skips and reorders; per delivery of that text each block point said /
+ * short / skipped / open (no coverage) / left (left out by the plan) with its stretch in seconds. `repeats`: the app's repeat
+ * warning (`repeatsFor`) — an earlier delivery of another text said the same points to the same listeners (deliveries of one
+ * sermon and audience variants of one day are not repeats). `derivations`: texts it grew from (basis) or into (derived).
  */
 function blocksOf(look: SermonLook, stations: readonly Station[]): Json[] {
   const blocks = look.all().filter((e) => isBlock(e)).slice(0, BRIEF_LIMITS.blocks);
-  if (blocks.length === 0) return [];
-  /* Every text whose plan takes any block, with its plan opened once. */
-  const takers = look.all().filter((e) => e.kind === 'text' && planOf(e.data).some((p) => p.include !== undefined))
-    .map((text) => ({ text, flat: flatPlan(text, look, { keepSkipped: true }) }));
   return blocks.map((block) => {
-    const points = flatPlan(block, look).map((p) => said({ id: p.id, text: cut(p.short || p.text, BRIEF_LIMITS.point), depth: p.depth, block: p.include ?? '' }));
-    const uses: Json[] = [];
-    const facts: { text: string; place: string; shown: string; audience: readonly string[]; step: string }[] = [];
-    for (const { text, flat } of takers) {
-      if (text.id === block.id) continue;
-      for (const at of flat.filter((p) => p.include === block.id)) {
-        if (uses.length >= BRIEF_LIMITS.uses) break;
-        const raw = planOf(look.get(at.from)?.data ?? {}).find((p) => p.id === at.own);
-        const inside = flat.filter((p) => p.id.startsWith(`${at.id}/`));
-        const sermon = isSermon(text, look) ? sermonOf(text, look) : null;
-        const place = sermon?.places[0];
-        const step = place === undefined ? null : stepOf(place, look);
-        const deliveries = sermonDeliveries(text, look);
-        const where = whereOf(text.data, stations, { place: str(deliveries[0]?.data ?? {}, 'place'), date: str(deliveries[0]?.data ?? {}, 'date') || str(text.data, 'date') });
-        facts.push({ text: text.id, place: where.place.toLowerCase(), shown: where.place, audience: sermon?.audience ?? [], step: step === null || place === undefined ? '' : `${place.model.project.id}:${step.id}` });
-        uses.push(said({
-          text: text.id, title: str(text.data, 'title'), date: str(text.data, 'date') || str(deliveries[0]?.data ?? {}, 'date'), point: at.id, sermon: sermon !== null,
-          place: where.place, placeDerived: where.derived, audience: sermon?.audience ?? [], in: place === undefined ? undefined : placeDoc(place, look),
-          skip: raw?.skip ?? [], order: raw?.order ?? [], via: at.block === null ? '' : at.block.id,
-          deliveries: deliveries.slice(0, BRIEF_LIMITS.deliveries).map((dl) => {
-            const coverage = new Map(coverageOf(dl.data).map((c) => [c.point, c]));
-            const stretches = new Map(stretchesOf(dl.data).map((s) => [s.point, s]));
-            const dw = whereOf(dl.data, stations, { date: str(text.data, 'date') });
-            const cell = (id: string, planSkipped: boolean): Json => {
-              const c = coverage.get(id);
-              const s = stretches.get(id);
-              return kept({ point: id.slice(at.id.length + 1) || id, state: planSkipped ? 'planSkipped' : c?.state || 'unknown', from: s?.from, to: s?.to ?? undefined, n: s?.n });
-            };
-            const whole = coverage.get(at.id);
-            const wholeStretch = stretches.get(at.id);
-            return said({
-              id: dl.id, date: str(dl.data, 'date'), time: str(dl.data, 'time'), occasion: str(dl.data, 'occasion'), place: dw.place, placeDerived: dw.derived, lang: langOf(dl.data),
-              whole: whole === undefined ? undefined : kept({ state: whole.state || 'unknown', from: wholeStretch?.from, to: wholeStretch?.to ?? undefined }),
-              points: inside.map((p) => cell(p.id, p.skipped))
-            });
-          })
-        }));
-      }
-    }
-    /* A repeat: two different sermons that took this block for the same place or audience — not two variants of one day. */
+    const usage = blockUsage(block, look, stations);
+    const uses = usage.uses.slice(0, BRIEF_LIMITS.uses).map((u) => {
+      const sermon = u.inBlock || !isSermon(u.text, look) ? null : sermonOf(u.text, look);
+      const place = sermon?.places[0] ?? placesOf(u.text.id, look)[0];
+      /* Deliveries come newest first; the place of the text is its own, else its newest delivery's, else the station's. */
+      const newest = u.deliveries[0]?.delivery.data ?? {};
+      const where = whereOf(u.text.data, stations, { place: str(newest, 'place'), date: str(newest, 'date') || str(u.text.data, 'date') });
+      return said({
+        text: u.text.id, title: str(u.text.data, 'title'), date: str(u.text.data, 'date') || u.deliveries[u.deliveries.length - 1]?.date || '', point: u.via,
+        through: u.through?.id ?? '', inBlock: u.inBlock, leftOut: u.leftOut, sermon: sermon !== null,
+        place: where.place, placeDerived: where.derived, audience: sermon?.audience ?? [], in: place === undefined ? undefined : placeDoc(place, look),
+        skip: u.skip, order: u.order,
+        deliveries: u.deliveries.slice(0, BRIEF_LIMITS.deliveries).map((d) => said({
+          id: d.delivery.id, date: d.date, time: str(d.delivery.data, 'time'), occasion: str(d.delivery.data, 'occasion'), place: d.place, audience: d.audience,
+          lang: langOf(d.delivery.data), said: d.said,
+          whole: d.whole === null ? undefined : kept({ from: d.whole.from, to: d.whole.to ?? undefined }),
+          points: d.cells.map((c) => kept({ point: c.column, state: c.state, at: c.at, from: c.stretch?.from, to: c.stretch?.to ?? undefined, n: c.spoken ?? undefined }))
+        }))
+      });
+    });
+    /* The app's repeat warning, for every text that takes the block. */
     const repeats: Json[] = [];
-    for (let i = 0; i < facts.length && repeats.length < BRIEF_LIMITS.repeats; i += 1) {
-      for (let j = i + 1; j < facts.length && repeats.length < BRIEF_LIMITS.repeats; j += 1) {
-        const [a, b] = [facts[i]!, facts[j]!];
-        if (a.text === b.text || (a.step !== '' && a.step === b.step)) continue;
-        const shared = a.audience.filter((x) => b.audience.some((y) => y.toLowerCase() === x.toLowerCase()));
-        if (a.place !== '' && a.place === b.place) repeats.push({ texts: [a.text, b.text], same: 'place', value: a.shown });
-        else if (shared.length > 0) repeats.push({ texts: [a.text, b.text], same: 'audience', value: shared.join(', ') });
+    const seen = new Set<string>();
+    for (const u of usage.uses) {
+      if (u.inBlock || repeats.length >= BRIEF_LIMITS.repeats) continue;
+      for (const r of repeatsFor(u.text, listenersOfText(u.text, look, stations), look, { stations })) {
+        const id = `${u.text.id}:${r.delivery.id}`;
+        if (r.block.id !== block.id || seen.has(id) || repeats.length >= BRIEF_LIMITS.repeats) continue;
+        seen.add(id);
+        repeats.push(said({ text: u.text.id, earlier: r.text.id, delivery: r.delivery.id, date: r.date, place: r.place, why: r.why, points: r.points }));
       }
     }
-    const spoken = uses.reduce((n, u) => n + ((u.deliveries as Json[] | undefined)?.length ?? 0), 0);
+    const dates = usage.uses.flatMap((u) => [str(u.text.data, 'date'), ...u.deliveries.map((d) => d.date)]).filter((d) => d !== '');
     return said({
       id: block.id, key: block.key, title: str(block.data, 'title'), summary: cut(str(block.data, 'summary'), BRIEF_LIMITS.summary), topics: tagsOf(block.data, 'topics'),
-      about: ids(block.data, 'about'), lang: langOf(block.data), points, usedIn: uses.length, deliveries: spoken, uses, repeats,
-      lastUsed: uses.map((u) => String(u.date ?? '')).sort().pop()
+      about: ids(block.data, 'about'), lang: langOf(block.data),
+      points: usage.columns.map((c) => said({ id: c.id, text: cut(c.short || c.text, BRIEF_LIMITS.point), depth: c.depth, said: usage.saidTimes.get(c.id) ?? 0 })),
+      usedIn: usage.texts, deliveries: usage.deliveries, uses, repeats,
+      derivations: derivationsOf(block, look).map((d) => ({ text: d.text.id, title: str(d.text.data, 'title'), relation: d.relation })),
+      lastUsed: dates.sort().pop()
     });
   }).sort((a, b) => Number(b.usedIn ?? 0) - Number(a.usedIn ?? 0) || String(a.title ?? '').localeCompare(String(b.title ?? '')));
 }

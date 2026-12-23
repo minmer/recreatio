@@ -81,7 +81,9 @@ export function StepControls({ back, forward, countdown }: {
       {forward !== null && (
         <span className="cg-flow-round is-forward">
           <button type="button" className="wk-btn cg-flow-forward" onClick={forward} autoFocus data-flow-go="">
-            <span className="cg-flow-word">{t('cogitaLearn.words.goOn')}{countdown?.((seconds) => <span className="cg-flow-left" data-flow-left={seconds}>{t('cogitaStory.step.inSeconds', { seconds })}</span>)}</span><b aria-hidden>›</b>
+            <span className="cg-flow-word">{t('cogitaLearn.words.goOn')}{countdown?.((seconds) => <span className="cg-flow-left" data-flow-left={seconds}>{t('cogitaStory.step.inSeconds', { seconds })}</span>)}</span>
+            {/* 2026-12-23 — while it counts, the round shows the bare number; the arrow comes back on hover, after "in 5 s". */}
+            <b aria-hidden><span className="cg-flow-arrow">›</span>{countdown?.((seconds) => <span className="cg-flow-count" data-flow-count={seconds}>{seconds}</span>)}</b>
           </button>
         </span>
       )}

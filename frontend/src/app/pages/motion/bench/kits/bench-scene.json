@@ -5,7 +5,7 @@
     "de": "Werkbank für Szenen",
     "pl": "Stół roboczy do scen"
   },
-  "version": "2026-12-22",
+  "version": "2026-12-23",
   "about": {
     "en": "The toolbox of a scene (a circuit, a lab): Parts first, with a Measure group, then the four categories of the base. What the inspector offered today is written here as tools: a value one may set, turn, back into the box, renew; every action of a scene kit is a tool of the same name.",
     "de": "Der Werkzeugkasten einer Szene (ein Stromkreis, ein Labor): zuerst Teile, mit einer Gruppe Messen, dann die vier Kategorien der Grundlage. Was der Inspektor bisher bot, steht hier als Werkzeug: ein Wert, den man einstellen darf, drehen, zurück in die Kiste, erneuern; jede Aktion eines Szenen-Kits ist ein Werkzeug gleichen Namens.",
@@ -68,7 +68,10 @@
         },
         {
           "id": "value",
-          "for": "edit",
+          "for": [
+            "edit",
+            "box"
+          ],
           "label": "{label}",
           "icon": "value",
           "on": [
@@ -80,6 +83,7 @@
               "label": "{label}",
               "number": true,
               "unit": "{unit}",
+              "from": "{series}",
               "min": "{min}",
               "max": "{max}",
               "value": "a.{prop}"
@@ -161,6 +165,11 @@
         },
         {
           "actions": true
+        },
+        {
+          "damage": true,
+          "link": false,
+          "tool": "renew"
         },
         {
           "can": "remove",

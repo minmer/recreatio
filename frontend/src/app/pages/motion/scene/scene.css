@@ -462,8 +462,7 @@
 
 /* a connection's look: its line, tone and icon (a kind is never told by colour alone) */
 .sc-link-g[data-hidden="1"] { display: none; }
-.sc-link-g[data-line="dashed"] .sc-link { stroke-dasharray: 7 5; }
-.sc-link-g[data-line="dotted"] .sc-link { stroke-dasharray: 1.5 5; }
+.sc-link-g[data-line="dotted"] .sc-link { stroke-linecap: round; }
 .sc-link-g[data-quiet="1"] .sc-link { opacity: 0.55; }
 .sc-link-g[data-tone="accent"] .sc-link, .sc-link-g[data-tone="accent"] .sc-tip { stroke: var(--wk-accent); }
 .sc-link-g[data-tone="info"] .sc-link { stroke: var(--wk-info, var(--wk-accent)); }
@@ -487,12 +486,12 @@
 .sc-ways, .sc-stations { pointer-events: none; }
 .sc-way { fill: none; stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; opacity: 0.7; }
 .sc-way.is-a { stroke: var(--wk-accent); }
-.sc-way.is-b { stroke: var(--wk-warn); stroke-dasharray: 9 6; }
+.sc-way.is-b { stroke: var(--wk-info, var(--wk-warn)); stroke-dasharray: 9 6; }
 .sc-station { pointer-events: auto; cursor: pointer; }
 .sc-station[role="img"] { cursor: default; }
 .sc-station circle { stroke: var(--wk-surface); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .sc-station.is-a circle { fill: var(--wk-accent); }
-.sc-station.is-b circle { fill: var(--wk-warn); }
+.sc-station.is-b circle { fill: var(--wk-info, var(--wk-warn)); }
 .sc-station text { fill: var(--wk-surface); text-anchor: middle; dominant-baseline: central; font-weight: 700; font-variant-numeric: tabular-nums; }
 .sc-station .sc-station-label { fill: var(--wk-ink-2); text-anchor: start; font-weight: 600; stroke: var(--wk-surface); stroke-width: 3px; stroke-linejoin: round; paint-order: stroke fill; }
 .sc-station.is-now circle { stroke: var(--wk-ink); stroke-width: 3px; }

@@ -92,17 +92,16 @@ BEGIN
 END
 GO
 
-/* NUR ANFÜGEN: kein UPDATE, kein DELETE — außer beim Löschen eines ganzen Bereichs, das es ausdrücklich sagt. */
+/*
+    NUR ANFÜGEN: kein UPDATE, kein DELETE — und kein Schalter, der es aufhebt. (Ein Schalter über SESSION_CONTEXT ging
+    nicht: die Produktion ist ein SQL Server vor 2016 und kennt die Funktion nicht.) Muss je eine Zeile weg, tut es ein
+    vom Eigentümer bestätigtes Skript ausdrücklich mit DISABLE TRIGGER — sichtbar, nicht nebenbei.
+*/
 IF OBJECT_ID('app.tr_change_append_only', 'TR') IS NULL
     EXEC (N'
 CREATE TRIGGER app.tr_change_append_only ON app.change INSTEAD OF UPDATE, DELETE AS
 BEGIN
     SET NOCOUNT ON;
-    IF NOT EXISTS (SELECT 1 FROM inserted) AND CAST(SESSION_CONTEXT(N''recreatio.purge'') AS int) = 1
-    BEGIN
-        DELETE c FROM app.change c JOIN deleted d ON d.id = c.id;
-        RETURN;
-    END
     IF EXISTS (SELECT 1 FROM deleted)
         THROW 51480, N''app.change: nur anfügen.'', 1;
 END');

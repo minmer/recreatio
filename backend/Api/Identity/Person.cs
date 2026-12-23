@@ -110,9 +110,11 @@ public static class Person
         var releases = new List<object>();
 
         await using (var cmd = new SqlCommand("""
-            SELECT p.field, p.area_id, a.name, p.epoch, p.released_at
+            SELECT p.field, p.area_id, a.name, p.epoch, p.released_at,
+                   CAST(CASE WHEN e.key_public IS NULL THEN 0 ELSE 1 END AS bit)
             FROM app.person_release p
             JOIN app.area a ON a.id = p.area_id
+            LEFT JOIN app.area_epoch e ON e.area_id = p.area_id AND e.epoch = p.epoch
             WHERE p.role_id = @r
             ORDER BY a.name, p.field;
             """, connection))
@@ -128,7 +130,10 @@ public static class Person
                     areaId = Ids.ToText(reader.GetGuid(1)),
                     areaName = reader.GetString(2),
                     epoch = reader.GetInt32(3),
-                    releasedAt = reader.GetDateTimeOffset(4)
+                    releasedAt = reader.GetDateTimeOffset(4),
+
+                    /* S4 (Phase 0) — unter einem JAWNEN Schlüssel: jeder kann es lesen; die Oberfläche bietet „Wycofaj". */
+                    underPublicKey = reader.GetBoolean(5)
                 });
             }
         }
@@ -250,7 +255,7 @@ public static class Person
         });
     }
 
-    public sealed record ForgetRequest(string Field);
+    public sealed record ForgetRequest(string Field, Roles.RoleActProof? Act = null);
 
     /// <summary>
     /// Eine Angabe loeschen — mitsamt ihren Freigaben.
@@ -271,7 +276,16 @@ public static class Person
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await MineAsync(ctx, connection, who.Value.AccountId, roleId)) return;
 
+        var own = await OwnPersonAsync(connection, who.Value.AccountId, roleId, ctx.RequestAborted);
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+
+        /* A9 — die eigene Person immer; eine geteilte Rolle nur, wer sie führt. */
+        if (!await OwnOrLeadsAsync(ctx, connection, tx, who.Value.AccountId, roleId, own, body.Act,
+                "person-forget", Roles.ActSubject.PersonForget(field)))
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            return;
+        }
 
         try
         {
@@ -305,7 +319,7 @@ public static class Person
 
     /* -- Freigeben ---------------------------------------------------------- */
 
-    public sealed record ReleaseRequest(string Field, string AreaId, int Epoch, string Sealed);
+    public sealed record ReleaseRequest(string Field, string AreaId, int Epoch, string Sealed, Roles.RoleActProof? Act = null);
 
     /// <summary>
     /// EINE Angabe an EINEN Bereich.
@@ -360,6 +374,40 @@ public static class Person
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await MineAsync(ctx, connection, who.Value.AccountId, roleId)) return;
 
+        /*
+         * S4 (Phase 0) — NIE UNTER EINEM JAWNEN SCHLÜSSEL. Ein Bereich mit öffentlichem Epochenschlüssel gibt ihn
+         * jedem (`/area/{id}/key`); eine Telefonnummer darunter wäre veröffentlicht, nicht freigegeben. Dieselbe
+         * Regel wie für Namen (`Names.EpochProblemAsync`).
+         */
+        await using (var open = new SqlCommand(
+            "SELECT CAST(CASE WHEN key_public IS NULL THEN 0 ELSE 1 END AS bit) FROM app.area_epoch WHERE area_id = @area AND epoch = @epoch;",
+            connection))
+        {
+            open.Parameters.AddWithValue("@area", areaId);
+            open.Parameters.AddWithValue("@epoch", body.Epoch);
+            switch (await open.ExecuteScalarAsync(ctx.RequestAborted))
+            {
+                case null or DBNull:
+                    await Fail(ctx, StatusCodes.Status409Conflict, "Tej epoki obszaru nie ma — odśwież i spróbuj jeszcze raz.");
+                    return;
+                case true:
+                    await Fail(ctx, StatusCodes.Status409Conflict,
+                        "Ten obszar ma jawny klucz — to, co pod nim leży, może przeczytać każdy. Danych osobowych tam nie udostępniamy.");
+                    return;
+            }
+        }
+
+        var own = await OwnPersonAsync(connection, who.Value.AccountId, roleId, ctx.RequestAborted);
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+
+        /* A9 — die eigene Person immer; eine geteilte Rolle nur, wer sie führt. */
+        if (!await OwnOrLeadsAsync(ctx, connection, tx, who.Value.AccountId, roleId, own, body.Act,
+                "person-release", Roles.ActSubject.PersonRelease(field, areaId, body.Epoch)))
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            return;
+        }
+
         await using var cmd = new SqlCommand("""
             UPDATE app.person_release
                SET epoch = @epoch, sealed_blob = @blob, released_at = @now
@@ -368,7 +416,7 @@ public static class Person
             IF @@ROWCOUNT = 0
                 INSERT INTO app.person_release (role_id, field, area_id, epoch, sealed_blob, released_at)
                 VALUES (@r, @f, @area, @epoch, @blob, @now);
-            """, connection);
+            """, connection, tx);
 
         cmd.Parameters.AddWithValue("@r", roleId);
         cmd.Parameters.AddWithValue("@f", field);
@@ -380,9 +428,11 @@ public static class Person
         try
         {
             await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
+            await tx.CommitAsync(ctx.RequestAborted);
         }
         catch (SqlException e) when (e.Number == 547)
         {
+            await tx.RollbackAsync(ctx.RequestAborted);
             /*
              * Der Fremdschluessel auf (role_id, field). Freigeben kann man nur,
              * was man hat — und das ist hier keine Meldung, sondern eine Regel
@@ -402,7 +452,7 @@ public static class Person
         });
     }
 
-    public sealed record WithdrawRequest(string Field, string AreaId);
+    public sealed record WithdrawRequest(string Field, string AreaId, Roles.RoleActProof? Act = null);
 
     private static async Task WithdrawAsync(HttpContext ctx, Db db, Guid roleId, WithdrawRequest body)
     {
@@ -418,15 +468,28 @@ public static class Person
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         if (!await MineAsync(ctx, connection, who.Value.AccountId, roleId)) return;
 
+        var field = (body.Field ?? string.Empty).Trim().ToLowerInvariant();
+        var own = await OwnPersonAsync(connection, who.Value.AccountId, roleId, ctx.RequestAborted);
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+
+        /* A9 — die eigene Person immer; eine geteilte Rolle nur, wer sie führt. */
+        if (!await OwnOrLeadsAsync(ctx, connection, tx, who.Value.AccountId, roleId, own, body.Act,
+                "person-withdraw", Roles.ActSubject.PersonWithdraw(field, areaId)))
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            return;
+        }
+
         await using var cmd = new SqlCommand(
             "DELETE FROM app.person_release WHERE role_id = @r AND field = @f AND area_id = @area;",
-            connection);
+            connection, tx);
 
         cmd.Parameters.AddWithValue("@r", roleId);
-        cmd.Parameters.AddWithValue("@f", (body.Field ?? string.Empty).Trim().ToLowerInvariant());
+        cmd.Parameters.AddWithValue("@f", field);
         cmd.Parameters.AddWithValue("@area", areaId);
 
         var gone = await cmd.ExecuteNonQueryAsync(ctx.RequestAborted) > 0;
+        await tx.CommitAsync(ctx.RequestAborted);
 
         await ctx.Response.WriteAsJsonAsync(new
         {
@@ -511,6 +574,23 @@ public static class Person
         await Fail(ctx, StatusCodes.Status403Forbidden, "To nie jest Twoja rola.");
         return false;
     }
+
+    /// <summary>
+    /// §14.3 A9 (Phase 0) — wer die Angaben einer Rolle LÖSCHEN, FREIGEBEN oder ZURÜCKZIEHEN darf: die eigene Person
+    /// (die das Konto selbst hält) immer; eine geteilte Rolle — ein Amt, eine Gruppe, eine Person unter einer Rolle —
+    /// nur, wer sie führt, bewiesen mit ihrer Unterschrift. Vorher genügte es, dazuzugehören.
+    /// </summary>
+    internal static bool IsOwnPerson(IEnumerable<Workspace.RoleRow> mine, Guid roleId) =>
+        mine.Any(r => r.Id == roleId && r.Kind == "person" && r.Depth == 1);
+
+    /// <summary>Vor der Transaktion zu fragen: <see cref="Workspace.RolesOfAsync"/> läuft ohne sie.</summary>
+    private static async Task<bool> OwnPersonAsync(SqlConnection connection, Guid accountId, Guid roleId, CancellationToken ct) =>
+        IsOwnPerson(await Workspace.RolesOfAsync(connection, accountId, ct), roleId);
+
+    private static async Task<bool> OwnOrLeadsAsync(
+        HttpContext ctx, SqlConnection connection, SqlTransaction tx, Guid accountId, Guid roleId, bool own,
+        Roles.RoleActProof? act, string kind, string subject) =>
+        own || await Roles.ProveAsync(ctx, connection, tx, accountId, act, kind, roleId, subject);
 
     private static Task Fail(HttpContext ctx, int status, string message)
     {

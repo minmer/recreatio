@@ -439,13 +439,17 @@ export function evidenceRules(w: Workspace): WorkspaceProblem[] {
     const invalid: string[] = [];
     for (const k of criteria.list) {
       const conds = conditionsOf(k.when);
-      const empty = (c: Condition) => c.finding === undefined && c.keywords === undefined && c.item === undefined && c.question === undefined && c.assembled === undefined && c.before === undefined && (c.any === undefined || c.any.length === 0);
+      const empty = (c: Condition) => c.finding === undefined && c.keywords === undefined && c.item === undefined && c.question === undefined && c.assembled === undefined && c.before === undefined && c.goal === undefined && (c.any === undefined || c.any.length === 0);
       let bad = empty(k.when);
       for (const c of conds) {
         if (c !== k.when && empty(c)) bad = true;
         if (c.finding !== undefined && !findings.has(c.finding)) unknown.push(c.finding);
         if (c.item !== undefined && !itemKeys.has(c.item)) unknown.push(c.item);
         if (c.question !== undefined && !questions.has(c.question)) unknown.push(c.question);
+        /* 2026-12-22 (order §7.5) — a bench goal: its question must be a question of this part; line/points/verdict only with it. */
+        if (c.goal !== undefined && !questions.has(c.goal)) unknown.push(c.goal);
+        if (c.goal === undefined && (c.line !== undefined || c.points !== undefined || c.verdict !== undefined)) bad = true;
+        if (c.points !== undefined && !(Number.isFinite(c.points) && c.points > 0)) bad = true;
         for (const x of [...(c.assembled?.ids ?? []), ...(c.before ?? [])]) if (!cards.has(x)) unknown.push(x);
         if (c.assembled?.section !== undefined && !sections.some((s) => s.id === c.assembled!.section)) unknown.push(c.assembled.section);
         if (c.range !== undefined && (c.finding === undefined || (c.range[0] === null && c.range[1] === null) || (c.range[0] !== null && c.range[1] !== null && c.range[0] > c.range[1]))) bad = true;

@@ -17,16 +17,13 @@
 /* -- Whose text, how true -------------------------------------------------------------------------------------------------------- */
 .sa-adapted { display: inline-flex; align-items: center; padding: 0 var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-pill); font-family: var(--wk-font); font-size: var(--wk-text-xs); font-weight: 600; line-height: 1.6; color: var(--wk-ink-2); background: var(--wk-surface); }
 .sa-fiction { margin: 0; font-family: var(--wk-font); font-size: var(--wk-text-sm); font-style: italic; color: var(--wk-muted); overflow-wrap: anywhere; }
-.sa-facts { display: grid; gap: var(--wk-space-1); margin: var(--wk-space-2) 0; }
-.sa-adapted-line { margin: 0; overflow-wrap: anywhere; }
 .sa-refused { display: inline-flex; align-items: center; padding: 0 var(--wk-space-2); border-radius: var(--wk-radius-pill); font-family: var(--wk-font); font-size: var(--wk-text-xs); font-weight: 600; line-height: 1.6; background: var(--wk-warn-soft); color: var(--wk-warn); }
 
 /* -- One strand read through ----------------------------------------------------------------------------------------------------- */
 .sa-strand { display: grid; gap: var(--wk-space-4); min-width: 0; max-width: 46rem; }
 .sa-strand-head { display: grid; gap: var(--wk-space-1); }
 .sa-strand-head > * { margin: 0; }
-.sa-strand-title { font-size: var(--wk-text-xl); line-height: 1.25; color: var(--accent-light, var(--wk-ink)); overflow-wrap: anywhere; }
-:root[data-mode="dark"] .sa-strand-title { color: var(--accent-dark, var(--wk-ink)); }
+.sa-strand-title { font-size: var(--wk-text-xl); line-height: 1.25; color: var(--sermon-accent, var(--wk-ink)); overflow-wrap: anywhere; }
 .sa-strand-says { color: var(--wk-ink-2); }
 .sa-strand-day { display: grid; gap: var(--wk-space-2); padding-top: var(--wk-space-3); border-top: 1px solid var(--wk-line); min-width: 0; }
 .sa-strand-day > p { margin: 0; }
@@ -35,17 +32,20 @@
 .sa-strand-dayhead a:hover, .sa-strand-dayhead a:focus-visible { border-bottom-color: var(--wk-accent); color: var(--wk-accent); }
 .sa-strand-sub { margin: 0; font-family: var(--wk-font); font-size: var(--wk-text-sm); font-weight: 600; color: var(--wk-muted); }
 .sa-strand-part { min-width: 0; overflow-wrap: anywhere; }
+/* headings inside a day's section stay below the day's own heading */
+.sa-strand-part :is(h1, h2, h3, h4, h5, h6) { font-size: var(--wk-text-md); margin-block: var(--wk-space-2) var(--wk-space-1); }
 .sa-strand-ways { margin: 0; display: flex; flex-wrap: wrap; gap: var(--wk-space-1) var(--wk-space-2); align-items: center; }
 
 /* -- The archive fields of a text (editor) --------------------------------------------------------------------------------------- */
 .sa-fields { display: grid; gap: var(--wk-space-3); min-width: 0; }
 .sa-fields .lib-fields { margin: 0; }
-.sa-check { flex-direction: row; align-items: center; gap: var(--wk-space-2); }
-.sa-check input { width: auto; margin: 0; }
+.sa-check { align-self: end; padding-block: var(--wk-space-2); }
+.sa-check input { width: auto; flex: none; }
 .sa-field-label { display: block; margin-bottom: var(--wk-space-1); font-family: var(--wk-font); font-size: var(--wk-text-sm); color: var(--wk-muted); }
 .sa-picture-field { display: grid; gap: var(--wk-space-2); min-width: 0; max-width: 28rem; }
 .sa-inherited { display: flex; gap: var(--wk-space-2); align-items: center; min-width: 0; }
-.sa-inherited > p { margin: 0; }
+.sa-inherited > p { margin: 0; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.sa-inherited > :first-child { flex: none; overflow: hidden; }
 .sa-marks { min-width: 0; }
 .sa-marks-part { display: grid; gap: var(--wk-space-2); margin-top: var(--wk-space-2); }
 .sa-marks-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-1); }

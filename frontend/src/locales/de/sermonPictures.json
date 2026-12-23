@@ -108,7 +108,13 @@
     "replace": "Anderes Bild…",
     "removeAsk": "Das Bild entfernen?",
     "remove": "Bild entfernen",
-    "dropHere": "Bild ablegen, um es anzuhängen"
+    "dropHere": "Bild ablegen, um es anzuhängen",
+    "replaceShared": {
+      "project": "Bild der Reihe ändern…",
+      "node": "Bild des Tages ändern…",
+      "text": "Bild ändern…"
+    },
+    "ownHere": "Eigenes Bild hier…"
   },
   "accent": {
     "label": "Akzentfarbe",

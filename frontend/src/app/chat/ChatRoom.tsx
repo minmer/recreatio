@@ -26,6 +26,7 @@ import { RoomLoading } from './ChatLoading';
 import { ChatLog, type MessageHandlers, type MessageRules, lastEditable, withDelete, withEdit } from './ChatLog';
 import { ChatSettings } from './ChatSettings';
 import { type Me, titleOfArea, useAreas } from './chatShared';
+import { type RemovalMode, removalOf } from './chatHidden';
 import { type Topic, collectToTopic, createTopic, loadTopics, openTopics, titleFrom } from './chatTopics';
 import { Composer, type ComposerHandle, type ReplyTarget } from './Composer';
 import { HistoryDialog } from './MessageBits';
@@ -283,7 +284,7 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
     { label: t('chat.room.json'), icon: 'braces' as const, onSelect: () => setJson(true) },
     ...(self ? [] : [{ label: t('chat.room.settings'), icon: 'users' as const, onSelect: () => setSettings(true) }]),
     { label: self ? t('chat.room.privateArea') : t('chat.settings.area'), icon: 'area', onSelect: () => { window.location.hash = viewPath('areas', chat.areaId); } },
-    /* 0105 — wer den Bereich führt (zu zweit: jeder der beiden) löscht die Rozmowa für alle. */
+    /* 0105 — wer den Bereich führt (zu zweit: jeder der beiden) löscht die Rozmowa für alle; 2026-12-23: zu zweit nur für sich. */
     ...(moderates || (chat.kind === 'direct' && chat.writers.length > 0)
       ? [{ label: t('chat.room.remove'), icon: 'trash' as const, danger: true, onSelect: () => setRemoving(true) }]
       : [])
@@ -446,6 +447,10 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
 /**
  * 0105 — „USUŃ ROZMOWĘ": was geht und was bleibt, in Worten — und erst auf
  * einen zweiten, ausdrücklichen Klick. Danach steht die Liste da.
+ *
+ * 2026-12-23 — zu zweit fragt das Fenster erst den Dienst, was Löschen tut (`removalOf`): nur für mich — der andere
+ * behält seine Kopie — oder (ohne Schalter, ein älterer Dienst) für beide, wie bisher. Was es sagt, schickt es mit;
+ * passt es inzwischen nicht mehr (409), steht der neue Text da, und es braucht einen neuen Klick.
  */
 function RemoveChat({ chatId, title, kind, seats, onClose }: {
   chatId: string;
@@ -457,38 +462,61 @@ function RemoveChat({ chatId, title, kind, seats, onClose }: {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [mode, setMode] = useState<RemovalMode | null>(kind === 'direct' ? null : 'all');
+
+  useEffect(() => {
+    if (kind !== 'direct') return undefined;
+    let alive = true;
+    void removalOf(chatId).then((found) => { if (alive) setMode(found); });
+    return () => { alive = false; };
+  }, [chatId, kind]);
 
   const remove = async () => {
+    if (mode === null) return;
     setBusy(true);
     setFailed(null);
     try {
-      await removeChat(chatId);
+      await removeChat(chatId, mode);
       window.dispatchEvent(new Event(CHATS_CHANGED));
       onClose();
       window.location.hash = viewPath('chat');
     } catch (e) {
-      setFailed(e instanceof WorkspaceError ? e.message : t('chat.room.removeFailed'));
+      if (e instanceof WorkspaceError && (e.verdict === 'mine' || e.verdict === 'all') && e.verdict !== mode) {
+        setMode(e.verdict);
+        setFailed(t('chat.room.removeChanged'));
+      } else {
+        setFailed(e instanceof WorkspaceError ? e.message : t('chat.room.removeFailed'));
+      }
       setBusy(false);
     }
   };
 
   return (
-    <Modal title={t('chat.room.removeAsk')} onClose={onClose}>
-      <div className="wk-form" data-remove-chat="">
-        <p>
-          {rich(t('chat.room.removeText', { title, also: `${kind === 'direct' ? t('chat.room.removeAlsoOther') : ''}${seats > 0 ? t('chat.room.removeAlsoSeats', { count: seats }) : ''}` }), { b: (s, k) => <strong key={k}>{s}</strong> })}
-        </p>
-        <p className="wk-hint">
-          {kind === 'self'
-            ? t('chat.room.removeSelfHint')
-            : t('chat.room.removeHint')}
-        </p>
+    <Modal title={mode === 'mine' ? t('chat.room.removeAskMine') : t('chat.room.removeAsk')} onClose={onClose}>
+      <div className="wk-form" data-remove-chat="" data-remove-mode={mode ?? ''}>
+        {mode === null ? <p className="wk-hint">{t('common.loading')}</p> : mode === 'mine' ? (
+          <>
+            <p>{rich(t('chat.room.removeTextMine', { title }), { b: (s, k) => <strong key={k}>{s}</strong> })}</p>
+            <p className="wk-hint">{t('chat.room.removeHintMine')}</p>
+          </>
+        ) : (
+          <>
+            <p>
+              {rich(t('chat.room.removeText', { title, also: `${kind === 'direct' ? t('chat.room.removeAlsoOther') : ''}${seats > 0 ? t('chat.room.removeAlsoSeats', { count: seats }) : ''}` }), { b: (s, k) => <strong key={k}>{s}</strong> })}
+            </p>
+            <p className="wk-hint">
+              {kind === 'self'
+                ? t('chat.room.removeSelfHint')
+                : t('chat.room.removeHint')}
+            </p>
+          </>
+        )}
         {failed !== null && <p className="wk-error">{failed}</p>}
         <div className="wk-actions">
           {/* Der Fokus steht zuerst auf „Anuluj" — Enter löscht nichts aus Versehen. */}
           <button type="button" className="wk-link-btn" disabled={busy} onClick={onClose}>{t('common.cancel')}</button>
-          <button type="button" className="wk-btn wk-btn-danger" disabled={busy} data-remove-chat-confirm="" onClick={() => void remove()}>
-            {busy ? t('chat.askSetup.removing') : t('chat.room.remove')}
+          <button type="button" className="wk-btn wk-btn-danger" disabled={busy || mode === null} data-remove-chat-confirm="" onClick={() => void remove()}>
+            {busy ? t('chat.askSetup.removing') : mode === 'mine' ? t('chat.room.removeMine') : t('chat.room.remove')}
           </button>
         </div>
       </div>

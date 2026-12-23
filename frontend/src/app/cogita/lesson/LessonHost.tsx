@@ -695,7 +695,7 @@ function SceneTop({ scene }: { scene: StepScene | undefined }) {
   return (
     <>
       {scene.speaker !== undefined && <p className="cg-lesson-speaker"><strong>{scene.speaker}</strong></p>}
-      {scene.image !== undefined && <figure className="cg-lesson-figure" data-lesson-image={scene.image.id}><MediaImage media={scene.image} alt={scene.alt ?? ''} /></figure>}
+      {scene.image !== undefined && <figure className="cg-lesson-figure" data-lesson-image={scene.image.id}><MediaImage media={scene.image} alt={scene.alt ?? ''} zoom /></figure>}
     </>
   );
 }

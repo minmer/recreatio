@@ -6,12 +6,13 @@
  */
 import { useEffect, useRef } from 'react';
 
-import type { Address, BenchGroup, BenchMember, BenchObject, BenchView, ObjectViewProps, Step, StepName } from '../../../src/app/pages/motion/bench/benchTypes';
+import type { Address, BenchGroup, BenchMember, BenchObject, BenchView, ObjectViewProps, Step, StepName, ToolSpec } from '../../../src/app/pages/motion/bench/benchTypes';
+import { cssColor } from '../../../src/app/pages/motion/bench/ui/bits';
 
 type Names = Readonly<Record<string, readonly Address[] | number | string>>;
 const addrs = (v: unknown): Address[] => (Array.isArray(v) ? (v as Address[]) : []);
-const COLOR: Record<string, string> = { v1: '#2a78d6', v2: '#eb6834', v3: '#1baf7a', v4: '#eda100', v5: '#e87ba4', v6: '#008300', accent: '#7a5a2e', info: '#2b5a88', ok: '#2f6b3a', warn: '#8a5600', danger: '#a5361c', muted: '#5b554c' };
-const colorOf = (c: string) => COLOR[c] ?? c;
+/* a group's colour as the frame draws it (its tokens `--vz-1` … on `.bn`): the same group looks the same in every object (G5) */
+const colorOf = (c: string) => cssColor(c);
 
 class Base {
   listeners = new Set<() => void>();
@@ -30,7 +31,7 @@ export class DemoText extends Base implements BenchObject {
   readonly tokens: string[];
   readonly paraStart: number[];
   segs: Seg[] = [];
-  links: Link[] = [];
+  drawn: Link[] = [];
   notes: Record<string, string> = {};
   n = 0;
   /** Groups the author prepared (the frame seeds its registry with them). */
@@ -64,8 +65,9 @@ export class DemoText extends Base implements BenchObject {
       for (const at of addrs(names[step.remove])) {
         const r = at.at as Record<string, unknown>;
         if (typeof r.mark === 'string') this.segs = this.segs.filter((s) => s.id !== r.mark);
-        else if (typeof r.link === 'string') this.links = this.links.filter((l) => l.id !== r.link);
-        else if (typeof r.a === 'number') this.segs = this.segs.filter((s) => !(s.a === r.a && s.b === r.b));
+        else if (typeof r.link === 'string') this.drawn = this.drawn.filter((l) => l.id !== r.link);
+        /* with `group`: only that group's mark there (the frame removes a group's marks so) */
+        else if (typeof r.a === 'number') this.segs = this.segs.filter((s) => !(s.a === r.a && s.b === r.b && (typeof r.group !== 'string' || s.group === r.group)));
       }
       this.tell(); return true;
     }
@@ -79,7 +81,7 @@ export class DemoText extends Base implements BenchObject {
       const b = addrs(names[step.connect[1]])[0];
       const kind = step.as === undefined ? '' : String(names[step.as] ?? step.as);
       if (a === undefined || b === undefined) return false;
-      this.links.push({ id: `l${++this.n}`, kind, a, b, n: this.links.length + 1 });
+      this.drawn.push({ id: `l${++this.n}`, kind, a, b, n: this.drawn.length + 1 });
       this.tell(); return true;
     }
     if ('set' in step) return true;
@@ -121,11 +123,13 @@ export class DemoText extends Base implements BenchObject {
     const text = this.tokens.slice(r[0], Math.min(r[1] + 1, r[0] + 3)).join(' ');
     return `§${this.paraOf(r[0]) + 1}: ${text}${r[1] - r[0] >= 3 ? '…' : ''}`;
   }
-  env() { return { names: {}, functions: new Map() }; }
-  snapshot() { return { segs: this.segs, links: this.links, notes: this.notes, n: this.n }; }
+  env() { return { names: { words: this.tokens.length }, functions: new Map() }; }
+  snapshot() { return { segs: this.segs, links: this.drawn, notes: this.notes, n: this.n }; }
+  /** The links drawn, for a verdict's `linked()` and the answer. */
+  links() { return this.drawn.map((l) => ({ kind: l.kind, a: l.a, b: l.b })); }
   load(s: unknown) {
     const x = (s ?? {}) as { segs?: Seg[]; links?: Link[]; notes?: Record<string, string>; n?: number };
-    this.segs = [...(x.segs ?? [])]; this.links = [...(x.links ?? [])]; this.notes = { ...(x.notes ?? {}) }; this.n = x.n ?? 0;
+    this.segs = [...(x.segs ?? [])]; this.drawn = [...(x.links ?? [])]; this.notes = { ...(x.notes ?? {}) }; this.n = x.n ?? 0;
     this.tell();
   }
   readonly View = (p: ObjectViewProps) => <TextView {...p} />;
@@ -158,7 +162,7 @@ function TextView({ object, view, hand, selected, onApply, onSelect, onFollow, o
             const g = seg === undefined ? undefined : groupOf(seg.group);
             const pale = view.only !== null && !(seg !== undefined && seg.group === view.only);
             const found = view.found.some((a) => (a.at as { a?: number }).a === i);
-            const link = o.links.find((l) => (l.a.at as { a?: number }).a === i || (l.b.at as { a?: number }).a === i);
+            const link = o.drawn.find((l) => (l.a.at as { a?: number }).a === i || (l.b.at as { a?: number }).a === i);
             return (
               <span key={i}>
                 <span data-w={i} className={`demo-w${g ? ' is-marked' : ''}${pale ? ' is-pale' : ''}${found ? ' is-found' : ''}${seg && selMark.has(seg.id) ? ' is-sel' : ''}`}
@@ -183,8 +187,24 @@ function TextView({ object, view, hand, selected, onApply, onSelect, onFollow, o
 export interface Part { id: string; kind: string; slot: number; value: number }
 
 export class DemoBoard extends Base implements BenchObject {
-  readonly steps: ReadonlySet<StepName> = new Set<StepName>(['insert', 'remove', 'mark', 'write', 'set', 'run', 'connect']);
+  readonly steps: ReadonlySet<StepName> = new Set<StepName>(['insert', 'remove', 'mark', 'write', 'set', 'run', 'connect', 'move']);
   readonly runs = true;
+  /** A board opens at its overview (as a circuit does: everything), a text at reading. */
+  readonly zoomStart = 0 as const;
+  /** The words of its own tools (the page gives them in its language). */
+  words_ = { value: 'Value from the box', valueAsk: 'Value', move: 'Move', where: 'Where to?' };
+  made: Address | null = null;
+  lastMade(): Address | null { return this.made; }
+  /** Tools read from its own data (as a scene reads its kit): a value chosen from the box, a move to a place — and one name the kits
+   *  already have (theirs must stay). */
+  tools(): readonly ToolSpec[] {
+    const base = { icon: 'value', with: null, when: null, why: '', keep: false, say: '', kit: 'demo-board' } as const;
+    return [
+      { ...base, id: 'demo-board#value.r.value', label: this.words_.value, on: ['r'], ask: [{ name: 'v', label: this.words_.valueAsk, choose: [10, 22, 47].map((v) => ({ id: String(v), label: `${v} u` })), value: 'a.value' }], do: [{ set: { 'a.value': 'v' } }] },
+      { ...base, id: 'demo-board#move', label: this.words_.move, icon: 'move', on: ['part'], ask: [{ name: 'p', label: this.words_.where, place: true }], do: [{ move: 'a', to: 'p' }] },
+      { ...base, id: 'bench-base#remove', label: 'NOT THE KITS', icon: 'remove', on: ['part'], ask: [], do: [{ remove: 'a' }] }
+    ];
+  }
   parts: Part[] = [];
   groups: Record<string, string> = {};
   running_ = false;
@@ -201,10 +221,28 @@ export class DemoBoard extends Base implements BenchObject {
       const slot = (at?.at as { slot?: number } | undefined)?.slot;
       if (typeof slot !== 'number' || this.parts.some((p) => p.slot === slot)) return false;
       if (this.left(kind) <= 0) return false;
-      this.parts.push({ id: `p${++this.n}`, kind, slot, value: 10 });
+      const id = `p${++this.n}`;
+      this.parts.push({ id, kind, slot, value: 10 });
+      this.made = { object: this.id, at: { part: id } };
       this.tell(); return true;
     }
-    if ('remove' in step) { const ids = addrs(names[step.remove]).map((a) => (a.at as { part?: string }).part); this.parts = this.parts.filter((p) => !ids.includes(p.id)); this.tell(); return true; }
+    if ('move' in step) {
+      const slot = (addrs(names[step.to])[0]?.at as { slot?: number } | undefined)?.slot;
+      if (typeof slot !== 'number' || this.parts.some((p) => p.slot === slot)) return false;
+      const moving = addrs(names[step.move]).map((a) => this.part((a.at as { part?: string }).part ?? '')).filter((p): p is Part => p !== undefined);
+      for (const p of moving) p.slot = slot;
+      if (moving.length > 0) this.tell();
+      return moving.length > 0;
+    }
+    if ('remove' in step) {
+      const all = addrs(names[step.remove]).map((a) => a.at as { part?: string; group?: string });
+      /* an address with `group` takes only the part's membership, never the part (as a scene and a program do) */
+      for (const x of all) if (typeof x.group === 'string' && x.part !== undefined && this.groups[x.part] === x.group) delete this.groups[x.part];
+      const ids = all.filter((x) => typeof x.group !== 'string').map((x) => x.part);
+      this.parts = this.parts.filter((p) => !ids.includes(p.id));
+      for (const id of ids) if (id !== undefined) delete this.groups[id];
+      this.tell(); return true;
+    }
     if ('mark' in step) { for (const a of addrs(names[step.mark])) { const id = (a.at as { part?: string }).part; if (id) this.groups[id] = String(names[step.in]); } this.tell(); return true; }
     if ('run' in step) {
       if (this.timer !== null) clearTimeout(this.timer);
@@ -242,7 +280,8 @@ export class DemoBoard extends Base implements BenchObject {
   layers() { return [{ id: 'level', label: 'Level' }, { id: 'time', label: 'Time' }]; }
   members(): readonly BenchMember[] { return Object.entries(this.groups).map(([part, group]) => ({ group, at: { object: this.id, at: { part } } })); }
   words(at: Address) { const p = this.part((at.at as { part?: string }).part ?? ''); return p === undefined ? `#${((at.at as { slot?: number }).slot ?? 0) + 1}` : `${p.kind.toUpperCase()}${p.id.slice(1)}`; }
-  env() { return { names: {}, functions: new Map() }; }
+  /** Its names for a goal line: how many parts lie on it (and the first object's name wins: the text has no `parts`). */
+  env() { return { names: { parts: this.parts.length, words: -1 }, functions: new Map() }; }
   snapshot() { return { parts: this.parts, groups: this.groups, n: this.n }; }
   load(s: unknown) { const x = (s ?? {}) as { parts?: Part[]; groups?: Record<string, string>; n?: number }; this.parts = [...(x.parts ?? [])]; this.groups = { ...(x.groups ?? {}) }; this.n = x.n ?? 0; this.tell(); }
   readonly View = (p: ObjectViewProps) => <BoardView {...p} />;
@@ -253,7 +292,7 @@ function BoardView({ object, view, hand, selected, onApply, onSelect }: ObjectVi
   const sel = new Set(selected.map((a) => (a.at as { part?: string }).part));
   const cols = view.zoom === 0 ? 6 : view.zoom === 1 ? 4 : 3;
   return (
-    <div className={`demo-board is-cols-${cols}${o.running() ? ' is-running' : ''}`} data-demo={o.id}>
+    <div className={`demo-board is-cols-${cols}${o.running() ? ' is-running' : ''}`} data-demo={o.id} data-demo-choices={hand?.choices === undefined ? '' : Object.values(hand.choices).join(',')}>
       {Array.from({ length: o.slots }, (_, slot) => {
         const p = o.parts.find((x) => x.slot === slot);
         const g = p === undefined ? undefined : view.groups.find((x) => x.id === o.groups[p.id]);

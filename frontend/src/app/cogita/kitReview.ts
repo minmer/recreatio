@@ -13,7 +13,7 @@
  */
 
 import { drawingOf } from '../pages/motion/drawing';
-import { kitParts, type KitSource, type ReadKits } from '../pages/motion/bench/benchKits';
+import { kitParts, withBenchParts, type KitSource, type ReadKits } from '../pages/motion/bench/benchKits';
 import type { BenchObject } from '../pages/motion/bench/benchTypes';
 import { makerOf, namesKit, objectSorts, registerKitRuns, registerObjectMaker, replayWorld, runKitTrials, sampleOf, tryTools, type LabReplay, type ToolTry, type TrialResult, type WorldLab } from '../pages/motion/bench/kitTrials';
 import { expandWorksheet, usesLab } from '../pages/motion/bench/labKits';
@@ -54,7 +54,7 @@ export function registerMakers(lookup: KitSource): void {
   registerObjectMaker('text', {
     make: (spec, kits) => {
       const raw = isObj(spec) && isObj(spec.drawing) ? spec.drawing : spec;
-      const drawing = drawingOf(withKits(raw, lookup));
+      const drawing = drawingOf(withKits(withBenchParts(raw, kits, 'text'), lookup));
       const run = drawing.live === null ? null : new Program(drawing.live).text;
       return run === null ? null : textObject({ id: 'text', run, marks: kits.marks, name: text(isObj(spec) ? spec.name : '') || 'text' });
     }

@@ -21,7 +21,6 @@
   },
   "room": {
     "adapted": "adaptation",
-    "adaptedFrom": "after",
     "readThrough": "Read „{strand}” straight through — {series}",
     "strands": "Read straight through:",
     "filter": {

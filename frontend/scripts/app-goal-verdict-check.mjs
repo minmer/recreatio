@@ -14,7 +14,10 @@
  *   5. R11 the calculator's lines: an intermediate result, a consequential error recognised, or the reason why not;
  *   6. the whole way through the real grader (`checkInteractive`): a text-lab question with targets graded line by line, its `solved`
  *      at the full score, a half answer partly; an old goal (`[{ when, label }]`) graded exactly as before; the checklist drawn;
- *   7. (WB-PROGRAM-7) goal lines over time on a program object are taken from its own run, never from the values at the end.
+ *   7. (WB-PROGRAM-7) goal lines over time on a program object are taken from its own run, never from the values at the end;
+ *   8. a scene object computes its lines itself (`line(when)`, compiled before it runs: period, max, happened; its group functions);
+ *   9. the calculator's own lines (`calcLinesOf`) computed again by the calculator (`calcLinesWith`): a consequential error, also in an
+ *      answer that keeps the strip; a wrong last step is no consequential error.
  *
  *   node scripts/app-goal-verdict-check.mjs
  */
@@ -44,9 +47,12 @@ export { readSceneTask, replaySamples, judgeAnswer, readBenchGiven, sampleNoteTe
 export { checkInteractive, interactiveSpec } from '${app}cogita/interactive';
 export { readCondition, conditionJson, readWorkspace } from '${app}cogita/workspace/workspace';
 export { evaluateCriteria, goalHolds, goalEvent, goalRecord, keptRecord } from '${app}cogita/workspace/workspaceEvidence';
+export { validateWorkspace, EVIDENCE_CODES } from '${app}cogita/workspace/workspaceGraph';
 export { readWorkspaceState } from '${app}cogita/workspace/workspaceState';
 export { makeProgramObject } from '${app}pages/motion/bench/objects/programObject';
 export { runProgram } from '${app}pages/motion/program/programRun';
+export { sceneObject } from '${app}pages/motion/bench/objects/sceneObject';
+export { calcLinesOf, calcLinesWith } from '${app}cogita/calc/calcModel';
 export { createElement } from 'react';
 export { renderToStaticMarkup } from 'react-dom/server';
 `);
@@ -100,11 +106,19 @@ try {
   assert.ok(task !== null && task.extended && task.problems.length === 0, `the task reads: ${JSON.stringify(task?.problems)}`);
   assert.deepEqual(task.lines.map((l) => [l.id, l.level, l.points]), [['groups', 'must', 1], ['bonus', 'bonus', 1], ['miller', 'must', 4], ['children', 'must', 2]]);
   const member = (group, [a, b]) => ({ group, at: { object: 'text', at: { t: 'tx', a, b } } });
-  /** The bench as a verdict sees it: { id: [name, [pieces…]] }. */
-  const world = (groups, extra = {}) => ({
-    groups: Object.entries(groups).map(([id, [name]]) => ({ id, kind: 'person', name, color: 'v1', letter: name.slice(0, 1) })),
-    members: Object.entries(groups).flatMap(([id, [, spans]]) => spans.map((s) => member(id, s))), names, functions, ...extra
-  });
+  /**
+   * The bench as a verdict sees it: { id: [name, [pieces…]] } — marked on a text of its own, the members as the text object gives
+   * them (`{ mark, g, t, a, b }`), its names and functions (`groups()`, `members(g)` of the text go first), the bench's registry.
+   */
+  const world = (groups, extra = {}) => {
+    const registry = Object.entries(groups).map(([id, [name]]) => ({ id, kind: 'person', name, color: 'v1', letter: name.slice(0, 1) }));
+    const r = new m.TextRun(m.readTextWorld({ texts: TEXTS }));
+    r.setGroups(() => registry.map((g) => ({ id: g.id, name: g.name, letter: g.letter, kind: g.kind })));
+    for (const [id, [, spans]] of Object.entries(groups)) for (const [a, b] of spans) assert.ok(r.mark('tx', a, b, id) !== null, `marked ${id} ${a}-${b}`);
+    const members = r.state().segs.filter((g) => g.cat !== null).map((g) => ({ group: g.cat, at: { object: 'text', at: { mark: g.id, g: g.cat, t: g.t, a: g.a, b: g.b } } }));
+    const own = {}; r.publish(own);
+    return { groups: registry, members, names: own, functions: r.functions(), ...extra };
+  };
   const judgeOf = (groups, extra = {}, t = task) => V.judge({ lines: t.lines, targets: t.targets, world: world(groups, extra) });
   const line = (j, id) => j.lines.find((l) => l.id === id);
   const checkOf = (j, memory = V.NO_CHECK, t = task) => V.check(memory, j, t.lines, t.targets);
@@ -466,6 +480,90 @@ try {
     o.dispose(); o7.dispose();
   }
   ok('WB-PROGRAM-7 goal lines over time on a program object ("never above 5", "reached 3") taken from its own run (`ownRuns`), not from the values at the end; bench lines stay with the verdict');
+
+  /* -- 8. a scene computes its lines itself (look-back words compiled before it runs; its group functions) --------------------- */
+  {
+    const blinker = JSON.parse(await readFile(join(process.cwd(), 'scripts/fixtures/scenes/blinker.json'), 'utf8'));
+    const q5 = blinker.questions[4];
+    const o = m.sceneObject({ id: 'scene', name: 'Blinker (test)', drawing: m.drawingOf(q5.drawing) });
+    const A = (at) => ({ object: 'scene', at });
+    assert.ok(o.perform({ insert: 'what', at: 'p' }, { what: 'part:0', value: 18000, p: [A({ part: 's1' })] }));
+    const r1 = o.lastMade();
+    assert.ok(o.perform({ insert: 'what', at: 'p' }, { what: 'part:0', value: 18000, p: [A({ part: 's2' })] }));
+    const r2 = o.lastMade();
+    assert.ok(o.perform({ insert: 'what', at: 'p' }, { what: 'part:1', value: 47, p: [A({ part: 's3' })] }));
+    assert.ok(o.perform({ insert: 'what', at: 'p' }, { what: 'part:1', value: 47, p: [A({ part: 's4' })] }));
+    assert.ok(o.perform({ mark: 'a', in: 'g' }, { a: [r1, r2], g: 'g1' }));
+    const groups = [{ id: 'g1', kind: 'bench-base#group', name: 'Bases', color: 'v1', letter: 'B' }];
+    const lines = G.readGoalLines([
+      { id: 'blinks', when: q5.sceneTask.goal, label: 'blinks about once a second', points: 3 },
+      { id: 'pair', when: 'memberCount("Bases") >= 2', label: 'two resistors in Bases' },
+      { id: 'has', when: `contains(members("Bases"), "${r1.at.part}")`, label: 'the first resistor in Bases' }
+    ]);
+    assert.ok(V.isLineMaker(o));
+    const env = o.env({ groups, members: o.members() });
+    const measured = V.measuredBy([o], lines);
+    o.program.runFor(q5.sceneTask.run, q5.sceneTask.after);
+    const sceneWorld = (withMeasured) => ({ groups, members: o.members(), names: env.names, functions: env.functions, ...(withMeasured ? { measured } : {}) });
+    const j = V.judge({ lines, targets: [], world: sceneWorld(true) });
+    assert.deepEqual(j.lines.map((l) => [l.id, l.verdict]), [['blinks', 'right'], ['pair', 'right'], ['has', 'right']]);
+    assert.deepEqual([j.score.points, j.score.of], [5, 5]);
+    assert.equal(line(V.judge({ lines, targets: [], world: sceneWorld(false) }), 'blinks').verdict, 'wrong', 'asked only at the end, "period" has seen nothing of the run');
+    assert.deepEqual(lines.map((l) => [l.id, G.isLive(l)]), [['blinks', true], ['pair', true], ['has', false]]);
+  }
+  ok('a scene computes its own lines (`line(when)` compiled before the run, `measuredBy`): "blinks about once a second" right after the run, wrong when asked at the end only; its `memberCount`, `members` (part ids) go first');
+
+  /* -- 9. the calculator computes its lines again itself (calcLinesOf / calcLinesWith) ------------------------------------------- */
+  {
+    const num = (s) => ({ t: 'n', s });
+    const op = (o) => ({ t: 'o', o });
+    const PI = { t: 'c', c: 'π', v: Math.PI };
+    const ref = (id) => ({ t: 'r', id });
+    const strip = (lines) => ({ v: 1, seq: lines.length + 1, deg: true, at: 0, qs: {}, ways: {}, lines: lines.map((toks, i) => ({ id: `l${i + 1}`, toks })) });
+    const STEPS = [219.91, 43982.3, 439.82];
+    /* the story: 2·π·70 in the first line, everything after it right */
+    const story = strip([[num('2'), op('*'), PI, op('*'), num('70')], [ref('l1'), op('*'), num('200')], [ref('l2'), op('/'), num('100')]]);
+    const shown = m.calcLinesOf(story, 'en');
+    assert.deepEqual(shown.map((l) => [l.n, Math.round(l.value * 100) / 100, l.uses]), [[1, 439.82, []], [2, 87964.59, [1]], [3, 879.65, [2]]]);
+    const recalc = (s) => (n, v) => m.calcLinesWith(s, n, v, 'en');
+    assert.deepEqual(V.calcChain(shown, STEPS, 0.01, recalc(story)), { right: 0, steps: 3, wrongLine: 1, reason: '' });
+    assert.equal(V.calcChain(shown, STEPS, 0.01).reason, 'noFormula', 'without the calculator and without formulas: the reason');
+    /* the last step wrong: nothing follows from it — no consequential error, the first two steps are right */
+    const last = strip([[PI, op('*'), num('70')], [ref('l1'), op('*'), num('200')], [ref('l2'), op('/'), num('50')]]);
+    const lastLines = m.calcLinesOf(last, 'en');
+    assert.deepEqual(V.calcChain(lastLines, STEPS, 0.01, recalc(last)), { right: 2, steps: 3, wrongLine: -1, reason: 'notFound' });
+    const calcJ = (lines, rc) => V.judge({ lines: calcTask.lines, targets: [], world: { groups: [], members: [], names, functions, calc: lines, ...(rc === undefined ? {} : { recalc: rc }) } });
+    assert.ok(line(calcJ(shown, recalc(story)), 'way').message.includes(m.t('benchVerdict.calc.consequential', { line: 1 })));
+    assert.equal(line(calcJ(shown, recalc(story)), 'way').verdict, 'close');
+    const lastJ = calcJ(lastLines, recalc(last));
+    assert.deepEqual([line(lastJ, 'way').verdict, line(lastJ, 'mid').verdict], ['wrong', 'right']);
+    assert.ok(line(lastJ, 'way').message.includes(m.t('benchVerdict.calc.firstRight', { count: 2, next: 3 })), line(lastJ, 'way').message);
+    /* an answer that keeps the strip: graded through the same calculator */
+    const given = { vars: {}, strip: story };
+    assert.equal(m.readBenchGiven(given).calc.length, 3);
+    const judged = m.judgeAnswer(calcTask, live, {}, given);
+    assert.deepEqual(judged.lines.map((l) => [l.id, l.verdict]), [['mid', 'wrong'], ['way', 'close']]);
+    assert.ok(line(judged, 'way').message.includes(m.t('benchVerdict.calc.consequential', { line: 1 })));
+  }
+  ok('the calculator\'s own lines computed again by the calculator: the story\'s consequential error in line 1 (also in an answer that keeps the strip); a wrong last step is none — "the first 2 steps are right"');
+
+  /* 10. V9 in the worksheet's own check (`workspaceGraph.ts`): a criterion on a bench goal of one of the part's questions is valid;
+         a goal naming no question of the part is unknown; `line`/`points` without `goal`, or points ≤ 0, are invalid. */
+  {
+    const fixture = JSON.parse(await readFile(join(process.cwd(), 'scripts/fixtures/workspace-evidence.json'), 'utf8'));
+    const pend = fixture.worksheets.find((d) => d.name === 'Pendulum');
+    const codes = (extra) => {
+      const { ref: _ref, ...data } = structuredClone(pend);
+      data.phases[0].tasks[2].criteria.push(...extra);
+      return m.validateWorkspace(m.readWorkspace('x', data)).filter((p) => m.EVIDENCE_CODES.includes(p.code)).map((p) => `${p.code}@${p.at}:${p.ids.join(',')}`);
+    };
+    const q = pend.phases[0].tasks[2].content.find((it) => it.question !== undefined).question;
+    assert.deepEqual(codes([]), [], 'the fixture is clean');
+    assert.deepEqual(codes([{ name: 'line', goal: q, line: 'every-place' }, { name: 'points', goal: q, points: 3 }, { name: 'done', goal: q }, { name: 'nearly', goal: q, line: 'a', verdict: 'close' }]), []);
+    assert.deepEqual(codes([{ name: 'elsewhere', goal: '@ev/q/none' }]), ['workspace.criterionUnknown@t-g:@ev/q/none']);
+    assert.deepEqual(codes([{ name: 'stray', line: 'x' }, { name: 'zero', goal: q, points: 0 }]), ['workspace.criterionInvalid@t-g:stray,zero']);
+  }
+  ok('V9 the worksheet check: bench goals of the part\'s questions are valid criteria ({goal}, {goal,line}, {goal,points}, verdict close); an unknown goal question is unknown; line or points without goal, or points 0, are invalid');
 } catch (e) {
   console.error(e);
   process.exitCode = 1;

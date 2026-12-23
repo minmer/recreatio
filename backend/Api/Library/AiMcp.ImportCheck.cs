@@ -25,7 +25,9 @@ public sealed partial class AiMcpTools
         int ErrorCount, IReadOnlyList<CheckGroupInfo> Errors, int WarningCount, IReadOnlyList<CheckGroupInfo> Warnings, long Milliseconds,
         string? ImportIn = null, string? Upload = null, IReadOnlyList<int>? PartsMissing = null,
         /* 2026-12-20 — the scenes of the document, run ("run"): values, events, what is right, whether each goal can be reached. */
-        JsonNode? Runs = null);
+        JsonNode? Runs = null,
+        /* 2026-12-23 (WB-KITS-20) — advice: a hint for the author (the calculator's one line), never counted as a warning. */
+        int AdviceCount = 0, IReadOnlyList<CheckGroupInfo>? Advice = null);
 
     /*
       2026-11-22 (I12) — EIN GROSSES DOKUMENT IN TEILEN: was ein Aufruf eines Werkzeugs nicht tragen kann (ein Assistent schreibt
@@ -94,7 +96,7 @@ public sealed partial class AiMcpTools
     }
 
     [McpServerTool(Name = "check_import", Title = "Sprawdź import JSON", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Check a JSON document BEFORE the user imports it — for every import format (ids from list_import_formats: knowledge-base, knowledge-forms, page, form, area, community, library, work-with-text, source-text, quotes, liturgy, scriptorium, calendar, calendar-scheme, calendar-plan, tasks, masses, bookings, registry, form-entries, contacts, roles, chat, lamps, persons, addresses, workspace-view, learn-progress; schemes and examples are checked as their format). It runs the app's own import preview on the server and returns what the import would do (changes: the preview's lines, also every changed field of an existing item; removals: every item it would delete, by name), ALL errors at once (an error blocks the import) and all warnings, identical messages grouped with a count and examples. Nothing is written. A knowledge-base document is checked against that knowledge base as its AI snapshot shows it (collection: id, name or handle; may be empty when only one knowledge base is authorized) — if SnapshotCurrent is false the base changed after the snapshot and the check may miss the newest changes; without an authorized base, or for other formats, it is checked against an empty state (the note says what was checked against). Check, fix every error, check again, then hand the document to the user. ImportIn says where in the app the user imports it — and so what they choose there (the calendar, the library, the page, the form …); the check itself assumes what the note says. A document too long for one call goes as its JSON text in parts: document = a string with one piece, part = 1…of (2…500 parts, any size each — as large as one call of yours can carry, e.g. 50–200 kB; in any order; sending a part again replaces it), the same upload id; the check runs when the last part arrives (PartsMissing until then); up to 32 MiB in total. Instead of parts: start_upload gives an address — POST the file there from a shell, or, when that is blocked, let the owner send it from their browser (BrowserUrl of start_upload) — then check_import with upload and without document. A ZIP package sent there (course.json + media files and .vtt timing files, guide-layers) is checked as its course.json (its .vtt files are read into sync like the app's import); a media file it names in media[].package but does not contain is a warning — files are optional, the JSON alone imports and the files can be attached later by importing the same JSON again with them.")]
+    [Description("Check a JSON document BEFORE the user imports it — for every import format (ids from list_import_formats: knowledge-base, knowledge-forms, page, form, area, community, library, work-with-text, source-text, quotes, liturgy, scriptorium, calendar, calendar-scheme, calendar-plan, tasks, masses, bookings, registry, form-entries, contacts, roles, chat, lamps, persons, addresses, workspace-view, learn-progress; schemes and examples are checked as their format). It runs the app's own import preview on the server and returns what the import would do (changes: the preview's lines, also every changed field of an existing item; removals: every item it would delete, by name), ALL errors at once (an error blocks the import) and all warnings, identical messages grouped with a count and examples. Nothing is written. A knowledge-base document is checked against that knowledge base as its AI snapshot shows it (collection: id, name or handle; may be empty when only one knowledge base is authorized) — if SnapshotCurrent is false the base changed after the snapshot and the check may miss the newest changes; without an authorized base, or for other formats, it is checked against an empty state (the note says what was checked against). Check, fix every error, check again, then hand the document to the user. ImportIn says where in the app the user imports it — and so what they choose there (the calendar, the library, the page, the form …); the check itself assumes what the note says. A document too long for one call goes as its JSON text in parts: document = a string with one piece, part = 1…of (2…500 parts, any size each — as large as one call of yours can carry, e.g. 50–200 kB; in any order; sending a part again replaces it), the same upload id; the check runs when the last part arrives (PartsMissing until then); up to 32 MiB in total. Instead of parts: start_upload gives an address — POST the file there from a shell, or, when that is blocked, let the owner send it from their browser (BrowserUrl of start_upload) — then check_import with upload and without document. A ZIP package sent there (course.json + media files and .vtt timing files, guide-layers) is checked as its course.json (its .vtt files are read into sync like the app's import); a media file it names in media[].package but does not contain is a warning — files are optional, the JSON alone imports and the files can be attached later by importing the same JSON again with them. A Scriptorium package (format scriptorium: scriptorium.json at the top + recordings, .vtt, pictures, PDFs) is checked as its scriptorium.json with the paths of the package: every \"package\" path that is missing, x.vtt paired with x.mp3, PDFs no field names (they become materials of their project, role original).")]
     public static async Task<CheckImportResult> CheckImport(
         IHttpContextAccessor http, Db db, IConfiguration config,
         [Description("Format id from list_import_formats, e.g. knowledge-base, page, calendar, scriptorium.")] string format,
@@ -192,6 +194,10 @@ public sealed partial class AiMcpTools
         }
         var result = CheckResultOf(outcome.Json, name, id, current, outcome.Milliseconds) with { ImportIn = importIn, Upload = of is > 1 ? upload : null };
         /* 2026-12-11 (P7) — eine Baza wiedzy prüft die Pfade des Pakets schon selbst (`packageFiles`, layer.mediaMissing je Medium): nicht doppelt. */
+        /* 2026-12-23 — a Scriptorium package is checked by the scriptorium checker itself (packageFiles → package.ts: "package" paths,
+           x.vtt beside x.mp3, unnamed PDFs); WithPackage reads media[] and would call every file unused. */
+        if (package is not null && packageCourse is not null && format.Trim().Equals("scriptorium", StringComparison.OrdinalIgnoreCase))
+            return result with { Note = $"ZIP package: scriptorium.json checked with the {package.Count} file(s) of the package (paths only — the files are never read here, except .vtt; they are stored when the owner imports the ZIP in the app). {result.Note}".TrimEnd() };
         return package is not null && packageCourse is not null ? WithPackage(result, packageCourse, package, language, mediaChecked: IsKnowledgeFormat(format) && !format.Trim().Equals("knowledge-forms", StringComparison.OrdinalIgnoreCase)) : result;
     }
 
@@ -242,7 +248,8 @@ public sealed partial class AiMcpTools
         var removals = Strings(root, "removals");
         var errors = new List<CheckGroupInfo>();
         var warnings = new List<CheckGroupInfo>();
-        int errorCount = 0, warningCount = 0;
+        var advice = new List<CheckGroupInfo>();
+        int errorCount = 0, warningCount = 0, adviceCount = 0;
         if (root.TryGetProperty("groups", out var groups) && groups.ValueKind == JsonValueKind.Array)
         {
             foreach (var g in groups.EnumerateArray())
@@ -250,7 +257,10 @@ public sealed partial class AiMcpTools
                 var examples = Strings(g, "examples");
                 var count = g.TryGetProperty("count", out var c) && c.TryGetInt32(out var n) ? n : 1;
                 var info = new CheckGroupInfo(g.TryGetProperty("text", out var t) ? t.GetString() ?? "" : "", count, examples.Take(CheckExamples).ToList(), Math.Min(examples.Count, CheckExamples));
-                if (g.TryGetProperty("level", out var l) && l.GetString() == "error") { errors.Add(info); errorCount += count; }
+                var level = g.TryGetProperty("level", out var l) && l.ValueKind == JsonValueKind.String ? l.GetString() : null;
+                if (level == "error") { errors.Add(info); errorCount += count; }
+                /* 2026-12-23 (WB-KITS-20) — advice is said apart and never counted as a warning. */
+                else if (level == "advice") { advice.Add(info); adviceCount += count; }
                 else { warnings.Add(info); warningCount += count; }
             }
         }
@@ -259,10 +269,12 @@ public sealed partial class AiMcpTools
         var note = root.TryGetProperty("note", out var noteEl) && noteEl.ValueKind == JsonValueKind.String ? noteEl.GetString() : null;
         if (current == false) note = $"STALE SNAPSHOT: the knowledge base changed after its AI snapshot was made — the check may miss the newest changes. {note}";
         var summary = (ok ? "OK — the import would go through" : $"BLOCKED — {errorCount} error(s) stop the import") +
-            $"; {changes.Count} change line(s), {removals.Count} removal(s), {warningCount} warning(s). Nothing was written.";
+            $"; {changes.Count} change line(s), {removals.Count} removal(s), {warningCount} warning(s)" +
+            (adviceCount > 0 ? $", {adviceCount} advice (not warnings)" : "") + ". Nothing was written.";
         return new CheckImportResult(format, ok, summary, collection, collectionId, current, note,
             changes.Take(CheckLines).ToList(), changes.Count, removals.Take(CheckLines).ToList(), removals.Count,
             errorCount, errors, warningCount, warnings, ms,
-            Runs: root.TryGetProperty("runs", out var runs) ? JsonNode.Parse(runs.GetRawText()) : null);
+            Runs: root.TryGetProperty("runs", out var runs) ? JsonNode.Parse(runs.GetRawText()) : null,
+            AdviceCount: adviceCount, Advice: advice);
     }
 }

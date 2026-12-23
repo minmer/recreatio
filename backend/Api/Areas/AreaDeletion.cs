@@ -360,7 +360,7 @@ public static class AreaDeletion
         """;
 
     /// <summary>Die Antworten der Analyse — in der Reihenfolge, in der <see cref="AnalyseAsync"/> sie liest.</summary>
-    private const string Look = """
+    private static readonly string Look = $"""
         SET NOCOUNT ON;
         CREATE TABLE #libs (id uniqueidentifier PRIMARY KEY);
         CREATE TABLE #mods (id uniqueidentifier PRIMARY KEY);
@@ -457,8 +457,9 @@ public static class AreaDeletion
             (SELECT COUNT(*) FROM app.library WHERE id IN (SELECT id FROM #libs) AND kind = N'writing') AS scriptoria,
             (SELECT COUNT(*) FROM app.library_entry WHERE library_id IN (SELECT id FROM #libs) AND deleted_at IS NULL) AS entries,
             (SELECT COUNT(*) FROM app.library_file WHERE library_id IN (SELECT id FROM #libs)) AS files,
-            (SELECT COUNT(*) FROM app.learn_batch
-              WHERE area_id IN (SELECT id FROM #dead) OR library_id IN (SELECT id FROM #libs)) AS answers,
+            (SELECT COUNT(*) FROM app.learn_batch b
+              WHERE (b.area_id IN (SELECT id FROM #dead) OR b.library_id IN (SELECT id FROM #libs)) AND NOT {AreaPurge.KeptBatch}) AS answers,
+            (SELECT COUNT(*) FROM app.learn_batch b WHERE {AreaPurge.KeptBatch}) AS keptAnswers,
             (SELECT COUNT(*) FROM app.cogita_session WHERE area_id IN (SELECT id FROM #dead)) AS sessions;
 
         -- 9. die Rollen, die Grabsteine werden

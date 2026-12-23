@@ -319,6 +319,8 @@ export interface ReliefFields {
   readonly keep?: readonly (readonly [number, number, number])[];
   /** Per field: where its tower stands (its terrace lies at the height the tower gets). */
   readonly seat?: readonly (readonly [number, number])[];
+  /** 2026-12-23 — the towers' most transitive prerequisites (with laboratories' fields: the scale they never raise); absent: of every field. */
+  readonly belowMax?: number;
 }
 
 /** How steep a jump between two fields is: the hills' blur (× the tower spacing) — small, so a big jump is a ridge on purpose. */
@@ -384,7 +386,7 @@ export function reliefFromFields(f: ReliefFields, box: Box, hs: number, seed = 0
   const cell = stair ? Math.max(S / 8, W / 520, H / 520) : Math.max(sH / 3, W / MAX, H / MAX);
   const nx = Math.max(2, Math.ceil(W / cell) + 1), ny = Math.max(2, Math.ceil(H / cell) + 1);
   const g = f.grid;
-  const belowMax = Math.max(1, ...(f.below ?? [1]));
+  const belowMax = f.belowMax ?? Math.max(1, ...(f.below ?? [1]));
   const h = new Float32Array(nx * ny), m = new Float32Array(nx * ny);
   /* Feedback 2026-12-19 (point 10): past the fields (the sea label, never Start) every cell takes its nearest field within FILL_K
      spacings — the coastal margin continues the field's height (the terrain's coast mask brings it down to the sea), so a field ends

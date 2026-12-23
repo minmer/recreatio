@@ -54,6 +54,7 @@
   },
   "image": {
     "missing": "Image missing",
-    "loading": "Loading the image…"
+    "loading": "Loading the image…",
+    "enlarge": "Open full screen — zoom with the wheel, two fingers or a double tap"
   }
 }

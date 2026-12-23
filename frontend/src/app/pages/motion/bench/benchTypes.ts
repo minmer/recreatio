@@ -330,6 +330,9 @@ export interface BenchObject {
   layers(): readonly { readonly id: string; readonly label: string }[];
   /** The members of the bench's groups in this object (its marks), with their fields. */
   members(): readonly BenchMember[];
+  /** 2026-12-22 (FRAME, WB-FRAME-24) — the links the learner drew, both ends as addresses (in this object or across), for a verdict's
+   *  `linked(a, b, kind)` and the answer. Optional: an object without links gives none. */
+  links?(): readonly { readonly kind: string; readonly a: Address; readonly b: Address }[];
   /** Words for a screen reader and the chips: „Łk 4,28: all were filled…", „R4", „line 3". */
   words(at: Address): string;
   /** The values a goal line may use (`expr.ts` env and functions), with the bench's groups given to it. */
@@ -348,6 +351,14 @@ export interface BenchObject {
   /** 2026-12-22 (TEXT, WB-TEXT-9) — groups the author prepared in the object's own kit (a text kit's categories): the bench seeds its
    *  registry with those it does not have yet. Optional. */
   prepared?(): readonly BenchGroup[];
+  /** 2026-12-22 (FRAME, WB-FRAME-16) — tools the object reads from its own data (a scene kit's values of a kind, also those chosen from
+   *  the box, and its actions): the bench adds those the kits do not name to the kits' tools (the kits' own tool wins). Optional. */
+  tools?(): readonly ToolSpec[];
+  /** 2026-12-22 (FRAME, WB-FRAME-17) — the thing the last `insert` made: after a tool that inserted, the bench touches it (thing first:
+   *  its properties and options at once). Optional. */
+  lastMade?(): Address | null;
+  /** 2026-12-22 (FRAME, WB-FRAME-18) — the zoom level it opens at (a circuit: 0, everything; a text: 1, reading — the default). */
+  readonly zoomStart?: 0 | 1 | 2;
   dispose?(): void;
 }
 

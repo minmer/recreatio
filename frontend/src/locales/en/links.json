@@ -35,6 +35,7 @@
     "pickRole": "Choose the role the link gives.",
     "cannotAdmit": "In one of the chosen areas you can't let anyone in.",
     "notYourRole": "A link can only give a role you have.",
+    "notLeaderOf": "Only someone who leads a role can make a link from it.",
     "notLeader": "Only someone who leads a role can give leading it.",
     "mismatch": "This link doesn't match the invitation — copy it again in full."
   },

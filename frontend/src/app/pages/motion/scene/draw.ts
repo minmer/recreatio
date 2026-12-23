@@ -446,7 +446,8 @@ export function drawLink(g: Element, scene: SceneRun, l: Thing, place: ScenePlac
   const wv = scene.lookValue('width', l);
   const wi = scene.lookAt('width', l);
   const wm = scene.spec.look.width[wi] ?? null;
-  const base = (sort === 'pipe' ? 5 : sort === 'bond' ? 2.2 : 2) * scene.px * place.k;
+  /* 2026-12-23 — a scene made to be zoomed into (`world.zoom.words`) has thinner lines too */
+  const base = (sort === 'pipe' ? 5 : sort === 'bond' ? 2.2 : 2) * scene.px * place.k * (scene.spec.zoom?.words ?? 1);
   let width = base;
   if (wv !== null && wm !== null) {
     const [lo, hi] = range(scene, 'width', wi, all());
@@ -459,6 +460,8 @@ export function drawLink(g: Element, scene: SceneRun, l: Thing, place: ScenePlac
   const line = p.el('line', 'path', `sc-link sc-${sort}`);
   set(line, 'd', d); set(line, 'stroke-width', r2(width));
   css(line, 'stroke', colour);
+  /* 2026-12-23 — dashes and dots of a look, in the line's own width */
+  if (look !== null && look.line !== 'solid') css(line, 'stroke-dasharray', look.line === 'dashed' ? `${r2(width * 3.2)} ${r2(width * 2.2)}` : `${r2(width * 0.05)} ${r2(width * 2.2)}`);
   if (sort === 'pipe') {
     const core = p.el('core', 'path', 'sc-pipe-core');
     set(core, 'd', d); set(core, 'stroke-width', r2(width * 0.55));

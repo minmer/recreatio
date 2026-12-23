@@ -1,0 +1,35 @@
+{
+  "about": "2026-12-23 — Phase 0 (P0.2): the bytes of a signed role act. Checked by backend/Api.Tests/RoleActChecks.cs (Kernel RoleActRecord, Roles.ActSubject) and frontend/scripts/app-role-act-check.mjs (roleAct.ts). Both sides must give exactly these strings.",
+  "records": [
+    {
+      "act": "drop-holder",
+      "roleId": "0a1b2c3d-0000-4000-8000-000000000001",
+      "subject": "holder:0a1b2c3d-0000-4000-8000-000000000002:*",
+      "at": 1766448000,
+      "signerRoleId": "0a1b2c3d-0000-4000-8000-000000000003",
+      "byRoleId": "0a1b2c3d-0000-4000-8000-000000000004",
+      "canonical": "{\"act\":\"drop-holder\",\"at\":1766448000,\"byRoleId\":\"0a1b2c3d-0000-4000-8000-000000000004\",\"kind\":\"role-act\",\"roleId\":\"0a1b2c3d-0000-4000-8000-000000000001\",\"signerRoleId\":\"0a1b2c3d-0000-4000-8000-000000000003\",\"subject\":\"holder:0a1b2c3d-0000-4000-8000-000000000002:*\",\"v\":1}"
+    },
+    {
+      "act": "rename",
+      "roleId": "0a1b2c3d-0000-4000-8000-000000000001",
+      "subject": "name:66840dda154e8a113c31dd0ad32f7f3a366a80e8136979d8f5a101d3d29d6f72",
+      "at": 1766448600,
+      "signerRoleId": "0a1b2c3d-0000-4000-8000-000000000001",
+      "byRoleId": "0a1b2c3d-0000-4000-8000-000000000004",
+      "canonical": "{\"act\":\"rename\",\"at\":1766448600,\"byRoleId\":\"0a1b2c3d-0000-4000-8000-000000000004\",\"kind\":\"role-act\",\"roleId\":\"0a1b2c3d-0000-4000-8000-000000000001\",\"signerRoleId\":\"0a1b2c3d-0000-4000-8000-000000000001\",\"subject\":\"name:66840dda154e8a113c31dd0ad32f7f3a366a80e8136979d8f5a101d3d29d6f72\",\"v\":1}"
+    }
+  ],
+  "subjects": {
+    "nameSealed": "AQIDBAUGBwg",
+    "name": "name:66840dda154e8a113c31dd0ad32f7f3a366a80e8136979d8f5a101d3d29d6f72",
+    "kind": "kind:group",
+    "add": "holder:0a1b2c3d-0000-4000-8000-000000000002:holds:0a1b2c3d-0000-4000-8000-000000000005",
+    "drop": "holder:0a1b2c3d-0000-4000-8000-000000000002:*",
+    "dropRead": "holder:0a1b2c3d-0000-4000-8000-000000000002:read",
+    "invite": "invite:0a1b2c3d-0000-4000-8000-000000000006",
+    "revokeInvite": "invite:0a1b2c3d-0000-4000-8000-000000000006:1",
+    "revoke": "revoke",
+    "list": "holders"
+  }
+}

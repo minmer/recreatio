@@ -35,6 +35,7 @@
     "pickRole": "Wähle die Rolle, die der Link gibt.",
     "cannotAdmit": "In einem der gewählten Bereiche kannst du niemanden hineinlassen.",
     "notYourRole": "Ein Link kann nur eine Rolle geben, die du hast.",
+    "notLeaderOf": "Einen Link aus einer Rolle machen kann nur, wer sie leitet.",
     "notLeader": "Die Leitung einer Rolle kann nur geben, wer sie leitet.",
     "mismatch": "Dieser Link passt nicht zur Einladung — kopier ihn noch einmal ganz."
   },

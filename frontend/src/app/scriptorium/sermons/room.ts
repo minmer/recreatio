@@ -8,6 +8,7 @@
  *   ?lv=rok        Gruppen: nowe · rok (Kirchenjahr) · czytania · cykle · tematy
  *   ?lk=  ?la=  ?lt=   Rodzaj, Hörer, Thema      ?ld=  ?lc=   Tag, Lesejahr      ?lb=J 6,24-35  Stelle der Schrift
  *   ?ls=<struktura>    ?lq=  Suche
+ *   ?lg=pl  language    ?lr=<strand>  one strand (with ?ls= read through all days)   — 2026-12-23
  * </code>
  */
 

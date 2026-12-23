@@ -1193,7 +1193,9 @@ for (const n of [250, 600]) {
   truth('tour: every step has a title and a text in en, de and pl', ['en', 'de', 'pl'].every((l) => steps.every((k) => typeof texts[l].step?.[k]?.title === 'string' && typeof texts[l].step?.[k]?.text === 'string')), '');
   truth('tour: the seen mark is kept per world on this device (cg-wm-tour:<scope>) and the card closes with Esc', /'cg-wm-tour:'/.test(tourSrc) && /Escape/.test(tourSrc) && /role="dialog"/.test(tourSrc), '');
   const view = await readFile(`${W}regions/MapView.tsx`, 'utf8');
-  truth('view: one-region worlds open inside their region; the tour starts by itself only when the host says so (tour.auto) and it was not seen', /map\.regions\.length === 1 \? map\.regions\[0\]!\.key/.test(view) && /!p\.tour\.auto \|\| !tourWanted\(\) \|\| tourSeen\(/.test(view), '');
+  /* 2026-12-22 (owner's order, part A): the tour never starts by itself — no `tour.auto`, no self-start; the house opens it
+     (app-wm-tour-arrow-check proves the arrow and the house). */
+  truth('view: one-region worlds open inside their region; the tour never starts by itself (no tour.auto, no tourWanted)', /map\.regions\.length === 1 \? map\.regions\[0\]!\.key/.test(view) && !/tour\.auto|tourWanted\(/.test(view), '');
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

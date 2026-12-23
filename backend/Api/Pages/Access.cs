@@ -30,6 +30,33 @@ public static class Access
          */
         app.MapPost("/workspace/subpage", OpenAsync);
         app.MapPost("/workspace/slug/owner", OwnerAsync);
+
+        /* §14.3 A5 (Phase 0) — welche Rolle eine Adresse führt: der Browser unterschreibt in ihrem Namen. */
+        app.MapGet("/workspace/slug/leader", LeaderAsync);
+    }
+
+    /// <summary>
+    /// Die Rolle, die eine Adresse FÜHRT (die nächste übernommene darüber oder sie selbst) — nur für den, der dort
+    /// schreibt. Übergeben, darunter öffnen, Alias und Domain brauchen ihre Unterschrift (A5): wer bloß zur Rolle
+    /// gehört, bearbeitet die Seite, aber gibt ihre Adresse nicht weiter.
+    /// </summary>
+    private static async Task LeaderAsync(HttpContext ctx, Db db, string? path)
+    {
+        var who = await Auth.WhoAsync(ctx, db);
+        if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+
+        var normal = Slug.Normalise(path ?? string.Empty);
+        if (!Slug.IsWellFormed(normal)) { await Fail(ctx, StatusCodes.Status400BadRequest, "To nie jest adres."); return; }
+
+        await using var connection = await db.OpenAsync(ctx.RequestAborted);
+        var grip = await OfAsync(connection, who.Value.AccountId, normal, ctx.RequestAborted);
+        if (grip.OwnerRoleId is null || !grip.MayWrite)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Tego adresu nie prowadzisz.");
+            return;
+        }
+
+        await ctx.Response.WriteAsJsonAsync(new { path = normal, ownerPath = grip.OwnerPath, roleId = Ids.ToText(grip.OwnerRoleId.Value) });
     }
 
     /* -- Was jemand an einer Adresse darf ----------------------------------- */
@@ -87,7 +114,7 @@ public static class Access
 
     /* -- Eine Unterseite öffnen --------------------------------------------- */
 
-    public sealed record OpenRequest(string Path, string RoleId, string? Note);
+    public sealed record OpenRequest(string Path, string RoleId, string? Note, Roles.RoleActProof? Act = null);
 
     /// <summary>
     /// Eine Unterseite entsteht VON OBEN — ohne Code.
@@ -170,6 +197,16 @@ public static class Access
             return;
         }
 
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+
+        /* A5 — eine Unterseite einer EIGENEN Rolle geben heisst, ein Stück der Adresse weitergeben: nur wer sie führt. */
+        if (!await Roles.ProveAsync(ctx, connection, tx, who.Value.AccountId, body.Act, "address-open",
+                grip.OwnerRoleId.Value, Roles.ActSubject.AddressOpen(path, roleId)))
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            return;
+        }
+
         var now = DateTimeOffset.UtcNow;
 
         await using var insert = new SqlCommand("""
@@ -177,7 +214,7 @@ public static class Access
                 (id, path, claim_code_sha256, note, claimed_by_role_id, claimed_by_account_id,
                  claimed_at, created_at)
             VALUES (@id, @path, NULL, @note, @role, @account, @now, @now);
-            """, connection);
+            """, connection, tx);
 
         insert.Parameters.AddWithValue("@id", Ids.NewId());
         insert.Parameters.AddWithValue("@path", path);
@@ -192,16 +229,18 @@ public static class Access
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
+            await tx.RollbackAsync(ctx.RequestAborted);
             await Fail(ctx, StatusCodes.Status409Conflict, "Ten adres już istnieje.");
             return;
         }
 
+        await tx.CommitAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { path, roleId = Ids.ToText(roleId), claimedAt = now });
     }
 
     /* -- Eine Adresse übergeben (2026-11-05) -------------------------------- */
 
-    public sealed record OwnerRequest(string Path, string RoleId);
+    public sealed record OwnerRequest(string Path, string RoleId, Roles.RoleActProof? Act = null);
 
     /// <summary>
     /// EINE ADRESSE EINER ANDEREN EIGENEN ROLLE GEBEN — z. B. die Adresse eines Krąg der Rolle
@@ -236,9 +275,23 @@ public static class Access
         }
 
         var grip = await OfAsync(connection, who.Value.AccountId, path, ctx.RequestAborted);
-        if (!grip.MayCertify)
+        if (!grip.MayCertify || grip.OwnerRoleId is null)
         {
             await Fail(ctx, StatusCodes.Status403Forbidden, "Tego adresu nie prowadzisz.");
+            return;
+        }
+
+        /*
+         * A5 — WER BLOSS ZUR FÜHRENDEN ROLLE GEHÖRT, bearbeitet die Seite, gibt ihre Adresse aber nicht an eine Rolle
+         * von sich: dafür braucht es die Unterschrift der Rolle, die sie führt. Dieselbe Rolle noch einmal ändert
+         * nichts und braucht keine (der Import der Wspólnoty ruft es so).
+         */
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        if (grip.OwnerRoleId.Value != roleId
+            && !await Roles.ProveAsync(ctx, connection, tx, who.Value.AccountId, body.Act, "address-owner",
+                grip.OwnerRoleId.Value, Roles.ActSubject.AddressOwner(path, roleId)))
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
             return;
         }
 
@@ -246,16 +299,18 @@ public static class Access
             UPDATE app.slug SET claimed_by_role_id = @role, claimed_by_account_id = @account, claimed_at = @now
             WHERE path = @path AND (claimed_by_role_id IS NULL OR claimed_by_role_id <> @role);
             SELECT COUNT(*) FROM app.slug WHERE path = @path;
-            """, connection);
+            """, connection, tx);
         update.Parameters.AddWithValue("@role", roleId);
         update.Parameters.AddWithValue("@account", who.Value.AccountId);
         update.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
         update.Parameters.AddWithValue("@path", path);
         if ((int)(await update.ExecuteScalarAsync(ctx.RequestAborted) ?? 0) == 0)
         {
+            await tx.RollbackAsync(ctx.RequestAborted);
             await Fail(ctx, StatusCodes.Status404NotFound, "Takiego adresu nie ma.");
             return;
         }
+        await tx.CommitAsync(ctx.RequestAborted);
         await ctx.Response.WriteAsJsonAsync(new { path, roleId = Ids.ToText(roleId) });
     }
 

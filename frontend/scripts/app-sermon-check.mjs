@@ -261,7 +261,7 @@ try {
   { const d = mine.own(said.id); mine.put([{ id: d.id, kind: 'delivery', data: { ...d.data, corrections: d.data.corrections.map((c, i) => (i === 2 ? { ...c, proposed: 'yes' } : c)) } }]); }
   const sermons = SM.sermonsIn(mine, dayOf);
   const desk = {
-    me: { ring: null }, store: mine, library: { libraryId: 'MINE', areaId: 'area', name: 'Moje', writes: true }, sermons, byId: new Map(sermons.map((x) => [x.id, x])), structures: SM.structuresOf(mine), dayOf,
+    me: { ring: null }, store: mine, library: { libraryId: 'MINE', areaId: 'area', name: 'Moje', writes: true }, sermons, stations: [], blocks: [], texts: mine.all().filter((e) => e.kind === 'text'), byId: new Map(sermons.map((x) => [x.id, x])), structures: SM.structuresOf(mine), dayOf,
     topics: ['zaufanie'], places: ['Kościół'], lens: null, nameOf, targets: [{ libraryId: 'OPEN', name: 'Publiczne', areaRuleAt: '2026-01-01' }], target: { libraryId: 'OPEN', name: 'Publiczne', areaRuleAt: '2026-01-01' }, targetStore: open,
     setTarget: () => undefined, publications: PU.publicationsIn([open]), states: PU.publishStates(mine, PU.publicationsIn([open]), dayOf, nameOf), save: async () => true
   };

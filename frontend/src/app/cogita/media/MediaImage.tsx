@@ -11,20 +11,26 @@
  * Die Baza (Schlüssel, Platz) kommt aus `CogitaContext` (`useMediaAccess`).
  */
 
-import { useContext, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useT } from '../../core/i18n';
 import type { MediaDoc } from '../layers/layers';
 import { CogitaContext } from '../ui';
 import { useMediaAccess } from './MediaPlayer';
 import { mediaSource, mediaTypeOf } from './mediaStore';
 import type { CogitaLibrary } from '../store';
+import type { ShelfEntry } from '../../chat/sharedMedia';
 import './media.css';
+
+/* 2026-12-23 — die Bildansicht des Chats (ganzer Bildschirm, zoomen, ziehen, speichern); erst geladen, wenn jemand ein Bild öffnet. */
+const MediaViewer = lazy(() => import('../../chat/MediaViewer').then((m) => ({ default: m.MediaViewer })));
 
 export interface MediaImageProps {
   /** Das Medium (`story/storyCore.ts` `mediaDocOf`); `null`: fehlt — dann der Text von `alt` an seiner Stelle. */
   readonly media: MediaDoc | null;
   readonly alt: string;
   readonly className?: string;
+  /** 2026-12-23 — ein Tipp öffnet das Bild über dem ganzen Bildschirm, zum Zoomen (Geschichten, Folien). */
+  readonly zoom?: boolean;
 }
 
 /** Ist dieses Medium ein Bild, das sich zeigen lässt (eine Datei, Art image/…)? */
@@ -62,7 +68,7 @@ export const imageShape = (w: number, h: number): 'landscape' | 'portrait' | 'sq
 
 type State = { readonly kind: 'waiting' } | { readonly kind: 'shown'; readonly url: string } | { readonly kind: 'failed' };
 
-export function MediaImage({ media, alt, className }: MediaImageProps) {
+export function MediaImage({ media, alt, className, zoom = false }: MediaImageProps) {
   const t = useT();
   const ctx = useContext(CogitaContext);
   const lib = ctx?.lib ?? null;
@@ -74,6 +80,17 @@ export function MediaImage({ media, alt, className }: MediaImageProps) {
   const known = ok ? ready.get(keyOf(media)) : undefined;
   const [near, setNear] = useState(known !== undefined);
   const [state, setState] = useState<State>(known === undefined ? { kind: 'waiting' } : { kind: 'shown', url: known });
+  const [big, setBig] = useState(false);
+  const shownUrl = state.kind === 'shown' ? state.url : '';
+  const name = alt.trim() || media?.name || '';
+  const mime = media?.mime ?? '';
+  const size = media?.size ?? null;
+  /* Das eine Bild, so wie die Ansicht ein Bild eines Gesprächs kennt — ohne Absender und Zeit. */
+  const items = useMemo<readonly ShelfEntry[]>(() => shownUrl === '' ? [] : [{
+    key: shownUrl, kind: 'image', name, type: mime, size, auto: true, messageKey: '', at: 0, who: '',
+    open: () => fetch(shownUrl).then((r) => (r.ok ? r.blob() : null)),
+    save: async () => { const a = document.createElement('a'); a.href = shownUrl; a.download = name || 'image'; a.click(); }
+  }], [shownUrl, name, mime, size]);
 
   /* Erst in der Nähe des Sichtbaren öffnen (eine lange Geschichte hat viele Bilder) — ein schon geöffnetes gleich. */
   useEffect(() => {
@@ -109,9 +126,17 @@ export function MediaImage({ media, alt, className }: MediaImageProps) {
   if (state.kind === 'waiting') {
     return <span ref={box} className={`${classes} is-loading`} role="img" aria-label={said === '' ? t('cogitaMedia.image.loading') : said} aria-busy="true" data-media-image="loading" />;
   }
+  const open = zoom ? {
+    role: 'button', tabIndex: 0, title: t('cogitaMedia.image.enlarge'), 'data-media-zoom': '',
+    onClick: (e: MouseEvent) => { e.stopPropagation(); setBig(true); },
+    onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setBig(true); } }
+  } : {};
   return (
-    <img className={classes} src={state.url} alt={said} loading="lazy" decoding="async" data-media-image="shown"
-      onLoad={(e) => { const i = e.currentTarget; i.dataset.shape = imageShape(i.naturalWidth, i.naturalHeight); }}
-      onError={() => setState({ kind: 'failed' })} />
+    <>
+      <img className={zoom ? `${classes} is-zoomable` : classes} src={state.url} alt={said} loading="lazy" decoding="async" data-media-image="shown"
+        onLoad={(e) => { const i = e.currentTarget; i.dataset.shape = imageShape(i.naturalWidth, i.naturalHeight); }}
+        onError={() => setState({ kind: 'failed' })} {...open} />
+      {big && items.length > 0 && <Suspense fallback={null}><MediaViewer items={items} start={0} onClose={() => setBig(false)} /></Suspense>}
+    </>
   );
 }

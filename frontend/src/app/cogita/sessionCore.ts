@@ -17,6 +17,7 @@ import { t } from '../core/i18n';
 import { newId } from '../core/ids';
 import type { Me } from '../core/me';
 import { createSession, deliverSessionKeys, postEvents, rememberSecret, sealForSession, sessionKeyOf, setSessionState, type SessionKind, type SessionRow } from './live';
+import { clampJoinMinutes } from './sessionLink';
 import type { CogitaLibrary } from './store';
 
 /** Wer leitet: die eigene Person (wie bei jeder Sitzung). */
@@ -33,6 +34,8 @@ export interface SessionSpec {
   readonly deliver?: boolean;
   /** Gleich in diesen Zustand (sonst `lobby`). */
   readonly state?: 'running' | 'paused';
+  /** 2026-12-23 (§14.6) — wie lange Link und Code leben (15–240 Minuten); fehlt: 2 h, so legt es der Dienst fest. */
+  readonly joinMinutes?: number;
 }
 
 /** EINE SITZUNG ANLEGEN — gibt die Zeile zurück (mit dem Zustand, in den sie gesetzt wurde). */
@@ -41,10 +44,16 @@ export async function createSessionFrom(lib: CogitaLibrary, me: Me, spec: Sessio
   if (keys.size === 0) throw new Error(t('cogitaViewsStats.sess.noAreaKey'));
   const epoch = Math.max(...keys.keys());
   const areaKey = keys.get(epoch)!;
-  const made = await createSession({
+  /*
+    2026-12-23 (§14.6) — `joinMinutes`: die Zeit des Links. Als Wert (nicht als Literal) übergeben: `createSession` (`live.ts`) nimmt das
+    Feld mit, sobald es dort steht (die Hauptsitzung trägt es nach); bis dahin gibt der Dienst die Vorgabe von 2 h.
+  */
+  const input = {
     areaId: spec.areaId, libraryId: lib.libraryId, kind: spec.kind, epoch, title: spec.title, hostRoleId: hostOf(me).id,
-    joinLink: spec.joinLink, joinCode: spec.joinCode, endsAt: spec.endsAt ?? null, pagePath: lib.settings().joinPage ?? null
-  }, areaKey);
+    joinLink: spec.joinLink, joinCode: spec.joinCode, endsAt: spec.endsAt ?? null, pagePath: lib.settings().joinPage ?? null,
+    ...(spec.joinMinutes === undefined || !(spec.joinLink || spec.joinCode) ? {} : { joinMinutes: clampJoinMinutes(spec.joinMinutes) })
+  };
+  const made = await createSession(input, areaKey);
   if (made.secret !== null) rememberSecret(made.session.sessionId, made.secret);
   const eventId = newId();
   await postEvents(made.session.sessionId, [

@@ -63,7 +63,7 @@ const BASE_SPEC: FormatSpec = {
   format: SCRIPTORIUM_FORMAT,
   version: SCRIPTORIUM_VERSION,
   kinds: WRITING_KINDS,
-  saveOrder: ['texttype', 'unittemplate', 'worktemplate', 'project', 'node', 'text', 'delivery', 'rule', 'importlog'],
+  saveOrder: ['texttype', 'unittemplate', 'worktemplate', 'station', 'project', 'node', 'text', 'delivery', 'rule', 'importlog'],
   elsewhere: (kind) => SOURCES_NAMED[kind] !== undefined
     ? t('scriptorium.json.elsewhere.sources', { what: t(SOURCES_NAMED[kind]), format: LIBRARY_FORMAT })
     : kind === 'comment' ? t('scriptorium.json.elsewhere.comment')

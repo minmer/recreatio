@@ -20,12 +20,15 @@ internal static class EntryChecks
 {
     public static async Task RunAsync(Action<bool, string> check)
     {
-        SourceScan(check);
-        await PagesFailureAsync(check);
+        var count = 0;
+        void Counted(bool condition, string message) { check(condition, message); count++; }
+
+        SourceScan(Counted);
+        await PagesFailureAsync(Counted);
 
         var connection = Phase0Db.Connection("EntryChecks");
-        if (connection is null) return;
-        await new Scenario(connection, check).RunAsync();
+        if (connection is not null) await new Scenario(connection, Counted).RunAsync();
+        Console.WriteLine($"EntryChecks: {count} checks passed ({(connection is null ? "without" : "with")} database).");
     }
 
     /* -- B1: der Quelltext ------------------------------------------------------------------------ */
