@@ -4060,3 +4060,24 @@ belongs into „Wybór nauki” beside map, story and worksheet.
   session on a page", "Choosing how to learn on a page". No migration.
 - Checks: more in `app-wm-feedback2-check`, `app-wm-3d-check`, `app-play-check`, `app-learn-choice-check`, Api.Tests; `play-drive.mjs` part 8.
 - Deploy: the API (it must let the module „Wybór nauki” offer a group) and the site.
+
+## C57 — Scriptorium: from the sermon desk to the author's whole archive (2026-12-23)
+
+Owner: three prompts at once — „predigten-ordnung" (one home by belonging, series are not books, one sermon page, one review
+queue, the plan follows the recording, upload a whole folder), „predigten-gesamt" (point ids as the anchor, building blocks,
+four views, the board as a use of the scene module, ways in) and „archive" (one picture per series, ZIP package with files,
+stations and „Droga", all text kinds, strands, companions, origin / fiction / omissions / lang, MCP). As built:
+SCRIPTORIUM.md → "The author's archive".
+- **No migration**, no new endpoint: new fields of the sealed entry documents (new field types `object`, `json`), kind
+  `station`. All optional; C56 addresses stay; a sermon without `board` gets a generated board.
+- **Frontend:** `scriptorium/sermons/` — `home/`, `review/`, `page/`, `board/`, `blockPage/`, `pictures/`, `archive/` and the
+  pure models `blocks.ts`, `blockUsage.ts`, `boardData.ts`, `stretch.ts`, `picture.ts`, `stations.ts`, `strands.ts`,
+  `companions.ts`, `textFacts.ts`, `docCheck.ts`, `playerBus.ts`, `package.ts`; scene engine: zoom levels, picture things,
+  ways with stations and compare, controlled steps, pins (`LiveDrawing.tsx`, `scene/sceneLook.ts`, kit `scene/kits/sermon.json`);
+  scenes by reference on pages and slides (`board/sceneRef.ts`).
+- **MCP:** `get_writings`, `get_block_usage` (`AiMcp.Writings.cs`), `get_sermons` rows carry the archive facts; uploads accept
+  `scriptorium.json`; `kit-sermon` and the chapter „Archiwum autora" in the formats; snapshot format 4.
+- Checks: new `app-sermon-{scene,board,page,blocks,package,home,archive}-check`; more in `app-ai-snapshot-check`,
+  `app-library-check`, `app-sermon-check`; Api.Tests `WritingMcpChecks`. Cases: `templates/sermons/tafla-2026-06-07.json`,
+  `droga.json`, `rodzaje-tekstow.json`.
+- Deploy: the API (MCP tools, formats, import check bundle) and the site.

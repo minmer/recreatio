@@ -315,5 +315,9 @@
     "removingGroup": "Deleting the group…",
     "emptyGroup": "Empty group — move a form here from its “⋯” menu.",
     "none": "You have no form yet. The easiest way: on the workshop page “What do you want to do?” → “Sign-ups for an event”."
+  },
+  "refused": {
+    "givesAccess": "The person in this entry got a role or their own area through it. Only an admin of the form’s area can hide or delete it.",
+    "areaBlocked": "This entry can’t be deleted yet, because the person’s own area is still in use: {reasons} Move or delete that first."
   }
 }

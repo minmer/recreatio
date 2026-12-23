@@ -55,6 +55,12 @@
 .rg-lg-outline { stroke: var(--wk-ink); stroke-width: 2; }
 .rg-lg-light { fill: color-mix(in oklab, var(--rg-c0) 30%, var(--rg-ground)); }
 .rg-lg-line { fill: none; stroke: var(--wk-ink); stroke-width: 1.6; }
+/* The three levels of border and the tiers of a hub (were inline styles). */
+.rg-lg-line.is-group { stroke-width: 3; }
+.rg-lg-line.is-region { stroke-width: 1.8; }
+.rg-lg-line.is-field { stroke-width: 0.9; opacity: 0.6; }
+.rg-lg-line.is-tier0 { stroke-width: 1.4; }
+.rg-lg-line.is-tier { stroke-width: 1; }
 .rg-lg-chosen { fill: color-mix(in oklab, var(--rg-c0) 55%, var(--rg-ground)); stroke: #b07800; stroke-width: 2.5; }
 .rg-lg-goal { fill: #2f7fd0; stroke: var(--wk-ink); stroke-width: 1.5; }
 .rg-lg-arc { fill: none; stroke: var(--wk-muted); stroke-width: 1.6; stroke-dasharray: 3 2.5; }
@@ -97,9 +103,9 @@
 /* 2026-12-19 (owner, evening): what I am losing — time left and what keeps it, in the losing red. */
 .rg-hint-lose { color: #b4232a; font-weight: 600; }
 /* Feedback 2026-12-19 (point 6): the prerequisites bar (conquered / all direct prerequisites) with its numbers. */
-.rg-prereq { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85em; font-variant-numeric: tabular-nums; }
-.rg-prereq-bar { display: inline-block; width: 64px; height: 5px; background: var(--wk-line); border-radius: 3px; overflow: hidden; }
-.rg-prereq-bar > i { display: block; height: 100%; background: var(--wk-accent, currentColor); }
+.rg-prereq { display: inline-flex; align-items: center; gap: 0.4rem; font-size: var(--wk-text-xs); font-variant-numeric: tabular-nums; }
+.rg-prereq-bar { display: inline-block; width: 64px; height: 5px; background: var(--wk-line); border-radius: var(--wk-radius-pill); overflow: hidden; }
+.rg-prereq-bar > i { display: block; width: var(--w, 0%); height: 100%; background: var(--wk-accent, currentColor); }
 .rg-prereq.is-none { opacity: 0.75; }
 /* Feedback 2026-12-19 (point 9): a story walker's card (the tooltip's look, with buttons, taking taps). */
 .rg-walker-card { visibility: hidden; pointer-events: auto; display: flex; flex-direction: column; gap: 0.3rem; max-width: 18rem; white-space: normal; }
@@ -107,11 +113,11 @@
 .rg-walker-card .rg-actions { flex-direction: column; gap: 0.3rem; }
 .rg-walker-card .wk-btn.is-small { min-height: 2.5rem; font-size: inherit; }
 /* He walks while one aims at it: a large button. */
-.rg-walker-card .wk-btn { flex: 1; min-width: 11rem; min-height: 3.25rem; justify-content: center; font-size: 1.15rem; }
+.rg-walker-card .wk-btn { flex: 1; min-width: 11rem; min-height: 3.25rem; justify-content: center; font-size: var(--wk-text-lg); }
 .rg-hint > .rg-prereq { display: flex; margin-top: 0.15rem; }
 :root[data-mode='dark'] .rg-hint-lose { color: #e5484d; }
-.rg-hint-bar { display: flex; width: 72px; height: 4px; margin: 0.15rem 0 0.05rem; background: var(--wk-line); border-radius: 2px; overflow: hidden; }
-.rg-hint-bar > i { display: block; height: 100%; }
+.rg-hint-bar { display: flex; width: 72px; height: 4px; margin: 0.15rem 0 0.05rem; background: var(--wk-line); border-radius: var(--wk-radius-pill); overflow: hidden; }
+.rg-hint-bar > i { display: block; width: var(--w, 0%); height: 100%; }
 .rg-hint-bar > .is-done { background: var(--wk-accent, currentColor); }
 .rg-hint-bar > .is-met { background: var(--wk-accent, currentColor); opacity: 0.45; }
 .rg-legendbtn { position: static; flex: none; width: 2.5rem; height: 2.5rem; border: 1px solid var(--wk-line); border-radius: 50%; background: var(--wk-surface); color: var(--wk-ink); font: inherit; font-weight: 700; cursor: pointer; box-shadow: var(--wk-shadow-pop); }

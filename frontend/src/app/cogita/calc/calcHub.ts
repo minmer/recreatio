@@ -38,6 +38,8 @@ export interface CalcFieldReg {
   readonly unit: string;
   readonly setText: (text: string) => void;
   readonly submit: (() => void) | null;
+  /** 2026-12-23 — the word of the answer slot's action, as the field's own row says it ("Set" for a value on the bench); none: "Check". */
+  readonly submitLabel?: string;
   /** A field without an answer slot of its own (a task's button on the bench). */
   readonly bare: boolean;
 }
@@ -159,7 +161,8 @@ export class CalcHub {
     const had = this.fields.get(reg.id);
     this.fields.set(reg.id, reg);
     if (had !== undefined && !had.locked && reg.locked) this.checked(reg);
-    if (this.v.active?.id === reg.id && (this.v.active.text !== reg.text || this.v.active.locked !== reg.locked || this.v.active.keys !== reg.keys || this.v.active.name !== reg.name)) this.set({ active: reg });
+    if (this.v.active?.id === reg.id && (this.v.active.text !== reg.text || this.v.active.locked !== reg.locked || this.v.active.keys !== reg.keys || this.v.active.name !== reg.name
+      || this.v.active.submitLabel !== reg.submitLabel)) this.set({ active: reg });
   }
 
   /** The field is used now (focused, or its button pressed). */

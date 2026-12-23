@@ -67,6 +67,13 @@ What each import may do, in short (the descriptions say it in full):
   shared `intro`, `konspekt`, `readings`, `terms`, `materials`. Everything the import changes there is a proposal until the
   author checks it; list items not named stay. `publication` is refused. Examples: `templates/sermons/*.json` (MCP
   `example-sermon-*`), written by `scripts/sermon-cases.mjs`.
+- **scriptorium — the author's archive** (2026-12-23, C57, [SCRIPTORIUM.md](SCRIPTORIUM.md) → "The author's archive"): text kinds
+  article, devotion, meditation, catechesis, interview, booklet; `origin` (+ `source`), `fiction` + `fictionNote`, `lang`,
+  `picture`; building blocks (`use: "block"`, plan points `include` / `skip` / `order` / `short`, ids `z5/t3`); `board` and
+  `improve`; project `strands` and `picture`, node `picture`; kind `station`; markup `{strand=…}`, `{point=…}`,
+  `::: pominięte {źródło= powód=}`; the ZIP package (`scriptorium.json` + files, `"package"` on file fields) through
+  Import / eksport, `check_import` and `start_upload`. Chapter „Archiwum autora" from `scriptorium/sermons/archiveFormat.ts`;
+  examples `example-sermon-tafla-2026-06-07`, `example-sermon-droga`, `example-sermon-rodzaje-tekstow`.
 - **scriptorium — passages, kinds, one import for both parts** (2026-12-06, C49, [WORK.md](WORK.md)) — a node's
   `passages` (id, kind, `at` = the exact words, `plan`, `says`, `refs` to a source / part / entry) merge by id, then by
   identical `at`; an import sets only `proposal`, `proposalNote`, `proposalAt`, never a verdict. The project carries

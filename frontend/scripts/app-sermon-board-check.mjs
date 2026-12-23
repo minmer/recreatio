@@ -6,7 +6,7 @@
  *   notes → plan   every kind: add (new point after its point, in its group), unsaid (a point), unclear (appended), image
  *                  (replaced), order (moved after `after`, regrouped), slip (never); without what a change needs: only marked;
  *                  acting checks the note (`proposed` goes); undo gives plan, notes and groups back exactly
- *   pins           merged into the board key by key (groups and links stay), taken away, placed upright for a phone
+ *   pins           merged into the board key by key (groups and links stay), taken away, placed on the square board of a phone
  *   recording      the point spoken (and the station) at a few moments of both deliveries, before the first point nothing
  *   readers        the board drawn for a reader (server rendering of TaflaView) has no notes, no layer, no editing tools;
  *                  the author's has the layer button
@@ -181,7 +181,7 @@ eq([X.readBoard(p2).groups, X.readBoard(p2).links, X.readBoard(p2).core], [X.rea
 eq(X.readBoard(TM.withPins(p2, null)).pins, {}, 'pins taken away');
 eq(X.readBoard(TM.withPins(p2, null)).groups.length, 5, '… and the groups stay');
 eq(TM.withPins({ title: 'x' }, { z1: { x: 1, y: 2 } }).board, { pins: { z1: { x: 1, y: 2 } } }, 'a text without a board gets one with pins');
-eq(TM.pinsIn(TM.PORTRAIT, { a: { x: 800, y: 500 }, b: { x: 1600, y: 0 } }), { a: { x: 500, y: 800 }, b: { x: 1000, y: 0 } }, 'pins placed upright for a phone');
+eq(TM.pinsIn(TM.PHONE, { a: { x: 800, y: 500 }, b: { x: 1600, y: 0 } }), { a: { x: 500, y: 500 }, b: { x: 1000, y: 0 } }, 'pins placed on the square board of a phone');
 const pinnedScene = BS.sermonScene({ ...text, data: p1 }, store, { deliveries: [d1100, d1230] });
 const zThing = pinnedScene.doc.world.things.find((th) => th.id === pinnedScene.thingOf.z1);
 eq([zThing.x, zThing.y], [10, 20], 'a stored pin stands on the board');

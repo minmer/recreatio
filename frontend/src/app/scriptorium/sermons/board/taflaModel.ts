@@ -17,7 +17,7 @@
  *     slip     never              one delivery went wrong; the plan is right
  *   Without what a change needs, "done" only marks the note. Acting on a note checks it (`proposed` goes).
  *
- *   pins      stored in the units of the landscape board (1600 × 1000); a phone draws the board upright (1000 × 1600) and
+ *   pins      stored in the units of the landscape board (1600 × 1000); a phone draws the board square (1000 × 1000) and
  *             takes the pins at the same place relative to the board; pins are moved only on the landscape board
  * </code>
  */
@@ -208,7 +208,7 @@ export function notePublic(data: EntryData, noteId: string, shown: boolean): Ent
 /* -- Pins ------------------------------------------------------------------------------------------------------------------ */
 
 export const LANDSCAPE: readonly [number, number] = [1600, 1000];
-export const PORTRAIT: readonly [number, number] = [1000, 1000];
+export const PHONE: readonly [number, number] = [1000, 1000];
 
 /** The data with these pins over the board's (`null`: every pin taken away — the generated layout again). */
 export function withPins(data: EntryData, pins: Pins | null): EntryData {

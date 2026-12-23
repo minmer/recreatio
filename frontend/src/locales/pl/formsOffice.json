@@ -343,5 +343,9 @@
     "removingGroup": "Usuwanie grupy…",
     "emptyGroup": "Pusta grupa — przenieś tu formularz z jego menu „⋯\".",
     "none": "Nie masz jeszcze formularza. Najprościej: na stronie warsztatu „Co chcesz zrobić?\" → „Zapisy na wydarzenie\"."
+  },
+  "refused": {
+    "givesAccess": "Osoba z tego zgłoszenia dostała przez nie rolę albo własny obszar. Ukryć je albo usunąć może tylko administrator obszaru formularza.",
+    "areaBlocked": "Tego zgłoszenia nie da się jeszcze usunąć, bo obszar tej osoby jest wciąż używany: {reasons} Najpierw to przenieś albo usuń."
   }
 }

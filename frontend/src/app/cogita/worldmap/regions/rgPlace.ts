@@ -54,6 +54,9 @@ const K_TETHER = 0.08;
 const FINAL_ROUNDS = 40;
 /** 2026-12-23 — the share of a push between a tower and a laboratory that the laboratory takes (the tower: the rest). */
 const LAB_SHARE = 0.8;
+/** 2026-12-23 — a laboratory's plot reaches about a tower's radius farther than a tower's disc (`m3Model` LAB.flat ≈ 2 PLACE_R): it
+    keeps that much more out of a hub's clearing, so the house never stands against the hub's wall. */
+const LAB_CLEAR = PLACE_R;
 /*
   Feedback 2026-12-19 (phone, point 11) — ROOM FOR SLOPES: two towers whose fields differ by more than one step of the staircase
   (`standUnits`: chain and number of prerequisites) want SLOPE_GAP more centre distance per extra step, at most SLOPE_CAP — the
@@ -242,11 +245,11 @@ export function placeTowers(input: PlaceInput): PlaceResult {
 
   const clearings = input.clearings ?? [];
   /* Clearings in a grid (sized by the widest one): a point asks only the clearings around it, in their input order. */
-  const clearGrid = new PointGrid(Math.max(1, ...clearings.map((c) => c.r)));
+  const clearGrid = new PointGrid(Math.max(1, ...clearings.map((c) => c.r)) + ((input.labs ?? []).length > 0 ? LAB_CLEAR : 0));
   clearings.forEach((c, k) => clearGrid.add(k, c.x, c.y));
   const clearBuf: number[] = [];
   const clearNear = (x: number, y: number): number[] => clearGrid.near(x, y, clearBuf).sort((p, q) => p - q);
-  const inClearing = (x: number, y: number): boolean => { for (const k of clearNear(x, y)) { const c = clearings[k]!; if ((x - c.x) ** 2 + (y - c.y) ** 2 < c.r * c.r) return true; } return false; };
+  const inClearing = (x: number, y: number, extra = 0): boolean => { for (const k of clearNear(x, y)) { const c = clearings[k]!; if ((x - c.x) ** 2 + (y - c.y) ** 2 < (c.r + extra) * (c.r + extra)) return true; } return false; };
   /* -- 1. Sites: candidates in hash order, kept when inside a deepest region and SITE_D from every site kept ---------------------- */
   const cand: { x: number; y: number; leaf: string; h: number }[] = [];
   for (const k of leafKeys) {
@@ -466,7 +469,7 @@ export function placeTowers(input: PlaceInput): PlaceResult {
         const T = terr.get(leaf)!;
         let px = NaN, py = NaN, ps = -Infinity, ax = NaN, ay = NaN, as = -Infinity;
         for (const c of candOf.get(leaf) ?? []) {
-          if (inClearing(c.x, c.y) || !T.holds(c.x, c.y, MARGIN)) continue;
+          if (inClearing(c.x, c.y, LAB_CLEAR) || !T.holds(c.x, c.y, MARGIN)) continue;
           const dw = Math.hypot(c.x - tx, c.y - ty);
           let room2 = Infinity;
           for (const j of placedGrid.near(c.x, c.y, buf)) room2 = Math.min(room2, Math.hypot(xs[j]! - c.x, ys[j]! - c.y) - minOf(i, j));
@@ -484,7 +487,7 @@ export function placeTowers(input: PlaceInput): PlaceResult {
       for (const c of candOf.get(leaf) ?? []) {
         let dmin = FAR_D * 2;
         for (const j of placedGrid.near(c.x, c.y, buf)) dmin = Math.min(dmin, Math.hypot(xs[j]! - c.x, ys[j]! - c.y));
-        if (dmin > fd + 1e-9 && !inClearing(c.x, c.y) && terr.get(leaf)!.holds(c.x, c.y, MARGIN)) { fd = dmin; fx = c.x; fy = c.y; }
+        if (dmin > fd + 1e-9 && !inClearing(c.x, c.y, lab === null ? 0 : LAB_CLEAR) && terr.get(leaf)!.holds(c.x, c.y, MARGIN)) { fd = dmin; fx = c.x; fy = c.y; }
       }
       put(i, fx, fy);
       if (lab === null) fallback += 1; else labFallback += 1;
@@ -517,14 +520,17 @@ export function placeTowers(input: PlaceInput): PlaceResult {
     if (!T.inside(xs[i]!, ys[i]!)) { const deep = input.leaves.get(leafOf[i]!)!.deep; xs[i] = deep[0]; ys[i] = deep[1]; }
     return false;
   };
+  /** How much farther a body keeps out of a hub's clearing than a tower's centre (a laboratory: its plot). */
+  const extraOf = (i: number): number => (i < n ? 0 : LAB_CLEAR);
   /** Pushes a body out of every clearing it stands in (along the line from the clearing's centre). */
   const leaveClearings = (i: number): void => {
+    const e = extraOf(i);
     for (const k of [...clearNear(xs[i]!, ys[i]!)]) {
       const c = clearings[k]!;
       const dx = xs[i]! - c.x, dy = ys[i]! - c.y, d = Math.hypot(dx, dy);
-      if (d >= c.r) continue;
+      if (d >= c.r + e) continue;
       const a = d < 1e-6 ? hash01(`rg-clear|${idOf(i)}`) * Math.PI * 2 : Math.atan2(dy, dx);
-      xs[i] = c.x + Math.cos(a) * (c.r + 0.5); ys[i] = c.y + Math.sin(a) * (c.r + 0.5);
+      xs[i] = c.x + Math.cos(a) * (c.r + e + 0.5); ys[i] = c.y + Math.sin(a) * (c.r + e + 0.5);
     }
   };
   const near: number[] = [];
@@ -607,7 +613,7 @@ export function placeTowers(input: PlaceInput): PlaceResult {
           const ox = xs[t]!, oy = ys[t]!;
           xs[t] = ox - Math.sin(dir) * dab * 0.2 * s; ys[t] = oy + Math.cos(dir) * dab * 0.2 * s;
           const T = terr.get(leafOf[t]!);
-          let ok = (T === undefined || T.empty || T.holds(xs[t]!, ys[t]!, MARGIN + 1)) && !inClearing(xs[t]!, ys[t]!);
+          let ok = (T === undefined || T.empty || T.holds(xs[t]!, ys[t]!, MARGIN + 1)) && !inClearing(xs[t]!, ys[t]!, extraOf(t));
           if (ok) for (const j of grid.near(xs[t]!, ys[t]!, near)) if (j !== t && Math.hypot(xs[j]! - xs[t]!, ys[j]! - ys[t]!) < minOf(t, j)) { ok = false; break; }
           if (ok) { fixed += 1; done = true; break; }
           xs[t] = ox; ys[t] = oy;
@@ -626,7 +632,7 @@ export function placeTowers(input: PlaceInput): PlaceResult {
     let moved = 0;
     for (let i = 0; i < N; i += 1) {
       if (!confine(i, MARGIN + 0.5)) moved += 1;
-      if (clearings.length > 0 && inClearing(xs[i]!, ys[i]!)) { leaveClearings(i); moved += 1; }
+      if (clearings.length > 0 && inClearing(xs[i]!, ys[i]!, extraOf(i))) { leaveClearings(i); moved += 1; }
     }
     if (closePairs === 0 && moved === 0 && !soft) break;
     if (closePairs === 0 && moved === 0 && soft) { round = Math.max(round, FINAL_ROUNDS - FINAL_HARD - 1); }
@@ -650,6 +656,6 @@ export function placeTowers(input: PlaceInput): PlaceResult {
     for (const j of rg.near(xs[i]!, ys[i]!, near)) if (j > i && (xs[j]! - xs[i]!) ** 2 + (ys[j]! - ys[i]!) ** 2 < (minOf(i, j) - 0.5) ** 2) { if (j < n) closePairs += 1; else labStats.closePairs += 1; }
   }
   let inClearings = 0;
-  for (let i = 0; i < N; i += 1) if (inClearing(xs[i]!, ys[i]!)) { if (i < n) inClearings += 1; else labStats.inClearings += 1; }
+  for (let i = 0; i < N; i += 1) if (inClearing(xs[i]!, ys[i]!, extraOf(i))) { if (i < n) inClearings += 1; else labStats.inClearings += 1; }
   return { pos, sites: freeSites, fallback, closePairs, outside, inClearings, labs: labPos, labLeaf, labStats, ms: now() - t0 };
 }

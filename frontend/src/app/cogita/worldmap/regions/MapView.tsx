@@ -1052,15 +1052,17 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   /* 2026-12-19 (owner): the thing the tooltip names has its border lit (same switch, so they never disagree). */
   const olKey = hint === null ? '' : tipKey(hint.target);
   const outline = useMemo((): MapOutline | null => (olKey === '' ? null : { key: olKey, lines: outlineOf(island.fields, olKey, (leaf) => pathTo(map, leaf)) }), [olKey, island, map]);
+  /* The share bar of a hint: its widths as custom properties (set from a ref, no inline style). */
+  const hintShare = shownHint?.share;
   const hintEl = shownHint === null ? null : (
     <div className="rg-hint" role="status" data-rg-hint={shownHint.target.kind} data-rg-hint-key={tipKey(shownHint.target)} data-rg-hint-len={shownHint.text.length}
       ref={(el) => { tipEl.current = el; placeTip(el, shownHint); }}>
       <span>{shownHint.text}</span>
       {shownHint.lose !== undefined && <span className="rg-hint-lose" data-rg-hint-lose="">{shownHint.lose}</span>}
       {shownHint.prereq !== undefined && <PrereqBar prereq={shownHint.prereq} t={t} />}
-      {shownHint.share !== undefined && (
+      {hintShare !== undefined && (
         <span className="rg-hint-bar" aria-hidden="true">
-          <i className="is-done" style={{ width: `${shownHint.share[2]}%` }} /><i className="is-met" style={{ width: `${shownHint.share[1]}%` }} />
+          <i className="is-done" ref={(el) => { el?.style.setProperty('--w', `${hintShare[2]}%`); }} /><i className="is-met" ref={(el) => { el?.style.setProperty('--w', `${hintShare[1]}%`); }} />
         </span>
       )}
     </div>
@@ -1144,7 +1146,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   /* Round 5: every mark and line in use, one row each (rows of layers this world has not are left out). */
   const hasRoutes = layers.stories.length > 0 || layers.lessons.length > 0;
   /* 2026-12-19 (map round 3, §4) — the legend is the role table: one line per role (its colour and line style), then the shapes. */
-  const swatch = (role: Role, dash?: string) => icon(<path d="M3 12h18" style={{ stroke: rgbCss(roleColour(role, 'dark')), strokeWidth: 4, strokeDasharray: dash, fill: 'none', strokeLinecap: dash === undefined ? 'butt' : 'round' }} />);
+  const swatch = (role: Role, dash?: string) => icon(<path d="M3 12h18" fill="none" stroke={rgbCss(roleColour(role, 'dark'))} strokeWidth={4} strokeLinecap={dash === undefined ? 'butt' : 'round'} {...(dash === undefined ? {} : { strokeDasharray: dash })} />);
   const legendRows: { key: string; icon: ReactNode; use?: boolean }[] = [
     { key: 'roleStructure', icon: swatch('structure') },
     { key: 'roleChain', icon: swatch('chain') },
@@ -1156,18 +1158,18 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     { key: 'roleMine', icon: swatch('mine') },
     { key: 'roleLosing', icon: swatch('losing', '6 3') },
     { key: 'roleClass', icon: swatch('klass'), use: lessonIds.size > 0 || layers.lessons.length > 0 },
-    { key: 'roleStory', icon: icon(<><path d="M3 9h18" style={{ stroke: rgbCss(roleColour('story', 'dark')), strokeWidth: 4 }} /><path d="M3 16h18" style={{ stroke: rgbCss(roleColour('story2', 'dark')), strokeWidth: 4 }} /></>), use: hasRoutes },
-    { key: 'roleRegion', icon: icon(<><path d="M2 6h10v12H2z" style={{ fill: rgbCss(groupTint(0, 0, 'dark')) }} /><path d="M12 6h10v12H12z" style={{ fill: rgbCss(groupTint(1, 0, 'dark')) }} /></>) },
-    { key: 'hub', icon: icon(<><circle cx="12" cy="12" r="8" className="rg-lg-line" /><circle cx="12" cy="12" r="3" style={{ fill: rgbCss(roleColour('knowledge', 'dark')) }} /></>), use: island.hubs.size > 0 },
+    { key: 'roleStory', icon: icon(<><path d="M3 9h18" stroke={rgbCss(roleColour('story', 'dark'))} strokeWidth={4} /><path d="M3 16h18" stroke={rgbCss(roleColour('story2', 'dark'))} strokeWidth={4} /></>), use: hasRoutes },
+    { key: 'roleRegion', icon: icon(<><path d="M2 6h10v12H2z" fill={rgbCss(groupTint(0, 0, 'dark'))} /><path d="M12 6h10v12H12z" fill={rgbCss(groupTint(1, 0, 'dark'))} /></>) },
+    { key: 'hub', icon: icon(<><circle cx="12" cy="12" r="8" className="rg-lg-line" /><circle cx="12" cy="12" r="3" fill={rgbCss(roleColour('knowledge', 'dark'))} /></>), use: island.hubs.size > 0 },
     /* 2026-12-19 (map round 4): the ground is territory — four states of a field, the frontier, three levels of border. */
-    { key: 'ownHeld', icon: icon(<><path d="M3 6h18v12H3z" style={{ fill: rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), roleColour('mine', 'dark'), 0.16)) }} /><path d="M4.5 7.5h15v9h-15z" style={{ fill: 'none', stroke: rgbCss(roleColour('mine', 'dark')), strokeWidth: 3 }} /></>) },
-    { key: 'ownContested', icon: icon(<path d="M3 6h18v12H3z" style={{ fill: rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), roleColour('losing', 'dark'), 0.45)) }} />) },
-    { key: 'ownLost', icon: icon(<path d="M4 7h16v10H4z" style={{ fill: rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), [128, 128, 128], 0.7)), stroke: rgbCss(roleColour('losing', 'dark')), strokeWidth: 2 }} />) },
-    { key: 'ownNew', icon: icon(<path d="M3 6h18v12H3z" style={{ fill: rgbCss(hueOf(map.regions[0]?.key ?? '')) }} />) },
-    { key: 'frontier', icon: icon(<path d="M2 16q5-9 10-4t10-6" style={{ stroke: rgbCss(roleColour('mine', 'dark')), strokeWidth: 3.5, fill: 'none' }} />) },
-    { key: 'borderGroup', icon: icon(<path d="M3 12h18" className="rg-lg-line" style={{ strokeWidth: 3 }} />) },
-    { key: 'borderRegion', icon: icon(<path d="M3 12h18" className="rg-lg-line" style={{ strokeWidth: 1.8 }} />) },
-    { key: 'borderField', icon: icon(<path d="M3 12h18" className="rg-lg-line" style={{ strokeWidth: 0.9, opacity: 0.6 }} />) },
+    { key: 'ownHeld', icon: icon(<><path d="M3 6h18v12H3z" fill={rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), roleColour('mine', 'dark'), 0.16))} /><path d="M4.5 7.5h15v9h-15z" fill="none" stroke={rgbCss(roleColour('mine', 'dark'))} strokeWidth={3} /></>) },
+    { key: 'ownContested', icon: icon(<path d="M3 6h18v12H3z" fill={rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), roleColour('losing', 'dark'), 0.45))} />) },
+    { key: 'ownLost', icon: icon(<path d="M4 7h16v10H4z" fill={rgbCss(mixRgb(hueOf(map.regions[0]?.key ?? ''), [128, 128, 128], 0.7))} stroke={rgbCss(roleColour('losing', 'dark'))} strokeWidth={2} />) },
+    { key: 'ownNew', icon: icon(<path d="M3 6h18v12H3z" fill={rgbCss(hueOf(map.regions[0]?.key ?? ''))} />) },
+    { key: 'frontier', icon: icon(<path d="M2 16q5-9 10-4t10-6" stroke={rgbCss(roleColour('mine', 'dark'))} strokeWidth={3.5} fill="none" />) },
+    { key: 'borderGroup', icon: icon(<path d="M3 12h18" className="rg-lg-line is-group" />) },
+    { key: 'borderRegion', icon: icon(<path d="M3 12h18" className="rg-lg-line is-region" />) },
+    { key: 'borderField', icon: icon(<path d="M3 12h18" className="rg-lg-line is-field" />) },
     { key: 'heightDiscs', icon: icon(<><path d="M7 21V6h10v15" className="rg-lg-line" /><path d="M7 17h10M7 13h10" className="rg-lg-line" /></>) },
     { key: 'relief', icon: icon(<><path d="M2 20l6-9 4 5 3-4 7 8z" className="rg-lg-hill" /><path d="M5 18q3-5 7-2" className="rg-lg-line" /></>) },
     { key: 'ready', icon: icon(<><ellipse cx="12" cy="12" rx="8" ry="4" className="rg-lg-weak" /><circle cx="12" cy="12" r="3" className="rg-lg-ready" /></>) },

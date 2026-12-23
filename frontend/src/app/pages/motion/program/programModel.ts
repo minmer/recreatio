@@ -187,6 +187,11 @@ export interface ProgramSpec {
   readonly drawing: unknown;
   /** Without a scene: the entries of the small table. */
   readonly table: readonly ProgramTarget[];
+  /**
+   * 2026-12-23 (WB-PROGRAM-13) — a program with neither a scene nor a table of its own drives a scene lying beside it on the bench
+   * (`BenchObject.driven`): the one named here (its object id or name), else the first one. `null`: the first one.
+   */
+  readonly drive: string | null;
   /** Only these values of the scene's parts (`id.prop`) — empty: every value of every part. */
   readonly controls: readonly string[];
   /** Named values of a part's value (`"cars.light"` or a kind's prop `"ampel.light"`): what the choice shows instead of a number. */
@@ -228,6 +233,7 @@ export function readProgramSpec(raw: unknown, lang: string): ProgramSpec {
   })).filter((g) => g.when !== '').slice(0, 24);
   return {
     drawing: o.drawing ?? null, table,
+    drive: str(o.drive, 80) || null,
     controls: (Array.isArray(o.controls) ? o.controls : []).filter((x): x is string => typeof x === 'string').slice(0, 40),
     named,
     conditions: (Array.isArray(o.conditions) ? o.conditions : []).map(rec).map((c) => ({ id: str(c.id, 40), label: wordsIn(c.label, lang), when: str(c.when, 600) })).filter((c) => c.id !== '' && c.when !== ''),

@@ -359,7 +359,37 @@ export interface BenchObject {
   lastMade?(): Address | null;
   /** 2026-12-22 (FRAME, WB-FRAME-18) — the zoom level it opens at (a circuit: 0, everything; a text: 1, reading — the default). */
   readonly zoomStart?: 0 | 1 | 2;
+  /** 2026-12-23 (PROGRAM, WB-PROGRAM-13) — what a program beside it may drive (a scene's parts): `null` or absent: nothing. */
+  driven?(): DrivenObject | null;
+  /** 2026-12-23 (PROGRAM, WB-PROGRAM-13) — the other objects on the bench, told by the bench whenever they change (`[]`: it lets go);
+   *  a program takes the first it may drive. Optional. */
+  beside?(others: readonly BenchObject[]): void;
   dispose?(): void;
+}
+
+/** 2026-12-23 (PROGRAM, WB-PROGRAM-13) — one value of a part a program may set (`"<part>.<value>"`), as it stands now. */
+export interface DrivenValue {
+  readonly id: string;
+  /** The part's kind (names written by kind: `lamp.on`). */
+  readonly kind: string;
+  /** The part in the learner's words („Lampa czerwona"; with the value's name when a part has several). */
+  readonly label: string;
+  readonly unit: string;
+  readonly min: number | null;
+  readonly max: number | null;
+  readonly step: number | null;
+  /** Its value in the learner's own state (never one a program shows). */
+  readonly value: number;
+}
+
+/** 2026-12-23 (PROGRAM, WB-PROGRAM-13) — an object a program beside it drives: a scene with parts. */
+export interface DrivenObject {
+  /** The values a program may set, as the scene stands now (the parts the learner laid included). */
+  parts(): readonly DrivenValue[];
+  /** The scene as it stands now, as plain data a fresh run copies (also in a worker): the drawing's `live` and the learner's world shot. */
+  drawing(): { readonly live: unknown; readonly shot: unknown };
+  /** A program's playback shown on the parts (never the learner's work: no undo, not in the snapshot); `null`: its own state again. */
+  show(values: Readonly<Record<string, number>> | null): void;
 }
 
 /* -- the bench state as stored (benchStore.tsx, version 2) ----------------------------------------------------------------------- */

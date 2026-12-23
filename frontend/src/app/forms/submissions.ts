@@ -6,7 +6,9 @@ import { KEY_SIZE, fromBase64Url, open, openText, seal, sealText, toBase64Url, u
 import { newId } from '../core/ids';
 import { nameKey, nameText, sealName, seatNameAad, seatOwnNameAad } from '../core/names';
 import { t } from '../core/i18n';
-import { call } from '../core/session';
+import { call, WorkspaceError } from '../core/session';
+import type { AreaDeletionBlocker } from '../areas/area';
+import { blockerText } from '../areas/areaDeletionText';
 import { type Link, type SubmittedValue, newLink, seatAad } from '../seats/seat';
 import { sealLink } from '../seats/seatCheck';
 import { type FormArea, type SealedField, labelAad, officeValueAad, optionsAad, quietly, valueAad } from './form';
@@ -385,10 +387,27 @@ export const loadRegistrations = (
 export const hideSubmission = (
   registrationId: string, hidden: boolean
 ): Promise<{ registrationId: string; hidden: boolean }> =>
-  call(`/workspace/registration/${encodeURIComponent(registrationId)}/hide`, {
+  call<{ registrationId: string; hidden: boolean }>(`/workspace/registration/${encodeURIComponent(registrationId)}/hide`, {
     method: 'POST',
     body: JSON.stringify({ hidden })
-  });
+  }).catch(entryRefusal);
+
+/**
+ * 2026-12-23 (Phase 0, A4/B2) — WAS DER DIENST AN EINER EINSENDUNG ABLEHNT, in der Sprache des Lesers: `entryGivesAccess` (sie gab
+ * eine Rolle oder einen eigenen Bereich — ausblenden/löschen nur der Administrator), `entryAreaBlocked` (der eigene Bereich der
+ * Person steht noch im Weg, mit den Gründen wie beim Löschen eines Bereichs). Alles andere geht unverändert weiter.
+ */
+function entryRefusal(e: unknown): never {
+  const said = e instanceof WorkspaceError && typeof e.detail === 'object' && e.detail !== null
+    ? e.detail as { code?: unknown; areas?: unknown } : null;
+  if (said?.code === 'entryGivesAccess') throw new WorkspaceError(t('formsOffice.refused.givesAccess'), null, said);
+  if (said?.code === 'entryAreaBlocked') {
+    const areas = Array.isArray(said.areas) ? said.areas as readonly { name?: string; blockers?: readonly AreaDeletionBlocker[] }[] : [];
+    const reasons = areas.flatMap((a) => (a.blockers ?? []).map((b) => `${a.name ?? ''}: ${blockerText(t, b)}`.replace(/^: /, ''))).join(' ');
+    throw new WorkspaceError(t('formsOffice.refused.areaBlocked', { reasons }), null, said);
+  }
+  throw e;
+}
 
 /**
  * LÖSCHEN — die Antworten mit.
@@ -402,8 +421,9 @@ export const hideSubmission = (
  */
 export const removeSubmission = (
   registrationId: string
-): Promise<{ registrationId: string; removed: boolean; values: number }> =>
-  call(`/workspace/registration/${encodeURIComponent(registrationId)}/remove`, { method: 'POST' });
+): Promise<{ registrationId: string; removed: boolean; values: number; areas?: number }> =>
+  call<{ registrationId: string; removed: boolean; values: number; areas?: number }>(
+    `/workspace/registration/${encodeURIComponent(registrationId)}/remove`, { method: 'POST' }).catch(entryRefusal);
 
 /**
  * Eine Einsendung aufmachen — auf dem Weg, der dasteht.

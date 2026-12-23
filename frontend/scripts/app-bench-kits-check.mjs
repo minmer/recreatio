@@ -19,6 +19,10 @@
  *  12. V10 in the dialog: the samples of a laboratory question that comes in, replayed through the grader — a mismatch, a solution
  *      short of the full score and an unknown constraint are named, a target without a nearly right sample is advice
  *  13. the calculator's one line is ADVICE in the import check (never a warning, never blocking), with its own group and level
+ *  14. the toolbox's `each` entries are tried as the tray runs them: a group, a link kind, a layer and a stock item on a scene, a text
+ *      kit's link kind and rule layer, every statement of a program; nothing that is not offered is tried
+ *  15. K15 with samples: a changed kit of the world — a sample of a base question that the change breaks is named, one that failed
+ *      with the kit as it was is not; a harmless change still solves
  *
  *   node scripts/app-bench-kits-check.mjs
  */
@@ -450,6 +454,96 @@ try {
     const f = m.finishCheck('x', { warnings: ['w'], advice: ['a', 'a'] });
     assert.deepEqual([f.ok, f.groups.map((g) => [g.level, g.count])], [true, [['warning', 1], ['advice', 2]]]);
     ok('the calculator\'s one line is advice in the import check: its own level and group, never a warning, never blocking; gone where the question says it');
+  }
+
+  /* -- 14. the entries of the toolbox's `each` nodes are tried too, as the tray runs them ------------------------------------ */
+  {
+    const lookup = (n) => m.original(n);
+    m.registerMakers(lookup);
+    const isEach = (x) => x.tool.startsWith('each:');
+    /* a scene: its box (stock), what it measures (layers), its wires (link kinds), the group the first mark made */
+    const sk = m.benchKitsOfWorld({ docs: [], sorts: ['scene'], lang: 'en' });
+    const scene = m.makerOf('scene').make(m.sampleOf('scene', sk), sk);
+    const was = JSON.stringify(scene.snapshot());
+    const st = m.tryTools(sk, [scene]).filter(isEach);
+    for (const kind of ['groups', 'linkKinds', 'layers', 'stock']) assert.ok(st.some((x) => x.tool.startsWith(`each:${kind}:`)), `${kind}: ${JSON.stringify(st.map((x) => x.tool))}`);
+    assert.ok(st.every((x) => x.why === '' && x.ran && x.undo), JSON.stringify(st.filter((x) => x.why !== '')));
+    assert.deepEqual(st.filter((x) => x.tool.startsWith('each:stock:')).map((x) => [x.tool, x.places]), [['each:stock:part:0', null], ['each:stock:part:1', null]], 'both parts of the box, laid by the scene itself');
+    assert.equal(st.find((x) => x.tool.startsWith('each:stock:')).label, 'Resistor (Parts)', 'named as the tray names it, with its category');
+    assert.ok(st.find((x) => x.tool === 'each:groups:g1').places > 0 && st.find((x) => x.tool.startsWith('each:linkKinds:')).places > 1);
+    assert.equal(JSON.stringify(scene.snapshot()), was, 'the scene is as it came');
+    scene.dispose?.();
+    /* a text whose own kit offers a link kind and a rule layer: the three entries, in the order of the toolbox */
+    const tk = m.benchKitsOfWorld({ docs: [], sorts: ['text'], lang: 'en' });
+    const sample = m.sampleOf('text', tk);
+    const own = { ref: 'each-text', kind: 'text', linkKinds: [{ id: 'same', label: 'The same one' }], ruleLayers: [{ id: 'shared', label: 'Shared words', rule: 'sharedWordsAcrossLink' }] };
+    const text = m.makerOf('text').make({ ...sample, world: { ...sample.world, kits: [own] } }, tk);
+    const textWas = JSON.stringify(text.snapshot());
+    const tt = m.tryTools(tk, [text]).filter(isEach);
+    assert.deepEqual(tt.map((x) => [x.tool, x.label, x.why]), [['each:layers:shared', 'Shared words (Find)', ''], ['each:groups:g1', 'Group 1 (Group)', ''], ['each:linkKinds:same', 'The same one (Connect)', '']]);
+    assert.ok(tt.every((x) => x.ran && x.undo));
+    assert.deepEqual([tt[0].places, tt[1].places > 0, tt[2].places > 1], [null, true, true], 'a layer on the bench itself; a group and a link at places of the text');
+    assert.equal(JSON.stringify(text.snapshot()), textWas, 'no mark and no link stays');
+    text.dispose?.();
+    /* a text without link kinds or layers: only the group's entry — nothing that is not offered is tried */
+    const plain = m.makerOf('text').make(sample, tk);
+    assert.deepEqual(m.tryTools(tk, [plain]).filter(isEach).map((x) => x.tool), ['each:groups:g1']);
+    plain.dispose?.();
+    /* a program: every statement of the blocks is inserted (at the end) and taken back */
+    const pk = m.benchKitsOfWorld({ docs: [], sorts: ['program'], lang: 'en' });
+    const program = m.makerOf('program').make(m.sampleOf('program', pk), pk);
+    const pt = m.tryTools(pk, [program]).filter(isEach);
+    const stock = pt.filter((x) => x.tool.startsWith('each:stock:'));
+    assert.ok(stock.length === Math.min(12, program.stock().length) && stock.length >= 5, JSON.stringify(pt.map((x) => x.tool)));
+    assert.ok(pt.every((x) => x.why === '' && x.ran && x.undo), JSON.stringify(pt.filter((x) => x.why !== '')));
+    program.dispose?.();
+    ok('the toolbox\'s `each` entries are tried too: a group, a link kind, a layer and a stock item on a scene, a text kit\'s link kind and rule layer in the order of the toolbox, every statement of a program — each runs and is undone');
+  }
+
+  /* -- 15. K15: a changed kit of the world — the samples of the base's questions that use it, before and after ---------------- */
+  {
+    /* a neutral text written for this check: the smith (three places) and the subjects of the sentences (three places, two of them the
+       smith's): the two groups lie over each other only where the text kit lets pieces of two groups overlap */
+    const verses = [
+      { loc: 'S 1', text: 'The smith opened the forge at dawn.' },
+      { loc: 'S 2', text: 'A farmer brought his horse to the smith.' },
+      { loc: 'S 3', text: 'The smith shod the horse and the farmer paid.' }
+    ];
+    const targets = {
+      smith: { label: 'Smith', places: [{ id: 's1', text: 'tx', loc: 'S 1', words: [1, 2] }, { id: 's2', text: 'tx', loc: 'S 3', words: [1, 2] }, { id: 's3', text: 'tx', loc: 'S 2', words: [7, 8] }] },
+      subject: { label: 'Subject', places: [{ id: 'u1', text: 'tx', loc: 'S 1', words: [1, 2] }, { id: 'u2', text: 'tx', loc: 'S 2', words: [1, 2] }, { id: 'u3', text: 'tx', loc: 'S 3', words: [1, 2] }] }
+    };
+    const seg = (loc, words, cat) => ({ text: 'tx', loc, words, cat });
+    const all = [seg('S 1', [1, 2], 'sm'), seg('S 3', [1, 2], 'sm'), seg('S 2', [7, 8], 'sm'), seg('S 1', [1, 2], 'su'), seg('S 2', [1, 2], 'su'), seg('S 3', [1, 2], 'su')];
+    const sceneTask = {
+      kind: 'build', targets, goal: [{ id: 'groups', when: 'count(groups()) >= 2', label: 'Two groups' }],
+      check: [{ use: 'every-place', params: { of: 'smith' }, points: 2, id: 'smith' }, { use: 'every-place', params: { of: 'subject' }, points: 2, id: 'subject' }],
+      solved: { text: { segments: all } },
+      /* `half` fails already with the kit as it was (it expects too much): never named as something the change did */
+      samples: [{ name: 'exact', text: { segments: all }, expect: { smith: 'right', subject: 'right' } }, { name: 'half', text: { segments: [seg('S 2', [1, 2], 'su')] }, expect: { subject: 'right' } }]
+    };
+    const prompt = 'Mark the smith and the subjects.';
+    const q = { id: 'q-forge-k15', data: { form: 'interactive', prompt, drawing: { size: [360, 640], elements: [{ type: 'world' }], world: { kits: ['forge-text'], texts: [{ id: 'tx', loc: 'S 1-3', label: 'The forge (test)', verses }] } }, sceneTask } };
+    const kit = { ref: 'forge-text', kind: 'text', overlap: true };
+    const lib = { docs: (kind) => (kind === 'kit' ? [{ id: 'k-forge', data: kit }] : []), entities: () => [q], namedGraphic: () => null, kit: () => null };
+    const review = (now) => m.reviewKits(lib, { entities: [], docs: [{ kind: 'kit', id: 'k-forge', data: now, isNew: false }] });
+    const old = m.t('benchVerdict.samples.mismatch', { name: 'half', detail: 'subject: right ≠ close' });
+    const fresh = m.t('benchVerdict.samples.mismatch', { name: 'exact', detail: 'smith: right ≠ close' });
+    /* the same question judged directly, with the kit as it was: `half` fails, `exact` does not */
+    const asItWas = m.reviewKits({ ...lib, entities: () => [] }, { docs: [], entities: [{ ...q, kinds: ['question'], data: { ...q.data, drawing: { ...q.data.drawing, world: { ...q.data.drawing.world, kits: [kit] } } } }] });
+    assert.deepEqual(asItWas.samples.map((x) => [x.count, x.fails]), [[2, [old]]], JSON.stringify(asItWas.samples));
+    /* a change that leaves the verdicts as they were: still solved, and the old failure is not put on the change */
+    const harmless = review({ ...kit, about: 'Pieces of two groups may lie over each other.' });
+    assert.deepEqual(harmless.replays.map((x) => [x.kit, x.labs.map((l) => [l.lab, l.ok])]), [['forge-text', [[prompt, true]]]], JSON.stringify(harmless.replays));
+    assert.equal(harmless.replays[0].labs[0].why.includes(old), false, harmless.replays[0].labs[0].why);
+    /* a change that takes the overlap away: the smith loses the two places the subjects take — `exact` now fails, and only that is new */
+    const broken = review({ ...kit, overlap: false });
+    const why = broken.replays[0]?.labs[0]?.why ?? '';
+    assert.deepEqual(broken.replays.map((x) => [x.kit, x.labs.map((l) => [l.lab, l.ok])]), [['forge-text', [[prompt, false]]]], JSON.stringify(broken.replays));
+    assert.ok(why.includes(fresh), why);
+    assert.equal(why.includes(old), false, `a failure the kit as it was had already is not named again: ${why}`);
+    assert.deepEqual(review(clone(kit)).replays, [], 'an unchanged kit is not replayed');
+    ok('K15 with samples: a changed kit of the world — a sample that the change breaks is named, a sample that failed already is not; a harmless change still solves');
   }
 
   console.log(`\napp-bench-kits-check: ${passed} passed`);

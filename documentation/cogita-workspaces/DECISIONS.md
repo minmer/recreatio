@@ -951,3 +951,20 @@ The scene object sets `zoomStart: 0` (WB-FRAME-18), so a circuit opens whole and
 
 ### WB-TEXT-11 — A text gives each link and each piece once, however many objects stand over its run
 `links()` (WB-FRAME-24) gives both ends as `{ object, at: { mark, g, t, a, b } }`, each end in the object that shows its text; because `benchGiven` reads every object, a link is given only by the object that shows its first end and a piece only by the first object that shows its text, so `linked()` and the stored answer never count anything twice. A link with an end in a text no object shows cannot be addressed and is not given.
+
+### WB-SCENE-14 — on a scene `mark` never moves a mark; `find("1")` is every place
+
+`mark` only puts a part into the group: a mark it has stays where it is, so `bench-base#give` (mark there, then remove `a`) works on scenes as on texts; a mark of another group whose part is already in the target counts as done, a mark into its own group is nothing to do (the tool stops, the mark stays). `find("1")` returns every place of the scene (WB-KITS-1), and a query over `it` may read the tool's names (`it.kind == a.kind`).
+
+### WB-FRAME-25 — the bench while the calculator is open (replaces the measure of WB-FRAME-21)
+
+While the calculator is open over the bench (its dock covers the bottom: `is-docked`) or in the stage's slot (`calcOpen`), the bench gives it the bottom and keeps the object (order §10.4: on a phone the calculator takes at most half of the height, what stands above keeps at least a third):
+- the toolbox folds away until the calculator closes (its keys 1–5 and `/` wait too; X still swaps the hand);
+- an asked number IS the calculator's answer slot: when the calculator opens while a number is asked — from the ask's own button or from the task line's — the asked field becomes its active field (`calcHub.activate`), and the ask's own row folds away. The row stays mounted (its field stays registered, its limits and its value stay its own) and comes back when the calculator closes; the slot's action sets the value through the runner, one entry of undo;
+- the object (with its header) keeps `objectMinCalc` (bench-base: 0.3333) of the WHOLE height of the bench — no longer of what is left above the dock, as WB-FRAME-21 measured (at 390×844 the object then kept about 23 %). A panel gets only what remains.
+
+Measured in app-bench-frame-check at 390×844 and 360×740. The word of the slot's action: `AnswerSlot` (cogita/calc/Calculator.tsx) always says `calculator.checkAnswer` ("Sprawdź"). The bench gives its field `submitLabel: t('bench.ask.set')` ("Ustaw"), which the calculator does not read yet — asked of package CALC; until then the check prints a NOTE, not a failure.
+
+### WB-FRAME-26 — the bench runs the kits of its world
+
+The frame takes the kits it is given (`UseBenchOptions.kits`) and hands them to every run (`ToolContext.kits`, with the objects' own tools beside them, WB-FRAME-16); it never reads an original of the app itself. For a laboratory in a world the host gives `benchKitsOfWorld(…)` (worldKits.ts, package KITS): the world's copies, found by their lasting names; the originals only for a world without any bench kit. Making the objects from the world (`withBenchParts`) and mounting the bench per worksheet stay with package WORKSHEET. Proof: the fixture's `kit=world` — a world whose copy of `bench-text` writes `same` anew (other words, only the touched word, a sentence after it) — runs the world's `same`: one word marked, where the original marks every "the".

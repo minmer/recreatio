@@ -107,6 +107,8 @@ export interface CalcFieldOptions {
   readonly unit?: string;
   /** Checks the answer (Enter in the answer slot). */
   readonly submit?: () => void;
+  /** 2026-12-23 — what the answer slot's action says, when it is not "Check" (a value on the bench: "Set", as its own row says). */
+  readonly submitLabel?: string;
   /** Draw the button "Calculator" (default: yes); a field of several (gaps) leaves it to one of them. */
   readonly button?: boolean;
   /** A field with no answer slot (a task's button on the bench). */
@@ -149,7 +151,7 @@ export function useCalcField(o: CalcFieldOptions): CalcField {
   submit.current = o.submit;
   const reg: CalcFieldReg = {
     id, key: o.key, name: o.name, keys: decision.keys, scope, lang: o.lang, text: o.text, locked: o.locked, unit: o.unit ?? '',
-    setText: (s) => setText.current(s), submit: o.submit === undefined ? null : () => submit.current?.(), bare: o.bare === true
+    setText: (s) => setText.current(s), submit: o.submit === undefined ? null : () => submit.current?.(), submitLabel: o.submitLabel, bare: o.bare === true
   };
   const latest = useRef(reg);
   latest.current = reg;

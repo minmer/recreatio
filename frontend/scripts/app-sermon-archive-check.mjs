@@ -34,6 +34,7 @@ export * as MK from '${S}archive/marks';
 export { StrandView } from '${S}archive/StrandView';
 export { litDayOf } from '${S}litDayOf';
 export { planScriptoriumImport } from '${app}scriptorium/scriptoriumJson';
+export * as ST from '${S}stations';
 export { entryTitle } from '${app}library/libraryKinds';
 export { renderToStaticMarkup } from 'react-dom/server';
 export { createElement } from 'react';
@@ -267,6 +268,25 @@ try {
     ok(!('error' in plan), `text types: the starter set plans (${plan.error ?? ''})`);
     eq(plan.warnings, [], 'text types: no warnings');
     eq(plan.drafts.filter((d) => d.kind === 'texttype').length, doc.entries.length, 'text types: every entry is a text type');
+  }
+
+  /* == The C57 cases import cleanly; a manuscript without place gets its station (coordinator, 2026-12-23) ============== */
+  for (const name of ['droga', 'tafla-2026-06-07']) {
+    const doc = JSON.parse(await readFile(join(process.cwd(), '..', 'templates', 'sermons', `${name}.json`), 'utf8'));
+    const store = storeOf(`C-${name}`);
+    const plan = X.planScriptoriumImport(doc, store);
+    ok(!('error' in plan), `case ${name}: plans (${plan.error ?? ''})`);
+    eq(plan.warnings, [], `case ${name}: no warnings`);
+    store.put(plan.drafts.map((d) => ({ id: d.id, kind: d.kind, key: d.key, data: d.data })));
+    if (name === 'droga') {
+      const stations = X.ST.stationsIn(store);
+      eq(stations.length, 6, 'droga: six stations');
+      eq(X.ST.stationOverlaps(stations).length, 0, 'droga: no overlaps');
+      const manuscript = store.ownByKey('rekopis-2019-03-10');
+      const where = X.ST.whereOf(manuscript.data, stations);
+      eq([where.place, where.derived], ['Kraków-Mistrzowice', true], 'droga: the 2019 manuscript without place is in Mistrzowice, derived');
+      eq(X.ST.whereOf({ date: '2021-06-30' }, stations).place, 'Kraków-Mistrzowice', 'droga: the last day of a station still counts');
+    }
   }
 
   console.log(`app-sermon-archive-check: ${checks} checks passed.`);

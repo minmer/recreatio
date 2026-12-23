@@ -12,8 +12,9 @@
 import { useContext, useRef, useState, type ReactNode } from 'react';
 
 import { WorkspaceError } from '../core/session';
-import { useT } from '../core/i18n';
+import { useT, withLang } from '../core/i18n';
 import type { JsonPreview } from '../ui/JsonPanel';
+import { calcAroundOf, calcImportNotes, type CalcImportNotes } from './calc/calcCheck';
 import { ImportBlocked, structurePreview, type ImportPlan } from './json';
 import { changeSummary, defaultDecisions, editedValue, editText, importSession, type Decisions, type ImportChange, type ImportSession } from './importReview';
 import type { CogitaLibrary } from './store';
@@ -94,6 +95,21 @@ export function useImportReview(lib: CogitaLibrary, media?: LayerMedia): {
     const planned = [...plan.entities.map((e) => e.data.drawing), ...plan.docs.filter((d) => d.kind === 'graphic').map((d) => d.data.drawing)];
     void Promise.all([readTextsOf(lib.markupLook, planned), readTextsOfBase(lib)]).then(() => { if (textsHeld() !== before) setCrossTick((n) => n + 1); });
   };
+  /*
+    2026-12-23 (CALC) — WHAT THE CHECK SAYS ABOUT THE CALCULATOR (`calcImportNotes`), as `check_import` says it, against this base: its
+    warnings stand with the plan's; its advice (one line for the number questions that say nothing) stands quietly under them, never a
+    warning and never blocking. In the language of this dialog; once per document, base, state and language.
+  */
+  const calcSeen = useRef(new WeakMap<object, { lib: CogitaLibrary; revision: number; lang: string; notes: CalcImportNotes }>());
+  const calcOf = (doc: unknown): CalcImportNotes => {
+    const make = (): CalcImportNotes => withLang(t.lang, () => calcImportNotes(doc, calcAroundOf(lib)));
+    if (typeof doc !== 'object' || doc === null) return make();
+    const had = calcSeen.current.get(doc);
+    if (had !== undefined && had.lib === lib && had.revision === lib.revision && had.lang === t.lang) return had.notes;
+    const notes = make();
+    calcSeen.current.set(doc, { lib, revision: lib.revision, lang: t.lang, notes });
+    return notes;
+  };
   const preview = (doc: unknown, extra = true): JsonPreview | { error: string } => {
     const one = session(doc);
     const plan = one.plan();
@@ -104,12 +120,18 @@ export function useImportReview(lib: CogitaLibrary, media?: LayerMedia): {
     const cross = crossOf(doc, plan);
     const crossLines = cross === null ? (me !== null && (crossUses(lib, plan).length > 0 || (plan.removals ?? []).length > 0) ? [t('cogitaData.reviewPanel.checkingWorlds')] : [])
       : [...(cross.check?.warnings ?? []), ...(cross.incoming === '' ? [] : [cross.incoming])];
-    return { lines: [...changeSummary(changes), ...(extra && changes.length > 0 ? structurePreview(lib, plan, 80, changed) : [])], warnings: [...plan.warnings, ...crossLines] };
+    return { lines: [...changeSummary(changes), ...(extra && changes.length > 0 ? structurePreview(lib, plan, 80, changed) : [])], warnings: [...plan.warnings, ...calcOf(doc).warnings, ...crossLines] };
   };
-  const options = (doc: unknown): ReactNode => (
-    <ImportReview lib={lib} session={session(doc)} decisions={decisionsFor(doc)} onDecisions={(decisions) => setReview({ doc, decisions })}
-      incoming={typeof doc === 'object' && doc !== null ? crossDone.current.get(doc)?.incoming ?? '' : ''} />
-  );
+  const options = (doc: unknown): ReactNode => {
+    const advice = calcOf(doc).advice;
+    return (
+      <>
+        {advice.length > 0 && <div className="cg-muted" data-import-advice={advice.length}><MessageList lines={advice} /></div>}
+        <ImportReview lib={lib} session={session(doc)} decisions={decisionsFor(doc)} onDecisions={(decisions) => setReview({ doc, decisions })}
+          incoming={typeof doc === 'object' && doc !== null ? crossDone.current.get(doc)?.incoming ?? '' : ''} />
+      </>
+    );
+  };
   const decide = (doc: unknown): ImportPlan => {
     const decided = session(doc).decide(decisionsFor(doc));
     if ('error' in decided) throw new WorkspaceError(decided.error);

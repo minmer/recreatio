@@ -13,6 +13,10 @@
  *
  * A value place of a line is asked by the bench (`onAsk`: its one ask row, the kits' runner, one entry of undo); `valuesAt` gives a
  * line's values to a tool's expressions (`value: "a.s"`), `running` says whether the playback goes on (run/pause in the header).
+ *
+ * A program with neither a scene nor a table of its own DRIVES a scene lying beside it on the bench (WB-PROGRAM-13, `beside`,
+ * `BenchObject.driven`): its parts are the targets, its fresh run starts from the scene as the learner built it (again after every
+ * change of the program or of the scene), and the playback is shown on the scene's own parts — never as the learner's work.
  * </code>
  *
  * After every change the program runs FRESH (in the worker, `programClient.ts`) and the goal lines are judged over that run
@@ -20,14 +24,14 @@
  */
 
 import { appLang, t as tr } from '../../../../core/i18n';
-import type { Address, Ask, BenchMember, BenchObject, BenchView, ObjectViewProps, Step, StepName, ToolSpec } from '../benchTypes';
+import type { Address, Ask, BenchMember, BenchObject, BenchView, DrivenObject, DrivenValue, ObjectViewProps, Step, StepName, ToolSpec } from '../benchTypes';
 import type { ComponentType } from 'react';
 import { compile, isExprError, makeRecord, newEnv, type Val } from '../../expr';
 import {
   choicesOf, lineText, newLine, numberLimits, piecesOf, readProgramKits, readProgramSpec, readProgramState, shapeOf, statementsFrom, MAX_LINES,
   type LineShape, type ProgramCondition, type ProgramGoal, type ProgramLine, type ProgramSpec, type ProgramState, type ProgramTarget, type Statement
 } from '../../program/programModel';
-import { makeHost, traceAt, type RunInput, type RunReport, type TraceEntry } from '../../program/programRun';
+import { makeHost, namedOf, traceAt, type RunInput, type RunReport, type TraceEntry } from '../../program/programRun';
 import { freshRun } from '../../program/programClient';
 import { ProgramView } from '../../program/ProgramView';
 
@@ -98,7 +102,11 @@ export function makeProgramObject(options: ProgramObjectOptions): ProgramBenchOb
     ? readProgramKits(options.statements as readonly unknown[], lang)
     : statementsFrom(options.statements as ReadonlyMap<string, Readonly<Record<string, unknown>>>, lang);
   const lineOptions = (Array.isArray((options.spec as { options?: unknown } | null)?.options) ? (options.spec as { options: unknown[] }).options : []).filter((x): x is string => typeof x === 'string');
-  const targets = makeHost(spec).targets();
+  /* its own targets (its scene or its table); a program with neither drives the scene beside it (WB-PROGRAM-13) */
+  const own = makeHost(spec).targets();
+  const ownDrawing = spec.drawing;
+  const drives = !(ownDrawing !== null && typeof ownDrawing === 'object' && (ownDrawing as { world?: unknown }).world !== undefined) && spec.table.length === 0;
+  let targets: readonly ProgramTarget[] = own;
   const run = options.run ?? freshRun;
   const delay = options.delay ?? 250;
   const id = options.id;
@@ -121,6 +129,32 @@ export function makeProgramObject(options: ProgramObjectOptions): ProgramBenchOb
   const listeners = new Set<() => void>();
   const notify = (): void => { for (const l of [...listeners]) l(); };
 
+  /* -- the scene beside it that it drives (WB-PROGRAM-13) -- */
+  let driven: { readonly object: BenchObject; readonly api: DrivenObject; readonly off: () => void; sign: string } | null = null;
+  let showing = false;
+  /** What the learner built in the scene (its snapshot never holds what the playback shows): a change of it runs the program afresh. */
+  const signOf = (api: DrivenObject): string => { try { return JSON.stringify(api.drawing().shot ?? null); } catch { return ''; } };
+  const targetsOf = (api: DrivenObject): ProgramTarget[] => {
+    const only = new Set(spec.controls);
+    let parts: readonly DrivenValue[] = [];
+    try { parts = api.parts(); } catch { parts = []; }
+    return parts.filter((p) => only.size === 0 || only.has(p.id))
+      .map((p) => ({ id: p.id, label: p.label, values: namedOf(spec, p.id, p.kind), unit: p.unit, min: p.min, max: p.max, step: p.step, start: p.value }));
+  };
+  /** The playback's moment shown on the scene's parts; `unshow`: the scene shows its own state again. */
+  const showNow = (): void => {
+    if (driven === null) return;
+    const entry = traceAt(last?.trace ?? [], clock);
+    if (entry === null) return;
+    showing = true;
+    try { driven.api.show(entry.values); } catch { /* the scene is gone */ }
+  };
+  const unshow = (): void => {
+    if (driven === null || !showing) return;
+    showing = false;
+    try { driven.api.show(null); } catch { /* the scene is gone */ }
+  };
+
   const stopTicker = (): void => { if (ticker !== null) { clearInterval(ticker); ticker = null; } };
   const tick = (): void => {
     const now = Date.now();
@@ -128,14 +162,16 @@ export function makeProgramObject(options: ProgramObjectOptions): ProgramBenchOb
     clock += (now - tickAt) / 1000;
     tickAt = now;
     const end = last?.seconds ?? 0;
-    if (clock >= end) { clock = end; playing = false; stopTicker(); notify(); return; }
-    if (traceAt(last?.trace ?? [], clock) !== before) notify();
+    /* the end of the playback stays on the scene (as on the lines) until it starts again, is reset, or something changes */
+    if (clock >= end) { clock = end; playing = false; stopTicker(); showNow(); notify(); return; }
+    if (traceAt(last?.trace ?? [], clock) !== before) { showNow(); notify(); }
   };
   const play = (): void => {
     if (last === null) return;
     if (clock >= last.seconds) clock = 0;
     playing = true;
     tickAt = Date.now();
+    showNow();
     if (ticker === null && typeof setInterval !== 'undefined') ticker = setInterval(tick, 50);
   };
 
@@ -146,7 +182,10 @@ export function makeProgramObject(options: ProgramObjectOptions): ProgramBenchOb
     if (timer !== null) clearTimeout(timer);
     timer = setTimeout(() => {
       timer = null;
-      const input: RunInput = { spec: { ...spec, goal: goalLines }, statements: [...statements.values()], lines: state.lines };
+      /* the scene beside as it stands at this moment (plain data: the worker makes its own copy of it) */
+      let scene: RunInput['scene'] = null;
+      if (driven !== null) { try { scene = driven.api.drawing(); } catch { scene = null; } }
+      const input: RunInput = { spec: { ...spec, goal: goalLines }, statements: [...statements.values()], lines: state.lines, scene };
       run(input).then((r) => {
         if (mine !== asked) return;
         last = r;
@@ -163,6 +202,35 @@ export function makeProgramObject(options: ProgramObjectOptions): ProgramBenchOb
   const changed = (next: ProgramState, keep = true): void => {
     if (keep) { past.push(state); if (past.length > 100) past.shift(); ahead.length = 0; }
     state = next;
+    playing = false;
+    stopTicker();
+    clock = 0;
+    unshow();
+    schedule();
+    notify();
+  };
+
+  /** The learner changed the scene beside (not what the playback shows): its parts again, the playback from the start, a fresh run. */
+  const sceneChanged = (): void => {
+    if (driven === null) return;
+    const now = signOf(driven.api);
+    if (now === driven.sign) return;
+    driven.sign = now;
+    targets = targetsOf(driven.api);
+    playing = false;
+    stopTicker();
+    clock = 0;
+    unshow();
+    schedule();
+    notify();
+  };
+  /** Drive this scene (`null`: none — its own targets again). */
+  const drive = (next: { readonly object: BenchObject; readonly api: DrivenObject } | null): void => {
+    if (driven !== null && next !== null && driven.object === next.object) { sceneChanged(); return; }
+    if (driven === null && next === null) return;
+    if (driven !== null) { unshow(); driven.off(); driven = null; }
+    if (next !== null) driven = { ...next, off: next.object.subscribe(sceneChanged), sign: signOf(next.api) };
+    targets = driven === null ? own : targetsOf(driven.api);
     playing = false;
     stopTicker();
     clock = 0;
@@ -377,12 +445,13 @@ export function makeProgramObject(options: ProgramObjectOptions): ProgramBenchOb
     if ('run' in step) {
       if (step.run === 'start') play();
       else if (step.run === 'pause') { playing = false; stopTicker(); }
-      else if (step.run === 'reset') { playing = false; stopTicker(); clock = 0; }
+      else if (step.run === 'reset') { playing = false; stopTicker(); clock = 0; unshow(); }
       else {
         playing = false;
         stopTicker();
         const next = (last?.trace ?? []).find((e) => e.t > clock + 1e-9);
         clock = next?.t ?? last?.seconds ?? 0;
+        showNow();
       }
       notify();
       return true;
@@ -401,7 +470,9 @@ export function makeProgramObject(options: ProgramObjectOptions): ProgramBenchOb
   };
 
   const object: ProgramBenchObject = {
-    id, name: options.name, steps: STEPS, runs: true, spec, statements, targets, conditions: spec.conditions,
+    id, name: options.name, steps: STEPS, runs: true, spec, statements, conditions: spec.conditions,
+    /* the targets of now: its own, or the parts of the scene it drives */
+    get targets() { return targets; },
     View: options.View ?? ProgramView,
     perform,
     valuesAt(at) {
@@ -495,7 +566,14 @@ export function makeProgramObject(options: ProgramObjectOptions): ProgramBenchOb
     snapshot() { return JSON.parse(JSON.stringify(state)) as ProgramState; },
     load(raw) { changed(raw === null || raw === undefined ? readProgramState({ lines: spec.lines }) : readProgramState(raw), false); },
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
-    dispose() { stopTicker(); if (timer !== null) clearTimeout(timer); listeners.clear(); },
+    beside(others) {
+      if (!drives) return;
+      const may = (o: BenchObject): DrivenObject | null => { try { return o.driven?.() ?? null; } catch { return null; } };
+      const pick = others.find((o) => o.id !== id && (spec.drive === null || o.id === spec.drive || o.name === spec.drive) && may(o) !== null);
+      const api = pick === undefined ? null : may(pick);
+      drive(pick === undefined || api === null ? null : { object: pick, api });
+    },
+    dispose() { stopTicker(); if (timer !== null) clearTimeout(timer); if (driven !== null) { unshow(); driven.off(); driven = null; } listeners.clear(); },
     state: () => state,
     shape: () => shapeOf(state.lines, statements),
     report: () => last,

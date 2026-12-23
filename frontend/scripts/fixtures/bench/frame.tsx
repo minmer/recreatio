@@ -4,7 +4,9 @@
  * (`readBenchKits` over the shipped originals) and the real runner (`toolRun.ts`), with two small fake objects (`demoObjects.tsx`).
  *
  *   ?lang=pl|en|de   the language
- *   ?kit=text|scene|program|foreign|from    which toolbox (foreign: a kit of another subject; from: categories that come later)
+ *   ?kit=text|scene|program|foreign|from|world    which toolbox (foreign: a kit of another subject; from: categories that come later;
+ *                    world: the kits of a world — copies taken of the originals, the world's `bench-text` with a `same` of its own —
+ *                    read by `benchKitsOfWorld`, as a laboratory in its world reads them)
  *   ?two=1           a second object shown
  *   ?tasks=0         no task line
  *   ?prepared=1      the text brings a group its author prepared
@@ -17,6 +19,7 @@ import { createRoot } from 'react-dom/client';
 
 import { setAppLang } from '../../../src/app/core/i18n';
 import { readBenchKits } from '../../../src/app/pages/motion/bench/benchKits';
+import { benchKitsOfWorld, takeOriginals } from '../../../src/app/pages/motion/bench/worldKits';
 import type { BenchObject, BenchStateV2 } from '../../../src/app/pages/motion/bench/benchTypes';
 import { makeProgramObject } from '../../../src/app/pages/motion/bench/objects/programObject';
 import { original } from '../../../src/app/pages/motion/bench/originals';
@@ -90,10 +93,29 @@ const PARAS = {
 
 const NAMES = { text: L('A short text', 'Ein kurzer Text', 'Krótki tekst'), board: L('A board', 'Ein Brett', 'Plansza'), notes: L('Notes', 'Notizen', 'Notatki') };
 
-const KITS = readBenchKits({
-  kits: kit === 'foreign' ? ['fixture-foreign'] : kit === 'from' ? ['fixture-from'] : kit === 'scene' ? ['bench-scene'] : kit === 'program' ? ['bench-program', 'program-base'] : ['bench-text'],
-  lookup, lang
+/**
+ * A WORLD WITH ITS OWN KITS: the originals taken into it (copies with `basedOn`), and in its copy of `bench-text` the tool `same`
+ * written anew — other words, only the touched word, a sentence after it. A bench in this world must run the world's tool.
+ */
+type RawKit = Record<string, unknown>;
+const WORLD_SAME = {
+  label: L('This word only (the world’s own)', 'Nur dieses Wort (der Welt)', 'Tylko to słowo (własne świata)'),
+  say: L('Marked as this world does it.', 'Markiert, wie es diese Welt tut.', 'Zaznaczone tak, jak robi to ten świat.'),
+  do: [{ mark: 'a', in: 'who' }]
+};
+const WORLD_DOCS = takeOriginals([{ take: 'bench-text' }], []).take.map((doc, i) => {
+  if (doc.ref !== 'bench-text') return { id: `world-kit-${i}`, data: doc };
+  const parts = (doc.kits as RawKit[]).map((part) => (part.kind !== 'tools' ? part
+    : { ...part, tools: (part.tools as RawKit[]).map((tool) => (tool.id === 'same' ? { ...tool, ...WORLD_SAME } : tool)) }));
+  return { id: `world-kit-${i}`, data: { ...doc, kits: parts } };
 });
+
+const KITS = kit === 'world'
+  ? benchKitsOfWorld({ docs: WORLD_DOCS, kits: ['bench-text'], lang })
+  : readBenchKits({
+    kits: kit === 'foreign' ? ['fixture-foreign'] : kit === 'from' ? ['fixture-from'] : kit === 'scene' ? ['bench-scene'] : kit === 'program' ? ['bench-program', 'program-base'] : ['bench-text'],
+    lookup, lang
+  });
 
 /** A small program over a table (no scene): set x, wait, set x again. */
 const PROGRAM = {
@@ -160,6 +182,7 @@ function Page() {
   w.__stored = stored;
   w.__said = said;
   w.__kits = kits;
+  w.__original = original;
   w.__setTask = (id: string, doneIds?: string[]) => { setCurrent(id); if (doneIds) setDone(doneIds); };
   w.__readBenchState = readBenchState;
   w.__restore = (state: BenchStateV2) => { const next = `${sign}+`; setGiven({ ...state, sign: next }); setSign(next); };

@@ -17,7 +17,8 @@
 import { compile, isExprError, makeRecord, newEnv, toNum, truth, type Env, type Expr, type Val } from '../expr';
 import { drawingOf } from '../drawing';
 import { Program } from '../liveRun';
-import type { Thing } from '../liveThings';
+import type { Live } from '../liveModel';
+import { readShot, type Thing } from '../liveThings';
 import { MEASURES, Measures } from '../scene/measure';
 import { readLines, readProgramKits, readProgramSpec, shapeOf, wordsIn, type NamedValue, type ProgramLine, type ProgramSpec, type ProgramTarget, type Statement } from './programModel';
 
@@ -42,29 +43,36 @@ export interface ProgramHost {
 
 const numOf = (s: string | null): number | null => (s !== null && /^-?\d+(\.\d+)?$/.test(s.trim()) ? Number(s) : null);
 
-/** The parts of a scene as the program sees them. */
+/** The named values of a part's value: written for the part (`cars.light`), else for its kind (`ampel.light`). */
+export const namedOf = (spec: Pick<ProgramSpec, 'named'>, id: string, kind: string): readonly NamedValue[] => {
+  const prop = id.slice(id.lastIndexOf('.') + 1);
+  return spec.named[id] ?? spec.named[`${kind}.${prop}`] ?? [];
+};
+
+/** The parts of a scene as the program sees them: its own drawing, or (WB-PROGRAM-13) the scene beside it as the learner built it. */
 class SceneHost implements ProgramHost {
   private readonly program: Program;
   private readonly list: ProgramTarget[] = [];
   private running = false;
 
-  constructor(drawing: unknown, spec: Pick<ProgramSpec, 'controls' | 'named'>) {
-    const live = drawingOf(drawing).live;
-    this.program = new Program(live ?? null);
+  /** `live`: the drawing's scene as read (`drawingOf(…).live`, also a copy made in a worker); `shot`: the learner's world to lay on it. */
+  constructor(live: Live | null, spec: Pick<ProgramSpec, 'controls' | 'named'>, shot: unknown = null) {
+    this.program = new Program(live);
     this.program.settle();
+    const built = shot === null ? null : readShot(shot);
+    if (built !== null) this.program.workshop?.load(built);
     const world = this.program.world;
     if (world === null) return;
     const only = new Set(spec.controls);
     for (const t of world.ordered() as readonly Thing[]) {
       if (t.ends !== null || t.tray) continue;
-      const words = world.spec.things.find((s) => s.id === t.id)?.text || t.kind.spec.label || t.id;
+      const words = (t.data.text ?? '') || world.spec.things.find((s) => s.id === t.id)?.text || t.kind.spec.label || t.id;
       const props = [...t.kind.props.values()].filter((p) => !p.spec.quiet);
       for (const p of props) {
         const id = `${t.id}.${p.spec.name}`;
         if (only.size > 0 && !only.has(id)) continue;
-        const values: readonly NamedValue[] = spec.named[id] ?? spec.named[`${t.kind.spec.name}.${p.spec.name}`] ?? [];
         this.list.push({
-          id, label: props.length === 1 ? words : `${words} · ${p.spec.label || p.spec.name}`, values, unit: p.spec.unit,
+          id, label: props.length === 1 ? words : `${words} · ${p.spec.label || p.spec.name}`, values: namedOf(spec, id, t.kind.spec.name), unit: p.spec.unit,
           min: numOf(p.spec.min), max: numOf(p.spec.max), step: p.spec.step, start: toNum(t.env[p.spec.name] ?? 0)
         });
       }
@@ -131,10 +139,14 @@ class TableHost implements ProgramHost {
   problems(): readonly string[] { return []; }
 }
 
-/** The host of a program: its scene, or its table. */
-export function makeHost(spec: Pick<ProgramSpec, 'drawing' | 'table' | 'controls' | 'named'>): ProgramHost {
+/** A scene beside the program as plain data (`DrivenObject.drawing`): the drawing's `live` and the learner's world shot. */
+export interface BesideScene { readonly live: unknown; readonly shot: unknown }
+
+/** The host of a program: the scene beside it (WB-PROGRAM-13), its own scene, or its table. */
+export function makeHost(spec: Pick<ProgramSpec, 'drawing' | 'table' | 'controls' | 'named'>, beside: BesideScene | null = null): ProgramHost {
+  if (beside !== null) return new SceneHost((beside.live ?? null) as Live | null, spec, beside.shot ?? null);
   const d = spec.drawing;
-  return d !== null && typeof d === 'object' && (d as { world?: unknown }).world !== undefined ? new SceneHost(d, spec) : new TableHost(spec.table);
+  return d !== null && typeof d === 'object' && (d as { world?: unknown }).world !== undefined ? new SceneHost(drawingOf(d).live, spec) : new TableHost(spec.table);
 }
 
 /* -- the run ----------------------------------------------------------------------------------------------------------- */
@@ -180,6 +192,8 @@ export interface RunInput {
   readonly lines: readonly ProgramLine[];
   /** Override of the run's length (seconds). */
   readonly seconds?: number;
+  /** 2026-12-23 (WB-PROGRAM-13) — the scene beside the program on the bench, as the learner built it: the program drives that one. */
+  readonly scene?: BesideScene | null;
 }
 
 interface Frame { readonly open: number; left: number; readonly loop: boolean }
@@ -188,7 +202,7 @@ interface Frame { readonly open: number; left: number; readonly loop: boolean }
 export function runProgram(input: RunInput): RunReport {
   const { spec, lines } = input;
   const statements = new Map(input.statements.map((s) => [s.id, s]));
-  const host = makeHost(spec);
+  const host = makeHost(spec, input.scene ?? null);
   const targets = host.targets();
   const targetIds = new Set(targets.map((t) => t.id));
   const shape = shapeOf(lines, statements);

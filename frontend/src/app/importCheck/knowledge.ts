@@ -23,7 +23,7 @@ import { MemoryStore } from '../cogita/memoryBase';
 import { CogitaLibrary, type BatchItem } from '../cogita/store';
 import { t } from '../core/i18n';
 import { thrown, type RawCheck } from './check';
-import { calcImportNotes } from '../cogita/calc/calcCheck';
+import { calcAroundOf, calcImportNotes } from '../cogita/calc/calcCheck';
 import { isObject, trimmed as str } from '../core/jsonKit';
 import { blocksImport, layerProblems } from '../cogita/layers/layerChecks';
 import { packageText, syncProblemText, withSyncFiles } from '../cogita/layers/layersImport';
@@ -196,8 +196,9 @@ export async function checkKnowledge(doc: unknown, base?: KnowledgeSnapshot, pac
   */
   const synced = packageTexts === undefined ? { course: read.value, problems: [] } : withSyncFiles(read.value, (path) => packageText(packageTexts, path));
   /* 2026-12-22 (KITS, CALC) — the calculator: warnings (key sets with unknown keys, number questions whose keys are missing) and, as
-     ADVICE that never counts as a warning (WB-KITS-20), the one line for the number questions where nothing is written. */
-  const calc = calcImportNotes(read.value);
+     ADVICE that never counts as a warning (WB-KITS-20), the one line for the number questions where nothing is written.
+     2026-12-23 (CALC) — against the base checked against (its settings, worksheets, key sets), as the app's import dialog asks. */
+  const calc = calcImportNotes(read.value, calcAroundOf(lib));
   const baseWarnings = [...baseWarnings0, ...synced.problems.map(syncProblemText), ...calc.warnings];
   const advice = calc.advice.length === 0 ? {} : { advice: calc.advice };
   const session = importSession(lib, synced.course);

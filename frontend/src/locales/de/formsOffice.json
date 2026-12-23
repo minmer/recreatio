@@ -315,5 +315,9 @@
     "removingGroup": "Gruppe wird gelöscht…",
     "emptyGroup": "Leere Gruppe — verschiebe ein Formular über sein Menü „⋯“ hierher.",
     "none": "Du hast noch kein Formular. Am einfachsten: auf der Werkstattseite „Was möchtest du tun?“ → „Anmeldungen zu einer Veranstaltung“."
+  },
+  "refused": {
+    "givesAccess": "Die Person dieser Einsendung hat dadurch eine Rolle oder einen eigenen Bereich bekommen. Ausblenden oder löschen kann sie nur, wer den Bereich des Formulars verwaltet.",
+    "areaBlocked": "Diese Einsendung lässt sich noch nicht löschen, weil der eigene Bereich der Person noch gebraucht wird: {reasons} Verschiebe oder lösche das zuerst."
   }
 }

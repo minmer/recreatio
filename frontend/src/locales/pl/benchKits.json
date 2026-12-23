@@ -108,7 +108,8 @@
     "noScene": "nie udało się zbudować sceny.",
     "labBroken": "rozwiązanie już nie osiąga celu.",
     "noRuns": "przebiegów zestawu rodzaju \"{kind}\" nie da się tu uruchomić.",
-    "unknownKit": "próba czyta zestaw {name}, którego nie ma w tym świecie."
+    "unknownKit": "próba czyta zestaw {name}, którego nie ma w tym świecie.",
+    "eachEntry": "{entry} ({category})"
   },
   "dialog": {
     "title": "Zestawy stołu roboczego, wypróbowane",

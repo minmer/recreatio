@@ -108,7 +108,8 @@
     "noScene": "die Szene ließ sich nicht aufbauen.",
     "labBroken": "die Lösung erreicht das Ziel nicht mehr.",
     "noRuns": "die Läufe eines Baukastens der Art \"{kind}\" können hier nicht laufen.",
-    "unknownKit": "der Versuch liest den Baukasten {name}, den es in dieser Welt nicht gibt."
+    "unknownKit": "der Versuch liest den Baukasten {name}, den es in dieser Welt nicht gibt.",
+    "eachEntry": "{entry} ({category})"
   },
   "dialog": {
     "title": "Baukästen der Werkbank, ausprobiert",

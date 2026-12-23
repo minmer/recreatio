@@ -12,7 +12,11 @@
  *   5. numbers: `0,1 + 0,2`, `1,5 × 2` in Polish and `1.5 × 2` in English, sin 30 (degrees), log 1000, √2 squared, per cent;
  *   6. kept: the page loaded again, another device of the same account (the learner's progress — sealed as JSON — carries it), still linked;
  *   7. the rule and the key sets: nothing written / false / true / a key set, on question, lab, worksheet, base — the nearest wins;
- *   8. the import check: one line of advice for silent number questions, warnings when the keys do not fit.
+ *   8. the import check: one line of advice for silent number questions, warnings when the keys do not fit;
+ *   9. what package VERDICT reads (`calcLinesOf`, `calcLinesWith`);
+ *  10. the import dialog of the app (`useImportReview`, drawn as the dialog draws it): the same advice, quiet under the warnings —
+ *      never one of them, never blocking — in all three languages, and against the base it goes into (its settings, worksheets,
+ *      key sets), as `check_import` asks against a base.
  *
  *   node scripts/app-calculator-check.mjs
  */
@@ -33,10 +37,16 @@ export * from '${app}cogita/calc/calcModel';
 export * from '${app}cogita/calc/calcEdit';
 export * from '${app}cogita/calc/calcRule';
 export * from '${app}cogita/calc/calcStore';
-export { calcImportNotes, keysUsedIn } from '${app}cogita/calc/calcCheck';
+export { calcAroundOf, calcImportNotes, keysUsedIn } from '${app}cogita/calc/calcCheck';
 export { CalcHub } from '${app}cogita/calc/calcHub';
 export { mergePosition, placesToSend, CALC_PREFIX } from '${app}cogita/learn';
-export { tIn } from '${app}core/i18n';
+export { tIn, withLang } from '${app}core/i18n';
+export { useImportReview } from '${app}cogita/ImportReviewPanel';
+export { CogitaLibrary } from '${app}cogita/store';
+export { MemoryStore } from '${app}cogita/memoryBase';
+export { checkKnowledge } from '${app}importCheck/knowledge';
+export { createElement } from 'react';
+export { renderToStaticMarkup } from 'react-dom/server';
 `);
 await build({
   entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', nodePaths: [join(process.cwd(), 'node_modules')],
@@ -467,6 +477,99 @@ const target = (attrs) => ({ getAttribute: (k) => (k in attrs ? String(attrs[k])
   const tried = C.calcLinesWith(w, 1, 2 * Math.PI * 70, 'en');
   assert.equal(r2(tried[2].value, 2), 879.65);
   ok('calcLinesOf: number, shown, value, uses — and calcLinesWith tries a consequential error (only ① was wrong)');
+}
+
+/* == 10. the import dialog of the app ================================================================================================== */
+{
+  const base = async (docs = []) => {
+    const lib = new C.CogitaLibrary(new C.MemoryStore('calc-dialog-probe', 'calc-dialog-probe-area'), true);
+    if (docs.length > 0) await lib.saveBatch(docs.map(([kind, id, data]) => ({ sort: 'doc', kind, id, data })));
+    return lib;
+  };
+  /* the dialog as `CogitaJson` / `SchemaEditor` draw it: the preview (lines, warnings) and, under it, `options` */
+  const Probe = ({ lib, doc, out }) => {
+    const review = C.useImportReview(lib);
+    out.review = review;
+    out.preview = review.preview(doc);
+    return C.createElement('div', null, review.options(doc));
+  };
+  const dialog = (lib, doc, lang = 'pl') => {
+    const out = {};
+    const html = C.withLang(lang, () => C.renderToStaticMarkup(C.createElement(Probe, { lib, doc, out })));
+    assert.ok(!('error' in out.preview), JSON.stringify(out.preview));
+    return { html, preview: out.preview, review: out.review };
+  };
+  const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const quiet = (line) => new RegExp(`<div class="cg-muted" data-import-advice="1"><ul data-message-groups="1"><li>${reEsc(line)}</li></ul></div>`);
+  const q = (i, data) => ({ kinds: ['question'], ref: `@kalk/q${i}`, data: { prompt: `Pytanie ${i}`, ...data } });
+  /* "Pytanie 1" is calculated with sin, and its calculator (basic) has no such key */
+  const sinWarn = (notes) => notes.warnings.some((x) => /Pytanie 1/.test(x) && /sin/.test(x) && /basic/.test(x));
+  const sinQ = [q(1, { form: 'number', answers: ['0,5'], solution: 'sin(30) = 0,5' })];
+  const course = (entities, more = {}) => ({ format: 'recreatio.cogita.course', version: 1, name: 'Kalkulator (próba)', entities, ...more });
+  const silent = course([...Array.from({ length: 12 }, (_, i) => q(i, { form: 'number', answers: ['12'] })), q(99, { form: 'one', options: ['a', 'b'], correct: 0 })]);
+  const line = { pl: C.tIn('pl', 'calculator.check.unsaid', { count: 12 }), en: C.tIn('en', 'calculator.check.unsaid', { count: 12 }), de: C.tIn('de', 'calculator.check.unsaid', { count: 12 }) };
+  assert.equal(line.pl, '12 pytań prosi o liczbę i nie mówi, czy wolno użyć kalkulatora; mają go.');
+  assert.equal(line.en, '12 questions ask for a number and do not say whether a calculator is allowed; they have one.');
+  assert.equal(line.de, '12 Fragen verlangen eine Zahl und sagen nicht, ob ein Rechner erlaubt ist; sie haben einen.');
+
+  const empty = await base();
+  const d = dialog(empty, silent);
+  assert.match(d.html, quiet(line.pl), 'the line stands quietly in the dialog');
+  assert.equal(d.html.split(line.pl).length - 1, 1, 'said once');
+  assert.ok(!d.preview.warnings.includes(line.pl), 'never among the warnings');
+  assert.ok(d.html.indexOf('data-import-advice') < d.html.indexOf('data-import-review'), 'under the warnings, above the review of the changes');
+  const decided = d.review.decide(silent);
+  assert.equal(decided.entities.length, 13, 'never blocking: all thirteen questions are saved');
+  assert.ok(!decided.warnings.includes(line.pl));
+  /* in the language of the dialog */
+  assert.match(dialog(empty, silent, 'en').html, quiet(line.en));
+  assert.match(dialog(empty, silent, 'de').html, quiet(line.de));
+  ok('the import dialog: ONE quiet line of advice under the warnings (pl/en/de) — never a warning, the thirteen questions are saved');
+
+  /* the warnings of the calculator stand with the plan's; a question that says it gets no advice */
+  const named = course([q(1, { form: 'number', answers: ['0,5'], calculator: 'fizyka', solution: 'sin(30) = 0,5' })]);
+  const w = dialog(empty, named);
+  const missing = C.tIn('pl', 'calculator.check.missingSet', { question: 'Pytanie 1', name: 'fizyka' });
+  assert.ok(w.preview.warnings.includes(missing), JSON.stringify(w.preview.warnings));
+  assert.ok(!w.html.includes('data-import-advice'));
+  /* the base has that key set (a kit of kind calculator): no warning — as on the screen */
+  const withSet = await base([['kit', 'kit-fizyka', { kind: 'calculator', ref: 'fizyka', name: 'Fizyka', keys: ['sq', 'sqrt', 'sin'] }]]);
+  assert.ok(!dialog(withSet, named).preview.warnings.some((x) => /fizyka/.test(x)), 'the base\'s own key set is found');
+  ok('the dialog: the calculator\'s warnings with the plan\'s (a key set nobody has); the base\'s own key set counts');
+
+  /* the base already says it (its settings): the line would be untrue — it is not said */
+  const forbids = await base([['settings', 'settings-1', { calculator: false }]]);
+  assert.ok(!dialog(forbids, silent).html.includes('data-import-advice'), 'the base says false: they have none, nothing to advise');
+  const allows = await base([['settings', 'settings-1', { calculator: true }]]);
+  assert.ok(!dialog(allows, silent).html.includes('data-import-advice'), 'the base says it');
+  /* …the document's own settings go before the base's; an import merges settings key by key: without "calculator" the base's stays */
+  assert.ok(sinWarn(C.calcImportNotes(course(sinQ, { settings: [{ calculator: 'basic' }] }), C.calcAroundOf(forbids))), 'the document says basic: on, and sin has no key');
+  const otherKey = course(silent.entities, { settings: [{ levelsSetup: null }] });
+  assert.deepEqual([C.calcImportNotes(otherKey).advice.length, C.calcImportNotes(otherKey, C.calcAroundOf(forbids)).advice.length], [1, 0]);
+  ok('the base\'s settings say it (false or true): no advice; the document\'s settings go before the base\'s, a key they leave out stays');
+
+  /* a worksheet of the base, named as owner by its id or lasting name; a worksheet the document brings replaces it */
+  const sheet = await base([['worksheet', 'ws-1', { name: 'Arkusz', calculator: 'basic', _ref: 'kalk/arkusz' }]]);
+  const owned = (owner, more = {}) => course([q(1, { form: 'number', answers: ['0,5'], owner, solution: 'sin(30) = 0,5' })], more);
+  assert.ok(!sinWarn(C.calcImportNotes(owned('ws-1'))), 'without the base: the rule, school');
+  assert.ok(sinWarn(C.calcImportNotes(owned('ws-1'), C.calcAroundOf(sheet))), 'by id');
+  assert.ok(sinWarn(C.calcImportNotes(owned('@kalk/arkusz'), C.calcAroundOf(sheet))), 'by lasting name');
+  assert.equal(C.calcImportNotes(owned('ws-1'), C.calcAroundOf(sheet)).advice.length, 0);
+  const replaced = C.calcImportNotes(owned('@kalk/arkusz', { worksheets: [{ ref: '@kalk/arkusz', name: 'Arkusz' }] }), C.calcAroundOf(sheet));
+  assert.deepEqual([sinWarn(replaced), replaced.advice.length], [false, 1], 'the document\'s worksheet says nothing: the rule, and the line');
+  /* settings and worksheets written as one object, names with "@" or in another case */
+  assert.deepEqual(C.calcImportNotes(course(silent.entities, { settings: { calculator: false } })).advice, []);
+  assert.ok(sinWarn(C.calcImportNotes(owned('@Arkusz2', { worksheets: { ref: 'arkusz2', calculator: 'basic' } }))));
+  ok('a worksheet of the base (by id or lasting name) counts; one the document brings replaces it; one object or a list');
+
+  /* check_import asks the same way, against the base it is given */
+  const free = await C.checkKnowledge(silent);
+  assert.deepEqual(free.advice, [line.pl]);
+  const snap = { library: 'calc-dialog-probe', name: 'Próba', kinds: [], entries: [], setup: { course: { settings: [{ calculator: false }] } } };
+  const against = await C.checkKnowledge(silent, snap);
+  assert.equal(against.advice, undefined, JSON.stringify(against.advice));
+  assert.ok(!(against.warnings ?? []).includes(line.pl));
+  ok('check_import: the same line on an empty base; against a base whose settings say it — none');
 }
 
 await rm(workspace, { recursive: true, force: true });

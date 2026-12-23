@@ -8,7 +8,7 @@
  *                the first way (◀ ▶, keys, a tap on a station); an own way is recorded by tapping cards („Nowa droga")
  *   recording    while the page's player plays a delivery (`usePlayerNow`), its way is shown and played and the step is the
  *                point spoken now (`taflaModel.followAt`); a station or ◀ ▶ of that way moves the recording there
- *   phone        under 40rem the board stands upright (1000 × 1600); pins (kept in the landscape units) are placed at the same
+ *   phone        under 40rem the board is square (1000 × 1000: the radial board is round, a tall one would only add empty space); pins (kept in the landscape units) are placed at the same
  *                place relative to the board and moved only on the landscape board; the point's panel is a bottom sheet
  *   author       drags cards (pins, saved once the hand rests: one save of the text with the merged board), the layer
  *                „Do poprawki" (notes beside their points, filter by kind, a click on a note flies there; "done" may change the
@@ -39,7 +39,7 @@ import { sermonScene, tonesFor, wayOf, type BoardSceneWay } from './boardScene';
 import { SceneRefLook } from './sceneRef';
 import { NoteAdd, NoteList, type NoteAct } from './TaflaNotes';
 import {
-  addNote, addWay, applyNote, followAt, LANDSCAPE, notePublic, notesSeen, NOTES_WAY, pinsIn, placeFreeIdentity, pointEntries, PORTRAIT, removeWay, sceneText,
+  addNote, addWay, applyNote, followAt, LANDSCAPE, notePublic, notesSeen, NOTES_WAY, pinsIn, placeFreeIdentity, pointEntries, PHONE, removeWay, sceneText,
   stationsOf, undoNote, withPins
 } from './taflaModel';
 
@@ -59,7 +59,7 @@ export interface TaflaProps {
   readonly hrefOf?: (what: { readonly kind: 'text' | 'block' | 'entry'; readonly id: string; readonly point?: string }) => string | null;
 }
 
-/** Narrower than this (px), the board stands upright and the panel is a bottom sheet. */
+/** Narrower than this (px), the board is square and the panel is a bottom sheet. */
 const NARROW = 640;
 /** The hand rests this long before dragged cards are saved (ms). */
 const PIN_REST = 900;
@@ -70,7 +70,7 @@ export function TaflaView({ text, look, deliveries, point, onPoint, author, save
   const t = useT();
   const [box, width] = useWidth();
   const narrow = width > 0 && width < NARROW;
-  const size = narrow ? PORTRAIT : LANDSCAPE;
+  const size = narrow ? PHONE : LANDSCAPE;
   const writes = author && save !== undefined;
   const canPin = writes && !narrow;
   const revision = look.revision ?? 0;
@@ -212,7 +212,7 @@ export function TaflaView({ text, look, deliveries, point, onPoint, author, save
   /* -- pins: dragged, kept, saved once the hand rests --------------------------------------------------------------------------- */
   const onPin = (id: string, at: { readonly x: number; readonly y: number }) => {
     const key = scene.pointOf[id];
-    if (!canPin || key === undefined || key.startsWith('note:')) return;
+    if (!canPin || key === undefined || key.startsWith('note:')) return; // i18n-ignore
     setPending((p) => ({ ...p, [key]: { x: at.x, y: at.y } }));
     if (pinTimer.current !== null) window.clearTimeout(pinTimer.current);
     pinTimer.current = window.setTimeout(() => {
@@ -370,7 +370,7 @@ export function TaflaView({ text, look, deliveries, point, onPoint, author, save
         {/* the board keeps its whole width (its words show by the width): the point's panel floats over it, on a phone it is a sheet */}
         <div className="tf-stage">
           {openFile !== undefined && <SeriesPicture at={picture} size="background" openFile={openFile} />}
-          <LiveDrawing drawing={shownDrawing} identity={identity} roam locked={!canPin} bare={played === null}
+          <LiveDrawing drawing={shownDrawing} identity={identity} roam locked={!canPin || played !== null} bare={played === null}
             ways={shownWays} play={played} step={played === null ? null : step} onStep={onStep}
             tones={tones} onThing={onThing} onPin={onPin} onStation={onStation} />
           {!narrow && panel !== null && <aside className="tf-float" aria-label={t('sermonBoard.panel.label')}>{panel}</aside>}

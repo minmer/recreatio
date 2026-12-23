@@ -37,6 +37,9 @@ await build({
 });
 
 const ok = (what) => console.log(`  ok  ${what}`);
+/* Ein BroadcastChannel hielte den Lauf offen (core/ zieht ihn mit) — wie in den anderen Prüfungen abschalten. */
+const broadcastChannel = globalThis.BroadcastChannel;
+globalThis.BroadcastChannel = undefined;
 const vectors = JSON.parse(await readFile(join(process.cwd(), 'scripts/fixtures/role-act-vectors.json'), 'utf8'));
 
 try {
@@ -110,6 +113,8 @@ try {
   assert.deepEqual(JSON.parse(new TextDecoder().decode(m.fromBase64Url(header[m.ACT_HEADER]))), act, 'the header reads back as the act');
   ok('header: base64url JSON of the act');
 } finally {
+  globalThis.BroadcastChannel = broadcastChannel;
   await rm(workspace, { recursive: true, force: true });
 }
 console.log('app-role-act-check: all passed');
+process.exit(0);

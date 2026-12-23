@@ -9,15 +9,24 @@
  *   warnings  the keys do not fit: the solution or the `let` of a generated question uses `sqrt`, `sin` … and its calculator has
  *             no such key; a key set named that the world does not have; a key set that names keys no calculator has
  * </code>
+ *
+ * 2026-12-23 — AGAINST THE BASE THE DOCUMENT GOES INTO (`calcAroundOf`): what its settings already say (an import merges settings),
+ * its worksheets the questions name as owner, its key sets. The browser's import dialog (`ImportReviewPanel.tsx`) and the server's
+ * check (`importCheck/knowledge.ts`) ask the same way.
  */
 
 import { t } from '../../core/i18n';
+import { kitLookup } from '../../pages/motion/scene/kitRefs';
+import type { CogitaLibrary } from '../store';
 import { isCalcKey, type CalcKey } from './calcEdit';
-import { decideCalc, isNumberAnswer, readKeySet, type CalcLayer } from './calcRule';
+import { decideCalc, isNumberAnswer, readKeySet, type CalcLayer, type KeySetLookup } from './calcRule';
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const list = (x: unknown): Record<string, unknown>[] => (Array.isArray(x) ? x.filter(isObj) : []);
-const lower = (x: unknown): string => (typeof x === 'string' ? x.toLowerCase() : '');
+/** A list of documents as the import reads it: an array, or one object alone. */
+const docsIn = (x: unknown): Record<string, unknown>[] => (isObj(x) ? [x] : list(x));
+/** A name as written ("@name", "Name") as the screen finds it (`kitLookup`): without "@", any case. */
+const bare = (x: unknown): string => (typeof x === 'string' ? x.trim().replace(/^@/, '').toLowerCase() : '');
 
 /** The words of `expr.ts` that need a key of the calculator. */
 const NEEDS: Readonly<Record<string, CalcKey>> = {
@@ -64,14 +73,14 @@ const asksNumber = (data: Record<string, unknown>): boolean => {
 const isQuestion = (row: Record<string, unknown>): boolean =>
   row.kind === 'question' || (Array.isArray(row.kinds) && row.kinds[0] === 'question');
 
-/** The key sets a document brings (kits of kind `calculator`; one kit document may hold several in `kits`). */
+/** The key sets a document brings (kits of kind `calculator`; one kit document may hold several in `kits`), by their bare name. */
 function keySetsOf(doc: Record<string, unknown>): Map<string, Record<string, unknown>> {
   const out = new Map<string, Record<string, unknown>>();
   const take = (k: Record<string, unknown>): void => {
-    if (k.kind === 'calculator' && typeof k.ref === 'string') out.set(k.ref, k);
+    if (k.kind === 'calculator' && bare(k.ref) !== '') out.set(bare(k.ref), k);
     for (const inner of list(k.kits)) take(inner);
   };
-  for (const k of list(doc.kits)) take(k);
+  for (const k of docsIn(doc.kits)) take(k);
   return out;
 }
 
@@ -81,24 +90,55 @@ export interface CalcImportNotes {
   readonly warnings: readonly string[];
 }
 
-/** THE NOTES FOR ONE IMPORT DOCUMENT (format `knowledge-base`). Never throws. */
-export function calcImportNotes(doc: unknown): CalcImportNotes {
+/** What the base a document goes into already says and has — each counts only where the document itself says nothing. */
+export interface CalcAround {
+  /** `"calculator"` of the base's settings: it stays when the document's settings do not say it (an import merges settings). */
+  readonly base?: unknown;
+  /** `"calculator"` of a worksheet of the base, by its id or lasting name (a question's `owner`); `undefined`: none or nothing said. */
+  readonly sheet?: (ref: string) => unknown;
+  /** The base's own key sets (after those the document brings). */
+  readonly keySets?: KeySetLookup;
+}
+
+/** THE BASE AROUND A DOCUMENT: its settings, its worksheets and its kits of kind `calculator` (as the screen finds them). */
+export function calcAroundOf(lib: CogitaLibrary): CalcAround {
+  const sets = kitLookup(lib.docs('kit').filter((k) => k.data.kind === 'calculator'));
+  return {
+    base: lib.settingsEntry()?.data.calculator,
+    sheet: (ref) => {
+      const r = ref.trim().replace(/^@/, '');
+      if (r === '') return undefined;
+      const hit = lib.docs('worksheet').find((d) => d.id === r) ?? (r.includes('/') ? lib.byImportRef(r.toLowerCase(), 'worksheet') : undefined);
+      return hit?.data.calculator;
+    },
+    keySets: (name) => sets(name) ?? undefined
+  };
+}
+
+/** THE NOTES FOR ONE IMPORT DOCUMENT (format `knowledge-base`), against the base it goes into (`around`; none: an empty base). Never throws. */
+export function calcImportNotes(doc: unknown, around: CalcAround = {}): CalcImportNotes {
   if (!isObj(doc)) return { advice: [], warnings: [] };
   const warnings: string[] = [];
   const sets = keySetsOf(doc);
   for (const [ref, raw] of sets) {
     const read = readKeySet(raw);
-    if (read !== null && read.unknown.length > 0) warnings.push(t('calculator.check.unknownKeys', { name: ref, keys: read.unknown.join(', ') }));
+    if (read !== null && read.unknown.length > 0) warnings.push(t('calculator.check.unknownKeys', { name: typeof raw.ref === 'string' ? raw.ref : ref, keys: read.unknown.join(', ') }));
   }
-  const lookup = (name: string): unknown => sets.get(name);
-  const base = list(doc.settings).find((s) => s.calculator !== undefined)?.calculator;
+  const lookup = (name: string): unknown => sets.get(bare(name)) ?? around.keySets?.(name);
+  const said = docsIn(doc.settings).find((s) => s.calculator !== undefined);
+  const base = said === undefined ? around.base : said.calculator;
+  /* the worksheets of the document; one of them replaces the base's worksheet of the same name, with what it says or not */
   const sheets = new Map<string, unknown>();
-  for (const w of [...list(doc.worksheets), ...list(doc.workspaces)]) if (typeof w.ref === 'string') sheets.set(w.ref.toLowerCase(), w.calculator);
+  for (const w of [...docsIn(doc.worksheets), ...docsIn(doc.workspaces)]) if (bare(w.ref) !== '') sheets.set(bare(w.ref), w.calculator);
+  const sheetOf = (owner: unknown): unknown => {
+    if (typeof owner !== 'string' || bare(owner) === '') return undefined;
+    return sheets.has(bare(owner)) ? sheets.get(bare(owner)) : around.sheet?.(owner);
+  };
   let silent = 0;
   for (const row of list(doc.entities)) {
     if (!isQuestion(row) || row.remove === true || !isObj(row.data)) continue;
     const data = row.data;
-    const sheet = sheets.get(lower(data.owner));
+    const sheet = sheetOf(data.owner);
     const layers: CalcLayer[] = [{ level: 'question', calculator: data.calculator }, { level: 'worksheet', calculator: sheet }, { level: 'base', calculator: base }];
     const asks = asksNumber(data);
     const decision = decideCalc(layers, asks, lookup);

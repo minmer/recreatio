@@ -108,7 +108,8 @@
     "noScene": "the scene could not be built.",
     "labBroken": "the solution no longer reaches the goal.",
     "noRuns": "the runs of a kit of the kind \"{kind}\" cannot be run here.",
-    "unknownKit": "the trial reads the kit {name}, which is not in this world."
+    "unknownKit": "the trial reads the kit {name}, which is not in this world.",
+    "eachEntry": "{entry} ({category})"
   },
   "dialog": {
     "title": "Kits of the workbench, tried",

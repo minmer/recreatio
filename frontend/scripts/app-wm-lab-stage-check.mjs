@@ -122,7 +122,8 @@ same('stage 0 has grass and broken walls, no roof; stage 10 a roof, lit windows,
 
 const PAL = { water: [60, 120, 160], sand: [220, 200, 160], land: [200, 210, 170], floor: [230, 232, 220], surface: [245, 244, 238], ink: [40, 44, 40], lit: [240, 190, 60], sky: [200, 220, 240], tree: [90, 130, 70], treeShade: [60, 90, 50], treeLight: [140, 170, 100], trunk: [110, 80, 50], star: [250, 220, 90], tint: [255, 255, 255], tintK: 0, dark: false, glow: { x: 0.5, colour: [255, 255, 255], a: 0 }, key: 'check' };
 const kit = Ruin.createRuins(new X.Group(), X.lightUniforms(), 'desktop');
-const labAt = (id, name, x, y, hub) => ({ id, x, y, name, stage: 0, dim: false, pick: true, big: true, ...(hub === undefined ? {} : { hub }) });
+/* 2026-12-23: one size for every laboratory (no hub or small variant); `named`: its name shown (inside the focused region). */
+const labAt = (id, name, x, y) => ({ id, x, y, name, stage: 0, dim: false, pick: true, named: true });
 /* The relative instances of each laboratory: matrices minus its place, colours — per shape, in order. */
 const relative = (draws) => {
   kit.update(draws, PAL);
@@ -161,7 +162,7 @@ same('the flat map and the simple graphics: three states — ruin (0), being bui
 
 /* -- 6. Draw calls --------------------------------------------------------------------------------------------------------------------- */
 {
-  const many = Array.from({ length: 40 }, (_, i) => ({ l: labAt(`l${i}`, `Lab ${i}`, i * 90, (i % 7) * 80, i % 3 === 0 ? 'hub' : undefined), foot: 0, stage: i % 11 }));
+  const many = Array.from({ length: 40 }, (_, i) => ({ l: labAt(`l${i}`, `Lab ${i}`, i * 90, (i % 7) * 80), foot: 0, stage: i % 11 }));
   kit.update(many, PAL);
   const calls = kit.group.children.filter((m) => m.visible && m.count > 0).length;
   const inst = kit.group.children.reduce((s, m) => s + m.count, 0);
@@ -197,6 +198,18 @@ same('the flat map and the simple graphics: three states — ruin (0), being bui
     }
   }
   check(`no fortress, seal or defender word left in any locale value (${hits.length})`, hits.length === 0, hits.slice(0, 12).join('\n  '));
+}
+
+/* -- 8. Kept on the way to the server (source level): the learner API keeps the stage values ------------------------------------- */
+{
+  /* `learner.keepModelValues` (cogita/learn.ts) keeps only the value keys of its prefix list: `~labstage.` must be among them, or a
+     stage reached would be dropped before it reaches the server (and fall back on another device). */
+  const learn = readFileSync(resolve('src/app/cogita/learn.ts'), 'utf8');
+  const at = learn.search(/keepModelValues\s*\([^)]*\)\s*:/);
+  const body = at < 0 ? '' : learn.slice(at, learn.indexOf('\n  }', at));
+  const list = body.match(/\[((?:\s*'[^']*'\s*,?)+)\]\.some\(/);
+  const prefixes = list === null ? [] : [...list[1].matchAll(/'([^']*)'/g)].map((m) => m[1]);
+  check(`learner.keepModelValues keeps the prefix of the stage values (${S.LAB_STAGE_PREFIX}; its list: ${prefixes.join(' ') || 'not found'})`, prefixes.includes(S.LAB_STAGE_PREFIX) && S.LAB_STAGE_PREFIX === '~labstage.');
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

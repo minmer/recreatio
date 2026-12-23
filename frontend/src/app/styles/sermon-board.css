@@ -91,3 +91,5 @@
 .tf-structure .tf-bar { justify-content: space-between; }
 .tf-structure-empty { margin: 0; }
 .tf-float .tf-panel { padding-bottom: var(--wk-space-2); }
+.tf-tafla[data-narrow] .tf-filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+.tf-tafla[data-narrow] .tf-filter > * { flex: none; }

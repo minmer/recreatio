@@ -217,10 +217,102 @@ chosen when switching; the last mode is remembered on this device. On a phone th
 ### AI proposals
 
 AI stays outside: `sermonPrompt` (`prompt.ts`) is copied into one's own chat, or the assistant reads `get_sermons` over
-MCP; the answer is an ordinary `scriptorium` import. Everything an import changes on a sermon is a **proposal**
+MCP (since C57 also `get_writings` and `get_block_usage`: the snapshot `sermonBrief.ts` carries all writings, projects,
+stations and blocks, bounded by `BRIEF_LIMITS`; notes to improve only as a count; the format chapter „Archiwum autora" is
+`sermons/archiveFormat.ts`); the answer is an ordinary `scriptorium` import. Everything an import changes on a sermon is a **proposal**
 (`proposals.ts`): changed fields in `aiUnchecked` / `aiFields`, each new or changed correction, material or parallel with
 `proposed: "yes"`. *Opis* marks them and offers "Sprawdzone" for one and for all; *Publikacja* leaves the rest out.
 Items an import does not name stay, checked ones are never lost, and an import cannot call itself checked.
+
+## The author's archive: home, sermon page, board, blocks, pictures (2026-12-23, C57)
+
+Three owner prompts („predigten-ordnung", „predigten-gesamt", „archive") built at once; where they differ the later one
+holds. No migration: everything is fields of the sealed entry documents. All new fields are optional; C56 addresses stay.
+
+**Home** (`sermons/home/`, address `kazania/<droga|kalendarz|cykle|tematy|bloki|szukaj>/…`, last tab kept per device):
+*Droga* — stations of service (kind `station`, below) newest first with the series, sermons by year and other texts of each;
+*Kalendarz* — year → month → day; *Cykle* — tree structure → day → audience → sermon, single sermons as „Pojedyncze", the
+structure page `cykle/<project>` with the along/across grid, the series picture, its strands and its board; *Tematy*;
+*Bloki* (building blocks with "used in N"); *Szukaj* — titles, summaries, plans, transcripts (a transcript hit opens the
+sermon at that second, `?t=<s>`). One counts line where every number is a link to its list. All text kinds appear; the
+written ones (article, devotion, meditation, catechesis, interview, booklet) are listed as "other texts". The five C56
+modes stay under „Sposoby pracy". **One review queue** (`review/`, `kazania/sprawdz/<at>`): structure by structure, its
+own proposals first, then its sermons; deliveries without coverage and open notes; progress bar.
+
+**Series are not books.** For a sermon structure (`structuresOf`) the work view hides Przegląd (accept workflow, "create
+a knowledge base"), Plan ("accepted x of y"), Przebieg and the guide bar, opens on Struktura and adds a tab „Cykl" to its
+series page; the works list leaves sermon structures out ("Przyjęte / jednostek") and lists them below as series.
+
+**Folder upload** (Zapis, `home/folderMatch.ts`): names `2026-06-07_1109_Tr1`, `070626_110947_Tr1`, `yyyymmdd_hhmmss`; the
+Mass time comes from the occasion („Msza 11.00"); window 15 min before to 90 min after, nearest wins, a tie asks; files
+without a match and deliveries without a file are listed; an existing recording is replaced only after confirmation
+(same recording id). `.vtt` goes with its recording.
+
+**One sermon page** (`page/`, `kazania/kazanie/<text>/<view>/<point>/<delivery>`, `-` for an empty step): header (series
+picture, breadcrumbs structure › day › audience, previous / next, the same day for others) → Konspekt → deliveries
+(place, or the station's place marked as derived) → four views **Tafla, Transkrypt, Artykuł, Plan** that keep the chosen
+point and delivery → materials, parallels → „Na ten dzień" (companions) → shared parts and blocks → prepared plan and
+text, folded when empty. **One player** per page (`playerBus.ts`, `page/pagePlayer.tsx`): every view follows it; a click
+on a point plays exactly its stretch of a delivery (`stretch.ts`: from its start to the next later start, snapped to a
+transcript paragraph); per point, which deliveries said it, short, skipped, moved. The public page (`SermonPage.tsx`)
+shows the same views without notes and proposals; published deliveries carry `coverage` and `added`.
+
+**Point ids are the anchor everywhere** — plan, coverage, board, notes, article markers. A point of an included block is
+`z5/t3`.
+
+**Building blocks** (`blocks.ts`, `blockUsage.ts`, `blockPage/`): a `text` with `use: "block"`. A plan point
+`{ "id": "z5", "include": "@block", "skip": ["t4"], "order": ["t1","t3"] }` takes it whole; a change to the block shows in
+every sermon. The block page has the usage table (rows = uses × deliveries, columns = block points; a cell plays that
+stretch), "used in N", chapters and blocks that include it, `parallels` basis / derived. *Make a block from this*: the
+chosen run of points moves into a new block, the include point takes the head's id, so old ids become `z5/<old>` in
+coverage, `added`, notes, board and article markers. **Repeat warning**: an earlier delivery of another text said a block
+point to the same place (audiences overlap or unknown) within 12 months, or anywhere in the same structure. Include
+cycles are refused by the import.
+
+**Tafla** (`board/`): the board is a scene of the scene module generated from the plan (`boardScene.ts`, kit `sermon`:
+core, group, thought, quote, example, question, application, unsaid, note, block, picture; links returns, leads,
+contrasts, answers, illustrates, in; radial space; zoom levels far / middle / near) — never a stored scene. The author's
+changes are `text.board`: `core`, `groups`, `links`, `pins` (positions in 1600×1000 units; moved only on a wide screen),
+own `ways`; the import merges a board key by key. Ways: Plan, each delivery in spoken order, Artykuł, own ways; compare
+two in two colours; play = camera flight; „Podążaj za nagraniem" follows the page's player. Layer **„Do poprawki"**
+(author only): notes `improve` {kind unsaid|unclear|add|image|order|slip, point, after, text, sentence, delivery, at,
+state open|done|dropped, public}; „Zrobione" turns a note into a plan change with undo (`taflaModel.ts`: add → new point
+under its point; unsaid → new point; unclear → sentence appended; image → words replaced; order → moved after `after`;
+slip → no change; inside a block a new point instead, a block is never changed from a sermon). Notes reach readers only
+with `public: "yes"`. The structure board (`StructureBoard.tsx`) shows each sermon as an island. A sermon scene can be
+placed by reference on pages, slides and Cogita show steps (`{"scene": {"sermon": "@key"}}`, `sceneRef.ts`,
+scene-module-format.md).
+
+**One picture per series** (`picture.ts`, `pictures/`): field `picture` {file | package, alt, caption, credit, focus
+{x,y} 0–1, accent} on project, node, text, station; text → deepest node → project. Shown as the header of the structure
+page and of each sermon page, cards in Droga / Cykle / Lektorium, the faded background of both boards, the LaTeX cover.
+The accent is taken from the picture or picked, then darkened / lightened until it reads ≥ 4.5:1 on the light ground and
+the dark surface. One click sets the focal point; an image dropped on a structure in Porządek attaches it.
+
+**Package import** (`package.ts`, `pictures/PackagePanel.tsx`): a ZIP with `scriptorium.json` + files; `"package": "path"`
+on any file field (`"<sub>Package"` for a media sub-field, e.g. `vttPackage`); `x.vtt` beside `x.mp3` becomes the
+transcript when there is none; a PDF no entry names becomes a material „Oryginał (PDF)" (role `original`) of its project
+(folder or file name = project key, else the only project); missing and unused files are listed; a re-import takes over
+stored files by id or path (nothing twice); files over 50 MB need a web address instead.
+
+**Stations** (kind `station`: place, parish, from, to, role, note, picture): a text or delivery without `place` gets the
+station of its date, shown as derived, never stored (`stations.ts`). Overlaps are a warning.
+
+**Texts of every kind**: kinds article, devotion, meditation, catechesis, interview, booklet; a starter set of text types
+in `templates/sermons/rodzaje-tekstow.json`. `origin` own | adapted | quoted (+ `source`) — **quoted is never published**
+(refused; a public text that becomes quoted is withdrawn at the next publish); `fiction` character | story + `fictionNote`;
+`lang`; parallels `translation`. Omission block `::: pominięte {źródło="@key" powód="…"}` … `:::` (also `omitted` /
+`ausgelassen`, `source` / `quelle`, `reason` / `grund`). **Strands**: project `strands` {key, name, description}, a heading
+`## … {strand=key}`; the read-through `kazania/watek/<project>/<strand>` and the Lektorium filter `?lr=`. Body paragraphs
+start with `{point=z3}` for the Artykuł view. **Companions** „Na ten dzień": materials with a `role` (meditation, card,
+picture, youth, article, leaflet, original, draft) or pointing at a text, on the text, its nodes and the project.
+Lektorium: filters by kind, language (`?lg=`) and strand, „adaptacja" label, the fiction note, picture cards; blocks go
+along with the texts that include them (`SermonContent.blocks`), never on their own.
+
+**Import checks** (`docCheck.ts`, messages `sermonImport.*`): errors — a point in two groups, unknown link or note kind,
+include cycle, focus outside 0–1, quoted into a public Scriptorium; warnings — unknown point ids (groups, links, ways,
+notes, coverage), include of a non-block, skip/order the block lacks, unknown strand, picture without file and package,
+station overlap.
 
 ## Printing: LaTeX
 
@@ -304,6 +396,13 @@ Service: `backend/Api/Library/` (kind `writing`, one per area, moves within the 
 - `app-sermon-check.mjs` (2026-12-20): capture, transcript, liturgical day, the four cases in `templates/sermons/` (Sunday from a
   recording only; retreat 4 days × 3 + men; Roraty 20 days; funeral with a source that is not public) from import over
   proposals and publishing in steps to the visitor's page, the room's filters, the modes, the prompt, the MCP brief.
+- C57 (2026-12-23), DB-free: `app-sermon-scene-check` (board scene of the 7 June case `templates/sermons/tafla-2026-06-07.json`,
+  ways, pins, references), `app-sermon-board-check` (note → plan change + undo, pins, following the recording, reader mode),
+  `app-sermon-page-check` (point at time, views keep the point, public page without notes), `app-sermon-blocks-check`
+  (usage table, repeats, make-a-block ids, cycles), `app-sermon-package-check` (a made-up Roraty 2024 ZIP, vtt, PDF, re-import,
+  50 MB, accent contrast), `app-sermon-home-check` (folder matching, tree, counts, review queue, series not books),
+  `app-sermon-archive-check` (omission, attributes, LaTeX cover, strands, quoted refused, Lektorium filters); stations case
+  `templates/sermons/droga.json`.
 - `app-work-check.mjs` (2026-11-15): the six scenarios of WORK.md — book, catechesis in two dimensions, a split
   sub-part, a cycle of 100 sermons with the MCP context of sermon 37, a scholarly article, old outlines and school
   programs, Zapis marks and the JSON of a work.

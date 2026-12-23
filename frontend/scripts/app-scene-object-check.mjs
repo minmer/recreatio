@@ -137,14 +137,23 @@ try {
   o.env({ groups, members: o.members() });
   assert.equal(o.line('memberCount("Bazy")').run(), 2, 'a goal line counts a group by its name');
   assert.equal(o.line(`inGroup("${r1id}", "g1")`).run(), 1);
-  assert.equal(o.perform({ mark: 'a', in: 'g' }, { a: [A({ part: r1id, group: 'g1' })], g: 'g2' }), true, 'given to another group');
+  /* a mark stays where it is: `mark` puts its part into another group too (KITS: `give` failed on scenes while `mark` moved it) */
+  assert.equal(o.perform({ mark: 'a', in: 'g' }, { a: [A({ part: r1id, group: 'g1' })], g: 'g2' }), true, 'a mark into another group too');
+  assert.deepEqual(o.members().filter((x) => x.at.at.part === r1id).map((x) => x.group).sort(), ['g1', 'g2'], 'the mark stays where it was');
+  assert.equal(o.perform({ remove: 'a' }, { a: [A({ part: r1id, group: 'g2' })] }), true);
+  /* the kit's own `give` (mark there, then remove the old mark), step by step as the runner does it: every step succeeds */
+  const give = m.readBenchKits({ kits: ['bench-scene'], lookup: m.original, scenes: [m.original('electronics')] }).tools.get('bench-base#give');
+  assert.ok(give !== undefined && give.do.length === 2 && 'mark' in give.do[0] && 'remove' in give.do[1], `bench-base#give: ${JSON.stringify(give?.do)}`);
+  for (const step of give.do) assert.equal(o.perform(step, { a: [A({ part: r1id, group: 'g1' })], [give.do[0].in]: 'g2' }), true, `give: ${JSON.stringify(step)}`);
+  assert.deepEqual(o.members().filter((x) => x.at.at.part === r1id).map((x) => x.group), ['g2'], 'given to another group');
+  assert.equal(o.perform({ mark: 'a', in: 'who' }, { a: [A({ part: r1id, group: 'g2' })], who: 'g2' }), false, 'into its own group: nothing to do (the tool stops, the mark stays)');
   assert.deepEqual(o.members().filter((x) => x.at.at.part === r1id).map((x) => x.group), ['g2']);
   assert.equal(o.perform({ remove: 'a' }, { a: [A({ part: r1id, group: 'g2' })] }), true, 'out of the group');
   assert.equal(o.members().some((x) => x.at.at.part === r1id), false);
   assert.ok(o.program.world.get(r1id) !== undefined, 'the part itself stays');
   assert.equal(o.perform({ mark: 'a', in: 'g', fields: { why: '"baza"' } }, { a: [r1], g: 'g1' }), true, 'a mark with a field');
   assert.deepEqual(o.members().find((x) => x.at.at.part === r1id)?.fields, { why: 'baza' });
-  ok('parts into a group and out, given to another group, group functions in a goal line, a field of a mark');
+  ok('parts into a group and out; a mark stays where it is, the kit\'s give moves it, into its own group nothing; group functions in a goal line, a field of a mark');
 
   /* -- 5. options from the data ------------------------------------------------------------------------------------------- */
   const opts = o.options(r1);
@@ -180,6 +189,11 @@ try {
   assert.deepEqual(found, [r1id, r2.at.part].sort(), 'find by an expression over it');
   assert.ok(o.find('Rb1').some((a) => a.at.part === 's1'), 'find by words');
   assert.equal(o.find('it.kind == "nothing"').length, 0);
+  /* "1" is every place (the contract; KITS found 1 of 2 where the words matched), and a query may read the tool's names */
+  const every = o.find('1').map((a) => a.at.part ?? a.at.link);
+  assert.deepEqual(every, o.program.world.ordered().filter((t) => !t.tray).map((t) => t.id), '"1" finds every place');
+  assert.ok(every.includes(r1id) && every.includes(r2.at.part) && every.length > 10);
+  assert.deepEqual(o.find('it.kind == a.kind && it.R == a.R', { a: [r1] }).map((a) => a.at.part).sort(), found, 'a query reads the tool\'s names (a)');
   assert.equal(o.perform({ write: 'a', text: 'text' }, { a: [r1], text: 'zmierzyć' }), true);
   assert.ok(o.properties(r1).some((p) => p.value === 'zmierzyć'), 'the note stands in the properties');
   assert.equal(o.line(`noteOf("${r1id}")`).run(), 'zmierzyć');
@@ -196,7 +210,7 @@ try {
   assert.equal(o.program.world.get(r2.at.part), undefined);
   assert.equal(o.members().some((x) => x.at.at.part === r2.at.part), false, 'its marks go with it');
   assert.equal(o.perform({ renew: 'a' }, { a: [r1] }), true, 'renewed');
-  ok('properties, find (expression and words), a note, turning, run and pause, back into the box (its marks go), renew');
+  ok('properties, find ("1" every place, an expression over it and the tool\'s names, words), a note, turning, run and pause, back into the box (its marks go), renew');
 
   /* -- 7. stored benches -------------------------------------------------------------------------------------------------- */
   const fresh = make({ start: kept });

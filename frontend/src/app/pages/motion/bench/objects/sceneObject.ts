@@ -29,7 +29,7 @@ import { quantityText, sigText } from '../../scene/numbers';
 import { placeCard } from '../../scene/task';
 import type { Listeners } from '../../scene/tools';
 import type { ActionSpec } from '../../scene/unitModel';
-import type { Address, Ask, BenchGroup, BenchKitSet, BenchMember, BenchObject, BenchView, ObjectViewProps, Step, StepName, ToolSpec } from '../benchTypes';
+import type { Address, Ask, BenchGroup, BenchKitSet, BenchMember, BenchObject, BenchView, DrivenObject, DrivenValue, ObjectViewProps, Step, StepName, ToolSpec } from '../benchTypes';
 
 /** The lasting names of the generic tools of the kits `bench-base` / `bench-scene` a scene's options name (DECISIONS WB-SCENE-2).
  *  A value of a kind is `value.<prop>`, an action of a scene kit its own name. */
@@ -121,6 +121,10 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
   let members: PartMember[] = [];
   const notes = new Map<string, string>();
   let made: Address | null = null;
+  /* 2026-12-23 (PROGRAM, WB-PROGRAM-13) — what a program's playback shows on the parts: their own values, to give back, and the world as
+     the learner left it (the snapshot while it shows: the playback is never the learner's work) */
+  const shownFrom = new Map<string, number>();
+  let ownWorld: WorldShot | null = null;
   const listeners: Listeners = { current: new Set<() => void>() };
   const reveals = new Set<(at: Address) => void>();
   /* who hears of a change: the bench (through `subscribe`, at most every 100 ms while it runs) and the canvas (at once, `onChange`) */
@@ -194,6 +198,12 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
   const evaluate = (source: string, names: Readonly<Record<string, unknown>>, a: Thing | undefined): Val | null => {
     const made2 = compile(source, { lists: true, known: () => true });
     if (isExprError(made2)) return null;
+    const env = envOf(names);
+    if (a !== undefined) env.a = recordOf(a);
+    return made2.run(env);
+  };
+  /** The tool's names for an expression: numbers, choices ("18000" stays a number), the first part of an address list as a record. */
+  const envOf = (names: Readonly<Record<string, unknown>>): Env => {
     const env: Env = Object.create(null) as Env;
     for (const [k, v] of Object.entries(names)) {
       if (typeof v === 'number') env[k] = v;
@@ -206,8 +216,7 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
         if (t !== undefined) env[k] = recordOf(t);
       }
     }
-    if (a !== undefined) env.a = recordOf(a);
-    return made2.run(env);
+    return env;
   };
 
   /** One value of one part: turning, a value of its kind (in its limits, or one of the box's values), a field. */
@@ -241,6 +250,8 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
 
   const perform = (step: Step, names: Readonly<Record<string, readonly Address[] | number | string>>): boolean => {
     if (locked) return false;
+    /* the learner's own step: what a program shows goes first (WB-PROGRAM-13) */
+    unshow();
     const done = performStep(step, names);
     if (done) { program.settle(); notify(); }
     return done;
@@ -555,19 +566,21 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     return nameOf(t);
   };
 
-  /** FIND: an expression over `it` (`it.kind == "resistor" && it.R > 1000`), else words in a part's name, kind or id. */
-  const find = (query: string): readonly Address[] => {
+  /** FIND: `"1"` is every place (the contract, WB-KITS-1: the import check tries the tools on them); an expression over `it` and the
+   *  tool's names (`it.kind == a.kind && it.R > 1000`); else words in a part's name, kind or id. */
+  const find = (query: string, names?: Readonly<Record<string, readonly Address[] | number | string>>): readonly Address[] => {
     const q = query.trim();
     if (q === '') return [];
     const all = world.ordered().filter((t) => !t.tray);
+    const addrOf = (t: Thing): Address => ({ object: id, at: t.ends === null ? { part: t.id } : { link: t.id } });
+    if (q === '1') return all.map(addrOf);
     const made2 = compile(q, { lists: true, known: () => true });
     if (!isExprError(made2) && made2.reads.includes('it')) {
-      return all.filter((t) => { const env = Object.create(null) as Env; env.it = recordOf(t); const v = made2.run(env); return typeof v === 'number' ? v !== 0 && !Number.isNaN(v) : typeof v === 'string' ? v !== '' : false; })
-        .map((t) => ({ object: id, at: t.ends === null ? { part: t.id } : { link: t.id } }));
+      const env = envOf(names ?? {});
+      return all.filter((t) => { env.it = recordOf(t); const v = made2.run(env); return typeof v === 'number' ? v !== 0 && !Number.isNaN(v) : typeof v === 'string' ? v !== '' : false; }).map(addrOf);
     }
     const low = q.toLocaleLowerCase();
-    return all.filter((t) => [nameOf(t), t.kind.spec.label, t.kind.spec.name, t.id, scene.captionOf(t)].some((w) => w.toLocaleLowerCase().includes(low)))
-      .map((t) => ({ object: id, at: t.ends === null ? { part: t.id } : { link: t.id } }));
+    return all.filter((t) => [nameOf(t), t.kind.spec.label, t.kind.spec.name, t.id, scene.captionOf(t)].some((w) => w.toLocaleLowerCase().includes(low))).map(addrOf);
   };
 
   const stock = () => [
@@ -656,7 +669,7 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
   /* -- stored state ---------------------------------------------------------------------------------------------------------- */
 
   const snapshot = (): SceneSnapshot => {
-    const shot = program.worldSnapshot() ?? { things: [] };
+    const shot = ownWorld ?? program.worldSnapshot() ?? { things: [] };
     const here = new Set(world.ordered().map((t) => t.id));
     const kept = members.filter((m) => here.has(m.part));
     return {
@@ -668,6 +681,9 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
   };
 
   const loadState = (state: unknown): void => {
+    /* what is loaded is the learner's own: nothing a program showed is given back over it */
+    shownFrom.clear();
+    ownWorld = null;
     const raw = typeof state === 'object' && state !== null && !Array.isArray(state) && typeof (state as { sign?: unknown }).sign === 'string' && typeof (state as { shot?: unknown }).shot === 'object'
       ? (state as { shot: unknown }).shot : state;
     const shot = readShot(raw) ?? world.initialShot();
@@ -693,6 +709,49 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
   };
 
   if (options.start !== undefined && options.start !== null) loadState(options.start);
+
+  /* -- driven by a program beside it (PROGRAM, WB-PROGRAM-13) -------------------------------------------------------------- */
+
+  const numOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : null);
+  const valueParts = (): DrivenValue[] => world.ordered().filter((t) => t.ends === null && !t.tray).flatMap((t) => {
+    const props = [...t.kind.props.values()].map((p) => p.spec).filter((p) => !p.quiet);
+    return props.map((p) => {
+      const key = `${t.id}.${p.name}`;
+      return { id: key, kind: t.kind.spec.name, label: props.length === 1 ? nameOf(t) : word('object.of', { part: nameOf(t), what: p.label || p.name }), unit: p.unit, min: numOrNull(p.min), max: numOrNull(p.max), step: p.step, value: shownFrom.get(key) ?? toNum(t.env[p.name]) };
+    });
+  });
+  /** The values a program's playback shows on the parts, given back. */
+  function unshow(): void {
+    if (ownWorld === null && shownFrom.size === 0) return;
+    const back = [...shownFrom];
+    shownFrom.clear();
+    ownWorld = null;
+    let any = false;
+    for (const [key, v] of back) {
+      const dot = key.lastIndexOf('.');
+      const t = world.get(key.slice(0, dot));
+      if (t !== undefined && world.setProp(t, key.slice(dot + 1), v, 'rule')) any = true;
+    }
+    if (any) { program.settle(); notify(); }
+  }
+  const drivenApi: DrivenObject = {
+    parts: valueParts,
+    drawing: () => ({ live: drawing.live, shot: ownWorld ?? program.worldSnapshot() ?? { things: [] } }),
+    show: (values) => {
+      if (values === null) { unshow(); return; }
+      if (ownWorld === null) ownWorld = program.worldSnapshot() ?? { things: [] };
+      let any = false;
+      for (const [key, v] of Object.entries(values)) {
+        const dot = key.lastIndexOf('.');
+        const t = dot < 0 ? undefined : world.get(key.slice(0, dot));
+        const prop = key.slice(dot + 1);
+        if (t === undefined || t.ends !== null || !t.kind.props.has(prop) || typeof v !== 'number' || !Number.isFinite(v)) continue;
+        if (!shownFrom.has(key)) shownFrom.set(key, toNum(t.env[prop]));
+        if (world.setProp(t, prop, v, 'rule')) any = true;
+      }
+      if (any) { program.settle(); notify(); }
+    }
+  };
 
   /* -- the view -------------------------------------------------------------------------------------------------------------- */
 
@@ -768,6 +827,8 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     tools,
     line,
     lastMade: () => made,
+    /* a program beside it drives its parts (WB-PROGRAM-13) */
+    driven: () => (locked ? null : drivenApi),
     /* a circuit opens showing everything (WB-FRAME-18); the learner zooms in from there */
     zoomStart: 0,
     /* the header of the bench shows ⏸ while the scene runs, also when a tool started it or a task's run ends by itself */

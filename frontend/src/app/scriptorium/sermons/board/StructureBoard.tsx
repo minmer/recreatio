@@ -1,7 +1,7 @@
 /**
  * THE BOARD OF A STRUCTURE (2026-12-23): each sermon an island around the theme of the whole (`boardScene.ts`
  * `structureScene`), the series picture as faded background; a tap on a sermon opens it (`hrefOf`). „Po kolei" draws (and plays)
- * the line through the sermons in the order of the structure. Upright on a phone. Nothing to draw: one short line.
+ * the line through the sermons in the order of the structure. Square on a phone. Nothing to draw: one short line.
  */
 
 import { useMemo, useState } from 'react';
@@ -17,7 +17,7 @@ import type { WorkModel } from '../../work/workModel';
 import { structureScene, wayOf } from './boardScene';
 import { SceneRefLook } from './sceneRef';
 import { hasStructureBoard, textOfNode } from './structureModel';
-import { LANDSCAPE, PORTRAIT } from './taflaModel';
+import { LANDSCAPE, PHONE } from './taflaModel';
 
 const NARROW = 640;
 
@@ -25,7 +25,7 @@ export function StructureBoard({ model, look, author: _author, hrefOf, openFile 
   const t = useT();
   const [box, width] = useWidth();
   const narrow = width > 0 && width < NARROW;
-  const size = narrow ? PORTRAIT : LANDSCAPE;
+  const size = narrow ? PHONE : LANDSCAPE;
   const revision = look.revision ?? 0;
   const has = hasStructureBoard(model, look);
   // eslint-disable-next-line react-hooks/exhaustive-deps

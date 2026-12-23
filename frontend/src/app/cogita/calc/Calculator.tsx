@@ -194,7 +194,9 @@ function AnswerSlot() {
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); a.submit?.(); } else if (e.key === 'Escape') { e.preventDefault(); calcHub.cursorTo('draft'); } e.stopPropagation(); }} />
         {a.unit !== '' && <span className="calc-unit">{a.unit}</span>}
       </span>
-      {a.submit !== null && !a.locked && <button type="button" className="wk-btn wk-btn-small calc-check" onClick={() => a.submit?.()}>{t('calculator.checkAnswer')}</button>}
+      {a.submit !== null && !a.locked && (
+        <button type="button" className="wk-btn wk-btn-small calc-check" onClick={() => a.submit?.()}>{a.submitLabel !== undefined && a.submitLabel !== '' ? a.submitLabel : t('calculator.checkAnswer')}</button>
+      )}
     </div>
   );
 }

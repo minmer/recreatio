@@ -2,8 +2,9 @@
  * 2026-12-23 — A LABORATORY STANDS LIKE A TOWER (owner: "the ruins of the laboratories should be a similar size like the towers, and
  * they have the same dependencies as the towers, so their place should be calculated by their dependencies, and the height the same
  * thing"; workbench order C.8, ledger L2, L8, L9). Synthetic worlds only (the chemistry fixture with hubs, the generated world):
- *   1. place      no laboratory on a hub's ring or in a hub's clearing; each in the region of its needs (most of them; ties: the most
- *                 advanced one's), NEAR_D from every tower it needs, FAR_D from every other tower and laboratory, inside its region;
+ *   1. place      no laboratory on a hub's ring or in a hub's clearing (its plot kept out as a tower's disc is); each in the region
+ *                 of its needs (the top region holding most of them, ties: the key — where the view moves the focus —; there the
+ *                 deepest region holding most), NEAR_D from every tower it needs, FAR_D from every other tower and laboratory, inside its region;
  *                 as near its needs as towers stand to their prerequisites; the towers' own placement as good as without laboratories
  *   2. height     its field after the towers' (`firstLab`): chain = 1 + the longest of its needs', below = all of theirs — exactly the
  *                 field a tower with the same prerequisites gets (a probe tower in the same world), the same staircase level; its
@@ -51,6 +52,7 @@ import { dueOf, readyNow } from './wmViews';
 import { rgInputOf } from './regions/rgBuild';
 import { islandFresh } from './regions/rgIsland';
 import { islandAnchors, islandExtent, regionLayerOf, topIndexOf, viewScene } from './regions/rgView';
+export { homeRegionOf } from './regions/rgView';
 import { layersOf, routesInput } from './regions/rgLayers';
 import { readMapHints } from './regions/rgHints';
 import { regionProgress, towerLook } from './regions/rgLenses';
@@ -128,22 +130,31 @@ for (const [name, w] of worlds) {
   const spots = labs.map((l) => isl.anchors.get(l.id));
   check(`${name}: every laboratory (${labs.length}) stands on the island at its own place, none at a hub`, labs.length > 0 && spots.every((s) => s !== undefined && s.hub === undefined && s.form === 'building' && s.leaf !== null));
   const slots = [...isl.hubs.values()].flatMap((h) => h.slots.filter((x) => x.kind === 'lab').map((x) => `${h.key}:${x.id}`));
-  const inClear = spots.flatMap((s, i) => [...isl.hubs.values()].filter((h) => dist([s.x, s.y], [h.x, h.y]) < h.clear - 0.5).map((h) => `${labs[i].id}@${h.key}`));
-  check(`${name}: no laboratory on a hub's ring or in a hub's clearing`, slots.length === 0 && inClear.length === 0, `slots ${slots.join(', ')} · clearings ${inClear.join(', ')}`);
+  const inClear = spots.flatMap((s, i) => [...isl.hubs.values()].filter((h) => dist([s.x, s.y], [h.x, h.y]) < h.clear + X.PLACE_R - 0.5).map((h) => `${labs[i].id}@${h.key}`));
+  check(`${name}: no laboratory on a hub's ring or in a hub's clearing (its plot, a tower's radius wider than a tower's disc, kept out as far)`, slots.length === 0 && inClear.length === 0, `slots ${slots.join(', ')} · clearings ${inClear.join(', ')}`);
   /* Its region: the one holding most of its needs (ties: the most advanced need's — the highest field). */
   const F = isl.fields;
   const fieldOf = new Map(F.towers.map((id, i) => [id, i]));
-  const wrongLeaf = [];
+  const wrongLeaf = [], wrongFocus = [];
   for (const l of labs) {
     const need = l.needs.filter((t) => isl.pos.has(t));
     if (need.length === 0) continue;
+    const perTop = new Map();
+    for (const t of need) { const r = isl.map.regionOf.get(t); perTop.set(r, (perTop.get(r) ?? 0) + 1); }
+    const home = [...perTop].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))[0][0];
     const count = new Map();
-    for (const t of need) { const lf = isl.map.towers.get(t).leaf; count.set(lf, (count.get(lf) ?? 0) + 1); }
+    for (const t of need) { if (isl.map.regionOf.get(t) !== home) continue; const lf = isl.map.towers.get(t).leaf; count.set(lf, (count.get(lf) ?? 0) + 1); }
     const most = Math.max(...count.values());
     const cands = [...count].filter(([, c]) => c === most).map(([k]) => k);
-    if (!cands.includes(isl.anchors.get(l.id).leaf)) wrongLeaf.push(`${l.id}:${isl.anchors.get(l.id).leaf}`);
+    const leaf = isl.anchors.get(l.id).leaf;
+    if (!cands.includes(leaf)) wrongLeaf.push(`${l.id}:${leaf}`);
+    /* Opening it moves the focus to the top region it stands in (the view's `homeRegionOf`). */
+    const focus = X.homeRegionOf(isl.map, w.layers, { kind: 'lab', id: l.id });
+    let top = leaf; while (isl.map.nodes.get(top)?.parent != null) top = isl.map.nodes.get(top).parent;
+    if (focus !== top) wrongFocus.push(`${l.id}: focus ${focus}, stands in ${top}`);
   }
-  check(`${name}: each laboratory stands in the region holding most of the towers it needs`, wrongLeaf.length === 0, wrongLeaf.join(', '));
+  check(`${name}: each laboratory stands in the region of the towers it needs (the top region holding most, there the deepest region holding most)`, wrongLeaf.length === 0, wrongLeaf.join(', '));
+  check(`${name}: opening a laboratory moves the focus to the top region it stands in`, wrongFocus.length === 0, wrongFocus.join(', '));
   /* The distances: NEAR_D from a needed tower, FAR_D from every other tower and laboratory — as between towers. */
   const close = [];
   for (const l of labs) {

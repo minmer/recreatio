@@ -26,8 +26,8 @@ export function HubIcon({ rank }: { readonly rank: HubRank }) {
   const core = Math.max(1.6, R * hubInner(s).core);
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      {hubTiers(s).map((k, i) => <path key={i} d={hubOutlinePath(s, 12, 12, R * k)} className="rg-lg-line" style={{ strokeWidth: i === 0 ? 1.4 : 1 }} />)}
-      <circle cx="12" cy="12" r={core} style={{ fill: rgbCss(roleColour('knowledge', 'dark')) }} />
+      {hubTiers(s).map((k, i) => <path key={i} d={hubOutlinePath(s, 12, 12, R * k)} className={i === 0 ? 'rg-lg-line is-tier0' : 'rg-lg-line is-tier'} />)}
+      <circle cx="12" cy="12" r={core} fill={rgbCss(roleColour('knowledge', 'dark'))} />
     </svg>
   );
 }

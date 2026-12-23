@@ -51,6 +51,8 @@ import { SessionSummary } from './SessionSummary';
 import { SelfCheckSummary } from './SelfCheckSummary';
 import { selfCheckWords } from './selfCheckWords';
 import { ReadingList } from './ReadingList';
+import { CalcKeeper } from './calc/calcHost';
+import { benchWho } from './InteractiveAnswer';
 import type { ReadAnswer } from './toReadList';
 
 /* 2026-10-31 — die Statystyki am Ende einer Powtórka: erst geladen, wenn man sie aufklappt. */
@@ -98,10 +100,16 @@ type RunProps = Parameters<typeof RevisionRunIn>[0];
 
 /** 2026-11-05 — der Lauf spricht die Sprache der Baza (ohne Baza: die der Anwendung). */
 export function RevisionRun(props: RunProps) {
-  return <LangScope lang={props.lib === null ? null : baseLang(props.lib)}><RevisionRunIn {...props} /></LangScope>;
+  /* 2026-12-23 (STORY, R10) — the learner's calculator strip stays with the learner in a review run too (as in a story). */
+  const ctx = useContext(CogitaContext);
+  return (
+    <LangScope lang={props.lib === null ? null : baseLang(props.lib)}>
+      <CalcKeeper learner={props.learner} who={benchWho(ctx?.who?.accountId ?? ctx?.seat ?? '')}><RevisionRunIn {...props} /></CalcKeeper>
+    </LangScope>
+  );
 }
 
-function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via, onAnswer, onOpenRevision, lesson = false, rewards = null, onDone, doneNow = false, closing, backToMap, onTopic }: {
+function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via, onAnswer, onOpenRevision, lesson = false, rewards = null, onDone, doneNow = false, closing, backToMap, onTopic, headless = false }: {
   lib: CogitaLibrary | null;
   source: RunSource;
   learner: Learner | null;
@@ -144,6 +152,8 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
   backToMap?: () => void;
   /** 2026-11-05 (Prompt 23, C6) — in der Übersicht je Thema: ein Thema zeigen (fehlt es: zum Eintrag). */
   onTopic?: (id: string) => void;
+  /** 2026-12-23 (STORY, W4) — in a place of the world: the stage's header carries the name (one header for all), no own title. */
+  headless?: boolean;
 }) {
   const ctx = useContext(CogitaContext);
   const t = useT();
@@ -575,7 +585,7 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
     <div className="cg">
       {rewards !== null && learner !== null && <RewardHud learner={learner} rules={rewards} rename={rename} />}
       <div className="cg-run-head">
-        <strong><TexText text={source.title ?? t('cogitaLearnRun.run.revision')} /></strong>
+        {!headless && <strong><TexText text={source.title ?? t('cogitaLearnRun.run.revision')} /></strong>}
         <span className="cg-row">
           {/* 2026-11-01 — eine Lektion: wie viele Karten erledigt sind, von allen, die jetzt dazugehören (`lessonProgress`). */}
           {lessonNow !== null ? (

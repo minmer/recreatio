@@ -57,6 +57,11 @@ export interface UseBenchOptions {
   /** The objects shown first (1–2; default: the first). */
   readonly shown?: readonly string[];
   readonly shelf?: readonly ShelfExtra[];
+  /**
+   * The kits of the bench as its WORLD has them: `benchKitsOfWorld` (worldKits.ts) for a laboratory in a world (the app's originals
+   * only for one made before the workbench). Every tool runs against these — its spec from `tools`, its series through
+   * `ToolContext.kits`; the frame never reads an original itself (WB-FRAME-26). Kept stable by the host (memoized).
+   */
   readonly kits: BenchKitSet;
   readonly tasks?: BenchTasks;
   /** Which bench it is: a stored state is only taken over by the same sign. */
@@ -349,6 +354,11 @@ export function useBench(o: UseBenchOptions): BenchController {
     const offs = o.objects.map((x) => x.subscribe(() => bump()));
     if (loaded.current !== null && seedPrepared()) bump();
     return () => { for (const off of offs) off(); };
+  }, [o.objects]);
+  /* 2026-12-23 (PROGRAM, WB-PROGRAM-13) — each object hears which others lie beside it (a program drives a scene there); `[]`: let go */
+  useEffect(() => {
+    for (const x of o.objects) { try { x.beside?.(o.objects.filter((y) => y !== x)); } catch { /* not this one */ } }
+    return () => { for (const x of o.objects) { try { x.beside?.([]); } catch { /* gone */ } } };
   }, [o.objects]);
   /* shown objects that are gone: out */
   const shownNow = shown.current.filter((id) => objects.has(id));

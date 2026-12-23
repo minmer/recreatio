@@ -14,6 +14,7 @@ import { viewPath } from '../../../routes';
 import { dateWords } from '../../sermon';
 import { patchNode, type WorkModel } from '../../work/workModel';
 import { StructureBoard } from '../board/StructureBoard';
+import { hasStructureBoard } from '../board/structureModel';
 import { homePath, reviewPath, sermonPath, sermonsPath, strandPath, structurePath } from '../modes';
 import { pictureOfPlace } from '../picture';
 import { AccentScope, SeriesPicture } from '../pictures/SeriesPicture';
@@ -247,10 +248,10 @@ function StructurePage({ desk, model }: { desk: SermonDesk; model: WorkModel }) 
         </section>
       )}
 
-      <section className="sh-section sh-board" aria-label={t('sermonHome.structure.board')}>
+      {hasStructureBoard(model, desk.store) && <section className="sh-section sh-board" aria-label={t('sermonHome.structure.board')}>
         <h3 className="sh-sub">{t('sermonHome.structure.board')}</h3>
         <StructureBoard model={model} look={desk.store} author={desk.library.writes} hrefOf={(textId) => sermonPath(id, textId)} openFile={openFile} />
-      </section>
+      </section>}
     </AccentScope>
   );
 }

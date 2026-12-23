@@ -26,9 +26,11 @@
  *   - the real calculator (package CALC): its button in the task line and beside a number the bench asks; its dock covers nothing of
  *     the frame and takes at most half; while it is open the asked number is its answer slot, the ask's row and the toolbox wait, and
  *     the object keeps `objectMinCalc` (a third) of the WHOLE height at 390×844 and 360×740; its result is set by the runner (R1)
+ *   - the kits of a world (`benchKitsOfWorld`, package KITS): a tool of the world's copy of a kit runs, not the app's original
  *   - the check leaves nothing open behind it: it ends by itself, 0 when everything passed, 1 otherwise
  *
  * SHOTS=<dir> writes the pictures (Polish, 390×844, 844×390, 1280×800, 360×740; the calculator open at 390×844 and 360×740). No browser: FAIL, unless NO_BROWSER=1 (SKIP).
+ * VERBOSE=1 prints every check that passed too (with what it measured).
  */
 import { createRequire } from 'node:module';
 import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -45,7 +47,10 @@ if (SHOTS !== null) mkdirSync(SHOTS, { recursive: true });
 
 const fails = [];
 let passed = 0;
-const ok = (cond, label) => { if (cond) passed += 1; else { fails.push(label); console.log('  FAIL', label); } };
+const VERBOSE = process.env.VERBOSE === '1';
+const ok = (cond, label) => {
+  if (cond) { passed += 1; if (VERBOSE) console.log('  ok  ', label); } else { fails.push(label); console.log('  FAIL', label); }
+};
 
 /* -- 1. the page ------------------------------------------------------------------------------------------------------------------- */
 
@@ -660,6 +665,32 @@ try {
     ok(r.first.every((v) => v !== 'right') && r.second.every((v) => v === 'right'), `S6 goal lines judged on the live bench (${r.first} → ${r.second})`);
     ok(r.changed && r.same, 'S6 the state\'s sign follows every change of the bench and stays while nothing changes (a verdict goes grey after a change)');
     ok(r.links.join() === 'seam:text>text' && r.given.join() === '1,1,1', `S6 the links and the answer's bench part: groups, members, links (${r.links}, ${r.given})`);
+  }
+
+  /* ---- the world's kits (package KITS, `benchKitsOfWorld`): the bench runs the tool of the world's copy, not the app's original ---- */
+  await open({ lang: 'en', kit: 'world' }, [390, 844]);
+  {
+    const r = await ev(`
+      const out = {};
+      const mine = B().kits.tools.get('bench-text#same');
+      const orig = window.__original('bench-text').kits.find((p) => p.kind === 'tools').tools.find((t) => t.id === 'same');
+      out.fallback = window.__kits.fallback;
+      out.label = mine ? mine.label : '';
+      out.origLabel = orig ? orig.label.en : '';
+      B().changeGroups((g) => g.add('bench-base#group', 'River')); await h.frame();
+      await h.click('[data-bn-cat="find"]');
+      const entry = h.q('[data-bn-entry$="#same"]');
+      out.entry = entry ? entry.textContent : '';
+      if (entry) await h.click(entry);
+      await h.click(h.word(0));
+      const choice = h.q('[data-bn-choice]'); if (choice) await h.click(choice);
+      out.marked = window.__objects[0].members().length;
+      out.said = B().message ? B().message.text : '';
+      out.undo = B().canUndo;
+      return out;`);
+    ok(r.fallback === false && r.label !== '' && r.label !== r.origLabel, `world kits: the bench reads the kits of its world (benchKitsOfWorld) — "same" is the world's ("${r.label}"; the original: "${r.origLabel}")`);
+    ok(r.entry.includes(r.label), `world kits: the tray offers the world's tool ("${r.entry}")`);
+    ok(r.marked === 1 && r.said === 'Marked as this world does it.' && r.undo, `world kits: running it runs the world's steps (ToolContext.kits): one word marked, where the original marks every "the"; its sentence said ("${r.said}")`);
   }
 
   /* ---- R1: the real calculator for a number the bench asks. While it is open, the asked number is its answer slot (the ask's own
