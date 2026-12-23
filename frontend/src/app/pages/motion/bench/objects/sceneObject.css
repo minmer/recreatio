@@ -5,13 +5,8 @@
  */
 
 .lv.is-object {
-  /* the colours a bench proposes for groups (`v1` … `v6` of `bench-base`), readable on light and dark paper */
-  --so-v1: #3d74d6;
-  --so-v2: #d9822b;
-  --so-v3: #2e9d6a;
-  --so-v4: #c2417a;
-  --so-v5: #7a5bd1;
-  --so-v6: #8a7a1f;
+  /* the colours of groups are the bench's (`v1`–`v8` → `--vz-1`…`--vz-8`, set on `.bn`, WB-FRAME-20): the same group has the same
+     colour on a text and on a circuit; `--so-c` of a ring or a letter is set from them (`cssColor`) */
   position: relative;
   max-width: none;
   height: 100%;

@@ -80,6 +80,8 @@ import type { Listeners } from './scene/tools';
 import type { Address, BenchGroup, HandOnObject, ObjectViewProps, Step } from './bench/benchTypes';
 import './scene/scene.css';
 import './bench/objects/sceneObject.css';
+/* one set of group colours for every object of the bench (`v1`–`v8` → `--vz-*`, set on `.bn`; WB-FRAME-20) */
+import { cssColor } from './bench/ui/bits';
 
 /** Ein kurzer Schlüssel aus einem langen Text (FNV-1a) — für den gespeicherten Bau. */
 const keyOf = (text: string): string => {
@@ -115,7 +117,6 @@ export type SceneObjectMode = ObjectViewProps & { readonly host: SceneObjectHost
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** A group's colour (a token of the bench's defaults, a custom property, or a CSS colour) as a value for `--so-c`. */
-const groupColor = (c: string): string => (c.startsWith('--') ? `var(${c})` : /^v[1-9]$/.test(c) ? `var(--so-${c})` : /^(accent|info|ok|warn|danger|muted)$/.test(c) ? `var(--wk-${c})` : c);
 const handInserts = (h: HandOnObject | null): boolean => h !== null && h.tool.do.some((s) => 'insert' in s);
 const handConnects = (h: HandOnObject | null): boolean => h !== null && (h.tool.do.some((s) => 'connect' in s) || h.takes.includes('port') || (h.tool.with ?? []).includes('port'));
 const handTwo = (h: HandOnObject | null): boolean => h !== null && h.tool.with !== null;
@@ -1458,9 +1459,9 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         groups.forEach((g, i) => {
           const pad = px(4 + i * 3.5);
           const ring = ringAround(b, pad, 'so-ring', overG, px(7));
-          ring.style.setProperty('--so-c', groupColor(g.color));
+          ring.style.setProperty('--so-c', cssColor(g.color));
           const badge = svgEl('g', { class: 'so-badge', 'data-so-badge': `${part}|${g.id}`, role: 'button', 'aria-label': tIn(lang, 'scene.object.of', { part: g.name, what: world.get(part) === undefined ? part : world.title(world.get(part)!) }) }, overG);
-          badge.style.setProperty('--so-c', groupColor(g.color));
+          badge.style.setProperty('--so-c', cssColor(g.color));
           const r = px(10);
           const cx = b.x - pad + r * 0.4 + i * r * 2.2;
           const cy = b.y - pad;

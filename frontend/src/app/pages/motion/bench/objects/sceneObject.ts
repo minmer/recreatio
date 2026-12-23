@@ -767,6 +767,8 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     tools,
     line,
     lastMade: () => made,
+    /* a circuit opens showing everything (WB-FRAME-18); the learner zooms in from there */
+    zoomStart: 0,
     /* the header of the bench shows ⏸ while the scene runs, also when a tool started it or a task's run ends by itself */
     running: () => program.sim !== null && (program.status === 'running' || program.sleeping),
     dispose: () => { listeners.current.clear(); changes.clear(); reveals.clear(); program.ahead = null; }
