@@ -314,7 +314,9 @@ function readNodes(raw: readonly unknown[], depth: number, chain: readonly strin
 const HELP_STEPS = ['place', 'find', 'hint', 'show'] as const;
 const DEFAULT_RANGES: Readonly<Record<string, readonly [number, number]>> = {
   trayMax: [0.15, 0.8], groupsMax: [1, 24], fit: [0.05, 1], slack: [0, 20], closeShare: [0, 1], searchAllFrom: [1, 500], searchFrom: [1, 200],
-  offerHelpAfter: [0, 50], objectMin: [0.2, 0.95], objectMinCalc: [0.15, 0.95], optionsShown: [1, 12]
+  offerHelpAfter: [0, 50], objectMin: [0.2, 0.95], objectMinCalc: [0.15, 0.95], optionsShown: [1, 12],
+  /* SCREEN §7, §9 (2026-12-24): the box at most this share of the height; values on the measurement line */
+  boxMax: [0.2, 0.8], measuresShown: [1, 6]
 };
 
 /** One layer of defaults over the ones before (a value outside its range is refused with a note). */
@@ -326,6 +328,9 @@ export function overDefaults(base: BenchDefaults, raw: unknown, where: string, n
     if (range !== undefined) {
       if (typeof v === 'number' && Number.isFinite(v) && v >= range[0] && v <= range[1]) out[k] = v;
       else note('badDefault', `${where}: ${k}`);
+    } else if (k === 'dropWhenDone') {
+      /* SCREEN §7: a task done puts the tool away (false: the tool stays in the hand) */
+      if (typeof v === 'boolean') out.dropWhenDone = v; else note('badDefault', `${where}: ${k}`);
     } else if (k === 'help') {
       const steps = strings(v).filter((s): s is (typeof HELP_STEPS)[number] => (HELP_STEPS as readonly string[]).includes(s));
       if (steps.length > 0) out.help = steps; else note('badDefault', `${where}: ${k}`);

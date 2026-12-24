@@ -261,9 +261,9 @@
 .bn-line-back { flex: 1 1 auto; }
 .bn .calc-open { min-height: var(--bn-target); min-width: var(--bn-target); justify-content: center; border-radius: var(--wk-radius-pill); }
 .bn .calc-open-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-/* a narrow line: the state is its icon alone (its word stays for screen readers) */
+/* a narrow line: in the calm state Hand the state is its icon alone (its word stays for screen readers); every other state keeps its word */
 @container bn-screen (max-width: 26rem) {
-  .bn-line-mode-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .bn[data-bn-mode='hand'] .bn-line-mode-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 .bn { container: bn-screen / inline-size; }
 

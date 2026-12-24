@@ -124,11 +124,12 @@ function ListView({ model, unfold, onUnfold }: { readonly model: TaskPanelModel;
                   {before.length > 0 && <p className="bn-task-near"><span className="bn-task-near-label">{t('bench.tasks.before')}</span> {before.map((y) => y.title).join(' · ')}</p>}
                   {after.length > 0 && <p className="bn-task-near"><span className="bn-task-near-label">{t('bench.tasks.after')}</span> {after.map((y) => y.title).join(' · ')}</p>}
                   {x.state === 'done' && (x.result ?? '') !== '' && <p className="bn-task-near"><span className="bn-task-near-label">{t('bench.tasks.result')}</span> {x.result}</p>}
-                  {(a.show !== undefined || a.check !== undefined || a.answer !== undefined || a.empty !== undefined) && (
+                  {(a.show !== undefined || a.check !== undefined || a.answer !== undefined || a.empty !== undefined || a.help !== undefined) && (
                     <div className="bn-task-acts">
                       {a.show !== undefined && <button type="button" className="bn-act is-main" onClick={a.show} data-bn-task-show={x.id}><Icon name="eye" />{t('bench.tasks.show')}</button>}
                       {a.answer !== undefined && <button type="button" className="bn-act is-main" onClick={a.answer} data-bn-task-answer={x.id}><Icon name="compose" />{t('bench.tasks.answer')}</button>}
                       {a.check !== undefined && <button type="button" className="bn-act" onClick={a.check} data-bn-task-check={x.id}><Icon name="check" />{t('bench.tasks.check')}</button>}
+                      {a.help !== undefined && <button type="button" className="bn-act" onClick={a.help} data-bn-task-help={x.id}><Icon name="info" />{t('bench.help')}</button>}
                       {a.empty !== undefined && <button type="button" className="bn-act" onClick={a.empty} data-bn-task-empty={x.id}><Icon name="file" />{t('bench.tasks.empty')}</button>}
                     </div>
                   )}

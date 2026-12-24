@@ -4,7 +4,8 @@
  * (`readBenchKits` over the shipped originals) and the real runner (`toolRun.ts`), with two small fake objects (`demoObjects.tsx`).
  *
  *   ?lang=pl|en|de   the language
- *   ?kit=text|scene|program|foreign|from|world    which toolbox (foreign: a kit of another subject; from: categories that come later;
+ *   ?kit=text|scene|program|foreign|from|world|one    which toolbox (foreign: a kit of another subject; from: categories that come later;
+ *                    one: a single usable tool, the circle takes it at once (SCREEN 2026-12-24);
  *                    world: the kits of a world — copies taken of the originals, the world's `bench-text` with a `same` of its own —
  *                    read by `benchKitsOfWorld`, as a laboratory in its world reads them)
  *   ?two=1           a second object shown
@@ -33,7 +34,7 @@ import { runProgram } from '../../../src/app/pages/motion/program/programRun';
 import { deviceBench, readBenchState, useKeptBenchState, useStoredBenchState } from '../../../src/app/cogita/benchStore';
 import { CalcButton, CalcScope } from '../../../src/app/cogita/calc/calcHost';
 import { calcHub } from '../../../src/app/cogita/calc/calcHub';
-import type { TaskLineModel } from '../../../src/app/pages/motion/bench/ui/taskModel';
+import type { TaskPanelModel } from '../../../src/app/pages/motion/bench/ui/taskModel';
 import { Workbench } from '../../../src/app/pages/motion/bench/ui/Workbench';
 import { benchGiven, benchWorld, useBench } from '../../../src/app/pages/motion/bench/useBench';
 import { judge, stateSign } from '../../../src/app/pages/motion/bench/verdict';
@@ -84,8 +85,20 @@ const FROM = {
   kits: [{ kind: 'toolbox', extend: 'bench-text', categories: [{ id: 'note', from: 't3' }] }]
 };
 
+/** SCREEN 2026-12-24 (§7): a bench with ONE usable tool — the tool circle takes it at once, one tap. */
+const ONE = {
+  ref: 'fixture-one', name: L('Fixture', 'Fixture', 'Fixture'), version: '2026-12-24',
+  kits: [
+    { kind: 'tools', tools: [
+      { id: 'dot', label: L('Dot', 'Punkt', 'Kropka'), icon: 'tag', on: ['word'], do: [{ say: L('Dotted.', 'Gepunktet.', 'Zaznaczone kropką.') }], keep: true }
+    ] },
+    { kind: 'toolbox', categories: [{ id: 'dot', label: L('Dot', 'Punkt', 'Kropka'), icon: 'tag', nodes: ['dot'] }] }
+  ]
+};
+
 const lookup = (name: string) => {
   const n = name.replace(/^@+/, '').toLowerCase();
+  if (n === 'fixture-one') return ONE;
   if (n === 'fixture-foreign') return FOREIGN;
   if (n === 'fixture-from') return FROM;
   return original(n);
@@ -119,7 +132,7 @@ const WORLD_DOCS = takeOriginals([{ take: 'bench-text' }], []).take.map((doc, i)
 const KITS = kit === 'world'
   ? benchKitsOfWorld({ docs: WORLD_DOCS, kits: ['bench-text'], lang })
   : readBenchKits({
-    kits: kit === 'foreign' ? ['fixture-foreign'] : kit === 'from' ? ['fixture-from'] : kit === 'scene' ? ['bench-scene'] : kit === 'program' ? ['bench-program', 'program-base'] : ['bench-text'],
+    kits: kit === 'foreign' ? ['fixture-foreign'] : kit === 'one' ? ['fixture-one'] : kit === 'from' ? ['fixture-from'] : kit === 'scene' ? ['bench-scene'] : kit === 'program' ? ['bench-program', 'program-base'] : ['bench-text'],
     lookup, lang
   });
 
@@ -172,27 +185,27 @@ function Page() {
   const fromStore = useStoredBenchState(STORE, useCallback(() => STORE.readState('ws', 'frame', sign, 'text'), [sign]));
   const bench = useBench({
     objects, shown: two ? [objects[0]!.id, objects[1]!.id] : [objects[0]!.id],
-    kits, tasks: { order, current, done }, sign, state: withStore ? fromStore : given,
+    kits, tasks: { order, open: order.filter((x) => !done.includes(x) && (x !== 't3' || done.includes('t2'))), done }, sign, state: withStore ? fromStore : given,
     onState: (s) => { saves += 1; setStored(s); if (withStore) keepState(s); }, memory: '',
     steps: { say: (s) => setSaid((x) => [...x, s]) }
   });
   const words = {
     t1: L('Find the people', 'Finde die Personen', 'Znajdź osoby'), t2: L('Who acts here?', 'Wer handelt hier?', 'Kto tu działa?'), t3: L('Connect cause and effect', 'Verbinde Ursache und Wirkung', 'Połącz przyczynę i skutek')
   };
-  const model: TaskLineModel = {
+  const model: TaskPanelModel = {
     tasks: [
       { id: 't1', title: words.t1[lang], text: words.t1[lang], state: done.includes('t1') ? 'done' : 'open' },
       { id: 't2', title: words.t2[lang], text: L('Mark everyone who does something in the text, each in a group of its own, and give the groups a name.', 'Markiere alle, die im Text etwas tun, jede Person in einer eigenen Gruppe, und gib den Gruppen einen Namen.', 'Zaznacz wszystkich, którzy coś robią w tekście, każdego w osobnej grupie, i nazwij grupy.')[lang], state: done.includes('t2') ? 'done' : 'open', needs: ['t1'],
         goals: [{ id: 'g1', label: L('At least two groups', 'Mindestens zwei Gruppen', 'Co najmniej dwie grupy')[lang], verdict: bench.groups.length >= 2 ? 'right' : null }, { id: 'g2', label: L('Every group has a member', 'Jede Gruppe hat ein Mitglied', 'Każda grupa ma członka')[lang], verdict: null, grey: true }] },
       { id: 't3', title: words.t3[lang], text: words.t3[lang], state: done.includes('t2') ? 'open' : 'locked', why: L('first: Who acts here?', 'zuerst: Wer handelt hier?', 'najpierw: Kto tu działa?')[lang], needs: ['t2'] }
     ],
-    current,
-    works: { ok: Math.min(2, bench.groups.length), all: 3 },
     brief: L('Read the text and find who acts in it.', 'Lies den Text und finde, wer darin handelt.', 'Przeczytaj tekst i znajdź, kto w nim działa.')[lang],
-    help: () => setSaid((x) => [...x, 'help']),
-    check: () => setSaid((x) => [...x, 'check']),
-    open: (id) => setCurrent(id)
+    /* SCREEN 2026-12-24 (§5): one thing to look up in the panel's third view */
+    materials: [{ id: 'notebook', label: L('Notebook', 'Heft', 'Zeszyt')[lang], icon: 'book', render: () => <p data-fx-material="">{L('Nothing written yet.', 'Noch nichts geschrieben.', 'Nic jeszcze nie zapisano.')[lang]}</p> }],
+    leave: () => setSaid((x) => [...x, 'leave'])
   };
+  /* every open task gets Help and Check in its unfolded row (SCREEN §5) */
+  model.tasks.forEach((x) => { if (x.state === 'open') Object.assign(x, { actions: { help: () => setSaid((y) => [...y, 'help']), check: () => setSaid((y) => [...y, 'check:' + x.id]) } }); });
   const w = window as unknown as Record<string, unknown>;
   w.__model = model;
   w.__bench = bench;
@@ -218,7 +231,7 @@ function Page() {
   return (
     <div className="frame-host">
       <CalcScope level="lab" calculator strip="lab:frame-demo">
-        <Workbench bench={bench} tasks={withTasks ? model : null} calc={<CalcButton asks name={task?.title ?? ''} qkey={`frame-demo#${current}`} />} />
+        <Workbench bench={bench} tasks={withTasks ? model : null} calmAction={{ label: 'Help', run: () => setSaid((x) => [...x, 'help']) }} calc={<CalcButton asks name={task?.title ?? ''} qkey={`frame-demo#${current}`} />} />
       </CalcScope>
       <UiHosts />
     </div>

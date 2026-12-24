@@ -328,6 +328,56 @@ try {
     ok('a kit that changed: a part it cannot show and a wire to it are kept and written back, and with the kit again they are back (place, value, group, note); a scene stored empty stays empty');
   }
 
+  /* -- 9. (SCREEN §8, §9, 2026-12-24) the learner's wires as links, around the parts; what it measures and reports ------------------ */
+  {
+    const o9 = make();
+    assert.deepEqual(o9.links(), [], 'the wires the author wrote are no links of the learner');
+    assert.equal(o9.perform({ connect: ['a', 'b'], as: 'k' }, { a: [A({ part: 'b1', port: 'p' })], b: [A({ part: 't1', port: 'b' })], k: 'wire' }), true);
+    const ls = o9.links();
+    assert.equal(ls.length, 1, 'the wire drawn is a link');
+    const lw = o9.program.world.get(ls[0].at.at.link);
+    assert.ok(lw !== undefined && lw.ends !== null, 'with its own address');
+    assert.equal(ls[0].kind, 'wire');
+    assert.deepEqual([ls[0].a.at, ls[0].b.at].map((x) => `${x.part}.${x.port}`).sort(), ['b1.p', 't1.b']);
+    /* its way runs through no part (the boxes the scene routes around; a joint's box holds its own end) */
+    const sc = o9.program.world.scene;
+    const way = sc.route(lw);
+    const inside = (b, [x, y]) => x > b.x + 1 && x < b.x + b.w - 1 && y > b.y + 1 && y < b.y + b.h - 1;
+    const through = ([x1, y1], [x2, y2], b) => Math.max(x1, x2) > b.x + 1 && Math.min(x1, x2) < b.x + b.w - 1 && Math.max(y1, y2) > b.y + 1 && Math.min(y1, y2) < b.y + b.h - 1;
+    const boxes = sc.elements().filter((t) => t.place === null).map((t) => { const [w, h] = sc.sizeOf(t); return { id: t.id, x: t.env.x - w / 2, y: t.env.y - h / 2, w, h }; })
+      .filter((b) => !inside(b, way[0]) && !inside(b, way[way.length - 1]));
+    const hit = boxes.filter((b) => way.some((p, i) => i > 0 && through(way[i - 1], p, b))).map((b) => b.id);
+    assert.deepEqual(hit, [], `the learner's wire runs through no part (${JSON.stringify(way)})`);
+    /* what it measures: the readouts of the drawing, in its words, with units */
+    const ms = o9.measures();
+    assert.deepEqual(ms.map((x) => x.label), q.drawing.controls.filter((c) => c.type === 'readout').map((c) => c.label), 'the readouts are its measurements');
+    assert.ok(ms.every((x) => /\d/.test(x.value) && /s|mA/.test(x.value)), `with their units (${ms.map((x) => x.value).join(', ')})`);
+    assert.equal(typeof o9.MeasureView, 'function', 'the table and the graph as a component');
+    /* what it reports: no danger now; a wire from the battery's plus to its minus is a short circuit — danger, and the listeners hear it */
+    const n0 = o9.notice();
+    assert.ok(n0 === null || n0.danger === false, 'no danger without a short circuit');
+    let heard = 0;
+    const off = o9.subscribe(() => { heard += 1; });
+    const before9 = JSON.parse(JSON.stringify(o9.snapshot()));
+    assert.equal(o9.perform({ connect: ['a', 'b'], as: 'k' }, { a: [A({ part: 'p0', port: 'p' })], b: [A({ part: 'm0', port: 'p' })], k: 'wire' }), true, 'plus and minus joined');
+    const n1 = o9.notice();
+    assert.ok(n1 !== null && n1.danger === true && n1.text.length > 0, `a short circuit is danger (${JSON.stringify(n1)})`);
+    await new Promise((r) => setTimeout(r, 150));
+    assert.ok(heard > 0, 'the listeners heard it');
+    off();
+    o9.load(before9);
+    const n2 = o9.notice();
+    assert.ok(n2 === null || n2.danger === false, 'undone: no danger');
+    assert.equal(o9.rectOf(A({ part: 't1' })), null, 'rectOf without a canvas: nothing');
+    /* what can be connected can be disconnected: the learner's wire offers `remove`, a wire the author locked does not */
+    assert.ok(o9.options(ls[0].at).includes(m.SCENE_TOOL.remove), 'the learner\'s wire can be removed');
+    const lockedWire = o9.program.world.ordered().find((t) => t.ends !== null && t.lock === true);
+    if (lockedWire !== undefined) assert.equal(o9.options(A({ link: lockedWire.id })).includes(m.SCENE_TOOL.remove), false, 'a wire the author locked cannot');
+    assert.equal(o9.perform({ remove: 'a' }, { a: [ls[0].at] }), true, 'removed with the remove step');
+    assert.deepEqual(o9.links(), [], 'and it is no link any more');
+    ok('the learner\'s wire is a link with its own address and goes around the parts; measures() are the readouts with units; a short circuit is a notice of danger');
+  }
+
   console.log(`\napp-scene-object-check: ${passed} groups passed`);
 } finally {
   await rm(workspace, { recursive: true, force: true });

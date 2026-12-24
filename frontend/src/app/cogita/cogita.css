@@ -1485,6 +1485,15 @@ span.cg-wy-twist { cursor: auto; min-height: 0; margin: 0; }
   border-color: color-mix(in oklab, var(--wk-accent) 45%, var(--wk-surface));
   color: color-mix(in oklab, var(--wk-on-accent) 45%, var(--wk-surface));
 }
+/* 2026-12-24 (SCREEN-ORDER §10.7, owner: "on a phone the sticky 'Next question' covers answers, the input and the calculator button") —
+   on the bench the question lies in a panel that scrolls by itself (`.wsb-rise-body`, the frame `.bn`): there a button stuck to the
+   panel's bottom (and lifted by the calculator's height, which belongs to the page) lay over the answers. In such a panel the buttons
+   stand where they belong, after the answer, and everything scrolls clear. */
+:is(.wsb-rise-body, .bn) .cg-answer > .cg-answer-actions,
+:is(.wsb-rise-body, .bn) .cg-answer .cg-next,
+:is(.wsb-rise-body, .bn) .cg-answer > .cg-check,
+html[data-calc-open] :is(.wsb-rise-body, .bn) .cg-answer > .cg-answer-actions,
+html[data-calc-open] :is(.wsb-rise-body, .bn) .cg-answer .cg-next { position: static; bottom: auto; box-shadow: none; }
 
 /*
  * 2026-11-20 (Eigentümer) — RÜCKMELDUNG für die KI (FeedbackButton.tsx): ein kleines Zeichen; an einer Karte links neben der

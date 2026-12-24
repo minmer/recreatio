@@ -41,6 +41,7 @@ import type { HelpStep } from './benchSheet';
 import { taskQuestions } from './benchSheet';
 import { RiseFrame } from './RiseFrame';
 import { numbersIn } from './sheetCheck';
+import { TaskContentTexts } from './TaskTexts';
 
 export type Rise =
   | { readonly kind: 'intro' }
@@ -90,10 +91,14 @@ function QuestionsRise({ ctx, task, onAnswer, onClose }: { readonly ctx: RunCtx;
       {now === null || now.card == null
         ? <p className="ws-finished" role="status" data-wsb-questions-done="">{t('cogitaWorksheet.bench.questionsDone')}</p>
         : (
+          <>
+          {/* SCREEN-ORDER §10.5 — what the task's content explains stands with its question */}
+          <TaskContentTexts ctx={ctx} task={task} />
           <ContextQuestion key={`${now.key}:${round}`} lib={lib} learner={ctx.learner} card={now.card as Card} via={via} record={ctx.mode === 'learn'}
             nextLabel={t('cogitaWorksheet.bench.nextQuestion')}
             onAnswered={(a) => { if (held !== now.key) { onAnswer(now, a); setHeld(now.key); } }}
             onDone={() => { setHeld(null); setRound((x) => x + 1); }} />
+          </>
         )}
     </RiseFrame>
   );

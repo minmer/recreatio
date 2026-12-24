@@ -29,6 +29,9 @@
     "objectMin": 0.5,
     "objectMinCalc": 0.3333,
     "optionsShown": 4,
+    "boxMax": 0.45,
+    "measuresShown": 3,
+    "dropWhenDone": true,
     "colors": [
       "v1",
       "v2",

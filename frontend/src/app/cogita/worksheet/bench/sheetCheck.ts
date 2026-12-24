@@ -16,7 +16,7 @@ import type { Card } from '../../cardBasics';
 import { withSceneKits, type InteractiveSpec, type SceneKits } from '../../interactive';
 import { readSceneTask, type SceneTaskSpec } from '../../sceneTask';
 import type { GoalLine, Verdict } from '../../../pages/motion/bench/benchTypes';
-import { isLive, readGoalLines } from '../../../pages/motion/scene/goal';
+import { readGoalLines } from '../../../pages/motion/scene/goal';
 import { shownLines, type Judgement, type ReadTarget } from '../../../pages/motion/bench/verdict';
 import type { TaskLineGoal } from '../../../pages/motion/bench/ui/taskModel';
 import type { Workspace, WsTask } from '../../workspace/workspace';
@@ -162,7 +162,9 @@ export function taskFinished(p: WsTaskPlan, parts: readonly SheetPart[], state: 
  */
 export function doneWithoutCheck(p: WsTaskPlan, parts: readonly SheetPart[]): boolean {
   if (p.task === null || p.task.write === true || parts.length === 0 || taskQuestions(p).asked.length > 0) return false;
-  return parts.every((x) => !x.code && x.lines.length > 0 && x.lines.every(isLive));
+  /* 2026-12-24 (SCREEN-ORDER §6) — every task the bench can judge in full is done the moment it all holds, not only the measured ones:
+   *  marks and links in a text, a calculation too. What waits for the learner: a question in the panel, a text to write, code. */
+  return parts.every((x) => !x.code && x.lines.length > 0);
 }
 
 /**

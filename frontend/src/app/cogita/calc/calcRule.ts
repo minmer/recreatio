@@ -183,3 +183,33 @@ export const ownCalcOf = (card: object): unknown => (card as { readonly calculat
 
 /** The keys in the order of the keypad (the key set says which, the calculator says where). */
 export const keysInOrder = (keys: ReadonlySet<CalcKey>): CalcKey[] => CALC_KEYS.filter((k) => keys.has(k));
+
+/**
+ * 2026-12-24 (SCREEN-ORDER §6) — ONE CALCULATOR FOR SEVERAL TASKS AT ONCE: all open tasks of a bench count at the same time, so its
+ * calculator offers the UNION of their keys and constants. Nothing written on any: `undefined` (the rule decides). Every one `false`:
+ * `false`. A `true` among them keeps the rule's keys and adds the others' (`also`).
+ */
+export function unionCalcSettings(raws: readonly unknown[], lookup?: KeySetLookup): CalcSetting | undefined {
+  const settings = raws.map(readCalcSetting).filter((s): s is CalcSetting => s !== undefined);
+  if (settings.length === 0) return undefined;
+  if (settings.length === 1) return settings[0];
+  const on = settings.filter((s) => s !== false);
+  if (on.length === 0) return false;
+  const keys = new Set<string>();
+  const constants: CalcConstant[] = [];
+  let base: string | undefined;
+  let ruled = false;
+  for (const s of on) {
+    if (s === true) { ruled = true; continue; }
+    const name = typeof s === 'string' ? s : s.keys;
+    const set = name === undefined ? null : keySetNamed(name, lookup);
+    if (name !== undefined && base === undefined && set !== null) base = name;
+    for (const k of set?.keys ?? []) keys.add(k);
+    if (typeof s === 'object') {
+      for (const k of s.also ?? []) keys.add(k);
+      for (const c of s.constants ?? []) if (!constants.some((x) => x.name === c.name)) constants.push(c);
+    }
+    for (const c of set?.constants ?? []) if (!constants.some((x) => x.name === c.name)) constants.push(c);
+  }
+  return { ...(ruled || base === undefined ? {} : { keys: base }), also: [...keys], ...(constants.length === 0 ? {} : { constants: constants.slice(0, 12) }) };
+}

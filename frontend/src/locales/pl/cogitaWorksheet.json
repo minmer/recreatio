@@ -194,7 +194,11 @@
       "questions": "pytania",
       "write": "pisanie",
       "mixed": "mieszane"
-    }
+    },
+    "questionReady": "Praca się zgadza. Teraz pytanie.",
+    "notYetOf": "Jeszcze nie: {name}",
+    "holdsSoFar": "To, co sprawdzone, na razie się zgadza.",
+    "offerHelp": "Utknąłeś? Pomoc pokaże miejsce."
   },
   "labQuestion": {
     "question": "Pytanie",

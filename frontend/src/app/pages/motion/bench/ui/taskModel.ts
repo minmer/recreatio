@@ -28,6 +28,8 @@ export interface TaskActions {
   readonly answer?: () => void;
   /** A task of its own (`fresh`, `alone`): a bench of its own, the shared one stays untouched. */
   readonly empty?: () => void;
+  /** Help for this task (in the box). */
+  readonly help?: () => void;
 }
 
 export interface PanelTask {

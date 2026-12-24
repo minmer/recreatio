@@ -57,7 +57,9 @@
  * wire is drawn thicker, on a light halo, so that it stands out also where several start at one point; the work of tasks that are done
  * is pale (its wires, the rings and letters of its groups).
  */
-.lv.is-object .sc-link-hit { stroke-width: var(--so-link-hit, 26px); }
+.lv.is-object .sc-link-hit,
+.lv.is-object .lv-thing.is-link.is-selected .sc-link-hit { stroke-width: var(--so-link-hit, 26px); }
+.lv.is-object .lv-thing.is-link.is-selected .sc-link-hit { stroke: transparent; }
 .lv.is-object .lv-thing.is-link.is-picked .sc-link { stroke: var(--wk-accent); }
 .so-link-halo, .so-link-picked { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .so-link-halo { stroke: var(--wk-surface); stroke-width: 11px; opacity: 0.9; }
@@ -73,6 +75,7 @@
 .so-measures-table { width: 100%; border-collapse: collapse; font-size: var(--wk-text-sm); font-variant-numeric: tabular-nums; }
 .so-measures-table th, .so-measures-table td { padding: var(--wk-space-1) var(--wk-space-2); border-bottom: 1px solid var(--wk-line); text-align: start; }
 .so-measures-table thead th { color: var(--wk-muted); font-weight: 600; }
+.so-measures-table thead th:last-child { text-align: end; }
 .so-measures-table tbody th { font-weight: 400; }
 .so-measures-table td { text-align: end; font-weight: 700; white-space: nowrap; }
 .so-measures-none, .so-measures-hint { margin: 0; color: var(--wk-muted); font-size: var(--wk-text-sm); }

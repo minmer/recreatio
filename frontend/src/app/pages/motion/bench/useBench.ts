@@ -28,14 +28,13 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 
 import { useT } from '../../../core/i18n';
 import { ask } from '../../../ui/dialogs';
-import type { KitFunction, Val } from '../expr';
 import { BENCH_LIMITS } from './benchLimits';
 import type {
   Address, Ask, BenchGroup, BenchGroupsApi, BenchKitSet, BenchMember, BenchObject, BenchStateV2, BenchSteps, BenchView, Step, ToolContext, ToolOutcome, ToolSpec
 } from './benchTypes';
 import { EMPTY_HAND, escapeLevel, handMemory, handReducer, readHandMemory, sameHeld, withMemory, type HandAction, type HandState, type Held, type Pending } from './hand';
 import { askViews, runTool, toolUsable, toolValue, type AskView } from './toolRun';
-import type { BenchLink, VerdictWorld } from './verdict';
+import { mergeEnvs, type BenchLink, type ObjectEnv, type VerdictWorld } from './verdict';
 import { boxEntries, eachTool, EACH_NAME, furthestOf, takesOf, type EachKind, type TrayEntry } from './ui/trayModel';
 
 /** Runs a tool (package KITS, `toolRun.ts`): the condition, then the steps. */
@@ -76,6 +75,18 @@ export interface BenchTasks {
  *   tasks   the task panel covers the bench
  */
 export type BenchMode = 'hand' | 'box' | 'tool' | 'pick' | 'tasks';
+
+/**
+ * 2026-12-24 (SCREEN §8) — the tool an object's option names: its full name, or a bare name (`remove`) as an old text kit gives it
+ * (`TEXT_OPTIONS_DEFAULT`), found as the last loaded tool of that id — as the kits read their own options (`toolByName`). Before, a
+ * bare name found no tool: a mark of an old text kit offered nothing, and Delete removed nothing.
+ */
+export function optionName(tools: ReadonlyMap<string, unknown>, name: string): string {
+  if (tools.has(name) || name.includes('#')) return name;
+  let hit = name;
+  for (const k of tools.keys()) if (k.slice(k.indexOf('#') + 1) === name) hit = k;
+  return hit;
+}
 
 export function modeOf(s: { readonly panel: BenchPanel | null; readonly selection: readonly Address[]; readonly held: Held | null; readonly pending: Pending | null }): BenchMode {
   const k = s.panel?.kind ?? null;
@@ -347,29 +358,25 @@ const readAll = <T>(objects: Iterable<BenchObject>, read: (x: BenchObject) => re
 
 /** The bench part of an answer (`readBenchGiven` of `sceneTask.ts`): the registry, every object's members, the links. The host adds
  *  the calculator's strip (`strip`). */
-export function benchGiven(bench: Pick<BenchController, 'objects' | 'groups'>): { readonly groups: readonly BenchGroup[]; readonly members: readonly BenchMember[]; readonly links: readonly BenchLink[] } {
+export function benchGiven(bench: Pick<BenchController, 'objects' | 'groups'>, keep?: (group: string) => boolean): { readonly groups: readonly BenchGroup[]; readonly members: readonly BenchMember[]; readonly links: readonly BenchLink[] } {
   const all = [...bench.objects.values()];
-  return { groups: bench.groups, members: readAll(all, (x) => x.members()), links: readAll(all, (x) => x.links?.() ?? []) };
+  const members = readAll(all, (x) => x.members());
+  return keep === undefined ? { groups: bench.groups, members, links: readAll(all, (x) => x.links?.() ?? []) }
+    : { groups: bench.groups.filter((g) => keep(g.id)), members: members.filter((m) => keep(m.group)), links: readAll(all, (x) => x.links?.() ?? []) };
 }
 
 /**
  * THE BENCH AS A VERDICT READS IT (`verdict.ts` `VerdictWorld`): the registry, every object's members and links, the names and functions
- * of all objects merged (the first object's name wins), and the objects' snapshots as what else belongs to the state (its sign). The
+ * of all objects merged (`mergeEnvs`), and the objects' snapshots as what else belongs to the state (its sign). The
  * host adds what belongs to the task: `calc`/`recalc` (the calculator's strip), `measured` (`measuredBy`, made when the task's lines
  * were set) and `ownRuns` (objects that judge their own run, after `setGoals(ownGoalsOf(lines))` and `settled()`).
  */
-export function benchWorld(bench: Pick<BenchController, 'objects' | 'groups'>): Pick<VerdictWorld, 'groups' | 'members' | 'links' | 'names' | 'functions' | 'extra'> {
+export function benchWorld(bench: Pick<BenchController, 'objects' | 'groups'>, keep?: (group: string) => boolean): Pick<VerdictWorld, 'groups' | 'members' | 'links' | 'names' | 'functions' | 'extra'> {
   const all = [...bench.objects.values()];
-  const given = benchGiven(bench);
-  const names: Record<string, Val> = {};
-  const functions = new Map<string, KitFunction>();
-  for (const x of all) {
-    let env: ReturnType<BenchObject['env']> | null = null;
-    try { env = x.env({ groups: bench.groups, members: given.members }); } catch { env = null; }
-    if (env === null) continue;
-    for (const [k, v] of Object.entries(env.names)) if (!(k in names)) names[k] = v as Val;
-    for (const [k, fn] of env.functions) if (!functions.has(k)) functions.set(k, fn as KitFunction);
-  }
+  const given = benchGiven(bench, keep);
+  /* 2026-12-24 (SCREEN-ORDER §10.3) — every object's names and functions, merged (`mergeEnvs`): a function two objects give asks both.
+   *  `keep` (SCREEN §6): only these groups are seen — the groups another task's targets use are not this task's */
+  const { names, functions } = mergeEnvs(all.map((x): ObjectEnv | null => { try { return x.env({ groups: given.groups, members: given.members }); } catch { return null; } }));
   const extra = JSON.stringify(all.map((x) => { try { return [x.id, x.snapshot() ?? null]; } catch { return [x.id, null]; } }));
   return { ...given, names, functions, extra };
 }
@@ -1142,7 +1149,7 @@ export function useBench(o: UseBenchOptions): BenchController {
     const sel = selection.current;
     if (sel.length === 0) return false;
     const lists = sel.map((a) => { try { return objectsRef.current.get(a.object)?.options(a) ?? []; } catch { return []; } });
-    const common = (lists[0] ?? []).filter((n) => lists.every((l) => l.includes(n)));
+    const common = (lists[0] ?? []).filter((n) => lists.every((l) => l.includes(n))).map((n) => optionName(kitsRef.current.tools, n));
     const name = common.find((n) => kitsRef.current.tools.get(n)?.do.some((s) => 'remove' in s) === true);
     if (name === undefined) return false;
     runOption(name);
@@ -1286,7 +1293,7 @@ export function useBench(o: UseBenchOptions): BenchController {
     let words = '';
     try { values = x.properties(first); words = x.words(first); } catch { /* gone */ }
     const lists = sel.map((a) => { try { return objectsRef.current.get(a.object)?.options(a) ?? []; } catch { return []; } });
-    const common = (lists[0] ?? []).filter((n) => lists.every((l) => l.includes(n)));
+    const common = (lists[0] ?? []).filter((n) => lists.every((l) => l.includes(n))).map((n) => optionName(kitsRef.current.tools, n));
     const ctx = ctxFor(sel, [], {});
     const options = common.flatMap((name) => {
       const tool = kitsRef.current.tools.get(name);

@@ -252,6 +252,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   const objectRef = useRef(object);
   objectRef.current = object;
   const objView = useRef<Box | null>(null);
+  /* 2026-12-24 (SCREEN §3) — "everything" as it was last fitted around the corners: a view that showed it shows the new one */
+  const objHome = useRef<Box | null>(null);
   /* a part of the object held by the learner's finger: until it is let go the frame is not built anew (it would drop the gesture) */
   const objHeld = useRef(false);
   const heldVersion = useRef(0);
@@ -545,6 +547,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       const was = view;
       const home = sameBox(was, all);
       all = next;
+      objHome.current = all;
       setView(home ? all : clampView(was));
     };
     const zoomTo = (id: string) => {
@@ -650,8 +653,11 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     const acting = () => benchRef.current?.acting();
 
     /* the first view: where the last slide with this scene looked (a flow's show steps), then on to this step */
+    /* (a new build of the same scene keeps the learner's view; one that showed everything shows everything as fitted now) */
+    const remembered = objMode ? objView.current : null;
+    const homeWas = objMode ? objHome.current : null;
     if (objMode) refit();
-    if (objMode && objView.current !== null) setView(clampView(objView.current));
+    if (objMode && remembered !== null && !(homeWas !== null && sameBox(remembered, homeWas))) setView(clampView(remembered));
     else if (camKey !== '') {
       const was = lastCamera(camKey);
       if (was !== null && !sameBox(was, all)) setView(was);
@@ -1622,7 +1628,16 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         : part !== '' && typeof at.field === 'string' ? `[data-field="${CSS.escape(`${part}.${at.field}`)}"]`
         : part !== '' ? `[data-thing="${CSS.escape(part)}"]` : '';
       let r: DOMRect | null = null;
-      if (sel !== '') { const el = root.querySelector(sel); if (el !== null) r = el.getBoundingClientRect(); }
+      /* a terminal: its point (drawn only while a connecting tool is in the hand), a finger's width around it */
+      if (part !== '' && typeof at.port === 'string' && scene !== null && built.worldPlace !== null) {
+        const p = scene.port(`${part}.${at.port}`);
+        if (p === null) return null;
+        const [ux, uy] = built.worldPlace.at(env, p.x, p.y);
+        const m = mapping(view);
+        r = new DOMRect(m.r.left + m.ox + (ux - view.x) * m.s - 12, m.r.top + m.oy + (uy - view.y) * m.s - 12, 24, 24);
+      }
+      /* a terminal is drawn twice (its dot and its larger hit circle): the dot, the smallest */
+      if (r === null && sel !== '') for (const el of root.querySelectorAll(sel)) { const one = el.getBoundingClientRect(); if ((one.width > 0 || one.height > 0) && (r === null || one.width * one.height < r.width * r.height)) r = one; if (typeof at.port !== 'string') break; }
       /* a part without its own element (it lies in a place): the box the scene gives it, on the screen */
       if ((r === null || (r.width === 0 && r.height === 0)) && part !== '') {
         const b = boxOf(part);

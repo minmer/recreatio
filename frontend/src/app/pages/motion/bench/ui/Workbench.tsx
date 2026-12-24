@@ -23,7 +23,7 @@ import { useT } from '../../../../core/i18n';
 import { Icon, type IconName } from '../../../../ui/icons';
 import { holdBare } from '../../../../ui/stage/stageStore';
 import type { Address, BenchCorners, BenchObject, HandOnObject, MeasureValue } from '../benchTypes';
-import type { BenchController, BenchMode } from '../useBench';
+import type { BenchController, BenchMode, MessageAction } from '../useBench';
 import { AskRow, askFieldKey, asksNumber, TextBody } from './AskRow';
 import { iconOf, KitIcon, Swatch, useSize } from './bits';
 import { GroupEdit } from './GroupEdit';
@@ -59,8 +59,8 @@ export interface WorkbenchProps {
   /** The words for a screen reader: what this bench is. */
   readonly label?: string;
   readonly rise?: BenchRise | null;
-  /** Help, the action of the message line while nothing else is offered (the one who built the bench chooses the task). */
-  readonly onHelp?: (() => void) | null;
+  /** The action of the message line while nothing else is offered: Help (a worksheet), Check (a lab question). */
+  readonly calmAction?: MessageAction | null;
   /** A calm sentence for the message line in the state Hand (else the frame's own). */
   readonly calm?: string | null;
   /** Ask the stage for no header row while this bench is shown (a laboratory in a world: its task panel has the way out). */
@@ -91,7 +91,7 @@ const isTyping = (el: Element | null): boolean => el instanceof HTMLElement && (
 
 const MODE_ICON: Readonly<Record<BenchMode, IconName>> = { hand: 'hand', box: 'tools', tool: 'tools', pick: 'check', tasks: 'list' };
 
-export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPanel, label, rise = null, onHelp = null, calm = null, bare = false }: WorkbenchProps) {
+export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPanel, label, rise = null, calmAction = null, calm = null, bare = false }: WorkbenchProps) {
   const t = useT();
   const [rootRef, size, root] = useSize<HTMLDivElement>();
   const layout = size.width === 0 ? 'phone' : layoutOf(size.width, size.height);
@@ -285,8 +285,16 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPan
 
   /* -- the message line: danger from an object > what the tool needs now > what was just done > the calm sentence of the state -- */
   let danger: string | null = null;
-  for (const x of shownObjects) { try { const n = x.notice?.() ?? null; if (n !== null && n.danger && danger === null) danger = n.text; } catch { /* none */ } }
-  const needs = bench.waitingSecond ? t('bench.say.second') : asking?.ask.place === true ? t('bench.say.place') : null;
+  let notice: string | null = null;
+  for (const x of shownObjects) {
+    try {
+      const n = x.notice?.() ?? null;
+      if (n !== null && n.danger && danger === null) danger = n.text;
+      else if (n !== null && !n.danger && notice === null && n.text !== '') notice = n.text;
+    } catch { /* none */ }
+  }
+  /* what the tool (or the object, for the tool) needs now */
+  const needs = notice ?? (bench.waitingSecond ? t('bench.say.second') : asking?.ask.place === true ? t('bench.say.place') : null);
   const heldName = bench.held?.label ?? '';
   const calmLine = mode === 'hand' ? (calm ?? t('bench.line.hand'))
     : mode === 'box' ? (riseShown ? '' : t('bench.line.box'))
@@ -295,10 +303,11 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPan
   const text = danger !== null ? t('bench.line.danger', { text: danger }) : needs ?? fresh?.text ?? calmLine;
   const tone = danger !== null ? 'danger' : fresh?.tone ?? '';
   const wayWord = mode === 'tool' ? t('bench.way.putAway') : t('bench.way.close');
-  const action: { label: string; run: () => void; way: boolean } | null = fresh?.action !== undefined && danger === null
-    ? { label: fresh.action.label, run: fresh.action.run, way: false }
-    : mode === 'box' || mode === 'pick' || mode === 'tool' ? { label: wayWord, run: bench.wayOut, way: true }
-      : mode === 'hand' && onHelp !== null ? { label: t('bench.help'), run: onHelp, way: false } : null;
+  /* the way out stands in the same place in every state but Hand: a message's action (Tasks, Redo) is offered only in Hand */
+  const action: { label: string; run: () => void; way: boolean } | null = mode === 'box' || mode === 'pick' || mode === 'tool'
+    ? { label: wayWord, run: bench.wayOut, way: true }
+    : fresh?.action !== undefined && danger === null && mode === 'hand' ? { label: fresh.action.label, run: fresh.action.run, way: false }
+      : mode === 'hand' && calmAction !== null ? { label: calmAction.label, run: calmAction.run, way: false } : null;
 
   /* -- the corners each object is told: one object all four; two share them by where they lie -- */
   const beside = size.width > size.height;

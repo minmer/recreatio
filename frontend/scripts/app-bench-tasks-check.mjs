@@ -22,8 +22,8 @@
  *  12. `use` (a method of the world) written out; stored as written; the new keys of a worksheet and a task read back the same
  *  13. W10 the one object a question opens as (scene, text, code; a plain card none); a code question whose Python cannot start is said,
  *      never counted; W3 the stage a laboratory reaches from its tasks (weights)
- *  14. WB-0-20 done without Check (stories 2.2 and C.6): which tasks finish by themselves (every line measured; no panel question, no
- *      text to write, no code, no judgement) and when (every line right now, a bonus too)
+ *  14. WB-0-20 done without Check (stories 2.2 and C.6), SCREEN §6: which tasks finish by themselves (every line judged — measured or a
+ *      text judged; no panel question, no text to write, no code) and when (every line right now, a bonus too)
  *
  *   The §12 rows about kits (a changed kit, take, a newer original, `limit`) are KITS' (`app-bench-kits-check.mjs`); the rows about the
  *   stages of a ruin are RUIN's (`app-wm-lab-stage-check.mjs`). Both are named at the end, and must exist.
@@ -425,11 +425,13 @@ try {
     const own = M.ownPart(T.ws, counted.task, sceneKits);
     check('14 WB-0-20 by itself: a circuit that is measured (the LED lights), an own goal that is measured',
       [ledParts.length > 0 && ledParts.every((x) => x.lines.length > 0), M.doneWithoutCheck(led, ledParts), M.doneWithoutCheck(counted, [own])], [true, true, true]);
-    check('14 WB-0-20 never by itself: a text judged (segments, found), questions in the panel (a gate, a number), a text to write, code, nothing to fulfil',
+    /* SCREEN §6 (2026-12-24): a task the bench can judge fully is done without Check — a text judged (segments, found) too; only questions,
+       writing and code wait for the learner (before: a text judged waited as well, both now true) */
+    check('14 SCREEN §6 by itself also: a text judged (segments, found); never: questions in the panel (a gate, a number), a text to write, code, nothing to fulfil',
       [M.doneWithoutCheck(mark, M.taskParts(T.ws, mark, sceneKits, dataOf)), M.doneWithoutCheck(taskOf(T, 't-alone'), [M.ownPart(T.ws, taskOf(T, 't-alone').task, sceneKits)]),
         M.doneWithoutCheck(gate, M.taskParts(T.ws, gate, sceneKits, dataOf)), M.doneWithoutCheck(ohm, M.taskParts(C.ws, ohm, sk, dataOf)),
         M.doneWithoutCheck({ ...counted, task: { ...counted.task, write: true } }, [own]), M.doneWithoutCheck(counted, [{ ...own, code: true }]), M.doneWithoutCheck(counted, [])],
-      [false, false, false, false, false, false, false]);
+      [true, true, false, false, false, false, false]);
     const world = (x) => ({ groups: [], members: [], names: { x }, functions: new Map() });
     const now = (part, x) => new Map([[part.id, M.judge({ lines: part.lines, targets: part.targets, world: world(x) })]]);
     check('14 WB-0-20 when: every line right now; not while one is wrong, not without a judgement of the part, not with no parts',

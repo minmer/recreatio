@@ -1,0 +1,5 @@
+/* The page of scripts/app-screen-check.mjs: the worksheet's bench fills the window, as in a place of the stage. */
+html, body, #root { height: 100%; margin: 0; }
+.sheet-host { position: fixed; inset: 0; display: flex; }
+.sheet-host > * { flex: 1 1 auto; min-width: 0; min-height: 0; }
+.sheet-host .wsb { min-height: 0; }

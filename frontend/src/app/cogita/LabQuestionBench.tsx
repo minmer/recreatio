@@ -43,8 +43,8 @@ import { codeGivenOf, givenOf, makeObject } from './worksheet/bench/sheetObjects
 import type { Address, BenchStateV2, GoalLine } from '../pages/motion/bench/benchTypes';
 import { benchGiven, benchWorld, useBench, type BenchController } from '../pages/motion/bench/useBench';
 import { Workbench } from '../pages/motion/bench/ui/Workbench';
-import type { TaskLineModel } from '../pages/motion/bench/ui/taskModel';
-import { check, isLineMaker, judge, measuredBy, NO_CHECK, stateSign, wordPlaces, type CheckMessage, type Judgement, type VerdictWorld } from '../pages/motion/bench/verdict';
+import type { TaskPanelModel } from '../pages/motion/bench/ui/taskModel';
+import { check, judge, measuredBy, NO_CHECK, stateSign, wordPlaces, type CheckMessage, type Judgement, type VerdictWorld } from '../pages/motion/bench/verdict';
 import { benchKitsOfWorld } from '../pages/motion/bench/worldKits';
 import './worksheet/bench/worksheetBench.css';
 
@@ -120,7 +120,7 @@ function QuestionPlace(p: LabQuestionProps & { readonly spec: SheetObject }) {
   );
 }
 
-type Rise = 'ask' | 'help' | 'said';
+type Rise = 'help' | 'said';
 
 /** The calculator's strip of this page (`null`: nothing written). */
 function stripNow(): CalcStrip | null {
@@ -174,7 +174,7 @@ function QuestionBench({ card, spec, disabled, reveal, onSubmit, onNext, nextLab
   const done = submitted || reveal !== undefined;
   const bench = useBench({
     objects, kits, sign, state: stored, onState,
-    tasks: { order: [TASK], current: TASK, done: done ? [TASK] : [] },
+    tasks: { order: [TASK], open: done ? [] : [TASK], done: done ? [TASK] : [] },
     steps: { check: () => doCheckRef.current(), calculate: () => calcHub.open() },
     memory: benchMemory(learner, card.key)
   });
@@ -182,7 +182,7 @@ function QuestionBench({ card, spec, disabled, reveal, onSubmit, onNext, nextLab
   benchRef.current = bench;
 
   /* -- the lines tick while one works (what the scene measures at once, the rest over the bench) -- */
-  const measured = useMemo(() => measuredBy(objects.flatMap((o) => (isLineMaker(o) ? [o] : [])), lines), [objects, lines]);
+  const measured = useMemo(() => measuredBy(objects, lines), [objects, lines]);
   const worldOf = useCallback((b: BenchController): VerdictWorld => {
     const strip = stripNow();
     return { ...benchWorld(b), calc: strip === null ? [] : calcLinesOf(strip, t.lang), ...(strip === null ? {} : { recalc: (n: number, v: number) => calcLinesWith(strip, n, v, t.lang) }), measured, ownRuns: [] };
@@ -201,7 +201,11 @@ function QuestionBench({ card, spec, disabled, reveal, onSubmit, onNext, nextLab
   }, [lines, part.targets, waitsForCheck, done, changes, runningNow, worldOf, kits.defaults]);
 
   /* -- Check: ONE answer, as on the card -- */
-  const [rise, setRise] = useState<Rise | null>(() => (!disabled && (promptText(card).length > LONG_PROMPT || card.drawing !== undefined || card.prompt.some((x) => x.markup !== undefined || x.media !== undefined)) ? 'ask' : null));
+  const [rise, setRiseNow] = useState<{ readonly rise: Rise; readonly n: number } | null>(null);
+  const setRise = useCallback((r: Rise | null) => setRiseNow((was) => (r === null ? null : { rise: r, n: (was?.n ?? 0) + 1 })), []);
+  /* SCREEN §5 — a long question (or one with a picture) opens in the task panel, unfolded, at the start */
+  const longAsk = !disabled && (promptText(card).length > LONG_PROMPT || card.drawing !== undefined || card.prompt.some((x) => x.markup !== undefined || x.media !== undefined));
+  useEffect(() => { if (longAsk) window.setTimeout(() => benchRef.current.openPanel({ kind: 'tasks', unfold: TASK }), 0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [message, setMessage] = useState<CheckMessage | null>(null);
   const [checked, setChecked] = useState<Judgement | null>(null);
   const [busy, setBusy] = useState(false);
@@ -245,7 +249,8 @@ function QuestionBench({ card, spec, disabled, reveal, onSubmit, onNext, nextLab
     const j = checked ?? live?.j ?? null;
     const at = message?.asidePiece ?? placeOf(message, j, lines, b, spec);
     if (at === null) { b.say(t('cogitaWorksheet.bench.noPlace')); return; }
-    window.setTimeout(() => { try { b.objects.get(at.object)?.reveal(at); } catch { /* gone */ } b.onSelect(at); }, 0);
+    b.openPanel(null);
+    window.setTimeout(() => { b.pulseAt(at); }, 0);
   }, [checked, live, message, lines, spec, t]);
   const allHints = hints?.all ?? [];
   const canHelp = !done && (lines.length > 0 || allHints.length > 0);
@@ -254,25 +259,25 @@ function QuestionBench({ card, spec, disabled, reveal, onSubmit, onNext, nextLab
   const goals = partGoals(part, done ? null : live?.j ?? null, checked, done ? null : live?.state ?? null,
     { whole: nameOf(card), line: (n) => t('cogitaWorksheet.bench.line', { n }) }, reveal === undefined ? null : reveal.outcome.correct ? 'right' : 'wrong');
   const works = worksOf(goals);
-  const model: TaskLineModel = {
-    tasks: [{ id: TASK, title: nameOf(card), text: promptText(card) || nameOf(card), state: done ? 'done' : 'open', goals }],
-    current: TASK, works: works.all > 0 && part.lines.length > 0 ? works : null, brief: null, result: null,
-    help: canHelp ? () => { bench.openPanel(null); setRise('help'); } : null,
-    next: done && onNext !== undefined ? onNext : null,
-    check: done || disabled || made === null ? null : () => { void doCheck(); },
-    open: () => { if (promptText(card) !== '') setRise('ask'); }
+  const prompt = (
+    <div className="lqb-prompt" data-lqb-prompt="">
+      {card.drawing !== undefined && <CardDrawing text={card.drawing} identity={card.key} />}
+      <CardPrompt parts={card.prompt} />
+    </div>
+  );
+  const model: TaskPanelModel = {
+    tasks: [{
+      id: TASK, title: nameOf(card), text: '', state: done ? 'done' : 'open', goals, more: prompt,
+      ...(works.all > 0 && part.lines.length > 0 && !done ? { progress: { ok: works.ok, all: works.all } } : {}),
+      actions: { ...(done || disabled || made === null ? {} : { check: () => { void doCheck(); } }), ...(canHelp ? { help: () => setRise('help') } : {}) }
+    }],
+    brief: null, materials: []
   };
   const calcOpen = useSyncExternalStore(calcHub.subscribe, () => calcShown(calcHub.view()), () => false);
   const ownCalc = ownCalcOf(card) ?? lib?.entity(card.question)?.data.calculator;
 
-  const riseNode = rise === null ? null : rise === 'ask' ? (
-    <RiseFrame title={t('cogitaWorksheet.labQuestion.question')} onClose={() => setRise(null)} what="ask"
-      foot={<button type="button" className="wk-btn" onClick={() => setRise(null)} data-lqb-start="">{t('cogitaWorksheet.labQuestion.start')}</button>}>
-      {card.drawing !== undefined && <CardDrawing text={card.drawing} identity={card.key} />}
-      <CardPrompt parts={card.prompt} />
-    </RiseFrame>
-  ) : rise === 'help' ? (
-    <RiseFrame title={t('cogitaWorksheet.bench.help')} onClose={() => setRise(null)} what="help">
+  const riseBody = rise === null ? null : rise.rise === 'help' ? (
+    <RiseFrame title={t('cogitaWorksheet.bench.help')} onClose={() => benchRef.current.openPanel(null)} what="help">
       <ol className="wsb-help" data-wsb-help={lines.length > 0 ? 'place,hint' : 'hint'}>
         {lines.length > 0 && (
           <li className="wsb-help-step" data-wsb-help-step="place">
@@ -295,7 +300,7 @@ function QuestionBench({ card, spec, disabled, reveal, onSubmit, onNext, nextLab
       </ol>
     </RiseFrame>
   ) : (
-    <RiseFrame title={reveal === undefined ? t('cogitaWorksheet.labQuestion.given') : reveal.outcome.correct ? t('cogitaWorksheet.bench.doneTitle') : t('cogitaWorksheet.bench.checked')} onClose={() => setRise(null)} what="said"
+    <RiseFrame title={reveal === undefined ? t('cogitaWorksheet.labQuestion.given') : reveal.outcome.correct ? t('cogitaWorksheet.bench.doneTitle') : t('cogitaWorksheet.bench.checked')} onClose={() => benchRef.current.openPanel(null)} what="said"
       foot={onNext !== undefined && <button type="button" className="wk-btn" onClick={onNext} data-lqb-next="">{nextLabel ?? t('common.next')}</button>}>
       <div className="wsb-said lqb-answered" data-lqb-said={reveal === undefined ? 'given' : reveal.outcome.correct ? 'right' : 'wrong'}>
         {reveal !== undefined && message !== null && !reveal.outcome.correct && message.main !== '' && <p className="wsb-said-main">{message.main}</p>}
@@ -306,10 +311,14 @@ function QuestionBench({ card, spec, disabled, reveal, onSubmit, onNext, nextLab
     </RiseFrame>
   );
 
+  const riseNode = rise === null || riseBody === null ? null : { key: `${rise.rise}:${rise.n}`, node: riseBody, onClose: () => setRiseNow(null) };
+  /* the line's action while nothing else is offered: Check, then (answered) the way on; Help when stuck is in the panel */
+  const calmAction = !done && !disabled && made !== null ? { label: t('bench.tasks.check'), run: () => { void doCheck(); } }
+    : done && onNext !== undefined ? { label: nextLabel ?? t('common.next'), run: onNext } : canHelp ? { label: t('bench.help'), run: () => setRise('help') } : null;
   if (made === null) return <p className="wk-error">{t('cogitaLearnRun.interactive.broken')}</p>;
   return (
-    <div className="lqb" data-lqb={card.key} data-lqb-sort={spec.sort} data-lqb-rise={rise ?? ''} data-lqb-done={done || undefined}>
-      <Workbench bench={bench} tasks={model} label={nameOf(card)} rise={riseNode}
+    <div className="lqb" data-lqb={card.key} data-lqb-sort={spec.sort} data-lqb-rise={rise?.rise ?? ''} data-lqb-done={done || undefined}>
+      <Workbench bench={bench} tasks={model} label={nameOf(card)} rise={riseNode} calmAction={calmAction}
         calc={<CalcButton {...(ownCalc === undefined ? {} : { own: ownCalc })} asks={false} name={nameOf(card)} qkey={card.key} />} calcOpen={calcOpen} />
     </div>
   );

@@ -23,7 +23,7 @@ import './screen.css';
 
 const q = new URLSearchParams(location.search);
 const lang = (q.get('lang') ?? 'pl') as 'pl' | 'de' | 'en';
-setAppLang(lang);
+setAppLang(lang, false);
 document.documentElement.lang = lang;
 if (q.get('dark') === '1') document.documentElement.dataset.mode = 'dark';
 
@@ -41,14 +41,14 @@ const NEUTRAL = {
     allow: { connect: true, remove: true },
     scopes: [{ label: { pl: 'Prąd diody', de: 'Strom der LED', en: 'Current of the LED' }[lang], window: 3, unit: 'mA', traces: [{ value: '1000*led.i', label: 'LED' }] }],
     things: [
-      { id: 'bat', kind: 'battery', x: 70, y: 210, lock: true },
+      { id: 'bat', kind: 'battery', x: 70, y: 210, lock: true, connect: true },
       { id: 'sw', kind: 'switch', x: 190, y: 210, on: 1 },
       { id: 'r', kind: 'resistor', x: 300, y: 140, turn: 90, R: 470 },
       { id: 'led', kind: 'led', x: 190, y: 50 },
       { id: 'r2', kind: 'resistor', x: 60, y: 120, R: 1000 },
       { id: 'w1', kind: 'wire', a: 'bat.plus', b: 'sw.a' },
       { id: 'w2', kind: 'wire', a: 'sw.b', b: 'r.b' },
-      { id: 'w3', kind: 'wire', a: 'r.a', b: 'led.cathode' }
+      { id: 'w3', kind: 'wire', a: 'r.a', b: 'led.anode' }
     ]
   }
 };

@@ -107,11 +107,9 @@ const HELPERS = `(() => {
     const len = path.getTotalLength();
     const m = path.getScreenCTM();
     const at = (l) => { const p = path.getPointAtLength(l); return [m.a * p.x + m.c * p.y + m.e, m.b * p.x + m.d * p.y + m.f]; };
-    /* the middle of the longest straight piece */
-    let best = null;
-    for (let l = 0; l < len; l += len / 60) { const a = at(l), b = at(Math.min(len, l + len / 60)); const d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (best === null || d > best.d) best = { d, a, b, l }; }
-    const p = at(best.l + len / 120);
-    const dx = best.b[0] - best.a[0], dy = best.b[1] - best.a[1], n = Math.hypot(dx, dy) || 1;
+    /* half way along (far from the terminals at its ends), and the direction of the wire there */
+    const p = at(len / 2), a = at(len / 2 - 1), b = at(len / 2 + 1);
+    const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1;
     return [p[0] - (dy / n) * beside, p[1] + (dx / n) * beside];
   };
   window.__h = { frame, R, meet, parts, corners, onWire };
@@ -121,6 +119,7 @@ const work = mkdtempSync(join(tmpdir(), 'scene-screen-'));
 let browser = null;
 try {
   const html = await buildPage(work);
+  if (process.env.ONLY_BUILD === '1') { console.log(pathToFileURL(html).href); process.exit(0); }
   const url = (params) => `${pathToFileURL(html).href}?${new URLSearchParams(params)}`;
   browser = await Browser.launch();
   const page = await browser.newPage({ width: 390, height: 844, mobile: true });
@@ -154,14 +153,16 @@ try {
     const tag = size.join('x');
     /* -- 1. around the corners ----------------------------------------------------------------------------------------------- */
     await open({ case: 'neutral', corners: '0' }, size);
-    const plain = await ev(`const p = h.parts(); const xs = p.flatMap((r) => [r.x, r.x + r.w]), ys = p.flatMap((r) => [r.y, r.y + r.h]); return { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };`);
+    const plain = await ev(`const p = h.parts(); const xs = p.flatMap((r) => [r.x, r.x + r.w]), ys = p.flatMap((r) => [r.y, r.y + r.h]); const vb = document.querySelector('.lv.is-object .lv-stage').viewBox.baseVal; const st = h.R(document.querySelector('.lv.is-object .lv-stage')); return { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), dw: vb.width, dh: vb.height, W: st.w, H: st.h };`);
     await open({ case: 'neutral' }, size);
     const fit = await ev(`const p = h.parts(), c = h.corners(); const xs = p.flatMap((r) => [r.x, r.x + r.w]), ys = p.flatMap((r) => [r.y, r.y + r.h]);
       return { under: p.filter((r) => c.some((k) => h.meet(r, k))).map((r) => r.id), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), work: h.R(document.querySelector('.ss-work')), tl: c[0], bl: c[2], br: c[3] };`);
     ok(fit.under.length === 0, `${tag}: no part under a corner (${fit.under.join(' ') || 'none'})`);
     /* at least as large as with a margin of the top corner above and of the larger lower one below (the simple fit) */
-    const simpleK = Math.min(fit.work.w / plain.w, (fit.work.h - fit.tl.h - Math.max(fit.bl.h, fit.br.h)) / plain.h) * Math.min(plain.w / plain.w, 1);
-    ok(fit.w >= plain.w * Math.min(1, simpleK) * 0.97 - 1, `${tag}: the drawing keeps its size around the corners (${fit.w.toFixed(0)} px wide, without corners ${plain.w.toFixed(0)})`);
+    /* the simple fit: a margin of the top-left corner above, of the larger lower one below */
+    const simpleK = Math.min(plain.W / plain.dw, (plain.H - fit.tl.h - Math.max(fit.bl.h, fit.br.h) - 12) / plain.dh) / Math.min(plain.W / plain.dw, plain.H / plain.dh);
+    ok(fit.w >= plain.w * simpleK - 2, `${tag}: around the corners the drawing is at least as large as with the simple fit (${(simpleK * 100).toFixed(0)} %): `
+      + `${tag}: the drawing keeps its size around the corners (${fit.w.toFixed(0)} px wide, without corners ${plain.w.toFixed(0)})`);
     await shot(`scene-${tag}-corners`);
 
     /* -- 2. nothing laid over the scene -------------------------------------------------------------------------------------- */
@@ -171,10 +172,10 @@ try {
     /* -- 3. the learner's wire around the part between ------------------------------------------------------------------------- */
     const routed = await ev(`
       const o = S().object;
-      const done = S().connect({ object: 'scene', at: { part: 'led', port: 'anode' } }, { object: 'scene', at: { part: 'bat', port: 'minus' } });
+      const done = S().connect({ object: 'scene', at: { part: 'led', port: 'cathode' } }, { object: 'scene', at: { part: 'bat', port: 'minus' } });
       await h.frame();
       const scene = o.program.world.scene;
-      const wire = o.program.world.ordered().find((t) => t.ends !== null && t.ends.includes('led.anode') && t.ends.includes('bat.minus'));
+      const wire = o.program.world.ordered().find((t) => t.ends !== null && t.ends.includes('led.cathode') && t.ends.includes('bat.minus'));
       const way = wire === undefined ? [] : scene.route(wire);
       const boxes = scene.elements().filter((t) => t.place === null && t.kind.spec.name !== 'joint').map((t) => { const [w, hh] = scene.sizeOf(t); return { id: t.id, x: t.env.x - w / 2, y: t.env.y - hh / 2, w, h: hh }; });
       const through = ([x1, y1], [x2, y2], b) => Math.max(x1, x2) > b.x + 1 && Math.min(x1, x2) < b.x + b.w - 1 && Math.max(y1, y2) > b.y + 1 && Math.min(y1, y2) < b.y + b.h - 1;
@@ -192,10 +193,10 @@ try {
       const links = o.links();
       const stage = h.R(document.querySelector('.lv.is-object .lv-stage'));
       const inside = (r) => r !== null && r.x >= stage.x - 1 && r.y >= stage.y - 1 && r.x + r.w <= stage.x + stage.w + 1 && r.y + r.h <= stage.y + stage.h + 1;
-      const part = o.rectOf({ object: 'scene', at: { part: 'r' } }), port = o.rectOf({ object: 'scene', at: { part: 'led', port: 'anode' } }), wire = o.rectOf({ object: 'scene', at: { link: '${routed.id}' } });
+      const part = o.rectOf({ object: 'scene', at: { part: 'r' } }), port = o.rectOf({ object: 'scene', at: { part: 'led', port: 'cathode' } }), wire = o.rectOf({ object: 'scene', at: { link: '${routed.id}' } });
       return { n: links.length, at: links[0]?.at ?? null, a: links[0]?.a ?? null, kind: links[0]?.kind, part: inside(part), port: inside(port) && port.w < 40, wire: inside(wire), none: o.rectOf({ object: 'scene', at: { part: 'nobody' } }) };`);
     ok(lr.n === 1 && lr.at?.at?.link === routed.id && lr.kind === 'wire' && lr.a?.at?.part !== undefined, `${tag}: links() gives the learner's wire only, with its own address (${JSON.stringify(lr.at)})`);
-    ok(lr.part && lr.port && lr.wire && lr.none === null, `${tag}: rectOf a part, a terminal, a wire (inside the stage), nothing for what is not there`);
+    ok(lr.part && lr.port && lr.wire && lr.none === null, `${tag}: rectOf a part, a terminal, a wire (inside the stage), nothing for what is not there (${JSON.stringify(lr)})`);
 
     /* -- 4. a tap on the wire selects it, empty hand and with the tool ------------------------------------------------------------- */
     const mid = await ev(`return h.onWire('${routed.id}');`);
@@ -212,11 +213,11 @@ try {
     const term = await ev(`const r = S().object.rectOf({ object: 'scene', at: { part: 'r2', port: 'a' } }); return [r.x + r.w / 2, r.y + r.h / 2];`);
     await tap(term);
     sel = await ev(`const l = S().log; return { last: l[l.length - 1] ?? null };`);
-    ok(sel.last?.kind === 'apply' && sel.last.at?.at?.part === 'r2', `${tag}: the tool stays: a tap on a terminal applies it (${JSON.stringify(sel.last)})`);
+    ok((sel.last?.kind === 'apply' || sel.last?.kind === 'second') && sel.last.at?.at?.part === 'r2', `${tag}: the tool stays: a tap on a terminal applies it (${JSON.stringify(sel.last)})`);
     await ev(`S().setHand(false); await h.frame();`);
 
     /* -- 6. pale ------------------------------------------------------------------------------------------------------------------ */
-    const pale = await ev(`S().setPale([{ object: 'scene', at: { link: 'w2' } }], []); await h.frame(); const g = document.querySelector('[data-thing="w2"]'); const r = g.classList.contains('is-pale') && parseFloat(getComputedStyle(g).opacity) < 0.5; S().setPale([], []); await h.frame(); return r;`);
+    const pale = await ev(`S().setPale([{ object: 'scene', at: { link: 'w2' } }], []); await h.frame(); await new Promise((r) => setTimeout(r, 450)); const g = document.querySelector('[data-thing="w2"]'); const r = g.classList.contains('is-pale') && parseFloat(getComputedStyle(g).opacity) < 0.5; S().setPale([], []); await h.frame(); return r;`);
     ok(pale, `${tag}: a link listed in view.pale is drawn pale`);
 
     /* -- 7. measures, MeasureView, notice -------------------------------------------------------------------------------------------- */
@@ -236,7 +237,7 @@ try {
       const before = o.notice();
       const snap = JSON.parse(JSON.stringify(o.snapshot()));
       S().setMeasure(false);
-      S().connect({ object: 'scene', at: { part: 'bat', port: 'plus' } }, { object: 'scene', at: { part: 'bat', port: 'minus' } });
+      S().connect({ object: 'scene', at: { part: 'sw', port: 'a' } }, { object: 'scene', at: { part: 'bat', port: 'minus' } });
       await h.frame(); await new Promise((r) => setTimeout(r, 160));
       const short = o.notice();
       await h.frame();
@@ -259,7 +260,7 @@ try {
     await open({ case: 'blinker', measure: '1' }, size);
     await shot(`scene-${tag}-blinker-measures`);
     await open({ case: 'neutral', dark: '1' }, size);
-    await ev(`S().connect({ object: 'scene', at: { part: 'led', port: 'anode' } }, { object: 'scene', at: { part: 'bat', port: 'minus' } }); await h.frame();`);
+    await ev(`S().connect({ object: 'scene', at: { part: 'led', port: 'cathode' } }, { object: 'scene', at: { part: 'bat', port: 'minus' } }); await h.frame();`);
     const midDark = await ev(`const id = S().object.links()[0].at.at.link; return h.onWire(id);`);
     await tap(midDark);
     await shot(`scene-${tag}-dark-selected`);

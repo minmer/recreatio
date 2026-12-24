@@ -30,9 +30,10 @@ export function SceneMeasures({ object, size, program, listeners, rows }: SceneM
   const scene = program.world?.scene ?? null;
   const shown = rows();
   const graphs = scene !== null && (scene.spec.scopes.length > 0 || scene.mine.length > 0);
+  /* side by side when the box is wide; its height is the box's (`size`), the box scrolls */
   const wide = size.width >= 560;
   return (
-    <div className={`so-measures${wide ? ' is-wide' : ''}`} style={{ maxHeight: size.height > 0 ? `${Math.round(size.height)}px` : undefined }}>
+    <div className={`so-measures${wide ? ' is-wide' : ''}`}>
       {shown.length === 0 && !graphs && <p className="so-measures-none">{t('scene.object.none')}</p>}
       {shown.length > 0 && (
         <table className="so-measures-table">

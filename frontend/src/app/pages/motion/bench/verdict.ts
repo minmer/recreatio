@@ -25,6 +25,7 @@ import { appLang, t } from '../../../core/i18n';
 import { compile, fieldOf, isExprError, isList, makeRecord, toNum, truth, type Env, type Expr, type KitFunction, type Val, type ValRecord } from '../expr';
 import { isLive, readGoalLines, readTargetPlace, usesBench } from '../scene/goal';
 import type { Address, BenchGroup, BenchMember, CalcLineView, GoalLevel, GoalLine, LineVerdict, Target, TargetPlace, Verdict } from './benchTypes';
+export type { GoalLine } from './benchTypes';
 import { comparePlace, positionIn, touches, common, type PlaceComparison, type Span } from './places';
 
 /* -- the defaults (a kit, `bench-base`, gives them; these stand only where no kit is given) --------------------------------------- */
