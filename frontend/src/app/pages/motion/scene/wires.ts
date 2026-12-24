@@ -2,6 +2,10 @@
  * 2026-12-20 — CONNECTIONS AT RIGHT ANGLES, as on a circuit diagram (`"link": { "corners": true }` of a kind): from port to
  * port with as few corners as possible, out of a part on the side where its port is, around the other parts and not close
  * past a joint it does not belong to (that would look like a connection). Pure: the same places give the same way.
+ *
+ * 2026-12-24 (SCREEN §8) — NEVER BEHIND A PART: when none of the few quick ways (one corner, two corners) keeps clear of every part, the
+ * way is searched on a grid of the parts' edges (a small margin around each), so that a wire the learner draws goes around a part
+ * that stands between its ends. A way the quick tries already found stays as it was.
  */
 
 export type Point = readonly [number, number];
@@ -56,5 +60,97 @@ export function corners(a: Point, outA: Point, b: Point, outB: Point, boxes: rea
     for (const [go, out] of [[first, outA], [last, outB]] as const) { const along = go[0] * out[0] + go[1] * out[1]; cost += along < 0 ? 250 : along === 0 && (out[0] !== 0 || out[1] !== 0) ? 10 : 0; }
     if (cost < least) { least = cost; best = way; }
   }
+  if (crosses(best, a, b, boxes)) {
+    const way = around(a, outA, b, outB, boxes);
+    if (way !== null && !crosses(way, a, b, boxes)) return way;
+  }
   return best.map((p) => [p[0], p[1]] as const);
+}
+
+/** Strictly inside a box (an end of a wire inside a joint's small box does not make that box a wall). */
+const inside = (o: Box, [x, y]: Point): boolean => x > o.x + 1 && x < o.x + o.w - 1 && y > o.y + 1 && y < o.y + o.h - 1;
+
+/** Does a way run through a part (not counting a box an end lies inside)? */
+function crosses(way: readonly Point[], a: Point, b: Point, boxes: readonly Box[]): boolean {
+  const walls = boxes.filter((o) => !inside(o, a) && !inside(o, b));
+  for (let i = 1; i < way.length; i += 1) if (walls.some((o) => through(way[i - 1]!, way[i]!, o))) return true;
+  return false;
+}
+
+/**
+ * THE WAY AROUND: the cheapest way at right angles on the grid of the lines beside the parts (each part's edges, half of `OUT` away),
+ * the ends and the points straight out of their ports. Costs as above: length, a corner, close past a part, leaving a port backwards.
+ * `null`: no way inside the window around the two ends (or too many lines to search quickly).
+ */
+function around(a: Point, outA: Point, b: Point, outB: Point, boxes: readonly Box[]): Point[] | null {
+  const m = OUT / 2;
+  const walls = boxes.filter((o) => !inside(o, a) && !inside(o, b));
+  const pad = 160;
+  const x0 = Math.min(a[0], b[0]) - pad, x1 = Math.max(a[0], b[0]) + pad, y0 = Math.min(a[1], b[1]) - pad, y1 = Math.max(a[1], b[1]) + pad;
+  const near = walls.filter((o) => o.x < x1 && o.x + o.w > x0 && o.y < y1 && o.y + o.h > y0);
+  const line = (vs: number[]): number[] => [...new Set(vs.map((v) => Math.round(v * 100) / 100))].sort((p, q) => p - q);
+  const xs = line([a[0], b[0], a[0] + outA[0] * OUT, b[0] + outB[0] * OUT, ...near.flatMap((o) => [o.x - m, o.x + o.w + m])]);
+  const ys = line([a[1], b[1], a[1] + outA[1] * OUT, b[1] + outB[1] * OUT, ...near.flatMap((o) => [o.y - m, o.y + o.h + m])]);
+  const nx = xs.length, ny = ys.length;
+  if (nx * ny > 9000) return null;
+  const ia = xs.indexOf(Math.round(a[0] * 100) / 100), ja = ys.indexOf(Math.round(a[1] * 100) / 100);
+  const ib = xs.indexOf(Math.round(b[0] * 100) / 100), jb = ys.indexOf(Math.round(b[1] * 100) / 100);
+  if (ia < 0 || ja < 0 || ib < 0 || jb < 0) return null;
+  const close = near.map((o) => wider(o, m));
+  /* the price of one step between two neighbouring lines (Infinity: through a part) */
+  const price = (p: Point, q: Point): number => {
+    const mid: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    if (near.some((o) => inside(o, mid))) return Infinity;
+    const len = Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]);
+    return len * 0.2 + (close.some((o) => mid[0] > o.x + 0.5 && mid[0] < o.x + o.w - 0.5 && mid[1] > o.y + 0.5 && mid[1] < o.y + o.h - 0.5) ? 40 : 0);
+  };
+  const DIRS: readonly Point[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const leave = (go: Point, out: Point): number => { const along = go[0] * out[0] + go[1] * out[1]; return along < 0 ? 250 : along === 0 && (out[0] !== 0 || out[1] !== 0) ? 10 : 0; };
+  /* state: (i, j, the direction it came in; 4 = the start) */
+  const key = (i: number, j: number, d: number) => (j * nx + i) * 5 + d;
+  const cost = new Float64Array(nx * ny * 5).fill(Infinity);
+  const from = new Int32Array(nx * ny * 5).fill(-1);
+  const heap: [number, number][] = [];
+  const push = (c: number, k: number) => { heap.push([c, k]); let i = heap.length - 1; while (i > 0) { const up = (i - 1) >> 1; if (heap[up]![0] <= heap[i]![0]) break; [heap[up], heap[i]] = [heap[i]!, heap[up]!]; i = up; } };
+  const pop = (): [number, number] => {
+    const top = heap[0]!; const last = heap.pop()!;
+    if (heap.length > 0) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let s = i; if (l < heap.length && heap[l]![0] < heap[s]![0]) s = l; if (r < heap.length && heap[r]![0] < heap[s]![0]) s = r; if (s === i) break; [heap[s], heap[i]] = [heap[i]!, heap[s]!]; i = s; } }
+    return top;
+  };
+  const start = key(ia, ja, 4);
+  cost[start] = 0;
+  push(0, start);
+  let end = -1;
+  while (heap.length > 0) {
+    const [c, k] = pop();
+    if (c > cost[k]!) continue;
+    const d = k % 5, cell = (k - d) / 5, i = cell % nx, j = (cell - i) / nx;
+    if (i === ib && j === jb) { end = k; break; }
+    for (let nd = 0; nd < 4; nd += 1) {
+      const go = DIRS[nd]!;
+      const ni = i + go[0], nj = j + go[1];
+      if (ni < 0 || nj < 0 || ni >= nx || nj >= ny) continue;
+      const step = price([xs[i]!, ys[j]!], [xs[ni]!, ys[nj]!]);
+      if (step === Infinity) continue;
+      let next = c + step + (d === 4 ? leave(go, outA) : d !== nd ? 14 : 0);
+      if (ni === ib && nj === jb) next += leave([-go[0], -go[1]], outB);
+      const nk = key(ni, nj, nd);
+      if (next < cost[nk]!) { cost[nk] = next; from[nk] = k; push(next, nk); }
+    }
+  }
+  if (end < 0) return null;
+  const cells: Point[] = [];
+  for (let k = end; k >= 0; k = from[k]!) { const cell = (k - (k % 5)) / 5; cells.push([xs[cell % nx]!, ys[(cell - (cell % nx)) / nx]!]); if (k === start) break; }
+  cells.reverse();
+  /* the exact ends, and no point in the middle of a straight piece */
+  cells[0] = [a[0], a[1]];
+  cells[cells.length - 1] = [b[0], b[1]];
+  const way: Point[] = [];
+  for (const p of cells) {
+    const n = way.length;
+    if (n > 0 && Math.abs(way[n - 1]![0] - p[0]) < 1e-9 && Math.abs(way[n - 1]![1] - p[1]) < 1e-9) continue;
+    if (n >= 2) { const [u, v] = [way[n - 2]!, way[n - 1]!]; if ((Math.abs(u[0] - v[0]) < 1e-9 && Math.abs(v[0] - p[0]) < 1e-9) || (Math.abs(u[1] - v[1]) < 1e-9 && Math.abs(v[1] - p[1]) < 1e-9)) { way[n - 1] = p; continue; } }
+    way.push(p);
+  }
+  return way;
 }

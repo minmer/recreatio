@@ -19,6 +19,9 @@ import type { ComponentType } from 'react';
 import type { Val } from '../../expr';
 import type { ProgramGoal } from '../../program/programModel';
 import { PythonView } from '../../program/PythonView';
+import { cornered } from './cornered';
+
+const CorneredPythonView = cornered(PythonView);
 
 /** The code question as `cardBasics` has it (`form: "code"`). */
 export interface PythonAnswer {
@@ -174,7 +177,8 @@ export function makePythonObject(options: PythonObjectOptions): PythonBenchObjec
 
   const object: PythonBenchObject = {
     id, name: options.name, answer, steps: STEPS, runs: true,
-    View: options.View ?? PythonView,
+    /* 2026-12-24 (SCREEN §3) — its lines begin below the bench's top-left circle and scroll clear of the lower ones */
+    View: options.View ?? CorneredPythonView,
     perform,
     kindsAt: (a) => (lineNo(a) !== null ? (typeof a.at.group === 'string' ? ['mark'] : ['line', 'code']) : typeof a.at.case === 'string' ? ['case'] : []),
     options: () => [],

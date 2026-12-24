@@ -18,18 +18,20 @@
 import { createElement, type ComponentType } from 'react';
 
 import { appLang, tIn } from '../../../../core/i18n';
-import { compile, isExprError, makeRecord, toNum, type Env, type KitFunction, type Val } from '../../expr';
+import { compile, isExprError, makeRecord, toNum, truth, type Env, type KitFunction, type Val } from '../../expr';
 import type { Drawing } from '../../drawing';
 import { Program } from '../../liveRun';
 import { readShot, type Thing, type ThingShot, type WorldShot } from '../../liveThings';
 import { LiveDrawing, type SceneObjectHost } from '../../LiveDrawing';
+import { withUnit } from '../../LivePanel';
+import { SceneMeasures } from './SceneMeasures';
 import { stateOf } from '../../scene/draw';
 import { measurablesOf, partName, quantityOf } from '../../scene/inspect';
 import { quantityText, sigText } from '../../scene/numbers';
 import { placeCard } from '../../scene/task';
 import type { Listeners } from '../../scene/tools';
 import type { ActionSpec } from '../../scene/unitModel';
-import type { Address, Ask, BenchGroup, BenchKitSet, BenchMember, BenchObject, BenchView, DrivenObject, DrivenValue, ObjectViewProps, Step, StepName, ToolSpec } from '../benchTypes';
+import type { Address, Ask, BenchGroup, BenchKitSet, BenchMember, BenchObject, BenchView, DrivenObject, DrivenValue, MeasureValue, ObjectNotice, ObjectViewProps, Step, StepName, ToolSpec } from '../benchTypes';
 
 /** The lasting names of the generic tools of the kits `bench-base` / `bench-scene` a scene's options name (DECISIONS WB-SCENE-2).
  *  A value of a kind is `value.<prop>`, an action of a scene kit its own name. */
@@ -854,11 +856,60 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     }
   };
 
+  /* -- 2026-12-24 (SCREEN §8, §9) — the wires the learner drew, what the scene measures and reports --------------------------- */
+
+  /** The connections the author wrote (by id, with their ends): a connection the learner drew is any other one. */
+  const given = new Map(world.spec.things.filter((x) => x.ends !== null).map((x) => [x.id, [...x.ends!].sort().join('|')] as const));
+  const endAddr = (ref: string): Address => {
+    const dot = ref.indexOf('.');
+    return { object: id, at: dot < 0 ? { part: ref } : { part: ref.slice(0, dot), port: ref.slice(dot + 1) } };
+  };
+  /** THE LINKS (WB-FRAME-24, SCREEN §8): every wire the learner drew, its two terminals and its own address (`{ link }`). */
+  const links = (): { readonly kind: string; readonly a: Address; readonly b: Address; readonly at: Address }[] => world.ordered()
+    .filter((t) => t.ends !== null && !t.tray && given.get(t.id) !== [...t.ends].sort().join('|'))
+    .map((t) => ({ kind: t.kind.spec.name, a: endAddr(t.ends![0]), b: endAddr(t.ends![1]), at: { object: id, at: { link: t.id } } }));
+
+  /** EVERYTHING IT MEASURES NOW: the readouts the author wrote (those shown), then the measurements switched on (the learner's lines). */
+  const measuresAll = (): MeasureValue[] => {
+    const out: MeasureValue[] = [];
+    const env = program.env;
+    program.controls.forEach((c, i) => {
+      if (c.type !== 'readout') return;
+      const show = program.controlShows[i];
+      if (show != null && !truth(show.run(env))) return;
+      const e = program.controlValues[i];
+      if (e == null) return;
+      const raw = e.run(env);
+      out.push({ id: `readout:${i}`, label: c.label, value: typeof raw === 'string' ? raw : withUnit(toNum(raw), c.digits ?? 2, c.unit) });
+    });
+    for (const s of scene.mine) for (const tr of s.traces) {
+      const v = scene.readValue(tr.thing, tr.key);
+      out.push({ id: `${tr.thing}.${tr.key}`, label: tr.label, value: Number.isFinite(v) ? quantityText(v, s.unit) : '–' });
+    }
+    return out;
+  };
+
+  /** WHAT THE SCENE REPORTS NOW: a short circuit or a part that is damaged (danger), else what it said last. */
+  const notice = (): ObjectNotice | null => {
+    let broken: Thing | null = null;
+    for (const t of world.ordered()) {
+      if (t.tray) continue;
+      if (t.env.state === 'short') return { text: word('object.short'), danger: true };
+      if (broken === null && t.ends === null && stateOf(scene, t.env.state, word, t)?.tone === 'danger') broken = t;
+    }
+    if (broken !== null) return { text: word('object.broken', { part: nameOf(broken), state: stateOf(scene, broken.env.state, word, broken)?.label ?? '' }), danger: true };
+    const said = program.said();
+    return said === null || said.text.trim() === '' ? null : { text: said.text, danger: false };
+  };
+
   /* -- the view -------------------------------------------------------------------------------------------------------------- */
 
+  /* where its things stand on the screen: the canvas fills it in while it is drawn (SCREEN §7) */
+  const rects: NonNullable<SceneObjectHost['rects']> = { current: null };
   const host: SceneObjectHost = {
     id,
     listeners,
+    rects,
     notes: () => notes,
     properties,
     stockKind: (stockId: string) => {
@@ -882,6 +933,9 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
     drawing, identity: `bench:${id}`, program, locked, object: { ...props, host }
   });
   View.displayName = 'SceneObjectView';
+  /* the measurements in the bench's one box (SCREEN §9) */
+  const MeasureView: NonNullable<BenchObject['MeasureView']> = (props) => createElement(SceneMeasures, { ...props, program, listeners, rows: measuresAll });
+  MeasureView.displayName = 'SceneMeasureView';
 
   return {
     id,
@@ -927,6 +981,11 @@ export function sceneObject(options: SceneObjectOptions): SceneBenchObject | nul
       return () => { listeners.current.delete(hear); if (later !== 0) clearTimeout(later); };
     },
     View,
+    links,
+    rectOf: (at: Address) => (at.object === id ? rects.current?.(at) ?? null : null),
+    measures: () => measuresAll(),
+    MeasureView,
+    notice,
     tools,
     line,
     lastMade: () => made,

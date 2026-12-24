@@ -151,26 +151,139 @@ export interface LineMaker { line(when: string): { readonly run: () => Val } | n
 
 export const isLineMaker = (o: unknown): o is LineMaker => typeof o === 'object' && o !== null && typeof (o as LineMaker).line === 'function';
 
+/** What an object gives a goal line (`BenchObject.env()`): its names and its functions. */
+export interface ObjectEnv { readonly names: Readonly<Record<string, unknown>>; readonly functions: ReadonlyMap<string, unknown> }
+/** An object that says its names (`BenchObject.env`), by its shape alone. */
+interface EnvGiver { env(view: Pick<VerdictWorld, 'groups' | 'members'>): ObjectEnv }
+const isEnvGiver = (o: unknown): o is EnvGiver => typeof o === 'object' && o !== null && typeof (o as EnvGiver).env === 'function';
+
+/** What a source reads: the names it starts from (`led1` of `led1.i`, never what stands in quotes or after a dot) and the functions it calls. */
+export function sourceWords(source: string): { readonly names: readonly string[]; readonly calls: readonly string[] } {
+  const bare = source.replace(/'[^']*'|"[^"]*"/g, "''");
+  const names: string[] = [];
+  const calls: string[] = [];
+  for (const m of bare.matchAll(/(?<![\p{L}\p{N}_.$])([\p{L}_$][\p{L}\p{N}_$]*)(?=(\s*\()?)/gu)) {
+    const word = m[1]!;
+    const into = m[2] === undefined ? names : calls;
+    if (!into.includes(word)) into.push(word);
+  }
+  return { names, calls };
+}
+
 /**
  * THE LINES A SCENE MEASURES ITSELF, as `VerdictWorld.measured`: every `when`, `close` and `about` without a function of the bench is
- * compiled ONCE, now, by the first object that can (`line(when)`) — so that what looks back follows the scene's run from here on;
- * call it when the lines are set, before the scene runs on, and keep it. A line no object can compile is asked by the verdict.
+ * compiled ONCE, now — so that what looks back follows the scene's run from here on; call it when the lines are set, before the scene
+ * runs on, and keep it. A line no object can compile is asked by the verdict.
+ *
+ * 2026-12-24 (SCREEN-ORDER §10.3) — by THE OBJECT WHOSE NAMES THE LINE USES, not the first that compiles it (a scene compiles any line,
+ * with 0 for a name it does not know): `objects` are all objects of the bench (those that are no `LineMaker` only say whose names and
+ * functions are whose, through `env`). An object does not take a line that reads a name or calls a function another object has and it
+ * has not; of those that may, the one that has the most of its names wins (the first on a tie). A line that reads names of two objects
+ * (`led1.on && led2.on` across two scenes) is taken by none — the verdict asks it of the merged names (`mergeEnvs`). `view`: the bench's
+ * groups for `env` (asked after the lines are compiled, so that a scene's group functions keep the groups they were compiled with).
  */
-export function measuredBy(makers: readonly LineMaker[], lines: readonly GoalLine[]): (source: string) => boolean | null {
-  const compiled = new Map<string, () => Val>();
+export function measuredBy(objects: readonly object[], lines: readonly GoalLine[], view: Pick<VerdictWorld, 'groups' | 'members'> = { groups: [], members: [] }): (source: string) => boolean | null {
+  const makers = objects.filter(isLineMaker);
+  const candidates = new Map<string, { readonly maker: LineMaker; readonly run: () => Val }[]>();
   for (const l of lines) for (const source of [l.when, l.close, l.about]) {
-    if (source === null || compiled.has(source) || usesBench(source)) continue;
+    if (source === null || candidates.has(source) || usesBench(source)) continue;
+    const can: { readonly maker: LineMaker; readonly run: () => Val }[] = [];
     for (const maker of makers) {
       let made: { readonly run: () => Val } | null = null;
       try { made = maker.line(source); } catch { made = null; }
-      if (made !== null) { compiled.set(source, made.run); break; }
+      if (made !== null) can.push({ maker, run: made.run });
     }
+    candidates.set(source, can);
+  }
+  /* whose names and functions are whose (only when it matters: two objects that say their names) */
+  const givers = objects.filter(isEnvGiver);
+  const known = new Map<object, { readonly names: ReadonlySet<string>; readonly calls: ReadonlySet<string> }>();
+  if (givers.length > 1) for (const g of givers) {
+    let env: ObjectEnv | null = null;
+    try { env = g.env(view); } catch { env = null; }
+    known.set(g, { names: new Set(env === null ? [] : Object.keys(env.names)), calls: new Set(env === null ? [] : [...env.functions.keys()]) });
+  }
+  const compiled = new Map<string, () => Val>();
+  for (const [source, can] of candidates) {
+    if (can.length === 0) continue;
+    if (known.size === 0) { compiled.set(source, can[0]!.run); continue; }
+    const words = sourceWords(source);
+    let best: { readonly run: () => Val; readonly score: number } | null = null;
+    for (const c of can) {
+      const own = known.get(c.maker) ?? { names: new Set<string>(), calls: new Set<string>() };
+      const others = [...known].filter(([o]) => o !== c.maker).map(([, k]) => k);
+      const foreign = words.names.some((n) => !own.names.has(n) && others.some((k) => k.names.has(n)))
+        || words.calls.some((f) => !own.calls.has(f) && others.some((k) => k.calls.has(f)));
+      if (foreign) continue;
+      const score = words.names.filter((n) => own.names.has(n)).length;
+      if (best === null || score > best.score) best = { run: c.run, score };
+    }
+    if (best !== null) compiled.set(source, best.run);
   }
   return (source) => {
     const run = compiled.get(source);
     if (run === undefined) return null;
     try { return truth(run()); } catch { return null; }
   };
+}
+
+/* -- the names and functions of several objects, merged (SCREEN-ORDER §10.3) ------------------------------------------------------- */
+
+/** Is an answer empty (nothing found: 0, '', an empty list)? */
+const emptyVal = (v: Val): boolean => v === 0 || v === '' || (isList(v) && v.length === 0);
+/** One value as a key (two objects of one family give the same records: counted once). */
+const valKey = (v: Val): string => { try { return JSON.stringify(v); } catch { return String(v); } };
+
+/**
+ * THE NAMES AND FUNCTIONS OF ALL OBJECTS OF A BENCH, MERGED — for `VerdictWorld.names` / `.functions` (`benchWorld`). A name two objects
+ * give: the first object's, except two lists, which are put together. A function two objects give asks EVERY object: lists are put
+ * together (a record two objects give alike counted once: `segments()`, `links()`, `words(t)` of the text that has `t`, `members(g)` over
+ * a text and a scene), else the first answer that is not empty (not 0, '' or an empty list), else the first answer. A function only one
+ * object gives is that object's, as it is. An object whose function fails is left out of that answer.
+ */
+export function mergeEnvs(envs: readonly (ObjectEnv | null | undefined)[]): { readonly names: Record<string, Val>; readonly functions: Map<string, KitFunction> } {
+  const names: Record<string, Val> = {};
+  const all = new Map<string, KitFunction[]>();
+  for (const env of envs) {
+    if (env == null) continue;
+    for (const [k, v] of Object.entries(env.names)) {
+      if (!(k in names)) { names[k] = v as Val; continue; }
+      const was = names[k]!;
+      if (isList(was) && isList(v)) { const seen = new Set(was.map(valKey)); names[k] = [...was, ...(v as Val[]).filter((x) => !seen.has(valKey(x)))]; }
+    }
+    for (const [k, fn] of env.functions) {
+      if (typeof fn !== 'object' || fn === null || typeof (fn as KitFunction).run !== 'function') continue;
+      const list = all.get(k) ?? [];
+      if (!list.includes(fn as KitFunction)) list.push(fn as KitFunction);
+      all.set(k, list);
+    }
+  }
+  const functions = new Map<string, KitFunction>();
+  for (const [k, fns] of all) {
+    if (fns.length === 1) { functions.set(k, fns[0]!); continue; }
+    functions.set(k, {
+      min: Math.min(...fns.map((f) => f.min)),
+      max: Math.max(...fns.map((f) => f.max)),
+      ...(fns.some((f) => f.live === true) ? { live: true } : {}),
+      run: (args) => {
+        const said: Val[] = [];
+        let failed: unknown = null;
+        for (const f of fns) {
+          if (args.length < f.min || args.length > f.max) continue;
+          try { said.push(f.run(args)); } catch (e) { failed = e; }
+        }
+        if (said.length === 0) { if (failed !== null) throw failed; return 0; }
+        if (said.every(isList)) {
+          const out: Val[] = [];
+          const seen = new Set<string>();
+          for (const l of said as Val[][]) for (const x of l) { const key = valKey(x); if (!seen.has(key)) { seen.add(key); out.push(x); } }
+          return out;
+        }
+        return said.find((v) => !emptyVal(v)) ?? said[0]!;
+      }
+    });
+  }
+  return { names, functions };
 }
 
 const sourceKey = (s: string): string => s.replace(/^=\s*/, '').replace(/\s+/g, ' ').trim();

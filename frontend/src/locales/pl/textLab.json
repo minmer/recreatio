@@ -78,7 +78,7 @@
     "shared": "Wspólne"
   },
   "view": {
-    "label": "Tekst {name}: dotknięcie bierze słowo, numer — werset; strzałki prowadzą od słowa do słowa, Shift zaznacza zakres, Enter działa, + i − powiększają",
+    "label": "Tekst {name}: dotknięcie bierze słowo, numer — werset; strzałki prowadzą od słowa do słowa, Shift zaznacza zakres, Enter działa, L wybiera połączenie przy słowie, + i − powiększają",
     "prev": "Poprzedni werset",
     "next": "Następny werset",
     "pieces": "Co jest zaznaczone w tym wersecie",

@@ -25,7 +25,9 @@ namespace Api;
 /// <c>othersInside</c>, sondern in <c>linksInside</c>, und der geht mit einer ausdrücklichen Zustimmung
 /// (<c>letGoLinks</c>) mit. Die Vorschau zählt die Links: <c>ending</c> — ihre Rolle gab es nur hier, sie wird ein
 /// Grabstein, der Link geht mit ihr (wie immer); <c>staying</c> — ihre Rolle trägt anderswo etwas, der Link gilt dort
-/// weiter und führt nur hier nicht mehr hinein. Konten und Plätze bleiben harte Sperren: das sind Menschen.</para>
+/// weiter und führt nur hier nicht mehr hinein. Wohin genau, nennt <c>onward</c>: Bereiche ausserhalb und Adressen, die
+/// eine ihrer Rollen führt (eine Seite, die eine Position der Wspólnota führt, hält ihre Rolle am Leben). Konten und
+/// Plätze bleiben harte Sperren: das sind Menschen.</para>
 ///
 /// <para><b>Wer.</b> Wer den Bereich FÜHRT: eine eigene Rolle mit einem gültigen <c>admin</c>-Zertifikat am Bereich
 /// (<see cref="Controllers.AdminRolesAsync"/>, wie Archivieren und der Administrator danych). Sonst 404 — wie bei
@@ -287,8 +289,12 @@ public static class AreaDeletion
         await reader.NextResultAsync(ct);
         await reader.ReadAsync(ct);
         int ending = reader.GetInt32(0), staying = reader.GetInt32(1);
+        var (onAreas, onPages) = (new List<string>(), new List<string>());
+        await reader.NextResultAsync(ct);
+        while (await reader.ReadAsync(ct)) (reader.GetString(0) == "page" ? onPages : onAreas).Add(reader.GetString(1));
         if (others.Count > 0) blockers.Add(new Blocker("othersInside", others));
-        if (linked.Count > 0) blockers.Add(new Blocker("linksInside", new { areas = linked, ending, staying }, Overridable: true));
+        if (linked.Count > 0)
+            blockers.Add(new Blocker("linksInside", new { areas = linked, ending, staying, onward = new { areas = onAreas, pages = onPages } }, Overridable: true));
         if (kept.Count > 0) blockers.Add(new Blocker("childKept", kept));
 
         var held = new List<(string Controller, string Area)>();
@@ -514,6 +520,39 @@ public static class AreaDeletion
           LEFT JOIN #doomed d ON d.id = iv.role_id
          WHERE r.area_id IN (SELECT id FROM #subs)
            AND iv.revoked_at IS NULL AND iv.expires_at > @now AND iv.used_count < iv.max_uses;
+
+        -- 2d. wohin die bleibenden davon weiter führen — von ihrer Rolle abwärts, was sie hält: Bereiche ausserhalb (ein
+        --     Zertifikat, ein Formular, ein Import dort) und Adressen, die eine dieser Rollen führt
+        CREATE TABLE #onward (role_id uniqueidentifier PRIMARY KEY);
+        WITH down (role_id, depth) AS (
+            SELECT DISTINCT iv.role_id, 0
+              FROM app.invitation iv
+              JOIN #reach r ON r.role_id = iv.role_id
+              JOIN app.role lr ON lr.id = iv.role_id AND lr.revoked_at IS NULL
+             WHERE r.area_id IN (SELECT id FROM #subs) AND iv.role_id NOT IN (SELECT id FROM #doomed)
+               AND iv.revoked_at IS NULL AND iv.expires_at > @now AND iv.used_count < iv.max_uses
+            UNION ALL
+            SELECT e.to_role_id, d.depth + 1
+              FROM down d
+              JOIN app.role_edge e ON e.from_role_id = d.role_id AND e.edge_kind = N'holds' AND {RoleEdges.Live("e")}
+              JOIN app.role r ON r.id = e.to_role_id AND r.revoked_at IS NULL
+             WHERE d.depth < {RoleGraph.MaxDepth}
+        )
+        INSERT INTO #onward (role_id) SELECT DISTINCT role_id FROM down
+        OPTION (MAXRECURSION {RoleGraph.MaxDepth + 1});
+        SELECT N'area', a.name FROM app.area a
+         WHERE a.id NOT IN (SELECT id FROM #dead)
+           AND (a.id IN (SELECT c.scope_id FROM app.certificate c
+                          WHERE c.scope_kind = N'area' AND c.revoked_at IS NULL AND c.expires_at > @now
+                            AND c.subject_role_id IN (SELECT role_id FROM #onward))
+                OR a.id IN (SELECT m.area_id FROM app.module m WHERE m.member_role_id IN (SELECT role_id FROM #onward))
+                OR a.id IN (SELECT m.area_id FROM app.module_role mr JOIN app.module m ON m.id = mr.module_id
+                             WHERE mr.role_id IN (SELECT role_id FROM #onward))
+                OR a.id IN (SELECT k.area_id FROM app.area_import_key k
+                             WHERE k.item_kind = N'role' AND k.ref_id IN (SELECT role_id FROM #onward)))
+        UNION
+        SELECT N'page', s.path FROM app.slug s WHERE s.claimed_by_role_id IN (SELECT role_id FROM #onward)
+        ORDER BY 1, 2;
 
         -- 3. Administratorzy danych mit Heimat hier, an denen andere Bereiche hängen
         SELECT v.name, a.name

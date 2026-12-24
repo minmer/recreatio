@@ -52,10 +52,10 @@ export function reached(from: string | undefined, order: readonly string[], furt
   return i < 0 || i <= furthest;
 }
 
-/** The furthest task reached: the present one, or any done one (what has appeared stays). */
-export function furthestOf(order: readonly string[], current: string | null, done: readonly string[]): number {
-  let n = current === null ? -1 : order.indexOf(current);
-  for (const d of done) n = Math.max(n, order.indexOf(d));
+/** 2026-12-24 (SCREEN §6) — the furthest task reached: the furthest of the tasks that are open or done (what has appeared stays). */
+export function furthestOf(order: readonly string[], reachedIds: readonly string[]): number {
+  let n = -1;
+  for (const d of reachedIds) n = Math.max(n, order.indexOf(d));
   return n;
 }
 
@@ -148,6 +148,37 @@ export function allTools(cats: readonly ToolCategory[], c: TrayContext): TrayEnt
   for (const cat of cats) if (reached(cat.from, c.order, c.furthest)) walk(cat, []);
   return out;
 }
+
+/**
+ * 2026-12-24 (SCREEN §7) — THE ONE BOX: every tool of the bench at once, in the kit's order. A category is only a small heading before
+ * its tiles; a group of tools (a sub-group of the kit) stands directly under its category's heading, with its own name as a small
+ * heading; the kit's headings stay; "New group" is the last tile under its heading. Categories that have not appeared yet (`from`) are
+ * left out.
+ */
+export function boxEntries(cats: readonly ToolCategory[], c: TrayContext): TrayEntry[] {
+  const out: TrayEntry[] = [];
+  for (const cat of cats) {
+    if (!reached(cat.from, c.order, c.furthest)) continue;
+    const mine: TrayEntry[] = [];
+    const later: TrayEntry[] = [];
+    const walk = (path: readonly string[]) => {
+      for (const e of entriesOf(cat, path, c)) {
+        if (e.kind === 'group') { mine.push({ kind: 'heading', key: `${e.key}:h`, label: e.label }); walk([...path, e.id]); }
+        else if (e.kind === 'new') later.push(e);
+        else mine.push(e);
+      }
+    };
+    walk([]);
+    const items = [...mine, ...later];
+    /* a heading with nothing under it is left out */
+    const kept = items.filter((e, i) => e.kind !== 'heading' || (items[i + 1] !== undefined && items[i + 1]!.kind !== 'heading'));
+    if (kept.some((e) => e.kind !== 'heading')) out.push({ kind: 'heading', key: `${cat.id}:cat`, label: cat.label }, ...kept);
+  }
+  return out;
+}
+
+/** The tiles of the box that take or run a tool (keys 1–9 take the first nine). */
+export const toolTiles = (entries: readonly TrayEntry[]): TrayEntry[] => entries.filter((e) => e.kind === 'tool' || e.kind === 'each' || e.kind === 'new');
 
 /**
  * What a group's tool takes: its kind of mark's `takes`; a group whose kind no kit knows (a group the author prepared in an object's

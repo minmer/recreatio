@@ -51,42 +51,29 @@
   .so-lit, .lv.is-object .lv-thing.is-flash { animation: none; }
 }
 
-/* the layers switched on (readouts, scopes) lie at the foot of the canvas; the scene's own words at its top */
-.so-layers {
-  position: absolute;
-  left: var(--wk-space-2);
-  right: var(--wk-space-2);
-  bottom: var(--wk-space-2);
-  display: grid;
-  gap: var(--wk-space-2);
-  max-height: 38%;
-  overflow: auto;
-  pointer-events: none;
-}
-.so-layers > * { pointer-events: auto; }
-.so-layers .sc-scopes { padding: var(--wk-space-1); border-radius: var(--wk-radius-sm); background: color-mix(in srgb, var(--wk-surface) 92%, transparent); box-shadow: var(--wk-shadow-pop); }
-.so-readouts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--wk-space-1) var(--wk-space-3);
-  padding: var(--wk-space-1) var(--wk-space-2);
-  border-radius: var(--wk-radius-sm);
-  background: color-mix(in srgb, var(--wk-surface) 92%, transparent);
-  box-shadow: var(--wk-shadow-pop);
-  font-size: var(--wk-text-sm);
-}
-.so-readouts[hidden] { display: none; }
-.lv-say.so-say {
-  position: absolute;
-  top: var(--wk-space-2);
-  left: var(--wk-space-2);
-  max-width: min(28rem, calc(100% - 2 * var(--wk-space-2)));
-  background: color-mix(in srgb, var(--wk-accent) 10%, var(--wk-surface));
-  box-shadow: var(--wk-shadow-pop);
-  pointer-events: none;
-}
-.lv-say.so-say[data-mood="ok"] { background: color-mix(in srgb, var(--wk-ok) 14%, var(--wk-surface)); }
-.lv-say.so-say[data-mood="miss"] { background: color-mix(in srgb, var(--wk-danger) 12%, var(--wk-surface)); }
-.lv-say.so-say[hidden] { display: none; }
-/* zoomed in, the small map of the whole scene stands top right: the message keeps clear of it (6.5rem as in scene.css) */
-.lv.is-object:has(.sc-minimap:not([hidden])) .lv-say.so-say { max-width: min(28rem, calc(100% - 6.5rem - 4 * var(--wk-space-2))); }
+/*
+ * 2026-12-24 (SCREEN §8, §9) — on the bench the scene draws no measuring panel and no note over itself (its readouts and graphs are the
+ * bench's measurements, what it says is the bench's message). A wire is hit 26 px wide (`--so-link-hit`, set by the canvas); a chosen
+ * wire is drawn thicker, on a light halo, so that it stands out also where several start at one point; the work of tasks that are done
+ * is pale (its wires, the rings and letters of its groups).
+ */
+.lv.is-object .sc-link-hit { stroke-width: var(--so-link-hit, 26px); }
+.lv.is-object .lv-thing.is-link.is-picked .sc-link { stroke: var(--wk-accent); }
+.so-link-halo, .so-link-picked { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.so-link-halo { stroke: var(--wk-surface); stroke-width: 11px; opacity: 0.9; }
+.so-link-picked { stroke: var(--wk-accent); stroke-width: 6px; }
+.so-ring.is-pale, .so-badge.is-pale { opacity: 0.3; }
+.lv.is-object .lv-thing.is-link.is-pale { opacity: 0.3; }
+/* zoomed in, the small map of the whole scene stands top right, below what the bench lays over that corner */
+.lv.is-object .sc-minimap { top: calc(var(--so-tr, 0px) + var(--wk-space-2)); }
+
+/* 2026-12-24 (SCREEN §9) — the measurements in the bench's one box (`SceneMeasures.tsx`): a table, then the graphs; side by side when wide */
+.so-measures { display: grid; gap: var(--wk-space-3); align-content: start; overflow: auto; padding: var(--wk-space-1); color: var(--wk-ink); }
+.so-measures.is-wide { grid-template-columns: minmax(14rem, 1fr) minmax(0, 2fr); align-items: start; }
+.so-measures-table { width: 100%; border-collapse: collapse; font-size: var(--wk-text-sm); font-variant-numeric: tabular-nums; }
+.so-measures-table th, .so-measures-table td { padding: var(--wk-space-1) var(--wk-space-2); border-bottom: 1px solid var(--wk-line); text-align: start; }
+.so-measures-table thead th { color: var(--wk-muted); font-weight: 600; }
+.so-measures-table tbody th { font-weight: 400; }
+.so-measures-table td { text-align: end; font-weight: 700; white-space: nowrap; }
+.so-measures-none, .so-measures-hint { margin: 0; color: var(--wk-muted); font-size: var(--wk-text-sm); }
+.so-measures-graphs { display: grid; gap: var(--wk-space-1); min-width: 0; }

@@ -51,12 +51,21 @@ export function blockerText(t: Say, blocker: AreaDeletionBlocker): string {
       const list = Array.isArray(d.areas) ? d.areas as { name: string; links: number }[] : [];
       const ending = Number(d.ending ?? 0);
       const staying = Number(d.staying ?? 0);
+      /* Wohin die bleibenden weiter führen: Bereiche ausserhalb, Adressen, die eine ihrer Rollen führt — die ersten zwölf. */
+      const onward = (d.onward ?? {}) as { areas?: unknown; pages?: unknown };
+      const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string') : []);
+      const where = [
+        ...strings(onward.areas).map((name) => t('areasDelete.links.onwardArea', { name })),
+        ...strings(onward.pages).map((path) => t('areasDelete.links.onwardPage', { path }))
+      ];
+      const shown = where.length > 12 ? [...where.slice(0, 12), t('areasDelete.links.onwardMore', { count: where.length - 12 })] : where;
       return [
         t('areasDelete.blocker.linksInside', {
           areas: list.map((one) => t('areasDelete.others.area', { name: one.name, who: t('areasDelete.others.links', { count: one.links }) })).join('; ')
         }),
         ending > 0 ? t('areasDelete.links.ending', { count: ending }) : null,
-        staying > 0 ? t('areasDelete.links.staying', { count: staying }) : null
+        staying > 0 ? t('areasDelete.links.staying', { count: staying }) : null,
+        staying > 0 && shown.length > 0 ? t('areasDelete.links.onward', { list: shown.join(', ') }) : null
       ].filter((x): x is string => x !== null).join(' ');
     }
     case 'childKept': return t('areasDelete.blocker.childKept', { areas: names(blocker.detail) });

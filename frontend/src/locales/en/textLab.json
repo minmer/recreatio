@@ -72,7 +72,7 @@
     "shared": "Shared"
   },
   "view": {
-    "label": "Text {name}: a tap takes a word, a number the verse; arrows go from word to word, Shift takes a range, Enter acts, + and − zoom",
+    "label": "Text {name}: a tap takes a word, a number the verse; arrows go from word to word, Shift takes a range, Enter acts, L chooses a link at the word, + and − zoom",
     "prev": "Previous verse",
     "next": "Next verse",
     "pieces": "What is marked in this verse",

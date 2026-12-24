@@ -15,7 +15,10 @@
   },
   "say": {
     "second": "Now touch the second thing.",
-    "place": "Tap a place on the object."
+    "place": "Tap a place on the object.",
+    "undone": "Taken back.",
+    "done": "Done: {name}.",
+    "doneAll": "Done: {name}. All tasks are done."
   },
   "groups": {
     "unnamed": "Group {n}",
@@ -32,7 +35,12 @@
     "several": "{name} and {count} more",
     "open": "Properties of {name}",
     "options": "What can be done with it",
-    "none": "Nothing can be done with this here."
+    "none": "Nothing can be done with this here.",
+    "values": "Values",
+    "actions": "What can be done",
+    "group": "Group",
+    "linkTo": "{name} …",
+    "remove": "Delete"
   },
   "tray": {
     "search": "Search",
@@ -41,7 +49,10 @@
     "empty": "Nothing here yet.",
     "nothingFound": "Nothing found.",
     "missing": "Missing: {name}",
-    "left": { "one": "{count} left", "other": "{count} left" }
+    "left": {
+      "one": "{count} left",
+      "other": "{count} left"
+    }
   },
   "ask": {
     "step": "{n} of {count}",
@@ -77,7 +88,27 @@
     "now": "Now",
     "openState": "Open",
     "bonus": "extra",
-    "check": "Check"
+    "check": "Check",
+    "list": "List",
+    "tree": "Tree",
+    "materials": "Materials",
+    "canNow": "Can be done now",
+    "started": "{ok} of {all}",
+    "before": "Comes before",
+    "after": "Comes after",
+    "result": "Result",
+    "show": "Show on the bench",
+    "answer": "Answer the question",
+    "empty": "Start on an empty bench",
+    "shared": "Back to the shared bench",
+    "leave": "Leave the laboratory",
+    "full": "Full screen",
+    "window": "Leave full screen",
+    "brief": "What it is about",
+    "onOwn": "On its own bench: {name}",
+    "goals": "What must hold",
+    "nothing": "Nothing here.",
+    "materialBack": "Back to the materials"
   },
   "verdict": {
     "right": "Right",
@@ -127,5 +158,41 @@
     "took": "Newer work on this bench came in and is shown now. Undo brings back what was here.",
     "kept": "Older work on this bench came in; what is here is newer and stays. Undo shows the older one.",
     "unread": "The saved work on “{name}” cannot be opened in this version of the app. It stays as it was saved and is not changed here; load the page anew to go on with it."
+  },
+  "mode": {
+    "hand": "Hand",
+    "box": "Tools",
+    "tool": "Tool",
+    "pick": "Chosen",
+    "tasks": "Tasks"
+  },
+  "line": {
+    "hand": "Tap a thing to see it, or take a tool.",
+    "box": "Choose a tool.",
+    "tool": "{name}: tap where it goes.",
+    "pick": "{name}",
+    "danger": "Careful: {text}"
+  },
+  "way": {
+    "close": "Close",
+    "putAway": "Put away",
+    "back": "Back to the bench"
+  },
+  "tools": {
+    "open": "Tools",
+    "change": "Change the tool ({name})",
+    "putAway": "Put away {name}",
+    "search": "Search the tools",
+    "none": "No tool here.",
+    "keys": "Key {n}"
+  },
+  "ring": {
+    "label": "Tasks: {done} of {count} done",
+    "close": "Close the tasks"
+  },
+  "measure": {
+    "title": "Measurements: {name}",
+    "more": "All measurements of {name}",
+    "table": "Values"
   }
 }

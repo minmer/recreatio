@@ -207,8 +207,9 @@ export function taskWords(p: WsTaskPlan): string {
   return first?.card == null ? '' : first.card.prompt.map((x) => x.text).join(' ').trim();
 }
 
-/** A text of markup as one line for the task line (formulas and marks left as they are written, without the signs of emphasis). */
-export const plainLine = (s: string): string => s.replace(/\[\[([^\]|]*)\|[^\]]*\]\]/g, '$1').replace(/[*_#>`]/g, '').replace(/\s+/g, ' ').trim();
+/** A text of markup as one line for the task line (formulas and marks left as they are written, without the signs of emphasis).
+ *  2026-12-24 (SCREEN-ORDER §10.5): a `{{finding:…}}` not put in before (`taskText`, TaskTexts.tsx) is „…”, never code. */
+export const plainLine = (s: string): string => s.replace(/\{\{finding:[^}]*\}\}/g, '…').replace(/\[\[([^\]|]*)\|[^\]]*\]\]/g, '$1').replace(/[*_#>`]/g, '').replace(/\s+/g, ' ').trim();
 
 /** How a task stands on the bench. */
 export function taskState(id: string, done: ReadonlySet<string>, avail: ReadonlyMap<string, Availability>, ignoreLocks: boolean): 'done' | 'open' | 'locked' {

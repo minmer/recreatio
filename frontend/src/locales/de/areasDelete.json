@@ -85,6 +85,10 @@
   },
   "links": {
     "ending": { "one": "{count} Link führt nur hierher — er funktioniert dann nicht mehr.", "other": "{count} Links führen nur hierher — sie funktionieren dann nicht mehr." },
-    "staying": { "one": "{count} Link öffnet auch andere Bereiche — dort funktioniert er weiter, nur hierher führt er nicht mehr.", "other": "{count} Links öffnen auch andere Bereiche — dort funktionieren sie weiter, nur hierher führen sie nicht mehr." }
+    "staying": { "one": "{count} Link führt auch woandershin als in diese Bereiche — dort funktioniert er weiter, nur hierher führt er nicht mehr.", "other": "{count} Links führen auch woandershin als in diese Bereiche — dort funktionieren sie weiter, nur hierher führen sie nicht mehr." },
+    "onward": "Wohin sie weiter führen: {list}.",
+    "onwardArea": "Bereich {name}",
+    "onwardPage": "Seite /{path}",
+    "onwardMore": "+{count} weitere"
   }
 }

@@ -85,6 +85,12 @@ export interface TextHost {
   objectFor(text: string): string | null;
   /** A piece longer or shorter (its handles). */
   resize(segId: string, a: number, b: number): boolean;
+  /** Is this address one of this run's (this object's or another over the same run)? */
+  ownsAddress(a: Address): boolean;
+  /** 2026-12-24 (SCREEN §9) — what the view asks the learner now (a lifted handle: "tap the word…"); the bench says it (`notice`). */
+  tell(text: string | null): void;
+  /** 2026-12-24 (SCREEN §7) — the view says where a thing stands (`rectOf`). */
+  onRect(answer: (at: TextAt) => { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null): () => void;
 }
 
 export class TextObject implements BenchObject, TextHost {
@@ -99,6 +105,7 @@ export class TextObject implements BenchObject, TextHost {
   private readonly marks: ReadonlyMap<string, MarkKind>;
   private seen: readonly BenchGroup[] = [];
   private readonly reveals = new Set<(at: TextAt) => void>();
+  private readonly rects = new Set<(at: TextAt) => { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null>();
   /** Its entry in the family (the texts it shows): leaving, it takes out only this one. */
   private readonly entry: readonly string[];
 
@@ -152,6 +159,7 @@ export class TextObject implements BenchObject, TextHost {
   private family(): Map<string, readonly string[]> { return FAMILY.get(this.run) ?? new Map([[this.id, this.texts.map((x) => x.id)]]); }
   /** Is this address one of this run's (this object's or a sibling's)? */
   private owns(a: Address): boolean { return this.family().has(a.object); }
+  ownsAddress(a: Address): boolean { return this.owns(a); }
   private shows(text: string): boolean { return this.texts.some((x) => x.id === text); }
   objectFor(text: string): string | null {
     if (this.shows(text)) return this.id;
@@ -348,11 +356,10 @@ export class TextObject implements BenchObject, TextHost {
       if (ax === undefined || bx === undefined) return false;
       const kinds = this.run.world.kit.linkKinds.filter((k) => run.offered('linkKinds', k.id));
       const kind = this.nameValue(step.as, names) ?? kinds[0]?.id ?? '';
-      const sa = this.pieceOf(ax);
-      const sb = sa === null ? null : this.pieceOf(bx);
-      const id = sa === null || sb === null ? null : run.link(sa, sb, kind);
-      if (id === null) { run.sweep(); return false; }
-      return true;
+      const ea = this.endOf(ax);
+      const eb = this.endOf(bx);
+      /* both pieces and the link in ONE step (SCREEN §10.2): nothing changes when it cannot be made */
+      return ea !== null && eb !== null && run.connect(ea, eb, kind) !== null;
     }
     if ('remove' in step) {
       let ok = false;
@@ -385,10 +392,10 @@ export class TextObject implements BenchObject, TextHost {
     return 'find' in step || 'show' in step;
   }
 
-  /** The piece a place stands for (a link's end): a mark itself, or the words as a piece of no group. */
-  private pieceOf(x: TextAt): string | null {
+  /** What a place stands for as a link's end: a mark itself (its id), or the words (a piece of no group is made on them). */
+  private endOf(x: TextAt): string | { readonly t: string; readonly a: number; readonly b: number } | null {
     if (x.kind === 'mark') return this.run.seg(x.mark) === undefined ? null : x.mark;
-    if (x.kind === 'range') return this.run.mark(x.t, x.a, x.b, null);
+    if (x.kind === 'range') return { t: x.t, a: x.a, b: x.b };
     return null;
   }
 
@@ -491,16 +498,33 @@ export class TextObject implements BenchObject, TextHost {
    * a verdict's `linked(a, b, kind)` and the bench's answer (`benchGiven`). Each link once across the objects over this run: the object
    * that shows its first end gives it. An end in a text no object shows cannot be addressed: such a link is not given.
    */
-  links(): readonly { readonly kind: string; readonly a: Address; readonly b: Address }[] {
-    const out: { kind: string; a: Address; b: Address }[] = [];
+  links(): readonly { readonly kind: string; readonly a: Address; readonly b: Address; readonly at: Address }[] {
+    const out: { kind: string; a: Address; b: Address; at: Address }[] = [];
     for (const l of this.run.state().links) {
       const ga = this.run.seg(l.a);
       const gb = this.run.seg(l.b);
       const a = ga === undefined ? null : this.pieceAddress(ga);
       const b = gb === undefined ? null : this.pieceAddress(gb);
-      if (a !== null && b !== null && a.object === this.id) out.push({ kind: l.kind, a, b });
+      /* 2026-12-24 (SCREEN §8) — `at`: the link's own address (each link its own, also several at one word) */
+      if (a !== null && b !== null && a.object === this.id) out.push({ kind: l.kind, a, b, at: { object: this.id, at: { link: l.id } } });
     }
     return out;
+  }
+
+  /**
+   * 2026-12-24 (SCREEN §7) — WHERE A THING STANDS on the screen (viewport px): words, a mark, a link (its line, or its number). The view
+   * that draws this object answers (`onRect`); null: not drawn now (no view, the overview, the verse not shown).
+   */
+  rectOf(at: Address): { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null {
+    if (at.object !== this.id) return null;
+    const x = readTextAt(at.at);
+    if (x === null) return null;
+    for (const ask of [...this.rects]) { const r = ask(x); if (r !== null) return r; }
+    return null;
+  }
+  onRect(answer: (at: TextAt) => { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null): () => void {
+    this.rects.add(answer);
+    return () => { this.rects.delete(answer); };
   }
 
   env(view: Pick<BenchView, 'groups' | 'members'>): { readonly names: Readonly<Record<string, unknown>>; readonly functions: ReadonlyMap<string, unknown> } {
@@ -526,9 +550,23 @@ export class TextObject implements BenchObject, TextHost {
     if (keptBy(state) !== null) return;
     this.run.load(textStateOf(state));
   }
-  subscribe(listener: () => void): () => void { return this.run.subscribe(listener); }
+  /** 2026-12-24 (SCREEN §9) — what it asks now (a handle lifted: the next word tapped takes it there), never drawn over itself. */
+  private told: string | null = null;
+  private readonly hearers = new Set<() => void>();
+  notice(): { readonly text: string; readonly danger: boolean } | null { return this.told === null ? null : { text: this.told, danger: false }; }
+  tell(text: string | null): void {
+    if (text === this.told) return;
+    this.told = text;
+    for (const f of [...this.hearers]) f();
+  }
+  subscribe(listener: () => void): () => void {
+    const off = this.run.subscribe(listener);
+    this.hearers.add(listener);
+    return () => { off(); this.hearers.delete(listener); };
+  }
   dispose(): void {
     this.reveals.clear();
+    this.rects.clear();
     /* only its own entry: an object made again under the same id (or in a family started since) stays where it is */
     const family = FAMILY.get(this.run);
     if (family?.get(this.id) === this.entry) family.delete(this.id);

@@ -87,6 +87,10 @@
   },
   "links": {
     "ending": { "one": "{count} link prowadzi tylko tutaj — przestanie działać.", "few": "{count} linki prowadzą tylko tutaj — przestaną działać.", "many": "{count} linków prowadzi tylko tutaj — przestaną działać.", "other": "{count} linku prowadzi tylko tutaj — przestanie działać." },
-    "staying": { "one": "{count} link otwiera też inne obszary — tam działa dalej, tylko tutaj już nie prowadzi.", "few": "{count} linki otwierają też inne obszary — tam działają dalej, tylko tutaj już nie prowadzą.", "many": "{count} linków otwiera też inne obszary — tam działają dalej, tylko tutaj już nie prowadzą.", "other": "{count} linku otwiera też inne obszary — tam działa dalej, tylko tutaj już nie prowadzi." }
+    "staying": { "one": "{count} link prowadzi też gdzie indziej niż do tych obszarów — tam działa dalej, tylko tutaj już nie prowadzi.", "few": "{count} linki prowadzą też gdzie indziej niż do tych obszarów — tam działają dalej, tylko tutaj już nie prowadzą.", "many": "{count} linków prowadzi też gdzie indziej niż do tych obszarów — tam działają dalej, tylko tutaj już nie prowadzą.", "other": "{count} linku prowadzi też gdzie indziej niż do tych obszarów — tam działa dalej, tylko tutaj już nie prowadzi." },
+    "onward": "Dokąd prowadzą dalej: {list}.",
+    "onwardArea": "obszar {name}",
+    "onwardPage": "strona /{path}",
+    "onwardMore": "+{count} więcej"
   }
 }

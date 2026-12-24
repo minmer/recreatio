@@ -454,12 +454,28 @@ internal static class AreaDeletionChecks
                 INSERT INTO app.invitation (id, role_id, token_sha256, sealed_role_key, created_by_role_id, created_at, expires_at, purpose)
                 VALUES (@id, @l, @tok, @b, @by, @now, DATEADD(day, 30, @now), N'area-link');
                 """, ("@id", wide), ("@l", wideRole), ("@tok", Guid.NewGuid().ToByteArray().Concat(Guid.NewGuid().ToByteArray()).ToArray()), ("@b", Blob), ("@by", t.Person), ("@now", now));
+            /* … und ein dritter wie in einer Wspólnota: sein Link hält eine Position (sie schreibt in W1), und die Position
+               führt eine Adresse — so bleibt sie, und der Link mit ihr. */
+            var position = await RoleAsync("role");
+            await MemberAsync(position, w1, "write", t.Person);
+            var heldRole = await RoleAsync("role");
+            await HoldsAsync(heldRole, position);
+            var held = Guid.NewGuid();
+            var address = $"zz-adel-{stamp}/rejon";
+            await ExecAsync("""
+                INSERT INTO app.invitation (id, role_id, token_sha256, sealed_role_key, created_by_role_id, created_at, expires_at, purpose)
+                VALUES (@id, @l, @tok, @b, @by, @now, DATEADD(day, 30, @now), N'area-link');
+                INSERT INTO app.slug (id, path, created_at, claimed_by_role_id, claimed_at) VALUES (NEWID(), @p, @now, @pos, @now);
+                """, ("@id", held), ("@l", heldRole), ("@tok", Guid.NewGuid().ToByteArray().Concat(Guid.NewGuid().ToByteArray()).ToArray()), ("@b", Blob), ("@by", t.Person),
+                ("@now", now), ("@p", address), ("@pos", position));
             var second = await LookAsync(true);
             check(second is { Blocked: false, NeedsLetGoLinks: true, NeedsLetGo: false } && second.Blockers.All(b => b.Code is not ("childKept" or "othersInside")),
                 "with children: where only links lead in, it does not block — it needs the links consent");
             check(LinksIn(second).Contains($"Drzewo-3 {stamp}") && LinksIn(second).Contains($"Drzewo-2 {stamp}") && LinksIn(second).Contains("\"links\":1")
-                && LinksIn(second).Contains("\"ending\":1") && LinksIn(second).Contains("\"staying\":1"),
-                "with children: the links are named per area — one ends with its role, one keeps working elsewhere");
+                && LinksIn(second).Contains($"Drzewo-1 {stamp}") && LinksIn(second).Contains("\"ending\":1") && LinksIn(second).Contains("\"staying\":2"),
+                "with children: the links are named per area — one ends with its role, two keep working elsewhere");
+            check(LinksIn(second).Contains($"\"areas\":[\"Poza drzewem {stamp}\"]") && LinksIn(second).Contains($"\"pages\":[\"{address}\"]"),
+                "with children: where the staying links still lead is named — the area outside, and the address a held position leads");
             check((await GoAsync()).Code == "links" && await CountAsync("SELECT COUNT(*) FROM app.area WHERE id IN (@w, @c);", ("@w", w), ("@c", w3)) == 2,
                 "with children: without the links consent it is refused, nothing changed");
 
@@ -491,6 +507,11 @@ internal static class AreaDeletionChecks
                 && await CountAsync("SELECT COUNT(*) FROM app.certificate WHERE subject_role_id = @r AND scope_id = @x;", ("@r", wideRole), ("@x", outside)) == 1
                 && await CountAsync("SELECT COUNT(*) FROM app.certificate WHERE subject_role_id = @r AND scope_id = @x;", ("@r", wideRole), ("@x", w2)) == 0,
                 "with children: the link that led only here is gone; the other still opens the area outside, no longer the tree");
+            check(await CountAsync("SELECT COUNT(*) FROM app.invitation WHERE id = @i AND revoked_at IS NULL;", ("@i", held)) == 1
+                && await CountAsync("SELECT COUNT(*) FROM app.slug WHERE path = @p AND claimed_by_role_id = @r;", ("@p", address), ("@r", position)) == 1
+                && await CountAsync("SELECT COUNT(*) FROM app.role WHERE id = @r AND revoked_at IS NULL;", ("@r", position)) == 1
+                && await CountAsync("SELECT COUNT(*) FROM app.certificate WHERE subject_role_id = @r;", ("@r", position)) == 0,
+                "with children: the position that leads an address stays with it (and the link holding it), without its place in the tree");
             check(await CountAsync("SELECT COUNT(*) FROM app.area WHERE id IN (@w, @a, @b, @c, @d, @v, @m);",
                     ("@w", w), ("@a", w1), ("@b", w2), ("@c", w2a), ("@d", w3), ("@v", v), ("@m", mini)) == 0
                 && await CountAsync("SELECT COUNT(*) FROM app.certificate WHERE scope_id IN (@a, @c, @d);", ("@a", w1), ("@c", w2a), ("@d", w3)) == 0

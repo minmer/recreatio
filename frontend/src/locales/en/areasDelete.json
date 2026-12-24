@@ -85,6 +85,10 @@
   },
   "links": {
     "ending": { "one": "{count} link leads only here — it stops working.", "other": "{count} links lead only here — they stop working." },
-    "staying": { "one": "{count} link also opens other areas — it keeps working there, it just no longer leads in here.", "other": "{count} links also open other areas — they keep working there, they just no longer lead in here." }
+    "staying": { "one": "{count} link also leads somewhere outside these areas — it keeps working there, it just no longer leads in here.", "other": "{count} links also lead somewhere outside these areas — they keep working there, they just no longer lead in here." },
+    "onward": "Where they still lead: {list}.",
+    "onwardArea": "area {name}",
+    "onwardPage": "page /{path}",
+    "onwardMore": "+{count} more"
   }
 }

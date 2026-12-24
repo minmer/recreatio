@@ -28,7 +28,16 @@ import { handsOf, taskQuestions } from './benchSheet';
 
 type Raw = Record<string, unknown>;
 const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
-const asList = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]);
+
+/**
+ * 2026-12-24 (SCREEN-ORDER §10.4) — TARGETS AS A LIST WITH IDS, from either way they are written: an object keyed by id (as the guide
+ * writes them: {"deeds": {…}}) or a list of targets with "id". A target without an id in a list keeps its place (`readTargets` names it).
+ */
+export function targetList(v: unknown): unknown[] {
+  if (Array.isArray(v)) return v;
+  if (!isObj(v)) return [];
+  return Object.entries(v).map(([id, x]) => (isObj(x) ? { ...x, id } : x));
+}
 
 /** One thing a task asks to be fulfilled. */
 export interface SheetPart {
@@ -55,7 +64,7 @@ export function linesOfTask(task: SceneTaskSpec | null | undefined): GoalLine[] 
 /** The task's own goal (`goal`, `check`, the task's and the worksheet's `targets`) — `null`: it has none. */
 export function ownPart(ws: Workspace, task: WsTask, kits: SceneKits): SheetPart | null {
   if (task.goal === undefined && task.check === undefined) return null;
-  const targets = [...asList(task.targets), ...asList(ws.targets)];
+  const targets = [...targetList(task.targets), ...targetList(ws.targets)];
   const spec = readSceneTask({
     kind: 'build', ...(task.goal === undefined ? {} : { goal: task.goal }), ...(task.check === undefined ? {} : { check: task.check }), ...(targets.length === 0 ? {} : { targets })
   }, kits.checks, kits.defaults);

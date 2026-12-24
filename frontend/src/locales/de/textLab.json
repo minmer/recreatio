@@ -72,7 +72,7 @@
     "shared": "Gemeinsam"
   },
   "view": {
-    "label": "Text {name}: ein Tippen nimmt ein Wort, eine Nummer den Vers; Pfeile gehen von Wort zu Wort, Umschalt nimmt einen Bereich, Eingabe handelt, + und − zoomen",
+    "label": "Text {name}: ein Tippen nimmt ein Wort, eine Nummer den Vers; Pfeile gehen von Wort zu Wort, Umschalt nimmt einen Bereich, Eingabe handelt, L wählt eine Verbindung am Wort, + und − zoomen",
     "prev": "Voriger Vers",
     "next": "Nächster Vers",
     "pieces": "Was in diesem Vers markiert ist",

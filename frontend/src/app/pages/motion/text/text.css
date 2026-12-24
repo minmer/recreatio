@@ -202,3 +202,40 @@
 .txo-note, .txo-field { flex: 1 0 100%; margin: 0; padding-inline-start: var(--wk-space-2); overflow-wrap: anywhere; }
 .txo-note .ui-icon { inline-size: 0.9em; block-size: 0.9em; vertical-align: -0.1em; }
 @media (prefers-reduced-motion: reduce) { .tx-h.is-armed::after { transform: none; } }
+
+/* 2026-12-24 (SCREEN §3, §8) — the text on the bench: it begins beside / below the bench's circles (two floats that keep their corners
+   free, sized from `corners`), its end scrolls clear of the lower ones; a text that may get links has room for their lines from the start */
+.txo { display: block; padding-block-end: max(var(--wk-space-7), calc(var(--txo-end, 0px) + var(--wk-space-3))); }
+.txo > .tx-text + .tx-text, .txo > .txo-over + .txo-over { margin-block-start: var(--wk-space-3); }
+.txo-over { display: block; }
+.txo-over > .txo-row + .txo-row { margin-block-start: calc(var(--wk-space-1) / 2); }
+.txo-close { display: block; }
+.txo-close > :not(.txo-corner) ~ :not(.txo-corner) { margin-block-start: var(--wk-space-3); }
+.txo-corner { display: block; pointer-events: none; }
+.txo-corner.is-tl { float: inline-start; inline-size: var(--txo-lead-w, 0px); block-size: var(--txo-lead-h, 0px); }
+.txo-corner.is-tr { float: inline-end; inline-size: var(--txo-trail-w, 0px); block-size: var(--txo-trail-h, 0px); }
+.txo.is-benched .tx-head { padding-inline-start: var(--txo-lead-w, 0px); padding-inline-end: var(--txo-trail-w, 0px); }
+.txo.is-lining { padding-inline: var(--wk-space-5); }
+.txo.is-lining .tx-v { line-height: 2.5; }
+.txo.is-lining.is-zoom-2 .tx-v { line-height: 2.8; }
+/* a link: a line from word to word in the colour of its kind and a dash of its kind (never by colour alone), a dot at each word */
+.txo-lines { position: absolute; inset-block-start: 0; inset-inline-start: 0; overflow: visible; pointer-events: none; }
+.txo-link-line { fill: none; stroke: var(--tx, var(--wk-ink-2)); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; transition: stroke-width 120ms ease; }
+.txo-link-end { fill: var(--tx, var(--wk-ink-2)); stroke: var(--wk-surface); stroke-width: 1; }
+.txo-link.is-asked .txo-link-end { fill: var(--wk-surface); stroke: var(--tx, var(--wk-ink-2)); stroke-width: 1.5; }
+.txo-link-ask { fill: var(--wk-ink); font-size: var(--wk-text-xs); font-weight: 700; text-anchor: middle; }
+/* what a finger hits: 24 px wide, not seen */
+.txo-link-hit { fill: none; stroke: transparent; stroke-width: 24; stroke-linecap: round; pointer-events: stroke; cursor: pointer; }
+.txo.is-dragging .txo-link-hit, .txo.is-locked .txo-link-hit { pointer-events: none; }
+.txo-link:hover .txo-link-line { stroke-width: 3; }
+.txo-link.is-picked .txo-link-line { stroke-width: 5; }
+.txo-link.is-picked .txo-link-end { r: 5; stroke-width: 2; }
+.txo-link.is-pale { opacity: 0.3; }
+.txo-link.is-flash .txo-link-line { animation: txo-link-flash 800ms ease 2; }
+@keyframes txo-link-flash { 50% { stroke-width: 6; } }
+@media (prefers-reduced-motion: reduce) { .txo-link-line { transition: none; } .txo-link.is-flash .txo-link-line { animation: none; stroke-width: 4; } }
+.tx-num.is-picked { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
+.tx-num.is-pale { opacity: 0.35; }
+/* the work of tasks that are done: pale, so that the open work stands out */
+.tx-seg.is-pale { background: color-mix(in srgb, var(--tx, var(--wk-line)) 6%, transparent); border-bottom-color: color-mix(in srgb, var(--tx, var(--wk-line)) 35%, transparent); }
+.tx-seg.is-pale > .tx-hold > .tx-letter { opacity: 0.4; }

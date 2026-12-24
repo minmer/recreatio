@@ -12,24 +12,37 @@
  *   solution laid over the work (`ghost`), the colour of the hand while a drag marks.
  */
 
-import { Fragment, useEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 
 import { useT } from '../../../core/i18n';
 import { Icon } from '../../../ui/icons';
-import type { Address, BenchGroup, ObjectViewProps } from '../bench/benchTypes';
+import { LINK_KIND, type Address, type BenchGroup, type ObjectViewProps } from '../bench/benchTypes';
 import { TEXT_LINES, verseOf, type TextSource } from './textModel';
 import { readTextState, TextRun, type TextSeg } from './textRun';
 import { TextSection, type PieceLook, type WordRange } from './TextSection';
-import { otherEnd, piecesAt, readTextAt, tapAt, takesWords, verseAt, type TextHost } from './textBench';
+import { otherEnd, piecesAt, readTextAt, tapAt, takesWords, verseAt, type TextAt, type TextHost } from './textBench';
 import { classify, pinchStep, GESTURE, type Gesture, type PathPoint } from './textGestures';
+import { distanceTo, linesOf, routeLinks, type LineBox, type LinkRoute, type LinkToDraw } from './textLines';
 import { groupTone, ownColours, shortLoc, toneOf } from './textWords';
 import './text.css';
+
+/** Measuring after the layout in a browser (on the server: nothing to measure). */
+const useMeasure = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+/**
+ * 2026-12-24 (SCREEN §8) — from how many links in sight a text keeps their NUMBERS instead of lines (more lines are no longer read
+ * one by one). A matter of reading, not of a subject.
+ */
+const LINES_MOST = 12;
+/** The dash of a kind of link by its place in the kit (colour is never alone). */
+const DASHES = ['', '7 4', '2 3', '10 3 2 3'];
 
 /** What a pointer began on. */
 type Start =
   | { readonly on: 'w'; readonly t: string; readonly w: number }
   | { readonly on: 'h'; readonly t: string; readonly w: number; readonly seg: string | null; readonly end: 'a' | 'b' }
   | { readonly on: 'num'; readonly link: string; readonly from: string }
+  | { readonly on: 'line'; readonly link: string }
   | { readonly on: 'loc'; readonly t: string; readonly vi: number }
   | { readonly on: 'none' };
 
@@ -70,6 +83,8 @@ function startOf(target: EventTarget | null): Start {
   const h = el?.closest<HTMLElement>('[data-h]');
   const w = el?.closest<HTMLElement>('[data-w]');
   if (h != null && w != null) return { on: 'h', t, w: Number(w.dataset.w), seg: h.dataset.hseg ?? null, end: h.dataset.h === 'a' ? 'a' : 'b' };
+  const line = el?.closest<Element>('[data-line]');
+  if (line != null) return { on: 'line', link: line.getAttribute('data-line') ?? '' };
   const num = el?.closest<HTMLElement>('[data-link]');
   if (num != null) return { on: 'num', link: num.dataset.link!, from: num.dataset.from ?? '' };
   const loc = el?.closest<HTMLElement>('[data-vn]');
@@ -179,6 +194,124 @@ export function TextView(props: Props) {
     return theirs === undefined ? null : look(theirs);
   };
 
+  /* -- links: chosen, pale, drawn as lines from word to word (SCREEN §8) -------------------------------------------------------- */
+  const linkIdOf = (a: Address): string | null => { if (!host.ownsAddress(a)) return null; const x = readTextAt(a.at); return x?.kind === 'link' ? x.link : null; };
+  const pickedLinks = new Set(selected.flatMap((a) => { const id = linkIdOf(a); return id === null ? [] : [id]; }));
+  const paleLinks = new Set((view.pale?.links ?? []).flatMap((a) => { const id = linkIdOf(a); return id === null ? [] : [id]; }));
+  const paleGroups = new Set(view.pale?.groups ?? []);
+  /* a text that may get links has the room for their lines from the start, so nothing moves when the first one is drawn */
+  const lining = object.linkKinds().length > 0 || state.links.length > 0;
+  const shownVerse = (() => {
+    if (zoom !== 2 || focused === null) return null;
+    const text = run.text(focused.t);
+    const v = text?.verses[Math.min(focused.vi, text.verses.length - 1)];
+    return v === undefined ? null : { t: focused.t, a: v.start, b: v.start + v.spans.length - 1 };
+  })();
+  const inSight = (g: TextSeg | undefined): boolean => g !== undefined && host.texts.some((x) => x.id === g.t)
+    && (zoom === 1 || (shownVerse !== null && g.t === shownVerse.t && g.a <= shownVerse.b && shownVerse.a <= g.b));
+  /* both ends drawn here: a line (when there are not too many to read); an end elsewhere: its number */
+  const drawable = zoom === 0 ? [] : state.links.filter((l) => inSight(run.seg(l.a)) && inSight(run.seg(l.b)));
+  const asLines = drawable.length <= LINES_MOST ? drawable : [];
+  const lineIds = new Set(asLines.map((l) => l.id));
+  const [routes, setRoutes] = useState<readonly LinkRoute[]>([]);
+  const [tick, retick] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (root === null || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => retick());
+    ro.observe(root);
+    root.querySelectorAll('.tx-text').forEach((el) => ro.observe(el));
+    void document.fonts?.ready.then(() => retick());
+    return () => ro.disconnect();
+  }, [zoom, host.texts.length]);
+  useMeasure(() => {
+    const root = rootRef.current;
+    const v = root?.querySelector<HTMLElement>('.tx-v') ?? null;
+    const sec = root?.querySelector<HTMLElement>('.tx-text') ?? null;
+    if (root == null || v === null || sec === null || asLines.length === 0) { if (routes.length > 0) setRoutes([]); return; }
+    const box = root.getBoundingClientRect();
+    const toBox = (r: DOMRect): LineBox => ({ l: r.left - box.left + root.scrollLeft, r: r.right - box.left + root.scrollLeft, t: r.top - box.top + root.scrollTop, b: r.bottom - box.top + root.scrollTop });
+    const lh = parseFloat(getComputedStyle(v).lineHeight) || v.getBoundingClientRect().height;
+    const s = toBox(sec.getBoundingClientRect());
+    const piece = (id: string): LinkToDraw['ends'][number] => {
+      const g = run.seg(id);
+      const scope = g === undefined ? null : root.querySelector(`[data-tx="${CSS.escape(g.t)}"]`);
+      const words: LineBox[] = [];
+      if (g !== undefined && scope !== null) for (let w = g.a; w <= g.b; w += 1) {
+        const el = scope.querySelector(`[data-w="${w}"]`);
+        if (el !== null) words.push(toBox(el.getBoundingClientRect()));
+      }
+      return { key: id, lines: linesOf(words) };
+    };
+    const next = routeLinks(asLines.map((l) => ({ id: l.id, ends: [piece(l.a), piece(l.b)] as const })), { lh, left: s.l, right: s.r });
+    if (JSON.stringify(next) !== JSON.stringify(routes)) setRoutes(next);
+  });
+  void tick;
+
+  /* -- where a thing stands (`rectOf`, SCREEN §7): viewport px ----------------------------------------------------------------- */
+  const rectNow = useRef<(x: TextAt) => { x: number; y: number; w: number; h: number } | null>(() => null);
+  rectNow.current = (x) => {
+    const root = rootRef.current;
+    if (root === null) return null;
+    const union = (els: readonly Element[]) => {
+      const rs = els.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 || r.height > 0);
+      if (rs.length === 0) return null;
+      const l = Math.min(...rs.map((r) => r.left)); const tp = Math.min(...rs.map((r) => r.top));
+      return { x: l, y: tp, w: Math.max(...rs.map((r) => r.right)) - l, h: Math.max(...rs.map((r) => r.bottom)) - tp };
+    };
+    if (x.kind === 'range') {
+      const scope = root.querySelector(`[data-tx="${CSS.escape(x.t)}"]`);
+      const els: Element[] = [];
+      for (let w = x.a; scope !== null && w <= x.b; w += 1) { const el = scope.querySelector(`[data-w="${w}"]`); if (el !== null) els.push(el); }
+      return union(els);
+    }
+    if (x.kind === 'mark') return union([...root.querySelectorAll(`[data-seg="${CSS.escape(x.mark)}"]`)]);
+    if (x.kind === 'link') {
+      const r = routes.find((y) => y.id === x.link);
+      if (r !== undefined) {
+        const box = root.getBoundingClientRect();
+        return { x: box.left - root.scrollLeft + r.box.l, y: box.top - root.scrollTop + r.box.t, w: r.box.r - r.box.l, h: r.box.b - r.box.t };
+      }
+      return union([...root.querySelectorAll(`[data-link="${CSS.escape(x.link)}"]`)]);
+    }
+    return null;
+  };
+  useEffect(() => host.onRect((x) => rectNow.current(x)), [host]);
+
+  /* -- the corners the bench's circles cover (SCREEN §3): the text starts beside / below them, its end scrolls clear of them --- */
+  const corners = props.corners;
+  const benched = corners !== undefined;
+  const cornerKey = corners === undefined ? '' : [corners.tl, corners.tr, corners.bl, corners.br].map((c) => `${c.w}x${c.h}`).join(' ');
+  useMeasure(() => {
+    const root = rootRef.current;
+    if (root === null) return;
+    const cs = getComputedStyle(root);
+    const padT = parseFloat(cs.paddingTop) || 0;
+    const padL = parseFloat(cs.paddingLeft) || 0;
+    const padR = parseFloat(cs.paddingRight) || 0;
+    const head = root.querySelector<HTMLElement>('.tx-head');
+    const headH = head === null ? 0 : head.offsetHeight + (parseFloat(getComputedStyle(head).marginBottom) || 0);
+    const px = (n: number) => `${Math.max(0, Math.round(n))}px`;
+    const set = (name: string, n: number) => root.style.setProperty(name, px(n));
+    const tl = corners?.tl; const tr = corners?.tr;
+    const room = (c: typeof tl, pad: number) => (c === undefined || c.w <= 0 || c.h <= 0 ? 0 : c.w - pad + 4);
+    set('--txo-lead-w', room(tl, padL));
+    set('--txo-lead-h', tl === undefined || room(tl, padL) === 0 ? 0 : tl.h - padT - headH + 2);
+    set('--txo-trail-w', room(tr, padR));
+    set('--txo-trail-h', tr === undefined || room(tr, padR) === 0 ? 0 : tr.h - padT - headH + 2);
+    set('--txo-end', corners === undefined ? 0 : Math.max(corners.bl.h, corners.br.h));
+  }, [cornerKey, zoom, host.texts.length]);
+  /* a handle lifted by a tap: on the bench its message line says what to do (never drawn over the text) */
+  const armedWords = armed === null ? null : t('textLab.view.armed');
+  useEffect(() => { if (benched) host.tell(armedWords); }, [benched, armedWords, host]);
+  useEffect(() => () => host.tell(null), [host]);
+  const lead = corners === undefined ? null : (
+    <>
+      {corners.tl.w > 0 && corners.tl.h > 0 && <span className="txo-corner is-tl" aria-hidden="true" />}
+      {corners.tr.w > 0 && corners.tr.h > 0 && <span className="txo-corner is-tr" aria-hidden="true" />}
+    </>
+  );
+
   /* -- bringing a place into sight ---------------------------------------------------------------------------------------------- */
   const bring = (tx: string, w: number) => {
     const root = rootRef.current;
@@ -243,12 +376,30 @@ export function TextView(props: Props) {
     const b = end === 'b' ? Math.max(w, g.a) : g.b;
     onDirect(() => host.resize(seg, a, b));
   };
+  /** A link's number tapped: chosen (whatever is in the hand, unless the tool works on links), and the other end brought into sight. */
   const follow = (link: string, from: string) => {
-    if (hand !== null && hand.takes.includes('link')) { onApply(at({ link, from })); return; }
+    if (hand !== null && hand.takes.includes(LINK_KIND)) { onApply(at({ link, from })); return; }
+    if (!locked) onSelect(at({ link }));
     const other = otherEnd(host, link, from);
     if (other === null) return;
     if (onFollow !== undefined && other.object !== object.id) onFollow(other);
     else object.reveal(other);
+  };
+  /** A link's line tapped (SCREEN §8): it is chosen whatever is in the hand — unless the tool itself works on links. */
+  const tapLink = (link: string) => {
+    if (locked || link === '') return;
+    if (hand !== null && hand.takes.includes(LINK_KIND)) { onApply(at({ link })); return; }
+    onSelect(at({ link }));
+  };
+  /** Where the hit areas of lines lie over each other: the line nearest to the finger (not the one drawn last). */
+  const nearestLine = (x: number, y: number): string | null => {
+    const root = rootRef.current;
+    if (root === null || routes.length === 0) return null;
+    const box = root.getBoundingClientRect();
+    const cx = x - box.left + root.scrollLeft; const cy = y - box.top + root.scrollTop;
+    let best: { id: string; d: number } | null = null;
+    for (const r of routes) { const d = distanceTo(r, cx, cy); if (best === null || d < best.d) best = { id: r.id, d }; }
+    return best !== null && best.d <= 14 ? best.id : null;
   };
   const tapVerse = (tx: string, vi: number) => {
     const text = run.text(tx);
@@ -359,6 +510,7 @@ export function TextView(props: Props) {
       if (s.on === 'w') tapWord(s.t, s.w, e.shiftKey || e.ctrlKey || e.metaKey);
       else if (s.on === 'h' && !locked) setArmed(armed !== null && armed.seg === s.seg && armed.end === s.end ? null : { t: s.t, seg: s.seg, end: s.end });
       else if (s.on === 'num') follow(s.link, s.from);
+      else if (s.on === 'line') tapLink(nearestLine(e.clientX, e.clientY) ?? s.link);
       else if (s.on === 'loc') tapVerse(s.t, s.vi);
       return;
     }
@@ -430,6 +582,11 @@ export function TextView(props: Props) {
       const g = piecesAt(run, c.t, c.w).find((x) => state.links.some((l) => l.a === x.id || l.b === x.id));
       const l = g === undefined ? undefined : state.links.find((y) => y.a === g.id || y.b === g.id);
       if (g !== undefined && l !== undefined) follow(l.id, g.id); else done = false;
+    } else if (k === 'l' || k === 'L') {
+      /* the links at this word one after the other: chosen (Delete on the bench takes the chosen one away) */
+      const ids = [...new Set(piecesAt(run, c.t, c.w).flatMap((g) => state.links.filter((l) => l.a === g.id || l.b === g.id).map((l) => l.id)))];
+      if (ids.length === 0) done = false;
+      else { const now = ids.findIndex((id) => pickedLinks.has(id)); tapLink(ids[(now + 1) % ids.length]!); }
     } else if (k === '+' || k === '=') zoomTo(zoom + 1);
     else if (k === '-') zoomTo(zoom - 1);
     else if (k === 'Escape' && (armed !== null || anchor.current !== null)) { setArmed(null); anchor.current = null; }
@@ -441,17 +598,18 @@ export function TextView(props: Props) {
   const linkTitle = (kind: string) => kit.linkKinds.find((k) => k.id === kind)?.label ?? kind;
   const picked = new Set([...chosenMarks]);
   const shownRange = drag ?? range;
-  const section = (text: TextSource, verses?: readonly [number, number]) => (
+  const section = (text: TextSource, verses?: readonly [number, number], first = false) => (
     <TextSection key={text.id} run={run} text={text} look={look} range={shownRange?.t === text.id ? shownRange : null}
       rangeTone={drag !== null ? handTone : ''} rangeHandles={!locked && drag === null && range !== null}
       handles={handles} armed={armed === null ? null : { seg: armed.seg, end: armed.end }} layerMarks={layerMarks}
       ghost={ghostRun === null ? undefined : ghost} cursor={cursor} picked={picked} flash={flash} found={found.get(text.id)}
       only={view.only} locked={locked} verses={verses} head={verses === undefined && host.texts.length > 1} linkTitle={linkTitle}
-      noteLabel={t('textLab.note')} verseButtons />
+      noteLabel={t('textLab.note')} verseButtons numbered={(id) => !lineIds.has(id)} pickedLinks={pickedLinks} paleLinks={paleLinks}
+      paleGroups={paleGroups} lead={first ? lead : null} />
   );
 
   let body: ReactNode;
-  if (zoom === 0) body = host.texts.map((text) => <Overview key={text.id} text={text} run={run} look={look} only={view.only} found={found.get(text.id)} many={host.texts.length > 1}
+  if (zoom === 0) body = host.texts.map((text) => <Overview key={text.id} text={text} run={run} look={look} only={view.only} pale={paleGroups} lead={text === host.texts[0] ? lead : null} found={found.get(text.id)} many={host.texts.length > 1}
     onOpen={(vi) => { setFocus({ t: text.id, vi }); const v = text.verses[vi]; if (v !== undefined) pendingBring.current = { t: text.id, w: v.start }; zoomTo(1); }} />);
   else if (zoom === 2 && focused !== null) {
     const text = run.text(focused.t)!;
@@ -470,6 +628,7 @@ export function TextView(props: Props) {
     const lastOne = host.texts[host.texts.length - 1]?.id === text.id && vi === text.verses.length - 1;
     body = (
       <div className="txo-close">
+        {lead}
         <div className="txo-nav">
           <button type="button" className="txo-btn" onClick={() => step(-1)} disabled={firstOne} aria-label={t('textLab.view.prev')} title={t('textLab.view.prev')}><Icon name="prev" /></button>
           <span className="txo-where">{v.loc}</span>
@@ -499,25 +658,51 @@ export function TextView(props: Props) {
         </ul>
       </div>
     );
-  } else body = host.texts.map((text) => <Fragment key={text.id}>{section(text)}</Fragment>);
+  } else body = host.texts.map((text, i) => <Fragment key={text.id}>{section(text, undefined, i === 0)}</Fragment>);
 
-  const cls = ['tx', 'txo', `is-zoom-${zoom}`, ...(locked ? ['is-locked'] : []), ...(view.only !== null ? ['is-only'] : []), ...(marking ? ['is-marking'] : []), ...(drag !== null ? ['is-dragging'] : [])].join(' ');
+  /* the lines of the links, over the words (they run only in the gaps and the margin); a wide stroke that cannot be seen takes the tap */
+  const lines = routes.length === 0 ? null : (
+    <svg className="txo-lines" width={Math.ceil(Math.max(...routes.map((r) => r.box.r)) + 12)} height={Math.ceil(Math.max(...routes.map((r) => r.box.b)) + 12)} aria-hidden="true" focusable="false">
+      {routes.map((r) => {
+        const l = state.links.find((x) => x.id === r.id);
+        if (l === undefined) return null;
+        const ki = Math.max(0, kit.linkKinds.findIndex((k) => k.id === l.kind));
+        const asked = run.flagged(l.id);
+        const g = ['txo-link', `tx-${toneOf(kit.linkKinds[ki]?.color ?? '', ki)}`, ...(pickedLinks.has(l.id) ? ['is-picked'] : []), ...(paleLinks.has(l.id) ? ['is-pale'] : []),
+          ...(asked ? ['is-asked'] : []), ...(flash.has(l.a) && flash.has(l.b) ? ['is-flash'] : [])].join(' ');
+        const dash = DASHES[ki % DASHES.length]!;
+        return (
+          <g key={l.id} className={g} data-line-of={l.id}>
+            <path className="txo-link-line" d={r.d} strokeDasharray={dash === '' ? undefined : dash} />
+            {r.ends.map(([x, y], i) => <circle key={i} className="txo-link-end" cx={x} cy={y} r={3} />)}
+            {asked && <text className="txo-link-ask" x={r.mid[0]} y={r.mid[1] + 10}>?</text>}
+            <path className="txo-link-hit" d={r.d} data-line={l.id}><title>{`${linkTitle(l.kind)} ${l.n}`}</title></path>
+          </g>
+        );
+      })}
+    </svg>
+  );
+
+  const cls = ['tx', 'txo', `is-zoom-${zoom}`, ...(locked ? ['is-locked'] : []), ...(view.only !== null ? ['is-only'] : []), ...(marking ? ['is-marking'] : []), ...(drag !== null ? ['is-dragging'] : []),
+    ...(lining ? ['is-lining'] : []), ...(benched ? ['is-benched'] : [])].join(' ');
   return (
     <div ref={rootRef} className={cls} tabIndex={0} role="group" aria-label={t('textLab.view.label', { name: object.name })}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onKeyDown={key} data-txo={object.id}>
-      {armed !== null && <p className="tx-say">{t('textLab.view.armed')}</p>}
+      {armed !== null && !benched && <p className="tx-say">{t('textLab.view.armed')}</p>}
       {body}
+      {lines}
     </div>
   );
 }
 
 /** The overview: per verse its number and a band of the words, coloured by their groups (the letters beside: never by colour alone). */
-function Overview(p: { readonly text: TextSource; readonly run: TextRun; readonly look: (g: TextSeg) => PieceLook | null; readonly only: string | null; readonly found?: ReadonlySet<number>; readonly many: boolean; readonly onOpen: (vi: number) => void }) {
+function Overview(p: { readonly text: TextSource; readonly run: TextRun; readonly look: (g: TextSeg) => PieceLook | null; readonly only: string | null; readonly pale?: ReadonlySet<string>; readonly lead?: ReactNode; readonly found?: ReadonlySet<number>; readonly many: boolean; readonly onOpen: (vi: number) => void }) {
   const t = useT();
   const segs = p.run.state().segs.filter((g) => g.t === p.text.id);
   return (
     <section className="txo-over" data-tx={p.text.id} aria-label={p.text.label}>
       {p.many && <h4 className="tx-head">{p.text.label}</h4>}
+      {p.lead}
       {p.text.verses.map((v, vi) => {
         const end = v.start + v.spans.length - 1;
         const here = segs.filter((g) => g.a <= end && v.start <= g.b);
@@ -530,7 +715,7 @@ function Overview(p: { readonly text: TextSource; readonly run: TextRun; readonl
                 const w = v.start + i;
                 const on = here.filter((g) => g.a <= w && w <= g.b && g.cat !== null);
                 const l = on[0] === undefined ? null : p.look(on[0]);
-                const pale = p.only !== null && !on.some((g) => g.cat === p.only);
+                const pale = (p.only !== null && !on.some((g) => g.cat === p.only)) || (on.length > 0 && on.every((g) => g.cat !== null && p.pale?.has(g.cat) === true));
                 return <span key={w} className={`txo-cell${l === null ? '' : ` is-on ${l.tone} is-line-${l.line}`}${on.length > 1 ? ' is-more' : ''}${pale && on.length > 0 ? ' is-pale' : ''}${p.found?.has(w) === true ? ' is-found' : ''}`} />;
               })}
             </span>

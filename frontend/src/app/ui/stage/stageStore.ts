@@ -106,6 +106,8 @@ interface Live {
   shownAt: number;
   /** 2026-12-23 (STORY) — the place has given way (`give`): the place under it shows. */
   away: boolean;
+  /** 2026-12-24 (SCREEN §2) — so many holders ask for no header row while this place is on top (`holdBare`). */
+  bare: number;
 }
 
 interface Frame {
@@ -144,6 +146,8 @@ function changed(): void {
     f.root.dataset.stageShown = shown.length === 0 ? '0' : '1';
     const top = topLive();
     for (const e of S.entries) e.slot.hidden = e !== top;
+    /* 2026-12-24 (SCREEN §2) — a place on top that asked for no header row: the row is hidden, its name stays for screen readers */
+    f.root.toggleAttribute('data-stage-bare', (top?.bare ?? 0) > 0);
   }
   for (const l of listeners) l();
 }
@@ -346,6 +350,8 @@ function focusBack(f: Frame, tries: number): void {
   if (S.frame !== f) return;
   const at = document.activeElement;
   if (at !== null && at !== document.body && f.root.contains(at)) return;
+  /* a place without the header row (`holdBare`) takes the focus itself */
+  if (f.root.hasAttribute('data-stage-bare')) return;
   const back = f.root.querySelector<HTMLButtonElement>('[data-stage-back]');
   if (back !== null) { back.focus({ preventScroll: true }); return; }
   if (tries < FOCUS_TRIES) window.requestAnimationFrame(() => focusBack(f, tries + 1));
@@ -413,7 +419,7 @@ export function openEntry(spec: StageSpec, from?: FromLike): EntryHandle {
   const touch = S.touch !== null && Date.now() - S.touch.at < 1500 ? { x: S.touch.x, y: S.touch.y } : null;
   const e: Live = {
     key, spec, body, slot, layer, ready: false, leaving: false, gone: false, step: null,
-    fromEl: from instanceof Element ? from : null, fromPt: from instanceof Element ? null : from ?? touch, anim: null, shownAt: 0, away: false
+    fromEl: from instanceof Element ? from : null, fromPt: from instanceof Element ? null : from ?? touch, anim: null, shownAt: 0, away: false, bare: 0
   };
   S.entries.push(e);
   /* One step in the history per place: the browser's Back leaves it (the same as ‹ and Esc). */
@@ -527,6 +533,22 @@ export function leaveEntry(key: string): void {
 }
 
 /** The browser's own full screen (C.7: only after a touch, so it stays a button). */
+/**
+ * 2026-12-24 (SCREEN §2) — A PLACE WITHOUT THE HEADER ROW: what lies inside a place (`el`, e.g. the laboratory's bench, which has its
+ * own way out and its own full screen in its task panel) asks the stage to hide the row while that place is on top. The name stays for
+ * screen readers (`wk-stage-name`), the device's Back and Esc still step out. The returned function gives the row back. Nothing happens
+ * outside a stage.
+ */
+export function holdBare(el: Element | null): () => void {
+  const layer = el?.closest('[data-stage-layer]') ?? null;
+  const e = layer === null ? undefined : S.entries.find((x) => x.layer === layer && !x.gone);
+  if (e === undefined) return () => undefined;
+  e.bare += 1;
+  changed();
+  let done = false;
+  return () => { if (done) return; done = true; e.bare = Math.max(0, e.bare - 1); changed(); };
+}
+
 export function canBrowserFull(): boolean {
   return canDom() && typeof document.documentElement.requestFullscreen === 'function';
 }

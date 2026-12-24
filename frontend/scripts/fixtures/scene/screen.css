@@ -1,0 +1,13 @@
+/* The page of scripts/app-scene-screen-check.mjs: the scene fills the window above a one-line message; the bench's circles drawn over
+   its corners as plain shapes (the frame draws the real ones); the box of measurements rises above the line when open. */
+html, body, #root { height: 100%; margin: 0; background: var(--wk-bg); color: var(--wk-ink); }
+.ss-host { position: fixed; inset: 0; display: flex; flex-direction: column; }
+.ss-work { position: relative; flex: 1 1 auto; min-height: 0; }
+.ss-box { flex: 0 0 auto; max-height: 45%; overflow: auto; border-top: 1px solid var(--wk-line-strong); background: var(--wk-surface); padding: var(--wk-space-2); }
+.ss-line { flex: 0 0 auto; margin: 0; min-height: 3rem; box-sizing: border-box; padding: var(--wk-space-2) var(--wk-space-3); border-top: 1px solid var(--wk-line); background: var(--wk-surface); }
+.ss-line.is-danger { background: color-mix(in srgb, var(--wk-danger) 16%, var(--wk-surface)); font-weight: 700; }
+.ss-corner { position: absolute; box-sizing: border-box; border: 2px dashed color-mix(in srgb, var(--wk-accent) 60%, transparent); background: color-mix(in srgb, var(--wk-accent) 10%, transparent); pointer-events: none; display: flex; gap: 0.5rem; align-items: center; justify-content: flex-end; padding: 0 0.4rem; font-size: var(--wk-text-sm); }
+.ss-tl { top: 0; left: 0; border-radius: 0 0 999px 0; }
+.ss-tr { top: 0; right: 0; }
+.ss-bl { bottom: 0; left: 0; }
+.ss-br { bottom: 0; right: 0; border-radius: 999px 0 0 0; }

@@ -73,11 +73,10 @@ import { ease, flightMs, lastCamera, lerpBox, rememberCamera, sameBox, type Box 
 import { placeCard } from './scene/task';
 import { TextLab } from './text/TextLab';
 import { readTextState } from './text/textRun';
-import { SceneScopes } from './scene/SceneScope';
 import { quantityText } from './scene/numbers';
 import { measurablesOf } from './scene/inspect';
 import type { Listeners } from './scene/tools';
-import type { Address, BenchGroup, HandOnObject, ObjectViewProps, Step } from './bench/benchTypes';
+import { LINK_KIND, type Address, type BenchGroup, type HandOnObject, type ObjectViewProps, type Step } from './bench/benchTypes';
 import './scene/scene.css';
 import './bench/objects/sceneObject.css';
 /* one set of group colours for every object of the bench (`v1`–`v8` → `--vz-*`, set on `.bn`; WB-FRAME-20) */
@@ -112,6 +111,8 @@ export interface SceneObjectHost {
   snapshot(): unknown;
   loadQuiet(state: unknown): void;
   perform(step: Step, names: Readonly<Record<string, readonly Address[] | number | string>>): boolean;
+  /** 2026-12-24 (SCREEN §7) — the canvas says where a thing of it stands on the screen (`rectOf` of the object); `null`: no canvas. */
+  readonly rects?: { current: ((at: Address) => { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null) | null };
 }
 
 /** The props of a bench object's view, with its host. */
@@ -346,7 +347,9 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     box.current?.classList.toggle('is-looking', locked && roaming);
     const showPorts = () => box.current?.classList.toggle('is-connect', connecting && (objMode ? handConnects(objectRef.current?.hand ?? null) : !onBench || modeRef.current === 'connect' || benchRef.current?.layout === 'wide'));
     showPorts();
-    const all: Box = built.box;
+    /* the drawing; and what "everything" shows — on a bench the drawing fitted around the corners its circles cover (SCREEN §3) */
+    const drawn: Box = built.box;
+    let all: Box = drawn;
     const camKey = scene === null || still ? '' : `${keyOf(scene.elements().map((t) => t.id).join(' '))}:${drawing.w}x${drawing.h}`;
     let view: Box = all;
     let flight = 0;
@@ -477,10 +480,10 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     const within = (cx: number, cy: number): readonly [number, number] => {
       if (!onBench) return [cx, cy];
       const m = mapping(view);
-      const x0 = m.r.left + m.ox + (all.x - view.x) * m.s;
-      const y0 = m.r.top + m.oy + (all.y - view.y) * m.s;
+      const x0 = m.r.left + m.ox + (drawn.x - view.x) * m.s;
+      const y0 = m.r.top + m.oy + (drawn.y - view.y) * m.s;
       const edge = 14 * m.s;
-      return [Math.max(x0 + edge, Math.min(x0 + all.w * m.s - edge, cx)), Math.max(y0 + edge, Math.min(y0 + all.h * m.s - edge, cy))];
+      return [Math.max(x0 + edge, Math.min(x0 + drawn.w * m.s - edge, cx)), Math.max(y0 + edge, Math.min(y0 + drawn.h * m.s - edge, cy))];
     };
     const unitAt = (v: Box, cx: number, cy: number): readonly [number, number] => {
       const m = mapping(v);
@@ -499,6 +502,51 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       setView(clampView({ ...view, x: view.x - dx / s, y: view.y - dy / s }));
     };
     const fitScene = () => flyTo(all, true);
+    /*
+     * 2026-12-24 (SCREEN §3) — AROUND THE CORNERS: the bench's circles cover the corners of the object (`corners`); "everything" is the
+     * drawing fitted into what they leave free. Each corner is kept clear either above/below or beside it — of the 16 ways the one that
+     * leaves the drawing largest. The view box has the stage's own shape, so zooming and panning go on as before (content may pass
+     * under a circle while zoomed in, and can always be moved clear of it).
+     */
+    const homeOf = (): Box => {
+      const c = objMode ? objectRef.current?.corners ?? null : null;
+      const r = root.getBoundingClientRect();
+      if (c === null || r.width < 40 || r.height < 40) return drawn;
+      const gap = 6;
+      const sides = [c.tl, c.tr, c.bl, c.br].map((k) => (k.w > 0 && k.h > 0 ? { w: k.w + gap, h: k.h + gap } : null));
+      let best: { s: number; x: number; y: number; w: number; h: number } | null = null;
+      for (let pick = 0; pick < 16; pick += 1) {
+        /* bit set: the corner is kept clear beside it (a margin at the side); else above or below it */
+        const beside = (i: number) => (pick & (1 << i)) !== 0;
+        const m = (i: number, side: boolean, dim: 'w' | 'h') => { const k = sides[i]; return k === null || beside(i) !== side ? 0 : k[dim]; };
+        const top = Math.max(m(0, false, 'h'), m(1, false, 'h'));
+        const bottom = Math.max(m(2, false, 'h'), m(3, false, 'h'));
+        const left = Math.max(m(0, true, 'w'), m(2, true, 'w'));
+        const right = Math.max(m(1, true, 'w'), m(3, true, 'w'));
+        const w = r.width - left - right;
+        const h = r.height - top - bottom;
+        if (w <= 20 || h <= 20) continue;
+        const s = Math.min(w / drawn.w, h / drawn.h);
+        if (best === null || s > best.s + 1e-9) best = { s, x: left, y: top, w, h };
+      }
+      if (best === null) return drawn;
+      const ox = best.x + (best.w - drawn.w * best.s) / 2;
+      const oy = best.y + (best.h - drawn.h * best.s) / 2;
+      return { x: drawn.x - ox / best.s, y: drawn.y - oy / best.s, w: r.width / best.s, h: r.height / best.s };
+    };
+    /** The corners or the stage's size changed: "everything" anew; a view that showed everything shows it again, another stays inside. */
+    const refit = () => {
+      if (!objMode) return;
+      /* the small map of the whole scene (zoomed in) stands top right, below what covers that corner */
+      const tr = objectRef.current?.corners?.tr ?? null;
+      box.current?.style.setProperty('--so-tr', `${Math.round(tr !== null && tr.w > 0 ? tr.h : 0)}px`);
+      const next = homeOf();
+      if (sameBox(next, all)) return;
+      const was = view;
+      const home = sameBox(was, all);
+      all = next;
+      setView(home ? all : clampView(was));
+    };
     const zoomTo = (id: string) => {
       const b = boxOf(id);
       if (b === null) return;
@@ -513,7 +561,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       minimap.hidden = true;
       minimap.setAttribute('aria-hidden', 'true');
       const mini = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      mini.setAttribute('viewBox', `${round(all.x)} ${round(all.y)} ${round(all.w)} ${round(all.h)}`);
+      mini.setAttribute('viewBox', `${round(drawn.x)} ${round(drawn.y)} ${round(drawn.w)} ${round(drawn.h)}`);
       const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
       use.setAttribute('href', `#${prefix}-all`);
       minimapView.setAttribute('class', 'sc-minimap-view');
@@ -524,8 +572,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         event.preventDefault();
         event.stopPropagation();
         const r = mini.getBoundingClientRect();
-        const ux = all.x + ((event.clientX - r.left) / r.width) * all.w;
-        const uy = all.y + ((event.clientY - r.top) / r.height) * all.h;
+        const ux = drawn.x + ((event.clientX - r.left) / r.width) * drawn.w;
+        const uy = drawn.y + ((event.clientY - r.top) / r.height) * drawn.h;
         flyTo(clampView({ ...view, x: ux - view.w / 2, y: uy - view.h / 2 }), true);
       });
     }
@@ -541,6 +589,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       box.current?.classList.toggle('is-tiny', fs > 0 && px < 7.5);
       box.current?.classList.toggle('is-small', px >= 7.5 && px < 12);
       box.current?.style.setProperty('--sc-fs', `${round(12.2 / s)}px`);
+      /* 2026-12-24 (SCREEN §8) — a wire of an object is hit 26 px wide on the screen, however near or far */
+      if (objMode) box.current?.style.setProperty('--so-link-hit', `${round(26 / s)}px`);
       if (minimap !== null && minimapView !== null) {
         minimap.hidden = !(all.w / view.w > 2);
         minimapView.setAttribute('x', String(round(view.x))); minimapView.setAttribute('y', String(round(view.y)));
@@ -548,7 +598,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       }
       if (objMode) drawOver();
     };
-    const watchStage = (views || (scene?.spec.ways?.length ?? 0) > 0 || zoomSpec !== null) && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { if (zoomSpec !== null) setView(view); else { viewChanged(); drawWays(); } }) : null;
+    const watchStage = (views || (scene?.spec.ways?.length ?? 0) > 0 || zoomSpec !== null) && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { refit(); if (zoomSpec !== null) setView(view); else { viewChanged(); drawWays(); } }) : null;
     watchStage?.observe(root);
     /** The port nearest to the finger within 28 px (the drawn ports may be small and close together). */
     const nearestPort = (cx: number, cy: number): string | null => {
@@ -600,6 +650,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     const acting = () => benchRef.current?.acting();
 
     /* the first view: where the last slide with this scene looked (a flow's show steps), then on to this step */
+    if (objMode) refit();
     if (objMode && objView.current !== null) setView(clampView(objView.current));
     else if (camKey !== '') {
       const was = lastCamera(camKey);
@@ -657,6 +708,8 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
           p.hidden = now === null || now.text === '';
           p.dataset.mood = now?.mood ?? 'info';
         }
+        /* 2026-12-24 (SCREEN §9) — an object of the bench draws no note over itself: the bench hears it (`notice`) and says it */
+        if (objMode) for (const hear of [...listeners.current]) hear();
       }
       const goal = program.goalReached();
       if (goal !== lastGoal) {
@@ -1324,6 +1377,12 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         if (at !== null && typeof at.link === 'string') objFollow(at.link, x, y);
         return;
       }
+      /* 2026-12-24 (SCREEN §8) — a wire is chosen whatever is in the hand (the box offers "Disconnect"), unless the tool itself works
+         on connections; the tool stays in the hand */
+      if (at !== null && typeof at.link === 'string') {
+        const kind = world?.get(at.link)?.kind.spec.name ?? '';
+        if (!h.takes.includes(LINK_KIND) && (kind === '' || !h.takes.includes(kind))) { o.onSelect(objAddr(at)); return; }
+      }
       let target = at;
       if (target === null) {
         const w = worldAt(x, y);
@@ -1401,12 +1460,29 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       const mine = (a: Address) => a.object === objId;
       /* "only this group": the rest pale */
       const onlyParts = v.only === null ? null : new Set(v.members.filter((m) => m.group === v.only && mine(m.at)).map((m) => idOf(m.at)));
+      /* 2026-12-24 (SCREEN §8) — the work of tasks that are done: its wires and the marks of its groups pale */
+      const paleLinks = new Set((v.pale?.links ?? []).filter(mine).map((a) => (typeof a.at.link === 'string' ? a.at.link : '')).filter((x) => x !== ''));
+      const paleGroups = new Set(v.pale?.groups ?? []);
+      /* the wires chosen: drawn thicker (each one, also when several start at one point) */
+      const pickedLinks = new Set(o.selected.filter((a) => mine(a) && typeof a.at.link === 'string').map((a) => String(a.at.link)));
       root.querySelectorAll<SVGElement>('[data-thing]').forEach((el) => {
         const id = el.dataset.thing ?? '';
         const t = world.get(id);
         const keep = onlyParts === null || onlyParts.has(id) || (t?.ends != null && t.ends.every((e) => onlyParts.has(e.split('.')[0]!)));
-        el.classList.toggle('is-pale', !keep);
+        el.classList.toggle('is-pale', !keep || (paleLinks.has(id) && !pickedLinks.has(id)));
+        el.classList.toggle('is-picked', pickedLinks.has(id));
       });
+      const rootM = root.getScreenCTM();
+      for (const id of pickedLinks) {
+        const line = root.querySelector<SVGGraphicsElement>(`[data-thing="${CSS.escape(id)}"] .sc-link`);
+        const d = line?.getAttribute('d') ?? null;
+        const m = line?.getScreenCTM() ?? null;
+        if (line == null || d === null || m === null || rootM === null) continue;
+        const k = rootM.inverse().multiply(m);
+        const attrs = { d, transform: `matrix(${k.a} ${k.b} ${k.c} ${k.d} ${k.e} ${k.f})` };
+        svgEl('path', { ...attrs, class: 'so-link-halo' }, overG);
+        svgEl('path', { ...attrs, class: 'so-link-picked' }, overG);
+      }
       /* the places a part of the stock in the hand may go */
       const h = o.hand;
       const inserting = handInserts(h) && !o.locked;
@@ -1482,9 +1558,10 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         if (b === null) continue;
         groups.forEach((g, i) => {
           const pad = px(4 + i * 3.5);
-          const ring = ringAround(b, pad, 'so-ring', overG, px(7));
+          const pale = paleGroups.has(g.id) ? ' is-pale' : '';
+          const ring = ringAround(b, pad, `so-ring${pale}`, overG, px(7));
           ring.style.setProperty('--so-c', cssColor(g.color));
-          const badge = svgEl('g', { class: 'so-badge', 'data-so-badge': `${part}|${g.id}`, role: 'button', 'aria-label': tIn(lang, 'scene.object.of', { part: g.name, what: world.get(part) === undefined ? part : world.title(world.get(part)!) }) }, overG);
+          const badge = svgEl('g', { class: `so-badge${pale}`, 'data-so-badge': `${part}|${g.id}`, role: 'button', 'aria-label': tIn(lang, 'scene.object.of', { part: g.name, what: world.get(part) === undefined ? part : world.title(world.get(part)!) }) }, overG);
           badge.style.setProperty('--so-c', cssColor(g.color));
           const r = px(10);
           const cx = b.x - pad + r * 0.4 + i * r * 2.2;
@@ -1524,12 +1601,42 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       if (world.selected !== id) { world.select(id !== null && world.get(id) !== undefined ? id : null); sync.marks(); }
       if (o.hand === null || !handTwo(o.hand)) { objFirst = false; markPort(null, 'is-from'); }
       showPorts();
+      refit();
       drawOver();
     };
     /** A step of a tool changed the scene: compute, draw, rebuild if parts came or went. */
     const objChanged = () => { program.settle(); paint(); wake(); syncShape(); drawOver(); };
     const offReveal = objMode ? objectRef.current?.host.onReveal(objReveal) ?? null : null;
     const offChange = objMode ? objectRef.current?.host.onChange(() => objChanged()) ?? null : null;
+    /*
+     * 2026-12-24 (SCREEN §7) — WHERE A THING STANDS on the screen (viewport px): a part, a terminal, a wire, a blank of a callout, a
+     * field; `null` when it is not drawn or lies wholly outside the stage (zoomed in elsewhere). The bench keeps its box clear of it.
+     */
+    const rectOf = (a: Address): { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null => {
+      if (a.object !== objId) return null;
+      const at = a.at;
+      const part = typeof at.part === 'string' ? at.part : '';
+      const sel = typeof at.link === 'string' ? `[data-thing="${CSS.escape(at.link)}"] .sc-link`
+        : typeof at.slot === 'string' ? `[data-slot="${CSS.escape(at.slot)}"]`
+        : part !== '' && typeof at.port === 'string' ? `[data-port="${CSS.escape(`${part}.${at.port}`)}"]`
+        : part !== '' && typeof at.field === 'string' ? `[data-field="${CSS.escape(`${part}.${at.field}`)}"]`
+        : part !== '' ? `[data-thing="${CSS.escape(part)}"]` : '';
+      let r: DOMRect | null = null;
+      if (sel !== '') { const el = root.querySelector(sel); if (el !== null) r = el.getBoundingClientRect(); }
+      /* a part without its own element (it lies in a place): the box the scene gives it, on the screen */
+      if ((r === null || (r.width === 0 && r.height === 0)) && part !== '') {
+        const b = boxOf(part);
+        if (b === null) return null;
+        const m = mapping(view);
+        r = new DOMRect(m.r.left + m.ox + (b.x - view.x) * m.s, m.r.top + m.oy + (b.y - view.y) * m.s, b.w * m.s, b.h * m.s);
+      }
+      if (r === null || (r.width === 0 && r.height === 0)) return null;
+      const stage = root.getBoundingClientRect();
+      if (r.right < stage.left || r.left > stage.right || r.bottom < stage.top || r.top > stage.bottom) return null;
+      return { x: r.left, y: r.top, w: r.width, h: r.height };
+    };
+    const rects = objMode ? objectRef.current?.host.rects ?? null : null;
+    if (rects !== null) rects.current = rectOf;
 
     /* 2026-12-23 — a host hears a tap on the empty stage (a press there that did not move) */
     let downEmpty: readonly [number, number] | null = null;
@@ -2286,6 +2393,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       window.clearTimeout(overLater);
       offReveal?.();
       offChange?.();
+      if (rects !== null && rects.current === rectOf) rects.current = null;
       overG?.remove();
       waysLine?.remove();
       waysTop?.remove();
@@ -2413,7 +2521,9 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
   const objHand = object?.hand ?? null;
   const objViewProp = object?.view ?? null;
   const objSelected = object?.selected ?? null;
-  useLayoutEffect(() => { if (objectMode) engine.current?.objSync(); }, [objectMode, built, objHand, objViewProp, objSelected]);
+  /* 2026-12-24 (SCREEN §3) — the corners the bench's circles cover: the scene is fitted anew when they change */
+  const objCorners = object?.corners === undefined ? '' : [object.corners.tl, object.corners.tr, object.corners.bl, object.corners.br].map((k) => `${Math.round(k.w)}x${Math.round(k.h)}`).join(' ');
+  useLayoutEffect(() => { if (objectMode) engine.current?.objSync(); }, [objectMode, built, objHand, objViewProp, objSelected, objCorners]);
   const objZoomLevel = object?.view.zoom ?? 0;
   const zoomSeen = useRef<number | null>(null);
   useEffect(() => {
@@ -2524,12 +2634,12 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
     </div>
   );
 
-  /* 2026-12-22 (WB-SCENE) — an object of the new workbench: the canvas, the layers switched on over it, the scene's own words */
+  /*
+   * 2026-12-22 (WB-SCENE) — an object of the new workbench: the canvas only. 2026-12-24 (SCREEN §9): no measuring panel and no note over
+   * it any more — its readouts and graphs are `measures()` / `MeasureView` of the object (the bench shows them in its line and its box),
+   * what the scene says is its `notice()` (the bench's message line).
+   */
   if (objectMode && object !== null) {
-    const layersOn = object.view.layers;
-    const scene = program.world?.scene ?? null;
-    const readouts = program.controls.map((c, i) => ({ c, i })).filter((x) => x.c.type === 'readout');
-    const scopesOn = scene !== null && (layersOn.includes('scopes') ? scene.spec.scopes.length > 0 || scene.mine.length > 0 : scene.mine.length > 0);
     return (
       <div ref={box} className={`lv is-benched is-object${className === undefined ? '' : ` ${className}`}`} data-so-object={object.host.id}>
         <div ref={inner} className="lv-in">
@@ -2538,13 +2648,6 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
             {built.defs.length > 0 && <defs>{built.defs}</defs>}
             <g id={`${prefix}-all`}>{built.nodes}</g>
           </svg>
-          <div className="so-layers">
-            <div ref={panel} className="so-readouts" hidden={!layersOn.includes('readouts') || readouts.length === 0}>
-              {readouts.map(({ c, i }) => <ControlView key={i} c={c} i={i} program={program} locked onSet={() => undefined} onPress={() => undefined} />)}
-            </div>
-            {scopesOn && scene !== null && <SceneScopes scene={scene} listeners={listeners} />}
-          </div>
-          <p ref={say} className="lv-say so-say" role="status" aria-live="polite" hidden />
         </div>
       </div>
     );

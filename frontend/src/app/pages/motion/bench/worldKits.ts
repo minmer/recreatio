@@ -102,15 +102,71 @@ export interface WorldBenchInput {
 }
 
 /**
+ * 2026-12-24 (SCREEN-ORDER §10.1) — WHAT A TOOLBOX OF THE WORLD IS FOR: the sorts of objects (`text`, `scene`, `program`) it was made
+ * for, read from its data alone — the original it is a copy of (`basedOn.kit`, or its own name), the kits its toolbox `extend`s (through
+ * the world's kits, to an original the base's `"fallback"` names for a sort), and the `on` of its trials. Empty: it says nothing (a
+ * toolbox of its own, or one for every sort like `bench-base`).
+ */
+export function toolboxSorts(doc: Raw, docs: readonly WorldKitDoc[] = []): string[] { return toolboxReach(doc, docs).sorts; }
+
+/** What a toolbox reaches: the sorts it is for, and every kit it names on the way (its own name, its original, what it extends). */
+function toolboxReach(doc: Raw, docs: readonly WorldKitDoc[]): { readonly sorts: string[]; readonly names: ReadonlySet<string> } {
+  const table = record(original('bench-base')?.fallback);
+  const sortOf = new Map<string, string>();
+  for (const [sort, names] of Object.entries(table)) for (const n of Array.isArray(names) ? names : [names]) if (typeof n === 'string' && canon(n) !== '' && !sortOf.has(canon(n))) sortOf.set(canon(n), sort);
+  const byRef = new Map<string, Raw>();
+  for (const d of docs) { const r = refOf(d.data); if (r !== '' && !byRef.has(r)) byRef.set(r, d.data); }
+  const sorts: string[] = [];
+  const add = (x: string) => { if (x !== '' && x !== 'any' && !sorts.includes(x)) sorts.push(x); };
+  const seen = new Set<string>();
+  const walk = (d: Raw, depth: number): void => {
+    const names = [refOf(d), canon(record(d.basedOn).kit), ...kitParts(d).filter((p) => p.kind === 'toolbox').flatMap((p) => (Array.isArray(p.data.extend) ? p.data.extend : [p.data.extend]).map(canon))];
+    for (const t of Array.isArray(d.trials) ? d.trials : []) add(text(record(t).on));
+    for (const n of names) {
+      if (n === '' || seen.has(n)) continue;
+      seen.add(n);
+      const sort = sortOf.get(n);
+      if (sort !== undefined) add(sort);
+      const next = byRef.get(n);
+      if (next !== undefined && next !== d && depth < 8) walk(next, depth + 1);
+    }
+  };
+  walk(doc, 0);
+  return { sorts, names: seen };
+}
+
+/**
  * THE KITS OF A BENCH IN ITS WORLD (`readBenchKits` with the world's lookup). A world without any bench kit falls back to the
  * originals the base names for the sorts of objects on the bench (`bench-base` "fallback") — `fallback: true` says so.
+ *
+ * 2026-12-24 (SCREEN-ORDER §10.1) — a laboratory that names no kits gets the toolboxes of its world MADE FOR the sorts of objects on its
+ * bench (`toolboxSorts`), in the order of the sorts (one built on another before it: the author's own before the copy it extends), and
+ * the world's toolboxes that say nothing about it after them (never one that is only the base of another, like `bench-base`); a toolbox
+ * made for another sort only is never taken. When the world has none for its sorts and none that says nothing, the app's originals for its sorts
+ * (the world's own copies first). A laboratory that names kits gets exactly those, as before.
  */
 export function benchKitsOfWorld(input: WorldBenchInput): ReadKits & { readonly fallback: boolean } {
   const legacy = !worldHasBenchKits(input.docs);
-  const lookup = worldKitSource(input.docs, legacy);
-  const named = input.kits !== undefined && input.kits.length > 0 ? input.kits
-    : legacy ? fallbackOriginals(input.sorts ?? [])
-      : input.docs.filter((d) => kitParts(d.data).some((p) => p.kind === 'toolbox')).map((d) => d.data);
+  let lookup = worldKitSource(input.docs, legacy);
+  let named: readonly unknown[];
+  if (input.kits !== undefined && input.kits.length > 0) named = input.kits;
+  else if (legacy) named = fallbackOriginals(input.sorts ?? []);
+  else {
+    const boxes = input.docs.filter((d) => kitParts(d.data).some((p) => p.kind === 'toolbox')).map((d) => d.data);
+    const sorts = (input.sorts ?? []).map((s) => s.trim()).filter((s) => s !== '');
+    if (sorts.length === 0) named = boxes;
+    else {
+      const meant = boxes.map((b) => { const r = toolboxReach(b, input.docs); return { b, ref: refOf(b), for: r.sorts, reach: r.names }; });
+      /* what another toolbox of the world builds on (`extend`) is its base, not a toolbox of its own */
+      const based = (m: (typeof meant)[number]) => m.ref !== '' && meant.some((o) => o !== m && o.reach.has(m.ref));
+      /* of those for a sort, the one built on another first (the author's own over the copy it extends) */
+      const fit = sorts.flatMap((x) => meant.filter((m) => m.for.includes(x)).sort((a, b) => Number(a.ref !== '' && b.reach.has(a.ref)) - Number(b.ref !== '' && a.reach.has(b.ref))))
+        .map((m) => m.b).filter((b, i, xs) => xs.indexOf(b) === i);
+      const silent = meant.filter((m) => m.for.length === 0 && !based(m)).map((m) => m.b);
+      if (fit.length + silent.length > 0) named = [...fit, ...silent];
+      else { named = fallbackOriginals(sorts); lookup = worldKitSource(input.docs, true); }
+    }
+  }
   const set = readBenchKits({ kits: named, lookup, ...(input.layers === undefined ? {} : { layers: input.layers }), ...(input.scenes === undefined ? {} : { scenes: input.scenes }), ...(input.steps === undefined ? {} : { steps: input.steps }), ...(input.lang === undefined ? {} : { lang: input.lang }) });
   return { ...set, fallback: legacy };
 }

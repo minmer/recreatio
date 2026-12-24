@@ -181,6 +181,13 @@
     "scopes": "Diagramme",
     "of": "{part} · {what}",
     "nth": "{kind} {n}",
-    "at": "{kind} {place}"
+    "at": "{kind} {place}",
+    "short": "Kurzschluss! Der Strom fließt an den Teilen vorbei. Nimm eine Leitung weg.",
+    "broken": "{part}: {state}",
+    "measures": "Messwerte",
+    "what": "Was",
+    "value": "Wert",
+    "none": "Hier wird noch nichts gemessen.",
+    "graphsLater": "Das Diagramm füllt sich, während die Schaltung läuft."
   }
 }

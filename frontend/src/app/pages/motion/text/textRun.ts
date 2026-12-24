@@ -175,6 +175,8 @@ export class TextRun {
 
   /** Inside `apply`: the steps are one step. */
   private batch = false;
+  /** Inside `connect`: the pieces made for the link, kept until the link holds them. */
+  private keep: Set<string> | null = null;
 
   private commit(next: TextState): boolean {
     if (next === this.now) return false;
@@ -410,6 +412,33 @@ export class TextRun {
     return id;
   }
 
+  /**
+   * 2026-12-24 (SCREEN §10.2) — LINK TWO PLACES IN ONE STEP: each end a piece (its id) or words (`{ t, a, b }`: the piece of no group on
+   * them, made for it). Both pieces and the link, or nothing at all — one entry of undo. Before, the first bare piece was tidied away
+   * while the second was made (nothing held it yet), so two unmarked words could not be linked. Gives the link's id.
+   */
+  connect(x: string | { readonly t: string; readonly a: number; readonly b: number }, y: string | { readonly t: string; readonly a: number; readonly b: number }, kind: string): string | null {
+    if (!this.world.kit.linkKinds.some((k) => k.id === kind) || !this.offered('linkKinds', kind) || this.batch) return null;
+    const before = this.now;
+    const end = (v: typeof x): string | null => (typeof v === 'string' ? (this.seg(v) === undefined ? null : v) : this.mark(v.t, v.a, v.b, null));
+    let id: string | null = null;
+    this.batch = true;
+    this.keep = new Set();
+    try {
+      const a = end(x);
+      if (a !== null) this.keep.add(a);
+      const b = a === null ? null : end(y);
+      if (b !== null) this.keep.add(b);
+      /* the first piece may have been cut away by the second (pieces of no group that may not overlap) */
+      id = a !== null && b !== null && this.seg(a) !== undefined ? this.link(a, b, kind) : null;
+    } finally { this.batch = false; this.keep = null; }
+    const after = this.now;
+    this.now = before;
+    if (id === null) return null;
+    this.commit(this.tidy(after));
+    return id;
+  }
+
   unlink(linkId: string): boolean {
     return this.now.links.some((l) => l.id === linkId) && this.commit(this.tidy({ ...this.now, links: this.now.links.filter((l) => l.id !== linkId) }));
   }
@@ -522,7 +551,7 @@ export class TextRun {
   private tidy(s: TextState, taken = ''): TextState {
     const author = new Set(this.world.segments.map((g) => g.id));
     const used = new Set([...s.links.flatMap((l) => [l.a, l.b]), ...Object.values(s.builds).flat(2)]);
-    const gone = new Set(s.segs.filter((g) => g.cat === null && g.note === '' && g.id !== taken && !author.has(g.id) && !used.has(g.id)).map((g) => g.id));
+    const gone = new Set(s.segs.filter((g) => g.cat === null && g.note === '' && g.id !== taken && this.keep?.has(g.id) !== true && !author.has(g.id) && !used.has(g.id)).map((g) => g.id));
     return gone.size === 0 ? s : { ...s, segs: s.segs.filter((g) => !gone.has(g.id)) };
   }
 

@@ -15,7 +15,10 @@
   },
   "say": {
     "second": "Jetzt das Zweite antippen.",
-    "place": "Tippe auf eine Stelle des Gegenstands."
+    "place": "Tippe auf eine Stelle des Gegenstands.",
+    "undone": "Zurückgenommen.",
+    "done": "Fertig: {name}.",
+    "doneAll": "Fertig: {name}. Alle Aufgaben sind erledigt."
   },
   "groups": {
     "unnamed": "Gruppe {n}",
@@ -32,7 +35,12 @@
     "several": "{name} und {count} weitere",
     "open": "Eigenschaften von {name}",
     "options": "Was man damit tun kann",
-    "none": "Damit lässt sich hier nichts tun."
+    "none": "Damit lässt sich hier nichts tun.",
+    "values": "Werte",
+    "actions": "Was man damit tun kann",
+    "group": "Gruppe",
+    "linkTo": "{name} …",
+    "remove": "Löschen"
   },
   "tray": {
     "search": "Suchen",
@@ -41,7 +49,10 @@
     "empty": "Hier ist noch nichts.",
     "nothingFound": "Nichts gefunden.",
     "missing": "Fehlt: {name}",
-    "left": { "one": "noch {count}", "other": "noch {count}" }
+    "left": {
+      "one": "noch {count}",
+      "other": "noch {count}"
+    }
   },
   "ask": {
     "step": "{n} von {count}",
@@ -77,7 +88,27 @@
     "now": "Jetzt",
     "openState": "Offen",
     "bonus": "extra",
-    "check": "Prüfen"
+    "check": "Prüfen",
+    "list": "Liste",
+    "tree": "Baum",
+    "materials": "Material",
+    "canNow": "Jetzt möglich",
+    "started": "{ok} von {all}",
+    "before": "Kommt davor",
+    "after": "Kommt danach",
+    "result": "Ergebnis",
+    "show": "Auf der Werkbank zeigen",
+    "answer": "Frage beantworten",
+    "empty": "Auf leerer Werkbank beginnen",
+    "shared": "Zurück zur gemeinsamen Werkbank",
+    "leave": "Labor verlassen",
+    "full": "Vollbild",
+    "window": "Vollbild beenden",
+    "brief": "Worum es geht",
+    "onOwn": "Auf eigener Werkbank: {name}",
+    "goals": "Was gelten muss",
+    "nothing": "Hier ist nichts.",
+    "materialBack": "Zurück zum Material"
   },
   "verdict": {
     "right": "Richtig",
@@ -127,5 +158,41 @@
     "took": "Neuere Arbeit an dieser Werkbank ist angekommen und wird jetzt gezeigt. „Rückgängig“ holt zurück, was hier war.",
     "kept": "Ältere Arbeit an dieser Werkbank ist angekommen; was hier ist, ist neuer und bleibt. „Rückgängig“ zeigt die ältere.",
     "unread": "Die gespeicherte Arbeit an „{name}“ lässt sich in dieser Version der App nicht öffnen. Sie bleibt, wie sie gespeichert wurde, und wird hier nicht verändert; lade die Seite neu, um daran weiterzuarbeiten."
+  },
+  "mode": {
+    "hand": "Hand",
+    "box": "Werkzeuge",
+    "tool": "Werkzeug",
+    "pick": "Gewählt",
+    "tasks": "Aufgaben"
+  },
+  "line": {
+    "hand": "Tippe auf etwas, um es zu sehen, oder nimm ein Werkzeug.",
+    "box": "Wähle ein Werkzeug.",
+    "tool": "{name}: Tippe, wohin es kommt.",
+    "pick": "{name}",
+    "danger": "Achtung: {text}"
+  },
+  "way": {
+    "close": "Schließen",
+    "putAway": "Weglegen",
+    "back": "Zurück zur Werkbank"
+  },
+  "tools": {
+    "open": "Werkzeuge",
+    "change": "Werkzeug wechseln ({name})",
+    "putAway": "{name} weglegen",
+    "search": "Werkzeuge suchen",
+    "none": "Hier gibt es kein Werkzeug.",
+    "keys": "Taste {n}"
+  },
+  "ring": {
+    "label": "Aufgaben: {done} von {count} erledigt",
+    "close": "Aufgaben schließen"
+  },
+  "measure": {
+    "title": "Messwerte: {name}",
+    "more": "Alle Messwerte von {name}",
+    "table": "Werte"
   }
 }

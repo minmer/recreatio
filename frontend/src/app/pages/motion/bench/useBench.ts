@@ -34,9 +34,9 @@ import type {
   Address, Ask, BenchGroup, BenchGroupsApi, BenchKitSet, BenchMember, BenchObject, BenchStateV2, BenchSteps, BenchView, Step, ToolContext, ToolOutcome, ToolSpec
 } from './benchTypes';
 import { EMPTY_HAND, escapeLevel, handMemory, handReducer, readHandMemory, sameHeld, withMemory, type HandAction, type HandState, type Held, type Pending } from './hand';
-import { askViews, runTool, toolUsable, type AskView } from './toolRun';
+import { askViews, runTool, toolUsable, toolValue, type AskView } from './toolRun';
 import type { BenchLink, VerdictWorld } from './verdict';
-import { eachTool, EACH_NAME, furthestOf, takesOf, type EachKind, type TrayEntry } from './ui/trayModel';
+import { boxEntries, eachTool, EACH_NAME, furthestOf, takesOf, type EachKind, type TrayEntry } from './ui/trayModel';
 
 /** Runs a tool (package KITS, `toolRun.ts`): the condition, then the steps. */
 export interface BenchRunner {
@@ -54,11 +54,44 @@ export interface ShelfExtra {
   readonly icon?: string;
 }
 
-/** The tasks as far as the bench needs them: their order (for `from`), the present one, the done ones. */
+/**
+ * The tasks as far as the bench needs them: their order and those open or done (for `from`: the furthest of them). 2026-12-24 (SCREEN
+ * §6) — there is no present task: every open task counts at the same time.
+ */
 export interface BenchTasks {
   readonly order: readonly string[];
-  readonly current: string | null;
+  readonly open: readonly string[];
   readonly done: readonly string[];
+}
+
+/**
+ * 2026-12-24 (SCREEN §4) — WHERE ONE IS: the bench is always in exactly one of five states, derived HERE from the controller (never from
+ * flags that could contradict each other) and written on the frame's root as `data-bn-mode`.
+ *
+ *   hand    nothing held, nothing chosen: a tap chooses a thing
+ *   box     the one box with all tools is open (or what rises in it from the box: a new group's name, the shelf, the measurements, a
+ *           question or help of the one who built the bench)
+ *   tool    a tool in the hand (or one asking for a second thing, a place, a value)
+ *   pick    a thing chosen: the box shows everything about it (a link chosen while a tool is held keeps the tool: closing it leads back)
+ *   tasks   the task panel covers the bench
+ */
+export type BenchMode = 'hand' | 'box' | 'tool' | 'pick' | 'tasks';
+
+export function modeOf(s: { readonly panel: BenchPanel | null; readonly selection: readonly Address[]; readonly held: Held | null; readonly pending: Pending | null }): BenchMode {
+  const k = s.panel?.kind ?? null;
+  if (k === 'tasks') return 'tasks';
+  if (s.pending?.wait === 'second') return 'tool';
+  if (k === 'box' || k === 'shelf' || k === 'newGroup' || k === 'rise' || k === 'measure') return 'box';
+  if (s.selection.length > 0) return 'pick';
+  if (s.held !== null || s.pending !== null) return 'tool';
+  if (k === 'ask' || k === 'group') return 'box';
+  return 'hand';
+}
+
+/** 2026-12-24 (SCREEN §9) — the one action of the message line a message may bring (Redo after an undo, Tasks after a task is done). */
+export interface MessageAction {
+  readonly label: string;
+  readonly run: () => void;
 }
 
 export interface UseBenchOptions {
@@ -98,12 +131,20 @@ export interface UseBenchOptions {
   readonly memory?: string;
   /** What a place hands back after a detour (`keep()`): the hand, the panel, the view, exactly as they were. */
   readonly restore?: BenchKept | null;
+  /** 2026-12-24 (SCREEN §8) — the work of tasks done (and of no open task), drawn pale (`BenchView.pale`). Kept stable by the host. */
+  readonly pale?: BenchView['pale'];
 }
 
+/**
+ * What is unfolded (one at a time). 2026-12-24 (SCREEN §7) — the trays of the categories and the properties panel are gone: `box` is the
+ * ONE box with all tools (`search`: opened by `/`), a chosen thing shows its properties in the same box by itself (state `pick`);
+ * `rise` is what the one who built the bench shows in the box (a question, help); `measure` the whole measurements of an object.
+ */
 export type BenchPanel =
-  | { readonly kind: 'tray'; readonly category: string; readonly path: readonly string[] }
-  | { readonly kind: 'props' }
-  | { readonly kind: 'tasks' }
+  | { readonly kind: 'box'; readonly search?: boolean }
+  | { readonly kind: 'rise' }
+  | { readonly kind: 'measure'; readonly object: string }
+  | { readonly kind: 'tasks'; readonly unfold?: string | null; readonly view?: 'list' | 'tree' | 'materials'; readonly material?: string | null }
   | { readonly kind: 'shelf'; readonly slot: 0 | 1 }
   | { readonly kind: 'ask' }
   | { readonly kind: 'newGroup'; readonly mark: string; readonly category: string }
@@ -122,13 +163,24 @@ export interface BenchKept {
 }
 
 export interface PropsView {
-  /** The chip at the lower edge: „R4 · 18 kΩ". */
+  /** The thing and its main value: „R4 · 18 kΩ" (the message line names it). */
   readonly chip: string;
   readonly values: readonly { readonly label: string; readonly value: string }[];
-  /** The options in the kit's order; `ok`/`why`: usable now. */
-  readonly options: readonly { readonly name: string; readonly tool: ToolSpec; readonly ok: boolean; readonly why: string }[];
+  /**
+   * The options in the kit's order; `ok`/`why`: usable now. 2026-12-24 (SCREEN §7) — `control`: the option CHANGES A VALUE of the thing
+   * (its steps only set, it asks one number or one choice): the box draws the choice itself (tiles, or a number with steps) and a change
+   * runs it at once and leaves the box open; every other option is an action that closes the box.
+   */
+  readonly options: readonly { readonly name: string; readonly tool: ToolSpec; readonly ok: boolean; readonly why: string; readonly control: PropsControl | null }[];
   readonly count: number;
+  /** The group the chosen mark belongs to (its name, colour and letter can be changed from the box). */
+  readonly group: BenchGroup | null;
 }
+
+/** A value of a chosen thing as the box changes it: a few values as tiles (`now`: the present one), or a number with its steps. */
+export type PropsControl =
+  | { readonly kind: 'choose'; readonly ask: Ask; readonly options: readonly { readonly id: string; readonly label: string }[]; readonly now: string | null }
+  | { readonly kind: 'number'; readonly ask: Ask; readonly view: NonNullable<AskView['number']>; readonly tiles: readonly number[] | null };
 
 /** The tool on the objects: what it is, what it is bound to (`each`: the group, the link kind, the stock item), its group. */
 export interface HandOn {
@@ -145,6 +197,9 @@ interface UndoEntry {
 }
 
 const UNDO_MAX = 100;
+/** The category a tool run from the box of a chosen thing is held under: an action (it ends the choice) or a value (the box stays). */
+const OPTION = '~option';
+const VALUE = '~value';
 /** The names of the tools an object's view hands over (`onAsk`): never a kit's (a lasting name has no `ask:`), never remembered. */
 const ASK_TOOL = 'ask:';
 const ZOOM_START = 1;
@@ -195,7 +250,11 @@ export interface BenchController {
   readonly handOn: HandOn | null;
   readonly selection: readonly Address[];
   readonly panel: BenchPanel | null;
-  readonly message: { readonly text: string; readonly n: number } | null;
+  /** 2026-12-24 (SCREEN §4) — where one is (`modeOf`). */
+  readonly mode: BenchMode;
+  readonly message: { readonly text: string; readonly n: number; readonly action?: MessageAction; readonly tone?: 'done' | 'info' } | null;
+  /** 2026-12-24 (SCREEN §5) — a place to pulse once ("Show on the bench"); `n` counts the pulses. */
+  readonly pulse: { readonly at: Address; readonly n: number } | null;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly running: ReadonlySet<string>;
@@ -214,13 +273,24 @@ export interface BenchController {
   readonly waitingSecond: boolean;
   props(): PropsView | null;
   /* actions */
-  tapCategory(id: string): void;
+  /** 2026-12-24 (SCREEN §7) — the tool circle: one usable tool is taken at once (put away when held); else the box opens or closes. */
+  tapTools(): void;
+  /** Take a tool by its lasting name (keys 1–9, "Show on the bench"); `a`: the thing it starts on (a link's first end). */
+  takeTool(held: Held, a?: readonly Address[]): void;
+  /** The way out of the state (`hand` has none): close the box, end the choice, put the tool away, leave the tasks. */
+  wayOut(): void;
+  /** Delete: the chosen thing's option that removes it. */
+  removeSelected(): boolean;
+  /** A value of the chosen thing changed in the box (`PropsControl`): run at once, the box stays open. */
+  setValue(option: string, value: string | number): void;
+  /** Pulse a place once (after it was laid out). */
+  pulseAt(at: Address): void;
   openPanel(panel: BenchPanel | null): void;
   back(): void;
   /** Take an entry of the tray; `fromHigh`: it came from a high tray, which closes when a tool goes into the hand (T2). */
   takeEntry(entry: TrayEntry, fromHigh?: boolean): void;
   usableEntry(entry: TrayEntry): { readonly ok: boolean; readonly why: string };
-  runOption(name: string): void;
+  runOption(name: string, choices?: Readonly<Record<string, string | number | boolean>>): void;
   answer(value: string | number | boolean | readonly Address[]): void;
   newGroup(mark: string, name: string, category: string): BenchGroup | null;
   /** Rename, recolour or remove groups: ONE entry of undo (the marks of a removed group go with it). */
@@ -248,8 +318,10 @@ export interface BenchController {
   setDone(ids: readonly string[]): void;
   /** Empty the bench (a task with `"fresh": true`): asks first when there is work; ONE step of undo. `false`: the learner said no. */
   clear(): Promise<boolean>;
-  say(text: string): void;
+  say(text: string, action?: MessageAction, tone?: 'done' | 'info'): void;
   keep(): BenchKept;
+  /** The tool entries of the one box, in the kit's order (the circle, keys 1–9 and the box read the same list). */
+  toolEntries(): readonly TrayEntry[];
 }
 
 const groupsEqual = (a: readonly BenchGroup[], b: readonly BenchGroup[]): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -302,6 +374,38 @@ export function benchWorld(bench: Pick<BenchController, 'objects' | 'groups'>): 
   return { ...given, names, functions, extra };
 }
 
+/** At most so many values of a number stand as tiles (else a field with its steps). */
+const TILES_MAX = 8;
+
+/**
+ * 2026-12-24 (SCREEN §7) — DOES AN OPTION CHANGE A VALUE of the chosen thing? Its steps only set (or say), it asks exactly one number or
+ * one written choice: then the box draws the choice itself — a few values as tiles (the present one filled), a free number as a field
+ * with its steps — and a change runs it at once. Anything else is an action.
+ */
+export function controlOf(tool: ToolSpec, ctx: ToolContext): PropsControl | null {
+  if (tool.ask.length !== 1 || tool.with !== null || tool.do.length === 0) return null;
+  if (!tool.do.every((s) => 'set' in s || 'say' in s)) return null;
+  const ask = tool.ask[0]!;
+  const view = askViews(tool, ctx)[0];
+  if (view === undefined) return null;
+  if (Array.isArray(ask.choose) && view.options !== null) {
+    let now: string | null = null;
+    if (typeof ask.value === 'string' && ask.value.trim() !== '') { try { now = String(toolValue(ask.value, ctx)); } catch { now = null; } }
+    return { kind: 'choose', ask, options: view.options.map((x) => ({ id: x.id, label: x.label })), now: view.options.some((x) => x.id === now) ? now : null };
+  }
+  if (ask.number === true && view.number !== null) {
+    const n = view.number;
+    let tiles: number[] | null = null;
+    if (n.series !== null && n.series.length > 0 && n.series.length <= TILES_MAX) tiles = [...n.series];
+    else if (n.series === null && Number.isFinite(n.min) && Number.isFinite(n.max) && n.step > 0) {
+      const count = Math.round((n.max - n.min) / n.step) + 1;
+      if (count >= 2 && count <= TILES_MAX && Math.abs((n.max - n.min) / n.step - Math.round((n.max - n.min) / n.step)) < 1e-6) tiles = Array.from({ length: count }, (_, i) => Number((n.min + i * n.step).toPrecision(10)));
+    }
+    return { kind: 'number', ask, view: n, tiles };
+  }
+  return null;
+}
+
 export function useBench(o: UseBenchOptions): BenchController {
   const t = useT();
   const [, bump] = useReducer((x: number) => x + 1, 0);
@@ -337,7 +441,8 @@ export function useBench(o: UseBenchOptions): BenchController {
   const layers = useRef<readonly string[]>(restore?.layers ?? []);
   const found = useRef<readonly Address[]>([]);
   const foundAt = useRef(0);
-  const message = useRef<{ text: string; n: number } | null>(null);
+  const message = useRef<{ text: string; n: number; action?: MessageAction; tone?: 'done' | 'info' } | null>(null);
+  const pulse = useRef<{ at: Address; n: number } | null>(null);
   /** The message that asks for the second thing (its number): taken back once nothing waits for it. */
   const waitSaid = useRef<number | null>(null);
   const registry = useRef<readonly BenchGroup[]>([]);
@@ -468,9 +573,9 @@ export function useBench(o: UseBenchOptions): BenchController {
     put({ v: 2, sign: opts.current.sign ?? '', at: k.changed, objects, groups, ...(doneIds.length === 0 ? {} : { done: doneIds }) });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const say = useCallback((text: string) => {
+  const say = useCallback((text: string, action?: MessageAction, tone?: 'done' | 'info') => {
     if (text === '') return;
-    message.current = { text, n: (message.current?.n ?? 0) + 1 };
+    message.current = { text, n: (message.current?.n ?? 0) + 1, ...(action === undefined ? {} : { action }), ...(tone === undefined ? {} : { tone }) };
     opts.current.steps?.say?.(text);
     bump();
   }, []);
@@ -531,6 +636,8 @@ export function useBench(o: UseBenchOptions): BenchController {
     future.current = [...future.current, e];
     apply(e.before, e.groupsBefore, true);
     dispatch({ type: 'end' });
+    /* 2026-12-24 (SCREEN §3) — the message line says so and offers Redo as its action */
+    say(t('bench.say.undone'), { label: t('bench.redo'), run: () => redoRef.current() });
     save(); bump();
   }, [save, dispatch]); // eslint-disable-line react-hooks/exhaustive-deps
   const redo = useCallback(() => {
@@ -539,8 +646,11 @@ export function useBench(o: UseBenchOptions): BenchController {
     future.current = future.current.slice(0, -1);
     past.current = [...past.current, e];
     apply(e.after, e.groupsAfter, true);
+    if (message.current?.action !== undefined) message.current = null;
     save(); bump();
   }, [save]); // eslint-disable-line react-hooks/exhaustive-deps
+  const redoRef = useRef(redo);
+  redoRef.current = redo;
 
   /* -- what is kept: laid on, come later, handed in again (WB-FRAME-27) -- */
   /** Lay a stored snapshot on an object. One this version cannot open stays as it was stored, the object as written — the learner hears it once. */
@@ -593,7 +703,7 @@ export function useBench(o: UseBenchOptions): BenchController {
       selection.current = []; found.current = []; foundAt.current = 0; only.current = null;
       if (hand.current.pending !== null) { dispatch({ type: 'end' }); backToPanel(); }
       dispatch({ type: 'forget', gone: (h) => h.bound !== null && h.bound[EACH_NAME.groups] !== undefined });
-      if (panel.current?.kind === 'props' || panel.current?.kind === 'group' || panel.current?.kind === 'newGroup') panel.current = null;
+      if (panel.current?.kind === 'group' || panel.current?.kind === 'newGroup') panel.current = null;
     }
     registry.current = [];
     done.current = [];
@@ -642,7 +752,7 @@ export function useBench(o: UseBenchOptions): BenchController {
       apply(new Map(), withPrepared(s.groups.slice(0, BENCH_LIMITS.groups)));
       if (hand.current.pending !== null) { dispatch({ type: 'end' }); backToPanel(); }
       selection.current = []; found.current = []; foundAt.current = 0;
-      if (panel.current?.kind === 'props' || panel.current?.kind === 'group') panel.current = null;
+      if (panel.current?.kind === 'group') panel.current = null;
       k.changed = null;
       if ((past.current.length > 0 || future.current.length > 0) && record(before, groupsBefore)) say(t('bench.keep.took'));
       /* written anew: a write of the older work may still wait; and what was here that theirs has not (work on an object it does not
@@ -678,7 +788,7 @@ export function useBench(o: UseBenchOptions): BenchController {
   const zoomLevel = (id: string): 0 | 1 | 2 => zoomOf.current[id] ?? objectsRef.current.get(id)?.zoomStart ?? ZOOM_START;
   const viewOf = useCallback((id: string): BenchView => {
     const members = [...objectsRef.current.values()].flatMap((x) => x.members());
-    return { groups: registry.current, members, only: only.current, found: found.current.filter((a) => a.object === id), zoom: zoomLevel(id), layers: layers.current, ghost: null };
+    return { groups: registry.current, members, only: only.current, found: found.current.filter((a) => a.object === id), zoom: zoomLevel(id), layers: layers.current, ghost: null, ...(opts.current.pale === undefined ? {} : { pale: opts.current.pale }) };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const reveal = (at: Address) => { const x = objectsRef.current.get(at.object); try { x?.reveal(at); } catch { /* not there */ } };
@@ -773,8 +883,12 @@ export function useBench(o: UseBenchOptions): BenchController {
     const locked = unreadTouched(before);
     if (locked !== null) { apply(before, groupsBefore); say(t('bench.keep.unread', { name: locked.name })); return false; }
     const changed = record(before, groupsBefore);
-    /* thing first after laying something: the thing just made is touched (its properties and options at once, WB-FRAME-17) */
-    if (changed && tool.do.some((s) => 'insert' in s)) {
+    /* 2026-12-24 (SCREEN §7) — an action chosen in the box on a chosen thing closes the box (the choice ends); a value changed there
+     *  leaves it open, so that the next value can be tried */
+    if (p.held.category === OPTION) selection.current = [];
+    /* thing first after laying something: the thing just made is touched (its properties and options at once, WB-FRAME-17) — when the
+     *  tool leaves the hand with it; a tool that stays in the hand goes on laying, nothing rises over the work */
+    if (changed && !tool.keep && tool.do.some((s) => 'insert' in s)) {
       const made = madeIn(past.current[past.current.length - 1]);
       if (made !== null) selection.current = [made];
     }
@@ -815,61 +929,95 @@ export function useBench(o: UseBenchOptions): BenchController {
     bump();
   };
 
-  const start = (held: Held, a: readonly Address[]) => proceed({ held, a, b: [], wait: 'ask', ask: 0, choices: { ...(held.bound ?? {}) } });
+  const start = (held: Held, a: readonly Address[], preset: Readonly<Record<string, string | number | boolean>> = {}) =>
+    proceed({ held, a, b: [], wait: 'ask', ask: 0, choices: { ...(held.bound ?? {}), ...preset } });
+
+  /* -- the entries of the one box (SCREEN §7): every tool of the bench, under the categories' headings, in the kit's order -- */
+  const entriesNow = (): TrayEntry[] => {
+    const tk = opts.current.tasks ?? { order: [], open: [], done: [] };
+    const shownObjects = shown.current.map((id) => objectsRef.current.get(id)).filter((x): x is BenchObject => x !== undefined);
+    return boxEntries(kitsRef.current.toolbox.categories, {
+      kits: kitsRef.current, groups: registry.current, objects: shownObjects, layersOn: layers.current, order: tk.order,
+      furthest: furthestOf(tk.order, [...tk.open, ...tk.done, ...done.current]), words: { newGroup: (mark: string) => t('bench.groups.newOf', { kind: mark }) }
+    });
+  };
+  /** The usable tool entries (what goes into the hand or runs): one alone is taken by the circle at once. */
+  const usableTools = (): TrayEntry[] => entriesNow().filter((e) => (e.kind === 'tool' || e.kind === 'each') && usableEntryInner(e).ok);
 
   /* -- actions -- */
   const openPanel = useCallback((next: BenchPanel | null) => {
     if (hand.current.pending !== null && panel.current?.kind === 'ask' && next?.kind !== 'ask') { dispatch({ type: 'end' }); panelBefore.current = null; }
+    /* opening the tasks puts the tool away and ends a choice (SCREEN §4) */
+    if (next?.kind === 'tasks') {
+      if (hand.current.pending !== null) dispatch({ type: 'end' });
+      if (hand.current.held !== null) dispatch({ type: 'drop' });
+      selection.current = [];
+      panelBefore.current = null;
+    }
     panel.current = next;
     bump();
   }, [dispatch]);
 
-  const tapCategory = useCallback((id: string) => {
-    const now = panel.current;
-    if (now?.kind === 'tray' && now.category === id) { panel.current = null; bump(); return; }
+  const takeTool = useCallback((held: Held, a: readonly Address[] = []) => {
     if (hand.current.pending !== null) dispatch({ type: 'end' });
-    panel.current = { kind: 'tray', category: id, path: [] };
-    const last = hand.current.last[id];
-    if (last !== undefined && resolve(last) !== null) { dispatch({ type: 'take', held: last }); remember(); }
+    if (resolve(held) === null) { say(t('bench.why.gone')); return; }
+    dispatch({ type: 'take', held });
+    remember();
+    /* §10.9 — a tool taken while something is chosen: the choice ends, so the next tap works at once */
+    selection.current = [];
+    if (panel.current !== null && panel.current.kind !== 'tasks') panel.current = null;
+    panelBefore.current = null;
+    if (a.length > 0) { start(held, a); return; }
     bump();
-  }, [dispatch, remember]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [dispatch, remember, say, t]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const usableEntry = useCallback((entry: TrayEntry): { ok: boolean; why: string } => {
+  const tapTools = useCallback(() => {
+    const tools = usableTools();
+    const held = hand.current.held;
+    if (tools.length === 1) {
+      const only = tools[0]!;
+      if (held !== null && 'held' in only && sameHeld(held, only.held)) { dispatch({ type: 'drop' }); bump(); return; }
+      takeEntryRef.current(only);
+      return;
+    }
+    if (panel.current?.kind === 'box') { panel.current = null; bump(); return; }
+    if (hand.current.pending !== null) dispatch({ type: 'end' });
+    selection.current = [];
+    panel.current = { kind: 'box' };
+    bump();
+  }, [dispatch]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function usableEntryInner(entry: TrayEntry): { ok: boolean; why: string } {
     if (entry.kind === 'each' && entry.left !== null && entry.left <= 0) return { ok: false, why: t('bench.why.noneLeft') };
     if (entry.kind === 'new') return registry.current.length >= kitsRef.current.defaults.groupsMax ? { ok: false, why: t('bench.why.groupsFull', { max: kitsRef.current.defaults.groupsMax }) } : { ok: true, why: '' };
     if (entry.kind !== 'tool') return { ok: true, why: '' };
     /* a tool that runs on the bench itself is asked now; a tool for the hand when it is applied */
     if (entry.tool.on.length > 0 || entry.tool.with !== null) return { ok: true, why: '' };
     try { return runner.usable(entry.tool, ctxFor(selection.current, [], {})); } catch { return { ok: true, why: '' }; }
-  }, [t]); // eslint-disable-line react-hooks/exhaustive-deps
+  }
+  const usableEntry = useCallback((entry: TrayEntry): { ok: boolean; why: string } => usableEntryInner(entry), [t]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const takeEntry = useCallback((entry: TrayEntry, fromHigh = false) => {
+  /** One tap on a tile of the box takes the tool, and the box closes (SCREEN §7). */
+  const takeEntry = useCallback((entry: TrayEntry, _fromHigh = false) => {
     const now = panel.current;
-    if (entry.kind === 'group') {
-      if (now?.kind === 'tray') panel.current = { ...now, path: [...now.path, entry.id] };
-      bump();
-      return;
-    }
-    if (entry.kind === 'heading' || entry.kind === 'missing') return;
-    const can = usableEntry(entry);
+    if (entry.kind === 'heading' || entry.kind === 'missing' || entry.kind === 'group') return;
+    const can = usableEntryInner(entry);
     if (!can.ok) { say(can.why); return; }
     if (entry.kind === 'new') {
       panelBefore.current = now;
-      panel.current = { kind: 'newGroup', mark: entry.name, category: now?.kind === 'tray' ? now.category : '' };
+      panel.current = { kind: 'newGroup', mark: entry.name, category: entry.key.split('/')[0] ?? '' };
       bump();
       return;
     }
     const toHand = entry.kind === 'each' ? entry.each !== 'layers' : entry.tool.on.length > 0 || entry.tool.with !== null;
-    if (toHand) {
-      dispatch({ type: 'take', held: entry.held });
-      remember();
-      /* a high tray closes when something is taken, so that the object is free again; a low one stays (order §6.2) */
-      if (fromHigh && now?.kind === 'tray') panel.current = null;
-      bump();
-      return;
-    }
-    start(entry.held, selection.current);
-  }, [dispatch, remember, say, usableEntry]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (toHand) { takeTool(entry.held); return; }
+    /* a tool that runs on the bench itself runs now, on what is chosen; the box closes */
+    const a = selection.current;
+    if (now?.kind === 'box') panel.current = null;
+    start(entry.held, a);
+  }, [say, takeTool]); // eslint-disable-line react-hooks/exhaustive-deps
+  const takeEntryRef = useRef(takeEntry);
+  takeEntryRef.current = takeEntry;
 
   const newGroup = useCallback((mark: string, name: string, category: string): BenchGroup | null => {
     const before = registry.current;
@@ -885,7 +1033,10 @@ export function useBench(o: UseBenchOptions): BenchController {
     save();
     dispatch({ type: 'take', held: { tool: 'each:groups', category, bound: { [EACH_NAME.groups]: g.id } } });
     remember();
-    backToPanel();
+    /* the new group is in the hand: the box closes, the object is free (SCREEN §7) */
+    panelBefore.current = null;
+    panel.current = null;
+    selection.current = [];
     bump();
     return g;
   }, [groupsApi, dispatch, remember, save, say]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -931,8 +1082,13 @@ export function useBench(o: UseBenchOptions): BenchController {
     if (at === null) selection.current = [];
     else if (add) selection.current = selection.current.some((x) => key(x) === key(at)) ? selection.current.filter((x) => key(x) !== key(at)) : [...selection.current, at];
     else selection.current = [at];
-    if (selection.current.length === 0 && panel.current?.kind === 'props') panel.current = null;
-    /* the properties stand where the tray was: an open props panel follows the touched thing */
+    /* 2026-12-24 (SCREEN §7) — the box shows the chosen thing by itself: a tap on another thing changes it, on empty ground closes it;
+     *  what the box held before (the tools, a choice of another thing) gives way */
+    if (panel.current !== null && panel.current.kind !== 'tasks' && !(panel.current.kind === 'ask' && hand.current.pending !== null && hand.current.pending.held.category !== OPTION)) {
+      if (panel.current.kind === 'ask' && hand.current.pending !== null) dispatch({ type: 'end' });
+      panel.current = null;
+      panelBefore.current = null;
+    }
     bump();
   };
   const onSelect = useCallback((at: Address | null, add = false) => onSelectInner(at, add), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -966,35 +1122,68 @@ export function useBench(o: UseBenchOptions): BenchController {
     start({ tool: name, category: '', bound: null }, [at]);
   }, [dispatch]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const runOption = useCallback((name: string) => {
+  /** An option of the chosen thing: an action (it ends the choice when it ran) — or, with `choices`, a value set at once (the box stays). */
+  const runOption = useCallback((name: string, choices?: Readonly<Record<string, string | number | boolean>>) => {
     const tool = kitsRef.current.tools.get(name);
     if (tool === undefined) { say(t('bench.why.gone')); return; }
-    start({ tool: name, category: '', bound: null }, selection.current);
-  }, [say, t]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (hand.current.pending !== null) dispatch({ type: 'end' });
+    if (panel.current?.kind === 'ask') { panel.current = null; panelBefore.current = null; }
+    start({ tool: name, category: choices === undefined ? OPTION : VALUE, bound: null }, selection.current, choices ?? {});
+  }, [say, t, dispatch]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setValue = useCallback((option: string, value: string | number) => {
+    const tool = kitsRef.current.tools.get(option);
+    const ask = tool?.ask[0];
+    if (ask === undefined) return;
+    runOption(option, { [ask.name]: value });
+  }, [runOption]);
+
+  /* -- Delete: the chosen thing's option that removes it (one entry of undo; what the author locked offers none) -- */
+  const removeSelected = useCallback((): boolean => {
+    const sel = selection.current;
+    if (sel.length === 0) return false;
+    const lists = sel.map((a) => { try { return objectsRef.current.get(a.object)?.options(a) ?? []; } catch { return []; } });
+    const common = (lists[0] ?? []).filter((n) => lists.every((l) => l.includes(n)));
+    const name = common.find((n) => kitsRef.current.tools.get(n)?.do.some((s) => 'remove' in s) === true);
+    if (name === undefined) return false;
+    runOption(name);
+    return true;
+  }, [runOption]);
+
+  const pulseAt = useCallback((at: Address) => { pulse.current = { at, n: (pulse.current?.n ?? 0) + 1 }; reveal(at); bump(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const swap = useCallback(() => { dispatch({ type: 'swap' }); remember(); bump(); }, [dispatch, remember]);
   const drop = useCallback(() => { dispatch({ type: 'drop' }); bump(); }, [dispatch]);
 
-  const escape = useCallback((): boolean => {
-    const level = escapeLevel(hand.current, selection.current.length > 0, panel.current !== null);
-    if (level === null) return false;
-    if (level === 'pending') { dispatch({ type: 'end' }); backToPanel(); }
-    else if (level === 'tool') dispatch({ type: 'drop' });
-    else if (level === 'selection') { selection.current = []; if (panel.current?.kind === 'props') panel.current = null; }
-    else panel.current = panel.current?.kind === 'tray' && panel.current.path.length > 0 ? { ...panel.current, path: panel.current.path.slice(0, -1) } : null;
+  /**
+   * 2026-12-24 (SCREEN §4) — THE WAY OUT of the state, one step, the same for the message line's action, Esc and the device's Back:
+   * tasks → the bench; the box → closed (a choice in it ends); a chosen thing → no longer chosen (a tool held stays); a tool → put away
+   * (a second thing or a place awaited: that ends first). `false`: in the state Hand there is nothing to leave.
+   */
+  const wayOutInner = (): boolean => {
+    const mode = modeOf({ panel: panel.current, selection: selection.current, held: hand.current.held, pending: hand.current.pending });
+    if (mode === 'hand') return false;
+    if (mode === 'tasks') panel.current = null;
+    else if (mode === 'box') {
+      if (panel.current?.kind === 'ask' || panel.current?.kind === 'newGroup') { if (hand.current.pending !== null) dispatch({ type: 'end' }); }
+      panel.current = null;
+      panelBefore.current = null;
+    } else if (mode === 'pick') {
+      if (panel.current?.kind === 'ask' && hand.current.pending !== null) dispatch({ type: 'end' });
+      if (panel.current?.kind === 'ask' || panel.current?.kind === 'group') panel.current = null;
+      selection.current = [];
+    } else {
+      if (hand.current.pending !== null) { dispatch({ type: 'end' }); backToPanel(); if (panel.current?.kind === 'ask') panel.current = null; }
+      else dispatch({ type: 'drop' });
+      selection.current = [];
+    }
     bump();
     return true;
-  }, [dispatch]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  /** Back of the stage: an open panel first (a third level one step), then nothing. */
-  const back = useCallback(() => {
-    const now = panel.current;
-    if (now === null) return;
-    if (now.kind === 'ask' || now.kind === 'newGroup') { dispatch({ type: 'end' }); backToPanel(); }
-    else if (now.kind === 'tray' && now.path.length > 0) panel.current = { ...now, path: now.path.slice(0, -1) };
-    else panel.current = null;
-    bump();
-  }, [dispatch]); // eslint-disable-line react-hooks/exhaustive-deps
+  };
+  const escape = useCallback((): boolean => wayOutInner(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const wayOut = useCallback(() => { wayOutInner(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Back of the stage: the same way out (what is open first). */
+  const back = useCallback(() => { wayOutInner(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  void escapeLevel;
 
   const setZoom = useCallback((id: string, level: 0 | 1 | 2) => {
     zoomOf.current = { ...zoomOf.current, [id]: level };
@@ -1028,8 +1217,15 @@ export function useBench(o: UseBenchOptions): BenchController {
     const next = [...new Set([...done.current, ...ids])];
     if (next.length === done.current.length) return;
     done.current = next;
+    /* 2026-12-24 (SCREEN §7) — a task done: the tool goes out of the hand (`dropWhenDone`), the box closes, so that the message is seen */
+    if (kitsRef.current.defaults.dropWhenDone !== false) {
+      if (hand.current.pending !== null) { dispatch({ type: 'end' }); backToPanel(); }
+      if (hand.current.held !== null) dispatch({ type: 'drop' });
+    }
+    selection.current = [];
+    if (panel.current !== null && panel.current.kind !== 'tasks' && panel.current.kind !== 'rise') { panel.current = null; panelBefore.current = null; }
     save(); bump();
-  }, [save]);
+  }, [save, dispatch]); // eslint-disable-line react-hooks/exhaustive-deps
   /* emptying: asked first when there is work (an object not as written, a group of the learner's, work this version cannot open);
    *  ONE step of undo, and the learner hears that undo brings it back (WB-FRAME-27) */
   const clear = useCallback(async (): Promise<boolean> => {
@@ -1091,17 +1287,26 @@ export function useBench(o: UseBenchOptions): BenchController {
     try { values = x.properties(first); words = x.words(first); } catch { /* gone */ }
     const lists = sel.map((a) => { try { return objectsRef.current.get(a.object)?.options(a) ?? []; } catch { return []; } });
     const common = (lists[0] ?? []).filter((n) => lists.every((l) => l.includes(n)));
+    const ctx = ctxFor(sel, [], {});
     const options = common.flatMap((name) => {
       const tool = kitsRef.current.tools.get(name);
       if (tool === undefined) return [];
       let can = { ok: true, why: '' };
-      try { can = runner.usable(tool, ctxFor(sel, [], {})); } catch { /* asked when used */ }
-      return [{ name, tool, ok: can.ok, why: can.why }];
+      try { can = runner.usable(tool, ctx); } catch { /* asked when used */ }
+      let control: PropsControl | null = null;
+      try { control = controlOf(tool, ctx); } catch { control = null; }
+      return [{ name, tool, ok: can.ok, why: can.why, control }];
     });
     const head = values[0];
     /* the first value, unless the words already say it (a line of a program is its words) */
     const chip = sel.length > 1 ? t('bench.props.several', { name: words, count: sel.length - 1 }) : head === undefined || head.value === '' || words.includes(head.value) ? words : `${words} · ${head.value}`;
-    return { chip, values: sel.length > 1 ? [] : values, options, count: sel.length };
+    const atKey = JSON.stringify(first.at);
+    let group: BenchGroup | null = null;
+    try {
+      const m = x.members().find((y) => y.at.object === first.object && JSON.stringify(y.at.at) === atKey);
+      group = m === undefined ? null : registry.current.find((g) => g.id === m.group) ?? null;
+    } catch { group = null; }
+    return { chip, values: sel.length > 1 ? [] : values, options, count: sel.length, group: sel.length > 1 ? null : group };
   }, [t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /*
@@ -1112,18 +1317,20 @@ export function useBench(o: UseBenchOptions): BenchController {
     if (message.current?.n === waitSaid.current) message.current = null;
     waitSaid.current = null;
   }
-  const tasks = o.tasks ?? { order: [], current: null, done: [] };
+  const tasks = o.tasks ?? { order: [], open: [], done: [] };
+  const toolEntries = useCallback((): readonly TrayEntry[] => entriesNow(), []); // eslint-disable-line react-hooks/exhaustive-deps
   return {
     objects, shown: shown.current, split: split.current, kits, groups: registry.current, groupsApi, hand: hand.current,
     held: h === null || heldTool === null ? null : {
       held: h, tool: heldTool, label: heldGroup?.name ?? heldTool.label, letter: heldGroup?.letter ?? (heldTool.label.trim()[0] ?? '?').toLocaleUpperCase(), color: heldGroup?.color ?? null, group: heldGroup
     },
     handOn,
-    selection: selection.current, panel: panel.current, message: message.current, canUndo: past.current.length > 0, canRedo: future.current.length > 0,
-    running: new Set([...objects.values()].filter((x) => x.runs && isRunning(x)).map((x) => x.id)), furthest: furthestOf(tasks.order, tasks.current, [...tasks.done, ...done.current]), tasks, shelf: o.shelf ?? [], done: done.current,
+    selection: selection.current, panel: panel.current, mode: modeOf({ panel: panel.current, selection: selection.current, held: hand.current.held, pending: hand.current.pending }),
+    message: message.current, pulse: pulse.current, canUndo: past.current.length > 0, canRedo: future.current.length > 0,
+    running: new Set([...objects.values()].filter((x) => x.runs && isRunning(x)).map((x) => x.id)), furthest: furthestOf(tasks.order, [...tasks.open, ...tasks.done, ...done.current]), tasks, shelf: o.shelf ?? [], done: done.current,
     viewOf, only: only.current, found: found.current, foundAt: foundAt.current, layers: layers.current, asking, waitingSecond: p !== null && p.wait === 'second',
-    props, tapCategory, openPanel, back, takeEntry, usableEntry, runOption, answer, newGroup, changeGroups, onApply, onSelect, onSecond, onFollow, onDirect, onAsk, swap, drop, escape,
-    undo, redo, zoom, setZoom, lay, closeSecond, setSplit, toggleRun, clearView, stepFound, setDone, clear, say, keep
+    props, tapTools, takeTool, wayOut, removeSelected, setValue, pulseAt, openPanel, back, takeEntry, usableEntry, runOption, answer, newGroup, changeGroups, onApply, onSelect, onSecond, onFollow, onDirect, onAsk, swap, drop, escape,
+    undo, redo, zoom, setZoom, lay, closeSecond, setSplit, toggleRun, clearView, stepFound, setDone, clear, say, keep, toolEntries
   };
 }
 

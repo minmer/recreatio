@@ -259,6 +259,26 @@ export interface BenchView {
   readonly layers: readonly string[];
   /** A solution laid over the learner's work after the task (`ghost`). */
   readonly ghost: unknown;
+  /**
+   * 2026-12-24 (SCREEN §8) — the work of tasks that are DONE (and of no open task): drawn pale, so that the open work stands out.
+   * `groups`: ids of the registry (their marks); `links`: the links' own addresses (`{ object, at: { link } }`). Optional.
+   */
+  readonly pale?: { readonly groups: readonly string[]; readonly links: readonly Address[] };
+}
+
+/** 2026-12-24 (SCREEN §3) — a corner of the object covered by one of the bench's floating circles: its width and height in px. */
+export interface CornerBox { readonly w: number; readonly h: number }
+
+/**
+ * 2026-12-24 (SCREEN §3) — THE CORNERS THE BENCH COVERS (from the object's own edges, px): top left the task circle, top right the line
+ * of measurements, bottom left undo (and run), bottom right the tool circle. Content must not START under them: a text begins beside
+ * or below the top-left one and can be scrolled clear of the lower ones (padding at the end); a scene is fitted around them.
+ */
+export interface BenchCorners {
+  readonly tl: CornerBox;
+  readonly tr: CornerBox;
+  readonly bl: CornerBox;
+  readonly br: CornerBox;
 }
 
 /** What a tool in hand does to the gestures on the object. */
@@ -300,6 +320,29 @@ export interface ObjectViewProps {
   readonly onAsk?: (at: Address, tool: ToolSpec) => void;
   /** The size of the place the object has, in px (never the window). */
   readonly size: { readonly width: number; readonly height: number };
+  /** 2026-12-24 (SCREEN §3) — the corners the bench's circles cover. Optional (absent: none). */
+  readonly corners?: BenchCorners;
+}
+
+/**
+ * 2026-12-24 (SCREEN §8) — HOW AN OBJECT TREATS A TAP ON A LINK (a link of a text, a wire of a scene): it SELECTS it (`onSelect`), whatever
+ * tool is in the hand, unless the tool's `on` takes `link` (then `onApply`). Its hit area is at least 24 px wide, the selected one is
+ * drawn thicker; every link has its own address (`{ link: <id> }`), also when several start at one word or point.
+ */
+export const LINK_KIND = 'link';
+
+/** 2026-12-24 (SCREEN §9) — one value an object measures now (the narrow line at the top right shows at most three). */
+export interface MeasureValue {
+  readonly id: string;
+  readonly label: string;
+  /** As shown, with its unit („0,72 V"). */
+  readonly value: string;
+}
+
+/** 2026-12-24 (SCREEN §9) — what an object itself reports now (a short circuit): the message line shows it first when `danger`. */
+export interface ObjectNotice {
+  readonly text: string;
+  readonly danger: boolean;
 }
 
 /** An object on the bench: a text, a circuit, a program. */
@@ -336,7 +379,7 @@ export interface BenchObject {
   members(): readonly BenchMember[];
   /** 2026-12-22 (FRAME, WB-FRAME-24) — the links the learner drew, both ends as addresses (in this object or across), for a verdict's
    *  `linked(a, b, kind)` and the answer. Optional: an object without links gives none. */
-  links?(): readonly { readonly kind: string; readonly a: Address; readonly b: Address }[];
+  links?(): readonly { readonly kind: string; readonly a: Address; readonly b: Address; /** 2026-12-24 (SCREEN §8) — the link's own address. */ readonly at?: Address }[];
   /** Words for a screen reader and the chips: „Łk 4,28: all were filled…", „R4", „line 3". */
   words(at: Address): string;
   /** The values a goal line may use (`expr.ts` env and functions), with the bench's groups given to it. */
@@ -363,6 +406,17 @@ export interface BenchObject {
   lastMade?(): Address | null;
   /** 2026-12-22 (FRAME, WB-FRAME-18) — the zoom level it opens at (a circuit: 0, everything; a text: 1, reading — the default). */
   readonly zoomStart?: 0 | 1 | 2;
+  /**
+   * 2026-12-24 (SCREEN §7) — where a thing stands on the screen (viewport px), so that the bench keeps the one box clear of it and pulses
+   * it once ("Show on the bench"). `null`: not drawn now. Optional.
+   */
+  rectOf?(at: Address): { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null;
+  /** 2026-12-24 (SCREEN §9) — what it measures now (a scene's meters): the bench shows at most three in one line. Optional. */
+  measures?(): readonly MeasureValue[];
+  /** 2026-12-24 (SCREEN §9) — the whole measurements (table and diagram), drawn by the bench in its one box. Optional. */
+  readonly MeasureView?: ComponentType<{ readonly object: BenchObject; readonly size: { readonly width: number; readonly height: number } }>;
+  /** 2026-12-24 (SCREEN §9) — what it reports now (`subscribe` tells when it changes); never drawn over the object itself. Optional. */
+  notice?(): ObjectNotice | null;
   /** 2026-12-23 (PROGRAM, WB-PROGRAM-13) — what a program beside it may drive (a scene's parts): `null` or absent: nothing. */
   driven?(): DrivenObject | null;
   /** 2026-12-23 (PROGRAM, WB-PROGRAM-13) — the other objects on the bench, told by the bench whenever they change (`[]`: it lets go);
@@ -435,6 +489,12 @@ export interface BenchDefaults {
   readonly optionsShown: number;
   /** The colours proposed for new groups, in order (design tokens or CSS colours). */
   readonly colors: readonly string[];
+  /** 2026-12-24 (SCREEN §7) — the tool goes out of the hand by itself when a task becomes done (default true). */
+  readonly dropWhenDone?: boolean;
+  /** 2026-12-24 (SCREEN §7) — the highest share of the height the one box takes (default 0.45). */
+  readonly boxMax?: number;
+  /** 2026-12-24 (SCREEN §9) — how many measured values the line at the top right shows (default 3). */
+  readonly measuresShown?: number;
 }
 
 /* -- running a tool (toolRun.ts, package KITS) and the kits read for one bench (benchKits.ts) ------------------------------------ */

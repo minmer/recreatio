@@ -63,6 +63,14 @@ export interface TextSectionProps {
   readonly noteLabel: string;
   /** Verse numbers are buttons (a tap takes the verse). */
   readonly verseButtons?: boolean;
+  /** 2026-12-24 (SCREEN §8) — the links that keep their NUMBER (default: all); the others are drawn as lines by the view. */
+  readonly numbered?: (link: string) => boolean;
+  /** 2026-12-24 (SCREEN §8) — chosen links (their number drawn stronger), pale links and the groups whose marks are pale (done work). */
+  readonly pickedLinks?: ReadonlySet<string>;
+  readonly paleLinks?: ReadonlySet<string>;
+  readonly paleGroups?: ReadonlySet<string>;
+  /** 2026-12-24 (SCREEN §3) — what stands first in the text, after its heading (the room kept free beside a corner of the bench). */
+  readonly lead?: ReactNode;
 }
 
 type Token = { readonly kind: 'w'; readonly i: number } | { readonly kind: 'g'; readonly i: number };
@@ -79,6 +87,7 @@ export function TextSection(p: TextSectionProps) {
   return (
     <section className="tx-text" data-tx={text.id} aria-label={text.label}>
       {p.head !== false && <h4 className="tx-head">{text.label}</h4>}
+      {p.lead}
       {out}
     </section>
   );
@@ -161,7 +170,7 @@ function Verse(p: TextSectionProps & { readonly segs: readonly TextSeg[]; readon
     const ending = r.over.filter((g) => g.b === lastW);
     const letters = starting.flatMap((g) => { const l = p.look(g); return l === null || l.letter === '' ? [] : [<span key={`l${g.id}`} className={`tx-letter ${l.tone}`} title={l.label} aria-label={l.label}>{l.letter}</span>]; });
     const tail = ending.flatMap((g) => [
-      ...state.links.filter((l) => l.a === g.id || l.b === g.id).map((l) => <span key={`n${g.id}${l.id}`} className={`tx-num${run.flagged(l.id) ? ' is-asked' : ''}`} title={p.linkTitle(l.kind)} data-link={l.id} data-from={g.id}>{l.n}{run.flagged(l.id) ? '?' : ''}</span>),
+      ...state.links.filter((l) => (l.a === g.id || l.b === g.id) && (p.numbered?.(l.id) ?? true)).map((l) => <span key={`n${g.id}${l.id}`} className={`tx-num${run.flagged(l.id) ? ' is-asked' : ''}${p.pickedLinks?.has(l.id) === true ? ' is-picked' : ''}${p.paleLinks?.has(l.id) === true ? ' is-pale' : ''}`} title={p.linkTitle(l.kind)} data-link={l.id} data-from={g.id}>{l.n}{run.flagged(l.id) ? '?' : ''}</span>),
       ...(g.note === '' ? [] : [<span key={`o${g.id}`} className="tx-noted" title={g.note} aria-label={p.noteLabel}><Icon name="edit" /></span>])
     ]);
     const firstIdx = r.toks.findIndex((x) => x.kind === 'w');
@@ -176,7 +185,7 @@ function Verse(p: TextSectionProps & { readonly segs: readonly TextSeg[]; readon
       const cls = ['tx-seg', ...(l === null ? [] : [l.tone, `is-line-${l.line}`]), `is-lane-${lane}`,
         ...(g.a >= firstW && g.a <= lastW ? ['is-first'] : []), ...(g.b >= firstW && g.b <= lastW ? ['is-last'] : []),
         ...(p.picked.has(g.id) ? ['is-picked'] : []), ...(p.flash.has(g.id) ? ['is-flash'] : []),
-        ...(p.only != null && g.cat === p.only ? ['is-shown'] : [])].join(' ');
+        ...(p.only != null && g.cat === p.only ? ['is-shown'] : []), ...(g.cat !== null && p.paleGroups?.has(g.cat) === true ? ['is-pale'] : [])].join(' ');
       el = <span key={`${g.id}-${ri}`} className={cls} data-seg={g.id}>{el}</span>;
     }
     nodes.push(el);

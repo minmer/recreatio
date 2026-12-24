@@ -181,6 +181,13 @@
     "scopes": "Graphs",
     "of": "{part} · {what}",
     "nth": "{kind} {n}",
-    "at": "{kind} {place}"
+    "at": "{kind} {place}",
+    "short": "Short circuit! The current flows past the parts. Take a wire away.",
+    "broken": "{part}: {state}",
+    "measures": "Measurements",
+    "what": "What",
+    "value": "Value",
+    "none": "Nothing is measured here yet.",
+    "graphsLater": "The graph fills while the circuit runs."
   }
 }

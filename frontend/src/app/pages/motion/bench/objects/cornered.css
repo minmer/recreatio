@@ -1,0 +1,9 @@
+/* 2026-12-24 (SCREEN §3) — a program's lines begin below the task circle and can be scrolled clear of the circles below (`cornered.tsx`) */
+.po-cornered { height: 100%; min-height: 0; }
+.po-cornered > .pg-object {
+  height: 100%;
+  padding-top: calc(var(--po-top, 0px) + var(--wk-space-2));
+  padding-bottom: calc(var(--po-bottom, 0px) + var(--wk-space-2));
+  scroll-padding-top: var(--po-top, 0px);
+  scroll-padding-bottom: var(--po-bottom, 0px);
+}

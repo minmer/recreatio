@@ -1,7 +1,10 @@
 /**
- * 2026-12-22 — WHAT THE TASK LINE AND THE TASK LIST SHOW (order §5 row 3, §9.1; ledger S4, S5): a small model the one who lays the
- * tasks on the bench fills in (package WORKSHEET). The bench draws it and never asks what a task is.
+ * 2026-12-24 (SCREEN §5, §6) — WHAT THE TASK CIRCLE AND THE TASK PANEL SHOW: a small model the one who lays the tasks on the bench fills
+ * in (package WORKSHEET, a lab question alone). The bench draws it and never asks what a task is. There is NO present task: every open
+ * task counts at the same time, several can stand at "can be done now".
  */
+
+import type { ReactNode } from 'react';
 
 import type { Verdict } from '../benchTypes';
 
@@ -15,73 +18,121 @@ export interface TaskLineGoal {
   readonly bonus?: boolean;
 }
 
-export interface TaskLineTask {
+/** What can be done with one task from its unfolded row — only what applies is given. */
+export interface TaskActions {
+  /** Close the panel, lay the task's objects, take the fitting tool, pulse the next place once. */
+  readonly show?: () => void;
+  /** Judge it now (closes the panel, one sentence in the message line). */
+  readonly check?: () => void;
+  /** Open its question (in the one box). */
+  readonly answer?: () => void;
+  /** A task of its own (`fresh`, `alone`): a bench of its own, the shared one stays untouched. */
+  readonly empty?: () => void;
+}
+
+export interface PanelTask {
   readonly id: string;
   /** Short, for the list ("Who acts here?"). */
   readonly title: string;
-  /** The task in words (one or two lines in the task line). */
+  /** What is to be done, in words. */
   readonly text: string;
   readonly state: 'done' | 'open' | 'locked';
+  /** Started: so many of its counted lines hold now (shown as "1 of 2"). */
+  readonly progress?: { readonly ok: number; readonly all: number } | null;
   /** Locked: what is missing ("first: Who acts here?"). */
   readonly why?: string;
-  /** For the tree: the tasks this one needs. */
+  /** The tasks this one needs (for the tree and "what comes before"). */
   readonly needs?: readonly string[];
   /** What must be fulfilled, and what is already. */
   readonly goals?: readonly TaskLineGoal[];
-  /** A short word of its kind (work, questions, write) — written by the one who fills the model. */
+  /** A short word of its kind (work, questions, write). */
   readonly kind?: string;
-  /** The last task, alone on an empty bench. */
+  /** A done task: what came out of it ('' none). */
+  readonly result?: string;
+  /** Done alone on a bench of its own. */
   readonly alone?: boolean;
+  /** Extra words under the task (its texts with the findings filled in, from the one who fills the model). */
+  readonly more?: ReactNode;
+  readonly actions?: TaskActions;
 }
 
-export interface TaskLineModel {
-  readonly tasks: readonly TaskLineTask[];
-  /** The task on the bench now. */
-  readonly current: string | null;
-  /** "2 of 3 works" where something is measured; `plus`: bonus found (never in the denominator). */
-  readonly works?: { readonly ok: number; readonly all: number; readonly plus?: number } | null;
-  /** The brief: on top of the task list (shown once at the first opening by the one who fills the model). */
+/** A thing to look up (the brief, a resource, a method, the notebook, the deliverable): opened in the panel's third view. */
+export interface TaskMaterial {
+  readonly id: string;
+  readonly label: string;
+  readonly icon: string;
+  readonly render: () => ReactNode;
+}
+
+export interface TaskPanelModel {
+  readonly tasks: readonly PanelTask[];
+  /** The brief in one paragraph, on top of the list (the first opening shows it). */
   readonly brief?: string | null;
-  /** The deliverable: the last entry of the task list. */
-  readonly result?: { readonly label: string; readonly open: () => void } | null;
-  /** Help of the present task (its steps are the caller's). */
-  readonly help?: (() => void) | null;
-  /** The present task is done: Next instead of Help. */
-  readonly next?: (() => void) | null;
-  /** "I have done this": Check of the present task. */
-  readonly check?: (() => void) | null;
-  /** Open a task (done ones can be opened again; locked ones say why). */
-  readonly open: (id: string) => void;
+  readonly materials: readonly TaskMaterial[];
+  /** "Leave the laboratory" (the stage's Back, now in the panel's last rows); null: nowhere to leave to. */
+  readonly leave?: (() => void) | null;
+  /** On a bench of one task of its own: its title and the way back to the shared bench. */
+  readonly own?: { readonly title: string; readonly back: () => void } | null;
 }
 
-/** The tasks as a tree: roots are the tasks that need nothing on the list; a task stands under the LAST of the tasks it needs. */
-export function taskTree(tasks: readonly TaskLineTask[]): { readonly task: TaskLineTask; readonly depth: number }[] {
-  const ids = new Set(tasks.map((x) => x.id));
-  const parentOf = new Map<string, string | null>();
-  for (const x of tasks) {
-    const needs = (x.needs ?? []).filter((n) => ids.has(n) && n !== x.id);
-    parentOf.set(x.id, needs.length === 0 ? null : needs[needs.length - 1]!);
-  }
-  const out: { task: TaskLineTask; depth: number }[] = [];
-  const seen = new Set<string>();
-  const walk = (parent: string | null, depth: number) => {
-    for (const x of tasks) {
-      if (seen.has(x.id) || parentOf.get(x.id) !== parent) continue;
-      seen.add(x.id);
-      out.push({ task: x, depth });
-      if (depth < 8) walk(x.id, depth + 1);
-    }
-  };
-  walk(null, 0);
-  /* what a circle left out stands at the end, flat */
-  for (const x of tasks) if (!seen.has(x.id)) out.push({ task: x, depth: 0 });
-  return out;
-}
+/** How many tasks are done (the circle's words). */
+export const doneCount = (m: TaskPanelModel): number => m.tasks.filter((x) => x.state === 'done').length;
 
 /**
- * The task as far as it fits, cut at a word: the longest beginning of whole words that `fits` (with "…"), without a comma, colon or dash
- * hanging before the "…" — never "wszystki…" or "wszystkich,…". The whole text when it fits; the whole text again when not even the first
- * word fits (then the line's own clamp cuts it). Words part only at plain spaces: a no-break space keeps its words together.
+ * THE TREE as layers (SCREEN §5): a task stands one layer below the deepest of the tasks it needs (on the list), so a task with two
+ * prerequisites gets a line from each. Inside a layer the order follows the mean place of what it needs (one pass, then the list's
+ * order) — few crossings, and nothing moves while one works. A circle (a task that needs itself through others) is cut where it closes.
+ */
+export function taskLayers(tasks: readonly Pick<PanelTask, 'id' | 'needs'>[]): {
+  readonly nodes: readonly { readonly id: string; readonly layer: number; readonly at: number }[];
+  readonly edges: readonly { readonly from: string; readonly to: string }[];
+  readonly layers: number;
+  readonly widest: number;
+} {
+  const ids = new Set(tasks.map((x) => x.id));
+  const needs = new Map(tasks.map((x) => [x.id, [...new Set((x.needs ?? []).filter((n) => ids.has(n) && n !== x.id))]] as const));
+  const layer = new Map<string, number>();
+  const busy = new Set<string>();
+  const depth = (id: string): number => {
+    const known = layer.get(id);
+    if (known !== undefined) return known;
+    if (busy.has(id)) return 0;
+    busy.add(id);
+    const d = Math.max(-1, ...(needs.get(id) ?? []).map(depth)) + 1;
+    busy.delete(id);
+    layer.set(id, d);
+    return d;
+  };
+  for (const x of tasks) depth(x.id);
+  const count = Math.max(0, ...layer.values()) + 1;
+  const rows: string[][] = Array.from({ length: count }, () => []);
+  for (const x of tasks) rows[layer.get(x.id) ?? 0]!.push(x.id);
+  const at = new Map<string, number>();
+  rows.forEach((row, li) => {
+    const order = tasks.map((x) => x.id);
+    const mean = (id: string): number => {
+      const ps = (needs.get(id) ?? []).map((p) => at.get(p)).filter((v): v is number => v !== undefined);
+      return ps.length === 0 ? Number.POSITIVE_INFINITY : ps.reduce((s, v) => s + v, 0) / ps.length;
+    };
+    const sorted = li === 0 ? row : [...row].sort((a, b) => { const d = mean(a) - mean(b); return Number.isFinite(d) && d !== 0 ? d : order.indexOf(a) - order.indexOf(b); });
+    sorted.forEach((id, i) => at.set(id, i));
+    rows[li] = sorted;
+  });
+  const edges: { from: string; to: string }[] = [];
+  for (const x of tasks) for (const n of needs.get(x.id) ?? []) if ((layer.get(n) ?? 0) < (layer.get(x.id) ?? 0)) edges.push({ from: n, to: x.id });
+  return {
+    nodes: tasks.map((x) => ({ id: x.id, layer: layer.get(x.id) ?? 0, at: at.get(x.id) ?? 0 })),
+    edges, layers: count, widest: Math.max(1, ...rows.map((r) => r.length))
+  };
+}
+
+/** The tasks that come after one (that need it). */
+export const tasksAfter = (tasks: readonly Pick<PanelTask, 'id' | 'needs'>[], id: string): string[] => tasks.filter((x) => (x.needs ?? []).includes(id)).map((x) => x.id);
+
+/**
+ * A sentence as far as it fits, cut at a word: the longest beginning of whole words that `fits` (with "…"), without a comma, colon or
+ * dash hanging before the "…". The whole text when it fits; the whole text again when not even the first word fits. Words part only at
+ * plain spaces: a no-break space keeps its words together.
  */
 export function wordCut(text: string, fits: (shown: string) => boolean): string {
   if (fits(text)) return text;
@@ -90,7 +141,6 @@ export function wordCut(text: string, fits: (shown: string) => boolean): string 
     const head = words.slice(0, k).join(' ').replace(/[\s,;:.!?…–—-]+$/u, '');
     return head === '' ? null : `${head}…`;
   };
-  /* binary search for the most words that fit: `lo` fits (0 = none), everything above `hi` does not */
   let lo = 0;
   let hi = words.length - 1;
   while (lo < hi) {

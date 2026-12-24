@@ -181,6 +181,13 @@
     "scopes": "Wykresy",
     "of": "{part} · {what}",
     "nth": "{kind} {n}",
-    "at": "{kind} {place}"
+    "at": "{kind} {place}",
+    "short": "Zwarcie! Prąd płynie obok części. Zabierz jeden przewód.",
+    "broken": "{part}: {state}",
+    "measures": "Pomiary",
+    "what": "Co",
+    "value": "Wartość",
+    "none": "Tu jeszcze nic nie jest mierzone.",
+    "graphsLater": "Wykres wypełnia się, gdy obwód działa."
   }
 }

@@ -125,3 +125,12 @@
   .wk-stage-head { gap: var(--wk-space-1); padding-left: var(--wk-space-1); padding-right: var(--wk-space-2); }
   .wk-stage-back, .wk-stage-tool { width: var(--wk-control-h-sm); height: var(--wk-control-h-sm); min-width: 44px; min-height: 44px; }
 }
+
+/* 2026-12-24 (SCREEN §2) — a place that asked for no header row (`holdBare`, the laboratory): the row takes no room and is not seen;
+ its name stays for screen readers, its buttons are gone (the place has its own way out). */
+.wk-stage[data-stage-bare] > .wk-full-head.wk-stage-head {
+  position: absolute; inset-inline-start: 0; inset-block-start: 0; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.wk-stage[data-stage-bare] > .wk-stage-head button, .wk-stage[data-stage-bare] > .wk-stage-head .wk-stage-slots, .wk-stage[data-stage-bare] > .wk-stage-head .wk-stage-own { display: none; }
+.wk-full.wk-stage[data-stage-bare] { grid-template-rows: minmax(0, 1fr) auto; }

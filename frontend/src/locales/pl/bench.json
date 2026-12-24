@@ -15,7 +15,10 @@
   },
   "say": {
     "second": "Teraz dotknij drugiej rzeczy.",
-    "place": "Dotknij miejsca na przedmiocie."
+    "place": "Dotknij miejsca na przedmiocie.",
+    "undone": "Cofnięto.",
+    "done": "Gotowe: {name}.",
+    "doneAll": "Gotowe: {name}. Wszystkie zadania wykonane."
   },
   "groups": {
     "unnamed": "Grupa {n}",
@@ -32,7 +35,12 @@
     "several": "{name} i jeszcze {count}",
     "open": "Właściwości: {name}",
     "options": "Co można z tym zrobić",
-    "none": "Tutaj nic się z tym nie da zrobić."
+    "none": "Tutaj nic się z tym nie da zrobić.",
+    "values": "Wartości",
+    "actions": "Co można z tym zrobić",
+    "group": "Grupa",
+    "linkTo": "{name} …",
+    "remove": "Usuń"
   },
   "tray": {
     "search": "Szukaj",
@@ -41,7 +49,12 @@
     "empty": "Jeszcze nic tu nie ma.",
     "nothingFound": "Nic nie znaleziono.",
     "missing": "Brakuje: {name}",
-    "left": { "one": "zostało {count}", "few": "zostały {count}", "many": "zostało {count}", "other": "zostało {count}" }
+    "left": {
+      "one": "zostało {count}",
+      "few": "zostały {count}",
+      "many": "zostało {count}",
+      "other": "zostało {count}"
+    }
   },
   "ask": {
     "step": "{n} z {count}",
@@ -77,7 +90,27 @@
     "now": "Teraz",
     "openState": "Otwarte",
     "bonus": "dodatkowo",
-    "check": "Sprawdź"
+    "check": "Sprawdź",
+    "list": "Lista",
+    "tree": "Drzewo",
+    "materials": "Materiały",
+    "canNow": "Można zrobić teraz",
+    "started": "{ok} z {all}",
+    "before": "Wcześniej",
+    "after": "Później",
+    "result": "Wynik",
+    "show": "Pokaż na stole",
+    "answer": "Odpowiedz na pytanie",
+    "empty": "Zacznij na pustym stole",
+    "shared": "Wróć do wspólnego stołu",
+    "leave": "Wyjdź z laboratorium",
+    "full": "Pełny ekran",
+    "window": "Zamknij pełny ekran",
+    "brief": "O co chodzi",
+    "onOwn": "Na własnym stole: {name}",
+    "goals": "Co musi się zgadzać",
+    "nothing": "Tu nic nie ma.",
+    "materialBack": "Wróć do materiałów"
   },
   "verdict": {
     "right": "Dobrze",
@@ -127,5 +160,41 @@
     "took": "Przyszła nowsza praca z tego stołu i jest teraz pokazana. „Cofnij” przywraca to, co było tutaj.",
     "kept": "Przyszła starsza praca z tego stołu; to, co jest tutaj, jest nowsze i zostaje. „Cofnij” pokaże starszą.",
     "unread": "Zapisanej pracy w „{name}” nie da się otworzyć w tej wersji aplikacji. Zostaje taka, jak ją zapisano, i nie jest tu zmieniana; wczytaj stronę od nowa, aby pracować dalej."
+  },
+  "mode": {
+    "hand": "Ręka",
+    "box": "Narzędzia",
+    "tool": "Narzędzie",
+    "pick": "Wybrane",
+    "tasks": "Zadania"
+  },
+  "line": {
+    "hand": "Dotknij czegoś, aby to zobaczyć, albo weź narzędzie.",
+    "box": "Wybierz narzędzie.",
+    "tool": "{name}: dotknij, gdzie ma trafić.",
+    "pick": "{name}",
+    "danger": "Uwaga: {text}"
+  },
+  "way": {
+    "close": "Zamknij",
+    "putAway": "Odłóż",
+    "back": "Wróć do stołu"
+  },
+  "tools": {
+    "open": "Narzędzia",
+    "change": "Zmień narzędzie ({name})",
+    "putAway": "Odłóż: {name}",
+    "search": "Szukaj narzędzi",
+    "none": "Tu nie ma narzędzia.",
+    "keys": "Klawisz {n}"
+  },
+  "ring": {
+    "label": "Zadania: {done} z {count} wykonane",
+    "close": "Zamknij zadania"
+  },
+  "measure": {
+    "title": "Pomiary: {name}",
+    "more": "Wszystkie pomiary: {name}",
+    "table": "Wartości"
   }
 }

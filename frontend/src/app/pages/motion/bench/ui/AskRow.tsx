@@ -142,8 +142,11 @@ function ChooseBody({ bench, ask }: { readonly bench: BenchController; readonly 
   );
 }
 
-function NumberBody({ bench, tool, ask, view }: { readonly bench: BenchController; readonly tool: ToolSpec; readonly ask: Ask; readonly view: AskView['number'] }) {
+/** A number with its steps, Set and the calculator. `onSet`: where the number goes (default: the pending ask; the box of a chosen thing
+ *  sets a value of it, SCREEN §7). */
+export function NumberBody({ bench, tool, ask, view, onSet }: { readonly bench: BenchController; readonly tool: ToolSpec; readonly ask: Ask; readonly view: AskView['number']; readonly onSet?: (v: number) => void }) {
   const t = useT();
+  const done = (v: number) => { if (onSet !== undefined) onSet(v); else bench.answer(v); };
   /* the kits' view first (its limits and first value may be expressions over the touched thing), else what the ask writes */
   const unit = view?.unit ?? ask.unit ?? '';
   const series = view?.series ?? (ask.from === undefined ? undefined : bench.kits.series?.get(ask.from));
@@ -167,7 +170,7 @@ function NumberBody({ bench, tool, ask, view }: { readonly bench: BenchControlle
    *  of the calculator's answer slot, package CALC). */
   const field = {
     key: askFieldKey(tool, ask), name: ask.label === '' ? tool.label : ask.label, asks: true, lang: t.lang, text, setText: put, locked: false,
-    submit: () => { const v = readNumber(textNow.current, unit); if (within(v)) bench.answer(v); },
+    submit: () => { const v = readNumber(textNow.current, unit); if (within(v)) done(v); },
     submitLabel: t('bench.ask.set')
   };
   const calc = useCalcField(field);
@@ -188,10 +191,10 @@ function NumberBody({ bench, tool, ask, view }: { readonly bench: BenchControlle
     <div className="bn-ask-row bn-ask-number">
       <button type="button" className="bn-icon" onClick={() => step(-1)} aria-label={t('bench.ask.less')} title={t('bench.ask.less')} data-bn-less=""><Icon name="minus" /></button>
       <input className="bn-number" inputMode="decimal" {...calc.input} value={text} onChange={(e) => { calc.cut(); put(e.currentTarget.value); }}
-        onKeyDown={(e) => { if (e.key === 'Enter' && ok && typed !== null) bench.answer(typed); }}
+        onKeyDown={(e) => { if (e.key === 'Enter' && ok && typed !== null) done(typed); }}
         aria-label={ask.label} aria-invalid={!ok} data-bn-number="" />
       <button type="button" className="bn-icon" onClick={() => step(1)} aria-label={t('bench.ask.more')} title={t('bench.ask.more')} data-bn-more=""><Icon name="plus" /></button>
-      <button type="button" className="bn-chip is-go" disabled={!ok} onClick={() => { if (ok && typed !== null) bench.answer(typed); }} data-bn-number-ok="">
+      <button type="button" className="bn-chip is-go" disabled={!ok} onClick={() => { if (ok && typed !== null) done(typed); }} data-bn-number-ok="">
         <Icon name="check" /><span className="bn-chip-word">{t('bench.ask.set')}</span>
       </button>
       {calc.button}

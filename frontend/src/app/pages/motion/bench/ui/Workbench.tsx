@@ -1,122 +1,112 @@
 /**
- * 2026-12-22 — THE FRAME OF THE BENCH (order §5, §6, §8; ledger F2–F4, F7–F9, T1–T12, S1–S4). One frame for every object and every size,
- * from top to bottom:
+ * 2026-12-24 — THE SCREEN OF THE BENCH (SCREEN-ORDER §2–§9). The object gets the height; ONE row stays below it, the message line.
+ * Everything else floats in the corners as circles, or rises in the one box:
  *
- *   1  the object's header   name ▾ (the shelf), run/pause when it runs, undo, redo, zoom; a second object has its own header with ×
- *   2  the object            everything that is left — with the header at least 85 % of the height while nothing is unfolded
- *   3  the task line         dots, "2 of 3 works", the task, the calculator's slot, Help or Next
- *   4  the toolbox           up to five categories, icon and word
+ *   top left      the task circle (56 px): a ring with one segment per task; × while the task panel is open
+ *   top right     the measurements of the object, one narrow line (at most `measuresShown` values; a tap opens them in the box)
+ *   bottom left   Undo (48 px) when there is something to undo; Run beside it when an object runs
+ *   bottom right  the tool circle (64 px): the box with all tools; holding a tool it is filled with that tool's icon
+ *   the box       rises over the lower edge, above the message line, at most `boxMax` of the height: the tools, the chosen thing,
+ *                 a choice a tool asks, a new group's name, the shelf, the measurements, what the one who built the bench shows
+ *   the line      where one is (icon + word), one sentence, at most one action — the way out of the state stands always in the same
+ *                 place, and Esc does the same; in the task panel it is "Back to the bench"
  *
- * NOTHING STANDS AT THE SIDE, on no size. Three things unfold from below, one at a time: the task list (over the bench, at most half),
- * the tray of a category and the properties of the touched thing (both in the same place, directly above the toolbox). The object
- * always keeps at least `objectMin` of the height. A phone on its side puts the task line and the toolbox into one row. When the
- * keyboard opens (`visualViewport`), only the field being typed into stays above it; the toolbox waits. While the calculator is open
- * (its dock over the bottom of the bench, or the stage's slot), the toolbox folds away until it closes, an asked number is the
- * calculator's answer slot (its row folds away too), and the object keeps `objectMinCalc` of the WHOLE height (order §10.4: at least
- * a third). The frame fills its CONTAINER and asks only its size, never the window's.
+ * Five states (`useBench` `modeOf`), written as `data-bn-mode`: hand / box / tool / pick / tasks. The object's view is told which corners
+ * the circles cover (`corners`). The frame fills its CONTAINER and asks only its size, never the window's. While the calculator is open
+ * the box gives way and an asked number is the calculator's answer slot.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 
 import { calcHub } from '../../../../cogita/calc/calcHub';
 import { useT } from '../../../../core/i18n';
-import { Icon } from '../../../../ui/icons';
-import type { Address, BenchObject, HandOnObject, ToolCategory } from '../benchTypes';
-import type { BenchController } from '../useBench';
+import { Icon, type IconName } from '../../../../ui/icons';
+import { holdBare } from '../../../../ui/stage/stageStore';
+import type { Address, BenchCorners, BenchObject, HandOnObject, MeasureValue } from '../benchTypes';
+import type { BenchController, BenchMode } from '../useBench';
 import { AskRow, askFieldKey, asksNumber, TextBody } from './AskRow';
-import { useSize } from './bits';
+import { iconOf, KitIcon, Swatch, useSize } from './bits';
 import { GroupEdit } from './GroupEdit';
-import { HandChip, PropsChip } from './HandChip';
-import { Properties } from './Properties';
+import { PropsBox } from './Properties';
 import { Shelf } from './Shelf';
 import { Split } from './Split';
-import { TaskLine } from './TaskLine';
-import { TaskList } from './TaskList';
-import type { TaskLineModel } from './taskModel';
-import { Toolbox } from './Toolbox';
-import { reached, type TrayContext } from './trayModel';
-import { Tray } from './Tray';
+import { TaskPanel, type TaskView } from './TaskPanel';
+import { TaskRing } from './TaskRing';
+import type { TaskPanelModel } from './taskModel';
+import { ToolTiles } from './ToolTiles';
+import { toolTiles } from './trayModel';
 
 import '../bench.css';
 
+/** What the one who built the bench shows in the box (a question, help): `key` changes when something new rises. */
+export interface BenchRise {
+  readonly key: string;
+  readonly node: ReactNode;
+  /** The box left it (closed, or something else came): the one who showed it hears it. */
+  readonly onClose: () => void;
+}
+
 export interface WorkbenchProps {
   readonly bench: BenchController;
-  /** The tasks laid on the bench (package WORKSHEET fills the model); null: one task, nothing to list. */
-  readonly tasks?: TaskLineModel | null;
-  /** The calculator's button in the task line (package CALC). */
+  /** The tasks laid on the bench (package WORKSHEET fills the model); null: no task circle. */
+  readonly tasks?: TaskPanelModel | null;
+  /** The calculator's button (package CALC), in the message line. */
   readonly calc?: ReactNode;
-  /** Is the calculator open (the object then keeps `objectMinCalc`)? */
+  /** Is the calculator open (the box gives way)? */
   readonly calcOpen?: boolean;
-  /** On a phone the stage's header row takes the first object's header (`StageApi.headerSlot`). */
-  readonly headerSlot?: HTMLElement | null;
-  /** Back of the stage closes an open panel first (`StageApi.holdPanel`). */
+  /** Back of the stage leaves the state first (`StageApi.holdPanel`). */
   readonly holdPanel?: (close: () => void) => () => void;
   /** The words for a screen reader: what this bench is. */
   readonly label?: string;
-  /**
-   * 2026-12-23 (WORKSHEET F6, WB-WORKSHEET-2) — what rises from the task line for the present task (a question of it, its help, the
-   * notebook, a material): in the place of the task list, while neither the list nor another panel is open; kept mounted while hidden
-   * (a half-typed answer stays). Its frame and look belong to the one who fills it.
-   */
-  readonly rise?: ReactNode;
+  readonly rise?: BenchRise | null;
+  /** Help, the action of the message line while nothing else is offered (the one who built the bench chooses the task). */
+  readonly onHelp?: (() => void) | null;
+  /** A calm sentence for the message line in the state Hand (else the frame's own). */
+  readonly calm?: string | null;
+  /** Ask the stage for no header row while this bench is shown (a laboratory in a world: its task panel has the way out). */
+  readonly bare?: boolean;
+  /** Was the task panel's view changed by the one who built the bench (a direct link unfolds a task): handed to the panel. */
+  readonly onTasksView?: (view: TaskView) => void;
 }
 
 export type BenchLayoutKind = 'phone' | 'land' | 'wide';
 
-/** How the frame stands in a container of this size: a phone on its side (task line and toolbox in one row), a phone, a wide screen. */
+/** How the frame stands in a container of this size: a phone on its side, a phone, a wide screen. */
 export function layoutOf(width: number, height: number): BenchLayoutKind {
   const rem = 16;
   if (width > height && height < 32.5 * rem) return 'land';
   return width >= 45 * rem ? 'wide' : 'phone';
 }
 
+/* the corners the circles cover (px): the task circle with its margin, the reserved place of Undo/Run (always, so nothing jumps when
+ *  Undo appears), the tool circle with its margin */
+const CORNER_TL = { w: 72, h: 72 };
+const CORNER_BL = { w: 64, h: 64 };
+const CORNER_BR = { w: 80, h: 80 };
+const NONE = { w: 0, h: 0 };
+/** How long a message stands in the line (then the calm sentence of the state comes back). */
+const MESSAGE_MS = 4500;
+
 const isTyping = (el: Element | null): boolean => el instanceof HTMLElement && (el.isContentEditable || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
 
-export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerSlot = null, holdPanel, label, rise = null }: WorkbenchProps) {
+const MODE_ICON: Readonly<Record<BenchMode, IconName>> = { hand: 'hand', box: 'tools', tool: 'tools', pick: 'check', tasks: 'list' };
+
+export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPanel, label, rise = null, onHelp = null, calm = null, bare = false }: WorkbenchProps) {
   const t = useT();
   const [rootRef, size, root] = useSize<HTMLDivElement>();
   const layout = size.width === 0 ? 'phone' : layoutOf(size.width, size.height);
   const panel = bench.panel;
+  const mode = bench.mode;
   const d = bench.kits.defaults;
-  const cats = bench.kits.toolbox.categories;
-  const order = bench.tasks.order;
-  const isReached = useCallback((c: ToolCategory) => reached(c.from, order, bench.furthest), [order, bench.furthest]);
   const shownObjects = useMemo(() => bench.shown.map((id) => bench.objects.get(id)).filter((x): x is BenchObject => x !== undefined), [bench.shown, bench.objects]);
-  const trayCtx = useMemo<TrayContext>(() => ({
-    kits: bench.kits, groups: bench.groups, objects: shownObjects, layersOn: bench.layers, order, furthest: bench.furthest,
-    words: { newGroup: (mark: string) => t('bench.groups.newOf', { kind: mark }) }
-  }), [bench.kits, bench.groups, shownObjects, bench.layers, order, bench.furthest, t]);
 
-  /* -- the heights: the object keeps its share — of what is seen above a keyboard, of the whole height while the calculator is open
-   *    (its dock covers the bottom: what is left above it is shared); a panel takes at most what is left (and at most `trayMax`) -- */
-  const line = useRef<HTMLDivElement | null>(null);
-  const box = useRef<HTMLDivElement | null>(null);
+  /* -- no header row of the stage while the bench is shown in one (SCREEN §2) -- */
+  useEffect(() => (bare && root !== null ? holdBare(root) : undefined), [bare, root]);
+
+  /* -- the keyboard of a phone and the calculator's dock: the frame keeps above them -- */
   const [keyboard, setKeyboard] = useState(0);
   const [dock, setDock] = useState(0);
   const withCalc = calcOpen || dock > 0;
-  useLayoutEffect(() => {
-    if (root === null || size.height === 0) return;
-    const h = Math.max(0, size.height - Math.max(keyboard, dock));
-    const bottom = (layout === 'land' ? Math.max(line.current?.offsetHeight ?? 0, box.current?.offsetHeight ?? 0) : (line.current?.offsetHeight ?? 0) + (box.current?.offsetHeight ?? 0));
-    const kept = withCalc ? d.objectMinCalc * size.height : d.objectMin * h;
-    const room = Math.max(0, h - kept - bottom);
-    root.style.setProperty('--bn-panel-max', `${Math.floor(Math.min(room, h * d.trayMax))}px`);
-    root.style.setProperty('--bn-list-max', `${Math.floor(Math.min(room, h * 0.5))}px`);
-  });
-
-  /* -- the calculator open for the number being asked: its answer slot is the field, the ask's own row folds away (WB-FRAME-25) -- */
-  const asking = bench.asking;
-  const askKey = panel?.kind === 'ask' && asking !== null && asksNumber(asking.ask) ? askFieldKey(asking.tool, asking.ask) : null;
-  /* only this one yes/no is watched: the bench does not draw again for every key of the calculator */
-  const inCalcNow = useCallback(() => {
-    const v = calcHub.view();
-    return askKey !== null && v.open && v.active !== null && !v.active.bare && v.active.key === askKey;
-  }, [askKey]);
-  const askInCalc = useSyncExternalStore(calcHub.subscribe, inCalcNow, () => false);
-
-  /* -- the calculator's dock, fixed at the bottom of the page (when the stage has no slot for it): the frame keeps above it, the
-   *    object at least `objectMinCalc` of what is seen (order §10: it opens from the bottom, never beside) -- */
   useEffect(() => {
     if (root === null || typeof MutationObserver === 'undefined') return undefined;
     const doc = document.documentElement;
@@ -131,9 +121,6 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
     window.addEventListener('resize', look);
     return () => { watch.disconnect(); window.removeEventListener('resize', look); };
   }, [root]);
-  useLayoutEffect(() => { root?.style.setProperty('--bn-dock', `${dock}px`); }, [root, dock]);
-
-  /* -- the keyboard of a phone: only the field stays above it, the toolbox waits -- */
   useEffect(() => {
     const vv = typeof window === 'undefined' ? null : window.visualViewport;
     if (vv === null || vv === undefined || root === null) return undefined;
@@ -150,29 +137,45 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
     document.addEventListener('focusout', look);
     return () => { vv.removeEventListener('resize', look); vv.removeEventListener('scroll', look); document.removeEventListener('focusin', look); document.removeEventListener('focusout', look); };
   }, [root]);
-  useLayoutEffect(() => { root?.style.setProperty('--bn-kb', `${keyboard}px`); }, [root, keyboard]);
+  useLayoutEffect(() => {
+    if (root === null) return;
+    root.style.setProperty('--bn-kb', `${keyboard}px`);
+    root.style.setProperty('--bn-dock', `${dock}px`);
+    const h = Math.max(0, size.height - Math.max(keyboard, dock));
+    /* the box: at most `boxMax` of the height; with the calculator open the object keeps `objectMinCalc` of the whole height */
+    const max = withCalc ? Math.max(0, h - d.objectMinCalc * size.height - 56) : h * (d.boxMax ?? 0.45);
+    root.style.setProperty('--bn-box-max', `${Math.floor(Math.max(120, max))}px`);
+  });
 
-  /* -- Back of the stage closes the panel first -- */
-  const panelKind = panel?.kind ?? null;
+  /* -- the calculator open for the number being asked: its answer slot is the field, the ask's own row folds away (WB-FRAME-25) -- */
+  const asking = bench.asking;
+  const askKey = panel?.kind === 'ask' && asking !== null && asksNumber(asking.ask) ? askFieldKey(asking.tool, asking.ask) : null;
+  const inCalcNow = useCallback(() => {
+    const v = calcHub.view();
+    return askKey !== null && v.open && v.active !== null && !v.active.bare && v.active.key === askKey;
+  }, [askKey]);
+  const askInCalc = useSyncExternalStore(calcHub.subscribe, inCalcNow, () => false);
+
+  /* -- Back of the stage leaves the state first -- */
   useEffect(() => {
-    if (panelKind === null || holdPanel === undefined) return undefined;
+    if (mode === 'hand' || holdPanel === undefined) return undefined;
     return holdPanel(() => bench.back());
-  }, [panelKind, holdPanel]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mode, holdPanel]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* -- the place being worked on stays in view when something unfolds -- */
-  const sel = bench.selection[0];
+  /* -- what rises from the one who built the bench: the box shows it; leaving it is told -- */
+  const riseKey = rise?.key ?? null;
+  useEffect(() => { if (riseKey !== null) bench.openPanel({ kind: 'rise' }); }, [riseKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const riseShown = panel?.kind === 'rise';
+  const wasRise = useRef(false);
+  const riseRef = useRef(rise);
+  riseRef.current = rise;
   useEffect(() => {
-    if (panelKind === null || sel === undefined) return;
-    const x = bench.objects.get(sel.object);
-    window.requestAnimationFrame(() => { try { x?.reveal(sel); } catch { /* gone */ } });
-  }, [panelKind]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (wasRise.current && !riseShown) riseRef.current?.onClose();
+    wasRise.current = riseShown;
+  }, [riseShown]);
 
-  /* -- keys: 1–5 the categories, / the first category's search, X swap, Esc outwards, Ctrl+Z / Ctrl+Y -- */
+  /* -- keys: 1–9 the first nine tools, / the box with its search, Esc the way out, Delete, Ctrl+Z / Ctrl+Y, X the last two tools -- */
   const search = useRef<HTMLInputElement | null>(null);
-  /* `/` asks for the search across every tool: the first category's tray shows the field until the tray closes */
-  const [slashCat, setSlashCat] = useState<string | null>(null);
-  const trayNow = panel?.kind === 'tray' ? panel.category : null;
-  useEffect(() => { if (trayNow !== slashCat) setSlashCat(null); }, [trayNow]); // eslint-disable-line react-hooks/exhaustive-deps
   const wantSearch = useRef(false);
   const searchRef = useCallback((el: HTMLInputElement | null) => {
     search.current = el;
@@ -198,20 +201,18 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
       if (mod && !e.altKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); if (e.shiftKey) b.redo(); else b.undo(); return; }
       if (mod && !e.altKey && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); b.redo(); return; }
       if (mod || e.altKey) return;
+      if (e.key === 'Delete' || e.key === 'Backspace') { if (b.removeSelected()) e.preventDefault(); return; }
       if (e.key === 'x' || e.key === 'X') { e.preventDefault(); b.swap(); return; }
-      /* the toolbox waits while the calculator is open: its keys too */
-      if (calcRef.current) return;
-      const visible = b.kits.toolbox.categories.slice(0, 5);
+      if (calcRef.current || b.mode === 'tasks') return;
       const n = Number(e.key);
-      if (Number.isInteger(n) && n >= 1 && n <= visible.length) {
-        const c = visible[n - 1]!;
-        if (reached(c.from, b.tasks.order, b.furthest)) { e.preventDefault(); b.tapCategory(c.id); }
+      if (Number.isInteger(n) && n >= 1 && n <= 9) {
+        const tile = toolTiles(b.toolEntries())[n - 1];
+        if (tile !== undefined) { e.preventDefault(); b.takeEntry(tile, true); }
         return;
       }
-      if (e.key === '/' && visible[0] !== undefined) {
+      if (e.key === '/') {
         e.preventDefault();
-        setSlashCat(visible[0].id);
-        if (!(b.panel?.kind === 'tray' && b.panel.category === visible[0].id)) b.openPanel({ kind: 'tray', category: visible[0].id, path: [] });
+        b.openPanel({ kind: 'box', search: true });
         if (search.current !== null) search.current.focus({ preventScroll: true }); else wantSearch.current = true;
       }
     };
@@ -219,109 +220,233 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, headerS
     return () => window.removeEventListener('keydown', onKey, true);
   }, [root]);
 
-  /* -- the message of the moment (one at a time), for a while -- */
-  const [shownMessage, setShownMessage] = useState<string | null>(null);
-  const msgN = bench.message?.n ?? 0;
+  /* -- the message of the moment: it stands for a while, then the calm sentence of the state comes back -- */
+  const [freshN, setFreshN] = useState<number | null>(null);
+  const msgN = bench.message?.n ?? null;
   useEffect(() => {
-    /* a message taken back (useBench: the second thing no longer awaited) goes at once */
-    if (bench.message === null) { setShownMessage(null); return undefined; }
-    setShownMessage(bench.message.text);
-    const timer = window.setTimeout(() => setShownMessage(null), 4500);
+    if (msgN === null) { setFreshN(null); return undefined; }
+    setFreshN(msgN);
+    const timer = window.setTimeout(() => setFreshN(null), MESSAGE_MS);
     return () => window.clearTimeout(timer);
-  }, [msgN]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [msgN]);
+  const fresh = bench.message !== null && freshN === bench.message.n ? bench.message : null;
 
-  const lit = bench.held?.held.category ?? null;
-  const trayOpen = panel?.kind === 'tray' ? panel.category : null;
-  const trayCat = panel?.kind === 'tray' ? cats.find((c) => c.id === panel.category) ?? null : null;
-  /* the cursor over the object changes while a tool is on it (held, or asking for a place) */
-  const holding = bench.handOn !== null;
-  const beside = size.width > size.height;
-
-  const pane = (x: BenchObject, slot: 0 | 1) => (
-    <ObjectPane key={x.id} bench={bench} object={x} slot={slot} headerSlot={slot === 0 && layout !== 'wide' ? headerSlot : null} />
-  );
-  const first = shownObjects[0];
-  const second = shownObjects[1] ?? null;
-
-  let panelBody: ReactNode = null;
-  if (panel !== null) {
-    if (panel.kind === 'tray' && trayCat !== null) panelBody = <Tray key={`${trayCat.id}/${panel.path.join('/')}`} bench={bench} category={trayCat} categories={cats.filter(isReached)} path={panel.path} ctx={trayCtx} searchAll={slashCat === trayCat.id} searchRef={searchRef} />;
-    else if (panel.kind === 'props') panelBody = <Properties bench={bench} />;
-    else if (panel.kind === 'ask') panelBody = <AskRow bench={bench} />;
-    else if (panel.kind === 'shelf') panelBody = <Shelf bench={bench} slot={panel.slot} />;
-    else if (panel.kind === 'group') panelBody = <GroupEdit key={panel.id} bench={bench} id={panel.id} />;
-    else if (panel.kind === 'newGroup') {
+  /* -- the box: what it holds now -- */
+  const props = mode === 'pick' ? bench.props() : null;
+  let boxBody: ReactNode = null;
+  let boxKind = '';
+  if (!askInCalc && mode !== 'tasks') {
+    if (panel?.kind === 'box') { boxKind = 'tools'; boxBody = <ToolTiles bench={bench} search={panel.search === true} searchRef={searchRef} />; }
+    else if (panel?.kind === 'ask') { boxKind = 'ask'; boxBody = <AskRow bench={bench} />; }
+    else if (panel?.kind === 'shelf') { boxKind = 'shelf'; boxBody = <Shelf bench={bench} slot={panel.slot} />; }
+    else if (panel?.kind === 'group') { boxKind = 'group'; boxBody = <GroupEdit key={panel.id} bench={bench} id={panel.id} />; }
+    else if (panel?.kind === 'measure') { boxKind = 'measure'; boxBody = <MeasureBox bench={bench} id={panel.object} />; }
+    else if (panel?.kind === 'newGroup') {
       const mark = bench.kits.marks.get(panel.mark);
       const cat = panel.category;
-      panelBody = (
+      boxKind = 'newGroup';
+      boxBody = (
         <section className="bn-ask" aria-label={t('bench.groups.new')} data-bn-new-group={panel.mark}>
-          <div className="bn-ask-head">
-            <span className="bn-ask-title">{t('bench.groups.newOf', { kind: mark?.label ?? '' })}</span>
-            <button type="button" className="bn-icon" onClick={() => bench.back()} aria-label={t('bench.ask.cancel')} title={t('bench.ask.cancel')}><Icon name="x" /></button>
-          </div>
+          <div className="bn-box-head"><span className="bn-box-title">{t('bench.groups.newOf', { kind: mark?.label ?? '' })}</span></div>
           <TextBody label={t('bench.groups.name')} onDone={(name) => { bench.newGroup(panel.mark, name, cat); }} />
         </section>
       );
-    }
+    } else if (mode === 'pick' && props !== null) { boxKind = 'props'; boxBody = <PropsBox bench={bench} />; }
   }
-  const listOpen = panel?.kind === 'tasks' && tasks !== null;
+  const boxOpen = boxBody !== null || (riseShown && rise !== null);
+
+  /* -- the box over the lower edge: the chosen thing must not be covered — the object moves up as far as needed -- */
+  const box = useRef<HTMLDivElement | null>(null);
+  const sel = bench.selection[0];
+  useLayoutEffect(() => {
+    if (root === null) return;
+    let lift = 0;
+    const b = box.current;
+    if (boxOpen && b !== null && sel !== undefined) {
+      const x = bench.objects.get(sel.object);
+      let r: ReturnType<NonNullable<BenchObject['rectOf']>> = null;
+      try { r = x?.rectOf?.(sel) ?? null; } catch { r = null; }
+      const work = root.getBoundingClientRect();
+      const top = b.getBoundingClientRect().top;
+      if (r !== null) {
+        const over = r.y + r.h + 8 - top;
+        /* never so far that the thing goes out at the top */
+        if (over > 0) lift = Math.max(0, Math.min(over, r.y - work.top - 8));
+      } else if (x !== undefined) {
+        window.requestAnimationFrame(() => { try { x.reveal(sel); } catch { /* gone */ } });
+      }
+    }
+    const was = root.style.getPropertyValue('--bn-lift');
+    const now = `${Math.round(lift)}px`;
+    if (was !== now) root.style.setProperty('--bn-lift', now);
+    const bh = boxOpen && b !== null ? b.offsetHeight : 0;
+    root.style.setProperty('--bn-box-h', `${bh}px`);
+  });
+
+  /* -- the message line: danger from an object > what the tool needs now > what was just done > the calm sentence of the state -- */
+  let danger: string | null = null;
+  for (const x of shownObjects) { try { const n = x.notice?.() ?? null; if (n !== null && n.danger && danger === null) danger = n.text; } catch { /* none */ } }
+  const needs = bench.waitingSecond ? t('bench.say.second') : asking?.ask.place === true ? t('bench.say.place') : null;
+  const heldName = bench.held?.label ?? '';
+  const calmLine = mode === 'hand' ? (calm ?? t('bench.line.hand'))
+    : mode === 'box' ? (riseShown ? '' : t('bench.line.box'))
+      : mode === 'tool' ? t('bench.line.tool', { name: heldName || (asking?.tool.label ?? '') })
+        : mode === 'pick' ? (props?.chip ?? '') : '';
+  const text = danger !== null ? t('bench.line.danger', { text: danger }) : needs ?? fresh?.text ?? calmLine;
+  const tone = danger !== null ? 'danger' : fresh?.tone ?? '';
+  const wayWord = mode === 'tool' ? t('bench.way.putAway') : t('bench.way.close');
+  const action: { label: string; run: () => void; way: boolean } | null = fresh?.action !== undefined && danger === null
+    ? { label: fresh.action.label, run: fresh.action.run, way: false }
+    : mode === 'box' || mode === 'pick' || mode === 'tool' ? { label: wayWord, run: bench.wayOut, way: true }
+      : mode === 'hand' && onHelp !== null ? { label: t('bench.help'), run: onHelp, way: false } : null;
+
+  /* -- the corners each object is told: one object all four; two share them by where they lie -- */
+  const beside = size.width > size.height;
+  const tl = tasks !== null ? CORNER_TL : NONE;
+  /* the top right of each pane is its own row (measurements, zoom, shelf, ×): the pane adds it */
+  const cornersOf = (slot: 0 | 1, two: boolean): BenchCorners => {
+    if (!two) return { tl, tr: NONE, bl: CORNER_BL, br: CORNER_BR };
+    if (beside) return slot === 0 ? { tl, tr: NONE, bl: CORNER_BL, br: NONE } : { tl: NONE, tr: NONE, bl: NONE, br: CORNER_BR };
+    return slot === 0 ? { tl, tr: NONE, bl: NONE, br: NONE } : { tl: NONE, tr: NONE, bl: CORNER_BL, br: CORNER_BR };
+  };
+  const first = shownObjects[0];
+  const second = shownObjects[1] ?? null;
+  const pane = (x: BenchObject, slot: 0 | 1) => <ObjectPane key={x.id} bench={bench} object={x} slot={slot} corners={cornersOf(slot, second !== null)} />;
+
+  /* -- the tool circle: the box; holding a tool it shows that tool; one usable tool is taken (and put away) at once -- */
+  const held = bench.held;
+  const toolLabel = held === null ? t('bench.tools.open') : t('bench.tools.change', { name: held.label });
+  const runs = shownObjects.filter((x) => x.runs);
+  const tasksOpen = mode === 'tasks' && tasks !== null;
+  const taskPanel = panel?.kind === 'tasks' ? panel : null;
 
   return (
-    <div ref={rootRef} className={`bn is-${layout}${keyboard > 0 ? ' is-typing' : ''}${dock > 0 ? ' is-docked' : ''}${withCalc ? ' is-calc' : ''}${panel !== null && panel.kind !== 'tasks' && !askInCalc ? ' has-panel' : ''}`} role="region" aria-label={label ?? t('bench.label')}
-      data-bn-layout={layout} data-bn-panel={panelKind ?? ''} data-bn-holding={holding || undefined} data-bn-calc={withCalc || undefined}>
-      <div className="bn-work" data-bn-work="" onPointerDownCapture={() => { if (panelKind === 'tasks' || panelKind === 'shelf') bench.openPanel(null); }}>
-        {first !== undefined && <Split beside={beside} share={bench.split} onShare={bench.setSplit} first={pane(first, 0)} second={second === null ? null : pane(second, 1)} />}
-        <div className="bn-edge" data-bn-edge="">
-          <HandChip bench={bench} />
-          <ViewChip bench={bench} />
-          <span className="bn-edge-fill" />
-          <PropsChip bench={bench} />
+    <div ref={rootRef} className={`bn is-${layout}${keyboard > 0 ? ' is-typing' : ''}${dock > 0 ? ' is-docked' : ''}${withCalc ? ' is-calc' : ''}${boxOpen ? ' has-box' : ''}`}
+      role="region" aria-label={label ?? t('bench.label')} data-bn-layout={layout} data-bn-mode={mode} data-bn-panel={panel?.kind ?? ''}
+      data-bn-holding={bench.handOn !== null || undefined} data-bn-calc={withCalc || undefined}>
+      <div className="bn-work" data-bn-work="">
+        <div className="bn-lift">
+          {first !== undefined && <Split beside={beside} share={bench.split} onShare={bench.setSplit} first={pane(first, 0)} second={second === null ? null : pane(second, 1)} />}
         </div>
-        {shownMessage !== null && <p className="bn-say" role="status" data-bn-say="">{shownMessage}</p>}
+        {tasks !== null && <TaskRing model={tasks} open={tasksOpen} onToggle={() => bench.openPanel(tasksOpen ? null : { kind: 'tasks' })} />}
+        {!tasksOpen && (
+          <div className="bn-low-left" data-bn-low-left="">
+            {bench.canUndo && (
+              <button type="button" className="bn-circle is-undo" onClick={bench.undo} aria-label={t('bench.undo')} title={t('bench.undo')} aria-keyshortcuts="Control+Z" data-bn-undo="">
+                <Icon name="undo" />
+              </button>
+            )}
+            {runs.map((x) => {
+              const on = bench.running.has(x.id);
+              const word = on ? t('bench.run.pause') : t('bench.run.start');
+              return (
+                <button key={x.id} type="button" className={`bn-circle is-run${on ? ' is-on' : ''}`} onClick={() => bench.toggleRun(x.id)} aria-pressed={on}
+                  aria-label={runs.length > 1 ? `${word}: ${x.name}` : word} title={word} data-bn-run={x.id}>
+                  <Icon name={on ? 'pause' : 'play'} />
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {!tasksOpen && (
+          <button type="button" className={`bn-toolc${held !== null ? ' is-held' : ''}${panel?.kind === 'box' ? ' is-open' : ''}`} onClick={bench.tapTools}
+            aria-label={toolLabel} title={toolLabel} aria-expanded={panel?.kind === 'box'} aria-keyshortcuts="/" data-bn-toolc={held?.held.tool ?? ''}>
+            {held === null ? <Icon name="tools" /> : held.group !== null ? <Swatch color={held.color} letter={held.letter} /> : <Icon name={iconOf(held.tool.icon)} />}
+          </button>
+        )}
+        <PulseRing bench={bench} />
+        {boxOpen && (
+          <div ref={box} className="bn-box" data-bn-box={riseShown ? 'rise' : boxKind}>
+            {boxBody}
+          </div>
+        )}
+        {rise !== null && <div className="bn-rise" data-bn-rise="" hidden={!riseShown || mode === 'tasks'}>{rise.node}</div>}
+        {tasksOpen && tasks !== null && taskPanel !== null && (
+          <div className="bn-cover" data-bn-cover="">
+            <TaskPanel model={tasks} view={taskPanel.view ?? 'list'} unfold={taskPanel.unfold ?? null} material={taskPanel.material ?? null}
+              onView={(v) => bench.openPanel({ ...taskPanel, view: v })} onUnfold={(id) => bench.openPanel({ ...taskPanel, unfold: id })}
+              onMaterial={(id) => bench.openPanel({ ...taskPanel, view: 'materials', material: id })} />
+          </div>
+        )}
       </div>
-      {listOpen && tasks !== null && <div className="bn-list" data-bn-list=""><TaskList model={tasks} onClose={() => bench.openPanel(null)} /></div>}
-      {rise !== null && <div className="bn-rise" data-bn-rise="" hidden={listOpen || (panel !== null && panel.kind !== 'tasks')}>{rise}</div>}
-      {tasks !== null && (
-        <div ref={line} className="bn-line-wrap">
-          <TaskLine model={tasks} open={listOpen} onToggle={() => bench.openPanel(listOpen ? null : { kind: 'tasks' })} calc={calc} />
-        </div>
-      )}
-      {panelBody !== null && <div className={`bn-panel${askInCalc ? ' is-in-calc' : ''}`} data-bn-panel-body={panelKind ?? ''} data-bn-in-calc={askInCalc || undefined}>{panelBody}</div>}
-      <div ref={box} className="bn-box-wrap">
-        <Toolbox categories={cats} reached={isReached} open={trayOpen} lit={lit} onTap={bench.tapCategory} />
+      <div className={`bn-line${tone === '' ? '' : ` is-${tone}`}`} data-bn-line={mode}>
+        {tasksOpen ? (
+          <button type="button" className="bn-line-back" onClick={bench.wayOut} data-bn-way="">
+            <Icon name="prev" /><span>{t('bench.way.back')}</span>
+          </button>
+        ) : (
+          <>
+            <span className="bn-line-mode" data-bn-line-mode={mode}><Icon name={MODE_ICON[mode]} /><span className="bn-line-mode-word">{t(`bench.mode.${mode}`)}</span></span>
+            <p className="bn-line-text" role="status" data-bn-say={fresh !== null ? '' : undefined}>{text}</p>
+            {calc !== undefined && calc !== null && <span className="bn-line-calc">{calc}</span>}
+            {action !== null && (
+              <button type="button" className={`bn-line-act${action.way ? ' is-way' : ''}`} onClick={action.run} data-bn-way={action.way ? '' : undefined} data-bn-line-act="">
+                {action.label}
+              </button>
+            )}
+          </>
+        )}
       </div>
       <div className="bn-live" aria-live="polite" role="log">{bench.message?.text ?? ''}</div>
     </div>
   );
 }
 
-/** "Only this one" and what Find found: a chip at the lower edge, switched off just as fast. */
-function ViewChip({ bench }: { readonly bench: BenchController }) {
+/** The measurements in the box: the object's own view (table and diagram), else the values as a table. */
+function MeasureBox({ bench, id }: { readonly bench: BenchController; readonly id: string }) {
   const t = useT();
-  if (bench.only !== null) {
-    const g = bench.groups.find((x) => x.id === bench.only);
-    return (
-      <span className="bn-view-chip" data-bn-only={bench.only}>
-        <span className="bn-chip-word">{t('bench.view.only', { name: g?.name ?? '' })}</span>
-        <button type="button" className="bn-icon" onClick={() => bench.clearView()} aria-label={t('bench.view.all')} title={t('bench.view.all')} data-bn-only-off=""><Icon name="x" /></button>
-      </span>
-    );
-  }
-  if (bench.found.length > 0) {
-    return (
-      <span className="bn-view-chip" data-bn-found={bench.found.length}>
-        <button type="button" className="bn-icon" onClick={() => bench.stepFound(-1)} aria-label={t('bench.view.prev')} title={t('bench.view.prev')}><Icon name="prev" /></button>
-        <span className="bn-chip-word">{t('bench.view.found', { n: bench.foundAt + 1, count: bench.found.length })}</span>
-        <button type="button" className="bn-icon" onClick={() => bench.stepFound(1)} aria-label={t('bench.view.next')} title={t('bench.view.next')}><Icon name="next" /></button>
-        <button type="button" className="bn-icon" onClick={() => bench.clearView()} aria-label={t('bench.view.clear')} title={t('bench.view.clear')}><Icon name="x" /></button>
-      </span>
-    );
-  }
-  return null;
+  const [ref, size] = useSize<HTMLDivElement>();
+  const x = bench.objects.get(id);
+  if (x === undefined) return null;
+  let m: readonly MeasureValue[] = [];
+  try { m = x.measures?.() ?? []; } catch { m = []; }
+  const View = x.MeasureView;
+  return (
+    <section className="bn-measure-box" aria-label={t('bench.measure.title', { name: x.name })} data-bn-measure-box={id}>
+      <div className="bn-box-head"><span className="bn-box-title">{t('bench.measure.title', { name: x.name })}</span></div>
+      <div ref={ref} className="bn-measure-body">
+        {View !== undefined ? (size.width > 0 && <View object={x} size={size} />) : (
+          <dl className="bn-values" aria-label={t('bench.measure.table')}>
+            {m.map((v) => <div key={v.id} className="bn-value"><dt>{v.label}</dt><dd>{v.value}</dd></div>)}
+          </dl>
+        )}
+      </div>
+    </section>
+  );
 }
 
-/** One object with its header; it fills its place, scrolls and zooms by itself. */
-function ObjectPane({ bench, object, slot, headerSlot }: { readonly bench: BenchController; readonly object: BenchObject; readonly slot: 0 | 1; readonly headerSlot: HTMLElement | null }) {
+/** "Show on the bench": the place pulses once (where the object says it stands). */
+function PulseRing({ bench }: { readonly bench: BenchController }) {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  const p = bench.pulse;
+  const [shown, setShown] = useState<number | null>(null);
+  useEffect(() => {
+    if (p === null) return undefined;
+    setShown(p.n);
+    const timer = window.setTimeout(() => setShown(null), 1600);
+    return () => window.clearTimeout(timer);
+  }, [p?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el === null || p === null) return;
+    const x = bench.objects.get(p.at.object);
+    let r: ReturnType<NonNullable<BenchObject['rectOf']>> = null;
+    /* after the object laid itself out and scrolled to it */
+    try { r = x?.rectOf?.(p.at) ?? null; } catch { r = null; }
+    const host = el.parentElement?.getBoundingClientRect();
+    if (r === null || host === undefined) { el.hidden = true; return; }
+    el.hidden = false;
+    el.style.setProperty('--bn-px', `${Math.round(r.x - host.left - 6)}px`);
+    el.style.setProperty('--bn-py', `${Math.round(r.y - host.top - 6)}px`);
+    el.style.setProperty('--bn-pw', `${Math.round(r.w + 12)}px`);
+    el.style.setProperty('--bn-ph', `${Math.round(r.h + 12)}px`);
+  });
+  if (p === null || shown !== p.n) return null;
+  return <span ref={ref} key={p.n} className="bn-pulse" aria-hidden="true" data-bn-pulse="" />;
+}
+
+/** One object; it fills its place, scrolls and zooms by itself. A second object has its × in its own corner, and the zoom stands small. */
+function ObjectPane({ bench, object, slot, corners }: { readonly bench: BenchController; readonly object: BenchObject; readonly slot: 0 | 1; readonly corners: BenchCorners }) {
   const t = useT();
   const [areaRef, size] = useSize<HTMLDivElement>();
   const view = bench.viewOf(object.id);
@@ -329,62 +454,51 @@ function ObjectPane({ bench, object, slot, headerSlot }: { readonly bench: Bench
   const on = bench.handOn;
   const hand: HandOnObject | null = on === null ? null : { tool: on.tool, takes: on.tool.on, group: on.group, ...(on.choices === null ? {} : { choices: on.choices }) };
   const selected = useMemo(() => bench.selection.filter((a: Address) => a.object === object.id), [bench.selection, object.id]);
-  const zoomWord = t(`bench.zoom.level${view.zoom}`);
-  /*
-   * The name stays readable (at least 9 rem) next to its buttons: a header without room leaves the dots between − and + out; one with
-   * still less room has ONE zoom button that steps through the three levels (the level is said in its label).
-   */
-  const [headRef, headSize] = useSize<HTMLDivElement>();
-  const rem = 16;
-  const buttons = (object.runs ? 1 : 0) + (slot === 0 ? 2 : 1) + 2;
-  const free = headSize.width - rem - buttons * 3 * rem;
-  const cycle = headSize.width > 0 && free < 9 * rem;
-  const dotless = headSize.width > 0 && free < 11.25 * rem;
-  const dots = <span className="bn-zoom-dots" aria-hidden="true">{[0, 1, 2].map((z) => <span key={z} className={`bn-zoom-dot${z <= view.zoom ? ' is-on' : ''}`} />)}</span>;
-  const header = (
-    <div ref={headRef} className={`bn-head${dotless ? ' is-dotless' : ''}`} data-bn-head={object.id}>
-      <button type="button" className="bn-name" onClick={() => bench.openPanel(bench.panel?.kind === 'shelf' ? null : { kind: 'shelf', slot })}
-        aria-expanded={bench.panel?.kind === 'shelf'} aria-label={t('bench.shelf.of', { name: object.name })} data-bn-name={object.id}>
-        <span className="bn-name-word">{object.name}</span><Icon name="chevron" />
-      </button>
-      {object.runs && (
-        <button type="button" className="bn-icon" onClick={() => bench.toggleRun(object.id)} aria-pressed={bench.running.has(object.id)}
-          aria-label={bench.running.has(object.id) ? t('bench.run.pause') : t('bench.run.start')} title={bench.running.has(object.id) ? t('bench.run.pause') : t('bench.run.start')} data-bn-run={object.id}>
-          <Icon name={bench.running.has(object.id) ? 'pause' : 'play'} />
-        </button>
-      )}
-      {slot === 0 && (
-        <>
-          <button type="button" className="bn-icon" disabled={!bench.canUndo} onClick={bench.undo} aria-label={t('bench.undo')} title={t('bench.undo')} aria-keyshortcuts="Control+Z" data-bn-undo=""><Icon name="undo" /></button>
-          <button type="button" className="bn-icon" disabled={!bench.canRedo} onClick={bench.redo} aria-label={t('bench.redo')} title={t('bench.redo')} aria-keyshortcuts="Control+Y" data-bn-redo=""><Icon name="redo" /></button>
-        </>
-      )}
-      {cycle ? (
-        <button type="button" className="bn-icon bn-zoom-cycle" onClick={() => bench.setZoom(object.id, ((view.zoom + 1) % 3) as 0 | 1 | 2)}
-          aria-label={t('bench.zoom.label', { level: zoomWord })} title={t('bench.zoom.label', { level: zoomWord })} data-bn-zoom={view.zoom} data-bn-zoom-cycle="">{dots}</button>
-      ) : (
-        <span className="bn-zoom" role="group" aria-label={t('bench.zoom.label', { level: zoomWord })} data-bn-zoom={view.zoom}>
-          <button type="button" className="bn-icon" disabled={view.zoom === 0} onClick={() => bench.zoom(object.id, -1)} aria-label={t('bench.zoom.out')} title={t('bench.zoom.out')} data-bn-zoom-out=""><Icon name="minus" /></button>
-          {dots}
-          <button type="button" className="bn-icon" disabled={view.zoom === 2} onClick={() => bench.zoom(object.id, 1)} aria-label={t('bench.zoom.in')} title={t('bench.zoom.in')} data-bn-zoom-in=""><Icon name="plus" /></button>
-        </span>
-      )}
-      {slot === 1 && <button type="button" className="bn-icon" onClick={bench.closeSecond} aria-label={t('bench.shelf.putBack', { name: object.name })} title={t('bench.shelf.putBack', { name: object.name })} data-bn-close-second=""><Icon name="x" /></button>}
-    </div>
-  );
   const View = object.View;
   const setZoom = bench.setZoom;
   const onZoom = useCallback((level: 0 | 1 | 2) => setZoom(object.id, level), [setZoom, object.id]);
+  const zoomWord = t(`bench.zoom.level${view.zoom}`);
+  let measures: readonly MeasureValue[] = [];
+  try { measures = object.measures?.() ?? []; } catch { measures = []; }
+  const shownMeasures = measures.slice(0, Math.max(1, bench.kits.defaults.measuresShown ?? 3));
+  const [rowRef, row] = useSize<HTMLSpanElement>();
+  const told = useMemo<BenchCorners>(() => ({ ...corners, tr: row.width > 0 ? { w: row.width + 12, h: row.height + 12 } : corners.tr }),
+    [corners.tl.w, corners.tl.h, corners.bl.w, corners.bl.h, corners.br.w, corners.br.h, corners.tr.w, corners.tr.h, row.width, row.height]); // eslint-disable-line react-hooks/exhaustive-deps
+  const measureOpen = bench.panel?.kind === 'measure' && bench.panel.object === object.id;
   return (
     <div className="bn-object" data-bn-object={object.id}>
-      {headerSlot !== null ? createPortal(header, headerSlot) : header}
       <div ref={areaRef} className="bn-area" data-bn-area={object.id}>
         {size.width > 0 && (
           <View object={object} view={view} hand={hand} selected={selected} locked={false}
             onApply={bench.onApply} onSelect={bench.onSelect} onSecond={bench.onSecond} onFollow={bench.onFollow} onDirect={bench.onDirect} onAsk={bench.onAsk}
-            onZoom={onZoom} size={size} />
+            onZoom={onZoom} size={size} corners={told} />
         )}
       </div>
+      <span ref={rowRef} className="bn-pane-chips">
+        {shownMeasures.length > 0 && (
+          <button type="button" className="bn-measures" onClick={() => bench.openPanel(measureOpen ? null : { kind: 'measure', object: object.id })}
+            aria-label={t('bench.measure.more', { name: object.name })} aria-expanded={measureOpen} data-bn-measures={object.id}>
+            {shownMeasures.map((v) => (
+              <span key={v.id} className="bn-measure" data-bn-measure={v.id}><span className="bn-measure-label">{v.label}</span> <span className="bn-measure-value">{v.value}</span></span>
+            ))}
+          </button>
+        )}
+        <button type="button" className="bn-chip-s" onClick={() => bench.setZoom(object.id, ((view.zoom + 1) % 3) as 0 | 1 | 2)}
+          aria-label={t('bench.zoom.label', { level: zoomWord })} title={t('bench.zoom.label', { level: zoomWord })} data-bn-zoom={view.zoom}>
+          <span className="bn-zoom-dots" aria-hidden="true">{[0, 1, 2].map((z) => <span key={z} className={`bn-zoom-dot${z <= view.zoom ? ' is-on' : ''}`} />)}</span>
+        </button>
+        {(slot === 1 || bench.objects.size > 1) && (
+          <button type="button" className="bn-chip-s" onClick={() => bench.openPanel(bench.panel?.kind === 'shelf' ? null : { kind: 'shelf', slot })}
+            aria-expanded={bench.panel?.kind === 'shelf'} aria-label={t('bench.shelf.of', { name: object.name })} title={t('bench.shelf.of', { name: object.name })} data-bn-name={object.id}>
+            <KitIcon name="book" />
+          </button>
+        )}
+        {slot === 1 && (
+          <button type="button" className="bn-chip-s" onClick={bench.closeSecond} aria-label={t('bench.shelf.putBack', { name: object.name })} title={t('bench.shelf.putBack', { name: object.name })} data-bn-close-second="">
+            <Icon name="x" />
+          </button>
+        )}
+      </span>
     </div>
   );
 }

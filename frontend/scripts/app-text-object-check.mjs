@@ -67,6 +67,7 @@ export { textObject, textObjects } from '${app}pages/motion/bench/objects/textOb
 export { TextView } from '${app}pages/motion/text/TextView';
 export { TextLab } from '${app}pages/motion/text/TextLab';
 export { makeRecord, isRecord } from '${app}pages/motion/expr';
+export { routeLinks, linesOf } from '${app}pages/motion/text/textLines';
 export { TextRun as OldRun } from '${oldDir.replace(/\\/g, '/')}/textRun';
 export { readTextWorld as oldWorld } from '${oldDir.replace(/\\/g, '/')}/textModel';
 import { createElement } from 'react';
@@ -285,6 +286,47 @@ try {
     ok('give = mark into the other group + remove: a twin takes the links (overlap), or the piece is recoloured (old kits)');
   }
   {
+    /* SCREEN §10.2 — two UNMARKED words linked: before, `settle()` tidied the first bare piece away while the second was made, so the
+       link failed (reproduced at a69ce24: perform → false, no piece, no link). Now both pieces and the link are ONE step (one undo). */
+    for (const k of [kit, { ...kit, overlap: true }]) {
+      const r = new m.TextRun(world(k));
+      const [o, oi] = m.textObjects(r, { prefix: 'b' });
+      const A2 = (x, at) => ({ object: x.id, at });
+      const conn = (a, b) => o.perform({ connect: ['a', 'b'], as: 'kind' }, { a: [a], b: [b], kind: 'citation' });
+      assert.ok(conn(A2(o, { t: 'lk', a: 1, b: 1 }), A2(o, { t: 'lk', a: 5, b: 5 })), 'two bare words in one text are linked');
+      assert.equal(r.state().links.length, 1);
+      assert.deepEqual(r.state().segs.map((g) => [g.t, g.a, g.b, g.cat]), [['lk', 1, 1, null], ['lk', 5, 5, null]], 'both pieces stand');
+      assert.ok(r.canUndo() && r.undo() && r.state().segs.length === 0 && r.state().links.length === 0 && !r.canUndo(), 'one entry of undo takes all of it away');
+      assert.ok(r.redo() && r.state().links.length === 1, 'and redo brings it back');
+      /* across two objects over one run, both bare */
+      assert.ok(conn(A2(o, { t: 'lk', a: 20, b: 21 }), A2(oi, { t: 'iz', a: 3, b: 3 })), 'two bare places in two objects are linked');
+      assert.equal(o.links().length, 2, 'given by the object of the first end');
+      /* a marked word to a bare word */
+      const mk = r.mark('lk', 30, 31, 'act');
+      assert.ok(conn(A2(o, { mark: mk }), A2(o, { t: 'lk', a: 40, b: 40 })), 'a mark to a bare word');
+      assert.equal(r.state().links.length, 3);
+      /* what cannot be made changes nothing (no piece left behind, no entry of undo) */
+      const before = JSON.stringify(r.state());
+      const undoBefore = r.canUndo();
+      assert.equal(conn(A2(o, { t: 'lk', a: 50, b: 50 }), A2(o, { t: 'lk', a: 50, b: 50 })), false, 'a word to itself: no link');
+      assert.equal(JSON.stringify(r.state()), before, 'and no piece left behind');
+      assert.equal(r.canUndo(), undoBefore);
+      /* each link has its own address; several at one word */
+      assert.ok(conn(A2(o, { t: 'lk', a: 1, b: 1 }), A2(o, { t: 'lk', a: 9, b: 9 })), 'a second link at the same word');
+      const ats = o.links().map((l) => l.at);
+      assert.equal(new Set(ats.map((x) => x.at.link)).size, ats.length, 'every link its own address');
+      assert.ok(ats.every((x) => x.object === o.id && o.kindsAt(x).includes('link')), 'its address is a link of this object');
+      /* removed one by one, by the remove step (the link kind's option) */
+      assert.ok(o.perform({ remove: 'a' }, { a: [ats.at(-1)] }));
+      assert.ok(r.state().links.every((l) => l.id !== ats.at(-1).at.link) && r.state().segs.some((g) => g.a === 1), 'only that link went; the word keeps its other link');
+    }
+    /* a link kind the task does not offer: refused, nothing made */
+    const r = new m.TextRun(m.readTextWorld({ textKit: kit, texts, offer: { linkKinds: ['mirror'] } }));
+    assert.equal(r.connect({ t: 'lk', a: 1, b: 1 }, { t: 'lk', a: 2, b: 2 }, 'citation'), null);
+    assert.equal(r.state().segs.length, 0);
+    ok('SCREEN §10.2: two bare words (also across two objects, also mark → bare word) linked in one step, one undo; refused: nothing left; own address per link, removed one by one');
+  }
+  {
     /* links() (WB-FRAME-24): both ends as addresses, each link once across the objects over one run; linked() and the answer see them */
     const r = new m.TextRun(world({ ...kit, overlap: true }));
     const objs = m.textObjects(r, { prefix: 'k', groups: () => groups, marks });
@@ -312,7 +354,8 @@ try {
     const bench = { objects: new Map(objs.map((o) => [o.id, o])), groups };
     const given = m.benchGiven(bench);
     assert.equal(given.links.length, 2, 'benchGiven: each link once');
-    assert.deepEqual(m.readBenchGiven(JSON.parse(JSON.stringify(given))).links, given.links, 'the answer keeps the links as they were given');
+    /* (2026-12-24: a link's own address `at` is the bench's, for choosing it; the answer keeps kind and ends) */
+    assert.deepEqual(m.readBenchGiven(JSON.parse(JSON.stringify(given))).links, given.links.map(({ at, ...l }) => l), 'the answer keeps the links as they were given');
     const targets = m.readTargets([{ id: 'quote', places: [{ text: 'lk', loc: 'Łk 4,18', words: [1, 4] }] }, { id: 'source', places: [{ text: 'iz', loc: 'Iz 61,1', words: [1, 4] }] }]);
     const verdictOf = (when) => m.judge({ lines: m.readGoalLines([{ id: 'l', when }]), targets, world: m.benchWorld(bench) }).lines[0].verdict;
     assert.equal(verdictOf("linked('quote', 'source', 'citation') >= 1"), 'right', 'linked() sees the learner\'s link');
@@ -514,6 +557,79 @@ try {
     assert.equal((lab.match(/data-w="/g) ?? []).length, r.world.texts.reduce((n, x) => n + x.words, 0), 'the text lab: every word of every text');
     assert.ok(lab.includes('is-lane-1') && /data-link=/.test(lab) && !/style="/.test(lab), 'the text lab: lanes, link numbers, no inline style');
     ok('view: reading (every word, two letters and lines), overview (bands, no words), close (one verse, handles, notes), only, found, hand; the text lab shares the drawing');
+  }
+  {
+    /* SCREEN §8 — links as lines: a link with both ends in this object keeps no number (the view draws its line after measuring); an end
+       in another object keeps its number; a text that may get links has the room for lines from the start (`is-lining`); chosen and pale */
+    const r = new m.TextRun(world({ ...kit, overlap: true }));
+    const [o] = m.textObjects(r, { prefix: 'w', groups: () => groups, marks });
+    const here = r.connect({ t: 'lk', a: 2, b: 2 }, { t: 'lk', a: 12, b: 12 }, 'citation');
+    const away = r.connect({ t: 'lk', a: 20, b: 20 }, { t: 'iz', a: 0, b: 0 }, 'citation');
+    const s1 = r.mark('lk', 30, 32, 'g1');
+    const view = { groups, members: o.members(), only: null, found: [], zoom: 1, layers: [], ghost: null };
+    const draw = (more = {}, props = {}) => m.html(m.TextView, { object: o, view: { ...view, ...more }, hand: null, selected: [], locked: false, onApply() {}, onSelect() {}, size: { width: 390, height: 600 }, ...props });
+    const plain = draw();
+    assert.ok(!plain.includes(`data-link="${here}"`), 'both ends here: no number (a line)');
+    assert.ok(plain.includes(`data-link="${away}"`), 'the other end in another object: its number');
+    assert.ok(plain.includes('is-lining'), 'room for lines from the start');
+    assert.ok(!/style="/.test(plain), 'no inline style');
+    const fresh = m.textObjects(new m.TextRun(world({ ...kit, overlap: true })), { prefix: 'z', groups: () => groups, marks })[0];
+    assert.ok(m.html(m.TextView, { object: fresh, view, hand: null, selected: [], locked: false, onApply() {}, onSelect() {}, size: { width: 390, height: 600 } }).includes('is-lining'), 'a text with link kinds and no link yet: the room already');
+    const chosen = draw({}, { selected: [{ object: o.id, at: { link: away } }] });
+    assert.ok(/class="tx-num[^"]*is-picked/.test(chosen), 'a chosen link: its number stronger');
+    const pale = draw({ pale: { groups: ['g1'], links: [{ object: o.id, at: { link: away } }] } });
+    assert.ok(/tx-seg[^"]*is-pale/.test(pale) && /class="tx-num[^"]*is-pale/.test(pale), 'pale: the marks of a done group, a done link');
+    assert.ok(!/tx-seg[^"]*is-pale/.test(plain), 'nothing pale by itself');
+    void s1;
+    /* the corners: two floats keep them free, the text begins beside them; on the bench a lifted handle is said, not drawn */
+    const corners = { tl: { w: 72, h: 72 }, tr: { w: 0, h: 0 }, bl: { w: 60, h: 60 }, br: { w: 80, h: 80 } };
+    const benched = draw({}, { corners });
+    assert.ok(benched.includes('txo-corner is-tl') && !benched.includes('txo-corner is-tr') && benched.includes('is-benched'), 'the top-left corner kept free, the empty one not');
+    assert.equal(o.notice(), null);
+    o.tell('x'); assert.deepEqual(o.notice(), { text: 'x', danger: false }); o.tell(null);
+    ok('view: links with both ends here drawn as lines (no number), an end elsewhere numbered; room for lines from the start; chosen, pale; corners kept free; notice');
+  }
+  {
+    /* SCREEN §8 — the routes of the lines (pure): never across words — level pieces only in the gaps between lines, upright pieces only
+       at a word's own end or in the margin beside the text; several links at one piece start side by side */
+    const lh = 40; const H = 18;
+    const word = (line, l, r) => ({ l, r, t: line * lh + (lh - H) / 2, b: line * lh + (lh + H) / 2 });
+    const lineWords = [0, 1, 2, 3, 4, 5].map((line) => [0, 1, 2, 3, 4, 5].map((i) => word(line, 20 + i * 50, 60 + i * 50)));
+    const end = (key, line, i) => ({ key, lines: m.linesOf([lineWords[line][i]]) });
+    const links = [
+      { id: 'same', ends: [end('a', 1, 0), end('b', 1, 4)] },
+      { id: 'next', ends: [end('c', 3, 5), end('a', 2, 1)] },
+      { id: 'far', ends: [end('a', 1, 0), end('d', 5, 2)] },
+      { id: 'far2', ends: [end('e', 0, 5), end('f', 4, 4)] }
+    ];
+    const routes = m.routeLinks(links, { lh, left: 20, right: 310 });
+    assert.equal(routes.length, 4);
+    const all = lineWords.flat();
+    for (const r of routes) {
+      const pts = [...r.d.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((x) => [Number(x[1]), Number(x[2])]);
+      for (let i = 1; i < pts.length; i += 1) {
+        const [[x1, y1], [x2, y2]] = [pts[i - 1], pts[i]];
+        if (y1 === y2) {
+          /* level: in a gap, touching no word */
+          const lo = Math.min(x1, x2); const hi = Math.max(x1, x2);
+          assert.ok(!all.some((w) => y1 > w.t && y1 < w.b && hi > w.l && lo < w.r), `${r.id}: a level piece across words at y ${y1}`);
+        } else {
+          /* upright: the first and last stay within their word's own line and gap; the others in the margin */
+          const first = i === 1; const last = i === pts.length - 1;
+          if (!first && !last) assert.ok(x1 < 20 || x1 > 310, `${r.id}: an upright piece in the margin, at x ${x1}`);
+          else {
+            const lo = Math.min(y1, y2); const hi = Math.max(y1, y2);
+            const crossed = all.filter((w) => x1 > w.l && x1 < w.r && hi > w.t + 1 && lo < w.b - 1);
+            assert.ok(crossed.length === 0, `${r.id}: an end piece across a word at x ${x1}`);
+          }
+        }
+      }
+    }
+    const kinds = Object.fromEntries(routes.map((r) => [r.id, (r.d.match(/L/g) ?? []).length]));
+    assert.deepEqual(kinds, { same: 3, next: 3, far: 5, far2: 5 }, 'the same line and the next: through one gap; further: along the margin');
+    const starts = routes.filter((r) => r.id === 'same' || r.id === 'far').map((r) => r.ends[0][0]);
+    assert.ok(Math.abs(starts[0] - starts[1]) >= 6, `two links at one word start side by side (${starts.join(', ')})`);
+    ok('routes: the same line and the next through one gap, further along the margin; never across a word; side by side at one piece');
   }
 
   console.log(`\napp-text-object-check: ${passed} checks passed`);

@@ -34,6 +34,9 @@ import {
 import { makeHost, namedOf, traceAt, type RunInput, type RunReport, type TraceEntry } from '../../program/programRun';
 import { freshRun } from '../../program/programClient';
 import { ProgramView } from '../../program/ProgramView';
+import { cornered } from './cornered';
+
+const CorneredProgramView = cornered(ProgramView);
 
 export interface ProgramObjectOptions {
   readonly id: string;
@@ -473,7 +476,8 @@ export function makeProgramObject(options: ProgramObjectOptions): ProgramBenchOb
     id, name: options.name, steps: STEPS, runs: true, spec, statements, conditions: spec.conditions,
     /* the targets of now: its own, or the parts of the scene it drives */
     get targets() { return targets; },
-    View: options.View ?? ProgramView,
+    /* 2026-12-24 (SCREEN §3) — its lines begin below the bench's top-left circle and scroll clear of the lower ones */
+    View: options.View ?? CorneredProgramView,
     perform,
     valuesAt(at) {
       const l = lineOf(at);
