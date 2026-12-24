@@ -9,9 +9,12 @@
 
 /* -- Kopfzeile ------------------------------------------------------------------------------- */
 .cg-story-head { display: grid; gap: var(--wk-space-2); min-width: 0; }
-/* 2026-12-24 (owner: "the bar was better at the top; it must go with the scroll and never hide") — the header with the sound (Czytaj |
-   Słuchaj, ▶, −10 s), how far and "Aa" stays at the top of the scrolling place: its own band above the text, never over it. */
-.cg-story-stage .cg-story-head { position: sticky; top: 0; z-index: 4; padding-block: var(--wk-space-1); background: var(--wk-ground); }
+/* 2026-12-24 (owner: "the bar was better at the top; it must go with the scroll and never hide") — the header with the sound (❚❚/▶,
+   −10 s, the speed), how far, "Aa" and ↺ stays at the top of the scrolling place: its own band above the text, never over it.
+   2026-12-24 (owner: "the top bar should be really at the top without a gap") — flush with the top EDGE of the scrolling place, not
+   with the inside of its padding: `--story-head-top` is minus that padding (`useFlushTop` in story/StoryReading.tsx). */
+.cg-story-stage .cg-story-head { position: sticky; top: var(--story-head-top, 0px); z-index: 4; padding-block: var(--wk-space-1); background: var(--wk-ground); }
+.cg-story-restart { flex: none; }
 .cg-story-headline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-3); min-width: 0; }
 /* 2026-11-05 — „‹ Mapa" ist ein richtiger Knopf: gross, gleich zu finden. */
 .cg-story-back { flex: none; max-width: 14rem; min-width: 0; display: inline-flex; align-items: center; gap: 0.375rem; white-space: nowrap; font-weight: 700; font-size: var(--wk-text-md); padding: 0.5rem 0.9rem; }
@@ -74,8 +77,9 @@
 /* -- Wstecz / Dalej -------------------------------------------------------------------------- */
 /*
   2026-12-24 (Eigentümer: „Wstecz und Dalej links und rechts am Rand des Textes, neben dem Text; erst unter der Maus über den Text") —
-  „‹" in einer eigenen Spalte LINKS, „›" RECHTS neben dem Text, beide in der Mitte des Fensters gehalten, solange der Text läuft
-  (sticky oben und unten zugleich); sie decken nichts zu. Unter der Maus wächst das Wort über den Text hinein. Nur auf einem schmalen
+  „‹" in einer eigenen Spalte LINKS, „›" RECHTS neben dem Text; sie decken nichts zu.
+  2026-12-24 (Eigentümer, später: „der Knopf soll unten stehen") — beide UNTEN im Fenster gehalten, solange der Text läuft (sticky
+  unten), nicht mehr in der Mitte; ist der Text kürzer als das Fenster, stehen sie an seinem Ende. Unter der Maus wächst das Wort über den Text hinein. Nur auf einem schmalen
   Schirm (unter 40rem) stehen sie in einer flachen Reihe unter dem Text.
 */
 .cg-flow-step:has(> .cg-flow-controls) { grid-template-columns: 3.5rem minmax(0, 1fr) 3.5rem; column-gap: var(--wk-space-3); }
@@ -86,10 +90,9 @@
 .cg-flow-controls > .cg-flow-round {
   grid-column: 1;
   grid-row: 1;
-  align-self: center;
+  align-self: end;
   position: sticky;
-  top: calc(50% - 1.75rem);
-  bottom: calc(50% - 1.75rem);
+  bottom: var(--wk-space-4);
   z-index: 3;
 }
 .cg-flow-controls > .cg-flow-round.is-forward { grid-column: 3; }
@@ -116,11 +119,7 @@
 .cg-flow-round.is-forward b { width: 3.5rem; }
 .cg-flow-word { display: inline-flex; align-items: baseline; gap: 0.5rem; max-width: 0; overflow: hidden; opacity: 0; transition: max-width 0.22s ease, opacity 0.18s ease, padding 0.22s ease; }
 .cg-flow-left { font-weight: 400; font-variant-numeric: tabular-nums; opacity: 0.85; }
-.cg-flow-count { font-size: var(--story-base-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
-.cg-flow-round b:has(.cg-flow-count) .cg-flow-arrow { display: none; }
 @media (hover: hover) {
-  .cg-flow-round:hover b:has(.cg-flow-count) .cg-flow-arrow { display: inline; }
-  .cg-flow-round:hover .cg-flow-count { display: none; }
   .cg-flow-round:hover > .wk-btn { box-shadow: 0 4px 16px rgb(0 0 0 / 0.2); }
   .cg-flow-round:hover .cg-flow-word { max-width: 18rem; opacity: 1; }
   .cg-flow-round:hover .cg-flow-forward .cg-flow-word { padding-left: 1.25rem; }
@@ -200,6 +199,9 @@
   phone the bar stands above the phone's own bar (which covered it), and the page ends below both.
 */
 .cg-flow-step :is(input, select, button, .lv-control, .lv-panel) { scroll-margin-bottom: 5.5rem; }
+/* 2026-12-24 — but not the rounds themselves: they stand at the bottom anyway (sticky), and their margin made the focus of "Dalej" on a
+   new step scroll the text up under the header (the title of the slide hidden). */
+.cg-flow-step .cg-flow-round > .wk-btn { scroll-margin-bottom: 0; }
 @media (max-width: 63.99rem) {
   .wk-root:has(.wk-phone-bar) .cg-flow-controls { bottom: calc(3.8rem + env(safe-area-inset-bottom, 0px)); }
   .wk-root:has(.wk-phone-bar) .cg-wm-fullview .cg-flow-controls { bottom: 0; }
@@ -288,8 +290,12 @@
 :is(.cg-stage, .wk-full, .cg-wm-fullview) .cg-story-progress { flex: 1 1 14rem; order: -1; }
 :is(.cg-stage, .wk-full, .cg-wm-fullview) .cg-story-head[data-crumbs='1'] .cg-story-crumbs { visibility: hidden; flex: 0 1 0; }
 .cg-stage .cg-story-back[data-flow-close] { display: none; }
-/* Unter der Karte steht im ganzen Fenster nichts mehr („Od początku" ist in „⋯"), oben nicht noch einmal der Stand in Prozent. */
-.cg-stage.is-episode .cg-ep[data-ep-mode='flow'] > .wk-link-btn[data-ep-restart], .cg-stage.is-episode .cg-ep[data-ep-mode='flow'] > .cg-row-between { display: none; }
+/* Unter der Karte steht im ganzen Fenster nichts mehr, oben nicht noch einmal der Stand in Prozent. */
+.cg-stage.is-episode .cg-ep[data-ep-mode='flow'] > .cg-row-between { display: none; }
+/* 2026-12-24 (owner: "start from the beginning should be at the top and not at the bottom") — „Od początku" is ↺ in the header of the
+   player (`FlowPlayer.tsx` StoryHead; in an episode it starts the episode over): not again below the story or under its end. */
+.cg-ep[data-ep-mode='flow']:has(> .cg-ep-flow:not([hidden])) > .wk-link-btn[data-ep-restart], .cg-flow-next-footer > [data-flow-restart-end] { display: none; }
+.cg-flow-next-footer:not(:has(> :not([data-flow-restart-end]))) { display: none; }
 @media (min-width: 75rem) {
   :is(.cg-stage, .wk-full, .cg-wm-fullview) .cg-story-stage { --story-fit: 1.2; }
   /* Auch ein querliegendes Bild steht hier NEBEN dem Text (sonst blieb der Platz links und rechts leer und der Text rutschte aus dem Bild). */

@@ -13,6 +13,7 @@ import { CardFace, type CardStats } from './CardFace';
 import type { Outcome } from './check';
 import type { Words } from './lang';
 import { reviewPlan, reviewResult } from './reviewRound';
+import { NextQuestion } from '../ui/swap';
 
 export function ReviewStep({ cards, known, threshold, W, onAnswer, onDone, stats }: {
   /** 2026-11-10 — „Statistik dieser Karte" (die Antworten des Lernenden). */
@@ -57,9 +58,12 @@ export function ReviewStep({ cards, known, threshold, W, onAnswer, onDone, stats
   return (
     <div className="cg-review-step" data-flow-review-step="ask" data-flow-review-at={at + 1}>
       <p className="cg-muted" data-flow-review-of="">{W.reviewStepHead} · {W.reviewStepOf(at + 1, plan.pending.length)}</p>
-      <CardFace key={`${card.key}:${at}`} card={card} lang={W.lang} stats={stats?.(card) ?? null}
-        onAnswered={(outcome, given) => { if (answered) return; setAnswered(true); if (outcome.correct) setRight((x) => x + 1); onAnswer(card, outcome, given); }}
-        onNext={nextOne} />
+      {/* 2026-12-24 (MOTION-ORDER M9) — every question after the first fades in rising 6 px; the old one is gone at once (the key). */}
+      <NextQuestion key={`${card.key}:${at}`} is={at > 0}>
+        <CardFace key={`${card.key}:${at}`} card={card} lang={W.lang} stats={stats?.(card) ?? null}
+          onAnswered={(outcome, given) => { if (answered) return; setAnswered(true); if (outcome.correct) setRight((x) => x + 1); onAnswer(card, outcome, given); }}
+          onNext={nextOne} />
+      </NextQuestion>
     </div>
   );
 }

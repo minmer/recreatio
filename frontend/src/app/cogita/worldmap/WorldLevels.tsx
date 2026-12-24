@@ -17,6 +17,7 @@ import { effectiveWorldFor, leavingReviews, reportDueFor, reviewWorldOf } from '
 import { useServerRuns } from './useServerRuns';
 import { ATTEMPTS, DEFAULT_SETUP, defaultRules, levelsSetupDoc, MAX_LEVELS, PILLAR_MIN, type Attempts, type LevelRule, type LevelsSetup } from './wmRuns';
 import { isRecommendedLevels, levelsChange, levelsChangeWords, recommendedLevels } from './levelsChange';
+import { Marker } from '../../ui/useMarker';
 import './worldmap.css';
 
 const ATTEMPT_KEY: Readonly<Record<Attempts, string>> = { any: 'cogitaWorld.settings.attemptsAny', one: 'cogitaWorld.settings.attemptsOne', first: 'cogitaWorld.settings.attemptsFirst' };
@@ -39,11 +40,12 @@ function LevelsEditor({ levels, rules, onChange, disabled = false, t }: {
     <div className="cg" data-levels-editor={levels}>
       <div className="cg-row">
         <span className="cg-muted">{t('cogitaWorld.settings.levels')}:</span>
-        <span className="cg-subtabs" role="radiogroup" aria-label={t('cogitaWorld.settings.levels')}>
+        <span className="cg-subtabs mo-bar" role="radiogroup" aria-label={t('cogitaWorld.settings.levels')}>
           {Array.from({ length: MAX_LEVELS + 1 }, (_, n) => (
             <button key={n} type="button" role="radio" aria-checked={levels === n} className={levels === n ? 'is-on' : ''} disabled={disabled}
               onClick={() => { if (levels !== n) onChange({ levels: n, rules: rulesFor(n, rules) }); }} data-levels-n={n}>{n === 0 ? t('cogitaWorld.settings.levelsNone') : n}</button>
           ))}
+          <Marker on={levels} kind="subtabs" />
         </span>
       </div>
       {rules.slice(0, levels).map((r, i) => (

@@ -35,6 +35,8 @@ export class GuardianFrame {
   readonly poses: GuardianPose[] = [];
   readonly marks: (GuardianMark | null)[] = [];
   readonly lights: number[] = [];
+  /** W4: whether his fading light is going out (it grows to 2.4× while it fades) rather than coming. */
+  readonly going: boolean[] = [];
   readonly towers: string[] = [];
   n = 0;
   readonly runs: RunDot[] = [];
@@ -117,6 +119,7 @@ export class GuardianFrame {
     poseOf(p, t, slot, tg, gave, this.track.grownAt(t.id, now), m?.faded === true, ground);
     this.marks[i] = m;
     this.lights[i] = lights;
+    this.going[i] = this.track.going(t.id);
     this.towers[i] = t.id;
     this.n = i + 1;
   }

@@ -88,10 +88,9 @@
 .rg-lg-warnfill { fill: #c43e30; }
 
 /* Round 5 — the one-line hint beside a thing (never over it; no button, no ×), the legend over the map, the region in words. */
-.rg-hint { position: absolute; left: 0; top: 0; z-index: 4; will-change: transform; animation: rg-hint-in 150ms ease-out; pointer-events: none; max-width: min(24rem, calc(100% - 8px)); padding: 0.2rem 0.5rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop); font-size: var(--wk-text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rg-hint { position: absolute; left: 0; top: 0; z-index: 4; will-change: transform; pointer-events: none; max-width: min(24rem, calc(100% - 8px)); padding: 0.2rem 0.5rem; border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop); font-size: var(--wk-text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 2026-12-19 (owner): the one label is a tooltip next to the pointer — fades in, a share bar for regions and hubs (never reflows while moving). */
-@keyframes rg-hint-in { from { opacity: 0; } to { opacity: 1; } }
-:root[data-motion='off'] .rg-hint, :root[data-motion='reduced'] .rg-hint { animation: none; }
+/* 2026-12-24 (MOTION-ORDER: replaces `rg-hint-in`) — the name under the pointer appears at once: nothing moves for what only the mouse touches. */
 .rg-hint > span { display: block; overflow: hidden; text-overflow: ellipsis; }
 /* Feedback 2026-12-19 (point 6): the prerequisites bar (conquered / all direct prerequisites) with its numbers. */
 .rg-prereq { display: inline-flex; align-items: center; gap: 0.4rem; font-size: var(--wk-text-xs); font-variant-numeric: tabular-nums; }
@@ -153,20 +152,25 @@
 .rg-house-arrow { position: absolute; left: var(--rg-ha-x, 50%); top: var(--rg-ha-y, 50%); z-index: 6; display: grid; justify-items: center; gap: var(--wk-space-1); transform: translate(-50%, calc(-100% - var(--wk-space-2))); pointer-events: none; }
 .rg-house-arrow.is-away { display: none; }
 .rg-house-arrow-text { max-width: 14rem; padding: var(--wk-space-1) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop); text-align: center; }
-.rg-house-arrow-tip { color: var(--wk-accent); animation: rg-house-bob 1.2s ease-in-out infinite; }
-@keyframes rg-house-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(0.3rem); } }
-:root[data-motion='off'] .rg-house-arrow-tip, :root[data-motion='reduced'] .rg-house-arrow-tip { animation: none; }
-@media (prefers-reduced-motion: reduce) { .rg-house-arrow-tip { animation: none; } }
+/* MOTION-ORDER §1.6 — the tip no longer bobs (a loop); the light of the next step (W8, ui/moves.css .mo-glow) breathes on the house. */
+.rg-house-arrow-tip { position: relative; color: var(--wk-accent); }
+.rg-house-glow { position: absolute; left: 50%; top: calc(100% + var(--wk-space-2)); width: 3.5rem; aspect-ratio: 1; translate: -50% -50%; border-radius: var(--wk-radius-pill); background: radial-gradient(circle, color-mix(in oklab, var(--wk-accent) 55%, transparent) 0, color-mix(in oklab, var(--wk-accent) 22%, transparent) 45%, transparent 70%); pointer-events: none; }
 
 /* -- 2026-12-24 (MAP-USE-ORDER.md) — the box above its thing, the circle, the pages ---------------------------------------------------- */
 /* Two quick taps are two taps: no page zoom on the map; the pages scroll with a finger. */
 .rg-stage { touch-action: manipulation; }
 /* The box (`.wk-above` in ui/kit.css places it): buttons at least 44 × 44 px with 8 px between them, on every device. */
 .rg-box { gap: var(--wk-space-2); }
-.rg-box.is-fresh { pointer-events: none; }
+/* 2026-12-24 (MOTION-ORDER M2) — no pause for presses any more: MapView swallows only the click of the press that opened the box. */
 .rg-box .wk-above-actions { gap: var(--wk-space-2); }
 .rg-box .wk-above-actions .wk-btn, .rg-box .rg-row { min-height: 2.75rem; min-width: 2.75rem; }
 .rg-box .wk-above-actions .wk-btn { flex: 1 1 auto; justify-content: center; }
+/* 2026-12-24 (the owner) — the three ways as symbol tiles (MapView TileMark): the symbol above its short word; "⋯" in the head. */
+.rg-box .rg-box-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(4.5rem, 1fr); }
+.rg-box .wk-btn.rg-tile { flex-direction: column; gap: var(--wk-space-1); min-height: 3.75rem; padding: var(--wk-space-2) var(--wk-space-2); font-size: var(--wk-text-xs); white-space: normal; text-align: center; line-height: 1.15; }
+.rg-box .wk-btn.rg-tile svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rg-box-close.rg-box-more { margin-left: auto; margin-right: 0; font-weight: 700; letter-spacing: 0.05em; }
+.rg-box-more + .rg-box-close { margin-left: 0; }
 .rg-box-close { flex: none; width: 2.75rem; height: 2.75rem; margin: calc(var(--wk-space-2) * -1) calc(var(--wk-space-2) * -1) 0 auto; border: 0; background: none; color: var(--wk-muted); font: inherit; font-size: var(--wk-text-lg); line-height: 1; cursor: pointer; }
 .rg-box-close:focus-visible, .rg-ring:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
 .rg-box-note { color: var(--wk-ink-2); }
@@ -174,12 +178,19 @@
 .rg-box-list li::before { content: '✓ '; color: var(--wk-accent); font-weight: 700; }
 .rg-box .rg-badge[data-rg-look] { width: 0.75rem; height: 0.75rem; padding: 0; flex: none; }
 .rg-walker-badge { flex: none; display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; letter-spacing: -0.02em; border: 2px solid var(--wk-surface); border-radius: var(--wk-radius-pill); color: var(--wk-surface); font-size: var(--wk-text-xs); font-weight: 700; box-shadow: 0 0 0 1px var(--wk-line); }
-/* The arrow of the next step: above its thing, without the box's pointer line. */
-.rg-next-arrow { padding: 0; border: 0; background: none; box-shadow: none; color: var(--wk-accent); pointer-events: none; }
-.rg-next-arrow::after { display: none; }
-.rg-next-arrow svg { width: 2rem; height: 2rem; fill: currentColor; filter: drop-shadow(0 1px 1px color-mix(in oklab, var(--wk-ink) 40%, transparent)); animation: rg-house-bob 1.2s ease-in-out infinite; }
-:root[data-motion='off'] .rg-next-arrow svg, :root[data-motion='reduced'] .rg-next-arrow svg { animation: none; }
-@media (prefers-reduced-motion: reduce) { .rg-next-arrow svg { animation: none; } }
+/* 2026-12-24 (MOTION-ORDER W8 + the owner: "come here, I have something for you") — THE INVITATION OF THE NEXT STEP: a small pill
+   above its thing says what waits there (a tap opens its box), and a soft light breathes on the thing itself (.mo-glow, centred on the
+   anchor: the pill's bottom stands --wk-above-gap above it, sideways at --wk-above-tip). The map below stands still. */
+.rg-next-arrow { justify-items: center; pointer-events: none; }
+/* 2026-12-24 (the owner) — close up at rest: the name of the tower nearest the middle, small and quiet above it (never a target). */
+.rg-centre-name { pointer-events: none; justify-items: center; }
+.rg-centre-name-text { padding: 0 var(--wk-space-2); border-radius: var(--wk-radius-pill); background: color-mix(in oklab, var(--wk-surface) 88%, transparent); color: var(--wk-ink); box-shadow: 0 0 0 1px var(--wk-line); font-size: var(--wk-text-xs); font-weight: 600; white-space: nowrap; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
+.rg-next-invite { pointer-events: auto; position: relative; display: inline-flex; align-items: center; gap: var(--wk-space-1); min-height: 2.25rem; max-width: min(16rem, 80vw); padding: var(--wk-space-1) var(--wk-space-3); border: 1px solid color-mix(in oklab, var(--wk-accent) 55%, var(--wk-line)); border-radius: var(--wk-radius-pill); background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop); font: inherit; font-size: var(--wk-text-sm); font-weight: 600; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: scale var(--mo-press) var(--mo-out); }
+.rg-next-invite:active { scale: var(--mo-give); }
+.rg-next-invite:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
+.rg-next-invite-mark { color: var(--wk-accent); }
+.rg-next-light { position: absolute; left: var(--wk-above-tip, 50%); top: calc(100% + var(--wk-above-gap, 16px)); width: 3.5rem; aspect-ratio: 1; translate: -50% -50%; border-radius: var(--wk-radius-pill); background: radial-gradient(circle, color-mix(in oklab, var(--wk-accent) 55%, transparent) 0, color-mix(in oklab, var(--wk-accent) 22%, transparent) 45%, transparent 70%); pointer-events: none; }
+.rg-next-light::before { content: ''; position: absolute; left: 50%; bottom: 50%; width: 2px; height: var(--wk-above-gap, 16px); translate: -50% 0; background: color-mix(in oklab, var(--wk-accent) 60%, transparent); }
 
 /* The one circle at the top left: its ring shows the steps of the region one is in (done · now · later); it opens the travel book. */
 .rg-ring { position: absolute; z-index: 8; top: var(--rg-tt); left: var(--rg-tl); width: 3rem; height: 3rem; padding: 0; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-pill); background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop); cursor: pointer; }
@@ -219,6 +230,27 @@
 .rg-help.is-on { background: var(--wk-accent-soft); }
 .rg-help:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
 .rg-helppop { position: absolute; z-index: 8; top: calc(var(--rg-tt) + 3.5rem); right: var(--wk-space-2); width: min(20rem, calc(100% - 2 * var(--wk-space-2))); max-height: calc(100% - var(--rg-tt) - 4.5rem); overflow: auto; display: grid; gap: var(--wk-space-2); padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-lg); background: var(--wk-surface); color: var(--wk-ink); box-shadow: var(--wk-shadow-pop); }
+/* 2026-12-24 (MOTION-ORDER M3) — "?" and the travel book grow out of the button that opened them (.mo-menu, ui/moves.css): the
+   middle of "?" lies 1.5rem in from the pop's right edge and 2rem above it; the circle's middle in the page at its own place. */
+.rg-helppop.mo-menu { --mo-x: calc(100% - 1.5rem); --mo-y: -2rem; }
+.rg-book.mo-menu { --mo-x: calc(var(--rg-tl) + 1.5rem); --mo-y: calc(var(--rg-tt) + 1.5rem); }
+/* M8 — the search in the book's head: the field grows to the left out of its symbol (.mo-search); "?" keeps its corner. */
+.rg-book-head { padding-right: calc(var(--wk-space-2) + 3.5rem); }
+.rg-book-head.is-finding h2 { display: none; }
+.rg-find { position: relative; flex: 1 1 auto; display: flex; justify-content: flex-end; min-width: 2.75rem; max-width: 22rem; height: 2.75rem; margin-left: auto; }
+.rg-find-field { position: absolute; inset: 0; display: flex; align-items: center; border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-pill); background: var(--wk-surface); }
+.rg-find-field.mo-search.is-keys, .rg-find-field.mo-search.is-keys.is-shut { transition: none; }
+.rg-find-input { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0 var(--wk-space-1) 0 var(--wk-space-3); border: 0; background: none; color: var(--wk-ink); font: inherit; font-size: var(--wk-text-md); outline: none; }
+.rg-find-input::-webkit-search-cancel-button { display: none; }
+.rg-find-field:focus-within { box-shadow: 0 0 0 3px var(--wk-ring); }
+.rg-find-shut, .rg-find-open { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: var(--wk-radius-pill); background: none; color: var(--wk-muted); font: inherit; font-size: var(--wk-text-lg); cursor: pointer; }
+.rg-find-open { position: relative; border: 1px solid var(--wk-line); background: var(--wk-surface); color: var(--wk-ink); }
+.rg-find-open svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.rg-find-open:focus-visible, .rg-find-shut:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 2px; }
+.rg-find-hits { flex: none; list-style: none; margin: 0; padding: var(--wk-space-2) var(--wk-space-3); display: grid; gap: var(--wk-space-1); width: min(100%, 44rem); box-sizing: border-box; margin-inline: auto; border-bottom: 1px solid var(--wk-line); }
+.rg-find-hit { display: flex; align-items: baseline; justify-content: space-between; gap: var(--wk-space-2); width: 100%; min-height: 2.75rem; }
+.rg-find-name { overflow-wrap: anywhere; text-align: start; }
+.rg-find-kind { flex: none; color: var(--wk-muted); font-size: var(--wk-text-xs); }
 .rg-helppop h4 { margin: 0; font-size: var(--wk-text-sm); color: var(--wk-muted); }
 .rg-helppop .wk-btn { min-height: 2.75rem; }
 .rg-lights .wk-btn, .rg-book-leave .wk-btn { min-height: 2.75rem; }

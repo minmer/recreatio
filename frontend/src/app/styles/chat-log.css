@@ -591,10 +591,7 @@
   border-radius: var(--wk-radius-lg);
   background: var(--wk-surface);
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.22), 0 2px 6px rgb(0 0 0 / 0.12);
-  animation: ch-pop 0.12s ease-out;
-}
-@keyframes ch-pop {
-  from { opacity: 0; transform: scale(0.97); }
+  /* 2026-12-24 (MOTION-ORDER M3): it grows out of its button — `.mo-menu` (ui/moves.css); the old ch-pop is gone. */
 }
 
 .ch-pop-item {
@@ -685,6 +682,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ch-pop, .ch-rec-dot, .ch-row.is-flash .ch-bubble { animation: none; }
+  .ch-rec-dot, .ch-row.is-flash .ch-bubble { animation: none; }
   .ch-more, .ch-pop-reacts button { transition: none; }
 }

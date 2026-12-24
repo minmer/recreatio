@@ -61,6 +61,7 @@ import { stepText } from './work/GuideBar';
 import { NewWork } from './work/NewWork';
 import { BalanceBar } from './work/OverviewView';
 import { looseTexts, stepTrail, workSummary, type WorkSummary } from './work/workStand';
+import { Marker } from '../ui/useMarker';
 
 /** 2026-12-20 — was hier liegen darf, ohne „alt" zu sein: die Arten des Skryptorium und die Veröffentlichungen (abgeleitet). */
 const knownKind = (kind: string): boolean => isWritingKind(kind) || kind === PUBLICATION_KIND || kind === TRASH_KIND;
@@ -262,7 +263,7 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
     <>
       <h1 className="wk-h1">{library.name}</h1>
       {store.unreadable > 0 && <p className="wk-note">{t('scriptorium.view.unreadable', { entries: t('scriptorium.count.entries', { count: store.unreadable }) })}</p>}
-      <nav className="wk-tabs lib-tabs work-tabs" aria-label={t('scriptorium.view.tabs')}>
+      <nav className="wk-tabs lib-tabs work-tabs mo-bar" aria-label={t('scriptorium.view.tabs')}>
         {MAIN_TABS.map((one) => tabLink(TABS.find((x) => x.slug === one.slug)!))}
         <a className={sermons ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here(SERMON_TAB)}>{t('sermons.tab')} <span className="lib-count">{sermonsIn(store).length}</span></a>
         <span className="work-tabs-tools" role="group" aria-label={t('workOverview.tabs.tools')}>
@@ -273,6 +274,7 @@ function ScriptoriumHome({ me, who, library, areas, trail, onChanged }: {
           <a className={tab === 'ustawienia' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('ustawienia')}>{t('common.settings')}</a>
           {(old > 0 || tab === 'stare') && <a className={tab === 'stare' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={here('stare')}>{t('scriptorium.view.tabOld')} <span className="lib-count">{old}</span></a>}
         </span>
+        <Marker on={sermons ? SERMON_TAB : tab} />
       </nav>
       <div className="wk-panel">
         {sermons ? <SermonsView me={me} who={who} store={store} library={library} trail={trail.slice(1)} />

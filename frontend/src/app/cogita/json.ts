@@ -2003,7 +2003,8 @@ export interface AlsoSave {
   readonly store: LibraryStore;
 }
 
-export async function applyImport(lib: CogitaLibrary, planIn: ImportPlan, stage: (text: string) => void, also: readonly AlsoSave[] = [], media?: LayerMedia): Promise<{ lines: string[]; warnings: string[] }> {
+/** 2026-12-24 (MOTION-ORDER M6) — `stage(text, done, total)`: sealing and sending give their real count (the import button fills to it). */
+export async function applyImport(lib: CogitaLibrary, planIn: ImportPlan, stage: (text: string, done?: number, total?: number) => void, also: readonly AlsoSave[] = [], media?: LayerMedia): Promise<{ lines: string[]; warnings: string[] }> {
   /* 2026-11-03 — Löschungen: was darauf zeigt, wird im selben Zapis mitgeschrieben — oder es blockiert. */
   const removed = withRemovals(lib, planIn);
   if (removed.blocked.length > 0) throw new ImportBlocked(removed.blocked, t('cogitaData.import.removalBlockedLead'));
@@ -2043,8 +2044,8 @@ export async function applyImport(lib: CogitaLibrary, planIn: ImportPlan, stage:
 
   stage(gone.length === 0 ? t('cogitaData.import.saving', { count: items.length }) : t('cogitaData.import.savingRemoving', { count: items.length, removed: gone.length }));
   try {
-    const sealing = (done: number, total: number) => { if (done === total || done % 50 === 0) stage(t('cogitaData.import.sealing', { done, total })); };
-    const sending = (done: number, total: number) => stage(t('cogitaData.import.sendingPart', { done, total }));
+    const sealing = (done: number, total: number) => { if (done === total || done % 50 === 0) stage(t('cogitaData.import.sealing', { done, total }), done, total); };
+    const sending = (done: number, total: number) => stage(t('cogitaData.import.sendingPart', { done, total }), done, total);
     if (also.length === 0) await lib.saveBatch(items, sealing, gone, sending);
     else {
       /* 2026-12-08 — mit den anderen Bibliotheken in EINER Transaktion: alle oder keiner. */

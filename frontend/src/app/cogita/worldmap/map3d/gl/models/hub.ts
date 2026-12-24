@@ -104,7 +104,9 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
   const introRing = new Inst(group, kitGeo(flatRing(0.62, 24)), kit(), { aCol: 4 }, 8);
   /* Point 7: the gem over every core — an octahedron, 0 … 1 high (scaled to HUB_GEM.h), turning about its axis. */
   const gem = new Inst(group, merged([{ geo: new OctahedronGeometry(1, 0), at: at().makeScale(0.62, 0.5, 0.62).premultiply(T(0, 0.5, 0)), part: 0 }]), kit(), { aCol: 4 }, 8);
-  const all = [outer, outerH, prog, coreR, coreH, gate, board, introRing, gem];
+  /* 2026-12-24 (MOTION-ORDER W9) — the basin on the core: flat water, its area the share of won towers (radius ∝ √share). */
+  const water = new Inst(group, merged([{ geo: new CylinderGeometry(1, 1, 0.06, round, 1), at: T(0, 0.03, 0), part: 0 }]), kit(), { aCol: 4 }, 8);
+  const all = [outer, outerH, prog, coreR, coreH, gate, board, introRing, gem, water];
   const m = new Matrix4();
 
   return {
@@ -113,7 +115,8 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
      * The hubs shown and their satellites (positions are the contract's: on the ring), `foot` the ground height under a point, the
      * station's shapes (hexagonal plaza, ring and core) when `station`.
      */
-    update(hubs: readonly HubDraw[], sats: readonly SatDraw[], foot: (x: number, y: number) => number, pal: M3Palette, R: M3Roles, station: boolean, spin = 0): void {
+    update(hubs: readonly HubDraw[], sats: readonly SatDraw[], foot: (x: number, y: number) => number, pal: M3Palette, R: M3Roles, station: boolean, spin = 0,
+      waterOf: (key: string, share: number) => number = (_k, s) => s): void {
       ringU.uKnow.value = rgb01(R.knowledge); ringU.uStruct.value = rgb01(R.structure); ringU.uGround.value = rgb01(R.ground);
       const fade = (c: Rgb, dim: number): Rgb => (dim > 0 ? mixRgb(c, pal.floor, 0.6 * dim) : c);
       const ring = station ? outerH : outer, core = station ? coreH : coreR;
@@ -123,7 +126,7 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
       for (const s of shapes) used.set(s.key, (used.get(s.key) ?? 0) + s.rings);
       for (const [key, n] of used) { const t = tiersOf(shapes.find((s) => s.key === key)!); t.tier.ensure(n); t.band.ensure(n); }
       const filled = new Map<string, number>();
-      let nr = 0, ng = 0, nc = 0, nt = 0, nb = 0, ni = 0, ne = 0;
+      let nr = 0, ng = 0, nc = 0, nt = 0, nb = 0, ni = 0, ne = 0, nw = 0;
       hubs.forEach(({ h, foot: f, look }, hi) => {
         const s = shapes[hi]!, P = hubPlaza(h) * s.sizeK, inner = hubInner(s), tk = hubTiers(s), rise = plinthTop(s);
         const t = tiersOf(s);
@@ -152,6 +155,12 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         const cr = P * inner.core, ch = hubCoreH(h);
         core.setMatrix(nc, place(m, h.x, h.y, top - 0.2, cr, ch, cr));
         core.set('aCol', nc, ...rgb01(hf(mixRgb(mixRgb(pal.land, R.structure, 0.9), R.knowledge, 0.15 + 0.85 * k))), lit(0.15, 0.35) + 0.7 * k); nc += 1;
+        const wk = h.total === 0 ? 0 : waterOf(h.key, k);
+        if (wk > 0.005) {
+          const wr = cr * 0.9 * Math.sqrt(wk);
+          water.setMatrix(nw, place(m, h.x, h.y, top - 0.2 + ch + 0.02, wr, 1, wr));
+          water.set('aCol', nw, ...rgb01(hf(pal.water)), 0.25); nw += 1;
+        }
         /* Point 7: the gem — the choice colour on the chosen hub, else the core's (brighter with conquest); dim with the hub. */
         const gr = Math.max(2.4, cr * 1.2) * (1 + (lk.size - 1) * 0.7);
         gem.setMatrix(ne, place(m, h.x, h.y, f + hubGemBase({ ...h, lift: 0 }) + lk.rise, gr, HUB_GEM.h * lk.size, gr, spin + hi * 0.7));
@@ -171,7 +180,7 @@ export function createHubs(parent: Object3D, U: LightUniforms, tier: M3Tier) {
         else { gate.setMatrix(nt, place(m, b.x, b.y, f, s.half, s.h * 1.05, s.half, yaw)); gate.set('aCol', nt, ...rgb01(c), 0.6); nt += 1; }
       }
       for (const [p, n] of [[outer, station ? 0 : nr], [outerH, station ? nr : 0], [prog, ng], [coreR, station ? 0 : nc], [coreH, station ? nc : 0],
-        [gate, nt], [board, nb], [introRing, ni], [gem, ne]] as const) p.commit(n);
+        [gate, nt], [board, nb], [introRing, ni], [gem, ne], [water, nw]] as const) p.commit(n);
     },
     dispose(): void { for (const p of all) p.dispose(); for (const t of tiers.values()) { t.tier.dispose(); t.band.dispose(); } parent.remove(group); }
   };

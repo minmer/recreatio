@@ -23,6 +23,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 
 import { calcHub } from '../../../../cogita/calc/calcHub';
 import { useT } from '../../../../core/i18n';
+import { dropLeaving, leaveAbove } from '../../../../ui/above';
 import { Icon, type IconName } from '../../../../ui/icons';
 import { holdBare } from '../../../../ui/stage/stageStore';
 import type { Address, BenchCorners, BenchObject, HandOnObject, MeasureValue } from '../benchTypes';
@@ -284,8 +285,16 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPan
   const sel = bench.selection[0];
   const selObject = sel === undefined ? undefined : bench.objects.get(sel.object);
   const above = boxOpen && !riseShown && ABOVE_KINDS.has(boxKind) && sel !== undefined && typeof selObject?.rectOf === 'function';
+  const openKey = `${boxKind}|${sel === undefined ? '' : JSON.stringify(sel)}`;
+  /* MOTION-ORDER M2 — the box above a thing grows out of its pointer's tip (inner `.mo-above`, keyed by what it shows: from one thing to
+     the next the old box is gone at once, the new one grows); closing to nothing leaves a copy fading in 140 ms (ui/above.ts). */
+  useLayoutEffect(() => { if (above) dropLeaving(); }, [above, openKey]);
+  const boxRef = useMemo(() => (el: HTMLDivElement | null) => {
+    if (el === null && box.current !== null && box.current.classList.contains('wk-above')) leaveAbove(box.current, box.current.parentElement);
+    box.current = el;
+  }, []);
   const aboveHands = useFollowAbove({
-    box, body: aboveBody, work, on: above, openKey: `${boxKind}|${sel === undefined ? '' : JSON.stringify(sel)}`,
+    box, body: aboveBody, work, on: above, openKey,
     rect: () => (sel === undefined ? null : selObject?.rectOf?.(sel) ?? null),
     reveal: () => { if (sel !== undefined) selObject?.reveal(sel); },
     /* the picture glides down when the box of a thing near the top would not fit (the lift, the other way) */
@@ -409,16 +418,16 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPan
         )}
         <PulseRing bench={bench} />
         {(boxOpen || boxHeld) && (above ? (
-          <div ref={box} className="bn-box wk-above" role="dialog" aria-modal="false" aria-label={props?.chip || t('bench.props.chosen')} hidden={!boxOpen}
+          <div ref={boxRef} className="bn-box wk-above" role="dialog" aria-modal="false" aria-label={props?.chip || t('bench.props.chosen')} hidden={!boxOpen}
             data-bn-box={boxKind} data-bn-above="" onPointerDown={aboveHands.onPointerDown}>
-            <div ref={aboveBody} className="bn-above-body">{boxBody}</div>
+            <div key={openKey} className="wk-above-box mo-above"><div ref={aboveBody} className="bn-above-body">{boxBody}</div></div>
           </div>
         ) : (
-          <div ref={box} className="bn-box" hidden={!boxOpen} data-bn-box={riseShown ? 'rise' : boxKind}>
+          <div ref={boxRef} className="bn-box mo-menu" hidden={!boxOpen} data-bn-box={riseShown ? 'rise' : boxKind}>
             {boxBody}
           </div>
         ))}
-        {rise !== null && <div className="bn-rise" data-bn-rise="" hidden={!riseShown || mode === 'tasks'}>{rise.node}</div>}
+        {rise !== null && <div className="bn-rise mo-menu" data-bn-rise="" hidden={!riseShown || mode === 'tasks'}>{rise.node}</div>}
         {tasksOpen && tasks !== null && taskPanel !== null && (
           <div className="bn-cover" data-bn-cover="">
             <TaskPanel model={tasks} view={taskPanel.view ?? 'list'} unfold={taskPanel.unfold ?? null} material={taskPanel.material ?? null}

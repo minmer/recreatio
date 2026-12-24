@@ -1,0 +1,78 @@
+/**
+ * 2026-12-24 — THE ARENA AS A FLAT PICTURE (SVG): what the scene draws, through the same camera (`arenaModel.project`), without
+ * WebGL — when the context could not be made or was lost. Painted far to near: the floor (its side, its top, the inlay), the basin and
+ * its water, the plinths, the flowers, the guardians (feet, body, head: the four round forms seen from the front, the map's colours),
+ * their lights. It only fades (the wrapper hands it frames of reduced motion). No text: the names are the wrapper's, for screen readers.
+ */
+
+import { FLOWER_TONES, LIGHT_COOL, LIGHT_WARM, guardianColour } from '../../map3d/m3Guardians';
+import type { Rgb } from '../../map3d/m3Types';
+import { outlineOf, projectAt, type ArenaDraw, type ArenaLayout } from './arenaModel';
+
+const css = (c: Rgb): string => `rgb(${Math.round(c[0])} ${Math.round(c[1])} ${Math.round(c[2])})`;
+const TONES = {
+  day: { top: [224, 216, 199], side: [178, 168, 150], inlay: [200, 190, 170], plinth: [196, 188, 172], plinthTop: [232, 226, 214], rim: [204, 196, 180], bottom: [188, 192, 184], water: [118, 168, 188], ring: [150, 112, 50] },
+  dark: { top: [74, 77, 92], side: [44, 46, 58], inlay: [92, 95, 112], plinth: [90, 93, 110], plinthTop: [118, 121, 140], rim: [96, 99, 116], bottom: [50, 56, 70], water: [74, 124, 154], ring: [176, 136, 70] }
+} as const satisfies Record<'day' | 'dark', Record<string, Rgb>>;
+
+export function ArenaFlat({ layout: L, draw: d, dark }: { readonly layout: ArenaLayout; readonly draw: ArenaDraw; readonly dark: boolean }) {
+  const v = L.view, t = dark ? TONES.dark : TONES.day;
+  const path = (pts: readonly number[], at: (x: number, y: number) => readonly [number, number, number]): string => {
+    let s = '';
+    for (let i = 0; i < pts.length; i += 2) { const p = at(pts[i]!, pts[i + 1]!), q = projectAt(v, p[0], p[1], p[2]); s += `${i === 0 ? 'M' : 'L'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`; }
+    return `${s}Z`;
+  };
+  const circle = (cx: number, cy: number, r: number, h: number): string => {
+    const pts: number[] = [];
+    for (let k = 0; k < 40; k += 1) { const a = (k / 40) * Math.PI * 2; pts.push(cx + Math.cos(a) * r, cy + Math.sin(a) * r); }
+    return path(pts, (x, y) => [x, y, h]);
+  };
+  const out = L.floor.outline;
+  const pxPer = (x: number, y: number, h: number): number => Math.abs(projectAt(v, x + 0.5, y, h).x - projectAt(v, x - 0.5, y, h).x);
+  const b = L.basin, rIn = b.r * 0.86;
+  const plinths = [...d.plinths].sort((p, q) => q.y - p.y);
+  const figures = [...d.figures].sort((p, q) => q.y - p.y);
+  return (
+    <svg className="cg-arena-flat" viewBox={`0 0 ${v.w} ${v.h}`} width={v.w} height={v.h} aria-hidden="true" focusable="false" data-arena-flat="">
+      <path d={path(out, (x, y) => [x, y, -L.floor.thick])} fill={css(t.side)} />
+      <path d={path(out, (x, y) => [x, y, 0])} fill={css(t.top)} />
+      <path d={path(out.map((c) => c * 0.925), (x, y) => [x, y, 0])} fill="none" stroke={css(t.inlay)} strokeWidth={1.2} />
+      <path d={circle(b.x, b.y, b.r, b.rim)} fill={css(t.rim)} />
+      <path d={circle(b.x, b.y, rIn, 0.01)} fill={css(t.bottom)} />
+      {d.water.map((w, i) => <path key={i} d={circle(b.x, b.y, rIn * 0.985, 0.012 + w.level * b.rim * 0.72)} fill={css(t.water)} opacity={0.88 * w.a} data-arena-water={w.level.toFixed(3)} />)}
+      {plinths.map((p) => {
+        const o = outlineOf(p.shape), top = p.h - p.sink * (p.h + 0.02);
+        return (
+          <g key={p.id} opacity={p.alpha} data-arena-plinth={p.shapeKey}>
+            <path d={path(o, (x, y) => [p.x + x * p.r, p.y + y * p.r, 0])} fill={css(t.plinth)} />
+            {top > 0.001 && <path d={path(o, (x, y) => [p.x + x * p.r, p.y + y * p.r, top])} fill={css(t.plinthTop)} />}
+          </g>
+        );
+      })}
+      {d.flowers.map((f, i) => { const q = projectAt(v, f.x, f.y, 0.02), r = Math.max(0.6, f.size * f.k * pxPer(f.x, f.y, 0)); return <circle key={`f${i}`} cx={q.x} cy={q.y} r={r} fill={css(FLOWER_TONES[f.tone] ?? FLOWER_TONES[0]!)} opacity={f.a} />; })}
+      {figures.map((f) => {
+        const c = guardianColour(f.hue, dark), s = L.h * f.scale * (0.55 + 0.45 * f.here), k = pxPer(f.x, f.y, f.foot + 0.45 * s);
+        const at = (h: number): { readonly x: number; readonly y: number } => projectAt(v, f.x, f.y, f.foot + h * s);
+        const feet = at(0.1), body = at(0.45 - 0.03 * f.bow), head = at(0.84 - 0.1 * f.bow);
+        return (
+          <g key={f.id} opacity={f.alpha} data-arena-figure={f.id} data-arena-asking={f.asking ? '1' : undefined}>
+            <ellipse cx={feet.x - 0.11 * s * k} cy={feet.y} rx={0.13 * s * k} ry={0.1 * s * k} fill={css(c.feet)} />
+            <ellipse cx={feet.x + 0.11 * s * k} cy={feet.y} rx={0.13 * s * k} ry={0.1 * s * k} fill={css(c.feet)} />
+            <ellipse cx={body.x} cy={body.y} rx={0.22 * s * k} ry={0.24 * s * k} fill={css(c.body)} />
+            <circle cx={head.x} cy={head.y + 0.17 * f.bow * s * k * 0.3} r={0.15 * s * k} fill={css(c.head)} />
+          </g>
+        );
+      })}
+      {d.lights.map((l, i) => {
+        const q = projectAt(v, l.x, l.y, l.z), r = (l.d / 2) * pxPer(l.x, l.y, l.z), c = css(l.warm ? LIGHT_WARM : LIGHT_COOL);
+        return (
+          <g key={`l${i}`} opacity={l.a} data-arena-light={l.warm ? 'warm' : 'cool'}>
+            <circle cx={q.x} cy={q.y} r={r} fill={c} opacity={0.35} />
+            <circle cx={q.x} cy={q.y} r={r * 0.44} fill={c} stroke={css(t.ring)} strokeOpacity={0.55 * l.ring} strokeWidth={0.8} />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+

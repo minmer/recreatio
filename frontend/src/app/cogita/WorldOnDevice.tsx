@@ -2,6 +2,10 @@
  * 2026-12-20 — „KEEP ON THIS DEVICE" in the head of a world (the Nauka of a base): one button that says where the world stands, and a
  * window with what is kept, how large it is, when it was last checked — and the way to remove it. The work itself is
  * `worldOffline.ts`; it goes on when the window is closed, and the button shows how far it is.
+ *
+ * 2026-12-24 (MOTION-ORDER M6, M5) — both buttons fill while the world is kept (`ui/WorkButton.tsx`): with the real count of its pictures,
+ * sounds and films ("4 of 12") once it is known, before that the calm loop; then a tick, then their next meaning. Removing it is the same
+ * kind of button. "Films too" is the shared switch (`ui/Switch.tsx`).
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -14,11 +18,15 @@ import type { Me } from '../core/me';
 import type { OpenLibrary } from '../library/library';
 import { viewPath } from '../routes';
 import { ask } from '../ui/dialogs';
-import { Icon } from '../ui/icons';
 import { LoadPanel } from '../ui/LoadPanel';
 import { Modal } from '../ui/Modal';
+import { Switch } from '../ui/Switch';
+import { WORK_READY, WorkButton, type WorkState } from '../ui/WorkButton';
 import { sizeLabel } from './media/mediaStore';
 import { dropWorld, forgetWork, keepWorld, keptWorld, useWorldWork, WORLD_PARTS, worldSize, type KeptWorld, type WorldWork } from './worldOffline';
+
+/** Room on the buttons for a count up to this ("9999 of 9999"): a world with more files shows the loop's words with the real fill. */
+const MOST_FILES = 9999;
 
 /** The note of this world — read again when a work on it ends. */
 function useKeptWorld(who: Who, libraryId: string, work: WorldWork | null): readonly [KeptWorld | null | undefined, () => void] {
@@ -34,11 +42,20 @@ function useKeptWorld(who: Who, libraryId: string, work: WorldWork | null): read
   return [note, useCallback(() => setTick((n) => n + 1), [])];
 }
 
-/** How far all of it is, 0..1 (`null`: nothing counted yet). */
-function share(work: WorldWork): number | null {
+/** How many of the world's files (pictures, sounds, films) are here — `null`: not counted yet (knowledge and progress come first). */
+function counted(work: WorldWork): { readonly done: number; readonly total: number } | null {
   const { files, films } = work.parts;
-  const total = (files.total ?? 0) + (films.total ?? 0);
-  return total === 0 ? null : (files.done + films.done) / total;
+  const withFilms = films.status !== 'skip';
+  const total = (files.total ?? 0) + (withFilms ? films.total ?? 0 : 0);
+  return total === 0 ? null : { done: files.done + (withFilms ? films.done : 0), total };
+}
+
+/** The work as a button sees it: running with the count (when there is one), failed, or nothing. */
+function workState(work: WorldWork | null): WorkState {
+  if (work === null) return WORK_READY;
+  if (work.failed !== null) return { kind: 'failed' };
+  const n = counted(work);
+  return n === null ? { kind: 'running' } : { kind: 'running', done: n.done, total: n.total };
 }
 
 export function WorldOnDevice({ who, me, base }: { who: Who; me: Me; base: OpenLibrary }) {
@@ -47,16 +64,16 @@ export function WorldOnDevice({ who, me, base }: { who: Who; me: Me; base: OpenL
   const work = useWorldWork(base.libraryId);
   const [note, again] = useKeptWorld(who, base.libraryId, work);
   if (note === undefined) return null;
-  const busy = work !== null && work.failed === null;
-  const part = busy ? share(work) : null;
   /* A check in the background says nothing: only the first time is worth a number on the button. */
-  const loud = busy && note === null;
+  const loud = note === null && work !== null;
+  const off = t('device.world.button.off');
+  const on = t('device.world.button.on');
   return (
     <>
-      <button type="button" className="wk-btn wk-btn-line" onClick={() => setOpen(true)} data-world-device={loud ? 'busy' : note === null ? 'off' : 'on'}>
-        <Icon name={note === null ? 'download' : 'check'} />
-        {loud ? (part === null ? t('device.world.button.busy') : t('device.world.button.part', { n: Math.round(part * 100) })) : note === null ? t('device.world.button.off') : t('device.world.button.on')}
-      </button>
+      <WorkButton className="wk-btn wk-btn-line" icon={note === null ? 'download' : 'check'} label={note === null ? off : on} labels={[off, on]}
+        busyLabel={t('device.world.button.busy')} failLabel={t('device.world.button.failed')} counts={MOST_FILES}
+        state={loud ? workState(work) : WORK_READY} always onRun={() => setOpen(true)}
+        attrs={{ 'data-world-device': loud && work.failed === null ? 'busy' : note === null ? 'off' : 'on' }} />
       {open && (
         <Modal title={t('device.world.title')} onClose={() => { forgetWork(base.libraryId); setOpen(false); }}>
           <WorldOnDevicePanel who={who} me={me} base={base} note={note} work={work} again={again} />
@@ -73,7 +90,7 @@ function WorldOnDevicePanel({ who, me, base, note, work, again }: { who: Who; me
   const offline = useOffline();
   const [size, setSize] = useState<Size | null>(null);
   const [films, setFilms] = useState(note?.films ?? false);
-  const [dropping, setDropping] = useState(false);
+  const [dropping, setDropping] = useState<WorkState>(WORK_READY);
   const may = keepsKey(who);
   useEffect(() => {
     if (!may) return undefined;
@@ -93,12 +110,12 @@ function WorldOnDevicePanel({ who, me, base, note, work, again }: { who: Who; me
   const start = () => { forgetWork(base.libraryId); void keepWorld(who, me, base, { films }).catch(() => undefined); };
   const drop = async () => {
     if (!await ask({ title: t('device.world.dropTitle'), body: t('device.world.dropText'), confirm: t('device.world.drop'), danger: true })) return;
-    setDropping(true);
+    setDropping({ kind: 'running' });
     await dropWorld(who, me, base).catch(() => undefined);
-    setDropping(false);
-    again();
+    setDropping({ kind: 'done' });
   };
   const busy = work !== null && work.failed === null;
+  const removing = dropping.kind === 'running';
   return (
     <div data-world-device-panel={busy ? 'busy' : note === null ? 'off' : 'on'}>
       <p>{t('device.world.what')}</p>
@@ -131,16 +148,17 @@ function WorldOnDevicePanel({ who, me, base, note, work, again }: { who: Who; me
         </p>
       )}
       {(size?.films ?? 0) > 0 && (
-        <label className="wk-check">
-          <input type="checkbox" checked={films} disabled={busy} onChange={(e) => setFilms(e.target.checked)} data-world-device-films="" />
-          <span>{size?.filmBytes == null ? t('device.world.films', { count: size!.films }) : t('device.world.filmsSize', { count: size!.films, size: sizeLabel(size!.filmBytes, t.locale) })}</span>
-        </label>
+        <Switch on={films} onChange={setFilms} disabled={busy} attrs={{ 'data-world-device-films': '' }}
+          label={size?.filmBytes == null ? t('device.world.films', { count: size!.films }) : t('device.world.filmsSize', { count: size!.films, size: sizeLabel(size!.filmBytes, t.locale) })} />
       )}
       <div className="wk-actions">
-        <button type="button" className="wk-btn" disabled={busy || dropping || offline} onClick={start} data-world-device-keep="">
-          {busy ? t('device.world.fetching') : note === null ? t('device.world.keep') : t('device.world.check')}
-        </button>
-        {note !== null && <button type="button" className="wk-btn wk-btn-line" disabled={busy || dropping} onClick={() => void drop()} data-world-device-drop="">{t('device.world.drop')}</button>}
+        <WorkButton label={note === null ? t('device.world.keep') : t('device.world.check')} labels={[t('device.world.keep'), t('device.world.check')]}
+          busyLabel={t('device.world.fetching')} counts={MOST_FILES} state={workState(work)} onRun={start} disabled={removing || offline}
+          attrs={{ 'data-world-device-keep': '' }} />
+        {note !== null && (
+          <WorkButton className="wk-btn wk-btn-line" label={t('device.world.drop')} state={dropping} onRun={() => void drop()} disabled={busy}
+            onSettled={() => { setDropping(WORK_READY); again(); }} attrs={{ 'data-world-device-drop': '' }} />
+        )}
       </div>
       {offline && <p className="wk-note" role="status">{t('device.world.noNetwork')}</p>}
     </div>

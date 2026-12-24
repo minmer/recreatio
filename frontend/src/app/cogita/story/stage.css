@@ -1,24 +1,10 @@
 /*
- * 2026-12-13 — DIE BÜHNE EINER GESCHICHTE (`story/StoryStage.tsx`, `story/Karaoke.tsx`): die Leiste Lesen | Hören unter der Kopfzeile,
- * wer spricht, Bild und Film über dem Text, der gesprochene Satz hervorgehoben.
+ * 2026-12-13 — DIE BÜHNE EINER GESCHICHTE (`story/StoryStage.tsx`, `story/Karaoke.tsx`): die Leiste in der Kopfzeile (2026-12-24: only
+ * ❚❚/▶, −10 s, the time and the speed — and only with sound), wer spricht, Bild und Film über dem Text, der gesprochene Satz hervorgehoben.
  */
 
 .cg-stage-tools { display: grid; gap: var(--wk-space-2); min-width: 0; }
 .cg-stage-bar { display: flex; flex: none; align-items: center; gap: var(--wk-space-2); min-width: 0; }
-.cg-stage-modes { display: inline-flex; border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); overflow: hidden; }
-.cg-stage-mode {
-  border: 0;
-  background: transparent;
-  color: var(--wk-muted);
-  font: inherit;
-  font-size: var(--wk-text-sm);
-  padding: 0.35rem 0.8rem;
-  cursor: pointer;
-}
-.cg-stage-modes .cg-stage-mode + .cg-stage-mode { border-left: 1px solid var(--wk-line); }
-.cg-stage-bar > .cg-stage-mode { border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); }
-.cg-stage-mode.is-on { background: var(--wk-soft); color: var(--wk-ink); font-weight: 600; }
-.cg-stage-mode:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 1px; }
 .cg-round-btn {
   display: inline-grid;
   place-items: center;
@@ -39,8 +25,22 @@
 .cg-round-btn:disabled { opacity: 0.4; cursor: default; }
 .cg-round-btn:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 1px; }
 .cg-round-btn .ui-icon { width: 0.95rem; height: 0.95rem; }
-.cg-stage-speed { display: inline-flex; align-items: center; gap: 0.375rem; font-size: var(--wk-text-sm); }
-.cg-stage-speed select { font: inherit; }
+/* The speed: a small round choice beside ❚❚ ("1×", "1,25×" …). */
+.cg-stage-speed {
+  flex: none;
+  height: 2.1rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--wk-line);
+  border-radius: var(--wk-radius-pill);
+  background: var(--wk-surface);
+  color: var(--wk-ink);
+  font: inherit;
+  font-size: var(--wk-text-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.cg-stage-speed:hover { border-color: var(--wk-accent); }
+.cg-stage-speed:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: 1px; }
 .cg-stage-time { font-size: var(--wk-text-sm); font-variant-numeric: tabular-nums; }
 .cg-stage-note { margin: 0; }
 

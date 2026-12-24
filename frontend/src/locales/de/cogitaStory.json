@@ -1,19 +1,13 @@
 {
   "bar": {
-    "label": "Lesen und Hören",
+    "label": "Ton der Geschichte",
     "play": "Abspielen",
     "pause": "Pause",
-    "listenHere": "Anhören",
     "back10": "−10 s",
     "back10Hint": "10 Sekunden zurück",
     "speed": "Tempo",
     "speedValue": "{rate}×",
     "music": "Musik"
-  },
-  "mode": {
-    "label": "Wie du der Geschichte folgst",
-    "read": "Lesen",
-    "listen": "Hören"
   },
   "problem": {
     "blocked": "Tippen, um das Hören zu starten",

@@ -185,6 +185,11 @@ export interface PathLook {
 export const PATH_ON_TINT = 0.7;
 /** How opaque the paths that are not part of a choice lie once something is chosen. */
 export const PATH_BACK = 0.3;
+/**
+ * 2026-12-24 (the owner: "the paths are very sharp — show them only as propositions") — how opaque a path lies while nothing is chosen
+ * (both pictures): a soft offer on the ground; only a chosen tower's own paths and the shown way stand in full.
+ */
+export const PATH_SOFT = 0.55;
 /** The kerb's share of a paved path's width (each side). */
 export const KERB_SHARE = 0.2;
 /** Widths in world units (3D ribbons) and the least width on the screen (px) — readable from afar. */

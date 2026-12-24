@@ -25,6 +25,7 @@ import { missingIn, type GroupItem, type LayoutItem, type Outcome } from './form
 import { peselDigits, peselValid } from './pesel';
 import { Phones } from './Phones';
 import { PostalInput } from '../registry/PostalInput';
+import { Marker } from '../ui/useMarker';
 
 interface FlowProps {
   readonly items: readonly LayoutItem[];
@@ -231,7 +232,7 @@ function Tabs(props: FlowProps & { tabs: readonly GroupItem[] }) {
 
   return (
     <section className="wk-form-tabs">
-      <div className="wk-tabs" role="tablist">
+      <div className="wk-tabs mo-bar" role="tablist">
         {tabs.map((tab, i) => (
           <button
             key={tab.id}
@@ -245,6 +246,7 @@ function Tabs(props: FlowProps & { tabs: readonly GroupItem[] }) {
             {missingIn(tab.items, need, answers, outcome).length > 0 && <span className="wk-form-dot" aria-label={t('forms.flow.tabMissing')}> •</span>}
           </button>
         ))}
+        <Marker on={now} />
       </div>
 
       <FormFlow {...props} items={tabs[now].items} />

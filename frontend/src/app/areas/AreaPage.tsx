@@ -19,6 +19,7 @@ import { later } from '../ui/later';
 import { Loading } from '../ui/Loading';
 import { PageHeader } from '../ui/PageHeader';
 import { Segment } from '../ui/Segment';
+import { Marker } from '../ui/useMarker';
 import type { Desk } from '../workspace/desk';
 import { AreaOverview } from '../workspace/WorkspaceHome';
 import { AddRole } from './AddRole';
@@ -276,13 +277,14 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
       {area.personal === true && tab !== 'ustawienia' && <AiAccessPanel area={area} ring={ring} />}
 
       {area.personal === true ? null : (
-        <nav className="wk-tabs" aria-label={area.name}>
+        <nav className="wk-tabs mo-bar" aria-label={area.name}>
           {tabs.map((one) => (
             <a key={one.id} className={tab === one.id ? 'wk-tab wk-tab-on' : 'wk-tab'} aria-current={tab === one.id ? 'page' : undefined}
               href={one.id === 'przeglad' ? viewPath('areas', area.areaId) : viewPath('areas', area.areaId, one.id)} data-area-tab={one.id}>
               {one.label}
             </a>
           ))}
+          <Marker on={tab} />
         </nav>
       )}
 

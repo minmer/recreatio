@@ -88,6 +88,7 @@ import { FollowGate } from './follow/FollowScreen';
 import { entriesOf, learnerFactsOf, useOffline, whoseOf, WorldChunkBoundary, WorldLoading } from './worldmap/WorldLoading';
 import { NO_FACTS, worldScreenLoadId, type LoadFacts, type PhaseId } from './worldmap/worldLoad';
 import { markClassMember } from './classes/classMember';
+import { Marker } from '../ui/useMarker';
 
 const ClassesTab = lazy(() => import('./classes/ClassesTab').then((m) => ({ default: m.ClassesTab })));
 /* 2026-11-24 — der Przegląd: alle Folien und Fragen zum Durchgehen (`explore/Explore.tsx`). */
@@ -196,7 +197,7 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
     {/* 2026-11-24 (Tryb prowadzony) — wer hier als Schüler einer Klasse lernt: führt die Lehrerin, liegt ihre Ansicht darüber. */}
     {typeof classArea === 'string' && <FollowGate libraryId={lib.libraryId} who={who} />}
     <div className="cg" data-cogita-part={part}>
-      <nav className="cg-subtabs cg-parttabs" aria-label={part === 'knowledge' ? t('cogitaViews.home.knowledge') : t('cogitaViews.home.learning')}>
+      <nav className="cg-subtabs cg-parttabs mo-bar" aria-label={part === 'knowledge' ? t('cogitaViews.home.knowledge') : t('cogitaViews.home.learning')}>
         {tabs.map(([slug, label]) => <a key={slug} className={slug === tab ? 'is-on' : ''} aria-current={slug === tab ? 'page' : undefined} href={href(slug)}>{tabLabel(slug, label, t)}</a>)}
         {more.length > 0 && (
           <MenuButton
@@ -207,6 +208,7 @@ function Hub({ trail, part }: { trail: readonly string[]; part: CogitaPart }) {
           />
         )}
         {!(ofWork && part === 'knowledge') && <a className="cg-other-part" href={other.href}><Icon name={other.icon} />{other.label}</a>}
+        <Marker on={tab} kind="subtabs" />
       </nav>
       {ofWork && <p className="wk-note" data-work-base="">{part === 'knowledge' ? t('workCogita.banner.knowledge') : t('workCogita.banner.learn')}</p>}
       {/* -- Wiedza -- */}

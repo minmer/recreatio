@@ -1,0 +1,16 @@
+{
+  "work": {
+    "running": "Läuft…",
+    "count": "{done} von {total}",
+    "done": "Fertig",
+    "failed": "Fehler – noch einmal"
+  },
+  "shape": {
+    "lines": "Wird geladen…",
+    "question": "Die Frage wird geladen…",
+    "story": "Die Seite wird geladen…",
+    "list": "Die Liste wird geladen…",
+    "card": "Das Bild wird geladen…",
+    "lab": "Das Labor wird geladen…"
+  }
+}

@@ -4,7 +4,8 @@
       "off": "Zachowaj na tym urządzeniu",
       "on": "Na tym urządzeniu",
       "busy": "Zapisywanie…",
-      "part": "Zapisywanie… {n}%"
+      "part": "Zapisywanie… {n}%",
+      "failed": "Nie zapisano"
     },
     "title": "Ten świat na tym urządzeniu",
     "what": "Wszystko, czego potrzebuje ten świat, zostaje zapisane na tym urządzeniu: wiedza i pytania, obrazy i dźwięki oraz Twój postęp. Świat otwiera się wtedy od razu, a Ty możesz uczyć się bez internetu. Gdy jest połączenie, pobierane są tylko nowości i wysyłane Twoje odpowiedzi.",

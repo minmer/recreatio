@@ -45,6 +45,7 @@ import { AwayLearn } from './AwayLearn';
 import { StoreWorldLoading } from './worldmap/WorldLoading';
 import './cogita.css';
 import { Loading } from '../ui/Loading';
+import { Swap, useRememberedRows } from '../ui/swap';
 import { Icon } from '../ui/icons';
 import { MenuButton } from '../ui/Menu';
 import { PageHeader } from '../ui/PageHeader';
@@ -179,12 +180,15 @@ function KnowledgeOverview({ me, bases, areas, onCreated }: { me: Me; bases: rea
   const [adding, setAdding] = useState(false);
   const t = useT();
   const areaName = areaNameOf(areas, t);
+  /* 2026-12-24 (MOTION-ORDER M7) — while the bases come: as many pale rows as the list had last time, then the rows fade in over them. */
+  const baseRows = useRememberedRows('knowledge.bases', bases === null ? null : bases.length);
   return (
     <div className="cg cg-overview wk-narrow">
       <PageHeader title={t('cogitaLearnRun.learnView.knowledge')} actions={<button type="button" className="wk-btn" onClick={() => setAdding(true)}><Icon name="plus" />{t('cogitaLearnRun.learnView.newBase')}</button>} />
       <section className="wk-box" aria-labelledby="knowledge-bases">
         <div className="wk-box-head"><h2 className="wk-box-title" id="knowledge-bases">{t('cogitaLearnRun.learnView.bases')}</h2></div>
-        {bases === null ? <div className="wk-box-body"><Loading /></div>
+        <Swap ready={bases !== null} placeholder={<Loading shape="list" rows={baseRows} />} attrs={{ 'data-list-swap': 'knowledge.bases' }}>
+        {bases === null ? null
           : bases.length === 0 ? (
             <div className="wk-box-body">
               <p className="wk-box-empty">{t('cogitaLearnRun.learnView.basesEmpty')}</p>
@@ -201,6 +205,7 @@ function KnowledgeOverview({ me, bases, areas, onCreated }: { me: Me; bases: rea
               <span className="wk-line-end"><Icon name="next" /></span>
             </a>
           ))}
+        </Swap>
       </section>
       {adding && (
         <Modal title={t('cogitaLearnRun.learnView.newBase')} onClose={() => setAdding(false)}>
@@ -258,6 +263,9 @@ function Overview({ me, who, bases, areas }: { me: Me; who: Who; bases: readonly
   const waiting = (due ?? []).filter((d) => d.dueAt !== null && new Date(d.dueAt).getTime() <= now && d.dueCount > 0);
   const later = (due ?? []).filter((d) => d.dueAt !== null && new Date(d.dueAt).getTime() > now);
   const areaName = areaNameOf(areas, t);
+  /* 2026-12-24 (MOTION-ORDER M7) — while a list comes: as many pale rows as it had last time, then the rows fade in over them. */
+  const nowRows = useRememberedRows('learn.now', due === null ? null : waiting.length);
+  const baseRows = useRememberedRows('learn.bases', bases === null ? null : courses.length);
   return (
     <div className="cg cg-overview wk-narrow">
       <PageHeader
@@ -274,7 +282,8 @@ function Overview({ me, who, bases, areas }: { me: Me; who: Who; bases: readonly
       {/* 2026-10-17 — wie Teraz: Kästen mit Zeilen, eine Handlung im Kopf; die Erklärung der Baza wiedzy steht im leeren Zustand. */}
       <section className="wk-box" aria-labelledby="learn-now">
         <div className="wk-box-head"><h2 className="wk-box-title" id="learn-now">{t('cogitaLearnRun.learnView.now')}</h2></div>
-        {due === null ? <div className="wk-box-body"><Loading lines={1} /></div>
+        <Swap ready={due !== null} placeholder={<Loading shape="list" rows={nowRows} />} attrs={{ 'data-list-swap': 'learn.now' }}>
+        {due === null ? null
           : waiting.length === 0 ? <p className="wk-box-empty">{t('cogitaLearnRun.learnView.nothingDue')}{later.length > 0 ? t('cogitaLearnRun.learnView.later', { list: later.map((d) => `${names.get(d.libraryId) ?? t('cogitaLearnRun.learnView.base')} ${new Date(d.dueAt!).toLocaleString(t.locale, { dateStyle: 'short', timeStyle: 'short' })}`).slice(0, 3).join(' · ') }) : ''}</p>
           : waiting.map((d) => (
             <a key={`${d.libraryId}:${d.holderRoleId}`} className="wk-line" href={viewPath('learn', d.libraryId, 'nauka')}>
@@ -286,6 +295,7 @@ function Overview({ me, who, bases, areas }: { me: Me; who: Who; bases: readonly
               <span className="wk-line-end"><Icon name="next" /></span>
             </a>
           ))}
+        </Swap>
       </section>
 
       {sessions.length > 0 && (
@@ -306,7 +316,8 @@ function Overview({ me, who, bases, areas }: { me: Me; who: Who; bases: readonly
 
       <section className="wk-box" aria-labelledby="learn-bases">
         <div className="wk-box-head"><h2 className="wk-box-title" id="learn-bases">{t('cogitaLearnRun.learnView.bases')}</h2></div>
-        {bases === null ? <div className="wk-box-body"><Loading /></div>
+        <Swap ready={bases !== null} placeholder={<Loading shape="list" rows={baseRows} />} attrs={{ 'data-list-swap': 'learn.bases' }}>
+        {bases === null ? null
           : bases.length === 0 ? (
             <div className="wk-box-body">
               <p className="wk-box-empty">{t('cogitaLearnRun.learnView.learnEmpty')}</p>
@@ -323,6 +334,7 @@ function Overview({ me, who, bases, areas }: { me: Me; who: Who; bases: readonly
               <span className="wk-line-end"><Icon name="next" /></span>
             </a>
           ))}
+        </Swap>
         {works.size > 0 && (
           <div className="wk-box-body">
             <p className="wk-box-empty">{t('workCogita.nauka.hint', { count: works.size })}</p>

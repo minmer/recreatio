@@ -160,6 +160,8 @@ export function QuestionScreen(p: QuestionScreenProps) {
   /* Back from the map after an answer that was not right: "Weiter" takes the focus (it could not while it was unseen). */
   const root = useRef<HTMLElement | null>(null);
   const wasAway = useRef(p.away === true);
+  /* 2026-12-24 (MOTION-ORDER M9) — the next question rises in (.mo-next, 6 px, 180 ms); the first one stands at once (first showing). */
+  const firstAsk = useRef(p.ask);
   useEffect(() => {
     if (wasAway.current && p.away !== true) root.current?.querySelector<HTMLButtonElement>('[data-card-next]')?.focus({ preventScroll: true });
     wasAway.current = p.away === true;
@@ -174,10 +176,12 @@ export function QuestionScreen(p: QuestionScreenProps) {
       {p.status !== undefined && <p className="cg-sr" role="status" data-ch-status="">{p.status}</p>}
       <div className="cg-ch-card">
         {p.card === null ? (p.noCard ?? null) : (
-          <CardFace key={p.ask} card={p.card} {...(p.lib === undefined ? {} : { lib: p.lib })} {...(p.lang === undefined ? {} : { lang: p.lang })}
+          <div key={p.ask} className={p.ask === firstAsk.current ? 'cg-ch-ask' : 'cg-ch-ask mo-next'} data-ch-ask={p.ask}>
+          <CardFace card={p.card} {...(p.lib === undefined ? {} : { lib: p.lib })} {...(p.lang === undefined ? {} : { lang: p.lang })}
             {...(p.stats == null ? {} : { stats: p.stats })} onAnswered={p.onAnswered}
             {...(p.onNext === undefined ? {} : { onNext: p.onNext })} {...(p.nextLabel === undefined ? {} : { nextLabel: p.nextLabel })}
             foot={p.line == null || p.line === '' ? undefined : <p className="cg-ch-line" data-ch-line="">{p.line}</p>} />
+          </div>
         )}
       </div>
     </section>

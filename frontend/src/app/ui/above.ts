@@ -94,3 +94,39 @@ export function placeAbove(el: HTMLElement | null, at: AboveAt | null, gap = ABO
   el.dataset.aboveX = String(Math.round(at.x));
   el.dataset.aboveY = String(Math.round(at.y));
 }
+
+/*
+ * 2026-12-24 (MOTION-ORDER M2) — the box closes to nothing: a still copy of it (the same place, the same words) fades out and shrinks to
+ * 0.97 in 140 ms (`.mo-above.is-leaving`, ui/moves.css) while the real one is already gone. The copy has no ids, no data attributes and
+ * takes no pointer: nothing can find or press it. From one thing to the next there is no copy (the old box is gone at once), and a new
+ * box drops every copy still fading (`dropLeaving`): never two boxes. With "Animacje: wyłączone" there is no copy at all.
+ */
+const leaving = new Set<HTMLElement>();
+
+/** Removes every fading copy at once (a new box opens). */
+export function dropLeaving(): void {
+  for (const c of leaving) c.remove();
+  leaving.clear();
+}
+
+/** Leaves a fading copy of `el` (the outer, placed element) where it stood; `el` itself is removed by its owner. */
+export function leaveAbove(el: HTMLElement | null, parent: HTMLElement | null): void {
+  if (el === null || parent === null || el.style.visibility !== 'visible') return;
+  if (typeof document === 'undefined' || document.documentElement.dataset.motion === 'off') return;
+  dropLeaving();
+  const c = el.cloneNode(true) as HTMLElement;
+  for (const n of [c, ...c.querySelectorAll<HTMLElement>('*')]) {
+    for (const a of [...n.attributes]) if (a.name.startsWith('data-') || a.name === 'id' || a.name === 'role' || a.name.startsWith('aria-')) n.removeAttribute(a.name);
+  }
+  c.setAttribute('aria-hidden', 'true');
+  c.setAttribute('inert', '');
+  c.style.pointerEvents = 'none';
+  const inner = c.querySelector<HTMLElement>('.mo-above');
+  if (inner === null) return;
+  inner.classList.add('is-leaving');
+  const gone = () => { c.remove(); leaving.delete(c); };
+  inner.addEventListener('animationend', gone, { once: true });
+  window.setTimeout(gone, 400);
+  leaving.add(c);
+  parent.appendChild(c);
+}

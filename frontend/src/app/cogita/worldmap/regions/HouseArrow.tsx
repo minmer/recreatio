@@ -37,7 +37,7 @@ export function HouseArrow({ t, locate }: { t: T; locate: () => { readonly x: nu
   return (
     <div ref={setHost} className={`rg-house-arrow${at === null ? ' is-away' : ''}`} role="note" data-rg-house-arrow={at === null ? 'away' : 'on'}>
       <span className="rg-house-arrow-text">{t('cogitaWorld.tour.arrow')}</span>
-      <span className="rg-house-arrow-tip" aria-hidden="true">▼</span>
+      <span className="rg-house-arrow-tip" aria-hidden="true">▼<span className="rg-house-glow mo-glow" /></span>
     </div>
   );
 }

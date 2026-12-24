@@ -20,7 +20,7 @@ import { Group, NoToneMapping, PerspectiveCamera, Scene, SRGBColorSpace, Color, 
 import type { CamMatrices } from '../m3Camera';
 import { FOV } from '../m3Camera';
 import type { Detail } from '../m3Lod';
-import { HUB_GEM, TOWER_CAP, buildingSize, groundAt, labSize, type M3Model } from '../m3Model';
+import { TOWER_CAP, buildingSize, groundAt, labSize, type M3Model } from '../m3Model';
 import { WALKER_H, walkerAt, walkerColour, walkerHeight, walkersShown } from '../m3Walkers';
 import { fieldRaster, regionRaster, type RegionRaster } from '../m3Terrain';
 import { ease, WALK_MS, type M3Anim } from '../m3Anim';
@@ -38,6 +38,7 @@ import type { GuardianFrame } from '../m3GuardianFrame';
 import { createBuildings } from './models/building';
 import { createWall } from './models/wall';
 import { createHubs, hubLook, type HubDraw, type SatDraw } from './models/hub';
+import { basins3D } from '../../regions/basinClock';
 import { Glide, glideK, splitRibbons } from '../m3Glide';
 import { createStation, type OrbDraw, type PulseDraw } from './models/station';
 
@@ -184,7 +185,9 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
     const amp = anim.ampAt(now);
     U.uAmp.value = amp;
     U.uAmpM.value = massifAmp(amp, model.terrain.ampRef);
-    U.uTime.value = (now % 600000) / 1000;
+    /* 2026-12-24 (MOTION-ORDER §1.6, §4 "the world rests") — no loops: trees do not sway, the sea does not ripple, nothing pulses; the
+       clock of the shaders stands (only walking people and the W1–W9 movements bring frames, and they move by their own time). */
+    U.uTime.value = 0;
     U.uDpr.value = vp.dpr;
     U.uSway.value = f.motion === 'full' ? 1 : 0;
     const modelChanged = model !== lastModel;
@@ -272,7 +275,8 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       if (ha > 0.01) blobList.push({ x: t.x, y: t.y, foot, r: t.r * (1.5 + 0.5 * ha), colour: pal.lit, a: 0.95 * ha, halo: true });
       if (ga > 0.01) blobList.push({ x: t.x, y: t.y, foot, r: t.r * 2, colour: pal.star, a: 0.85 * ga, halo: true });
       /* 2026-12-24 (the mood: light small and warm, nothing flashes): the halo of what changed breathes slowly and softly (was |sin| at ~2 Hz). */
-      if (f.highlight?.has(t.id) === true) blobList.push({ x: t.x, y: t.y, foot, r: t.r * 2.2, colour: pal.lit, a: f.motion === 'full' ? 0.6 + 0.15 * Math.sin(now / 700) : 0.7, halo: true });
+      /* MOTION-ORDER §1.6 — steady (a breathing halo was a loop). */
+      if (f.highlight?.has(t.id) === true) blobList.push({ x: t.x, y: t.y, foot, r: t.r * 2.2, colour: pal.lit, a: 0.7, halo: true });
     }
     /* Round 3 part B: the station draws its own towers (glass prisms, state by light). */
     const station = stationLook;
@@ -305,7 +309,8 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
       const w = hubLook(h, gems.get(h.key) ?? inp.roles.choice), v = glide.to(`h:${h.key}`, [w.quiet, w.sel, w.up, w.size, w.rise, ...w.gem], now, gliding);
       return { h, foot: groundAt(model, h.x, h.y, amp), look: { quiet: v[0]!, sel: v[1]!, up: v[2]!, size: v[3]!, rise: v[4]!, gem: [v[5]!, v[6]!, v[7]!] } };
     });
-    hubKit.update(looks, sats, (x, y) => groundAt(model, x, y, amp), pal, inp.roles, station, f.motion === 'full' ? (now / 1000) * HUB_GEM.spin : 0);
+    /* MOTION-ORDER §1.6 — the gems stand still (a turning gem was a loop). */
+    hubKit.update(looks, sats, (x, y) => groundAt(model, x, y, amp), pal, inp.roles, station, 0, (k, s) => basins3D.water(k, s, now, f.motion));
 
     /* Helpers walking to the chosen tower. */
     /* Round 3 part B: the station's learner and helpers (no figures there). */
@@ -337,7 +342,8 @@ export function createMap3DRenderer(canvas: HTMLCanvasElement, tier: M3Tier, onL
         orbit = { x: g.x, y: g.y, foot: gf, r: R };
         list.forEach((w, i) => { const a = turn + (i * 2 * Math.PI) / n; orbs.push({ x: g.x + Math.cos(a) * R, y: g.y + Math.sin(a) * R, foot: gf, state: w.fig.state, here: Math.min(1, Math.max(0.2, ease((now - w.born) / WALK_MS))) }); });
       }
-      stationKit.update({ chosen, pulses, orbit, orbs, R: inp.roles, t: now / 1000, moving });
+      /* MOTION-ORDER §1.6 — the station's pulses and orbs stand (no loop). */
+      stationKit.update({ chosen, pulses, orbit, orbs, R: inp.roles, t: 0, moving });
     } else stationKit.update({ chosen: null, pulses: [], orbit: null, orbs: [], R: inp.roles, t: 0, moving: false });
     const men = station ? [] : anim.figuresAt(now);
     wallKit.update(men.flatMap((w) => w.walls), (x, y) => groundAt(model, x, y, amp), pal);

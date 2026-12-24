@@ -1,0 +1,24 @@
+/*
+ * 2026-12-24 — the guardians' arena (Arena.tsx): one calm band, the 3D picture (or its flat SVG) filling it. Nothing here moves:
+ * every movement is the renderer's (MOTION-ORDER §4, the times in arenaModel.ts); the band itself never changes its size.
+ */
+
+.cg-arena {
+  position: relative; display: block; width: 100%; min-width: 0; height: var(--cg-arena-h, 13rem); box-sizing: border-box; overflow: hidden;
+  border-radius: var(--wk-radius-lg); isolation: isolate; cursor: default; user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  /* A soft daylight sky over the place (the map's calm colours). */
+  background: linear-gradient(to bottom, #e7ecef 0%, #e1e6e6 55%, #d9ddd6 100%);
+}
+.cg-arena.is-dark { background: linear-gradient(to bottom, #161c2a 0%, #121723 60%, #0f131c 100%); }
+@media (min-width: 40rem) {
+  .cg-arena { height: var(--cg-arena-h, 16.25rem); }
+}
+.cg-arena-gl, .cg-arena-flat { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cg-arena-gl { pointer-events: none; }
+.cg-arena-canvas { display: block; width: 100%; height: 100%; }
+/* For screen readers only: who stands there, who asks, how much is still missing. */
+.cg-arena-sr {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%);
+  white-space: nowrap; border: 0; list-style: none;
+}

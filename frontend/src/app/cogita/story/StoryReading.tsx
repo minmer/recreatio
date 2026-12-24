@@ -3,13 +3,16 @@
  * <code>
  *   Grösse   je Gerät (localStorage `cg-story-text`), Stufen `TEXT_SIZES`; sie wirkt als `--story-scale` auf alles im Schritt (die
  *            Schriften des Themas mal Faktor) und auf die Breite der Karte — grösserer Text nimmt mehr Platz, nicht mehr Zeilen
- *   „Aa"     die Tafel dazu in der Kopfzeile; darin auch, was selten gebraucht wird (Geschwindigkeit, Musik: `extras`)
+ *   „Aa"     die Tafel dazu in der Kopfzeile; darin auch, was selten gebraucht wird (die Musik: `extras`; the speed stands in the bar since 2026-12-24)
  *   Kreis    „Wstecz" / „Dalej" stehen in einer eigenen Spalte neben dem Text (nie darüber); der Kreis wird erst unter der Maus zum
- *            Knopf mit dem Wort und den Sekunden, bis es beim Hören von selbst weitergeht
+ *            Knopf mit dem Wort und den Sekunden, bis es beim Hören von selbst weitergeht (2026-12-24: the round itself shows only ›,
+ *            never a number — the owner read it as "still loading")
+ *   Oben     2026-12-24 (owner: "the top bar should be really at the top without a gap") — the header stands flush with the top of
+ *            its scrolling place (`useFlushTop`)
  * </code>
  */
 
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import { useT } from '../../core/i18n';
 
@@ -42,6 +45,56 @@ export function useTextSize(stage: RefObject<HTMLElement | null>): TextSize {
   return { size, change };
 }
 
+/** The zoom an element is drawn at (CSS `zoom` of it and above). */
+const zoomOf = (el: Element): number => {
+  const z = (el as Element & { currentCSSZoom?: number }).currentCSSZoom;
+  if (typeof z === 'number' && Number.isFinite(z) && z > 0) return z;
+  const h = el instanceof HTMLElement ? el.offsetHeight : 0;
+  const r = el.getBoundingClientRect().height;
+  return h > 0 && r > 0 ? r / h : 1;
+};
+
+/** The nearest box that scrolls (a sticky header sticks to it) — `null`: the page itself. */
+const scrollerOf = (el: HTMLElement): HTMLElement | null => {
+  for (let p = el.parentElement; p !== null && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY;
+    if (o === 'auto' || o === 'scroll' || o === 'hidden' || o === 'overlay') return p;
+  }
+  return null;
+};
+
+/**
+  2026-12-24 (owner: "the top bar should be really at the top without a gap that is now visible") — a sticky header sticks INSIDE the
+  top padding of its scrolling place (and in the world's run place that padding is drawn at the run's zoom), so a strip of text showed
+  above it while scrolling. This sets `--story-head-top` to minus that padding, in the header's own pixels (story.css uses it as
+  `top`), and measures again when the place changes size or zoom. On the page itself (no scrolling box) nothing is needed.
+*/
+export function useFlushTop(): (el: HTMLElement | null) => void {
+  const [head, setHead] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (head === null) return undefined;
+    const box = scrollerOf(head);
+    if (box === null) { head.style.removeProperty('--story-head-top'); return undefined; }
+    let raf = 0;
+    const measure = () => {
+      raf = 0;
+      const pad = parseFloat(getComputedStyle(box).paddingTop) || 0;
+      const top = pad <= 0 ? 0 : -(pad * zoomOf(box)) / zoomOf(head);
+      const next = `${Math.round(top * 100) / 100}px`;
+      if (head.style.getPropertyValue('--story-head-top') !== next) head.style.setProperty('--story-head-top', next);
+    };
+    const soon = () => { if (raf === 0) raf = requestAnimationFrame(measure); };
+    measure();
+    const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(soon);
+    sizes?.observe(box);
+    /* The run place gets its zoom (`--run-zoom`) and its classes from outside. */
+    const style = typeof MutationObserver === 'undefined' ? null : new MutationObserver(soon);
+    style?.observe(box, { attributes: true, attributeFilter: ['style', 'class'] });
+    return () => { if (raf !== 0) cancelAnimationFrame(raf); sizes?.disconnect(); style?.disconnect(); };
+  }, [head]);
+  return useCallback((el: HTMLElement | null) => setHead(el), []);
+}
+
 /** „Aa": die Schriftgrösse und was selten gebraucht wird. */
 export function ReadingMenu({ text, extras }: { readonly text: TextSize; readonly extras: ReactNode }) {
   const t = useT();
@@ -53,9 +106,9 @@ export function ReadingMenu({ text, extras }: { readonly text: TextSize; readonl
       <div className="cg-story-menu-body">
         <div className="cg-story-size" role="group" aria-label={t('cogitaStory.text.label')}>
           <span>{t('cogitaStory.text.label')}</span>
-          <button type="button" className="cg-round-btn" disabled={text.size === TEXT_SIZES[0]} onClick={() => text.change(-1)} aria-label={t('cogitaStory.text.smaller')} title={t('cogitaStory.text.smaller')} data-text-smaller="">−</button>
+          <button type="button" className="cg-round-btn mo-press" disabled={text.size === TEXT_SIZES[0]} onClick={() => text.change(-1)} aria-label={t('cogitaStory.text.smaller')} title={t('cogitaStory.text.smaller')} data-text-smaller="">−</button>
           <output data-text-size={text.size}>{t('cogitaStory.text.value', { percent: Math.round(text.size * 100) })}</output>
-          <button type="button" className="cg-round-btn" disabled={text.size === TEXT_SIZES[TEXT_SIZES.length - 1]} onClick={() => text.change(1)} aria-label={t('cogitaStory.text.larger')} title={t('cogitaStory.text.larger')} data-text-larger="">+</button>
+          <button type="button" className="cg-round-btn mo-press" disabled={text.size === TEXT_SIZES[TEXT_SIZES.length - 1]} onClick={() => text.change(1)} aria-label={t('cogitaStory.text.larger')} title={t('cogitaStory.text.larger')} data-text-larger="">+</button>
         </div>
         {extras}
       </div>
@@ -82,8 +135,8 @@ export function StepControls({ back, forward, countdown }: {
         <span className="cg-flow-round is-forward">
           <button type="button" className="wk-btn cg-flow-forward" onClick={forward} autoFocus data-flow-go="">
             <span className="cg-flow-word">{t('cogitaLearn.words.goOn')}{countdown?.((seconds) => <span className="cg-flow-left" data-flow-left={seconds}>{t('cogitaStory.step.inSeconds', { seconds })}</span>)}</span>
-            {/* 2026-12-23 — while it counts, the round shows the bare number; the arrow comes back on hover, after "in 5 s". */}
-            <b aria-hidden><span className="cg-flow-arrow">›</span>{countdown?.((seconds) => <span className="cg-flow-count" data-flow-count={seconds}>{seconds}</span>)}</b>
+            {/* 2026-12-24 (owner: the number in the round looked like loading) — the round shows only ›; the seconds stand in the word. */}
+            <b aria-hidden><span className="cg-flow-arrow">›</span></b>
           </button>
         </span>
       )}

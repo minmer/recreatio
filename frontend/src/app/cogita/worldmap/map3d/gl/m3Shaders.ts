@@ -560,7 +560,8 @@ void main() {
   float edge = fwidth(vSide);
   /* 2026-12-24 (guardians order §6, the mood): paths belong to the ground — a soft edge (the outer ~quarter of each side feathers
      close up; a thin path far away keeps its one-pixel edge, so it stays clearly visible). */
-  float a = 1.0 - smoothstep(1.0 - max(edge * 1.5, 0.26), 1.0, abs(vSide));
+  /* 2026-12-24 (the owner: "not sharp — propositions"): the outer half of each side feathers (far away its middle stays full). */
+  float a = 1.0 - smoothstep(1.0 - clamp(edge * 2.0, 0.5, 0.9), 1.0, abs(vSide));
   if (vStyle.x > 0.5 && vStyle.x < 1.5) {
     float period = max(w * 3.2, 7.0);
     float f = fract(vAlong / period);

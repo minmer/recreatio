@@ -96,7 +96,8 @@ import { InFullFrame } from '../ui/stage/inStage';
 import { episodeBindingsOf, episodesOfFlow, type StoryPlay } from './story/storyCore';
 import { useStepsAhead } from './ahead';
 import { StoryRestart, resetStoryPosition } from './story/StoryRestart';
-import { ReadingMenu, StepControls, useTextSize } from './story/StoryReading';
+import { ReadingMenu, StepControls, useFlushTop, useTextSize } from './story/StoryReading';
+import { Icon } from '../ui/icons';
 import { useStoryStage } from './story/StoryStage';
 import { StepMediaSheet } from './story/StoryMediaEditor';
 import { setStepMedia, SLIDE_STEP_TYPES } from './story/storyMediaEdit';
@@ -1933,21 +1934,26 @@ function EndToClose({ onClose }: { onClose: () => void }) {
 
 /**
  * 2026-11-05 (Prompt 18) — DIE KOPFZEILE DES SPIELERS: „‹ Mapa" (woher er kam), die Brotkrumen (lange Namen gekürzt, ganz im
- * Hinweis), „⋯" mit „Od początku" und „Zapomnij postęp" (fragt nach); darunter der Fortschritt „4 z 14".
+ * Hinweis), „⋯" mit „Zapomnij postęp" (fragt nach); darunter der Fortschritt „4 z 14".
+ * 2026-12-24 (owner: "start from the beginning should be at the top and not at the bottom") — „Od początku" is its own round button in
+ * the header (↺, before „⋯"); the header stands flush with the top of its scrolling place (`useFlushTop`).
  */
 function StoryHead({ W, back, crumbs, menu, tools, progress }: {
   W: ReturnType<typeof words>;
   back: { readonly label: string; readonly run: () => void; readonly detour?: string } | null;
   crumbs: readonly StoryCrumb[];
   menu: { readonly fromStart: () => void; readonly forget?: () => void; readonly slide?: { readonly label: string; readonly run: () => void }; readonly media?: { readonly label: string; readonly run: () => void }; readonly map?: () => void };
-  /** 2026-12-21 — in derselben Zeile: Lesen | Hören, Spielen und „Aa". */
+  /** 2026-12-21 — in derselben Zeile: ❚❚/▶, −10 s, die Geschwindigkeit (nur mit Ton) und „Aa". */
   tools?: ReactNode;
   progress?: { readonly label: string; readonly share: number; readonly review: boolean };
 }) {
   const box = useRef<HTMLDetailsElement | null>(null);
   const close = () => { if (box.current !== null) box.current.open = false; };
+  const flush = useFlushTop();
+  /* Only what is left in „⋯" (the map, the questions or the media of a slide, forgetting) — without it no „⋯" at all. */
+  const more = menu.map !== undefined || menu.slide !== undefined || menu.media !== undefined || menu.forget !== undefined;
   return (
-    <header className="cg-story-head" data-crumbs={crumbs.length}>
+    <header ref={flush} className="cg-story-head" data-crumbs={crumbs.length}>
       <div className="cg-story-headline">
         {back !== null && (
           <button type="button" className="wk-btn wk-btn-line cg-story-back" onClick={back.run} title={back.label}
@@ -1963,16 +1969,18 @@ function StoryHead({ W, back, crumbs, menu, tools, progress }: {
           </ol>
         </nav>
         {tools}
-        <details ref={box} className="cg-story-menu" data-flow-menu="">
+        <button type="button" className="cg-round-btn mo-press cg-story-restart" onClick={() => { close(); menu.fromStart(); }} aria-label={W.fromStart} title={W.fromStart} data-flow-restart="">
+          <Icon name="history" />
+        </button>
+        {more && <details ref={box} className="cg-story-menu" data-flow-menu="">
           <summary aria-label={W.moreTools} title={W.moreTools}>⋯</summary>
           <div className="cg-story-menu-body">
             {menu.map !== undefined && <button type="button" className="wk-link-btn" onClick={() => { close(); menu.map!(); }} data-flow-story-map="">{W.storyMap}</button>}
             {menu.slide !== undefined && <button type="button" className="wk-link-btn" onClick={() => { close(); menu.slide!.run(); }} data-flow-slide-questions="">{menu.slide.label}</button>}
             {menu.media !== undefined && <button type="button" className="wk-link-btn" onClick={() => { close(); menu.media!.run(); }} data-flow-step-media="">{menu.media.label}</button>}
-            <button type="button" className="wk-link-btn" onClick={() => { close(); menu.fromStart(); }} data-flow-restart="">{W.fromStart}</button>
             {menu.forget !== undefined && <button type="button" className="wk-link-btn is-danger" onClick={() => { close(); menu.forget!(); }} data-flow-forget="">{W.forgetStory}</button>}
           </div>
-        </details>
+        </details>}
       </div>
       {progress !== undefined && (
         <div className={`cg-story-progress${progress.review ? ' is-review' : ''}`} data-flow-progress={progress.label}>

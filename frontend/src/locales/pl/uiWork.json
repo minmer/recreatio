@@ -1,0 +1,16 @@
+{
+  "work": {
+    "running": "Trwa…",
+    "count": "{done} z {total}",
+    "done": "Gotowe",
+    "failed": "Nie wyszło – ponów"
+  },
+  "shape": {
+    "lines": "Wczytywanie…",
+    "question": "Wczytywanie pytania…",
+    "story": "Wczytywanie strony…",
+    "list": "Wczytywanie listy…",
+    "card": "Wczytywanie obrazu…",
+    "lab": "Wczytywanie laboratorium…"
+  }
+}

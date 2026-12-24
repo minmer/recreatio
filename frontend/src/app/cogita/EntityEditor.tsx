@@ -31,6 +31,7 @@ import { loadedStores } from '../library/libraryStore';
 import { referenceIndex } from '../library/refIndex';
 import { hitHref, hitTitle, isBooksStore, whereText } from '../library/refLabels';
 import { Loading } from '../ui/Loading';
+import { WORK_READY, WorkButton, type WorkState } from '../ui/WorkButton';
 import { BlocksEditor } from '../library/BlocksEditor';
 import { blockData, blocksIn, isQuestion, THESIS_LIMIT, thesisOf, thesisProblem } from '../library/blocks';
 import { StatementMarks } from '../library/markupView';
@@ -62,6 +63,8 @@ export function EntityEditor({ entityId, newKinds, onDone, onOpen }: {
   const [dirty, setDirty] = useState(false);
   const { busy, failed, run } = useBusy();
   const [said, setSaid] = useState<string | null>(null);
+  const [saving, setSaving] = useState<WorkState>(WORK_READY);
+  const savings = useRef(0);
 
   useEffect(() => {
     if (dirty) return;
@@ -92,10 +95,21 @@ export function EntityEditor({ entityId, newKinds, onDone, onOpen }: {
     setDirty(true);
   };
 
-  const save = () => run(async () => {
+  /* 2026-12-24 (MOTION-ORDER M6) — the save button fills while saving (`WorkButton`): a tick, then „Zapisz" again (until the next change). */
+  const save = async () => {
+    if (saving.kind === 'running') return;
+    savings.current += 1;
+    const n = savings.current;
+    setSaving({ kind: 'running', run: n });
+    let ok = false;
+    await saveNow(() => { ok = true; });
+    setSaving(ok ? { kind: 'done', run: n } : { kind: 'failed', run: n });
+  };
+  const saveNow = (onSaved: () => void) => run(async () => {
     const saved = await lib.saveEntity({ ...(entityId === null ? {} : { id: entityId }), kinds, data: asks ? tidyQuestion(data) : data });
     setDirty(false);
     setSaid(t('cogitaEdit.entity.saved'));
+    onSaved();
     if (entityId === null) onDone(saved.id);
   });
 
@@ -145,7 +159,9 @@ export function EntityEditor({ entityId, newKinds, onDone, onOpen }: {
         {said !== null && !dirty && <p className="wk-hint">{said}</p>}
         {writes && (
           <div className="wk-actions">
-            <button type="submit" className="wk-btn" disabled={busy || !dirty}>{busy ? t('common.saving') : t('common.save')}</button>
+            <WorkButton type="submit" label={t('common.save')} busyLabel={t('common.saving')} doneLabel={t('common.saved')} state={saving}
+              disabled={(busy && saving.kind !== 'running') || !dirty} attrs={{ 'data-entity-save': '' }} />
+            {/* the reason of a failed save stays below („wk-error"); the button says it failed and saves again on a tap */}
             {entityId !== null && <button type="button" className="wk-link-btn" disabled={busy} onClick={async () => {
               /* 2026-11-05 (Prompt 24) — was andere Welten hierher verlinkt, wird dort zerwany: vorher nennen. */
               const incoming = me === null ? '' : incomingText(await incomingLinksFor(me, lib, new Set([entityId])).catch(() => []));

@@ -4,7 +4,8 @@
       "off": "Auf diesem Gerät behalten",
       "on": "Auf diesem Gerät",
       "busy": "Wird gespeichert…",
-      "part": "Wird gespeichert… {n} %"
+      "part": "Wird gespeichert… {n} %",
+      "failed": "Nicht gespeichert"
     },
     "title": "Diese Welt auf diesem Gerät",
     "what": "Alles, was diese Welt braucht, wird auf diesem Gerät gespeichert: Wissen und Fragen, Bilder und Töne und dein Fortschritt. Dann öffnet sie sich sofort, und du kannst ohne Internet lernen. Mit Verbindung wird nur Neues geholt, und deine Antworten werden gesendet.",

@@ -59,6 +59,7 @@ import { WorkspaceError, type Who } from '../core/session';
 import { Loading } from '../ui/Loading';
 import { later } from '../ui/later';
 import { t as tApp, useT } from '../core/i18n';
+import { Marker } from '../ui/useMarker';
 
 /* 2026-10-24 — der Czytnik eines Textes kommt erst, wenn einer gelesen wird. */
 const LiturgyHome = later(() => import('./liturgy/LiturgyHome').then((m) => m.LiturgyHome));
@@ -276,7 +277,7 @@ function LibraryHome({ me, library, libraries, areas, trail, onChanged }: {
       <h1 className="wk-h1">{library.name}</h1>
       {store.unreadable > 0 && <p className="wk-note">{t('library.home.sealed', { count: store.unreadable })}</p>}
       <SearchAll store={store} library={library} />
-      <nav className="wk-tabs lib-tabs" aria-label={t('library.home.sections')}>
+      <nav className="wk-tabs lib-tabs mo-bar" aria-label={t('library.home.sections')}>
         {TABS.map((tb) => (
           <a key={tb.slug} className={tb.slug === tab ? 'wk-tab wk-tab-on' : 'wk-tab'} href={viewPath('library', library.libraryId, tb.slug)}>
             {tb.label ?? kindOf(tb.kind)!.plural} <span className="lib-count">{store.ofKind(tb.kind).filter(inTab(tb)).length}</span>
@@ -287,6 +288,7 @@ function LibraryHome({ me, library, libraries, areas, trail, onChanged }: {
         <a className={tab === 'ustawienia' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={viewPath('library', library.libraryId, 'ustawienia')}>{t('library.home.settings')}</a>
         {(dups > 0 || tab === 'duplikaty') && <a className={tab === 'duplikaty' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={viewPath('library', library.libraryId, 'duplikaty')}>{t('library.dup.tab')} <span className="lib-count">{dups}</span></a>}
         {(old > 0 || tab === 'stare') && <a className={tab === 'stare' ? 'wk-tab wk-tab-on' : 'wk-tab'} href={viewPath('library', library.libraryId, 'stare')}>{t('library.home.old')} <span className="lib-count">{old}</span></a>}
+        <Marker on={tab} />
       </nav>
       <div className="wk-panel">
         {tab === 'ustawienia' ? <Settings me={me} store={store} library={library} areas={areas} onChanged={onChanged} libraries={libraries} />

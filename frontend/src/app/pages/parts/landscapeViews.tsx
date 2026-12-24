@@ -30,6 +30,7 @@ import { later } from '../../ui/later';
 import { Loading } from '../../ui/Loading';
 import type { LandscapeConfig, LearnSettingsConfig } from './cogita';
 import { EntryCard } from './viewViews';
+import { Marker } from '../../ui/useMarker';
 
 const LandscapeView = later(() => import('../../cogita/LandscapeView').then((m) => m.LandscapeView));
 
@@ -75,10 +76,11 @@ export function LandscapeModuleView({ config, ctx }: { config: LandscapeConfig; 
       {!config.hidden.has('spacing') && <><SpacingChoice lib={lib} learner={visitor.learner} /><StackChoice lib={lib} learner={visitor.learner} /><ImpliedChoice lib={lib} learner={visitor.learner} /></>}
       {choices.length > 1 && (
         <div className="cg-row">
-          <span className="cg-subtabs" role="tablist" aria-label={t('moduleDataLearn.view')} data-landscape-views={choices.length}>
+          <span className="cg-subtabs mo-bar" role="tablist" aria-label={t('moduleDataLearn.view')} data-landscape-views={choices.length}>
             {choices.map((x) => (
               <button key={x.id} type="button" role="tab" aria-selected={x.id === viewId} className={x.id === viewId ? 'is-on' : ''} onClick={() => setState({ w: x.id, e: null, d: null })} data-landscape-view-tab={x.id}>{x.name}</button>
             ))}
+            <Marker on={viewId} kind="subtabs" />
           </span>
         </div>
       )}

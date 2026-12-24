@@ -25,8 +25,9 @@ import type { HelperState, ReliefGrid } from './rgEffort';
 import { contoursOf, shadeAt } from './rgEffort';
 import type { AnchorSpot, IslandEdge } from './rgIsland';
 import { hubInner, hubOutline, hubShape, hubTiers, type HubRank } from './hubShape';
-import { BORDER_A, BORDER_PX, GLOW_R, onGround, PALE_K, PATH_ON_TINT, PATH_PX, pathLook, RING_PX, type PathLook } from '../map3d/m3Own';
+import { BORDER_A, BORDER_PX, GLOW_R, onGround, PALE_K, PATH_ON_TINT, PATH_PX, PATH_SOFT, pathLook, RING_PX, type PathLook } from '../map3d/m3Own';
 import type { GuardianGather, GuardianGaveWay, GuardianLightRun, GuardianMark, WalkerTalk } from '../map3d/m3Guardians';
+import { basins2D } from './basinClock';
 
 export interface RegionArea {
   readonly key: string;
@@ -691,7 +692,7 @@ export function drawRoads(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
 
 /** 2026-12-24 (order §5): how strongly the paths lie — on the 2D land the group colours always show (PATH_ON_TINT); once something is chosen the rest steps back. */
 export const pathWeight = (layer: Pick<RegionLayer, 'chain' | 'lanesShown' | 'routes'>): number =>
-  layer.chain !== null || layer.lanesShown.size > 0 || layer.routes.some((r) => r.strong) ? Math.min(PATH_ON_TINT, 0.35) : PATH_ON_TINT;
+  layer.chain !== null || layer.lanesShown.size > 0 || layer.routes.some((r) => r.strong) ? Math.min(PATH_ON_TINT, 0.35) * 0.8 : PATH_ON_TINT * PATH_SOFT;
 
 /**
  * 2026-12-24 (order §5) — THE TWO PATH MATERIALS in the 2D picture (screen paths; the same numbers as the 3D ribbons, `m3Own.pathLook`):
@@ -1137,6 +1138,19 @@ export function drawHubs(ctx: CanvasRenderingContext2D, v: View, layer: RegionLa
     const rc = Math.max(2, P * inner.core);
     ctx.beginPath(); ctx.ellipse(x, y, rc, rc * sq, 0, 0, Math.PI * 2);
     ctx.fillStyle = rgbCss(fade(mix(mix(pal.land, struct, 0.9), know, 0.15 + 0.85 * k))); ctx.fill();
+    /* 2026-12-24 (MOTION-ORDER W9) — the basin in the core: water, its area the share of won towers; a new share fades in over the old
+       one (the simple map shows the same with fading). */
+    if (hb.total > 0) {
+      const now = performance.now(), mo = typeof document === 'undefined' ? 'full' : document.documentElement.dataset.motion ?? 'full';
+      basins2D.water(hb.key, k, now, mo === 'off' ? 'off' : 'full');
+      const f = basins2D.fade(hb.key, now), wcol = fade(pal.water);
+      const disc = (share: number, a: number) => {
+        if (share <= 0.005 || a <= 0.01) return;
+        const wr = rc * 0.9 * Math.sqrt(share);
+        ctx.globalAlpha = a; ctx.beginPath(); ctx.ellipse(x, y, wr, wr * sq, 0, 0, Math.PI * 2); ctx.fillStyle = rgbCss(wcol); ctx.fill(); ctx.globalAlpha = 1;
+      };
+      if (f.k < 1) { disc(f.from, 1 - f.k); disc(f.to, f.k); } else disc(f.to, 1);
+    }
     if (hb.intro !== undefined) {
       const [ix, iy] = toScr(v, hb.intro.x, hb.intro.y, 0);
       ctx.beginPath(); ctx.ellipse(ix, iy, 4, 4 * sq, 0, 0, Math.PI * 2);

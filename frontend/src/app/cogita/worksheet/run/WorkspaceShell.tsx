@@ -21,13 +21,13 @@ import { useT } from '../../../core/i18n';
 import { InFullFrame } from '../../../ui/FullFrame';
 import { Icon, type IconName } from '../../../ui/icons';
 import { Loading } from '../../../ui/Loading';
+import { lazyShaped, Swap } from '../../../ui/swap';
 import { mergePosition, type FlowPosition, type Learner } from '../../learn';
 import { worksheetJson, type Worksheet } from '../../layers/layers';
 import type { CogitaLibrary } from '../../store';
 import { useCtx } from '../../ui';
 import { BenchKeeper } from '../../benchStore';
 import { benchWho } from '../../benchSign';
-import { later } from '../../../ui/later';
 import { worldKitSource } from '../../../pages/motion/bench/worldKits';
 import { usesBench } from '../bench/benchSheet';
 import { briefOf, readWorkspace, resourcesOf, type Workspace } from '../../workspace/workspace';
@@ -52,7 +52,12 @@ import { HOME, recordsTo, WS_TABS, type RunAt, type WsTab } from './taskRunModel
 import './workspace.css';
 
 /* 2026-12-23 (WORKSHEET F1, F5) — a worksheet that stands on a bench: the bench comes when it is shown (it is large) */
-const WorksheetBench = later(() => import('../bench/WorksheetBench').then((m) => m.WorksheetBench));
+/*
+  2026-12-24 (MOTION-ORDER M7) — while it comes, the shape of a laboratory stands in its place: seen after 200 ms, at least 300 ms, then the
+  bench fades in. Bare (no box around it): hosts style the bench by `:has(> .wsb)` (worksheetBench.css, worldmap.css).
+*/
+const LAB_WAIT = 'lab:bench';
+const WorksheetBench = lazyShaped(() => import('../bench/WorksheetBench').then((m) => m.WorksheetBench), LAB_WAIT, <Loading shape="lab" />);
 
 export interface WorkspaceShellProps {
   readonly worksheet: Worksheet;
@@ -183,7 +188,15 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
   const startIntro = () => { store.put('intro', 'seen'); setIntroSeen(true); };
   const back = onClose === undefined || framed ? null : <button type="button" className="wk-link-btn ws-back" onClick={onClose} data-wsp-back="">← {backLabel ?? t('cogitaLayers.back')}</button>;
 
-  if (plan === null || whole === null) return <div className="ws-run">{back}<Loading /></div>;
+  /*
+    2026-12-24 (M7) — the placeholder after 200 ms; a sheet that declares its bench gets the laboratory's shape, bare as the bench will stand,
+    and hands it on to the bench's own wait (`LAB_WAIT`) — it does not vanish in between.
+  */
+  if (plan === null || whole === null) {
+    return ws.bench !== undefined
+      ? <Swap ready={false} name={LAB_WAIT} placeholder={<Loading shape="lab" />} attrs={{ 'data-lab-swap': '' }} />
+      : <div className="ws-run">{back}<Swap ready={false} placeholder={<Loading />} /></div>;
+  }
 
   const ignoreLocks = mode === 'present' || (mode === 'preview' && reveal);
   const progress = workspaceProgress(whole, state);

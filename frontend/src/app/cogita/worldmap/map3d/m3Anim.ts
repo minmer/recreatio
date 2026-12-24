@@ -20,7 +20,10 @@ import type { HelperState, M3Figure, M3Lab, M3Motion } from './m3Types';
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const ease = (k: number): number => (k <= 0 ? 0 : k >= 1 ? 1 : k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 
-export const FLAG_MS = 700;
+export const FLAG_MS = 600;
+/** 2026-12-24 (MOTION-ORDER W6) — a tower just won: SINK_AFTER after its guardian began to bow it sinks for SINK_MS (the land changes its
+ *  colour with it), then its flag comes up together with the flowers (FLAG_MS). */
+export const WON_SINK_AFTER = 200, WON_SINK_MS = 900;
 /** 2026-12-22 — one stage of a laboratory's house is built in this time; several together never take longer than BUILD_MAX. */
 export const STAGE_MS = 750;
 export const BUILD_MAX = 4500;
@@ -80,11 +83,13 @@ export class M3Anim {
     for (const t of targets) {
       const was = this.conquered.get(t.id);
       this.conquered.set(t.id, t.conquered);
-      if (!this.first && was === false && t.conquered && motion === 'full') { this.flags.set(t.id, now); this.until = Math.max(this.until, now + FLAG_MS); }
+      const won = !this.first && was === false && t.conquered && motion === 'full';
+      if (won) { const f0 = now + WON_SINK_AFTER + WON_SINK_MS; this.flags.set(t.id, f0); this.until = Math.max(this.until, f0 + FLAG_MS); }
       const e = this.h.get(t.id);
       if (e !== undefined && Math.abs(e.to - t.to) < 0.01) continue;
       const cur = e === undefined ? t.to : this.heightAt(t.id, now);
       if (this.first || e === undefined || motion !== 'full' || Math.abs(cur - t.to) < 0.01) this.h.set(t.id, { from: t.to, to: t.to, t0: 0, ms: 0, disc: t.disc, discs: t.discs });
+      else if (won) { this.h.set(t.id, { from: cur, to: t.to, t0: now + WON_SINK_AFTER, ms: WON_SINK_MS, disc: t.disc, discs: t.discs }); this.until = Math.max(this.until, now + WON_SINK_AFTER + WON_SINK_MS); }
       else moving.push({ id: t.id, from: cur, t });
     }
     this.first = false;

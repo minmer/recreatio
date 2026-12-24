@@ -133,16 +133,18 @@
   background: var(--wk-surface); box-shadow: var(--wk-shadow-dialog); padding-bottom: var(--wk-space-2);
 }
 .bn-rise[hidden] { display: none; }
-@media (prefers-reduced-motion: no-preference) { .bn-box, .bn-rise { animation: bn-rise 140ms ease-out; } }
-@keyframes bn-rise { from { transform: translateY(var(--wk-space-4)); opacity: 0.6; } to { transform: none; opacity: 1; } }
+/* 2026-12-24 (MOTION-ORDER M3, replaces `bn-rise`) — the box over the lower edge grows out of the edge it stands on (`.mo-menu`). */
+.bn-box, .bn-rise { --mo-y: 100%; }
 /* -- 2026-12-24 (MAP-USE-ORDER §3) — the box of a chosen thing hangs ABOVE that thing: the shared `.wk-above` (ui/kit.css), placed by
    ui/above.ts through aboveBox.ts (transform only); here only what the bench's box needs on top of it: its body scrolls inside (the
    pointer under the box must not be clipped), never taller than --bn-box-max or the room above the thing when it opened -- */
 .bn-box.wk-above {
   inset: 0 auto auto 0; z-index: 4; margin: 0; padding: 0; gap: 0; width: max-content; min-width: min(16rem, calc(100% - 2 * var(--bn-edge)));
   max-width: min(22rem, calc(100% - 2 * var(--bn-edge))); max-height: none; overflow: visible;
-  border-bottom: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-lg); animation: none; padding-bottom: 0;
+  border: 0; border-radius: 0; background: none; box-shadow: none; padding-bottom: 0;
 }
+/* MOTION-ORDER M2 — the surface and the pointer belong to the inner element (`.wk-above-box`, ui/kit.css), which also grows. */
+.bn-box.wk-above > .wk-above-box { padding: 0; gap: 0; border-radius: var(--wk-radius-lg); box-shadow: var(--wk-shadow-dialog); }
 .bn-box.wk-above[hidden] { display: none; }
 /* every button of the box at least 44 × 44 px with 8 px between them, on every device (MAP-USE-ORDER §4 "Finger and mouse") */
 .bn-box.wk-above button { min-width: var(--bn-target); min-height: var(--bn-target); }

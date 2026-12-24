@@ -51,6 +51,7 @@ import { PageHeader } from '../ui/PageHeader';
 import { useRemembered } from '../core/prefs';
 import { ShareButton } from '../links/Share';
 import { DESK_EVENT } from './viewData';
+import { Marker } from '../ui/useMarker';
 
 /* 0109 — die Nauka als eigenes Bündel (Karten, Läufe, Sitzungen): erst, wenn man sie öffnet. */
 const LearnView = lazy(() => import('../cogita/LearnView').then((m) => ({ default: m.LearnView })));
@@ -202,9 +203,10 @@ const TITLE_OF: Partial<Record<View, View>> = { tasks: 'calendar' };
 function CalendarTabs({ at }: { at: 'calendar' | 'tasks' }) {
   const t = useT();
   return (
-    <nav className="wk-tabs" aria-label={t('workspace.main.calendar')}>
+    <nav className="wk-tabs mo-bar" aria-label={t('workspace.main.calendar')}>
       <a className={at === 'calendar' ? 'wk-tab wk-tab-on' : 'wk-tab'} aria-current={at === 'calendar' ? 'page' : undefined} href={viewPath('calendar')}>{t('workspace.main.terms')}</a>
       <a className={at === 'tasks' ? 'wk-tab wk-tab-on' : 'wk-tab'} aria-current={at === 'tasks' ? 'page' : undefined} href={viewPath('tasks')}>{t('workspace.main.tasks')}</a>
+      <Marker on={at} />
     </nav>
   );
 }

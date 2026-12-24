@@ -17,6 +17,7 @@ import { LiturgyJsonPanel } from './LiturgyJsonPanel';
 import { download, offlineDocument, openPrint, printDocument, slotTitle } from './export';
 import { docEntity, LITURGY_FORMAT, LITURGY_VERSION } from './liturgyJson';
 import { commitImport } from './persistence';
+import { Marker } from '../../ui/useMarker';
 import './liturgy.css';
 
 const TABS = ['resources', 'calendar', 'import', 'history', 'settings'] as const;
@@ -36,7 +37,7 @@ export function LiturgyHome({ me, library, trail, settings }: { me: Me; library:
     <p className="lit-eyebrow"><a href={viewPath('library')}>{t('library.list.title')}</a> / {t('liturgy.name')}</p>
     <h1 className="wk-h1">{library.name}</h1><p className="wk-lede">{t('liturgy.lede')}</p>
     {failed && <p className="wk-note">{t('liturgy.cached')}</p>}
-    <nav className="wk-tabs" aria-label={t('liturgy.sections')}>{TABS.map(name => <a key={name} className={`wk-tab${!selected && tab === name ? ' wk-tab-on' : ''}`} href={viewPath('library', library.libraryId, name)}>{t(`liturgy.tabs.${name}`)}</a>)}</nav>
+    <nav className="wk-tabs mo-bar" aria-label={t('liturgy.sections')}>{TABS.map(name => <a key={name} className={`wk-tab${!selected && tab === name ? ' wk-tab-on' : ''}`} href={viewPath('library', library.libraryId, name)}>{t(`liturgy.tabs.${name}`)}</a>)}<Marker on={selected ? '' : tab} /></nav>
     <div className="wk-panel">
       {selected ? <ResourceDetail key={selected.id} entity={selected} entities={entities} store={store} library={library} revision={revision} />
         : tab === 'calendar' ? <CalendarReader entities={entities} libraryId={library.libraryId} />

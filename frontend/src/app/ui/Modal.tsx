@@ -80,9 +80,13 @@ export function Modal({ title, onClose, children, wide = false }: {
 
   if (host === null) return null;
 
+  /*
+   * 2026-12-24 (MOTION-ORDER M3) — a window in the middle only fades in; it grows out of nothing (`.mo-fade`, ui/moves.css). The class
+   * stands on the dimming and on the window: it replaces their own older entrances (a rise of 6 px, times outside ui/moves.css).
+   */
   return createPortal(
-    <div className="wk-modal-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={box} className={`wk-modal${wide ? ' is-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id}>
+    <div className="wk-modal-back mo-fade" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div ref={box} className={`wk-modal mo-fade${wide ? ' is-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id}>
         <div className="wk-modal-head">
           <h2 id={id} className="wk-h2">{title}</h2>
           <button type="button" className="wk-modal-x" aria-label={t('common.close')} onClick={onClose}>×</button>

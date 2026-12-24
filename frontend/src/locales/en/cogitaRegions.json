@@ -394,5 +394,27 @@
     "close": "Close the help",
     "title": "Help",
     "tour": "Start the introduction"
+  },
+  "invite": {
+    "start": "Start here",
+    "teacher": "Here: from your teacher",
+    "resumeStory": "Here: go on listening",
+    "resumeLab": "Here: go on building",
+    "fading": "Here: a short round",
+    "tower": "Here: your next tower",
+    "region": "Here: something for you",
+    "lab": "Here: something to discover",
+    "story": "Here: a story for you"
+  },
+  "find": {
+    "open": "Search the map",
+    "label": "Search regions, towers, stories and laboratories",
+    "placeholder": "Name…",
+    "close": "Close the search",
+    "none": "Nothing with this name.",
+    "region": "region",
+    "tower": "tower",
+    "story": "story",
+    "lab": "laboratory"
   }
 }

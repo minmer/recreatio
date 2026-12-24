@@ -25,7 +25,7 @@ import { WorldPillars, type PillarsHandle, type PillarsProps, type PlayEvent } f
 import { hourOf, keepLight, keptLight, mapPalette, type MapLight, type MapPalette } from '../wmDaylight';
 import { glSupportOnce, reportFrame, useFiguresWanted, useGraphics, type GlFailure } from '../wmGraphics';
 import type { RgTarget } from '../regions/rgDraw';
-import type { GroundView } from '../regions/mapFeel';
+import { noteMovingFrame, type GroundView } from '../regions/mapFeel';
 import type { Island } from '../regions/rgIsland';
 import { map3DInputOf } from './m3FromRegions';
 import type { Box, M3FailReason, M3Stats, Map3DInput } from './m3Types';
@@ -58,6 +58,8 @@ export interface StageHandle {
   /** 2026-12-24 (MAP-USE-ORDER §4) — the ground in the picture now and whether the camera moves (the level follows the view at rest). */
   view(): GroundView | null;
   moving(): boolean;
+  /** 2026-12-24 (MOTION-ORDER W1) — how long the camera's flight still takes (ms; 0: it stands). */
+  flyLeft(): number;
   /** Slide to a ground point, the zoom kept. */
   slideTo(x: number, y: number): void;
   /** 2026-12-24 — the ground under a point of the stage (CSS px from its top left): the box above a thing glides clear of the two buttons. */
@@ -142,7 +144,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
     lastFallback.current = `${why}${detail === undefined ? '' : `: ${detail}`}`;
     setFailure(why);
   }, []);
-  const onFrameTime = useCallback((ms: number, now: number) => { reportFrame(ms, now); }, []);
+  const onFrameTime = useCallback((ms: number, now: number) => { reportFrame(ms, now); noteMovingFrame(now); }, []);
 
   /* -- Never an empty stage -------------------------------------------------------------------------------------------------- */
   useEffect(() => {
@@ -230,6 +232,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
     view: () => (readyRef.current ? m3.current?.view() ?? null : pillars.current?.view() ?? null),
     groundAt: (sx, sy) => (readyRef.current ? m3.current?.groundAt(sx, sy) ?? null : pillars.current?.groundAt(sx, sy) ?? null),
     moving: () => (readyRef.current ? m3.current?.moving() ?? false : pillars.current?.moving() ?? false),
+    flyLeft: () => (readyRef.current ? m3.current?.flyLeft() ?? 0 : pillars.current?.flyLeft() ?? 0),
     slideTo: (x, y) => { pillars.current?.slideTo(x, y); m3.current?.slideTo(x, y); },
     light: () => light,
     setLight: (l) => onLight(l)
@@ -293,7 +296,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
           onReady={onReady} onFail={onFail} onFrameTime={onFrameTime}
           figures={figures} highlight={highlight} startBox={lastBox.current} startCut={startCut}
           follow={p.follow ?? null} following={p.following === true} onCamera={on3dCamera}
-          box={p.box ?? null} arrow={p.arrow ?? null} {...(p.regions.pathPick === undefined ? {} : { pathPick: p.regions.pathPick })} insetRef={insetRef} outline={p.outline ?? null} />
+          box={p.box ?? null} arrow={p.arrow ?? null} name={p.name ?? null} {...(p.regions.pathPick === undefined ? {} : { pathPick: p.regions.pathPick })} insetRef={insetRef} outline={p.outline ?? null} />
       )}
       {graphics.ask && p.following !== true && <GraphicsQuestion t={t} onAnswer={graphics.answer} />}
       {graphics.notice !== null && graphics.choice !== 'simple' && <p className="cg-wm-gfxnote" role="status" data-world-graphics-notice={graphics.notice}>{t(`cogitaMap3d.notice.${graphics.notice}`)}</p>}

@@ -24,6 +24,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { useT } from '../core/i18n';
 import { InFullFrame } from '../ui/stage/inStage';
 import { PlaceModule } from '../ui/stage/PlaceModule';
+import { useNextQuestion } from '../ui/swap';
 import { benchMemory, benchWho } from './benchSign';
 import { useBenchStore, useKeptBenchState, useStoredBenchState } from './benchStore';
 import { CalcButton } from './calc/calcHost';
@@ -134,6 +135,14 @@ function QuestionBench({ card, spec, disabled, reveal, onSubmit, onNext, nextLab
   const lib = cg?.lib ?? null;
   const learner = cg?.who?.accountId ?? cg?.seat ?? '';
   const store = useBenchStore(benchWho(learner));
+  /*
+    2026-12-24 (MOTION-ORDER M9) — the next question of a review rises in (`.mo-next`, 6 px, 180 ms). The bench stands on the stage (a
+    portal), outside the card's rising frame, so it lifts its own root — unless it stands in that frame (a module): then it lifts once.
+  */
+  const next = useNextQuestion();
+  const root = useRef<HTMLDivElement | null>(null);
+  const [rises, setRises] = useState(next);
+  useLayoutEffect(() => { if (rises && root.current?.parentElement?.closest('.mo-next') != null) setRises(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* -- the kits of its world, and the card as the world grades it -- */
   const kitDocs = useMemo(() => (lib === null ? [] : lib.docs('kit').map((d) => ({ id: d.id, data: d.data as Raw }))), [lib, lib?.revision]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -317,7 +326,7 @@ function QuestionBench({ card, spec, disabled, reveal, onSubmit, onNext, nextLab
     : done && onNext !== undefined ? { label: nextLabel ?? t('common.next'), run: onNext } : canHelp ? { label: t('bench.help'), run: () => setRise('help') } : null;
   if (made === null) return <p className="wk-error">{t('cogitaLearnRun.interactive.broken')}</p>;
   return (
-    <div className="lqb" data-lqb={card.key} data-lqb-sort={spec.sort} data-lqb-rise={rise?.rise ?? ''} data-lqb-done={done || undefined}>
+    <div ref={root} className={rises ? 'lqb mo-next' : 'lqb'} data-lqb={card.key} data-lqb-sort={spec.sort} data-lqb-rise={rise?.rise ?? ''} data-lqb-done={done || undefined}>
       <Workbench bench={bench} tasks={model} label={nameOf(card)} rise={riseNode} calmAction={calmAction}
         calc={<CalcButton {...(ownCalc === undefined ? {} : { own: ownCalc })} asks={false} name={nameOf(card)} qkey={card.key} />} calcOpen={calcOpen} />
     </div>

@@ -51,6 +51,7 @@ import { Corrected, PauseButtons, PauseWait } from './ContestHold';
 import { ClassRoster, type RosterFacts } from '../classes/ClassRoster';
 import type { ClassOf } from '../classes/classModel';
 import { myClasses } from '../classes/classes';
+import { Marker } from '../../ui/useMarker';
 import './contest.css';
 
 /* -- Der Reiter ----------------------------------------------------------------------------------------------------------- */
@@ -303,13 +304,14 @@ function ContestPanel({ session, title, cards, klass, onBack }: { session: Sessi
       {/* 2026-12-06 — Zawody für eine Klasse: jede Person der Klasse — verbunden, beigetreten, noch nicht (sie treten auf der Seite der Klasse von selbst bei). */}
       {klass !== null && <ClassRoster klass={klass} live={live} facts={classFacts(s, [...present.keys()])} />}
 
-      <div className="wk-tabs" role="tablist" aria-label={t('contest.panel.tabs')}>
+      <div className="wk-tabs mo-bar" role="tablist" aria-label={t('contest.panel.tabs')}>
         {(['live', 'people', 'stats', 'join'] as const).map((id) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'wk-tab wk-tab-on' : 'wk-tab'} onClick={() => setTab(id)} data-contest-panel-tab={id}>
             {t(`contest.panel.tab.${id}`)}
             {id === 'people' && <span className="wk-tab-n">{people.length}{removedCount > 0 ? ` · −${removedCount}` : ''}</span>}
           </button>
         ))}
+        <Marker on={tab} />
       </div>
 
       {tab === 'live' && <LiveTab state={s} deck={deck} cardOf={cardOf} present={present} now={now} />}

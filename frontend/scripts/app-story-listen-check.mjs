@@ -5,10 +5,11 @@
  *   2. die Regel des Hörens (`listenAction`): spielen beim Betreten, nach dem Ausschnitt + Pause weiter, an Fragen/Wahlen halten, beim
  *      Lesen nie von selbst; ein ganzer Hör-Durchgang durch einen echten Ablauf (`stepRun`): falsch → die Reaktionsfolie mit IHREM Ton;
  *   3. Musik über die Schritte (setzen, weiterlaufen, "music": null, Schleife, Sprung);
- *   4. Fortsetzen bei der Sekunde (nur derselbe Schritt, nie hinter das Ende), 10 s zurück, Meldung je Sekunde, Pause, Tempo, Modus;
+ *   4. Fortsetzen bei der Sekunde (nur derselbe Schritt, nie hinter das Ende), 10 s zurück, Meldung je Sekunde, Pause, Tempo; ohne Lücke
+ *      (2026-12-24): die nächste Erzählung `OVERLAP` = 1 s vor dem Ende, die Schritte, deren Ton vorher geladen wird (`stepsAhead`);
  *   5. Mitlesen: die Stücke des Textes aus `matchSync`, nicht gefundene Spannen halten nichts auf, die laufende Spanne;
- *   6. der Spieler (gezeichnet ohne Browser): ein Ablauf ohne Medien bekommt nichts Neues; mit Ton die Leiste; ein Odcinek die Leiste;
- *      Mitlesen statt des Textes; Sprecher über dem Schritt.
+ *   6. der Spieler (gezeichnet ohne Browser): ein Ablauf ohne Medien bekommt nichts Neues; mit Ton die Leiste (❚❚/▶, −10 s, Tempo — kein
+ *      „Czytaj | Słuchaj" mehr); ein Odcinek ohne Ton keine Leiste; Mitlesen statt des Textes; Sprecher über dem Schritt; ↺ oben im Kopf.
  *
  *   node scripts/app-story-listen-check.mjs
  */
@@ -150,7 +151,20 @@ const edge = (from, out, to) => ({ id: `${from}-${out}`, from, out, to, in: 'in'
   check('startSecond: never past the end of the clip (a corrected, shorter recording)', [M.startSecond('s1', { step: 's1', second: 30 }, 12), M.startSecond('s1', { step: 's1', second: 30 }, null)], [11.5, 30]);
   check('back10 never before the start; secondChanged once per whole second', [M.back10(25.3), M.back10(4), M.secondChanged(null, 0.2), M.secondChanged(1.1, 1.9), M.secondChanged(1.9, 2.0)], [15.3, 0, true, false, true]);
   check('speed clamped 0.75–2', [M.clampSpeed(3), M.clampSpeed(0.5), M.clampSpeed(1.25), M.clampSpeed(NaN)], [2, 0.75, 1.25, 1]);
-  check('mode: the host\'s choice, else this device\'s, else read', [M.initialMode('listen', 'read'), M.initialMode(undefined, 'listen'), M.initialMode(undefined, null), M.initialMode(undefined, 'zły')], ['listen', 'listen', 'read', 'read']);
+  /* 2026-12-24 — no reading mode any more (a story with sound plays; ❚❚ reads in silence). */
+  check('no mode to choose any more: initialMode is gone', typeof M.initialMode, 'undefined');
+  check('OVERLAP: the next narration starts 1 s before the end', M.OVERLAP, 1);
+  check('secondsToNext with OVERLAP: the page turns 1 s before the end (early), else after the pause; by the speed',
+    [M.secondsToNext(10, 0, 1, true, M.OVERLAP, 1), M.secondsToNext(10, 0, 2, true, M.OVERLAP, 1), M.secondsToNext(10, 9.5, 1, true, M.OVERLAP, 1), M.secondsToNext(10, 0, 1, false, M.OVERLAP, 1)], [9, 4, 0, 11]);
+  const g = {
+    nodes: [node('a', 'show'), node('b', 'show'), node('c', 'condition'), node('d', 'show'), node('e', 'question'), node('f', 'show'), node('z', 'end')],
+    edges: [edge('a', 'next', 'b'), edge('b', 'next', 'c'), { id: 'c-yes', from: 'c', out: 'yes', to: 'd' }, { id: 'c-no', from: 'c', out: 'no', to: 'e' }, edge('d', 'next', 'f'), edge('e', 'next', 'f'), edge('f', 'next', 'z')]
+  };
+  check('stepsAhead: the next shown step, then the ones after it — through a condition (both ways), never the end, never back to itself',
+    [M.stepsAhead(g, 'a'), M.stepsAhead(g, 'b'), M.stepsAhead(g, 'd'), M.stepsAhead(g, 'f')],
+    [{ next: ['b'], then: ['d', 'e'] }, { next: ['d', 'e'], then: ['f'] }, { next: ['f'], then: [] }, { next: [], then: [] }]);
+  const choice = { nodes: [node('o', 'choice'), node('x', 'show'), node('y', 'show')], edges: [{ id: 'o-a', from: 'o', out: 'a', to: 'y' }, edge('o', 'next', 'x')] };
+  check('stepsAhead: the step behind "next" comes first', M.stepsAhead(choice, 'o').next, ['x', 'y']);
 }
 
 /* == 5. Mitlesen ======================================================================================================================= */
@@ -258,15 +272,26 @@ const edge = (from, out, to) => ({ id: `${from}-${out}`, from, out, to, in: 'in'
   const mediaDoc = lib.docs('media').find((d) => d.data._ref === 'l/m/a1');
   mediaDoc.data.file = { file: 'plik-a1', type: 'audio', pieced: true, piece: 4194304, pieces: 1 };
   const sound = draw(flowOf('@l/f/sound'));
-  check('a flow with step audio: the toolbar (read | listen), karaoke spans instead of plain text, the speaker above the step',
-    [sound.includes('data-story-stage="read"'), sound.includes('data-story-mode-listen'), (sound.match(/data-karaoke-span="/g) ?? []).length, sound.includes('data-story-speaker'), sound.includes('Jan')], [true, true, 2, true, true]);
+  check('a flow with step audio: the toolbar (❚❚/▶, −10 s, the speed — no read | listen), karaoke spans instead of plain text, the speaker above the step',
+    [sound.includes('data-story-stage="listen"'), sound.includes('data-story-play'), sound.includes('data-story-back10'), sound.includes('data-story-speed'), /data-story-mode|Czytaj|Słuchaj/.test(sound), (sound.match(/data-karaoke-span="/g) ?? []).length, sound.includes('data-story-speaker'), sound.includes('Jan')],
+    [true, true, true, true, false, 2, true, true]);
+  /* 2026-12-24 (owner) — „Od początku" stands at the top: a round button in the header, no longer in „⋯"; the round › shows no number. */
+  const head = sound.slice(sound.indexOf('<header class="cg-story-head"'), sound.indexOf('</header>'));
+  const menu = head.indexOf('data-flow-menu');
+  check('restart at the top: ↺ in the header (not inside „⋯"), the round › without a number',
+    [head.includes('data-flow-restart'), menu < 0 || head.indexOf('data-flow-restart') < menu, sound.includes('data-flow-count'), sound.includes('data-flow-restart-end')], [true, true, false, false]);
   const rich = draw(flowOf('@l/f/rich'));
   /* 2026-12-23 (Eigentümer) — fett liest jetzt mit und bleibt fett. */
   check('a slide with bold and sync: the toolbar and karaoke — the bold stays bold',
-    [rich.includes('data-story-stage="read"'), /data-karaoke-span/.test(rich), rich.includes('<strong>Jaskini</strong>'), rich.includes('**')], [true, true, true, false]);
+    [rich.includes('data-story-stage="listen"'), /data-karaoke-span/.test(rich), rich.includes('<strong>Jaskini</strong>'), rich.includes('**')], [true, true, true, false]);
+  /* 2026-12-24 (owner: "only visible if there is something to hear") — an episode without sound: no toolbar, nothing said about sound;
+     an old stored mode ("read"/"listen" from the host) changes nothing. */
   const episode = draw(flowOf('@l/f/plain'), { story: { episode: 'ep-x', mode: 'listen' } });
-  check('an episode (story prop) always gets the toolbar, starting in the host\'s mode; in listen mode a silent step says it waits',
-    [episode.includes('data-story-stage="listen"'), episode.includes('data-story-no-audio')], [true, true]);
+  const episodeRead = draw(flowOf('@l/f/plain'), { story: { episode: 'ep-x', mode: 'read' } });
+  check('an episode without sound: no toolbar (no ❚❚, no speed, no −10 s), no "no recording" note — whatever mode the host passes',
+    [/data-story-stage|data-story-play|data-story-speed|data-story-back10|data-story-no-audio/.test(episode), episode === episodeRead, episode.includes('Klasa stoi w Jaskini Łokietka.')], [false, true, true]);
+  const episodeSound = draw(flowOf('@l/f/sound'), { story: { episode: 'ep-x', mode: 'read' } });
+  check('an episode with sound and an old "read" mode: the toolbar as without it (it plays)', [episodeSound.includes('data-story-stage="listen"'), episodeSound.includes('data-story-play')], [true, true]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

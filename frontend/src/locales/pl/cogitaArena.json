@@ -1,0 +1,29 @@
+{
+  "tower": "Strażnik wiedzy",
+  "centre": {
+    "one": "{count} strażnik wiedzy",
+    "few": "{count} strażników wiedzy",
+    "many": "{count} strażników wiedzy",
+    "other": "{count} strażnika wiedzy"
+  },
+  "guardian": {
+    "one": "{name}: brakuje jeszcze {count} pytania",
+    "few": "{name}: brakuje jeszcze {count} pytań",
+    "many": "{name}: brakuje jeszcze {count} pytań",
+    "other": "{name}: brakuje jeszcze {count} pytania"
+  },
+  "asking": {
+    "one": "{name} pyta teraz: brakuje jeszcze {count} pytania",
+    "few": "{name} pyta teraz: brakuje jeszcze {count} pytań",
+    "many": "{name} pyta teraz: brakuje jeszcze {count} pytań",
+    "other": "{name} pyta teraz: brakuje jeszcze {count} pytania"
+  },
+  "faded": {
+    "one": "{name} (wieża przygasła): brakuje jeszcze {count} pytania",
+    "few": "{name} (wieża przygasła): brakuje jeszcze {count} pytań",
+    "many": "{name} (wieża przygasła): brakuje jeszcze {count} pytań",
+    "other": "{name} (wieża przygasła): brakuje jeszcze {count} pytania"
+  },
+  "gaveWay": "{name}: strażnik ustępuje",
+  "won": "Tutaj jest już twoje: {pct} %"
+}

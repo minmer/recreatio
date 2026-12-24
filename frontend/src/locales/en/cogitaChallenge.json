@@ -20,7 +20,14 @@
     },
     "challenge": "Challenge",
     "withFoundation": "With its foundation",
-    "getToKnow": "Get to know"
+    "getToKnow": "Get to know",
+    "tileConquer": "Conquer",
+    "tileLead": "Lead me",
+    "tileTeach": "Teach me",
+    "tileConquerSays": "Conquer it now: its guardian asks the open questions.",
+    "tileConquerRegion": "Conquer the whole region now: its guardians ask the open questions.",
+    "tileLeadSays": "Lead me there: first the towers it stands on, then this one.",
+    "tileTeachSays": "Teach me first: step by step, then answer."
   },
   "gather": {
     "region": "The guardians gather to protect their centre",

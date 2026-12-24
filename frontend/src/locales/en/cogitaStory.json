@@ -1,19 +1,13 @@
 {
   "bar": {
-    "label": "Reading and listening",
+    "label": "Sound of the story",
     "play": "Play",
     "pause": "Pause",
-    "listenHere": "Listen",
     "back10": "−10 s",
     "back10Hint": "Back 10 seconds",
     "speed": "Speed",
     "speedValue": "{rate}×",
     "music": "Music"
-  },
-  "mode": {
-    "label": "How to follow the story",
-    "read": "Read",
-    "listen": "Listen"
   },
   "problem": {
     "blocked": "Tap to start listening",

@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Switch } from '../../ui/Switch';
 
 import type { T } from '../../core/i18n';
 import { setFiguresWanted, setGraphicsChoice, useFiguresWanted, useGraphicsChoice, type GraphicsChoice } from './wmGraphics';
@@ -93,7 +94,8 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
           {mapCheck !== null && (
             <section className="cg-wm-menusec" data-world-menu-map="">
               <div className="cg-wm-menulist">
-                <button type="button" className={`cg-wm-menuitem${mapCheck.on ? ' is-on' : ''}`} aria-pressed={mapCheck.on} onClick={pick(mapCheck.toggle)} data-world-map-check={mapCheck.on ? 'on' : 'off'}>{t('cogitaRegions.menu.debug')}</button>
+                {/* 2026-12-24 (MOTION-ORDER M5) — on or off: the one switch (it stays where it is; the menu does not close). */}
+                <Switch on={mapCheck.on} onChange={() => mapCheck.toggle()} label={t('cogitaRegions.menu.debug')} attrs={{ 'data-world-map-check': mapCheck.on ? 'on' : 'off' }} />
               </div>
             </section>
           )}
@@ -128,9 +130,9 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
                 <button key={g} type="button" className={`cg-wm-menuitem${graphics === g ? ' is-on' : ''}`} aria-pressed={graphics === g}
                   onClick={pick(() => setGraphicsChoice(g))} data-world-graphics-pick={g}>{t(`cogitaWorld.graphics.choice.${g}`)}</button>
               ))}
-              <button type="button" className={`cg-wm-menuitem${figures ? ' is-on' : ''}`} aria-pressed={figures} onClick={pick(() => setFiguresWanted(!figures))}
-                title={t('cogitaMap3d.figuresSays')} data-world-figures={figures ? 'on' : 'off'}>{t('cogitaMap3d.figures')}</button>
             </div>
+            {/* 2026-12-24 (MOTION-ORDER M5) — the figures on the map: on or off, the one switch. */}
+            <Switch on={figures} onChange={(v) => setFiguresWanted(v)} label={t('cogitaMap3d.figures')} note={t('cogitaMap3d.figuresSays')} attrs={{ 'data-world-figures': figures ? 'on' : 'off' }} />
           </section>
           {classes.length > 0 && (
             <section className="cg-wm-menusec" data-world-menu-classes={classes.length}>

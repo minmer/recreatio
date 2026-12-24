@@ -1,0 +1,136 @@
+/**
+ * 2026-12-24 — THE HARNESS PAGE of `app-wm-arena-check.mjs`: the guardians' arena (`worldmap/play/arena/Arena.tsx`) alone, in a band
+ * as wide as the page. Query: scope=tower|s3|s4|s5|s6|star · n=<guardians> · mix=1 (their plinths in mixed outlines) · dark=1 ·
+ * motion=full|reduced|off · h=<band height px> · ask=<index> (who asks first; -1: nobody) · won=<0…1> · gave=<i,i> (already given way).
+ * `window.__a`: stats (the arena's own counters), raf (requestAnimationFrame callbacks of the whole page), props (now), set(partial),
+ * right(asker, putOut[], gaveWay[]) / wrong(asker) / gaveWay(ids) — a moment now, the guardians after it —, ask(id), skips, plan(),
+ * layout() (the pure layout of the shown band: rows, h, spots), boxes() (screen boxes of what stands now), lose() (loses the context).
+ */
+import { createRoot } from 'react-dom/client';
+import { Component, createElement, useEffect, useState, type ReactNode } from 'react';
+import '../../src/app/ui/ui.css';
+import { Arena, arenaStats, type ArenaProps } from '../../src/app/cogita/worldmap/play/arena/Arena';
+import {
+  arenaFrame, arenaLayout, arenaPlan, figureBoxes, overlaps,
+  type ArenaGuardian, type ArenaMoment, type ArenaShape
+} from '../../src/app/cogita/worldmap/play/arena/arenaModel';
+
+class Catch extends Component<{ children: ReactNode }, { e: string | null }> {
+  state = { e: null as string | null };
+  static getDerivedStateFromError(e: Error) { return { e: String(e?.stack ?? e) }; }
+  render() { return this.state.e !== null ? createElement('pre', { id: 'err' }, this.state.e) : this.props.children; }
+}
+
+const q = new URLSearchParams(location.search);
+const SHAPES: Record<string, ArenaShape> = { s3: { sides: 3, star: false }, s4: { sides: 4, star: false }, s5: { sides: 5, star: false }, s6: { sides: 6, star: false }, star: { sides: 8, star: true }, round: { sides: 0, star: false } };
+const scopeQ = q.get('scope') ?? 'tower';
+const scope: ArenaProps['scope'] = scopeQ === 'tower' ? 'tower' : SHAPES[scopeQ] ?? SHAPES.s3!;
+const n = Math.max(1, Number(q.get('n') ?? (scopeQ === 'tower' ? 1 : 5)));
+const mix = q.get('mix') === '1';
+const gaveQ = new Set((q.get('gave') ?? '').split(',').filter((s) => s !== '').map(Number));
+const own: ArenaShape = scope === 'tower' ? SHAPES.s3! : (scope.sides >= 4 ? { sides: scope.sides - 1, star: false } : scope);
+const shapeOf = (i: number): ArenaShape => {
+  if (!mix) return scope === 'tower' ? SHAPES.s3! : (scope.sides === 3 ? SHAPES.s3! : own);
+  /* A centre made of centres: triangles (the smallest regions), squares, now and then a pentagon. */
+  const k = i % 5;
+  return k === 0 || k === 3 ? SHAPES.s3! : k === 1 || k === 4 ? SHAPES.s4! : SHAPES.s5!;
+};
+const NAMES = ['Abraham', 'Isaak', 'Jakob', 'Josef', 'Rebekka', 'Lea', 'Rahel', 'Juda', 'Benjamin', 'Ruben', 'Levi', 'Dina'];
+const start: ArenaGuardian[] = Array.from({ length: n }, (_, i) => ({
+  id: `g${i}`, name: `${NAMES[i % NAMES.length]}${i >= NAMES.length ? ` ${Math.floor(i / NAMES.length) + 1}` : ''}`,
+  hue: (i * 0.37) % 1, shape: shapeOf(i),
+  lights: gaveQ.has(i) ? 0 : i === 2 && n >= 5 ? 12 : 1 + ((i * 3) % 7), warm: i % 4 === 1 ? 1 : 0, grown: i % 4 === 1 ? 1 : 0,
+  gaveWay: gaveQ.has(i), ...(i === 3 && n >= 5 ? { faded: true } : {})
+}));
+const askQ = Number(q.get('ask') ?? 0);
+
+interface H {
+  stats: typeof arenaStats;
+  raf: number;
+  props: ArenaProps;
+  skips: number;
+  set: (p: Partial<ArenaProps>) => void;
+  right: (asker: string, putOut?: string[], gaveWay?: string[]) => ArenaMoment;
+  wrong: (asker: string) => ArenaMoment;
+  gaveWay: (ids: string[]) => ArenaMoment;
+  ask: (id: string | null) => void;
+  plan: () => ReturnType<typeof arenaPlan>;
+  layout: () => { rows: number; h: number; col: number; spots: { id: string; x: number; y: number; fx: number; fy: number; row: number; shape: string }[]; floor: string };
+  boxes: () => { boxes: ReturnType<typeof figureBoxes>; overlaps: [string, string][] };
+  lose: () => boolean;
+  ready: boolean;
+}
+const H = (window as unknown as { __a: H }).__a = {
+  stats: arenaStats, raf: 0, skips: 0, ready: false,
+  props: {
+    scope, guardians: start, asking: askQ >= 0 && askQ < n ? `g${askQ}` : null, moment: null, won: Number(q.get('won') ?? 0),
+    dark: q.get('dark') === '1', motion: (q.get('motion') ?? 'full') as ArenaProps['motion'], ...(q.get('h') !== null ? { height: Number(q.get('h')) } : {})
+  }
+} as H;
+/* Every animation frame of the page (the arena's own counter is `stats.frames`). */
+const raf0 = window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame = (cb: FrameRequestCallback): number => raf0((t) => { H.raf += 1; cb(t); });
+
+let push: (p: ArenaProps) => void = () => undefined;
+H.set = (p) => { H.props = { ...H.props, ...p }; push(H.props); };
+const after = (fn: (g: ArenaGuardian) => ArenaGuardian): ArenaGuardian[] => H.props.guardians.map(fn);
+const wonOf = (gs: readonly ArenaGuardian[]): number => gs.filter((g) => g.gaveWay).length / Math.max(1, gs.length);
+H.right = (asker, putOut = [asker], gaveWay = []) => {
+  const out = new Map<string, number>();
+  for (const t of putOut) out.set(t, (out.get(t) ?? 0) + 1);
+  const gs = after((g) => {
+    const k = out.get(g.id) ?? 0, falls = gaveWay.includes(g.id);
+    return k === 0 && !falls ? g : { ...g, lights: falls ? 0 : Math.max(0, g.lights - k), warm: Math.min(g.warm, Math.max(0, g.lights - k)), gaveWay: falls || g.gaveWay };
+  });
+  const m: ArenaMoment = { kind: 'right', since: performance.now(), tower: asker, putOut, ...(gaveWay.length > 0 ? { gaveWay } : {}) };
+  H.set({ guardians: gs, moment: m, won: wonOf(gs) });
+  return m;
+};
+H.wrong = (asker) => {
+  const gs = after((g) => (g.id === asker ? { ...g, lights: g.lights + 1, warm: g.warm + 1, grown: g.grown + 1 } : g));
+  const m: ArenaMoment = { kind: 'wrong', since: performance.now(), tower: asker };
+  H.set({ guardians: gs, moment: m });
+  return m;
+};
+H.gaveWay = (ids) => {
+  const gs = after((g) => (ids.includes(g.id) ? { ...g, lights: 0, gaveWay: true } : g));
+  const m: ArenaMoment = { kind: 'gaveWay', since: performance.now(), tower: ids[0]!, gaveWay: ids };
+  H.set({ guardians: gs, moment: m, won: wonOf(gs) });
+  return m;
+};
+H.ask = (id) => H.set({ asking: id });
+H.plan = () => arenaPlan(H.props.moment, {}, H.props.motion);
+const band = (): DOMRect => (document.querySelector('.cg-arena') as HTMLElement).getBoundingClientRect();
+H.layout = () => {
+  const r = band(), L = arenaLayout(H.props.scope, H.props.guardians, r.width, r.height);
+  return { rows: L.rows, h: L.h, col: L.col, floor: H.props.scope === 'tower' ? 'round' : `${(H.props.scope as ArenaShape).sides}`, spots: L.spots.map((s) => ({ id: s.id, x: s.x, y: s.y, fx: s.fx, fy: s.fy, row: s.row, shape: s.shapeKey })) };
+};
+H.boxes = () => {
+  const r = band(), L = arenaLayout(H.props.scope, H.props.guardians, r.width, r.height);
+  const d = arenaFrame({ layout: L, guardians: H.props.guardians, moment: null, plan: null, ask: { from: null, to: H.props.asking, since: -Infinity }, won: { from: H.props.won, to: H.props.won }, skipped: -Infinity, motion: 'off', dark: H.props.dark }, performance.now());
+  const boxes = figureBoxes(L, d);
+  return { boxes, overlaps: overlaps(boxes) };
+};
+H.lose = () => {
+  const c = document.querySelector('.cg-arena-canvas') as HTMLCanvasElement | null;
+  const gl = (c?.getContext('webgl2') ?? c?.getContext('webgl')) as WebGL2RenderingContext | null;
+  const ext = gl?.getExtension('WEBGL_lose_context');
+  if (ext == null) return false;
+  ext.loseContext();
+  return true;
+};
+
+document.documentElement.dataset.motion = H.props.motion;
+if (H.props.dark) document.documentElement.dataset.mode = 'dark';
+
+function Page() {
+  const [p, setP] = useState<ArenaProps>(H.props);
+  useEffect(() => { push = (x) => setP(x); H.ready = true; }, []);
+  return (
+    <div className="harness-arena">
+      <Arena {...p} onSkip={() => { H.skips += 1; }} />
+    </div>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(createElement(Catch, null, createElement(Page)));

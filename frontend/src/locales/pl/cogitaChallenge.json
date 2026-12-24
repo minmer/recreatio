@@ -24,7 +24,14 @@
     },
     "challenge": "Podejmij wyzwanie",
     "withFoundation": "Z fundamentem",
-    "getToKnow": "Poznaj"
+    "getToKnow": "Poznaj",
+    "tileConquer": "Zdobądź",
+    "tileLead": "Prowadź mnie",
+    "tileTeach": "Naucz mnie",
+    "tileConquerSays": "Zdobądź teraz: jej strażnik zada otwarte pytania.",
+    "tileConquerRegion": "Zdobądź teraz cały region: jego strażnicy zadadzą otwarte pytania.",
+    "tileLeadSays": "Zaprowadź mnie: najpierw wieże, na których stoi, potem ta.",
+    "tileTeachSays": "Najpierw naucz: krok po kroku, potem odpowiedz."
   },
   "gather": {
     "region": "Strażnicy zbierają się, by chronić swoje centrum",

@@ -247,7 +247,8 @@ export function CogitaJson() {
           if (todo.length > 0) {
             const { uploadMedia } = await import('./media/mediaStore');
             for (const [i, need] of todo.entries()) {
-              uploaded.set(need.id, await uploadMedia(lib, need.file, (done, total) => stage(t('cogitaMedia.upload.progressMany', { name: need.file.name, index: i + 1, count: todo.length, percent: total === 0 ? 100 : Math.round((done / total) * 100) }))));
+              /* 2026-12-24 (M6) — the button counts the files (the words beside it say how far this one is). */
+              uploaded.set(need.id, await uploadMedia(lib, need.file, (done, total) => stage(t('cogitaMedia.upload.progressMany', { name: need.file.name, index: i + 1, count: todo.length, percent: total === 0 ? 100 : Math.round((done / total) * 100) }), i, todo.length)));
             }
           }
           const plan = withUploaded(decided, uploaded);

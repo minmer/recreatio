@@ -47,6 +47,7 @@ import { standOf } from './workStand';
 import { isSermonStructure } from '../sermons/home/homeModel';
 import { SeriesNote } from '../sermons/home/SeriesNote';
 import { structurePath } from '../sermons/modes';
+import { Marker } from '../../ui/useMarker';
 
 const MAIN_TABS = ['przeglad', 'czytanie', 'plan'] as const;
 const MORE_TABS = ['przebieg', 'pojecia', 'zrodla', 'kontrola', 'reguly', 'szablony', 'druk', 'ustawienia', 'struktura', 'tabela', 'dane'] as const;
@@ -185,7 +186,7 @@ export function WorkTabs({ ctx, tab: asked, series = false }: { ctx: WorkCtx; ta
     : one === 'zrodla' ? t('workOverview.tabs.zrodla') : t(`workUi.tabs.${one}`));
   const inMore = (MORE_TABS as readonly string[]).includes(tab);
   return (
-    <nav className="wk-tabs lib-tabs work-tabs" aria-label={t('workUi.tabs.label')}>
+    <nav className="wk-tabs lib-tabs work-tabs mo-bar" aria-label={t('workUi.tabs.label')}>
       {series && <a className="wk-tab" href={structurePath(ctx.library.libraryId, project.id)}>{t('sermonHome.series.tab')}</a>}
       {MAIN_TABS.filter((one) => !series || !BOOK_TABS.includes(one)).map((one) => (
         <a key={one} className={one === tab ? 'wk-tab wk-tab-on' : 'wk-tab'} href={href(one)} aria-current={one === tab ? 'page' : undefined}>{tabName(one)}</a>
@@ -206,6 +207,7 @@ export function WorkTabs({ ctx, tab: asked, series = false }: { ctx: WorkCtx; ta
           ))}
         </ul>
       </details>
+      <Marker on={tab} />
     </nav>
   );
 }

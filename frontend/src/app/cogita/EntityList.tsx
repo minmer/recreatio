@@ -47,6 +47,7 @@ import { addToPlan, contextOf, createHere, learn, learnFromView } from './viewAc
 import { containerPath } from '../library/library';
 import { ask, toast } from '../ui/dialogs';
 import { Icon } from '../ui/icons';
+import { Marker } from '../ui/useMarker';
 
 /**
  * 2026-11-03 — WAS MAN AN EINEM WIDOK GEÄNDERT, ABER NICHT GESPEICHERT HAT (Modus, Budget und Anteile des Krajobraz,
@@ -237,8 +238,9 @@ export function EntityList({ viewId, startAt = null, onOpen, onView, onAdd, onDe
     onRemoved?.();
   });
   const layout = (
-    <span className="cg-subtabs" role="group" aria-label={t('cogitaViews.list.layout')}>
+    <span className="cg-subtabs mo-bar" role="group" aria-label={t('cogitaViews.list.layout')}>
       {(['table', 'tree', 'outline', 'matrix', 'canvas', 'quilt', 'landscape'] as const).map((m) => <button key={m} type="button" className={view.mode === m ? 'is-on' : ''} aria-pressed={view.mode === m} data-mode={m} onClick={() => setV({ mode: m, ...(m === 'matrix' && view.matrix === null ? { matrix: { rows: view.group ?? { by: 'kind' }, cols: { by: 'kind' } } } : {}) })}>{LIST_MODE_LABEL[m]}</button>)}
+      <Marker on={view.mode} kind="subtabs" />
     </span>
   );
   /* „Co pokazać" (die Auswahl) und „Jak pokazać" (die Gestalt) — getrennt gesagt, zusammen gespeichert. */

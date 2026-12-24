@@ -79,6 +79,9 @@
 .cg-subtabs a:hover, .cg-subtabs button:hover { color: var(--wk-ink); }
 .cg-subtabs a:focus-visible, .cg-subtabs button:focus-visible { outline: 2px solid var(--wk-accent); outline-offset: -2px; }
 .cg-subtabs .is-on { background: none; color: var(--wk-ink); border-bottom-color: var(--wk-accent); }
+/* 2026-12-24 (MOTION-ORDER M4) — with a marker (`mo-bar` + `<Marker kind="subtabs">`, ui/useMarker.ts; its look `.wk-mark-line` in
+   ui/components.css): the underline is the marker behind the words, and it glides; the chosen one's own line would draw twice. */
+.cg-subtabs.mo-bar > .is-on { border-bottom-color: transparent; }
 
 /* -- Wählen --------------------------------------------------------------------- */
 .cg-pick { position: relative; display: inline-block; min-width: 14rem; }
@@ -1323,61 +1326,16 @@ span.cg-wy-twist { cursor: auto; min-height: 0; margin: 0; }
 .cg-run-next { font-size: var(--wk-text-md, 1rem); }
 
 /*
- * 2026-11-05 (Prompt 17) — ANTWORTEN, DIE SICH ANFÜHLEN (CardFace.tsx): richtig — die gewählte Möglichkeit (oder das Feld)
- * blitzt kurz grün, das ✓ zeichnet sich; falsch — rot mit einem kleinen Schütteln, danach leuchtet die richtige sanft
- * grün; teilweise richtig — jede Möglichkeit zeigt ihr Ergebnis, eine nach der anderen. „Utrwalone": ein kleiner Stern.
- * Nach der Wahl „Animacje": ograniczone — nur Überblendungen (kein Schütteln, kein Zeichnen), wyłączone — nichts.
+ * 2026-12-24 (MOTION-ORDER M9, agent `progress`) — AFTER AN ANSWER ONLY THE COLOUR CHANGES (CardFace.tsx): the chosen option, the
+ * right one, the field, a pair take their colour in 120 ms (`--mo-press`, `--mo-out`; 0 with "Animacje" off). Nothing flashes, shakes,
+ * draws itself or comes one after another, and no option changes its place or size. (Replaces the flash / shake / drawn ✓ / 90 ms
+ * stagger of 2026-11-05, Prompt 17.) The transition is set only once the answer is checked, so a hover never moves.
  */
 .cg-face { position: relative; }
-.cg-answer.is-revealed .cg-option.is-right.is-hit { animation: cg-hit-right 0.65s var(--cg-d, 0s) ease-out both; }
-.cg-answer.is-revealed .cg-option.is-wrong.is-hit { animation: cg-hit-wrong 0.6s var(--cg-d, 0s) ease-out both, cg-shake 0.32s var(--cg-d, 0s) ease-in-out both; }
-.cg-answer.is-revealed .cg-option.is-right.is-answer { animation: cg-hit-right 0.9s calc(var(--cg-d, 0s) + 0.35s) ease-out both; }
-.cg-answer.is-revealed .cg-option.is-missed { animation: cg-hit-near 0.65s var(--cg-d, 0s) ease-out both; }
-/* 2026-11-05 (Prompt 17) — eine Fiszka „Częściowo“: wie halb richtig. */
-.cg-answer.is-revealed .cg-option.is-on.is-hit { animation: cg-hit-near 0.65s ease-out both; }
-.cg-answer.is-revealed .cg-option.is-left { animation: cg-part-in 0.34s var(--cg-d, 0s) ease-out both; }
-.cg-answer.is-revealed .cg-option.is-right .cg-option-mark,
-.cg-answer.is-revealed .cg-match-row.is-right .cg-option-mark { display: inline-block; animation: cg-tick-draw 0.42s calc(var(--cg-d, 0s) + 0.08s) ease-out both; }
-.cg-answer.is-revealed input.is-right { animation: cg-hit-right 0.65s ease-out both; }
-.cg-answer.is-revealed input.is-near { animation: cg-hit-near 0.65s ease-out both; }
-.cg-answer.is-revealed input.is-wrong { animation: cg-hit-wrong 0.6s ease-out both, cg-shake 0.32s ease-in-out both; }
-.cg-answer.is-revealed .cg-match-row { animation: cg-part-in 0.34s var(--cg-d, 0s) ease-out both; }
-.cg-answer.is-revealed .cg-match-row.is-wrong { animation: cg-hit-wrong 0.6s var(--cg-d, 0s) ease-out both; }
-/* Teilweise richtig (mehrere, Paare, Reihenfolge): die Teile nacheinander (je 90 ms), dann zählt der Anteil hoch (CountPercent). */
-.cg-answer.is-revealed .cg-options:not([role='radiogroup']):not(.cg-options-two) > :nth-child(2), .cg-answer.is-revealed .cg-match-result > li:nth-child(2), .cg-answer.is-revealed .cg-order > li:nth-child(2) { --cg-d: 0.09s; }
-.cg-answer.is-revealed .cg-options:not([role='radiogroup']):not(.cg-options-two) > :nth-child(3), .cg-answer.is-revealed .cg-match-result > li:nth-child(3), .cg-answer.is-revealed .cg-order > li:nth-child(3) { --cg-d: 0.18s; }
-.cg-answer.is-revealed .cg-options:not([role='radiogroup']):not(.cg-options-two) > :nth-child(4), .cg-answer.is-revealed .cg-match-result > li:nth-child(4), .cg-answer.is-revealed .cg-order > li:nth-child(4) { --cg-d: 0.27s; }
-.cg-answer.is-revealed .cg-options:not([role='radiogroup']):not(.cg-options-two) > :nth-child(5), .cg-answer.is-revealed .cg-match-result > li:nth-child(5), .cg-answer.is-revealed .cg-order > li:nth-child(5) { --cg-d: 0.36s; }
-.cg-answer.is-revealed .cg-options:not([role='radiogroup']):not(.cg-options-two) > :nth-child(6), .cg-answer.is-revealed .cg-match-result > li:nth-child(6), .cg-answer.is-revealed .cg-order > li:nth-child(6) { --cg-d: 0.45s; }
-.cg-answer.is-revealed .cg-options:not([role='radiogroup']):not(.cg-options-two) > :nth-child(7), .cg-answer.is-revealed .cg-match-result > li:nth-child(7), .cg-answer.is-revealed .cg-order > li:nth-child(7) { --cg-d: 0.54s; }
-.cg-answer.is-revealed .cg-options:not([role='radiogroup']):not(.cg-options-two) > :nth-child(n+8), .cg-answer.is-revealed .cg-match-result > li:nth-child(n+8), .cg-answer.is-revealed .cg-order > li:nth-child(n+8) { --cg-d: 0.63s; }
+.cg-answer.is-revealed .cg-option, .cg-answer.is-revealed input, .cg-answer.is-revealed .cg-match-row, .cg-answer.is-revealed .cg-option-mark {
+  transition: background-color var(--mo-press) var(--mo-out), border-color var(--mo-press) var(--mo-out), color var(--mo-press) var(--mo-out);
+}
 .cg-count { font-variant-numeric: tabular-nums; }
-@keyframes cg-hit-right {
-  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--wk-ok) 55%, transparent); }
-  35% { box-shadow: 0 0 0 0.45rem color-mix(in oklab, var(--wk-ok) 28%, transparent); }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
-@keyframes cg-hit-near {
-  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--wk-held-line) 55%, transparent); }
-  35% { box-shadow: 0 0 0 0.45rem color-mix(in oklab, var(--wk-held-line) 28%, transparent); }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
-@keyframes cg-hit-wrong {
-  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--wk-danger) 55%, transparent); }
-  35% { box-shadow: 0 0 0 0.45rem color-mix(in oklab, var(--wk-danger) 26%, transparent); }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
-@keyframes cg-shake {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-0.35rem); }
-  45% { transform: translateX(0.3rem); }
-  70% { transform: translateX(-0.18rem); }
-  88% { transform: translateX(0.08rem); }
-}
-@keyframes cg-tick-draw {
-  from { clip-path: inset(0 100% 0 0); }
-  to { clip-path: inset(0 0 0 0); }
-}
 @keyframes cg-part-in {
   from { opacity: 0.35; }
   to { opacity: 1; }
@@ -1432,8 +1390,7 @@ span.cg-wy-twist { cursor: auto; min-height: 0; margin: 0; }
 .cg-summary-grid dt { font-size: var(--wk-text-sm); color: var(--wk-muted); }
 .cg-summary-grid dd { margin: 0; font-size: var(--wk-text-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
 
-:root[data-motion='reduced'] .cg-answer.is-revealed .cg-option, :root[data-motion='reduced'] .cg-answer.is-revealed input { animation-name: cg-part-in !important; }
-:root[data-motion='reduced'] .cg-answer.is-revealed .cg-option-mark, :root[data-motion='reduced'] .cg-known-burst .cg-rw-icon { animation: none !important; }
+:root[data-motion='reduced'] .cg-known-burst .cg-rw-icon { animation: none !important; }
 :root[data-motion='reduced'] .cg-known-burst { animation: cg-known-fade 1.7s ease-out both; }
 :root[data-motion='reduced'] .cg-run-streak.is-glow { animation: cg-part-in 0.3s ease-out both; }
 @keyframes cg-known-fade {

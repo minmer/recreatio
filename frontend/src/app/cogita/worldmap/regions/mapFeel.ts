@@ -63,3 +63,50 @@ export function levelRegion(path: readonly string[], fill: (key: string) => numb
   }
   return at;
 }
+
+/*
+ * 2026-12-24 (MOTION-ORDER §4) — THE ORDER AFTER AN ANSWER, one thing at a time: W1 the camera (only if the things concerned are not in
+ * the picture), W4 the light of the guardian who asked goes out, W3 the light runs along the paths, W4 at the others, W6 everyone who
+ * falls at the same time, W9 the basin of the region rises — then the next question (M9). Without W3 and W6 at most 1.5 s, with
+ * everything at most 5 s (the camera's share shrinks first). Weak devices (a movement below 30 frames per second) leave out W3, the
+ * flowers and W9; the answer is never slower. Offsets in ms after the moment's start; null: that step does not happen.
+ */
+export const W_MS = { camMax: 900, out: 600, run: 1000, grow: 600, gave: 1700, gaveWeak: 1100, basin: 800, short: 1500, all: 5000, read: 900 } as const;
+export interface MomentPlan {
+  readonly cam: number;
+  readonly askerOut: number;
+  readonly run: number | null;
+  readonly othersOut: number | null;
+  readonly gave: number | null;
+  readonly basin: number | null;
+  readonly end: number;
+}
+export function rightPlan(o: { readonly cam: number; readonly spread: boolean; readonly gave: boolean; readonly basin: boolean; readonly weak: boolean }): MomentPlan {
+  const spread = o.spread && !o.weak, basin = o.basin && o.gave && !o.weak, gaveMs = o.weak ? W_MS.gaveWeak : W_MS.gave;
+  const rest = W_MS.out + (spread ? W_MS.run + W_MS.out : 0) + (o.gave ? gaveMs : 0) + (basin ? W_MS.basin : 0);
+  const cam = Math.round(Math.max(0, Math.min(o.cam, W_MS.camMax, (spread || o.gave ? W_MS.all : W_MS.short) - rest)));
+  let t = cam;
+  const askerOut = t; t += W_MS.out;
+  const run = spread ? t : null; if (spread) t += W_MS.run;
+  const othersOut = spread ? t : null; if (spread) t += W_MS.out;
+  const gave = o.gave ? t : null; if (o.gave) t += gaveMs;
+  const bs = basin ? t : null; if (basin) t += W_MS.basin;
+  return { cam, askerOut, run, othersOut, gave, basin: bs, end: t };
+}
+/** A wrong answer: W1, then W5 (he grows and gets his light, 600 ms), then a moment to read the line. */
+export const wrongPlanEnd = (cam: number): number => Math.round(Math.min(cam, W_MS.camMax) + W_MS.grow + W_MS.read);
+
+/*
+ * 2026-12-24 (MOTION-ORDER §4 "Weak devices") — how fast the map moves while something moves: the time between chained frames (the
+ * renderer reports every frame). Below 30 frames per second over the last frames, the order after an answer gets shorter (`rightPlan`
+ * weak). A pause (> 250 ms) is no frame time: the world rests.
+ */
+let lastFrameAt = 0, frameEma = 0, frameN = 0;
+export function noteMovingFrame(now: number): void {
+  const d = now - lastFrameAt;
+  lastFrameAt = now;
+  if (!(d > 0) || d > 250) return;
+  frameEma = frameN === 0 ? d : frameEma * 0.9 + d * 0.1;
+  frameN += 1;
+}
+export const weakMotion = (): boolean => frameN >= 12 && frameEma > 1000 / 30;

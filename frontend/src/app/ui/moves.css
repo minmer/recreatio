@@ -1,0 +1,98 @@
+/* ===========================================================================
+   2026-12-24 (MOTION-ORDER, documentation/world-map/MOTION-ORDER.md; the rules in documentation/COGITA.md "Motion and rewards") —
+   THE ONLY TIMES AND CURVES FOR CONTROLS. Loaded once for the whole app (last in ui/ui.css).
+
+   Seven rules: one reason; it starts at once; it never blocks; one thing at a time; only opacity, scale, translate and clip-path;
+   never ease-in, bouncing or a loop (except M6 without a number and W8); "Animacje" (`data-motion`, ui/motion.ts) always applies.
+   Nothing moves while typing, scrolling, with keyboard navigation, when a page is first shown, on the answers of a question, and on
+   anything only touched by the mouse pointer.
+
+   A new movement uses a rule M1 to M9 (here) or W1 to W9 (the world's renderer). If none fits, there is no movement — or the owner
+   is asked first. `npm run app:style` refuses times outside this file.
+   =========================================================================== */
+
+/* -- the values, exactly as ordered (§2) ------------------------------------------------------------------------------------------ */
+:root {
+  --mo-press: 120ms;  --mo-change: 180ms;  --mo-open: 220ms;  --mo-close: 140ms;
+  --mo-out: cubic-bezier(0.23, 1, 0.32, 1);      /* something appears or answers a tap */
+  --mo-move: cubic-bezier(0.65, 0, 0.35, 1);     /* something travels from one place to another */
+  --mo-from: 0.94;                                /* size a box starts from */
+  --mo-give: 0.98;                                /* how far a button gives way */
+}
+:root[data-motion='reduced'] { --mo-from: 1; --mo-give: 1; }
+:root[data-motion='off'] { --mo-press: 0ms; --mo-change: 0ms; --mo-open: 0ms; --mo-close: 0ms; --mo-from: 1; --mo-give: 1; }
+
+/* M1 press */
+.mo-press { transition: scale var(--mo-press) var(--mo-out); }
+.mo-press:active:not(:disabled) { scale: var(--mo-give); }
+
+/* M2 box above a thing: the outer element is placed by placeAbove, only the inner one (.mo-above) moves.
+   Never both on one element: `scale` would also scale the `transform` of the placement, and the box would slide. */
+.mo-above { transform-origin: 50% calc(100% + 16px); animation: mo-in var(--mo-open) var(--mo-out); }
+.mo-above.is-leaving { animation: mo-out var(--mo-close) var(--mo-out) forwards; pointer-events: none; }
+/* M3 menu: --mo-x / --mo-y = middle of its button, measured in the menu */
+.mo-menu { transform-origin: var(--mo-x, 50%) var(--mo-y, 0); animation: mo-in var(--mo-change) var(--mo-out); }
+@keyframes mo-in { from { opacity: 0; scale: var(--mo-from); } }
+@keyframes mo-out { to { opacity: 0; scale: calc((1 + var(--mo-from)) / 2); } }
+
+/* M4 marker: one layer as large as the bar, cut to the chosen option */
+.mo-bar { position: relative; isolation: isolate; }
+.mo-marker { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  clip-path: inset(var(--t) var(--r) var(--b) var(--l) round 999px); }
+.mo-marker.is-ready { transition: clip-path var(--mo-change) var(--mo-move); }
+:root[data-motion='reduced'] .mo-marker.is-ready { transition: none; }
+
+/* M5 switch */
+.mo-knob { transform-origin: left; transition: translate var(--mo-change) var(--mo-move), scale var(--mo-press) var(--mo-out); }
+[aria-checked='true'] > .mo-knob { translate: 18px 0; transform-origin: right; }
+:root[data-motion='full'] [role='switch']:active > .mo-knob { scale: 1.18 1; }
+:root[data-motion='reduced'] .mo-knob { transition: none; }
+
+/* M6 progress in the button: --p = 0…1, a real number */
+.mo-fill { position: absolute; inset: 0; transform-origin: left; scale: var(--p, 0) 1; transition: scale 240ms linear; }
+.mo-fill.is-open { scale: 1 1; transition: none; animation: mo-breathe 1600ms ease-in-out infinite; }
+@keyframes mo-breathe { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.6; } }
+:root[data-motion='off'] .mo-fill { transition: none; animation: none; }
+
+/* M7 placeholder and content lie in the same grid cell */
+.mo-swap { display: grid; }
+.mo-swap > * { grid-area: 1 / 1; }
+.mo-swap > .is-real { animation: mo-fade var(--mo-change) var(--mo-out); }
+.mo-swap > .is-gone { opacity: 0; transition: opacity var(--mo-change) var(--mo-out); pointer-events: none; }
+@keyframes mo-fade { from { opacity: 0; } }
+
+/* M8 search field grows out of its symbol at the right edge */
+.mo-search { clip-path: inset(0 0 0 0 round 999px); transition: clip-path var(--mo-open) var(--mo-out), visibility 0s; }
+.mo-search.is-shut { clip-path: inset(0 0 0 calc(100% - 44px) round 999px); visibility: hidden; transition: clip-path var(--mo-close) var(--mo-out), visibility 0s var(--mo-close); }
+:root[data-motion='reduced'] .mo-search, :root[data-motion='reduced'] .mo-search.is-shut { transition: none; }
+
+/* M9 next question */
+.mo-next { animation: mo-next var(--mo-change) var(--mo-out); }
+@keyframes mo-next { from { opacity: 0; translate: 0 6px; } }
+:root[data-motion='reduced'] .mo-next { animation-name: mo-fade; }
+
+/* W8 next step (the world): a soft light breathes, 50 % to 100 %, one breath in 2.4 s — the second loop §1.6 allows. A page element
+   above the map, so the map itself stands still. Reduced: it still breathes (only fading); off: it stands at three quarters. */
+.mo-glow { animation: mo-glow 1200ms var(--mo-move) infinite alternate; }
+@keyframes mo-glow { from { opacity: 0.5; } to { opacity: 1; } }
+:root[data-motion='off'] .mo-glow { animation: none; opacity: 0.75; }
+
+/* -- where the rules apply (no new times or curves below: only the values above) -------------------------------------------------- */
+
+/* M1 — every button with a surface, the round buttons and the tool tiles give way when pressed; never a tower, a person or an answer
+   (those are drawn by the map or use their own classes). A link button inside a sentence is a link, not a surface: it stays still.
+   `.wk-btn` keeps its own colour transitions (ui/components.css lists `scale` with them: transition lists never merge). */
+.wk-icon-btn, .wk-link-btn, .rg-ring, .rg-help, .cg-ch-circle, .bn-tile, .bn-circle, .bn-toolc { transition: scale var(--mo-press) var(--mo-out); }
+.wk-btn:active:not(:disabled),
+.wk-icon-btn:active:not(:disabled),
+.wk-link-btn:active:not(:disabled):not(:is(.wk-hint, .wk-lede, .wk-note, .wk-swap, p) .wk-link-btn),
+.rg-ring:active, .rg-help:active, .cg-ch-circle:active,
+.bn-tile:active:not(:disabled), .bn-circle:active:not(:disabled), .bn-toolc:active:not(:disabled) { scale: var(--mo-give); }
+
+/* M2 — the box grows out of the TIP of its pointer: placeAbove (ui/above.ts) gives the tip's place (`--wk-above-tip`, moved sideways
+   when the box keeps inside the picture) and the pointer's length (`--wk-above-gap`) to the outer element; the inner one inherits them,
+   so its origin stays on the tip and the tip stands still while the box grows (MOTION-ORDER §7 check 1). */
+.wk-above > .mo-above { transform-origin: var(--wk-above-tip, 50%) calc(100% + var(--wk-above-gap, 16px)); }
+
+/* M3 — a centred window (`Modal`) only fades in; it grows out of nothing. */
+.mo-fade { animation: mo-fade var(--mo-change) var(--mo-out); }

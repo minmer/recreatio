@@ -438,5 +438,27 @@
     "close": "Zamknij pomoc",
     "title": "Pomoc",
     "tour": "Rozpocznij wprowadzenie"
+  },
+  "invite": {
+    "start": "Zacznij tutaj",
+    "teacher": "Tutaj: od nauczyciela",
+    "resumeStory": "Tutaj: słuchaj dalej",
+    "resumeLab": "Tutaj: buduj dalej",
+    "fading": "Tutaj: krótka runda",
+    "tower": "Tutaj: twoja następna wieża",
+    "region": "Tutaj: coś dla ciebie",
+    "lab": "Tutaj: coś do odkrycia",
+    "story": "Tutaj: opowieść dla ciebie"
+  },
+  "find": {
+    "open": "Szukaj na mapie",
+    "label": "Szukaj regionów, wież, opowieści i laboratoriów",
+    "placeholder": "Nazwa…",
+    "close": "Zamknij wyszukiwanie",
+    "none": "Nic o tej nazwie.",
+    "region": "region",
+    "tower": "wieża",
+    "story": "opowieść",
+    "lab": "laboratorium"
   }
 }

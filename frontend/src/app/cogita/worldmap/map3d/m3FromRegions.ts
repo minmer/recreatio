@@ -18,7 +18,7 @@ import { islandOf as groundOf } from '../wmIsland';
 import { dueLevel, type Scene } from '../wmScene';
 import { pillarHeight } from '../wmState';
 import { FLAT, inkOn, tintOf, type RegionLayer } from '../regions/rgDraw';
-import { PALE_K, PATH_BACK, PATH_ON_TINT, PATH_W, pathLook, REST_C } from './m3Own';
+import { PALE_K, PATH_BACK, PATH_ON_TINT, PATH_SOFT, PATH_W, pathLook, REST_C } from './m3Own';
 import { reliefFromFields, seedOf, TOWER_FLAT, type ReliefFields } from './m3Relief';
 import { LAB } from './m3Model';
 import { walkersOf } from './m3Walkers';
@@ -425,7 +425,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   const strongSet = new Set([...layer.lanesShown, ...(o.route ?? [])]);
   const chosenSome = chain !== null || strongSet.size > 0 || layer.routes.some((rt) => rt.strong);
   const look = pathLook(pal.dark);
-  const calm = chosenSome ? PATH_BACK : 1;
+  const calm = chosenSome ? PATH_BACK : PATH_SOFT;
   const chosenPath = layer.chosenPath ?? null;
   /* 2026-12-24 (§5): a line is a pick target only while it is one of the chosen tower's own paths (`pathPick`); a host without
      `pathPick` keeps the older rule (`pickRoads`: lines only in a deepest region). */

@@ -1,0 +1,16 @@
+{
+  "work": {
+    "running": "Working…",
+    "count": "{done} of {total}",
+    "done": "Done",
+    "failed": "Failed – try again"
+  },
+  "shape": {
+    "lines": "Loading…",
+    "question": "Loading the question…",
+    "story": "Loading the page…",
+    "list": "Loading the list…",
+    "card": "Loading the picture…",
+    "lab": "Loading the laboratory…"
+  }
+}

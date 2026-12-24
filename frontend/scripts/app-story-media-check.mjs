@@ -8,6 +8,10 @@
  *      ganze Datei, Ausschnitt einer langen Aufnahme (Beginn, Ende genau einmal, Zeitgeber, Fortsetzen hinter dem Ende), dieselbe Datei
  *      nicht neu geöffnet, Springen in Grenzen, Geschwindigkeit, Musik (Start, leiser unter der Erzählung, dieselbe läuft weiter, Wechsel,
  *      aus, Schalter), Anhalten/Fortsetzen, verweigert/unterbrochen, fehlt/unlesbar, späte Quellen verworfen, Sperrbildschirm, dispose;
+ *   3b. 2026-12-24 — the sound without a gap (`story/storySound.ts`, two decks): the next file laid ready on the free deck, "nearly over"
+ *      `lead` s before the end, the next clip joined at once while the old one rings out (fading, then stopped, never reported), the same
+ *      long recording read on without a seam, a far piece / Dalej cut, pause and a new play drop the ringing clip, a short clip ends
+ *      without "nearly over", the speed on both decks, opening only, dispose;
  *   4. `MediaImage` (ohne Baza / ohne Medium: der alt-Text an seiner Stelle) und `storyMediaDocs` (alle Medien eines Odcinek auf einem Ablauf).
  *
  *   node scripts/app-story-media-check.mjs
@@ -27,6 +31,7 @@ await writeFile(entry, `
 export * from '${app}cogita/media/svgClean';
 export { mimeOf, mediaTypeOf, MEDIA_EXTENSIONS, probeMedia, MediaSourceError, readPackage, packageText, storyMediaDocs, keepStoryOffline } from '${app}cogita/media/mediaStore';
 export { createStoryAudio, clipBounds, clampRate, MUSIC_VOLUME, MUSIC_DUCKED, FADE_MS } from '${app}cogita/media/storyAudio';
+export { createStorySound } from '${app}cogita/story/storySound';
 export { MediaImage, showableImage } from '${app}cogita/media/MediaImage';
 export { IMAGE_MIMES, mediaKindOf, longFileSpans, episodeBindingsOf } from '${app}cogita/story/storyCore';
 export { readEpisode } from '${app}cogita/layers/layers';
@@ -327,6 +332,113 @@ const settle = () => run(M.FADE_MS + 50);
     [voice.src, tune.src, released.includes('s05'), handlers.size, voice.listeners(), ms.playbackState, released.includes('p3') && released.includes('p4')], ['', '', true, 0, 0, 'none', true]);
   await audio.play({ media: media('s06') });
   check('after dispose nothing plays', [voice.src, sources.includes('s06')], ['', false]);
+}
+
+/* == 3b. Ohne Lücke: zwei Decks (story/storySound.ts) ===================================================================================== */
+{
+  const decks = [];
+  const got = [];
+  const opened = [];
+  const src2 = (_lib, m) => { opened.push(m.id); return Promise.resolve({ url: `blob:${m.id}`, release() { got.push(m.id); } }); };
+  const said = [];
+  const ev = { onTime: () => {}, onEnded: () => said.push('ended'), onNearEnd: () => said.push('near'), onError: (r) => said.push(`error:${r}`), onPlaying: (p) => said.push(p ? 'on' : 'off') };
+  const sound = M.createStorySound({}, ev, { audio: () => { const a = new FakeAudio(); decks.push(a); return a; }, source: src2, session: () => null, setTimer, clearTimer, metadata: (i) => i }, { lead: 1 });
+  const [A, music, B] = decks;
+  check('two narration decks around the music: the second one silent, the music loops', [decks.length, music.loop, B.volume], [3, true, 0]);
+  A.duration = 10; B.duration = 8;
+  const mA = media('A', { duration: 10 }), mB = media('B', { duration: 8 });
+  await sound.play({ media: mA });
+  check('the first clip plays on the first deck', [A.src, A.paused, sound.playing, said], ['blob:A', false, true, ['on']]);
+  sound.prefetch(mB, 0, true);
+  await flush(); await flush();
+  check('prefetch with buffer: the next file opened and laid ready on the free deck (silent, at its first second), the first one plays on',
+    [opened, B.src, B.paused, B.volume, B.currentTime, A.paused], [['A', 'B'], 'blob:B', true, 0, 0, false]);
+  run(8800);
+  check('"nearly over" not before lead seconds before the end', said.includes('near'), false);
+  A.currentTime = 9; run(300);
+  check('"nearly over" exactly once, 1 s before the end', said.filter((x) => x === 'near').length, 1);
+  said.length = 0;
+  await sound.play({ media: mB }, 0, 'join');
+  check('join: the next clip starts at once on the ready deck (not opened again), the old one still sounds under it',
+    [opened.filter((x) => x === 'B').length, B.paused, B.volume, A.paused, sound.playing], [1, false, 1, false, true]);
+  run(500);
+  const half = A.volume;
+  check('… the old one fades (equal power: still clearly heard half way)', half > 0.5 && half < 0.9, true);
+  run(600);
+  check('… and stops at its end; it reports nothing (no end, no "stopped")', [A.paused, A.volume, said], [true, 0, ['on']]);
+  check('the time is the new clip\'s', sound.time(), 0);
+
+  /* The tail ends by itself ('ended' of its element) before its timer. */
+  said.length = 0;
+  sound.prefetch(mA, 0, true); await flush(); await flush();
+  check('the next one laid ready on the deck that is free again', [A.src, A.paused, A.volume], ['blob:A', true, 0]);
+  B.currentTime = 7; run(1100);
+  await sound.play({ media: mA }, 0, 'join');
+  B.paused = true; B.emit('ended');
+  check('an "ended" of the ringing deck only drops it (no end reported for the new clip)', [said.includes('ended'), sound.playing, B.volume], [false, true, 0]);
+
+  /* A short clip: no "nearly over" — it ends, and the next comes at once (the player does that). */
+  said.length = 0;
+  const short = media('S', { duration: 1.5 });
+  await sound.play({ media: short, from: 0, to: 1.5 });
+  run(1600);
+  check('a clip shorter than two leads: no "nearly over", only its end', [said.includes('near'), said.includes('ended')], [false, false]);
+  const deckNow = [A, B].find((d) => d.src === 'blob:S');
+  deckNow.currentTime = 1.5; run(1600);
+  check('… ended by its bound', said.filter((x) => x === 'ended').length, 1);
+
+  /* The same long recording read on: no seam, no second voice. */
+  said.length = 0;
+  const L = media('L', { duration: 40 });
+  await sound.play({ media: L, from: 0, to: 12 });
+  const deckL = [A, B].find((d) => d.src === 'blob:L');
+  deckL.duration = 40;
+  deckL.currentTime = 11; run(50);
+  const openedL = opened.filter((x) => x === 'L').length;
+  await sound.play({ media: L, from: 12, to: 30 }, 0, 'join');
+  check('the next piece of the same recording (it begins where this one ends): it simply plays on — no seek, no new source, one deck',
+    [deckL.currentTime, deckL.paused, opened.filter((x) => x === 'L').length, [A, B].filter((d) => !d.paused).length, sound.time()], [11, false, openedL, 1, 0]);
+  deckL.currentTime = 30; deckL.emit('timeupdate');
+  check('… and ends at the end of the new piece', said.filter((x) => x === 'ended').length, 1);
+  await sound.play({ media: L, from: 0, to: 12 });
+  deckL.currentTime = 11;
+  await sound.play({ media: L, from: 30, to: 40 }, 0, 'join');
+  check('a far piece of the same recording: one element jumps there (cut)', [deckL.currentTime, [A, B].filter((d) => !d.paused).length], [30, 1]);
+
+  /* Dalej / a jump: cut. Pause drops a ringing clip. */
+  const mC = media('C', { duration: 10 }), mD = media('D', { duration: 10 });
+  await sound.play({ media: mC });
+  const deckC = [A, B].find((d) => d.src === 'blob:C'); deckC.duration = 10; deckC.currentTime = 9;
+  await sound.play({ media: mD }, 0, 'join');
+  check('join from C to D: both sound for a moment', [A.paused, B.paused], [false, false]);
+  await sound.play({ media: mC }, 0, 'cut');
+  check('a cut (Dalej, a jump) stops the ringing clip at once', [A, B].filter((d) => !d.paused).length, 1);
+  deckC.currentTime = 9;
+  const deckC2 = [A, B].find((d) => d.src === 'blob:C'); deckC2.duration = 10; deckC2.currentTime = 9;
+  await sound.play({ media: mD }, 0, 'join');
+  sound.pause();
+  check('pause holds the clip and drops the one ringing out', [A.paused, B.paused, sound.playing], [true, true, false]);
+  await sound.play({ media: mC }, 0, 'join');
+  check('a join while held is a cut (and nothing plays until resume)', [A.paused, B.paused], [true, true]);
+  await sound.resume();
+  check('resume plays the clip of now only', [A, B].filter((d) => !d.paused).length, 1);
+
+  /* Speed on both decks, pitch kept by the default element. */
+  sound.setRate(1.5);
+  check('the speed applies to both decks', [A.playbackRate, B.playbackRate], [1.5, 1.5]);
+  sound.setRate(9);
+  check('… clamped', [A.playbackRate, B.playbackRate], [2, 2]);
+  sound.setRate(1);
+
+  /* Opening only (the step after the next): no deck changes; at most two kept open. */
+  const srcs = [A.src, B.src];
+  sound.prefetch(media('O1'), 0, false); sound.prefetch(media('O2'), 0, false); sound.prefetch(media('O3'), 0, false);
+  await flush(); await flush();
+  check('prefetch without buffer only opens (no deck takes it); at most two kept open', [[A.src, B.src], opened.includes('O3'), got.includes('O1')], [srcs, true, true]);
+
+  sound.dispose();
+  await flush();
+  check('dispose: both decks emptied and silent, listeners off', [A.src, B.src, A.listeners(), B.listeners(), got.includes('O3')], ['', '', 0, 0, true]);
 }
 
 /* == 4. Bild und Medien einer Geschichte ================================================================================================ */

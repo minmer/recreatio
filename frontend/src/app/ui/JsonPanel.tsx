@@ -21,15 +21,23 @@
  * `JSON.parse` ein Dokument nicht, weil ein Wzór einfache Backslashes trägt
  * (`"$\alpha$"`) oder die Antwort im Zaun ```json steht, wird das ausgebessert —
  * und über dem Plan gesagt, wie oft.
+ *
+ * <b>2026-12-24 (MOTION-ORDER M6)</b> — der Knopf des Imports füllt sich (`WorkButton`): `stage(what, done, total)` gibt mit dem Wort
+ * auch die echte Zahl („120 z 400"), sonst die ruhige Schleife; das Wort des Schritts steht neben dem Knopf. Danach ein Haken (900 ms),
+ * erst dann das Ergebnis; ein Fehler sagt es auf dem Knopf, ein Tipp versucht es noch einmal.
  */
 
 import { Fragment, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { WORK_READY, WorkButton, type WorkState } from './WorkButton';
 
 import { readJsonText } from '../core/jsonText';
 import { WorkspaceError } from '../core/session';
 import { samplesOf, sectionsOf, sectionText, type JsonNode, type JsonSection } from '../core/jsonTree';
 import { useT } from '../core/i18n';
 import { MessageList } from './MessageList';
+
+/** Room on the import button for a count up to this ("99999 of 99999": a whole world of 20 000 entries). */
+const MOST_ITEMS = 99999;
 
 export interface JsonPreview {
   readonly lines: readonly string[];
@@ -103,7 +111,8 @@ export function JsonPanel({
   /** Einstellungen des Imports, je nach Dokument. */
   options?: (doc: unknown) => ReactNode;
   importLabel: string;
-  onImport: (doc: unknown, stage: (what: string) => void) => Promise<JsonPreview>;
+  /** `stage(what, done, total)`: what happens now — with the real count when there is one (the button fills to it). */
+  onImport: (doc: unknown, stage: (what: string, done?: number, total?: number) => void) => Promise<JsonPreview>;
   /** Ein Hinweis direkt über dem Knopf — etwa, dass ungespeicherte Änderungen mitgehen. */
   note?: ReactNode;
   busy?: boolean;
@@ -117,6 +126,10 @@ export function JsonPanel({
   const [exporting, setExporting] = useState(false);
   const [text, setText] = useState('');
   const [stage, setStage] = useState<string | null>(null);
+  /* 2026-12-24 (M6) — the import as its button sees it; the result waits for the tick (`settle`). */
+  const [importing, setImporting] = useState<WorkState>(WORK_READY);
+  const runs = useRef(0);
+  const result = useRef<JsonPreview | null>(null);
   const [done, setDone] = useState<JsonPreview | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [copied, setCopied] = useState<'export' | 'doc' | null>(null);
@@ -184,16 +197,31 @@ export function JsonPanel({
     setFailed(null);
     setDone(null);
     setStage(t('ui.json.importing'));
+    runs.current += 1;
+    const n = runs.current;
+    setImporting({ kind: 'running', run: n });
     try {
-      const result = await onImport(parsed.value, setStage);
-      setDone(result);
-      setText('');
-      setExported(null);
+      result.current = await onImport(parsed.value, (what, at, total) => {
+        setStage(what);
+        setImporting(at !== undefined && total !== undefined && total > 0 ? { kind: 'running', run: n, done: at, total } : { kind: 'running', run: n });
+      });
+      setImporting({ kind: 'done', run: n });
     } catch (e) {
       setFailed(e instanceof WorkspaceError ? e.message : e instanceof Error ? e.message : t('ui.json.importFailed'));
-    } finally {
+      setImporting({ kind: 'failed', run: n });
       setStage(null);
     }
+  };
+  /* After the tick: what was imported, and the field is empty again (until then the plan stays as it was). */
+  const settle = () => {
+    const shown = result.current;
+    result.current = null;
+    setStage(null);
+    setImporting(WORK_READY);
+    if (shown === null) return;
+    setDone(shown);
+    setText('');
+    setExported(null);
   };
 
   const working = busy || stage !== null;
@@ -286,9 +314,9 @@ export function JsonPanel({
                   {options?.(parsed.value)}
                   {note !== undefined && note !== null && <p className="wk-hint">{note}</p>}
                   <div className="wk-actions">
-                    <button type="button" className="wk-btn" disabled={working} onClick={() => void run()}>
-                      {stage ?? importLabel}
-                    </button>
+                    <WorkButton label={importLabel} busyLabel={t('ui.json.importing')} counts={MOST_ITEMS} state={importing.kind === 'failed' && failed === null ? WORK_READY : importing} onRun={() => void run()}
+                      disabled={busy} onSettled={settle} attrs={{ 'data-json-import': '' }} />
+                    {stage !== null && importing.kind === 'running' && <span className="ui-work-said" data-json-stage="">{stage}</span>}
                   </div>
                 </div>
               )}

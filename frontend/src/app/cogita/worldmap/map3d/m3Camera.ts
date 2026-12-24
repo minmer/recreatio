@@ -286,7 +286,8 @@ export function flightMs(from: Cam3, to: Cam3, motion: 'full' | 'reduced' | 'off
   if (motion !== 'full') return 0;
   const travel = Math.hypot(to.x - from.x, to.y - from.y) / Math.max(1, Math.min(from.dist, to.dist));
   const zoom = Math.abs(Math.log(to.dist / Math.max(1, from.dist)));
-  return Math.round(450 + 550 * Math.min(1, (travel + zoom) / 3));
+  /* 2026-12-24 (MOTION-ORDER W1) — 700 ms nearby, never more than 900 ms; slow at the start and the end (easeInOut in flightAt). */
+  return Math.round(700 + 200 * Math.min(1, (travel + zoom) / 3));
 }
 
 /** The camera during a flight at `now` (the end once it is over). */

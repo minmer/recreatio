@@ -42,6 +42,9 @@ export interface GuardianMark {
   readonly state: 'stand' | 'gathering' | 'gathered' | 'gaveWay';
   /** 0 … 1: a quick answer's slightly brighter light. */
   readonly bright?: number;
+  /** 2026-12-24 (MOTION-ORDER §4) — when his change (a light going out, growing) starts (performance.now(); absent: at once): the host
+   *  puts the steps of a moment one after another. */
+  readonly since?: number;
 }
 /** Walk the members from their tower tops to a loose circle round (x, y); `since` = performance.now() at the start. */
 export interface GuardianGather { readonly x: number; readonly y: number; readonly members: readonly string[]; readonly since: number }
@@ -54,6 +57,9 @@ export type WalkerTalk = 'bubble' | 'lock';
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const easeG = (k: number): number => (k <= 0 ? 0 : k >= 1 ? 1 : k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+/** 2026-12-24 (MOTION-ORDER §1.6: never ease-in) — what appears, fades or answers starts fast and settles (the CSS `--mo-out` feel);
+ *  only what travels (camera, walking, sinking) eases in and out (`easeG`). */
+export const easeOut = (k: number): number => (k <= 0 ? 0 : k >= 1 ? 1 : 1 - (1 - k) ** 3);
 
 /** A stable 0 … 1 per key (FNV-1a). */
 export function hashOf(key: string): number {
@@ -79,8 +85,9 @@ export const GUARD_TOP = 0.99;
 /** His drawn height now (world units): `height` × growth, shrinking a little while he goes (as the 3D figure). */
 export const poseHeight = (height: number, p: { readonly scale: number; readonly here: number }): number => height * p.scale * (0.55 + 0.45 * p.here);
 /** A wrong answer: he grows a little — GROW_STEP per step, never more than GROW_CAP steps. */
-export const GROW_STEP = 0.07, GROW_CAP = 4;
-export const growthOf = (grown: number): number => 1 + GROW_STEP * Math.max(0, Math.min(GROW_CAP, Number.isFinite(grown) ? grown : 0));
+/** 2026-12-24 (MOTION-ORDER W5) — 13 % per mistake, never more than 160 % of his size. */
+export const GROW_STEP = 0.13, GROW_CAP = 5, GROW_LIMIT = 1.6;
+export const growthOf = (grown: number): number => Math.min(GROW_LIMIT, 1 + GROW_STEP * Math.max(0, Math.min(GROW_CAP, Number.isFinite(grown) ? grown : 0)));
 /** A faded tower's guardian. */
 export const FADED_ALPHA = 0.5;
 
@@ -194,8 +201,14 @@ export function fitLives(s: readonly LifeSpot[], n: number): void {
   }
 }
 
-/** How long a light takes to go out or come (ms) and a growth step (ms). */
-export const LIGHT_FADE_MS = 450, GROW_MS = 500;
+/** How long a light takes to go out or come (ms) and a growth step (ms). 2026-12-24 (MOTION-ORDER W4, W5): 600 ms each; a light going
+ *  out grows to LIGHT_OUT_SCALE × its size while it fades (`lightOutK`). */
+export const LIGHT_FADE_MS = 600, GROW_MS = 600, LIGHT_OUT_SCALE = 2.4;
+/** A light going out, `f` = how much of it is still there (1 … 0): its size factor (1 → 2.4) and its opacity (1 → 0). */
+export const lightOutK = (f: number): { readonly s: number; readonly a: number } => {
+  const k = 1 - clamp01(f);
+  return { s: 1 + (LIGHT_OUT_SCALE - 1) * k, a: clamp01(f) };
+};
 
 /**
  * What changes per guardian between two inputs, eased: his lights (a light going out fades, a new one comes) and his growth. Pure in
@@ -215,10 +228,10 @@ export class GuardianTrack {
       const grown = Math.min(GROW_CAP, Math.max(0, g.grown));
       if (e === undefined) { this.m.set(g.tower, { l0: g.lights, l1: g.lights, lt: 0, g0: grown, g1: grown, gt: 0 }); continue; }
       if (e.l1 !== g.lights) {
-        const cur = this.lightsAt(g.tower, now), at = g.lights < cur ? arrive?.get(g.tower) ?? now : now;
+        const cur = this.lightsAt(g.tower, now), at = g.lights < cur ? g.since ?? arrive?.get(g.tower) ?? now : g.since ?? now;
         e.l0 = motion === 'full' ? cur : g.lights; e.l1 = g.lights; e.lt = motion === 'full' ? Math.max(now, at) : 0;
       }
-      if (e.g1 !== grown) { const cur = this.grownAt(g.tower, now); e.g0 = motion === 'full' ? cur : grown; e.g1 = grown; e.gt = motion === 'full' ? now : 0; }
+      if (e.g1 !== grown) { const cur = this.grownAt(g.tower, now); e.g0 = motion === 'full' ? cur : grown; e.g1 = grown; e.gt = motion === 'full' ? Math.max(now, g.since ?? now) : 0; }
     }
     for (const k of [...this.m.keys()]) if (!seen.has(k)) this.m.delete(k);
   }
@@ -226,14 +239,16 @@ export class GuardianTrack {
     const e = this.m.get(tower);
     if (e === undefined) return 0;
     if (e.lt === 0) return e.l1;
-    return e.l0 + (e.l1 - e.l0) * easeG((now - e.lt) / LIGHT_FADE_MS);
+    return e.l0 + (e.l1 - e.l0) * easeOut((now - e.lt) / LIGHT_FADE_MS);
   }
   grownAt(tower: string, now: number): number {
     const e = this.m.get(tower);
     if (e === undefined) return 0;
     if (e.gt === 0) return e.g1;
-    return e.g0 + (e.g1 - e.g0) * easeG((now - e.gt) / GROW_MS);
+    return e.g0 + (e.g1 - e.g0) * easeOut((now - e.gt) / GROW_MS);
   }
+  /** 2026-12-24 (W4) — his light is going out now (not coming): the fading one grows while it fades. */
+  going(tower: string): boolean { const e = this.m.get(tower); return e !== undefined && e.lt !== 0 && e.l1 < e.l0; }
   /** Until when something still changes (frames until then). */
   until(): number {
     let u = 0;
@@ -246,10 +261,15 @@ export class GuardianTrack {
 
 /* -- Gathering --------------------------------------------------------------------------------------------------------------------- */
 
-/** All of them within about this time (ms): each starts within DELAY_MAX, steps down, walks WALK_MIN_MS … WALK_MAX_MS. */
-export const GATHER_MS = 3000, DELAY_MAX = 700, WALK_MIN_MS = 650, WALK_MAX_MS = 1500, GATHER_SPEED = 150;
-/** Stepping down from his tower's top to its foot (ms): a little longer from a taller tower. */
-export const descendMs = (h: number): number => 380 + Math.min(360, Math.max(0, h) * 3);
+/**
+ * 2026-12-24 (MOTION-ORDER W2) — they step down in 400 ms, then walk at most 1.7 s, each 120 ms after the one before (closer together
+ * when there are many: the last one never starts later than DELAY_MAX); all of them stand within GATHER_MS = 3.3 s.
+ */
+export const GATHER_MS = 3300, STAGGER_MS = 120, DELAY_MAX = 1200, WALK_MIN_MS = 650, WALK_MAX_MS = 1700, GATHER_SPEED = 150, DESCEND_MS = 400;
+/** Stepping down from his tower's top to its foot (ms): always DESCEND_MS (`h` kept for the callers). */
+export const descendMs = (h: number): number => (Number.isFinite(h) ? DESCEND_MS : DESCEND_MS);
+/** The start of the `k`-th of `n` (ms after the gathering began). */
+export const gatherDelay = (k: number, n: number): number => Math.round(k * Math.min(STAGGER_MS, n <= 1 ? STAGGER_MS : DELAY_MAX / (n - 1)));
 /** World units per step of the feet. */
 export const GUARD_STRIDE = 5;
 
@@ -292,8 +312,8 @@ export function gatherSlots(cx: number, cy: number, members: readonly GatherMemb
     const far = Math.hypot(x - ex, y - ey);
     out[o.i] = {
       tower: o.m.tower, x, y, yaw: Math.atan2(x - cx, y - cy),
-      /* Spread like the golden angle: never the same moment, the first not always the same. */
-      delay: Math.round(((k * 0.618034 + h * 0.37) % 1) * DELAY_MAX), descend: descendMs(o.m.h),
+      /* W2: one after the other round the ring, STAGGER_MS apart (never the same moment). */
+      delay: gatherDelay(k, n), descend: descendMs(o.m.h),
       walk: Math.round(Math.max(WALK_MIN_MS, Math.min(WALK_MAX_MS, (far / GATHER_SPEED) * 1000))), ex, ey
     };
   });
@@ -304,17 +324,25 @@ export const gatherEnd = (slots: readonly GatherSlot[]): number => slots.reduce(
 
 /* -- Gave way: bow, go, sink, flowers ------------------------------------------------------------------------------------------- */
 
-export const BOW_MS = 650, GO_MS = 1700, SINK_MS = 1400, SINK_K = 0.12, FLOWER_MS = 2200;
+/**
+ * 2026-12-24 (MOTION-ORDER W6) — he bows and fades in GO_MS = 800 ms (the bow in the first BOW_MS); SINK_AFTER ms after he began, his
+ * tower sinks for SINK_MS (the land changes its colour with it); then the flowers come up within FLOWERS_IN ms. All of it: FLOWER_MS.
+ */
+export const BOW_MS = 350, GO_MS = 800, SINK_AFTER = 200, SINK_MS = 900, SINK_K = 0.12, FLOWERS_IN = 600, FLOWER_MS = SINK_AFTER + SINK_MS + FLOWERS_IN;
+/** The whole of W6 (ms): he is gone, the tower has sunk, the flowers stand. */
+export const GAVE_MS = Math.max(GO_MS, FLOWER_MS);
 
 /** He gave way `t` ms ago: how far he bows (0 … 1), how much he is still there (1 … 0), how far he stepped back (world units). */
 export function gaveAt(t: number): { readonly bow: number; readonly here: number; readonly back: number } {
-  if (t >= GO_MS) return { bow: 0, here: 0, back: 4 };
-  if (t <= BOW_MS) return { bow: easeG(t / (BOW_MS * 0.6)), here: 1, back: 0 };
+  if (t >= GO_MS) return { bow: 0, here: 0, back: 3 };
+  if (t <= BOW_MS) return { bow: easeOut(t / BOW_MS), here: 1, back: 0 };
   const u = (t - BOW_MS) / (GO_MS - BOW_MS);
-  return { bow: 1 - easeG(u * 1.6), here: 1 - easeG(u), back: 4 * easeG(u) };
+  return { bow: 1 - 0.4 * easeOut(u), here: 1 - easeOut(u), back: 3 * easeOut(u) };
 }
 /** How far his tower has sunk (share of its height: 0 … SINK_K). */
-export const sinkAt = (t: number): number => SINK_K * easeG((t - 300) / SINK_MS);
+export const sinkAt = (t: number): number => SINK_K * easeG((t - SINK_AFTER) / SINK_MS);
+/** How far the land under him has taken its new colour (0 … 1): with the sink. */
+export const landAt = (t: number): number => easeG((t - SINK_AFTER) / SINK_MS);
 
 /** One small flower on his land. */
 export interface Flower { readonly x: number; readonly y: number; readonly size: number; readonly tone: number; readonly delay: number }
@@ -335,15 +363,17 @@ export function flowersOf(tower: string, x: number, y: number, r: number, inside
     const a = hashOf(`${tower}:${tries}:a`) * Math.PI * 2, d = r * (1.3 + 2.2 * Math.sqrt(hashOf(`${tower}:${tries}:d`)));
     const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
     if (inside !== undefined && !inside(px, py)) continue;
-    out.push({ x: px, y: py, size: 0.75 + 0.5 * hashOf(`${tower}:${tries}:s`), tone: Math.floor(hashOf(`${tower}:${tries}:t`) * FLOWER_TONES.length) % FLOWER_TONES.length, delay: Math.round(500 + 900 * (i / FLOWERS_N) + 200 * hashOf(`${tower}:${tries}:w`)) });
+    out.push({ x: px, y: py, size: 0.75 + 0.5 * hashOf(`${tower}:${tries}:s`), tone: Math.floor(hashOf(`${tower}:${tries}:t`) * FLOWER_TONES.length) % FLOWER_TONES.length, delay: Math.round(SINK_AFTER + SINK_MS + FLOWER_SPREAD * (0.7 * (i / FLOWERS_N) + 0.3 * hashOf(`${tower}:${tries}:w`))) });
     i += 1;
   }
   if (FLOWERS.size > 400) FLOWERS.clear();
   FLOWERS.set(k, out);
   return out;
 }
+/** W6: the flowers start one after another within FLOWER_SPREAD ms; each comes up in FLOWERS_IN − FLOWER_SPREAD. */
+const FLOWER_SPREAD = 240;
 /** How far a flower has come up (0 … 1). */
-export const flowerAt = (f: Flower, t: number): number => easeG((t - f.delay) / (FLOWER_MS - 1100));
+export const flowerAt = (f: Flower, t: number): number => easeOut((t - f.delay) / (FLOWERS_IN - FLOWER_SPREAD));
 
 /* -- The pose of a guardian now ------------------------------------------------------------------------------------------------- */
 
@@ -406,8 +436,8 @@ const walkK = (u: number): number => { const v = clamp01(u); return v < 0.2 ? (v
 
 /* -- The light along the paths ----------------------------------------------------------------------------------------------------- */
 
-/** How long the light runs to its towers (ms; all of them at once). */
-export const RUN_MS = 1500;
+/** How long the light runs to its towers (ms; all of them at once). 2026-12-24 (MOTION-ORDER W3): 1000 ms for every path, however long. */
+export const RUN_MS = 1000;
 export interface RunPath { readonly to: string; readonly points: readonly number[]; readonly length: number; readonly onPaths: boolean }
 
 interface LaneLike { readonly fromId: string; readonly toId: string; readonly points: readonly number[] }
@@ -576,7 +606,7 @@ export function guardiansUntil(g: GuardiansDrawn | undefined): number {
   let u = 0;
   if (g.gather !== null) u = Math.max(u, g.gather.since + gatherEnd(g.gather.slots) + 50);
   if (g.run !== null) u = Math.max(u, g.run.since + RUN_MS + 50);
-  for (const w of g.gaveWay) u = Math.max(u, w.since + Math.max(GO_MS, SINK_MS + 300, FLOWER_MS) + 50);
+  for (const w of g.gaveWay) u = Math.max(u, w.since + GAVE_MS + 50);
   return u;
 }
 

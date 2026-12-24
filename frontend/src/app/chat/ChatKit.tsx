@@ -163,7 +163,7 @@ export function PopMenu({ anchor, from, items = [], label, onClose, children, ki
   const box = useRef<HTMLDivElement | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
-  const [spot, setSpot] = useState<{ left: number; top: number } | null>(null);
+  const [spot, setSpot] = useState<{ left: number; top: number; x: number; y: number } | null>(null);
   const [theme] = useState(() => themeOf(from));
 
   useLayoutEffect(() => {
@@ -176,17 +176,27 @@ export function PopMenu({ anchor, from, items = [], label, onClose, children, ki
     const m = 8;
     let left: number;
     let top: number;
+    /* Where it grows from (MOTION-ORDER M3): the middle of its button — or the point of the right click / long press. */
+    let cx: number;
+    let cy: number;
     if ('x' in anchor) {
       left = anchor.x + w > vw - m ? anchor.x - w : anchor.x;
       top = anchor.y + h > vh - m ? anchor.y - h : anchor.y;
+      cx = anchor.x;
+      cy = anchor.y;
     } else {
       const r = anchor.rect;
       left = r.right - w < m ? r.left : r.right - w;
       top = anchor.above === true ? r.top - h - 6 : r.bottom + 6;
       if (anchor.above !== true && top + h > vh - m) top = r.top - h - 6;
       if (anchor.above === true && top < m) top = r.bottom + 6;
+      cx = r.left + r.width / 2;
+      cy = r.top + r.height / 2;
     }
-    setSpot({ left: Math.max(m, Math.min(left, vw - w - m)), top: Math.max(m, Math.min(top, vh - h - m)) });
+    left = Math.max(m, Math.min(left, vw - w - m));
+    top = Math.max(m, Math.min(top, vh - h - m));
+    /* Measured in the menu, from the side it really opened on (below: above its top edge; above: below its bottom edge). */
+    setSpot({ left, top, x: cx - left, y: cy - top });
   }, [anchor]);
 
   useEffect(() => {
@@ -259,10 +269,14 @@ export function PopMenu({ anchor, from, items = [], label, onClose, children, ki
   return createPortal(
     <div
       ref={box}
-      className={cls('ch-layer', 'ch-pop', kind === 'emoji' && 'is-emoji')}
+      className={cls('ch-layer', 'ch-pop', 'mo-menu', kind === 'emoji' && 'is-emoji')}
       role="menu"
       aria-label={label}
-      style={{ ...theme, left: spot?.left ?? 0, top: spot?.top ?? 0, visibility: spot === null ? 'hidden' : 'visible' }}
+      /* `.mo-menu` (ui/moves.css, M3): 0.94 → 1 with fading, 180 ms, out of `--mo-x/--mo-y` — set before the first frame is drawn. */
+      style={{
+        ...theme, left: spot?.left ?? 0, top: spot?.top ?? 0, visibility: spot === null ? 'hidden' : 'visible',
+        ...(spot === null ? {} : { '--mo-x': `${spot.x}px`, '--mo-y': `${spot.y}px` })
+      } as CSSProperties}
       onKeyDown={walk}
       onContextMenu={(e) => e.preventDefault()}
     >

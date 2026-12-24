@@ -4,7 +4,8 @@
       "off": "Keep on this device",
       "on": "On this device",
       "busy": "Saving…",
-      "part": "Saving… {n}%"
+      "part": "Saving… {n}%",
+      "failed": "Not saved"
     },
     "title": "This world on this device",
     "what": "Everything this world needs is saved on this device: its knowledge and questions, its pictures and sounds, and your progress. It then opens at once, and you can learn without the internet. When there is a connection, only new things are fetched and your answers are sent.",

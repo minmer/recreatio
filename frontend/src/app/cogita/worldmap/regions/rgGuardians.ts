@@ -12,7 +12,7 @@
  */
 
 import type { Rgb } from '../wmColors';
-import { DOT_CORE, DOT_STEP_MIN, FIT_MIN, LIGHT_COOL, LIGHT_WARM, LINE_ENDS, lightsLayoutKept, TALK_H, TALK_W, type WalkerTalk } from '../map3d/m3Guardians';
+import { DOT_CORE, DOT_STEP_MIN, FIT_MIN, LIGHT_COOL, LIGHT_WARM, LINE_ENDS, lightOutK, lightsLayoutKept, TALK_H, TALK_W, type WalkerTalk } from '../map3d/m3Guardians';
 
 const BUBBLE_DOTS = [-3.2, 0, 3.2] as const, SIDES = [-1, 1] as const;
 const css = (c: Rgb, a = 1): string => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
@@ -64,13 +64,14 @@ export function drawLight(ctx: CanvasRenderingContext2D, x: number, y: number, s
  * From 8 on one short line of light: a soft edge (dark land: a glow; light land: a darker rim), the light, its warm share at the right.
  * `maxW` (px, from `fitLives`): the width it may take beside its neighbours — dots move closer, the line gets shorter.
  */
-export function drawLights(ctx: CanvasRenderingContext2D, x: number, y: number, u: number, n: number, warm: number, alpha: number, bright: number, dark: boolean, maxW = Infinity): void {
+export function drawLights(ctx: CanvasRenderingContext2D, x: number, y: number, u: number, n: number, warm: number, alpha: number, bright: number, dark: boolean, maxW = Infinity, going = false): void {
   const L = lightsLayoutKept(n, warm);
   if (L.kind === 'none') return;
   const s = u * (2.8 + 0.35 * bright), a = alpha * (0.9 + 0.1 * bright);
   if (L.kind === 'dots') {
     const k = L.dots.length, step = k > 1 ? Math.max(DOT_STEP_MIN * u, Math.min(u, (maxW - DOT_CORE * u) / (k - 1))) : u;
-    for (const d of L.dots) drawLight(ctx, x + d.x * step, y, s, a * d.a, d.warm, dark);
+    /* 2026-12-24 (MOTION-ORDER W4) — a light going out grows to 2.4× its size while it fades (600 ms); a coming light only fades in. */
+    for (const d of L.dots) drawLight(ctx, x + d.x * step, y, going && d.a < 1 ? s * lightOutK(d.a).s : s, a * d.a, d.warm, dark);
   } else {
     const full = L.len * u, len = Math.max(FIT_MIN * full, Math.min(full, maxW - LINE_ENDS * u));
     const x0 = x - len / 2, x1 = x0 + len, xw = x1 - (len * L.warmLen) / L.len;
@@ -157,4 +158,37 @@ export function drawFlower(ctx: CanvasRenderingContext2D, x: number, y: number, 
   ctx.fillStyle = 'rgba(214,170,60,0.95)';
   ctx.beginPath(); ctx.arc(x, y, q * 0.3, 0, Math.PI * 2); ctx.fill();
   ctx.globalAlpha = 1;
+}
+
+/*
+ * 2026-12-24 (MOTION-ORDER W7) — LOCK BECOMES SPEECH BUBBLE: the person is content — the lock fades out in LOCK_OUT_MS, then the bubble
+ * grows from 0.6 to 1 (and fades in) in BUBBLE_IN_MS. Reduced motion: the same fades, no growing; off: at once. One track per picture.
+ */
+export const LOCK_OUT_MS = 120, BUBBLE_IN_MS = 220;
+const easeOutT = (k: number): number => (k <= 0 ? 0 : k >= 1 ? 1 : 1 - (1 - k) ** 3);
+export class TalkTrack {
+  private readonly m = new Map<string, { from: WalkerTalk; to: WalkerTalk; t0: number }>();
+  private until = 0;
+  look(id: string, talk: WalkerTalk, now: number, motion: 'full' | 'reduced' | 'off'): { readonly talk: WalkerTalk; readonly a: number; readonly s: number } {
+    const e = this.m.get(id);
+    if (e === undefined) { this.m.set(id, { from: talk, to: talk, t0: 0 }); return { talk, a: 1, s: 1 }; }
+    if (e.to !== talk) { e.from = e.to; e.to = talk; e.t0 = motion === 'off' ? 0 : now; if (e.t0 > 0) this.until = Math.max(this.until, now + LOCK_OUT_MS + BUBBLE_IN_MS); }
+    if (e.t0 === 0) return { talk: e.to, a: 1, s: 1 };
+    const t = now - e.t0;
+    if (t < LOCK_OUT_MS) return { talk: e.from, a: 1 - t / LOCK_OUT_MS, s: 1 };
+    const k = easeOutT((t - LOCK_OUT_MS) / BUBBLE_IN_MS);
+    if (k >= 1) e.t0 = 0;
+    return { talk: e.to, a: k, s: motion === 'full' ? 0.6 + 0.4 * k : 1 };
+  }
+  busy(now: number): boolean { return now < this.until; }
+}
+
+/** A person's sign as the track has it now (centred at x, y). */
+export function drawTalkNow(ctx: CanvasRenderingContext2D, x: number, y: number, look: { readonly talk: WalkerTalk; readonly a: number; readonly s: number }, ink: Rgb, surface: Rgb): void {
+  if (look.a <= 0.01) return;
+  if (look.s === 1) { drawTalk(ctx, x, y, look.talk, ink, surface, look.a); return; }
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(look.s, look.s);
+  drawTalk(ctx, 0, 0, look.talk, ink, surface, look.a);
+  ctx.restore();
 }

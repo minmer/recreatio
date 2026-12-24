@@ -49,13 +49,14 @@ import { growMs, reliefOf, stackHeight, staggerMs, type ReliefGrid } from './reg
 import { HeightAnimator, PickedPillars } from './wmRenderer';
 import { drawLabMarks } from './labMark';
 import { placeAbove } from '../../ui/above';
+import { basins2D } from './regions/basinClock';
 import { anchorKey, inParent, type MapBoxAt } from './regions/boxAnchor';
 import { tapSlop, type GroundView } from './regions/mapFeel';
 import { fitLives, GUARD_REACH, GUARD_TOP, guardHeight, guardianColour, guardiansFirst, hueOf, type LifeSpot, lightsWidth, lightUnit, LIGHTS_MAX_PX, LIGHTS_UP, poseHeight, TALK_H, TALK_UP, talkShown } from './map3d/m3Guardians';
 import { GuardianFrame } from './map3d/m3GuardianFrame';
 import { guardiansFor, storyHere } from './map3d/m3FromRegions';
 import { walkerAt, walkerHeight, walkersOf, WALKER_GREY } from './map3d/m3Walkers';
-import { drawFlower, drawLights, drawPerson, drawRunLight, drawTalk } from './regions/rgGuardians';
+import { drawFlower, drawLights, drawPerson, drawRunLight, drawTalkNow, TalkTrack } from './regions/rgGuardians';
 
 
 const FORE_FIRST = Math.sin((50 * Math.PI) / 180);
@@ -227,6 +228,8 @@ export interface PillarsHandle {
   /** 2026-12-24 (MAP-USE-ORDER §4) — the ground in the picture now; whether a finger or a glide moves it. */
   view(): GroundView | null;
   moving(): boolean;
+  /** 2026-12-24 (MOTION-ORDER W1) — how long the glide still takes (ms; 0: it stands). */
+  flyLeft(): number;
   /** Glide to a ground point, the zoom kept. */
   slideTo(x: number, y: number): void;
   /** 2026-12-24 — the ground under a point of the stage (CSS px from its top left): the box above a thing glides clear of the two buttons. */
@@ -261,6 +264,8 @@ export interface PillarsProps {
   readonly box?: MapBoxAt | null;
   /** The arrow over the thing of the next step while its box is closed (placed the same way). */
   readonly arrow?: MapBoxAt | null;
+  /** 2026-12-24 (the owner) — close up at rest, the name over the tower nearest the middle of the picture (placed the same way). */
+  readonly name?: MapBoxAt | null;
   /** r8 Part 1 — how far the host's controls cover the stage's edges: flights fit the free part, the tower's buttons stay clear. */
   readonly insetRef?: { readonly current: { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number } };
   readonly compact?: boolean;
@@ -538,7 +543,7 @@ const ZOOM_OUT_MORE = 0.5;
 const NO_INS = { top: 0, right: 0, bottom: 0, left: 0 } as const;
 
 export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function WorldPillars(props, ref) {
-  const { scene, pillarWidth, heightScale, route = null, faint = null, chosen = null, t, onPick, onPickLane, box = null, arrow = null, compact = false, full = false,
+  const { scene, pillarWidth, heightScale, route = null, faint = null, chosen = null, t, onPick, onPickLane, box = null, arrow = null, name = null, compact = false, full = false,
     lit = null, portals = null, goal = null, tasks = null, playback = null, onPlayback, focus = null, hold = false, playAfter = 0, hiddenLanes = null, onCamera, follow = null, following = false, regions,
     palette, light, onLight, paused = false, over = null, onFit, insetRef, outline = null, labStages, tools = true } = props;
   const pausedRef = useRef(paused);
@@ -564,7 +569,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   const gridRef = useRef<PickGrid | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const boxNow = useRef<readonly (MapBoxAt | null)[]>([]);
-  boxNow.current = [box, arrow];
+  boxNow.current = [box, arrow, name];
   const [size, setSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   /* Die Scheiben der Welt (Säulen und Haus) — für Einpassen und Zoomgrenze. */
   const disks = useMemo(() => [...scene.places.map((p) => ({ x: p.x, y: p.y, r: p.r })), ...(scene.home === null ? [] : [scene.home])], [scene]);
@@ -620,6 +625,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   const guardians = useMemo(() => guardiansFor(regions, scene, scene.places.map((p) => ({ id: p.id, x: p.x, y: p.y, r: p.r * pillarWidth,
     height: (pillarHeight(p.own, p.conquered) + Math.min(p.discs.length, DISC_MAX) * DISC_H) * heightScale })), undefined), [regions, scene, pillarWidth, heightScale]);
   const guards = useRef(new GuardianFrame());
+  const talks = useRef(new TalkTrack());
   const guardHits = useRef<(LifeSpot & { tower: string; i: number; fx: number; fy: number; tx: number; ty: number; h: number })[]>([]);
   const guardHitsN = useRef(0);
   const people = useMemo(() => {
@@ -717,7 +723,9 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     /* Paused (the 3D map shows): straight there, no frames. */
     if (motion !== 'full' || pausedRef.current) { setCam(want); return; }
     const t0 = performance.now();
-    const MS = 700;
+    /* 2026-12-24 (MOTION-ORDER W1) — 700 ms nearby, never more than 900 ms (by how far it goes and how much the zoom changes). */
+    const far = Math.hypot(want.cx - c.cx, want.cy - c.cy) * Math.min(c.s, want.s) / Math.max(1, Math.min(size.w, size.h)) + Math.abs(Math.log(want.s / Math.max(1e-6, c.s)));
+    const MS = Math.round(700 + 200 * Math.min(1, far / 3));
     glideUntil.current = t0 + MS;
     const from = c;
     const tick = () => {
@@ -726,7 +734,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       if (k < 1) glideRaf.current = requestAnimationFrame(tick);
     };
     glideRaf.current = requestAnimationFrame(tick);
-  }, [motion, setCam]);
+  }, [motion, setCam, size.w, size.h]);
   useEffect(() => () => cancelAnimationFrame(glideRaf.current), []);
   const glidePlace = useCallback((id: string) => {
     const p = scene.byId.get(id);
@@ -1894,7 +1902,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
           const col = guardianColour(hueOf(mk ?? { tower: p.tower, hue: Number.NaN }), dark);
           behind({ x0: fx - half, y0: ly - u * 2, x1: fx + half, y1: fy + 3 }, depth(v, p.x, p.y), () => {
             drawPerson(ctx, fx, fy, hPx, col, p.alpha, p.bow, p.step, face);
-            if (mk !== null) drawLights(ctx, fx, ly, u, gf.lights[i] ?? 0, mk.warm, p.alpha * p.here, mk.bright ?? 0, dark, fit);
+            if (mk !== null) drawLights(ctx, fx, ly, u, gf.lights[i] ?? 0, mk.warm, p.alpha * p.here, mk.bright ?? 0, dark, fit, gf.going[i] === true);
           });
         }
         canvas.dataset.wmGuardians = String(nh);
@@ -1910,7 +1918,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
           if (fx < -30 || fx > size.w + 30 || fy < -10 || hy > size.h + 30) continue;
           behind({ x0: fx - 10, y0: hy - TALK_UP - TALK_H, x1: fx + 10, y1: fy + 3 }, depth(v, q.x, q.y), () => {
             drawPerson(ctx, fx, fy, wh, PERSON_2D, 1, 0, -1, 1);
-            if (shown && w.talk !== undefined) drawTalk(ctx, fx, hy - TALK_UP, w.talk, ink, halo);
+            if (shown && w.talk !== undefined) drawTalkNow(ctx, fx, hy - TALK_UP, talks.current.look(w.id, w.talk, nowMs, motion), ink, halo);
           });
         }
         peopleHits.current = ph;
@@ -1935,8 +1943,10 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
         if (e === undefined) { cnt.set(n.key, { from: to, to, t0: 0 }); continue; }
         if (e.to[0] === to[0] && e.to[1] === to[1] && e.to[2] === to[2]) continue;
         const now3 = rgSharesAt(e, nowMs);
-        if (to[2] > e.to[2]) rgPulse.current.set(n.key, nowMs);
-        cnt.set(n.key, motion === 'full' ? { from: now3, to, t0: nowMs } : { from: to, to, t0: 0 });
+        /* 2026-12-24 (MOTION-ORDER §5: no counters that run up, no flashing) — the share stands at once; the centre's basin rises
+           instead (W9, drawHubs). */
+        void now3;
+        cnt.set(n.key, { from: to, to, t0: 0 });
       }
       for (const [k, t1] of rgPulse.current) { if (nowMs - t1 > PULSE_MS || motion !== 'full') rgPulse.current.delete(k); else rgBusy = true; }
       if (rgPulse.current.size > 0) drawPulse(ctx, v, regions, rgPulse.current, nowMs, pal);
@@ -1951,6 +1961,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     window.clearTimeout(groundTimer.current);
     if (settleLater) groundTimer.current = window.setTimeout(() => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(() => drawRef.current()); }, MOVING_MS + 20);
     /* 2026-12-18 (round 4) — the map: while towers grow or shrink, badges count or a region pulses, the next frame. */
+    if (basins2D.busy(nowMs) || talks.current.busy(nowMs)) rgBusy = true;
     if (rgBusy) { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(() => drawRef.current()); }
     canvas.dataset.wmRgBusy = rgBusy ? '1' : '';
     canvas.dataset.wmGraphics = 'simple';
@@ -2468,6 +2479,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       return { x0: Math.min(...pts.map((q) => q[0])), y0: Math.min(...pts.map((q) => q[1])), x1: Math.max(...pts.map((q) => q[0])), y1: Math.max(...pts.map((q) => q[1])), cx, cy };
     },
     moving: () => drag.current !== null || two.current !== null || performance.now() < glideUntil.current,
+    flyLeft: () => Math.max(0, glideUntil.current - performance.now()),
     slideTo: (x, y) => { glideTo(x, y); },
     groundAt: (sx, sy) => {
       const c = camRef.current, cv = canvasRef.current;

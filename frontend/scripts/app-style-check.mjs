@@ -47,6 +47,51 @@ const count = (sources, strip, re) => {
   return { n, where };
 };
 
+/*
+ * 2026-12-24 (MOTION-ORDER §6) — DIE BEWEGUNG: neue Bewegungen folgen einer Regel M1–M9 / W1–W9 (documentation/COGITA.md
+ * „Motion and rewards“), mit den Zeiten und Kurven aus `ui/moves.css`. Gezählt wird, was dagegen steht; die Zahlen der Stellen von
+ * vorher stehen von Hand in der Grundlinie und dürfen nur sinken.
+ */
+const MOVES = join(APP, 'ui', 'moves.css');
+/** What moves: the properties a movement may never change (§1.5). */
+const SIZE_PROP = '(?<![\\w-])(?:width|height|min-width|min-height|max-width|max-height|top|left|right|bottom|inset|margin(?:-[a-z]+)?|padding(?:-[a-z]+)?|box-shadow)(?![\\w-])';
+/** The body of every @keyframes block (nested braces). */
+const keyframesOf = (text) => {
+  const out = [];
+  const re = /@keyframes\s+[\w-]+\s*\{/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    let depth = 1, i = re.lastIndex;
+    while (i < text.length && depth > 0) { if (text[i] === '{') depth += 1; else if (text[i] === '}') depth -= 1; i += 1; }
+    out.push(text.slice(re.lastIndex, i - 1));
+    re.lastIndex = i;
+  }
+  return out;
+};
+const countBy = (sources, strip, hits) => {
+  let n = 0;
+  const where = new Map();
+  for (const [file, text] of sources) {
+    const k = hits(strip(text), file);
+    if (k > 0) { n += k; where.set(relative(APP, file), k); }
+  }
+  return { n, where };
+};
+const transitions = (text) => text.match(/(?<![\w-])transition(?:-property)?\s*:[^;}]*/g) ?? [];
+const MOTION = {
+  /* `transition: all` — or a time first, which means all. */
+  'css: transition of all': countBy(css, stripCss, (text) => (text.match(/(?<![\w-])transition\s*:\s*(?:all\b|[\d.]+m?s\b)/g) ?? []).length),
+  /* `ease-in` alone (it starts slowly: an answer to a tap must start at once). `ease-in-out` is a travel, not counted. */
+  'css: ease-in': countBy(css, stripCss, (text) => (text.match(/(?<![\w-])ease-in(?![\w-])/g) ?? []).length),
+  /* width, height, top, left, margin, padding or box-shadow moved by a transition or in a @keyframes block. */
+  'css: size or place moved': countBy(css, stripCss, (text) =>
+    transitions(text).filter((d) => new RegExp(SIZE_PROP).test(d.replace(/^[^:]*:/, ''))).length
+    + keyframesOf(text).reduce((k, body) => k + (body.match(new RegExp(`${SIZE_PROP}\\s*:`, 'g')) ?? []).length, 0)),
+  /* A time of its own in a transition or an animation outside ui/moves.css (use var(--mo-press | change | open | close)). */
+  'css: motion time outside moves.css': countBy(css, stripCss, (text, file) => (file === MOVES ? 0
+    : (text.match(/(?<![\w-])(?:transition|animation)(?:-duration|-delay)?\s*:[^;}]*?(?<![\w.-])\d*\.?\d+m?s(?![\w-])[^;}]*/g) ?? []).length))
+};
+
 const COUNTS = {
   /* Eine Schriftgrösse als blanke Zahl statt `var(--wk-text-*)` (clamp/cq in Präsentationen zählen nicht: sie wachsen mit der Bühne). */
   'css: font-size in px/rem/em': count(css, stripCss, /font-size:\s*[\d.]+(?:px|rem|em)\s*[;}]/g),
@@ -65,7 +110,8 @@ const COUNTS = {
   /* Graue Erklärzeilen: eine Zeile nur dort, wo ein Fehler wahrscheinlich ist. */
   'code: wk-hint': count(code, stripCode, /\bwk-hint\b/g),
   /* Gestalt im Code statt in einer Klasse. */
-  'code: inline style={{…}}': count(code, stripCode, /\bstyle=\{\{/g)
+  'code: inline style={{…}}': count(code, stripCode, /\bstyle=\{\{/g),
+  ...MOTION
 };
 
 let baseline = {};

@@ -1,0 +1,21 @@
+{
+  "tower": "The guardian of knowledge",
+  "centre": {
+    "one": "{count} guardian of knowledge",
+    "other": "{count} guardians of knowledge"
+  },
+  "guardian": {
+    "one": "{name}: {count} question still missing",
+    "other": "{name}: {count} questions still missing"
+  },
+  "asking": {
+    "one": "{name} asks now: {count} question still missing",
+    "other": "{name} asks now: {count} questions still missing"
+  },
+  "faded": {
+    "one": "{name} (his tower has faded): {count} question still missing",
+    "other": "{name} (his tower has faded): {count} questions still missing"
+  },
+  "gaveWay": "{name}: the guardian has given way",
+  "won": "Already yours here: {pct} %"
+}

@@ -44,11 +44,12 @@ import { TRAVEL_MS } from '../../../ui/stage/stageModel';
 import { alongTo, ARROW_NEAR, arrowAt, doorOf, keepWalkers, ledWalkers, legPath, lengthOf, SIT_H, WALKER_CLOSE, WALKER_REACH, WALKER_SIDE, walkerAt, walkerHeight, walkerPxDistance, walkersShown, wayPoint, type M3Walker, type WalkerLead } from './m3Walkers';
 import { fitLives, GUARD_REACH, GUARD_STAND, GUARD_TOP, guardHeight, guardianColour, guardiansFirst, hueOf, type LifeSpot, lightsWidth, lightUnit, LIGHTS_UP, poseHeight, TALK_H, TALK_UP, talkShown } from './m3Guardians';
 import { GuardianFrame } from './m3GuardianFrame';
-import { drawLights, drawRunLight, drawTalk } from '../regions/rgGuardians';
+import { drawLights, drawRunLight, drawTalkNow, TalkTrack } from '../regions/rgGuardians';
 import type {
   Box, M3Badge, M3FailReason, M3Level, M3Motion, M3Ready, M3Stats, M3Target, M3Tier, M3Tower, Map3DHandle, Map3DInput, Rgb, ScreenBox
 } from './m3Types';
 import type { M3Renderer } from './gl/m3Gl';
+import { basins3D } from '../regions/basinClock';
 import './map3d.css';
 
 export type M3How = 'hover' | 'click' | 'touch';
@@ -73,6 +74,8 @@ export interface Map3DProps {
   readonly box?: MapBoxAt | null;
   /** The arrow over the thing of the next step while its box is closed (placed the same way). */
   readonly arrow?: MapBoxAt | null;
+  /** 2026-12-24 (the owner) — close up at rest, the name over the tower nearest the middle of the picture (placed the same way). */
+  readonly name?: MapBoxAt | null;
   /** 2026-12-24 (order §5) — the paths that answer a tap now (the chosen tower's own); absent or empty: no path is a target. */
   readonly pathPick?: ReadonlySet<string>;
   /** r7 phase 2 — the camera comes from outside (a followed teacher): no gestures, no compass; flies (cuts with reduced motion) there. */
@@ -179,6 +182,8 @@ export interface Map3DStoryHandle extends Map3DHandle {
   view(): GroundView | null;
   /** A finger, the mouse or a flight moves the camera now. */
   moving(): boolean;
+  /** 2026-12-24 (MOTION-ORDER W1) — how long the camera's flight still takes (ms; 0: it stands). */
+  flyLeft(): number;
   /** 2026-12-24 — the ground under a point of the stage (CSS px from its top left): the box above a thing glides clear of the two buttons. */
   groundAt(sx: number, sy: number): readonly [number, number] | null;
   /** Slide the camera so this ground point stands in the middle — the zoom, the turn and the tilt kept (a tap never zooms out). */
@@ -217,6 +222,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
   const led = useRef<{ readonly story: string; readonly lead: WalkerLead } | null>(null);
   /** 2026-12-24 (GUARDIANS-ORDER) — the guardians in this frame (poses, lights, the light on the paths, flowers) and where they stood on the screen. */
   const guards = useRef(new GuardianFrame());
+  const talks = useRef(new TalkTrack());
   const guardDraw = useRef({ frame: guards.current, height: 12, colours: (i: number) => guardianColour(hueOf(guards.current.marks[i] ?? { tower: guards.current.towers[i] ?? '', hue: Number.NaN }), model.current?.input.palette.dark === true) });
   const guardSpots = useRef<(LifeSpot & { tower: string; i: number; fx: number; fy: number; tx: number; ty: number; on: boolean })[]>([]);
   const guardN = useRef(0);
@@ -431,7 +437,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     drawFrame(now);
     /* Loading: no frames (the first one comes with the read-back); failed: none at all. */
     if (status.current !== 'ready') return;
-    const busy = flight.current !== null || anim.current.busy(now) || now - Math.max(olNow.current.t0, olWas.current.t0) < OUTLINE_FADE_MS + 20 || (P.current.highlight != null && motionRef.current === 'full') || gesture.current !== null;
+    const busy = flight.current !== null || anim.current.busy(now) || basins3D.busy(now) || talks.current.busy(now) || now - Math.max(olNow.current.t0, olWas.current.t0) < OUTLINE_FADE_MS + 20 || gesture.current !== null;
     if (status.current === 'ready') {
       sinceReady.current += 1;
       /* Only chained frames count (one frame after a pause says nothing), and never the first frames after the hand-over. */
@@ -470,12 +476,14 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     pulseTimer.current = 0;
     const inp = model.current?.input;
     /* Round 3 part B: the station breathes too — the learner's pulses along the way (smooth, ~30 a second), fading towers' amber (slow). */
-    const travel = inp?.look === 'station' && inp.chosen !== null;
+    /* 2026-12-24 (MOTION-ORDER §4 "the world rests") — at rest only walking people bring frames: no turning gems, no breathing fields,
+       no pulses along the station's way any more (loops). */
+    const travel = false;
     /* Feedback 2026-12-19 (points 7 + 9): the hubs' gems turn and the story walkers walk at rest too — frames at a calm rate (the phone
        slower); nothing with reduced motion (they stand still then). */
     const walkers = inp !== undefined && walkersShown(inp.walkers, tierRef.current).some((w) => w.waits === undefined);
-    const gems = inp !== undefined && inp.look !== 'station' && inp.hubs.length > 0;
-    const breathe = inp?.own?.state.includes('contested') === true || (inp?.look === 'station' && inp.towers.some((x) => x.light === 'fading'));
+    const gems = false;
+    const breathe = false;
     if (motionRef.current !== 'full' || (!travel && !breathe && !walkers && !gems && !anim.current.walking(performance.now()))) return;
     pulseTimer.current = window.setTimeout(() => {
       pulseTimer.current = 0;
@@ -640,7 +648,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     fitLives(spots, ns);
     for (let k = 0; k < ns; k += 1) {
       const s = spots[k]!, p = gf.poses[s.i]!, mk = gf.marks[s.i] ?? null;
-      if (mk !== null) drawLights(ctx, s.x, s.y, s.u, gf.lights[s.i] ?? 0, mk.warm, p.alpha * p.here, mk.bright ?? 0, pal.dark, s.fit);
+      if (mk !== null) drawLights(ctx, s.x, s.y, s.u, gf.lights[s.i] ?? 0, mk.warm, p.alpha * p.here, mk.bright ?? 0, pal.dark, s.fit, gf.going[s.i] === true);
     }
 
     /* Owner 2026-12-20: an arrow over a story walker when the mouse comes near (touch: always) — this story can be followed now. A
@@ -654,12 +662,13 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
         bubble (one can talk to her now, on every level) or a small lock (not yet: inside her story's region, or when one is close).
         With a sign there is no arrow (the bubble says it); without one (a host that gives none) the arrow as before.
       */
-      if (signOf(sw, foot, head)) { drawTalk(ctx, head.x, head.y - TALK_UP, sw.talk!, ink, halo); continue; }
+      if (signOf(sw, foot, head)) { drawTalkNow(ctx, head.x, head.y - TALK_UP, talks.current.look(sw.id, sw.talk!, now, motionRef.current), ink, halo); continue; }
       if (sw.talk !== undefined) continue;
       if (sw.waits !== undefined) continue;
       const at = mouseAt.current, a = arrowAt(at === null ? null : walkerPxDistance(foot, head, at.x, at.y), touchOnly);
       if (a <= 0) continue;
-      const bob = motionRef.current === 'full' ? Math.sin(now / 260) * 3 : 0, x = head.x, y = head.y - 7 + bob;
+      /* MOTION-ORDER §1.6 — the arrow stands still (its bob was a loop). */
+      const x = head.x, y = head.y - 7;
       ctx.globalAlpha = a;
       ctx.beginPath();
       ctx.moveTo(x, y); ctx.lineTo(x - 11, y - 12); ctx.lineTo(x - 4.5, y - 12); ctx.lineTo(x - 4.5, y - 24); ctx.lineTo(x + 4.5, y - 24); ctx.lineTo(x + 4.5, y - 12); ctx.lineTo(x + 11, y - 12);
@@ -715,6 +724,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
   function placeBox(now: number, M: CamMatrices): void {
     placeOne(now, M, P.current.box ?? null);
     placeOne(now, M, P.current.arrow ?? null);
+    placeOne(now, M, P.current.name ?? null);
   }
   function placeOne(now: number, M: CamMatrices, bx: MapBoxAt | null): void {
     const el = bx?.el.current ?? null, m = model.current, st = stage.current;
@@ -1043,6 +1053,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       return { x0, y0, x1, y1, cx: mid[0], cy: mid[1] };
     },
     moving: () => gesture.current !== null || flight.current !== null,
+    flyLeft: () => { const f = flight.current; return f === null ? 0 : Math.max(0, f.t0 + f.ms - performance.now()); },
     slideTo: (x: number, y: number) => { const c = cam.current; if (c !== null) flyToCam({ ...c, x, y }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), []);
@@ -1141,7 +1152,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
   }, []);
 
   /* The chosen tower's buttons move with it; a highlight or the figures switch need a frame. */
-  useEffect(() => { kick(); }, [anchorKey(props.box?.anchor ?? null), anchorKey(props.arrow?.anchor ?? null), props.highlight, props.figures, kick]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { kick(); }, [anchorKey(props.box?.anchor ?? null), anchorKey(props.arrow?.anchor ?? null), anchorKey(props.name?.anchor ?? null), props.highlight, props.figures, kick]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { kick(); }, [props.outline?.key, kick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* A followed camera: there (a flight; a cut with reduced motion). */

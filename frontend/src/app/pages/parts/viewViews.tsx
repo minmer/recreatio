@@ -55,6 +55,7 @@ import { blocksField } from '../../cogita/statements';
 import { later } from '../../ui/later';
 import { Loading } from '../../ui/Loading';
 import type { ViewConfig } from './view';
+import { Marker } from '../../ui/useMarker';
 
 const WritingCard = later(() => import('../../scriptorium/WritingCard').then((m) => m.WritingCard));
 
@@ -295,12 +296,13 @@ export function ViewView({ config, ctx }: { config: ViewConfig; ctx: PartContext
       {mode !== 'landscape' && <div className="cg-row">
         {config.switching && <input type="search" className="cg-search" value={state.q ?? ''} onChange={(e) => setState({ q: e.target.value })} placeholder={t('moduleDataLearn.viewView.searchPh')} aria-label={t('moduleDataLearn.searchIn', { title })} data-view-search="" />}
         {/* 2026-11-05 — hat die Seite die Gestalt gewählt („Jak pokazać"), bleibt sie: keine Knöpfe zum Umschalten (Prompt 17, §5: ohne Erlaubnis nie). */}
-        {config.switching && config.mode.trim() === '' && <span className="cg-subtabs" data-view-switch="">
+        {config.switching && config.mode.trim() === '' && <span className="cg-subtabs mo-bar" data-view-switch="">
           {(['table', 'tree', 'matrix', 'map', 'quilt', 'landscape'] as const).filter((m) => m !== 'matrix' || saved.matrix !== null || mode === 'matrix').map((m) => (
             <button key={m} type="button" className={mode === m ? 'is-on' : ''} onClick={() => setState({ u: MODE_WORD[m], c: null })}
               /* 2026-11-03 — die gewählte Gestalt bleibt in der (auf dem Telefon scrollenden) Reihe sichtbar — nur die Reihe scrollt, nie die Seite. */
               ref={mode === m ? (el) => { const row = el?.parentElement; if (el != null && row != null && el.offsetLeft + el.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = el.offsetLeft + el.offsetWidth - row.clientWidth; } : undefined}>{t(MODE_LABEL[m])}</button>
           ))}
+          <Marker on={mode} kind="subtabs" />
         </span>}
         <span className="wk-card-muted">{shown.length === list.length ? t('moduleDataCogita.v.entriesCount', { count: list.length }) : t('moduleDataCogita.v.xOfY', { x: shown.length, y: list.length })}</span>
         {shownIds.length > 0 && <button type="button" className="wk-link-btn" onClick={() => setLearning({ ids: shownIds, title: cellIds !== null ? cellWords : title })}>{t('moduleDataLearn.viewView.learnThis')}</button>}

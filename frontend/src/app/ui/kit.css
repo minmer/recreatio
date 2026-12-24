@@ -66,24 +66,17 @@
 /* -- Platzhalter, solange geladen wird -------------------------------------- */
 
 .ui-loading { display: grid; gap: var(--wk-space-2); padding: var(--wk-space-1) 0; min-width: 0; }
+/* 2026-12-24 (MOTION-ORDER §1 rule 6, agent `progress`) — the pale lines stand still: a shimmer was a loop, and only M6 without a
+   number and W8 may loop. The shapes of M7 (question, story, list, card, laboratory) are at the end of this file. */
 .ui-loading-line {
   height: 0.85rem;
   border-radius: var(--wk-radius-xs);
-  background: linear-gradient(90deg, var(--wk-sunk) 0%, var(--wk-line) 50%, var(--wk-sunk) 100%);
-  background-size: 200% 100%;
-  animation: ui-shimmer 1.4s ease-in-out infinite;
+  background: var(--wk-sunk);
 }
 .ui-loading-line:nth-child(1) { width: 62%; }
 .ui-loading-line:nth-child(2) { width: 88%; }
 .ui-loading-line:nth-child(3) { width: 45%; }
 .ui-loading-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-@keyframes ui-shimmer {
-  from { background-position: 100% 0; }
-  to { background-position: -100% 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ui-loading-line { animation: none; }
-}
 
 /* -- Ein leerer Ort --------------------------------------------------------- */
 
@@ -468,7 +461,10 @@ ul.wk-box, ol.wk-box { list-style: none; margin: 0; padding: 0; }
 }
 
 /* 2026-12-24 — die Box über ihrem Ding (above.ts): sie hängt über dem, wozu sie gehört, und geht mit ihm aus dem Bild.
-   Nur ihre eigene Fläche fängt den Zeiger; ein dünner Zeiger verbindet sie mit dem Ding. */
+   Nur ihre eigene Fläche fängt den Zeiger; ein dünner Zeiger verbindet sie mit dem Ding.
+   2026-12-24 (MOTION-ORDER M2) — ZWEI Elemente: das äussere (.wk-above) wird von placeAbove gestellt (transform) und misst gleich
+   gross wie das innere; das innere (.wk-above-box, dazu .mo-above aus ui/moves.css) trägt Fläche, Zeiger und Bewegung. Auf einem
+   einzigen Element würde `scale` die Stellung mitskalieren und die Box seitlich gleiten. */
 .wk-above {
   position: absolute;
   left: 0;
@@ -476,10 +472,18 @@ ul.wk-box, ol.wk-box { list-style: none; margin: 0; padding: 0; }
   z-index: var(--wk-z-pop);
   visibility: hidden;
   display: grid;
-  gap: var(--wk-space-2);
   box-sizing: border-box;
   width: max-content;
   max-width: min(19rem, 86vw);
+  touch-action: none;
+  will-change: transform;
+}
+.wk-above-box {
+  position: relative;
+  display: grid;
+  gap: var(--wk-space-2);
+  box-sizing: border-box;
+  min-width: 0;
   padding: var(--wk-space-3);
   border: 1px solid var(--wk-line-strong);
   border-radius: var(--wk-radius);
@@ -487,10 +491,8 @@ ul.wk-box, ol.wk-box { list-style: none; margin: 0; padding: 0; }
   color: var(--wk-ink);
   box-shadow: var(--wk-shadow-pop);
   font-size: var(--wk-text-sm);
-  touch-action: none;
-  will-change: transform;
 }
-.wk-above::after {
+.wk-above-box::after {
   content: "";
   position: absolute;
   left: var(--wk-above-tip, 50%);
@@ -506,3 +508,115 @@ ul.wk-box, ol.wk-box { list-style: none; margin: 0; padding: 0; }
 .wk-above-line { margin: 0; color: var(--wk-ink-2); overflow-wrap: anywhere; }
 .wk-above-actions { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); }
 .wk-above-actions > .wk-btn { touch-action: manipulation; }
+
+/* 2026-12-24 (MOTION-ORDER M5) — der Schalter (ui/Switch.tsx): die Worte links, der Schalter rechts; der Knopf gleitet 18 px
+   (ui/moves.css `.mo-knob`): die Bahn ist genau Knopf + 18 px + 2 × Rand breit. */
+.ui-switch-row { display: flex; align-items: center; justify-content: space-between; gap: var(--wk-space-3); min-height: var(--wk-control-h); min-width: 0; }
+.ui-switch-row.is-off { opacity: 0.5; }
+.ui-switch-words { display: grid; gap: 0.125rem; min-width: 0; cursor: pointer; }
+.ui-switch-row.is-off .ui-switch-words { cursor: default; }
+.ui-switch-label { overflow-wrap: anywhere; }
+.ui-switch-note { color: var(--wk-ink-2); font-size: var(--wk-text-sm); overflow-wrap: anywhere; }
+.ui-switch {
+  --ui-knob: 1.25rem;
+  flex: none;
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: content-box;
+  width: calc(var(--ui-knob) + 18px);
+  height: var(--ui-knob);
+  padding: 2px;
+  border: 0;
+  border-radius: var(--wk-radius-pill);
+  background: var(--wk-line-strong);
+  cursor: pointer;
+}
+.ui-switch[aria-checked='true'] { background: var(--wk-accent); }
+.ui-switch:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--wk-ring); }
+.ui-switch:disabled { cursor: default; }
+.ui-switch > .mo-knob { display: block; width: var(--ui-knob); height: var(--ui-knob); border-radius: var(--wk-radius-pill); background: var(--wk-surface); box-shadow: 0 1px 2px rgb(30 25 18 / 0.25); }
+/* the finger needs 44 px: the button grows invisibly around its track */
+.ui-switch::before { content: ""; position: absolute; inset: -10px -4px; }
+
+/* ===========================================================================
+   2026-12-24 (MOTION-ORDER M6, M7, M9) — agent `progress`: ui/WorkButton.tsx, ui/swap.tsx and the shapes of ui/Loading.tsx.
+   No times or curves here: every movement comes from ui/moves.css (`.mo-fill`, `.mo-swap`, `.mo-next`).
+   =========================================================================== */
+
+/* M6 — the button that fills: all its words lie in one cell (the widest decides: its size never changes), the fill lies under them. */
+.ui-work { position: relative; isolation: isolate; overflow: hidden; }
+.ui-work > .mo-fill { z-index: -1; pointer-events: none; background: rgb(0 0 0 / 0.22); }
+.ui-work:is(.wk-btn-line, .wk-btn-quiet, .wk-link-btn, .wk-icon-btn) > .mo-fill { background: var(--wk-accent-soft); }
+.ui-work-words { display: inline-grid; place-items: center; min-width: 0; }
+.ui-work-word { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--wk-space-2); visibility: hidden; white-space: nowrap; }
+.ui-work-word.is-shown { visibility: visible; }
+.ui-work-count { font-variant-numeric: tabular-nums; }
+.ui-work:is(.is-waiting, .is-running, .is-done) { cursor: default; }
+/* what the work does now, in words, beside its button (the button itself only counts) */
+.ui-work-said { color: var(--wk-muted); font-size: var(--wk-text-sm); min-width: 0; overflow-wrap: anywhere; }
+
+/* M7 — placeholder and content in one grid cell (`.mo-swap`); before 200 ms the placeholder already holds the room, unseen. */
+.ui-swap { min-width: 0; }
+.ui-swap > * { min-width: 0; }
+.ui-swap > .ui-swap-ph { pointer-events: none; }
+.ui-swap > .ui-swap-ph.is-wait, .ui-swap > .ui-swap-real.is-held { visibility: hidden; }
+/* The placeholder of a lazy part that stands bare (swap.tsx `lazyShaped`): it holds the room at once, seen only after 200 ms. */
+.ui-slow { min-width: 0; height: 100%; }
+.ui-slow.is-wait { visibility: hidden; }
+/* A list in a box: the last row keeps its round corners inside the swap too. */
+.wk-box > .ui-swap > .ui-swap-real > a.wk-line:last-child { border-bottom-left-radius: var(--wk-radius); border-bottom-right-radius: var(--wk-radius); }
+
+/* M7 — the shapes. A text bar is one line of the real text high (a pale stroke in it), so a shape is as high as what it stands for. */
+.ui-loading.ui-ph { display: block; padding: 0; }
+.ui-ph-text { display: block; width: 72%; overflow: hidden; white-space: nowrap; }
+.ui-ph-text::before { content: ""; display: inline-block; width: 100%; height: 0.7em; vertical-align: -0.05em; border-radius: var(--wk-radius-xs); background: var(--wk-sunk); }
+.ui-ph-text.is-long { width: 88%; }
+.ui-ph-text.is-mid { width: 62%; }
+.ui-ph-text.is-short { width: 40%; }
+.ui-ph-block { display: block; border-radius: var(--wk-radius-sm); background: var(--wk-sunk); }
+.ui-ph-lines { display: grid; gap: var(--wk-space-1); }
+
+/* question: the line above a card (where a run says how far it is) and the measures of a card (cogita.css `.cg-face`, `.cg-prompt`,
+   `.cg-options`, `.cg-option`) */
+.ui-ph-question { display: grid; gap: var(--wk-space-4); }
+.ui-ph-qhead { width: 100%; max-width: 46rem; margin: 0 auto; }
+.ui-ph-face {
+  display: grid;
+  gap: var(--wk-space-4);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: calc(var(--wk-space-4) + var(--wk-space-1)) calc(var(--wk-space-4) + var(--wk-space-1)) var(--wk-space-4);
+  border: 1px solid var(--wk-line);
+  border-radius: var(--wk-radius);
+  background: var(--wk-surface);
+}
+@media (max-width: 40rem) {
+  .ui-ph-face { padding: var(--wk-space-4); }
+}
+.ui-ph-prompt { display: grid; justify-items: center; font-size: var(--wk-text-lg); line-height: 1.45; }
+.ui-ph-prompt > .ui-ph-text { width: 70%; }
+.ui-ph-options { display: grid; gap: var(--wk-space-2); width: 100%; max-width: 34rem; margin-inline: auto; }
+.ui-ph-option { display: block; padding: var(--wk-space-2) var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-sm); }
+
+/* story page, picture card */
+.ui-ph-story { display: grid; gap: var(--wk-space-3); }
+.ui-ph-block.is-wide { aspect-ratio: 16 / 9; }
+.ui-ph-card { display: grid; gap: var(--wk-space-2); }
+.ui-ph-block.is-photo { aspect-ratio: 4 / 3; }
+
+/* list: real `.wk-line` rows with pale contents */
+.ui-ph-line { pointer-events: none; }
+.ui-ph-line > .ui-ph-ic { background: var(--wk-sunk); }
+
+/* laboratory: the stage and a row of tools, as high as the bench at its least (worksheetBench.css `.wsb`), filling a host that is higher */
+.ui-loading.ui-ph.is-lab { height: 100%; }
+.ui-ph-lab { display: flex; flex-direction: column; gap: var(--wk-space-3); height: 100%; min-height: min(40rem, calc(100dvh - var(--wk-space-8))); }
+.ui-ph-block.is-stage { flex: 1 1 auto; min-height: 0; }
+.ui-ph-tools { display: flex; justify-content: center; gap: var(--wk-space-2); }
+.ui-ph-tool { width: var(--wk-control-h); height: var(--wk-control-h); border-radius: var(--wk-radius-pill); background: var(--wk-sunk); }
+
+/* M9 — the frame of a question (ui/swap.tsx `NextQuestion`) */
+.ui-next { min-width: 0; }

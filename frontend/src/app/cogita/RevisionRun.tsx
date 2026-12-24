@@ -27,6 +27,8 @@ import { reviewable, type ReviewScope } from './worldmap/wmState';
 import { renamer, sendReport, type Learner } from './learn';
 import { answerIndex } from './measures';
 import { later } from '../ui/later';
+import { Loading } from '../ui/Loading';
+import { NextQuestion, Swap, useFirstQuestion } from '../ui/swap';
 import { toBase64Url } from '../core/crypto';
 import { answersFor, keepOffline, needsFiles, offlineList, type OfflineRevision } from './offline';
 import { AWAY_HERE } from '../core/away';
@@ -440,8 +442,16 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
     return keys.map((k) => byKey.get(k));
   }, state === null ? null : state.session.step);
 
+  /*
+    2026-12-24 (MOTION-ORDER M7, M9) — while the run is prepared, a placeholder of a question stands where it will be (`Swap`, the same
+    element in both returns below, so the question fades in over it); every question after the first fades in rising 6 px (`NextQuestion`).
+  */
+  const questionKey = state === null || state.session.current === null ? null : `${state.session.current}#${state.session.step}#${skippedIn(state.session)}`;
+  const firstQuestion = useFirstQuestion(questionKey, `${round}|${chain?.revisionId ?? ''}`);
+  const questionShape = <Loading shape="question" label={t('cogitaLearnRun.run.preparing')} />;
+
   if (failed !== null) return <div className="cg"><p className="wk-error">{failed}</p>{onClose !== undefined && <button type="button" className="wk-btn" onClick={onClose}>{t('cogitaLearnRun.run.back')}</button>}</div>;
-  if (state === null) return <p className="wk-lede">{t('cogitaLearnRun.run.preparing')}</p>;
+  if (state === null) return <Swap ready={false} keep placeholder={questionShape} attrs={{ 'data-run-swap': '' }} />;
 
   /* 2026-11-01 — „Ćwicz te jeszcze raz": genau diese Karten, bis jede sitzt; „Wróć" führt zurück zum Ende dieses Laufs. */
   if (practice !== null) {
@@ -582,6 +592,7 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
       .then((ok) => setNote(ok ? t('cogitaLearnRun.run.flagThanks') : t('cogitaLearnRun.run.flagClosed')), () => setNote(t('cogitaLearnRun.run.flagFailed')));
   };
   return (
+    <Swap keep placeholder={questionShape} attrs={{ 'data-run-swap': '' }}>
     <div className="cg">
       {rewards !== null && learner !== null && <RewardHud learner={learner} rules={rewards} rename={rename} />}
       <div className="cg-run-head">
@@ -604,6 +615,7 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
           <button type="button" className="wk-link-btn" data-run-stop="" onClick={() => { void learner?.flush().catch(() => undefined); setLog((l) => logTick(l, Date.now())); setStopped(true); }}>{t('cogitaLearnRun.run.stop')}</button>
         </span>
       </div>
+      <NextQuestion key={questionKey ?? ''} is={!firstQuestion}>
       <CardFace
         /* 2026-10-30 — jede Frage neu: kommt dieselbe Karte gleich wieder (allein im Stapel), steht sonst noch die alte Antwort da. */
         key={`${card.key}#${session.step}#${skippedIn(session)}`}
@@ -713,6 +725,8 @@ function RevisionRunIn({ lib, source: outer, learner, onClose, keep = false, via
           </div>
         )}
       />
+      </NextQuestion>
     </div>
+    </Swap>
   );
 }

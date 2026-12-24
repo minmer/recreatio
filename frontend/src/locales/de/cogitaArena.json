@@ -1,0 +1,21 @@
+{
+  "tower": "Der Wächter des Wissens",
+  "centre": {
+    "one": "{count} Wächter des Wissens",
+    "other": "{count} Wächter des Wissens"
+  },
+  "guardian": {
+    "one": "{name}: Es fehlt noch {count} Frage",
+    "other": "{name}: Es fehlen noch {count} Fragen"
+  },
+  "asking": {
+    "one": "{name} fragt jetzt: Es fehlt noch {count} Frage",
+    "other": "{name} fragt jetzt: Es fehlen noch {count} Fragen"
+  },
+  "faded": {
+    "one": "{name} (sein Turm ist verblasst): Es fehlt noch {count} Frage",
+    "other": "{name} (sein Turm ist verblasst): Es fehlen noch {count} Fragen"
+  },
+  "gaveWay": "{name}: Er gibt den Turm frei",
+  "won": "Hier gehört dir schon {pct} %"
+}

@@ -394,5 +394,27 @@
     "close": "Hilfe schließen",
     "title": "Hilfe",
     "tour": "Einführung starten"
+  },
+  "invite": {
+    "start": "Hier beginnen",
+    "teacher": "Hier: von deiner Lehrkraft",
+    "resumeStory": "Hier: weiterhören",
+    "resumeLab": "Hier: weiterbauen",
+    "fading": "Hier: eine kurze Runde",
+    "tower": "Hier: dein nächster Turm",
+    "region": "Hier: etwas für dich",
+    "lab": "Hier: etwas zu entdecken",
+    "story": "Hier: eine Geschichte für dich"
+  },
+  "find": {
+    "open": "Auf der Karte suchen",
+    "label": "Regionen, Türme, Geschichten und Labore suchen",
+    "placeholder": "Name…",
+    "close": "Suche schließen",
+    "none": "Nichts mit diesem Namen.",
+    "region": "Region",
+    "tower": "Turm",
+    "story": "Geschichte",
+    "lab": "Labor"
   }
 }

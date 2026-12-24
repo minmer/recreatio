@@ -73,6 +73,7 @@ import { MassEntry } from './IntentionEntry';
 import { Plan } from './MassPlan';
 import { Appointments } from './MassTerms';
 import { PrintSheet } from './PrintSheet';
+import { Marker } from '../ui/useMarker';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -346,13 +347,14 @@ export function MassOffice({ who, trail = [], heading = false }: {
         ]} />
       </div>
 
-      <div className="wk-tabs" role="tablist">
+      <div className="wk-tabs mo-bar" role="tablist">
         {([
           ['intentions', 'masses.office.tab.intentions'], ['plan', 'masses.office.tab.plan'], ['new', 'masses.office.tab.new'], ['terms', 'masses.office.tab.terms'], ['print', 'masses.office.tab.print']
         ] as const).map(([value, text]) => (
           <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'wk-tab wk-tab-on' : 'wk-tab'}
             onClick={() => setTab(value)}>{t(text)}</button>
         ))}
+        <Marker on={tab} />
       </div>
 
       {error !== null && <p className="wk-error">{error}</p>}

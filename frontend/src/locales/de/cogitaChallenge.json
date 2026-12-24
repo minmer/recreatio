@@ -20,7 +20,14 @@
     },
     "challenge": "Herausfordern",
     "withFoundation": "Mit Fundament",
-    "getToKnow": "Kennenlernen"
+    "getToKnow": "Kennenlernen",
+    "tileConquer": "Erobern",
+    "tileLead": "Führ mich",
+    "tileTeach": "Lehr mich",
+    "tileConquerSays": "Jetzt erobern: sein Wächter stellt die offenen Fragen.",
+    "tileConquerRegion": "Die ganze Region jetzt erobern: ihre Wächter stellen die offenen Fragen.",
+    "tileLeadSays": "Führ mich hin: erst die Türme, auf denen er steht, dann diesen.",
+    "tileTeachSays": "Erst lernen: Schritt für Schritt, dann antworten."
   },
   "gather": {
     "region": "Die Wächter kommen zusammen und schützen ihr Zentrum",

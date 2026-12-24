@@ -48,6 +48,7 @@ import { deepestShown, depthOf, oneDeeper, oneShallower, shownSteps, structKids 
 import { useCtx } from './ui';
 import { clipTex } from './texClip';
 import { TexText } from '../ui/tex/Tex';
+import { Marker } from '../ui/useMarker';
 
 type Order = 'tree' | 'text';
 
@@ -212,19 +213,22 @@ function WywodRoot({ root, display, onOpen }: { root: OutlineNode; display: Outl
         </div>
         {steps > 0 && (
           <div className="cg-row cg-wy-tools">
-            <span className="cg-subtabs" role="group" aria-label={t('cogitaViews.struct.order')}>
+            <span className="cg-subtabs mo-bar" role="group" aria-label={t('cogitaViews.struct.order')}>
               <button type="button" className={order === 'tree' ? 'is-on' : ''} aria-pressed={order === 'tree'} onClick={() => setOrderKept('tree')}>{t('cogitaViews.struct.argument')}</button>
               <button type="button" className={order === 'text' ? 'is-on' : ''} aria-pressed={order === 'text'} onClick={() => setOrderKept('text')}>{t('cogitaViews.struct.textOrder')}</button>
+              <Marker on={order} kind="subtabs" />
             </span>
-            <span className="cg-subtabs" role="group" aria-label={t('cogitaViews.struct.thesisLength')}>
+            <span className="cg-subtabs mo-bar" role="group" aria-label={t('cogitaViews.struct.thesisLength')}>
               <button type="button" className={whole ? '' : 'is-on'} aria-pressed={!whole} onClick={() => THESES.keep('short')}>{t('cogitaViews.struct.shortTheses')}</button>
               <button type="button" className={whole ? 'is-on' : ''} aria-pressed={whole} onClick={() => THESES.keep('whole')}>{t('cogitaViews.struct.wholeTheses')}</button>
+              <Marker on={whole} kind="subtabs" />
             </span>
             {/* Ein Klick auf das, was schon gilt, beginnt neu: „Wszystkie poziomy" öffnet zugeklappte Äste, „Poziom po poziomie" geht nach aussen zurück. */}
             {order === 'tree' && depth > 1 && (
-              <span className="cg-subtabs" role="group" aria-label={t('cogitaViews.struct.levels')}>
+              <span className="cg-subtabs mo-bar" role="group" aria-label={t('cogitaViews.struct.levels')}>
                 <button type="button" className={levelMode ? '' : 'is-on'} aria-pressed={!levelMode} onClick={() => { LEVELS.keep('all'); setFolded(new Set()); }}>{t('cogitaViews.struct.allLevels')}</button>
                 <button type="button" className={levelMode ? 'is-on' : ''} aria-pressed={levelMode} onClick={() => { LEVELS.keep('step'); setInner(new Set()); }}>{t('cogitaViews.struct.levelByLevel')}</button>
+                <Marker on={levelMode} kind="subtabs" />
               </span>
             )}
             {levelMode ? (

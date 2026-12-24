@@ -30,6 +30,7 @@ import { loadHistory, loadSetup, type HistoryEntry } from './communityStore';
 import { RunDialog } from './CommunityRun';
 import { StructureList } from './StructureList';
 import { UnitSettings } from './UnitSettings';
+import { Marker } from '../ui/useMarker';
 
 const StructureMap = lazy(() => import('./StructureMap').then((m) => ({ default: m.StructureMap })));
 
@@ -85,10 +86,11 @@ export function CommunityView({ who, ring, areaId, tab, unitKey }: { who: Who; r
     <div className="wk-cm" data-community={areaId}>
       <PageHeader title={draft.name} meta={`${t('communities.count.units', { count: unitsOf(draft).length })} · ${t('communities.count.persons', { count: draft.persons.filter((p) => p.remove !== true).length })} · ${t('communities.count.positions', { count: draft.positions.length })}`}
         actions={<a className="wk-btn wk-btn-line wk-btn-small" href={viewPath('areas', areaId)}>{t('communities.view.topArea')}</a>} />
-      <nav className="wk-tabs" aria-label={draft.name}>
+      <nav className="wk-tabs mo-bar" aria-label={draft.name}>
         {TABS.map((x) => (
           <a key={x.id} className={tab === x.id ? 'wk-tab wk-tab-on' : 'wk-tab'} href={viewPath('wspolnoty', areaId, x.id)} aria-current={tab === x.id ? 'page' : undefined}>{t(x.label)}</a>
         ))}
+        <Marker on={tab} />
       </nav>
       {dirty && (
         <div className="wk-cm-savebar" data-cm-dirty="">

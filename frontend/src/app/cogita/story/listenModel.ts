@@ -27,7 +27,10 @@ import { matchSync, spanAt, spansWithin, type SyncSpan } from './sync';
 type Data = Readonly<Record<string, unknown>>;
 type Node = Pick<GraphNode, 'id' | 'type' | 'config'>;
 
-/** Die Pause zwischen zwei Schritten beim Hören, wenn der Odcinek keine nennt (Sekunden). */
+/**
+ * Die Pause zwischen zwei Schritten beim Hören, wenn der Odcinek keine nennt (Sekunden). 2026-12-24: nur noch, wo nicht früh umgeblättert
+ * wird (vor dem Ende, nach einem Film) — zwischen zwei gesprochenen Folien gibt es keine Lücke mehr (`OVERLAP`).
+ */
 export const DEFAULT_PAUSE = 1;
 /** Geschwindigkeiten (wie der Medienspieler). */
 export const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2] as const;
@@ -181,7 +184,7 @@ export function turnsEarly(graph: { readonly nodes: readonly Pick<GraphNode, 'id
 
 const SHOWN_TYPES: ReadonlySet<string> = new Set(['show', 'expand', 'opening', 'question', 'choice', 'chapters', 'line', 'detour', 'scene', 'review']);
 
-/** Sekunden (gehörte Zeit, aufgerundet), bis es von selbst weitergeht — `null`: die Länge ist unbekannt. `early`: die nächste Seite kommt `lead` Sekunden vor dem Ende, sonst nach der Pause. */
+/** Sekunden (gehörte Zeit, aufgerundet), bis es von selbst weitergeht — `null`: die Länge ist unbekannt. `early`: die nächste Seite kommt `lead` Sekunden vor dem Ende (2026-12-24: `OVERLAP`), sonst nach der Pause. */
 export function secondsToNext(length: number | null, second: number, rate: number, early: boolean, lead: number, pause: number): number | null {
   if (length === null) return null;
   const left = Math.max(0, length - second) / (rate > 0 ? rate : 1);
@@ -357,9 +360,44 @@ export const liveSpan = (sync: readonly SyncSpan[], second: number): number => s
 /** Einfache Auszeichnung eines Stücks weg (`**`, `__`, `#` am Zeilenanfang) — ein Stück wird als Text gezeigt. */
 export const plainPiece = (s: string): string => s.replace(/\*\*|__/g, '').replace(/(^|\n)#{1,6}\s+/g, '$1');
 
-/* -- Lesen oder Hören, je Gerät --------------------------------------------------------------------------------------------------- */
+/* -- Ohne Lücke (2026-12-24) ------------------------------------------------------------------------------------------------------ */
 
-export type StoryModeName = 'read' | 'listen';
-/** Wie der Spieler beginnt: was der Gastgeber sagt, sonst die Wahl dieses Geräts, sonst Lesen. */
-export const initialMode = (given: StoryModeName | undefined, stored: string | null): StoryModeName =>
-  given ?? (stored === 'listen' || stored === 'read' ? stored : 'read');
+/*
+  2026-12-24 (owner: "Czytaj / Słuchaj is completely unnecessary — only the possibility to pause, and only if there is something to
+  hear"; "the new audio starts 1 second earlier, so that it is fluently connected") — there is no reading mode any more: a story with
+  sound plays, and pausing is the way to read in silence (`'read'` in `listenAction` / `videoEndAction` now means "held"). The choice
+  this device kept (`cg-story-mode`, also "read") is no longer read; it breaks nothing.
+*/
+
+/** The next narration starts this long before the current one ends (heard seconds) — the page turns at that moment. */
+export const OVERLAP = 1;
+
+/**
+ * THE STEPS WHOSE SOUND IS LOADED AHEAD: the shown steps one further (`next` — the one behind the exit "next" first) and two further
+ * (`then`), through steps that are not shown (conditions, values); at most `max` of each.
+ */
+export function stepsAhead(
+  graph: { readonly nodes: readonly Pick<GraphNode, 'id' | 'type'>[]; readonly edges: readonly { readonly from: string; readonly out: string; readonly to: string }[] },
+  from: string,
+  max = 3
+): { readonly next: string[]; readonly then: string[] } {
+  const byId = new Map(graph.nodes.map((n) => [n.id, n] as const));
+  const outs = (id: string) => graph.edges.filter((e) => e.from === id).sort((a, b) => (b.out === 'next' ? 1 : 0) - (a.out === 'next' ? 1 : 0));
+  const shownAfter = (id: string): string[] => {
+    const found: string[] = [];
+    const seen = new Set<string>([id]);
+    const walk = (to: string, depth: number) => {
+      if (depth > 12 || seen.has(to)) return;
+      seen.add(to);
+      const n = byId.get(to);
+      if (n === undefined || n.type === 'end') return;
+      if (SHOWN_TYPES.has(n.type)) { found.push(n.id); return; }
+      for (const e of outs(n.id)) walk(e.to, depth + 1);
+    };
+    for (const e of outs(id)) walk(e.to, 0);
+    return found;
+  };
+  const next = shownAfter(from).slice(0, max);
+  const then = [...new Set(next.flatMap(shownAfter))].filter((id) => id !== from && !next.includes(id)).slice(0, max);
+  return { next, then };
+}

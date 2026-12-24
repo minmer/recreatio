@@ -30,13 +30,16 @@ import { graphicLookup } from './SlideDrawing';
 import type { CogitaLibrary } from './store';
 import type { Program } from '../pages/motion/liveRun';
 import { later } from '../ui/later';
+import { Loading } from '../ui/Loading';
+import { lazyShaped } from '../ui/swap';
 import { useT } from '../core/i18n';
 import { WithTexts } from './TextSources';
 
 export { benchMemory, benchName, benchOf, benchTask, benchWho, shortKey } from './benchSign';
 
 const Live = later(() => import('../pages/motion/LiveDrawing').then((m) => m.LiveDrawing));
-const LabQuestionBench = later(() => import('./LabQuestionBench').then((m) => m.LabQuestionBench));
+/* 2026-12-24 (MOTION-ORDER M7) — the bench's wait: a placeholder seen only after 200 ms, then at least 300 ms (`lazyShaped`: the bench stands bare) */
+const LabQuestionBench = lazyShaped(() => import('./LabQuestionBench').then((m) => m.LabQuestionBench), 'lab:question', <Loading lines={2} />);
 
 const specOf = (card: Card): InteractiveSpec | null => (card.answer.form === 'interactive' ? card.answer : null);
 

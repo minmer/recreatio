@@ -25,3 +25,5 @@
 @import './components.css';
 @import './frames.css';
 @import './kit.css';
+/* 2026-12-24 (MOTION-ORDER) — the only times and curves for controls, last so its rules win at equal weight. */
+@import './moves.css';

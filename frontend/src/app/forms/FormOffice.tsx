@@ -51,6 +51,7 @@ import { ListJsonPanel } from './ListJsonPanel';
 import { hideSubmission, removeSubmission } from './submissions';
 import { FormLoading } from './FormLoading';
 import { useFormOffice, type FormOfficeProps, type FormTabName } from './useFormOffice';
+import { Marker } from '../ui/useMarker';
 
 export function FormOffice(props: FormOfficeProps) {
   const { who, module, onModuleChanged, partId, standsOn } = props;
@@ -87,7 +88,7 @@ export function FormOffice(props: FormOfficeProps) {
       {/* 0096 — das Hauptformular und seine Unterformulare: öffnen, bearbeiten, eines dazu; die Karte. */}
       {module !== undefined && module.kind === 'form' && <FormFamily module={module} onChanged={() => void onModuleChanged?.()} />}
 
-      <div className="wk-tabs" role="tablist" aria-label={t('forms.sheet.form')}>
+      <div className="wk-tabs mo-bar" role="tablist" aria-label={t('forms.sheet.form')}>
         <FormTab now={chosen} mine="people" onPick={setTab}>
           {t('formsOffice.tab.people')}
           {(submissions.length > 0 ? submissions.length : module?.entries ?? 0) > 0 && (
@@ -103,6 +104,7 @@ export function FormOffice(props: FormOfficeProps) {
           {module !== undefined && <FormTab now={chosen} mine="logic" onPick={setTab}>{t('formsOffice.tab.logic')}</FormTab>}
           {(!isExtension || tableToo) && <FormTab now={chosen} mine="entries" onPick={setTab}>{t('formsOffice.tab.entries')}</FormTab>}
         </span>
+        <Marker on={chosen} />
       </div>
 
       {(stage !== 'ready' || reading !== null) && (

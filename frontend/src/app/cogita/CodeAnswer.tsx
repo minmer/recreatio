@@ -25,9 +25,11 @@ import { Markup } from './ui';
 import './code.css';
 import { clip } from './cardBasics';
 import type { LabAnswerExtras } from './LabQuestionBench';
-import { later } from '../ui/later';
+import { Loading } from '../ui/Loading';
+import { lazyShaped } from '../ui/swap';
 
-const LabQuestionBench = later(() => import('./LabQuestionBench').then((m) => m.LabQuestionBench));
+/* 2026-12-24 (MOTION-ORDER M7) — the bench's wait: a placeholder seen only after 200 ms, then at least 300 ms (`lazyShaped`: the bench stands bare) */
+const LabQuestionBench = lazyShaped(() => import('./LabQuestionBench').then((m) => m.LabQuestionBench), 'lab:question', <Loading lines={2} />);
 
 /**
  * 2026-12-22 — THE EDITOR OF A CODE ANSWER, shared with the Python object of the workbench (`pages/motion/program/PythonView.tsx`):

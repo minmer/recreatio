@@ -35,6 +35,7 @@ import { TidyEverything } from '../workspace/TidyEverything';
 import { askText } from '../ui/dialogs';
 import { Loading } from '../ui/Loading';
 import { useT } from '../core/i18n';
+import { Marker } from '../ui/useMarker';
 
 /** Beispiel im leeren Feld: polnische Adressen, wie die Zerlegung sie kennt (Daten, keine Oberfläche). */
 const PASTE_SAMPLE = 'ul. Długa 5/3, 31-147 Kraków\nDługa 7, Kraków\nZawoja 1234, 34-222 Zawoja'; // i18n-ignore
@@ -112,11 +113,12 @@ function Registry({ area, ring }: { area: AreaRow; ring: Ring }) {
 
   return (
     <>
-      <div className="wk-tabs" role="tablist">
+      <div className="wk-tabs mo-bar" role="tablist">
         {([['addresses', t('registry.tab.addresses', { count: places.length })], ['kolenda', t('registry.tab.kolenda')], ['import', t('registry.tab.import')]] as const).map(([value, label]) => (
           <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'wk-tab wk-tab-on' : 'wk-tab'}
             onClick={() => setTab(value)}>{label}</button>
         ))}
+        <Marker on={tab} />
       </div>
       {failed !== null && <p className="wk-error">{failed}</p>}
 

@@ -16,6 +16,7 @@ import {
   type SpacingUnit
 } from './spacing';
 import type { CogitaLibrary } from './store';
+import { Marker } from '../ui/useMarker';
 
 /** Eine Änderung beim Lernenden ablegen: solange sie läuft, ist die Wahl gesperrt; ein Fehler bleibt still. */
 function useKeeper(): { busy: boolean; keeping: (job: Promise<unknown>) => void } {
@@ -152,12 +153,13 @@ export function SpacingChoice({ lib, learner }: { lib: CogitaLibrary; learner: L
     <div className="cg-spacing-choice" data-spacing-choice={chosen ?? 'custom'} data-spacing-from={eff.from}>
       <div className="cg-row">
         <span className="cg-muted">{W.ask}:</span>
-        <span className="cg-subtabs" role="radiogroup" aria-label={W.ask}>
+        <span className="cg-subtabs mo-bar" role="radiogroup" aria-label={W.ask}>
           {SPACING_PRESETS.map((p) => (
             <button key={p} type="button" role="radio" aria-checked={chosen === p} className={chosen === p ? 'is-on' : ''} disabled={busy}
               onClick={() => { if (chosen !== p) keep(PRESET_SPACING[p]); }} data-spacing-preset={p}>{W.preset[p]}</button>
           ))}
           <button type="button" className={chosen === null ? 'is-on' : ''} aria-expanded={open} onClick={() => setOpen(!open)} data-spacing-other="">{chosen === null ? W.custom : W.other}</button>
+          <Marker on={chosen} kind="subtabs" />
         </span>
       </div>
       <p className="cg-muted">
@@ -235,12 +237,13 @@ export function StackChoice({ lib, learner }: { lib: CogitaLibrary; learner: Lea
     <div className="cg-spacing-choice" data-stack-choice={eff.size} data-stack-from={eff.from}>
       <div className="cg-row">
         <span className="cg-muted">{W.stackAsk}:</span>
-        <span className="cg-subtabs" role="radiogroup" aria-label={W.stackAsk}>
+        <span className="cg-subtabs mo-bar" role="radiogroup" aria-label={W.stackAsk}>
           {STACK_PRESETS.map((n) => (
             <button key={n} type="button" role="radio" aria-checked={eff.size === n} className={eff.size === n ? 'is-on' : ''} disabled={busy}
               onClick={() => { if (eff.size !== n) keep(n); }} data-stack-preset={n}>{n}</button>
           ))}
           <button type="button" className={preset ? '' : 'is-on'} aria-expanded={open} onClick={() => setOpen(!open)} data-stack-other="">{preset ? W.stackOther : `${eff.size}`}</button>
+          <Marker on={eff.size} kind="subtabs" />
         </span>
       </div>
       <p className="cg-muted">{W.stackSays(eff.size)}{from !== null && <> <span>({from})</span></>}</p>
@@ -265,10 +268,11 @@ export function AreaStackSettings({ lib, busy, onSave }: { lib: CogitaLibrary; b
       <h3>{W.stackAreaTitle}</h3>
       <p className="cg-muted">{W.stackSays(size)}</p>
       <div className="cg-row">
-        <span className="cg-subtabs" role="radiogroup" aria-label={W.stackAsk}>
+        <span className="cg-subtabs mo-bar" role="radiogroup" aria-label={W.stackAsk}>
           {STACK_PRESETS.map((n) => (
             <button key={n} type="button" role="radio" aria-checked={size === n} className={size === n ? 'is-on' : ''} disabled={busy} onClick={() => onSave({ size: n, locked })} data-stack-area-preset={n}>{n}</button>
           ))}
+          <Marker on={size} kind="subtabs" />
         </span>
         <StackNumber value={size} disabled={busy} apply={W.apply} onApply={(n) => onSave({ size: n, locked })} />
       </div>
