@@ -425,4 +425,6 @@ export interface StoryPlay {
   readonly onStep?: (e: StoryStepEvent) => void;
   readonly onSecond?: (step: string, second: number) => void;
   readonly onMode?: (mode: StoryMode) => void;
+  /** 2026-12-24 — how far the episode is walked ("Przebyto: 15%"): shown in the player's header, at the top with the sound. */
+  readonly walked?: { readonly label: string; readonly share: number };
 }

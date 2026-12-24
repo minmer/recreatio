@@ -18,7 +18,7 @@ import { islandOf as groundOf } from '../wmIsland';
 import { dueLevel, type Scene } from '../wmScene';
 import { pillarHeight } from '../wmState';
 import { FLAT, inkOn, tintOf, type RegionLayer } from '../regions/rgDraw';
-import { REST_C } from './m3Own';
+import { PALE_K, PATH_BACK, PATH_ON_TINT, PATH_W, pathLook, REST_C } from './m3Own';
 import { reliefFromFields, seedOf, TOWER_FLAT, type ReliefFields } from './m3Relief';
 import { LAB } from './m3Model';
 import { walkersOf } from './m3Walkers';
@@ -55,8 +55,7 @@ export function colourOf(parent: Rgb, i: number, n: number, level: number): Rgb 
   variant with the largest smallest difference. Deeper parts take their child's variant. The hover still lifts one (shader), the
   palette's fade carries the change. Revises "discover the parts by hovering" (owner, phone feedback).
 */
-/** 2026-12-20 (owner): the orange of the paths — a little more golden than the frontier's, so the two stay apart. */
-export const PATH_ORANGE: Rgb = [242, 140, 30];
+/* 2026-12-24 (order §5): the paths' lean to one orange (2026-12-20) is gone — a path is earth (trodden) or stone (paved), `m3Own.pathLook`. */
 /** Variant offsets: [ΔL, chroma ×, Δhue °]; the first is the family colour itself. */
 export const VARIANTS: readonly (readonly [number, number, number])[] = [
   [0, 1, 0], [0.06, 0.85, 7], [-0.06, 1.15, -7], [0.03, 1.25, -12], [-0.035, 0.75, 12], [0.075, 1.1, -4], [-0.075, 0.9, 4]
@@ -348,9 +347,17 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     if (o.focus !== null && !inFocus) return pal.land;
     return restTint(hue, a.strength);
   };
+  /* 2026-12-24 (order §6): a region whose foundations are still missing (or one inside it) lies paler — a share of the way back to the
+     land; its name, question and entry stay. Plain terrain stays plain. */
+  const pale = layer.pale !== undefined && layer.pale.size > 0 ? layer.pale : null;
+  const paleIn = (key: string): boolean => { if (pale === null) return false; for (let k: string | null | undefined = key, g = 0; k != null && g < 16; k = parent.get(k), g += 1) if (pale.has(k)) return true; return false; };
+  const tintShown = (a: (typeof layer.areas)[number], inFocus: boolean): Rgb => {
+    const c = tintIn(a, inFocus);
+    return c === pal.land || !paleIn(a.key) ? c : mix(c, pal.land, PALE_K);
+  };
   const regions: M3Region[] = layer.areas.map((a) => ({
     key: a.key, parent: a.parent, depth: a.level, leaf: a.leaf, rings: a.rings, at: a.at, radius: a.radius,
-    hue: hueShown(a), tint: tintIn(a, o.focus !== null && under(a.key, o.focus)), dim: a.dim, inFocus: o.focus !== null && under(a.key, o.focus), on: a.on,
+    hue: hueShown(a), tint: tintShown(a, o.focus !== null && under(a.key, o.focus)), dim: a.dim, inFocus: o.focus !== null && under(a.key, o.focus), on: a.on,
     /* The bar reads conquered · begun · not yet (the 2D badge's order is the reverse); the counts that the 2D row draws as symbols stand in the line under the name. */
     name: a.name, sub: a.badge === null ? a.sub : [a.sub, a.badge.ready > 0 ? `▲${a.badge.ready}` : '', a.badge.fading > 0 ? `◇${a.badge.fading}` : ''].filter((x) => x !== '').join(' · '),
     force: a.force, badge: a.badge === null ? null : { ...a.badge, shares: [a.badge.shares[2], a.badge.shares[1], a.badge.shares[0]] }
@@ -406,48 +413,58 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
 
   /* -- Ribbons ----------------------------------------------------------------------------------------------------------------------- */
   /*
-    r9 — the paths lie on the ground (draped strips) and are see-through while nothing is chosen (`QUIET`, about half the alpha):
-    the island's roads and lanes and the routes of the layers. Once something is chosen (a tower, a route, a flow) the paths that
-    are not part of it step back further (`BACK`) and the chosen tower's WHOLE foundation stands strong — every prerequisite link
-    of the whole world, not only of the region in view — with the way to it on top.
+    2026-12-24 (order "information above the thing", §5) — PATHS HAVE TWO STATES (`m3Own.pathLook`, the same numbers as the 2D picture):
+      trodden   not walked yet — brown earth (a laboratory's road from a tower not yet conquered too)
+      paved     walked (`SceneLane.style === 'walked'`; an attack-conquest never paves) — light stone with a kerb (Start's roads, a
+                laboratory's open road)
+    Nothing chosen: every path in full, stepping back only where the ground still shows group colours (`onTint`: on grass and on what
+    is mine fully). Once something is chosen (a tower, a route, a flow) the paths that are not part of it step back (PATH_BACK); the
+    shown way keeps its material, full and a little wider, with a gold edge; the chosen path (`layer.chosenPath`, its box open) keeps
+    its material, wider, with a light edge. The station keeps its own colours (traces), the two states as dashed and solid.
+    Replaces r9's see-through paths (QUIET 0.25) and the lean to one orange (2026-12-20).
   */
   const strongSet = new Set([...layer.lanesShown, ...(o.route ?? [])]);
   const chosenSome = chain !== null || strongSet.size > 0 || layer.routes.some((rt) => rt.strong);
-  /* Station: the traces are very low contrast by default (§3). */
-  const QUIET = station ? 0.18 : 0.25, BACK = 0.04;
-  const calm = chosenSome ? BACK : QUIET;
+  const look = pathLook(pal.dark);
+  const calm = chosenSome ? PATH_BACK : 1;
+  const chosenPath = layer.chosenPath ?? null;
   const ribbons: M3Ribbon[] = [];
-  /* §4: roads and lanes quiet, the way to the chosen tower one clear line. 2026-12-20 (owner: "the paths more orange"): every path leans to
-     one orange — quiet ones earthy, a chosen way strong, a story's way fully; the station keeps its role colours. */
-  const orange = (c: Rgb, k: number): Rgb => (station ? c : mix(c, PATH_ORANGE, k));
-  const faintInk = orange(mix(pal.land, roles.structure, 0.85), 0.65);
-  /* 2026-12-23 (ledger L9): a laboratory's road from a tower not yet conquered is overgrown — dotted, nearly the land's colour. */
-  for (const r of layer.roads) ribbons.push({ key: `road:${r.key}`, kind: 'road', points: r.points, colour: r.overgrown === true ? mix(pal.land, faintInk, 0.45) : faintInk, width: r.overgrown === true ? 2.6 : 3.2, style: r.overgrown === true ? 'dot' : 'solid', strength: calm, casing: false, rank: 0, target: null });
+  /** One path ribbon of either material (`strong`: on the shown way; `chosen`: its box is open). */
+  const path = (key: string, kind: M3Ribbon['kind'], points: readonly number[], paved: boolean, strong: boolean, chosen: boolean, rank: number, target: M3Ribbon['target']): M3Ribbon => {
+    const w = (paved ? PATH_W.paved : PATH_W.trodden) * (chosen ? PATH_W.chosenK : strong ? 1.25 : 1);
+    const lit = strong || chosen;
+    if (station) {
+      return { key, kind, points, colour: paved ? mix(roles.chain, ink, 0.35) : mix(pal.land, roles.structure, 0.85), width: w * 0.8, style: paved ? 'solid' : 'dash',
+        strength: lit ? 1 : paved ? Math.max(calm * 0.9, 0.04) : calm * 0.5, casing: lit, ...(chosen ? { edge: look.chosenEdge } : strong ? { edge: roles.choice } : {}), rank, target };
+    }
+    return { key, kind, points, colour: paved ? look.paved : look.trodden, width: w, style: 'solid', material: paved ? 'paved' : 'trodden', strength: lit ? 1 : calm,
+      casing: lit, ...(chosen ? { edge: look.chosenEdge } : strong ? { edge: roles.choice } : {}), ...(lit ? {} : { onTint: PATH_ON_TINT }), rank: chosen ? rank + 4 : rank, target };
+  };
+  /* Start's roads and the harbours' are paved; a laboratory's road from a tower not yet conquered is trodden (2026-12-23, ledger L9: overgrown). */
+  for (const r of layer.roads) ribbons.push(path(`road:${r.key}`, 'road', r.points, r.overgrown !== true, false, false, 0, null));
   if (layer.level > 0) {
     for (const l of scene.lanes) {
       const strong = l.sections.some((s) => strongSet.has(s));
       if (!strong && !layer.faintLanes) continue;
       if (layer.dimLanes !== null && l.sections.every((s) => layer.dimLanes!.has(s)) && !strong) continue;
-      ribbons.push({
-        key: `lane:${l.section}`, kind: 'lane', points: l.points, colour: strong ? orange(roles.choice, 0.7) : faintInk, width: strong ? 5 : 2.6,
-        style: !strong && l.style === 'new' ? 'dash' : 'solid', strength: strong ? 1 : calm, casing: strong, rank: strong ? 5 : 1,
-        target: layer.pickRoads ? { kind: 'lane', id: l.section } : null
-      });
+      const chosen = chosenPath !== null && (l.section === chosenPath || l.sections.includes(chosenPath));
+      ribbons.push(path(`lane:${l.section}`, 'lane', l.points, l.style === 'walked', strong, chosen, strong ? 5 : 1, layer.pickRoads ? { kind: 'lane', id: l.section } : null));
     }
   }
   for (const rt of layer.routes) {
     if (rt.points.length < 4) continue;
-    ribbons.push({
-      key: `route:${rt.id}`, kind: 'route', points: offsetLine(rt.points, rt.offsets, rt.strong ? 7 : 4.5), colour: rt.strong ? orange(onLight(rt.colour, rt.role), rt.kind === 'story' ? 1 : 0.7) : orange(mix(pal.land, onLight(rt.colour, rt.role), 0.85), 0.65),
-      width: rt.strong ? 6.5 : 3, style: 'solid', strength: rt.strong ? 1 : calm, casing: rt.strong, rank: rt.strong ? 6 : 2, target: layer.pickRoads ? { kind: 'route', id: rt.id } : null
-    });
+    const chosen = chosenPath !== null && rt.id === chosenPath;
+    const pts = offsetLine(rt.points, rt.offsets, rt.strong ? 7 : 4.5), target = layer.pickRoads ? { kind: 'route' as const, id: rt.id } : null;
+    /* A route not chosen is a path like every other (trodden: a story's way says nothing of what was walked); a strong one shows its own colour. */
+    if (!rt.strong) { ribbons.push(path(`route:${rt.id}`, 'route', pts, false, false, chosen, 2, target)); continue; }
+    ribbons.push({ key: `route:${rt.id}`, kind: 'route', points: pts, colour: onLight(rt.colour, rt.role), width: chosen ? 6.5 * PATH_W.chosenK : 6.5, style: 'solid', strength: 1, casing: true, ...(chosen ? { edge: look.chosenEdge } : {}), rank: 6, target });
   }
   if (chain !== null) {
     chain.links.forEach((l, i) => {
       const pts = [l.a[0], l.a[1], l.b[0], l.b[1]];
       if (l.up) ribbons.push({ key: `chain:${i}`, kind: 'chain', points: pts, colour: roles.chain, width: 2.4, style: 'dash', strength: 0.45, casing: false, rank: 3, target: null });
       else ribbons.push({ key: `chain:${i}`, kind: 'chain', points: pts, colour: l.near ? mix(roles.chain, ink, 0.25) : roles.chain, width: l.near ? 4 : 3, style: 'solid', strength: l.near ? 1 : 0.85, casing: true, rank: l.near ? 4 : 3, target: null });
-      if (chain.wayOnGround && l.way) ribbons.push({ key: `way:${i}`, kind: 'way', points: pts, colour: orange(roles.choice, 0.7), width: 6, style: 'solid', strength: 1, casing: true, rank: 7, target: null });
+      if (chain.wayOnGround && l.way) ribbons.push({ key: `way:${i}`, kind: 'way', points: pts, colour: roles.choice, width: 6, style: 'solid', strength: 1, casing: true, rank: 7, target: null });
     });
   }
   /*
@@ -504,7 +521,7 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     land: g.land, ...(g.territory.length === 0 ? {} : { territory: g.territory }), beach: BEACH, relief, reliefAmp: relief === null ? 0 : relief.ampRef,
     regions, towers, labs, buildings, ribbons: traces,
     connectors: layer.connectors.map((c) => ({ key: c.key, x: c.x, y: c.y, angle: c.angle, weight: c.weight, dir: c.dir })),
-    figures, ...(walkers.length === 0 ? {} : { walkers }), gather, stops: station ? layer.stops : layer.stops.map((s) => ({ ...s, colour: mix(s.colour, PATH_ORANGE, 0.85) })), trees: station ? [] : g.trees, start: layer.start, nameBudget: layer.nameBudget,
+    figures, ...(walkers.length === 0 ? {} : { walkers }), gather, stops: layer.stops, trees: station ? [] : g.trees, start: layer.start, nameBudget: layer.nameBudget,
     chosen: o.chosen, goal: o.goal,
     ...(o.island.look === undefined ? {} : { look: o.island.look }), ...(station ? { lattice: (o.island.scale ?? SCALE) * CELL } : {}), hubs, roles,
     ...(o.shields === undefined || o.shields.length === 0 ? {} : { shields: o.shields }),
@@ -513,7 +530,9 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
       ...[...o.island.hubs.values()].map((h): M3PadAt => ({ x: h.x, y: h.y, kind: 'hub', r: h.ring })),
       ...[...o.island.anchors.values()].map((a): M3PadAt => ({ x: a.x, y: a.y, kind: a.hub !== undefined ? 'sat' : a.kind === 'lab' ? 'lab' : 'building' }))
     ] }),
-    ...(F === undefined ? {} : { fields: F }), ...(ownership === undefined ? {} : { own: ownership })
+    ...(F === undefined ? {} : { fields: F }), ...(ownership === undefined ? {} : { own: ownership }),
+    /* 2026-12-24 (order §3, §7): the ring round the thing whose box is open, the glow at the thing of the next step (both on the ground). */
+    ...(layer.mark == null ? {} : { mark: { x: layer.mark.x, y: layer.mark.y, r: layer.mark.r } }), ...(layer.next == null ? {} : { next: { x: layer.next.x, y: layer.next.y } })
   };
 }
 

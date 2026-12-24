@@ -324,6 +324,9 @@
     "waits": "Opowieść: {name} — jeszcze czeka",
     "lacks": "Do zrozumienia brakuje ci jeszcze: {list}",
     "first": "Najpierw: {name}",
-    "look": "Zobacz opowieść"
+    "look": "Zobacz opowieść",
+    "through": "Prowadzi obok: {list}",
+    "walked": "Przebyto: {done} z {total} części",
+    "finished": "Przebyta do końca"
   }
 }

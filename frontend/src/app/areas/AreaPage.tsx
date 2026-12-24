@@ -383,13 +383,13 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
                     <span className="wk-tag">{KIND_NAME[m.kind]}</span>
                     {names.has(m.roleId) ? (
                       <>
-                        <strong><PersonName refs={personRef('person', m.roleId)} hint={{ name: names.get(m.roleId)?.name ?? null, areaId: area.areaId }}>{names.get(m.roleId)?.name}</PersonName></strong>
+                        <strong><PersonName refs={m.kind === 'person' || m.kind === 'account' ? personRef('person', m.roleId) : null} hint={{ name: names.get(m.roleId)?.name ?? null, areaId: area.areaId }}>{names.get(m.roleId)?.name}</PersonName></strong>
                         {names.get(m.roleId)?.also != null && (
                           <span className="wk-person-also">{names.get(m.roleId)?.also}</span>
                         )}
                       </>
                     ) : (
-                      <code className="wk-person-id"><PersonName refs={personRef('person', m.roleId)} hint={{ areaId: area.areaId }}>{m.roleId.slice(0, 8)}</PersonName></code>
+                      <code className="wk-person-id"><PersonName refs={m.kind === 'person' || m.kind === 'account' ? personRef('person', m.roleId) : null} hint={{ areaId: area.areaId }}>{m.roleId.slice(0, 8)}</PersonName></code>
                     )}
                   </span>
 

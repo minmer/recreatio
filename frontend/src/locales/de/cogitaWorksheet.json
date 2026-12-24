@@ -190,7 +190,9 @@
     "questionReady": "Die Arbeit stimmt. Jetzt die Frage.",
     "notYetOf": "Noch nicht: {name}",
     "holdsSoFar": "Was geprüft ist, stimmt bisher.",
-    "offerHelp": "Hängst du fest? Die Hilfe zeigt die Stelle."
+    "offerHelp": "Hängst du fest? Die Hilfe zeigt die Stelle.",
+    "workshop": "Werkstatt: {name}",
+    "workshopCalm": "Eine freie Werkstatt: bauen und ausprobieren, nichts wird bewertet."
   },
   "labQuestion": {
     "question": "Die Frage",

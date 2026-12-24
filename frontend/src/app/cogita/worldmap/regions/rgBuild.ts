@@ -121,6 +121,8 @@ export interface RgRegion {
   readonly entry: readonly [number, number];
   /** Bounding box of its cells [x0, y0, x1, y1]. */
   readonly box: readonly [number, number, number, number];
+  /** 2026-12-24 — the author's question of this region as a chapter (`mapHints.regions[].question`; hint regions only). */
+  readonly question?: string;
 }
 
 export interface RgTower {
@@ -908,7 +910,8 @@ export function regionMapOf(input: RgInput): RgMap {
     nodes.set(k, {
       key: k, parent: parentOf.get(k) ?? null, children: g.children.map((c) => c.key), level: levelOf.get(k)!, towers: list, source: g.source, name: g.name,
       central, inside: all === 0 ? 1 : kept / all, pulling, buildsOn: siblingsBuildOn.get(k) ?? [], centre: leafCentre.get(k)!, entry: entryOf.get(k) ?? [0, 0],
-      box: pts.length === 0 ? [-CELL, -CELL, CELL, CELL] : [Math.min(...xs) - CELL, Math.min(...ys) - CELL, Math.max(...xs) + CELL, Math.max(...ys) + CELL]
+      box: pts.length === 0 ? [-CELL, -CELL, CELL, CELL] : [Math.min(...xs) - CELL, Math.min(...ys) - CELL, Math.max(...xs) + CELL, Math.max(...ys) + CELL],
+      ...(g.source === 'hint' && g.hint?.question !== undefined ? { question: g.hint.question } : {})
     });
   }
   const regions = placedOrder.map((k) => nodes.get(k)!);

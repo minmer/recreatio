@@ -46,9 +46,11 @@ export interface DeskEntry {
  * also fehlt der Schlüssel.
  */
 export async function deskEntries(items: readonly WhereItem[]): Promise<{ entries: DeskEntry[]; locked: boolean }> {
-  const ring = await ringNow();
   const open = items.filter((i) => i.thing === 'entry' && !i.locked && i.id !== null && i.moduleId !== null);
   let locked = items.some((i) => i.thing === 'entry' && i.locked);
+  /* Ohne Einsendung nichts zu öffnen — und nicht auf den Schlüsselbund warten. */
+  if (open.length === 0) return { entries: [], locked };
+  const ring = await ringNow();
   if (ring === null) return { entries: [], locked: locked || open.length > 0 };
 
   const entries: DeskEntry[] = [];

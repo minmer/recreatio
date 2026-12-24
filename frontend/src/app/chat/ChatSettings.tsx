@@ -119,7 +119,7 @@ export function ChatSettings({ me, chat, names, keys, onChanged }: {
           return (
             <li key={m.roleId} className="wk-row">
               <span>
-                <strong><PersonName refs={personRef('person', m.roleId)} hint={{ name: nameOf(m.roleId, m.kind, names, me.names), areaId: chat.areaId }}>{nameOf(m.roleId, m.kind, names, me.names)}</PersonName></strong>
+                <strong><PersonName refs={m.kind === 'person' || m.kind === 'account' ? personRef('person', m.roleId) : null} hint={{ name: nameOf(m.roleId, m.kind, names, me.names), areaId: chat.areaId }}>{nameOf(m.roleId, m.kind, names, me.names)}</PersonName></strong>
                 <span className="wk-row-side"> · {KIND[m.kind] ?? m.kind} · {m.capabilities.map((c) => (LEVEL[c] !== undefined ? t(LEVEL[c]) : c)).join(', ')}{mine ? ` · ${t('chat.askSetup.isYou')}` : ''}</span>
               </span>
               {/* 2026-12-23 (§14.3 A2) — herausnehmen darf nur, wer den Bereich führt; wer bloß hereinlässt, sieht den Knopf nicht. */}

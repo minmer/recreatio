@@ -59,6 +59,8 @@ export interface RunCtx {
   readonly openTask: (task: string) => void;
   readonly openTab: (tab: WsTab) => void;
   readonly toList: () => void;
+  /** 2026-12-24 (MAP-USE-ORDER §8.2) — a free workshop: `write` keeps nothing, `learner` is null (no answer is recorded), no task is judged. */
+  readonly workshop?: boolean;
 }
 
 type QuestionItem = Extract<PlannedItem, { kind: 'question' }>;

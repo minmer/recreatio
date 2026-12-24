@@ -288,6 +288,9 @@
     "waits": "Story: {name} — still waits",
     "lacks": "To understand it you still need: {list}",
     "first": "First: {name}",
-    "look": "Look at the story"
+    "look": "Look at the story",
+    "through": "It goes past: {list}",
+    "walked": "Walked: {done} of {total} parts",
+    "finished": "You have walked it to the end"
   }
 }

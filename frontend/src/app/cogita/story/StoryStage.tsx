@@ -15,7 +15,6 @@
  * Ein Ablauf ohne Medien und ohne Odcinek bekommt nichts davon (keine Leiste, kein Ton) — er spielt wie bisher.
  */
 
-import { StageDockOr } from '../../ui/stage/usePlace';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useT } from '../../core/i18n';
@@ -383,9 +382,9 @@ export function useStoryStage(input: StageInput): Stage {
   const clip = sound?.clip ?? null;
   const playWord = playing ? t('cogitaStory.bar.pause') : mode === 'read' ? t('cogitaStory.bar.listenHere') : t('cogitaStory.bar.play');
   const canHear = clip !== null && lib !== null && !silent;
-  /* 2026-12-23 (STORY, W15) — on the stage the sound of the story stands in the learner's own row at the bottom (`StageDockOr`). */
+  /* 2026-12-24 (owner: "I had to search for the pause") — the sound of the story stands at the TOP again, in the player's own header, which stays
+     at the top while the text scrolls under it (story.css): always seen, never over the text. */
   const bar: ReactNode = !active ? null : (
-    <StageDockOr>
       <div className="cg-stage-bar" role="toolbar" aria-label={t('cogitaStory.bar.label')} data-story-stage={mode}>
         <div className="cg-stage-modes" role="group" aria-label={t('cogitaStory.mode.label')}>
           <button type="button" className={`cg-stage-mode${mode === 'read' ? ' is-on' : ''}`} aria-pressed={mode === 'read'} onClick={() => setMode('read')} data-story-mode-read="">{t('cogitaStory.mode.read')}</button>
@@ -401,7 +400,6 @@ export function useStoryStage(input: StageInput): Stage {
         )}
         {canHear && <StageTimeLabel clock={clock} liveKey={stepKey} />}
       </div>
-    </StageDockOr>
   );
   const extras: ReactNode = !active ? null : (
     <>

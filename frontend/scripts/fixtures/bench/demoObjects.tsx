@@ -113,6 +113,16 @@ export class DemoText extends Base implements BenchObject {
     if (r === null) return;
     document.querySelector(`[data-demo="${this.id}"] [data-w="${r[0]}"]`)?.scrollIntoView({ block: 'center' });
   }
+  /* where a thing stands on the screen (as the real text says it, textBench.ts): its first word to its last */
+  rectOf(at: Address) {
+    const r = at.object === this.id ? this.range(at) : null;
+    const a = r === null ? null : document.querySelector(`[data-demo="${this.id}"] [data-w="${r[0]}"]`);
+    const b = r === null ? null : document.querySelector(`[data-demo="${this.id}"] [data-w="${r[1]}"]`) ?? a;
+    if (a === null || b === null) return null;
+    const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
+    const l = Math.min(x.left, y.left), t = Math.min(x.top, y.top);
+    return { x: l, y: t, w: Math.max(x.right, y.right) - l, h: Math.max(x.bottom, y.bottom) - t };
+  }
   stock() { return []; }
   linkKinds() { return this.linkWords; }
   layers() { return this.layerWords; }
@@ -283,6 +293,14 @@ export class DemoBoard extends Base implements BenchObject {
   find() { return this.parts.map((p) => ({ object: this.id, at: { part: p.id } })); }
   valuesAt(at: Address) { const p = this.part((at.at as { part?: string }).part ?? ''); return p === undefined ? {} : { value: p.value }; }
   reveal() { /* all in view */ }
+  rectOf(at: Address) {
+    const r = at.at as { part?: string; slot?: number };
+    const slot = r.part !== undefined ? this.part(r.part)?.slot : r.slot;
+    const el = at.object !== this.id || slot === undefined ? null : document.querySelector(`[data-demo="${this.id}"] [data-slot="${slot}"]`);
+    if (el === null) return null;
+    const b = el.getBoundingClientRect();
+    return { x: b.left, y: b.top, w: b.width, h: b.height };
+  }
   stock() { return this.kinds.map((k) => ({ id: k.id, label: k.label, left: this.left(k.id) })); }
   linkKinds() { return [{ id: 'wire', label: 'wire' }]; }
   layers() { return [{ id: 'level', label: 'Level' }, { id: 'time', label: 'Time' }]; }

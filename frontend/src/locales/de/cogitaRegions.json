@@ -288,6 +288,9 @@
     "waits": "Geschichte: {name} — wartet noch",
     "lacks": "Zum Verstehen fehlt dir noch: {list}",
     "first": "Zuerst: {name}",
-    "look": "Geschichte ansehen"
+    "look": "Geschichte ansehen",
+    "through": "Sie führt vorbei an: {list}",
+    "walked": "Gegangen: {done} von {total} Teilen",
+    "finished": "Du bist sie bis zum Ende gegangen"
   }
 }

@@ -155,6 +155,19 @@ export interface RegionLayer {
   readonly docks?: readonly { readonly a: readonly [number, number]; readonly b: readonly [number, number]; readonly need: boolean }[];
   /** 2026-12-19 (map round 4, §5) — whose a tower's field is: held · contested (needs revision) · lost (was mine) · new; absent: the classic state. */
   readonly owner?: (id: string) => 'held' | 'contested' | 'lost' | 'new';
+  /*
+    2026-12-24 (order "information above the thing", §3/§5/§6) — set by MapView, drawn by both pictures:
+  */
+  /** The paths that answer a tap now: only those directly connected with the chosen tower (lane section ids, route ids). Absent or empty: no path is a target — the tap goes to the ground. */
+  readonly pathPick?: ReadonlySet<string>;
+  /** The path whose box is open (a lane section id or a route id): keeps its material, wider, with a light edge. */
+  readonly chosenPath?: string | null;
+  /** What the open box is about, marked on the ground (map units): a ring around it. */
+  readonly mark?: { readonly x: number; readonly y: number; readonly r: number } | null;
+  /** Regions whose foundations are still missing (drawn paler; name, question and entry stay). */
+  readonly pale?: ReadonlySet<string>;
+  /** The thing of the next step (glows and carries the arrow, also when its box is closed): a map point (map units). */
+  readonly next?: { readonly x: number; readonly y: number } | null;
 }
 
 /**
@@ -286,6 +299,8 @@ export interface RouteMark {
   readonly sign?: boolean;
   /** Owner 2026-12-20: the learner still lacks required towers of this story (`rgLayers.storyWaits`) — its man sits and waits. */
   readonly waits?: { readonly done: number; readonly total: number };
+  /** 2026-12-24 — the letters of the story's badge over its man (m3Walkers.markOf): who he is, among many. */
+  readonly mark?: string;
 }
 
 /** Round 5 — where routes are on the screen (hover, taps): their start flags and their segments. */

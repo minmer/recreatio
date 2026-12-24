@@ -1804,7 +1804,7 @@ function FlowPlayerIn({ flow: given, content, learner, onClose, jumpTo, onAnswer
   const head = (crumbs: readonly StoryCrumb[], live = false) => (
     <>
       <StoryHead W={W} back={framed && !inDetour ? null : backTarget} crumbs={quietHead(crumbs)} menu={menu} tools={<>{live && storyStage.bar}<ReadingMenu text={textSize} extras={live ? storyStage.extras : null} /></>}
-        {...((pathNow.total > 0 && !(framed && story !== undefined)) || progress.review ? { progress } : {})} />
+        {...(progress.review ? { progress } : story?.walked !== undefined ? { progress: { ...story.walked, review: false } } : pathNow.total > 0 && !(framed && story !== undefined) ? { progress } : {})} />
       {mediaOpen && mediaHere !== null && cg !== null && (
         <Modal title={t('cogitaStory.handMedia.menu')} onClose={() => setMediaOpen(false)}>
           <StepMediaSheet key={`${running.id}:${current.id}`} lib={cg.lib} flowId={running.id} step={current} slide={slideData}

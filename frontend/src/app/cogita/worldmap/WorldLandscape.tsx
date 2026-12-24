@@ -57,7 +57,7 @@ import { NextView, PartIcon, StepSheet } from './WorldWay';
 import { lineColours } from './wmColors';
 import { outerStep } from './wmLines';
 import type { FinishSnap } from './wmFinish';
-import { defenceOrder, legTiming, pathEnd, samePlace, sceneOf, type DefenceStop, type ScenePlace } from './play/storyWalk';
+import { defenceOrder, pathEnd, samePlace, sceneOf, type DefenceStop, type ScenePlace } from './play/storyWalk';
 import { directAfter, followPlan, keepNav, keepQuiet, keepRefreshed, keptNav, keptQuiet, keptRefreshed, refreshedNow, REVIEW_QUIET, stepKey, withoutSkipped, type NavSession, type Timetable } from './wmNav';
 import { routeFocus } from './wmFocus';
 import { PLACED_PREFIX } from './wmPlacement';
@@ -101,7 +101,7 @@ import { homeRepeatBelow } from './WorldPanels';
 import { motionLevel, useMotion } from '../../ui/motion';
 import { InFullFrame } from '../../ui/stage/inStage';
 import type { PlaceHost, PlaceKind } from '../../ui/stage/placeTypes';
-import { STEP_MS, TRAVEL_MS, worldTrail, WORLD_WORDS, type WorldFocus, type WorldThing } from '../../ui/stage/stageModel';
+import { STEP_MS, worldTrail, WORLD_WORDS, type WorldFocus, type WorldThing } from '../../ui/stage/stageModel';
 import { labApproach } from '../../ui/stage/stageSettings';
 import { afterStageBack, leaveEntry, toggleBrowserFull } from '../../ui/stage/stageStore';
 import { PlaceHostScope, stageDetour, stageEnter, StageDock, useBoxSize, useRegisterPlaces, useStagePlace, useStageTrail, type PlaceOpener } from '../../ui/stage/usePlace';
@@ -123,11 +123,8 @@ const POINTS_HIDDEN: ReadonlySet<string> = new Set(['streak', 'goal', 'feed']);
 const POINTS_HIDDEN_SMALL: ReadonlySet<string> = new Set(['streak', 'goal', 'feed', 'level', 'badges']);
 /* „Pokaż zmiany" bleibt so lange nach der Rückkehr. */
 const REPLAY_MS = 20_000;
-/*
-  2026-12-23 (STORY, C.6) — between two scenes of a story: what the answer changed is seen first (the tower's light) for LIGHT_MS, then she
-  walks on; in a defence the colour comes back at the tower just left for DEFENCE_PAUSE_MS after the map's playback has begun.
-*/
-const LIGHT_MS = 600;
+/* In a defence the colour comes back at the tower just left for DEFENCE_PAUSE_MS after the map's playback has begun. (2026-12-24: between
+   two scenes of a story the map is no longer shown — the story goes on at once.) */
 const DEFENCE_PAUSE_MS = 900;
 /** A tap that ended a change is not also a click on what then stands under the finger (ms it is held back). */
 const SKIP_CLICK_MS = 600;
@@ -1163,35 +1160,15 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
   const labIdSet = useMemo(() => new Set(lib.docs('worksheet').map((d) => d.id)), [lib, lib.revision]); // eslint-disable-line react-hooks/exhaustive-deps
   const her = useRef<{ readonly story: string; readonly at: ScenePlace | null; readonly asked: boolean } | null>(null);
   const clearLeg = () => { for (const id of legTimers.current) window.clearTimeout(id); legTimers.current = []; legSkip.current = null; };
-  const walkLeg = (story: string, next: ScenePlace, light: boolean) => {
+  /*
+    2026-12-24 (owner: "going to the next slide it should be fluent, without showing the map a second time") — between two scenes the
+    story stays on the screen: she and the camera are at the next place at once, under the next scene (no giving way, no walk over the
+    map). Coming out, the map stands where her story is now.
+  */
+  const walkLeg = (story: string, next: ScenePlace, _light: boolean) => {
     clearLeg();
-    const entry = runEntry;
-    if (entry?.give === undefined) { mapRef.current?.lead(story, next.id); return; }
-    const timing = legTiming(motionLevel());
-    /* Motion off: nothing moves and nothing gives way — she and the camera are at the next place at once, under the next scene. */
-    if (timing.out === 0 && timing.travel === 0 && timing.in === 0) { mapRef.current?.lead(story, next.id); return; }
-    const later = (f: () => void, ms: number) => { legTimers.current.push(window.setTimeout(f, ms)); };
-    let ended = false, led = false;
-    const open = () => {
-      if (ended) return;
-      ended = true;
-      const at = next.kind === 'tower' ? mapRef.current?.spot('place', next.id) ?? null : mapRef.current?.walkerSpot(story) ?? null;
-      clearLeg();
-      setWalking(false);
-      entry.give?.(false, at);
-    };
-    /* A tap anywhere: the camera and she arrive, the next scene stands (`legSkip`, below). */
-    legSkip.current = () => { if (!led) { led = true; mapRef.current?.lead(story, next.id); } mapRef.current?.skip(); open(); };
-    entry.give(true, mapRef.current?.walkerSpot(story) ?? null, () => {
-      if (ended) return;
-      setWalking(true);
-      later(() => {
-        if (ended) return;
-        led = true;
-        const ms = mapRef.current?.lead(story, next.id) ?? 0;
-        later(open, Math.min(TRAVEL_MS, Math.max(0, ms)));
-      }, !light || timing.soft || timing.out === 0 ? 0 : LIGHT_MS);
-    });
+    mapRef.current?.lead(story, next.id);
+    mapRef.current?.skip();
   };
   const sceneFor = (story: string) => (e: { readonly step: string | null; readonly links: Links; readonly ended: boolean }) => {
     const next = sceneOf(e.links, (id) => world.places.has(id), (id) => labIdSet.has(id));
@@ -1234,6 +1211,8 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     her.current = null;
     if (running === null) {
       openFrom.current = null;
+      /* 2026-12-24 (owner: "she travels the whole time … she never stays at the tower") — out of her story she walks on from where she is. */
+      mapRef.current?.lead(null, null);
       /* Once the history is back from her story's place: else its late step back would take the panel's own step again. */
       if (last?.kind === 'lab') { const lab = last.id; afterStageBack(() => mapRef.current?.open('lab', lab, true)); }
     }

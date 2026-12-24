@@ -21,7 +21,6 @@ import { Loading } from '../../ui/Loading';
 import type { Card } from '../cardBasics';
 import { positionFor, type Learner } from '../learn';
 import { contextVia, EPISODE_POSITION, timeText, type Episode, type Links } from '../layers/layers';
-import { StageDock } from '../../ui/stage/usePlace';
 import { MediaPlayer, type MediaControls } from '../media/MediaPlayer';
 import { keepOffline, keepStoryOffline, mediaSource, offlineWanted } from '../media/mediaStore';
 import { SlideBody } from '../SlideView';
@@ -71,6 +70,12 @@ export interface EpisodePlayerProps {
    * Ort), und wie weit der Lernende ist, steht an seinem Platz unten (der Reihe der Bühne).
    */
   readonly inWorld?: boolean;
+  /**
+   * 2026-12-24 (map use order §8.1) — DAS ENDE WARTET: gesetzt, öffnet sich das letzte Segment (ab zwei Segmenten) nicht; seine Zeile
+   * bleibt sichtbar und zeigt `text` (worauf es wartet — der Gastgeber rechnet es mit `storyEndingWaits` aus und gibt seine Worte).
+   * Nur der Segment-Spieler: ein Ablauf (`flow`) hat keine Teile. Einmal erreicht, wird nichts zurückgenommen (`endingWaitIndex`).
+   */
+  readonly endingWaits?: { readonly text: string } | null;
 }
 
 type Sheet =
@@ -371,9 +376,7 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
       {restartOpen && <StoryRestart name={ep.name} onClose={() => setRestartOpen(false)} onRestart={startOver} />}
       <div className="cg-row-between">
         {onClose !== undefined && !framed && <button type="button" className="wk-link-btn" onClick={onClose}>‹ {backLabel ?? t('cogitaLayers.back')}</button>}
-        {inWorld
-          ? <StageDock><span className="wk-stage-far" data-ep-heard={share}>{t('cogitaEpisode.flow.walked', { percent: share })}</span></StageDock>
-          : <span className="cg-muted" data-ep-heard={share}>{t('cogitaEpisode.flow.walked', { percent: share })}</span>}
+        {/* 2026-12-24 — how far ("Przebyto") stands in the player's header at the top, beside the sound (story.walked) */}
       </div>
       {mode === 'learn' && learner === null && <p className="cg-muted">{t('cogitaEpisode.notKept')}</p>}
       {/* 2026-12-23 (STORY, W6) — in the world the story begins with her on the map; what it needs is said there (locks, the way). */}
@@ -417,7 +420,8 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
             episode: ep.id, paused: sheet !== null || restartOpen, mode: startMode, second,
             onStep: (e) => onStep(e),
             onSecond: (step, sec) => { if (sheetRef.current === null) setState(walkSecond(stateRef.current, step, sec)); },
-            onMode: (m) => keepMode(ep.id, m)
+            onMode: (m) => keepMode(ep.id, m),
+            walked: { label: t('cogitaEpisode.flow.walked', { percent: share }), share: share / 100 }
           }} />
         {sheet === null && open.length > 0 && (
           <div className="wk-actions">
@@ -432,7 +436,18 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
   );
 }
 
-function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose, backLabel, revision = false }: EpisodePlayerProps) {
+/**
+ * 2026-12-24 (§8.1) — welches Segment wartet: das letzte, wenn das Ende wartet, der Odcinek mindestens zwei Segmente hat, der
+ * Ausschnitt bis zum Ende reicht und der Lernende es noch nicht erreicht hat (nie zurückgenommen); sonst `null`.
+ */
+function endingWaitIndex(tl: { readonly spans: readonly unknown[] }, hi: number, waits: EpisodePlayerProps['endingWaits'], state: { readonly done: boolean; readonly cursor: Cursor }): number | null {
+  if (waits === undefined || waits === null) return null;
+  const last = tl.spans.length - 1;
+  if (last < 1 || hi !== last || state.done || state.cursor.seg >= last) return null;
+  return last;
+}
+
+function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose, backLabel, revision = false, endingWaits = null }: EpisodePlayerProps) {
   const t = useT();
   const framed = useContext(InFullFrame);
   const { lib } = useCtx();
@@ -570,8 +585,13 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
     if (!advance({ seg, local: Infinity })) return;
     afterSegment(seg);
   };
+  /** §8.1 — the segment that waits now (null: none). */
+  const waitAt = () => endingWaitIndex(tl, hi, endingWaits, stateRef.current);
   const afterSegment = (seg: number) => {
     if (seg >= hi) { finish(); return; }
+    /* §8.1 — the ending waits: stay at the end of the part before it. */
+    const w = waitAt();
+    if (w !== null && seg + 1 >= w) { autoPlay.current = false; pause(); keep(true); return; }
     autoPlay.current = true;
     startAt.current = tl.mode === 'single' ? mediaTimeAt(tl, { seg: seg + 1, local: 0 }) : 0;
     if (!advance({ seg: seg + 1, local: 0 })) return;
@@ -593,6 +613,8 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
   const jump = (c: Cursor, play: boolean) => {
     heading.current = null;
     setSheet(null);
+    const w = waitAt();
+    if (w !== null && c.seg >= w) return;
     const target = { seg: Math.min(hi, Math.max(lo, c.seg)), local: c.local === Infinity ? 0 : c.local };
     const cur = stateRef.current.cursor;
     /* Knapp davor: was genau an der Stelle beginnt (das Segment, die Marke), gilt beim Weiterspielen als gehört. */
@@ -613,6 +635,9 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
     if (sheetRef.current !== null) return;
     const cur = stateRef.current.cursor;
     const c = cursorAtMedia(tl, cur.seg, seconds);
+    /* §8.1 — one file: the waiting ending is not played into. */
+    const w = waitAt();
+    if (w !== null && c.seg >= w) { pause(); segmentEnded(w - 1); return; }
     const span = tl.spans[hi]!;
     /* Ein Ausschnitt einer Datei (Zajęcia): sein Ende ist das Ende. */
     if (tl.mode === 'single' && hi < tl.spans.length - 1 && span.start !== null && span.length !== null && seconds >= span.start + span.length) { pause(); segmentEnded(hi); return; }
@@ -699,6 +724,8 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
   const now = absAt(tl, state.cursor);
   const segs = tl.spans.filter((s) => s.index >= lo && s.index <= hi);
   const offered = sheet?.kind === 'end' ? endOf() : [];
+  const waiting = endingWaitIndex(tl, hi, endingWaits, state);
+  const waitsNext = waiting !== null && span.index + 1 >= waiting;
 
   return (
     <div className="cg cg-ep" data-episode-player={ep.id} data-ep-mode={tl.mode} data-ep-seg={span.segment.id} data-ep-pending={open.length}>
@@ -773,8 +800,9 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
               <button type="button" className="wk-btn wk-btn-line" onClick={() => jump({ seg: span.index - 1, local: 0 }, false)} data-ep-prev="">{t('cogitaEpisode.prev')}</button>
             )}
             {(tl.mode === 'story' || !playable) && (
-              <button type="button" className="wk-btn" onClick={() => segmentEnded(span.index)} data-ep-next="">{span.index >= hi ? t('cogitaEpisode.end') : t('cogitaEpisode.next')}</button>
+              <button type="button" className="wk-btn" onClick={() => segmentEnded(span.index)} disabled={waitsNext && state.cursor.local === Infinity} data-ep-next="">{span.index >= hi ? t('cogitaEpisode.end') : t('cogitaEpisode.next')}</button>
             )}
+            {waitsNext && endingWaits !== null && <span className="cg-muted" data-ep-waits="">{endingWaits.text}</span>}
             {open.length > 0 && (
               <button type="button" className="wk-btn wk-btn-line" onClick={checkNow} data-ep-check-now={open.length}>{t('cogitaEpisode.checkNow', { count: open.length })}</button>
             )}
@@ -790,9 +818,13 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
               const heardIt = state.passed.has(`seg:${s.segment.id}`);
               return (
                 <li key={s.segment.id} className={s.index === span.index ? 'is-on' : undefined}>
-                  <button type="button" className="wk-link-btn" onClick={() => jump({ seg: s.index, local: 0 }, tl.mode !== 'story' && playable)} data-ep-chapter={s.segment.id}>
-                    {s.segment.name}{s.start !== null && tl.mode !== 'story' ? ` · ${timeText(s.start)}` : ''}
-                  </button>
+                  {waiting !== null && s.index >= waiting && endingWaits !== null ? (
+                    <span className="cg-muted" data-ep-chapter={s.segment.id} data-ep-chapter-waits="">{s.segment.name} · {endingWaits.text}</span>
+                  ) : (
+                    <button type="button" className="wk-link-btn" onClick={() => jump({ seg: s.index, local: 0 }, tl.mode !== 'story' && playable)} data-ep-chapter={s.segment.id}>
+                      {s.segment.name}{s.start !== null && tl.mode !== 'story' ? ` · ${timeText(s.start)}` : ''}
+                    </button>
+                  )}
                   {heardIt && <span className="cg-muted"> · {t('cogitaEpisode.heardMark')}</span>}
                 </li>
               );

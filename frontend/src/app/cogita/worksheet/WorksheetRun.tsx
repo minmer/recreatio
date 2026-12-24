@@ -34,6 +34,12 @@ export interface WorksheetRunProps {
   readonly learner?: Learner | null;
   readonly onClose?: () => void;
   readonly backLabel?: string;
+  /**
+   * 2026-12-24 (MAP-USE-ORDER §8.2) — A FREE WORKSHOP (a finished laboratory, `isWorkshop(stage)` in `worldmap/model/labStage.ts`): the
+   * same workbench with its objects and tools, without tasks and without recording evidence — no answer, no position of the worksheet,
+   * no stage; the solved tasks can be looked at. What is built there is kept apart from the worksheet's own bench. Only with `learn`.
+   */
+  readonly workshop?: boolean;
 }
 
 /** 2026-12-13 (Wybór nauki) — ein Arkusz ist überall im ganzen Fenster zu haben (`FullFrame`); der Stand bleibt beim Wechsel. */

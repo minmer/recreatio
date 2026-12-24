@@ -123,3 +123,10 @@ export function labStagesFor(i: LabStagesIn): LabStages {
 /** The flat map's three states: ruin (0), being built (1–9), finished (10). */
 export type LabLook = 'ruin' | 'building' | 'finished';
 export const labLookOf = (stage: number): LabLook => { const s = clampStage(stage); return s === 0 ? 'ruin' : s >= LAB_STAGES ? 'finished' : 'building'; };
+
+/**
+ * 2026-12-24 (MAP-USE-ORDER §8.2) — A FINISHED LABORATORY BECOMES A FREE WORKSHOP: at the highest stage it opens the same workbench with
+ * its objects and tools, without tasks and without recording evidence (`WorksheetRun` `workshop`); the solved tasks can still be looked
+ * at. The one rule, in one place, so that it can be changed later (e.g. a workshop from a lower stage on).
+ */
+export const isWorkshop = (stage: number): boolean => clampStage(stage) >= LAB_STAGES;

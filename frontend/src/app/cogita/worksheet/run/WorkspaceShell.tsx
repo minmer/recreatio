@@ -64,6 +64,8 @@ export interface WorkspaceShellProps {
   /** Reiter und Aufgabe aus dem Weg (Nauka → Arkusze); fehlt es, merkt sich das Fenster beides selbst. */
   readonly at?: RunAt;
   readonly onAt?: (at: RunAt) => void;
+  /** 2026-12-24 (MAP-USE-ORDER §8.2) — a free workshop (`WorksheetRunProps.workshop`): the learner's state is read, never written. */
+  readonly workshop?: boolean;
 }
 
 /** Der Arbeitsraum zu einem Arkusz: aus dem gespeicherten Dokument (die neuen Schlüssel liest nur `readWorkspace`). */
@@ -110,7 +112,10 @@ function useOpenStore(ws: string, library: string, learner: Learner | null, keep
   }, [ws, library, learner, keep, mode]);
 }
 
-export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose, backLabel, at: routed, onAt }: WorkspaceShellProps) {
+/** A workshop writes nothing (MAP-USE-ORDER §8.2). */
+const KEEP_NOTHING = (): void => undefined;
+
+export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose, backLabel, at: routed, onAt, workshop: asWorkshop = false }: WorkspaceShellProps) {
   const t = useT();
   const { lib, who, seat } = useCtx();
   /* In einer Bühne (Wybór nauki) oder auf der Leinwand der Zajęcia hat das Fenster schon sein „‹" — hier keines mehr. */
@@ -122,7 +127,10 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
   const [local, setLocal] = useState<FlowPosition | undefined>(undefined);
   const [reveal, setReveal] = useState(false);
   const target = recordsTo(mode, learner !== null);
-  const keep = target === 'learner';
+  /* a workshop reads what the learner did (the solved tasks), but keeps nothing of it: no position, no answer, no stage */
+  const workshop = asWorkshop && mode === 'learn';
+  const reads = target === 'learner';
+  const keep = reads && !workshop;
   const store = useOpenStore(ws.ref ?? ws.id, lib.libraryId, learner, keep, mode);
   const tabs = useMemo(() => tabsOf(ws), [ws]);
   /* Ohne Weg: der zuletzt offene Reiter (das erste Mal die Aufgaben). */
@@ -130,12 +138,13 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
     const last = store.get();
     return last !== null && (tabs as readonly string[]).includes(last.key) && last.key !== 'zadania' ? { tab: last.key as WsTab, task: null } : HOME;
   });
-  const position = keep ? learner!.progress.positions.get(WORKSPACE_POSITION(ws.id)) : local;
+  const position = reads ? learner!.progress.positions.get(WORKSPACE_POSITION(ws.id)) : local;
   const state = useMemo(() => readWorkspaceState(position), [position]);
   const write = useCallback((pos: FlowPosition) => {
+    if (workshop) return;
     if (keep) void learner!.keepPosition(pos);
     else setLocal((had) => mergePosition(had, pos));
-  }, [keep, learner]);
+  }, [keep, learner, workshop]);
   const at = routed ?? localAt;
   /*
     2026-12-13 (L7) — die Stelle im Rollbereich je Ansicht: zurück aus einer Aufgabe steht die Karte/Liste wieder, wo sie war; eine neue
@@ -179,7 +188,8 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
   const ignoreLocks = mode === 'present' || (mode === 'preview' && reveal);
   const progress = workspaceProgress(whole, state);
   const ctx: RunCtx = {
-    whole, shown: plan, mode, learner, position, state, write, keep, ignoreLocks, cards,
+    whole, shown: plan, mode, learner: workshop ? null : learner, position, state, write: workshop ? KEEP_NOTHING : write, keep, ignoreLocks, cards,
+    ...(workshop ? { workshop: true } : {}),
     openTask: (task) => go({ tab: 'zadania', task }), openTab: (next) => go({ tab: next, task: null }), toList: () => go({ tab: 'zadania', task: null })
   };
   const current = tab === 'zadania' && at.task !== null ? plan.tasks.find((p) => p.id === at.task) : undefined;
@@ -200,7 +210,7 @@ export function WorkspaceShell({ worksheet, phase, mode, learner = null, onClose
      worksheet without a bench keeps this shell. */
   if (usesBench(ws, whole)) {
     return (
-      <OpenStoreContext.Provider value={store}><BenchKeeper learner={keep ? learner : null} who={benchWho(who?.accountId ?? seat ?? '')} shown={mode !== 'learn'}>
+      <OpenStoreContext.Provider value={store}><BenchKeeper learner={reads ? learner : null} who={benchWho(who?.accountId ?? seat ?? '')} shown={mode !== 'learn'}>
         <WorksheetBench ctx={ctx} open={store} task={routed?.tab === 'zadania' ? routed.task : null} bar={previewBar} />
       </BenchKeeper></OpenStoreContext.Provider>
     );

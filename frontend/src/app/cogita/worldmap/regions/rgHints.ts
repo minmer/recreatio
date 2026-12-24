@@ -33,12 +33,15 @@
  *            a thing listed in two hubs stands in the first. Without it every thing goes to a hub by default (`rgHubs.ts`).
  *            2026-12-23 (WB-RUIN-15): a laboratory never stands at a hub — listed here it stays among its towers (`rgPlace.ts`), and
  *            the check `hubLab` says where
+ *   regions[].question  2026-12-24 (map use order §6) — one short sentence (at most 200 characters): what the region, read as a
+ *            chapter, wants to know. Shown in the region's box and in the choice of the next region. Absent: the question of the story
+ *            that forms the region's chapter (`stories[].question`), else no question — the app never invents one (`model/chapters.ts`).
  *   look     2026-12-19 — "station" (the abstract research-station look) or absent (today's landscape). Hubs and their clearings
  *            exist only when the world names a hub or a look: a world without either renders exactly as before.
  */
 
 export const HINT_KEYS = ['regions', 'short', 'at', 'stories', 'labs', 'look'] as const;
-const REGION_KEYS = ['name', 'towers', 'areas', 'regions', 'hub'];
+const REGION_KEYS = ['name', 'question', 'towers', 'areas', 'regions', 'hub'];
 /** 2026-12-19 (map round 3) — the keys of a region's hub. */
 const HUB_KEYS = ['intro', 'things'];
 /** The looks a world may ask for (absent: today's landscape). */
@@ -63,6 +66,8 @@ export interface RegionHint {
   readonly regions: readonly RegionHint[];
   /** 2026-12-19 — the region's hub: what applies to the whole region (episodes, class sessions; never a laboratory) and its intro flow. */
   readonly hub?: HubHint;
+  /** 2026-12-24 — the region's question as a chapter (one short sentence, trimmed, at most 200 characters). */
+  readonly question?: string;
 }
 
 /** A region's hub (`regions[].hub`): `at` in bulk with the hub as the place. */
@@ -139,7 +144,8 @@ export function readMapHints(raw: unknown): MapHints {
   const read = (v: unknown, depth: number): RegionHint[] => (depth > HINT_DEPTH ? [] : list(v).slice(0, 60).map((o, i): RegionHint => {
     budget -= 1;
     const hub = isObject(o.hub) ? { ...(str(o.hub.intro) === '' ? {} : { intro: str(o.hub.intro) }), things: uniq(strs(o.hub.things)).slice(0, 40) } : undefined;
-    return { name: str(o.name).slice(0, 60) || `#${i + 1}`, towers: strs(o.towers), areas: strs(o.areas), regions: budget > 0 ? read(o.regions, depth + 1) : [], ...(hub === undefined ? {} : { hub }) };
+    const question = str(o.question).slice(0, 200);
+    return { name: str(o.name).slice(0, 60) || `#${i + 1}`, towers: strs(o.towers), areas: strs(o.areas), regions: budget > 0 ? read(o.regions, depth + 1) : [], ...(hub === undefined ? {} : { hub }), ...(question === '' ? {} : { question }) };
   }).filter((r) => r.towers.length > 0 || r.areas.length > 0 || r.regions.length > 0));
   const regions = read(raw.regions, 1);
   const short = new Map<string, string>();
@@ -189,6 +195,7 @@ export function mapHintsProblems(raw: unknown): HintProblem[] {
     for (const k of Object.keys(o)) if (!REGION_KEYS.includes(k)) out.push({ kind: 'unknownKey', key: k, where: `${where}[${i}]` });
     if (o.hub !== undefined && !isObject(o.hub)) out.push({ kind: 'badValue', key: 'hub', where: `${where}[${i}]`, value: JSON.stringify(o.hub).slice(0, 40) });
     if (isObject(o.hub)) for (const k of Object.keys(o.hub)) if (!HUB_KEYS.includes(k)) out.push({ kind: 'unknownKey', key: k, where: `${where}[${i}].hub` });
+    if (o.question !== undefined && (typeof o.question !== 'string' || o.question.trim().length > 200)) out.push({ kind: 'badValue', key: 'question', where: `${where}[${i}]`, value: (typeof o.question === 'string' ? o.question : JSON.stringify(o.question) ?? '').slice(0, 40) });
     if (depth < HINT_DEPTH) nested(o.regions, `${where}[${i}].regions`, depth + 1);
   });
   nested(raw.regions, 'mapHints.regions', 1);

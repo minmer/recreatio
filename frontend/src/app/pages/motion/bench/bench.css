@@ -134,6 +134,19 @@
 .bn-rise[hidden] { display: none; }
 @media (prefers-reduced-motion: no-preference) { .bn-box, .bn-rise { animation: bn-rise 140ms ease-out; } }
 @keyframes bn-rise { from { transform: translateY(var(--wk-space-4)); opacity: 0.6; } to { transform: none; opacity: 1; } }
+/* -- 2026-12-24 (MAP-USE-ORDER §3) — the box of a chosen thing hangs ABOVE that thing: the shared `.wk-above` (ui/kit.css), placed by
+   ui/above.ts through aboveBox.ts (transform only); here only what the bench's box needs on top of it: its body scrolls inside (the
+   pointer under the box must not be clipped), never taller than --bn-box-max or the room above the thing when it opened -- */
+.bn-box.wk-above {
+  inset: 0 auto auto 0; z-index: 4; margin: 0; padding: 0; gap: 0; width: max-content; min-width: min(16rem, calc(100% - 2 * var(--bn-edge)));
+  max-width: min(22rem, calc(100% - 2 * var(--bn-edge))); max-height: none; overflow: visible;
+  border-bottom: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-lg); animation: none; padding-bottom: 0;
+}
+.bn-box.wk-above[hidden] { display: none; }
+.bn-above-body {
+  max-height: min(var(--bn-box-max, 45vh), max(calc(2 * var(--bn-tile) + var(--bn-target)), var(--bn-above-room, 100vh)));
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding-bottom: var(--wk-space-2); border-radius: inherit;
+}
 .bn-box-head, .bn-ask-head {
   position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: var(--wk-space-2); min-height: var(--bn-target);
   padding: var(--wk-space-1) var(--wk-space-3); background: var(--wk-surface);

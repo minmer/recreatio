@@ -94,6 +94,10 @@ try {
   assert.deepEqual(m.resultOf([], false), { state: 'none' }, 'nothing at all: the section stays away');
   const failed = await m.loadSection({ id: 'x', order: 1, title: 'x', load: async () => { throw new Error('net'); }, View: () => null }, {}, new AbortController().signal);
   assert.deepEqual(failed, { state: 'failed' }, 'a section that throws is "could not be loaded", not the window');
+  const hung = await m.loadSection({ id: 'y', order: 1, title: 'y', load: () => new Promise(() => undefined), View: () => null }, {}, new AbortController().signal, 30);
+  assert.deepEqual(hung, { state: 'failed' }, 'a section that never answers ends as "could not be loaded" — the window never waits without end');
+  const quick = await m.loadSection({ id: 'z', order: 1, title: 'z', load: async () => ({ state: 'none' }), View: () => null }, {}, new AbortController().signal, 30);
+  assert.deepEqual(quick, { state: 'none' }, 'an answer within the limit is kept');
   assert.ok(Object.values(m.GROUP_ORDER).length === 4, 'the group window has its four parts');
   ok(`registry: ${ids.length} sections in the order of §9; doubles refused; none / locked / shown / failed`);
 

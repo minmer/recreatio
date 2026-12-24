@@ -15,7 +15,7 @@
  * </code>
  */
 
-import { roleColour } from '../wmColors';
+import { oklch, roleColour } from '../wmColors';
 import type { Rgb } from './m3Types';
 
 export interface OwnLook {
@@ -147,3 +147,69 @@ float vnoise(vec2 p) {
   return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 `;
+
+/*
+  2026-12-24 (order "information above the thing", §5) — HOW PATHS AND BORDERS LOOK, the same numbers for both pictures (3D: m3FromRegions,
+  the ribbon and terrain shaders; 2D: rgDraw.drawBorders/drawRoads/drawRoutes and the lanes in WorldPillars). Two path materials:
+    trodden   not walked yet — a brownish earth path, as if nobody had really used it (OKLCh h ≈ 60°, low chroma)
+    paved     walked (`SceneLane.style === 'walked'`; an attack-conquest never paves) — light stone, solid, with a darker kerb; far away
+              the cobbles melt into the plain stone colour, it stays light and grey, the earth stays brown
+  Borders: one continuous cool slate line (h ≈ 245–255°, never brown, stone or orange — orange is the frontier of one's own land), the
+  top level stronger than sub-regions. On ground that still shows the group colours the paths step back (PATH_ON_TINT); on green
+  ground (grass, or what is mine) they show fully. `app-wm-paths-look-check` measures every pair in OKLab, light and dark, also under
+  red-green colour blindness. Replaces the lean to orange of 2026-12-20 (PATH_ORANGE).
+*/
+export interface PathLook {
+  readonly trodden: Rgb;
+  readonly paved: Rgb;
+  /** The paved path's kerb (its two edges). */
+  readonly kerb: Rgb;
+  readonly border: Rgb;
+  readonly borderSub: Rgb;
+  /** The light edge of a chosen path (its material stays). */
+  readonly chosenEdge: Rgb;
+  /** The ring on the ground round the thing whose box is open, and its dark casing. */
+  readonly ring: Rgb;
+  readonly ringCasing: Rgb;
+  /** The soft glow on the ground at the thing of the next step. */
+  readonly glow: Rgb;
+}
+/** How opaque a path lies on ground that still shows the group colours (on grass and on what is mine: 1). */
+export const PATH_ON_TINT = 0.7;
+/** How opaque the paths that are not part of a choice lie once something is chosen. */
+export const PATH_BACK = 0.3;
+/** The kerb's share of a paved path's width (each side). */
+export const KERB_SHARE = 0.2;
+/** Widths in world units (3D ribbons) and the least width on the screen (px) — readable from afar. */
+export const PATH_W = { trodden: 3.4, paved: 4, chosenK: 1.7, minPx: 2.2 } as const;
+/** Widths in CSS px (2D). */
+export const PATH_PX = { trodden: 2.2, paved: 2.8, kerb: 1.1, chosenK: 1.8 } as const;
+/** Borders: CSS px and opacity (2D and 3D alike). */
+export const BORDER_PX = { top: 2.4, sub: 1.3, focus: 2.8 } as const;
+export const BORDER_A = { top: 0.95, sub: 0.75 } as const;
+/** Paler ground of the regions whose foundations are still missing: this share of the way back to the land. */
+export const PALE_K = 0.55;
+/** The ring's width (CSS px) and the glow's reach (world units, at least). */
+export const RING_PX = 3;
+export const GLOW_R = 46;
+
+const LOOKS: Readonly<Record<'light' | 'dark', PathLook>> = {
+  /* Light: the 3D ground lies at OKLab L 0.54–0.74 (grass, tints, mine), the 2D land at 0.79–0.92 — earth darker, stone lighter, the
+     border darkest of all and cool. */
+  light: {
+    trodden: oklch(0.42, 0.07, 60), paved: oklch(0.88, 0.014, 85), kerb: oklch(0.6, 0.018, 80),
+    border: oklch(0.28, 0.08, 255), borderSub: oklch(0.33, 0.065, 255), chosenEdge: oklch(0.985, 0.01, 95),
+    ring: oklch(0.99, 0, 0), ringCasing: oklch(0.22, 0.01, 250), glow: oklch(0.95, 0.09, 95)
+  },
+  /* Dark: the 3D ground at L 0.36–0.56, the 2D land at 0.28–0.42 — earth a light tan above it, stone lighter still, the border a light
+     steel blue between them in lightness and far from both in hue. */
+  dark: {
+    trodden: oklch(0.68, 0.07, 62), paved: oklch(0.89, 0.012, 85), kerb: oklch(0.6, 0.016, 80),
+    border: oklch(0.75, 0.1, 240), borderSub: oklch(0.71, 0.08, 240), chosenEdge: oklch(0.97, 0.01, 95),
+    ring: oklch(0.99, 0, 0), ringCasing: oklch(0.16, 0.01, 250), glow: oklch(0.92, 0.1, 95)
+  }
+};
+/** The look of paths and borders on light or dark ground (3D: the palette's `dark`; 2D: `lightLand`). */
+export const pathLook = (dark: boolean): PathLook => LOOKS[dark ? 'dark' : 'light'];
+/** A path colour laid on its ground with opacity `a` (what the eye sees; the 2D picture draws it opaque like this). */
+export const onGround = (c: Rgb, ground: Rgb, a: number): Rgb => [ground[0] + (c[0] - ground[0]) * a, ground[1] + (c[1] - ground[1]) * a, ground[2] + (c[2] - ground[2]) * a];

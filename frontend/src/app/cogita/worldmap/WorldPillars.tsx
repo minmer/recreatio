@@ -47,6 +47,8 @@ import { COUNT_MS, drawBorders, drawChain, drawDocks, drawHubs, drawMarks, drawN
 import { growMs, reliefOf, stackHeight, staggerMs, type ReliefGrid } from './regions/rgEffort';
 import { HeightAnimator, PickedPillars } from './wmRenderer';
 import { drawLabMarks } from './labMark';
+import { placeAbove } from '../../ui/above';
+import { anchorKey, inParent, type MapBoxAt } from './regions/boxAnchor';
 
 
 const FORE_FIRST = Math.sin((50 * Math.PI) / 180);
@@ -235,8 +237,10 @@ export interface PillarsProps {
   /** Fallbacks when the layer has no `onPoint` (static uses): a tower, a road. */
   readonly onPick?: (place: string | null) => void;
   readonly onPickLane?: (section: string) => void;
-  /** 2026-11-14 — Knöpfe über dem gewählten Turm (folgen der Kamera); `line`: umrandet. */
-  readonly towerActions?: { readonly place: string; readonly buttons: readonly TowerButton[] } | null;
+  /** 2026-12-24 (order "information above the thing") — the map's one open box: hung above its thing after every draw (never clamped). */
+  readonly box?: MapBoxAt | null;
+  /** The arrow over the thing of the next step while its box is closed (placed the same way). */
+  readonly arrow?: MapBoxAt | null;
   /** r8 Part 1 — how far the host's controls cover the stage's edges: flights fit the free part, the tower's buttons stay clear. */
   readonly insetRef?: { readonly current: { readonly top: number; readonly right: number; readonly bottom: number; readonly left: number } };
   readonly compact?: boolean;
@@ -506,7 +510,7 @@ const ZOOM_OUT_MORE = 0.5;
 const NO_INS = { top: 0, right: 0, bottom: 0, left: 0 } as const;
 
 export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function WorldPillars(props, ref) {
-  const { scene, pillarWidth, heightScale, route = null, faint = null, chosen = null, t, onPick, onPickLane, towerActions = null, compact = false, full = false,
+  const { scene, pillarWidth, heightScale, route = null, faint = null, chosen = null, t, onPick, onPickLane, box = null, arrow = null, compact = false, full = false,
     lit = null, portals = null, goal = null, tasks = null, playback = null, onPlayback, focus = null, hold = false, playAfter = 0, hiddenLanes = null, onCamera, follow = null, following = false, regions,
     palette, light, onLight, paused = false, over = null, onFit, insetRef, outline = null, labStages } = props;
   const pausedRef = useRef(paused);
@@ -531,11 +535,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   /* Das Raster der gezeichneten Säulen (Treffen, verdeckte Namen). */
   const gridRef = useRef<PickGrid | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const towerBox = useRef<HTMLDivElement | null>(null);
-  const towerAt = useRef<string | null>(null);
-  towerAt.current = towerActions === null ? null : towerActions.place;
-  /* Bei einer anderen Wahl beginnt die Reihe unten (am Gewählten), wie lang sie auch ist. */
-  const towerSeen = useRef<string | null>(null);
+  const boxNow = useRef<readonly (MapBoxAt | null)[]>([]);
+  boxNow.current = [box, arrow];
   const [size, setSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   /* Die Scheiben der Welt (Säulen und Haus) — für Einpassen und Zoomgrenze. */
   const disks = useMemo(() => [...scene.places.map((p) => ({ x: p.x, y: p.y, r: p.r })), ...(scene.home === null ? [] : [scene.home])], [scene]);
@@ -1782,35 +1783,25 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     /* 2026-11-24 — für Prüfungen: wohin die Kamera schaut (geführt: dieselbe Mitte wie bei der Lehrerin). */
     canvas.dataset.wmCam = `${c.cx.toFixed(1)},${c.cy.toFixed(1)},${c.rot.toFixed(0)}`;
     canvas.dataset.wmCamFull = `${c.cx.toFixed(4)},${c.cy.toFixed(4)},${c.rot.toFixed(4)},${c.fore.toFixed(6)},${c.s.toFixed(6)}`;
-    /* Der fliegende Knopf über dem Ort des jetzigen Schrittes: an seine Stelle (ausserhalb des Bildes: verborgen). */
-    const tb = towerBox.current;
-    if (tb !== null) {
-      /*
-        2026-11-14 (Eigentümer: „die Knöpfe etwas höher, damit sie Türme und Texte nicht verdecken; sind es zu viele, oben abgeschnitten
-        statt über dem Turm") — DER ANKER: über dem Deckel des Turms (seine obere Kante), über der Mitte eines Pfades, über einem
-        Wegweiser; die Reihe wächst nach oben und rollt in sich, wenn sie nicht bis zum oberen Rand passt.
-      */
-      const ref = towerAt.current;
+    /*
+      2026-12-24 (order "information above the thing", §3) — THE MAP'S ONE BOX over its thing (a tower's top, Start, a laboratory, a
+      path's middle, a ground point), after every draw: it moves with the world and leaves the picture with its thing (never clamped).
+    */
+    for (const bx of boxNow.current) {
+      const bel = bx?.el.current ?? null;
+      if (bx === null || bel === null || pausedRef.current) continue;
+      const a = bx.anchor;
       let at: [number, number] | null = null;
-      if (ref !== null) {
-        const d = drawn.find((x) => x.id === ref);
-        const t0 = topOf(ref);
-        at = t0 === null ? null : [t0[0], t0[1] - (d?.ry ?? 0)];
-      }
+      if (a.kind === 'home') at = topOf(HOME_MARK);
+      else if (a.kind === 'tower') { const d = drawn.find((x) => x.id === a.id); const t0 = topOf(a.id); at = t0 === null ? null : [t0[0], t0[1] - (d?.ry ?? 0)]; }
+      else if (a.kind === 'lab') { const b = buildingsRef.current.find((x) => x.id === a.id); at = b !== undefined ? [(b.box[0] + b.box[2]) / 2, b.box[1]] : toScr(v, a.x, a.y, 0); }
+      else if (a.kind === 'lane') {
+        const lane = scene.lanes.find((l) => l.section === a.id);
+        if (lane !== undefined && lane.points.length >= 2) { const m = along(withRims(lane, pillarWidth), 0.5); at = toScr(v, m.x, m.y, 0); } else at = toScr(v, a.x, a.y, 0);
+      } else at = toScr(v, a.x, a.y, 0);
       const k = canvas.clientWidth / Math.max(1, size.w);
-      const shown = at !== null && at[0] >= 0 && at[0] <= size.w && at[1] >= 0 && at[1] <= size.h;
-      tb.hidden = !shown;
-      if (shown && at !== null) {
-        /* r8 Part 1: the row stays inside the free part of the stage (never under the sheet, the card or the top bar). */
-        const ins = insetRef?.current ?? NO_INS;
-        const lo = ins.left + Math.min(tb.offsetWidth, canvas.clientWidth) / 2 + 8, hi = canvas.clientWidth - ins.right - Math.min(tb.offsetWidth, canvas.clientWidth) / 2 - 8;
-        const x = hi < lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, at[0] * k));
-        const y = Math.max(ins.top + 76, Math.min(canvas.clientHeight - ins.bottom, at[1] * k));
-        tb.style.left = `${Math.round(x)}px`;
-        tb.style.top = `${Math.round(y)}px`;
-        tb.style.maxHeight = `${Math.max(48, Math.round(y - 28 - ins.top))}px`;
-        if (towerSeen.current !== ref) { towerSeen.current = ref; tb.scrollTop = tb.scrollHeight; }
-      }
+      placeAbove(bel, at === null ? null : { ...inParent(bel, canvas, at[0], at[1], k), on: true });
+      if (bx === boxNow.current[0]) canvas.dataset.wmBox = anchorKey(a);
     }
     canvas.dataset.wmMs = (performance.now() - t0).toFixed(2);
     canvas.dataset.wmPillar = pillarWidth.toFixed(3);
@@ -1925,17 +1916,25 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
       const d = id === null ? undefined : drawnRef.current.find((q) => q.id === id);
       if (id !== null && d !== undefined) return { target: { kind: 'tower', id }, box: [d.x - d.rx, d.top - d.ry, d.x + d.rx, d.bottom + d.ry] };
     }
-    const cn = rgHits.current.conns.find((c) => Math.hypot(c.x - x, c.y - y) <= c.r + m);
-    if (cn !== undefined) return { target: { kind: 'connector', key: cn.key }, box: [cn.x - cn.r, cn.y - cn.r, cn.x + cn.r, cn.y + cn.r] };
+    /*
+      2026-12-24 (order §5 "paths can be tapped only from a tower") — no connector is a target; a route or a lane only while it is one of
+      the chosen tower's own paths (`pathPick`), with a small reach beside the line; everything above wins over it, the ground below.
+    */
     const near: ScreenBox = [x - 6, y - 6, x + 6, y + 6];
-    if (rh !== null) {
-      for (const ln of rh.lines) for (const [ax, ay, bx, by] of ln.segs) {
-        const L2 = (bx - ax) ** 2 + (by - ay) ** 2;
-        const u = L2 === 0 ? 0 : clamp01(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2);
-        if (Math.hypot(x - (ax + (bx - ax) * u), y - (ay + (by - ay) * u)) <= 4 + m) return { target: { kind: 'route', id: ln.id }, box: near };
+    const pp = regions.pathPick;
+    if (pp !== undefined && pp.size > 0) {
+      if (rh !== null) {
+        for (const ln of rh.lines) {
+          if (!pp.has(ln.id)) continue;
+          for (const [ax, ay, bx, by] of ln.segs) {
+            const L2 = (bx - ax) ** 2 + (by - ay) ** 2;
+            const u = L2 === 0 ? 0 : clamp01(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2);
+            if (Math.hypot(x - (ax + (bx - ax) * u), y - (ay + (by - ay) * u)) <= 3 + (touch ? 3 : 1)) return { target: { kind: 'route', id: ln.id }, box: near };
+          }
+        }
       }
+      if (regions.level > 0) { const lane = hitLane(x, y); if (lane !== null && pp.has(lane)) return { target: { kind: 'lane', id: lane }, box: near }; }
     }
-    if (regions.level > 0) { const lane = hitLane(x, y); if (lane !== null) return { target: { kind: 'lane', id: lane }, box: near }; }
     if (hitHome(x, y)) return { target: { kind: 'start' }, box: [x - 12, y - 24, x + 12, y + 6] };
     const c = camRef.current;
     if (c === null) return null;
@@ -1968,7 +1967,8 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
     /* 2026-12-04 — über das Raster der Strecken (`wmLod.ts`): nur die Spuren in Reichweite des Zeigers. */
     /* 2026-12-18 (round 4) — the map: roads only where they are drawn and tappable (a region of towers). */
     if (!regions.pickRoads) return null;
-    const i = nearestLane(lanesIx, gx, gy, 7 / v.s, (k) => (scene.lanes[k].deep && v.s < DEEP_FROM) || (!regions.faintLanes && !regions.lanesShown.has(scene.lanes[k].section)));
+    const pp = regions.pathPick;
+    const i = nearestLane(lanesIx, gx, gy, 5 / v.s, (k) => (scene.lanes[k].deep && v.s < DEEP_FROM) || (!regions.faintLanes && !regions.lanesShown.has(scene.lanes[k].section)) || (regions.onPoint !== undefined && (pp === undefined || !pp.has(scene.lanes[k].section))));
     return i < 0 ? null : scene.lanes[i].section;
   };
 
@@ -2246,7 +2246,7 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
   useEffect(() => { if (!paused) { shownAt.current = frames.current.count; draw(); } }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Erscheint der Knopf (oder ändert er sich), gleich an seine Stelle. */
-  useEffect(() => { if (towerActions !== null) draw(); }, [towerActions?.place, towerActions?.buttons.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (box !== null || arrow !== null) draw(); }, [anchorKey(box?.anchor ?? null), anchorKey(arrow?.anchor ?? null)]); // eslint-disable-line react-hooks/exhaustive-deps
   const c = cam;
   return (
     <div className={`cg-wm${compact ? ' is-compact' : ''}`} data-world-map={scene.places.length} data-world-lanes={scene.lanes.length}>
@@ -2283,11 +2283,6 @@ export const WorldPillars = forwardRef<PillarsHandle, PillarsProps>(function Wor
               : light === 'dark' ? <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.8 10.4A5.5 5.5 0 0 1 5.6 3.2a5.5 5.5 0 1 0 7.2 7.2z" /></svg>
                 : <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11.5h12M4.5 11.5a3.5 3.5 0 0 1 7 0M8 4v1.5M3.6 6.6l1 1M12.4 6.6l-1 1" /></svg>}
           </button>
-        )}
-        {towerActions !== null && !following && !paused && (
-          <div ref={towerBox} className="cg-wm-towerbtns" hidden data-world-tower-actions={towerActions.place}>
-            <TowerButtons buttons={towerActions.buttons} />
-          </div>
         )}
       </div>
 

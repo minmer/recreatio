@@ -198,7 +198,9 @@
     "questionReady": "Praca się zgadza. Teraz pytanie.",
     "notYetOf": "Jeszcze nie: {name}",
     "holdsSoFar": "To, co sprawdzone, na razie się zgadza.",
-    "offerHelp": "Utknąłeś? Pomoc pokaże miejsce."
+    "offerHelp": "Utknąłeś? Pomoc pokaże miejsce.",
+    "workshop": "Warsztat: {name}",
+    "workshopCalm": "Wolny warsztat: buduj i próbuj, nic nie jest oceniane."
   },
   "labQuestion": {
     "question": "Pytanie",

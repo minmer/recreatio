@@ -233,6 +233,15 @@ export interface M3Ribbon {
   readonly rank: number;
   /** What a tap on it is; null: not tappable. */
   readonly target: M3Target | null;
+  /**
+   * 2026-12-24 (order §5) — a path's material: `trodden` (not walked yet: brown earth) or `paved` (walked: light stone with a kerb,
+   * cobbles close up, plain stone far away). Absent: a plain line (chains, docks, spokes, the station's traces).
+   */
+  readonly material?: 'trodden' | 'paved';
+  /** The colour of its casing (absent: the neutral casing) — a chosen path's light edge, the shown way's gold. */
+  readonly edge?: Rgb;
+  /** How opaque it lies where the ground still shows group colours (on grass and on what is mine: fully); absent: everywhere alike. */
+  readonly onTint?: number;
 }
 
 /** One connector per pair of neighbouring regions named at this level: a soft band across the border with a chevron. */
@@ -328,6 +337,10 @@ export interface Map3DInput {
    * satellite), the same for every level: the ground never changes when the focus does. Absent: the pads of what is shown.
    */
   readonly padsAt?: readonly M3PadAt[];
+  /** 2026-12-24 (order §3) — the thing whose box is open, as a ring on the ground (world units: centre and radius); absent: none. */
+  readonly mark?: { readonly x: number; readonly y: number; readonly r: number };
+  /** 2026-12-24 (order §7) — the thing of the next step: a soft glow on the ground there; absent: none. */
+  readonly next?: { readonly x: number; readonly y: number };
 }
 
 /** A footprint the ground is flat under (`Map3DInput.padsAt`); `r`: a hub's ring. */

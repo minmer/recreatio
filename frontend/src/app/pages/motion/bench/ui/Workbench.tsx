@@ -6,8 +6,11 @@
  *   top right     the measurements of the object, one narrow line (at most `measuresShown` values; a tap opens them in the box)
  *   bottom left   Undo (48 px) when there is something to undo; Run beside it when an object runs
  *   bottom right  the tool circle (64 px): the box with all tools; holding a tool it is filled with that tool's icon
- *   the box       rises over the lower edge, above the message line, at most `boxMax` of the height: the tools, the chosen thing,
- *                 a choice a tool asks, a new group's name, the shelf, the measurements, what the one who built the bench shows
+ *   the box       rises over the lower edge, above the message line, at most `boxMax` of the height: the tools, a choice a tool
+ *                 asks, a new group's name, the shelf, the measurements, what the one who built the bench shows
+ *   above it      2026-12-24 (MAP-USE-ORDER §3) — the box of a CHOSEN THING (its properties and options, its group) hangs above that
+ *                 thing instead (`aboveBox.ts` over the shared `ui/above.ts`): it moves with the text or the board when they are
+ *                 scrolled or zoomed and leaves the view with its thing; the circles stay where they are
  *   the line      where one is (icon + word), one sentence, at most one action — the way out of the state stands always in the same
  *                 place, and Esc does the same; in the task panel it is "Back to the bench"
  *
@@ -27,6 +30,7 @@ import type { BenchController, BenchMode, MessageAction } from '../useBench';
 import { AskRow, askFieldKey, asksNumber, TextBody } from './AskRow';
 import { iconOf, KitIcon, Swatch, useSize } from './bits';
 import { GroupEdit } from './GroupEdit';
+import { useFollowAbove } from './aboveBox';
 import { PropsBox } from './Properties';
 import { Shelf } from './Shelf';
 import { Split } from './Split';
@@ -88,6 +92,9 @@ const NONE = { w: 0, h: 0 };
 const MESSAGE_MS = 4500;
 
 const isTyping = (el: Element | null): boolean => el instanceof HTMLElement && (el.isContentEditable || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
+
+/** The kinds of the box that belong to the chosen thing: they hang above it. */
+const ABOVE_KINDS: ReadonlySet<string> = new Set(['props', 'group']);
 
 const MODE_ICON: Readonly<Record<BenchMode, IconName>> = { hand: 'hand', box: 'tools', tool: 'tools', pick: 'check', tasks: 'list' };
 
@@ -258,15 +265,27 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPan
   const boxHeld = askInCalc && boxBody !== null;
   const boxOpen = (boxBody !== null && !askInCalc) || (riseShown && rise !== null);
 
-  /* -- the box over the lower edge: the chosen thing must not be covered — the object moves up as far as needed -- */
+  /* -- the box of a chosen thing (its properties, its group) hangs ABOVE that thing and moves with it (MAP-USE-ORDER §3, aboveBox.ts);
+   *  an object that cannot say where its thing stands (no `rectOf`) keeps the box over the lower edge -- */
   const box = useRef<HTMLDivElement | null>(null);
+  const aboveBody = useRef<HTMLDivElement | null>(null);
+  const [work, setWork] = useState<HTMLDivElement | null>(null);
   const sel = bench.selection[0];
+  const selObject = sel === undefined ? undefined : bench.objects.get(sel.object);
+  const above = boxOpen && !riseShown && ABOVE_KINDS.has(boxKind) && sel !== undefined && typeof selObject?.rectOf === 'function';
+  const aboveHands = useFollowAbove({
+    box, body: aboveBody, work, on: above, openKey: `${boxKind}|${sel === undefined ? '' : JSON.stringify(sel)}`,
+    rect: () => (sel === undefined ? null : selObject?.rectOf?.(sel) ?? null),
+    reveal: () => { if (sel !== undefined) selObject?.reveal(sel); }
+  });
+  /* -- the box over the lower edge (the tools, an ask, the shelf, a new group, the measurements): the chosen thing must not be covered —
+   *  the object moves up as far as needed -- */
   useLayoutEffect(() => {
     if (root === null) return;
     let lift = 0;
     const b = box.current;
     const was = root.style.getPropertyValue('--bn-lift');
-    if (boxOpen && b !== null && sel !== undefined) {
+    if (boxOpen && !above && b !== null && sel !== undefined) {
       const x = bench.objects.get(sel.object);
       let r: ReturnType<NonNullable<BenchObject['rectOf']>> = null;
       try { r = x?.rectOf?.(sel) ?? null; } catch { r = null; }
@@ -285,7 +304,8 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPan
     }
     const now = `${Math.round(lift)}px`;
     if (was !== now) root.style.setProperty('--bn-lift', now);
-    const bh = boxOpen && b !== null ? b.offsetHeight : 0;
+    /* a box above its thing lies on the object: the circles stay where they are */
+    const bh = boxOpen && !above && b !== null ? b.offsetHeight : 0;
     root.style.setProperty('--bn-box-h', `${bh}px`);
   });
 
@@ -339,7 +359,7 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPan
     <div ref={rootRef} className={`bn is-${layout}${keyboard > 0 ? ' is-typing' : ''}${dock > 0 ? ' is-docked' : ''}${withCalc ? ' is-calc' : ''}${boxOpen ? ' has-box' : ''}`}
       role="region" aria-label={label ?? t('bench.label')} data-bn-layout={layout} data-bn-mode={mode} data-bn-panel={panel?.kind ?? ''}
       data-bn-holding={bench.handOn !== null || undefined} data-bn-calc={withCalc || undefined}>
-      <div className="bn-work" data-bn-work="">
+      <div ref={setWork} className="bn-work" data-bn-work="">
         <div className="bn-lift">
           {first !== undefined && <Split beside={beside} share={bench.split} onShare={bench.setSplit} first={pane(first, 0)} second={second === null ? null : pane(second, 1)} />}
         </div>
@@ -370,11 +390,16 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPan
           </button>
         )}
         <PulseRing bench={bench} />
-        {(boxOpen || boxHeld) && (
+        {(boxOpen || boxHeld) && (above ? (
+          <div ref={box} className="bn-box wk-above" role="dialog" aria-modal="false" aria-label={props?.chip || t('bench.props.chosen')} hidden={!boxOpen}
+            data-bn-box={boxKind} data-bn-above="" onPointerDown={aboveHands.onPointerDown}>
+            <div ref={aboveBody} className="bn-above-body">{boxBody}</div>
+          </div>
+        ) : (
           <div ref={box} className="bn-box" hidden={!boxOpen} data-bn-box={riseShown ? 'rise' : boxKind}>
             {boxBody}
           </div>
-        )}
+        ))}
         {rise !== null && <div className="bn-rise" data-bn-rise="" hidden={!riseShown || mode === 'tasks'}>{rise.node}</div>}
         {tasksOpen && tasks !== null && taskPanel !== null && (
           <div className="bn-cover" data-bn-cover="">

@@ -15,6 +15,7 @@ import { chainOf, helperFigures, helperOf, walkOf, wayOf, type HelperState } fro
 import type { Island, LayerAnchor } from './rgIsland';
 import { storyWaits, type MapLayers } from './rgLayers';
 import { WORLD_HUB } from './rgHubs';
+import { markOf } from '../map3d/m3Walkers';
 import type { LensLine, TowerLook } from './rgLenses';
 
 /** Tower names per screen at most: a region of regions (level 1, only the important ones) and a region of towers (level 2). */
@@ -488,8 +489,9 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
   const roads = level === 0 ? [] : island.roads.map((r) => ({ key: r.key, points: r.points, ...(r.key.startsWith('lab:') && !o.conquered(r.from) ? { overgrown: true } : {}) }));
   return {
     areas, edges: island.edges, focusEdges, connectors, buildings, roads, routes, stops, dimmed, wanderers: everyRoute.filter((rt) => rt.kind === 'story').map((rt) => {
-      const st = o.noLearner === true ? undefined : layers?.stories.find((x) => x.id === rt.id), waits = st === undefined ? null : storyWaits(st);
-      return waits === null ? rt : { ...rt, waits };
+      const named = layers?.stories.find((x) => x.id === rt.id), st = o.noLearner === true ? undefined : named, waits = st === undefined ? null : storyWaits(st);
+      const mark = named === undefined ? '' : markOf(named.name);
+      return { ...rt, ...(waits === null ? {} : { waits }), ...(mark === '' ? {} : { mark }) };
     }),
     level, start: island.home, heights: heightsOf(island, at), pickTowers, pickRoads: level === 2, lanesShown, junctionsShown, nameable,
     dimLanes: null, namePrio, nameBudget: level === 1 ? NAME_BUDGET_L1 : NAME_BUDGET_L2,

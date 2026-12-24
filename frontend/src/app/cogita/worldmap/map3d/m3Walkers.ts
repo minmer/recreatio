@@ -33,7 +33,25 @@ export interface M3Walker {
   readonly from?: { readonly s: number; readonly t: number };
   /** 2026-12-23 (STORY, C.6) — her story runs: she stands at its scene and walks to the next one in one leg (`walkerAt`). */
   readonly lead?: WalkerLead;
+  /**
+   * 2026-12-24 (owner: "in a region many persons travel — how to see who they are") — the story's sign over his head: one or two
+   * letters of its name (`markOf`) in a small round badge of the story's colour. Absent: no badge.
+   */
+  readonly mark?: string;
 }
+
+/** 2026-12-24 — the letters of a story's badge: the first letters of its first two words ("Wrzesień 1939" → "W1"), else its first two. */
+export function markOf(name: string): string {
+  const words = name.trim().split(/[\s\-–—:,.;!?()"„”]+/u).filter((w) => /[\p{L}\p{N}]/u.test(w));
+  if (words.length === 0) return '';
+  /* an apostrophe stays inside its word ("Mia's circuit" → "MC") */
+  const first = (w: string): string => [...w.replace(/^[^\p{L}\p{N}]+/u, '')][0] ?? '';
+  const out = words.length >= 2 ? first(words[0]!) + first(words[1]!) : [...words[0]!.replace(/[^\p{L}\p{N}]/gu, '')].slice(0, 2).join('');
+  return out.toLocaleUpperCase();
+}
+
+/** The badge over a walker's head: its radius (px) and how far its middle stands over the head. */
+export const BADGE_R = 9, BADGE_UP = 13;
 
 /**
  * 2026-12-23 (STORY, WORKBENCH-ORDER.md C.6: "She walks on, I go with her, the road passes under us") — SHE LEADS: while her story
@@ -151,7 +169,7 @@ export const WALKER_MAX: Readonly<Record<M3Tier, number>> = { phone: 5, desktop:
 const inBox = (b: Box, x: number, y: number): boolean => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
 
 /** The walkers of a view (see above). `routes`: the layer's story routes (first point: where the story starts, then its towers). */
-export function walkersOf(routes: readonly { readonly id: string; readonly kind: string; readonly colour: Rgb; readonly points: readonly number[]; readonly waits?: M3Walker['waits'] }[], isTower: (x: number, y: number) => boolean, box: Box | null, tier: M3Tier): M3Walker[] {
+export function walkersOf(routes: readonly { readonly id: string; readonly kind: string; readonly colour: Rgb; readonly points: readonly number[]; readonly waits?: M3Walker['waits']; readonly mark?: string }[], isTower: (x: number, y: number) => boolean, box: Box | null, tier: M3Tier): M3Walker[] {
   const cands: { w: M3Walker; inside: number }[] = [];
   for (const r of routes) {
     if (r.kind !== 'story') continue;
@@ -161,7 +179,7 @@ export function walkersOf(routes: readonly { readonly id: string; readonly kind:
     const pts = r.points.slice(first, last + 2);
     let inside = 0;
     for (let i = 0; i + 1 < pts.length; i += 2) if (isTower(pts[i]!, pts[i + 1]!) && (box === null || inBox(box, pts[i]!, pts[i + 1]!))) inside += 1;
-    cands.push({ w: { key: `walker:${r.id}`, id: r.id, colour: r.colour, points: pts, ...(r.waits === undefined ? {} : { waits: r.waits }) }, inside });
+    cands.push({ w: { key: `walker:${r.id}`, id: r.id, colour: r.colour, points: pts, ...(r.waits === undefined ? {} : { waits: r.waits }), ...(r.mark === undefined || r.mark === '' ? {} : { mark: r.mark }) }, inside });
   }
   /* Those with towers in view first, among them the ready ones (the places are few: a story to follow is never crowded out). */
   const rank = (c: { w: M3Walker; inside: number }): number => (c.inside === 0 ? 2 : 0) + (c.w.waits === undefined ? 0 : 1);
@@ -270,8 +288,8 @@ export function walkerAt(w: M3Walker, now: number, motion: M3Motion): { readonly
 /** The open card of a story walker: whose it is and the element the map moves. */
 export interface WalkerCardAt { readonly id: string; readonly el: { readonly current: HTMLElement | null } }
 
-/** Px between the head and the card: the arrow (24 px high, 7 px over the head, 3 px of bob) stays visible under it. */
-export const WALKER_CARD_GAP = 38;
+/** Px between the head and the card: the badge and the arrow over it (24 px high, 3 px of bob) stay visible under it. */
+export const WALKER_CARD_GAP = 38 + 2 * BADGE_R;
 
 /** Left and top of the card: centred over the head, under the feet when there is no room above, always inside the free part. */
 export function cardOverWalker(foot: { readonly x: number; readonly y: number }, head: { readonly x: number; readonly y: number }, w: number, h: number,

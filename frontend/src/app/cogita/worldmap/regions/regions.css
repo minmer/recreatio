@@ -115,6 +115,10 @@
 .rg-walker-card .rg-actions { display: flex; margin: 0.2rem 0 0.15rem; }
 .rg-walker-card .rg-actions { flex-direction: column; gap: 0.3rem; }
 .rg-walker-card .wk-btn.is-small { min-height: 2.5rem; font-size: inherit; }
+/* 2026-12-24 — his badge (the letters and colour over his head on the map) beside the story's name; where it goes and how far, quieter. */
+.rg-walker-head { display: flex; align-items: center; gap: var(--wk-space-2); min-width: 0; }
+.rg-walker-badge { flex: none; display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; letter-spacing: -0.02em; border: 2px solid var(--wk-surface); border-radius: var(--wk-radius-pill); color: var(--wk-surface); font-size: var(--wk-text-xs); font-weight: 700; box-shadow: 0 0 0 1px var(--wk-line); }
+.rg-walker-more { color: var(--wk-ink-2); font-size: var(--wk-text-sm); }
 /* He walks while one aims at it: a large button. */
 .rg-walker-card .wk-btn { flex: 1; min-width: 11rem; min-height: 3.25rem; justify-content: center; font-size: var(--wk-text-lg); }
 .rg-hint > .rg-prereq { display: flex; margin-top: 0.15rem; }

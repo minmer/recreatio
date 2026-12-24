@@ -40,7 +40,8 @@
     "actions": "Was man damit tun kann",
     "group": "Gruppe",
     "linkTo": "{name} …",
-    "remove": "Löschen"
+    "remove": "Löschen",
+    "chosen": "Das gewählte Ding"
   },
   "tray": {
     "search": "Suchen",

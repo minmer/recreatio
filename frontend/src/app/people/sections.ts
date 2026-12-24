@@ -103,11 +103,18 @@ export type SectionLoaded<D> = SectionResult<D> | { state: 'failed' };
  * Einen Abschnitt laden, ohne dass sein Fehler das Fenster trifft. Ein Nein des Dienstes kommt als `locked` oder
  * `none` aus dem Modul selbst; was hier noch scheitert, ist das Netz: eine leise Zeile, keine Fehlermeldung.
  */
-export async function loadSection<I, D>(section: Section<I, D>, input: I, signal: AbortSignal): Promise<SectionLoaded<D>> {
+/** So lange darf ein Abschnitt laden; danach heisst er „gerade nicht zu laden" — das Fenster wartet nie ohne Ende. */
+export const SECTION_LIMIT_MS = 20_000;
+
+export async function loadSection<I, D>(section: Section<I, D>, input: I, signal: AbortSignal, limitMs: number = SECTION_LIMIT_MS): Promise<SectionLoaded<D>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await section.load(input, signal);
+    const late = new Promise<SectionLoaded<D>>((resolve) => { timer = setTimeout(() => resolve({ state: 'failed' }), limitMs); });
+    return await Promise.race([section.load(input, signal), late]);
   } catch {
     return { state: 'failed' };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

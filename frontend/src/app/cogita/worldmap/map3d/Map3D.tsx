@@ -17,7 +17,9 @@
  * </code>
  */
 
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { placeAbove } from '../../../ui/above';
+import { anchorKey, inParent, type MapBoxAt } from '../regions/boxAnchor';
 import type { T } from '../../../core/i18n';
 import { useMotion } from '../../../ui/motion';
 import {
@@ -35,9 +37,9 @@ import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from '../regions/rgOut
 import { mouseOrbit, twoFinger, twoModeOf, type Finger, type TwoMode } from './m3Gesture';
 import { GLIDE_MS } from './m3Glide';
 import { TRAVEL_MS } from '../../../ui/stage/stageModel';
-import { alongTo, ARROW_NEAR, arrowAt, cardOverWalker, doorOf, keepWalkers, ledWalkers, legPath, lengthOf, SIT_H, WALKER_CLOSE, WALKER_REACH, WALKER_SIDE, walkerAt, walkerHeight, walkerPxDistance, walkersShown, wayPoint, type M3Walker, type WalkerCardAt, type WalkerLead } from './m3Walkers';
+import { alongTo, ARROW_NEAR, BADGE_R, BADGE_UP, arrowAt, doorOf, keepWalkers, ledWalkers, legPath, lengthOf, SIT_H, WALKER_CLOSE, WALKER_REACH, WALKER_SIDE, walkerAt, walkerHeight, walkerPxDistance, walkersShown, wayPoint, type M3Walker, type WalkerLead } from './m3Walkers';
 import type {
-  Box, M3Badge, M3Button, M3FailReason, M3Level, M3Motion, M3Ready, M3Stats, M3Target, M3Tier, M3Tower, Map3DHandle, Map3DInput, Rgb, ScreenBox
+  Box, M3Badge, M3FailReason, M3Level, M3Motion, M3Ready, M3Stats, M3Target, M3Tier, M3Tower, Map3DHandle, Map3DInput, Rgb, ScreenBox
 } from './m3Types';
 import type { M3Renderer } from './gl/m3Gl';
 import './map3d.css';
@@ -60,8 +62,12 @@ export interface Map3DProps {
   readonly onFail?: (why: M3FailReason, detail?: string) => void;
   /** The camera's level changed (after a gesture or a flight). */
   readonly onLevel?: (level: M3Level) => void;
-  /** Buttons over a tower (the chosen one): plain buttons, or the host's own markup (`node`, the 2D map's `TowerButtons`). */
-  readonly towerActions?: { readonly place: string; readonly buttons?: readonly M3Button[]; readonly node?: ReactNode } | null;
+  /** 2026-12-24 (order "information above the thing") — the map's one open box, hung above its thing in every frame (never clamped). */
+  readonly box?: MapBoxAt | null;
+  /** The arrow over the thing of the next step while its box is closed (placed the same way). */
+  readonly arrow?: MapBoxAt | null;
+  /** 2026-12-24 (order §5) — the paths that answer a tap now (the chosen tower's own); absent or empty: no path is a target. */
+  readonly pathPick?: ReadonlySet<string>;
   /** r7 phase 2 — the camera comes from outside (a followed teacher): no gestures, no compass; flies (cuts with reduced motion) there. */
   readonly follow?: CutCam | null;
   readonly following?: boolean;
@@ -81,8 +87,6 @@ export interface Map3DProps {
   readonly insetRef?: InsetRef;
   /** 2026-12-19 (owner): the hovered unit's border, lit with a fade (MapView's tooltip switch decides it). */
   readonly outline?: MapOutline | null;
-  /** Owner 2026-12-20: the open card of a story walker — the map keeps it over the walker's head in every frame. */
-  readonly walkerCard?: WalkerCardAt | null;
   /** Exposes `globalThis.__m3` (camera, picking, projection, stats) for checks. */
   readonly debug?: boolean;
   readonly className?: string;
@@ -104,8 +108,6 @@ function seenCanvas(c: HTMLCanvasElement | null): boolean {
   return typeof getComputedStyle !== 'function' || getComputedStyle(c).visibility !== 'hidden';
 }
 const STORY_LEG_MAX = TRAVEL_MS;
-/** The row stands this far above its anchor (CSS: translate(-50%, -100% - 1.1rem)). */
-const ACTIONS_GAP = 18;
 const BADGE_W = 40, BADGE_H = 6;
 
 const css = (c: Rgb, a = 1): string => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
@@ -156,14 +158,13 @@ export interface Map3DStoryHandle extends Map3DHandle {
 }
 
 export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(props, ref) {
-  const { input, t, towerActions = null, debug = false, className, following = false } = props;
+  const { input, t, debug = false, className, following = false } = props;
   const appMotion = useMotion();
   const motion: M3Motion = props.motion ?? appMotion;
   const stage = useRef<HTMLDivElement | null>(null);
   const glCanvas = useRef<HTMLCanvasElement | null>(null);
   const overlay = useRef<HTMLCanvasElement | null>(null);
   const compassBtn = useRef<HTMLButtonElement | null>(null);
-  const actionsBox = useRef<HTMLDivElement | null>(null);
 
   /* Everything the frame loop reads lives in refs (never React state: a frame must not re-render React). */
   const P = useRef(props);
@@ -350,8 +351,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       return;
     }
     compassBtn.current?.style.setProperty('--m3-yaw', `${(-c.yaw).toFixed(4)}rad`);
-    placeActions(now, M);
-    placeWalkerCard(now, M);
+    placeBox(now, M);
     placePin(M);
   }
 
@@ -557,12 +557,25 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
        man whose story still lacks required towers has none. */
     const touchOnly = typeof window !== 'undefined' && (window.matchMedia?.('(hover: none)').matches ?? false);
     for (const sw of walkersShown(inp.walkers, tierRef.current)) {
-      if (sw.waits !== undefined) continue;
       const { foot, head } = walkerOnScreen(sw, now, M);
       if (head.w <= 0 || foot.w <= 0) continue;
+      /*
+        2026-12-24 (owner: "in a region many persons travel — think how to see who they are") — every man carries his story's badge over
+        his head: one or two letters of its name in the story's colour (the name itself in the line by the pointer and on his card).
+      */
+      if (sw.mark !== undefined) {
+        const bx = head.x, by = head.y - BADGE_UP;
+        ctx.globalAlpha = sw.waits !== undefined ? 0.75 : 1;
+        ctx.fillStyle = css(sw.colour); ctx.strokeStyle = css(halo); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(bx, by, BADGE_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = css(halo); ctx.font = `700 ${sw.mark.length > 1 ? 8.5 : 10}px ${fontFamily.current}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(sw.mark, bx, by + 0.5);
+        ctx.globalAlpha = 1;
+      }
+      if (sw.waits !== undefined) continue;
       const at = mouseAt.current, a = arrowAt(at === null ? null : walkerPxDistance(foot, head, at.x, at.y), touchOnly);
       if (a <= 0) continue;
-      const bob = motionRef.current === 'full' ? Math.sin(now / 260) * 3 : 0, x = head.x, y = head.y - 7 + bob;
+      const bob = motionRef.current === 'full' ? Math.sin(now / 260) * 3 : 0, x = head.x, y = head.y - 7 - (sw.mark === undefined ? 0 : 2 * BADGE_R) + bob;
       ctx.globalAlpha = a;
       ctx.beginPath();
       ctx.moveTo(x, y); ctx.lineTo(x - 11, y - 12); ctx.lineTo(x - 4.5, y - 12); ctx.lineTo(x - 4.5, y - 24); ctx.lineTo(x + 4.5, y - 24); ctx.lineTo(x + 4.5, y - 12); ctx.lineTo(x + 11, y - 12);
@@ -610,36 +623,41 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     if (debug) (globalThis as { __m3Labels?: unknown }).__m3Labels = out;
   }
 
-  function placeActions(now: number, M: CamMatrices): void {
-    const el = actionsBox.current, m = model.current, ta = P.current.towerActions;
-    if (el === null || m === null || ta == null) return;
-    const tw = m.towers.get(ta.place);
-    if (tw === undefined) { el.hidden = true; return; }
-    const top = groundAt(m, tw.x, tw.y, ampNow(now)) + heightNow(tw, now) + TOWER_CAP;
-    const p = projectGround(M, vp.current, tw.x, tw.y, top);
-    const on = p.w > 0 && p.x > 0 && p.y > 0 && p.x < vp.current.w && p.y < vp.current.h;
-    el.hidden = !on;
-    /* r8 Part 1: the row stays inside the free part of the stage (never under the sheet, the card or the top bar). */
-    const ins = P.current.insetRef?.current ?? NO_INSET, v = vp.current;
-    const w = el.offsetWidth, h = Math.min(el.offsetHeight, Math.max(48, v.h - ins.top - ins.bottom - 40));
-    const lo = ins.left + 4 + w / 2, hi = v.w - ins.right - 4 - w / 2;
-    const x = hi < lo ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, p.x));
-    const y = Math.max(ins.top + 4 + ACTIONS_GAP + h, Math.min(v.h - ins.bottom - 4 + ACTIONS_GAP, p.y - 16));
-    el.style.left = `${x.toFixed(1)}px`;
-    el.style.top = `${y.toFixed(1)}px`;
+  /*
+    2026-12-24 (order "information above the thing", §3) — THE MAP'S ONE BOX over its thing, in every frame (no React state): a tower's
+    top, Start, a laboratory's roof, a person's head (also while walking), a path's middle, a ground point. Never clamped, flipped or moved
+    inwards: pushed out of the picture with its thing, it leaves the picture with it; behind the camera it hides.
+  */
+  function placeBox(now: number, M: CamMatrices): void {
+    placeOne(now, M, P.current.box ?? null);
+    placeOne(now, M, P.current.arrow ?? null);
   }
-
-  /** The card goes with its walker (no React state per frame); beyond the edge it waits at that edge, behind the camera it hides. */
-  function placeWalkerCard(now: number, M: CamMatrices): void {
-    const card = P.current.walkerCard ?? null, el = card?.el.current ?? null, m = model.current;
-    if (card === null || el === null || m === null) return;
-    const sw = walkersShown(m.input.walkers, tierRef.current).find((x) => x.id === card.id);
-    const at = sw === undefined ? null : walkerOnScreen(sw, now, M);
-    const on = at !== null && at.head.w > 0 && at.foot.w > 0;
-    el.style.visibility = on ? 'visible' : 'hidden';
-    if (!on) return;
-    const [x, y] = cardOverWalker(at.foot, at.head, el.offsetWidth, el.offsetHeight, vp.current, P.current.insetRef?.current ?? NO_INSET);
-    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  function placeOne(now: number, M: CamMatrices, bx: MapBoxAt | null): void {
+    const el = bx?.el.current ?? null, m = model.current, st = stage.current;
+    if (bx === null || el === null || m === null || st === null) return;
+    const v = vp.current, amp = ampNow(now), a = bx.anchor;
+    let p: { x: number; y: number; w: number } | null = null;
+    if (a.kind === 'home') {
+      const b = m.input.buildings.find((x) => x.kind === 'start') ?? m.input.hubs.find((x) => x.key === '~start');
+      if (b !== undefined) p = projectGround(M, v, b.x, b.y, groundAt(m, b.x, b.y, amp) + TOWER_CAP * 2);
+    } else if (a.kind === 'tower') {
+      const tw = m.towers.get(a.id);
+      if (tw !== undefined) p = projectGround(M, v, tw.x, tw.y, groundAt(m, tw.x, tw.y, amp) + heightNow(tw, now) + TOWER_CAP);
+    } else if (a.kind === 'lab') {
+      const l = m.input.labs.find((x) => x.id === a.id);
+      const x = l?.x ?? a.x, y = l?.y ?? a.y;
+      p = projectGround(M, v, x, y, groundAt(m, x, y, amp) + labSize(l).flat * 0.9);
+    } else if (a.kind === 'walker') {
+      const sw = walkersShown(m.input.walkers, tierRef.current).find((x) => x.id === a.id);
+      if (sw !== undefined) { const { foot, head } = walkerOnScreen(sw, now, M); const top = walkerTop(sw, head); p = { x: top.x, y: top.y, w: Math.min(foot.w, head.w) }; }
+      else p = projectGround(M, v, a.x, a.y, groundAt(m, a.x, a.y, amp) + 4);
+    } else if (a.kind === 'lane') {
+      const rb = m.input.ribbons.find((r) => r.key === `lane:${a.id}`);
+      if (rb !== undefined && rb.points.length >= 4) { const k = Math.floor(rb.points.length / 4) * 2; const x = rb.points[k]!, y = rb.points[k + 1]!; p = projectGround(M, v, x, y, groundAt(m, x, y, amp) + 1); }
+      else p = projectGround(M, v, a.x, a.y, groundAt(m, a.x, a.y, amp) + 1);
+    } else p = projectGround(M, v, a.x, a.y, groundAt(m, a.x, a.y, amp) + 2);
+    placeAbove(el, p === null ? null : { ...inParent(el, st, p.x, p.y), on: p.w > 0 });
+    if (bx === P.current.box) st.dataset.m3Box = anchorKey(a);
   }
 
   /** A story walker on the screen: its feet and the top of its head. */
@@ -649,7 +667,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     return { foot: projectGround(M, v, q.x, q.y, g), head: projectGround(M, v, q.x, q.y, g + walkerHeight(perPx, tierRef.current) * (sw.waits === undefined ? 1 : SIT_H)) };
   }
   /** The top of what answers the pointer: the arrow over his head (a waiting man has none: the head itself). */
-  const walkerTop = (sw: M3Walker, head: { readonly x: number; readonly y: number }) => ({ x: head.x, y: head.y - (sw.waits === undefined ? 28 : 0) });
+  const walkerTop = (sw: M3Walker, head: { readonly x: number; readonly y: number }) => ({ x: head.x, y: head.y - (sw.waits === undefined ? 28 : 0) - (sw.mark === undefined ? 0 : sw.waits === undefined ? 2 * BADGE_R : BADGE_UP + BADGE_R) });
 
   /* -- Picking ----------------------------------------------------------------------------------------------------------------------- */
 
@@ -706,16 +724,17 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       });
       if (best !== null) { const q = pk.index.items[(best as { k: number }).k]!; return { target: q.target, box: boxOfProxy(q, M) }; }
     }
-    /* 3 Connectors. */
-    for (const cn of m.input.connectors) {
-      const p = projectGround(M, v, cn.x, cn.y, groundAt(m, cn.x, cn.y, amp) + 1);
-      if (p.w > 0 && Math.hypot(p.x - x, p.y - y) <= (touch ? 18 : 13)) return { target: { kind: 'connector', key: cn.key }, box: [p.x - 13, p.y - 13, p.x + 13, p.y + 13] };
-    }
-    /* 4 Routes and lanes (projected; strongest on top). */
+    /*
+      3 Paths — 2026-12-24 (order §5 "paths can be tapped only from a tower"): no connector is a target; a lane or a route only while it is
+      one of the chosen tower's own paths (`pathPick`), with a small reach beside the line. Without a chosen tower the tap goes to the ground.
+    */
+    const pp = P.current.pathPick;
     const pxK = (2 * Math.tan((FOV * Math.PI) / 360)) / Math.max(1, v.h);
     let bestR: { d: number; target: M3Target; rank: number } | null = null;
-    for (const rb of m.input.ribbons) {
+    for (const rb of pp === undefined || pp.size === 0 ? [] : m.input.ribbons) {
       if (rb.target === null) continue;
+      const tid = rb.target.kind === 'lane' || rb.target.kind === 'route' ? rb.target.id : null;
+      if (tid === null || !pp!.has(tid)) continue;
       const pts: [number, number][] = [];
       for (let i = 0; i + 1 < rb.points.length; i += 2) {
         const p = projectGround(M, v, rb.points[i]!, rb.points[i + 1]!, groundAt(m, rb.points[i]!, rb.points[i + 1]!, amp) + 0.4);
@@ -724,7 +743,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       if (pts.length < 2) continue;
       const d = polyDist(pts, x, y);
       const widthPx = rb.width / Math.max(1e-6, pxK * c3dist());
-      const reach = Math.max(widthPx / 2, 2) + (touch ? 10 : 4);
+      const reach = Math.max(widthPx / 2, 2) + (touch ? 4 : 2);
       if (d <= reach && (bestR === null || rb.rank > bestR.rank || (rb.rank === bestR.rank && d < bestR.d))) bestR = { d, target: rb.target, rank: rb.rank };
     }
     if (bestR !== null) return { target: bestR.target, box: [x - 10, y - 10, x + 10, y + 10] };
@@ -837,7 +856,23 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     },
     lead: (story: string | null, to: string | null) => {
       const m = model.current;
-      if (story === null) { led.current = null; if (m !== null && m.input.walkers !== undefined) model.current = { ...m, input: { ...m.input, walkers: ledWalkers(m.input.walkers, null, null) } }; kick(); return 0; }
+      if (story === null) {
+        /* 2026-12-24 (owner: "she travels the whole time, she never stays at the tower") — released, she walks on from where she stands. */
+        const was = led.current;
+        led.current = null;
+        if (m !== null && m.input.walkers !== undefined) {
+          const now = performance.now(), all = m.input.walkers;
+          const freed = ledWalkers(all, null, null).map((w) => {
+            const old = was === null || w.id !== was.story ? undefined : all.find((x) => x.id === w.id);
+            if (old === undefined) return w;
+            const q = walkerAt(old, now, motionRef.current);
+            return { ...w, from: { s: alongTo(w.points, q.x, q.y), t: now } };
+          });
+          model.current = { ...m, input: { ...m.input, walkers: freed } };
+        }
+        kick();
+        return 0;
+      }
       const sw = m?.input.walkers?.find((w) => w.id === story), tw = to === null ? undefined : m?.towers.get(to) ?? m?.input.labs.find((l) => l.id === to);
       if (m === null || sw === undefined) return 0;
       const now = performance.now();
@@ -966,7 +1001,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
   }, []);
 
   /* The chosen tower's buttons move with it; a highlight or the figures switch need a frame. */
-  useEffect(() => { kick(); }, [towerActions, props.walkerCard, props.highlight, props.figures, kick]);
+  useEffect(() => { kick(); }, [anchorKey(props.box?.anchor ?? null), anchorKey(props.arrow?.anchor ?? null), props.highlight, props.figures, kick]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { kick(); }, [props.outline?.key, kick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* A followed camera: there (a flight; a cut with reduced motion). */
@@ -1164,13 +1199,6 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
         aria-label={t('cogitaMap3d.compass')} title={t('cogitaMap3d.compass')} data-m3-compass="">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path className="m3-needle-n" d="M12 3l3.2 9h-6.4z" /><path className="m3-needle-s" d="M12 21l-3.2-9h6.4z" /></svg>
       </button>
-      {towerActions !== null && !following && (
-        <div ref={actionsBox} className="cg-wm-towerbtns m3-actions" hidden data-m3-actions={towerActions.place}>
-          {towerActions.node ?? (towerActions.buttons ?? []).map((b) => (
-            <button key={b.key} type="button" className={`wk-btn${b.line === true ? ' wk-btn-line' : ''}${b.small === true ? ' is-small' : ''}`} title={b.title} onClick={b.onClick}>{b.label}</button>
-          ))}
-        </div>
-      )}
     </div>
   );
 });

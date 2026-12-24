@@ -466,3 +466,43 @@ ul.wk-box, ol.wk-box { list-style: none; margin: 0; padding: 0; }
   .ui-ring-svg.is-open { animation-duration: 3s; }
   .ui-ring-bar { transition: none; }
 }
+
+/* 2026-12-24 — die Box über ihrem Ding (above.ts): sie hängt über dem, wozu sie gehört, und geht mit ihm aus dem Bild.
+   Nur ihre eigene Fläche fängt den Zeiger; ein dünner Zeiger verbindet sie mit dem Ding. */
+.wk-above {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: var(--wk-z-pop);
+  visibility: hidden;
+  display: grid;
+  gap: var(--wk-space-2);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(19rem, 86vw);
+  padding: var(--wk-space-3);
+  border: 1px solid var(--wk-line-strong);
+  border-radius: var(--wk-radius);
+  background: var(--wk-surface);
+  color: var(--wk-ink);
+  box-shadow: var(--wk-shadow-pop);
+  font-size: var(--wk-text-sm);
+  touch-action: none;
+  will-change: transform;
+}
+.wk-above::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 2px;
+  height: var(--wk-above-gap, 16px);
+  margin-left: -1px;
+  background: var(--wk-line-strong);
+  pointer-events: none;
+}
+.wk-above-head { display: flex; align-items: center; gap: var(--wk-space-2); min-width: 0; }
+.wk-above-title { margin: 0; font-size: var(--wk-text-md); font-weight: 650; overflow-wrap: anywhere; }
+.wk-above-line { margin: 0; color: var(--wk-ink-2); overflow-wrap: anywhere; }
+.wk-above-actions { display: flex; flex-wrap: wrap; gap: var(--wk-space-2); }
+.wk-above-actions > .wk-btn { touch-action: manipulation; }

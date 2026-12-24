@@ -21,7 +21,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRe
 import { useMotion } from '../../../ui/motion';
 import type { SharedCam } from '../../follow/followModel';
 import { GraphicsQuestion } from '../GraphicsQuestion';
-import { TowerButtons, WorldPillars, type PillarsHandle, type PillarsProps, type PlayEvent } from '../WorldPillars';
+import { WorldPillars, type PillarsHandle, type PillarsProps, type PlayEvent } from '../WorldPillars';
 import { hourOf, keepLight, keptLight, mapPalette, type MapLight, type MapPalette } from '../wmDaylight';
 import { glSupportOnce, reportFrame, useFiguresWanted, useGraphics, type GlFailure } from '../wmGraphics';
 import type { RgTarget } from '../regions/rgDraw';
@@ -30,7 +30,6 @@ import { map3DInputOf } from './m3FromRegions';
 import type { Box, M3FailReason, M3Shield, M3Stats, Map3DInput } from './m3Types';
 import { Map3D, type Map3DStoryHandle } from './Map3D';
 import { NO_INSET, type Inset, type InsetRef } from './m3Inset';
-import type { WalkerCardAt } from './m3Walkers';
 
 export interface StageHandle {
   fit(): void;
@@ -58,8 +57,6 @@ export type StageProps = Omit<PillarsProps, 'palette' | 'light' | 'onLight' | 'p
   readonly island: Pick<Island, 'hash' | 'box' | 'home'>;
   /** The focused region (the view's `at`). */
   readonly focusRegion: string | null;
-  /** The open card of a story walker (3D only): kept over the walker's head. */
-  readonly walkerCard?: WalkerCardAt | null;
   /** What the picture shows now (the legend hides the figure rows when no figures are drawn). */
   readonly onShown?: (s: { readonly renderer: 'gpu' | 'canvas'; readonly figures: boolean }) => void;
   /** Round 3 part B: the shields of the attack running now (the station look draws them). */
@@ -261,8 +258,6 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
     );
   }
 
-  const towerActions = p.towerActions ?? null;
-  const towerNode = useMemo(() => (towerActions === null ? null : { place: towerActions.place, node: <TowerButtons buttons={towerActions.buttons} /> }), [towerActions]);
   const m3Ref = useCallback((h: Map3DStoryHandle | null) => { if (h !== null) mounts.current += 1; m3.current = h; }, []);
   const startCut = mounts.current > 0 ? cut2d.current : null;
 
@@ -276,7 +271,7 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
           onReady={onReady} onFail={onFail} onFrameTime={onFrameTime}
           figures={figures} highlight={highlight} startBox={lastBox.current} startCut={startCut}
           follow={p.follow ?? null} following={p.following === true} onCamera={on3dCamera}
-          towerActions={towerNode} insetRef={insetRef} outline={p.outline ?? null} walkerCard={p.walkerCard ?? null} />
+          box={p.box ?? null} arrow={p.arrow ?? null} {...(p.regions.pathPick === undefined ? {} : { pathPick: p.regions.pathPick })} insetRef={insetRef} outline={p.outline ?? null} />
       )}
       {graphics.ask && p.following !== true && <GraphicsQuestion t={t} onAnswer={graphics.answer} />}
       {graphics.notice !== null && graphics.choice !== 'simple' && <p className="cg-wm-gfxnote" role="status" data-world-graphics-notice={graphics.notice}>{t(`cogitaMap3d.notice.${graphics.notice}`)}</p>}

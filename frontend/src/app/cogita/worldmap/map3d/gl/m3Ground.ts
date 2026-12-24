@@ -7,7 +7,7 @@
  */
 
 import { grassColour, GRASS_PX, grassTile } from '../m3Grass';
-import { LOSING, OWN_CHOSEN, ownUniforms, type OwnLook } from '../m3Own';
+import { BORDER_A, GLOW_R, LOSING, OWN_CHOSEN, ownUniforms, PATH_W, pathLook, RING_PX, type OwnLook } from '../m3Own';
 import {
   BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, LinearFilter,
   LinearMipmapLinearFilter, RepeatWrapping, Matrix4, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, FloatType, ShaderMaterial, UnsignedByteType, Box3, Vector3, Sphere, InstancedMesh,
@@ -355,9 +355,34 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
 /* -- Ribbons -------------------------------------------------------------------------------------------------------------------------- */
 
 const STYLE = { solid: 0, dash: 1, dot: 2 } as const;
+/** 2026-12-24 (order §5): the two path materials in the shader's style slot (paved: stone with a kerb and cobbles; trodden: earth). */
+const MATERIAL = { paved: 3, trodden: 4 } as const;
 
 /** Minimum width in px of a ribbon (strong ones stay readable from afar). */
-const minPx = (r: M3Ribbon): number => (r.kind === 'focus' ? 1.6 : r.strength >= 0.9 ? 2.6 : 1.3);
+const minPx = (r: M3Ribbon): number => (r.kind === 'focus' ? 1.6 : r.material !== undefined ? Math.max(PATH_W.minPx, r.strength >= 0.9 && r.casing ? 3 : 0) : r.strength >= 0.9 ? 2.6 : 1.3);
+
+/**
+ * 2026-12-24 (order §5) — is the ground at a point green (1: plain grass, or a field that is mine) or does it still show a group colour
+ * (0)? Read once per vertex when the ribbons are rebuilt (never per frame), from the same raster and tints as the terrain shader.
+ */
+function greenOf(m: M3Model): (x: number, y: number) => number {
+  const R = m.raster, inp = m.input, land = inp.palette.land;
+  const byKey = new Map(inp.regions.map((r) => [r.key, r] as const));
+  const own = R.fields !== undefined ? inp.own : undefined;
+  const green = new Uint8Array(R.leaves.length);
+  for (let k = 1; k < R.leaves.length; k += 1) {
+    const r = byKey.get(R.fields !== undefined ? R.fields.region[k]! : R.leaves[k]!);
+    const plain = r === undefined || (r.tint[0] === land[0] && r.tint[1] === land[1] && r.tint[2] === land[2]);
+    const st = own?.state[k - 1];
+    green[k] = plain || st === 'held' || st === 'contested' ? 1 : 0;
+  }
+  return (x, y) => {
+    const i = Math.floor((x - R.x0) / R.texel), j = Math.floor((y - R.y0) / R.texel);
+    if (i < 0 || j < 0 || i >= R.w || j >= R.h) return 1;
+    const o = (j * R.w + i) * 4, leaf = R.ids[o]! + 256 * R.ids[o + 1]!;
+    return leaf === 0 ? 1 : green[leaf] ?? 1;
+  };
+}
 
 export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUniforms, fade: { value: number } = { value: 1 }, order = 2) {
   /* 2026-12-19: `fade` — the whole set's opacity (the hover outline fades in and out without a rebuild). */
@@ -380,8 +405,9 @@ export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUnif
   return {
     mesh,
     update(m: M3Model, pal: M3Palette): void {
-      const sig: unknown[] = [m.input.ribbons, m.terrain];
-      if (Array.isArray(key) && key[0] === sig[0] && key[1] === sig[1]) return;
+      /* 2026-12-24: the raster and the ownership too — a path steps back where the ground shows group colours (`greenOf`). */
+      const sig: unknown[] = [m.input.ribbons, m.terrain, m.raster, m.input.own?.key ?? '', m.input.regions];
+      if (Array.isArray(key) && sig.every((v, i) => (key as unknown[])[i] === v)) return;
       key = sig;
       const T = m.terrain;
       /* Every third of a grid cell: the strip's straight pieces stay on the mesh's triangles (both edges drape on the GPU). */
@@ -389,7 +415,10 @@ export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUnif
       const pos: number[] = [], side: number[] = [], style: number[] = [], col: number[] = [], along: number[] = [], idx: number[] = [];
       const order = [...m.input.ribbons].sort((a, b) => a.rank - b.rank);
       const casing = mixRgb(pal.surface, pal.floor, 0.3);
+      let green: ((x: number, y: number) => number) | null = null;
       const strip = (r: M3Ribbon, c: Rgb, width: number, strength: number, sty: number, lift: number, mp: number) => {
+        const onTint = r.onTint;
+        if (onTint !== undefined && green === null) green = greenOf(m);
         /* Resample the polyline every half grid cell (it follows the terrain). */
         const p = r.points;
         const pts: number[] = [];
@@ -413,7 +442,7 @@ export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUnif
           for (const sd of [-1, 1]) {
             pos.push(x, lift, -y);
             side.push(nx, ny);
-            style.push(sty, width, strength, sd);
+            style.push(sty, width, onTint === undefined || green === null ? strength : strength * (onTint + (1 - onTint) * green(x, y)), sd);
             col.push(c[0] / 255, c[1] / 255, c[2] / 255, mp);
             along.push(dist);
           }
@@ -422,8 +451,9 @@ export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUnif
       };
       for (const r of order) {
         const lift = 0.6 + r.rank * 0.05;
-        if (r.casing) strip(r, casing, r.width + 2.6, 0.9 * Math.max(0.5, r.strength), STYLE.solid, lift - 0.02, minPx(r) + 1.6);
-        strip(r, r.colour, r.width, 0.35 + 0.65 * r.strength, STYLE[r.style], lift, minPx(r));
+        /* 2026-12-24: a path's casing is its edge (the chosen path's light one, the shown way's gold); a material lies as strong as said. */
+        if (r.casing) strip(r, r.edge ?? casing, r.width + 2.6, 0.9 * Math.max(0.5, r.strength), STYLE.solid, lift - 0.02, minPx(r) + 1.6);
+        strip(r, r.colour, r.width, r.material !== undefined ? r.strength : 0.35 + 0.65 * r.strength, r.material !== undefined ? MATERIAL[r.material] : STYLE[r.style], lift, minPx(r));
       }
       geo.dispose();
       const g = new BufferGeometry();

@@ -256,6 +256,8 @@ let legendShownOnce = false;
 const LEGEND_AUTO_MS = 7000;
 /** At most so many missing towers named on a waiting story's card. */
 const LACKS_SHOWN = 3;
+/** 2026-12-24 — how many towers of a story its man's card names ("It goes past: …"). */
+const THROUGH_SHOWN = 4;
 /** The story's last look at a place (Map3D's STORY_NEAR × 2): the box a panel opened "still" makes room for. */
 const STILL_NEAR = 140;
 
@@ -1044,12 +1046,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
           in at once where the host has a stage: the camera goes down to her, her story grows out of her. Who still waits (sits) keeps
           his card: it says what is missing.
         */
-        const st = layers.stories.find((x) => x.id === tg.id);
-        if (st !== undefined && waitsOf(st) === null && p.enterItem !== undefined) {
-          lastFly.current = null;
-          pillars.current?.downTo(tg.id);
-          if (p.enterItem('story', tg.id, 'walker')) return;
-        }
+        /*
+          2026-12-24 (owner: "the first click tells me what his story is and whether I want to start it") — a click on any man opens his
+          card first (the story's name, what it asks, „Rozpocznij"); only its button goes in (`enterWalker`).
+        */
         setWalkerCard({ id: tg.id });
         return;
       }
@@ -1108,15 +1108,37 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
 
   /* Point 9: the walker's card — the story's title and summary, one large button to start it (the same way as its route). Map3D places it
      over the walking man in every frame. */
+  /* 2026-12-23 (STORY, C.6) — whose story can be followed goes in where the host has a stage: the camera goes down to him, the story grows out of him. */
+  const enterWalker = (id: string, ready: boolean) => {
+    if (ready && p.enterItem !== undefined) {
+      lastFly.current = null;
+      pillars.current?.downTo(id);
+      if (p.enterItem('story', id, 'walker')) return;
+    }
+    openItem({ kind: 'story', id });
+  };
   const walkerStory = walkerCard === null ? undefined : layers.stories.find((x) => x.id === walkerCard.id);
   /* Owner 2026-12-20: a waiting story says what is missing; its large button leads to the next missing tower (one that can be attacked
      now, else the lowest), the story itself stays open to look at. */
   const walkerWaits = walkerStory === undefined ? null : waitsOf(walkerStory);
+  const walkerRoute = walkerStory === undefined ? undefined : layer.wanderers?.find((r) => r.id === walkerStory.id);
+  const walkerMark = walkerRoute?.mark === undefined ? null : { mark: walkerRoute.mark, colour: `rgb(${walkerRoute.colour.join(', ')})` };
+  const walkerThrough = walkerStory === undefined ? [] : [...new Set(walkerStory.stations.map((s) => s.tower))];
   const lacking = walkerStory === undefined || walkerWaits === null ? [] : [...walkerStory.missing].sort((a, b) => Number(readyOf(b)) - Number(readyOf(a)) || (order.get(a) ?? 0) - (order.get(b) ?? 0));
   const walkerEl = walkerCard === null || walkerStory === undefined ? null : (
     <div className="rg-hint rg-walker-card" role="dialog" aria-label={t('cogitaRegions.walker.label', { name: walkerStory.name })} data-rg-walker={walkerStory.id} data-rg-walker-waits={walkerWaits === null ? undefined : lacking.length} ref={walkerCardEl}>
-      <strong>{walkerStory.name}</strong>
+      {/* 2026-12-24 (owner: "the first click tells me what his story is") — his badge (the same letters and colour as over his head), the name, what it asks, where it goes, how far */}
+      <span className="rg-walker-head">
+        {walkerMark !== null && <span className="rg-walker-badge" aria-hidden="true" data-rg-walker-mark={walkerMark.mark} ref={(el) => { if (el !== null) el.style.background = walkerMark.colour; }}>{walkerMark.mark}</span>}
+        <strong>{walkerStory.name}</strong>
+      </span>
       {walkerStory.question !== undefined && walkerStory.question !== walkerStory.name && <span>{walkerStory.question}</span>}
+      {walkerThrough.length > 0 && <span className="rg-walker-more" data-rg-walker-through={walkerThrough.length}>{t('cogitaRegions.walker.through', { list: `${list(walkerThrough.slice(0, THROUGH_SHOWN))}${walkerThrough.length > THROUGH_SHOWN ? ' …' : ''}` })}</span>}
+      {walkerStory.progress !== undefined && (walkerStory.progress.done || walkerStory.progress.partsDone > 0) && (
+        <span className="rg-walker-more" data-rg-walker-walked={walkerStory.progress.done ? 'done' : walkerStory.progress.partsDone}>
+          {walkerStory.progress.done ? t('cogitaRegions.walker.finished') : t('cogitaRegions.walker.walked', { done: walkerStory.progress.partsDone, total: walkerStory.progress.partsTotal })}
+        </span>
+      )}
       {walkerWaits !== null && <>
         <span data-rg-walker-lacks="">{t('cogitaRegions.walker.lacks', { list: `${list(lacking.slice(0, LACKS_SHOWN))}${lacking.length > LACKS_SHOWN ? ' …' : ''}` })}</span>
         <PrereqBar prereq={walkerWaits} t={t} />
@@ -1127,7 +1149,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
             {t('cogitaRegions.walker.first', { name: short(lacking[0]) })}
           </button>
         )}
-        <button type="button" className={`wk-btn${walkerWaits === null ? '' : ' wk-btn-line is-small'}`} data-rg-walker-open="" onClick={() => { setWalkerCard(null); openItem({ kind: 'story', id: walkerStory.id }); }}>
+        <button type="button" className={`wk-btn${walkerWaits === null ? '' : ' wk-btn-line is-small'}`} data-rg-walker-open="" onClick={() => { setWalkerCard(null); enterWalker(walkerStory.id, walkerWaits === null); }}>
           {t(walkerWaits === null ? 'cogitaRegions.walker.start' : 'cogitaRegions.walker.look')}
         </button>
       </span>
