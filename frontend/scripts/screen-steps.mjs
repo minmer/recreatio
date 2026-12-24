@@ -18,6 +18,7 @@ export async function steps({ open, ev, shot, ok, SIZES, page }) {
     await mouse('mouseMoved', c[0], c[1]); await mouse('mousePressed', c[0], c[1]); await mouse('mouseReleased', c[0], c[1]);
     await settle();
   };
+  const tapAt = async (x, y) => { await mouse('mouseMoved', x, y); await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); await settle(); };
   const drag = async (from, to) => {
     const a = await center(from), b = await center(to);
     await mouse('mouseMoved', a[0], a[1]); await mouse('mousePressed', a[0], a[1]);
@@ -35,7 +36,7 @@ export async function steps({ open, ev, shot, ok, SIZES, page }) {
   const marks = () => ev(`return h.qa('[data-tx] [data-w]').filter((e) => e.closest('.tx-seg, [data-seg]') || /\\bis-(seg|in|mark)/.test(e.className) || e.querySelector('.tx-letter, [data-letter]')).map((e) => e.textContent).join(' ');`);
   const takeTool = async (word) => { await tap(`h.q('[data-bn-toolc]')`); await tap(`h.tile(${JSON.stringify(word)})`); };
   const closePanel = async () => { if ((await state()).mode === 'tasks') await key('Escape'); };
-  if (process.env.ONLY === 'debug') { const { debug } = await import('./screen-debug.tmp.mjs'); return debug({ open, ev, tap, drag, takeTool, settle, key, state, shot }); }
+  if (process.env.ONLY === 'debug') { const { debug } = await import('./screen-debug.tmp.mjs'); return debug({ open, ev, tap, tapAt, drag, takeTool, settle, key, state, shot }); }
   const tag = (lang, size) => `${lang} ${size.join('×')}`;
   const file = (n, lang, size, what) => `screen-${n}-${lang}-${size.join('x')}-${what}`;
 

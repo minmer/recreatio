@@ -549,9 +549,20 @@ public static partial class Page
 
         /* -- Alles in einem Zug ------------------------------------------------------------------------- */
 
+        /* §15 — die unterschriebene Änderung (Changes.cs), im selben Zug. */
+        var signed = await Changes.CheckAsync(ctx, connection, who.Value.AccountId, "page-seal",
+            new Changes.Target("page", slugId, Changes.PageThing(wanted), Changes.PageRole(grip)));
+        if (signed is null) return;
+
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
         try
         {
+            if (!await Changes.RecordAsync(ctx, connection, tx, signed))
+            {
+                await tx.RollbackAsync(ctx.RequestAborted);
+                return;
+            }
+
             await using (var cmd = new SqlCommand("""
                 UPDATE app.slug
                    SET page_seal = @seal, page_theme = @theme, page_logic = @logic, page_subject = @subject
