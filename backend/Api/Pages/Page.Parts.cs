@@ -192,8 +192,19 @@ public static partial class Page
             return;
         }
 
+        /* §15 — die unterschriebene Änderung: die Anordnung der Seite (Changes.cs). */
+        var signed = await Changes.CheckAsync(ctx, connection, who.Value.AccountId, "page-parts",
+            new Changes.Target("page", slugId, Changes.PageThing(wanted), Changes.PageRole(grip)));
+        if (signed is null) return;
+
         var now = DateTimeOffset.UtcNow;
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+
+        if (!await Changes.RecordAsync(ctx, connection, tx, signed))
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            return;
+        }
 
         /*
          * NICHT MEHR ALLES WEGWERFEN UND NEU SCHREIBEN.

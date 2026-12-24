@@ -104,6 +104,8 @@ app.UseCors(BrowserOrigins);
 app.UseMiddleware<ApiErrorMiddleware>();
 /* Schreibende Aufrufe mit dem Sitzungskeks nur von den eigenen Seiten (Infrastructure/OriginGuard.cs). */
 app.UseOriginGuard(origins);
+/* Phase 1 (PEOPLE-AND-GROUPS.md §15) — der Körper einer unterschriebenen Änderung wird behalten, um ihn mit ihrem Abdruck zu vergleichen. */
+Changes.UseBuffering(app);
 
 /*
  * Lebt der Dienst — und rechnet er richtig? Die zweite Hälfte ist die
@@ -135,6 +137,8 @@ Workspace.Map(app);
 Slug.Map(app);
 Roles.Map(app);
 Page.Map(app);
+/* §15 — der unterschriebene Verlauf von Seiten, Bausteinen und Menüs. */
+Changes.Map(app);
 /* 0062 — Bilder einer Seite, vor allem die Hintergründe der Slajdy. */
 PageImage.Map(app);
 Access.Map(app);

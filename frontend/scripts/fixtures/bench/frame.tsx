@@ -205,7 +205,8 @@ function Page() {
     leave: () => setSaid((x) => [...x, 'leave'])
   };
   /* every open task gets Help and Check in its unfolded row (SCREEN §5) */
-  model.tasks.forEach((x) => { if (x.state === 'open') Object.assign(x, { actions: { help: () => setSaid((y) => [...y, 'help']), check: () => setSaid((y) => [...y, 'check:' + x.id]) } }); });
+  model.tasks.forEach((x) => { if (x.state === 'open') Object.assign(x, { actions: { help: () => setSaid((y) => [...y, 'help']), check: () => setSaid((y) => [...y, 'check:' + x.id]),
+    show: () => { bench.openPanel(null); bench.pulseAt({ object: objects[0]!.id, at: { t: objects[0]!.id, a: 0, b: 0 } }); } } }); });
   const w = window as unknown as Record<string, unknown>;
   w.__model = model;
   w.__bench = bench;

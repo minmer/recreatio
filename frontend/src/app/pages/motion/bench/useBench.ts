@@ -1150,7 +1150,9 @@ export function useBench(o: UseBenchOptions): BenchController {
     if (sel.length === 0) return false;
     const lists = sel.map((a) => { try { return objectsRef.current.get(a.object)?.options(a) ?? []; } catch { return []; } });
     const common = (lists[0] ?? []).filter((n) => lists.every((l) => l.includes(n))).map((n) => optionName(kitsRef.current.tools, n));
-    const name = common.find((n) => kitsRef.current.tools.get(n)?.do.some((s) => 'remove' in s) === true);
+    /* the option that only removes ("Remove"), before one that removes as one of its steps ("Give to another": mark there, remove here) */
+    const removes = (n: string, all: boolean) => { const d = kitsRef.current.tools.get(n)?.do ?? []; return d.length > 0 && (all ? d.every((s) => 'remove' in s) : d.some((s) => 'remove' in s)); };
+    const name = common.find((n) => removes(n, true)) ?? common.find((n) => removes(n, false));
     if (name === undefined) return false;
     runOption(name);
     return true;
@@ -1307,10 +1309,13 @@ export function useBench(o: UseBenchOptions): BenchController {
     const head = values[0];
     /* the first value, unless the words already say it (a line of a program is its words) */
     const chip = sel.length > 1 ? t('bench.props.several', { name: words, count: sel.length - 1 }) : head === undefined || head.value === '' || words.includes(head.value) ? words : `${words} · ${head.value}`;
-    const atKey = JSON.stringify(first.at);
+    /* the member at the chosen place: every part of the chosen address holds in the member's (a mark of a text is addressed by its
+     *  `mark`, its member also by `t`/`a`/`b`) */
+    const want = Object.entries(first.at as Record<string, unknown>);
     let group: BenchGroup | null = null;
     try {
-      const m = x.members().find((y) => y.at.object === first.object && JSON.stringify(y.at.at) === atKey);
+      const m = x.members().find((y) => y.at.object === first.object && want.length > 0
+        && want.every(([k, v]) => JSON.stringify((y.at.at as Record<string, unknown>)[k]) === JSON.stringify(v)));
       group = m === undefined ? null : registry.current.find((g) => g.id === m.group) ?? null;
     } catch { group = null; }
     return { chip, values: sel.length > 1 ? [] : values, options, count: sel.length, group: sel.length > 1 ? null : group };

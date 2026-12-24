@@ -92,8 +92,8 @@ function screenCourse() {
       { id: 'a', title: 'Coś w zdaniu 1', lay: ['text'], goal: [{ when: "len(segments(p, '1')) >= 2", label: 'Dwa miejsca w zdaniu 1' }] },
       { id: 'b', title: 'Coś w zdaniu 2', lay: ['text'], goal: [{ when: "len(segments(p, '2')) >= 2", label: 'Dwa miejsca w zdaniu 2' }] },
       { id: 'c', title: 'Znowu zdanie 1', needs: ['a'], lay: ['text'], goal: [{ when: "len(segments(p, '1-2')) >= 1", label: 'Coś w zdaniach 1–2' }] },
-      { id: 'two', title: 'Dokładnie dwie grupy', lay: ['text'], goal: [{ when: "made('fire') && made('bread') && len(groups()) == 2", label: 'Piec i chleb, dwie grupy' }] },
-      { id: 'third', title: 'Grupa kota', lay: ['text'], goal: [{ when: "made('cat')", label: 'Kot w grupie' }] },
+      { id: 'two', title: 'Dokładnie dwie grupy', lay: ['text'], goal: [{ when: "found('fire') && found('bread') && len(groups()) == 2", label: 'Piec i chleb, dwie grupy' }] },
+      { id: 'third', title: 'Grupa kota', lay: ['text'], goal: [{ when: "found('cat')", label: 'Kot w grupie' }] },
       { id: 'own', title: 'Sam: zdanie 4', alone: true, lay: ['text'], goal: [{ when: "len(segments(p, '4')) >= 1", label: 'Jedno miejsce w zdaniu 4' }] }
     ] }]
   });

@@ -53,7 +53,7 @@ import type { PanelTask, TaskLineGoal, TaskMaterial, TaskPanelModel } from '../.
 import {
   check, isOwnRunner, judge, measuredBy, NO_CHECK, ownGoalsOf, ownRunOf, stateSign, wordPlaces, type CheckMemory, type Judgement, type VerdictWorld
 } from '../../../pages/motion/bench/verdict';
-import { claimOf, foreignGroups, joinClaims, linksWithout, NO_CLAIM, paleOf, type TaskClaim } from '../../../pages/motion/bench/taskWorld';
+import { claimOf, targetsRead, foreignGroups, joinClaims, linksWithout, NO_CLAIM, paleOf, type TaskClaim } from '../../../pages/motion/bench/taskWorld';
 import { benchKitsOfWorld } from '../../../pages/motion/bench/worldKits';
 import { drawingOf } from '../../../pages/motion/drawing';
 import { shareStage } from '../../worldmap/model/labStage';
@@ -313,7 +313,10 @@ function SheetBench({ ctx, open, task: asked = null, bar, specs }: WorksheetBenc
       if (claimSign.current !== sign0) {
         claimSign.current = sign0;
         const next = new Map<string, TaskClaim>();
-        for (const id of ids) next.set(id, claimOf(judgeParts(partsBy.get(id) ?? [], base).values()));
+        for (const id of ids) {
+          const ps = partsBy.get(id) ?? [];
+          next.set(id, claimOf(judgeParts(ps, base).values(), targetsRead(ps.flatMap((x) => x.lines), ps.flatMap((x) => x.targets.map((g) => g.id)))));
+        }
         claims.current = next;
       }
       const out = new Map<string, TaskLive>();

@@ -40,6 +40,8 @@ export interface RouteOptions {
   /** How far apart lanes lie in the margin (px), and how many there are on each side. */
   readonly lane?: number;
   readonly lanes?: number;
+  /** 2026-12-24 (SCREEN §3) — boxes no lane may cross (the corners the bench's circles cover): a lane there goes to the other margin. */
+  readonly blocked?: readonly LineBox[];
 }
 
 const cy = (x: LineBox): number => (x.t + x.b) / 2;
@@ -111,11 +113,15 @@ export function routeLinks(links: readonly LinkToDraw[], o: RouteOptions): LinkR
       pts = [[x1, u.b], [x1, gy], [x2, gy], [x2, w.t]];
     } else {
       /* further away: along the nearer margin, in a lane of its own */
-      const left = (x1 - o.left) + (x2 - o.left) <= (o.right - x1) + (o.right - x2);
-      const lane = left ? laneUsed.l++ % lanes : laneUsed.r++ % lanes;
-      const mx = left ? o.left - 6 - lane * laneStep : o.right + 6 + lane * laneStep;
       const g1 = cy(u) + o.lh / 2 + off;
       const g2 = cy(w) - o.lh / 2 + off;
+      const crosses = (x: number): boolean => (o.blocked ?? []).some((b) => x >= b.l - 2 && x <= b.r + 2 && g2 >= b.t && g1 <= b.b);
+      const nearLeft = (x1 - o.left) + (x2 - o.left) <= (o.right - x1) + (o.right - x2);
+      const leftFree = !crosses(o.left - 6 - (laneUsed.l % lanes) * laneStep);
+      const rightFree = !crosses(o.right + 6 + (laneUsed.r % lanes) * laneStep);
+      const left = nearLeft ? leftFree || !rightFree : !rightFree && leftFree;
+      const lane = left ? laneUsed.l++ % lanes : laneUsed.r++ % lanes;
+      const mx = left ? o.left - 6 - lane * laneStep : o.right + 6 + lane * laneStep;
       pts = [[x1, u.b], [x1, g1], [mx, g1], [mx, g2], [x2, g2], [x2, w.t]];
     }
     const xs = pts.map((q) => q[0]); const ys = pts.map((q) => q[1]);

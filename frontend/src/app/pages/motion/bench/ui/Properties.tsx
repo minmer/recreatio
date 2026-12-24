@@ -97,7 +97,7 @@ export function PropsBox({ bench }: { readonly bench: BenchController }) {
             </button>
           )}
           {actions.map((o) => (
-            <button key={o.name} type="button" className={`bn-tile${o.ok ? '' : ' is-off'}${o.tool.do.some((s) => 'remove' in s) ? ' is-danger' : ''}`}
+            <button key={o.name} type="button" className={`bn-tile${o.ok ? '' : ' is-off'}${o.tool.do.length > 0 && o.tool.do.every((s) => 'remove' in s) ? ' is-danger' : ''}`}
               aria-disabled={o.ok ? undefined : true} onClick={() => (o.ok ? bench.runOption(o.name) : bench.say(o.why))} data-bn-option={o.name}>
               <KitIcon name={o.tool.icon} />
               <span className="bn-tile-word">{o.tool.label}</span>

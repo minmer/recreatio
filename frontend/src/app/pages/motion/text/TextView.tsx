@@ -243,7 +243,14 @@ export function TextView(props: Props) {
       }
       return { key: id, lines: linesOf(words) };
     };
-    const next = routeLinks(asLines.map((l) => ({ id: l.id, ends: [piece(l.a), piece(l.b)] as const })), { lh, left: s.l, right: s.r });
+    /* the corners of the bench's circles: no lane under them (SCREEN §3) */
+    const cs = props.corners;
+    const W = root.clientWidth, H = root.clientHeight, sl = root.scrollLeft, st = root.scrollTop;
+    const blocked: LineBox[] = cs === undefined ? [] : [
+      { l: sl, r: sl + cs.tl.w, t: st, b: st + cs.tl.h }, { l: sl + W - cs.tr.w, r: sl + W, t: st, b: st + cs.tr.h },
+      { l: sl, r: sl + cs.bl.w, t: st + H - cs.bl.h, b: st + H }, { l: sl + W - cs.br.w, r: sl + W, t: st + H - cs.br.h, b: st + H }
+    ].filter((b) => b.r > b.l && b.b > b.t);
+    const next = routeLinks(asLines.map((l) => ({ id: l.id, ends: [piece(l.a), piece(l.b)] as const })), { lh, left: s.l, right: s.r, blocked });
     if (JSON.stringify(next) !== JSON.stringify(routes)) setRoutes(next);
   });
   void tick;

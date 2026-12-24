@@ -235,7 +235,7 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPan
   const props = mode === 'pick' ? bench.props() : null;
   let boxBody: ReactNode = null;
   let boxKind = '';
-  if (!askInCalc && mode !== 'tasks') {
+  if (mode !== 'tasks') {
     if (panel?.kind === 'box') { boxKind = 'tools'; boxBody = <ToolTiles bench={bench} search={panel.search === true} searchRef={searchRef} />; }
     else if (panel?.kind === 'ask') { boxKind = 'ask'; boxBody = <AskRow bench={bench} />; }
     else if (panel?.kind === 'shelf') { boxKind = 'shelf'; boxBody = <Shelf bench={bench} slot={panel.slot} />; }
@@ -253,7 +253,10 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPan
       );
     } else if (mode === 'pick' && props !== null) { boxKind = 'props'; boxBody = <PropsBox bench={bench} />; }
   }
-  const boxOpen = boxBody !== null || (riseShown && rise !== null);
+  /* the calculator open for the asked number: the box gives way, but its row stays mounted (hidden) — unmounted, its field would leave
+   *  the calculator, the row would come back and take it again, without end */
+  const boxHeld = askInCalc && boxBody !== null;
+  const boxOpen = (boxBody !== null && !askInCalc) || (riseShown && rise !== null);
 
   /* -- the box over the lower edge: the chosen thing must not be covered — the object moves up as far as needed -- */
   const box = useRef<HTMLDivElement | null>(null);
@@ -364,8 +367,8 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPan
           </button>
         )}
         <PulseRing bench={bench} />
-        {boxOpen && (
-          <div ref={box} className="bn-box" data-bn-box={riseShown ? 'rise' : boxKind}>
+        {(boxOpen || boxHeld) && (
+          <div ref={box} className="bn-box" hidden={!boxOpen} data-bn-box={riseShown ? 'rise' : boxKind}>
             {boxBody}
           </div>
         )}
@@ -373,7 +376,7 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPan
         {tasksOpen && tasks !== null && taskPanel !== null && (
           <div className="bn-cover" data-bn-cover="">
             <TaskPanel model={tasks} view={taskPanel.view ?? 'list'} unfold={taskPanel.unfold ?? null} material={taskPanel.material ?? null}
-              onView={(v) => bench.openPanel({ ...taskPanel, view: v })} onUnfold={(id) => bench.openPanel({ ...taskPanel, unfold: id })}
+              onView={(v) => bench.openPanel({ ...taskPanel, view: v })} onUnfold={(id) => bench.openPanel({ ...taskPanel, view: 'list', unfold: id })}
               onMaterial={(id) => bench.openPanel({ ...taskPanel, view: 'materials', material: id })} />
           </div>
         )}

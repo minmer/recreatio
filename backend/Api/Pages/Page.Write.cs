@@ -296,27 +296,35 @@ public static partial class Page
             return;
         }
 
+        /* §15 — die unterschriebene Änderung, in derselben Transaktion wie sie (Changes.cs). */
+        var signed = await Changes.CheckAsync(ctx, connection, who.Value.AccountId, "page-text",
+            new Changes.Target("page", slugId, Changes.PageThing(wanted), Changes.PageRole(grip)));
+        if (signed is null) return;
+
         var now = DateTimeOffset.UtcNow;
 
-        await using var save = new SqlCommand("""
-            UPDATE app.slug_page
-            SET title = @title, lead = @lead, updated_at = @now, updated_by_role_id = @role
-            WHERE slug_id = @id;
+        if (!await Changes.WriteAsync(ctx, connection, signed, async tx =>
+        {
+            await using var save = new SqlCommand("""
+                UPDATE app.slug_page
+                SET title = @title, lead = @lead, updated_at = @now, updated_by_role_id = @role
+                WHERE slug_id = @id;
 
-            IF @@ROWCOUNT = 0
-            INSERT INTO app.slug_page (slug_id, title, lead, updated_at, updated_by_role_id)
-            VALUES (@id, @title, @lead, @now, @role);
-            """, connection);
+                IF @@ROWCOUNT = 0
+                INSERT INTO app.slug_page (slug_id, title, lead, updated_at, updated_by_role_id)
+                VALUES (@id, @title, @lead, @now, @role);
+                """, connection, tx);
 
-        save.Parameters.AddWithValue("@id", slugId);
-        save.Parameters.AddWithValue("@title", title);
-        save.Parameters.AddWithValue("@lead", (object?)lead ?? DBNull.Value);
-        save.Parameters.AddWithValue("@now", now);
-        // Die Rolle, ÜBER DIE es galt — nicht die des Führenden. Wer über ein
-        // Zertifikat schreibt, soll auch als der dastehen, der er war.
-        save.Parameters.AddWithValue("@role", (object?)grip.ViaRoleId ?? grip.OwnerRoleId!.Value);
+            save.Parameters.AddWithValue("@id", slugId);
+            save.Parameters.AddWithValue("@title", title);
+            save.Parameters.AddWithValue("@lead", (object?)lead ?? DBNull.Value);
+            save.Parameters.AddWithValue("@now", now);
+            // Die Rolle, ÜBER DIE es galt — nicht die des Führenden. Wer über ein
+            // Zertifikat schreibt, soll auch als der dastehen, der er war.
+            save.Parameters.AddWithValue("@role", Changes.PageRole(grip));
 
-        await save.ExecuteNonQueryAsync(ctx.RequestAborted);
+            await save.ExecuteNonQueryAsync(ctx.RequestAborted);
+        })) return;
 
         await ctx.Response.WriteAsJsonAsync(new { path = wanted, title, lead, updatedAt = now });
     }
@@ -396,10 +404,17 @@ public static partial class Page
             return;
         }
 
-        await using var save = new SqlCommand("UPDATE app.slug SET page_logic = @logic WHERE id = @id;", connection);
-        save.Parameters.AddWithValue("@logic", (object?)logic ?? DBNull.Value);
-        save.Parameters.AddWithValue("@id", row.Value.Id);
-        await save.ExecuteNonQueryAsync(ctx.RequestAborted);
+        var signed = await Changes.CheckAsync(ctx, connection, who.Value.AccountId, "page-logic",
+            new Changes.Target("page", row.Value.Id, Changes.PageThing(wanted), Changes.PageRole(grip)));
+        if (signed is null) return;
+
+        if (!await Changes.WriteAsync(ctx, connection, signed, async tx =>
+        {
+            await using var save = new SqlCommand("UPDATE app.slug SET page_logic = @logic WHERE id = @id;", connection, tx);
+            save.Parameters.AddWithValue("@logic", (object?)logic ?? DBNull.Value);
+            save.Parameters.AddWithValue("@id", row.Value.Id);
+            await save.ExecuteNonQueryAsync(ctx.RequestAborted);
+        })) return;
 
         await ctx.Response.WriteAsJsonAsync(new { path = wanted, saved = true });
     }
@@ -472,10 +487,17 @@ public static partial class Page
             return;
         }
 
-        await using var save = new SqlCommand("UPDATE app.slug SET page_subject = @subject WHERE id = @id;", connection);
-        save.Parameters.AddWithValue("@subject", (object?)subject ?? DBNull.Value);
-        save.Parameters.AddWithValue("@id", row.Value.Id);
-        await save.ExecuteNonQueryAsync(ctx.RequestAborted);
+        var signed = await Changes.CheckAsync(ctx, connection, who.Value.AccountId, "page-subject",
+            new Changes.Target("page", row.Value.Id, Changes.PageThing(wanted), Changes.PageRole(grip)));
+        if (signed is null) return;
+
+        if (!await Changes.WriteAsync(ctx, connection, signed, async tx =>
+        {
+            await using var save = new SqlCommand("UPDATE app.slug SET page_subject = @subject WHERE id = @id;", connection, tx);
+            save.Parameters.AddWithValue("@subject", (object?)subject ?? DBNull.Value);
+            save.Parameters.AddWithValue("@id", row.Value.Id);
+            await save.ExecuteNonQueryAsync(ctx.RequestAborted);
+        })) return;
 
         await ctx.Response.WriteAsJsonAsync(new { path = wanted, subject });
     }
@@ -572,12 +594,19 @@ public static partial class Page
             return;
         }
 
-        await using var save = new SqlCommand(
-            "UPDATE app.slug SET page_mode = @mode, page_theme = @theme WHERE id = @id;", connection);
-        save.Parameters.AddWithValue("@mode", mode);
-        save.Parameters.AddWithValue("@theme", (object?)theme ?? DBNull.Value);
-        save.Parameters.AddWithValue("@id", row.Value.Id);
-        await save.ExecuteNonQueryAsync(ctx.RequestAborted);
+        var signed = await Changes.CheckAsync(ctx, connection, who.Value.AccountId, "page-look",
+            new Changes.Target("page", row.Value.Id, Changes.PageThing(wanted), Changes.PageRole(grip)));
+        if (signed is null) return;
+
+        if (!await Changes.WriteAsync(ctx, connection, signed, async tx =>
+        {
+            await using var save = new SqlCommand(
+                "UPDATE app.slug SET page_mode = @mode, page_theme = @theme WHERE id = @id;", connection, tx);
+            save.Parameters.AddWithValue("@mode", mode);
+            save.Parameters.AddWithValue("@theme", (object?)theme ?? DBNull.Value);
+            save.Parameters.AddWithValue("@id", row.Value.Id);
+            await save.ExecuteNonQueryAsync(ctx.RequestAborted);
+        })) return;
 
         await ctx.Response.WriteAsJsonAsync(new { path = wanted, mode, theme });
     }

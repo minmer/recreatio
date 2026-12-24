@@ -23,12 +23,27 @@ export interface TaskClaim {
 
 export const NO_CLAIM: TaskClaim = { groups: new Set(), spans: [] };
 
-/** The claim of one task from its judgements (one per part). */
-export function claimOf(judgements: Iterable<Judgement>): TaskClaim {
+/**
+ * The names of the targets a task's lines speak of (`found('fire')`, `made(deeds)`): a worksheet's own targets stand under EVERY task,
+ * so only those a line names are the task's (a task that names none claims nothing).
+ */
+export function targetsRead(lines: readonly { readonly when: string }[], names: Iterable<string>): ReadonlySet<string> {
+  const said = lines.map((l) => l.when).join('\n');
+  const out = new Set<string>();
+  for (const n of names) {
+    const esc = n.replace(/[.*+?^${}()|[\]\\]/g, (c) => `\\${c}`);
+    if (new RegExp(`(^|[^\\w])${esc}($|[^\\w])`).test(said)) out.add(n);
+  }
+  return out;
+}
+
+/** The claim of one task from its judgements (one per part); `read`: only the targets its lines name (`targetsRead`). */
+export function claimOf(judgements: Iterable<Judgement>, read?: ReadonlySet<string>): TaskClaim {
   const groups = new Set<string>();
   const spans: Span[] = [];
   for (const j of judgements) {
-    for (const r of j.targets.values()) {
+    for (const [name, r] of j.targets) {
+      if (read !== undefined && !read.has(name)) continue;
       if (r.group !== null) groups.add(r.group);
       for (const g of r.partners) groups.add(g);
       for (const p of r.places) if (p.span !== null) spans.push(p.span);

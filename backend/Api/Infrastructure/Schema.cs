@@ -106,6 +106,35 @@ internal static class Schema
         return there;
     }
 
+    private static volatile bool changes;
+    private static long changesCheckedAt;
+
+    /// <summary>
+    /// 0150 — die Person im Verlauf (<c>app.change.person_role_id</c>) und die Fassung des Datensatzes einer Nachricht
+    /// (<c>record_v</c>). Bis dahin steht die Person nur in den unterschriebenen Bytes, und die Fassung wird nicht
+    /// geschrieben — angenommen wird Fassung 2 trotzdem.
+    /// </summary>
+    internal static async Task<bool> ChangesAsync(SqlConnection connection, CancellationToken ct, SqlTransaction? tx = null)
+    {
+        if (changes) return true;
+
+        var now = Environment.TickCount64;
+        var last = Interlocked.Read(ref changesCheckedAt);
+        if (last != 0 && now - last < 30_000) return false;
+
+        await using var cmd = new SqlCommand("""
+            SELECT CASE WHEN COL_LENGTH(N'app.change', N'person_role_id') IS NOT NULL
+                         AND COL_LENGTH(N'app.chat_message', N'record_v') IS NOT NULL
+                         AND COL_LENGTH(N'app.chat_message_version', N'record_v') IS NOT NULL
+                        THEN 1 ELSE 0 END;
+            """, connection, tx);
+        var there = (int)(await cmd.ExecuteScalarAsync(ct))! == 1;
+
+        Interlocked.Exchange(ref changesCheckedAt, now);
+        if (there) changes = true;
+        return there;
+    }
+
     private static volatile bool learnRun;
     private static long learnRunCheckedAt;
 

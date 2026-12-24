@@ -116,7 +116,8 @@ export class DemoText extends Base implements BenchObject {
   stock() { return []; }
   linkKinds() { return this.linkWords; }
   layers() { return this.layerWords; }
-  members(): readonly BenchMember[] { return this.segs.map((s) => ({ group: s.group, at: { object: this.id, at: { t: this.id, a: s.a, b: s.b } } })); }
+  /* as the real text gives them (textBench.ts): the mark by its id, and where it lies */
+  members(): readonly BenchMember[] { return this.segs.map((s) => ({ group: s.group, at: { object: this.id, at: { mark: s.id, t: this.id, a: s.a, b: s.b } } })); }
   words(at: Address): string {
     const r = this.range(at);
     if (r === null) return '';

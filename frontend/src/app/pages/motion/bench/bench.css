@@ -64,7 +64,7 @@
 }
 /* small to see, a whole target to touch */
 .bn-chip-s, .bn-measures { position: relative; }
-.bn-chip-s::after, .bn-measures::after { content: ""; position: absolute; inset: calc(-1 * var(--wk-space-1)); }
+.bn-chip-s::after, .bn-measures::after { content: ""; position: absolute; inset: calc(-1 * var(--wk-space-2)); }
 .bn-chip-s:hover { color: var(--wk-ink); background: var(--wk-sunk); }
 .bn-zoom-dots { display: inline-flex; gap: var(--wk-space-1); }
 .bn-zoom-dot { width: var(--wk-space-2); height: var(--wk-space-2); border-radius: var(--wk-radius-pill); border: 1px solid var(--wk-line-strong); }
@@ -349,7 +349,7 @@
 
 /* -- a phone on its side: the line is lower, so the object keeps nine tenths -- */
 .bn.is-land { --bn-line: calc(var(--wk-space-6) + var(--wk-space-1)); --bn-ring: var(--wk-space-7); --bn-toolc: calc(var(--wk-space-7) + var(--wk-space-2)); --bn-undo: calc(var(--wk-space-6) + var(--wk-space-2)); }
-.bn.is-land .bn-line-act, .bn.is-land .bn-line-back { min-height: calc(var(--wk-space-6) + var(--wk-space-1)); }
+.bn.is-land .bn-line-act, .bn.is-land .bn-line-back, .bn.is-land .calc-open { min-height: calc(var(--wk-space-6) + var(--wk-space-1)); }
 .bn.is-land .bn-line-text { -webkit-line-clamp: 1; line-clamp: 1; }
 .bn.is-land .bn-tiles { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
 .bn.is-land .bn-tile { min-height: var(--wk-space-8); }

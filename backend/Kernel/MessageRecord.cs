@@ -31,13 +31,34 @@ public sealed record MessageVersionRecord
 
     public required DateTimeOffset CreatedUtc { get; init; }
 
-    public CanonicalJson ToCanonicalValue() => CanonicalJson.O(
-        ("authorRoleId", CanonicalJson.S(Ids.ToText(AuthorRoleId))),
-        ("bodyHash", CanonicalJson.S(Crypto.ToHex(BodyHash))),
-        ("createdAt", CanonicalJson.I(CreatedUtc.ToUnixTimeSeconds())),
-        ("id", CanonicalJson.S(Ids.ToText(Id))),
-        ("messageId", CanonicalJson.S(Ids.ToText(MessageId))),
-        ("version", CanonicalJson.I(Version)));
+    /// <summary>
+    /// §15.2 (PEOPLE-AND-GROUPS.md, Phase 1) — FASSUNG 2 DES DATENSATZES: mit der Person darin, die durch die Rolle
+    /// spricht (0095). Vorher war sie gespeichert und geprüft, aber nicht unterschrieben. <c>1</c>: der Datensatz von
+    /// vorher, Feld für Feld unverändert — alte Nachrichten und Browser von vorher (eine ältere App auf dem Telefon)
+    /// bleiben gültig.
+    /// </summary>
+    public int RecordVersion { get; init; } = 1;
+
+    /// <summary>Nur in Fassung 2: die Person, die schrieb.</summary>
+    public Guid? AuthorPersonId { get; init; }
+
+    public CanonicalJson ToCanonicalValue() => RecordVersion == 2
+        ? CanonicalJson.O(
+            ("authorPersonId", CanonicalJson.S(Ids.ToText(AuthorPersonId ?? throw new InvalidOperationException("Fassung 2 braucht die Person.")))),
+            ("authorRoleId", CanonicalJson.S(Ids.ToText(AuthorRoleId))),
+            ("bodyHash", CanonicalJson.S(Crypto.ToHex(BodyHash))),
+            ("createdAt", CanonicalJson.I(CreatedUtc.ToUnixTimeSeconds())),
+            ("id", CanonicalJson.S(Ids.ToText(Id))),
+            ("messageId", CanonicalJson.S(Ids.ToText(MessageId))),
+            ("v", CanonicalJson.I(2)),
+            ("version", CanonicalJson.I(Version)))
+        : CanonicalJson.O(
+            ("authorRoleId", CanonicalJson.S(Ids.ToText(AuthorRoleId))),
+            ("bodyHash", CanonicalJson.S(Crypto.ToHex(BodyHash))),
+            ("createdAt", CanonicalJson.I(CreatedUtc.ToUnixTimeSeconds())),
+            ("id", CanonicalJson.S(Ids.ToText(Id))),
+            ("messageId", CanonicalJson.S(Ids.ToText(MessageId))),
+            ("version", CanonicalJson.I(Version)));
 
     public byte[] Hash() => SHA256.HashData(Canonical.SerializeToUtf8(ToCanonicalValue()));
 
