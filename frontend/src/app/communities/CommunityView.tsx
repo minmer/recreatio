@@ -14,7 +14,10 @@ import { WorkspaceError, type Who } from '../core/session';
 import { linkUrlOf, loadLinks, type LinkRow } from '../links/linkAccess';
 import { viewPath } from '../routes';
 import { useCrumbs } from '../shell/crumbTrail';
+import { Icon } from '../ui/icons';
 import { JsonPanel } from '../ui/JsonPanel';
+import { PersonName } from '../people/PersonName';
+import { personRef } from '../people/refs';
 import { Loading } from '../ui/Loading';
 import { PageHeader } from '../ui/PageHeader';
 import { flatten, findUnit, positionsOf, staffing, unitsOf, type CommunityDoc } from './community';
@@ -269,6 +272,11 @@ function People({ doc, stored, ring, onChange, onRenew }: { doc: CommunityDoc; s
             <li key={p.key} className={p.remove ? 'is-removed' : undefined} data-person={p.key}>
               <div className="wk-cm-person-head">
                 <input className="wk-cm-person-name" value={p.name} aria-label={t('communities.people.fullName')} onChange={(e) => onChange(upsertPerson(doc, { ...p, name: e.target.value }))} />
+                {mark !== undefined && (
+                  <PersonName refs={personRef('link', mark.linkRoleId)} hint={{ name: p.name }}>
+                    <Icon name="user" label={t('communities.people.openPerson', { name: p.name })} />
+                  </PersonName>
+                )}
                 <span className="wk-cm-meta">{row === undefined ? (mark === undefined ? t('communities.people.linkAfterSave') : t('communities.people.linkNotYours')) : row.revokedAt ? t('communities.people.linkRevoked') : t('communities.people.linkUntil', { date: row.expiresAt.slice(0, 10) })}</span>
                 {more > 0 && <span className="wk-cm-meta">{t('communities.people.moreLinks', { count: more })}</span>}
                 {row !== undefined && row.revokedAt === null && <button type="button" className="wk-btn wk-btn-line wk-btn-small" onClick={() => void copy(row).catch(() => undefined)}>{copied === row.invitationId ? t('common.copied') : t('communities.people.copyLink')}</button>}

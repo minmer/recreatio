@@ -24,6 +24,7 @@ import { tilesPath, viewPath, type Spot, type View } from '../routes';
 import { SEARCH_EVENT, SearchPalette } from './SearchPalette';
 import type { Who } from '../core/session';
 import { UiHosts } from '../ui/dialogs';
+import { PersonSheetHost } from '../people/PersonSheetHost';
 import { Icon, type IconName } from '../ui/icons';
 import { MenuButton } from '../ui/Menu';
 import { DESK_EVENT, deskNow, useKept } from '../workspace/viewData';
@@ -280,6 +281,7 @@ export function WorkspaceFrame({ who, spot, onSignOut, cut = false, children }: 
       <SearchPalette />
       <PhoneBar spot={spot} nav={nav} who={who} onSignOut={onSignOut} />
       <UiHosts />
+      <PersonSheetHost />
     </div>
   );
 }

@@ -1,0 +1,47 @@
+{
+  "about": "2026-12-24 — Phase 1 (PEOPLE-AND-GROUPS.md §15): the bytes of a signed change (Kernel/ChangeRecord.cs, roles/change.ts) and of a chat message record, version 1 (as before) and version 2 (with the person). Checked by backend/Api.Tests/ChangeChecks.cs and frontend/scripts/app-change-check.mjs. Both sides must give exactly these strings.",
+  "changes": [
+    {
+      "act": "page-look",
+      "thing": "page:zz-vectors/strona",
+      "roleId": "0a1b2c3d-0000-4000-8000-000000000001",
+      "personId": "0a1b2c3d-0000-4000-8000-000000000002",
+      "byRoleId": "0a1b2c3d-0000-4000-8000-000000000004",
+      "bodyText": "{\"mode\":\"page\",\"theme\":null}",
+      "body": "33f6ced747bea2dcc4333561d96443dd61108c124c1ef3ad3f6aea4c3b09b313",
+      "at": 1766534400,
+      "canonical": "{\"act\":\"page-look\",\"at\":1766534400,\"body\":\"33f6ced747bea2dcc4333561d96443dd61108c124c1ef3ad3f6aea4c3b09b313\",\"byRoleId\":\"0a1b2c3d-0000-4000-8000-000000000004\",\"kind\":\"change\",\"personId\":\"0a1b2c3d-0000-4000-8000-000000000002\",\"roleId\":\"0a1b2c3d-0000-4000-8000-000000000001\",\"thing\":\"page:zz-vectors/strona\",\"v\":1}"
+    },
+    {
+      "act": "module-remove",
+      "thing": "module:0a1b2c3d-0000-4000-8000-000000000009",
+      "roleId": "0a1b2c3d-0000-4000-8000-000000000004",
+      "personId": null,
+      "byRoleId": "0a1b2c3d-0000-4000-8000-000000000004",
+      "bodyText": "",
+      "body": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "at": 1766535000,
+      "canonical": "{\"act\":\"module-remove\",\"at\":1766535000,\"body\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"byRoleId\":\"0a1b2c3d-0000-4000-8000-000000000004\",\"kind\":\"change\",\"personId\":null,\"roleId\":\"0a1b2c3d-0000-4000-8000-000000000004\",\"thing\":\"module:0a1b2c3d-0000-4000-8000-000000000009\",\"v\":1}"
+    }
+  ],
+  "messages": [
+    {
+      "messageId": "0a1b2c3d-0000-4000-8000-000000000007",
+      "authorRoleId": "0a1b2c3d-0000-4000-8000-000000000001",
+      "personId": null,
+      "sealedBody": "AQIDBAUGBwg",
+      "createdAt": 1766534400,
+      "version": 1,
+      "canonical": "{\"authorRoleId\":\"0a1b2c3d-0000-4000-8000-000000000001\",\"bodyHash\":\"66840dda154e8a113c31dd0ad32f7f3a366a80e8136979d8f5a101d3d29d6f72\",\"createdAt\":1766534400,\"id\":\"0a1b2c3d-0000-4000-8000-000000000007\",\"messageId\":\"0a1b2c3d-0000-4000-8000-000000000007\",\"version\":1}"
+    },
+    {
+      "messageId": "0a1b2c3d-0000-4000-8000-000000000007",
+      "authorRoleId": "0a1b2c3d-0000-4000-8000-000000000001",
+      "personId": "0a1b2c3d-0000-4000-8000-000000000002",
+      "sealedBody": "AQIDBAUGBwg",
+      "createdAt": 1766534460,
+      "version": 3,
+      "canonical": "{\"authorPersonId\":\"0a1b2c3d-0000-4000-8000-000000000002\",\"authorRoleId\":\"0a1b2c3d-0000-4000-8000-000000000001\",\"bodyHash\":\"66840dda154e8a113c31dd0ad32f7f3a366a80e8136979d8f5a101d3d29d6f72\",\"createdAt\":1766534460,\"id\":\"0a1b2c3d-0000-4000-8000-000000000007\",\"messageId\":\"0a1b2c3d-0000-4000-8000-000000000007\",\"v\":2,\"version\":3}"
+    }
+  ]
+}

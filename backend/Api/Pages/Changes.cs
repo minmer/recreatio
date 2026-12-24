@@ -395,7 +395,7 @@ public static class Changes
     /// Speichern).
     /// </summary>
     private static async Task<(Resolved? Found, Refusal? Refused)> ResolveAsync(
-        SqlConnection connection, Guid accountId, string? thing, string? areaText, CancellationToken ct)
+        SqlConnection connection, Guid accountId, string? thing, string? areaText, bool listing, CancellationToken ct)
     {
         var text = (thing ?? string.Empty).Trim();
         var colon = text.IndexOf(':');
@@ -431,6 +431,8 @@ public static class Changes
             if (!Guid.TryParse(rest, out var id)) return (null, new Refusal(400, "Nieczytelny identyfikator."));
 
             var row = await Module.ReadAsync(connection, id, ct);
+            /* Den Verlauf eines Bausteins, den es nicht (mehr) gibt, liest niemand: sonst reichte jedem Konto die Kennung. */
+            if (row is null && listing) return (null, new Refusal(404, "Takiego modułu nie ma."));
             Guid? area = row?.AreaId;
             if (row is null && !string.IsNullOrWhiteSpace(areaText))
             {
@@ -482,7 +484,7 @@ public static class Changes
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var (found, refused) = await ResolveAsync(connection, who.Value.AccountId, thing, area, ctx.RequestAborted);
+        var (found, refused) = await ResolveAsync(connection, who.Value.AccountId, thing, area, listing: false, ctx.RequestAborted);
         if (found is null)
         {
             await Fail(ctx, refused!);
@@ -509,7 +511,7 @@ public static class Changes
         if (who is null) { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
 
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
-        var (found, refused) = await ResolveAsync(connection, who.Value.AccountId, thing, null, ctx.RequestAborted);
+        var (found, refused) = await ResolveAsync(connection, who.Value.AccountId, thing, null, listing: true, ctx.RequestAborted);
         if (found is null)
         {
             await Fail(ctx, refused!);
@@ -556,7 +558,7 @@ public static class Changes
     }
 
     /// <summary>Die Person aus den unterschriebenen Bytes — dort steht sie immer, auch vor 0150.</summary>
-    private static string? PersonOf(byte[] record)
+    internal static string? PersonOf(byte[] record)
     {
         try
         {

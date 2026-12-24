@@ -16,6 +16,8 @@ import { later } from '../ui/later';
 import { GalleryContext, shelfOf } from './sharedMedia';
 import { MediaViewer } from './MediaViewer';
 import { t as tApp, useT } from '../core/i18n';
+import { PersonName } from '../people/PersonName';
+import { personRef, type PersonHint, type PersonRef } from '../people/refs';
 
 /* 0130 — das Fenster „Zgłoś" erst, wenn jemand meldet. */
 const ReportDialog = later(() => import('../reports/ReportDialog').then((m) => m.ReportDialog), null);
@@ -95,7 +97,21 @@ export interface MessageRules {
    * tekst" — kein Antworten, keine Reaktion, kein Merken; dazu braucht es eine Person.
    */
   readonly readOnly?: boolean;
+  /**
+   * PEOPLE-AND-GROUPS.md §9 — der eigene Name des Verfassers (ohne die Rolle in Klammern) für das Personenfenster.
+   * Fehlt die Regel (der Platz in seiner eigenen Ansicht, ein Link ohne Konto), bleibt der Name Text.
+   */
+  readonly person?: (message: SealedMessage, opened: Opened | null) => PersonHint | null;
 }
+
+/**
+ * Wer hinter einer Nachricht steht: ein Platz — sonst die Person (0095). Die Rolle, durch die sie sprach, ist eine
+ * Gruppe, kein Mensch: sie kommt nicht ins Personenfenster. Nur eine Nachricht von vor 0095 nennt allein die Rolle —
+ * damals sprach man durch die eigene Person.
+ */
+const authorRefs = (message: SealedMessage): (PersonRef | null)[] =>
+  message.authorSeatId !== null ? [personRef('seat', message.authorSeatId)]
+    : [personRef('person', message.authorPersonId ?? message.authorRoleId)];
 
 export interface MessageHandlers {
   readonly reply: (message: SealedMessage, opened: Opened, author: string) => void;
@@ -491,6 +507,7 @@ export function ChatLog({ endpoint, items, features, matches, rules, on, more, o
         start={start}
         end={end}
         author={author}
+        person={rules.person?.(message, item.opened) ?? null}
         note={rules.note?.(message) ?? null}
         group={rules.group}
         receipts={rules.receipts}
@@ -758,13 +775,15 @@ function MessageMenu({ menu, marks, rules, on, onClose, onMark, onCopy, onDelete
   );
 }
 
-function MessageRow({ endpoint, item, mine, start, end, author, note, group, receipts, marks, features, replyAuthor, search, picked = null, onMenu, onJump, onReact, onHistory, onSwipe }: {
+function MessageRow({ endpoint, item, mine, start, end, author, person = null, note, group, receipts, marks, features, replyAuthor, search, picked = null, onMenu, onJump, onReact, onHistory, onSwipe }: {
   endpoint: string;
   item: Shown;
   mine: boolean;
   start: boolean;
   end: boolean;
   author: string;
+  /** Der Name im Personenfenster — `null`: der Name bleibt Text. */
+  person?: PersonHint | null;
   note: string | null;
   group: boolean;
   receipts: boolean;
@@ -885,7 +904,7 @@ function MessageRow({ endpoint, item, mine, start, end, author, note, group, rec
         {/* 0095 — die eigene trägt eine Zeile, wenn sie mehr sagt als „Ty" (durch eine Rolle, eine andere eigene Person). */}
         {group && (!mine || author !== t('chat.you')) && start && (
           <div className="ch-author" style={{ '--ch-h': hueOf(authorOf(message)) } as CSSProperties}>
-            {author}{note !== null && <span className="ch-author-note"> · {note}</span>}
+            {person === null ? author : <PersonName refs={authorRefs(message)} hint={person}>{author}</PersonName>}{note !== null && <span className="ch-author-note"> · {note}</span>}
           </div>
         )}
 

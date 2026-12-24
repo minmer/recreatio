@@ -166,15 +166,18 @@ ELSE
    The service cannot see the form of a root (old {doc,state,view} or new view + inner envelope): it is sealed. What it
    sees: a root = a setup whose area has no setup above it; a conversion that kept the old version = a history row
    marked kept; the comparison = move_check kind community-root (ref = the area). Readers = accounts with a live
-   certificate on the root's area — today every one of them opens the whole roster of an old-form root. */
+   certificate on the root's area — today every one of them opens the whole roster of an old-form root.
+   Phase 1 (2026-12-24): a personal area holds its owner's sealed notes about people in the same table (kind
+   people-notes, PEOPLE-AND-GROUPS.md §17.4); it is no community and is left out here. */
 SELECT N'4. community setups' AS section,
        COUNT(*) AS setups,
        SUM(CASE WHEN p.area_id IS NULL THEN 1 ELSE 0 END) AS roots,
        SUM(CASE WHEN p.area_id IS NULL THEN 0 ELSE 1 END) AS units_below_a_root,
-       (SELECT COUNT(*) FROM app.area_setup_history) AS history_rows
+       (SELECT COUNT(*) FROM app.area_setup_history hx JOIN app.area ha ON ha.id = hx.area_id WHERE ha.personal_role_id IS NULL) AS history_rows
 FROM app.area_setup s
 JOIN app.area a ON a.id = s.area_id
-LEFT JOIN app.area_setup p ON p.area_id = a.parent_area_id;
+LEFT JOIN app.area_setup p ON p.area_id = a.parent_area_id
+WHERE a.personal_role_id IS NULL;
 
 SELECT N'4b. community roots' AS section, a.id AS area_id, a.name AS area_name, s.version, s.updated_at,
        (SELECT COUNT(*) FROM app.area_setup_history hx WHERE hx.area_id = a.id) AS history_rows,
@@ -185,7 +188,7 @@ SELECT N'4b. community roots' AS section, a.id AS area_id, a.name AS area_name, 
 FROM app.area_setup s
 JOIN app.area a ON a.id = s.area_id
 LEFT JOIN app.area_setup p ON p.area_id = a.parent_area_id
-WHERE p.area_id IS NULL
+WHERE p.area_id IS NULL AND a.personal_role_id IS NULL
 ORDER BY a.name;
 
 IF @has0148 = 0
@@ -363,7 +366,7 @@ ELSE
         JOIN app.area a ON a.id = s.area_id
         LEFT JOIN app.area_setup p ON p.area_id = a.parent_area_id
         LEFT JOIN cmp c ON c.kind = N''community-root'' AND c.ref_id = s.area_id AND c.area_id = s.area_id
-        WHERE p.area_id IS NULL AND (@since IS NULL OR a.created_at < @since)
+        WHERE p.area_id IS NULL AND a.personal_role_id IS NULL AND (@since IS NULL OR a.created_at < @since)
     ),
     per_area AS (
         SELECT a.id AS area_id, a.name AS area_name,

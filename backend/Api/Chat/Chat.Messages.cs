@@ -278,7 +278,10 @@ public static partial class Chat
         string? PersonId = null,
 
         /* 0111 — „gdy będzie online" (wartet auf jemanden, der zeigt, dass er da ist) und „bez dźwięku" (kein Push). */
-        bool WhenOnline = false, bool Silent = false);
+        bool WhenOnline = false, bool Silent = false,
+
+        /* §15.2 (Phase 1) — 2: die Person steht im unterschriebenen Datensatz (Kernel/MessageRecord.cs). Fehlt: 1, wie vorher. */
+        int? RecordV = null);
 
     /// <summary>Was an einer Nachricht zu pruefen ist, bevor jemand gefragt wird, wer sie schreibt.</summary>
     private sealed record Incoming(Guid MessageId, int Epoch, byte[] Body, byte[] BodyHash, byte[] Signature,
@@ -343,20 +346,25 @@ public static partial class Chat
     /// Was unterschrieben wird — fuer eine Rolle und fuer einen Platz derselbe
     /// Datensatz; im Feld des Verfassers steht die Kennung dessen, der schreibt.
     /// </summary>
-    private static MessageVersionRecord RecordOf(Incoming message, Guid author) => new()
+    private static MessageVersionRecord RecordOf(Incoming message, Guid author, Guid? person = null, int recordV = 1) => new()
     {
         Id = message.MessageId,
         MessageId = message.MessageId,
         Version = 1,
         AuthorRoleId = author,
         BodyHash = message.BodyHash,
-        CreatedUtc = message.SignedAt
+        CreatedUtc = message.SignedAt,
+        RecordVersion = recordV == 2 && person is not null ? 2 : 1,
+        AuthorPersonId = recordV == 2 ? person : null
     };
+
+    /// <summary>§15.2 — welche Fassung des Datensatzes der Browser unterschrieb: 2 mit der Person, sonst 1 (wie vorher).</summary>
+    internal static int RecordVOf(int? said) => said == 2 ? 2 : 1;
 
     /// <summary>Die Zeile — und der Chat bekommt seinen Zeitpunkt. 409, wenn es sie schon gibt.</summary>
     private static async Task<DateTimeOffset?> InsertAsync(
         HttpContext ctx, SqlConnection connection, ChatRow chat, Incoming message, Guid? authorRole, Guid? authorSeat, DateTimeOffset? sendAt = null,
-        string? topicText = null, Guid? authorPerson = null, Guid? waitOnlineFrom = null, bool silent = false)
+        string? topicText = null, Guid? authorPerson = null, Guid? waitOnlineFrom = null, bool silent = false, int recordV = 1)
     {
         /*
          * 0129 — DIE ROZMOWA ALLER EINES BEREICHS und sein Kanał sammeln Daten über Menschen: ohne
@@ -376,18 +384,20 @@ public static partial class Chat
         if (topic is { Ok: false }) return null;
 
         var now = DateTimeOffset.UtcNow;
+        /* 0150 — die Fassung des Datensatzes, sobald es die Spalte gibt. */
+        var withV = await Schema.ChangesAsync(connection, ctx.RequestAborted);
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
         try
         {
-            await using (var insert = new SqlCommand("""
+            await using (var insert = new SqlCommand($"""
                 INSERT INTO app.chat_message
                     (id, chat_id, author_role_id, author_access_id, epoch, body_sealed, body_sha256,
-                     signature, signed_at, created_at, scheduled_at, schedule_state, topic_id, author_person_id, wait_online_from, silent)
-                VALUES (@id, @chat, @author, @seat, @epoch, @body, @hash, @sig, @signed, @now, @due, @state, @topic, @person, @wait, @silent);
+                     signature, signed_at, created_at, scheduled_at, schedule_state, topic_id, author_person_id, wait_online_from, silent{(withV ? ", record_v" : "")})
+                VALUES (@id, @chat, @author, @seat, @epoch, @body, @hash, @sig, @signed, @now, @due, @state, @topic, @person, @wait, @silent{(withV ? ", @rv" : "")});
                 INSERT INTO app.chat_message_version
-                    (message_id, version, epoch, body_sealed, body_sha256, signature, signed_at, created_at)
-                VALUES (@id, 1, @epoch, @body, @hash, @sig, @signed, @now);
+                    (message_id, version, epoch, body_sealed, body_sha256, signature, signed_at, created_at{(withV ? ", record_v" : "")})
+                VALUES (@id, 1, @epoch, @body, @hash, @sig, @signed, @now{(withV ? ", @rv" : "")});
                 UPDATE app.chat SET last_message_at = @now WHERE id = @chat AND @state = N'sent';
                 UPDATE app.topic SET last_message_at = @now WHERE id = @topic AND @state = N'sent';
                 """, connection, tx))
@@ -402,6 +412,7 @@ public static partial class Chat
                 insert.Parameters.AddWithValue("@person", (object?)authorPerson ?? DBNull.Value);
                 insert.Parameters.AddWithValue("@wait", (object?)waitOnlineFrom ?? DBNull.Value);
                 insert.Parameters.AddWithValue("@silent", silent);
+                if (withV) insert.Parameters.AddWithValue("@rv", recordV == 2 ? (object)(byte)2 : DBNull.Value);
                 insert.Parameters.AddWithValue("@epoch", message.Epoch);
                 insert.Parameters.AddWithValue("@body", message.Body);
                 insert.Parameters.AddWithValue("@hash", message.BodyHash);
@@ -479,7 +490,9 @@ public static partial class Chat
             signKey = await cmd.ExecuteScalarAsync(ctx.RequestAborted) as byte[];
         }
 
-        if (signKey is null || !VerifySignature(RecordOf(message, author), signKey, message.Signature))
+        /* §15.2 — Fassung 2: die Person, die spricht, ist mit unterschrieben; Fassung 1 (eine App von vorher) gilt weiter. */
+        var recordV = RecordVOf(body.RecordV);
+        if (signKey is null || !VerifySignature(RecordOf(message, author, speaking.Person, recordV), signKey, message.Signature))
         {
             await Fail(ctx, StatusCodes.Status400BadRequest, "Podpis wiadomości się nie zgadza.");
             return;
@@ -487,7 +500,7 @@ public static partial class Chat
 
         if (!await ValidSendAtAsync(ctx, body.SendAt) || !await OneWayAsync(ctx, body.SendAt, body.WhenOnline)) return;
         var at = await InsertAsync(ctx, connection, chat, message, author, null, body.SendAt, body.TopicId, speaking.Person,
-            body.WhenOnline ? account : null, body.Silent);
+            body.WhenOnline ? account : null, body.Silent, recordV);
         if (at is null) return;
         var now = body.SendAt is null && !body.WhenOnline;
 

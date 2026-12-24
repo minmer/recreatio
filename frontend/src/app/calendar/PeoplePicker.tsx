@@ -15,6 +15,8 @@ import { DUTY_LABEL, type Duty } from './calendar';
 import { areaKeys, loadAreaNames, openNames } from '../chat/chat';
 import type { Me } from '../core/me';
 import { appLang, localeOf, useT } from '../core/i18n';
+import { PersonName } from '../people/PersonName';
+import { personRef } from '../people/refs';
 
 export interface Pinned {
   readonly roleId: string;
@@ -75,7 +77,7 @@ export function PeoplePicker({ me, candidates, value, onChange, defaultDuty }: {
         <ul className="wk-people-pinned">
           {value.map((one) => (
             <li key={one.roleId} className="wk-people-chip">
-              <strong>{nameOfPinned(me, candidates, one.roleId)}</strong>
+              <strong><PersonName refs={personRef('person', one.roleId)} hint={{ name: nameOfPinned(me, candidates, one.roleId) }}>{nameOfPinned(me, candidates, one.roleId)}</PersonName></strong>
               <select value={one.duty} aria-label={t('calendarApp.people.duty')}
                 onChange={(e) => onChange(value.map((v) => v.roleId === one.roleId ? { ...v, duty: e.target.value as Duty } : v))}>
                 {(Object.keys(DUTY_LABEL) as Duty[]).map((d) => <option key={d} value={d}>{DUTY_LABEL[d]}</option>)}

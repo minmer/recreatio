@@ -1,0 +1,199 @@
+/**
+ * PEOPLE-AND-GROUPS.md §9 — DAS FENSTER EINER PERSON (und, Teil 3, einer Gruppe): ein Blatt am Rand, auf dem Telefon
+ * über die ganze Breite. Oben der beste Name, den der Betrachter öffnen kann, und die Einträge, aus denen er besteht;
+ * darunter die Abschnitte der Module in fester Reihenfolge. Was der Betrachter nicht öffnen kann, ist eine leise Zeile
+ * „hier ist etwas — nicht für Dich geöffnet", nie ein Fehler.
+ *
+ * Das Fenster kennt keinen Abschnitt (`sections.ts`); `sectionsAll.ts` bringt sie mit.
+ */
+
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+
+import { useT } from '../core/i18n';
+import { usePortal } from '../ui/Modal';
+import { Icon, type IconName } from '../ui/icons';
+import { namesFor } from './names';
+import { closeSheet, sheetBack, sheetNow, subscribeSheet, type OpenGroup, type OpenPerson } from './personStore';
+import { refKey, type PersonRef } from './refs';
+import {
+  groupSections, loadSection, personSections,
+  type GroupInput, type PersonInput, type Section, type SectionLoaded
+} from './sections';
+import './sectionsAll';
+import { whereOfAll } from './where';
+import { notesNow, subscribeNotes } from './notes';
+import { connectedRefs } from './notesDoc';
+import { GroupHead } from './GroupHead';
+import { GroupSettings } from './GroupSettings';
+
+const ICON: Record<PersonRef['kind'], IconName> = { person: 'user', seat: 'link', link: 'key' };
+
+export function PersonSheet() {
+  const t = useT();
+  const host = usePortal();
+  const state = useSyncExternalStore(subscribeSheet, sheetNow, sheetNow);
+  const box = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); closeSheet(); } };
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('keydown', onKey); };
+  }, []);
+
+  useEffect(() => { box.current?.focus(); }, [state.open]);
+
+  const open = state.open;
+  if (host === null || open === null) return null;
+
+  return createPortal(
+    <div className="wk-side-back" onMouseDown={(e) => { if (e.target === e.currentTarget) closeSheet(); }}>
+      <aside ref={box} className="wk-side" role="dialog" aria-modal="true" tabIndex={-1} data-person-sheet={open.kind}>
+        <div className="wk-side-bar">
+          {state.back.length > 0 && (
+            <button type="button" className="wk-side-btn" aria-label={t('common.back')} onClick={sheetBack}><Icon name="back" /></button>
+          )}
+          <span className="wk-side-fill" />
+          <button type="button" className="wk-side-btn" aria-label={t('common.close')} onClick={closeSheet}>×</button>
+        </div>
+        {open.kind === 'person' && <PersonBody key={open.refs.map(refKey).join(',')} open={open} />}
+        {open.kind === 'group' && <GroupBody key={open.areaId} open={open} />}
+        {open.kind === 'settings' && <GroupSettings key={open.areaId} open={open} />}
+      </aside>
+    </div>,
+    host
+  );
+}
+
+/* -- Person ---------------------------------------------------------------------------------------------- */
+
+function PersonBody({ open }: { open: OpenPerson }) {
+  const t = useT();
+  const [name, setName] = useState<string | null>(open.hint.name ?? null);
+  const [input, setInput] = useState<PersonInput | null>(null);
+
+  useEffect(() => {
+    if (open.hint.name) return;
+    let live = true;
+    const ids = open.refs.filter((r) => r.kind !== 'seat').map((r) => r.id);
+    if (ids.length === 0) return;
+    void namesFor(ids, open.hint.areaId ? [open.hint.areaId] : []).then((names) => {
+      if (!live) return;
+      const found = ids.map((id) => names.get(id)).find((n) => n !== undefined && n !== '');
+      if (found !== undefined) setName(found);
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, [open]);
+
+  /* Teil 4 — die eigenen Notizen: was ich als „derselbe Mensch" verbunden habe, zeigt das Fenster zusammen (die
+     Einträge bleiben getrennt, je einer ein Aufruf, R7). Nach jeder Änderung der Notizen neu. */
+  const [notesTick, setNotesTick] = useState(0);
+  useEffect(() => subscribeNotes(() => setNotesTick((n) => n + 1)), []);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    void (async () => {
+      const notes = await notesNow().catch(() => null);
+      const refs = notes === null ? open.refs : connectedRefs(notes.doc, open.refs);
+      const where = await whereOfAll(refs, abort.signal);
+      if (!abort.signal.aborted) setInput({ refs, where, hint: open.hint });
+    })();
+    return () => abort.abort();
+  }, [open, notesTick]);
+
+  const shownRefs = input?.refs ?? open.refs;
+  const clicked = new Set(open.refs.map(refKey));
+
+  return (
+    <>
+      <header className="wk-side-head">
+        <h2 className="wk-h2">{name ?? t('people.person.unknownName')}</h2>
+        <ul className="wk-side-entries" aria-label={t('people.person.entries')}>
+          {shownRefs.map((ref) => (
+            <li key={refKey(ref)}>
+              <Icon name={ICON[ref.kind]} /> {t(`people.person.entry.${ref.kind}`)}
+              {!clicked.has(refKey(ref)) && <span className="wk-side-quiet"> · {t('people.notes.byYou')}</span>}
+            </li>
+          ))}
+        </ul>
+      </header>
+      {input === null
+        ? <p className="wk-side-quiet">{t('people.person.loading')}</p>
+        : <Sections sections={personSections()} input={input} />}
+    </>
+  );
+}
+
+/* -- Gruppe (Teil 3) ------------------------------------------------------------------------------------- */
+
+function GroupBody({ open }: { open: OpenGroup }) {
+  const input = useMemo<GroupInput>(() => ({ areaId: open.areaId, name: open.name }), [open]);
+  return (
+    <>
+      <GroupHead input={input} />
+      <Sections sections={groupSections()} input={input} />
+    </>
+  );
+}
+
+/* -- Die Abschnitte -------------------------------------------------------------------------------------- */
+
+function Sections<I>({ sections, input }: { sections: Section<I, unknown>[]; input: I }) {
+  const t = useT();
+  const [loaded, setLoaded] = useState<Record<string, SectionLoaded<unknown>>>({});
+
+  useEffect(() => {
+    const abort = new AbortController();
+    setLoaded({});
+    for (const section of sections) {
+      void loadSection(section, input, abort.signal).then((result) => {
+        if (!abort.signal.aborted) setLoaded((was) => ({ ...was, [section.id]: result }));
+      });
+    }
+    return () => abort.abort();
+  }, [sections, input]);
+
+  const waiting = sections.some((s) => loaded[s.id] === undefined);
+  const shown = sections.filter((s) => loaded[s.id] !== undefined && loaded[s.id]!.state !== 'none');
+
+  return (
+    <div className="wk-side-sections">
+      {shown.map((section) => (
+        <SectionBox key={section.id} id={section.id} title={t(section.title)}>
+          <SectionContent section={section} result={loaded[section.id]!} input={input} />
+        </SectionBox>
+      ))}
+      {waiting && <p className="wk-side-quiet">{t('people.person.loading')}</p>}
+      {!waiting && shown.length === 0 && <p className="wk-side-quiet">{t('people.person.nothing')}</p>}
+    </div>
+  );
+}
+
+function SectionBox({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section className="wk-side-section" data-section={id}>
+      <h3 className="wk-h3">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function SectionContent<I>({ section, result, input }: { section: Section<I, unknown>; result: SectionLoaded<unknown>; input: I }) {
+  const t = useT();
+  if (result.state === 'failed') return <p className="wk-side-locked">{t('people.person.failed')}</p>;
+  if (result.state === 'locked') return <Locked />;
+  if (result.state !== 'shown') return null;
+  const View = section.View;
+  return (
+    <>
+      <View data={result.data} input={input} />
+      {result.locked && <Locked />}
+    </>
+  );
+}
+
+/** §9 — „hier ist etwas — nicht für Dich geöffnet". Ohne Zahl (R5). */
+export function Locked() {
+  const t = useT();
+  return <p className="wk-side-locked" data-locked="">{t('people.person.locked')}</p>;
+}

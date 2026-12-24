@@ -1,0 +1,92 @@
+/**
+ * PEOPLE-AND-GROUPS.md §10.1 BB3 — WO EIN EINTRAG VORKOMMT (`backend/Api/Areas/Where.cs`), für die Abschnitte des
+ * Personenfensters. EIN Aufruf je Kennung (R7): eine Liste verriete dem Dienst, welche Einträge jemand in seinen
+ * versiegelten Notizen zusammenführt. Ein GET ohne eigene Optionen — so bleibt eine Abschrift für unterwegs.
+ */
+
+import { call } from '../core/session';
+import type { PersonRef } from './refs';
+
+export type WhereThing = 'seat' | 'member' | 'entry' | 'chat' | 'learn';
+
+/**
+ * Eine Stelle. `locked`: „hier ist etwas — nicht für Dich geöffnet" — ohne Kennung, ohne Ort, eine je Art (R5).
+ * `ref`: über welchen Eintrag sie gefunden wurde.
+ */
+export interface WhereItem {
+  thing: WhereThing;
+  id: string | null;
+  areaId: string | null;
+  moduleId: string | null;
+  kind: string | null;
+  capability: string | null;
+  origin: string | null;
+  at: string | null;
+  revoked: boolean;
+  locked: boolean;
+  ref: PersonRef;
+}
+
+interface WireItem {
+  thing: string;
+  id?: string | null;
+  areaId?: string | null;
+  moduleId?: string | null;
+  kind?: string | null;
+  capability?: string | null;
+  origin?: string | null;
+  at?: string | null;
+  revoked?: boolean;
+  locked?: boolean;
+}
+
+const THINGS: ReadonlySet<string> = new Set(['seat', 'member', 'entry', 'chat', 'learn']);
+
+/** Aus der Antwort des Dienstes — was diese Fassung nicht kennt, fällt weg. */
+export function whereItemsOf(ref: PersonRef, wire: unknown): WhereItem[] {
+  const items = (wire as { items?: unknown } | null)?.items;
+  if (!Array.isArray(items)) return [];
+  const out: WhereItem[] = [];
+  for (const raw of items as WireItem[]) {
+    if (raw === null || typeof raw !== 'object' || !THINGS.has(raw.thing)) continue;
+    out.push({
+      thing: raw.thing as WhereThing,
+      id: raw.id ?? null,
+      areaId: raw.areaId ?? null,
+      moduleId: raw.moduleId ?? null,
+      kind: raw.kind ?? null,
+      capability: raw.capability ?? null,
+      origin: raw.origin ?? null,
+      at: raw.at ?? null,
+      revoked: raw.revoked === true,
+      locked: raw.locked === true,
+      ref
+    });
+  }
+  return out;
+}
+
+export function wherePath(ref: PersonRef): string {
+  return ref.kind === 'seat' ? `/workspace/where/seat/${ref.id}` : `/workspace/where/role/${ref.id}`;
+}
+
+/** Ein Eintrag. Geht es nicht (Netz, ein älterer Dienst ohne diese Frage): nichts — die Abschnitte zeigen dann nur, was sie selbst wissen. */
+export async function whereOf(ref: PersonRef): Promise<WhereItem[]> {
+  try {
+    return whereItemsOf(ref, await call<unknown>(wherePath(ref)));
+  } catch {
+    return [];
+  }
+}
+
+/** Alle Einträge, je einer ein Aufruf (R7). */
+export async function whereOfAll(refs: readonly PersonRef[], signal?: AbortSignal): Promise<WhereItem[]> {
+  const lists = await Promise.all(refs.map((ref) => (signal?.aborted ? Promise.resolve([]) : whereOf(ref))));
+  return lists.flat();
+}
+
+/** Die Stellen einer Art, die offen sind; und ob daneben etwas verschlossen ist. */
+export function whereOfThing(items: readonly WhereItem[], thing: WhereThing): { open: WhereItem[]; locked: boolean } {
+  const of = items.filter((i) => i.thing === thing);
+  return { open: of.filter((i) => !i.locked), locked: of.some((i) => i.locked) };
+}

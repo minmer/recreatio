@@ -69,7 +69,7 @@ public static partial class Form
          */
         var readable = fields.Where(f => mine.Contains(f.AreaId)).Select(f => f.Id).ToHashSet();
 
-        var rows = new List<(Guid Id, Guid? Seat, DateTimeOffset At, DateTimeOffset? Gone, bool Hidden, DateTimeOffset? Confirmed, Guid? Base, string Round, bool ByOffice)>();
+        var rows = new List<(Guid Id, Guid? Seat, DateTimeOffset At, DateTimeOffset? Gone, bool Hidden, DateTimeOffset? Confirmed, Guid? Base, string Round, bool ByOffice, Guid? Role)>();
 
         /*
          * Versteckte kommen nur mit, wenn danach gefragt wird — sonst waere
@@ -114,7 +114,7 @@ public static partial class Form
         var theseIds = $"SELECT id FROM app.registration WHERE {which}";
 
         await using (var cmd = new SqlCommand($"""
-            SELECT id, access_id, submitted_at, withdrawn_at, is_hidden, confirmed_at, base_id, round_key, by_office
+            SELECT id, access_id, submitted_at, withdrawn_at, is_hidden, confirmed_at, base_id, round_key, by_office, role_id
             FROM app.registration
             WHERE {which}
             ORDER BY submitted_at DESC;
@@ -134,7 +134,8 @@ public static partial class Form
                     reader.IsDBNull(5) ? null : reader.GetDateTimeOffset(5),
                     reader.IsDBNull(6) ? null : reader.GetGuid(6),
                     reader.GetString(7),
-                    reader.GetBoolean(8)));
+                    reader.GetBoolean(8),
+                    reader.IsDBNull(9) ? null : reader.GetGuid(9)));
             }
         }
 
@@ -251,6 +252,9 @@ public static partial class Form
                 marks = stepMarks.TryGetValue(r.Id, out var done) ? done : [],
                 tasks = taskState.TryGetValue(r.Id, out var said) ? said : [],
                 seatId = r.Seat is null ? null : Ids.ToText(r.Seat.Value),
+
+                /* PEOPLE-AND-GROUPS.md §9 — die Rolle, die (mit einem Konto) eingesandt hat: ein Klick auf den Namen öffnet sie. */
+                roleId = r.Role is null ? null : Ids.ToText(r.Role.Value),
                 submittedAt = r.At,
                 withdrawnAt = r.Gone,
                 hidden = r.Hidden,

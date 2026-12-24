@@ -121,7 +121,10 @@
     "missingBase": "Choose the course’s knowledge base — the person with the link must be able to read its area (a form role or sharing).",
     "showsStrip": "Heading and button — learning opens on click.",
     "showsTall": "How many are waiting, how many they already know, and revisions to choose from.",
-    "showsBlock": "How many are waiting now and revisions to choose from."
+    "showsBlock": "How many are waiting now and revisions to choose from.",
+    "officeNone": "No Cogita progress yet.",
+    "officeClosed": "This person’s learning is not open to you.",
+    "officeLastActive": "Last active: {date}"
   },
   "rewards": {
     "label": "Points and streak",

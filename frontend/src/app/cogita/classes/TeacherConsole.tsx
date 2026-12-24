@@ -44,6 +44,8 @@ import { blockerLines } from '../../areas/areaDeletionText';
 import { FollowBar } from '../follow/FollowBar';
 import { startFollow, stopFollow, useFollowLive } from '../follow/followHost';
 import { baseWorldViewOf, classOnly, setClassView } from './subWorld';
+import { PersonName } from '../../people/PersonName';
+import { refOfHolder } from '../../people/refs';
 import './classes.css';
 
 const OfficeProgress = lazy(() => import('../Progress').then((m) => ({ default: m.OfficeProgress })));
@@ -435,7 +437,7 @@ function ClassStudents({ klass, onChanged }: { klass: ClassOf; onChanged: () => 
               <div className="cl-person-head">
                 <span className="cl-person-ic" aria-hidden="true"><Icon name={s.kind === 'seat' ? 'link' : 'user'} /></span>
                 <span className="cl-person-text">
-                  <strong>{s.name}</strong>
+                  <strong><PersonName refs={refOfHolder(s.key)} hint={{ name: s.name, areaId: klass.areaId }}>{s.name}</PersonName></strong>
                   <span>{s.kind === 'seat' ? t('cogitaClass.roster.kindSeat') : t('cogitaClass.roster.kindAccount')} · {t('cogitaClass.roster.joined', { date: fmtDate(new Date(s.joined), { dateStyle: 'medium' }, t.lang) })}</span>
                 </span>
               </div>

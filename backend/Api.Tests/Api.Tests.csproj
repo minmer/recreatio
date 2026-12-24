@@ -15,4 +15,6 @@
   <ItemGroup><None Include="../../frontend/scripts/fixtures/words-vectors.json" Link="words-vectors.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
   <!-- 2026-12-23 — Phase 0: the bytes of a signed role act; the same file as app-role-act-check.mjs. -->
   <ItemGroup><None Include="../../frontend/scripts/fixtures/role-act-vectors.json" Link="role-act-vectors.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+  <!-- 2026-12-24 — Phase 1: the bytes of a signed change and of a message record v1/v2; the same file as app-change-check.mjs. -->
+  <ItemGroup><None Include="../../frontend/scripts/fixtures/change-vectors.json" Link="change-vectors.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
 </Project>

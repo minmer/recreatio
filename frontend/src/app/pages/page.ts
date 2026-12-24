@@ -12,6 +12,7 @@ import type { Layout } from './layout';
 import { encodePath } from './pageImages';
 import { readConfig } from '../modules/module';
 import { call, WorkspaceError } from '../core/session';
+import { changeCall, changeThing } from '../roles/change';
 import { t } from '../core/i18n';
 import type { Aad } from '../core/crypto';
 import type { PageKey, PageSealInfo } from './pageSeal';
@@ -243,7 +244,8 @@ export const savePage = (
   path: string, body: { readonly title: string; readonly lead: string | null }
 ): Promise<PageContent> =>
   sealedWrite(path, async (key) => {
-    const saved = await call<PageContent>(`/workspace/page/${encodePath(path)}`, {
+    /* §15 — jede Änderung an der Seite geht unterschrieben hinaus (roles/change.ts). */
+    const saved = await changeCall<PageContent>(changeThing.page(path), 'page-text', `/workspace/page/${encodePath(path)}`, {
       method: 'PUT',
       body: JSON.stringify({
         title: await piece(key, (s, k) => s.sealAad.title(k.id, k.v), body.title.trim()),
@@ -259,7 +261,7 @@ export const savePageLook = (
   path: string, look: { readonly mode: PageMode; readonly theme: string | null }
 ): Promise<{ mode: string; theme: string | null }> =>
   sealedWrite(path, async (key) => {
-    const saved = await call<{ mode: string; theme: string | null }>(`/workspace/page-look/${encodePath(path)}`, {
+    const saved = await changeCall<{ mode: string; theme: string | null }>(changeThing.page(path), 'page-look', `/workspace/page-look/${encodePath(path)}`, {
       method: 'PUT',
       body: JSON.stringify({ mode: look.mode, theme: await piece(key, (s, k) => s.sealAad.look(k.id, k.v), look.theme) })
     });
@@ -269,7 +271,7 @@ export const savePageLook = (
 /** Die Karte der Seite speichern (0048) — als Ganzes; `null` nimmt sie weg. */
 export const savePageLogic = (path: string, logic: string | null): Promise<{ saved: boolean }> =>
   sealedWrite(path, async (key) =>
-    call<{ saved: boolean }>(`/workspace/page-logic/${encodePath(path)}`, {
+    changeCall<{ saved: boolean }>(changeThing.page(path), 'page-logic', `/workspace/page-logic/${encodePath(path)}`, {
       method: 'PUT',
       body: JSON.stringify({ logic: await piece(key, (s, k) => s.sealAad.logic(k.id, k.v), logic) })
     }));
@@ -277,7 +279,7 @@ export const savePageLogic = (path: string, logic: string | null): Promise<{ sav
 /** 0082 — „Wybór na stronie" speichern; `null` nimmt ihn weg. */
 export const savePageSubject = (path: string, subject: string | null): Promise<{ subject: string | null }> =>
   sealedWrite(path, async (key) => {
-    await call(`/workspace/page-subject/${encodePath(path)}`, {
+    await changeCall(changeThing.page(path), 'page-subject', `/workspace/page-subject/${encodePath(path)}`, {
       method: 'PUT',
       body: JSON.stringify({ subject: await piece(key, (s, k) => s.sealAad.subject(k.id, k.v), subject) })
     });
@@ -335,7 +337,7 @@ export function toDraft(part: PagePart): DraftPart {
  * ersetzt.
  */
 export const saveParts = (path: string, parts: readonly DraftPart[]): Promise<{ parts: number }> =>
-  sealedWrite(path, async (key) => call<{ parts: number }>('/workspace/parts', {
+  sealedWrite(path, async (key) => changeCall<{ parts: number }>(changeThing.page(path), 'page-parts', '/workspace/parts', {
     method: 'PUT',
     body: JSON.stringify({
       path,

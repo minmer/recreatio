@@ -12,7 +12,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { useT } from '../../core/i18n';
+import { fmtDate, useT } from '../../core/i18n';
 
 import { isTall, type PartContext } from '../part';
 import type { SeatView } from '../../seats/seatContext';
@@ -44,7 +44,10 @@ import type { EntityConfig, FlowConfig, LiveConfig, LiveStatsConfig, MapConfig, 
 import { Loading } from '../../ui/Loading';
 import { later } from '../../ui/later';
 import { FogMap } from '../../cogita/FogMap';
-import { positionFor, renamer } from '../../cogita/learn';
+import { areaProgress, marksOf, positionFor, renamer, type Progress } from '../../cogita/learn';
+import { spacingFor } from '../../cogita/spacing';
+import { formAreasOf, type DeskRow } from '../../forms/entryDesk';
+import type { EntrySubject } from '../../forms/entrySubject';
 import { reviewScopeFor } from '../../cogita/worldmap/wmReview';
 import { reviewable } from '../../cogita/worldmap/wmState';
 import { DEFAULT_REWARDS, rewardsFor, type RewardRules } from '../../cogita/rewards';
@@ -632,12 +635,74 @@ function SeatLearn({ seat, config, tall }: { seat: SeatView; config: SeatLearnCo
   );
 }
 
+/**
+ * 0104 — DIE KANZLEI AUF DER SEITE EINES MENSCHEN: was dieser Platz in dieser Baza kann. Gelesen wie in den Postępy der
+ * Lehrerin (`areaProgress`): die Stapel der Bereiche, in die ein Platz schickt (`targetFor`: der genannte Bereich, sein
+ * Kleinbereich, die Bereiche des Formulars), geöffnet mit dem Schlüssel der Annahme oder des Bereichs. Es zählt der erste
+ * Bereich, in dem er etwas hat.
+ */
+function SeatLearnOffice({ config, row, subject }: { config: SeatLearnConfig; row: DeskRow; subject: EntrySubject }) {
+  const t = useT();
+  const { lib } = usePageBase(config.library);
+  const rename = useRename(lib);
+  const scope = useScope(lib, config.revision, rename);
+  const all = useAsync(lib == null || config.revision !== '' ? null : () => lib.cards('learn').then((r) => r.cards), [lib, lib?.revision, config.revision]);
+  const [found, setFound] = useState<{ readonly progress: Progress; readonly lastAt: string } | 'none' | 'closed' | undefined>(undefined);
+  const seatId = row.s.seatId;
+  const ring = subject.ring ?? null;
+  const desk = subject.desk;
+  useEffect(() => {
+    if (lib == null || ring === null || desk === null) return undefined;
+    if (seatId === null) { setFound('none'); return undefined; }
+    let alive = true;
+    setFound(undefined);
+    void (async () => {
+      const holder = `s:${seatId}`.toLowerCase();
+      const [{ loadIntake, openIntakeKey }, { areaKeys }, minis] = await Promise.all([
+        import('../../forms/intake'),
+        import('../../chat/chat'),
+        import('../../forms/virtualAreas').then((m) => m.loadRegistrationAreas(row.s.registrationId))
+          .then((r) => r.areas.flatMap((a) => (a.areaId !== null && a.myLevel !== null ? [a.areaId] : [])), () => [] as string[])
+      ]);
+      const areas = [...new Set([answersArea(config.answers, lib.settings().storageAreaId), ...minis, ...formAreasOf(desk)]
+        .flatMap((a) => (a === null ? [] : [a.toLowerCase()])))];
+      let read = false;
+      for (const area of areas) {
+        const intake = await loadIntake(area).then((one) => openIntakeKey(one, ring), () => null).catch(() => null);
+        const rows = await areaProgress(area, lib.libraryId, intake, (where, epoch) => areaKeys(ring, where).then((m) => m.get(epoch))).catch(() => null);
+        if (rows === null) continue;
+        read = true;
+        const one = rows.find((r) => r.holder.toLowerCase() === holder);
+        if (one !== undefined) { if (alive) setFound({ progress: one.progress, lastAt: one.lastAt }); return; }
+      }
+      if (alive) setFound(read ? 'none' : 'closed');
+    })().catch(() => { if (alive) setFound('closed'); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- neu nur mit einer anderen Baza, einem anderen Menschen, einer neuen Kanzlei
+  }, [lib?.libraryId, seatId, row.s.registrationId, ring, desk, config.answers]);
+
+  if (lib === null || found === 'closed') return <p className="wk-card-muted" data-office-learn="closed">{t('moduleDataCogita.seat.officeClosed')}</p>;
+  if (found === 'none') return <p className="wk-card-muted" data-office-learn="none">{t('moduleDataCogita.seat.officeNone')}</p>;
+  const cards = config.revision !== '' ? scope.cards : all;
+  if (lib === undefined || found === undefined || cards == null) return <Loading lines={2} />;
+  const progress = found.progress;
+  const levels = levelsOf(readPlan(cards, {}), (key) => marksOf(progress, key, undefined, rename), Date.now(), spacingFor(lib, { progress }));
+  return (
+    <div data-office-learn="">
+      {cards.length > 0 && <Bar value={levels.known / Math.max(1, cards.length)} label={t('moduleDataCogita.v.howMuchKnown')} />}
+      <p className="wk-card-muted">{(['known', 'learning', 'unseen'] as const).map((l) => `${t(`cogitaLearnLogic.level.${l}`)}: ${levels[l]}`).join(' · ')}</p>
+      <p className="wk-card-muted">{t('moduleDataCogita.seat.officeLastActive', { date: fmtDate(new Date(found.lastAt), { day: '2-digit', month: '2-digit', year: 'numeric' }, t.lang) })}</p>
+    </div>
+  );
+}
+
 /** Hinter einem persönlichen Link: der Platz (oder die Wahl oben auf der Seite), dann sein Lernen. */
 export function SeatLearnView({ config, ctx }: { config: SeatLearnConfig; ctx: PartContext }) {
   const t = useT();
   return (
     <>
-      <OnSeat title={config.title} fallback={t('moduleDataCogita.seat.exTitle')} empty={t('moduleDataCogita.v.seatEmpty')}>
+      <OnSeat title={config.title} fallback={t('moduleDataCogita.seat.exTitle')} empty={t('moduleDataCogita.v.seatEmpty')}
+        office={(row, subject) => <SeatLearnOffice key={row.s.registrationId} config={config} row={row} subject={subject} />}>
         {(seat) => <SeatLearn seat={seat} config={config} tall={isTall(ctx)} />}
       </OnSeat>
       {/* 2026-11-01 — wer den Bereich der Antworten führt, kommt von hier zu ihnen. */}

@@ -15,6 +15,7 @@ import { callFrom, type From } from '../core/copies';
 import { groupNameAad, moduleNameAad, nameText, openName, sealUnderArea } from '../core/names';
 import type { Repeat } from '../forms/rounds';
 import { call, WorkspaceError } from '../core/session';
+import { changeCall, changeThing } from '../roles/change';
 import { t, texts } from '../core/i18n';
 
 /**
@@ -278,7 +279,8 @@ export async function createModule(
     named = { ...await sealUnderArea(areaId, moduleNameAad(moduleId), clean) };
   }
 
-  return call('/workspace/module', {
+  /* §15 — unterschrieben (roles/change.ts). */
+  return changeCall(changeThing.module(moduleId), 'module-create', '/workspace/module', {
     method: 'POST',
     body: JSON.stringify({
       moduleId, kind, ...named, areaId, forKind, config: config ?? '{}',
@@ -286,7 +288,7 @@ export async function createModule(
       audience: extension?.audience ?? null,
       repeat: extension?.repeat ?? null
     })
-  });
+  }, { area: areaId });
 }
 
 /**
@@ -355,7 +357,7 @@ export async function updateModule(
     }
   }
 
-  return call(`/workspace/module/${encodeURIComponent(moduleId)}`, {
+  return changeCall(changeThing.module(moduleId), 'module-save', `/workspace/module/${encodeURIComponent(moduleId)}`, {
     method: 'POST',
     body: JSON.stringify({ ...rest, ...named })
   });
@@ -363,4 +365,5 @@ export async function updateModule(
 
 /** `fromPages` (0099) — nur für ein Unterformular: auch von den Seiten nehmen, auf denen es steht. */
 export const removeModule = (moduleId: string, options: { readonly fromPages?: boolean } = {}): Promise<{ removed: boolean }> =>
-  call(`/workspace/module/${encodeURIComponent(moduleId)}${options.fromPages === true ? '?fromPages=true' : ''}`, { method: 'DELETE' });
+  changeCall(changeThing.module(moduleId), 'module-remove',
+    `/workspace/module/${encodeURIComponent(moduleId)}${options.fromPages === true ? '?fromPages=true' : ''}`, { method: 'DELETE' });

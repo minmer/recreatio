@@ -7,6 +7,8 @@
  *   ?lang=pl|de|en   the language
  *   ?sheet=text|circuit
  *   ?task=<id>       the direct link `arkusze/<id>/zadania/<task>`: the panel opens with that task unfolded
+ * `__reopen()` closes the worksheet and opens it again on the same base (the memory base gives new ids on every load, so a reload would
+ * be another worksheet): the bench is read back from this device's store as on any later visit.
  * The course comes from the check as `window.__course`; the learner's things stay in this page's localStorage (no account).
  */
 import { useState } from 'react';
@@ -38,12 +40,14 @@ function Page({ lib }: { readonly lib: CogitaLibrary }) {
   const doc = lib.docs('worksheet').find((d) => (d.data as { _ref?: string })._ref === `bt/ws/${which}`)!;
   const [sheet] = useState(() => readWorksheet(doc.id, doc.data));
   const [at, setAt] = useState<At>({ tab: 'zadania', task: asked });
+  const [gen, setGen] = useState(0);
   w.__at = at;
+  w.__reopen = () => setGen((n) => n + 1);
   const ctx = { lib, name: 'Fixture', writes: false, keyOf: async () => undefined, keyIn: async () => undefined, me: null, who: null, href: () => '#' };
   return (
     <InFullFrame.Provider value>
       <CogitaContext.Provider value={ctx as never}>
-        <div className="sheet-host">
+        <div className="sheet-host" key={gen}>
           <WorkspaceShell worksheet={sheet} mode="learn" learner={null} at={at as never} onAt={(next) => setAt(next as At)} />
         </div>
         <UiHosts />

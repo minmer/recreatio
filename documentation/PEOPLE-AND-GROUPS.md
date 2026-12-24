@@ -47,7 +47,7 @@ Details are in §8.1.
 - Only the one who leads takes rights away (§14).
 - Every change is recorded and signed: role, person, time (§15).
 - Memberships get an end.
-- The yearly rollover renames cohorts instead of moving people, so no link changes.
+- Any group can be renamed and rolled over each year instead of moving people, so no link changes.
 
 It needs small additive migrations and no new cryptography. Key rotation is decided out.
 
@@ -715,7 +715,8 @@ year" is a wizard: a preview table (old name → new name, archived, new), then 
 | **BB7 Membership time** | holds edges: write and sign `role_edge.expires_at` (the Kernel record already signs `expiresAt`, `Kernel/SignedRecords.cs:91`), honour it in `access_role_area`. Group end: archiving revokes non-leader certificates (no keys needed), and renewal skips archived groups and never revives expired certificates | code + the view |
 | **BB8 Per-seat roles** | `POST /workspace/seat/{id}/roles` add/remove (`access_role` with `module_id` NULL = "by hand", as 0091 already says) + key handover | code only |
 | **BB9 Link that stays** | community and person moves re-point the holds of the person's link role (measured 45 ms, 2 requests) instead of issuing a new link | frontend only |
-| **BB10 Cohort rollover** | a pure plan (rename, archive, create, exceptions) shown as a preview, applied with existing endpoints, recorded in the root's sealed setup history | frontend only |
+| **BB10 Rename and roll over any group** | a pure plan (rename by the leader's pattern, archive, create, exceptions) shown as a preview, applied with existing endpoints; each rename is a signed change of the group (§15, `app.change`, thing `area:<id>`) and shows in the group window's history | frontend + one act |
+| **BB11 Groups fed from a form field** | any form, any selection or text field, a year if wanted (§13.4): a browser-side table entry → group, "unclear" where the value maps to nothing, the leader chooses, "apply" gives the group's role (BB8) | frontend only |
 
 **Restrictions on the where-calls** (they make it reveal nothing new):
 - **R1:** accounts or link callers only, never seat tokens.
@@ -791,7 +792,7 @@ How the pieces fit:
 The dialog says what stays with whom (§13.2). The seat itself and its link are never revoked by it, or the person would
 lose what is theirs.
 
-**6. Rollover by cohorts (BB10).** Nobody moves, so no link changes. Exceptions such as a repeated year or a class
+**6. Rename and roll over any group (BB10), fed from any form field (BB11).** Nobody moves, so no link changes. Exceptions such as a repeated year or a class
 change use BB8, BB9 and certificates.
 
 **7. Communities** become the Structure editor inside Groups:
@@ -850,7 +851,7 @@ of groups. Both are the same thing technically (BB6), which is the point.
 | Item | Keep / change |
 |---|---|
 | Layer 1: windows, sections, marker, one service call | **Keep**, with three changes: one GET per id under R1–R7 instead of a batch call; "something is here" only inside things already visible; the marker is a private note of its maker and needs no table (§13.1) |
-| Layer 2: picker, sealed once with one envelope per group | **Keep, cheaper than expected.** A group made of groups *is* "one envelope per group": a key grant per member role. No new crypto. Bulk moves = re-pointing holds (the link stays) + per-seat roles. Rollover = renaming cohorts, not moving 80 people |
+| Layer 2: picker, sealed once with one envelope per group | **Keep, cheaper than expected.** A group made of groups *is* "one envelope per group": a key grant per member role. No new crypto. Bulk moves = re-pointing holds (the link stays) + per-seat roles. Rollover = renaming groups, not moving 80 people |
 | Layer 3: link that stays, rotation, faster keys | **Split.** The link that stays moves to Layer 2 (BB9 works today). Rotation and EC keys stay in Layer 3 (Design C) |
 | Teach as the class's group view | **Keep**, plus fixing co-teachers (B5) and first-class routing (B3) |
 | Religion groups | real group, made of students (§10.6) |
@@ -910,13 +911,13 @@ of groups. Both are the same thing technically (BB6), which is the point.
   content. That needs C's `learn_batch_area`. In your case you teach all 14 classes, so it does not arise.
 
 **4. Rollover.**
-- A cohort is a group that keeps its people. Each year:
+- Any group keeps its people and can be renamed. Each year:
   - `groups/rollover.ts` (pure) proposes renames ("7a" → "8a") by the leader's own pattern;
   - it archives the leaving group when the leader says so;
-  - it creates incoming cohorts with their intake form or QR.
+  - it creates incoming groups with their intake form or QR, or feeds them from a field of any form (BB11).
 - `groups/RolloverWizard.tsx` shows the preview. It applies with existing endpoints: rename `POST /workspace/area/{id}/name`,
   archive `Profiles.cs`, create.
-- The plan is stored as history in the root's sealed setup history (`Areas/Area.Setup.cs`).
+- Each rename goes into the group's history as a signed change (§15, thing `area:<id>`); the plan as a whole also stays in the root's sealed setup history (`Areas/Area.Setup.cs`).
 - Links are untouched because nobody moves. Exceptions use BB8/BB9.
 - Needs B14 fixed (no class name inside sealed names).
 - A form that serves several groups feeds them from one of its fields, with a year if wanted (§13.4). Nothing in the
@@ -991,7 +992,7 @@ of groups. Both are the same thing technically (BB6), which is the point.
 | **0 — Fix now**, one build | S1, S2, S3, S4, S6; every other path on which a non-admin can take access away (§14.3); B1, B2, B3, B5, B6, B7, B8, B14, B16; limits for session links (§14.6); signed acts on roles kept from day one | **0148** (additive) | §12.2: Api.Tests and LocalDB drives pass, every comparison is equal, the owner has confirmed each production step |
 | **1 — See and sign** | person window, group window with the persons behind roles, private notes about people, the signed record "role · person · time" for pages, blocks, menus and chat, Settings → Access and keys | 0149 only if the record needs more than 0148 gives | §12.3: scenarios 1, 2, 7, 9, 10 |
 | **2 — Acting** | picker, groups made of groups (BB6), channel + "reply in my group", per-seat roles (BB8), Remove from group (§13.2), membership end (BB7), link that stays (BB9) | view `access_role_area`; `access.left_at` | scenarios 3, 5, 6, 8 |
-| **3 — Classes and time** | one class shape, cohort rename wizard (BB10), groups fed from a form field (§13.4), Teach as the class group window, one word "Zadanie" + "Dyżur" | none | scenario 4, before September 2027 |
+| **3 — Classes and time** | one class shape, rename and rollover of any group (BB10), groups fed from any form field (BB11, §13.4), Teach as the class group window, one word "Zadanie" + "Dyżur" | none | scenario 4, before September 2027 |
 | 4 — Only if needed | `learn_batch_area`, EC personal links | several | per decision |
 
 Decided out: key cut on leaving (decision 4) and page drafts with approval (decision 5).
@@ -1168,7 +1169,7 @@ Nothing runs by itself.
    with the acts on roles. "role · person · time" next to each change, for those who may edit. Chat messages get
    version 2 of their signed record, with the person inside.
 5. **Settings → Access and keys** behind the group window's gear.
-6. **Written down now, built in Phase 2 and 3:** the "Remove from group" dialog (§13.2), cohorts (§13.4).
+6. **Written down now, built in Phase 2 and 3:** the "Remove from group" dialog (§13.2), groups fed from any form field and rename/rollover of any group (§13.4, BB10, BB11).
 7. **Built in from the decisions of 2026-12-23:** a session link (§14.6) shows up in the group window only as
    "N people by link, until 18:40", never as members; the rule of two copies (§12.2) holds for any data Phase 1 moves.
    Phase 1 moves none: the record and the notes are new.
@@ -1176,12 +1177,16 @@ Nothing runs by itself.
 Order inside the phase: 1 → 4 → 3 → 2 → 5. The record comes early because it cannot be filled in afterwards: every
 change made before it exists stays without a person. For acts on roles it already runs from Phase 0.
 
+**DOC/CODE (owner, 2026-12-24):** the order is now 4 → 1 → 3 → 2 → 5, the record first. All five are built (§17):
+the record §17.1, the person window §17.2, the group window §17.3, the notes §17.4, Settings → Access and keys §17.5.
+Item 6 stays for Phase 2 and 3; the group window and the history are made so that it fits (§13.4).
+
 ### 12.4 Migrations and rollback
 
 | Migration | Change | Rollback |
 |---|---|---|
 | 0148 (Phase 0) | only additions. Tables: `app.intake_holder` (area, role, envelope, made at, made by), `app.move_check` (kind, reference, compared at, by, equal), `app.change` (§15.2, a trigger refuses update and delete). Columns, all NULL or with a default: `app.area.parent_since`, `app.area_setup_history.kept`, `app.cogita_session.join_until` and `join_round`. The rule `ck_access_office_way_in` (`Sql/0037:112-115`) stays | the previous version runs on the new schema; nothing old is changed (§12.2) |
-| 0149 (Phase 1), only if needed | more columns for `app.change`, if pages or blocks need them. Version 2 of the message record is Kernel code, not SQL | the previous version ignores them; version-1 records stay valid |
+| ~~0149 (Phase 1), only if needed~~ **DOC/CODE:** 0149 went to the direct chat (Phase 0); Phase 1 is **0150** | `0150_signed_changes.sql`: `app.change.person_role_id`, `app.chat_message.record_v`, `app.chat_message_version.record_v`, all NULL. Version 2 of the message record is Kernel code; the column only says which version was signed | the previous version ignores them; version-1 records stay valid; the code writes them only when all three exist (`Schema.ChangesAsync`) |
 | Phase 2 | the view `access_role_area` with edge expiry and revoked seats; `access.left_at` NULL | the previous text of the view is kept verbatim in `diagnostics/` |
 
 No table for "same person" is needed any more (decision 1).
@@ -1228,7 +1233,7 @@ Applied migrations are never edited. Every new one is idempotent and recorded wi
 | # | Question | Decision |
 |---|---|---|
 | 1 | Same person across controllers | A **private note** of the person who makes it, in their own sealed space. Not shared, not global, invisible to the two persons |
-| 2 | Rollover | A cohort keeps its people and is renamed each year ("7a" → "8a"). Nobody is moved |
+| 2 | Rollover | Any group keeps its people and can be renamed each year ("7a" → "8a"). Nobody is moved; the rename goes into its history |
 | 3 | Who leads sees who belongs | Yes, narrowly: only the roles the viewer leads, nothing about other roles |
 | 4 | Leaving | "Nothing new reaches them" is enough. What was given stays with the others; what was kept only for oneself goes with the person. No key cut |
 | 5 | Shared editing | Every editor publishes on save. Every change records **and signs** the role that allowed it and the person who did it |
@@ -1326,6 +1331,12 @@ piece below is generic and works the same for every form and every group.
 - Needs per-seat roles (BB8), therefore Phase 3 after Phase 2.
 - Example only, from the owner's situation: one form for two grades, the same form every year, with a selection field
   for the class. That fits the rule without anything special.
+- **Every rename and rollover goes into the group's history** (owner, 2026-12-24): a signed change (§15) of thing
+  `area:<id>`, act `area-rename`, in `app.change` like the changes of pages. The group window shows it (§17).
+- **How Phase 1 is made to fit:** a group fed from a field is an ordinary area with roles, so the person and group
+  windows need nothing special for it; the person window's "how they came in" names the form entry and the group it
+  fed; the group window's history reads `app.change` of the area and of its roles; the mapping (field, year, offset,
+  rename pattern) is the leader's and lies sealed in the group's own setup, never in the code.
 
 ---
 
@@ -1474,13 +1485,15 @@ signature.** Only the last row is an append-only chain, and it names no person e
 the saved content, hash of the previous record, time, signature.
 
 - **The person signs, the record names the role.** Members of a role do not hold its sign key (§14.2), so only the
-  person can sign. A personal link signs with the seat's own key (`seat_identity`). Someone with only an anonymous
+  person can sign. **DOC/CODE (§17.1):** the account root signs, as for the acts on roles; the person is a field of
+  the signed bytes and is checked to be the account's own. A personal link signs with the seat's own key (`seat_identity`). Someone with only an anonymous
   link must first say who they are, as in chat.
 - **The service checks before it saves:** the signature belongs to that person; the person has that role; the role
-  allows this; the content hash is the content being saved; number and previous hash fit. Then content and record are
+  allows this; the content hash is the content being saved; number and previous hash fit (**DOC/CODE:** the service
+  sets number and previous hash, they are not in the signed bytes, as in Phase 0). Then content and record are
   written in one transaction. No valid record, no change.
 - **Append-only:** no endpoint changes or deletes a record, and a database trigger refuses it. Only deleting the whole
-  area removes its records.
+  area removes its records (**DOC/CODE:** it does not; records hold no names or content and stay, §16.1).
 - **Chat messages** get version 2 of their signed record, with the person inside. Old messages stay valid and are shown
   as today.
 - **Rights are changes too.** Acts on roles and memberships (§14) are written into the same record, so "who took this
@@ -1631,3 +1644,265 @@ something people did meanwhile or something that fell away.
 Way back before step 6: publish the previous service and site; the old envelopes and versions are all still there. A
 community root saved in the new form goes back with `p0-restore-kept-root.sql` (one area, dry run first). After
 step 6 the previous version cannot open emptied seats for leaders.
+
+---
+
+## 17. Phase 1 as built (2026-12-24)
+
+Order by the owner: the record first (§12.3), then the person window, the group window, the notes, Settings → Access
+and keys.
+
+### 17.1 The signed record of pages, modules, menus and chat messages
+
+- **Record** `backend/Kernel/ChangeRecord.cs`, canonical JSON:
+  `{act, at, body, byRoleId, kind: "change", personId, roleId, thing, v: 1}`. `body` is the SHA-256 of the exact
+  request bytes, so the record fits a sealed page too. One RSA-PSS signature, by the account root.
+- **Wire:** header `X-Change`, base64url of `{act, thing, roleId, personId, body, at, byRoleId, signature}`, on every
+  save. Browser: `frontend/src/app/roles/change.ts`, `changeCall`. It asks `GET /workspace/change/role?thing=&area=`
+  (kept 5 minutes) which role allows the change and which own person holds it, signs, sends, and on 409
+  `change-role` signs once more with the role the service names.
+
+| Thing | Acts | Role recorded | Service |
+|---|---|---|---|
+| `page:<path>` | page-text, page-parts, page-logic, page-look, page-subject, page-seal | the role that leads the address | `Pages/Page.Write.cs`, `Page.Parts.cs`, `Page.Seal.cs` |
+| `menu:<path>` | menu-save | the same | `Pages/Menu.cs` |
+| `module:<id>` | module-create, module-save, module-remove | with an area: the nearest own role with live write there; without: the role that leads a page it stands on; created without an area: the account root | `Pages/Module.Create.cs`, `Module.Update.cs` |
+
+- **Checked** in `backend/Api/Pages/Changes.cs`: ten minutes either way; `byRoleId` is the caller's account root;
+  the person is one of the account's own; act, thing, role and body are those of the save; the signature fits the
+  root's public key; the same record twice is refused. Written in the transaction of the save, chained per thing
+  (`Roles.ChainOf`).
+- **Switch** `Changes:Required` in `appsettings.json` (missing = on). Off: a save without the header goes through
+  as before, without a record; a header that is sent is still checked.
+- **History:** `GET /workspace/changes?thing=`, only for who may make the change: newest first, act, role, person,
+  time; `before` when the thing is older than the first record of its kind. Shown by `roles/ChangeLine.tsx` in the
+  page editor (under "Kto odpowiada za tę stronę"), the menu editor and the module settings: the last change
+  folded open to the earlier ones, and "before the record began". Names come from what the viewer opens
+  (`people/names.ts`: the own ring, then the member names of the page's areas); otherwise "a person whose name you
+  cannot see". Visitors of a public page get nothing: the endpoint needs an editor.
+- **Chat messages, version 2** (`Kernel/MessageRecord.cs`):
+  `{authorPersonId, authorRoleId, bodyHash, createdAt, id, messageId, v: 2, version}`. The browser signs version 2
+  whenever a person speaks (`chat/chat.ts`, send and edit) and says `recordV: 2`; the service accepts 1 and 2
+  (`Chat/Chat.Messages.cs`, `Chat.Versions.cs`) and notes which in `record_v`. Messages from personal links sign
+  with the seat's key as before. Old messages are untouched and stay valid.
+- **Migration** `0150_signed_changes.sql`: `app.change.person_role_id`, `app.chat_message.record_v`,
+  `app.chat_message_version.record_v`, all NULL. The code runs without it (`Schema.ChangesAsync`).
+- **Tests:** `ChangeChecks` (vectors, pure checks, and on LocalDB the real endpoints: page, menu, module with and
+  without an area, chat versions 1 and 2 and an edit); `app-change-check`. Shared bytes:
+  `frontend/scripts/fixtures/change-vectors.json`.
+
+**Decided while building (DOC/CODE against §15.2):**
+- The account root signs, not the person role; the person is inside the signed bytes.
+- Number and previous hash are set by the service, not signed (as for the acts on roles).
+- A save of the page's parts that also changes a module's settings is one record, in the page's chain. Removing a
+  sub-form from its pages is one record, in the module's chain.
+- Records stay when an area or account is deleted (§16.1). A module that is gone has no readable history.
+- Personal links do not edit pages, menus or modules, so no seat signs a change in Phase 1.
+- **The phone app** bundles the site. A build from before cannot save pages, menus or modules while the switch is on
+  ("Ta wersja aplikacji nie podpisuje zmian stron…"); its chat keeps working (version 1). Either a new build, or
+  `Changes:Required = false` until it is out.
+
+**Production order.** Each step waits for the owner.
+
+| # | Step | Then try by hand |
+|---|---|---|
+| 1 | `migrate --dry-run`, then `migrate` (expect "OK 0150_signed_changes.sql") | nothing else |
+| 2 | Publish the service | a tab still on the old site: saving a page says "Ta wersja aplikacji nie podpisuje zmian stron. Odśwież…" and nothing is saved; chat still sends |
+| 3 | Publish the site | see the hand checks of Part 1 |
+
+The service goes first: a new site against the old service would sign chat messages as version 2, which the old
+service does not know. Way back: the previous service and site; the 0150 columns are ignored, the records stay.
+
+### 17.2 The person window
+
+- **Names** open it everywhere in §5: the author line of a chat message (`chat/ChatLog.tsx`, rule `person`, given by
+  `ChatRoom` and `PageChatView`), chat members (`ChatSettings`), the learner page under Postępy (`cogita/Progress.tsx`),
+  the class roster (`cogita/classes/TeacherConsole.tsx`), the form office (`forms/FormPeople.tsx`), the calendar
+  (`calendar/EventDetails.tsx`, `PeoplePicker.tsx`), area members (`areas/AreaPage.tsx`) and communities
+  (`communities/CommunityView.tsx`, a small person button next to the name field). `people/PersonName.tsx`: without an
+  id the name stays text.
+- **Refs** (`people/refs.ts`): `person` (a person role), `seat` (an `app.access`), `link` (an access link's role). The
+  window takes a list. A chat message by a person gives the person, never the group role it spoke through.
+- **The window** (`people/PersonSheet.tsx`, mounted once by `shell/WorkspaceFrame.tsx`, loaded on the first click): a
+  side sheet, full width on a phone, Esc and × close it, ◀ goes back (person → group → person). Header: the name the
+  click brought, or the one the viewer opens (`people/names.ts`); the entries with their icon.
+- **Sections** (`people/sections.ts`, listed in `people/sectionsAll.ts`): each module registers its own, the window
+  knows none. `none` hides it, `locked` is the muted line, `shown` the data (plus the muted line if something more is
+  there); a network failure is "could not be loaded right now", never an error.
+
+| # | Section | File | From |
+|---|---|---|---|
+| 10 | How they came in | `people/cameInSection.tsx` | the refs and the where answer: account (since the first membership), personal link and who made it (office / self / link), access link, form entry |
+| 20 | Groups | `people/groupsSection.tsx` | `member` and `seat` items, one line per group, the highest right, since; each name opens the group window |
+| 30 | Form entries | `forms/personSection.tsx` | `entry` items opened in the office of their form (`loadEntryDesk`), the answers folded, a link into the office at that person |
+| 40 | Tasks and steps | `steps/personSection.tsx` | the same entries, the office's steps panel |
+| 50 | Next meeting | `steps/personSection.tsx` | coming days of the entries' tasks and chosen appointments, at most three |
+| 60 | Conversations | `chat/personSection.tsx` | `chat` items that are also in the viewer's own chat list, titled as there |
+| 70 | Cogita | `cogita/personSection.tsx` | `learn` items: base, area of the answers, last answer, a link to the learner page |
+| 80 | Notes | `people/notesSection.tsx` | the viewer's own notes (§17.4): same / not the same, a note, suggestions from equal names |
+
+- **The service** (`backend/Api/Areas/Where.cs`): `GET /workspace/where/seat/{id}` and `/workspace/where/role/{id}`,
+  one id per call, answer `{items: [{thing, id, areaId, moduleId, kind, capability, origin, at, revoked, locked}]}`,
+  `thing` ∈ seat, member, entry, chat, learn. R2: rows are matched on the id itself, never through `role_edge` or
+  `access_holder`. R3: `Area.MayAsync` read, `Form.MayOfficeOfAsync` (new beside `Form.Where.cs`), `Chat.ReadsAsync`
+  (new, `Chat.Where.cs`). R4: live certificates, sent messages, not withdrawn or hidden entries, `key_for_area` set,
+  no flags/counts batches, a chat the caller put away is left out. R5: a locked marker has no id and no place, one per
+  kind, only for entries (form area read, office not) and Cogita (answers in an area the caller does not read), and
+  only when the answer already shows something. R6: an unknown id answers `{items: []}` like an id with nothing
+  visible.
+- **The office rows** now carry `roleId` (`Forms/Form.Office.cs`): the person who sent the entry with an account. An
+  older service does not send it, and the office name then opens only the seat.
+- **The `seat-learn` office view** (`pages/parts/cogitaViews.tsx`, `SeatLearnOffice`): on a person's page in the
+  office, how much that seat knows in the base, read like the teacher's Postępy (the module's answer area, the
+  person's mini areas, the form's areas; the first with batches of that seat counts). Without readable answers:
+  "nothing yet" or "not open to you".
+- **Tests:** `WhereChecks` (R1–R7 for seat and role on LocalDB, 20 checks); `app-people-check` (refs, registry order
+  and doubles, none/locked/shown/failed, the where answer, the pure part of every section, the sheet's back step, and
+  that no section names a concrete group).
+
+**Decided while building (DOC/CODE against §9 and §10.1):**
+- The muted line has no number ("Something is here — not open to you"), not "1 more entry": R5 allows no counts.
+- Header icons are three (account, personal link, access link). Class code and chat link are not kinds of their own:
+  they are seats or links, and "how they came in" says which.
+- The where-calls answer accounts only. R1 also allowed link callers; nothing in Phase 1 opens the window without an
+  account.
+- "Next meeting" comes from the tasks and chosen appointments of the person's entries, not from the calendar: the
+  people pinned to an appointment are a list inside it, so finding them would mean opening every calendar the viewer
+  reads. A where item for pinned appointments can come later.
+- No markers for places: a chat or a group the caller does not read does not appear at all.
+- The sections do not say who else can see them (the `Zone` line of §9); the window shows only what the viewer
+  opens, so the line would always say "you".
+
+**Production order.** No migration. Each step waits for the owner.
+
+| # | Step | Then try by hand |
+|---|---|---|
+| 1 | Publish the service | `GET /workspace/where/role/<own person id>` answers in the browser's network tab; old sites are unaffected |
+| 2 | Publish the site | see the hand checks of Part 2 |
+
+A new site against the old service: the window opens, the sections find nothing (the where-call fails quietly) and
+the office name opens only the seat. Way back: the previous site; the two GETs are read-only.
+
+### 17.3 The group window
+
+- **Opens** from every group name in the person window (`people/groupsSection.tsx`), from the parent trail in its own
+  header and from sub-groups; the same sheet, the same ◀. `people/personStore.ts` holds person, group and settings on
+  one back stack.
+- **Head** (`people/GroupHead.tsx`): the parent trail (each opens its group), the name, what the viewer may do here
+  ("you read / write / lead", "you let people in"), who leads it, a link to the area's own page, and the gear (§17.5).
+- **Sections** (`people/sections.ts`, `GROUP_ORDER`), registered like the person sections:
+
+| # | Section | File | From |
+|---|---|---|---|
+| 10 | People | `people/groupPeopleSection.tsx` | members (`GET /workspace/area/{id}/members`, readers), personal links (`loadSeats`), people by session link |
+| 20 | Sub-groups | `people/subgroupsSection.tsx` | direct children the viewer reads, personal areas left out |
+| 30 | Things | `people/thingsSection.tsx` + `people/things.ts` | a second registry: each module gives its things of the group |
+| 40 | History | `people/historySection.tsx` | `GET /workspace/area/{id}/history`, only for who leads |
+
+- **Things registry** (`people/things.ts`, `registerGroupThings`, `THING_ORDER`): `chat/groupThings.ts`
+  (conversations of the group, titled as in the chat list), `calendar/groupThings.ts` (next meetings in 30 days, at most
+  three; the group's calendars), `forms/groupThings.ts` (its forms → the office), `cogita/groupThings.ts` (its
+  libraries, bases and works). A module that has nothing gives nothing; the window knows none of them.
+- **Persons behind a role** (decision 3, §13.3): a member that is a role, not a person, shows as "a role". If the
+  viewer leads that role (`mayAct`), the line folds open and asks Phase 0's signed `GET /workspace/roles/{id}/holders`
+  (act `list`) — no new endpoint. Everyone else sees the role only. A holder by access link shows as "link 'label',
+  N joined", never as a list of people.
+- **Joining says it** (§13.3): the screen of an invitation (`#/dolacz/…`, `links/JoinLink.tsx`) now says, above
+  "Join": "Those who lead this group will see that you belong to it."
+- **People by session link** (§14.6): `GET /workspace/cogita/sessions` now gives `linkPeople` per open session: how many people
+  without a membership were seen in the room by its link within the last 30 seconds (`LiveRoom.ByLink`, from the
+  heartbeats the room already has). The group window says "N people by link, until 18:40" (or "open by link until
+  18:40" when an older service sends no number), never names them, and never counts them as members. Closed
+  sessions and sessions past their link end are not shown.
+- **History** (`backend/Api/Areas/Area.History.cs`): who came (first certificate) and who left (last one revoked or
+  expired, none live), plus the signed changes (§15) on the group's roles and on the group itself (`thing_kind`
+  `area`, which Phase 3's rename and rollover will write as `area-rename`). The subject of a change (for example whom a
+  role was given to) never goes out; roles that were never members of the group are not read. At most 300 changes,
+  newest first. A reader gets 403 `history-leaders` and sees the muted line; a stranger gets the same 404 as an unknown
+  id. `before` says that the group is older than the first record: the window then ends with "before the record
+  began".
+- **Tests:** `GroupChecks` (by-link counting; history for leader, reader, stranger, no account; joined/left; changes
+  on roles and on the area; nothing unrelated; the subject not leaked; order), `app-people-check` (section and thing
+  order, member lines, link lines, history items, act words, sub-groups, the gear's back step).
+
+**Decided while building (DOC/CODE against §9):**
+- "People by link" is counted from live heartbeats, per instance of the service: a second instance behind a load
+  balancer would count only its own room. Today there is one instance.
+- Joined/left come from certificates, which exist from the start; changes only since 0148/0150. A group older than the
+  record therefore shows its comings and goings, but its earlier acts say "before the record began".
+- The history does not show seats (personal links) coming and going; their dates are in the office. It can be added
+  as one more source of the same endpoint.
+- Sub-groups are the direct children only; deeper ones open from there.
+
+### 17.4 Private "same person" notes (decision 1, §13.1)
+
+- **Where they lie:** one sealed document (`area_setup`, kind `people-notes`) in the maker's own personal area ("Tylko
+  ja", `personal_role_id`), under that area's epoch key. Nobody else can be let into a personal area
+  (`Area.Members.cs`), so neither of the two persons, nor anyone who leads a group they share, can open it. The service
+  sees only that a document got a new version; it keeps 20 earlier versions like every setup. The personal area is
+  made on the first save if it does not exist yet (`ensurePrivateArea`, as the calendar does).
+- **What it holds** (`people/notesDoc.ts`, pure): pairs of entries (`person:` / `seat:` / `link:` + id, stored in a
+  fixed order) with "same" or "not the same" and the date; one note per person (at most 2000 characters). Undo removes
+  the pair: a "not the same" may then be suggested again. Nothing is merged on the service: the entries stay separate,
+  the document only says which ones this browser shows together.
+- **In the person window** (`people/notesSection.tsx`, section 80, always shown to the viewer): the entries joined by
+  "same" (also over a third one, `connectedRefs`) are opened together — the header lists them, marking those added by
+  the viewer "connected by you", and every section reads all of them. Below: the connections with Undo, the
+  suggestions with "Same" / "Not the same", the folded list of "not the same" with Undo, the note, and the line "only
+  you see these notes". Notes that lay on two entries before they were joined are shown together and saved as one.
+- **Suggestions:** entries with an equal name (case and spaces ignored, letters not: "Michał" ≠ "Michal") among the
+  members and personal links of the groups the person stands in, at most six groups, only what this browser can open
+  (`membersNow`, `namesFor`, `loadSeats`). Already joined or already decided pairs are not suggested again. The service
+  never learns the names or the pairs.
+- **Saving** (`people/notes.ts`): always on the newest version; a second tab that saved in between gives 409 and the
+  change is applied once more on its version. A document that does not open (another key, another kind) is never
+  overwritten.
+- **Tests:** `app-people-check` (order of a pair, replace, undo, no pair with itself, connected over a third entry,
+  pairs within, notes trimmed/cut/removed, two notes shown and saved as one, the JSON round trip, a document of another
+  kind is no notes, equal names, suggestions), `GroupChecks` (the owner saves, a stale version gets 409, nobody else
+  writes or reads there — also not the people of a group the owner leads).
+
+**Decided while building (DOC/CODE against §13.1):**
+- The plan has a note per pair. The note is per person instead (one text for all the entries shown together), because
+  a leader writes about a person, not about a pair of entries. The pair keeps a `note` field; nothing fills it yet.
+- "Not the same" stays until Undo; after Undo it may be suggested again.
+- `area_setup` holds one document per area; communities use it for their roots and units (kinds `community`, `root`,
+  `unit`). A personal area is never a community (the communities list skips it), so the notes take its slot. If a
+  personal area ever needs a second document, the notes move into a sub-key of one document; no data move is needed
+  today.
+- The Phase 0 count script (`Sql/diagnostics/p0-counts.sql`, sections 4, 4b and 10) treated every setup without a
+  setup above it as a community root. It now leaves personal areas out, so a notes document is not reported as "root,
+  no kept version". Read-only script, no migration.
+- Suggestions look only into groups the person is in (where answer), not into every group the viewer reads: that keeps
+  the window to a few calls, and an equal name somewhere unrelated is rarely the same person.
+
+### 17.5 Settings → Access and keys
+
+- **Behind the gear** of the group window head (`people/GroupSettings.tsx`), its own page in the same sheet, ◀ back to
+  the group. The daily sections (people, things, history) never show keys.
+- **What it shows:** what the viewer may do; how many key epochs this browser holds of how many; published epochs;
+  what the public and the personal links see (the same words as the area page's Access tab); the list "who may do
+  what": every member with its rights and the latest end of its certificates.
+- **Where it is changed:** links to the area page's tabs Access (links, public level, keys), People, Settings (data
+  controller, AI access, deletion) and the JSON/profile tab. Nothing is changed in the sheet itself: one place per
+  setting, otherwise two would drift apart.
+- **Tests:** `app-people-check` (the gear opens settings on the back stack, ◀ goes back to the group).
+
+**Decided while building (DOC/CODE against §9):** the gear is shown to every viewer of the group; what follows is only
+what the area list already tells that viewer (`/workspace/areas`), so a reader sees their own level and the public
+words, not more. The member list shows what `members` gives readers today (§17.3).
+
+### 17.6 Production order of the whole of Phase 1
+
+Parts 2–5 need no migration. Nothing existing is moved: the notes are new documents in personal areas, the rest only
+reads. One publish of the service and one of the site carry all five parts. Each step waits for the owner.
+
+| # | Step | Then try by hand |
+|---|---|---|
+| 1 | `migrate --dry-run`, then `migrate` (expect "OK 0150_signed_changes.sql", Part 1) | nothing else |
+| 2 | Publish the service (Part 1, and the where calls, the history, `linkPeople`, `roleId` in the office) | the check of §17.1 step 2; `GET /workspace/area/<id>/history` as a leader in the network tab |
+| 3 | Publish the site | the hand checks of Parts 1–5 |
+
+A new site against an older service: the group window opens; the history section is left out (the endpoint is not
+there); people by link show without a number ("open by link until …"). Way back: the previous site and service; the
+notes documents stay in the personal areas and are read again by the next site.

@@ -31,6 +31,8 @@ import { ProgressJsonPanel } from './ProgressJsonPanel';
 import { Bar, percent, useAsync, useBusy, useCtx } from './ui';
 import { Segment } from '../ui/Segment';
 import { Loading } from '../ui/Loading';
+import { PersonName } from '../people/PersonName';
+import { refOfHolder } from '../people/refs';
 
 /** Was sitzt, je Gruppe von Karten — aus den Antworten, gerechnet im Browser [E2, E7]. */
 export function summarize(cards: readonly Card[], marks: (card: Card) => ReturnType<typeof marksOf>, now = Date.now(), spacing: Spacing = DEFAULT_SPACING): { levels: Record<Level, number>; knowness: number } {
@@ -353,7 +355,7 @@ function ClassProgress({ cards, areas, hiddenLearners, hiddenAreas, chosen, pers
     const back = <button type="button" className="wk-link-btn" onClick={() => go(chosen)} data-learner-back="">{t('cogitaViewsStats.progress.back')}</button>;
     if (one === undefined) return <>{head}{back}<p className="wk-empty">{t('cogitaViewsStats.progress.personGone')}</p></>;
     return <LearnerPage one={one} at={at} all={learners} cards={cards} shown={shown} statsFor={statsFor} back={back}
-      scope={scope} model={model} onModel={setModel} open={(id) => go(chosen, 'osoba', id)} />;
+      scope={scope} model={model} onModel={setModel} open={(id) => go(chosen, 'osoba', id)} area={chosen} />;
   }
 
   return (
@@ -410,8 +412,10 @@ function ClassProgress({ cards, areas, hiddenLearners, hiddenAreas, chosen, pers
 type PersonSection = 'overview' | 'questions' | 'answers' | 'badges' | 'map';
 
 /** EINE PERSON auf eigener Seite: dieselben Diagramme, die sie selbst sieht, ihre Fragen, Antworten, Abzeichen, Mapa — ◀ ▶ zur nächsten. */
-function LearnerPage({ one, at, all, cards, shown, statsFor, back, scope, model, onModel, open }: {
+function LearnerPage({ one, at, all, cards, shown, statsFor, back, scope, model, onModel, open, area }: {
   one: ClassLearner;
+  /** Der Bereich, in dem die Antworten liegen — für das Personenfenster. */
+  area?: string;
   at: number;
   all: readonly ClassLearner[];
   cards: readonly Card[];
@@ -444,7 +448,7 @@ function LearnerPage({ one, at, all, cards, shown, statsFor, back, scope, model,
         </span>
       </div>
       <div className="cg-card" data-learner-overall="">
-        <strong className="cg-progress-name">{one.name}</strong>
+        <strong className="cg-progress-name"><PersonName refs={refOfHolder(one.id)} hint={{ name: one.name, areaId: area ?? null }}>{one.name}</PersonName></strong>
         <Bar value={stats.cards === 0 ? 0 : stats.known / stats.cards} />
         <span className="cg-muted">
           {t('cogitaViewsStats.progress.summary', { known: stats.known, cards: stats.cards, learning: stats.learning, unseen: stats.unseen, time: stats.msTotal === 0 ? '—' : spanText(stats.msTotal) })}

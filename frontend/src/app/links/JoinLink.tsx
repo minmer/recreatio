@@ -135,6 +135,8 @@ export function JoinLink({ token, who }: { token: string | null; who: Who }) {
               </select>
             </label>
           )}
+          {/* Entscheidung 3 (PEOPLE-AND-GROUPS.md §13.3): wer die Rolle des Links führt, sieht ihre Menschen. */}
+          <p className="wk-note" data-join-leaders-see="">{t('links.join.leadersSee')}</p>
           {failed !== null && <p className="wk-error">{failed}</p>}
           <div className="wk-actions">
             <button type="submit" className="wk-btn" disabled={busy}>{busy ? t('links.join.joining') : t('links.join.join')}</button>

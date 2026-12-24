@@ -24,6 +24,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { adoptMenuOf, hrefOf, loadMenu, saveMenu } from './menu';
+import { ChangeLine } from '../roles/ChangeLine';
+import { changeThing } from '../roles/change';
 import { joinPath, menuImageOf } from './menuPath';
 import { type MenuItem } from './page';
 import { ImagePicker } from './PageFiles';
@@ -108,6 +110,7 @@ export function MenuEditor({ path }: { path: string }) {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(0);
   /* 2026-10-21 — bei welchem Eintrag die Auswahl des Bildes offen ist. */
   const [picking, setPicking] = useState<number | null>(null);
 
@@ -121,6 +124,7 @@ export function MenuEditor({ path }: { path: string }) {
       setInherited(found.inherited);
       setDirty(false);
       setFailed(null);
+      setLoaded((n) => n + 1);
     } catch (e) {
       setItems([]);
       setFailed(e instanceof WorkspaceError ? e.message : t('pagesMenu.loadFailed'));
@@ -260,6 +264,8 @@ export function MenuEditor({ path }: { path: string }) {
 
   return (
     <section className="wk-menued">
+      {/* §15.3 — wer das Menü zuletzt änderte. */}
+      <ChangeLine thing={changeThing.menu(path)} refresh={loaded} />
       {uses !== null ? (
         <div className="wk-menued-source">
           <p className="wk-note">

@@ -56,7 +56,8 @@ Entry: `src/main.tsx` keeps an access link out of the address, starts the Androi
 | `shell/` | frames (workspace, plain, public), sign-in, unlock, crumbs, search palette, phone bar; the shell without network or account (`AloneShell.tsx`, chosen in `App.tsx`: SMS in the SMS edition, Nauka bez internetu everywhere) |
 | `workspace/` | the workspace views (Teraz, alerts, starters, recent), cached view data (`viewData.ts`) |
 | `account/` | Konto: own data, keys and devices, deletion, the transfer page; Wygląd (`AppearancePage.tsx`, `#/workspace/account/wyglad`); storage on this device (`StoragePage.tsx`, `#/workspace/account/urzadzenie`) |
-| `roles/` | role graph, creating roles and holders, signing edges, member roles of forms |
+| `roles/` | role graph, creating roles and holders, signing edges, member roles of forms; signed acts (`roleAct.ts`) and signed changes of pages, modules and menus (`change.ts`, `ChangeLine.tsx`) |
+| `people/` | the person and group windows (PEOPLE-AND-GROUPS.md §17): `PersonSheet.tsx` the sheet, `sections.ts` the registry the modules fill, `where.ts` the service's where-calls, `refs.ts` who a click means; `names.ts` opens names of roles and persons for a list of ids; `GroupHead.tsx`, `groupData.ts` and `things.ts` the group window; `GroupSettings.tsx` behind its gear; `notes.ts`/`notesDoc.ts` the private same-person notes |
 | `areas/` | areas: people, access, settings, data controller, audiences; 0133 areas with a kind ([EVENTS.md](EVENTS.md)): the profile and its card (`profile.ts`, `profileItem.ts`), the kind tab with its tools (`AreaKindPanel.tsx`, in parts: `kindBase.tsx`, `KindTerm.tsx`, `KindCard.tsx`, `KindBases.tsx`, `KindAfter.tsx`; creating an area of a kind: `kindCreate.ts`), the whole area as one JSON document for an AI (`areaJson.ts`, `areaImport.ts`, `areaExport.ts`, `areaJsonText.ts`, `AreaJsonPanel.tsx`); 0134 schools and classes: programs and their realization per class (`school.ts`), the tabs (`SchoolTools.tsx`, `SchoolMatrix.tsx`, `ClassTools.tsx`, `ClassJournal.tsx`) |
 | `communities/` | 0137 Wspólnoty ([COMMUNITIES.md](COMMUNITIES.md)): a tree of areas with positions (roles), persons (one link holding all their roles) and the five setup steps per unit, inheritance and blueprints (`community.ts`), the format `recreatio/community` (`communityJson.ts`, examples `communityExamples.ts`), compiled into area documents and tree access (`communityCompile.ts`), run by `communityImport.ts`, sealed per area (`communityStore.ts`, `app.area_setup`); the views: list and merge (`Communities.tsx`), wizard, settings, React Flow map and phone list, persons, staffing, history; `#/moje` for link holders (`MyUnits.tsx`); `ManagedBy.tsx` on area pages |
 | `links/` | access links (a link is a role), joining, sharing |
@@ -116,7 +117,7 @@ Conventions:
 | `Infrastructure/` | `Db`, `Migrate`, error middleware, file logging, `Caller` (account or link), time zones |
 | `Identity/` | register/login (`Auth`), kept keys, state, persons, sealed-name checks, account deletion |
 | `Roles/` | the role graph, creating roles and holders, invitations (links), reach |
-| `Areas/` | areas, epochs and grants, certificates, intake and data controller, audiences, the workspace summary; deleting an area (2026-12-06, `AreaDeletion.cs`: `GET`/`POST /workspace/area/{id}/delete` — preview with blocking reasons, then one transaction confirmed by the typed name; with `withChildren` every area below goes too, only when no other account or live seat gets into any of them, and where only live links lead in, with `letGoLinks`; the rules are in its header) through the one purge shared with account deletion (`AreaPurge.cs`: the areas in `#dead` with everything in them, the roles in `#doomed` as tombstones); the UI is the danger zone in the area's Ustawienia (`frontend/src/app/areas/AreaDelete.tsx`) and the class card (`cogita/classes/classes.ts` `deleteClass`) |
+| `Areas/` | areas, epochs and grants, certificates, intake and data controller, audiences, the workspace summary; deleting an area (2026-12-06, `AreaDeletion.cs`: `GET`/`POST /workspace/area/{id}/delete` — preview with blocking reasons, then one transaction confirmed by the typed name; with `withChildren` every area below goes too, only when no other account or live seat gets into any of them, and where only live links lead in, with `letGoLinks`; the rules are in its header) through the one purge shared with account deletion (`AreaPurge.cs`: the areas in `#dead` with everything in them, the roles in `#doomed` as tombstones); the UI is the danger zone in the area's Ustawienia (`frontend/src/app/areas/AreaDelete.tsx`) and the class card (`cogita/classes/classes.ts` `deleteClass`); where a person or seat appears, for the person window (`Where.cs`); a group's history for who leads it (`Area.History.cs`) |
 | `Pages/` | slugs (the address registry), pages and parts, modules, menus, images, access to pages |
 | `Forms/` | forms (fields, design, submissions, office, links, steps, tasks, rounds) and seats |
 | `Calendar/`, `Bookings/`, `Masses/` | calendars, agenda and tasks; resources and claims; masses and intentions |
@@ -187,6 +188,22 @@ epoch key ──opens──► everything sealed in the area (names, fields, pag
   leading role's sign key and the account root's (`Kernel/RoleActRecord.cs`, `roles/roleAct.ts`, service
   `Roles/Roles.Acts.cs`). Each act is a row of the append-only chain `app.change` (0148; a trigger refuses update
   and delete). Who merely belongs to a role, or redeemed a link, takes nothing away from others.
+- **Signed changes of pages, modules and menus** (Phase 1, 0150). Every save carries the header `X-Change`: the
+  account root signs act, thing (`page:<path>`, `menu:<path>`, `module:<id>`), the role that allowed it, the person
+  and the SHA-256 of the exact request bytes (`Kernel/ChangeRecord.cs`, `roles/change.ts` `changeCall`). The service
+  checks it and writes it into `app.change` in the transaction of the save (`Pages/Changes.cs`; switch
+  `Changes:Required`). Editors show "role · person · time" (`roles/ChangeLine.tsx`, names from `people/names.ts`).
+  Chat messages sign version 2 of their record, with the person inside (`Kernel/MessageRecord.cs`); version 1 stays
+  valid.
+- **The person window** (Phase 1). A click on a name (`people/PersonName.tsx`) opens one side sheet
+  (`people/PersonSheet.tsx`). Its sections come from the modules (`registerPersonSection` in `people/sections.ts`,
+  each module's `personSection.tsx`, listed in `people/sectionsAll.ts`) and read one answer per id from
+  `GET /workspace/where/seat|role/{id}` (`Areas/Where.cs`, restrictions R1–R7 of PEOPLE-AND-GROUPS.md §10.1).
+  A group name opens the group window in the same sheet: its sections (`registerGroupSection`), the things each module
+  gives (`registerGroupThings` in `people/things.ts`, each module's `groupThings.ts`), and the history for who leads
+  (`GET /workspace/area/{id}/history`, `Areas/Area.History.cs`); the gear opens Settings → Access and keys
+  (`people/GroupSettings.tsx`). Private "same person" notes lie sealed in the viewer's own personal area as its
+  setup document (`people/notes.ts`, `people/notesDoc.ts`).
 - **Names** of forms and people are sealed (0097); public areas publish their epoch key, so public pages are
   readable by anyone and sealed all the same.
 - **Links** are roles: the link role's keys are sealed under a key derived from the secret in the link; the service

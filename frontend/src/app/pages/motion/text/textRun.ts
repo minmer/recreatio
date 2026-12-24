@@ -852,7 +852,13 @@ export class TextRun {
   }
 
   /** The functions of a text lab: `segments`, `links`, `words`, `stones`, and for groups `members`, `groups`, `alike`. */
-  functions(): Map<string, KitFunction> {
+  /**
+   * The functions of the text's lines. `hidden` (SCREEN §6, 2026-12-24): groups another task uses — `members` and `groups` do not see
+   * them (a line "exactly two groups" holds while a third group stands there for another task); `segments` counts every mark in a place,
+   * whoever's group it is (a task counting places must not lose a mark because another task's group holds it).
+   */
+  functions(hidden: ReadonlySet<string> = new Set()): Map<string, KitFunction> {
+    const segs = (): readonly TextSeg[] => (hidden.size === 0 ? this.now.segs : this.now.segs.filter((g) => g.cat === null || !hidden.has(g.cat)));
     const textOf = (v: Val | undefined): TextSource | null => {
       const id = typeof v === 'string' ? v : v !== undefined && !isList(v) && typeof v === 'object' ? String((v as ValRecord).fields.id ?? '') : '';
       return this.text(id) ?? null;
@@ -876,9 +882,9 @@ export class TextRun {
         return out;
       } }],
       ['stones', { min: 1, max: 1, live: true, run: ([s]) => { const id = typeof s === 'string' ? s : ''; return (this.now.builds[id] ?? []).flat().flatMap((x) => { const g = this.seg(x); return g === undefined ? [] : [this.segRecord(g)]; }); } }],
-      ['members', { min: 1, max: 1, live: true, run: ([g]) => { const id = idOf(g); return this.now.segs.filter((x) => x.cat !== null && x.cat === id).map((x) => this.segRecord(x)); } }],
-      ['groups', { min: 0, max: 0, live: true, run: () => this.groupsKnown().map((g) => {
-        const of = this.now.segs.filter((x) => x.cat === g.id);
+      ['members', { min: 1, max: 1, live: true, run: ([g]) => { const id = idOf(g); return segs().filter((x) => x.cat !== null && x.cat === id).map((x) => this.segRecord(x)); } }],
+      ['groups', { min: 0, max: 0, live: true, run: () => this.groupsKnown().filter((g) => !hidden.has(g.id)).map((g) => {
+        const of = segs().filter((x) => x.cat === g.id);
         return makeRecord({ id: g.id, name: g.name, letter: g.letter, kind: g.kind, members: of.length, words: of.reduce((n, x) => n + x.b - x.a + 1, 0) });
       }) }],
       ['alike', { min: 1, max: 1, live: true, run: ([x]) => {

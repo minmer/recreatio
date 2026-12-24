@@ -315,10 +315,10 @@ After a wrong answer the notebook always holds the *correct*, appropriately qual
 - The finding takes the measured value (`take`), the report compares the values of the tasks.
 - Show the same scene first in a story (steps with `do`), then let it be built here.
 
-**One workbench for the whole worksheet.** A lab is recognised by who answers: the object, not a key (`guide-kits` §1). A task whose only wording is "the right answer is X" belongs in a tower. In every subject the lab looks the same — the object, its tools, the task line with the goal as a checklist, the shelf with materials, methods and the notebook (18 says how it works and which keys it reads):
+**One workbench for the whole worksheet.** A lab is recognised by who answers: the object, not a key (`guide-kits` §1). A task whose only wording is "the right answer is X" belongs in a tower. In every subject the lab looks the same — the object, its tools in one box, the task circle with every task and its goal as a checklist, materials, methods and the notebook in the task panel (18 says how it works and which keys it reads):
 
-- **Name the bench** where questions build on one thing: their scenes carry the same `"world": {"bench": "blinker"}` and the same ids for what is fixed — then they are ONE object on the bench, and what the learner built or coloured goes on from task to task; a task is a new goal on it, not a new screen. `{"id": "t-4", "title": "…", "fresh": true, …}` empties the bench once and begins as the author wrote it — for the task that hands over a new, half-built table.
-- **The goal is a list with labels** (`guide-kits` §6): "the diode lights", "nothing burns". The learner sees each line tick off while working; "Check" judges a fresh run.
+- **Name the bench** where questions build on one thing: their scenes carry the same `"world": {"bench": "blinker"}` and the same ids for what is fixed — then they are ONE object on the bench, and what the learner built or coloured goes on from task to task; a task is a new goal on it, not a new screen. `{"id": "t-4", "title": "…", "fresh": true, …}` is worked on a bench of its own that begins as the author wrote it — for the task that hands over a new, half-built table; the shared bench stays as it was.
+- **The goal is a list with labels** (`guide-kits` §6): "the diode lights", "nothing burns". The learner sees each line tick off while working; a task the bench judges fully is done by itself, "Check" judges a fresh run.
 - **One action per task, few parts, large places** — it is done with a thumb (`guide-kits` §12).
 - **A text is an object too**: colour, link, build a tower, read off what was left out — `guide-kits` §11. One text state, five phases: observe, link, build, take the finding, write.
 - **After the deliverable** the app shows the learner's own bench beside the author's `solved`, as **one possible solution**, and asks: what came about, why this way, what does the comparison show? Then the workshop („Pracownia”) opens as a place of its own: the last lab task's scene with the kit's whole box, nothing locked, no goal, nothing graded, kept apart from the worksheet's bench; ‹ leads back. So write `solved` with care even where many ways are right, and put the question for the comparison into the `text` of the deliverable ("What does it say about v. 21?").
@@ -342,7 +342,7 @@ After a wrong answer the notebook always holds the *correct*, appropriately qual
 
 ## 18. The worksheet on one bench (2026-12-23)
 
-A worksheet stands on **one workbench for the whole worksheet** when it writes `bench`, when a task has `goal`, `check` or `lay`, or when one of its questions is answered with the hands (a scene that is built, connected or has a goal to watch; a code question). Its tasks are laid on that bench and the sections become places on it: the brief on top of the task list (it rises once, at the first opening, with what is recommended before), the tasks in the task line, materials and methods on the shelf, the notebook and the deliverable from the shelf (the deliverable also as the last entry of the list). A worksheet with none of this keeps the tabs. The frame on a phone and the kits: `guide-kits` 12–15. In a world the learner enters the laboratory from its building on the map, and the bench fills the whole place (`guide-world-map` §9.1).
+A worksheet stands on **one workbench for the whole worksheet** when it writes `bench`, when a task has `goal`, `check` or `lay`, or when one of its questions is answered with the hands (a scene that is built, connected or has a goal to watch; a code question). Its tasks are laid on that bench and the sections become places on it: the task circle in the top left corner opens the **task panel** — List (the brief on top, every task with its state), Tree (the tasks by `needs`) and Materials (resources, methods, the notebook and the deliverable). The panel is open at the first opening (with what is recommended before); a direct link `arkusze/<id>/zadania/<task>` opens it with that task unfolded. A worksheet with none of this keeps the tabs. The frame on a phone and the kits: `guide-kits` 12–15. In a world the learner enters the laboratory from its building on the map, and the bench fills the whole place (`guide-world-map` §9.1).
 
 ### 18.1 The objects
 
@@ -363,22 +363,22 @@ Every key only where it is needed; an old task writes none of them.
 | `check` | `{"use": "every-place", "params": {"of": "deeds"}}` or a list | constraints by name (`guide-kits` 13.5, 14) |
 | `targets` | `{"deeds": {…}}` | the places goal lines and checks speak of; the worksheet's own `targets` stand under the task's |
 | `write` | `true` | the learner writes an observation, a reason or a result into the notebook |
-| `kind` | `"work"`, `"questions"`, `"write"`, `"mixed"` | what the task line says the learner does; left out, it follows from the task: goal lines, `check`, `lay` or a question answered with the hands are work, other questions a questionnaire, `write` writing, several of them mixed |
-| `fresh` | `true` | the bench is emptied once when the learner comes to this task; its objects start as written |
+| `kind` | `"work"`, `"questions"`, `"write"`, `"mixed"` | what the task panel says the learner does; left out, it follows from the task: goal lines, `check`, `lay` or a question answered with the hands are work, other questions a questionnaire, `write` writing, several of them mixed |
+| `fresh` | `true` | the task is done on a bench of its own ("Start on an empty bench"): its objects start as written, the shared bench stays untouched ("Back to the shared bench") |
 | `alone` | `true` | done alone (18.5) |
 | `pass` | `2` | a gate (18.6) |
 | `help` | `{"find": "a word"}` | the word the help step *find* opens with (18.4) |
 | `calculator` | as on a question | the calculator of this task (`guide-kits` 13.8) |
 
-- **A change of task changes nothing on the bench**: groups, marks, links and what was built stay; only `fresh` and `alone` empty it, once.
+- **All open tasks at once** (2026-12-24): there is no present task. After every change every open task is judged; what serves another task's targets (its groups, links between its places) is left out when a task is judged, so a line "exactly two groups" still holds while a third group stands there for another task. Work of tasks already done is drawn pale. Only `fresh` and `alone` tasks are worked on a bench of their own and judged only there; the shared bench is never emptied.
 - **A task with only a goal is never empty**: goal lines, `check`, `lay` or `write` are work on the bench. It needs no `content`, `workspace.taskEmpty` does not count it, and it is never a dead end for the tasks that need it.
-- `needs` stays the tree of the tasks: a locked task is visible and says what is missing; of several open tasks the learner chooses.
+- `needs` stays the tree of the tasks: a locked task is visible and says what is missing; several open tasks can be worked in any order, even in turns.
 
 ### 18.3 Check
 
-Unfolded in the list, a task says what it is about, what must be fulfilled, what already is, and offers **Check** and **Help**; its goal lines tick while the learner works. **Check** judges the whole bench — every object, the calculator's lines, what a scene measures, what a program judged of its own run — and grades every question of the task answered with the hands, with the world's constraints. A right one counts for its group and its tower like any answer (once per changed bench). When every part is fulfilled the task is done, and done stays done — also when the learner builds on and something from before no longer holds. A task whose every part is measured by the bench (goal lines only: nothing to judge, no question to grade) is done the moment all of it holds, without Check — in a world the building then rises when the learner steps out. Check says first what is right, then one thing that is not yet.
+Unfolded in the panel, a task says what it is about, what must be fulfilled, what already is, what comes before and after, and offers **Show on the bench**, **Check**, **Answer the question** or **Start on an empty bench** where they apply; Help is the action of the message line. **Check** judges the whole bench — every object, the calculator's lines, what a scene measures, what a program judged of its own run — and grades every question of the task answered with the hands, with the world's constraints. A right one counts for its group and its tower like any answer (once per changed bench). When every part is fulfilled the task is done, and done stays done — also when the learner builds on and something from before no longer holds. A task the bench can judge fully (goal lines and constraints — measured or a text judged; no question to answer, nothing to write, no code) is done the moment all of it holds, without Check; one action can finish several tasks, and a task it opens that already holds is done too — in a world the building then rises when the learner steps out. When a task's work holds and it still has a question, the question is offered. Mistakes are never commented on unasked; Check says one sentence: the next thing that is not yet.
 
-- A task without goal lines and without questions answered with the hands: Check opens what it has — its other questions (they rise from the task line one at a time, the object visible above), the writing, or its text.
+- A task without goal lines and without questions answered with the hands: "Answer the question" opens what it has — its other questions (they rise in the box one at a time, the object visible above), the writing, or its text.
 - **A Python question** (`"form": "code"`) opens on the bench as an object; its cases are the goal lines. When Python cannot start, the bench says so ("Could not start Python.") and nothing is counted — the learner checks again later.
 
 ### 18.4 Help in four steps
@@ -392,7 +392,7 @@ The steps and their order are a default of `bench-base` (`"help": ["place", "fin
 
 ### 18.5 Done alone
 
-`"alone": true` — the task starts on a fresh bench (emptied once, as with `fresh`) and its help is the place step only: no find, hint or show, only the list of what must work. Make the last task `alone`: it shows what the learner can do without help. A worksheet that writes `bench` and has no such task gets `workspace.benchNoAlone`.
+`"alone": true` — the task is done on a bench of its own (as with `fresh`; the shared bench stays as it is) and its help is the place step only: no find, hint or show, only the list of what must work. Make the last task `alone`: it shows what the learner can do without help. A worksheet that writes `bench` and has no such task gets `workspace.benchNoAlone`.
 
 ### 18.6 A gate of existing questions
 
@@ -419,7 +419,7 @@ Two independent choices combine freely — **linked** with nothing, a group or a
 
 ### 18.9 A lab question anywhere is the bench
 
-A question answered with the hands **is the bench** wherever it is asked: in a review, a story, a contest or a class it opens at once, full screen on the same stage, with this one task — no card with a button in between (`cogita/LabQuestionBench.tsx`). Check gives its one answer, graded with the world's constraints; the verdict rises from the task line; help is the place of the first line not right and the question's hints. Only **inside a module of a page** (a presentation, slides, a widget) and where an answer is shown again it stands in its place — live when there is room, else a calm picture with Enter. A scene to set without such a task stays a card.
+A question answered with the hands **is the bench** wherever it is asked: in a review, a story, a contest or a class it opens at once, full screen on the same stage, with this one task — no card with a button in between (`cogita/LabQuestionBench.tsx`). Check (the action of the message line) gives its one answer, graded with the world's constraints, in one sentence of the message line; the question itself stands in the task panel; help is the place of the first line not right and the question's hints. Only **inside a module of a page** (a presentation, slides, a widget) and where an answer is shown again it stands in its place — live when there is room, else a calm picture with Enter. A scene to set without such a task stays a card.
 
 ### 18.10 After the result
 

@@ -104,6 +104,8 @@ export class TextObject implements BenchObject, TextHost {
   private readonly given: (() => readonly BenchGroup[]) | null;
   private readonly marks: ReadonlyMap<string, MarkKind>;
   private seen: readonly BenchGroup[] = [];
+  /** Every group of the registry a view has shown (SCREEN §6: one left out of a later view is another task's). */
+  private readonly everSeen = new Set<string>();
   private readonly reveals = new Set<(at: TextAt) => void>();
   private readonly rects = new Set<(at: TextAt) => { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null>();
   /** Its entry in the family (the texts it shows): leaving, it takes out only this one. */
@@ -529,9 +531,13 @@ export class TextObject implements BenchObject, TextHost {
 
   env(view: Pick<BenchView, 'groups' | 'members'>): { readonly names: Readonly<Record<string, unknown>>; readonly functions: ReadonlyMap<string, unknown> } {
     if (view.groups.length > 0) this.seen = view.groups;
+    /* SCREEN §6: a group of the registry that this view leaves out (another task's) is not seen by the text's own functions either */
+    const shown = new Set(view.groups.map((g) => g.id));
+    for (const id of shown) this.everSeen.add(id);
+    const hidden = shown.size === 0 ? new Set<string>() : new Set([...this.everSeen].filter((id) => !shown.has(id)));
     const names = newEnv();
     this.run.publish(names);
-    return { names, functions: this.run.functions() };
+    return { names, functions: this.run.functions(hidden) };
   }
 
   /** Which object of the family keeps the run in its snapshot (the first). */

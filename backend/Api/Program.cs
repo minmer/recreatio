@@ -139,6 +139,10 @@ Roles.Map(app);
 Page.Map(app);
 /* §15 — der unterschriebene Verlauf von Seiten, Bausteinen und Menüs. */
 Changes.Map(app);
+/* PEOPLE-AND-GROUPS.md §10.1 BB3 — wo ein Eintrag vorkommt, für das Personenfenster (R1–R7). */
+Where.Map(app);
+/* PEOPLE-AND-GROUPS.md §17.3 — der Verlauf einer Gruppe für ihr Fenster (nur wer sie führt). */
+Area.MapHistory(app);
 /* 0062 — Bilder einer Seite, vor allem die Hintergründe der Slajdy. */
 PageImage.Map(app);
 Access.Map(app);

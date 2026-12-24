@@ -1319,3 +1319,41 @@ The one stage, the header and Back, the dock, the laboratory's approach and way 
 
 ### WB-GUIDES-13 — "needs" and "open" of a laboratory are described as words of its panel, never as a lock
 Since going in is always possible (STAGE L9), the guides and the format say that "needs" places and raises the laboratory and names what would help, and that "open" only decides whether the panel, the hint over the building and the region's description say "open" or "closed · N towers missing". Why: the old words ("towers needed to enter", "when it is open") would make an author hold back a laboratory that the learner can enter anyway.
+
+## The screen of the laboratory (SCREEN-ORDER.md, 2026-12-24)
+
+### WB-SCREEN-1 — the message line's one action: the way out wins outside Hand
+In box, pick and tool the line's action is always the way out (Close / Put away), at the same place; a message's own action (Tasks after "Done.", Redo after an undo, Help after several Checks) is offered only in Hand. Why: §4 asks for the way out at one place; a "Done." arriving while a tool is held must not move it.
+
+### WB-SCREEN-2 — the corners are fixed reservations, the top right one measured
+Top left 72 px (task circle), bottom left 64 px (Undo/Run, reserved even before the first undo, so nothing jumps), bottom right 80 px (tool circle); the top right corner is the pane's own chip row (measurements, zoom, shelf, ×) as measured. Texts start beside them and route their link lines into the other margin when a lane would pass under a circle (`textLines` `blocked`).
+
+### WB-SCREEN-3 — a laboratory in a world hides the stage's header row
+`holdBare` sets `data-stage-bare`; the head is visually hidden but `wk-stage-name` stays for screen readers. The way out of the laboratory is the task panel's "Leave the laboratory" (and Esc/Back as before).
+
+### WB-SCREEN-4 — tasks do not disturb each other by claims
+Each task claims the groups that serve the targets its lines NAME (`targetsRead`: a worksheet's own targets stand under every task, so only named ones count) and the places of those targets. When a task is judged, the groups claimed only by other tasks are left out (registry and members, and a text's own `groups()`/`members()`); a link whose both ends lie in other tasks' places only is left out. `segments()` keeps every mark: a task that counts places must not lose a mark because another task's group holds it. Work that serves only done tasks is drawn pale.
+
+### WB-SCREEN-5 — `fresh` and `alone` are done on a stored bench of their own
+"Start on an empty bench" opens `~bench:<task>` (kept like any bench, its sign `sign|task`); only that task is judged there; "Back to the shared bench" returns to the untouched shared bench. Before, `fresh` emptied the shared bench once — with all open tasks at once that would destroy other tasks' work.
+
+### WB-SCREEN-6 — done without Check for every task the bench judges fully
+`doneWithoutCheck` no longer requires every line to be measured live: a text judged (segments, found) is done the moment it holds too. Questions, writing and code still wait for the learner; a task whose work holds and that has a question offers it ("Answer"). Changed expectation: `app-bench-tasks-check` §14.
+
+### WB-SCREEN-7 — help chooses last touched > started > first open
+`helpTask` is the task whose progress moved last (touched), else one with progress, else the first open one judged here. "Show on the bench" lays the task's objects, takes the fitting tool (connect for a `linked(` line, mark for a group line) and pulses the first place not yet right once.
+
+### WB-SCREEN-8 — the calculator offers the union of the open tasks' keys
+`unionCalcSettings` over every open task's calculator setting (and the worksheet's).
+
+### WB-SCREEN-9 — an old text kit's bare option names find their tools
+`optionName`: `remove`, `give`, … (TEXT_OPTIONS_DEFAULT) resolve to the last loaded tool of that id, as the kits read their own options. Before, a mark of an old text kit offered nothing and Delete removed nothing.
+
+### WB-SCREEN-10 — judging reruns only when the world's sign changes
+Claims are recomputed when the bench's sign changes; each task's judgement is cached by the sign of its own (excluded) world; the time of one round stands in `data-wsb-judge-ms` (measured: 0.3–2.5 ms on the screen fixture).
+
+### WB-SCREEN-11 — defaults of the new screen are kit data
+`bench-base` defaults gain `boxMax` 0.45 (0.2–0.8), `measuresShown` 3 (1–6) and `dropWhenDone` true; the mode word is hidden on a narrow line only in Hand.
+
+### WB-SCREEN-12 — check results and lab questions in the line, the question in the panel
+A worksheet's Check speaks one sentence in the message line (the old "said" rise is gone); a lab question alone (`LabQuestionBench`) shows its prompt in the task panel (opened at first when the prompt is long), its calm action is Check, then Next when done.

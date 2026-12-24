@@ -494,14 +494,34 @@ const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart
 
 export const versionValue = (v: {
   messageId: string; authorRoleId: string; bodyHash: Uint8Array; createdAt: number; version?: number;
-}): Canon => O({
-  authorRoleId: S(v.authorRoleId),
-  bodyHash: S(hex(v.bodyHash)),
-  createdAt: I(v.createdAt),
-  id: S(v.messageId),
-  messageId: S(v.messageId),
-  version: I(v.version ?? 1)
-});
+  /** §15.2 (Phase 1) — mit der Person: Fassung 2 des Datensatzes, die Person ist mit unterschrieben. Ohne: Fassung 1, wie vorher. */
+  personId?: string | null;
+}): Canon => v.personId == null
+  ? O({
+    authorRoleId: S(v.authorRoleId),
+    bodyHash: S(hex(v.bodyHash)),
+    createdAt: I(v.createdAt),
+    id: S(v.messageId),
+    messageId: S(v.messageId),
+    version: I(v.version ?? 1)
+  })
+  : O({
+    authorPersonId: S(v.personId.toLowerCase()),
+    authorRoleId: S(v.authorRoleId),
+    bodyHash: S(hex(v.bodyHash)),
+    createdAt: I(v.createdAt),
+    id: S(v.messageId),
+    messageId: S(v.messageId),
+    v: I(2),
+    version: I(v.version ?? 1)
+  });
+
+/**
+ * §15.2 — als welche Person geschrieben wird: die genannte, sonst die Rolle selbst, wenn sie eine Person ist. `null`:
+ * der Dienst wählt (die einzige, die die Rolle hält) — dann bleibt es bei Fassung 1.
+ */
+const speakingPerson = (ring: Ring, authorRoleId: string, personId: string | null | undefined): string | null =>
+  personId ?? (ring.roleOf(authorRoleId)?.kind === 'person' ? authorRoleId : null);
 
 /**
  * EINE NEUE FASSUNG versiegeln — dieselbe Nachricht, dieselbe Kennung in der
@@ -529,19 +549,25 @@ export async function openVersion(
   }
 }
 
-/** Die eigene Nachricht bearbeiten — als Fassung `version` (die bisherige + 1). */
+/**
+ * Die eigene Nachricht bearbeiten — als Fassung `version` (die bisherige + 1). `personId`: die Person der Nachricht
+ * (`authorPersonId`) — mit ihr Fassung 2 des Datensatzes (§15.2).
+ */
 export async function editMessage(
   ring: Ring, messageId: string, keys: ReadonlyMap<number, Uint8Array>, authorRoleId: string, text: string,
-  name: string | null, version: number, extras: MessageExtras = {}
+  name: string | null, version: number, extras: MessageExtras = {}, personId: string | null = null
 ): Promise<{ version: number; editedAt: string; epoch: number; bodySealed: string }> {
   if (!ring.maySign(authorRoleId)) throw new WorkspaceError(t('chat.err.roleCannotSign'));
   const { epoch, sealedBody, signedAt, bodyHash } = await sealVersion(keys, messageId, authorRoleId, text, name, extras);
   const signature = await signCanonical(await ring.signKey(authorRoleId), versionValue({
-    messageId, authorRoleId, bodyHash, createdAt: signedAt, version
+    messageId, authorRoleId, bodyHash, createdAt: signedAt, version, personId
   }));
   const done = await call<{ version: number; editedAt: string }>(`/workspace/chat/message/${encodeURIComponent(messageId)}/edit`, {
     method: 'POST',
-    body: JSON.stringify({ version, epoch, bodySealed: toBase64Url(sealedBody), signature: toBase64Url(signature), signedAt })
+    body: JSON.stringify({
+      version, epoch, bodySealed: toBase64Url(sealedBody), signature: toBase64Url(signature), signedAt,
+      ...(personId === null ? {} : { recordV: 2 })
+    })
   });
   return { ...done, epoch, bodySealed: toBase64Url(sealedBody) };
 }
@@ -569,8 +595,10 @@ export async function sendMessage(
   if (!ring.maySign(authorRoleId)) throw new WorkspaceError(t('chat.err.roleCannotSign'));
 
   const { messageId, epoch, sealedBody, signedAt, bodyHash } = await sealMessage(keys, authorRoleId, text, name, options);
+  /* §15.2 — mit der Person, die spricht: Fassung 2 (sie ist mit unterschrieben). */
+  const personId = speakingPerson(ring, authorRoleId, options.personId);
   const signature = await signCanonical(await ring.signKey(authorRoleId), versionValue({
-    messageId, authorRoleId, bodyHash, createdAt: signedAt
+    messageId, authorRoleId, bodyHash, createdAt: signedAt, personId
   }));
 
   const done = await call<{ messageId: string; createdAt: string }>(`/workspace/chat/${encodeURIComponent(chatId)}/messages`, {
@@ -579,7 +607,8 @@ export async function sendMessage(
       messageId, authorRoleId, epoch,
       bodySealed: toBase64Url(sealedBody), signature: toBase64Url(signature), signedAt, sendAt: options.sendAt,
       topicId: options.topicId ?? null,
-      personId: options.personId ?? null,
+      personId: options.personId ?? personId,
+      ...(personId === null ? {} : { recordV: 2 }),
       whenOnline: options.whenOnline === true, silent: options.silent === true
     })
   });

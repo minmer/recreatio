@@ -111,6 +111,7 @@
     "mergedInto": "połączono z „{name}”",
     "mergeInto": "Połącz „{name}” z…",
     "personOption": "{name} ({key})",
+    "openPerson": "Otwórz okno osoby: {name}",
     "moreLinks": {
       "one": "+ {count} zachowany link",
       "few": "+ {count} zachowane linki",

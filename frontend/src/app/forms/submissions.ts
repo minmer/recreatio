@@ -306,6 +306,12 @@ interface SealedAnswer {
 export interface Submission {
   readonly registrationId: string;
   readonly seatId: string | null;
+
+  /**
+   * PEOPLE-AND-GROUPS.md §9 — die Rolle, die mit einem Konto eingesandt hat (`null`: über einen Link; ein älterer Dienst sagt
+   * es nicht). `loadRegistrations` setzt es immer; fehlen darf es nur an einer Zeile, die der Browser selbst anlegt.
+   */
+  readonly roleId?: string | null;
   readonly submittedAt: string;
   readonly withdrawnAt: string | null;
 
@@ -373,7 +379,8 @@ export const loadRegistrations = (
   if (withHidden) q.set('hidden', '1');
   if (range !== undefined) { q.set('from', range.from); q.set('to', range.to); }
   const tail = q.toString();
-  return call(`/workspace/part/${encodeURIComponent(partId)}/registrations${tail === '' ? '' : `?${tail}`}`);
+  return call<{ registrations: readonly Submission[] }>(`/workspace/part/${encodeURIComponent(partId)}/registrations${tail === '' ? '' : `?${tail}`}`)
+    .then((r) => ({ ...r, registrations: r.registrations.map((s) => ({ ...s, roleId: s.roleId ?? null })) }));
 };
 
 /**

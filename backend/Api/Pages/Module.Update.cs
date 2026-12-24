@@ -385,10 +385,28 @@ public static partial class Module
             return;
         }
 
+        /* §15 — die unterschriebene Änderung (Changes.cs): erlaubt über die Rolle, die ihn bisher pflegt. */
+        var role = await Changes.ModuleRoleAsync(connection, who.Value.AccountId, id, found.Value.AreaId, creating: false, ctx.RequestAborted);
+        if (role is null)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Tego modułu nie prowadzisz.");
+            return;
+        }
+
+        var signed = await Changes.CheckAsync(ctx, connection, who.Value.AccountId, "module-save",
+            new Changes.Target("module", id, Changes.ModuleThing(id), role.Value, found.Value.AreaId));
+        if (signed is null) return;
+
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
         try
         {
+            if (!await Changes.RecordAsync(ctx, connection, tx, signed))
+            {
+                await tx.RollbackAsync(ctx.RequestAborted);
+                return;
+            }
+
             await using (var cmd = new SqlCommand("""
                 UPDATE app.module
                    SET name = @name,
@@ -570,10 +588,27 @@ public static partial class Module
             }
         }
 
-        /* Alles oder nichts — eine Seite ohne den Baustein, aber mit seinen Fragen, hilft niemandem. */
+        /* §15 — die unterschriebene Änderung (Changes.cs): das Entfernen steht im Verlauf des Bausteins. */
+        var role = await Changes.ModuleRoleAsync(connection, who.Value.AccountId, id, found.Value.AreaId, creating: false, ctx.RequestAborted);
+        if (role is null)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Tego modułu nie prowadzisz.");
+            return;
+        }
+
+        var signed = await Changes.CheckAsync(ctx, connection, who.Value.AccountId, "module-remove",
+            new Changes.Target("module", id, Changes.ModuleThing(id), role.Value, found.Value.AreaId));
+        if (signed is null) return;
+
+        /* Alles oder nichts — eine Seite ohne den Baustein, aber mit seinen Fragen, hilft niemandem. Und mit dem Datensatz. */
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        if (!await Changes.RecordAsync(ctx, connection, tx, signed))
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            return;
+        }
+
         await using var cmd = new SqlCommand("""
-            SET XACT_ABORT ON;
-            BEGIN TRANSACTION;
             IF @offPages = 1 DELETE FROM app.slug_part WHERE module_id = @id;
             /* 0091 — ein Rollenzugang „über dieses Formular" bleibt, nur ohne das Formular. */
             UPDATE app.access_role SET module_id = NULL WHERE module_id = @id;
@@ -595,12 +630,12 @@ public static partial class Module
             DELETE FROM app.form_step WHERE module_id = @id;
             DELETE FROM app.audience_form WHERE module_id = @id OR (subject_kind = N'module' AND subject_id = @id);
             DELETE FROM app.module WHERE id = @id;
-            COMMIT TRANSACTION;
-            """, connection);
+            """, connection, tx);
 
         cmd.Parameters.AddWithValue("@id", id);
         cmd.Parameters.AddWithValue("@offPages", offPages);
         await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
+        await tx.CommitAsync(ctx.RequestAborted);
 
         await ctx.Response.WriteAsJsonAsync(new { moduleId = Ids.ToText(id), removed = true });
     }

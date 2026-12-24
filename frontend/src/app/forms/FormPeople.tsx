@@ -28,6 +28,8 @@ import { repeatOf, roundLabel, roundOf } from './rounds';
 import { SignSheetButton } from './SignSheet';
 import { LINK, VERIFY, renderSms, smsHref, templatesOf, usesHole } from './sms';
 import { smsInApp } from '../phone/here';
+import { PersonName } from '../people/PersonName';
+import { personRef } from '../people/refs';
 
 /**
  * Wer sich eingetragen hat — EINE Zeile je Mensch, alles Weitere auf Abruf.
@@ -268,7 +270,7 @@ export function People({
           return (
             <li key={s.registrationId} className={s.hidden || s.withdrawnAt !== null ? 'wk-entry is-muted' : 'wk-entry'}>
               <div className="wk-entry-head">
-                <strong className="wk-entry-name">{name}</strong>
+                <strong className="wk-entry-name"><PersonName refs={[personRef('seat', s.seatId), personRef('person', s.roleId)]} hint={{ name }}>{name}</PersonName></strong>
                 {isNew(s) && <span className="wk-tag wk-tag-new">{t('formsOffice.people.new')}</span>}
 
                 {/*

@@ -31,6 +31,8 @@ import { kindLabel, loadProfile, type Profile, type ProfileState } from './profi
 import { daysLeft, memberUntil, noteRenewal, RENEW_BEFORE_DAYS, renewalFailure, renewArea, WARN_BEFORE_DAYS } from './renew';
 import { AREA_TABS, type AreaTab, KIND_NAME, LEVEL_NAME, OTHER_LEVEL } from './areaWords';
 import { ManagedBy } from '../communities/ManagedBy';
+import { PersonName } from '../people/PersonName';
+import { personRef } from '../people/refs';
 
 /* -- Ein Bereich, ganz ------------------------------------------------------ */
 
@@ -381,13 +383,13 @@ export function AreaPage({ who, desk, tab, area, areas, ring, graph, self, busy,
                     <span className="wk-tag">{KIND_NAME[m.kind]}</span>
                     {names.has(m.roleId) ? (
                       <>
-                        <strong>{names.get(m.roleId)?.name}</strong>
+                        <strong><PersonName refs={personRef('person', m.roleId)} hint={{ name: names.get(m.roleId)?.name ?? null, areaId: area.areaId }}>{names.get(m.roleId)?.name}</PersonName></strong>
                         {names.get(m.roleId)?.also != null && (
                           <span className="wk-person-also">{names.get(m.roleId)?.also}</span>
                         )}
                       </>
                     ) : (
-                      <code className="wk-person-id">{m.roleId.slice(0, 8)}</code>
+                      <code className="wk-person-id"><PersonName refs={personRef('person', m.roleId)} hint={{ areaId: area.areaId }}>{m.roleId.slice(0, 8)}</PersonName></code>
                     )}
                   </span>
 

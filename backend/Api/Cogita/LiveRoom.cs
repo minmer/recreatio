@@ -22,7 +22,8 @@ namespace Api;
 /// </summary>
 internal static class LiveRoom
 {
-    private sealed record Seen(DateTimeOffset At, bool Host);
+    /* 2026-12-24 (PEOPLE-AND-GROUPS.md §14.6, §17.3) — ByJoin: allein mit dem Link (Geheimnis oder Code) hier, ohne Rolle oder Platz. */
+    private sealed record Seen(DateTimeOffset At, bool Host, bool ByJoin = false);
 
     private sealed record Allowed(bool Host, Guid? AccountId, IReadOnlyList<Guid> Roles, Guid? SeatId, bool ByJoin, DateTimeOffset Until);
 
@@ -71,7 +72,7 @@ internal static class LiveRoom
         if (participant is null) return;
         var who = presence.Host ? $"host:{participant}" : participant;
         var room = Rooms.GetOrAdd(session, _ => new ConcurrentDictionary<string, Seen>(StringComparer.Ordinal));
-        room[who] = new Seen(DateTimeOffset.UtcNow, presence.Host);
+        room[who] = new Seen(DateTimeOffset.UtcNow, presence.Host, presence.ByJoin && !presence.Host);
     }
 
     /// <summary>Wer gerade da ist (ohne Gastgeber), wie lange her in ms — und wann der Gastgeber zuletzt da war.</summary>
@@ -88,6 +89,17 @@ internal static class LiveRoom
             if (now - seen.At <= PresentFor) present.Add((who, ago));
         }
         return (present, hostAgo);
+    }
+
+    /// <summary>
+    /// 2026-12-24 (§17.3) — wie viele gerade allein mit dem Link da sind (in den letzten <see cref="PresentFor"/>): für das
+    /// Fenster der Gruppe, „N Personen über Link, bis 18:40". Nie wer — sie haben keinen Namen und kein Konto.
+    /// </summary>
+    public static int ByLink(Guid session)
+    {
+        if (!Rooms.TryGetValue(session, out var room)) return 0;
+        var now = DateTimeOffset.UtcNow;
+        return room.Values.Count(seen => seen.ByJoin && now - seen.At <= PresentFor);
     }
 
     /// <summary>Die Sitzung ist zu (oder gelöscht): ihr Raum geht.</summary>

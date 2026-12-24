@@ -119,7 +119,7 @@ public static partial class Cogita
         return await reader.ReadAsync(ct) ? ReadSession(reader) : null;
     }
 
-    internal static object Told(SessionRow s, bool host) => new
+    internal static object Told(SessionRow s, bool host, int? linkPeople = null) => new
     {
         sessionId = Ids.ToText(s.Id),
         areaId = Ids.ToText(s.AreaId),
@@ -144,7 +144,9 @@ public static partial class Cogita
         updatedAt = s.UpdatedAt,
         startedAt = s.StartedAt,
         closedAt = s.ClosedAt,
-        host
+        host,
+        /* 2026-12-24 (§17.3) — nur in der Liste: wie viele gerade allein mit dem Link da sind (LiveRoom.ByLink). */
+        linkPeople
     };
 
     /* -- Wer ist dabei ---------------------------------------------------------------------------- */
@@ -429,7 +431,7 @@ public static partial class Cogita
         foreach (var s in rows)
         {
             if (!writes.TryGetValue(s.AreaId, out var w)) writes[s.AreaId] = w = await Area.MayAsync(connection, new Caller(who.Value.AccountId, mine), s.AreaId, Capability.Write, ctx.RequestAborted);
-            told.Add(Told(s, w || mine.Any(r => r.Id == s.HostRoleId)));
+            told.Add(Told(s, w || mine.Any(r => r.Id == s.HostRoleId), s.State == "closed" ? 0 : LiveRoom.ByLink(s.Id)));
         }
         await ctx.Response.WriteAsJsonAsync(new { sessions = told });
     }

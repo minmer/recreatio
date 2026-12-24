@@ -196,6 +196,7 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
   const rules: MessageRules = {
     mine,
     author: authorName,
+    person: (message, opened) => ({ name: authorOfMessage(message, opened).name, areaId: chat.areaId }),
     note: (message) => (message.authorSeatId !== null ? t('chat.link.fromLink') : null),
     /* 0058 — bearbeiten nur die eigene; zurückholen der Verfasser (wenn er selbst löschte) oder wer moderiert. */
     canEdit: (message, opened) => mine(message) && message.deletedAt === null && opened !== null && chat.writers.includes(message.authorRoleId ?? ''),
@@ -258,7 +259,7 @@ export function ChatRoom({ me, chatId }: { me: Me; chatId: string }) {
     if (editing === null) return;
     const { message, opened } = editing;
     const { talk: newest } = await room.settled();
-    const done = await editMessage(me.ring, message.messageId, newest, message.authorRoleId!, text, opened.name, (message.version ?? 1) + 1, opened);
+    const done = await editMessage(me.ring, message.messageId, newest, message.authorRoleId!, text, opened.name, (message.version ?? 1) + 1, opened, message.authorPersonId ?? null);
     setShown((was) => withEdit(was ?? [], message.messageId, done, text));
     setEditing(null);
   };

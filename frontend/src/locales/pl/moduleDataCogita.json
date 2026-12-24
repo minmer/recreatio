@@ -121,7 +121,10 @@
     "missingBase": "Wybierz bazę wiedzy kursu — osoba z linkiem musi czytać jej obszar (rola formularza albo udostępnienie).",
     "showsStrip": "Nagłówek i przycisk — nauka rozwija się po kliknięciu.",
     "showsTall": "Ile czeka, ile już umie, i powtórki do wyboru.",
-    "showsBlock": "Ile czeka na teraz i powtórki do wyboru."
+    "showsBlock": "Ile czeka na teraz i powtórki do wyboru.",
+    "officeNone": "Brak jeszcze postępów w Cogita.",
+    "officeClosed": "Nauka tej osoby nie jest dla ciebie otwarta.",
+    "officeLastActive": "Ostatnia aktywność: {date}"
   },
   "rewards": {
     "label": "Punkty i seria",

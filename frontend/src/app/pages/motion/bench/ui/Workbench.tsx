@@ -265,21 +265,24 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPan
     if (root === null) return;
     let lift = 0;
     const b = box.current;
+    const was = root.style.getPropertyValue('--bn-lift');
     if (boxOpen && b !== null && sel !== undefined) {
       const x = bench.objects.get(sel.object);
       let r: ReturnType<NonNullable<BenchObject['rectOf']>> = null;
       try { r = x?.rectOf?.(sel) ?? null; } catch { r = null; }
       const work = root.getBoundingClientRect();
-      const top = b.getBoundingClientRect().top;
+      /* where the box stands when it has risen (its rise animation moves it a little; the measure must not follow that) */
+      const top = (b.offsetParent?.getBoundingClientRect().top ?? 0) + b.offsetTop;
       if (r !== null) {
-        const over = r.y + r.h + 8 - top;
+        /* the rectangle is measured on the screen, with the lift already in it: take it out, or the next render undoes the lift */
+        const y = r.y + (parseFloat(was) || 0);
+        const over = y + r.h + 8 - top;
         /* never so far that the thing goes out at the top */
-        if (over > 0) lift = Math.max(0, Math.min(over, r.y - work.top - 8));
+        if (over > 0) lift = Math.max(0, Math.min(over, y - work.top - 8));
       } else if (x !== undefined) {
         window.requestAnimationFrame(() => { try { x.reveal(sel); } catch { /* gone */ } });
       }
     }
-    const was = root.style.getPropertyValue('--bn-lift');
     const now = `${Math.round(lift)}px`;
     if (was !== now) root.style.setProperty('--bn-lift', now);
     const bh = boxOpen && b !== null ? b.offsetHeight : 0;

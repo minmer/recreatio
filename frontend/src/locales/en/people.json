@@ -1,0 +1,200 @@
+{
+  "changes": {
+    "last": "Last change — {what}: {line}",
+    "entry": "{what}: {line}",
+    "line": "{role} · {person} · {when}",
+    "lineNoRole": "{person} · {when}",
+    "hiddenPerson": "a person whose name you cannot see",
+    "hiddenRole": "a role you cannot see",
+    "noPerson": "an account without a person",
+    "before": "Before the record began: earlier changes were not recorded.",
+    "none": "No change recorded yet",
+    "noneBefore": "Changed before the record began — no change recorded since",
+    "noneHint": "From now on every change is recorded here with its role and person.",
+    "act": {
+      "pageText": "Title and text",
+      "pageParts": "Modules",
+      "pageLogic": "Page logic map",
+      "pageLook": "Look",
+      "pageSubject": "Choice on the page",
+      "pageSeal": "Encryption",
+      "moduleCreate": "Created",
+      "moduleSave": "Settings",
+      "moduleRemove": "Removed",
+      "menuSave": "Page menu"
+    }
+  },
+  "person": {
+    "openTitle": "Open the person window",
+    "unknownName": "A person whose name you cannot see",
+    "entries": "Entries of this person",
+    "entry": {
+      "person": "Account",
+      "seat": "Personal link",
+      "link": "Access link"
+    },
+    "loading": "Loading…",
+    "nothing": "Nothing here that you can see.",
+    "failed": "This part could not be loaded right now.",
+    "locked": "Something is here — not open to you."
+  },
+  "group": {
+    "openTitle": "Open the group window",
+    "unnamed": "A group whose name you cannot see",
+    "settings": "Settings → Access and keys",
+    "you": {
+      "read": "You read here",
+      "write": "You write here",
+      "admin": "You lead this group"
+    },
+    "youLetIn": "you may let people in",
+    "leaders": "Led by:",
+    "openPage": "Open the group page",
+    "aRole": "(a role)",
+    "seats": "Personal links",
+    "seatUnnamed": "A person whose name you cannot see",
+    "byLink": {
+      "one": "{count} person by link, until {until}",
+      "other": "{count} people by link, until {until}"
+    },
+    "byLinkOpen": "People can join by link until {until}",
+    "holders": "Who holds this role",
+    "noHolders": "Nobody holds this role.",
+    "holderLink": {
+      "one": "Link “{label}” · {count} person",
+      "other": "Link “{label}” · {count} people"
+    },
+    "linkNoLabel": "without a name",
+    "accountNoName": "An account without a name"
+  },
+  "section": {
+    "cameIn": "How they came in",
+    "groups": "Groups",
+    "forms": "Form entries",
+    "steps": "Tasks and steps",
+    "meeting": "Next meeting",
+    "chats": "Conversations",
+    "cogita": "Cogita",
+    "notes": "Notes",
+    "people": "People",
+    "subgroups": "Sub-groups",
+    "things": "Things",
+    "history": "History"
+  },
+  "cameIn": {
+    "account": "With an account",
+    "link": "Through an access link, without a name",
+    "entry": "With a form entry",
+    "ended": "ended",
+    "seat": {
+      "office": "Personal link, made by the office",
+      "self": "Personal link, after their own entry",
+      "link": "Personal link, through an access link or class code",
+      "unknown": "Personal link"
+    }
+  },
+  "groups": {
+    "unnamed": "A group whose name you cannot see",
+    "since": "since {when}",
+    "how": {
+      "read": "reads",
+      "write": "writes",
+      "admin": "leads",
+      "certify": "certifies",
+      "seat": "personal link here"
+    }
+  },
+  "forms": {
+    "unnamed": "A form whose name you cannot see",
+    "open": "Open in the office",
+    "answers": "Answers"
+  },
+  "meeting": {
+    "of": "{what} · {form}"
+  },
+  "chats": {
+    "last": "last {when}",
+    "kind": {
+      "area": "group chat",
+      "channel": "channel",
+      "group": "group chat",
+      "direct": "one to one",
+      "self": "notes",
+      "seat": "with a personal link"
+    }
+  },
+  "cogita": {
+    "unnamed": "A knowledge base whose name you cannot see",
+    "in": "answers in {area}",
+    "last": "last {when}"
+  },
+  "things": {
+    "form": "form",
+    "calendar": "calendar",
+    "library": {
+      "knowledge": "knowledge base",
+      "writing": "Scriptorium",
+      "books": "library",
+      "liturgy": "liturgy"
+    }
+  },
+  "history": {
+    "joined": "<who>{name}</who> came in",
+    "left": "<who>{name}</who> left",
+    "more": {
+      "one": "Show {count} more",
+      "other": "Show {count} more"
+    },
+    "act": {
+      "rename": "Role renamed",
+      "retype": "Kind of role changed",
+      "revoke": "Role ended",
+      "addHolder": "Someone given the role",
+      "dropHolder": "Someone taken out of the role",
+      "makeLink": "Link made",
+      "revokeLink": "Link ended",
+      "addressOpen": "Address opened",
+      "addressOwner": "Address handed over",
+      "addressAlias": "Address alias",
+      "addressDomain": "Address domain",
+      "addressAudience": "Readers of the address",
+      "personForget": "Data of a shared person removed",
+      "personRelease": "Data of a shared person released",
+      "personWithdraw": "Data of a shared person withdrawn",
+      "areaRename": "Group renamed",
+      "other": "Change"
+    }
+  },
+  "settings": {
+    "trail": "Settings → Access and keys",
+    "keys": "Access and keys",
+    "you": "You",
+    "held": "Keys in this browser",
+    "heldOf": "{held} of {all} key generations",
+    "published": "Generations open to everyone",
+    "roles": "Who may do what",
+    "until": "until {when}",
+    "where": "Where to change it",
+    "goAccess": "Access links, AI access, people from forms, for everyone",
+    "goPeople": "People and their roles",
+    "goSettings": "Data controller, kind, chat, keys, delete",
+    "goJson": "Profile and JSON"
+  },
+  "notes": {
+    "connected": "Connected by you as the same person on {when}",
+    "byYou": "connected by you",
+    "undo": "Undo",
+    "samePerson": "Same person?",
+    "same": "Same",
+    "different": "Not the same",
+    "differentList": {
+      "one": "{count} entry marked as not the same",
+      "other": "{count} entries marked as not the same"
+    },
+    "note": "Your note",
+    "save": "Save note",
+    "saved": "Saved",
+    "failed": "Your notes could not be saved right now.",
+    "private": "Only you see these notes — not the people themselves, and nobody else."
+  }
+}

@@ -218,11 +218,12 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
   const mine = (message: SealedMessage) => isMine(message, (id) => ring.has(id));
   const persons2 = new Set(speakers.map((one) => one.personId));
 
+  const authorOfMessage = (message: SealedMessage, opened: Opened | null) => messageAuthor(message, opened, {
+    name: (id) => nameOf(id),
+    seat: (seatId) => chat?.seats.find((one) => one.seatId === seatId)
+  });
   const authorName = (message: SealedMessage, opened: Opened | null): string => {
-    const author = messageAuthor(message, opened, {
-      name: (id) => nameOf(id),
-      seat: (seatId) => chat?.seats.find((one) => one.seatId === seatId)
-    });
+    const author = authorOfMessage(message, opened);
     /* Meine eigenen: „Ty" — mit der Rolle, wenn durch sie; mit dem Namen, wenn hier mehr als eine eigene Person spricht. */
     if (mine(message)) return persons2.size > 1 ? `${authorText(author)} · ${t('chat.you')}` : author.via === null ? t('chat.you') : `${t('chat.you')} (${author.via})`;
     return message.authorRoleId !== null && message.authorPersonId == null && names.get(message.authorRoleId) === undefined && opened?.name == null
@@ -232,6 +233,7 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
   const rules: MessageRules = {
     mine,
     author: authorName,
+    person: (message, opened) => ({ name: authorOfMessage(message, opened).name, areaId: chat.areaId }),
     note: (message) => (message.authorSeatId !== null ? t('chat.link.fromLink') : null),
     canEdit: (message, opened) => mine(message) && message.deletedAt === null && opened !== null && speakers.some((one) => one.roleId === message.authorRoleId),
     canDelete: (message) => mine(message) && message.deletedAt === null,
@@ -276,7 +278,7 @@ export function PageChatRoom({ chatId, ring, asRoleId }: { chatId: string; ring:
     if (editing === null) return;
     const { message, opened } = editing;
     const { talk: newest } = await room.settled();
-    const done = await editMessage(ring, message.messageId, newest, message.authorRoleId!, text, opened.name, (message.version ?? 1) + 1, opened);
+    const done = await editMessage(ring, message.messageId, newest, message.authorRoleId!, text, opened.name, (message.version ?? 1) + 1, opened, message.authorPersonId ?? null);
     setShown((was) => withEdit(was ?? [], message.messageId, done, text));
     setEditing(null);
   };

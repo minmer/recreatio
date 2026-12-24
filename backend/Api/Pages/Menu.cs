@@ -494,26 +494,37 @@ public static class Menu
             return;
         }
 
+        /* §15 — die unterschriebene Änderung (Changes.cs): ein eigener Verlauf je Menü, neben dem der Seite. */
+        var signed = await Changes.CheckAsync(ctx, connection, who.Value.AccountId, "menu-save",
+            new Changes.Target("menu", slugId.Value, Changes.MenuThing(wanted), Changes.PageRole(grip)));
+        if (signed is null) return;
+
         if (sealedMenu is not null)
         {
-            await using var keep = new SqlCommand("""
-                UPDATE app.slug_menu SET menu = @menu, uses_slug_id = NULL, updated_at = @now WHERE slug_id = @slug;
-                IF @@ROWCOUNT = 0
-                    INSERT INTO app.slug_menu (slug_id, menu, uses_slug_id, updated_at) VALUES (@slug, @menu, NULL, @now);
-                """, connection);
-            keep.Parameters.AddWithValue("@slug", slugId.Value);
-            keep.Parameters.AddWithValue("@menu", JsonSerializer.Serialize(sealedMenu));
-            keep.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
-            await keep.ExecuteNonQueryAsync(ctx.RequestAborted);
+            if (!await Changes.WriteAsync(ctx, connection, signed, async tx =>
+            {
+                await using var keep = new SqlCommand("""
+                    UPDATE app.slug_menu SET menu = @menu, uses_slug_id = NULL, updated_at = @now WHERE slug_id = @slug;
+                    IF @@ROWCOUNT = 0
+                        INSERT INTO app.slug_menu (slug_id, menu, uses_slug_id, updated_at) VALUES (@slug, @menu, NULL, @now);
+                    """, connection, tx);
+                keep.Parameters.AddWithValue("@slug", slugId.Value);
+                keep.Parameters.AddWithValue("@menu", JsonSerializer.Serialize(sealedMenu));
+                keep.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+                await keep.ExecuteNonQueryAsync(ctx.RequestAborted);
+            })) return;
             await ctx.Response.WriteAsJsonAsync(new { path = wanted, @sealed = true });
             return;
         }
 
         if (clean.Count == 0 && borrowed == string.Empty)
         {
-            await using var drop = new SqlCommand("DELETE FROM app.slug_menu WHERE slug_id = @slug;", connection);
-            drop.Parameters.AddWithValue("@slug", slugId.Value);
-            await drop.ExecuteNonQueryAsync(ctx.RequestAborted);
+            if (!await Changes.WriteAsync(ctx, connection, signed, async tx =>
+            {
+                await using var drop = new SqlCommand("DELETE FROM app.slug_menu WHERE slug_id = @slug;", connection, tx);
+                drop.Parameters.AddWithValue("@slug", slugId.Value);
+                await drop.ExecuteNonQueryAsync(ctx.RequestAborted);
+            })) return;
             await ctx.Response.WriteAsJsonAsync(new { path = wanted, items = 0 });
             return;
         }
@@ -571,24 +582,27 @@ public static class Menu
 
         var json = uses is null ? JsonSerializer.Serialize(clean, Web) : null;
 
-        await using var save = new SqlCommand("""
-            UPDATE app.slug_menu SET menu = @menu, uses_slug_id = @uses, updated_at = @now WHERE slug_id = @slug;
-            IF @@ROWCOUNT = 0
-                INSERT INTO app.slug_menu (slug_id, menu, uses_slug_id, updated_at)
-                VALUES (@slug, @menu, @uses, @now);
-            """, connection);
-        save.Parameters.AddWithValue("@slug", slugId.Value);
-        save.Parameters.AddWithValue("@menu", (object?)json ?? DBNull.Value);
-        save.Parameters.AddWithValue("@uses", (object?)uses ?? DBNull.Value);
-        save.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
-
         try
         {
-            await save.ExecuteNonQueryAsync(ctx.RequestAborted);
+            if (!await Changes.WriteAsync(ctx, connection, signed, async tx =>
+            {
+                await using var save = new SqlCommand("""
+                    UPDATE app.slug_menu SET menu = @menu, uses_slug_id = @uses, updated_at = @now WHERE slug_id = @slug;
+                    IF @@ROWCOUNT = 0
+                        INSERT INTO app.slug_menu (slug_id, menu, uses_slug_id, updated_at)
+                        VALUES (@slug, @menu, @uses, @now);
+                    """, connection, tx);
+                save.Parameters.AddWithValue("@slug", slugId.Value);
+                save.Parameters.AddWithValue("@menu", (object?)json ?? DBNull.Value);
+                save.Parameters.AddWithValue("@uses", (object?)uses ?? DBNull.Value);
+                save.Parameters.AddWithValue("@now", DateTimeOffset.UtcNow);
+                await save.ExecuteNonQueryAsync(ctx.RequestAborted);
+            })) return;
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
             // Zwei Fenster haben gleichzeitig gespeichert — das andere gilt; wer noch einmal speichert, gewinnt.
+            // (Mit ihm ging auch sein Datensatz zurück: gespeichert und aufgeschrieben ist, was das andere Fenster schrieb.)
         }
 
         await ctx.Response.WriteAsJsonAsync(new { path = wanted, items = count, uses = borrowed });

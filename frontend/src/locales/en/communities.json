@@ -105,6 +105,7 @@
     "mergedInto": "merged into “{name}”",
     "mergeInto": "Merge “{name}” into…",
     "personOption": "{name} ({key})",
+    "openPerson": "Open the person window: {name}",
     "moreLinks": { "one": "+ {count} kept link", "other": "+ {count} kept links" }
   },
   "staffing": {

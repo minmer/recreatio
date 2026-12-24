@@ -21,6 +21,8 @@ import { removeModule, SUBJECT_LABEL, SUBJECTS, updateModule, type ModuleRow, ty
 import { partOf, takesEntries } from '../pages/parts/registry';
 import { modulePath } from '../routes';
 import { useT } from '../core/i18n';
+import { ChangeLine } from '../roles/ChangeLine';
+import { changeThing } from '../roles/change';
 
 export function ModuleSettings({ row, areas, busy, onAct, reseal }: {
   row: ModuleRow;
@@ -79,6 +81,9 @@ export function ModuleSettings({ row, areas, busy, onAct, reseal }: {
 
   return (
     <section className="wk-form">
+      {/* §15.3 — wer den Baustein zuletzt änderte (Rolle · Person · Zeit). */}
+      <ChangeLine thing={changeThing.module(row.moduleId)} areas={row.areaId === null ? [] : [row.areaId]} refresh={row} />
+
       <label className="wk-field">
         <span>{t('common.name')}</span>
         <input value={name} disabled={busy} onChange={(e) => setName(e.target.value)} />

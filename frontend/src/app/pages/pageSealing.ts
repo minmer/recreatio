@@ -17,7 +17,8 @@ import { loadMenu } from './menu';
 import { encodePath } from './pageImages';
 import { newPageKey, openAreasAmong, sealAad, sealPiece, type PageKey, type SealWrap } from './pageSeal';
 import type { Ring } from '../core/keys';
-import { call, WorkspaceError } from '../core/session';
+import { WorkspaceError } from '../core/session';
+import { changeCall, changeThing } from '../roles/change';
 import { t } from '../core/i18n';
 
 export interface SealOutcome {
@@ -69,7 +70,7 @@ export async function sealPage(path: string, areas: readonly string[], ownerRole
     menu: await piece(sealAad.menu(key.id, version), menu)
   };
 
-  await call(`/workspace/page-seal/${encodePath(path)}`, { method: 'PUT', body: JSON.stringify(body) });
+  await changeCall(changeThing.page(path), 'page-seal', `/workspace/page-seal/${encodePath(path)}`, { method: 'PUT', body: JSON.stringify(body) });
   forgetLoadedPageKeys();
   return { sealed: true, version, missing: made.missing };
 }
@@ -90,7 +91,7 @@ export async function unsealPage(path: string): Promise<SealOutcome> {
     menu
   };
 
-  await call(`/workspace/page-seal/${encodePath(path)}`, { method: 'PUT', body: JSON.stringify(body) });
+  await changeCall(changeThing.page(path), 'page-seal', `/workspace/page-seal/${encodePath(path)}`, { method: 'PUT', body: JSON.stringify(body) });
   forgetLoadedPageKeys();
   return { sealed: false, version: null, missing: [] };
 }

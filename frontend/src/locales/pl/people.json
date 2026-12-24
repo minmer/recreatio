@@ -1,0 +1,208 @@
+{
+  "changes": {
+    "last": "Ostatnia zmiana — {what}: {line}",
+    "entry": "{what}: {line}",
+    "line": "{role} · {person} · {when}",
+    "lineNoRole": "{person} · {when}",
+    "hiddenPerson": "osoba, której imienia nie widzisz",
+    "hiddenRole": "rola, której nie widzisz",
+    "noPerson": "konto bez osoby",
+    "before": "Przed początkiem zapisu: wcześniejsze zmiany nie są zapisane.",
+    "none": "Nie zapisano jeszcze żadnej zmiany",
+    "noneBefore": "Zmieniane przed początkiem zapisu — od tego czasu bez zapisanej zmiany",
+    "noneHint": "Od teraz każda zmiana jest tu zapisywana z rolą i osobą.",
+    "act": {
+      "pageText": "Tytuł i tekst",
+      "pageParts": "Moduły",
+      "pageLogic": "Mapa logiki strony",
+      "pageLook": "Wygląd",
+      "pageSubject": "Wybór na stronie",
+      "pageSeal": "Szyfrowanie",
+      "moduleCreate": "Utworzono",
+      "moduleSave": "Ustawienia",
+      "moduleRemove": "Usunięto",
+      "menuSave": "Menu strony"
+    }
+  },
+  "person": {
+    "openTitle": "Otwórz okno osoby",
+    "unknownName": "Osoba, której imienia nie widzisz",
+    "entries": "Wpisy tej osoby",
+    "entry": {
+      "person": "Konto",
+      "seat": "Link osobisty",
+      "link": "Link dostępu"
+    },
+    "loading": "Wczytywanie…",
+    "nothing": "Nie ma tu nic, co możesz zobaczyć.",
+    "failed": "Tej części nie da się teraz wczytać.",
+    "locked": "Coś tu jest — nie jest dla Ciebie otwarte."
+  },
+  "group": {
+    "openTitle": "Otwórz okno grupy",
+    "unnamed": "Grupa, której nazwy nie widzisz",
+    "settings": "Ustawienia → Dostęp i klucze",
+    "you": {
+      "read": "Czytasz tutaj",
+      "write": "Piszesz tutaj",
+      "admin": "Prowadzisz tę grupę"
+    },
+    "youLetIn": "możesz wpuszczać",
+    "leaders": "Prowadzą:",
+    "openPage": "Otwórz stronę grupy",
+    "aRole": "(rola)",
+    "seats": "Linki osobiste",
+    "seatUnnamed": "Osoba, której imienia nie widzisz",
+    "byLink": {
+      "one": "{count} osoba przez link, do {until}",
+      "few": "{count} osoby przez link, do {until}",
+      "many": "{count} osób przez link, do {until}",
+      "other": "{count} osoby przez link, do {until}"
+    },
+    "byLinkOpen": "Przez link można dołączyć do {until}",
+    "holders": "Kto ma tę rolę",
+    "noHolders": "Nikt nie ma tej roli.",
+    "holderLink": {
+      "one": "Link „{label}” · {count} osoba",
+      "few": "Link „{label}” · {count} osoby",
+      "many": "Link „{label}” · {count} osób",
+      "other": "Link „{label}” · {count} osoby"
+    },
+    "linkNoLabel": "bez nazwy",
+    "accountNoName": "Konto bez imienia"
+  },
+  "section": {
+    "cameIn": "Jak ta osoba tu trafiła",
+    "groups": "Grupy",
+    "forms": "Wpisy w formularzach",
+    "steps": "Zadania i kroki",
+    "meeting": "Najbliższe spotkanie",
+    "chats": "Rozmowy",
+    "cogita": "Cogita",
+    "notes": "Notatki",
+    "people": "Ludzie",
+    "subgroups": "Podgrupy",
+    "things": "Rzeczy",
+    "history": "Historia"
+  },
+  "cameIn": {
+    "account": "Z kontem",
+    "link": "Przez link dostępu, bez imienia",
+    "entry": "Z wpisem w formularzu",
+    "ended": "zakończony",
+    "seat": {
+      "office": "Link osobisty, utworzony przez kancelarię",
+      "self": "Link osobisty, po własnym wpisie",
+      "link": "Link osobisty, przez link dostępu lub kod klasy",
+      "unknown": "Link osobisty"
+    }
+  },
+  "groups": {
+    "unnamed": "Grupa, której nazwy nie widzisz",
+    "since": "od {when}",
+    "how": {
+      "read": "czyta",
+      "write": "pisze",
+      "admin": "prowadzi",
+      "certify": "zatwierdza",
+      "seat": "link osobisty tutaj"
+    }
+  },
+  "forms": {
+    "unnamed": "Formularz, którego nazwy nie widzisz",
+    "open": "Otwórz w kancelarii",
+    "answers": "Odpowiedzi"
+  },
+  "meeting": {
+    "of": "{what} · {form}"
+  },
+  "chats": {
+    "last": "ostatnio {when}",
+    "kind": {
+      "area": "rozmowa grupy",
+      "channel": "kanał",
+      "group": "rozmowa grupy",
+      "direct": "we dwoje",
+      "self": "notatki",
+      "seat": "z linkiem osobistym"
+    }
+  },
+  "cogita": {
+    "unnamed": "Baza wiedzy, której nazwy nie widzisz",
+    "in": "odpowiedzi w: {area}",
+    "last": "ostatnio {when}"
+  },
+  "things": {
+    "form": "formularz",
+    "calendar": "kalendarz",
+    "library": {
+      "knowledge": "baza wiedzy",
+      "writing": "Scriptorium",
+      "books": "biblioteka",
+      "liturgy": "liturgia"
+    }
+  },
+  "history": {
+    "joined": "Dołączenie: <who>{name}</who>",
+    "left": "Odejście: <who>{name}</who>",
+    "more": {
+      "one": "Pokaż jeszcze {count}",
+      "few": "Pokaż jeszcze {count}",
+      "many": "Pokaż jeszcze {count}",
+      "other": "Pokaż jeszcze {count}"
+    },
+    "act": {
+      "rename": "Zmiana nazwy roli",
+      "retype": "Zmiana rodzaju roli",
+      "revoke": "Zakończenie roli",
+      "addHolder": "Nadanie roli",
+      "dropHolder": "Odebranie roli",
+      "makeLink": "Utworzenie linku",
+      "revokeLink": "Zakończenie linku",
+      "addressOpen": "Otwarcie adresu",
+      "addressOwner": "Przekazanie adresu",
+      "addressAlias": "Alias adresu",
+      "addressDomain": "Domena adresu",
+      "addressAudience": "Czytelnicy adresu",
+      "personForget": "Usunięcie danych wspólnej osoby",
+      "personRelease": "Udostępnienie danych wspólnej osoby",
+      "personWithdraw": "Wycofanie danych wspólnej osoby",
+      "areaRename": "Zmiana nazwy grupy",
+      "other": "Zmiana"
+    }
+  },
+  "settings": {
+    "trail": "Ustawienia → Dostęp i klucze",
+    "keys": "Dostęp i klucze",
+    "you": "Ty",
+    "held": "Klucze w tej przeglądarce",
+    "heldOf": "{held} z {all} pokoleń kluczy",
+    "published": "Pokolenia otwarte dla wszystkich",
+    "roles": "Kto co może",
+    "until": "do {when}",
+    "where": "Gdzie to zmienić",
+    "goAccess": "Linki dostępu, dostęp dla AI, osoby z formularzy, dla wszystkich",
+    "goPeople": "Ludzie i ich role",
+    "goSettings": "Administrator danych, rodzaj, rozmowa, klucze, usuwanie",
+    "goJson": "Profil i JSON"
+  },
+  "notes": {
+    "connected": "Połączone przez Ciebie jako ta sama osoba: {when}",
+    "byYou": "połączone przez Ciebie",
+    "undo": "Cofnij",
+    "samePerson": "Ta sama osoba?",
+    "same": "Ta sama",
+    "different": "Nie ta sama",
+    "differentList": {
+      "one": "{count} wpis oznaczony jako nie ta sama osoba",
+      "few": "{count} wpisy oznaczone jako nie ta sama osoba",
+      "many": "{count} wpisów oznaczonych jako nie ta sama osoba",
+      "other": "{count} wpisu oznaczonego jako nie ta sama osoba"
+    },
+    "note": "Twoja notatka",
+    "save": "Zapisz notatkę",
+    "saved": "Zapisano",
+    "failed": "Nie udało się teraz zapisać Twoich notatek.",
+    "private": "Te notatki widzisz tylko Ty — nie widzą ich te osoby ani nikt inny."
+  }
+}

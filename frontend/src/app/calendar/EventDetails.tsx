@@ -21,6 +21,8 @@ import { RecordsPanel } from './RecordsPanel';
 import { schemeOf, shownLists, shownValue } from './scheme';
 import { SchemeValue } from './SchemeInput';
 import { rich, useT } from '../core/i18n';
+import { PersonName } from '../people/PersonName';
+import { personRef } from '../people/refs';
 
 /**
  * 0070 — DAS PROGRAMM EINES TERMINS: seine Teile (aus den geladenen
@@ -274,7 +276,7 @@ export function Details({ me, areas, calendars, event, onClose, onSaved }: {
         <p className="wk-ev-people">
           {occurrence.people!.map((p) => (
             <span key={p.roleId} className={`wk-ev-person${me.ring.has(p.roleId) ? ' is-me' : ''}`}>
-              {t(`calendarApp.duty.${p.duty}`)}: <strong>{me.ring.has(p.roleId) ? t('calendarApp.details.you') : nameOfPinned(me, candidates, p.roleId)}</strong>
+              {t(`calendarApp.duty.${p.duty}`)}: <strong><PersonName refs={personRef('person', p.roleId)} hint={{ name: nameOfPinned(me, candidates, p.roleId), areaId: occurrence.areaId }}>{me.ring.has(p.roleId) ? t('calendarApp.details.you') : nameOfPinned(me, candidates, p.roleId)}</PersonName></strong>
             </span>
           ))}
         </p>

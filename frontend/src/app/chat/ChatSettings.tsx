@@ -15,6 +15,8 @@ import { type ChatDetail, type ChatRow, type Invitee, addToChat, chatMode, loadC
 import type { Me } from './chatShared';
 import { fmtDate, useT } from '../core/i18n';
 import { loadModules, type ModuleRow } from '../modules/module';
+import { PersonName } from '../people/PersonName';
+import { personRef } from '../people/refs';
 
 /* -- Aufbau (2026-12-07) ----------------------------------------------------------- */
 
@@ -117,7 +119,7 @@ export function ChatSettings({ me, chat, names, keys, onChanged }: {
           return (
             <li key={m.roleId} className="wk-row">
               <span>
-                <strong>{nameOf(m.roleId, m.kind, names, me.names)}</strong>
+                <strong><PersonName refs={personRef('person', m.roleId)} hint={{ name: nameOf(m.roleId, m.kind, names, me.names), areaId: chat.areaId }}>{nameOf(m.roleId, m.kind, names, me.names)}</PersonName></strong>
                 <span className="wk-row-side"> · {KIND[m.kind] ?? m.kind} · {m.capabilities.map((c) => (LEVEL[c] !== undefined ? t(LEVEL[c]) : c)).join(', ')}{mine ? ` · ${t('chat.askSetup.isYou')}` : ''}</span>
               </span>
               {/* 2026-12-23 (§14.3 A2) — herausnehmen darf nur, wer den Bereich führt; wer bloß hereinlässt, sieht den Knopf nicht. */}

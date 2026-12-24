@@ -22,6 +22,7 @@ import { registryPath } from './menuPath';
 import { loadPage, pageKeyOf, type MenuItem } from './page';
 import { pagePath } from '../routes';
 import { call, WorkspaceError } from '../core/session';
+import { changeCall, changeThing } from '../roles/change';
 import { t } from '../core/i18n';
 
 /** Die Adresse, auf die ein Eintrag verweist — `null`, wenn er nur Untereinträge trägt. */
@@ -75,9 +76,10 @@ export async function saveMenu(path: string, items: readonly MenuItem[]): Promis
   const send = async (sealed: boolean): Promise<{ items: number }> => {
     const key = sealed ? await keyFor(path) : null;
     if (sealed && key === null) throw new WorkspaceError(t('pages.sealed.noKey'));
-    if (key === null || items.length === 0) return call('/workspace/menu', { method: 'POST', body: JSON.stringify({ path, items }) });
+    /* §15 — unterschrieben (roles/change.ts). */
+    if (key === null || items.length === 0) return changeCall(changeThing.menu(path), 'menu-save', '/workspace/menu', { method: 'POST', body: JSON.stringify({ path, items }) });
     const seal = await import('./pageSeal');
-    await call('/workspace/menu', {
+    await changeCall(changeThing.menu(path), 'menu-save', '/workspace/menu', {
       method: 'POST',
       body: JSON.stringify({ path, items: [], sealed: await seal.sealPiece(key, seal.sealAad.menu(key.id, key.v), JSON.stringify(items)) })
     });
@@ -99,4 +101,4 @@ export async function saveMenu(path: string, items: readonly MenuItem[]): Promis
  * (Hiess `useMenuOf` — wie ein React-Haken, und der Prüfer hielt es dafür.)
  */
 export const adoptMenuOf = (path: string, from: string): Promise<{ items: number }> =>
-  call('/workspace/menu', { method: 'POST', body: JSON.stringify({ path, items: [], uses: from }) });
+  changeCall(changeThing.menu(path), 'menu-save', '/workspace/menu', { method: 'POST', body: JSON.stringify({ path, items: [], uses: from }) });

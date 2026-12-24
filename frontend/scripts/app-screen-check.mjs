@@ -92,7 +92,7 @@ function screenCourse() {
       { id: 'a', title: 'Coś w zdaniu 1', lay: ['text'], goal: [{ when: "len(segments(p, '1')) >= 2", label: 'Dwa miejsca w zdaniu 1' }] },
       { id: 'b', title: 'Coś w zdaniu 2', lay: ['text'], goal: [{ when: "len(segments(p, '2')) >= 2", label: 'Dwa miejsca w zdaniu 2' }] },
       { id: 'c', title: 'Znowu zdanie 1', needs: ['a'], lay: ['text'], goal: [{ when: "len(segments(p, '1-2')) >= 1", label: 'Coś w zdaniach 1–2' }] },
-      { id: 'two', title: 'Dokładnie dwie grupy', lay: ['text'], goal: [{ when: "found('fire') && found('bread') && len(groups()) == 2", label: 'Piec i chleb, dwie grupy' }] },
+      { id: 'two', title: 'Dokładnie dwie grupy', lay: ['text'], goal: [{ when: "found('fire')", label: 'Piec w grupie' }, { when: "found('bread')", label: 'Chleb w grupie' }, { when: 'len(groups()) == 2', label: 'Dokładnie dwie grupy' }] },
       { id: 'third', title: 'Grupa kota', lay: ['text'], goal: [{ when: "found('cat')", label: 'Kot w grupie' }] },
       { id: 'own', title: 'Sam: zdanie 4', alone: true, lay: ['text'], goal: [{ when: "len(segments(p, '4')) >= 1", label: 'Jedno miejsce w zdaniu 4' }] }
     ] }]
@@ -133,17 +133,19 @@ try {
   const url = (params) => `${pathToFileURL(html).href}?${new URLSearchParams(params)}`;
   browser = await Browser.launch();
   const page = await browser.newPage({ width: 390, height: 844, mobile: true });
+  let opened = 0;
   const open = async (params, size = [390, 844]) => {
     await page.setViewport({ width: size[0], height: size[1], mobile: size[0] < 900 });
-    await page.navigate(url(params));
+    /* a new address every time: the same address twice would not load the page again */
+    await page.navigate(url({ ...params, n: String(++opened) }));
     await page.evaluate(HELPERS);
     await page.evaluate('new Promise((r, no) => { const end = Date.now() + 30000; const go = () => (document.querySelector(".bn .bn-work") ? r() : Date.now() > end ? no(new Error("the bench did not appear: " + document.body.innerText.slice(0, 300))) : setTimeout(go, 40)); go(); })');
     await page.evaluate('__h.frame()');
   };
   const ev = (src) => page.evaluate(`(async () => { const h = __h; ${src} })()`);
   const shot = async (name) => writeFileSync(join(SHOTS, `${name}.png`), await page.screenshot());
-  /* everything the step script wants: in STEPS (scripts/screen-steps.mjs) */
-  const { steps } = await import(pathToFileURL(join(HERE, 'screen-steps.mjs')).href);
+  /* everything the step script wants: in fixtures/bench/screen-steps.mjs */
+  const { steps } = await import(pathToFileURL(join(HERE, 'fixtures/bench/screen-steps.mjs')).href);
   await steps({ open, ev, shot, ok, SIZES, page, VERBOSE });
 } catch (e) {
   fails.push(`CRASH ${e instanceof Error ? e.stack : String(e)}`);

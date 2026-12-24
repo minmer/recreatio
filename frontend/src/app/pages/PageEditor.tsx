@@ -37,6 +37,8 @@ import { PageResponsible } from './PageResponsible';
 import type { PageResponsible as Responsible } from '../areas/controllers';
 import { useT } from '../core/i18n';
 import { LangPick } from '../ui/LangPick';
+import { ChangeLine } from '../roles/ChangeLine';
+import { changeThing } from '../roles/change';
 
 export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
   path: string;
@@ -58,6 +60,7 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
   const [mode, setMode] = useState<PageMode>('page');
   const [pageLook, setPageLook] = useState<Look>(NO_LOOK);
   const [lookDirty, setLookDirty] = useState(false);
+  const [loaded, setLoaded] = useState(0);
 
   /* 0082 — „Wybór na stronie": wovon die Seite handelt. Eigener Knopf — er gilt sofort für alle Bausteine. */
   const [subject, setSubject] = useState<SubjectDecl | null>(null);
@@ -117,6 +120,8 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
     setDirty(false);
     setLookDirty(false);
     setSubjectDirty(false);
+    /* §15 — nach jedem Laden (auch nach dem Speichern) den Verlauf neu lesen. */
+    setLoaded((n) => n + 1);
 
 
     setReady(true);
@@ -170,6 +175,9 @@ export function PageEditor({ path, who, onOpenModule, accessAreaIds = [] }: {
       />
 
       <PageResponsible path={path} isPublic={accessAreaIds.length === 0} responsible={responsible} />
+
+      {/* §15.3 — wer zuletzt änderte (Rolle · Person · Zeit), und davor. Nur für die, die hier ändern dürfen. */}
+      <ChangeLine thing={changeThing.page(path)} areas={accessAreaIds} refresh={loaded} />
 
       {/*
         0054 — DAS MENÜ, über allem anderen: es steht auch über der Seite, und

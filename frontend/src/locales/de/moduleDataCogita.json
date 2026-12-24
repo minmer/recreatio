@@ -121,7 +121,10 @@
     "missingBase": "Wähle die Wissensbasis des Kurses — die Person mit Link muss ihren Bereich lesen dürfen (Rolle eines Formulars oder Freigabe).",
     "showsStrip": "Überschrift und Knopf — das Lernen öffnet sich beim Klick.",
     "showsTall": "Wie viele warten, wie viele schon gekonnt sind, und Wiederholungen zur Wahl.",
-    "showsBlock": "Wie viele jetzt warten und Wiederholungen zur Wahl."
+    "showsBlock": "Wie viele jetzt warten und Wiederholungen zur Wahl.",
+    "officeNone": "Noch kein Fortschritt in Cogita.",
+    "officeClosed": "Das Lernen dieser Person ist für dich nicht offen.",
+    "officeLastActive": "Zuletzt aktiv: {date}"
   },
   "rewards": {
     "label": "Punkte und Serie",

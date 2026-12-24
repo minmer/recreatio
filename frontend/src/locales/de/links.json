@@ -205,6 +205,7 @@
     "as": "Ich trete bei als",
     "joining": "Beitritt läuft…",
     "join": "Beitreten",
+    "leadersSee": "Wer diese Gruppe leitet, sieht, dass du dazugehörst.",
     "haveAccount": "Du hast ein Konto?",
     "noSuchLink": "Einen solchen Link gibt es nicht — kopier ihn noch einmal ganz.",
     "linkNamed": "Link mit Zugang: {label}",

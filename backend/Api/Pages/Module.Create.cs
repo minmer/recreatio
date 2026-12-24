@@ -219,10 +219,32 @@ public static partial class Module
             }
         }
 
+        /*
+         * §15 — die unterschriebene Änderung (Changes.cs). Die Rolle: mit Bereich die mit Schreibrecht dort; ohne
+         * Bereich erlaubt es niemand Bestimmtes (er steht noch auf keiner Seite) — dann das Konto selbst.
+         */
+        var role = await Changes.ModuleRoleAsync(connection, who.Value.AccountId, moduleId, areaId, creating: true, ctx.RequestAborted);
+        if (role is null)
+        {
+            await Fail(ctx, StatusCodes.Status403Forbidden, "Tego modułu nie prowadzisz.");
+            return;
+        }
+
+        var signed = await Changes.CheckAsync(ctx, connection, who.Value.AccountId, "module-create",
+            new Changes.Target("module", moduleId, Changes.ModuleThing(moduleId), role.Value, areaId));
+        if (signed is null) return;
+
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
+        if (!await Changes.RecordAsync(ctx, connection, tx, signed))
+        {
+            await tx.RollbackAsync(ctx.RequestAborted);
+            return;
+        }
+
         await using var cmd = new SqlCommand("""
             INSERT INTO app.module (id, area_id, kind, name, name_sealed, name_epoch, config, created_at, for_kind, extends_id, audience, repeat_kind)
             VALUES (@id, @area, @kind, @name, @nameSealed, @nameEpoch, @config, @now, @for, @extends, @audience, @repeat);
-            """, connection);
+            """, connection, tx);
 
         cmd.Parameters.AddBlob("@nameSealed", nameSealed);
         cmd.Parameters.AddWithValue("@nameEpoch", nameSealed is null ? DBNull.Value : nameEpoch);
@@ -242,9 +264,11 @@ public static partial class Module
         try
         {
             await cmd.ExecuteNonQueryAsync(ctx.RequestAborted);
+            await tx.CommitAsync(ctx.RequestAborted);
         }
         catch (SqlException e) when (e.Number is 2601 or 2627)
         {
+            await tx.RollbackAsync(ctx.RequestAborted);
             await Fail(ctx, StatusCodes.Status409Conflict, "Taki moduł już istnieje.");
             return;
         }

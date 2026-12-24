@@ -1,0 +1,90 @@
+/* PEOPLE-AND-GROUPS.md, Phase 1 — der Verlauf neben einer Seite (§15.3), das Fenster einer Person und einer Gruppe,
+   die eigenen Notizen „dieselbe Person". Teil von app.css: dort steht, in welcher Reihenfolge die Dateien gelten. */
+
+/* §15.3 — „Rolle · Person · Zeit", zugeklappt; dahinter die früheren Änderungen. */
+.wk-change-line > summary { font-size: var(--wk-text-sm); color: var(--wk-muted); }
+.wk-change-note { margin: 0; font-size: var(--wk-text-sm); color: var(--wk-muted); }
+.wk-change-list { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; }
+.wk-change-list li { margin: 0; }
+
+/* §9 — das Fenster einer Person oder Gruppe: ein Blatt am rechten Rand; auf dem Telefon über die ganze Breite. */
+.wk-side-back {
+  position: fixed;
+  inset: 0;
+  z-index: var(--wk-z-dialog);
+  display: flex;
+  justify-content: flex-end;
+  background: var(--wk-scrim);
+  animation: wk-fade-in 0.12s ease-out;
+}
+.wk-side {
+  box-sizing: border-box;
+  width: min(30rem, 100%);
+  height: 100%;
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: var(--wk-space-4);
+  padding: var(--wk-space-3) var(--wk-space-5) calc(var(--wk-space-5) + env(safe-area-inset-bottom, 0px));
+  border-left: 1px solid var(--wk-line);
+  background: var(--wk-surface);
+  color: var(--wk-ink);
+  box-shadow: var(--wk-shadow-dialog);
+  outline: none;
+}
+.wk-side-bar { display: flex; align-items: center; gap: var(--wk-space-2); }
+.wk-side-fill { flex: 1 1 auto; }
+.wk-side-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  border: 0;
+  border-radius: var(--wk-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.wk-side-btn:hover { background: var(--wk-ground); }
+.wk-side-head { display: grid; gap: var(--wk-space-2); }
+.wk-side-head > .wk-h2 { margin: 0; overflow-wrap: anywhere; }
+.wk-side-entries { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--wk-space-1) var(--wk-space-3); font-size: var(--wk-text-sm); color: var(--wk-muted); }
+.wk-side-entries li { display: inline-flex; align-items: center; gap: var(--wk-space-1); }
+.wk-side-sections { display: grid; gap: var(--wk-space-4); }
+.wk-side-section { display: grid; gap: var(--wk-space-2); padding-top: var(--wk-space-3); border-top: 1px solid var(--wk-line); min-width: 0; }
+.wk-side-section > .wk-h3 { margin: 0; }
+.wk-side-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
+.wk-side-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--wk-space-1) var(--wk-space-3); min-width: 0; }
+.wk-side-list .wk-side-main { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.wk-side-quiet, .wk-side-locked { margin: 0; font-size: var(--wk-text-sm); color: var(--wk-muted); }
+.wk-side-locked { font-style: italic; }
+/* Teil 3 — der Kopf der Gruppe: der Weg der Eltern, der Name mit dem Zahnrad; Unterüberschriften, wer hinter einer Rolle steht. */
+.wk-side-trail { overflow-wrap: anywhere; }
+.wk-side-title { display: flex; align-items: center; gap: var(--wk-space-2); }
+.wk-side-title > .wk-h2 { margin: 0; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.wk-side-sub { margin: var(--wk-space-2) 0 0; font-size: var(--wk-text-sm); color: var(--wk-muted); font-weight: 600; }
+.wk-side-holders { flex: 1 1 100%; }
+.wk-side-holders > .wk-side-list { margin-top: var(--wk-space-2); padding-left: var(--wk-space-3); }
+/* Teil 4 — die eigenen Notizen. */
+.wk-side-note { display: grid; gap: var(--wk-space-1); }
+.wk-side-note > .wk-input { width: 100%; resize: vertical; }
+.wk-side-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--wk-space-2); }
+@media (max-width: 40rem) {
+  .wk-side { width: 100%; border-left: 0; padding-inline: var(--wk-space-4); }
+}
+
+/* Ein Name, der ein Fenster öffnet: sieht aus wie der Text, an dem er steht. */
+.wk-person-name {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+.wk-person-name:hover, .wk-person-name:focus-visible { text-decoration-style: solid; }

@@ -34,7 +34,9 @@ namespace Api;
 /// </summary>
 public static partial class Chat
 {
-    public sealed record EditRequest(int Version, int Epoch, string BodySealed, string Signature, long SignedAt);
+    public sealed record EditRequest(int Version, int Epoch, string BodySealed, string Signature, long SignedAt,
+        /* §15.2 (Phase 1) — 2: die Person der Nachricht ist mit unterschrieben. Fehlt: 1, wie vorher. */
+        int? RecordV = null);
 
     private sealed record MessageRow(
         Guid Id, Guid ChatId, Guid? AuthorRole, Guid? AuthorSeat, int Version, bool Deleted,
@@ -99,20 +101,23 @@ public static partial class Chat
     /// überschreiben einander nicht still (409).
     /// </summary>
     private static async Task<DateTimeOffset?> WriteVersionAsync(
-        HttpContext ctx, SqlConnection connection, MessageRow message, Incoming next, int version)
+        HttpContext ctx, SqlConnection connection, MessageRow message, Incoming next, int version, int recordV = 1)
     {
         var now = DateTimeOffset.UtcNow;
+        /* 0150 — die Fassung des Datensatzes, sobald es die Spalte gibt. */
+        var withV = await Schema.ChangesAsync(connection, ctx.RequestAborted);
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ctx.RequestAborted);
 
         try
         {
-            await using (var update = new SqlCommand("""
+            await using (var update = new SqlCommand($"""
                 UPDATE app.chat_message
                    SET epoch = @epoch, body_sealed = @body, body_sha256 = @hash, signature = @sig, signed_at = @signed,
-                       version = @version, edited_at = @now, changed_at = @now
+                       version = @version, edited_at = @now, changed_at = @now{(withV ? ", record_v = @rv" : "")}
                  WHERE id = @id AND version = @previous AND deleted_at IS NULL;
                 """, connection, tx))
             {
+                if (withV) update.Parameters.AddWithValue("@rv", recordV == 2 ? (object)(byte)2 : DBNull.Value);
                 update.Parameters.AddWithValue("@id", message.Id);
                 update.Parameters.AddWithValue("@epoch", next.Epoch);
                 update.Parameters.AddWithValue("@body", next.Body);
@@ -132,12 +137,13 @@ public static partial class Chat
                 }
             }
 
-            await using (var keep = new SqlCommand("""
+            await using (var keep = new SqlCommand($"""
                 INSERT INTO app.chat_message_version
-                    (message_id, version, epoch, body_sealed, body_sha256, signature, signed_at, created_at)
-                VALUES (@id, @version, @epoch, @body, @hash, @sig, @signed, @now);
+                    (message_id, version, epoch, body_sealed, body_sha256, signature, signed_at, created_at{(withV ? ", record_v" : "")})
+                VALUES (@id, @version, @epoch, @body, @hash, @sig, @signed, @now{(withV ? ", @rv" : "")});
                 """, connection, tx))
             {
+                if (withV) keep.Parameters.AddWithValue("@rv", recordV == 2 ? (object)(byte)2 : DBNull.Value);
                 keep.Parameters.AddWithValue("@id", message.Id);
                 keep.Parameters.AddWithValue("@version", version);
                 keep.Parameters.AddWithValue("@epoch", next.Epoch);
@@ -166,14 +172,17 @@ public static partial class Chat
     }
 
     /// <summary>Was unterschrieben wird — dieselbe Nachricht, die nächste Nummer.</summary>
-    private static MessageVersionRecord VersionRecordOf(Guid messageId, Incoming next, Guid author, int version) => new()
+    private static MessageVersionRecord VersionRecordOf(Guid messageId, Incoming next, Guid author, int version,
+        Guid? person = null, int recordV = 1) => new()
     {
         Id = messageId,
         MessageId = messageId,
         Version = version,
         AuthorRoleId = author,
         BodyHash = next.BodyHash,
-        CreatedUtc = next.SignedAt
+        CreatedUtc = next.SignedAt,
+        RecordVersion = recordV == 2 && person is not null ? 2 : 1,
+        AuthorPersonId = recordV == 2 ? person : null
     };
 
     private static async Task EditAsync(HttpContext ctx, Db db, Guid id, EditRequest body)
@@ -227,13 +236,21 @@ public static partial class Chat
             signKey = await cmd.ExecuteScalarAsync(ctx.RequestAborted) as byte[];
         }
 
-        if (signKey is null || !VerifySignature(VersionRecordOf(id, next, author, body.Version), signKey, next.Signature))
+        /* §15.2 — Fassung 2 unterschreibt die Person der Nachricht mit; ohne Person gibt es nur Fassung 1. */
+        var recordV = RecordVOf(body.RecordV);
+        if (recordV == 2 && message.AuthorPerson is null)
+        {
+            await Fail(ctx, StatusCodes.Status400BadRequest, "Ta wiadomość nie ma osoby — jej wersję podpisuje się bez niej.");
+            return;
+        }
+
+        if (signKey is null || !VerifySignature(VersionRecordOf(id, next, author, body.Version, message.AuthorPerson, recordV), signKey, next.Signature))
         {
             await Fail(ctx, StatusCodes.Status400BadRequest, "Podpis tej wersji się nie zgadza.");
             return;
         }
 
-        var at = await WriteVersionAsync(ctx, connection, message, next, body.Version);
+        var at = await WriteVersionAsync(ctx, connection, message, next, body.Version, recordV);
         if (at is null) return;
 
         await ctx.Response.WriteAsJsonAsync(new { messageId = Ids.ToText(id), version = body.Version, editedAt = at.Value });
