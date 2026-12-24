@@ -15,9 +15,18 @@
  *   2 towers   a region whose parts are towers: towers at full height with discs and short names, siblings medium and dimmed; the
  *              roads of the region and leaving it; labs as low buildings. Towers, roads and symbols can be tapped.
  * </code>
- * A badge: three shares summing to 100 (never touched · met · conquered) and the situation symbols; tapped or hovered it explains
- * itself in words and offers one action. Breadcrumb, the sea and the phone's back go out the same steps. Pinch and wheel only
- * move the camera — what is shown and tappable follows the focus level alone.
+ * 2026-12-24 (documentation/world-map/MAP-USE-ORDER.md) — HOW PEOPLE USE THE MAP, replacing the sheet, the header row and the
+ * situations: <code>
+ *   the box      one box above its thing (`boxNow`; the picture places it in every frame, `boxAnchor.ts`, never clamped): the house,
+ *                a region (its hub), a tower, a laboratory, a person, a path — a name, one line, at most three buttons; "More" is a
+ *                page with one way back; an attack takes the whole stage. One tap opens, the same tap closes, nothing is swallowed
+ *   the circle   the only control at the top: its ring shows the steps of the region one is in (a region is a chapter,
+ *                `model/chapters.ts`); a tap opens the travel book (next step, the region, all regions, what was won, settings)
+ *   next step    `model/nextStep.ts`: exactly one; its thing glows and carries the arrow; its box opens when the map opens
+ *   zoom         the level follows what one looks at (`mapFeel.ts`): checked at rest, with hysteresis; the camera never moves for it.
+ *                A tower large enough on the screen is hit at any level; a tap never zooms out
+ *   paths        targets only from a chosen tower, and only its own (`pathPick`); hovering only names a thing
+ * </code>
  *
  * 2026-12-18 (r7, Part F phase 2) — the picture is the map's stage (`map3d/MapStage.tsx`): full graphics = the 3D map, simple = the 2D
  * canvas; the light, the graphics choice, the guards and the hand-over live there. This view only says what to show.
@@ -25,6 +34,9 @@
 
 import { forwardRef, Fragment, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { setLabApproach, useLabApproach } from '../../../ui/stage/stageSettings';
+import { canBrowserFull, holdBare, stageBack, toggleBrowserFull } from '../../../ui/stage/stageStore';
+import { MAP_LIGHTS, type MapLight } from '../wmDaylight';
+import { useMotion } from '../../../ui/motion';
 
 import type { T } from '../../../core/i18n';
 import { useBackStep } from '../../../chat/backStep';
@@ -32,7 +44,7 @@ import { TowerLayers } from '../../worksheet/LayerLinks';
 import type { PanelActions } from '../WorldPanels';
 import type { PlayEvent, TowerButton } from '../WorldPillars';
 import { MapStage, type StageHandle } from '../map3d/MapStage';
-import type { M3Shield } from '../map3d/m3Types';
+import { guardianColour, LIGHT_COOL, LIGHT_WARM, RUN_MS } from '../map3d/m3Guardians';
 import type { SharedCam } from '../../follow/followModel';
 import { groupTint, mix as mixRgb, oklch, rgbCss, roleColour, type LineColour, type Rgb, type Role } from '../wmColors';
 /** 2026-12-19 (§4) — the knowledge colour (dark value): tower fill by state. */
@@ -43,10 +55,12 @@ import { sceneOf, type Scene } from '../wmScene';
 import { dueOf, readyNow } from '../wmViews';
 import type { WorldState } from '../wmState';
 import { HOME, type Lines, type World } from '../wmTypes';
-import { attackableIn, isFading, rankNameKey, ROOT, type StoryOffer } from '../model';
-import { RegionPlay, type PlayMode } from '../play/RegionPlay';
-import { SituationsBar } from '../play/SituationsBar';
-import type { RunLearner } from '../play/AttackRun';
+import { attackableIn, chapterHomes, chaptersOf, chapterTower, chapterWrites, FADING_OFFER_KEY, isFading, LAB_STAGES, nextStepOf, offerDayOf, rankNameKey, ROOT, storyEndingWaits, type Chapter, type NextStep } from '../model';
+import { ChallengeMoment, ChallengeRun, type MapMoment, type MomentEnd, type PlayMode, type RunLearner } from '../play/ChallengeRun';
+import { challengeBox, challengeNeed, missingLine, personBox, type BoxButton } from '../play/challengeBox';
+import { PersonTalk } from '../play/PersonTalk';
+import type { ChallengeState, ChallengeTarget } from '../model/challenge';
+import { personNeedsOf, type PersonNeeds } from '../model/person';
 import type { WorldModel } from '../play/useWorldModel';
 import type { Card } from '../../cardBasics';
 import type { Lang } from '../../lang';
@@ -54,33 +68,35 @@ import type { WorldPlayback } from '../wmViews';
 import { leaky, pathTo, type RgRegion } from './rgBuild';
 import { fieldAt } from './rgFields';
 import { viewChecks, type ViewWarning } from './rgChecks';
-import { sameTarget, sharesOf, type RegionLayer, type RgTarget, type ScreenBox } from './rgDraw';
-import { loseItems, loseText, tipKey, tipPlace, tipPointer, TipSwitch } from './rgTip';
+import { sameTarget, type GuardianGather, type GuardianGaveWay, type GuardianLightRun, type GuardianMark, type RegionLayer, type RgTarget, type ScreenBox, type WalkerTalk } from './rgDraw';
+import { tipKey, tipPlace, tipPointer, TipSwitch } from './rgTip';
 import { outlineOf, type MapOutline } from './rgOutline';
 import { HubLegendRows, hubDepth } from './HubLegend';
-import { battleOf, fitLine, HINT_MAX, prereqOf, wayOf, type Battle, type Prereq } from './rgEffort';
+import { battleOf, prereqOf, wayOf, type Battle } from './rgEffort';
 import { PrereqBar } from './PrereqBar';
-import { layersOf, storyPositionOf, storyWaits, type MapLayers, type StoryLayer } from './rgLayers';
+import { layersOf, storyPositionOf, type MapLayers, type StoryLayer } from './rgLayers';
 import { LENSES, regionProgress, towerLook, type Lens, type LensLine, type TowerLook } from './rgLenses';
 import { towerFocus } from './rgScene';
-import { badgeOf, chainMarkOf, endTower, focusLevel, groundMeaning, homeRegionOf, islandExtent, itemTowers, regionLayerOf, topIndexOf, viewScene, type LayerItem } from './rgView';
+import { badgeOf, chainMarkOf, endTower, focusLevel, groundMeaning, homeRegionOf, islandAnchors, islandExtent, itemTowers, regionLayerOf, topIndexOf, viewScene, type LayerItem } from './rgView';
 import { shortName, wrapName } from './rgShort';
 import type { MapData } from './useMapData';
-import { keepTourSeen, MapTour } from './MapTour';
+import { keepTourSeen, MapTour, TOUR_STEPS } from './MapTour';
 import { HouseArrow } from './HouseArrow';
-import { MapSheet, type SheetState } from './MapSheet';
+import { anchorKey, type BoxAnchor, type MapBoxAt } from './boxAnchor';
+import { BOX_FRESH_MS, fillOf, levelRegion, MOMENT_MS, MOMENT_QUICK_MS, SETTLE_MS, tapSlop, TOWER_HIT_PX } from './mapFeel';
+import { dragThrough } from '../../../ui/above';
 import { dockOf, grew, insetOf, placeOf, WIDE_PX } from './mapInset';
 import { NO_INSET, type Inset } from '../map3d/m3Inset';
 import './regions.css';
 
-/** What the play side (Trenuj / Atakuj, the situations) needs of the host. */
+/** What the play side (Kennenlernen / Herausfordern, a person's questions) needs of the host. */
 export interface PlayHost {
   readonly learner: RunLearner;
   readonly cardsByGroup: ReadonlyMap<string, readonly Card[]>;
   readonly lang?: Lang;
-  /** Trenuj: open the explanation path of the first of these towers (the host's own way: led to it). */
+  /** Kennenlernen: open the explanation path of the first of these towers (the host's own way: led to it). */
   readonly onTrain: (towers: readonly string[]) => void;
-  /** 2026-12-20 — what of an attack is showing: while its questions cover the map ('run'), the host keeps the map's state still. */
+  /** 2026-12-20 — what of a challenge is showing: while its questions cover the map ('run'), the host keeps the map's state still. */
   readonly onMode?: (mode: PlayMode) => void;
 }
 
@@ -118,7 +134,7 @@ export interface MapViewProps {
   /** The way card of a running navigation (the map's own). */
   readonly under: ReactNode;
   /** Where the view opens (default: the world, lens "map") — for static renders in checks. */
-  readonly initial?: { readonly at?: string; readonly lens?: Lens; readonly choice?: string; readonly regionPanel?: boolean; readonly tower?: string; readonly lead?: boolean; readonly item?: LayerItem; readonly hint?: RgTarget; readonly legend?: boolean; readonly shields?: readonly { readonly tower: string; readonly events: readonly ('right' | 'wrong' | 'hint')[] }[] };
+  readonly initial?: { readonly at?: string; readonly lens?: Lens; readonly choice?: string; readonly regionPanel?: boolean; readonly tower?: string; readonly lead?: boolean; readonly item?: LayerItem; readonly hint?: RgTarget; readonly legend?: boolean; readonly more?: boolean; readonly help?: boolean };
   /** Round 5: a question's "time" (1 by default) by card key — the minutes of a battle. */
   readonly cardTime?: (card: string) => number;
   /**
@@ -169,6 +185,8 @@ export interface MapViewProps {
   readonly enterItem?: (kind: 'lab' | 'story' | 'lesson', id: string, how?: 'walker') => boolean;
   /** 2026-12-22 (RUIN ↔ STAGE seam, L6) — how far each laboratory's building stands (0–10), from the learner; passed to the 3D map. */
   readonly labStages?: ReadonlyMap<string, number>;
+  /** 2026-12-24 (MAP-USE-ORDER §4) — the host's own settings, shown in the travel book (its menu, points, replay); `close` closes the book. */
+  readonly book?: (close: () => void) => ReactNode;
 }
 
 export interface MapChosen { readonly kind: 'place' | 'section' | 'region' | 'story' | 'lab' | 'lesson'; readonly id: string }
@@ -203,12 +221,18 @@ export interface MapViewHandle {
   lead(story: string | null, to: string | null): number;
   skip(): void;
   walkerSpot(story: string): { readonly x: number; readonly y: number } | null;
+  /** 2026-12-24 (GUARDIANS-ORDER §6) — where a guardian stands on the screen now (viewport px, the middle of his figure); null: not drawn. */
+  guardianSpot(tower: string): { readonly x: number; readonly y: number } | null;
   camera(): { readonly x: number; readonly y: number; readonly dist: number; readonly yaw: number; readonly tilt: number; readonly h?: number } | null;
   /**
    * 2026-12-23 (Z6, C.5.1 "going out is the same way back", C.5.2 "the map stays where it is") — after a place entered with
    * `approach`: the camera goes back to where it stood before the approach. Nothing when the map was moved since.
    */
   retreat(): void;
+  /** 2026-12-24 (§7) — after something finished: the box of the new next step opens. */
+  showNext(): void;
+  /** §8.1 — what the ending of this story waits for, in words; null: it does not wait. */
+  storyWaits(story: string): string | null;
 }
 
 /** The region colours (one per top region, in order). */
@@ -247,19 +271,57 @@ interface SheetSpec {
   readonly close: () => void;
 }
 
-/** Round 5 — the one-line hint: what it is about, where that stands (CSS px in the stage) and its text. */
-type Hint = { readonly target: RgTarget; readonly box: ScreenBox; readonly text: string; readonly share?: readonly [number, number, number]; readonly lose?: string; readonly prereq?: Prereq };
+/** Round 5 — the one-line hint (2026-12-24: hovering with a mouse only names the thing): what, where (CSS px in the stage), its name. */
+type Hint = { readonly target: RgTarget; readonly box: ScreenBox; readonly text: string };
 
-/** The legend opens by itself once per page load (kept in memory only — the view writes nothing anywhere). */
-let legendShownOnce = false;
-/** How long the automatic legend stays (ms). */
-const LEGEND_AUTO_MS = 7000;
-/** At most so many missing towers named on a waiting story's card. */
+/** At most so many missing towers named in a waiting story's box. */
 const LACKS_SHOWN = 3;
-/** 2026-12-24 — how many towers of a story its man's card names ("It goes past: …"). */
-const THROUGH_SHOWN = 4;
+/** A button of the box above the thing (at least 44 × 44 px, `regions.css`). */
+/** 2026-12-24 (GUARDIANS-ORDER §6) — a moment of a challenge the map shows now (`since`: performance.now() at its start). */
+interface MomentNow { readonly m: MapMoment; readonly since: number; readonly resolve: (e: MomentEnd | void) => void }
+type BoxBtn = { readonly key: string; readonly label: string; readonly run: () => void; readonly line?: boolean; readonly title?: string; readonly data?: Readonly<Record<string, string>>; readonly peek?: (on: boolean) => void };
+/** What the box above a thing shows: a name, one line, at most three buttons ("More" opens `more` as a page). */
+interface BoxSpec {
+  readonly key: string;
+  readonly kind: string;
+  readonly anchor: BoxAnchor;
+  readonly title: string;
+  readonly mark?: ReactNode;
+  readonly line?: string | null;
+  readonly extra?: ReactNode;
+  readonly buttons: readonly BoxBtn[];
+  readonly more?: SheetSpec | null;
+  readonly attrs?: Readonly<Record<string, string | number>>;
+  readonly close: () => void;
+}
+/** The next step as the map shows it: its thing (box key), why, about how long, its one button, how to open its box. */
+type NextThing = { readonly key: string; readonly reason: string; readonly time: string | null; readonly go: BoxBtn | null; readonly select: () => void };
+/** The box key of a next step's thing (the house for a choice). */
+const nextKeyOf = (n: NextStep | null): string | null => {
+  if (n === null) return null;
+  switch (n.kind) {
+    case 'teacher': return `place:${n.tower}`;
+    case 'resume': return n.what === 'path' ? null : `${n.what}:${n.id}`;
+    case 'fading': return `region:${n.region}`;
+    case 'choose': return 'start';
+    default:
+      if (n.step.kind === 'towers') return n.tower !== undefined ? `place:${n.tower}` : `region:${n.region}`;
+      if (n.step.kind === 'lab') return n.step.lab === undefined ? `region:${n.region}` : `lab:${n.step.lab}`;
+      return n.step.story === undefined ? `region:${n.region}` : `story:${n.step.story}`;
+  }
+};
 /** The story's last look at a place (Map3D's STORY_NEAR × 2): the box a panel opened "still" makes room for. */
 const STILL_NEAR = 140;
+/**
+ * 2026-12-24 (browser check) — a finger's tap on the map ends a moment on its lift; the click the browser sends after it would land on
+ * the question that has the screen again (an answer chosen by mistake). That one click is swallowed (within GHOST_MS).
+ */
+const GHOST_MS = 450;
+const swallowGhostClick = (): void => {
+  const stop = (e: MouseEvent): void => { e.stopPropagation(); e.preventDefault(); window.removeEventListener('click', stop, true); };
+  window.addEventListener('click', stop, true);
+  window.setTimeout(() => window.removeEventListener('click', stop, true), GHOST_MS);
+};
 
 export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(p, handleRef) {
   const { data, world, lines, state, t, nameOf } = p;
@@ -287,10 +349,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const lessonIds = data.lessonIds ?? NO_IDS;
   const leadBy = data.leadBy ?? NO_LEAD;
   const [hint, setHint] = useState<Hint | null>(null);
-  /** Feedback 2026-12-19 (point 9): the story walker tapped or clicked — its card (title, summary, open) beside the tap. */
+  /** Feedback 2026-12-19 (point 9): the story walker tapped or clicked — 2026-12-24: her box above her head. */
   const [walkerCard, setWalkerCard] = useState<{ readonly id: string } | null>(null);
-  const walkerCardEl = useRef<HTMLDivElement | null>(null);
-  const walkerAt = useMemo(() => (walkerCard === null ? null : { id: walkerCard.id, el: walkerCardEl }), [walkerCard]);
   const hintRef = useRef<Hint | null>(null);
   hintRef.current = hint;
   /* 2026-12-19 (owner): the one label is a tooltip next to the pointer — where the pointer is (stage px), the element, the switch. */
@@ -298,21 +358,35 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const tipEl = useRef<HTMLDivElement | null>(null);
   const tip = useRef(new TipSwitch());
   const tipWait = useRef(0);
-  /* Round 3 part B: the answers of the attack running now, per tower (the station look draws them as a shield on the map). */
-  const [shieldLog, setShieldLog] = useState<ReadonlyMap<string, readonly ('right' | 'wrong' | 'hint')[]>>(() => new Map((p.initial?.shields ?? []).map((x) => [x.tower, x.events] as const)));
-  const [legendOpen, setLegendOpen] = useState<'auto' | 'open' | null>(() => {
-    if (p.initial?.legend !== undefined) return p.initial.legend ? 'open' : null;
-    if (legendShownOnce) return null;
-    legendShownOnce = true;
-    return 'auto';
-  });
-  useEffect(() => {
-    if (legendOpen !== 'auto') return undefined;
-    const tm = window.setTimeout(() => setLegendOpen((x) => (x === 'auto' ? null : x)), LEGEND_AUTO_MS);
-    return () => window.clearTimeout(tm);
-  }, [legendOpen]);
-  /** A situation "gotowe do ataku": this region's panel opens straight in the attack. */
-  const [autoAttack, setAutoAttack] = useState<string | null>(null);
+  /** 2026-12-24 (MAP-USE-ORDER §3, §4) — the long content of the open box as a page, the travel book, a challenge over the whole stage, „Something else", the conquest shown once. */
+  /* The box key whose "More" page is open; `initial.more` (static renders in checks): the page of whatever box opens first ('*'). */
+  const [more, setMore] = useState<string | null>(p.initial?.more === true ? '*' : null);
+  const [book, setBook] = useState(p.initial?.legend === true);
+  /* 2026-12-24 (GUARDIANS-ORDER §9) — "?" at the top right: always closed at first, opens only on a tap (`initial.help` for static renders). */
+  const [help, setHelp] = useState(p.initial?.help === true);
+  /* The light as the travel book shows it (the stage keeps it; read when the book opens). */
+  const [lightNow, setLightNow] = useState<MapLight | null>(null);
+  /*
+    2026-12-24 (GUARDIANS-ORDER §4–§7) — A CHALLENGE OF THE GUARDIANS, OR A PERSON WHO ASKS FIRST: the question has the whole screen
+    (ChallengeRun / PersonTalk); the map shows what an answer did for a moment (`moment`) while the questions stay mounted, unseen.
+  */
+  const [challenge, setChallenge] = useState<ChallengeTarget | null>(null);
+  /** The challenge as the model has it now (the map draws its guardians from it). */
+  const [chState, setChState] = useState<ChallengeState | null>(null);
+  const [moment, setMoment] = useState<MomentNow | null>(null);
+  const momentRef = useRef<MomentNow | null>(null);
+  /** Where the current stage gathers — the same start and the same members for the whole stage (a new start: they walk again). */
+  const [gatherAt, setGatherAt] = useState<GuardianGather | null>(null);
+  /** Who gave way in this run (he bows and goes, his tower sinks, flowers come up there), until the run closes. */
+  const [gaveLog, setGaveLog] = useState<readonly GuardianGaveWay[]>([]);
+  const [talk, setTalk] = useState<{ readonly id: string; readonly asks: readonly string[] } | null>(null);
+  /** The questions have the screen: no box, no "?", no travel book, no arrow. */
+  const covering = challenge !== null || talk !== null;
+  const motion = useMotion();
+  const [alt, setAlt] = useState(false);
+  const [conquest, setConquest] = useState<string | null>(null);
+  /** The next flight to a region goes there whatever the zoom (going out: the sea, back, the travel book). */
+  const flyAlways = useRef(false);
   /** Today's lesson (a writer marks it): a highlight in this session only. */
   const [today, setToday] = useState<string | null>(null);
   const [tourAt, setTourAt] = useState<number | null>(null);
@@ -328,15 +402,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   /* 2026-12-23 (Z6) — where the camera stood before an approach (the 3D camera, else the last box of the simple map): `retreat` goes back. */
   const backOut = useRef<{ readonly cam: ReturnType<MapViewHandle['camera']>; readonly box: readonly [number, number, number, number] | null } | null>(null);
   const reflyTimer = useRef(0);
-  const [sheetSt, setSheetSt] = useState<{ readonly key: string; readonly s: SheetState } | null>(null);
-  const [playMode, setPlayMode] = useState<PlayMode>('panel');
-  const [lensOpen, setLensOpen] = useState(false);
-  const [debugOpen, setDebugOpen] = useState(false);
-  const sheetKeyRef = useRef('');
-  const sheetOpenRef = useRef(false);
-  /** The attack's own parts: the self-rating and the result want the sheet open; the questions take the whole stage (`MapSheet` `run`). */
-  const onPlayMode = (m: PlayMode) => { setPlayMode(m); p.play?.onMode?.(m); if (m === 'self' || m === 'result') setSheetSt({ key: sheetKeyRef.current, s: 'open' }); };
-  const collapseSheet = () => setSheetSt({ key: sheetKeyRef.current, s: 'peek' });
+  /** The challenge's own parts (the questions cover the map): the host keeps the map's state still meanwhile. */
+  const onPlayMode = (m: PlayMode) => { p.play?.onMode?.(m); };
   const measure = () => {
     const el = stageRef.current;
     if (el === null) return;
@@ -415,6 +482,32 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     });
   }, [data.layerInput, data.episodeIns, state, mst, p.storyAt]);
 
+  /* -- 2026-12-24 (MAP-USE-ORDER §6, §7) — every region a chapter; exactly one next step ------------------------------------------ */
+  const labStageOf = (id: string): number => p.labStages?.get(id) ?? 0;
+  const thingAnchors = useMemo(() => islandAnchors(data.layers), [data.layers]);
+  const homes = useMemo(() => chapterHomes({ nodes: map.nodes, leafOf: map.leafOf, hints: data.hints, anchors: thingAnchors }), [map, data.hints, thingAnchors]);
+  const chapters = useMemo((): ReadonlyMap<string, Chapter> | null => (mdl === null || mdl.world === null ? null : chaptersOf({
+    world: mdl.world, conquered,
+    stories: layers.stories.map((s) => ({ id: s.id, ...(s.question === undefined ? {} : { question: s.question }), parts: s.parts, ...(s.progress === undefined ? {} : { progress: s.progress }) })),
+    labs: layers.labs.map((l) => ({ id: l.id, stage: labStageOf(l.id) })), home: homes, questionOf: (k) => map.nodes.get(k)?.question, values: mdl.learnerValues
+  })), [mdl, mst, state, layers, homes, p.labStages, map]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Fading is offered at most once a day (this device): the day read once — the offer shown now stays until it is done. */
+  const offerKey = FADING_OFFER_KEY(p.tour?.seenKey ?? 'map');
+  const [fadingDay] = useState(() => { try { return Number(window.localStorage.getItem(offerKey) ?? '0'); } catch { return 0; } });
+  const markFading = () => { try { window.localStorage.setItem(offerKey, String(offerDayOf(Date.now()))); } catch { /* private mode: offered again */ } };
+  const next = useMemo((): NextStep | null => (chapters === null || mdl === null || mdl.world === null || mst === null || !p.canLearn ? null : nextStepOf({
+    world: mdl.world, state: mst, now: mdl.now, chapters, tasks: p.tasks ?? null,
+    begun: {
+      stories: layers.stories.filter((s) => s.progress !== undefined && !s.progress.done && s.progress.partsDone > 0).map((s) => ({ id: s.id, ...(s.progress?.at === undefined ? {} : { part: s.progress.at }) })),
+      labs: layers.labs.map((l) => ({ id: l.id, stage: labStageOf(l.id) })), path: null
+    },
+    fadingOffered: fadingDay === offerDayOf(mdl.now), current: at, training: (k) => mdl.training(k)?.towers ?? []
+  })), [chapters, mdl, mst, p.canLearn, p.tasks, layers, at, fadingDay, p.labStages]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Whether the learner's progress is known here at all (no model: the map says nothing about what is next, never "all done"). */
+  const nextKnown = chapters !== null && mdl !== null && mdl.world !== null && mst !== null && p.canLearn;
+  /** §8.1 — the ending of a chapter's story waits for its towers and its laboratory (null: it does not wait). */
+  const endingWaitsOf = (story: string) => (chapters === null ? null : storyEndingWaits(chapters.get(homes.get(story) ?? ''), story));
+
   /* -- The scene: on the island's geometry (same heights, discs, roads as the world's own scene computes) ---------- */
   const extent = useMemo(() => islandExtent(island), [island]);
   const baseScene = useMemo(() => sceneOf(world, lines, state, island.geometry, { placeColour: towerColour, lineColour: p.lineColour, fallback: FALLBACK }), [world, lines, state, island, p.lineColour, topIndex]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -490,7 +583,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const pinAt = useRef<NonNullable<RegionLayer['onPin']>>(() => undefined);
   const itemKey = item === null ? '' : `${item.kind}:${item.id}`;
   const extraLanes = useMemo(() => (route === null ? null : new Set(route)), [route?.join(' ')]); // eslint-disable-line react-hooks/exhaustive-deps
-  const layer = useMemo(() => regionLayerOf({
+  const baseLayer = useMemo(() => regionLayerOf({
     island, lines, at, tower, lens, activeLine: flow, isFlow: flow !== null, stageSet, layers, item, told: walkerCard?.id ?? null, noLearner: !p.canLearn, conquered, topIndex, hue: hueOf, station: stationLook, order,
     lessonIds, extraLanes, goal: p.goal, today, towerLabel: short, onPoint: (tg, box, how) => pointAt.current(tg, box, how), onPin: (x, y, on) => pinAt.current(x, y, on),
     needsOf, buildsOf, begun: begunOf, wayOnGround: tower !== null && !conquered(tower) && (leadFocus?.remaining.size ?? 0) === 0,
@@ -503,11 +596,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     /* 2026-12-19 (map round 4, §5): whose each field is, in the model's words (held · contested = fading · lost = held once, no longer). */
     ...(mst === null || mdl === null ? {} : { owner: (id: string) => { const mt = mst.towers.get(id); if (mt === undefined) return 'new' as const; if (mt.conquered) return isFading(mt, mdl.now) ? 'contested' as const : 'held' as const; return mt.levels > 0 && mt.peak >= mt.levels ? 'lost' as const : 'new' as const; } })
   }), [island, map, at, looks, mdl, lens, flow, stageSet, tower, lines, state, mst, order, topIndex, layers, itemKey, data.names, t, lessonIds, extraLanes, p.goal, today, leadFocus, walkerCard?.id, p.canLearn]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { p.onLayer?.(layer, scene); }, [layer, scene]); // eslint-disable-line react-hooks/exhaustive-deps
   /* 2026-12-22 (order C.8) — laboratories have no seals any more: the 3D map draws their building from `labStages` (the host's). */
 
   /* -- Moving: the camera glides, nothing is rebuilt ------------------------------------------------------------------------- */
-  const goTo = (key: string | null, open = false) => { setAt(key); setTower(null); setLead(false); setPanel(null); setRegionPanel(open && key !== null); setStartPanel(false); setLane(null); setHint(null); };
+  const goTo = (key: string | null, open = false) => { setAt(key); setTower(null); setLead(false); setPanel(null); setRegionPanel(open && key !== null); setStartPanel(false); setLane(null); setWalkerCard(null); setAlt(false); setHint(null); };
   const boxOf = (key: string | null): readonly [number, number, number, number] => {
     const n = key === null ? null : map.nodes.get(key) ?? null;
     if (n === null) return island.box;
@@ -518,12 +610,137 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     [Math.min(...pts.map((x) => x[0])) - R, Math.min(...pts.map((x) => x[1])) - R, Math.max(...pts.map((x) => x[0])) + R, Math.max(...pts.map((x) => x[1])) + R];
   /* Before the renderer knows its size, the flight waits there and starts at the target. */
   const fly = (box: readonly [number, number, number, number]) => { backOut.current = null; lastFly.current = box; pillars.current?.flyTo(box); };
+  /**
+   * 2026-12-24 (MAP-USE-ORDER §4) — A TAP NEVER ZOOMS OUT: far away (the thing tiny in the picture) the camera goes closer; in the
+   * middle part of the picture it stays; otherwise it slides there, the zoom kept.
+   */
+  const nearTo = (q: readonly [number, number], around: readonly string[], R = 150) => {
+    const pts: (readonly [number, number])[] = [q];
+    for (const id of around) { const r = island.pos.get(id); if (r !== undefined) pts.push(r); }
+    const b = boxAround(pts, R);
+    const v = pillars.current?.view() ?? null;
+    if (v === null) { fly(b); return; }
+    const vw = v.x1 - v.x0, vh = v.y1 - v.y0;
+    if (vw > (b[2] - b[0]) * 1.6 && vh > (b[3] - b[1]) * 1.6) { fly(b); return; }
+    const mx = vw * 0.22, my = vh * 0.22;
+    if (q[0] > v.x0 + mx && q[0] < v.x1 - mx && q[1] > v.y0 + my && q[1] < v.y1 - my) return;
+    backOut.current = null; lastFly.current = null;
+    pillars.current?.slideTo(q[0], q[1]);
+  };
+  /**
+   * 2026-12-24 (GUARDIANS §7, found in the browser check) — the tower a story's person stands beside when she does not walk: the first
+   * tower of her way (`m3Walkers.walkersOf`; the simple map draws her there). Her box hangs above her, so the camera takes her in too.
+   */
+  const personTower = (id: string): string | null => {
+    const r = layer.wanderers?.find((w) => w.id === id);
+    if (r === undefined) return null;
+    const at = new Map<string, string>();
+    for (const [tid, q] of island.pos) at.set(`${Math.round(q[0])},${Math.round(q[1])}`, tid);
+    for (let i = 0; i + 1 < r.points.length; i += 2) { const tid = at.get(`${Math.round(r.points[i]!)},${Math.round(r.points[i + 1]!)}`); if (tid !== undefined) return tid; }
+    return null;
+  };
   const flyItem = (it: LayerItem) => {
-    const pts: (readonly [number, number])[] = itemTowers(layers, it).flatMap((id) => { const q = island.pos.get(id); return q === undefined ? [] : [q]; });
     const a = island.anchors.get(it.id);
-    if (a !== undefined) pts.push([a.x, a.y]);
+    const her = it.kind === 'story' ? personTower(it.id) : null;
+    if (a !== undefined) { nearTo([a.x, a.y], her === null ? [] : [her], 120); return; }
+    const pts: (readonly [number, number])[] = itemTowers(layers, it).flatMap((id) => { const q = island.pos.get(id); return q === undefined ? [] : [q]; });
     if (pts.length > 0) fly(boxAround(pts, 120));
   };
+
+  /* -- 2026-12-24 (MAP-USE-ORDER §3, §5, §7) — what the picture draws for the box: the mark on the ground, the paths that answer, pale regions, the next thing -- */
+  const hubSpot = (key: string): { readonly x: number; readonly y: number; readonly r: number } => {
+    const h = island.hubs.get(key);
+    if (h !== undefined) return { x: h.x, y: h.y, r: h.r };
+    const b = boxOf(key);
+    return { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, r: 30 * S };
+  };
+  /** Where a thing of a box key stands on the ground (its mark's middle and radius). */
+  const spotOfKey = (key: string | null): { readonly x: number; readonly y: number; readonly r: number } | null => {
+    if (key === null) return null;
+    const cut = key.indexOf(':');
+    const kind = cut < 0 ? key : key.slice(0, cut), id = cut < 0 ? '' : key.slice(cut + 1);
+    if (kind === 'start' || (kind === 'region' && id === ROOT)) return { x: island.home[0], y: island.home[1], r: 24 * S };
+    if (kind === 'place') { const q = island.pos.get(id); return q === undefined ? null : { x: q[0], y: q[1], r: 32 * S }; }
+    if (kind === 'region') return map.nodes.has(id) ? hubSpot(id) : null;
+    const a = island.anchors.get(id);
+    return a === undefined ? null : { x: a.x, y: a.y, r: 22 * S };
+  };
+  const openKey: string | null = conquest !== null ? `region:${conquest}` : lane !== null ? null : tower !== null ? `place:${tower}`
+    : panel !== null ? `${panel.kind}:${panel.id}` : walkerCard !== null ? `story:${walkerCard.id}` : startPanel ? 'start' : regionPanel && node !== null ? `region:${node.key}` : null;
+  /* A new person sees only the arrow to the house; a teacher's lead, a picker and following show no next step. */
+  const nextKey = p.tour?.arrow === true || p.intercept != null || p.following === true ? null : nextKeyOf(next);
+  const groundMark = spotOfKey(openKey);
+  const nextSpot = spotOfKey(nextKey);
+  /** §5 — paths answer only from a chosen tower, and only its own (in, out, through a fork); a class picker: the roads of the region in focus. */
+  const pathPick = useMemo((): ReadonlySet<string> => {
+    const out = new Set<string>();
+    if (p.intercept?.section !== undefined && node !== null && node.children.length === 0) {
+      const inside = new Set(node.towers);
+      for (const s of lines.sections.values()) if (inside.has(endTower(lines, s.from)) || inside.has(endTower(lines, s.to))) out.add(s.id);
+      return out;
+    }
+    if (tower === null) return out;
+    for (const s of lines.sections.values()) if (endTower(lines, s.from) === tower || endTower(lines, s.to) === tower) out.add(s.id);
+    for (const st of layers.stories) if (st.stations.some((x) => x.tower === tower)) out.add(st.id);
+    return out;
+  }, [tower, lines, layers, p.intercept, node]);
+  /** §6 — regions whose foundations are still missing are drawn paler (never locked). */
+  const paleSet = useMemo((): ReadonlySet<string> => new Set(chapters === null ? [] : [...chapters.values()].filter((c) => c.foundationsMissing && !c.conquered).map((c) => c.region)), [chapters]);
+  /* -- 2026-12-24 (GUARDIANS-ORDER §3, §4, §6, §7) — the guardians of knowledge and the signs over the people ----------------------- */
+  const cw = mdl?.challengeWorld ?? null;
+  /** No guardians for a class picker, while following a teacher or during a playback (only the learner's own map has them). */
+  const ownMap = cw !== null && mst !== null && mdl !== null && p.canLearn && p.intercept == null && p.following !== true && p.playback == null;
+  const storyNeeds = (s: StoryLayer): PersonNeeds | null => personNeedsOf(data.episodeIns.get(s.id)?.needRefs, s.required, (id) => world.places.has(id));
+  const storyBegun = (s: StoryLayer): boolean => (s.progress?.partsDone ?? 0) > 0 || s.progress?.done === true || s.progress?.at !== undefined;
+  /** What a story's person asks before one can talk to him (null: nobody learns here — everything open). */
+  const talkOf = (s: StoryLayer): { readonly talk: WalkerTalk; readonly asks: readonly string[] } | null =>
+    (!ownMap || mdl === null ? null : mdl.storyTalk(storyNeeds(s), storyBegun(s)));
+  const talks = useMemo((): ReadonlyMap<string, WalkerTalk> | null => {
+    if (!ownMap) return null;
+    return new Map(layers.stories.map((s) => [s.id, talkOf(s)?.talk ?? 'bubble'] as const));
+  }, [ownMap, mdl, mst, layers, data.episodeIns]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* A person with a lock waits (sits); with a speech bubble she walks. */
+  const wanderers = useMemo(() => (talks === null || baseLayer.wanderers === undefined ? baseLayer.wanderers : baseLayer.wanderers.map((w) => {
+    const tk = talks.get(w.id);
+    if (tk === undefined) return w;
+    const { waits, ...rest } = w;
+    return { ...rest, talk: tk, region: homes.get(w.id) ?? null, ...(tk === 'lock' ? { waits: waits ?? { done: 0, total: 1 } } : {}) };
+  })), [talks, baseLayer.wanderers, homes]);
+  const runCs = moment !== null ? moment.m.state : chState;
+  const guardMarks = useMemo((): readonly GuardianMark[] | undefined => {
+    if (!ownMap || mdl === null || mst === null) return undefined;
+    const faded = (id: string) => mst.towers.get(id)?.faded === true;
+    if (challenge !== null) {
+      if (runCs === null) return [];
+      const gone = new Set(gaveLog.map((g) => g.tower));
+      const bright = moment?.m.kind === 'right' ? moment.m.bright ?? 0 : 0;
+      const out: GuardianMark[] = [...runCs.guardians.values()].map((g) => ({
+        tower: g.tower, lights: g.lights.length, warm: g.lights.filter((l) => l.warm).length, grown: g.grown, faded: faded(g.tower), hue: Number.NaN,
+        state: g.gaveWay && gone.has(g.tower) ? 'gaveWay' as const : 'gathered' as const, ...(bright > 0 && moment?.m.tower === g.tower ? { bright } : {})
+      }));
+      /* A guest's question (a tower outside the run, an easier one): his standing guardian. */
+      const guest = moment?.m.tower;
+      if (guest !== undefined && !runCs.guardians.has(guest)) for (const s of mdl.standing([guest])) out.push({ tower: s.tower, lights: s.lights, warm: 0, grown: 0, faded: s.faded, hue: Number.NaN, state: 'stand' });
+      return out;
+    }
+    /* Inside a region of towers only; on the levels above none. */
+    if (talk !== null || level !== 2 || node === null) return undefined;
+    return mdl.standing(node.towers).map((s): GuardianMark => ({ tower: s.tower, lights: s.lights, warm: 0, grown: 0, faded: s.faded, hue: Number.NaN, state: 'stand' }));
+  }, [ownMap, mdl, mst, challenge, runCs, gaveLog, moment, talk, level, node]);
+  /* After a right answer: the light runs along the paths from the tower of the question to the towers whose easier knowledge it held
+     (in the same update as the lights going out — the renderer puts them out as the light arrives). */
+  const lightRun = useMemo((): GuardianLightRun | null => {
+    const m = moment?.m;
+    if (moment === null || m === undefined || m.kind !== 'right' || m.tower === undefined) return null;
+    const to = [...new Set((m.effect?.putOut ?? []).map((x) => x.tower))].filter((x) => x !== m.tower);
+    return to.length === 0 ? null : { from: m.tower, to, since: moment.since };
+  }, [moment]);
+  const layer = useMemo((): RegionLayer => ({
+    ...baseLayer, pathPick, chosenPath: lane, mark: groundMark, pale: paleSet, next: nextSpot === null ? null : { x: nextSpot.x, y: nextSpot.y },
+    ...(wanderers === undefined ? {} : { wanderers }), ...(guardMarks === undefined ? {} : { guardians: guardMarks }),
+    gather: challenge !== null ? gatherAt : null, lightRun, gaveWay: challenge !== null ? gaveLog : []
+  }), [baseLayer, pathPick, lane, groundMark?.x, groundMark?.y, groundMark?.r, paleSet, nextSpot?.x, nextSpot?.y, wanderers, guardMarks, challenge, gatherAt, lightRun, gaveLog]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { p.onLayer?.(layer, scene); }, [layer, scene]); // eslint-disable-line react-hooks/exhaustive-deps
   const firstFly = useRef(true);
   useEffect(() => {
     if (firstFly.current) {
@@ -531,17 +748,22 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       if (panel !== null && tower === null) { flyItem(panel); return; }
       if (at === null && tower === null) return;
     }
-    if (ownFlight.current) { ownFlight.current = false; return; }
-    if (tower === null) fly(boxOf(at));
+    if (ownFlight.current) { ownFlight.current = false; flyAlways.current = false; return; }
+    const always = flyAlways.current;
+    flyAlways.current = false;
+    if (tower !== null) return;
+    const b = boxOf(at);
+    /* 2026-12-24 (§4) — already closer than this region's overview: the camera stays (going out — the sea, back, the book — flies out). */
+    const v = always ? null : pillars.current?.view() ?? null;
+    if (v !== null && v.x1 - v.x0 < b[2] - b[0] && v.y1 - v.y0 < b[3] - b[1]) return;
+    fly(b);
   }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (tower === null) return;
     const q = island.pos.get(tower);
     if (q === undefined) return;
-    /* Round 5: the tower and its direct neighbours ("Pokaż całą drogę" fits the whole way). */
-    const pts: (readonly [number, number])[] = [q];
-    for (const id of [...needsOf(tower), ...buildsOf(tower)]) { const r = island.pos.get(id); if (r !== undefined) pts.push(r); }
-    fly(boxAround(pts, 150));
+    /* Round 5: the tower and its direct neighbours — 2026-12-24: only closer, never further out (`nearTo`). */
+    nearTo(q, [...needsOf(tower), ...buildsOf(tower)]);
   }, [tower]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Round 5 — "Pokaż całą drogę": the camera fits the whole way to the tower, across every region (from what is known, or Start). */
   const showWay = () => {
@@ -571,7 +793,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const towersOf = itemTowers(layers, it);
     const inside = node !== null && towersOf.some((id) => node.towers.includes(id));
     if (!inside) { const home = homeOf(it); if (home !== null && home !== at) { ownFlight.current = true; setAt(home); } }
-    setHint(null); setStartPanel(false); setLane(null);
+    setHint(null); setStartPanel(false); setLane(null); setWalkerCard(null); setAlt(false);
     setTower(null); setLead(false); setRegionPanel(false); setPanel(it);
     const l = LENS_OF[it.kind];
     setLens(l);
@@ -586,7 +808,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   };
   const follow = (pk: Pick) => {
     if (pk.item !== undefined) { openItem(pk.item); return; }
-    setTower(null); setLead(false); setPanel(null); setStartPanel(false); setLane(null); setLens(pk.lens);
+    setTower(null); setLead(false); setPanel(null); setStartPanel(false); setLane(null); setWalkerCard(null); setLens(pk.lens);
     if (pk.id !== null) setChoice((c) => ({ ...c, [pk.lens]: pk.id! }));
   };
   /** 2026-12-19 (map round 4) — the field at a ground point: its tower, deepest region and the region path; null: the sea or Start. */
@@ -596,18 +818,19 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     return id === null || leaf === undefined ? null : { tower: id, leaf, path: pathTo(map, leaf) };
   };
   /** 2026-12-19 (owner, evening): the sea is never a field, a region or a cell — a tap there is the breadcrumb's step back. */
+  const closeBox = () => { setTower(null); setLead(false); setPanel(null); setStartPanel(false); setLane(null); setWalkerCard(null); setRegionPanel(false); setAlt(false); };
   const goUp = () => {
-    if (tower !== null || panel !== null || startPanel || lane !== null) { setTower(null); setLead(false); setPanel(null); setStartPanel(false); setLane(null); return; }
-    if (node !== null) goTo(node.parent); else setRegionPanel(false);
+    if (tower !== null || panel !== null || startPanel || lane !== null || walkerCard !== null || conquest !== null) { closeBox(); setConquest(null); return; }
+    if (node !== null) { flyAlways.current = true; goTo(node.parent); } else setRegionPanel(false);
   };
+  /* 2026-12-24 (§3) — a tap on the ground goes straight to what is there (an open box never swallows it). */
   groundTap.current = (x, y) => {
     const g = groundMeaning(island, at, x, y);
     if (g.kind === 'up') { goUp(); return; }
-    if (tower !== null || panel !== null || startPanel || lane !== null) { setTower(null); setLead(false); setPanel(null); setStartPanel(false); setLane(null); return; }
     /* Round 4: the ground is fields — a tap on a field among the towers in focus is a tap on its tower. */
-    if (g.kind === 'tower') pickTower(g.id);
-    else if (g.kind === 'open') setRegionPanel(true);
-    else goTo(g.key);
+    if (g.kind === 'tower') { if (tower === g.id && lane === null) { setTower(null); setLead(false); } else pickTower(g.id); }
+    else if (g.kind === 'open') { const was = regionPanel && openKey === `region:${node?.key ?? ''}`; closeBox(); setRegionPanel(!was); }
+    else goTo(g.key, true);
   };
   buildingTap.current = (id) => {
     if (p.intercept != null) return;
@@ -620,17 +843,14 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     if (p.intercept != null) { p.intercept.place?.(id); return; }
     const leaf = map.leafOf.get(id) ?? null;
     if (leaf !== null && leaf !== at) { ownFlight.current = true; setAt(leaf); }
-    setHint(null); setStartPanel(false); setLane(null);
+    setHint(null); setStartPanel(false); setLane(null); setWalkerCard(null); setAlt(false); setConquest(null);
     setTower(id); setLead(false); setPanel(null); setRegionPanel(false);
   };
-  /* A road at level 2: its self-study flow as the lens line. */
+  /* A path (§5): its box above its middle — the layer and the lens stay as they are; the tower stays chosen. */
   const pickLane = (sid: string) => {
     if (p.intercept != null) { p.intercept.section?.(sid); return; }
-    const line = lines.sections.get(sid)?.line;
-    if (line === undefined) return;
-    setLane(sid); setStartPanel(false);
-    if (!data.stories.some((x) => x.id === line)) return;
-    setTower(null); setLead(false); setPanel(null); setRegionPanel(false); setLens('stories'); setChoice((c) => ({ ...c, stories: line }));
+    if (!lines.sections.has(sid)) return;
+    setLane((x) => (x === sid ? null : sid)); setStartPanel(false); setWalkerCard(null);
   };
 
   /* -- The shell's hooks: what is chosen goes out, a followed teacher's choice comes in, the shell may steer the camera ------------------ */
@@ -655,16 +875,27 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     else if (f.kind === 'place' && map.towers.has(f.id)) pickTower(f.id);
     else if ((f.kind === 'story' || f.kind === 'lab' || f.kind === 'lesson') && data.names.has(f.id)) openItem({ kind: f.kind, id: f.id });
   }, [focusAt]); // eslint-disable-line react-hooks/exhaustive-deps
-  /* The tour: each step moves the map itself (the island, a region, a tower that can be started, the legend). */
+  /* The tour: each step moves the map itself (the island, a region, a tower that can be started, a guardian, the region's challenge,
+     a person, the signs behind "?"). */
   const oneRegion = map.regions.length === 1 ? map.regions[0]!.key : null;
-  const tourStep = (n: number) => {
-    setTourAt(n);
-    if (n === 0) { p.tour?.onArrowGone?.(); setLegendOpen(null); goTo(oneRegion); }
-    else if (n === 1) { setLegendOpen(null); const r = map.regions[0]; if (r !== undefined) goTo(r.key, true); }
-    else if (n === 2) { setLegendOpen(null); const ids = [...map.towers.keys()]; const id = ids.find((x) => readyOf(x)) ?? ids[0]; if (id !== undefined) pickTower(id); }
-    else { setTower(null); setLead(false); setLegendOpen('open'); }
+  /** A region of towers where guardians stand (a tower not won yet), else the first one. */
+  const guardRegion = (): string | null => {
+    const leaves = [...map.nodes.values()].filter((r) => r.children.length === 0);
+    return (leaves.find((r) => r.towers.some((id) => !conquered(id))) ?? leaves[0])?.key ?? null;
   };
-  const tourEnd = () => { setTourAt(null); setLegendOpen(null); goTo(oneRegion); if (p.tour !== undefined) keepTourSeen(p.tour.seenKey); };
+  const tourStep = (n: number) => {
+    setTourAt(n); setBook(false); setMore(null); setHelp(false);
+    const step = TOUR_STEPS[n] ?? 'legend';
+    if (step === 'island') { p.tour?.onArrowGone?.(); goTo(oneRegion); }
+    else if (step === 'region') { const r = map.regions[0]; if (r !== undefined) goTo(r.key, true); }
+    else if (step === 'tower') { const ids = [...map.towers.keys()]; const id = ids.find((x) => readyOf(x)) ?? ids[0]; if (id !== undefined) pickTower(id); }
+    else if (step === 'guardian') { const k = guardRegion(); const id = k === null ? undefined : map.nodes.get(k)?.towers.find((x) => !conquered(x)); if (id !== undefined) pickTower(id); else if (k !== null) goTo(k); }
+    else if (step === 'challenge') { const k = guardRegion(); if (k !== null) goTo(k, true); }
+    else if (step === 'person') { const s = layers.stories[0]; if (s !== undefined) openStory(s.id); else { setTower(null); setLead(false); setRegionPanel(false); } }
+    /* The last step: "?" at the top right opens the signs. */
+    else { setTower(null); setLead(false); setRegionPanel(false); setWalkerCard(null); setPanel(null); setHelp(true); }
+  };
+  const tourEnd = () => { setTourAt(null); setBook(false); goTo(oneRegion); if (p.tour !== undefined) keepTourSeen(p.tour.seenKey); };
   /* 2026-12-22 (order A) — no tour by itself: the house holds it; the first touch of the house takes the arrow away. */
   const houseTouched = () => { p.tour?.onArrowGone?.(); };
   /* 2026-12-22 (STAGE, L6) — the one setting of the approach to a laboratory (this device). */
@@ -684,7 +915,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     open: (kind, id, still = false) => { if (data.names.has(id)) openItem({ kind, id }, still); },
     tour: () => tourStep(0),
     show: (kind, id) => {
-      if (kind === 'place') { if (map.towers.has(id)) pickTower(id); } else if (kind === 'region') { if (map.nodes.has(id)) goTo(id, true); } else { pickLane(id); pillars.current?.glide('section', id); }
+      if (kind === 'place') { if (map.towers.has(id)) pickTower(id); } else if (kind === 'region') { if (map.nodes.has(id)) { flyAlways.current = true; goTo(id, true); } } else { pickLane(id); pillars.current?.glide('section', id); }
     },
     glide: (kind, id) => { lastFly.current = null; pillars.current?.glide(kind, id); },
     spot: (kind, id) => pillars.current?.spot(kind, id) ?? null,
@@ -694,6 +925,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     lead: (story, to) => { lastFly.current = null; return pillars.current?.lead(story, to) ?? 0; },
     skip: () => { pillars.current?.skip(); },
     walkerSpot: (story) => pillars.current?.walkerSpot(story) ?? null,
+    guardianSpot: (tower) => pillars.current?.guardianSpot(tower) ?? null,
     camera: () => pillars.current?.camera() ?? null,
     retreat: () => {
       const b = backOut.current;
@@ -703,7 +935,9 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       lastFly.current = b.cam !== null ? null : b.box;
       if (b.cam !== null) pillars.current?.cameraTo(b.cam);
       else if (b.box !== null) pillars.current?.flyTo(b.box);
-    }
+    },
+    showNext: () => openNext(),
+    storyWaits: (story) => { const w = endingWaitsOf(story); return w === null ? null : waitText(w); }
   }));
 
   /* -- Panels --------------------------------------------------------------------------------------------------------------- */
@@ -808,12 +1042,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   });
   /** Minutes as words: up to two hours in minutes, beyond in whole hours. */
   const timeText = (m: number): string => (m < 120 ? t('cogitaRegions.hint.time.min', { count: m }) : t('cogitaRegions.hint.time.hours', { count: Math.round(m / 60) }));
-  /** A line of parts: the first always, the others while the whole stays within HINT_MAX (the name shortened first). */
-  const lineOf = (name: string, make: (n: string) => string, extras: readonly string[]): string => {
-    let line = fitLine(make, name);
-    for (const x of extras) { const next = `${line} · ${x}`; if (next.length <= HINT_MAX) line = next; }
-    return line;
-  };
+
   /** The region a point on the ground stands for at this level (what a tap there would open); null: the sea, or towers here. */
   const groundRegion = (x: number, y: number): string | null => {
     const g = groundMeaning(island, at, x, y);
@@ -823,9 +1052,12 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
      one drills into the child region it stands in (a line: nothing — the ground under it decides). Evening: at the deepest level a
      tower of ANOTHER region answers too (one click switches region and tower: `pickTower`). */
   const atLeaf = at !== null && (map.nodes.get(at)?.children.length ?? 1) === 0;
-  const resolve = (tg: RgTarget): RgTarget | null => {
-    if (tg.kind === 'tower' && !atLeaf) { const pth = pathTo(map, map.leafOf.get(tg.id) ?? null); const d = path.length; const k = at !== null && pth.includes(at) ? pth[d] : pth[Math.max(0, d - 1)]; return k === undefined ? null : { kind: 'region', key: k }; }
-    if ((tg.kind === 'lane' || tg.kind === 'route') && !atLeaf) return null;
+  const resolve = (tg: RgTarget, box?: ScreenBox | null): RgTarget | null => {
+    /* 2026-12-24 (§4) — what one sees and can hit is what one gets: a tower large enough on the screen is the tower at any level. */
+    if (tg.kind === 'tower' && !atLeaf && !(box != null && box[2] - box[0] >= TOWER_HIT_PX)) { const pth = pathTo(map, map.leafOf.get(tg.id) ?? null); const d = path.length; const k = at !== null && pth.includes(at) ? pth[d] : pth[Math.max(0, d - 1)]; return k === undefined ? null : { kind: 'region', key: k }; }
+    /* §5 — a path answers only from a chosen tower, and only that tower's own (`pathPick`); connectors never. */
+    if ((tg.kind === 'lane' || tg.kind === 'route') && !(layer.pathPick?.has(tg.id) ?? false)) return null;
+    if (tg.kind === 'connector') return null;
     if (tg.kind !== 'ground') return tg;
     /* Point 9: the 3D stage says water from the rendered ground under the pointer (no region raster past the coast). */
     if (tg.water === true || groundMeaning(island, at, tg.x, tg.y).kind === 'up') return null;
@@ -835,108 +1067,24 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const k = groundRegion(tg.x, tg.y);
     return k === null ? null : { kind: 'region', key: k };
   };
-  /** Owner 2026-12-20: what a story still lacks (null: it can be understood now, or nobody learns here) — as its man on the map shows. */
-  const waitsOf = (s: StoryLayer): Prereq | null => (p.canLearn ? storyWaits(s) : null);
+
+  /** 2026-12-24 (MAP-USE-ORDER §3) — hovering with a mouse only names a thing (nothing a finger could not get). */
   const hintText = (tg: RgTarget): string | null => {
     switch (tg.kind) {
-      case 'region': {
-        const r = map.nodes.get(tg.key);
-        if (r === undefined) return null;
-        const pr = progressOf(r);
-        const ready = r.towers.filter((id) => readyOf(id)).length;
-        return ready > 0 ? fitLine((n) => t('cogitaRegions.hint.regionReady', { name: n, done: pr.done, total: pr.total, count: ready }), regionName(r))
-          : fitLine((n) => t('cogitaRegions.hint.region', { name: n, done: pr.done, total: pr.total }), regionName(r));
-      }
-      case 'hub': {
-        const r = map.nodes.get(tg.key);
-        if (r === undefined) return null;
-        const pr = progressOf(r);
-        return fitLine((n) => t('cogitaRegions.hint.hub', { name: n, done: pr.done, total: pr.total }), regionName(r));
-      }
-      case 'walker': {
-        const st = layers.stories.find((x) => x.id === tg.id);
-        return st === undefined ? null : fitLine((n) => t(waitsOf(st) === null ? 'cogitaRegions.walker.label' : 'cogitaRegions.walker.waits', { name: n }), st.name);
-      }
-      case 'tower': {
-        if (conquered(tg.id)) return fitLine((n) => t('cogitaRegions.hint.towerDone', { name: n }), short(tg.id));
-        const bt = battle(tg.id);
-        const extras = [t('cogitaRegions.hint.minutes', { time: timeText(bt.minutes) })];
-        if (readyOf(tg.id)) extras.unshift(t('cogitaRegions.hint.ready'));
-        else if (bt.smaller > 0) extras.push(t('cogitaRegions.hint.smaller', { count: bt.smaller }));
-        /* Point 6: no battle-size word — the prerequisites bar under the line says how far the way in is. */
-        return lineOf(short(tg.id), (n) => t('cogitaRegions.hint.towerQ', { name: n, count: bt.questions }), extras);
-      }
-      case 'building': {
-        const nm = data.names.get(tg.id);
-        if (nm === undefined) return null;
-        if (nm.kind === 'lab') {
-          const l = layers.labs.find((x) => x.id === tg.id);
-          if (l === undefined) return null;
-          const st = !l.open ? 'closed' : l.uses.length > 0 && l.uses.every((x) => conquered(x)) ? 'mastered' : 'open';
-          return fitLine((n) => t(`cogitaRegions.hint.lab.${st}`, { name: n, count: l.missing }), l.name);
-        }
-        return hintText({ kind: 'route', id: tg.id });
-      }
-      case 'route': {
-        const st = layers.stories.find((x) => x.id === tg.id);
-        if (st !== undefined) return fitLine((n) => t(lessonIds.has(st.id) ? 'cogitaRegions.hint.lesson' : 'cogitaRegions.hint.episode', { name: n }), st.question ?? st.name);
-        const l = layers.lessons.find((x) => x.id === tg.id);
-        return l === undefined ? null : fitLine((n) => t('cogitaRegions.hint.lesson', { name: n }), l.name);
-      }
-      case 'connector': {
-        const c = island.connectors.find((x) => x.key === tg.key);
-        if (c === undefined) return null;
-        const fwd = c.forward >= c.back;
-        const from = map.nodes.get(fwd ? c.a : c.b), to = map.nodes.get(fwd ? c.b : c.a);
-        if (from === undefined || to === undefined) return null;
-        const count = fwd ? c.forward : c.back;
-        const fn = regionName(from), tn = regionName(to);
-        const make = (a: string, b: string) => t('cogitaRegions.hint.connector', { count, from: a, to: b });
-        const whole = make(fn, tn);
-        if (whole.length <= HINT_MAX) return whole;
-        return fitLine((n) => make(n, fitLine((m) => m, tn, 22)), fn);
-      }
-      case 'lane': {
-        const line = lines.sections.get(tg.id)?.line;
-        const name = line === undefined ? '' : lines.lines.get(line)?.name ?? nameOf(line);
-        return fitLine((n) => t('cogitaRegions.hint.road', { name: n }), name);
-      }
-      case 'start': return t('cogitaRegions.hint.start');
+      case 'region': case 'hub': { const r = map.nodes.get(tg.key); return r === undefined ? null : regionName(r); }
+      case 'walker': case 'route': return layers.stories.find((x) => x.id === tg.id)?.name ?? layers.lessons.find((x) => x.id === tg.id)?.name ?? null;
+      case 'tower': return short(tg.id);
+      case 'guardian': return `${short(tg.id)} · ${t('cogitaChallenge.word.guardian')}`;
+      case 'building': return data.names.get(tg.id)?.name ?? null;
+      case 'lane': { const line = lines.sections.get(tg.id)?.line; return line === undefined ? null : lines.lines.get(line)?.name ?? nameOf(line); }
+      case 'start': return t('cogitaWorld.map.start');
       default: return null;
     }
   };
-  /* 2026-12-19 (owner, evening): over a losing tower or area, the second line — time left and what keeps it (`loseText`). */
-  const loseOf = (r: RgTarget): string | undefined => {
-    if (mst === null || mdl === null) return undefined;
-    const ids = r.kind === 'tower' ? [r.id] : r.kind === 'region' || r.kind === 'hub' ? map.nodes.get(r.key)?.towers ?? [] : [];
-    return loseText(loseItems(ids, (id) => mst.towers.get(id), mdl.now), mdl.now, t, r.kind === 'tower') ?? undefined;
-  };
-  /** A region's (or hub's) shares for the tooltip's bar: never touched · met · conquered. */
-  const shareOf = (r: RgTarget): readonly [number, number, number] | undefined => {
-    if (r.kind !== 'region' && r.kind !== 'hub') return undefined;
-    const n = map.nodes.get(r.key);
-    if (n === undefined) return undefined;
-    const c: [number, number, number] = [0, 0, 0];
-    for (const id of n.towers) { if (conquered(id)) c[2] += 1; else if (lookOf(id) === 'new') c[0] += 1; else c[1] += 1; }
-    return sharesOf(c);
-  };
-  /** Point 6: a tower not yet conquered shows its prerequisites bar in the tooltip. */
-  const prereqHint = (r: RgTarget): Prereq | undefined => (r.kind === 'walker' ? (() => { const st = layers.stories.find((x) => x.id === r.id); return (st === undefined ? null : waitsOf(st)) ?? undefined; })()
-    : r.kind === 'tower' && !conquered(r.id) ? prereqOf(needsOf(r.id), conquered) : undefined);
-  /** In a picker, name only what a click would open or toggle at the current level. */
-  const pickHintText = (r: RgTarget): string | null => {
-    if (r.kind === 'region' || r.kind === 'hub') {
-      const region = map.nodes.get(r.key);
-      return region === undefined ? null : regionName(region);
-    }
-    if (r.kind === 'tower' && p.intercept?.place !== undefined) return nameOf(r.id);
-    if (r.kind === 'lane' && p.intercept?.section !== undefined) return hintText(r);
-    return null;
-  };
   /* The tooltip follows what is under the pointer through the switch (hysteresis TIP_HOLD_MS; taps and picks switch at once). */
   const showHint = (tg: RgTarget | null, box: ScreenBox | null, now = false) => {
-    const r = tg === null ? null : resolve(tg);
-    const text = r === null ? null : p.intercept == null ? hintText(r) : pickHintText(r);
+    const r = tg === null ? null : resolve(tg, box);
+    const text = r === null ? null : hintText(r);
     const key = r === null || text === null || box === null ? '' : tipKey(r);
     window.clearTimeout(tipWait.current);
     const o = now ? { shown: tip.current.force(key), wait: 0 } : tip.current.offer(key, performance.now());
@@ -944,9 +1092,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     if (o.shown === '' || r === null || text === null || box === null) { if (hintRef.current !== null) setHint(null); return; }
     const was = hintRef.current;
     if (was !== null && sameTarget(was.target, r)) return;
-    if (p.intercept != null) { setHint({ target: r, box, text }); return; }
-    const lose = loseOf(r), pq = prereqHint(r);
-    setHint({ target: r, box, text, ...(shareOf(r) === undefined ? {} : { share: shareOf(r)! }), ...(lose === undefined ? {} : { lose }), ...(pq === undefined ? {} : { prereq: pq }) });
+    setHint({ target: r, box, text });
   };
   /** Places the tooltip next to the pointer (transform only: no reflow, no jump); without a pointer (checks) beside the thing. */
   const placeTip = (el: HTMLDivElement | null, h0: Hint | null) => {
@@ -1009,62 +1155,67 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const el = document.activeElement as HTMLElement | null, stage = stageRef.current;
     if (kbdTip.current && el !== null && stage !== null && el.tagName === 'CANVAS' && stage.contains(el)) showKbdTip(stage, el);
   }, [at, tower]); // eslint-disable-line react-hooks/exhaustive-deps
-  /* Owner 2026-12-20: a walker's card stays over him while the map moves; a click anywhere else closes it (on the map: `pointAt`, so
-     that turning or moving the map does not), and so does Escape or another view. */
-  useEffect(() => { setWalkerCard(null); }, [at, tower, itemKey]);
-  const walkerOpen = walkerCard !== null;
-  useEffect(() => {
-    if (!walkerOpen) return undefined;
-    const away = (e: PointerEvent) => {
-      const el = e.target as Element | null;
-      if (el === null || walkerCardEl.current?.contains(el) === true || (el.closest('.rg-pillars') !== null && el.tagName === 'CANVAS')) return;
-      setWalkerCard(null);
-    };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setWalkerCard(null); } };
-    document.addEventListener('pointerdown', away, true);
-    window.addEventListener('keydown', key, true);
-    return () => { document.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', key, true); };
-  }, [walkerOpen]);
-  /** What a click (or a second tap) does: the panel of the thing — the same functions as before. */
+
+  /** 2026-12-24 (MAP-USE-ORDER §3) — one tap: the box of the thing; the same thing again closes it; a tap is never swallowed. */
   const act = (tg: RgTarget | null) => {
     if (tg === null) return;
+    setAlt(false);
+    setConquest(null);
     switch (tg.kind) {
-      case 'region': goTo(tg.key, true); return;
-      /* 2026-12-19: a hub opens its region's panel (with the hub's things). */
-      case 'hub': if (map.nodes.has(tg.key)) goTo(tg.key, true); return;
-      case 'tower': pickTower(tg.id); return;
-      case 'building': buildingTap.current(tg.id); return;
+      case 'region': case 'hub': {
+        if (!map.nodes.has(tg.key)) return;
+        if (openKey === `region:${tg.key}` && at === tg.key) { setRegionPanel(false); return; }
+        goTo(tg.key, true); return;
+      }
+      case 'tower': case 'guardian': if (tower === tg.id && lane === null) { setTower(null); setLead(false); return; } pickTower(tg.id); return;
+      case 'building': if (panel?.id === tg.id && tower === null) { setPanel(null); return; } buildingTap.current(tg.id); return;
       case 'route': {
+        if (panel?.id === tg.id && tower === null) { setPanel(null); return; }
         if (layers.stories.some((x) => x.id === tg.id)) openItem({ kind: 'story', id: tg.id });
         else if (layers.lessons.some((x) => x.id === tg.id)) openItem({ kind: 'lesson', id: tg.id });
         return;
       }
       case 'lane': pickLane(tg.id); return;
       case 'walker': {
-        /*
-          2026-12-23 (STORY, C.6: "I touch her. The camera goes down to her, she begins to speak") — whose story can be followed goes
-          in at once where the host has a stage: the camera goes down to her, her story grows out of her. Who still waits (sits) keeps
-          his card: it says what is missing.
-        */
-        /*
-          2026-12-24 (owner: "the first click tells me what his story is and whether I want to start it") — a click on any man opens his
-          card first (the story's name, what it asks, „Rozpocznij"); only its button goes in (`enterWalker`).
-        */
+        /* 2026-12-24 (owner) — the first tap on a person: her box above her head (the story's question, „Listen"); its button goes in. */
+        if (walkerCard?.id === tg.id) { setWalkerCard(null); return; }
+        setTower(null); setLead(false); setPanel(null); setStartPanel(false); setRegionPanel(false); setLane(null);
         setWalkerCard({ id: tg.id });
         return;
       }
-      case 'start': houseTouched(); setHint(null); setTower(null); setLead(false); setPanel(null); setRegionPanel(false); setLane(null); setStartPanel(true); return;
+      case 'start': {
+        houseTouched();
+        if (startPanel) { setStartPanel(false); return; }
+        setHint(null); setTower(null); setLead(false); setPanel(null); setRegionPanel(false); setLane(null); setWalkerCard(null); setStartPanel(true);
+        return;
+      }
       case 'ground': if (tg.water === true) goUp(); else groundTap.current(tg.x, tg.y); return;
       default:
     }
   };
   pointAt.current = (tg, box, how) => {
+    /* GUARDIANS-ORDER §4, §6 — while the questions have the screen the map only shows: a tap ends the moment shown (it stands at its
+       end); a tapped guardian asks next (on the map, also in the pause). */
+    if (covering) {
+      const cur = momentRef.current;
+      if (how === 'hover' || cur === null) return;
+      if (tg?.kind === 'guardian' && cur.m.state.guardians.get(tg.id)?.gaveWay === false) {
+        if (how === 'touch') swallowGhostClick();
+        endMoment({ prefer: tg.id }, true);
+        return;
+      }
+      if (cur.m.kind !== 'pause') {
+        if (how === 'touch') swallowGhostClick();
+        endMoment('continue', true);
+      }
+      return;
+    }
     if (how === 'hover') { showHint(tg, box, p.intercept != null); return; }
     window.clearTimeout(tipWait.current);
-    /* An open sheet folds first (a tap on the map is the way to put it away); the next tap acts. */
-    if (sheetOpenRef.current && p.intercept == null) { collapseSheet(); return; }
-    const r = tg === null ? null : resolve(tg);
-    /* A tower above the deepest level resolves to its region. Navigate without opening the study sheet. */
+    tip.current.force('');
+    setHint(null);
+    const r = tg === null ? null : resolve(tg, box);
+    /* A picker for a class: the map navigates regions, only towers and roads go to the picker (a path never wins over them). */
     if (p.intercept != null) {
       if (r?.kind === 'tower') pickTower(r.id);
       else if (r?.kind === 'lane') pickLane(r.id);
@@ -1073,36 +1224,21 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
       } else if (tg?.kind === 'ground' && (tg.water === true || groundMeaning(island, at, tg.x, tg.y).kind === 'up')) goUp();
       return;
     }
-    /* Point 9: a story walker opens its card at once (a tap or a click). */
-    if (r !== null && r.kind === 'walker') { tip.current.force(''); setHint(null); act(r); return; }
-    setWalkerCard(null);
-    /* A finger: the first tap on a thing shows its line, the second (on the same thing) acts. Connectors and Start only explain. */
-    if (how === 'touch' && r !== null && hintText(r) !== null && (hintRef.current === null || !sameTarget(hintRef.current.target, r))) { showHint(tg, box, true); return; }
-    if (r !== null && r.kind === 'connector') { showHint(tg, box, true); return; }
-    tip.current.force('');
-    setHint(null);
-    act(r ?? tg);
+    /* A finger and a mouse do the same: one tap, the box of the thing (`how` only says how precise the pointer was). */
+    act(r ?? (tg !== null && (tg.kind === 'lane' || tg.kind === 'route' || tg.kind === 'connector') ? null : tg));
   };
   /* A static hint (checks): placed at the top left. */
-  const shownHint: Hint | null = hint ?? (p.initial?.hint === undefined ? null : (() => { const r = resolve(p.initial.hint); const text = r === null ? null : hintText(r); if (r === null || text === null) return null; const lose = loseOf(r); const pq = prereqHint(r); return { target: r, box: [40, 40, 60, 60] as ScreenBox, text, ...(lose === undefined ? {} : { lose }), ...(pq === undefined ? {} : { prereq: pq }) }; })());
-  /* Round 3 part B: a shield per attacked tower — as many segments as the battle has questions (at least 2); won once conquered. */
-  const shields = useMemo((): M3Shield[] => [...shieldLog].map(([tw, ev]) => ({ key: `${tw}:${ev.length}`, tower: tw, segments: Math.max(2, battle(tw).questions), events: ev, won: conquered(tw) })), [shieldLog]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownHint: Hint | null = hint ?? (p.initial?.hint === undefined ? null : (() => { const r = resolve(p.initial.hint); const text = r === null ? null : hintText(r); if (r === null || text === null) return null; return { target: r, box: [40, 40, 60, 60] as ScreenBox, text }; })());
+
   /* 2026-12-19 (owner): the thing the tooltip names has its border lit (same switch, so they never disagree). */
   const olKey = hint === null ? '' : tipKey(hint.target);
   const outline = useMemo((): MapOutline | null => (olKey === '' ? null : { key: olKey, lines: outlineOf(island.fields, olKey, (leaf) => pathTo(map, leaf)) }), [olKey, island, map]);
-  /* The share bar of a hint: its widths as custom properties (set from a ref, no inline style). */
-  const hintShare = shownHint?.share;
+
   const hintEl = shownHint === null ? null : (
     <div className="rg-hint" role="status" data-rg-hint={shownHint.target.kind} data-rg-hint-key={tipKey(shownHint.target)} data-rg-hint-len={shownHint.text.length}
       ref={(el) => { tipEl.current = el; placeTip(el, shownHint); }}>
       <span>{shownHint.text}</span>
-      {shownHint.lose !== undefined && <span className="rg-hint-lose" data-rg-hint-lose="">{shownHint.lose}</span>}
-      {shownHint.prereq !== undefined && <PrereqBar prereq={shownHint.prereq} t={t} />}
-      {hintShare !== undefined && (
-        <span className="rg-hint-bar" aria-hidden="true">
-          <i className="is-done" ref={(el) => { el?.style.setProperty('--w', `${hintShare[2]}%`); }} /><i className="is-met" ref={(el) => { el?.style.setProperty('--w', `${hintShare[1]}%`); }} />
-        </span>
-      )}
+
     </div>
   );
 
@@ -1117,65 +1253,6 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     }
     openItem({ kind: 'story', id });
   };
-  const walkerStory = walkerCard === null ? undefined : layers.stories.find((x) => x.id === walkerCard.id);
-  /* Owner 2026-12-20: a waiting story says what is missing; its large button leads to the next missing tower (one that can be attacked
-     now, else the lowest), the story itself stays open to look at. */
-  const walkerWaits = walkerStory === undefined ? null : waitsOf(walkerStory);
-  const walkerRoute = walkerStory === undefined ? undefined : layer.wanderers?.find((r) => r.id === walkerStory.id);
-  const walkerMark = walkerRoute?.mark === undefined ? null : { mark: walkerRoute.mark, colour: `rgb(${walkerRoute.colour.join(', ')})` };
-  const walkerThrough = walkerStory === undefined ? [] : [...new Set(walkerStory.stations.map((s) => s.tower))];
-  const lacking = walkerStory === undefined || walkerWaits === null ? [] : [...walkerStory.missing].sort((a, b) => Number(readyOf(b)) - Number(readyOf(a)) || (order.get(a) ?? 0) - (order.get(b) ?? 0));
-  const walkerEl = walkerCard === null || walkerStory === undefined ? null : (
-    <div className="rg-hint rg-walker-card" role="dialog" aria-label={t('cogitaRegions.walker.label', { name: walkerStory.name })} data-rg-walker={walkerStory.id} data-rg-walker-waits={walkerWaits === null ? undefined : lacking.length} ref={walkerCardEl}>
-      {/* 2026-12-24 (owner: "the first click tells me what his story is") — his badge (the same letters and colour as over his head), the name, what it asks, where it goes, how far */}
-      <span className="rg-walker-head">
-        {walkerMark !== null && <span className="rg-walker-badge" aria-hidden="true" data-rg-walker-mark={walkerMark.mark} ref={(el) => { if (el !== null) el.style.background = walkerMark.colour; }}>{walkerMark.mark}</span>}
-        <strong>{walkerStory.name}</strong>
-      </span>
-      {walkerStory.question !== undefined && walkerStory.question !== walkerStory.name && <span>{walkerStory.question}</span>}
-      {walkerThrough.length > 0 && <span className="rg-walker-more" data-rg-walker-through={walkerThrough.length}>{t('cogitaRegions.walker.through', { list: `${list(walkerThrough.slice(0, THROUGH_SHOWN))}${walkerThrough.length > THROUGH_SHOWN ? ' …' : ''}` })}</span>}
-      {walkerStory.progress !== undefined && (walkerStory.progress.done || walkerStory.progress.partsDone > 0) && (
-        <span className="rg-walker-more" data-rg-walker-walked={walkerStory.progress.done ? 'done' : walkerStory.progress.partsDone}>
-          {walkerStory.progress.done ? t('cogitaRegions.walker.finished') : t('cogitaRegions.walker.walked', { done: walkerStory.progress.partsDone, total: walkerStory.progress.partsTotal })}
-        </span>
-      )}
-      {walkerWaits !== null && <>
-        <span data-rg-walker-lacks="">{t('cogitaRegions.walker.lacks', { list: `${list(lacking.slice(0, LACKS_SHOWN))}${lacking.length > LACKS_SHOWN ? ' …' : ''}` })}</span>
-        <PrereqBar prereq={walkerWaits} t={t} />
-      </>}
-      <span className="rg-actions">
-        {lacking[0] !== undefined && (
-          <button type="button" className="wk-btn" data-rg-walker-first={lacking[0]} onClick={() => { setWalkerCard(null); pickTower(lacking[0]!); }}>
-            {t('cogitaRegions.walker.first', { name: short(lacking[0]) })}
-          </button>
-        )}
-        <button type="button" className={`wk-btn${walkerWaits === null ? '' : ' wk-btn-line is-small'}`} data-rg-walker-open="" onClick={() => { setWalkerCard(null); enterWalker(walkerStory.id, walkerWaits === null); }}>
-          {t(walkerWaits === null ? 'cogitaRegions.walker.start' : 'cogitaRegions.walker.look')}
-        </button>
-      </span>
-    </div>
-  );
-
-  const crumbs = (
-    <nav className="rg-crumbs" aria-label={t('cogitaRegions.crumbs.label')} data-rg-level={tower !== null ? 'tower' : node === null ? 'world' : node.children.length > 0 ? 'region' : 'towers'} data-rg-depth={path.length}>
-      <button type="button" className={`rg-crumb${at === null && tower === null ? ' is-on' : ''}`} onClick={() => (at === null && tower === null ? (setPanel(null), setStartPanel(false), setRegionPanel((v) => !v)) : goTo(null))} data-rg-crumb="world">{p.worldName !== undefined && p.worldName !== '' ? p.worldName : t('cogitaRegions.crumbs.world')}</button>
-      {path.map((k, i) => {
-        const r = map.nodes.get(k)!;
-        const last = i === path.length - 1;
-        return (
-          <span key={k} className="rg-crumbpart">
-            <span className="rg-sep" aria-hidden="true">›</span>
-            <button type="button" className={`rg-crumb${last && tower === null ? ' is-on' : ''}`} onClick={() => (last ? (setTower(null), setLead(false), setPanel(null), setRegionPanel(true), fly(boxOf(k))) : goTo(k))} data-rg-crumb={k}>{regionName(r)}</button>
-          </span>
-        );
-      })}
-      {tower !== null && <>
-        <span className="rg-sep" aria-hidden="true">›</span>
-        <span className="rg-crumb is-on" data-rg-crumb="tower">{short(tower)}</span>
-      </>}
-    </nav>
-  );
-
   const lensBar = (
     <div className="rg-lensbar" data-rg-lens={lens}>
       <div className="rg-lenses" role="group" aria-label={t('cogitaRegions.lens.label')}>
@@ -1207,7 +1284,13 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const hasRoutes = layers.stories.length > 0 || layers.lessons.length > 0;
   /* 2026-12-19 (map round 3, §4) — the legend is the role table: one line per role (its colour and line style), then the shapes. */
   const swatch = (role: Role, dash?: string) => icon(<path d="M3 12h18" fill="none" stroke={rgbCss(roleColour(role, 'dark'))} strokeWidth={4} strokeLinecap={dash === undefined ? 'butt' : 'round'} {...(dash === undefined ? {} : { strokeDasharray: dash })} />);
+  /* GUARDIANS-ORDER §9 — the guardians, their lights and the signs over the people first: what is really on the map now. */
+  const gc = guardianColour(0.5, false);
   const legendRows: { key: string; icon: ReactNode; use?: boolean }[] = [
+    { key: 'guardian', use: ownMap, icon: icon(<><circle cx="12" cy="6.5" r="3" fill={rgbCss(gc.head)} /><path d="M7 21q0-11 5-11t5 11z" fill={rgbCss(gc.body)} /></>) },
+    { key: 'lights', use: ownMap, icon: icon(<><circle cx="5" cy="12" r="2.4" fill={rgbCss(LIGHT_COOL)} className="rg-lg-line" /><circle cx="12" cy="12" r="2.4" fill={rgbCss(LIGHT_COOL)} className="rg-lg-line" /><circle cx="19" cy="12" r="2.4" fill={rgbCss(LIGHT_WARM)} className="rg-lg-line" /></>) },
+    { key: 'talkBubble', use: ownMap && layers.stories.length > 0, icon: icon(<path d="M4 5h16v10H10l-4 4v-4H4z" className="rg-lg-line" />) },
+    { key: 'talkLock', use: ownMap && layers.stories.length > 0, icon: icon(<><path d="M8 11V8a4 4 0 0 1 8 0v3" className="rg-lg-line" /><path d="M6 11h12v9H6z" className="rg-lg-inkfill" /></>) },
     { key: 'roleStructure', icon: swatch('structure') },
     { key: 'roleChain', icon: swatch('chain') },
     { key: 'roleKnowledge', icon: swatch('knowledge') },
@@ -1240,14 +1323,9 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     { key: 'start', icon: icon(<path d="M5 20V12l7-6 7 6v8z" className="rg-lg-inkfill" />) }
   ];
 
+  /* 2026-12-24 — the legend is a section of the travel book (never a popover over the map). */
   const legend = (
-    <section className="rg-legend" aria-label={t('cogitaRegions.legend.title')} data-rg-legend={legendOpen ?? ''} onClick={() => { if (legendOpen === 'auto') setLegendOpen('open'); }}>
-      <header className="rg-ptop">
-        <h3>{t('cogitaRegions.legend.title')}</h3>
-        <button type="button" className="rg-close" aria-label={t('common.close')} onClick={(e) => { e.stopPropagation(); setLegendOpen(null); }}>×</button>
-      </header>
-      <ul>{legendRows.filter((r) => r.use !== false).map((r) => <Fragment key={r.key}><li data-rg-legend-row={r.key}>{r.icon}<span>{t(`cogitaRegions.legend.${r.key}`)}</span></li>{r.key === 'hub' && <HubLegendRows depth={hubDepth(island)} />}</Fragment>)}</ul>
-    </section>
+    <ul className="rg-legendlist" data-rg-legend="open">{legendRows.filter((r) => r.use !== false).map((r) => <Fragment key={r.key}><li data-rg-legend-row={r.key}>{r.icon}<span>{t(`cogitaRegions.legend.${r.key}`)}</span></li>{r.key === 'hub' && <HubLegendRows depth={hubDepth(island)} />}</Fragment>)}</ul>
   );
 
   const towerButtons = (id: string) => p.buttons(id).filter((b) => b.key !== 'more');
@@ -1286,42 +1364,127 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     );
   };
 
-  /* Trenuj / Atakuj of a region (every level, ROOT included): the model's panel, the self-rating, the attack and its result. */
-  const playFor = (key: string, peek: boolean): ReactNode => (mdl === null || p.play == null ? null : (
-    <RegionPlay key={`${key}:${autoAttack === key ? 'a' : 'p'}`} model={mdl} region={key} nameOf={playName} hideName peek={peek} onMode={onPlayMode} learner={p.play.learner} cardsByGroup={p.play.cardsByGroup}
-      {...(p.play.lang === undefined ? {} : { lang: p.play.lang })} {...(autoAttack === key ? { start: 'attack' as const } : {})}
-      onTrain={p.play.onTrain} onClose={() => { setAutoAttack(null); setShieldLog(new Map()); }}
-      onAnswer={(tw, right, hinted) => setShieldLog((m) => new Map(m).set(tw, [...(m.get(tw) ?? []), ...(hinted === true ? ['hint' as const] : []), right ? 'right' as const : 'wrong' as const])) } />
-  ));
-  const stories = useMemo((): StoryOffer[] => layers.stories.map((x) => ({ story: x.id, ...(x.progress?.at === undefined ? {} : { part: x.progress.at }), needs: x.required, done: x.progress?.done === true })), [layers]);
-  const sitBar = mdl === null || p.play == null || !p.canLearn ? null : (
-    <SituationsBar model={mdl} at={at} stories={stories} nameOf={(id) => (layers.stories.find((x) => x.id === id)?.name ?? playName(id))}
-      onDefend={(region, towers) => { const keys = towers.flatMap((id) => state.places.get(id)?.cards ?? []); p.act.review(keys, t('cogitaRegions.region.reviewTitle', { name: playName(region) })); }}
-      onAttack={(region) => { setAutoAttack(region); goTo(region, true); }} onStory={(story) => openItem({ kind: 'story', id: story })} />
+  /* -- 2026-12-24 (GUARDIANS-ORDER §4–§6) — A CHALLENGE: one tap starts it; its moments show the map; it ends by itself or on a retreat -- */
+  const canPlay = mdl !== null && mdl.challengeWorld !== null && p.play != null;
+  const startChallenge = (target: ChallengeTarget) => {
+    if (!canPlay || !p.canLearn) return;
+    setHint(null); setTower(null); setLead(false); setLane(null); setPanel(null); setRegionPanel(false); setStartPanel(false); setWalkerCard(null); setAlt(false); setConquest(null);
+    setMore(null); setBook(false); setHelp(false); setTalk(null);
+    setGatherAt(null); setGaveLog([]); setChState(null);
+    setChallenge(target);
+  };
+  const momentTm = useRef(0);
+  const endMoment = (e: MomentEnd | void, skip = false) => {
+    const cur = momentRef.current;
+    if (cur === null) return;
+    momentRef.current = null;
+    window.clearTimeout(momentTm.current);
+    if (skip) pillars.current?.skipAnimations();
+    setMoment(null);
+    cur.resolve(e);
+  };
+  useEffect(() => {
+    if (moment === null || moment.m.kind === 'pause') return undefined;
+    const kind = moment.m.kind;
+    momentTm.current = window.setTimeout(() => { if (momentRef.current === moment) endMoment('continue'); }, (motion === 'full' ? MOMENT_MS : MOMENT_QUICK_MS)[kind]);
+    return () => window.clearTimeout(momentTm.current);
+  }, [moment]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** §6 — the camera shows the towers concerned (it moves only when one of them is out of the middle of the picture or far too small). */
+  const showTowers = (ids: readonly string[], extra: readonly (readonly [number, number])[] = []) => {
+    const pts: (readonly [number, number])[] = [...extra, ...ids.flatMap((id) => { const q = island.pos.get(id); return q === undefined ? [] : [q]; })];
+    if (pts.length === 0) return;
+    const b = boxAround(pts, pts.length === 1 ? 220 : 150);
+    const v = pillars.current?.view() ?? null;
+    if (v !== null) {
+      const vw = v.x1 - v.x0, vh = v.y1 - v.y0, mx = vw * 0.12, my = vh * 0.12;
+      const inside = pts.every(([x, y]) => x > v.x0 + mx && x < v.x1 - mx && y > v.y0 + my && y < v.y1 - my);
+      if (inside && (b[2] - b[0]) > vw * 0.2) return;
+    }
+    fly(b);
+  };
+  /** Where the guardians stand gathered (the region's middle or the tower's place); null: unknown. */
+  const gatherSpot = (cs: ChallengeState): { readonly x: number; readonly y: number } | null => {
+    const g = cs.gathering;
+    if (g.center === 'region') return hubSpot(g.key);
+    const q = island.pos.get(g.key);
+    return q === undefined ? null : { x: q[0], y: q[1] };
+  };
+  /** The host's side of a moment (`ChallengeRun showMap`): the map shows it until its time is over or a tap ends it. */
+  const showMoment = (m: MapMoment): Promise<MomentEnd | void> => new Promise((resolve) => {
+    const since = performance.now();
+    const cur: MomentNow = { m, since, resolve };
+    momentRef.current?.resolve(undefined);
+    momentRef.current = cur;
+    setMoment(cur);
+    const cs = m.state;
+    if (m.kind === 'gather') {
+      const g = cs.gathering;
+      const leaf = g.center === 'region' ? g.key : map.leafOf.get(g.key) ?? null;
+      if (leaf !== null && map.nodes.has(leaf) && leaf !== at) { ownFlight.current = true; setAt(leaf); }
+      const c = gatherSpot(cs);
+      const members = [...(cs.stages[cs.stage] ?? [])];
+      if (c !== null) setGatherAt({ x: c.x, y: c.y, members, since });
+      showTowers(members, c === null ? [] : [[c.x, c.y]]);
+      return;
+    }
+    /* Who gave way: the asking guardian at once, the others when the light reaches them. */
+    const gave = m.effect?.gaveWay ?? [];
+    if (gave.length > 0) setGaveLog((l) => [...l, ...gave.filter((id) => !l.some((x) => x.tower === id)).map((id) => ({ tower: id, since: m.kind === 'right' && id !== m.tower ? since + RUN_MS : since }))]);
+    /* 2026-12-24 (browser check) — the guardians stand gathered while the light runs to the towers: the picture keeps them in it too
+       (else the camera went to the towers and left them at the edge, under the controls). */
+    const here = gatherSpot(cs), withThem: (readonly [number, number])[] = here === null ? [] : [[here.x, here.y]];
+    if (m.kind === 'right') showTowers([...new Set([...(m.tower === undefined ? [] : [m.tower]), ...(m.effect?.putOut ?? []).map((x) => x.tower)])], withThem);
+    else if (m.kind === 'wrong') showTowers(m.tower === undefined ? [] : [m.tower], withThem);
+    else if (m.kind === 'gaveWay') showTowers(gave, withThem);
+    else if (m.kind === 'pause') showTowers([...cs.guardians.values()].filter((x) => !x.gaveWay).map((x) => x.tower), withThem);
+  });
+  const closeChallenge = (then?: () => void) => {
+    const cur = momentRef.current;
+    momentRef.current = null;
+    window.clearTimeout(momentTm.current);
+    cur?.resolve('retreat');
+    setMoment(null); setChallenge(null); setChState(null); setGatherAt(null); setGaveLog([]);
+    if (then !== undefined) then(); else window.setTimeout(() => openNextRef.current(), 0);
+  };
+  const targetName = (c: ChallengeTarget): string => (c.kind === 'region' ? playName(c.region) : short(c.tower));
+  const challengeEl = challenge === null || !canPlay || mdl === null || mdl.world === null || mst === null || cw === null || p.play == null ? null : (
+    <section className={`rg-page rg-run${moment !== null ? ' is-away' : ''}`} role="dialog" aria-label={t('cogitaChallenge.ask.region', { name: targetName(challenge) })}
+      data-rg-challenge={challenge.kind === 'region' ? challenge.region : challenge.tower} data-rg-challenge-kind={challenge.kind}>
+      <ChallengeRun world={cw} model={{ world: mdl.world, state: mst, keep: mdl.keep }} learner={p.play.learner} cardsByGroup={p.play.cardsByGroup} nameOf={(id) => (map.nodes.has(id) ? playName(id) : short(id))}
+        target={challenge} {...(p.play.lang === undefined ? {} : { lang: p.play.lang })} onMode={onPlayMode} showMap={showMoment} onState={setChState}
+        onLearn={(towers) => { const go = p.play?.onTrain; closeChallenge(() => { if (go !== undefined && towers.length > 0) go(towers); }); }} onClose={() => closeChallenge()} />
+    </section>
   );
+  /** What a person asks: the towers holding those questions, to get to know (the first one's explanation path). */
+  const learnAsks = (asks: readonly string[]) => {
+    const w = mdl?.world;
+    if (w == null) return;
+    const set = new Set(asks);
+    const towers = [...w.towers].filter(([, x]) => x.groups.some((g) => set.has(g))).map(([id]) => id);
+    if (towers.length > 0) p.play?.onTrain(towers);
+  };
+  const talkEl = talk === null || p.play == null || cw === null ? null : (() => {
+    const s = layers.stories.find((x) => x.id === talk.id);
+    const ep = data.episodeIns.get(talk.id);
+    const route = layer.wanderers?.find((w) => w.id === talk.id);
+    const pl = p.play;
+    return (
+      <section className="rg-page rg-run" role="dialog" aria-label={s?.name ?? ''} data-rg-talk-run={talk.id}>
+        <PersonTalk id={talk.id} name={s?.name ?? ''} asks={talk.asks} covers={cw.covers} {...(ep?.welcome === undefined ? {} : { welcome: ep.welcome })}
+          {...(route === undefined ? {} : { colour: rgbCss(route.colour) })} learner={pl.learner} cardsByGroup={pl.cardsByGroup} {...(pl.lang === undefined ? {} : { lang: pl.lang })}
+          onDone={() => { const id = talk.id; setTalk(null); storyGo(id, true); }} onClose={() => setTalk(null)} />
+      </section>
+    );
+  })();
+  /** A box's challenge buttons (`challengeBox` / `personBox`) as buttons of the box. */
+  const boxBtnOf = (b: BoxButton, run: () => void, data: Readonly<Record<string, string>>): BoxBtn => ({ key: b.key, label: b.label, run, ...(b.line === true ? { line: true } : {}), data });
 
   /* -- The sheet: one panel for what is focused (a tower, an item, Start, a region, the world) --------------------------------------- */
-  const canPlay = mdl !== null && p.play != null;
-  /** What the sheet is about, and whether it has anything to show at rest (else it opens at once). */
-  const focusKey: { readonly key: string; readonly rests: boolean } | null = p.intercept != null ? null
-    : station !== null && tower !== null ? { key: `place:${tower}`, rests: p.canLearn && towerButtons(tower).length > 0 }
-      : panel !== null && tower === null ? { key: `${panel.kind}:${panel.id}`, rests: panel.kind === 'story' }
-        : startPanel && tower === null && panel === null && !regionPanel ? { key: 'start', rests: true }
-          : regionPanel && node !== null && tower === null && panel === null ? { key: `region:${node.key}`, rests: canPlay }
-            : canPlay && tower === null && panel === null && !startPanel && (map.nodes.size === 0 || (regionPanel && node === null)) ? { key: 'world', rests: true }
-              : null;
-  const sheetState: SheetState = focusKey === null ? 'peek' : sheetSt !== null && sheetSt.key === focusKey.key ? sheetSt.s : focusKey.rests ? 'peek' : 'half';
-  const running = playMode === 'run' && focusKey !== null;
-  sheetKeyRef.current = focusKey?.key ?? '';
-  sheetOpenRef.current = focusKey !== null && sheetState !== 'peek' && !running;
-  const setSheetState = (s: SheetState) => setSheetSt({ key: sheetKeyRef.current, s });
-  const peekNow = sheetState === 'peek';
 
   /** The station of a tower: its own actions at rest; the battle, the stations it stands in and the way when pulled up. */
   const stationSpec = (id: string, rows: readonly Row[]): SheetSpec => {
     const ps = state.places.get(id);
     const look = lookOf(id);
-    const btns = p.canLearn ? towerButtons(id) : [];
     const bt = battle(id);
     const ch = chainMarkOf(island, id, needsOf, buildsOf, conquered, begunOf);
     return {
@@ -1332,18 +1495,13 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
         the thumb; the buttons over the tower are then left out), on a wide one over the tower (the panel keeps its name and state).
         The same button either way (its data, its preview of the way on hover).
       */
-      peek: btns.length === 0 || !narrow ? undefined : (
-        <div className="rg-actions rg-peek-actions">
-          {btns.map((b) => (
-            <button key={b.key} type="button" className={`wk-btn${b.line === true ? ' wk-btn-line' : ''}${b.small === true ? ' is-small' : ''}`} title={b.title}
-              onClick={() => { b.peek?.(false); b.onClick(); }} onPointerEnter={() => b.peek?.(true)} onPointerLeave={() => b.peek?.(false)} onFocus={() => b.peek?.(true)} onBlur={() => b.peek?.(false)}
-              data-rg-action={b.key} {...Object.fromEntries(Object.entries(b.data ?? {}).map(([k, v]) => [`data-${k}`, v]))}>{b.label}</button>
-          ))}
-        </div>
-      ),
       body: (
         <>
-          {/* Round 5: the size of the battle — questions, minutes, the smaller way in; who already helps. */}
+          {/* GUARDIANS-ORDER §4 — the three ways to challenge him (only him · with his foundation) and Kennenlernen. */}
+          {(() => { const ch = conquered(id) ? null : towerChallenge(id); return ch === null || ch.all.length === 0 ? null : (
+            <div className="rg-actions" data-rg-station-challenge={ch.life}>{ch.all.map((b) => <button key={b.key} type="button" className={`wk-btn${b.line === true ? ' wk-btn-line' : ''}`} onClick={b.run} data-rg-action={b.key} {...Object.fromEntries(Object.entries(b.data ?? {}).map(([k, v]) => [`data-${k}`, v]))}>{b.label}</button>)}</div>
+          ); })()}
+          {/* Round 5: the size — questions, minutes, the smaller way in; who already helps. */}
           <p className="rg-state" data-rg-battle={bt.size} data-rg-battle-questions={bt.questions} data-rg-battle-minutes={bt.minutes} data-rg-battle-smaller={bt.smaller}>
             {bt.size === 'none' ? t('cogitaRegions.battle.none') : t('cogitaRegions.battle.questions', { count: bt.questions, time: timeText(bt.minutes) })}
             {bt.size !== 'none' && bt.smaller > 0 ? ` ${t('cogitaRegions.battle.smaller', { count: bt.smaller })}` : ''}
@@ -1475,14 +1633,6 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const own = p.canLearn ? towerButtons(HOME) : [];
     return own.some((b) => b.key === 'tour') ? own : [...own, { key: 'tour', label: t('cogitaWorld.tour.start'), line: true, onClick: () => tourStep(0) }];
   };
-  const startSpec = (): SheetSpec => ({
-    key: 'start', panel: 'start', title: t('cogitaWorld.map.start'), close: () => setStartPanel(false),
-    peek: (
-      <div className="rg-actions">
-        {houseButtons().map((b) => <button key={b.key} type="button" className={`wk-btn${b.line === true ? ' wk-btn-line' : ''}${b.small === true ? ' is-small' : ''}`} title={b.title} onClick={b.onClick} data-rg-action={b.key}>{b.label}</button>)}
-      </div>
-    )
-  });
 
   /** A region: its name and badge, Trenuj / Atakuj at rest; the badge in words, the routes, the items and the sub-regions when pulled up. */
   const regionSpec = (r: RgRegion): SheetSpec => {
@@ -1494,7 +1644,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     return {
       key: `region:${r.key}`, panel: 'region', attrs: { 'data-rg-region-panel': r.key }, title: name, close: () => setRegionPanel(false),
       ...(canPlay ? {} : { badge: <span className="rg-badge" data-rg-badge-pct={pr.total === 0 ? 0 : Math.round((pr.done / pr.total) * 100)}>{t('cogitaRegions.region.pct', { pct: pr.total === 0 ? 0 : Math.round((pr.done / pr.total) * 100) })}</span> }),
-      ...(canPlay ? { peek: playFor(r.key, peekNow) } : {}),
+
       body: (
         <>
           {/* Round 5: the badge in words, with one suggested action (the hover shows one line only). */}
@@ -1554,105 +1704,706 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     };
   };
 
-  const spec: SheetSpec | null = focusKey === null ? null
-    : station !== null && tower !== null ? stationSpec(tower, station)
-      : panel !== null && tower === null ? itemSpec(panel)
-        : focusKey.key === 'start' ? startSpec()
-          : focusKey.key === 'world' ? { key: 'world', panel: 'world', title: playName(ROOT), peek: playFor(ROOT, peekNow), close: () => setRegionPanel(false) }
-            : node !== null ? regionSpec(node) : null;
-
-  /* Popovers of the top bar fold with Escape and a tap outside (captured: before the full page's own Escape). */
-  const popRef = useRef<HTMLDivElement | null>(null);
-  const popOpen = lensOpen || debugOpen;
+  /* -- 2026-12-24 (MAP-USE-ORDER §3, §7) — THE BOX ABOVE THE THING and THE NEXT STEP ----------------------------------------------- */
+  const minutesOf = (id: string): string => timeText(battle(id).minutes);
+  /* GUARDIANS-ORDER §4: „conquer at once" is the challenge of the tower now (where the model is there). */
+  const towerBtns = (id: string): BoxBtn[] => (p.canLearn ? towerButtons(id) : []).filter((b) => !(canPlay && b.key === 'conquer')).map((b) => ({
+    key: b.key, label: b.label, run: () => { b.peek?.(false); b.onClick(); },
+    ...(b.line === true ? { line: true } : {}), ...(b.title === undefined ? {} : { title: b.title }), ...(b.data === undefined ? {} : { data: b.data }), ...(b.peek === undefined ? {} : { peek: b.peek })
+  }));
+  /**
+   * GUARDIANS-ORDER §3, §4 — a tower's life now and the buttons of its challenge: with unconquered towers beneath it that a challenge
+   * "with foundation" would add, that one stands first in the box ("only him" on the tower's page); Kennenlernen always beside it.
+   */
+  const towerChallenge = (id: string): { readonly life: number; readonly buttons: readonly BoxBtn[]; readonly all: readonly BoxBtn[] } | null => {
+    if (!canPlay || !p.canLearn || cw === null || mst === null || mdl === null) return null;
+    const below = challengeNeed(cw, mst, { kind: 'foundation', tower: id }).towers.filter((x) => x !== id).length;
+    const says = challengeBox(t, challengeNeed(cw, mst, { kind: 'tower', tower: id }), 'tower', below);
+    const explore = towerBtns(id).find((b) => b.key === 'explore');
+    const all = says.buttons.map((b) => boxBtnOf(b,
+      b.key === 'challenge' ? () => startChallenge({ kind: 'tower', tower: id }) : b.key === 'withFoundation' ? () => startChallenge({ kind: 'foundation', tower: id }) : () => { if (explore !== undefined) explore.run(); else p.play?.onTrain([id]); },
+      { [`rg-${b.key === 'getToKnow' ? 'train' : b.key === 'withFoundation' ? 'foundation' : 'challenge'}`]: id }));
+    const buttons = below > 0 ? all.filter((b) => b.key !== 'challenge').map((b) => (b.key === 'withFoundation' ? { key: b.key, label: b.label, run: b.run, ...(b.data === undefined ? {} : { data: b.data }) } : b)) : all;
+    return { life: mdl.lifeOf(id).length, buttons, all };
+  };
+  /** Listen: a person with a lock first asks (his box above him); `asked`: he just had his answers. */
+  const storyGo = (id: string, asked = false) => {
+    const s = layers.stories.find((x) => x.id === id);
+    if (!asked && s !== undefined && talkOf(s)?.talk === 'lock') { openStory(id); return; }
+    setWalkerCard(null); enterWalker(id, true);
+  };
+  const labGo = (id: string) => { if (p.enterItem?.('lab', id) !== true) openItem({ kind: 'lab', id }); };
+  const regionTrain = (key: string) => { const tr = mdl?.training(key); if (tr != null && tr.towers.length > 0) p.play?.onTrain(tr.towers); };
+  /** A story's box: above its person when she walks on the map, else above its sign. */
+  const openStory = (id: string) => {
+    if (layer.wanderers?.some((w) => w.id === id) === true) {
+      setTower(null); setLead(false); setPanel(null); setStartPanel(false); setRegionPanel(false); setLane(null); setAlt(false);
+      setWalkerCard({ id });
+      const a = island.anchors.get(id);
+      if (a !== undefined) nearTo([a.x, a.y], [], 120);
+    } else openItem({ kind: 'story', id });
+  };
+  const openStart = () => { setTower(null); setLead(false); setPanel(null); setRegionPanel(false); setLane(null); setWalkerCard(null); setStartPanel(true); };
+  const waitText = (w: { readonly towers: readonly string[]; readonly parts: readonly string[]; readonly lab: string | null }): string =>
+    t('cogitaRegions.box.endingWaits', { list: [...w.towers.map(short), ...w.parts.map(playName), ...(w.lab === null ? [] : [itemName(w.lab)])].slice(0, LACKS_SHOWN).join(', ') });
+  const stepText = (c: Chapter | undefined): string | null => {
+    const s = c?.steps.find((x) => x.state === 'now');
+    if (s === undefined) return c?.conquered === true ? t('cogitaRegions.box.regionDone') : null;
+    return t(`cogitaRegions.step.${s.kind}`, { count: s.towers?.length ?? s.parts?.length ?? 0 });
+  };
+  /** The next step as the map shows it (the same words in the house, its glowing thing and the travel book). */
+  const thingOfNext = (n: NextStep | null): NextThing | null => {
+    if (n === null) return null;
+    const key = nextKeyOf(n);
+    if (key === null) return null;
+    const storyName = (id: string) => layers.stories.find((x) => x.id === id)?.name ?? itemName(id);
+    const listen = (id: string): BoxBtn => ({ key: 'listen', label: t('cogitaRegions.box.listen'), run: () => storyGo(id), data: { 'rg-next-go': 'listen' } });
+    const enter = (id: string): BoxBtn => ({ key: 'enter', label: t('stage.lab.enter'), run: () => labGo(id), data: { 'rg-next-go': 'enter' } });
+    const towerThing = (id: string, reason: string): NextThing => {
+      const b = towerBtns(id).find((x) => x.key !== 'tour');
+      return { key, reason, time: minutesOf(id), go: b === undefined ? null : { ...b, data: { ...(b.data ?? {}), 'rg-next-go': b.key } }, select: () => pickTower(id) };
+    };
+    switch (n.kind) {
+      case 'teacher': return towerThing(n.tower, t('cogitaRegions.next.teacher', { name: short(n.tower) }));
+      case 'resume':
+        if (n.what === 'story') return { key, reason: t('cogitaRegions.next.resumeStory', { name: storyName(n.id) }), time: null, go: listen(n.id), select: () => openStory(n.id) };
+        return { key, reason: t('cogitaRegions.next.resumeLab', { name: itemName(n.id), stage: labStageOf(n.id), of: LAB_STAGES }), time: null, go: enter(n.id), select: () => openItem({ kind: 'lab', id: n.id }) };
+      case 'fading': {
+        const name = playName(n.region);
+        const cards = [...new Set(n.towers.flatMap((id) => { const due = dueOf(state, id); return due.length > 0 ? due : state.places.get(id)?.cards ?? []; }))];
+        return {
+          key, reason: t('cogitaRegions.next.fading', { name, count: n.towers.length }), time: null,
+          go: { key: 'review', label: t('cogitaRegions.badge.actReview'), run: () => { markFading(); p.act.review(cards, t('cogitaRegions.region.reviewTitle', { name })); }, data: { 'rg-next-go': 'review' } },
+          select: () => { markFading(); if (map.nodes.has(n.region)) goTo(n.region, true); }
+        };
+      }
+      case 'choose': return { key, reason: t('cogitaRegions.next.choose'), time: null, go: null, select: openStart };
+      default: {
+        const st = n.step;
+        if (st.kind === 'towers') {
+          if (n.tower !== undefined) return towerThing(n.tower, t('cogitaRegions.next.towers', { region: playName(n.region), name: short(n.tower) }));
+          return { key, reason: t('cogitaRegions.next.towersRegion', { name: playName(n.region) }), time: null, go: canPlay && p.canLearn ? { key: 'getToKnow', label: t('cogitaChallenge.box.getToKnow'), run: () => regionTrain(n.region) } : null, select: () => (map.nodes.has(n.region) ? goTo(n.region, true) : openStart()) };
+        }
+        if (st.kind === 'lab' && st.lab !== undefined) { const lab = st.lab; return { key, reason: t('cogitaRegions.next.lab', { name: itemName(lab), stage: labStageOf(lab), of: LAB_STAGES }), time: null, go: enter(lab), select: () => openItem({ kind: 'lab', id: lab }) }; }
+        if (st.story !== undefined) { const sid = st.story; return { key, reason: t(st.kind === 'answer' ? 'cogitaRegions.next.answer' : 'cogitaRegions.next.question', { name: storyName(sid) }), time: null, go: listen(sid), select: () => openStory(sid) }; }
+        return { key, reason: t('cogitaRegions.next.towersRegion', { name: playName(n.region) }), time: null, go: null, select: () => (map.nodes.has(n.region) ? goTo(n.region, true) : openStart()) };
+      }
+    }
+  };
+  const nt = thingOfNext(next);
+  const isNext = (key: string) => nt !== null && nextKey !== null && nt.key === key;
+  const reasonLine = (key: string): string | null => (isNext(key) && nt !== null ? (nt.time === null ? nt.reason : `${nt.reason} · ${t('cogitaRegions.box.about', { time: nt.time })}`) : null);
+  const nextGo = (key: string): BoxBtn[] => (isNext(key) && nt?.go != null ? [nt.go] : []);
+  /** The first existing step of a region (the house's „Begin" and its choice). */
+  const beginRegion = (k: string, guard = 0) => {
+    const c = chapters?.get(k);
+    const s = c?.steps.find((x) => x.state === 'now');
+    if (c === undefined || s === undefined || mdl === null || mdl.world === null || mst === null) { if (map.nodes.has(k)) goTo(k, true); return; }
+    if (s.kind === 'towers' && s.parts !== undefined && s.parts.length > 0 && guard < 8) { beginRegion(s.parts[0]!, guard + 1); return; }
+    const tw = s.kind === 'towers' ? chapterTower({ world: mdl.world, state: mst, training: (r) => mdl.training(r)?.towers ?? [] }, k, s) : undefined;
+    const th = thingOfNext({ kind: 'chapter', region: k, step: s, ...(tw === undefined ? {} : { tower: tw }) });
+    setStartPanel(false);
+    if (th?.go != null) th.go.run(); else th?.select();
+  };
+  /** How many regions build on this one (their towers need its towers) — "a way" of a conquest. */
+  const wayCount = (key: string): number => {
+    const inside = new Set(key === ROOT ? [] : map.nodes.get(key)?.towers ?? []);
+    if (inside.size === 0) return 0;
+    let n = 0;
+    for (const r of map.nodes.values()) if (r.children.length === 0 && r.key !== key && !pathTo(map, r.key).includes(key) && r.towers.some((id) => needsOf(id).some((x) => inside.has(x)))) n += 1;
+    return n;
+  };
+  const pointAnchor = (s: { readonly x: number; readonly y: number }): BoxAnchor => ({ kind: 'point', x: s.x, y: s.y });
+  const regionAnchor = (key: string): BoxAnchor => (key === ROOT || !map.nodes.has(key) ? { kind: 'home' } : pointAnchor(hubSpot(key)));
+  /** A story's box (its person when she walks, else its sign). */
+  const storyBox = (id: string, person: boolean): BoxSpec | null => {
+    const s = layers.stories.find((x) => x.id === id);
+    if (s === undefined) return null;
+    const key = `story:${id}`;
+    const route = layer.wanderers?.find((w) => w.id === id);
+    const a = island.anchors.get(id);
+    const xy: readonly [number, number] = a === undefined ? island.home : [a.x, a.y];
+    const ending = endingWaitsOf(id);
+    /* GUARDIANS-ORDER §7 — he speaks himself: with a lock his `before` and his questions (only what is not known), else his story. */
+    const tk = talkOf(s);
+    const ep = data.episodeIns.get(id);
+    const says = tk === null ? null : personBox(t, { name: s.name, before: ep?.before ?? null, welcome: ep?.welcome ?? null, asks: tk.asks });
+    const lock = says !== null && says.talk === 'lock' && tk !== null;
+    const listenBtn: BoxBtn = { key: 'listen', label: t('cogitaChallenge.person.listen'), run: () => storyGo(id), data: { 'rg-walker-open': '' } };
+    return {
+      key, kind: person ? 'person' : 'story', anchor: route !== undefined ? { kind: 'walker', id, x: xy[0], y: xy[1] } : pointAnchor({ x: xy[0], y: xy[1] }), title: s.name,
+      line: lock ? says.line : reasonLine(key) ?? (s.question !== undefined && s.question !== s.name ? s.question : null),
+      extra: ending === null || lock ? null : <p className="wk-above-line rg-box-note" data-rg-story-ending="">{waitText(ending)}</p>,
+      buttons: lock && tk !== null ? says.buttons.map((b) => boxBtnOf(b, b.key === 'answer' ? () => { setWalkerCard(null); setPanel(null); setTalk({ id, asks: tk.asks }); } : () => learnAsks(tk.asks), { [`rg-talk-${b.key}`]: id }))
+        : [isNext(key) && nt?.go != null ? nt.go : listenBtn],
+      more: itemSpec({ kind: 'story', id }), attrs: { 'data-rg-walker': id, 'data-rg-talk': tk?.talk ?? 'open', ...(lock && tk !== null ? { 'data-rg-talk-asks': tk.asks.length } : {}) },
+      close: () => { setWalkerCard(null); setPanel(null); }
+    };
+  };
+  const boxNow = (): BoxSpec | null => {
+    if (p.intercept != null || covering) return null;
+    /* §6 — a region conquered: the three things it brings, once, above its centre. */
+    if (conquest !== null) {
+      const c = chapters?.get(conquest);
+      const name = playName(conquest);
+      const workshops = (c?.labs ?? []).filter((id) => labStageOf(id) >= LAB_STAGES);
+      const ways = wayCount(conquest);
+      const won = [
+        ...(c?.story === undefined ? [] : [{ key: 'answer', text: t('cogitaRegions.box.wonAnswer', { name: itemName(c.story) }) }]),
+        ...workshops.map((id) => ({ key: `workshop:${id}`, text: t('cogitaRegions.box.wonWorkshop', { name: itemName(id) }) })),
+        ...(ways > 0 ? [{ key: 'way', text: t('cogitaRegions.box.wonWay', { count: ways }) }] : [])
+      ];
+      const wonList = won.length === 0 ? null : <ul className="rg-box-list" data-rg-conquest={conquest}>{won.map((x) => (
+          <li key={x.key} data-rg-won={x.key.split(':')[0]}>{x.text}</li>
+        ))}</ul>;
+      return {
+        key: `conquest:${conquest}`, kind: 'conquest', anchor: regionAnchor(conquest), title: t('cogitaRegions.box.conquered', { name }),
+        line: c?.question === undefined ? null : t('cogitaRegions.box.answerOf', { question: c.question }),
+        extra: wonList,
+        buttons: [{ key: 'next', label: t('cogitaRegions.box.nextStep'), run: () => { setConquest(null); openNextRef.current(); } }],
+        attrs: { 'data-rg-conquered': conquest }, close: () => setConquest(null)
+      };
+    }
+    /* §5 — a path of the chosen tower: where it leads, about how long; „Go". */
+    if (lane !== null) {
+      const sc = lines.sections.get(lane);
+      if (sc !== undefined) {
+        const from = endTower(lines, sc.from), to = endTower(lines, sc.to);
+        const a = island.pos.get(from) ?? island.home, b = island.pos.get(to) ?? island.home;
+        return {
+          key: `section:${lane}`, kind: 'path', anchor: { kind: 'lane', id: lane, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }, title: lines.lines.get(sc.line)?.name ?? nameOf(sc.line),
+          line: world.places.has(to) ? t('cogitaRegions.box.pathTo', { name: short(to), time: minutesOf(to) }) : t('cogitaRegions.box.pathStart'),
+          buttons: p.canLearn ? [{ key: 'go', label: t('cogitaRegions.box.go'), run: () => { setLane(null); p.act.travel(lane); }, data: { 'rg-path-go': lane } }] : [],
+          attrs: { 'data-rg-path': lane }, close: () => setLane(null)
+        };
+      }
+    }
+    if (tower !== null && station !== null) {
+      const key = `place:${tower}`;
+      const look = lookOf(tower);
+      const done = conquered(tower);
+      const helps = done ? null : needsOf(tower).find((n) => !conquered(n)) ?? null;
+      /* GUARDIANS-ORDER §3 — the box says how many questions are still missing (the exact number of his lights). */
+      const ch = done ? null : towerChallenge(tower);
+      const own = ch !== null
+        ? `${ch.life === 0 ? t('cogitaChallenge.box.none') : missingLine(t, ch.life)}${helps === null ? '' : ` · ${t('cogitaRegions.box.helpsFirst', { name: short(helps) })}`}`
+        : `${t(`cogitaRegions.look.${look}`)}${done ? '' : ` · ${t('cogitaRegions.box.about', { time: minutesOf(tower) })}`}${helps === null ? '' : ` · ${t('cogitaRegions.box.helpsFirst', { name: short(helps) })}`}`;
+      return {
+        key, kind: 'tower', anchor: { kind: 'tower', id: tower }, title: short(tower), mark: <span className="rg-badge" data-rg-look={look} aria-hidden="true" />,
+        line: reasonLine(key) ?? own,
+        buttons: ch !== null ? (isNext(key) ? [...nextGo(key), ...ch.buttons.filter((b) => b.key !== 'getToKnow')] : ch.buttons) : isNext(key) ? nextGo(key) : towerBtns(tower).filter((b) => b.key !== 'tour').slice(0, 2),
+        more: stationSpec(tower, station), attrs: { 'data-rg-box-tower': tower, ...(ch === null ? {} : { 'data-rg-missing': ch.life }) }, close: () => { setTower(null); setLead(false); }
+      };
+    }
+    if (panel !== null) {
+      if (panel.kind === 'story') return storyBox(panel.id, false);
+      const a = island.anchors.get(panel.id);
+      const xy: readonly [number, number] = a === undefined ? island.home : [a.x, a.y];
+      if (panel.kind === 'lab') {
+        const l = layers.labs.find((x) => x.id === panel.id);
+        if (l === undefined) return null;
+        const key = `lab:${l.id}`, stage = labStageOf(l.id);
+        const own = stage >= LAB_STAGES ? t('cogitaRegions.box.workshop') : stage === 0 && l.missingTowers.length > 0 ? t('stage.lab.helps', { list: l.missingTowers.slice(0, 2).map(short).join(', ') }) : t('cogitaRegions.box.labStage', { n: stage, of: LAB_STAGES });
+        return {
+          key, kind: 'lab', anchor: { kind: 'lab', id: l.id, x: xy[0], y: xy[1] }, title: l.name, line: reasonLine(key) ?? own,
+          buttons: p.enterItem === undefined ? [] : [{ key: 'enter', label: t('stage.lab.enter'), run: () => labGo(l.id), data: { 'rg-lab-enter': l.id } }],
+          more: itemSpec(panel), attrs: { 'data-rg-lab-box': l.id }, close: () => setPanel(null)
+        };
+      }
+      const ls = layers.lessons.find((x) => x.id === panel.id);
+      if (ls === undefined) return null;
+      const self = p.routeLink?.('self', ls.id, true) ?? null;
+      return {
+        key: `lesson:${ls.id}`, kind: 'lesson', anchor: pointAnchor({ x: xy[0], y: xy[1] }), title: ls.name, line: null,
+        buttons: p.enterItem === undefined && self === null ? [] : [{ key: 'play', label: t('cogitaRegions.route.play'), run: () => { if (p.enterItem?.('lesson', ls.id) !== true && self !== null) window.location.hash = self.slice(1); }, data: { 'rg-play': ls.id } }],
+        more: itemSpec(panel), attrs: { 'data-rg-lesson-box': ls.id }, close: () => setPanel(null)
+      };
+    }
+    if (walkerCard !== null) return storyBox(walkerCard.id, true);
+    if (startPanel) return houseBox();
+    if (regionPanel && node !== null) {
+      const key = `region:${node.key}`;
+      const c = chapters?.get(node.key);
+      /* GUARDIANS-ORDER §4 — before the start the box says honestly how much is still new; „Kennenlernen" always beside it. */
+      const target: ChallengeTarget = { kind: 'region', region: node.key };
+      const says = canPlay && p.canLearn && cw !== null && mst !== null ? challengeBox(t, challengeNeed(cw, mst, target), 'region') : null;
+      const pale = c !== undefined && c.foundationsMissing && !c.conquered;
+      return {
+        key, kind: 'region', anchor: regionAnchor(node.key), title: regionName(node), line: reasonLine(key) ?? c?.question ?? stepText(c),
+        extra: !pale && says === null ? null : <>
+          {says !== null && <p className="wk-above-line rg-box-note" data-rg-box-honest="">{says.line}</p>}
+          {pale && <p className="wk-above-line rg-box-note" data-rg-box-pale="">{t('cogitaRegions.box.foundations')}</p>}
+        </>,
+        /* §3 + GUARDIANS §4: Herausfordern · Kennenlernen · More. */
+        buttons: says === null ? [] : says.buttons.map((b) => boxBtnOf(b, b.key === 'getToKnow' ? () => regionTrain(node.key) : () => startChallenge(target), { [`rg-${b.key === 'getToKnow' ? 'train' : 'challenge'}`]: node.key })),
+        more: regionSpec(node), attrs: { 'data-rg-region-box': node.key }, close: () => setRegionPanel(false)
+      };
+    }
+    return null;
+  };
+  /** §7 — the house always answers "What should I do now?" (the same next step as the glowing thing and the travel book). */
+  const houseBox = (): BoxSpec => {
+    const begun = [...looks.values()].some((x) => x !== 'new');
+    const btns: BoxBtn[] = [];
+    let line: string | null;
+    let rows: ReactNode = null;
+    if (!p.canLearn) line = t('cogitaRegions.box.worldGuest');
+    else if (!nextKnown) line = null;
+    else if (next === null || nt === null) {
+      line = t('cogitaRegions.box.allDone');
+      const ws = layers.labs.find((l) => labStageOf(l.id) >= LAB_STAGES);
+      const again = layers.stories.find((s) => s.progress?.done === true);
+      if (ws !== undefined) btns.push({ key: 'workshop', label: t('cogitaRegions.box.openWorkshop', { name: ws.name }), run: () => labGo(ws.id) });
+      else if (again !== undefined) btns.push({ key: 'again', label: t('cogitaRegions.box.hearAgain', { name: again.name }), run: () => storyGo(again.id) });
+    } else if (next.kind === 'choose') {
+      line = t(begun ? 'cogitaRegions.box.chooseLine' : 'cogitaRegions.box.beginChoose');
+      rows = (
+        <ul className="rg-box-rows" data-rg-house-choose={next.regions.length}>
+          {next.regions.slice(0, 3).map((k) => { const q = chapters?.get(k)?.question; return (
+            <li key={k}><button type="button" className="rg-row" onClick={() => beginRegion(k)} data-rg-house-region={k}>{q === undefined ? playName(k) : `${playName(k)} — ${q}`}</button></li>
+          ); })}
+        </ul>
+      );
+    } else if (!begun && next.kind === 'chapter') {
+      const q = chapters?.get(next.region)?.question;
+      line = q === undefined ? t('cogitaRegions.box.beginAt', { name: playName(next.region) }) : `${t('cogitaRegions.box.beginAt', { name: playName(next.region) })} — ${q}`;
+      btns.push({ key: 'begin', label: t('cogitaRegions.box.begin'), run: () => { setStartPanel(false); if (nt.go !== null) nt.go.run(); else nt.select(); }, data: { 'rg-house-go': nt.key } });
+    } else {
+      line = nt.time === null ? nt.reason : `${nt.reason} · ${t('cogitaRegions.box.about', { time: nt.time })}`;
+      btns.push({ key: 'continue', label: t('cogitaRegions.box.continue'), run: () => { setStartPanel(false); if (nt.go !== null) nt.go.run(); else nt.select(); }, data: { 'rg-house-go': nt.key } });
+    }
+    if (p.canLearn) btns.push({ key: 'else', label: t('cogitaRegions.box.else'), run: () => setAlt((x) => !x), line: true, data: { 'rg-house-else': alt ? 'open' : '' } });
+    /* GUARDIANS-ORDER §9: the guide lives behind "?" (the arrow to the house for new people stays). */
+    /* „Something else": at most two other sensible things now, the placement, and the house's own actions (roads, a repeat). */
+    let altRows: ReactNode = null;
+    if (alt && p.canLearn) {
+      const alts: BoxBtn[] = [];
+      const fad = mdl === null || next?.kind === 'fading' ? [] : mdl.fading(ROOT);
+      if (fad.length > 0) alts.push({ key: 'alt-fading', label: t('cogitaRegions.box.altFading', { count: fad.length }), run: () => { markFading(); p.act.review([...new Set(fad.flatMap((id) => state.places.get(id)?.cards ?? []))], t('cogitaRegions.region.reviewTitle', { name: playName(ROOT) })); } });
+      const rt = [...(readySet ?? [])].find((id) => `place:${id}` !== nt?.key);
+      if (rt !== undefined) alts.push({ key: 'alt-tower', label: t('cogitaRegions.box.altTower', { name: short(rt) }), run: () => pickTower(rt) });
+      const st = layers.stories.find((s) => (s.progress?.partsDone ?? 0) === 0 && s.progress?.done !== true && `story:${s.id}` !== nt?.key && talkOf(s)?.talk !== 'lock');
+      if (st !== undefined) alts.push({ key: 'alt-story', label: t('cogitaRegions.box.altListen', { name: st.name }), run: () => openStory(st.id) });
+      /* GUARDIANS-ORDER §8: at most two other sensible things (the house's own among them), then „I already know this" → the challenge —
+         of the region the next step is about (else the one in focus, else the world). */
+      const known = next?.kind === 'chapter' || next?.kind === 'fading' ? next.region : next?.kind === 'choose' ? next.regions[0] ?? ROOT : at ?? ROOT;
+      const rest: BoxBtn[] = [
+        ...[...alts, ...houseButtons().filter((b) => b.key !== 'tour').map((b) => ({ key: `home-${b.key}`, label: b.label, run: b.onClick, ...(b.title === undefined ? {} : { title: b.title }) }))].slice(0, 2),
+        ...(canPlay ? [{ key: 'alt-known', label: t('cogitaRegions.box.altKnown'), run: () => startChallenge({ kind: 'region', region: known }) }] : [])
+      ];
+      altRows = <ul className="rg-box-rows" data-rg-house-alt={rest.length}>{rest.map((b) => <li key={b.key}><button type="button" className="rg-row" title={b.title} onClick={b.run} data-rg-alt={b.key}>{b.label}</button></li>)}</ul>;
+    }
+    return {
+      key: 'start', kind: 'world', anchor: { kind: 'home' }, title: p.worldName !== undefined && p.worldName !== '' ? p.worldName : t('cogitaWorld.map.start'), line,
+      extra: rows === null && altRows === null ? null : <>{rows}{altRows}</>, buttons: btns.slice(0, 3), attrs: { 'data-rg-house': begun ? 'begun' : 'new' }, close: () => setStartPanel(false)
+    };
+  };
+  const box = boxNow();
+  const boxEl = useRef<HTMLDivElement | null>(null);
+  const boxAnchorKey = box === null ? '' : anchorKey(box.anchor);
+  const boxAt = useMemo((): MapBoxAt | null => (box === null ? null : { anchor: box.anchor, el: boxEl }), [boxAnchorKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const boxKey = box?.key ?? '';
+  /* §4 — the finger that opened a box never presses its button: a fresh box takes no presses for a moment. */
   useEffect(() => {
-    if (!popOpen) return undefined;
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setLensOpen(false); setDebugOpen(false); } };
-    const away = (e: PointerEvent) => { const el = e.target instanceof Element ? e.target : null; if (el !== null && el.closest('[data-rg-pop]') === null) { setLensOpen(false); setDebugOpen(false); } };
+    const el = boxEl.current;
+    if (el === null || boxKey === '') return undefined;
+    el.classList.add('is-fresh');
+    const tm = window.setTimeout(() => el.classList.remove('is-fresh'), BOX_FRESH_MS);
+    return () => window.clearTimeout(tm);
+  }, [boxKey]);
+  /*
+    §3 "the camera may glide once": when the camera has come to rest and the new box would stand under the circle or "?" (or above the
+    stage), the picture glides down just so far that it is clear — once per box, the zoom kept. A box whose thing is off screen goes along.
+  */
+  useEffect(() => {
+    if (boxKey === '' || p.following === true || p.hold === true) return undefined;
+    let raf = 0, tries = 0;
+    const check = () => {
+      const el = boxEl.current, st = stageRef.current;
+      if (el === null || st === null) return;
+      if (pillars.current?.moving() === true && tries < 90) { tries += 1; raf = requestAnimationFrame(check); return; }
+      const s = st.getBoundingClientRect(), b = el.getBoundingClientRect();
+      if (b.width < 2 || b.bottom < s.top || b.top > s.bottom) return;
+      let top = s.top + 4;
+      for (const c of st.querySelectorAll('.rg-ring, .rg-help')) { const r = c.getBoundingClientRect(); if (r.width > 0 && r.right > b.left && r.left < b.right) top = Math.max(top, r.bottom + 8); }
+      const dy = top - b.top;
+      if (dy <= 1) return;
+      const g = pillars.current?.groundAt(s.width / 2, s.height / 2 - dy) ?? null;
+      if (g !== null) pillars.current?.slideTo(g[0], g[1]);
+    };
+    raf = requestAnimationFrame(() => { raf = requestAnimationFrame(check); });
+    return () => cancelAnimationFrame(raf);
+  }, [boxKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const moreSpec = box !== null && (more === box.key || more === '*') ? box.more ?? null : null;
+  /* The next thing carries the arrow while its own box is closed. */
+  const anchorOfKey = (key: string): BoxAnchor | null => {
+    const cut = key.indexOf(':');
+    const kind = cut < 0 ? key : key.slice(0, cut), id = cut < 0 ? '' : key.slice(cut + 1);
+    if (kind === 'start') return { kind: 'home' };
+    if (kind === 'place') return map.towers.has(id) ? { kind: 'tower', id } : null;
+    if (kind === 'region') return regionAnchor(id);
+    const a = island.anchors.get(id);
+    if (a === undefined) return null;
+    if (kind === 'lab') return { kind: 'lab', id, x: a.x, y: a.y };
+    return layer.wanderers?.some((w) => w.id === id) === true ? { kind: 'walker', id, x: a.x, y: a.y } : pointAnchor(a);
+  };
+  const arrowKey = nextKey !== null && box?.key !== nextKey && !book && moreSpec === null && !covering ? nextKey : null;
+  const arrowEl = useRef<HTMLDivElement | null>(null);
+  const arrowAt = useMemo((): MapBoxAt | null => { const a = arrowKey === null ? null : anchorOfKey(arrowKey); return a === null ? null : { anchor: a, el: arrowEl }; }, [arrowKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* §7 — on opening, the next step's box is open (not for a new person: only the house's arrow; not while a teacher leads). */
+  const openNext = () => { if (nt !== null && nextKey !== null) { setMore(null); setBook(false); nt.select(); } };
+  const openNextRef = useRef(openNext);
+  openNextRef.current = openNext;
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (autoOpened.current || nt === null || nextKey === null || p.initial !== undefined || p.hold === true || !p.canLearn) return;
+    autoOpened.current = true;
+    nt.select();
+  }, [nt?.key, nextKey, p.hold]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* After something finished (the map was covered and comes back), the box of the new next step opens. */
+  const wasHeld = useRef(p.hold === true);
+  useEffect(() => {
+    if (wasHeld.current && p.hold !== true && autoOpened.current) openNextRef.current();
+    wasHeld.current = p.hold === true;
+  }, [p.hold]);
+  /* §6 — a region conquered now: its box once, the moment kept for good (additively, never taken back). */
+  const depthOf = (k: string): number => (k === ROOT ? 0 : pathTo(map, k).length);
+  const freshKey = chapters === null || !p.canLearn || p.intercept != null || p.following === true ? null
+    : [...chapters.values()].filter((c) => c.fresh).sort((a, b) => depthOf(b.region) - depthOf(a.region))[0]?.region ?? null;
+  /* Chapters already conquered when the map first knows the learner (before this rule existed, or on another device) are kept
+     silently: the conquest box belongs to the moment the learner sees, never to a stack of old ones on opening. */
+  const atLoad = useRef<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    if (atLoad.current !== null || chapters === null || mdl === null || !p.canLearn) return;
+    atLoad.current = new Set([...chapters.values()].filter((c) => c.fresh).map((c) => c.region));
+    if (atLoad.current.size > 0) void mdl.keep(chapterWrites(chapters, mdl.learnerValues, Date.now()));
+  }, [chapters, mdl, p.canLearn]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (freshKey === null || conquest !== null || covering || p.hold === true || chapters === null || mdl === null) return;
+    if (atLoad.current === null || atLoad.current.has(freshKey)) return;
+    setConquest(freshKey);
+    void mdl.keep(chapterWrites(chapters, mdl.learnerValues, Date.now()));
+  }, [freshKey, covering, p.hold]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Escape closes what is open, the innermost first (a challenge and a talk close themselves). */
+  useEffect(() => {
+    if (box === null && moreSpec === null && !book && !help) return undefined;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || covering) return;
+      e.stopPropagation();
+      if (help) setHelp(false); else if (moreSpec !== null) setMore(null); else if (book) setBook(false); else box?.close();
+    };
     window.addEventListener('keydown', key, true);
-    document.addEventListener('pointerdown', away, true);
-    return () => { window.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', away, true); };
-  }, [popOpen]);
+    return () => window.removeEventListener('keydown', key, true);
+  });
 
-  return (
-    <div className="rg-map" data-rg-map="" data-rg-regions={map.regions.length} data-rg-sources={map.sources.join(' ')} data-rg-hash={island.hash}>
-      <div ref={stageRef} onPointerMove={onStagePointer} onPointerDown={(e) => { kbdTip.current = false; onStagePointer(e); }} onFocus={onStageFocus} onBlur={onStageBlur} className={`rg-stage${narrow ? ' is-narrow' : ' is-wide'}${p.compact === true ? ' is-compact' : ''}`} data-rg-focus={at ?? ''} data-rg-item={itemKey} data-rg-focus-level={level} data-rg-layout={narrow ? 'narrow' : 'wide'}>
-        <div className="rg-pillars" data-rg-pillars="" data-rg-towers={map.towers.size}>
-          <MapStage ref={pillars} scene={scene} pillarWidth={p.pillarWidth} heightScale={p.heightScale} t={t} island={island} focusRegion={at} onShown={setShown}
-            regions={layer} outline={outline} walkerCard={walkerAt} shields={shields} chosen={tower} goal={p.goal} focus={focus} route={route} faint={faint} lit={stageSet ?? p.modeLit ?? null}
-            compact={p.compact === true} full following={p.following === true} follow={p.follow ?? null} {...(p.onCamera === undefined ? {} : { onCamera: p.onCamera })}
-            playback={p.playback ?? null} {...(p.onPlayback === undefined ? {} : { onPlayback: p.onPlayback })} hold={p.hold === true} playAfter={p.playAfter ?? 0}
-            tasks={p.tasks ?? null} portals={p.portals ?? null} hiddenLanes={p.hiddenLanes ?? null}
-            onPick={pickTower} onPickLane={pickLane} {...(p.onDrawn === undefined ? {} : { onDrawn: p.onDrawn })} {...(p.labStages === undefined ? {} : { labStages: p.labStages })}
-            towerActions={tower !== null && p.canLearn && p.intercept == null && !(narrow && spec?.key === `place:${tower}`) ? { place: tower, buttons: towerButtons(tower) } : null} />
-        </div>
+  /* -- §4 ZOOM LEADS INTO THE LEVELS: at rest after a drag, a pinch or the wheel, the view follows what one looks at --------------- */
+  const press = useRef<{ readonly x: number; readonly y: number; readonly ids: Set<number>; moved: boolean; readonly type: string } | null>(null);
+  const settleTm = useRef(0);
+  const settleRef = useRef<() => void>(() => undefined);
+  const settleSoon = () => { window.clearTimeout(settleTm.current); settleTm.current = window.setTimeout(() => settleRef.current(), SETTLE_MS); };
+  useEffect(() => () => window.clearTimeout(settleTm.current), []);
+  settleRef.current = () => {
+    const st = pillars.current;
+    if (st === null || p.following === true || p.hold === true || tourAt !== null || covering || book) return;
+    if (st.moving()) { settleSoon(); return; }
+    const v = st.view();
+    if (v === null) return;
+    const fid = fieldAt(island.fields, v.cx, v.cy);
+    const leaf = fid === null ? undefined : map.leafOf.get(fid);
+    const pth = leaf === undefined ? [] : pathTo(map, leaf);
+    const depth = path.length;
+    const target = levelRegion(pth, (k) => fillOf(v, boxOf(k)), (k) => pth.indexOf(k) < depth) ?? oneRegion;
+    if (target === at) return;
+    /* The camera never moves for this; a box stays while its thing can still be chosen there. */
+    ownFlight.current = true;
+    setAt(target);
+    setRegionPanel(false);
+    if (tower !== null && (target === null || !pathTo(map, map.leafOf.get(tower) ?? null).includes(target))) { setTower(null); setLead(false); setLane(null); }
+  };
+  const onPress = (e: React.PointerEvent<HTMLDivElement>) => {
+    const pr = press.current;
+    if (pr === null) press.current = { x: e.clientX, y: e.clientY, ids: new Set([e.pointerId]), moved: false, type: e.pointerType };
+    else if (!pr.ids.has(e.pointerId)) { pr.ids.add(e.pointerId); pr.moved = true; }
+  };
+  const onPressMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const pr = press.current;
+    if (pr !== null && !pr.moved && pr.ids.has(e.pointerId) && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) >= tapSlop(pr.type)) pr.moved = true;
+  };
+  const onPressEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    const pr = press.current;
+    if (pr === null) return;
+    pr.ids.delete(e.pointerId);
+    if (pr.ids.size > 0) return;
+    press.current = null;
+    if (pr.moved) settleSoon();
+  };
+  /** The canvas that takes the pointer now (a drag that starts on a box moves the world: `dragThrough`). */
+  const canvasNow = (): HTMLElement | null => {
+    const el = stageRef.current;
+    if (el === null) return null;
+    return (shown.renderer === 'gpu' ? el.querySelector<HTMLElement>('.m3-overlay') : null) ?? el.querySelector<HTMLElement>('[data-world-canvas]');
+  };
+  const pressBox = useMemo(() => dragThrough(canvasNow), [shown.renderer]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* A wheel over the box zooms the world as anywhere else (the box never scrolls itself; a page does). */
+  const wheelThrough = (e: React.WheelEvent<HTMLDivElement>) => {
+    const to = canvasNow();
+    if (to === null) return;
+    to.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey }));
+  };
 
-        {/* r8 Part 1: the top bar — the way back (breadcrumb), then the situations, the layer, the legend and the host's buttons. */}
-        <header ref={popRef} className="rg-top" data-rg-edge="top" data-rg-top="">
-          {/* r7: one back step per DEPTH (keyed by depth, not by region or tower): moving to a sibling region or choosing another tower keeps
-              the step — a remount would drop and re-push it, and the browser's late "back" for the dropped step would close the new one. */}
-          {path.map((k, i) => <LevelBack key={`l:${i}`} onBack={() => goTo(map.nodes.get(k)?.parent ?? null)} />)}
-          {tower !== null && <LevelBack key="t" onBack={() => { setTower(null); setLead(false); fly(boxOf(at)); }} />}
-          {panel !== null && tower === null && <LevelBack key="i" onBack={() => setPanel(null)} />}
-          {startPanel && <LevelBack key="start" onBack={() => setStartPanel(false)} />}
-          {sheetOpenRef.current && <LevelBack key="sheet" onBack={() => setSheetState('peek')} />}
-          {crumbs}
-          <div className="rg-tools">
-            {sitBar}
-            <div className="rg-popwrap" data-rg-pop="">
-              <button type="button" className={`rg-chip${lens !== 'map' ? ' is-on' : ''}`} aria-expanded={lensOpen} aria-haspopup="true" aria-label={`${t('cogitaRegions.lens.label')}: ${t(`cogitaRegions.lens.${lens}`)}`} onClick={() => { setDebugOpen(false); setLensOpen((v) => !v); }} data-rg-lens-chip="">
-                {t(`cogitaRegions.lens.${lens}`)}<span aria-hidden="true"> ▾</span>
-              </button>
-              <div className="rg-pop rg-lenspop" hidden={!lensOpen}>{lensBar}</div>
+  /* -- §4 THE CIRCLE AT THE TOP LEFT and THE TRAVEL BOOK --------------------------------------------------------------------------- */
+  const ringChapter = ((): Chapter | null => {
+    let k: string | null = at;
+    for (let g = 0; k !== null && g < 32; g += 1) { const c = chapters?.get(k); if (c !== undefined && c.steps.length > 0) return c; k = map.nodes.get(k)?.parent ?? null; }
+    return chapters?.get(ROOT) ?? null;
+  })();
+  const ringSteps = ringChapter?.steps ?? [];
+  const arcOf = (i: number, n: number): string => {
+    const gap = n > 1 ? 14 : 0, R = 17;
+    const a0 = ((-90 + (i * 360) / n + gap / 2) * Math.PI) / 180, a1 = ((-90 + ((i + 1) * 360) / n - gap / 2) * Math.PI) / 180;
+    const big = a1 - a0 > Math.PI ? 1 : 0;
+    return `M ${(22 + R * Math.cos(a0)).toFixed(2)} ${(22 + R * Math.sin(a0)).toFixed(2)} A ${R} ${R} 0 ${big} 1 ${(22 + R * Math.cos(a1)).toFixed(2)} ${(22 + R * Math.sin(a1)).toFixed(2)}`;
+  };
+  const closeBook = () => setBook(false);
+  /* The map on the stage (the world screen): the stage's header row goes away — the travel book has "Leave the world" and full screen. */
+  const stageLayer = stageRef.current?.closest('[data-stage-layer]') ?? null;
+  const inStage = stageLayer !== null;
+  useEffect(() => holdBare(stageRef.current), [stageLayer]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (book) setLightNow(pillars.current?.light() ?? null); }, [book]);
+  /* "?" closes on a tap anywhere else. */
+  useEffect(() => {
+    if (!help) return undefined;
+    const away = (e: PointerEvent) => { const el = e.target instanceof Element ? e.target : null; if (el?.closest('.rg-helppop, .rg-help') == null) setHelp(false); };
+    window.addEventListener('pointerdown', away, true);
+    return () => window.removeEventListener('pointerdown', away, true);
+  }, [help]);
+  const helpEl = (
+    <>
+      <button type="button" className={`rg-help${help ? ' is-on' : ''}`} aria-expanded={help} aria-label={t(help ? 'cogitaRegions.help.close' : 'cogitaRegions.help.open')} title={t(help ? 'cogitaRegions.help.close' : 'cogitaRegions.help.open')}
+        onClick={() => { setBook(false); setMore(null); setHelp((v) => !v); }} data-rg-help={help ? 'open' : ''}>?</button>
+      {help && (
+        <section className="rg-helppop" role="dialog" aria-label={t('cogitaRegions.help.title')} data-rg-help-pop="">
+          <button type="button" className="wk-btn" onClick={() => { setHelp(false); tourStep(0); }} data-rg-help-tour="">{t('cogitaRegions.help.tour')}</button>
+          <h4>{t('cogitaRegions.legend.title')}</h4>
+          {legend}
+        </section>
+      )}
+    </>
+  );
+  const ring = (
+    <button type="button" className={`rg-ring${book ? ' is-on' : ''}`} aria-expanded={book} aria-label={t(book ? 'cogitaRegions.book.close' : 'cogitaRegions.book.open')} title={t(book ? 'cogitaRegions.book.close' : 'cogitaRegions.book.open')}
+      onClick={() => { setMore(null); setBook((v) => !v); }} data-rg-ring={ringSteps.map((s) => s.state).join(',')} data-rg-ring-region={ringChapter?.region ?? ''}>
+      <svg viewBox="0 0 44 44" aria-hidden="true">
+        {ringSteps.length <= 1
+          ? <circle cx="22" cy="22" r="17" className={`rg-ring-${ringSteps[0]?.state ?? 'later'}`} />
+          : ringSteps.map((s, i) => <path key={i} d={arcOf(i, ringSteps.length)} className={`rg-ring-${s.state}`} />)}
+        {book ? <path d="M16 16l12 12M28 16L16 28" className="rg-ring-ink" /> : <path d="M15 16h14M15 22h14M15 28h14" className="rg-ring-ink" />}
+      </svg>
+    </button>
+  );
+  const treeOf = (keys: readonly string[]): ReactNode => (
+    <ul className="rg-tree">
+      {keys.map((k) => {
+        const r = map.nodes.get(k);
+        if (r === undefined) return null;
+        const c = chapters?.get(k);
+        return (
+          <li key={k}>
+            <button type="button" className={`rg-row${at === k ? ' is-on' : ''}`} onClick={() => { closeBook(); flyAlways.current = true; goTo(k, true); }} data-rg-tree={k} data-rg-tree-done={c?.conquered === true ? 'yes' : 'no'}>
+              {c?.conquered === true ? `${regionName(r)} · ${t('cogitaRegions.book.conqueredMark')}` : regionName(r)}
+            </button>
+            {r.children.length > 0 && treeOf(r.children)}
+          </li>
+        );
+      })}
+    </ul>
+  );
+  const ringRegion = ringChapter?.region ?? ROOT;
+  const ringReading = mdl?.reading(ringRegion) ?? null;
+  const wonAnswers = chapters === null ? [] : [...chapters.values()].filter((c) => c.conquered && (c.question !== undefined || c.story !== undefined));
+  const workshopsWon = layers.labs.filter((l) => labStageOf(l.id) >= LAB_STAGES);
+  const debugEl = !p.mapCheck ? null : (
+    <section className="rg-debug" aria-label={t('cogitaRegions.debug.title')} data-rg-debug="">
+      <h4>{t('cogitaRegions.debug.title')}</h4>
+      <p>{t('cogitaRegions.debug.sources', { list: map.sources.map((s) => t(`cogitaRegions.debug.source.${s}`)).join(' › ') })}</p>
+      <p>{t('cogitaRegions.debug.island', { regions: island.ms.regions.toFixed(1), layout: island.ms.layout.toFixed(1), geometry: island.ms.geometry.toFixed(1), hash: island.hash.slice(0, 8) })}</p>
+      <ul>
+        {(node === null ? map.regions : node.children.length > 0 ? node.children.map((k) => map.nodes.get(k)!) : [node]).map((r) => (
+          <li key={r.key} className={leaky(r) ? 'is-warn' : ''} data-rg-debug-region={r.key} data-rg-inside={Math.round(r.inside * 100)}>
+            {t('cogitaRegions.debug.region', { name: regionName(r), towers: r.towers.length, pct: Math.round(r.inside * 100), source: t(`cogitaRegions.debug.source.${r.source}`) })}
+            {leaky(r) && <span className="rg-warn"> {t('cogitaRegions.debug.pulling', { list: r.pulling.slice(0, 4).map(([id, n]) => `${nameOf(id)} (${n})`).join(', ') })}</span>}
+          </li>
+        ))}
+      </ul>
+      <h4>{t('cogitaMapView.panel.title')}</h4>
+      <p>{t('cogitaMapView.panel.intro')}</p>
+      {warnings.length === 0 ? <p data-rg-map-checks="0">{t('cogitaMapView.panel.none')}</p> : (
+        <ul className="rg-checks" data-rg-map-checks={warnings.length}>
+          {warnings.map((w, i) => (
+            <li key={`${w.code}:${i}`}>
+              <button type="button" className="rg-checkrow" onClick={() => { closeBook(); focusWarning(w); }} data-rg-warning={w.code}>{w.message}</button>
+              {w.ids.length > 0 && <span className="rg-checkids">{t('cogitaRegions.viewCheck.about', { list: w.ids.slice(0, 6).join(', ') })}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+  const bookEl = !book ? null : (
+    <section className="rg-page rg-book" role="dialog" aria-label={t('cogitaRegions.book.title')} data-rg-book="">
+      <header className="rg-page-head"><h2>{t('cogitaRegions.book.title')}</h2></header>
+      <div className="rg-page-body">
+        <section className="rg-book-sec" data-rg-book-sec="next">
+          <h3>{t('cogitaRegions.book.next')}</h3>
+          {!p.canLearn ? <p className="rg-note">{t('cogitaRegions.box.worldGuest')}</p> : !nextKnown ? null : nt === null ? <p className="rg-note">{t('cogitaRegions.box.allDone')}</p> : <>
+            <p data-rg-book-next={nt.key}>{nt.time === null ? nt.reason : `${nt.reason} · ${t('cogitaRegions.box.about', { time: nt.time })}`}</p>
+            <div className="rg-actions">
+              {nt.go !== null && <button type="button" className="wk-btn" onClick={() => { closeBook(); nt.go?.run(); }} data-rg-book-go="">{nt.go.label}</button>}
+              <button type="button" className="wk-btn wk-btn-line" onClick={() => { closeBook(); flyAlways.current = true; nt.select(); }} data-rg-book-show="">{t('cogitaRegions.book.show')}</button>
             </div>
-            {p.mapCheck && (
-              <div className="rg-popwrap" data-rg-pop="">
-                <button type="button" className={`rg-chip${debugOpen ? ' is-on' : ''}`} aria-expanded={debugOpen} aria-haspopup="true" onClick={() => { setLensOpen(false); setDebugOpen((v) => !v); }} data-rg-debug-chip="">{t('cogitaRegions.debug.title')}</button>
-              </div>
-            )}
-            <button type="button" className={`rg-legendbtn${legendOpen !== null ? ' is-on' : ''}`} aria-label={t('cogitaRegions.legend.title')} aria-expanded={legendOpen !== null} onClick={() => setLegendOpen((x) => (x === null ? 'open' : null))} data-rg-legend-btn="">?</button>
-            {p.corner}
-          </div>
-        </header>
-        {hintEl}
-        {walkerEl}
-        {legendOpen !== null && legend}
-        {tourAt !== null && <MapTour at={tourAt} t={t} onAt={tourStep} onClose={tourEnd} />}
-        {p.tour?.arrow === true && tourAt === null && !startPanel && <HouseArrow t={t} locate={() => pillars.current?.spot('home', '') ?? null} />}
-        {p.mapCheck && (
-          <section className="rg-debug" aria-label={t('cogitaRegions.debug.title')} data-rg-debug="" hidden={!debugOpen}>
-            <h4>{t('cogitaRegions.debug.title')}</h4>
-            <p>{t('cogitaRegions.debug.sources', { list: map.sources.map((s) => t(`cogitaRegions.debug.source.${s}`)).join(' › ') })}</p>
-            <p>{t('cogitaRegions.debug.island', { regions: island.ms.regions.toFixed(1), layout: island.ms.layout.toFixed(1), geometry: island.ms.geometry.toFixed(1), hash: island.hash.slice(0, 8) })}</p>
-            <ul>
-              {(node === null ? map.regions : node.children.length > 0 ? node.children.map((k) => map.nodes.get(k)!) : [node]).map((r) => (
-                <li key={r.key} className={leaky(r) ? 'is-warn' : ''} data-rg-debug-region={r.key} data-rg-inside={Math.round(r.inside * 100)}>
-                  {t('cogitaRegions.debug.region', { name: regionName(r), towers: r.towers.length, pct: Math.round(r.inside * 100), source: t(`cogitaRegions.debug.source.${r.source}`) })}
-                  {leaky(r) && <span className="rg-warn"> {t('cogitaRegions.debug.pulling', { list: r.pulling.slice(0, 4).map(([id, n]) => `${nameOf(id)} (${n})`).join(', ') })}</span>}
-                </li>
-              ))}
-            </ul>
-            <h4>{t('cogitaMapView.panel.title')}</h4>
-            <p>{t('cogitaMapView.panel.intro')}</p>
-            {warnings.length === 0 ? <p data-rg-map-checks="0">{t('cogitaMapView.panel.none')}</p> : (
-              <ul className="rg-checks" data-rg-map-checks={warnings.length}>
-                {warnings.map((w, i) => (
-                  <li key={`${w.code}:${i}`}>
-                    <button type="button" className="rg-checkrow" onClick={() => focusWarning(w)} data-rg-warning={w.code}>{w.message}</button>
-                    {w.ids.length > 0 && <span className="rg-checkids">{t('cogitaRegions.viewCheck.about', { list: w.ids.slice(0, 6).join(', ') })}</span>}
+          </>}
+        </section>
+        <section className="rg-book-sec" data-rg-book-sec="region">
+          <h3>{ringRegion === ROOT ? playName(ROOT) || t('cogitaRegions.book.world') : playName(ringRegion)}</h3>
+          {ringChapter?.question !== undefined && <p className="rg-question">{ringChapter.question}</p>}
+          {ringSteps.length > 0 && (
+            <ol className="rg-steps">
+              {ringSteps.map((s, i) => <li key={i} className={`is-${s.state}`} data-rg-step={s.kind} data-rg-step-state={s.state}>{`${t(`cogitaRegions.step.${s.kind}`, { count: s.towers?.length ?? s.parts?.length ?? 0 })} · ${t(`cogitaRegions.stepState.${s.state}`)}`}</li>)}
+            </ol>
+          )}
+          {/* §8.3 — ranks are shown only here; on the map only the steps. */}
+          {ringReading !== null && <p className="rg-state" data-rg-book-rank={ringReading.rank}>{t('cogitaRegions.book.rank', { rank: `${ringReading.rank} · ${ringReading.rankName ?? t(rankNameKey(ringReading.rank))}` })}</p>}
+          {canPlay && p.canLearn && (
+            <div className="rg-actions">
+              <button type="button" className="wk-btn" onClick={() => { closeBook(); startChallenge({ kind: 'region', region: ringRegion }); }} data-rg-book-challenge="">{t('cogitaChallenge.box.challenge')}</button>
+              <button type="button" className="wk-btn wk-btn-line" onClick={() => { closeBook(); regionTrain(ringRegion); }} data-rg-book-train="">{t('cogitaChallenge.box.getToKnow')}</button>
+            </div>
+          )}
+        </section>
+        <section className="rg-book-sec" data-rg-book-sec="tree">
+          <h3>{t('cogitaRegions.book.tree')}</h3>
+          <button type="button" className={`rg-row${at === null ? ' is-on' : ''}`} onClick={() => { closeBook(); flyAlways.current = true; goTo(oneRegion); }} data-rg-tree="">{playName(ROOT) || t('cogitaRegions.book.world')}</button>
+          {treeOf(map.regions.map((r) => r.key))}
+        </section>
+        <section className="rg-book-sec" data-rg-book-sec="won">
+          <h3>{t('cogitaRegions.book.won')}</h3>
+          {wonAnswers.length === 0 && workshopsWon.length === 0 ? <p className="rg-note">{t('cogitaRegions.book.wonNone')}</p> : <>
+            {wonAnswers.length > 0 && <>
+              <h4>{t('cogitaRegions.book.answers')}</h4>
+              <ul className="rg-rows">
+                {wonAnswers.map((c) => (
+                  <li key={c.region} data-rg-book-answer={c.region}>
+                    {c.story !== undefined
+                      ? <button type="button" className="rg-row" onClick={() => { closeBook(); storyGo(c.story!); }}>{c.question === undefined ? itemName(c.story) : `${c.question} — ${itemName(c.story)}`}</button>
+                      : <span>{`${playName(c.region)}: ${c.question ?? ''}`}</span>}
                   </li>
                 ))}
               </ul>
+            </>}
+            {workshopsWon.length > 0 && <>
+              <h4>{t('cogitaRegions.book.workshops')}</h4>
+              <ul className="rg-rows">{workshopsWon.map((l) => <li key={l.id}><button type="button" className="rg-row" onClick={() => { closeBook(); labGo(l.id); }} data-rg-book-workshop={l.id}>{l.name}</button></li>)}</ul>
+            </>}
+          </>}
+        </section>
+        {/* GUARDIANS-ORDER §9 — what stood in the bars above the map: the view (layers, other maps, graphics, the light, the whole world, full screen), then "Leave the world". */}
+        <section className="rg-book-sec" data-rg-book-sec="settings">
+          <h3>{t('cogitaRegions.book.view')}</h3>
+          {lensBar}
+          {p.book?.(closeBook)}
+          <h4>{t('cogitaWorld.map.lightLabel')}</h4>
+          <div className="rg-actions rg-lights" role="radiogroup" aria-label={t('cogitaWorld.map.lightLabel')} data-rg-book-light={lightNow ?? ''}>
+            {MAP_LIGHTS.filter((l) => l === 'day' || l === 'light' || l === 'dark').map((l) => (
+              <button key={l} type="button" role="radio" aria-checked={l === lightNow} className={`wk-btn${l === lightNow ? '' : ' wk-btn-line'}`}
+                onClick={() => { pillars.current?.setLight(l); setLightNow(l); }} data-rg-book-light-choose={l}>{t(`cogitaWorld.map.light.${l}`)}</button>
+            ))}
+          </div>
+          <div className="rg-actions">
+            <button type="button" className="wk-btn wk-btn-line" onClick={() => { closeBook(); goTo(null); pillars.current?.fit(); }} data-rg-book-whole="">{t('cogitaWorld.map.whole')}</button>
+            {inStage ? (canBrowserFull() && <button type="button" className="wk-btn wk-btn-line" onClick={() => toggleBrowserFull()} data-rg-book-screen="">{t('cogitaRegions.book.screen')}</button>) : p.corner}
+          </div>
+          {debugEl}
+          {inStage && <div className="rg-actions rg-book-leave"><button type="button" className="wk-btn wk-btn-line" onClick={() => { closeBook(); stageBack(); }} data-rg-book-leave="">{t('stage.leaveWorld')}</button></div>}
+        </section>
+      </div>
+    </section>
+  );
+
+  const boxButtons: readonly BoxBtn[] = box === null ? [] : [
+    ...box.buttons.slice(0, box.more != null ? 2 : 3),
+    ...(box.more != null ? [{ key: 'more', label: t('cogitaRegions.box.more'), run: () => setMore(box.key), line: true, data: { 'rg-more': box.key } }] : [])
+  ];
+  return (
+    <div className="rg-map" data-rg-map="" data-rg-regions={map.regions.length} data-rg-sources={map.sources.join(' ')} data-rg-hash={island.hash}>
+      <div ref={stageRef} onPointerMove={(e) => { onStagePointer(e); onPressMove(e); }} onPointerDown={(e) => { kbdTip.current = false; onStagePointer(e); onPress(e); }} onPointerUp={onPressEnd} onPointerCancel={onPressEnd} onWheel={() => settleSoon()}
+        onFocus={onStageFocus} onBlur={onStageBlur} className={`rg-stage${narrow ? ' is-narrow' : ' is-wide'}${p.compact === true ? ' is-compact' : ''}`} data-rg-focus={at ?? ''} data-rg-item={itemKey} data-rg-focus-level={level}
+        data-rg-level={tower !== null ? 'tower' : node === null ? 'world' : node.children.length > 0 ? 'region' : 'towers'} data-rg-depth={path.length} data-rg-layout={narrow ? 'narrow' : 'wide'} data-rg-next={nextKey ?? ''} data-rg-open={box?.key ?? ''}>
+        <div className="rg-pillars" data-rg-pillars="" data-rg-towers={map.towers.size}>
+          <MapStage ref={pillars} scene={scene} pillarWidth={p.pillarWidth} heightScale={p.heightScale} t={t} island={island} focusRegion={at} onShown={setShown}
+            regions={layer} outline={outline} box={boxAt} arrow={arrowAt} chosen={tower} goal={p.goal} focus={focus} route={route} faint={faint} lit={stageSet ?? p.modeLit ?? null}
+            compact={p.compact === true} full following={p.following === true} follow={p.follow ?? null} {...(p.onCamera === undefined ? {} : { onCamera: p.onCamera })}
+            playback={p.playback ?? null} {...(p.onPlayback === undefined ? {} : { onPlayback: p.onPlayback })} hold={p.hold === true} playAfter={p.playAfter ?? 0}
+            tasks={p.tasks ?? null} portals={p.portals ?? null} hiddenLanes={p.hiddenLanes ?? null}
+            onPick={pickTower} onPickLane={pickLane} tools={false} {...(p.onDrawn === undefined ? {} : { onDrawn: p.onDrawn })} {...(p.labStages === undefined ? {} : { labStages: p.labStages })} />
+        </div>
+        {/* r7: one back step per DEPTH (keyed by depth, not by region or tower): moving to a sibling region or choosing another tower keeps
+            the step — a remount would drop and re-push it, and the browser's late "back" for the dropped step would close the new one. */}
+        {path.map((k, i) => <LevelBack key={`l:${i}`} onBack={() => { flyAlways.current = true; goTo(map.nodes.get(k)?.parent ?? null); }} />)}
+        {tower !== null && <LevelBack key="t" onBack={() => { setTower(null); setLead(false); fly(boxOf(at)); }} />}
+        {panel !== null && tower === null && <LevelBack key="i" onBack={() => setPanel(null)} />}
+        {(startPanel || walkerCard !== null || lane !== null || conquest !== null) && <LevelBack key="b" onBack={() => box?.close()} />}
+        {moreSpec !== null && <LevelBack key="m" onBack={() => setMore(null)} />}
+        {challenge !== null && <LevelBack key="c" onBack={() => closeChallenge()} />}
+        {talk !== null && <LevelBack key="p" onBack={() => setTalk(null)} />}
+        {book && <LevelBack key="k" onBack={closeBook} />}
+        {hintEl}
+        {box !== null && (
+          <div ref={boxEl} className={`wk-above rg-box is-${box.kind}`} role="dialog" aria-label={box.title} data-rg-box={box.kind} data-rg-box-key={box.key} onPointerDown={pressBox} onWheel={wheelThrough} {...(box.attrs ?? {})}>
+            <div className="wk-above-head">
+              {box.mark}
+              <strong className="wk-above-title">{box.title}</strong>
+              <button type="button" className="rg-box-close" aria-label={t('common.close')} onClick={box.close} data-rg-box-close="">×</button>
+            </div>
+            {box.line != null && box.line !== '' && <p className="wk-above-line" data-rg-box-line="">{box.line}</p>}
+            {box.extra}
+            {boxButtons.length > 0 && (
+              <div className="wk-above-actions">
+                {boxButtons.map((b) => (
+                  <button key={b.key} type="button" className={`wk-btn${b.line === true ? ' wk-btn-line' : ''}`} title={b.title} onClick={b.run}
+                    {...(b.peek === undefined ? {} : { onPointerEnter: () => b.peek?.(true), onPointerLeave: () => b.peek?.(false), onFocus: () => b.peek?.(true), onBlur: () => b.peek?.(false) })}
+                    data-rg-action={b.key} {...Object.fromEntries(Object.entries(b.data ?? {}).map(([k, v]) => [`data-${k}`, v]))}>{b.label}</button>
+                ))}
+              </div>
             )}
+          </div>
+        )}
+        {arrowAt !== null && (
+          <div ref={arrowEl} className="wk-above rg-next-arrow" aria-hidden="true" data-rg-next-arrow={arrowKey ?? ''}>
+            <svg viewBox="0 0 24 24"><path d="M12 22l-8-9h5V2h6v11h5z" /></svg>
+          </div>
+        )}
+        {p.tour?.arrow === true && tourAt === null && !startPanel && !covering && <HouseArrow t={t} locate={() => pillars.current?.spot('home', '') ?? null} />}
+        {p.under !== null && p.under !== undefined && <div className="rg-under" data-rg-edge="bottom" data-rg-under="">{p.under}</div>}
+        {moreSpec !== null && (
+          <section className="rg-page rg-more" role="dialog" aria-label={moreSpec.title} data-rg-more={moreSpec.panel} {...(moreSpec.attrs ?? {})}>
+            <header className="rg-page-head">
+              <button type="button" className="wk-btn wk-btn-line rg-back" onClick={() => setMore(null)} data-rg-more-back="">{`‹ ${t('cogitaRegions.box.back')}`}</button>
+              <h2>{moreSpec.title}</h2>
+              {moreSpec.badge}
+            </header>
+            <div className="rg-page-body">{moreSpec.peek}{moreSpec.body}</div>
           </section>
         )}
-        {p.under !== null && p.under !== undefined && <div className="rg-under" data-rg-edge="bottom" data-rg-under="">{p.under}</div>}
-        {spec !== null && (
-          <MapSheet t={t} title={spec.title} panel={spec.panel} {...(spec.attrs === undefined ? {} : { attrs: spec.attrs })} {...(spec.badge === undefined ? {} : { badge: spec.badge })}
-            state={sheetState} onState={setSheetState} onClose={spec.close} narrow={narrow} run={running} bare={playMode === 'result' || playMode === 'self'} flat={spec.key === 'start' || (spec.body === undefined && spec.key !== 'world')}
-            {...(spec.peek === undefined ? {} : { peek: spec.peek })}>
-            {spec.body}
-          </MapSheet>
-        )}
+        {bookEl}
+        {challengeEl}
+        {talkEl}
+        {/* GUARDIANS-ORDER §6 — a moment of the challenge: one quiet line over the map (a tap anywhere goes on). */}
+        {moment !== null && <div className="rg-moment" data-rg-moment={moment.m.kind}><ChallengeMoment moment={moment.m} onEnd={(e) => endMoment(e, e === 'continue')} /></div>}
+        {/* GUARDIANS-ORDER §9 — two buttons on the map: the circle (the travel book) and "?" (the help); none while a question has the screen. */}
+        {!covering && ring}
+        {!covering && helpEl}
+        {tourAt !== null && <MapTour at={tourAt} t={t} onAt={tourStep} onClose={tourEnd} />}
       </div>
     </div>
   );

@@ -173,3 +173,36 @@ that fall, storming or a flag that flies, this amendment holds.)*
   prerequisites would (in the region where most of them stand, after them and as near as towers stand; without `needs` like a tower
   without prerequisites), its ground rises as such a tower's field, it is about a tower's size, and roads lead to it from the towers it
   needs. It has no ground of its own: the stones and the house stand on the map's grass, with only a soft shadow under them.
+
+## Amendment of 2026-12-24: one box above the thing, a region is a chapter, one next step
+
+*(Owner's order [world-map/MAP-USE-ORDER.md](world-map/MAP-USE-ORDER.md). The text above stays; where it differs, this holds.)*
+
+- **Information hangs above its thing.** One box above the house, a region's centre, a tower's top, a laboratory's roof, a person's
+  head or a path's middle; a name, one line, at most three buttons; "More" is a full page with one way back. One tap opens, the same
+  tap closes; nothing is swallowed. The side and bottom sheets (MapSheet) are gone.
+- **A region is a chapter** (B4/B5 read accordingly): question (the first part of its story, or `mapHints.regions[].question`) →
+  towers (its core, else its tops) → laboratory finished (stage 10) → answer (the last part of its story); missing steps are left out.
+  A conquered chapter stays conquered (`~chapter.<region>`), even when towers fade. Only the ending of a chapter's story waits.
+- **Exactly one next step** (`worldmap/model/nextStep.ts`): the teacher's task, something begun, at most once a day what fades, the
+  current chapter's step, or a choice of 2–3 regions. The house, the glowing thing and the travel book say the same.
+- **Ranks** (B5) are shown only in the travel book. **Regions whose foundations are missing are paler — never locked.**
+- **Zoom leads into the levels** (fill with hysteresis, only at rest), the sea or Back goes one level out.
+
+## Amendment of 2026-12-24 (second): the Guardians of Knowledge and people who ask first
+
+*(Owner's order [world-map/GUARDIANS-ORDER.md](world-map/GUARDIANS-ORDER.md). The text above stays; where it differs, this holds.)*
+
+- **A tower is won in the normal way, when nothing is missing.** Replaced: the attack as a sample of 12–20 questions with a
+  prediction and a self-rating; two right answers hold a tower (SAMPLE_STEP); derived evidence from the towers above wins the towers
+  below. Those rules stay only for answers before the learner's cut-over (`~rules.since`), so nobody loses what he had.
+- **The challenge of the guardians** (region · tower · tower with its foundation): the guardians gather; a right answer puts out its
+  light and the lights of the questions it covers (`"covers"` on a question, followed through several steps, never guessed from the
+  prerequisites; the same `"fact"` counts as one); a wrong answer gives him one more light and he grows a little; no end of its own,
+  no clock (a late answer is no longer wrong), a retreat at any time keeps what was won. Answers of an unfinished challenge count for a
+  tower only up to the moment its guardian gave way.
+- **A covered question counts as evidence**, but it comes up for review earlier than one really answered.
+- **People who tell stories ask first** what their story needs (`"needs"` may name single questions) and only what is not known
+  freshly; this replaces "the beginning of every story is open to everybody". `"needs": []` stays open to everybody.
+- **The map has two buttons**: the travel book (top left) and "?" (top right, always closed at first) — replacing "one circle at the
+  top" and "the legend opens by itself".

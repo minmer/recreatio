@@ -7,7 +7,7 @@ Ten przewodnik mówi, jak pisać pytania do bazy wiedzy (Cogita), żeby **każda
 1. Piszesz **pytania** (rodzaj `"question"`) jako wpisy w `"entities"` dokumentu `{"format": "recreatio.cogita.course", "version": 1, "name", "entities": [...]}`; każdy wpis ma własny `"ref"` (`"@temat/q-nazwa"`), odniesienia piszesz jako `"@ref"`.
 2. **Nie wymyślasz kluczy.** Do części służą tylko: `"show"`, `"share"`, `"fact"` (i `"about"`, który już znasz). Wszystko inne liczy aplikacja.
 3. Nazwy w `"share"` i `"fact"` są **stałe i opisowe** (`"aussagen-skript-1"`, `"Grunwald 1410"`): ta sama nazwa = ta sama rzecz. Dwie różne rzeczy nigdy nie dostają tej samej nazwy.
-4. Odpowiadasz jednym dokumentem JSON i krótkim raportem: jakie zbiory `"share"` i jakie fakty `"fact"` założyłeś i które pytania je dzielą.
+4. Odpowiadasz jednym dokumentem JSON i krótkim raportem: jakie zbiory `"share"` i jakie fakty `"fact"` założyłeś i które pytania je dzielą, oraz które pytania mają `"covers"` (i dlaczego).
 
 ## 1. Co aplikacja liczy sama — tego nie deklarujesz
 
@@ -43,6 +43,29 @@ Wynik pytania **zawsze** jest średnią części — nie deklarujesz wag ani pun
 | Jedna informacja pytana z dwóch stron (data ↔ wydarzenie, pojęcie ↔ nazwa) | Oba pytania z tym samym `"fact"`. |
 | Pytanie o stronę wpisu, o którą pytają też karty szablonów | `"about": ["@wpis"]`, `"fact": "#strona"` (nazwa `facet` z `"asks"` szablonu). |
 | Pytanie, które sprawdza coś innego niż jego części (zastosowanie, wniosek) | **Bez** `"share"` i `"fact"` — liczy się tylko samo. |
+| Pytanie, na które nie da się dobrze odpowiedzieć, nie znając odpowiedzi na inne, łatwiejsze pytanie | `"covers": ["@łatwiejsze-pytanie"]` — §3a. |
+
+## 3a. Pytanie, które zawiera inne: `"covers"` (2026-12-24)
+
+`"covers": ["@pytanie", …]` przy pytaniu wymienia **łatwiejsze pytania, które dobra odpowiedź na to pytanie już zawiera**. Kto odpowie dobrze, ten zna według aplikacji także te pytania: liczą się jako znane, więc Strażnik wiedzy wieży już ich nie zadaje. Do powtórki wracają jednak wcześniej niż pytania, na które uczący się odpowiedział sam. Zła odpowiedź niczego im nie odbiera. Bez `"covers"` odpowiedź liczy się tylko dla własnego pytania — aplikacja nigdy nie zgaduje tego z wymagań wież.
+
+**Kiedy pytanie naprawdę zawiera inne?** Tylko wtedy, gdy **dobra odpowiedź jest niemożliwa bez znajomości tamtej**.
+
+- „Jak Józef jest spokrewniony z Abrahamem?” (prawnuk: Abraham → Izaak → Jakub → Józef) zawiera „Kto jest ojcem Izaaka?”: kto zna całą linię, zna też to ogniwo.
+- „Ile to 12 · 15?” nie zawiera „Ile to 12 · 10?”: można to policzyć inaczej.
+
+```
+{ "ref": "@rodzina/q-jozef-abraham", "kinds": ["question"], "data": { "form": "text", "prompt": "Jak Józef jest spokrewniony z Abrahamem?", "answers": ["prawnuk", "jest jego prawnukiem"], "about": ["@rodzina/patriarchowie"], "covers": ["@rodzina/q-ojciec-izaaka"] } },
+{ "ref": "@rodzina/q-ojciec-izaaka", "kinds": ["question"], "data": { "form": "text", "prompt": "Kto jest ojcem Izaaka?", "answers": ["Abraham"], "about": ["@rodzina/patriarchowie"] } }
+```
+
+**Nie** piszesz `"covers"`:
+
+- dlatego, że **wieże zależą od siebie** — kolejność wież to pola wymagań (`"prerequisite"`) i `"needs"`, nie `"covers"`;
+- dla dwóch pytań o **ten sam fakt** — wspólne `"fact"` / `"share"` (§2) już liczy je jako jedno;
+- dla pytań, które są tylko o tym samym temacie albo podobne.
+
+Zapis: tylko pytania (nie wieże, nie slajdy), nigdy samo pytanie, bez kół (A zawiera B, a B zawiera A). Aplikacja idzie po łańcuchu (A zawiera B, B zawiera C → dobra odpowiedź na A liczy się też dla C), więc wpisujesz tylko najbliższe łatwiejsze pytania. Import ostrzega przy wpisie, który nie jest pytaniem, przy pytaniu, które wskazuje samo siebie, i przy kole (jedno ostrzeżenie na koło). Nieznana nazwa zatrzymuje import. Kontrola świata pokazuje to samo jako `preview.covers`.
 
 ## 4. Przykład
 
@@ -77,6 +100,7 @@ Co z tego wynika: zdanie „$2 + 2 = 5$” stoi w obu wersjach i w pytaniu „Pr
 - Nie dawaj `"show"` krótkim listom (do 4 zdań / par) — jedna karta wystarcza.
 - Nie deklaruj wag części, punktów ani własnego sposobu liczenia wyniku — wynik to zawsze średnia części.
 - Nie łącz przez `"fact"` pytań, które tylko dotyczą tego samego tematu (do tego służy `"about"`); `"fact"` znaczy: **ta sama informacja**.
+- Nie pisz `"covers"` z wymagań wież ani „na zapas”: tylko gdy dobra odpowiedź jest niemożliwa bez znajomości tamtego pytania (§3a).
 
 ## 6. Zanim odpowiesz — sprawdź
 
@@ -84,4 +108,5 @@ Co z tego wynika: zdanie „$2 + 2 = 5$” stoi w obu wersjach i w pytaniu „Pr
 - Każde `"truefalse"` z `"share"` ma `"fact"` równe jednemu ze zdań `"options"` tego zbioru, a `"value"` zgadza się z `"correct"` tego zdania.
 - Każde `"fact"` zaczynające się od `#` ma `"about"`, a nazwa po `#` to `facet` z `"asks"` szablonu tego rodzaju wpisu.
 - Długie listy (od 6) mają `"show"`, krótkie nie.
-- W raporcie: lista zbiorów `"share"` (nazwa, kryterium, pytania), lista faktów `"fact"` (nazwa, pytania).
+- Każde `"covers"` wskazuje tylko pytania, które dobra odpowiedź naprawdę zawiera; żadne nie wskazuje samego siebie, nie ma kół.
+- W raporcie: lista zbiorów `"share"` (nazwa, kryterium, pytania), lista faktów `"fact"` (nazwa, pytania), lista pytań z `"covers"` (pytanie → łatwiejsze pytania).

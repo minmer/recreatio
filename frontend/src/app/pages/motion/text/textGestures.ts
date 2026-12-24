@@ -3,12 +3,17 @@
  * browser. The text's view (`TextView.tsx`) asks it while a pointer moves and when it is let go:
  *
  *   two fingers                     always scroll and zoom (`zoom`)
- *   no movement, let go             a tap (`tap`): the word, or the verse when it was its number
- *   no movement, held long (touch)  a range begins (`hold`) — an extra way, never the only one
+ *   no movement, let go             a tap (`tap`): the word, or the verse when it was its number — however long it was held
  *   a drag with a marking tool      sideways it marks (`mark`), up or down it scrolls (`scroll`)
  *   a drag without a tool           a finger scrolls (`scroll`); a mouse, which has its wheel to scroll, takes a range (`range`)
  *
- * The direction is decided ONCE, by the first move beyond `slop`; after that the range follows the finger to other lines.
+ * The direction is decided ONCE, by the first move beyond the slop of the pointer (`slopOf`); after that the range follows the finger to
+ * other lines.
+ *
+ * 2026-12-24 (MAP-USE-ORDER §4 "Finger and mouse") — decided per event by its `pointerType`, never by the screen: a finger may wander
+ * about 10 px, a mouse or a pen 4 px — the SAME limit starts a drag and still recognises a tap, so no movement falls in between; scrolling
+ * a text with a finger never chooses a word. A slow tap is a tap: holding has no meaning of its own (`hold` is no longer given; the
+ * handles and taps take a range).
  * The numbers are those of the frame (a finger's slop, the angle, the hold), not of a kit: how a finger is read is code (§4.1).
  */
 
@@ -29,29 +34,26 @@ export interface PointerPath {
 }
 
 export const GESTURE = {
-  /** A finger may wander this far (px) and still tap. */
-  slop: 8,
+  /** A finger may wander this far (px) and still tap — and starts a drag beyond it. */
+  slop: 10,
+  /** A mouse or a pen: the same rule, with its own (smaller) limit. */
+  slopFine: 4,
   /** Sideways: the horizontal part at least this many times the vertical one (about 40° from the line). */
-  sideways: 1.2,
-  /** A finger resting this long (ms) takes a range. */
-  hold: 380
+  sideways: 1.2
 } as const;
+
+/** How far a pointer of this kind may wander and still tap (the same limit starts a drag). */
+export const slopOf = (kind: PointerPath['kind'] | string): number => (kind === 'touch' ? GESTURE.slop : GESTURE.slopFine);
 
 /** THE DECISION for a path so far (or, `ended`, for the whole of it). */
 export function classify(p: PointerPath): Gesture {
   if (p.fingers >= 2) return 'zoom';
   const first = p.points[0];
   if (first === undefined) return 'pending';
-  const away = p.points.findIndex((q) => Math.hypot(q.x - first.x, q.y - first.y) > GESTURE.slop);
-  const last = p.points[p.points.length - 1]!;
-  if (away < 0) {
-    const long = last.t - first.t >= GESTURE.hold;
-    if (long && p.kind === 'touch') return 'hold';
-    return p.ended ? 'tap' : 'pending';
-  }
+  const slop = slopOf(p.kind);
+  const away = p.points.findIndex((q) => Math.hypot(q.x - first.x, q.y - first.y) > slop);
+  if (away < 0) return p.ended ? 'tap' : 'pending';
   const q = p.points[away]!;
-  /* a finger that rested before it moved: the range it began follows it */
-  if (p.kind === 'touch' && q.t - first.t >= GESTURE.hold) return 'hold';
   const dx = Math.abs(q.x - first.x);
   const dy = Math.abs(q.y - first.y);
   if (p.kind === 'mouse') return p.marking ? 'mark' : 'range';

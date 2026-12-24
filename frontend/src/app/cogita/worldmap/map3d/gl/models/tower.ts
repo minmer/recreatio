@@ -25,8 +25,8 @@ import type { M3Level, M3Palette, M3Roles, M3Tier, M3Tower, M3TowerLight, Rgb } 
 import { Inst, ROLE, at, kitMaterial, lightingOf, merged, place, recolour, rgb01, rolesOf, mixRgb, type LightUniforms } from '../m3Kit';
 import { RING_FS, RING_VS, STATION_FS, STATION_RING_FS, STATION_VS, TOWER_FS, TOWER_VS } from '../m3Shaders';
 
-/** Round 3 part B: what the station's towers need beyond the tower — the roles, and the towers a shield just fell from (their flash 0 … 1). */
-export interface StationTowers { readonly roles: M3Roles; readonly solid: ReadonlyMap<string, number>; readonly pulse: boolean }
+/** Round 3 part B: what the station's towers need beyond the tower — the roles (2026-12-24: no shield flash any more). */
+export interface StationTowers { readonly roles: M3Roles; readonly pulse: boolean }
 /** The station's state codes (the shaders' `aState.x` / `aRing.w`). */
 export const LIGHT_CODE: Readonly<Record<M3TowerLight, number>> = { unexplored: 0, discovered: 1, conquered: 2, fading: 3 };
 
@@ -192,8 +192,7 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
     let nb = 0, np = 0, nr = 0, nm = 0;
     for (const d of list) {
       const t = d.t, h = Math.max(0.3, d.h);
-      const flash = st.solid.get(t.id);
-      const code = flash !== undefined ? LIGHT_CODE.conquered : LIGHT_CODE[t.light ?? (t.conquered ? 'conquered' : 'discovered')];
+      const code = LIGHT_CODE[t.light ?? (t.conquered ? 'conquered' : 'discovered')];
       const stub = !t.conquered && !t.attackable && t.discs === 0 && h <= STUB_DISCS * t.discH;
       const Rr = stub ? t.r * STUB_R : t.r * 0.92, dim = d.dimK ?? (t.dim ? 1 : 0);
       const ph = Math.min(h, t.discs * t.discH);
@@ -210,7 +209,7 @@ export function createTowers(parent: Object3D, U: LightUniforms, tier: M3Tier) {
       if (!stub && showS > 0.01) {
         sRing.setMatrix(nr, place(m, t.x, t.y, d.foot + h + 0.08, Rr * showS, 1, Rr * showS));
         sRing.set('aRing', nr, t.levels, t.level, t.conquered ? t.share : 0, code);
-        sRing.set('aBand', nr, flash ?? 0, dim, 0);
+        sRing.set('aBand', nr, 0, dim, 0);
         nr += 1;
       }
       if (t.attackable && !t.conquered && !t.dim) {

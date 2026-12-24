@@ -10,7 +10,9 @@
  *   5. the look is a function of the stage only (`ruinPieces`); the flat map's three states; 5b. no ground of its own (2026-12-23):
  *      no plate under the house at any stage (in the pieces and in the instanced mesh), the grass shows between the stones
  *   6. draw calls: all laboratories together (40 labs, every stage) in at most 4 instanced meshes (the fortress took 6)
- *   7. no fortress, seal or defender word in any locale value (en, de, pl)
+ *   7. no fortress, seal or defender word in any locale value (en, de, pl); 2026-12-24 (guardians order §1/§2): "Wächter des Wissens" /
+ *      "Strażnik wiedzy" are the map's own words now (allowed in the map's namespaces, still not for a laboratory elsewhere), and no
+ *      martial word (attack, battle, enemy, lost — and their German and Polish kin) in any text of the map
  *
  *   node scripts/app-wm-lab-stage-check.mjs
  */
@@ -212,7 +214,17 @@ same('the flat map and the simple graphics: three states — ruin (0), being bui
     /\bSiegel\b/, /\bpieczę(ć|cie|ci|ciami)(?!\p{L})/iu, /\bstorming\b/i, /\bszturm/i, /\berstürm/i
   ];
   /* Inside cogita's own words "seal" never means encryption; elsewhere it does (left alone). */
-  const COGITA_ONLY = [/\bseals?\b/i, /\bsentinels?\b/i, /\bWächter\b/i, /\bstrażni/i];
+  const COGITA_ONLY = [/\bseals?\b/i, /\bsentinels?\b/i];
+  /* The guardian words: the guardians order (§2) wants them on the map — "Wächter des Wissens", "Strażnik wiedzy"; elsewhere in
+     cogita (a laboratory, a workshop) they still name no defender. */
+  const GUARD = [/\bWächter/i, /\bstrażni/i];
+  /* The map's namespaces: there the guardians live, and there no martial word may stand (order §1). */
+  const MAP_FILES = /^(cogitaChallenge|cogitaGuardians|cogitaRegions|cogitaMapView|cogitaMapOverlay|cogitaMap3d|cogitaClassMap|cogitaSubWorld|cogitaWorld\w*)\.json$/;
+  const MARTIAL = {
+    en: /\b(attack\w*|enem(y|ies)|battle\w*|lost)\b/i,
+    de: /angriff|angreif|feind|schlacht|verlor/i,
+    pl: /\batak|\bwr[óo]g|\bbitw|przegr(?!z)/iu
+  };
   const hits = [];
   for (const lang of ['en', 'de', 'pl']) {
     const dir = resolve(`src/locales/${lang}`);
@@ -224,14 +236,17 @@ same('the flat map and the simple graphics: three states — ruin (0), being bui
           if (typeof v !== 'string') continue;
           /* Stored keys stay readable and are named as keys: figures.defenders, "defenders". */
           const text = v.replace(/figures\.defenders|"defenders"|\bdefenders\]/g, '');
-          const res = [...BAD, ...(f.startsWith('cogita') || f === 'worldChecks.json' ? COGITA_ONLY : [])];
+          const map = MAP_FILES.test(f);
+          const res = [...BAD, ...(f.startsWith('cogita') || f === 'worldChecks.json' ? COGITA_ONLY : []), ...((f.startsWith('cogita') && !map) || f === 'worldChecks.json' ? GUARD : [])];
+          /* A debug line of the 3D renderer ("WebGL context lost") is no text of the map a learner reads. */
+          if (map && !`${p}${k}`.startsWith('debug.')) res.push(MARTIAL[lang]);
           for (const re of res) if (re.test(text)) hits.push(`${lang}/${f} ${p}${k}: ${text.match(re)[0]}`);
         }
       };
       walk(j, '');
     }
   }
-  check(`no fortress, seal or defender word left in any locale value (${hits.length})`, hits.length === 0, hits.slice(0, 12).join('\n  '));
+  check(`no fortress, seal or defender word left in any locale value, no martial word on the map (${hits.length})`, hits.length === 0, hits.slice(0, 12).join('\n  '));
 }
 
 /* -- 8. Kept on the way to the server (source level): the learner API keeps the stage values ------------------------------------- */

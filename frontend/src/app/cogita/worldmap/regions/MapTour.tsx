@@ -1,5 +1,6 @@
 /**
- * 2026-12-18 — THE MAP TOUR on the real map: four short steps (the island, a region, a tower, the legend). The map itself moves to
+ * 2026-12-18 — THE MAP TOUR on the real map: short steps (the island, a region, a tower, the guardian, the challenge, the people, the
+ * signs behind "?"). The map itself moves to
  * each step (`MapView` does that, from its own state); this file is the card and the "seen" memory. Nothing is made up:
  * the tour shows the learner's own world as it is.
  *
@@ -13,7 +14,8 @@ import { useEffect } from 'react';
 
 import type { T } from '../../../core/i18n';
 
-export const TOUR_STEPS = ['island', 'region', 'tower', 'legend'] as const;
+/** 2026-12-24 (GUARDIANS-ORDER §9) — three short steps about the guardians and the people who tell stories before the signs. */
+export const TOUR_STEPS = ['island', 'region', 'tower', 'guardian', 'challenge', 'person', 'legend'] as const;
 export type TourStep = (typeof TOUR_STEPS)[number];
 
 /** In a preview (checks, agents) the tour starts by itself only with `?tour=1` — like the question on loading (`inviteWanted`). */

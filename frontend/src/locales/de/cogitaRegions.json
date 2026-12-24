@@ -23,7 +23,7 @@
     "check": "Region prüfen",
     "checkTitle": "Prüfen: {name}",
     "checkNone": "Zum Prüfen braucht es eine lernende Person (anmelden).",
-    "review": "Verblasstes zurückholen",
+    "review": "Verblasstes auffrischen",
     "reviewTitle": "Wiederholen: {name}",
     "reviewNone": "Hier verblasst nichts.",
     "stageShare": "{count} von {total} Türmen in dieser Etappe",
@@ -96,9 +96,9 @@
     "heightDiscs": "Höhe = Arbeit vor dir: zuerst die Scheiben (Türme, die darunter noch fehlen), darauf die eigenen Karten",
     "badge": "Abzeichen — erobert (voll), begonnen (halb), nicht entdeckt (Ring): drei Anteile, zusammen 100 %; dann Verblassendes, Labore, Routen",
     "relief": "Höhe — was unter einem Thema liegt: Tiefland nahe dem Start = Grundlagen, Hochland = Themen mit vielen Voraussetzungen (für alle gleich); eine Region erscheint als Massiv",
-    "ready": "heller Punkt — angreifbar (alles darunter erobert)",
+    "ready": "heller Punkt — bereit zum Herausfordern (alles darunter gewonnen)",
     "storyMen": "Männer der Geschichten — wer geht: Du weißt alles, was seine Geschichte braucht, ein Pfeil zeigt, dass du ihm folgen kannst; wer am Weg sitzt: Es fehlt noch etwas, ein Klick zeigt, was",
-    "helpers": "die Mauer um den gewählten Turm oder die Mitte des gewählten Gebiets: Jeder Mann kommt aus einem Turm darunter oder aus dem Gebiet, den du noch nicht erobert hast, und baut sein Stück des Rings – zwischen zwei Pfosten. Je mehr Türme noch fehlen, desto höher die Mauer und desto mehr Ringe; heller Stein: schon begonnen. Eroberst du seinen Turm, kommt er nicht mehr",
+    "helpers": "der Ring um den gewählten Turm oder das gewählte Gebiet: Jede Person kommt aus einem Turm darunter (oder aus dem Gebiet), der noch nicht dir gehört, und baut ein Stück des Rings. Je mehr Türme noch fehlen, desto höher der Ring; heller Stein: schon begonnen. Gehört dieser Turm dir, kommt sie nicht mehr",
     "roleStructure": "Graublau — Boden, Regionen, Voraussetzungen, Selbstlernwege (leise)",
     "roleChain": "helleres Graublau — worauf der gewählte Turm steht (durchgezogen), was auf ihm aufbaut (gestrichelt)",
     "roleKnowledge": "Cyan — Wissen: erobert hell, entdeckt matt; Fortschrittsringe",
@@ -106,7 +106,7 @@
     "roleAttention": "Bernstein — Achtung: ein Hinweis, ein fehlender nötiger Turm",
     "roleObstacle": "Rot — Hindernis: eine falsche Antwort",
     "roleMine": "Orangerot — deins: die Grenze deines Gebiets, das Band innen und ein leichter Schleier",
-    "roleLosing": "Rot, blinkend — du verlierst es: wiederhole, bevor es fällt",
+    "roleLosing": "Rot, blinkend — es verblasst: wiederhole, bevor es verblasst",
     "roleClass": "Violett — Klasse: Stunden und Sitzungen (quadratische Tafeln)",
     "roleStory": "Magenta, dann Limette — die Route einer Geschichte ab ihrem Tor",
     "roleRegion": "schwache Bodentönung — die Gruppe einer Region (nie auf Linien oder Türmen)",
@@ -114,13 +114,17 @@
     "hubRank": "Zentrum einer Region, Ebene {n} (von den kleinsten an gezählt)",
     "hubWorld": "Start — Zentrum der Welt",
     "ownHeld": "dein Feld — die Farbe der Region mit leichtem orangerotem Schleier, innerhalb deiner Grenze",
-    "ownContested": "Rot über einem Feld, langsam blinkend — noch deins, aber du verlierst es: wiederhole",
+    "ownContested": "Rot über einem Feld, langsam blinkend — noch deins, aber es verblasst: wiederhole",
     "ownLost": "matt mit rotem Rand — war deins, jetzt nicht mehr: hol es zurück",
     "ownNew": "die Farbe der Region, schlicht — noch nicht gewonnen; der Farbfleck um den Turm wächst mit den Fragen, die du beherrschst",
     "frontier": "dicke orangerote Linie mit Band innen — die Grenze deines Gebiets (der Start gehört immer dir)",
     "borderGroup": "kräftige Linie — die Grenze zwischen Gruppen",
     "borderRegion": "dünnere Linie — die Grenze zwischen Regionen und ihren Teilen",
-    "borderField": "zarte Linie, aus der Nähe — die Grenze zwischen den Feldern zweier Türme"
+    "borderField": "zarte Linie, aus der Nähe — die Grenze zwischen den Feldern zweier Türme",
+    "guardian": "ein Wächter des Wissens: Auf jedem Turm hier, der noch nicht dir gehört, steht einer",
+    "lights": "die kleinen Lichter über seinem Kopf: eins für jede Frage, die noch fehlt (ein wärmeres: in einer Herausforderung falsch beantwortet)",
+    "talkBubble": "eine Sprechblase über einer Person: Du kannst jetzt mit ihr reden",
+    "talkLock": "ein kleines Schloss über einer Person: Sie stellt zuerst ein paar Fragen"
   },
   "building": {
     "lab": "Labor: {name}",
@@ -175,12 +179,12 @@
     },
     "routes": "Durch die Region führt {list}.",
     "stage": "{pct} % davon gehören zur gewählten Etappe.",
-    "actReview": "Verblassendes zurückholen",
+    "actReview": "Verblassendes auffrischen",
     "actCheck": "Region prüfen",
     "actEnter": "Hineingehen",
     "ready": {
-      "one": "{count} Turm ist angreifbar.",
-      "other": "{count} Türme sind angreifbar."
+      "one": "{count} Turm ist bereit zum Herausfordern.",
+      "other": "{count} Türme sind bereit zum Herausfordern."
     }
   },
   "route": {
@@ -191,25 +195,25 @@
   "hint": {
     "region": "{name}: {done}/{total} erobert",
     "regionReady": {
-      "one": "{name}: {done}/{total} · {count} angreifbar",
-      "other": "{name}: {done}/{total} · {count} angreifbar"
+      "one": "{name}: {done}/{total} · {count} bereit zum Herausfordern",
+      "other": "{name}: {done}/{total} · {count} bereit zum Herausfordern"
     },
     "tower": {
       "one": "{name}: {size}, etwa {count} Frage",
       "other": "{name}: {size}, etwa {count} Fragen"
     },
     "towerDone": "{name}: erobert",
-    "ready": "angreifbar",
+    "ready": "bereit zum Herausfordern",
     "minutes": "etwa {time}",
     "smaller": {
       "one": "oder zuerst {count} kleinerer darunter",
       "other": "oder zuerst {count} kleinere darunter"
     },
     "size": {
-      "none": "erobert",
-      "small": "kleine Schlacht",
-      "medium": "mittlere Schlacht",
-      "large": "große Schlacht"
+      "none": "gewonnen",
+      "small": "eine kurze Herausforderung",
+      "medium": "eine längere Herausforderung",
+      "large": "eine lange Herausforderung"
     },
     "lab": {
       "closed": {
@@ -237,7 +241,7 @@
         "one": "noch {count} Tag",
         "other": "noch {count} Tage"
       },
-      "today": "fällt heute",
+      "today": "verblasst heute",
       "keep": {
         "one": "Wiederhole {count} Frage, um ihn zu halten",
         "other": "Wiederhole {count} Fragen, um ihn zu halten"
@@ -250,7 +254,7 @@
         "one": "der nächste in {count} Tag",
         "other": "der nächste in {count} Tagen"
       },
-      "nearestToday": "der nächste fällt heute",
+      "nearestToday": "der nächste verblasst heute",
       "repeat": {
         "one": "Wiederhole {count} Frage",
         "other": "Wiederhole {count} Fragen"
@@ -292,5 +296,103 @@
     "through": "Sie führt vorbei an: {list}",
     "walked": "Gegangen: {done} von {total} Teilen",
     "finished": "Du bist sie bis zum Ende gegangen"
+  },
+  "box": {
+    "about": "etwa {time}",
+    "helpsFirst": "zuerst: {name}",
+    "regionDone": "Erobert",
+    "foundations": "Seine Grundlagen fehlen noch — du kannst trotzdem hinein.",
+    "conquered": "{name} erobert",
+    "answerOf": "Beantwortet: {question}",
+    "wonAnswer": "Die Antwort: das Ende von „{name}“ steht jetzt in deinem Reisebuch",
+    "wonWorkshop": "Eine Werkstatt: {name}",
+    "wonWay": {
+      "one": "{count} Gebiet ist jetzt leichter zu erreichen",
+      "other": "{count} Gebiete sind jetzt leichter zu erreichen"
+    },
+    "nextStep": "Nächster Schritt",
+    "pathTo": "Nach {name} · etwa {time}",
+    "pathStart": "Vom Anfang",
+    "go": "Los",
+    "listen": "Anhören",
+    "workshop": "Fertig — eine freie Werkstatt",
+    "labStage": "Baustufe {n} von {of}",
+    "worldGuest": "Schau dich in der Welt um. Zum Lernen brauchst du Zugang.",
+    "allDone": "Alles ist erobert, und nichts verblasst.",
+    "openWorkshop": "Werkstatt: {name}",
+    "hearAgain": "Noch einmal hören: {name}",
+    "chooseLine": "Wohin als Nächstes? Wähle ein Gebiet:",
+    "beginChoose": "Wo anfangen? Wähle ein Gebiet:",
+    "beginAt": "Fang hier an: {name}",
+    "begin": "Anfangen",
+    "continue": "Weiter",
+    "else": "Etwas anderes",
+    "guide": "Rundgang",
+    "train": "Kennenlernen",
+    "attack": "Herausfordern",
+    "more": "Mehr",
+    "back": "Zurück",
+    "altFading": {
+      "one": "Eine kurze Runde: {count} Turm verblasst",
+      "other": "Eine kurze Runde: {count} Türme verblassen"
+    },
+    "altTower": "Versuch {name}",
+    "altListen": "Anhören: {name}",
+    "altKnown": "Einiges davon weiß ich schon",
+    "altKnownTitle": "Was weißt du schon?",
+    "endingWaits": "Das Ende wartet auf: {list}"
+  },
+  "step": {
+    "question": "Die Frage",
+    "towers": {
+      "one": "Die Türme (noch {count})",
+      "other": "Die Türme (noch {count})"
+    },
+    "lab": "Das Labor",
+    "answer": "Die Antwort"
+  },
+  "stepState": {
+    "done": "erledigt",
+    "now": "jetzt",
+    "later": "später"
+  },
+  "next": {
+    "teacher": "Deine Lehrkraft hat dir {name} gegeben.",
+    "resumeStory": "Du hast „{name}“ begonnen — hör weiter.",
+    "resumeLab": "Du baust {name}: Stufe {stage} von {of}.",
+    "fading": {
+      "one": "In {name} verblasst {count} Turm — eine kurze Runde holt ihn zurück.",
+      "other": "In {name} verblassen {count} Türme — eine kurze Runde holt sie zurück."
+    },
+    "question": "„{name}“ fragt, worum es in diesem Gebiet geht.",
+    "answer": "Die Antwort von „{name}“ wartet auf dich.",
+    "lab": "Finde die Antwort selbst in {name} (Stufe {stage} von {of}).",
+    "towers": "Als Nächstes in {region}: {name}.",
+    "towersRegion": "Als Nächstes: die Türme von {name}.",
+    "choose": "Wähle, wohin es weitergeht."
+  },
+  "book": {
+    "title": "Reisebuch",
+    "open": "Reisebuch öffnen",
+    "close": "Reisebuch schließen",
+    "next": "Nächster Schritt",
+    "show": "Auf der Karte zeigen",
+    "tree": "Alle Gebiete",
+    "world": "Die ganze Welt",
+    "won": "Was du gewonnen hast",
+    "wonNone": "Noch nichts — erobere ein Gebiet.",
+    "answers": "Antworten",
+    "workshops": "Werkstätten",
+    "settings": "Karte, Ebenen und Ansicht",
+    "rank": "Rang: {rank}",
+    "conqueredMark": "erobert",
+    "view": "Ansicht",
+    "screen": "Vollbild"
+  },
+  "help": {
+    "open": "Hilfe",
+    "close": "Hilfe schließen",
+    "title": "Hilfe",
+    "tour": "Einführung starten"
   }
 }

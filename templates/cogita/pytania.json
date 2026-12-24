@@ -945,6 +945,16 @@
           "inverse": "Trzeba znać przed pytaniem",
           "prerequisite": "up",
           "says": "Wpisy albo pytania, które trzeba opanować, zanim padnie to pytanie (np. „Czym jest atom?” przed „Czym jest orbital?”)"
+        },
+        {
+          "key": "covers",
+          "label": "Zawiera (łatwiejsze pytania)",
+          "type": "ref",
+          "multi": true,
+          "to": [
+            "question"
+          ],
+          "says": "Łatwiejsze pytania, które dobra odpowiedź na to pytanie już zawiera — tylko wtedy, gdy nie da się odpowiedzieć na nie dobrze bez ich znajomości (np. „Jak Józef jest spokrewniony z Abrahamem?” zawiera „Kto jest ojcem Izaaka?”). Nigdy dlatego, że wieże od siebie zależą."
         }
       ]
     }

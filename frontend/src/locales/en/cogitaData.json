@@ -214,6 +214,13 @@
       "alwaysAsk": "Group “{group}”: \"alwaysAsk\": true is set on some questions only — it applies to the whole group (never skipped as implied); set it on all or none.",
       "more": "… and {count} more like this."
     },
+    "covers": {
+      "unknown": "Question “{name}”: \"covers\" names {target}, which does not exist.",
+      "notQuestion": "Question “{name}”: \"covers\" names “{target}”, which is not a question — \"covers\" lists only easier questions.",
+      "self": "Question “{name}”: \"covers\" names the question itself — leave it out.",
+      "loop": "\"covers\" goes round in a circle: {list} — a question contains only easier questions, never one that contains it back. Remove one of the links.",
+      "more": "… and {count} more like this."
+    },
     "questionMap": "Question “{name}”: map — {warning}",
     "questionFactor": "Question “{name}”: \"{key}\" must be a number greater than 0 (0.2–10, 1 = ordinary) — {value} is ignored.",
     "questionFactorClamped": "Question “{name}”: \"{key}\" {value} is outside 0.2–10 and counts as {used}.",
@@ -448,6 +455,7 @@
       "map": "Map",
       "about": "About",
       "needs": "Must know first",
+      "covers": "Contains (easier questions)",
       "form": "Question type",
       "tags": "Mistake tags",
       "use": "Used in",
@@ -514,6 +522,7 @@
       "map": "A map for the question (OpenStreetMap, without names unless you add them): in “Show on the map” the map to answer on, in every other form shown under the question (“What is this place?”). The same lines as a ```map block: view (start view), area (how far one can move), zoom, layers, pin / dot / circle / region / line.",
       "about": "Entries this question checks: its result counts towards how well they are known, and the question itself waits until you master what must be known before them",
       "needs": "Entries or questions that must be mastered before this question comes (e.g. “What is an atom?” before “What is an orbital?”)",
+      "covers": "Easier questions a right answer to this one already contains — only when nobody can answer this one right without knowing them (e.g. “How is Joseph related to Abraham?” contains “Who is Isaac’s father?”). Never because towers depend on each other.",
       "form": "How it is asked and answered — this decides which fields below are filled in: {list}",
       "tags": "One mistake tag for each option (one, many), pair (match), gap (gap) or position (order, build), in the same order (empty: no tag); for a passage (lines, label, span) one row per line range, \"7: tag\" — a flow can branch on it with the exit “wrong:<tag>”",
       "use": "When the question is played: in self-study and in lessons (default), only in self-study, or only in lessons. A step of a flow can say it differently with \"use\".",

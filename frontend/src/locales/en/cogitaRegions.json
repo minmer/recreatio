@@ -23,7 +23,7 @@
     "check": "Check the region",
     "checkTitle": "Check: {name}",
     "checkNone": "Checking a region needs a learner (sign in).",
-    "review": "Win back the fading",
+    "review": "Refresh what is fading",
     "reviewTitle": "Review: {name}",
     "reviewNone": "Nothing is fading here.",
     "stageShare": "{count} of {total} towers in this stage",
@@ -96,9 +96,9 @@
     "heightDiscs": "height = work ahead: first the discs (towers still missing below it), on them its own cards",
     "badge": "badge — conquered (full), begun (half), not discovered (ring): three shares summing to 100%; then fading, labs, routes",
     "relief": "height — what lies below a topic: lowland near Start = foundations, highland = topics with many prerequisites (the same for everyone); a region reads as a massif",
-    "ready": "bright dot — ready to attack (everything below it conquered)",
+    "ready": "bright dot — ready to challenge (everything below it is won)",
     "storyMen": "story men — one who walks: you know everything his story needs, an arrow shows you can follow him; one who sits by the way: something is still missing, click him to see what",
-    "helpers": "the wall round the chosen tower or the centre of the chosen region: each man comes from a tower below it or in that region that you have not conquered yet and builds his part of the ring — between two posts. The more towers are still missing, the higher the wall and the more rings; pale stone: already begun. Conquer his tower and he no longer comes",
+    "helpers": "the ring round the chosen tower or region: each person comes from a tower below it (or in that region) that is not yours yet and builds a part of the ring. The more towers are still missing, the higher the ring; pale stone: already begun. Once that tower is yours, the person no longer comes",
     "roleStructure": "grey-blue — ground, regions, prerequisites, self-study roads (quiet)",
     "roleChain": "lighter grey-blue — what the chosen tower rests on (solid), what builds on it (dashed)",
     "roleKnowledge": "cyan — knowledge: conquered bright, discovered dim; progress rings",
@@ -106,7 +106,7 @@
     "roleAttention": "amber — attention: a hint, a missing required tower",
     "roleObstacle": "red — obstacle: a wrong answer",
     "roleMine": "orange-red — yours: the frontier of your territory, the band inside it and a light wash",
-    "roleLosing": "red, blinking — you are losing it: revise before it falls",
+    "roleLosing": "red, blinking — it is fading: revise before it fades",
     "roleClass": "violet — class: lessons and sessions (square boards)",
     "roleStory": "magenta, then lime — a story's route from its gate",
     "roleRegion": "faint ground tint — the group a region belongs to (never on lines or towers)",
@@ -114,13 +114,17 @@
     "hubRank": "Centre of a region, level {n} (counted from the smallest)",
     "hubWorld": "Start — centre of the world",
     "ownHeld": "your field — the region's colour with a light orange-red wash, inside your frontier",
-    "ownContested": "red over a field, blinking slowly — still yours, but you are losing it: revise",
+    "ownContested": "red over a field, blinking slowly — still yours, but it is fading: revise",
     "ownLost": "dim with a red outline — was yours, no longer: win it back",
     "ownNew": "the region's colour, plain — not won yet; the patch of colour round the tower grows with the questions you master",
     "frontier": "thick orange-red line with a band inside — the frontier of your territory (Start is always yours)",
     "borderGroup": "strong line — the border between groups",
     "borderRegion": "thinner line — the border between regions and their parts",
-    "borderField": "faint line, close up — the border between two towers' fields"
+    "borderField": "faint line, close up — the border between two towers' fields",
+    "guardian": "a Guardian of Knowledge: one stands on every tower here that is not yours yet",
+    "lights": "the small lights over his head: one for each question still missing (a warmer one: answered wrongly in a challenge)",
+    "talkBubble": "a speech bubble over a person: you can talk to her now",
+    "talkLock": "a small lock over a person: she asks a few questions first"
   },
   "building": {
     "lab": "Lab: {name}",
@@ -148,7 +152,7 @@
   },
   "labPanel": {
     "needs": "It needs",
-    "uses": "It uses and trains",
+    "uses": "It uses and practises",
     "method": "Method: {name}"
   },
   "lessonPanel": {
@@ -175,12 +179,12 @@
     },
     "routes": "Through the region runs {list}.",
     "stage": "{pct}% of it belongs to the chosen stage.",
-    "actReview": "Win back the fading",
+    "actReview": "Refresh what is fading",
     "actCheck": "Check the region",
     "actEnter": "Go in",
     "ready": {
-      "one": "{count} tower is ready to attack.",
-      "other": "{count} towers are ready to attack."
+      "one": "{count} tower is ready for a challenge.",
+      "other": "{count} towers are ready for a challenge."
     }
   },
   "route": {
@@ -191,25 +195,25 @@
   "hint": {
     "region": "{name}: {done}/{total} conquered",
     "regionReady": {
-      "one": "{name}: {done}/{total} · {count} ready to attack",
-      "other": "{name}: {done}/{total} · {count} ready to attack"
+      "one": "{name}: {done}/{total} · {count} ready for a challenge",
+      "other": "{name}: {done}/{total} · {count} ready for a challenge"
     },
     "tower": {
       "one": "{name}: {size}, about {count} question",
       "other": "{name}: {size}, about {count} questions"
     },
     "towerDone": "{name}: conquered",
-    "ready": "ready to attack",
+    "ready": "ready for a challenge",
     "minutes": "about {time}",
     "smaller": {
       "one": "or first {count} smaller one below",
       "other": "or first {count} smaller ones below"
     },
     "size": {
-      "none": "conquered",
-      "small": "small battle",
-      "medium": "medium battle",
-      "large": "big battle"
+      "none": "won",
+      "small": "a short challenge",
+      "medium": "a longer challenge",
+      "large": "a long challenge"
     },
     "lab": {
       "closed": {
@@ -237,7 +241,7 @@
         "one": "{count} day left",
         "other": "{count} days left"
       },
-      "today": "falls today",
+      "today": "fades today",
       "keep": {
         "one": "Repeat {count} question to keep it",
         "other": "Repeat {count} questions to keep it"
@@ -250,7 +254,7 @@
         "one": "nearest in {count} day",
         "other": "nearest in {count} days"
       },
-      "nearestToday": "nearest falls today",
+      "nearestToday": "the nearest fades today",
       "repeat": {
         "one": "Repeat {count} question",
         "other": "Repeat {count} questions"
@@ -292,5 +296,103 @@
     "through": "It goes past: {list}",
     "walked": "Walked: {done} of {total} parts",
     "finished": "You have walked it to the end"
+  },
+  "box": {
+    "about": "about {time}",
+    "helpsFirst": "first: {name}",
+    "regionDone": "Conquered",
+    "foundations": "Its foundations are still missing — you can go in anyway.",
+    "conquered": "{name} conquered",
+    "answerOf": "Answered: {question}",
+    "wonAnswer": "The answer: the end of “{name}” is now in your travel book",
+    "wonWorkshop": "A workshop: {name}",
+    "wonWay": {
+      "one": "{count} region is now easier to reach",
+      "other": "{count} regions are now easier to reach"
+    },
+    "nextStep": "Next step",
+    "pathTo": "To {name} · about {time}",
+    "pathStart": "From the start",
+    "go": "Go",
+    "listen": "Listen",
+    "workshop": "Finished — a free workshop",
+    "labStage": "Building stage {n} of {of}",
+    "worldGuest": "Look around the world. To learn here you need access.",
+    "allDone": "Everything is conquered and nothing fades.",
+    "openWorkshop": "Workshop: {name}",
+    "hearAgain": "Hear again: {name}",
+    "chooseLine": "Where next? Choose a region:",
+    "beginChoose": "Where to begin? Choose a region:",
+    "beginAt": "Begin here: {name}",
+    "begin": "Begin",
+    "continue": "Continue",
+    "else": "Something else",
+    "guide": "Guide",
+    "train": "Get to know",
+    "attack": "Challenge",
+    "more": "More",
+    "back": "Back",
+    "altFading": {
+      "one": "A short round: {count} tower is fading",
+      "other": "A short round: {count} towers are fading"
+    },
+    "altTower": "Try {name}",
+    "altListen": "Listen: {name}",
+    "altKnown": "I already know some of this",
+    "altKnownTitle": "What do you already know?",
+    "endingWaits": "The ending waits for: {list}"
+  },
+  "step": {
+    "question": "The question",
+    "towers": {
+      "one": "The towers ({count} to go)",
+      "other": "The towers ({count} to go)"
+    },
+    "lab": "The laboratory",
+    "answer": "The answer"
+  },
+  "stepState": {
+    "done": "done",
+    "now": "now",
+    "later": "later"
+  },
+  "next": {
+    "teacher": "Your teacher gave you {name}.",
+    "resumeStory": "You began “{name}” — go on listening.",
+    "resumeLab": "You are building {name}: stage {stage} of {of}.",
+    "fading": {
+      "one": "In {name} {count} tower is fading — a short round brings it back.",
+      "other": "In {name} {count} towers are fading — a short round brings them back."
+    },
+    "question": "“{name}” asks what this region is about.",
+    "answer": "The answer of “{name}” is waiting for you.",
+    "lab": "Find the answer yourself in {name} (stage {stage} of {of}).",
+    "towers": "Next in {region}: {name}.",
+    "towersRegion": "Next: the towers of {name}.",
+    "choose": "Choose where to go next."
+  },
+  "book": {
+    "title": "Travel book",
+    "open": "Open the travel book",
+    "close": "Close the travel book",
+    "next": "Next step",
+    "show": "Show on the map",
+    "tree": "All regions",
+    "world": "The whole world",
+    "won": "What you have won",
+    "wonNone": "Nothing yet — conquer a region.",
+    "answers": "Answers",
+    "workshops": "Workshops",
+    "settings": "Map, layers and view",
+    "rank": "Rank: {rank}",
+    "conqueredMark": "conquered",
+    "view": "View",
+    "screen": "Full screen"
+  },
+  "help": {
+    "open": "Help",
+    "close": "Close the help",
+    "title": "Help",
+    "tour": "Start the introduction"
   }
 }

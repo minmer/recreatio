@@ -17,7 +17,10 @@ interface MapMenuMode {
   readonly label: string;
 }
 
-export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, full = null, onExit, classBody, teaching, classes = [], live = null, contest = null, parts = null, mapCheck = null, onTour = null, t }: {
+export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, full = null, onExit, classBody, teaching, classes = [], live = null, contest = null, parts = null, mapCheck = null, onTour = null, inline = false, onPicked, t }: {
+  /** 2026-12-24 (MAP-USE-ORDER §4) — shown open as a section of the travel book (no ☰ button); `onPicked`: a choice closes the book. */
+  inline?: boolean;
+  onPicked?: () => void;
   modes: readonly MapMenuMode[];
   shown: string;
   onMode: (key: string) => void;
@@ -59,17 +62,17 @@ export function MapMenu({ modes, shown, onMode, onCheck, checkLabel, onFull, ful
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc, true); };
   }, [open]);
   const current = modes.find((m) => m.key === shown)?.label ?? '';
-  const pick = (fn: () => void) => () => { setOpen(false); fn(); };
+  const pick = (fn: () => void) => () => { setOpen(false); onPicked?.(); fn(); };
 
   return (
-    <div className="cg-wm-menuhost" ref={box}>
-      <button type="button" className={`cg-wm-menubtn${teaching ? ' is-teaching' : ''}`} aria-expanded={open} aria-haspopup="dialog"
+    <div className={`cg-wm-menuhost${inline ? ' is-inline' : ''}`} ref={box}>
+      {!inline && <button type="button" className={`cg-wm-menubtn${teaching ? ' is-teaching' : ''}`} aria-expanded={open} aria-haspopup="dialog"
         aria-label={t('cogitaWorld.menu.open')} title={t('cogitaWorld.menu.open')} onClick={() => setOpen((v) => !v)}
         data-world-menu={open ? 'open' : 'closed'} data-class-menu="" data-world-modes={shown}>
         <span className="cg-wm-burger" aria-hidden="true"><span /><span /><span /></span>
         <span className="cg-wm-menunow">{current}{teaching ? ` · ${t('cogitaLesson.menu.leading')}` : ''}</span>
-      </button>
-      {open && (
+      </button>}
+      {(open || inline) && (
         <div className="cg-wm-menu" role="dialog" aria-label={t('cogitaWorld.menu.title')} data-class-pop="" data-world-menu-panel="">
           <section className="cg-wm-menusec">
             <h3>{t('cogitaWorld.menu.show')}</h3>

@@ -8,14 +8,17 @@
  * (scripts/harness/overlay.tsx: MapView + a synthetic Chemia-shaped world + a fake learner, inside the same host structure WorldLandscape
  * gives it) and measures:
  *   - viewports 360x640, 390x844, 768x1024, 1366x768, 1920x1080 x modes embedded / page / screen:
- *       every control (Trenuj, Atakuj, the sheet's handle and close, the situations chip, the crumbs, the lens chip, the tower's action
- *       buttons, fit/light) lies inside the viewport and answers a hit test at its centre (`elementFromPoint`);
- *       no two overlays overlap (top bar parts, sheet, way card, host menu, tabs, fit/light, tower actions);
- *       the focused tower stands in the free part of the stage (not under any overlay);
- *       the sheet expands (handle, drag) and folds (Escape, tap on the map);
- *   - an attack in the full screen: start -> predict -> every question answered -> result -> back to the map, with the full view
- *     staying (data-full-view) and the result shown in the sheet;
- *   - changing the mode (embedded -> screen -> page -> embedded) never loses an open panel or a running attack;
+ *       2026-12-24 (MAP-USE-ORDER): every control of the ONE box above the thing (Herausfordern, Kennenlernen, Mehr, the tower's actions, ×),
+ *       the ring and fit/light lies inside the viewport, answers a hit test at its centre (`elementFromPoint`), the box's buttons
+ *       and the ring are at least 44 x 44 px with 8 px between the buttons; only one box; no two overlays overlap (box, ring, way
+ *       card, host menu, tabs, fit/light); a tower's box hangs above it and never covers it; the same tap (touch on phones, the
+ *       mouse otherwise) closes it, one tap opens it; Escape and the sea close; "More" is a full page with one way back; the ring
+ *       opens the travel book with five sections;
+ *   - 2026-12-24 (GUARDIANS-ORDER §4–§6) a challenge in the full screen: one tap starts it (no prediction, no self-rating, no size
+ *     page) -> the guardians gather (one line over the map, a tap skips) -> the question with the whole screen, no clock, "?" and the
+ *     book hidden -> every guardian gives way -> the end inside the stage -> back to the map, the full view staying; a retreat through
+ *     the circle (the map with the guardians, Weiter / Zurückziehen) at once, without a warning;
+ *   - changing the mode (embedded -> screen -> page -> embedded) never loses an open panel or a running challenge;
  *   - without the Fullscreen API (iPhone Safari) "screen" falls back to "page";
  *   - 3D (software GL) at 390x844 and 1366x768 besides the simple 2D drawing.
  *
@@ -46,7 +49,8 @@ const fails = [];
 let checks = 0;
 const ok = (cond, label) => { checks += 1; if (!cond) { fails.push(label); console.log('  FAIL', label); } };
 
-/* The page-side measuring function (one string, evaluated in the page): returns the list of problems at this moment. */
+/* The page-side measuring function (one string, evaluated in the page): returns the list of problems at this moment.
+   2026-12-24 (MAP-USE-ORDER §3/§4): one box above the thing (.rg-box), the ring top left, the More page, the travel book. */
 const MEASURE = `(() => {
   const vw = innerWidth, vh = innerHeight, bad = [];
   const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && !e.closest('[hidden]') && getComputedStyle(e).visibility !== 'hidden'; };
@@ -54,34 +58,39 @@ const MEASURE = `(() => {
   const stage = document.querySelector('.rg-stage');
   const sr = stage.getBoundingClientRect();
   const R = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, r: r.right, b: r.bottom }; };
-  const name = (e) => (e.dataset.play || e.dataset.rgAction || e.dataset.rgCrumb || e.dataset.rgLensChip !== undefined && 'lens' || e.className.toString().split(' ')[0]) + '';
+  const name = (e) => (e.dataset.play || e.dataset.rgAction || (e.dataset.rgRing !== undefined && 'ring') || e.className.toString().split(' ')[0]) + '';
   /* the renderer fills the stage (the host's full-mode rules must not shrink it) */
   const inner = document.querySelector('.rg-stage .cg-wm-stage');
   if (inner && Math.abs(inner.getBoundingClientRect().height - sr.height) > 2) bad.push('renderer ' + Math.round(inner.getBoundingClientRect().height) + ' px high in a stage of ' + Math.round(sr.height));
-  /* controls: inside the viewport and the stage, hit-testable */
-  const sels = ['.rg-sheet [data-play=train]', '.rg-sheet [data-play=attack]', '.rg-sheet-grip', '.rg-sheet .rg-close', '[data-play-more]', '.rg-crumb', '[data-rg-lens-chip]',
-    '.cg-wm-towerbtns button', '.rg-sheet [data-rg-action]', '.cg-wm-fitbtn', '.rg-legendbtn', '.rg-top .cg-wm-fullbtn'];
-  const controls = sels.flatMap((s) => all(s));
-  for (const e of controls) {
+  /* controls: inside the viewport and the stage, hit-testable; the box's buttons, its close and the ring at least 44 x 44 (§4) */
+  const big = ['.rg-box [data-rg-action]', '.rg-box .rg-box-close', '.rg-ring', '.rg-help'];
+  const sels = [...big, '.rg-more [data-rg-more-back]', '.cg-wm-fitbtn'];
+  const controls = sels.flatMap((s) => all(s).map((e) => [s, e]));
+  for (const [s, e] of controls) {
     const r = R(e);
     if (r.x < -1 || r.y < -1 || r.r > vw + 1 || r.b > vh + 1) bad.push('outside viewport: ' + name(e) + ' ' + [r.x, r.y, r.r, r.b].map(Math.round));
     if (r.x < sr.left - 1 || r.r > sr.right + 1 || r.y < sr.top - 1 || r.b > sr.bottom + 1) bad.push('outside stage: ' + name(e) + ' ' + [r.x, r.y, r.r, r.b].map(Math.round));
+    if (big.includes(s) && (r.w < 43.5 || r.h < 43.5)) bad.push('smaller than 44 px: ' + name(e) + ' ' + Math.round(r.w) + 'x' + Math.round(r.h));
     const cx = Math.min(vw - 1, Math.max(0, r.x + r.w / 2)), cy = Math.min(vh - 1, Math.max(0, r.y + r.h / 2));
     const at = document.elementFromPoint(cx, cy);
     if (at === null || !(at === e || e.contains(at) || (at.closest && at.closest('button') === e))) bad.push('not hit-testable: ' + name(e) + ' covered by ' + (at ? at.tagName + '.' + at.className.toString().slice(0, 30) : 'nothing'));
   }
+  /* the box's buttons stand at least 8 px apart */
+  const bs = all('.rg-box .wk-above-actions [data-rg-action]').map(R);
+  for (let i = 0; i + 1 < bs.length; i += 1) { const a = bs[i], b = bs[i + 1]; const gap = Math.abs(b.y - a.y) < 2 ? b.x - a.r : b.y - a.b; if (gap < 7.5) bad.push('buttons closer than 8 px: ' + Math.round(gap)); }
+  /* only one box at a time */
+  if (all('.rg-box').length > 1) bad.push('more than one box: ' + all('.rg-box').length);
   /* overlays: no two overlap */
   const ov = [];
   const add = (label, e) => { if (e && vis(e)) ov.push({ label, e, ...R(e) }); };
-  for (const e of all('.rg-top > *')) add('top:' + name(e), e);
-  for (const e of all('.rg-tools > *')) add('tool:' + name(e), e);
-  for (const e of all('.rg-sheet:not(.is-run)')) add('sheet', e);
+  for (const e of all('.rg-box')) add('box', e);
+  for (const e of all('.rg-ring')) add('ring', e);
+  for (const e of all('.rg-help')) add('help', e);
+  for (const e of all('.rg-helppop')) add('helppop', e);
   for (const e of all('.rg-under')) add('under', e);
   for (const e of all('.cg-wm-controls .cg-wm-menubtn')) add('menu', e);
   for (const e of all('.cg-wm-fullbar')) add('fullbar', e);
   for (const e of all('.cg-wm-fitbtn')) add('fit', e);
-  for (const e of all('.cg-wm-towerbtns')) add('towerbtns', e);
-  for (const e of all('.rg-legend')) add('legend', e);
   for (let i = 0; i < ov.length; i += 1) for (let j = i + 1; j < ov.length; j += 1) {
     const a = ov[i], b = ov[j];
     if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
@@ -91,10 +100,10 @@ const MEASURE = `(() => {
   return { bad, vw, vh, overlays: ov.map((o) => [o.label, Math.round(o.x), Math.round(o.y), Math.round(o.r), Math.round(o.b)]) };
 })()`;
 
-/* Is a point under an overlay? (the focus rule) */
+/* Is a point under an overlay? (the box must never cover its own thing) */
 const UNDER = (x, y) => `(() => {
   const x = ${x}, y = ${y}, hit = [];
-  for (const sel of ['.rg-top > *', '.rg-tools > *', '.rg-sheet', '.rg-under', '.cg-wm-controls .cg-wm-menubtn', '.cg-wm-fullbar', '.cg-wm-fitbtn']) for (const e of document.querySelectorAll(sel)) {
+  for (const sel of ['.rg-box', '.rg-ring', '.rg-help', '.rg-under', '.cg-wm-controls .cg-wm-menubtn', '.cg-wm-fullbar', '.cg-wm-fitbtn']) for (const e of document.querySelectorAll(sel)) {
     if (e.closest('[hidden]')) continue;
     const r = e.getBoundingClientRect();
     if (r.width > 1 && r.height > 1 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) hit.push(sel);
@@ -109,6 +118,10 @@ const shot = async (api, name) => { if (SHOTS !== null) await api.shot(join(SHOT
 const place = (api, kind, id) => api.eval(`window.__h.map.current.show(${JSON.stringify(kind)}, ${JSON.stringify(id)})`);
 const mode = (api) => api.eval(`document.querySelector('.cg-wm-host').dataset.worldFullMode`);
 const ready = (api) => api.until(`!!(window.__h && window.__h.map && window.__h.map.current && document.querySelector('.rg-stage') && document.querySelector('canvas'))`, 15000);
+const boxKey = (api) => api.eval(`document.querySelector('.rg-box')?.dataset.rgBoxKey ?? null`);
+const rect = async (api, sel) => JSON.parse(await api.eval(`JSON.stringify((() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; })())`));
+/** One tap where a finger or the mouse would: touch on phones, a mouse click otherwise. */
+const tap = async (api, x, y, touch) => { if (touch) { await api.touch('touchStart', [[x, y]]); await api.sleep(40); await api.touch('touchEnd', []); } else await api.click(x, y); };
 async function enter(api, m) {
   if (m === 'embedded') return;
   await api.eval(`window.__h.enter(${JSON.stringify(m)})`);
@@ -124,115 +137,92 @@ async function measure(api, tag) {
 }
 
 async function scenario(api, vp, m, query, tag) {
-  await api.size(vp[0], vp[1], vp[0] < 800);
+  const touch = vp[0] < 800;
+  await api.size(vp[0], vp[1], touch);
   await api.open(query, 800);
   ok(await ready(api), `${tag}: page ready (${JSON.stringify(api.problems.slice(0, 2))})`);
   await enter(api, m);
   ok((await mode(api)) === (m === 'embedded' ? '' : m), `${tag}: host mode is ${m} (got ${await mode(api)})`);
-  /* 1. the region sheet at rest (peek) */
+  /* GUARDIANS-ORDER §9: two buttons on the map — the circle (top left) and "?" (top right, closed at first); no fit / light / bars. */
+  ok(await api.eval(`!document.querySelector('.rg-top') && document.querySelectorAll('.rg-ring').length === 1 && document.querySelectorAll('.rg-help').length === 1 && !document.querySelector('.rg-helppop') && !document.querySelector('.cg-wm-fitbtn')`), `${tag}: two buttons (circle and ?), ? closed, no fit or light button on the map`);
+  /* The host's own bar (a class choice, a contest pick: here the stand-in menu) may float top left over the map: the circle then stands
+     right beside it on wide screens (mapInset.placeOf) and below it on narrow ones — still the first thing at the top left. */
+  { const r = await rect(api, '.rg-ring'), h = await rect(api, '.rg-help'), st = await rect(api, '.rg-stage'), c = await rect(api, '.cg-wm-controls .cg-wm-menubtn');
+    const host = c !== null && c.x - st.x < 40 && c.y - st.y < 40 && c.b > st.y;
+    const left = r !== null && st !== null && (r.x - st.x < 40 || (host && r.x >= c.r - 1 && r.x - c.r < 40));
+    ok(r !== null && h !== null && st !== null && left && st.r - h.r < 40 && (Math.abs(r.y - h.y) < 2 || (host && r.y >= c.b - 1)), `${tag}: the circle at the top left (beside the host's bar if there is one), ? at the top right (${JSON.stringify({ ring: r && [r.x, r.y], help: h && [h.r, h.y], stage: st && [st.x, st.y, st.r], host: host ? [c.x, c.r, c.b] : null })})`); }
+  await api.eval(`document.querySelector('.rg-help').click()`); await api.sleep(250);
+  ok(await api.eval(`!!document.querySelector('.rg-helppop [data-rg-help-tour]')`), `${tag}: ? opens on a tap with "Start the introduction"`);
+  await measure(api, `${tag} help`);
+  await shot(api, `${tag}-help`);
+  { const st = await rect(api, '.rg-stage'), hp = await rect(api, '.rg-helppop'); const y = hp !== null && hp.b < st.b - 30 ? (hp.b + st.b) / 2 : st.b - 12; await tap(api, st.x + 12, y, touch); await api.sleep(300); }
+  ok(await api.eval(`!document.querySelector('.rg-helppop')`), `${tag}: a tap elsewhere closes ?`);
+  /* 1. the region box: above its hub, Herausfordern + Kennenlernen + Mehr (GUARDIANS-ORDER §4) */
   await place(api, 'region', 'h:0');
-  ok(await api.until(`!!document.querySelector('.rg-sheet [data-play=attack]')`, 6000), `${tag}: Atakuj exists in the sheet`);
-  await measure(api, `${tag} region peek`);
-  await shot(api, `${tag}-region-peek`);
-  /* 2. expand by the handle, measure, fold by Escape */
-  await api.eval(`document.querySelector('[data-rg-grip]').click()`);
-  await api.sleep(400);
-  ok(await api.eval(`!!document.querySelector('.rg-sheet.is-open') && !document.querySelector('.rg-sheet-body').hidden`), `${tag}: the handle opens the sheet`);
-  await measure(api, `${tag} region open`);
-  await shot(api, `${tag}-region-open`);
+  ok(await api.until(`!!document.querySelector('.rg-box.is-region [data-rg-action=challenge]') && !!document.querySelector('.rg-box.is-region [data-rg-action=getToKnow]') && !!document.querySelector('.rg-box.is-region [data-rg-box-honest]')`, 6000), `${tag}: the region box has Herausfordern, Kennenlernen and the honest line`);
+  await api.sleep(900);
+  await measure(api, `${tag} region box`);
+  await shot(api, `${tag}-region-box`);
+  /* 2. Escape closes it, the full view stays */
   await api.key('Escape');
   await api.sleep(300);
-  ok(await api.eval(`!!document.querySelector('.rg-sheet.is-peek')`), `${tag}: Escape folds the sheet`);
+  ok(await api.eval(`!document.querySelector('.rg-box')`), `${tag}: Escape closes the box`);
   ok((await mode(api)) === (m === 'embedded' ? '' : m), `${tag}: Escape does not leave the full view`);
-  /* 2b. the middle state (phones): tap cycle peek -> half -> (full) -> peek; drag snaps; the focus stays visible at half */
-  const narrow = await api.eval(`!!document.querySelector('.rg-sheet.is-narrow')`);
-  if (narrow) await halfSheet(api, tag);
-  /* 3. a station: its action buttons are clear of everything, the tower itself is not under an overlay */
+  /* 3. a tower: the box hangs above it (never over it), one tap on the tower again closes, one tap opens */
   const towers = JSON.parse(await api.eval(`JSON.stringify(window.__h.d.towers)`));
   for (const id of [towers[4], towers[Math.floor(towers.length / 2)]]) {
     await place(api, 'place', id);
-    await api.sleep(1400);
-    ok(await api.eval(`!!document.querySelector('.rg-sheet[data-rg-panel]')`), `${tag}: station ${id} has its sheet`);
-    await measure(api, `${tag} station ${id}`);
+    await api.sleep(1600);
+    ok(await api.until(`document.querySelector('.rg-box')?.dataset.rgBoxTower === ${JSON.stringify(id)}`, 5000), `${tag}: tower ${id} has its box`);
+    await measure(api, `${tag} tower ${id}`);
     await api.until(`window.__h.map.current.spot('place', ${JSON.stringify(id)}) !== null`, 5000);
     const spot = JSON.parse(await api.eval(`JSON.stringify(window.__h.map.current.spot('place', ${JSON.stringify(id)}))`));
-    ok(spot !== null, `${tag}: station ${id} has a screen position`);
+    const bx = await rect(api, '.rg-box');
+    ok(spot !== null && bx !== null && bx.b <= spot.y + 2, `${tag}: tower ${id}'s box hangs above it (box bottom ${bx && Math.round(bx.b)}, tower ${spot && Math.round(spot.y)})`);
     if (spot !== null) {
       const under = JSON.parse(await api.eval(`JSON.stringify(${UNDER(spot.x, spot.y)})`));
-      ok(under.length === 0, `${tag}: station ${id} at (${Math.round(spot.x)},${Math.round(spot.y)}) is not under ${under.join(',')}`);
+      ok(under.length === 0, `${tag}: tower ${id} at (${Math.round(spot.x)},${Math.round(spot.y)}) is not under ${under.join(',')}`);
+      await shot(api, `${tag}-tower`);
+      await tap(api, spot.x, spot.y, touch);
+      await api.sleep(500);
+      ok((await boxKey(api)) !== `place:${id}`, `${tag}: the same tap on tower ${id} closes its box`);
+      const s2 = JSON.parse(await api.eval(`JSON.stringify(window.__h.map.current.spot('place', ${JSON.stringify(id)}))`));
+      if (s2 !== null) {
+        await tap(api, s2.x, s2.y, touch);
+        await api.sleep(500);
+        ok((await boxKey(api)) === `place:${id}`, `${tag}: one tap on tower ${id} opens its box again (got ${await boxKey(api)})`);
+      }
     }
-    await shot(api, `${tag}-station`);
   }
-  /* 4. the tap on the map folds an open sheet (the focus stays) */
+  /* 4. More: a full page with one way back; back returns to the box */
+  if (await api.eval(`!!document.querySelector('.rg-box [data-rg-action=more]')`)) {
+    await api.eval(`document.querySelector('.rg-box [data-rg-action=more]').click()`);
+    await api.sleep(400);
+    const pg = await rect(api, '.rg-more'), st = await rect(api, '.rg-stage');
+    ok(pg !== null && st !== null && Math.abs(pg.w - st.w) <= 2 && Math.abs(pg.h - st.h) <= 2, `${tag}: "More" is a page over the whole stage`);
+    await measure(api, `${tag} more`);
+    await shot(api, `${tag}-more`);
+    await api.eval(`document.querySelector('[data-rg-more-back]').click()`);
+    await api.sleep(300);
+    ok(await api.eval(`!document.querySelector('.rg-more') && !!document.querySelector('.rg-box')`), `${tag}: back leaves the page, the box stays`);
+  }
+  /* 5. the ring opens the travel book with its five sections; Escape closes it */
+  await api.eval(`document.querySelector('.rg-ring').click()`);
+  await api.sleep(400);
+  const secs = JSON.parse(await api.eval(`JSON.stringify([...document.querySelectorAll('[data-rg-book] [data-rg-book-sec]')].map((e) => e.dataset.rgBookSec))`));
+  ok(secs.length === 5, `${tag}: the travel book has five sections (${secs.join(',')})`);
+  await shot(api, `${tag}-book`);
+  await api.key('Escape');
+  await api.sleep(300);
+  ok(await api.eval(`!document.querySelector('[data-rg-book]')`), `${tag}: Escape closes the travel book`);
+  /* 6. a tap on the sea closes an open box (the focus stays) */
   await place(api, 'region', 'h:1');
   await api.sleep(900);
-  await api.eval(`document.querySelector('[data-rg-grip]').click()`);
-  await api.sleep(300);
-  const free = JSON.parse(await api.eval(`JSON.stringify((() => { const s = document.querySelector('.rg-stage').getBoundingClientRect(); const top = Math.max(s.top, ...[...document.querySelectorAll('.rg-top > *, .rg-tools > *')].map((e) => e.getBoundingClientRect().bottom)); const sh = document.querySelector('.rg-sheet').getBoundingClientRect(); const narrow = sh.width > s.width * 0.6; const bottom = narrow ? sh.top : s.bottom; return { x: s.left + 14, y: (top + bottom) / 2 }; })())`));
-  await api.click(free.x, free.y);
-  await api.sleep(400);
-  ok(await api.eval(`!document.querySelector('.rg-sheet.is-open')`), `${tag}: a tap on the map folds the open sheet`);
-}
-
-/** Heights of the sheet and the stage now. */
-const heights = async (api) => JSON.parse(await api.eval(`JSON.stringify((() => { const s = document.querySelector('.rg-sheet'), g = document.querySelector('.rg-stage').getBoundingClientRect(); return { sheet: s.getBoundingClientRect().height, stage: g.height, state: s.dataset.rgSheet, half: s.classList.contains('is-half') }; })())`));
-
-async function halfSheet(api, tag) {
-  const grip = JSON.parse(await api.eval(`JSON.stringify((() => { const r = document.querySelector('[data-rg-grip]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 10 }; })())`));
-  const st = async () => (await heights(api));
-  let h = await st();
-  ok(h.state === 'peek', `${tag}: starts at peek (${h.state})`);
-  /* taps: peek -> half */
-  await api.eval(`document.querySelector('[data-rg-grip]').click()`); await api.sleep(350);
-  h = await st();
-  ok(h.state === 'half' && h.half, `${tag}: the first tap opens the half state (${h.state})`);
-  ok(h.sheet <= h.stage * 0.5 + 2, `${tag}: half is at most half the stage (${Math.round(h.sheet)} of ${Math.round(h.stage)})`);
-  ok(h.sheet >= 120, `${tag}: half is more than the peek (${Math.round(h.sheet)})`);
-  await measure(api, `${tag} region half`);
-  await shot(api, `${tag}-region-half`);
-  const longer = await api.eval(`(() => { const e = document.querySelector('.rg-sheet-scroll'); return e.scrollHeight > e.clientHeight + 2; })()`);
-  await api.eval(`document.querySelector('[data-rg-grip]').click()`); await api.sleep(350);
-  h = await st();
-  ok(longer ? h.state === 'open' : h.state === 'peek', `${tag}: the second tap goes to full only if the content is longer (longer=${longer}, state=${h.state})`);
-  if (longer) { await api.eval(`document.querySelector('[data-rg-grip]').click()`); await api.sleep(350); h = await st(); ok(h.state === 'peek', `${tag}: the third tap folds (${h.state})`); }
-  /* mouse drag: up a little -> half; up a lot -> the nearest above; down -> peek */
-  let g = JSON.parse(await api.eval(`JSON.stringify((() => { const r = document.querySelector('[data-rg-grip]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 10 }; })())`));
-  h = await st();
-  const mid = h.stage * 0.48;
-  await api.drag(g.x, g.y, g.y - (mid - h.sheet));
-  await api.sleep(450); h = await st();
-  ok(h.state === 'half', `${tag}: a mouse drag up by the half height snaps to half (${h.state})`);
-  g = JSON.parse(await api.eval(`JSON.stringify((() => { const r = document.querySelector('[data-rg-grip]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 10 }; })())`));
-  await api.drag(g.x, g.y, g.y + 400);
-  await api.sleep(450); h = await st();
-  ok(h.state === 'peek', `${tag}: a mouse drag down snaps to peek (${h.state})`);
-  /* touch drag, once per scenario on phones */
-  g = JSON.parse(await api.eval(`JSON.stringify((() => { const r = document.querySelector('[data-rg-grip]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 10 }; })())`));
-  h = await st();
-  await api.touchDrag(g.x, g.y, g.y - (mid - h.sheet));
-  await api.sleep(450); h = await st();
-  ok(h.state === 'half', `${tag}: a touch drag up snaps to half (${h.state})`);
-  g = JSON.parse(await api.eval(`JSON.stringify((() => { const r = document.querySelector('[data-rg-grip]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 10 }; })())`));
-  await api.touchDrag(g.x, g.y, g.y + 400);
-  await api.sleep(450); h = await st();
-  ok(h.state === 'peek', `${tag}: a touch drag down snaps to peek (${h.state})`);
-  /* the focus at half: a station stays visible above the sheet */
-  const towers = JSON.parse(await api.eval(`JSON.stringify(window.__h.d.towers)`));
-  for (const id of [towers[4], towers[Math.floor(towers.length / 2)]]) {
-    await place(api, 'place', id);
-    await api.until(`document.querySelector('.rg-sheet')?.dataset.rgPanel === 'station'`, 6000);
-    await api.sleep(700);
-    await api.eval(`document.querySelector('[data-rg-grip]').click()`);
-    await api.sleep(1500);
-    h = await st();
-    ok(h.state === 'half', `${tag}: station ${id} at half (${h.state})`);
-    const spot = JSON.parse(await api.eval(`JSON.stringify(window.__h.map.current.spot('place', ${JSON.stringify(id)}))`));
-    const top = await api.eval(`document.querySelector('.rg-sheet').getBoundingClientRect().top`);
-    ok(spot !== null && spot.y < top - 4, `${tag}: station ${id} stands above the half sheet (y=${spot && Math.round(spot.y)}, sheet top ${Math.round(top)})`);
-    if (spot !== null) { const under = JSON.parse(await api.eval(`JSON.stringify(${UNDER(spot.x, spot.y)})`)); ok(under.length === 0, `${tag}: station ${id} at half not under ${under.join(',')}`); }
-    await shot(api, `${tag}-station-half`);
-    await api.key('Escape'); await api.sleep(300);
-  }
+  ok(await api.eval(`!!document.querySelector('.rg-box')`), `${tag}: region h:1 has its box`);
+  const sea = JSON.parse(await api.eval(`JSON.stringify((() => { const s = document.querySelector('.rg-stage').getBoundingClientRect(); return { x: s.right - 6, y: s.bottom - 6 }; })())`));
+  await tap(api, sea.x, sea.y, touch);
+  await api.sleep(500);
+  ok(await api.eval(`!document.querySelector('.rg-box.is-region')`), `${tag}: a tap on the sea closes the region box`);
 }
 
 /* The 2D map turns, tilts and zooms about the point under the cursor / the fingers: that ground point stays put (<= 1 px). */
@@ -285,69 +275,77 @@ async function gestures2d(api, vp, tag) {
   await shot(api, `${tag}-zoomed`);
 }
 
+/* 2026-12-24 (GUARDIANS-ORDER §4–§6) — a challenge of the guardians in the stage: the gathering, the question with the whole screen, no clock, "?" and the book hidden, every guardian gives way, a retreat through the circle. */
 async function attack(api, vp, m, query, tag) {
   await api.size(vp[0], vp[1], vp[0] < 800);
   await api.open(query, 800);
   ok(await ready(api), `${tag}: page ready`);
   await enter(api, m);
   await place(api, 'region', 'h:0');
-  await api.until(`!!document.querySelector('[data-play=attack]')`, 6000);
-  await api.eval(`document.querySelector('[data-play=attack]').click()`);
-  await api.sleep(500);
-  if (await api.eval(`!!document.querySelector('[data-play-self-pick]')`)) { await shot(api, `${tag}-self`); await api.eval(`document.querySelector('[data-play-self-pick]').click()`); await api.sleep(400); }
-  ok(await api.eval(`!!document.querySelector('[data-play-predict]')`), `${tag}: the attack starts inside the stage (prediction asked)`);
-  const inside = await api.eval(`(() => { const s = document.querySelector('.rg-stage'); return !!s && !!s.querySelector('[data-play-run]'); })()`);
-  ok(inside, `${tag}: the attack lives inside .rg-stage`);
-  await shot(api, `${tag}-predict`);
-  await api.eval(`document.querySelector('[data-play-predict="3"]').click()`);
-  await api.sleep(500);
-  /* the questions: answer all */
+  await api.until(`!!document.querySelector('.rg-box [data-rg-action=challenge]')`, 6000);
+  ok(await api.eval(`!document.querySelector('[data-play-predict], [data-play-self-pick], [data-play-battle-size]')`), `${tag}: no prediction, no self-rating, no size page`);
+  await api.eval(`document.querySelector('.rg-box [data-rg-action=challenge]').click()`);
+  /* the gathering: the map with one line; a tap skips it */
+  ok(await api.until(`!!document.querySelector('[data-ch-moment=gather]')`, 3000), `${tag}: the guardians gather first (one line over the map)`);
+  await shot(api, `${tag}-gather`);
+  await api.eval(`document.querySelector('[data-ch-moment] button')?.click()`);
+  ok(await api.until(`!!document.querySelector('.rg-stage .rg-run [data-ch-screen]:not(.is-away)')`, 6000), `${tag}: the question lives inside .rg-stage`);
+  ok(await api.eval(`!document.querySelector('[role=timer], progress, .cg-play-clock')`), `${tag}: no countdown`);
+  /* during a question "?" and the travel book are not visible (adapt the selectors to the two buttons) */
+  ok(await api.eval(`![...document.querySelectorAll('[data-rg-ring], [data-rg-help]')].some((e) => { const r = e.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width > 0 && (at === e || e.contains(at)); })`), `${tag}: "?" and the travel book are hidden during a question`);
+  /* A top region: its sub-regions one by one (each a stage of at most ~12 guardians) — dozens of questions and their moments. */
   let n = 0, switched = false;
-  for (let i = 0; i < 40; i += 1) {
-    const state = await api.eval(`(() => { const a = document.querySelector('[data-play-run=ask]'); if (a) return 'ask:' + a.dataset.playQ; return document.querySelector('[data-play-run=result]') ? 'result' : 'none'; })()`);
-    if (state === 'result') break;
-    if (!String(state).startsWith('ask:')) { await api.sleep(200); continue; }
-    const q = Number(String(state).slice(4));
+  for (let i = 0; i < 700; i += 1) {
+    if (await api.eval(`!!document.querySelector('[data-ch-end]')`)) break;
+    if (await api.eval(`!!document.querySelector('[data-ch-moment]')`)) { await api.eval(`document.querySelector('[data-ch-moment] button')?.click()`); await api.sleep(150); continue; }
+    const card = await api.eval(`document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')?.dataset.card ?? null`);
+    if (card === null) { await api.sleep(150); continue; }
     if (n === 0) {
-      const r = JSON.parse(await api.eval(`JSON.stringify((() => { const e = document.querySelector('[data-play-run=ask] .cg-option'); const r = e.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { ok: at === e || e.contains(at), top: r.top, bottom: r.bottom, vh: innerHeight, vw: innerWidth, right: r.right }; })())`));
+      const r = JSON.parse(await api.eval(`JSON.stringify((() => { const e = document.querySelector('[data-ch-screen]:not(.is-away) .cg-option'); const r = e.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { ok: at === e || e.contains(at), top: r.top, bottom: r.bottom, vh: innerHeight, vw: innerWidth, right: r.right }; })())`));
       ok(r.ok && r.top >= 0 && r.bottom <= r.vh && r.right <= r.vw, `${tag}: the first answer is reachable (${JSON.stringify(r)})`);
       await shot(api, `${tag}-ask`);
     }
-    /* switching the mode mid-run keeps the question */
     if (n === 1 && !switched && m !== 'embedded') {
       switched = true;
       await api.eval(`window.__h.enter(${JSON.stringify(m === 'screen' ? 'page' : 'screen')})`);
       await api.sleep(500);
-      const q2 = await api.eval(`document.querySelector('[data-play-run=ask]')?.dataset.playQ`);
-      ok(String(q2) === String(q), `${tag}: the question ${q} survives a mode change (now ${q2})`);
+      const c2 = await api.eval(`document.querySelector('[data-ch-screen] [data-card]')?.dataset.card`);
+      ok(c2 === card, `${tag}: the question survives a mode change (${card} → ${c2})`);
       await api.eval(`window.__h.enter(${JSON.stringify(m)})`);
       await api.sleep(500);
     }
-    await api.eval(`document.querySelector('[data-play-run=ask] .cg-option').click()`);
-    await api.sleep(250);
-    const moved = await api.eval(`(() => { const a = document.querySelector('[data-play-run=ask]'); if (!a) return 'gone'; const b = [...a.querySelectorAll('button')].find((x) => !x.matches('.cg-option,.cg-face-stats,[data-play=abort]') && x.offsetParent !== null); if (!b) return 'nobutton'; b.click(); return 'next'; })()`);
+    await api.eval(`[...document.querySelectorAll('[data-ch-screen]:not(.is-away) .cg-option')].find((b) => b.textContent.trim() === 'Ten dobry')?.click()`);
     n += 1;
-    if (moved === 'nobutton') await api.sleep(300);
+    await api.sleep(250);
     ok(await api.eval(`!!document.querySelector('.cg-wm-host')`), `${tag}: the host stays`);
-    if (m !== 'embedded') ok((await api.eval(`document.querySelector('[data-full-view]')?.dataset.fullView`)) === 'map', `${tag}: data-full-view stays during question ${q}`);
+    if (m !== 'embedded') ok((await api.eval(`document.querySelector('[data-full-view]')?.dataset.fullView`)) === 'map', `${tag}: data-full-view stays during question ${n}`);
   }
-  ok(await api.until(`!!document.querySelector('[data-play-run=result]')`, 8000), `${tag}: the attack reaches its result after ${n} questions`);
+  ok(await api.until(`!!document.querySelector('[data-ch-end=done]')`, 8000), `${tag}: every guardian gave way after ${n} questions`);
   ok(n >= 3, `${tag}: several questions answered (${n})`);
   await shot(api, `${tag}-result`);
-  ok(await api.eval(`!!document.querySelector('.rg-stage [data-play-run=result]')`), `${tag}: the result is shown inside the stage (sheet)`);
+  ok(await api.eval(`!!document.querySelector('.rg-stage [data-ch-end]')`), `${tag}: the end is shown inside the stage`);
   await measure(api, `${tag} result`);
-  await api.eval(`document.querySelector('[data-play=done]').click()`);
+  await api.eval(`document.querySelector('[data-ch=map]').click()`);
   await api.sleep(900);
-  ok(await api.eval(`!document.querySelector('[data-play-run]') && !!document.querySelector('.rg-sheet [data-play=attack]')`), `${tag}: back on the map with the region's sheet`);
-  if (m !== 'embedded') ok((await api.eval(`document.querySelector('[data-full-view]')?.dataset.fullView`)) === 'map', `${tag}: still the full view after the attack`);
-  await measure(api, `${tag} after attack`);
+  ok(await api.eval(`!document.querySelector('[data-ch-end], [data-ch-screen]') && document.querySelectorAll('.rg-box').length <= 1`), `${tag}: back on the map (at most the next step's box open)`);
+  if (m !== 'embedded') ok((await api.eval(`document.querySelector('[data-full-view]')?.dataset.fullView`)) === 'map', `${tag}: still the full view after the challenge`);
+  await measure(api, `${tag} after challenge`);
   await shot(api, `${tag}-after`);
-  /* leaving a run at any time */
-  await api.eval(`document.querySelector('[data-play=attack]').click()`);
-  await api.sleep(400);
-  await api.eval(`document.querySelector('[data-play=abort]')?.click()`);
-  await api.sleep(500);
-  ok(await api.eval(`!document.querySelector('[data-play-run]')`), `${tag}: the abort button leaves the attack`);
+  /* retreating at any time: the circle → the map with all guardians → Zurückziehen → the end page → the map */
+  await place(api, 'region', 'h:1');
+  if (await api.until(`!!document.querySelector('.rg-box [data-rg-action=challenge]')`, 6000)) {
+    await api.eval(`document.querySelector('.rg-box [data-rg-action=challenge]').click()`);
+    await api.until(`!!document.querySelector('[data-ch-moment]')`, 3000);
+    await api.eval(`document.querySelector('[data-ch-moment] button')?.click()`);
+    await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away)')`, 5000);
+    await api.eval(`document.querySelector('[data-ch-circle]').click()`);
+    ok(await api.until(`!!document.querySelector('[data-ch-moment=pause]')`, 3000), `${tag}: the circle shows the map with the guardians, Weiter and Zurückziehen`);
+    await api.eval(`document.querySelector('[data-ch-moment=pause] [data-ch=retreat]').click()`);
+    ok(await api.until(`!!document.querySelector('[data-ch-end=retreat]')`, 3000), `${tag}: retreat at once, no warning`);
+    await api.eval(`document.querySelector('[data-ch=map]').click()`);
+    await api.sleep(500);
+    ok(await api.eval(`!document.querySelector('[data-ch-end], [data-ch-screen]')`), `${tag}: back on the map after retreating`);
+  }
 }
 
 async function persistence(api, tag) {
@@ -355,11 +353,11 @@ async function persistence(api, tag) {
   await api.open('gfx=simple', 800);
   ok(await ready(api), `${tag}: page ready`);
   await place(api, 'region', 'h:2');
-  await api.until(`!!document.querySelector('[data-rg-region-panel]')`, 5000);
+  await api.until(`!!document.querySelector('.rg-box[data-rg-region-box]')`, 5000);
   for (const next of ['screen', 'page', 'embedded', 'screen']) {
     if (next === 'embedded') await api.eval(`window.__h.exit()`); else await api.eval(`window.__h.enter(${JSON.stringify(next)})`);
     await api.sleep(500);
-    ok(await api.eval(`document.querySelector('[data-rg-region-panel]')?.dataset.rgRegionPanel`) === 'h:2', `${tag}: the open panel survives -> ${next}`);
+    ok(await api.eval(`document.querySelector('.rg-box[data-rg-region-box]')?.dataset.rgRegionBox`) === 'h:2', `${tag}: the open box survives -> ${next}`);
   }
   /* the canvas is the same element throughout (no remount) */
   await api.eval(`window.__keep = document.querySelector('.rg-stage')`);
@@ -371,6 +369,8 @@ async function noFullscreen(api, tag) {
   await api.size(390, 844, true);
   await api.open('gfx=simple&fs=0', 800);
   ok(await ready(api), `${tag}: page ready`);
+  await api.eval(`document.querySelector('.rg-ring').click()`);
+  await api.sleep(300);
   await api.eval(`document.querySelector('[data-world-full=screen]').click()`);
   await api.sleep(600);
   ok((await mode(api)) === 'page', `${tag}: without the Fullscreen API "screen" falls back to "page" (got ${await mode(api)})`);
@@ -396,15 +396,15 @@ try {
     }
   }
   for (const vp of [[360, 640], [390, 844], [1366, 768]]) {
-    const tag = `${vp[0]}x${vp[1]} screen attack`;
+    const tag = `${vp[0]}x${vp[1]} screen challenge`;
     if (!want(tag)) continue;
     console.log(tag);
     await attack(api, vp, 'screen', 'gfx=simple', tag);
   }
-  await attack(api, [390, 844], 'page', 'gfx=simple', '390x844 page attack');
-  await attack(api, [1366, 768], 'embedded', 'gfx=simple', '1366x768 embedded attack');
-  console.log('390x844 screen attack 3D');
-  await attack(api, [390, 844], 'screen', 'tier=phone', '390x844 screen attack 3D');
+  await attack(api, [390, 844], 'page', 'gfx=simple', '390x844 page challenge');
+  await attack(api, [1366, 768], 'embedded', 'gfx=simple', '1366x768 embedded challenge');
+  console.log('390x844 screen challenge 3D');
+  await attack(api, [390, 844], 'screen', 'tier=phone', '390x844 screen challenge 3D');
   for (const vp of [[1366, 768], [390, 844]]) { const tag = `${vp[0]}x${vp[1]} 2D gestures`; if (!want(tag)) continue; console.log(tag); await gestures2d(api, vp, tag); }
   await persistence(api, 'mode changes');
   await noFullscreen(api, 'no Fullscreen API');

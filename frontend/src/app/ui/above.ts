@@ -58,15 +58,34 @@ export function dragThrough(target: () => HTMLElement | null): (e: { readonly ta
   };
 }
 
+/**
+ * 2026-12-24 (the bench, optional) — a picture that cannot be moved sideways (a text: it wraps, it never scrolls sideways): while the
+ * anchor lies inside it, the box is shifted sideways so far that it stays inside `width` (with `edge`), and the pointer moves along
+ * (`--wk-above-tip`, px from the box's left) so it still points at the thing. Up and down nothing changes: the box leaves the picture
+ * with its thing. An anchor outside `[0, width]` takes the box along as without it. Without `sideways`: the behaviour above, unchanged.
+ */
+export interface AboveSideways {
+  readonly width: number;
+  readonly edge?: number;
+}
+
 /** Hangs the box over its anchor (transform only: no reflow, no jump). The pointer's length is `--wk-above-gap`. */
-export function placeAbove(el: HTMLElement | null, at: AboveAt | null, gap = ABOVE_GAP): void {
+export function placeAbove(el: HTMLElement | null, at: AboveAt | null, gap = ABOVE_GAP, sideways?: AboveSideways): void {
   if (el === null) return;
   if (at === null || !at.on || !Number.isFinite(at.x) || !Number.isFinite(at.y)) {
     if (el.style.visibility !== 'hidden') el.style.visibility = 'hidden';
     el.dataset.aboveOn = '';
     return;
   }
-  const [left, top] = aboveBox(at.x, at.y, el.offsetWidth, el.offsetHeight, gap);
+  const [free, top] = aboveBox(at.x, at.y, el.offsetWidth, el.offsetHeight, gap);
+  let left = free;
+  if (sideways !== undefined && at.x >= 0 && at.x <= sideways.width) {
+    const edge = sideways.edge ?? 8;
+    left = Math.max(edge, Math.min(free, sideways.width - edge - el.offsetWidth));
+    if (sideways.width - 2 * edge < el.offsetWidth) left = free;
+  }
+  const tip = `${(at.x - left).toFixed(1)}px`;
+  if (sideways !== undefined) { if (el.style.getPropertyValue('--wk-above-tip') !== tip) el.style.setProperty('--wk-above-tip', tip); }
   const tr = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
   if (el.style.transform !== tr) el.style.transform = tr;
   if (el.style.visibility !== 'visible') el.style.visibility = 'visible';

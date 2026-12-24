@@ -25,9 +25,10 @@ import { WorldPillars, type PillarsHandle, type PillarsProps, type PlayEvent } f
 import { hourOf, keepLight, keptLight, mapPalette, type MapLight, type MapPalette } from '../wmDaylight';
 import { glSupportOnce, reportFrame, useFiguresWanted, useGraphics, type GlFailure } from '../wmGraphics';
 import type { RgTarget } from '../regions/rgDraw';
+import type { GroundView } from '../regions/mapFeel';
 import type { Island } from '../regions/rgIsland';
 import { map3DInputOf } from './m3FromRegions';
-import type { Box, M3FailReason, M3Shield, M3Stats, Map3DInput } from './m3Types';
+import type { Box, M3FailReason, M3Stats, Map3DInput } from './m3Types';
 import { Map3D, type Map3DStoryHandle } from './Map3D';
 import { NO_INSET, type Inset, type InsetRef } from './m3Inset';
 
@@ -46,10 +47,24 @@ export interface StageHandle {
   downTo(story: string): number;
   lead(story: string | null, to: string | null): number;
   skip(): void;
+  /** 2026-12-24 (GUARDIANS-ORDER §4) — a tap ends the guardians' moments (gathering, the light on the paths, giving way) at their end. */
+  skipAnimations(): void;
   walkerSpot(story: string): { readonly x: number; readonly y: number } | null;
+  /** 2026-12-24 (GUARDIANS-ORDER §6) — where a guardian stands on the screen now (viewport px, the middle of his figure); null: not drawn. */
+  guardianSpot(tower: string): { readonly x: number; readonly y: number } | null;
   camera(): { readonly x: number; readonly y: number; readonly dist: number; readonly yaw: number; readonly tilt: number; readonly h?: number } | null;
   /** 2026-12-23 (Z6, C.5.1) — back to a camera read with `camera()` (3D only; the simple map flies back to its box instead). */
   cameraTo(c: { readonly x: number; readonly y: number; readonly dist: number; readonly yaw: number; readonly tilt: number; readonly h?: number }): void;
+  /** 2026-12-24 (MAP-USE-ORDER §4) — the ground in the picture now and whether the camera moves (the level follows the view at rest). */
+  view(): GroundView | null;
+  moving(): boolean;
+  /** Slide to a ground point, the zoom kept. */
+  slideTo(x: number, y: number): void;
+  /** 2026-12-24 — the ground under a point of the stage (CSS px from its top left): the box above a thing glides clear of the two buttons. */
+  groundAt(sx: number, sy: number): readonly [number, number] | null;
+  /** 2026-12-24 (GUARDIANS-ORDER §9) — the map's light, chosen in the host's travel book (`tools: false` takes the buttons off the map). */
+  light(): MapLight;
+  setLight(l: MapLight): void;
 }
 
 export type StageProps = Omit<PillarsProps, 'palette' | 'light' | 'onLight' | 'paused' | 'over' | 'onFit' | 'insetRef'> & {
@@ -59,8 +74,6 @@ export type StageProps = Omit<PillarsProps, 'palette' | 'light' | 'onLight' | 'p
   readonly focusRegion: string | null;
   /** What the picture shows now (the legend hides the figure rows when no figures are drawn). */
   readonly onShown?: (s: { readonly renderer: 'gpu' | 'canvas'; readonly figures: boolean }) => void;
-  /** Round 3 part B: the shields of the attack running now (the station look draws them). */
-  readonly shields?: readonly M3Shield[];
   /** 2026-12-19 (the world's loading layer) — what is drawn: the 2D canvas painted; the 3D map off, waiting or its verified first frame. */
   readonly onDrawn?: (s: { readonly canvas: boolean; readonly gpu: 'off' | 'wait' | 'ready' }) => void;
 };
@@ -72,7 +85,7 @@ const wmDebug = (): boolean => typeof location !== 'undefined' && /[?&]wmdebug=1
 const EMPTY_MS = 2000;
 
 export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p, ref) {
-  const { t, island, focusRegion, onShown, shields, onDrawn, ...pillarProps } = p;
+  const { t, island, focusRegion, onShown, onDrawn, ...pillarProps } = p;
   const motion = useMotion();
 
   /* -- The light: one palette for both maps (the day's phase by the clock, repainted only when its key changes) ---------------- */
@@ -163,8 +176,8 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
   const fresh = useMemo((): Map3DInput | null => (!full ? null : map3DInputOf({
     island, layer: p.regions, scene: p.scene, palette, heightScale: p.heightScale, pillarWidth: p.pillarWidth, focus: focusRegion,
     chosen: p.chosen ?? null, goal: p.goal ?? null, route: p.route ?? null, lit: p.lit ?? null, ...(p.labStages === undefined ? {} : { labStages: p.labStages }),
-    stationDark: light !== 'light', ...(shields === undefined ? {} : { shields })
-  })), [full, island, p.regions, p.scene, palette, p.heightScale, p.pillarWidth, focusRegion, p.chosen, p.goal, routeKey, p.lit, p.labStages, light, shields]); // eslint-disable-line react-hooks/exhaustive-deps
+    stationDark: light !== 'light'
+  })), [full, island, p.regions, p.scene, palette, p.heightScale, p.pillarWidth, focusRegion, p.chosen, p.goal, routeKey, p.lit, p.labStages, light]); // eslint-disable-line react-hooks/exhaustive-deps
   const held = useRef<Map3DInput | null>(null);
   const holding = p.hold === true && playbackNow !== null && held.current !== null;
   if (!holding) held.current = fresh;
@@ -207,11 +220,20 @@ export const MapStage = forwardRef<StageHandle, StageProps>(function MapStage(p,
       if (to !== null) pillars.current?.glide('place', to);
       return 0;
     },
-    skip: () => { m3.current?.skip(); },
+    skip: () => { m3.current?.skip(); pillars.current?.skip(); },
+    /* 2026-12-24 (GUARDIANS-ORDER §4) — a tap during the guardians' moments: the same as `skip` (both pictures stand at their end). */
+    skipAnimations: () => { m3.current?.skip(); pillars.current?.skip(); },
     walkerSpot: (story) => (readyRef.current ? m3.current?.walkerSpot(story) ?? null : null),
+    guardianSpot: (tower) => (readyRef.current ? m3.current?.guardianSpot(tower) ?? null : pillars.current?.guardianSpot(tower) ?? null),
     camera: () => (readyRef.current ? m3.current?.camera() ?? null : null),
-    cameraTo: (c) => { if (readyRef.current) m3.current?.cameraTo(c); }
-  }), [p.scene]);
+    cameraTo: (c) => { if (readyRef.current) m3.current?.cameraTo(c); },
+    view: () => (readyRef.current ? m3.current?.view() ?? null : pillars.current?.view() ?? null),
+    groundAt: (sx, sy) => (readyRef.current ? m3.current?.groundAt(sx, sy) ?? null : pillars.current?.groundAt(sx, sy) ?? null),
+    moving: () => (readyRef.current ? m3.current?.moving() ?? false : pillars.current?.moving() ?? false),
+    slideTo: (x, y) => { pillars.current?.slideTo(x, y); m3.current?.slideTo(x, y); },
+    light: () => light,
+    setLight: (l) => onLight(l)
+  }), [p.scene, light, onLight]);
   const fitBoth = useCallback(() => { pillars.current?.fit(); m3.current?.fit(); }, []);
 
   /* -- The cameras: the 3D camera as a cut for the paused 2D map (and the class when leading) ------------------------------------ */

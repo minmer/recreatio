@@ -8,8 +8,5 @@
   "sheet": {
     "fold": "Fold the panel",
     "unfold": "Unfold the panel"
-  },
-  "run": {
-    "leave": "Leave the attack"
   }
 }

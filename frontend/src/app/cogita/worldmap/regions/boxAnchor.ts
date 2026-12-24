@@ -6,7 +6,8 @@
  *   home     Start (the box of the whole world)
  *   tower    the top of a tower
  *   lab      the roof of a laboratory
- *   walker   the head of a person who tells a story (3D: while walking); the simple map has no people: the story's place `x, y`
+ *   walker   the head of a person who tells a story (3D: while walking); the simple map: above her sign (lock or bubble), else the
+ *            story's place `x, y`
  *   lane     the middle of a path (a lane section); `x, y` when the picture has no such lane
  *   point    a ground point (map units): a region's centre (its hub), a story's or a lesson's sign, a route's middle
  * </code>

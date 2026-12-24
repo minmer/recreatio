@@ -70,9 +70,9 @@ const mapView = await readFile(join(dir, 'regions/MapView.tsx'), 'utf8');
 const host = await readFile(join(dir, 'WorldLandscape.tsx'), 'utf8');
 ok('6 MapView starts no tour by itself (no timer, no `tour.auto`)', !/tour\.auto|tourWanted\(\)|setTimeout\(\(\) => \{ keepTourSeen/.test(mapView));
 ok('6 WorldLandscape gives no `auto` to the tour', !/tour=\{\{ auto/.test(host) && !/tourAuto/.test(host));
-ok('6 the Start panel opens for everybody (no account needed)', /case 'start': houseTouched\(\);/.test(mapView) && !/case 'start': if \(!p\.canLearn\) return;/.test(mapView));
+ok('6 the Start panel opens for everybody (no account needed)', /case 'start': \{?\s*houseTouched\(\);/.test(mapView) && !/case 'start': if \(!p\.canLearn\) return;/.test(mapView));
 ok('6 the house carries the tour button for everybody', /houseButtons[\s\S]{0,400}key: 'tour'[\s\S]{0,120}tourStep\(0\)/.test(mapView));
-ok('6 the arrow stands only when the host says so, never over the tour or the open house', /p\.tour\?\.arrow === true && tourAt === null && !startPanel && <HouseArrow/.test(mapView));
+ok('6 the arrow stands only when the host says so, never over the tour, the open house or a challenge / a talk', /p\.tour\?\.arrow === true && tourAt === null && !startPanel && !covering && <HouseArrow/.test(mapView));
 ok('6 touching the house or starting the tour takes the arrow away', (mapView.match(/onArrowGone\?\.\(\)/g) ?? []).length >= 2);
 
 console.log(`\napp-wm-tour-arrow-check: ${pass} passed, ${fail} failed`);

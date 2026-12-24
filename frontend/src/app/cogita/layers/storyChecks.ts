@@ -16,6 +16,8 @@
  *   story.noNeeds          should  ein Odcinek sagt nicht, was es voraussetzt ("needs", [] = für jeden offen) oder was es einführt ("introduces") — 2026-12-20
  *   story.needsBoth        should  ein Turm steht in "needs" UND in "introduces"
  *   story.needsGap         info    was direkt vor einem eingeführten Turm kommt, steht weder in "needs" noch in "introduces"
+ *   story.needsKind        should  2026-12-24 — "needs" nennt einen Eintrag, der weder ein Turm (mit Fragen) noch eine Frage ist
+ *   story.sayLong          should  2026-12-24 — "before" oder "welcome" länger als SAY_MAX Zeichen (die Person sagt ein oder zwei Sätze)
  *   story.wrongNowhere     should  ein bewerteter Frageschritt ohne Weg für die falsche Antwort
  *   story.syncUnmatched    should  eine Spanne, deren Text nicht im Text der Folie steht (je Spanne)
  *   story.mediaKind        should  ein Medium der falschen Art unter einem Schlüssel (ein Bild unter "audio" …)
@@ -64,7 +66,12 @@ export interface StoryState {
   readonly mediaState: (m: MediaDoc) => StoryMediaState;
   /** Die nächsten Türme vor einem Turm. */
   readonly needs: (tower: string) => readonly string[];
+  /** 2026-12-24 — ein Turm: keine Frage, und eine Basisfrage ist über ihn (`teach.ts` isTower). Fehlt: jeder Eintrag, der keine Frage ist. */
+  readonly isTower?: (id: string) => boolean;
 }
+
+/** 2026-12-24 (guardians order §7) — so viele Zeichen für "before" / "welcome" (ein oder zwei Sätze, die die Person selbst sagt). */
+export const SAY_MAX = 240;
 
 export type StoryAdd = (code: string, weight: StoryWeight, message: string, ids: readonly string[], entity?: Ref, fixParams?: Record<string, string | number>) => void;
 
@@ -202,8 +209,23 @@ export function storyIssues(s: StoryState, add: StoryAdd, bindings: EpisodeBindi
     const introduces = new Set(ep.introduces ?? []);
     const both = [...introduces].filter((x) => needs.has(x));
     if (both.length > 0) add('story.needsBoth', 'should', t('worldChecks.story.needsBoth.message', { doc, list: named(both) }), [ep.id, ...both], me);
+    /*
+      2026-12-24 (guardians order §7) — "needs" names towers OR single questions (then the person asks exactly these). An entry that is
+      neither (a slide, a topic without questions …) gives the person nothing to ask. A missing entry is `layer.linkGone`.
+    */
+    const isTower = s.isTower ?? ((id: string) => s.question(id) === undefined);
+    const neither = [...needs].filter((x) => { const e = s.entity(x); return e !== undefined && !e.kinds.includes('question') && !isTower(x); });
+    if (neither.length > 0) add('story.needsKind', 'should', t('worldChecks.story.needsKind.message', { doc, list: named(neither) }), [ep.id, ...neither], me);
+    /* What the person says with the lock ("before") and afterwards ("welcome"): one or two sentences. */
+    for (const key of ['before', 'welcome'] as const) {
+      const said = ep[key];
+      if (said !== undefined && said.length > SAY_MAX) add('story.sayLong', 'should', t('worldChecks.story.sayLong.message', { doc, key, max: SAY_MAX }), [ep.id], me, { max: SAY_MAX });
+    }
     if (ep.needs === undefined) return;
-    const gap = [...new Set([...introduces].filter((x) => s.entity(x) !== undefined).flatMap((x) => s.needs(x)))].filter((x) => !needs.has(x) && !introduces.has(x));
+    /* 2026-12-24 — a question named in "needs" stands for the towers it is about (the person asks it instead of the whole tower). */
+    const aboutOf = (q: string): string[] => { const d = s.question(q)?.data.about; return (Array.isArray(d) ? d : d === undefined ? [] : [d]).map((x) => str(isObject(x) ? x.value : x)).filter((x) => x !== ''); };
+    const needed = new Set([...needs, ...[...needs].flatMap(aboutOf)]);
+    const gap = [...new Set([...introduces].filter((x) => s.entity(x) !== undefined).flatMap((x) => s.needs(x)))].filter((x) => !needed.has(x) && !introduces.has(x));
     if (gap.length > 0) add('story.needsGap', 'info', t('worldChecks.story.needsGap.message', { doc, list: named(gap) }), [ep.id, ...gap], me);
   };
 

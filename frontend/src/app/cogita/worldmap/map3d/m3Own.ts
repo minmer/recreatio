@@ -40,12 +40,16 @@ export const OWN_LOOKS: Readonly<Record<OwnKey, OwnLook>> = {
   C: { key: 'C', notC: 0.8, notL: -0.02, hatch: 0.14, haze: 0.06, mineC: 1.08, mineL: 0.02, sheen: 0, glow: 0, glowPx: 0 },
   D: { key: 'D', notC: 0.8, notL: -0.02, hatch: 0.14, haze: 0.06, mineC: 1.08, mineL: 0.02, sheen: 0, glow: 0.32, glowPx: 9 },
   E: { key: 'E', notC: 0.8, notL: -0.02, hatch: 0, haze: 0.06, mineC: 1.08, mineL: 0.03, sheen: 0.12, glow: 0, glowPx: 0 },
-  F: { key: 'F', notC: 1, notL: 0, hatch: 0, haze: 0.04, mineC: 1, mineL: 0, sheen: 0, glow: 0.7, glowPx: 16, player: PLAYER, wash: 0.16 }
+  F: { key: 'F', notC: 1, notL: 0, hatch: 0, haze: 0.04, mineC: 1, mineL: 0, sheen: 0, glow: 0.55, glowPx: 9, player: PLAYER, wash: 0.16 }
 };
 /** The look the map uses (the study's winner). */
 export const OWN_CHOSEN: OwnLook = OWN_LOOKS.F;
-/** The frontier line: CSS px (thicker than every region border: top 1.6, deeper 1–1.5). */
-export const FRONTIER_PX = 3.2;
+/**
+ * The frontier line: CSS px. 2026-12-24 (guardians order §6, the mood: "a soft, warm orange, not a thick band") — 2.2 px (was 3.2), the
+ * glow on my side 9 px at 0.55 (was 16 px at 0.7), its casing lighter and thinner; the player colour itself softer (`wmColors` mine).
+ * Told from the borders by colour and the glow, not by width (app-wm-paths-look-check: frontier vs borders and paths, also protan/deutan).
+ */
+export const FRONTIER_PX = 2.2;
 
 /* -- OKLab (the same numbers as the shader) -------------------------------------------------------------------------------------- */
 
@@ -132,7 +136,10 @@ vec3 shiftO(vec3 c, float cK, float dL) { vec3 o = labOf(c); return rgbOfLab(vec
   (back to full) and lightens it 5 %. TERRAIN_VAR: the plain terrain's luminance swing (± at most); feedback 2026-12-19 (phone, point 4):
   ± 2.5 % in two broad octaves only (the 11-unit speckle and the green-brown drift read as dirt); TERRAIN_HYPSO: lighter with height.
 */
-export const REST_C = 0.68;
+/* 2026-12-24 (guardians order §6, the mood: "calm colours, clearly less saturated; the regions recognisable but let the grass through"):
+   0.6 (was 0.68) — the grass keeps its chroma (the green regions must stay apart from it, app-wm-feedback2-check), the blades show
+   more under a region's colour (m3Shaders). */
+export const REST_C = 0.6;
 export const HOVER_LIFT = 1 / REST_C - 1;
 export const TERRAIN_VAR = 0.025;
 export const TERRAIN_HYPSO = 0.045;
@@ -181,7 +188,7 @@ export const PATH_BACK = 0.3;
 /** The kerb's share of a paved path's width (each side). */
 export const KERB_SHARE = 0.2;
 /** Widths in world units (3D ribbons) and the least width on the screen (px) — readable from afar. */
-export const PATH_W = { trodden: 3.4, paved: 4, chosenK: 1.7, minPx: 2.2 } as const;
+export const PATH_W = { trodden: 5, paved: 6, chosenK: 1.6, minPx: 2.6 } as const;
 /** Widths in CSS px (2D). */
 export const PATH_PX = { trodden: 2.2, paved: 2.8, kerb: 1.1, chosenK: 1.8 } as const;
 /** Borders: CSS px and opacity (2D and 3D alike). */

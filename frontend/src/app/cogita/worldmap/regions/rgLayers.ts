@@ -34,6 +34,14 @@ export interface EpisodeIn {
   /** 2026-12-20 — the episode's own "needs" (towers known before; [] = nothing, open to everyone) and "introduces"; absent: not stated. They win over the map hint. */
   readonly needs?: readonly string[];
   readonly introduces?: readonly string[];
+  /**
+   * 2026-12-24 (GUARDIANS-ORDER §7) — the episode's own "needs" as the person asks them: towers resolved, single questions kept as they
+   * are stored (`model/person.ts` personNeedsOf → personAsks); absent: not stated. And what the person says with the lock (`before`)
+   * and afterwards (`welcome`).
+   */
+  readonly needRefs?: readonly string[];
+  readonly before?: string;
+  readonly welcome?: string;
 }
 
 /** A worksheet (lab), reduced (`labIn`). */
@@ -305,13 +313,16 @@ export function layersOf(input: LayersInput): MapLayers {
 export type TowerOf = (ref: string) => string | null;
 const mapped = (refs: readonly string[], tower: TowerOf): string[] => refs.map(tower).filter((x): x is string => x !== null);
 
-export function episodeIn(ep: Episode, tower: TowerOf): EpisodeIn {
+/** `refId` (2026-12-24): a stored reference → the id of what it names (towers and single questions of `needs`); absent: as stored. */
+export function episodeIn(ep: Episode, tower: TowerOf, refId: (ref: string) => string = (r) => r): EpisodeIn {
   return {
     id: ep.id, name: ep.name,
     parts: ep.segments.map((s) => ({ id: s.id, name: s.name, towers: mapped(s.links.towers, tower) })),
     checkpoints: ep.checkpoints.map((c) => ({ id: c.id, ...(c.name === undefined ? {} : { name: c.name }), ...(c.after === undefined ? {} : { after: c.after }) })),
     towers: uniq([...mapped(ep.towers, tower), ...ep.markers.flatMap((m) => mapped(m.links.towers, tower)), ...mapped(ep.introduces ?? [], tower)]),
-    ...(ep.needs === undefined ? {} : { needs: mapped(ep.needs, tower) }), ...(ep.introduces === undefined ? {} : { introduces: mapped(ep.introduces, tower) })
+    ...(ep.needs === undefined ? {} : { needs: mapped(ep.needs, tower) }), ...(ep.introduces === undefined ? {} : { introduces: mapped(ep.introduces, tower) }),
+    ...(ep.needs === undefined ? {} : { needRefs: uniq(ep.needs.map((r) => tower(r) ?? refId(r))) }),
+    ...(ep.before === undefined ? {} : { before: ep.before }), ...(ep.welcome === undefined ? {} : { welcome: ep.welcome })
   };
 }
 

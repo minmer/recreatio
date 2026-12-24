@@ -39,6 +39,15 @@
     "noPath": {
       "message": "Wieża {name}: jej pytania ({count}) nie stoją na żadnej ścieżce wyjaśniającej tego świata — nic ich nie uczy.",
       "fix": "Poprowadź ścieżkę przez wieżę (krok show, potem pytanie) albo dodaj pytaniom slajd wyjaśniający z „explain”."
+    },
+    "noCovers": {
+      "message": {
+        "one": "Żadne pytanie tego świata nie podaje jeszcze \"covers\" ({count} pytanie): wyzwanie zada każde.",
+        "few": "Żadne pytanie tego świata nie podaje jeszcze \"covers\" ({count} pytania): wyzwanie zada każde z nich.",
+        "many": "Żadne pytanie tego świata nie podaje jeszcze \"covers\" ({count} pytań): wyzwanie zada każde z nich.",
+        "other": "Żadne pytanie tego świata nie podaje jeszcze \"covers\" ({count} pytania): wyzwanie zada każde z nich."
+      },
+      "fix": "Gdzie poprawna odpowiedź na pytanie naprawdę zawiera łatwiejsze, dodaj mu \"covers\": [\"@łatwiejsze pytanie\"] — kto to wie, przejdzie szybciej (guide-parts)."
     }
   },
   "tower": {
@@ -210,6 +219,9 @@
     },
     "worlds": {
       "fix": "Popraw odnośnik do innego świata (\"@@handle:…\", w polu odwołania z \"external\": true)."
+    },
+    "covers": {
+      "fix": "Popraw \"covers\" pytania: tylko łatwiejsze pytania, które dobra odpowiedź naprawdę zawiera, bez kół (guide-parts)."
     }
   },
   "map": {
@@ -446,6 +458,14 @@
     "needsGap": {
       "message": "{doc}: wprowadzane wieże opierają się na {list}, a tego odcinek ani nie wymaga, ani nie wprowadza.",
       "fix": "Dopisz je do \"needs\" — albo zostaw, jeśli opowieść wyjaśnia je mimochodem."
+    },
+    "needsKind": {
+      "message": "{doc} wymaga {list} — to ani wieża z pytaniami, ani pytanie; osoba nie ma o co zapytać.",
+      "fix": "W \"needs\" wpisuj tylko wieże albo pojedyncze pytania (\"@pytanie\")."
+    },
+    "sayLong": {
+      "message": "{doc}: \"{key}\" jest dłuższe niż {max} znaków — osoba mówi jedno albo dwa zdania.",
+      "fix": "Skróć \"before\" / \"welcome\" do jednego albo dwóch zdań (najwyżej {max} znaków)."
     }
   },
   "workspace": {

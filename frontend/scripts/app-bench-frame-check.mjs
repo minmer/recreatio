@@ -13,6 +13,16 @@
  *     now: every kind of the one box (tools, props, ask, shelf, group, newGroup) lies OVER the object (its size does not change), takes
  *     at most `boxMax` (45 %, the kits' default) of the height, and only one is open at a time (the shelf replaces the tools); the task
  *     panel covers the whole bench (state tasks: no tool circle, no Undo, "Back to the bench" where the message line was)
+ *     2026-12-24 (MAP-USE-ORDER §3 "the same in the laboratory") — was "every kind of the box lies over the object", now: the box of a
+ *     CHOSEN THING (props, group) hangs ABOVE that thing (`.wk-above`, ui/above.ts): its bottom stands the pointer's gap above the
+ *     thing's top, its middle over the thing's middle, the object keeps its size and the circles stay where they are; it may leave the
+ *     work (never clamped), so "inside the object" holds only for the boxes over the lower edge (tools, shelf, newGroup, ask)
+ *   - A1–A7 NEW (MAP-USE-ORDER §3, §4 "Finger and mouse") at 390×844 (touch) and 1280×800 (mouse): the box above a word follows the text
+ *     when it is scrolled and zoomed (Ctrl+wheel) and leaves the view with its word (never clamped); a labelled dialog, Escape closes;
+ *     every button in it ≥ 44 × 44 px with ≥ 8 px between them; a click whose press did not begin on the box is swallowed (the finger
+ *     that opened it never presses a button), a real tap on the box acts exactly once (no second click from imitated mouse events);
+ *     after a touch no hover (`data-bn-touch`), a real mouse clears it; a drag that starts on the box scrolls the text below;
+ *     a finger scrolling the text chooses no word
  *   - F2 nothing beside the object at 390×844, 844×390, 1280×800, 360×740, 768×1024 (nothing open / the box / the tasks) — kept.
  *     F4 SCREEN: was "on its side the task line and the toolbox share one row, the task one line", now: on its side (layout land) the
  *     message line is one line of text and the object keeps ≥ 90 %
@@ -167,6 +177,8 @@ const HELPERS = `(() => {
   const boxes = () => qa('.bn-box, .bn-cover, .bn-rise:not([hidden])').filter(vis).length;
   /* the box rises in (140 ms): measured where it stands */
   const settle = () => { for (const e of qa('.bn-box, .bn-rise')) for (const a of e.getAnimations()) a.finish(); };
+  /* a box above its thing follows it frame by frame (the picture may glide once when it opens): wait until it stands still */
+  const steady = async () => { let was = ''; for (let i = 0; i < 40; i += 1) { const b = q('.bn-box'); const now = b ? b.style.transform + '|' + JSON.stringify(R(b)) : ''; if (now === was) return; was = now; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 20))); } };
   const m = () => {
     settle();
     const root = q('.bn'), work = q('.bn-work');
@@ -186,7 +198,7 @@ const HELPERS = `(() => {
   /* redo: the message line's action after an undo */
   const redo = async () => { const a = qa('.bn-line-act').find((e) => !e.hasAttribute('data-bn-way')); if (!a || a.textContent.trim() !== W('redo')) throw new Error('no Redo in the message line'); await click(a); };
   const toHand = async () => { for (let i = 0; i < 5 && q('.bn').dataset.bnMode !== 'hand'; i += 1) await key('Escape'); };
-  window.__h = { R, vis, q, qa, frame, click, key, W, boxes, m, line, word, openTools, take, groupTile, takeGroup, redo, toHand };
+  window.__h = { R, vis, q, qa, frame, steady, click, key, W, boxes, m, line, word, openTools, take, groupTile, takeGroup, redo, toHand };
 })()`;
 
 /* -- 2. the browser ---------------------------------------------------------------------------------------------------------------- */
@@ -336,8 +348,13 @@ try {
     const tag = size.join('×');
     const p = await ev(`
       const out = {}; const base = h.m();
-      const look = () => { const x = h.m(); return { kind: x.boxKind, mode: x.mode, n: h.boxes(), share: x.box ? x.box.h / x.root.h : 0,
-        same: Math.abs(x.work.h - base.work.h) < 0.5 && Math.abs(x.work.y - base.work.y) < 0.5, inside: x.box !== null && x.box.b <= x.work.b + 0.5 && x.box.y >= x.work.y - 0.5 }; };
+      const look = () => { const x = h.m(); const b = h.q('.bn-box'); const w1 = h.R(h.word(1));
+        /* a box above its thing: where its anchor is (data-above-*, in the work), and the thing it belongs to (the first word touched) */
+        const ab = b && b.classList.contains('wk-above') && b.dataset.aboveOn === '1' ? { x: x.work.x + Number(b.dataset.aboveX), y: x.work.y + Number(b.dataset.aboveY) } : null;
+        return { kind: x.boxKind, mode: x.mode, n: h.boxes(), share: x.box ? x.box.h / x.root.h : 0,
+        same: Math.abs(x.work.h - base.work.h) < 0.5 && Math.abs(x.work.y - base.work.y) < 0.5, inside: x.box !== null && x.box.b <= x.work.b + 0.5 && x.box.y >= x.work.y - 0.5,
+        above: ab !== null && x.box !== null && Math.abs(ab.y - w1.y) <= 1.5 && ab.x >= w1.x - 1 && Math.abs(x.box.b + 16 - ab.y) <= 1.5 && Math.abs(x.box.x + (parseFloat(b.style.getPropertyValue('--wk-above-tip')) || x.box.w / 2) - ab.x) <= 1.5,
+        circles: x.toolc !== null && base.toolc !== null && Math.abs(x.toolc.y - base.toolc.y) < 0.5 && Math.abs(x.toolc.x - base.toolc.x) < 0.5 }; };
       await h.click('[data-bn-toolc]'); out.tools = look();
       await h.click('[data-bn-name="text"]'); out.shelf = look();
       await h.key('Escape'); out.afterShelf = h.m().mode;
@@ -345,8 +362,8 @@ try {
       await h.takeGroup('A'); await h.click(h.word(1)); await h.click(h.word(2));
       out.members = window.__objects[0].members().length;
       await h.key('Escape');
-      await h.click(h.word(1)); out.props = look();
-      const ge = h.q('.bn-box [data-bn-group-edit]'); if (ge) await h.click(ge); out.group = look();
+      await h.click(h.word(1)); await h.steady(); out.props = look();
+      const ge = h.q('.bn-box [data-bn-group-edit]'); if (ge) await h.click(ge); await h.steady(); out.group = look();
       await h.toHand();
       await h.openTools(); const nw = h.q('.bn-box [data-bn-entry^="new:"]'); if (nw) await h.click(nw); out.newGroup = look();
       await h.toHand();
@@ -364,7 +381,8 @@ try {
     for (const [k, [kind, mode]] of Object.entries(want)) {
       const s = p[k];
       ok(s.kind === kind && s.mode === mode && s.n === 1, `F8 ${tag}: the box "${kind}" opens alone, in the state ${mode} (${s.kind}, ${s.mode}, ${s.n} open)`);
-      ok(s.same && s.inside, `F3 ${tag}: the box "${kind}" lies over the object, which keeps its size`);
+      if (kind === 'props' || kind === 'group') ok(s.same && s.above && s.circles, `F3 ${tag}: the box "${kind}" hangs above the chosen thing (MAP-USE-ORDER §3); the object keeps its size, the circles stay`);
+      else ok(s.same && s.inside, `F3 ${tag}: the box "${kind}" lies over the object, which keeps its size`);
       ok(s.share <= p.max + 0.005, `T2 ${tag}: the box "${kind}" takes ${pct(s.share)} of the height (≤ ${pct(p.max)})`);
     }
     ok(p.afterShelf === 'hand', `T5 ${tag}: Esc closes the shelf back to the Hand (${p.afterShelf})`);
@@ -785,6 +803,126 @@ try {
     ok(r.del.n === 1 && r.del.mode === 'hand' && r.back === 2, `T7 Delete removes the chosen thing, one undo brings it back (${r.del.n}, ${r.back})`);
   }
 
+  /* ---- A1–A7 (MAP-USE-ORDER §3, §4): the box above the touched word — follows scroll and zoom, leaves with it; finger and mouse ---- */
+  for (const size of [[390, 844], [1280, 800]]) {
+    await open({ lang: 'en', kit: 'text', long: '1' }, size);
+    const tag = size.join('×');
+    const touch = size[0] < 900;
+    const N = 60;
+    /* where the box stands against its word */
+    const AT = `const at = (i) => { const b = h.q('.bn-box'); if (!b) return null; const w = h.R(h.word(i)); const R = h.R(b); const wk = h.R(h.q('.bn-work'));
+        return { above: b.classList.contains('wk-above'), shown: b.style.visibility !== 'hidden', gap: Math.round((w.y - R.b) * 10) / 10, dx: Math.round((R.x + (parseFloat(b.style.getPropertyValue('--wk-above-tip')) || R.w / 2) - (w.x + w.w / 2)) * 10) / 10, inX: R.x >= wk.x + 7.5 && R.r <= wk.r - 7.5,
+          b: Math.round(R.b), workTop: Math.round(wk.y), wordY: Math.round(w.y) }; };`;
+    /* one tap or click with real input (CDP), at a point of the screen */
+    const tapAt = async (x, y) => {
+      if (touch) {
+        await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        await page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } else {
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+        await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+      }
+      await ev('await h.frame();');
+    };
+    const dragFrom = async (x, y, dy) => {
+      if (touch) {
+        await page.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        for (let k = 1; k <= 8; k += 1) await page.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + (dy * k) / 8 }] });
+        await page.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } else {
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+        await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+        for (let k = 1; k <= 8; k += 1) await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y: y + (dy * k) / 8, button: 'left', buttons: 1 });
+        await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y: y + dy, button: 'left', clickCount: 1 });
+      }
+      await ev('await h.frame();');
+    };
+    const pt = (sel) => ev(`const e = ${sel}; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)];`);
+
+    /* A7: a finger scrolling the text chooses no word */
+    await ev(`h.word(${N}).scrollIntoView({ block: 'center' }); await h.frame();`);
+    const [wx, wy] = await pt(`h.word(${N})`);
+    if (touch) {
+      await dragFrom(wx, wy, -60);
+      const s = await ev(`return { mode: h.m().mode, box: !!h.q('.bn-box') };`);
+      ok(s.mode === 'hand' && !s.box, `A7 ${tag}: a finger scrolling the text chooses no word (${JSON.stringify(s)})`);
+      await ev(`h.word(${N}).scrollIntoView({ block: 'center' }); await h.frame();`);
+    }
+
+    /* the word is marked (a group's mark has options and its group: buttons in the box) */
+    await ev(`B().changeGroups((g) => g.add('bench-base#group', 'One')); await h.frame(); await h.takeGroup('One'); h.word(${N}).scrollIntoView({ block: 'center' }); await h.frame(); await h.click(h.word(${N})); await h.toHand(); h.word(${N}).scrollIntoView({ block: 'center' }); await h.frame();`);
+    /* A1: one real tap on the word: the box above it, not under the finger */
+    const [tx, ty] = await pt(`h.word(${N})`);
+    await tapAt(tx, ty);
+    const a = await ev(`${AT} await h.steady(); const x = h.m(); const b = h.q('.bn-box');
+      return { kind: x.boxKind, mode: x.mode, at: at(${N}), role: b && b.getAttribute('role'), label: b && b.getAttribute('aria-label'), touchMark: h.q('.bn').hasAttribute('data-bn-touch') };`);
+    ok(a.kind === 'props' && a.mode === 'pick' && a.at !== null && a.at.above && a.at.shown && Math.abs(a.at.gap - 16) <= 1.5 && Math.abs(a.at.dx) <= 1.5,
+      `A1 ${tag}: one ${touch ? 'tap' : 'click'} on a word opens its box ABOVE it, its pointer on the word (gap ${a.at && a.at.gap} px, pointer off by ${a.at && a.at.dx} px)`);
+    ok(a.at !== null && a.at.inX, `A1 ${tag}: a text never moves sideways — the box stays inside the work sideways while its word is (the pointer moves along)`);
+    /* the box never covers the word the finger is on (where the word stands after the one glide that may bring the box into view) */
+    ok(a.at !== null && a.at.b < a.at.wordY, `A1 ${tag}: the box does not open over the ${touch ? 'finger' : 'pointer'}'s word (box bottom ${a.at && a.at.b} < word top ${a.at && a.at.wordY})`);
+    ok(a.role === 'dialog' && typeof a.label === 'string' && a.label !== '', `A1 ${tag}: the box is a labelled dialog ("${a.label}")`);
+    ok(a.touchMark === touch, `A6 ${tag}: ${touch ? 'after a touch the hover rules are off (data-bn-touch)' : 'a mouse keeps its hover'}`);
+    await shot(`en-${size.join('x')}-above-open`);
+
+    /* A3: buttons ≥ 44 × 44, ≥ 8 px apart */
+    const sz = await ev(`const bs = h.qa('.bn-box button').filter(h.vis).map(h.R);
+      let gap = Infinity;
+      for (const p of bs) for (const q of bs) { if (p === q) continue;
+        const ov = Math.min(p.b, q.b) - Math.max(p.y, q.y); const oh = Math.min(p.r, q.r) - Math.max(p.x, q.x);
+        if (ov > 0 && q.x >= p.r - 0.5) gap = Math.min(gap, q.x - p.r);
+        if (oh > 0 && q.y >= p.b - 0.5) gap = Math.min(gap, q.y - p.b); }
+      return { n: bs.length, small: bs.filter((b) => b.w < 43.5 || b.h < 43.5).map((b) => Math.round(b.w) + '×' + Math.round(b.h)), gap: Number.isFinite(gap) ? Math.round(gap * 10) / 10 : null };`);
+    ok(sz.n > 0 && sz.small.length === 0, `A3 ${tag}: every button of the box ≥ 44 × 44 px (${sz.n}; too small: ${sz.small.join(', ') || 'none'})`);
+    ok(sz.gap === null || sz.gap >= 7.5, `A3 ${tag}: ≥ 8 px between the buttons of the box (${sz.gap} px)`);
+
+    /* A2: scrolled, it follows; scrolled far, it leaves with its word; zoomed, it follows */
+    const f = await ev(`${AT} const T = h.q('[data-demo="text"]'); const s0 = T.scrollTop; const out = {};
+      T.scrollTop = s0 + 60; await h.frame(); await h.steady(); out.scrolled = at(${N});
+      T.scrollTop = s0 + 4000; await h.frame(); await h.steady(); out.far = at(${N});
+      T.scrollTop = s0; await h.frame(); await h.steady(); out.back = at(${N});
+      T.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true })); await h.frame(); await h.frame();
+      h.word(${N}).scrollIntoView({ block: 'center' }); await h.frame(); await h.frame();
+      out.zoomed = at(${N}); out.zoom = h.q('[data-bn-zoom]') ? h.q('[data-bn-zoom]').dataset.bnZoom : '';
+      return out;`);
+    const follows = (x) => x !== null && x.above && Math.abs(x.gap - 16) <= 1.5 && Math.abs(x.dx) <= 1.5;
+    ok(follows(f.scrolled), `A2 ${tag}: the text scrolled, the box moves with its word (${JSON.stringify(f.scrolled)})`);
+    ok(f.far !== null && f.far.b < f.far.workTop && Math.abs(f.far.gap - 16) <= 1.5, `A2 ${tag}: the word scrolled out of the view, the box leaves with it — never held at the edge (box bottom ${f.far && f.far.b}, work top ${f.far && f.far.workTop})`);
+    ok(follows(f.back), `A2 ${tag}: scrolled back, the box stands above its word again`);
+    ok(f.zoom === '2' && follows(f.zoomed), `A2 ${tag}: zoomed in (level ${f.zoom}), the box stands above its word (${JSON.stringify(f.zoomed)})`);
+    await shot(`en-${size.join('x')}-above-zoomed`);
+
+    /* A4: a click whose press did not begin on the box is swallowed; a real tap on a box button acts exactly once */
+    const g = await ev(`const b = h.q('.bn-box'); const btn = h.qa('.bn-box button').filter(h.vis)[0]; window.__hit = 0;
+      btn.addEventListener('click', () => { window.__hit += 1; });
+      btn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })); await h.frame();
+      const r = btn.getBoundingClientRect(); btn.setAttribute('data-a4', '');
+      return { swallowed: window.__hit === 0 && !!h.q('.bn-box'), x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };`);
+    ok(g.swallowed, `A4 ${tag}: a click whose press began elsewhere (the gesture that opened the box) presses nothing`);
+    await tapAt(g.x, g.y);
+    const hits = await ev('return window.__hit;');
+    ok(hits === 1, `A4 ${tag}: a real ${touch ? 'tap' : 'click'} on a button of the box acts exactly once (${hits}) — no second click from imitated mouse events`);
+
+    /* A5: a drag that starts on the box (its head, not a button) scrolls the text below; Esc closes */
+    await ev(`await h.toHand(); h.word(${N}).scrollIntoView({ block: 'center' }); await h.frame(); h.word(${N}).click(); await h.frame();`);
+    const hd = await ev(`const e = h.q('.bn-box .bn-box-head'); if (!e) return null; const r = e.getBoundingClientRect(); const X = Math.round((Math.max(r.left, 0) + Math.min(r.right, innerWidth)) / 2), Y = Math.round(r.top + r.height / 2); return { x: X, y: Y, top: h.q('[data-demo="text"]').scrollTop };`);
+    if (hd !== null) {
+      /* the text scrolls the way it can: up when it stands at its top, else down */
+      const dy = hd.top < 40 ? -80 : 80;
+      await dragFrom(hd.x, hd.y, dy);
+      const d = await ev(`${AT} await h.steady(); return { top: h.q('[data-demo="text"]').scrollTop, at: at(${N}), mode: h.m().mode };`);
+      ok((dy < 0 ? d.top > hd.top + 40 : d.top < hd.top - 40) && follows(d.at), `A5 ${tag}: a drag that starts on the box (its head) scrolls the text below, the box with its word (${hd.top} → ${d.top})`);
+    } else ok(false, `A5 ${tag}: the box has a head to drag`);
+    const esc = await ev(`await h.key('Escape'); return { box: !!h.q('.bn-box'), mode: h.m().mode };`);
+    ok(!esc.box && esc.mode === 'hand', `A1 ${tag}: Escape closes the box (${JSON.stringify(esc)})`);
+    if (!touch) {
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 20, y: 300 });
+      const clear = await ev(`return !h.q('.bn').hasAttribute('data-bn-touch');`);
+      ok(clear, `A6 ${tag}: a real mouse moving keeps (or brings back) the hover`);
+    }
+  }
+
   /* ---- the real program object (package PROGRAM): the Run circle, a value place asked in the box (one undo), its snapshot kept ---- */
   await open({ lang: 'pl', kit: 'program' }, [390, 844]);
   {
@@ -889,6 +1027,8 @@ try {
       out.made = B().selection.map((a) => a.at.part).join(',');
       out.box = h.m().boxKind; out.mode = h.m().mode;
       out.title = h.q('.bn-box .bn-box-title') ? h.q('.bn-box .bn-box-title').textContent : null;
+      { const b = h.q('.bn-box'); const slot = h.q('[data-demo="board"] .demo-slot.has-part'); const R = b && h.R(b); const S = slot && h.R(slot);
+        out.above = !!(b && S && b.classList.contains('wk-above') && Math.abs(S.y - R.b - 16) <= 1.5 && Math.abs(R.x + (parseFloat(b.style.getPropertyValue('--wk-above-tip')) || R.w / 2) - (S.x + S.w / 2)) <= 1.5); }
       out.options = h.qa('.bn-box [data-bn-option]').map((e) => e.dataset.bnOption);
       out.controls = h.qa('.bn-box [data-bn-control]').map((e) => e.dataset.bnControl);
       const rm = h.qa('.bn-box [data-bn-option]').find((e) => e.dataset.bnOption === 'bench-base#remove');
@@ -916,6 +1056,8 @@ try {
     ok(r.zoomBoard === 0 && r.zoomText === 1, `S3 each object opens at its own level (board ${r.zoomBoard}, text ${r.zoomText})`);
     ok(r.choices === 'r', `T6 the object hears what the tool in the hand is bound to ("${r.choices}")`);
     ok(r.made === 'p1' && r.box === 'props' && r.mode === 'pick' && r.title !== null && r.title.includes('R1'), `T7 thing first after laying a part: the part just made is chosen and its box opens (${r.made}, "${r.title}")`);
+    ok(r.above, 'MAP-USE-ORDER §3: the box of the part hangs above that part on the board, its pointer on it');
+    await shot('en-390x844-above-part');
     ok(r.controls.includes('demo-board#value.r.value') && r.options.includes('demo-board#move'), `T8 the object's own tools stand in its box (values ${r.controls.join(', ')}; options ${r.options.join(', ')})`);
     ok(r.removeLabel !== '' && !r.removeLabel.includes('NOT THE KITS'), `T8 a name the kits have stays the kits' tool ("${r.removeLabel}")`);
     ok(r.tiles === 3 && r.pressed0 === '10', `T8 few possible values are tiles, the present one filled (${r.tiles}, "${r.pressed0}")`);

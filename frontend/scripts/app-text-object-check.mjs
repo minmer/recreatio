@@ -61,7 +61,7 @@ export { judge, readTargets } from '${app}pages/motion/bench/verdict';
 export { readGoalLines } from '${app}pages/motion/scene/goal';
 export { readBenchGiven } from '${app}cogita/sceneTask';
 export { readBenchState } from '${app}cogita/benchStore';
-export { classify, pinchStep, GESTURE } from '${app}pages/motion/text/textGestures';
+export { classify, pinchStep, slopOf, GESTURE } from '${app}pages/motion/text/textGestures';
 export { groupTone, ownColours } from '${app}pages/motion/text/textWords';
 export { textObject, textObjects } from '${app}pages/motion/bench/objects/textObject';
 export { TextView } from '${app}pages/motion/text/TextView';
@@ -485,8 +485,16 @@ try {
     assert.equal(P('touch', [[0, 0, 0], [30, 2, 40]], { fingers: 2, marking: true }), 'zoom', 'two fingers always zoom and scroll');
     assert.equal(P('touch', [[0, 0, 0], [2, 1, 120]], { ended: true }), 'tap');
     assert.equal(P('touch', [[0, 0, 0], [2, 1, 120]]), 'pending');
-    assert.equal(P('touch', [[0, 0, 0], [1, 1, 500]]), 'hold', 'a long press (an extra way)');
-    assert.equal(P('touch', [[0, 0, 0], [1, 1, 450], [3, 40, 500]]), 'hold', 'a finger that rested, then moved: the range follows it');
+    /* 2026-12-24 (MAP-USE-ORDER §4 "Finger and mouse") — was: a long press takes a range ('hold'); now a slow tap is a tap and holding
+       means nothing; a finger may wander 10 px, a mouse 4 px, and the same limit starts a drag (nothing falls in between) */
+    assert.equal(P('touch', [[0, 0, 0], [1, 1, 1500]], { ended: true }), 'tap', 'a slow tap is a tap');
+    assert.equal(P('touch', [[0, 0, 0], [1, 1, 500]]), 'pending', 'a finger resting does not begin anything');
+    assert.equal(P('touch', [[0, 0, 0], [1, 1, 450], [3, 40, 500]]), 'scroll', 'a finger that rested, then moved: it scrolls, no word is chosen');
+    assert.equal(P('touch', [[0, 0, 0], [0, 9.5, 60]], { ended: true }), 'tap', 'a finger that wandered under 10 px taps');
+    assert.equal(P('touch', [[0, 0, 0], [0, 10.5, 60]], { ended: true }), 'scroll', 'beyond 10 px a finger scrolls (the same limit) — never a word');
+    assert.equal(P('mouse', [[0, 0, 0], [3.5, 0, 60]], { ended: true }), 'tap', 'a mouse that moved under 4 px clicks');
+    assert.equal(P('mouse', [[0, 0, 0], [4.5, 0, 60]]), 'range', 'beyond 4 px a mouse drags');
+    assert.equal(m.slopOf('touch') === 10 && m.slopOf('mouse') === 4 && m.slopOf('pen') === 4, true, 'the limit by the pointerType of the event');
     assert.equal(P('mouse', [[0, 0, 0], [1, 1, 900]], { ended: true }), 'tap', 'a mouse never holds');
     assert.equal(P('touch', [[0, 0, 0], [24, 18, 40]], { marking: true }), 'mark', 'under 40° from the line: still sideways');
     assert.equal(P('touch', [[0, 0, 0], [20, 20, 40]], { marking: true }), 'scroll');

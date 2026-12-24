@@ -367,3 +367,19 @@ Owner: images and audio must be addable to the slides of a story by hand, not on
   and listening alone earns no tower: evidence comes only from answers. Both win over `mapHints.stories` (`regions/rgLayers.ts`
   `roleIn`). Checks: `story.noNeeds`, `story.needsBoth` (should), `story.needsGap` (info). Scripts: `app-story-end-check`,
   `app-story-checks-check`, `app-wm-layers-check`.
+
+- **The person on the map has a box above the head (owner, 2026-12-24, MAP-USE-ORDER §3).** A tap opens one box above the person,
+  also while she walks: her story's question as the one line, "Listen", and what she still needs to be understood. The walker card
+  and the letter badges are gone. **Only the ending of a chapter's story waits** (§8.1): the last part of the first story of a region
+  (≥ 2 parts) opens when the region's towers and laboratory are done (`worldmap/model/chapters.ts` `storyEndingWaits`; the episode
+  player shows `endingWaits`). Everything else stays a hint, never a lock.
+
+- **A person asks first (owner, 2026-12-24, GUARDIANS-ORDER §7).** Over a walking person stands a speech bubble (one can talk to her
+  now; every level) or a small lock (not yet; only inside her story's region or when one is close); the letter badges are gone. A tap
+  on her with a lock opens her box: she speaks herself (`"before"`, else a general sentence), "N Fragen beantworten" and
+  "Kennenlernen". She asks only what her story really needs (`"needs"` may name single questions `"@question"` — exactly these; for a
+  needed tower without named questions its widest questions, at most three) and only what the learner does not know freshly, wherever
+  it was answered (`worldmap/model/person.ts`). A wrong answer has no consequence; leaving keeps what was answered. At the end the lock
+  turns into a speech bubble, she says `"welcome"` and the button is "Zuhören". **This replaces "the beginning of every story is open
+  to everybody"**; `"needs": []` stays open to everybody, and a story already begun never locks again. Only the ending of a chapter's
+  story still waits (§8.1 above).

@@ -786,7 +786,7 @@ function withChanges(p: Progress, values: Readonly<Record<string, number | null>
       if (v === null) { delete next[k]; continue; }
       const had = next[k];
       const known = had !== undefined && Number.isFinite(had);
-      next[k] = known && k.startsWith(AWARD_PREFIX) ? Math.min(had, v) : known && k.startsWith(LAB_STAGE_PREFIX) ? Math.max(had, v) : v;
+      next[k] = known && (k.startsWith(AWARD_PREFIX) || k.startsWith('~chapter.') || k.startsWith('~gave.') || k.startsWith('~rules.')) ? Math.min(had, v) : known && k.startsWith(LAB_STAGE_PREFIX) ? Math.max(had, v) : v;
     }
     nextValues = next;
   }
@@ -1537,13 +1537,16 @@ export class Learner {
   }
 
   /**
-   * 2026-12-18 (world model, `worldmap/model/`) — its stored values: `~rank.`, `~self.`, `~attack.`, `~streak.` keys (the `write` of
-   * rankStep / selfRatingWrite / result / streakStep). Any other key is left out; like `keepPlaced`, numbers only, never below 0.
+   * 2026-12-18 (world model, `worldmap/model/`) — its stored values: `~rank.` and `~streak.` keys (the `write` of rankStep /
+   * streakStep). Any other key is left out; like `keepPlaced`, numbers only, never below 0. (2026-12-24: the old self-rating `~self.`
+   * and attack results `~attack.` are no longer written — the guardians' challenge replaced them; stored ones are simply not read.)
    * 2026-12-22 — and `~labstage.`: the building stage a laboratory reached (kept so a stage never falls back on another device).
+   * 2026-12-24 (guardians order) — and `~gave.<run>.<tower>` (a guardian gave way in a challenge run: that run's answers count there,
+   * up to that moment) and `~rules.since` (the learner's cut-over to the guardian rules); for both the earliest moment stays.
    */
   async keepModelValues(changes: Readonly<Record<string, number>>): Promise<void> {
     const out: Record<string, number> = {};
-    for (const [k, v] of Object.entries(changes)) if (Number.isFinite(v) && ['~rank.', '~self.', '~attack.', '~streak.', '~labstage.'].some((p) => k.startsWith(p))) out[k] = Math.max(0, v);
+    for (const [k, v] of Object.entries(changes)) if (Number.isFinite(v) && ['~rank.', '~streak.', '~labstage.', '~chapter.', '~gave.', '~rules.'].some((p) => k.startsWith(p))) out[k] = Math.max(0, v);
     if (Object.keys(out).length > 0) await this.change(out);
   }
 

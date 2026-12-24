@@ -6,7 +6,8 @@
  *
  * Query: n=86|600 (w=gospels: the Gospels-shaped world, 117 towers; w=hubs / w=station: the round-3 hub world, 4 groups of 14 regions,
  * labs, stories and a path — station: its look), mode=embedded|page|screen, fs=0 (no Fullscreen API: "screen" must fall back to "page"),
- * seed=<share known>, light=day|light|dark (the map's light), at=<region key> (focus at start), shield=<tower> (an attack's answers there).
+ * seed=<share known>, light=day|light|dark (the map's light), at=<region key> (focus at start), bar=0 (no host bar: the host shows one
+ * only in some modes, such as a class pick — pictures of the plain map are taken without it).
  * `window.__h` is the check's hand: the map's handle, the learner, and `ready()`.
  */
 import { createRoot } from 'react-dom/client';
@@ -17,7 +18,7 @@ import { groupCards } from '../../src/app/cogita/worldmap/play/playModel';
 import '../../src/app/app.css';
 import '../../src/app/ui/ui.css';
 import '../../src/app/cogita/cogita.css';
-import '../../src/app/cogita/worldmap/play/play.css';
+import '../../src/app/cogita/worldmap/play/challenge.css';
 import '../../src/app/cogita/worldmap/worldmap.css';
 import { MapView, type MapViewHandle } from '../../src/app/cogita/worldmap/regions/MapView';
 import { useFullScreen } from '../../src/app/cogita/worldmap/mapCore';
@@ -46,7 +47,9 @@ try { if (q.get('light') !== null) localStorage.setItem('cg-wm-light', q.get('li
 
 /** A generated world with an area hierarchy (for 600 towers). */
 function generated(n: number): ChemiaWorld {
-  const raw = (q.get('w') === 'broad' ? broadWorld : generatedWorld)({ places: n, stories: 6, seed: 5 });
+  /* `?cards=<n>`: every tower n questions (GUARDIANS §10 check 12: a tower with 20 questions). */
+  const per = Number(q.get('cards') ?? 0);
+  const raw = (q.get('w') === 'broad' ? broadWorld : generatedWorld)({ places: n, stories: 6, seed: 5, ...(per > 0 ? { cards: [per, per] as const } : {}) });
   const subs = ['Gazy', 'Woda', 'Kwasy', 'Sole', 'Tlenki', 'Skały', 'Metale', 'Estry', 'Alkohole', 'Białka', 'Cukry', 'Tłuszcze'];
   const areas = [
     { id: 'dz/a', kinds: ['dziedzina'], label: 'Nieorganiczna', refs: [] },
@@ -62,7 +65,8 @@ function generated(n: number): ChemiaWorld {
 }
 
 type Things = { labs?: unknown; episodes?: unknown };
-function dataOf(chem: ChemiaWorld, things: Things = {}) {
+/* 2026-12-24 (GUARDIANS §7): the episodes as the person asks them (needs, before, welcome) — `?w=hubs` / `station` only. */
+function dataOf(chem: ChemiaWorld, things: Things = {}, ins: ReadonlyMap<string, unknown> = new Map()) {
   const input = chem.world;
   const world = readWorld(input);
   const lines = linesOf(world, input.flows);
@@ -76,7 +80,7 @@ function dataOf(chem: ChemiaWorld, things: Things = {}) {
   for (const s of layers.stories) names.set(s.id, { id: s.id, kind: 'story', name: s.name });
   for (const s of layers.labs) names.set(s.id, { id: s.id, kind: 'lab', name: s.name });
   const data = {
-    island, map: island.map, hints: layerInput.hints, stories: storyLines(lines, world), layerInput, layers, episodeIns: new Map(), names,
+    island, map: island.map, hints: layerInput.hints, stories: storyLines(lines, world), layerInput, layers, episodeIns: ins, names,
     lessonIds: uni.lessonIds, leadBy: new Map(), sourceInput: layerInput, layerInput: uni.input, checkInput: { rawHints: undefined, areaTowers: () => undefined, label: (id: string) => id }, tags: worldTags(world)
   };
   return { world, lines, state, data, labels: new Map([...world.places.values()].map((p) => [p.id, p.label])) };
@@ -98,6 +102,15 @@ class FakeLearner {
   async keepModelValues(c: Readonly<Record<string, number>>) { this.values = { ...this.values, ...c }; this.fire(); }
 }
 const learner = new FakeLearner();
+/* 2026-12-24 (GUARDIANS §10, checks 4/5): `?keep=1` — the learner's answers and values survive a reload (sessionStorage of this tab). */
+const KEEP = 'wm-harness-learner';
+if (q.get('keep') === '1') {
+  try {
+    const was = JSON.parse(sessionStorage.getItem(KEEP) ?? 'null') as { answers: [string, never][]; values: Record<string, number> } | null;
+    if (was !== null) { learner.answers = new Map(was.answers); learner.values = was.values; }
+  } catch { /* nothing kept */ }
+  learner.subscribe(() => { sessionStorage.setItem(KEEP, JSON.stringify({ answers: [...learner.answers], values: learner.values })); });
+}
 const RULES = [{ pct: 75, attempts: 'any' as const }, { pct: 90, attempts: 'one' as const }];
 const H = window as never as { __h: Record<string, unknown> };
 H.__h = { learner };
@@ -116,7 +129,27 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
   const t = useT();
   const { full, enter, exit } = useFullScreen();
   const mapRef = useRef<MapViewHandle | null>(null);
-  const cards = useMemo(() => [...d.world.cards.values()].map((c) => ({ question: c.key, direction: '', key: c.key, prompt: [{ text: 'Pytanie ' + c.key }], answer: { form: 'one', options: ['Ten dobry', 'Ten zły'], correct: 0 }, explain: [], fingerprint: c.key, varies: false, requires: [] })) as never[], [d]);
+  /* 2026-12-24 (GUARDIANS §5): `?covers=1` — every question of a tower also asks the first question of each tower it needs (and what
+     that one needs): a right answer covers them (`fromWorld.ts` coversIn, the same facts). Without it no question covers another. */
+  const factsOf = useMemo(() => {
+    if (q.get('covers') !== '1') return null;
+    const first = new Map<string, Set<string>>();
+    const firstOf = (id: string, seen = new Set<string>()): Set<string> => {
+      const had = first.get(id);
+      if (had !== undefined) return had;
+      const pl = d.world.places.get(id), s = new Set<string>();
+      if (pl === undefined || seen.has(id)) return s;
+      seen.add(id);
+      if (pl.cards[0] !== undefined) s.add(pl.cards[0]);
+      for (const n of pl.needs) for (const f of firstOf(n, seen)) s.add(f);
+      first.set(id, s);
+      return s;
+    };
+    const out = new Map<string, string[]>();
+    for (const pl of d.world.places.values()) for (const k of pl.cards) out.set(k, [...new Set([k, ...pl.needs.flatMap((n) => [...firstOf(n)])])]);
+    return out;
+  }, [d]);
+  const cards = useMemo(() => [...d.world.cards.values()].map((c) => ({ question: c.key, direction: '', key: c.key, prompt: [{ text: 'Pytanie ' + c.key }], answer: { form: 'one', options: ['Ten dobry', 'Ten zły'], correct: 0 }, explain: [], fingerprint: c.key, varies: false, requires: [], ...(factsOf?.get(c.key) === undefined ? {} : { facts: factsOf.get(c.key) }) })) as never[], [d, factsOf]);
   const byGroup = useMemo(() => groupCards(cards), [cards]);
   useMemo(() => {
     /* seed: the first share of the towers known an hour ago */
@@ -133,14 +166,14 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
   const state = useMemo(() => { const lv: Record<string, number> = {}; if (model.state) for (const [id, tw] of model.state.towers) lv[id] = Math.min(2, tw.level); return stateOf(d.world, d.lines, fakeLearner({ knowness: {}, levels: lv }), { levels: 2, knownShare: 0.8 }); }, [model.state, d]);
   const play = { learner: learner as never, cardsByGroup: byGroup as never, onTrain: (tw: readonly string[]) => { (H.__h as { trained?: unknown }).trained = tw; } };
   useEffect(() => {
-    Object.assign(H.__h, { map: mapRef, enter, exit, mode: () => full, d: { regions: d.data.map.regions.map((r) => ({ key: r.key, towers: r.towers.length, children: r.children.length })), nodes: [...d.data.map.nodes.values()].map((r) => ({ key: r.key, towers: r.towers, children: r.children })), towers: [...d.world.places.keys()] } });
+    Object.assign(H.__h, { model, map: mapRef, enter, exit, mode: () => full, d: { regions: d.data.map.regions.map((r) => ({ key: r.key, towers: r.towers.length, children: r.children.length })), nodes: [...d.data.map.nodes.values()].map((r) => ({ key: r.key, towers: r.towers, children: r.children })), towers: [...d.world.places.keys()], needs: Object.fromEntries([...d.world.places.values()].map((pl) => [pl.id, pl.needs])), cards: Object.fromEntries([...d.world.places.values()].map((pl) => [pl.id, pl.cards])), stories: d.data.layers.stories.map((s) => s.id) } });
   });
   const buttons = (id: string) => [{ key: 'learn', label: 'Ucz się', onClick: () => { (H.__h as { tapped?: string }).tapped = id; } }, { key: 'odkryj', label: 'Odkryj', line: true, onClick: () => undefined }];
   const mapView = createElement(MapView, {
     ref: mapRef, key: 'mv', model, play, data: d.data as never, world: d.world, lines: d.lines, state, t, nameOf: (id: string) => d.labels.get(id) ?? id,
     lineColour: lineColours(d.lines, 'light'), pillarWidth: 1, heightScale: 1, worldName: 'Chemia (syntetyczna)', buttons, canLearn: true, act, explore: null, goal: null, levels: 2,
     mapCheck: q.get('check') === '1', under: null,
-    initial: { legend: false, ...(q.get('at') === null ? {} : { at: q.get('at') }), ...(q.get('shield') === null ? {} : { shields: [{ tower: q.get('shield'), events: ['right', 'wrong', 'right', 'right'] }] }) }, corner: full === null ? createElement(FullButtons, { enter, t }) : null,
+    initial: { legend: false, ...(q.get('at') === null ? {} : { at: q.get('at') }) }, corner: full === null ? createElement(FullButtons, { enter, t }) : null,
     onLayer: (l: unknown) => { (H.__h as { layer?: unknown }).layer = l; }
   } as never);
   /* The host's structure (WorldLandscape.tsx): one wrapper in every mode, so the map is never remounted by a mode change. */
@@ -148,9 +181,11 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
     <div className="cg-wm-body">
       <div className="cg-wm-main">
         <div className="cg-wm-controls" data-world-controls="">
-          <div className="cg-wm-top">
-            <div className="cg-wm-menuhost"><button type="button" className="cg-wm-menubtn" data-world-menu=""><span className="cg-wm-burger"><span /><span /><span /></span><span className="cg-wm-menunow">Wszystko</span></button></div>
-          </div>
+          {q.get('bar') !== '0' && (
+            <div className="cg-wm-top">
+              <div className="cg-wm-menuhost"><button type="button" className="cg-wm-menubtn" data-world-menu=""><span className="cg-wm-burger"><span /><span /><span /></span><span className="cg-wm-menunow">Wszystko</span></button></div>
+            </div>
+          )}
         </div>
         <div className="cg-wm-mapwrap">{mapView}</div>
       </div>
@@ -175,7 +210,13 @@ function Host({ d }: { d: ReturnType<typeof dataOf> }) {
 function App() {
   const [d] = useState(() => {
     const w = q.get('w');
-    if (w === 'hubs' || w === 'station') { const c = chemiaHubs({ look: w === 'station' ? 'station' : null }); return dataOf({ world: c.world, areas: [] as never, mapHints: c.mapHints } as never, { labs: c.labs, episodes: c.episodes }); }
+    if (w === 'hubs' || w === 'station') { const c = chemiaHubs({ look: w === 'station' ? 'station' : null }); /* "Sowa z rysą" needs the towers of her second part (not known with a small seed, e.g. 0.1: a lock, the person asks); the other story needs the world's first two
+         towers, known from the start (`seed`): her knowledge is complete — a bubble at once. */
+      const known = c.world.entries.filter((e) => /^p\d+$/.test(e.id)).slice(0, 2).map((e) => e.id);
+      const ins = new Map(c.episodes.map((e) => [e.id, e.id === 'ep-sowa'
+        ? { ...e, needs: e.parts[1]!.towers.slice(0, 2), needRefs: e.parts[1]!.towers.slice(0, 2), before: 'Zanim opowiem: czy wiesz, skąd bierze się węgiel?', welcome: 'Dobrze — teraz mogę opowiadać.' }
+        : { ...e, needs: known, needRefs: known }] as const));
+      return dataOf({ world: c.world, areas: [] as never, mapHints: c.mapHints } as never, { labs: c.labs, episodes: c.episodes }, ins); }
     return dataOf(w === 'gospels' ? gospelsShaped() : NP === 86 ? chemiaShaped({ hints: q.get('hints') !== '0' }) : generated(NP));
   });
   useEffect(() => { document.documentElement.dataset.mode = q.get('dark') === '1' ? 'dark' : 'light'; }, []);

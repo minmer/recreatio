@@ -62,8 +62,10 @@ export function layerDataOf(lib: CogitaLibrary, world: World, lines: Lines, card
     const id = r.startsWith('@') ? lib.byImportRef(r.slice(1), 'entity')?.id ?? null : r;
     return id !== null && world.places.has(id) ? id : null;
   };
+  /* 2026-12-24 (GUARDIANS-ORDER §7) — a single question an episode needs ("@question") → its entry id. */
+  const refId = (ref: string): string => { const r = ref.trim(); return r.startsWith('@') ? lib.byImportRef(r.slice(1), 'entity')?.id ?? r : r; };
   const docName = new Map<string, string>();
-  const episodes = lib.docs('episode').flatMap((d) => { try { const ep = episodeIn(readEpisode(d.id, d.data), tower); docName.set(ep.id, ep.name); return [ep]; } catch { return []; } });
+  const episodes = lib.docs('episode').flatMap((d) => { try { const ep = episodeIn(readEpisode(d.id, d.data), tower, refId); docName.set(ep.id, ep.name); return [ep]; } catch { return []; } });
   /* 2026-12-23 (WORKSHEET's seam) — a worksheet that uses a kit of the world is written out with the world's kits (its tasks, its towers). */
   const kits = worldKitSource(lib.docs('kit').map((d) => ({ id: d.id, data: d.data as Record<string, unknown> })));
   const labs = lib.docs('worksheet').flatMap((d) => { try { const lb = labIn(readWorkspace(d.id, d.data, kits), tower); docName.set(lb.id, lb.name); return [lb]; } catch { return []; } });

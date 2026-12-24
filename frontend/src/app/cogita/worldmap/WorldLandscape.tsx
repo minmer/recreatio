@@ -110,7 +110,7 @@ import { episodeFlowOf, episodesOf, walkModelOf } from '../episode/episodeLib';
 import { readClassSession, readWorksheet } from '../layers/layers';
 import { readWorkspace } from '../workspace/workspace';
 import { worldKitSource } from '../../pages/motion/bench/worldKits';
-import { labStagesFor } from './model/labStage';
+import { isWorkshop, labStagesFor } from './model/labStage';
 import './worldmap.css';
 
 /* 2026-12-22 (STAGE) — the places the world opens on the stage that the map does not need until they are entered. */
@@ -1247,11 +1247,13 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
     if (r.kind === 'lab') {
       const d = lib.docs('worksheet').find((x) => x.id === r.id);
       return d === undefined ? <p className="wk-note" data-world-running="lab-missing">{t('cogitaWorld.map.empty')}</p>
-        : <div className="cg-ls-run" data-world-running="lab" data-world-running-lab={r.id}><WorksheetRun worksheet={placeDoc(`worksheet:${d.id}`, () => readWorksheet(d.id, d.data))} mode="learn" learner={learner} onClose={close} /></div>;
+        : <div className="cg-ls-run" data-world-running="lab" data-world-running-lab={r.id}><WorksheetRun worksheet={placeDoc(`worksheet:${d.id}`, () => readWorksheet(d.id, d.data))} mode="learn" learner={learner} workshop={isWorkshop(labStages?.stages.get(r.id) ?? 0)} onClose={close} /></div>;
     }
     if (r.kind === 'episode') {
       const e = placeDoc(`episode:${r.id}`, () => episodesOf(lib).find((x) => x.id === r.id));
-      return e === undefined ? null : <div className="cg-ls-run" data-world-running="episode" data-world-running-episode={r.id}><EpisodePlayer episode={e} mode="learn" learner={learner} onClose={close} {...(main ? { inWorld: true, onScene: sceneFor(e.id) } : {})} /></div>;
+      /* 2026-12-24 (MAP-USE-ORDER §8.1) — the ending of a region's story waits for its towers and its laboratory (the map says for what). */
+      const waits = mapRef.current?.storyWaits(r.id) ?? null;
+      return e === undefined ? null : <div className="cg-ls-run" data-world-running="episode" data-world-running-episode={r.id}><EpisodePlayer episode={e} mode="learn" learner={learner} onClose={close} endingWaits={waits === null ? null : { text: waits }} {...(main ? { inWorld: true, onScene: sceneFor(e.id) } : {})} /></div>;
     }
     if (r.kind === 'lesson') {
       const d = lib.docs('classsession').find((x) => x.id === r.id);
@@ -1582,6 +1584,25 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
       <button type="button" className="cg-wm-fullbtn" onClick={() => enterFull('page')} title={t('cogitaWorld.map.pageSays')} data-world-full="page">▣ <span>{t('cogitaWorld.map.pageOn')}</span></button>
     </div>
   );
+  /*
+    2026-12-24 (MAP-USE-ORDER §4) — THE MAP HAS ONE CIRCLE AT THE TOP: everything the menu row offered (☰ with its modes, views, graphics,
+    classes, contests, the points, „Pokaż zmiany") stands in the travel book's last section; nothing is lost.
+  */
+  const mapBook = (close: () => void): ReactNode => (
+    <div className="cg-wm-book" data-world-book="">
+      <MapMenu t={t} inline onPicked={close} shown={shownMode} onMode={(m) => setMode(m as typeof shownMode)} teaching={mm.menu.teaching} classBody={mm.menu.classBody}
+        modes={modes.map((m) => ({ key: m, label: `${m === 'all' ? T.modeAll : m === 'known' ? T.modeKnown : m === 'discover' ? T.modeDiscover : m === 'due' ? T.modeDue : SC.gaps}${m === 'gaps' && gapsNow.gaps.size > 0 ? ` (${gapsNow.gaps.size})` : ''}${m === 'due' && learner !== null && dueAll.count > 0 ? ` (${dueAll.count})` : ''}` }))}
+        onCheck={learner !== null ? checkAll : null} checkLabel={SC.check} onFull={mm.suppress.full ? null : enterFull} full={full} onExit={exitFull}
+        classes={mm.menu.classes} live={mm.menu.live} contest={mm.menu.contest}
+        onTour={null}
+        parts={me !== null && parts.canPick ? { now: parts.label, onPick: () => askParts(lib.libraryId) } : null}
+        mapCheck={following || onPick !== null || !writes ? null : { on: mapCheck, toggle: () => setMapCheck((x) => !x) }} />
+      {learner !== null && rewards !== null && <RewardBoard learner={learner} rules={rewards} rename={rename} shape="strip" hidden={compact ? POINTS_HIDDEN_SMALL : POINTS_HIDDEN} live={false} hold={held} />}
+      {replayUntil > 0 && lastPlay.current !== null && (
+        <button type="button" className="wk-btn wk-btn-line" onClick={() => { close(); mapRef.current?.replay(); }} data-world-replay="">{MW.replay}</button>
+      )}
+    </div>
+  );
   const mapBody = (
     <div className={`cg-wm-body${sideShown ? ' has-side' : ''}`}>
       <div className="cg-wm-main">
@@ -1592,23 +1613,6 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
         {mm.banner}
         <div className="cg-wm-controls" data-world-controls="">
         {mm.bar}
-        <div className="cg-wm-top">
-          {/* 2026-11-24 (Eigentümer) — alles, was man an der Karte einstellt, in EINEM Menü: ☰ oben links. */}
-          <MapMenu t={t} shown={shownMode} onMode={(m) => setMode(m as typeof shownMode)} teaching={mm.menu.teaching} classBody={mm.menu.classBody}
-            modes={modes.map((m) => ({ key: m, label: `${m === 'all' ? T.modeAll : m === 'known' ? T.modeKnown : m === 'discover' ? T.modeDiscover : m === 'due' ? T.modeDue : SC.gaps}${m === 'gaps' && gapsNow.gaps.size > 0 ? ` (${gapsNow.gaps.size})` : ''}${m === 'due' && learner !== null && dueAll.count > 0 ? ` (${dueAll.count})` : ''}` }))}
-            onCheck={learner !== null ? checkAll : null} checkLabel={SC.check} onFull={mm.suppress.full ? null : enterFull} full={full} onExit={exitFull}
-            classes={mm.menu.classes} live={mm.menu.live} contest={mm.menu.contest}
-            onTour={learner !== null && rgData !== null && !mm.suppress.tour && onPick === null ? () => mapRef.current?.tour() : null}
-            parts={me !== null && parts.canPick ? { now: parts.label, onPick: () => askParts(lib.libraryId) } : null}
-            mapCheck={following || onPick !== null || !writes ? null : { on: mapCheck, toggle: () => setMapCheck((x) => !x) }} />
-          {learner !== null && rewards !== null && <RewardBoard learner={learner} rules={rewards} rename={rename} shape="strip" hidden={compact ? POINTS_HIDDEN_SMALL : POINTS_HIDDEN} live={false} hold={held} />}
-          {/* 2026-12-23 (STORY) — in the menu's row: over the map at its top left it stood under the menu's chip of the full screen. */}
-          {replayUntil > 0 && lastPlay.current !== null && (
-            <button type="button" className="cg-wm-replay" onClick={() => mapRef.current?.replay()} data-world-replay="">
-              <svg viewBox="-8 -8 16 16" aria-hidden><path d="M5.2,-2.6 A6,6 0 1 0 6,1.4 M5.2,-2.6 L1.6,-3.2 M5.2,-2.6 L5.8,0.8" /></svg>{MW.replay}
-            </button>
-          )}
-        </div>
         {mm.overlay}
         </div>
         {won !== null && (
@@ -1645,7 +1649,7 @@ export function WorldLandscape({ view, cards, learner, onOpen, compact = false, 
               {...(resume === undefined ? {} : { initial: resume })}
               towerExtra={(id) => <>{readingAt(id)}<WorldsSection data={lib.entry(id)?.data} compact /></>} corner={fullButtons} onDrawn={onDrawn}
               {...(onPick !== null || following ? {} : { enterItem: (kind: 'lab' | 'story' | 'lesson', id: string, how?: 'walker') => enterThing(kind, id, 'enter', how === 'walker') })}
-              {...(labStagesOnMap === null ? {} : { labStages: labStagesOnMap })} />}
+              {...(labStagesOnMap === null ? {} : { labStages: labStagesOnMap })} book={mapBook} />}
           {fullOf !== null && (
             <FullConquerSheet name={nameOf(fullOf)} levels={eff.levels} rules={rules} reached={levels.get(fullOf)?.level ?? 0} perfect={levels.get(fullOf)?.perfect === true} t={t}
               onClose={() => setFullOf(null)} onStart={() => { const id = fullOf; setFullOf(null); act.run(id); }} />

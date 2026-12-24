@@ -1,0 +1,487 @@
+/**
+ * 2026-12-24 (GUARDIANS-ORDER §3, §4, §6, §7) — THE GUARDIANS' AND THE PEOPLE'S PICTURE, pure parts, without a browser:
+ *   1. the life over a guardian: one light per missing question up to 7, from 8 one line that gets shorter as lights go out and never
+ *      longer than at LINE_CAP (20 questions stay small); the warm ones at the right end; kept layouts are the same objects;
+ *   1b. lives side by side (the gathered circle) give way to each other in proportion, never below FIT_MIN, never cross on one row;
+ *   2. growth: a wrong answer makes him a little bigger, never more than GROW_CAP steps; his colours stay in the quiet blue … violet;
+ *   3. the gathering: a loose circle round the centre, nobody on another, all looking outwards, the order round the centre kept, never
+ *      two starting at once, everybody there within about 3 s;
+ *   4. the light on the paths follows the lanes' points (Dijkstra over the towers), straight over the ground only where no path leads;
+ *   5. moments: reduced motion and a tap (skip) give the end state at once — gathered, the light arrived, gone (his tower sunk,
+ *      flowers up); full motion starts on the tower; a frame allocates no new poses;
+ *   6. lights fading and growth eased between inputs (GuardianTrack), at once without motion;
+ *   7. the people: a bubble always, a lock only inside her story's region, close up or by the mouse; her story's region; the walkers
+ *      carry their sign (no initials any more);
+ *   8. from the layer: only the towers here, the 3D input carries the guardians (not in the station look) and the people's signs.
+ *   9. picking: while they gather or stand gathered a guardian goes before the region names (`guardiansFirst`).
+ *
+ *   node scripts/app-wm-guardians-check.mjs
+ */
+globalThis.BroadcastChannel = undefined;
+import { build } from 'esbuild';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const workspace = await mkdtemp(join(tmpdir(), 'app-wm-guardians-'));
+const WM = resolve('src/app/cogita/worldmap');
+const entry = `
+export * as G from './map3d/m3Guardians';
+export { GuardianFrame, TRAIL_N } from './map3d/m3GuardianFrame';
+export { walkersOf, BADGE_R, BADGE_UP, WALKER_CARD_GAP } from './map3d/m3Walkers';
+export { map3DInputOf, guardiansFor, storyHere } from './map3d/m3FromRegions';
+export { APEX } from './map3d/gl/models/tower';
+export { personSpheres, personSpheresInto } from './map3d/gl/models/figure';
+import { generatedWorld, fakeLearner } from './wmFixtures';
+import { readWorld } from './wmGraph';
+import { linesOf } from './wmLines';
+import { stateOf } from './wmState';
+import { sceneOf } from './wmScene';
+import { oklch } from './wmColors';
+import { mapPalette } from './wmDaylight';
+import { dueOf, readyNow } from './wmViews';
+import { rgInputOf } from './regions/rgBuild';
+import { islandOf } from './regions/rgIsland';
+import { islandAnchors, islandExtent, regionLayerOf, topIndexOf, viewScene } from './regions/rgView';
+import { layersOf, routesInput } from './regions/rgLayers';
+import { readMapHints } from './regions/rgHints';
+import { regionProgress, towerLook } from './regions/rgLenses';
+/** A small regions world (as the 3D check's): generated towers in a "structure: up" area tree, one story. */
+export function synthetic(NP) {
+  const raw = generatedWorld({ places: NP, stories: 6, seed: 5 });
+  const subs = ['Gazy', 'Woda', 'Kwasy', 'Sole', 'Tlenki', 'Skały'];
+  const areas = [
+    { id: 'dz/nieorg', kinds: ['dziedzina'], label: 'Nieorganiczne', refs: [] },
+    { id: 'dz/org', kinds: ['dziedzina'], label: 'Budowa materii', refs: [] },
+    ...subs.map((name, i) => ({ id: 'dz/s' + i, kinds: ['dziedzina'], label: name, refs: [{ field: 'nad', to: 'dz/nieorg', structure: 'up' }] }))
+  ];
+  const entries = raw.entries.map((e) => {
+    if (!/^p\\d+$/.test(e.id)) return e;
+    const i = Number(e.id.slice(1));
+    const cut = Math.round(NP * 2 / 3); const to = i < cut ? 'dz/s' + Math.min(5, Math.floor(i / (cut / 6))) : 'dz/org';
+    return { ...e, label: 'Wieża ' + i, refs: [...e.refs, { field: 'dziedzina', to, structure: 'up' }] };
+  });
+  const input = { ...raw, entries: [...entries, ...areas] };
+  const world = readWorld(input);
+  const lines = linesOf(world, input.flows);
+  const known = Object.fromEntries([...world.cards.keys()].slice(0, 900).map((k, i) => [k, i % 7 === 0 ? 0.6 : 3]));
+  const state = stateOf(world, lines, fakeLearner({ knowness: known }), { levels: 3, knownShare: 0.8 });
+  const last = Math.max(3, NP - 1);
+  const layerInput = {
+    hints: readMapHints({ labs: [] }),
+    isTower: (id) => world.places.has(id), needs: (id) => world.places.get(id)?.needs ?? [],
+    episodes: [{ id: 'ep1', name: 'Odcinek 1', parts: [{ id: 'a', name: 'A', towers: ['p1', 'p2', 'p5'] }], checkpoints: [], towers: [] }],
+    labs: [], lessons: []
+  };
+  void last;
+  const uni = routesInput(layerInput);
+  const layers = layersOf({ ...uni.input, conquered: (id) => state.places.get(id)?.conquered === true });
+  const island = islandOf(world, lines, rgInputOf(world, () => undefined, layerInput.hints), islandAnchors(layersOf(uni.input)));
+  const map = island.map;
+  const topIndex = topIndexOf(map);
+  const hue = () => [120, 140, 160];
+  const looks = new Map([...map.towers.keys()].map((id) => [id, towerLook(state.places.get(id), dueOf(state, id).length)]));
+  const look = (id) => looks.get(id) ?? 'new';
+  const conquered = (id) => state.places.get(id)?.conquered === true;
+  const extent = islandExtent(island);
+  const base = sceneOf(world, lines, state, island.geometry, { placeColour: hue, lineColour: new Map(), fallback: oklch(0.5, 0.05, 250) });
+  const order = new Map(world.order.map((id, i) => [id, i]));
+  const view = (at, tower) => {
+    const scene = viewScene(base, island, extent, lines, tower);
+    const layer = regionLayerOf({
+      island, lines, at, tower, lens: 'map', activeLine: null, isFlow: false, stageSet: null, layers, item: null, conquered, topIndex, hue, order,
+      progress: (key) => regionProgress(map.nodes.get(key).towers, look, conquered), regionName: (key) => [map.nodes.get(key).name ?? key],
+      sub: (x) => x.pct + '%', anchorName: (id) => id, look, ready: (id) => readyNow(state, id), towerLabel: (id) => id,
+      needsOf: (id) => world.places.get(id)?.needs ?? [], buildsOf: (id) => world.places.get(id)?.builds ?? [], begun: (id) => look(id) !== 'new'
+    });
+    return { scene, layer };
+  };
+  return { world, island, map, view, palette: mapPalette('light', 12) };
+}
+`;
+await build({
+  stdin: { contents: entry, resolveDir: WM, loader: 'ts', sourcefile: 'guardians-entry.ts' }, bundle: true, format: 'esm', platform: 'node',
+  outfile: join(workspace, 'g.js'), logLevel: 'error', jsx: 'automatic',
+  loader: { '.css': 'empty', '.json': 'json', '.png': 'empty', '.svg': 'empty', '.woff2': 'empty' },
+  define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) }
+});
+const X = await import(pathToFileURL(join(workspace, 'g.js')).href);
+const { G, GuardianFrame } = X;
+
+let failed = 0, passed = 0;
+const check = (name, ok, detail = '') => {
+  if (ok) { passed += 1; console.log(`ok   ${name}`); }
+  else { failed += 1; console.error(`FAIL ${name}${detail === '' ? '' : `\n  ${detail}`}`); }
+};
+let seed = 7;
+const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
+
+/* -- 1 The life over his head ------------------------------------------------------------------------------------------------------ */
+{
+  let dotsOk = true;
+  for (let n = 1; n <= G.LIGHTS_SINGLE; n += 1) {
+    const L = G.lightsLayout(n, 0);
+    const xs = L.dots.map((d) => d.x);
+    if (L.kind !== 'dots' || L.dots.length !== n || xs.some((x, i) => i > 0 && !near(x - xs[i - 1], 1)) || !near(xs[0] + xs[n - 1], 0) || L.dots.some((d) => d.a !== 1)) dotsOk = false;
+  }
+  check('life: 1 … 7 missing questions are as many single lights, one unit apart, centred', dotsOk);
+  check('life: none when nothing is missing', G.lightsLayout(0, 0).kind === 'none' && G.lightsLayout(0.01, 0).kind === 'none');
+  const lens = [8, 9, 12, 16, 20, 24, 30, 60].map((n) => G.lightsLayout(n, 0));
+  check('life: from 8 on one line', lens.every((L) => L.kind === 'line' && L.dots.length === 0));
+  check('life: the line gets shorter as lights go out (20 → 8)', lens.slice(0, 6).every((L, i) => i === 0 || L.len > lens[i - 1].len), lens.map((L) => L.len.toFixed(2)).join(' '));
+  check('life: never longer than at LINE_CAP (30 and 60 as 24)', near(lens[6].len, lens[5].len) && near(lens[7].len, lens[5].len));
+  const w20 = G.lightsWidth(20, 5), w7 = G.lightsWidth(7, 5), w8 = G.lightsWidth(8, 5);
+  check('life: 20 questions stay small (≤ 62 px with its ends at the largest unit) and within LIGHTS_MAX_PX', w20 <= 62 && w20 <= G.LIGHTS_MAX_PX && G.lightsWidth(99, 5) <= G.LIGHTS_MAX_PX + 1e-9, `${w20.toFixed(1)} px, max ${G.LIGHTS_MAX_PX.toFixed(1)}, 7 dots ${w7} px, 8 as a line ${w8} px`);
+  check('life: the line at 8 is shorter than the row of 7 (it "gets shorter", never jumps wider)', w8 < w7 + 1e-9, `${w8} vs ${w7}`);
+  check('life: no width without lights', G.lightsWidth(0, 5) === 0);
+  check('life: the light unit is readable (3 … 5 px) at any figure size', [0, 4, 10, 16, 40, 400].every((h) => G.lightUnit(h) >= 3 && G.lightUnit(h) <= 5));
+  const w = G.lightsLayout(5, 2);
+  check('life: the warm lights sit at the right end (5 with 2 warm)', w.dots.map((d) => (d.warm ? 'w' : 'c')).join('') === 'cccww');
+  check('life: the line\'s warm share at its right end (12 with 3 warm)', near(G.lightsLayout(12, 3).warmLen, G.lightsLayout(12, 3).len * 3 / 12));
+  check('life: warm never more than the lights', G.lightsLayout(3, 9).dots.every((d) => d.warm));
+  const f = G.lightsLayout(3.4, 0);
+  check('life: a light going out fades (3.4 → 4 dots, the last at 0.4)', f.dots.length === 4 && near(f.dots[3].a, 0.4, 1e-9) && f.dots.slice(0, 3).every((d) => d.a === 1));
+  check('life: kept layouts are the same objects (no allocation per frame)', G.lightsLayoutKept(5, 1) === G.lightsLayoutKept(5, 1) && G.lightsLayoutKept(20, 0) === G.lightsLayoutKept(20.001, 0));
+  check('life: kept layouts are the layouts', JSON.stringify(G.lightsLayoutKept(6, 2)) === JSON.stringify(G.lightsLayout(6, 2)) && JSON.stringify(G.lightsLayoutKept(14, 3)) === JSON.stringify(G.lightsLayout(14, 3)));
+}
+
+/* -- 1b Lives side by side never cross (the gathered circle) ------------------------------------------------------------------------ */
+{
+  const spot = (x, y, n, u = 5) => ({ x, y, u, w: G.lightsWidth(n, u), fit: -1 });
+  const far = [spot(0, 0, 20), spot(200, 0, 20)];
+  G.fitLives(far, 2);
+  check('fit: far apart, every life keeps its width', far.every((s) => s.fit === s.w));
+  const close = [spot(0, 0, 20), spot(40, 2, 3)];
+  G.fitLives(close, 2);
+  const [a, b] = close;
+  check('fit: two close on one row share the room in proportion to their widths', a.fit / 2 + b.fit / 2 <= 40 - G.FIT_GAP + 1e-9 && near(a.fit / a.w, b.fit / b.w, 1e-9) && a.fit < a.w,
+    `${a.fit.toFixed(1)}/${a.w.toFixed(1)} and ${b.fit.toFixed(1)}/${b.w.toFixed(1)}`);
+  const rows = [spot(0, 0, 20), spot(10, 30, 20)];
+  G.fitLives(rows, 2);
+  check('fit: one above the other (different rows) both keep their width', rows.every((s) => s.fit === s.w));
+  const same = [spot(0, 0, 20), spot(1, 0, 20)];
+  G.fitLives(same, 2);
+  check('fit: never below FIT_MIN of its own (the exact number is in the box)', same.every((s) => near(s.fit, G.FIT_MIN * s.w, 1e-9)));
+  const empty = [spot(0, 0, 20), { x: 5, y: 0, u: 5, w: 0, fit: -1 }];
+  G.fitLives(empty, 2);
+  check('fit: a guardian without lights takes no room', empty[0].fit === empty[0].w && empty[1].fit === 0);
+  /* random crowds: fits never grow, never drop below the floor, and two on a row overlap only where one sits on its floor */
+  let ok = true, worst = '';
+  for (let t = 0; t < 300 && ok; t += 1) {
+    const n = 2 + Math.floor(rnd() * 14), S = Array.from({ length: n }, () => spot(rnd() * 260, rnd() * 40, Math.floor(rnd() * 26), 3 + rnd() * 2));
+    G.fitLives(S, n);
+    for (let i = 0; i < n && ok; i += 1) {
+      const p = S[i];
+      if (p.fit > p.w + 1e-9 || p.fit < G.FIT_MIN * p.w - 1e-9) { ok = false; worst = `fit ${p.fit} of ${p.w}`; }
+      for (let j = i + 1; j < n && ok; j += 1) {
+        const q = S[j];
+        if (p.w <= 0 || q.w <= 0 || Math.abs(p.y - q.y) >= 1.2 * (p.u + q.u)) continue;
+        const cross = (p.fit + q.fit) / 2 > Math.abs(p.x - q.x) - G.FIT_GAP + 1e-6;
+        if (cross && !(near(p.fit, G.FIT_MIN * p.w, 1e-6) || near(q.fit, G.FIT_MIN * q.w, 1e-6))) { ok = false; worst = `pair ${i},${j}: ${p.fit.toFixed(1)}+${q.fit.toFixed(1)} over ${Math.abs(p.x - q.x).toFixed(1)}`; }
+      }
+    }
+  }
+  check('fit: random crowds (300) — within [FIT_MIN·w, w], two on a row cross only at the floor', ok, worst);
+  /* the gathered circle of 12 with 20 questions each, seen from above at a phone's scale: after fitting the row neighbours keep clear */
+  const members = Array.from({ length: 12 }, (_, i) => ({ tower: 'g' + i, x: Math.cos(i * 0.52) * 300, y: Math.sin(i * 0.52) * 300, r: 28, h: 40 }));
+  const slots = G.gatherSlots(0, 0, members, 30, G.GUARD_H_MAX * 0.45);
+  const ring = slots.map((s) => spot(s.x * 0.8, s.y * 0.36 - 30, 20, 4));
+  G.fitLives(ring, ring.length);
+  let crossing = 0;
+  for (let i = 0; i < ring.length; i += 1) for (let j = i + 1; j < ring.length; j += 1) {
+    const p = ring[i], q = ring[j];
+    if (Math.abs(p.y - q.y) < 1.2 * (p.u + q.u) && (p.fit + q.fit) / 2 > Math.abs(p.x - q.x) - G.FIT_GAP + 1e-6 && !near(p.fit, G.FIT_MIN * p.w, 1e-6)) crossing += 1;
+  }
+  check('fit: the gathered circle of 12 (20 questions each): no two lives cross unless at their floor', crossing === 0, `${crossing} crossings`);
+}
+
+/* -- 2 Growth and colours ----------------------------------------------------------------------------------------------------------- */
+{
+  const g = [0, 1, 2, 3, 4, 5, 9, 100, -3, Number.NaN].map((k) => G.growthOf(k));
+  check('growth: 1 at the start, a little more per wrong answer', near(g[0], 1) && g[1] > g[0] && g[2] > g[1] && g[4] > g[3]);
+  check('growth: never more than GROW_CAP steps', near(g[5], g[4]) && near(g[6], g[4]) && near(g[7], g[4]) && g[4] <= 1.3, g.map((x) => x.toFixed(2)).join(' '));
+  check('growth: nothing below 1 (negative, NaN)', near(g[8], 1) && near(g[9], 1));
+  const hueOk = [0, 0.13, 0.5, 0.77, 1].every((h) => { const c = G.guardianColour(h, false); return c.body[2] > c.body[1] && c.body[2] >= c.body[0] - 30; });
+  check('colours: quiet blue … violet bodies (blue ≥ green)', hueOk);
+  const spread = new Set(Array.from({ length: 40 }, (_, i) => G.guardianColour(G.hueOf({ tower: 'p' + i, hue: Number.NaN }), false).body.join(',')));
+  check('colours: a little different from tower to tower', spread.size >= 6, `${spread.size} tones`);
+  check('colours: the host\'s hue wins', G.hueOf({ tower: 'x', hue: 0.25 }) === 0.25 && G.hueOf({ tower: 'x', hue: Number.NaN }) === G.hashOf('x'));
+  check('colours: kept (the same object per tone)', G.guardianColour(0.3, true) === G.guardianColour(0.3, true));
+  check('size: he stands on the crown\'s apex (GUARD_STAND = tower APEX)', G.GUARD_STAND === X.APEX, `${G.GUARD_STAND} vs ${X.APEX}`);
+  const sp = X.personSpheresInto(-1, new Array(24).fill(0)), ref = X.personSpheres(-1).flat();
+  check('size: the guardian\'s four round forms are the people\'s (standing), his head\'s top at GUARD_TOP', sp.every((v, i) => near(v, ref[i])) && near(sp[18] + sp[20], G.GUARD_TOP));
+  const size = [1, 5, 20, 100].map((u) => G.guardHeight(u, 'phone'));
+  check('size: a small person (GUARD_H … GUARD_H_MAX)', size.every((h) => h >= G.GUARD_H && h <= G.GUARD_H_MAX), size.join(' '));
+}
+
+/* -- 3 The gathering ---------------------------------------------------------------------------------------------------------------- */
+{
+  const figW = G.GUARD_H * 0.55;
+  let looseOk = true, outOk = true, orderOk = true, delayOk = true, endOk = true, minOk = true, detail = '';
+  for (const n of [1, 2, 3, 5, 8, 12, 20, 30]) for (let rep = 0; rep < 6; rep += 1) {
+    const cx = (rnd() - 0.5) * 400, cy = (rnd() - 0.5) * 400, minR = 20 + rnd() * 60;
+    const ms = Array.from({ length: n }, (_, i) => { const a = rnd() * Math.PI * 2, d = 120 + rnd() * 500; return { tower: `t${rep}-${i}`, x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, r: 28, h: 30 + rnd() * 90 }; });
+    const S = G.gatherSlots(cx, cy, ms, minR, figW);
+    for (let i = 0; i < n; i += 1) for (let j = i + 1; j < n; j += 1) {
+      const d = Math.hypot(S[i].x - S[j].x, S[i].y - S[j].y);
+      if (d < figW) { looseOk = false; detail = `n ${n}: ${d.toFixed(2)} < ${figW}`; }
+    }
+    for (const s of S) {
+      const r = Math.hypot(s.x - cx, s.y - cy);
+      if (r < minR * 0.93) minOk = false;
+      const ox = Math.sin(s.yaw), oy = Math.cos(s.yaw);
+      if ((ox * (s.x - cx) + oy * (s.y - cy)) / r < 0.999) outOk = false;
+    }
+    if (n >= 3) {
+      const byA = (p) => Math.atan2(p.y - cy, p.x - cx);
+      const m = ms.map((q, i) => ({ i, a: byA(q) })).sort((p, q) => p.a - q.a).map((q) => q.i);
+      const s = S.map((q, i) => ({ i, a: byA(q) })).sort((p, q) => p.a - q.a).map((q) => q.i);
+      const k = s.indexOf(m[0]);
+      if (!m.every((id, j) => s[(k + j) % n] === id)) orderOk = false;
+    }
+    if (n <= 12 && new Set(S.map((s) => s.delay)).size !== n) delayOk = false;
+    if (S.some((s) => s.delay < 0 || s.delay > G.DELAY_MAX)) delayOk = false;
+    if (G.gatherEnd(S) > G.GATHER_MS) endOk = false;
+  }
+  check('gathering: nobody stands on another (≥ one person apart)', looseOk, detail);
+  check('gathering: at least minR from what stands at the centre', minOk);
+  check('gathering: each looks outwards', outOk);
+  check('gathering: the order round the centre is kept (no crossing ways)', orderOk);
+  check('gathering: never two starting at once, all within DELAY_MAX', delayOk);
+  check('gathering: everybody stands within about 3 s', endOk);
+  const one = G.gatherSlots(0, 0, [{ tower: 'solo', x: 0, y: 300, r: 28, h: 40 }], 50, figW)[0];
+  check('gathering: one alone stands in front (towards the south)', near(one.x, 0, 1e-6) && one.y < 0 && near(Math.hypot(one.x, one.y), 50, 4));
+  const ring = G.gatherSlots(0, 0, Array.from({ length: 12 }, (_, i) => ({ tower: 'r' + i, x: Math.cos(i) * 300, y: Math.sin(i) * 300, r: 28, h: 40 })), 30, figW);
+  const rr = ring.map((s) => Math.hypot(s.x, s.y)), mean = rr.reduce((a, b) => a + b, 0) / rr.length;
+  check('gathering: a loose circle (radii within ±7 %)', rr.every((r) => Math.abs(r / mean - 1) <= 0.07), rr.map((r) => r.toFixed(1)).join(' '));
+}
+
+/* -- 4 The light on the paths ------------------------------------------------------------------------------------------------------- */
+const segDist = (pts, x, y) => {
+  let best = Infinity;
+  for (let i = 2; i + 1 < pts.length; i += 2) {
+    const ax = pts[i - 2], ay = pts[i - 1], bx = pts[i], by = pts[i + 1], l2 = (bx - ax) ** 2 + (by - ay) ** 2;
+    const u = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l2));
+    best = Math.min(best, Math.hypot(x - ax - u * (bx - ax), y - ay - u * (by - ay)));
+  }
+  return best;
+};
+{
+  const P = { A: [0, 0], B: [200, 0], C: [200, 200], D: [900, 900], E: [0, 200] };
+  const lanes = [
+    { fromId: 'A', toId: 'B', points: [30, 0, 100, 20, 170, 0] },
+    { fromId: 'C', toId: 'B', points: [200, 170, 230, 100, 200, 30] },
+    { fromId: 'A', toId: 'E', points: [0, 30, 0, 170] },
+    { fromId: 'E', toId: 'C', points: [30, 200, 100, 260, 170, 200] }
+  ];
+  const pos = (id) => P[id] ?? null;
+  const R = G.runPaths(lanes, pos, 'A', ['C', 'D', 'A']);
+  const toC = R.find((r) => r.to === 'C'), toD = R.find((r) => r.to === 'D');
+  check('light: one way per tower (not to itself)', R.length === 2 && toC !== undefined && toD !== undefined);
+  check('light: along the paths where they lead (the shortest of two)', toC.onPaths && toC.points.length > 4 && [100, 20].every((v, i) => toC.points.includes(v)) && !toC.points.includes(260), toC.points.join(','));
+  const lanePts = lanes.flatMap((l) => [l.points]);
+  let onLane = true;
+  const xy = [0, 0];
+  for (let t = 0; t < G.RUN_MS; t += 37) { const a = G.runAt(toC, t, xy); if (a === null) continue; if (segDist(toC.points, xy[0], xy[1]) > 1e-6) onLane = false; }
+  check('light: every point of its run lies on its way', onLane);
+  /* The way itself: the lanes' points and the towers' middles between them, in order. */
+  const flat = [0, 0, 30, 0, 100, 20, 170, 0, 200, 0, 200, 30, 230, 100, 200, 170, 200, 200];
+  check('light: its way is the lanes\' points through the towers\' middles (a lane walked backwards too)', JSON.stringify(toC.points) === JSON.stringify(flat), toC.points.join(','));
+  void lanePts;
+  check('light: straight over the ground where no path leads', !toD.onPaths && toD.points.length === 4);
+  const a0 = G.runAt(toC, 0, xy), x0 = [...xy], a1 = G.runAt(toC, G.RUN_MS - 1, xy), x1 = [...xy];
+  check('light: starts at the tower, arrives at the other (about 1.5 s), fading in and out', a0 === 0 && near(x0[0], 0) && Math.hypot(x1[0] - 200, x1[1] - 200) < 1 && a1 < 0.01 && G.runAt(toC, G.RUN_MS, xy) === null && G.runAt(toC, -5, xy) === null && G.RUN_MS === 1500);
+  const mid = G.runAt(toC, G.RUN_MS / 2, xy);
+  check('light: soft (never more than 1, full in the middle)', mid === 1);
+  check('light: the graph is kept per lanes', G.runPaths(lanes, pos, 'B', ['E'])[0].onPaths);
+}
+
+/* -- 5 Moments: full, reduced, a tap ------------------------------------------------------------------------------------------------ */
+{
+  const towers = { a: { x: 0, y: 0, r: 28, h: 60 }, b: { x: 300, y: 0, r: 28, h: 80 }, c: { x: 0, y: 300, r: 28, h: 40 } };
+  const lanes = [{ fromId: 'a', toId: 'b', points: [30, 0, 270, 0] }];
+  const T0 = 10000;
+  const mark = (tower, lights, state = 'stand') => ({ tower, lights, warm: 0, grown: 0, faded: false, hue: Number.NaN, state });
+  const layer = { guardians: [mark('a', 3, 'gathering'), mark('b', 9, 'gathering'), mark('c', 2)], gather: { x: 150, y: 150, members: ['a', 'b'], since: T0 }, lightRun: { from: 'a', to: ['b'], since: T0 }, gaveWay: [{ tower: 'c', since: T0 }] };
+  const g = G.guardiansOf(layer, (id) => towers[id] ?? null, lanes, () => 40);
+  const top = (id) => (towers[id] === undefined ? null : { id, x: towers[id].x, y: towers[id].y, top: towers[id].h });
+  const ground = () => 0;
+  const F = new GuardianFrame();
+  F.input(g, T0, 'reduced');
+  F.frame(g, T0, 'reduced', top, ground);
+  const at = (id) => { for (let i = 0; i < F.n; i += 1) if (F.towers[i] === id) return F.poses[i]; return null; };
+  const sa = g.gather.slots.find((s) => s.tower === 'a');
+  check('reduced motion: gathered at once (at his place, on the ground, looking outwards)', at('a') !== null && near(at('a').x, sa.x) && near(at('a').y, sa.y) && at('a').foot === 0 && near(at('a').yaw, sa.yaw) && !at('a').onTop);
+  check('reduced motion: who gave way is gone at once, his tower sunk, the flowers up', at('c') === null && near(F.sink.get('c'), G.SINK_K) && F.nFlowers === G.FLOWERS_N && F.flowers.slice(0, F.nFlowers).every((f) => f.k === 1));
+  check('reduced motion: no light running (it has arrived)', F.nRuns === 0);
+  check('reduced motion: no frames needed', F.until(g, 'reduced') === 0);
+  const F2 = new GuardianFrame();
+  F2.input(g, T0, 'full');
+  F2.frame(g, T0 + 1, 'full', top, ground);
+  const pa = (() => { for (let i = 0; i < F2.n; i += 1) if (F2.towers[i] === 'a') return F2.poses[i]; return null; })();
+  check('full motion: he starts on his tower', pa !== null && pa.onTop && pa.foot === 60 && near(pa.x, 0));
+  check('full motion: the light starts at its tower (with a short trail)', F2.nRuns >= 1 && Math.hypot(F2.runs[0].x, F2.runs[0].y) < 5);
+  check('full motion: frames until the last moment ends', F2.until(g, 'full') >= T0 + G.gatherEnd(g.gather.slots) && F2.until(g, 'full') >= T0 + G.FLOWER_MS);
+  const poses = F2.poses.slice();
+  F2.frame(g, T0 + 900, 'full', top, ground);
+  check('a frame reuses its poses (no allocation once grown)', F2.poses.length === poses.length && F2.poses.every((p, i) => p === poses[i]));
+  const mid = (() => { for (let i = 0; i < F2.n; i += 1) if (F2.towers[i] === 'c') return F2.poses[i]; return null; })();
+  check('full motion: who gives way bows first, then goes', mid !== null && mid.bow >= 0 && mid.here > 0 && mid.here <= 1);
+  F2.skip(T0 + 1000);
+  F2.frame(g, T0 + 1001, 'full', top, ground);
+  const sk = (() => { for (let i = 0; i < F2.n; i += 1) if (F2.towers[i] === 'a') return F2.poses[i]; return null; })();
+  check('a tap: everything stands at its end (gathered, the light arrived, gone)', sk !== null && near(sk.x, sa.x) && near(sk.y, sa.y) && F2.nRuns === 0 && near(F2.sink.get('c'), G.SINK_K) && F2.flowers.slice(0, F2.nFlowers).every((f) => f.k === 1));
+  /* A right answer: the host counts the lights out and starts the light in ONE layer — the covered guardian's light goes out on arrival. */
+  {
+    const T1 = 50000, base = { gather: { x: 150, y: 150, members: ['a', 'b'], since: T0 } };
+    const g0 = G.guardiansOf({ ...base, guardians: [mark('a', 3, 'gathered'), mark('b', 9, 'gathered')] }, (id) => towers[id] ?? null, lanes, () => 40);
+    const g1 = G.guardiansOf({ ...base, guardians: [mark('a', 2, 'gathered'), mark('b', 8, 'gathered')], lightRun: { from: 'a', to: ['b'], since: T1 } }, (id) => towers[id] ?? null, lanes, () => 40);
+    const F4 = new GuardianFrame();
+    F4.input(g0, T1 - 10, 'full');
+    F4.input(g1, T1, 'full');
+    const lb = (now) => { F4.frame(g1, now, 'full', top, ground); for (let i = 0; i < F4.n; i += 1) if (F4.towers[i] === 'b') return F4.lights[i]; return -1; };
+    const la = (now) => { F4.frame(g1, now, 'full', top, ground); for (let i = 0; i < F4.n; i += 1) if (F4.towers[i] === 'a') return F4.lights[i]; return -1; };
+    check('a right answer: the asking guardian\'s light goes out at once, the covered one\'s when the light on the paths arrives',
+      la(T1 + G.LIGHT_FADE_MS) === 2 && lb(T1 + G.RUN_MS - 20) === 9 && lb(T1 + G.RUN_MS + G.LIGHT_FADE_MS) === 8, `a ${la(T1 + G.LIGHT_FADE_MS)}, b ${lb(T1 + G.RUN_MS - 20)} → ${lb(T1 + G.RUN_MS + G.LIGHT_FADE_MS)}`);
+  }
+  /* Walking: never through the centre, out from the top's edge. */
+  const sb = g.gather.slots.find((s) => s.tower === 'b');
+  let edgeOk = true;
+  for (let t = 0; t < G.GATHER_MS; t += 40) {
+    const p = G.poseOf(G.newPose(), { id: 'b', x: 300, y: 0, top: 80 }, sb, t, null, 0, false, ground);
+    if (p.foot > 80 + 1e-6 || p.foot < -1e-6) edgeOk = false;
+  }
+  check('stepping down: his feet go from the top to the ground, never above or below', edgeOk);
+  const end = G.poseOf(G.newPose(), { id: 'b', x: 300, y: 0, top: 80 }, sb, Infinity, null, 0, false, ground);
+  check('poseOf at Infinity is the gathering\'s end', near(end.x, sb.x) && near(end.y, sb.y) && end.step === -1);
+  check('a faded tower\'s guardian is half transparent; grown a little bigger', G.poseOf(G.newPose(), { id: 'a', x: 0, y: 0, top: 10 }, null, 0, null, 2, true, ground).alpha === G.FADED_ALPHA && near(G.poseOf(G.newPose(), { id: 'a', x: 0, y: 0, top: 10 }, null, 0, null, 2, false, ground).scale, G.growthOf(2)));
+  check('momentT: reduced / off / tapped → Infinity, full → the time since', G.momentT(0, 100, 'reduced', -Infinity) === Infinity && G.momentT(0, 100, 'off', -Infinity) === Infinity && G.momentT(0, 100, 'full', 50) === Infinity && G.momentT(0, 100, 'full', -Infinity) === 100);
+  /* Random inputs never break a frame. */
+  let robust = true;
+  const F3 = new GuardianFrame();
+  for (let k = 0; k < 300; k += 1) {
+    const ids = ['a', 'b', 'c', 'zz'];
+    const L = { guardians: ids.filter(() => rnd() < 0.7).map((id) => ({ ...mark(id, Math.floor(rnd() * 25)), warm: Math.floor(rnd() * 4), grown: Math.floor(rnd() * 9) - 1, faded: rnd() < 0.2 })),
+      gather: rnd() < 0.5 ? { x: rnd() * 300, y: rnd() * 300, members: ids.filter(() => rnd() < 0.6), since: T0 + k * 100 } : null,
+      lightRun: rnd() < 0.4 ? { from: ids[Math.floor(rnd() * 4)], to: ids.filter(() => rnd() < 0.5), since: T0 + k * 100 } : null,
+      gaveWay: ids.filter(() => rnd() < 0.2).map((id) => ({ tower: id, since: T0 + k * 100 })) };
+    const gg = G.guardiansOf(L, (id) => towers[id] ?? null, lanes, () => 40);
+    const motion = ['full', 'reduced', 'off'][k % 3];
+    try {
+      F3.input(gg, T0 + k * 100, motion);
+      for (const dt of [0, 300, 1200, 4000]) {
+        F3.frame(gg, T0 + k * 100 + dt, motion, top, ground);
+        for (let i = 0; i < F3.n; i += 1) { const p = F3.poses[i]; if (![p.x, p.y, p.foot, p.yaw, p.alpha, p.scale].every(Number.isFinite) || F3.lights[i] < 0) robust = false; }
+      }
+    } catch (e) { robust = false; console.error(e); }
+  }
+  check('random inputs: every frame finite, never negative lights, never a throw', robust);
+}
+
+/* -- 6 Lights fading and growth between inputs --------------------------------------------------------------------------------------- */
+{
+  const T = new G.GuardianTrack();
+  const m = (lights, grown) => [{ tower: 'a', lights, warm: 0, grown, faded: false, hue: 0, state: 'stand' }];
+  T.update(m(5, 0), 1000, 'full');
+  check('track: a new guardian has his lights at once', T.lightsAt('a', 1000) === 5);
+  T.update(m(4, 1), 2000, 'full');
+  check('track: a light going out fades (5 → 4 in LIGHT_FADE_MS)', T.lightsAt('a', 2000) === 5 && T.lightsAt('a', 2000 + G.LIGHT_FADE_MS / 2) < 5 && T.lightsAt('a', 2000 + G.LIGHT_FADE_MS / 2) > 4 && T.lightsAt('a', 2000 + G.LIGHT_FADE_MS) === 4);
+  check('track: growth eased, frames until both end', T.grownAt('a', 2000 + G.GROW_MS) === 1 && T.until() === 2000 + Math.max(G.LIGHT_FADE_MS, G.GROW_MS));
+  T.update(m(2, 99), 3000, 'reduced');
+  check('track: without motion at once; growth capped', T.lightsAt('a', 3000) === 2 && T.grownAt('a', 3000) === G.GROW_CAP);
+  T.update(m(6, 0), 4000, 'full');
+  T.skip();
+  check('track: a tap ends the change', T.lightsAt('a', 4000) === 6 && T.until() === 0);
+  T.update([], 5000, 'full');
+  check('track: a guardian no longer there is forgotten', T.lightsAt('a', 5000) === 0);
+  /* the light on the paths: the guardians it runs to lose their lights when it arrives, not when the host counts them out */
+  const A = new G.GuardianTrack(), two = (a, b) => [{ tower: 'a', lights: a, warm: 0, grown: 0, faded: false, hue: 0, state: 'gathered' }, { tower: 'b', lights: b, warm: 0, grown: 0, faded: false, hue: 0, state: 'gathered' }];
+  A.update(two(3, 4), 1000, 'full');
+  A.update(two(2, 3), 2000, 'full', new Map([['b', 2000 + G.RUN_MS]]));
+  check('track: the asking guardian\'s light goes out at once, the covered one\'s when the light arrives',
+    A.lightsAt('a', 2000 + G.LIGHT_FADE_MS) === 2 && A.lightsAt('b', 2000 + G.RUN_MS - 1) === 4 && A.lightsAt('b', 2000 + G.RUN_MS + G.LIGHT_FADE_MS) === 3 && A.until() === 2000 + G.RUN_MS + G.LIGHT_FADE_MS);
+  A.update(two(2, 4), 3000, 'full', new Map([['b', 9000]]));
+  check('track: a light that comes (a wrong answer) never waits for the light on the paths', A.lightsAt('b', 3000 + G.LIGHT_FADE_MS) === 4);
+  A.update(two(2, 1), 4000, 'reduced', new Map([['b', 9000]]));
+  check('track: without motion the arrival is not waited for', A.lightsAt('b', 4000) === 1);
+}
+
+/* -- 7 The people: bubble and lock ------------------------------------------------------------------------------------------------- */
+{
+  check('people: the bubble always shows', G.talkShown('bubble', false, 4, false));
+  check('people: the lock inside her story\'s region', G.talkShown('lock', true, 4, false));
+  check('people: the lock close up or by the mouse', G.talkShown('lock', false, G.LOCK_NEAR_PX, false) && G.talkShown('lock', false, 4, true));
+  check('people: the lock is not shown far away outside her region', !G.talkShown('lock', false, G.LOCK_NEAR_PX - 1, false) && !G.talkShown(undefined, true, 99, true));
+  const parent = { leafA: 'mid', leafB: 'mid', mid: 'top', leafC: 'top2', top: null, top2: null };
+  const leaf = { t1: 'leafA', t2: 'leafB', t3: 'leafA', t4: 'leafC' };
+  check('people: her story\'s region is the smallest holding all her towers', G.storyRegion(['t1', 't3'], (t) => leaf[t], (k) => parent[k]) === 'leafA' && G.storyRegion(['t1', 't2'], (t) => leaf[t], (k) => parent[k]) === 'mid');
+  check('people: none when her towers lie in different top regions', G.storyRegion(['t1', 't4'], (t) => leaf[t], (k) => parent[k]) === null && G.storyRegion([], (t) => leaf[t], (k) => parent[k]) === null);
+  const routes = [
+    { id: 's1', kind: 'story', colour: [1, 2, 3], points: [0, 0, 100, 0, 200, 0], talk: 'lock' },
+    { id: 's2', kind: 'story', colour: [1, 2, 3], points: [0, 0, 100, 0], talk: 'bubble' },
+    { id: 's3', kind: 'story', colour: [1, 2, 3], points: [0, 0, 100, 0] }
+  ];
+  const W = X.walkersOf(routes, () => true, null, 'desktop', (id) => id === 's1' || id === 's2');
+  const by = (id) => W.find((w) => w.id === id);
+  check('people: the walkers carry their sign, no initials', by('s1').talk === 'lock' && by('s2').talk === 'bubble' && by('s3').talk === undefined && W.every((w) => !('mark' in w)));
+  check('people: "here" only for a lock (a bubble always shows)', by('s1').here === true && by('s2').here === undefined && by('s3').here === undefined);
+  check('people: the sign\'s size keeps the card gap', X.BADGE_R === G.TALK_H / 2 && X.BADGE_UP === G.TALK_UP && X.WALKER_CARD_GAP === 38 + G.TALK_H);
+}
+
+/* -- 8 From the layer: the 3D input ---------------------------------------------------------------------------------------------------- */
+{
+  const s = X.synthetic(86);
+  const leafKey = [...s.map.nodes.values()].find((n) => n.children.length === 0 && n.parent !== null)?.key ?? null;
+  const v = s.view(leafKey, null);
+  const here = s.map.nodes.get(leafKey).towers.filter((id) => v.scene.byId.has(id));
+  const marks = here.map((id, i) => ({ tower: id, lights: 1 + (i % 9), warm: i % 3, grown: 0, faded: i % 5 === 0, hue: Number.NaN, state: 'stand' }));
+  const T0 = 5000;
+  /* The light from a tower with paths to two others of the region (a tower without a path would only show the fallback). */
+  const hs = new Set(here), lane0 = v.scene.lanes.find((l) => hs.has(l.fromId) && hs.has(l.toId)), runFrom = lane0?.fromId ?? here[0];
+  const runTo = [lane0?.toId ?? here[1], ...here.filter((id) => id !== runFrom && id !== lane0?.toId).slice(0, 2)];
+  const layer = { ...v.layer, guardians: [...marks, { tower: 'nowhere', lights: 3, warm: 0, grown: 0, faded: false, hue: 0, state: 'stand' }],
+    gather: { x: v.scene.byId.get(here[0]).x, y: v.scene.byId.get(here[0]).y, members: here.slice(0, 6), since: T0 },
+    lightRun: { from: runFrom, to: runTo, since: T0 }, gaveWay: [{ tower: here[1], since: T0 }],
+    wanderers: (v.layer.wanderers ?? v.layer.routes).map((r, i) => ({ ...r, talk: i % 2 === 0 ? 'bubble' : 'lock' })) };
+  const inp = X.map3DInputOf({ island: s.island, layer, scene: v.scene, palette: s.palette, heightScale: 1, pillarWidth: 1, focus: leafKey, chosen: null, goal: null });
+  const gd = inp.guardians;
+  check('layer → 3D: the guardians of the towers here (one per mark, none for a tower not here)', gd !== undefined && gd.marks.length === marks.length && !gd.marks.some((m) => m.tower === 'nowhere'), `${gd?.marks.length} of ${marks.length}`);
+  const tw = new Map(inp.towers.map((t) => [t.id, t]));
+  const c0 = tw.get(here[0]);
+  check('layer → 3D: a gathering round a tower keeps clear of it', gd.gather !== null && gd.gather.slots.length === Math.min(6, here.length) && gd.gather.slots.every((q) => Math.hypot(q.x - c0.x, q.y - c0.y) >= c0.r * 1.5 * 0.93));
+  let onLanes = true;
+  const xy = [0, 0];
+  for (const p of gd.run.paths) for (let t = 0; t < 1500; t += 50) {
+    if (G.runAt(p, t, xy) === null) continue;
+    const dl = Math.min(...v.scene.lanes.map((l) => segDist(l.points, xy[0], xy[1])));
+    const dt = Math.min(...inp.towers.map((q) => Math.hypot(q.x - xy[0], q.y - xy[1]) - q.r));
+    if (p.onPaths && dl > 1 && dt > 40) onLanes = false;
+  }
+  check('layer → 3D: the light runs on the region\'s lanes (or across a tower to the next)', gd.run !== null && gd.run.paths.length === runTo.length && gd.run.paths.some((p) => p.onPaths) && onLanes, `${gd.run?.paths.map((p) => `${p.to}:${p.onPaths}`).join(' ')}`);
+  check('layer → 3D: who gave way has his flowers', (gd.flowers.get(here[1]) ?? []).length === G.FLOWERS_N);
+  check('layer → 3D: the key changes with a light', G.guardiansOf({ ...layer, guardians: marks.map((m, i) => (i === 0 ? { ...m, lights: m.lights - 1 } : m)) }, (id) => { const t = tw.get(id); return t === undefined ? null : { x: t.x, y: t.y, r: t.r, h: t.height }; }, v.scene.lanes, () => 34).key !== gd.key);
+  console.log(`     (${here.length} towers here, ${gd.run.paths.length} light ways, on paths: ${gd.run.paths.filter((p) => p.onPaths).length}, ${(inp.walkers ?? []).length} people)`);
+  check('layer → 3D: the people carry their sign', (inp.walkers ?? []).length > 0 && (inp.walkers ?? []).every((w) => w.talk === 'bubble' || w.talk === 'lock'), `${(inp.walkers ?? []).map((w) => w.talk).join(' ')}`);
+  const none = X.map3DInputOf({ island: s.island, layer: v.layer, scene: v.scene, palette: s.palette, heightScale: 1, pillarWidth: 1, focus: leafKey, chosen: null, goal: null });
+  check('layer → 3D: no guardians in the layer, none drawn', none.guardians === undefined);
+  const station = X.map3DInputOf({ island: { ...s.island, look: 'station' }, layer, scene: v.scene, palette: s.palette, heightScale: 1, pillarWidth: 1, focus: leafKey, chosen: null, goal: null });
+  check('layer → 3D: none in the station look', station.guardians === undefined);
+  /* The region of her story: a lock is "here" when the focus lies inside it. */
+  const rt = { id: 'st', kind: 'story', colour: [1, 1, 1], points: [], region: leafKey, talk: 'lock' };
+  const h1 = X.storyHere({ ...v.layer, wanderers: [rt] }, v.scene, undefined, leafKey)('st'), h2 = X.storyHere({ ...v.layer, wanderers: [rt] }, v.scene, undefined, null)('st');
+  check('people: inside her region (the host\'s region) the lock is "here"; at the island not', h1 === true && h2 === false);
+  /* 30 towers and more: the life stays small for every one (no crowd of lights). */
+  const many = G.guardiansOf({ guardians: Array.from({ length: 30 }, (_, i) => ({ tower: 'q' + i, lights: 20, warm: 2, grown: 4, faded: false, hue: Number.NaN, state: 'stand' })) },
+    (id) => ({ x: Number(id.slice(1)) * 194, y: 0, r: 28, h: 60 }), [], () => 34);
+  const width = G.lightsWidth(20, G.lightUnit(G.GUARD_H_MAX * G.growthOf(4)));
+  check('30 towers with 20 questions each: every life narrower than the towers are apart on a phone (≤ 62 px)', many.marks.length === 30 && width <= 62, `${width.toFixed(1)} px`);
+  /* 2026-12-24 (browser check) — gathered round a region's middle, where its name stands: a tap on a guardian goes before the name. */
+  const mk = (state) => ({ tower: 'q', lights: 2, warm: 0, grown: 0, faded: false, hue: Number.NaN, state });
+  check('picking: gathering / gathered guardians go before the region names, standing ones and none do not',
+    G.guardiansFirst([mk('stand'), mk('gathered')]) && G.guardiansFirst([mk('gathering')]) && !G.guardiansFirst([mk('stand'), mk('gaveWay')]) && !G.guardiansFirst(undefined) && !G.guardiansFirst([]));
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);

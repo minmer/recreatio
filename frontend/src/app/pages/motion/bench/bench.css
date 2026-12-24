@@ -2,7 +2,8 @@
    Two rows: the object (everything) and the message line. Circles float in the corners: tasks top left (56 px), Undo/Run bottom left
    (48 px), the tool circle bottom right (64 px); the one box rises over the lower edge, above the message line, at most --bn-box-max.
    The state is `data-bn-mode` (hand / box / tool / pick / tasks). Heights the frame measures come from the code as custom properties:
-   --bn-box-max, --bn-box-h (the box now), --bn-lift (how far the object moves up so the box does not cover the chosen thing),
+   --bn-box-max, --bn-box-h (the box now), --bn-lift (how far the object moves up so the box over the lower edge does not cover the chosen thing; negative: the
+   one glide down when the box ABOVE a thing near the top would not fit, aboveBox.ts),
    --bn-kb (the keyboard), --bn-dock (the calculator's dock), --bn-share (the split), --bn-c (a group's colour). */
 
 .bn {
@@ -65,7 +66,7 @@
 /* small to see, a whole target to touch */
 .bn-chip-s, .bn-measures { position: relative; }
 .bn-chip-s::after, .bn-measures::after { content: ""; position: absolute; inset: calc(-1 * var(--wk-space-2)); }
-.bn-chip-s:hover { color: var(--wk-ink); background: var(--wk-sunk); }
+.bn:not([data-bn-touch]) .bn-chip-s:hover { color: var(--wk-ink); background: var(--wk-sunk); }
 .bn-zoom-dots { display: inline-flex; gap: var(--wk-space-1); }
 .bn-zoom-dot { width: var(--wk-space-2); height: var(--wk-space-2); border-radius: var(--wk-radius-pill); border: 1px solid var(--wk-line-strong); }
 .bn-zoom-dot.is-on { background: var(--wk-ink-2); border-color: var(--wk-ink-2); }
@@ -108,8 +109,8 @@
 .bn-toolc.is-held { background: var(--wk-accent); border-color: var(--wk-accent); color: var(--wk-on-accent); }
 .bn-toolc.is-held .bn-swatch { min-width: var(--wk-space-6); height: var(--wk-space-6); font-size: var(--wk-text-sm); box-shadow: 0 0 0 2px var(--wk-on-accent); }
 .bn-toolc.is-open { background: var(--wk-sunk); }
-.bn-ring:hover, .bn-circle:hover, .bn-toolc:not(.is-held):hover { background: var(--wk-sunk); }
-.bn-toolc.is-held:hover { background: var(--wk-accent-hover); }
+.bn:not([data-bn-touch]) .bn-ring:hover, .bn:not([data-bn-touch]) .bn-circle:hover, .bn:not([data-bn-touch]) .bn-toolc:not(.is-held):hover { background: var(--wk-sunk); }
+.bn:not([data-bn-touch]) .bn-toolc.is-held:hover { background: var(--wk-accent-hover); }
 .bn-ring:focus-visible, .bn-circle:focus-visible, .bn-toolc:focus-visible, .bn-chip-s:focus-visible, .bn-measures:focus-visible,
 .bn-tile:focus-visible, .bn-line-act:focus-visible, .bn-line-back:focus-visible, .bn-task-row:focus-visible, .bn-tab:focus-visible, .bn-act:focus-visible,
 .bn-tree-node:focus-visible, .bn-chip:focus-visible, .bn-icon:focus-visible, .bn-color:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--wk-ring); }
@@ -143,6 +144,12 @@
   border-bottom: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-lg); animation: none; padding-bottom: 0;
 }
 .bn-box.wk-above[hidden] { display: none; }
+/* every button of the box at least 44 × 44 px with 8 px between them, on every device (MAP-USE-ORDER §4 "Finger and mouse") */
+.bn-box.wk-above button { min-width: var(--bn-target); min-height: var(--bn-target); }
+.bn-box.wk-above input { min-height: var(--bn-target); }
+/* the head is the grip: a finger dragging it moves the text below (aboveBox.ts), never the body */
+.bn-box.wk-above .bn-box-head, .bn-box.wk-above .bn-ask-head { touch-action: none; }
+.bn-box.wk-above .bn-tiles, .bn-box.wk-above .bn-ask-row, .bn-box.wk-above .bn-box-head, .bn-box.wk-above .bn-ask-head { gap: var(--wk-space-2); }
 .bn-above-body {
   max-height: min(var(--bn-box-max, 45vh), max(calc(2 * var(--bn-tile) + var(--bn-target)), var(--bn-above-room, 100vh)));
   overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding-bottom: var(--wk-space-2); border-radius: inherit;
@@ -169,7 +176,7 @@
   background: var(--wk-surface); color: var(--wk-ink); font: inherit; font-size: var(--wk-text-sm); text-align: center; cursor: pointer;
 }
 .bn-tile .ui-icon { width: 1.5em; height: 1.5em; }
-.bn-tile:hover:not(:disabled) { background: var(--wk-sunk); }
+.bn:not([data-bn-touch]) .bn-tile:hover:not(:disabled) { background: var(--wk-sunk); }
 .bn-tile.is-on { border: 2px solid var(--wk-accent); background: var(--wk-accent-soft); font-weight: 700; }
 .bn-tile.is-off { color: var(--wk-muted); border-style: dashed; }
 .bn-tile.is-danger { color: var(--wk-danger); }
@@ -200,11 +207,11 @@
   padding: 0 var(--wk-space-3); border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-pill); background: var(--wk-surface);
   color: var(--wk-ink); font: inherit; font-size: var(--wk-text-sm); cursor: pointer; text-align: start;
 }
-.bn-chip:hover:not(:disabled) { background: var(--wk-sunk); }
+.bn:not([data-bn-touch]) .bn-chip:hover:not(:disabled) { background: var(--wk-sunk); }
 .bn-chip.is-held { border-color: var(--wk-accent); border-width: 2px; background: var(--wk-accent-soft); font-weight: 700; }
 .bn-chip.is-go { background: var(--wk-accent); border-color: var(--wk-accent); color: var(--wk-on-accent); font-weight: 600; }
 /* §10.8 — the main button keeps its contrast under the pointer */
-.bn-chip.is-go:hover:not(:disabled) { background: var(--wk-accent-hover); color: var(--wk-on-accent); }
+.bn:not([data-bn-touch]) .bn-chip.is-go:hover:not(:disabled) { background: var(--wk-accent-hover); color: var(--wk-on-accent); }
 .bn-chip.is-danger { color: var(--wk-danger); }
 .bn-chip:disabled { opacity: 0.5; cursor: default; }
 .bn-chip-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -213,7 +220,7 @@
   flex: none; display: inline-grid; place-items: center; width: var(--bn-target); height: var(--bn-target); padding: 0; border: 0;
   border-radius: var(--wk-radius); background: none; color: var(--wk-ink-2); cursor: pointer; font: inherit;
 }
-.bn-icon:hover:not(:disabled) { background: var(--wk-sunk); color: var(--wk-ink); }
+.bn:not([data-bn-touch]) .bn-icon:hover:not(:disabled) { background: var(--wk-sunk); color: var(--wk-ink); }
 .bn-icon:disabled { opacity: 0.35; cursor: default; }
 .bn-search, .bn-text, .bn-number, .bn-letter {
   flex: 1 1 10rem; min-width: 0; min-height: var(--bn-target); padding: 0 var(--wk-space-3); border: 1px solid var(--wk-line-strong);
@@ -269,8 +276,8 @@
   color: var(--wk-ink); font: inherit; font-size: var(--wk-text-sm); font-weight: 700; cursor: pointer; white-space: nowrap;
 }
 .bn-line-act:not(.is-way) { background: var(--wk-accent); border-color: var(--wk-accent); color: var(--wk-on-accent); }
-.bn-line-act:not(.is-way):hover { background: var(--wk-accent-hover); color: var(--wk-on-accent); }
-.bn-line-act.is-way:hover, .bn-line-back:hover { background: var(--wk-sunk); }
+.bn:not([data-bn-touch]) .bn-line-act:not(.is-way):hover { background: var(--wk-accent-hover); color: var(--wk-on-accent); }
+.bn:not([data-bn-touch]) .bn-line-act.is-way:hover, .bn:not([data-bn-touch]) .bn-line-back:hover { background: var(--wk-sunk); }
 .bn-line-back { flex: 1 1 auto; }
 .bn .calc-open { min-height: var(--bn-target); min-width: var(--bn-target); justify-content: center; border-radius: var(--wk-radius-pill); }
 .bn .calc-open-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -292,7 +299,7 @@
   color: var(--wk-ink-2); font: inherit; font-size: var(--wk-text-sm); font-weight: 700; cursor: pointer;
 }
 .bn-tab.is-on { background: var(--wk-ink); color: var(--wk-surface); }
-.bn-tab:not(.is-on):hover { background: var(--wk-sunk); }
+.bn:not([data-bn-touch]) .bn-tab:not(.is-on):hover { background: var(--wk-sunk); }
 .bn-tasks-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--wk-space-3) var(--wk-space-4); display: grid; align-content: start; gap: var(--wk-space-2); }
 .bn-brief { margin: 0; padding: var(--wk-space-3); border-radius: var(--wk-radius); background: var(--wk-sunk); font-size: var(--wk-text-sm); color: var(--wk-ink-2); }
 .bn-task-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--wk-space-2); }
@@ -304,7 +311,7 @@
   display: flex; align-items: center; gap: var(--wk-space-2); width: 100%; min-height: calc(var(--bn-target) + var(--wk-space-1)); padding: 0 var(--wk-space-3);
   border: 0; border-radius: var(--wk-radius); background: none; color: var(--wk-ink); font: inherit; font-size: var(--wk-text-sm); cursor: pointer; text-align: start;
 }
-.bn-task-row:hover { background: var(--wk-sunk); }
+.bn:not([data-bn-touch]) .bn-task-row:hover { background: var(--wk-sunk); }
 .bn-task-row.is-own { border: 1px solid var(--wk-accent); background: var(--wk-accent-soft); }
 .bn-task.is-locked .bn-task-row { color: var(--wk-muted); }
 .bn-task-n { flex: none; min-width: var(--wk-space-5); font-weight: 700; color: var(--wk-muted); font-variant-numeric: tabular-nums; }
@@ -335,9 +342,9 @@
   border: 1px solid var(--wk-line-strong); border-radius: var(--wk-radius-pill); background: var(--wk-surface); color: var(--wk-ink);
   font: inherit; font-size: var(--wk-text-sm); font-weight: 700; cursor: pointer;
 }
-.bn-act:hover { background: var(--wk-sunk); }
+.bn:not([data-bn-touch]) .bn-act:hover { background: var(--wk-sunk); }
 .bn-act.is-main { background: var(--wk-accent); border-color: var(--wk-accent); color: var(--wk-on-accent); }
-.bn-act.is-main:hover { background: var(--wk-accent-hover); color: var(--wk-on-accent); }
+.bn:not([data-bn-touch]) .bn-act.is-main:hover { background: var(--wk-accent-hover); color: var(--wk-on-accent); }
 .bn-task-last { display: grid; gap: var(--wk-space-1); margin-top: var(--wk-space-2); padding-top: var(--wk-space-2); border-top: 1px solid var(--wk-line); }
 .bn-material { display: grid; gap: var(--wk-space-2); }
 .bn-material-body { min-width: 0; font-size: var(--wk-text-sm); }

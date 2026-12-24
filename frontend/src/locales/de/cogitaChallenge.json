@@ -1,0 +1,110 @@
+{
+  "word": {
+    "guardian": "Wächter des Wissens",
+    "challenge": "Herausfordern",
+    "getToKnow": "Kennenlernen",
+    "gaveWay": "Er gibt den Turm frei",
+    "retreat": "Zurückziehen",
+    "waits": "Er wartet auf dich"
+  },
+  "box": {
+    "allNew": "Hier ist noch alles neu. Kennst du es schon? Dann zeig es.",
+    "some": {
+      "one": "Noch {count} von {all} Fragen ist offen. Kennst du sie? Dann zeig es.",
+      "other": "Noch {count} von {all} Fragen sind offen. Kennst du sie? Dann zeig es."
+    },
+    "none": "Hier fehlt nichts mehr.",
+    "missing": {
+      "one": "Noch {count} Frage fehlt.",
+      "other": "Noch {count} Fragen fehlen."
+    },
+    "challenge": "Herausfordern",
+    "withFoundation": "Mit Fundament",
+    "getToKnow": "Kennenlernen"
+  },
+  "gather": {
+    "region": "Die Wächter kommen zusammen und schützen ihr Zentrum",
+    "tower": "{name} kommt herunter und stellt sich vor seinen Turm",
+    "foundation": "Die Wächter von {name} und seinem Fundament kommen zusammen",
+    "next": "Weiter nach {name}: Seine Wächter kommen zusammen"
+  },
+  "moment": {
+    "wrong": {
+      "one": "{name} bekommt ein Licht dazu: jetzt {count} Frage",
+      "other": "{name} bekommt ein Licht dazu: jetzt {count} Fragen"
+    },
+    "gaveWay": {
+      "one": "{names} gibt den Turm frei",
+      "other": "{names} geben ihre Türme frei"
+    },
+    "pause": {
+      "one": "Noch {count} Frage fehlt",
+      "other": "Noch {count} Fragen fehlen"
+    },
+    "skip": "Tippen, um weiterzugehen"
+  },
+  "ask": {
+    "circle": {
+      "one": "{name}, Wächter des Wissens: noch {count} Frage fehlt. Karte zeigen",
+      "other": "{name}, Wächter des Wissens: noch {count} Fragen fehlen. Karte zeigen"
+    },
+    "status": {
+      "one": "{name}: noch {count} Frage fehlt",
+      "other": "{name}: noch {count} Fragen fehlen"
+    },
+    "next": "Weiter",
+    "noCard": "Diese Frage lässt sich hier nicht zeigen.",
+    "skip": "Eine andere Frage",
+    "region": "Herausforderung: {name}"
+  },
+  "pause": {
+    "title": "Die Wächter warten",
+    "continue": "Weiter",
+    "retreat": "Zurückziehen",
+    "prefer": "{name} fragt als Nächster",
+    "lights": {
+      "one": "{count} Licht",
+      "other": "{count} Lichter"
+    }
+  },
+  "end": {
+    "retreatTitle": "Zurück von der Herausforderung",
+    "doneTitle": "Alle Wächter haben ihre Türme freigegeben",
+    "won": {
+      "one": "{names} gehört jetzt dir.",
+      "other": "{names} gehören jetzt dir."
+    },
+    "wonNone": "Diesmal hat noch kein Wächter seinen Turm freigegeben. Was schon dir gehörte, bleibt dir.",
+    "close": {
+      "one": "{name}: Es fehlte nur {count} Frage.",
+      "other": "{name}: Es fehlten nur {count} Fragen."
+    },
+    "waits": "Die anderen Wächter warten auf dich.",
+    "time": "Deine Zeit: {time}",
+    "learn": "Das Fehlende kennenlernen",
+    "map": "Zurück zur Karte"
+  },
+  "time": {
+    "sec": "{sec} s",
+    "minSec": "{min} min {sec} s"
+  },
+  "person": {
+    "before": "Bevor wir reden: Zeig mir, was du schon weißt.",
+    "answer": {
+      "one": "{count} Frage beantworten",
+      "other": "{count} Fragen beantworten"
+    },
+    "getToKnow": "Kennenlernen",
+    "welcome": "Schön, jetzt können wir reden. Setz dich und hör zu.",
+    "listen": "Zuhören",
+    "later": "Später",
+    "continue": "Weiter",
+    "again": "Darauf kommen wir später zurück.",
+    "circle": {
+      "one": "{name}: noch {count} Frage, bevor wir reden. Pause",
+      "other": "{name}: noch {count} Fragen, bevor wir reden. Pause"
+    },
+    "ready": "{name}: Jetzt könnt ihr reden",
+    "pauseTitle": "{name} wartet"
+  }
+}

@@ -5,12 +5,18 @@
  *   anchor     the top middle of the thing (`BenchObject.rectOf`, viewport px) in the box's offset parent (`.bn-work`)
  *   follows    on scroll, wheel, a pointer or a finger moving, a resize, every render — one placement per frame for a short while after
  *              each of them (a smooth scroll or a zoom settles), never React state, never frames while nothing moves
- *   never      clamped: scrolled or zoomed out of the view the thing takes its box along; not drawn (rectOf null): the box hides
- *   opening    the view glides ONCE (the text scrolls) when the box does not fit above the thing; its body never grows past the room
+ *   never      clamped up or down: scrolled or zoomed out of the view the thing takes its box along; not drawn (rectOf null): the box
+ *              hides. A thing in a text (which never moves sideways) keeps its box inside the work sideways while it is itself inside,
+ *              the pointer still on the thing (`placeAbove` `sideways`)
+ *   opening    the view glides ONCE (the text scrolls) when the box does not fit above the thing; its body is never taller than the room
  *              above the thing then (at least two tiles), and scrolls inside
  *   a drag     that starts on the box's surface (not on a button or a field) scrolls the text below, or is handed to the picture below
- *              (`dragThrough`); a wheel over a box that cannot scroll goes on to the thing below
+ *              (`dragThrough`) — on a body that scrolls itself only from its head (the title row); a wheel over a box that cannot
+ *              scroll goes on to the thing below
  *   keyboard   opened by a key, the focus goes into the box; when it closes the focus comes back to where it was
+ *   the finger that opened it  never presses one of its buttons: a click (or pointerup) whose press began before the box opened is
+ *              swallowed — only a press that starts on the box acts (a key's click, `detail` 0, always does); the box hangs above the
+ *              thing, so it never opens under the finger
  * </code>
  */
 
@@ -22,6 +28,8 @@ type Rect = { readonly x: number; readonly y: number; readonly w: number; readon
 
 /** How long the box follows by frames after something moved (ms). */
 const FOLLOW_MS = 320;
+/** The least body that must be seen whole when the box opens: the CSS minimum of `.bn-above-body` (2 × --bn-tile 4.5rem + --bn-target 2.75rem), in px. */
+const MIN_BODY = (): number => { const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; return 11.75 * rem; };
 /** The room kept free above the box at the edge of the work when it opens (px). */
 const EDGE = 8;
 
@@ -33,6 +41,8 @@ if (typeof window !== 'undefined') {
 }
 
 const OWN = 'button, a, input, select, textarea, label, [data-above-own]';
+/** The head of a box: a drag from it always moves the text or the picture below. */
+const GRIP = '.bn-box-head, .bn-ask-head, [data-above-grip]';
 
 /** The nearest ancestor of `el` (up to `stop`) that scrolls now. */
 export function scrollerOf(el: Element | null, stop: Element | null): HTMLElement | null {
@@ -65,23 +75,45 @@ export interface FollowAbove {
   readonly rect: () => Rect | null;
   /** Bring the thing into view (it was not drawn when the box opened). */
   readonly reveal: () => void;
+  /**
+   * Move the whole picture down by so many px (0: back) — the glide of an object that cannot scroll (a board, a scene), or of a text
+   * already at its top, so that the box of a thing near the top can be seen whole. Called once when the box opens, 0 when it closes.
+   */
+  readonly glide?: (px: number) => void;
 }
 
 /** Hangs the box above its thing and keeps it there. Returns the listeners for the box's surface. */
-export function useFollowAbove({ box, body, work, on, openKey, rect, reveal }: FollowAbove): { readonly onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => void } {
+export function useFollowAbove({ box, body, work, on, openKey, rect, reveal, glide }: FollowAbove): { readonly onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => void } {
   const rectRef = useRef(rect);
   rectRef.current = rect;
   const revealRef = useRef(reveal);
   revealRef.current = reveal;
+  const glideRef = useRef(glide);
+  glideRef.current = glide;
+  const glided = useRef(0);
 
+  /* a thing in a text that scrolls up and down only: the box keeps inside the work sideways while its thing is (ui/above.ts `sideways`) */
+  const sideways = useRef(false);
+  /* the room above the thing for the box's body (px): set when it opens, it only grows while the thing moves down */
+  const room = useRef(0);
   const place = useRef(() => { /* set below */ });
   place.current = () => {
     const el = box.current;
     if (el === null) return;
     let r: Rect | null = null;
     try { r = rectRef.current(); } catch { r = null; }
-    const parent = (el.offsetParent ?? work)?.getBoundingClientRect();
-    placeAbove(el, r === null || parent === undefined ? null : { x: r.x + r.w / 2 - parent.left, y: r.y - parent.top, on: true });
+    const host = el.offsetParent ?? work;
+    const parent = host?.getBoundingClientRect();
+    /* the offset parent may itself have been scrolled (a "show" that scrolled the work): its scroll is part of the box's place */
+    const sx = host instanceof HTMLElement ? host.scrollLeft : 0;
+    const sy = host instanceof HTMLElement ? host.scrollTop : 0;
+    placeAbove(el, r === null || parent === undefined ? null : { x: r.x + r.w / 2 - parent.left + sx, y: r.y - parent.top + sy, on: true }, ABOVE_GAP,
+      sideways.current && host instanceof HTMLElement ? { width: host.clientWidth, edge: EDGE } : undefined);
+    const inner = body.current;
+    if (r !== null && parent !== undefined && inner !== null && room.current > 0) {
+      const now = Math.floor(r.y - parent.top - ABOVE_GAP - EDGE - (el.offsetHeight - inner.offsetHeight));
+      if (now > room.current + 1) { room.current = now; inner.style.setProperty('--bn-above-room', `${now}px`); }
+    }
   };
 
   /* -- follow: one placement per frame while something moves, and a little after -- */
@@ -99,7 +131,14 @@ export function useFollowAbove({ box, body, work, on, openKey, rect, reveal }: F
   };
 
   /* every render: the thing may have changed (a value, a zoom level) */
-  useLayoutEffect(() => { if (on) { place.current(); follow.current(); } });
+  useLayoutEffect(() => {
+    if (!on) return;
+    /* a finger on a body that scrolls scrolls it; on one that does not, the box's own drag moves the text below (touch-action none) */
+    const inner = body.current;
+    if (inner !== null) { const ta = inner.scrollHeight > inner.clientHeight + 1 ? 'pan-y' : 'none'; if (inner.style.touchAction !== ta) inner.style.touchAction = ta; }
+    place.current();
+    follow.current();
+  });
 
   /* opening: the room above the thing, the glide once, the focus */
   useLayoutEffect(() => {
@@ -114,21 +153,36 @@ export function useFollowAbove({ box, body, work, on, openKey, rect, reveal }: F
     }
     const top = work.getBoundingClientRect().top;
     inner.style.removeProperty('--bn-above-room');
-    const need = el.offsetHeight + ABOVE_GAP + EDGE;
-    let room = r.y - top;
-    if (room < need) {
+    room.current = 0;
+    sideways.current = scrollerOf(document.elementFromPoint(r.x + r.w / 2, r.y + r.h / 2), work) !== null;
+    /* what must fit above the thing: the box, but at most its head and two rows of tiles (its body scrolls) — the glide stays small */
+    const least = Math.max(0, el.offsetHeight - inner.offsetHeight) + Math.min(inner.offsetHeight, MIN_BODY());
+    const need = least + ABOVE_GAP + EDGE;
+    let space = r.y - top;
+    if (space < need) {
       /* the camera glides once: the text scrolls so far that the box fits above the thing (as far as it can) */
       const scroller = scrollerOf(document.elementFromPoint(r.x + r.w / 2, r.y + r.h / 2), work);
       if (scroller !== null) {
-        const by = Math.min(need - room, scroller.scrollTop, Math.max(0, work.getBoundingClientRect().bottom - (r.y + r.h) - EDGE));
-        if (by > 0) { scroller.scrollTop -= by; room += by; }
+        const by = Math.min(need - space, scroller.scrollTop, Math.max(0, work.getBoundingClientRect().bottom - (r.y + r.h) - EDGE));
+        if (by > 0) { scroller.scrollTop -= by; space += by; }
       }
     }
-    inner.style.setProperty('--bn-above-room', `${Math.floor(Math.max(0, room - ABOVE_GAP - EDGE - (el.offsetHeight - inner.offsetHeight)))}px`);
+    /* still no room (a board, a scene, a text at its top): the picture itself glides down, as far as the thing stays in the work */
+    const down = space < need ? Math.min(need - space, Math.max(0, work.getBoundingClientRect().bottom - (r.y + r.h) - EDGE - glided.current)) : 0;
+    if (glideRef.current !== undefined && (down > 0 || glided.current > 0)) {
+      const to = Math.max(0, glided.current + down);
+      if (to !== glided.current) { glided.current = to; glideRef.current(to); space += down; }
+    }
+    const fits = Math.floor(Math.max(0, space - ABOVE_GAP - EDGE - (el.offsetHeight - inner.offsetHeight)));
+    inner.style.setProperty('--bn-above-room', `${fits}px`);
+    room.current = Math.max(1, fits);
     place.current();
     follow.current();
     return undefined;
   }, [on, openKey, work]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* closed: the picture glides back */
+  useEffect(() => { if (!on && glided.current > 0) { glided.current = 0; glideRef.current?.(0); } }, [on]);
 
   useEffect(() => {
     if (!on) return undefined;
@@ -163,6 +217,23 @@ export function useFollowAbove({ box, body, work, on, openKey, rect, reveal }: F
     };
   }, [on, work]);
 
+  /* -- the gesture that opened the box never presses its buttons: only a press that began on it acts -- */
+  useEffect(() => {
+    const el = box.current;
+    if (!on || el === null) return undefined;
+    let pressed = false;
+    const down = () => { pressed = true; };
+    const swallow = (e: Event) => {
+      if (pressed || (e instanceof MouseEvent && e.type === 'click' && e.detail === 0)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    el.addEventListener('pointerdown', down, true);
+    el.addEventListener('pointerup', swallow, true);
+    el.addEventListener('click', swallow, true);
+    return () => { el.removeEventListener('pointerdown', down, true); el.removeEventListener('pointerup', swallow, true); el.removeEventListener('click', swallow, true); };
+  }, [on, openKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /* -- a wheel over a box that cannot scroll goes on to the thing below -- */
   useEffect(() => {
     const el = box.current;
@@ -193,9 +264,9 @@ export function useFollowAbove({ box, body, work, on, openKey, rect, reveal }: F
     const el = box.current;
     const target = e.target instanceof Element ? e.target : null;
     if (el === null || (target !== null && target.closest(OWN) !== null)) return;
-    /* a body that scrolls itself keeps a press inside it */
+    /* a body that scrolls itself keeps a press inside it — but its head (the title row) is always the grip that moves the text below */
     const inner = body.current;
-    if (inner !== null && target !== null && inner.contains(target) && inner.scrollHeight > inner.clientHeight + 1) return;
+    if (inner !== null && target !== null && inner.contains(target) && inner.scrollHeight > inner.clientHeight + 1 && target.closest(GRIP) === null) return;
     press.current = { x: e.clientX, y: e.clientY };
     const under = underBox(el, e.clientX, e.clientY);
     const scroller = scrollerOf(under, work);

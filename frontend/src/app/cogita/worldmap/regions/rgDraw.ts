@@ -25,6 +25,8 @@ import type { HelperState, ReliefGrid } from './rgEffort';
 import { contoursOf, shadeAt } from './rgEffort';
 import type { AnchorSpot, IslandEdge } from './rgIsland';
 import { hubInner, hubOutline, hubShape, hubTiers, type HubRank } from './hubShape';
+import { BORDER_A, BORDER_PX, GLOW_R, onGround, PALE_K, PATH_ON_TINT, PATH_PX, pathLook, RING_PX, type PathLook } from '../map3d/m3Own';
+import type { GuardianGather, GuardianGaveWay, GuardianLightRun, GuardianMark, WalkerTalk } from '../map3d/m3Guardians';
 
 export interface RegionArea {
   readonly key: string;
@@ -168,7 +170,21 @@ export interface RegionLayer {
   readonly pale?: ReadonlySet<string>;
   /** The thing of the next step (glows and carries the arrow, also when its box is closed): a map point (map units). */
   readonly next?: { readonly x: number; readonly y: number } | null;
+  /*
+    2026-12-24 (GUARDIANS-ORDER §3/§4/§6) — the guardians of knowledge, set by MapView, drawn by both pictures (`map3d/m3Guardians.ts`).
+    All optional; absent = nothing drawn (today's look).
+  */
+  /** One per tower not won, only inside a region (the host fills it only at a region of towers / the focused one). */
+  readonly guardians?: readonly GuardianMark[];
+  /** The members walk from their tower tops to a loose circle round (x, y), looking outwards, staggered within ~3 s. */
+  readonly gather?: GuardianGather | null;
+  /** A small warm light runs along the paths from tower `from` to each tower of `to` (~1.5 s). */
+  readonly lightRun?: GuardianLightRun | null;
+  /** He bows a little and goes; the tower sinks; small flowers come up on its land (while the entry stays). */
+  readonly gaveWay?: readonly GuardianGaveWay[];
 }
+
+export type { GuardianGather, GuardianGaveWay, GuardianLightRun, GuardianMark, WalkerTalk } from '../map3d/m3Guardians';
 
 /**
  * 2026-12-19 (map round 3) — A HUB ON THE MAP: concentric rings on a plaza; the inner ring is the progress ring (shares never touched ·
@@ -218,6 +234,8 @@ export type RgTarget =
   | { readonly kind: 'hub'; readonly key: string }
   /** Feedback 2026-12-19 (point 9): a story's walker on the 3D map (id: the story). */
   | { readonly kind: 'walker'; readonly id: string }
+  /** 2026-12-24 (GUARDIANS-ORDER §5/§6): a guardian of knowledge (id: his tower) — during a challenge he asks next; else his tower. */
+  | { readonly kind: 'guardian'; readonly id: string }
   | { readonly kind: 'ground'; readonly x: number; readonly y: number; readonly water?: true };
 
 /** The same thing (a hint stays while the pointer stays on it). */
@@ -299,8 +317,15 @@ export interface RouteMark {
   readonly sign?: boolean;
   /** Owner 2026-12-20: the learner still lacks required towers of this story (`rgLayers.storyWaits`) — its man sits and waits. */
   readonly waits?: { readonly done: number; readonly total: number };
-  /** 2026-12-24 — the letters of the story's badge over its man (m3Walkers.markOf): who he is, among many. */
+  /** 2026-12-24 — the letters of the story's badge over its man (m3Walkers.markOf): who he is, among many. GUARDIANS-ORDER §7: no longer drawn. */
   readonly mark?: string;
+  /**
+   * 2026-12-24 (GUARDIANS-ORDER §7) — her sign over her head: a speech bubble (one can talk to her now; every level) or a small lock (not
+   * yet; only inside the story's region or when one is close). Absent: no sign.
+   */
+  readonly talk?: WalkerTalk;
+  /** The story's region (the lock shows inside it); absent: the smallest region holding all its towers (`m3Guardians.storyRegion`). */
+  readonly region?: string | null;
 }
 
 /** Round 5 — where routes are on the screen (hover, taps): their start flags and their segments. */
@@ -353,14 +378,29 @@ export function nameShown(a: Pick<RegionArea, 'radius' | 'kidRadius' | 'leaf'> &
 /** How visible a border between parts of a region of radius `parentR` is (top-level borders: always). */
 export const borderShown = (depth: number, parentR: number, s: number): number => (depth === 0 ? 1 : clamp01((parentR * s - 90) / 160));
 
-/** The colour of a deepest region's tint (opaque, mixed with the land). */
+/** 2026-12-24 (guardians order §6, the mood: calm colours): the share of a region colour's saturation the 2D ground keeps. */
+export const TINT_CALM_2D = 0.82;
+/** The colour of a deepest region's tint (opaque, mixed with the land; the hue a little calmer, its lightness kept). */
 export function tintOf(a: Pick<RegionArea, 'hue' | 'strength' | 'dim'>, pal: Pick<MapPalette, 'land' | 'surface' | 'ink'>): Rgb {
-  const base = mix(pal.land, a.hue, a.dim ? a.strength * 0.3 : a.strength);
+  const y = 0.299 * a.hue[0] + 0.587 * a.hue[1] + 0.114 * a.hue[2];
+  const calm: Rgb = [y + (a.hue[0] - y) * TINT_CALM_2D, y + (a.hue[1] - y) * TINT_CALM_2D, y + (a.hue[2] - y) * TINT_CALM_2D];
+  const base = mix(pal.land, calm, a.dim ? a.strength * 0.3 : a.strength);
   return a.dim ? mix(base, mix(pal.surface, pal.ink, 0.12), 0.2) : base;
 }
 
-/** A key of every tint: a new one re-rasters the ground. */
-export const tintKey = (layer: RegionLayer): string => layer.areas.filter((a) => a.leaf).map((a) => `${a.key}:${a.hue.join(',')}:${a.strength.toFixed(2)}`).join('|');
+/** A key of every tint: a new one re-rasters the ground (2026-12-24: the pale regions too). */
+export const tintKey = (layer: RegionLayer): string => layer.areas.filter((a) => a.leaf).map((a) => `${a.key}:${a.hue.join(',')}:${a.strength.toFixed(2)}${paleOf(layer, a.key) ? ':p' : ''}`).join('|');
+
+/** 2026-12-24 (order §6): does a region (or a region above it) still miss its foundations — drawn paler, still named and enterable. */
+export function paleOf(layer: Pick<RegionLayer, 'areas' | 'pale'>, key: string): boolean {
+  const pale = layer.pale;
+  if (pale === undefined || pale.size === 0) return false;
+  for (let k: string | null | undefined = key, g = 0; k != null && g < 16; g += 1) { if (pale.has(k)) return true; k = layer.areas.find((a) => a.key === k)?.parent; }
+  return false;
+}
+
+/** 2026-12-24 (order §5): the look of paths and borders on this 2D land (light land: the light look). */
+export const pathLookOn = (pal: Pick<MapPalette, 'land'>): PathLook => pathLook(!lightLand(pal));
 
 /* -- Labels -------------------------------------------------------------------------------------------------------------------- */
 
@@ -586,7 +626,8 @@ export function paintTints(g: CanvasRenderingContext2D, layer: RegionLayer, pal:
   g.clip();
   for (const a of layer.areas) {
     if (!a.leaf || a.rings.length === 0) continue;
-    g.fillStyle = rgbCss(calm(tintOf({ hue: a.hue, strength: a.strength, dim: false }, pal)));
+    const tint = tintOf({ hue: a.hue, strength: a.strength, dim: false }, pal);
+    g.fillStyle = rgbCss(calm(paleOf(layer, a.key) ? mix(tint, pal.land, PALE_K) : tint));
     g.beginPath();
     for (const ring of a.rings) {
       for (let i = 0; i < ring.length; i += 2) { if (i === 0) g.moveTo(ring[0]!, ring[1]!); else g.lineTo(ring[i]!, ring[i + 1]!); }
@@ -617,9 +658,12 @@ export function drawBorders(ctx: CanvasRenderingContext2D, v: View, layer: Regio
     const key = focusEdge ? 'focus' : e.depth === 0 ? 'top' : `sub:${kq}`;
     let gr = groups.get(key);
     if (gr === undefined) {
-      gr = focusEdge ? { path: new Path2D(), width: 2.4, colour: rgbCss(mix(pal.land, inkOn(pal), 0.7)) }
-        : e.depth === 0 ? { path: new Path2D(), width: 1.6, colour: rgbCss(mix(pal.land, inkOn(pal), 0.42)) }
-          : { path: new Path2D(), width: 0.7 + 0.6 * kq, colour: rgbCss(mix(pal.land, inkOn(pal), 0.1 + 0.25 * kq)) };
+      /* 2026-12-24 (order §5): one continuous cool slate line on every ground — the top level stronger than sub-regions (which fade in
+         with their parent's size); never brown, stone or orange; no decoration. Opaque like the rest of the map (mixed with the land). */
+      const L = pathLookOn(pal);
+      gr = focusEdge ? { path: new Path2D(), width: BORDER_PX.focus, colour: rgbCss(L.border) }
+        : e.depth === 0 ? { path: new Path2D(), width: BORDER_PX.top, colour: rgbCss(onGround(L.border, pal.land, BORDER_A.top)) }
+          : { path: new Path2D(), width: BORDER_PX.sub * (0.6 + 0.4 * kq), colour: rgbCss(onGround(L.borderSub, pal.land, BORDER_A.sub * (0.5 + 0.5 * kq))) };
       groups.set(key, gr);
     }
     screenPath(gr.path, v, e.points);
@@ -637,11 +681,64 @@ export function drawBorders(ctx: CanvasRenderingContext2D, v: View, layer: Regio
 export function drawRoads(ctx: CanvasRenderingContext2D, v: View, layer: RegionLayer, pal: MapPalette): void {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
   if (layer.roads.length > 0) {
-    const p = new Path2D(), wild = new Path2D();
-    for (const r of layer.roads) screenPath(r.overgrown === true ? wild : p, v, r.points);
-    /* Round 5: roads are background — as faint as the self-study roads. An overgrown one: dotted, in the land's own green. */
-    ctx.strokeStyle = rgbCss(mix(pal.land, inkOn(pal), 0.2)); ctx.lineWidth = 1; ctx.stroke(p);
-    ctx.setLineDash([1.5, 3]); ctx.strokeStyle = rgbCss(mix(pal.land, inkOn(pal), 0.12)); ctx.lineWidth = 1.4; ctx.stroke(wild); ctx.setLineDash([]);
+    /* 2026-12-24 (order §5): roads are paths of the two states — paved (Start's, a laboratory's open road), trodden (a laboratory's road
+       from a tower not yet conquered, 2026-12-23 "overgrown"). */
+    const paved = new Path2D(), trodden = new Path2D();
+    for (const r of layer.roads) screenPath(r.overgrown === true ? trodden : paved, v, r.points);
+    strokePaths(ctx, pal, trodden, paved, pathWeight(layer));
+  }
+}
+
+/** 2026-12-24 (order §5): how strongly the paths lie — on the 2D land the group colours always show (PATH_ON_TINT); once something is chosen the rest steps back. */
+export const pathWeight = (layer: Pick<RegionLayer, 'chain' | 'lanesShown' | 'routes'>): number =>
+  layer.chain !== null || layer.lanesShown.size > 0 || layer.routes.some((r) => r.strong) ? Math.min(PATH_ON_TINT, 0.35) : PATH_ON_TINT;
+
+/**
+ * 2026-12-24 (order §5) — THE TWO PATH MATERIALS in the 2D picture (screen paths; the same numbers as the 3D ribbons, `m3Own.pathLook`):
+ * trodden brown earth, paved light stone over its darker kerb; `chosen` (its box open): wider, with a light edge. Opaque: laid on the
+ * land with `weight`.
+ */
+export function strokePaths(ctx: CanvasRenderingContext2D, pal: MapPalette, trodden: Path2D | null, paved: Path2D | null, weight: number, chosen = false): void {
+  const L = pathLookOn(pal), k = chosen ? PATH_PX.chosenK : 1, w = chosen ? 1 : weight;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
+  if (chosen) {
+    ctx.strokeStyle = rgbCss(L.chosenEdge); ctx.lineWidth = PATH_PX.paved * k + 3;
+    if (trodden !== null) ctx.stroke(trodden);
+    if (paved !== null) ctx.stroke(paved);
+  }
+  /* 2026-12-24 (guardians order §6, the mood): paths belong to the ground — a faint wider underlay gives them a soft edge. */
+  if (!chosen) {
+    if (trodden !== null) { ctx.strokeStyle = rgbCss(onGround(L.trodden, pal.land, w * 0.28)); ctx.lineWidth = PATH_PX.trodden * k + 2.4; ctx.stroke(trodden); }
+    if (paved !== null) { ctx.strokeStyle = rgbCss(onGround(L.kerb, pal.land, w * 0.28)); ctx.lineWidth = PATH_PX.paved * k + 2 * PATH_PX.kerb + 2.4; ctx.stroke(paved); }
+  }
+  if (trodden !== null) { ctx.strokeStyle = rgbCss(onGround(L.trodden, pal.land, w)); ctx.lineWidth = PATH_PX.trodden * k; ctx.stroke(trodden); }
+  if (paved !== null) {
+    ctx.strokeStyle = rgbCss(onGround(L.kerb, pal.land, w)); ctx.lineWidth = PATH_PX.paved * k + 2 * PATH_PX.kerb; ctx.stroke(paved);
+    ctx.strokeStyle = rgbCss(onGround(L.paved, pal.land, w)); ctx.lineWidth = PATH_PX.paved * k; ctx.stroke(paved);
+  }
+}
+
+/**
+ * 2026-12-24 (order §3, §7) — ON THE GROUND (both pictures alike; the 3D ground shader draws the same): the soft glow at the thing of
+ * the next step (still — no frame is drawn for it) and a clear ring round the thing whose box is open (light, with a dark casing).
+ * Call after the borders and paths, before the things standing on them.
+ */
+export function drawGroundMarks(ctx: CanvasRenderingContext2D, v: View, layer: Pick<RegionLayer, 'mark' | 'next'>, pal: MapPalette): void {
+  const L = pathLookOn(pal);
+  if (layer.next != null) {
+    const [x, y] = toScr(v, layer.next.x, layer.next.y, 0), R = Math.max(14, GLOW_R * v.s);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+    g.addColorStop(0, `rgba(${L.glow.map(Math.round).join(',')},0.6)`); g.addColorStop(0.55, `rgba(${L.glow.map(Math.round).join(',')},0.22)`); g.addColorStop(1, `rgba(${L.glow.map(Math.round).join(',')},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(x, y, R, R * Math.max(0.3, v.fore), 0, 0, Math.PI * 2); ctx.fill();
+  }
+  if (layer.mark != null) {
+    const [x, y] = toScr(v, layer.mark.x, layer.mark.y, 0), R = Math.max(6, layer.mark.r * v.s), ry = R * Math.max(0.3, v.fore);
+    ctx.setLineDash([]);
+    ctx.strokeStyle = rgbCss(L.ringCasing); ctx.lineWidth = RING_PX + 3;
+    ctx.beginPath(); ctx.ellipse(x, y, R, ry, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = rgbCss(L.ring); ctx.lineWidth = RING_PX;
+    ctx.beginPath(); ctx.ellipse(x, y, R, ry, 0, 0, Math.PI * 2); ctx.stroke();
   }
 }
 
@@ -672,11 +769,13 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, v: View, layer: Region
     segs.forEach(([ax, ay, bx, by], i) => { if (i === 0 || Math.hypot(ax - segs[i - 1]![2], ay - segs[i - 1]![3]) > 0.5) path.moveTo(ax, ay); else path.lineTo(ax, ay); path.lineTo(bx, by); });
     lines.push({ id: rt.id, segs });
     ctx.setLineDash([]);
+    const chosen = layer.chosenPath != null && layer.chosenPath === rt.id;
     if (rt.strong) {
-      ctx.strokeStyle = rgbCss(haloOn(pal)); ctx.lineWidth = 7.5; ctx.stroke(path);
-      ctx.strokeStyle = rgbCss(rt.colour); ctx.lineWidth = 4; ctx.stroke(path);
+      ctx.strokeStyle = rgbCss(chosen ? pathLookOn(pal).chosenEdge : haloOn(pal)); ctx.lineWidth = chosen ? 10 : 7.5; ctx.stroke(path);
+      ctx.strokeStyle = rgbCss(rt.colour); ctx.lineWidth = chosen ? 5.5 : 4; ctx.stroke(path);
     } else {
-      ctx.strokeStyle = rgbCss(mix(pal.land, rt.colour, 0.55)); ctx.lineWidth = 2; ctx.stroke(path);
+      /* 2026-12-24 (order §5): a route not chosen is a path like every other — trodden earth (a story's way says nothing of what was walked). */
+      strokePaths(ctx, pal, path, null, pathWeight(layer), chosen);
     }
     n += 1;
     if (rt.sign === true && segs.length > 0) {
@@ -774,7 +873,8 @@ export function drawPulse(ctx: CanvasRenderingContext2D, v: View, layer: RegionL
     if (hue === undefined) continue;
     const path = new Path2D();
     for (const a of layer.areas) if (a.leaf && inside(a.key, top)) for (const ring of a.rings) { screenPath(path, v, ring); path.closePath(); }
-    ctx.strokeStyle = rgbCss(mix(hue, pal.land, q)); ctx.lineWidth = 2 + 5 * (1 - q); ctx.stroke(path);
+    /* 2026-12-24 (the mood: light small, no flashes): a fine line that fades (was 7 px shrinking to 2). */
+    ctx.strokeStyle = rgbCss(mix(hue, pal.land, q)); ctx.lineWidth = 1.5 + 2 * (1 - q); ctx.stroke(path);
   }
 }
 

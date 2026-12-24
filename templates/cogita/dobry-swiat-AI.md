@@ -146,6 +146,8 @@ Build at least these dimensions over one set of towers:
 
 **Lifetime.** A question that is still the same question keeps its `ref`, because learners' history hangs on it. A rewritten question gets a new `ref`, and the old one is removed explicitly.
 
+**A question that contains another: `"covers"` (24 December 2026).** `"covers": ["@question", …]` names the easier questions that a right answer to this question already contains. A right answer then counts for them too (the Guardian of Knowledge of their tower no longer asks them), but they come up for review earlier than a question answered itself; a wrong answer takes nothing away. Write it **only when a right answer is impossible without knowing the other**: "Jak Józef jest spokrewniony z Abrahamem?" contains "Kto jest ojcem Izaaka?"; "Ile to 12 · 15?" does not contain "Ile to 12 · 10?". Never because towers depend on each other (that is `needs` / the prerequisite fields), never for two questions about the same fact (a shared `"fact"` already counts them as one). Only questions, never the question itself, no circles; name the nearest easier question — the app follows the chain. Import warnings and `preview.covers` in `get_world_checks`. Details: `guide-parts` §3a.
+
 ## 1.5 Slides and text
 
 - **One thought per slide.** A task or explanation slide is short: usually 1–4 sentences, short sentences and concrete nouns. A slide that tells a story or discusses a text may be clearly longer if it stays understandable and is not overloaded. The measure is whether it holds the learner. (`slide.long` is only a hint, info.)
@@ -436,6 +438,8 @@ The app computes everything the learner sees on the map — tower level, fading,
 - [ ] Every self-study path has one way in small portions; every fork that is left has a reason you can name (`path.roads`).
 - [ ] No path ends with a block of questions, a review or a question asked before (no `path.repeatsAtEnd`).
 - [ ] Every story says what it needs and what it introduces (no `story.noNeeds`, no `story.needsBoth`); at least one is open to everyone (`"needs": []`), if the world has stories.
+- [ ] A story's `needs` names only towers and single questions (no `story.needsKind`); its person asks only those before the story; `before` / `welcome` (if any) are one or two friendly sentences (no `story.sayLong`).
+- [ ] `"covers"` only where a right answer really contains the easier question; no `preview.covers` findings.
 - [ ] Every slide is linked to its tower, or deliberately to none (road slide).
 - [ ] Every path ends at one tower or at an outer fork, with one start and one end, and every question has `right` and `wrong`.
 - [ ] Forks describe themselves; labels ≤ 32 characters, hints ≤ 100.

@@ -62,8 +62,11 @@ export const ROLE_HEX = {
   knowledge: '#2FD6EA', choice: '#FFC24A', attention: '#F2A33A', obstacle: '#E5484D', klass: '#8E7CFF',
   story: '#FF3DA6', story2: '#B6FF3D',
   /* 2026-12-19 (owner, evening): MY territory (the player colour: frontier, band, wash) and what I am LOSING (red, blinking). Amber
-     stays for hints and missing requirements, gold for the chosen way. */
-  mine: '#FF6A2B', losing: '#D42A4A'
+     stays for hints and missing requirements, gold for the chosen way.
+     2026-12-24 (guardians order §6, the mood): the frontier a SOFT, WARM orange (OKLCh 0.64 / 0.145 / 46°; was #FF6A2B, 0.70 / 0.196 /
+     41°) — a quarter less chroma, still ΔE ≥ 0.1 from the amber hint, the gold way and the losing red (app-wm-feedback-check §10) and
+     apart from the borders and paths, also protan/deutan (app-wm-paths-look-check). */
+  mine: '#D26C36', losing: '#D42A4A'
 } as const;
 export type Role = keyof typeof ROLE_HEX;
 /** The four group tints of the region ground (desaturated) and their most opacity. Regions inside a group vary in lightness only. */

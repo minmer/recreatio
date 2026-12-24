@@ -224,9 +224,9 @@ if (findBrowser() === null) {
   console.log('     back:', JSON.stringify(back));
   check('6 leaving the review: the map at once, no layer, no question before it, no second load (the same canvas)', [back.running, back.layer, back.behind, back.same, back.inert, back.invite], [false, false, false, true, false, false]);
   check('6 … with the answers in it (fewer due than offered)', back.due < offer.n && back.due >= offer.n - answered - 2, true);
-  await api.eval(`document.querySelector('[data-world-menu]')?.click()`);
-  check('6 … and the menu’s „Do powtórki" shows the map’s new count', await api.until(`(document.querySelector('[data-world-mode="due"]')?.textContent ?? '').includes('(${back.due})')`, 3000), true);
-  await api.eval(`document.querySelector('[data-world-menu]')?.click()`);
+  await api.eval(`document.querySelector('.rg-ring')?.click()`);
+  check('6 … and the travel book’s map menu „Do powtórki" shows the map’s new count', await api.until(`(document.querySelector('[data-world-mode="due"]')?.textContent ?? '').includes('(${back.due})')`, 3000), true);
+  await api.eval(`document.querySelector('.rg-ring')?.click()`);
   await shot('6-back-on-map');
 
   /* 6b — the same with the drawing held (`hold=1`, as on a slow graphics card): the offer stands, the status names the phase, then „ready". */

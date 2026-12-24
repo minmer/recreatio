@@ -7,7 +7,7 @@
  */
 
 import { grassColour, GRASS_PX, grassTile } from '../m3Grass';
-import { BORDER_A, GLOW_R, LOSING, OWN_CHOSEN, ownUniforms, PATH_W, pathLook, RING_PX, type OwnLook } from '../m3Own';
+import { GLOW_R, LOSING, OWN_CHOSEN, ownUniforms, PATH_W, pathLook, type OwnLook } from '../m3Own';
 import {
   BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DoubleSide, Float32BufferAttribute, Group, InstancedBufferAttribute, LinearFilter,
   LinearMipmapLinearFilter, RepeatWrapping, Matrix4, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, FloatType, ShaderMaterial, UnsignedByteType, Box3, Vector3, Sphere, InstancedMesh,
@@ -115,7 +115,9 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     /* Feedback 2026-12-19 (point 10): the coastal margin's width (land depth below it: plain shore). */
     uMargin: { value: 0 },
     /* 2026-12-20: the grass (`m3Grass`) — its blades and the plain ground's green. */
-    uGrass: { value: null as DataTexture | null }, uGrassC: { value: [0.44, 0.6, 0.29] }
+    uGrass: { value: null as DataTexture | null }, uGrassC: { value: [0.44, 0.6, 0.29] },
+    /* 2026-12-24 (order §3, §7): the ring round the thing whose box is open, the glow at the next step (w: on), their colours. */
+    uMark: { value: [0, 0, 0, 0] }, uNext: { value: [0, 0, 0, 0] }, uRingC: { value: [1, 1, 1] }, uRingK: { value: [0, 0, 0] }, uGlowC: { value: [1, 0.95, 0.7] }
   };
   {
     const gt = tex(grassTile(), GRASS_PX, GRASS_PX, true, Math.max(1, aniso));
@@ -123,6 +125,15 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     tU.uGrass.value = gt;
   }
   const terrainMat = new ShaderMaterial({ vertexShader: TERRAIN_VS, fragmentShader: TERRAIN_FS, uniforms: { ...U, ...tU } });
+  /*
+   * 2026-12-24 — the tiles come with the first model, after the renderer compiled its programs (`compileAsync`): the terrain's program
+   * (the largest) then compiled inside the first frame, on the main thread. An empty, hidden mesh with the same material makes it one
+   * of the programs compiled beforehand (never drawn).
+   */
+  const terrainSeed = new Mesh(new BufferGeometry(), terrainMat);
+  terrainSeed.visible = false;
+  terrainSeed.matrixAutoUpdate = false;
+  group.add(terrainSeed);
   let tiles: { mesh: Mesh; i0: number; j0: number; i1: number; j1: number }[] = [];
   let tileKey: object | null = null;
   let fineMesh: Mesh | null = null, fineKey: object | null = null;
@@ -282,7 +293,14 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
       tU.uLand.value = rgb01(pal.land); tU.uSand.value = rgb01(pal.sand);
       tU.uRock.value = rgb01(mixRgb(mixRgb(pal.land, pal.floor, 0.5), pal.trunk, 0.35)); tU.uHill.value = pal.dark ? 0.5 : 0.6;
       tU.uGrassC.value = rgb01(grassColour(pal.land, pal.dark));
-      tU.uBorderTop.value = rgb01(mixRgb(pal.land, ink, 0.75)); tU.uBorderSub.value = rgb01(mixRgb(pal.land, ink, 0.55));
+      /* 2026-12-24 (order §5): the borders a cool slate line on every ground (was the ink mixed into the land: grey, stone-like by night). */
+      const look = pathLook(pal.dark);
+      void ink;
+      tU.uBorderTop.value = rgb01(look.border); tU.uBorderSub.value = rgb01(look.borderSub);
+      tU.uRingC.value = rgb01(look.ring); tU.uRingK.value = rgb01(look.ringCasing); tU.uGlowC.value = rgb01(look.glow);
+      const mk = m.input.mark, nx = m.input.next;
+      tU.uMark.value = mk === undefined ? [0, 0, 0, 0] : [mk.x, mk.y, Math.max(1, mk.r), 1];
+      tU.uNext.value = nx === undefined ? [0, 0, 0, 0] : [nx.x, nx.y, GLOW_R, 1];
       tU.uBeach.value = m.input.beach;
       tU.uMargin.value = m.terrain.margin ?? 0;
       sU.uWater.value = rgb01(pal.water);
@@ -345,7 +363,7 @@ export function createGround(parent: Object3D, U: LightUniforms, aniso = 0) {
     dispose(): void {
       for (const t of tiles) t.mesh.geometry.dispose();
       fineMesh?.geometry.dispose(); hU.uHeightF.value?.dispose(); tU.uBordersF.value?.dispose(); tU.uIdsF.value?.dispose();
-      terrainMat.dispose(); seaMat.dispose(); sea.geometry.dispose();
+      terrainMat.dispose(); terrainSeed.geometry.dispose(); seaMat.dispose(); sea.geometry.dispose();
       tU.uIds.value?.dispose(); tU.uBorders.value?.dispose(); tU.uPal.value?.dispose(); tU.uOwn.value?.dispose(); sU.uShore.value?.dispose(); hU.uHeight.value?.dispose();
       parent.remove(group);
     }
@@ -386,7 +404,7 @@ function greenOf(m: M3Model): (x: number, y: number) => number {
 
 export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUniforms, fade: { value: number } = { value: 1 }, order = 2) {
   /* 2026-12-19: `fade` — the whole set's opacity (the hover outline fades in and out without a rebuild). */
-  const rU = { uPxK: { value: 0.001 }, uFade: fade, ...hU };
+  const rU = { uPxK: { value: 0.001 }, uFade: fade, uKerb: { value: [0.7, 0.7, 0.7] }, ...hU };
   const mat = new ShaderMaterial({
     vertexShader: RIBBON_VS, fragmentShader: RIBBON_FS, uniforms: { ...U, ...rU }, transparent: true, depthWrite: false,
     /* r9: both faces — a strip's winding follows the direction it was drawn in; with back faces culled half the ways (Start's roads,
@@ -406,6 +424,7 @@ export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUnif
     mesh,
     update(m: M3Model, pal: M3Palette): void {
       /* 2026-12-24: the raster and the ownership too — a path steps back where the ground shows group colours (`greenOf`). */
+      { const L = pathLook(pal.dark); rU.uKerb.value = [0, 1, 2].map((i) => L.kerb[i]! / Math.max(1, L.paved[i]!)); }
       const sig: unknown[] = [m.input.ribbons, m.terrain, m.raster, m.input.own?.key ?? '', m.input.regions];
       if (Array.isArray(key) && sig.every((v, i) => (key as unknown[])[i] === v)) return;
       key = sig;
@@ -475,11 +494,21 @@ export function createRibbons(parent: Object3D, U: LightUniforms, hU: HeightUnif
 
 /* -- Contact shadows and halos ------------------------------------------------------------------------------------------------------- */
 
-export interface BlobDraw { readonly x: number; readonly y: number; readonly foot: number; readonly r: number; readonly colour: Rgb; readonly a: number; readonly halo: boolean }
+/**
+ * A blob on the ground: a round contact shadow, a halo ring (`halo`), or (2026-12-24, guardians order §6, the mood) a LONG SOFT
+ * SHADOW — `long` world units beyond the object, away from the low sun (`m3Kit.shadowOf`; `r` its half-width).
+ */
+export interface BlobDraw { readonly x: number; readonly y: number; readonly foot: number; readonly r: number; readonly colour: Rgb; readonly a: number; readonly halo: boolean; readonly long?: number }
 
-export function createBlobs(parent: Object3D, U: LightUniforms, hU: HeightUniforms) {
+/** A long shadow's placement: local x along the shadow (dx, dy on the ground; half-length r + long / 2), local z across (half-width r). */
+export function longShadow(m: Matrix4, b: Pick<BlobDraw, 'x' | 'y' | 'foot' | 'r'>, long: number, dx: number, dy: number): Matrix4 {
+  const A = b.r + long / 2, B = b.r, off = A - b.r * 0.85;
+  return m.set(dx * A, 0, dy * B, b.x + dx * off, 0, 1, 0, b.foot + 0.12, -dy * A, 0, dx * B, -(b.y + dy * off), 0, 0, 0, 1);
+}
+
+export function createBlobs(parent: Object3D, U: LightUniforms, hU: HeightUniforms, segs = 3) {
   /* 3 × 3 pieces: draped on the ground in the vertex shader (18 triangles each). */
-  const geo = new PlaneGeometry(2, 2, 3, 3).rotateX(-Math.PI / 2);
+  const geo = new PlaneGeometry(2, 2, segs, segs).rotateX(-Math.PI / 2);
   const mat = new ShaderMaterial({ vertexShader: BLOB_VS, fragmentShader: BLOB_FS, uniforms: { uAmp: U.uAmp, uAmpM: U.uAmpM, ...hU }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   let cap = 64;
   let mesh = new InstancedMesh(geo, mat, cap);
@@ -488,7 +517,8 @@ export function createBlobs(parent: Object3D, U: LightUniforms, hU: HeightUnifor
   init();
   const m = new Matrix4();
   return {
-    update(list: readonly BlobDraw[]): void {
+    /** `dir`: where long shadows fall (ground x, y; `m3Kit.shadowOf`). */
+    update(list: readonly BlobDraw[], dir: { readonly dx: number; readonly dy: number } = { dx: 0.7071, dy: 0.7071 }): void {
       if (list.length > cap) {
         while (cap < list.length) cap *= 2;
         parent.remove(mesh); mesh.dispose();
@@ -497,9 +527,10 @@ export function createBlobs(parent: Object3D, U: LightUniforms, hU: HeightUnifor
         init();
       }
       list.forEach((b, i) => {
-        m.makeScale(b.r, 1, b.r).setPosition(b.x, b.foot + 0.12, -b.y);
+        const long = !b.halo && b.long !== undefined && b.long > 0.5;
+        if (long) longShadow(m, b, b.long!, dir.dx, dir.dy); else m.makeScale(b.r, 1, b.r).setPosition(b.x, b.foot + 0.12, -b.y);
         mesh.setMatrixAt(i, m);
-        col.setXYZW(i, b.colour[0] / 255, b.colour[1] / 255, b.colour[2] / 255, b.halo ? -b.a : b.a);
+        col.setXYZW(i, b.colour[0] / 255, b.colour[1] / 255, b.colour[2] / 255, b.halo ? -b.a : long ? 2 + Math.min(0.999, b.a) : b.a);
       });
       mesh.count = list.length;
       mesh.instanceMatrix.needsUpdate = true;

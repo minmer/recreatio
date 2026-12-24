@@ -942,45 +942,50 @@ for (const n of [250, 600]) {
     routeLink: (to, id, lesson) => (lesson ? (to === 'self' ? `#/zajecia/${id}/sam` : `#/zajecia/${id}`) : to === 'self' ? `#/odcinki/${id}` : null)
   }));
   const story = data.layers.stories.find((s) => !data.lessonIds.has(s.id)), lab = data.layers.labs[0], les = data.layers.stories.find((s) => data.lessonIds.has(s.id));
-  const panels = {
-    story: story === undefined ? '' : html({ item: { kind: 'story', id: story.id } }),
-    lab: lab === undefined ? '' : html({ item: { kind: 'lab', id: lab.id } }),
-    lesson: les === undefined ? '' : html({ item: { kind: 'story', id: les.id } }),
-    station: html({ tower: story?.stations[0]?.tower ?? [...world.places.keys()][0] }),
-    region: html({ at: data.map.regions.find((r) => r.children.length > 0)?.key ?? data.map.regions[0].key, regionPanel: true }),
-    check: html({}, true)
-  };
-  check('panels: story, lab, lesson, station, region and the view check each render (static markup)', Object.entries(panels).map(([k, h]) => `${k}:${/data-rg-panel="|data-rg-map-checks=/.test(h)}`), Object.keys(panels).map((k) => `${k}:true`));
-  check('story panel: leading question, start, parts, towers by role; the missing-prerequisite warning when required towers are not conquered', [
+  /* 2026-12-24 (MAP-USE-ORDER §3): every thing opens ONE box above itself — a name, at most one line, at most three buttons —
+     and its "More" is a full page with one way back (`initial.more` opens it in a static render). The old panels' content lives
+     on that page; the author's view check lives in the travel book. */
+  const boxOf = (h) => { const m = /<div class="wk-above rg-box is-([a-z]+)"[^>]*>([\s\S]*?)<\/div><\/div>/.exec(h); return m === null ? null : { kind: m[1], html: m[0], buttons: (m[2].match(/data-rg-action="/g) ?? []).length, lines: (m[2].match(/<p class="wk-above-line[^"]*" data-rg-box-line/g) ?? []).length }; };
+  const at0 = { story: { item: { kind: 'story', id: story.id } }, lab: { item: { kind: 'lab', id: lab.id } }, lesson: { item: { kind: 'story', id: les.id } }, station: { tower: story?.stations[0]?.tower ?? [...world.places.keys()][0] }, region: { at: data.map.regions.find((r) => r.children.length > 0)?.key ?? data.map.regions[0].key, regionPanel: true } };
+  const boxes = Object.fromEntries(Object.entries(at0).map(([k, i]) => [k, boxOf(html(i))]));
+  const panels = { ...Object.fromEntries(Object.entries(at0).map(([k, i]) => [k, html({ ...i, more: true })])), check: html({ legend: true }, true) };
+  const kindOf = { story: 'story', lab: 'lab', lesson: 'story', station: 'tower', region: 'region' };
+  check('boxes: story, lab, lesson, tower and region each open ONE box above the thing of their kind — a name, at most one line, at most three buttons, a close ×', Object.entries(boxes).map(([k, b]) => `${k}:${b !== null && b.kind === kindOf[k] && b.buttons >= 1 && b.buttons <= 3 && b.lines <= 1 && /data-rg-box-close=/.test(b.html) && (html(at0[k]).match(/class="wk-above rg-box/g) ?? []).length === 1}`), Object.keys(boxes).map((k) => `${k}:true`));
+  check('boxes: each "More" opens a full page with one way back (story, lab, lesson, station, region) and the view check is in the travel book', Object.entries(panels).map(([k, h]) => `${k}:${k === 'check' ? /data-rg-book=""/.test(h) && /data-rg-map-checks=/.test(h) : /class="rg-page rg-more"/.test(h) && (h.match(/data-rg-more-back=/g) ?? []).length === 1}`), Object.keys(panels).map((k) => `${k}:true`));
+  /* GUARDIANS-ORDER §7: what a person still asks comes from the learner's model (app-wm-person-check, the browser drive); without a
+     model nothing is asked: the leading question and "Listen". */
+  check('person box (a story): the leading question as its one line and "Listen"; without a learner model nobody asks (open)', [story.question === undefined || boxes.story.html.includes(story.question), /data-rg-action="listen"/.test(boxes.story.html), /data-rg-talk="open"/.test(boxes.story.html)], [true, true, true]);
+  check('story page: leading question, start, parts, towers by role; the missing-prerequisite warning when required towers are not conquered', [
     story.question === undefined || panels.story.includes('data-rg-question'), /data-rg-missing="\d+"/.test(panels.story) === (story.missing.length > 0), panels.story.includes(M.t('cogitaMapView.role.required')) === story.required.length > 0 || story.required.length === 0
   ], [true, true, true]);
-  check('story panel: the warning reads "Note: to understand it you need …" naming the missing towers', story.missing.length === 0 || panels.story.includes('Note: to understand it you need'), true);
-  check('lab panel: open or closed with how many towers are missing, needed vs used', [panels.lab.includes(`data-rg-lab-open="${lab.open ? 'yes' : 'no'}"`), lab.open || panels.lab.includes(M.t('cogitaMapView.lab.missing', { count: lab.missing }))], [true, true]);
-  check('story panel: "Open to everyone" only for a story that needs nothing; what it needs is named', [panels.story.includes('data-rg-for-all'), story.required.length > 0], [story.required.length === 0, true]);
-  check('station panel: "Stopping here" first, rows that switch the lens and focus the item, then state and actions', [panels.station.indexOf(M.t('cogitaRegions.station.title')) < panels.station.indexOf('data-rg-lead='), /data-rg-station-row=""/.test(panels.station)], [true, true]);
-  check('region panel: conquered/all, the items through it, its sub-regions, and no more the old "Check the region" / "Win back the fading" buttons (Trenuj / Atakuj of RegionPlay take their place when the host gives the model)', [/data-rg-done=/.test(panels.region), /data-rg-subregion=/.test(panels.region), /data-rg-check=""/.test(panels.region), /data-rg-review=/.test(panels.region)], [true, true, false, false]);
-  check('view check (authors): the panel lists the warnings (none for the example)', panels.check.includes('data-rg-map-checks="0"'), true);
-  /* Round 4: one route kind — the lesson opens the same route panel; play alone / lead in class wired to the existing screens. */
-  check('routes: a lesson opens the same route panel as an episode, with "Play on my own" and "Lead the lesson" (a lesson leads itself)', [
-    /data-rg-panel="story"[^>]*data-rg-route-kind="lesson"/.test(panels.lesson), panels.lesson.includes(`href="#/zajecia/${les?.id}/sam"`), panels.lesson.includes(`href="#/zajecia/${les?.id}"`),
-    /data-rg-panel="story"[^>]*data-rg-route-kind="episode"/.test(panels.story), panels.story.includes(`href="#/odcinki/${story.id}"`), panels.story.includes('data-rg-lead-class') && (data.leadBy.has(story.id) || panels.story.includes('data-rg-lead-none'))
+  check('person box: no letters over the person any more (GUARDIANS-ORDER §7: a speech bubble or a lock on the map instead)', /rg-walker-badge|data-rg-walker-mark/.test(boxes.story.html), false);
+  check('lab box and page: the box says what to conquer first when it is closed, the page open or closed with how many towers are missing, needed vs used', [panels.lab.includes(`data-rg-lab-open="${lab.open ? 'yes' : 'no'}"`), lab.open || panels.lab.includes(M.t('cogitaMapView.lab.missing', { count: lab.missing })), lab.open || /data-rg-box-line=""/.test(boxes.lab.html)], [true, true, true]);
+  check('story page: "Open to everyone" only for a story that needs nothing; what it needs is named', [panels.story.includes('data-rg-for-all'), story.required.length > 0], [story.required.length === 0, true]);
+  check('tower box and page: the box says its state in one line; the page has rows that switch the lens and focus the item, then the lead', [/data-rg-box-line=""/.test(boxes.station.html), /data-rg-station-row=""/.test(panels.station), panels.station.indexOf('data-rg-station-row') < panels.station.indexOf('data-rg-lead=')], [true, true, true]);
+  check('region page: conquered/all, the items through it, its sub-regions, and no more the old "Check the region" / "Win back the fading" buttons (Herausfordern / Kennenlernen of the challenge take their place when the host gives the model)', [/data-rg-done=/.test(panels.region), /data-rg-subregion=/.test(panels.region), /data-rg-check=""/.test(panels.region), /data-rg-review=/.test(panels.region)], [true, true, false, false]);
+  check('view check (authors): the travel book lists the warnings (none for the example)', panels.check.includes('data-rg-map-checks="0"'), true);
+  /* Round 4: one route kind — the lesson opens the same route page; play alone / lead in class wired to the existing screens. */
+  check('routes: a lesson opens the same route page as an episode, with "Play on my own" and "Lead the lesson" (a lesson leads itself)', [
+    /data-rg-more="story"[^>]*data-rg-route-kind="lesson"/.test(panels.lesson), panels.lesson.includes(`href="#/zajecia/${les?.id}/sam"`), panels.lesson.includes(`href="#/zajecia/${les?.id}"`),
+    /data-rg-more="story"[^>]*data-rg-route-kind="episode"/.test(panels.story), panels.story.includes(`href="#/odcinki/${story.id}"`), panels.story.includes('data-rg-lead-class') && (data.leadBy.has(story.id) || panels.story.includes('data-rg-lead-none'))
   ], [true, true, true, true, true, true]);
   const homeR = data.map.regions.find((r) => r.towers.some((t) => les?.stations.some((x) => x.tower === t))) ?? data.map.regions[0];
-  const rp = html({ at: homeR.key, regionPanel: true });
-  check('region panel: "Lessons and episodes" lists every route through it (one kind), a writer can mark today\'s lesson', [rp.includes(M.t('cogitaRegions.region.routes')), /data-rg-route-kind="lesson"/.test(rp), /data-rg-today=/.test(rp)], [true, true, true]);
-  const bc = html({ at: data.map.regions[0].key, regionPanel: true });
+  const rp = html({ at: homeR.key, regionPanel: true, more: true });
+  check('region page: "Lessons and episodes" lists every route through it (one kind), a writer can mark today\'s lesson', [rp.includes(M.t('cogitaRegions.region.routes')), /data-rg-route-kind="lesson"/.test(rp), /data-rg-today=/.test(rp)], [true, true, true]);
+  const bc = html({ at: data.map.regions[0].key, regionPanel: true, more: true });
   const shares = (/data-rg-badge-shares="(\d+),(\d+),(\d+)"/.exec(bc) ?? []).slice(1).map(Number);
-  check('region panel (round 5, was the badge card): the badge in words (conquered of all), shares summing to 100, ONE suggested action', [/data-rg-badge-card=/.test(bc), shares.length === 3 && shares[0] + shares[1] + shares[2] === 100, (bc.match(/data-rg-badge-action=/g) ?? []).length], [true, true, 1]);
-  /* Round 5: one line per thing (static render through initial.hint), at most HINT_MAX characters, nothing to press in it. */
-  const hintOf = (initial) => { const m = /<div class="rg-hint"[^>]*data-rg-hint="([a-z]+)"[^>]*>(.*?)<\/div>/.exec(html(initial)); return m === null ? null : { kind: m[1], text: m[2], button: /<button/.test(m[2]) }; };
+  check('region page (round 5, was the badge card): the badge in words (conquered of all), shares summing to 100, ONE suggested action', [/data-rg-badge-card=/.test(bc), shares.length === 3 && shares[0] + shares[1] + shares[2] === 100, (bc.match(/data-rg-badge-action=/g) ?? []).length], [true, true, 1]);
+  /* 2026-12-24 (§3): hovering shows only the name — no line, nothing to press (a tower inside its deepest region: above it a small tower answers as its region). */
+  const hintOf = (initial) => { const m = /<div class="rg-hint"[^>]*data-rg-hint="([a-z]+)"[^>]*>(.*?)<\/div>/.exec(html(initial)); return m === null ? null : { kind: m[1], text: m[2].replace(/<[^>]+>/g, ''), button: /<button/.test(m[2]) }; };
   const exTower = [...data.island.pos.keys()].find((id) => world.places.has(id));
   const hints = [
-    hintOf({ hint: { kind: 'region', key: data.map.regions[0].key } }), hintOf({ tower: undefined, hint: { kind: 'tower', id: exTower } }),
-    ...(data.island.connectors.length > 0 ? [hintOf({ hint: { kind: 'connector', key: data.island.connectors[0].key } })] : []), hintOf({ hint: { kind: 'start' } })
+    [hintOf({ hint: { kind: 'region', key: data.map.regions[0].key } }), null],
+    [hintOf({ at: data.map.leafOf.get(exTower), hint: { kind: 'tower', id: exTower } }), nameOf(exTower)]
   ];
-  check('hover line: region, tower, connector and Start each explain themselves in one line of at most 60 characters, without a button', hints.map((h) => h !== null && h.text.length > 0 && h.text.length <= 60 && !h.button), hints.map(() => true));
-  check('station panel: the battle (questions, minutes, the smaller way) and "Show the whole way"', [/data-rg-battle="(none|small|medium|large)"/.test(panels.station), /data-rg-battle-minutes="\d+"/.test(panels.station), /data-rg-way=""/.test(panels.station)], [true, true, true]);
-  const lg = html({ legend: true });
+  check('hover: a region and a tower show only their name (a long one shortened) — no line, no button', hints.map(([h, name]) => h !== null && h.text.length > 0 && !h.button && (name === null || h.text === name || (h.text.endsWith('…') && name.startsWith(h.text.slice(0, -1))))), hints.map(() => true));
+  check('tower page: the battle (questions, minutes, the smaller way) and "Show the whole way"', [/data-rg-battle="(none|small|medium|large)"/.test(panels.station), /data-rg-battle-minutes="\d+"/.test(panels.station), /data-rg-way=""/.test(panels.station)], [true, true, true]);
+  /* 2026-12-24 (GUARDIANS-ORDER §9): the signs live in "?" (`initial.help` for a static render; `initial.legend` opens the travel book). */
+  const lg = html({ help: true });
   const rows = [...lg.matchAll(/data-rg-legend-row="([a-zA-Z]+)"/g)].map((m) => m[1]);
   check('legend: opened, every row has a text (no key shown), the new symbols listed (heights by discs, the ready dot), no connector row (r9)', [/data-rg-legend="open"/.test(lg), rows.every((r) => !lg.includes(`cogitaRegions.legend.${r}`)), ['heightDiscs', 'ready'].every((k) => rows.includes(k)), rows.includes('connector')], [true, true, true, false]);
   /* Without any mapHints the same base still shows (proposal regions, layers at their towers). */
@@ -1209,13 +1214,14 @@ for (const n of [250, 600]) {
   check('colours: four group tints, desaturated (HSL saturation ≤ 0.5), parts of a group vary in lightness only', [CO.GROUP_TINT_HEX.length, CO.GROUP_TINT_HEX.every((h, i) => CO.rgbToHsl(CO.groupTint(i, 0, 'dark'))[1] <= 0.5), Math.abs(CO.rgbToHsl(CO.groupTint(2, -1, 'dark'))[0] - CO.rgbToHsl(CO.groupTint(2, 1, 'dark'))[0]) < 3], [4, true, true]);
 }
 
-/* -- 13. the map tour on the real map: four steps, each with text in all three languages; started by itself once per world --------------- */
+/* -- 13. the map tour on the real map: seven steps, each with text in all three languages; started by itself once per world --------------- */
 {
   const { readFile } = await import('node:fs/promises');
   /* Evening 2026-12-19: the seen mark lives in tourSeen.ts (storage + cookie + memory). */
   const tourSrc = (await readFile(`${W}regions/MapTour.tsx`, 'utf8')) + (await readFile(`${W}regions/tourSeen.ts`, 'utf8'));
   const steps = /TOUR_STEPS = \[([^\]]*)\]/.exec(tourSrc)?.[1].split(',').map((x) => x.trim().replace(/'/g, '')) ?? [];
-  check('tour: four steps — island, region, tower, legend', steps.join(','), 'island,region,tower,legend');
+  /* GUARDIANS-ORDER §9: the tour is extended by the guardians in three short steps (the guardian, the challenge, the people). */
+  check('tour: seven steps — island, region, tower, guardian, challenge, person, legend', steps.join(','), 'island,region,tower,guardian,challenge,person,legend');
   const texts = {};
   for (const l of ['en', 'de', 'pl']) texts[l] = JSON.parse(await readFile(`src/locales/${l}/cogitaWorld.json`, 'utf8')).tour;
   truth('tour: every step has a title and a text in en, de and pl', ['en', 'de', 'pl'].every((l) => steps.every((k) => typeof texts[l].step?.[k]?.title === 'string' && typeof texts[l].step?.[k]?.text === 'string')), '');

@@ -3,8 +3,9 @@
  * the drawing of the words is the one of the text lab (`TextSection.tsx`). What is this view's own:
  *
  * - the GESTURES (`textGestures.ts` decides): a tap takes the word (a verse number the verse); with a tool that marks words a drag
- *   sideways marks and up or down scrolls; without a tool a finger scrolls (a mouse takes a range); two fingers zoom; a long press
- *   takes a range — an extra way only, every range can be made by taps (the handles: tap one, then the word it should go to);
+ *   sideways marks and up or down scrolls; without a tool a finger scrolls (a mouse takes a range); two fingers zoom; every range
+ *   can be made by taps (the handles: tap one, then the word it should go to). 2026-12-24 (MAP-USE-ORDER §4): a finger may wander 10 px,
+ *   a mouse 4 px (`slopOf`, by the pointerType of the event) — scrolling with a finger never chooses a word; a long press means nothing;
  * - the HANDLES of a chosen piece (two, pulled or tapped): the change goes through `onDirect` — one entry of undo;
  * - THREE ZOOM LEVELS: overview (verse numbers and the colour bands of the groups), reading (≥ 17 px), close (one verse with the
  *   handles of all its pieces and their notes); never scrolling sideways;
@@ -21,7 +22,7 @@ import { TEXT_LINES, verseOf, type TextSource } from './textModel';
 import { readTextState, TextRun, type TextSeg } from './textRun';
 import { TextSection, type PieceLook, type WordRange } from './TextSection';
 import { otherEnd, piecesAt, readTextAt, tapAt, takesWords, verseAt, type TextAt, type TextHost } from './textBench';
-import { classify, pinchStep, GESTURE, type Gesture, type PathPoint } from './textGestures';
+import { classify, pinchStep, slopOf, type Gesture, type PathPoint } from './textGestures';
 import { distanceTo, linesOf, routeLinks, type LineBox, type LinkRoute, type LinkToDraw } from './textLines';
 import { groupTone, ownColours, shortLoc, toneOf } from './textWords';
 import './text.css';
@@ -445,15 +446,7 @@ export function TextView(props: Props) {
       capture(e);
       e.preventDefault();
     }
-    if (start.on === 'w' && kind === 'touch' && !locked) {
-      /* a finger resting on a word: a range begins there (an extra way; a tap and the handles do the same) */
-      g.timer = window.setTimeout(() => {
-        if (gest.current !== g || g.decided !== null) return;
-        g.decided = 'hold';
-        setDrag({ t: start.t, a: start.w, b: start.w });
-        navigator.vibrate?.(12);
-      }, GESTURE.hold);
-    }
+    /* 2026-12-24 (MAP-USE-ORDER §4) — a finger resting on a word no longer begins a range: a slow tap is a tap */
   };
   const move = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (fingers.current.has(e.pointerId)) fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -469,7 +462,7 @@ export function TextView(props: Props) {
     if (g.decided === null) {
       if (g.start.on === 'h') {
         const first = g.points[0]!;
-        if (Math.hypot(e.clientX - first.x, e.clientY - first.y) > GESTURE.slop) g.decided = 'handle';
+        if (Math.hypot(e.clientX - first.x, e.clientY - first.y) > slopOf(g.kind)) g.decided = 'handle';
       } else if (g.start.on === 'w') {
         const d = classify({ kind: g.kind, fingers: fingers.current.size, points: g.points, ended: false, marking: g.marking });
         if (d === 'scroll') { endGesture(); return; }
@@ -480,7 +473,7 @@ export function TextView(props: Props) {
           capture(e);
           setDrag({ t: g.start.t, a: g.start.w, b: g.start.w });
         }
-      } else if (Math.hypot(e.clientX - g.points[0]!.x, e.clientY - g.points[0]!.y) > GESTURE.slop) { endGesture(); return; }
+      } else if (Math.hypot(e.clientX - g.points[0]!.x, e.clientY - g.points[0]!.y) > slopOf(g.kind)) { endGesture(); return; }
     }
     if (g.decided === 'mark' || g.decided === 'range' || g.decided === 'hold' || g.decided === 'handle') {
       edgeScroll(e.clientY);

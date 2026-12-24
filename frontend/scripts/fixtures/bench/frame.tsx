@@ -51,6 +51,8 @@ const kit = q.get('kit') ?? 'text';
 const two = q.get('two') === '1';
 const withTasks = q.get('tasks') !== '0';
 const prepared = q.get('prepared') === '1';
+/* `long=1`: the text ten times as long (it scrolls: the box above a word must follow it, MAP-USE-ORDER §3) */
+const long = q.get('long') === '1';
 setAppLang(lang, false);
 
 const L = (en: string, de: string, pl: string) => ({ en, de, pl });
@@ -148,7 +150,7 @@ const PROGRAM = {
 
 /** `variant` 1: another bench whose text comes with a mark of its author (its own start, as written). */
 function makeObjects(variant = 0): BenchObject[] {
-  const text = new DemoText('text', NAMES.text[lang], PARAS[lang], ['bench-base#give', 'bench-base#noteOn', 'bench-text#split', 'bench-base#remove'],
+  const text = new DemoText('text', NAMES.text[lang], long ? Array.from({ length: 10 }, () => PARAS[lang]).flat() : PARAS[lang], ['bench-base#give', 'bench-base#noteOn', 'bench-text#split', 'bench-base#remove'],
     [{ id: 'cause', label: L('cause', 'Ursache', 'przyczyna')[lang] }, { id: 'same', label: L('same', 'gleich', 'to samo')[lang] }],
     [{ id: 'people', label: L('People', 'Personen', 'Osoby')[lang] }, { id: 'places', label: L('Places', 'Orte', 'Miejsca')[lang] }]);
   if (variant === 1) { text.segs = [{ id: 's1', group: 'pre', a: 0, b: 0 }]; text.n = 1; }

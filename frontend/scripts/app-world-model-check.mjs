@@ -2,14 +2,16 @@
  * 2026-12-18 — THE WORLD MODEL (`src/app/cogita/worldmap/model/`, spec Part B and the Part D rows for the engine), on synthetic
  * worlds only (hand-made towers, `wmFixtures.ts` generatedWorld with the regions view's nested regions):
  *   1. evidence: sources from `via`; own path does not count (but starts the clock); other towers' paths count; class votes and
- *      class-only questions never count; tries / first try; wrong voids; freshness = due (floor 0) or the floor; derived weight lower
+ *      class-only questions never count; tries / first try; wrong voids; freshness = due (floor 0) or the floor; derived weight lower.
+ *      2026-12-24 (guardians order §5): sampling and derived evidence only from answers before the learner's cut-over
+ *      (`legacyUntil`) — towers won stay won; new answers never sample and never derive (checked both ways)
  *   2. towers: level from fresh evidence (75 % / 90 %), conquered, validUntil, fading → faded, peak
  *   3. incremental recompute: one answer touches only its tower (+ its direct prerequisites when its own evidence changed) and the
  *      regions above (counted); the incremental state equals a full rebuild; `advance` touches only towers past validUntil
  *   4. ranks at 24 / 25 / 59 / 60 / 89 / 90 %, with and without a laboratory; core towers; grace period of a wobbling rank
- *   5. attack: 12–20 questions in regions of 10, 86 and 600 towers; one question per sub-region first; timer × `time` (= the
- *      contest's `timedRules`), late answers, speed bonus; honest result; prediction stored, never counted; self-rating start height
- *   6. battle: size before it starts, one level down after a wrong answer, a won battle conquers the tower
+ *   5./6. (the attack and the battle, `attack.ts`) — removed 2026-12-24: the challenge of the guardians replaces them
+ *      (`challenge.ts`, checked in scripts/app-wm-challenge-check.mjs). Here only how it meets the model: every region at every
+ *      level can be challenged (§9), and a tower won by a challenge fades like any other (§9b)
  *   7. situations ≤ 3, one per kind, consistent with the region state, deterministic; training ordered foundation first
  *   8. settings reader (defaults, problems, refs); a laboratory's needed towers and question groups (`fortressOf`: the code
  *      keeps its old name, WB-RUIN-2); traps; friendly streak; the adapter from the world
@@ -27,8 +29,7 @@ import { pathToFileURL } from 'node:url';
 const workspace = await mkdtemp(join(tmpdir(), 'app-world-model-'));
 const W = 'src/app/cogita/worldmap/';
 const entries = {
-  m: `${W}model/index.ts`, fx: `${W}wmFixtures.ts`, graph: `${W}wmGraph.ts`, lines: `${W}wmLines.ts`, rg: `${W}regions/rgBuild.ts`, hints: `${W}regions/rgHints.ts`,
-  rules: 'src/app/cogita/rules.ts'
+  m: `${W}model/index.ts`, fx: `${W}wmFixtures.ts`, graph: `${W}wmGraph.ts`, lines: `${W}wmLines.ts`, rg: `${W}regions/rgBuild.ts`, hints: `${W}regions/rgHints.ts`
 };
 await build({
   entryPoints: entries, bundle: true, format: 'esm', platform: 'node', outdir: workspace, logLevel: 'error', loader: { '.css': 'empty' },
@@ -36,7 +37,7 @@ await build({
 });
 globalThis.BroadcastChannel = undefined;
 const load = (n) => import(pathToFileURL(join(workspace, `${n}.js`)).href);
-const [M, F, G, L, RG, H, RU] = await Promise.all(Object.keys(entries).map(load));
+const [M, F, G, L, RG, H] = await Promise.all(Object.keys(entries).map(load));
 await rm(workspace, { recursive: true, force: true });
 
 let failed = 0;
@@ -72,8 +73,8 @@ const allRight = (mw, tower, at, via = 'rev') => mw.towers.get(tower).groups.map
 {
   const ctx = { pathTargets: new Map([['f/a', new Set(['A'])], ['f/b', new Set(['B'])]]), isVote: (v) => v === 'lesson-1', isTask: (v) => v === 'task-1', classOnly: (k) => k === 'c/vote' };
   const src = (via, key = 'c/g/A/0') => M.sourceOf({ key, via }, ['A'], ctx);
-  check('source: via → source', [undefined, '', 'rev-uuid', 'placement', 'attack:r:1', 'battle:t:1', 'run:x', 'fortress:l:1', 'episode:e', 'worksheet:w', 'class:c', 'podglad', 'f/a', 'f/b', 'lesson-1', 'task-1'].map((v) => src(v)),
-    ['review', 'review', 'review', 'placement', 'attack', 'battle', 'run', 'fortress', 'helper', 'lab', 'class', 'ignore', 'own', 'path', 'vote', 'task']);
+  check('source: via → source', [undefined, '', 'rev-uuid', 'placement', 'attack:r:1', 'battle:t:1', 'run:x', 'fortress:l:1', 'episode:e', 'worksheet:w', 'class:c', 'podglad', 'f/a', 'f/b', 'lesson-1', 'task-1', M.VIA.challenge('run 1'), M.VIA.talk('story', 'talk-1')].map((v) => src(v)),
+    ['review', 'review', 'review', 'placement', 'attack', 'battle', 'run', 'fortress', 'helper', 'lab', 'class', 'ignore', 'own', 'path', 'vote', 'task', 'trial', 'helper']);
   check('source: a class-only question is a vote, whatever its via', src('rev', 'c/vote'), 'vote');
 }
 {
@@ -104,9 +105,14 @@ const allRight = (mw, tower, at, via = 'rev') => mw.towers.get(tower).groups.map
   check('evidence list carries {at, correct, firstTry, source, weight}', M.evidenceOf([{ at: T0, correctness: 0, source: 'review', via: 'x' }, { at: T0 + 1, correctness: 1, source: 'review', via: 'x' }]).map((e) => [e.correct, e.firstTry, e.source, e.weight]), [[false, false, 'review', 1], [true, false, 'review', 1]]);
   const v = M.buildModel(mw, [ans('g/A/0', T0, 1, 'rev'), ans('g/A/0', T0 + MIN, 0, 'rev')], T0 + 2 * MIN);
   check('a later wrong answer voids the evidence (wrongNow)', [v.groups.get('g/A/0').evidence, v.groups.get('g/A/0').wrongNow], [null, true]);
-  const sample = M.buildModel(mw, [ans('g/A/0', T0, 1, 'attack:r:1'), ans('g/A/1', T0 + 1000, 1, 'attack:r:1'), ans('g/A/2', T0 + 2000, 0, 'attack:r:1')], T0 + MIN);
+  const sampled = [ans('g/A/0', T0, 1, 'attack:r:1'), ans('g/A/1', T0 + 1000, 1, 'attack:r:1'), ans('g/A/2', T0 + 2000, 0, 'attack:r:1')];
+  const sample = M.buildModel(mw, sampled, T0 + MIN, { legacyUntil: T0 + MIN });
   const t = sample.towers.get('A');
-  check('attack samples: two right = 0,9 for the other unvoided groups; the wrong group counts 0 → (1+1+0+0,9)/4 = 72,5 %, level 0', [Math.round(t.share * 1000) / 1000, t.level], [0.725, 0]);
+  check('LEGACY (answers before the cut-over) attack samples: two right = 0,9 for the other unvoided groups; the wrong group counts 0 → (1+1+0+0,9)/4 = 72,5 %, level 0', [Math.round(t.share * 1000) / 1000, t.level], [0.725, 0]);
+  const unsampled = M.buildModel(mw, sampled, T0 + MIN).towers.get('A');
+  check('guardian rules: new answers never sample — only the answered groups count → (1+1+0+0)/4 = 50 %', [unsampled.share, unsampled.level], [0.5, 0]);
+  const cut = M.buildModel(mw, sampled, T0 + MIN, { legacyUntil: T0 + 500 }).towers.get('A');
+  check('the cut-over between the answers: only the answer before it samples (one sample = 0,45) → (1+1+0+0,45)/4 = 61,25 %', Math.round(cut.share * 10000) / 10000, 0.6125);
 }
 {
   /* Levels 75 / 90, freshness, validUntil, fading → faded. */
@@ -133,14 +139,17 @@ const allRight = (mw, tower, at, via = 'rev') => mw.towers.get(tower).groups.map
 {
   /* Derived evidence: lower weight. */
   const mw = hand([['P', [], 10], ['T', ['P'], 10]]);
-  const full = M.buildModel(mw, allRight(mw, 'T', T0), T0 + MIN);
+  const legacy = { legacyUntil: T0 + MIN };
+  const full = M.buildModel(mw, allRight(mw, 'T', T0), T0 + MIN, legacy);
   const p = full.towers.get('P'), t = full.towers.get('T');
-  check('derived: a fully known dependant gives its prerequisite 0,9 (direct: 1) — lower weight', [t.share, p.own, Math.round(p.derived * 100) / 100, Math.round(p.share * 100) / 100], [1, 0, 0.9, 0.9]);
-  truth('derived: weight lower than direct', p.share < t.share && M.DERIVED_WEIGHT < 1);
-  const nine = M.buildModel(mw, allRight(mw, 'T', T0).slice(0, 9), T0 + MIN);
-  check('derived: 9/10 known above → 0,81 below: level 1, not conquered', [nine.towers.get('P').level, nine.towers.get('P').conquered], [1, false]);
-  const direct = M.buildModel(mw, allRight(mw, 'P', T0), T0 + MIN);
-  check('derived never flows upwards (P known → T untouched)', direct.towers.get('T').share, 0);
+  check('LEGACY derived: a fully known dependant gives its prerequisite 0,9 (direct: 1) — lower weight', [t.share, p.own, Math.round(p.derived * 100) / 100, Math.round(p.share * 100) / 100], [1, 0, 0.9, 0.9]);
+  truth('LEGACY derived: weight lower than direct', p.share < t.share && M.DERIVED_WEIGHT < 1);
+  const nine = M.buildModel(mw, allRight(mw, 'T', T0).slice(0, 9), T0 + MIN, legacy);
+  check('LEGACY derived: 9/10 known above → 0,81 below: level 1, not conquered', [nine.towers.get('P').level, nine.towers.get('P').conquered], [1, false]);
+  const direct = M.buildModel(mw, allRight(mw, 'P', T0), T0 + MIN, legacy);
+  check('LEGACY derived never flows upwards (P known → T untouched)', direct.towers.get('T').share, 0);
+  const now = M.buildModel(mw, allRight(mw, 'T', T0), T0 + MIN).towers.get('P');
+  check('guardian rules: new answers above never derive — P stays at 0 (it is won in the normal way, when nothing is missing)', [now.derived, now.share, now.conquered], [0, 0, false]);
 }
 
 /* == 2./3. Generated worlds with nested regions; incremental recompute ======================================================= */
@@ -153,7 +162,7 @@ function generated(places, seed = 7) {
   const mi = M.modelInputOf({ world, lines, cards, map });
   return { world, lines, map, mw: M.buildModelWorld(mi), mi };
 }
-const g10 = generated(10, 3), g86 = generated(86, 5), g600 = generated(600, 7);
+const g10 = generated(10, 3), g600 = generated(600, 7);
 {
   const { mw, map, world } = g600;
   check('adapter: every tower, every region of the regions view under ROOT', [mw.towers.size, mw.regions.size, mw.regions.get(M.ROOT).towers.length], [600, map.nodes.size + 1, 600]);
@@ -173,7 +182,9 @@ const g10 = generated(10, 3), g86 = generated(86, 5), g600 = generated(600, 7);
   const rnd = (() => { let a = 42; return () => { a = (a * 1103515245 + 12345) % 2147483648; return a / 2147483648; }; })();
   const pre = [];
   for (let i = 0; i < 400; i += 1) { const t = ids[Math.floor(rnd() * ids.length)]; const gs = mw.towers.get(t).groups; pre.push(ans(gs[Math.floor(rnd() * gs.length)], T0 + i * MIN, rnd() < 0.8 ? 1 : 0, rnd() < 0.5 ? 'rev' : 'attack:x:1')); }
-  let st = M.buildModel(mw, pre, T0 + 400 * MIN);
+  /* The cut-over in the middle of the answers: the first 200 keep sampling and derived evidence, the rest do not. */
+  const opts = { legacyUntil: T0 + 200 * MIN };
+  let st = M.buildModel(mw, pre, T0 + 400 * MIN, opts);
   /* A wrong answer on an untouched tower: exactly its tower and the regions above. */
   const fresh = ids.find((id) => mw.towers.get(id).needs.length > 0 && mw.towers.get(id).groups.every((g) => !st.groups.has(g)));
   const s1 = M.applyAnswers(mw, st, [ans(mw.towers.get(fresh).groups[0], T0 + 401 * MIN, 0, 'rev')]);
@@ -189,7 +200,7 @@ const g10 = generated(10, 3), g86 = generated(86, 5), g600 = generated(600, 7);
   for (let i = 0; i < 60; i += 1) { const t = ids[Math.floor(rnd() * ids.length)]; const gs = mw.towers.get(t).groups; more.push(ans(gs[Math.floor(rnd() * gs.length)], T0 + (410 + i) * MIN, rnd() < 0.7 ? 1 : 0, 'rev')); }
   let maxTouched = 0;
   for (const a of more) { st = M.applyAnswers(mw, st, [a]); maxTouched = Math.max(maxTouched, st.touched.towers.length); }
-  const full = M.buildModel(mw, [...pre, ans(mw.towers.get(fresh).groups[0], T0 + 401 * MIN, 0, 'rev'), ans(mw.towers.get(fresh).groups[1], T0 + 402 * MIN, 1, 'rev'), ...more], st.now);
+  const full = M.buildModel(mw, [...pre, ans(mw.towers.get(fresh).groups[0], T0 + 401 * MIN, 0, 'rev'), ans(mw.towers.get(fresh).groups[1], T0 + 402 * MIN, 1, 'rev'), ...more], st.now, opts);
   const pack = (s) => JSON.stringify([[...s.towers.values()].map((t) => [t.id, t.level, t.conquered, t.validUntil, t.faded, t.met]), [...s.regions.values()].map((r) => [r.key, r.never, r.met, r.conquered, r.conqueredTowers, r.fadedTowers])]);
   check('incremental: 60 answers one by one = one full rebuild (towers and regions)', pack(st) === pack(full), true);
   truth('incremental: no answer touched more than its tower and its direct prerequisites', maxTouched <= 1 + Math.max(...[...mw.towers.values()].map((t) => t.needs.length)), String(maxTouched));
@@ -250,124 +261,27 @@ const g10 = generated(10, 3), g86 = generated(86, 5), g600 = generated(600, 7);
   check('rank names: world override per language, else the default key', [M.rankName({ pl: ['Rekrut', 'Łącznik', 'Żołnierz', 'Dowódca'] }, 4, 'pl'), M.rankName({ pl: ['a', 'b', 'c', 'd'] }, 1, 'de'), M.rankName({ '*': ['a', 'b', 'c', 'd'] }, 2, 'de'), M.rankNameKey(3)], ['Dowódca', null, 'b', 'cogitaWorldRanks.r3']);
 }
 
-/* == 5. Attack ================================================================================================================== */
-/** A learner who knows every tower up to depth k (right), nothing above (wrong). */
-function play(s, knows, ms = 4000) {
-  let st = s;
-  for (let guard = 0; guard < 200 && !st.done; guard += 1) {
-    const q = M.nextQuestion(st);
-    st = M.answer(st, { correct: knows(q.tower), ms });
+/* == 5./6. A challenge run (the attack and the battle are gone; scripts/app-wm-challenge-check.mjs checks the machine) ===== */
+/**
+ * One run as the screen plays it: nextAsk → the answer recorded with the run's via → answerChallenge → the marks kept
+ * (gaveWayWrites). `knows(tower)` → right. Returns the recorded answers, the kept values and the model after a reload.
+ */
+function challengeRun(mw, target, knows, id, at = T0) {
+  const cw = M.challengeWorldOf(mw);
+  const answers = [], values = {};
+  let now = at;
+  let cs = M.startChallenge(cw, M.buildModel(mw, [], at), target, at, id);
+  for (let guard = 0; guard < 500 && !cs.done; guard += 1) {
+    const q = M.nextAsk(cw, cs);
+    if (q === null) break;
+    now += 4000;
+    const right = knows(q.tower);
+    answers.push(ans(q.group, now, right ? 1 : 0, M.VIA.challenge(id)));
+    const r = M.answerChallenge(cw, cs, q, right, 4000, now);
+    if (r.effect.gaveWay.length > 0) Object.assign(values, M.gaveWayWrites(r.state, r.effect.gaveWay, now));
+    cs = r.state;
   }
-  return st;
-}
-{
-  for (const [name, g] of [['10', g10], ['86', g86], ['600', g600]]) {
-    const { mw } = g;
-    const st = M.buildModel(mw, [], T0);
-    const maxDepth = Math.max(...[...mw.towers.values()].map((t) => t.depth));
-    const counts = [];
-    for (const [who, knows] of [['nothing', () => false], ['half', (t) => mw.towers.get(t).depth <= maxDepth / 2], ['all', () => true]]) {
-      const a = play(M.startAttack({ id: `a${name}${who}`, world: mw, state: st, region: M.ROOT, now: T0 }), knows);
-      counts.push(a.log.length);
-    }
-    truth(`attack: ${name} towers → 12–20 questions (nothing / half / all known)`, counts.every((n) => n >= 12 && n <= 20), counts.join('/'));
-  }
-  for (const [name, g] of [['86', g86], ['600', g600]]) {
-    const { mw } = g;
-    const st = M.buildModel(mw, [], T0);
-    const kids = mw.regions.get(M.ROOT).children;
-    const a = play(M.startAttack({ id: `sp${name}`, world: mw, state: st, region: M.ROOT, now: T0 }), () => true);
-    const first = a.log.slice(0, kids.length).map((r) => r.question.bucket);
-    check(`attack: ${name} towers — first one question per sub-region (${kids.length}), in their order`, first, kids);
-    check(`attack: ${name} towers — those first questions are the spread phase`, a.log.slice(0, kids.length).every((r) => r.question.phase === 'spread'), true);
-  }
-  /* Adaptive: a wrong answer goes one level down. */
-  {
-    const { mw } = g86;
-    const st = M.buildModel(mw, [], T0);
-    let a = M.startAttack({ id: 'down', world: mw, state: st, region: M.ROOT, now: T0, self: 'good' });
-    const kids = mw.regions.get(M.ROOT).children.length;
-    for (let i = 0; i < kids; i += 1) a = M.answer(a, { correct: true, ms: 3000 });
-    /* now outside the spread: make one wrong on a tower with prerequisites inside the region */
-    let tries = 0;
-    while (!a.done && (mw.towers.get(a.current.tower).needs.length === 0 || a.current.phase === 'confirm') && tries < 10) { a = M.answer(a, { correct: true, ms: 3000 }); tries += 1; }
-    const wrongAt = a.current.tower;
-    a = M.answer(a, { correct: false, ms: 3000 });
-    check('attack: after a wrong answer the next question is one level down (a direct prerequisite)', [a.current.phase, mw.towers.get(wrongAt).needs.includes(a.current.tower)], ['down', true]);
-  }
-  /* Self-rating sets the start height; later the rank. */
-  {
-    const { mw } = g10;
-    const st = M.buildModel(mw, [], T0);
-    const h = (tower) => { const ds = [...new Set(mw.regions.get(M.ROOT).towers.map((t) => mw.towers.get(t).depth))].sort((x, y) => x - y); return ds.indexOf(mw.towers.get(tower).depth) / (ds.length - 1); };
-    const firstH = (self, rank) => { const a = M.startAttack({ id: 'sr', world: mw, state: st, region: M.ROOT, now: T0, self, ...(rank ? { rank } : {}) }); return [Math.round(h(a.current.tower) * 100) / 100, a.startFrom, a.start]; };
-    const [n, s, gd] = [firstH('new'), firstH('some'), firstH('good')];
-    truth('placement: the self-rating sets the start height (new < some < good)', n[0] < s[0] && s[0] < gd[0], `${n[0]} < ${s[0]} < ${gd[0]}`);
-    check('placement: no separate test — it is the attack, started from the self-rating', [n[1], s[1], gd[1]], ['self', 'self', 'self']);
-    check('placement: later the rank takes this role (rank 3 → start 0.7, from the rank)', firstH('new', 3).slice(1), ['rank', 0.7]);
-    const values = {};
-    check('placement: the self-rating is asked once, at the first entry', [M.asksSelfRating(values, M.ROOT, st), M.selfRatingWrite(M.ROOT, 'some'), M.asksSelfRating(M.selfRatingWrite(M.ROOT, 'some'), M.ROOT, st), M.readSelfRating(M.selfRatingWrite(M.ROOT, 'good'), M.ROOT)],
-      [true, { [`~self.${M.ROOT}`]: 2 }, false, 'good']);
-  }
-  /* Timer × time, late answers, speed bonus. */
-  {
-    const mw = hand([['A', [], ['slow', 'quick']], ['B', ['A'], 2]], { groupTime: { slow: 3 } });
-    const st = M.buildModel(mw, [], T0);
-    let a = M.startAttack({ id: 'clock', world: mw, state: st, region: M.ROOT, now: T0, self: 'new' });
-    const seen = new Map();
-    for (let i = 0; i < 6 && !a.done; i += 1) { seen.set(a.current.group, [a.current.seconds, a.current.bonusSeconds]); a = M.answer(a, { correct: true, ms: 1000 }); }
-    const timed = RU.timedRules(RU.DEFAULT_RULES, 3);
-    check('timer: the contest clock × the question\'s time (= timedRules)', seen.get('slow'), [timed.roundTimer.seconds, timed.bonusTimer.seconds]);
-    check('timer: time 1 → the contest clock itself', seen.get('quick'), [RU.DEFAULT_RULES.roundTimer.seconds, RU.DEFAULT_RULES.bonusTimer.seconds]);
-    const c = M.clockOfRules();
-    check('speed bonus: full at once, 0 at the end of the window, 0 when wrong; a slower question gets a longer window', [M.speedOf(c, 1, 0, true), M.speedOf(c, 1, 10_000, true), M.speedOf(c, 1, 1000, false), M.speedOf(c, 3, 12_000, true) > 0, M.speedOf(c, 1, 12_000, true)], [1, 0, 0, true, 0]);
-    let late = M.startAttack({ id: 'late', world: mw, state: st, region: M.ROOT, now: T0 });
-    const lq = late.current;
-    late = M.answer(late, { correct: true, ms: lq.seconds * 1000 + 1 });
-    check('timer: an answer after the clock counts as wrong (recorded with correctness 0)', [late.log[0].late, late.log[0].correctness, late.model.groups.get(lq.group).wrongNow], [true, 0, true]);
-    check('timer: answers go out with the attack via', lq.via, `attack:${M.ROOT}:late`);
-  }
-  /* Honest result, prediction. */
-  {
-    const { mw } = g86;
-    const st = M.buildModel(mw, [], T0);
-    const maxDepth = Math.max(...[...mw.towers.values()].map((t) => t.depth));
-    const knows = (t) => mw.towers.get(t).depth <= maxDepth / 3;
-    const a = play(M.startAttack({ id: 'honest', world: mw, state: st, region: M.ROOT, now: T0, prediction: 5 }), knows);
-    const r = M.result(a);
-    truth('result: every held tower is conquered in the model afterwards, every other asked one is not', r.towers.every((x) => (x.verdict === 'held') === (a.model.towers.get(x.tower).conquered === true)));
-    truth('result: unsure = some right or a level; notYet = nothing', r.towers.every((x) => x.verdict !== 'unsure' || x.right > 0 || x.level > 0) && r.towers.every((x) => x.verdict !== 'notYet' || (x.right === 0 && x.level === 0)));
-    check('result: "x z y utrzymane" counts the asked towers', [r.summary.held, r.summary.of], [r.held.length, r.towers.length]);
-    truth('result: no tower held that the learner does not know', r.held.every(knows), r.held.join(','));
-    check('result: tooEarly when fewer than half are held', r.tooEarly, r.held.length * 2 < r.towers.length);
-    const noGuess = M.result(play(M.startAttack({ id: 'honest', world: mw, state: st, region: M.ROOT, now: T0 }), knows));
-    check('prediction: stored with the result, never counted (same verdicts without it)', [JSON.stringify(noGuess.towers) === JSON.stringify(r.towers), r.write[`~attack.${M.ROOT}.guess`], noGuess.write[`~attack.${M.ROOT}.guess`], r.predictionOff], [true, 5, undefined, r.held.length - 5]);
-    const tooEarly = M.result(play(M.startAttack({ id: 'early', world: mw, state: st, region: M.ROOT, now: T0, self: 'good' }), () => false));
-    check('result: an attack that comes too early holds nothing and says so', [tooEarly.summary.held, tooEarly.tooEarly], [0, true]);
-    const all = M.result(play(M.startAttack({ id: 'all', world: mw, state: st, region: M.ROOT, now: T0 }), () => true));
-    truth('result: derived evidence lifts towers below held ones (listed, not asked)', all.below.length > 0, String(all.below.length));
-  }
-}
-
-/* == 6. Battle ================================================================================================================== */
-{
-  const mw = hand([['A', [], 3], ['B', ['A'], 3], ['C', ['B'], 4]]);
-  const st = M.buildModel(mw, allRight(mw, 'A', T0), T0 + MIN);
-  const size = M.battleSize(mw, st, 'C');
-  check('battle size: C (4) + unconquered B (3); A conquered; below = B', [size.questions, size.below, size.size, size.scope], [7, ['B'], 'small', ['C', 'B']]);
-  check('battle size: minutes by the questions\' time', size.minutes, 4);
-  let b = M.startBattle({ id: 'b1', world: mw, state: st, tower: 'C', now: T0 + MIN });
-  check('battle: starts at its tower, records with the battle via', [b.current.tower, b.current.via, b.budget], ['C', 'battle:C:b1', 7]);
-  b = M.answer(b, { correct: false, ms: 2000 });
-  check('battle: a wrong answer goes one level down', b.current.tower, 'B');
-  for (let i = 0; i < 3; i += 1) b = M.answer(b, { correct: true, ms: 2000 });
-  check('battle: B held → back up to C', [b.model.towers.get('B').conquered, b.current?.tower], [true, 'C']);
-  b = play(b, () => true);
-  const br = M.result(b);
-  check('battle: one wrong on C (of 4) → not won, honest', [br.won, br.held, br.unsure], [false, ['B'], ['C']]);
-  const big = hand([['P', [], 6], ['Q', ['P'], 10]]);
-  const win = play(M.startBattle({ id: 'b2', world: big, state: M.buildModel(big, [], T0), tower: 'Q', now: T0 }), () => true);
-  check('battle: won at the top → only the tower\'s questions; the tower below conquered too (derived)', [M.result(win).won, win.log.length, win.model.towers.get('P').conquered], [true, 10, true]);
+  return { cs, answers, values, now, model: M.buildModel(mw, answers, now, { gave: M.gaveOf(values) }) };
 }
 
 /* == 7. Situations and training ================================================================================================= */
@@ -445,16 +359,19 @@ function play(s, knows, ms = 4000) {
   const { mw } = g600;
   const st = M.buildModel(mw, [], T0);
   const bad = [];
+  const cw = M.challengeWorldOf(mw);
   for (const r of mw.regions.values()) {
-    const a = M.startAttack({ id: `every-${r.key}`, world: mw, state: st, region: r.key, now: T0 });
+    const cs = M.startChallenge(cw, st, { kind: 'region', region: r.key }, T0, `every-${r.key}`);
+    const q = M.nextAsk(cw, cs);
     const tr = M.trainingOf(mw, st, M.readRank(mw, st, r.key, M.DEFAULT_MODEL_SETTINGS.ranks));
-    if (a.current === null || !r.towers.includes(a.current.tower) || tr.to !== 2 || tr.towers.length === 0) bad.push(r.key);
-    if (a.budget < 12 || a.budget > 20) bad.push(`${r.key}:budget`);
+    if (q === null || !r.towers.includes(q.tower) || tr.to !== 2 || tr.towers.length === 0) bad.push(r.key);
+    if (cs.stages.some((x) => x.length === 0 || x.length > M.STAGE_MAX)) bad.push(`${r.key}:stages`);
+    if (cs.stages.flat().length !== r.towers.length || !cs.stages.flat().every((t) => r.towers.includes(t))) bad.push(`${r.key}:towers`);
   }
-  check('Trenuj / Atakuj: every region at every level has an attack (12–20) and a training', bad, []);
-  const leaf = [...g10.mw.regions.values()].find((r) => r.key !== M.ROOT && r.children.length === 0);
-  const a10 = play(M.startAttack({ id: 'leaf10', world: g10.mw, state: M.buildModel(g10.mw, [], T0), region: leaf.key, now: T0 }), () => false);
-  check('attack: a leaf region of 10 towers (no sub-regions) → 12 questions', [leaf.towers.length, a10.log.length], [10, 12]);
+  check('Herausfordern / Kennenlernen: every region at every level can be challenged (each of its towers in exactly one stage of at most STAGE_MAX) and has a training', bad, []);
+  const leaf = [...g10.mw.regions.values()].find((r) => r.key !== M.ROOT && r.children.length === 0 && r.towers.length <= M.STAGE_MAX);
+  const lc = M.startChallenge(M.challengeWorldOf(g10.mw), M.buildModel(g10.mw, [], T0), { kind: 'region', region: leaf.key }, T0, 'leaf');
+  check('challenge: a leaf region (no sub-regions, at most STAGE_MAX towers) is one stage, gathered round its own centre', [lc.stages.length, lc.stages[0].length, lc.gathering], [1, leaf.towers.length, { center: 'region', key: leaf.key }]);
 }
 {
   const world = G.readWorld({ entries: [{ id: 'A', kinds: ['topic'], label: 'A', refs: [] }, ...['a', 'b', 'c'].map((q) => ({ id: q, kinds: ['question'], label: q, refs: [{ field: 'about', to: 'A' }] }))], cards: ['a', 'b', 'c'].map((q) => ({ key: q, question: q, about: ['A'] })), flows: [] });
@@ -471,11 +388,13 @@ function play(s, knows, ms = 4000) {
 {
   const HOUR = 60 * MIN;
   const mw = hand([['A', [], 4], ['B', ['A'], 4]], { regions: [{ key: 'r', parent: null, towers: ['A', 'B'] }] });
-  /* An attack just won A (default floor: fresh one day). */
-  const won = play(M.startAttack({ id: 'fade', world: mw, state: M.buildModel(mw, [], T0), region: 'r', now: T0 }), () => true);
+  /* A challenge just won A: its guardian gave way, the mark is kept (default floor: fresh one day). */
+  const won = challengeRun(mw, { kind: 'tower', tower: 'A' }, () => true, 'fade');
+  check('won by a challenge: every question of A answered right, the guardian gave way, the mark kept → conquered after a reload; without the mark not',
+    [won.answers.length, won.cs.won, Object.keys(won.values), M.buildModel(mw, won.answers, won.now).towers.get('A').conquered], [4, ['A'], ['~gave.fade.A'], false]);
   const A = won.model.towers.get('A');
   const sitNow = M.situationsOf({ world: mw, state: won.model, at: 'r', now: won.model.now });
-  check('just conquered by an attack: level kept a day, NOT fading, no defence situation, map count 0',
+  check('just conquered by a challenge: level kept a day, NOT fading, no defence situation, map count 0',
     [A.conquered, A.validUntil !== null && A.validUntil - won.model.now < M.FADING_SOON, M.isFading(A, won.model.now), sitNow.some((s) => s.kind === 'defence'), M.fadingCount(won.model.towers.values(), won.model.now), M.fadingIn(mw, won.model, 'r', won.model.now)],
     [true, true, false, false, 0, []]);
   /* The same evidence aging: 20 hours later the day is running out → fading, defence offered for exactly these towers. */

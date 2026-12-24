@@ -39,23 +39,51 @@ export function lightUniforms(): LightUniforms {
   };
 }
 
+/*
+  2026-12-24 (guardians order §6, "the mood of the world") — A WARM, LOW SUN. The sun stands lower than before (SUN_ELEV: about 34°
+  by day, 29° in the dark look; was 47° / 36°) and is warm (SUN_WARM multiplies its colour; the dark look a little less), the sky's
+  fill a touch cooler and stronger, so a flat field keeps about its brightness (−3 %) while walls towards the sun gain light and
+  walls away from it stay in the sky's soft light — the modelling of a late afternoon. The long soft shadows are ground blobs that
+  fall away from the sun (`shadowOf`: direction and length per unit of height). No shadow maps: the same cost on every tier.
+*/
+export const SUN_ELEV = { day: 0.6, dark: 0.5 } as const;
+export const SUN_WARM = { day: [1, 0.9, 0.76], dark: [1, 0.95, 0.86] } as const;
+/** The sky's fill: a hair cooler than neutral (the shadows read blue-grey, never brown). */
+const SKY_COOL = [0.97, 0.99, 1.03] as const;
+const SUN_AZ = (-135 * Math.PI) / 180;
+
+/** Where shadows fall (ground x, y: away from the sun) and how long a shadow is per unit of height (soft: 0.62 × the true length). */
+export function shadowOf(pal: Pick<M3Palette, 'dark'>): { readonly dx: number; readonly dy: number; readonly perH: number } {
+  const elev = pal.dark ? SUN_ELEV.dark : SUN_ELEV.day;
+  return { dx: -Math.sin(SUN_AZ), dy: -Math.cos(SUN_AZ), perH: 0.62 / Math.tan(elev) };
+}
+
 /**
- * The light of a palette: the sun from the south-west (behind the camera's left at north up: the faces the camera sees are lit), high by day and low and pale at night; the sky from above,
- * the land's bounce from below.
+ * The colour of those shadows: the ink half way to black, a little blue (shadows under a warm sun read cool); in the dark look (light
+ * ink) a deep blue-black, so a shadow darkens the ground there too (before: the light ink's grey, hardly darker than the ground).
+ */
+export function shadowTone(pal: Pick<M3Palette, 'ink' | 'dark'>): Rgb {
+  return pal.dark ? [10, 14, 28] : mixRgb(mixRgb(pal.ink, [0, 0, 0], 0.5), [24, 34, 64], 0.3);
+}
+
+/**
+ * The light of a palette: the sun from the south-west (behind the camera's left at north up: the faces the camera sees are lit), low
+ * and warm (above); the sky from above, the land's bounce from below.
  */
 export function lightingOf(pal: M3Palette): { sun: number[]; sunCol: number[]; skyCol: number[]; bounce: number[]; fogCol: number[] } {
-  const elev = pal.dark ? 0.62 : 0.82, az = (-135 * Math.PI) / 180;
+  const elev = pal.dark ? SUN_ELEV.dark : SUN_ELEV.day, az = SUN_AZ;
   /* Ground direction towards the sun (SW: x −, y −) → three (x, h, −y). */
   const gx = Math.sin(az), gy = Math.cos(az);
   const c = Math.cos(elev);
   const sky = rgb01(pal.sky);
-  const sunK = pal.dark ? 0.34 : 0.52, skyK = pal.dark ? 0.55 : 0.6;
+  const sunK = pal.dark ? 0.4 : 0.62, skyK = pal.dark ? 0.57 : 0.63;
+  const warm = pal.dark ? SUN_WARM.dark : SUN_WARM.day;
   const glow = rgb01(pal.glow.colour);
   const land = rgb01(pal.land);
   return {
     sun: [gx * c, Math.sin(elev), -gy * c],
-    sunCol: [0, 1, 2].map((i) => sunK * (0.75 + 0.25 * (glow[i]! * pal.glow.a + (1 - pal.glow.a)))),
-    skyCol: [0, 1, 2].map((i) => skyK * (0.8 + 0.2 * sky[i]!)),
+    sunCol: [0, 1, 2].map((i) => sunK * warm[i]! * (0.75 + 0.25 * (glow[i]! * pal.glow.a + (1 - pal.glow.a)))),
+    skyCol: [0, 1, 2].map((i) => skyK * SKY_COOL[i]! * (0.8 + 0.2 * sky[i]!)),
     bounce: [0, 1, 2].map((i) => skyK * 0.62 * (0.75 + 0.25 * land[i]!)),
     fogCol: sky
   };

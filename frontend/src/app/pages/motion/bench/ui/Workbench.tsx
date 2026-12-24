@@ -107,6 +107,17 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPan
   const d = bench.kits.defaults;
   const shownObjects = useMemo(() => bench.shown.map((id) => bench.objects.get(id)).filter((x): x is BenchObject => x !== undefined), [bench.shown, bench.objects]);
 
+  /* -- 2026-12-24 (MAP-USE-ORDER §4 "Finger and mouse"): after a touch, the mouse events a browser imitates light nothing up — the hover
+   *  rules of bench.css hold only without `data-bn-touch`, which a finger sets and a real mouse moving clears (no React state) -- */
+  useEffect(() => {
+    if (root === null) return undefined;
+    const down = (e: PointerEvent) => { if (e.pointerType === 'touch') root.setAttribute('data-bn-touch', ''); else root.removeAttribute('data-bn-touch'); };
+    const move = (e: PointerEvent) => { if (e.pointerType !== 'touch' && root.hasAttribute('data-bn-touch')) root.removeAttribute('data-bn-touch'); };
+    root.addEventListener('pointerdown', down, true);
+    root.addEventListener('pointermove', move, true);
+    return () => { root.removeEventListener('pointerdown', down, true); root.removeEventListener('pointermove', move, true); };
+  }, [root]);
+
   /* -- no header row of the stage while the bench is shown in one (SCREEN §2) -- */
   useEffect(() => (bare && root !== null ? holdBare(root) : undefined), [bare, root]);
 
@@ -276,12 +287,19 @@ export function Workbench({ bench, tasks = null, calc, calcOpen = false, holdPan
   const aboveHands = useFollowAbove({
     box, body: aboveBody, work, on: above, openKey: `${boxKind}|${sel === undefined ? '' : JSON.stringify(sel)}`,
     rect: () => (sel === undefined ? null : selObject?.rectOf?.(sel) ?? null),
-    reveal: () => { if (sel !== undefined) selObject?.reveal(sel); }
+    reveal: () => { if (sel !== undefined) selObject?.reveal(sel); },
+    /* the picture glides down when the box of a thing near the top would not fit (the lift, the other way) */
+    glide: (px) => {
+      if (root === null || (px === 0 && !(parseFloat(root.style.getPropertyValue('--bn-lift')) < 0))) return;
+      root.style.setProperty('--bn-lift', `${-Math.round(px)}px`);
+    }
   });
   /* -- the box over the lower edge (the tools, an ask, the shelf, a new group, the measurements): the chosen thing must not be covered —
    *  the object moves up as far as needed -- */
   useLayoutEffect(() => {
     if (root === null) return;
+    /* a box above its thing lies on the object: the circles stay where they are, the glide is aboveBox's */
+    if (above) { root.style.setProperty('--bn-box-h', '0px'); return; }
     let lift = 0;
     const b = box.current;
     const was = root.style.getPropertyValue('--bn-lift');

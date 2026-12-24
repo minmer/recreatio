@@ -13,12 +13,16 @@
  *                                  his way, without an arrow and never orange — posture and stillness say it, so it can be seen from
  *                                  afar, without a mouse and without colours. A click works on both
  *   keepWalkers(prev, next, now)   a man whose story becomes ready (or is lost again) stands up (sits down) where he is: no jump
+ *   talk, here                     2026-12-24 (GUARDIANS-ORDER §7) — her sign over the head instead of the story's initials: a speech
+ *                                  bubble (one can talk to her now; every level) or a lock (not yet; shown inside her story's region —
+ *                                  `here` — close up or by the mouse: `m3Guardians.talkShown`)
  *   legPath, doorOf                2026-12-23 (STORY) — the ground of one leg of her story: beside her way, and off it to the door of a
  *                                  laboratory that stands beside her way (her way runs through the story's towers only)
  * </code>
  */
 
 import type { Box, M3Motion, M3Tier, Rgb } from './m3Types';
+import { TALK_H, TALK_UP, type WalkerTalk } from './m3Guardians';
 
 export interface M3Walker {
   readonly key: string;
@@ -34,13 +38,18 @@ export interface M3Walker {
   /** 2026-12-23 (STORY, C.6) — her story runs: she stands at its scene and walks to the next one in one leg (`walkerAt`). */
   readonly lead?: WalkerLead;
   /**
-   * 2026-12-24 (owner: "in a region many persons travel — how to see who they are") — the story's sign over his head: one or two
-   * letters of its name (`markOf`) in a small round badge of the story's colour. Absent: no badge.
+   * 2026-12-24 (GUARDIANS-ORDER §7 — replaces the round badge with the story's initials): her sign over her head — a small speech
+   * bubble (one can talk to her now, on every level) or a small lock (not yet: `m3Guardians.talkShown`). Absent: no sign.
    */
-  readonly mark?: string;
+  readonly talk?: WalkerTalk;
+  /** The view's focus lies inside her story's region: her lock shows at any distance (else only when she stands close). */
+  readonly here?: boolean;
 }
 
-/** 2026-12-24 — the letters of a story's badge: the first letters of its first two words ("Wrzesień 1939" → "W1"), else its first two. */
+/**
+ * 2026-12-24 — the letters of a story's badge: the first letters of its first two words ("Wrzesień 1939" → "W1"), else its first two.
+ * GUARDIANS-ORDER §7: the badge is no longer drawn (the map draws `talk`); kept only while `rgView.ts` still fills `RouteMark.mark`.
+ */
 export function markOf(name: string): string {
   const words = name.trim().split(/[\s\-–—:,.;!?()"„”]+/u).filter((w) => /[\p{L}\p{N}]/u.test(w));
   if (words.length === 0) return '';
@@ -50,8 +59,8 @@ export function markOf(name: string): string {
   return out.toLocaleUpperCase();
 }
 
-/** The badge over a walker's head: its radius (px) and how far its middle stands over the head. */
-export const BADGE_R = 9, BADGE_UP = 13;
+/** The sign over a person's head (GUARDIANS-ORDER §7: bubble or lock, `m3Guardians.TALK_*`): its half height (px) and how far its middle stands over the head. */
+export const BADGE_R = TALK_H / 2, BADGE_UP = TALK_UP;
 
 /**
  * 2026-12-23 (STORY, WORKBENCH-ORDER.md C.6: "She walks on, I go with her, the road passes under us") — SHE LEADS: while her story
@@ -149,10 +158,12 @@ export function walkerPxDistance(foot: { readonly x: number; readonly y: number 
 /** How strongly the arrow shows (0 … 1) at this distance of the pointer (null: no mouse on the map). */
 export const arrowAt = (d: number | null, touch: boolean): number => (touch ? 1 : d === null ? 0 : Math.max(0, Math.min(1, (ARROW_NEAR - d) / 40)));
 /** 2026-12-20 (owner): the story man is grey; when the mouse comes near he blinks orange shortly (WALKER_BLINKS times, then grey again);
-    with the mouse over him (what a click would open) he is orange all the time. Without motion he does not blink. */
+    with the mouse over him (what a click would open) he is orange all the time. Without motion he does not blink.
+    2026-12-24 (GUARDIANS-ORDER §1.6 / §6: light small and warm, nothing that draws attention to itself): one slow soft swell instead of
+    two quick blinks, in the warm orange of one's own frontier (#D26C36) instead of a loud signal orange. */
 export const WALKER_GREY = [132, 136, 142] as const;
-export const WALKER_ORANGE = [255, 128, 22] as const;
-export const WALKER_BLINK_MS = 450, WALKER_BLINKS = 2;
+export const WALKER_ORANGE = [210, 108, 54] as const;
+export const WALKER_BLINK_MS = 800, WALKER_BLINKS = 1;
 /** A waiting man never turns orange (orange: he can be followed); with the mouse over him he is only lighter — a click tells what is missing. */
 export const WALKER_LIGHT = [214, 217, 222] as const;
 /** `nearMs`: how long the mouse has been near (null: it is not). */
@@ -169,7 +180,8 @@ export const WALKER_MAX: Readonly<Record<M3Tier, number>> = { phone: 5, desktop:
 const inBox = (b: Box, x: number, y: number): boolean => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
 
 /** The walkers of a view (see above). `routes`: the layer's story routes (first point: where the story starts, then its towers). */
-export function walkersOf(routes: readonly { readonly id: string; readonly kind: string; readonly colour: Rgb; readonly points: readonly number[]; readonly waits?: M3Walker['waits']; readonly mark?: string }[], isTower: (x: number, y: number) => boolean, box: Box | null, tier: M3Tier): M3Walker[] {
+export function walkersOf(routes: readonly { readonly id: string; readonly kind: string; readonly colour: Rgb; readonly points: readonly number[]; readonly waits?: M3Walker['waits']; readonly talk?: WalkerTalk }[], isTower: (x: number, y: number) => boolean, box: Box | null, tier: M3Tier,
+  here: (id: string) => boolean = () => false): M3Walker[] {
   const cands: { w: M3Walker; inside: number }[] = [];
   for (const r of routes) {
     if (r.kind !== 'story') continue;
@@ -179,7 +191,7 @@ export function walkersOf(routes: readonly { readonly id: string; readonly kind:
     const pts = r.points.slice(first, last + 2);
     let inside = 0;
     for (let i = 0; i + 1 < pts.length; i += 2) if (isTower(pts[i]!, pts[i + 1]!) && (box === null || inBox(box, pts[i]!, pts[i + 1]!))) inside += 1;
-    cands.push({ w: { key: `walker:${r.id}`, id: r.id, colour: r.colour, points: pts, ...(r.waits === undefined ? {} : { waits: r.waits }), ...(r.mark === undefined || r.mark === '' ? {} : { mark: r.mark }) }, inside });
+    cands.push({ w: { key: `walker:${r.id}`, id: r.id, colour: r.colour, points: pts, ...(r.waits === undefined ? {} : { waits: r.waits }), ...(r.talk === undefined ? {} : { talk: r.talk, ...(r.talk === 'lock' && here(r.id) ? { here: true } : {}) }) }, inside });
   }
   /* Those with towers in view first, among them the ready ones (the places are few: a story to follow is never crowded out). */
   const rank = (c: { w: M3Walker; inside: number }): number => (c.inside === 0 ? 2 : 0) + (c.w.waits === undefined ? 0 : 1);

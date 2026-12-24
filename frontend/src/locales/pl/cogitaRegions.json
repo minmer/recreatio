@@ -25,7 +25,7 @@
     "check": "Sprawdź region",
     "checkTitle": "Sprawdzenie: {name}",
     "checkNone": "Sprawdzenie regionu wymaga konta ucznia (zaloguj się).",
-    "review": "Odbij blaknące",
+    "review": "Odśwież blednące",
     "reviewTitle": "Powtórka: {name}",
     "reviewNone": "Nic tu nie blaknie.",
     "stageShare": "{count} z {total} wież w tym etapie",
@@ -98,9 +98,9 @@
     "heightDiscs": "wysokość = praca przed tobą: najpierw krążki (wieże, których jeszcze brakuje), na nich własne karty",
     "badge": "odznaka — opanowane (pełne), odkryte (połowa), nieodkryte (pierścień): trzy części, razem 100%; dalej blaknące, laboratoria, trasy",
     "relief": "wysokość — to, co leży pod tematem: niziny przy Starcie = podstawy, wyżyny = tematy z wieloma wymaganiami (dla wszystkich tak samo); region widać jako masyw",
-    "ready": "jasna kropka — gotowa do ataku (wszystko pod spodem zdobyte)",
+    "ready": "jasna kropka — można podjąć wyzwanie (wszystko pod spodem zdobyte)",
     "storyMen": "ludzie opowieści — kto idzie: wiesz już wszystko, czego potrzebuje jego opowieść, strzałka mówi, że możesz za nim pójść; kto siedzi przy drodze: czegoś jeszcze brakuje, kliknij go, żeby zobaczyć czego",
-    "helpers": "mur wokół wybranej wieży albo środka wybranego regionu: każdy człowiek przychodzi z wieży pod spodem albo z tego regionu, której jeszcze nie masz, i buduje swoją część pierścienia – między dwoma słupkami. Im więcej wież jeszcze brakuje, tym wyższy mur i tym więcej pierścieni; jasny kamień: już zaczęta. Zdobądź jego wieżę, a on już nie przyjdzie",
+    "helpers": "pierścień wokół wybranej wieży albo regionu: każda osoba przychodzi z wieży pod spodem (albo z tego regionu), która jeszcze nie jest twoja, i buduje część pierścienia. Im więcej wież jeszcze brakuje, tym wyższy pierścień; jasny kamień: już zaczęta. Gdy ta wieża jest twoja, osoba już nie przychodzi",
     "roleStructure": "szaroniebieski — teren, regiony, wymagania, drogi samodzielnej nauki (cicho)",
     "roleChain": "jaśniejszy szaroniebieski — na czym stoi wybrana wieża (ciągła), co na niej buduje (przerywana)",
     "roleKnowledge": "cyjan — wiedza: zdobyte jasno, odkryte przygaszone; pierścienie postępu",
@@ -108,7 +108,7 @@
     "roleAttention": "bursztynowy — uwaga: podpowiedź, brakująca wymagana wieża",
     "roleObstacle": "czerwony — przeszkoda: zła odpowiedź",
     "roleMine": "pomarańczowoczerwony — twoje: granica twojego terytorium, pas wewnątrz niej i lekka poświata",
-    "roleLosing": "czerwony, migający — tracisz to: powtórz, zanim upadnie",
+    "roleLosing": "czerwony, migający — blednie: powtórz, zanim zblednie",
     "roleClass": "fioletowy — klasa: lekcje i zajęcia (kwadratowe tablice)",
     "roleStory": "magenta, potem limonka — trasa opowieści od jej bramy",
     "roleRegion": "delikatny odcień terenu — grupa regionu (nigdy na liniach ani wieżach)",
@@ -116,13 +116,17 @@
     "hubRank": "Środek regionu, poziom {n} (licząc od najmniejszych)",
     "hubWorld": "Start — środek świata",
     "ownHeld": "twoje pole — kolor regionu z lekką pomarańczowoczerwoną poświatą, wewnątrz twojej granicy",
-    "ownContested": "czerwień na polu, powoli miga — wciąż twoje, ale je tracisz: powtórz",
+    "ownContested": "czerwień na polu, powoli miga — wciąż twoje, ale blednie: powtórz",
     "ownLost": "przygaszone z czerwonym obrysem — było twoje, już nie jest: odbij je",
     "ownNew": "kolor regionu, zwykły — jeszcze niezdobyte; plama koloru wokół wieży rośnie z opanowanymi pytaniami",
     "frontier": "gruba pomarańczowoczerwona linia z pasem wewnątrz — granica twojego terytorium (Start jest zawsze twój)",
     "borderGroup": "mocna linia — granica między grupami",
     "borderRegion": "cieńsza linia — granica między regionami i ich częściami",
-    "borderField": "delikatna linia z bliska — granica między polami dwóch wież"
+    "borderField": "delikatna linia z bliska — granica między polami dwóch wież",
+    "guardian": "strażnik wiedzy: stoi na każdej wieży tutaj, która jeszcze nie jest twoja",
+    "lights": "małe światła nad jego głową: jedno na każde pytanie, którego jeszcze brakuje (cieplejsze: zła odpowiedź w wyzwaniu)",
+    "talkBubble": "dymek nad osobą: możesz teraz z nią porozmawiać",
+    "talkLock": "mała kłódka nad osobą: najpierw zada kilka pytań"
   },
   "building": {
     "lab": "Laboratorium: {name}",
@@ -181,14 +185,14 @@
     },
     "routes": "Przez region biegnie {list}.",
     "stage": "{pct}% z niego należy do wybranego etapu.",
-    "actReview": "Odbij blaknące",
+    "actReview": "Odśwież blednące",
     "actCheck": "Sprawdź region",
     "actEnter": "Wejdź",
     "ready": {
-      "one": "{count} wieża gotowa do ataku.",
-      "few": "{count} wieże gotowe do ataku.",
-      "many": "{count} wież gotowych do ataku.",
-      "other": "{count} wieże gotowe do ataku."
+      "one": "Przy {count} wieży można podjąć wyzwanie.",
+      "few": "Przy {count} wieżach można podjąć wyzwanie.",
+      "many": "Przy {count} wieżach można podjąć wyzwanie.",
+      "other": "Przy {count} wieżach można podjąć wyzwanie."
     }
   },
   "route": {
@@ -199,10 +203,10 @@
   "hint": {
     "region": "{name}: {done}/{total} zdobyte",
     "regionReady": {
-      "one": "{name}: {done}/{total} · {count} gotowa do ataku",
-      "few": "{name}: {done}/{total} · {count} gotowe do ataku",
-      "many": "{name}: {done}/{total} · {count} gotowych do ataku",
-      "other": "{name}: {done}/{total} · {count} gotowe do ataku"
+      "one": "{name}: {done}/{total} · wyzwanie możliwe: {count}",
+      "few": "{name}: {done}/{total} · wyzwanie możliwe: {count}",
+      "many": "{name}: {done}/{total} · wyzwanie możliwe: {count}",
+      "other": "{name}: {done}/{total} · wyzwanie możliwe: {count}"
     },
     "tower": {
       "one": "{name}: {size}, ok. {count} pytanie",
@@ -211,7 +215,7 @@
       "other": "{name}: {size}, ok. {count} pytania"
     },
     "towerDone": "{name}: zdobyta",
-    "ready": "gotowa do ataku",
+    "ready": "można podjąć wyzwanie",
     "minutes": "ok. {time}",
     "smaller": {
       "one": "albo najpierw {count} mniejsza pod spodem",
@@ -221,9 +225,9 @@
     },
     "size": {
       "none": "zdobyta",
-      "small": "mała bitwa",
-      "medium": "średnia bitwa",
-      "large": "duża bitwa"
+      "small": "krótkie wyzwanie",
+      "medium": "dłuższe wyzwanie",
+      "large": "długie wyzwanie"
     },
     "lab": {
       "closed": {
@@ -257,7 +261,7 @@
         "many": "jeszcze {count} dni",
         "other": "jeszcze {count} dnia"
       },
-      "today": "upada dziś",
+      "today": "blednie dziś",
       "keep": {
         "one": "Powtórz {count} pytanie, aby ją utrzymać",
         "few": "Powtórz {count} pytania, aby ją utrzymać",
@@ -276,7 +280,7 @@
         "many": "najbliższa za {count} dni",
         "other": "najbliższa za {count} dnia"
       },
-      "nearestToday": "najbliższa upada dziś",
+      "nearestToday": "najbliższa blednie dziś",
       "repeat": {
         "one": "Powtórz {count} pytanie",
         "few": "Powtórz {count} pytania",
@@ -328,5 +332,111 @@
     "through": "Prowadzi obok: {list}",
     "walked": "Przebyto: {done} z {total} części",
     "finished": "Przebyta do końca"
+  },
+  "box": {
+    "about": "ok. {time}",
+    "helpsFirst": "najpierw: {name}",
+    "regionDone": "Zdobyty",
+    "foundations": "Brakuje jeszcze jego podstaw — mimo to możesz wejść.",
+    "conquered": "Zdobyto: {name}",
+    "answerOf": "Odpowiedź na: {question}",
+    "wonAnswer": "Odpowiedź: zakończenie „{name}” jest teraz w twojej księdze podróży",
+    "wonWorkshop": "Warsztat: {name}",
+    "wonWay": {
+      "one": "{count} kraina jest teraz łatwiej dostępna",
+      "few": "{count} krainy są teraz łatwiej dostępne",
+      "many": "{count} krain jest teraz łatwiej dostępnych",
+      "other": "{count} krainy są teraz łatwiej dostępne"
+    },
+    "nextStep": "Następny krok",
+    "pathTo": "Do: {name} · ok. {time}",
+    "pathStart": "Od początku",
+    "go": "Idź",
+    "listen": "Posłuchaj",
+    "workshop": "Gotowe — wolny warsztat",
+    "labStage": "Etap budowy {n} z {of}",
+    "worldGuest": "Rozejrzyj się po świecie. Aby się tu uczyć, potrzebujesz dostępu.",
+    "allDone": "Wszystko zdobyte i nic nie blaknie.",
+    "openWorkshop": "Warsztat: {name}",
+    "hearAgain": "Posłuchaj jeszcze raz: {name}",
+    "chooseLine": "Dokąd dalej? Wybierz krainę:",
+    "beginChoose": "Od czego zacząć? Wybierz krainę:",
+    "beginAt": "Zacznij tutaj: {name}",
+    "begin": "Zacznij",
+    "continue": "Dalej",
+    "else": "Coś innego",
+    "guide": "Przewodnik",
+    "train": "Poznaj",
+    "attack": "Podejmij wyzwanie",
+    "more": "Więcej",
+    "back": "Wróć",
+    "altFading": {
+      "one": "Krótka runda: {count} wieża blaknie",
+      "few": "Krótka runda: {count} wieże blakną",
+      "many": "Krótka runda: {count} wież blaknie",
+      "other": "Krótka runda: {count} wieże blakną"
+    },
+    "altTower": "Spróbuj: {name}",
+    "altListen": "Posłuchaj: {name}",
+    "altKnown": "Część tego już wiem",
+    "altKnownTitle": "Co już wiesz?",
+    "endingWaits": "Zakończenie czeka na: {list}"
+  },
+  "step": {
+    "question": "Pytanie",
+    "towers": {
+      "one": "Wieże (jeszcze {count})",
+      "few": "Wieże (jeszcze {count})",
+      "many": "Wieże (jeszcze {count})",
+      "other": "Wieże (jeszcze {count})"
+    },
+    "lab": "Laboratorium",
+    "answer": "Odpowiedź"
+  },
+  "stepState": {
+    "done": "zrobione",
+    "now": "teraz",
+    "later": "później"
+  },
+  "next": {
+    "teacher": "Nauczyciel zadał ci: {name}.",
+    "resumeStory": "Opowieść „{name}” jest rozpoczęta — słuchaj dalej.",
+    "resumeLab": "Budujesz {name}: etap {stage} z {of}.",
+    "fading": {
+      "one": "W krainie {name} blaknie {count} wieża — krótka runda ją przywróci.",
+      "few": "W krainie {name} blakną {count} wieże — krótka runda je przywróci.",
+      "many": "W krainie {name} blaknie {count} wież — krótka runda je przywróci.",
+      "other": "W krainie {name} blakną {count} wieże — krótka runda je przywróci."
+    },
+    "question": "„{name}” pyta, o co chodzi w tej krainie.",
+    "answer": "Odpowiedź „{name}” czeka na ciebie.",
+    "lab": "Odkryj odpowiedź w laboratorium {name} (etap {stage} z {of}).",
+    "towers": "Następne w krainie {region}: {name}.",
+    "towersRegion": "Następne: wieże krainy {name}.",
+    "choose": "Wybierz, dokąd dalej."
+  },
+  "book": {
+    "title": "Księga podróży",
+    "open": "Otwórz księgę podróży",
+    "close": "Zamknij księgę podróży",
+    "next": "Następny krok",
+    "show": "Pokaż na mapie",
+    "tree": "Wszystkie krainy",
+    "world": "Cały świat",
+    "won": "Twoje zdobycze",
+    "wonNone": "Jeszcze nic — zdobądź krainę.",
+    "answers": "Odpowiedzi",
+    "workshops": "Warsztaty",
+    "settings": "Mapa, warstwy i widok",
+    "rank": "Ranga: {rank}",
+    "conqueredMark": "zdobyta",
+    "view": "Widok",
+    "screen": "Pełny ekran"
+  },
+  "help": {
+    "open": "Pomoc",
+    "close": "Zamknij pomoc",
+    "title": "Pomoc",
+    "tour": "Rozpocznij wprowadzenie"
   }
 }

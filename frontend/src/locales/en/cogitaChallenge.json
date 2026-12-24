@@ -1,0 +1,110 @@
+{
+  "word": {
+    "guardian": "Guardian of Knowledge",
+    "challenge": "Challenge",
+    "getToKnow": "Get to know",
+    "gaveWay": "He gives way",
+    "retreat": "Step back",
+    "waits": "He is waiting for you"
+  },
+  "box": {
+    "allNew": "Everything here is still new. Do you know it already? Then show it.",
+    "some": {
+      "one": "{count} of {all} questions is still open. Do you know it? Then show it.",
+      "other": "{count} of {all} questions are still open. Do you know them? Then show it."
+    },
+    "none": "Nothing is missing here any more.",
+    "missing": {
+      "one": "{count} question is still missing.",
+      "other": "{count} questions are still missing."
+    },
+    "challenge": "Challenge",
+    "withFoundation": "With its foundation",
+    "getToKnow": "Get to know"
+  },
+  "gather": {
+    "region": "The guardians gather to protect their centre",
+    "tower": "{name} comes down and stands in front of his tower",
+    "foundation": "The guardians of {name} and its foundation gather round it",
+    "next": "On to {name}: its guardians gather"
+  },
+  "moment": {
+    "wrong": {
+      "one": "{name} gets one more light: {count} question now",
+      "other": "{name} gets one more light: {count} questions now"
+    },
+    "gaveWay": {
+      "one": "{names} gives way",
+      "other": "{names} give way"
+    },
+    "pause": {
+      "one": "{count} question is still missing",
+      "other": "{count} questions are still missing"
+    },
+    "skip": "Tap to go on"
+  },
+  "ask": {
+    "circle": {
+      "one": "{name}, Guardian of Knowledge: {count} question still missing. Show the map",
+      "other": "{name}, Guardian of Knowledge: {count} questions still missing. Show the map"
+    },
+    "status": {
+      "one": "{name}: {count} question still missing",
+      "other": "{name}: {count} questions still missing"
+    },
+    "next": "Continue",
+    "noCard": "This question cannot be shown here.",
+    "skip": "Another question",
+    "region": "Challenge: {name}"
+  },
+  "pause": {
+    "title": "The guardians are waiting",
+    "continue": "Continue",
+    "retreat": "Step back",
+    "prefer": "{name} asks next",
+    "lights": {
+      "one": "{count} light",
+      "other": "{count} lights"
+    }
+  },
+  "end": {
+    "retreatTitle": "Back from the challenge",
+    "doneTitle": "Every guardian has given way",
+    "won": {
+      "one": "{names} is yours now.",
+      "other": "{names} are yours now."
+    },
+    "wonNone": "No guardian has given way yet this time. Everything that was already yours stays yours.",
+    "close": {
+      "one": "{name}: only {count} question was missing.",
+      "other": "{name}: only {count} questions were missing."
+    },
+    "waits": "The other guardians are waiting for you.",
+    "time": "Your time: {time}",
+    "learn": "Get to know what was missing",
+    "map": "Back to the map"
+  },
+  "time": {
+    "sec": "{sec} s",
+    "minSec": "{min} min {sec} s"
+  },
+  "person": {
+    "before": "Before we talk: show me what you already know.",
+    "answer": {
+      "one": "Answer {count} question",
+      "other": "Answer {count} questions"
+    },
+    "getToKnow": "Get to know",
+    "welcome": "Good, now we can talk. Sit down and listen.",
+    "listen": "Listen",
+    "later": "Later",
+    "continue": "Continue",
+    "again": "We will come back to this one.",
+    "circle": {
+      "one": "{name}: {count} question before we talk. Pause",
+      "other": "{name}: {count} questions before we talk. Pause"
+    },
+    "ready": "{name}: you can talk now",
+    "pauseTitle": "{name} is waiting"
+  }
+}

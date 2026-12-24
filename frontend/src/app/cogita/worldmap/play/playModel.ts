@@ -5,20 +5,21 @@
  *   ModelKeeper     keeps the learner's ModelState current: build once from all answers, then apply only the answers that are new
  *                   (`sync`), then `advance` (fading). A removed answer → one rebuild
  *   readRegions     per region at every level: rank (shown, with wobble), the three-part share (nieodkryte / odkryte / opanowane),
- *                   attackable, fading, fortress, self-rating — and the learner values `rankStep` wants stored (`write`)
+ *                   attackable, fading, fortress — and the learner values `rankStep` wants stored (`write`). (2026-12-24: the
+ *                   self-rating is gone with the attack — the guardians order drops it)
  *   fortressStates  the fortress views of the labs and the state of the region each belongs to (the lowest region holding all
  *                   its towers)
  *   labRegionStates 2026-12-23 — the same regions from the laboratories' stages: 'solved' when all of a region stand finished (C.8)
- *   groupCards      group → its cards (variants), for the attack's questions
+ *   groupCards      group → its cards (variants), for the questions of a challenge or a talk
  * </code>
  */
 
 import type { Card } from '../../cardBasics';
 import { unitOf } from '../../variants';
 import {
-  advance, applyAnswers, COUNTING, asksSelfRating, attackableIn, buildModel, fadingIn, fortressOf, rankName, rankStep, readRank, readSelfRating, readStoredRank,
-  ROOT, type AnswerIn, type FortressIn, type FortressState, type FortressView, type ModelOptions, type ModelState, type ModelWorld,
-  type Rank, type RankReading, type RankSettings, type RankView, type SelfRating
+  advance, applyAnswers, applyGave, COUNTING, attackableIn, buildModel, fadingIn, fortressOf, gaveSignature, rankName, rankStep, readRank, readStoredRank,
+  ROOT, type AnswerIn, type FortressIn, type FortressState, type FortressView, type Gave, type ModelOptions, type ModelState, type ModelWorld,
+  type Rank, type RankReading, type RankSettings, type RankView
 } from '../model';
 import { LAB_STAGES } from '../model/labStage';
 
@@ -45,8 +46,11 @@ export class ModelKeeper {
 
   get state(): ModelState | null { return this.st; }
 
-  /** Bring the state up to the learner's answers (by id) and to `now`. Cheap when nothing is new. */
-  sync(answers: ReadonlyMap<string, AnswerLike>, now: number): ModelState {
+  /**
+   * Bring the state up to the learner's answers (by id) and to `now`. Cheap when nothing is new. 2026-12-24 — `gave`: the marks of
+   * challenge runs (`gaveOf(values)`); a change reclassifies only that run's answers (`applyGave`).
+   */
+  sync(answers: ReadonlyMap<string, AnswerLike>, now: number, gave?: Gave): ModelState {
     const fresh: AnswerLike[] = [];
     const ids: string[] = [];
     if (this.st !== null && answers.size >= this.seen.size) {
@@ -56,10 +60,11 @@ export class ModelKeeper {
     if (this.st === null || removed || fresh.length > REBUILD_AT) {
       this.seen.clear();
       for (const id of answers.keys()) this.seen.add(id);
-      this.st = buildModel(this.world, [...answers.values()].map(asIn), now, this.options);
+      this.st = buildModel(this.world, [...answers.values()].map(asIn), now, gave === undefined ? this.options : { ...this.options, gave });
       this.builds += 1;
       return this.st;
     }
+    if (gave !== undefined && gaveSignature(gave) !== gaveSignature(this.st.options.gave)) this.st = applyGave(this.world, this.st, gave, Math.max(now, this.st.now));
     if (fresh.length > 0) {
       for (const id of ids) this.seen.add(id);
       this.st = applyAnswers(this.world, this.st, fresh.map(asIn), Math.max(now, this.st.now));
@@ -149,9 +154,6 @@ export interface RegionReading {
   /** Faded or fading soon (what a defence round would refresh). */
   readonly fading: number;
   readonly fortress: FortressState;
-  readonly self: SelfRating | null;
-  /** First entry: nothing met yet and no self-rating stored. */
-  readonly asksSelf: boolean;
   /** For `trainingOf` and the rank details. */
   readonly detail: RankReading;
   readonly view: RankView;
@@ -178,7 +180,7 @@ export function readRegion(i: ReadInput, key: string): RegionReading | null {
   return {
     key, rank: view.rank, computed: view.computed, wobbling: view.wobbling, dropsAt: view.dropsAt, rankName: rankName(i.ranks.names, view.rank, i.lang),
     share: rs.share, parts, towers: rs.towers, conqueredTowers: rs.conqueredTowers, attackable: attackableIn(i.world, i.state, key).length,
-    fading: fadingIn(i.world, i.state, key, i.now).length, fortress, self: readSelfRating(i.values, key), asksSelf: asksSelfRating(i.values, key, i.state), detail, view
+    fading: fadingIn(i.world, i.state, key, i.now).length, fortress, detail, view
   };
 }
 

@@ -8,7 +8,9 @@
  *                       const mw = buildModelWorld(input)                       (memo on world, lines, cards, map, settings)
  *                       const { value: ms } = readModelSettings(lib.settingsEntry()?.data)
  *   2 per learner       const credits = creditsOf({ values: progress.values, runs: progress.runs.values(), effective: eff })
- *                       let st = buildModel(mw, progress.answers.values(), Date.now(), { isVote, classOnly, seen, credits })
+ *                       let st = buildModel(mw, progress.answers.values(), Date.now(), { isVote, classOnly, seen, credits,
+ *                         gave: gaveOf(values), legacyUntil: values[RULES_SINCE_KEY] })   (2026-12-24, guardians order §5)
+ *                       a new ~gave.* value: st = applyGave(mw, st, gaveOf(values))
  *                       then on each new answer:  st = applyAnswers(mw, st, [answer])      (st.touched says what changed)
  *                       a new ~placed.* value or stored run: st = applyCredits(mw, st, creditsOf(...) for those towers)
  *                       on opening / every few minutes: st = advance(mw, st, Date.now())
@@ -17,16 +19,23 @@
  *                       attackableIn(mw, st, key)  readRank(mw, st, key, ms.ranks, fortress) → rankStep(key, reading.rank,
  *                       readStoredRank(values, key), now, ms.ranks.graceDays) → shown rank + `write` (learner values to store)
  *                       trainingOf(mw, st, reading)   situationsOf({ world: mw, state: st, at, now, rank, stories })
- *   4 rounds            startAttack / startBattle → nextQuestion → (UI asks a card of question.group, records it with
- *                       question.via and ms) → answer(state, { correct, ms }) … → result(state) (+ result.write to store)
- *                       battleSize(mw, st, tower) before a battle; asksSelfRating / selfRatingWrite at a region's first entry
+ *   4 a challenge       (2026-12-24, guardians order §4/§5 — `challenge.ts`) const cw = challengeWorldOf(mw)
+ *                       standingGuardians(cw, st, towers) / lifeOf(cw, st, tower) — the lights above the guardians' heads
+ *                       let cs = startChallenge(cw, st, target, now, runId) → nextAsk(cw, cs) → (UI asks a card of ask.group,
+ *                       records it with via VIA.challenge(runId)) → answerChallenge(cw, cs, ask, right, ms, now) →
+ *                       keepModelValues(gaveWayWrites(state, effect.gaveWay, now)) … preferGuardian (a tap) · skipAsk · retreat
+ *                       (it replaces the attack, the battle, the prediction and the self-rating — `attack.ts` is deleted)
+ *   5 people            (§7 — `person.ts`) storyTalk(cw, st, personNeedsOf(episode.needs, derivedTowers, isTower), { begun })
+ *                       → 'bubble' | 'lock' and what he asks; answers via VIA.talk(story, id)
  * </code>
  * Stored additively (learner values, numbers only; write them with `learner.keepModelValues(write)`; `keepValues` skips "~" keys):
- *   ~rank.<region>, ~rank.<region>.since (wobble) · ~self.<region> (1/2/3 self-rating) · ~attack.<region|tower>{,.held,.of,.guess}
- *   (the result and the prediction of the last attack/battle — never read for any measure) · ~streak.day, ~streak.n (friendly
- *   streak) · ~labstage.<laboratory> (2026-12-22, order C.8: the highest stage 0–10 a laboratory reached — it never decays;
+ *   ~rank.<region>, ~rank.<region>.since (wobble) · ~streak.day, ~streak.n (friendly streak) · ~labstage.<laboratory>
+ *   (2026-12-22, order C.8: the highest stage 0–10 a laboratory reached — it never decays;
  *   `labStagesFor` gives it with the `write`) · ~chapter.<region> (2026-12-24, map use order §6: the moment a region's chapter was
- *   first conquered — never taken back; `chapterWrites`) · nothing else: towers, regions, ranks and situations are computed.
+ *   first conquered — never taken back; `chapterWrites`) · ~gave.<run>.<tower> (2026-12-24, guardians order §5: the moment a
+ *   guardian gave way in that run — only up to it the run's answers count for that tower; `gaveWayWrites`) · ~rules.since (the
+ *   learner's cut-over to the guardian rules: answers before it keep sampling and derived evidence; written once by
+ *   useWorldModel, the earliest stays) · nothing else: towers, regions, ranks and situations are computed.
  */
 
 export * from './evidence';
@@ -34,10 +43,11 @@ export * from './towers';
 export * from './world';
 export * from './settings';
 export * from './ranks';
-export * from './attack';
 export * from './advice';
 export * from './fromWorld';
 export * from './extras';
 export * from './labStage';
 export * from './chapters';
 export * from './nextStep';
+export * from './challenge';
+export * from './person';

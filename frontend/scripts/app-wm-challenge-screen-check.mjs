@@ -1,0 +1,367 @@
+/**
+ * 2026-12-24 (guardians order §2, §4–§7) — THE SCREENS OF A CHALLENGE AND OF A TALK (`worldmap/play/ChallengeRun.tsx`,
+ * `QuestionScreen.tsx`, `PersonTalk.tsx`, `challengeBox.ts`, the words in `locales/<lang>/cogitaChallenge.json`).
+ *
+ * Without a browser:
+ *   1. the words of §2 in all three languages, the same keys, and none of "attack / enemy / battle / lost" (nor their German and
+ *      Polish kin) in any text of the screens;
+ *   2. the host's box before a challenge (all new → "Hier ist noch alles neu. Kennst du es schon? Dann zeig es.", partly, nothing
+ *      missing; "Kennenlernen" always), above a tower (the number missing), above a person (his `before` or the general sentence,
+ *      "2 Fragen beantworten" + "Kennenlernen"; nothing to ask → the speech bubble, `welcome`, "Zuhören"); the time; a quick answer's
+ *      brighter light;
+ *   3. the question screen rendered to static markup: only the circle with a light per missing question (warm ones counted), a long
+ *      life as one arc with its number — and no clock, no timer, no progress bar.
+ * In a browser (headless Edge/Chrome; `harness/challenge.tsx`: the run inside the map's run page, the synthetic world of
+ * `harness/challengeWorld.ts`, a fake learner, a fake host map), at 390x844 with touch and at 1280x800 with a mouse:
+ *   4. a region of two sub-regions answered all right: they gather first, every question is recorded with the run's `via`, the
+ *      sub-regions come one after the other, the end is calm with the time; with `covers` fewer questions than there are groups,
+ *      without it exactly as many;
+ *   5. always wrong: after each wrong answer the right answer and its explanation with "Weiter", the guardian gets a warm light and
+ *      grows up to his limit and no further, and the run never ends by itself nor gets stuck;
+ *   6. win one tower, answer wrongly, tap the circle, retreat: the end page says what is won, at most two close lines, its first
+ *      button learns exactly what was missing; the tower that gave way was kept at once (gaveWayWrites);
+ *   7. without the host's map: the circle opens the small pause; a guardian tapped there asks next; Escape goes on;
+ *   8. a talk asks exactly the given groups; a wrong answer is shown right and asked again later; at the end the speech bubble, the
+ *      own or the general sentence and "Zuhören"; a person with nothing to ask has the bubble at once;
+ *   9. no countdown (nothing on the screen changes while one thinks), buttons and the circle at least 44 px, no forbidden word in
+ *      any visible text in en / de / pl; reduced motion stops the figure's movement.
+ * Screenshots (SHOTS=<dir>, default the scratch folder of the order): the question, a wrong answer, the moment's line, the pause,
+ * the end page, the talk and its end, at 390x844 and 1280x800.
+ *
+ *   node scripts/app-wm-challenge-screen-check.mjs        (NO_BROWSER=1: the browser part is skipped)
+ */
+import { useLocale } from './i18n-node.mjs';
+await useLocale('pl');
+import { build } from 'esbuild';
+import { mkdtempSync, rmSync, mkdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { buildPage } from './harness/build.mjs';
+import { findBrowser, launch } from './harness/cdp.mjs';
+
+let failed = 0;
+let passed = 0;
+const check = (name, got, want) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (ok) { passed += 1; console.log(`ok   ${name}`); }
+  else { failed += 1; console.error(`FAIL ${name}\n  got  ${JSON.stringify(got)}\n  want ${JSON.stringify(want)}`); }
+};
+const FE = process.cwd();
+const alias = [];
+
+/* -- 1. The words ---------------------------------------------------------------------------------------------------------------- */
+const FORBIDDEN = {
+  en: /\b(attack\w*|enem(y|ies)|battle\w*|lost|lose|losing|fight\w*)\b/i,
+  de: /angriff|angreif|feind|schlacht|kampf|kämpf|verlor|verlier/i,
+  pl: /atak|wr[óo]g|bitw|walk[aię]|walcz|przegr|strac/i
+};
+const flat = (o, p = '', out = {}) => { for (const [k, v] of Object.entries(o)) { const q = p ? `${p}.${k}` : k; if (typeof v === 'string') out[q] = v; else if (v && typeof v === 'object') flat(v, q, out); } return out; };
+const words = Object.fromEntries(['en', 'de', 'pl'].map((l) => [l, flat(JSON.parse(readFileSync(join(FE, 'src/locales', l, 'cogitaChallenge.json'), 'utf8')))]));
+const keysOf = (l) => Object.keys(words[l]).map((k) => k.replace(/\.(one|few|many|other)$/, '')).filter((k, i, a) => a.indexOf(k) === i).sort();
+check('1 the same keys in en, de and pl', [keysOf('de'), keysOf('pl')], [keysOf('en'), keysOf('en')]);
+check('1 the words of the order (§2), German', ['guardian', 'challenge', 'getToKnow', 'gaveWay', 'retreat', 'waits'].map((k) => words.de[`word.${k}`]),
+  ['Wächter des Wissens', 'Herausfordern', 'Kennenlernen', 'Er gibt den Turm frei', 'Zurückziehen', 'Er wartet auf dich']);
+check('1 the words of the order (§2), Polish', ['guardian', 'challenge', 'getToKnow', 'gaveWay', 'retreat', 'waits'].map((k) => words.pl[`word.${k}`]),
+  ['Strażnik wiedzy', 'Podejmij wyzwanie', 'Poznaj', 'Strażnik ustępuje', 'Wycofaj się', 'Strażnik czeka']);
+check('1 … and English in the same spirit (present, peaceful)', ['guardian', 'challenge', 'getToKnow', 'gaveWay', 'retreat', 'waits'].every((k) => (words.en[`word.${k}`] ?? '') !== ''), true);
+for (const l of ['en', 'de', 'pl']) check(`1 no warlike word in the ${l} texts of the screens`, Object.entries(words[l]).filter(([, v]) => FORBIDDEN[l].test(v)).map(([k]) => k), []);
+check('1 the box line of the order, word for word (de)', words.de['box.allNew'], 'Hier ist noch alles neu. Kennst du es schon? Dann zeig es.');
+check('1 the close line of the order (de, one)', words.de['end.close.one'].replace('{name}', 'Isaak').replace('{count}', '1'), 'Isaak: Es fehlte nur 1 Frage.');
+check('1 the gather line of the order (de)', words.de['gather.region'], 'Die Wächter kommen zusammen und schützen ihr Zentrum');
+
+/* -- 2./3. Pure helpers and the static question screen ----------------------------------------------------------------------------- */
+{
+  const dir = mkdtempSync(join(tmpdir(), 'wm-ch-static-'));
+  const app = join(FE, 'src/app/').replace(/\\/g, '/');
+  const W = `${app}cogita/worldmap/`;
+  const H = join(FE, 'scripts/harness/').replace(/\\/g, '/');
+  const { writeFileSync } = await import('node:fs');
+  writeFileSync(join(dir, 'entry.tsx'), [
+    `export * from '${W}play/challengeBox';`, `export { QuestionScreen, FigureCircle, ringDots, figureColours, RING_DOTS } from '${W}play/QuestionScreen';`,
+    `export { startChallenge, nextAsk, lifeOf, GROW_MAX } from '${W}model/challenge';`,
+    `export * from '${H}challengeWorld';`, `export { tFor } from '${app}core/i18n';`, `export { createElement } from 'react';`, `export { renderToStaticMarkup } from 'react-dom/server';`
+  ].join('\n'));
+  await build({
+    entryPoints: { e: join(dir, 'entry.tsx') }, bundle: true, format: 'esm', platform: 'node', outdir: dir, logLevel: 'error', loader: { '.css': 'empty' }, jsx: 'automatic',
+    nodePaths: [join(FE, 'node_modules')], banner: { js: "import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);" }, define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }) },
+    plugins: [{ name: 'alias', setup(b) { for (const [filter, file] of alias) b.onResolve({ filter }, () => ({ path: file })); } }]
+  });
+  const M = await import(pathToFileURL(join(dir, 'e.js')).href);
+  rmSync(dir, { recursive: true, force: true });
+  const de = M.tFor('de'), pl = M.tFor('pl');
+  const now = Date.now();
+  const mw = M.modelWorld();
+  const w = M.challengeWorld(mw);
+  const fresh = M.stateOf(mw, [], now);
+  const region = { kind: 'region', region: 'r:ojcowie' };
+  const needNew = M.challengeNeed(w, fresh, region);
+  const boxNew = M.challengeBox(de, needNew, 'region');
+  check('2 all new: the honest line and the two buttons (Herausfordern, Kennenlernen)', [boxNew.line, boxNew.buttons.map((b) => b.label)], ['Hier ist noch alles neu. Kennst du es schon? Dann zeig es.', ['Herausfordern', 'Kennenlernen']]);
+  check('2 … it counts every question of the region', [needNew.missing, needNew.all], [9, 9]);
+  const part = M.stateOf(mw, ['g:a1', 'g:a2', 'g:i1'], now);
+  const needPart = M.challengeNeed(w, part, region);
+  const boxPart = M.challengeBox(de, needPart, 'region');
+  check('2 partly known: how much is still open, "Kennenlernen" still beside it', [needPart.missing < needPart.all, /^Noch \d+ von \d+ Fragen sind offen/.test(boxPart.line), boxPart.buttons.map((b) => b.key)], [true, true, ['challenge', 'getToKnow']]);
+  /* 2026-12-24: a region with one tower won and the rest untouched is NOT "all new" — the line counts every question of the region. */
+  const oneWon = M.stateOf(mw, ['g:a1', 'g:a2'], now);
+  const needOne = M.challengeNeed(w, oneWon, region);
+  const boxOne = M.challengeBox(de, needOne, 'region');
+  check('2 one tower won, the others untouched: "Noch 7 von 9", never "alles neu"', [needOne.missing, needOne.all, boxOne.line.startsWith('Noch 7 von 9 Fragen sind offen')], [7, 9, true]);
+  const all = M.stateOf(mw, ['g:a1', 'g:a2', 'g:i1', 'g:i2', 'g:j1', 'g:j2', 'g:j3', 'g:y1', 'g:y2'], now);
+  const boxNone = M.challengeBox(de, M.challengeNeed(w, all, region), 'region');
+  check('2 nothing missing: says so, only "Kennenlernen" (no challenge to start)', [boxNone.line, boxNone.buttons.map((b) => b.key)], ['Hier fehlt nichts mehr.', ['getToKnow']]);
+  const boxTower = M.challengeBox(pl, M.challengeNeed(w, fresh, { kind: 'tower', tower: 'jakub' }), 'tower', 2);
+  check('2 a tower with towers beneath: Podejmij wyzwanie, Z fundamentem, Poznaj', boxTower.buttons.map((b) => b.label), ['Podejmij wyzwanie', 'Z fundamentem', 'Poznaj']);
+  check('2 the box above a tower: the number missing (de one/other, pl few/many)', [M.missingLine(de, 1), M.missingLine(de, 3), M.missingLine(pl, 3), M.missingLine(pl, 20)],
+    ['Noch 1 Frage fehlt.', 'Noch 3 Fragen fehlen.', 'Brakuje jeszcze 3 pytań.', 'Brakuje jeszcze 20 pytań.']);
+  const lock = M.personBox(de, { name: 'Rebeka', asks: ['g:i1', 'g:j2'] });
+  check('2 a person with a lock: the general sentence, "2 Fragen beantworten" and "Kennenlernen"', [lock.talk, lock.line, lock.buttons.map((b) => b.label)], ['lock', 'Bevor wir reden: Zeig mir, was du schon weißt.', ['2 Fragen beantworten', 'Kennenlernen']]);
+  check('2 … his own `before` when the episode has one', M.personBox(de, { name: 'Rebeka', before: 'Erst eine Frage.', asks: ['g:i1'] }).line, 'Erst eine Frage.');
+  const bubble = M.personBox(pl, { name: 'Rebeka', asks: [], welcome: '  ' });
+  check('2 nothing to ask: the speech bubble, the general welcome, "Posłuchaj"', [bubble.talk, bubble.line, bubble.buttons.map((b) => b.key)], ['bubble', 'Dobrze, teraz możemy porozmawiać. Usiądź i posłuchaj.', ['listen']]);
+  check('2 the time, calmly', [M.fmtTime(de, 42_000), M.fmtTime(de, 185_000), M.fmtTime(pl, 0)], ['42 s', '3 min 5 s', '0 s']);
+  check('2 a quick answer has a slightly brighter light; a slow one none; nothing else depends on it', [M.brightOf(1000) > M.brightOf(5000), M.brightOf(5000) > 0, M.brightOf(9000), M.brightOf(9000, 2) > 0], [true, true, 0, true]);
+  const dots = M.ringDots(7, 27);
+  check('3 the ring: seven distinct lights above the head, twelve round the ring', [new Set(dots.map((d) => `${d.x},${d.y}`)).size, dots.every((d) => d.y < 0), M.ringDots(12, 27).length], [7, true, 12]);
+  check('3 the guardians are quiet blue-violet, a little different per tower; people are warm', [M.figureColours({ kind: 'guardian', id: 'izaak' }).body !== M.figureColours({ kind: 'guardian', id: 'jakub' }).body, /^rgb\(\d+ \d+ \d+\)$/.test(M.figureColours({ kind: 'guardian', id: 'izaak' }).body), /^hsl\(([1-4]\d) /.test(M.figureColours({ kind: 'person', id: 'ep' }).body)], [true, true, true]);
+  const card = M.cardsOf()[2];
+  /* The card's layout effects warn on a server render: only that warning is kept quiet here. */
+  const screen = (lights, extra = {}) => {
+    const err = console.error;
+    console.error = (...a) => { if (!String(a[0]).includes('useLayoutEffect does nothing on the server')) err(...a); };
+    try {
+      return M.renderToStaticMarkup(M.createElement(M.QuestionScreen, {
+        figure: { kind: 'guardian', id: 'izaak', name: 'Izaak', lights, ...extra }, circleLabel: 'Izaak', onCircle: () => undefined, card, ask: 'a1', onAnswered: () => undefined
+      }));
+    } finally { console.error = err; }
+  };
+  const three = screen([{ warm: false }, { warm: false }, { warm: true }]);
+  check('3 the circle: a light per missing question, the warm one counted', [/data-ch-lights="3"/.test(three), /data-ch-warm="1"/.test(three), (three.match(/data-ch-light="/g) ?? []).length, (three.match(/data-ch-light="warm"/g) ?? []).length], [true, true, 3, 1]);
+  check('3 the circle is a button and the only thing above the card', [(three.match(/<button[^>]*data-ch-circle=/g) ?? []).length, /<header class="cg-ch-top"><button/.test(three)], [1, true]);
+  check('3 no countdown: no timer, no progress bar, no clock', [/role="timer"/.test(three), /<progress/.test(three), /data-play-clock|cg-play-clock/.test(three)], [false, false, false]);
+  const long = screen(Array.from({ length: 20 }, () => ({ warm: false })), { of: 20 });
+  check('3 a life of 20: one arc of light and its number, not twenty dots', [/data-ch-arc=""/.test(long), (long.match(/data-ch-light="/g) ?? []).length, />20<\/text>/.test(long)], [true, 0, true]);
+  const grown = screen([{ warm: true }], { grown: M.GROW_MAX + 5 });
+  check('3 he grows only up to the limit the screen can show', /data-grown="[1-4]"/.test(grown), true);
+}
+
+/* -- 4.–9. In a browser ------------------------------------------------------------------------------------------------------------- */
+if (findBrowser() === null) {
+  if (process.env.NO_BROWSER === '1') { console.log('SKIP the browser part: no browser found (NO_BROWSER=1)'); }
+  else { console.error('FAIL no Edge/Chrome found. Install one, set BROWSER_EXE, or run with NO_BROWSER=1.'); failed += 1; }
+} else {
+  const SHOTS = process.env.SHOTS ?? 'C:/Users/AKM.LAPTOP-AKM/AppData/Local/Temp/claude/s/408688534574/scratchpad/shots-screens';
+  try { mkdirSync(SHOTS, { recursive: true }); } catch { /* no folder: no pictures */ }
+  const work = mkdtempSync(join(tmpdir(), 'wm-ch-page-'));
+  const style = '.h-stage{position:fixed;inset:0;overflow:hidden;background:linear-gradient(160deg,#dfe7d6,#c9d8c0)}.h-map{position:absolute;inset:0}.h-moment{position:absolute;left:0;right:0;bottom:24px;z-index:9;display:grid;justify-items:center}.h-away{visibility:hidden}';
+  const pre = `(function(){var s=document.createElement('style');s.textContent=${JSON.stringify(style)};document.head.appendChild(s);try{localStorage.clear()}catch(e){}})()`;
+  const pages = {};
+  for (const lang of ['de', 'pl', 'en']) pages[lang] = await buildPage(join(work, lang), 'challenge', join(FE, 'scripts/harness/challenge.tsx'), { alias, pre, body: 'margin:0;padding:0', lang });
+  const VIEWS = [{ tag: 'phone', w: 390, h: 844, touch: true }, { tag: 'desk', w: 1280, h: 800, touch: false }];
+  const api = await launch({ page: pages.de, width: 390, height: 844 });
+  const shot = async (name) => { try { await api.shot(join(SHOTS, `${name}.png`)); } catch { /* a picture is a bonus */ } };
+  const open = async (lang, query, view) => {
+    await api.send('Page.navigate', { url: `${pathToFileURL(pages[lang]).href}?${query}` });
+    await api.sleep(300);
+    await api.size(view.w, view.h, view.touch);
+    return api.until(`!!(window.__h && window.__h.ready) || !!document.getElementById('err')`, 8000);
+  };
+  const H = (expr) => api.eval(`(() => { const h = window.__h; return ${expr}; })()`);
+  const err = () => api.eval(`document.getElementById('err')?.textContent ?? null`);
+  /** The question on the screen now: its card, who asks, how many lights; null while none shows. */
+  const now = () => api.eval(`(() => { const s = document.querySelector('[data-ch-screen]:not(.is-away)'); const c = s && s.querySelector('[data-card]'); if (!c) return null; const f = s.querySelector('[data-ch-lights]'); return { card: c.dataset.card, who: s.dataset.chWho, lights: Number(f.dataset.chLights), warm: Number(f.dataset.chWarm), grown: Number(f.dataset.chGrown), answered: !!c.querySelector('.cg-option[disabled]'), next: !!c.querySelector('[data-card-next]') }; })()`);
+  const tap = async (sel, view) => {
+    const r = JSON.parse(await api.eval(`JSON.stringify((() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.offsetParent !== null && getComputedStyle(x).visibility !== 'hidden'); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })())`));
+    if (r === null) return false;
+    if (view.touch) { await api.touch('touchStart', [[r.x, r.y]]); await api.sleep(40); await api.touch('touchEnd', []); await api.sleep(60); }
+    else await api.click(r.x, r.y);
+    return true;
+  };
+  /** Answer the question on the screen (right: the first option of the fixture), wait for what comes after. */
+  const answer = async (right, view) => {
+    const q = await now();
+    if (q === null) return null;
+    const want = await H(`h.right(${JSON.stringify(q.card)})`);
+    const sel = await api.eval(`(() => { const o = [...document.querySelectorAll('[data-ch-screen]:not(.is-away) .cg-option')]; const i = o.findIndex((b) => (b.textContent.trim() === ${JSON.stringify(want)}) === ${right}); if (i < 0) return null; o.forEach((b) => b.removeAttribute('data-h-pick')); o[i].setAttribute('data-h-pick', ''); return true; })()`);
+    if (sel === null) return null;
+    await tap('[data-h-pick]', view);
+    await api.until(`(() => { const s = document.querySelector('[data-ch-screen]:not(.is-away) [data-card]'); return !s || s.dataset.card !== ${JSON.stringify(q.card)} || !!s.querySelector('[data-card-next]') || !!document.querySelector('[data-ch-end]'); })()`, 4000);
+    return q;
+  };
+  const sizes = (sel) => api.eval(`JSON.stringify([...document.querySelectorAll(${JSON.stringify(sel)})].filter((e) => e.offsetParent !== null).map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }))`).then((s) => JSON.parse(s));
+  const visibleText = () => api.eval(`document.body.innerText`);
+  const textOk = async (lang, label) => { const s = await visibleText(); const hit = s.match(FORBIDDEN[lang]); check(`9 ${label}: no warlike word on the screen (${lang})`, hit === null ? null : hit[0], null); };
+
+  for (const view of VIEWS) {
+    const tag = view.tag;
+    /* 4. a region of two sub-regions, all right — with covers and without */
+    for (const covers of [true, false]) {
+      await open('de', `target=region&key=r:ojcowie${covers ? '' : '&covers=0'}`, view);
+      check(`4 ${tag}: the page runs`, await err(), null);
+      await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`, 5000);
+      check(`4 ${tag}: before the first question the guardians gathered (one quiet line)`, await H(`h.moments.length > 0 ? [h.moments[0].kind, h.moments[0].line] : null`), ['gather', 'Die Wächter kommen zusammen und schützen ihr Zentrum']);
+      if (covers) {
+        const first = await now();
+        check(`9 ${tag}: the circle at the top left, at least 44 px`, JSON.parse(await api.eval(`JSON.stringify((() => { const r = document.querySelector('[data-ch-circle]').getBoundingClientRect(); return [r.left < 40, r.top < 60, r.width >= 44, r.height >= 44]; })())`)), [true, true, true, true]);
+        check(`4 ${tag}: the circle shows the asking guardian's lights`, first !== null && first.lights > 0, true);
+        const t0 = await visibleText();
+        await api.sleep(2200);
+        check(`9 ${tag}: no countdown — nothing on the screen changes while one thinks`, [await visibleText() === t0, await api.eval(`!document.querySelector('[role=timer], progress, .cg-play-clock')`)], [true, true]);
+        const opt = JSON.parse(await api.eval(`JSON.stringify((() => { const e = document.querySelector('[data-ch-screen] .cg-option'); const r = e.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { hit: at === e || e.contains(at), h: Math.round(r.height), inside: r.bottom <= innerHeight && r.right <= innerWidth }; })())`));
+        check(`9 ${tag}: the first answer is reachable and ≥ 44 px high`, [opt.hit, opt.h >= 44, opt.inside], [true, true, true]);
+        await textOk('de', `${tag} question`);
+        await shot(`question-de-${view.w}x${view.h}`);
+      }
+      let n = 0;
+      for (let i = 0; i < 40; i += 1) {
+        if (await api.eval(`!!document.querySelector('[data-ch-end]')`)) break;
+        const q = await answer(true, view);
+        if (q === null) { await api.sleep(150); continue; }
+        n += 1;
+      }
+      const recs = await H(`h.records.map((r) => [r.group, r.correctness, r.via])`);
+      check(`4 ${tag}${covers ? '' : ' (no covers)'}: the run ends by itself once every guardian gave way`, await api.eval(`document.querySelector('[data-ch-end]')?.dataset.chEnd ?? null`), 'done');
+      check(`4 ${tag}${covers ? '' : ' (no covers)'}: ${covers ? 'covers: fewer questions than the 9 groups' : 'without covers: all 9 groups asked'}`, covers ? n < 9 && n >= 5 : n, covers ? true : 9);
+      check(`4 ${tag}: every answer recorded as an ordinary answer with the run's via, once`, [recs.length, recs.every((r) => r[1] === 1 && /challenge/.test(String(r[2]))), new Set(recs.map((r) => r[2])).size], [n, true, 1]);
+      check(`4 ${tag}: sub-region after sub-region (a second gathering)`, await H(`h.moments.filter((m) => m.kind === 'gather').length`), 2);
+      check(`4 ${tag}: the end is calm: the time, one button back`, [await api.eval(`!!document.querySelector('[data-ch-end=done] [data-ch-time]')`), await api.eval(`document.querySelectorAll('[data-ch-end] button').length`)], [true, 1]);
+      if (covers) { await textOk('de', `${tag} end`); await shot(`end-done-de-${view.w}x${view.h}`); }
+    }
+
+    /* 5. always wrong (one guardian) */
+    await open('pl', 'target=tower&key=izaak', view);
+    await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`, 5000);
+    let grownMax = 0, warmMax = 0, stuck = false, nexts = 0;
+    const guests = [];
+    for (let i = 0; i < 9; i += 1) {
+      const q = await answer(false, view);
+      if (q === null) { stuck = true; break; }
+      if (q.who !== 'izaak') guests.push([q.who, q.lights]);
+      const after = await now();
+      if (after === null || !after.next) { stuck = true; break; }
+      nexts += 1;
+      if (i === 0) {
+        check(`5 ${tag}: after a wrong answer the right answer, its explanation and "Dalej"`, [await api.eval(`!!document.querySelector('[data-ch-screen] .cg-verdict, [data-ch-screen] [data-option-said]')`), await api.eval(`/Izaak|Rebek|Abraham/.test(document.querySelector('[data-ch-screen] .cg-face-after')?.innerText ?? '')`), await api.eval(`document.querySelector('[data-card-next]')?.textContent`)], [true, true, 'Dalej']);
+        check(`5 ${tag}: the wrong answer is shown on the map with one line`, await H(`(() => { const m = h.moments[h.moments.length - 1]; return [m.kind, /światło więcej/.test(m.line)]; })()`), ['wrong', true]);
+        await textOk('pl', `${tag} wrong`);
+        await shot(`wrong-pl-${view.w}x${view.h}`);
+      }
+      const g = await H(`h.states[h.states.length - 1].guardians.izaak`);
+      grownMax = Math.max(grownMax, g.grown);
+      warmMax = Math.max(warmMax, g.warm);
+      await tap('[data-ch-screen]:not(.is-away) [data-card-next]', view);
+      await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]:not(:has(.cg-option[disabled]))')`, 3000);
+    }
+    const limit = await H(`Math.max(...h.states.map((s) => Math.max(0, ...Object.values(s.guardians).map((g) => g.grown))))`);
+    check(`5 ${tag}: always wrong — never stuck, "Dalej" after each, never an end by itself`, [stuck, nexts, await api.eval(`!document.querySelector('[data-ch-end]')`)], [false, 9, true]);
+    check(`5 ${tag}: he gets a warm light for each wrong answer (at most as many as his tower has questions: 2) and grows up to his limit, no further`, [warmMax, grownMax === limit, grownMax >= 1 && grownMax <= 4], [2, true, true]);
+    check(`5 ${tag}: after a wrong answer an easier question from the foundation: Abraham asks as a guest, with his own lights`, [guests.length >= 1, guests.every(([who, n]) => who === 'abraham' && n > 0)], [true, true]);
+    check(`5 ${tag}: the circle shows his growth (capped)`, (await now())?.grown, Math.min(4, grownMax));
+
+    /* 6. win one tower, a wrong answer, the circle, retreat */
+    await open('de', 'target=region&key=r:pierwsi', view);
+    await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`, 5000);
+    for (let i = 0; i < 6 && !(await H(`h.states.some((s) => Object.values(s.guardians).some((g) => g.gaveWay))`)); i += 1) await answer(true, view);
+    const wonTower = await H(`(() => { const s = h.states[h.states.length - 1]; return Object.entries(s.guardians).filter(([, g]) => g.gaveWay).map(([k]) => k); })()`);
+    check(`6 ${tag}: a guardian gave way and his tower was kept at once`, [wonTower.length >= 1, await H(`h.kept.length >= 1`), await H(`h.moments.some((m) => m.kind === 'gaveWay')`)], [true, true, true]);
+    if (await api.eval(`!document.querySelector('[data-ch-end]')`)) {
+      await answer(false, view);
+      await H(`(h.pauseAnswer = 'retreat', true)`);
+      await tap('[data-ch-circle]', view);
+      await api.until(`!!document.querySelector('[data-ch-end]')`, 4000);
+      check(`6 ${tag}: the circle opens the map (a pause moment), retreat ends the run without a warning`, [await H(`h.moments[h.moments.length - 1].kind`), await api.eval(`document.querySelector('[data-ch-end]')?.dataset.chEnd`)], ['pause', 'retreat']);
+      check(`6 ${tag}: the end page: what is won, at most two close lines, the time`, [await api.eval(`Number(document.querySelector('[data-ch-won]')?.dataset.chWon ?? -1) >= 1`), await api.eval(`document.querySelectorAll('[data-ch-close]').length <= 2`), await api.eval(`!!document.querySelector('[data-ch-end] [data-ch-time]')`)], [true, true, true]);
+      check(`6 ${tag}: the first button learns exactly what was missing`, await api.eval(`document.querySelector('[data-ch-end] .cg-ch-buttons button')?.dataset.ch`), 'learn');
+      const bsz = await sizes('[data-ch-end] button');
+      check(`9 ${tag}: the end page's buttons are at least 44 px high`, bsz.every(([, h]) => h >= 44), true);
+      await textOk('de', `${tag} retreat`);
+      await shot(`end-retreat-de-${view.w}x${view.h}`);
+      await tap('[data-ch=learn]', view);
+      check(`6 ${tag}: "Das Fehlende kennenlernen" gives the host what was missing (towers and their groups, the wrong one among them, nothing won)`,
+        await H(`(() => { const l = h.learned[0]; const wrong = h.records.filter((r) => r.correctness < 0.9).map((r) => r.group); const won = Object.entries(h.states[h.states.length - 1].guardians).filter(([, g]) => g.gaveWay).map(([k]) => k); return [h.learned.length, l.towers.length >= 1, l.groups.length >= 1, wrong.every((g) => l.groups.includes(g)), l.towers.every((t) => !won.includes(t))]; })()`),
+        [1, true, true, true, true]);
+    } else check(`6 ${tag}: the region was not over after one tower`, false, true);
+
+    /* 7. without the host's map: the small pause, a guardian asks next, Escape */
+    await open('de', 'target=foundation&key=jakub&host=none', view);
+    await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`, 5000);
+    const who0 = (await now())?.who;
+    await tap('[data-ch-circle]', view);
+    await api.until(`!!document.querySelector('[data-ch-pause]')`, 3000);
+    const others = await api.eval(`[...document.querySelectorAll('[data-ch-prefer]')].map((b) => b.dataset.chPrefer)`);
+    check(`7 ${tag}: the circle opens the pause with the guardians of the foundation`, [others.length >= 2, others.includes('jakub')], [true, true]);
+    await shot(`pause-de-${view.w}x${view.h}`);
+    const pick = others.find((x) => x !== who0) ?? others[0];
+    await tap(`[data-ch-prefer="${pick}"]`, view);
+    await api.until(`!document.querySelector('[data-ch-pause]')`, 3000);
+    check(`7 ${tag}: the guardian tapped there asks next`, (await now())?.who, pick);
+    await api.key('Escape');
+    check(`7 ${tag}: Escape opens the pause …`, await api.until(`!!document.querySelector('[data-ch-pause]')`, 2000), true);
+    const card0 = await api.eval(`document.querySelector('[data-ch-screen] [data-card]')?.dataset.card`);
+    await api.key('Escape');
+    await api.until(`!document.querySelector('[data-ch-pause]')`, 2000);
+    check(`7 ${tag}: … and again goes on with the same question`, [await api.eval(`!document.querySelector('[data-ch-pause]')`), (await now())?.card], [true, card0]);
+
+    /* 8. a talk */
+    await open('de', 'mode=talk&asks=g:i1,g:j2', view);
+    await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`, 5000);
+    check(`8 ${tag}: the talk has the person in the circle with a lock and a light per question`, JSON.parse(await api.eval(`JSON.stringify([document.querySelector('[data-ch-screen]')?.dataset.chScreen, !!document.querySelector('[data-ch-talk=lock]'), Number(document.querySelector('[data-ch-lights]')?.dataset.chLights)])`)), ['person', true, 2]);
+    await shot(`talk-de-${view.w}x${view.h}`);
+    const firstGroup = (await now()).card.split('/')[0];
+    await answer(false, view);
+    check(`8 ${tag}: a wrong answer: the right one, "we will come back", "Weiter" — no other consequence`, [await api.eval(`!!document.querySelector('[data-ch-line]')`), await api.eval(`document.querySelector('[data-card-next]')?.textContent`), (await now()).lights], [true, 'Weiter', 2]);
+    await tap('[data-card-next]', view);
+    for (let i = 0; i < 6 && await api.eval(`!document.querySelector('[data-ch-talk-end]')`); i += 1) {
+      const q = await answer(true, view);
+      if (q === null) await api.sleep(200);
+      await api.until(`!!document.querySelector('[data-ch-talk-end]') || !document.querySelector('.cg-option[disabled]')`, 3000);
+    }
+    const asked = await H(`h.records.map((r) => r.group)`);
+    check(`8 ${tag}: exactly the given questions were asked, the wrong one again later`, [[...new Set(asked)].sort(), asked.filter((g) => g === firstGroup).length, asked[asked.length - 1]], [['g:i1', 'g:j2'], 2, firstGroup]);
+    check(`8 ${tag}: at the end the lock is a speech bubble, his friendly sentence, "Zuhören"`, [await api.eval(`!!document.querySelector('[data-ch-talk-end] [data-ch-talk=bubble]')`), await api.eval(`document.querySelector('[data-ch-welcome]')?.textContent`), await api.eval(`document.querySelector('[data-ch=listen]')?.textContent`)], [true, 'Schön, jetzt können wir reden. Setz dich und hör zu.', 'Zuhören']);
+    await textOk('de', `${tag} talk end`);
+    await shot(`talk-end-de-${view.w}x${view.h}`);
+    await tap('[data-ch=listen]', view);
+    check(`8 ${tag}: "Zuhören" hands over to the story`, await H(`h.done`), 1);
+    /* a right answer to a question that covers another: that one is not asked any more */
+    await open('de', 'mode=talk&asks=g:y1,g:j1,g:a1', view);
+    await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`, 5000);
+    await answer(true, view);
+    await api.until(`!!document.querySelector('[data-ch-talk-end]') || !document.querySelector('.cg-option[disabled]')`, 3000);
+    check(`8 ${tag}: a right answer that covers another question: that one is no longer asked`, [await H(`h.records.map((r) => r.group).join(',')`), (await now())?.lights, (await now())?.card.split('/')[0]], ['g:y1', 1, 'g:a1']);
+    await open('pl', 'mode=talk&asks=&welcome=Witaj%20w%20domu.', view);
+    check(`8 ${tag}: a person with nothing to ask: the bubble at once, his own welcome`, [await api.until(`!!document.querySelector('[data-ch-talk-end] [data-ch-talk=bubble]')`, 3000), await api.eval(`document.querySelector('[data-ch-welcome]')?.textContent`)], [true, 'Witaj w domu.']);
+  }
+
+  /* The moment's line over the map (the host's part), and en. */
+  {
+    const view = VIEWS[0];
+    await open('en', 'target=region&key=r:ojcowie&hold=1', view);
+    await api.until(`!!document.querySelector('[data-ch-moment=gather]')`, 4000);
+    check('4 the gathering line over the map (en)', await api.eval(`document.querySelector('[data-ch-moment] .cg-ch-moment-line')?.textContent`), 'The guardians gather to protect their centre');
+    await shot('moment-gather-en-390x844');
+    await textOk('en', 'moment');
+    await tap('[data-ch-moment] button', view);
+    await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`, 4000);
+    await answer(true, view);
+    await api.until(`!!document.querySelector('[data-ch-moment=right]')`, 3000);
+    check('4 after a right answer the map shows only the names', await api.eval(`/^[A-ZÀ-Ž][^:]*$/.test(document.querySelector('[data-ch-moment=right] .cg-ch-moment-line')?.textContent ?? '')`), true);
+    await shot('moment-right-en-390x844');
+    await textOk('en', 'question');
+    /* reduced motion: the figure does not move */
+    await api.eval(`document.documentElement.dataset.motion = 'off'`);
+    await H(`h.release()`);
+    await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`, 4000);
+    check('9 reduced motion off: the figure has no transition', await api.eval(`getComputedStyle(document.querySelector('.cg-ch-person')).transitionDuration`), '0s');
+    await api.eval(`document.documentElement.dataset.motion = 'full'`);
+    check('9 full motion: he grows softly', await api.eval(`getComputedStyle(document.querySelector('.cg-ch-person')).transitionDuration !== '0s'`), true);
+  }
+  const problems = api.problems.filter((p) => !/favicon|ERR_FILE_NOT_FOUND|Download the React DevTools/.test(p));
+  check('the pages ran without errors', problems.slice(0, 5), []);
+  await api.close();
+  try { rmSync(work, { recursive: true, force: true }); } catch { /* temp */ }
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);

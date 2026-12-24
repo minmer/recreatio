@@ -44,7 +44,7 @@
     "fromArea": "vom Kurs festgelegt",
     "fromDefault": "Vorgabe",
     "own": "Meine Weltkarte",
-    "ownSays": "Deine eigenen Stufen und Säulenbreite in diesem Kurs. Die Stufen werden immer aus deinen Durchgängen neu berechnet — nichts geht verloren.",
+    "ownSays": "Deine eigenen Stufen und Säulenbreite in diesem Kurs. Die Stufen werden immer aus deinen Durchgängen neu berechnet — nichts verschwindet.",
     "locked": "Der Kurs legt diese Einstellungen fest.",
     "serverOld": "Stufen und Durchgänge gibt es, sobald der Server aktualisiert ist. Bis dahin laufen die Wiederholungen wie bisher.",
     "serverOldArea": "Der Server kann noch keine Durchgänge speichern, deshalb lassen sich keine Stufen einschalten. Bis zur Aktualisierung lernen alle mit 0 Stufen.",
@@ -409,6 +409,18 @@
       "legend": {
         "title": "Die Zeichenerklärung",
         "text": "Die Taste ? erklärt jedes Zeichen auf der Karte. Öffne sie, wenn du nicht sicher bist, was du siehst."
+      },
+      "guardian": {
+        "title": "Ein Wächter des Wissens",
+        "text": "Auf jedem Turm hier, der noch nicht dir gehört, steht ein Wächter des Wissens. Die kleinen Lichter über seinem Kopf sind die Fragen, die noch fehlen — ein Licht für jede."
+      },
+      "challenge": {
+        "title": "Fordere ihn heraus",
+        "text": "Kennst du es schon? Tippe auf „Herausfordern“: Die Wächter kommen zusammen, und jede richtige Antwort löscht ein Licht. Hat er keine Lichter mehr, gibt er den Turm frei. Du kannst dich jederzeit zurückziehen; was dir gehört, bleibt dir. Noch nicht? „Kennenlernen“."
+      },
+      "person": {
+        "title": "Menschen, die Geschichten erzählen",
+        "text": "Eine Sprechblase über einer Person: Du kannst jetzt mit ihr reden. Ein kleines Schloss: Sie stellt zuerst ein paar Fragen zu dem, was ihre Geschichte braucht."
       }
     },
     "arrow": "Hier ist die Führung durch die Karte."

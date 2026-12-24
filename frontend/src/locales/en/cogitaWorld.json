@@ -44,7 +44,7 @@
     "fromArea": "set by the course",
     "fromDefault": "default",
     "own": "My world map",
-    "ownSays": "Your own levels and pillar width for this course. Levels are always recomputed from your runs — nothing is lost.",
+    "ownSays": "Your own levels and pillar width for this course. Levels are always recomputed from your runs — nothing disappears.",
     "locked": "The course fixes these settings.",
     "serverOld": "Levels and runs start once the server has been updated. Until then, reviews work as before.",
     "serverOldArea": "The server cannot store runs yet, so levels cannot be switched on. Until it is updated, every learner works with 0 levels.",
@@ -373,7 +373,7 @@
     "goal": "Set as goal",
     "recommended": "Recommended: first check how much you already know",
     "placed": "credited by placement — cards still to be confirmed",
-    "why": "Why check? If you already know something, you do not have to walk the whole way to it. Every tower you pass here counts at once and opens the ways that build on it — so you get to what is new for you much faster. Nothing is lost if you do not know something: you simply learn it later on the way.",
+    "why": "Why check? If you already know something, you do not have to walk the whole way to it. Every tower you pass here counts at once and opens the ways that build on it — so you get to what is new for you much faster. Not knowing something costs nothing: you simply learn it later on the way.",
     "adaptivePros": "quick — a few questions per tower, many towers in a short time; it goes on to what builds on what you know.",
     "adaptiveCons": "a credited tower (◇) is an estimate, not a conquest at a level; its cards you were not asked come later in reviews.",
     "targetPros": "a tower passed here is really conquered at that level and counts like any conquest — nothing to do again.",
@@ -409,6 +409,18 @@
       "legend": {
         "title": "The legend",
         "text": "The ? button explains every sign on the map. Open it whenever you are not sure what you are looking at."
+      },
+      "guardian": {
+        "title": "A Guardian of Knowledge",
+        "text": "On every tower here that is not yours yet stands a Guardian of Knowledge. The small lights above his head are the questions still missing — one light for each."
+      },
+      "challenge": {
+        "title": "Challenge him",
+        "text": "Do you already know it? Tap „Challenge“: the guardians gather, and each right answer puts out a light. With no lights left he gives way and the tower is yours. You can retreat at any time; what is yours stays yours. Don't know it yet? „Get to know“."
+      },
+      "person": {
+        "title": "People who tell stories",
+        "text": "A speech bubble over a person: you can talk to her now. A small lock: she first asks a few questions about what her story needs."
       }
     },
     "arrow": "Here is the guide to the map."

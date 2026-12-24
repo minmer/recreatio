@@ -265,7 +265,7 @@ export const STORY_FORMAT_EXAMPLE: Readonly<Record<string, unknown>> = {
 /* -- Der Text ---------------------------------------------------------------------------------------------------------------------- */
 
 const KEYS = [
-  's00Title', 's01Head', 's02Scope', 's03Credit', 's04Never', 's05Media', 's06Package', 's07Episode', 's08Segments', 's09Markers',
+  's00Title', 's01Head', 's02Scope', 's03Credit', 's04Never', 's05Media', 's06Package', 's07Episode', 's07Talk', 's08Segments', 's09Markers',
   's10Checkpoints', 's11Questions', 's12Times', 's13Worksheet', 's14Tasks', 's15Grading', 's16Session', 's17Items', 's18Elsewhere',
   's19Checks', 's20Setup', 's21Export', 's22Migrate', 's23Example'
 ] as const;

@@ -232,6 +232,13 @@
       "alwaysAsk": "Grupa „{group}”: \"alwaysAsk\": true stoi tylko przy niektórych pytaniach — dotyczy całej grupy (nigdy nie pomijana jako wynikająca); ustaw przy wszystkich albo przy żadnym.",
       "more": "… i jeszcze {count} takich."
     },
+    "covers": {
+      "unknown": "Pytanie „{name}”: \"covers\" wskazuje {target}, którego nie ma.",
+      "notQuestion": "Pytanie „{name}”: \"covers\" wskazuje „{target}”, które nie jest pytaniem — w \"covers\" wpisuj tylko łatwiejsze pytania.",
+      "self": "Pytanie „{name}”: \"covers\" wskazuje samo siebie — usuń to.",
+      "loop": "\"covers\" zatacza koło: {list} — pytanie zawiera tylko łatwiejsze pytania, nigdy takie, które z kolei zawiera jego. Usuń jeden z odnośników.",
+      "more": "… i jeszcze {count} takich."
+    },
     "questionMap": "Pytanie „{name}”: mapa — {warning}",
     "questionFactor": "Pytanie „{name}”: \"{key}\" musi być liczbą większą od 0 (0,2–10, 1 = zwykłe) — {value} jest pomijane.",
     "questionFactorClamped": "Pytanie „{name}”: \"{key}\" {value} jest poza zakresem 0,2–10 i liczy się jako {used}.",
@@ -478,6 +485,7 @@
       "map": "Mapa",
       "about": "O czym",
       "needs": "Najpierw trzeba znać",
+      "covers": "Zawiera (łatwiejsze pytania)",
       "form": "Rodzaj pytania",
       "tags": "Znaczniki błędów",
       "use": "Gdzie gra",
@@ -544,6 +552,7 @@
       "map": "Mapa do pytania (OpenStreetMap, bez nazw, jeśli ich nie dodasz): przy „Pokaż na mapie” mapa, na której się odpowiada, przy każdej innej formie pokazana pod pytaniem („Co to za miejsce?”). Te same wiersze co blok ```map: view (widok na początku), area (dokąd można przesunąć), zoom, layers, pin / dot / circle / region / line.",
       "about": "Wpisy, które to pytanie sprawdza: jego wynik liczy się do ich znajomości, a samo pytanie czeka, aż opanujesz to, co trzeba znać przed nimi",
       "needs": "Wpisy albo pytania, które trzeba opanować, zanim padnie to pytanie (np. „Czym jest atom?” przed „Czym jest orbital?”)",
+      "covers": "Łatwiejsze pytania, które dobra odpowiedź na to pytanie już zawiera — tylko wtedy, gdy nie da się odpowiedzieć na nie dobrze bez ich znajomości (np. „Jak Józef jest spokrewniony z Abrahamem?” zawiera „Kto jest ojcem Izaaka?”). Nigdy dlatego, że wieże od siebie zależą.",
       "form": "Jak się pyta i odpowiada — od tego zależy, które pola niżej się wypełnia: {list}",
       "tags": "Jeden znacznik błędu na każdą możliwość (one, many), parę (match), lukę (gap) lub pozycję (order, build), w tej samej kolejności (puste: bez znacznika); przy fragmencie (lines, label, span) jeden wiersz na zakres wersów, \"7: znacznik\" — przebieg może się według niego rozgałęzić wyjściem „wrong:<tag>”",
       "use": "Kiedy pytanie się pojawia: w nauce samodzielnej i na lekcji (domyślnie), tylko w nauce samodzielnej albo tylko na lekcji. Krok przebiegu może to zmienić polem \"use\".",

@@ -77,9 +77,10 @@ function solid(dark: boolean): Omit<MapPalette, 'sky' | 'glow' | 'tint' | 'tintK
     water: dark ? mix(surface, [40, 78, 110], 0.55) : mix(surface, [150, 196, 222], 0.6),
     sand: dark ? mix(floor, [92, 80, 56], 0.55) : mix(floor, [236, 220, 178], 0.7),
     land: dark ? mix(floor, [44, 64, 40], 0.45) : mix(floor, [204, 222, 178], 0.45),
-    tree: dark ? [62, 104, 62] : [110, 158, 96],
-    treeShade: dark ? [34, 58, 36] : [76, 116, 70],
-    treeLight: dark ? [92, 140, 88] : [150, 196, 128],
+    /* 2026-12-24 (guardians order §6, the mood): the trees a fifth less saturated by day (a hair towards olive), 15 % in the dark. */
+    tree: dark ? [66, 101, 64] : [117, 153, 100],
+    treeShade: dark ? [36, 55, 37] : [82, 112, 73],
+    treeLight: dark ? [97, 137, 91] : [157, 191, 134],
     trunk: dark ? [74, 56, 38] : [124, 92, 60],
     star: dark ? [244, 196, 64] : [214, 158, 20]
   };

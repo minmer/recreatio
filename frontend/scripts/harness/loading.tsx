@@ -14,7 +14,7 @@ import { Component, createElement, lazy, Suspense, useEffect, useState, type Rea
 import '../../src/app/app.css';
 import '../../src/app/ui/ui.css';
 import '../../src/app/cogita/cogita.css';
-import '../../src/app/cogita/worldmap/play/play.css';
+import '../../src/app/cogita/worldmap/play/challenge.css';
 import '../../src/app/cogita/worldmap/worldmap.css';
 import { CogitaLibrary } from '../../src/app/cogita/store';
 import { CogitaContext, type CogitaCtx } from '../../src/app/cogita/ui';

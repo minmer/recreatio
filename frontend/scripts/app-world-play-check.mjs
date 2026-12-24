@@ -3,8 +3,8 @@
  *   (`fortressStates`, the old name kept: WB-RUIN-2), groupCards)
  * on the Chemia-shaped synthetic fixture (86 towers, 3 regions, 11 subregions), with and without mapHints:
  *   1. the keeper: one build, then only new answers applied; equals a full rebuild; a removed answer → a rebuild; advance fades
- *   2. readings: every region at every level, the three parts sum to 1, attackable = unconquered towers whose prerequisites hold,
- *      first entry asks the self-rating (until something is met or a rating is stored)
+ *   2. readings: every region at every level, the three parts sum to 1, attackable = unconquered towers whose prerequisites hold;
+ *      2026-12-24 (guardians order §4): no self-rating any more — a reading has none, a stored old value changes nothing
  *   3. ranks with wobble: the held rank stays, `write` stores the start, the grace period drops it; names: the world's own, else null
  *   4. training and situations: derived from the same state (≤ 3, one per kind), training foundation first
  *   5. laboratories: the region of a lab = the lowest holding all its towers; state open/solved per region; 2026-12-23 (C.8) by
@@ -101,9 +101,9 @@ for (const hints of [false, true]) {
   const ready = M.attackableIn(mw, empty, M.ROOT);
   const roots = [...mw.towers.values()].filter((t) => t.needs.length === 0).length;
   check(`${tag}: attackable = unconquered towers whose prerequisites are conquered`, [r0.get(M.ROOT).attackable, ready.length], [roots, roots]);
-  truth(`${tag}: every region asks the self-rating at the first entry`, [...r0.values()].every((r) => r.asksSelf && r.self === null));
+  truth(`${tag}: no reading carries a self-rating any more (the guardians order drops it)`, [...r0.values()].every((r) => !('self' in r) && !('asksSelf' in r)));
   const withSelf = read0(empty, { [`~self.${first}`]: 2 });
-  check(`${tag}: a stored self-rating is read and stops the asking`, [withSelf.get(first).self, withSelf.get(first).asksSelf, withSelf.get(tops[1]).asksSelf], ['some', false, true]);
+  check(`${tag}: an old stored self-rating changes nothing in the readings`, JSON.stringify([...withSelf.values()]), JSON.stringify([...r0.values()]));
   /* Conquer one whole subregion. */
   let all = [];
   for (const id of towersOfFirst) all = all.concat(byCard(mw, id, T0 + all.length * 10));
@@ -111,7 +111,6 @@ for (const hints of [false, true]) {
   const r1 = read0(sub, {}, T0 + MIN);
   check(`${tag}: a conquered subregion: share 1, all opanowane, nothing left to attack in it`, [r1.get(first).share, r1.get(first).parts.conquered, r1.get(first).attackable, r1.get(first).conqueredTowers === r1.get(first).towers], [1, 1, 0, true]);
   truth(`${tag}: its parent and the world have a share between 0 and 1, and rank >= 1`, r1.get(M.ROOT).share > 0 && r1.get(M.ROOT).share < 1);
-  truth(`${tag}: the first entry is over where something is met (self-rating no longer asked); others still ask`, !r1.get(first).asksSelf && r1.get(tops[1]) !== undefined);
 
   /* -- 3. rank, wobble, names ---------------------------------------------------------------------------------------------- */
   const wob = read0(empty, { [`~rank.${first}`]: 3 });

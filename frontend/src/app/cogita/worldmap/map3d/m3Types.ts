@@ -13,6 +13,7 @@
 
 import type { HubRank } from '../regions/hubShape';
 import type { M3Walker } from './m3Walkers';
+import type { GuardiansDrawn } from './m3Guardians';
 
 import type { WallPost } from './m3Wall';
 
@@ -38,6 +39,8 @@ export type M3Target =
   | { readonly kind: 'hub'; readonly key: string }
   /** Feedback 2026-12-19 (point 9): a story's walker (id: the story). */
   | { readonly kind: 'walker'; readonly id: string }
+  /** 2026-12-24 (GUARDIANS-ORDER): a guardian of knowledge (id: his tower). */
+  | { readonly kind: 'guardian'; readonly id: string }
   | { readonly kind: 'ground'; readonly x: number; readonly y: number; readonly water?: true };
 
 /** The colours of the light (a subset of `wmDaylight.MapPalette`, which fits as it is). */
@@ -123,18 +126,7 @@ export interface M3Tower {
 /** The station's tower states, shown by light (§3): unexplored · discovered · conquered · fading. */
 export type M3TowerLight = 'unexplored' | 'discovered' | 'conquered' | 'fading';
 
-/**
- * 2026-12-19 (round 3 part B) — AN ATTACK'S SHIELD on a tower: `segments` ring segments round it; the answers in order (a right one
- * breaks a segment with a cyan shard burst, a wrong one flickers a segment red and it re-forms, a hint flickers amber); `won`: the
- * tower was conquered — the last segment breaks and its top ring turns solid. Played once per `key` (a new attack, a new key).
- */
-export interface M3Shield {
-  readonly key: string;
-  readonly tower: string;
-  readonly segments: number;
-  readonly events: readonly ('right' | 'wrong' | 'hint')[];
-  readonly won: boolean;
-}
+/* 2026-12-24 (GUARDIANS-ORDER §1) — the attack's shields (M3Shield) are gone: the guardians of knowledge are people (m3Guardians.ts). */
 
 /**
  * A laboratory (2026-12-22, workbench order C.8): ONE house for every laboratory — a ruin rebuilt in ten stages (`gl/models/ruin.ts`).
@@ -321,8 +313,6 @@ export interface Map3DInput {
   readonly look?: 'station';
   /** Round 3 part B (station): the hex lattice's circumradius (world units: the island's cells, pointy-top, centred on the origin). */
   readonly lattice?: number;
-  /** Round 3 part B: the shields of the last attack (played once per key; absent or empty: none). */
-  readonly shields?: readonly M3Shield[];
   readonly hubs: readonly M3Hub[];
   readonly roles: M3Roles;
   /**
@@ -341,7 +331,16 @@ export interface Map3DInput {
   readonly mark?: { readonly x: number; readonly y: number; readonly r: number };
   /** 2026-12-24 (order §7) — the thing of the next step: a soft glow on the ground there; absent: none. */
   readonly next?: { readonly x: number; readonly y: number };
+  /** 2026-12-24 (GUARDIANS-ORDER §3–§6) — the guardians of knowledge and their moments (`m3FromRegions` from the layer); absent: none. */
+  readonly guardians?: M3Guardians;
 }
+
+/**
+ * 2026-12-24 (GUARDIANS-ORDER) — THE GUARDIANS as the 3D map draws them (`m3Guardians.ts` decides the look): the layer's marks whose
+ * tower stands here, a gathering with its places already laid out, the light's ways along the paths, who gave way (and the flowers on
+ * his land). `key` changes exactly when one of them changes.
+ */
+export type M3Guardians = GuardiansDrawn;
 
 /** A footprint the ground is flat under (`Map3DInput.padsAt`); `r`: a hub's ring. */
 export interface M3PadAt { readonly x: number; readonly y: number; readonly kind: 'hub' | 'lab' | 'sat' | 'building'; readonly r?: number }

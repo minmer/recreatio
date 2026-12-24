@@ -15,7 +15,7 @@
  */
 
 import { helperAt, helperMoving, helpersFor, type HelperNow, type HelperWalk } from './m3Helpers';
-import type { HelperState, M3Figure, M3Lab, M3Motion, M3Shield } from './m3Types';
+import type { HelperState, M3Figure, M3Lab, M3Motion } from './m3Types';
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const ease = (k: number): number => (k <= 0 ? 0 : k >= 1 ? 1 : k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
@@ -205,92 +205,9 @@ export class M3Anim {
     return { x: a.x, y: a.y, r: a.r, k: a.t0 === 0 ? 1 : clamp01((now - a.t0) / REVEAL_MS) };
   }
 
-  /**
-   * Round 3 part B — AN ATTACK'S SHIELDS (`M3Shield`): a new key plays its answers once, SHIELD_STEP ms apart, after SHIELD_LEAD ms
-   * (reduced motion or off: the end at once). `shieldAt` says per segment whether it still stands and how it flickers now.
-   */
-  setShields(list: readonly M3Shield[], now: number, motion: M3Motion): void {
-    const key = list.map((x) => x.key).join('|');
-    if (key === this.shieldKey) return;
-    this.shieldKey = key;
-    /* An attack under way: the answers already shown stay shown (the clock starts where the newest answer plays). */
-    const prev = new Map(this.shields.map((x) => [x.tower, x.events.length] as const));
-    const seen = list.length === 0 ? 0 : Math.min(...list.map((x) => Math.min(prev.get(x.tower) ?? 0, x.events.length)));
-    this.shields = list;
-    this.shieldT0 = motion === 'full' ? now - seen * SHIELD_STEP : 0;
-    if (this.shieldT0 > 0) this.until = Math.max(this.until, now + shieldMs(list));
-  }
-  /** The shields now: per tower its segments (standing, flicker colour and strength), fresh breaks (the shard bursts) and whether its top ring is solid. */
-  shieldAt(now: number): readonly ShieldNow[] {
-    return this.shields.map((sh) => shieldState(sh, this.shieldT0 === 0 ? Infinity : now - this.shieldT0));
-  }
-  private shields: readonly M3Shield[] = [];
-  private shieldKey = '';
-  private shieldT0 = 0;
-
   /** Done with the first targets (later changes animate). */
   settle(): void { this.first = false; }
   busy(now: number): boolean { return now < this.until; }
-}
-
-/* -- Round 3 part B: the shield of an attack ---------------------------------------------------------------------------------- */
-
-export const SHIELD_LEAD = 500;
-export const SHIELD_STEP = 650;
-export const SHARD_MS = 520;
-export const FLICKER_MS = 420;
-
-export interface ShieldNow {
-  readonly tower: string;
-  readonly segments: number;
-  /** Per segment: standing, its flicker (none · red: a wrong answer · amber: a hint) and how strong (0 … 1). */
-  readonly seg: readonly { readonly up: boolean; readonly flick: 'wrong' | 'hint' | null; readonly k: number }[];
-  /** Segments broken in the last SHARD_MS: the index and the burst's progress (0 … 1). */
-  readonly bursts: readonly { readonly i: number; readonly u: number }[];
-  /** Every segment gone and the tower won: its top ring is solid now (and how fresh the flash is, 1 … 0). */
-  readonly solid: boolean;
-  readonly flash: number;
-  readonly done: boolean;
-}
-
-/** How long a set of shields plays (ms). */
-export const shieldMs = (list: readonly M3Shield[]): number => SHIELD_LEAD + Math.max(0, ...list.map((s) => s.events.length + (s.won ? 1 : 0))) * SHIELD_STEP + SHARD_MS;
-
-/**
- * One shield `t` ms after its start (Infinity: the end). Right answers break the segments one by one (the last one only when the tower
- * was won — then the ring turns solid); a wrong answer flickers the next standing segment red, a hint amber; both re-form.
- */
-export function shieldState(sh: M3Shield, t: number): ShieldNow {
-  const n = Math.max(1, sh.segments);
-  const up = Array.from({ length: n }, () => true);
-  const flick: ('wrong' | 'hint' | null)[] = Array.from({ length: n }, () => null);
-  const fk = Array.from({ length: n }, () => 0);
-  const bursts: { i: number; u: number }[] = [];
-  let broken = 0, endAt = Infinity;
-  const steps: ('right' | 'wrong' | 'hint' | 'last')[] = [...sh.events];
-  if (sh.won) steps.push('last');
-  steps.forEach((ev, k) => {
-    const at = SHIELD_LEAD + k * SHIELD_STEP;
-    if (t < at) return;
-    const age = t - at;
-    if (ev === 'right' || ev === 'last') {
-      /* Keep the last segment for the win (a right answer never breaks it unless the tower was won). */
-      const room = sh.won ? n : n - 1;
-      if (ev === 'last') { for (let i = broken; i < n; i += 1) { up[i] = false; if (age < SHARD_MS) bursts.push({ i, u: age / SHARD_MS }); } broken = n; endAt = at; return; }
-      if (broken >= room) return;
-      up[broken] = false;
-      if (age < SHARD_MS) bursts.push({ i: broken, u: age / SHARD_MS });
-      broken += 1;
-      return;
-    }
-    const i = Math.min(n - 1, broken);
-    if (age < FLICKER_MS && up[i]) { flick[i] = ev; fk[i] = Math.sin((age / FLICKER_MS) * Math.PI * 3) ** 2 * (1 - age / FLICKER_MS); }
-  });
-  const solid = sh.won && t >= endAt;
-  return {
-    tower: sh.tower, segments: n, seg: up.map((u, i) => ({ up: u, flick: flick[i]!, k: fk[i]! })), bursts, solid,
-    flash: solid ? Math.max(0, 1 - (t - endAt) / 900) : 0, done: t >= SHIELD_LEAD + steps.length * SHIELD_STEP + SHARD_MS
-  };
 }
 
 /* -- Ways on the ground -------------------------------------------------------------------------------------------------------- */

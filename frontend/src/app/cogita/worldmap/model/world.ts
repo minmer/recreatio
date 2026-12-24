@@ -8,13 +8,21 @@
  *   region       share by effort, split into nieodkryte (never) / odkryte (met, not conquered) / opanowane (conquered)
  *   core         computed: the towers most others in the region build on (transitively, inside the region) — at least CORE_MIN
  *                dependants and a quarter of the region, at most one per ten towers (1–8); plus the author's (`settings.ranks.core`)
- *   incremental  `applyAnswers` recomputes the changed groups, their towers, the direct prerequisites of a tower whose own evidence
+ *   incremental  `applyAnswers` recomputes the changed groups, their towers, the direct prerequisites of a tower whose legacy evidence
  *                changed (derived evidence) and the regions above them — `state.touched` says exactly which. `advance` recomputes
  *                only towers whose `validUntil` has passed (on opening: a date comparison per tower)
+ *   covers       2026-12-24 (guardians order §5) — question group → the groups a right answer to it also proves (`covers` of the
+ *                questions, and cards whose facts are all asked by another card — two questions with the same `fact` count as one),
+ *                followed through every step without loops (`coverClosure`). Never guessed from the towers' prerequisites. A right
+ *                answer adds a covered record to every covered group (`evidence.ts`)
+ *   gave         2026-12-24 — the marks of challenge runs (`~gave.<run>.<tower>` = the moment the guardian gave way, `gaveOf`): an
+ *                answer of a run counts as evidence only for the groups of towers that run won, up to that moment. `applyGave`
+ *                reclassifies the run's answers when a mark comes
  * </code>
  */
 
-import { DAY, emptyGroup, groupStateOf, sourceOf, type AnswerIn, type Classified, type EvidenceOptions, type GroupState, type SourceContext } from './evidence';
+import { gradeOf } from '../../knowness';
+import { challengeRunOf, DAY, emptyGroup, groupStateOf, KNOWING, runKey, sourceOf, type AnswerIn, type Classified, type EvidenceOptions, type GroupState, type SourceContext } from './evidence';
 import { creditShare, DEFAULT_RULES, ownSignature, towerStateOf, type Credit, type LevelRuleIn, type TowerInput, type TowerState } from './towers';
 
 /** The region that is the whole world. */
@@ -55,6 +63,10 @@ export interface ModelWorldInput {
   readonly core?: readonly string[];
   /** The level rules (`EffectiveWorld.rules`; 0 levels → one rule from knownShare). Absent: DEFAULT_RULES. */
   readonly rules?: readonly LevelRuleIn[];
+  /** 2026-12-24 — group → the groups a right answer to it also proves, one step (`fromWorld.ts` coversIn); followed transitively here. */
+  readonly covers?: ReadonlyMap<string, readonly string[]>;
+  /** 2026-12-24 — question entry id → its groups (a person's `needs` may name questions). */
+  readonly questionGroups?: ReadonlyMap<string, readonly string[]>;
 }
 
 /* -- Static model ------------------------------------------------------------------------------------------------------------ */
@@ -100,6 +112,35 @@ export interface ModelWorld {
   readonly rules: readonly LevelRuleIn[];
   readonly cardGroup: ReadonlyMap<string, string>;
   readonly pathTargets: ReadonlyMap<string, ReadonlySet<string>>;
+  /** 2026-12-24 — group → every group a right answer to it also proves (transitive, without itself, nearest first). */
+  readonly covers: ReadonlyMap<string, readonly string[]>;
+  /** 2026-12-24 — question entry id → its groups. */
+  readonly questionGroups: ReadonlyMap<string, readonly string[]>;
+}
+
+/**
+ * 2026-12-24 — COVERS, FOLLOWED THROUGH EVERY STEP WITHOUT LOOPS: per group the groups reachable over `direct` (breadth first:
+ * the nearest first), itself never, only `known` groups. A loop (a covers b covers a) makes them cover each other — never endless.
+ */
+export function coverClosure(direct: ReadonlyMap<string, readonly string[]>, known?: (group: string) => boolean): Map<string, string[]> {
+  const ok = known ?? (() => true);
+  const out = new Map<string, string[]>();
+  for (const g of direct.keys()) {
+    if (!ok(g)) continue;
+    const seen = new Set<string>([g]);
+    const list: string[] = [];
+    const walk = [...(direct.get(g) ?? [])];
+    for (let i = 0; i < walk.length; i += 1) {
+      const x = walk[i]!;
+      if (seen.has(x)) continue;
+      seen.add(x);
+      if (!ok(x)) continue;
+      list.push(x);
+      for (const y of direct.get(x) ?? []) if (!seen.has(y)) walk.push(y);
+    }
+    if (list.length > 0) out.set(g, list);
+  }
+  return out;
 }
 
 /** Core towers of one region: transitive dependants inside the region, counted with bit sets in reverse world order. */
@@ -181,16 +222,50 @@ export function buildModelWorld(input: ModelWorldInput): ModelWorld {
   }
   const pathTargets = new Map<string, ReadonlySet<string>>([...(input.pathTargets ?? new Map<string, readonly string[]>())].map(([f, ts]) => [f, new Set(ts)] as const));
   const rules = input.rules !== undefined ? input.rules : DEFAULT_RULES;
-  return { towers, groups, regions, root: ROOT, order, rules, cardGroup: input.cardGroup, pathTargets };
+  const covers = input.covers === undefined ? new Map<string, string[]>() : coverClosure(input.covers, (g) => groups.has(g));
+  const questionGroups = new Map<string, readonly string[]>();
+  for (const [q, gs] of input.questionGroups ?? []) { const l = [...new Set(gs.filter((g) => groups.has(g)))]; if (l.length > 0) questionGroups.set(q, l); }
+  return { towers, groups, regions, root: ROOT, order, rules, cardGroup: input.cardGroup, pathTargets, covers, questionGroups };
 }
 
 /* -- Learner state ----------------------------------------------------------------------------------------------------------- */
 
-export interface ModelOptions extends EvidenceOptions, Omit<SourceContext, 'pathTargets'> {
+/** 2026-12-24 — the marks of challenge runs: run (`runKey`) → tower → the moment its guardian gave way in that run. */
+export type Gave = ReadonlyMap<string, ReadonlyMap<string, number>>;
+
+export const GAVE_PREFIX = '~gave.';
+/** The learner value that marks a tower won in a challenge run (`challenge.ts` gaveWayWrites writes it; never taken back). */
+export const gaveKey = (run: string, tower: string): string => `${GAVE_PREFIX}${runKey(run)}.${tower}`;
+/** 2026-12-24 — the learner's cut-over to the guardian rules (`EvidenceOptions.legacyUntil`): written once, the earliest stays. */
+export const RULES_SINCE_KEY = '~rules.since';
+
+/** The run marks among the learner values (`~gave.<run>.<tower>` = moment > 0). */
+export function gaveOf(values: Readonly<Record<string, number>> | undefined): Map<string, Map<string, number>> {
+  const out = new Map<string, Map<string, number>>();
+  for (const [k, v] of Object.entries(values ?? {})) {
+    if (!k.startsWith(GAVE_PREFIX) || typeof v !== 'number' || !Number.isFinite(v) || v <= 0) continue;
+    const rest = k.slice(GAVE_PREFIX.length);
+    const dot = rest.indexOf('.');
+    if (dot <= 0 || dot === rest.length - 1) continue;
+    const run = rest.slice(0, dot), tower = rest.slice(dot + 1);
+    const m = out.get(run) ?? new Map<string, number>();
+    m.set(tower, Math.max(m.get(tower) ?? 0, v));
+    out.set(run, m);
+  }
+  return out;
+}
+
+/** A short signature of the marks (what changed between two readings). */
+export const gaveSignature = (gave: Gave | undefined): string =>
+  gave === undefined ? '' : [...gave].map(([r, m]) => `${r}:${[...m].map(([t, v]) => `${t}=${v}`).sort().join(',')}`).sort().join('|');
+
+export interface ModelOptions extends EvidenceOptions, Omit<SourceContext, 'pathTargets' | 'challengeWon'> {
   /** Towers met elsewhere (own path travelled, a story stop) — they count as "odkryte" even without an answer. */
   readonly seen?: (tower: string) => boolean;
   /** Levels reached before the model, per tower (`fromWorld.ts` creditsOf: placement credits, stored runs). */
   readonly credits?: ReadonlyMap<string, readonly Credit[]>;
+  /** 2026-12-24 — the marks of challenge runs (`gaveOf(values)`); absent: no run won anything. */
+  readonly gave?: Gave;
 }
 
 export type Category = 'never' | 'met' | 'conquered';
@@ -230,12 +305,36 @@ export interface ModelState {
   readonly touched: Touched;
 }
 
-const ctxOf = (world: ModelWorld, o: ModelOptions): SourceContext => ({
-  pathTargets: world.pathTargets, ...(o.isVote === undefined ? {} : { isVote: o.isVote }), ...(o.isTask === undefined ? {} : { isTask: o.isTask }),
-  ...(o.classOnly === undefined ? {} : { classOnly: o.classOnly })
-});
+const ctxOf = (world: ModelWorld, o: ModelOptions): SourceContext => {
+  const gave = o.gave;
+  return {
+    pathTargets: world.pathTargets, ...(o.isVote === undefined ? {} : { isVote: o.isVote }), ...(o.isTask === undefined ? {} : { isTask: o.isTask }),
+    ...(o.classOnly === undefined ? {} : { classOnly: o.classOnly }),
+    ...(gave === undefined || gave.size === 0 ? {} : { challengeWon: (run: string, towers: readonly string[], at: number) => { const m = gave.get(run); return m !== undefined && towers.some((t) => (m.get(t) ?? -Infinity) >= at); } })
+  };
+};
 
 const groupOf = (groups: ReadonlyMap<string, GroupState>, g: string): GroupState => groups.get(g) ?? emptyGroup(g);
+
+/**
+ * Classifies one answer into the lists (`add`): its own group, and — a right answer of a source people know — a covered record for
+ * every group it covers (classified with THAT group's towers: a run's covered record counts where the run won that group's tower).
+ */
+function classifyInto(world: ModelWorld, ctx: SourceContext, a: AnswerIn, add: (group: string, c: Classified) => void): void {
+  const g = a.group ?? world.cardGroup.get(a.key);
+  const mg = g === undefined ? undefined : world.groups.get(g);
+  if (mg === undefined) return;
+  const via = a.via ?? '';
+  const source = sourceOf(a, mg.towers, ctx);
+  add(mg.id, { at: a.at, correctness: a.correctness, source, via });
+  if (!KNOWING.has(source) || gradeOf(a.correctness) !== 'correct') return;
+  for (const p of world.covers.get(mg.id) ?? []) {
+    const mp = world.groups.get(p);
+    if (mp === undefined) continue;
+    const ps = sourceOf(a, mp.towers, ctx);
+    if (KNOWING.has(ps)) add(p, { at: a.at, correctness: 1, source: ps, via, covered: true });
+  }
+}
 
 export function towerInputOf(world: ModelWorld, groups: ReadonlyMap<string, GroupState>, id: string, options: ModelOptions = {}): TowerInput {
   const t = world.towers.get(id);
@@ -273,14 +372,8 @@ function regionsFrom(world: ModelWorld, towers: ReadonlyMap<string, TowerState>)
 export function buildModel(world: ModelWorld, answers: Iterable<AnswerIn>, now: number, options: ModelOptions = {}): ModelState {
   const ctx = ctxOf(world, options);
   const lists = new Map<string, Classified[]>();
-  for (const a of answers) {
-    const g = a.group ?? world.cardGroup.get(a.key);
-    const mg = g === undefined ? undefined : world.groups.get(g);
-    if (mg === undefined) continue;
-    const l = lists.get(mg.id) ?? [];
-    l.push({ at: a.at, correctness: a.correctness, source: sourceOf(a, mg.towers, ctx), via: a.via ?? '' });
-    lists.set(mg.id, l);
-  }
+  const add = (g: string, c: Classified) => { const l = lists.get(g); if (l === undefined) lists.set(g, [c]); else l.push(c); };
+  for (const a of answers) classifyInto(world, ctx, a, add);
   const groups = new Map<string, GroupState>();
   for (const [g, l] of lists) groups.set(g, groupStateOf(g, l, options));
   const towers = new Map<string, TowerState>();
@@ -346,18 +439,18 @@ export function applyAnswers(world: ModelWorld, state0: ModelState, answers: rea
   const ctx = ctxOf(world, state.options);
   const lists = new Map(state.answers);
   const changed = new Set<string>();
-  for (const a of answers) {
-    const g = a.group ?? world.cardGroup.get(a.key);
-    const mg = g === undefined ? undefined : world.groups.get(g);
-    if (mg === undefined) continue;
-    lists.set(mg.id, [...(lists.get(mg.id) ?? []), { at: a.at, correctness: a.correctness, source: sourceOf(a, mg.towers, ctx), via: a.via ?? '' }]);
-    changed.add(mg.id);
-  }
+  const add = (g: string, c: Classified) => { lists.set(g, [...(lists.get(g) ?? []), c]); changed.add(g); };
+  for (const a of answers) classifyInto(world, ctx, a, add);
   if (changed.size === 0) return state;
+  return withLists(world, state, lists, changed, latest);
+}
+
+/** The groups `changed` from `lists` (state.options), their towers, the prerequisites whose derived input changed, the regions. */
+function withLists(world: ModelWorld, state: ModelState, lists: ReadonlyMap<string, readonly Classified[]>, changed: ReadonlySet<string>, latest: number): ModelState {
   const groups = new Map(state.groups);
-  for (const g of changed) groups.set(g, groupStateOf(g, lists.get(g)!, state.options));
+  for (const g of changed) groups.set(g, groupStateOf(g, lists.get(g) ?? [], state.options));
   const ids = new Set<string>();
-  for (const g of changed) for (const t of world.groups.get(g)!.towers) ids.add(t);
+  for (const g of changed) for (const t of world.groups.get(g)?.towers ?? []) ids.add(t);
   for (const t of [...ids]) {
     const mt = world.towers.get(t)!;
     const before = ownSignature(mt.groups.map((g) => groupOf(state.groups, g)));
@@ -369,6 +462,40 @@ export function applyAnswers(world: ModelWorld, state0: ModelState, answers: rea
     ...state, now: latest, answers: lists, groups, towers: r.towers, regions: r.regions, version: state.version + 1,
     touched: { groups: [...changed], towers: [...ids], regions: r.regionKeys }
   };
+}
+
+/**
+ * 2026-12-24 (guardians order §5) — THE MARKS OF CHALLENGE RUNS CHANGED (a guardian gave way: `gaveWayWrites` was stored): the
+ * answers of the runs whose marks differ are classified anew (challenge where that run won the group's tower up to that moment,
+ * else trial), and only their groups, towers and regions are recomputed. `gave` replaces the marks.
+ */
+export function applyGave(world: ModelWorld, state0: ModelState, gave: Gave, now?: number): ModelState {
+  const state = advance(world, state0, Math.max(state0.now, now ?? state0.now));
+  const was = state.options.gave;
+  const runs = new Set<string>();
+  for (const [r, m] of gave) { const o = was?.get(r); if (o === undefined || o.size !== m.size || [...m].some(([t, v]) => o.get(t) !== v)) runs.add(r); }
+  for (const r of was?.keys() ?? []) if (!gave.has(r)) runs.add(r);
+  const next: ModelState = { ...state, options: { ...state.options, gave } };
+  if (runs.size === 0) return next;
+  const ctx = ctxOf(world, next.options);
+  const lists = new Map(state.answers);
+  const changed = new Set<string>();
+  for (const [g, list] of state.answers) {
+    const mg = world.groups.get(g);
+    if (mg === undefined) continue;
+    let any = false;
+    const out = list.map((c) => {
+      const run = challengeRunOf(c.via);
+      if (run === null || !runs.has(run) || (c.source !== 'challenge' && c.source !== 'trial')) return c;
+      const source = sourceOf({ key: '', via: c.via, at: c.at }, mg.towers, ctx);
+      if (source === c.source) return c;
+      any = true;
+      return { ...c, source };
+    });
+    if (any) { lists.set(g, out); changed.add(g); }
+  }
+  if (changed.size === 0) return next;
+  return withLists(world, next, lists, changed, next.now);
 }
 
 /**

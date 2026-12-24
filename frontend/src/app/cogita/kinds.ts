@@ -284,7 +284,13 @@ export const QUESTION: KindDef = {
     /* 2026-12-23 (WORKSHEET R1, order §10.3) — the calculator of the question: true / false / a key set / { keys, also, constants }; empty: the rule (a number asked → there). */
     qf('calculator', 'json'),
     qf('about', 'ref', { multi: true }, undefined, true),
-    qf('needs', 'ref', { multi: true, prerequisite: 'up' }, undefined, true)
+    qf('needs', 'ref', { multi: true, prerequisite: 'up' }, undefined, true),
+    /*
+     * 2026-12-24 (guardians order §5) — "covers": the easier questions a right answer to this one CONTAINS (one cannot answer it right
+     * without knowing them). Only a link between questions: no prerequisite, no part — it never changes the order of learning or the
+     * map. The world model follows it through several steps (`worldmap/model`), the import check warns about loops (`coversImport.ts`).
+     */
+    qf('covers', 'ref', { multi: true, to: ['question'] })
   ]
 };
 

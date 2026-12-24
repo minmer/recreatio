@@ -735,7 +735,7 @@ export function CardFace({ card, rule, lib, onAnswered, onNext, nextLabel, head,
   autoFocus?: boolean;
   /**
    * 2026-12-19 (owner: "skip a question without any bad consequences") — a quiet „Pomiń” under the answer, only before answering.
-   * The run decides what a skip means (`revision.skip`, `wmRuns.runSkip`, `attack.skipQuestion`); CardFace records nothing. Without it: no button.
+   * The run decides what a skip means (`revision.skip`, `wmRuns.runSkip`, `challenge.skipAsk`); CardFace records nothing. Without it: no button.
    */
   onSkip?: () => void;
 }) {

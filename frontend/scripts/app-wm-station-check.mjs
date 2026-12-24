@@ -9,8 +9,8 @@
  *   3. station: no tree or figure mesh at any level, laboratories the same house as everywhere; hexagonal towers; sentinels and
  *      orbs instead of figures; traces only at 0 / 45 / 90 degrees; the light variant inverts the lightness of the ground;
  *   4. the triangle budget (300 000) holds with hubs at every level, desktop and phone, and the 600-tower world;
- *   5. the shield of an attack: N segments, a right answer breaks one (cyan shards), a wrong one flickers red and re-forms, a hint amber;
- *      the last one breaking makes the top ring solid;
+ *   5. 2026-12-24 (GUARDIANS-ORDER §1: the guardians are people, no shields): the attack's shields are gone — the animation has no
+ *      shield state any more, and an old input that still carries `shields` draws exactly what the same input without them draws;
  *   6. a story crossing regions routes hub to hub.
  *
  *   node scripts/app-wm-station-check.mjs            (UPDATE_BASE=1 prints the fingerprints instead of comparing them)
@@ -160,7 +160,7 @@ function compose(input, tier = 'desktop', o = {}) {
   a.setLabs(input.labs, now, 'off');
   a.setAmp(input.reliefAmp, now, 'off');
   a.setFigures(input.gather, input.figures, now, 'off');
-  if (typeof a.setShields === 'function') a.setShields(input.shields ?? [], now, o.motion ?? 'off');
+
   const L = Cam.limitsOf(input.box, VP, m.typical);
   const cam = Cam.fitCam(input.focusBox ?? input.box, VP, 0, Cam.TILT_DEFAULT, 30);
   const M = Cam.matricesOf(cam, VP, m.span);
@@ -282,21 +282,15 @@ for (const [name, inp] of Object.entries(stLv)) {
   if (process.env.BUDGET_DETAIL === '1') { const c = compose(levelsOf(plain.s600).leaf); const by = {}; for (const x of c.meshes) by[x.kit] = (by[x.kit] ?? 0) + x.total; console.log(Object.entries(by).sort((p, q) => q[1] - p[1]).slice(0, 12)); }
 }
 
-/* -- 5. The shield of an attack ------------------------------------------------------------------------------------------------ */
+/* -- 5. No shields (GUARDIANS-ORDER §1) ----------------------------------------------------------------------------------------- */
 {
   const A = X.Anim;
-  const sh = { key: 'k', tower: 't', segments: 3, events: ['right', 'wrong', 'hint', 'right', 'right'], won: true };
-  const tAfter = (i) => A.SHIELD_LEAD + i * A.SHIELD_STEP + 10;
-  const up = (s) => s.seg.filter((x) => x.up).length;
-  const s0 = A.shieldState(sh, 0), s1 = A.shieldState(sh, tAfter(0)), s2 = A.shieldState(sh, tAfter(1)), s3 = A.shieldState(sh, tAfter(2)), sEnd = A.shieldState(sh, Infinity);
-  same('shield: 3 segments stand; a right answer breaks one (a shard burst); a wrong one flickers red, a hint amber (none breaks); the last right makes the ring solid',
-    [up(s0), up(s1), s1.bursts.length > 0, up(s2), s2.seg.some((x) => x.flick === 'wrong'), up(s3), s3.seg.some((x) => x.flick === 'hint'), up(sEnd), sEnd.solid],
-    [3, 2, true, 2, true, 2, true, 0, true]);
-  const lost = A.shieldState({ ...sh, events: ['right', 'wrong'], won: false }, Infinity);
-  check('shield: an attack not won keeps the last segment (no solid ring)', up(lost) >= 1 && !lost.solid);
-  const inp = { ...stLv.leaf, shields: [{ ...sh, tower: stLv.leaf.towers[0].id }] };
-  const c = compose(inp, 'desktop', { motion: 'full', at: 1000 + tAfter(0) });
-  check(`shield: drawn on the station map during an attack (${kitTotal(c, 'station')} marker instances)`, kitTotal(c, 'station') > 0);
+  check('no shields: the animation has no shield state (shieldState, SHIELD_LEAD, shieldMs gone)', A.shieldState === undefined && A.SHIELD_LEAD === undefined && A.shieldMs === undefined);
+  const sh = { key: 'k', tower: stLv.leaf.towers[0].id, segments: 3, events: ['right', 'wrong', 'hint', 'right', 'right'], won: true };
+  const plainC = compose(stLv.leaf, 'desktop', { motion: 'full', at: 1650 });
+  const oldC = compose({ ...stLv.leaf, shields: [sh] }, 'desktop', { motion: 'full', at: 1650 });
+  const sig = (c) => c.meshes.map((m) => `${m.kit}:${m.total}`).sort().join('|');
+  check(`no shields: an old input with shields draws the same as without (${kitTotal(oldC, 'station')} = ${kitTotal(plainC, 'station')} station instances)`, sig(oldC) === sig(plainC));
 }
 
 /* -- 6. A story crossing regions routes hub to hub ------------------------------------------------------------------------------ */

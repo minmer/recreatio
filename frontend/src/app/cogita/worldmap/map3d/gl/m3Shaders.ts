@@ -16,7 +16,7 @@
  */
 
 import { GRASS_MEAN, GRASS_TILE } from '../m3Grass';
-import { GROUND_GLSL, OWN_GLSL } from '../m3Own';
+import { BORDER_A, BORDER_PX, GROUND_GLSL, KERB_SHARE, OWN_GLSL, RING_PX } from '../m3Own';
 
 export const LIGHT = /* glsl */ `
 uniform vec3 uSun;
@@ -180,6 +180,12 @@ uniform sampler2D uGrass;
 const float GRASS_TILE = ${GRASS_TILE.toFixed(1)};
 const float GRASS_MEAN = ${GRASS_MEAN.toFixed(3)};
 uniform vec3 uGrassC;
+/* 2026-12-24 (order §3, §7): the ring round the thing whose box is open (x, y, r, on), the glow at the next step (x, y, R, on). */
+uniform vec4 uMark;
+uniform vec4 uNext;
+uniform vec3 uRingC;
+uniform vec3 uRingK;
+uniform vec3 uGlowC;
 varying vec3 vW;
 varying vec3 vN;
 varying float vRel;
@@ -299,11 +305,13 @@ void main() {
     /* F (owner): one player colour — a light wash of it over what is mine (the region's hue still reads through). */
     if (uPlayer.w >= 0.0) mineC = mix(mineC, uPlayer.rgb, uPlayer.w * (1.0 - 0.7 * plainW));
     mineC = clamp(mineC * (1.0 + uOwnMine.z), 0.0, 1.0);
-    vec3 lostC = shiftO(tint, 0.25, -0.12);
+    /* 2026-12-24 (the mood: calm, nothing reads as a loss): a field no longer held is greyed, but not darkened (chroma 0.3, L −0.04; was 0.25 / −0.12). */
+    vec3 lostC = shiftO(tint, 0.3, -0.04);
     vec3 base = mix(mix(notWon, lostC, meta.a), mineC, mine);
-    /* 2026-12-19 (owner, evening): what I am LOSING turns red and blinks softly (~1 Hz); without motion a static red hatch instead. */
-    float pulse = 0.5 + 0.5 * sin(uTime * 6.2832);
-    tint = mix(base, uLose, meta.b * (uPulse > 0.5 ? mix(0.28, 0.62, pulse) : 0.34));
+    /* 2026-12-19 (owner, evening): what I am LOSING turns red and blinks softly (~1 Hz); without motion a static red hatch instead.
+       2026-12-24 (guardians order §6, "light is small, no flashes"): it breathes slowly instead (one breath in ~3.3 s, 0.3 … 0.42). */
+    float pulse = 0.5 + 0.5 * sin(uTime * 1.885);
+    tint = mix(base, uLose, meta.b * (uPulse > 0.5 ? mix(0.3, 0.42, pulse) : 0.34));
     if (uPulse < 0.5) tint = mix(tint, uLose * 0.7, meta.b * hatchLine * 0.6);
   }
   tint = mix(uStation > 0.5 ? uLand : shoreTint, tint, inLand);
@@ -322,9 +330,11 @@ void main() {
   /* 2026-12-20: the blades — full on plain ground, quieter under a region's colour (its hue stays), none on rock. */
   if (uStation < 0.5) {
     vec2 gr = grassAt(g);
-    float k = mix(0.34, 0.62, plainW) * (1.0 - steep * 0.7);
+    /* 2026-12-24 (the mood): the grass shows through a region's colour — blades 0.48 (was 0.34) and their warmth 0.4 under a tint
+       (the mean colour stays: the blades average to 1). */
+    float k = mix(0.48, 0.62, plainW) * (1.0 - steep * 0.7);
     tint *= mix(1.0, gr.x, k);
-    tint *= mix(vec3(1.0), mix(vec3(0.955, 1.0, 1.015), vec3(1.055, 1.023, 0.923), gr.y), 0.7 * plainW);
+    tint *= mix(vec3(1.0), mix(vec3(0.955, 1.0, 1.015), vec3(1.055, 1.023, 0.923), gr.y), mix(0.4, 0.7, plainW));
   }
   vec3 col = mix(tint, uRock, steep * 0.25);
   /* Sand: the beach and a strip inland. */
@@ -352,15 +362,17 @@ void main() {
       dTop = bf.r < 0.996 ? bf.r * uReachF : max(dTop, uReachF);
       dSub = bf.g < 0.996 ? bf.g * uReachF : max(dSub, uReachF);
     }
-    /* Constant width on the screen at every zoom (CSS px × the device ratio), a one-pixel smooth edge from fwidth. */
-    float wTop = px * 1.6 * uDpr * 0.5;
+    /* Constant width on the screen at every zoom (CSS px × the device ratio), a one-pixel smooth edge from fwidth.
+       2026-12-24 (order §5): ONE continuous, clearly visible line on every ground (also green and conquered), the top level stronger
+       than sub-regions — a cool slate (m3Own.pathLook), never brown, stone or orange; no decoration. */
+    float wTop = px * ${BORDER_PX.top.toFixed(2)} * uDpr * 0.5;
     float aTop = 1.0 - smoothstep(wTop, wTop + px, dTop);
-    float wSub = px * 1.0 * uDpr * 0.5;
+    float wSub = px * ${BORDER_PX.sub.toFixed(2)} * uDpr * 0.5;
     /* r9: inside the focused region its parts' borders always show (once the scan has passed), a little wider. */
-    wSub *= 1.0 + 0.5 * inF;
+    wSub *= 1.0 + 0.3 * inF;
     float aSub = (1.0 - smoothstep(wSub, wSub + px, dSub)) * max(uSubK, inF * behind);
-    col = mix(col, uBorderSub, aSub * mix(0.42, 0.62, inF) * land);
-    col = mix(col, uBorderTop, aTop * 0.7 * land);
+    col = mix(col, uBorderSub, aSub * ${BORDER_A.sub.toFixed(2)} * land);
+    col = mix(col, uBorderTop, aTop * ${BORDER_A.top.toFixed(2)} * land);
     if (uOwnOn > 0.5) {
       /* Round 4: field borders (thin, close up), the amber outline of a lost field, the frontier of my territory at every zoom. */
       float dF = b.b * uReach;
@@ -368,8 +380,9 @@ void main() {
       float wF = px * 0.8 * uDpr * 0.5;
       float aF = (1.0 - smoothstep(wF, wF + px, dF)) * uFieldK;
       col = mix(col, uBorderSub, aF * 0.32 * land);
-      float wL = px * 2.2 * uDpr * 0.5;
-      col = mix(col, uLose, meta.a * (1.0 - smoothstep(wL, wL + px, dF)) * 0.85 * land);
+      /* 2026-12-24 (the mood): the outline of a lost field a fine line (1.4 px at 0.6; was 2.2 px at 0.85). */
+      float wL = px * 1.4 * uDpr * 0.5;
+      col = mix(col, uLose, meta.a * (1.0 - smoothstep(wL, wL + px, dF)) * 0.6 * land);
       /* 2026-12-19 (owner, evening): the frontier — ONE solid line round my whole territory (Start included), thicker than every
          region border, a soft glow on my side; at every zoom (never faded out at grazing angles: the width is capped below the stamped
          reach instead, so it cannot flood). */
@@ -381,8 +394,8 @@ void main() {
       col = mix(col, frontC, meta.r * (1.0 - smoothstep(0.0, gw, dR)) * uOwnMine.w * landF);
       /* Evening (study): a thin dark casing on the outer side of the player's line — told apart in greyscale and with colour blindness
          (deutan: orange-red vs an orange region or the amber hint) by lightness and shape, not by hue alone. */
-      if (uPlayer.w >= 0.0) { /* 2026-12-20: capped below the stamped reach like the line itself — on slopes seen at a grazing angle it flooded whole fields dark brown. */ float wC = min(wR + px * 1.4 * uDpr, uOwnReach * 0.7); col = mix(col, frontC * 0.28, (1.0 - meta.r) * (1.0 - smoothstep(wC, min(wC + px, uOwnReach * 0.9), dR)) * 0.8 * landF); }
-      col = mix(col, frontC, (1.0 - smoothstep(wR, wR + px, dR)) * 0.95 * landF);
+      if (uPlayer.w >= 0.0) { /* 2026-12-20: capped below the stamped reach like the line itself — on slopes seen at a grazing angle it flooded whole fields dark brown. 2026-12-24 (the mood): 1 px at 0.55, a deeper shade of the orange (was 1.4 px of 0.28 × at 0.8). */ float wC = min(wR + px * 1.0 * uDpr, uOwnReach * 0.7); col = mix(col, frontC * 0.42, (1.0 - meta.r) * (1.0 - smoothstep(wC, min(wC + px, uOwnReach * 0.9), dR)) * 0.55 * landF); }
+      col = mix(col, frontC, (1.0 - smoothstep(wR - px * 0.4, wR + px * 1.2, dR)) * 0.92 * landF);
     }
   }
   /* Contour lines of the terrain of effort: a fixed height interval (they bunch on slopes and spread on plateaus); every 4th an index line. */
@@ -411,6 +424,15 @@ void main() {
     col = mix(col, latC, la * 0.85);
   }
   vec3 c = uStation > 0.5 ? col * (0.86 + 0.14 * max(dot(n, uSun), 0.0)) : shade(col, normalize(n + vec3(0.0, 0.7, 0.0)), min(vAo, 1.0));
+  /* 2026-12-24 (order §7): the thing of the next step glows softly on the ground (still: no frame is drawn for it); unlit, like the scan. */
+  if (uNext.w > 0.5) { float q = 1.0 - smoothstep(0.0, 1.0, distance(g, uNext.xy) / max(uNext.z, 1.0)); c = mix(c, uGlowC, q * q * 0.6); }
+  /* 2026-12-24 (order §3): a clear ring on the ground round the thing whose box is open — light, with a dark casing (every ground). */
+  if (uMark.w > 0.5) {
+    float dm = abs(distance(g, uMark.xy) - uMark.z);
+    float wM = px * ${RING_PX.toFixed(2)} * uDpr * 0.5, wK = wM + px * 1.5 * uDpr;
+    c = mix(c, uRingK, (1.0 - smoothstep(wK, wK + px, dm)) * 0.8);
+    c = mix(c, uRingC, 1.0 - smoothstep(wM, wM + px, dm));
+  }
   /* r9: the scan line of the reveal (a light front over the focused region, fading as it reaches the edge); unlit, like a projection. */
   if (uRevealK < 1.0) {
     float ring = 1.0 - smoothstep(0.0, 0.022, abs(rd - front));
@@ -456,10 +478,15 @@ void main() {
     gl_FragColor = vec4(fogged(mix(uWater, uCoast, line * 0.8), vW), 1.0);
     return;
   }
-  float shallow = smoothstep(-95.0, -uBeach * 0.55, d);
-  vec3 deep = uWater * 0.84;
-  vec3 near = mix(uWater, uSand, 0.38);
-  vec3 col = mix(deep, near, shallow * shallow);
+  /* 2026-12-24 (guardians order §6, the mood): SHALLOW, BRIGHTER WATER ALONG THE COAST THAT SLOWLY BECOMES DEEP — over the shore
+     raster's whole reach (~125 units): a light shelf at the water line (water lifted towards the sand and a touch of turquoise), the
+     open water's own colour a little out, deep water beyond; smooth (no ring, no band). */
+  float shelf = smoothstep(-126.0, -uBeach * 0.55, d);
+  float shallow = shelf * shelf * (3.0 - 2.0 * shelf);
+  vec3 deep = uWater * 0.8;
+  vec3 open = uWater * 0.96;
+  vec3 near = mix(mix(uWater, uSand, 0.42), vec3(0.62, 0.86, 0.84) * (0.55 + 0.45 * dot(uWater, vec3(0.333))), 0.18) * 1.06;
+  vec3 col = mix(mix(deep, open, smoothstep(0.0, 0.55, shallow)), near, shallow * shallow * shallow);
   float t = uTime * uRipple;
   vec3 n = normalize(vec3(sin(g.x * 0.045 + t * 0.55) * 0.05 + sin((g.x + g.y) * 0.021 - t * 0.33) * 0.04, 1.0,
                           sin(g.y * 0.052 - t * 0.42) * 0.05 + sin((g.x - g.y) * 0.017 + t * 0.27) * 0.04));
@@ -467,7 +494,7 @@ void main() {
   float fres = pow(1.0 - max(dot(v, n), 0.0), 4.0);
   col = mix(col, uSkyCol * 1.3, fres * 0.45);
   float spec = pow(max(dot(reflect(-v, n), uSun), 0.0), 80.0);
-  col += uSunCol * spec * 0.35;
+  col += uSunCol * spec * 0.22;
   /* Foam along the water line. */
   float foam = 1.0 - smoothstep(0.0, 3.5, abs(d + uBeach * 0.55));
   col = mix(col, vec3(1.0), foam * 0.28 * shallow);
@@ -490,6 +517,7 @@ varying float vSide;
 varying vec4 vStyle;
 varying vec4 vCol;
 varying vec3 vW;
+varying vec3 vN;
 void main() {
   /* r8 Part 3: position = (x, lift, −y); both edges drape on the ground itself (no edge sinks into a side slope or floats). */
   vec3 c = vec3(position.x, groundH(vec2(position.x, -position.z)) + position.y, position.z);
@@ -502,6 +530,8 @@ void main() {
   vec2 gq = vec2(p.x, -p.z);
   float hq = groundH(gq), sx = groundH(gq + vec2(uHGrid.z, 0.0)) - hq, sy = groundH(gq + vec2(0.0, uHGrid.z)) - hq;
   p.y = hq + position.y + 0.35 * length(vec2(sx, sy));
+  /* 2026-12-24 (the mood): the ground's own normal here — a path is lit like the ground it lies on. */
+  vN = normalize(vec3(-sx, uHGrid.z, sy));
   vec4 w = modelMatrix * vec4(p, 1.0);
   vW = w.xyz;
   vAlong = aAlong;
@@ -514,21 +544,28 @@ void main() {
 
 export const RIBBON_FS = /* glsl */ `
 ${LIGHT}
+${GROUND_GLSL}
 uniform float uFade;
+/* 2026-12-24 (order §5): the kerb of a paved path as a factor on its stone (pathLook.kerb / pathLook.paved, per channel). */
+uniform vec3 uKerb;
+const float KERB_SHARE = ${KERB_SHARE.toFixed(3)};
 varying float vAlong;
 varying float vSide;
 varying vec4 vStyle;
 varying vec4 vCol;
 varying vec3 vW;
+varying vec3 vN;
 void main() {
   float w = vStyle.y;
   float edge = fwidth(vSide);
-  float a = 1.0 - smoothstep(1.0 - edge * 1.5, 1.0, abs(vSide));
+  /* 2026-12-24 (guardians order §6, the mood): paths belong to the ground — a soft edge (the outer ~quarter of each side feathers
+     close up; a thin path far away keeps its one-pixel edge, so it stays clearly visible). */
+  float a = 1.0 - smoothstep(1.0 - max(edge * 1.5, 0.26), 1.0, abs(vSide));
   if (vStyle.x > 0.5 && vStyle.x < 1.5) {
     float period = max(w * 3.2, 7.0);
     float f = fract(vAlong / period);
     if (f > 0.58) discard;
-  } else if (vStyle.x > 1.5) {
+  } else if (vStyle.x > 1.5 && vStyle.x < 2.5) {
     float period = max(w * 2.4, 5.0);
     float u = (fract(vAlong / period) - 0.5) * period;
     float r = length(vec2(u, vSide * w * 0.5));
@@ -536,7 +573,23 @@ void main() {
     a *= 1.0 - smoothstep(rr - fwidth(r) * 1.2, rr, r);
     if (a <= 0.01) discard;
   }
-  vec3 c = vCol.rgb * (uSkyCol + uSunCol * 0.7);
+  vec3 base = vCol.rgb;
+  if (vStyle.x > 2.5 && vStyle.x < 3.5) {
+    /* PAVED (walked): light stone; a darker kerb along both edges; close up cobbles in three offset rows, far away plain stone. */
+    float kerb = smoothstep(1.0 - 2.0 * KERB_SHARE - edge, 1.0 - 2.0 * KERB_SHARE, abs(vSide));
+    float across = (vSide * 0.5 + 0.5) * 3.0, u = vAlong / max(w * 0.36, 0.6) + floor(across) * 0.5;
+    float du = max(fwidth(u), 1e-4), dv = max(fwidth(across), 1e-4);
+    float lu = min(fract(u), 1.0 - fract(u)) / du, lv = min(fract(across), 1.0 - fract(across)) / dv;
+    float mortar = (1.0 - smoothstep(0.5, 1.5, min(lu, lv))) * (1.0 - smoothstep(0.15, 0.4, du));
+    base = mix(base * (1.0 - 0.14 * mortar), base * uKerb, kerb);
+  } else if (vStyle.x > 3.5) {
+    /* TRODDEN (not walked yet): brown earth, its edges a little ragged, a lighter worn middle, a calm mottle — all fading far away. */
+    float near = 1.0 - smoothstep(0.2, 0.6, fwidth(vAlong) / max(w, 0.5));
+    float nz = vnoise(vec2(vAlong * 0.45, vSide * 1.3 + 3.0));
+    a *= 1.0 - near * smoothstep(0.72 + 0.22 * nz, 1.0, abs(vSide)) * 0.6;
+    base *= 1.0 + near * (0.07 * (1.0 - abs(vSide)) - 0.06 * (nz - 0.5));
+  }
+  vec3 c = shade(base, normalize(normalize(vN) + vec3(0.0, 0.7, 0.0)), 1.0);
   gl_FragColor = vec4(fogged(c, vW), a * vStyle.z * uFade);
 }
 `;
@@ -722,6 +775,10 @@ void main() {
     /* A halo ring (chosen / goal). */
     float e = fwidth(r);
     a = (1.0 - smoothstep(0.08, 0.08 + e * 1.5, abs(r - 0.86))) * -vCol.a;
+  } else if (vCol.a >= 2.0) {
+    /* 2026-12-24 (guardians order §6, the mood) — a LONG SOFT SHADOW away from the low sun: an ellipse from the foot (x = −1) to the
+       tip (x = +1), its edge soft all round and lighter towards the tip (a = 2 + strength). */
+    a = (1.0 - smoothstep(0.3, 1.0, r)) * mix(1.0, 0.35, smoothstep(-0.6, 1.0, vP.x)) * (vCol.a - 2.0);
   } else {
     a = (1.0 - smoothstep(0.25, 1.0, r)) * vCol.a;
   }
@@ -808,7 +865,7 @@ void main() {
 }
 `;
 
-/** A station tower's emissive top ring (hexagonal): outline only · dim levels · solid · amber pulse; a white flash when a shield falls (aBand.x), dimmed (aBand.y). */
+/** A station tower's emissive top ring (hexagonal): outline only · dim levels · solid · amber pulse; aBand.x unused (was the shield's flash, 2026-12-24), dimmed (aBand.y). */
 export const STATION_RING_FS = /* glsl */ `
 ${LIGHT}
 uniform vec3 uKnow;

@@ -38,6 +38,7 @@ import { storyPath, type WorkOfStep } from './storyPath';
 import { isClassView } from './views';
 import { DIMENSIONS_FROM, worldDimensions } from './worldDimensions';
 import { crossImportWarnings } from './worldsImport';
+import { coversImportWarnings } from './coversImport';
 import { readWorld } from './worldmap/wmGraph';
 import { placeKindsOf, worldInputOf } from './worldmap/wmInput';
 import { linesOf } from './worldmap/wmLines';
@@ -52,6 +53,9 @@ import { readWorkspace, taskItems, tasksOf, type WsTask } from './workspace/work
 import { worldKitSource } from '../pages/motion/bench/worldKits';
 import { readModelSettings } from './worldmap/model/settings';
 import { shippedKitsNamed } from '../pages/motion/scene/kitRefs';
+
+/** From this many own questions on, a world without any "covers" gets the info `question.noCovers` (guardians order §11). */
+export const COVERS_HINT_MIN = 12;
 
 export type CheckWeight = 'must' | 'should' | 'info';
 
@@ -672,6 +676,13 @@ export function worldChecks(lib: CogitaLibrary, input: WorldCheckInput): WorldCh
   preview('preview.drawings', interactiveImportWarnings({ entities: planEntities, docs: planDocs, graphic: (ref) => lib.namedGraphic(ref, false), kit: (name) => lib.kit(name) }));
   preview('preview.landscape', landscapeImportWarnings(lib, { kinds: planKinds, entities: planEntities, docs: planDocs }));
   preview('preview.worlds', crossImportWarnings(lib, { kinds: planKinds, entities: planEntities, docs: planDocs }));
+  /* 2026-12-24 (guardians order §5) — "covers" of every own question: unknown targets, targets that are not questions, itself, circles. */
+  preview('preview.covers', coversImportWarnings(lib, { kinds: planKinds, entities: planEntities }, { unknown: true }));
+  /* 2026-12-24 (guardians order §11) — no question names "covers" yet: a challenge asks every question. Info only, so the owner sees
+     which worlds have none (from COVERS_HINT_MIN questions on: a tiny world needs none). */
+  if (questions.length >= COVERS_HINT_MIN && !questions.some((e) => { const c = (e.data as Record<string, unknown>).covers; return Array.isArray(c) ? c.length > 0 : typeof c === 'string' && c.trim() !== ''; })) {
+    add({ code: 'question.noCovers', weight: 'info', message: t('worldChecks.question.noCovers.message', { count: questions.length }), fix: t('worldChecks.question.noCovers.fix') });
+  }
 
   /* -- Die Meldungen der Karte für Autoren (§11, wie unter der Karte) ------------------------------------------------------------------- */
   const nameOf = (id: string): string => (byId.has(id) || lib.entity(id) !== undefined ? labelOf(id) : flows.get(id)?.name ?? id);

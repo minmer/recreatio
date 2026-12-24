@@ -1,0 +1,134 @@
+{
+  "word": {
+    "guardian": "Strażnik wiedzy",
+    "challenge": "Podejmij wyzwanie",
+    "getToKnow": "Poznaj",
+    "gaveWay": "Strażnik ustępuje",
+    "retreat": "Wycofaj się",
+    "waits": "Strażnik czeka"
+  },
+  "box": {
+    "allNew": "Tu wszystko jest jeszcze nowe. Znasz to już? To pokaż.",
+    "some": {
+      "one": "Otwarte jest jeszcze {count} z {all} pytań. Znasz je? To pokaż.",
+      "few": "Otwarte są jeszcze {count} z {all} pytań. Znasz je? To pokaż.",
+      "many": "Otwartych jest jeszcze {count} z {all} pytań. Znasz je? To pokaż.",
+      "other": "Otwarte jest jeszcze {count} z {all} pytań. Znasz je? To pokaż."
+    },
+    "none": "Tu niczego już nie brakuje.",
+    "missing": {
+      "one": "Brakuje jeszcze {count} pytania.",
+      "few": "Brakuje jeszcze {count} pytań.",
+      "many": "Brakuje jeszcze {count} pytań.",
+      "other": "Brakuje jeszcze {count} pytania."
+    },
+    "challenge": "Podejmij wyzwanie",
+    "withFoundation": "Z fundamentem",
+    "getToKnow": "Poznaj"
+  },
+  "gather": {
+    "region": "Strażnicy zbierają się, by chronić swoje centrum",
+    "tower": "{name} schodzi i staje przed swoją wieżą",
+    "foundation": "Strażnicy wieży {name} i jej fundamentu zbierają się wokół niej",
+    "next": "Dalej: {name} – jego strażnicy się zbierają"
+  },
+  "moment": {
+    "wrong": {
+      "one": "{name} dostaje jedno światło więcej: teraz {count} pytanie",
+      "few": "{name} dostaje jedno światło więcej: teraz {count} pytania",
+      "many": "{name} dostaje jedno światło więcej: teraz {count} pytań",
+      "other": "{name} dostaje jedno światło więcej: teraz {count} pytania"
+    },
+    "gaveWay": {
+      "one": "{names} – strażnik ustępuje",
+      "few": "{names} – strażnicy ustępują",
+      "many": "{names} – strażnicy ustępują",
+      "other": "{names} – strażnicy ustępują"
+    },
+    "pause": {
+      "one": "Brakuje jeszcze {count} pytania",
+      "few": "Brakuje jeszcze {count} pytań",
+      "many": "Brakuje jeszcze {count} pytań",
+      "other": "Brakuje jeszcze {count} pytania"
+    },
+    "skip": "Dotknij, aby iść dalej"
+  },
+  "ask": {
+    "circle": {
+      "one": "{name}, strażnik wiedzy: brakuje jeszcze {count} pytania. Pokaż mapę",
+      "few": "{name}, strażnik wiedzy: brakuje jeszcze {count} pytań. Pokaż mapę",
+      "many": "{name}, strażnik wiedzy: brakuje jeszcze {count} pytań. Pokaż mapę",
+      "other": "{name}, strażnik wiedzy: brakuje jeszcze {count} pytania. Pokaż mapę"
+    },
+    "status": {
+      "one": "{name}: brakuje jeszcze {count} pytania",
+      "few": "{name}: brakuje jeszcze {count} pytań",
+      "many": "{name}: brakuje jeszcze {count} pytań",
+      "other": "{name}: brakuje jeszcze {count} pytania"
+    },
+    "next": "Dalej",
+    "noCard": "Tego pytania nie da się tu pokazać.",
+    "skip": "Inne pytanie",
+    "region": "Wyzwanie: {name}"
+  },
+  "pause": {
+    "title": "Strażnicy czekają",
+    "continue": "Dalej",
+    "retreat": "Wycofaj się",
+    "prefer": "{name} pyta jako następny",
+    "lights": {
+      "one": "{count} światło",
+      "few": "{count} światła",
+      "many": "{count} świateł",
+      "other": "{count} światła"
+    }
+  },
+  "end": {
+    "retreatTitle": "Powrót z wyzwania",
+    "doneTitle": "Wszyscy strażnicy ustąpili",
+    "won": {
+      "one": "{names} należy teraz do ciebie.",
+      "few": "{names} należą teraz do ciebie.",
+      "many": "{names} należą teraz do ciebie.",
+      "other": "{names} należą teraz do ciebie."
+    },
+    "wonNone": "Tym razem żaden strażnik jeszcze nie ustąpił. Wszystko, co już było twoje, zostaje twoje.",
+    "close": {
+      "one": "{name}: brakowało tylko {count} pytania.",
+      "few": "{name}: brakowało tylko {count} pytań.",
+      "many": "{name}: brakowało tylko {count} pytań.",
+      "other": "{name}: brakowało tylko {count} pytania."
+    },
+    "waits": "Pozostali strażnicy czekają.",
+    "time": "Twój czas: {time}",
+    "learn": "Poznaj to, czego brakowało",
+    "map": "Wróć do mapy"
+  },
+  "time": {
+    "sec": "{sec} s",
+    "minSec": "{min} min {sec} s"
+  },
+  "person": {
+    "before": "Zanim porozmawiamy: pokaż mi, co już wiesz.",
+    "answer": {
+      "one": "Odpowiedz na {count} pytanie",
+      "few": "Odpowiedz na {count} pytania",
+      "many": "Odpowiedz na {count} pytań",
+      "other": "Odpowiedz na {count} pytania"
+    },
+    "getToKnow": "Poznaj",
+    "welcome": "Dobrze, teraz możemy porozmawiać. Usiądź i posłuchaj.",
+    "listen": "Posłuchaj",
+    "later": "Później",
+    "continue": "Dalej",
+    "again": "Wrócimy do tego pytania później.",
+    "circle": {
+      "one": "{name}: jeszcze {count} pytanie, zanim porozmawiamy. Pauza",
+      "few": "{name}: jeszcze {count} pytania, zanim porozmawiamy. Pauza",
+      "many": "{name}: jeszcze {count} pytań, zanim porozmawiamy. Pauza",
+      "other": "{name}: jeszcze {count} pytania, zanim porozmawiamy. Pauza"
+    },
+    "ready": "{name}: teraz możecie porozmawiać",
+    "pauseTitle": "{name} czeka"
+  }
+}

@@ -5,7 +5,9 @@
  *      as another variant
  *   2. conquest run (`wmRuns.runSkip`): never a first answer, never a failure; skipped twice unanswered → out of the denominator;
  *      an answered card keeps its result; a run of only first-try answers plus skips is still „Mistrzowsko"
- *   3. attack / battle (`attack.skipQuestion`): next question, no log, no tally right/wrong, model untouched, budget not used
+ *   3. (attack / battle — removed 2026-12-24 with `attack.ts`; the guardians' challenge replaces them)
+ *   4. 2026-12-24 — the guardians' challenge (`challenge.skipAsk`): another question next, no light out, none added, nobody grows,
+ *      nothing proven or missed; set-aside questions come last and come back when nothing else is left (it has no end of its own)
  *
  *   node scripts/app-skip-check.mjs
  */
@@ -157,29 +159,26 @@ check('rule: first skip → later, second → leave', [R.skipFate(0), R.skipFate
   check('run: level score from the counted cards only', [rec.cards, W.runScore(rec, 'first')], [3, 1]);
 }
 
-/* == 3. Attack / battle ======================================================================================================= */
+/* == 4. The guardians' challenge =============================================================================================== */
 {
-  const towers = [{ id: 'A', needs: [], groups: ['g/A/0', 'g/A/1', 'g/A/2'] }, { id: 'B', needs: ['A'], groups: ['g/B/0', 'g/B/1'] }, { id: 'C', needs: ['A'], groups: ['g/C/0', 'g/C/1'] }];
+  const towers = [{ id: 'A', needs: [], groups: ['g/A/0', 'g/A/1', 'g/A/2'] }, { id: 'B', needs: ['A'], groups: ['g/B/0', 'g/B/1'] }];
   const cardGroup = new Map(towers.flatMap((t) => t.groups.map((g) => [`c/${g}`, g])));
   const mw = M.buildModelWorld({ towers, cardGroup });
+  const cw = M.challengeWorldOf(mw);
   const st = M.buildModel(mw, [], T0);
-  let a = M.startAttack({ id: 'sk', world: mw, state: st, region: M.ROOT, now: T0 });
-  const q0 = M.nextQuestion(a);
-  const b = M.skipQuestion(a);
-  const q1 = M.nextQuestion(b);
-  check('attack: skip → the next question (another group or tower), a new index', [q1 !== null, q1.group !== q0.group, q1.index], [true, true, 1]);
-  check('attack: nothing counted — no log, no right/wrong, the model untouched', [b.log.length, b.tally[q0.tower].right, b.tally[q0.tower].wrong, b.model === a.model, b.skipped.length], [0, 0, 0, true, 1]);
-  check('attack: the budget is not used by a skip', b.budget - b.log.length, a.budget);
-  /* Skipping everything ends the round with nothing held and nothing lost. */
-  let c = a;
-  for (let i = 0; i < 50 && !c.done; i += 1) c = M.skipQuestion(c);
-  const res = M.result(c);
-  check('attack: skipping everything ends; the result is empty, not a defeat', [c.done, res.questions, res.summary, res.tooEarly], [true, 0, { held: 0, of: 0 }, false]);
-  /* Battle: a skip never pushes one level down (that is what a wrong answer does). */
-  let bt = M.startBattle({ id: 'bt', world: mw, state: st, tower: 'B', now: T0 });
-  const top = M.nextQuestion(bt).tower;
-  bt = M.skipQuestion(bt);
-  check('battle: a skip stays on the same tower (no step down)', [M.nextQuestion(bt)?.tower, bt.stack], [top, [top]]);
+  const cs = M.startChallenge(cw, st, { kind: 'region', region: M.ROOT }, T0, 'sk');
+  const q0 = M.nextAsk(cw, cs);
+  const sk = M.skipAsk(cw, cs, q0);
+  const q1 = M.nextAsk(cw, sk);
+  const lights = (x) => [...x.guardians.values()].map((g) => [g.tower, g.lights.length, g.lights.filter((l) => l.warm).length, g.grown, g.gaveWay]);
+  check('challenge: skip → another question next', [q1 !== null, q1 !== null && `${q1.tower}|${q1.group}` !== `${q0.tower}|${q0.group}`], [true, true]);
+  check('challenge: a skip counts nothing — the same lights, none warm, nobody grows, nothing proven or missed, the model untouched', [lights(sk), sk.proven.size, sk.missed.size, sk.base === cs.base, sk.asked], [lights(cs), cs.proven.size, cs.missed.size, true, cs.asked]);
+  /* Set every question aside: they come back, the first set aside first; never stuck, never done by skipping. */
+  let all = cs;
+  const seen = new Set();
+  for (let i = 0; i < 5; i += 1) { const q = M.nextAsk(cw, all); seen.add(`${q.tower}|${q.group}`); all = M.skipAsk(cw, all, q); }
+  const back = M.nextAsk(cw, all);
+  check('challenge: all five set aside → they come back (it has no end of its own; skipping never wins or loses)', [seen.size, back !== null, all.done, lights(all)], [5, true, false, lights(cs)]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

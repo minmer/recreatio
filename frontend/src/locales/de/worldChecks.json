@@ -37,6 +37,13 @@
     "noPath": {
       "message": "Turm {name}: seine {count} Fragen stehen auf keinem Erklärpfad dieser Welt — nichts lehrt sie.",
       "fix": "Führe einen Pfad durch den Turm (ein Schritt show, dann die Frage) oder gib seinen Fragen eine erklärende Folie mit „explain“."
+    },
+    "noCovers": {
+      "message": {
+        "one": "Noch keine Frage dieser Welt nennt \"covers\" ({count} Frage): eine Herausforderung fragt jede.",
+        "other": "Noch keine Frage dieser Welt nennt \"covers\" ({count} Fragen): eine Herausforderung fragt jede einzelne."
+      },
+      "fix": "Wo die richtige Antwort einer Frage eine leichtere wirklich enthält, gib ihr \"covers\": [\"@leichtere Frage\"] — wer es weiß, kommt schneller durch (guide-parts)."
     }
   },
   "tower": {
@@ -200,6 +207,9 @@
     },
     "worlds": {
       "fix": "Behebe den Verweis in die andere Welt (\"@@handle:…\", in einem Verweisfeld mit \"external\": true)."
+    },
+    "covers": {
+      "fix": "Korrigiere \"covers\" der Frage: nur leichtere Fragen, die eine richtige Antwort wirklich enthält, keine Kreise (guide-parts)."
     }
   },
   "map": {
@@ -436,6 +446,14 @@
     "needsGap": {
       "message": "{doc}: die eingeführten Türme bauen auf {list} auf, was sie weder voraussetzt noch einführt.",
       "fix": "Nimm sie in \"needs\" auf — oder lass es, wenn die Geschichte sie nebenbei erklärt."
+    },
+    "needsKind": {
+      "message": "{doc} setzt {list} voraus — das ist weder ein Turm mit Fragen noch eine Frage; die Person kann dazu nichts fragen.",
+      "fix": "Nenne in \"needs\" nur Türme oder einzelne Fragen (\"@frage\")."
+    },
+    "sayLong": {
+      "message": "{doc}: \"{key}\" ist länger als {max} Zeichen — die Person sagt ein oder zwei Sätze.",
+      "fix": "Kürze \"before\" / \"welcome\" auf ein oder zwei Sätze (höchstens {max} Zeichen)."
     }
   },
   "workspace": {

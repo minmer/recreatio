@@ -99,6 +99,7 @@ Bez `asks` każda luka jest faktem: karta ze wszystkimi lukami i karty pojedyncz
 - Data: `"precision"` (`year`, `month`, `day`) tak dokładnie, jak naprawdę trzeba to umieć; `"tolerance"` tylko gdy sama wiedza jest przybliżona (±1 rok). Części daty i „blisko” aplikacja liczy sama.
 - Długie listy par: `"show"` (Ile par naraz) 4–6.
 - Części pytań (pary, zdania, luki, `"fact"`, `"share"`, `"#strona"`) — osobny przewodnik `guide-parts` (`templates/cogita/czesci-AI.md`).
+- `"covers"` (2026-12-24) — łatwiejsze pytania, które dobra odpowiedź na to pytanie już zawiera; tylko gdy bez nich dobra odpowiedź jest niemożliwa, nigdy z wymagań wież — `guide-parts` §3a.
 - Ćwiczenia generowane — za każdym razem nowe liczby, wylosowane wpisy, wynik liczony (`"params"`, `"let"`, `"require"`, węzeł `"generate"` w szablonie) — osobny przewodnik `guide-generators` (`templates/cogita/generatory-AI.md`).
 
 ### 2.4 Widoki i powtórki w schemacie: warunki pasmami

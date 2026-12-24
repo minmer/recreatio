@@ -249,6 +249,24 @@ try {
   assert.deepEqual([m.nearSame('narrator', 'narratora'), m.nearSame('myli-narratora-z-autorem', 'myli-narrator-z-autorem'), m.nearSame('blad-a', 'blad-b'), m.nearSame('Optyka', 'optyka'), m.nearSame('zle-jednostki', 'zle-jednostki'), m.nearSame('kot', 'kota')], [true, true, false, true, false, false]);
   ok('helpers: words of a slide (links by their word, citations and graphics not), near-duplicate tags (another form, not other letters, not short words)');
 
+  /* -- 3b. 2026-12-24 (guardians order §11): 12+ own questions and none names "covers" → the info question.noCovers ------------ */
+  {
+    const small = (n, covers) => ({
+      format: 'recreatio.cogita.course', version: 1, name: 'Covers',
+      kinds: [{ ref: '@cv/temat', name: 'Temat', label: '{nazwa}', fields: [{ key: 'nazwa', label: 'Nazwa', type: 'line' }] }],
+      entities: [{ ref: '@cv/t', kinds: ['@cv/temat'], data: { nazwa: 'Ruch' } },
+        ...Array.from({ length: n }, (_, i) => q(`@cv/q${i}`, '@cv/t', { prompt: `Pytanie ${i}?`, options: ['Tak', 'Nie'], correct: [0], ...(covers && i === 1 ? { covers: ['@cv/q0'] } : {}) }))]
+    });
+    const infoOf = async (w, id) => {
+      const made = await m.memoryBase(w, { libraryId: id, areaId: `${id}-o` });
+      assert.ok(!('error' in made), made.error);
+      return m.worldChecks(made.writer, { cards: (await made.writer.cards()).cards }).findings.filter((f) => f.code === 'question.noCovers');
+    };
+    const none12 = await infoOf(small(12, false), 'cv1'), with12 = await infoOf(small(12, true), 'cv2'), few = await infoOf(small(11, false), 'cv3');
+    assert.deepEqual([none12.length, none12[0]?.weight, /12/.test(none12[0]?.message ?? ''), with12.length, few.length], [1, 'info', true, 0, 0]);
+    ok('12 questions and none names "covers": the info question.noCovers (with the count); one question with covers, or only 11 questions: none');
+  }
+
   /* -- 4. Die Gestalt von „Fizyka" (2026-12-10, Bericht Punkt 7): keine falschen Befunde ------------------------------------ */
   const fz = fizykaWorld();
   const fzMade = await m.memoryBase(fz, { libraryId: 'fz-swiat', areaId: 'fz-obszar' });

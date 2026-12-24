@@ -17,12 +17,14 @@ import { useProgress } from '../../useProgress';
 import type { Lines, World } from '../wmTypes';
 import type { RgMap } from '../regions/rgBuild';
 import {
-  buildModelWorld, fadingIn, STREAK_N, streakStep, modelInputOf, pathsOf, readModelSettings, situationsOf, trainingOf,
-  type FortressIn, type LevelRuleIn, type ModelState, type ModelWorld, type Situation, type StoryOffer, type Training, type WorldModelSettings
+  buildModelWorld, challengeWorldOf, fadingIn, gaveOf, gaveSignature, lifeOf, personAsks, RULES_SINCE_KEY, standingGuardians, storyTalk, STREAK_N, streakStep,
+  modelInputOf, pathsOf, readModelSettings, situationsOf, trainingOf,
+  type ChallengeWorld, type FortressIn, type LevelRuleIn, type ModelState, type ModelWorld, type PersonNeeds, type Situation, type StandingGuardian,
+  type StoryOffer, type Talk, type Training, type WorldModelSettings
 } from '../model';
 import { fortressStates, labRegionStates, ModelKeeper, readRegions, writesOf, type AnswerLike, type FortressStates, type LabRegionIn, type RegionReading } from './playModel';
 
-/** What the hook needs of the learner: `Learner` fits (`keepModelValues` is the engine's writer for the `~rank.`/`~self.`/`~attack.`/`~streak.` values). */
+/** What the hook needs of the learner: `Learner` fits (`keepModelValues` is the engine's writer for the `~rank.`/`~streak.`/`~gave.`/… values). */
 export interface ModelLearner {
   readonly progress: { readonly answers: ReadonlyMap<string, AnswerLike>; readonly values: Readonly<Record<string, number>>; readonly suspended: ReadonlySet<string> };
   subscribe(listener: () => void): () => void;
@@ -32,7 +34,8 @@ export interface ModelLearner {
 export interface WorldModelInput {
   readonly world: World;
   readonly lines: Lines;
-  readonly cards: readonly Pick<Card, 'key' | 'group' | 'time' | 'bound'>[];
+  /** 2026-12-24 — with their facts when known (the same fact counts as one: `fromWorld.ts` coversIn). */
+  readonly cards: readonly (Pick<Card, 'key' | 'group' | 'time' | 'bound'> & Partial<Pick<Card, 'facts'>>)[];
   /** The map's map (`regionsData.map`); null: the world is one region. */
   readonly map: RgMap | null;
   /** The base's settings document data (`lib.settingsEntry()?.data`). */
@@ -78,8 +81,19 @@ export interface WorldModel {
   situations(at: string | null, stories?: readonly StoryOffer[]): Situation[];
   /** The friendly streak (days with a counted answer, rest days do not break it; 0 none). */
   readonly streak: number;
-  /** Store learner values (`~self.`, `~attack.`, …); never throws. */
+  /** Store learner values (`~gave.`, `~chapter.`, …); never throws. */
   keep(changes: Readonly<Record<string, number>>): Promise<void>;
+  /* -- 2026-12-24 (guardians order) ------------------------------------------------------------------------------------------- */
+  /** What a challenge needs (`ChallengeRun world`): the model world with its covers. */
+  readonly challengeWorld: ChallengeWorld | null;
+  /** A tower's life now (the missing question groups, one light each). */
+  lifeOf(tower: string): readonly string[];
+  /** The guardians standing on `towers` (not won): lights and faded — what the map draws inside a region. */
+  standing(towers: readonly string[]): readonly StandingGuardian[];
+  /** What a person still asks (`personAsks`). */
+  personAsks(needs: PersonNeeds): readonly string[];
+  /** The person's mark and what he asks (`storyTalk`): needs null → open to everybody. */
+  storyTalk(needs: PersonNeeds | null, begun?: boolean): { readonly talk: Talk; readonly asks: readonly string[] };
 }
 
 const EMPTY_VALUES: Readonly<Record<string, number>> = {};
@@ -113,17 +127,28 @@ export function useWorldModel(i: WorldModelInput): WorldModel {
     return () => window.clearInterval(id);
   }, [active, hold]);
 
+  const answers = progress?.answers ?? EMPTY_ANSWERS;
+  const values = progress?.values ?? EMPTY_VALUES;
+  /*
+   * 2026-12-24 (guardians order §5) — the learner's cut-over to the guardian rules: answers before it keep the old sampling and
+   * derived evidence (towers won then stay won), answers after never sample or derive. Stored once (`RULES_SINCE_KEY`, the earliest
+   * stays); until it is stored, the moment this map first opened.
+   */
+  const openedAt = useRef(Date.now());
+  const storedSince = values[RULES_SINCE_KEY];
+  const legacyUntil = typeof storedSince === 'number' && Number.isFinite(storedSince) && storedSince > 0 ? storedSince : openedAt.current;
   const keeper = useMemo(
     () => (mw === null ? null : new ModelKeeper(mw, {
       ...(i.isVote === undefined ? {} : { isVote: i.isVote }), ...(i.isTask === undefined ? {} : { isTask: i.isTask }),
-      ...(i.classOnly === undefined ? {} : { classOnly: i.classOnly }), ...(i.seen === undefined ? {} : { seen: i.seen })
+      ...(i.classOnly === undefined ? {} : { classOnly: i.classOnly }), ...(i.seen === undefined ? {} : { seen: i.seen }), legacyUntil
     })),
-    [mw, i.isVote, i.isTask, i.classOnly, i.seen]
+    [mw, i.isVote, i.isTask, i.classOnly, i.seen, legacyUntil]
   );
-  const answers = progress?.answers ?? EMPTY_ANSWERS;
-  const values = progress?.values ?? EMPTY_VALUES;
+  /* 2026-12-24 — the marks of challenge runs (`~gave.<run>.<tower>`): a guardian that gave way lets that run's answers count there. */
+  const gaveSig = gaveSignature(gaveOf(values));
+  const gave = useMemo(() => gaveOf(values), [gaveSig]); // eslint-disable-line react-hooks/exhaustive-deps -- by content
   const now = useMemo(() => Date.now(), [keeper, progress, minute]); // eslint-disable-line react-hooks/exhaustive-deps -- the clock moves with the ticks
-  const state = useMemo(() => (keeper === null ? null : keeper.sync(answers, now)), [keeper, answers, answers.size, now]);
+  const state = useMemo(() => (keeper === null ? null : keeper.sync(answers, now, gave)), [keeper, answers, answers.size, now, gave]);
 
   const fort = useMemo(() => (mw === null || state === null || i.fortresses === undefined ? null : fortressStates(mw, state, i.fortresses)), [mw, state, i.fortresses]);
   /* 2026-12-23 (C.8) — the laboratories' stages, when the host gives them, decide the regions' "laboratories finished" */
@@ -140,6 +165,14 @@ export function useWorldModel(i: WorldModelInput): WorldModel {
     if (learner?.keepModelValues === undefined || Object.keys(changes).length === 0) return;
     try { await learner.keepModelValues(changes); } catch { /* the next change tries again */ }
   }, [learner]);
+
+  /* 2026-12-24 — the cut-over is stored once, when the learner's progress is there (never in a render). */
+  const sinceWritten = useRef(false);
+  useEffect(() => {
+    if (!ready || sinceWritten.current || progress === null || (typeof storedSince === 'number' && storedSince > 0)) return;
+    sinceWritten.current = true;
+    void keep({ [RULES_SINCE_KEY]: Math.floor(openedAt.current) });
+  }, [ready, progress, storedSince, keep]);
 
   /* Store the held rank and the start of a wobble — in an effect, once per distinct change. */
   const wrote = useRef('');
@@ -166,6 +199,7 @@ export function useWorldModel(i: WorldModelInput): WorldModel {
   }, [ready, keeper, state, values, keep]);
 
   const paths = useMemo(() => (mw === null ? null : pathsOf(mw)), [mw]);
+  const cw = useMemo(() => (mw === null ? null : challengeWorldOf(mw)), [mw]);
   return useMemo<WorldModel>(() => ({
     ready, world: mw, state, settings: ms, now, learnerValues: values, regions, fortresses: fort,
     reading: (k) => regions.get(k) ?? null,
@@ -173,6 +207,11 @@ export function useWorldModel(i: WorldModelInput): WorldModel {
     fading: (k) => (mw === null || state === null ? [] : fadingIn(mw, state, k, now)),
     situations: (at, stories) => (mw === null || state === null ? [] : situationsOf({ world: mw, state, at, now, rank: (k) => regions.get(k)?.view ?? null, ...(stories ?? i.stories) === undefined ? {} : { stories: (stories ?? i.stories)! } })),
     streak: values[STREAK_N] ?? 0,
-    keep
-  }), [ready, mw, state, ms, now, values, regions, fort, paths, keep, i.stories]);
+    keep,
+    challengeWorld: cw,
+    lifeOf: (tower) => (cw === null || state === null ? [] : lifeOf(cw, state, tower)),
+    standing: (towers) => (cw === null || state === null ? [] : standingGuardians(cw, state, towers)),
+    personAsks: (needs) => (cw === null || state === null ? [] : personAsks(cw, state, needs)),
+    storyTalk: (needs, begun) => (cw === null || state === null ? { talk: 'bubble', asks: [] } : storyTalk(cw, state, needs, { begun: begun === true }))
+  }), [ready, mw, state, ms, now, values, regions, fort, paths, keep, i.stories, cw]);
 }

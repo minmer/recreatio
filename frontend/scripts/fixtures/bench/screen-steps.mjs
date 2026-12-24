@@ -210,10 +210,14 @@ export async function steps({ open, ev, shot, ok, SIZES, page }) {
     await tapAt(spot[0], spot[1]);
     await ev(`await h.wait(() => h.q('.bn-box [data-bn-value]'));`);
     await settle();
-    /* §3: the box must not cover the chosen thing — the object moves up */
+    /* §3 — 2026-12-24 (MAP-USE-ORDER §3): was "the box over the lower edge, the object moves up so it does not cover the chosen part";
+       now the box hangs ABOVE the chosen part (its bottom above the part's top, its pointer over the part), and the part stays in view */
     const cover = await ev(`const was = new Set(${JSON.stringify(before)}); const el = h.qa('.bn-lift [data-thing]').find((e) => !was.has(e.dataset.thing));
-      if (!el) return null; const r = el.getBoundingClientRect(); return { bottom: Math.round(r.bottom), top: Math.round(r.top), box: Math.round(h.q('.bn-box').getBoundingClientRect().top) };`);
-    ok(cover !== null && cover.bottom <= cover.box + 1 && cover.top >= 0, `6 ${size.join('×')}: the box does not cover the chosen part, the object moved up (${JSON.stringify(cover)})`);
+      if (!el) return null; const r = el.getBoundingClientRect(); const b = h.q('.bn-box'); const B = b.getBoundingClientRect();
+      const tip = B.left + (parseFloat(b.style.getPropertyValue('--wk-above-tip')) || B.width / 2);
+      return { bottom: Math.round(r.bottom), top: Math.round(r.top), boxB: Math.round(B.bottom), above: b.classList.contains('wk-above'), tip: Math.round(tip), l: Math.round(r.left), r: Math.round(r.right), H: innerHeight };`);
+    ok(cover !== null && cover.above && cover.boxB <= cover.top + 1 && cover.tip >= cover.l - 1 && cover.tip <= cover.r + 1 && cover.top >= 0 && cover.bottom <= cover.H,
+      `6 ${size.join('×')}: the box hangs above the chosen part and does not cover it, the part in view (${JSON.stringify(cover)})`);
     const values = [];
     for (let i = 0; i < 3; i += 1) {
       await tap(`h.qa('.bn-box [data-bn-value]')[${i + 1}]`);
@@ -311,6 +315,32 @@ export async function steps({ open, ev, shot, ok, SIZES, page }) {
     const after = await marks();
     ok(before !== '' && after === before, `9 ${size.join('×')}: opened again with everything in it ("${before}" → "${after}")`);
     await shot(`screen-9-pl-${size.join('x')}-again`);
+  }
+
+  /* -- w (MAP-USE-ORDER §8.2): A FREE WORKSHOP — the same bench, objects and tools, no task judged, nothing recorded; what finishes
+     three tasks on the worksheet finishes none here, no panel at the first opening, the calm line says it is a workshop -- */
+  if (want('w')) for (const size of [[390, 844], [1280, 800]]) {
+    await open({ lang: 'pl', sheet: 'screen', workshop: '1' }, size);
+    const first = await state();
+    const ws = await ev(`return { workshop: h.ws().wsbWorkshop ?? null, ring: !!h.q('[data-bn-ring]'), calm: h.q('.bn-line-text')?.textContent ?? '' };`);
+    ok(first.mode === 'hand' && ws.workshop !== null && first.open.length === 0, `w ${size.join('×')}: the workshop opens in the hand, no task panel, no task open (${first.mode}, open: ${first.open})`);
+    await takeTool('Czynność');
+    await tap(`h.word('piekarz')`);
+    await tap(`h.word('Potem')`);
+    await tap(`h.word('chleb')`);
+    await takeTool('Czynność');
+    await tap(`h.word('piec')`);
+    const after = await state();
+    const marked = await marks();
+    ok(after.done.length === 0 && after.open.length === 0, `w ${size.join('×')}: what finishes tasks on the worksheet finishes none in the workshop (done: ${after.done.join(',') || 'none'})`);
+    ok(marked !== '', `w ${size.join('×')}: the tools work on the objects (${marked})`);
+    const kept = await ev(`return Object.keys(localStorage).filter((k) => /bench/i.test(k)).map((k) => k + '=' + (localStorage.getItem(k) || '').length);`);
+    ok(ws.calm !== '' && ws.ring, `w ${size.join('×')}: the calm line names the workshop ("${ws.calm}"), the panel stays reachable (the solved tasks, the way out)`);
+    await tap(`h.q('[data-bn-ring]')`);
+    const panel = await ev(`return { rows: h.qa('.bn-task-row, [data-bn-task]').length, actions: h.qa('.bn-cover [data-bn-act], .bn-cover .bn-act').length };`);
+    ok(panel.actions === 0, `w ${size.join('×')}: the panel offers no task action (rows ${panel.rows}, actions ${panel.actions}); kept apart: ${kept.join(' ')}`);
+    await shot(`screen-w-pl-${size.join('x')}-workshop`);
+    await key('Escape');
   }
 
   /* -- §6: tasks do not disturb each other: "exactly two groups" while a third group of another task exists -- */

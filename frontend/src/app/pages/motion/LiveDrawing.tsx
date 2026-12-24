@@ -81,6 +81,8 @@ import './scene/scene.css';
 import './bench/objects/sceneObject.css';
 /* one set of group colours for every object of the bench (`v1`–`v8` → `--vz-*`, set on `.bn`; WB-FRAME-20) */
 import { cssColor } from './bench/ui/bits';
+/* 2026-12-24 (MAP-USE-ORDER §4) — how far a finger (10 px) or a mouse (4 px) may wander and still tap; beyond it a drag begins */
+import { slopOf } from './text/textGestures';
 
 /** Ein kurzer Schlüssel aus einem langen Text (FNV-1a) — für den gespeicherten Bau. */
 const keyOf = (text: string): string => {
@@ -1859,7 +1861,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
         return;
       }
       if (g.kind === 'look') {
-        if (!g.moved && Math.hypot(event.clientX - g.x0, event.clientY - g.y0) < 6) return;
+        if (!g.moved && Math.hypot(event.clientX - g.x0, event.clientY - g.y0) <= slopOf(event.pointerType)) return;
         g.moved = true;
         if (zoomed()) panScene(event.clientX - g.last[0], event.clientY - g.last[1]);
         g.last = [event.clientX, event.clientY];
@@ -1867,7 +1869,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       }
       if (g.kind === 'obj') {
         if (!g.moved) {
-          if (Math.hypot(event.clientX - g.x0, event.clientY - g.y0) < 6) return;
+          if (Math.hypot(event.clientX - g.x0, event.clientY - g.y0) <= slopOf(event.pointerType)) return;
           g.moved = true;
           /* a part dragged with an empty hand moves (one entry of undo of the bench, `onDirect`); else the picture pans */
           const o = objectRef.current;
@@ -1891,7 +1893,7 @@ export function LiveDrawing({ drawing, identity, still = false, className, fixed
       }
       if (g.kind === 'wire') {
         if (g.touch) showLoupe(event.clientX, event.clientY);
-        if (!g.moved && Math.hypot(event.clientX - g.x0, event.clientY - g.y0) < 6) return;
+        if (!g.moved && Math.hypot(event.clientX - g.x0, event.clientY - g.y0) <= slopOf(event.pointerType)) return;
         if (!g.moved) acting();
         g.moved = true;
         const from = scene?.port(g.from) ?? null;

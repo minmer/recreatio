@@ -37,6 +37,13 @@
     "noPath": {
       "message": "Tower {name}: its {count} questions are on no explanation path of this world — nothing teaches them.",
       "fix": "Lead a path through the tower (a show step, then the question), or add an explaining slide with \"explain\" to its questions."
+    },
+    "noCovers": {
+      "message": {
+        "one": "No question of this world names \"covers\" yet ({count} question): a challenge asks every one.",
+        "other": "No question of this world names \"covers\" yet ({count} questions): a challenge asks every one of them."
+      },
+      "fix": "Where a question's right answer really contains an easier one, add \"covers\": [\"@easier question\"] to it — whoever knows it gets through faster (guide-parts)."
     }
   },
   "tower": {
@@ -200,6 +207,9 @@
     },
     "worlds": {
       "fix": "Fix the link into the other world (\"@@handle:…\", with \"external\": true in a reference field)."
+    },
+    "covers": {
+      "fix": "Fix \"covers\" of the question: only easier questions that a right answer really contains, no circles (guide-parts)."
     }
   },
   "map": {
@@ -436,6 +446,14 @@
     "needsGap": {
       "message": "{doc}: the towers it introduces build on {list}, which it neither needs nor introduces.",
       "fix": "Add them to \"needs\" — or leave it if the story explains them in passing."
+    },
+    "needsKind": {
+      "message": "{doc} needs {list}, which is neither a tower with questions nor a question — the person has nothing to ask about it.",
+      "fix": "Name in \"needs\" only towers or single questions (\"@question\")."
+    },
+    "sayLong": {
+      "message": "{doc}: \"{key}\" is longer than {max} characters — the person says one or two sentences.",
+      "fix": "Shorten \"before\" / \"welcome\" to one or two sentences (at most {max} characters)."
     }
   },
   "workspace": {

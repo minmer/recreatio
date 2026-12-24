@@ -14,12 +14,16 @@
  *   r7 phase 2  the host (`MapStage`) mounts it over the simple map: a followed camera (`follow`, no gestures), the own camera as a
  *               cut (`onCamera`), frame times while moving (`onFrameTime`, never the first frames), figures on/off, a highlight
  *               (the playback), `spot`/`glideTo` for the guided way; every frame guarded (detached canvas, lost context, throw)
+ *   guardians   2026-12-24 (GUARDIANS-ORDER) — `input.guardians` once per frame (`m3GuardianFrame`): the GPU draws their figures and
+ *               flowers, the overlay their lights (fixed px), the light on the paths and the people's bubble or lock; a guardian is
+ *               a target (`{ kind: 'guardian', id: tower }`, the nearest within reach before his tower); `skip` ends their moments
  * </code>
  */
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { placeAbove } from '../../../ui/above';
 import { anchorKey, inParent, type MapBoxAt } from '../regions/boxAnchor';
+import { tapSlop, type GroundView } from '../regions/mapFeel';
 import type { T } from '../../../core/i18n';
 import { useMotion } from '../../../ui/motion';
 import {
@@ -37,7 +41,10 @@ import { outlineAlpha, OUTLINE_FADE_MS, type MapOutline } from '../regions/rgOut
 import { mouseOrbit, twoFinger, twoModeOf, type Finger, type TwoMode } from './m3Gesture';
 import { GLIDE_MS } from './m3Glide';
 import { TRAVEL_MS } from '../../../ui/stage/stageModel';
-import { alongTo, ARROW_NEAR, BADGE_R, BADGE_UP, arrowAt, doorOf, keepWalkers, ledWalkers, legPath, lengthOf, SIT_H, WALKER_CLOSE, WALKER_REACH, WALKER_SIDE, walkerAt, walkerHeight, walkerPxDistance, walkersShown, wayPoint, type M3Walker, type WalkerLead } from './m3Walkers';
+import { alongTo, ARROW_NEAR, arrowAt, doorOf, keepWalkers, ledWalkers, legPath, lengthOf, SIT_H, WALKER_CLOSE, WALKER_REACH, WALKER_SIDE, walkerAt, walkerHeight, walkerPxDistance, walkersShown, wayPoint, type M3Walker, type WalkerLead } from './m3Walkers';
+import { fitLives, GUARD_REACH, GUARD_STAND, GUARD_TOP, guardHeight, guardianColour, guardiansFirst, hueOf, type LifeSpot, lightsWidth, lightUnit, LIGHTS_UP, poseHeight, TALK_H, TALK_UP, talkShown } from './m3Guardians';
+import { GuardianFrame } from './m3GuardianFrame';
+import { drawLights, drawRunLight, drawTalk } from '../regions/rgGuardians';
 import type {
   Box, M3Badge, M3FailReason, M3Level, M3Motion, M3Ready, M3Stats, M3Target, M3Tier, M3Tower, Map3DHandle, Map3DInput, Rgb, ScreenBox
 } from './m3Types';
@@ -109,6 +116,17 @@ function seenCanvas(c: HTMLCanvasElement | null): boolean {
 }
 const STORY_LEG_MAX = TRAVEL_MS;
 const BADGE_W = 40, BADGE_H = 6;
+/**
+ * 2026-12-24 — the first frame waits for a quiet moment (at most this long, ms). Without parallel shader compiling the first frame
+ * waits until the GPU has compiled every program: on a slow GPU (software rendering) seconds in one task. Whatever the person just
+ * opened (a review started while the map still loads) is drawn first; meanwhile the GPU goes on compiling.
+ */
+const FIRST_QUIET_MS = 1000;
+const quietMoment = (ms: number): Promise<void> => new Promise<void>((res) => {
+  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { readonly timeout: number }) => number };
+  if (typeof w.requestIdleCallback === 'function') w.requestIdleCallback(() => res(), { timeout: ms });
+  else window.setTimeout(res, 50);
+});
 
 const css = (c: Rgb, a = 1): string => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
 
@@ -152,13 +170,23 @@ export interface Map3DStoryHandle extends Map3DHandle {
   lead(story: string | null, to: string | null): number;
   skip(): void;
   walkerSpot(story: string): { readonly x: number; readonly y: number } | null;
+  /** 2026-12-24 (GUARDIANS-ORDER §6) — where a guardian stands on the screen now (viewport px, the middle of his figure); null: not drawn. */
+  guardianSpot(tower: string): { readonly x: number; readonly y: number } | null;
   camera(): { readonly x: number; readonly y: number; readonly dist: number; readonly yaw: number; readonly tilt: number; readonly h?: number } | null;
   /** 2026-12-23 (Z6, C.5.1 "going out is the same way back") — fly to a camera read before with `camera()` (a cut without full motion). */
   cameraTo(c: { readonly x: number; readonly y: number; readonly dist: number; readonly yaw: number; readonly tilt: number; readonly h?: number }): void;
+  /** 2026-12-24 (MAP-USE-ORDER §4) — the ground in the picture now (the level follows it); null before the first frame. */
+  view(): GroundView | null;
+  /** A finger, the mouse or a flight moves the camera now. */
+  moving(): boolean;
+  /** 2026-12-24 — the ground under a point of the stage (CSS px from its top left): the box above a thing glides clear of the two buttons. */
+  groundAt(sx: number, sy: number): readonly [number, number] | null;
+  /** Slide the camera so this ground point stands in the middle — the zoom, the turn and the tilt kept (a tap never zooms out). */
+  slideTo(x: number, y: number): void;
 }
 
 export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(props, ref) {
-  const { input, t, debug = false, className, following = false } = props;
+  const { input, t, debug = false, className } = props;
   const appMotion = useMotion();
   const motion: M3Motion = props.motion ?? appMotion;
   const stage = useRef<HTMLDivElement | null>(null);
@@ -176,7 +204,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
   const whyRef = useRef<TierWhy>(props.tier !== undefined ? 'forced' : device.current.why);
   /* r8 Part 4: the frame at rest is drawn at the device DPR once the camera has rested a moment (`sharpTimer`); frame times of both. */
   const sharpTimer = useRef(0);
-  /* 2026-12-19 (map round 4): at rest, contested fields pulse slowly — a sharp frame about six times a second (full motion only). */
+  /* 2026-12-19 (map round 4): at rest, contested fields pulse slowly — a sharp frame about three times a second (full motion only). */
   const pulseTimer = useRef(0);
   const lastDpr = useRef(0);
   const frameMs = useRef({ moving: 0, sharp: 0 });
@@ -187,6 +215,21 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
   const flight = useRef<Flight | null>(null);
   /** 2026-12-23 (STORY) — whose story runs and her leg (kept over a new input: the model's walkers are rebuilt with it). */
   const led = useRef<{ readonly story: string; readonly lead: WalkerLead } | null>(null);
+  /** 2026-12-24 (GUARDIANS-ORDER) — the guardians in this frame (poses, lights, the light on the paths, flowers) and where they stood on the screen. */
+  const guards = useRef(new GuardianFrame());
+  const guardDraw = useRef({ frame: guards.current, height: 12, colours: (i: number) => guardianColour(hueOf(guards.current.marks[i] ?? { tower: guards.current.towers[i] ?? '', hue: Number.NaN }), model.current?.input.palette.dark === true) });
+  const guardSpots = useRef<(LifeSpot & { tower: string; i: number; fx: number; fy: number; tx: number; ty: number; on: boolean })[]>([]);
+  const guardN = useRef(0);
+  /** The guardians' frame reads a tower's top (as it is now, sunk when he gave way; he stands on the crown's apex) and the ground through these, made once. */
+  const guardAt = useRef({ now: 0, amp: 0, tower: { id: '', x: 0, y: 0, top: 0 } });
+  const guardTopFn = useRef((id: string) => {
+    const m = model.current, q = guardAt.current, tw = m?.towers.get(id);
+    if (m == null || tw === undefined) return null;
+    const t = q.tower;
+    t.id = id; t.x = tw.x; t.y = tw.y; t.top = groundAt(m, tw.x, tw.y, q.amp) + anim.current.heightAt(id, q.now) * (1 - (guards.current.sink.get(id) ?? 0)) + Math.max(TOWER_CAP, GUARD_STAND * tw.r);
+    return t;
+  });
+  const guardGroundFn = useRef((x: number, y: number): number => { const m = model.current; return m === null ? 0 : groundAt(m, x, y, guardAt.current.amp); });
   const limits = useRef<CamLimits | null>(null);
   const vp = useRef<Viewport & { dpr: number }>({ w: 360, h: 480, dpr: 1 });
   const mats = useRef<CamMatrices | null>(null);
@@ -331,9 +374,23 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       const tg = d <= WALKER_REACH.mouse ? pickAt(mouse.x, mouse.y, false).target : null;
       near.set(sw.key, { ms: now - since, over: tg?.kind === 'walker' && tg.id === sw.id });
     }
+    /* 2026-12-24 (GUARDIANS-ORDER) — the guardians now: once per frame, read by the GPU part, the overlay (their lights) and picking. */
+    const gIn = m.input.guardians, gf = guards.current;
+    if (gIn !== undefined || gf.n > 0 || gf.nFlowers > 0 || gf.sink.size > 0 || gf.nRuns > 0) {
+      /* A new input starts its changes here (once per key); while something of theirs moves, frames follow (`anim.hold`). */
+      gf.input(gIn, now, motionRef.current);
+      anim.current.hold(gf.until(gIn, motionRef.current));
+      guardAt.current.now = now; guardAt.current.amp = ampNow(now);
+      gf.frame(gIn, now, motionRef.current, guardTopFn.current, guardGroundFn.current);
+      /* His size by the px he stands UPRIGHT at the camera's target (from above a standing person is foreshortened). */
+      const a0 = projectGround(M, v, c.x, c.y, aimOf(c)), a1 = projectGround(M, v, c.x, c.y, aimOf(c) + 10);
+      guardDraw.current.height = guardHeight(10 / Math.max(1e-3, Math.abs(a1.y - a0.y)), tierRef.current);
+    }
+    const guardOn = gf.n + gf.nFlowers + gf.sink.size !== 0;
     try {
       const t0 = performance.now();
       r.frame({ model: m, anim: anim.current, now, cam: M, yaw: c.yaw, vp: v, detail, motion: motionRef.current, ripple: motionRef.current === 'full', highlight: P.current.highlight ?? null, sharp: sharp || first, focus: { x: c.x, y: c.y, dist: c.dist }, near,
+        guardians: guardOn ? guardDraw.current : null,
         outline: { now: olNow.current.ol, nowA: outlineAlpha(now - olNow.current.t0, motionRef.current !== 'off'), was: olWas.current.ol, wasA: 1 - outlineAlpha(now - olWas.current.t0, motionRef.current !== 'off') } });
       frameMs.current = sharp || first ? { ...frameMs.current, sharp: performance.now() - t0 } : { ...frameMs.current, moving: performance.now() - t0 };
       lastDpr.current = v.dpr;
@@ -351,6 +408,8 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       return;
     }
     compassBtn.current?.style.setProperty('--m3-yaw', `${(-c.yaw).toFixed(4)}rad`);
+    /* 2026-12-24 (GUARDIANS-ORDER §9): the compass appears only while the map is turned (or tilted away from the default). */
+    if (compassBtn.current !== null) { const turned = P.current.following !== true && (Math.abs(Math.atan2(Math.sin(c.yaw), Math.cos(c.yaw))) > 0.035 || Math.abs(c.tilt - TILT_DEFAULT) > 0.035); if (compassBtn.current.hidden === turned) compassBtn.current.hidden = !turned; }
     placeBox(now, M);
     placePin(M);
   }
@@ -425,7 +484,8 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       /* Under a place of the stage: nothing is drawn (a software renderer would pile frames up); looked at again in a moment. */
       if (!seenCanvas(glCanvas.current)) { pulseTimer.current = window.setTimeout(schedulePulse, REST_LOOK_MS); return; }
       raf.current = requestAnimationFrame((now) => { raf.current = 0; drawFrame(now, false, true); schedulePulse(); });
-    }, travel ? 33 : walkers || anim.current.walking(performance.now()) ? (tierRef.current === 'phone' ? 66 : 40) : gems ? (tierRef.current === 'phone' ? 100 : 66) : 160);
+    /* 2026-12-24 (the mood): contested fields breathe at ~0.3 Hz now — three sharp frames a second are enough (was six). */
+    }, travel ? 33 : walkers || anim.current.walking(performance.now()) ? (tierRef.current === 'phone' ? 66 : 40) : gems ? (tierRef.current === 'phone' ? 100 : 66) : 330);
   }
 
   /** The settled camera as a cut, once per change (leading); never while following. */
@@ -553,6 +613,36 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       }
     }
 
+    /*
+      2026-12-24 (GUARDIANS-ORDER §3, §6): the small warm light running along the paths, then every guardian's life over his head —
+      soft lights at a fixed size on the screen (readable with 20 questions; the GPU draws only his figure). Where each stood is kept
+      for picking (`guardSpots`: feet and the lights' top).
+    */
+    const gf = guards.current, gh = guardDraw.current.height, spots = guardSpots.current;
+    for (let i = 0; i < gf.nRuns; i += 1) {
+      const d = gf.runs[i]!, p = projectGround(M, v, d.x, d.y, groundAt(m, d.x, d.y, amp) + 2);
+      if (p.w > 0) drawRunLight(ctx, p.x, p.y, d.a, d.s, pal.dark);
+    }
+    let ns = 0;
+    for (let i = 0; i < gf.n; i += 1) {
+      const p = gf.poses[i]!, mk = gf.marks[i] ?? null;
+      if (p.here <= 0.01) continue;
+      const foot = projectGround(M, v, p.x, p.y, p.foot), top = projectGround(M, v, p.x, p.y, p.foot + poseHeight(gh, p) * GUARD_TOP);
+      if (foot.w <= 0 || top.w <= 0) continue;
+      const u = lightUnit(Math.max(0, foot.y - top.y)), ly = top.y - LIGHTS_UP - u * 0.5;
+      const s = spots[ns] ?? (spots[ns] = { tower: '', i: 0, fx: 0, fy: 0, tx: 0, ty: 0, on: false, x: 0, y: 0, u: 0, w: 0, fit: 0 });
+      s.tower = gf.towers[i] ?? p.tower; s.i = i; s.fx = foot.x; s.fy = foot.y; s.tx = top.x; s.ty = ly - u; s.on = p.onTop;
+      s.x = top.x; s.y = ly; s.u = u; s.w = mk === null ? 0 : lightsWidth(gf.lights[i] ?? 0, u);
+      ns += 1;
+    }
+    guardN.current = ns;
+    /* Lives side by side (the gathered circle) give way to each other, then are drawn. */
+    fitLives(spots, ns);
+    for (let k = 0; k < ns; k += 1) {
+      const s = spots[k]!, p = gf.poses[s.i]!, mk = gf.marks[s.i] ?? null;
+      if (mk !== null) drawLights(ctx, s.x, s.y, s.u, gf.lights[s.i] ?? 0, mk.warm, p.alpha * p.here, mk.bright ?? 0, pal.dark, s.fit);
+    }
+
     /* Owner 2026-12-20: an arrow over a story walker when the mouse comes near (touch: always) — this story can be followed now. A
        man whose story still lacks required towers has none. */
     const touchOnly = typeof window !== 'undefined' && (window.matchMedia?.('(hover: none)').matches ?? false);
@@ -560,22 +650,16 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       const { foot, head } = walkerOnScreen(sw, now, M);
       if (head.w <= 0 || foot.w <= 0) continue;
       /*
-        2026-12-24 (owner: "in a region many persons travel — think how to see who they are") — every man carries his story's badge over
-        his head: one or two letters of its name in the story's colour (the name itself in the line by the pointer and on his card).
+        2026-12-24 (GUARDIANS-ORDER §7 — replaces the round badge with the story's initials): her sign over her head — a small speech
+        bubble (one can talk to her now, on every level) or a small lock (not yet: inside her story's region, or when one is close).
+        With a sign there is no arrow (the bubble says it); without one (a host that gives none) the arrow as before.
       */
-      if (sw.mark !== undefined) {
-        const bx = head.x, by = head.y - BADGE_UP;
-        ctx.globalAlpha = sw.waits !== undefined ? 0.75 : 1;
-        ctx.fillStyle = css(sw.colour); ctx.strokeStyle = css(halo); ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(bx, by, BADGE_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = css(halo); ctx.font = `700 ${sw.mark.length > 1 ? 8.5 : 10}px ${fontFamily.current}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(sw.mark, bx, by + 0.5);
-        ctx.globalAlpha = 1;
-      }
+      if (signOf(sw, foot, head)) { drawTalk(ctx, head.x, head.y - TALK_UP, sw.talk!, ink, halo); continue; }
+      if (sw.talk !== undefined) continue;
       if (sw.waits !== undefined) continue;
       const at = mouseAt.current, a = arrowAt(at === null ? null : walkerPxDistance(foot, head, at.x, at.y), touchOnly);
       if (a <= 0) continue;
-      const bob = motionRef.current === 'full' ? Math.sin(now / 260) * 3 : 0, x = head.x, y = head.y - 7 - (sw.mark === undefined ? 0 : 2 * BADGE_R) + bob;
+      const bob = motionRef.current === 'full' ? Math.sin(now / 260) * 3 : 0, x = head.x, y = head.y - 7 + bob;
       ctx.globalAlpha = a;
       ctx.beginPath();
       ctx.moveTo(x, y); ctx.lineTo(x - 11, y - 12); ctx.lineTo(x - 4.5, y - 12); ctx.lineTo(x - 4.5, y - 24); ctx.lineTo(x + 4.5, y - 24); ctx.lineTo(x + 4.5, y - 12); ctx.lineTo(x + 11, y - 12);
@@ -643,6 +727,9 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     } else if (a.kind === 'tower') {
       const tw = m.towers.get(a.id);
       if (tw !== undefined) p = projectGround(M, v, tw.x, tw.y, groundAt(m, tw.x, tw.y, amp) + heightNow(tw, now) + TOWER_CAP);
+      /* 2026-12-24 (GUARDIANS §3): his guardian stands on the tower — the box and the arrow stand above his lights, never over his head. */
+      const g = p === null ? undefined : guardSpots.current.slice(0, guardN.current).find((q) => q.tower === a.id && Math.abs(q.fx - p!.x) < 40);
+      if (p !== null && g !== undefined) p = { ...p, y: Math.min(p.y, g.ty - 4) };
     } else if (a.kind === 'lab') {
       const l = m.input.labs.find((x) => x.id === a.id);
       const x = l?.x ?? a.x, y = l?.y ?? a.y;
@@ -656,7 +743,8 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       if (rb !== undefined && rb.points.length >= 4) { const k = Math.floor(rb.points.length / 4) * 2; const x = rb.points[k]!, y = rb.points[k + 1]!; p = projectGround(M, v, x, y, groundAt(m, x, y, amp) + 1); }
       else p = projectGround(M, v, a.x, a.y, groundAt(m, a.x, a.y, amp) + 1);
     } else p = projectGround(M, v, a.x, a.y, groundAt(m, a.x, a.y, amp) + 2);
-    placeAbove(el, p === null ? null : { ...inParent(el, st, p.x, p.y), on: p.w > 0 });
+    /* While its thing is on screen the box shifts sideways to stay inside the stage (its pointer still on the thing); off screen it goes along. */
+    placeAbove(el, p === null ? null : { ...inParent(el, st, p.x, p.y), on: p.w > 0 }, undefined, { width: (el.offsetParent as HTMLElement | null)?.clientWidth ?? st.clientWidth });
     if (bx === P.current.box) st.dataset.m3Box = anchorKey(a);
   }
 
@@ -666,8 +754,17 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     const perPx = ((2 * Math.tan((FOV * Math.PI) / 360)) / Math.max(1, v.h)) * Math.max(1, cam.current?.dist ?? 1);
     return { foot: projectGround(M, v, q.x, q.y, g), head: projectGround(M, v, q.x, q.y, g + walkerHeight(perPx, tierRef.current) * (sw.waits === undefined ? 1 : SIT_H)) };
   }
-  /** The top of what answers the pointer: the arrow over his head (a waiting man has none: the head itself). */
-  const walkerTop = (sw: M3Walker, head: { readonly x: number; readonly y: number }) => ({ x: head.x, y: head.y - (sw.waits === undefined ? 28 : 0) - (sw.mark === undefined ? 0 : sw.waits === undefined ? 2 * BADGE_R : BADGE_UP + BADGE_R) });
+  /**
+   * The top of what answers the pointer: her sign over the head (GUARDIANS-ORDER §7: bubble or lock), else the arrow (a waiting man has
+   * none: the head itself). The lock's place answers even while it is not drawn: the pointer coming near shows it.
+   */
+  const walkerTop = (sw: M3Walker, head: { readonly x: number; readonly y: number }) => ({ x: head.x, y: head.y - (sw.talk !== undefined ? TALK_UP + TALK_H / 2 : sw.waits === undefined ? 28 : 0) });
+  /** 2026-12-24 (GUARDIANS-ORDER §7): her sign shows now — a bubble always; a lock inside her story's region, close up, or by the mouse. */
+  const signOf = (sw: M3Walker, foot: { readonly x: number; readonly y: number }, head: { readonly x: number; readonly y: number }): boolean => {
+    if (sw.talk === undefined) return false;
+    const at = mouseAt.current;
+    return talkShown(sw.talk, sw.here === true, foot.y - head.y, at !== null && walkerPxDistance(foot, walkerTop(sw, head), at.x, at.y) <= ARROW_NEAR);
+  };
 
   /* -- Picking ----------------------------------------------------------------------------------------------------------------------- */
 
@@ -677,6 +774,20 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     if (m === null || M === null) return { target: null, box: null };
     const now = performance.now();
     const v = vp.current;
+    /* 2026-12-24 (GUARDIANS-ORDER §3): a guardian — the nearest within reach of his body and lights (feet to the lights' top). While they
+       stand gathered round a region's middle (a challenge) he goes before its name (`guardiansFirst`); else after the names. */
+    const guardNear = (): { readonly id: string; readonly d: number; readonly box: ScreenBox } | null => {
+      let g: { readonly id: string; readonly d: number; readonly box: ScreenBox } | null = null;
+      for (let i = 0, reach = touch ? GUARD_REACH.touch : GUARD_REACH.mouse; i < guardN.current; i += 1) {
+        const s = guardSpots.current[i]!, d = walkerPxDistance({ x: s.fx, y: s.fy }, { x: s.tx, y: s.ty }, x, y);
+        if (d <= reach && (g === null || d < g.d)) g = { id: s.tower, d, box: [Math.min(s.fx, s.tx) - 8, s.ty, Math.max(s.fx, s.tx) + 8, s.fy] };
+      }
+      return g;
+    };
+    if (guardiansFirst(m.input.guardians?.marks)) {
+      const g = guardNear();
+      if (g !== null) return { target: { kind: 'guardian', id: g.id }, box: g.box };
+    }
     /* 1 Region names and badges. */
     for (const k of placed.current) {
       if (k.target?.kind !== 'region') continue;
@@ -698,6 +809,10 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       return best;
     })();
     const walkerHit = walker === null ? null : { target: { kind: 'walker', id: walker.id } as M3Target, box: walker.box };
+    /* The guardian goes before his tower and a farther person (one tap, the nearest wins). The host maps him to his tower where no
+       challenge runs. */
+    const guard = guardNear();
+    if (guard !== null && (walker === null || guard.d < walker.d)) return { target: { kind: 'guardian', id: guard.id }, box: guard.box };
     if (walker !== null && walker.d <= (touch ? WALKER_CLOSE.touch : WALKER_CLOSE.mouse)) return walkerHit!;
     /* 2 Things standing on the ground (raycast). */
     const pk = pickIndexNow(now);
@@ -899,12 +1014,36 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
         led.current = { story: l.story, lead };
         if (m !== null && m.input.walkers !== undefined) model.current = { ...m, input: { ...m.input, walkers: ledWalkers(m.input.walkers, l.story, lead) } };
       }
+      /* 2026-12-24 (GUARDIANS-ORDER §4): the guardians' moments stand at their end too (gathered, the light arrived, gone, flowers up). */
+      guards.current.skip(now);
       kick();
     },
     walkerSpot: (story: string) => walkerSpotOf(story),
+    guardianSpot: (tower: string) => {
+      const s = guardSpots.current.slice(0, guardN.current).find((q) => q.tower === tower), st = stage.current;
+      if (s === undefined || st === null) return null;
+      const r = st.getBoundingClientRect();
+      return { x: r.left + (s.fx + s.tx) / 2, y: r.top + (s.fy * 2 + s.ty) / 3 };
+    },
     /* With its aim height: `cameraTo` with it gives the very same picture (without it the eye would be re-aimed). */
     camera: () => { const c = cam.current; return c === null ? null : { x: c.x, y: c.y, dist: c.dist, yaw: c.yaw, tilt: c.tilt, ...(c.h === undefined ? {} : { h: c.h }) }; },
-    cameraTo: (c: Cam3) => flyToCam(c)
+    cameraTo: (c: Cam3) => flyToCam(c),
+    groundAt: (sx: number, sy: number) => { const c = cam.current; if (c === null || vp.current.w === 0) return null; const g = groundPoint(c, sx, sy); return g === null ? null : [g[0], g[1]] as const; },
+    view: (): GroundView | null => {
+      const c = cam.current, M = mats.current, v = vp.current;
+      if (c === null || M === null || v.w === 0) return null;
+      const mid = groundPoint(c, v.w / 2, v.h / 2);
+      if (mid === null) return null;
+      let x0 = mid[0], y0 = mid[1], x1 = mid[0], y1 = mid[1];
+      for (const [sx, sy] of [[v.w * 0.08, v.h / 2], [v.w * 0.92, v.h / 2], [v.w / 2, v.h * 0.12], [v.w / 2, v.h * 0.92], [v.w * 0.08, v.h * 0.92], [v.w * 0.92, v.h * 0.92]] as const) {
+        const g = groundPoint(c, sx, sy);
+        if (g === null) continue;
+        x0 = Math.min(x0, g[0]); x1 = Math.max(x1, g[0]); y0 = Math.min(y0, g[1]); y1 = Math.max(y1, g[1]);
+      }
+      return { x0, y0, x1, y1, cx: mid[0], cy: mid[1] };
+    },
+    moving: () => gesture.current !== null || flight.current !== null,
+    slideTo: (x: number, y: number) => { const c = cam.current; if (c !== null) flyToCam({ ...c, x, y }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), []);
 
@@ -931,7 +1070,6 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     a.setFigures(input.gather, input.figures, now, motionRef.current);
     /* Owner 2026-12-20: what is selected glides (gems, colours, lines). */
     if (motionRef.current === 'full') a.hold(now + GLIDE_MS + 120);
-    a.setShields(input.look === 'station' ? input.shields ?? [] : [], now, motionRef.current);
     const L = limitsOf(input.box, vp.current, m.typical);
     limits.current = L;
     if (cam.current === null) cam.current = firstCam(input, now);
@@ -972,6 +1110,8 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
         await new Promise<void>((res) => { requestAnimationFrame(() => res()); });
         if (gone) return;
       }
+      await quietMoment(FIRST_QUIET_MS);
+      if (gone) return;
       resize();
       /* The first frame, drawn now and read back in the same task. */
       drawFrame(performance.now(), true);
@@ -1078,7 +1218,12 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       aim: AIM_H,
       /* 2026-12-23 (STORY) — the people of the stories: who walks, where she stands on the screen, whether she leads her story now. */
       walkers: () => (model.current?.input.walkers ?? []).map((w) => { const q = walkerAt(w, performance.now(), motionRef.current); return { id: w.id, led: w.lead !== undefined, x: Math.round(q.x), y: Math.round(q.y) }; }),
-      walkerSpot: (id: string) => walkerSpotOf(id)
+      walkerSpot: (id: string) => walkerSpotOf(id),
+      /* 2026-12-24 (GUARDIANS-ORDER) — the guardians in the last frame (pose, lights) and where one stood on the screen (feet, lights' top). */
+      guardians: () => { const gf = guards.current; return Array.from({ length: gf.n }, (_, i) => { const p = gf.poses[i]!; return { tower: gf.towers[i], x: Math.round(p.x), y: Math.round(p.y), foot: Math.round(p.foot), onTop: p.onTop, here: p.here, alpha: p.alpha, scale: p.scale, lights: gf.lights[i] }; }); },
+      guardSpot: (tower: string) => { const s = guardSpots.current.slice(0, guardN.current).find((q) => q.tower === tower); return s === undefined ? null : { foot: { x: s.fx, y: s.fy }, top: { x: s.tx, y: s.ty }, life: { x: s.x, y: s.y, u: s.u, w: s.w, fit: s.fit } }; },
+      guardHeight: () => guardDraw.current.height, guardRuns: () => guards.current.nRuns, guardFlowers: () => guards.current.nFlowers, guardSink: () => Object.fromEntries(guards.current.sink),
+      skip: () => { guards.current.skip(performance.now()); kick(); }
     };
     return () => { delete g.__m3; };
   });
@@ -1150,7 +1295,8 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
       return;
     }
     g.moved = Math.max(g.moved, Math.hypot(x - g.x, y - g.y));
-    if (g.moved < 4) return;
+    /* 2026-12-24 (MAP-USE-ORDER §4) — the same limit starts the drag and ends the tap (a finger shakes more than a mouse). */
+    if (g.moved < tapSlop(e.pointerType)) return;
     if (g.kind === 'orbit') setCam(mouseOrbit(g.cam, g.pivot ?? [g.cam.x, g.cam.y, aimOf(g.cam)], x - g.x, y - g.y));
     else setCam(panCam(g.cam, v, m.span, g.x, g.y, x, y, g.pivot?.[2] ?? aimOf(g.cam)));
   };
@@ -1168,7 +1314,8 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
     gesture.current = null;
     levelCheck();
     if (g === null || g.kind === 'two') return;
-    const tap = g.moved < 6 && performance.now() - g.t0 < 600 && e.button !== 2;
+    /* A slow tap is a tap (no time limit); after a drag or a pinch nothing is chosen. */
+    const tap = g.moved < tapSlop(e.pointerType) && e.button !== 2;
     if (!tap) { kick(); return; }
     const h = pickAt(x, y, e.pointerType !== 'mouse');
     /* The reveal of a region chosen by this tap starts where the tap touched the ground. */
@@ -1195,7 +1342,7 @@ export const Map3D = forwardRef<Map3DStoryHandle, Map3DProps>(function Map3D(pro
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={onPointerLeave}
         onContextMenu={(e) => e.preventDefault()}
       />
-      <button ref={compassBtn} type="button" className="m3-compass" hidden={following} onClick={() => { const c = cam.current; if (c !== null) flyToCam(compassOf(c)); }}
+      <button ref={compassBtn} type="button" className="m3-compass" hidden onClick={() => { const c = cam.current; if (c !== null) flyToCam(compassOf(c)); }}
         aria-label={t('cogitaMap3d.compass')} title={t('cogitaMap3d.compass')} data-m3-compass="">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path className="m3-needle-n" d="M12 3l3.2 9h-6.4z" /><path className="m3-needle-s" d="M12 21l-3.2-9h6.4z" /></svg>
       </button>

@@ -11,7 +11,7 @@
     "draw": "Mapa 3D zawiodła podczas rysowania: teraz grafika uproszczona.",
     "blank": "Mapa 3D pozostała pusta: teraz grafika uproszczona.",
     "load": "Nie udało się wczytać mapy 3D: teraz grafika uproszczona.",
-    "detached": "Mapa 3D straciła swoje miejsce na stronie: teraz grafika uproszczona.",
+    "detached": "Mapy 3D nie ma już na stronie: teraz grafika uproszczona.",
     "slow": "Mapa poruszała się wolno: grafika uproszczona do następnego uruchomienia (albo wybierz w menu)."
   },
   "debug": {

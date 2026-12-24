@@ -243,6 +243,13 @@ export interface Episode {
   readonly needs?: readonly string[];
   /** 2026-12-20 — Türme, deren Wissen diese Geschichte erklärt oder einführt (nur ein Verweis; erobert wird im Turm). Fehlt: nicht angegeben. */
   readonly introduces?: readonly string[];
+  /**
+   * 2026-12-24 (guardians order §7) — WAS DIE PERSON DER GESCHICHTE SELBST SAGT, ein oder zwei Sätze: `before` mit dem Schloss (bevor man
+   * mit ihr reden kann: „Zeig mir, was du schon weißt."), `welcome` danach (statt des Schlosses eine Sprechblase). Fehlt: ein allgemeiner
+   * Satz der App. `needs` kann dafür auch einzelne Fragen nennen: genau diese fragt sie.
+   */
+  readonly before?: string;
+  readonly welcome?: string;
   /** Eine lange Datei mit Marken (sonst Medien je Segment). */
   readonly media?: string;
   readonly segments: readonly Segment[];
@@ -289,6 +296,7 @@ export function readEpisode(id: string, data: unknown): Episode {
   return {
     id, ...refOf(d), name: text(d.name) || id, kind, description: text(d.description), towers: strings(d.towers),
     ...(Array.isArray(d.needs) ? { needs: strings(d.needs) } : {}), ...(Array.isArray(d.introduces) ? { introduces: strings(d.introduces) } : {}),
+    ...(text(d.before) === '' ? {} : { before: text(d.before) }), ...(text(d.welcome) === '' ? {} : { welcome: text(d.welcome) }),
     ...(opt(d.media) === undefined ? {} : { media: opt(d.media)! }),
     ...(opt(d.flow) === undefined ? {} : { flow: opt(d.flow)! }),
     ...(sync.length === 0 ? {} : { sync }),
@@ -322,6 +330,7 @@ export const episodeTowerRefs = (e: Pick<Episode, 'towers' | 'segments' | 'marke
 export const episodeJson = (e: Episode): Record<string, unknown> => ({
   name: e.name, kind: e.kind, ...(e.description === '' ? {} : { description: e.description }), towers: [...e.towers],
   ...(e.needs === undefined ? {} : { needs: [...e.needs] }), ...(e.introduces === undefined ? {} : { introduces: [...e.introduces] }),
+  ...(e.before === undefined ? {} : { before: e.before }), ...(e.welcome === undefined ? {} : { welcome: e.welcome }),
   ...(e.media === undefined ? {} : { media: e.media }),
   ...(e.flow === undefined ? {} : { flow: e.flow }),
   ...(e.sync === undefined ? {} : { sync: syncJson(e.sync) }),

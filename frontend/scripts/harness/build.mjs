@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FE = join(HERE, '..', '..');
 
-export async function buildOverlay(outDir) {
+/** 2026-12-24 (GUARDIANS-ORDER): `{ guardians: true }` — the page puts guardians and signs on the map (harness/guardians.ts, `?guardians=1`). */
+export async function buildOverlay(outDir, opts = {}) {
   mkdirSync(outDir, { recursive: true });
   const lit = (p) => JSON.stringify(p.replace(/\\/g, '/'));
   let dsrc = '';
@@ -22,7 +23,7 @@ export async function buildOverlay(outDir) {
   }
   dsrc += `(globalThis as any).__recreatioI18n = { app: 'pl', dicts: { ${['pl', 'en', 'de'].map((l) => `${l}: { ${parts[l].join(', ')} }`).join(', ')} }, loading: {}, loader: null, version: 1, listeners: new Set() };\n`;
   writeFileSync(join(outDir, 'dicts.ts'), dsrc);
-  writeFileSync(join(outDir, 'entry.ts'), `import './dicts';\nimport './overlay';\n`);
+  writeFileSync(join(outDir, 'entry.ts'), `import './dicts';\n${opts.guardians ? "import './guardians';\n" : ''}import './overlay';\n`);
   const { build } = createRequire(join(FE, 'package.json'))('esbuild');
   await build({
     entryPoints: { overlay: join(outDir, 'entry.ts') }, bundle: true, format: 'iife', platform: 'browser', outdir: join(outDir, 'out'), logLevel: 'error',
@@ -30,6 +31,15 @@ export async function buildOverlay(outDir) {
     plugins: [{ name: 'stub', setup(b) {
       b.onResolve({ filter: /worksheet\/LayerLinks$/ }, () => ({ path: join(HERE, 'stubLayers.ts') }));
       b.onResolve({ filter: /^\.\/overlay$/ }, () => ({ path: join(HERE, 'overlay.tsx') }));
+      if (opts.guardians) {
+        b.onResolve({ filter: /^\.\/guardians$/ }, () => ({ path: join(HERE, 'guardians.ts') }));
+        /* MapStage's props pass through the harness's guardians (a hook first: `__gKick()` draws a new moment). */
+        b.onLoad({ filter: /[\\/]map3d[\\/]MapStage\.tsx$/ }, (a) => {
+          const src = readFileSync(a.path, 'utf8'), head = 'function MapStage(p, ref) {';
+          if (!src.includes(head)) throw new Error('harness: MapStage no longer starts with ' + head);
+          return { contents: src.replace(head, 'function MapStage(p0, ref) { const [gTick, setGTick] = useState(0); useEffect(() => { (globalThis as any).__gKick = () => setGTick((x: number) => x + 1); }, []); const p = (globalThis as any).__guardWrap(p0, gTick) as typeof p0;'), loader: 'tsx', resolveDir: dirname(a.path) };
+        });
+      }
     } }],
     define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_APP_API: '' }), 'process.env.NODE_ENV': '"production"' }
   });

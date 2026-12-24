@@ -22,12 +22,13 @@ import { PALE_K, PATH_BACK, PATH_ON_TINT, PATH_W, pathLook, REST_C } from './m3O
 import { reliefFromFields, seedOf, TOWER_FLAT, type ReliefFields } from './m3Relief';
 import { LAB } from './m3Model';
 import { walkersOf } from './m3Walkers';
+import { guardiansOf, storyRegion } from './m3Guardians';
 import { HUB_WALL, wallBars, wallOf } from './m3Wall';
-import { SCALE, TOWER_R, type Island } from '../regions/rgIsland';
+import { HUB_SAT, SCALE, TOWER_R, type Island } from '../regions/rgIsland';
 import { CELL } from '../regions/rgBuild';
 import { clampStage } from '../model/labStage';
 import { BEACH } from '../wmIsland';
-import type { Box, M3Building, M3Fields, M3Figure, M3Hub, M3Lab, M3Level, M3Own, M3OwnState, M3PadAt, M3Region, M3Ribbon, M3Roles, M3Shield, M3Tower, M3TowerLight, Map3DInput, Rgb } from './m3Types';
+import type { Box, M3Building, M3Fields, M3Figure, M3Hub, M3Lab, M3Level, M3Own, M3OwnState, M3PadAt, M3Region, M3Ribbon, M3Roles, M3Tower, M3TowerLight, Map3DInput, Rgb } from './m3Types';
 
 /** The classic numbers (WorldPillars): one disc's height, at most 40 discs, a flat stub. */
 export const DISC_H = 7;
@@ -143,8 +144,6 @@ export interface FromRegions {
   readonly island: Pick<Island, 'hash' | 'box' | 'home'> & { readonly look?: Island['look']; readonly fields?: M3Fields; readonly shape?: string; readonly scale?: number; readonly hubs?: Island['hubs']; readonly anchors?: Island['anchors'] };
   /** Round 3 part B: the "station" look is dark unless the map's light is chosen light (`MapLight` 'light': the lab mode). */
   readonly stationDark?: boolean;
-  /** Round 3 part B: the shields of the last attack (station and landscape alike). */
-  readonly shields?: readonly M3Shield[];
   readonly layer: RegionLayer;
   readonly scene: Scene;
   readonly palette: MapPalette;
@@ -428,6 +427,9 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   const look = pathLook(pal.dark);
   const calm = chosenSome ? PATH_BACK : 1;
   const chosenPath = layer.chosenPath ?? null;
+  /* 2026-12-24 (§5): a line is a pick target only while it is one of the chosen tower's own paths (`pathPick`); a host without
+     `pathPick` keeps the older rule (`pickRoads`: lines only in a deepest region). */
+  const pickable = (id: string): boolean => (layer.pathPick !== undefined ? layer.pathPick.has(id) : layer.pickRoads === true);
   const ribbons: M3Ribbon[] = [];
   /** One path ribbon of either material (`strong`: on the shown way; `chosen`: its box is open). */
   const path = (key: string, kind: M3Ribbon['kind'], points: readonly number[], paved: boolean, strong: boolean, chosen: boolean, rank: number, target: M3Ribbon['target']): M3Ribbon => {
@@ -448,13 +450,13 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
       if (!strong && !layer.faintLanes) continue;
       if (layer.dimLanes !== null && l.sections.every((s) => layer.dimLanes!.has(s)) && !strong) continue;
       const chosen = chosenPath !== null && (l.section === chosenPath || l.sections.includes(chosenPath));
-      ribbons.push(path(`lane:${l.section}`, 'lane', l.points, l.style === 'walked', strong, chosen, strong ? 5 : 1, layer.pickRoads ? { kind: 'lane', id: l.section } : null));
+      ribbons.push(path(`lane:${l.section}`, 'lane', l.points, l.style === 'walked', strong, chosen, strong ? 5 : 1, pickable(l.section) ? { kind: 'lane', id: l.section } : null));
     }
   }
   for (const rt of layer.routes) {
     if (rt.points.length < 4) continue;
     const chosen = chosenPath !== null && rt.id === chosenPath;
-    const pts = offsetLine(rt.points, rt.offsets, rt.strong ? 7 : 4.5), target = layer.pickRoads ? { kind: 'route' as const, id: rt.id } : null;
+    const pts = offsetLine(rt.points, rt.offsets, rt.strong ? 7 : 4.5), target = pickable(rt.id) ? { kind: 'route' as const, id: rt.id } : null;
     /* A route not chosen is a path like every other (trodden: a story's way says nothing of what was walked); a strong one shows its own colour. */
     if (!rt.strong) { ribbons.push(path(`route:${rt.id}`, 'route', pts, false, false, chosen, 2, target)); continue; }
     ribbons.push({ key: `route:${rt.id}`, kind: 'route', points: pts, colour: onLight(rt.colour, rt.role), width: chosen ? 6.5 * PATH_W.chosenK : 6.5, style: 'solid', strength: 1, casing: true, ...(chosen ? { edge: look.chosenEdge } : {}), rank: 6, target });
@@ -515,7 +517,10 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
      shows (at most the desktop's number; the phone draws fewer). */
   const seen: Box | null = focusBox === null ? null : (() => { const e = 0.5 * Math.max(focusBox[2] - focusBox[0], focusBox[3] - focusBox[1]); return [focusBox[0] - e, focusBox[1] - e, focusBox[2] + e, focusBox[3] + e]; })();
   const towerAt = new Set(scene.places.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`));
-  const walkers = station ? [] : walkersOf(layer.wanderers ?? layer.routes, (x, y) => towerAt.has(`${Math.round(x)},${Math.round(y)}`), seen, 'desktop');
+  /* 2026-12-24 (GUARDIANS-ORDER §7): a person's lock shows at any distance while the focus lies inside her story's region (`storyHere`). */
+  const walkers = station ? [] : walkersOf(layer.wanderers ?? layer.routes, (x, y) => towerAt.has(`${Math.round(x)},${Math.round(y)}`), seen, 'desktop', storyHere(layer, scene, F, o.focus));
+  /* 2026-12-24 (GUARDIANS-ORDER §3–§6): the guardians on the towers here, their gathering, the light along the paths, who gave way. */
+  const guardians = station ? undefined : guardiansFor(layer, scene, towers, F);
   return {
     hash: o.island.hash, ...(o.island.shape === undefined ? {} : { shape: o.island.shape }), box, level, focus: o.focus, focusBox, palette: pal,
     land: g.land, ...(g.territory.length === 0 ? {} : { territory: g.territory }), beach: BEACH, relief, reliefAmp: relief === null ? 0 : relief.ampRef,
@@ -524,7 +529,6 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     figures, ...(walkers.length === 0 ? {} : { walkers }), gather, stops: layer.stops, trees: station ? [] : g.trees, start: layer.start, nameBudget: layer.nameBudget,
     chosen: o.chosen, goal: o.goal,
     ...(o.island.look === undefined ? {} : { look: o.island.look }), ...(station ? { lattice: (o.island.scale ?? SCALE) * CELL } : {}), hubs, roles,
-    ...(o.shields === undefined || o.shields.length === 0 ? {} : { shields: o.shields }),
     /* Owner 2026-12-19: the ground is flat under every hub and thing of the island at every focus (one ground for every level). */
     ...(o.island.hubs === undefined || o.island.anchors === undefined ? {} : { padsAt: [
       ...[...o.island.hubs.values()].map((h): M3PadAt => ({ x: h.x, y: h.y, kind: 'hub', r: h.ring })),
@@ -532,8 +536,58 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
     ] }),
     ...(F === undefined ? {} : { fields: F }), ...(ownership === undefined ? {} : { own: ownership }),
     /* 2026-12-24 (order §3, §7): the ring round the thing whose box is open, the glow at the thing of the next step (both on the ground). */
-    ...(layer.mark == null ? {} : { mark: { x: layer.mark.x, y: layer.mark.y, r: layer.mark.r } }), ...(layer.next == null ? {} : { next: { x: layer.next.x, y: layer.next.y } })
+    ...(layer.mark == null ? {} : { mark: { x: layer.mark.x, y: layer.mark.y, r: layer.mark.r } }), ...(layer.next == null ? {} : { next: { x: layer.next.x, y: layer.next.y } }),
+    ...(guardians === undefined ? {} : { guardians })
   };
+}
+
+/* -- 2026-12-24 (GUARDIANS-ORDER) — the guardians and the people's locks ------------------------------------------------------------ */
+
+/** Field index per tower (one map per fields object). */
+const FIELD_OF = new WeakMap<object, Map<string, number>>();
+const fieldIndex = (F: M3Fields): Map<string, number> => { let m = FIELD_OF.get(F); if (m === undefined) { m = new Map(F.towers.map((id, i) => [id, i] as const)); FIELD_OF.set(F, m); } return m; };
+
+/**
+ * Whether the focus lies inside a story's region (her lock shows at any distance there): the host's `RouteMark.region`, else the
+ * smallest region holding all the towers on her way (`m3Guardians.storyRegion`, the towers' deepest regions from the fields).
+ */
+export function storyHere(layer: RegionLayer, scene: Scene, F: M3Fields | undefined, focus: string | null): (id: string) => boolean {
+  if (focus === null) return () => false;
+  const parent = new Map(layer.areas.map((a) => [a.key, a.parent] as const));
+  const under = (key: string, top: string): boolean => { for (let k: string | null | undefined = key, g = 0; k != null && g < 16; k = parent.get(k), g += 1) if (k === top) return true; return false; };
+  const idAt = new Map(scene.places.map((p) => [`${Math.round(p.x)},${Math.round(p.y)}`, p.id] as const));
+  const fi = F === undefined ? null : fieldIndex(F);
+  const routes = layer.wanderers ?? layer.routes;
+  return (id) => {
+    const rt = routes.find((r) => r.id === id);
+    if (rt === undefined) return false;
+    let reg = rt.region;
+    if (reg === undefined) {
+      if (F === undefined || fi === null) return false;
+      const ids: string[] = [];
+      for (let i = 0; i + 1 < rt.points.length; i += 2) { const t = idAt.get(`${Math.round(rt.points[i]!)},${Math.round(rt.points[i + 1]!)}`); if (t !== undefined) ids.push(t); }
+      reg = storyRegion(ids, (t) => { const k = fi.get(t); return k === undefined ? null : F.leaf[k]; }, (k) => parent.get(k));
+    }
+    return reg != null && under(focus, reg);
+  };
+}
+
+/**
+ * The guardians of the 3D input (`m3Guardians.guardiansOf`): the towers here, a gathering's centre kept clear (a tower, a hub's ring).
+ * The simple map builds its own with the same call (its towers: radius and height in the same units, no fields).
+ */
+export function guardiansFor(layer: RegionLayer, scene: Scene, towers: readonly Pick<M3Tower, 'id' | 'x' | 'y' | 'r' | 'height'>[], F: M3Fields | undefined): Map3DInput['guardians'] {
+  if (layer.guardians === undefined && layer.gaveWay === undefined && layer.lightRun == null) return undefined;
+  const byId = new Map(towers.map((t) => [t.id, t] as const));
+  const fi = F === undefined ? null : fieldIndex(F);
+  return guardiansOf(layer, (id) => { const t = byId.get(id); return t === undefined ? null : { x: t.x, y: t.y, r: t.r, h: t.height }; }, scene.lanes,
+    (x, y) => {
+      const t = towers.find((q) => Math.hypot(q.x - x, q.y - y) < 4);
+      if (t !== undefined) return t.r * 1.5 + 4;
+      const h = (layer.hubs ?? []).find((q) => Math.hypot(q.x - x, q.y - y) < 4);
+      return h !== undefined ? h.ring + HUB_SAT + 6 : 34;
+    },
+    F === undefined || fi === null ? undefined : (id) => { const k = fi.get(id); return k === undefined ? null : F.rings[k] ?? null; });
 }
 
 /** Round 3 part B: a station tower's light — conquered (fading while it needs revision), else outline only until it was ever seen. */

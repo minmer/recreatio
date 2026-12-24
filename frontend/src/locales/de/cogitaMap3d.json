@@ -11,7 +11,7 @@
     "draw": "Die 3D-Karte ist beim Zeichnen ausgefallen: jetzt einfache Grafik.",
     "blank": "Die 3D-Karte blieb leer: jetzt einfache Grafik.",
     "load": "Die 3D-Karte konnte nicht geladen werden: jetzt einfache Grafik.",
-    "detached": "Die 3D-Karte hat ihren Platz auf der Seite verloren: jetzt einfache Grafik.",
+    "detached": "Die 3D-Karte ist nicht mehr in der Seite: jetzt einfache Grafik.",
     "slow": "Die Karte bewegte sich langsam: einfache Grafik bis zum nächsten Start (oder im Menü wählen)."
   },
   "debug": {

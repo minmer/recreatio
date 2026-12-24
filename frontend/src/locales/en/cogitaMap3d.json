@@ -11,7 +11,7 @@
     "draw": "The 3D map failed while drawing: simple graphics now.",
     "blank": "The 3D map stayed empty: simple graphics now.",
     "load": "The 3D map could not be loaded: simple graphics now.",
-    "detached": "The 3D map lost its place on the page: simple graphics now.",
+    "detached": "The 3D map left its place on the page: simple graphics now.",
     "slow": "The map was moving slowly: simple graphics until the next start (or choose in the menu)."
   },
   "debug": {

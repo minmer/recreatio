@@ -8,6 +8,8 @@
  * A paved path counts its kerb (its darker edges): on very light 2D land the light stone shows by its kerb.
  * Also: the border is never brown, stone-coloured or orange (its hue is cool, far from the frontier's orange); the 3D input carries
  * the two materials and no orange lean; the 2D lane colour of a walked lane is the paved stone.
+ * 2026-12-24 (guardians order §6, the mood): the FRONTIER of one's own land is a soft, warm orange and a thin line — told apart from
+ * the paths too (normal and colour blind), its hue warm orange, its chroma held back (not loud), its line and glow narrow.
  *
  *   node scripts/app-wm-paths-look-check.mjs
  */
@@ -114,6 +116,19 @@ for (const dark of [false, true]) {
   check(`${tag}: trodden is brown (hue 40–80°, chroma ≥ 0.05), paved is light stone (L ≥ 0.8, chroma ≤ 0.03)`, ht >= 40 && ht <= 80 && Ct >= 0.05 && Lp >= 0.8 && Cp <= 0.03, `trodden ${ht.toFixed(0)}° C ${Ct.toFixed(3)}, paved L ${Lp.toFixed(2)} C ${Cp.toFixed(3)}`);
   check(`${tag}: far away (plain stone, no kerb) brown and stone still apart (ΔE×100 ≥ 20, also protan/deutan)`, Object.values(CVD).every((m) => dE(L.trodden, L.paved, m) >= 20), Object.values(CVD).map((m) => dE(L.trodden, L.paved, m).toFixed(0)).join('/'));
   check(`${tag}: the ring of the open box and its casing stand apart (ΔE×100 ≥ 50)`, dE(L.ring, L.ringCasing, null) >= 50);
+}
+/* -- The frontier (2026-12-24, the mood): a soft, warm orange, not a thick band — and never mistaken for a path ------------------- */
+{
+  const P = Own.PLAYER, [, Cf, hf] = lch(P), F = Own.OWN_CHOSEN;
+  for (const dark of [false, true]) {
+    const L = Own.pathLook(dark), tag = dark ? 'dark' : 'light';
+    const pairs = [['trodden', L.trodden], ['paved', L.paved], ['kerb', L.kerb]];
+    const low = Object.entries(CVD).map(([v, m]) => [v, Math.min(...pairs.map(([, c]) => dE(P, c, m)))]);
+    check(`${tag}: the frontier stands apart from the paths (trodden, paved, kerb: ΔE×100 ≥ ${MIN.pair}, protan/deutan ≥ ${MIN_CVD.pair})`,
+      low.every(([v, d]) => d >= (v === 'normal' ? MIN.pair : MIN_CVD.pair)), low.map(([v, d]) => `${v} ${d.toFixed(1)}`).join(', '));
+  }
+  check('the frontier is a soft, warm orange (hue 35–55°, chroma 0.11–0.17: not the loud 0.2 of before)', hf >= 35 && hf <= 55 && Cf >= 0.11 && Cf <= 0.17, `${hf.toFixed(0)}° C ${Cf.toFixed(3)}`);
+  check('the frontier is a thin line, not a thick band (line ≤ the focused border, glow ≤ 10 px at ≤ 0.6)', Own.FRONTIER_PX <= Own.BORDER_PX.focus && F.glowPx <= 10 && F.glow <= 0.6, `line ${Own.FRONTIER_PX} px, glow ${F.glowPx} px × ${F.glow}`);
 }
 check('the orange lean of the paths is gone (no PATH_ORANGE in the 3D input builder)', !/PATH_ORANGE/.test(readFileSync(join(WM, 'map3d/m3FromRegions.ts'), 'utf8')));
 check('weights: paths on group colours step back but stay visible (0.5 … 0.9), the rest steps back further once something is chosen', Own.PATH_ON_TINT >= 0.5 && Own.PATH_ON_TINT <= 0.9 && Own.PATH_BACK < Own.PATH_ON_TINT && Own.PATH_BACK > 0);

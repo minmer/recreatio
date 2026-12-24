@@ -2,12 +2,15 @@
  * 2026-12-18 — A TOWER FROM FRESH EVIDENCE (world model, spec Part B3). Pure.
  * <code>
  *   per group   e = 0 when its latest counting answer is wrong; else the best of
- *                 direct   1 when the group has fresh evidence that meets the level's attempts rule
- *                 sample   the tower's sample: SAMPLE_STEP × groups with a fresh attack / placement answer (at most SAMPLE_CAP) —
- *                          an attack asks one or two questions per tower; two right answers hold it
- *                 derived  DERIVED_WEIGHT × the best own share (direct + sample, never derived) of a tower that DIRECTLY builds on
- *                          this one: a correct hard answer is evidence for its prerequisites, with a lower weight (one level only,
- *                          so an answer recomputes its tower and its direct prerequisites, never a chain)
+ *                 direct   1 when the group has fresh evidence that meets the level's attempts rule (a covered record included:
+ *                          `evidence.ts` — it is fresh for a shorter time)
+ *                 sample   LEGACY: the tower's sample: SAMPLE_STEP × groups with a fresh attack / placement answer given before the
+ *                          cut-over (`legacyUntil`, at most SAMPLE_CAP) — the old attack asked one or two questions per tower and
+ *                          two right answers held it. 2026-12-24 (guardians order §5): new answers never sample
+ *                 derived  LEGACY: DERIVED_WEIGHT × the best legacy share (pieces given before the cut-over, never derived) of a
+ *                          tower that DIRECTLY builds on this one (one level only). 2026-12-24: new answers never derive — towers
+ *                          won by derivation before keep it while those pieces stay fresh (a review refreshes them, a wrong answer
+ *                          ends them); no new tower is won by derivation
  *                 credit   a level reached before the model (placement credit, stored runs — `Credit`): per group the share of
  *                          that level while fresh; it counts even for a group whose wrong answer came BEFORE the credit
  *   share      the mean of e over the tower's groups
@@ -16,8 +19,8 @@
  *   validUntil  the first moment a piece of evidence expires and the level drops (levels only fall with time: binary search)
  *   peak        the level with every unvoided piece of evidence counted as fresh — faded = peak > level
  * </code>
- * With the defaults derived evidence reaches 90 % only when a dependant is fully known (a won battle conquers the towers directly
- * below); after a held attack (share 0,9) the towers below reach level 1 (0,81).
+ * Under the old rules derived evidence reached 90 % only when a dependant was fully known (a won battle conquered the towers directly
+ * below); after a held attack (share 0,9) the towers below reached level 1 (0,81). That still holds for answers before the cut-over.
  */
 
 import { freshAt, type GroupState } from './evidence';
@@ -108,10 +111,23 @@ export function ownShareAt(groups: readonly GroupState[], t: number, a: Attempts
   return sum / groups.length;
 }
 
-/** The derived floor from the direct dependants. */
+/** 2026-12-24 — the legacy share of a tower (what derived evidence reads): pieces given before the cut-over only. Empty: 0. */
+export function legacyShareAt(groups: readonly GroupState[], t: number, a: Attempts, always = false): number {
+  if (groups.length === 0) return 0;
+  const s = sampleAt(groups, t, a, always);
+  let sum = 0;
+  for (const g of groups) {
+    if (g.wrongNow) continue;
+    const l = g.legacy;
+    sum += Math.max(l !== null && (always || l.freshUntil > t) && fitsAttempts(l.tries, a) ? 1 : 0, s);
+  }
+  return sum / groups.length;
+}
+
+/** The derived floor from the direct dependants — legacy pieces only (new answers never derive). */
 export function derivedAt(input: TowerInput, t: number, a: Attempts, always = false): number {
   let best = 0;
-  for (const d of input.dependants) if (d.length > 0) best = Math.max(best, ownShareAt(d, t, a, always));
+  for (const d of input.dependants) if (d.length > 0) best = Math.max(best, legacyShareAt(d, t, a, always));
   return DERIVED_WEIGHT * best;
 }
 
@@ -164,14 +180,15 @@ export interface TowerState {
 /** Every piece of evidence read by this tower that expires after `now`: [until, given at]. */
 function piecesAfter(input: TowerInput, now: number): [number, number][] {
   const out: [number, number][] = [];
-  const add = (gs: readonly GroupState[]) => {
+  const add = (gs: readonly GroupState[], own: boolean) => {
     for (const g of gs) {
-      if (g.evidence !== null && g.freshUntil > now) out.push([g.freshUntil, g.evidence.at]);
+      if (own && g.evidence !== null && g.freshUntil > now) out.push([g.freshUntil, g.evidence.at]);
+      if (!own && g.legacy !== null && g.legacy.freshUntil > now) out.push([g.legacy.freshUntil, g.legacy.at]);
       if (g.sample !== null && g.sample.freshUntil > now) out.push([g.sample.freshUntil, g.sample.at]);
     }
   };
-  add(input.groups);
-  for (const d of input.dependants) add(d);
+  add(input.groups, true);
+  for (const d of input.dependants) add(d, false);
   for (const c of input.credits ?? []) for (const u of c.until) if (u > now) out.push([u, c.at]);
   return out;
 }
@@ -223,9 +240,12 @@ export const fadingCount = (towers: Iterable<TowerState | undefined>, now: numbe
   return n;
 };
 
-/** A short signature of what a tower gives its prerequisites (derived): when it is unchanged, they need no recompute. */
+/**
+ * A short signature of what a tower gives its prerequisites (derived — legacy pieces only): when it is unchanged, they need no
+ * recompute. New answers change it only when they void a legacy piece or move its freshness (a review of an old answer).
+ */
 export function ownSignature(groups: readonly GroupState[]): string {
   /* A wrong group without evidence only matters while the tower has a sample (which would otherwise count for it). */
   const sampled = groups.some((g) => g.sample !== null);
-  return groups.map((g) => `${sampled && g.wrongNow ? 'w' : ''}${g.evidence === null ? '' : `${g.evidence.tries}@${g.freshUntil}`}${g.sample === null ? '' : `s${g.sample.tries}@${g.sample.freshUntil}`}`).join('|');
+  return groups.map((g) => `${sampled && g.wrongNow ? 'w' : ''}${g.legacy === null ? '' : `${g.legacy.tries}@${g.legacy.freshUntil}`}${g.sample === null ? '' : `s${g.sample.tries}@${g.sample.freshUntil}`}`).join('|');
 }

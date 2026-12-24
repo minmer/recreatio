@@ -9,14 +9,20 @@
  *              forward in turn while walking), a body, a head — in the state's shade (helpers), the warning colour (defenders) or
  *              the story's colour with a light head (story walkers). Replaces the cone-and-hood helper and the knight.
  *              No lantern (owner 2026-12-19: its glow stood as a pale halo in front of every walker).
+ *   createGuardians(parent, U, tier)   2026-12-24 (GUARDIANS-ORDER §3) — THE GUARDIANS OF KNOWLEDGE: the same four round forms, empty
+ *              hands, quiet blue … violet per tower (`m3Guardians.guardianColour`), their own opacity (a faded tower's guardian, one
+ *              who goes), a bow leaning body and head; poses from `m3GuardianFrame` (their lights are the overlay's, fixed px)
+ *   createFlowers(parent, U)   small flattened flowers coming up on the land of a guardian who gave way
  * </code>
- * Triangles: 4 × 320 per figure (one instanced sphere). Draw calls: 1.
+ * Triangles: 4 × 320 per figure (one instanced sphere). Draw calls: 1 (+1 guardians, +1 flowers).
  */
 
-import { Group, IcosahedronGeometry, Matrix4, type Object3D } from 'three';
+import { FrontSide, Group, IcosahedronGeometry, Matrix4, ShaderMaterial, type Object3D } from 'three';
 import type { HelperState, M3Palette, Rgb } from '../../m3Types';
 import { figureShade } from '../../m3Anim';
 import { SITS } from '../../m3Walkers';
+import type { GuardianFrame } from '../../m3GuardianFrame';
+import { LIGHT } from '../m3Shaders';
 import { Inst, kitMaterial, merged, mixRgb, place, recolour, rgb01, rolesOf, type LightUniforms } from '../m3Kit';
 
 export interface FigureDraw {
@@ -87,3 +93,132 @@ export function createFigures(parent: Object3D, U: LightUniforms) {
 }
 
 export type FigureKit = ReturnType<typeof createFigures>;
+
+/* -- 2026-12-24 (GUARDIANS-ORDER §3) — the guardians of knowledge ------------------------------------------------------------------- */
+
+/** The four spheres of a standing or walking person, written into `out` (24 numbers; no allocation per frame). */
+export function personSpheresInto(step: number, out: number[]): number[] {
+  const walking = step >= 0;
+  const a = walking ? Math.sin(step * 2 * Math.PI) : 0;
+  const footR = 0.1, swing = 0.13, lift = 0.06;
+  const bob = walking ? Math.abs(Math.cos(step * 2 * Math.PI)) * 0.02 : 0;
+  putSphere(out, 0, footR + (walking ? Math.max(0, a) * lift : 0), footR * 1.1, footR * 0.8, footR * 1.3, -0.11, a * swing);
+  putSphere(out, 6, footR + (walking ? Math.max(0, -a) * lift : 0), footR * 1.1, footR * 0.8, footR * 1.3, 0.11, -a * swing);
+  putSphere(out, 12, 0.45 + bob, 0.22, 0.27, 0.2, 0, 0);
+  putSphere(out, 18, 0.84 + bob, 0.15, 0.15, 0.15, 0, 0.01);
+  return out;
+}
+function putSphere(out: number[], k: number, h: number, ra: number, rb: number, rc: number, side: number, fwd: number): void {
+  out[k] = h; out[k + 1] = ra; out[k + 2] = rb; out[k + 3] = rc; out[k + 4] = side; out[k + 5] = fwd;
+}
+
+/** A guardian's figure with its own opacity (a faded tower's guardian, one who goes) — the kit's light, alpha per instance. */
+const GUARD_VS = /* glsl */ `
+attribute vec4 aCol;
+attribute float aFade;
+varying vec3 vN;
+varying vec3 vW;
+varying vec3 vC;
+varying float vGlow;
+varying float vA;
+void main() {
+  vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
+  vW = w.xyz;
+  vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+  vC = aCol.rgb;
+  vGlow = aCol.a;
+  vA = aFade;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+const GUARD_FS = /* glsl */ `
+${LIGHT}
+varying vec3 vN;
+varying vec3 vW;
+varying vec3 vC;
+varying float vGlow;
+varying float vA;
+void main() {
+  vec3 n = normalize(vN);
+  if (!gl_FrontFacing) n = -n;
+  vec3 c = rimmed(shade(vC, n, 1.0), n, vW);
+  c = mix(c, vC * 1.15 + 0.08, clamp(vGlow, 0.0, 1.0));
+  gl_FragColor = vec4(fogged(c, vW), vA);
+}
+`;
+
+export interface GuardColours { readonly body: Rgb; readonly head: Rgb; readonly feet: Rgb }
+
+/**
+ * The guardians (one instanced sphere, four per person, one draw call): `frame` holds their poses now, `height` one person's height
+ * (world units, before growth), `colours(i)` the i-th's colours. A bow leans the body and the head forward and down a little.
+ * Triangles: 4 × 320 per guardian (phone: 4 × 80).
+ */
+export function createGuardians(parent: Object3D, U: LightUniforms, tier: 'phone' | 'desktop') {
+  const group = new Group();
+  group.name = 'guardians';
+  group.matrixAutoUpdate = false;
+  parent.add(group);
+  const sphereGeo = merged([{ geo: new IcosahedronGeometry(1, tier === 'phone' ? 1 : 2), part: 0 }]);
+  const mat = new ShaderMaterial({ vertexShader: GUARD_VS, fragmentShader: GUARD_FS, uniforms: { ...U }, transparent: true, depthWrite: true, side: FrontSide });
+  const spheres = new Inst(group, sphereGeo, mat, { aCol: 4, aFade: 1 }, 64);
+  spheres.mesh.renderOrder = 6;
+  const m = new Matrix4();
+  const sp: number[] = new Array(24).fill(0);
+  return {
+    group,
+    update(frame: GuardianFrame, height: number, colours: (i: number) => GuardColours): void {
+      spheres.ensure(frame.n * 4);
+      if (spheres.mesh.renderOrder !== 6) spheres.mesh.renderOrder = 6;
+      let ns = 0;
+      for (let i = 0; i < frame.n; i += 1) {
+        const f = frame.poses[i]!;
+        if (f.here <= 0.01 || f.alpha <= 0.01) continue;
+        const s = height * f.scale * (0.55 + 0.45 * f.here);
+        const c = colours(i);
+        const fx = Math.sin(f.yaw), fy = Math.cos(f.yaw), rx = Math.cos(f.yaw), ry = -Math.sin(f.yaw);
+        personSpheresInto(f.step, sp);
+        for (let k = 0; k < 4; k += 1) {
+          let h = sp[k * 6]!, fwd = sp[k * 6 + 5]!;
+          if (k === 2) { h -= 0.03 * f.bow; fwd += 0.06 * f.bow; }
+          if (k === 3) { h -= 0.1 * f.bow; fwd += 0.17 * f.bow; }
+          const side = sp[k * 6 + 4]!;
+          const x = f.x + (rx * side + fx * fwd) * s, y = f.y + (ry * side + fy * fwd) * s;
+          spheres.setMatrix(ns, place(m, x, y, f.foot + h * s, sp[k * 6 + 1]! * s, sp[k * 6 + 2]! * s, sp[k * 6 + 3]! * s, f.yaw));
+          const col = k < 2 ? c.feet : k === 2 ? c.body : c.head;
+          spheres.set('aCol', ns, col[0] / 255, col[1] / 255, col[2] / 255, k === 3 ? 0.12 : 0.04);
+          spheres.set('aFade', ns, f.alpha);
+          ns += 1;
+        }
+      }
+      spheres.commit(ns);
+    },
+    clear(): void { spheres.commit(0); },
+    dispose(): void { spheres.dispose(); parent.remove(group); }
+  };
+}
+
+/** The small flowers on the land of a guardian who gave way (one flattened sphere each, one draw call). */
+export function createFlowers(parent: Object3D, U: LightUniforms) {
+  const group = new Group();
+  group.name = 'flowers';
+  group.matrixAutoUpdate = false;
+  parent.add(group);
+  const geo = merged([{ geo: new IcosahedronGeometry(1, 0), part: 0 }]);
+  const blobs = new Inst(group, geo, kitMaterial(U), { aCol: 4 }, 32);
+  const m = new Matrix4();
+  return {
+    group,
+    update(frame: GuardianFrame, ground: (x: number, y: number) => number): void {
+      blobs.ensure(frame.nFlowers);
+      for (let i = 0; i < frame.nFlowers; i += 1) {
+        const f = frame.flowers[i]!, r = 1.9 * f.size * f.k;
+        blobs.setMatrix(i, place(m, f.x, f.y, ground(f.x, f.y) + 0.6 * f.k, r, r * 0.42, r, i * 0.7));
+        blobs.set('aCol', i, f.tone[0] / 255, f.tone[1] / 255, f.tone[2] / 255, 0.18);
+      }
+      blobs.commit(frame.nFlowers);
+    },
+    clear(): void { blobs.commit(0); },
+    dispose(): void { blobs.dispose(); parent.remove(group); }
+  };
+}

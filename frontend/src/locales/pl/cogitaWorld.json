@@ -417,7 +417,7 @@
     "goal": "Ustaw jako cel",
     "recommended": "Zalecane: najpierw sprawdź, ile już umiesz",
     "placed": "zaliczona sprawdzeniem — karty jeszcze do potwierdzenia",
-    "why": "Po co sprawdzać? Tego, co już umiesz, nie trzeba przechodzić całą drogą. Każda wieża zaliczona tutaj liczy się od razu i otwiera drogi, które na niej budują — dzięki temu dużo szybciej dochodzi się do tego, co dla ciebie nowe. Jeśli czegoś nie wiesz, nic nie tracisz: nauczysz się tego później, po drodze.",
+    "why": "Po co sprawdzać? Tego, co już umiesz, nie trzeba przechodzić całą drogą. Każda wieża zaliczona tutaj liczy się od razu i otwiera drogi, które na niej budują — dzięki temu dużo szybciej dochodzi się do tego, co dla ciebie nowe. Jeśli czegoś nie wiesz, nic się nie dzieje: nauczysz się tego później, po drodze.",
     "adaptivePros": "szybko — kilka pytań na wieżę, wiele wież w krótkim czasie; od razu dalej, do tego, co buduje na tym, co umiesz.",
     "adaptiveCons": "zaliczona wieża (◇) to oszacowanie, a nie zdobycie poziomu; karty, o które nie zapytano, przyjdą później w powtórkach.",
     "targetPros": "wieża zaliczona tutaj jest naprawdę zdobyta na tym poziomie i liczy się jak każde zdobycie — nie trzeba niczego powtarzać.",
@@ -453,6 +453,18 @@
       "legend": {
         "title": "Objaśnienie znaków",
         "text": "Przycisk ? objaśnia każdy znak na mapie. Otwórz go, gdy nie wiesz, na co patrzysz."
+      },
+      "guardian": {
+        "title": "Strażnik wiedzy",
+        "text": "Na każdej wieży tutaj, która jeszcze nie jest twoja, stoi strażnik wiedzy. Małe światła nad jego głową to pytania, których jeszcze brakuje — po jednym świetle na każde."
+      },
+      "challenge": {
+        "title": "Podejmij wyzwanie",
+        "text": "Już to znasz? Stuknij „Podejmij wyzwanie”: strażnicy się zbierają, a każda dobra odpowiedź gasi jedno światło. Gdy nie ma już świateł, strażnik ustępuje i wieża jest twoja. W każdej chwili możesz się wycofać; to, co twoje, zostaje twoje. Jeszcze nie znasz? „Poznaj”."
+      },
+      "person": {
+        "title": "Ludzie, którzy opowiadają historie",
+        "text": "Dymek nad osobą: możesz teraz z nią porozmawiać. Mała kłódka: najpierw zada kilka pytań o to, czego potrzebuje jej historia."
       }
     },
     "arrow": "Tu jest przewodnik po mapie."

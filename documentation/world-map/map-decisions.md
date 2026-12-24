@@ -278,3 +278,123 @@ data unchanged, no new `mapHints` key. Each decision with the alternative it rep
    regions regardless of order).
 7. **Tour once per world per device:** the mark is kept in memory, localStorage and a cookie (tourSeen.ts); before, a throwing
    localStorage write was swallowed and the tour showed every time.
+
+## Use of the map — information above the thing, clear paths, one next step (2026-12-24)
+
+The owner's order is [MAP-USE-ORDER.md](MAP-USE-ORDER.md); it wins over everything above where they differ.
+
+**Replaced decisions** (the old texts above stay as history):
+
+| Old decision | Now |
+|---|---|
+| Round 8: MapSheet — information comes in a sheet from the side or from the bottom | one **box above the thing** (`ui/above.ts` placeAbove, `regions/boxAnchor.ts`); MapSheet.tsx and SituationsBar.tsx deleted |
+| First tap shows, second tap acts | **one tap**: a tap opens the thing's box, the same tap again closes it; nothing is swallowed |
+| Rounds 3/4: pinch and wheel never change the level | **zoom leads into the levels** — by fill, with hysteresis, only at rest (`regions/mapFeel.ts`) |
+| 2026-12-20: paths lean orange (PATH_ORANGE, QUIET) | paths are **trodden brown** (not walked) or **paved stone** (walked); borders a slate line, never brown/stone/orange |
+| Situations behind a chip | exactly **one next step** (`model/nextStep.ts`), its box opens on arrival |
+| "A story is never locked" | still true, with one exception (§8.1): the **last part of a chapter's story** waits for its towers and laboratory |
+
+**The box** (`MapView.tsx` boxNow → one `.wk-above.rg-box`): placed every frame by the renderer (`MapStage` props `box` / `arrow`,
+`Map3D` placeBox, `WorldPillars`), anchored to the world's Start, a region's hub, a tower's top, a laboratory's roof, a walker's
+head (also while walking) or a path's middle. Not clamped: when the anchor is near the edge the camera glides once (`nearTo`:
+far → fly closer, inside the central 22 % → stay, otherwise slide with the zoom kept) — it never zooms out. Content: a name, at most
+one line, at most three buttons; "More" opens a full page with one way back; an attack takes the whole stage. Only one box; the same
+tap, Escape, back or the sea closes it. A drag that starts on the box moves the world (`dragThrough`). Hover only names.
+For the first 380 ms (BOX_FRESH_MS) a new box takes no presses, so the finger that opened it never presses its button.
+
+**Finger and mouse** (`regions/mapFeel.ts`, the only place for these numbers): slop 10 px touch / 4 px mouse, the same for drag start
+and tap; no time limit on a tap; towers at least 22 px on screen are chosen by one tap at any level; a tap never zooms out;
+`.rg-stage{touch-action:manipulation}` — no double-tap zoom.
+
+**Levels by zoom:** fill = the larger share of the region box on screen (width or height); go in at 60 %, out at 40 %
+(`levelRegion`, top-down, first miss breaks). Checked only when the view is at rest after a drag, pinch or wheel (220 ms); the
+camera never moves for it; panning sideways changes the region. A level change opens no box; a tower box stays while its tower is on
+the chosen path, a region box closes. Taps and flights never trigger it (else a tap's flight would throw the learner out again).
+
+**Paths:** tappable only from a chosen tower and only its own paths (`layer.pathPick`, also through a fork); connectors are never
+targets; a path box never changes the lens.
+
+**A region is a chapter** (`model/chapters.ts`): question → towers (core, else the tops) → laboratory at stage 10 → answer; missing
+steps are left out. Conquest is stored additively (`~chapter.<region>` = first moment) and never taken back; at the moment of conquest
+a box over the region shows once the answer, the workshop and the ways it opened. Regions whose foundations are missing are paler —
+paler never means locked.
+
+**The next step** (`model/nextStep.ts`): teacher (class task towers only — no other assignment data exists) → begun (story, path,
+laboratory 0 < stage < 10) → fading at most once a day per device (localStorage `cg-wm-fading-offer:<scope>`) → the current chapter's
+step → choose 2–3 regions. Its box opens on arrival (not with an address, not while held, only for who can learn), the thing glows on
+the ground and carries an arrow; a new person sees only the house arrow. After an attack the new next step opens.
+
+**One circle, one book:** `rg-top` removed. The ring at the top left shows the current region's steps (done / now / later); a tap
+opens the travel book: next step · this region and its steps · the region tree · won (answers, workshops) · layers, legend, map
+menu (graphics, colours, full screen), guide, leave. Ranks are shown only there.
+
+**Kept on purpose:** `m3Walkers.cardOverWalker` stays as a pure placement function (its check still measures it); the walker card
+itself is gone — a walker opens the person box.
+
+## The Guardians of Knowledge, people who ask first, two buttons (2026-12-24)
+
+*(Owner's order [GUARDIANS-ORDER.md](GUARDIANS-ORDER.md); it continues MAP-USE-ORDER and wins where they differ.)*
+
+**Replaced decisions**
+
+| Older decision | Now |
+|---|---|
+| Atakuj: a sample of 12–20 questions over a region (`attackBudget`), the prediction („Ile wież utrzymasz?"), the self-rating, the page with the size of the battle | A **challenge of the guardians** (`model/challenge.ts`, `play/ChallengeRun.tsx`): one tap starts it; it has no end of its own (all guardians give way, or the learner retreats); every question counts |
+| Two right answers hold a tower (`SAMPLE_STEP`), derived evidence from towers above wins the towers below | Only for answers **before** the cut-over `~rules.since` (old learners keep what they had). New answers win a tower only when nothing is missing; an answer of a challenge counts for a tower only up to the moment its guardian gave way (`~gave.<run>.<tower>`) |
+| A late answer is wrong; the round timer and the speed bonus are shown | No clock in a challenge; a quick answer gives a slightly brighter light; the learner sees his own time at the end |
+| The beginning of every story is open to everybody | A person **asks first** what her story needs and the learner does not know freshly (a lock, `model/person.ts`); nothing missing, or `"needs": []`, or the story already begun: a speech bubble. Only the ending of a chapter's story still waits (MAP-USE §8.1) |
+| The legend opens by itself once (`legendShownOnce`, `'auto'`, `LEGEND_AUTO_MS`) | "?" at the top right is always closed at first; it opens on a tap and closes on a tap elsewhere or Escape |
+| One circle at the top, nothing else (MAP-USE §9) | **Two buttons**: the circle at the top left (the travel book) and "?" at the top right (the tour and the signs); none while a question has the screen |
+| Shields over attacked towers (station look), the letters over the story people | Guardians on the towers with their lights; a speech bubble or a lock over a person |
+| Trenuj / Atakuj | Kennenlernen / Herausfordern (and the peaceful words of the order everywhere on the map) |
+
+**On the map.** Inside a region of towers (level 2) one guardian stands on every tower that is not won (`standingGuardians`): one light
+for each question group still missing (up to seven dots, then a line that shortens); warmer lights were won back by wrong answers; a
+faded tower's guardian is half transparent. Higher levels show none. No guardians for a class picker, while following a teacher or
+during a playback.
+
+**The three challenges** (region · tower · tower with foundation). The region box says honestly how much is still new and always has
+"Kennenlernen" beside "Herausfordern". The tower box says how many questions are missing; with unconquered towers beneath it that a
+challenge "with foundation" would add, that one stands in the box (only him: on the tower's page), else "Herausfordern"; beside it
+"Kennenlernen" (the tower's explanation path). "Zdobądź od razu" is gone where the model is there. "Das kenne ich schon" in the house
+leads to the challenge of the next step's region.
+
+**The moments** (MapView `showMoment`, `mapFeel.ts` MOMENT_MS): the run page stays mounted and is hidden; the map shows the gathering
+(the same start and members for the whole stage; MapView moves to the gathering's region so the towers stand at their height), the
+light along the paths with the lights going out in the same update, his growth, his giving way (he bows; the tower sinks; flowers;
+kept until the run closes). A tap anywhere ends the moment at its end; a tapped guardian asks next. The camera moves only when a tower
+concerned or the gathering is out of the middle or far too small (the gathering stays in the picture while the light runs).
+
+**People.** `episode.needs` may name single questions (`EpisodeIn.needRefs`, resolved in `useMapData`); `before` / `welcome` are what
+she says. Her box: with a lock her sentence, "N Fragen beantworten" (`PersonTalk`) and "Kennenlernen"; with a bubble the story's
+question and "Zuhören". The lock shows inside the story's region (`RouteMark.region` = its chapter home) or when close; the bubble on
+every level. The simple 2D map now draws the story people too (still, with their sign) — before, it drew no figures (B10).
+
+**The tour** has three more steps (the guardian, the challenge, the people) before the signs; its last step opens "?".
+
+**The mood (§6).** A low warm sun (elevation 0.6 rad by day, 0.5 in the dark look, azimuth −135°; `SUN_WARM` / `SKY_COOL`) with long
+soft shadows made of the instanced ground blobs (length height × 0.62 / tan(elevation), capped; no shadow maps, nothing more on the
+weakest tier; off in the station look); in 2D the trees' shadows are long soft ellipses the same way. Region tints at `REST_C` 0.6
+(was 0.68) with the grass showing through, trees less saturated; the grass itself stays (the feedback2 green check holds it). A shallow
+lighter shelf along the coast fading into deep water (3D `SEA_FS` from the shore raster, 2D rings from `coastDiscs`, opaque). Trees in
+small groups of 1–5 with small differences (deterministic from the hash; the tree limit keeps or drops whole groups). Paths with soft
+edges lit with the ground; the frontier of one's own land a soft warm orange `#D26C36`, 2.2 px, glow 9 px × 0.55. Light small and
+warm: contested fields breathe at ~0.3 Hz (three sharp frames a second at rest), the outline 1.4 px × 0.6, the 2D conquest ring opaque
+and smaller, the "+N" stay in place; the story man near the mouse swells once softly into the frontier's orange (was two quick blinks
+in signal orange). The attack's shields, their shards and the white flash on the station's top ring are removed. Frame times on the
+weakest tier: no measurable change (2D faster: the sea is drawn on a quarter-size canvas).
+Replaces 2026-12-19: frontier 3.2 px + 16 px glow `#FF6A2B`, contested fields blinking at ~1 Hz, the sun at 47° / 36°, `REST_C` 0.68,
+the shield segments of an attack (round 3 part B §3), and the walker's two orange blinks (2026-12-20).
+
+**Details found in the browser check.** The honest line before a challenge counts every question of the target (the won towers
+of a region too): "Hier ist noch alles neu" only where nothing at all is known, else "Noch N von M Fragen sind offen". The box and the
+next-step arrow above a tower stand above its guardian's lights (they covered his head). Worlds where no question names `covers` get
+the info `question.noCovers` in the world check (from 12 own questions on), so the owner finds them. While the guardians gather or stand
+gathered, a guardian under the pointer goes before the region name over him (`guardiansFirst`, 2D and 3D; else the name wins as
+before). A finger's tap on the map ends a moment on its lift; the click the browser sends after it is swallowed once (`GHOST_MS`
+450 ms) — it landed on the question that had the screen again and could choose an answer. A story person's box on the simple map
+hangs above her (her sign, else her head) and goes along with her off the picture; opening it, the camera takes in the story's sign
+and the tower she stands beside (`personTower`) — it hung over the sign and hid her, or she stood outside the picture. The 3D map's
+first frame waits for a quiet moment (`FIRST_QUIET_MS` 1 s at most) and the terrain's program is compiled with the others (a hidden
+empty mesh): without parallel shader compiling the first frame waits for every program — seconds on software rendering — and a
+review opened while the map still loads froze until then.

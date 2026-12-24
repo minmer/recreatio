@@ -7,6 +7,7 @@
  *   ?lang=pl|de|en   the language
  *   ?sheet=text|circuit
  *   ?task=<id>       the direct link `arkusze/<id>/zadania/<task>`: the panel opens with that task unfolded
+ *   ?workshop=1      the free workshop of a finished laboratory (MAP-USE-ORDER §8.2): no task judged, nothing recorded
  * `__reopen()` closes the worksheet and opens it again on the same base (the memory base gives new ids on every load, so a reload would
  * be another worksheet): the bench is read back from this device's store as on any later visit.
  * The course comes from the check as `window.__course`; the learner's things stay in this page's localStorage (no account).
@@ -31,6 +32,7 @@ const q = new URLSearchParams(location.search);
 const lang = (q.get('lang') ?? 'pl') as 'pl' | 'en' | 'de';
 const which = q.get('sheet') ?? 'text';
 const asked = q.get('task');
+const workshop = q.get('workshop') === '1';
 setAppLang(lang, false);
 const w = window as unknown as Record<string, unknown>;
 
@@ -48,7 +50,7 @@ function Page({ lib }: { readonly lib: CogitaLibrary }) {
     <InFullFrame.Provider value>
       <CogitaContext.Provider value={ctx as never}>
         <div className="sheet-host" key={gen}>
-          <WorkspaceShell worksheet={sheet} mode="learn" learner={null} at={at as never} onAt={(next) => setAt(next as At)} />
+          <WorkspaceShell worksheet={sheet} mode="learn" learner={null} at={at as never} onAt={(next) => setAt(next as At)} {...(workshop ? { workshop: true } : {})} />
         </div>
         <UiHosts />
       </CogitaContext.Provider>

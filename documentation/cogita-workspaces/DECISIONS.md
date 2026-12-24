@@ -1357,3 +1357,12 @@ Claims are recomputed when the bench's sign changes; each task's judgement is ca
 
 ### WB-SCREEN-12 — check results and lab questions in the line, the question in the panel
 A worksheet's Check speaks one sentence in the message line (the old "said" rise is gone); a lab question alone (`LabQuestionBench`) shows its prompt in the task panel (opened at first when the prompt is long), its calm action is Check, then Next when done.
+
+### WB-ABOVE-1 — Properties above the thing (2026-12-24, MAP-USE-ORDER §3)
+The bench's Properties and group boxes hang above the chosen thing (`bench/ui/aboveBox.ts` `useFollowAbove` on the shared `ui/above.ts` `placeAbove`), follow it while scrolling and zooming, are not clamped up or down (they leave the view with their thing) and shift sideways only inside a text; opening glides the view once. A drag on the box moves the picture. Tools, shelf, measure and ask stay at the bottom.
+
+### WB-ABOVE-2 — finger and mouse
+Tap slop 10 px touch / 4 px mouse and pen, the same limit for drag start and tap, no time limit (a slow tap is a tap; no long-press range). A finger scrolling a text never chooses a word. The opening press never presses a button of the new box. Buttons ≥ 44 px with 8 px gaps. After a touch, imitated mouse events cause no hover (`data-bn-touch`).
+
+### WB-ABOVE-3 — a finished laboratory is a free workshop
+At stage 10 (`model/labStage.ts` `isWorkshop`) the laboratory opens as a workshop: nothing is judged or recorded, the task panel lists only the done tasks, Leave changes no stage. What the learner builds there is kept apart (`~bench|workshop`), never touching the worksheet's own bench.

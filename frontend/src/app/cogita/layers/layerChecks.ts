@@ -761,7 +761,9 @@ function check(state: State, media: LayerMedia | undefined): LayerIssue[] {
     docRef: (kind, id) => state.docRef(kind, id),
     label: (id) => state.ref(id).label,
     mediaState,
-    needs: (id) => state.teach().needs(id)
+    needs: (id) => state.teach().needs(id),
+    /* 2026-12-24 (guardians order §7) — a tower: no question, and a base question is about it (`teach.ts` isTower). */
+    isTower: (id) => state.teach().isTower(id)
   }, (code, weight, message, ids, entity, fixParams) => add(code, weight, message, ids, entity, fixParams), bindings);
   return out;
 }

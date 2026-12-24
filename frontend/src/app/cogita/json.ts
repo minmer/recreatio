@@ -63,6 +63,7 @@ import { hintRefs, mapHintsProblems } from './worldmap/regions/rgHints';
 import { mapViewImportWarnings } from './worldmap/regions/rgImport';
 import { readModelSettings } from './worldmap/model/settings';
 import { variantImportWarnings } from './variantsImport';
+import { coversImportWarnings } from './coversImport';
 import { readGroup, refList } from './variants';
 import { blocksImport, layerProblems, stampsFor, type LayerMedia } from './layers/layerChecks';
 import { LAYER_DOC_KINDS, OWNER_DOC_KINDS, mediaIn, mediaOut } from './layers/layersImport';
@@ -1254,6 +1255,8 @@ export function planImport(lib: CogitaLibrary, doc: unknown, opts: { readonly id
   warnings.push(...impliedImportWarnings(lib, { kinds, entities, docs }));
   /* 2026-12-06 (Fassungen) — Gruppen mit einer Fassung, mit verschiedenen Themen, verschiedenem "core" / "evidence" / "alwaysAsk". */
   warnings.push(...variantImportWarnings(lib, { kinds, entities }));
+  /* 2026-12-24 (guardians order §5) — "covers": a target that is not a question, a question covering itself, circles (A → B → … → A). */
+  warnings.push(...coversImportWarnings(lib, { kinds, entities }));
   /* 2026-12-06 — die Karte einer Frage ("map", `ui/geo/mapSpec.ts`): was nicht stimmt, je Frage höchstens fünf Sätze. */
   for (const e of entities) {
     if (!e.kinds.includes('question') || e.data.map === undefined) continue;
@@ -2141,6 +2144,7 @@ ${t('cogitaDataFormat.question.body.s20Interactive')}
 ${t('cogitaDataFormat.question.body.s21Scene')}
 ${t('cogitaDataFormat.question.body.s18Time')}
 ${t('cogitaDataFormat.question.body.s18Difficulty')}
+${t('cogitaDataFormat.question.body.s23Covers')}
 ${t('cogitaDataFormat.question.body.s22Calculator')}
 ${t('cogitaDataFormat.question.body.s13Code')}
 ${t('cogitaDataFormat.question.body.s14Generate')}

@@ -4,7 +4,7 @@
  *   Insel    die Vereinigung von Scheiben um jede Säule, das Haus und die Gleise — so folgt die Küste der Gestalt der Welt;
  *            der Strand liegt AUSSEN um das Land (BEACH breiter), ringsum Wasser
  *   Bäume    deterministisch gestreut (derselbe Stand, dieselben Bäume), nur auf festem Land, nie auf einer Säule, ihrem Ring
- *            oder einem Gleis; höchstens MAX_TREES
+ *            oder einem Gleis; höchstens MAX_TREES; 2026-12-24 in kleinen Gruppen (Haine, Lichtungen)
  * </code>
  * Rein (ohne Canvas): der Zeichner (`WorldPillars.tsx`) malt es einmal je Stand in den Boden.
  */
@@ -108,15 +108,29 @@ export function islandOf(input: IslandInput): Island {
     erst alle möglichen Bäume, dann, wenn es zu viele sind, eine gleichmässige Auswahl (die kleinsten Werte eines eigenen Zufalls je
     Feld) — der Wald liegt über der ganzen Insel, dichter wird er nicht.
   */
+  /*
+    2026-12-24 (guardians order §6, the mood: "trees in small groups with small differences, not evenly spread") — a cell seeds a small
+    GROUP (1–5 trees, mostly 2–4) or nothing: the coarse grove density still makes woods and clearings; inside a group the trees stand
+    close (7–17 units from the first), their sizes near the group's own (± 15 %). Every number from the place's hash: the same world,
+    the same trees. The limit below keeps or drops a group as a whole (one value per group).
+  */
   const all: { readonly t: Tree; readonly k: number }[] = [];
   for (let gx = Math.floor(x0 / STEP); gx <= Math.ceil(x1 / STEP); gx += 1) {
     for (let gy = Math.floor(y0 / STEP); gy <= Math.ceil(y1 / STEP); gy += 1) {
-      /* Nicht überall: Haine und Lichtungen (eine grobe Dichte je Feld), dazu der Zufall des Punktes. */
       const grove = hash(Math.floor(gx / 4), Math.floor(gy / 4), 7);
-      if (hash(gx, gy, 1) > 0.15 + grove * 0.55) continue;
-      const x = (gx + 0.15 + hash(gx, gy, 2) * 0.7) * STEP, y = (gy + 0.15 + hash(gx, gy, 3) * 0.7) * STEP;
-      if (!onLand(x, y) || !clear(x, y)) continue;
-      all.push({ t: [x, y, 9 + hash(gx, gy, 4) * 6], k: hash(gx, gy, 5) });
+      if (hash(gx, gy, 1) > 0.05 + grove * 0.24) continue;
+      const cx = (gx + 0.25 + hash(gx, gy, 2) * 0.5) * STEP, cy = (gy + 0.25 + hash(gx, gy, 3) * 0.5) * STEP;
+      const u = hash(gx, gy, 6), n = u < 0.12 ? 1 : u < 0.42 ? 2 : u < 0.76 ? 3 : u < 0.93 ? 4 : 5;
+      const s0 = 9.5 + hash(gx, gy, 4) * 4.5, k = hash(gx, gy, 5), turn = hash(gx, gy, 8) * Math.PI * 2;
+      const mine: [number, number][] = [];
+      for (let i = 0; i < n; i += 1) {
+        const r = i === 0 ? 0 : 7 + hash(gx * 7 + i, gy, 9) * 10, a = turn + (i * 2.39996) + hash(gx, gy * 7 + i, 10) * 0.6;
+        const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+        if (mine.some(([mx, my]) => Math.hypot(x - mx, y - my) < 7)) continue;
+        if (!onLand(x, y) || !clear(x, y)) continue;
+        mine.push([x, y]);
+        all.push({ t: [x, y, Math.max(8.5, Math.min(15.5, s0 * (0.85 + 0.3 * hash(gx + i, gy - i, 11))))], k });
+      }
     }
   }
   if (all.length <= MAX_TREES) return { land, trees: all.map((a) => a.t), territory };
@@ -124,4 +138,21 @@ export function islandOf(input: IslandInput): Island {
   const trees: Tree[] = [];
   for (const a of all) if (a.k <= cut && trees.length < MAX_TREES) trees.push(a.t);
   return { land, trees, territory };
+}
+
+/**
+ * 2026-12-24 (guardians order §6, the mood) — the discs of the COAST: those whose rim is not wholly inside other discs (12 points tested
+ * a hair outside the rim). The shallow shelf of the 2D picture is drawn from them alone (each frame: far fewer arcs than all the land).
+ */
+export function coastDiscs(land: readonly Disc[]): Disc[] {
+  const cell = 160, grid = new Map<string, Disc[]>();
+  for (const d of land) for (let gx = Math.floor((d[0] - d[2]) / cell); gx <= Math.floor((d[0] + d[2]) / cell); gx += 1)
+    for (let gy = Math.floor((d[1] - d[2]) / cell); gy <= Math.floor((d[1] + d[2]) / cell); gy += 1) { const k = `${gx},${gy}`; const l = grid.get(k); if (l === undefined) grid.set(k, [d]); else l.push(d); }
+  return land.filter((d) => {
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i * Math.PI) / 6, x = d[0] + Math.cos(a) * (d[2] + 2), y = d[1] + Math.sin(a) * (d[2] + 2);
+      if (!(grid.get(`${Math.floor(x / cell)},${Math.floor(y / cell)}`) ?? []).some((o) => o !== d && Math.hypot(x - o[0], y - o[1]) < o[2])) return true;
+    }
+    return false;
+  });
 }
