@@ -12,6 +12,9 @@
  * <b>Mit allen Unterbereichen</b> (2026-12-23): stehen Unterbereiche im Weg, bietet ein Häkchen an, sie mitzunehmen —
  * die Vorschau kommt dann neu, für alles darunter. Der Dienst lässt das nur zu, wenn niemand sonst in einen von ihnen
  * hineinkommt (andere Konten, Links, Menschen mit persönlichem Link); sonst nennt er sie.
+ *
+ * <b>Nur Links im Weg</b> (2026-12-24): führen in die Bereiche darunter nur noch Links, nennt die Vorschau sie und bietet
+ * ein eigenes Häkchen an — statt jeden Link einzeln zurückzunehmen. Konten und Plätze bleiben im Weg.
  */
 
 import { useEffect, useState } from 'react';
@@ -41,6 +44,7 @@ export function AreaDelete({ who, area, onAct }: {
   const [typed, setTyped] = useState('');
   const [letGo, setLetGo] = useState(false);
   const [withChildren, setWithChildren] = useState(false);
+  const [letGoLinks, setLetGoLinks] = useState(false);
   /* Einmal gesehen, dass Unterbereiche im Weg stehen — das Häkchen bleibt dann, auch während die Vorschau neu lädt. */
   const [hasChildren, setHasChildren] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -53,6 +57,7 @@ export function AreaDelete({ who, area, onAct }: {
     setTyped('');
     setLetGo(false);
     setWithChildren(false);
+    setLetGoLinks(false);
     setHasChildren(false);
     void myRoleNames(who).then((found) => { if (alive) setRoleNames(found); }).catch(() => undefined);
     return () => { alive = false; };
@@ -74,10 +79,11 @@ export function AreaDelete({ who, area, onAct }: {
     return () => { alive = false; };
   }, [open, withChildren, area.areaId, t]);
 
-  const uses = plan?.blockers.find((b) => b.overridable) ?? null;
+  const uses = plan?.blockers.find((b) => b.code === 'uses') ?? null;
+  const links = plan?.blockers.find((b) => b.code === 'linksInside') ?? null;
   /* Das Häkchen, solange es gesetzt ist, oder wenn Unterbereiche im Weg stehen. */
   const offerChildren = withChildren || hasChildren;
-  const ready = plan !== null && plan.mayDelete && (!plan.needsLetGo || letGo)
+  const ready = plan !== null && plan.mayDelete && (!plan.needsLetGo || letGo) && (plan.needsLetGoLinks !== true || letGoLinks)
     && typed.trim().toLowerCase() === plan.name.trim().toLowerCase() && !busy;
 
   const go = async () => {
@@ -85,7 +91,7 @@ export function AreaDelete({ who, area, onAct }: {
     setBusy(true);
     setFailed(null);
     try {
-      await deleteArea(area.areaId, typed.trim(), letGo, withChildren);
+      await deleteArea(area.areaId, typed.trim(), letGo, withChildren, letGoLinks);
     } catch (e) {
       setFailed(e instanceof WorkspaceError ? e.message : t('areasDelete.modal.failed'));
       setBusy(false);
@@ -127,10 +133,22 @@ export function AreaDelete({ who, area, onAct }: {
           {offerChildren && (
             <div className="wk-note" data-area-delete-children="">
               <label className="wk-check">
-                <input type="checkbox" checked={withChildren} disabled={busy} onChange={(e) => setWithChildren(e.target.checked)} data-area-delete-with-children="" />
+                <input type="checkbox" checked={withChildren} disabled={busy} onChange={(e) => { setWithChildren(e.target.checked); setLetGoLinks(false); }} data-area-delete-with-children="" />
                 <span>{t('areasDelete.modal.withChildren')}</span>
               </label>
               <p>{t('areasDelete.modal.withChildrenHint')}</p>
+            </div>
+          )}
+
+          {/* Nur Links führen in die Bereiche darunter — gezeigt, auch solange anderes noch im Weg steht. */}
+          {links !== null && (
+            <div className="wk-note wk-delete-warn" data-area-delete-links="">
+              <p>{blockerText(t, links)}</p>
+              <label className="wk-check">
+                <input type="checkbox" checked={letGoLinks} disabled={busy} onChange={(e) => setLetGoLinks(e.target.checked)} data-area-delete-letgo-links="" />
+                <span>{t('areasDelete.modal.letGoLinks')}</span>
+              </label>
+              <p>{t('areasDelete.modal.letGoLinksHint')}</p>
             </div>
           )}
 

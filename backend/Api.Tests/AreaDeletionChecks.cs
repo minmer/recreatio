@@ -409,12 +409,14 @@ internal static class AreaDeletionChecks
                 await using var db = await OpenAsync();
                 return await AreaDeletion.PreviewOfAsync(db, Mine(t.Root, t.Person), w, default, t.Account, children);
             }
-            async Task<AreaDeletion.Outcome> GoAsync()
+            async Task<AreaDeletion.Outcome> GoAsync(bool letGoLinks = false)
             {
                 await using var db = await OpenAsync();
-                return await AreaDeletion.DeleteOfAsync(db, Mine(t.Root, t.Person), w, $"drzewo {stamp}", false, default, t.Account, withChildren: true);
+                return await AreaDeletion.DeleteOfAsync(db, Mine(t.Root, t.Person), w, $"drzewo {stamp}", false, default, t.Account,
+                    withChildren: true, letGoLinks: letGoLinks);
             }
             string OthersIn(AreaDeletion.Plan p) => System.Text.Json.JsonSerializer.Serialize(p.Blockers.FirstOrDefault(b => b.Code == "othersInside")?.Detail);
+            string LinksIn(AreaDeletion.Plan? p) => System.Text.Json.JsonSerializer.Serialize(p?.Blockers.FirstOrDefault(b => b.Code == "linksInside")?.Detail);
 
             var plain = await LookAsync(false);
             check(plain is { Blocked: true } && plain.Blockers.Any(b => b.Code == "children") && plain.Counts["subAreas"] == 0,
@@ -442,30 +444,53 @@ internal static class AreaDeletionChecks
                 INSERT INTO app.invitation (id, role_id, token_sha256, sealed_role_key, created_by_role_id, created_at, expires_at, purpose)
                 VALUES (@id, @l, @tok, @b, @by, @now, DATEADD(day, 30, @now), N'area-link');
                 """, ("@id", invitation), ("@l", linkRole), ("@tok", Guid.NewGuid().ToByteArray().Concat(Guid.NewGuid().ToByteArray()).ToArray()), ("@b", Blob), ("@by", t.Person), ("@now", now));
+            /* 2026-12-24 — und ein zweiter Link, dessen Rolle W2 liest UND einen Bereich ausserhalb: er gilt dort weiter. */
+            var outside = await AreaAsync($"Poza drzewem {stamp}");
+            var wideRole = await RoleAsync("role");
+            await MemberAsync(wideRole, w2, "read", t.Person);
+            await MemberAsync(wideRole, outside, "read", t.Person);
+            var wide = Guid.NewGuid();
+            await ExecAsync("""
+                INSERT INTO app.invitation (id, role_id, token_sha256, sealed_role_key, created_by_role_id, created_at, expires_at, purpose)
+                VALUES (@id, @l, @tok, @b, @by, @now, DATEADD(day, 30, @now), N'area-link');
+                """, ("@id", wide), ("@l", wideRole), ("@tok", Guid.NewGuid().ToByteArray().Concat(Guid.NewGuid().ToByteArray()).ToArray()), ("@b", Blob), ("@by", t.Person), ("@now", now));
             var second = await LookAsync(true);
-            check(second is { Blocked: true } && second.Blockers.All(b => b.Code != "childKept") && OthersIn(second).Contains("\"links\":1") && OthersIn(second).Contains("\"accounts\":0"),
-                "with children: a live link into an area inside blocks too");
+            check(second is { Blocked: false, NeedsLetGoLinks: true, NeedsLetGo: false } && second.Blockers.All(b => b.Code is not ("childKept" or "othersInside")),
+                "with children: where only links lead in, it does not block — it needs the links consent");
+            check(LinksIn(second).Contains($"Drzewo-3 {stamp}") && LinksIn(second).Contains($"Drzewo-2 {stamp}") && LinksIn(second).Contains("\"links\":1")
+                && LinksIn(second).Contains("\"ending\":1") && LinksIn(second).Contains("\"staying\":1"),
+                "with children: the links are named per area — one ends with its role, one keeps working elsewhere");
+            check((await GoAsync()).Code == "links" && await CountAsync("SELECT COUNT(*) FROM app.area WHERE id IN (@w, @c);", ("@w", w), ("@c", w3)) == 2,
+                "with children: without the links consent it is refused, nothing changed");
 
-            /* Der Link ist zurückgenommen — nun ein Mensch mit persönlichem Link (ein Platz) in W2a. */
-            await ExecAsync("UPDATE app.invitation SET revoked_at = @now WHERE id = @id;", ("@id", invitation), ("@now", now));
+            /* Die Links bleiben — nun ein Mensch mit persönlichem Link (ein Platz) in W2a. */
             var seat = Guid.NewGuid();
             await ExecAsync("""
                 INSERT INTO app.access (id, area_id, token_sha256, seat_key_sealed, epoch, created_at, seat_key_for_area)
                 VALUES (@id, @area, @tok, @b, 1, @now, @b);
                 """, ("@id", seat), ("@area", w2a), ("@tok", Guid.NewGuid().ToByteArray().Concat(Guid.NewGuid().ToByteArray()).ToArray()), ("@b", Blob), ("@now", now));
             var third = await LookAsync(true);
-            check(third is { Blocked: true } && OthersIn(third).Contains($"Drzewo-2a {stamp}") && OthersIn(third).Contains("\"seats\":1"),
-                "with children: a person with a personal link in an area inside blocks too");
+            check(third is { Blocked: true } && OthersIn(third).Contains($"Drzewo-2a {stamp}") && OthersIn(third).Contains("\"seats\":1")
+                && !OthersIn(third).Contains($"Drzewo-3 {stamp}") && third.Blockers.Any(b => b.Code == "linksInside"),
+                "with children: a person with a personal link in an area inside blocks hard — the links consent does not lift it");
+            check((await GoAsync(letGoLinks: true)).Code == "blocked", "with children: a seat inside is refused even with the links consent");
 
-            /* Der Platz ist zurückgenommen: niemand ausser T kommt hinein — der ganze Baum geht. */
+            /* Der Platz ist zurückgenommen: nur noch Links führen hinein — mit der Zustimmung geht der ganze Baum. */
             await ExecAsync("UPDATE app.access SET revoked_at = @now WHERE id = @id;", ("@id", seat), ("@now", now));
             var fourth = await LookAsync(true);
-            check(fourth is { Blocked: false } && fourth.Counts["subAreas"] == 4,
-                "with children: with no one else inside, it may go — four areas inside");
+            check(fourth is { Blocked: false, NeedsLetGoLinks: true } && fourth.Counts["subAreas"] == 4,
+                "with children: with no one else inside but links, it may go — four areas inside");
             await using (var db = await OpenAsync())
                 check((await AreaDeletion.DeleteOfAsync(db, Mine(t.Root, t.Person), w, $"drzewo {stamp}", false, default, t.Account)).Code == "blocked",
                     "with children: without the tick the same request is still refused");
-            check((await GoAsync()).Code is null, "with children: deleted with the tick");
+            check((await GoAsync()).Code == "links", "with children: with the tick but without the links consent still refused");
+            check((await GoAsync(letGoLinks: true)).Code is null, "with children: deleted with both ticks");
+            check(await CountAsync("SELECT COUNT(*) FROM app.invitation WHERE id = @i;", ("@i", invitation)) == 0
+                && await CountAsync("SELECT COUNT(*) FROM app.invitation WHERE id = @i AND revoked_at IS NULL;", ("@i", wide)) == 1
+                && await CountAsync("SELECT COUNT(*) FROM app.role WHERE id = @r AND revoked_at IS NULL;", ("@r", wideRole)) == 1
+                && await CountAsync("SELECT COUNT(*) FROM app.certificate WHERE subject_role_id = @r AND scope_id = @x;", ("@r", wideRole), ("@x", outside)) == 1
+                && await CountAsync("SELECT COUNT(*) FROM app.certificate WHERE subject_role_id = @r AND scope_id = @x;", ("@r", wideRole), ("@x", w2)) == 0,
+                "with children: the link that led only here is gone; the other still opens the area outside, no longer the tree");
             check(await CountAsync("SELECT COUNT(*) FROM app.area WHERE id IN (@w, @a, @b, @c, @d, @v, @m);",
                     ("@w", w), ("@a", w1), ("@b", w2), ("@c", w2a), ("@d", w3), ("@v", v), ("@m", mini)) == 0
                 && await CountAsync("SELECT COUNT(*) FROM app.certificate WHERE scope_id IN (@a, @c, @d);", ("@a", w1), ("@c", w2a), ("@d", w3)) == 0

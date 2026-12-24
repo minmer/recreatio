@@ -515,7 +515,7 @@ export const dropFromArea = (
 
 /** Was im Weg steht (`overridable`: geht nur mit ausdrücklicher Zustimmung mit) — `code` wie im Dienst (AreaDeletion.cs). */
 export interface AreaDeletionBlocker {
-  readonly code: 'personal' | 'conversation' | 'virtualArea' | 'instance' | 'children' | 'othersInside' | 'childKept' | 'controller' | 'pages' | 'foreignForms' | 'seatEntries' | 'uses' | string;
+  readonly code: 'personal' | 'conversation' | 'virtualArea' | 'instance' | 'children' | 'othersInside' | 'linksInside' | 'childKept' | 'controller' | 'pages' | 'foreignForms' | 'seatEntries' | 'uses' | string;
   readonly detail: unknown;
   readonly overridable: boolean;
 }
@@ -529,6 +529,8 @@ export interface AreaDeletionPlan {
   readonly mayDelete: boolean;
   /** Eine Baza oder Bibliothek wird anderswo benutzt: löschen nur mit `letGoUses`. */
   readonly needsLetGo: boolean;
+  /** 2026-12-24 — in Bereiche darunter führen nur noch Links (`linksInside`): löschen nur mit `letGoLinks`. */
+  readonly needsLetGoLinks?: boolean;
   readonly blockers: readonly AreaDeletionBlocker[];
   /** instances, subAreas, members, seats, roles, links, emptiedPages, unboundPages, placedElsewhere, forms, modules, submissions, chats, messages, attachments, calendars, items, tasks, libraries, knowledgeBases, scriptoria, entries, files, answers, sessions */
   readonly counts: Readonly<Record<string, number>>;
@@ -550,14 +552,15 @@ export const loadAreaDeletion = (areaId: string, withChildren = false): Promise<
 /**
  * Den Bereich LÖSCHEN — mit allem, was in ihm liegt, in einer Transaktion des Dienstes. `confirm`: sein Name, getippt.
  * `letGoUses`: auch wenn seine Bazy anderswo benutzt werden. `withChildren`: mit allen Unterbereichen, wenn niemand
- * sonst in sie hineinkommt. Danach vergessen die Listen ihn (`AREA_DELETED_EVENT`).
+ * sonst in sie hineinkommt. `letGoLinks`: auch wenn nur noch Links in sie hineinführen (2026-12-24). Danach vergessen die
+ * Listen ihn (`AREA_DELETED_EVENT`).
  */
 export async function deleteArea(
-  areaId: string, confirm: string, letGoUses = false, withChildren = false
+  areaId: string, confirm: string, letGoUses = false, withChildren = false, letGoLinks = false
 ): Promise<{ ok: boolean; removed: Readonly<Record<string, number>> }> {
   const done = await call<{ ok: boolean; removed: Readonly<Record<string, number>> }>(`/workspace/area/${encodeURIComponent(areaId)}/delete`, {
     method: 'POST',
-    body: JSON.stringify({ confirm, letGoUses, withChildren })
+    body: JSON.stringify({ confirm, letGoUses, withChildren, letGoLinks })
   });
   window.dispatchEvent(new CustomEvent(AREA_DELETED_EVENT, { detail: areaId }));
   return done;

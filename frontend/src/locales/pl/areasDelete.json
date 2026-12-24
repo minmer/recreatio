@@ -19,6 +19,8 @@
     "letGo": "Usuń także to, choć jest używane gdzie indziej",
     "withChildren": "Usuń razem ze wszystkimi obszarami w środku",
     "withChildrenHint": "Obszary w środku, tak głęboko, jak sięgają, znikną razem z nim — ze wszystkim, co w nich jest. Można to zrobić tylko wtedy, gdy nikt poza Tobą nie ma do nich dostępu.",
+    "letGoLinks": "Usuń mimo to — te linki przestaną tu prowadzić",
+    "letGoLinksHint": "Tylko Ty wiesz, czy ktoś dostał te linki.",
     "typeName": "Aby potwierdzić, wpisz nazwę obszaru — <b>{name}</b>",
     "go": "Usuń na zawsze",
     "working": "Usuwam…",
@@ -57,6 +59,7 @@
     "instance": "Ten obszar należy do jednego zgłoszenia. Zniknie razem ze zgłoszeniem albo formularzem.",
     "children": "Obszary w środku: {areas}. Najpierw je usuń albo przenieś gdzie indziej.",
     "othersInside": "Do tych obszarów w środku mają dostęp także inni: {areas}. Najpierw odbierz im dostęp albo przenieś te obszary gdzie indziej.",
+    "linksInside": "Do tych obszarów w środku prowadzą już tylko linki dostępu — żadne inne konto ani osoba z linkiem osobistym: {areas}.",
     "childKept": "Tych obszarów w środku nie usuwa się razem z innym — to obszar prywatny albo rozmowa dwóch osób: {areas}.",
     "controller": "Administrator danych {name} ma tu swoją siedzibę, a inne obszary na nim polegają: {areas}. Najpierw wskaż im innego.",
     "pages": "Ten obszar odpowiada za strony publiczne, które zostają: {pages}. Najpierw wskaż w edytorze strony inny odpowiedzialny obszar.",
@@ -81,5 +84,9 @@
     "accounts": { "one": "{count} inne konto", "few": "{count} inne konta", "many": "{count} innych kont", "other": "{count} innego konta" },
     "links": { "one": "{count} link dostępu", "few": "{count} linki dostępu", "many": "{count} linków dostępu", "other": "{count} linku dostępu" },
     "seats": { "one": "{count} osoba z linkiem osobistym", "few": "{count} osoby z linkiem osobistym", "many": "{count} osób z linkiem osobistym", "other": "{count} osoby z linkiem osobistym" }
+  },
+  "links": {
+    "ending": { "one": "{count} link prowadzi tylko tutaj — przestanie działać.", "few": "{count} linki prowadzą tylko tutaj — przestaną działać.", "many": "{count} linków prowadzi tylko tutaj — przestaną działać.", "other": "{count} linku prowadzi tylko tutaj — przestanie działać." },
+    "staying": { "one": "{count} link otwiera też inne obszary — tam działa dalej, tylko tutaj już nie prowadzi.", "few": "{count} linki otwierają też inne obszary — tam działają dalej, tylko tutaj już nie prowadzą.", "many": "{count} linków otwiera też inne obszary — tam działają dalej, tylko tutaj już nie prowadzą.", "other": "{count} linku otwiera też inne obszary — tam działa dalej, tylko tutaj już nie prowadzi." }
   }
 }

@@ -46,6 +46,19 @@ export function blockerText(t: Say, blocker: AreaDeletionBlocker): string {
       ].filter((x): x is string => x !== null).join(', ');
       return t('areasDelete.blocker.othersInside', { areas: list.map((one) => t('areasDelete.others.area', { name: one.name, who: who(one) })).join('; ') });
     }
+    /* 2026-12-24 — nur Links führen hinein: je Unterbereich wie viele, und was aus ihnen wird (geht mit `letGoLinks`). */
+    case 'linksInside': {
+      const list = Array.isArray(d.areas) ? d.areas as { name: string; links: number }[] : [];
+      const ending = Number(d.ending ?? 0);
+      const staying = Number(d.staying ?? 0);
+      return [
+        t('areasDelete.blocker.linksInside', {
+          areas: list.map((one) => t('areasDelete.others.area', { name: one.name, who: t('areasDelete.others.links', { count: one.links }) })).join('; ')
+        }),
+        ending > 0 ? t('areasDelete.links.ending', { count: ending }) : null,
+        staying > 0 ? t('areasDelete.links.staying', { count: staying }) : null
+      ].filter((x): x is string => x !== null).join(' ');
+    }
     case 'childKept': return t('areasDelete.blocker.childKept', { areas: names(blocker.detail) });
     case 'controller': {
       const list = Array.isArray(blocker.detail) ? blocker.detail as { name: string; areas: string[] }[] : [];

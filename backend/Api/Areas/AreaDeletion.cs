@@ -8,7 +8,7 @@ namespace Api;
 ///
 /// <code>
 ///   GET  /workspace/area/{id}/delete    Vorschau: darf ich, was ginge mit, was steht im Weg (?withChildren=1: mit Unterbereichen)
-///   POST /workspace/area/{id}/delete    { confirm: "&lt;Name des Bereichs&gt;", letGoUses?: true, withChildren?: true } — in EINER Transaktion
+///   POST /workspace/area/{id}/delete    { confirm: "&lt;Name des Bereichs&gt;", letGoUses?: true, withChildren?: true, letGoLinks?: true } — in EINER Transaktion
 /// </code>
 ///
 /// <para><b>Mit allen Unterbereichen</b> (2026-12-23, Eigentümer: „ein Bereich mit allen Unterbereichen — wenn niemand
@@ -19,6 +19,13 @@ namespace Api;
 /// Ein privater Bereich oder eine Rozmowa zu zweit darunter geht nie mit (<c>childKept</c>). Für den Bereich selbst
 /// gilt, was immer galt: wer ihn führt, entscheidet, seine Mitglieder werden gezählt. Die Kleinbereiche der Formulare
 /// sind keine Unterbereiche in diesem Sinn — sie gehen wie immer mit ihrem Formular.</para>
+///
+/// <para><b>Nur Links im Weg</b> (2026-12-24, Eigentümer: „es ist so lästig, für die Untergruppen jeden Link zu
+/// löschen"): führen in einen Unterbereich nur Links hinein — kein anderes Konto, kein Platz —, steht er nicht in
+/// <c>othersInside</c>, sondern in <c>linksInside</c>, und der geht mit einer ausdrücklichen Zustimmung
+/// (<c>letGoLinks</c>) mit. Die Vorschau zählt die Links: <c>ending</c> — ihre Rolle gab es nur hier, sie wird ein
+/// Grabstein, der Link geht mit ihr (wie immer); <c>staying</c> — ihre Rolle trägt anderswo etwas, der Link gilt dort
+/// weiter und führt nur hier nicht mehr hinein. Konten und Plätze bleiben harte Sperren: das sind Menschen.</para>
 ///
 /// <para><b>Wer.</b> Wer den Bereich FÜHRT: eine eigene Rolle mit einem gültigen <c>admin</c>-Zertifikat am Bereich
 /// (<see cref="Controllers.AdminRolesAsync"/>, wie Archivieren und der Administrator danych). Sonst 404 — wie bei
@@ -68,9 +75,10 @@ public static class AreaDeletion
         app.MapPost("/workspace/area/{id:guid}/delete", DeleteAsync);
     }
 
-    public sealed record DeleteRequest(string? Confirm, bool? LetGoUses, bool? WithChildren = null);
+    public sealed record DeleteRequest(string? Confirm, bool? LetGoUses, bool? WithChildren = null, bool? LetGoLinks = null);
 
-    /// <summary>Was im Weg steht — oder was nur mit Zustimmung mitgeht (<c>Overridable</c>).</summary>
+    /// <summary>Was im Weg steht — oder was nur mit Zustimmung mitgeht (<c>Overridable</c>: <c>uses</c> mit
+    /// <c>letGoUses</c>, <c>linksInside</c> mit <c>letGoLinks</c>).</summary>
     internal sealed record Blocker(string Code, object? Detail = null, bool Overridable = false);
 
     /// <summary>Was die Analyse sieht. <c>null</c>: den Bereich gibt es nicht.</summary>
@@ -85,7 +93,8 @@ public static class AreaDeletion
         bool WithChildren = false)
     {
         public bool Blocked => Blockers.Any(b => !b.Overridable);
-        public bool NeedsLetGo => Blockers.Any(b => b.Overridable);
+        public bool NeedsLetGo => Blockers.Any(b => b.Overridable && b.Code != "linksInside");
+        public bool NeedsLetGoLinks => Blockers.Any(b => b.Code == "linksInside");
     }
 
     /* -- Vorschau ----------------------------------------------------------------------------- */
@@ -128,6 +137,7 @@ public static class AreaDeletion
         withChildren = plan.WithChildren,
         mayDelete = !plan.Blocked,
         needsLetGo = plan.NeedsLetGo,
+        needsLetGoLinks = plan.NeedsLetGoLinks,
         blockers = plan.Blockers.Select(b => new { code = b.Code, detail = b.Detail, overridable = b.Overridable }),
         counts = plan.Counts,
         roles = plan.Roles,
@@ -149,7 +159,7 @@ public static class AreaDeletion
         await using var connection = await db.OpenAsync(ctx.RequestAborted);
         var mine = await MineAsync(connection, who.Value.AccountId, ctx.RequestAborted);
         var outcome = await DeleteOfAsync(connection, mine, id, body.Confirm, body.LetGoUses == true, ctx.RequestAborted,
-            who.Value.AccountId, body.WithChildren == true);
+            who.Value.AccountId, body.WithChildren == true, body.LetGoLinks == true);
 
         switch (outcome.Code)
         {
@@ -167,6 +177,9 @@ public static class AreaDeletion
             case "blocked":
                 await Fail(ctx, StatusCodes.Status409Conflict, "blocked", "Tego obszaru nie można teraz usunąć.", Json(id, outcome.Plan!));
                 return;
+            case "links":
+                await Fail(ctx, StatusCodes.Status409Conflict, "links", "Do obszarów w środku prowadzą jeszcze linki — potwierdź, że przestaną tam prowadzić.", Json(id, outcome.Plan!));
+                return;
             default:
                 await Fail(ctx, StatusCodes.Status409Conflict, "uses", "Bazy tego obszaru są używane gdzie indziej — potwierdź, że to też ma zniknąć.", Json(id, outcome.Plan!));
                 return;
@@ -179,7 +192,7 @@ public static class AreaDeletion
     /// </summary>
     internal static async Task<Outcome> DeleteOfAsync(
         SqlConnection connection, List<Guid> mine, Guid id, string? confirm, bool letGoUses, CancellationToken ct,
-        Guid? account = null, bool withChildren = false)
+        Guid? account = null, bool withChildren = false, bool letGoLinks = false)
     {
         await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
 
@@ -199,6 +212,7 @@ public static class AreaDeletion
         if (!ConfirmMatches(confirm, plan.Name)) return new Outcome("confirm", plan, null);
         if (plan.Blocked) return new Outcome("blocked", plan, null);
         if (plan.NeedsLetGo && !letGoUses) return new Outcome("uses", plan, null);
+        if (plan.NeedsLetGoLinks && !letGoLinks) return new Outcome("links", plan, null);
 
         var left = new AreaPurge.Leftovers();
         await AreaPurge.AreasAsync(connection, tx, now, left, ct);
@@ -255,19 +269,26 @@ public static class AreaDeletion
         while (await reader.ReadAsync(ct)) children.Add(new { id = Ids.ToText(reader.GetGuid(0)), name = reader.GetString(1) });
         if (children.Count > 0) blockers.Add(new Blocker("children", children));
 
-        /* Mit Unterbereichen: wer ausser mir hineinkommt, und welche nie mitgehen. Ohne: keine Zeile. */
+        /* Mit Unterbereichen: wer ausser mir hineinkommt, und welche nie mitgehen. Ohne: keine Zeile. Wo NUR Links
+           hineinführen, reicht eine Zustimmung (linksInside) — statt Link für Link zurückzunehmen. */
         var others = new List<object>();
+        var linked = new List<object>();
         var kept = new List<object>();
         await reader.NextResultAsync(ct);
         while (await reader.ReadAsync(ct))
         {
             var (sub, subName) = (Ids.ToText(reader.GetGuid(0)), reader.GetString(1));
             int accounts = reader.GetInt32(2), links = reader.GetInt32(3), seats = reader.GetInt32(4);
-            if (accounts + links + seats > 0) others.Add(new { id = sub, name = subName, accounts, links, seats });
+            if (accounts + seats > 0) others.Add(new { id = sub, name = subName, accounts, links, seats });
+            else if (links > 0) linked.Add(new { id = sub, name = subName, links });
             if (reader.GetInt32(5) == 1) kept.Add(new { id = sub, name = subName, reason = "personal" });
             else if (reader.GetInt32(6) == 1) kept.Add(new { id = sub, name = subName, reason = "conversation" });
         }
+        await reader.NextResultAsync(ct);
+        await reader.ReadAsync(ct);
+        int ending = reader.GetInt32(0), staying = reader.GetInt32(1);
         if (others.Count > 0) blockers.Add(new Blocker("othersInside", others));
+        if (linked.Count > 0) blockers.Add(new Blocker("linksInside", new { areas = linked, ending, staying }, Overridable: true));
         if (kept.Count > 0) blockers.Add(new Blocker("childKept", kept));
 
         var held = new List<(string Controller, string Area)>();
@@ -482,6 +503,17 @@ public static class AreaDeletion
           FROM #subs s
           JOIN app.area a ON a.id = s.id
          ORDER BY a.name;
+
+        -- 2c. die Links, die in einen Unterbereich führen, jeder einmal: wie viele mit ihrer Rolle enden (es gab sie nur
+        --     hier) und wie viele anderswo weiter gelten (ihre Rolle trägt dort etwas)
+        SELECT COUNT(DISTINCT CASE WHEN d.id IS NOT NULL THEN iv.id END),
+               COUNT(DISTINCT CASE WHEN d.id IS NULL THEN iv.id END)
+          FROM app.invitation iv
+          JOIN #reach r ON r.role_id = iv.role_id
+          JOIN app.role lr ON lr.id = iv.role_id AND lr.revoked_at IS NULL
+          LEFT JOIN #doomed d ON d.id = iv.role_id
+         WHERE r.area_id IN (SELECT id FROM #subs)
+           AND iv.revoked_at IS NULL AND iv.expires_at > @now AND iv.used_count < iv.max_uses;
 
         -- 3. Administratorzy danych mit Heimat hier, an denen andere Bereiche hängen
         SELECT v.name, a.name

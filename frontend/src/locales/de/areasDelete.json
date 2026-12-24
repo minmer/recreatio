@@ -19,6 +19,8 @@
     "letGo": "Auch diese löschen, obwohl sie anderswo benutzt werden",
     "withChildren": "Zusammen mit allen Bereichen darin löschen",
     "withChildrenHint": "Die Bereiche darin, so tief sie gehen, verschwinden mit ihm — mit allem, was in ihnen liegt. Das geht nur, wenn niemand außer dir Zugang zu ihnen hat.",
+    "letGoLinks": "Trotzdem löschen — diese Links führen dann nicht mehr hierher",
+    "letGoLinksHint": "Ob jemand diese Links bekommen hat, weißt nur du.",
     "typeName": "Zur Bestätigung den Namen des Bereichs eingeben — <b>{name}</b>",
     "go": "Endgültig löschen",
     "working": "Lösche…",
@@ -57,6 +59,7 @@
     "instance": "Dieser Bereich gehört zu einer Einsendung. Er geht, wenn die Einsendung oder ihr Formular gelöscht wird.",
     "children": "Bereiche darin: {areas}. Lösche sie zuerst oder hänge sie woandershin.",
     "othersInside": "Zu diesen Bereichen darin haben auch andere Zugang: {areas}. Nimm ihnen zuerst den Zugang oder hänge diese Bereiche woandershin.",
+    "linksInside": "In diese Bereiche darin führen nur noch Zugangslinks — kein anderes Konto und keine Person mit persönlichem Link: {areas}.",
     "childKept": "Diese Bereiche darin werden nie zusammen mit einem anderen gelöscht — ein privater Bereich oder ein Gespräch zu zweit: {areas}.",
     "controller": "Der Verantwortliche für die Daten {name} hat hier seinen Sitz, und andere Bereiche hängen an ihm: {areas}. Gib ihnen zuerst einen anderen.",
     "pages": "Dieser Bereich steht für öffentliche Seiten gerade, die bleiben: {pages}. Wähle zuerst im Seiteneditor einen anderen verantwortlichen Bereich.",
@@ -79,5 +82,9 @@
     "accounts": { "one": "{count} anderes Konto", "other": "{count} andere Konten" },
     "links": { "one": "{count} Zugangslink", "other": "{count} Zugangslinks" },
     "seats": { "one": "{count} Person mit persönlichem Link", "other": "{count} Personen mit persönlichem Link" }
+  },
+  "links": {
+    "ending": { "one": "{count} Link führt nur hierher — er funktioniert dann nicht mehr.", "other": "{count} Links führen nur hierher — sie funktionieren dann nicht mehr." },
+    "staying": { "one": "{count} Link öffnet auch andere Bereiche — dort funktioniert er weiter, nur hierher führt er nicht mehr.", "other": "{count} Links öffnen auch andere Bereiche — dort funktionieren sie weiter, nur hierher führen sie nicht mehr." }
   }
 }

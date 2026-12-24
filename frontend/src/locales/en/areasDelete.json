@@ -19,6 +19,8 @@
     "letGo": "Delete these too, although they are used elsewhere",
     "withChildren": "Delete it together with all areas inside it",
     "withChildrenHint": "The areas inside it, however deep they go, disappear with it — with everything in them. This is possible only if no one but you has access to them.",
+    "letGoLinks": "Delete anyway — these links will no longer lead in here",
+    "letGoLinksHint": "Only you know whether anyone has been given these links.",
     "typeName": "Type the name of the area — <b>{name}</b> — to confirm",
     "go": "Delete for good",
     "working": "Deleting…",
@@ -57,6 +59,7 @@
     "instance": "This area belongs to one form entry. It goes when the entry or its form is deleted.",
     "children": "Areas inside it: {areas}. Delete them or move them elsewhere first.",
     "othersInside": "Others also have access to these areas inside it: {areas}. Take their access away first or move those areas elsewhere.",
+    "linksInside": "Only access links still lead into these areas inside it — no other account and no person with a personal link: {areas}.",
     "childKept": "These areas inside it are never deleted together with another one — a private area or a conversation between two people: {areas}.",
     "controller": "The data controller {name} is based here, and other areas rely on it: {areas}. Give them another data controller first.",
     "pages": "This area answers for public pages that stay: {pages}. Choose another responsible area in the page editor first.",
@@ -79,5 +82,9 @@
     "accounts": { "one": "{count} other account", "other": "{count} other accounts" },
     "links": { "one": "{count} access link", "other": "{count} access links" },
     "seats": { "one": "{count} person with a personal link", "other": "{count} people with a personal link" }
+  },
+  "links": {
+    "ending": { "one": "{count} link leads only here — it stops working.", "other": "{count} links lead only here — they stop working." },
+    "staying": { "one": "{count} link also opens other areas — it keeps working there, it just no longer leads in here.", "other": "{count} links also open other areas — they keep working there, they just no longer lead in here." }
   }
 }
