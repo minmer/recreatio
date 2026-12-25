@@ -13,6 +13,7 @@
  * </code>
  */
 
+import { isRevisionDraft } from './finished';
 import { useEffect, useId, useMemo, useState } from 'react';
 
 import { containerPath, libraryKindOf, loadLibraries, openedLibraryKind, openLibraries, type LibraryKind, type OpenLibrary } from './library';
@@ -61,7 +62,7 @@ export function RefPicker({ store, kinds, value, multiple, busy, onChange, place
   const chosen = value.map((id) => store.get(id)).filter((e): e is NonNullable<typeof e> => e !== undefined);
   const found = useMemo(() => (query.trim() === ''
     ? store.readable().filter((e) => kinds.includes(e.kind)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    : store.search(query, kinds)).filter((e) => !value.includes(e.id) && (only === undefined || only(e))).slice(0, 8),
+    : store.search(query, kinds)).filter((e) => !value.includes(e.id) && !isRevisionDraft(e) && (only === undefined || only(e))).slice(0, 8),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [query, kinds, value, store, store.revision, only]);
 
