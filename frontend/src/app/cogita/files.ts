@@ -155,8 +155,13 @@ async function openedWith(sealed: Uint8Array, epoch: number | null, ref: MediaRe
  * Eine Datei öffnen — als `blob:`-Adresse für `<img>`, `<audio>`, `<video>`.
  * `keyOf`: der Schlüssel einer Epoche des Bereichs (Konto, Link oder Platz).
  * `seat`: über einen Platz holen. Einmal je Tab und Datei.
+ * 2026-12-25 — every recording of a Library is in pieces now: such a reference plays through the service worker
+ * (`media/mediaStore.ts` `piecedSource`), wherever it is shown.
  */
 export function fileUrl(libraryId: string, ref: MediaRef, keyOf: (epoch: number) => Promise<Uint8Array | undefined>, seat?: string): Promise<string | null> {
+  if ((ref as { pieced?: unknown }).pieced === true) {
+    return import('./media/mediaStore').then((m) => m.piecedSource(libraryId, ref, keyOf, seat)).then((s) => s?.url ?? null, () => null);
+  }
   const slot = `${libraryId}:${ref.file}`;
   let found = opened.get(slot);
   if (found === undefined) {

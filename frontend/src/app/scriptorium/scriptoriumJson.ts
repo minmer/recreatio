@@ -35,6 +35,8 @@ import { markProposals, mergeProposals } from './sermons/proposals';
 import { sermonDocProblems } from './sermons/docCheck';
 import { anchorPassage, plainUnitsOfBody } from './work/workPassages';
 import { applyFixes, onlyOps, previewGroups, readFixOps, titleOf as fixTitle, type FixResult, type PreviewGroup } from './importFix';
+import type { NamePlace } from '../library/findName';
+import { storePlace } from '../library/namePlaces';
 import { undoItemsOf, type UndoItem } from './importUndo';
 
 export { SCRIPTORIUM_FORMAT };
@@ -56,6 +58,12 @@ interface ScriptoriumContext {
   readonly published?: (id: string) => boolean;
   /** 2026-12-23 — checked against an empty state (check_import): removals are listed as "judged in the app". */
   readonly emptyBase?: boolean;
+  /**
+   * 2026-12-25 — the other places a name may point to (`library/findName.ts`): the neighbours of this store, the knowledge bases
+   * of the lens, a planned section. This Scriptorium is always the first place. `complete` false: found nowhere = not checked.
+   */
+  readonly places?: () => readonly NamePlace[];
+  readonly complete?: boolean;
 }
 
 const FIELD_KEY = /^[A-Za-z][A-Za-z0-9_]{0,40}$/;
@@ -398,6 +406,13 @@ export function planScriptoriumImport(doc: unknown, base: ImportBase, ctx: Scrip
     ...(base.own === undefined ? {} : { own: (id: string) => base.own!(id) }),
     ...(base.ownByKey === undefined ? {} : { ownByKey: (key: string) => base.ownByKey!(key) })
   };
+  /* 2026-12-25 — a name finds its target in exactly one place, or says so (`library/findName.ts`). */
+  if (ctx.places !== undefined) {
+    const others = ctx.places;
+    const here = storePlace({ libraryId: (base as Partial<{ libraryId: string }>).libraryId ?? '', own: (id) => (base.own ?? base.get)(id), ownByKey: (key) => (base.ownByKey ?? base.byKey)(key) }, t('libraryData.missing.here'));
+    (wide as { places?: () => readonly NamePlace[] }).places = () => [here, ...others().filter((p) => p.id !== here.id || here.id === '')];
+    (wide as { complete?: boolean }).complete = ctx.complete !== false;
+  }
   /*
    * 2026-12-06 — {"kind": "node", "key": …, "remove": true}: löschen. 2026-12-23 — EVERY KIND OF THE ARCHIVE, AND ITEMS, AND MERGES
    * (`importFix.ts`): the operations leave the document here; what they do is decided after the plain plan (safeguards that need the

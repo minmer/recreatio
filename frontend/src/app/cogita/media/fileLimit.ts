@@ -2,7 +2,8 @@
  * 2026-12-23 — WIE GROSS EINE DATEI DER BIBLIOTHEK SEIN DARF, an EINER Stelle (vorher dreimal 50 MB: `sermons/package.ts`,
  * `CaptureMode.tsx`, `home/FolderUpload.tsx`).
  *
- * - Ton und Film gehen über 50 MB in Stücken hinauf (`mediaStore.ts` `uploadPieces`, bis 500 MB, `Library.Media.cs`).
+ * - Ton und Film gehen in Stücken hinauf (`mediaStore.ts` `uploadPieces`, bis 500 MB, `Library.Media.cs`). Since 2026-12-25 every
+ *   recording, also a short one, so it plays after its first piece (`mediaSeal.ts` `pieceFor`).
  * - Alles andere — Bilder, PDF, VTT, Dokumente — bleibt EINE Hülle bis 50 MB (`cogita/files.ts` `uploadFile`, `Library.Cogita.cs`).
  *
  * Was eine Bibliothek insgesamt hält, sagt der Dienst (`loadFiles` → `quota`, `Library.Quota.cs`).
@@ -29,9 +30,9 @@ export function fileLimit(file: { readonly name: string; readonly type: string }
 /** Passt die Datei unter ihre Grenze? */
 export const fileFits = (file: { readonly name: string; readonly type: string; readonly size: number }): boolean => file.size <= fileLimit(file);
 
-/** Geht sie in Stücken hinauf (Ton/Film über eine Hülle)? */
+/** Geht sie in Stücken hinauf? Every recording (audio, video) with at least one byte; everything else is one envelope. */
 export const goesPieced = (file: { readonly name: string; readonly type: string; readonly size: number }): boolean =>
-  isLongMedia(mimeOf(file.name, file.type)) && file.size > WHOLE_MAX - ENVELOPE;
+  isLongMedia(mimeOf(file.name, file.type)) && file.size > 0;
 
 /** Ist dieser Verweis eine Datei in Stücken (`pieced`, `piece`, `pieces`)? */
 export const isPiecedRef = <R extends object>(ref: R | null | undefined): ref is R & { readonly pieced: true; readonly piece: number; readonly pieces: number } =>

@@ -17,6 +17,8 @@
  * Dokument ohne `knowledge` geht hier durch: löscht es Knoten, ändern sich die verbundenen Bazy mit.
  */
 
+import type { NamePlace } from '../../library/findName';
+import { knowledgePlace } from '../../library/namePlaces';
 import { COURSE_FORMAT, importProblems, planImport, withRemovals, type ImportPlan } from '../../cogita/json';
 import { readSettings, type CogitaLibrary } from '../../cogita/store';
 import { t } from '../../core/i18n';
@@ -69,6 +71,9 @@ export interface CombinedContext {
   readonly published?: (id: string) => boolean;
   /** 2026-12-23 — check_import against an empty state. */
   readonly emptyBase?: boolean;
+  /** 2026-12-25 — the places a name may point to besides this Scriptorium (`library/findName.ts`); `complete`: see there. */
+  readonly places?: () => readonly NamePlace[];
+  readonly complete?: boolean;
 }
 
 /** Ein Kurs oder eine Liste von Einträgen (`recreatio.cogita.entities`). */
@@ -248,7 +253,7 @@ function afterPlan(base: ImportBase, plan: ScriptoriumImportPlan): LibEntry[] {
 /** Herein: das Dokument als EIN Plan — der Teil des Wissens, der des Skryptorium und was jeder im anderen mitändert. */
 export function planCombinedImport(doc: unknown, base: ImportBase, ctx: CombinedContext = {}): CombinedPlan | { error: string } {
   const { section, rest } = splitKnowledge(doc);
-  const scriptoriumCtx = { kindRef: ctx.kindRef, entryByName: ctx.entryByName, entryRef: ctx.entryRef, isPublic: ctx.isPublic, published: ctx.published, emptyBase: ctx.emptyBase };
+  const scriptoriumCtx = { kindRef: ctx.kindRef, entryByName: ctx.entryByName, entryRef: ctx.entryRef, isPublic: ctx.isPublic, published: ctx.published, emptyBase: ctx.emptyBase, complete: ctx.complete };
   const candidates = ctx.bases?.() ?? [];
 
   /* Der Teil des Wissens (wenn das Dokument ihn trägt). */
@@ -280,7 +285,15 @@ export function planCombinedImport(doc: unknown, base: ImportBase, ctx: Combined
     const id = refs.get(name);
     return id !== undefined && knowledge !== undefined && kplan !== undefined ? plannedEntry(id, kplan, knowledge.lib) : ctx.entryRef?.(token);
   };
-  const planned = planScriptoriumImport(section === null ? doc : passageRefsToIds(rest, refs), base, { ...scriptoriumCtx, entryRef, allowEmpty: section !== null });
+  /* 2026-12-25 — the planned section is a place too: a new name there and the same name in another base is said, never guessed. */
+  const sectionPlace: NamePlace | null = knowledge === undefined ? null : (() => {
+    const lib = knowledge.lib;
+    const stored = knowledgePlace(lib, knowledge.name, candidates.find((c) => c.id === lib.libraryId)?.handle ?? '');
+    return { ...stored, find: (token: string) => refs.get(token.toLowerCase()) ?? stored.find(token) };
+  })();
+  const places = ctx.places === undefined && sectionPlace === null ? undefined
+    : () => [...(sectionPlace === null ? [] : [sectionPlace]), ...(ctx.places?.() ?? []).filter((p) => p.id !== sectionPlace?.id)];
+  const planned = planScriptoriumImport(section === null ? doc : passageRefsToIds(rest, refs), base, { ...scriptoriumCtx, entryRef, allowEmpty: section !== null, ...(places === undefined ? {} : { places }) });
   if ('error' in planned) return planned;
 
   /*

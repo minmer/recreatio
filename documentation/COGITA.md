@@ -2164,7 +2164,7 @@ Spec, design, decisions and the summary: [cogita-layers/](cogita-layers/SUMMARY.
 - **Learner positions**: `episode:<id>` (heard items, asked groups, pending checkpoint queue derived from them) and
   `worksheet:<id>` (finished tasks) — ordinary `position` batches, monotone merge. Context answers carry
   `via: "episode:<id>" | "worksheet:<id>" | "class:<id>"`.
-- **Media** (`media/`): pieced sealed files (RCP2 layout, 4 MiB pieces, key HKDF of the area epoch key per file),
+- **Media** (`media/`): pieced sealed files (RCP2 layout, pieces of `pieceFor(size)` ≥ 1 MiB — 4 MiB before 2026-12-25, key HKDF of the area epoch key per file),
   upload/finish/Range in `backend/Api/Library/Library.Media.cs`, played through the service worker `media-sw.js`
   (built from `src/mediaSw.ts` by the `media-sw` plugin in `vite.config.ts`, lands next to `index.html`); offline
   copies when the episode or medium is in `settings.offline`; ZIP package import/export (`mediaPackage.ts`, `zipRead.ts`).

@@ -30,7 +30,21 @@
     "unknownField": "{where}: unbekanntes Feld — übergangen.",
     "lostRef": "{kind} „{title}“: im Text zeigt „@{token}“ auf keinen Eintrag — es bleibt, wie es ist.",
     "counts": "Neu: {created}, geändert: {updated}, unverändert: {unchanged}.",
-    "objectEmpty": "{where}: nichts Brauchbares darin — bleibt, wie es war."
+    "objectEmpty": "{where}: nichts Brauchbares darin — bleibt, wie es war.",
+    "inText": "{kind} „{title}“ · im Text",
+    "twiceHead": {
+      "one": "Ein Name zeigt auf zwei Stellen — der Import hält an, nichts wird geraten:",
+      "other": "{count} Namen zeigen auf zwei Stellen — der Import hält an, nichts wird geraten:"
+    },
+    "twice": "{where}: „{ref}“ steht in {places}. Schreib es als @@<Basis>:{ref} oder gib seine Kennung an.",
+    "missingLinks": {
+      "one": "Ein Verweis findet kein Ziel — er steht unten.",
+      "other": "{count} Verweise finden kein Ziel — sie stehen unten."
+    },
+    "uncheckedLinks": {
+      "one": "Ein Verweis zeigt in eine Basis, die hier nicht offen ist — nicht geprüft.",
+      "other": "{count} Verweise zeigen in Basen, die hier nicht offen sind — nicht geprüft."
+    }
   },
   "patch": {
     "otherFormat": "Anderes Format: „{given}“, hier wird aber \"{format}\" angenommen.",
@@ -306,5 +320,19 @@
   },
   "upload": {
     "progress": "Datei {n} von {total} · {done} von {all}"
+  },
+  "missing": {
+    "title": "Verweise ohne Ziel",
+    "line": "{where}: {ref}",
+    "unchecked": "{where}: {ref} (nicht geprüft — seine Basis ist hier nicht offen)",
+    "tick": {
+      "one": "Ohne diesen Verweis importieren",
+      "other": "Ohne diese {count} Verweise importieren"
+    },
+    "needsTick": "Einige Verweise finden kein Ziel. Sieh dir die Liste an und setze zuerst den Haken „ohne diese Verweise importieren“.",
+    "check": "Verweise ohne Ziel (die App verlangt vor dem Speichern einen Haken): {list}",
+    "checkUnchecked": "Nicht geprüft — ihre Basis gehört nicht zu diesem Zugang: {list}",
+    "here": "dieses Skriptorium",
+    "hereLibrary": "diese Bibliothek"
   }
 }

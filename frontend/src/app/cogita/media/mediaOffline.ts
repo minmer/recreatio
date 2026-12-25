@@ -16,10 +16,101 @@ import { readGraph } from '../graph';
 import type { Episode, MediaDoc } from '../layers/layers';
 import type { CogitaLibrary } from '../store';
 import { episodeBindingsOf, episodeMediaRefs, lookupOfLib, mediaDocOf } from '../story/storyCore';
+import { FILE_MAX } from '../../core/keptFiles';
+import { native } from '../../core/platform';
+import type { MediaRef } from '../schema';
 import { mediaCacheName, mediaCacheUrl, MEDIA_CACHE_ORIGIN } from './mediaSeal';
-import { fetchSealedPiece, mediaAccessOf, openMedia } from './mediaStore';
+import { fetchSealedPiece, mediaAccessOf, openMedia, openPieced, type EpochKeys, type OpenedMedia } from './mediaStore';
 
 const hasCache = (): boolean => typeof caches !== 'undefined';
+
+/** Put the sealed head and every missing piece of one opened file into the device cache. `onProgress(pieces, all)`. */
+async function fillCache(o: OpenedMedia, onProgress?: (done: number, total: number) => void): Promise<void> {
+  const total = o.layout.pieces + 1;
+  let done = 0;
+  const cache = await caches.open(mediaCacheName(o.libraryId));
+  await cache.put(mediaCacheUrl(o.fileId, 'head'), new Response(o.start as BlobPart, { headers: { 'X-Epoch': String(o.epoch), 'Content-Type': 'application/octet-stream' } }));
+  onProgress?.(++done, total);
+  for (let i = 0; i < o.layout.pieces; i++) {
+    if ((await cache.match(mediaCacheUrl(o.fileId, i))) === undefined) {
+      const sealed = await fetchSealedPiece(o, i);
+      await cache.put(mediaCacheUrl(o.fileId, i), new Response(sealed as BlobPart, { headers: { 'Content-Type': 'application/octet-stream' } }));
+    }
+    onProgress?.(++done, total);
+  }
+}
+
+/* -- 2026-12-25 — Library recordings (no Baza): every recording is in pieces now, so the device keeps them here ---------------- */
+
+/** How much the device keeps of recordings it was not asked to keep: like `core/keptFiles.ts` (the longest unused goes first). */
+const KEEP_BUDGET = (native ? 1024 : 200) * 1024 * 1024;
+const KEPT_LIST = 'rc-media-kept';
+
+interface KeptRecording { readonly l: string; readonly f: string; readonly size: number; readonly p: number; readonly used: number; readonly asked?: true }
+
+function keptList(): KeptRecording[] {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(KEPT_LIST) ?? '[]');
+    return Array.isArray(raw) ? raw.filter((x): x is KeptRecording => typeof x === 'object' && x !== null && typeof (x as KeptRecording).f === 'string' && typeof (x as KeptRecording).l === 'string' && typeof (x as KeptRecording).p === 'number') : [];
+  } catch { return []; }
+}
+
+function writeKept(list: readonly KeptRecording[]): void {
+  try { localStorage.setItem(KEPT_LIST, JSON.stringify(list)); } catch { /* full or blocked: the cache still works */ }
+}
+
+async function dropCached(libraryId: string, fileId: string, pieces: number): Promise<void> {
+  const cache = await caches.open(mediaCacheName(libraryId));
+  await cache.delete(mediaCacheUrl(fileId, 'head'));
+  for (let i = 0; i < pieces; i++) await cache.delete(mediaCacheUrl(fileId, i));
+}
+
+/**
+ * Keep one Library recording on this device, sealed, piece by piece, as the service holds it (`asked`: the reader asked for it,
+ * it stays until dropped; otherwise it was only played and goes first when room is short). The caller says whether this device may
+ * keep anything (`LibraryStore`: only an account's store, not in the strict mode); signing out empties the cache (`core/copies.ts`).
+ * `false`: it cannot lie here.
+ */
+export async function keepFileOffline(
+  libraryId: string, ref: MediaRef, keyOf: EpochKeys, options: { readonly asked?: boolean; readonly onProgress?: (done: number, total: number) => void } = {}
+): Promise<boolean> {
+  if (!hasCache()) return false;
+  const o = await openPieced(libraryId, ref, keyOf);
+  const size = o.layout.head.size;
+  if (options.asked !== true && size > FILE_MAX) return false;
+  await fillCache(o, options.onProgress);
+  const had = keptList().filter((k) => !(k.l === libraryId && k.f === ref.file));
+  const asked = options.asked === true || keptList().some((k) => k.l === libraryId && k.f === ref.file && k.asked === true);
+  const list = [...had, { l: libraryId, f: ref.file, size, p: o.layout.pieces, used: Date.now(), ...(asked ? { asked: true as const } : {}) }];
+  /* Room: the recordings nobody asked for, the longest unused first. */
+  let room = list.filter((k) => k.asked !== true).reduce((n, k) => n + k.size, 0);
+  const gone = new Set<string>();
+  for (const k of [...list].filter((x) => x.asked !== true).sort((a, b) => a.used - b.used)) {
+    if (room <= KEEP_BUDGET || k.f === ref.file) continue;
+    room -= k.size;
+    gone.add(`${k.l}:${k.f}`);
+    await dropCached(k.l, k.f, k.p).catch(() => undefined);
+  }
+  writeKept(list.filter((k) => !gone.has(`${k.l}:${k.f}`)));
+  return true;
+}
+
+/** How much of one Library recording this device holds: pieces (with the head) and all. */
+export async function fileOfflineState(libraryId: string, ref: MediaRef & { readonly pieces?: number }): Promise<{ readonly kept: number; readonly total: number }> {
+  const pieces = typeof ref.pieces === 'number' ? ref.pieces : 0;
+  if (!hasCache() || pieces === 0) return { kept: 0, total: pieces + 1 };
+  const cache = await caches.open(mediaCacheName(libraryId));
+  let kept = (await cache.match(mediaCacheUrl(ref.file, 'head'))) === undefined ? 0 : 1;
+  for (let i = 0; i < pieces; i++) if ((await cache.match(mediaCacheUrl(ref.file, i))) !== undefined) kept += 1;
+  return { kept, total: pieces + 1 };
+}
+
+/** One Library recording no longer on this device. */
+export async function dropFileOffline(libraryId: string, ref: MediaRef & { readonly pieces?: number }): Promise<void> {
+  writeKept(keptList().filter((k) => !(k.l === libraryId && k.f === ref.file)));
+  if (!hasCache()) return;
+  await dropCached(libraryId, ref.file, typeof ref.pieces === 'number' ? ref.pieces : 0);
+}
 
 /** Soll das Gerät diese Dinge ohne Netz halten? — ein Odcinek, ein Medium (seine Kennung in `settings.offline`). */
 export function offlineWanted(lib: CogitaLibrary, ids: readonly string[]): boolean {

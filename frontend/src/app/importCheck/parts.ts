@@ -6,6 +6,8 @@
  * Vorschau in der App (das steht als Satz in `note`).
  */
 
+import type { MissingLink } from '../library/findName';
+import { missingCheckLines } from '../library/namePlaces';
 import { t } from '../core/i18n';
 import { readDoc, restoreBase, type KnowledgeSnapshot } from './knowledge';
 import { thrown, type RawCheck } from './check';
@@ -62,7 +64,9 @@ function planned(note: string, run: () => Planned, extra: { errors?: string[]; w
   try {
     const plan = run();
     if ('error' in plan) return { errors: [plan.error, ...(extra.errors ?? [])], warnings: extra.warnings, note };
-    return { changes: plan.lines, errors: extra.errors, warnings: [...plan.warnings, ...(extra.warnings ?? [])], note };
+    /* 2026-12-25 — the links without a target, and those whose base this check cannot see („not checked", never „missing"). */
+    const gaps = missingCheckLines((plan as { missing?: readonly MissingLink[] }).missing ?? []);
+    return { changes: plan.lines, errors: extra.errors, warnings: [...plan.warnings, ...gaps, ...(extra.warnings ?? [])], note };
   } catch (e) {
     return { errors: [thrown(e), ...(extra.errors ?? [])], note };
   }
@@ -84,6 +88,8 @@ const NOTE_EMPTY = (): string => t('importCheck.againstEmpty');
 
 /** Ein leerer Bestand einer Bibliothek (nichts gibt es schon). */
 const NO_ENTRIES: ImportBase & QuoteBase = { get: () => undefined, byKey: () => undefined, all: () => [] } as unknown as ImportBase & QuoteBase;
+/** 2026-12-25 — against an empty state a name the document does not define cannot be checked here: „not checked" (`findName.ts`). */
+const UNSEEN: ImportBase & QuoteBase = { ...NO_ENTRIES, places: () => [], complete: false } as unknown as ImportBase & QuoteBase;
 
 /** Ein Werk zum Prüfen von Zitaten und Texten eines Werks (die App nimmt das gewählte). */
 const SAMPLE_WORK = { id: 'sprawdzenie-dziela', key: 'dzielo', kind: 'work', kinds: ['work'], data: { title: '—' } } as unknown as LibEntry;
@@ -163,7 +169,7 @@ export function checkCommunity(doc: unknown): RawCheck {
 export const checkLibrary = (doc: unknown): RawCheck => {
   const read = readDoc(doc);
   if ('error' in read) return { errors: [read.error] };
-  return planned(NOTE_EMPTY(), () => planLibraryImport(read.value, NO_ENTRIES));
+  return planned(NOTE_EMPTY(), () => planLibraryImport(read.value, UNSEEN));
 };
 
 export const checkScriptorium = async (doc: unknown, base?: KnowledgeSnapshot, packageFiles?: readonly string[], packageTexts?: ReadonlyMap<string, string>): Promise<RawCheck> => {
@@ -189,9 +195,9 @@ export const checkScriptorium = async (doc: unknown, base?: KnowledgeSnapshot, p
       return { errors: [thrown(e)] };
     }
     const candidate = candidateOf(lib, base?.name ?? '');
-    return withRemovals(planned(`${NOTE_EMPTY()} ${note}`, () => planCombinedImport(read.value, NO_ENTRIES, { bases: () => [candidate], onlyBase: true, emptyBase: true })), read.value);
+    return withRemovals(planned(`${NOTE_EMPTY()} ${note}`, () => planCombinedImport(read.value, NO_ENTRIES, { bases: () => [candidate], onlyBase: true, emptyBase: true, places: () => [], complete: false })), read.value);
   }
-  return withRemovals(planned(NOTE_EMPTY(), () => planScriptoriumImport(read.value, NO_ENTRIES, { emptyBase: true })), read.value);
+  return withRemovals(planned(NOTE_EMPTY(), () => planScriptoriumImport(read.value, NO_ENTRIES, { emptyBase: true, places: () => [], complete: false })), read.value);
 };
 
 /**

@@ -87,7 +87,7 @@ import type { MapData } from './useMapData';
 import { keepTourSeen, MapTour, TOUR_STEPS } from './MapTour';
 import { HouseArrow } from './HouseArrow';
 import { anchorKey, type BoxAnchor, type MapBoxAt } from './boxAnchor';
-import { BOX_FRESH_MS, fillOf, levelRegion, MOMENT_MS, MOMENT_QUICK_MS, NAMES_NARROW, NAMES_WIDE, namesInMiddle, rightPlan, SETTLE_MS, tapSlop, TOWER_HIT_PX, W_MS, weakMotion, wrongPlanEnd, type GroundView, type MomentPlan } from './mapFeel';
+import { BOX_FRESH_MS, fillOf, levelRegion, MOMENT_MS, MOMENT_QUICK_MS, NAME_SHARE, NAME_SHARE_REGIONS, NAMES_NARROW, NAMES_WIDE, namesInMiddle, rightPlan, SETTLE_MS, tapSlop, TOWER_HIT_PX, W_MS, weakMotion, wrongPlanEnd, type GroundView, type MomentPlan } from './mapFeel';
 import { dragThrough, dropLeaving, leaveAbove } from '../../../ui/above';
 import { dockOf, grew, insetOf, placeOf, WIDE_PX } from './mapInset';
 import { NO_INSET, type Inset } from '../map3d/m3Inset';
@@ -2351,13 +2351,14 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     const leaf = fid === null ? undefined : map.leafOf.get(fid);
     const max = (stageRef.current?.clientWidth ?? 1024) >= 600 ? NAMES_WIDE : NAMES_NARROW;
     const cands: { key: string; x: number; y: number }[] = [];
-    if (leaf !== undefined && target !== null && leaf === target) {
+    const close = leaf !== undefined && target !== null && leaf === target;
+    if (close) {
       for (const [id, xy] of island.pos) if (map.towers.has(id)) cands.push({ key: `place:${id}`, x: xy[0], y: xy[1] });
     } else {
       const kids = target === null ? map.regions.map((r) => r.key) : map.nodes.get(target)?.children ?? [];
       for (const k of kids) { const h = hubSpot(k); cands.push({ key: `region:${k}`, x: h.x, y: h.y }); }
     }
-    const now = namesInMiddle(v, cands, max);
+    const now = namesInMiddle(v, cands, max, close ? NAME_SHARE : NAME_SHARE_REGIONS);
     setCentreNames((was) => (was.length === now.length && was.every((k, i) => k === now[i]) ? was : now));
   };
   /* …also when the map comes to rest without a gesture (the first picture, a flight, a level chosen elsewhere). */

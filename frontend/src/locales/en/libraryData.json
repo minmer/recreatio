@@ -30,7 +30,21 @@
     "unknownField": "{where}: unknown field — skipped.",
     "lostRef": "{kind} “{title}”: in the text “@{token}” points to no entry — it stays as it is.",
     "counts": "New: {created}, changed: {updated}, unchanged: {unchanged}.",
-    "objectEmpty": "{where}: nothing usable in it — left as it was."
+    "objectEmpty": "{where}: nothing usable in it — left as it was.",
+    "inText": "{kind} “{title}” · in the text",
+    "twiceHead": {
+      "one": "One name points to two places — the import stops, nothing is guessed:",
+      "other": "{count} names point to two places — the import stops, nothing is guessed:"
+    },
+    "twice": "{where}: “{ref}” is in {places}. Write it as @@<base>:{ref}, or give its id.",
+    "missingLinks": {
+      "one": "One link finds no target — it is listed below.",
+      "other": "{count} links find no target — they are listed below."
+    },
+    "uncheckedLinks": {
+      "one": "One link points into a base that is not open here — not checked.",
+      "other": "{count} links point into bases that are not open here — not checked."
+    }
   },
   "patch": {
     "otherFormat": "Another format: “{given}”, but here \"{format}\" is accepted.",
@@ -306,5 +320,19 @@
   },
   "upload": {
     "progress": "File {n} of {total} · {done} of {all}"
+  },
+  "missing": {
+    "title": "Links without a target",
+    "line": "{where}: {ref}",
+    "unchecked": "{where}: {ref} (not checked — its base is not open here)",
+    "tick": {
+      "one": "Import without this link",
+      "other": "Import without these {count} links"
+    },
+    "needsTick": "Some links find no target. Look at the list and tick „import without these links“ first.",
+    "check": "Links without a target (the app asks for a tick before saving): {list}",
+    "checkUnchecked": "Not checked — their base is not part of this access: {list}",
+    "here": "this Scriptorium",
+    "hereLibrary": "this Library"
   }
 }

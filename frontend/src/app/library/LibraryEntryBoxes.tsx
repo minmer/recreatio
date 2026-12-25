@@ -8,6 +8,7 @@
  * Bibliothek `recreatio/library`, das Skryptorium `recreatio/scriptorium`.
  */
 
+import { useMissingGate } from './MissingLinks';
 import { useEffect, useState } from 'react';
 
 import { WorkspaceError } from '../core/session';
@@ -96,6 +97,7 @@ export function EntryJson({ store, entry, isNew, format, home }: {
   const t = useT();
   const label = kindOf(entry.kind)?.label.toLowerCase() ?? t('library.doc.entry').toLowerCase();
   const shaped = (doc: unknown) => (isNew ? intoThis(doc, entry.id, entry.kind, store) : doc);
+  const gate = useMissingGate();
   const preview = (doc: unknown): JsonPreview | { error: string } => {
     const planned = format.plan(shaped(doc));
     return 'error' in planned ? planned : { lines: planned.lines, warnings: planned.warnings };
@@ -110,10 +112,12 @@ export function EntryJson({ store, entry, isNew, format, home }: {
       exportDoc={() => format.exportDoc([entry])}
       description={format.describe}
       preview={preview}
+      options={(doc) => gate.options(format.plan(shaped(doc)))}
       importLabel={t('library.json.import')}
       onImport={async (doc) => {
         const planned = format.plan(shaped(doc));
         if ('error' in planned) throw new WorkspaceError(planned.error);
+        gate.guard(planned);
         for (const draft of planned.drafts) await store.save({ id: draft.id, kind: draft.kind, ...(draft.key === undefined ? {} : { key: draft.key }), data: draft.data });
         if (isNew && planned.drafts.some((d) => d.id === entry.id)) window.location.replace(home(entry.id));
         return { lines: planned.lines, warnings: planned.warnings };

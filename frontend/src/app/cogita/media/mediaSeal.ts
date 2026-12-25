@@ -17,8 +17,23 @@
 
 import { aad, derive, Field, KEY_SIZE, open, seal } from '../../core/crypto';
 
-/** Ein Stück (unversiegelt) — wie bei den Dateilinks: klein genug, dass ein abgebrochenes schnell noch einmal geht. */
-export const MEDIA_PIECE = 4 * 1024 * 1024;
+/**
+ * The smallest piece (unsealed). 2026-12-25: EVERY recording goes up in pieces, and a piece is small, so playing and jumping start
+ * after about one piece (1 MiB ≈ 2 minutes of speech at 64 kb/s). Files stored before keep their piece size in their head.
+ */
+export const MEDIA_PIECE = 1024 * 1024;
+
+/** The service takes a head and at most this many pieces (`MaxMediaParts` = 200 in `Library.Media.cs`). */
+export const MEDIA_PIECES_MAX = 199;
+
+const PIECE_STEP = 64 * 1024;
+
+/**
+ * The size of a piece for a file of `size` bytes: `max(1 MiB, size ÷ 199 rounded up to 64 KiB)`. 9 MB → nine pieces of 1 MiB;
+ * 500 MB → 196 pieces of 2.56 MiB. The head carries it, so every reader (worker, device cache, checks) follows it.
+ */
+export const pieceFor = (size: number): number =>
+  Math.max(MEDIA_PIECE, Math.ceil(Math.max(0, size) / MEDIA_PIECES_MAX / PIECE_STEP) * PIECE_STEP);
 
 /** So gross darf ein Medium sein (unversiegelt, D7) — lange Filme gehören in Segmente. */
 export const MEDIA_MAX = 500 * 1024 * 1024;
@@ -73,7 +88,7 @@ export async function fileKeyFor(epochKey: Uint8Array, fileId: string): Promise<
 const headAad = (fileId: string) => aad('library', 'media-head', fileId, Field.LibraryFile, 2);
 const pieceAad = (fileId: string, i: number, last: boolean) => aad('library', last ? 'media-piece-last' : 'media-piece', `${fileId}.${i}`, Field.LibraryFile, 2);
 
-export const piecesFor = (size: number, piece = MEDIA_PIECE): number => Math.max(1, Math.ceil(size / piece));
+export const piecesFor = (size: number, piece = pieceFor(size)): number => Math.max(1, Math.ceil(size / piece));
 
 /** Beginnt hier eine Datei in Stücken? */
 export const isPieced = (first: Uint8Array): boolean => first.length >= 8 && PIECED.every((b, i) => first[i] === b);
@@ -87,7 +102,7 @@ export function sealedSize(layout: Pick<MediaLayout, 'head' | 'piece' | 'pieces'
 }
 
 /** Der Anfang: Kennzeichen, Länge, der versiegelte Kopf. */
-export async function sealMediaHead(k: FileKey, head: MediaHead, piece = MEDIA_PIECE): Promise<Uint8Array> {
+export async function sealMediaHead(k: FileKey, head: MediaHead, piece = pieceFor(head.size)): Promise<Uint8Array> {
   const json = new TextEncoder().encode(JSON.stringify({
     v: 2, name: head.name, type: head.type, size: head.size, piece, pieces: piecesFor(head.size, piece),
     ...(head.duration === null ? {} : { duration: head.duration })
@@ -175,7 +190,7 @@ export function readRange(header: string | null, size: number): { from: number; 
 }
 
 /** Eine ganze Datei versiegeln — für die Prüfungen und kleine Dateien (das Hochladen geht Stück für Stück, `mediaStore.ts`). */
-export async function sealMedia(k: FileKey, head: MediaHead, bytes: Uint8Array, piece = MEDIA_PIECE): Promise<Uint8Array> {
+export async function sealMedia(k: FileKey, head: MediaHead, bytes: Uint8Array, piece = pieceFor(bytes.length)): Promise<Uint8Array> {
   const pieces = piecesFor(bytes.length, piece);
   const parts: Uint8Array[] = [await sealMediaHead(k, { ...head, size: bytes.length }, piece)];
   for (let i = 0; i < pieces; i++) parts.push(await sealMediaPiece(k, i, pieces, bytes.subarray(i * piece, Math.min(bytes.length, (i + 1) * piece))));

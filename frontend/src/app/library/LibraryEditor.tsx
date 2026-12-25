@@ -9,6 +9,7 @@
  * Bibliothek (2026-10-22) — eine Änderung ist sofort für alle da.
  */
 
+import { placedBase } from './namePlaces';
 import type { ReactNode } from 'react';
 
 import { IsbnTools, NumberTools, savePersons } from './BookLookup';
@@ -40,7 +41,7 @@ function defaults(kind: string, preset: Record<string, unknown>): EntryData {
 
 /** Wie die Bibliothek ihre Einträge als JSON nimmt und gibt. */
 const libraryFormat = (store: LibraryStore, name: string): EntryFormat => ({
-  plan: (doc) => planLibraryImport(doc, store),
+  plan: (doc) => planLibraryImport(doc, placedBase(store)),
   exportDoc: (entries) => exportLibrary(name, entries, store),
   describe: libraryDescription
 });

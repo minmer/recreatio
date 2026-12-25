@@ -619,7 +619,7 @@ export class LibraryStore implements Lookup {
    * des Bereichs, wie in Nauka (`cogita/files.ts`); zurück kommt der Verweis, der in ein Feld gehört.
    */
   /*
-   * 2026-12-23 — Ton und Film über 50 MB gehen in Stücken hinauf (`cogita/media/mediaStore.ts` `uploadPieces`, bis 500 MB); der
+   * 2026-12-23 — Ton und Film (since 2026-12-25 every recording, whatever its size) gehen in Stücken hinauf (`cogita/media/mediaStore.ts` `uploadPieces`, bis 500 MB); der
    * Verweis trägt dann `pieced`, `piece`, `pieces`. Alles andere bleibt EINE Hülle bis 50 MB (`cogita/media/fileLimit.ts`).
    * `onProgress(bytes, alle)`; `signal` bricht ab.
    */
@@ -654,10 +654,24 @@ export class LibraryStore implements Lookup {
     if (home === null) return Promise.resolve(null);
     if (isPiecedRef(ref)) {
       return import('../cogita/media/mediaStore')
-        .then((m) => m.piecedSource(home.owner, ref, home.keyOf))
-        .then((s) => s?.url ?? null, () => null);
+        .then(async (m) => {
+          const source = await m.piecedSource(home.owner, ref, home.keyOf);
+          /* 2026-12-25 — a recording that is really played stays on this device, sealed, piece by piece (as a whole file up to
+             50 MB did before every recording went into pieces); only where this store may keep anything. */
+          if (source !== null && this.copies) m.keepOnFirstPlay(source.url, () => m.keepFileOffline(home.owner, ref, home.keyOf));
+          return source?.url ?? null;
+        })
+        .catch(() => null);
     }
     return fileUrl(home.owner, ref, home.keyOf);
+  }
+
+  /** 2026-12-25 — keep one recording of this library on this device on purpose (it stays until dropped); `false`: not here. */
+  async keepFileHere(ref: MediaRef, onProgress?: (done: number, total: number) => void): Promise<boolean> {
+    const home = this.fileHome(ref);
+    if (home === null || !isPiecedRef(ref) || !this.copies) return false;
+    const { keepFileOffline } = await import('../cogita/media/mediaStore');
+    return keepFileOffline(home.owner, ref, home.keyOf, { asked: true, ...(onProgress === undefined ? {} : { onProgress }) });
   }
 
   /** 2026-12-23 — die ganze Datei geöffnet (Kopieren, Veröffentlichen): eine in Stücken Stück für Stück; `null`: sie öffnet sich nicht. */

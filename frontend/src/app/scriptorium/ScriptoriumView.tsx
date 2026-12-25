@@ -23,6 +23,7 @@
  * eines öffentlichen Bereichs zieht (seine Kennung bleibt).
  */
 
+import { useMissingGate, usePlanOnce } from '../library/MissingLinks';
 import { useEffect, useMemo, useState } from 'react';
 
 import { loadAreas, type AreaRow } from '../areas/area';
@@ -435,8 +436,11 @@ function ScriptoriumJson({ me, store, library }: { me: Me; store: LibraryStore; 
   const [kinds, setKinds] = useState<readonly string[]>(WRITING_KINDS.map((k) => k.kind));
   const lens = useLens(me, store);
   const format = scriptoriumFormat(store, library.name, lens, library.areaPublic === true);
+  /* 2026-12-25 — links without a target are listed, and saving waits for a tick (`library/MissingLinks.tsx`). */
+  const gate = useMissingGate();
+  const plan = usePlanOnce(format.plan);
   const preview = (doc: unknown): JsonPreview | { error: string } => {
-    const planned = format.plan(doc);
+    const planned = plan(doc);
     return 'error' in planned ? planned : { lines: planned.lines, warnings: planned.warnings, groups: (planned as ScriptoriumImportPlan).groups };
   };
   return (
@@ -457,11 +461,13 @@ function ScriptoriumJson({ me, store, library }: { me: Me; store: LibraryStore; 
         exportDoc={() => format.exportDoc(store.all().filter((e) => kinds.includes(e.kind) && isWritingKind(e.kind)))}
         description={format.describe}
         preview={preview}
+        options={(doc) => gate.options(plan(doc))}
         importLabel={t('scriptorium.view.json.import')}
         onImport={async (doc, stage) => {
           if (!library.writes) throw new WorkspaceError(t('scriptorium.view.json.readOnly'));
           const planned = format.plan(doc);
           if ('error' in planned) throw new WorkspaceError(planned.error);
+          gate.guard(planned);
           /* 2026-12-06 — in EINEM Zapis, mit Löschungen und dem Protokoll je Werk (`work/workImport.ts`). */
           return runScriptoriumImport(store, planned as ScriptoriumImportPlan, stage);
         }}

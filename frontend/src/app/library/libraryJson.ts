@@ -29,6 +29,7 @@ import { t, texts } from '../core/i18n';
 import { blockData, blockOf, type CommentBlock, type Run } from './blocks';
 import { isUuid } from './library';
 import { mapRefTokens } from './libraryMarkup';
+import { crossName, crossTokensIn, findName, type MissingLink, type NamePlace, type TwiceLink } from './findName';
 import { kindOf, LIBRARY_KINDS, outline, slug, type EntryData, type LibEntry, type LibField, type LibKind, ALIASES, aliasesOf, mapMarkups, shownMarkup, tagsOf, type Lookup } from './libraryKinds';
 import { record } from '../core/jsonKit';
 
@@ -144,6 +145,11 @@ export interface LibraryImportPlan {
   readonly unchanged: number;
   readonly lines: readonly string[];
   readonly warnings: readonly string[];
+  /**
+   * 2026-12-25 — the links that found no target, each with its place (`findName.ts`). Saving needs a tick at „import without
+   * these links" (`MissingLinks.tsx`); `unchecked` ones (a base not in reach) are only said.
+   */
+  readonly missing?: readonly MissingLink[];
 }
 
 /** Was der Plan vom Bestand wissen muss. */
@@ -157,6 +163,13 @@ export interface ImportBase {
    */
   own?(id: string): LibEntry | undefined;
   ownByKey?(key: string): LibEntry | undefined;
+  /**
+   * 2026-12-25 — EVERY PLACE A NAME MAY POINT TO (`findName.ts`): this store and what else the import can read (the knowledge
+   * bases of the lens, a planned section). With them a name found in two places stops the import, and `@@handle:@name` is read;
+   * without them (old callers) `byKey` as before. `complete` false: a name found nowhere is "not checked" (the server's check).
+   */
+  places?(): readonly NamePlace[];
+  readonly complete?: boolean;
 }
 
 /** Eine Kennung für einen Punkt einer Liste — „p" und fünf Zeichen, eindeutig in der Liste. */
@@ -231,6 +244,9 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
   }
 
   const warnings: string[] = [];
+  const missing: MissingLink[] = [];
+  const twice: TwiceLink[] = [];
+  const places = base.places?.();
 
   /* 1. Wer ist wer: bekannt (Kennung oder Schlüssel derselben Art) oder neu. */
   const placed: { raw: Record<string, unknown>; id: string; kind: string; key?: string; existing: LibEntry | undefined }[] = [];
@@ -260,14 +276,29 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
   });
 
   /* 2. Verweise: Kennung, `@schlüssel` oder blosser Schlüssel. */
+  /* 2026-12-25 — one answer per name (`findName.ts`): the document's own keys first, then every place; two places stop the import. */
+  const findRef = (v: string): { id: string } | { twice: readonly string[] } | { missing: true; unchecked?: true } => {
+    if (isUuid(v) && (usedIds.has(v) || base.get(v) !== undefined)) return { id: v };
+    const key = v.replace(/^@/, '').toLowerCase();
+    const inDoc = crossName(v) === null ? keyToId.get(key) : undefined;
+    if (inDoc !== undefined) return { id: inDoc };
+    if (places === undefined) {
+      const id = base.byKey(key)?.id;
+      return id === undefined ? { missing: true } : { id };
+    }
+    const a = findName(v, places, base.complete !== false);
+    if ('id' in a) return { id: a.id };
+    if ('twice' in a) return a;
+    return 'unchecked' in a ? { missing: true, unchecked: true } : { missing: true };
+  };
   const resolve = (value: unknown, where: string): string | null => {
     if (typeof value !== 'string' || value.trim() === '') return null;
     const v = value.trim();
-    if (isUuid(v) && (usedIds.has(v) || base.get(v) !== undefined)) return v;
-    const key = v.replace(/^@/, '').toLowerCase();
-    const id = keyToId.get(key) ?? base.byKey(key)?.id;
-    if (id === undefined) warnings.push(t('libraryData.import.refNotFound', { where, ref: v }));
-    return id ?? null;
+    const a = findRef(v);
+    if ('id' in a) return a.id;
+    if ('twice' in a) { twice.push({ where, ref: v, places: a.twice }); return null; }
+    missing.push({ where, ref: v, ...(a.unchecked === true ? { unchecked: true as const } : {}) });
+    return null;
   };
 
   const coerce = (field: LibField, value: unknown, where: string): unknown => {
@@ -440,15 +471,27 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
      * Dokument (oder des Bestands) wird hier zu seiner Kennung; was nicht
      * aufgeht, bleibt, wie es geschrieben ist — mit einer Warnung.
      */
-    const lost = new Set<string>();
-    const pinned = mapMarkups(one.kind, data, (text) => mapRefTokens(text, (token) => {
-      if (isUuid(token) && (usedIds.has(token) || base.get(token) !== undefined)) return token;
-      const id = keyToId.get(token.toLowerCase()) ?? base.byKey(token)?.id;
-      if (id === undefined) { lost.add(token); return token; }
-      return id;
-    }));
+    const lost = new Map<string, { unchecked?: true; places?: readonly string[] }>();
+    const pinned = mapMarkups(one.kind, data, (text) => {
+      /* 2026-12-25 — a link into another base stays written as it is, but it has to find its target too. */
+      for (const cross of crossTokensIn(text)) {
+        const a = findRef(cross);
+        if (!('id' in a)) lost.set(cross, 'twice' in a ? { places: a.twice } : a.unchecked === true ? { unchecked: true } : {});
+      }
+      return mapRefTokens(text, (token) => {
+        const a = findRef(token);
+        if ('id' in a) return a.id;
+        lost.set(token, 'twice' in a ? { places: a.twice } : a.unchecked === true ? { unchecked: true } : {});
+        return token;
+      });
+    });
     for (const [name, value] of Object.entries(pinned)) data[name] = value;
-    for (const token of lost) warnings.push(t('libraryData.import.lostRef', { kind: def.label, title: String(given.title ?? given.name ?? one.key ?? '').slice(0, 40), token }));
+    const inText = t('libraryData.import.inText', { kind: def.label, title: String(given.title ?? given.name ?? one.key ?? '').slice(0, 40) });
+    for (const [token, why] of lost) {
+      const ref = token.startsWith('@') ? token : `@${token}`;
+      if (why.places !== undefined) twice.push({ where: inText, ref, places: why.places });
+      else missing.push({ where: inText, ref, ...(why.unchecked === true ? { unchecked: true as const } : {}) });
+    }
 
     const key = one.key ?? one.existing?.key;
     if (one.existing !== undefined && JSON.stringify(one.existing.data) === JSON.stringify(data) && (one.existing.key ?? '') === (key ?? '')) {
@@ -459,6 +502,10 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
     if (one.existing === undefined) created += 1; else updated += 1;
   }
 
+  /* 2026-12-25 — a name in two places: never a guess, the import stops and names both. */
+  if (twice.length > 0) {
+    return { error: [t('libraryData.import.twiceHead', { count: twice.length }), ...twice.map((x) => t('libraryData.import.twice', { where: x.where, ref: x.ref, places: x.places.join(' · ') }))].join('\n') };
+  }
   drafts.sort((a, b) => spec.saveOrder.indexOf(a.kind) - spec.saveOrder.indexOf(b.kind));
 
   const byKind = spec.kinds.map((k) => [k.plural, drafts.filter((d) => d.kind === k.kind).length] as const).filter(([, n]) => n > 0);
@@ -466,7 +513,18 @@ export function planLibraryImport(doc: unknown, base: ImportBase, spec: FormatSp
     t('libraryData.import.counts', { created, updated, unchanged }),
     ...(byKind.length === 0 ? [] : [byKind.map(([label, n]) => `${label}: ${n}`).join(' · ')])
   ];
-  return { drafts, created, updated, unchanged, lines, warnings };
+  const shown = missing.filter((m, i) => missing.findIndex((x) => x.where === m.where && x.ref === m.ref) === i);
+  const real = shown.filter((m) => m.unchecked !== true).length;
+  const unchecked = shown.length - real;
+  return {
+    drafts, created, updated, unchanged, lines,
+    warnings: [
+      ...(real > 0 ? [t('libraryData.import.missingLinks', { count: real })] : []),
+      ...(unchecked > 0 ? [t('libraryData.import.uncheckedLinks', { count: unchecked })] : []),
+      ...warnings
+    ],
+    ...(shown.length > 0 ? { missing: shown } : {})
+  };
 }
 
 /**

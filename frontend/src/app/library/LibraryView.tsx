@@ -24,6 +24,8 @@
  * die Bibliothek auch lesen darf).
  */
 
+import { useMissingGate, usePlanOnce } from './MissingLinks';
+import { placedBase } from './namePlaces';
 import { useEffect, useMemo, useState } from 'react';
 
 import { loadAreas, type AreaRow } from '../areas/area';
@@ -599,8 +601,11 @@ function LibraryJson({ store, library, only, filter, label }: {
   const onlyName = (label ?? onlyDef?.plural ?? '').toLowerCase();
   const t = useT();
 
+  /* 2026-12-25 — a name finds its target in one place, or says so; links without a target wait for a tick (`MissingLinks.tsx`). */
+  const gate = useMissingGate();
+  const plan = usePlanOnce((doc: unknown) => planLibraryImport(doc, placedBase(store)));
   const preview = (doc: unknown): JsonPreview | { error: string } => {
-    const planned = planLibraryImport(doc, store);
+    const planned = plan(doc);
     return 'error' in planned ? planned : { lines: planned.lines, warnings: planned.warnings };
   };
 
@@ -624,11 +629,13 @@ function LibraryJson({ store, library, only, filter, label }: {
         exportDoc={() => exportLibrary(library.name, store.all().filter((e) => kinds.includes(e.kind) && isLibraryKind(e.kind) && (filter === undefined || filter(e))), store)}
         description={libraryDescription}
         preview={preview}
+        options={(doc) => gate.options(plan(doc))}
         importLabel={t('library.json.import')}
         onImport={async (doc, stage) => {
           if (!library.writes) throw new WorkspaceError(t('library.json.readOnly'));
-          const planned = planLibraryImport(doc, store);
+          const planned = planLibraryImport(doc, placedBase(store));
           if ('error' in planned) throw new WorkspaceError(planned.error);
+          gate.guard(planned);
           const warnings = [...planned.warnings];
           /* 2026-11-16 — in EINEM Zapis (`importSave.ts`). */
           const inputs = planned.drafts.map((draft) => ({ id: draft.id, kind: draft.kind, ...(draft.key === undefined ? {} : { key: draft.key }), data: draft.data }));

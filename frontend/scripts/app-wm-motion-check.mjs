@@ -168,21 +168,23 @@ async function ownerMap(api, tag, touch) {
   await api.sleep(1600);
   const after = await J(api, `({ open: document.querySelector('.rg-stage').dataset.rgOpen, level: document.querySelector('.rg-stage').dataset.rgLevel })`);
   ok(after.open === '' || after.open === undefined, `${tag}: one tap beside it lets it go (open "${after.open}", level ${after.level})`);
-  /* close up among towers, at rest, nothing chosen: the name of the tower nearest the middle */
+  /* close up among towers, at rest, nothing chosen: the towers in the middle name themselves (2026-12-25: most of them, not one) */
   await api.eval(`window.__h.map.current.show('region', ${JSON.stringify(leaf.key)})`);
   await api.sleep(1200);
   await api.key('Escape');
   if (touch) { await api.touchDrag(st.x, st.y - 160, st.y - 100); } else { await api.wheel(st.x, st.y - 200, -60); }
   await api.sleep(1600);
-  const name = await J(api, `(() => { const e = document.querySelector('[data-rg-centre-name]'); return e === null ? null : { id: e.dataset.rgCentreName, text: e.textContent, vis: e.style.visibility }; })()`);
-  ok(name !== null && name.text.length > 0, `${tag}: close up, the centre tower's name (${JSON.stringify(name)})`);
+  const name = await J(api, `(() => { const vis = [...document.querySelectorAll('[data-rg-name-chip]')].filter((e) => e.style.visibility === 'visible').map((e) => { const r = e.firstElementChild.getBoundingClientRect(); return { key: e.dataset.rgNameChip, text: e.textContent, l: r.left, r: r.right, t: r.top, b: r.bottom }; }); const cross = vis.some((a, i) => vis.some((b, j) => j > i && a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t)); return { towers: vis.filter((v) => v.key.startsWith('place:')).map((v) => v.text), cross }; })()`);
+  ok(name.towers.length >= 2 && !name.cross, `${tag}: close up, the towers in the middle name themselves, none covering another (${JSON.stringify(name)})`);
   await shot(api, `${tag}-centre-name`);
   if (touch) {
     const mx = st.x, my = st.y - 80;
     for (let k = 0; k < 3; k += 1) { await api.touch('touchStart', [[mx - 140, my], [mx + 140, my]]); for (let i = 1; i <= 8; i += 1) { await api.touch('touchMove', [[mx - 140 + i * 16, my], [mx + 140 - i * 16, my]]); await api.sleep(20); } await api.touch('touchEnd', []); await api.sleep(200); }
   } else for (let i = 0; i < 16; i += 1) await api.wheel(st.x, st.y - 80, 400);
   await api.sleep(1800);
-  ok(await api.eval(`!document.querySelector('[data-rg-centre-name]')`), `${tag}: zoomed out, the name is gone (level ${await api.eval(`document.querySelector('.rg-stage').dataset.rgLevel`)})`);
+  const far = await J(api, `(() => { const vis = [...document.querySelectorAll('[data-rg-name-chip]')].filter((e) => e.style.visibility === 'visible').map((e) => { const r = e.firstElementChild.getBoundingClientRect(); return { key: e.dataset.rgNameChip, text: e.textContent, l: r.left, r: r.right, t: r.top, b: r.bottom }; }); const cross = vis.some((a, i) => vis.some((b, j) => j > i && a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t)); const inv = document.querySelector('[data-rg-next-invite]')?.getBoundingClientRect(); const onInvite = inv !== undefined && vis.some((v) => v.l < inv.right && v.r > inv.left && v.t < inv.bottom && v.b > inv.top); return { towers: vis.filter((v) => v.key.startsWith('place:')).length, regions: vis.filter((v) => v.key.startsWith('region:')).map((v) => v.text), listed: document.querySelectorAll('[data-rg-name-chip^="region:"]').length, cross, onInvite, level: document.querySelector('.rg-stage').dataset.rgLevel }; })()`);
+  /* far out on a phone the island is small: a region name that would cover the invitation (or a nearer name) waits hidden */
+  ok(far.towers === 0 && far.listed >= 1 && !far.cross && !far.onInvite, `${tag}: zoomed out, the regions in the middle name themselves instead of the towers, never over the invitation (${JSON.stringify(far)})`);
   /* the invitation of the next step */
   const inv = await J(api, `(() => { const b = document.querySelector('[data-rg-next-invite]'); return b === null ? null : { kind: b.dataset.rgNextInvite, text: b.textContent.trim(), light: !!document.querySelector('.rg-next-light.mo-glow'), next: document.querySelector('.rg-stage').dataset.rgNext }; })()`);
   ok(inv !== null && inv.text.length > 3 && inv.light, `${tag}: the next step invites (${JSON.stringify(inv)})`);

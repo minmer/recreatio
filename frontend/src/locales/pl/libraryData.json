@@ -30,7 +30,27 @@
     "unknownField": "{where}: nieznane pole — pominięte.",
     "lostRef": "{kind} „{title}”: w tekście „@{token}” nie wskazuje żadnego wpisu — zostaje, jak jest.",
     "counts": "Nowe: {created}, zmienione: {updated}, bez zmian: {unchanged}.",
-    "objectEmpty": "{where}: nic użytecznego — zostaje bez zmian."
+    "objectEmpty": "{where}: nic użytecznego — zostaje bez zmian.",
+    "inText": "{kind} „{title}” · w tekście",
+    "twiceHead": {
+      "one": "Jedna nazwa wskazuje dwa miejsca — import się zatrzymuje, nic nie jest zgadywane:",
+      "few": "{count} nazwy wskazują dwa miejsca — import się zatrzymuje, nic nie jest zgadywane:",
+      "many": "{count} nazw wskazuje dwa miejsca — import się zatrzymuje, nic nie jest zgadywane:",
+      "other": "{count} nazwy wskazuje dwa miejsca — import się zatrzymuje, nic nie jest zgadywane:"
+    },
+    "twice": "{where}: „{ref}” jest w: {places}. Zapisz to jako @@<baza>:{ref} albo podaj identyfikator.",
+    "missingLinks": {
+      "one": "Jeden odnośnik nie znajduje celu — jest wymieniony niżej.",
+      "few": "{count} odnośniki nie znajdują celu — są wymienione niżej.",
+      "many": "{count} odnośników nie znajduje celu — są wymienione niżej.",
+      "other": "{count} odnośnika nie znajduje celu — są wymienione niżej."
+    },
+    "uncheckedLinks": {
+      "one": "Jeden odnośnik wskazuje bazę, która nie jest tu otwarta — nie sprawdzono.",
+      "few": "{count} odnośniki wskazują bazy, które nie są tu otwarte — nie sprawdzono.",
+      "many": "{count} odnośników wskazuje bazy, które nie są tu otwarte — nie sprawdzono.",
+      "other": "{count} odnośnika wskazuje bazy, które nie są tu otwarte — nie sprawdzono."
+    }
   },
   "patch": {
     "otherFormat": "Inny format: „{given}”, a tu przyjmowany jest \"{format}\".",
@@ -314,5 +334,21 @@
   },
   "upload": {
     "progress": "Plik {n} z {total} · {done} z {all}"
+  },
+  "missing": {
+    "title": "Odnośniki bez celu",
+    "line": "{where}: {ref}",
+    "unchecked": "{where}: {ref} (nie sprawdzono — jego baza nie jest tu otwarta)",
+    "tick": {
+      "one": "Importuj bez tego odnośnika",
+      "few": "Importuj bez tych {count} odnośników",
+      "many": "Importuj bez tych {count} odnośników",
+      "other": "Importuj bez tych {count} odnośnika"
+    },
+    "needsTick": "Niektóre odnośniki nie znajdują celu. Przejrzyj listę i najpierw zaznacz „importuj bez tych odnośników”.",
+    "check": "Odnośniki bez celu (aplikacja przed zapisem prosi o zaznaczenie): {list}",
+    "checkUnchecked": "Nie sprawdzono — ich baza nie należy do tego dostępu: {list}",
+    "here": "to Skryptorium",
+    "hereLibrary": "ta Biblioteka"
   }
 }

@@ -5,6 +5,7 @@
  * `poziomy[/<knoten>]` öffnen sie.
  */
 
+import { useMissingGate, usePlanOnce } from '../../library/MissingLinks';
 import { useT, type T } from '../../core/i18n';
 import { WorkspaceError } from '../../core/session';
 import { JsonPanel, type JsonPreview } from '../../ui/JsonPanel';
@@ -24,6 +25,8 @@ export function LevelImport({ ctx, node, summary }: { ctx: WorkCtx; node: WorkNo
   const t = useT();
   const { store, library, lens, work } = ctx;
   const format = scriptoriumFormat(store, library.name, lens, library.areaPublic === true);
+  const gate = useMissingGate();
+  const plan = usePlanOnce(format.plan);
   const entries = () => {
     const nodes = node === undefined ? work.model.roots : [node, ...node.children];
     const out = nodes.map((n) => store.get(n.id)).filter((e) => e !== undefined);
@@ -39,14 +42,16 @@ export function LevelImport({ ctx, node, summary }: { ctx: WorkCtx; node: WorkNo
         exportDoc={() => format.exportDoc(entries())}
         description={format.describe}
         preview={(doc) => {
-          const planned = format.plan(doc);
+          const planned = plan(doc);
           return 'error' in planned ? planned : { lines: planned.lines, warnings: planned.warnings, groups: (planned as { groups?: JsonPreview['groups'] }).groups };
         }}
+        options={(doc) => gate.options(plan(doc))}
         importLabel={t('workUi.levels.importButton')}
         onImport={async (doc, stage) => {
           if (ctx.readOnly) throw new WorkspaceError(t('scriptorium.view.json.readOnly'));
           const planned = format.plan(doc);
           if ('error' in planned) throw new WorkspaceError(planned.error);
+          gate.guard(planned);
           return runScriptoriumImport(store, planned as ScriptoriumImportPlan, stage);
         }}
       />

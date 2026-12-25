@@ -6,6 +6,10 @@
  * der Seite geht über jeden Bereich auf, für den er verpackt ist, und über die
  * führende Rolle; eine ganze Seite kommt offen zurück, als wäre nichts — und
  * ohne Schlüssel leer und `locked`, nie als Hüllen.
+ *
+ * 0155 — die Dateien: eine Datei geht nur unter IHRER Kennung auf, ihre Hülle nur
+ * unter dem Schlüssel und der Fassung der Seite; ein neuer Seitenschlüssel verpackt
+ * nur die Hülle neu; die Seite öffnet genau die Dateien, die sie nennt.
  */
 import { useLocale } from './i18n-node.mjs';
 await useLocale('pl');
@@ -27,8 +31,9 @@ globalThis.BroadcastChannel = undefined;
 
 const workspace = await mkdtemp(join(tmpdir(), 'app-seal-'));
 await build({
-  entryPoints: ['src/app/pages/pageSeal.ts'],
+  entryPoints: ['src/app/pages/pageSeal.ts', 'src/app/pages/pageFileSeal.ts', 'src/app/pages/openedFiles.ts'],
   bundle: true,
+  splitting: true,
   format: 'esm',
   platform: 'node',
   outdir: workspace,
@@ -39,6 +44,8 @@ await build({
 });
 
 const m = await import(pathToFileURL(join(workspace, 'pageSeal.js')).href);
+const files = await import(pathToFileURL(join(workspace, 'pageFileSeal.js')).href);
+const openedFiles = await import(pathToFileURL(join(workspace, 'openedFiles.js')).href);
 
 let failed = 0;
 let passed = 0;
@@ -150,6 +157,60 @@ check('titles in a list: open, opened, or nothing', [
   await m.openSealedTitle('Offen', null),
   await m.openSealedTitle(raw.title, null)
 ], ['Offen', null]);
+
+/* ── 0155: die Dateien ──────────────────────────────────────────────────────── */
+
+const FILE = '01a15623-0000-7000-8000-0000000000e1';
+const FILE2 = '01a15623-0000-7000-8000-0000000000e2';
+const photo = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...Array.from({ length: 300 }, (_, i) => i % 251)]);
+const pageKey = { id: SLUG, v: 3, key: random() };
+const sealedFile = await files.sealFile(pageKey, FILE, photo, 'made-up-photo.png', 'image/png');
+
+check('a file meta is an envelope under the page key version — the shape the service checks',
+  [m.isEnvelope(sealedFile.meta), sealedFile.meta.startsWith('rcs1.3.'), sealedFile.meta.includes('made-up')], [true, true, false]);
+check('the sealed file is longer by header, nonce and tag, and is not the file', [sealedFile.body.length === photo.length + 48,
+  Buffer.from(sealedFile.body).includes(Buffer.from(photo.slice(0, 16)))], [true, false]);
+const meta = await files.openFileMeta(pageKey, FILE, sealedFile.meta);
+check('the meta opens to name, type and size', [meta?.n, meta?.t, meta?.s], ['made-up-photo.png', 'image/png', photo.length]);
+check('… the file to the same bytes', Array.from(await files.openFileBody(meta, FILE, sealedFile.body)), Array.from(photo));
+check('a meta does not open under another file id', await files.openFileMeta(pageKey, FILE2, sealedFile.meta), null);
+check('… nor under another page key', await files.openFileMeta({ ...pageKey, key: random() }, FILE, sealedFile.meta), null);
+check('… nor under another version of the same key', await files.openFileMeta({ ...pageKey, v: 4 }, FILE, sealedFile.meta), null);
+check('a file body does not open under another file id', await files.openFileBody(meta, FILE2, sealedFile.body).then(() => 'opened', () => 'refused'), 'refused');
+
+const nextKey = { id: SLUG, v: 4, key: random() };
+const rewrapped = await files.rewrapMeta(pageKey, nextKey, FILE, sealedFile.meta);
+const metaAgain = await files.openFileMeta(nextKey, FILE, rewrapped);
+check('a new page key: the meta rewrapped opens under it, with the same file key', [rewrapped.startsWith('rcs1.4.'), metaAgain?.k === meta?.k], [true, true]);
+check('… and no longer under the old one', await files.openFileMeta(pageKey, FILE, rewrapped), null);
+check('rewrapping with the wrong old key gives nothing', await files.rewrapMeta(nextKey, pageKey, FILE, sealedFile.meta), null);
+
+const content = { title: 'Rada', parts: [{ config: JSON.stringify({ url: `page-image:${FILE.toUpperCase()}` }) }], menu: { items: [{ image: `page-image:${FILE}` }] } };
+check('the files a page names, wherever they stand', [...files.usedFileIds(content)], [FILE]);
+
+/* Die Seite öffnet genau die Dateien, die sie nennt: eine zweite liegt nur bei ihr. */
+const second = await files.sealFile(pageKey, FILE2, photo, 'other.png', 'image/png');
+const fetched = [];
+const servedBody = new Map([[FILE, sealedFile.body], [FILE2, second.body]]);
+globalThis.fetch = async (url) => {
+  const id = String(url).split('/').pop();
+  fetched.push(id);
+  return new Response(servedBody.get(id), { status: 200, headers: { 'Content-Type': 'application/octet-stream' } });
+};
+await files.openPageFiles(pageKey, [{ id: FILE, m: sealedFile.meta }, { id: FILE2, m: second.meta }], files.usedFileIds(content));
+const shown = openedFiles.openedFile(FILE);
+check('opening a page fetches only the files it names', fetched, [FILE]);
+check('… and keeps them as a browser address with name and type', [shown?.url.startsWith('blob:'), shown?.type, shown?.name, openedFiles.openedNameOf(`page-image:${FILE}`)],
+  [true, 'image/png', 'made-up-photo.png', 'made-up-photo.png']);
+const { resolveObjectURL } = await import('node:buffer');
+check('… the bytes behind the address are the file', Array.from(new Uint8Array(await resolveObjectURL(shown.url).arrayBuffer())), Array.from(photo));
+await files.openPageFiles(pageKey, [{ id: FILE, m: sealedFile.meta }], null);
+check('a file already open is not fetched again', fetched.filter((id) => id === FILE).length, 1);
+const broken = await files.sealFile({ ...pageKey, key: random() }, FILE2, photo, 'x.png', 'image/png');
+await files.openPageFiles(pageKey, [{ id: FILE2, m: broken.meta }], null);
+check('a file whose meta does not open stays closed — like a missing file', openedFiles.openedFile(FILE2), null);
+openedFiles.forgetOpened();
+check('signing out forgets every opened file', openedFiles.openedFile(FILE), null);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

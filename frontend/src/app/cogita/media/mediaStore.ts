@@ -1,7 +1,7 @@
 /**
  * 2026-12-11 — MEDIEN DER BAZA: hochladen, abspielen, prüfen (documentation/cogita-layers/DESIGN.md §5, D5–D7, D23).
  *
- * <b>Hochladen</b>: im Browser gemessen (`probeMedia`: Dauer, Art, Grösse), Stück für Stück versiegelt (`mediaSeal.ts`, 4 MiB,
+ * <b>Hochladen</b>: im Browser gemessen (`probeMedia`: Dauer, Art, Grösse), Stück für Stück versiegelt (`mediaSeal.ts` `pieceFor`: 1 MiB and more,
  * der Schlüssel der Datei aus dem jüngsten Epochenschlüssel des Bereichs) und einzeln geschickt —
  * `PUT /workspace/library/{id}/media/{fileId}/part/{n}` (n = 0 der Kopf, 1… die Stücke; jedes bis zu dreimal), dann
  * `POST …/finish?epoch&parts`: der Dienst setzt sie zu EINER versiegelten Datei zusammen, eine Zeile `app.library_file` wie jede
@@ -23,14 +23,14 @@ import { spaceRefusal } from '../files';
 import type { MediaDoc, PiecedRef } from '../layers/layers';
 import type { CogitaLibrary } from '../store';
 import {
-  fileKeyFor, HEAD_MAX, headEnd, isPieced, MEDIA_MAX, MEDIA_PIECE, mediaCacheName, mediaCacheUrl, openMediaHead, openMediaPiece,
-  pieceSpan, piecesFor, sealMediaHead, sealMediaPiece, type FileKey, type MediaLayout
+  fileKeyFor, HEAD_MAX, headEnd, isPieced, MEDIA_MAX, mediaCacheName, mediaCacheUrl, openMediaHead, openMediaPiece,
+  pieceFor, pieceSpan, piecesFor, sealMediaHead, sealMediaPiece, type FileKey, type MediaLayout
 } from './mediaSeal';
 import { cleanSvgFile } from './svgClean';
 import { mediaTypeOf, mimeOf } from './mime';
 import type { MediaRef } from '../schema';
 
-export { keepOffline, dropOffline, offlineWanted, offlineState, storyMediaDocs, keepStoryOffline } from './mediaOffline';
+export { keepOffline, dropOffline, offlineWanted, offlineState, storyMediaDocs, keepStoryOffline, keepFileOffline, fileOfflineState, dropFileOffline } from './mediaOffline';
 export { packCourse, readPackage, packageText } from './mediaPackage';
 
 /** Was beim Hochladen im Browser gemessen wird (nie aus einem Import übernommen). */
@@ -203,16 +203,17 @@ export async function uploadPieces(
   const fileId = newId();
   const k = await fileKeyFor(newest.key, fileId);
   const name = cleanName(file.name);
-  const pieces = piecesFor(file.size);
+  const piece = pieceFor(file.size);
+  const pieces = piecesFor(file.size, piece);
   onProgress?.(0, file.size);
-  await putPart(libraryId, fileId, 0, await sealMediaHead(k, { name, type: probe.mime, size: file.size, duration: probe.duration }), signal);
+  await putPart(libraryId, fileId, 0, await sealMediaHead(k, { name, type: probe.mime, size: file.size, duration: probe.duration }, piece), signal);
   for (let i = 0; i < pieces; i++) {
-    const plain = new Uint8Array(await file.slice(i * MEDIA_PIECE, Math.min(file.size, (i + 1) * MEDIA_PIECE)).arrayBuffer());
+    const plain = new Uint8Array(await file.slice(i * piece, Math.min(file.size, (i + 1) * piece)).arrayBuffer());
     await putPart(libraryId, fileId, i + 1, await sealMediaPiece(k, i, pieces, plain), signal);
-    onProgress?.(Math.min(file.size, (i + 1) * MEDIA_PIECE), file.size);
+    onProgress?.(Math.min(file.size, (i + 1) * piece), file.size);
   }
   await finishPieces(libraryId, fileId, newest.epoch, pieces + 1, signal);
-  return { file: fileId, type: mediaTypeOf(probe.mime), name, mime: probe.mime, library: libraryId, pieced: true, piece: MEDIA_PIECE, pieces };
+  return { file: fileId, type: mediaTypeOf(probe.mime), name, mime: probe.mime, library: libraryId, pieced: true, piece, pieces };
 }
 
 /** Zusammensetzen lassen — ein abgebrochenes `finish` darf noch einmal kommen (der Dienst sagt dann `already`). */
@@ -335,8 +336,8 @@ function openOnce(slot: string, make: () => Promise<OpenedMedia>): Promise<Opene
 }
 
 /** 2026-12-23 — eine Datei in Stücken einer Bibliothek ohne Baza (`LibraryStore`): ihr Kopf, mit den Schlüsseln, die der Speicher hält. */
-const openPieced = (libraryId: string, ref: MediaRef, keyOf: EpochKeys): Promise<OpenedMedia> =>
-  openOnce(`${libraryId}:${ref.file}`, () => openHeadWith(libraryId, ref, keyOf));
+export const openPieced = (libraryId: string, ref: MediaRef, keyOf: EpochKeys, seat?: string): Promise<OpenedMedia> =>
+  openOnce(`${seat ?? ''}:${libraryId}:${ref.file}`, () => openHeadWith(libraryId, ref, keyOf, seat));
 
 export { isPiecedRef } from './fileLimit';
 
@@ -462,14 +463,37 @@ const releasers = new Map<string, () => void>();
  * Service Worker in Bereichen — springen holt nur die Stücke an der Stelle —, ohne ihn bis 100 MB als Blob. Auch ohne Konto
  * (die Schlüssel, die der Speicher hält; die Hülle einer öffentlichen Bibliothek). `null`: sie lässt sich nicht öffnen.
  */
-export async function piecedSource(libraryId: string, ref: MediaRef, keyOf: EpochKeys): Promise<{ readonly url: string; release(): void } | null> {
-  const o = await openPieced(libraryId, ref, keyOf).catch(() => null);
+export async function piecedSource(libraryId: string, ref: MediaRef, keyOf: EpochKeys, seat?: string): Promise<{ readonly url: string; release(): void } | null> {
+  const o = await openPieced(libraryId, ref, keyOf, seat).catch(() => null);
   if (o === null) return null;
   return sourceOf(o, () => blobOf(o)).catch(() => null);
 }
 
+/**
+ * 2026-12-25 — run `run` the first time an `<audio>`/`<video>` with this address really plays (`LibraryStore.openFile`: the
+ * recording then stays on this device, `keepFileOffline`), never only because a page opened it. Forgotten on release.
+ */
+export function keepOnFirstPlay(url: string, run: () => Promise<unknown>): void {
+  keepOnPlay.set(url, () => run().then(() => undefined, () => undefined));
+}
+
+const keepOnPlay = new Map<string, () => Promise<void>>();
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  /* `play` does not bubble: listen while it goes down. */
+  document.addEventListener('play', (e) => {
+    const el = e.target;
+    if (!(el instanceof HTMLMediaElement)) return;
+    const run = keepOnPlay.get(el.currentSrc) ?? keepOnPlay.get(el.src);
+    if (run === undefined) return;
+    keepOnPlay.delete(el.currentSrc);
+    keepOnPlay.delete(el.src);
+    void run();
+  }, true);
+}
+
 /** Eine Adresse wieder freigeben (der Strom beim Service Worker, oder der Blob) — eine unbekannte: nichts. */
 export function releaseSource(url: string): void {
+  keepOnPlay.delete(url);
   const release = releasers.get(url);
   if (release !== undefined) release();
 }
@@ -485,7 +509,7 @@ async function sourceOf(o: OpenedMedia, whole: () => Promise<Blob>): Promise<{ r
     streams.set(stream, reg);
     if (await talk(sw, { type: 'media-register', stream, reg })) {
       const url = new URL(`media-stream/${stream}`, document.baseURI).href;
-      const release = () => { releasers.delete(url); streams.delete(stream); void talk(sw, { type: 'media-release', stream }); };
+      const release = () => { releasers.delete(url); keepOnPlay.delete(url); streams.delete(stream); void talk(sw, { type: 'media-release', stream }); };
       releasers.set(url, release);
       return { url, release };
     }
@@ -493,7 +517,7 @@ async function sourceOf(o: OpenedMedia, whole: () => Promise<Blob>): Promise<{ r
   }
   if (o.layout.head.size > BLOB_MAX) throw new WorkspaceError(t('cogitaMedia.errors.needsWorker', { mb: BLOB_MAX / 1024 / 1024 }));
   const url = URL.createObjectURL(await whole());
-  const release = () => { releasers.delete(url); URL.revokeObjectURL(url); };
+  const release = () => { releasers.delete(url); keepOnPlay.delete(url); URL.revokeObjectURL(url); };
   releasers.set(url, release);
   return { url, release };
 }

@@ -309,15 +309,22 @@ transcript when there is none; a PDF no entry names becomes a material „Orygin
 (folder or file name = project key, else the only project); missing and unused files are listed; a re-import takes over
 stored files by id or path (nothing twice); a recording over 500 MB or another file over 50 MB needs a web address instead.
 
-**Long recordings** (2026-12-23, `cogita/media/fileLimit.ts`): the limit of a file comes from ONE function. Audio and video
-over 50 MB go up in pieces (`LibraryStore.upload` → `mediaStore.ts` `uploadPieces`, 4 MiB each, up to 500 MB, each piece
-retried); everything else stays one envelope up to 50 MB. The reference keeps `pieced`, `piece` and `pieces` through saving,
+**Recordings in pieces** (2026-12-23, every recording since 2026-12-25, `cogita/media/fileLimit.ts`): the limit of a file comes
+from ONE function. Every audio and video file, short or long, goes up in pieces (`LibraryStore.upload` → `mediaStore.ts`
+`uploadPieces`, up to 500 MB, each piece retried). The piece size is `mediaSeal.ts` `pieceFor(size)` =
+max(1 MiB, size ÷ 199 rounded up to 64 KiB): a 9 MB sermon is nine pieces of 1 MiB and starts after the first one; 500 MB is
+196 pieces of 2.56 MiB, within the service's 200 parts. The head carries the size, so files stored before (one envelope, or
+4 MiB pieces) play as they are. Everything else stays one envelope up to 50 MB. The reference keeps `pieced`, `piece` and `pieces` through saving,
 export, import and the import check. `LibraryStore.openFile` plays such a file through the service worker in ranges, so a
 jump fetches only the pieces at that point. This also works for readers without an account, through the public sealed copy.
 `SermonPlayer` releases the stream when it closes (`releaseSource`). `LibraryStore.fileBlob` opens it piece by piece for
 copying (`carryFiles`) and publishing (`publishRun.ts`), and the copy is sealed again in pieces. Deleting is the same for
-both kinds: one `library_file` row. Recordings in pieces are not kept on the device; they play only online. Check:
-`app-library-long-media-check`.
+both kinds: one `library_file` row. **On the device:** a recording that really plays (not one a page only opened) up to 50 MB
+(25 MB in the browser) stays on the device, sealed, piece by piece, in the cache the service worker reads first
+(`mediaOffline.ts` `keepFileOffline`, `LibraryStore.openFile` → `keepOnFirstPlay`); only in an account's store, never in the
+strict mode, emptied at signing out; 200 MB (1 GB in the app) in all, the longest unused first. `LibraryStore.keepFileHere`
+keeps one on purpose, of any size. So a kept recording plays with the network off. `cogita/files.ts` `fileUrl` plays a pieced
+reference too, wherever it is shown. Check: `app-library-long-media-check` (and `app-media-check`).
 
 **Stations** (kind `station`: place, parish, from, to, role, note, picture): a text or delivery without `place` gets the
 station of its date, shown as derived, never stored (`stations.ts`). Overlaps are a warning.

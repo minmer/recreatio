@@ -165,6 +165,8 @@ await SessionLinkChecks.RunAsync(Check);
 await ChatDeleteChecks.RunAsync(Check);
 /* 2026-12-24 — Phase 1, part 1 (PEOPLE-AND-GROUPS.md §17): signed changes of pages, modules, menus; message record version 2. */
 await ChangeChecks.RunAsync(Check);
+/* 2026-12-25 — 0155: files of a sealed page are sealed too; a stranger with the id gets nothing readable. */
+await PageFileSealChecks.RunAsync(Check);
 /* 2026-12-24 — Phase 1, part 2: where a seat or role appears, under R1–R7 (PEOPLE-AND-GROUPS.md §10.1 BB3). */
 await WhereChecks.RunAsync(Check);
 /* 2026-12-24 — Phase 1, part 3: the group window — its history only for who leads it, people by link (§17.3). */

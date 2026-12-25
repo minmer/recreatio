@@ -12,6 +12,8 @@ import { CogitaLibrary } from '../cogita/store';
 import type { EntryFormat } from '../library/LibraryEntryBoxes';
 import { loadedStores, type LibraryStore } from '../library/libraryStore';
 import { PUBLICATION_KIND } from '../library/libraryKinds';
+import type { NamePlace } from '../library/findName';
+import { knowledgePlace, storePlaces } from '../library/namePlaces';
 import { entryByNameIn, entryRefIn, kindRefIn, type ScriptoriumLens } from './lens';
 import { exportScriptorium, scriptoriumDescription } from './scriptoriumJson';
 import { candidateOf, knowledgeSectionDescription, planCombinedImport, type KnowledgeCandidate } from './work/combinedImport';
@@ -42,6 +44,18 @@ function basesIn(lens: ScriptoriumLens | null): () => readonly KnowledgeCandidat
 }
 
 /**
+ * 2026-12-25 — WHERE A NAME OF THE IMPORT MAY POINT (`library/findName.ts`): the neighbours of this Scriptorium (the Library,
+ * Liturgia, other Scriptoria open here) and every knowledge base of the lens, with its lasting name for `@@handle:@name`.
+ * This Scriptorium itself is added by the planner.
+ */
+function placesIn(store: LibraryStore, lens: ScriptoriumLens | null): () => readonly NamePlace[] {
+  return () => [
+    ...storePlaces(store, true).slice(1),
+    ...basesIn(lens)().map((c) => knowledgePlace(c.open(), c.name, c.handle))
+  ];
+}
+
+/**
  * 2026-12-23 — HAS IT A PUBLICATION? Publications lie in the Scriptoria of public areas (`sermons/publish.ts`); every one this browser
  * has open counts (the sermon desk opens them). An import never removes such an entry.
  */
@@ -53,7 +67,7 @@ function publishedIn(store: LibraryStore): (id: string) => boolean {
 
 /** `isPublic` (2026-12-23): the Scriptorium lies in a public area — the import refuses texts of `origin: quoted`. */
 export const scriptoriumFormat = (store: LibraryStore, name: string, lens: ScriptoriumLens | null, isPublic = false): EntryFormat => ({
-  plan: (doc) => planCombinedImport(doc, store, { kindRef: kindRefIn(lens), entryByName: entryByNameIn(lens), entryRef: entryRefIn(lens), bases: basesIn(lens), isPublic, published: publishedIn(store) }),
+  plan: (doc) => planCombinedImport(doc, store, { kindRef: kindRefIn(lens), entryByName: entryByNameIn(lens), entryRef: entryRefIn(lens), bases: basesIn(lens), isPublic, published: publishedIn(store), places: placesIn(store, lens) }),
   exportDoc: (entries) => exportScriptorium(name, entries, store),
   describe: () => `${scriptoriumDescription()}\n\n${knowledgeSectionDescription()}`
 });

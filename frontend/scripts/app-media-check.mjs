@@ -134,7 +134,7 @@ const lib = {
   docs: (kind) => (kind === 'media' ? docs : []),
   store: { keysOf: async (epochs) => new Map([...epochs].filter((e) => e === 2).map((e) => [e, epochKey])), writeKeyNow: async () => ({ epoch: 2, key: epochKey }) }
 };
-const audio = bytes(4 * 1024 * 1024 + 777, 3);
+const audio = bytes(1024 * 1024 + 777, 3);
 const file = new File([audio], 'Misja ISS — odcinek 1.mp3', { type: '' });
 const progress = [];
 const media = await M.uploadMedia(lib, file, (d, t) => progress.push([d, t]));
@@ -186,9 +186,9 @@ const media = await M.uploadMedia(lib, file, (d, t) => progress.push([d, t]));
   const ack = await new Promise((resolve) => { const ch = new MessageChannel(); ch.port1.onmessage = (m) => { resolve(m.data); ch.port1.close(); }; handlers.message({ data: { type: 'media-register', stream: 'stream-0001', reg }, ports: [ch.port2] }); });
   check('worker: registration acknowledged', ack, { ok: true });
   server.requests.length = 0;
-  const part = await fetchVia('stream-0001', `bytes=${4 * 1024 * 1024 - 5}-${4 * 1024 * 1024 + 4}`);
-  check('worker: 206 with exactly the asked bytes across two pieces', [part.status, part.range, part.length, part.type, same(part.body, audio.subarray(4 * 1024 * 1024 - 5, 4 * 1024 * 1024 + 5))],
-    [206, `bytes ${4 * 1024 * 1024 - 5}-${4 * 1024 * 1024 + 4}/${audio.length}`, '10', 'audio/mpeg', true]);
+  const part = await fetchVia('stream-0001', `bytes=${1024 * 1024 - 5}-${1024 * 1024 + 4}`);
+  check('worker: 206 with exactly the asked bytes across two pieces', [part.status, part.range, part.length, part.type, same(part.body, audio.subarray(1024 * 1024 - 5, 1024 * 1024 + 5))],
+    [206, `bytes ${1024 * 1024 - 5}-${1024 * 1024 + 4}/${audio.length}`, '10', 'audio/mpeg', true]);
   check('worker: fetched only the two covering pieces, by Range', server.requests.filter((r) => r.startsWith('range')).length, 2);
   const all = await fetchVia('stream-0001', null);
   check('worker: without Range the whole file, 200', [all.status, all.length, same(all.body, audio)], [200, String(audio.length), true]);

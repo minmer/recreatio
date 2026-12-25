@@ -7,6 +7,7 @@
  * und tragen ihre Marke, bis jemand „Sprawdzone" sagt.
  */
 
+import { useMissingGate, usePlanOnce } from '../../library/MissingLinks';
 import { useCallback, useMemo, useState } from 'react';
 
 import { useT } from '../../core/i18n';
@@ -233,16 +234,20 @@ export function AiPanel({ desk, sermon, deliveryId }: { desk: SermonDesk; sermon
   const { store, library } = desk;
   const format = scriptoriumFormat(store, library.name, desk.lens, library.areaPublic === true);
   const delivery = sermon.deliveries.find((d) => d.id === deliveryId) ?? null;
+  const gate = useMissingGate();
+  const plan = usePlanOnce(format.plan);
   return (
     <JsonPanel
       summary={t('sermons.ai.summary')} lead={t('sermons.ai.lead')} fileName={`kazanie-${sermon.date || sermon.id.slice(0, 8)}.json`}
       exportDoc={() => exportScriptorium(library.name, [sermon.text, ...sermon.deliveries], store)}
       description={() => sermonPrompt(sermon, delivery, { sermons: desk.sermons, structures: desk.structures, topics: desk.topics, look: store })}
-      preview={(doc) => { const planned = format.plan(doc); return 'error' in planned ? planned : { lines: planned.lines, warnings: planned.warnings, groups: (planned as { groups?: JsonPreview['groups'] }).groups }; }}
+      preview={(doc) => { const planned = plan(doc); return 'error' in planned ? planned : { lines: planned.lines, warnings: planned.warnings, groups: (planned as { groups?: JsonPreview['groups'] }).groups }; }}
+      options={(doc) => gate.options(plan(doc))}
       importLabel={t('sermons.ai.import')}
       onImport={async (doc, stage) => {
         const planned = format.plan(doc);
         if ('error' in planned) throw new Error(planned.error);
+        gate.guard(planned);
         const done = await runScriptoriumImport(store, planned as ScriptoriumImportPlan, stage);
         return { lines: [...done.lines, t('sermons.ai.checkNow')], warnings: done.warnings };
       }}

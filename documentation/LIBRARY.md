@@ -418,8 +418,9 @@ composer takes them from its piece. Typing a performer that starts like an ensem
 - **Files of a score:** the full score, separate parts, notation files (PDF, images, MusicXML, MIDI), each with what
   it is.
 - Files are uploaded only after the entry is saved, and only for writers. Each file is encrypted in the browser under
-  the area's key, like every entry (`library_file`; audio and video up to 500 MB in pieces, every other file up to 50 MB —
-  `cogita/media/fileLimit.ts`; the library limit below). The list of files is saved
+  the area's key, like every entry (`library_file`; audio and video up to 500 MB, always in pieces of `pieceFor(size)` ≥ 1 MiB,
+  so they play after the first piece and a played one stays on the device — SCRIPTORIUM.md „Recordings in pieces"; every other
+  file up to 50 MB — `cogita/media/fileLimit.ts`; the library limit below). The list of files is saved
   at once with every upload, replacement or removal (`entryDraft.commit`), not after the usual pause: the file is
   already on the server, and a closed tab must not leave it without its entry. A file is opened only when
   someone asks: „▶ Odsłuchaj” plays a track, „Pokaż” shows a PDF or image in place, anything else downloads. A page
