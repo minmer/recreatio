@@ -13,32 +13,7 @@
  * so a take may begin before session time 0. Pure.
  */
 
-import type { Score } from '../../music/score/score';
 import type { CompSegment } from '../store/model';
-
-/* -- tempo and meter ---------------------------------------------------------------------------------------------------------- */
-
-/** Tempo (quarter notes per minute) and time signature at a point. */
-export interface MeterAt {
-  readonly bpm: number;
-  readonly beats: number;
-  readonly beatType: number;
-}
-
-/** The tempo and time signature in force at `quarters` (the last change at or before it; 120 bpm and 4/4 without any). */
-export function meterAt(score: Pick<Score, 'tempo' | 'times'>, quarters: number): MeterAt {
-  let bpm = 120;
-  for (const p of score.tempo) if (p.at <= quarters + 1e-9) bpm = p.bpm;
-  let beats = 4, beatType = 4;
-  for (const t of score.times) if (t.at <= quarters + 1e-9) { beats = t.beats; beatType = t.beatType; }
-  return { bpm, beats, beatType };
-}
-
-/** One bar, seconds: beats × (4 / beatType) quarters at `bpm` quarters per minute. */
-export const barSeconds = (m: MeterAt): number => (m.beats * (4 / m.beatType) * 60) / m.bpm;
-
-/** The count-in: `bars` bars of the meter at the start point. */
-export const countInSeconds = (m: MeterAt, bars: number): number => Math.max(0, bars) * barSeconds(m);
 
 /* -- the plan of a take ------------------------------------------------------------------------------------------------------- */
 
@@ -51,7 +26,7 @@ export interface TakeRequest {
   readonly end: number;
   /** The music plays this long before `from`. */
   readonly preRollS: number;
-  /** Clicks only, before the music. */
+  /** Clicks only, before the music (`countInSeconds` of `headphoneMix.ts`). */
   readonly countInS: number;
   /** A reference tone before the count-in (0: none). */
   readonly referenceS?: number;

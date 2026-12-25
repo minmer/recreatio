@@ -18,15 +18,11 @@ import type { LibraryStore } from '../../library/libraryStore';
 import { newId } from '../../core/ids';
 import { isObject } from '../../core/jsonKit';
 import type { EditList, NoteEdit } from '../dsp/types';
+import type { History } from '../dsp/editList';
 import { TAKE, type TakeDoc } from './model';
 import { docBytes, editsOf, ENTRY_MAX, HISTORY, mustGet, saveOf, studioIndex, StudioError } from './docs';
 import { canonicalJson } from './renders';
 
-/** Undo and redo around the present edit list (the shape of `dsp/editList.ts`'s history). */
-export interface EditHistory {
-  readonly past: readonly EditList[];
-  readonly future: readonly EditList[];
-}
 
 /** One step: per note its new edit (`null`: none any more), per other field of the edit list its new value (`null`: absent). */
 interface EditStep {
@@ -72,14 +68,17 @@ export function applyStep(a: EditList, step: EditStep): EditList {
   return editsOf(out);
 }
 
-/** The history as stored: states = past, present, future; the oldest whole, the rest as steps; folded to fit one entry. Pure. */
-export function encodeHistory(take: string, session: string, present: EditList, history: EditHistory, max = ENTRY_MAX): HistoryDoc {
-  const states = [...history.past, present, ...history.future];
+/**
+ * The history as stored: the states in time order — the undo stack, the present, the redo stack from the nearest on (both stacks of
+ * `dsp/editList.ts` keep their next element last) —, the oldest whole, the rest as steps; folded to fit one entry. Pure.
+ */
+export function encodeHistory(take: string, session: string, present: EditList, history: History, max = ENTRY_MAX): HistoryDoc {
+  const states = [...history.past, present, ...[...history.future].reverse()];
   let steps = states.slice(1).map((s, i) => diffEdits(states[i]!, s));
   let base = states[0]!;
   let at = history.past.length;
   let doc: HistoryDoc = { v: 1, take, session, base, steps, at, savedAt: new Date().toISOString() };
-  /* Too big for one envelope: fold the oldest eighth of the undo steps into the base, then (if still) drop the farthest redo steps. */
+  /* Too big for one envelope: fold the oldest eighth of the undo steps into the base, then (if still) drop the farthest redo states. */
   while (docBytes(doc) > max) {
     if (at > 0) {
       const fold = Math.max(1, Math.ceil(at / 8));
@@ -94,12 +93,12 @@ export function encodeHistory(take: string, session: string, present: EditList, 
   return doc;
 }
 
-/** … and back: undo states, the present, redo states. Pure. */
-export function decodeHistory(doc: HistoryDoc): EditHistory & { readonly present: EditList } {
+/** … and back: the undo stack, the present, the redo stack (next element last, as `dsp/editList.ts` keeps them). Pure. */
+export function decodeHistory(doc: HistoryDoc): History & { readonly present: EditList } {
   const states: EditList[] = [editsOf(doc.base)];
   for (const step of doc.steps) states.push(applyStep(states[states.length - 1]!, step));
   const at = Math.max(0, Math.min(states.length - 1, Math.round(doc.at)));
-  return { past: states.slice(0, at), present: states[at]!, future: states.slice(at + 1) };
+  return { past: states.slice(0, at), present: states[at]!, future: states.slice(at + 1).reverse() };
 }
 
 function readHistory(data: Readonly<Record<string, unknown>>): HistoryDoc | null {
@@ -115,7 +114,7 @@ function readHistory(data: Readonly<Record<string, unknown>>): HistoryDoc | null
  * The take's audio is untouched (only `edits`, `accepted`, `rejected` change).
  */
 export async function saveEdits(
-  store: LibraryStore, takeId: string, present: EditList, history?: EditHistory,
+  store: LibraryStore, takeId: string, present: EditList, history?: History,
   marks?: { readonly accepted: readonly string[]; readonly rejected: readonly string[] }
 ): Promise<TakeDoc> {
   const index = studioIndex(store);
@@ -131,7 +130,7 @@ export async function saveEdits(
  * THE HISTORY OF A TAKE, OPENED, around the take's own edits (the present). No saved history: nothing to undo. A saved history whose
  * present is not the take's edits keeps all its states as undo steps before them (nothing to redo).
  */
-export function loadHistory(store: LibraryStore, takeId: string): EditHistory & { readonly present: EditList } {
+export function loadHistory(store: LibraryStore, takeId: string): History & { readonly present: EditList } {
   const index = studioIndex(store);
   const take = mustGet(index.takes, takeId);
   const id = index.histories.get(takeId);
@@ -148,7 +147,7 @@ export function loadHistory(store: LibraryStore, takeId: string): EditHistory & 
  * next change.
  */
 export class HistoryKeeper {
-  private pending: { present: EditList; history: EditHistory; marks?: { accepted: readonly string[]; rejected: readonly string[] } } | null = null;
+  private pending: { present: EditList; history: History; marks?: { accepted: readonly string[]; rejected: readonly string[] } } | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private running: Promise<void> = Promise.resolve();
   private saved = '';
@@ -163,7 +162,7 @@ export class HistoryKeeper {
   /** Whether a change waits to be written. */
   get waiting(): boolean { return this.pending !== null; }
 
-  schedule(present: EditList, history: EditHistory, marks?: { readonly accepted: readonly string[]; readonly rejected: readonly string[] }): void {
+  schedule(present: EditList, history: History, marks?: { readonly accepted: readonly string[]; readonly rejected: readonly string[] }): void {
     this.pending = { present, history, ...(marks === undefined ? {} : { marks }) };
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = setTimeout(() => { void this.flush(); }, this.delayMs);
@@ -176,7 +175,7 @@ export class HistoryKeeper {
     if (job === null) return this.running;
     this.running = this.running.then(async () => {
       const { past, future } = job.history;
-      const mark = canonicalJson([job.present, past.length, past[past.length - 1] ?? null, future.length, future[0] ?? null, job.marks ?? null]);
+      const mark = canonicalJson([job.present, past.length, past[past.length - 1] ?? null, future.length, future[future.length - 1] ?? null, job.marks ?? null]);
       if (mark === this.saved) return;
       try {
         await saveEdits(this.store, this.takeId, job.present, job.history, job.marks);

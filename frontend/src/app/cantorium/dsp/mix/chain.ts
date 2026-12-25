@@ -162,7 +162,7 @@ function panGains(pan: number): readonly [number, number] {
 /** A track through its chain (mono in); the processed signal panned to stereo, and its sends. `x` is not changed. */
 export function processTrack(x: Float32Array, chain: TrackChain, ctx: TrackContext): TrackOut {
   const sr = ctx.sr;
-  let y = x.slice();
+  let y: Float32Array = x.slice();
   let clicks = 0, plosives = 0, breaths = 0, deessDb = 0, kicks = 0;
   let noise: TrackStats['denoise'] = 'off';
   let leveling: readonly [number, number] = [0, 0];
@@ -274,7 +274,7 @@ export function processBus(tracks: readonly TrackOut[], bus: BusChain, sr: numbe
     delayOn ? delLen + Math.round(Math.min(3, delayTail(delayOpts)) * sr) : 0
   );
   const total = Math.max(n, tailEnd);
-  let left = new Float32Array(total), right = new Float32Array(total);
+  let left: Float32Array = new Float32Array(total), right: Float32Array = new Float32Array(total);
   for (const t of playing) { addInto(left, t.left, 1); addInto(right, t.right, 1); }
   if (ir !== null) {
     const send = new Float32Array(revLen);

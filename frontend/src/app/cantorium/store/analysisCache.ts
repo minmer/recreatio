@@ -6,7 +6,7 @@
  *
  * The file: `CTA1`, the length of a JSON header, the header (the analysis with every typed array replaced by a number into a table;
  * NaN and ±Infinity written out, which JSON cannot), then each typed array's bytes, 8-aligned and byte-shuffled (all first bytes of
- * the elements, then all second bytes … — float tracks gzip far better so; the idea of Blosc's shuffle filter). The whole is
+ * the elements, then all second bytes … — a sung pitch track gzips about a third smaller so; Blosc's shuffle filter). The whole is
  * gzip'd with `CompressionStream` where there is one (browsers, Node ≥ 18), else stored plain (the first bytes tell which).
  * Lossless: every typed array comes back bit for bit, NaN included.
  */

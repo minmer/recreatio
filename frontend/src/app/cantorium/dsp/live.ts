@@ -88,6 +88,9 @@ export class LiveTracker {
   /** Next frame index. */
   private frame = 0;
   private lastTau = 0;
+  /** The last refinement (kept in fields, so a frame allocates nothing but its result). */
+  private refLag = 0;
+  private refT = 0;
 
   constructor(readonly sr: number, readonly a4 = 440) {
     this.factor = Math.max(1, Math.round(sr / 12000));
@@ -192,33 +195,37 @@ export class LiveTracker {
     this.lastTau = lag;
     const conf = Math.max(0, Math.min(1, 1 - y1 / 0.35));
     if (level < -60) return { t: tFallback, cents: NaN, conf: 0 };
-    const refined = this.refine(end, lag * this.factor);
-    return { t: refined.t, cents: hzToCents(this.sr / refined.lag, this.a4), conf };
+    this.refine(end, lag * this.factor);
+    return { t: this.refT, cents: hzToCents(this.sr / this.refLag, this.a4), conf };
   }
 
-  /** The period at the full rate near `guide`, the span ending at input sample `end`. */
-  private refine(end: number, guide: number): { lag: number; t: number } {
+  /** Σ_{j<w} (x[s+j] − x[s+j+τ])² on the full-rate ring. */
+  private diff(s: number, w: number, tau: number): number {
+    const x = this.full.buf;
+    let d = 0;
+    for (let j = s; j < s + w; j += 1) { const v = x[j]! - x[j + tau]!; d += v * v; }
+    return d;
+  }
+
+  /** The period at the full rate near `guide`, the span ending at input sample `end`, into `refLag` and `refT` (no allocation). */
+  private refine(end: number, guide: number): void {
     const sr = this.sr;
     const t0 = Math.round(guide);
     const w = Math.max(Math.round(0.004 * sr), Math.min(Math.round(0.025 * sr), Math.round(2 * guide)));
     const reach = Math.max(2, Math.ceil(guide * 0.03));
-    const s = end - w - t0 - reach - 1 - this.full.base;
-    const centre = (end - (w + t0) / 2) / sr;
-    if (s < 0 || t0 < 3) return { lag: guide, t: centre };
-    const x = this.full.buf;
-    const diff = (tau: number) => {
-      let d = 0;
-      for (let j = s; j < s + w; j += 1) { const v = x[j]! - x[j + tau]!; d += v * v; }
-      return d;
-    };
-    let mid = t0, dLo = diff(t0 - 1), dMid = diff(t0), dHi = diff(t0 + 1);
+    const start = end - w - t0 - reach - 1;
+    const s = start - this.full.base;
+    if (s < 0 || t0 < 3) { this.refLag = guide; this.refT = (end - (w + guide) / 2) / sr; return; }
+    let mid = t0, dLo = this.diff(s, w, t0 - 1), dMid = this.diff(s, w, t0), dHi = this.diff(s, w, t0 + 1);
     for (let k = 0; k < reach; k += 1) {
-      if (dLo < dMid && dLo <= dHi && mid - 2 >= 2) { dHi = dMid; dMid = dLo; mid -= 1; dLo = diff(mid - 1); }
-      else if (dHi < dMid && dHi < dLo && mid + 2 <= t0 + reach) { dLo = dMid; dMid = dHi; mid += 1; dHi = diff(mid + 1); }
+      if (dLo < dMid && dLo <= dHi && mid - 2 >= 2) { dHi = dMid; dMid = dLo; mid -= 1; dLo = this.diff(s, w, mid - 1); }
+      else if (dHi < dMid && dHi < dLo && mid + 2 <= t0 + reach) { dLo = dMid; dMid = dHi; mid += 1; dHi = this.diff(s, w, mid + 1); }
       else break;
     }
     const den = dLo - 2 * dMid + dHi;
     const shift = den > 0 ? Math.max(-0.5, Math.min(0.5, (0.5 * (dLo - dHi)) / den)) : 0;
-    return { lag: mid + shift, t: centre };
+    this.refLag = mid + shift;
+    /* The centre of the span the found lag compares: [start, start + w + lag). */
+    this.refT = (start + (w + this.refLag) / 2) / sr;
   }
 }

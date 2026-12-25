@@ -135,11 +135,23 @@ function contexts(input: SuggestInput): Ctx[] {
   });
 }
 
+/**
+ * The sag of a held note. `decompose` measures it on the drift of the stable part; when the slow sag runs on into the note's end,
+ * the last part is taken as an out-transition "fall". A held note that already sags (≤ −10 ct) and ends in a moderate fall
+ * (20–60 ct) sags by most of that fall.
+ */
+function sagOf(c: Ctx): number {
+  const sag = c.m.sag;
+  const out = c.shape?.out;
+  if (c.dur >= 0.6 && out !== undefined && out.kind === 'fall' && sag <= -10 && out.depth <= -20 && out.depth >= -60) return Math.min(sag, 0.8 * out.depth);
+  return sag;
+}
+
 /** The pitch error of a held note that sags, measured on its body (before the sag): center + the drift in the note's middle. */
 function bodyError(track: F0Track, c: Ctx): number | null {
   const e = c.m.pitchError;
   if (e === null || !Number.isFinite(e)) return null;
-  if (c.dur < 0.6 || c.shape === null || Math.abs(c.shape.sag) <= 20) return e;
+  if (c.dur < 0.6 || c.shape === null || Math.abs(sagOf(c)) <= 20) return e;
   const comp = noteComponents(track, c.note);
   if (comp === null) return e;
   const n = comp.drift.length;
@@ -181,10 +193,11 @@ function pitchRule(input: SuggestInput, c: Ctx, free: boolean): Suggestion | nul
   if (free) p *= 0.85;
   if (c.shape?.vibrato !== null && c.shape?.vibrato !== undefined && c.shape.vibrato.regularity < 0.5) p *= 0.9;
   p *= boost(input.profile, c, PITCH_TENDENCIES);
-  const sag = c.shape !== null && c.dur >= 0.6 && Math.abs(c.shape.sag) > 20 && c.shape.sag < 0;
+  const sagged = sagOf(c);
+  const sag = c.shape !== null && c.dur >= 0.6 && sagged < -20;
   const key = `pitch${e < 0 ? 'Flat' : 'Sharp'}${c.unsure ? 'Unsure' : sag ? 'Sag' : ''}`;
   const values: Record<string, number> = { cents: Math.round(a) };
-  if (sag && !c.unsure) values.sag = Math.round(Math.abs(c.shape!.sag));
+  if (sag && !c.unsure) values.sag = Math.round(Math.abs(sagged));
   return {
     id: `pitch:${c.note.id}`, note: c.note.id, kind: 'pitch', strength, confidence: conf(p), reason: { key, values },
     edit: { centerOffsetCents: roundTo(-e, 0.1) }, at: c.note.start, size: roundTo(a, 0.1)
@@ -193,7 +206,7 @@ function pitchRule(input: SuggestInput, c: Ctx, free: boolean): Suggestion | nul
 
 function driftRule(input: SuggestInput, c: Ctx): Suggestion | null {
   if (!c.pitched || c.shape === null || c.dur < 0.6) return null;
-  const range = c.m.driftRange, sag = c.m.sag;
+  const range = c.m.driftRange, sag = sagOf(c);
   const sagBad = Math.abs(sag) > 20, wander = range > 25;
   if (!sagBad && !wander) return null;
   const excess = Math.max(range - 25, Math.abs(sag) - 20, 0);
@@ -214,6 +227,8 @@ function driftRule(input: SuggestInput, c: Ctx): Suggestion | null {
 
 function releaseRule(input: SuggestInput, c: Ctx): Suggestion | null {
   if (!c.pitched || c.shape === null || c.shape.out.kind !== 'fall') return null;
+  /* A fall that ends a slow sag is the drift rule's. */
+  if (sagOf(c) !== c.m.sag) return null;
   const depth = -c.shape.out.depth, len = c.shape.out.end - c.shape.out.start;
   if (depth < 50 || len < 0.08) return null;
   if (c.phraseEnd && depth > 80 && len > 0.15) return null;

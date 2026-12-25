@@ -46,7 +46,7 @@ function lastAtOrBefore(arr: Float64Array, x: number): number {
 }
 
 /** Seconds at a position in quarter notes on a tempo map (quarter 0 = 0 s). */
-export function secondsOnMap(tempo: readonly TempoPoint[], quarters: number): number {
+function secondsOnMap(tempo: readonly TempoPoint[], quarters: number): number {
   const t = tableOf(tempo);
   const i = lastAtOrBefore(t.at, quarters);
   return t.sec[i]! + ((quarters - t.at[i]!) * 60) / t.bpm[i]!;

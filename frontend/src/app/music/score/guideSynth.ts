@@ -22,7 +22,7 @@ export interface GuideOptions {
   readonly dynamics?: boolean;
 }
 
-export interface ClickOptions {
+interface ClickOptions {
   readonly sound?: 'wood' | 'beep' | 'soft';
   /** Peak level of the accented beat, dBFS (default −18); the other beats are `accentDb` lower (default 4). */
   readonly levelDb?: number;
@@ -72,27 +72,46 @@ function addTone(out: Float32Array, table: Float32Array, s0: number, s1: number,
   const sus = 0.8;
   const dmul = Math.exp(-1 / decay);
   const end = Math.min(out.length, s1 + rel);
+  const attEnd = Math.min(s0 + att, s1);
   let phase = 0;
   let x = 1;
   let held = 0;
-  for (let s = s0; s < end; s++) {
-    let env: number;
-    if (s < s1) {
-      const k = s - s0;
-      if (k < att) env = k / att;
-      else { x *= dmul; env = sus + (1 - sus) * x; }
-      held = env;
-    } else {
-      const f = 1 - (s - s1) / rel;
-      env = held * f * f;
-    }
-    if (s >= 0) {
-      const i = phase | 0;
-      const a = table[i]!;
-      out[s]! += gain * env * (a + (table[i + 1]! - a) * (phase - i));
-    }
+  let s = s0;
+  // Before the first sample of the output (a note starting before 0): only the state moves on.
+  for (; s < 0 && s < end; s++) {
+    if (s < attEnd) held = (s - s0) / att;
+    else if (s < s1) { x *= dmul; held = sus + (1 - sus) * x; }
     phase += inc;
     if (phase >= TABLE) phase -= TABLE;
+  }
+  // Attack, then decay towards the sustain level, then the release — one loop each, the oscillator inline.
+  for (const stop = Math.min(attEnd, end); s < stop; s++) {
+    held = (s - s0) / att;
+    const i = phase | 0;
+    const a = table[i]!;
+    out[s]! += gain * held * (a + (table[i + 1]! - a) * (phase - i));
+    phase += inc;
+    if (phase >= TABLE) phase -= TABLE;
+  }
+  for (const stop = Math.min(s1, end); s < stop; s++) {
+    x *= dmul;
+    held = sus + (1 - sus) * x;
+    const i = phase | 0;
+    const a = table[i]!;
+    out[s]! += gain * held * (a + (table[i + 1]! - a) * (phase - i));
+    phase += inc;
+    if (phase >= TABLE) phase -= TABLE;
+  }
+  const step = 1 / rel;
+  let f = 1 - (s - s1) * step;
+  for (; s < end; s++) {
+    const env = held * f * f;
+    const i = phase | 0;
+    const a = table[i]!;
+    out[s]! += gain * env * (a + (table[i + 1]! - a) * (phase - i));
+    phase += inc;
+    if (phase >= TABLE) phase -= TABLE;
+    f -= step;
   }
 }
 

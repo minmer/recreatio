@@ -181,6 +181,8 @@ export class BitReader {
     const buf = this.buf;
     const end = buf.length;
     const pow = 2 ** k;
+    /* Below this quotient the folded value fits 31 bits and unfolds with integer operations. */
+    const small = 2 ** (31 - Math.min(k, 30));
     let win = this.win, have = this.have, pos = this.pos;
     for (let i = 0; i < count; i += 1) {
       let q = 0;
@@ -211,8 +213,13 @@ export class BitReader {
         win = (win << k) >>> 0;
         have -= k;
       }
-      const u = q * pow + low;
-      out[at + i] = u % 2 === 0 ? u / 2 : -(u + 1) / 2;
+      if (q < small) {
+        const u = (q << k) | low;
+        out[at + i] = (u >>> 1) ^ -(u & 1);
+      } else {
+        const u = q * pow + low;
+        out[at + i] = u % 2 === 0 ? u / 2 : -(u + 1) / 2;
+      }
     }
     if (pos > end + 8) throw new Error('bits-eof');
     this.win = win; this.have = have; this.pos = pos;

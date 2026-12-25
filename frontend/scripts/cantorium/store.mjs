@@ -140,21 +140,23 @@ export async function run(kit) {
     await m.updateTake(A, takeIds[0], { note: undefined });
   }
   {
-    /* Size and time of a one-minute take. */
-    const minute = q24(voice(62, 60, 9).audio);
+    /* Size and time of a 20-second take (synthetic singing; size given per minute). */
+    const long = voice(62, 20, 9);
+    const minute = q24(long.audio);
     const t0 = performance.now();
     const t = await m.saveTake(A, { session: created.id, track: bassId, channels: [minute], sr: SR, at: 0, latencyMs: 9.8, driftPpm: 0, device }, opts);
     const ms = performance.now() - t0;
     const bytes = A.files.get(t.doc.file.file).size;
     row(`take file size per minute (48 kHz mono 24-bit, ${codecName === 'flac' ? 'FLAC' : 'WAV stand-in'})`, bytes / (minute.length / SR / 60) / 1e6, 'MB', 'WAV 8.6 MB; FLAC about half', null);
-    row('saving a one-minute take (encode + upload + write, in memory)', ms, 'ms', '', null);
+    row('saving a take, per minute of audio (encode + upload + write, in memory)', ms / (minute.length / SR / 60), 'ms', '', null);
     await m.deleteTake(A, t.id);
     const gone = !A.files.has(t.doc.file.file) && m.studioIndex(A).takes.get(t.id) === undefined && !m.studioIndex(A).tracks.get(bassId).doc.takes.includes(t.id);
     row('deleting a take removes its file and its lane', gone ? 'yes' : 'no', '', 'yes', gone);
   }
 
   /* -- the analysis cache ------------------------------------------------------------------------------------------------------ */
-  const analysis = makeAnalysis(m, voice(64, 60, 11), 60);
+  const LONG_S = 20;
+  const analysis = makeAnalysis(m, voice(64, LONG_S, 11), LONG_S);
   {
     const t0 = performance.now();
     const saved = await m.saveAnalysis(A, takeIds[0], analysis);
@@ -164,8 +166,8 @@ export async function run(kit) {
     const back = await m.decodeAnalysis(new Uint8Array(await A.files.get(saved.analysis.file.file).arrayBuffer()));
     const exact = same(analysis, back);
     row('analysis cache round trip: typed arrays and numbers bit-exact (NaN, -0, Infinity kept)', exact ? 'equal' : 'differ', '', 'equal', exact);
-    row('analysis cache file per minute of take (gzip, byte-shuffled)', bytes / 1024, 'KiB', `plain JSON ${Math.round(raw / 1024)} KiB`, null);
-    row('analysis cache: save time for a one-minute take', ms, 'ms', '', null);
+    row('analysis cache file per minute of take (gzip, byte-shuffled)', bytes / 1024 * 60 / LONG_S, 'KiB', `plain JSON ${Math.round(raw / 1024 * 60 / LONG_S)} KiB`, null);
+    row('analysis cache: save time per minute of take', ms * 60 / LONG_S, 'ms', '', null);
     const take = m.studioIndex(A).takes.get(takeIds[0]).doc;
     const ok = await m.loadAnalysis(A, take, m.ANALYSIS_VERSION);
     const stale = await m.loadAnalysis(A, take, m.ANALYSIS_VERSION + 1);

@@ -14,6 +14,7 @@
  */
 
 import type { DeviceProfile } from '../store/model';
+import type { TakePlan } from './transport';
 
 /** Where the recordings lie (relative to the storage root). */
 export const REC_DIR = 'cantorium/rec';
@@ -40,12 +41,13 @@ export interface ChunkStore {
   remove(path: string): Promise<void>;
 }
 
-/** A transport plan kept with the take (punch region, cycle), so a recovered take can be placed and split like a finished one. */
+/**
+ * The transport plan kept with the take (punch region, cycle) and the context time it was started at, so a recovered take is
+ * placed and split into lanes like a finished one (`lanesOfTake`).
+ */
 export interface JournalPlan {
-  readonly punch?: { readonly from: number; readonly to: number; readonly fadeMs: number } | null;
-  readonly cycle?: { readonly from: number; readonly to: number } | null;
-  /** Session time of the first sample before latency compensation (the context ↔ session anchor). */
-  readonly sessionAtStart?: number;
+  readonly plan: TakePlan;
+  readonly t0: number;
 }
 
 /** What the recorder knows when a take begins. */

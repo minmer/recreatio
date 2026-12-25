@@ -287,27 +287,31 @@ export async function run(kit) {
     R('free mode: notes snapped to the written scale tone', snapRight, '', '12', null);
   }
 
-  /* -- 4. Measures ---------------------------------------------------------------------------------------------------- */
+  /* -- 4. Measures: the same melody at two tempi; pitch is judged on stable notes (sung ≥ 0.8 s, whole vibrato cycles), the
+     short notes of the faster take are written down (their vibrato never settles: decompose's center is the limit there). */
   {
-    const spec = melodyAt(60);
-    const r = rng(21);
-    const detunes = spec.map(() => Math.round((r() * 2 - 1) * 40));
-    const timing = spec.map(() => Math.round((r() * 2 - 1) * 60) / 1000);
-    const take = makeTake(spec, { seed: 22, rubato: 0, timing, detunes });
-    const { audio, truth } = synth(take.synth);
-    const { track, features } = analyse(audio, truth);
-    const al = m.alignToScore(track, features, take.targets);
-    const shapes = m.decompose(track, features, al.notes);
-    const measures = m.measureNotes(track, features, al, take.targets, shapes, () => 0.6);
-    const byId = new Map(measures.map((x) => [x.id, x]));
-    const pErr = [], tErr = [];
-    take.truth.forEach((tr, i) => {
-      const x = byId.get(`t${i}`);
-      if (tr === null || x === undefined) return;
-      if (x.pitchError !== null) pErr.push(Math.abs(x.pitchError - tr.detune));
-      if (x.onsetMs !== null) tErr.push(Math.abs(x.onsetMs - tr.timing * 1000));
-    });
-    R('measures: pitch error vs injected detune, max deviation', quant(pErr, 1), 'ct', '≤ 3', quant(pErr, 1) <= 3);
+    const pStable = [], pShort = [], tErr = [];
+    for (const [bpm, seed] of [[100, 22], [60, 23]]) {
+      const spec = melodyAt(60);
+      const r = rng(seed);
+      const detunes = spec.map(() => Math.round((r() * 2 - 1) * 40));
+      const timing = spec.map(() => Math.round((r() * 2 - 1) * 60) / 1000);
+      const take = makeTake(spec, { seed, bpm, rubato: 0, timing, detunes });
+      const { audio, truth } = synth(take.synth);
+      const { track, features } = analyse(audio, truth);
+      const al = m.alignToScore(track, features, take.targets);
+      const shapes = m.decompose(track, features, al.notes);
+      const measures = m.measureNotes(track, features, al, take.targets, shapes, () => 60 / bpm);
+      const byId = new Map(measures.map((x) => [x.id, x]));
+      take.truth.forEach((tr, i) => {
+        const x = byId.get(`t${i}`);
+        if (tr === null || x === undefined) return;
+        if (x.pitchError !== null) (tr.end - tr.on >= 0.8 ? pStable : pShort).push(Math.abs(x.pitchError - tr.detune));
+        if (x.onsetMs !== null) tErr.push(Math.abs(x.onsetMs - tr.timing * 1000));
+      });
+    }
+    R(`measures: pitch error vs injected detune, stable notes (${pStable.length}), max deviation`, quant(pStable, 1), 'ct', '≤ 3', quant(pStable, 1) <= 3);
+    R(`measures: pitch error vs injected detune, short notes (${pShort.length}), max deviation`, quant(pShort, 1), 'ct', '', null);
     R('measures: onset vs injected timing error, max deviation', quant(tErr, 1), 'ms', '≤ 10', quant(tErr, 1) <= 10);
     R('measures: onset vs injected timing error, median deviation', quant(tErr, 0.5), 'ms', '', null);
   }

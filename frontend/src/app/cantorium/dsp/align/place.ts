@@ -13,7 +13,7 @@
  */
 
 import type { F0Track, SungNote } from '../types';
-import { SILENCE, UNVOICED } from '../types';
+import { BREATH, SILENCE, UNVOICED, VOICED } from '../types';
 import { noteComponents } from '../decompose';
 import type { Obs } from './obs';
 import { medianIn } from './obs';
@@ -39,6 +39,12 @@ const LEGATO_GAP = 30;
 const GROW = 30;
 /** Longest consonant (cluster) before a vowel (frames). */
 const CONSONANT_MAX = 60;
+/** Level rise that tells a murmur (m, n, l) from the vowel after it (dB). */
+const MURMUR_DB = 3.5;
+/** A vowel's attack reaches back to where its level is this far below the early vowel (dB). */
+const ATTACK_DB = 26;
+/** Shift of a detected attack start to the vowel onset (s), calibrated on synthetic takes with the real features. */
+const ONSET_SHIFT = 0;
 
 /** The pitch smoothed over three frames (median of the pitched ones), NaN where none. */
 function pitchAt(obs: Obs, t: number): number {
@@ -90,43 +96,71 @@ function legatoBoundary(obs: Obs, prev: Span, cur: Span, at: number, lo: number,
   return Math.max(prev.a + 4, crossX - glide / 2 / obs.hop);
 }
 
+/** The level smoothed over three frames. */
+const levelAt = (obs: Obs, t: number): number => (obs.level[Math.max(0, t - 1)]! + obs.level[t]! + obs.level[Math.min(obs.n - 1, t + 1)]!) / 3;
+
 /**
- * The vowel onset of a note whose pitched material starts at frame `a` after a break (frames, fractional), and whether a voiced
- * consonant (a soft murmur before a clear rise of the level) comes first.
+ * The vowel onset of a note whose pitched material starts at frame `a` after a break (frames), and whether a voiced consonant
+ * (m, n, l, w) comes first: a softer stretch followed by a quick rise of the level, or a clear onset 40–200 ms into the pitched
+ * material with the level rising across it.
  */
 function vowelOnset(obs: Obs, a: number, b: number): { readonly at: number; readonly murmur: boolean } {
   const until = Math.min(b, a + 50);
   if (until - a < 12) return { at: a, murmur: false };
-  const L = (t: number) => (obs.level[Math.max(0, t - 1)]! + obs.level[t]! + obs.level[Math.min(obs.n - 1, t + 1)]!) / 3;
   let top = -Infinity;
-  for (let t = a; t < until; t += 1) top = Math.max(top, L(t));
+  for (let t = a; t < until; t += 1) top = Math.max(top, levelAt(obs, t));
   let r = a;
-  while (r < until && L(r) < top - 2.5) r += 1;
+  while (r < until && levelAt(obs, r) < top - 2) r += 1;
   if (r - a >= 8) {
     let s = 0, c = 0;
-    for (let t = a; t < r - 4; t += 1) { s += L(t); c += 1; }
+    for (let t = a; t < r - 4; t += 1) { s += levelAt(obs, t); c += 1; }
     const murmurL = c > 0 ? s / c : top;
-    if (murmurL <= top - 5) {
+    if (murmurL <= top - MURMUR_DB) {
       /* The rise must be quick (a vowel after a consonant), not a slow swell. */
       const thr = (murmurL + top) / 2;
       let k = a;
-      while (k < r && L(k) < thr) k += 1;
+      while (k < r && levelAt(obs, k) < thr) k += 1;
       let lowFrom = k;
-      while (lowFrom > a && L(lowFrom) > murmurL + 1) lowFrom -= 1;
+      while (lowFrom > a && levelAt(obs, lowFrom) > murmurL + 1) lowFrom -= 1;
       if (r - lowFrom <= 10) return { at: k, murmur: true };
     }
+  }
+  let best = -1, bestOn = 0.45;
+  for (let t = a + 8; t < Math.min(until - 1, a + 40); t += 1) {
+    const o = obs.onset[t]!;
+    if (o > bestOn && o >= obs.onset[t - 1]! && o >= obs.onset[t + 1]!) { best = t; bestOn = o; }
+  }
+  if (best > 0) {
+    const before = medianIn(obs.level, a, best - 2), after = medianIn(obs.level, best + 2, Math.min(until, best + 12));
+    if (after - before >= 2) return { at: best, murmur: true };
   }
   return { at: a, murmur: false };
 }
 
-/** The first frame of the consonant (cluster) before frame `at`, not before `limit`; `at` when there is none. */
+/**
+ * Where the vowel's attack begins, from its first pitched frame `a`: back over unpitched frames while the level keeps falling
+ * (≥ 1 dB a frame) and stays within ATTACK_DB of the early vowel — the tracker only finds a pitch once the attack has grown.
+ */
+function attackStart(obs: Obs, a: number, limit: number): number {
+  const top = medianIn(obs.level, a, Math.min(obs.n, a + 12));
+  let t = a;
+  while (t - 1 >= limit && a - t < 8 && obs.pitched[t - 1] !== 1 && obs.level[t - 1]! >= top - ATTACK_DB && obs.level[t - 1]! <= obs.level[t]! - 1) t -= 1;
+  return t;
+}
+
+/**
+ * The first frame of the consonant (cluster) before frame `at`, not before `limit`; `at` when there is none. Unvoiced frames
+ * (and voiced ones without a pitch: z, w) count, with closures of up to 30 ms inside a cluster; frames classed as breath count
+ * only directly before the vowel (an h, or a soft k the classifier took for breath), up to 100 ms.
+ */
 function consonantStart(obs: Obs, at: number, limit: number): number {
-  let first = at, quiet = 0;
+  let first = at, quiet = 0, adjacent = true;
   for (let t = at - 1; t >= limit && at - t <= CONSONANT_MAX; t -= 1) {
     if (obs.pitched[t] === 1) break;
     const c = obs.cls[t];
-    if (c === UNVOICED) { first = t; quiet = 0; }
-    else if (c === SILENCE && quiet < 6) quiet += 1;
+    if (c === UNVOICED || c === VOICED) { first = t; quiet = 0; adjacent = false; }
+    else if (c === BREATH && adjacent && at - t <= 20) first = t;
+    else if (c === SILENCE && quiet < 6) { quiet += 1; adjacent = false; }
     else break;
   }
   return first;
@@ -167,9 +201,10 @@ export function placeNotes(obs: Obs, spans: readonly Span[]): Placed[] {
       let a = sp.a;
       while (a > prevEnd && sp.a - a < GROW && obs.pitched[a - 1] === 1) a -= 1;
       const v = vowelOnset(obs, a, sp.b);
-      start = v.at * hop;
+      const attack = attackStart(obs, a, prevEnd);
+      start = v.murmur ? v.at * hop : attack * hop + ONSET_SHIFT;
       /* Before a murmur (m, n, l) the consonant starts with it, or earlier with an unvoiced one before it. */
-      pre = consonantStart(obs, a, prevEnd) * hop;
+      pre = consonantStart(obs, attack, prevEnd) * hop;
     }
     let end: number;
     if (j + 1 < k && legato[j + 1] === 1) end = bound[j + 1]! * hop;

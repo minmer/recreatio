@@ -10,6 +10,7 @@
 import { correctDrift } from '../dsp/latency';
 import { chunkNumbers, chunkPath, readJournal, takeDir, takeIds, type ChunkStore, type RecJournal } from './chunks';
 import { levelsOf, type TakeLevels } from './meters';
+import { cycleLanes, splitLanes, type Lane } from './transport';
 
 /** Below this measured drift a take is left as it is (2 ppm ≈ 0.4 ms over three minutes). */
 export const DRIFT_MIN_PPM = 2;
@@ -154,4 +155,17 @@ export async function recoverTake(found: Pick<FoundTake, 'store' | 'takeId'>): P
 /** Delete a take's chunks and journal (after the store saved it sealed, or when the person throws it away). */
 export async function discardTake(store: ChunkStore, takeId: string): Promise<void> {
   await store.remove(takeDir(takeId));
+}
+
+/**
+ * A take (finished or recovered) as the lanes it gives: one for a plain take or a punch, one per pass of a cycle — each with its
+ * session time (latency off) and its audio. Without a plan in the journal (a take recorded outside the transport) it is one lane
+ * at session time 0.
+ */
+export function lanesOfTake(take: RecordedTake): { readonly lane: Lane; readonly channels: Float32Array[] }[] {
+  const p = take.journal.plan;
+  if (p === undefined) return [{ lane: { pass: 0, start: 0, length: take.frames, at: 0, partial: false }, channels: take.channels }];
+  const lanes = cycleLanes(p.plan, p.t0, take.startAt, take.frames, take.sr, take.latencyMs);
+  const audio = lanes.length === 1 && lanes[0]!.start === 0 && lanes[0]!.length === take.frames ? [take.channels] : splitLanes(take.channels, lanes);
+  return lanes.map((lane, i) => ({ lane, channels: audio[i]! }));
 }

@@ -265,18 +265,26 @@ function restoreFixed(s: Float64Array, n: number, order: number): void {
 function restoreLpc(s: Float64Array, n: number, coefs: Float64Array, shift: number): void {
   const order = coefs.length;
   const scale = 2 ** -shift;
-  if (order === 8) {
-    const c0 = coefs[0]!, c1 = coefs[1]!, c2 = coefs[2]!, c3 = coefs[3]!, c4 = coefs[4]!, c5 = coefs[5]!, c6 = coefs[6]!, c7 = coefs[7]!;
-    for (let i = 8; i < n; i += 1) {
-      const sum = c0 * s[i - 1]! + c1 * s[i - 2]! + c2 * s[i - 3]! + c3 * s[i - 4]! + c4 * s[i - 5]! + c5 * s[i - 6]! + c6 * s[i - 7]! + c7 * s[i - 8]!;
+  if (order > 12) {
+    for (let i = order; i < n; i += 1) {
+      let sum = 0;
+      for (let j = 0; j < order; j += 1) sum += coefs[j]! * s[i - 1 - j]!;
       s[i] = s[i]! + Math.floor(sum * scale);
     }
     return;
   }
+  /* Up to twelve taps in registers (unused ones zero); samples before the first are zero too. */
+  const c = new Float64Array(12);
+  c.set(coefs);
+  const c0 = c[0]!, c1 = c[1]!, c2 = c[2]!, c3 = c[3]!, c4 = c[4]!, c5 = c[5]!, c6 = c[6]!, c7 = c[7]!, c8 = c[8]!, c9 = c[9]!, c10 = c[10]!, c11 = c[11]!;
+  const at = (i: number) => (i >= 0 ? s[i]! : 0);
+  let p1 = at(order - 1), p2 = at(order - 2), p3 = at(order - 3), p4 = at(order - 4), p5 = at(order - 5), p6 = at(order - 6);
+  let p7 = at(order - 7), p8 = at(order - 8), p9 = at(order - 9), p10 = at(order - 10), p11 = at(order - 11), p12 = at(order - 12);
   for (let i = order; i < n; i += 1) {
-    let sum = 0;
-    for (let j = 0; j < order; j += 1) sum += coefs[j]! * s[i - 1 - j]!;
-    s[i] = s[i]! + Math.floor(sum * scale);
+    const sum = c0 * p1 + c1 * p2 + c2 * p3 + c3 * p4 + c4 * p5 + c5 * p6 + c6 * p7 + c7 * p8 + c8 * p9 + c9 * p10 + c10 * p11 + c11 * p12;
+    const v = s[i]! + Math.floor(sum * scale);
+    s[i] = v;
+    p12 = p11; p11 = p10; p10 = p9; p9 = p8; p8 = p7; p7 = p6; p6 = p5; p5 = p4; p4 = p3; p3 = p2; p2 = p1; p1 = v;
   }
 }
 

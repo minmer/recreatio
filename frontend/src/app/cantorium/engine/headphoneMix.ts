@@ -8,10 +8,10 @@
 
 import { referenceTone, renderClick, renderGuide } from '../../music/score/guideSynth';
 import type { Score, TimedNote } from '../../music/score/score';
-import { timedNotes } from '../../music/score/tempo';
+import { countIn, timedNotes } from '../../music/score/tempo';
 import type { SessionSettings } from '../store/model';
 import { gainOf } from './meters';
-import { barSeconds, type MeterAt, type TakePlan } from './transport';
+import type { TakePlan } from './transport';
 
 export type SourceKind = 'guide' | 'track' | 'click' | 'countIn' | 'reference';
 
@@ -75,22 +75,38 @@ export function clickSource(score: Score, sr: number, from: number, to: number, 
   };
 }
 
-/** A one-part score of empty bars in the meter at the start point: the count-in is drawn by the score's own click. */
-function countInScore(m: MeterAt, bars: number): Score {
-  const len = m.beats * (4 / m.beatType);
+/**
+ * A score of empty bars at one tempo and time signature: the time line of a session in free mode (no MusicXML), so the click, the
+ * count-in and the beats come from the same score core as in score mode.
+ */
+export function meterScore(bpm: number, beats: number, beatType: number, bars: number): Score {
+  const len = beats * (4 / beatType);
   return {
-    title: '', parts: [], tempo: [{ at: 0, bpm: m.bpm }], times: [{ at: 0, measure: 1, beats: m.beats, beatType: m.beatType }], keys: [], dynamics: [],
-    measures: Array.from({ length: bars }, (_, i) => ({ index: i + 1, label: String(i + 1), start: i * len, length: len })), length: bars * len
+    title: '', parts: [], tempo: [{ at: 0, bpm }], times: [{ at: 0, measure: 1, beats, beatType }], keys: [], dynamics: [],
+    measures: Array.from({ length: Math.max(1, bars) }, (_, i) => ({ index: i + 1, label: String(i + 1), start: i * len, length: len })), length: Math.max(1, bars) * len
   };
 }
 
-/** The count-in clicks: `bars` bars ending at `plan.playFrom` (always audible, also when the click is off for the take). */
-export function countInSource(m: MeterAt, bars: number, sr: number, plan: TakePlan, settings: Pick<SessionSettings, 'click'>): MixSource | null {
+/** The count-in before session time `at`, seconds: `bars` whole bars of the meter and tempo in force there. */
+export const countInSeconds = (score: Score, at: number, bars: number): number => countIn(score, at, bars).seconds;
+
+/**
+ * The pre-roll rounded up to whole beats at `from`, so the music — and the count-in before it — starts on a beat.
+ */
+export function preRollOnBeat(score: Score, from: number, preRollS: number): number {
+  if (!(preRollS > 0)) return 0;
+  const one = countIn(score, from, 1);
+  const beat = one.beats.length > 0 ? one.seconds / one.beats.length : 0;
+  return beat > 0 ? Math.ceil(preRollS / beat - 1e-6) * beat : preRollS;
+}
+
+/** The count-in clicks: `bars` bars ending where the music starts (`plan.playFrom`); audible also when the take's click is off. */
+export function countInSource(score: Score, bars: number, sr: number, plan: TakePlan, settings: Pick<SessionSettings, 'click'>): MixSource | null {
   if (bars <= 0 || plan.countInS <= 0) return null;
-  const seconds = bars * barSeconds(m);
+  const pre = countIn(score, plan.playFrom, bars);
   return {
-    id: 'countIn', kind: 'countIn', at: plan.playFrom - seconds, levelDb: 0, pan: 0,
-    audio: [renderClick(countInScore(m, bars), sr, 0, seconds, { sound: settings.click.sound, levelDb: settings.click.levelDb })]
+    id: 'countIn', kind: 'countIn', at: plan.playFrom - pre.seconds, levelDb: 0, pan: 0,
+    audio: [renderClick(score, sr, plan.playFrom, plan.playFrom, { sound: settings.click.sound, levelDb: settings.click.levelDb, countInBars: bars })]
   };
 }
 
