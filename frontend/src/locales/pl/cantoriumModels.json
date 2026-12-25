@@ -62,7 +62,7 @@
   },
   "install": {
     "title": "Zainstaluj z pliku",
-    "lede": "Gdy ten serwer nie ma modeli, pobierz pliki ze stron projektów i wybierz je tutaj — pliki modeli albo archiwa, w których są publikowane. Każdy plik jest sprawdzany sumą SHA-256, zanim zostanie na tym urządzeniu.",
+    "lede": "Gdy ten serwer nie ma modeli, pobierz pliki ze stron projektów i wybierz je tutaj — pliki modeli albo archiwa, w których są publikowane, a do tego pliki ONNX Runtime (folder ort/). Każdy plik jest sprawdzany sumą SHA-256, zanim zostanie na tym urządzeniu.",
     "pick": "Wybierz pliki…",
     "working": "Sprawdzanie: {file}…",
     "done": {

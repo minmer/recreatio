@@ -32,7 +32,7 @@ Animacje set to full, reduced and off, unless a line says otherwise. "Check" nam
 | **M6** WorkButton | One button with four states: ready, running (shown only after 300 ms, then at least 400 ms), done (tick 900 ms), failed (says so; a tap tries again). A real count fills left to right; without a count, the calm loop. It never changes size. | `ui/WorkButton.tsx` (new): JSON import (`JsonPanel`, with real counts), the entry editor's save, WorldOnDevice | Progress agent: 306/306 checks (times, no size change, `aria-busy`, live text, retry). |
 | **M7** loading shapes | The placeholder has the shape of what comes: lines, question, story, list, card or lab. It shows after 200 ms and, once seen, stays at least 300 ms; the content fades in over it in the same cell. | `ui/Loading.tsx`, `ui/swap.tsx`; RevisionRun, LearnView lists, the worksheet bench, lab questions | Progress agent: CLS 0.00000 in all 48 runs. The placeholder's height equals the content's height (the real revision card: 419.6 = 419.6 px). The old shimmer loop is removed. |
 | **M8** search in the travel book's head | The magnifier opens the field and the cursor is in it in the same tap. Search ignores diacritics (ł, ß, ø …); at most 8 results; names that start with the text first, then regions before towers, stories and labs. A tap on a result goes there and opens its box. Escape closes the search first, then the book. | `regions/MapView.tsx` (`foldName`, `findIndex`, `findOpen`), `regions.css` | Motion check 6, world of 600 towers: focus after the one tap; "tluszcze" finds "Tłuszcze"; "temat 1" gives exactly 8; a result opens its box. **Fixed on the way:** only top-level regions were searchable, and in embedded mode the host's full-screen buttons lay over the field (now hidden while the book is open). |
-| **M9** next question | The next question gets `.mo-next` (fades in from 6 px below, 180 ms); the first question stays still. After an answer only the colour of the answers changes, in 120 ms. | `play/QuestionScreen.tsx`, `RevisionRun.tsx`, `ReviewStep.tsx`, `LabQuestionBench.tsx`, `cogita.css` | Progress agent: 136/136 (option boxes identical before, during and after the answer; transition only on colours). **Also:** the old Prompt-17 reveal (shake, tick drawing, staggered pop) is removed, and the answer's percentage no longer counts up (§5: no run-up counters). |
+| **M9** next question | The next question gets `.mo-next` (fades in from 6 px below, 180 ms); the first question stays still. After an answer only the colour of the answers changes, in 120 ms. 2026-12-25 (owner: "think about short, quick animation, how the card … is appearing and disappearing"; "the growing of the card"): in a challenge or a talk the old card leaves where it stood — a still, inert copy taken in the "Dalej" tap fades out rising 6 px (`.mo-gone`, 140 ms) over the new one, which can be answered at once and takes the focus; when the answer is revealed the card grows: what was added is uncovered downwards (`.mo-grow`, clip-path, 180 ms, measured before the picture); a screen centred beside the arena that the size change moves settles from where it stood (`.mo-settle`, translate, 180 ms). Reduced: fades only; off: at once, no copy. | `play/QuestionScreen.tsx`, `RevisionRun.tsx`, `ReviewStep.tsx`, `LabQuestionBench.tsx`, `cogita.css`; 2026-12-25 `ui/moves.css` (`.mo-gone`, `.mo-grow`, `.mo-settle`) | Progress agent: 136/136 (option boxes identical before, during and after the answer; transition only on colours). **Also:** the old Prompt-17 reveal (shake, tick drawing, staggered pop) is removed, and the answer's percentage no longer counts up (§5: no run-up counters). |
 
 ## 3. The world, W1 to W9
 
@@ -50,7 +50,10 @@ Animacje set to full, reduced and off, unless a line says otherwise. "Check" nam
 
 **The order after a right answer** (W4 at the asker, W3, W4 at the others, W6, W9, then W2 for the next asker and M9):
 `mapFeel.ts` `rightPlan` on the map, `arenaPlan` in the arena; same times. Since 2026-12-25 the card keeps its verdict until
-"Dalej", and the reaction starts with that tap. Motion check 7 measures from "Dalej": a plain right answer and the next asker take
+"Dalej", and the reaction starts with that tap. 2026-12-25 (owner: "the animation with the dot in the arena should be parallel to the
+appearing of the new card"): the next question no longer waits for the reaction — it stands within one frame of "Dalej" while the
+spark flies and the reaction, W6 and the next asker's W2 play behind it in the arena (only the round's end still waits, the card held).
+Motion check 7 measures from "Dalej": a plain right answer and the next asker take
 350 (spark) + 600 + 550 = 1500 ms (1150 ms without the spark); with everything (light along paths, a guardian who comes over, the basin) about 4.15 s, never more than 5 s
 (`ARENA_TOTAL_MAX`). With one tap in every step the run is never slower, ends on the same next question, and leaves the same
 learner values (times of "first seen" excluded).
@@ -111,12 +114,13 @@ left out; with "reduced" W4 and W6 are fades (2 s in all).
 - **Learning a whole region:** "learn" on a region gives one way that conquers all its unconquered towers, sub-regions included,
   foundation first (`advice.wholeOf`, planner option `all`, kept in the way and in saved ways). Checked: home check.
 - **The arena screen:** a challenge fades in (M3) over the still map; the asker walks to the centre (W2), the card keeps its
-  verdict until "Dalej", then the reaction; hover or tap shows who he is and how many questions wait; the learner's tries
+  verdict until "Dalej", then the next question comes at once while the reaction plays in the arena (M9 swap, the spark from
+  the old card's option); hover or tap shows who he is and how many questions wait; the learner's tries
   (distinct missing questions) at the foot, a wrong answer takes one and gives the asker strength; a guardian whose lights are out
   comes over (no fight words). Colours: white = never conquered, then green → yellow → orange → red by how much of the holding time
   is left, kept for the whole round. Repetition rounds with only the guardians who have something due, at home, per region and per
   tower. Stories fade in and out and the speaker stays where she stands. See [ARENA.md](ARENA.md). Checked: challenge-screen
-  166/0, challenge 90/0, guardians 102/0, arena 147/0.
+  220/0, challenge 108/0, guardians 102/0, arena 175/0, overlay 1331/0, motion 223/223 (2026-12-25, after the parallel card, M9 swap, grow and settle).
 - **Dots over every guardian (owner, 2026-12-25):** one row of dots; light red = a life he still has, light green = a life
   taken (on the map: the questions the learner knows, `StandingGuardian.known`; in the arena: taken in this challenge, W3
   included). One dot size per arena; the colours are set once beside `guardianColour` (`LIFE_LEFT`, `LIFE_TAKEN`, a ring by day).

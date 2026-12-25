@@ -136,7 +136,7 @@ function SessionMeta({ session, work }: { session: SessionDoc; work: string }) {
   return (
     <span className="ct-session-meta">
       {work !== '' && <span>{work}</span>}
-      <span className="ct-muted"><Icon name="music" /> {scoreWords}</span>
+      <span className="ct-quiet"><Icon name="music" /> {scoreWords}</span>
     </span>
   );
 }

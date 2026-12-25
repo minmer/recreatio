@@ -4,8 +4,8 @@
   "noTracks": "Diese Sitzung hat noch keine Spuren.",
   "readOnly": "Du kannst dieses Studio nur lesen: Der Mix spielt und lässt sich exportieren, aber Änderungen werden nicht gespeichert.",
   "unrendered": {
-    "one": "{count} Spur spielt ohne ihre Korrekturen: Sie werden noch gerendert oder liessen sich hier nicht rendern.",
-    "other": "{count} Spuren spielen ohne ihre Korrekturen: Sie werden noch gerendert oder liessen sich hier nicht rendern."
+    "one": "{count} Spur spielt ohne ihre Korrekturen: Sie werden noch gerendert oder ließen sich hier nicht rendern.",
+    "other": "{count} Spuren spielen ohne ihre Korrekturen: Sie werden noch gerendert oder ließen sich hier nicht rendern."
   },
   "transport": {
     "play": "Abspielen",

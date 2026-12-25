@@ -16,7 +16,7 @@ import type { MixSource } from '../../engine/headphoneMix';
 import { gainAdvice } from '../../engine/meters';
 import type { RecordedTake } from '../../engine/recovery';
 import { studioIndex } from '../../store/docs';
-import { errorWords } from '../errors';
+import { errorWords, valueWords } from '../errors';
 import { analyseInBackground } from '../session/analyse';
 import { cleanTake, saveCleaned } from './bleed';
 import type { SavedLane } from './rig';
@@ -59,17 +59,17 @@ export function AfterTake({ store, state, onClose }: { store: LibraryStore; stat
 
   return (
     <section className="wk-box ct-after" data-ct="after-take" data-phase={phase} aria-live="polite">
-      <div className="ct-row">
+      <div className="ct-headrow">
         <h2 className="wk-h3">{t(phase === 'saving' ? 'cantoriumRecord.after.saving' : phase === 'failed' ? 'cantoriumRecord.after.failed' : 'cantoriumRecord.after.saved', { count: Math.max(1, state.lanes.length) })}</h2>
         {phase !== 'saving' && (
           <button type="button" className="wk-icon-btn" aria-label={t('common.close')} title={t('common.close')} onClick={onClose}><Icon name="x" /></button>
         )}
       </div>
-      {phase === 'saving' && <progress className="ct-progress" max={100} value={pct} aria-label={t('cantoriumRecord.after.progress', { pct })} />}
+      {phase === 'saving' && <progress className="ct-progressbar" max={100} value={pct} aria-label={t('cantoriumRecord.after.progress', { pct })} />}
       {phase === 'failed' && <p className="wk-error" role="alert">{t('cantoriumRecord.after.failedBody', { why: errorWords(state.error, t) })}</p>}
       {phase !== 'failed' && (
         <ul className="ct-after-list">
-          <li className={`ct-advice is-${advice.state}`}>{t(advice.key, advice.values)}</li>
+          <li className={`ct-advice is-${advice.state}`}>{valueWords(t, advice.key, advice.values)}</li>
           {take.dropped > 0 && <li className="ct-warn">{t('cantoriumRecord.after.dropped', { ms: Math.round((take.dropped / take.sr) * 1000) })}</li>}
           {take.missing > 0 && <li className="ct-warn">{t('cantoriumRecord.after.missing', { ms: Math.round((take.missing / take.sr) * 1000) })}</li>}
           {state.lanes.length > 1 && <li>{t('cantoriumRecord.after.lanes', { count: state.lanes.length })}</li>}
@@ -79,7 +79,7 @@ export function AfterTake({ store, state, onClose }: { store: LibraryStore; stat
       {phase === 'saved' && bleeding.map((lane) => (
         <div key={lane.id} className="ct-bleed-box" data-ct="bleed">
           <p className="wk-note ct-warn">
-            <Icon name="alert" /> {state.lanes.length > 1 ? `${t('cantoriumRecord.after.pass', { n: lane.pass + 1 })} · ` : ''}{t(lane.bleed!.key, lane.bleed!.values)}
+            <Icon name="alert" /> {state.lanes.length > 1 ? `${t('cantoriumRecord.after.pass', { n: lane.pass + 1 })} · ` : ''}{valueWords(t, lane.bleed!.key, lane.bleed!.values)}
           </p>
           {cleaned.has(lane.id) ? (
             <p className="wk-note">{t('cantoriumRecord.after.cleaned')}</p>

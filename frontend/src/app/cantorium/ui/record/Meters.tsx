@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../../core/i18n';
 import { FLOOR_DB, gainAdvice, type GainAdvice } from '../../engine/meters';
 import type { Recorder } from '../../engine/recorder';
+import { valueWords } from '../errors';
 
 /** The scale of the bar, dBFS. */
 const LOW_DB = -60;
@@ -122,7 +123,7 @@ export function InputMeter({ rec, onAdvice }: { rec: Recorder | null; onAdvice?:
   }, [t]);
 
   return (
-    <div className="ct-meter" data-ct="meter">
+    <div className="ct-levelmeter" data-ct="meter">
       <div className="ct-meter-row">
         <canvas ref={canvas} className="ct-meter-canvas" role="img" aria-label={t('cantoriumRecord.meter.label')} />
         <button
@@ -132,9 +133,9 @@ export function InputMeter({ rec, onAdvice }: { rec: Recorder | null; onAdvice?:
           {t('cantoriumRecord.meter.clip')}
         </button>
       </div>
-      <span ref={numbers} className="ct-muted ct-meter-numbers">{t('cantoriumRecord.meter.numbers', { peak: '−∞', rms: '−∞', tp: '−∞' })}</span>
+      <span ref={numbers} className="ct-quiet ct-meter-numbers">{t('cantoriumRecord.meter.numbers', { peak: '−∞', rms: '−∞', tp: '−∞' })}</span>
       {rec !== null && advice !== null && advice.state !== 'good' && (
-        <span className={`ct-advice is-${advice.state}`} data-ct="gain-advice">{t(advice.key, advice.values)}</span>
+        <span className={`ct-advice is-${advice.state}`} data-ct="gain-advice">{valueWords(t, advice.key, advice.values)}</span>
       )}
     </div>
   );

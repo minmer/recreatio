@@ -200,8 +200,9 @@ calibration wizard, no tier C.
 ## Checks and benchmarks
 
 - `cd frontend && node scripts/app-cantorium-check.mjs [area …]` — areas `score`, `pitch`, `align`, `suggest`, `render`,
-  `world`, `codec`, `mix`, `engine`, `models`, `store`, `aibrief`, `browser`, `perf`; part of `npm run app:check` (run alone,
-  like the other long checks). Every row is written to `scripts/cantorium/last-results.json` on a full run. Rows listed in
+  `world`, `codec`, `mix`, `engine`, `models`, `store`, `aibrief`, `ui` (the Cantorium's CSS classes and custom
+  properties shared with no other part — the Cogita contest also uses `ct-`), `browser`, `perf`; part of `npm run app:check`
+  (run alone, like the other long checks). Every row is written to `scripts/cantorium/last-results.json` on a full run. Rows listed in
   `scripts/cantorium/gaps.json` print `GAP` (measured, not met, reason given) and do not fail.
 - `browser` runs every drive in `scripts/cantorium/browser/*.mjs` in headless Edge (engine, models, the screens);
   `browser/e2e-app.mjs` drives the real app against a local API and database and runs only with `CANTORIUM_E2E=1`.
@@ -209,6 +210,27 @@ calibration wizard, no tier C.
   `app-json-*` checks.
 - Own recordings: put WAV files with a MusicXML of the same name into `frontend/scripts/fixtures/cantorium/own/` and run
   `node scripts/cantorium-bench.mjs` (pitch tracker comparison, alignment and suggestion statistics per file).
+
+## Measured
+
+Full run of 2026-12-25 (`last-results.json`): 827 rows, 821 met or only measured, 6 known gaps, no failure. All rows, in
+German, are in [CANTORIUM-REPORT.md](CANTORIUM-REPORT.md). Key numbers, against synthetic voices with a known truth:
+
+- Recording: FLAC 24-bit round trip bit-exact; latency from a simulated loopback exact, MLS with noise 0.009 samples off;
+  a take cut midway loses 140 ms at most (flush every ¼ s).
+- Analysis: f0 centre on stable notes 0.35 ct (pYIN; fused with SwiftF0 or FCPE the same); vibrato rate 0.02 Hz, extent
+  8.9 %; notes mapped to the right written note 100 %, onset error median 1.1 ms; a 3-minute take analysed in 4.5 s (Node,
+  one core).
+- Suggestions: injected errors found 99.1 % (whole chain 98.1 %), on untouched notes 0 % (whole chain 1.1 %); an accepted
+  pitch edit leaves 1.5 ct.
+- Rendering: empty edit list bit-exact; vibrato kept within 0.03 Hz and 1.1 %; preview of a 1 s note 7.6 ms; 100 notes of a
+  3-minute take 0.66 s (tier A); tier B 1 s note at 110 Hz 103 ms.
+- Mix: one track chain 3 min 0.82 s, bus of 8 tracks 1.04 s; demo export −1.02 dBTP.
+
+The gaps (`gaps.json`, each with its reason): formants after ±200 ct on high voices (tier A 22.4 %, tier B 12.8 %, target
+±5 %), a +2 semitone formant shift that should raise F1/F2 by 12 ± 3 % but raises the farthest one ("u" at 220 Hz,
+F2) by 16.6 % (tier A) and 16.8 % (tier B), and the editor's frame time while zooming
+8 tracks × 5 min (33.4 ms p95, main thread 27.6 ms; target 16.7 ms) on a software GPU.
 
 ## Decisions taken without the owner
 
@@ -281,3 +303,6 @@ calibration wizard, no tier C.
 36. **Neural pitch trackers never give the value.** Fused with pYIN (`dsp/f0.ts`), they vote on voicing and octave; the pitch
     is pYIN's wherever it has one. Measured on the stable synthetic notes: pYIN within 0.4 ct, SwiftF0, FCPE and CREPE tiny up
     to 16–30 ct off (worst at 42–45 Hz).
+37. **After a take the playhead goes back to where the take began**, so "Record take n" right away records the same passage
+    again (the retake is the common next step; the armed track stays armed too).
+38. **A calibration run without a clear echo** is listed as such, not with its numbers (`CLEAR_RUN`, peak ≥ 3 times the rest).

@@ -70,6 +70,24 @@
 .mo-next { animation: mo-next var(--mo-change) var(--mo-out); }
 @keyframes mo-next { from { opacity: 0; translate: 0 6px; } }
 :root[data-motion='reduced'] .mo-next { animation-name: mo-fade; }
+/* M9, 2026-12-25 (owner: "think about short, quick animation, how the card, the question is appearing and disappearing"; "also think
+   about the growing of the card. A short animation when the right answer is revealed") — the question screen of a challenge or a talk
+   (worldmap/play/QuestionScreen.tsx): the old card leaves where it stood (`.mo-gone`, a still copy: it fades out rising 6 px, 140 ms)
+   while the new one comes in (`.mo-next`); after an answer the card grows (`.mo-grow`: what was added is uncovered downwards by
+   clip-path, 180 ms; `--mo-cut` = how many px were added; the frame's shadow stays). Reduced: the old card only fades, the added part
+   only fades in (`.mo-fade` on it); off: the new card stands at once and the card is at once as large as it is. A screen centred in
+   its place (the arena's card beside the amphitheatre) moves when the card's size changes: it settles from where it stood
+   (`.mo-settle`, translate from `--mo-shift` to nothing, 180 ms), so nothing jumps; reduced and off: it stands at once. */
+.mo-gone { animation: mo-gone var(--mo-close) var(--mo-out) forwards; pointer-events: none; }
+@keyframes mo-gone { to { opacity: 0; translate: 0 -6px; } }
+.mo-grow { animation: mo-grow var(--mo-change) var(--mo-out); }
+@keyframes mo-grow { from { clip-path: inset(-2rem -2rem var(--mo-cut, 0px) -2rem); } to { clip-path: inset(-2rem -2rem 0px -2rem); } }
+.mo-settle { animation: mo-settle var(--mo-change) var(--mo-out); }
+@keyframes mo-settle { from { translate: 0 var(--mo-shift, 0px); } }
+:root[data-motion='reduced'] .mo-gone { animation-name: mo-fade-out; }
+:root[data-motion='reduced'] .mo-grow, :root[data-motion='off'] .mo-grow, :root[data-motion='off'] .mo-gone,
+:root[data-motion='reduced'] .mo-settle, :root[data-motion='off'] .mo-settle { animation: none; }
+@keyframes mo-fade-out { to { opacity: 0; } }
 
 /* W8 next step (the world): 2026-12-25 (the owner: "should be more clear … for example, a blinking red") — the one next step blinks,
    60 % to 100 % and back in 1.2 s — the second loop §1.6 allows (2026-12-25, later: never below 60 %, so the red leads in every

@@ -21,6 +21,8 @@ const WIDE_MIN = 860;
 const WIDE_MIN_H = 460;
 /** Unten frei (CSS-Pixel im gezoomten Teil). */
 const BOTTOM = 20;
+/** 2026-12-25 — the card that stands in two columns: not one in a story (`.cg-ep`, one column there — worldmap.css, episode.css). */
+const RUN_FACE = '.cg-face:not(.cg-ep *)';
 
 function runFit(w: number, h: number): { zoom: number; wide: boolean } {
   const zoom = Math.max(1, Math.min(MAX_ZOOM, w / BASE_W, h / BASE_H));
@@ -76,7 +78,7 @@ export function useRunFit(ref: RefObject<HTMLElement | null>, on: boolean): void
       if (w === 0 || h === 0) return;
       const base = runFit(w, h);
       if (base.wide) el.setAttribute('data-run-wide', ''); else el.removeAttribute('data-run-wide');
-      const face = el.querySelector<HTMLElement>('.cg-face');
+      const face = el.querySelector<HTMLElement>(RUN_FACE);
       if (face === null || !base.wide) {
         zoom = base.zoom;
         el.style.setProperty('--run-zoom', zoom.toFixed(3));

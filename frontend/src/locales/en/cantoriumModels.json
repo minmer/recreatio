@@ -60,7 +60,7 @@
   },
   "install": {
     "title": "Install from file",
-    "lede": "When this server has no models, download the files from the project pages and pick them here — the model files or the archives they come in. Every file is checked by its SHA-256 before it is kept on this device.",
+    "lede": "When this server has no models, download the files from the project pages and pick them here — the model files or the archives they come in, together with ONNX Runtime's files (the folder ort/). Every file is checked by its SHA-256 before it is kept on this device.",
     "pick": "Choose files…",
     "working": "Checking {file}…",
     "done": {

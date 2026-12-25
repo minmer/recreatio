@@ -274,7 +274,7 @@ export function NewSession({ me, studio, onClose, onMade, preset }: {
 
         {(mode === 'free' || chosen !== null) && (
           <section className="ct-draft-tracks" aria-label={t('cantorium.newSession.tracks')}>
-            <div className="ct-row">
+            <div className="ct-headrow">
               <h3 className="wk-h3">{t('cantorium.newSession.tracks')}</h3>
               <MenuButton label={t('cantorium.newSession.addTrack')} icon="plus" text={t('cantorium.newSession.addTrack')} items={addItems} />
             </div>
@@ -293,7 +293,7 @@ export function NewSession({ me, studio, onClose, onMade, preset }: {
                       {drafts.filter((x) => x.key !== d.key && x.role !== 'double').map((x) => <option key={x.key} value={x.key}>{t('cantorium.newSession.doublesOf', { name: x.name })}</option>)}
                     </select>
                   ) : (
-                    <span className="ct-muted ct-draft-voice">{mode === 'score' && d.part !== undefined ? t('cantorium.newSession.scoreVoice') : t('cantorium.newSession.noVoice')}</span>
+                    <span className="ct-quiet ct-draft-voice">{mode === 'score' && d.part !== undefined ? t('cantorium.newSession.scoreVoice') : t('cantorium.newSession.noVoice')}</span>
                   )}
                   <button type="button" className="wk-icon-btn" aria-label={t('cantorium.newSession.removeTrack', { name: d.name })} title={t('cantorium.newSession.removeTrack', { name: d.name })} onClick={() => remove(d.key)}>
                     <Icon name="trash" />

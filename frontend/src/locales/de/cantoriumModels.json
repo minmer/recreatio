@@ -60,7 +60,7 @@
   },
   "install": {
     "title": "Aus Datei installieren",
-    "lede": "Hat dieser Server keine Modelle, laden Sie die Dateien von den Projektseiten und wählen Sie sie hier — die Modelldateien oder die Archive, in denen sie kommen. Jede Datei wird an ihrer SHA-256-Prüfsumme geprüft, bevor sie auf diesem Gerät bleibt.",
+    "lede": "Hat dieser Server keine Modelle, lade die Dateien von den Projektseiten und wähle sie hier — die Modelldateien oder die Archive, in denen sie kommen, dazu die Dateien der ONNX Runtime (Ordner ort/). Jede Datei wird an ihrer SHA-256-Prüfsumme geprüft, bevor sie auf diesem Gerät bleibt.",
     "pick": "Dateien wählen…",
     "working": "{file} wird geprüft…",
     "done": {
@@ -73,7 +73,7 @@
     }
   },
   "loader": {
-    "notInstalled": "Dieses Modell ist auf dem Server nicht installiert. Installieren Sie es aus einer Datei oder fragen Sie den Betreiber.",
+    "notInstalled": "Dieses Modell ist auf dem Server nicht installiert. Installiere es aus einer Datei oder frag den Betreiber.",
     "verifyFailed": "Die Datei passt nicht zu ihrer Prüfsumme und wurde nicht behalten.",
     "network": "Das Laden wurde unterbrochen. Bitte erneut versuchen.",
     "ncOff": "Nicht-kommerzielle Modelle sind auf diesem Gerät ausgeschaltet.",

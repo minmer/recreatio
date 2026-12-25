@@ -121,6 +121,13 @@ export const NAME_SHARE = 0.34;
 /** Regions are fewer and larger: their middle may lie further out (at the island every big region names itself). */
 export const NAME_SHARE_REGIONS = 0.46;
 export const NAMES_WIDE = 8, NAMES_NARROW = 5;
+/**
+ * 2026-12-25 (the owner: "when I'm only focused on a part because I'm going through it, the persons aren't traveling to this tower or
+ * to the center") — THE TOWER ONE LOOKS AT: zoomed in close (the names are the towers') and nothing chosen, the tower nearest the
+ * ground point under the middle of the picture, within an ellipse of LOOK_SHARE of the visible ground; its helpers come to it
+ * (`rgView.lookMusterOf`). None that near the middle: the region's centre keeps them.
+ */
+export const LOOK_SHARE = 0.2;
 export function namesInMiddle(view: GroundView, cands: readonly { readonly key: string; readonly x: number; readonly y: number }[], max: number, share = NAME_SHARE): string[] {
   const ax = Math.max(1e-6, (view.x1 - view.x0) * share), ay = Math.max(1e-6, (view.y1 - view.y0) * share);
   const inside: { readonly key: string; readonly d: number }[] = [];

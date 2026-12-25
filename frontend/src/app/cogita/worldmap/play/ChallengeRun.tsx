@@ -16,7 +16,11 @@
  *              the learner's side (showMap 'gaveWay') → a finished sub-region: the next one steps in (showMap 'gather'); wrong →
  *              showMap 'wrong' (his strength rises; a guest's question changes nobody here) → then the next one steps forward.
  *              2026-12-25 (owner) — right / wrong carry `spark`: where the answer was given on the screen (the chosen option, else
- *              the verdict) and how right it was; the host's arena lets a dot of that colour fly from there to his life
+ *              the verdict) and how right it was; the host's arena lets a dot of that colour fly from there to his life.
+ *              2026-12-25 (owner: "the animation with the dot in the arena should be parallel to the appearing of the new card") —
+ *              while the run goes on, the next question comes in the same tap: the old card leaves, the new one comes in (M9) while
+ *              the spark flies; the moments play behind the card (`behind`), the next one steps to the centre after the reaction;
+ *              only the run's end (all came over, no tries left) still waits for the reaction with the card held
  *   tries      the learner has as many tries as questions were missing at the start (`ChallengeState.tries`); every wrong answer takes
  *              one; with none left the run ends calmly after the reaction (end 'tries': what was won, the close ones, learn first)
  *   back       2026-12-25 (owner: "this sign should be removed entirely, and instead of that there should be a back button to the
@@ -97,6 +101,12 @@ export interface MapMoment {
    * host shows the choice where the card stands and waits (no timer; a tap on the arena does not end it).
    */
   readonly choose?: ChoiceOffer;
+  /**
+   * 2026-12-25 (owner: "the animation with the dot in the arena should be parallel to the appearing of the new card") — the next
+   * question is already up: the moment plays in the arena only, behind the card (its line not where the card stands, no keys: they
+   * belong to the card). A pick or a group chosen meanwhile is one while a question is open (it waits for that question).
+   */
+  readonly behind?: boolean;
 }
 
 /** The choice at the start: how many stand, in how many sectors, the groups (each with its name and how many stand in it), the default. */
@@ -214,8 +224,10 @@ function guardianWho(w: ChallengeWorld, cs: ChallengeState, tower: string): Scre
   return { kind: 'guardian', id: tower, lights, taken: cs.outs.get(tower) ?? 0, grown: g?.grown ?? 0, tone: toneIn(cs, tower), warm: g?.lights.filter((l) => l.warm).length ?? 0 };
 }
 
-/** Where the answer was given on the run's screen (the chosen option, else the verdict, else "Dalej", else the card): client px. */
-function answerAt(root: HTMLElement | null): { readonly x: number; readonly y: number } | null {
+/** Where the answer was given on the run's screen (the chosen option, else the verdict, else "Dalej", else the card): client px. Only
+ *  on the screen itself (never on the still copy of a card leaving). */
+function answerAt(run: HTMLElement | null): { readonly x: number; readonly y: number } | null {
+  const root = run?.querySelector<HTMLElement>('[data-ch-screen]') ?? run ?? null;
   if (root === null) return null;
   const el = root.querySelector('.cg-option.is-hit') ?? root.querySelector('.cg-verdict') ?? root.querySelector('[data-card-next]') ?? root.querySelector('.cg-ch-card');
   if (el === null) return null;
@@ -306,7 +318,9 @@ export function ChallengeRun(p: ChallengeRunProps) {
     onModeRef.current?.('result');
   };
 
-  const goOn = async (s0: ChallengeState): Promise<void> => {
+  /** The next question (or the end). `atOnce` (2026-12-25, owner: the dot's animation parallel to the new card): it comes now, while
+   *  the answer's reaction plays in the arena — he steps to the centre there after it (the host's arena keeps that order). */
+  const goOn = async (s0: ChallengeState, atOnce = false): Promise<void> => {
     if (endRef.current !== null) return;
     /* 2026-12-25 — a group switched to meanwhile asks now (never while a question was open). */
     let s = s0;
@@ -316,7 +330,8 @@ export function ChallengeRun(p: ChallengeRunProps) {
     const next: Shown = { n: (shownRef.current?.n ?? 0) + 1, ask: a, card: cardFor(a.group) };
     /* He steps to the centre (the host's arena) before his question comes; the card is away meanwhile. */
     const step = askRef.current;
-    if (step !== undefined && atCentre.current !== a.tower) {
+    if (step !== undefined && atCentre.current !== a.tower && atOnce) void step(a.tower, s).catch(() => undefined);
+    else if (step !== undefined && atCentre.current !== a.tower) {
       busy.current = true;
       setAway(true);
       try { await step(a.tower, s); } catch { /* he asks anyway */ } finally { busy.current = false; }
@@ -381,10 +396,66 @@ export function ChallengeRun(p: ChallengeRunProps) {
     return () => { alive.current = false; onModeRef.current?.('panel'); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- the run starts once
 
-  /** After "Dalej": the reaction (from `at`, where the answer was given: the spark), then the next question (or the end). */
+  /** A moment behind the card (the next question is up): the host plays it in its arena; nothing here waits for it but its chain. */
+  const behind = (m: MapMoment): Promise<MomentEnd | void> => {
+    const show = showRef.current;
+    if (show === undefined) return Promise.resolve(undefined);
+    try { return show({ ...m, behind: true }).catch(() => undefined); } catch { return Promise.resolve(undefined); }
+  };
+  /** How a moment behind the card ended: the end of the run ends it; a guardian or a group picked meanwhile asks after the open
+   *  question (the same as a pick while a question is open: the open one never changes). True: the chain goes on. */
+  const tookBehind = (e: MomentEnd | void): boolean => {
+    const go = took(e);
+    const pd = pending.current;
+    if (go && typeof e === 'object' && e !== null && pd !== null) setComing(pd.next.done ? null : nextAsk(world, takeQueued(pd.next)));
+    return go;
+  };
+  /** Every "Dalej" starts a new chain of moments; an older one still playing stops at its next step (the host replaced its moment). */
+  const chainN = useRef(0);
+
+  /**
+   * After "Dalej": the reaction (from `at`, where the answer was given: the spark), then the next question (or the end).
+   * 2026-12-25 (owner: "the animation with the dot in the arena should be parallel to the appearing of the new card") — when the run
+   * goes on, the next question comes AT ONCE, together with the reaction: the spark leaves the answer (measured on the old card before
+   * anything changed) and flies to his dot while the new card comes in (QuestionScreen: the old one leaves, the new one comes, M9);
+   * the reaction, those who came over and a new group's line play in the arena one after the other, behind the card; the next one steps
+   * to the centre there after the reaction (the host's arena keeps that order). Only when the run ends (everybody came over, the tries
+   * are spent) or without the host's map does the card wait for the reaction (held) as before — then the end comes.
+   */
   const after = async (pd: Pending, at: { readonly x: number; readonly y: number } | null): Promise<void> => {
     const { right, ask, next, effect, ms, card } = pd;
     const spark = at === null ? {} : { spark: { x: at.x, y: at.y, score: pd.score } };
+    const run = ++chainN.current;
+    const s1 = csRef.current!;
+    const goesOn = showRef.current !== undefined && !s1.done && (right || !triesSpent(s1)) && nextAsk(world, takeQueued(s1)) !== null;
+    if (goesOn) {
+      const plays: MapMoment[] = [];
+      if (right) {
+        const names = [...new Set([ask.tower, ...effect.putOut.map((x) => x.tower)])].map(nameOf);
+        plays.push({ kind: 'right', state: next, effect, tower: ask.tower, line: names.join(' · '), bright: brightOf(ms, card.time), ...spark });
+        if (effect.gaveWay.length > 0) {
+          /* The guardians who came over: the asker steps back among them, so the next one steps forward. */
+          if (effect.gaveWay.includes(ask.tower)) atCentre.current = null;
+          plays.push({ kind: 'gaveWay', state: next, effect, line: t(repeat ? 'cogitaChallenge.repeat.done' : 'cogitaChallenge.moment.gaveWay', { count: effect.gaveWay.length, names: effect.gaveWay.map(nameOf).join(' · ') }) });
+        }
+        /* 2026-12-25 — the group is over: the next one (queued, else the next open one) asks now; its line in the arena. */
+        if (effect.groupDone && s1.mode === 'groups') plays.push({ kind: 'gather', state: s1, line: groupLine(s1) });
+      } else if (effect.grew !== null) {
+        /* A guest's question (nobody of the run holds it) changes nobody here: no moment. */
+        const who = effect.grew;
+        plays.push({ kind: 'wrong', state: next, effect, tower: who, line: t('cogitaChallenge.moment.wrong', { name: nameOf(who), count: next.guardians.get(who)?.lights.length ?? 0 }), ...(who === ask.tower ? spark : {}) });
+      }
+      /* The reaction first (the host reads the picture before it from what it has now), then — in the same tap — the next question. */
+      const first = plays.length === 0 ? null : behind(plays[0]!);
+      void goOn(s1, true);
+      let e = first === null ? undefined : await first;
+      for (let i = 1; ; i += 1) {
+        if (run !== chainN.current || !alive.current || endRef.current !== null || !tookBehind(e)) return;
+        const m = plays[i];
+        if (m === undefined) return;
+        e = await behind(m);
+      }
+    }
     if (right) {
       const names = [...new Set([ask.tower, ...effect.putOut.map((x) => x.tower)])].map(nameOf);
       if (!took(await moment({ kind: 'right', state: next, effect, tower: ask.tower, line: names.join(' · '), bright: brightOf(ms, card.time), ...spark }))) return;
@@ -581,24 +652,28 @@ export function ChallengeRun(p: ChallengeRunProps) {
  * reaction, the card stays seen): the host shows it to screen readers only, so its button leaves the tab order (the keys still skip).
  * 2026-12-25 — the start's gathering with a choice (`moment.choose`): the choice instead of the line (`ChoicePanel`); `onChoice` hears
  * it as the learner sets it (the host's arena shows the groups lit and dimmed before "Start").
+ * 2026-12-25 — a moment behind the card (`moment.behind`, the next question is up): no keys (Enter, Space and Escape belong to the card
+ * and the run) and out of the tab order; a tap on it still skips.
  */
 export function ChallengeMoment(p: { readonly moment: MapMoment; readonly onEnd: (e: MomentEnd) => void; readonly quiet?: boolean; readonly onChoice?: (mode: ChallengeMode, group: number) => void }) {
   return p.moment.choose !== undefined ? <ChoicePanel offer={p.moment.choose} line={p.moment.line} onEnd={p.onEnd} {...(p.onChoice === undefined ? {} : { onChoice: p.onChoice })} />
-    : <MomentLine moment={p.moment} onEnd={p.onEnd} {...(p.quiet === undefined ? {} : { quiet: p.quiet })} />;
+    : <MomentLine moment={p.moment} onEnd={p.onEnd} quiet={p.quiet === true || p.moment.behind === true} />;
 }
 
 function MomentLine({ moment, onEnd, quiet = false }: { readonly moment: MapMoment; readonly onEnd: (e: MomentEnd) => void; readonly quiet?: boolean }) {
   const t = useT();
+  const keys = moment.behind !== true;
   useEffect(() => {
+    if (!keys) return undefined;
     const onKey = (ev: KeyboardEvent): void => {
       if (ev.defaultPrevented) return;
       if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onEnd('continue'); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onEnd]);
+  }, [onEnd, keys]);
   return (
-    <div className="cg-ch-moment" data-ch-moment={moment.kind}>
+    <div className="cg-ch-moment" data-ch-moment={moment.kind} data-ch-behind={keys ? undefined : ''}>
       <button type="button" className="cg-ch-moment-skip" aria-label={`${moment.line}. ${t('cogitaChallenge.moment.skip')}`} onClick={() => onEnd('continue')} tabIndex={quiet ? -1 : undefined}>
         <span className="cg-ch-moment-line" role="status">{moment.line}</span>
       </button>

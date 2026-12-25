@@ -7,6 +7,7 @@
 import { useT } from '../../../core/i18n';
 import { Icon, type IconName } from '../../../ui/icons';
 import type { ReadyId, ReadyItem, ReadyState } from '../../engine/ready';
+import { valueWords } from '../errors';
 
 const MARK: Readonly<Record<ReadyState, IconName>> = { ok: 'check', warn: 'alert', fail: 'x', todo: 'circle' };
 
@@ -32,8 +33,8 @@ export function ReadyList({ items, ready, stepOf }: {
               <span className="ct-tick" aria-label={t(`cantoriumRecord.devices.state.${item.state}`)}><Icon name={MARK[item.state]} /></span>
               <span className="ct-ready-words">
                 <strong>{t(`cantoriumRecord.devices.item.${item.id}`)}</strong>
-                {' — '}{t(item.key, item.values)}
-                {!item.required && <span className="ct-muted"> · {t('cantoriumRecord.devices.optional')}</span>}
+                {' — '}{valueWords(t, item.key, item.values)}
+                {!item.required && <span className="ct-quiet"> · {t('cantoriumRecord.devices.optional')}</span>}
               </span>
               {step !== null && <button type="button" className="wk-link-btn" onClick={() => document.getElementById(step)?.scrollIntoView({ block: 'start' })}>{t('cantoriumRecord.devices.toStep')}</button>}
             </li>

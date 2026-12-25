@@ -7,10 +7,15 @@
  * a step back with nothing lost and the map comes back; a talk: "later"), beside it who asks and one quiet line (how many of his
  * questions wait, his strength). His life is shown over him in the arena (dots), no longer in a circle here. Escape is the run's (the
  * same as the button).
+ * 2026-12-25 (owner: "think about short, quick animation, how the card, the question is appearing and disappearing"; "also think
+ * about the growing of the card. A short animation when the right answer is revealed") — MOTION-ORDER M9 in ui/moves.css: after
+ * "Dalej" the old card leaves where it stood (a still copy, `.mo-gone`, 140 ms; taken in the tap, before the run changes anything)
+ * while the new one comes in (`.mo-next`, 180 ms) and takes the focus (CardFace); when the answer is revealed the card grows
+ * (`.mo-grow`, 180 ms: what was added is uncovered downwards, measured before it is painted). Reduced: fades only; off: nothing.
  * Presentational: the run (ChallengeRun / PersonTalk) decides everything.
  */
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import type { Lang } from '../../../core/i18n';
 import type { Card } from '../../cardBasics';
@@ -126,6 +131,32 @@ export interface QuestionScreenProps {
   readonly hold?: boolean;
 }
 
+/** What `data-motion` on <html> says now (ui/motion.ts sets it; the CSS of ui/moves.css follows the same attribute). */
+const motionNow = (): 'full' | 'reduced' | 'off' => {
+  const v = typeof document === 'undefined' ? undefined : document.documentElement.dataset.motion;
+  return v === 'reduced' || v === 'off' ? v : 'full';
+};
+
+/** The attributes a still copy must not carry: names and ids (a radio of the copy would join the card's group), what screen readers
+ *  and the keyboard read, and the hooks that find the card (`data-card`, "Dalej", …). Classes and the rest stay: it looks the same. */
+const GONE_DROP = /^(?:id|name|for|role|tabindex|autofocus|aria-.*|data-(?:card|card-next|card-skip|card-stats|ch-ask|h-pick|hint-next|known-burst))$/;
+
+/** A still copy of the card as it stands (what the DOM does not copy: typed values, ticks, the pixels of a picture). */
+function stillCopy(el: HTMLElement): HTMLElement {
+  const g = el.cloneNode(true) as HTMLElement;
+  const from = el.querySelectorAll('input, textarea, select'), to = g.querySelectorAll('input, textarea, select');
+  from.forEach((x, i) => {
+    const y = to[i];
+    if (x instanceof HTMLInputElement && y instanceof HTMLInputElement) { y.value = x.value; y.checked = x.checked; }
+    else if ((x instanceof HTMLTextAreaElement && y instanceof HTMLTextAreaElement) || (x instanceof HTMLSelectElement && y instanceof HTMLSelectElement)) y.value = x.value;
+  });
+  const cf = el.querySelectorAll('canvas'), ct = g.querySelectorAll('canvas');
+  cf.forEach((x, i) => { try { ct[i]?.getContext('2d')?.drawImage(x, 0, 0); } catch { /* a picture that cannot be read stays empty */ } });
+  for (const n of [g, ...g.querySelectorAll('*')]) for (const a of [...n.attributes]) if (GONE_DROP.test(a.name)) n.removeAttribute(a.name);
+  g.classList.remove('mo-next');
+  return g;
+}
+
 export function QuestionScreen(p: QuestionScreenProps) {
   /* Back from the map after an answer: "Dalej" takes the focus (it could not while it was unseen). */
   const root = useRef<HTMLElement | null>(null);
@@ -140,6 +171,138 @@ export function QuestionScreen(p: QuestionScreenProps) {
   }, [p.away, p.hold]);
   /* Held: seen, but no tap, key or focus reaches the card (React 18 knows no `inert` prop). */
   useEffect(() => { cardEl.current?.toggleAttribute('inert', p.hold === true && p.away !== true); }, [p.hold, p.away]);
+
+  /*
+    2026-12-25 (owner: "how the card, the question is appearing and disappearing") — M9 the old card leaves. "Dalej" takes a still copy
+    of the card where it stands (before the run changes anything: the spark leaves from the same place); when the next question comes
+    in the same moment, the copy stands over it in its old place, inert and unseen by screen readers, fades out rising 6 px (`.mo-gone`)
+    and is gone; the new one comes in under it (`.mo-next`) and can be answered at once. Off: no copy (the new card stands at once).
+  */
+  const askEl = useRef<HTMLDivElement | null>(null);
+  const frameEl = useRef<HTMLDivElement | null>(null);
+  const leavingCopy = useRef<{ readonly el: HTMLElement; readonly r: DOMRect; readonly at: number; readonly top: number } | null>(null);
+  const gone = useRef<{ readonly el: HTMLElement; readonly tm: number } | null>(null);
+  const dropGone = (): void => { const g = gone.current; if (g === null) return; gone.current = null; window.clearTimeout(g.tm); g.el.remove(); };
+  const onNextNow = useRef(p.onNext);
+  onNextNow.current = p.onNext;
+  const onNext = p.onNext === undefined ? undefined : (): void => {
+    const el = askEl.current;
+    leavingCopy.current = null;
+    if (el !== null && motionNow() !== 'off') {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) leavingCopy.current = { el: stillCopy(el), r, at: performance.now(), top: root.current?.offsetTop ?? 0 };
+    }
+    onNextNow.current?.();
+  };
+  /* 2026-12-25 — the keyboard stays on the card: was the focus on it last (it goes with the old card), the next question takes it —
+     its first answer or field, never scrolling. Away (the map's moment) it waits for the card. */
+  const focusOnCard = useRef(false);
+  useEffect(() => {
+    const on = (ev: FocusEvent): void => { focusOnCard.current = cardEl.current?.contains(ev.target as Node) === true; };
+    /* A tap beside it (on the map) takes the focus to nothing: then the next question does not take it either. The old card's own
+       button removed sends the same blur, before it goes: told apart after the change (still there = a real blur). */
+    const off = (ev: FocusEvent): void => {
+      const t = ev.target as Node | null;
+      if (ev.relatedTarget === null && t !== null) queueMicrotask(() => { if (t.isConnected) focusOnCard.current = false; });
+    };
+    document.addEventListener('focusin', on);
+    document.addEventListener('focusout', off);
+    return () => { document.removeEventListener('focusin', on); document.removeEventListener('focusout', off); };
+  }, []);
+  const focusLost = useRef(false);
+  const takeFocus = (): void => {
+    const a = askEl.current, f = document.activeElement;
+    focusLost.current = false;
+    if (a === null || (f !== null && f !== document.body && f.isConnected)) return;
+    /* the answer first (a field, else the first option), else whatever the card offers */
+    (a.querySelector<HTMLElement>('input:not([disabled]), textarea:not([disabled]), select:not([disabled])') ?? a.querySelector<HTMLElement>('.cg-option:not([disabled])')
+      ?? a.querySelector<HTMLElement>('button:not([disabled]), [tabindex="0"]'))?.focus({ preventScroll: true });
+  };
+  useEffect(() => { if (focusLost.current && p.away !== true && p.hold !== true) takeFocus(); }, [p.away, p.hold]); // eslint-disable-line react-hooks/exhaustive-deps -- when it shows again
+  /* A screen centred in its place (the arena's card beside the amphitheatre, 1280 px) moves when the card's size changes: it settles
+     from where it stood (`.mo-settle`, M9, the same 180 ms), so neither "‹ Map" nor the card jumps. Only by translate; reduced and
+     off: it stands where it is at once. `from`: its place in the scroller (offsetTop: scrolling does not move it). */
+  const settle = (from: number): void => {
+    const r = root.current;
+    if (r === null || motionNow() !== 'full') return;
+    const shift = from - r.offsetTop;
+    if (Math.abs(shift) < 1) return;
+    r.style.setProperty('--mo-shift', `${shift}px`);
+    r.classList.remove('mo-settle');
+    void r.offsetWidth;
+    r.classList.add('mo-settle');
+  };
+  useEffect(() => {
+    const r = root.current;
+    if (r === null) return undefined;
+    const ended = (ev: AnimationEvent): void => { if (ev.target === r && ev.animationName === 'mo-settle') r.classList.remove('mo-settle'); };
+    r.addEventListener('animationend', ended);
+    return () => r.removeEventListener('animationend', ended);
+  }, []);
+  const shownAsk = useRef(p.ask);
+  useLayoutEffect(() => {
+    if (shownAsk.current === p.ask) return;
+    shownAsk.current = p.ask;
+    if (focusOnCard.current) { focusLost.current = true; if (p.away !== true && p.hold !== true) takeFocus(); }
+    const c = leavingCopy.current, host = root.current?.parentElement;
+    leavingCopy.current = null;
+    /* only the copy of this very tap (a question that comes later — after a moment away — simply comes in) */
+    if (c === null || host == null || performance.now() - c.at > 250 || p.away === true || p.hold === true) return;
+    settle(c.top);
+    dropGone();
+    const wrap = document.createElement('div');
+    wrap.className = 'cg-ch-card cg-ch-gone mo-gone';
+    wrap.setAttribute('aria-hidden', 'true');
+    wrap.setAttribute('inert', '');
+    wrap.dataset.chGone = '';
+    wrap.appendChild(c.el);
+    wrap.style.left = `${c.r.left}px`;
+    wrap.style.top = `${c.r.top}px`;
+    wrap.style.width = `${c.r.width}px`;
+    host.appendChild(wrap);
+    /* fixed to the window — unless an ancestor holds it: then by what it is off */
+    const r2 = wrap.getBoundingClientRect();
+    if (Math.abs(r2.left - c.r.left) > 0.5 || Math.abs(r2.top - c.r.top) > 0.5) { wrap.style.left = `${2 * c.r.left - r2.left}px`; wrap.style.top = `${2 * c.r.top - r2.top}px`; }
+    const g = { el: wrap, tm: window.setTimeout(() => { if (gone.current === g) dropGone(); }, 1000) };
+    gone.current = g;
+    wrap.addEventListener('animationend', (ev) => { if (ev.target === wrap && gone.current === g) dropGone(); });
+  }, [p.ask]); // eslint-disable-line react-hooks/exhaustive-deps -- one swap per question
+  useEffect(() => () => dropGone(), []); // eslint-disable-line react-hooks/exhaustive-deps -- gone with the screen
+
+  /*
+    2026-12-25 (owner: "also think about the growing of the card. A short animation when the right answer is revealed") — M9 the card
+    grows: once the answer shows (the verdict, the right answer, the explanation under the options), every growth of the card is
+    uncovered downwards (`.mo-grow`, --mo-cut = the px added), measured after the layout and before the picture (ResizeObserver), so
+    the larger card is never painted at once. Reduced: the added part fades in (`.mo-fade`); off: nothing.
+  */
+  useLayoutEffect(() => {
+    const el = frameEl.current;
+    if (el === null || typeof ResizeObserver !== 'function') return undefined;
+    let h = el.getBoundingClientRect().height, top = root.current?.offsetTop ?? 0;
+    const restart = (x: HTMLElement, cls: string): void => { x.classList.remove(cls); void x.offsetWidth; x.classList.add(cls); };
+    const ro = new ResizeObserver(() => {
+      const now = el.getBoundingClientRect().height, was = top;
+      const grew = now - h;
+      h = now;
+      top = root.current?.offsetTop ?? 0;
+      if (grew < 2 || el.querySelector('.cg-face-after > *') === null) return;
+      const m = motionNow();
+      if (m === 'off') return;
+      if (m === 'reduced') { const part = el.querySelector<HTMLElement>('.cg-face-after'); if (part !== null) restart(part, 'mo-fade'); return; }
+      el.style.setProperty('--mo-cut', `${Math.ceil(grew)}px`);
+      restart(el, 'mo-grow');
+      /* centred: it moved up by half of what was added — it settles from where it stood (the added part is still uncovered downwards) */
+      settle(was);
+    });
+    ro.observe(el);
+    const ended = (ev: AnimationEvent): void => {
+      const x = ev.target as HTMLElement;
+      if (x === el) el.classList.remove('mo-grow');
+      else if (x.classList.contains('cg-face-after')) x.classList.remove('mo-fade');
+    };
+    el.addEventListener('animationend', ended);
+    return () => { ro.disconnect(); el.removeEventListener('animationend', ended); };
+  }, [p.ask, p.card === null]); // eslint-disable-line react-hooks/exhaustive-deps -- one frame per question
   const f = p.figure;
   return (
     <section ref={root} className={`cg-ch-screen${p.away === true ? ' is-away' : ''}`} data-ch-screen={f.kind} data-ch-who={f.id} aria-hidden={p.away === true ? true : undefined}
@@ -159,11 +322,14 @@ export function QuestionScreen(p: QuestionScreenProps) {
       {p.status !== undefined && <p className="cg-sr" role="status" data-ch-status="">{p.status}</p>}
       <div className="cg-ch-card" ref={cardEl}>
         {p.card === null ? (p.noCard ?? null) : (
-          <div key={p.ask} className={p.ask === firstAsk.current ? 'cg-ch-ask' : 'cg-ch-ask mo-next'} data-ch-ask={p.ask}>
-          <CardFace card={p.card} {...(p.lib === undefined ? {} : { lib: p.lib })} {...(p.lang === undefined ? {} : { lang: p.lang })}
-            {...(p.stats == null ? {} : { stats: p.stats })} onAnswered={p.onAnswered}
-            {...(p.onNext === undefined ? {} : { onNext: p.onNext })} {...(p.nextLabel === undefined ? {} : { nextLabel: p.nextLabel })}
-            foot={p.line == null || p.line === '' ? undefined : <p className="cg-ch-line" data-ch-line="">{p.line}</p>} />
+          <div key={p.ask} ref={askEl} className={p.ask === firstAsk.current ? 'cg-ch-ask' : 'cg-ch-ask mo-next'} data-ch-ask={p.ask}>
+            {/* the card's surface (in the arena screen its frame): it grows when the answer is revealed */}
+            <div className="cg-ch-frame" ref={frameEl}>
+              <CardFace card={p.card} {...(p.lib === undefined ? {} : { lib: p.lib })} {...(p.lang === undefined ? {} : { lang: p.lang })}
+                {...(p.stats == null ? {} : { stats: p.stats })} onAnswered={p.onAnswered}
+                {...(onNext === undefined ? {} : { onNext })} {...(p.nextLabel === undefined ? {} : { nextLabel: p.nextLabel })}
+                foot={p.line == null || p.line === '' ? undefined : <p className="cg-ch-line" data-ch-line="">{p.line}</p>} />
+            </div>
           </div>
         )}
       </div>

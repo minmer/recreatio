@@ -15,7 +15,7 @@
  * import both. `t` is the screen's `useT()` (outside a component the app's language).
  */
 
-import { t as appT } from '../../core/i18n';
+import { fmtNumber, t as appT } from '../../core/i18n';
 import { WorkspaceError } from '../../core/session';
 import { EngineError } from '../engine/engineError';
 import { StudioError, type StudioErrorCode } from '../store/docs';
@@ -50,10 +50,23 @@ function studioWords(e: StudioError, t: Words): string {
   return t(`cantoriumStore.errors.${e.code}`, values);
 }
 
+/**
+ * A text the engine gives as a key and raw values (gain advice, latency, room tone, bleed, an engine error) in words: numbers as the
+ * language writes them (decimal comma, a real minus); `count` stays a number for the plural.
+ */
+export function valueWords(t: Words, key: string, values?: Readonly<Record<string, string | number>>): string {
+  if (values === undefined) return t(key);
+  const params: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(values)) {
+    params[k] = typeof v === 'number' && k !== 'count' && Number.isFinite(v) ? fmtNumber(v, { maximumFractionDigits: 2 }).replace('-', '−') : v;
+  }
+  return t(key, params);
+}
+
 /** An error as words a person can read (see the header). `creating`: the error came from making a new studio. */
 export function errorWords(e: unknown, t: Words = appT, creating = false): string {
   if (e instanceof StudioError) return studioWords(e, t);
-  if (e instanceof EngineError) return t(e.key, e.values);
+  if (e instanceof EngineError) return valueWords(t, e.key, e.values);
   if (e instanceof WorkspaceError) {
     if (creating && serviceStatus(e) === 400) return t('cantorium.errors.oldService');
     return e.message !== '' ? e.message : t('cantorium.errors.generic');

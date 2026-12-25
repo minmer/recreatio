@@ -253,7 +253,8 @@ export function RollCanvas(p: RollProps) {
   /* Anything from the props: draw again. */
   useEffect(() => { request(); });
 
-  useEffect(() => () => { if (frame.current !== 0) cancelAnimationFrame(frame.current); tiles.current.clear(); }, []);
+  /* The frame id goes back to 0 with its cancel: a remount (React StrictMode mounts twice in development) must draw again. */
+  useEffect(() => () => { if (frame.current !== 0) cancelAnimationFrame(frame.current); frame.current = 0; tiles.current.clear(); }, []);
 
   usePlayhead(p.transport, (t) => {
     playhead.current = t;

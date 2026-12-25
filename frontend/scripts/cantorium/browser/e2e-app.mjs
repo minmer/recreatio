@@ -76,7 +76,7 @@ async function singer(kit) {
       const c = consonantOf(n.lyric);
       return { midi: n.midi, start: pre + n.start + (LATE[i] ?? 0), end: pre + n.end - 0.07, vowel: vowelOf(n.lyric), ...(c === undefined ? {} : { consonant: c }), ...(DETUNE[i] === undefined ? {} : { detune: DETUNE[i] }) };
     });
-    return wav16(m.synthVoice(notes, { sr: SR, seed: 11, levelDb: -12, noiseDb: -70, tail: 25, vibrato: { rate: 5.5, extent: 30 } }).audio, SR);
+    return wav16(m.synthVoice(notes, { sr: SR, seed: 11, levelDb: -18, noiseDb: -70, tail: 25, vibrato: { rate: 5.5, extent: 30 } }).audio, SR);
   };
   return { m, lead: lead.name, notes: written.length, wav };
 }
@@ -89,6 +89,8 @@ const INIT = `(() => {
   const w = window;
   w.__e2eGum = [];
   w.__e2eDownloads = [];
+  w.__e2eHashes = [{ t: performance.now(), h: location.hash }];
+  addEventListener('hashchange', () => { w.__e2eHashes.push({ t: performance.now(), h: location.hash }); });
   const md = navigator.mediaDevices;
   if (md && md.getUserMedia) {
     const real = md.getUserMedia.bind(md);
@@ -109,7 +111,54 @@ const INIT = `(() => {
     rect: (s) => centre(one(s)),
     rectText: (s, t) => centre(byText(s, t) || null),
     click: (s) => { const e = one(s); if (!e) return false; e.click(); return true; },
-    clickText: (s, t) => { const e = byText(s, t); if (!e) return false; e.click(); return true; }
+    clickText: (s, t) => { const e = byText(s, t); if (!e) return false; e.click(); return true; },
+    /* Layout at this window size, inside one root: a sideways page scroll, visible things past the right edge, controls that
+       overlap each other, text cut by its own box, and short labels broken over lines (e.g. "Take saved" beside its ×). */
+    layout: (root) => {
+      const base = one(root);
+      if (!base) return null;
+      const vw = document.documentElement.clientWidth;
+      const se = document.scrollingElement || document.documentElement;
+      const shown = (e) => {
+        const r = e.getBoundingClientRect();
+        if (!(r.width > 2 && r.height > 2)) return false;
+        const shut = e.closest('details:not([open])');
+        if (shut && !(e.closest('summary') && e.closest('summary').parentElement === shut)) return false;
+        if (typeof e.checkVisibility === 'function') return e.checkVisibility({ contentVisibilityAuto: true, opacityProperty: true, visibilityProperty: true });
+        const cs = getComputedStyle(e); return cs.visibility !== 'hidden' && cs.display !== 'none' && Number(cs.opacity) > 0.05;
+      };
+      const desc = (e) => { const c = typeof e.className === 'string' ? e.className.split(/\\s+/).filter(Boolean).slice(0, 2).join('.') : ''; const d = e.getAttribute('data-ct') || e.getAttribute('data-act') || ''; const t = (e.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 28); return e.tagName.toLowerCase() + (c ? '.' + c : '') + (d ? '[' + d + ']' : '') + (t ? ' “' + t + '”' : ''); };
+      const els = [base, ...base.querySelectorAll('*')].filter(shown);
+      const beyond = els.filter((e) => { const r = e.getBoundingClientRect(); return r.right > vw + 1 && r.left < vw + 2000; }).filter((e) => !e.parentElement || !(e.parentElement.getBoundingClientRect().right > vw + 1)).slice(0, 8).map((e) => desc(e) + ' right ' + Math.round(e.getBoundingClientRect().right) + '/' + vw);
+      const ctrls = els.filter((e) => e.matches('button, a, input, select, textarea, [role="button"], [role="tab"]'));
+      const overlaps = [];
+      for (let i = 0; i < ctrls.length && overlaps.length < 8; i += 1) {
+        const a = ctrls[i], ra = a.getBoundingClientRect();
+        for (let j = i + 1; j < ctrls.length && overlaps.length < 8; j += 1) {
+          const b = ctrls[j];
+          if (a.contains(b) || b.contains(a)) continue;
+          const rb = b.getBoundingClientRect();
+          const ox = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left), oy = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+          if (ox > 2 && oy > 2) overlaps.push(desc(a) + ' × ' + desc(b) + ' (' + Math.round(ox) + '×' + Math.round(oy) + ' px)');
+        }
+      }
+      const clipped = els.filter((e) => { const cs = getComputedStyle(e); if (!/hidden|clip/.test(cs.overflowX) || e.matches('canvas, svg, input, select, textarea')) return false; if (!(e.textContent || '').trim()) return false; return e.clientWidth > 2 && e.clientHeight > 2 && e.scrollWidth > e.clientWidth + 2 && e.children.length < 6; }).slice(0, 8).map((e) => desc(e) + ' ' + e.scrollWidth + '>' + e.clientWidth);
+      /* A short text (≤ 24 characters, two words or more) whose own line boxes stand at more than one height: it was broken. */
+      const wrapped = [];
+      for (const e of els) {
+        if (wrapped.length >= 8) break;
+        for (const n of e.childNodes) {
+          if (n.nodeType !== 3) continue;
+          const t = (n.textContent || '').replace(/\s+/g, ' ').trim();
+          if (t.length < 3 || t.length > 24 || t.indexOf(' ') < 0) continue;
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          const tops = new Set([...range.getClientRects()].filter((q) => q.width > 1).map((q) => Math.round(q.top / 3)));
+          if (tops.size > 1) { wrapped.push(desc(e) + ' on ' + tops.size + ' lines'); break; }
+        }
+      }
+      return { width: vw, sideways: Math.max(0, se.scrollWidth - se.clientWidth), beyond, overlaps, clipped, wrapped };
+    }
   };
 })();`;
 
@@ -126,6 +175,7 @@ async function launch(exe, profile, wavFile, downloads, phase) {
   const base = `http://127.0.0.1:${port}/json`;
   const problems = [];
   const failed = [];
+  const navs = [];
   /* The browser's own socket: downloads into our folder. */
   const bws = new WebSocket(ver.webSocketDebuggerUrl);
   await new Promise((r) => bws.addEventListener('open', r, { once: true }));
@@ -150,6 +200,8 @@ async function launch(exe, profile, wavFile, downloads, phase) {
       if (msg.method === 'Runtime.consoleAPICalled' && (p.type === 'error' || p.type === 'warning' && /cantorium/i.test(JSON.stringify(p.args)))) {
         problems.push({ phase: phase.name, text: `console.${p.type}: ${p.args.map((a) => String(a.value ?? a.description ?? '')).join(' ').slice(0, 500)}` });
       }
+      if (msg.method === 'Page.frameNavigated' && !p.frame.parentId) navs.push(`${new Date().toISOString().slice(11, 19)} [${phase.name}] document ${p.frame.url.replace(/^https?:\/\/[^/]+/, '')}`);
+      if (msg.method === 'Page.navigatedWithinDocument') navs.push(`${new Date().toISOString().slice(11, 19)} [${phase.name}] within ${p.url.replace(/^https?:\/\/[^/]+/, '')}`);
       if (msg.method === 'Network.requestWillBeSent') reqs.set(p.requestId, { method: p.request.method, url: p.request.url });
       if (msg.method === 'Network.responseReceived' && p.response.status >= 400) {
         const q = reqs.get(p.requestId) ?? { method: '?', url: p.response.url };
@@ -176,7 +228,7 @@ async function launch(exe, profile, wavFile, downloads, phase) {
   };
   await attach((await (await fetch(`${base}/list`)).json()).find((x) => x.type === 'page'));
   const api = {
-    problems, failed, send,
+    problems, failed, navs, send,
     async eval(expr, ms = 90000) {
       let timer = null;
       const late = new Promise((r) => { timer = setTimeout(() => r({ late: true }), ms); });
@@ -343,9 +395,22 @@ export async function run(kit) {
     const texts = (sel) => b.eval(`__e2e.texts(${JSON.stringify(sel)})`);
     const count = (sel) => b.eval(`__e2e.count(${JSON.stringify(sel)})`);
     const hash = () => b.eval('location.hash');
+    const hashLog = async () => (await b.eval(`(window.__e2eHashes || []).map((x) => (x.t / 1000).toFixed(1) + ' s ' + (x.h || '(none)')).join(' → ')`)) ?? '';
     const appReady = `!!document.querySelector('.wk-nav, form.wk-signin, [data-ct]')`;
     const goHash = async (h) => { await b.eval(`location.hash = ${JSON.stringify(h)}`); await sleep(300); };
     const problemsOf = (name) => b.problems.filter((p) => p.phase === name).map((p) => p.text);
+    /* Layout of one screen at the window's 1440 px: one row per screen, every problem named (lead's request, 2026-12-25). */
+    const layoutRow = async (what, root, shotName) => {
+      const L = await b.eval(`__e2e.layout(${JSON.stringify(root)})`);
+      const bad = L == null ? [`${root} not found`] : [
+        ...(L.sideways > 0 ? [`the page scrolls sideways by ${L.sideways} px`] : []),
+        ...L.beyond.map((x) => `past the right edge: ${x}`),
+        ...L.overlaps.map((x) => `overlap: ${x}`),
+        ...L.clipped.map((x) => `text cut: ${x}`),
+        ...L.wrapped.map((x) => `short label broken over lines: ${x}`)];
+      r(`layout (window 1440 px, page ${L?.width ?? '?'} px): ${what}`, bad.length === 0 ? 'clean' : `${bad.length} problems`, '',
+        `${bad.length === 0 ? 'no overlap, nothing cut or past the edge, no sideways scroll' : bad.join(' | ').slice(0, 1800)}; screenshot ${shotName}.png`, bad.length === 0);
+    };
     const say = (name, extra = '') => { const p = problemsOf(name); return p.length === 0 ? `no console errors${extra}` : `${p.length} console errors: ${p.slice(0, 2).join(' | ').slice(0, 300)}${extra}`; };
 
     /* -- 1. register ------------------------------------------------------------------------------------------------------------ */
@@ -424,22 +489,60 @@ export async function run(kit) {
     /* -- 3. the area's Cantorium --------------------------------------------------------------------------------------------------- */
     phase.name = 'studio';
     if (!viaMenu) await goHash('#/workspace/cantorium');
-    const listed = await b.until(`!!document.querySelector('.ct-new-studio')`, 60000);
+    let listed = await b.until(`!!document.querySelector('.ct-new-studio')`, 60000);
     await shot('05-studio-list');
-    await typeInto('.ct-new-studio input', STUDIO_NAME);
-    await tap('.ct-new-studio .ui-pick');
-    await b.until(`!!document.querySelector('[role="tree"] [role="treeitem"]')`, 10000);
-    await tapText('[role="tree"] [role="treeitem"]', AREA_NAME);
-    await sleep(400);
-    const picked = await text('.ct-new-studio .ui-pick');
-    const ts = Date.now();
-    await tap('.ct-new-studio button.ui-work');
-    const opened = await b.until(`/#\\/workspace\\/cantorium\\/[0-9a-f-]{36}$/.test(location.hash) && !!document.querySelector('[data-ct="new-session"]')`, 120000, 300);
-    T.studio = (Date.now() - ts) / 1000;
+    /* Run 3 found the list gone a moment after the menu tap, the home screen in its place: the address history says what moved it. */
+    await sleep(3000);
+    let bounced = '';
+    if (!(await has('.ct-new-studio'))) {
+      bounced = `the studio list went away by itself: now ${await hash()}; addresses since load ${await hashLog()}; navigations ${b.navs.slice(-10).join(' | ')}`;
+      await shot('05x-studio-list-gone');
+      r('the studio list stays where the menu entry put it', 'went away', '', bounced, false);
+      await goHash('#/workspace/cantorium');
+      listed = await b.until(`!!document.querySelector('.ct-new-studio')`, 60000);
+      await sleep(3000);
+    }
+    /* Name, Who sees it → the area, Found. Returns what happened; a first failure is written down with the screen's step-by-step
+       state and the address history, then tried once more by address so the rest of the hour still runs. */
+    const found = async (attempt) => {
+      const steps = [];
+      const note = async (what) => steps.push(`${what}: form ${await has('.ct-new-studio')}, ${await hash()}`);
+      await note('before');
+      await typeInto('.ct-new-studio input', STUDIO_NAME);
+      await sleep(300);
+      await note('name typed');
+      await tap('.ct-new-studio .ui-pick');
+      /* The popup is first put in the DOM hidden at the top left corner and placed a moment later (TreePick's `spot`): a tap at
+         a row measured before that went to the brand link underneath and opened the home screen (runs 3, 4 and 8). Wait until
+         it stands where it is drawn. */
+      await b.until(`(() => { const p = document.querySelector('.ui-pick-pop'); if (!p || getComputedStyle(p).visibility !== 'visible') return false; const r = p.getBoundingClientRect(); return r.width > 0 && r.top > 0 && !!p.querySelector('[role="tree"] [role="treeitem"]'); })()`, 10000);
+      await sleep(450);
+      await note('picker open');
+      await tapText('[role="tree"] [role="treeitem"]', AREA_NAME);
+      await sleep(400);
+      const picked = await text('.ct-new-studio .ui-pick');
+      await note('area picked');
+      const ts = Date.now();
+      await tap('.ct-new-studio button.ui-work');
+      const opened = await b.until(`/#\\/workspace\\/cantorium\\/[0-9a-f-]{36}$/.test(location.hash) && !!document.querySelector('[data-ct="new-session"]')`, attempt === 1 ? 60000 : 120000, 300);
+      return { picked, opened, seconds: (Date.now() - ts) / 1000, steps };
+    };
+    let made = await found(1);
+    if (!made.opened) {
+      await shot('05y-studio-first-try');
+      r('found the Cantorium right after reaching it through the menu', 'not opened', '',
+        `picked “${made.picked}”; steps ${made.steps.join(' / ')}; addresses since load ${await hashLog()}; navigations ${b.navs.slice(-10).join(' | ')}; ${say('studio')}`, false);
+      await goHash('#/workspace/cantorium');
+      listed = await b.until(`!!document.querySelector('.ct-new-studio')`, 60000);
+      await sleep(3000);
+      made = await found(2);
+    }
+    const { picked, opened } = made;
+    T.studio = made.seconds;
     const studioId = /cantorium\/([0-9a-f-]{36})/.exec((await hash()) ?? '')?.[1] ?? null;
     const libRow = studioId === null ? '' : sql(`SELECT CONCAT(l.kind, '|', a.id) FROM app.library l JOIN app.area a ON a.id = l.area_id WHERE l.id = '${studioId}'`)[0] ?? '';
     await shot('06-studio-home');
-    r('found the area\'s Cantorium (Who sees it → the area)', opened ? 'studio home' : 'not opened', '', `list shown ${listed}; picked “${picked}”; ${T.studio.toFixed(1)} s; DB: ${libRow}; ${say('studio')}`, listed && opened && /^studio\|/.test(libRow) && (picked ?? '').includes(AREA_NAME));
+    r('found the area\'s Cantorium (Who sees it → the area)', opened ? 'studio home' : 'not opened', '', `list shown ${listed}; picked “${picked}”; ${T.studio.toFixed(1)} s; DB: ${libRow}; ${say('studio')}${opened ? '' : `; steps ${made.steps.join(' / ')}; addresses since load ${await hashLog()}; navigations ${b.navs.slice(-10).join(' | ')}`}`, listed && opened && /^studio\|/.test(libRow) && (picked ?? '').includes(AREA_NAME));
     if (studioId === null) throw new Error('no studio');
     const studioHash = `#/workspace/cantorium/${studioId}`;
 
@@ -467,6 +570,7 @@ export async function run(kit) {
     const of = (x) => states?.[items?.indexOf(x) ?? -1];
     const readyWord = await text('[data-ct="ready"] [role="status"]');
     await shot('07-devices', true);
+    await layoutRow('devices page', '[data-ct="devices"]', '07-devices');
     r('devices: permission, input, headphones, level (fake microphone)', `${of('permission')}/${of('input')}/${of('headphones')}/${of('level')}`, '', `ok/ok/ok/ok or warn; mic open ${micOpen}; level advice “${advice}”`, micOpen && levelDone && of('permission') === 'ok' && of('headphones') === 'ok');
     r('calibration with the fake microphone (no loopback possible: the input is a file, the output never reaches it)', calDone ? 'answered' : 'no answer', '', `an answer in words, not a crash: “${(calText ?? '').replace(/\s+/g, ' ').slice(0, 200)}”; runs: ${(runs ?? []).join(' / ').slice(0, 200)}; ${T.calibration.toFixed(1)} s`, calDone);
     r('the ready check', `${(items ?? []).length} items`, '', `${(items ?? []).map((x, i) => `${x}:${states?.[i]}`).join(' ')}; “${readyWord}”; ${say('devices')}`, (items ?? []).length > 0 && problemsOf('devices').length === 0);
@@ -523,6 +627,15 @@ export async function run(kit) {
       if (!/Sopran/.test((await text('[data-ct="record"]')) ?? '')) { await tap(`${lead} [data-ct="arm"]`); await sleep(400); }
       const armed = (await text('[data-ct="record"]')) ?? '';
       const before = (await b.eval(`__e2e.attrs('${lead} [data-ct="lane"]', 'data-take')`)) ?? [];
+      let rewound = '';
+      if (warm) {
+        /* Run 5: right after a take the playhead stands where it stopped and the next take records from there (a 3.9 s piece at
+           0:10). A person goes back to the start for a retake of the line: the transport's first button. */
+        const at0 = clockOf(await text('.ct-clock-time'));
+        await tap('[data-ct="transport"] .wk-icon-btn');
+        await sleep(400);
+        rewound = `playhead ${at0.toFixed(1)} s after the last take, ${clockOf(await text('.ct-clock-time')).toFixed(1)} s after “to start”`;
+      }
       if (warm) {
         /* A retake on the same page: the microphone is open and the file loops on. Tap so that the session's 0 (≈ 0.3 s to start
            + the count-in after the tap) meets the singing in the file. */
@@ -568,7 +681,7 @@ export async function run(kit) {
       /* Where the fake singer came in: the file started when the microphone opened (gum); session 0 fell at s0. */
       const inFile = s0 !== null && gum !== null ? ((s0 - gum) / 1000) % Math.max(1e-9, fileLen) : NaN;
       const entry = filePre - inFile;
-      const one = { n, id, armed, warm, startS: started === null ? NaN : (started - tap0) / 1000, savedS, analysisS, aState, phase: phaseNow, afterText, meta, entry, pre: filePre, stopAt: last };
+      const one = { n, id, armed, warm, rewound, startS: started === null ? NaN : (started - tap0) / 1000, savedS, analysisS, aState, phase: phaseNow, afterText, meta, entry, pre: filePre, stopAt: last };
       takes.push(one);
       if (!warm && Number.isFinite(entry)) pre = (s0 - gum) / 1000;
       return one;
@@ -579,9 +692,17 @@ export async function run(kit) {
       const k = await recordTake(n, TAKE_TO, { warm: n === 2 });
       noteLoad(`after take ${n}`);
       await shot(`take-${n}-saved`);
+      if (n === 1) {
+        await layoutRow('transport bar (Recording)', '[data-ct="transport"]', 'take-1-saved');
+        await layoutRow('recording screen after a take (box, meter, roll)', '[data-ct="record-mode"]', 'take-1-saved');
+        await b.eval(`document.querySelector('[data-ct="track"]')?.scrollIntoView({ block: 'center' })`);
+        await shot('take-1-tracks');
+        await layoutRow('recording screen after a take, the track rows in view', '[data-ct="record-mode"]', 'take-1-tracks');
+        await b.eval('window.scrollTo(0, 0)');
+      }
       const active = await b.eval(`[...document.querySelectorAll('${lead} [data-ct="lane"]')].filter((l) => l.querySelector('.ct-plays')).map((l) => l.dataset.take).join(',')`);
-      r(`take ${n} of the lead: recorded, saved sealed, in the lane`, k.phase ?? 'none', '', `saved; “${(k.armed ?? '').trim()}” (${k.warm ? 'same page, microphone open' : 'fresh page, microphone opened by the tap'}); began ${k.startS.toFixed(1)} s after the tap; stopped at ${k.stopAt.toFixed(1)} s; lane “${k.meta}”; saved ${k.savedS.toFixed(1)} s after stop; box “${k.afterText}”; fake singer came in ${Number.isFinite(k.entry) ? `${(k.entry * 1000).toFixed(0)} ms` : '?'} after 0; playing lane ${active === k.id ? 'this take' : active}`,
-        k.phase === 'saved' && k.id !== null && new RegExp(`take ${n} on Sopran`).test(k.armed));
+      r(`take ${n} of the lead: recorded, saved sealed, in the lane`, k.phase ?? 'none', '', `saved; “${(k.armed ?? '').trim()}” (${k.warm ? `same page, microphone open; ${k.rewound}` : 'fresh page, microphone opened by the tap'}); began ${k.startS.toFixed(1)} s after the tap; stopped at ${k.stopAt.toFixed(1)} s; lane “${k.meta}”; saved ${k.savedS.toFixed(1)} s after stop; box “${k.afterText}”; fake singer came in ${Number.isFinite(k.entry) ? `${(k.entry * 1000).toFixed(0)} ms` : '?'} after 0; playing lane ${active === k.id ? 'this take' : active}`,
+        k.phase === 'saved' && k.id !== null && new RegExp(`take ${n} on Sopran`).test(k.armed) && /at −/.test(k.meta));
       r(`take ${n}: analysed in the background`, k.analysisS, 's', `done (the tag goes); state ${k.aState}; ${say(`take ${n}`)}`, k.aState === 'done');
     }
     T.takes = takes.map((k) => ({ saved: k.savedS, analysis: k.analysisS }));
@@ -608,7 +729,28 @@ export async function run(kit) {
     const firstTexts = (allSugg ?? []).slice(0, 4).map((x) => x.slice(0, 90));
     const editedTrack = await text('.ct-ed-track.is-on .ct-ed-track-name');
     await shot('09-edit');
+    await layoutRow('transport bar (Editing)', '[data-ct="transport"]', '09-edit');
+    await layoutRow('Editing screen', '[data-ct="mode-edit"]', '09-edit');
     r('Edycja: the analysis gives suggestions', nSugg ?? 0, 'suggestions', `≥ 1 within 240 s (${T.edit.toFixed(1)} s); track ${editedTrack}; kinds ${kinds}; ${firstTexts.join(' | ')}`, editOpen && suggs && nSugg > 0);
+    /* Runs 2 and 5 showed the roll's box blank in the screenshot while the record screen's roll drew: the canvas's own pixels
+       (toDataURL), apart from what the compositor put into the screenshot. */
+    await sleep(1500);
+    const roll = await b.eval(`(() => {
+      const c = document.querySelector('.ct-ed-canvas');
+      if (!c) return null;
+      let ink = -1;
+      try {
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let n = 0, k = 0;
+        for (let i = 0; i < d.length; i += 4 * 7) { k += 1; if (Math.abs(d[i] - d[0]) + Math.abs(d[i + 1] - d[1]) + Math.abs(d[i + 2] - d[2]) + Math.abs(d[i + 3] - d[3]) > 24) n += 1; }
+        ink = n / Math.max(1, k);
+      } catch (e) { ink = -2; }
+      const r = c.getBoundingClientRect();
+      return { w: c.width, h: c.height, cw: Math.round(r.width), ch: Math.round(r.height), frames: c.dataset.frames ?? null, ms: c.dataset.drawMs ?? null, ink, url: c.toDataURL('image/png') };
+    })()`);
+    if (typeof roll?.url === 'string' && roll.url.includes(',')) await writeFile(join(shots, '09b-roll-canvas.png'), Buffer.from(roll.url.split(',')[1], 'base64'));
+    r('Edycja: the piano roll draws (the canvas pixels themselves)', roll == null ? 'no canvas' : `${(roll.ink * 100).toFixed(1)} % ink`, '',
+      roll == null ? '' : `canvas ${roll.w}×${roll.h} (box ${roll.cw}×${roll.ch}); frames ${roll.frames}; last draw ${roll.ms} ms; pixels in 09b-roll-canvas.png`, roll != null && roll.ink > 0.005);
     const ids = ((await b.eval(`__e2e.attrs('[data-sugg]:not(.is-accepted):not(.is-rejected)', 'data-sugg')`)) ?? []).slice(0, 3);
     for (const sid of ids) { await b.eval(`__e2e.click('[data-sugg="${sid}"] .ct-ed-sg-act button')`); await sleep(500); }
     const acceptedOk = await b.until(`document.querySelectorAll('.ct-ed-sg-item.is-accepted').length >= ${ids.length} && !document.querySelector('[data-saving]')`, 30000, 300);
@@ -651,6 +793,8 @@ export async function run(kit) {
     const tp = Number(await b.eval(`__e2e.attr('[data-ct-mx-loud]', 'data-tp')`));
     const strips = await b.eval(`[...document.querySelectorAll('[data-ct-mx-strip]')].map((s) => (s.querySelector('.ct-mx-strip-name')?.textContent ?? s.dataset.ctMxStrip) + ':' + (s.querySelector('[data-ct-mx-state]')?.dataset.ctMxState ?? '-')).join(' ')`);
     await shot('12-mix');
+    await layoutRow('transport bar (Mix)', '[data-ct="transport"]', '12-mix');
+    await layoutRow('Mix screen', '[data-ct="mode-mix"]', '12-mix');
     r('Miks: the first mix (open → loudness)', T.mix, 's', `${lufs} LUFS, ${tp} dBTP (demo: −14 / ≤ −1); strips ${strips}; ${say('mix')}`, mixed && Math.abs(lufs + 14) <= 0.6 && tp <= -0.9);
     phase.name = 'export';
     await tapText('[data-ct="mode-mix"] button[aria-haspopup="menu"]', 'File');

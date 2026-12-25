@@ -546,13 +546,15 @@ export function map3DInputOf(o: FromRegions): Map3DInput {
   }));
 
   /* -- Figures, ground, relief -------------------------------------------------------------------------------------------------- */
-  const at = chain === null ? undefined : towers.find((x) => x.id === chain.tower);
-  /* Who comes, and round what they build: the chosen tower — or the selected region's centre (round its ring and what stands on it). */
+  /* Who comes, and round what they build: the chosen tower — or the selected region's centre (round its ring and what stands on it);
+     2026-12-25 (the owner) — or the tower looked at closely, nothing chosen (`MusterMark.tower`): round that tower, as when chosen. */
   const muster = chain === null ? layer.muster ?? null : null, come = chain ?? muster;
-  const gather = chain !== null ? chain.tower : muster !== null ? `hub:${muster.key}` : null;
-  const wallR = muster !== null ? muster.ring + HUB_WALL : at?.r ?? TOWER_R;
+  const toTower = chain !== null ? chain.tower : muster?.tower ?? null;
+  const at = toTower === null ? undefined : towers.find((x) => x.id === toTower);
+  const gather = toTower !== null ? toTower : muster !== null ? `hub:${muster.key}` : null;
+  const wallR = toTower === null && muster !== null ? muster.ring + HUB_WALL : at?.r ?? TOWER_R;
   const posts = come === null ? [] : wallOf({ x: come.at[0], y: come.at[1], r: wallR }, come.helpers.map((h) => ({ x: h.path[0]!, y: h.path[1]!, near: h.near, state: h.state })), come.per,
-    wallBars(come.at, wallR, [...towers.filter((x) => x.id !== chain?.tower).map((x) => [x.x, x.y, x.r] as const), ...(layer.hubs ?? []).filter((h) => h.key !== muster?.key).map((h) => [h.x, h.y, h.r] as const)]));
+    wallBars(come.at, wallR, [...towers.filter((x) => x.id !== toTower).map((x) => [x.x, x.y, x.r] as const), ...(layer.hubs ?? []).filter((h) => h.key !== muster?.key).map((h) => [h.x, h.y, h.r] as const)]));
   const figures: M3Figure[] = come === null ? [] : come.helpers.map((h, i) => ({ post: posts[i]!, key: `${gather}:${h.id}:${i}`, home: h.id, state: h.state, path: h.path, delay: Math.min(700, i * 28) }));
   let g = GROUNDS.get(scene.ground);
   if (g === undefined) { g = groundOf(scene.ground); GROUNDS.set(scene.ground, g); }

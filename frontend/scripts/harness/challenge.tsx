@@ -9,6 +9,7 @@
  * `window.__h`: records (answers), moments (with the spark's start and the start's choice), states, kept, learned, closed, done,
  * momentAnswer (what the fake map answers a moment: on, or { prefer }), pick(tower) (the host's arena picked a guardian: he asks next),
  * group(i) (the group bar chose group i: during a moment at once, else after "Dalej"), right(cardKey) → the right option's text.
+ * 2026-12-25 — a moment behind the card (`behind`: the next question is already up) leaves the run page seen, as MapView does.
  */
 import { createRoot } from 'react-dom/client';
 import { Component, createElement, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -36,7 +37,7 @@ const NOW = Date.now();
 
 interface H {
   records: { key: string; group: string; correctness: number; via?: string; ms?: number }[];
-  moments: { kind: string; line: string; tower?: string; putOut?: string[]; gaveWay?: string[]; spark?: { x: number; y: number; score: number }; choose?: ChoiceOffer }[];
+  moments: { kind: string; line: string; tower?: string; putOut?: string[]; gaveWay?: string[]; spark?: { x: number; y: number; score: number }; choose?: ChoiceOffer; behind?: boolean; at: number }[];
   states: { mode: ChallengeMode; active: number; queued: number | null; groups: number[]; tries: number; prefer: string | null; done: boolean; asked: number; ms: number; outs: Record<string, number>; guardians: Record<string, { lights: number; warm: number; grown: number; gaveWay: boolean }> }[];
   kept: Record<string, number>[];
   learned: { towers: readonly string[]; groups: readonly string[] }[];
@@ -87,7 +88,8 @@ function App() {
   const [groupReq, setGroupReq] = useState<{ index: number; n: number } | null>(null);
   const [groupNext, setGroupNext] = useState<number | null>(null);
   H.group = (i) => {
-    if (moment !== null) { if (moment.choose === undefined) end({ group: i }); return; }
+    /* a moment behind the card (the next question is up) is one while a question is open, as in MapView */
+    if (moment !== null && moment.behind !== true) { if (moment.choose === undefined) end({ group: i }); return; }
     setGroupNext(i);
     setGroupReq((x) => ({ index: i, n: (x?.n ?? 0) + 1 }));
   };
@@ -98,7 +100,7 @@ function App() {
   const end = (e: MomentEnd | void): void => { const r = resolver.current; resolver.current = null; setMoment(null); r?.(e); };
   H.release = () => end(H.momentAnswer);
   const showMap = q.get('host') === 'none' ? undefined : (m: MapMoment): Promise<MomentEnd | void> => {
-    H.moments.push({ kind: m.kind, line: m.line, ...(m.tower === undefined ? {} : { tower: m.tower }), ...(m.effect === undefined ? {} : { putOut: m.effect.putOut.map((x) => x.group), gaveWay: [...m.effect.gaveWay] }), ...(m.spark === undefined ? {} : { spark: m.spark }), ...(m.choose === undefined ? {} : { choose: m.choose }) });
+    H.moments.push({ kind: m.kind, line: m.line, ...(m.tower === undefined ? {} : { tower: m.tower }), ...(m.effect === undefined ? {} : { putOut: m.effect.putOut.map((x) => x.group), gaveWay: [...m.effect.gaveWay] }), ...(m.spark === undefined ? {} : { spark: m.spark }), ...(m.choose === undefined ? {} : { choose: m.choose }), ...(m.behind === true ? { behind: true, at: performance.now() } : { at: performance.now() }) });
     return new Promise((resolve) => {
       if (q.get('hold') === '1') { resolver.current = resolve; setMoment(m); return; }
       const ch = q.get('choose');
@@ -115,7 +117,7 @@ function App() {
         <div className="h-bar"><GroupBar cs={cs} nameOf={nameOf} next={groupNext ?? cs.queued} onPick={(i) => H.group(i)} /></div>
       )}
       {moment !== null && <div className="h-moment"><ChallengeMoment moment={moment} onEnd={end} /></div>}
-      <section className={`rg-page rg-run${moment !== null ? ' h-away' : ''}`} role="dialog" aria-label={nameOf(key)}>
+      <section className={`rg-page rg-run${moment !== null && moment.behind !== true ? ' h-away' : ''}`} role="dialog" aria-label={nameOf(key)}>
         {q.get('mode') === 'talk'
           ? <PersonTalk id="ep:rebeka" name="Rebeka" asks={list('asks')} covers={w.covers} learner={learner as never} cardsByGroup={byGroup} colour="hsl(12 52% 56%)"
               {...(q.get('welcome') === null ? {} : { welcome: q.get('welcome') })} onDone={() => { H.done += 1; }} onClose={() => { H.closed += 1; setOpen(false); }} />

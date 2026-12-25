@@ -14,6 +14,7 @@ import type { Doc } from '../../store/docs';
 import type { SessionDoc, TakeDoc, TrackDoc } from '../../store/model';
 import type { OpenStudio } from '../../store/studio';
 import { exportName } from '../../store/studioJson';
+import { reasonText } from '../../dsp/suggest/words';
 import { errorWords } from '../errors';
 import { playedTakes, takeInput } from '../mix/mixSources';
 import type { Mixer } from '../mix/useMixer';
@@ -68,7 +69,7 @@ export default function ExportsPanel({ studio, session, tracks, takes, mixer, on
     const text = reportCsv(rows, {
       header: REPORT_COLUMNS.map((c) => t(`cantoriumMix.report.col.${c}`)),
       decision: (d) => t(`cantoriumMix.report.decision.${d}`),
-      suggestion: (s) => t(`cantoriumWords.reason.${s.reason.key}`, s.reason.values),
+      suggestion: (s) => reasonText(s.reason, t.lang),
       yes: t('cantoriumMix.report.yes'), no: t('cantoriumMix.report.no'), noteNames: t('cantoriumMix.notes.names')
     });
     const fileName = exportName(name(t('cantoriumMix.fileName.report')), 'csv');

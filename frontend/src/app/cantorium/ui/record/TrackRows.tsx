@@ -69,7 +69,7 @@ export function TrackRows({ store, sessionId, tracks, score, armed, onArm, monit
 
   return (
     <section className="ct-tracks" aria-label={t('cantoriumRecord.tracks.title')} data-ct="tracks">
-      <div className="ct-row ct-tracks-head">
+      <div className="ct-headrow ct-tracks-head">
         <h2 className="wk-h3">{t('cantoriumRecord.tracks.title')}</h2>
         {canWrite && (
           <MenuButton
@@ -85,7 +85,7 @@ export function TrackRows({ store, sessionId, tracks, score, armed, onArm, monit
           const slot = voiceSlot(track.doc, i);
           const vname = voiceName(track.doc.part);
           return (
-            <li key={track.id} className={`ct-track ${voiceClass(slot)}${isArmed ? ' is-armed' : ''}`} data-ct="track" data-track={track.id}>
+            <li key={track.id} className={`ct-trackrow ${voiceClass(slot)}${isArmed ? ' is-armed' : ''}`} data-ct="track" data-track={track.id}>
               <div className="ct-track-head">
                 <span className="ct-swatch" aria-hidden="true" />
                 <input
@@ -110,7 +110,7 @@ export function TrackRows({ store, sessionId, tracks, score, armed, onArm, monit
                     {voices.map((v) => <option key={`${v.partId}/${v.voice}`} value={`${v.partId}\u0000${v.voice}`}>{v.name}</option>)}
                   </select>
                 ) : (
-                  <span className="ct-muted">{vname ?? t('cantorium.newSession.noVoice')}</span>
+                  <span className="ct-quiet">{vname ?? t('cantorium.newSession.noVoice')}</span>
                 )}
                 <button
                   type="button" className={`wk-btn ct-arm${isArmed ? ' is-on' : ''}`} aria-pressed={isArmed} disabled={busy || !canWrite}
@@ -147,7 +147,7 @@ function Lanes({ store, track, span, canWrite, onPlayTake, soloTake }: {
   const numbers = takeNumbers(takes);
   const newest = [...takes].sort((a, b) => (numbers.get(b.id) ?? 0) - (numbers.get(a.id) ?? 0));
   const plays = playingTake(store, track)?.id ?? null;
-  if (takes.length === 0) return <p className="ct-lanes-empty ct-muted">{t('cantoriumRecord.lanes.none')}</p>;
+  if (takes.length === 0) return <p className="ct-lanes-empty ct-quiet">{t('cantoriumRecord.lanes.none')}</p>;
   return (
     <ol className="ct-lanes" data-ct="lanes">
       {newest.map((take) => (
@@ -188,7 +188,7 @@ function Lane({ store, track, take, n, span, canWrite, plays, soloing, onPlay }:
         <rect className="ct-lane-span" x="0" y="0" width="1000" height="10" />
         <rect className="ct-lane-take" x={x} y="1" width={w} height="8" />
       </svg>
-      <span className="ct-lane-meta ct-muted">
+      <span className="ct-lane-meta ct-quiet">
         {t('cantoriumRecord.lanes.meta', { at: d.at < 0 ? `−${clockLabel(-d.at)}` : clockLabel(d.at), length: clockLabel(len) })}
         {d.clipped ? ` · ${t('cantoriumRecord.lanes.clipped')}` : ''}
       </span>

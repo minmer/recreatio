@@ -50,3 +50,26 @@
 
 /* 2026-12-20 — „Zobacz slajd" in der Prüfung am Ende. */
 .cg-ep-end-slides { display: grid; gap: var(--wk-space-2); }
+
+/*
+  2026-12-25 (owner: "rethink the layouting of this asking after the story") — THE QUESTIONS OF A STORY (`AskRun`): one header row — the
+  count, then ↺ „Od początku" and „Zakończ" — and ONE card in one calm column as wide as the story (48rem, centred in the world): the
+  question on top, starting where the answers start; the answers as wide as the card; „Sprawdź"/„Dalej" at the start under them; the
+  verdict and the help under the answer; „Zobacz slajd" closes the card. Never a second column, also not in the wide full screen of the
+  world (worldmap.css leaves `.cg-ep` out), and nothing that scrolls inside the card.
+*/
+.cg-ep-ask-head { row-gap: var(--wk-space-1); }
+.cg-ep-ask-tools { display: inline-flex; align-items: center; gap: var(--wk-space-3); margin-inline-start: auto; }
+.cg-ep-ask .cg-face { max-width: none; text-align: start; }
+.cg-ep .cg-ep-ask .cg-face > .cg-face-main > .cg-prompt { padding-inline: 0; }
+.cg-ep-ask .cg-face .cg-answer, .cg-ep-ask .cg-face .cg-options { max-width: none; margin-inline: 0; }
+.cg-ep-ask .cg-face .cg-answer .cg-row, .cg-ep-ask .cg-face .wk-actions, .cg-ep-ask .cg-face .cg-answer-actions { justify-content: flex-start; }
+.cg-ep-ask .cg-face .cg-answer > .wk-btn, .cg-ep-ask .cg-face .cg-order-wrap > .wk-btn { justify-self: start; }
+.cg-ep-ask .cg-face .cg-verdict { justify-items: start; }
+.cg-ep-ask .cg-face :is(.cg-explanation, .cg-hints) { max-width: none; margin-inline: 0; }
+.cg-ep-ask .cg-face :is(.cg-order-result, .cg-date-parts, .cg-build-bank) { justify-content: flex-start; }
+.cg-ep-ask .cg-face .cg-hint-btn { justify-self: start; }
+.cg-ep-ask .cg-face .cg-answer .cg-row > input { flex: 1 1 12rem; min-width: 0; }
+.cg-ep-ask .cg-ep-end-slides { border-top: 1px solid var(--wk-line); padding-top: var(--wk-space-3); }
+/* Below the other sheets (the offer, the segments): „Od początku" quietly at the start, not a lone link in the middle. */
+.cg-ep > .wk-link-btn[data-ep-restart] { justify-self: start; }

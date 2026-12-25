@@ -119,10 +119,10 @@ export function RecoveryBox({ studio, canWrite }: { studio: OpenStudio; canWrite
               <span className="ct-list-main">
                 <strong>{s?.doc.title ?? t('cantorium.recovery.unknownSession')}</strong>
                 {' · '}{tr?.doc.name ?? t('cantorium.recovery.unknownTrack')}
-                <span className="ct-muted"> · {clockLabel(row.seconds)} · {date}{row.found.journal?.finished === false ? ` · ${t('cantorium.recovery.cut')}` : ''}</span>
+                <span className="ct-quiet"> · {clockLabel(row.seconds)} · {date}{row.found.journal?.finished === false ? ` · ${t('cantorium.recovery.cut')}` : ''}</span>
               </span>
               {(row.session === null || tr === undefined) && canWrite && (
-                <span className="ct-row">
+                <span className="ct-headrow">
                   <select
                     aria-label={t('cantorium.recovery.session')} value={choice?.session ?? row.session ?? ''}
                     onChange={(e) => setWhere({ ...where, [row.found.takeId]: { session: e.target.value, track: '' } })}
@@ -139,7 +139,7 @@ export function RecoveryBox({ studio, canWrite }: { studio: OpenStudio; canWrite
                   </select>
                 </span>
               )}
-              <span className="ct-row">
+              <span className="ct-headrow">
                 {canWrite && <WorkButton label={t('cantorium.recovery.save')} icon="upload" disabled={!placed} run={(report) => save(row, report)} />}
                 <button type="button" className="wk-btn wk-btn-quiet" onClick={() => void drop(row)}>{t('cantorium.recovery.drop')}</button>
               </span>
@@ -148,7 +148,7 @@ export function RecoveryBox({ studio, canWrite }: { studio: OpenStudio; canWrite
         })}
       </ul>
       {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
-      <p className="ct-foot"><button type="button" className="wk-link-btn" onClick={() => { setFailed(null); void look().catch(() => undefined); }}>{t('cantorium.recovery.again')}</button></p>
+      <p className="ct-footer"><button type="button" className="wk-link-btn" onClick={() => { setFailed(null); void look().catch(() => undefined); }}>{t('cantorium.recovery.again')}</button></p>
     </section>
   );
 }

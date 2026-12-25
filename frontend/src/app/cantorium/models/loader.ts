@@ -125,13 +125,14 @@ const inflate = (format: 'deflate-raw' | 'gzip') => async (b: Uint8Array): Promi
   new Uint8Array(await new Response(new Blob([b as BlobPart]).stream().pipeThrough(new DecompressionStream(format))).arrayBuffer());
 
 /**
- * "Install from file": the person picks downloaded files — model files, or the official archives they come in. Every registry
- * file whose SHA-256 matches (directly or as an archive entry) goes into the cache. Returns what was installed and which picked
- * files matched nothing.
+ * "Install from file": the person picks downloaded files — model files, the official archives they come in, or ONNX Runtime's
+ * own files (`ort/`: a site built without models serves neither). Every registry file whose SHA-256 matches (directly or as an
+ * archive entry) goes into the cache. Returns what was installed and which picked files matched nothing.
  */
-export async function installFromFiles(picked: readonly Blob[], onProgress?: (p: Progress) => void): Promise<{ readonly installed: readonly { readonly model: ModelId; readonly file: string }[]; readonly unmatched: number }> {
+export async function installFromFiles(picked: readonly Blob[], onProgress?: (p: Progress) => void): Promise<{ readonly installed: readonly { readonly model: ModelId | 'runtime'; readonly file: string }[]; readonly unmatched: number }> {
   const all = MODELS.flatMap((m) => m.files.map((f) => ({ model: m.id, file: f })));
-  const installed: { model: ModelId; file: string }[] = [];
+  const runtime = (['wasm', 'webgpu'] as const).flatMap((build) => runtimeFiles(build));
+  const installed: { model: ModelId | 'runtime'; file: string }[] = [];
   let unmatched = 0;
   for (const blob of picked) {
     const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -142,6 +143,12 @@ export async function installFromFiles(picked: readonly Blob[], onProgress?: (p:
       if (one.file.sha256 !== hash) continue;
       await store(one.file, bytes);
       installed.push({ model: one.model, file: one.file.name });
+      found = true;
+    }
+    for (const f of runtime) {
+      if (f.sha256 !== hash) continue;
+      await store(f, bytes);
+      installed.push({ model: 'runtime', file: f.name });
       found = true;
     }
     const inArchive = all.filter((one) => one.file.from.archive?.sha256 === hash);

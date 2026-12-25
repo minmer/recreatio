@@ -13,7 +13,7 @@ import type { LibraryStore } from '../../../library/libraryStore';
 import { recordRoomTone } from '../../engine/calibrateRun';
 import { NOISE_WARN_DB, ROOM_TONE_S, type RoomTone } from '../../engine/roomTone';
 import { setRoomTone } from '../../store/takes';
-import { errorWords } from '../errors';
+import { errorWords, valueWords } from '../errors';
 import type { RecordRig } from './rig';
 
 export function RoomToneStep({ rig, store, sessionId, onOpen, onSkip }: {
@@ -53,7 +53,7 @@ export function RoomToneStep({ rig, store, sessionId, onOpen, onSkip }: {
       <p className="ct-lede">{t('cantoriumRecord.roomTone.lede', { s: ROOM_TONE_S })}</p>
       {loud !== null && (
         <p className="ct-lede ct-warn" role="status">
-          <Icon name="alert" /> {t(loud.tone.key, loud.tone.values)}
+          <Icon name="alert" /> {valueWords(t, loud.tone.key, loud.tone.values)}
         </p>
       )}
       {failed !== null && <p className="wk-error" role="alert">{failed}</p>}

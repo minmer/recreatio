@@ -9,6 +9,7 @@
 import { useMemo } from 'react';
 import { fmtNumber, useT } from '../../../core/i18n';
 import { Modal } from '../../../ui/Modal';
+import { reasonText } from '../../dsp/suggest/words';
 import { noteName, reportSummary, REPORT_COLUMNS, type ReportRow } from './report';
 import './exports.css';
 
@@ -98,7 +99,7 @@ export default function ReportPrint({ title, rows, onClose }: { title: string; r
                         <td>{num(r.correctedCents)}</td>
                         <td>{num(r.onsetMs)}</td>
                         <td>{num(r.correctedOnsetMs)}</td>
-                        <td className="is-text">{r.suggestions.map((x) => t(`cantoriumWords.reason.${x.reason.key}`, x.reason.values)).join('; ')}</td>
+                        <td className="is-text">{r.suggestions.map((x) => reasonText(x.reason, t.lang)).join('; ')}</td>
                         <td>{t(`cantoriumMix.report.decision.${r.decision}`)}</td>
                       </tr>
                     ))}

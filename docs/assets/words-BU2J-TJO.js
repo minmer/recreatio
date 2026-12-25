@@ -1,0 +1,1 @@
+import{appLang as m,fmtNumber as s,tIn as i}from"./i18n-FTU-82kf.js";function c(o,r=m(),a="reason"){const e={};for(const[n,t]of Object.entries(o.values))e[n]=typeof t=="number"&&n!=="count"?s(t,{maximumFractionDigits:1},r):t;return i(r,`cantoriumWords.${a}.${o.key}`,e)}export{c as r};

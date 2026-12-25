@@ -215,13 +215,13 @@ export function PracticePage({ studio }: { studio: OpenStudio }) {
 
       {phrases.length > 0 && (
         <section className="ct-practice-results" aria-live="polite" data-ct="practice-results">
-          <p className="ct-muted">{t('cantoriumRecord.practice.legend', { hit: HIT_CENTS, near: NEAR_CENTS })}</p>
+          <p className="ct-quiet">{t('cantoriumRecord.practice.legend', { hit: HIT_CENTS, near: NEAR_CENTS })}</p>
           {results.length > 0 && <p><strong>{t('cantoriumRecord.practice.total', { hit: total.hit, near: total.near, miss: total.miss, count: total.hit + total.near + total.miss })}</strong></p>}
           <ol className="ct-phrases">
             {results.map((r) => (
               <li key={r.phrase.index} className="ct-phrase">
                 {t('cantoriumRecord.practice.phrase', { n: r.phrase.index + 1, hit: r.hit, count: r.notes.length })}
-                {offWords(r.meanCents) !== null && <span className="ct-muted"> · {offWords(r.meanCents)}</span>}
+                {offWords(r.meanCents) !== null && <span className="ct-quiet"> · {offWords(r.meanCents)}</span>}
               </li>
             ))}
           </ol>

@@ -367,6 +367,14 @@ Owner: images and audio must be addable to the slides of a story by hand, not on
   and listening alone earns no tower: evidence comes only from answers. Both win over `mapHints.stories` (`regions/rgLayers.ts`
   `roleIn`). Checks: `story.noNeeds`, `story.needsBoth` (should), `story.needsGap` (info). Scripts: `app-story-end-check`,
   `app-story-checks-check`, `app-wm-layers-check`.
+- **The questions of a story are one calm column (owner, 2026-12-25: "rethink the layouting of this asking after the story").** The
+  world's wide full screen split every card into two fixed halves (question left, what follows right — meant for tower runs); inside a
+  story (48rem) that left an empty right half and a scrolling left one. Now a card inside a story (`.cg-ep`) never splits — the check at
+  the end and the questions on the way (`worldmap.css`, `wmRunFit.ts` `RUN_FACE`). The check (`CheckpointSheet.tsx` `AskRun`,
+  `episode.css`): one header row (the count; ↺ „Od początku" as in the story's own header, then „Zakończ"), one card as wide as the
+  story — the question left-aligned where the answers start, the answers as wide as the card, „Sprawdź"/„Dalej" at the start, the
+  verdict and the help under the answer, „Zobacz slajd" closing the card behind a hairline (`ContextQuestion` `tail`). No lone
+  „Od początku" under the check; under the other sheets it stands at the start. Check: `app-story-end-check.mjs` part 4.
 
 - **The person on the map has a box above the head (owner, 2026-12-24, MAP-USE-ORDER §3).** A tap opens one box above the person,
   also while she walks: her story's question as the one line, "Listen", and what she still needs to be understood. The walker card

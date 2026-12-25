@@ -175,8 +175,10 @@ export function RecordMode({ studio, sessionId, canWrite }: ModeProps) {
       return;
     }
     const profile = r.profile;
+    /* Where the take began: the playhead goes back there afterwards, ready for the retake. */
+    const from = ts.position;
     const plan = planTake(requestFor(timeline, end, session.settings, {
-      from: ts.position, loop: ts.loop, punch: options.punch, cycle: options.cycle, passes: options.passes, reference: levels.reference
+      from, loop: ts.loop, punch: options.punch, cycle: options.cycle, passes: options.passes, reference: levels.reference
     }));
     const takeId = takeIdOf();
     let run: TakeRun;
@@ -220,6 +222,9 @@ export function RecordMode({ studio, sessionId, canWrite }: ModeProps) {
     ended = true;
     offLevels(); offPitch(); offWarn();
     setRecording(null);
+    /* The followed take has ended: stop following, then stand where the take began. */
+    tr.stop();
+    tr.seek(from);
     setAfter({ take: fin.take, sources, phase: 'saving', done: 0, total: 1, lanes: [] });
     try {
       const saved = await saveLanes(store, r, fin, {
@@ -281,7 +286,7 @@ export function RecordMode({ studio, sessionId, canWrite }: ModeProps) {
             <Icon name="pause" /> {t('cantoriumRecord.record.stop')}
           </button>
         )}
-        <span className="ct-muted" role="status" aria-live="polite">
+        <span className="ct-quiet" role="status" aria-live="polite">
           {recording !== null
             ? t(recording.plan.cycle !== null ? 'cantoriumRecord.record.recordingCycle' : recording.plan.punch !== null ? 'cantoriumRecord.record.recordingPunch' : 'cantoriumRecord.record.recording', { name: armedTrack?.doc.name ?? '' })
             : options.punch && hasLoop ? t('cantoriumRecord.record.willPunch') : options.cycle && hasLoop ? t('cantoriumRecord.record.willCycle') : t('cantoriumRecord.record.fromPlayhead')}

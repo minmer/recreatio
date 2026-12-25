@@ -39,7 +39,8 @@ no camera flight, no guardians gathering on the map (the map's W2 gathering is r
 - **The group bar** (`play/GroupBar.tsx`, above the arena, `.rg-duel-arena.has-groups`): "Group 2 of 5 · Powstanie · 6 guardians"
   and one segment per group (name, how many still stand, asking / waiting / done ✓). The active segment's fill is the M4 marker. A
   tap on a waiting segment, or a double click on a waiting guardian, switches the group. While a question is open the switch waits for
-  "Dalej" (`queueGroup` → `takeQueued`) and the segment shows a still "next". During a moment it is at once. All at once, the bar is
+  "Dalej" (`queueGroup` → `takeQueued`) and the segment shows a still "next" — also while a reaction plays behind the next card. During
+  a moment that has the screen it is at once. All at once, the bar is
   one line: "All at once · 40 guardians". Waiting guardians are greyer (`DIM_K` towards `DIM_DAY` / `DIM_DARK`) and their life is one
   short solid bar (`dimLives`). A right answer that takes one of their lives turns that segment (W3, then W4). Lit ↔ waiting changes at
   once (no movement rule fits a fade: none is used).
@@ -51,10 +52,22 @@ no camera flight, no guardians gathering on the map (the map's W2 gathering is r
 - **The card** (`ChallengeRun` → `QuestionScreen`): the ordinary CardFace. After an answer it shows right or wrong (its own verdict,
   the right answer, the explanation) and **stays until "Dalej"**. Nothing in the arena moves before that tap (`ChallengeRun.pending`).
   Only a guardian who came over is kept at once (`gaveWayWrites`), as before.
-- **After "Dalej"** the reaction plays in the arena, then the next guardian steps forward and his question comes (`onAsk`). During the
-  answer's own reaction (right / wrong) the card stays seen with its answer, held (`QuestionScreen.hold`: `inert`, the back button
-  still works), so the spark leaves the answer on the card; its line is for screen readers only (`.rg-duel-line.is-quiet`, no chip
-  beside the card). The gathering and "came over" lines still stand where the card stood.
+- **After "Dalej"** (2026-12-25, owner: "the animation with the dot in the arena should be parallel to the appearing of the new
+  card") the next question comes **in the same tap**: the old card leaves where it stood (a still copy fades out rising 6 px, 140 ms)
+  and the new one comes in (M9, 180 ms; it can be answered at once and takes the keyboard's focus), while the spark flies from the
+  chosen option of the old card (measured before anything changed) to the asker's dot, which turns when it lands. The reaction, those
+  who came over and a new group's line then play in the arena **behind the card** (`MapMoment.behind`), one after the other; the next
+  guardian walks to the centre after the reaction (the arena keeps that order, `onAsk` is called at once). The answer's own line is for
+  screen readers only; "came over" and the next group's line stand at the arena's foot over the tries (`.rg-duel-note`), never where
+  the card is. Keys belong to the card (no Enter / Space skip behind it); Escape is "‹ Map" at once; a tap on the arena still jumps
+  to the end. A new answer while the arena still plays simply starts its own reaction. Only when the round ends (everybody came over,
+  the tries are spent) does the card wait for the reaction, held (`QuestionScreen.hold`: `inert`), and then the end page comes.
+- **The card grows** when the answer is revealed (owner: "also think about the growing of the card"): the verdict, the right answer
+  and the explanation are uncovered downwards in 180 ms (M9 `.mo-grow`, clip-path; measured after the layout, before the picture, so
+  the larger card never jumps). Where the card stands centred beside the amphitheatre (a wide screen) a size change moves the whole
+  question screen: it settles from where it stood (M9 `.mo-settle`, translate, 180 ms), so neither "‹ Map" nor the card jumps — on
+  the reveal and on the swap. Reduced: the added part fades in and the screen stands at once; off: at once. The keyboard stays on the
+  card: was the focus on the old one, the new question takes it (its field, else its first answer).
 - **The chip**: hovering a guardian with the mouse, or tapping him, shows a small box above him: his name, how many questions wait
   for the learner, his strength and how well his tower is known. A tap never answers or skips anything. ← → go from guardian to
   guardian, Escape closes.
@@ -65,8 +78,8 @@ no camera flight, no guardians gathering on the map (the map's W2 gathering is r
   the possibility to change the question by double-clicking the guardian"): **the open question never changes** — not its card, its
   variant or the order of its options. With a question open (answered or not) the pick only decides who asks next: he asks after its
   answer and "Dalej"; meanwhile a still word "Next" stands over his dots (`Arena` `next`, `.cg-arena-next`, no movement; his chip
-  says "Asks next" and has no pick button). A pick of the one asking now does nothing. During a moment (the gathering, the reaction
-  after "Dalej") the moment ends with him at once. He steps to the centre with the usual W2 walk. An answer reaches the run only
+  says "Asks next" and has no pick button). A pick of the one asking now does nothing. During a moment that has the screen (the
+  gathering) the moment ends with him at once; a moment behind the card is a question open (he asks after it). He steps to the centre with the usual W2 walk. An answer reaches the run only
   after its verdict is painted (CardFace `afterPaint`, at most 250 ms): the pick is decided after that picture, so it lands in the
   answer's state.
 - **The end page** (all came over, tries spent, a retreat): the last asker walks back to his plinth; the arena stays behind the page.
@@ -156,7 +169,9 @@ A repetition is a round in the same arena with only the guardians who have somet
 | the gathering line (who steps into the arena) | — (a line, read time 1.2 s; reduced/off 0.9 s; a tap skips) | |
 | the asker steps to the centre | W2 (walk): the previous one back 300 ms, the next sets off after 150 ms, 400 ms ease-out (550 ms in all, 400 when nobody stood there) | reduced: cross-fade; off: at once |
 | the end page: the last asker back to his plinth | W2 (walk back) | 300 ms; reduced: cross-fade; off: at once |
-| the next question | M9 (`.mo-next`) | 180 ms |
+| after "Dalej": the next question comes at once (the old card's still copy leaves where it stood, the new one rises in), together with the spark | M9 (`.mo-gone` + `.mo-next`, owner 2026-12-25) | 140 ms out, 180 ms in; reduced: fades only; off: at once |
+| the answer is revealed: the card grows (what was added uncovered downwards) | M9 (`.mo-grow`, clip-path, owner 2026-12-25) | 180 ms; reduced: the added part fades in; off: at once |
+| a centred question screen moved by a size change (reveal, swap; wide screens) settles from where it stood | M9 (`.mo-settle`, translate, owner 2026-12-25) | 180 ms; reduced, off: at once |
 | the chip | M2 (`.wk-above` / `.mo-above`) | |
 | after "Dalej": the spark — a dot in the answer's colour (green right, red wrong, between for partly right) flies from the chosen option (else the verdict) to his dot that changes | the owner's change of W4/W5 (2026-12-25), `--mo-move` with a small arc, 12 px → the dot's size | 350 ms; reduced, off, a weak device: none |
 | right: his dot turns light red → light green | W4 (the owner's change: it grows to 1.4× and settles, `--mo-out`) | 600 ms; reduced: the colour only |
@@ -167,8 +182,8 @@ A repetition is a round in the same arena with only the guardians who have somet
 | wrong: one of the learner's tries goes out | W4 | 600 ms; reduced: fades; off: at once |
 | a story opens / closes over the map | M3-like fade of the stage (`StageSpec.fade`) | 380 ms; reduced soft; off none |
 
-A right answer to the asker only, then the next asker: 350 (spark) + 600 + 550 = 1500 ms. With everything (spark, W4, W3, W4, W6, W9):
-4150 ms, then the step. Never more than 5 s (`ARENA_TOTAL_MAX`). One tap on the arena jumps to the end of the reaction and of the next
+A right answer to the asker only, then the next asker: 350 (spark) + 600 + 550 = 1500 ms in the arena — the next question no longer
+waits for it (it stands within one frame of "Dalej"). With everything (spark, W4, W3, W4, W6, W9): 4150 ms, then the step. Never more than 5 s (`ARENA_TOTAL_MAX`). One tap on the arena jumps to the end of the reaction and of the next
 step. No frame while a question waits and at rest. A weak device (< 30 fps), reduced motion and the flat picture (no WebGL) drop the
 spark, W3 and W9; reduced plays W4 and W6 as fades (a right answer that brings one over: 2000 ms). The spark is a page element over
 the arena (`.cg-arena-spark`), placed every frame from the arena's projection; it starts where `ChallengeRun` measured the answer at

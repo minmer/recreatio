@@ -7,6 +7,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { useT } from '../../core/i18n';
+import { Icon } from '../../ui/icons';
 import type { Learner } from '../learn';
 import { ContextQuestion, type ContextAnswer } from '../layers/ContextQuestion';
 import type { CogitaLibrary } from '../store';
@@ -89,12 +90,18 @@ export interface AskRunProps {
   /** Aufhören: der Rest bleibt offen (wie „Słuchaj dalej"). */
   readonly onStop: () => void;
   readonly title?: ReactNode;
-  /** 2026-12-20 — was unter der Frage steht, vor und nach der Antwort („Zobacz slajd"). */
+  /** 2026-12-20 — was unter der Frage steht, vor und nach der Antwort („Zobacz slajd"); 2026-12-25: inside the card, closing it. */
   readonly below?: (ask: Ask) => ReactNode;
+  /** 2026-12-25 — „Od początku" (the story from its start): a round ↺ in the header row, as in the story's own header; without it none. */
+  readonly onRestart?: () => void;
 }
 
-/** Die Fragen der Reihe nach; der Rest bleibt offen, wenn der Lernende aufhört oder noch einmal hören geht. */
-export function AskRun({ lib, learner, asks, via, record, onAsked, listenAgain, onFinish, onStop, title, below }: AskRunProps) {
+/**
+ * Die Fragen der Reihe nach; der Rest bleibt offen, wenn der Lernende aufhört oder noch einmal hören geht.
+ * 2026-12-25 (owner: "rethink the layouting of this asking after the story") — one header row (the count; ↺ and „Zakończ"), then ONE
+ * card in one column: the question, the answers, the verdict and the help under them, „Zobacz slajd" closing the card (episode.css).
+ */
+export function AskRun({ lib, learner, asks, via, record, onAsked, listenAgain, onFinish, onStop, title, below, onRestart }: AskRunProps) {
   const t = useT();
   const [at, setAt] = useState(0);
   const [answers, setAnswers] = useState<ContextAnswer[]>([]);
@@ -103,9 +110,16 @@ export function AskRun({ lib, learner, asks, via, record, onAsked, listenAgain, 
   const last = at + 1 >= asks.length;
   return (
     <section className="cg-ep-ask" data-ep-ask={at} data-ep-ask-total={asks.length}>
-      <div className="cg-row-between">
+      <div className="cg-row-between cg-ep-ask-head">
         {title ?? <strong>{t('cogitaEpisode.sheet.progress', { n: at + 1, total: asks.length })}</strong>}
-        <button type="button" className="wk-link-btn" onClick={onStop} data-ep-stop="">{t('cogitaEpisode.sheet.stop')}</button>
+        <span className="cg-ep-ask-tools">
+          {onRestart !== undefined && (
+            <button type="button" className="cg-round-btn mo-press" onClick={onRestart} aria-label={t('cogitaEpisode.restart')} title={t('cogitaEpisode.restart')} data-ep-ask-restart="">
+              <Icon name="history" />
+            </button>
+          )}
+          <button type="button" className="wk-link-btn" onClick={onStop} data-ep-stop="">{t('cogitaEpisode.sheet.stop')}</button>
+        </span>
       </div>
       <ContextQuestion key={`${at}:${ask.card.key}`} lib={lib} learner={learner} card={ask.card} via={via} record={record}
         nextLabel={last ? t('cogitaEpisode.sheet.finish') : t('cogitaEpisode.sheet.next')}
@@ -114,8 +128,8 @@ export function AskRun({ lib, learner, asks, via, record, onAsked, listenAgain, 
           const again = listenAgain?.(ask, a) ?? null;
           return again === null ? null : <button type="button" className="wk-btn wk-btn-line" onClick={again.go} data-ep-listen-again="">{again.label}</button>;
         }}
+        {...(below === undefined ? {} : { tail: below(ask) })}
         onDone={(a) => { if (last) onFinish([...answers.filter((x) => x.card.key !== a.card.key), a]); else setAt(at + 1); }} />
-      {below !== undefined && <div key={`below:${at}`}>{below(ask)}</div>}
     </section>
   );
 }

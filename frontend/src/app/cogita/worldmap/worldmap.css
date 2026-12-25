@@ -433,12 +433,17 @@ html.cg-wm-locked, html.cg-wm-locked body { overflow: hidden; }
 .cg-wm-runplace > .cg-wm-runzoom:has(> [data-world-running='lab'] > .wsb) { flex: 1 1 auto; min-height: 0; zoom: 1; }
 .cg-wm-runplace > [data-world-running='lab']:has(> .wsb) { flex: 1 1 auto; min-height: 0; }
 .cg-wm-runzoom > [data-world-running='lab']:has(> .wsb) { height: 100%; }
-.cg-wm-fullview.is-run[data-run-wide] .cg-run-head, .cg-wm-fullview.is-run[data-run-wide] .cg-flow, .cg-wm-fullview.is-run[data-run-wide] .cg-face { max-width: 74rem; }
-.cg-wm-fullview.is-run[data-run-wide] .cg-face { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; column-gap: var(--wk-space-5, 2rem); height: var(--face-h, auto); }
-.cg-wm-fullview.is-run[data-run-wide] .cg-face-main { display: flex; grid-column: 1; grid-row: 1; flex-direction: column; gap: 1rem; min-height: 0; overflow-y: auto; padding-top: var(--main-pad, clamp(1rem, 9vh, 6rem)); }
-.cg-wm-fullview.is-run[data-run-wide] .cg-face-main > .cg-prompt { font-size: var(--wk-text-lg); }
-.cg-wm-fullview.is-run[data-run-wide] .cg-face-after { display: flex; grid-column: 2; grid-row: 1; flex-direction: column; gap: 1rem; min-height: 0; overflow-y: auto; padding-left: var(--wk-space-4); border-left: 1px solid var(--wk-line); text-align: left; }
-.cg-wm-fullview.is-run[data-run-wide] .cg-face-statsbox { position: absolute; top: 2.8rem; right: var(--wk-space-2); z-index: 2; width: min(30rem, 46%); max-height: 75%; overflow-y: auto; padding: var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); }
+/*
+  2026-12-25 (owner: "rethink the layouting of this asking after the story") — NOT IN A STORY (`.cg-ep`, a reading column of 48rem): its
+  questions — on the way and in the check at its end — stay one column with the verdict under the answer (episode.css); the two halves
+  of 24rem left the right one empty and the left one scrolling (a bar through the answers). `RUN_FACE` in wmRunFit.ts is the same choice.
+*/
+.cg-wm-fullview.is-run[data-run-wide] .cg-run-head, .cg-wm-fullview.is-run[data-run-wide] .cg-flow, .cg-wm-fullview.is-run[data-run-wide] .cg-face:not(.cg-ep *) { max-width: 74rem; }
+.cg-wm-fullview.is-run[data-run-wide] .cg-face:not(.cg-ep *) { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; column-gap: var(--wk-space-5, 2rem); height: var(--face-h, auto); }
+.cg-wm-fullview.is-run[data-run-wide] .cg-face:not(.cg-ep *) .cg-face-main { display: flex; grid-column: 1; grid-row: 1; flex-direction: column; gap: 1rem; min-height: 0; overflow-y: auto; padding-top: var(--main-pad, clamp(1rem, 9vh, 6rem)); }
+.cg-wm-fullview.is-run[data-run-wide] .cg-face:not(.cg-ep *) .cg-face-main > .cg-prompt { font-size: var(--wk-text-lg); }
+.cg-wm-fullview.is-run[data-run-wide] .cg-face:not(.cg-ep *) .cg-face-after { display: flex; grid-column: 2; grid-row: 1; flex-direction: column; gap: 1rem; min-height: 0; overflow-y: auto; padding-left: var(--wk-space-4); border-left: 1px solid var(--wk-line); text-align: left; }
+.cg-wm-fullview.is-run[data-run-wide] .cg-face:not(.cg-ep *) .cg-face-statsbox { position: absolute; top: 2.8rem; right: var(--wk-space-2); z-index: 2; width: min(30rem, 46%); max-height: 75%; overflow-y: auto; padding: var(--wk-space-2); border: 1px solid var(--wk-line); border-radius: var(--wk-radius); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); }
 .cg-wm-lightbtn { top: calc(var(--wk-space-2) + 2.4rem); }
 .cg-fin-tile.is-score { border-color: var(--score-edge); background: var(--score-bg); }
 /* 2026-11-12 — die Wahl des Lichts: nach der Uhr, eine feste Tageszeit, hell, dunkel. */

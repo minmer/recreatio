@@ -1311,6 +1311,16 @@ They stand in `ui/moves.css`, loaded once for the whole app (last in `ui/ui.css`
 .mo-next { animation: mo-next var(--mo-change) var(--mo-out); }
 @keyframes mo-next { from { opacity: 0; translate: 0 6px; } }
 :root[data-motion='reduced'] .mo-next { animation-name: mo-fade; }
+/* M9, 2026-12-25 (owner): the old card leaves, the card grows when the answer is revealed (worldmap/play/QuestionScreen.tsx) */
+.mo-gone { animation: mo-gone var(--mo-close) var(--mo-out) forwards; pointer-events: none; }
+@keyframes mo-gone { to { opacity: 0; translate: 0 -6px; } }
+.mo-grow { animation: mo-grow var(--mo-change) var(--mo-out); }
+@keyframes mo-grow { from { clip-path: inset(-2rem -2rem var(--mo-cut, 0px) -2rem); } to { clip-path: inset(-2rem -2rem 0px -2rem); } }
+.mo-settle { animation: mo-settle var(--mo-change) var(--mo-out); }
+@keyframes mo-settle { from { translate: 0 var(--mo-shift, 0px); } }
+:root[data-motion='reduced'] .mo-gone { animation-name: mo-fade-out; }
+:root[data-motion='reduced'] .mo-grow, :root[data-motion='off'] .mo-grow, :root[data-motion='off'] .mo-gone,
+:root[data-motion='reduced'] .mo-settle, :root[data-motion='off'] .mo-settle { animation: none; }
 ```
 
 #### 3. The rules for controls
@@ -1325,7 +1335,7 @@ They stand in `ui/moves.css`, loaded once for the whole app (last in `ui/ui.css`
 | **M6 Progress** | an action takes longer than 300 ms | the button fills from left to right | 240 ms from value to value | new shared `ui/WorkButton.tsx`: `WorldOnDevice.tsx`, opening a world, story or laboratory, import, saving in the Cogita editors |
 | **M7 Placeholder** | content needs longer than 200 ms | the real content fades in over a placeholder of the same shape | 180 ms | `ui/Loading.tsx` gets shapes: question, story page, list, picture card, laboratory |
 | **M8 Search** | the magnifying glass is tapped | the field grows out of the symbol to the left | 220 ms, closing 140 ms | only in the head of the travel book |
-| **M9 Next question** | the next question comes | the new one fades in and rises 6 px, the old one is gone at once | 180 ms | challenge, people, review, laboratory questions |
+| **M9 Next question** | the next question comes | the new one fades in and rises 6 px, the old one is gone at once. 2026-12-25 (owner), the question screen of a challenge or a talk: the old card leaves where it stood (a still copy fades out rising 6 px) while the new one comes in; when the answer is revealed the card grows (what was added is uncovered downwards, clip-path); a centred screen moved by it settles from where it stood (translate) | 180 ms; leaving 140 ms; growing 180 ms | challenge, people, review, laboratory questions |
 
 **What must be exact:**
 
@@ -1336,7 +1346,7 @@ They stand in `ui/moves.css`, loaded once for the whole app (last in `ui/ui.css`
 - **M6:** four states: *ready, running, done, failed*. The button never changes its size: reserve the width of its longest word. *Running* shows the real number ("4 z 12"). **Without a number, never invent one:** use the calm loop `is-open`. Once visible, it stays for at least 400 ms. *Done* shows a tick for 900 ms, then the button gets its next meaning. *Failed* says it in words, and a tap tries again. While running, more taps do nothing, and the state is read aloud (`aria-busy`, `aria-live`).
 - **M7:** if it is shown, it stays for at least 300 ms. Placeholder and content lie in the same grid cell and have the same height. Nothing below may shift by a single pixel. The loading panel of the world stays as it is.
 - **M8:** the cursor is in the field in the same tap, otherwise the keyboard does not open on the phone. It finds regions, towers, stories and laboratories by name, also without Polish diacritics. At most eight results. A tap goes there and opens the box.
-- **M9:** after an answer only the colour of the chosen option changes (120 ms). Nothing changes its place.
+- **M9:** after an answer only the colour of the chosen option changes (120 ms). Nothing changes its place. 2026-12-25 (owner: "also think about the growing of the card"): what the answer adds below the options (verdict, right answer, explanation) is uncovered downwards (`.mo-grow`), never by animating a height. The leaving card is a still, inert copy over the new one (`.mo-gone`), so the new one can be answered at once. A question screen centred in its place that a size change moves settles from where it stood (`.mo-settle`, translate only).
 
 #### 4. The rules for the world
 
@@ -2236,6 +2246,11 @@ Spec, design, decisions and the summary: [cogita-stories/](cogita-stories/SUMMAR
   (ducked), karaoke (plain slide text only — a slide with markup shows as before), speed, −10 s, resume at step and second
   (`story/StoryStage.tsx`, `story/listenModel.ts`, `media/storyAudio.ts`). A video-only slide advances after the video in
   listen mode. Images are media (`media/MediaImage.tsx`, SVG cleaned by `media/svgClean.ts` before sealing).
+- **Questions in a story (2026-12-25).** One calm column everywhere, also in the world's wide full screen (whose two fixed halves
+  are for tower runs: `worldmap.css` and `wmRunFit.ts` `RUN_FACE` leave `.cg-ep` out). The check after a story (`episode/CheckpointSheet.tsx`
+  `AskRun`, `episode.css`): a header row (count · ↺ „Od początku" · „Zakończ"), then one card as wide as the story: the question
+  left-aligned with the answers, answers as wide as the card, „Sprawdź"/„Dalej" at the start, verdict and help below, „Zobacz slajd"
+  closing the card (`ContextQuestion` `tail`). Check `app-story-end-check.mjs` part 4 (five sizes, light/dark, four types, keyboard).
 - **Import.** JSON first, files optional (S15): media are declarations; files and VTTs are attached in the same import
   (`CogitaJson.tsx`), later with the same JSON, or in a ZIP; a VTT is read into `sync` at import (`layersImport.ts` `withSyncFiles`).
 - **Checks** `story.*` (`layers/storyChecks.ts`, one rule set for import, `check_import`, world checks); segment episodes now

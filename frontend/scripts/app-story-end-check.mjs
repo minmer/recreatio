@@ -8,8 +8,10 @@
  *   3. in a real browser (headless, nothing stored, no network): exactly ONE offer at the end — also where a checkpoint stands there — with its
  *      three ways (all · only wrong or not asked · nothing), „Zobacz slajd" before and after the answer, the help of the base after a mistake,
  *      „Nic nie pytaj", the Powtórka on the finished card = the same choice again; a story with questions: what went right in it is not asked again.
+ *   4. 2026-12-25 — the layout of the check in the world's place for a run (`harness/episodeEnd.tsx` `place=run`): one column at 360–1920 px,
+ *      light and dark, for a choice, an order, a text and a pairing, before and after the answer; the keyboard (see the part itself).
  *
- *   node scripts/app-story-end-check.mjs        (about 30 s)
+ *   node scripts/app-story-end-check.mjs        (about 70 s; STORY_SHOTS=<dir> keeps pictures of part 4)
  */
 import { useLocale } from './i18n-node.mjs';
 await useLocale('pl');
@@ -53,7 +55,17 @@ const world = {
     q('@w/q-vote', 'Głosowanie klasy', { group: 'glos', use: 'lesson' }),
     q('@w/q-p1', 'Anna pyta o wapień', { group: 'wapien', scope: 'narrative', owner: '@w/ep/p' }),
     q('@w/q-p2', 'Anna pyta o wodę', { group: 'nacieki', scope: 'narrative', owner: '@w/ep/p' }),
-    q('@w/q-kras', 'Co to jest kras?', { group: 'kras', about: ['@w/t2'] })
+    q('@w/q-kras', 'Co to jest kras?', { group: 'kras', about: ['@w/t2'] }),
+    /* 4. — the layout of the check: one question of each type the check shows (choice, order, text, match), with a slide each. */
+    { ref: '@w/t3', kinds: ['@w/k/temat'], data: { nazwa: 'Wrzesień 1939' } },
+    slide('@w/s-l', 'Wrzesień 1939', 'Pierwszego września Niemcy napadli na Polskę; siedemnastego weszła Armia Czerwona.'),
+    q('@w/q-l-one', 'Kto kierował obroną cywilną Warszawy we wrześniu 1939 roku, gdy miasto było oblężone?',
+      { group: 'l-one', about: ['@w/t3'], explain: ['@w/s-l'], options: ['Prezydent miasta Stefan Starzyński', 'Generał Władysław Anders', 'Marszałek Edward Rydz-Śmigły', 'Generał Władysław Sikorski'], correct: [0], feedback: undefined, explanation: 'Starzyński mówił do mieszkańców przez radio.' }),
+    { ref: '@w/q-l-order', kind: 'question', data: { form: 'order', prompt: 'Ułóż wydarzenia września 1939 roku w kolejności.', group: 'l-order', about: ['@w/t3'], explain: ['@w/s-l'],
+      items: ['Niemcy atakują Polskę (1 września)', 'Wielka Brytania i Francja wypowiadają wojnę Niemcom (3 września)', 'Armia Czerwona wkracza do Polski (17 września)', 'Warszawa kapituluje (28 września)'] } },
+    { ref: '@w/q-l-text', kind: 'question', data: { form: 'text', prompt: 'Jak nazywał się prezydent Warszawy w 1939 roku?', group: 'l-text', about: ['@w/t3'], explain: ['@w/s-l'], answers: ['Stefan Starzyński'] } },
+    { ref: '@w/q-l-match', kind: 'question', data: { form: 'match', prompt: 'Połącz dzień z wydarzeniem.', group: 'l-match', about: ['@w/t3'], explain: ['@w/s-l'],
+      left: ['1 września', '17 września', '28 września'], right: ['Niemcy atakują Polskę', 'Armia Czerwona wkracza do Polski', 'Warszawa kapituluje'] } }
   ],
   flows: [{
     ref: '@w/f', name: 'Przebieg', use: 'episode', start: 'a',
@@ -68,13 +80,17 @@ const world = {
       nodes: [node('a', 'show', { of: '@w/s-jaskinia' }), node('q1', 'question', { of: '@w/q-p1' }), node('h', 'show', { of: '@w/s-wapien' }), node('q2', 'question', { of: '@w/q-p2' }), node('b', 'show', { of: '@w/s-nacieki' }), node('z', 'end')],
       edges: [edge('a', 'next', 'q1'), edge('q1', 'right', 'q2'), edge('q1', 'wrong', 'h'), edge('h', 'next', 'q2'), edge('q2', 'right', 'b'), edge('q2', 'wrong', 'b'), edge('b', 'next', 'z')]
     }
+  }, {
+    ref: '@w/f3', name: 'Układ', use: 'episode', start: 'a',
+    graph: { nodes: [node('a', 'show', { of: '@w/s-l', links: { groups: ['l-one', 'l-order', 'l-text', 'l-match'] } }), node('z', 'end')], edges: [edge('a', 'next', 'z')] }
   }],
   media: [media('@w/m-img', 'image/png', null), media('@w/m-b', 'audio/mpeg', 20), media('@w/m-long', 'audio/mpeg', 90)],
   episodes: [
     { ref: '@w/ep/f', name: 'Na przebiegu', kind: 'audio', towers: ['@w/t1'], flow: '@w/f', media: '@w/m-long', checkpoints: [{ id: 'k1', after: 'c', name: 'Na końcu' }, { id: 'k2' }] },
     { ref: '@w/ep/s', name: 'Z części', kind: 'story', segments: [{ id: 'x', name: 'X', text: 'Pierwsza część.', slides: ['@w/s-nacieki'], links: { groups: ['nacieki'] } }, { id: 'y', name: 'Y', links: { groups: ['wapien'] } }],
       checkpoints: [{ id: 'e1' }] },
-    { ref: '@w/ep/p', name: 'Z pytaniami', kind: 'story', needs: ['@w/t1'], introduces: ['@w/t1', '@w/t2'], towers: ['@w/t1'], flow: '@w/f2' }
+    { ref: '@w/ep/p', name: 'Z pytaniami', kind: 'story', needs: ['@w/t1'], introduces: ['@w/t1', '@w/t2'], towers: ['@w/t1'], flow: '@w/f2' },
+    { ref: '@w/ep/l', name: 'Układ', kind: 'story', towers: ['@w/t3'], flow: '@w/f3' }
   ]
 };
 
@@ -224,6 +240,156 @@ const M = await import(pathToFileURL(join(workspace, 'e.js')).href);
     check('segments: one end offer, though a checkpoint stands at the end', [await has('[data-ep-offer]'), await has('[data-ep-offer="end"]')], [1, 1]);
     await press('[data-ep-later]');
     check('„Nic nie pytaj": the finished card, no further offer', [await has('[data-ep-offer]'), await has('[data-ep-finished]'), await has('[data-ep-revision]')], [0, 1, 1]);
+
+    /*
+      4. 2026-12-25 (owner: "rethink the layouting of this asking after the story") — THE LAYOUT OF THE CHECK, as on the world screen (the
+      story in the world's place for a run: its zoom and its wide mode) at five sizes, light and dark, for a choice, an order, a text and a
+      pairing, before and after the answer: one column (never an empty second one, the verdict under the answer), nothing wider than the
+      card and nothing scrolling inside it (no stray bar), the question starting where the answers start and the answers as wide as the
+      card, the count and „Zakończ sprawdzanie" in one row with „Od początku" there, „Zobacz slajd" inside the card, nothing cut at 360 px,
+      and the keyboard: the order of the stops and a visible ring on each. STORY_SHOTS=<dir> (STORY_SHOTS_TAG=<name>) keeps pictures.
+    */
+    const shots = process.env.STORY_SHOTS ?? '';
+    const tag = process.env.STORY_SHOTS_TAG ?? 'now';
+    const LAYOUT = `(() => {
+      const ask = document.querySelector('[data-ep-ask]');
+      const face = ask?.querySelector('.cg-face');
+      if (!ask || !face) return null;
+      const R = (el) => el.getBoundingClientRect();
+      const vis = (el) => { const r = R(el), cs = getComputedStyle(el); return r.width > 1 && r.height > 1 && cs.visibility !== 'hidden' && cs.display !== 'none' && !el.closest('.cg-sr'); };
+      const fr = R(face), fcs = getComputedStyle(face);
+      /* The run is zoomed (--run-zoom): the boxes are seen zoomed, the computed lengths are not. */
+      const z = fr.width / parseFloat(fcs.width);
+      const inner = { left: fr.left + (parseFloat(fcs.borderLeftWidth) + parseFloat(fcs.paddingLeft)) * z, right: fr.right - (parseFloat(fcs.borderRightWidth) + parseFloat(fcs.paddingRight)) * z };
+      const prompt = face.querySelector('.cg-prompt'), answer = face.querySelector('.cg-answer'), verdict = face.querySelector('.cg-verdict');
+      const textLeft = (el) => { const rg = document.createRange(); rg.selectNodeContents(el); const rs = [...rg.getClientRects()].filter((r) => r.width > 0); return rs.length === 0 ? null : Math.min(...rs.map((r) => r.left)); };
+      const name = (el) => (typeof el.className === 'string' && el.className !== '' ? '.' + el.className.split(' ')[0] : el.tagName.toLowerCase());
+      /* What is seen of an element: its box cut by every ancestor up to the card that clips (an ellipsis line is no overflow). */
+      const seen = (el) => { let { left, right } = R(el); for (let p = el.parentElement; p !== null && p !== face; p = p.parentElement) { const cs = getComputedStyle(p); if (cs.overflowX !== 'visible') { const pr = R(p); left = Math.max(left, pr.left); right = Math.min(right, pr.right); } } return { left, right }; };
+      const over = [...face.querySelectorAll('*')].filter(vis).filter((el) => { const r = seen(el); return r.right > r.left && (r.left < fr.left - 0.5 || r.right > fr.right + 0.5); }).map(name);
+      const scrollers = [ask, ...ask.querySelectorAll('*')].filter((el) => { const cs = getComputedStyle(el); return /auto|scroll/.test(cs.overflowY + ' ' + cs.overflowX) && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1); }).map(name);
+      const head = ask.firstElementChild, progress = head.firstElementChild, stop = ask.querySelector('[data-ep-stop]'), restart = ask.querySelector('[data-ep-ask-restart]');
+      const mid = (el) => { const r = R(el); return (r.top + r.bottom) / 2; };
+      const show = ask.querySelector('[data-ep-show-slide]');
+      const place = document.querySelector('.cg-wm-runplace');
+      const below = [...document.querySelectorAll('.cg-ep > [data-ep-restart]')].filter(vis).length;
+      /* Rows that start at the card's edge (nothing centred left over): „Sprawdź"/„Dalej", the order's result, the verdict, the explanation, „Zobacz slajd". */
+      const firstOf = (el) => [...el.children].find(vis) ?? el;
+      const ROWS = [['.cg-answer-actions', true], ['.cg-order-result', true], ['.cg-answer > .wk-btn', false], ['.cg-order-wrap > .wk-btn', false], ['.cg-verdict', false], ['.cg-explanation', false], ['[data-ep-show-slide]', false]];
+      const offStart = ROWS.flatMap(([s, inside]) => [...face.querySelectorAll(s)].filter(vis).filter((el) => Math.abs(R(inside ? firstOf(el) : el).left - inner.left) > 2).map(() => s));
+      const vw = document.documentElement.clientWidth;
+      const outside = [...ask.querySelectorAll('button, input, .cg-option, .cg-order-item')].filter(vis).filter((el) => { const r = R(el); return r.left < -0.5 || r.right > vw + 0.5; }).map(name);
+      return {
+        columns: fcs.gridTemplateColumns.split(' ').filter(Boolean).length,
+        verdictBelow: verdict === null ? null : R(verdict).top >= R(answer).bottom - 1 && Math.abs(R(verdict).left - inner.left) < 2,
+        alignedLeft: Math.abs(textLeft(prompt) - R(answer).left) < 2 && Math.abs(R(answer).left - inner.left) < 2,
+        promptAlign: getComputedStyle(prompt).textAlign,
+        answersFill: R(answer).width >= inner.right - inner.left - 2,
+        offStart: [...new Set(offStart)],
+        over: [...new Set(over)], scrollers: [...new Set(scrollers)],
+        headRow: Math.abs(mid(progress) - mid(stop)) < 6 && (restart === null ? false : Math.abs(mid(restart) - mid(stop)) < 6),
+        showInCard: show !== null && face.contains(show),
+        restartBelow: below,
+        cut: document.documentElement.scrollWidth > vw || (place !== null && place.scrollWidth > place.clientWidth) || fr.right > vw || outside.length > 0,
+        outside
+      };
+    })()`;
+    const layout = () => api.eval(LAYOUT);
+    const shotAs = async (name) => { if (shots !== '') { await api.sleep(250); await api.shot(join(shots, `${tag}-${name}.png`)); } };
+    const tab = async (shift = false) => {
+      for (const type of ['keyDown', 'keyUp']) await api.send('Input.dispatchKeyEvent', { type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: shift ? 8 : 0 });
+      await api.sleep(40);
+    };
+    const focusNow = () => api.eval(`(() => { const el = document.activeElement; if (!el || el === document.body) return null; const cs = getComputedStyle(el);
+      const ring = (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== 'none';
+      const what = el.matches('[data-ep-ask-restart]') ? 'restart' : el.matches('[data-ep-stop]') ? 'stop' : el.matches('[data-card-stats]') ? 'stats' : el.matches('[data-ep-show-slide]') ? 'slide'
+        : el.matches('.cg-option') ? 'option' : el.matches('input') ? 'input' : el.matches('.cg-order-item') ? 'item' : el.closest('.cg-order-arrows') ? 'arrow' : el.matches('.cg-check, .wk-btn') ? 'check' : el.tagName.toLowerCase();
+      return { what, ring, visible: el.matches(':focus-visible') }; })()`);
+    const answerIt = async (form) => {
+      if (form === 'one') await api.eval(`document.querySelector('[data-ep-ask] .cg-option')?.click()`);
+      if (form === 'text') { await api.eval(`document.querySelector('[data-ep-ask] .cg-answer input')?.focus()`); await api.send('Input.insertText', { text: 'Starzyński' }); }
+      if (form === 'match') { await api.eval(`document.querySelector('[data-match-side="left"] .cg-option')?.click()`); await api.sleep(60); await api.eval(`document.querySelector('[data-match-side="right"] .cg-option')?.click()`); }
+      await api.sleep(120);
+      if (form !== 'one') await button(['Sprawdź']);
+      await api.sleep(200);
+    };
+    const sizes = [[360, 740, ['light']], [390, 844, ['light', 'dark']], [768, 1024, ['light']], [1280, 800, ['light', 'dark']], [1920, 1080, ['light']]];
+    const forms = ['one', 'order', 'text', 'match'];
+    const bad = { columns: [], verdict: [], aligned: [], fill: [], start: [], over: [], scroll: [], head: [], show: [], restart: [], cut: [] };
+    for (const [w, h, modes] of sizes) {
+      for (const mode of modes) {
+        await api.size(w, h);
+        await api.open(`ep=${encodeURIComponent('Układ')}&place=run${mode === 'dark' ? '&dark=1' : ''}`, 700);
+        await api.until('window.__ready || window.__error', 8000);
+        for (let i = 0; i < 6 && (await has('[data-ep-offer="end"]')) === 0; i += 1) await button(['Dalej', 'Koniec', 'Zakończ']);
+        await press('[data-ep-check="all"]');
+        await api.until(`!!document.querySelector('[data-ep-ask] .cg-face')`, 3000);
+        await api.sleep(300);
+        for (const form of forms) {
+          const at = `${w}x${h} ${mode} ${form}`;
+          for (const phase of ['before', 'after']) {
+            if (phase === 'after') await answerIt(form);
+            const l = await layout();
+            if (l === null) { bad.columns.push(`${at} ${phase}: no card`); continue; }
+            const where = `${at} ${phase}`;
+            if (l.columns !== 1) bad.columns.push(where);
+            if (phase === 'after' && l.verdictBelow !== true) bad.verdict.push(where);
+            if (!l.alignedLeft || !/^(left|start)$/.test(l.promptAlign)) bad.aligned.push(where);
+            if (!l.answersFill) bad.fill.push(where);
+            if (l.offStart.length > 0) bad.start.push(`${where}: ${l.offStart.join(' ')}`);
+            if (l.over.length > 0) bad.over.push(`${where}: ${l.over.join(' ')}`);
+            if (l.scrollers.length > 0) bad.scroll.push(`${where}: ${l.scrollers.join(' ')}`);
+            if (!l.headRow) bad.head.push(where);
+            if (!l.showInCard) bad.show.push(where);
+            if (l.restartBelow !== 0) bad.restart.push(where);
+            if (l.cut) bad.cut.push(`${where}: ${l.outside.join(' ')}`);
+            if (w === 390 || w === 1280 || (w === 360 && form === 'match')) await shotAs(`${mode}-${w}x${h}-${form}-${phase}`);
+            if (phase === 'before' && form === 'order' && w === 1280 && mode === 'light') {
+              /* The keyboard, before the answer: from the top of the check, every stop in reading order, each with its ring. */
+              await api.eval(`(() => { const a = document.querySelector('[data-ep-ask]'); a.setAttribute('tabindex', '-1'); a.focus(); a.removeAttribute('tabindex'); })()`);
+              const stops = [];
+              for (let i = 0; i < 16; i += 1) { await tab(); const f = await focusNow(); if (f !== null) stops.push(f); if (f?.what === 'slide') break; }
+              const order = stops.map((s) => s.what).filter((x, i, a) => i === 0 || a[i - 1] !== x);
+              check('keyboard: the header (Od początku, Zakończ), the card\'s sign, the pieces with their arrows, „Sprawdź", then „Zobacz slajd"',
+                [order.slice(0, 3), order.slice(-2)], [['restart', 'stop', 'stats'], ['check', 'slide']]);
+              check('keyboard: every stop shows its ring', stops.filter((s) => !s.ring || !s.visible).map((s) => s.what), []);
+            }
+          }
+          if (form === 'one' && (w === 360 || w === 390)) {
+            /* The slide opened inside the card: still nothing wider than the card or the window. */
+            await press('[data-ep-show-slide]');
+            const l = await layout();
+            if (l.over.length > 0) bad.over.push(`${w}x${h} ${mode} slide open: ${l.over.join(' ')}`);
+            if (l.cut || l.scrollers.length > 0) bad.cut.push(`${w}x${h} ${mode} slide open: ${l.outside.join(' ')} ${l.scrollers.join(' ')}`);
+            await shotAs(`${mode}-${w}x${h}-one-slide-open`);
+          }
+          await button(['Następne pytanie', 'Gotowe']);
+          await api.sleep(250);
+        }
+      }
+    }
+    /* A question ON THE WAY of a story, in the same wide full screen: one column there too (the episode is one reading column). */
+    await api.size(1280, 800);
+    await api.open(`ep=${encodeURIComponent('Z pytaniami')}&place=run`, 700);
+    await api.until('window.__ready || window.__error', 8000);
+    await button(['Dalej']);
+    await api.until(`!!document.querySelector('.cg-ep .cg-face')`, 3000);
+    check('a question on the way of a story, wide full screen: one column, nothing scrolling in the card', await api.eval(`(() => { const f = document.querySelector('.cg-ep .cg-face'); if (!f) return null;
+      const cols = getComputedStyle(f).gridTemplateColumns.split(' ').filter(Boolean).length;
+      const scrolls = [...f.querySelectorAll('*')].filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1).length;
+      return [document.querySelector('.cg-wm-runplace').hasAttribute('data-run-wide'), cols, scrolls]; })()`), [true, 1, 0]);
+    await api.size(900, 900);
+    check('layout: one column at every size, before and after the answer (no empty second column)', bad.columns, []);
+    check('layout: after the answer the verdict stands under the answer, at the same edge', bad.verdict, []);
+    check('layout: the question starts where the answers start, left-aligned', bad.aligned, []);
+    check('layout: the answers take the card\'s width', bad.fill, []);
+    check('layout: every row starts at the card\'s edge (the buttons, the order\'s result, the verdict, the explanation, „Zobacz slajd")', bad.start, []);
+    check('layout: nothing wider than the card', bad.over, []);
+    check('layout: nothing scrolls inside the check (no stray bar)', bad.scroll, []);
+    check('layout: the count, „Od początku" and „Zakończ sprawdzanie" in one header row', bad.head, []);
+    check('layout: „Zobacz slajd" inside the card', bad.show, []);
+    check('layout: no lone „Od początku" under the check', bad.restart, []);
+    check('layout: nothing cut or wider than the window (360 px … 1920 px)', bad.cut, []);
     check('no page errors', api.problems.map((p) => p.match(/description\\?":\\?"([^"]{0,200})/)?.[1] ?? p.slice(-160)), []);
   } finally { await api.close(); }
 }

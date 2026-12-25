@@ -23,8 +23,13 @@
  *      score 1;
  *  4b. 2026-12-25 the choice on the screen ("Alle auf einmal (4)" / "In 2 Gruppen", the groups with names and counts) and the map's
  *      group bar (as MapView has it): the bar's line and segments with their counts and states; a switch while a question is open
- *      waits (the segment says "next", the same question stays), after "Dalej" the chosen group asks; during a moment it is at once;
- *      the tries never change;
+ *      waits (the segment says "next", the same question stays), after "Dalej" the chosen group asks; 2026-12-25 (owner: the dot's
+ *      animation parallel to the new card) the next question is up at once while the reaction plays behind it, and a switch then
+ *      waits the same way; the tries never change;
+ *  4c. 2026-12-25 (owner: the card appearing and disappearing, the card growing) — M9: the revealed answer grows the card
+ *      (`mo-grow`, --mo-cut; reduced `mo-fade`; off nothing); "Dalej" puts the next question up in the same frame, the keyboard on it,
+ *      and a still copy of the old card where it stood (inert, aria-hidden, without the card's hooks) that fades out (`mo-gone`;
+ *      reduced `mo-fade-out`) and is gone; off: no copy, the new card's M9 lasts 0 s;
  *   5. always wrong: after each wrong answer the right answer and its explanation with "Dalej"; after "Dalej" the map says his
  *      strength rises (one line, the spark from the chosen wrong option, score 0), he gets a warm light and grows; 2026-12-25 (owner):
  *      the learner's tries = the questions missing at the start (izaak: 2); every wrong answer (a guest's too) takes one; with none
@@ -238,6 +243,9 @@ if (findBrowser() === null) {
       await tap('[data-h-pick]', view);
       if (await api.until(came, 4000)) break;
     }
+    /* 2026-12-25 — the revealed answer grows the card (M9, clip-path for 180 ms): "Dalej" is tapped once it is uncovered, as an eye
+       would (what is not painted yet is not hit either). */
+    await api.until(`!!document.querySelector('[data-ch-end], [data-ch-talk-end], [data-h-closed]') || ${still}`, 2000);
     return q;
   };
   /** 2026-12-25: "Dalej" after an answer (right ones too); waits for the next question or the end. False: no "Dalej" on the card. */
@@ -329,7 +337,8 @@ if (findBrowser() === null) {
 
     /* 4b. 2026-12-25 (owner: "there should be the real sign that I see, okay, here I have this batch") — the choice on the screen and
        the map's group bar: in groups, Pierwsi first; the bar shows both groups with their counts; a switch while a question is open
-       waits ("next") and the open question stays; after its answer and "Dalej" the chosen group asks; during a moment a switch is at once. */
+       waits ("next") and the open question stays; after its answer and "Dalej" the chosen group asks; while the answer's reaction plays
+       behind the next question (it is up at once) a switch waits the same way. */
     {
       await open('de', 'target=region&key=r:ojcowie&covers=0&hold=1&bar=1', view);
       await api.until(`!!document.querySelector('[data-ch-choice]')`, 5000);
@@ -362,16 +371,63 @@ if (findBrowser() === null) {
       const b2 = await bar(), q2 = await now();
       check(`4b ${tag}: after "Dalej" the chosen group asks (Dalsi: Jakub or Józef); the bar moved, nothing marked "next"`, [b2?.active, ['jakub', 'jozef'].includes(q2?.who ?? ''), b2?.seg.map((x) => x[2])], ['1', true, ['', '']]);
       await shot(`groups-switched-de-${view.w}x${view.h}`);
-      /* during a moment: at once */
+      /* 2026-12-25 (owner: the dot's animation parallel to the new card) — the reaction plays behind the next question, which is up
+         at once: a switch meanwhile is one while a question is open — it waits ("next"), the question on the screen stays. */
       await answer(true, view);
       await tap('[data-ch-screen]:not(.is-away) [data-card-next]', view);
       await api.until(`!!document.querySelector('.h-moment')`, 3000);
+      const q3a = await now();
+      check(`4b ${tag}: after "Dalej" the next question is up at once, while the reaction still plays (behind it)`, [q3a !== null && !q3a.answered, await H(`h.moments[h.moments.length - 1]?.behind === true`)], [true, true]);
       await H(`(h.group(0), true)`);
+      await api.sleep(250);
+      const b3 = await bar(), q3 = await now();
+      check(`4b ${tag}: a switch while the reaction plays behind the question waits too: "next" on Pierwsi, the same question stays`,
+        [b3?.seg[0]?.[2], q3?.card === q3a?.card, q3?.who === q3a?.who, await H(`(() => { const s = h.states[h.states.length - 1]; return [s.active, s.queued]; })()`)], ['1', true, true, [1, 0]]);
+      for (let i = 0; i < 3 && await api.eval(`!!document.querySelector('.h-moment')`); i += 1) { await H(`(h.release(), true)`); await api.sleep(200); }
+      await answer(true, view);
+      await tap('[data-ch-screen]:not(.is-away) [data-card-next]', view);
       await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]:not(:has(.cg-option[disabled]))')`, 4000);
       for (let i = 0; i < 3 && await api.eval(`!!document.querySelector('.h-moment')`); i += 1) { await H(`(h.release(), true)`); await api.sleep(200); }
-      const q3 = await now();
-      check(`4b ${tag}: a switch during a moment is at once: the moment ends, Pierwsi asks next (Abraham or Izaak)`, [await H(`h.states[h.states.length - 1].active`), ['abraham', 'izaak'].includes(q3?.who ?? '')], [0, true]);
+      const q4 = await now();
+      check(`4b ${tag}: … after its answer and "Dalej" Pierwsi asks (Abraham or Izaak)`, [await H(`h.states[h.states.length - 1].active`), ['abraham', 'izaak'].includes(q4?.who ?? '')], [0, true]);
       check(`4b ${tag}: the tries never changed by switching (9 questions)`, await H(`[...new Set(h.states.map((s) => s.tries))]`), [9]);
+    }
+
+    /* 4c. 2026-12-25 (owner: "think about short, quick animation, how the card, the question is appearing and disappearing"; "also think
+       about the growing of the card. A short animation when the right answer is revealed") — M9: the revealed answer grows the card
+       (clip-path, never its height), "Dalej" leaves a still copy of the old card where it stood (inert, unseen by screen readers, no
+       hook of the card) that fades out while the next question comes in — in the same frame; the keyboard lands on the new card.
+       Reduced: fades only; off: nothing moves, no copy. */
+    for (const motion of ['full', 'reduced', 'off']) {
+      await open('de', 'target=region&key=r:ojcowie', view);
+      await api.eval(`(document.documentElement.dataset.motion = ${JSON.stringify(motion)}, window.__anims = [], document.addEventListener('animationstart', (e) => window.__anims.push(e.animationName)), true)`);
+      await api.until(`!!document.querySelector('[data-ch-screen]:not(.is-away) [data-card]')`, 5000);
+      await api.sleep(400);
+      const h0 = await api.eval(`document.querySelector('[data-ch-screen] .cg-ch-frame')?.getBoundingClientRect().height ?? 0`);
+      await api.eval(`(window.__anims.length = 0, true)`);
+      const q = await answer(true, view);
+      const grow = JSON.parse(await api.eval(`JSON.stringify((() => { const f = document.querySelector('[data-ch-screen] .cg-ch-frame'); return { grew: f.getBoundingClientRect().height - ${h0}, anims: [...new Set(window.__anims)].sort(), cut: parseFloat(f.style.getPropertyValue('--mo-cut')) || 0 }; })())`));
+      if (motion === 'full') check(`4c ${tag}: the revealed answer grows the card (mo-grow, the added ${Math.round(grow.grew)} px uncovered: --mo-cut), its size never animated`, [grow.grew > 2, grow.anims.includes('mo-grow'), grow.cut > 0], [true, true, true]);
+      if (motion === 'reduced') check(`4c ${tag} reduced: the revealed answer only fades in (mo-fade), no uncovering`, [grow.anims.includes('mo-fade'), grow.anims.includes('mo-grow')], [true, false]);
+      if (motion === 'off') check(`4c ${tag} off: the revealed answer stands at once (no animation)`, grow.anims, []);
+      const old = JSON.parse(await api.eval(`JSON.stringify((() => { const r = document.querySelector('[data-ch-screen] [data-ch-ask]').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width)]; })())`));
+      await api.eval(`(window.__anims.length = 0, true)`);
+      /* "Dalej" by the keyboard (it holds the focus): the copy and the new card in the very same frame */
+      const swap = JSON.parse(await api.eval(`new Promise((done) => { const b = document.querySelector('[data-ch-screen]:not(.is-away) [data-card-next]'); const had = document.activeElement === b; b.click(); requestAnimationFrame(() => {
+        const g = document.querySelector('[data-ch-gone]'), n = document.querySelector('[data-ch-screen]:not(.is-away) [data-card]'), a = document.querySelector('[data-ch-screen] [data-ch-ask]');
+        const gr = g?.getBoundingClientRect();
+        done(JSON.stringify({ had, gone: g === null ? null : { at: [Math.round(gr.left), Math.round(gr.top), Math.round(gr.width)], hidden: g.getAttribute('aria-hidden'), inert: g.hasAttribute('inert'), hooks: g.querySelectorAll('[data-card], [data-card-next], [data-ch-ask], [data-h-pick], [id], [role], [tabindex]').length }, next: n === null ? null : { card: n.dataset.card, open: !n.querySelector('.cg-option[disabled]'), rises: a?.classList.contains('mo-next') ?? false, ms: a === null ? null : getComputedStyle(a).animationDuration }, focus: !!document.activeElement?.closest('[data-ch-screen] [data-ch-ask]') })); }); })`));
+      await api.sleep(600);
+      const later = JSON.parse(await api.eval(`JSON.stringify({ gone: document.querySelectorAll('[data-ch-gone]').length, anims: [...new Set(window.__anims)].sort() })`));
+      check(`4c ${tag} ${motion}: "Dalej" — the next question is up in the same frame, open, and the keyboard is on it`, [swap.had, swap.next !== null && swap.next.card !== q?.card, swap.next?.open, swap.focus], [true, true, true, true]);
+      if (motion === 'off') check(`4c ${tag} off: no copy, nothing moves (the new card's M9 lasts 0 s, nothing leaves, nothing grows)`, [swap.gone, swap.next?.ms, later.anims.filter((x) => x !== 'mo-next')], [null, '0s', []]);
+      else {
+        check(`4c ${tag} ${motion}: the old card's still copy stands where it stood (±1 px), inert, hidden from screen readers, without the card's hooks`,
+          swap.gone === null ? null : [swap.gone.at.every((v, i) => Math.abs(v - old[i]) <= 1), swap.gone.hidden, swap.gone.inert, swap.gone.hooks], [true, 'true', true, 0]);
+        check(`4c ${tag} ${motion}: it fades out (${motion === 'full' ? 'mo-gone, rising' : 'mo-fade-out, a fade only'}) while the new one comes in (${motion === 'full' ? 'mo-next' : 'mo-fade'}), and is gone after 600 ms`,
+          [later.anims.includes(motion === 'full' ? 'mo-gone' : 'mo-fade-out'), later.anims.includes(motion === 'full' ? 'mo-next' : 'mo-fade'), swap.next?.rises, later.gone], [true, true, true, 0]);
+      }
+      if (motion === 'full') await shot(`swap-after-de-${view.w}x${view.h}`);
     }
 
     /* 5. always wrong (one guardian). 2026-12-25 (owner): the tries — izaak misses 2 questions, so two wrong answers end the run

@@ -161,7 +161,7 @@ export function Karaoke({ notes, now, line, marks, windowS = 8, voiceClass, labe
   return (
     <div className={`ct-karaoke ${voiceClass}`} data-ct="karaoke">
       <canvas ref={canvas} className="ct-karaoke-canvas" role="img" aria-label={label} />
-      {notes.length === 0 && <span className="ct-karaoke-note ct-muted">{t('cantoriumRecord.karaoke.noNotes')}</span>}
+      {notes.length === 0 && <span className="ct-karaoke-note ct-quiet">{t('cantoriumRecord.karaoke.noNotes')}</span>}
     </div>
   );
 }

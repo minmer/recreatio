@@ -368,6 +368,8 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
     setState(withResult(walkAsked(model, stateRef.current, a.group), a.group, answer.outcome.correctness, stateRef.current.done));
   };
   const offered = sheet?.kind === 'end' ? endOf() : [];
+  /* 2026-12-25 — „Od początku" once something was walked: during the questions as ↺ in their header row (AskRun), otherwise below. */
+  const canRestart = mode === 'learn' && (state.walked.length > 1 || state.done);
   /* 2026-12-23 (STORY, W13) — after the questions at the end, in the world: out to the map (no page "finished"). */
   const afterAsk = (then: 'resume' | 'finish' | 'stay') => { if (then === 'finish') { if (inWorld && onClose !== undefined) onClose(); else setSheet({ kind: 'finished' }); } else if (then === 'stay') setSheet(null); else resume(); };
 
@@ -394,7 +396,7 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
           onNone={() => { if (inWorld && onClose !== undefined) onClose(); else setSheet({ kind: 'finished' }); }} />
       )}
       {sheet?.kind === 'ask' && (
-        <AskRun key={sheet.then} lib={lib} learner={learner} asks={sheet.asks} via={via} record={recording}
+        <AskRun key={sheet.then} lib={lib} learner={learner} asks={sheet.asks} via={via} record={recording} {...(canRestart ? { onRestart: restart } : {})}
           onAsked={onAsked} {...(sheet.then === 'finish' ? { below: (a: Ask) => <EndSlides lib={lib} slides={slidesOf(a)} /> } : { listenAgain: (a: Ask) => listenAgain(a) })} onFinish={() => afterAsk(sheet.then)} onStop={() => afterAsk(sheet.then)} />
       )}
       {sheet?.kind === 'finished' && (
@@ -429,7 +431,7 @@ function FlowEpisodeRun({ ep, flow, from, to, mode, learner = null, onClose, bac
           </div>
         )}
       </section>
-      {mode === 'learn' && (state.walked.length > 1 || state.done) && sheet?.kind !== 'finished' && (
+      {canRestart && sheet?.kind !== 'finished' && sheet?.kind !== 'ask' && (
         <button type="button" className="wk-link-btn" onClick={restart} data-ep-restart="">{t('cogitaEpisode.restart')}</button>
       )}
     </div>
@@ -726,6 +728,9 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
   const offered = sheet?.kind === 'end' ? endOf() : [];
   const waiting = endingWaitIndex(tl, hi, endingWaits, state);
   const waitsNext = waiting !== null && span.index + 1 >= waiting;
+  /* 2026-12-25 — „Od początku": during the questions as ↺ in their header row (AskRun), otherwise below. */
+  const canRestart = mode === 'learn' && (state.passed.size > 0 || state.done);
+  const restartProp = canRestart ? { onRestart: restart } : {};
 
   return (
     <div className="cg cg-ep" data-episode-player={ep.id} data-ep-mode={tl.mode} data-ep-seg={span.segment.id} data-ep-pending={open.length}>
@@ -753,13 +758,13 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
           onNone={() => setSheet({ kind: 'finished' })} />
       )}
       {sheet?.kind === 'ask' && (
-        <AskRun key={sheet.then} lib={lib} learner={learner} asks={sheet.asks} via={via} record={recording}
+        <AskRun key={sheet.then} lib={lib} learner={learner} asks={sheet.asks} via={via} record={recording} {...restartProp}
           onAsked={askedCard} {...(sheet.then === 'finish' ? { below: (a: Ask) => <EndSlides lib={lib} slides={slidesOf(a)} /> } : { listenAgain: (a: Ask) => listenAgain(a) })}
           onFinish={() => { if (sheet.then === 'finish') setSheet({ kind: 'finished' }); else if (sheet.then === 'stay') setSheet(null); else resume(); }}
           onStop={() => { if (sheet.then === 'finish') setSheet({ kind: 'finished' }); else if (sheet.then === 'stay') setSheet(null); else resume(); }} />
       )}
       {sheet?.kind === 'question' && (
-        <AskRun lib={lib} learner={learner} asks={[{ group: groupOf(sheet.ev.question!.question) ?? '', card: sheet.card }]} via={via} record={recording}
+        <AskRun lib={lib} learner={learner} asks={[{ group: groupOf(sheet.ev.question!.question) ?? '', card: sheet.card }]} via={via} record={recording} {...restartProp}
           title={<strong>{sheet.ev.at === null ? t('cogitaEpisode.question') : t('cogitaEpisode.questionAt', { time: timeText(sheet.ev.at) })}</strong>}
           onAsked={askedCard} listenAgain={(a) => listenAgain(a)} onFinish={resume} onStop={resume} />
       )}
@@ -832,7 +837,7 @@ function SegmentEpisodePlayer({ episode, from, to, mode, learner = null, onClose
           </ol>
         </details>
       )}
-      {mode === 'learn' && (state.passed.size > 0 || state.done) && sheet?.kind !== 'finished' && (
+      {canRestart && sheet?.kind !== 'finished' && sheet?.kind !== 'ask' && sheet?.kind !== 'question' && (
         <button type="button" className="wk-link-btn" onClick={restart} data-ep-restart="">{t('cogitaEpisode.restart')}</button>
       )}
     </div>

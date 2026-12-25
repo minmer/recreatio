@@ -495,6 +495,11 @@ export interface LayerInput {
   /** The focused region (null: the whole world) and the chosen tower. */
   readonly at: string | null;
   readonly tower: string | null;
+  /**
+   * 2026-12-25 (the owner: helpers come also to what one zooms onto, not only to what one taps) — the tower in the middle of the picture
+   * when one has zoomed in close and nothing is chosen (MapView, `mapFeel.LOOK_SHARE`): its men come to it (`MusterMark.tower`). (`look` is the tower look.)
+   */
+  readonly lookAt?: string | null;
   readonly lens: 'map' | 'stage' | 'stories' | 'lesson';
   /** The chosen self-study flow of the lens "stories" (drawn on its own roads by the renderer's route focus) — null: none. */
   readonly activeLine: LensLine | null;
@@ -729,7 +734,8 @@ export function regionLayerOf(o: LayerInput): RegionLayer {
     dimLanes: null, namePrio, nameBudget: level === 1 ? NAME_BUDGET_L1 : NAME_BUDGET_L2,
     attackable, faintLanes: level > 0, chain, ...(pathFade === undefined ? {} : { pathFade }), ...(routeStrands === null ? {} : { routeStrands }),
     closed: closedOf(layers, o.noLearner === true), ...(startSigns.length === 0 ? {} : { startSigns }),
-    muster: at === null || chain !== null || tower !== null || item !== null || told !== null || o.station === true ? null : musterOf(island, at, o.conquered, begun),
+    muster: at === null || chain !== null || tower !== null || item !== null || told !== null || o.station === true ? null
+      : (o.lookAt == null || o.needsOf === undefined ? null : lookMusterOf(island, o.lookAt, o.needsOf, o.buildsOf ?? (() => []), o.conquered, begun)) ?? musterOf(island, at, o.conquered, begun),
     relief: o.relief !== false, hubs, docks: docksOf(island, layers, item),
     ...(o.onGround === undefined ? {} : { onGround: o.onGround }), ...(o.onBuilding === undefined ? {} : { onBuilding: o.onBuilding }),
     ...(o.onPoint === undefined ? {} : { onPoint: o.onPoint }), ...(o.onPin === undefined ? {} : { onPin: o.onPin }), ...(o.towerLabel === undefined ? {} : { towerLabel: o.towerLabel }),
@@ -795,6 +801,18 @@ export function musterOf(island: Island, key: string, conquered: (id: string) =>
     return { id, state: state(id), path, near: leaf === key };
   });
   return helpers.length === 0 ? null : { key, at: [hub.x, hub.y], ring: hub.ring, helpers, per };
+}
+
+/**
+ * 2026-12-25 (the owner: "when I'm only focused on a part because I'm going through it, the persons aren't traveling to this tower or
+ * to the center. Only if I selected it directly by clicking it, then they are coming") — the tower looked at closely, nothing chosen:
+ * the same men as for the chosen tower (`chainMarkOf`), but only the men — no box, no foundation drawn. Null when nobody would come
+ * (all of it held): then the region's centre keeps them (`musterOf`).
+ */
+export function lookMusterOf(island: Island, tower: string, needsOf: (id: string) => readonly string[], buildsOf: (id: string) => readonly string[], conquered: (id: string) => boolean, begun: (id: string) => boolean): MusterMark | null {
+  if (!island.pos.has(tower)) return null;
+  const c = chainMarkOf(island, tower, needsOf, buildsOf, conquered, begun);
+  return c === null || c.helpers.length === 0 ? null : { key: tower, at: c.at, ring: 0, helpers: c.helpers, per: c.per, tower };
 }
 
 export function chainMarkOf(island: Island, tower: string, needsOf: (id: string) => readonly string[], buildsOf: (id: string) => readonly string[], conquered: (id: string) => boolean, begun: (id: string) => boolean, wayOnGround = false): ChainMark | null {

@@ -523,3 +523,17 @@ flag when cards were due.
   - An open box anchors at the tower's top and may cover the banner.
   - The flowers of a fallen guardian stay only while the challenge's `gaveWay` is in the layer.
   - Seen straight from above (tilt near 88°) the cloth is edge-on.
+
+## The helpers come to what one zooms onto (2026-12-25, the owner)
+
+The owner: "when I'm only focused on a part because I'm going through it, then the persons aren't traveling to this tower or to the
+center. Only if I selected it directly by clicking it, then they are coming." Asked which case, the owner chose zooming.
+
+- A region the zoom makes the current one already drew its men to its centre (`rgView.musterOf`).
+- New: zoomed in close (the names in the middle are towers) with nothing chosen, the tower nearest the middle of the picture, within
+  an ellipse of `mapFeel.LOOK_SHARE` (0.2) of the visible ground, draws the same men as when it is tapped (`rgView.lookMusterOf`,
+  `MusterMark.tower`; MapView `lookTower`, set where the centre names are chosen). They build round that tower, but its box does
+  not open and its foundation is not drawn. When nobody would come to it (all its foundation held), the region's centre keeps them.
+  Anything chosen (a box, a road, a picked way step) wins over the look, as before.
+- Check: `app-wm-feedback2-check` "look": the same men as when chosen (41 towers of 86, 35 of 600), no foundation drawn, and the
+  centre keeps its men when nobody comes (19 and 25 towers).

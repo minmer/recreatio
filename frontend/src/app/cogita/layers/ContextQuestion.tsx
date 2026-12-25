@@ -42,6 +42,8 @@ export interface ContextQuestionProps {
   readonly extra?: ReactNode | ((answer: ContextAnswer) => ReactNode);
   /** 2026-12-13 (L3) — was nach JEDER Antwort darunter steht (nach einem Fehler unter der Hilfe), etwa „Ins Notizbuch: …“. */
   readonly after?: (answer: ContextAnswer) => ReactNode;
+  /** 2026-12-25 — what closes the card, before and after the answer (the end check of a story: „Zobacz slajd"), inside the card. */
+  readonly tail?: ReactNode;
   /** `false`: nichts merken (eine Vorhersage, die Leinwand der Zajęcia) — gesagt wird es auch. */
   readonly record?: boolean;
   readonly head?: ReactNode;
@@ -50,17 +52,19 @@ export interface ContextQuestionProps {
   readonly onSlide?: (id: string) => void;
 }
 
-export function ContextQuestion({ lib, learner, card, via, onDone, onAnswered, extra, after, record = true, head, nextLabel, onSlide }: ContextQuestionProps) {
+export function ContextQuestion({ lib, learner, card, via, onDone, onAnswered, extra, after, tail, record = true, head, nextLabel, onSlide }: ContextQuestionProps) {
   const t = useT();
   const [done, setDone] = useState<ContextAnswer | null>(null);
   useEffect(() => { setDone(null); }, [card.key, card.fingerprint]);
   const recorded = record && learner !== null;
-  const foot = done === null ? (record ? undefined : <p className="cg-muted" data-context-not-counted="">{t('cogitaLayers.ask.notCounted')}</p>) : (
+  /* The same places before and after the answer: what closes the card (`tail`, e.g. an opened slide) stays as it is when the answer comes. */
+  const foot = done === null && record && tail === undefined ? undefined : (
     <>
-      {!recorded && <p className="cg-muted" data-context-not-counted="">{t('cogitaLayers.ask.notCounted')}</p>}
-      {done.help !== null && <BaseHelp help={done.help} lib={lib} {...(onSlide === undefined ? {} : { onSlide })} />}
-      {done.help !== null && (typeof extra === 'function' ? extra(done) : extra)}
-      {after?.(done)}
+      {(done === null ? !record : !recorded) && <p className="cg-muted" data-context-not-counted="">{t('cogitaLayers.ask.notCounted')}</p>}
+      {done !== null && done.help !== null && <BaseHelp help={done.help} lib={lib} {...(onSlide === undefined ? {} : { onSlide })} />}
+      {done !== null && done.help !== null && (typeof extra === 'function' ? extra(done) : extra)}
+      {done !== null && after?.(done)}
+      {tail}
     </>
   );
   return (

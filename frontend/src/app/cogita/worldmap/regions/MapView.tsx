@@ -89,7 +89,7 @@ import type { MapData } from './useMapData';
 import { keepTourSeen, MapTour, TOUR_STEPS } from './MapTour';
 import { HomeEdge, HouseArrow } from './HouseArrow';
 import { anchorKey, traceKey, type BoxAnchor, type MapBoxAt, type MapTrace, type TraceTarget } from './boxAnchor';
-import { BOX_FRESH_MS, fillOf, levelRegion, NAME_SHARE, NAME_SHARE_REGIONS, NAMES_NARROW, NAMES_WIDE, namesInMiddle, SETTLE_MS, tapSlop, TOWER_HIT_PX, weakMotion, type GroundView } from './mapFeel';
+import { BOX_FRESH_MS, fillOf, levelRegion, LOOK_SHARE, NAME_SHARE, NAME_SHARE_REGIONS, NAMES_NARROW, NAMES_WIDE, namesInMiddle, SETTLE_MS, tapSlop, TOWER_HIT_PX, weakMotion, type GroundView } from './mapFeel';
 import { dragThrough, dropLeaving, leaveAbove } from '../../../ui/above';
 import { dockOf, grew, insetOf, placeOf, WIDE_PX } from './mapInset';
 import { NO_INSET, type Inset } from '../map3d/m3Inset';
@@ -461,6 +461,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const [hint, setHint] = useState<Hint | null>(null);
   /** 2026-12-25 — the things in the middle of the picture that name themselves at rest (`place:<id>` / `region:<key>`, nearest first). */
   const [centreNames, setCentreNames] = useState<readonly string[]>(NO_NAME_KEYS);
+  /** 2026-12-25 (the owner) — the tower one has zoomed onto (nothing chosen): its helpers come to it (`mapFeel.LOOK_SHARE`). */
+  const [lookTower, setLookTower] = useState<string | null>(null);
   /** Feedback 2026-12-19 (point 9): the story walker tapped or clicked — 2026-12-24: her box above her head. */
   const [walkerCard, setWalkerCard] = useState<{ readonly id: string } | null>(null);
   const hintRef = useRef<Hint | null>(null);
@@ -727,7 +729,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   const itemKey = item === null ? '' : `${item.kind}:${item.id}`;
   const extraLanes = useMemo(() => (route === null ? null : new Set(route)), [route?.join(' ')]); // eslint-disable-line react-hooks/exhaustive-deps
   const baseLayer = useMemo(() => regionLayerOf({
-    island, lines, at, tower, lens, activeLine: flow, isFlow: flow !== null, stageSet, layers, item, told: walkerCard?.id ?? null, noLearner: !p.canLearn, conquered, topIndex, hue: hueOf, station: stationLook, order,
+    island, lines, at, tower, lookAt: lane === null && wp === null && panel === null && walkerCard === null && !startPanel && !regionPanel && conquest === null ? lookTower : null,
+    lens, activeLine: flow, isFlow: flow !== null, stageSet, layers, item, told: walkerCard?.id ?? null, noLearner: !p.canLearn, conquered, topIndex, hue: hueOf, station: stationLook, order,
     lessonIds, extraLanes, goal: p.goal, today, towerLabel: short, onPoint: (tg, box, how) => pointAt.current(tg, box, how), onPin: (x, y, on) => pinAt.current(x, y, on),
     needsOf, buildsOf, begun: begunOf, wayOnGround: tower !== null && !conquered(tower) && (leadFocus?.remaining.size ?? 0) === 0,
     progress: (key) => progressOf(map.nodes.get(key)!),
@@ -738,7 +741,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     onGround: (x, y) => groundTap.current(x, y), onBuilding: (id) => buildingTap.current(id),
     /* 2026-12-19 (map round 4, §5): whose each field is, in the model's words (held · contested = fading · lost = held once, no longer). */
     ...(mst === null || mdl === null ? {} : { owner: (id: string) => { const mt = mst.towers.get(id); if (mt === undefined) return 'new' as const; if (mt.conquered) return isFading(mt, mdl.now) ? 'contested' as const : 'held' as const; return mt.levels > 0 && mt.peak >= mt.levels ? 'lost' as const : 'new' as const; } })
-  }), [island, map, at, looks, mdl, lens, flow, stageSet, tower, lines, state, mst, order, topIndex, layers, itemKey, data.names, t, lessonIds, extraLanes, p.goal, today, leadFocus, walkerCard?.id, p.canLearn]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [island, map, at, looks, mdl, lens, flow, stageSet, tower, lines, state, mst, order, topIndex, layers, itemKey, data.names, t, lessonIds, extraLanes, p.goal, today, leadFocus, walkerCard?.id, p.canLearn, lookTower, lane, wp === null, panel === null, startPanel, regionPanel, conquest]); // eslint-disable-line react-hooks/exhaustive-deps
   /* 2026-12-22 (order C.8) — laboratories have no seals any more: the 3D map draws their building from `labStages` (the host's). */
 
   /* -- Moving: the camera glides, nothing is rebuilt ------------------------------------------------------------------------- */
@@ -1668,6 +1671,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     momentRef.current = null;
     window.clearTimeout(momentTm.current);
     if (skip) { skipChain.current = cur.m.kind === 'right' || cur.m.kind === 'wrong' || cur.m.kind === 'gaveWay'; skipDuel(); }
+    /* 2026-12-25 — behind the card (the next question is up) the next one's walk to the centre follows the reaction: a tap ends it too. */
+    if (skip && cur.m.behind === true) endAsk();
     setMoment(null);
     cur.resolve(e);
   };
@@ -1762,7 +1767,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     setDuel({ ...d, members, asking: tower, ...(chain ? { skipAt: now } : {}) });
     const w = { resolve, tm: 0 };
     askWait.current = w;
-    w.tm = window.setTimeout(() => { if (askWait.current === w) endAsk(); }, chain ? 0 : askMs(fromStands, motion));
+    /* 2026-12-25 — named while the answer's reaction still plays (its question is already up): the arena lets him walk after it, so
+       his walk ends that much later. */
+    const am = d.am, lead = am !== null && am.since > d.skipAt ? Math.max(0, am.since + arenaPlan(am, { weak: weakMotion() }, motion).total - now) : 0;
+    w.tm = window.setTimeout(() => { if (askWait.current === w) endAsk(); }, chain ? 0 : lead + askMs(fromStands, motion));
   });
   /** A tap on the arena's floor: the reaction (or the walk to the centre) stands at its end. */
   const arenaTap = (): void => {
@@ -1773,7 +1781,8 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
   /** 2026-12-25 (owner: "a double click on the guardian … should give a question from this guardian") — a guardian picked in the
    *  arena (a double click / tap, or his chip's button) asks next: a moment showing ends with him, else the run takes him. */
   const arenaPick = (id: string): void => {
-    if (momentRef.current !== null) { endMoment({ prefer: id }, true); return; }
+    /* 2026-12-25 — a moment behind the card is one while a question is open: he asks after that question (it never changes). */
+    if (momentRef.current !== null && momentRef.current.m.behind !== true) { endMoment({ prefer: id }, true); return; }
     /* 2026-12-25 — a waiting guardian: his group asks after the open question (its segment marked "next"). */
     const cs = chStateRef.current, gi = cs?.groupOf.get(id);
     setGroupNext(cs != null && cs.mode === 'groups' && gi !== undefined && gi !== cs.active ? gi : null);
@@ -1784,7 +1793,7 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
    *  question is open after its answer and "Dalej" (its segment marked "next"; the asking group again takes the switch back). */
   const arenaGroup = (i: number): void => {
     const cur = momentRef.current;
-    if (cur !== null) { if (cur.m.choose === undefined) endMoment({ group: i }, true); return; }
+    if (cur !== null && cur.m.behind !== true) { if (cur.m.choose === undefined) endMoment({ group: i }, true); return; }
     const cs = chStateRef.current;
     setGroupNext(cs !== null && i === cs.active ? null : i);
     setGroupReq((q) => ({ index: i, n: (q?.n ?? 0) + 1 }));
@@ -1825,10 +1834,17 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
               motion={motion} weak={weakMotion()} skipAt={duel.skipAt} onSkip={arenaTap} onPick={arenaPick} next={duelOver ? null : nextPick} />
           </Suspense>
         )}
-        {triesNow !== null && triesNow.all > 0 && <div className="rg-duel-foot"><TriesBar left={triesNow.left} all={triesNow.all} motion={motion} /></div>}
+        {/* 2026-12-25 (owner: the dot's animation parallel to the new card) — a moment behind the card: its line at the arena's foot
+            (the answer's own reaction for screen readers only), never where the card stands. */}
+        {((triesNow !== null && triesNow.all > 0) || moment?.m.behind === true) && (
+          <div className="rg-duel-foot">
+            {moment !== null && moment.m.behind === true && <div className={moment.m.kind === 'right' || moment.m.kind === 'wrong' ? 'rg-duel-line is-quiet' : 'rg-duel-note'} data-rg-moment={moment.m.kind}><ChallengeMoment moment={moment.m} onEnd={(e) => endMoment(e, e === 'continue')} /></div>}
+            {triesNow !== null && triesNow.all > 0 && <TriesBar left={triesNow.left} all={triesNow.all} motion={motion} />}
+          </div>
+        )}
       </div>
       <div className="rg-run rg-duel-card">
-        {moment !== null && <div className={moment.m.kind === 'right' || moment.m.kind === 'wrong' ? 'rg-duel-line is-quiet' : 'rg-duel-line'} data-rg-moment={moment.m.kind}><ChallengeMoment moment={moment.m} onEnd={(e) => endMoment(e, e === 'continue')} quiet={moment.m.kind === 'right' || moment.m.kind === 'wrong'} onChoice={(mode, group) => setChoiceView({ mode, group })} /></div>}
+        {moment !== null && moment.m.behind !== true && <div className={moment.m.kind === 'right' || moment.m.kind === 'wrong' ? 'rg-duel-line is-quiet' : 'rg-duel-line'} data-rg-moment={moment.m.kind}><ChallengeMoment moment={moment.m} onEnd={(e) => endMoment(e, e === 'continue')} quiet={moment.m.kind === 'right' || moment.m.kind === 'wrong'} onChoice={(mode, group) => setChoiceView({ mode, group })} /></div>}
         <ChallengeRun world={cw} model={{ world: mdl.world, state: mst, keep: mdl.keep }} learner={p.play.learner} cardsByGroup={p.play.cardsByGroup} nameOf={runName}
           target={challenge} {...(p.play.lang === undefined ? {} : { lang: p.play.lang })} onMode={onPlayMode} showMap={showMoment} onAsk={onAsk} onState={onRunState} {...(pickReq === null ? {} : { pick: pickReq })} {...(groupReq === null ? {} : { group: groupReq })}
           onLearn={(towers) => { const go = p.play?.onTrain; closeChallenge(() => { if (go !== undefined && towers.length > 0) go(towers); }); }} onClose={() => closeChallenge()} />
@@ -2702,6 +2718,10 @@ export const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView(
     }
     const now = namesInMiddle(v, cands, max, close ? NAME_SHARE : NAME_SHARE_REGIONS);
     setCentreNames((was) => (was.length === now.length && was.every((k, i) => k === now[i]) ? was : now));
+    /* 2026-12-25 (the owner: "when I'm only focused on a part because I'm going through it, the persons aren't traveling to this tower
+       or to the center") — close up, the tower in the very middle draws its helpers as if it were chosen; nothing chosen only. */
+    const look = close && !chosenHeld ? namesInMiddle(v, cands, 1, LOOK_SHARE)[0] ?? null : null;
+    setLookTower(look === null ? null : look.slice('place:'.length));
   };
   /* …also when the map comes to rest without a gesture (the first picture, a flight, a level chosen elsewhere). */
   const nameTm = useRef(0);

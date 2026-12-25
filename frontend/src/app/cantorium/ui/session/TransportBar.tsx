@@ -79,7 +79,7 @@ export function TransportBar({ tr, timeline, onMetronome, busy }: {
       </button>
       <span className="ct-clock" aria-live="off">
         <span ref={clock} className="ct-clock-time">{clockLabel(s.position)}</span>
-        <span ref={bar} className="ct-muted">{t('cantorium.transport.barBeat', barBeatAt(timeline, s.position))}</span>
+        <span ref={bar} className="ct-quiet">{t('cantorium.transport.barBeat', barBeatAt(timeline, s.position))}</span>
       </span>
       <input
         ref={slider} className="ct-scrub" type="range" min={0} max={reach} step={0.01} defaultValue={s.position} disabled={busy}
@@ -91,7 +91,7 @@ export function TransportBar({ tr, timeline, onMetronome, busy }: {
         </button>
         <MenuLoop busy={busy} onFrom={loopFrom} onTo={loopTo} onClear={s.loop === null ? null : () => { tr.setLoop(null); tr.setLoopOn(false); }} />
       </span>
-      <span ref={tempo} className="ct-muted ct-tempo">{t('cantorium.transport.bpm', { bpm: Math.round(bpmAt(timeline, s.position)) })}</span>
+      <span ref={tempo} className="ct-quiet ct-tempo">{t('cantorium.transport.bpm', { bpm: Math.round(bpmAt(timeline, s.position)) })}</span>
       <button
         type="button" className={`wk-btn wk-btn-quiet${s.metronome ? ' is-on' : ''}`} aria-pressed={s.metronome}
         onClick={() => onMetronome(!s.metronome)} data-ct="metronome"
@@ -105,7 +105,7 @@ export function TransportBar({ tr, timeline, onMetronome, busy }: {
 function MenuLoop({ busy, onFrom, onTo, onClear }: { busy: boolean; onFrom: () => void; onTo: () => void; onClear: (() => void) | null }) {
   const t = useT();
   return (
-    <span className="ct-row ct-loop-set">
+    <span className="ct-headrow ct-loop-set">
       <button type="button" className="wk-btn wk-btn-quiet" disabled={busy} onClick={onFrom} title={t('cantorium.transport.loopFromHint')}>{t('cantorium.transport.loopFrom')}</button>
       <button type="button" className="wk-btn wk-btn-quiet" disabled={busy} onClick={onTo} title={t('cantorium.transport.loopToHint')}>{t('cantorium.transport.loopTo')}</button>
       {onClear !== null && (

@@ -22,6 +22,7 @@ import { Switch } from '../../../ui/Switch';
 import { WorkButton } from '../../../ui/WorkButton';
 import { DRIFT_TEST_S, CALIBRATION_RUNS, type CalibrationResult } from '../../engine/calibrate';
 import { calibrate, levelCheck, recordRoomTone } from '../../engine/calibrateRun';
+import { CLEAR_RUN } from '../../dsp/latency';
 import { capGaps, detectCaps, studioMode, withWorkerCaps, type WorkerCaps } from '../../engine/caps';
 import { askMicrophone, inputChannels, listDevices, onDevicesChanged, pickOutput } from '../../engine/devices';
 import type { GainAdvice } from '../../engine/meters';
@@ -29,7 +30,7 @@ import { readyCheck, type DeviceInfo, type ReadyFacts, type ReadyId } from '../.
 import { gatherReady } from '../../engine/readyFacts';
 import type { RoomTone } from '../../engine/roomTone';
 import type { OpenStudio } from '../../store/studio';
-import { errorWords } from '../errors';
+import { errorWords, valueWords } from '../errors';
 import { studioPath } from '../paths';
 import { InputMeter } from '../record/Meters';
 import { RecordRig } from '../record/rig';
@@ -160,7 +161,7 @@ export function DevicesPage({ studio }: { studio: OpenStudio }) {
   );
 
   const browserStep = (
-    <section className="wk-box ct-step" id="ct-step-browser" aria-labelledby="ct-step-browser-h" data-ct="caps">
+    <section className="wk-box ct-wstep" id="ct-step-browser" aria-labelledby="ct-step-browser-h" data-ct="caps">
       <h2 className="wk-h3" id="ct-step-browser-h">{t('cantoriumRecord.devices.browserTitle')}</h2>
       <p className="ct-lede">{t(`cantoriumEngine.mode.${studioMode(caps)}`)}</p>
       {gaps.length === 0 ? <p className="ct-lede">{t('cantoriumRecord.devices.noGaps')}</p> : (
@@ -193,7 +194,7 @@ export function DevicesPage({ studio }: { studio: OpenStudio }) {
       {header}
       {failed !== null && <p className="wk-error" role="alert">{failed}</p>}
 
-      <section className="wk-box ct-step" id="ct-step-permission" aria-labelledby="ct-step-permission-h">
+      <section className="wk-box ct-wstep" id="ct-step-permission" aria-labelledby="ct-step-permission-h">
         <h2 className="wk-h3" id="ct-step-permission-h">{t('cantoriumRecord.devices.step', { n: 1 })} {t('cantoriumRecord.devices.permissionTitle')}</h2>
         <p className="ct-lede">{facts === null ? '' : t(`cantoriumEngine.ready.permission.${facts.permission === 'granted' ? 'granted' : facts.permission === 'denied' ? 'denied' : 'ask'}`)}</p>
         {facts?.permission !== 'granted' && (
@@ -201,7 +202,7 @@ export function DevicesPage({ studio }: { studio: OpenStudio }) {
         )}
       </section>
 
-      <section className="wk-box ct-step" id="ct-step-devices" aria-labelledby="ct-step-devices-h">
+      <section className="wk-box ct-wstep" id="ct-step-devices" aria-labelledby="ct-step-devices-h">
         <h2 className="wk-h3" id="ct-step-devices-h">{t('cantoriumRecord.devices.step', { n: 2 })} {t('cantoriumRecord.devices.devicesTitle')}</h2>
         <div className="ct-form-row">
           <label className="wk-field ct-grow">
@@ -228,7 +229,7 @@ export function DevicesPage({ studio }: { studio: OpenStudio }) {
         {devices.outputs.length === 0 && caps.selectOutput && (
           <WorkButton label={t('cantoriumRecord.devices.pickOutput')} icon="radio" run={async () => { const d = await pickOutput(); if (d !== null) change({ outputId: d.id, outputLabel: d.label }); loadDevices(); }} />
         )}
-        <div className="ct-row">
+        <div className="ct-headrow">
           {rig === null
             ? <WorkButton label={t('cantoriumRecord.input.open')} icon="mic" run={async () => { await openInput(); refresh(); }} attrs={{ 'data-ct': 'open-mic' }} />
             : <span className="ct-lede">{t('cantoriumRecord.devices.opened', { khz: Math.round(rig.sr / 100) / 10, channels: rig.rec.deviceChannels })}</span>}
@@ -236,7 +237,7 @@ export function DevicesPage({ studio }: { studio: OpenStudio }) {
         {rig !== null && <InputMeter rec={rig.rec} />}
       </section>
 
-      <section className="wk-box ct-step" id="ct-step-headphones" aria-labelledby="ct-step-headphones-h">
+      <section className="wk-box ct-wstep" id="ct-step-headphones" aria-labelledby="ct-step-headphones-h">
         <h2 className="wk-h3" id="ct-step-headphones-h">{t('cantoriumRecord.devices.step', { n: 3 })} {t('cantoriumRecord.devices.headphonesTitle')}</h2>
         <Switch
           on={marks.headphones} label={t('cantoriumRecord.devices.headphones')} note={t('cantoriumRecord.devices.headphonesNote')} attrs={{ 'data-ct': 'headphones' }}
@@ -244,33 +245,35 @@ export function DevicesPage({ studio }: { studio: OpenStudio }) {
         />
       </section>
 
-      <section className="wk-box ct-step" id="ct-step-level" aria-labelledby="ct-step-level-h">
+      <section className="wk-box ct-wstep" id="ct-step-level" aria-labelledby="ct-step-level-h">
         <h2 className="wk-h3" id="ct-step-level-h">{t('cantoriumRecord.devices.step', { n: 4 })} {t('cantoriumRecord.devices.levelTitle')}</h2>
         <p className="ct-lede">{t('cantoriumRecord.devices.levelLede', { s: LEVEL_S })}</p>
         <WorkButton label={t('cantoriumRecord.devices.levelRun', { s: LEVEL_S })} icon="mic" run={runLevel} attrs={{ 'data-ct': 'level-run' }} />
-        {level !== null && <p className={`ct-advice is-${level.state}`}>{t(level.key, level.values)}</p>}
+        {level !== null && <p className={`ct-advice is-${level.state}`}>{valueWords(t, level.key, level.values)}</p>}
       </section>
 
-      <section className="wk-box ct-step" id="ct-step-latency" aria-labelledby="ct-step-latency-h">
+      <section className="wk-box ct-wstep" id="ct-step-latency" aria-labelledby="ct-step-latency-h">
         <h2 className="wk-h3" id="ct-step-latency-h">{t('cantoriumRecord.devices.step', { n: 5 })} {t('cantoriumRecord.devices.latencyTitle')}</h2>
         <p className="ct-lede">{t('cantoriumRecord.devices.latencyLede', { runs: CALIBRATION_RUNS })}</p>
         <Switch on={drift} onChange={setDrift} label={t('cantoriumRecord.devices.drift', { s: DRIFT_TEST_S })} note={t('cantoriumRecord.devices.driftNote', { s: DRIFT_TEST_S })} />
         <WorkButton label={t('cantoriumRecord.devices.latencyRun')} icon="refresh" run={runLatency} attrs={{ 'data-ct': 'calibrate' }} />
         {runs.length > 0 && (
           <ol className="ct-runs" data-ct="runs">
-            {runs.map((r, i) => <li key={i}>{t('cantoriumRecord.devices.run', { n: i + 1, ms: Math.round(r.ms * 100) / 100, clarity: Math.round(r.clarity * 100) })}</li>)}
+            {runs.map((r, i) => <li key={i}>{r.clarity >= CLEAR_RUN && Number.isFinite(r.ms)
+              ? valueWords(t, 'cantoriumRecord.devices.run', { n: i + 1, ms: Math.round(r.ms * 100) / 100, clarity: Math.round(Math.min(r.clarity, 999) * 10) / 10 })
+              : t('cantoriumRecord.devices.runUnclear', { n: i + 1 })}</li>)}
           </ol>
         )}
         {result === null && runs.length > 0 && <Loading shape="list" rows={1} label={t('cantoriumRecord.devices.measuring')} />}
-        {result !== null && <p className={`ct-advice is-${result.verdict === 'good' ? 'good' : 'hot'}`} data-ct="latency-result">{t(result.key, result.values)}</p>}
+        {result !== null && <p className={`ct-advice is-${result.verdict === 'good' ? 'good' : 'hot'}`} data-ct="latency-result">{valueWords(t, result.key, result.values)}</p>}
         {driftResult !== null && <p className="ct-lede">{t('cantoriumRecord.devices.driftResult', { ppm: Math.round(driftResult.ppm * 10) / 10, confidence: Math.round(driftResult.confidence * 100) })}</p>}
       </section>
 
-      <section className="wk-box ct-step" id="ct-step-room" aria-labelledby="ct-step-room-h">
+      <section className="wk-box ct-wstep" id="ct-step-room" aria-labelledby="ct-step-room-h">
         <h2 className="wk-h3" id="ct-step-room-h">{t('cantoriumRecord.devices.step', { n: 6 })} {t('cantoriumRecord.roomTone.title')}</h2>
         <p className="ct-lede">{t('cantoriumRecord.devices.roomLede')}</p>
         <WorkButton label={t('cantoriumRecord.roomTone.record')} icon="mic" run={runRoom} attrs={{ 'data-ct': 'room-run' }} />
-        {tone !== null && <p className={tone.warning ? 'ct-lede ct-warn' : 'ct-lede'}>{t(tone.key, tone.values)}</p>}
+        {tone !== null && <p className={tone.warning ? 'ct-lede ct-warn' : 'ct-lede'}>{valueWords(t, tone.key, tone.values)}</p>}
       </section>
 
       {browserStep}

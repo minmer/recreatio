@@ -62,6 +62,9 @@ export function sweep(sr: number, seconds: number, f0: number, f1: number): Floa
 }
 
 /** One measured run: the delay of `recorded` behind `played` in samples (fractional) and how clear the peak was (ratio ≥ 1). */
+/** A run counts when its peak stands this many times above the largest correlation elsewhere (`clarity`). */
+export const CLEAR_RUN = 3;
+
 export interface LatencyRun { readonly samples: number; readonly ms: number; readonly clarity: number }
 
 function besselI0(x: number): number {
@@ -135,7 +138,7 @@ export function estimateLatency(played: Float32Array, recorded: Float32Array, sr
 
 /** Median and spread (max − min of the middle three, ms) of several runs; runs with clarity below 3 are dropped. */
 export function summarizeRuns(runs: readonly LatencyRun[]): { readonly ms: number; readonly samples: number; readonly spreadMs: number; readonly used: number } {
-  const used = runs.filter((r) => r.clarity >= 3 && Number.isFinite(r.samples)).slice().sort((a, b) => a.samples - b.samples);
+  const used = runs.filter((r) => r.clarity >= CLEAR_RUN && Number.isFinite(r.samples)).slice().sort((a, b) => a.samples - b.samples);
   const n = used.length;
   if (n === 0) return { ms: NaN, samples: NaN, spreadMs: NaN, used: 0 };
   const mid = (pick: (r: LatencyRun) => number) => (n % 2 === 1 ? pick(used[(n - 1) / 2]!) : (pick(used[n / 2 - 1]!) + pick(used[n / 2]!)) / 2);
@@ -152,7 +155,7 @@ export function estimateDrift(played: Float32Array, recorded: Float32Array, sr: 
   const step = Math.max(win, Math.min(5 * sr, Math.floor(span / 4)));
   /* The first window: anywhere within the first second after it. */
   const first = estimateLatency(played.subarray(0, win), recorded.subarray(0, Math.min(recorded.length, 2 * win + sr)), sr);
-  if (!(first.clarity >= 3)) return { ppm: 0, confidence: 0 };
+  if (!(first.clarity >= CLEAR_RUN)) return { ppm: 0, confidence: 0 };
   const search = Math.round(0.02 * sr);
   const xs: number[] = [], ys: number[] = [];
   let total = 0;
@@ -164,7 +167,7 @@ export function estimateDrift(played: Float32Array, recorded: Float32Array, sr: 
     const lo = Math.max(0, at), hi = Math.min(recorded.length, at + win + 2 * search);
     if (hi - lo < win) continue;
     const run = estimateLatency(played.subarray(m, m + win), recorded.subarray(lo, hi), sr);
-    if (!(run.clarity >= 3)) continue;
+    if (!(run.clarity >= CLEAR_RUN)) continue;
     xs.push(m + win / 2);
     ys.push(lo + run.samples - m);
     if (xs.length >= 2) slope = fitLine(xs, ys).b;

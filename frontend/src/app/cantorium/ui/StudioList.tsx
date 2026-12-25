@@ -91,7 +91,7 @@ export function StudioList({ me, studios, areas, onCreated }: {
           </div>
         </form>
       )}
-      {studios.length > 0 && <p className="wk-note ct-foot"><a href={studioPath(studios[0]!.libraryId, DEVICES)}>{t('cantorium.home.devices')}</a></p>}
+      {studios.length > 0 && <p className="wk-note ct-footer"><a href={studioPath(studios[0]!.libraryId, DEVICES)}>{t('cantorium.home.devices')}</a></p>}
     </div>
   );
 }

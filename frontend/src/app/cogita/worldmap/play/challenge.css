@@ -22,6 +22,9 @@
 .cg-ch-who-name { font-size: var(--wk-text-md); font-weight: 650; overflow-wrap: anywhere; }
 .cg-ch-who-line { font-size: var(--wk-text-sm); color: var(--wk-ink-2); overflow-wrap: anywhere; }
 .cg-ch-card { width: 100%; max-width: 48rem; margin-inline: auto; min-width: 0; box-sizing: border-box; }
+/* 2026-12-25 (owner, M9) — the old card's still copy while it leaves (QuestionScreen): where it stood, over the new one, never in the
+   way (inert, no pointer); its place and width come from the card it copies. */
+.cg-ch-gone.cg-ch-gone { position: fixed; margin: 0; max-width: none; pointer-events: none; }
 /* Touch: every answer of the card at least 44 px high here (the card is the ordinary one). */
 .cg-ch-card .cg-option, .cg-ch-card .cg-next { min-height: 2.75rem; }
 .cg-ch-line { margin: var(--wk-space-2) 0 0; font-size: var(--wk-text-sm); color: var(--wk-ink-2); }

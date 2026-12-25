@@ -337,12 +337,17 @@
 /* 2026-12-25 (GUARDIANS-ORDER §4) — groups: the group bar over the amphitheatre, the arena takes the rest. */
 .rg-duel-arena.has-groups { grid-template-rows: auto minmax(0, 1fr); }
 .rg-duel-arena > .cg-arena.mo-fade { animation-duration: var(--mo-open); }
-.rg-duel-foot { position: absolute; left: 0; right: 0; bottom: var(--wk-space-2); z-index: 2; display: flex; justify-content: center; padding: 0 var(--wk-space-3); pointer-events: none; }
+.rg-duel-foot { position: absolute; left: 0; right: 0; bottom: var(--wk-space-2); z-index: 2; display: flex; flex-direction: column; align-items: center; gap: var(--wk-space-1); padding: 0 var(--wk-space-3); pointer-events: none; }
+/* 2026-12-25 (owner: the dot's animation parallel to the new card) — the line of a moment behind the card (who came over, the next
+   group) stands at the arena's foot over the tries; a tap on it skips. */
+.rg-duel-note { pointer-events: auto; }
 .rg-duel > .rg-run { position: relative; inset: auto; z-index: 1; display: grid; align-content: start; justify-items: center; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--wk-space-2) var(--wk-space-3) calc(env(safe-area-inset-bottom, 0px) + var(--wk-space-3)); background: none; }
 .rg-duel > .rg-run > * { width: min(100%, 40rem); }
 /* The card in front of the arena: one calm surface. */
 .rg-duel .cg-ch-run, .rg-duel .cg-ch-panel { box-sizing: border-box; }
-.rg-duel .cg-ch-screen:not(.is-away) .cg-ch-card { padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-lg); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); }
+/* 2026-12-25 — on the card's own surface (QuestionScreen `.cg-ch-frame`): it grows when the answer shows, and the old card's still copy
+   keeps it while it leaves (M9). */
+.rg-duel .cg-ch-frame { padding: var(--wk-space-3); border: 1px solid var(--wk-line); border-radius: var(--wk-radius-lg); background: var(--wk-surface); box-shadow: var(--wk-shadow-pop); }
 .rg-duel .cg-ch-panel { margin-top: 0; box-shadow: var(--wk-shadow-pop); }
 .rg-duel .cg-ch-top { position: static; }
 /* The moment's line where the card stood (a tap on it skips). */
