@@ -36,6 +36,8 @@ const LINE_END = 16;
 /** Pitch errors put in (ct, by note index) and timing errors (s, + = late): what the suggestions should find. */
 const DETUNE = { 2: 30, 4: -25, 7: 40, 9: -35 };
 const LATE = { 5: 0.05, 11: -0.045 };
+/** The quartet's count-in: one bar of 4/4 at ♩ = 92. */
+const COUNT_IN_S = 240 / 92;
 /** Seconds of near-silence before the singing in the fake microphone's file (corrected after the first take). */
 const PRE = Number(process.env.CANTORIUM_E2E_PRE ?? 4.7);
 
@@ -382,14 +384,46 @@ export async function run(kit) {
     phase.name = 'menu';
     await goHash('#/workspace');
     await sleep(2500);
-    const menu2 = await b.eval(`__e2e.attrs('[data-nav]', 'data-nav')`);
-    const inMenu = (menu2 ?? []).includes('cantorium');
-    r('the Cantorium in the menu (sidebar)', inMenu ? 'shown' : 'missing', '', `shown in "My work"; menu after registering: ${(menu1 ?? []).join(' ')}; after the area: ${(menu2 ?? []).join(' ')}`, inMenu);
+    const menu2 = (await b.eval(`__e2e.attrs('[data-nav]', 'data-nav')`)) ?? [];
     await shot('04-menu');
+    /* An account that leads no page gets the basic menu (Knowledge and Learning only, `WorkspaceFrame.tsx` `leadsNoPage`): the
+       Cantorium follows the Library there — both absent or both present. */
+    const basicSame = menu2.includes('cantorium') === menu2.includes('library');
+    r('menu of an account without a page: the Cantorium shown exactly when the Library is', `cantorium ${menu2.includes('cantorium') ? 'shown' : 'absent'}, library ${menu2.includes('library') ? 'shown' : 'absent'}`, '',
+      `consistent (basic menu); after registering: ${(menu1 ?? []).join(' ')}; after the area: ${menu2.join(' ')}`, basicSame);
+
+    /* A page address opened on the local service beforehand (`slug add`, CANTORIUM_E2E_SLUG="path:code") and claimed here as a
+       person does: the account leads a page, the full menu follows. */
+    let viaMenu = false;
+    const slug = process.env.CANTORIUM_E2E_SLUG ?? '';
+    if (slug.includes(':')) {
+      phase.name = 'page';
+      const [path, code] = [slug.slice(0, slug.indexOf(':')), slug.slice(slug.indexOf(':') + 1)];
+      await goHash('#/workspace/pages');
+      await b.until(`!!document.querySelector('details.wk-fold summary')`, 30000);
+      await tap('details.wk-fold summary');
+      await b.until(`!!document.querySelector('details.wk-fold[open] form input')`, 5000);
+      await typeInto('details.wk-fold form input', path);
+      await typeInto('details.wk-fold form input[autocomplete="off"]', code);
+      await tap('details.wk-fold form button[type="submit"]');
+      const claimed = await b.until(`!document.querySelector('details.wk-fold form .wk-error') && document.body.textContent.includes(${JSON.stringify(path)}) && !(document.querySelector('details.wk-fold form input')?.value)`, 60000, 300);
+      await b.open(`${APP_URL}#/workspace`);
+      await b.until(`!!document.querySelector('.wk-nav')`, 60000);
+      await sleep(2500);
+      const menu3 = (await b.eval(`__e2e.attrs('[data-nav]', 'data-nav')`)) ?? [];
+      const label = await text('a[data-nav="cantorium"]');
+      await shot('04b-full-menu');
+      viaMenu = menu3.includes('cantorium');
+      if (viaMenu) await tap('a[data-nav="cantorium"]');
+      const opens = viaMenu && await b.until(`location.hash.startsWith('#/workspace/cantorium') && !!document.querySelector('.ct-new-studio, [data-ct="studios"], [data-ct="new-session"]')`, 30000);
+      r('full menu (the account leads a page): the Cantorium entry is there and opens the Cantorium', viaMenu ? `“${(label ?? '').trim()}”` : 'absent', '',
+        `page ${path} claimed ${claimed}; menu ${menu3.join(' ')}; opens the studio list ${opens}; ${say('page')}`, claimed && viaMenu && opens && (label ?? '').includes('Cantorium'));
+      viaMenu = viaMenu && opens;
+    }
 
     /* -- 3. the area's Cantorium --------------------------------------------------------------------------------------------------- */
     phase.name = 'studio';
-    if (inMenu) await tap('[data-nav="cantorium"]'); else await goHash('#/workspace/cantorium');
+    if (!viaMenu) await goHash('#/workspace/cantorium');
     const listed = await b.until(`!!document.querySelector('.ct-new-studio')`, 60000);
     await shot('05-studio-list');
     await typeInto('.ct-new-studio input', STUDIO_NAME);
@@ -473,15 +507,34 @@ export async function run(kit) {
     const lead = '[data-ct="track"]:first-child';
     let pre = PRE;
     const takes = [];
-    const recordTake = async (n, until, crash = false) => {
+    /* The fake microphone's file as the open stream reads it: its singing starts at `filePre`, it loops every `fileLen` s. */
+    let filePre = pre, fileLen = 0;
+    const recordTake = async (n, until, { crash = false, warm = false } = {}) => {
       phase.name = crash ? 'crash' : `take ${n}`;
-      await writeFile(wavFile, voice.wav(pre));
-      /* A fresh page: the microphone opens again at the tap, and the fake file starts from its beginning. */
-      await b.open(recordUrl);
-      await b.until(`!!document.querySelector('[data-ct="record-mode"]') && document.querySelectorAll('[data-ct="track"]').length === 5`, 90000, 300);
+      if (!warm) {
+        /* A fresh page: the microphone opens again at the tap, and the fake file starts from its beginning. */
+        const bytes = voice.wav(pre);
+        await writeFile(wavFile, bytes);
+        filePre = pre;
+        fileLen = (bytes.length - 44) / 2 / SR;
+        await b.open(recordUrl);
+        await b.until(`!!document.querySelector('[data-ct="record-mode"]') && document.querySelectorAll('[data-ct="track"]').length === 5`, 90000, 300);
+      }
       if (!/Sopran/.test((await text('[data-ct="record"]')) ?? '')) { await tap(`${lead} [data-ct="arm"]`); await sleep(400); }
       const armed = (await text('[data-ct="record"]')) ?? '';
       const before = (await b.eval(`__e2e.attrs('${lead} [data-ct="lane"]', 'data-take')`)) ?? [];
+      if (warm) {
+        /* A retake on the same page: the microphone is open and the file loops on. Tap so that the session's 0 (≈ 0.3 s to start
+           + the count-in after the tap) meets the singing in the file. */
+        const g = await b.eval('window.__e2eGum.slice(-1)[0] ?? null');
+        const lead0 = 0.3 + COUNT_IN_S;
+        const nowPerf = await b.eval('performance.now()');
+        if (g !== null && nowPerf !== undefined && fileLen > 0) {
+          let target = g + (filePre - lead0) * 1000;
+          while (target < nowPerf + 1500) target += fileLen * 1000;
+          await sleep(Math.max(0, target - nowPerf - 25));
+        }
+      }
       const tap0 = Date.now();
       await tap('[data-ct="record"]');
       let s0 = null, gum = null, started = null, last = 0;
@@ -513,18 +566,21 @@ export async function run(kit) {
       const aState = id === null ? 'none' : ((await b.eval(`__e2e.attr('${lane} .ct-analysis', 'data-state')`)) ?? 'done');
       const meta = (await text(`${lane} .ct-lane-meta`)) ?? '';
       /* Where the fake singer came in: the file started when the microphone opened (gum); session 0 fell at s0. */
-      const entry = s0 !== null && gum !== null ? pre - (s0 - gum) / 1000 : NaN;
-      const one = { n, id, armed, startS: started === null ? NaN : (started - tap0) / 1000, savedS, analysisS, aState, phase: phaseNow, afterText, meta, entry, pre, stopAt: last };
+      const inFile = s0 !== null && gum !== null ? ((s0 - gum) / 1000) % Math.max(1e-9, fileLen) : NaN;
+      const entry = filePre - inFile;
+      const one = { n, id, armed, warm, startS: started === null ? NaN : (started - tap0) / 1000, savedS, analysisS, aState, phase: phaseNow, afterText, meta, entry, pre: filePre, stopAt: last };
       takes.push(one);
-      if (Number.isFinite(entry)) pre = (s0 - gum) / 1000;
+      if (!warm && Number.isFinite(entry)) pre = (s0 - gum) / 1000;
       return one;
     };
 
     for (const n of [1, 2]) {
-      const k = await recordTake(n, TAKE_TO);
+      /* Take 1 on a fresh page (the microphone opens at the tap); take 2 right after it on the same page, as a retake is made. */
+      const k = await recordTake(n, TAKE_TO, { warm: n === 2 });
       noteLoad(`after take ${n}`);
       await shot(`take-${n}-saved`);
-      r(`take ${n} of the lead: recorded, saved sealed, in the lane`, k.phase ?? 'none', '', `saved; “${k.armed}”; began ${k.startS.toFixed(1)} s after the tap; stopped at ${k.stopAt.toFixed(1)} s; lane “${k.meta}”; saved ${k.savedS.toFixed(1)} s after stop; box “${k.afterText}”; fake singer came in ${Number.isFinite(k.entry) ? `${(k.entry * 1000).toFixed(0)} ms` : '?'} after 0`,
+      const active = await b.eval(`[...document.querySelectorAll('${lead} [data-ct="lane"]')].filter((l) => l.querySelector('.ct-plays')).map((l) => l.dataset.take).join(',')`);
+      r(`take ${n} of the lead: recorded, saved sealed, in the lane`, k.phase ?? 'none', '', `saved; “${(k.armed ?? '').trim()}” (${k.warm ? 'same page, microphone open' : 'fresh page, microphone opened by the tap'}); began ${k.startS.toFixed(1)} s after the tap; stopped at ${k.stopAt.toFixed(1)} s; lane “${k.meta}”; saved ${k.savedS.toFixed(1)} s after stop; box “${k.afterText}”; fake singer came in ${Number.isFinite(k.entry) ? `${(k.entry * 1000).toFixed(0)} ms` : '?'} after 0; playing lane ${active === k.id ? 'this take' : active}`,
         k.phase === 'saved' && k.id !== null && new RegExp(`take ${n} on Sopran`).test(k.armed));
       r(`take ${n}: analysed in the background`, k.analysisS, 's', `done (the tag goes); state ${k.aState}; ${say(`take ${n}`)}`, k.aState === 'done');
     }
@@ -547,7 +603,9 @@ export async function run(kit) {
     T.edit = (Date.now() - te) / 1000;
     const nSugg = await count('[data-sugg]');
     const kinds = await b.eval(`[...document.querySelectorAll('[data-kind]')].map((e) => e.dataset.kind).join(', ')`);
-    const firstTexts = ((await texts('[data-sugg] .ct-ed-sg-text')) ?? []).slice(0, 4).map((x) => x.replace(/\s+/g, ' ').slice(0, 90));
+    const allSugg = await b.eval(`[...document.querySelectorAll('[data-sugg]')].map((e) => (e.closest('[data-kind]')?.dataset.kind ?? '?') + ': ' + (e.querySelector('.ct-ed-sg-text > span')?.textContent ?? '').trim())`);
+    T.suggestions = allSugg;
+    const firstTexts = (allSugg ?? []).slice(0, 4).map((x) => x.slice(0, 90));
     const editedTrack = await text('.ct-ed-track.is-on .ct-ed-track-name');
     await shot('09-edit');
     r('Edycja: the analysis gives suggestions', nSugg ?? 0, 'suggestions', `≥ 1 within 240 s (${T.edit.toFixed(1)} s); track ${editedTrack}; kinds ${kinds}; ${firstTexts.join(' | ')}`, editOpen && suggs && nSugg > 0);
@@ -563,6 +621,10 @@ export async function run(kit) {
     await sleep(300);
     const ab1 = await b.eval(`__e2e.attr('[data-act="ab"]', 'aria-pressed')`);
     const abWord = await text('[data-act="ab"]');
+    /* After recording the playhead stands where the take stopped (past its end): back to the start first, as a person does. */
+    const clockEnd = clockOf(await text('.ct-clock-time'));
+    await tap('[data-ct="transport"] .wk-icon-btn');
+    await sleep(400);
     const clockA = clockOf(await text('.ct-clock-time'));
     await tap('[data-act="play"]');
     const playing = await b.until(`document.querySelector('[data-act="play"]')?.getAttribute('aria-pressed') === 'true'`, 10000);
@@ -576,7 +638,7 @@ export async function run(kit) {
     const clockC = clockOf(await text('.ct-clock-time'));
     await tap('[data-act="play"]');
     await sleep(500);
-    r('A/B: original and corrected while playing', `${ab0}→${ab1}→${ab2}`, 'aria-pressed', `false→true→false (“${abWord}” / “${abWord2}”); playing ${playing}, clock ${clockA.toFixed(1)} → ${clockB.toFixed(1)} → ${clockC.toFixed(1)} s; ${say('A/B')}`, ab0 === 'false' && ab1 === 'true' && ab2 === 'false' && playing && clockB > clockA && problemsOf('A/B').length === 0);
+    r('A/B: original and corrected while playing', `${ab0}→${ab1}→${ab2}`, 'aria-pressed', `false→true→false (“${abWord}” / “${abWord2}”); playhead after recording ${clockEnd.toFixed(1)} s, to the start ${clockA.toFixed(1)} s; playing ${playing}, clock ${clockA.toFixed(1)} → ${clockB.toFixed(1)} (A) → ${clockC.toFixed(1)} s (B, still playing); ${say('A/B')}`, ab0 === 'false' && ab1 === 'true' && ab2 === 'false' && playing && clockB > clockA && clockC > clockB && problemsOf('A/B').length === 0);
 
     /* -- 9. Miks, export a WAV ----------------------------------------------------------------------------------------------------- */
     phase.name = 'mix';
@@ -641,7 +703,7 @@ export async function run(kit) {
       back && (lanes ?? []).every((x) => takes.some((k) => k.id === x)) && acceptedBack === accepted && Math.abs(lufsBack - lufs) <= 0.2);
 
     /* -- 11. the tab killed while recording → offered on the next start ---------------------------------------------------------- */
-    const k3 = await recordTake(3, 5, true);
+    const k3 = await recordTake(3, 5, { crash: true });
     await b.crash();
     phase.name = 'recovery';
     const tr = Date.now();
@@ -654,7 +716,7 @@ export async function run(kit) {
     }
     const offerText = ((await text('[data-ct="recovery"]')) ?? '').replace(/\s+/g, ' ').slice(0, 220);
     await shot('15-recovery-offered');
-    r('renderer killed 5 s into a take → the studio home offers it', offered ? 'offered' : 'not offered', '', `offered within 60 s (${((Date.now() - tr) / 1000).toFixed(1)} s): “${offerText}”; killed at ${k3.at.toFixed(1)} s (${k3.armed})`, offered);
+    r('renderer killed 5 s into a take → the studio home offers it', offered ? 'offered' : 'not offered', '', `offered within 60 s (${((Date.now() - tr) / 1000).toFixed(1)} s): “${offerText}”; killed at ${k3.at.toFixed(1)} s (${(k3.armed ?? '').trim()}, began ${k3.startS.toFixed(1)} s after the tap)`, offered);
     let recovered = false;
     if (offered) {
       await tap('[data-ct="recovery"] button.ui-work');
